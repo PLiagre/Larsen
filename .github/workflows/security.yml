@@ -1,0 +1,38 @@
+name: security
+
+# Un seul travail : refuser un secret committé. Le dépôt n'a plus de jeton
+# ni de configuration d'agent, mais un secret entré
+# par accident dans un dépôt public ne se rattrape pas — ce contrôle coûte
+# vingt lignes et il reste.
+#
+# C'est l'un des deux contrôles que la protection de master exige, avec
+# `tests`.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  # Pour le rejouer à la main.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install gitleaks
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+        run: |
+          set -euo pipefail
+          # Des reprises : un seul 504 sur ce téléchargement rougirait la PR.
+          # `--retry-all-errors` : sans lui, curl ne reprend pas un 504 reçu
+          # avec `-f`.
+          curl -sSfL --retry 5 --retry-delay 5 --retry-all-errors --retry-max-time 120 "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o gitleaks.tar.gz
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks version
+      - name: Scan the working tree for secrets
+        run: ./gitleaks dir . --redact -v
