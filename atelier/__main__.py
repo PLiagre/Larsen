@@ -1,4 +1,4 @@
-"""`python3 -m atelier <commande>` : la chaîne de Forge, à la main ou par le cron.
+"""`python3 -m atelier <commande>` : la chaîne de Larsen, à la main ou par le cron.
 
     agents     la table des rôles : modèle, effort, délai
     veille     ce qui manque pour tourner (binaire, jeton, branchement)
@@ -12,7 +12,7 @@
     marquer-attente
                la réponse d'un passage du PC tombé sans répondre (lot-pc.yml)
     testeur    le testeur joue le build figé de l'étape, dans la session ouverte du PC
-               (appelé par la tâche planifiée « ForgeTesteur », que lance testeur-pc.yml)
+               (appelé par la tâche planifiée « LarsenTesteur », que lance testeur-pc.yml)
     traces     ce qui fait rougir les contrôles d'une PR
 """
 
@@ -249,17 +249,17 @@ def main(argv: list[str] | None = None) -> int:
     couts.add_argument("--lot", type=int, action="append", help="ces lots seulement (répétable)")
     couts.set_defaults(f=_cmd_couts)
     pc = sous.add_parser("pc", help="un pas du meneur d'un lot « pc »")
-    pc.add_argument("--depot-local", required=True, help="le dépôt du PC (D:\\Forge)")
+    pc.add_argument("--depot-local", required=True, help="le dépôt du PC (D:\\Larsen)")
     pc.add_argument("--issue", type=int, required=True)
     pc.add_argument("--chantier", default="pc", help="le chantier du PC où vit le lot (pc, pc-2…)")
-    pc.add_argument("--vendor", help="les packs de l'Asset Store à relier (D:\\Forge\\3d\\unity\\Assets\\Vendor)")
+    pc.add_argument("--vendor", help="les packs de l'Asset Store à relier (D:\\Larsen\\unity\\Assets\\Vendor)")
     pc.set_defaults(f=_cmd_pc)
     attente = sous.add_parser("marquer-attente", help="la réponse d'un passage du PC tombé sans répondre")
     attente.add_argument("--issue", type=int, required=True)
     attente.add_argument("--raison", required=True)
     attente.set_defaults(f=_cmd_marquer_attente)
     joueur = sous.add_parser("testeur", help="le testeur joue le build figé de l'étape (sur le PC, session ouverte)")
-    joueur.add_argument("--depot-local", help="le dépôt du PC (D:\\Forge) : ses builds, sa branche des captures")
+    joueur.add_argument("--depot-local", help="le dépôt du PC (D:\\Larsen) : ses builds, sa branche des captures")
     joueur.add_argument("--builds", help="le dossier des builds (défaut : <dépôt du PC>\\builds)")
     joueur.add_argument("--palier", type=int, help="jouer ce palier, même fermé, sans attendre l'envoi du pilote")
     joueur.add_argument("--build", help="le nom du build à jouer (défaut : palier-<n>)")

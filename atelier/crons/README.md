@@ -16,7 +16,7 @@ La seule pièce qui a besoin d'une machine allumée. Le reste décide en Python
 ## Installer
 
 ```bash
-cd ~/Forge && git pull --ff-only
+cd ~/Larsen && git pull --ff-only
 atelier/crons/installer.sh                  # pose la ligne de crontab, le profil reste « arret »
 atelier/crons/atelier-boucle jour           # armer
 atelier/crons/atelier-boucle etat           # regarder
@@ -52,4 +52,4 @@ python3 -m atelier tour --a-sec    # ce que le pilote ferait, sans rien faire
 | pourquoi la chaîne a attendu | `~/.atelier/journal.jsonl` |
 | ce qu'un agent a dit, appel par appel | `~/.atelier/appels/` |
 | la dernière veille | `~/.atelier/veille.txt` |
-| les worktrees des lots | `~/Forge/.atelier/chantiers/` (ignorés par git) |
+| les worktrees des lots | `~/Larsen/.atelier/chantiers/` (ignorés par git) |

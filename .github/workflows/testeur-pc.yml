@@ -5,12 +5,12 @@ name: testeur-pc
 #
 # Le pilote du VPS le lance par `workflow_dispatch` quand une étape n'a plus
 # de lot ouvert et que son build est figé, jamais par `pull_request` : le
-# dépôt est public, et une fourche ne doit rien lancer sur le PC.
+# code d'une PR ne doit rien lancer sur le PC.
 #
 # Les runners tournent en service : ils n'ont pas de bureau, et le jeu y
 # reste bloqué au démarrage. Ce travail ne joue donc pas lui-même : il met le
 # code de la chaîne à jour (.atelier\pilote-testeur, sur master), puis démarre
-# la tâche planifiée « ForgeTesteur », que Windows lance dans la session
+# la tâche planifiée « LarsenTesteur », que Windows lance dans la session
 # ouverte du propriétaire (pc\Testeur.cmd). C'est là que le passage attend
 # que l'écran soit libre, joue, et répond sur l'issue de l'étape. Ce travail
 # attend sa fin et affiche ce qu'il a dit.
@@ -48,18 +48,18 @@ jobs:
         # le script en ANSI, et abîmer ses accents.
         env:
           SONDE: ${{ inputs.sonde }}
-          SANS_TACHE: "la tâche planifiée « ForgeTesteur » n'est pas inscrite sur le PC : lancer pc\\Installer_Testeur.cmd, une fois"
+          SANS_TACHE: "la tâche planifiée « LarsenTesteur » n'est pas inscrite sur le PC : lancer pc\\Installer_Testeur.cmd, une fois"
           SANS_SESSION: "le passage n'a pas démarré : la session Windows du propriétaire n'est pas ouverte sur le PC"
           SANS_FIN: "le passage du testeur n'a pas fini en 135 minutes : il a été arrêté"
         run: |
           $ErrorActionPreference = 'Stop'
           $env:PATH = "$env:USERPROFILE\.local\bin;$env:APPDATA\npm;$env:PATH"
-          git -C D:\Forge fetch --quiet --prune origin
-          $atelier = 'D:\Forge\.atelier\pilote-testeur'
-          if (-not (Test-Path "$atelier\.git")) { git -C D:\Forge worktree add --force --detach $atelier origin/master }
+          git -C D:\Larsen fetch --quiet --prune origin
+          $atelier = 'D:\Larsen\.atelier\pilote-testeur'
+          if (-not (Test-Path "$atelier\.git")) { git -C D:\Larsen worktree add --force --detach $atelier origin/master }
           git -C $atelier checkout --quiet --force --detach origin/master
           $env:PYTHONPATH = $atelier
-          $passage = 'D:\Forge\.atelier\testeur'
+          $passage = 'D:\Larsen\.atelier\testeur'
           New-Item -ItemType Directory -Force $passage | Out-Null
           $mode = if ($env:SONDE -eq 'oui') { 'sonde' } else { 'jouer' }
           # La demande que lit pc\Testeur.cmd : un mot, jamais une commande.
@@ -70,8 +70,8 @@ jobs:
             Write-Output "::warning::$raison"
             if ($mode -eq 'jouer') { py -m atelier --projet $atelier testeur --attente $raison }
           }
-          if (-not (Get-ScheduledTask -TaskName ForgeTesteur -ErrorAction SilentlyContinue)) { Attendre $env:SANS_TACHE; exit 0 }
-          Start-ScheduledTask -TaskName ForgeTesteur
+          if (-not (Get-ScheduledTask -TaskName LarsenTesteur -ErrorAction SilentlyContinue)) { Attendre $env:SANS_TACHE; exit 0 }
+          Start-ScheduledTask -TaskName LarsenTesteur
           for ($i = 0; $i -lt 45 -and -not (Test-Path "$passage\passage.log"); $i++) { Start-Sleep -Seconds 2 }
           if (-not (Test-Path "$passage\passage.log")) { Attendre $env:SANS_SESSION; exit 0 }
           # Le passage attend l'écran trois quarts d'heure au plus, puis joue trois quarts d'heure au plus.
@@ -79,7 +79,7 @@ jobs:
           while (-not (Test-Path "$passage\passage.code") -and (Get-Date) -lt $fin) { Start-Sleep -Seconds 10 }
           Get-Content "$passage\passage.log" -Encoding UTF8
           if (-not (Test-Path "$passage\passage.code")) {
-            Stop-ScheduledTask -TaskName ForgeTesteur
+            Stop-ScheduledTask -TaskName LarsenTesteur
             Attendre $env:SANS_FIN
             exit 1
           }
@@ -104,7 +104,7 @@ jobs:
           $env:PATH = "$env:USERPROFILE\.local\bin;$env:APPDATA\npm;$env:PATH"
           # Le code de la chaîne tel que `testeur` l'a laissé : pas de fetch, il
           # a peut-être cassé là. Sans sa copie, celle du premier chantier répond.
-          $atelier = 'D:\Forge\.atelier\pilote-testeur'
-          if (-not (Test-Path "$atelier\atelier")) { $atelier = 'D:\Forge\.atelier\pilote-pc' }
+          $atelier = 'D:\Larsen\.atelier\pilote-testeur'
+          if (-not (Test-Path "$atelier\atelier")) { $atelier = 'D:\Larsen\.atelier\pilote-pc' }
           $env:PYTHONPATH = $atelier
           py -m atelier --projet $atelier testeur --attente $env:RAISON

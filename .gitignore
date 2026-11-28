@@ -1,87 +1,41 @@
-# Sorties de la commande
-sortie/
+# Python
 *.pyc
 __pycache__/
 .pytest_cache/
-
-# Photographies et rendus jetables
-/tmp/
-*.snapshot.json
-
-# Environnements
 .venv/
 venv/
 
-# Unity — jamais versionné, dans tout projet Unity du dépôt (3d/unity et les
-# projets archivés).
-3d/**/Library/
-3d/**/Temp/
-3d/**/Obj/
-3d/**/Build/
-3d/**/Builds/
-3d/**/Logs/
-3d/**/UserSettings/
-3d/**/*.csproj
-3d/**/*.sln
+# Les dossiers de travail de la chaîne sur une machine : chantiers des lots,
+# copies du pilote, passages du testeur.
+/.atelier/
 
-# Packs de l'Asset Store : leur licence interdit de les republier, et ce dépôt
-# est public. Chaque pack importé se range sous Assets/Vendor/, dans n'importe
-# quel projet. La règle ne nomme aucun chemin de projet : une règle attachée à un chemin cesse de
-# protéger le jour où le dossier bouge.
+# Unity — jamais versionné.
+unity/Library/
+unity/Temp/
+unity/Obj/
+unity/Build/
+unity/Builds/
+unity/Logs/
+unity/UserSettings/
+unity/*.csproj
+unity/*.sln
+
+# Les règles du jeu en C# sans Unity : ce que `dotnet` fabrique.
+coeur/**/bin/
+coeur/**/obj/
+
+# Packs achetés : chaque pack importé se range sous Assets/Vendor/, hors de
+# git comme dans Forge, et la chaîne relie ce dossier dans chaque chantier du
+# PC. Leur licence interdit de les republier : la règle protège le jour où le
+# dépôt s'ouvrirait. Elle ne nomme aucun chemin de projet : une règle
+# attachée à un chemin cesse de protéger le jour où le dossier bouge.
 **/Assets/Vendor/
 **/Assets/Vendor.meta
-# Emplacement d'import initial du Terrain Sample Project, avant rangement dans Vendor.
-**/Assets/TerrainDemoScene_HDRP/
-**/Assets/TerrainDemoScene_HDRP.meta
 
-# Les builds Windows du jeu, faits sur le PC : jamais publiés (ils embarquent
-# les packs de l'Asset Store).
+# Les builds Windows du jeu, faits sur le PC : jamais publiés ici (ils
+# embarquent les packs achetés).
 /builds/
 
-# Fabrique (archivée) : sorties de publication
-3d/archives/fabrique/donnees/Reports/*.tmp
-
-# Atelier 3D local : journaux et sauvegardes automatiques
-3d/local3d/*.log
-3d/local3d/v2/logs/
-3d/local3d/v2/cache/
-3d/local3d/alpin/sorties/cache/
-3d/local3d/alpin/sorties/logs/
-3d/local3d/alpin/sorties/visite/frames/
-3d/local3d/citadelle/*.log
-3d/local3d/citadelle/sorties/cache/
-3d/local3d/citadelle/sorties/logs/
-3d/local3d/citadelle/sorties/visite/frames/
+# Blender : sauvegardes automatiques.
 *.blend1
 *.blend2
-# Ville du désert : grilles binaires (≈ 27 Mo par implantation), refaites par
-# py 3d/local3d/atelier_desert.py terrain à partir de paysage.py.
-3d/local3d/desert/sorties/ville/*/*.f32
-3d/local3d/desert/sorties/ville/*/*.u8
-
-# Atelier 3D : ce qui ne se publie pas.
-# Un joueur autonome embarque les packs de l'Asset Store : leur licence interdit
-# de le republier, et ce dépôt est public.
-3d/local3d/*/sorties/joueur/
-# Caches, journaux et images de vidéo : refaits à chaque commande.
-3d/local3d/*/sorties/cache/
-3d/local3d/*/sorties/logs/
-3d/local3d/*/sorties/visite/frames/
-3d/local3d/*/logs/
-3d/local3d/*/cache/
-# Scènes .blend et textures procédurales en sortie : refaites par `fabriquer`
-# (plusieurs centaines de Mo). Les retouches manuelles vivent dans sources/,
-# qui reste versionné, comme les états de référence de sorties/diagnostic/.
-3d/local3d/*/sorties/villages/*/*.blend
-3d/local3d/*/sorties/textures/
-3d/local3d/v2/villages/*/*.blend
-# Images de diagnostic avant/après de la citadelle (≈ 665 Mo) : archive
-# « diagnostic-citadelle.zip » de la Release v0, à décompresser à la racine.
-3d/local3d/citadelle/sorties/diagnostic/**/*.png
-
-# L'atelier : état local de la machine qui fait tourner la chaîne — les
-# cartes de la boîte, les verrous de fichiers, le canal d'échange. Rien
-# de tout ça n'est du produit, et un agent qui fait `git add -A` — ils le
-# font tous — les enregistrerait sans le vouloir.
-.atelier/
-atelier-echange/

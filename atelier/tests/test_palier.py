@@ -17,6 +17,7 @@ import pytest
 
 from atelier import consignes, lots, palier
 from atelier.lots import Lot
+from atelier.projet import charger
 
 from conftest import MAINTENANT, PALIER, Agents, piloter
 
@@ -478,7 +479,7 @@ def test_la_demo_pose_la_note_du_cto_sur_l_issue_du_palier(projet, gh, depot, tm
     corps = palier.demo(piloter(projet, gh, depot, agents, tmp_path))
     pose = gh.issues_[5]["comments"][-1]["body"]
     assert pose.startswith(corps) and corps.startswith("# La démo du palier 1 — La première guerre\n")
-    assert "Le build figé : `D:\\Forge\\builds\\palier-1\\Jouer.cmd`\n" in corps
+    assert "Le build figé : `D:\\Larsen\\builds\\palier-1\\Jouer.cmd`\n" in corps
     assert "## Quoi essayer\nLève une armée, puis marche sur Biskra." in corps
     assert corps.endswith("<sub>Écrit par le CTO (claude/fable@high).</sub>")
     marque = _marques(gh)[-1]
@@ -504,19 +505,19 @@ def test_la_note_de_demo_attend_que_le_build_soit_construit(projet, gh, depot, t
     corps = palier.demo(pilote)
     assert siestes == [palier.PAS_DU_BUILD] * 2, "deux regards sans build fini, puis il l'est"
     assert gh.regards_du_build[0] == ("build-nuit.yml", "2026-11-16T09:58:00Z"), "deux minutes avant le lancement"
-    assert ("LE BUILD FIGÉ : D:\\Forge\\builds\\palier-1 (lancer palier-1\\Jouer.cmd) — construit à l'instant "
+    assert ("LE BUILD FIGÉ : D:\\Larsen\\builds\\palier-1 (lancer palier-1\\Jouer.cmd) — construit à l'instant "
             "(https://x/run/9)\n") in agents.appels[0]["consigne"]
-    assert "Le build figé : `D:\\Forge\\builds\\palier-1\\Jouer.cmd`\n" in corps
+    assert "Le build figé : `D:\\Larsen\\builds\\palier-1\\Jouer.cmd`\n" in corps
     assert any(l.startswith("#5 build figé") and "construit" in l for l in pilote.lignes)
 
 
 @pytest.mark.parametrize("builds, fait, en_tete", [
     ([{"status": "completed", "conclusion": "failure", "url": "https://x/run/9"}],
      "⚠️ sa construction a échoué (https://x/run/9) : le dossier porte un build plus ancien, ou rien",
-     "`D:\\Forge\\builds\\palier-1\\Jouer.cmd` (⚠️ sa construction a échoué : https://x/run/9)\n"),
+     "`D:\\Larsen\\builds\\palier-1\\Jouer.cmd` (⚠️ sa construction a échoué : https://x/run/9)\n"),
     ([{"status": "queued", "conclusion": None, "url": "https://x/run/9"}] * 60,
      "⚠️ pas encore construit après 50 minutes d'attente (https://x/run/9)",
-     "`D:\\Forge\\builds\\palier-1\\Jouer.cmd` (⚠️ pas encore construit quand cette note a été écrite)\n"),
+     "`D:\\Larsen\\builds\\palier-1\\Jouer.cmd` (⚠️ pas encore construit quand cette note a été écrite)\n"),
 ], ids=["le build échoue", "le build ne finit pas"])
 def test_un_build_rate_ou_inacheve_est_dit_au_cto_et_en_tete_de_la_note(projet, gh, depot, tmp_path, monkeypatch,
                                                                          builds, fait, en_tete):
@@ -554,7 +555,7 @@ def test_la_consigne_de_la_demo_porte_l_etat_de_chaque_lot_les_choix_a_revoir_et
     palier.demo(piloter(projet, gh, depot, agents, tmp_path))
     consigne = agents.appels[0]["consigne"]
     for attendu in ("Tous les lots du palier 1 « La première guerre » sont fermés, et son build est figé",
-                    "LE BUILD FIGÉ : D:\\Forge\\builds\\palier-1 (lancer palier-1\\Jouer.cmd)",
+                    "LE BUILD FIGÉ : D:\\Larsen\\builds\\palier-1 (lancer palier-1\\Jouer.cmd)",
                     "- #10 « Lever une armée » (monde) : livré", "  Ce que je vois à la démo : Une armée sur la carte.",
                     "- #11 « Les frontières » (interface) : en cours, étape 2 sur 2",
                     "- #12 « La caserne » (ville) : arrêté : il faut une licence",
@@ -599,7 +600,7 @@ def test_pc_en_pause_le_build_n_est_pas_lance_et_la_note_le_dit(projet, gh, depo
     gh.variables_["PC_ACTIF"] = "non"
     corps = palier.demo(piloter(projet, gh, depot, Agents(NOTE), tmp_path))
     assert "lancer_workflow" not in gh.noms_des_gestes()
-    assert "`D:\\Forge\\builds\\palier-1\\Jouer.cmd` (le PC est en pause : il n'a pas été construit)" in corps
+    assert "`D:\\Larsen\\builds\\palier-1\\Jouer.cmd` (le PC est en pause : il n'a pas été construit)" in corps
     assert "## Quoi essayer" in corps and _marques(gh)[-1]["etat"] == palier.DEMO
 
 
@@ -624,10 +625,11 @@ def test_une_etape_au_moins_est_preparee_d_avance():
 
 
 @pytest.mark.parametrize("fichier", ETAPES, ids=lambda f: f.name)
-def test_une_etape_preparee_a_la_forme_d_un_palier_et_ne_s_attend_pas_en_rond(projet, fichier):
-    """Le CTO la reprend pour proposer l'étape : une fiche bancale ferait un lot sans preuve ou sans machine."""
+def test_une_etape_preparee_a_la_forme_d_un_palier_et_ne_s_attend_pas_en_rond(fichier):
+    """Le CTO la reprend pour proposer l'étape : une fiche bancale ferait un lot sans preuve ou sans machine.
+    Elle se juge sur le vrai `atelier.toml` : ses pistes sont celles du jeu."""
     etape = json.loads(fichier.read_text(encoding="utf-8"))
-    schema = consignes.schema_palier(projet)
+    schema = consignes.schema_palier(charger(Path(__file__).resolve().parents[2]))
     assert set(schema["required"]) <= set(etape) and etape["titre"].strip() and etape["but"].strip()
     forme = schema["properties"]["fiches"]["items"]
     fiches = etape["fiches"]
@@ -639,7 +641,6 @@ def test_une_etape_preparee_a_la_forme_d_un_palier_et_ne_s_attend_pas_en_rond(pr
         for champ in ("piste", "machine", "meneur"):
             assert fiche[champ] in forme["properties"][champ]["enum"], f"fiche {rang} : {champ} = {fiche[champ]}"
         assert all(isinstance(k, int) and 1 <= k <= len(fiches) and k != rang for k in fiche.get("apres") or [])
-        assert (fiche["machine"] == "pc") == (fiche["piste"] != "monde"), f"fiche {rang} : Unity vit sur le PC"
 
     def attend(rang: int, vus: tuple[int, ...] = ()) -> None:
         assert rang not in vus, f"les fiches s'attendent en rond : {(*vus, rang)}"
@@ -648,8 +649,7 @@ def test_une_etape_preparee_a_la_forme_d_un_palier_et_ne_s_attend_pas_en_rond(pr
 
     for rang in range(1, len(fiches) + 1):
         attend(rang)
-    assert any(not f.get("apres") and f["machine"] == "vps" for f in fiches) and \
-        any(not f.get("apres") and f["machine"] == "pc" for f in fiches), "rien ne part tout de suite sur une machine"
+    assert any(not f.get("apres") for f in fiches), "aucune fiche ne part tout de suite"
 
 
 # ------------------------------------------------------ l'étape entière

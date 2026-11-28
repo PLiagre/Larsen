@@ -36,7 +36,7 @@ from .verrous import AucunVerrou
 
 _RUN = re.compile(r"/actions/runs/(\d+)/")
 _TRAVAIL = re.compile(r"/actions/runs/(\d+)/job/(\d+)")
-SIGNATURE = "\n\n🤖 Généré par la chaîne de Forge ([Claude Code](https://claude.com/claude-code))"
+SIGNATURE = "\n\n🤖 Généré par la chaîne de Larsen ([Claude Code](https://claude.com/claude-code))"
 NOMS = {CTO: "CTO", CHEF: "chef de lot", "developpeur": "développeur", RELECTEUR: "relecteur", LECTEUR: "lecteur",
         TESTEUR: "testeur"}
 

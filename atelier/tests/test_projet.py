@@ -62,18 +62,18 @@ def test_le_vrai_fichier_interdit_a_un_lot_les_regles_et_la_chaine(vrai):
     for chemin in ("CLAUDE.md", "AGENTS.md", "CAP.md", "atelier.toml", "atelier/pilote.py",
                    "atelier/tests/test_projet.py", ".github/workflows/tests.yml"):
         assert vrai.interdit(chemin), chemin
-    for chemin in ("jeu/sim/faim.py", "jeu/sim/CLAUDE.md", "3d/unity/Assets/Interface/Carte.cs", "docs/VISION.md"):
+    for chemin in ("coeur/Horloge.cs", "unity/Assets/Larsen/Heros.cs", "outils/decoupe.py", "docs/VISION.md", "docs/REGLES.md"):
         assert not vrai.interdit(chemin), chemin
 
 
-def test_le_vrai_fichier_nomme_le_coeur_du_moteur(vrai):
-    assert vrai.touche_le_coeur(["jeu/data/armees.toml", "jeu/sim/engine.py"])
-    assert not vrai.touche_le_coeur(["jeu/sim/faim.py", "jeu/sim/tests/test_engine.py"])
+def test_le_vrai_fichier_nomme_le_coeur_du_jeu(vrai):
+    assert vrai.touche_le_coeur(["unity/Assets/Larsen/Heros.cs", "coeur/Horloge.cs"])
+    assert not vrai.touche_le_coeur(["unity/Assets/Larsen/Heros.cs", "outils/decoupe.py", "docs/REGLES.md"])
     assert not vrai.touche_le_coeur([])
 
 
-def test_le_vrai_fichier_a_les_trois_pistes(vrai):
-    assert vrai.pistes == ("monde", "ville", "interface")
+def test_le_vrai_fichier_a_ses_quatre_pistes(vrai):
+    assert vrai.pistes == ("combat", "musique", "butin", "interface")
 
 
 def test_il_n_y_a_plus_de_plafond_de_lignes(vrai):
@@ -172,16 +172,16 @@ def test_la_table_des_roles_a_six_lignes_et_dit_le_parallelisme_et_le_poids_du_t
     assert lignes[5].split() == ["lecteur", "claude-haiku-5-5", "medium", "600", "s"]
     assert lignes[6].split() == ["testeur", "claude-opus-5-5", "high", "2700", "s"]
     assert lignes[-3:] == ["lots en même temps : vps 2, pc 2", "agents en même temps : claude 4",
-                           "verdict du testeur : il ouvre l'étape suivante ; après 2 « non tenue » de suite, le "
-                           "propriétaire décide"]
+                           "verdict du testeur : il informe ; le « oui » du propriétaire ouvre l'étape suivante"]
     assert table_des_roles(projet).splitlines()[-3:] == [
         "lots en même temps : vps 1, pc 1", "agents en même temps : sans plafond",
         "verdict du testeur : il informe ; le « oui » du propriétaire ouvre l'étape suivante"]
 
 
 def test_le_poids_du_verdict_du_testeur_se_regle_et_se_refuse_s_il_se_lit_mal(tmp_path, vrai):
-    """Sans la section, le testeur informe et le propriétaire ouvre : un dépôt ne perd pas sa garde par oubli."""
-    assert (vrai.testeur_ouvre, vrai.testeur_refus_max) == (True, 2)
+    """Sans la section, le testeur informe et le propriétaire ouvre : un dépôt ne perd pas sa garde par oubli.
+    Le vrai fichier le dit aussi : le testeur ne juge ni un combat ni le son, il n'ouvre donc aucune étape."""
+    assert (vrai.testeur_ouvre, vrai.testeur_refus_max) == (False, 2)
     assert (_charger(tmp_path, TOML).testeur_ouvre, _charger(tmp_path, TOML).testeur_refus_max) == (False, 2)
     regle = _charger(tmp_path, TOML + "\n[testeur]\nouvre = true\nrefus_max = 3\n")
     assert (regle.testeur_ouvre, regle.testeur_refus_max) == (True, 3)

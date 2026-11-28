@@ -14,7 +14,7 @@ une réussite sans photo) et ne garde que le plus dur.
 Il joue sur le PC, dans la session Windows ouverte du propriétaire : c'est le
 seul endroit où le jeu a un écran. Le pilote du VPS l'envoie par
 `testeur-pc.yml` ; le runner, qui tourne en service et n'a pas de bureau,
-démarre la tâche planifiée « ForgeTesteur », qui lance `python -m atelier
+démarre la tâche planifiée « LarsenTesteur », qui lance `python -m atelier
 testeur` dans la session ouverte. Le passage répond toujours sur l'issue de
 l'étape : son rapport, ou une attente. Il ne lance rien tant que le
 propriétaire est au clavier, et s'arrête dès qu'il reprend la main.
@@ -42,7 +42,7 @@ from .verrous import AucunVerrou
 ICI = Path(__file__).resolve().parent
 OUTIL = ICI / "jouer_le_build.ps1"
 GARDE = ICI / "garde_testeur.py"
-REPERES = ICI / "reperes-1400.md"
+REPERES = ICI / "reperes.md"
 
 # La marque d'un passage qui a rendu un verdict.
 JOUE = "joue"
@@ -204,8 +204,8 @@ class Bureau:
 
     def environnement(self) -> dict[str, str]:
         """Ce que l'outil lit : celui qui joue ne choisit ni le build, ni le dossier."""
-        return {"FORGE_TESTEUR_BUILD": str(self.build), "FORGE_TESTEUR_SORTIE": str(self.sortie),
-                "FORGE_TESTEUR_INACTIVITE": str(self.inactivite), "FORGE_TESTEUR_GESTES_MAX": str(self.gestes_max)}
+        return {"LARSEN_TESTEUR_BUILD": str(self.build), "LARSEN_TESTEUR_SORTIE": str(self.sortie),
+                "LARSEN_TESTEUR_INACTIVITE": str(self.inactivite), "LARSEN_TESTEUR_GESTES_MAX": str(self.gestes_max)}
 
     def _outil(self, action: str, delai: int = 120) -> tuple[int, str]:
         try:
@@ -277,7 +277,7 @@ def texte_d_attente(raison: str, build: str, quand: str, **champs) -> str:
     marque qui fait renvoyer le passage. `champs` : ce que la marque porte de
     plus (la mesure d'un appel interrompu)."""
     return (f"🤖 **testeur** (PC) : il attend pour jouer — {raison}.\n\nLe build figé est prêt : "
-            f"`D:\\Forge\\builds\\{build}\\Jouer.cmd`. Tu peux le jouer sans l'attendre. Le testeur ne joue que "
+            f"`D:\\Larsen\\builds\\{build}\\Jouer.cmd`. Tu peux le jouer sans l'attendre. Le testeur ne joue que "
             "quand tu as quitté le clavier depuis dix minutes ; le pilote le renvoie dans un quart d'heure.\n\n"
             + marque(**({"role": TESTEUR} | champs | {"etat": lots.ATTENTE, "quand": quand, "raison": raison})))
 
@@ -322,7 +322,7 @@ def jouer(projet: Projet, gh: GitHub, depot: Depot, *, journal: Path, builds: Pa
     if not verrous.prendre("testeur"):
         return attendre("un autre passage du testeur joue encore")
     try:
-        if not (builds / nom / "Forge.exe").is_file():
+        if not (builds / nom / "Larsen.exe").is_file():
             return attendre(f"le build figé `{nom}` n'est pas sur le PC")
         passage = (dossier or Path.home() / ".atelier" / "testeur") / f"palier-{numero}-{quand:%Y%m%dT%H%M%S}"
         bureau = bureau_de(build=builds / nom, sortie=passage)
@@ -331,7 +331,7 @@ def jouer(projet: Projet, gh: GitHub, depot: Depot, *, journal: Path, builds: Pa
             return attendre(dit)
         passage.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(projet.racine / "docs" / "VISION.md", passage / "vision.md")
-        shutil.copyfile(REPERES, passage / "reperes-1400.md")
+        shutil.copyfile(REPERES, passage / "reperes.md")
         fermes = [Lot.de(i) for i in gh.issues("closed")]
         livres = [l for l in fermes if l.est_un_lot and l.palier == numero and l.etat == "livre"]
         consigne = consignes.testeur(
@@ -386,7 +386,7 @@ def jouer(projet: Projet, gh: GitHub, depot: Depot, *, journal: Path, builds: Pa
             except Exception:  # noqa: BLE001 — des images manquées ne retiennent pas le verdict
                 publiees = []
             adresses |= dict(zip(copies, publiees))
-        corps = (f"# Le testeur a joué le palier {numero} — {titre}\n\nLe build figé : `D:\\Forge\\builds\\{nom}`, "
+        corps = (f"# Le testeur a joué le palier {numero} — {titre}\n\nLe build figé : `D:\\Larsen\\builds\\{nom}`, "
                  f"joué par l'écran seul, sans le code ni le service : {gestes} gestes, {len(presentes)} photos.\n\n"
                  + rapport_en_clair(sortie, verdict, raisons, adresses)
                  + f"\n\n<sub>Joué par le testeur ({res.agent}).</sub>")

@@ -3,7 +3,7 @@
     py pc\\disponibilite.py        (ou pc\\Disponibilite.cmd)
 
 Ce qu'elle montre : la charge du processeur, ce qui tourne de lourd (Python,
-Unity, Blender), les services des runners du PC (`pc-forge`, `pc-forge-2`) et
+Unity, Blender), les services des runners du PC (`pc-larsen`, `pc-larsen-2`) et
 s'ils ont un travail en cours.
 
 Ce qu'elle fait :
@@ -36,7 +36,7 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parents[1]
 VARIABLE = "PC_ACTIF"
-DEPOT_PAR_DEFAUT = "PLiagre/Forge"
+DEPOT_PAR_DEFAUT = "PLiagre/Larsen"
 RUNNER = re.compile(r"actions\.runner\.[\w.\-]+")
 ETATS = ("RUNNING", "STOPPED", "START_PENDING", "STOP_PENDING", "PAUSED", "PAUSE_PENDING", "CONTINUE_PENDING")
 ETATS_FR = {"RUNNING": "démarré", "STOPPED": "arrêté", "START_PENDING": "démarre", "STOP_PENDING": "s'arrête",
@@ -102,7 +102,7 @@ def noms_des_services(sortie_sc: str) -> list[str]:
 
 
 def nom_court(service: str) -> str:
-    """`actions.runner.PLiagre-Forge.pc-forge-2` : `pc-forge-2`, le nom que
+    """`actions.runner.PLiagre-Larsen.pc-larsen-2` : `pc-larsen-2`, le nom que
     GitHub montre."""
     return service.rsplit(".", 1)[-1]
 
@@ -241,7 +241,7 @@ def fenetre() -> int:
 
     depot = depot_du_projet()
     racine = tk.Tk()
-    racine.title("Forge — disponibilité du PC")
+    racine.title("Larsen — disponibilité du PC")
     racine.resizable(False, False)
     cadre = ttk.Frame(racine, padding=14)
     cadre.grid()

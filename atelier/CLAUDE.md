@@ -33,7 +33,7 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   `--bare` non plus : il ne chargerait pas les règles du dépôt.
 - **Un secret ne passe ni par l'argv ni par un journal.**
 - **Seul le compte du propriétaire commande** (`[projet].proprietaire`). Le
-  dépôt est public : ce qu'un autre compte écrit sur une issue n'est ni une
+  dépôt est privé, mais la règle tient : ce qu'un autre compte écrit sur une issue n'est ni une
   réponse, ni une consigne, ni un « oui », et n'arrive jamais à un agent.
   Le pilote écrit sous le même compte : tout commentaire qu'il pose sur une
   issue porte une marque, sinon il serait lu comme la parole du propriétaire.
@@ -41,13 +41,13 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   (`~/.atelier/testeur/<passage>`), avec deux outils, et `garde_testeur.py`
   refuse tout appel qui n'est ni son outil de jeu, écrit comme sa consigne
   l'écrit, ni la lecture de son dossier. Sa promesse ne porte ni « ce que je
-  vois à la démo » ni la règle du monde. Ce qui lui donnerait le chemin
+  vois à la démo » ni la règle du jeu. Ce qui lui donnerait le chemin
   (une touche, un nom de bouton, une coordonnée) n'entre jamais dans sa
   consigne.
 - **Son verdict se recalcule** (`testeur.verdict_qui_pese`) : la chaîne ne
   garde que le plus dur de ce qu'il dit et de ce que son récit impose, et
   une réussite sans photo ne compte pas. Ses repères d'histoire
-  (`reperes-1400.md`) et son outil vivent ici, hors de portée d'un lot.
+  (`reperes.md`) et son outil vivent ici, hors de portée d'un lot.
 
 ## Les tests
 
@@ -62,7 +62,7 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
 ## Les machines
 
 - **Le pilote tourne sur le VPS**, sous l'utilisateur `hermes`
-  (`ssh hermes-boost`), depuis `~/Forge` resté sur master. Le cron appelle
+  (`ssh hermes-boost`), depuis `~/Larsen` resté sur master. Le cron appelle
   `crons/repartiteur.sh` chaque minute ; le profil actif est
   `~/.atelier/etat/profil` (`jour`, `arret`), qu'on change par
   `crons/atelier-boucle jour` ou `arret`.
@@ -82,7 +82,7 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   (la marque `envoye` le porte) et le lot le garde. Un chantier ne porte
   qu'un passage à la fois (verrou `chantier-<nom>`), et les passages se
   partagent les verrous `git` et `captures`. Le PC a deux runners
-  (`pc-forge`, `pc-forge-2`), un par lot ; chaque chantier a sa copie du
+  (`pc-larsen`, `pc-larsen-2`), un par lot ; chaque chantier a sa copie du
   code de la chaîne (`.atelier/pilote-<chantier>`), et le build de la nuit
   son propre chantier (`.atelier/chantiers/build`) : aucun travail ne
   remet sur master un dossier où un autre travaille.
@@ -97,13 +97,13 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   et le suivant l'ouvre sur le verdict du testeur (`[testeur] ouvre`).
 - **Le testeur joue dans la session ouverte du propriétaire**, la seule où
   le jeu a un écran : un runner en service n'a pas de bureau. `testeur-pc.yml`
-  démarre la tâche planifiée « ForgeTesteur » (`pc\Installer_Testeur.cmd`,
+  démarre la tâche planifiée « LarsenTesteur » (`pc\Installer_Testeur.cmd`,
   une fois, sans élévation), qui lance `pc\Testeur.cmd` sans fenêtre. Le
   passage guette l'écran trois quarts d'heure, joue, et répond toujours sur
   l'issue : son rapport, ou une attente.
 - **L'écran est au propriétaire** : `jouer_le_build.ps1` ne lance rien tant
   qu'il est au clavier (dix minutes sans entrée), qu'une application tient
-  tout l'écran, que la session est verrouillée ou qu'un Forge tourne ; il
+  tout l'écran, que la session est verrouillée ou que le jeu tourne déjà ; il
   n'envoie aucun geste hors de la fenêtre du jeu, et s'arrête dès qu'une
   autre main touche la souris.
 
@@ -116,12 +116,10 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
 - **La branche `journal` se pousse après un `fetch`** : sans lui, une image
   publiée entre-temps par l'autre machine fait refuser la poussée.
 - **Windows compte les gestes du testeur comme des entrées** : sans la
-  mémoire de sa propre main (`%TEMP%\forge-testeur-main.txt`), l'outil se
+  mémoire de sa propre main (`%TEMP%\larsen-testeur-main.txt`), l'outil se
   prend pour le propriétaire et refuse de relancer le jeu.
 - **Une fenêtre lancée par une tâche de fond ne vient pas devant** : l'outil
   s'attache à la file d'entrée de la fenêtre qui y est, puis presse Alt.
-- **Un passage de lot qui fait tourner le jeu en service tient le port
-  8000** : le testeur attend qu'il le rende.
 - **`pc\Testeur.cmd --sonde`** dit si l'écran est libre sans rien lancer ;
   `gh workflow run testeur-pc.yml -f sonde=oui` le dit par le chemin de la
   chaîne, du runner jusqu'à la session ouverte.

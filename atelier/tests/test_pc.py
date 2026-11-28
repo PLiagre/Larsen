@@ -322,7 +322,7 @@ class FauxLancement:
         if self.xml:
             Path(self.apres("-testResults")).write_text(self.xml, encoding="utf-8")
         for nom in self.images:
-            (Path(self.apres("-forgeCaptures")) / nom).write_bytes(b"png")
+            (Path(self.apres("-larsenCaptures")) / nom).write_bytes(b"png")
         return self.code
 
 
@@ -356,28 +356,28 @@ def test_la_liste_des_assemblies_est_separee_par_un_point_virgule(lancer):
     unity = lancer(xml=XML)
     pc.jouer_les_tests(Path("chantier"), Path("sortie"))
     assemblies = unity.apres("-assemblyNames")
-    assert assemblies.split(";") == ["Forge.Pont.Tests", "Forge.Interface.Tests"] and "," not in assemblies
+    assert assemblies.split(";") == ["Larsen.Tests"] and "," not in assemblies
     assert unity.apres("-testPlatform") == "EditMode" and "-runTests" in unity.argv and "-batchmode" in unity.argv
 
 
 def test_les_chemins_passes_a_unity_sont_absolus(lancer, tmp_path):
-    """Le défaut : Unity lit un chemin relatif depuis son projet, et écrivait sous `3d/unity/3d/unity`."""
+    """Le défaut : Unity lit un chemin relatif depuis son projet, et écrivait sous `unity/unity`."""
     unity = lancer(xml=XML)
     pc.jouer_les_tests(Path("chantier"), Path("sortie"))
-    assert Path(unity.apres("-projectPath")) == tmp_path / "chantier" / "3d" / "unity"
+    assert Path(unity.apres("-projectPath")) == tmp_path / "chantier" / "unity"
     assert Path(unity.apres("-testResults")) == tmp_path / "sortie" / "tests.xml"
     assert all(Path(unity.apres(option)).is_absolute() for option in ("-projectPath", "-testResults", "-logFile"))
     unity = lancer(images=("plan.png",))
     pc.compiler_et_photographier(Path("chantier"), Path("captures"))
-    assert Path(unity.apres("-forgeCaptures")) == tmp_path / "captures"
-    assert all(Path(unity.apres(option)).is_absolute() for option in ("-projectPath", "-forgeCaptures", "-logFile"))
+    assert Path(unity.apres("-larsenCaptures")) == tmp_path / "captures"
+    assert all(Path(unity.apres(option)).is_absolute() for option in ("-projectPath", "-larsenCaptures", "-logFile"))
 
 
 def test_une_capture_propre_rend_ses_images(lancer, tmp_path):
     unity = lancer(journal="Tout va bien.", images=("plan.png", "caserne.png"), code=124)
     ok, images, fin = pc.compiler_et_photographier(Path("chantier"), Path("captures"))
     assert ok and [i.name for i in images] == ["caserne.png", "plan.png"] and fin == "Tout va bien."
-    assert unity.apres("-executeMethod") == "ForgeLocal3D.Capture.Photographier"
+    assert unity.apres("-executeMethod") == "Larsen.Capture.Photographier"
     assert "-nographics" not in unity.argv and "-quit" not in unity.argv, "une caméra doit rendre, et la capture rend la main"
 
 
@@ -396,9 +396,9 @@ def test_une_capture_ratee_le_dit(lancer, journal, images, code, dit):
 def test_le_scenario_n_est_passe_que_si_un_groupe_est_nomme(lancer):
     unity = lancer(images=("plan.png",))
     pc.compiler_et_photographier(Path("chantier"), Path("captures"))
-    assert "-forgeScenario" not in unity.argv
+    assert "-larsenScenario" not in unity.argv
     pc.compiler_et_photographier(Path("chantier"), Path("captures"), scenario="caserne")
-    assert unity.apres("-forgeScenario") == "caserne"
+    assert unity.apres("-larsenScenario") == "caserne"
 
 
 def test_la_version_d_unity_se_lit_dans_le_projet(tmp_path):

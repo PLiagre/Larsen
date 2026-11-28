@@ -1,0 +1,90 @@
+{
+  "palier_atteint": false,
+  "titre": "Une salle qui se joue",
+  "but": "Nettoyer une vraie salle : trois types d'ennemis qui frappent en mesure, des vagues qui s'enchaînent sans pause, les cinq actions du héros, et la mort suivie d'une relance en moins de cinq secondes.",
+  "fiches": [
+    {
+      "titre": "Trois ennemis, trois silhouettes",
+      "piste": "combat",
+      "machine": "pc",
+      "meneur": "chef",
+      "joueur": "J'affronte trois ennemis qui ne se jouent pas pareil : celui de contact, que je connais ; un tireur, qui me force à bouger ; un lourd, lent, que je ne pare qu'au bon moment. Je reconnais chacun à sa forme, même au milieu des autres.",
+      "samedi": "Trois silhouettes qu'on ne confond pas, même en ombre. Chacun annonce son attaque au sol, dans la couleur du danger, et frappe sur le temps : le contact sur chaque temps, le lourd un temps sur deux, le tireur sur le contretemps.",
+      "regle": "Chaque type d'ennemi a son motif rythmique, écrit en temps du morceau, et son annonce d'un nombre entier de temps. Le tir se pare et se renvoie comme un coup. Les chiffres de chaque ennemi (vie, dégâts, annonce, motif) vivent dans une donnée de réglage. Section « Les ennemis » de docs/REGLES.md.",
+      "preuves": [
+        "tests EditMode `Larsen.Tests` — rouge d'abord : sur 200 attaques de chaque type, chacune part sur un temps de son motif ; un motif vide échoue",
+        "un test compare les silhouettes : aucune des trois ne recouvre une autre au-delà du seuil fixé",
+        "un scénario de capture « ennemis » : les trois côte à côte, puis chacun pendant son annonce",
+        "à essayer manette en main : je sais lequel m'attaque sans le regarder en face, au son et à la zone"
+      ],
+      "hors_du_lot": "Pas de vagues ni de salle : le lot « Les vagues s'enchaînent » les assemble. Touche les ennemis et leurs données sous `unity/Assets/Larsen/`, pas le héros.",
+      "apres": []
+    },
+    {
+      "titre": "La spéciale et l'ultime",
+      "piste": "combat",
+      "machine": "pc",
+      "meneur": "chef",
+      "joueur": "J'ai mes cinq actions : à l'attaque, au dash et à la parade s'ajoutent une attaque spéciale, plus lente et plus large, et un ultime que mes gestes justes chargent.",
+      "samedi": "Une jauge d'ultime qui se remplit quand je joue sur le temps. La spéciale a son élan, lisible ; l'ultime, quand il part, se voit et s'entend de loin, sans jamais masquer une attaque ennemie.",
+      "regle": "La spéciale et l'ultime partent à l'image où le bouton est pressé, comme les autres actions ; sur le temps, elles reçoivent le même bonus. L'ultime ne se charge que par les gestes sur le temps, et se vide à l'usage. Les effets visuels du héros sont plafonnés en taille et en opacité. Leurs chiffres vivent dans la donnée de réglage du héros. Section « Le héros » de docs/REGLES.md.",
+      "preuves": [
+        "tests EditMode `Larsen.Tests` — l'automate du héros avec ses cinq actions : ce que chacune interrompt, ce qui l'interrompt ; la charge de l'ultime ne bouge pas sur un geste hors du temps",
+        "un test borne la taille et l'opacité des effets du héros",
+        "un scénario de capture « spéciale et ultime »",
+        "à essayer manette en main : les cinq boutons tombent sous les doigts sans regarder la manette"
+      ],
+      "hors_du_lot": "Une seule arme. Touche le héros et ses données sous `unity/Assets/Larsen/`, pas les ennemis.",
+      "apres": []
+    },
+    {
+      "titre": "Une salle se décrit en données",
+      "piste": "combat",
+      "machine": "vps",
+      "meneur": "developpeur",
+      "joueur": "Rien de neuf à la manette : ce lot pose ce dont les vagues ont besoin. Une salle s'écrit dans un fichier : ses vagues, qui les compose, et quand la suivante arrive.",
+      "samedi": "Rien à l'écran. Un relevé : la salle d'essai, vague par vague, avec l'instant d'arrivée de chacune compté en temps du morceau.",
+      "regle": "Une salle est une suite de vagues. Chaque vague nomme ses ennemis et son déclencheur : un nombre de temps après la précédente, ou un nombre d'ennemis restants, le premier des deux qui arrive. Ces règles s'écrivent dans `coeur/`, sans Unity. Une salle illisible, vide, ou dont une vague ne peut jamais partir est refusée avec sa raison. Section « Les salles » de docs/REGLES.md.",
+      "preuves": [
+        "dotnet test coeur/Larsen.Coeur.sln --filter Salle — rouge d'abord : la salle d'essai rend ses vagues dans l'ordre et aux instants attendus ; une salle sans vague échoue",
+        "dotnet test coeur/Larsen.Coeur.sln --filter SalleRefusee — une vague qui ne peut jamais partir est refusée, et le message la nomme"
+      ],
+      "hors_du_lot": "Aucun ennemi n'apparaît : le lot « Les vagues s'enchaînent » lit ces données dans Unity. Touche `coeur/` et `docs/REGLES.md`.",
+      "apres": []
+    },
+    {
+      "titre": "Les vagues s'enchaînent",
+      "piste": "combat",
+      "machine": "pc",
+      "meneur": "chef",
+      "joueur": "Je nettoie une salle entière : les ennemis arrivent par vagues, la suivante entre avant que j'aie fini la précédente, et la salle s'ouvre quand le dernier tombe.",
+      "samedi": "Une salle fermée, trois ou quatre vagues qui mêlent les trois ennemis. Aucun temps mort entre deux vagues. À la fin, la porte s'ouvre.",
+      "regle": "La salle joue les vagues que sa donnée décrit, à leurs instants. Un ennemi entre sur un temps. La salle est finie quand la dernière vague est partie et qu'il ne reste aucun ennemi. Le combo et les couches du morceau continuent d'une vague à l'autre. Section « Les salles » de docs/REGLES.md.",
+      "preuves": [
+        "tests EditMode `Larsen.Tests` — la salle d'essai : chaque vague entre à l'instant que la donnée dit, sur un temps ; la porte ne s'ouvre pas tant qu'un ennemi vit",
+        "un scénario de capture « salle » : le milieu de la deuxième vague, à l'écran chargé, où chaque attaque reste lisible",
+        "à essayer manette en main : une salle d'un trait, sans chercher quoi faire"
+      ],
+      "hors_du_lot": "Une seule salle, pas de porte à choisir ni de récompense : c'est l'étape 3.",
+      "apres": [1, 3]
+    },
+    {
+      "titre": "Mourir et relancer en cinq secondes",
+      "piste": "interface",
+      "machine": "pc",
+      "meneur": "developpeur",
+      "joueur": "Quand je meurs, un seul geste me remet au début de la salle, en moins de cinq secondes. Le morceau repart avec moi.",
+      "samedi": "Un écran de mort sobre : ce qui m'a tué, mon meilleur combo, un bouton pour relancer, déjà sélectionné. Le morceau retombe à sa première couche et repart sur la mesure.",
+      "regle": "De la mort au premier geste possible de la tentative suivante : cinq secondes au plus, chargement compris. La relance remet la salle, le héros, le combo et les couches à leur état de départ. sans objet pour le reste.",
+      "preuves": [
+        "tests EditMode `Larsen.Tests` — après une relance, la salle, le héros, le combo et les couches sont à l'état de départ",
+        "un test mesure la durée de la relance et échoue au-delà de cinq secondes",
+        "un scénario de capture « mort »",
+        "la preuve de l'étape, manette en main : entrer dans la salle, mourir, relancer, la nettoyer, sans geste à connaître"
+      ],
+      "hors_du_lot": "Pas de hub, pas d'objet gardé, pas de progression entre deux tentatives : ils reviennent après la tranche jouable.",
+      "apres": [2, 4]
+    }
+  ],
+  "note": "Préparée avant que l'étape 0 soit jouée : à corriger de ce que le prototype aura appris, en commençant par ce que le propriétaire aura dit manette en main. Partent ensemble : les trois ennemis et la spéciale sur le PC, la salle en données sur le VPS ; puis les vagues, puis la mort et la relance."
+}

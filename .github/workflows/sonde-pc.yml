@@ -2,7 +2,7 @@ name: sonde-pc
 
 # Les agents du PC répondent-ils, dans le contexte du service ?
 #
-# Les runners `pc-forge` et `pc-forge-2` tournent en service sous le compte
+# Les runners `pc-larsen` et `pc-larsen-2` tournent en service sous le compte
 # du propriétaire : ils ne voient ni le PATH ni l'environnement de sa
 # session. Une sonde lancée à la main dans un terminal ne prouve donc rien
 # pour la chaîne ; celle-ci tourne là où tourne un lot « pc », avec le même
@@ -11,7 +11,7 @@ name: sonde-pc
 # travaille). Elle appelle chaque agent du rôle comme la chaîne l'appelle,
 # avec son modèle exact.
 #
-# Lancer : gh workflow run sonde-pc.yml -R PLiagre/Forge
+# Lancer : gh workflow run sonde-pc.yml -R PLiagre/Larsen
 # Lancée deux fois de suite, elle sonde les deux runners : chacun en prend une.
 
 on:
@@ -38,9 +38,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
           # Le même PATH que lot-pc.yml : c'est lui qu'on éprouve.
           $env:PATH = "$env:USERPROFILE\.local\bin;$env:APPDATA\npm;$env:PATH"
-          git -C D:\Forge fetch --quiet --prune origin
-          $atelier = 'D:\Forge\.atelier\pilote-sonde'
-          if (-not (Test-Path "$atelier\.git")) { git -C D:\Forge worktree add --force --detach $atelier origin/master }
+          git -C D:\Larsen fetch --quiet --prune origin
+          $atelier = 'D:\Larsen\.atelier\pilote-sonde'
+          if (-not (Test-Path "$atelier\.git")) { git -C D:\Larsen worktree add --force --detach $atelier origin/master }
           git -C $atelier checkout --quiet --force --detach origin/master
           $env:PYTHONPATH = $atelier
           Write-Output "compte : $env:USERNAME · profil : $env:USERPROFILE"

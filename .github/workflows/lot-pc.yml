@@ -3,12 +3,12 @@ name: lot-pc
 # Un lot « machine : pc » (Unity, Blender), travaillé sur le PC du propriétaire.
 #
 # Le pilote du VPS le lance par `workflow_dispatch`, jamais par `pull_request` :
-# le dépôt est public, et une fourche ne doit rien lancer sur le PC. Les
-# runners `pc-forge` et `pc-forge-2` tournent en service sous le compte du
+# le code d'une PR ne doit rien lancer sur le PC. Les
+# runners `pc-larsen` et `pc-larsen-2` tournent en service sous le compte du
 # propriétaire : c'est là que vivent Claude Code, la licence Unity et les
 # packs de l'Asset Store.
 #
-# Tout se passe dans des worktrees de D:\Forge, ignorés par git :
+# Tout se passe dans des worktrees de D:\Larsen, ignorés par git :
 #   .atelier\pilote-<chantier>     le code de la chaîne, sur master : une
 #                                  copie par chantier, pour qu'un passage ne
 #                                  récrive pas le code sous celui d'à côté
@@ -41,7 +41,7 @@ jobs:
     runs-on: [self-hosted, Windows, unity]
     timeout-minutes: 180
     steps:
-      - name: Le lot, dans le worktree de D:\Forge
+      - name: Le lot, dans le worktree de D:\Larsen
         shell: powershell
         env:
           ISSUE: ${{ inputs.issue }}
@@ -55,13 +55,13 @@ jobs:
           # Le nom du chantier entre dans un chemin : seuls ceux que le pilote
           # nomme passent.
           if ($env:CHANTIER -notmatch '^pc(-[0-9]+)?$') { throw "chantier inconnu : $env:CHANTIER" }
-          git -C D:\Forge fetch --quiet --prune origin
-          $atelier = "D:\Forge\.atelier\pilote-$env:CHANTIER"
-          if (-not (Test-Path "$atelier\.git")) { git -C D:\Forge worktree add --force --detach $atelier origin/master }
+          git -C D:\Larsen fetch --quiet --prune origin
+          $atelier = "D:\Larsen\.atelier\pilote-$env:CHANTIER"
+          if (-not (Test-Path "$atelier\.git")) { git -C D:\Larsen worktree add --force --detach $atelier origin/master }
           git -C $atelier checkout --quiet --force --detach origin/master
           $env:PYTHONPATH = $atelier
-          py -m atelier --projet $atelier pc --depot-local D:\Forge --issue $env:ISSUE --chantier $env:CHANTIER `
-            --vendor D:\Forge\3d\unity\Assets\Vendor
+          py -m atelier --projet $atelier pc --depot-local D:\Larsen --issue $env:ISSUE --chantier $env:CHANTIER `
+            --vendor D:\Larsen\unity\Assets\Vendor
 
   repondre:
     needs: lot
@@ -82,9 +82,9 @@ jobs:
           # Le code de la chaîne tel que `lot` l'a laissé : pas de fetch, il a
           # peut-être cassé là. Si `lot` est tombé avant de poser la copie de
           # son chantier, celle du premier chantier répond.
-          $atelier = 'D:\Forge\.atelier\pilote-pc'
-          if ($env:CHANTIER -match '^pc(-[0-9]+)?$' -and (Test-Path "D:\Forge\.atelier\pilote-$env:CHANTIER\atelier")) {
-            $atelier = "D:\Forge\.atelier\pilote-$env:CHANTIER"
+          $atelier = 'D:\Larsen\.atelier\pilote-pc'
+          if ($env:CHANTIER -match '^pc(-[0-9]+)?$' -and (Test-Path "D:\Larsen\.atelier\pilote-$env:CHANTIER\atelier")) {
+            $atelier = "D:\Larsen\.atelier\pilote-$env:CHANTIER"
           }
           $env:PYTHONPATH = $atelier
           py -m atelier --projet $atelier marquer-attente --issue $env:ISSUE --raison $env:RAISON

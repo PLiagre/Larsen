@@ -2,7 +2,7 @@ name: security
 
 # Un seul travail : refuser un secret committé. Le dépôt n'a plus de jeton
 # ni de configuration d'agent, mais un secret entré
-# par accident dans un dépôt public ne se rattrape pas — ce contrôle coûte
+# par accident dans un dépôt ne se rattrape pas — ce contrôle coûte
 # vingt lignes et il reste.
 #
 # C'est l'un des deux contrôles que la protection de master exige, avec

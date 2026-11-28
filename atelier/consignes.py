@@ -17,6 +17,10 @@ import sys
 from .lots import Lot, Question
 from .projet import CHEF, DEVELOPPEUR, Projet
 
+# Le jeu, pour les consignes qui ne reçoivent pas le projet : le lecteur et le testeur.
+_JEU = "Larsen"
+_GENRE = "un action roguelite musical vu de dessus"
+
 _FRONTIERE = ("Tu ne fais ni `git commit`, ni `git push`, ni aucune commande `gh` : le pilote de la chaîne "
               "enregistre, pousse et parle à GitHub.")
 
@@ -48,7 +52,7 @@ _QUESTION = _objet({
                               "cout": _chaine("ce que cette réponse coûte")}, ("lettre", "reponse"))),
     "recommandation": _objet({"lettre": _chaine(), "pourquoi": _chaine()}, ("lettre", "pourquoi")),
 }, ("texte", "options", "recommandation"))
-_TEST_CHANGE = _objet({"fichier": _chaine(), "pourquoi": _chaine("la règle du monde qui a changé")},
+_TEST_CHANGE = _objet({"fichier": _chaine(), "pourquoi": _chaine("la règle du jeu qui a changé")},
                       ("fichier", "pourquoi"))
 _COMMANDE = _objet({"commande": _chaine(), "resultat": _chaine("ce qu'elle a rendu, en une ligne")},
                    ("commande", "resultat"))
@@ -122,7 +126,7 @@ SCHEMA_TESTEUR = _objet({
     }, ("quoi", "photo"))),
     "defauts": _liste(_objet({
         "quoi": _chaine("ce qui est faux, incohérent ou brouillon, et à quoi un joueur le voit"),
-        "nature": {"type": "string", "enum": ["regle", "histoire", "chiffre", "ecran", "finition"]},
+        "nature": {"type": "string", "enum": ["regle", "univers", "chiffre", "ecran", "finition"]},
         "gravite": {"type": "string", "enum": ["bloquant", "genant", "mineur"]},
         "photo": _chaine("le nom de la photo"),
     }, ("quoi", "nature", "gravite", "photo"))),
@@ -139,8 +143,8 @@ def schema_fiche(projet: Projet) -> dict:
         "meneur": {"type": "string", "enum": ["chef", "developpeur"]},
         "joueur": _chaine("ce que je joue de plus : le geste, et ce qu'il décide"),
         "samedi": _chaine("ce que je vois à la démo, en mots de joueur"),
-        "regle": _chaine("la règle du monde, son niveau de fidélité, la section de MODELE.md ; « sans objet » "
-                         "pour un écran"),
+        "regle": _chaine("la règle du jeu : comment ça marche, ses chiffres, la section de docs/REGLES.md qui "
+                         "change ; « sans objet » pour un écran"),
         "preuves": _liste(_chaine("une commande qui peut échouer, ou la capture qu'on regarde")),
         "hors_du_lot": _chaine("ce que ce lot ne fait pas"),
         "apres": _liste({"type": "integer", "description": "le rang, dans ta liste, d'une fiche qu'elle attend"}),
@@ -173,12 +177,12 @@ def schema_palier(projet: Projet) -> dict:
 def sous_agents(projet: Projet) -> dict:
     """Le développeur, que le chef appelle dans sa session."""
     return {"developpeur": {
-        "description": "Le développeur de Forge : fait une tâche bornée que le chef de lot lui confie (un fichier, "
+        "description": f"Le développeur de {projet.nom} : fait une tâche bornée que le chef de lot lui confie (un fichier, "
                        "un test, un écran), dans le dossier du lot, et rend un compte rendu court.",
-        "prompt": ("Tu es le développeur de Forge. Le chef de lot te confie une tâche bornée : fais-la, et elle "
+        "prompt": (f"Tu es le développeur de {projet.nom}. Le chef de lot te confie une tâche bornée : fais-la, et elle "
                    "seule. Lis `AGENTS.md` et le `CLAUDE.md` de la zone où tu travailles. Joue les tests de ce que "
-                   "tu touches (un fichier de test, `-k` pour un nom), jamais la suite entière. Tu ne décides "
-                   "d'aucune règle du monde : si la tâche en demande une, arrête-toi et dis-le au chef. "
+                   "tu touches (un fichier de test, un nom), jamais la suite entière. Tu ne décides "
+                   "d'aucune règle du jeu : si la tâche en demande une, arrête-toi et dis-le au chef. "
                    f"{_FRONTIERE} Écris en français. Termine par un compte rendu d'une à trois lignes : ce que tu "
                    "as fait, les tests joués et leur résultat."),
         "model": projet.agent(DEVELOPPEUR).modele,
@@ -191,7 +195,7 @@ def corps_de_fiche(fiche: dict, *, depend_de: list[int] = (), decoupe_de: int | 
     morceaux = [
         "## Ce que je joue de plus", fiche.get("joueur", "").strip(), "",
         "## Ce que je vois à la démo", fiche.get("samedi", "").strip(), "",
-        "## La règle du monde", fiche.get("regle", "").strip() or "sans objet", "",
+        "## La règle du jeu", fiche.get("regle", "").strip() or "sans objet", "",
         "## Les preuves", preuves, "",
     ]
     if (fiche.get("hors_du_lot") or "").strip():
@@ -219,7 +223,7 @@ def _capture(lot: Lot) -> str:
     if lot.machine != "pc":
         return ""
     return ("- Ce lot se voit à l'écran : écris un scénario de capture qui pose ce que le lot ajoute ou joue son "
-            "geste, et place la caméra pour qu'on le voie (`3d/unity/Assets/ForgeLocal3D/Editor/Captures/`, sur le "
+            "geste, et place la caméra pour qu'on le voie (`unity/Assets/Larsen/Editor/Captures/`, sur le "
             "modèle de `ScenarioExemple.cs` : `[ScenarioDeCapture(\"<groupe>\", \"<nom>\")]`, le groupe nommé "
             "d'après ce qu'il montre, jamais d'après un numéro). Rends son groupe dans `capture` : quand le plan "
             "est fini, le PC joue les tests EditMode, puis ce scénario, et joint ses images à la PR.\n")
@@ -230,11 +234,11 @@ def _regles_du_meneur(projet: Projet, lot: Lot) -> str:
     confier = ("- Tu codes le difficile toi-même. Tu confies au sous-agent `developpeur` les tâches bornées (un "
                "fichier, un test, un écran, une donnée), une à la fois, avec les fichiers et la règle à suivre ; "
                "tu relis ce qu'il rend avant de continuer.\n" if lot.meneur == CHEF else
-               "- Tu ne décides d'aucune règle du monde : si le lot en demande une que la fiche ne donne pas, "
+               "- Tu ne décides d'aucune règle du jeu : si le lot en demande une que la fiche ne donne pas, "
                "pose la question.\n")
-    return f"""Tu es {role} de Forge. Tu mènes le lot #{lot.numero} « {lot.titre} » du plan à la fusion, dans cette session : elle sera reprise à chaque étape et à chaque correction, tu t'y souviendras de tout.
+    return f"""Tu es {role} de {projet.nom}. Tu mènes le lot #{lot.numero} « {lot.titre} » du plan à la fusion, dans cette session : elle sera reprise à chaque étape et à chaque correction, tu t'y souviendras de tout.
 
-Lis d'abord `AGENTS.md`, `CAP.md` (le palier en cours), le `CLAUDE.md` de chaque zone que tu touches, et `jeu/sim/MODELE.md` si le lot touche le monde.
+Lis d'abord `AGENTS.md`, `CAP.md` (le palier en cours), le `CLAUDE.md` de chaque zone que tu touches s'il existe, `docs/VISION.md`, et `docs/REGLES.md` si le lot touche une règle du jeu.
 
 La fiche du lot (issue #{lot.numero}) :
 -----
@@ -242,12 +246,13 @@ La fiche du lot (issue #{lot.numero}) :
 -----
 
 Tes règles :
-{confier}- Joue les tests de ce que tu touches avant de rendre la main : un fichier de test, `-k` pour un nom (par exemple `{_py()} -m pytest jeu/sim/tests/test_lieux.py -q -k ouverture`), et les commandes des preuves de la fiche. Jamais la suite entière ni une simulation de plus de {projet.jours_max} jours : la chaîne les refuse, la CI joue la suite après la poussée et la nuit joue les longues preuves.
-- Un changement du monde met à jour les tests qu'il touche, dans ce lot, aussi stricts, et tu dis pourquoi dans `tests_changes` : la règle qui a changé. Un test juge le monde livré : jamais un drapeau, une fixture ou un paramètre qui rejoue l'ancienne règle pour garder l'ancien test vert.
-- Un changement du monde met à jour `jeu/sim/MODELE.md` dans ce lot.
+{confier}- Joue les tests de ce que tu touches avant de rendre la main : un fichier de test, un nom (par exemple `{_py()} -m pytest atelier/tests/test_lots.py -q -k depend`, ou `dotnet test --filter <nom>` pour du C# sans Unity), et les commandes des preuves de la fiche. Jamais la suite entière : la chaîne la refuse, et la CI la joue après la poussée. Unity ne tourne que sur le PC : pour un lot `pc`, ses tests EditMode sont joués par le passage du PC, qui te rend leur résultat.
+- Un changement de règle du jeu met à jour les tests qu'il touche, dans ce lot, aussi stricts, et tu dis pourquoi dans `tests_changes` : la règle qui a changé. Un test juge le jeu livré : jamais un drapeau, une fixture ou un paramètre qui rejoue l'ancienne règle pour garder l'ancien test vert.
+- Un changement de règle du jeu met à jour `docs/REGLES.md` dans ce lot : la règle, et ses chiffres.
+- Le temps se lit sur l'horloge audio, jamais sur les images ni sur l'horloge du système. Un chiffre de réglage (une fenêtre, un bonus, une durée) vit dans une donnée, pas dans le code.
 - Jamais dans : {_interdits(projet)}. Le pilote retire ces changements.
 - Un commentaire dit ce que le code fait et la contrainte qu'il respecte : ni date, ni numéro de lot, ni auteur.
-- Si le lot exige une décision que tu n'as pas le droit de prendre (une règle du monde que la fiche ne donne pas, deux lectures de la fiche qui se valent), rends `question` : la question en une phrase, deux à quatre réponses avec ce que chacune coûte, et ta recommandation. Le CTO tranche, et le lot continue.
+- Si le lot exige une décision que tu n'as pas le droit de prendre (une règle du jeu que la fiche ne donne pas, deux lectures de la fiche qui se valent), rends `question` : la question en une phrase, deux à quatre réponses avec ce que chacune coûte, et ta recommandation. Le CTO tranche, et le lot continue.
 {_capture(lot)}- {_FRONTIERE}
 - Écris en français : code, commentaires, compte rendu."""
 
@@ -325,15 +330,16 @@ def relecteur(projet: Projet, lot: Lot, *, url: str, sha: str, plan_ecrit: str, 
               lfs_illisibles: tuple[str, ...] = (), decisions: tuple[str, ...] = (), cto: bool = False,
               captures_lisibles: tuple[str, ...] = (), captures_illisibles: tuple[str, ...] = (),
               coeur: tuple[str, ...] = (), deja_relu: str = "") -> str:
-    qui = ("le CTO de Forge, et tu relis ce lot après le relecteur parce qu'il touche le cœur du moteur" if cto
-           else "le relecteur de Forge")
+    qui = (f"le CTO de {projet.nom}, et tu relis ce lot après le relecteur parce qu'il touche le cœur du jeu" if cto
+           else f"le relecteur de {projet.nom}")
     du_coeur = ", ".join(f"`{f}`" for f in coeur) or "ses fichiers du cœur"
     second_regard = (f"\nLe relecteur, un autre que toi, a relu ce lot en entier et l'a accepté. Sa relecture :\n-----\n"
                      f"{deja_relu.strip()[:6000] or '(non retrouvée)'}\n-----\nNe refais pas son travail : vérifie ce "
-                     f"qu'il a pu manquer, et juge d'abord ce que le lot change dans le cœur du moteur ({du_coeur}) : "
-                     "l'ordre du tick, le déterminisme, le chemin des intentions (le joueur et l'IA par le même), et ce "
-                     "que chaque jour du monde coûte de plus (ce qui peut se calculer à la demande ne se recalcule pas "
-                     "à chaque tick).\n" if cto else "")
+                     f"qu'il a pu manquer, et juge d'abord ce que le lot change dans le cœur du jeu ({du_coeur}) : "
+                     "le temps lu sur l'horloge audio et nulle part ailleurs, le déterminisme (les mêmes entrées "
+                     "aux mêmes instants rendent le même jugement), la fenêtre du temps et son calibrage, et ce que "
+                     "chaque image coûte de plus (ce qui peut se calculer une fois par temps ne se recalcule pas à "
+                     "chaque image).\n" if cto else "")
     images = ""
     if captures_lisibles:
         images += ("\nLes captures du lot sont rangées dans ce dossier. Ouvre chacune avec l'outil de lecture et dis "
@@ -343,7 +349,7 @@ def relecteur(projet: Projet, lot: Lot, *, url: str, sha: str, plan_ecrit: str, 
                    + ". Dis dans ton résumé que tu ne les as pas vues.\n")
     non_declares = (f"\nCes fichiers de test sont modifiés sans qu'une raison soit donnée : "
                     + ", ".join(f"`{f}`" for f in tests_non_declares)
-                    + ". Juge chacun dans le diff : sans règle du monde qui le justifie, c'est un constat bloquant.\n"
+                    + ". Juge chacun dans le diff : sans règle du jeu qui le justifie, c'est un constat bloquant.\n"
                     if tests_non_declares else "")
     lfs = ""
     if lfs_lisibles:
@@ -356,7 +362,7 @@ def relecteur(projet: Projet, lot: Lot, *, url: str, sha: str, plan_ecrit: str, 
                f"{rapports.strip()[:8000]}\n-----\n" if rapports.strip() else "")
     return f"""Tu es {qui}. Tu n'as pas écrit ce code et tu ne le modifies pas.
 
-Relis le lot #{lot.numero} « {lot.titre} » : la PR {url}, révision {sha[:7]}. Ce dossier est cette révision. Lis `AGENTS.md` et le `CLAUDE.md` des zones touchées. Lis d'abord la fiche et le diff (`git diff origin/{projet.branche_base}...HEAD`), ensuite seulement ce que le meneur en dit.
+Relis le lot #{lot.numero} « {lot.titre} » : la PR {url}, révision {sha[:7]}. Ce dossier est cette révision. Lis `AGENTS.md`, `docs/REGLES.md` et le `CLAUDE.md` des zones touchées s'il existe. Lis d'abord la fiche et le diff (`git diff origin/{projet.branche_base}...HEAD`), ensuite seulement ce que le meneur en dit.
 
 La fiche du lot :
 -----
@@ -371,21 +377,21 @@ Les tests changés, et la raison donnée pour chacun :
 {tests_declares.strip() or "(aucun test existant n'est déclaré changé)"}
 -----
 {non_declares}{comptes}{lfs}{images}{second_regard}
-La CI est verte : elle a joué la suite. Tu peux rejouer un fichier de test (`{_py()} -m pytest <fichier> -q -k <nom>`) pour vérifier une affirmation, jamais la suite entière.
+La CI est verte : elle a joué la suite. Tu peux rejouer un fichier de test (`{_py()} -m pytest <fichier> -q -k <nom>`, ou `dotnet test --filter <nom>`) pour vérifier une affirmation, jamais la suite entière.
 
 Vérifie, du plus grave au plus léger :
 1. Rien ne touche {_interdits(projet)}, et le diff fait ce que la fiche demande, pas autre chose.
-2. Les principes du jeu d'`AGENTS.md` : une seule simulation (une vue ne décide aucun nombre), un modificateur change un taux et ne crée ni kilo ni pièce, ses chiffres sont dans `jeu/data/`, tout geste est une intention que l'IA peut déposer, déterminisme tenu.
+2. Les principes du jeu d'`AGENTS.md` : le temps se lit sur l'horloge audio, jamais sur les images ; agir sur le temps récompense et agir hors du temps ne punit jamais ; aucun bonus chiffré n'est sans plafond ; un chiffre de réglage vit dans une donnée, pas dans le code ; la couleur du danger ne sert qu'aux attaques ennemies ; déterminisme tenu.
 3. Chaque preuve de la fiche est mesurée par un test ou une commande qui peut échouer.
-4. Les tests changés : chacun l'est parce qu'une règle du monde a changé, il reste aussi strict, et il juge le monde livré. Un test basculé sur un « monde d'avant » (un drapeau, une fixture, un paramètre qui rejoue l'ancienne règle) est un constat bloquant. Un test retiré sans remplaçant aussi strict l'est aussi.
+4. Les tests changés : chacun l'est parce qu'une règle du jeu a changé, il reste aussi strict, et il juge le jeu livré. Un test basculé sur un « jeu d'avant » (un drapeau, une fixture, un paramètre qui rejoue l'ancienne règle) est un constat bloquant. Un test retiré sans remplaçant aussi strict l'est aussi.
 5. Ce que le lot prétend est vrai : lis le code, pas seulement le compte rendu.
-6. La promesse au joueur : ce que la fiche dit que je joue de plus et que je vois samedi, le diff le donne. Pour un lot `pc`, le compte rendu du PC dit si Unity compile. Une capture que la fiche demande et qui manque, ou qui ne montre pas ce que la fiche promet, est un constat bloquant. Ce que tu n'as pas pu vérifier, dis-le dans ton résumé.
+6. La promesse au joueur : ce que la fiche dit que je joue de plus et que je vois à la démo, le diff le donne. Pour un lot `pc`, le compte rendu du PC dit si Unity compile. Une capture que la fiche demande et qui manque, ou qui ne montre pas ce que la fiche promet, est un constat bloquant. Ce que tu n'as pas pu vérifier, dis-le dans ton résumé.
 
 Rends ton verdict. `CORRIGER` seulement pour un constat bloquant : chacun avec son fichier, sa ligne et ce qu'il faut à la place. Un constat mineur n'empêche pas `ACCEPTE`. Ne demande au meneur que ce qu'il peut faire dans son lot. Écris en français. {_FRONTIERE}""" + _decisions(decisions)
 
 
 def resume_ci(journal: str) -> str:
-    return f"""Tu es le lecteur de Forge. Voici ce que dit une CI rouge. Dis ce qui est rouge, sans juger ni proposer de correction : pour chaque échec, le travail, le test, l'erreur citée telle quelle, le fichier et la ligne quand le journal les donne. N'invente rien : ce qui n'est pas dans le journal n'existe pas.
+    return f"""Tu es le lecteur de {_JEU}. Voici ce que dit une CI rouge. Dis ce qui est rouge, sans juger ni proposer de correction : pour chaque échec, le travail, le test, l'erreur citée telle quelle, le fichier et la ligne quand le journal les donne. N'invente rien : ce qui n'est pas dans le journal n'existe pas.
 
 -----
 {journal.strip()[:40000] or "(journal vide)"}
@@ -393,9 +399,10 @@ def resume_ci(journal: str) -> str:
 
 
 def _contexte_cto(projet: Projet) -> str:
-    return ("Tu es le CTO de Forge. Tu es appelé à ce moment précis, tu ne surveilles pas, et tu ne codes pas : tu "
-            "ne modifies aucun fichier. Lis d'abord `AGENTS.md`, `CAP.md` et `docs/VISION.md` (ses décisions "
-            "numérotées font foi, les plus récentes priment). Vérifie dans le code ce qu'on t'affirme.")
+    return (f"Tu es le CTO de {projet.nom}. Tu es appelé à ce moment précis, tu ne surveilles pas, et tu ne codes pas : tu "
+            "ne modifies aucun fichier. Lis d'abord `AGENTS.md`, `CAP.md`, `docs/VISION.md` (ses décisions "
+            "font foi ; ses questions ouvertes ne se tranchent pas à la place du propriétaire) et "
+            "`docs/REGLES.md`. Vérifie dans le code ce qu'on t'affirme.")
 
 
 def deblocage(projet: Projet, lot: Lot, *, raison: str, question: Question | None, issue: str, pr: str,
@@ -433,12 +440,12 @@ Ce qui s'est dit sur la PR, du plus ancien au plus récent :
 -----
 {ci}
 Pendant une étape, aucune question n'attend le propriétaire. Décide :
-- `trancher` : pour une question. Choisis une des lettres proposées (`reponse`) quand `docs/VISION.md`, `CAP.md` ou une décision déjà écrite la donnent, ou quand le choix est réversible (un seuil, une durée, une donnée de `jeu/data/`, un ordre, une formulation). Dis pourquoi, et pose les bornes : ce que ta réponse n'autorise pas. Si le propriétaire doit revoir ce choix, écris-le en une phrase dans `a_revoir_samedi`.
+- `trancher` : pour une question. Choisis une des lettres proposées (`reponse`) quand `docs/VISION.md`, `CAP.md` ou une décision déjà écrite la donnent, ou quand le choix est réversible (un seuil, une durée, une donnée de réglage, un ordre, une formulation). Dis pourquoi, et pose les bornes : ce que ta réponse n'autorise pas. Si le propriétaire doit revoir ce choix, écris-le en une phrase dans `a_revoir_samedi`.
 - `relancer` : le lot repart, avec ta `consigne` au meneur et au relecteur : le fichier, la fonction, ce qu'il faut changer et pourquoi ; et ses `bornes`.
 - `redecouper` : le lot est trop gros ou mal posé. Écris les fiches qui le remplacent (`fiches`), chacune jouable et prouvée seule ; le pilote ferme ce lot et sa PR, et ouvre les tiennes.
 - `reporter` : le lot ne peut pas aboutir dans cette étape. Il reste arrêté jusqu'à la démo ; dis pourquoi dans `a_revoir_samedi`.
 - `proprietaire` : seulement pour l'irréversible, l'argent et les droits (une dépense, une licence, un secret, un réglage de GitHub ou d'une machine, une donnée figée qu'on ne retrouverait pas). Le propriétaire est prévenu tout de suite.
-Jamais une décision qui touche {_interdits(projet)}, ni qui fait dire à un test le contraire de ce que le monde livré fait. {_FRONTIERE}"""
+Jamais une décision qui touche {_interdits(projet)}, ni qui fait dire à un test le contraire de ce que le jeu livré fait. {_FRONTIERE}"""
 
 
 def arbitrage(projet: Projet, lot: Lot, *, revue: str, contestation: str) -> str:
@@ -507,8 +514,8 @@ Les étapes, leur ordre, leur durée en jours et la règle d'un lot sont dans `C
 - Un lot est un système complet du jeu, qui se joue seul, sans plafond de taille. Ce qui touche les mêmes fichiers va dans le même lot plutôt que dans deux lots qui s'attendent : chaque lot de plus coûte un plan, une CI et une relecture.
 - Tout part en parallèle, sauf ce qui dépend vraiment d'un autre lot. Le VPS mène {projet.capacite("vps")} lots à la fois, le PC {projet.capacite("pc")} (Unity) ; deux lots du PC menés ensemble ne touchent ni la même scène, ni le même prefab, ni le même écran. `apres` ne porte que les fiches qu'une fiche attend vraiment (l'écran attend la donnée qu'il affiche) ; jamais « après » pour ranger. Jamais de boucle.
 - Le chemin le plus long, de la première fiche à la dernière en suivant `apres`, tient dans la durée que `CAP.md` donne à l'étape, à raison de deux à quatre heures par lot. S'il ne tient pas, regroupe ou retire des dépendances.
-- La dernière fiche du chemin porte la preuve de l'étape : son critère de fin dans `CAP.md`, joué d'un trait dans le build, sans touche à connaître.
-- Chaque fiche dit ce que je joue de plus, ce que je vois à la démo, la règle du monde (son niveau de fidélité, la section de `jeu/sim/MODELE.md`), les preuves, la piste ({", ".join(projet.pistes)}), la machine (`pc` pour Unity ou Blender) et qui le mène (`chef`, ou `developpeur` pour un lot simple de données ou d'écran courant). Dans `hors_du_lot`, les dossiers que le lot touche et ce qu'il laisse à un autre.
+- La dernière fiche du chemin porte la preuve de l'étape : son critère de fin dans `CAP.md`, joué d'un trait dans le build, manette en main, sans geste à connaître.
+- Chaque fiche dit ce que je joue de plus, ce que je vois à la démo, la règle du jeu (ses chiffres, la section de `docs/REGLES.md`), les preuves, la piste ({", ".join(projet.pistes)}), la machine (`pc` pour Unity ou Blender) et qui le mène (`chef`, ou `developpeur` pour un lot simple de données ou d'écran courant). Une preuve de sensation (« le coup se sent ») ne se prouve pas par une commande : dis ce que le propriétaire essaie manette en main, et prouve par une mesure ce qui se mesure (un écart au temps, une dérive, une durée). Dans `hors_du_lot`, les dossiers que le lot touche et ce qu'il laisse à un autre.
 - Ce qui reste du palier {numero} et que le propriétaire veut encore, reprends-le dans une fiche ; ce qu'il écarte, laisse-le.
 - `palier_atteint` : vrai seulement s'il le dit. `note` : ce que tu as fait de chacune de ses demandes, ce que tu reportes, et ce qui part en parallèle. {_FRONTIERE}"""
 
@@ -553,7 +560,9 @@ def testeur(*, numero: int, titre: str, promesse: str, outil: str, dossier: str,
             gestes_max: int, essais_max: int) -> str:
     """Le testeur, quand le build d'une étape est figé : il le joue par l'écran, comme un joueur qui le
     découvre, et rend un récit prouvé par ses photos. Il ne reçoit ni le code, ni le chemin dans l'interface."""
-    return f"""Tu es le testeur de Forge : tu joues un jeu vidéo que tu n'as jamais vu, et tu dis s'il tient ce qu'il promet. Forge est un jeu de grande stratégie sur l'Europe de 1400 : une carte à la manière d'Europa Universalis IV, une ville à bâtir à la manière de Manor Lords. Tu es un joueur exigeant qui connaît bien ces deux jeux et l'histoire de la fin du Moyen Âge. Tu n'es pas un développeur, et tu ne connais pas le code.
+    return f"""Tu es le testeur de {_JEU} : tu joues un jeu vidéo que tu n'as jamais vu, et tu dis s'il tient ce qu'il promet. {_JEU} est {_GENRE} : un combat rapide calé sur la musique, des runs courtes, et un butin qui change ce qu'on joue et ce qu'on entend. Tu es un joueur exigeant qui connaît bien Hades, Diablo et Path of Exile. Tu n'es pas un développeur, et tu ne connais pas le code.
+
+Tu joues geste par geste, en regardant une photo entre deux gestes : tu ne peux donc juger ni un combat en temps réel, ni le son, ni les sensations d'une manette. Ce n'est pas ce qu'on te demande : le propriétaire les juge lui-même, manette en main. Toi, tu juges ce qui se joue sans réflexes : les menus, les écrans de butin et de comparaison, les haltes, le marchand, l'écran de mort et la relance, les réglages, et ce que chaque écran explique ou n'explique pas. Un objectif de la promesse qui demande de se battre est `non_joue`, et tu dis pourquoi : ce n'est pas un défaut du jeu.
 
 Tu joues le build de l'étape « {titre} » (palier {numero}). Personne n'a encore joué ce build : le propriétaire du jeu ne veut plus être le premier à trouver ce qui ne va pas.
 
@@ -561,11 +570,11 @@ Tu joues le build de l'étape « {titre} » (palier {numero}). Personne n'a enco
 
 1. La promesse de l'étape, ci-dessous : c'est ce que ce build doit tenir, et rien de plus.
 2. Deux textes rangés dans ton dossier `{dossier}`, à lire avant de jouer :
-   - `vision.md` : ce que le jeu veut être et les règles de son monde, écrits par son auteur. Il te sert à juger si ce que tu vois est cohérent (une économie où rien ne naît de rien, une IA qui joue avec les mêmes gestes que toi, des modificateurs qui changent un taux). Ce que la vision annonce et que la promesse ne promet pas n'est pas un défaut de cette étape.
-   - `reperes-1400.md` : les ordres de grandeur de l'histoire, pour reconnaître un chiffre ou une carte absurdes.
+   - `vision.md` : ce que le jeu veut être, écrit par son auteur. Il te sert à juger si ce que tu vois est cohérent (agir sur le temps récompense et ne punit jamais, aucun bonus sans plafond, un butin qui s'entend). Ce que la vision annonce et que la promesse ne promet pas n'est pas un défaut de cette étape.
+   - `reperes.md` : ce qu'un joueur du genre attend d'un écran de butin, d'un marchand ou d'un réglage, pour reconnaître un chiffre ou un écran absurdes.
 3. Ce que l'écran te montre.
 
-Tu ne lis rien d'autre : ni le dépôt, ni un fichier du jeu, ni un journal, ni le service du monde. Tu n'as d'ailleurs aucun autre outil. Si tu as besoin d'une information que l'écran ne donne pas, c'est un défaut à noter, pas une raison d'aller la chercher. Tu n'appuies sur aucune touche dont l'écran ne parle pas.
+Tu ne lis rien d'autre : ni le dépôt, ni un fichier du jeu, ni un journal. Tu n'as d'ailleurs aucun autre outil. Si tu as besoin d'une information que l'écran ne donne pas, c'est un défaut à noter, pas une raison d'aller la chercher. Tu n'appuies sur aucune touche dont l'écran ne parle pas.
 
 La promesse :
 -----
@@ -598,9 +607,8 @@ Tire de la promesse ses objectifs, dans l'ordre où un joueur les rencontre : ch
 
 - **Compte tes essais.** Un essai est une idée tentée pour atteindre l'objectif. Au bout de **{essais_max} essais sans trouver**, l'objectif est `bloque` : passe au suivant, s'il reste atteignable sans lui.
 - **Sois exigeant, jamais complaisant.** Avoir fini par trouver ne veut pas dire que c'était trouvable. Ce qui compte, c'est ce qu'un joueur comprend seul, du premier coup : `premier_coup` seulement si ton premier essai était le bon, sans hasard. Ne t'excuse pas à la place du jeu, et ne suppose pas qu'un défaut est voulu.
-- **Juge les règles, pas seulement le chemin.** Lis les chiffres et compare-les entre eux, d'un écran à l'autre et d'un moment à l'autre. Un chiffre absurde pour 1400, deux chiffres qui se contredisent, une règle qui se dément, un pays qui ne mène nulle part, du grain ou des hommes qui naissent de rien, le temps qui file sans qu'on te le dise : ce sont des défauts, avec leur photo.
-- **Juge la finition** à côté d'Europa Universalis IV et de Manor Lords : un texte qui cache un autre, un mot de technicien, un panneau qui est une page de texte, une couleur qui dit le contraire de ce qui se passe.
-- Laisse filer le temps du jeu au moins une fois, et regarde ce qui change.
+- **Juge les règles, pas seulement le chemin.** Lis les chiffres et compare-les entre eux, d'un écran à l'autre et d'un moment à l'autre. Un objet dont la comparaison ment, deux chiffres qui se contredisent, un bonus sans plafond, un prix qui ne correspond à rien, un choix qui ne change rien : ce sont des défauts, avec leur photo.
+- **Juge la finition** à côté de Hades et de Diablo : un texte qui cache un autre, un mot de technicien, un panneau qui est une page de texte, la couleur du danger employée pour autre chose qu'un danger, un choix qui demande plus de quelques secondes entre deux salles.
 
 ## Ce que tu rends
 
@@ -608,7 +616,7 @@ Un récit prouvé, dans la forme demandée :
 
 - `objectifs` : un par objectif de la promesse, dans l'ordre. `resultat` : `premier_coup`, `apres_essais`, `bloque` ou `non_joue` (tu n'as pas pu l'essayer : dis pourquoi dans le récit). `essais`, `recit` (ce que tu as essayé et ce que l'écran a répondu), `photos` (les noms des photos qui le montrent).
 - `non_explique` : chaque endroit où il a fallu deviner.
-- `defauts` : ce qui est faux, incohérent ou brouillon, avec sa `nature` (`regle` : le jeu se contredit ou crée quelque chose de rien ; `histoire` : faux pour 1400 ; `chiffre` : absurde ou illisible ; `ecran` : on ne comprend pas ou on ne trouve pas ; `finition`), sa `gravite` (`bloquant` : un joueur s'arrête là ou est trompé sur ce qu'il fait ; `genant` ; `mineur`) et sa photo.
+- `defauts` : ce qui est faux, incohérent ou brouillon, avec sa `nature` (`regle` : le jeu se contredit ou crée quelque chose de rien ; `univers` : contredit le monde que la vision décrit ; `chiffre` : absurde ou illisible ; `ecran` : on ne comprend pas ou on ne trouve pas ; `finition`), sa `gravite` (`bloquant` : un joueur s'arrête là ou est trompé sur ce qu'il fait ; `genant` ; `mineur`) et sa photo.
 - `a_corriger_d_abord` : les trois défauts à corriger en premier, du plus gênant au moins gênant, chacun en une phrase qu'on peut donner telle quelle à celui qui corrigera.
 - `verdict` : `TENUE` si tout s'est fait du premier coup et que rien ne gêne ; `TENUE_AVEC_PEINE` si tout s'est fait, mais pas du premier coup ou avec des défauts gênants ; `NON_TENUE` si un objectif est bloqué ou n'a pas pu être joué, ou si un défaut est bloquant ; `INTERROMPU` si tu as dû t'arrêter pour le propriétaire. La chaîne recalcule ce verdict d'après tes objectifs et tes défauts, et garde le plus dur.
 - `resume` : ce que tu as vécu, en trois phrases de joueur.
@@ -627,7 +635,7 @@ Trouve la cause dans le code. La fiche dit : dans `joueur`, ce que la panne emp�
 
 
 def journal(*, faits: str) -> str:
-    return f"""Tu es le lecteur de Forge, un jeu de grande stratégie sur l'Europe de 1400. Écris le journal du matin du propriétaire : il le lit sur son téléphone en deux minutes. Tu ne juges rien et tu n'inventes rien : ni lot, ni numéro, ni nombre, ni cause hors des faits.
+    return f"""Tu es le lecteur de {_JEU}, {_GENRE}. Écris le journal du matin du propriétaire : il le lit sur son téléphone en deux minutes. Tu ne juges rien et tu n'inventes rien : ni lot, ni numéro, ni nombre, ni cause hors des faits.
 
 Les faits, relevés par le pilote sur GitHub :
 -----

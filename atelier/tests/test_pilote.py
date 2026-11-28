@@ -318,7 +318,7 @@ def test_un_test_change_sans_raison_est_dit_et_juge(projet, gh, depot, tmp_path)
     pilote.tour()
     consigne = agents.appels[-1]["consigne"]
     assert "modifiés sans qu'une raison soit donnée : `jeu/sim/tests/test_part.py`" in consigne
-    assert "monde d'avant" in consigne
+    assert "jeu d'avant" in consigne
     verdict = next(m for m in _marques(gh, numero_pr, pr=True) if m.get("verdict"))
     assert verdict["verdict"] == "CORRIGER", "un ACCEPTE qui dit les tests changés injustifiés se contredit"
     assert ("fusion_auto", numero_pr) not in gh.gestes
@@ -371,13 +371,13 @@ def test_le_coeur_du_moteur_est_relu_par_le_relecteur_puis_par_le_cto(projet, gh
     pilote, agents, numero_pr = _jusqu_a_la_relecture(projet, gh, depot, tmp_path, ACCEPTE, accepte_aussi)
     pilote.tour()
     premiere = _marques(gh, numero_pr, pr=True)[-1]
-    assert agents.modeles()[-1] == "opus" and "Tu es le relecteur de Forge" in agents.appels[-1]["consigne"]
+    assert agents.modeles()[-1] == "opus" and "Tu es le relecteur de Essai" in agents.appels[-1]["consigne"]
     assert (premiere["role"], premiere["verdict"], premiere["coeur"]) == ("relecteur", "ACCEPTE", True)
     assert "le CTO le relit à son tour avant la fusion" in gh.dits(numero_pr, pr=True)
     assert ("fusion_auto", numero_pr) not in gh.gestes, "le verdict du relecteur ne suffit pas pour le cœur"
     pilote.tour()
     consigne = agents.appels[-1]["consigne"]
-    assert agents.modeles()[-1] == "fable" and "il touche le cœur du moteur" in consigne
+    assert agents.modeles()[-1] == "fable" and "il touche le cœur du jeu" in consigne
     assert "`jeu/sim/engine.py`" in consigne and "Tout tient." in consigne, "le CTO reçoit la relecture du relecteur"
     seconde = _marques(gh, numero_pr, pr=True)[-1]
     assert (seconde["role"], seconde["verdict"]) == ("cto", "ACCEPTE") and "coeur" not in seconde
@@ -418,7 +418,7 @@ def test_le_cto_qui_refuse_le_coeur_renvoie_au_meneur_puis_au_relecteur(projet, 
     assert agents.modeles()[-2:] == ["fable", "opus"] and "un calcul par tick" in agents.appels[-1]["consigne"]
     gh.ci(numero_pr, "vert")
     pilote.tour()
-    assert agents.modeles()[-1] == "opus" and "Tu es le relecteur de Forge" in agents.appels[-1]["consigne"], \
+    assert agents.modeles()[-1] == "opus" and "Tu es le relecteur de Essai" in agents.appels[-1]["consigne"], \
         "la révision corrigée repasse par le relecteur"
 
 

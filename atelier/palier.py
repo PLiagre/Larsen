@@ -114,7 +114,7 @@ def proposition_en_clair(sortie: dict, numero: int) -> str:
                    + (f" · après {attend}" if attend else "") + "*", "",
                    f"**Ce que je joue de plus** : {f.get('joueur', '')}", "",
                    f"**Ce que je vois à la démo** : {f.get('samedi', '')}", "",
-                   f"**La règle du monde** : {f.get('regle', '')}", "",
+                   f"**La règle du jeu** : {f.get('regle', '')}", "",
                    "**Les preuves** :"] + [f"- {p}" for p in f.get("preuves") or []] + [""]
     if (sortie.get("note") or "").strip():
         lignes += ["### Ce que j'ai fait de ta note", sortie["note"].strip(), ""]
@@ -431,7 +431,7 @@ def envoyer_le_testeur(pilote, issue: Lot, numero: int, pourquoi: str = "") -> s
     pilote.gh.commenter_issue(
         issue.numero, f"🤖 **pilote** : le build figé `{build}` est construit, et le testeur est envoyé{encore} au PC "
                       "pour le jouer par l'écran, avant la note de démo. Il attend que l'écran soit libre : dix "
-                      f"minutes sans clavier ni souris. Tu peux jouer sans l'attendre : `D:\\Forge\\builds\\{build}"
+                      f"minutes sans clavier ni souris. Tu peux jouer sans l'attendre : `D:\\Larsen\\builds\\{build}"
                       "\\Jouer.cmd`.\n\n" + marque(role=TESTEUR, etat=lots.ENVOYE, quand=quand, build=build))
     pilote.noter(issue.numero, "testeur envoyé au PC", build + (f" ({pourquoi})" if pourquoi else ""))
     return f"le testeur est envoyé au PC pour jouer {build}"
@@ -535,7 +535,7 @@ def _noter(pilote, issue: Lot, numero: int, ouvertes: list[Lot], fermes: list[Lo
         journal.mesures_des_lots(pilote.gh, pilote.projet, sorted({*(l.numero for l, _ in siens), *hors_lot})),
         {l.numero: l.titre for l, _ in siens} | hors_lot)
     build = f"palier-{numero}"
-    faits = (f"LE BUILD FIGÉ : D:\\Forge\\builds\\{build} (lancer {build}\\Jouer.cmd) — {construit}\n\n"
+    faits = (f"LE BUILD FIGÉ : D:\\Larsen\\builds\\{build} (lancer {build}\\Jouer.cmd) — {construit}\n\n"
              f"LES LOTS DU PALIER :\n"
              f"{etat or '(aucun)'}\n\nÀ REVOIR À LA DÉMO :\n" + ("\n".join(f"- {l}" for l in a_revoir) or "(rien)")
              + f"\n\nCE QUE L'ÉTAPE A COÛTÉ :\n{couts}")
@@ -557,7 +557,7 @@ def _noter(pilote, issue: Lot, numero: int, ouvertes: list[Lot], fermes: list[Lo
     else:
         note = f"Le CTO n'a pas rendu sa note ({res.raison or f'code {res.code}'}). Les faits :\n\n```\n{faits}\n```"
         signature = "Écrit par le pilote, à partir des faits."
-    corps = (f"# La démo du palier {numero} — {titre}\n\nLe build figé : `D:\\Forge\\builds\\{build}\\Jouer.cmd`"
+    corps = (f"# La démo du palier {numero} — {titre}\n\nLe build figé : `D:\\Larsen\\builds\\{build}\\Jouer.cmd`"
              f"{en_tete}\n\n{note}\n\n<sub>{signature}</sub>")
     if publication:
         pilote.gh.commenter_issue(issue.numero, f"{corps}\n\n"

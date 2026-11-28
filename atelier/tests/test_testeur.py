@@ -108,7 +108,7 @@ def test_la_promesse_d_une_correction_rappelle_l_etape_qui_reste_a_tenir():
 
 
 # -------------------------------------------------------------- la garde
-OUTIL, DOSSIER = r"D:\Forge\.atelier\pilote-testeur\atelier\jouer_le_build.ps1", r"C:\Users\moi\.atelier\testeur\palier-3"
+OUTIL, DOSSIER = r"D:\Larsen\.atelier\pilote-testeur\atelier\jouer_le_build.ps1", r"C:\Users\moi\.atelier\testeur\palier-3"
 
 
 def _garde(outil_appele, **entree):
@@ -124,11 +124,11 @@ def test_le_testeur_appelle_son_outil_de_jeu_tel_que_sa_consigne_l_ecrit(command
 
 
 @pytest.mark.parametrize("commande", [
-    "Get-Content D:\\Forge\\jeu\\sim\\engine.py", "Invoke-WebRequest http://127.0.0.1:8000/horloge",
-    f'& "{OUTIL}" -Action lancer; Get-Content D:\\Forge\\CAP.md', f'& "{OUTIL}" -Action gestes -Gestes "photo p01" | Out-File x',
+    "Get-Content D:\\Larsen\\jeu\\sim\\engine.py", "Invoke-WebRequest http://127.0.0.1:8000/horloge",
+    f'& "{OUTIL}" -Action lancer; Get-Content D:\\Larsen\\CAP.md', f'& "{OUTIL}" -Action gestes -Gestes "photo p01" | Out-File x',
     f'& "{OUTIL}" -Action gestes -Gestes "photo p01$(Get-Content secret)"', f'& "{OUTIL}" -Action effacer',
-    f'& "{OUTIL}" -Action lancer -Build D:\\Forge\\builds\\dernier', f'& "{OUTIL}" -Action lancer -Action fermer',
-    '& "D:\\Forge\\.atelier\\direct\\testeur\\outils\\demo.ps1" -Action lancer', f'gh issue list; & "{OUTIL}" -Action sonde', ""])
+    f'& "{OUTIL}" -Action lancer -Build D:\\Larsen\\builds\\dernier', f'& "{OUTIL}" -Action lancer -Action fermer',
+    '& "D:\\Larsen\\.atelier\\direct\\testeur\\outils\\demo.ps1" -Action lancer', f'gh issue list; & "{OUTIL}" -Action sonde', ""])
 def test_toute_autre_commande_est_refusee(commande):
     """Le défaut : un testeur qui lit le service du monde ou le code sait où cliquer, et son verdict ne dit plus rien."""
     assert _garde("PowerShell", command=commande)
@@ -136,7 +136,7 @@ def test_toute_autre_commande_est_refusee(commande):
 
 def test_le_testeur_ne_lit_que_son_dossier_de_passage():
     assert _garde("Read", file_path=DOSSIER + r"\p01.png") == "" and _garde("Read", file_path=DOSSIER + r"\vision.md") == ""
-    for ailleurs in (r"D:\Forge\jeu\sim\engine.py", DOSSIER + r"\..\..\journal.jsonl", DOSSIER + "-autre\\p01.png",
+    for ailleurs in (r"D:\Larsen\jeu\sim\engine.py", DOSSIER + r"\..\..\journal.jsonl", DOSSIER + "-autre\\p01.png",
                      r"C:\Users\moi\AppData\LocalLow\Victoria Project\Victoria CityLab\Player.log", ""):
         assert "ton dossier de passage" in _garde("Read", file_path=ailleurs)
 
@@ -159,7 +159,7 @@ def test_la_garde_refuse_un_appel_illisible(monkeypatch, capsys):
 
 def test_l_appel_du_testeur_n_a_que_ses_deux_outils_et_sa_garde(projet):
     appel = agents_mod.Appel(role="testeur", lecture_seule=True, consigne="joue", outils=("Read", "PowerShell"),
-                             garde=("garde_testeur.py", OUTIL, DOSSIER), environnement=(("FORGE_TESTEUR_BUILD", "b"),))
+                             garde=("garde_testeur.py", OUTIL, DOSSIER), environnement=(("LARSEN_TESTEUR_BUILD", "b"),))
     argv = agents_mod.argv(projet.agent("testeur"), appel, reprise=False, windows=True)
     assert argv[argv.index("--allowedTools") + 1] == "Read,PowerShell" and argv[argv.index("--permission-mode") + 1] == "default"
     refuses = argv[argv.index("--disallowedTools") + 1].split(",")
@@ -177,9 +177,9 @@ def test_l_environnement_de_l_appel_arrive_a_l_agent(projet, tmp_path):
         return 0, "", ""
 
     appel = agents_mod.Appel(role="testeur", lecture_seule=True, consigne="joue",
-                             environnement=(("FORGE_TESTEUR_BUILD", "D:\\builds\\palier-1"),))
+                             environnement=(("LARSEN_TESTEUR_BUILD", "D:\\builds\\palier-1"),))
     agents_mod.invoquer(projet.agent("testeur"), appel, tmp_path, 60, executeur=executeur)
-    assert vus["FORGE_TESTEUR_BUILD"] == "D:\\builds\\palier-1" and vus["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] == "1"
+    assert vus["LARSEN_TESTEUR_BUILD"] == "D:\\builds\\palier-1" and vus["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] == "1"
 
 
 # ------------------------------------------------------------- le passage
@@ -198,7 +198,7 @@ class FauxBureau:
         return self
 
     def environnement(self):
-        return {"FORGE_TESTEUR_BUILD": str(self.build), "FORGE_TESTEUR_SORTIE": str(self.sortie)}
+        return {"LARSEN_TESTEUR_BUILD": str(self.build), "LARSEN_TESTEUR_SORTIE": str(self.sortie)}
 
     def sonde(self):
         self.sondes += 1
@@ -234,7 +234,7 @@ def _passage(projet, gh, depot, tmp_path, agents, bureau=None, **plus):
     builds = tmp_path / "builds"
     if plus.pop("construit", True):
         (builds / "palier-1").mkdir(parents=True, exist_ok=True)
-        (builds / "palier-1" / "Forge.exe").write_text("", encoding="utf-8")
+        (builds / "palier-1" / "Larsen.exe").write_text("", encoding="utf-8")
     publies = []
 
     def publier(depot_, depot_github, fichiers, dossier):
@@ -287,7 +287,7 @@ def test_le_testeur_joue_hors_du_depot_avec_la_promesse_la_vision_et_les_reperes
     passage = appel["cwd"]
     assert passage.parent == Path.home() / ".atelier" / "testeur", "sous le dossier personnel, jamais dans le dépôt"
     assert (passage / "vision.md").read_text(encoding="utf-8").startswith("# Vision")
-    assert "Qui tient quoi en 1400" in (passage / "reperes-1400.md").read_text(encoding="utf-8")
+    assert "Ce que tu ne juges pas" in (passage / "reperes.md").read_text(encoding="utf-8")
     consigne, argv = appel["consigne"], appel["argv"]
     for attendu in ("Je lance le jeu et je choisis un pays.", "- « L'accueil » : Je choisis un pays et je clique « Commencer ».",
                     f'& "{OUTIL}" -Action gestes -Gestes', str(passage), "**5 essais sans trouver**", "tes 60 gestes",
@@ -296,8 +296,8 @@ def test_le_testeur_joue_hors_du_depot_avec_la_promesse_la_vision_et_les_reperes
     assert "émirat du Zab" not in consigne and "puissances-1400.json" not in consigne, "ni le chemin, ni le code"
     assert appel["modele"] == "opus" and argv[argv.index("--allowedTools") + 1] == "Read,PowerShell"
     assert '"verdict"' in argv[argv.index("--json-schema") + 1]
-    assert appel["env"]["FORGE_TESTEUR_BUILD"] == str(tmp_path / "builds" / "palier-1")
-    assert appel["env"]["FORGE_TESTEUR_SORTIE"] == str(passage)
+    assert appel["env"]["LARSEN_TESTEUR_BUILD"] == str(tmp_path / "builds" / "palier-1")
+    assert appel["env"]["LARSEN_TESTEUR_SORTIE"] == str(passage)
     crochet = json.loads(argv[argv.index("--settings") + 1])["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
     assert "garde_testeur.py" in crochet and str(passage) in crochet
 
@@ -324,7 +324,7 @@ def test_tant_que_le_proprietaire_est_au_clavier_rien_ne_se_lance_et_le_testeur_
     marque = _marques(gh)[-1]
     assert marque["etat"] == lots.ATTENTE and "au clavier" in marque["raison"]
     pose = gh.issues_[5]["comments"][-1]["body"]
-    assert "il attend pour jouer" in pose and "`D:\\Forge\\builds\\palier-1\\Jouer.cmd`" in pose and "sans l'attendre" in pose
+    assert "il attend pour jouer" in pose and "`D:\\Larsen\\builds\\palier-1\\Jouer.cmd`" in pose and "sans l'attendre" in pose
     assert not list((tmp_path / "passages").glob("*")), "rien n'est préparé tant que l'écran n'est pas libre"
 
 
@@ -445,10 +445,10 @@ def test_le_runner_ne_joue_pas_lui_meme_il_demarre_la_tache_de_la_session_ouvert
     texte = (RACINE / ".github" / "workflows" / "testeur-pc.yml").read_text(encoding="utf-8")
     installeur = (RACINE / "pc" / "installer_testeur.ps1").read_text(encoding="utf-8")
     lanceur = (RACINE / "pc" / "Testeur.cmd").read_text(encoding="utf-8")
-    assert "Start-ScheduledTask -TaskName ForgeTesteur" in texte and '$nom = "ForgeTesteur"' in installeur
-    assert "Forge.exe" not in texte and "jouer_le_build" not in texte, "le service n'ouvre jamais le jeu"
+    assert "Start-ScheduledTask -TaskName LarsenTesteur" in texte and '$nom = "LarsenTesteur"' in installeur
+    assert "Larsen.exe" not in texte and "jouer_le_build" not in texte, "le service n'ouvre jamais le jeu"
     assert "-LogonType Interactive" in installeur and "-RunLevel Limited" in installeur, "la session ouverte, sans élévation"
-    assert r"D:\Forge\.atelier\pilote-testeur\pc\Testeur.cmd" in installeur and "pilote-testeur" in texte
+    assert r"D:\Larsen\.atelier\pilote-testeur\pc\Testeur.cmd" in installeur and "pilote-testeur" in texte
     assert "conhost.exe" in installeur and "--headless" in installeur, "aucune fenêtre de console sur son bureau"
     assert '-m atelier --projet "%ici%.." testeur %arguments%' in lanceur
     # Deux défauts payés : appelé d'un autre dossier, le lanceur jouait le code de ce dossier-là ; et
@@ -472,10 +472,10 @@ def test_l_outil_de_jeu_garde_le_proprietaire_avant_tout_geste():
     """Ce que le script promet au propriétaire, relu dans son texte : il ne tourne que sur le PC."""
     outil = testeur.OUTIL.read_text(encoding="utf-8")
     assert outil.isascii(), "PowerShell 5.1 lit ce fichier en ANSI : un accent y casserait une chaîne"
-    for garde in ('"la session Windows est verrouillee"', '"un Forge.exe tourne deja sur ce bureau"',
+    for garde in ('"la session Windows est verrouillee"', '"un Larsen.exe tourne deja sur ce bureau"',
                   "occupe tout l'ecran", "le proprietaire est au clavier", "le proprietaire a repris la main",
-                  "FORGE_TESTEUR_INACTIVITE", "FORGE_TESTEUR_GESTES_MAX"):
+                  "LARSEN_TESTEUR_INACTIVITE", "LARSEN_TESTEUR_GESTES_MAX"):
         assert garde in outil, garde
     assert outil.index("if (Reprise-Par-Le-Proprietaire)") < outil.index('"clic" { Point'), "la garde passe avant le geste"
-    assert "$Build = $env:FORGE_TESTEUR_BUILD" in outil and "$Sortie = $env:FORGE_TESTEUR_SORTIE" in outil
+    assert "$Build = $env:LARSEN_TESTEUR_BUILD" in outil and "$Sortie = $env:LARSEN_TESTEUR_SORTIE" in outil
     assert testeur.GARDE.is_file() and testeur.REPERES.is_file()

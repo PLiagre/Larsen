@@ -7,7 +7,7 @@ jamais par `pull_request` : une fourche ne lance rien sur le PC. Le runner
 appelle `python -m atelier pc`, qui relit GitHub, fait le pas que le lot
 attend, et répond toujours : un compte rendu, ou une attente.
 
-Le lot travaille dans un worktree persistant de D:\\Forge, son chantier
+Le lot travaille dans un worktree persistant de D:\\Larsen, son chantier
 (`.atelier/chantiers/pc`, puis `pc-2`… quand le PC mène plusieurs lots à la
 fois) : le pilote le nomme à l'envoi, et le lot le garde, car la session de
 son meneur ne se reprend que dans ce dossier. La `Library` Unity d'un
@@ -38,11 +38,11 @@ from .pilote import Photos, Pilote
 from .projet import Projet
 from .verrous import AucunVerrou
 
-PROJET_UNITY = Path("3d") / "unity"
-METHODE_CAPTURE = "ForgeLocal3D.Capture.Photographier"
+PROJET_UNITY = Path("unity")
+METHODE_CAPTURE = "Larsen.Capture.Photographier"
 # Les assemblies de tests EditMode du projet. La liste se sépare par « ; » :
 # avec une virgule, Unity ne joue aucun cas et sort 0.
-ASSEMBLIES_DE_TESTS = "Forge.Pont.Tests;Forge.Interface.Tests"
+ASSEMBLIES_DE_TESTS = "Larsen.Tests"
 
 
 def unity_de(projet_unity: Path) -> Path:
@@ -112,8 +112,8 @@ def compiler_et_photographier(chantier: Path, sortie: Path, *, delai: int = 1800
     journal = sortie / "unity.log"
     sortie.mkdir(parents=True, exist_ok=True)
     code = _lancer_unity([str(unity_de(projet)), "-batchmode", "-projectPath", str(projet),
-                          "-executeMethod", METHODE_CAPTURE, "-logFile", str(journal), "-forgeCaptures", str(sortie),
-                          *(["-forgeScenario", scenario] if scenario else [])], delai)
+                          "-executeMethod", METHODE_CAPTURE, "-logFile", str(journal), "-larsenCaptures", str(sortie),
+                          *(["-larsenScenario", scenario] if scenario else [])], delai)
     texte = journal.read_text(encoding="utf-8", errors="replace") if journal.exists() else ""
     erreurs = [l for l in texte.splitlines() if re.search(r"error CS\d+", l)]
     rate = [l for l in texte.splitlines() if "CAPTURE : le scénario" in l and "a échoué" in l]

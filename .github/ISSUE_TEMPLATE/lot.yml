@@ -11,11 +11,11 @@ body:
         d'une étape ; ce formulaire sert à en ajouter une à la main.
 
         Après l'avoir créée, range l'issue dans le jalon de son palier
-        (« Palier n — … ») et pose ses étiquettes : sa piste (`monde`,
-        `ville` ou `interface`), `pc` si elle demande Unity ou Blender,
-        `simple` si le développeur peut la mener seul. La chaîne prend les
-        lots `pret` du palier en cours, deux par machine, au plus petit
-        numéro d'abord.
+        (« Palier n — … ») et pose ses étiquettes : sa piste (`combat`,
+        `musique`, `butin` ou `interface`), `pc` si elle demande Unity ou
+        Blender, `simple` si le développeur peut la mener seul. La chaîne
+        prend les lots `pret` du palier en cours, deux par machine, au plus
+        petit numéro d'abord.
   - type: textarea
     id: joueur
     attributes:
@@ -27,21 +27,21 @@ body:
     id: samedi
     attributes:
       label: Ce que je vois à la démo
-      description: L'écran, en mots de joueur.
+      description: L'écran et le son, en mots de joueur.
     validations:
       required: true
   - type: textarea
     id: regle
     attributes:
-      label: La règle du monde
-      description: Comment ça marche, son niveau de fidélité, la section de jeu/sim/MODELE.md qui change. « sans objet » pour un écran.
+      label: La règle du jeu
+      description: Comment ça marche, ses chiffres, la section de docs/REGLES.md qui change. « sans objet » pour un écran.
     validations:
       required: true
   - type: textarea
     id: preuves
     attributes:
       label: Les preuves
-      description: Des commandes qui peuvent échouer, et, pour un écran, la capture qu'on regarde.
+      description: Des commandes qui peuvent échouer et, pour un écran, la capture qu'on regarde. Une sensation ne se prouve pas par une commande — dis ce que le propriétaire essaie manette en main.
   - type: input
     id: depend
     attributes:

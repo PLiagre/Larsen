@@ -54,7 +54,7 @@ def _publier(depot: Depot, depot_github: str, fichiers: list[Path], dossier: str
             depot.git_code("branch", "-D", BRANCHE)
             depot.git("worktree", "add", "--orphan", "-b", BRANCHE, str(chemin))
             (chemin / "README.md").write_text(
-                "# journal\n\nLes captures de la chaîne de Forge, une par lot. Branche orpheline : "
+                "# journal\n\nLes captures de la chaîne de Larsen, une par lot. Branche orpheline : "
                 "aucun code, aucune CI.\n", encoding="utf-8")
     else:
         if depot.branche_distante(BRANCHE):

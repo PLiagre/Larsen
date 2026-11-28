@@ -30,7 +30,7 @@ while (( $# )); do
 done
 faire() { if (( a_sec )); then printf '    (à sec) %s\n' "$*"; else "$@"; fi; }
 
-echo "═══ la chaîne de Forge : installation ═══"
+echo "═══ la chaîne de Larsen : installation ═══"
 echo "    dépôt $DEPOT"
 
 echo "[1] le dépôt"

@@ -1,0 +1,121 @@
+name: tests
+
+# La chaîne qui fait avancer le jeu (l'atelier), les outils en Python, et les
+# règles du jeu écrites sans Unity. Cette CI ne juge pas un lot et ne
+# fusionne rien : elle dit si les contrôles passent. La protection de master
+# n'exige que deux noms : `tests` (le travail qui agrège tous ceux d'ici) et
+# `gitleaks`.
+#
+# Unity ne tourne pas ici : ses tests EditMode sont joués sur le PC par le
+# passage d'un lot (`lot-pc.yml`), qui répond sur la PR.
+#
+# Le dépôt est privé : les minutes de ces runners sont comptées. Chaque
+# travail reste court, et une révision remplacée rend les siens.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  # Pour rejouer à la main, ou depuis le pilote.
+  workflow_dispatch:
+    inputs:
+      tout:
+        description: "Jouer aussi les preuves longues"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      tout:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# GitHub pose `CI=true`, et pytest y compare alors deux structures inégales
+# en entier, ce qui peut coûter des minutes sur un gros objet. Vide, la
+# variable laisse pytest faire comme sur le PC.
+env:
+  CI: ""
+  # Ce que les travaux jouent : tout, ou tout sauf les preuves marquées `longue`.
+  CHOIX: ${{ inputs.tout && 'not chronometre' || 'not chronometre and not longue' }}
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('tests-pr-{0}', github.event.pull_request.number) || format('tests-{0}', github.run_id) }}
+  cancel-in-progress: true
+
+jobs:
+  atelier:
+    # La chaîne : son Python (atelier/) sur un GitHub en mémoire et des agents
+    # dictés — aucun quota n'est dépensé ici — et son harnais shell, lu par
+    # shellcheck (déjà sur l'image du runner).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --upgrade pip pytest
+      - name: Le harnais est lisible par shellcheck
+        run: shellcheck -x -s bash ./*.sh atelier-boucle profils/*.sh
+        working-directory: atelier/crons
+      - name: Les tests de l'atelier
+        run: python -m pytest atelier/tests -q
+
+  outils:
+    # Tout test Python hors de l'atelier : un lot ne touche pas `.github/`, et
+    # un test que la CI ne joue pas ne protège rien. Cette étape joue donc
+    # tout dossier de tests qu'un lot ajoute, où qu'il soit. Code 5 : aucun
+    # test trouvé, ce n'est pas un échec.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: "3.13"
+      - name: Ce que les outils demandent
+        run: |
+          python -m pip install --upgrade pip pytest
+          if [ -f outils/requirements.txt ]; then python -m pip install -r outils/requirements.txt; fi
+      - name: Les tests des outils
+        run: |
+          code=0
+          python -m pytest . -q --ignore=atelier -m "$CHOIX" || code=$?
+          if [ "$code" -ne 0 ] && [ "$code" -ne 5 ]; then exit "$code"; fi
+
+  coeur:
+    # Les règles du jeu écrites en C# sans Unity (l'horloge du morceau, le
+    # jugement du temps), si un lot en a posé : `dotnet test` joue chaque
+    # solution du dossier `coeur/`. Tant qu'il n'y en a pas, le travail le dit
+    # et reste vert.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Les tests du cœur
+        run: |
+          trouve=0
+          for solution in coeur/*.sln; do
+            [ -e "$solution" ] || continue
+            trouve=1
+            dotnet test "$solution" --nologo
+          done
+          if [ "$trouve" -eq 0 ]; then echo "aucune solution dans coeur/ : rien à jouer"; fi
+
+  tests:
+    # Le seul nom que la protection de master exige, avec `gitleaks`. Il est
+    # vert si et seulement si chacun des travaux ci-dessus l'est : un travail
+    # ajouté ou retiré ici ne demande aucun réglage GitHub, et un travail
+    # sauté ou annulé retient comme un rouge.
+    if: always()
+    needs: [atelier, outils, coeur]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Un travail n'est pas vert
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
+      - name: Tous les travaux sont verts
+        run: echo "atelier, outils et coeur sont verts"

@@ -1,5 +1,5 @@
 param([string]$Action = "sonde", [string]$Gestes = "", [int]$Attente = 35,
-      [string]$Build = $env:FORGE_TESTEUR_BUILD, [string]$Sortie = $env:FORGE_TESTEUR_SORTIE)
+      [string]$Build = $env:LARSEN_TESTEUR_BUILD, [string]$Sortie = $env:LARSEN_TESTEUR_SORTIE)
 # L'outil de jeu du testeur : il joue un build fige comme un joueur le lance (son lanceur embarque, sans taille
 # d'ecran imposee), par la seule fenetre du jeu.
 #   -Action sonde    le bureau est-il libre ? (LIBRE, ou OCCUPE et sa raison) ; ne lance rien ;
@@ -9,15 +9,15 @@ param([string]$Action = "sonde", [string]$Gestes = "", [int]$Attente = 35,
 # Le build et le dossier des photos viennent de l'environnement : celui qui joue ne les choisit pas.
 #
 # Le PC est celui du proprietaire, qui s'en sert. L'outil ne lance donc rien tant qu'il est au clavier (une
-# entree depuis moins de FORGE_TESTEUR_INACTIVITE secondes), qu'une application tient tout l'ecran, que la
-# session est verrouillee ou qu'un Forge tourne deja. Une fois le jeu ouvert, aucun geste ni photo ne part si la
+# entree depuis moins de LARSEN_TESTEUR_INACTIVITE secondes), qu'une application tient tout l'ecran, que la
+# session est verrouillee ou que le jeu tourne deja. Une fois le jeu ouvert, aucun geste ni photo ne part si la
 # fenetre du jeu n'est pas au premier plan, et tout s'arrete des qu'une main autre que la sienne a touche la
 # souris ou change de fenetre. Les textes rendus sont sans accent : PowerShell 5.1 lit ce fichier en ANSI.
 $ErrorActionPreference = "Stop"
-if (-not $Build -or -not $Sortie) { Write-Output "ECHEC : FORGE_TESTEUR_BUILD et FORGE_TESTEUR_SORTIE ne sont pas poses"; exit 2 }
-$exe = Join-Path $Build "Forge.exe"
-$inactivite = 600; if ($env:FORGE_TESTEUR_INACTIVITE -match '^\d+$') { $inactivite = [int]$env:FORGE_TESTEUR_INACTIVITE }
-$plafond = 60; if ($env:FORGE_TESTEUR_GESTES_MAX -match '^\d+$') { $plafond = [int]$env:FORGE_TESTEUR_GESTES_MAX }
+if (-not $Build -or -not $Sortie) { Write-Output "ECHEC : LARSEN_TESTEUR_BUILD et LARSEN_TESTEUR_SORTIE ne sont pas poses"; exit 2 }
+$exe = Join-Path $Build "Larsen.exe"
+$inactivite = 600; if ($env:LARSEN_TESTEUR_INACTIVITE -match '^\d+$') { $inactivite = [int]$env:LARSEN_TESTEUR_INACTIVITE }
+$plafond = 60; if ($env:LARSEN_TESTEUR_GESTES_MAX -match '^\d+$') { $plafond = [int]$env:LARSEN_TESTEUR_GESTES_MAX }
 Add-Type @"
 using System; using System.Runtime.InteropServices;
 public static class Bureau {
@@ -74,16 +74,15 @@ function Mettre-Devant($h) {
     Start-Sleep -Milliseconds 300
     return ([Bureau]::GetForegroundWindow() -eq $h)
 }
-function Jeu { Get-Process -Name Forge -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -eq $exe } | Select-Object -First 1 }
+function Jeu { Get-Process -Name Larsen -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -eq $exe } | Select-Object -First 1 }
 # Pourquoi le bureau n'est pas libre pour lancer le jeu ; vide s'il l'est.
 function Occupation {
     if (Get-Process -Name LogonUI -ErrorAction SilentlyContinue) { return "la session Windows est verrouillee" }
-    $forge = @(Get-Process -Name Forge -ErrorAction SilentlyContinue)
-    if ($forge | Where-Object { $_.SessionId -eq [Diagnostics.Process]::GetCurrentProcess().SessionId }) { return "un Forge.exe tourne deja sur ce bureau" }
-    if ($forge) { return "un Forge.exe tourne deja, lance par un passage de la chaine" }
-    if (Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue) { return "le port 8000 est pris : un service du monde tourne" }
+    $jeu = @(Get-Process -Name Larsen -ErrorAction SilentlyContinue)
+    if ($jeu | Where-Object { $_.SessionId -eq [Diagnostics.Process]::GetCurrentProcess().SessionId }) { return "un Larsen.exe tourne deja sur ce bureau" }
+    if ($jeu) { return "un Larsen.exe tourne deja, lance par un passage de la chaine" }
     $d = Devant
-    if ($d.PleinEcran -and ($d.Processus -notin @("Forge", "explorer", ""))) { return ($d.Processus + " occupe tout l'ecran") }
+    if ($d.PleinEcran -and ($d.Processus -notin @("Larsen", "explorer", ""))) { return ($d.Processus + " occupe tout l'ecran") }
     $repos = Repos-Du-Proprietaire
     if ($repos -lt $inactivite) { return ("le proprietaire est au clavier (derniere entree il y a " + $repos + " s ; il en faut " + $inactivite + ")") }
     return ""
@@ -91,7 +90,7 @@ function Occupation {
 # La main du testeur, gardee d'un appel a l'autre : l'instant de sa derniere entree, la place ou il a laisse le
 # curseur, et l'instant de la derniere entree du proprietaire avant qu'il joue. Windows compte les gestes du
 # testeur comme des entrees : sans cette memoire, il se prendrait lui-meme pour le proprietaire.
-$main = Join-Path $env:TEMP "forge-testeur-main.txt"
+$main = Join-Path $env:TEMP "larsen-testeur-main.txt"
 function Lire-La-Main { if (Test-Path $main) { $m = @((Get-Content $main) -split " "); if ($m.Count -ge 4) { return $m } }; return @(0, 0, 0, 0) }
 function Noter-La-Main([string]$duProprietaire = "") {
     if (-not $duProprietaire) { $duProprietaire = (Lire-La-Main)[3] }
@@ -131,7 +130,7 @@ if ($Action -eq "lancer") {
     # Le proprietaire a pu revenir pendant le lancement, ou rien n'y a touche au clavier ni a la souris : le jeu ne
     # lui prend alors pas le premier plan.
     $d = Devant
-    if ([Bureau]::DerniereEntree() -ne $avant -or ($d.PleinEcran -and ($d.Processus -notin @("Forge", "explorer", "")))) { Write-Output ("OCCUPE : le proprietaire est revenu pendant le lancement (devant : " + $d.Processus + "). Ne joue pas : ferme le jeu."); exit 4 }
+    if ([Bureau]::DerniereEntree() -ne $avant -or ($d.PleinEcran -and ($d.Processus -notin @("Larsen", "explorer", "")))) { Write-Output ("OCCUPE : le proprietaire est revenu pendant le lancement (devant : " + $d.Processus + "). Ne joue pas : ferme le jeu."); exit 4 }
     $devant = Mettre-Devant $jeu.MainWindowHandle
     $r = New-Object Bureau+RECT; [Bureau]::GetClientRect($jeu.MainWindowHandle, [ref]$r) | Out-Null
     Noter-La-Main $duProprietaire
@@ -141,11 +140,11 @@ if ($Action -eq "lancer") {
 }
 
 if ($Action -eq "fermer") {
-    Get-Process -Name Forge -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+    Get-Process -Name Larsen -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
     Start-Sleep -Seconds 5
     $id = Get-Content "$Sortie\lanceur.pid" -ErrorAction SilentlyContinue
     if ($id -and (Get-Process -Id $id -ErrorAction SilentlyContinue)) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
-    Write-Output "FERME ; port 8000 pris : $([bool](Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue))"
+    Write-Output "FERME"
     exit 0
 }
 
@@ -165,7 +164,7 @@ function Reprise-Par-Le-Proprietaire {
 function Pret {
     if ([Bureau]::GetForegroundWindow() -eq $h) { return $true }
     $d = Devant
-    if ($d.PleinEcran -and ($d.Processus -notin @("Forge", "explorer", ""))) { return $false }
+    if ($d.PleinEcran -and ($d.Processus -notin @("Larsen", "explorer", ""))) { return $false }
     # Reprendre le premier plan peut couter une pression d'Alt : c'est une entree du testeur, il la retient.
     $pris = Mettre-Devant $h
     if ($pris) { Retenir }
