@@ -1,0 +1,110 @@
+# CAP — la feuille de route, en jours
+
+Ce que le jeu doit devenir : [docs/VISION.md](docs/VISION.md). Ce fichier dit
+dans quel ordre on y va, en combien de jours, et à quoi on reconnaît qu'on y
+est. Il se change en mode direct. L'étape en cours vit sur GitHub : son issue
+épinglée, où le propriétaire écrit quand il a joué, et son jalon, qui porte
+ses lots. Pour la chaîne, une étape se mène comme un palier : son issue
+s'appelle « Palier n ».
+
+## Le pari
+
+Le jeu repose sur une hypothèse que personne n'a encore jouée : **un combat
+nerveux calé sur le tempo, sans jamais punir le hors-temps, est agréable
+manette en main**. Tout le reste (butin, run, boss) n'a de sens que si elle
+tient. L'étape 0 ne sert qu'à le savoir, vite et pour presque rien.
+
+## Le rythme
+
+1. **Les étapes se comptent en jours.** Un lot demande deux à quatre heures
+   de travail d'agent, plan, CI et relecture compris ; une étape dure son
+   plus long enchaînement de lots qui s'attendent, pas la somme de ses lots.
+2. **Une étape est tenue quand le propriétaire l'a jouée manette en main et
+   le dit.** Dès qu'une étape n'a plus de lot ouvert, le PC en fige un
+   build ; le CTO pose sa note de démo et propose la suite. Rien ne s'ouvre
+   sans le « oui » du propriétaire : les sensations et le son ne se jugent
+   qu'en jouant. La cadence dépend donc de sa disponibilité pour jouer.
+3. **Ce qui se mesure se prouve.** Un écart au temps, une dérive, une durée
+   de relance : une commande qui peut échouer. Ce qui se sent ne se prouve
+   pas ainsi, et la fiche le dit.
+4. **Tout part en parallèle**, sauf ce qui dépend vraiment d'un autre lot.
+   Le VPS mène deux lots à la fois, le PC deux lots Unity, chacun dans son
+   chantier. Deux lots menés ensemble ne touchent ni la même scène, ni le
+   même prefab, ni les mêmes données.
+5. **Les retouches senties en jouant se font en mode direct, dans la
+   journée** : une durée, une force, une fenêtre. Un système complet reste un
+   lot de la chaîne.
+6. **Le propriétaire garde le dernier mot**, et les questions ouvertes de la
+   vision restent les siennes.
+
+## Ce qui borne la vitesse
+
+| la borne | ce qu'elle impose |
+|---|---|
+| **le « oui » du propriétaire** | chaque étape l'attend ; c'est voulu |
+| **l'abonnement** | mesuré sur Forge : un lot prend 35 à 50 % d'une fenêtre de cinq heures, et la semaine porte une vingtaine de lots |
+| **le PC** | Unity ne tourne que là, PC allumé ; ses deux runners mènent deux lots ensemble |
+| **la musique** | la chaîne n'en génère pas : le propriétaire produit les morceaux et les dépose |
+| **le budget** | aucun pour l'instant : le prototype se fait en formes simples et en sons de synthèse ; un achat ou une formule payante se décide quand il est jugé |
+
+## La mise en place
+
+Tout ce qui précède le premier lot, en mode direct.
+
+**Fait.** Le dépôt privé ; la chaîne de Forge copiée puis adaptée, avec ses
+tests ; `atelier.toml` ; les règles, la vision, cette feuille de route ; le
+gabarit d'une fiche ; la CI (`tests.yml`, `security.yml`) ; les workflows du
+PC que le pilote appelle (`lot-pc.yml`, `sonde-pc.yml`, `testeur-pc.yml`),
+tournés vers `D:\Larsen` ; l'étape 0 sur GitHub, l'étape 1 préparée.
+
+**Reste, avant que la chaîne puisse mener un lot.**
+
+| quoi | pourquoi | à qui |
+|---|---|---|
+| le projet Unity 6 dans `unity/`, avec son assembly de tests `Larsen.Tests` | un lot `pc` y travaille | mode direct |
+| les outils d'éditeur que la chaîne appelle : `Larsen.Capture.Photographier` (les scénarios de capture) et le build figé d'une étape | le PC photographie un lot et fige le build d'une étape par eux | mode direct, repris de Forge |
+| `unity.yml` et `build-nuit.yml` | le pilote lance `build-nuit.yml` pour figer le build d'une étape ; un test de la chaîne les attend (`test_disponibilite.py`, marqué en attente) | mode direct |
+| `atelier/captures.py` : retirer la photo de carte de Forge, inerte ici | elle n'a plus d'objet | mode direct |
+| l'outil du testeur (`jouer_le_build.ps1`) essayé sur un build de Larsen | il a été renommé, pas rejoué | mode direct, quand un build existe |
+| `dotnet` sur le VPS | les lots du cœur y jouent leurs tests | propriétaire, ou mode direct sur le VPS |
+| deux runners du PC enregistrés sur ce dépôt (`pc-larsen`, `pc-larsen-2`, étiquettes `self-hosted, Windows, unity`) | ceux de Forge ne servent que Forge | propriétaire |
+| le pilote du VPS tourné vers ce dépôt (`~/Larsen`, `atelier/crons/installer.sh`) | la chaîne ne part que par lui | propriétaire |
+| la chaîne de Forge mise à l'arrêt (`atelier-boucle arret`), son dépôt intact | les deux partagent l'abonnement et le PC | propriétaire |
+| la protection de master (`tests` et `gitleaks` exigés) | une PR entre seule sur CI verte | propriétaire |
+| la tâche planifiée du testeur (`pc\Installer_Testeur.cmd`) | il joue dans la session ouverte | propriétaire, quand un build existe |
+
+Tant que cette liste n'est pas vidée, le pilote ne doit pas être tourné vers
+ce dépôt : les lots de l'étape 0 partiraient sans projet Unity.
+
+## Les étapes
+
+Les jours sont des jours de chaîne, PC allumé. Les lots de l'étape en cours
+font foi sur GitHub ; ceux de la suivante sont préparés dans
+[docs/etapes/](docs/etapes/).
+
+| étape | titre | fini quand le propriétaire a… | durée visée |
+|---|---|---|---|
+| 0 | Le temps tient | joué trois minutes dans une arène et senti chaque geste juste : frapper, dasher, parer sur le temps, entendre le morceau monter et retomber | 1 à 2 semaines |
+| 1 | Une salle qui se joue | nettoyé une salle à vagues avec trois ennemis et ses cinq actions, puis relancé après une mort en moins de cinq secondes | 1 semaine |
+| 2 | Le butin s'entend | entendu le morceau changer en équipant un objet rare, au vol, sur le seuil d'une porte | 1 à 2 semaines |
+| 3 | Une run | enchaîné séries, haltes, portes et marchand pendant vingt minutes | 1 à 2 semaines |
+| 4 | Le boss | battu un boss dont les phases suivent son morceau | 1 semaine |
+| 5 | La tranche | joué le tout habillé, calibré, sur Steam Deck | 1 à 2 semaines |
+
+### L'étape 0 — le temps tient
+
+Six lots. Le cœur (l'horloge du morceau) et la découpe d'un morceau généré
+se font sur le VPS ; le héros, le geste sur le temps, l'ennemi et les
+couches, sur le PC. Elle se joue sur des sons de synthèse et des formes
+simples : rien ne s'achète avant qu'elle soit jugée.
+
+Si elle n'est pas tenue, on ne passe pas à l'étape 1 : on corrige, ou on
+revoit le pari avec le propriétaire.
+
+### Après la tranche
+
+Ce que la vision décide et que la tranche laisse de côté revient par ses
+propres étapes, dans un ordre à fixer avec le propriétaire quand la tranche
+est jouée : l'arbre de run, l'objet gardé et le répertoire, l'arbre
+permanent et les défis, le hub vivant et les dialogues, les armes 2 à 4, les
+contraintes de difficulté, les autres biomes.

@@ -1,0 +1,110 @@
+# La chaîne — l'étape, les rôles, le chemin d'un lot
+
+La chaîne fait le travail d'une étape sans le propriétaire. Un pilote en
+Python (`python3 -m atelier tour`, sur le VPS, toutes les deux minutes) relit
+GitHub, fait avancer chaque lot d'un pas, et lance au plus un agent par
+tour ; plusieurs tours tournent ensemble, un par lot en cours. Le PC Windows
+fait tourner Unity quand il est allumé. Tout l'état vit sur GitHub : un tour
+interrompu ne perd rien.
+
+Elle vient de Forge, copiée puis adaptée. Ce qui change ici : **le verdict
+du testeur n'ouvre aucune étape**. Un combat en temps réel et le son ne se
+jugent pas geste par geste ; le propriétaire les juge manette en main.
+
+## L'étape
+
+Une étape de [CAP.md](../CAP.md) se compte en jours. Elle a son issue
+épinglée (« Palier n ») et son jalon.
+
+| quand | qui | quoi |
+|---|---|---|
+| **l'ouverture** | le propriétaire | répond « oui » à l'étape proposée sur l'issue de la précédente. Les lots sont ouverts, et la chaîne part dans la minute |
+| **l'étape** | la chaîne | fait les lots, tous ceux qui sont prêts à la fois : deux sur le VPS, deux sur le PC. Un lot n'attend que ce qu'il écrit dans « Dépend de » |
+| **chaque matin** | le lecteur | écrit le journal : ce qui est livré, en cours, bloqué, ce que le CTO a décidé seul (« à revoir à la démo »), ce que les appels ont coûté, et, dans « Pour toi », ce qui attend le propriétaire |
+| **le dernier lot fermé** | le PC | fige un build de l'étape |
+| **le build figé** | le testeur | joue les écrans qui se jouent sans réflexes, s'il y en a, et pose son rapport sur l'issue. Il informe ; il ne décide de rien |
+| **ensuite** | le CTO | une note d'une page sur l'issue : quoi essayer, ce qui marche, ce qui manque. Puis la suite proposée, sur la même issue |
+| **quand il veut** | le propriétaire | joue le build figé, manette en main. Son « oui » ouvre la suite ; ce qu'il écrit d'autre fait reproposer en commençant par ce qui corrige |
+
+Pendant une étape, aucune question n'attend le propriétaire. Le CTO prend le
+choix réversible, le note dans « à revoir à la démo », et le lot continue.
+Seuls l'irréversible, l'argent et les droits lui arrivent tout de suite : le
+lot est bloqué, et l'issue le dit. Une question ouverte de
+[VISION.md](VISION.md) n'est pas un choix réversible : elle lui revient.
+
+Une retouche sentie en jouant (une durée, une force, une fenêtre du temps)
+ne passe pas par un lot : le propriétaire ouvre une session en mode direct,
+et elle entre dans la journée ([AGENTS.md](../AGENTS.md), section 2).
+
+## Les rôles
+
+Leur modèle, leur effort et leur délai sont une ligne chacun dans
+[`atelier.toml`](../atelier.toml) ; `python3 -m atelier agents` les affiche.
+
+| rôle | modèle | quand il est appelé | ce qu'il rend |
+|---|---|---|---|
+| **le CTO** | Fable, lecture seule | une étape sans lot ouvert (sa note de démo, puis la suite) ; une parole du propriétaire sur l'issue de l'étape ; un lot bloqué ; un désaccord entre le chef et le relecteur ; un lot qui touche le cœur du jeu, à relire après le relecteur ; master rouge | des fiches ; une décision avec ses raisons et ses bornes ; un verdict ; la note de démo |
+| **le chef de lot** | Opus | à la prise du lot, puis à chaque étape et à chaque correction, **dans la même session** | un plan en étapes, puis du code et un compte rendu par étape |
+| **le développeur** | Sonnet | par le chef, dans sa session, pour une tâche bornée ; ou à la place du chef pour un lot simple | des fichiers, et un compte rendu d'une ligne au chef |
+| **le relecteur** | Opus, autre session, lecture seule | quand la CI est verte, sur tout lot | un verdict structuré : `ACCEPTE` ou `CORRIGER`, ses constats, la promesse au joueur tenue ou non, les tests changés justifiés ou non |
+| **le lecteur** | Haiku, lecture seule | une CI rouge ; chaque matin | le résumé d'un journal de CI ; le journal du matin |
+| **le testeur** | Opus, sur le PC, par l'écran seul | une étape qui n'a plus de lot ouvert, quand son build est figé | un récit des écrans qu'il a pu jouer, prouvé par ses photos ; ce qui demande de se battre est « non joué » |
+
+Le lecteur ne juge jamais. Le CTO ne code jamais. Le chef ne relit jamais son
+propre lot. Le développeur ne décide jamais d'une règle du jeu. Le testeur
+ne lit jamais le code.
+
+## Le chemin d'un lot
+
+```
+ la fiche        le CTO écrit l'issue : ce que je joue de plus, ce que je vois
+    │            à la démo, la règle du jeu, les preuves, la piste
+    ▼
+ le plan         le chef de lot ouvre sa session, lit la fiche et le code, et
+    │            rend son plan en étapes ; le pilote ouvre la PR, le plan dedans
+    ▼
+ les étapes      la session est reprise pour chaque étape : le chef code le
+    │            difficile, confie les tâches bornées au développeur, joue les
+    │            tests de ce qu'il touche ; le pilote enregistre, pousse, coche
+    ▼
+ la CI           verte : relecture. Rouge : le lecteur résume le journal, la
+    │            session du chef reprend avec ce résumé et corrige
+    ▼
+ la relecture    une autre session, en lecture seule, rend son verdict
+    │            CORRIGER : la session du chef reprend avec les constats
+    │            ACCEPTE d'un lot qui touche le cœur du jeu : le CTO le
+    │            relit à son tour, avec la relecture du relecteur
+    ▼
+ la fusion       ACCEPTE et CI verte : la PR entre seule, l'issue est livrée
+```
+
+- **Un lot = une issue = une session = une PR.** L'issue porte l'étiquette
+  `lot`, son état (`pret`, `en-cours`, `bloque`, `livre`), sa piste
+  (`combat`, `musique`, `butin`, `interface`), `pc` s'il demande Unity, et le
+  jalon GitHub de son étape.
+- **Le plan vit dans la PR**, pas dans un fichier du dépôt.
+- **Les tests avant la poussée.** Chaque étape joue les tests de ce qu'elle
+  touche, jamais la suite entière. Unity ne tourne que sur le PC : pour un
+  lot `pc`, le passage du PC joue ses tests EditMode et photographie son
+  scénario de capture.
+- **Les tests changés se disent**, avec la règle du jeu qui a changé.
+- **Le pilote fait les gestes** : commit, poussée, PR, commentaire,
+  étiquette, fusion. Il retire tout changement d'un lot sur les chemins
+  interdits.
+
+## Les machines
+
+- **Le VPS** (deux processeurs) : le pilote, les lots du cœur (C# sans
+  Unity) et des outils en Python, deux à la fois au plus.
+- **Le PC** : Unity, deux lots à la fois, chacun dans son chantier
+  (`.atelier/chantiers/pc` et `pc-2`) et sur son runner (`pc-larsen`,
+  `pc-larsen-2`). Chaque passage est envoyé par `workflow_dispatch`
+  (`lot-pc.yml`) et répond toujours sur la PR. `PC_ACTIF = non` met le PC en
+  pause.
+- **L'écran du PC** : le testeur passe par `testeur-pc.yml`, qui démarre la
+  tâche planifiée « LarsenTesteur » dans la session ouverte du propriétaire.
+  Il ne lance rien tant que celui-ci est au clavier.
+- **L'abonnement** borne le tout. Quand une fenêtre est pleine, les lots
+  attendent sa remise à zéro ; rien n'échoue.
+
+Le détail de chaque mécanisme, et ses pièges : [atelier/CLAUDE.md](../atelier/CLAUDE.md).
