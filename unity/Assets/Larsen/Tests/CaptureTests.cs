@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -25,6 +26,14 @@ namespace Larsen.Tests
             Assert.That(noms, Is.Not.Empty);
             Assert.That(noms, Is.Ordered.Using<string>(string.CompareOrdinal));
             Assert.That(Capture.ScenariosDuGroupe("exemple").Length, Is.EqualTo(noms.Length));
+        }
+
+        // Le second scénario des légendes remet l'ennemi que le premier a mis de côté : son nom doit se trier après.
+        [Test]
+        public void LeGroupeLegendesJoueLAreneAuDepartPuisLEnnemiAPortee()
+        {
+            var noms = Capture.ScenariosDuGroupe("legendes").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "arene-au-depart", "ennemi-a-portee" }));
         }
 
         [Test]
