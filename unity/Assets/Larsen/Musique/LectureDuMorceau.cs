@@ -3,16 +3,19 @@ using Larsen.Coeur;
 
 namespace Larsen
 {
-    // La passerelle entre la sortie audio et l'horloge du cœur, sans scène : le morceau part à l'instant `depart` de
+    // La passerelle entre la sortie audio et l'horloge du cœur, sans scène : le morceau part à l'instant `Depart` de
     // l'horloge audio, et les échantillons joués depuis se comptent sur elle seule, à la fréquence de la sortie,
     // arrondis à l'échantillon le plus proche (l'horloge audio est un nombre d'échantillons divisé par la fréquence).
-    // Avant le départ, aucun échantillon n'est joué : le compte ne descend jamais sous zéro. La fréquence se lit une
-    // fois, au départ : l'horloge du cœur et le clip qu'on entend sont faits à celle-là.
+    // Avant le départ, aucun échantillon n'est joué : le compte ne descend jamais sous zéro, et le morceau n'a pas
+    // commencé. La fréquence se lit une fois, au départ : l'horloge du cœur et le clip qu'on entend sont faits à
+    // celle-là.
+    // Le départ se recale sur la musique entendue (`Recaler`) : si la source s'est arrêtée pendant que l'horloge
+    // audio avançait (une pause du jeu), l'horloge reprend là où la musique reprend.
     public sealed class LectureDuMorceau
     {
         readonly ISourceAudio source;
 
-        public double Depart { get; }
+        public double Depart { get; private set; }
         public Horloge Horloge { get; }
         public JugeDuTemps Juge { get; }
 
@@ -24,6 +27,9 @@ namespace Larsen
             Juge = new JugeDuTemps(Horloge);
         }
 
+        // Vrai quand l'horloge audio a atteint le départ : avant, rien ne joue, et aucun geste ne se juge.
+        public bool Commence => source.TempsDsp >= Depart;
+
         public long EchantillonsJoues
         {
             get
@@ -31,6 +37,23 @@ namespace Larsen
                 double joues = Math.Round((source.TempsDsp - Depart) * Horloge.Frequence);
                 return joues > 0 ? (long)joues : 0;
             }
+        }
+
+        // Recale le départ sur la musique entendue. `position` est l'échantillon que la source joue dans sa boucle de
+        // `longueur` échantillons. L'écart entre la position que l'horloge annonce et celle-là se ramène dans une
+        // demi-boucle de part et d'autre : la boucle fait un nombre entier de temps, et décaler d'une boucle entière ne
+        // change aucun temps. Au-delà de `seuil` échantillons, le départ se déplace de l'écart, et l'horloge annonce de
+        // nouveau la position entendue. Rend l'écart rattrapé, en échantillons : positif quand l'horloge était en
+        // avance sur la musique ; 0 si rien n'a bougé.
+        public long Recaler(long position, long longueur, long seuil)
+        {
+            if (!Commence || longueur <= 0) return 0;
+            long ecart = (EchantillonsJoues % longueur - position % longueur) % longueur;
+            if (ecart > longueur - ecart) ecart -= longueur;
+            else if (-ecart >= longueur + ecart) ecart += longueur;
+            if (Math.Abs(ecart) <= seuil) return 0;
+            Depart += (double)ecart / Horloge.Frequence;
+            return ecart;
         }
     }
 }

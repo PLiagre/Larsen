@@ -20,6 +20,8 @@ namespace Larsen
         public int graineDuBruit;
         [Tooltip("s : entre la décision de jouer et le premier échantillon, pour que le départ tombe à un instant connu de l'horloge audio")]
         public float delaiDuDepart;
+        [Tooltip("s : au-delà de cet écart entre la musique entendue et l'horloge du morceau, l'horloge se recale sur la musique")]
+        public float ecartDeRecalage;
         [Tooltip("s")]
         public float dureeDeLaGrosseCaisse;
         [Tooltip("Hz : la grosse caisse part de là…")]
@@ -51,6 +53,8 @@ namespace Larsen
         public float bonusDeDegats;
         [Tooltip("tapes : combien le calibrage en demande")]
         public int tapesDuCalibrage;
+        [Tooltip("ms : au-delà de cette dispersion des tapes (l'écart médian à leur médiane), le calibrage est refusé et se recommence")]
+        public float dispersionMaxDuCalibrage;
 
         [Header("Le son de réussite")]
         [Tooltip("Hz")]

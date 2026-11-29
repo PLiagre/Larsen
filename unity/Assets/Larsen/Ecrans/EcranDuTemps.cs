@@ -19,7 +19,8 @@ namespace Larsen
     //     l'élargit d'un cran, dans les bornes des réglages, et chaque changement s'enregistre.
     //   - Sur le calibrage, la première validation le lance, sans tape ; chaque suivante est une tape, lue sur
     //     l'horloge audio du morceau. À la dernière tape demandée, le décalage mesuré par le cœur remplace celui du
-    //     joueur et s'enregistre. Sans morceau qui joue, rien ne se lance.
+    //     joueur et s'enregistre, sauf si les tapes sont trop dispersées : le calibrage est alors refusé, et l'écran dit de
+    //     recommencer. Sans morceau qui joue, ou avant son premier échantillon, rien ne se lance.
     //   - Un calibrage interrompu (écran fermé ou rouvert, ligne changée) ne change rien : ni le décalage, ni le
     //     fichier.
     // Tous les chiffres viennent des réglages du temps de `horloge`.
@@ -87,6 +88,7 @@ namespace Larsen
         {
             Construire();
             Annuler();
+            CalibrageRefuse = false;
             Ligne = LigneDeLEcran.Fenetre;
             Ouvert = true;
             if (heros != null) heros.CouperLesEntrees(true);
@@ -141,7 +143,7 @@ namespace Larsen
         {
             if (Ligne != LigneDeLEcran.Calibrage) return;
             var preferences = Preferences();
-            if (preferences == null || horloge == null || !horloge.Joue) return;
+            if (preferences == null || horloge == null || !horloge.Commence) return;
             int demandees = horloge.reglages.tapesDuCalibrage;
             if (demandees <= 0)
             {
@@ -152,6 +154,7 @@ namespace Larsen
             if (!CalibrageEnCours)
             {
                 CalibrageEnCours = true;
+                CalibrageRefuse = false;
                 tapes.Clear();
                 Actualiser();
                 return;
@@ -160,12 +163,21 @@ namespace Larsen
             tapes.Add(horloge.EchantillonsJoues);
             if (tapes.Count >= demandees)
             {
-                preferences.ReglerLeDecalage((float)Calibrage.Mesurer(horloge.Horloge, tapes, demandees));
-                Enregistrer(preferences);
+                // Des tapes trop dispersées (au hasard, ou un retard proche d'un demi-temps) ne mesurent rien : le
+                // décalage reste tel quel, et l'écran demande de recommencer.
+                CalibrageRefuse = Calibrage.Dispersion(horloge.Horloge, tapes) > horloge.reglages.dispersionMaxDuCalibrage;
+                if (!CalibrageRefuse)
+                {
+                    preferences.ReglerLeDecalage((float)Calibrage.Mesurer(horloge.Horloge, tapes, demandees));
+                    Enregistrer(preferences);
+                }
                 Annuler();
             }
             Actualiser();
         }
+
+        // Le dernier calibrage fini a été refusé, ses tapes trop dispersées ; il se recommence par une validation.
+        public bool CalibrageRefuse { get; private set; }
 
         // Abandonne le calibrage en cours, sans rien changer aux préférences.
         void Annuler()
@@ -245,7 +257,9 @@ namespace Larsen
             string fenetre = string.Format("Fenêtre : ±{0:0} ms", preferences.DemiFenetreMs);
             string calibrage = CalibrageEnCours
                 ? string.Format("Calibrage : tape sur le temps ({0} / {1})", TapesFaites, horloge.reglages.tapesDuCalibrage)
-                : string.Format("Calibrage : décalage {0:+0;-0;0} ms (valider pour commencer)", preferences.DecalageMs);
+                : CalibrageRefuse
+                    ? string.Format("Calibrage : tapes trop dispersées, recommence (décalage {0:+0;-0;0} ms)", preferences.DecalageMs)
+                    : string.Format("Calibrage : décalage {0:+0;-0;0} ms (valider pour commencer)", preferences.DecalageMs);
             return string.Join("\n", "Le temps", Marque(LigneDeLEcran.Fenetre) + fenetre, Marque(LigneDeLEcran.Calibrage) + calibrage);
         }
 

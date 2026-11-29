@@ -104,6 +104,8 @@ namespace Larsen.Tests
             ecran.Ouvrir();
             ecran.Descendre();
             Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Calibrage));
+            // Le morceau a commencé : avant son premier échantillon, rien ne se lance.
+            PoserLHorloge(PREMIER_TEMPS_VISE - 1, 0);
             ecran.Valider();
             Assert.That(ecran.CalibrageEnCours, Is.True, "le calibrage ne se lance pas");
             Assert.That(ecran.TapesFaites, Is.EqualTo(0), "la première validation a tapé");
@@ -247,6 +249,43 @@ namespace Larsen.Tests
             ecran.Valider();
             Assert.That(ecran.CalibrageEnCours, Is.True);
             Assert.That(ecran.TapesFaites, Is.EqualTo(0), "les tapes d'avant l'interruption restent");
+        }
+
+        [Test]
+        public void AvantLePremierEchantillonDuMorceauLeCalibrageNeSeLancePas()
+        {
+            source.TempsDsp = horloge.Depart - temps.delaiDuDepart / 2;
+            Assert.That(horloge.Commence, Is.False);
+
+            ecran.Ouvrir();
+            ecran.Descendre();
+            ecran.Valider();
+            Assert.That(ecran.CalibrageEnCours, Is.False, "le calibrage tape sur un morceau qui ne joue pas encore");
+        }
+
+        // Des tapes au hasard ne mesurent rien : le calibrage est refusé, le décalage et le fichier restent tels quels,
+        // et l'écran dit de recommencer. Un calibrage régulier passe ensuite.
+        [Test]
+        public void DesTapesTropDisperseesSontRefuseesEtLeCalibrageSeRecommence()
+        {
+            float avant = horloge.Preferences.DecalageMs;
+            double[] auHasard = { -210, 140, -60, 230, 10, -180, 95, -120 };
+            Assert.That(auHasard.Length, Is.GreaterThanOrEqualTo(temps.tapesDuCalibrage), "pas assez de tapes d'essai pour finir un calibrage");
+            LancerLeCalibrage();
+            for (int i = 0; i < temps.tapesDuCalibrage; i++) Taper(PREMIER_TEMPS_VISE + i, auHasard[i]);
+
+            Assert.That(ecran.CalibrageEnCours, Is.False);
+            Assert.That(ecran.CalibrageRefuse, Is.True, "des tapes au hasard ont été acceptées");
+            Assert.That(horloge.Preferences.DecalageMs, Is.EqualTo(avant), "un calibrage refusé a changé le décalage");
+            Assert.That(File.Exists(chemin), Is.False, "un calibrage refusé a écrit le fichier");
+            Assert.That(ecran.Texte, Does.Contain("recommence"));
+
+            PoserLHorloge(PREMIER_TEMPS_VISE - 1, 0);
+            ecran.Valider();
+            Assert.That(ecran.CalibrageEnCours, Is.True, "le calibrage ne se recommence pas");
+            for (int i = 0; i < temps.tapesDuCalibrage; i++) Taper(PREMIER_TEMPS_VISE + i, ECART_DU_MATERIEL_MS);
+            Assert.That(ecran.CalibrageRefuse, Is.False);
+            Assert.That(horloge.Preferences.DecalageMs, Is.EqualTo(ECART_DU_MATERIEL_MS).Within(TOLERANCE_MS));
         }
 
         [Test]

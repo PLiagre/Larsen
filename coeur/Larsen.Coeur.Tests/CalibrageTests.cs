@@ -78,6 +78,58 @@ namespace Larsen.Coeur.Tests
         }
 
         [Test]
+        public void DesTapesRegulieresNeSontPasDispersees()
+        {
+            long[] tapes = Enumerable.Range(4, Tapes).Select(k => Tape(k, 37)).ToArray();
+
+            Assert.That(Calibrage.Dispersion(HorlogeDEssai(), tapes), Is.EqualTo(0.0).Within(1e-9));
+        }
+
+        [Test]
+        public void LaDispersionEstLEcartMedianALaMediane()
+        {
+            // Médiane 37,5 ; écarts à elle : 17,5 12,5 7,5 7,5 2,5 2,5 12,5 22,5 ; leur médiane : 10.
+            long[] ecarts = { 20, 50, 30, 45, 35, 40, 25, 60 };
+            long[] tapes = ecarts.Select((e, i) => Tape(i + 4, e)).ToArray();
+
+            Assert.That(Calibrage.Dispersion(HorlogeDEssai(), tapes), Is.EqualTo(10.0).Within(1e-9));
+        }
+
+        [Test]
+        public void UneTapeRateeNeDispersePasLeCalibrage()
+        {
+            long[] tapes = Enumerable.Range(4, Tapes).Select(k => Tape(k, k == 6 ? 180 : 37)).ToArray();
+
+            Assert.That(Calibrage.Dispersion(HorlogeDEssai(), tapes), Is.EqualTo(0.0).Within(1e-9));
+        }
+
+        [Test]
+        public void DesTapesAuHasardSontDispersees()
+        {
+            long[] ecarts = { -210, 140, -60, 230, 10, -180, 95, -120 };
+            long[] tapes = ecarts.Select((e, i) => Tape(i + 4, e)).ToArray();
+
+            Assert.That(Calibrage.Dispersion(HorlogeDEssai(), tapes), Is.GreaterThan(100));
+        }
+
+        [Test]
+        public void UnRetardProcheDUnDemiTempsSeReplieEtSeDisperse()
+        {
+            // 240 ms de retard, à ±20 ms près : à 120 battements par minute, un demi-temps vaut 250 ms, et les tapes
+            // les plus tardives se rapportent au temps suivant, à −250 ms environ.
+            long[] retards = { 230, 260, 245, 270, 225, 255, 235, 265 };
+            long[] tapes = retards.Select((e, i) => Tape(i + 4, e)).ToArray();
+
+            Assert.That(Calibrage.Dispersion(HorlogeDEssai(), tapes), Is.GreaterThan(100));
+        }
+
+        [Test]
+        public void SansTapeLaDispersionEstRefusee()
+        {
+            Assert.Throws<ArgumentException>(() => Calibrage.Dispersion(HorlogeDEssai(), new long[0]));
+        }
+
+        [Test]
         public void LeDecalageMesureRemetLesTapesAuCentreDeLaFenetre()
         {
             // Juger les tapes avec le décalage qu'elles ont mesuré les remet sur le temps, même dans une

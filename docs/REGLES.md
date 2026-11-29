@@ -561,7 +561,12 @@ temps, l'échantillon d'après ne l'est plus. Le code vit dans le cœur
 
 **Quand un geste est jugé.** À l'image où le bouton est pressé, sur les
 échantillons que l'horloge audio dit joués à cette image, avec la fenêtre et le
-décalage du joueur. Seule une pression acceptée est jugée. L'attaque garde le
+décalage du joueur. Seule une pression acceptée est jugée. Le geste se lit donc
+jusqu'à une image plus un tampon de mixage (5,3 ms) après la pression réelle,
+toujours dans le même sens : le calibrage en absorbe la moyenne, pas la
+variation d'une image à l'autre. C'est tenable avec ±90 ms, et à reprendre si la
+fenêtre se resserre vers ±40 ms. Avant le premier échantillon du morceau (son
+délai de départ), aucun geste n'est jugé. L'attaque garde le
 jugement de sa pression jusqu'à son coup : pressée sur le temps, elle porte son
 bonus même si le coup tombe à côté, et pressée à côté, elle n'en porte pas,
 même si le coup tombe sur un temps.
@@ -595,6 +600,23 @@ commentaire). dotnet y écrit dans `bin~` et `obj~`, que Unity ignore.
   depuis cet instant, sur `AudioSettings.dspTime` seul : arrondi((dsp − départ)
   × fréquence), jamais négatif. Rien dans `unity/Assets/Larsen/Musique/` ne lit
   `Time` ni l'horloge du système, et un test le vérifie.
+- **L'horloge suit la musique entendue, même après une interruption.** À
+  chaque image, la position que la source joue dans sa boucle
+  (`AudioSource.timeSamples`) se compare à celle que l'horloge annonce. Leur
+  écart est ramené dans une demi-boucle de part et d'autre : la boucle fait un
+  nombre entier de temps, et un décalage d'une boucle entière ne change aucun
+  temps. Au-delà de `ecartDeRecalage`, le départ se déplace de cet écart.
+  - Une pause du jeu (le build se met en pause quand il perd le focus) peut
+    arrêter la source pendant que l'horloge audio continue : au retour,
+    l'horloge reprend sur la musique, et l'anneau comme le jugement restent
+    calés sur elle.
+  - En jeu normal, l'écart mesuré sur un build sans fenêtre, sur 427 094 images
+    en 20 s à 48 kHz, vaut 0. Une fois sur 4 500 environ, il vaut un ou deux
+    tampons (256 ou 512 échantillons, soit 5,3 ou 10,7 ms). Le seuil de 30 ms ne
+    se déclenche donc jamais sans interruption.
+  - Ce qu'une vraie perte de focus fait à `dspTime` n'a pas été mesuré, car il
+    faut prendre l'écran du propriétaire. Le recalage tient dans les deux cas :
+    si l'horloge audio s'arrête aussi, l'écart reste nul et rien ne bouge.
 - Le tampon de mixage demandé fait 256 échantillons
   (`ProjectSettings/AudioManager.asset`) : l'horloge audio avance par pas de
   5,3 ms au plus à 48 kHz.
@@ -610,11 +632,17 @@ commentaire). dotnet y écrit dans `bin~` et `obj~`, que Unity ignore.
 entend ; le décalage mesuré est la médiane des écarts de ses tapes au temps le
 plus proche, lus sans décalage. Une tape ratée ne le déplace donc pas. Moins de
 tapes que demandé ne mesurent rien. Le décalage est ensuite borné à
-±`decalageMax`.
+±`decalageMax`. Le calibrage est refusé quand ses tapes sont trop dispersées,
+c'est-à-dire quand l'écart médian de leurs écarts à leur médiane dépasse
+`dispersionMaxDuCalibrage`. C'est le cas de tapes au hasard, ou d'un retard
+proche d'un demi-temps, dont les écarts se replient d'un temps sur l'autre. Le
+décalage reste alors tel quel, et l'écran dit de recommencer.
 
 **Le signal.** Un anneau au sol suit le héros et bat sur chaque temps : sa
 taille grandit de `amplitudeDuBattement` sur le temps, puis revient au repos au
 bout de `dureeDuBattement` d'un temps, selon la phase lue sur l'horloge audio.
+Il bat sur les temps de la musique, sans le décalage calibré, et ne bat pas
+avant le premier échantillon du morceau.
 Un geste sur le temps le fait éclater : il grandit encore de `tailleDeLEclat`
 et blanchit, pendant `dureeDeLEclat` secondes d'horloge audio. Un son de
 réussite joue en même temps (une note et son partiel). Le signal existe sans
@@ -650,6 +678,7 @@ revoir manette en main.
 | longueur de la boucle | `tempsDeLaBoucle` | 8 temps |
 | graine du bruit | `graineDuBruit` | 7919 |
 | délai du départ | `delaiDuDepart` | 0,2 s |
+| écart de recalage sur la musique | `ecartDeRecalage` | 0,03 s |
 | durée de la grosse caisse | `dureeDeLaGrosseCaisse` | 0,22 s |
 | fréquence de départ de la grosse caisse | `frequenceDeDepartDeLaGrosseCaisse` | 160 Hz |
 | fréquence d'arrivée de la grosse caisse | `frequenceDArriveeDeLaGrosseCaisse` | 48 Hz |
@@ -666,6 +695,7 @@ revoir manette en main.
 | décalage le plus grand | `decalageMax` | 250 ms, en avance comme en retard |
 | bonus de dégâts sur le temps | `bonusDeDegats` | 0,5 (+50 %) |
 | tapes du calibrage | `tapesDuCalibrage` | 8 |
+| dispersion la plus grande du calibrage | `dispersionMaxDuCalibrage` | 40 ms |
 | note de réussite | `frequenceDeLaReussite` | 1320 Hz |
 | partiel de réussite | `rapportDuPartiel` | 1,5 × la note |
 | durée de la réussite | `dureeDeLaReussite` | 0,15 s |

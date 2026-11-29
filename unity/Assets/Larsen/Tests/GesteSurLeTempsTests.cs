@@ -248,6 +248,21 @@ namespace Larsen.Tests
             Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.degatsDuCoup));
         }
 
+        // Le morceau programmé n'a pas encore joué son premier échantillon (son délai de départ) : le geste n'est pas
+        // jugé, et garde son effet normal. Jugé sur l'échantillon 0, il serait pile sur le temps 0.
+        [Test]
+        public void AvantLePremierEchantillonDuMorceauLeGesteNEstPasJuge()
+        {
+            source.TempsDsp = horloge.Depart - temps.delaiDuDepart / 2;
+            Assert.That(horloge.Commence, Is.False);
+            Assert.That(Attaquer(), Is.True);
+            JusquAuCoup();
+
+            Assert.That(gestes[0].Juge, Is.False, "un geste fait avant que la musique joue est jugé");
+            Assert.That(gestes[0].SurLeTemps, Is.False);
+            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.degatsDuCoup));
+        }
+
         [Test]
         public void UnePressionRefuseeNEstPasJugee()
         {

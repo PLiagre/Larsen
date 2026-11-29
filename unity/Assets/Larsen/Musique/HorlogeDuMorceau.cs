@@ -8,7 +8,10 @@ namespace Larsen
     // cet instant. Le temps du jeu se lit là : rien ici ne lit `Time` ni l'horloge du système. Le jugement d'un
     // geste passe par son `Juge`, sur l'horloge du cœur.
     // Sans sortie audio (fréquence nulle), le morceau ne part pas et le dit : aucun geste n'est alors sur le temps,
-    // et chacun garde son effet normal.
+    // et chacun garde son effet normal. Avant le premier échantillon (le délai du départ), rien n'est jugé non plus.
+    // L'horloge suit la musique entendue : à chaque image, la position que la source joue se compare à celle que
+    // l'horloge annonce, et au-delà de `ecartDeRecalage` le départ se recale sur elle. Une pause du jeu, qui arrête la
+    // source pendant que l'horloge audio continue, ne laisse donc pas l'anneau et le jugement décalés de la musique.
     [RequireComponent(typeof(AudioSource))]
     public sealed class HorlogeDuMorceau : MonoBehaviour
     {
@@ -18,6 +21,8 @@ namespace Larsen
         AudioClip clip;
 
         public bool Joue => lecture != null;
+        // Le morceau joue et son premier échantillon est passé.
+        public bool Commence => lecture != null && lecture.Commence;
         public ISourceAudio Source { get; private set; }
         public MorceauDeSynthese Morceau { get; private set; }
         public AudioClip Clip => clip;
@@ -44,11 +49,11 @@ namespace Larsen
         public void UtiliserLesPreferences(PreferencesDuTemps autres) => preferences = autres;
 
         // Juge un geste fait maintenant, à l'échantillon que l'horloge audio dit joué, avec la fenêtre et le décalage
-        // du joueur. Faux si le morceau ne joue pas : le geste n'est alors pas sur le temps.
+        // du joueur. Faux si le morceau ne joue pas ou n'a pas commencé : le geste n'est alors pas sur le temps.
         public bool Juger(out GesteJuge geste)
         {
             var p = Preferences;
-            if (lecture == null || p == null)
+            if (lecture == null || !lecture.Commence || p == null)
             {
                 geste = default;
                 return false;
@@ -60,6 +65,21 @@ namespace Larsen
         void Start()
         {
             if (!Joue) Demarrer(new SourceAudioDuJeu());
+        }
+
+        void Update()
+        {
+            var sortie = GetComponent<AudioSource>();
+            if (sortie != null && sortie.isPlaying) Recaler(sortie.timeSamples);
+        }
+
+        // Recale l'horloge sur la musique entendue : `positionDeLaMusique` est l'échantillon que la source joue dans
+        // la boucle. Rend l'écart rattrapé, en échantillons ; 0 si l'horloge suivait déjà la musique.
+        public long Recaler(long positionDeLaMusique)
+        {
+            if (lecture == null || clip == null || reglages == null) return 0;
+            long seuil = (long)System.Math.Round(reglages.ecartDeRecalage * lecture.Horloge.Frequence);
+            return lecture.Recaler(positionDeLaMusique, clip.samples, seuil);
         }
 
         // Fabrique le morceau à la fréquence de `source` et le programme `delaiDuDepart` secondes plus loin sur son

@@ -269,6 +269,113 @@ namespace Larsen.Tests
             Assert.That(horloge.EchantillonsJoues, Is.EqualTo(0));
         }
 
+        // ------------------------------- l'horloge suit la musique entendue
+
+        // Une horloge audio que le test pose où il veut.
+        sealed class SourceAudioPosee : ISourceAudio
+        {
+            public double TempsDsp { get; set; }
+            public int Frequence { get; }
+            public SourceAudioPosee(int frequence) { Frequence = frequence; }
+        }
+
+        // Le temps du morceau où la musique s'arrête : un temps entendu, pour juger un geste dessus.
+        const int TEMPS_DE_LA_PAUSE = 5;
+
+        // L'écart, en échantillons, entre deux positions d'une boucle de `longueur` échantillons, ramené dans une
+        // demi-boucle de part et d'autre.
+        static long EcartDansLaBoucle(long a, long b, long longueur)
+        {
+            long ecart = (a - b) % longueur;
+            if (ecart > longueur - ecart) ecart -= longueur;
+            else if (-ecart >= longueur + ecart) ecart += longueur;
+            return Math.Abs(ecart);
+        }
+
+        // Le jeu se met en pause : la source s'arrête sur un temps entendu pendant que l'horloge audio avance. Sans
+        // recalage, un geste sur le temps qu'on entend est jugé à côté ; recalée sur la position de la source, l'horloge
+        // reprend sur la musique, et le geste est sur le temps. La musique repart ensuite, et l'horloge la suit sans
+        // plus bouger. Une pause plus longue qu'une demi-boucle se rattrape aussi : décaler d'une boucle entière ne
+        // change aucun temps.
+        [TestCase(1.3)]
+        [TestCase(3.7)]
+        [TestCase(9.15)]
+        public void UneMusiqueArreteePendantQueLHorlogeAudioAvanceEstRattrapee(double pause)
+        {
+            var horloge = PoserLeMorceau();
+            horloge.UtiliserLesPreferences(new PreferencesDuTemps(reglages, null));
+            var source = new SourceAudioPosee(48000) { TempsDsp = ORIGINE_DSP_S };
+            Assert.That(horloge.Demarrer(source), Is.True);
+            long parTemps = horloge.Morceau.EchantillonsParTemps;
+            long longueur = horloge.Clip.samples;
+            long seuil = (long)Math.Round(reglages.ecartDeRecalage * source.Frequence);
+
+            source.TempsDsp = horloge.Depart + TEMPS_DE_LA_PAUSE * 60.0 / reglages.tempo;
+            long entendue = TEMPS_DE_LA_PAUSE * parTemps % longueur;
+            Assert.That(horloge.Recaler(entendue), Is.EqualTo(0), "avant la pause, l'horloge suit la musique");
+
+            source.TempsDsp += pause;
+            Assert.That(EcartDansLaBoucle(horloge.EchantillonsJoues, entendue, longueur), Is.GreaterThan(seuil),
+                "la pause ne décale pas l'horloge de la musique : le test ne prouve rien");
+            Assert.That(horloge.Juger(out var avant), Is.True);
+            Assert.That(avant.SurLeTemps, Is.False, "sans recalage, le geste sur le temps entendu est jugé à côté");
+
+            Assert.That(horloge.Recaler(entendue), Is.Not.EqualTo(0), "l'horloge ne se recale pas sur la musique");
+            Assert.That(EcartDansLaBoucle(horloge.EchantillonsJoues, entendue, longueur), Is.LessThanOrEqualTo(1));
+            Assert.That(horloge.Juger(out var apres), Is.True);
+            Assert.That(apres.SurLeTemps, Is.True, "recalé, le geste sur le temps entendu n'est pas sur le temps");
+            Assert.That(apres.EcartCorrigeMs, Is.EqualTo(0).Within(0.05));
+
+            // La musique repart : l'horloge audio et la source avancent ensemble, et l'horloge ne bouge plus.
+            for (int i = 0; i < IMAGES_MS.Length * 20; i++)
+            {
+                double dt = IMAGES_MS[i % IMAGES_MS.Length] / 1000;
+                source.TempsDsp += dt;
+                entendue = (entendue + (long)Math.Round(dt * source.Frequence)) % longueur;
+                horloge.Recaler(entendue);
+                Assert.That(EcartDansLaBoucle(horloge.EchantillonsJoues, entendue, longueur), Is.LessThanOrEqualTo(seuil),
+                    "l'horloge quitte la musique à l'image " + i);
+            }
+        }
+
+        [Test]
+        public void UnEcartSousLeSeuilNeDeplaceRien()
+        {
+            var horloge = PoserLeMorceau();
+            var source = new SourceAudioPosee(48000) { TempsDsp = ORIGINE_DSP_S };
+            Assert.That(horloge.Demarrer(source), Is.True);
+            source.TempsDsp = horloge.Depart + TEMPS_DE_LA_PAUSE * 60.0 / reglages.tempo;
+            double depart = horloge.Depart;
+            long seuil = (long)Math.Round(reglages.ecartDeRecalage * source.Frequence);
+            long annoncee = horloge.EchantillonsJoues % horloge.Clip.samples;
+
+            // Deux tampons de mixage de retard : ce que la source annonce couramment, mesuré sur un build.
+            Assert.That(horloge.Recaler(annoncee - 512), Is.EqualTo(0));
+            Assert.That(horloge.Recaler(annoncee - seuil), Is.EqualTo(0));
+            Assert.That(horloge.Depart, Is.EqualTo(depart));
+            Assert.That(horloge.Recaler(annoncee - seuil - 1), Is.EqualTo(seuil + 1), "au-delà du seuil, l'horloge se recale");
+        }
+
+        [Test]
+        public void AvantLePremierEchantillonRienNeSeRecaleNiNeSeJuge()
+        {
+            var horloge = PoserLeMorceau();
+            horloge.UtiliserLesPreferences(new PreferencesDuTemps(reglages, null));
+            var source = new SourceAudioPosee(48000) { TempsDsp = ORIGINE_DSP_S };
+            Assert.That(horloge.Demarrer(source), Is.True);
+            double depart = horloge.Depart;
+
+            Assert.That(horloge.Joue, Is.True);
+            Assert.That(horloge.Commence, Is.False, "le morceau a commencé avant son délai de départ");
+            Assert.That(horloge.Juger(out _), Is.False, "un geste avant le premier échantillon est jugé, sur le temps 0");
+            Assert.That(horloge.Recaler(horloge.Clip.samples / 3), Is.EqualTo(0));
+            Assert.That(horloge.Depart, Is.EqualTo(depart));
+
+            source.TempsDsp = depart;
+            Assert.That(horloge.Commence, Is.True);
+            Assert.That(horloge.Juger(out _), Is.True);
+        }
+
         // ------------------------------- les réglages du temps
 
         [Test]

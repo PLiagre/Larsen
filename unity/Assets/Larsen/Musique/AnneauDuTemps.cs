@@ -34,6 +34,9 @@ namespace Larsen
         public int SonsJoues { get; private set; }
         public AudioClip ClipDeReussite => clip;
 
+        MeshRenderer rendu;
+        MeshRenderer Rendu => rendu != null ? rendu : (rendu = GetComponent<MeshRenderer>());
+
         void Awake()
         {
             if (heros == null || horloge == null)
@@ -78,7 +81,7 @@ namespace Larsen
         // Un geste sur le temps fait éclater l'anneau et sonner la réussite ; hors du temps, rien ne change.
         void Recevoir(GesteDuHeros geste)
         {
-            if (!geste.SurLeTemps || horloge == null || !horloge.Joue) return;
+            if (!geste.SurLeTemps || horloge == null || !horloge.Commence) return;
             Preparer();
             debutDeLEclat = Instant();
             EclatEnCours = true;
@@ -100,8 +103,11 @@ namespace Larsen
             var ici = heros.transform.position;
             transform.position = new Vector3(ici.x, heros.Corps.bounds.min.y + r.hauteurDeLAnneau, ici.z);
 
-            double instant = horloge.Joue ? Instant() : 0;
-            float taille = 1 + r.amplitudeDuBattement * Battement(r);
+            // L'horloge audio se lit une fois par image : le battement et l'éclat voient le même échantillon.
+            bool commence = horloge.Commence;
+            long echantillons = commence ? horloge.EchantillonsJoues : 0;
+            double instant = commence ? horloge.Horloge.Instant(echantillons) : 0;
+            float taille = 1 + r.amplitudeDuBattement * (commence ? Battement(echantillons, r) : 0);
             float reste = EclatEnCours ? RestantDeLEclat(instant, r) : 0;
             EclatEnCours = reste > 0;
             if (EclatEnCours) taille *= 1 + r.tailleDeLEclat * reste;
@@ -121,13 +127,12 @@ namespace Larsen
             return (float)(1 - ecoule / r.dureeDeLEclat);
         }
 
-        // Le battement du temps en cours : 1 pile sur le temps, 0 au bout de `dureeDuBattement`, et 0 sans morceau
-        // ou avant le premier temps. La phase est la part parcourue entre ce temps et le suivant.
-        float Battement(ReglagesDuTemps r)
+        // Le battement du temps en cours, après `echantillons` échantillons joués : 1 pile sur le temps, 0 au bout de
+        // `dureeDuBattement`, et 0 avant le premier temps. La phase est la part parcourue entre ce temps et le suivant.
+        // Tant que le morceau n'a pas commencé, `Actualiser` ne l'appelle pas : l'anneau ne bat pas.
+        float Battement(long echantillons, ReglagesDuTemps r)
         {
-            if (!horloge.Joue) return 0;
             var h = horloge.Horloge;
-            long echantillons = horloge.EchantillonsJoues;
             long k = h.TempsEnCours(echantillons);
             if (k < 0) return 0;
             var carte = h.Carte;
@@ -142,7 +147,7 @@ namespace Larsen
         // La couleur de l'éclat va de celle de la matière vers le blanc, en proportion de ce qui reste de l'éclat.
         void Peindre(float reste)
         {
-            var rendu = GetComponent<MeshRenderer>();
+            var rendu = Rendu;
             if (reste <= 0)
             {
                 if (!colore) return;

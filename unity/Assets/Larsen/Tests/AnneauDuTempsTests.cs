@@ -141,6 +141,21 @@ namespace Larsen.Tests
             Assert.That(anneau.Taille, Is.EqualTo(1).Within(TOLERANCE), "l'anneau ne revient pas au repos");
         }
 
+        // Le morceau est programmé mais son premier échantillon n'a pas joué : l'anneau ne bat pas sur un temps 0 que
+        // personne n'entend.
+        [Test]
+        public void AvantLePremierEchantillonDuMorceauLAnneauNeBatPas()
+        {
+            source.TempsDsp = horloge.Depart - temps.delaiDuDepart / 2;
+            Assert.That(horloge.Commence, Is.False);
+            anneau.Actualiser();
+            Assert.That(anneau.Taille, Is.EqualTo(1));
+
+            source.TempsDsp = horloge.Depart;
+            anneau.Actualiser();
+            Assert.That(anneau.Taille, Is.EqualTo(1 + temps.amplitudeDuBattement).Within(TOLERANCE), "au premier échantillon, le temps 0 bat");
+        }
+
         [Test]
         public void SansMorceauQuiJoueLAnneauResteAuRepos()
         {
