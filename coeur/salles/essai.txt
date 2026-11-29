@@ -1,0 +1,7 @@
+# La salle d'essai : trois vagues, les trois types d'ennemis.
+# Une vague part « apres » tant de temps du morceau depuis la précédente (depuis
+# l'ouverture de la salle pour la première), ou dès qu'il reste au plus
+# « restants » ennemis : la première des deux.
+vague apres 4 : contact contact
+vague apres 16 restants 1 : contact tireur
+vague apres 16 restants 0 : lourd tireur contact

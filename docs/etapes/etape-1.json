@@ -44,12 +44,13 @@
       "meneur": "developpeur",
       "joueur": "Rien de neuf à la manette : ce lot pose ce dont les vagues ont besoin. Une salle s'écrit dans un fichier : ses vagues, qui les compose, et quand la suivante arrive.",
       "samedi": "Rien à l'écran. Un relevé : la salle d'essai, vague par vague, avec l'instant d'arrivée de chacune compté en temps du morceau.",
-      "regle": "Une salle est une suite de vagues. Chaque vague nomme ses ennemis et son déclencheur : un nombre de temps après la précédente, ou un nombre d'ennemis restants, le premier des deux qui arrive. Ces règles s'écrivent dans `coeur/`, sans Unity. Une salle illisible, vide, ou dont une vague ne peut jamais partir est refusée avec sa raison. Section « Les salles » de docs/REGLES.md.",
+      "regle": "Une salle est une suite de vagues, une par ligne d'un fichier texte. Chaque vague nomme ses ennemis (un type, et l'entrée par laquelle il arrive s'il la nomme) et ce qui la fait partir : un nombre de temps après la précédente (après l'ouverture de la salle pour la première), ou un nombre d'ennemis restants, le premier des deux qui arrive. Une vague part sur un temps ; partie par ses temps, elle garde le temps où elle devait partir, même lue en retard. Ces règles s'écrivent dans `coeur/`, sans Unity. Une salle illisible, vide, ou dont une vague ne peut jamais partir (elle n'a aucun des deux déclencheurs) est refusée avec sa raison et sa ligne. Le cœur ne juge un type d'ennemi ou une entrée que si le jeu lui donne ses listes. Section « Les salles » de docs/REGLES.md.",
       "preuves": [
-        "dotnet test coeur/Larsen.Coeur.sln --filter Salle — rouge d'abord : la salle d'essai rend ses vagues dans l'ordre et aux instants attendus ; une salle sans vague échoue",
-        "dotnet test coeur/Larsen.Coeur.sln --filter SalleRefusee — une vague qui ne peut jamais partir est refusée, et le message la nomme"
+        "dotnet test coeur/Larsen.Coeur.sln --filter Salle — rouge d'abord : la salle d'essai rend ses vagues dans l'ordre et aux instants attendus, plus tôt quand des ennemis tombent ; un relevé vide échoue, un déroulement faux d'un temps est vu",
+        "dotnet test coeur/Larsen.Coeur.sln --filter SalleRefusee — une vague qui ne peut jamais partir est refusée, et le message la nomme ; un cas par refus",
+        "dotnet run --project coeur/Larsen.Coeur.Releve -- salle — le relevé de la salle d'essai, vague par vague"
       ],
-      "hors_du_lot": "Aucun ennemi n'apparaît : le lot « Les vagues s'enchaînent » lit ces données dans Unity. Touche `coeur/` et `docs/REGLES.md`.",
+      "hors_du_lot": "Aucun ennemi n'apparaît : le lot « Les vagues s'enchaînent » lit ces données dans Unity, et pose la salle du jeu dans le projet (un fichier que le build embarque). Touche `coeur/` et `docs/REGLES.md`.",
       "apres": []
     },
     {
