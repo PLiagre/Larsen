@@ -11,13 +11,14 @@ using UnityEngine;
 
 namespace Larsen.Tests
 {
-    // Garde les sections « Le héros », « Les ennemis » et « Le jugement du temps » de docs/REGLES.md : chacune a son
-    // tableau des réglages, qui dit champ par champ la valeur de son asset (`ReglagesDuHeros`, `ReglagesDeLEnnemi`,
-    // `ReglagesDuTemps`). Chaque champ
-    // chiffré de la classe y a sa ligne, aucune ligne ne parle d'un champ qui n'existe pas, et chaque valeur égale
-    // celle de l'asset. La lecture du tableau et la comparaison
-    // sont des fonctions pures, prouvées sur de petits textes où un champ manque, où une valeur diffère, où un
-    // champ est inconnu : le contrôle sait échouer.
+    // Garde les sections « Le héros », « Les ennemis », « Le jugement du temps » et « Le combo et les couches » de
+    // docs/REGLES.md : chacune a son tableau des réglages, qui dit champ par champ la valeur de son asset
+    // (`ReglagesDuHeros`, `ReglagesDeLEnnemi`, `ReglagesDuTemps`, `ReglagesDesCouches`). Chaque champ chiffré de la
+    // classe y a sa ligne, aucune ligne ne parle d'un champ qui n'existe pas, et chaque valeur égale celle de l'asset.
+    // Un tableau de nombres (`seuils`) a une ligne par case (`seuils[0]`, `seuils[1]`, …), et un `Vector2` deux
+    // lignes (`decalage.x`, `decalage.y`). La lecture du tableau, celle des champs chiffrés et la comparaison sont des
+    // fonctions pures, prouvées sur de petits textes et de petites classes où un champ manque, où une valeur diffère,
+    // où un champ est inconnu, où une case manque ou déborde : le contrôle sait échouer.
     public class ReglesDuHerosTests
     {
         const string TITRE_DE_LA_SECTION = "## Le héros";
@@ -107,6 +108,133 @@ namespace Larsen.Tests
 
             var fautes = Fautes(tableau, champs);
             Assert.That(fautes, Is.Empty, "le tableau du temps de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        const string TITRE_DES_COUCHES = "## Le combo et les couches";
+
+        // Le tableau des réglages des couches dit, case par case, la valeur de son asset : chaque champ chiffré de
+        // `ReglagesDesCouches` y a sa ligne, chaque case d'un tableau de nombres la sienne, chaque moitié du
+        // `Vector2` la sienne, et aucune ligne ne parle d'un champ qui n'existe pas.
+        [Test]
+        public void LeTableauDesReglagesDesCouchesEstEgalALAsset()
+        {
+            string chemin = CheminDesRegles;
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = Section(File.ReadAllText(chemin), TITRE_DES_COUCHES);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DES_COUCHES + " »");
+
+            var tableau = Tableau(section);
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans la section « Le combo et les couches » : le contrôle ne prouve rien");
+
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDesCouches>(CouchesEnSceneTests.CHEMIN_DES_COUCHES);
+            Assert.That(asset, Is.Not.Null, "les réglages des couches ne sont pas à " + CouchesEnSceneTests.CHEMIN_DES_COUCHES);
+            var champs = ChampsChiffres(asset);
+            Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
+
+            var fautes = Fautes(tableau, champs);
+            Assert.That(fautes, Is.Empty, "le tableau des couches de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        // Une petite classe de réglages, où chaque sorte de champ se trouve : des nombres, des tableaux, un Vector2, et
+        // ce que la lecture ignore (une couleur, un texte, une référence, un champ statique).
+        sealed class ReglagesDEssai
+        {
+            public int entier = 3;
+            public float reel = 0.5f;
+            public int[] seuils = { 0, 4, 10, 18 };
+            public float[] notes = { 55f, 43.654f };
+            public Vector2 decalage = new Vector2(24f, 8f);
+            public Color couleur = Color.cyan;
+            public string nom = "essai";
+            public GameObject reference = null;
+            public static int statique = 9;
+        }
+
+        // Les lignes qu'un tableau juste dirait de ces champs : une par champ, de la forme « | x | `champ` | valeur |».
+        static string TableauDesChamps(IEnumerable<(string champ, float valeur)> champs) =>
+            EN_TETE_DU_TABLEAU + string.Concat(champs.Select(c =>
+                "| " + c.champ + " | `" + c.champ + "` | " + c.valeur.ToString(CultureInfo.InvariantCulture).Replace('.', ',') + " s |\n"));
+
+        [Test]
+        public void UnTableauDeNombresDonneUneEntreeParCase()
+        {
+            var champs = ChampsChiffres(new ReglagesDEssai());
+            Assert.That(champs.Where(c => c.champ.StartsWith("seuils[")).Select(c => (c.champ, c.valeur)),
+                Is.EqualTo(new[] { ("seuils[0]", 0f), ("seuils[1]", 4f), ("seuils[2]", 10f), ("seuils[3]", 18f) }));
+            Assert.That(champs.Where(c => c.champ.StartsWith("notes[")).Select(c => (c.champ, c.valeur)),
+                Is.EqualTo(new[] { ("notes[0]", 55f), ("notes[1]", 43.654f) }));
+        }
+
+        [Test]
+        public void UnTableauVideNeDonneAucuneEntree()
+        {
+            var champs = ChampsChiffres(new ReglagesDEssai { seuils = new int[0], notes = new float[0] });
+            Assert.That(champs.Where(c => c.champ.StartsWith("seuils") || c.champ.StartsWith("notes")), Is.Empty);
+            Assert.That(champs, Is.Not.Empty, "les autres champs sont lus");
+            Assert.That(ChampsChiffres(new ReglagesDEssai { seuils = null, notes = null }).Where(c => c.champ.Contains("[")), Is.Empty);
+        }
+
+        [Test]
+        public void UnVector2DonneXEtY()
+        {
+            var champs = ChampsChiffres(new ReglagesDEssai());
+            Assert.That(champs.Where(c => c.champ.StartsWith("decalage")).Select(c => (c.champ, c.valeur)),
+                Is.EqualTo(new[] { ("decalage.x", 24f), ("decalage.y", 8f) }));
+        }
+
+        [Test]
+        public void LesNombresEntiersEtReelsSontLusTelsQuels()
+        {
+            var champs = ChampsChiffres(new ReglagesDEssai());
+            Assert.That(champs.Single(c => c.champ == "entier").valeur, Is.EqualTo(3f));
+            Assert.That(champs.Single(c => c.champ == "reel").valeur, Is.EqualTo(0.5f));
+        }
+
+        [Test]
+        public void LesCouleursLesTextesLesReferencesEtLesChampsStatiquesSontIgnores()
+        {
+            var noms = ChampsChiffres(new ReglagesDEssai()).Select(c => c.champ).ToList();
+            Assert.That(noms, Is.EquivalentTo(new[]
+            {
+                "entier", "reel", "seuils[0]", "seuils[1]", "seuils[2]", "seuils[3]", "notes[0]", "notes[1]", "decalage.x", "decalage.y",
+            }));
+        }
+
+        [Test]
+        public void UnTableauJusteDesChampsDEssaiNeDonneAucuneFaute()
+        {
+            var champs = ChampsChiffres(new ReglagesDEssai());
+            Assert.That(Fautes(Tableau(TableauDesChamps(champs)), champs), Is.Empty);
+        }
+
+        [Test]
+        public void UnTableauQuiOublieUneCaseEstSignale()
+        {
+            var champs = ChampsChiffres(new ReglagesDEssai());
+            var sansCase = champs.Where(c => c.champ != "seuils[2]").ToList();
+            var fautes = Fautes(Tableau(TableauDesChamps(sansCase)), champs);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.StartWith("seuils[2] :"));
+        }
+
+        [Test]
+        public void UneCaseDeTropDansLeTableauEstSignalee()
+        {
+            var champs = ChampsChiffres(new ReglagesDEssai());
+            var avecUneCaseDeTrop = champs.Append(("seuils[4]", 26f)).ToList();
+            var fautes = Fautes(Tableau(TableauDesChamps(avecUneCaseDeTrop)), champs);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.StartWith("seuils[4] :"));
+        }
+
+        [Test]
+        public void UnVector2DontUneMoitieDiffereEstSignale()
+        {
+            var champs = ChampsChiffres(new ReglagesDEssai());
+            var autre = champs.Select(c => c.champ == "decalage.y" ? (c.champ, 9f) : (c.champ, c.valeur)).ToList();
+            var fautes = Fautes(Tableau(TableauDesChamps(autre)), champs);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.StartWith("decalage.y :"));
         }
 
         [Test]
@@ -269,6 +397,37 @@ namespace Larsen.Tests
             return float.Parse(tete.Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture);
         }
 
+        // Les champs chiffrés d'un asset, dans l'ordre de la classe : chaque champ public entier ou réel tel quel, chaque
+        // tableau d'entiers ou de réels case par case (`seuils[0]`, `seuils[1]`, …), chaque `Vector2` en `.x` et `.y`. Un
+        // tableau vide ou absent ne donne rien. Les couleurs, les textes, les références et les champs statiques sont
+        // ignorés.
+        public static List<(string champ, float valeur)> ChampsChiffres(object asset)
+        {
+            var champs = new List<(string champ, float valeur)>();
+            foreach (var f in asset.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
+            {
+                object valeur = f.GetValue(asset);
+                if (f.FieldType == typeof(int) || f.FieldType == typeof(float))
+                {
+                    champs.Add((f.Name, Convert.ToSingle(valeur)));
+                }
+                else if (f.FieldType == typeof(int[]) || f.FieldType == typeof(float[]))
+                {
+                    if (valeur == null) continue;
+                    var cases = (Array)valeur;
+                    for (int i = 0; i < cases.Length; i++)
+                        champs.Add((f.Name + "[" + i + "]", Convert.ToSingle(cases.GetValue(i))));
+                }
+                else if (f.FieldType == typeof(Vector2))
+                {
+                    var v = (Vector2)valeur;
+                    champs.Add((f.Name + ".x", v.x));
+                    champs.Add((f.Name + ".y", v.y));
+                }
+            }
+            return champs;
+        }
+
         // Ce que dit le tableau de faux face à l'asset : une ligne par champ en faute, avec ce que dit chacun.
         public static List<string> Fautes(Dictionary<string, string> tableau, IEnumerable<(string champ, float valeur)> asset)
         {
@@ -298,7 +457,7 @@ namespace Larsen.Tests
             }
             foreach (var champ in tableau.Keys)
                 if (!connus.Contains(champ))
-                    fautes.Add(champ + " : le tableau dit " + tableau[champ] + " ; ReglagesDuHeros n'a pas ce champ");
+                    fautes.Add(champ + " : le tableau dit " + tableau[champ] + " ; l'asset n'a pas ce champ");
             return fautes;
         }
     }
