@@ -29,12 +29,20 @@ class Reglages:
     force_min: float
     silence_dbfs: float
     tolerance_debut_ms: float
+    modele_separation: str
+    calage_portee_ms: float
+    calage_extrait_s: float
 
 
 _ENTIERS = {"fenetre_derive_temps", "temps_min"}
+_TEXTES = {"modele_separation"}
 
 
-def _valeur(nom: str, valeur: object) -> float | int:
+def _valeur(nom: str, valeur: object) -> float | int | str:
+    if nom in _TEXTES:
+        if not isinstance(valeur, str) or not valeur.strip():
+            raise ReglagesRefuses(f"« {nom} » doit être un texte non vide, reçu {valeur!r}")
+        return valeur
     # Un booléen est un entier pour Python : il n'est pas un chiffre de réglage.
     if isinstance(valeur, bool) or not isinstance(valeur, (int, float)):
         raise ReglagesRefuses(f"« {nom} » doit être un nombre, reçu {valeur!r}")
@@ -66,6 +74,13 @@ def _verifier(r: Reglages) -> None:
         raise ReglagesRefuses(f"silence_dbfs doit être négatif, reçu {r.silence_dbfs:g}")
     if r.tolerance_debut_ms < 0:
         raise ReglagesRefuses(f"tolerance_debut_ms ne peut pas être négative, reçu {r.tolerance_debut_ms:g}")
+    if r.calage_portee_ms <= 0:
+        raise ReglagesRefuses(f"calage_portee_ms doit être positive, reçu {r.calage_portee_ms:g}")
+    # Un extrait doit contenir toute la portée de part et d'autre de son centre.
+    if r.calage_extrait_s * 1000 <= 2 * r.calage_portee_ms:
+        raise ReglagesRefuses(
+            f"calage_extrait_s ({r.calage_extrait_s:g} s) doit dépasser deux fois calage_portee_ms "
+            f"({r.calage_portee_ms:g} ms)")
 
 
 def charger(chemin: Path | str = CHEMIN) -> Reglages:

@@ -37,6 +37,10 @@ def _ecrire(tmp_path, remplace: dict[str, str] | None = None, ajoute: str = "", 
     ({"force_min": "1"}, "force_min"),
     ({"silence_dbfs": "0"}, "silence_dbfs"),
     ({"tolerance_debut_ms": "-1"}, "tolerance_debut_ms"),
+    ({"modele_separation": '""'}, "modele_separation"),
+    ({"modele_separation": "3"}, "modele_separation"),
+    ({"calage_portee_ms": "0"}, "calage_portee_ms"),
+    ({"calage_extrait_s": "0.4"}, "calage_extrait_s"),
 ])
 def test_un_reglage_hors_de_son_domaine_est_refuse(tmp_path, remplace, raison):
     with pytest.raises(ReglagesRefuses, match=raison):

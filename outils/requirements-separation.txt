@@ -1,0 +1,9 @@
+# La séparation des pistes : Demucs (licence MIT) et torch, sur processeur. La
+# CI ne l'installe pas, elle ne joue pas les preuves `longue`. Sur une machine :
+#     py -m pip install -r outils/requirements-separation.txt      (python3 sous Linux)
+# L'index de PyTorch passe d'abord : il sert la version sans carte graphique,
+# bien plus légère ; les autres paquets viennent de PyPI.
+--index-url https://download.pytorch.org/whl/cpu
+--extra-index-url https://pypi.org/simple
+torch>=2.1
+demucs>=4.0

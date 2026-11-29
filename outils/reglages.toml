@@ -31,3 +31,14 @@ silence_dbfs = -60
 # échantillon est placé sur le premier échantillon : la carte n'a pas de
 # décalage négatif.
 tolerance_debut_ms = 2
+
+# Le modèle de Demucs qui sépare les quatre pistes (percussions, basse, voix,
+# le reste).
+modele_separation = "htdemucs"
+
+# Le calage des pistes : la somme des quatre pistes doit culminer au décalage 0
+# quand on l'intercorrèle avec l'original, cherché à `calage_portee_ms` de part
+# et d'autre, sur des extraits de `calage_extrait_s` secondes au début, au
+# milieu et à la fin du morceau.
+calage_portee_ms = 250
+calage_extrait_s = 20
