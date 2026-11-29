@@ -21,6 +21,10 @@ MonoBehaviour:
   tempsAvantLErosion: 4
   erosionParTemps: 1
   couchesDisponibles: 4
+  tailleDuCompteur: 28
+  hauteurDuCompteur: 1.3
+  decalageDuCompteur: {x: 24, y: 8}
+  couleurDuCompteur: {r: 0.82, g: 0.92, b: 1, a: 0.9}
   tempsParMesure: 4
   rampeDesCouches: 0.01
   tamponsDAvance: 2

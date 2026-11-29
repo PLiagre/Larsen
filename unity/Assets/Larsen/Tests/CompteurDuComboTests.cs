@@ -1,0 +1,169 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Larsen.Tests
+{
+    // Le compteur du combo : il dit la valeur du combo et se cache tant qu'elle est nulle, se pose au point d'écran de
+    // l'épaule du héros plus son décalage, suit le héros quand il bouge, et ne fabrique sa toile qu'une fois. Le héros,
+    // le combo et une caméra d'essai sont posés loin de l'arène et détruits après chaque test. Tous les chiffres viennent
+    // des réglages livrés.
+    public class CompteurDuComboTests
+    {
+        static readonly Vector3 AILLEURS = new Vector3(300, 0, 300);
+
+        ReglagesDuHeros reglagesDuHeros;
+        ReglagesDesCouches couches;
+        ControleDuHeros controle;
+        ComboDuHeros combo;
+        CompteurDuCombo compteur;
+        Camera vue;
+        readonly List<GameObject> poses = new List<GameObject>();
+
+        [SetUp]
+        public void Preparer()
+        {
+            reglagesDuHeros = HerosTests.ReglageLivre();
+            couches = CouchesEnSceneTests.CouchesLivrees();
+
+            controle = Poser(new GameObject("Héros d'essai")).AddComponent<ControleDuHeros>();
+            controle.reglages = reglagesDuHeros;
+            controle.Placer(AILLEURS + Vector3.up);
+
+            vue = Poser(new GameObject("Caméra d'essai")).AddComponent<Camera>();
+            vue.transform.position = controle.transform.position + new Vector3(0, 12, -12);
+            vue.transform.LookAt(controle.transform);
+
+            combo = Poser(new GameObject("Combo d'essai")).AddComponent<ComboDuHeros>();
+            combo.heros = controle;
+            combo.reglages = couches;
+
+            compteur = Poser(new GameObject("Compteur d'essai")).AddComponent<CompteurDuCombo>();
+            compteur.combo = combo;
+            compteur.heros = controle;
+            compteur.vue = vue;
+            compteur.Fabriquer();
+        }
+
+        [TearDown]
+        public void Ranger()
+        {
+            foreach (var objet in poses)
+                if (objet != null) Object.DestroyImmediate(objet);
+            poses.Clear();
+            Object.DestroyImmediate(reglagesDuHeros);
+            Object.DestroyImmediate(couches);
+        }
+
+        GameObject Poser(GameObject objet)
+        {
+            poses.Add(objet);
+            return objet;
+        }
+
+        void Monter(int gestes)
+        {
+            for (int i = 0; i < gestes; i++) combo.Combo.GesteJuste(i);
+        }
+
+        // Le point d'écran où le nombre doit se poser : l'épaule du héros, vue par la caméra, plus le décalage.
+        Vector2 Attendu()
+        {
+            var point = vue.WorldToScreenPoint(controle.transform.position + Vector3.up * couches.hauteurDuCompteur);
+            return new Vector2(point.x, point.y) + couches.decalageDuCompteur;
+        }
+
+        [Test]
+        public void AComboNulLeCompteurEstCache()
+        {
+            compteur.Actualiser();
+
+            Assert.That(combo.Valeur, Is.EqualTo(0));
+            Assert.That(compteur.Visible, Is.False);
+            Assert.That(compteur.Texte, Is.Empty);
+        }
+
+        [Test]
+        public void LeNombreAfficheSuitLeCombo()
+        {
+            Monter(7);
+            compteur.Actualiser();
+            Assert.That(compteur.Visible, Is.True);
+            Assert.That(compteur.Texte, Is.EqualTo("7"));
+
+            Monter(5);
+            compteur.Actualiser();
+            Assert.That(compteur.Texte, Is.EqualTo("12"));
+
+            combo.RecevoirUnCoup();
+            compteur.Actualiser();
+            Assert.That(compteur.Texte, Is.EqualTo((12 - couches.chuteSurUnCoup).ToString()), "un coup reçu ne fait pas retomber le compteur");
+        }
+
+        [Test]
+        public void LeCompteurSePoseAuDessusDeLEpauleDuHeros()
+        {
+            Monter(3);
+            compteur.Actualiser();
+
+            Assert.That(compteur.PositionALEcran.x, Is.EqualTo(Attendu().x).Within(1e-3));
+            Assert.That(compteur.PositionALEcran.y, Is.EqualTo(Attendu().y).Within(1e-3));
+            var pose = compteur.Affichage.rectTransform.anchoredPosition * compteur.Toile.scaleFactor;
+            Assert.That(pose.x, Is.EqualTo(Attendu().x).Within(1e-3), "le nombre n'est pas posé à son point d'écran");
+            Assert.That(pose.y, Is.EqualTo(Attendu().y).Within(1e-3));
+            var pieds = vue.WorldToScreenPoint(controle.transform.position);
+            Assert.That(compteur.PositionALEcran.y, Is.GreaterThan(pieds.y), "le compteur n'est pas au-dessus du héros");
+        }
+
+        [Test]
+        public void LeCompteurSuitLeHerosALEcran()
+        {
+            Monter(3);
+            compteur.Actualiser();
+            var avant = compteur.PositionALEcran;
+
+            controle.Placer(controle.transform.position + Vector3.right * 2);
+            compteur.Actualiser();
+            var droite = compteur.PositionALEcran;
+            Assert.That(droite.x, Is.GreaterThan(avant.x), "le héros va à droite, le compteur ne le suit pas");
+            Assert.That(droite.x, Is.EqualTo(Attendu().x).Within(1e-3));
+
+            controle.Placer(controle.transform.position + Vector3.forward * 2);
+            compteur.Actualiser();
+            Assert.That(compteur.PositionALEcran.y, Is.GreaterThan(droite.y), "le héros monte à l'écran, le compteur ne le suit pas");
+            Assert.That(compteur.PositionALEcran.y, Is.EqualTo(Attendu().y).Within(1e-3));
+        }
+
+        [Test]
+        public void DerriereLaCameraLeCompteurSeCache()
+        {
+            Monter(3);
+            vue.transform.position = controle.transform.position + new Vector3(0, 0, 5);
+            vue.transform.rotation = Quaternion.LookRotation(Vector3.forward);
+            compteur.Actualiser();
+
+            Assert.That(compteur.Visible, Is.False);
+        }
+
+        [Test]
+        public void LaToileNEstFabriqueeQuUneFois()
+        {
+            var toile = compteur.Toile;
+            compteur.Fabriquer();
+            compteur.Actualiser();
+
+            Assert.That(toile, Is.Not.Null);
+            Assert.That(compteur.Toile, Is.SameAs(toile));
+            Assert.That(compteur.GetComponentsInChildren<Canvas>(true), Has.Length.EqualTo(1));
+            Assert.That(toile.renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
+        }
+
+        [Test]
+        public void LeNombreALaCouleurEtLaTailleDuReglage()
+        {
+            Assert.That(compteur.Couleur, Is.EqualTo(couches.couleurDuCompteur));
+            Assert.That(compteur.Affichage.fontSize, Is.EqualTo(couches.tailleDuCompteur));
+        }
+    }
+}

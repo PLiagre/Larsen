@@ -218,6 +218,21 @@ namespace Larsen.Tests
             });
         }
 
+        [Test]
+        public void LeCompteurDuComboSuitLeComboEtLeHerosDeLaScene()
+        {
+            DansLaScene(scene =>
+            {
+                var heros = Dans<ControleDuHeros>(scene)[0];
+                var combo = Dans<ComboDuHeros>(scene)[0];
+                var compteurs = Dans<CompteurDuCombo>(scene);
+                Assert.That(compteurs, Has.Length.EqualTo(1), "l'arène doit porter un seul compteur du combo");
+                Assert.That(compteurs[0].combo, Is.SameAs(combo), "le compteur ne dit pas le combo de la scène");
+                Assert.That(compteurs[0].heros, Is.SameAs(heros), "le compteur ne suit pas le héros de la scène");
+                Assert.That(compteurs[0].GetComponentsInChildren<Canvas>(true), Is.Empty, "la toile du compteur est posée dans la scène : elle se fabrique au démarrage");
+            });
+        }
+
     }
 
     // La traversée du dash, en deux preuves qui échouent séparément : les paires de corps que le dash ignore (le

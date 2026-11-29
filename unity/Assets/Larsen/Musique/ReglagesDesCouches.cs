@@ -24,6 +24,16 @@ namespace Larsen
         [Tooltip("couches : le plafond que le combo ne dépasse pas")]
         public int couchesDisponibles;
 
+        [Header("Le compteur")]
+        [Tooltip("points : la taille du nombre du combo")]
+        public int tailleDuCompteur;
+        [Tooltip("m : au-dessus du pivot du héros, le point de l'épaule où le compteur se rapporte")]
+        public float hauteurDuCompteur;
+        [Tooltip("pixels de l'écran : de combien le nombre se pose à droite et au-dessus de ce point")]
+        public Vector2 decalageDuCompteur;
+        [Tooltip("la couleur du nombre : froide, jamais rouge (le rouge est celui du danger)")]
+        public Color couleurDuCompteur;
+
         [Header("Les couches")]
         [Tooltip("temps : une couche change d'état au premier échantillon d'une mesure")]
         public int tempsParMesure;

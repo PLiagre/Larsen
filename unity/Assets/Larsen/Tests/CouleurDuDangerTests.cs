@@ -15,7 +15,7 @@ namespace Larsen.Tests
 {
     // La couleur du danger ne sert qu'aux attaques ennemies : rien d'autre à l'écran ne tombe dans sa famille de
     // teintes. Le parcours lit toutes les couleurs que l'écran peut montrer (matières, réglages, première scène,
-    // jauge de vie fabriquée), hors la matière du danger elle-même, et une palette qui en contient une est une faute.
+    // jauge de vie et compteur du combo fabriqués), hors la matière du danger elle-même, et une palette qui en contient une est une faute.
     // L'auto-test prouve que le contrôle sait échouer : une palette rouge est refusée, une palette froide passe.
     public class CouleurDuDangerTests
     {
@@ -38,6 +38,7 @@ namespace Larsen.Tests
             HerosTests.CHEMIN_DU_REGLAGE,
             HorlogeDuMorceauTests.CHEMIN_DES_REGLAGES,
             EnnemiTests.CHEMIN_DU_REGLAGE,
+            CouchesEnSceneTests.CHEMIN_DES_COUCHES,
         };
 
         // Vrai quand `couleur` se lit comme `danger` : teinte voisine (distance circulaire), assez saturée, assez claire.
@@ -186,6 +187,58 @@ namespace Larsen.Tests
             return lues;
         }
 
+        // Le nombre du compteur du combo fabriqué pour un héros d'essai, le combo monté pour qu'il se montre.
+        static IEnumerable<(string ou, Color couleur)> CouleursDuCompteur()
+        {
+            var lues = new List<(string ou, Color couleur)>();
+            var reglages = HerosTests.ReglageLivre();
+            var couches = CouchesEnSceneTests.CouchesLivrees();
+            var objet = new GameObject("Héros d'essai");
+            var controle = objet.AddComponent<ControleDuHeros>();
+            controle.reglages = reglages;
+            controle.Placer(new Vector3(300, 1, -300));
+            var vue = new GameObject("Caméra d'essai").AddComponent<Camera>();
+            vue.transform.position = controle.transform.position + new Vector3(0, 10, -10);
+            vue.transform.LookAt(controle.transform);
+            var combo = new GameObject("Combo d'essai").AddComponent<ComboDuHeros>();
+            combo.heros = controle;
+            combo.reglages = couches;
+            var compteur = new GameObject("Compteur d'essai").AddComponent<CompteurDuCombo>();
+            compteur.combo = combo;
+            compteur.heros = controle;
+            compteur.vue = vue;
+            try
+            {
+                combo.Combo.GesteJuste(0);
+                compteur.Fabriquer();
+                compteur.Actualiser();
+                Assert.That(compteur.Visible, Is.True, "le compteur ne se montre pas : sa couleur ne se lirait pas à l'écran");
+                lues.Add(("compteur du combo fabriqué, nombre", compteur.Couleur));
+                foreach (var texte in compteur.Toile.GetComponentsInChildren<Graphic>(true)) lues.Add(("compteur du combo fabriqué, " + texte.name, texte.color));
+            }
+            finally
+            {
+                Object.DestroyImmediate(compteur.gameObject);
+                Object.DestroyImmediate(combo.gameObject);
+                Object.DestroyImmediate(vue.gameObject);
+                Object.DestroyImmediate(objet);
+                Object.DestroyImmediate(reglages);
+                Object.DestroyImmediate(couches);
+            }
+            return lues;
+        }
+
+        // Le compteur posé dans la scène, s'il y en a un : on lit la couleur qu'il donnerait à son nombre, celle des
+        // réglages des couches de son combo.
+        static IEnumerable<(string ou, Color couleur)> CouleursDesCompteursDeLaScene(Scene scene)
+        {
+            foreach (var compteur in Dans<CompteurDuCombo>(scene))
+            {
+                if (compteur.combo == null || compteur.combo.reglages == null) continue;
+                yield return ("scène " + scene.name + " : " + compteur.name + " couleur du nombre", compteur.combo.reglages.couleurDuCompteur);
+            }
+        }
+
         // La jauge posée dans la scène, s'il y en a une : la fabriquer écrirait dans la scène, on lit donc les couleurs
         // qu'elle donnerait à ses marques, celles du réglage du héros qu'elle suit.
         static IEnumerable<(string ou, Color couleur)> CouleursDesJaugesDeLaScene(Scene scene)
@@ -219,9 +272,11 @@ namespace Larsen.Tests
                 lues.AddRange(CouleursDeLaScene(scene, danger));
                 lues.AddRange(CouleursDeLAmbiance(scene));
                 lues.AddRange(CouleursDesJaugesDeLaScene(scene));
+                lues.AddRange(CouleursDesCompteursDeLaScene(scene));
             });
 
             lues.AddRange(CouleursDeLaJauge());
+            lues.AddRange(CouleursDuCompteur());
             return lues;
         }
 
