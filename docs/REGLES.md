@@ -722,11 +722,11 @@ revoir manette en main.
 | durée de la grosse caisse | `dureeDeLaGrosseCaisse` | 0,22 s |
 | fréquence de départ de la grosse caisse | `frequenceDeDepartDeLaGrosseCaisse` | 160 Hz |
 | fréquence d'arrivée de la grosse caisse | `frequenceDArriveeDeLaGrosseCaisse` | 48 Hz |
-| volume de la grosse caisse | `volumeDeLaGrosseCaisse` | 0,55 |
+| volume de la grosse caisse | `volumeDeLaGrosseCaisse` | 0,3 |
 | durée de la caisse claire | `dureeDeLaCaisseClaire` | 0,16 s |
-| volume de la caisse claire | `volumeDeLaCaisseClaire` | 0,25 |
+| volume de la caisse claire | `volumeDeLaCaisseClaire` | 0,14 |
 | durée du charleston | `dureeDuCharleston` | 0,04 s |
-| volume du charleston | `volumeDuCharleston` | 0,12 |
+| volume du charleston | `volumeDuCharleston` | 0,06 |
 | demi-fenêtre de départ | `demiFenetreDeDepart` | 90 ms |
 | demi-fenêtre la plus étroite | `demiFenetreMin` | 40 ms |
 | demi-fenêtre la plus large | `demiFenetreMax` | 150 ms |

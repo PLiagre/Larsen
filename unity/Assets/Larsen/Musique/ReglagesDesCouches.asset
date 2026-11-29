@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cfceee2429d0464e823ca6bcf89176b8, type: 3}
+  m_Name: ReglagesDesCouches
+  m_EditorClassIdentifier:
+  seuils:
+  - 0
+  - 4
+  - 10
+  - 18
+  chuteSurUnCoup: 8
+  tempsAvantLErosion: 4
+  erosionParTemps: 1
+  couchesDisponibles: 4
+  tempsParMesure: 4
+  rampeDesCouches: 0.01
+  tamponsDAvance: 2
+  fondamentales:
+  - 55
+  - 43.654
+  rapportDuChant: 2
+  dureeDuChant: 0.9
+  volumeDuChant: 0.08
+  rapportDeLaBasse: 1
+  dureeDeLaBasse: 0.2
+  volumeDeLaBasse: 0.16
+  rapportDesGuitares: 2
+  rapportsDeLAccord:
+  - 1
+  - 1.5
+  - 2
+  dureeDesGuitares: 0.4
+  saturationDesGuitares: 4
+  volumeDesGuitares: 0.12
+  rapportsDesChoeurs:
+  - 4
+  - 4.757
+  - 6
+  dureeDesChoeurs: 1.9
+  volumeDesChoeurs: 0.12

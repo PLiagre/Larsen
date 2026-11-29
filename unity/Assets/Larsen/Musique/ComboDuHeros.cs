@@ -1,0 +1,99 @@
+using System;
+using Larsen.Coeur;
+using UnityEngine;
+
+namespace Larsen
+{
+    // Le combo du héros, et les couches qu'il ouvre dans le morceau.
+    //   - Un geste jugé sur le temps (`UnGesteEstJuge`) le fait monter d'un ; un geste hors du temps ne change rien.
+    //   - Un coup reçu (`UnCoupEstRecu`) le fait retomber de la chute.
+    //   - À chaque image, il s'érode d'après le temps du morceau atteint, lu sur l'horloge audio : jamais d'après les
+    //     images, donc au même compte quelle que soit leur cadence. Sans morceau qui joue, ou avant son premier
+    //     échantillon, rien ne s'érode.
+    //   - Quand les couches que le combo ouvre ne sont plus celles que le plan attend, il les demande au plan du
+    //     morceau, qui les fait entendre au début de la mesure suivante.
+    // Les règles du combo viennent de `reglages`, le même asset que les couches du morceau.
+    public sealed class ComboDuHeros : MonoBehaviour
+    {
+        public ControleDuHeros heros;
+        public HorlogeDuMorceau horloge;
+        public ReglagesDesCouches reglages;
+
+        Combo combo;
+        ControleDuHeros herosBranche;
+
+        public Combo Combo => combo ?? (combo = new Combo(reglages.Regles()));
+        public int Valeur => Combo.Valeur;
+        public int CouchesOuvertes => Combo.CouchesOuvertes;
+
+        void Awake()
+        {
+            if (heros == null || horloge == null || reglages == null)
+            {
+                Debug.LogError("COMBO : il manque le héros, le morceau ou les réglages des couches sur " + name);
+                enabled = false;
+            }
+        }
+
+        void OnEnable() => Brancher();
+
+        void OnDisable() => Debrancher();
+
+        void OnDestroy() => Debrancher();
+
+        void Update() => Actualiser();
+
+        // S'abonne aux gestes et aux coups du héros, une seule fois même si on l'appelle deux fois.
+        public void Brancher()
+        {
+            Debrancher();
+            if (heros == null) return;
+            herosBranche = heros;
+            herosBranche.UnGesteEstJuge += Noter;
+            herosBranche.UnCoupEstRecu += RecevoirUnCoup;
+        }
+
+        void Debrancher()
+        {
+            if (herosBranche == null) return;
+            herosBranche.UnGesteEstJuge -= Noter;
+            herosBranche.UnCoupEstRecu -= RecevoirUnCoup;
+            herosBranche = null;
+        }
+
+        // Un geste du héros : sur le temps, le combo monte d'un, rapporté au temps du geste ; sinon rien.
+        public void Noter(GesteDuHeros geste)
+        {
+            if (!geste.SurLeTemps) return;
+            Combo.GesteJuste(geste.Jugement.Indice);
+            Demander();
+        }
+
+        // Un coup reçu : le combo retombe de la chute.
+        public void RecevoirUnCoup(int degats) => RecevoirUnCoup();
+
+        public void RecevoirUnCoup()
+        {
+            Combo.CoupRecu();
+            Demander();
+        }
+
+        // Érode le combo jusqu'au temps du morceau atteint, puis demande les couches qu'il ouvre.
+        public void Actualiser()
+        {
+            if (horloge == null || !horloge.Commence) return;
+            Combo.Avancer(horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues));
+            Demander();
+        }
+
+        // Demande au plan du morceau les couches que le combo ouvre, si le plan en attend d'autres.
+        void Demander()
+        {
+            if (horloge == null || !horloge.Commence) return;
+            var plan = horloge.PlanDesCouches;
+            if (plan == null) return;
+            int voulues = Math.Min(Combo.CouchesOuvertes, plan.NombreDeCouches);
+            if (voulues != plan.CouchesVoulues) plan.Vouloir(voulues, horloge.EchantillonsJoues);
+        }
+    }
+}

@@ -1,0 +1,219 @@
+using System;
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Larsen.Tests
+{
+    // Le combo du héros en scène : il monte d'un par geste pressé sur le temps et pas hors du temps, retombe sur un coup
+    // reçu, et s'érode en temps du morceau, au même compte quelle que soit la cadence des images. Sans morceau, rien ne
+    // monte ; avant son premier échantillon, rien ne s'érode. Les couches qu'il ouvre sont demandées au plan du morceau.
+    // L'horloge audio est posée là où le test la veut. Le héros et le morceau sont posés loin de l'arène et détruits
+    // après chaque test. Tous les chiffres viennent des réglages livrés.
+    public class ComboDuHerosTests
+    {
+        static readonly Vector3 AILLEURS = new Vector3(-300, 0, -300);
+        // Le temps du morceau où les gestes commencent : assez loin du départ pour que rien ne tombe avant.
+        const int PREMIER_TEMPS = 8;
+
+        // Une horloge audio arrêtée, que le test pose où il veut.
+        sealed class SourceAudioPosee : ISourceAudio
+        {
+            public double TempsDsp { get; set; }
+            public int Frequence { get; }
+            public SourceAudioPosee(int frequence) { Frequence = frequence; }
+        }
+
+        ReglagesDuHeros reglagesDuHeros;
+        ReglagesDuTemps temps;
+        ReglagesDesCouches couches;
+        ControleDuHeros controle;
+        HorlogeDuMorceau horloge;
+        ComboDuHeros combo;
+        SourceAudioPosee source;
+        readonly List<GameObject> poses = new List<GameObject>();
+        readonly List<GesteDuHeros> gestes = new List<GesteDuHeros>();
+
+        double DureeDUnTemps => 60.0 / temps.tempo;
+
+        void Poser(bool demarrer = true)
+        {
+            reglagesDuHeros = HerosTests.ReglageLivre();
+            temps = HorlogeDuMorceauTests.ReglagesLivres();
+            couches = CouchesEnSceneTests.CouchesLivrees();
+
+            var heros = Poser(new GameObject("Héros d'essai"));
+            controle = heros.AddComponent<ControleDuHeros>();
+            controle.reglages = reglagesDuHeros;
+            controle.Placer(AILLEURS + Vector3.up);
+            controle.UnGesteEstJuge += gestes.Add;
+
+            var morceau = Poser(new GameObject("Morceau d'essai", typeof(AudioSource)));
+            horloge = morceau.AddComponent<HorlogeDuMorceau>();
+            horloge.reglages = temps;
+            horloge.couches = couches;
+            horloge.UtiliserLesPreferences(new PreferencesDuTemps(temps, null));
+            source = new SourceAudioPosee(48000) { TempsDsp = 10 };
+            if (demarrer) Assert.That(horloge.Demarrer(source), Is.True);
+            controle.horloge = horloge;
+
+            combo = Poser(new GameObject("Combo d'essai")).AddComponent<ComboDuHeros>();
+            combo.heros = controle;
+            combo.horloge = horloge;
+            combo.reglages = couches;
+            combo.Brancher();
+        }
+
+        [TearDown]
+        public void Ranger()
+        {
+            foreach (var objet in poses)
+                if (objet != null) Object.DestroyImmediate(objet);
+            poses.Clear();
+            gestes.Clear();
+            foreach (var reglage in new Object[] { reglagesDuHeros, temps, couches })
+                if (reglage != null) Object.DestroyImmediate(reglage);
+        }
+
+        GameObject Poser(GameObject objet)
+        {
+            poses.Add(objet);
+            return objet;
+        }
+
+        // Pose l'horloge audio `ecartMs` après le temps `t` du morceau.
+        void PoserLHorloge(double t, double ecartMs = 0) => source.TempsDsp = horloge.Depart + t * DureeDUnTemps + ecartMs / 1000;
+
+        // Un dash pressé à l'instant de l'horloge, mené jusqu'au bout : le héros est libre pour le geste suivant.
+        void Dasher()
+        {
+            Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True, "le dash ne part pas");
+            controle.Avancer(reglagesDuHeros.dureeDuDash * 2);
+            combo.Actualiser();
+        }
+
+        // `n` gestes sur le temps, à partir du temps `premier` : rend le temps du dernier.
+        long GestesJustes(int n, long premier = PREMIER_TEMPS)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                PoserLHorloge(premier + i);
+                Dasher();
+            }
+            return premier + n - 1;
+        }
+
+        [Test]
+        public void LeComboMonteDUnParGesteSurLeTemps()
+        {
+            Poser();
+            for (int i = 0; i < 6; i++)
+            {
+                PoserLHorloge(PREMIER_TEMPS + i);
+                Dasher();
+                Assert.That(combo.Valeur, Is.EqualTo(i + 1), "après le geste " + i);
+            }
+            Assert.That(gestes, Has.Count.EqualTo(6));
+            Assert.That(gestes.TrueForAll(g => g.SurLeTemps), Is.True);
+        }
+
+        [Test]
+        public void UnGesteHorsDuTempsNeChangeRien()
+        {
+            Poser();
+            GestesJustes(3);
+            PoserLHorloge(PREMIER_TEMPS + 3, DureeDUnTemps * 1000 / 2);
+            Dasher();
+
+            Assert.That(gestes[3].Juge, Is.True, "le geste hors du temps n'a pas été jugé : le test ne prouve rien");
+            Assert.That(gestes[3].SurLeTemps, Is.False);
+            Assert.That(combo.Valeur, Is.EqualTo(3), "un geste hors du temps retire ou ajoute");
+        }
+
+        [Test]
+        public void UnCoupRecuFaitRetomberLeCombo()
+        {
+            Poser();
+            GestesJustes(10);
+            controle.Recevoir(1);
+            Assert.That(combo.Valeur, Is.EqualTo(Math.Max(0, 10 - couches.chuteSurUnCoup)));
+            controle.Recevoir(1);
+            Assert.That(combo.Valeur, Is.EqualTo(Math.Max(0, 10 - 2 * couches.chuteSurUnCoup)), "le combo ne descend pas sous zéro");
+        }
+
+        // Après le dernier geste juste, l'horloge avance image par image jusqu'à trois temps après le délai de l'érosion :
+        // le combo a perdu trois pas, à 7 ms par image comme à 33 ms, et rien avant la fin du délai.
+        [TestCase(7.0)]
+        [TestCase(33.0)]
+        public void LeComboSErodeEnTempsDuMorceauQuelleQueSoitLaCadence(double imageMs)
+        {
+            Poser();
+            long dernier = GestesJustes(9);
+            Assert.That(combo.Valeur, Is.EqualTo(9));
+
+            double finDuDelai = dernier + couches.tempsAvantLErosion + 0.9;
+            double fin = dernier + couches.tempsAvantLErosion + 3.1;
+            double t = dernier;
+            bool delaiVu = false;
+            while (t < fin)
+            {
+                t += imageMs / 1000 / DureeDUnTemps;
+                PoserLHorloge(t);
+                combo.Actualiser();
+                if (!delaiVu && t >= finDuDelai)
+                {
+                    Assert.That(combo.Valeur, Is.EqualTo(9), "le combo s'érode avant la fin du délai");
+                    delaiVu = true;
+                }
+            }
+            Assert.That(delaiVu, Is.True);
+            Assert.That(combo.Valeur, Is.EqualTo(Math.Max(0, 9 - 3 * couches.erosionParTemps)));
+        }
+
+        [Test]
+        public void SansMorceauRienNeMonte()
+        {
+            Poser(demarrer: false);
+            Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True);
+            controle.Avancer(reglagesDuHeros.dureeDuDash * 2);
+            for (int i = 0; i < 50; i++) combo.Actualiser();
+
+            Assert.That(gestes[0].Juge, Is.False);
+            Assert.That(combo.Valeur, Is.EqualTo(0));
+            Assert.That(horloge.PlanDesCouches, Is.Null);
+        }
+
+        [Test]
+        public void AvantLePremierEchantillonRienNeSErode()
+        {
+            Poser();
+            GestesJustes(5);
+            source.TempsDsp = horloge.Depart - 0.1;
+            Assert.That(horloge.Commence, Is.False);
+            for (int i = 0; i < 100; i++) combo.Actualiser();
+
+            Assert.That(combo.Valeur, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void LeComboDemandeSesCouchesAuMorceau()
+        {
+            Poser();
+            var plan = horloge.PlanDesCouches;
+            Assert.That(plan, Is.Not.Null);
+            var vues = new HashSet<int>();
+            for (int i = 0; i < couches.seuils[couches.seuils.Length - 1] + 2; i++)
+            {
+                GestesJustes(1, PREMIER_TEMPS + i);
+                Assert.That(plan.CouchesVoulues, Is.EqualTo(combo.CouchesOuvertes), "après " + (i + 1) + " gestes justes");
+                vues.Add(plan.CouchesVoulues);
+            }
+            Assert.That(vues, Is.EquivalentTo(new[] { 1, 2, 3, 4 }), "le combo n'a pas traversé les quatre seuils");
+
+            controle.Recevoir(1);
+            Assert.That(plan.CouchesVoulues, Is.EqualTo(combo.CouchesOuvertes), "un coup reçu ne fait pas retomber les couches");
+            Assert.That(plan.CouchesVoulues, Is.LessThan(4));
+        }
+    }
+}

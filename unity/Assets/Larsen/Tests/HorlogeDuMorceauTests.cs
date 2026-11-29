@@ -43,7 +43,7 @@ namespace Larsen.Tests
 
         // Une horloge audio de carte son : le temps du système passe (`Avancer`), et le mixeur livre ses échantillons
         // par tampons entiers ; l'horloge audio est le compte des échantillons mixés divisé par la fréquence.
-        public sealed class SourceAudioSimulee : ISourceAudio
+        public sealed class SourceAudioSimulee : ISourceAudio, ITamponDeMixage
         {
             readonly int tampon;
             readonly double derive;
@@ -51,7 +51,13 @@ namespace Larsen.Tests
             double ecoule;
 
             public int Frequence { get; }
-            public double TempsDsp => ORIGINE_DSP_S + (double)mixes / Frequence;
+            public double TempsDsp => TempsDspA(mixes);
+            public int Tampon => tampon;
+            // Les échantillons mixés depuis le début de la simulation, tampon après tampon.
+            public long Mixes => mixes;
+
+            // L'horloge audio quand `mixes` échantillons sont mixés : celle du tampon qui commence là.
+            public double TempsDspA(long mixes) => ORIGINE_DSP_S + (double)mixes / Frequence;
 
             public SourceAudioSimulee(int frequence, int tampon, double derive = DERIVE_DE_LA_CARTE_SON)
             {

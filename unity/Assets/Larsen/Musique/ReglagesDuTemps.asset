@@ -20,11 +20,11 @@ MonoBehaviour:
   dureeDeLaGrosseCaisse: 0.22
   frequenceDeDepartDeLaGrosseCaisse: 160
   frequenceDArriveeDeLaGrosseCaisse: 48
-  volumeDeLaGrosseCaisse: 0.55
+  volumeDeLaGrosseCaisse: 0.3
   dureeDeLaCaisseClaire: 0.16
-  volumeDeLaCaisseClaire: 0.25
+  volumeDeLaCaisseClaire: 0.14
   dureeDuCharleston: 0.04
-  volumeDuCharleston: 0.12
+  volumeDuCharleston: 0.06
   demiFenetreDeDepart: 90
   demiFenetreMin: 40
   demiFenetreMax: 150
