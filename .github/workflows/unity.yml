@@ -4,9 +4,9 @@ name: unity
 #
 # Aucune machine hébergée par GitHub n'a Unity ni sa licence : ce travail
 # tourne sur l'un des deux runners du PC (`pc-larsen`, `pc-larsen-2`),
-# installés comme services sous le compte de la session Windows — c'est là
-# que vit la licence Personal. Un service sous un autre compte ne la voit
-# pas. Chaque runner garde son propre espace de travail, et sa `Library/`.
+# lancés dans la session Windows du propriétaire — c'est là que vit la
+# licence Personal. Un runner sous un autre compte ne la voit pas. Chaque
+# runner garde son propre espace de travail, et sa `Library/`.
 #
 # Un runner auto-hébergé exécute le code qu'on lui donne. D'où les
 # déclencheurs : une poussée sur une branche de CE dépôt, ou un lancement à
