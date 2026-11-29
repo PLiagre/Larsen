@@ -11,13 +11,16 @@ namespace Larsen
     //   - Le stick se lit par rapport à la caméra : pousser vers le haut fait monter le héros à l'écran.
     //   - Le pas de temps du héros passe par l'arrêt sur image : pendant l'arrêt, il ne bouge ni ne vieillit.
     //   - Pendant le dash, le corps du héros ignore celui des cibles (il les traverse), jamais celui des bords.
-    //   - Pendant la fenêtre du coup, chaque cible à portée est touchée une fois par attaque. Un coup porté
-    //     arrête l'image, fait trembler la caméra et allume l'éclat d'impact, blanc atténué : jamais la couleur
-    //     du danger, réservée aux attaques ennemies.
+    //   - Pendant la fenêtre d'un coup, chaque cible à portée est touchée une fois par coup : l'attaque dans sa part de
+    //     disque, la spéciale dans la sienne, plus longue et plus large, l'ultime tout autour du héros, dans son rayon.
+    //     Un coup porté arrête l'image, fait trembler la caméra et allume l'éclat d'impact, blanc atténué : jamais la
+    //     couleur du danger, réservée aux attaques ennemies.
     //   - Chaque pression acceptée est jugée sur l'horloge du morceau à l'image de la pression, puis annoncée
-    //     (`UnGesteEstJuge`). Le jugement ne retarde, n'annule ni n'abrège rien : l'action est déjà partie. L'attaque
-    //     garde le jugement de sa pression jusqu'à son coup : sur le temps, il porte les dégâts du coup plus le bonus
-    //     des réglages du temps ; hors du temps, ou sans morceau, les dégâts du coup, entiers.
+    //     (`UnGesteEstJuge`). Le jugement ne retarde, n'annule ni n'abrège rien : l'action est déjà partie. L'attaque,
+    //     la spéciale et l'ultime gardent le jugement de leur pression jusqu'à leur coup : sur le temps, il porte ses
+    //     dégâts plus le bonus des réglages du temps ; hors du temps, ou sans morceau, ses dégâts, entiers.
+    //   - Un geste sur le temps charge l'ultime d'un cran, sauf l'ultime lui-même, qui se vide en partant ; un geste
+    //     hors du temps ne change pas sa charge.
     //   - La parade et le dash retiennent le temps de leur dernière pression si elle était sur le temps, -1 sinon :
     //     c'est ce temps qu'une attaque ennemie compare au sien. Le jugement n'enlève rien au geste.
     //   - Le héros a ses points de vie. Un coup reçu (`Recevoir`) en retire ses dégâts, l'éclaire en blanc et fait
@@ -46,7 +49,7 @@ namespace Larsen
         static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
 
         Heros automate;
-        bool attaqueSurLeTemps;
+        bool coupSurLeTemps;
         int pointsPerdus;
         bool suspenduParUnEcran;
         float eclairRestant;
@@ -135,8 +138,10 @@ namespace Larsen
             }
             Automate.Diriger(VersLeSol(image.marche));
             if (image.attaque) Commander(ActionDuHeros.Attaque, image.attaqueALaSouris ? Viser(image.pointeur) : Vector2.zero);
+            if (image.speciale) Commander(ActionDuHeros.Speciale, image.specialeALaSouris ? Viser(image.pointeur) : Vector2.zero);
             if (image.dash) Commander(ActionDuHeros.Dash);
             if (image.parade) Commander(ActionDuHeros.Parade);
+            if (image.ultime) Commander(ActionDuHeros.Ultime);
             Avancer(dt);
         }
 
@@ -147,9 +152,10 @@ namespace Larsen
             if (Tombe || !Automate.Presser(action, visee)) return false;
             var geste = Juger(action);
             long temps = geste.SurLeTemps ? geste.Jugement.Indice : -1;
-            if (action == ActionDuHeros.Attaque) attaqueSurLeTemps = geste.SurLeTemps;
+            if (action == ActionDuHeros.Attaque || action == ActionDuHeros.Speciale || action == ActionDuHeros.Ultime) coupSurLeTemps = geste.SurLeTemps;
             if (action == ActionDuHeros.Parade) TempsDeLaDerniereParade = temps;
             if (action == ActionDuHeros.Dash) TempsDuDernierDash = temps;
+            if (geste.SurLeTemps && action != ActionDuHeros.Ultime) Automate.Charger();
             arret.Lever();
             Orienter();
             UnGesteEstJuge?.Invoke(geste);
@@ -162,15 +168,25 @@ namespace Larsen
             return new GesteDuHeros(action, true, jugement);
         }
 
-        // Les dégâts du coup de l'attaque en cours : le bonus des réglages du temps s'ajoute si sa pression était sur
-        // le temps, et rien ne se retire sinon.
+        // Les dégâts du coup en cours (celui de l'attaque hors d'une fenêtre de coup) : ceux de l'attaque, de la spéciale
+        // ou de l'ultime. Le bonus des réglages du temps s'ajoute si sa pression était sur le temps, et rien ne se retire
+        // sinon.
         public float DegatsDuCoup
         {
             get
             {
-                if (!attaqueSurLeTemps || horloge == null || horloge.reglages == null) return reglages.degatsDuCoup;
-                return (float)Recompense.Degats(reglages.degatsDuCoup, true, horloge.reglages.bonusDeDegats);
+                float degats = DegatsDe(Automate.CoupOuvert ?? ActionDuHeros.Attaque);
+                if (!coupSurLeTemps || horloge == null || horloge.reglages == null) return degats;
+                return (float)Recompense.Degats(degats, true, horloge.reglages.bonusDeDegats);
             }
+        }
+
+        // Les dégâts de base d'un coup, hors bonus du temps.
+        public float DegatsDe(ActionDuHeros coup)
+        {
+            if (coup == ActionDuHeros.Speciale) return reglages.degatsDeLaSpeciale;
+            if (coup == ActionDuHeros.Ultime) return reglages.degatsDeLUltime;
+            return reglages.degatsDuCoup;
         }
 
         // Pose le héros à `position`, sans le faire marcher jusque-là.
@@ -244,16 +260,30 @@ namespace Larsen
 
         void Frapper()
         {
-            if (!Automate.FenetreDuCoupOuverte) return;
+            var coup = Automate.CoupOuvert;
+            if (!coup.HasValue) return;
             var ici = transform.position;
-            var cibles = Cible.Toutes;
+            // Le registre peut changer pendant la boucle (un ennemi qui tombe emporte sa zone) : le coup en lit une copie.
+            var cibles = new System.Collections.Generic.List<Cible>(Cible.Toutes);
             for (int i = 0; i < cibles.Count; i++)
             {
                 var cible = cibles[i];
                 if (cible == null || !cible.isActiveAndEnabled || !cible.Touchable) continue;
-                if (!Frappe.Touche(ici, Automate.Regard, cible.transform.position, cible.Rayon, reglages.porteeDuCoup, reglages.demiAngleDuCoup)) continue;
+                if (!Atteint(coup.Value, ici, cible)) continue;
                 if (Automate.Toucher(cible)) Impact(cible);
             }
+        }
+
+        // Vrai si le coup `coup`, porté depuis `ici`, atteint `cible` : la part de disque de l'attaque ou de la spéciale
+        // devant le héros, ou le disque entier de l'ultime autour de lui.
+        bool Atteint(ActionDuHeros coup, Vector3 ici, Cible cible)
+        {
+            var ou = cible.transform.position;
+            if (coup == ActionDuHeros.Ultime)
+                return Vector2.Distance(new Vector2(ici.x, ici.z), new Vector2(ou.x, ou.z)) <= reglages.rayonDeLUltime + cible.Rayon;
+            if (coup == ActionDuHeros.Speciale)
+                return Frappe.Touche(ici, Automate.Regard, ou, cible.Rayon, reglages.porteeDeLaSpeciale, reglages.demiAngleDeLaSpeciale);
+            return Frappe.Touche(ici, Automate.Regard, ou, cible.Rayon, reglages.porteeDuCoup, reglages.demiAngleDuCoup);
         }
 
         void Impact(Cible cible)

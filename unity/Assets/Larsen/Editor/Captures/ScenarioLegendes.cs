@@ -9,7 +9,7 @@ namespace Larsen.Captures
     // Les légendes de l'arène (groupe « legendes » : `-larsenScenario legendes`), trois photos prises avec la caméra de jeu,
     // à sa distance de jeu : c'est ce que le joueur voit, et le rapport du panneau au héros et à la zone est le sien.
     //   - « arene-au-depart » : l'arène au départ. L'ennemi attend à sa place, sans zone ; le bandeau le dit, et dit ce
-    //     qu'est le mannequin. Le panneau des commandes dit ses cinq lignes et ses cinq phrases, le mot « Vie » précède
+    //     qu'est le mannequin. Le panneau des commandes dit ses cinq lignes et ses six phrases, le mot « Vie » précède
     //     les marques, le compteur du combo est caché.
     //   - « ennemi-a-portee » : l'ennemi posé à portée du héros s'éveille, sa zone à moitié pleine, le combo monté. Le
     //     bandeau s'est effacé. Le compteur dit son nombre et son mot. L'horloge audio est figée à mi-annonce : la zone,
@@ -33,8 +33,8 @@ namespace Larsen.Captures
         // retiré quand la photo se prend.
         const int GESTES = 6;
         const int POINTS_DU_CERCLE = 32;
-        // L'anneau, la zone, le hors-temps, la vie, le combo.
-        const int ATTENDUES_AU_PANNEAU = 5;
+        // L'anneau, la zone, le hors-temps, la vie, le combo, l'ultime.
+        const int ATTENDUES_AU_PANNEAU = 6;
 
         // Une horloge audio arrêtée là où le scénario la pose.
         sealed class SourceAudioFigee : ISourceAudio

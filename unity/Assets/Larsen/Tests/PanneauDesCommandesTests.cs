@@ -77,7 +77,7 @@ namespace Larsen.Tests
         }
 
         // Les phrases que le panneau doit porter, avec les rangées que les réglages leur réservent : l'anneau, la zone, le
-        // hors-temps, la vie, puis le combo, dont les chiffres viennent des réglages des couches.
+        // hors-temps, la vie, le combo, dont les chiffres viennent des réglages des couches, puis l'ultime.
         (string texte, int rangees)[] Phrases => new[]
         {
             (LegendesDesCommandes.PHRASE_DE_L_ANNEAU, reglages.rangeesDeLaPhraseDeLAnneau),
@@ -85,6 +85,7 @@ namespace Larsen.Tests
             (LegendesDesCommandes.PHRASE_HORS_DU_TEMPS, reglages.rangeesDeLaPhraseHorsDuTemps),
             (LegendesDesCommandes.PHRASE_DE_LA_VIE, reglages.rangeesDeLaPhraseDeLaVie),
             (LegendesDesCommandes.PhraseDuCombo(couches), reglages.rangeesDeLaPhraseDuCombo),
+            (LegendesDesCommandes.PhraseDeLUltime(reglages), reglages.rangeesDeLaPhraseDeLUltime),
         };
 
         // ------------------------------- la toile
@@ -149,8 +150,8 @@ namespace Larsen.Tests
         public void LaPhraseDuComboDitLesChiffresDesReglagesDesCouches()
         {
             panneau.Fabriquer();
-            string combo = panneau.Textes[panneau.Textes.Count - 1].text;
-            Assert.That(combo, Does.StartWith("Combo"), "la dernière phrase du panneau n'est pas celle du combo");
+            string combo = panneau.Textes.Select(t => t.text).FirstOrDefault(t => t.StartsWith("Combo"));
+            Assert.That(combo, Is.Not.Null, "le panneau n'a pas de phrase du combo");
             Assert.That(combo, Does.Contain("+1 par geste sur le temps"), "la phrase ne dit pas ce qui fait monter le combo");
             Assert.That(combo, Does.Contain("−" + couches.chuteSurUnCoup + " par coup reçu"), "la phrase ne dit pas ce qu'un coup reçu retire");
             Assert.That(combo, Does.Contain("−" + couches.erosionParTemps + " par temps après " + couches.tempsAvantLErosion + " temps sans geste juste"),
@@ -206,6 +207,14 @@ namespace Larsen.Tests
         }
 
         [Test]
+        public void LePanneauPorteLaPhraseDeLUltimeEtSesDeuxLignes()
+        {
+            panneau.Fabriquer();
+            Assert.That(panneau.Textes.Select(t => t.text), Has.Member(LegendesDesCommandes.PhraseDeLUltime(reglages)));
+            Assert.That(panneau.Lignes.Select(l => l.verbe), Is.EqualTo(new[] { "marcher", "frapper", "dasher", "parer", "spéciale", "ultime", "pause" }));
+        }
+
+        [Test]
         public void LePanneauSeCacheTantQuUnEcranAPrisLaMain()
         {
             panneau.Fabriquer();
@@ -222,7 +231,7 @@ namespace Larsen.Tests
         public void LesLignesVontDesActionsDuHerosALaPause()
         {
             panneau.Fabriquer();
-            Assert.That(panneau.Lignes.Select(l => l.verbe), Is.EqualTo(new[] { "marcher", "frapper", "dasher", "parer", "pause" }));
+            Assert.That(panneau.Lignes.Select(l => l.verbe), Is.EqualTo(new[] { "marcher", "frapper", "dasher", "parer", "spéciale", "ultime", "pause" }));
         }
 
         [Test]
@@ -306,7 +315,7 @@ namespace Larsen.Tests
         public void LeRectangleSeCalculeDesReglagesEtDuNombreDeLignes()
         {
             foreach (var champ in new[] { reglages.margeDuPanneau, reglages.largeurDuPanneau, reglages.rembourrageDuPanneau, reglages.hauteurDUneRangeeDuPanneau, reglages.espaceEntreLesLignesDuPanneau,
-                reglages.rangeesDeLaPhraseDeLAnneau, reglages.rangeesDeLaPhraseDeLaZone, reglages.rangeesDeLaPhraseHorsDuTemps, reglages.rangeesDeLaPhraseDeLaVie, reglages.rangeesDeLaPhraseDuCombo })
+                reglages.rangeesDeLaPhraseDeLAnneau, reglages.rangeesDeLaPhraseDeLaZone, reglages.rangeesDeLaPhraseHorsDuTemps, reglages.rangeesDeLaPhraseDeLaVie, reglages.rangeesDeLaPhraseDuCombo, reglages.rangeesDeLaPhraseDeLUltime })
                 Assert.That(champ, Is.GreaterThan(0), "un réglage du panneau n'est pas réglé");
             panneau.Fabriquer();
             float echelle = panneau.Toile.scaleFactor > 0 ? panneau.Toile.scaleFactor : 1;

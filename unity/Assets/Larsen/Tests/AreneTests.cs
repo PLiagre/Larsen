@@ -301,6 +301,26 @@ namespace Larsen.Tests
         }
 
         [Test]
+        public void LesEffetsEtLaJaugeDeLUltimeSuiventLeHerosDeLaScene()
+        {
+            var matiere = AssetDatabase.LoadAssetAtPath<Material>(EffetsDuHerosTests.CHEMIN_DE_LA_MATIERE);
+            Assert.That(matiere, Is.Not.Null);
+            DansLaScene(scene =>
+            {
+                var heros = Dans<ControleDuHeros>(scene)[0];
+                var effets = Dans<EffetsDuHeros>(scene);
+                Assert.That(effets, Has.Length.EqualTo(1), "l'arène doit porter une seule fois les effets du héros");
+                Assert.That(effets[0].heros, Is.SameAs(heros), "les effets ne suivent pas le héros de la scène");
+                Assert.That(effets[0].matiere, Is.SameAs(matiere), "les effets n'ont pas leur matière froide");
+                Assert.That(effets[0].transform.childCount, Is.EqualTo(0), "les effets ont déjà un dessin dans la scène : ils se fabriquent en jeu");
+                var jauges = Dans<JaugeDeLUltime>(scene);
+                Assert.That(jauges, Has.Length.EqualTo(1), "l'arène doit porter une seule jauge de l'ultime");
+                Assert.That(jauges[0].heros, Is.SameAs(heros), "la jauge de l'ultime ne suit pas le héros de la scène");
+                Assert.That(jauges[0].transform.childCount, Is.EqualTo(0), "la toile de la jauge de l'ultime est posée dans la scène");
+            });
+        }
+
+        [Test]
         public void AucuneToileNEstPoseeDansLaScene()
         {
             DansLaScene(scene =>

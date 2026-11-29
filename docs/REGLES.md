@@ -465,11 +465,15 @@ ensemble.
 **Les entrées**
 
 - Manette : le stick gauche pour marcher, le bouton ouest pour attaquer, le
-  bouton sud pour dasher, le bouton de tranche gauche (LB) pour parer.
+  bouton sud pour dasher, le bouton de tranche gauche (LB) pour parer, le bouton
+  nord (Y) pour la spéciale, le bouton de tranche droit (RB) pour l'ultime.
 - Clavier et souris : ZQSD ou WASD et les flèches pour marcher (les touches se
   lisent à leur place sur le clavier, pas à leur lettre), le clic gauche pour
   attaquer (il vise le point du sol sous le curseur), l'espace pour dasher, le
-  clic droit pour parer.
+  clic droit pour parer, E pour la spéciale (elle vise le curseur, comme
+  l'attaque), R pour l'ultime.
+- Aucune liaison ne sert à deux actions : les cinq tombent sous des doigts
+  différents.
 - Le stick se lit par rapport à la caméra : pousser vers le haut fait monter le
   héros à l'écran.
 
@@ -519,6 +523,79 @@ mise en attente.
 - La parade et le dash retiennent le temps du morceau de leur dernière pression
   quand elle était sur le temps (« Le jugement du temps ») : c'est lui que le coup
   de l'ennemi compare au sien (« La défense »).
+
+**Les cinq actions.** L'attaque, le dash, la parade, la spéciale et l'ultime.
+Ce tableau dit, pour chaque état du héros, celles qui partent ; les autres sont
+refusées, ne font rien et ne sont pas mises en attente. `CinqActionsTests` le
+garde, case par case.
+
+| état du héros | attaque | spéciale | dash | parade | ultime (chargé) |
+|---|---|---|---|---|---|
+| libre | oui | oui | oui | oui | oui |
+| élan ou coup de l'attaque | non | non | oui, la coupe | oui, la coupe | oui, la coupe |
+| récupération de l'attaque | oui | oui | oui | oui | oui |
+| dash | oui, le coupe | oui, le coupe | non | non | oui, le coupe |
+| parade, ou sa récupération | non | non | oui, la coupe | non | oui, la coupe |
+| élan ou coup de la spéciale | non | non | oui, la coupe | oui, la coupe | oui, la coupe |
+| récupération de la spéciale | oui | non | oui | oui | oui |
+| élan ou coup de l'ultime | non | non | non | non | non |
+| récupération de l'ultime | oui | oui | oui | oui | non : il s'est vidé |
+
+Un coup coupé ne touche plus personne.
+
+**La spéciale**
+
+- Plus lente et plus large que l'attaque : un élan plus long, qui se lit, puis
+  son coup, puis sa récupération. Le héros reste planté pendant les trois ; un
+  mouvement n'abrège pas sa récupération.
+- Elle touche pendant son coup, chaque cible une fois, dans une part de disque
+  devant le héros : `porteeDeLaSpeciale`, `demiAngleDeLaSpeciale`.
+- Elle ne s'enchaîne pas sur elle-même : une nouvelle spéciale attend la fin de
+  sa récupération. L'attaque, le dash, la parade et l'ultime en sortent.
+- Sa direction : la visée de la souris, sinon le stick, sinon le regard.
+
+**L'ultime**
+
+- **Il ne se charge que par les gestes sur le temps.** Chaque geste accepté et
+  jugé sur le temps (l'attaque, le dash, la parade, la spéciale) ajoute
+  `chargeParGesteJuste` à sa charge, jusqu'à `chargeMaximaleDeLUltime`. Un
+  geste hors du temps ne change pas la charge ; un coup reçu non plus ; sans
+  morceau qui joue, rien ne la charge.
+- **Il ne part que chargé à plein, et se vide en partant.** Pressé avant, il
+  est refusé. Un ultime sur le temps ne se recharge pas lui-même.
+- Il part de tout état, et coupe ce qu'il interrompt ; pendant son élan et son
+  coup, rien ne part et rien ne le coupe. Un mouvement abrège sa récupération.
+- Il touche pendant son coup, chaque cible une fois, tout autour du héros,
+  jusqu'à `rayonDeLUltime`.
+- Sa note sonne quand il part (`frequenceDeLUltime`, son partiel, sa durée, son
+  volume).
+
+**Le temps leur donne le même bonus qu'à l'attaque.** Pressée sur le temps, la
+spéciale ou l'ultime porte ses dégâts × (1 + `bonusDeDegats`) ; hors du temps,
+ses dégâts entiers, sans malus.
+
+**La jauge de l'ultime**, sous la jauge de vie : le mot « Ultime », puis un cran
+par cran de charge. Un cran chargé prend `couleurDUnCranCharge`, un cran vide
+`couleurDUnCranVide`. À plein, tous prennent `couleurDeLUltimePret`, et le mot
+« prêt » s'écrit après eux. Ses couleurs sont froides, jamais celle du danger.
+Sa toile est fabriquée au démarrage.
+
+**Les effets du héros sont plafonnés.**
+
+- L'éventail de la spéciale est la part de disque qu'elle va toucher : il
+  s'ouvre pendant l'élan, du héros jusqu'à la portée, et reste entier pendant
+  le coup. L'onde de l'ultime est le bord du disque qu'il va toucher : un
+  anneau large de `epaisseurDeLOnde`, qui grandit pendant l'élan jusqu'au
+  rayon de l'ultime et y reste pendant le coup. Un anneau, pas un disque
+  plein : il se voit de loin sans couvrir le sol.
+- **En taille** : aucun effet ne se dessine au-delà de
+  `tailleMaximaleDesEffets`, quelle que soit la portée du coup.
+- **En opacité** : aucun effet n'est plus opaque que
+  `opaciteMaximaleDesEffets`.
+- **Ils ne masquent jamais une attaque ennemie.** Ils se dessinent à
+  `hauteurDesEffets` au-dessus des pieds du héros, plus bas que la zone du
+  danger de chaque type d'ennemi, avec une matière (`Rendu/EffetDuHeros.mat`)
+  dessinée avant celle du danger, dans une couleur froide (`couleurDesEffets`).
 
 **La vie**
 
@@ -580,6 +657,28 @@ un test garde ce tableau égal à l'asset.
 | portée du coup | `porteeDuCoup` | 1,8 m |
 | demi-angle du coup | `demiAngleDuCoup` | 60 ° |
 | dégâts du coup | `degatsDuCoup` | 10 points |
+| durée de l'élan de la spéciale | `dureeDeLElanDeLaSpeciale` | 0,25 s |
+| durée du coup de la spéciale | `dureeDuCoupDeLaSpeciale` | 0,12 s |
+| durée de la récupération de la spéciale | `dureeDeLaRecuperationDeLaSpeciale` | 0,35 s |
+| portée de la spéciale | `porteeDeLaSpeciale` | 2,8 m |
+| demi-angle de la spéciale | `demiAngleDeLaSpeciale` | 100 ° |
+| dégâts de la spéciale | `degatsDeLaSpeciale` | 25 points |
+| charge qu'il faut à l'ultime | `chargeMaximaleDeLUltime` | 8 crans |
+| charge par geste sur le temps | `chargeParGesteJuste` | 1 cran |
+| durée de l'élan de l'ultime | `dureeDeLElanDeLUltime` | 0,2 s |
+| durée du coup de l'ultime | `dureeDuCoupDeLUltime` | 0,12 s |
+| durée de la récupération de l'ultime | `dureeDeLaRecuperationDeLUltime` | 0,3 s |
+| rayon de l'ultime | `rayonDeLUltime` | 6 m |
+| dégâts de l'ultime | `degatsDeLUltime` | 60 points |
+| note de l'ultime | `frequenceDeLUltime` | 110 Hz |
+| partiel de l'ultime | `rapportDuPartielDeLUltime` | 1,5 × la note |
+| durée de la note de l'ultime | `dureeDuSonDeLUltime` | 0,6 s |
+| volume de la note de l'ultime | `volumeDeLUltime` | 0,6 |
+| taille maximale des effets | `tailleMaximaleDesEffets` | 6 m |
+| opacité maximale des effets | `opaciteMaximaleDesEffets` | 0,35 |
+| hauteur des effets | `hauteurDesEffets` | 0,012 m au-dessus des pieds |
+| segments des effets | `segmentsDesEffets` | 64 |
+| épaisseur de l'onde de l'ultime | `epaisseurDeLOnde` | 0,7 m |
 | durée du dash | `dureeDuDash` | 0,18 s |
 | distance du dash | `distanceDuDash` | 4,5 m |
 | durée de la parade | `dureeDeLaParade` | 0,4 s |
@@ -600,6 +699,11 @@ un test garde ce tableau égal à l'asset.
 | taille du mot « Vie » | `tailleDuMotVie` | 22 points |
 | largeur réservée au mot « Vie » | `largeurDuMotVie` | 48 pixels de la toile |
 | écart entre le mot « Vie » et la première marque | `ecartDuMotVie` | 12 pixels |
+| taille du mot « Ultime » | `tailleDuMotUltime` | 18 points |
+| largeur réservée au mot « Ultime » | `largeurDuMotUltime` | 62 pixels |
+| côté d'un cran de l'ultime | `tailleDUnCran` | 16 pixels |
+| écart entre deux crans | `ecartEntreLesCrans` | 6 pixels |
+| écart entre la jauge de vie et celle de l'ultime | `ecartDeLaJaugeDeLUltime` | 12 pixels |
 | marge du panneau des commandes | `margeDuPanneau` | 16 pixels du coin bas gauche |
 | largeur du panneau des commandes | `largeurDuPanneau` | 380 pixels |
 | rembourrage du panneau | `rembourrageDuPanneau` | 10 pixels |
@@ -611,6 +715,7 @@ un test garde ce tableau égal à l'asset.
 | rangées de la phrase du hors-temps | `rangeesDeLaPhraseHorsDuTemps` | 2 rangées |
 | rangées de la phrase de la vie | `rangeesDeLaPhraseDeLaVie` | 2 rangées |
 | rangées de la phrase du combo | `rangeesDeLaPhraseDuCombo` | 3 rangées |
+| rangées de la phrase de l'ultime | `rangeesDeLaPhraseDeLUltime` | 2 rangées |
 | marge du bandeau | `margeDuBandeau` | 16 pixels du coin haut droit |
 | largeur du bandeau | `largeurDuBandeau` | 560 pixels |
 | rembourrage du bandeau | `rembourrageDuBandeau` | 10 pixels |
@@ -1574,8 +1679,9 @@ change, aucune liaison non plus.
 bas gauche de l'écran :
 
 - une ligne par action, avec le bouton de la manette et la touche du clavier ou de
-  la souris côte à côte : marcher, frapper, dasher, parer, puis la pause ;
-- cinq phrases : l'anneau sous le héros bat sur le temps ; la zone qui se remplit
+  la souris côte à côte : marcher, frapper, dasher, parer, la spéciale, l'ultime,
+  puis la pause ;
+- six phrases : l'anneau sous le héros bat sur le temps ; la zone qui se remplit
   sous l'ennemi annonce son coup, qui tombe quand elle est pleine ; hors du temps,
   rien n'est perdu ; la vie (un coup reçu éteint un carré ; au dernier, le héros
   tombe et l'arène recommence, la vie pleine) ; le combo (+1 par geste sur le
@@ -1583,7 +1689,10 @@ bas gauche de l'écran :
   `tempsAvantLErosion` temps sans geste juste ; aux `seuils` des couches
   disponibles, sauf le premier, le morceau gagne une couche). Chaque chiffre de
   la phrase du combo se lit dans `ReglagesDesCouches` : elle change avec eux,
-  et le panneau ne la porte pas quand le morceau n'a pas ses couches.
+  et le panneau ne la porte pas quand le morceau n'a pas ses couches. Une
+  sixième phrase dit l'ultime : chaque geste sur le temps ajoute
+  `chargeParGesteJuste` à sa jauge ; pleine (`chargeMaximaleDeLUltime`), il
+  peut partir, et elle se vide. Ses chiffres se lisent dans les réglages du héros.
 
 Le panneau se cache tant qu'un écran a pris la main (la pause ouverte).
 
@@ -1610,7 +1719,8 @@ héros le mot « combo » (« Le héros », « Le combo et les couches »).
 lie vraiment.
 
 - Une ligne par action publique des entrées du héros (marche, attaque, dash,
-  parade), lues par réflexion, et une pour l'ouverture de la pause. Une action
+  parade, spéciale, ultime), lues par réflexion, et une pour l'ouverture de la
+  pause. Une action
   ajoutée plus tard a sa ligne, ou fait échouer le panneau et ses tests : elle ne
   reste jamais sans légende.
 - Chaque ligne se lit dans les liaisons de l'action : celles de la manette d'un côté,
@@ -1643,6 +1753,8 @@ lie vraiment.
 | frapper | X (bouton de gauche) | clic gauche |
 | dasher | A (bouton du bas) | Espace |
 | parer | LB (bouton de tranche gauche) | clic droit |
+| spéciale | Y (bouton du haut) | E |
+| ultime | RB (bouton de tranche droit) | R |
 | pause | Start | Échap |
 
 **Ce que le temps donne.** Dit sur la ligne de l'action, tel que « Le jugement du
@@ -1652,6 +1764,8 @@ temps » l'écrit :
   aujourd'hui) ; le pourcentage se lit dans ces réglages, il change avec eux ;
 - parer, sur le temps : le coup est renvoyé ;
 - dasher, sur le temps : le coup est traversé ;
+- la spéciale : plus large ; sur le temps, plus forte, du même bonus ;
+- l'ultime : il part jauge pleine ; sur le temps, plus fort, du même bonus ;
 - marcher et la pause ne reçoivent rien du temps.
 
 Hors du temps, le geste part quand même, sans malus : le panneau le dit.
@@ -1700,6 +1814,7 @@ tableau égal à l'asset. Ils sont à revoir manette en main.
 | rangées de la phrase du hors-temps | `rangeesDeLaPhraseHorsDuTemps` | 2 rangées |
 | rangées de la phrase de la vie | `rangeesDeLaPhraseDeLaVie` | 2 rangées |
 | rangées de la phrase du combo | `rangeesDeLaPhraseDuCombo` | 3 rangées |
+| rangées de la phrase de l'ultime | `rangeesDeLaPhraseDeLUltime` | 2 rangées |
 
 Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
 `couleurDuTexteDuPanneau` (un blanc bleuté), sont froides et jamais celle du danger.

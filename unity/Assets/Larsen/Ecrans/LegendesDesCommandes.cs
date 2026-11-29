@@ -56,6 +56,7 @@ namespace Larsen
         public const string PHRASE_DE_LA_VIE = "Vie : un coup reçu éteint un carré. Au dernier, le héros tombe et l'arène recommence, la vie pleine.";
         const string PHRASE_DU_COMBO = "Combo : +1 par geste sur le temps, −{0} par coup reçu, −{1} par temps après {2} temps sans geste juste.";
         const string PHRASE_DES_COUCHES = " À {0} de combo, le morceau gagne une couche.";
+        const string PHRASE_DE_L_ULTIME = "Ultime : chaque geste sur le temps ajoute {0} à sa jauge. Pleine ({1}), il peut partir, et elle se vide.";
 
         const string PREFIXE = "LÉGENDES : ";
         const string MANETTE = "Gamepad";
@@ -68,6 +69,8 @@ namespace Larsen
             { "Attaque", "frapper" },
             { "Dash", "dasher" },
             { "Parade", "parer" },
+            { "Speciale", "spéciale" },
+            { "Ultime", "ultime" },
             { "Ouvrir", "pause" },
         };
 
@@ -77,6 +80,8 @@ namespace Larsen
             { "Attaque", r => "sur le temps : plus fort (+" + r.bonusDeDegats.ToString("P0", POURCENT) + ")" },
             { "Parade", r => "sur le temps : le coup est renvoyé" },
             { "Dash", r => "sur le temps : le coup est traversé" },
+            { "Speciale", r => "plus large ; sur le temps : plus forte (+" + r.bonusDeDegats.ToString("P0", POURCENT) + ")" },
+            { "Ultime", r => "jauge pleine ; sur le temps : plus fort (+" + r.bonusDeDegats.ToString("P0", POURCENT) + ")" },
         };
 
         // Un pourcentage écrit « 50 % », avec son espace.
@@ -135,6 +140,13 @@ namespace Larsen
             if (seuils.Count == 0) return phrase;
             string liste = seuils.Count == 1 ? seuils[0] : string.Join(", ", seuils.Take(seuils.Count - 1)) + " et " + seuils[seuils.Count - 1];
             return phrase + string.Format(PHRASE_DES_COUCHES, liste);
+        }
+
+        // Ce qui charge l'ultime et ce qu'il lui faut pour partir, avec les chiffres des réglages du héros.
+        public static string PhraseDeLUltime(ReglagesDuHeros heros)
+        {
+            if (heros == null) throw new InvalidOperationException(PREFIXE + "sans les réglages du héros, la charge de l'ultime n'est pas connue");
+            return string.Format(PHRASE_DE_L_ULTIME, heros.chargeParGesteJuste, heros.chargeMaximaleDeLUltime);
         }
 
         // Le nom que la disposition du clavier du joueur donne à une touche, nommée par sa place (`w`) : nul sans clavier.

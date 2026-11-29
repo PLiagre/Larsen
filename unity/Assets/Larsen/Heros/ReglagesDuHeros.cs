@@ -26,6 +26,58 @@ namespace Larsen
         [Tooltip("points de dégâts d'un coup ; un coup sur le temps y ajoute le bonus des réglages du temps")]
         public float degatsDuCoup;
 
+        [Header("La spéciale")]
+        [Tooltip("s : de la pression au coup, le héros reste planté ; plus long que celui de l'attaque, il se lit")]
+        public float dureeDeLElanDeLaSpeciale;
+        [Tooltip("s : la fenêtre où la spéciale touche")]
+        public float dureeDuCoupDeLaSpeciale;
+        [Tooltip("s : après le coup, le héros reste planté ; l'attaque, le dash, la parade et l'ultime en sortent")]
+        public float dureeDeLaRecuperationDeLaSpeciale;
+        [Tooltip("m : jusqu'où la spéciale touche, devant le héros")]
+        public float porteeDeLaSpeciale;
+        [Tooltip("degrés : de part et d'autre du regard du héros ; plus large que l'attaque")]
+        public float demiAngleDeLaSpeciale;
+        [Tooltip("points de dégâts de la spéciale ; sur le temps, le bonus des réglages du temps s'y ajoute")]
+        public float degatsDeLaSpeciale;
+
+        [Header("L'ultime")]
+        [Tooltip("crans : la charge qu'il faut pour que l'ultime parte ; il se vide en partant")]
+        public int chargeMaximaleDeLUltime;
+        [Tooltip("crans que chaque geste sur le temps ajoute à la charge ; un geste hors du temps n'ajoute rien")]
+        public int chargeParGesteJuste;
+        [Tooltip("s : de la pression au coup ; rien ne part et rien ne le coupe")]
+        public float dureeDeLElanDeLUltime;
+        [Tooltip("s : la fenêtre où l'ultime touche")]
+        public float dureeDuCoupDeLUltime;
+        [Tooltip("s : après le coup ; un mouvement l'abrège")]
+        public float dureeDeLaRecuperationDeLUltime;
+        [Tooltip("m : l'ultime touche tout ce qui est à cette distance du héros, tout autour de lui")]
+        public float rayonDeLUltime;
+        [Tooltip("points de dégâts de l'ultime ; sur le temps, le bonus des réglages du temps s'y ajoute")]
+        public float degatsDeLUltime;
+        [Tooltip("Hz : la note de l'ultime qui part")]
+        public float frequenceDeLUltime;
+        [Tooltip("le partiel sonne à la fréquence multipliée par ce rapport")]
+        public float rapportDuPartielDeLUltime;
+        [Tooltip("s")]
+        public float dureeDuSonDeLUltime;
+        [Tooltip("part de la pleine échelle")]
+        public float volumeDeLUltime;
+
+        [Header("Les effets du héros")]
+        [Tooltip("m : aucun effet du héros (l'éventail de la spéciale, l'onde de l'ultime) ne se dessine au-delà de ce rayon")]
+        public float tailleMaximaleDesEffets;
+        [Tooltip("de 0 à 1 : aucun effet du héros n'est plus opaque ; ils restent atténués, pour ne jamais masquer une attaque ennemie")]
+        public float opaciteMaximaleDesEffets;
+        [Tooltip("m : au-dessus des pieds du héros ; plus bas que les zones du danger, qui se dessinent par-dessus")]
+        public float hauteurDesEffets;
+        [Tooltip("segments : en combien de pans l'onde de l'ultime est découpée ; l'éventail de la spéciale en prend sa part")]
+        public int segmentsDesEffets;
+        [Tooltip("m : la largeur de l'anneau de l'onde de l'ultime, son bord extérieur au rayon de l'ultime ; un anneau, pour ne pas couvrir le sol")]
+        public float epaisseurDeLOnde;
+        [Tooltip("couleur des effets du héros : froide, jamais rouge, le rouge est celui du danger ; son opacité est bornée par le plafond")]
+        public Color couleurDesEffets;
+
         [Header("Dash")]
         [Tooltip("s")]
         public float dureeDuDash;
@@ -82,6 +134,24 @@ namespace Larsen
         [Tooltip("couleur du mot « Vie » : froide, jamais rouge, le rouge est celui du danger")]
         public Color couleurDuMotVie;
 
+        [Header("La jauge de l'ultime")]
+        [Tooltip("points : la taille du mot « Ultime » posé devant les crans")]
+        public int tailleDuMotUltime;
+        [Tooltip("pixels de référence de la toile : la largeur réservée au mot « Ultime », de la marge aux crans")]
+        public float largeurDuMotUltime;
+        [Tooltip("pixels : le côté d'un cran de la jauge de l'ultime")]
+        public float tailleDUnCran;
+        [Tooltip("pixels : l'espace entre deux crans")]
+        public float ecartEntreLesCrans;
+        [Tooltip("pixels : l'espace entre la jauge de vie et celle de l'ultime, posée dessous")]
+        public float ecartDeLaJaugeDeLUltime;
+        [Tooltip("couleur d'un cran chargé : froide, jamais rouge")]
+        public Color couleurDUnCranCharge;
+        [Tooltip("couleur d'un cran vide : froide et sombre")]
+        public Color couleurDUnCranVide;
+        [Tooltip("couleur de tous les crans quand l'ultime est prêt : claire et froide, pour qu'il se voie d'un coup d'œil")]
+        public Color couleurDeLUltimePret;
+
         [Header("Le panneau des commandes")]
         [Tooltip("pixels de référence de la toile : la distance du panneau au coin bas gauche de l'écran, sur les deux côtés")]
         public float margeDuPanneau;
@@ -105,6 +175,8 @@ namespace Larsen
         public int rangeesDeLaPhraseDeLaVie;
         [Tooltip("rangées de texte que la phrase du combo se réserve")]
         public int rangeesDeLaPhraseDuCombo;
+        [Tooltip("rangées de texte que la phrase de l'ultime se réserve")]
+        public int rangeesDeLaPhraseDeLUltime;
         [Tooltip("couleur du fond du panneau : opaque, froide et sombre, jamais rouge, le rouge est celui du danger")]
         public Color couleurDuFondDuPanneau;
         [Tooltip("couleur du texte du panneau : froide, jamais rouge")]
