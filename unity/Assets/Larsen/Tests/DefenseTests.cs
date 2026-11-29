@@ -350,6 +350,43 @@ namespace Larsen.Tests
             Assert.That(Vector3.Distance(ennemi.transform.position, place), Is.LessThan(1e-4), "l'ennemi ne revient pas à sa place");
         }
 
+        // Posé de dos, l'ennemi qui décide son attaque dès son premier pas se tourne quand même vers le héros.
+        [Test]
+        public void LEnnemiQuiDecideSonAttaqueRegardeLeHeros()
+        {
+            ennemi.transform.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
+            PoserLHorloge(TEMPS_DU_DEBUT * EchantillonsParTemps - DemiTemps);
+            ennemi.Avancer(0);
+            Assert.That(ennemi.Automate.Etat, Is.EqualTo(EtatDeLEnnemi.Annonce), "l'ennemi n'a pas décidé son attaque : le test ne prouve rien");
+            var versLeHeros = Vector3.ProjectOnPlane(controle.transform.position - ennemi.transform.position, Vector3.up).normalized;
+            Assert.That(Vector3.Angle(ennemi.transform.forward, versLeHeros), Is.LessThan(1), "l'ennemi annonce son coup sans regarder le héros");
+        }
+
+        [Test]
+        public void PoseLEnnemiRepartFraisEtRevientDesormaisLa()
+        {
+            PoserLHorloge(TEMPS_DU_DEBUT * EchantillonsParTemps);
+            ennemi.Avancer(0);
+            Assert.That(ennemi.Automate.Etat, Is.EqualTo(EtatDeLEnnemi.Annonce), "l'ennemi n'a pas décidé son attaque : le test ne prouve rien");
+            ennemi.Encaisser(reglages, reglagesDeLEnnemi.pointsDeVie);
+            Assert.That(ennemi.Automate.Etat, Is.EqualTo(EtatDeLEnnemi.Tombe));
+
+            var ailleurs = ennemi.transform.position + Vector3.back * 3;
+            ennemi.Poser(ailleurs);
+            Assert.That(ennemi.Automate.Etat, Is.EqualTo(EtatDeLEnnemi.Approche), "posé, l'ennemi garde son état d'avant");
+            Assert.That(ennemi.Automate.PointsDeVie, Is.EqualTo(reglagesDeLEnnemi.pointsDeVie), "posé, l'ennemi n'a pas sa vie pleine");
+            Assert.That(ennemi.Touchable, Is.True);
+            Assert.That(ennemi.CorpsDeLEnnemi.enabled, Is.True, "posé, l'ennemi n'a pas de corps");
+            Assert.That(ennemi.GetComponent<Renderer>().enabled, Is.True, "posé, l'ennemi ne se voit pas");
+            Assert.That(Vector3.Distance(ennemi.transform.position, ailleurs), Is.LessThan(1e-4));
+
+            ennemi.Encaisser(reglages, reglagesDeLEnnemi.pointsDeVie);
+            PoserLHorloge((TEMPS_DU_DEBUT + reglagesDeLEnnemi.tempsAvantLeRetour + 1) * EchantillonsParTemps);
+            PoserLEnnemi(ailleurs + Vector3.left * 2);
+            ennemi.Avancer(0);
+            Assert.That(Vector3.Distance(ennemi.transform.position, ailleurs), Is.LessThan(1e-4), "après sa chute, l'ennemi ne revient pas là où il a été posé");
+        }
+
         [Test]
         public void LEnnemiMarcheSurLeHerosSansTraverserLesBords()
         {

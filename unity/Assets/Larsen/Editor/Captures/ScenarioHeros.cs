@@ -25,6 +25,7 @@ namespace Larsen.Captures
         [ScenarioDeCapture("heros", "arene")]
         static IEnumerator Arene(Camera camera)
         {
+            ScenarioEnnemi.MettreLEnnemiDeCote();
             var controle = Retrouver<ControleDuHeros>();
             var mannequin = Retrouver<Mannequin>();
             var reglages = controle.reglages;

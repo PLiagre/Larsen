@@ -38,6 +38,7 @@ namespace Larsen.Captures
         [ScenarioDeCapture("geste-sur-le-temps", "anneau")]
         static IEnumerator Anneau(Camera camera)
         {
+            ScenarioEnnemi.MettreLEnnemiDeCote();
             var controle = Retrouver<ControleDuHeros>();
             var mannequin = Retrouver<Mannequin>();
             var horloge = Retrouver<HorlogeDuMorceau>();

@@ -66,6 +66,20 @@ namespace Larsen
             }
         }
 
+        // Pose l'ennemi à `position`, frais : vie pleine, en approche, sans attaque, visible. Cette position devient sa
+        // place de départ, celle où il revient après une chute.
+        public void Poser(Vector3 position)
+        {
+            automate = null;
+            eclairRestant = 0;
+            Peindre();
+            CorpsDeLEnnemi.enabled = false;
+            transform.position = position;
+            depart = position;
+            departNote = true;
+            Montrer(true);
+        }
+
         // Fait passer `dt` secondes, comme une image du jeu.
         public void Avancer(float dt)
         {
@@ -79,9 +93,10 @@ namespace Larsen
             var cible = heros.transform.position;
             var h = HorlogeEnCours;
             long echantillons = Echantillons;
+            bool approchait = Automate.Etat == EtatDeLEnnemi.Approche;
             var pas = Automate.Avancer(dt, new Vector2(ici.x, ici.z), new Vector2(cible.x, cible.z), h, echantillons, RetardDeResolution);
             if (pas.Deplacement != Vector2.zero && CorpsDeLEnnemi.enabled) CorpsDeLEnnemi.Move(new Vector3(pas.Deplacement.x, 0, pas.Deplacement.y));
-            Orienter(cible);
+            if (approchait) Orienter(cible);
             if (pas.Frappe) Resoudre(pas.Attaque, h, echantillons);
             if (pas.Revenu) Revenir();
             EteindreLEclair(dt);
@@ -136,9 +151,10 @@ namespace Larsen
                 rendu.enabled = visible;
         }
 
+        // L'ennemi se tourne vers le héros tant qu'il approche, et au pas où il décide son attaque ; pendant l'annonce,
+        // il garde ce regard.
         void Orienter(Vector3 cible)
         {
-            if (Automate.Etat != EtatDeLEnnemi.Approche) return;
             var vers = cible - transform.position;
             vers.y = 0;
             if (vers != Vector3.zero) transform.rotation = Quaternion.LookRotation(vers, Vector3.up);

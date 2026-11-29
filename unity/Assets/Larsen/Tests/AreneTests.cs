@@ -9,8 +9,8 @@ using UnityEngine.SceneManagement;
 namespace Larsen.Tests
 {
     // L'arène que le joueur ouvre : la première scène du build porte le héros, un mannequin, la caméra qui le
-    // suit, l'éclat éteint, le morceau sur lequel ses gestes se jugent, l'anneau du temps sous lui, et l'écran du
-    // temps, fermé.
+    // suit, l'éclat éteint, le morceau sur lequel ses gestes se jugent, l'anneau du temps sous lui, l'écran du
+    // temps, fermé, un ennemi loin de lui avec sa zone cachée, le recommencement de la scène et la jauge de vie.
     public class AreneTests
     {
         static string PremiereScene()
@@ -137,6 +137,63 @@ namespace Larsen.Tests
                 Assert.That(ecrans[0].heros, Is.SameAs(Dans<ControleDuHeros>(scene)[0]));
                 Assert.That(ecrans[0].Ouvert, Is.False, "l'écran du temps est ouvert au départ");
                 Assert.That(Dans<Canvas>(scene), Is.Empty, "une toile est déjà posée sur l'arène : l'écran se fabrique à son ouverture");
+            });
+        }
+
+        [Test]
+        public void LaSceneAUnEnnemiReliAuReglageLivreAuMorceauEtAuHeros()
+        {
+            var livre = AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(EnnemiTests.CHEMIN_DU_REGLAGE);
+            var corps = AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Ennemi.mat");
+            Assert.That(livre, Is.Not.Null);
+            Assert.That(corps, Is.Not.Null);
+            DansLaScene(scene =>
+            {
+                var ennemis = Dans<ControleDeLEnnemi>(scene);
+                Assert.That(ennemis, Has.Length.EqualTo(1), "l'arène doit porter un seul ennemi");
+                var ennemi = ennemis[0];
+                Assert.That(ennemi.reglages, Is.SameAs(livre), "l'ennemi de la scène n'a pas le réglage livré");
+                Assert.That(ennemi.heros, Is.SameAs(Dans<ControleDuHeros>(scene)[0]), "l'ennemi ne vise pas le héros de la scène");
+                Assert.That(ennemi.horloge, Is.SameAs(Dans<HorlogeDuMorceau>(scene)[0]), "les coups de l'ennemi ne tombent pas sur le morceau de la scène");
+                Assert.That(ennemi.GetComponent<CharacterController>(), Is.Not.Null, "l'ennemi n'a pas de corps : il traverserait les bords");
+                var rendus = ennemi.GetComponentsInChildren<Renderer>(true);
+                Assert.That(rendus, Is.Not.Empty, "l'ennemi ne se voit pas");
+                foreach (var rendu in rendus)
+                    Assert.That(rendu.sharedMaterial, Is.SameAs(corps), "le rendu " + rendu.name + " de l'ennemi n'a pas sa matière froide");
+                var ecart = ennemi.transform.position - Dans<ControleDuHeros>(scene)[0].transform.position;
+                ecart.y = 0;
+                Assert.That(ecart.magnitude, Is.GreaterThan(2 * livre.porteeDeDeclenchement), "l'ennemi commence collé au héros : il doit venir à lui");
+            });
+        }
+
+        [Test]
+        public void LaZoneDuDangerSuitLEnnemiEtEstCacheeAuDepart()
+        {
+            var danger = AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Danger.mat");
+            Assert.That(danger, Is.Not.Null);
+            DansLaScene(scene =>
+            {
+                var zones = Dans<ZoneDuDanger>(scene);
+                Assert.That(zones, Has.Length.EqualTo(1), "l'arène doit porter une seule zone du danger");
+                Assert.That(zones[0].ennemi, Is.SameAs(Dans<ControleDeLEnnemi>(scene)[0]), "la zone ne suit pas l'ennemi de la scène");
+                Assert.That(zones[0].matiere, Is.SameAs(danger), "la zone n'a pas la matière du danger");
+                Assert.That(zones[0].GetComponentsInChildren<Renderer>(true), Is.Empty, "la zone a déjà un dessin : elle se fabrique en jeu, cachée hors d'une annonce");
+                Assert.That(zones[0].transform.position.y, Is.EqualTo(0), "la zone n'est pas posée au sol");
+            });
+        }
+
+        [Test]
+        public void LaChuteDuHerosRecommenceLaSceneEtSaVieSAfficheALEcran()
+        {
+            DansLaScene(scene =>
+            {
+                var heros = Dans<ControleDuHeros>(scene)[0];
+                var recommencements = Dans<Recommencement>(scene);
+                Assert.That(recommencements, Has.Length.EqualTo(1), "l'arène doit porter un seul recommencement");
+                Assert.That(recommencements[0].heros, Is.SameAs(heros), "la chute du héros de la scène ne la recommence pas");
+                var jauges = Dans<JaugeDeVie>(scene);
+                Assert.That(jauges, Has.Length.EqualTo(1), "l'arène doit porter une seule jauge de vie");
+                Assert.That(jauges[0].heros, Is.SameAs(heros), "la jauge ne montre pas la vie du héros de la scène");
             });
         }
 

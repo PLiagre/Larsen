@@ -826,6 +826,12 @@ sur un temps de la carte. Seule sa marche compte en secondes de jeu.
 **Sans morceau qui joue**, l'ennemi approche mais ne frappe pas : rien de ce qui
 se compte en temps ne s'écoule.
 
+**Dans l'arène.** Un ennemi part de (6 ; 6), à une dizaine de mètres du héros,
+et vient à lui dès le départ. Il se tourne vers le héros tant qu'il approche et
+au moment où il décide son attaque, puis garde ce regard pendant l'annonce. Sa
+zone est un objet à part, posé au sol. L'arène porte aussi le recommencement de
+la scène à la chute du héros, et la jauge de vie.
+
 ### Les réglages de l'ennemi
 
 Ces chiffres vivent dans `unity/Assets/Larsen/Ennemis/ReglagesDeLEnnemi.asset`,
@@ -866,6 +872,17 @@ PC :
   trop tôt.
 - Un `tempsDAnnonce` changé dans le réglage change l'annonce. Sans morceau,
   aucune frappe.
+
+`AreneTests` vérifie que l'arène porte un seul ennemi, relié au réglage livré, au
+morceau et au héros, et qu'il part loin du héros ; que sa zone le suit, porte
+`Danger.mat` et n'a aucun dessin au départ ; et que le recommencement et la
+jauge suivent le héros de la scène.
+
+La capture `-larsenScenario ennemi` (scénario « zone ») fige l'horloge audio à
+mi-annonce et photographie l'ennemi à portée, avec sa zone à moitié remplie et le
+héros dedans. Le scénario échoue si la zone n'est pas visible, si son remplissage
+n'est pas à la moitié du rayon, ou si le héros n'est pas dedans. Les captures
+`heros` et `geste-sur-le-temps` mettent l'ennemi et sa zone de côté.
 
 `CouleurDuDangerTests` garde la règle « la couleur du danger ne sert qu'aux
 attaques ennemies ».
