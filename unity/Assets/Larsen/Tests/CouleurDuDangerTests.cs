@@ -1,0 +1,330 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace Larsen.Tests
+{
+    // La couleur du danger ne sert qu'aux attaques ennemies : rien d'autre à l'écran ne tombe dans sa famille de
+    // teintes. Le parcours lit toutes les couleurs que l'écran peut montrer (matières, réglages, première scène,
+    // jauge de vie fabriquée), hors la matière du danger elle-même, et une palette qui en contient une est une faute.
+    // L'auto-test prouve que le contrôle sait échouer : une palette rouge est refusée, une palette froide passe.
+    public class CouleurDuDangerTests
+    {
+        const string CHEMIN_DU_DANGER = "Assets/Larsen/Rendu/Danger.mat";
+        const string DOSSIER_DU_JEU = "Assets/Larsen";
+        const string MOT_CLE_D_EMISSION = "_EMISSION";
+        const int COULEURS_MIN = 10;
+
+        // Une couleur se lit comme le danger quand sa teinte est voisine de la sienne ET qu'elle est assez vive pour se
+        // voir : un gris, un blanc, un brun terne ou un rose pâle ne se lisent pas comme une menace, même près de la teinte.
+        // Environ 29° de part et d'autre de la teinte du danger.
+        const float ECART_DE_TEINTE = 0.08f;
+        // En dessous, la couleur est trop pâle pour porter une teinte.
+        const float SATURATION_MIN = 0.45f;
+        // En dessous, la couleur est trop sombre pour se lire.
+        const float VALEUR_MIN = 0.25f;
+
+        static readonly string[] CHEMINS_DES_REGLAGES =
+        {
+            HerosTests.CHEMIN_DU_REGLAGE,
+            HorlogeDuMorceauTests.CHEMIN_DES_REGLAGES,
+            EnnemiTests.CHEMIN_DU_REGLAGE,
+        };
+
+        // Vrai quand `couleur` se lit comme `danger` : teinte voisine (distance circulaire), assez saturée, assez claire.
+        // Une couleur d'alpha nul ne se voit pas.
+        public static bool DansLaFamilleDuDanger(Color couleur, Color danger)
+        {
+            if (couleur.a <= 0) return false;
+            Color.RGBToHSV(couleur, out float teinte, out float saturation, out float valeur);
+            Color.RGBToHSV(danger, out float teinteDuDanger, out _, out _);
+            float ecart = Mathf.Abs(teinte - teinteDuDanger);
+            ecart = Mathf.Min(ecart, 1 - ecart);
+            return ecart <= ECART_DE_TEINTE && saturation >= SATURATION_MIN && valeur >= VALEUR_MIN;
+        }
+
+        // Une faute par couleur de la famille du danger, avec son origine et sa valeur ; une seule faute si rien n'a
+        // été lu, car un parcours vide ne prouve rien.
+        static List<string> Fautes(IEnumerable<(string ou, Color couleur)> couleurs, Color danger)
+        {
+            var lues = couleurs.ToList();
+            if (lues.Count == 0) return new List<string> { "aucune couleur lue : le parcours ne prouve rien" };
+            return lues
+                .Where(c => DansLaFamilleDuDanger(c.couleur, danger))
+                .Select(c => c.ou + " = " + Texte(c.couleur) + " est dans la famille de la couleur du danger " + Texte(danger))
+                .ToList();
+        }
+
+        static string Texte(Color c) =>
+            "(" + c.r.ToString("0.###", CultureInfo.InvariantCulture) + ", " + c.g.ToString("0.###", CultureInfo.InvariantCulture)
+            + ", " + c.b.ToString("0.###", CultureInfo.InvariantCulture) + ", a " + c.a.ToString("0.###", CultureInfo.InvariantCulture) + ")";
+
+        static Material LeDanger()
+        {
+            var danger = AssetDatabase.LoadAssetAtPath<Material>(CHEMIN_DU_DANGER);
+            Assert.That(danger, Is.Not.Null, "la matière du danger n'est pas à " + CHEMIN_DU_DANGER);
+            return danger;
+        }
+
+        static Color CouleurDuDanger() => LeDanger().GetColor("_BaseColor");
+
+        // Les couleurs qu'une matière peut montrer : la base, la teinte, et l'émission si elle est allumée.
+        static IEnumerable<(string ou, Color couleur)> CouleursDeLaMatiere(string ou, Material matiere)
+        {
+            foreach (var propriete in new[] { "_BaseColor", "_Color" })
+                if (matiere.HasProperty(propriete)) yield return (ou + " " + propriete, matiere.GetColor(propriete));
+            if (matiere.HasProperty("_EmissionColor") && matiere.IsKeywordEnabled(MOT_CLE_D_EMISSION))
+                yield return (ou + " _EmissionColor", matiere.GetColor("_EmissionColor"));
+        }
+
+        static string PremiereScene()
+        {
+            var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+            Assert.That(scenes, Is.Not.Empty, "aucune scène au build");
+            return scenes[0];
+        }
+
+        // Joue `lire` sur la première scène du build. Une scène que l'éditeur tient déjà ouverte n'est ni rouverte ni
+        // refermée : le test ne touche pas au travail en cours de celui qui le lance.
+        static void DansLaScene(Action<Scene> lire)
+        {
+            string chemin = PremiereScene();
+            bool dejaOuverte = SceneManager.GetSceneByPath(chemin).isLoaded;
+            var scene = dejaOuverte ? SceneManager.GetSceneByPath(chemin) : EditorSceneManager.OpenScene(chemin, OpenSceneMode.Additive);
+            try
+            {
+                lire(scene);
+            }
+            finally
+            {
+                if (!dejaOuverte) EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        static T[] Dans<T>(Scene scene) where T : Component =>
+            scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<T>(true)).ToArray();
+
+        // Les champs publics de type `Color` d'un asset de réglage, lus par réflexion : un champ ajouté plus tard entre tout seul.
+        static IEnumerable<(string ou, Color couleur)> CouleursDuReglage(string chemin)
+        {
+            var reglage = AssetDatabase.LoadMainAssetAtPath(chemin);
+            Assert.That(reglage, Is.Not.Null, "le réglage n'est pas à " + chemin);
+            foreach (var champ in reglage.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
+                if (champ.FieldType == typeof(Color)) yield return (chemin + " " + champ.Name, (Color)champ.GetValue(reglage));
+        }
+
+        static IEnumerable<(string ou, Color couleur)> CouleursDeLaScene(Scene scene, Material danger)
+        {
+            string nom = "scène " + scene.name;
+            foreach (var rendu in Dans<Renderer>(scene))
+                foreach (var matiere in rendu.sharedMaterials)
+                    if (matiere != null && matiere != danger)
+                        foreach (var c in CouleursDeLaMatiere(nom + " : " + rendu.name + " matière " + matiere.name, matiere)) yield return c;
+            foreach (var lumiere in Dans<Light>(scene)) yield return (nom + " : " + lumiere.name + " Light.color", lumiere.color);
+            foreach (var camera in Dans<Camera>(scene))
+                if (camera.clearFlags == CameraClearFlags.SolidColor) yield return (nom + " : " + camera.name + " Camera.backgroundColor", camera.backgroundColor);
+            foreach (var graphique in Dans<Graphic>(scene)) yield return (nom + " : " + graphique.name + " Graphic.color", graphique.color);
+        }
+
+        // L'ambiance de la scène : RenderSettings ne lit que la scène active, qu'on rend active le temps de la lecture.
+        static IEnumerable<(string ou, Color couleur)> CouleursDeLAmbiance(Scene scene)
+        {
+            var avant = SceneManager.GetActiveScene();
+            var lues = new List<(string ou, Color couleur)>();
+            SceneManager.SetActiveScene(scene);
+            try
+            {
+                string nom = "scène " + scene.name + " : ambiance RenderSettings.";
+                lues.Add((nom + "ambientSkyColor", RenderSettings.ambientSkyColor));
+                lues.Add((nom + "ambientEquatorColor", RenderSettings.ambientEquatorColor));
+                lues.Add((nom + "ambientGroundColor", RenderSettings.ambientGroundColor));
+                lues.Add((nom + "ambientLight", RenderSettings.ambientLight));
+                if (RenderSettings.fog) lues.Add((nom + "fogColor", RenderSettings.fogColor));
+            }
+            finally
+            {
+                if (avant.IsValid() && avant.isLoaded) SceneManager.SetActiveScene(avant);
+            }
+            return lues;
+        }
+
+        // Les marques de la jauge de vie fabriquée pour un héros d'essai, le héros plein puis après un point perdu.
+        static IEnumerable<(string ou, Color couleur)> CouleursDeLaJauge()
+        {
+            var lues = new List<(string ou, Color couleur)>();
+            var reglages = HerosTests.ReglageLivre();
+            var objet = new GameObject("Héros d'essai");
+            objet.AddComponent<MeshRenderer>();
+            var controle = objet.AddComponent<ControleDuHeros>();
+            controle.reglages = reglages;
+            controle.Placer(new Vector3(300, 1, -300));
+            var jauge = new GameObject("Jauge d'essai").AddComponent<JaugeDeVie>();
+            jauge.heros = controle;
+            try
+            {
+                jauge.Fabriquer();
+                for (int i = 0; i < jauge.Marques.Count; i++) lues.Add(("jauge de vie fabriquée, héros plein, marque " + i, jauge.Marques[i].color));
+                controle.Recevoir(1);
+                jauge.Actualiser();
+                for (int i = 0; i < jauge.Marques.Count; i++) lues.Add(("jauge de vie fabriquée, un point perdu, marque " + i, jauge.Marques[i].color));
+            }
+            finally
+            {
+                Object.DestroyImmediate(jauge.gameObject);
+                Object.DestroyImmediate(objet);
+                Object.DestroyImmediate(reglages);
+            }
+            return lues;
+        }
+
+        // La jauge posée dans la scène, s'il y en a une : la fabriquer écrirait dans la scène, on lit donc les couleurs
+        // qu'elle donnerait à ses marques, celles du réglage du héros qu'elle suit.
+        static IEnumerable<(string ou, Color couleur)> CouleursDesJaugesDeLaScene(Scene scene)
+        {
+            foreach (var jauge in Dans<JaugeDeVie>(scene))
+            {
+                if (jauge.heros == null || jauge.heros.reglages == null) continue;
+                yield return ("scène " + scene.name + " : " + jauge.name + " couleur d'un point de vie", jauge.heros.reglages.couleurDUnPointDeVie);
+                yield return ("scène " + scene.name + " : " + jauge.name + " couleur d'un point perdu", jauge.heros.reglages.couleurDUnPointPerdu);
+            }
+        }
+
+        // Toutes les couleurs que l'écran peut montrer, hors celles de la matière du danger.
+        static List<(string ou, Color couleur)> CouleursDeLEcran()
+        {
+            var danger = LeDanger();
+            var lues = new List<(string ou, Color couleur)>();
+
+            foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { DOSSIER_DU_JEU }))
+            {
+                string chemin = AssetDatabase.GUIDToAssetPath(guid);
+                if (chemin == CHEMIN_DU_DANGER) continue;
+                var matiere = AssetDatabase.LoadAssetAtPath<Material>(chemin);
+                if (matiere != null) lues.AddRange(CouleursDeLaMatiere(chemin, matiere));
+            }
+
+            foreach (var chemin in CHEMINS_DES_REGLAGES) lues.AddRange(CouleursDuReglage(chemin));
+
+            DansLaScene(scene =>
+            {
+                lues.AddRange(CouleursDeLaScene(scene, danger));
+                lues.AddRange(CouleursDeLAmbiance(scene));
+                lues.AddRange(CouleursDesJaugesDeLaScene(scene));
+            });
+
+            lues.AddRange(CouleursDeLaJauge());
+            return lues;
+        }
+
+        [Test]
+        public void AucuneCouleurDeLEcranNestDeLaFamilleDuDanger()
+        {
+            var lues = CouleursDeLEcran();
+            TestContext.WriteLine(lues.Count + " couleurs lues :\n" + string.Join("\n", lues.Select(c => c.ou + " = " + Texte(c.couleur))));
+            Assert.That(lues.Count, Is.GreaterThanOrEqualTo(COULEURS_MIN),
+                "le parcours n'a lu que " + lues.Count + " couleurs : il ne prouve rien");
+            var fautes = Fautes(lues, CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "des couleurs de l'écran se lisent comme le danger :\n" + string.Join("\n", fautes));
+        }
+
+        [Test]
+        public void SeuleLaZoneDUnEnnemiPorteLaMatiereDuDanger()
+        {
+            var danger = LeDanger();
+            DansLaScene(scene =>
+            {
+                foreach (var rendu in Dans<Renderer>(scene))
+                    if (rendu.sharedMaterials.Contains(danger))
+                        Assert.That(rendu.GetComponentInParent<ZoneDuDanger>(true), Is.Not.Null,
+                            "le rendu " + rendu.name + " porte la matière du danger sans être dans la zone d'un ennemi");
+                foreach (var zone in Dans<ZoneDuDanger>(scene))
+                    Assert.That(zone.matiere, Is.SameAs(danger), "la zone " + zone.name + " n'a pas la matière du danger");
+            });
+
+            foreach (var chemin in CHEMINS_DES_REGLAGES)
+            {
+                var reglage = AssetDatabase.LoadMainAssetAtPath(chemin);
+                Assert.That(reglage, Is.Not.Null, "le réglage n'est pas à " + chemin);
+                foreach (var champ in reglage.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
+                    if (typeof(Material).IsAssignableFrom(champ.FieldType))
+                        Assert.That(champ.GetValue(reglage), Is.Not.SameAs(danger), "le champ " + champ.Name + " de " + chemin + " pointe sur la matière du danger");
+            }
+        }
+
+        [Test]
+        public void LaMatiereDuDangerEstElleMemeDeLaFamille()
+        {
+            var danger = CouleurDuDanger();
+            Assert.That(DansLaFamilleDuDanger(danger, danger), Is.True,
+                "la _BaseColor de la matière du danger " + Texte(danger) + " n'est pas dans sa propre famille : les seuils ne voient rien");
+        }
+
+        [Test]
+        public void UnEffetRougeDuJoueurEstUneFaute()
+        {
+            var palette = new List<(string ou, Color couleur)>
+            {
+                ("anneau du temps", new Color(0.2f, 0.25f, 0.34f)),
+                ("éclat du joueur", new Color(1, 0.2f, 0.1f)),
+                ("sol", new Color(0.5f, 0.5f, 0.5f)),
+                ("jauge", new Color(0.3f, 0.5f, 0.9f)),
+            };
+            var fautes = Fautes(palette, CouleurDuDanger());
+            Assert.That(fautes, Has.Count.EqualTo(1), "la palette rouge doit donner exactement une faute :\n" + string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain("éclat du joueur"), "la faute ne nomme pas l'effet rouge : " + fautes[0]);
+        }
+
+        [Test]
+        public void UnePaletteFroideNeDonneAucuneFaute()
+        {
+            var palette = new List<(string ou, Color couleur)>
+            {
+                ("bleu glacier", new Color(0.55f, 0.85f, 1)),
+                ("bleu nuit", new Color(0.2f, 0.25f, 0.34f)),
+                ("blanc", Color.white),
+                ("gris moyen", new Color(0.5f, 0.5f, 0.5f)),
+                ("brun terne", new Color(0.4f, 0.3f, 0.25f)),
+            };
+            var fautes = Fautes(palette, CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "la palette froide donne des fautes :\n" + string.Join("\n", fautes));
+        }
+
+        [Test]
+        public void UnePaletteVideDonneLaFauteAucuneCouleurLue()
+        {
+            var fautes = Fautes(new List<(string ou, Color couleur)>(), CouleurDuDanger());
+            Assert.That(fautes, Has.Count.EqualTo(1), "une palette vide doit donner une seule faute");
+            Assert.That(fautes[0], Does.Contain("aucune couleur lue"), "la faute ne dit pas que rien n'a été lu : " + fautes[0]);
+        }
+
+        [TestCase(1f, 0f, 0f, 1f, TestName = "DansLaFamille_rouge_pur")]
+        [TestCase(1f, 0.5f, 0f, 1f, TestName = "DansLaFamille_orange")]
+        [TestCase(0.6f, 0.1f, 0.05f, 1f, TestName = "DansLaFamille_rouge_sombre_mais_vif")]
+        public void UneCouleurDeLaFamilleEstReconnue(float r, float g, float b, float a)
+        {
+            var couleur = new Color(r, g, b, a);
+            Assert.That(DansLaFamilleDuDanger(couleur, CouleurDuDanger()), Is.True, "la couleur " + Texte(couleur) + " devrait se lire comme le danger");
+        }
+
+        [TestCase(1f, 1f, 1f, 1f, TestName = "HorsDeLaFamille_blanc")]
+        [TestCase(0f, 0f, 0f, 1f, TestName = "HorsDeLaFamille_noir")]
+        [TestCase(1f, 0.8f, 0.75f, 1f, TestName = "HorsDeLaFamille_rose_pale")]
+        [TestCase(0.1f, 0.8f, 0.2f, 1f, TestName = "HorsDeLaFamille_vert")]
+        [TestCase(0.55f, 0.85f, 1f, 1f, TestName = "HorsDeLaFamille_bleu_glacier")]
+        [TestCase(1f, 0.2f, 0.1f, 0f, TestName = "HorsDeLaFamille_alpha_nul")]
+        public void UneCouleurHorsDeLaFamilleNEstPasReconnue(float r, float g, float b, float a)
+        {
+            var couleur = new Color(r, g, b, a);
+            Assert.That(DansLaFamilleDuDanger(couleur, CouleurDuDanger()), Is.False, "la couleur " + Texte(couleur) + " ne devrait pas se lire comme le danger");
+        }
+    }
+}

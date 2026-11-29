@@ -867,6 +867,26 @@ PC :
 - Un `tempsDAnnonce` changé dans le réglage change l'annonce. Sans morceau,
   aucune frappe.
 
+`CouleurDuDangerTests` garde la règle « la couleur du danger ne sert qu'aux
+attaques ennemies ».
+
+- **La famille du danger.** Une couleur en fait partie quand sa teinte est à 0,08
+  au plus de celle de `Danger.mat` (environ 29°), avec une saturation d'au moins
+  0,45 et une valeur d'au moins 0,25. Une couleur d'alpha nul ne se voit pas, et
+  n'en fait pas partie.
+- **Ce que le test parcourt** : chaque matière sous `Assets/Larsen`, sauf
+  `Danger.mat` (leur couleur, et leur émission quand elle est active) ; chaque
+  champ de couleur des réglages ; et, dans l'arène, ses rendus, ses lumières, le
+  fond de ses caméras, ses éléments d'interface et son ambiance. Il lit aussi la
+  jauge de vie fabriquée, pleine et entamée.
+- **Il échoue** si une seule de ces couleurs est de la famille, ou s'il en a lu
+  moins de dix. Il échoue aussi si un objet de l'arène porte `Danger.mat` sans
+  être la zone d'un ennemi.
+- **Il sait échouer** : une palette où un effet du joueur est rouge donne une
+  faute, une palette froide n'en donne aucune, une palette vide échoue.
+- Il a trouvé les bords de l'arène dans la famille, en brun-rouille vif. Ils sont
+  passés à un brun-rouille éteint, `Rendu/Repere.mat` (0,42 ; 0,35 ; 0,31).
+
 `ZoneDuDangerTests` : cachée avant l'annonce et entre la décision et le temps
 du début, la zone est vide au temps du début, à moitié à mi-annonce, pleine au
 temps de la frappe, puis cachée après le coup. Cent images sans que l'horloge
