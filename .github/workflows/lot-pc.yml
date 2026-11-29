@@ -4,9 +4,9 @@ name: lot-pc
 #
 # Le pilote du VPS le lance par `workflow_dispatch`, jamais par `pull_request` :
 # le code d'une PR ne doit rien lancer sur le PC. Les
-# runners `pc-larsen` et `pc-larsen-2` tournent en service sous le compte du
-# propriétaire : c'est là que vivent Claude Code, la licence Unity et les
-# packs de l'Asset Store.
+# runners `pc-larsen` et `pc-larsen-2` tournent sous le compte du
+# propriétaire, dans sa session ouverte (`pc\Installer_Runners.cmd`) : c'est
+# là que vivent Claude Code, la licence Unity et les packs achetés.
 #
 # Tout se passe dans des worktrees de D:\Larsen, ignorés par git :
 #   .atelier\pilote-<chantier>     le code de la chaîne, sur master : une
@@ -48,7 +48,7 @@ jobs:
           CHANTIER: ${{ inputs.chantier || 'pc' }}
         run: |
           $ErrorActionPreference = 'Stop'
-          # Le service ne voit pas le PATH de la session : on y remet les agents
+          # Le runner ne voit pas tout le PATH d'un terminal : on y remet les agents
           # (claude). Les .cmd ne se lancent pas
           # tels quels : `atelier.agents.lancement` appelle leur node.exe.
           $env:PATH = "$env:USERPROFILE\.local\bin;$env:APPDATA\npm;$env:PATH"

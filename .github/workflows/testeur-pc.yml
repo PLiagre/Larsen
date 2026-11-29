@@ -7,8 +7,8 @@ name: testeur-pc
 # de lot ouvert et que son build est figé, jamais par `pull_request` : le
 # code d'une PR ne doit rien lancer sur le PC.
 #
-# Les runners tournent en service : ils n'ont pas de bureau, et le jeu y
-# reste bloqué au démarrage. Ce travail ne joue donc pas lui-même : il met le
+# Un runner tourne sans fenêtre, et son travail peut être coupé à tout
+# moment. Ce travail ne joue donc pas lui-même : il met le
 # code de la chaîne à jour (.atelier\pilote-testeur, sur master), puis démarre
 # la tâche planifiée « LarsenTesteur », que Windows lance dans la session
 # ouverte du propriétaire (pc\Testeur.cmd). C'est là que le passage attend
