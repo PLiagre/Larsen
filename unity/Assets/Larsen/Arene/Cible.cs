@@ -40,7 +40,8 @@ namespace Larsen
 
         protected virtual void OnDisable() => toutes.Remove(this);
 
-        // Le coup du héros vient de toucher cette cible.
-        public virtual void Encaisser(ReglagesDuHeros reglage) { }
+        // Le coup du héros vient de toucher cette cible, pour `degats` points : ceux du coup, avec le bonus d'un geste
+        // sur le temps s'il y en a un.
+        public virtual void Encaisser(ReglagesDuHeros reglage, float degats) { }
     }
 }

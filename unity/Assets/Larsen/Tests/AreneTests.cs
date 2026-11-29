@@ -9,7 +9,8 @@ using UnityEngine.SceneManagement;
 namespace Larsen.Tests
 {
     // L'arène que le joueur ouvre : la première scène du build porte le héros, un mannequin, la caméra qui le
-    // suit, l'éclat éteint.
+    // suit, l'éclat éteint, le morceau sur lequel ses gestes se jugent, l'anneau du temps sous lui, et l'écran du
+    // temps, fermé.
     public class AreneTests
     {
         static string PremiereScene()
@@ -87,6 +88,55 @@ namespace Larsen.Tests
                 Assert.That(heros, Has.Length.EqualTo(1));
                 Assert.That(heros[0].eclat, Is.Not.Null, "l'éclat d'impact n'est pas renseigné sur le héros");
                 Assert.That(heros[0].eclat.enabled, Is.False, "l'éclat doit être éteint tant qu'aucun coup n'est porté");
+            });
+        }
+
+        [Test]
+        public void LaSceneAUnSeulMorceauSurLequelLeHerosEstJuge()
+        {
+            var livre = AssetDatabase.LoadAssetAtPath<ReglagesDuTemps>(HorlogeDuMorceauTests.CHEMIN_DES_REGLAGES);
+            Assert.That(livre, Is.Not.Null);
+            DansLaScene(scene =>
+            {
+                var horloges = Dans<HorlogeDuMorceau>(scene);
+                Assert.That(horloges, Has.Length.EqualTo(1), "la scène doit porter un seul morceau : deux horloges jugeraient deux temps");
+                Assert.That(horloges[0].reglages, Is.SameAs(livre), "le morceau de la scène n'a pas les réglages livrés");
+                Assert.That(horloges[0].GetComponent<AudioSource>(), Is.Not.Null);
+                Assert.That(horloges[0].GetComponent<AudioSource>().playOnAwake, Is.False, "le morceau part programmé sur l'horloge audio, pas à l'éveil");
+                var heros = Dans<ControleDuHeros>(scene);
+                Assert.That(heros, Has.Length.EqualTo(1));
+                Assert.That(heros[0].horloge, Is.SameAs(horloges[0]), "les gestes du héros ne sont jugés sur aucun morceau");
+            });
+        }
+
+        [Test]
+        public void LAnneauDuTempsSuitLeHerosDeLaScene()
+        {
+            var matiere = AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Anneau.mat");
+            DansLaScene(scene =>
+            {
+                var anneaux = Dans<AnneauDuTemps>(scene);
+                Assert.That(anneaux, Has.Length.EqualTo(1), "la scène doit porter un seul anneau du temps");
+                var heros = Dans<ControleDuHeros>(scene);
+                var horloges = Dans<HorlogeDuMorceau>(scene);
+                Assert.That(anneaux[0].heros, Is.SameAs(heros[0]), "l'anneau ne suit pas le héros de la scène");
+                Assert.That(anneaux[0].horloge, Is.SameAs(horloges[0]), "l'anneau ne bat pas sur le morceau de la scène");
+                Assert.That(anneaux[0].GetComponent<MeshRenderer>().sharedMaterial, Is.SameAs(matiere), "l'anneau n'a pas sa matière");
+                Assert.That(anneaux[0].GetComponent<AudioSource>().playOnAwake, Is.False, "le son de réussite sonnerait à l'éveil");
+            });
+        }
+
+        [Test]
+        public void LEcranDuTempsEstDansLaSceneEtFermeAuDepart()
+        {
+            DansLaScene(scene =>
+            {
+                var ecrans = Dans<EcranDuTemps>(scene);
+                Assert.That(ecrans, Has.Length.EqualTo(1));
+                Assert.That(ecrans[0].horloge, Is.SameAs(Dans<HorlogeDuMorceau>(scene)[0]));
+                Assert.That(ecrans[0].heros, Is.SameAs(Dans<ControleDuHeros>(scene)[0]));
+                Assert.That(ecrans[0].Ouvert, Is.False, "l'écran du temps est ouvert au départ");
+                Assert.That(Dans<Canvas>(scene), Is.Empty, "une toile est déjà posée sur l'arène : l'écran se fabrique à son ouverture");
             });
         }
 

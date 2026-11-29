@@ -11,9 +11,10 @@ using UnityEngine;
 
 namespace Larsen.Tests
 {
-    // Garde la section « Le héros » de docs/REGLES.md : son tableau des réglages dit, champ par champ, la valeur de
-    // l'asset des réglages du héros. Chaque champ float de `ReglagesDuHeros` y a sa ligne, aucune ligne ne parle
-    // d'un champ qui n'existe pas, et chaque valeur égale celle de l'asset. La lecture du tableau et la comparaison
+    // Garde les sections « Le héros » et « Le jugement du temps » de docs/REGLES.md : chacune a son tableau des
+    // réglages, qui dit champ par champ la valeur de son asset (`ReglagesDuHeros`, `ReglagesDuTemps`). Chaque champ
+    // chiffré de la classe y a sa ligne, aucune ligne ne parle d'un champ qui n'existe pas, et chaque valeur égale
+    // celle de l'asset. La lecture du tableau et la comparaison
     // sont des fonctions pures, prouvées sur de petits textes où un champ manque, où une valeur diffère, où un
     // champ est inconnu : le contrôle sait échouer.
     public class ReglesDuHerosTests
@@ -49,6 +50,44 @@ namespace Larsen.Tests
 
             var fautes = Fautes(tableau, champs);
             Assert.That(fautes, Is.Empty, "le tableau de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        const string TITRE_DU_TEMPS = "## Le jugement du temps";
+
+        // Le tableau des réglages du temps dit, champ par champ, la valeur de son asset : chaque champ chiffré de
+        // `ReglagesDuTemps` (nombre réel ou entier) y a sa ligne, et aucune ligne ne parle d'un champ qui n'existe pas.
+        [Test]
+        public void LeTableauDesReglagesDuTempsEstEgalALAsset()
+        {
+            string chemin = CheminDesRegles;
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = Section(File.ReadAllText(chemin), TITRE_DU_TEMPS);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DU_TEMPS + " »");
+
+            var tableau = Tableau(section);
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans la section « Le jugement du temps » : le contrôle ne prouve rien");
+
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDuTemps>(HorlogeDuMorceauTests.CHEMIN_DES_REGLAGES);
+            Assert.That(asset, Is.Not.Null, "les réglages du temps ne sont pas à " + HorlogeDuMorceauTests.CHEMIN_DES_REGLAGES);
+            var champs = typeof(ReglagesDuTemps)
+                .GetFields(BindingFlags.Public | BindingFlags.Instance)
+                .Where(f => f.FieldType == typeof(float) || f.FieldType == typeof(int))
+                .Select(f => (f.Name, Convert.ToSingle(f.GetValue(asset))))
+                .ToList();
+            Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
+
+            var fautes = Fautes(tableau, champs);
+            Assert.That(fautes, Is.Empty, "le tableau du temps de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        [Test]
+        public void UneSectionSeTrouvePArSonTitre()
+        {
+            string texte = "## Le héros\nh\n\n## Le jugement du temps\nj\n\n## Après\na\n";
+            Assert.That(Section(texte, TITRE_DU_TEMPS), Does.Contain("j"));
+            Assert.That(Section(texte, TITRE_DU_TEMPS), Does.Not.Contain("h\n"));
+            Assert.That(Section(texte), Does.Not.Contain("jugement"));
+            Assert.That(Section("## Le héros\nh\n", TITRE_DU_TEMPS), Is.Null);
         }
 
         const string EN_TETE_DU_TABLEAU = "| réglage | champ | valeur |\n|---|---|---|\n";
@@ -157,10 +196,14 @@ namespace Larsen.Tests
 
         // Le texte de la section « Le héros », titre compris, jusqu'au titre `## ` suivant ou à la fin ; null si le
         // titre manque. `###` n'ouvre pas une autre section : c'est un sous-titre.
-        public static string Section(string texte)
+        public static string Section(string texte) => Section(texte, TITRE_DE_LA_SECTION);
+
+        // Le texte de la section de titre `titre` (« ## … »), titre compris, jusqu'au titre `## ` suivant ou à la fin ;
+        // null si le titre manque.
+        public static string Section(string texte, string titre)
         {
             var lignes = texte.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
-            int debut = lignes.FindIndex(l => l.TrimEnd() == TITRE_DE_LA_SECTION);
+            int debut = lignes.FindIndex(l => l.TrimEnd() == titre);
             if (debut < 0) return null;
             int fin = lignes.FindIndex(debut + 1, l => l.StartsWith("## "));
             if (fin < 0) fin = lignes.Count;

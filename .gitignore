@@ -23,6 +23,10 @@ unity/*.sln
 # Les règles du jeu en C# sans Unity : ce que `dotnet` fabrique.
 coeur/**/bin/
 coeur/**/obj/
+# Le cœur est aussi un paquet Unity : dotnet y écrit dans bin~ et obj~, que
+# Unity ignore (Directory.Build.props).
+coeur/**/bin~/
+coeur/**/obj~/
 
 # Packs achetés : chaque pack importé se range sous Assets/Vendor/, hors de
 # git comme dans Forge, et la chaîne relie ce dossier dans chaque chantier du

@@ -506,8 +506,9 @@ mise en attente.
 
 **Le temps.** Un pas de temps plus long qu'une phase ne la fait pas durer : ce
 qui dépasse passe à la suivante. Les durées du héros sont en secondes de jeu.
-Le jeu ne lit encore aucune musique : le jugement du temps lira l'horloge
-audio, dans son propre lot.
+Les durées du héros ne lisent jamais la musique : le jugement d'un geste lit
+l'horloge audio (« Le jugement du temps »), et il ne change ni les phases, ni
+les distances, ni le moment où une action part.
 
 **Un coup porté**
 
@@ -534,6 +535,7 @@ un test garde ce tableau égal à l'asset.
 | durée de la récupération | `dureeDeLaRecuperation` | 0,22 s |
 | portée du coup | `porteeDuCoup` | 1,8 m |
 | demi-angle du coup | `demiAngleDuCoup` | 60 ° |
+| dégâts du coup | `degatsDuCoup` | 10 points |
 | durée du dash | `dureeDuDash` | 0,18 s |
 | distance du dash | `distanceDuDash` | 4,5 m |
 | durée de l'arrêt sur image | `dureeDeLArretSurImage` | 0,07 s |
@@ -544,7 +546,197 @@ un test garde ce tableau égal à l'asset.
 | durée de l'éclat | `dureeDeLEclat` | 0,12 s |
 | durée de l'éclair du mannequin | `dureeDeLEclairDuMannequin` | 0,15 s |
 
+## Le jugement du temps
+
+**Un geste est sur le temps** si son écart au temps le plus proche, corrigé du
+décalage calibré, tient dans la fenêtre, bornes comprises. Le décalage
+(positif quand les gestes arrivent en retard, par la latence du matériel) se
+retire de l'instant du geste ; le temps le plus proche de cet instant corrigé
+est son temps, et l'écart corrigé est l'instant corrigé moins ce temps. Il est
+sur le temps quand |écart corrigé| ≤ demi-fenêtre. Les instants étant des
+flottants, la borne se compare à un millionième de milliseconde près, très loin
+sous un échantillon (0,02 ms à 48 kHz) : un geste pile sur la borne est sur le
+temps, l'échantillon d'après ne l'est plus. Le code vit dans le cœur
+(`coeur/Larsen.Coeur/JugementDuTemps.cs`).
+
+**Quand un geste est jugé.** À l'image où le bouton est pressé, sur les
+échantillons que l'horloge audio dit joués à cette image, avec la fenêtre et le
+décalage du joueur. Seule une pression acceptée est jugée. Le geste se lit donc
+jusqu'à une image plus un tampon de mixage (5,3 ms) après la pression réelle,
+toujours dans le même sens : le calibrage en absorbe la moyenne, pas la
+variation d'une image à l'autre. C'est tenable avec ±90 ms, et à reprendre si la
+fenêtre se resserre vers ±40 ms. Avant le premier échantillon du morceau (son
+délai de départ), aucun geste n'est jugé. L'attaque garde le
+jugement de sa pression jusqu'à son coup : pressée sur le temps, elle porte son
+bonus même si le coup tombe à côté, et pressée à côté, elle n'en porte pas,
+même si le coup tombe sur un temps.
+
+**Ce que le temps rapporte.**
+
+- Une attaque sur le temps porte les dégâts du coup × (1 + `bonusDeDegats`) :
+  15 points au lieu de 10. Le bonus est fixe, donc plafonné ; un bonus négatif
+  est refusé.
+- Hors du temps, un geste part quand même, avec son effet entier : les dégâts
+  du coup exactement, la même attaque au même pas, le même dash sur toute sa
+  distance. Aucun malus, aucune action annulée, retardée ni abrégée.
+- Le dash est jugé et signalé (l'anneau, le son), mais il ne gagne encore rien :
+  l'esquive parfaite attend les ennemis.
+- Sans morceau qui joue (aucune sortie audio), aucun geste n'est jugé, donc
+  aucun n'est sur le temps, et chacun garde son effet normal.
+
+**L'horloge du morceau dans Unity.** Le cœur est un paquet Unity local
+(`com.larsen.coeur`, lu par `unity/Packages/manifest.json`) : Unity compile ses
+sources telles quelles, sans moteur (`noEngineReferences`), avec les
+annotations de nullabilité (`csc.rsp`, qui n'admet aucune ligne de
+commentaire). dotnet y écrit dans `bin~` et `obj~`, que Unity ignore.
+
+- Le morceau joué est un morceau de synthèse au tempo parfait, fabriqué par le
+  cœur (`MorceauDeSynthese`) à la fréquence de la sortie audio. Sa boucle fait
+  un nombre entier de temps. La grosse caisse frappe chaque temps, la caisse
+  claire un temps sur deux, le charleston chaque contretemps. Une recette dont
+  le temps ne fait pas un nombre entier d'échantillons est refusée.
+- Il est programmé sur l'horloge audio (`AudioSource.PlayScheduled`) à
+  `delaiDuDepart` après sa fabrication. Les échantillons joués se comptent
+  depuis cet instant, sur `AudioSettings.dspTime` seul : arrondi((dsp − départ)
+  × fréquence), jamais négatif. Rien dans `unity/Assets/Larsen/Musique/` ne lit
+  `Time` ni l'horloge du système, et un test le vérifie.
+- **L'horloge suit la musique entendue, même après une interruption.** À
+  chaque image, la position que la source joue dans sa boucle
+  (`AudioSource.timeSamples`) se compare à celle que l'horloge annonce. Leur
+  écart est ramené dans une demi-boucle de part et d'autre : la boucle fait un
+  nombre entier de temps, et un décalage d'une boucle entière ne change aucun
+  temps. Au-delà de `ecartDeRecalage`, le départ se déplace de cet écart.
+  - Une pause du jeu (le build se met en pause quand il perd le focus) peut
+    arrêter la source pendant que l'horloge audio continue : au retour,
+    l'horloge reprend sur la musique, et l'anneau comme le jugement restent
+    calés sur elle.
+  - En jeu normal, l'écart mesuré sur un build sans fenêtre, sur 427 094 images
+    en 20 s à 48 kHz, vaut 0. Une fois sur 4 500 environ, il vaut un ou deux
+    tampons (256 ou 512 échantillons, soit 5,3 ou 10,7 ms). Le seuil de 30 ms ne
+    se déclenche donc jamais sans interruption.
+  - Ce qu'une vraie perte de focus fait à `dspTime` n'a pas été mesuré, car il
+    faut prendre l'écran du propriétaire. Le recalage tient dans les deux cas :
+    si l'horloge audio s'arrête aussi, l'écart reste nul et rien ne bouge.
+- Le tampon de mixage demandé fait 256 échantillons
+  (`ProjectSettings/AudioManager.asset`) : l'horloge audio avance par pas de
+  5,3 ms au plus à 48 kHz.
+- **La précision est prouvée.** Une horloge audio simulée avance par tampons
+  entiers (256, 512 et 1 024 échantillons, à 48 000 et 44 100 Hz), bat un
+  dix-millième plus vite que l'horloge du système, et se lit à des images de 7
+  à 33 ms. Sur cinq minutes, l'instant que l'horloge du morceau annonce reste à
+  moins de 10 ms de dsp − départ (l'écart mesuré : 3·10⁻⁶ ms), et les 600
+  temps sont atteints. Une passerelle qui compte à 44 100 Hz pour une sortie à
+  48 000, ou qui additionne les durées des images, sort des 10 ms.
+
+**Le calibrage.** Le joueur tape `tapesDuCalibrage` fois sur les temps qu'il
+entend ; le décalage mesuré est la médiane des écarts de ses tapes au temps le
+plus proche, lus sans décalage. Une tape ratée ne le déplace donc pas. Moins de
+tapes que demandé ne mesurent rien. Le décalage est ensuite borné à
+±`decalageMax`. Le calibrage est refusé quand ses tapes sont trop dispersées,
+c'est-à-dire quand l'écart médian de leurs écarts à leur médiane dépasse
+`dispersionMaxDuCalibrage`. C'est le cas de tapes au hasard, ou d'un retard
+proche d'un demi-temps, dont les écarts se replient d'un temps sur l'autre. Le
+décalage reste alors tel quel, et l'écran dit de recommencer.
+
+**Le signal.** Un anneau au sol suit le héros et bat sur chaque temps : sa
+taille grandit de `amplitudeDuBattement` sur le temps, puis revient au repos au
+bout de `dureeDuBattement` d'un temps, selon la phase lue sur l'horloge audio.
+Il bat sur les temps de la musique, sans le décalage calibré, et ne bat pas
+avant le premier échantillon du morceau.
+Un geste sur le temps le fait éclater : il grandit encore de `tailleDeLEclat`
+et blanchit, pendant `dureeDeLEclat` secondes d'horloge audio. Un son de
+réussite joue en même temps (une note et son partiel). Le signal existe sans
+le son : l'anneau suffit. Sa matière (`Rendu/Anneau.mat`, URP Unlit) est d'un
+bleu glacier, jamais la couleur du danger. Un geste hors du temps ne fait ni
+éclat, ni son.
+
+**L'écran du temps.** Il s'ouvre et se ferme par Start à la manette et par Échap
+au clavier. Ouvert, il coupe les entrées du héros, sans arrêter ni la musique ni
+l'anneau. On y change de ligne par la croix ou les flèches.
+
+- Sur la ligne de la fenêtre, gauche et droite la changent d'un cran, dans ses
+  bornes.
+- Sur la ligne du calibrage, une première validation (bouton sud, espace) le
+  lance, et chaque suivante est une tape. À la dernière, le décalage mesuré
+  s'applique.
+- Un calibrage interrompu (écran fermé, ligne changée) ne change rien.
+- Les choix s'enregistrent dans `temps.json`, sous le dossier de données du
+  joueur (`Application.persistentDataPath`). Un fichier abîmé rend les valeurs
+  de départ ; une valeur hors des bornes y est ramenée.
+- Le fond de l'écran est `couleurDuFondDeLEcran`, un bleu nuit presque noir à
+  85 % d'opacité.
+
+### Les réglages du temps
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Musique/ReglagesDuTemps.asset`,
+et un test garde ce tableau égal à l'asset. Leurs valeurs de départ sont à
+revoir manette en main.
+
+| réglage | champ | valeur |
+|---|---|---|
+| tempo du morceau | `tempo` | 120 battements par minute |
+| longueur de la boucle | `tempsDeLaBoucle` | 8 temps |
+| graine du bruit | `graineDuBruit` | 7919 |
+| délai du départ | `delaiDuDepart` | 0,2 s |
+| écart de recalage sur la musique | `ecartDeRecalage` | 0,03 s |
+| durée de la grosse caisse | `dureeDeLaGrosseCaisse` | 0,22 s |
+| fréquence de départ de la grosse caisse | `frequenceDeDepartDeLaGrosseCaisse` | 160 Hz |
+| fréquence d'arrivée de la grosse caisse | `frequenceDArriveeDeLaGrosseCaisse` | 48 Hz |
+| volume de la grosse caisse | `volumeDeLaGrosseCaisse` | 0,55 |
+| durée de la caisse claire | `dureeDeLaCaisseClaire` | 0,16 s |
+| volume de la caisse claire | `volumeDeLaCaisseClaire` | 0,25 |
+| durée du charleston | `dureeDuCharleston` | 0,04 s |
+| volume du charleston | `volumeDuCharleston` | 0,12 |
+| demi-fenêtre de départ | `demiFenetreDeDepart` | 90 ms |
+| demi-fenêtre la plus étroite | `demiFenetreMin` | 40 ms |
+| demi-fenêtre la plus large | `demiFenetreMax` | 150 ms |
+| cran de la fenêtre | `pasDeLaFenetre` | 5 ms |
+| décalage de départ | `decalageDeDepart` | 0 ms |
+| décalage le plus grand | `decalageMax` | 250 ms, en avance comme en retard |
+| bonus de dégâts sur le temps | `bonusDeDegats` | 0,5 (+50 %) |
+| tapes du calibrage | `tapesDuCalibrage` | 8 |
+| dispersion la plus grande du calibrage | `dispersionMaxDuCalibrage` | 40 ms |
+| note de réussite | `frequenceDeLaReussite` | 1320 Hz |
+| partiel de réussite | `rapportDuPartiel` | 1,5 × la note |
+| durée de la réussite | `dureeDeLaReussite` | 0,15 s |
+| volume de la réussite | `volumeDeLaReussite` | 0,5 |
+| rayon de l'anneau | `rayonDeLAnneau` | 0,9 m |
+| épaisseur de l'anneau | `epaisseurDeLAnneau` | 0,08 m |
+| segments de l'anneau | `segmentsDeLAnneau` | 64 |
+| hauteur de l'anneau | `hauteurDeLAnneau` | 0,02 m au-dessus des pieds |
+| amplitude du battement | `amplitudeDuBattement` | 0,12 du rayon |
+| durée du battement | `dureeDuBattement` | 0,35 d'un temps |
+| taille de l'éclat | `tailleDeLEclat` | 0,6 du rayon |
+| durée de l'éclat | `dureeDeLEclat` | 0,18 s d'horloge audio |
+| taille du texte de l'écran | `tailleDuTexteDeLEcran` | 40 |
+
+### Ses preuves
+
+```
+dotnet test coeur/Larsen.Coeur.sln --filter JugementDuTemps
+dotnet test coeur/Larsen.Coeur.sln --filter Calibrage
+dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
+```
+
+- `JugementDuTemps` : 201 gestes placés à l'échantillon près, de −200 à +200 ms
+  tous les 2 ms autour d'un temps (120 battements par minute, 48 kHz), sont
+  classés comme la fenêtre le veut, pour des demi-fenêtres de 40, 90 et 150
+  ms. Les bornes sont sur le temps, et l'échantillon d'après ne l'est plus. Un
+  décalage de +30 ms ou de −45 ms déplace la fenêtre d'autant. Une épreuve
+  sans geste échoue, et un juge fautif (qui oublie le décalage, ou rapporte le
+  geste à un autre temps) est vu mal classé.
+- Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
+  - `HorlogeDuMorceauTests` prouve les cinq minutes à 10 ms ;
+  - `GesteSurLeTempsTests` prouve qu'une attaque hors du temps part à la
+    pression, touche au même pas qu'une attaque sans morceau, et donne
+    exactement les dégâts du coup, et qu'un dash hors du temps parcourt toute
+    sa distance ;
+  - `AnneauDuTempsTests` et `EcranDuTempsTests` couvrent le signal et l'écran.
+- La capture `-larsenScenario geste-sur-le-temps` photographie l'anneau éclaté
+  sous le héros qui frappe pile sur un temps, puis l'écran du temps, calibrage
+  en cours.
+
 ## Les sections à venir
 
-Chacune est écrite par le lot qui pose la règle : le jugement du temps, les
-ennemis, la défense, le combo et les couches, les salles, le butin.
+Chacune est écrite par le lot qui pose la règle : les ennemis, la défense, le
+combo et les couches, les salles, le butin.

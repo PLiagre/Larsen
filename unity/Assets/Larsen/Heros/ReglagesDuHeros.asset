@@ -18,6 +18,7 @@ MonoBehaviour:
   dureeDeLaRecuperation: 0.22
   porteeDuCoup: 1.8
   demiAngleDuCoup: 60
+  degatsDuCoup: 10
   dureeDuDash: 0.18
   distanceDuDash: 4.5
   dureeDeLArretSurImage: 0.07

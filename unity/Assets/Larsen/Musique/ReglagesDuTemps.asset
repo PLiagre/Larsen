@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9cd1fae3bf7d49078805d6e22a46ef7f, type: 3}
+  m_Name: ReglagesDuTemps
+  m_EditorClassIdentifier:
+  tempo: 120
+  tempsDeLaBoucle: 8
+  graineDuBruit: 7919
+  delaiDuDepart: 0.2
+  ecartDeRecalage: 0.03
+  dureeDeLaGrosseCaisse: 0.22
+  frequenceDeDepartDeLaGrosseCaisse: 160
+  frequenceDArriveeDeLaGrosseCaisse: 48
+  volumeDeLaGrosseCaisse: 0.55
+  dureeDeLaCaisseClaire: 0.16
+  volumeDeLaCaisseClaire: 0.25
+  dureeDuCharleston: 0.04
+  volumeDuCharleston: 0.12
+  demiFenetreDeDepart: 90
+  demiFenetreMin: 40
+  demiFenetreMax: 150
+  pasDeLaFenetre: 5
+  decalageDeDepart: 0
+  decalageMax: 250
+  bonusDeDegats: 0.5
+  tapesDuCalibrage: 8
+  dispersionMaxDuCalibrage: 40
+  frequenceDeLaReussite: 1320
+  rapportDuPartiel: 1.5
+  dureeDeLaReussite: 0.15
+  volumeDeLaReussite: 0.5
+  rayonDeLAnneau: 0.9
+  epaisseurDeLAnneau: 0.08
+  segmentsDeLAnneau: 64
+  hauteurDeLAnneau: 0.02
+  amplitudeDuBattement: 0.12
+  dureeDuBattement: 0.35
+  tailleDeLEclat: 0.6
+  dureeDeLEclat: 0.18
+  tailleDuTexteDeLEcran: 40
+  couleurDuFondDeLEcran: {r: 0.02, g: 0.03, b: 0.06, a: 0.85}
