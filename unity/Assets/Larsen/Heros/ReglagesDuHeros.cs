@@ -79,5 +79,25 @@ namespace Larsen
         public float ecartDuMotVie;
         [Tooltip("couleur du mot « Vie » : froide, jamais rouge, le rouge est celui du danger")]
         public Color couleurDuMotVie;
+
+        [Header("Le panneau des commandes")]
+        [Tooltip("pixels de référence de la toile : la distance du panneau au coin bas gauche de l'écran, sur les deux côtés")]
+        public float margeDuPanneau;
+        [Tooltip("pixels : la largeur du panneau ; assez étroit pour que le disque du danger autour du héros, vu par la caméra, reste hors de lui")]
+        public float largeurDuPanneau;
+        [Tooltip("pixels : l'espace entre le bord du panneau et son texte, sur les quatre côtés")]
+        public float rembourrageDuPanneau;
+        [Tooltip("points : la taille du texte du panneau")]
+        public int tailleDuTexteDuPanneau;
+        [Tooltip("pixels : la hauteur d'une rangée de texte")]
+        public float hauteurDUneRangeeDuPanneau;
+        [Tooltip("pixels : l'espace entre deux lignes du panneau")]
+        public float espaceEntreLesLignesDuPanneau;
+        [Tooltip("rangées de texte qu'une phrase du panneau se réserve")]
+        public int rangeesDUnePhrase;
+        [Tooltip("couleur du fond du panneau : opaque, froide et sombre, jamais rouge, le rouge est celui du danger")]
+        public Color couleurDuFondDuPanneau;
+        [Tooltip("couleur du texte du panneau : froide, jamais rouge")]
+        public Color couleurDuTexteDuPanneau;
     }
 }

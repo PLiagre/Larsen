@@ -41,3 +41,12 @@ MonoBehaviour:
   largeurDuMotVie: 48
   ecartDuMotVie: 12
   couleurDuMotVie: {r: 0.78, g: 0.9, b: 1, a: 1}
+  margeDuPanneau: 16
+  largeurDuPanneau: 380
+  rembourrageDuPanneau: 10
+  tailleDuTexteDuPanneau: 14
+  hauteurDUneRangeeDuPanneau: 18
+  espaceEntreLesLignesDuPanneau: 6
+  rangeesDUnePhrase: 2
+  couleurDuFondDuPanneau: {r: 0.09, g: 0.12, b: 0.18, a: 1}
+  couleurDuTexteDuPanneau: {r: 0.82, g: 0.9, b: 1, a: 1}

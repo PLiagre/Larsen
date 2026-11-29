@@ -28,6 +28,11 @@ namespace Larsen
 
         // La ligne telle que le joueur la lit : le verbe, la manette et le clavier côte à côte, puis ce que le temps donne.
         public string Texte => verbe + " : " + manette + " | " + clavier + (string.IsNullOrEmpty(effetDuTemps) ? "" : " — " + effetDuTemps);
+
+        // La même ligne sur autant de rangées qu'elle en demande : la première dit l'action, la seconde ce que le temps lui
+        // donne. Un panneau qui réserve ces rangées sait la hauteur de la ligne sans mesurer le texte.
+        public string Rangees => verbe + " : " + manette + " | " + clavier + (string.IsNullOrEmpty(effetDuTemps) ? "" : "\n" + effetDuTemps);
+        public int NombreDeRangees => 1 + (string.IsNullOrEmpty(effetDuTemps) ? 0 : 1);
     }
 
     // Les légendes de l'arène, dérivées des liaisons réelles : jamais une ligne écrite à la main.

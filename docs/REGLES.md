@@ -591,6 +591,13 @@ un test garde ce tableau égal à l'asset.
 | taille du mot « Vie » | `tailleDuMotVie` | 22 points |
 | largeur réservée au mot « Vie » | `largeurDuMotVie` | 48 pixels de la toile |
 | écart entre le mot « Vie » et la première marque | `ecartDuMotVie` | 12 pixels |
+| marge du panneau des commandes | `margeDuPanneau` | 16 pixels du coin bas gauche |
+| largeur du panneau des commandes | `largeurDuPanneau` | 380 pixels |
+| rembourrage du panneau | `rembourrageDuPanneau` | 10 pixels |
+| taille du texte du panneau | `tailleDuTexteDuPanneau` | 14 points |
+| hauteur d'une rangée du panneau | `hauteurDUneRangeeDuPanneau` | 18 pixels |
+| espace entre deux lignes du panneau | `espaceEntreLesLignesDuPanneau` | 6 pixels |
+| rangées d'une phrase du panneau | `rangeesDUnePhrase` | 2 rangées |
 
 ## Le jugement du temps
 

@@ -15,7 +15,8 @@ namespace Larsen.Tests
 {
     // La couleur du danger ne sert qu'aux attaques ennemies : rien d'autre à l'écran ne tombe dans sa famille de
     // teintes. Le parcours lit toutes les couleurs que l'écran peut montrer (matières, réglages, première scène,
-    // jauge de vie et compteur du combo fabriqués), hors la matière du danger elle-même, et une palette qui en contient une est une faute.
+    // jauge de vie, compteur du combo et panneau des commandes fabriqués, mots compris), hors la matière du danger
+    // elle-même, et une palette qui en contient une est une faute.
     // L'auto-test prouve que le contrôle sait échouer : une palette rouge est refusée, une palette froide passe.
     public class CouleurDuDangerTests
     {
@@ -231,6 +232,52 @@ namespace Larsen.Tests
             return lues;
         }
 
+        // Le panneau des commandes fabriqué pour un héros d'essai et son morceau : son fond et chaque texte, tels que le
+        // joueur les voit.
+        static IEnumerable<(string ou, Color couleur)> CouleursDuPanneau()
+        {
+            var lues = new List<(string ou, Color couleur)>();
+            var reglages = HerosTests.ReglageLivre();
+            var temps = HorlogeDuMorceauTests.ReglagesLivres();
+            var objet = new GameObject("Héros d'essai");
+            var controle = objet.AddComponent<ControleDuHeros>();
+            controle.reglages = reglages;
+            controle.Placer(new Vector3(300, 1, -300));
+            var morceau = new GameObject("Morceau d'essai", typeof(AudioSource));
+            var horloge = morceau.AddComponent<HorlogeDuMorceau>();
+            horloge.reglages = temps;
+            controle.horloge = horloge;
+            var panneau = new GameObject("Panneau d'essai").AddComponent<PanneauDesCommandes>();
+            panneau.heros = controle;
+            try
+            {
+                panneau.Fabriquer();
+                Assert.That(panneau.Fond, Is.Not.Null, "le panneau n'a pas de fond : sa couleur ne serait pas lue");
+                Assert.That(panneau.Textes, Is.Not.Empty, "le panneau n'a aucun texte : sa couleur ne serait pas lue");
+                foreach (var graphique in panneau.Toile.GetComponentsInChildren<Graphic>(true)) lues.Add(("panneau des commandes fabriqué, " + graphique.name, graphique.color));
+            }
+            finally
+            {
+                Object.DestroyImmediate(panneau.gameObject);
+                Object.DestroyImmediate(morceau);
+                Object.DestroyImmediate(objet);
+                Object.DestroyImmediate(reglages);
+                Object.DestroyImmediate(temps);
+            }
+            return lues;
+        }
+
+        // Les panneaux posés dans la scène : on lit les couleurs que leur donnent les réglages du héros qu'ils suivent.
+        static IEnumerable<(string ou, Color couleur)> CouleursDesPanneauxDeLaScene(Scene scene)
+        {
+            foreach (var panneau in Dans<PanneauDesCommandes>(scene))
+            {
+                if (panneau.heros == null || panneau.heros.reglages == null) continue;
+                yield return ("scène " + scene.name + " : " + panneau.name + " couleur du fond", panneau.heros.reglages.couleurDuFondDuPanneau);
+                yield return ("scène " + scene.name + " : " + panneau.name + " couleur du texte", panneau.heros.reglages.couleurDuTexteDuPanneau);
+            }
+        }
+
         // Le compteur posé dans la scène, s'il y en a un : on lit la couleur qu'il donnerait à son nombre, celle des
         // réglages des couches de son combo.
         static IEnumerable<(string ou, Color couleur)> CouleursDesCompteursDeLaScene(Scene scene)
@@ -278,10 +325,12 @@ namespace Larsen.Tests
                 lues.AddRange(CouleursDeLAmbiance(scene));
                 lues.AddRange(CouleursDesJaugesDeLaScene(scene));
                 lues.AddRange(CouleursDesCompteursDeLaScene(scene));
+                lues.AddRange(CouleursDesPanneauxDeLaScene(scene));
             });
 
             lues.AddRange(CouleursDeLaJauge());
             lues.AddRange(CouleursDuCompteur());
+            lues.AddRange(CouleursDuPanneau());
             return lues;
         }
 
