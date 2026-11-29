@@ -4,7 +4,7 @@ namespace Larsen
 {
     // Les chiffres du héros : ses durées, ses distances et la force du retour de ses coups. Aucun n'a de valeur
     // dans le code : ils vivent dans `ReglagesDuHeros.asset`, et un champ à 0 veut dire « non réglé ».
-    // Les durées sont en secondes de jeu, les distances en mètres, les angles en degrés, les dégâts en points.
+    // Les durées sont en secondes de jeu, les distances en mètres, les angles en degrés, les dégâts et la vie en points.
     [CreateAssetMenu(menuName = "Larsen/Réglages du héros", fileName = "ReglagesDuHeros")]
     public sealed class ReglagesDuHeros : ScriptableObject
     {
@@ -32,6 +32,18 @@ namespace Larsen
         [Tooltip("m parcourus en un dash")]
         public float distanceDuDash;
 
+        [Header("Parade")]
+        [Tooltip("s : le héros reste planté et bloque")]
+        public float dureeDeLaParade;
+        [Tooltip("s : après la parade, le héros marche sans bloquer ; ni attaque ni nouvelle parade avant la fin, le dash seul l'abrège")]
+        public float dureeDeLaRecuperationDeLaParade;
+
+        [Header("Vie")]
+        [Tooltip("points de vie au départ ; à zéro, le héros tombe")]
+        public int pointsDeVie;
+        [Tooltip("s : le héros touché s'éclaire en blanc")]
+        public float dureeDeLEclairDuHeros;
+
         [Header("Retour d'un coup porté")]
         [Tooltip("s : l'image s'arrête")]
         public float dureeDeLArretSurImage;
@@ -47,5 +59,17 @@ namespace Larsen
         public float dureeDeLEclat;
         [Tooltip("s : le mannequin touché s'éclaire")]
         public float dureeDeLEclairDuMannequin;
+
+        [Header("La jauge de vie")]
+        [Tooltip("pixels de référence de la toile : le côté d'une marque de vie")]
+        public float tailleDUneMarque;
+        [Tooltip("pixels : l'espace entre deux marques de vie")]
+        public float ecartEntreLesMarques;
+        [Tooltip("pixels : la distance de la jauge au coin haut gauche de l'écran")]
+        public float margeDeLaJauge;
+        [Tooltip("couleur d'une marque pour un point de vie restant : froide, jamais rouge, le rouge est celui du danger")]
+        public Color couleurDUnPointDeVie;
+        [Tooltip("couleur d'une marque pour un point de vie perdu : froide et sombre, jamais rouge")]
+        public Color couleurDUnPointPerdu;
     }
 }

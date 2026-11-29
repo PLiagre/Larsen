@@ -465,10 +465,11 @@ ensemble.
 **Les entrées**
 
 - Manette : le stick gauche pour marcher, le bouton ouest pour attaquer, le
-  bouton sud pour dasher.
+  bouton sud pour dasher, la gâchette haute gauche pour parer.
 - Clavier et souris : ZQSD ou WASD et les flèches pour marcher (les touches se
   lisent à leur place sur le clavier, pas à leur lettre), le clic gauche pour
-  attaquer (il vise le point du sol sous le curseur), l'espace pour dasher.
+  attaquer (il vise le point du sol sous le curseur), l'espace pour dasher, le
+  clic droit pour parer.
 - Le stick se lit par rapport à la caméra : pousser vers le haut fait monter le
   héros à l'écran.
 
@@ -488,7 +489,8 @@ mise en attente.
 - Elle ne touche que pendant le coup, chaque cible une fois par attaque. La
   zone touchée est une part de disque devant le héros (portée, demi-angle) : le
   corps de la cible compte, et une cible collée au héros est toujours touchée.
-- Elle est refusée pendant l'élan et le coup.
+- Elle est refusée pendant l'élan et le coup, pendant la parade et pendant la
+  récupération de la parade.
 - Un mouvement du stick pendant la récupération rend la main aussitôt.
 - Sa direction : la visée de la souris, sinon le stick, sinon le regard du
   héros.
@@ -498,11 +500,39 @@ mise en attente.
 - Il part de tout état sauf d'un dash : il est refusé pendant un dash. Il n'y a
   pas de recharge.
 - Il coupe l'attaque à toutes ses phases, et l'attaque coupée ne touche plus
-  personne.
+  personne. Il coupe aussi la parade et sa récupération.
 - Sa direction se fige à la pression : le stick, sinon le regard.
 - Il parcourt sa distance en sa durée.
 - Pendant le dash seulement, le héros traverse les corps des cibles (le
-  mannequin), jamais les bords de l'arène.
+  mannequin, l'ennemi), jamais les bords de l'arène.
+
+**La parade**
+
+- Elle part quand le héros est libre, ou pendant l'attaque, qu'elle coupe à
+  toutes ses phases : l'attaque coupée ne touche plus personne.
+- Elle est refusée pendant un dash, pendant la parade et pendant sa
+  récupération.
+- Le héros reste planté et bloque pendant la durée de la parade. Vient ensuite
+  la récupération de la parade : le héros y marche mais ne bloque plus, et
+  l'attaque comme une nouvelle parade attendent sa fin. Un mouvement ne l'abrège
+  pas ; seul le dash la coupe. La parade ne se répète donc pas sans pause.
+- La parade et le dash retiennent le temps du morceau de leur dernière pression
+  quand elle était sur le temps (« Le jugement du temps ») : c'est lui que le coup
+  de l'ennemi compare au sien (« La défense »).
+
+**La vie**
+
+- Le héros commence avec ses points de vie. Un coup reçu en retire ses dégâts,
+  sans descendre sous zéro ; le héros touché s'éclaire en blanc le temps de son
+  éclair, et la caméra tremble comme pour un coup porté.
+- À zéro point de vie, le héros tombe : il l'annonce une seule fois, et ne
+  reçoit plus de coup.
+- La jauge de vie, en haut à gauche de l'écran, porte une marque carrée par
+  point de vie de départ. Une marque est d'un bleu glacier
+  (`couleurDUnPointDeVie`) tant que son point reste, et d'un bleu sombre à demi
+  transparent (`couleurDUnPointPerdu`) une fois perdu. Ses deux couleurs sont
+  froides, jamais celle du danger. Sa toile est fabriquée au démarrage, jamais
+  posée dans la scène. `JaugeDeVieTests` le prouve.
 
 **Le temps.** Un pas de temps plus long qu'une phase ne la fait pas durer : ce
 qui dépasse passe à la suivante. Les durées du héros sont en secondes de jeu.
@@ -538,6 +568,10 @@ un test garde ce tableau égal à l'asset.
 | dégâts du coup | `degatsDuCoup` | 10 points |
 | durée du dash | `dureeDuDash` | 0,18 s |
 | distance du dash | `distanceDuDash` | 4,5 m |
+| durée de la parade | `dureeDeLaParade` | 0,4 s |
+| durée de la récupération de la parade | `dureeDeLaRecuperationDeLaParade` | 0,25 s |
+| points de vie | `pointsDeVie` | 5 points |
+| durée de l'éclair du héros | `dureeDeLEclairDuHeros` | 0,15 s |
 | durée de l'arrêt sur image | `dureeDeLArretSurImage` | 0,07 s |
 | amplitude du tremblement | `amplitudeDuTremblement` | 0,15 m |
 | durée du tremblement | `dureeDuTremblement` | 0,18 s |
@@ -545,6 +579,9 @@ un test garde ce tableau égal à l'asset.
 | taille de l'éclat | `tailleDeLEclat` | 0,6 m |
 | durée de l'éclat | `dureeDeLEclat` | 0,12 s |
 | durée de l'éclair du mannequin | `dureeDeLEclairDuMannequin` | 0,15 s |
+| côté d'une marque de vie | `tailleDUneMarque` | 28 pixels de la toile |
+| écart entre deux marques | `ecartEntreLesMarques` | 10 pixels |
+| marge de la jauge | `margeDeLaJauge` | 24 pixels du coin haut gauche |
 
 ## Le jugement du temps
 
@@ -579,8 +616,11 @@ même si le coup tombe sur un temps.
 - Hors du temps, un geste part quand même, avec son effet entier : les dégâts
   du coup exactement, la même attaque au même pas, le même dash sur toute sa
   distance. Aucun malus, aucune action annulée, retardée ni abrégée.
-- Le dash est jugé et signalé (l'anneau, le son), mais il ne gagne encore rien :
-  l'esquive parfaite attend les ennemis.
+- Le dash et la parade sont jugés et signalés (l'anneau, le son), comme
+  l'attaque. Chacun retient le temps du morceau de sa dernière pression quand
+  elle était sur le temps, et -1 sinon. Hors du temps, ils partent quand même,
+  avec leur effet entier : toute la distance du dash, toute la durée de la
+  parade.
 - Sans morceau qui joue (aucune sortie audio), aucun geste n'est jugé, donc
   aucun n'est sur le temps, et chacun garde son effet normal.
 
@@ -729,14 +769,207 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   - `HorlogeDuMorceauTests` prouve les cinq minutes à 10 ms ;
   - `GesteSurLeTempsTests` prouve qu'une attaque hors du temps part à la
     pression, touche au même pas qu'une attaque sans morceau, et donne
-    exactement les dégâts du coup, et qu'un dash hors du temps parcourt toute
-    sa distance ;
+    exactement les dégâts du coup, qu'un dash hors du temps parcourt toute
+    sa distance, et qu'une parade hors du temps bloque toute sa durée ; une
+    parade ou un dash sur le temps retient son temps, hors du temps -1 ;
+  - `HerosTests` couvre les phases de la parade, et `VieDuHerosTests` les
+    points de vie, le coup reçu et la chute ;
   - `AnneauDuTempsTests` et `EcranDuTempsTests` couvrent le signal et l'écran.
 - La capture `-larsenScenario geste-sur-le-temps` photographie l'anneau éclaté
   sous le héros qui frappe pile sur un temps, puis l'écran du temps, calibrage
   en cours.
 
+## Les ennemis
+
+Un seul type d'ennemi pour l'instant : l'ennemi de contact. Son code vit dans
+`unity/Assets/Larsen/Ennemis/`.
+
+**Le temps de ses coups se lit sur l'horloge audio**, comme le jugement d'un
+geste : chaque attaque s'annonce un nombre entier de temps à l'avance et frappe
+sur un temps de la carte. Seule sa marche compte en secondes de jeu.
+
+**Ce qu'il fait, état par état**
+
+- **Approche.** Il marche droit sur le héros, à sa vitesse, jusqu'à la portée de
+  déclenchement (de centre à centre), sans la dépasser.
+- **Annonce.** À portée, il décide son attaque. Elle commence au prochain temps
+  de l'horloge, ou au temps même si l'échantillon en cours tombe dessus, et
+  frappe `tempsDAnnonce` temps plus loin. Une carte à liste de temps qui finit
+  avant la frappe ne lance aucune attaque. L'ennemi reste planté pendant
+  l'annonce.
+- **La zone.** Un disque au sol, de rayon `rayonDeLaZone`, dont le centre est
+  posé `avanceeDeLaZone` devant l'ennemi, vers le héros, au moment de la
+  décision. Il ne bouge plus ensuite. La zone se voit à partir de l'instant du
+  temps du début, se remplit en ligne droite et est pleine sur le temps de la
+  frappe. Avant le début et après la résolution, elle ne se voit pas.
+  Elle se dessine au sol, à `hauteurDeLaZone`, en deux formes plates de
+  `segmentsDeLaZone` pans : un contour fixe, large de `epaisseurDuContour`, et un
+  disque dont le rayon vaut la part remplie fois le rayon de la zone. Elle ne
+  lit que ce que l'automate de l'ennemi a lu sur l'horloge audio : des images
+  qui passent sans que l'horloge bouge ne la changent pas. Sa matière,
+  `Rendu/Danger.mat` (non éclairée, transparente, un rouge orangé), porte la
+  couleur du danger. Le corps de l'ennemi, `Rendu/Ennemi.mat`, est d'un bleu
+  sombre : il n'est pas une attaque.
+- **La résolution.** Le coup se résout à l'instant de la frappe plus un retard :
+  la fin de la fenêtre où un geste du joueur, corrigé de son décalage calibré,
+  est encore sur le temps de la frappe. Ce retard n'est jamais négatif, donc le
+  coup ne se résout jamais avant son temps. Ce que le coup fait au héros est
+  écrit dans « La défense » plus bas.
+- **Récupération.** Après le coup, jusqu'au temps de la frappe plus
+  `tempsDeRecuperation`, puis il approche de nouveau.
+- **Étourdi.** Quand son coup lui est renvoyé : son attaque est perdue, et il
+  reste planté jusqu'au dernier temps atteint plus `tempsDEtourdissement`.
+- **Tombé.** Ses points de vie à zéro, il ne bouge ni ne frappe. Au dernier temps
+  atteint plus `tempsAvantLeRetour`, il revient, la vie pleine. Un coup reçu ne
+  coupe pas son annonce.
+
+**Sans morceau qui joue**, l'ennemi approche mais ne frappe pas : rien de ce qui
+se compte en temps ne s'écoule.
+
+**Dans l'arène.** Un ennemi part de (6 ; 6), à une dizaine de mètres du héros,
+et vient à lui dès le départ. Il se tourne vers le héros tant qu'il approche et
+au moment où il décide son attaque, puis garde ce regard pendant l'annonce. Sa
+zone est un objet à part, posé au sol. L'arène porte aussi le recommencement de
+la scène à la chute du héros, et la jauge de vie.
+
+### Les réglages de l'ennemi
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Ennemis/ReglagesDeLEnnemi.asset`,
+et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main.
+
+| réglage | champ | valeur |
+|---|---|---|
+| vitesse d'approche | `vitesseDApproche` | 3,5 m/s |
+| portée de déclenchement | `porteeDeDeclenchement` | 2,5 m |
+| durée de l'annonce | `tempsDAnnonce` | 2 temps |
+| rayon de la zone | `rayonDeLaZone` | 1,6 m |
+| avancée de la zone | `avanceeDeLaZone` | 1,2 m |
+| dégâts du coup | `degatsDuCoup` | 1 point de vie du héros |
+| récupération | `tempsDeRecuperation` | 2 temps |
+| points de vie | `pointsDeVie` | 60 points |
+| dégâts d'un coup renvoyé | `degatsDuRenvoi` | 20 points |
+| étourdissement | `tempsDEtourdissement` | 2 temps |
+| retour après la chute | `tempsAvantLeRetour` | 4 temps |
+| durée de l'éclair | `dureeDeLEclair` | 0,15 s |
+| hauteur de la zone | `hauteurDeLaZone` | 0,03 m au-dessus du sol |
+| épaisseur du contour | `epaisseurDuContour` | 0,06 m |
+| segments de la zone | `segmentsDeLaZone` | 48 |
+
+### Ses preuves
+
+`EnnemiTests`, dans les tests EditMode `Larsen.Tests`, joués par le passage du
+PC :
+
+- Le morceau joue sur une horloge audio simulée, qui avance par tampons de 256
+  ou 512 échantillons, à 48 000 ou 44 100 Hz, et se lit à des images de 7 à
+  33 ms. Le héros se tient à portée, et l'ennemi enchaîne 200 attaques.
+- Pour chacune, on vérifie trois choses. Elle commence sur un temps de la carte.
+  Elle frappe exactement `tempsDAnnonce` temps plus loin. Sa zone apparaît,
+  puis est pleine, au plus une image et un tampon après le temps du début, puis
+  après celui de la frappe, et jamais avant.
+- Le contrôle échoue sur un relevé vide. Il voit aussi deux ennemis fautifs :
+  celui qui montre sa zone à l'image de sa décision, et celui qui frappe un temps
+  trop tôt.
+- Un `tempsDAnnonce` changé dans le réglage change l'annonce. Sans morceau,
+  aucune frappe.
+
+`AreneTests` vérifie que l'arène porte un seul ennemi, relié au réglage livré, au
+morceau et au héros, et qu'il part loin du héros ; que sa zone le suit, porte
+`Danger.mat` et n'a aucun dessin au départ ; et que le recommencement et la
+jauge suivent le héros de la scène.
+
+La capture `-larsenScenario ennemi` (scénario « zone ») fige l'horloge audio à
+mi-annonce et photographie l'ennemi à portée, avec sa zone à moitié remplie et le
+héros dedans. Le scénario échoue si la zone n'est pas visible, si son remplissage
+n'est pas à la moitié du rayon, ou si le héros n'est pas dedans. Les captures
+`heros` et `geste-sur-le-temps` mettent l'ennemi et sa zone de côté.
+
+`CouleurDuDangerTests` garde la règle « la couleur du danger ne sert qu'aux
+attaques ennemies ».
+
+- **La famille du danger.** Une couleur en fait partie quand sa teinte est à 0,08
+  au plus de celle de `Danger.mat` (environ 29°), avec une saturation d'au moins
+  0,45 et une valeur d'au moins 0,25. Une couleur d'alpha nul ne se voit pas, et
+  n'en fait pas partie.
+- **Ce que le test parcourt** : chaque matière sous `Assets/Larsen`, sauf
+  `Danger.mat` (leur couleur, et leur émission quand elle est active) ; chaque
+  champ de couleur des réglages ; et, dans l'arène, ses rendus, ses lumières, le
+  fond de ses caméras, ses éléments d'interface et son ambiance. Il lit aussi la
+  jauge de vie fabriquée, pleine et entamée.
+- **Il échoue** si une seule de ces couleurs est de la famille, ou s'il en a lu
+  moins de dix. Il échoue aussi si un objet de l'arène porte `Danger.mat` sans
+  être la zone d'un ennemi.
+- **Il sait échouer** : une palette où un effet du joueur est rouge donne une
+  faute, une palette froide n'en donne aucune, une palette vide échoue.
+- Il a trouvé les bords de l'arène dans la famille, en brun-rouille vif. Ils sont
+  passés à un brun-rouille éteint, `Rendu/Repere.mat` (0,42 ; 0,35 ; 0,31).
+
+`ZoneDuDangerTests` : cachée avant l'annonce et entre la décision et le temps
+du début, la zone est vide au temps du début, à moitié à mi-annonce, pleine au
+temps de la frappe, puis cachée après le coup. Cent images sans que l'horloge
+audio bouge ne la changent pas. Ses maillages ont les rayons des réglages (un
+rayon doublé les double), leurs normales vont vers le haut, et ils ne sont
+fabriqués qu'une fois.
+
+## La défense
+
+**Quand.** Le coup de l'ennemi se résout à la fin de la fenêtre du joueur sur le
+temps de la frappe : l'instant de la frappe, plus le décalage calibré et la
+demi-fenêtre du joueur (90 ms au départ), jamais avant l'instant de la frappe.
+Une parade ou un dash pressé jusque-là, et jugé sur le temps de la frappe,
+compte donc. À chaque image, le héros passe avant l'ennemi : une pression de
+l'image où le coup se résout est jugée avant lui.
+
+**L'issue**, dans cet ordre, à l'instant de la résolution :
+
+| issue | quand | ce qui se passe |
+|---|---|---|
+| renvoyé | la dernière parade a été pressée sur le temps de la frappe | le héros ne perd rien ; l'ennemi perd `degatsDuRenvoi`, s'éclaire et reste étourdi |
+| traversé | le dernier dash a été pressé sur le temps de la frappe | personne ne perd rien, même si le corps du héros est resté dans la zone |
+| bloqué | le héros est en parade (pas dans sa récupération), pressée hors du temps | personne ne perd rien |
+| évité | le corps du héros ne touche pas la zone | personne ne perd rien |
+| touché | sinon | le héros perd `degatsDuCoup` |
+
+« Sur le temps de la frappe » veut dire : jugé sur le temps, et rapporté à ce
+temps-là (« Le jugement du temps »).
+
+**Le tempo récompense et ne punit jamais.** Hors du temps, la parade bloque
+toute sa durée et le dash emporte le corps sur toute sa distance. Il leur manque
+seulement le renvoi et la traversée. Une parade de 0,4 s pressée jusqu'à 310 ms
+avant la frappe bloque encore à la résolution. Un geste pressé après la
+résolution arrive trop tard : le coup est déjà parti.
+
+**L'ennemi touché.** Le coup du héros le blesse de ses dégâts, bonus du temps
+compris, et l'éclaire en blanc pendant `dureeDeLEclair`. À zéro, il tombe : son
+corps disparaît, le coup du héros ne le touche plus et le héros passe à travers.
+Il revient ensuite à sa place de départ (« Les ennemis »).
+
+**La chute du héros.** À zéro point de vie, le héros tombe et la scène active se
+recharge : le héros repart avec toute sa vie, et l'ennemi à sa place.
+
+### Ses preuves
+
+`DefenseTests`, dans les tests EditMode `Larsen.Tests`. Un joueur scripté pare
+ou dashe à un écart connu du temps de la frappe, posé à l'échantillon près, image
+par image (4 ms). L'ennemi est à portée, et sa zone couvre le héros :
+
+- à 0 ms et aux deux bornes de la demi-fenêtre, la parade renvoie (l'ennemi perd
+  les dégâts du renvoi, le héros rien), et un dash court, qui laisse le corps
+  dans la zone, traverse sans dégât ;
+- un échantillon avant la borne en avance, et au demi-temps, la parade bloque
+  sans renvoyer, et le dash entier sort de la zone et évite le coup, sur toute
+  sa distance ;
+- hors du temps, le dash court qui laisse le corps dans la zone est touché ; une
+  parade ou un dash pressé 60 ms après la fin de la fenêtre arrive après le coup ;
+- un décalage calibré de +30 ms fait renvoyer une parade 105 ms en retard, et
+  sortir de la fenêtre une parade 75 ms en avance, qui ne fait plus que bloquer ;
+- à zéro point de vie, la chute est annoncée une seule fois et le recommencement
+  appelé une fois ;
+- le coup du héros sur le temps blesse l'ennemi de ses dégâts avec le bonus ;
+  tombé, l'ennemi disparaît et ne se touche plus, puis revient à sa place ;
+- l'ennemi marche sur le héros sans traverser un bord, et s'arrête à sa portée.
+
 ## Les sections à venir
 
-Chacune est écrite par le lot qui pose la règle : les ennemis, la défense, le
-combo et les couches, les salles, le butin.
+Chacune est écrite par le lot qui pose la règle : le combo et les couches, les
+salles, le butin.

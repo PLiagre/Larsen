@@ -1,0 +1,154 @@
+using Larsen.Coeur;
+using UnityEngine;
+
+namespace Larsen
+{
+    public enum EtatDeLEnnemi { Approche, Annonce, Recuperation, Etourdi, Tombe }
+
+    // Ce qu'un pas de l'ennemi rend : son déplacement dans le plan du sol (x, z), et le coup qui se résout à ce pas.
+    public readonly struct PasDeLEnnemi
+    {
+        public Vector2 Deplacement { get; }
+        // Le coup de `Attaque` se résout à ce pas : la défense du héros se juge maintenant.
+        public bool Frappe { get; }
+        public AttaqueDeLEnnemi Attaque { get; }
+        // L'ennemi tombé vient de revenir, sa vie pleine : il reprend sa place.
+        public bool Revenu { get; }
+
+        public PasDeLEnnemi(Vector2 deplacement, bool frappe, AttaqueDeLEnnemi attaque, bool revenu)
+        {
+            Deplacement = deplacement;
+            Frappe = frappe;
+            Attaque = attaque;
+            Revenu = revenu;
+        }
+    }
+
+    // L'automate de l'ennemi de contact, sans scène ni image. Il reçoit, à chaque pas, le temps de jeu passé, sa
+    // position et celle du héros, et l'horloge du morceau avec les échantillons joués ; il rend son déplacement et le
+    // coup qui se résout. Le temps de ses coups se lit sur l'horloge audio seule ; seule sa marche compte en temps de jeu.
+    //   - Approche : il marche droit sur le héros jusqu'à la portée de déclenchement, puis décide son attaque. Elle
+    //     commence au prochain temps de l'horloge et frappe `tempsDAnnonce` temps plus loin (`AttaqueDeLEnnemi`). Sans
+    //     morceau qui joue (horloge absente), il approche mais ne frappe pas.
+    //   - Annonce : il reste planté. Sa zone se voit à partir du temps du début et se remplit jusqu'au temps de la frappe.
+    //     Le coup se résout à l'instant de résolution de l'attaque, puis l'ennemi récupère.
+    //   - Récupération : jusqu'au temps de la frappe plus `tempsDeRecuperation`, puis il approche de nouveau.
+    //   - Étourdi (`Etourdir`, quand son coup lui est renvoyé) : son attaque est perdue, il reste planté
+    //     `tempsDEtourdissement` temps après le dernier temps atteint.
+    //   - Tombé (`Encaisser` jusqu'à zéro) : il ne bouge ni ne frappe ; `tempsAvantLeRetour` temps après le dernier temps
+    //     atteint, il revient, la vie pleine.
+    // Sans horloge, rien de ce qui se compte en temps ne s'écoule. Tous les chiffres viennent du réglage.
+    public sealed class Ennemi
+    {
+        readonly ReglagesDeLEnnemi reglage;
+        // L'instant du morceau où la récupération, l'étourdissement ou la chute finit.
+        double finDeLEtat;
+
+        public EtatDeLEnnemi Etat { get; private set; } = EtatDeLEnnemi.Approche;
+        // L'attaque annoncée ; elle ne vaut que dans l'état Annonce.
+        public AttaqueDeLEnnemi Attaque { get; private set; }
+        public float PointsDeVie { get; private set; }
+        // Compte les attaques décidées.
+        public int AttaquesLancees { get; private set; }
+        // La zone de l'attaque, telle que le dernier pas l'a lue sur l'horloge audio.
+        public bool ZoneVisible { get; private set; }
+        public float PartRemplie { get; private set; }
+
+        public Ennemi(ReglagesDeLEnnemi reglage)
+        {
+            this.reglage = reglage;
+            PointsDeVie = reglage.pointsDeVie;
+        }
+
+        // Fait passer `dt` secondes de jeu. `horloge` est nulle quand aucun morceau ne joue, ou qu'il n'a pas commencé ;
+        // `echantillons` sont alors ignorés. `retardDeResolution`, en secondes, va de la frappe à la résolution du coup.
+        public PasDeLEnnemi Avancer(float dt, Vector2 ici, Vector2 heros, Horloge horloge, long echantillons, double retardDeResolution)
+        {
+            var deplacement = Vector2.zero;
+            bool frappe = false;
+            bool revenu = false;
+            var resolue = default(AttaqueDeLEnnemi);
+            double instant = horloge != null ? horloge.Instant(echantillons) : double.NegativeInfinity;
+            switch (Etat)
+            {
+                case EtatDeLEnnemi.Approche:
+                    var vers = heros - ici;
+                    float distance = vers.magnitude;
+                    var direction = distance > 0 ? vers / distance : Vector2.up;
+                    if (distance > reglage.porteeDeDeclenchement)
+                    {
+                        deplacement = direction * Mathf.Min(reglage.vitesseDApproche * dt, distance - reglage.porteeDeDeclenchement);
+                    }
+                    else if (horloge != null && AttaqueDeLEnnemi.Preparer(horloge, echantillons, reglage.tempsDAnnonce, retardDeResolution,
+                                 ici + direction * reglage.avanceeDeLaZone, reglage.rayonDeLaZone, out var attaque))
+                    {
+                        Attaque = attaque;
+                        AttaquesLancees++;
+                        Etat = EtatDeLEnnemi.Annonce;
+                    }
+                    break;
+                case EtatDeLEnnemi.Annonce:
+                    if (horloge != null && Attaque.Resolue(instant))
+                    {
+                        frappe = true;
+                        resolue = Attaque;
+                        Etat = EtatDeLEnnemi.Recuperation;
+                        finDeLEtat = InstantDuTemps(horloge, Attaque.Frappe + reglage.tempsDeRecuperation);
+                    }
+                    break;
+                case EtatDeLEnnemi.Recuperation:
+                case EtatDeLEnnemi.Etourdi:
+                    if (instant >= finDeLEtat) Etat = EtatDeLEnnemi.Approche;
+                    break;
+                case EtatDeLEnnemi.Tombe:
+                    if (instant >= finDeLEtat)
+                    {
+                        PointsDeVie = reglage.pointsDeVie;
+                        Etat = EtatDeLEnnemi.Approche;
+                        revenu = true;
+                    }
+                    break;
+            }
+            bool zone = Etat == EtatDeLEnnemi.Annonce && horloge != null;
+            ZoneVisible = zone && Attaque.Visible(instant);
+            PartRemplie = zone ? Attaque.PartRemplie(instant) : 0;
+            return new PasDeLEnnemi(deplacement, frappe, resolue, revenu);
+        }
+
+        // Son coup lui est renvoyé : l'attaque en cours est perdue, et il reste étourdi `tempsDEtourdissement` temps après
+        // le dernier temps atteint. Tombé, il reste tombé.
+        public void Etourdir(Horloge horloge, long echantillons)
+        {
+            if (Etat == EtatDeLEnnemi.Tombe || horloge == null) return;
+            Etat = EtatDeLEnnemi.Etourdi;
+            finDeLEtat = InstantDuTemps(horloge, DernierTemps(horloge, echantillons) + reglage.tempsDEtourdissement);
+            ZoneVisible = false;
+            PartRemplie = 0;
+        }
+
+        // L'ennemi perd `degats` points de vie ; à zéro, il tombe, et revient `tempsAvantLeRetour` temps après le dernier
+        // temps atteint. Vrai s'il vient de tomber. Tombé, il ne perd plus rien.
+        public bool Encaisser(float degats, Horloge horloge, long echantillons)
+        {
+            if (Etat == EtatDeLEnnemi.Tombe) return false;
+            PointsDeVie = Mathf.Max(0, PointsDeVie - degats);
+            if (PointsDeVie > 0) return false;
+            Etat = EtatDeLEnnemi.Tombe;
+            finDeLEtat = horloge != null
+                ? InstantDuTemps(horloge, DernierTemps(horloge, echantillons) + reglage.tempsAvantLeRetour)
+                : double.PositiveInfinity;
+            ZoneVisible = false;
+            PartRemplie = 0;
+            return true;
+        }
+
+        static long DernierTemps(Horloge horloge, long echantillons) => System.Math.Max(0, horloge.TempsEnCours(echantillons));
+
+        // L'instant du temps `indice` ; jamais, si la liste d'un morceau à tempo variable finit avant.
+        static double InstantDuTemps(Horloge horloge, long indice)
+        {
+            long nombre = horloge.Carte.NombreDeTemps;
+            return nombre >= 0 && indice >= nombre ? double.PositiveInfinity : horloge.Carte.InstantDuTemps(indice);
+        }
+    }
+}

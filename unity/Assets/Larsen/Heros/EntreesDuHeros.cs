@@ -9,18 +9,20 @@ namespace Larsen
     //     lettre : `<Keyboard>/w` est la touche Z d'un clavier AZERTY et la touche W d'un QWERTY.
     //   - attaquer : le bouton ouest de la manette ; le clic gauche, qui vise le point du sol sous le curseur.
     //   - dasher : le bouton sud de la manette ; la barre d'espace.
+    //   - parer : la gâchette haute gauche de la manette ; le clic droit.
     // Une pression se lit à l'image où elle arrive (`Lire`), et aucune n'attend la musique.
     public sealed class EntreesDuHeros : IDisposable
     {
         public readonly InputAction Marche;
         public readonly InputAction Attaque;
         public readonly InputAction Dash;
+        public readonly InputAction Parade;
 
         // Ce que le joueur a fait à cette image.
         public struct Image
         {
             public Vector2 marche;
-            public bool attaque, dash;
+            public bool attaque, dash, parade;
             // L'attaque vient de la souris : elle vise `pointeur`, en pixels d'écran.
             public bool attaqueALaSouris;
             public Vector2 pointeur;
@@ -44,6 +46,10 @@ namespace Larsen
             Dash = new InputAction("Dash", InputActionType.Button);
             Dash.AddBinding("<Gamepad>/buttonSouth");
             Dash.AddBinding("<Keyboard>/space");
+
+            Parade = new InputAction("Parade", InputActionType.Button);
+            Parade.AddBinding("<Gamepad>/leftShoulder");
+            Parade.AddBinding("<Mouse>/rightButton");
         }
 
         public void Activer()
@@ -51,6 +57,7 @@ namespace Larsen
             Marche.Enable();
             Attaque.Enable();
             Dash.Enable();
+            Parade.Enable();
         }
 
         public void Couper()
@@ -58,6 +65,7 @@ namespace Larsen
             Marche.Disable();
             Attaque.Disable();
             Dash.Disable();
+            Parade.Disable();
         }
 
         public Image Lire()
@@ -67,6 +75,7 @@ namespace Larsen
                 marche = Marche.ReadValue<Vector2>(),
                 attaque = Attaque.WasPressedThisFrame(),
                 dash = Dash.WasPressedThisFrame(),
+                parade = Parade.WasPressedThisFrame(),
             };
             if (image.attaque && Attaque.activeControl?.device is Mouse souris)
             {
@@ -81,6 +90,7 @@ namespace Larsen
             Marche.Dispose();
             Attaque.Dispose();
             Dash.Dispose();
+            Parade.Dispose();
         }
     }
 }

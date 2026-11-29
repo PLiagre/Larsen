@@ -13,14 +13,14 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // Garde la règle « un chiffre de réglage vit dans une donnée, pas dans le code » : le code du héros, du combat,
-    // de la vue, de l'arène et du morceau n'écrit aucun littéral autre que 0 et 1 ; l'asset des réglages est entièrement réglé
+    // de la vue, de l'arène, du morceau, des écrans et des ennemis n'écrit aucun littéral autre que 0 et 1 ; l'asset des réglages est entièrement réglé
     // (un champ à 0 veut dire « non réglé ») ; et l'automate lit ses durées dans l'asset, puisqu'un réglage allongé
     // allonge ses phases. L'auto-test du balayage prouve qu'il sait échouer : sur un texte qui porte un chiffre, il
     // le signale.
     public class ReglagesDuHerosTests
     {
         // Les dossiers du code du jeu que le balayage lit ; un dossier qui n'existe pas encore est toléré.
-        static readonly string[] DOSSIERS_DU_CODE = { "Heros", "Combat", "Vue", "Arene", "Musique", "Ecrans" };
+        static readonly string[] DOSSIERS_DU_CODE = { "Heros", "Combat", "Vue", "Arene", "Musique", "Ecrans", "Ennemis" };
 
         // Autant de pas par coup que d'états du héros : un pas fin, qui ne tient à aucun chiffre de réglage.
         static readonly int PAS_PAR_COUP = Enum.GetValues(typeof(EtatDuHeros)).Length;
@@ -92,10 +92,10 @@ namespace Larsen.Tests
             Assert.That(asset, Is.Not.Null, "le réglage du héros n'est pas à " + HerosTests.CHEMIN_DU_REGLAGE);
             var champs = typeof(ReglagesDuHeros)
                 .GetFields(BindingFlags.Public | BindingFlags.Instance)
-                .Where(f => f.FieldType == typeof(float))
+                .Where(f => f.FieldType == typeof(float) || f.FieldType == typeof(int))
                 .ToList();
-            Assert.That(champs, Is.Not.Empty, "aucun champ float lu : le contrôle ne prouve rien");
-            var nonRegles = champs.Where(f => !((float)f.GetValue(asset) > 0)).Select(f => f.Name).ToList();
+            Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
+            var nonRegles = champs.Where(f => !(Convert.ToSingle(f.GetValue(asset)) > 0)).Select(f => f.Name).ToList();
             Assert.That(nonRegles, Is.Empty, "champs à 0 ou négatifs, donc non réglés : " + string.Join(", ", nonRegles));
         }
 

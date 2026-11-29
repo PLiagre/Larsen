@@ -21,6 +21,10 @@ MonoBehaviour:
   degatsDuCoup: 10
   dureeDuDash: 0.18
   distanceDuDash: 4.5
+  dureeDeLaParade: 0.4
+  dureeDeLaRecuperationDeLaParade: 0.25
+  pointsDeVie: 5
+  dureeDeLEclairDuHeros: 0.15
   dureeDeLArretSurImage: 0.07
   amplitudeDuTremblement: 0.15
   dureeDuTremblement: 0.18
@@ -28,3 +32,8 @@ MonoBehaviour:
   tailleDeLEclat: 0.6
   dureeDeLEclat: 0.12
   dureeDeLEclairDuMannequin: 0.15
+  tailleDUneMarque: 28
+  ecartEntreLesMarques: 10
+  margeDeLaJauge: 24
+  couleurDUnPointDeVie: {r: 0.55, g: 0.85, b: 1, a: 1}
+  couleurDUnPointPerdu: {r: 0.2, g: 0.25, b: 0.34, a: 0.6}

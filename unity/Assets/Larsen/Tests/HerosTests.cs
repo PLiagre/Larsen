@@ -328,6 +328,122 @@ namespace Larsen.Tests
             Assert.That(h.Toucher(a), Is.True);
         }
 
+        // Le héros mené jusqu'au milieu de la parade ou de sa récupération.
+        Heros EnParade(EtatDuHeros phase)
+        {
+            var h = new Heros(r);
+            Assert.That(h.Presser(ActionDuHeros.Parade), Is.True);
+            if (phase == EtatDuHeros.Parade) h.Avancer(r.dureeDeLaParade / 2);
+            if (phase == EtatDuHeros.RecuperationDeLaParade) h.Avancer(r.dureeDeLaParade + r.dureeDeLaRecuperationDeLaParade / 2);
+            Assert.That(h.Etat, Is.EqualTo(phase));
+            return h;
+        }
+
+        [Test]
+        public void LaParadePartALaPressionMemeEtBloqueAussitot()
+        {
+            var h = new Heros(r);
+            Assert.That(h.Bloque, Is.False);
+            Assert.That(h.Presser(ActionDuHeros.Parade), Is.True);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Parade));
+            Assert.That(h.Bloque, Is.True, "la parade ne bloque pas dès sa pression");
+        }
+
+        [Test]
+        public void LaParadeBloqueSaDureePuisRecupereSansBloquerPuisRendLaMain()
+        {
+            var h = new Heros(r);
+            h.Presser(ActionDuHeros.Parade);
+            h.Avancer(r.dureeDeLaParade * 0.99f);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Parade));
+            Assert.That(h.Bloque, Is.True);
+            h.Avancer(r.dureeDeLaParade * 0.02f);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.RecuperationDeLaParade));
+            Assert.That(h.Bloque, Is.False, "la récupération de la parade bloque encore");
+            h.Avancer(r.dureeDeLaRecuperationDeLaParade);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Libre));
+            Assert.That(h.Bloque, Is.False);
+        }
+
+        [Test]
+        public void LeHerosResteVissePendantLaParadeEtMarchePendantSaRecuperation()
+        {
+            var h = new Heros(r);
+            h.Diriger(Vector2.right);
+            h.Presser(ActionDuHeros.Parade);
+            Assert.That(h.Avancer(r.dureeDeLaParade / 2), Is.EqualTo(Vector2.zero), "le héros bouge pendant la parade");
+            Vector2 d = h.Avancer(r.dureeDeLaParade / 2 + r.dureeDeLaRecuperationDeLaParade / 2);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.RecuperationDeLaParade), "un mouvement abrège la récupération de la parade");
+            Assert.That(d.x, Is.EqualTo(r.vitesseDeMarche * r.dureeDeLaRecuperationDeLaParade / 2).Within(1e-4), "le héros ne marche pas pendant la récupération");
+        }
+
+        [TestCase(EtatDuHeros.Parade)]
+        [TestCase(EtatDuHeros.RecuperationDeLaParade)]
+        public void UneParadePendantLaParadeOuSaRecuperationEstRefuseeSansRedemarrer(EtatDuHeros phase)
+        {
+            var h = EnParade(phase);
+            float temps = h.TempsDansLEtat;
+            Assert.That(temps, Is.GreaterThan(0));
+            Assert.That(h.Presser(ActionDuHeros.Parade), Is.False);
+            Assert.That(h.Etat, Is.EqualTo(phase));
+            Assert.That(h.TempsDansLEtat, Is.EqualTo(temps), "la pression refusée relance la phase");
+        }
+
+        [Test]
+        public void UneParadePendantLeDashEstRefusee()
+        {
+            var h = new Heros(r);
+            h.Presser(ActionDuHeros.Dash);
+            h.Avancer(r.dureeDuDash / 2);
+            Assert.That(h.Presser(ActionDuHeros.Parade), Is.False);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Dash));
+            Assert.That(h.Bloque, Is.False);
+        }
+
+        [TestCase(EtatDuHeros.Parade)]
+        [TestCase(EtatDuHeros.RecuperationDeLaParade)]
+        public void UneAttaquePendantLaParadeOuSaRecuperationEstRefusee(EtatDuHeros phase)
+        {
+            var h = EnParade(phase);
+            int numero = h.NumeroDAttaque;
+            Assert.That(h.Presser(ActionDuHeros.Attaque), Is.False);
+            Assert.That(h.Etat, Is.EqualTo(phase));
+            Assert.That(h.NumeroDAttaque, Is.EqualTo(numero));
+        }
+
+        [TestCase(EtatDuHeros.Elan)]
+        [TestCase(EtatDuHeros.Coup)]
+        [TestCase(EtatDuHeros.Recuperation)]
+        public void LaParadeCoupeLAttaqueAToutesSesPhases(EtatDuHeros phase)
+        {
+            var h = EnAttaque(phase);
+            Assert.That(h.Presser(ActionDuHeros.Parade), Is.True);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Parade));
+            Assert.That(h.FenetreDuCoupOuverte, Is.False);
+            Assert.That(h.Toucher(new object()), Is.False, "l'attaque coupée par la parade touche encore");
+        }
+
+        [TestCase(EtatDuHeros.Parade)]
+        [TestCase(EtatDuHeros.RecuperationDeLaParade)]
+        public void LeDashCoupeLaParadeEtSaRecuperation(EtatDuHeros phase)
+        {
+            var h = EnParade(phase);
+            Assert.That(h.Presser(ActionDuHeros.Dash), Is.True);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Dash));
+            Assert.That(h.Bloque, Is.False);
+            Assert.That(h.Avancer(r.dureeDuDash / 2), Is.Not.EqualTo(Vector2.zero), "le dash ne part pas de la parade");
+        }
+
+        [Test]
+        public void UnLongPasTraverseLaParadeSansLAllonger()
+        {
+            var h = new Heros(r);
+            h.Presser(ActionDuHeros.Parade);
+            h.Avancer(r.dureeDeLaParade + r.dureeDeLaRecuperationDeLaParade + r.dureeDeLaParade);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Libre));
+            Assert.That(h.Presser(ActionDuHeros.Parade), Is.True, "la parade suivante ne part pas une fois la récupération finie");
+        }
+
         // Le même automate sur un réglage aux durées doublées : ses phases durent deux fois plus. Une durée écrite
         // dans le code ne suivrait pas.
         [Test]
@@ -338,6 +454,14 @@ namespace Larsen.Tests
             {
                 lent.dureeDeLElan *= 2;
                 lent.dureeDuDash *= 2;
+                lent.dureeDeLaParade *= 2;
+                lent.dureeDeLaRecuperationDeLaParade *= 2;
+                var p = new Heros(lent);
+                p.Presser(ActionDuHeros.Parade);
+                p.Avancer(r.dureeDeLaParade * 1.5f);
+                Assert.That(p.Etat, Is.EqualTo(EtatDuHeros.Parade), "la parade ne suit pas son réglage");
+                p.Avancer(lent.dureeDeLaParade - r.dureeDeLaParade * 1.5f + r.dureeDeLaRecuperationDeLaParade * 1.5f);
+                Assert.That(p.Etat, Is.EqualTo(EtatDuHeros.RecuperationDeLaParade), "la récupération de la parade ne suit pas son réglage");
                 var h = new Heros(lent);
                 h.Presser(ActionDuHeros.Attaque);
                 h.Avancer(r.dureeDeLElan * 1.5f);
