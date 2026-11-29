@@ -13,8 +13,10 @@ namespace Larsen
     // La pause : reprendre, régler la tolérance du geste, mesurer le retard du son, quitter le jeu. Sur une toile posée
     // par-dessus toutes les autres et fabriquée par script, à la première demande.
     //   - Elle s'ouvre et se ferme par ses entrées (`EntreesDuTemps`). Ouverte, elle coupe les entrées du héros, qui
-    //     s'arrête ; elle ne touche ni à la musique, ni à `Time.timeScale`, ni à l'anneau : le morceau continue et
-    //     l'anneau bat. Elle s'ouvre sur « Reprendre ».
+    //     s'arrête, et suspend le combat autour de lui (`SuspendreLeCombat`) : aucun ennemi ne marche ni ne frappe. Elle
+    //     ne touche ni à la musique, ni à `Time.timeScale`, ni à l'anneau : le morceau continue et l'anneau bat. Elle
+    //     s'ouvre sur « Reprendre ». Elle passe avant le héros à chaque image : la pression qui la ferme est lue alors
+    //     que les entrées du héros sont encore coupées, et ne le fait ni dasher ni frapper.
     //   - Monter et descendre font le tour des quatre lignes. Changer de ligne abandonne le calibrage en cours et la
     //     confirmation de quitter.
     //   - La tolérance (la demi-fenêtre du jugement) change d'un cran par gauche ou droite sur sa ligne, par la molette
@@ -160,7 +162,11 @@ namespace Larsen
             CalibrageRefuse = false;
             Ligne = LigneDeLEcran.Reprendre;
             Ouvert = true;
-            if (heros != null) heros.CouperLesEntrees(true);
+            if (heros != null)
+            {
+                heros.CouperLesEntrees(true);
+                heros.SuspendreLeCombat(true);
+            }
             if (toile != null) toile.SetActive(true);
             Actualiser();
         }
@@ -170,7 +176,11 @@ namespace Larsen
             if (!Ouvert) return;
             Ouvert = false;
             Annuler();
-            if (heros != null) heros.CouperLesEntrees(false);
+            if (heros != null)
+            {
+                heros.CouperLesEntrees(false);
+                heros.SuspendreLeCombat(false);
+            }
             if (toile != null) toile.SetActive(false);
             Actualiser();
         }

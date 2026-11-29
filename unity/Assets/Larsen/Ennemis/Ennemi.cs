@@ -37,6 +37,7 @@ namespace Larsen
     //     `tempsDEtourdissement` temps après le dernier temps atteint.
     //   - Tombé (`Encaisser` jusqu'à zéro) : il ne bouge ni ne frappe ; `tempsAvantLeRetour` temps après le dernier temps
     //     atteint, il revient, la vie pleine.
+    //   - Suspendu (la pause ouverte) : il ne marche pas, ne décide rien, et abandonne l'attaque annoncée sans frapper.
     // Sans horloge, rien de ce qui se compte en temps ne s'écoule. Tous les chiffres viennent du réglage.
     public sealed class Ennemi
     {
@@ -62,7 +63,10 @@ namespace Larsen
 
         // Fait passer `dt` secondes de jeu. `horloge` est nulle quand aucun morceau ne joue, ou qu'il n'a pas commencé ;
         // `echantillons` sont alors ignorés. `retardDeResolution`, en secondes, va de la frappe à la résolution du coup.
-        public PasDeLEnnemi Avancer(float dt, Vector2 ici, Vector2 heros, Horloge horloge, long echantillons, double retardDeResolution)
+        // `suspendu` (la pause ouverte) : en approche, il ne marche pas et ne décide rien ; une attaque annoncée est
+        // abandonnée, sans frappe, et il revient en approche ; la récupération, l'étourdissement et la chute continuent
+        // de s'écouler sur l'horloge audio. À la reprise, sa prochaine attaque s'annonce donc en entier.
+        public PasDeLEnnemi Avancer(float dt, Vector2 ici, Vector2 heros, Horloge horloge, long echantillons, double retardDeResolution, bool suspendu = false)
         {
             var deplacement = Vector2.zero;
             bool frappe = false;
@@ -71,6 +75,11 @@ namespace Larsen
             double instant = horloge != null ? horloge.Instant(echantillons) : double.NegativeInfinity;
             switch (Etat)
             {
+                case EtatDeLEnnemi.Approche when suspendu:
+                    break;
+                case EtatDeLEnnemi.Annonce when suspendu:
+                    Etat = EtatDeLEnnemi.Approche;
+                    break;
                 case EtatDeLEnnemi.Approche:
                     var vers = heros - ici;
                     float distance = vers.magnitude;

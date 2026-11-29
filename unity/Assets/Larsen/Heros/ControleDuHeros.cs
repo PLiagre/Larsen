@@ -106,20 +106,29 @@ namespace Larsen
             else if (isActiveAndEnabled) Entrees.Activer();
         }
 
+        // Suspend le combat autour du héros, ou le reprend : la pause le suspend le temps qu'elle est ouverte. Les ennemis
+        // qui le visent le lisent : suspendu, aucun ne marche, ne décide ni ne résout un coup.
+        public void SuspendreLeCombat(bool suspendu) => CombatSuspendu = suspendu;
+
+        public bool CombatSuspendu { get; private set; }
+
         void OnDestroy()
         {
             entrees?.Dispose();
             entrees = null;
         }
 
-        void Update()
+        void Update() => JouerUneImage(Time.deltaTime);
+
+        // Une image du jeu : les pressions que les entrées lisent à cette image partent, puis `dt` secondes passent.
+        public void JouerUneImage(float dt)
         {
             var image = Entrees.Lire();
             Automate.Diriger(VersLeSol(image.marche));
             if (image.attaque) Commander(ActionDuHeros.Attaque, image.attaqueALaSouris ? Viser(image.pointeur) : Vector2.zero);
             if (image.dash) Commander(ActionDuHeros.Dash);
             if (image.parade) Commander(ActionDuHeros.Parade);
-            Avancer(Time.deltaTime);
+            Avancer(dt);
         }
 
         // Presse `action` tout de suite, comme le bouton du joueur : l'automate change d'état dans l'appel. `visee`,
