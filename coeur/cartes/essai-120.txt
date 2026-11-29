@@ -1,0 +1,4 @@
+# La carte d'essai : un morceau à 120 battements par minute dont le premier
+# temps tombe au premier échantillon. Elle sert aux tests et au relevé.
+tempo 120
+decalage 0
