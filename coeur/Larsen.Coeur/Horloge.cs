@@ -60,9 +60,15 @@ namespace Larsen.Coeur
         /// Le temps le plus proche de l'instant, entre le temps en cours et le suivant ; à égale
         /// distance, le temps en cours. Avant le premier temps, c'est le premier.
         /// </summary>
-        public TempsDuMorceau TempsLePlusProche(long echantillons)
+        public TempsDuMorceau TempsLePlusProche(long echantillons) => TempsLePlusProcheDeLInstant(Instant(echantillons));
+
+        /// <summary>
+        /// Le temps le plus proche d'un instant en secondes, qui peut tomber avant le début du morceau :
+        /// le jugement d'un geste y cherche le temps de l'instant corrigé du décalage calibré.
+        /// À égale distance, le temps passé ; avant le premier temps, le premier.
+        /// </summary>
+        public TempsDuMorceau TempsLePlusProcheDeLInstant(double instant)
         {
-            double instant = Instant(echantillons);
             long k = Carte.DernierTempsAtteint(instant);
             if (k < 0)
             {
