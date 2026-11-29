@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Larsen
 {
     // Les chiffres du combo et des couches du morceau : les seuils qui ouvrent les couches, la chute sur un coup reçu,
-    // l'érosion, le plafond des couches disponibles, la mesure et le passage d'un gain à l'autre, et les notes des
+    // l'érosion, le plafond des couches disponibles, le combo le plus haut, la mesure et le passage d'un gain à l'autre, et les notes des
     // couches de synthèse. Aucun n'a de valeur dans le code : ils vivent dans `ReglagesDesCouches.asset`. Les durées sont
     // en secondes, les fondamentales en hertz, les rapports en multiples de la fondamentale, les volumes en part de la
     // pleine échelle. Les tambours et le tempo viennent des réglages du temps.
@@ -23,6 +23,8 @@ namespace Larsen
         public int erosionParTemps;
         [Tooltip("couches : le plafond que le combo ne dépasse pas")]
         public int couchesDisponibles;
+        [Tooltip("le combo le plus haut, au moins le seuil de la dernière couche disponible ; assez bas pour qu'un coup reçu à ce combo referme une couche")]
+        public int comboMaximal;
 
         [Header("Le compteur")]
         [Tooltip("points : la taille du nombre du combo")]
@@ -71,7 +73,7 @@ namespace Larsen
         public float volumeDesChoeurs;
 
         // Les règles du combo que le cœur applique.
-        public ReglesDuCombo Regles() => new ReglesDuCombo(seuils, chuteSurUnCoup, tempsAvantLErosion, erosionParTemps, couchesDisponibles);
+        public ReglesDuCombo Regles() => new ReglesDuCombo(seuils, chuteSurUnCoup, tempsAvantLErosion, erosionParTemps, couchesDisponibles, comboMaximal);
 
         // Les couches ouvertes quand le combo est nul : celles avec lesquelles le morceau part.
         public int CouchesAuDepart() => new Combo(Regles()).CouchesOuvertes;

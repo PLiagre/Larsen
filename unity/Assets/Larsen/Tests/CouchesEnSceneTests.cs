@@ -464,6 +464,24 @@ namespace Larsen.Tests
                 Assert.That(liste, Is.Not.Empty);
         }
 
+        // Un joueur qui tient le temps monte au maximum du combo, et y reste : depuis là, un seul coup reçu doit encore
+        // faire retomber le morceau. La référence se tire des réglages livrés : le combo est monté par autant de gestes
+        // justes que le maximum, et quelques-uns de plus.
+        [Test]
+        public void DepuisLeMaximumDeLAssetUnSeulCoupRecuFermeUneCouche()
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDesCouches>(CHEMIN_DES_COUCHES);
+            Assert.That(asset, Is.Not.Null);
+            var combo = new Combo(asset.Regles());
+            for (int k = 0; k < asset.comboMaximal + asset.seuils.Length; k++) combo.GesteJuste(k);
+
+            Assert.That(combo.Valeur, Is.EqualTo(asset.comboMaximal), "le combo dépasse son maximum");
+            int avant = combo.CouchesOuvertes;
+            Assert.That(avant, Is.EqualTo(asset.couchesDisponibles), "le maximum n'ouvre pas toutes les couches disponibles");
+            combo.CoupRecu();
+            Assert.That(combo.CouchesOuvertes, Is.LessThan(avant), "au maximum, un coup reçu ne fait retomber aucune couche");
+        }
+
         [TestCase(48000)]
         [TestCase(44100)]
         public void LesCouchesDeLAssetSeFabriquentAuxFrequencesCourantes(int frequence)

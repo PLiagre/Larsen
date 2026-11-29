@@ -25,6 +25,8 @@ namespace Larsen
 
         GameObject toile;
         Text affichage;
+        // La valeur que porte le texte ; -1 tant qu'aucune n'est écrite.
+        int valeurEcrite = -1;
 
         public Canvas Toile => toile != null ? toile.GetComponent<Canvas>() : null;
         public Text Affichage => affichage;
@@ -81,6 +83,7 @@ namespace Larsen
             affichage.verticalOverflow = VerticalWrapMode.Overflow;
             affichage.color = reglages.couleurDuCompteur;
             affichage.raycastTarget = false;
+            valeurEcrite = -1;
             Actualiser();
         }
 
@@ -100,8 +103,13 @@ namespace Larsen
             }
             float echelle = Toile.scaleFactor > 0 ? Toile.scaleFactor : 1;
             affichage.rectTransform.anchoredPosition = PositionALEcran / echelle;
+            // Le texte ne se réécrit que quand la valeur change : aucune chaîne fabriquée aux images où rien ne bouge.
             int valeur = combo.Valeur;
-            affichage.text = valeur.ToString(CultureInfo.InvariantCulture);
+            if (valeur != valeurEcrite)
+            {
+                affichage.text = valeur.ToString(CultureInfo.InvariantCulture);
+                valeurEcrite = valeur;
+            }
             affichage.enabled = valeur > 0 && devant;
         }
 

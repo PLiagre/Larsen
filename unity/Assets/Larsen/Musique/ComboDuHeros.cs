@@ -7,9 +7,10 @@ namespace Larsen
     // Le combo du héros, et les couches qu'il ouvre dans le morceau.
     //   - Un geste jugé sur le temps (`UnGesteEstJuge`) le fait monter d'un ; un geste hors du temps ne change rien.
     //   - Un coup reçu (`UnCoupEstRecu`) le fait retomber de la chute.
-    //   - À chaque image, il s'érode d'après le temps du morceau atteint, lu sur l'horloge audio : jamais d'après les
-    //     images, donc au même compte quelle que soit leur cadence. Sans morceau qui joue, ou avant son premier
-    //     échantillon, rien ne s'érode.
+    //   - À chaque image, il s'érode d'après le temps du morceau atteint, lu sur l'horloge audio une fois le morceau
+    //     recalé : jamais d'après les images, donc au même compte quelle que soit leur cadence. Sans morceau qui joue,
+    //     ou avant son premier échantillon, rien ne s'érode. Une pause plus longue qu'une demi-boucle laisse l'horloge
+    //     en avance de boucles entières que personne n'a entendues : leurs temps comptent dans l'érosion.
     //   - Quand les couches que le combo ouvre ne sont plus celles que le plan attend, il les demande au plan du
     //     morceau, qui les fait entendre au début de la mesure suivante.
     // Les règles du combo viennent de `reglages`, le même asset que les couches du morceau.
@@ -78,10 +79,14 @@ namespace Larsen
             Demander();
         }
 
-        // Érode le combo jusqu'au temps du morceau atteint, puis demande les couches qu'il ouvre.
+        // Érode le combo jusqu'au temps du morceau atteint, puis demande les couches qu'il ouvre. Le morceau se recale
+        // d'abord sur la musique entendue : quel que soit l'ordre des objets à l'image, le combo ne lit pas une horloge
+        // d'avant son recalage. Un deuxième recalage dans la même image ne bouge rien.
         public void Actualiser()
         {
-            if (horloge == null || !horloge.Commence) return;
+            if (horloge == null) return;
+            horloge.Actualiser();
+            if (!horloge.Commence) return;
             Combo.Avancer(horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues));
             Demander();
         }

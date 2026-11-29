@@ -147,6 +147,20 @@ namespace Larsen.Tests
         }
 
         [Test]
+        public void LeTexteNeSeReecritQueQuandLeComboChange()
+        {
+            Monter(5);
+            compteur.Actualiser();
+            string avant = compteur.Affichage.text;
+            for (int i = 0; i < 10; i++) compteur.Actualiser();
+            Assert.That(compteur.Affichage.text, Is.SameAs(avant), "le texte est refait aux images où le combo ne bouge pas");
+
+            Monter(1);
+            compteur.Actualiser();
+            Assert.That(compteur.Texte, Is.EqualTo("6"));
+        }
+
+        [Test]
         public void LaToileNEstFabriqueeQuUneFois()
         {
             var toile = compteur.Toile;

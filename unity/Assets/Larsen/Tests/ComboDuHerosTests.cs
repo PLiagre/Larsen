@@ -54,6 +54,9 @@ namespace Larsen.Tests
             horloge.reglages = temps;
             horloge.couches = couches;
             horloge.UtiliserLesPreferences(new PreferencesDuTemps(temps, null));
+            // L'horloge audio est posée par le test, sans musique entendue : des sources qui ne jouent pas, pour que le
+            // recalage ne la ramène pas sur la position d'une vraie source.
+            horloge.FabriqueDesSorties = (c, audio) => new SortieMuette();
             source = new SourceAudioPosee(48000) { TempsDsp = 10 };
             if (demarrer) Assert.That(horloge.Demarrer(source), Is.True);
             controle.horloge = horloge;
@@ -169,6 +172,49 @@ namespace Larsen.Tests
             }
             Assert.That(delaiVu, Is.True);
             Assert.That(combo.Valeur, Is.EqualTo(Math.Max(0, 9 - 3 * couches.erosionParTemps)));
+        }
+
+        // Une source qui ne joue rien : l'horloge ne se recale pas sur elle.
+        sealed class SortieMuette : ISortieDuMorceau
+        {
+            public long Position => 0;
+            public bool Joue => false;
+            public void Programmer(AudioClip clip, double depart) { }
+            public void Arreter() { }
+        }
+
+        // Une source qui dit jouer telle position de sa boucle, là où le test la pose.
+        sealed class SortiePosee : ISortieDuMorceau
+        {
+            public long Position { get; set; }
+            public bool Joue { get; private set; }
+            public void Programmer(AudioClip clip, double depart) => Joue = true;
+            public void Arreter() => Joue = false;
+        }
+
+        // La musique entendue a un quart de boucle de retard sur l'horloge, comme après une pause : le combo fait recaler
+        // le morceau avant de lire son temps, sans attendre que le morceau passe le premier dans l'image.
+        [Test]
+        public void LeComboLitLeMorceauUneFoisRecale()
+        {
+            Poser(demarrer: false);
+            var sorties = new List<SortiePosee>();
+            horloge.FabriqueDesSorties = (c, audio) =>
+            {
+                var sortie = new SortiePosee();
+                sorties.Add(sortie);
+                return sortie;
+            };
+            Assert.That(horloge.Demarrer(source), Is.True);
+            PoserLHorloge(PREMIER_TEMPS);
+            long longueur = horloge.Clip.samples;
+            sorties[0].Position = ((horloge.EchantillonsJoues - longueur / 4) % longueur + longueur) % longueur;
+            double depart = horloge.Depart;
+
+            combo.Actualiser();
+
+            Assert.That(horloge.Depart, Is.Not.EqualTo(depart), "le combo a lu le morceau sans le recaler");
+            Assert.That(horloge.EchantillonsJoues % longueur, Is.EqualTo(sorties[0].Position).Within(1), "l'horloge ne suit pas la musique entendue");
         }
 
         [Test]

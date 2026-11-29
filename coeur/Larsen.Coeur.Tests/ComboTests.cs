@@ -17,9 +17,11 @@ namespace Larsen.Coeur.Tests
         private const int Chute = 8;
         private const int Delai = 4;
         private const int Pas = 1;
+        // Assez haut pour ouvrir les quatre couches, assez bas pour qu'un coup reçu en referme une : 24 − 8 < 18.
+        private const int Maximum = 24;
 
-        private static ReglesDuCombo Regles(int plafond = 4, int chute = Chute, int delai = Delai, int pas = Pas) =>
-            new ReglesDuCombo(Seuils, chute, delai, pas, plafond);
+        private static ReglesDuCombo Regles(int plafond = 4, int chute = Chute, int delai = Delai, int pas = Pas, int maximum = Maximum) =>
+            new ReglesDuCombo(Seuils, chute, delai, pas, plafond, maximum);
 
         // Un combo monté de `n` gestes justes, sur les temps 0 à n − 1.
         private static Combo Monte(int n, ReglesDuCombo? regles = null)
@@ -49,7 +51,7 @@ namespace Larsen.Coeur.Tests
         public void ChaqueGesteJusteFaitMonterLeComboDUn()
         {
             var combo = new Combo(Regles());
-            for (int k = 0; k < 25; k++)
+            for (int k = 0; k < Maximum; k++)
             {
                 combo.GesteJuste(k);
                 Assert.That(combo.Valeur, Is.EqualTo(k + 1), $"après le geste juste du temps {k}");
@@ -232,14 +234,15 @@ namespace Larsen.Coeur.Tests
             }
             Assert.That(ouvertures, Is.EqualTo(new[] { 2, 3, 4 }));
 
-            // 30, puis 22, 14, 6 et 0 : les couches se referment dans l'ordre inverse.
+            // Le maximum, puis 16, 8 et 0 : chaque coup referme une couche, dans l'ordre inverse.
+            Assert.That(combo.Valeur, Is.EqualTo(Maximum));
             var fermetures = new List<int>();
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 3; i++)
             {
                 combo.CoupRecu();
                 fermetures.Add(combo.CouchesOuvertes);
             }
-            Assert.That(fermetures, Is.EqualTo(new[] { 4, 3, 2, 1 }));
+            Assert.That(fermetures, Is.EqualTo(new[] { 3, 2, 1 }));
         }
 
         [Test]
@@ -247,8 +250,52 @@ namespace Larsen.Coeur.Tests
         {
             var combo = Monte(1000, Regles(plafond: 2));
 
-            Assert.That(combo.Valeur, Is.EqualTo(1000), "le plafond borne les couches, pas le combo");
+            Assert.That(combo.Valeur, Is.EqualTo(Maximum), "mille gestes justes montent le combo jusqu'à son maximum");
             Assert.That(combo.CouchesOuvertes, Is.EqualTo(2));
+        }
+
+        // ------------------------------- le maximum
+
+        [Test]
+        public void LeComboNeDepassePasSonMaximum()
+        {
+            var combo = new Combo(Regles());
+            for (int k = 0; k < Maximum + 50; k++)
+            {
+                combo.GesteJuste(k);
+                Assert.That(combo.Valeur, Is.EqualTo(Math.Min(k + 1, Maximum)), $"après le geste juste du temps {k}");
+            }
+        }
+
+        [Test]
+        public void AuMaximumUnGesteJusteRepousseQuandMemeLErosion()
+        {
+            var combo = Monte(Maximum + 10);
+            long dernier = Maximum + 9;
+            combo.Avancer(dernier + Delai);
+            combo.GesteJuste(dernier + Delai);
+            combo.Avancer(dernier + 2 * Delai);
+
+            Assert.That(combo.Valeur, Is.EqualTo(Maximum), "le geste juste au maximum ne fait pas repartir le délai");
+        }
+
+        [Test]
+        public void DepuisLeMaximumUnCoupRecuFermeUneCouche()
+        {
+            var combo = Monte(Maximum + 100);
+            Assert.That(combo.CouchesOuvertes, Is.EqualTo(4), "le maximum n'ouvre pas les quatre couches");
+
+            combo.CoupRecu();
+            Assert.That(combo.Valeur, Is.EqualTo(Maximum - Chute));
+            Assert.That(combo.CouchesOuvertes, Is.EqualTo(3), "un coup reçu au maximum ne fait retomber aucune couche");
+        }
+
+        [TestCase(4, 18)]
+        [TestCase(2, 4)]
+        [TestCase(1, 0)]
+        public void UnMaximumEgalAuSeuilDeLaDerniereCoucheDisponibleEstAccepte(int plafond, int maximum)
+        {
+            Assert.That(Regles(plafond: plafond, maximum: maximum).Maximum, Is.EqualTo(maximum));
         }
 
         [Test]
@@ -269,13 +316,14 @@ namespace Larsen.Coeur.Tests
             Assert.That(regles.TempsAvantLErosion, Is.EqualTo(Delai));
             Assert.That(regles.ErosionParTemps, Is.EqualTo(Pas));
             Assert.That(regles.Plafond, Is.EqualTo(4));
+            Assert.That(regles.Maximum, Is.EqualTo(Maximum));
         }
 
         [Test]
         public void LesSeuilsSontCopies()
         {
             var seuils = new[] { 0, 4, 10, 18 };
-            var regles = new ReglesDuCombo(seuils, Chute, Delai, Pas, 4);
+            var regles = new ReglesDuCombo(seuils, Chute, Delai, Pas, 4, Maximum);
             seuils[1] = 50;
 
             Assert.That(regles.Seuils[1], Is.EqualTo(4), "changer le tableau donné après coup change les règles");
@@ -283,24 +331,27 @@ namespace Larsen.Coeur.Tests
 
         private static IEnumerable<TestCaseData> ReglesFausses()
         {
-            yield return new TestCaseData(null, Chute, Delai, Pas, 1).SetName("DesSeuilsAbsentsSontRefuses");
-            yield return new TestCaseData(new int[0], Chute, Delai, Pas, 1).SetName("DesSeuilsVidesSontRefuses");
-            yield return new TestCaseData(new[] { 1, 4, 10 }, Chute, Delai, Pas, 3).SetName("UnPremierSeuilQuiNEstPasZeroEstRefuse");
-            yield return new TestCaseData(new[] { 0, 4, 4, 18 }, Chute, Delai, Pas, 4).SetName("DeuxSeuilsEgauxSontRefuses");
-            yield return new TestCaseData(new[] { 0, 10, 4, 18 }, Chute, Delai, Pas, 4).SetName("DesSeuilsQuiDescendentSontRefuses");
-            yield return new TestCaseData(Seuils, 0, Delai, Pas, 4).SetName("UneChuteNulleEstRefusee");
-            yield return new TestCaseData(Seuils, -3, Delai, Pas, 4).SetName("UneChuteNegativeEstRefusee");
-            yield return new TestCaseData(Seuils, Chute, 0, Pas, 4).SetName("UnDelaiNulEstRefuse");
-            yield return new TestCaseData(Seuils, Chute, Delai, 0, 4).SetName("UnPasNulEstRefuse");
-            yield return new TestCaseData(Seuils, Chute, Delai, -1, 4).SetName("UnPasNegatifEstRefuse");
-            yield return new TestCaseData(Seuils, Chute, Delai, Pas, 0).SetName("UnPlafondNulEstRefuse");
-            yield return new TestCaseData(Seuils, Chute, Delai, Pas, 5).SetName("UnPlafondAuDelaDesSeuilsEstRefuse");
+            yield return new TestCaseData(null, Chute, Delai, Pas, 1, Maximum).SetName("DesSeuilsAbsentsSontRefuses");
+            yield return new TestCaseData(new int[0], Chute, Delai, Pas, 1, Maximum).SetName("DesSeuilsVidesSontRefuses");
+            yield return new TestCaseData(new[] { 1, 4, 10 }, Chute, Delai, Pas, 3, Maximum).SetName("UnPremierSeuilQuiNEstPasZeroEstRefuse");
+            yield return new TestCaseData(new[] { 0, 4, 4, 18 }, Chute, Delai, Pas, 4, Maximum).SetName("DeuxSeuilsEgauxSontRefuses");
+            yield return new TestCaseData(new[] { 0, 10, 4, 18 }, Chute, Delai, Pas, 4, Maximum).SetName("DesSeuilsQuiDescendentSontRefuses");
+            yield return new TestCaseData(Seuils, 0, Delai, Pas, 4, Maximum).SetName("UneChuteNulleEstRefusee");
+            yield return new TestCaseData(Seuils, -3, Delai, Pas, 4, Maximum).SetName("UneChuteNegativeEstRefusee");
+            yield return new TestCaseData(Seuils, Chute, 0, Pas, 4, Maximum).SetName("UnDelaiNulEstRefuse");
+            yield return new TestCaseData(Seuils, Chute, Delai, 0, 4, Maximum).SetName("UnPasNulEstRefuse");
+            yield return new TestCaseData(Seuils, Chute, Delai, -1, 4, Maximum).SetName("UnPasNegatifEstRefuse");
+            yield return new TestCaseData(Seuils, Chute, Delai, Pas, 0, Maximum).SetName("UnPlafondNulEstRefuse");
+            yield return new TestCaseData(Seuils, Chute, Delai, Pas, 5, Maximum).SetName("UnPlafondAuDelaDesSeuilsEstRefuse");
+            yield return new TestCaseData(Seuils, Chute, Delai, Pas, 4, 17).SetName("UnMaximumSousLeSeuilDeLaDerniereCoucheEstRefuse");
+            yield return new TestCaseData(Seuils, Chute, Delai, Pas, 2, 3).SetName("UnMaximumSousLeSeuilDeLaDerniereCoucheDisponibleEstRefuse");
+            yield return new TestCaseData(Seuils, Chute, Delai, Pas, 4, -1).SetName("UnMaximumNegatifEstRefuse");
         }
 
         [TestCaseSource(nameof(ReglesFausses))]
-        public void DesReglesHorsDeLeurDomaineSontRefusees(int[]? seuils, int chute, int delai, int pas, int plafond)
+        public void DesReglesHorsDeLeurDomaineSontRefusees(int[]? seuils, int chute, int delai, int pas, int plafond, int maximum)
         {
-            Assert.Throws(Is.InstanceOf<ArgumentException>(), () => new ReglesDuCombo(seuils!, chute, delai, pas, plafond));
+            Assert.Throws(Is.InstanceOf<ArgumentException>(), () => new ReglesDuCombo(seuils!, chute, delai, pas, plafond, maximum));
         }
 
         [Test]

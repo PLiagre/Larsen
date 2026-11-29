@@ -21,6 +21,7 @@ MonoBehaviour:
   tempsAvantLErosion: 4
   erosionParTemps: 1
   couchesDisponibles: 4
+  comboMaximal: 24
   tailleDuCompteur: 28
   hauteurDuCompteur: 1.3
   decalageDuCompteur: {x: 24, y: 8}

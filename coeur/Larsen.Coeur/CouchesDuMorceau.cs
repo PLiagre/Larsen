@@ -41,6 +41,9 @@ namespace Larsen.Coeur
     ///     premier échantillon de la mesure, pour que le son n'en claque pas.
     /// Le jeu demande depuis un seul fil ; le fil audio lit le plan sans verrou : un état ne change plus une
     /// fois fait, et le plan se remplace d'un seul coup.
+    /// Les états ne sont jamais élagués : un de plus par changement, au plus un par mesure, soit quelques
+    /// centaines par heure de morceau. La lecture part du plus récent, donc elle ne s'allonge pas avec eux ;
+    /// les garder laisse une lecture qui recule (un recalage) retrouver ce qui a été entendu.
     /// </summary>
     public sealed class CouchesDuMorceau
     {

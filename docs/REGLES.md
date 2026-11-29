@@ -979,6 +979,10 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
 - Il monte d'un par geste pressé sur le temps : l'attaque, le dash ou la
   parade, quand l'action est acceptée et jugée sur le temps (« Le jugement du
   temps »).
+- Il ne dépasse pas `comboMaximal`. Le maximum est assez bas pour qu'un seul
+  coup reçu, depuis lui, referme une couche : un joueur qui tient le temps
+  entend encore le morceau retomber quand il est touché. Au maximum, un geste
+  juste ne fait plus monter le combo, mais repousse toujours l'érosion.
 - Un geste hors du temps ne change rien : il n'ajoute ni ne retire, et ne
   repousse pas l'érosion.
 - Un coup reçu retire `chuteSurUnCoup`, sans descendre sous zéro. Il ne change
@@ -992,6 +996,13 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
   - Une lecture qui recule ne rend rien.
   - Sans morceau qui joue, aucun geste n'est jugé, donc rien ne monte ; avant le
     premier échantillon du morceau, rien ne s'érode.
+  - Le morceau se recale sur la musique entendue avant que le combo lise son
+    temps, quel que soit l'ordre des objets à l'image.
+  - **Limite connue** : une pause plus longue qu'une demi-boucle laisse
+    l'horloge en avance de boucles entières que personne n'a entendues (le
+    recalage ramène l'écart dans une demi-boucle). Leurs temps comptent dans
+    l'érosion : une longue pause érode le combo. La correction viendra avec
+    l'écran de pause.
 - Le code vit dans le cœur (`Combo`, `ReglesDuCombo`) et dans `ComboDuHeros`.
   Quand le morceau joue ses tambours seuls (des couches refusées), le combo
   monte et s'érode, mais ne demande aucune couche.
@@ -1002,12 +1013,13 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
   combo), borné par `couchesDisponibles`, le plafond.
 - Le premier seuil vaut 0 : la première couche joue toujours. Les couches
   s'ouvrent donc dans l'ordre et se referment dans l'ordre inverse.
-- Le plafond vaut 4 pour l'instant ; le butin le fixera plus tard. Il borne les
-  couches, pas le combo.
+- Le plafond vaut 4 pour l'instant ; le butin le fixera plus tard. Le plafond
+  borne les couches, et le maximum borne le combo.
 - Des règles sont refusées à la construction : des seuils absents, vides, dont
   le premier n'est pas 0, ou qui ne montent pas strictement ; une chute, un
   délai ou un pas d'érosion inférieur à 1 ; un plafond hors de [1 ; nombre de
-  seuils].
+  seuils] ; un maximum sous le seuil de la dernière couche disponible, qui ne
+  s'ouvrirait jamais.
 
 **Le changement d'état au début de la mesure suivante**
 
@@ -1118,6 +1130,7 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
 | délai de l'érosion | `tempsAvantLErosion` | 4 temps |
 | érosion par temps | `erosionParTemps` | 1 de combo par temps |
 | plafond des couches | `couchesDisponibles` | 4 couches |
+| combo le plus haut | `comboMaximal` | 24 de combo |
 | taille du compteur | `tailleDuCompteur` | 28 points |
 | hauteur du compteur | `hauteurDuCompteur` | 1,3 m au-dessus du pivot du héros |
 | décalage du compteur, à droite | `decalageDuCompteur.x` | 24 pixels |
@@ -1151,7 +1164,9 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
 - `dotnet test coeur/Larsen.Coeur.sln --filter Combo` : la montée, le hors-temps
   sans effet, la chute avec plancher, l'érosion après le délai au même compte
   quel que soit le découpage des lectures, les seuils dans l'ordre, un plafond
-  de 2 qui borne un combo de 1 000, les règles refusées.
+  de 2 qui borne les couches d'un combo monté mille fois, le maximum que le
+  combo ne dépasse pas et d'où un coup reçu referme une couche, les règles
+  refusées, dont un maximum sous le seuil de la dernière couche disponible.
 - `dotnet test coeur/Larsen.Coeur.sln --filter CouchesDuMorceau` : dix mille
   demandes au hasard, en tampons de 128 à 1 024 échantillons, sur cinq minutes à
   120 et 128 battements par minute. Chaque changement s'entend au premier
@@ -1170,8 +1185,10 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
     sources jouent le même échantillon, à écart nul, et c'est celui que le gain
     de chacune calcule. Chaque changement de gain tombe au premier échantillon
     d'une mesure. Une couche partie une image plus tard et un clip plus long
-    d'un échantillon sont vus ;
-  - `ComboDuHerosTests` : le combo, par un vrai héros ;
+    d'un échantillon sont vus. Sur l'asset livré, depuis le maximum, un seul coup
+    reçu ferme une couche ;
+  - `ComboDuHerosTests` : le combo, par un vrai héros ; il fait recaler le
+    morceau avant de lire son temps ;
   - `CompteurDuComboTests` : le compteur ;
   - `AreneTests` : le combo et le compteur de l'arène ;
   - `CouleurDuDangerTests` : la couleur du compteur ;

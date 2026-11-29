@@ -30,7 +30,13 @@ namespace Larsen.Coeur
         /// <summary>Le nombre de couches disponibles, entre 1 et le nombre de seuils : le combo n'ouvre jamais au-delà.</summary>
         public int Plafond { get; }
 
-        public ReglesDuCombo(IReadOnlyList<int> seuils, int chute, int tempsAvantLErosion, int erosionParTemps, int plafond)
+        /// <summary>
+        /// Le combo le plus haut, au moins le seuil de la dernière couche disponible : un geste juste ne le dépasse
+        /// pas. Il borne ce qu'un coup reçu doit défaire pour qu'une couche retombe.
+        /// </summary>
+        public int Maximum { get; }
+
+        public ReglesDuCombo(IReadOnlyList<int> seuils, int chute, int tempsAvantLErosion, int erosionParTemps, int plafond, int maximum)
         {
             if (seuils == null)
             {
@@ -72,15 +78,22 @@ namespace Larsen.Coeur
             {
                 throw new ArgumentOutOfRangeException(nameof(plafond), plafond, $"le plafond des couches est entre 1 et le nombre de seuils, {_seuils.Length}");
             }
+            int dernierSeuil = _seuils[plafond - 1];
+            if (maximum < dernierSeuil)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maximum), maximum, $"le combo le plus haut est sous le seuil de la dernière couche disponible ({dernierSeuil}) : elle ne s'ouvrirait jamais");
+            }
             Chute = chute;
             TempsAvantLErosion = tempsAvantLErosion;
             ErosionParTemps = erosionParTemps;
             Plafond = plafond;
+            Maximum = maximum;
         }
     }
 
     /// <summary>
-    /// Le combo du joueur. Il monte d'un par geste sur le temps ; un geste hors du temps ne retire ni
+    /// Le combo du joueur. Il monte d'un par geste sur le temps, sans dépasser
+    /// <see cref="ReglesDuCombo.Maximum"/> ; un geste hors du temps ne retire ni
     /// n'ajoute rien. Un coup reçu lui retire la chute, sans descendre sous zéro. Quand
     /// <see cref="ReglesDuCombo.TempsAvantLErosion"/> temps sont passés depuis le temps du dernier geste
     /// juste, chaque temps de plus lui retire <see cref="ReglesDuCombo.ErosionParTemps"/>, sans descendre
@@ -118,10 +131,10 @@ namespace Larsen.Coeur
             }
         }
 
-        /// <summary>Un geste sur le temps, rapporté au temps <paramref name="temps"/> de la carte : le combo monte d'un, et le délai de l'érosion repart de ce temps.</summary>
+        /// <summary>Un geste sur le temps, rapporté au temps <paramref name="temps"/> de la carte : le combo monte d'un, jusqu'à son maximum, et le délai de l'érosion repart de ce temps, même au maximum.</summary>
         public void GesteJuste(long temps)
         {
-            if (Valeur < int.MaxValue)
+            if (Valeur < _regles.Maximum)
             {
                 Valeur++;
             }
