@@ -54,18 +54,18 @@ Tout ce qui précède le premier lot, en mode direct.
 **Fait.** Le dépôt privé ; la chaîne de Forge copiée puis adaptée, avec ses
 tests ; `atelier.toml` ; les règles, la vision, cette feuille de route ; le
 gabarit d'une fiche ; la CI (`tests.yml`, `security.yml`) ; les workflows du
-PC que le pilote appelle (`lot-pc.yml`, `sonde-pc.yml`, `testeur-pc.yml`),
-tournés vers `D:\Larsen` ; l'étape 0 sur GitHub, l'étape 1 préparée.
+PC que le pilote appelle (`lot-pc.yml`, `sonde-pc.yml`, `testeur-pc.yml`,
+`build-nuit.yml`) et `unity.yml`, tournés vers `D:\Larsen` ; le projet
+Unity 6 dans `unity/` : une arène nue, les assemblies `Larsen`,
+`Larsen.Editeur` et `Larsen.Tests`, la capture
+(`Larsen.Capture.Photographier`) et le build (`Larsen.Build.Construire`),
+joués sur le PC ; l'étape 0 sur GitHub, l'étape 1 préparée.
 
 **Reste, avant que la chaîne puisse mener un lot.**
 
 | quoi | pourquoi | à qui |
 |---|---|---|
-| le projet Unity 6 dans `unity/`, avec son assembly de tests `Larsen.Tests` | un lot `pc` y travaille | mode direct |
-| les outils d'éditeur que la chaîne appelle : `Larsen.Capture.Photographier` (les scénarios de capture) et le build figé d'une étape | le PC photographie un lot et fige le build d'une étape par eux | mode direct, repris de Forge |
-| `unity.yml` et `build-nuit.yml` | le pilote lance `build-nuit.yml` pour figer le build d'une étape ; un test de la chaîne les attend (`test_disponibilite.py`, marqué en attente) | mode direct |
-| `atelier/captures.py` : retirer la photo de carte de Forge, inerte ici | elle n'a plus d'objet | mode direct |
-| l'outil du testeur (`jouer_le_build.ps1`) essayé sur un build de Larsen | il a été renommé, pas rejoué | mode direct, quand un build existe |
+| l'outil du testeur (`jouer_le_build.ps1`) essayé sur un build de Larsen | il lance maintenant le jeu seul, mais n'a encore joué aucun build : il prend l'écran, et ne s'essaie que le propriétaire loin du clavier | mode direct, avec l'accord du propriétaire |
 | `dotnet` sur le VPS | les lots du cœur y jouent leurs tests | propriétaire, ou mode direct sur le VPS |
 | deux runners du PC enregistrés sur ce dépôt (`pc-larsen`, `pc-larsen-2`, étiquettes `self-hosted, Windows, unity`) | ceux de Forge ne servent que Forge | propriétaire |
 | le pilote du VPS tourné vers ce dépôt (`~/Larsen`, `atelier/crons/installer.sh`) | la chaîne ne part que par lui | propriétaire |

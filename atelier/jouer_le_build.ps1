@@ -1,11 +1,11 @@
 param([string]$Action = "sonde", [string]$Gestes = "", [int]$Attente = 35,
       [string]$Build = $env:LARSEN_TESTEUR_BUILD, [string]$Sortie = $env:LARSEN_TESTEUR_SORTIE)
-# L'outil de jeu du testeur : il joue un build fige comme un joueur le lance (son lanceur embarque, sans taille
-# d'ecran imposee), par la seule fenetre du jeu.
+# L'outil de jeu du testeur : il joue un build fige comme un joueur le lance (le jeu seul, sans taille d'ecran
+# imposee), par la seule fenetre du jeu.
 #   -Action sonde    le bureau est-il libre ? (LIBRE, ou OCCUPE et sa raison) ; ne lance rien ;
-#   -Action lancer   demarre le lanceur du build et attend la fenetre ;
+#   -Action lancer   demarre le jeu du build et attend sa fenetre ;
 #   -Action gestes   joue une liste de gestes dans la fenetre du jeu deja ouverte ;
-#   -Action fermer   ferme le jeu ; son lanceur arrete le service du monde.
+#   -Action fermer   ferme le jeu.
 # Le build et le dossier des photos viennent de l'environnement : celui qui joue ne les choisit pas.
 #
 # Le PC est celui du proprietaire, qui s'en sert. L'outil ne lance donc rien tant qu'il est au clavier (une
@@ -119,13 +119,11 @@ if ($Action -eq "lancer") {
     $avant = [Bureau]::DerniereEntree(); $m = Lire-La-Main
     $duProprietaire = [string]$avant; if ([string]$avant -eq [string]$m[0] -and [uint32]$m[3] -gt 0) { $duProprietaire = [string]$m[3] }
     New-Item -ItemType Directory -Force (Join-Path $Sortie "publication") | Out-Null
-    # Les memes arguments que le Jouer.cmd du build : son lanceur embarque, la carte, le jeu sans taille d'ecran imposee.
-    $source = Join-Path $Build "source"
-    $lanceur = Start-Process -FilePath py -ArgumentList @("`"$source\pc\jouer.py`"", "--carte", "--", "`"$exe`"") -WorkingDirectory $source -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Sortie\lanceur.txt" -RedirectStandardError "$Sortie\lanceur-erreurs.txt"
-    Set-Content -Path "$Sortie\lanceur.pid" -Value $lanceur.Id
+    # Comme le Jouer.cmd du build : le jeu seul, sans argument, sans taille d'ecran imposee.
+    Start-Process -FilePath $exe -WorkingDirectory $Build | Out-Null
     $jeu = $null
     for ($i = 0; $i -lt 90 -and -not $jeu; $i++) { Start-Sleep -Seconds 1; $jeu = Jeu }
-    if (-not $jeu) { Write-Output "ECHEC : la fenetre du jeu n'est pas venue"; Get-Content "$Sortie\lanceur-erreurs.txt" -ErrorAction SilentlyContinue | Select-Object -Last 5; exit 2 }
+    if (-not $jeu) { Write-Output "ECHEC : la fenetre du jeu n'est pas venue"; exit 2 }
     Start-Sleep -Seconds $Attente
     # Le proprietaire a pu revenir pendant le lancement, ou rien n'y a touche au clavier ni a la souris : le jeu ne
     # lui prend alors pas le premier plan.
@@ -141,9 +139,7 @@ if ($Action -eq "lancer") {
 
 if ($Action -eq "fermer") {
     Get-Process -Name Larsen -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
-    Start-Sleep -Seconds 5
-    $id = Get-Content "$Sortie\lanceur.pid" -ErrorAction SilentlyContinue
-    if ($id -and (Get-Process -Id $id -ErrorAction SilentlyContinue)) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Seconds 2
     Write-Output "FERME"
     exit 0
 }
@@ -216,7 +212,7 @@ foreach ($geste in ($Gestes -split ";" | Where-Object { $_.Trim() })) {
         "molette" { Point ([int]$m[1]) ([int]$m[2]); $crans = [int]$m[3]; $pas = [Math]::Sign($crans) * 120; for ($k = 0; $k -lt [Math]::Abs($crans); $k++) { [Bureau]::mouse_event(0x800, 0, 0, $pas, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 } }
         "touche" { $c = [Convert]::ToByte($m[1], 16); [Bureau]::keybd_event(0, $c, 0x8, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [Bureau]::keybd_event(0, $c, 0xA, [UIntPtr]::Zero) }
         "tenir" { $c = [Convert]::ToByte($m[1], 16); [Bureau]::keybd_event(0, $c, 0x8, [UIntPtr]::Zero); Start-Sleep -Milliseconds ([int]$m[2]); [Bureau]::keybd_event(0, $c, 0xA, [UIntPtr]::Zero) }
-        # La carte lit le deplacement brut de la souris : le glisse part en mouvements relatifs, bouton tenu.
+        # Un jeu peut lire le deplacement brut de la souris : le glisse part en mouvements relatifs, bouton tenu.
         "glisser" { Point ([int]$m[1]) ([int]$m[2]); [Bureau]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; $dx = ([int]$m[3] - [int]$m[1]) / 10; $dy = ([int]$m[4] - [int]$m[2]) / 10; for ($k = 1; $k -le 10; $k++) { [Bureau]::mouse_event(1, [int]$dx, [int]$dy, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40 }; [Bureau]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
         "attendre" { Start-Sleep -Seconds ([int]$m[1]) }
         "photo" { Photo $m[1] }

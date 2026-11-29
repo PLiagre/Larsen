@@ -1,0 +1,14 @@
+{
+  "name": "Larsen.Editeur",
+  "rootNamespace": "Larsen",
+  "references": [
+    "Larsen",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "UnityEngine.UI"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": false
+}

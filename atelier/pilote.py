@@ -804,8 +804,9 @@ class Pilote:
         self.noter(numero, "base fusionnée", "avant le passage")
 
     def _photographier(self, chemin: Path, lot: Lot, sha: str) -> Photos:
-        return Photos(urls=captures.photographier_lot(self.depot, self.gh.depot, chemin, lot.numero, sha,
-                                                      f"{self.maintenant():%Y-%m-%d}"))
+        """Ce que le VPS voit d'une révision poussée : rien. Il n'a pas Unity, et ce qu'il mène (le cœur,
+        les outils) ne se voit pas à l'écran ; le passage d'un lot `pc` apporte son propre photographe."""
+        return Photos()
 
     # -------------------------------------------------------------- la CI
     def _erreur_ci(self, numero_pr: int) -> str:

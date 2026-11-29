@@ -1,0 +1,22 @@
+{
+  "name": "Larsen.Tests",
+  "rootNamespace": "Larsen.Tests",
+  "references": [
+    "Larsen",
+    "Larsen.Editeur",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "autoReferenced": false
+}

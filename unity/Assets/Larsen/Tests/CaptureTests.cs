@@ -1,0 +1,81 @@
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Larsen.Tests
+{
+    // Ce que la chaîne attend de la capture avant de la lancer : des scénarios qu'elle sait jouer, et une mesure
+    // de ce qui a changé depuis le plan fixe qui ne dit pas « rien » quand elle ne sait pas.
+    public class CaptureTests
+    {
+        [Test]
+        public void ChaqueScenarioDuProjetEstBienForme()
+        {
+            var scenarios = Capture.Scenarios();
+            Assert.That(scenarios, Is.Not.Empty, "aucun scénario de capture dans le projet : l'exemple au moins doit s'y trouver");
+            var defauts = scenarios.Where(s => s.defaut != null)
+                .Select(s => s.methode.DeclaringType + "." + s.methode.Name + " : " + s.defaut).ToArray();
+            Assert.That(defauts, Is.Empty);
+        }
+
+        [Test]
+        public void UnGroupeRendSesScenariosDansLOrdreDeLeurNom()
+        {
+            var noms = Capture.Scenarios().Where(s => s.marque.Groupe == "exemple").Select(s => s.marque.Nom).ToArray();
+            Assert.That(noms, Is.Not.Empty);
+            Assert.That(noms, Is.Ordered.Using<string>(string.CompareOrdinal));
+            Assert.That(Capture.ScenariosDuGroupe("exemple").Length, Is.EqualTo(noms.Length));
+        }
+
+        [Test]
+        public void UnGroupeInconnuOuVideNAAucunScenario()
+        {
+            Assert.That(Capture.ScenariosDuGroupe(""), Is.Empty);
+            Assert.That(Capture.ScenariosDuGroupe(null), Is.Empty);
+            Assert.That(Capture.ScenariosDuGroupe("groupe-que-personne-n-a-ecrit"), Is.Empty);
+        }
+
+        [TestCase("heros", "frappe", true)]
+        [TestCase("geste-sur-le-temps", "anneau-2", true)]
+        [TestCase("Heros", "frappe", false)]
+        [TestCase("heros", "frappe au sol", false)]
+        [TestCase("héros", "frappe", false)]
+        [TestCase("", "frappe", false)]
+        [TestCase("heros", null, false)]
+        public void UnNomDeScenarioNAQueDesMinusculesDesChiffresEtDesTirets(string groupe, string nom, bool permis)
+        {
+            Assert.That(new ScenarioDeCaptureAttribute(groupe, nom).Defaut() == null, Is.EqualTo(permis));
+        }
+
+        static Color32[] Image(int taille, byte gris) => Enumerable.Repeat(new Color32(gris, gris, gris, 255), taille).ToArray();
+
+        [Test]
+        public void DeuxImagesPareillesNOntAucunEcart()
+        {
+            Assert.That(Capture.Ecart(Image(100, 80), Image(100, 80)), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void LEcartEstLaPartDesPixelsQuiOntChange()
+        {
+            var photo = Image(100, 80);
+            for (int i = 0; i < 25; i++) photo[i] = new Color32(200, 80, 80, 255);
+            Assert.That(Capture.Ecart(Image(100, 80), photo), Is.EqualTo(0.25).Within(1e-9));
+        }
+
+        [Test]
+        public void UnFremissementSousLeSeuilNeComptePas()
+        {
+            Assert.That(Capture.Ecart(Image(100, 80), Image(100, 90)), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void SansPlanFixeComparableToutEstDitChange()
+        {
+            Assert.That(Capture.Ecart(null, Image(100, 80)), Is.EqualTo(1));
+            Assert.That(Capture.Ecart(Image(100, 80), null), Is.EqualTo(1));
+            Assert.That(Capture.Ecart(Image(100, 80), Image(64, 80)), Is.EqualTo(1));
+            Assert.That(Capture.Ecart(new Color32[0], new Color32[0]), Is.EqualTo(1));
+        }
+    }
+}

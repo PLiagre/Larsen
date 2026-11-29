@@ -1,0 +1,91 @@
+name: build-nuit
+
+# Le build Windows du jeu, sur le PC du propriétaire.
+#
+# Le pilote le lance sous un nom (`palier-3`) quand une étape n'a plus de lot
+# ouvert : c'est le build figé de l'étape, celui que le propriétaire joue
+# manette en main et que le testeur joue par l'écran. Lancé à la main sans
+# nom, il construit master sous `dernier`. Il ne tourne pas à heure fixe ;
+# son nom est celui par lequel le pilote l'appelle (`atelier/palier.py`).
+#
+# Il part de master, dans un worktree de D:\Larsen qui n'est qu'à lui
+# (.atelier\chantiers\build, dont la Library Unity reste chaude d'un build à
+# l'autre), et dépose le joueur dans D:\Larsen\builds, avec son `Jouer.cmd`.
+# Le build embarque les packs achetés : il ne quitte jamais le PC.
+#
+# Le PC a deux runners : un build peut tourner pendant qu'un lot travaille
+# sur l'autre. Il ne touche donc jamais au chantier d'un lot : remettre ce
+# chantier sur master déferait le travail en cours, et Unity n'ouvre pas
+# deux fois le même projet.
+#
+# Un PC éteint garde le travail en file : il part au réveil. Le groupe de
+# concurrence n'est qu'aux builds, jamais partagé avec les lots : deux
+# builds se suivent au lieu d'ouvrir le même projet ensemble, et un build en
+# file n'annule l'envoi d'aucun lot.
+
+on:
+  workflow_dispatch:
+    inputs:
+      nom:
+        description: "un build figé sous ce nom (palier-3) ; vide : master, sous « dernier »"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-nuit
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Le PC en pause pour la chaîne (variable PC_ACTIF = non, voir
+    # docs/WORKFLOW.md) ne construit pas. Un lancement à la main part
+    # toujours : c'est un geste du propriétaire.
+    if: ${{ vars.PC_ACTIF != 'non' || github.event_name == 'workflow_dispatch' }}
+    runs-on: [self-hosted, Windows, unity]
+    timeout-minutes: 120
+    steps:
+      - name: Construire le joueur depuis master
+        shell: powershell
+        env:
+          NOM: ${{ inputs.nom }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git -C D:\Larsen fetch --quiet --prune origin
+          $w = 'D:\Larsen\.atelier\chantiers\build'
+          if (-not (Test-Path "$w\.git")) { git -C D:\Larsen worktree add --force --detach $w origin/master }
+          git -C $w checkout --quiet --force --detach origin/master
+          # Les packs achetés, s'il y en a : reliés, jamais copiés.
+          $packs = 'D:\Larsen\unity\Assets\Vendor'
+          if ((Test-Path $packs) -and -not (Test-Path "$w\unity\Assets\Vendor")) { cmd /c mklink /J "$w\unity\Assets\Vendor" $packs | Out-Null }
+          if ((Test-Path "$packs.meta") -and -not (Test-Path "$w\unity\Assets\Vendor.meta")) { Copy-Item "$packs.meta" "$w\unity\Assets\" }
+          $version = (Select-String -Path "$w\unity\ProjectSettings\ProjectVersion.txt" -Pattern '^m_EditorVersion: (.+)$').Matches[0].Groups[1].Value.Trim()
+          $unity = "C:\Program Files\Unity\Hub\Editor\$version\Editor\Unity.exe"
+          # Un build figé garde son nom. Sans nom, le joueur se construit à part : un build qui échoue ne
+          # casse pas le `dernier` qu'on joue.
+          $fige = ($env:NOM -match '^[A-Za-z0-9][A-Za-z0-9_-]*$')
+          $nom = if ($fige) { $env:NOM } else { 'en-cours' }
+          $sortie = "D:\Larsen\builds\$nom"
+          $journal = "D:\Larsen\builds\$nom.log"
+          if (-not $fige -and (Test-Path $sortie)) { Remove-Item -Recurse -Force $sortie }
+          New-Item -ItemType Directory -Force $sortie | Out-Null
+          $arguments = @('-batchmode', '-quit', '-projectPath', "`"$w\unity`"", '-executeMethod', 'Larsen.Build.Construire', '-larsenSortie', "`"$sortie`"", '-logFile', "`"$journal`"")
+          $p = Start-Process -FilePath $unity -ArgumentList $arguments -PassThru -NoNewWindow
+          $null = $p.Handle
+          $p.WaitForExit()
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$sortie\Larsen.exe")) {
+            Get-Content $journal -Tail 60
+            Write-Output "::error::le build a échoué (code $($p.ExitCode))"
+            exit 1
+          }
+          # Le lanceur du build : le jeu seul, avec les arguments qu'on lui passe.
+          Set-Content -Encoding ascii "$sortie\Jouer.cmd" "@echo off`r`nstart `"`" `"%~dp0Larsen.exe`" %*"
+          if ($fige) {
+            Write-Output "build figé : $sortie"
+            exit 0
+          }
+          if (Test-Path D:\Larsen\builds\dernier) { Remove-Item -Recurse -Force D:\Larsen\builds\dernier }
+          Rename-Item $sortie 'dernier'
+          Write-Output "build de master : D:\Larsen\builds\dernier"
