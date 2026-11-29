@@ -49,33 +49,34 @@ tient. L'étape 0 ne sert qu'à le savoir, vite et pour presque rien.
 
 ## La mise en place
 
-Tout ce qui précède le premier lot, en mode direct.
+Tout ce qui précédait le premier lot, fait en mode direct. La chaîne mène
+l'étape 0 depuis le 29 novembre 2026.
 
 **Fait.** Le dépôt privé ; la chaîne de Forge copiée puis adaptée, avec ses
 tests ; `atelier.toml` ; les règles, la vision, cette feuille de route ; le
 gabarit d'une fiche ; la CI (`tests.yml`, `security.yml`) ; les workflows du
 PC que le pilote appelle (`lot-pc.yml`, `sonde-pc.yml`, `testeur-pc.yml`,
-`build-nuit.yml`) et `unity.yml`, tournés vers `D:\Larsen` ; le projet
-Unity 6 dans `unity/` : une arène nue, les assemblies `Larsen`,
-`Larsen.Editeur` et `Larsen.Tests`, la capture
-(`Larsen.Capture.Photographier`) et le build (`Larsen.Build.Construire`),
-joués sur le PC ; l'étape 0 sur GitHub, l'étape 1 préparée.
+`build-nuit.yml`) et `unity.yml` ; le projet Unity 6 dans `unity/`, avec sa
+capture et son build ; l'étape 0 sur GitHub, l'étape 1 préparée.
 
-**Reste, avant que la chaîne puisse mener un lot.**
+Sur les machines :
+
+| où | quoi | comment le refaire |
+|---|---|---|
+| le VPS, compte `hermes` | le pilote tourné vers `~/Larsen` : sa ligne de crontab a remplacé celle de Forge | `atelier/crons/installer.sh`, puis `atelier-boucle jour` |
+| le VPS | `dotnet` 10, dans `~/.dotnet`, sans sudo, relié dans `~/.local/bin` | le script `dotnet-install.sh` de Microsoft, `--channel 10.0` |
+| le VPS | la chaîne de Forge à l'arrêt, son dépôt intact dans `~/Forge` ; son journal local rangé sous `~/.atelier/journal-forge.jsonl` | pour y revenir : `~/Forge/atelier/crons/installer.sh`, qui reprend la ligne de crontab |
+| le PC | deux runners (`pc-larsen`, `pc-larsen-2`), lancés dans la session ouverte par deux tâches planifiées | `pc\Installer_Runners.cmd` |
+| le PC | la tâche planifiée du testeur, `LarsenTesteur` | `pc\Installer_Testeur.cmd` |
+
+**Reste.** Rien de cela ne retient un lot.
 
 | quoi | pourquoi | à qui |
 |---|---|---|
-| l'outil du testeur (`jouer_le_build.ps1`) essayé sur un build de Larsen | il lance maintenant le jeu seul, mais n'a encore joué aucun build : il prend l'écran, et ne s'essaie que le propriétaire loin du clavier | mode direct, avec l'accord du propriétaire |
-| `dotnet` sur le VPS | les lots du cœur y jouent leurs tests | propriétaire, ou mode direct sur le VPS |
-| deux runners du PC enregistrés sur ce dépôt (`pc-larsen`, `pc-larsen-2`, étiquettes `self-hosted, Windows, unity`) | ceux de Forge ne servent que Forge | propriétaire |
-| la pause du PC levée (`PC_ACTIF = oui`, par `pc\Disponibilite.cmd` ou dans les variables d'Actions du dépôt) | elle est posée tant qu'aucun runner n'existe : sans elle, chaque poussée sur `unity/` laisse un travail en file ; avec elle, le pilote n'envoie aucun lot au PC | propriétaire, une fois les runners enregistrés |
-| le pilote du VPS tourné vers ce dépôt (`~/Larsen`, `atelier/crons/installer.sh`) | la chaîne ne part que par lui | propriétaire |
-| la chaîne de Forge mise à l'arrêt (`atelier-boucle arret`), son dépôt intact | les deux partagent l'abonnement et le PC | propriétaire |
-| la protection de master (`tests` et `gitleaks` exigés) | une PR entre seule sur CI verte | propriétaire |
-| la tâche planifiée du testeur (`pc\Installer_Testeur.cmd`) | il joue dans la session ouverte | propriétaire, quand un build existe |
-
-Tant que cette liste n'est pas vidée, le pilote ne doit pas être tourné vers
-ce dépôt : les lots de l'étape 0 partiraient sans projet Unity.
+| la protection de master (`tests` et `gitleaks` exigés) | GitHub la refuse à un dépôt privé sans formule payante : c'est une dépense. Sans elle, le pilote ne fusionne toujours qu'après la CI verte et la relecture, mais rien n'empêche une fusion à la main avant le vert | propriétaire |
+| `dotnet` 10 sur le PC | il n'a que le SDK 8 : un lot `pc` qui touche `coeur/` ne peut pas y jouer les tests du cœur, que le VPS et la CI jouent en 10. `winget install Microsoft.DotNet.SDK.10`, dans un terminal administrateur | propriétaire |
+| les runners du PC en service | ils tournent sans mot de passe, donc seulement session ouverte : un PC redémarré sans ouvrir la session ne prend aucun lot. Les passer en service demande le mot de passe Windows du compte | propriétaire, s'il le veut |
+| l'outil du testeur (`jouer_le_build.ps1`) essayé sur un build de Larsen | il lance le jeu seul, mais n'a encore joué aucun build : il prend l'écran, et ne s'essaie que le propriétaire loin du clavier | mode direct, avec l'accord du propriétaire |
 
 ## Les étapes
 
