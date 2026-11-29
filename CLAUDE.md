@@ -4,15 +4,16 @@ Les règles du dépôt sont dans AGENTS.md, importé ici pour être chargé d'of
 
 @AGENTS.md
 
-La chaîne a ses propres règles et ses pièges, chargés quand on y travaille :
-`atelier/CLAUDE.md`.
+Chaque zone a ses règles et ses pièges, chargés quand on y travaille :
+`atelier/CLAUDE.md`, `unity/CLAUDE.md`.
 
 ## Où en est le dépôt
 
-Le dépôt vient d'être créé. Il porte la vision, la feuille de route, et la
-chaîne de Forge copiée puis adaptée. Il n'y a encore ni projet Unity, ni
-code du jeu, et la chaîne n'est pas branchée : ce qui reste à faire avant le
-premier lot est dans [CAP.md](CAP.md), section « La mise en place ».
+Le dépôt porte la vision, la feuille de route, la chaîne de Forge copiée
+puis adaptée, et un projet Unity vide : une arène nue, la capture et le
+build que la chaîne appelle, leurs tests. Il n'y a pas encore de code du
+jeu, et la chaîne n'est pas branchée : ce qui reste à faire avant le premier
+lot est dans [CAP.md](CAP.md), section « La mise en place ».
 
 ## Tester
 
@@ -30,6 +31,31 @@ La CI (`tests.yml`) joue trois travaux : `atelier`, `outils` (tout test
 Python hors de l'atelier) et `coeur` (`dotnet test` sur chaque solution de
 `coeur/`, s'il y en a). Unity n'y tourne pas : ses tests EditMode sont joués
 sur le PC par le passage d'un lot.
+
+Unity, sur le PC seulement, une instance par dossier de projet (les pièges
+sont dans `unity/CLAUDE.md`) :
+
+```powershell
+# les tests EditMode ; on lit testcasecount dans le XML
+& $unity -batchmode -projectPath unity -runTests -testPlatform EditMode -assemblyNames "Larsen.Tests" -testResults $xml -logFile $journal
+# le plan fixe de la scène, puis les photos d'un groupe de scénarios
+& $unity -batchmode -projectPath unity -executeMethod Larsen.Capture.Photographier -larsenCaptures $dossier -larsenScenario exemple -logFile $journal
+```
+
+`$unity` est `C:\Program Files\Unity\Hub\Editor\<version>\Editor\Unity.exe`,
+la version étant celle de `unity/ProjectSettings/ProjectVersion.txt` ;
+`$xml`, `$dossier` et `$journal` sont des chemins absolus.
+
+## Jouer
+
+```powershell
+# le build d'un worktree : le construire, puis le lancer
+& $unity -batchmode -quit -projectPath unity -executeMethod Larsen.Build.Construire -larsenSortie D:\Larsen\builds\<nom> -logFile $journal
+D:\Larsen\builds\<nom>\Larsen.exe
+```
+
+Le build figé d'une étape est construit par le PC (`build-nuit.yml`) dans
+`D:\Larsen\builds\palier-<n>`, avec son `Jouer.cmd`.
 
 ## La chaîne
 

@@ -118,7 +118,7 @@ Héritées de Forge, où chacune a coûté un défaut.
 | `atelier/` | la chaîne : le pilote, les rôles, le journal ; `crons/` pour le VPS ([atelier/CLAUDE.md](atelier/CLAUDE.md)) |
 | `pc/` | les lanceurs Windows de la chaîne |
 | `coeur/` | les règles du jeu en C# sans Unity : l'horloge, le jugement du temps. Posé par le premier lot |
-| `unity/` | le projet Unity. Posé par la mise en place |
+| `unity/` | le projet Unity : le jeu, ses tests EditMode, et les outils d'éditeur que la chaîne appelle, la capture et le build ([unity/CLAUDE.md](unity/CLAUDE.md)) |
 | `outils/` | les outils en Python : la découpe d'un morceau généré. Posé par son lot |
 
 Les commandes pour tester : [CLAUDE.md](CLAUDE.md).

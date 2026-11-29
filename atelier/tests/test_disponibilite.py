@@ -135,8 +135,6 @@ def test_un_depot_sans_toml_retombe_sur_le_depot_par_defaut(tmp_path):
     assert disponibilite.depot_du_projet(tmp_path) == disponibilite.DEPOT_PAR_DEFAUT
 
 
-@pytest.mark.xfail(strict=True, reason="unity.yml et build-nuit.yml arrivent avec le projet Unity : ce test "
-                                      "redevient exigé, et cette marque se retire, le jour où ils existent")
 def test_le_lanceur_nomme_un_fichier_qui_existe_et_les_workflows_lisent_la_meme_variable():
     from atelier.github import VARIABLE_PC
 
