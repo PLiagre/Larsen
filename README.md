@@ -37,8 +37,9 @@ Le dépôt reprend la chaîne d'agents de Forge, copiée et adaptée.
 | `docs/` | la vision, les règles du jeu, le workflow, les étapes préparées |
 | `atelier/` | la chaîne d'agents : le pilote, les rôles, le journal |
 | `pc/` | les lanceurs Windows de la chaîne |
+| `coeur/` | les règles du jeu en C# sans Unity : l'horloge du morceau ; ses tests et la console du relevé |
+| `unity/` | le projet Unity : le jeu, ses tests EditMode, la capture et le build |
 | `CAP.md` · `AGENTS.md` · `CLAUDE.md` · `atelier.toml` | le cap, les règles, le branchement de la chaîne |
 
-Le projet Unity (`unity/`), les règles du jeu en C# (`coeur/`) et les outils
-(`outils/`) n'existent pas encore : la mise en place et les premiers lots les
-posent.
+Le dossier des outils en Python (`outils/`) n'existe pas encore : son lot le
+pose.
