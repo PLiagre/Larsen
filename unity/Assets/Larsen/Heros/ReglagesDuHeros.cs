@@ -1,0 +1,49 @@
+using UnityEngine;
+
+namespace Larsen
+{
+    // Les chiffres du héros : ses durées, ses distances et la force du retour de ses coups. Aucun n'a de valeur
+    // dans le code : ils vivent dans `ReglagesDuHeros.asset`, et un champ à 0 veut dire « non réglé ».
+    // Les durées sont en secondes de jeu, les distances en mètres, les angles en degrés.
+    [CreateAssetMenu(menuName = "Larsen/Réglages du héros", fileName = "ReglagesDuHeros")]
+    public sealed class ReglagesDuHeros : ScriptableObject
+    {
+        [Header("Déplacement")]
+        [Tooltip("m/s, stick poussé à fond")]
+        public float vitesseDeMarche;
+
+        [Header("Attaque")]
+        [Tooltip("s : de la pression au coup, le héros reste planté")]
+        public float dureeDeLElan;
+        [Tooltip("s : la fenêtre où le coup touche")]
+        public float dureeDuCoup;
+        [Tooltip("s : après le coup, avant que le héros soit libre ; un mouvement l'abrège")]
+        public float dureeDeLaRecuperation;
+        [Tooltip("m : jusqu'où le coup touche, devant le héros")]
+        public float porteeDuCoup;
+        [Tooltip("degrés : de part et d'autre du regard du héros")]
+        public float demiAngleDuCoup;
+
+        [Header("Dash")]
+        [Tooltip("s")]
+        public float dureeDuDash;
+        [Tooltip("m parcourus en un dash")]
+        public float distanceDuDash;
+
+        [Header("Retour d'un coup porté")]
+        [Tooltip("s : l'image s'arrête")]
+        public float dureeDeLArretSurImage;
+        [Tooltip("m : le plus grand écart de la caméra")]
+        public float amplitudeDuTremblement;
+        [Tooltip("s : le tremblement s'éteint")]
+        public float dureeDuTremblement;
+        [Tooltip("tours par seconde")]
+        public float frequenceDuTremblement;
+        [Tooltip("m : la taille de l'éclat d'impact")]
+        public float tailleDeLEclat;
+        [Tooltip("s")]
+        public float dureeDeLEclat;
+        [Tooltip("s : le mannequin touché s'éclaire")]
+        public float dureeDeLEclairDuMannequin;
+    }
+}

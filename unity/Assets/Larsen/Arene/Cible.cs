@@ -1,0 +1,46 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Larsen
+{
+    // Ce que le coup du héros peut toucher, et dont le corps s'écarte pendant son dash. Chaque cible active est au
+    // registre (`Toutes`) ; son corps est son collider, et son rayon au sol se lit sur lui. Une cible sans corps
+    // n'a pas de rayon : elle n'est touchée qu'à son centre. Le registre tient aussi hors du jeu, dans l'éditeur :
+    // les tests EditMode et les outils y voient les cibles posées.
+    [ExecuteAlways]
+    public class Cible : MonoBehaviour
+    {
+        static readonly List<Cible> toutes = new List<Cible>();
+
+        public static IReadOnlyList<Cible> Toutes => toutes;
+
+        public Collider Corps => GetComponent<Collider>();
+
+        // Le rayon du corps dans le plan du sol.
+        public float Rayon
+        {
+            get
+            {
+                var corps = Corps;
+                if (corps == null) return 0;
+                var etendue = corps.bounds.extents;
+                return Mathf.Max(etendue.x, etendue.z);
+            }
+        }
+
+        // Le registre se vide quand le jeu démarre : sans rechargement du domaine, d'anciennes cibles y
+        // resteraient.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Vider() => toutes.Clear();
+
+        protected virtual void OnEnable()
+        {
+            if (!toutes.Contains(this)) toutes.Add(this);
+        }
+
+        protected virtual void OnDisable() => toutes.Remove(this);
+
+        // Le coup du héros vient de toucher cette cible.
+        public virtual void Encaisser(ReglagesDuHeros reglage) { }
+    }
+}
