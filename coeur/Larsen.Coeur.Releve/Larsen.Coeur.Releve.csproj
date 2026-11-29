@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>Larsen.Coeur.Releve</RootNamespace>
+    <AssemblyName>Larsen.Coeur.Releve</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Larsen.Coeur/Larsen.Coeur.csproj" />
+  </ItemGroup>
+
+</Project>
