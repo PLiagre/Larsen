@@ -24,17 +24,19 @@ namespace Larsen
         }
     }
 
-    // L'automate de l'ennemi de contact, sans scène ni image. Il reçoit, à chaque pas, le temps de jeu passé, sa
+    // L'automate d'un ennemi, sans scène ni image : le même pour chaque type, que ses réglages distinguent. Il reçoit, à chaque pas, le temps de jeu passé, sa
     // position et celle du héros, et l'horloge du morceau avec les échantillons joués ; il rend son déplacement et le
     // coup qui se résout. Le temps de ses coups se lit sur l'horloge audio seule ; seule sa marche compte en temps de jeu.
     //   - Attente, son état de départ : il reste à sa place, ne marche pas, ne décide aucune attaque et n'a pas de zone.
     //     Il s'éveille quand le héros est à moins de `porteeDEveil` de lui, quand un coup le touche, ou quand on le lui
     //     demande (`Eveiller`), et approche au même pas. Éveillé, il ne se rendort pas, même après sa chute et son retour.
     //   - Approche : il marche droit sur le héros jusqu'à la portée de déclenchement, puis décide son attaque. Elle
-    //     commence au prochain temps de l'horloge et frappe `tempsDAnnonce` temps plus loin (`AttaqueDeLEnnemi`). Sans
-    //     morceau qui joue (horloge absente), il approche mais ne frappe pas.
+    //     frappe sur le premier temps de son motif qui laisse à l'annonce ses `tempsDAnnonce` temps, et commence ce
+    //     nombre de temps avant (`AttaqueDeLEnnemi`, `MotifDeLEnnemi`). Sans morceau qui joue (horloge absente), ou avec
+    //     un motif faux, il approche mais ne frappe pas.
     //   - Annonce : il reste planté. Sa zone se voit à partir du temps du début et se remplit jusqu'au temps de la frappe.
-    //     Le coup se résout à l'instant de résolution de l'attaque, puis l'ennemi récupère.
+    //     Un tir part de lui une part de temps avant la frappe (`avanceDuDepart`), et court jusqu'à elle. Le coup se
+    //     résout à l'instant de résolution de l'attaque, puis l'ennemi récupère.
     //   - Récupération : jusqu'au temps de la frappe plus `tempsDeRecuperation`, puis il approche de nouveau.
     //   - Étourdi (`Etourdir`, quand son coup lui est renvoyé) : son attaque est perdue, il reste planté
     //     `tempsDEtourdissement` temps après le dernier temps atteint.
@@ -59,6 +61,10 @@ namespace Larsen
         // La zone de l'attaque, telle que le dernier pas l'a lue sur l'horloge audio.
         public bool ZoneVisible { get; private set; }
         public float PartRemplie { get; private set; }
+        // Le tir de l'attaque, tel que le dernier pas l'a lu sur l'horloge audio : parti ou non, et la part du couloir
+        // qu'il a parcourue.
+        public bool TirParti { get; private set; }
+        public float PartDuTir { get; private set; }
 
         public Ennemi(ReglagesDeLEnnemi reglage)
         {
@@ -101,8 +107,7 @@ namespace Larsen
                     {
                         deplacement = direction * Mathf.Min(reglage.vitesseDApproche * dt, distance - reglage.porteeDeDeclenchement);
                     }
-                    else if (horloge != null && AttaqueDeLEnnemi.Preparer(horloge, echantillons, reglage.tempsDAnnonce, retardDeResolution,
-                                 ici + direction * reglage.avanceeDeLaZone, reglage.rayonDeLaZone, out var attaque))
+                    else if (horloge != null && AttaqueDeLEnnemi.Preparer(horloge, echantillons, reglage, retardDeResolution, ici, direction, out var attaque))
                     {
                         Attaque = attaque;
                         AttaquesLancees++;
@@ -134,6 +139,8 @@ namespace Larsen
             bool zone = Etat == EtatDeLEnnemi.Annonce && horloge != null;
             ZoneVisible = zone && Attaque.Visible(instant);
             PartRemplie = zone ? Attaque.PartRemplie(instant) : 0;
+            TirParti = zone && Attaque.TirParti(instant);
+            PartDuTir = zone ? Attaque.PartDuTir(instant) : 0;
             return new PasDeLEnnemi(deplacement, frappe, resolue, revenu);
         }
 
@@ -144,8 +151,7 @@ namespace Larsen
             if (Etat == EtatDeLEnnemi.Tombe || horloge == null) return;
             Etat = EtatDeLEnnemi.Etourdi;
             finDeLEtat = InstantDuTemps(horloge, DernierTemps(horloge, echantillons) + reglage.tempsDEtourdissement);
-            ZoneVisible = false;
-            PartRemplie = 0;
+            EffacerLaZone();
         }
 
         // L'ennemi perd `degats` points de vie, et le coup le tire de son attente ; à zéro, il tombe, et revient `tempsAvantLeRetour` temps après le dernier
@@ -160,9 +166,16 @@ namespace Larsen
             finDeLEtat = horloge != null
                 ? InstantDuTemps(horloge, DernierTemps(horloge, echantillons) + reglage.tempsAvantLeRetour)
                 : double.PositiveInfinity;
+            EffacerLaZone();
+            return true;
+        }
+
+        void EffacerLaZone()
+        {
             ZoneVisible = false;
             PartRemplie = 0;
-            return true;
+            TirParti = false;
+            PartDuTir = 0;
         }
 
         static long DernierTemps(Horloge horloge, long echantillons) => System.Math.Max(0, horloge.TempsEnCours(echantillons));

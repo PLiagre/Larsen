@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e81cff724293451e87d0e29d23e04d08, type: 3}
+  m_Name: CatalogueDesEnnemis
+  m_EditorClassIdentifier:
+  types:
+  - {fileID: 11400000, guid: c44724d2b4c046719d4499034ef91110, type: 2}
+  - {fileID: 11400000, guid: 3ccc65a9f69c41468112a830357b4570, type: 2}
+  - {fileID: 11400000, guid: fc993ff74292462eac82c6cf0c069567, type: 2}
+  matiereDuCorps: {fileID: 2100000, guid: 3f7b737652464f82a4464b2895be0382, type: 2}
+  matiereDuDanger: {fileID: 2100000, guid: 179ef06a4c6441a583a5e90066308792, type: 2}

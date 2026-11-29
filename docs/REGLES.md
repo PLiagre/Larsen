@@ -919,12 +919,44 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
 
 ## Les ennemis
 
-Un seul type d'ennemi pour l'instant : l'ennemi de contact. Son code vit dans
-`unity/Assets/Larsen/Ennemis/`.
+Trois types d'ennemis, qui ne se jouent pas pareil : le **contact**, le
+**tireur** et le **lourd**. Leur code vit dans `unity/Assets/Larsen/Ennemis/` ;
+c'est le même pour les trois, et seuls leurs réglages les distinguent. Chaque
+type a son asset, et le catalogue (`CatalogueDesEnnemis.asset`) les rassemble :
+une salle demande ses ennemis par leur nom.
 
-**Le temps de ses coups se lit sur l'horloge audio**, comme le jugement d'un
+| type | ce qui le distingue | comment y répondre |
+|---|---|---|
+| contact | il vient au corps à corps ; un disque près de lui ; il peut frapper sur chaque temps | parer, dasher, ou sortir du disque |
+| tireur | il s'arrête loin ; un couloir droit vers le héros ; son tir part sur le contretemps et frappe sur le temps qui suit | faire un pas de côté, ou le parer : sur le temps, le tir lui est renvoyé |
+| lourd | lent, large et solide ; un grand disque, annoncé quatre temps ; il frappe un temps sur deux, et fait deux fois plus mal | sortir du disque, ou parer au bon moment : sa longue annonce laisse le temps de parer trop tôt |
+
+**Le temps de leurs coups se lit sur l'horloge audio**, comme le jugement d'un
 geste : chaque attaque s'annonce un nombre entier de temps à l'avance et frappe
-sur un temps de la carte. Seule sa marche compte en secondes de jeu.
+sur un temps de la carte. Seule leur marche compte en secondes de jeu.
+
+**Le motif.** Chaque type a son motif rythmique, écrit en temps du morceau : un
+cycle de `periodeDuMotif` temps, et les temps de ce cycle où son coup peut
+frapper (`tempsDuMotif`). Le temps k de la carte est du motif quand k modulo la
+période est l'un de ces temps.
+
+- Le contact : période 1, temps 0. Il peut frapper sur chaque temps.
+- Le lourd : période 2, temps 0. Il frappe un temps sur deux, les temps pairs.
+- Le tireur : période 2, temps 1. Son tir frappe sur l'autre temps, les temps
+  impairs : le lourd et le tireur ne frappent jamais ensemble. Son tir part de
+  lui `avanceDuDepart` d'un temps avant de frapper : une moitié, donc **sur le
+  contretemps**.
+- Une attaque décidée frappe sur le premier temps de son motif qui laisse à
+  l'annonce ses `tempsDAnnonce` temps entiers ; l'annonce commence ce nombre de
+  temps avant la frappe.
+- Un motif faux (une période sous 1, aucun temps, un temps hors du cycle) ne
+  frappe jamais : l'ennemi approche mais n'attaque pas, et le catalogue le dit
+  dans ses fautes.
+
+**Tout coup frappe sur un temps entier.** Le jugement d'un geste ne connaît que
+les temps entiers : un coup qui frapperait sur le contretemps ne pourrait pas
+être renvoyé par une parade « sur le temps ». C'est donc le *départ* du tir qui
+tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
 
 **Ce qu'il fait, état par état**
 
@@ -939,25 +971,46 @@ sur un temps de la carte. Seule sa marche compte en secondes de jeu.
   mannequin, et décide du moment où le combat commence en allant à l'ennemi.
 - **Approche.** Il marche droit sur le héros, à sa vitesse, jusqu'à la portée de
   déclenchement (de centre à centre), sans la dépasser.
-- **Annonce.** À portée, il décide son attaque. Elle commence au prochain temps
-  de l'horloge, ou au temps même si l'échantillon en cours tombe dessus, et
-  frappe `tempsDAnnonce` temps plus loin. Une carte à liste de temps qui finit
-  avant la frappe ne lance aucune attaque. L'ennemi reste planté pendant
+- **Annonce.** À portée, il décide son attaque. Elle frappe sur le premier
+  temps de son motif, au plus tôt `tempsDAnnonce` temps après le prochain temps
+  de l'horloge (ou le temps même, si l'échantillon en cours tombe dessus), et
+  commence `tempsDAnnonce` temps avant sa frappe. Une carte à liste de temps
+  qui finit avant la frappe ne lance aucune attaque. L'ennemi reste planté pendant
   l'annonce. La pause ouverte pendant l'annonce l'abandonne (état suspendu,
   plus bas).
-- **La zone.** Un disque au sol, de rayon `rayonDeLaZone`, dont le centre est
-  posé `avanceeDeLaZone` devant l'ennemi, vers le héros, au moment de la
-  décision. Il ne bouge plus ensuite. La zone se voit à partir de l'instant du
-  temps du début, se remplit en ligne droite et est pleine sur le temps de la
-  frappe. Avant le début et après la résolution, elle ne se voit pas.
-  Elle se dessine au sol, à `hauteurDeLaZone`, en deux formes plates de
-  `segmentsDeLaZone` pans : un contour fixe, large de `epaisseurDuContour`, et un
-  disque dont le rayon vaut la part remplie fois le rayon de la zone. Elle ne
-  lit que ce que l'automate de l'ennemi a lu sur l'horloge audio : des images
-  qui passent sans que l'horloge bouge ne la changent pas. Sa matière,
-  `Rendu/Danger.mat` (non éclairée, transparente, un rouge orangé), porte la
-  couleur du danger. Le corps de l'ennemi, `Rendu/Ennemi.mat`, est d'un bleu
-  sombre : il n'est pas une attaque.
+- **La zone.** Sa forme est celle du type (`formeDeLaZone`), fixée au moment de
+  la décision ; elle ne bouge plus ensuite.
+  - *Un disque* (le contact, le lourd), de rayon `rayonDeLaZone`, dont le centre
+    est posé `avanceeDeLaZone` devant l'ennemi, vers le héros. Il touche un
+    corps à moins d'un rayon de zone plus un rayon de corps de son centre.
+  - *Un couloir* (le tireur), qui part `avanceeDeLaZone` devant l'ennemi, vers
+    le héros, long de `longueurDeLaZone` et large de `largeurDeLaZone`. Il
+    touche un corps qui chevauche son rectangle : un pas de côté en sort.
+
+  La zone se voit à partir de l'instant du temps du début, se remplit en ligne
+  droite et est pleine sur le temps de la frappe : le disque depuis son centre,
+  le couloir depuis l'ennemi vers son bout. Avant le début et après la
+  résolution, elle ne se voit pas.
+  Elle se dessine au sol, à `hauteurDeLaZone` : un contour fixe, large de
+  `epaisseurDuContour`, et un remplissage. Le disque est fait de
+  `segmentsDeLaZone` pans ; le couloir, d'un cadre et d'un rectangle qui
+  s'allonge.
+- **Le tir.** Un coup dont l'`avanceDuDepart` n'est pas nulle est un tir : il
+  part de l'ennemi cette part de temps avant sa frappe. Un trait, un disque de
+  rayon `rayonDuTrait`, court alors le long du couloir, de l'ennemi à son bout,
+  et y arrive sur le temps de la frappe ; il ne se voit qu'entre le départ et
+  la frappe. Le trait ne change pas ce que le coup touche : tout le couloir
+  frappe sur son temps.
+- **La note.** L'ennemi fait entendre la note de son type (`frequenceDuSon`,
+  son partiel, sa durée, son volume) à l'image où sa zone apparaît, et de
+  nouveau à celle où son tir part : grave pour le lourd, aiguë pour le tireur.
+  On sait ainsi lequel attaque sans le regarder.
+
+  La zone et le trait ne lisent que ce que l'automate de l'ennemi a lu sur
+  l'horloge audio : des images qui passent sans que l'horloge bouge ne les
+  changent pas. Leur matière, `Rendu/Danger.mat` (non éclairée, transparente,
+  un rouge orangé), porte la couleur du danger. Le corps de l'ennemi,
+  `Rendu/Ennemi.mat`, est d'un bleu sombre : il n'est pas une attaque.
 - **La résolution.** Le coup se résout à l'instant de la frappe plus un retard :
   la fin de la fenêtre où un geste du joueur, corrigé de son décalage calibré,
   est encore sur le temps de la frappe. Ce retard n'est jamais négatif, donc le
@@ -982,6 +1035,29 @@ sur un temps de la carte. Seule sa marche compte en secondes de jeu.
 **Sans morceau qui joue**, l'ennemi approche mais ne frappe pas : rien de ce qui
 se compte en temps ne s'écoule.
 
+**La même défense face aux trois.** Le tir se pare, se renvoie, se traverse et
+s'évite comme un coup (« La défense »). Aucun type n'a de coup qui retire son
+effet à un geste hors du temps : la parade bloque le lourd comme le contact.
+
+**La silhouette.** Trois silhouettes qu'on ne confond pas, même en ombre,
+faites de formes simples que les réglages de chaque type décrivent
+(`silhouette` : une forme, sa place, sa taille, sa rotation), toutes à la
+matière froide du corps.
+
+- Le contact : une capsule, et un mufle devant.
+- Le tireur : un fût mince et haut, une tête ronde, et un long canon devant.
+- Le lourd : un bloc large et bas, une tête, et deux gros bras.
+
+Le corps qui arrête et qui se touche est à part : un cylindre de
+`rayonDuCorps` et de `hauteurDuCorps`. Les formes de la silhouette n'ont pas
+de collision.
+
+**Le catalogue** (`CatalogueDesEnnemis`) fabrique un ennemi d'un type : son
+corps, sa silhouette, son contrôle relié au héros et au morceau, et sa zone du
+danger, posée à part au sol, qui part avec lui. Fabriqué, il attend à sa
+place comme tout ennemi ; à qui le pose de l'éveiller. Un type inconnu est une
+erreur, et `Fautes` dit ce qui manque à un catalogue incomplet.
+
 **Dans l'arène.** Un ennemi part de (6 ; 6), à une dizaine de mètres du héros,
 et l'attend. Le mannequin se frappe sans l'éveiller : d'où que le coup du héros
 l'atteigne, le héros reste à plus de `porteeDEveil` de l'ennemi (leur distance,
@@ -990,29 +1066,50 @@ au moment où il décide son attaque, puis garde ce regard pendant l'annonce. Sa
 zone est un objet à part, posé au sol. L'arène porte aussi le recommencement de
 la scène à la chute du héros, et la jauge de vie.
 
-### Les réglages de l'ennemi
+### Les réglages des ennemis
 
-Ces chiffres vivent dans `unity/Assets/Larsen/Ennemis/ReglagesDeLEnnemi.asset`,
-et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main.
+Ces chiffres vivent dans `unity/Assets/Larsen/Ennemis/`, un asset par type :
+`ReglagesDeLEnnemi.asset` (le contact), `ReglagesDuTireur.asset` et
+`ReglagesDuLourd.asset`. Un test garde chaque colonne de ce tableau égale à
+son asset. Un champ à 0 est sans objet pour le type : un couloir n'a pas de
+rayon, un disque n'a ni longueur ni largeur, un coup de mêlée ne part pas en
+avance et n'a pas de trait. Ils sont à revoir manette en main.
 
-| réglage | champ | valeur |
-|---|---|---|
-| portée d'éveil | `porteeDEveil` | 4 m |
-| vitesse d'approche | `vitesseDApproche` | 3,5 m/s |
-| portée de déclenchement | `porteeDeDeclenchement` | 2,5 m |
-| durée de l'annonce | `tempsDAnnonce` | 2 temps |
-| rayon de la zone | `rayonDeLaZone` | 1,6 m |
-| avancée de la zone | `avanceeDeLaZone` | 1,2 m |
-| dégâts du coup | `degatsDuCoup` | 1 point de vie du héros |
-| récupération | `tempsDeRecuperation` | 2 temps |
-| points de vie | `pointsDeVie` | 60 points |
-| dégâts d'un coup renvoyé | `degatsDuRenvoi` | 20 points |
-| étourdissement | `tempsDEtourdissement` | 2 temps |
-| retour après la chute | `tempsAvantLeRetour` | 4 temps |
-| durée de l'éclair | `dureeDeLEclair` | 0,15 s |
-| hauteur de la zone | `hauteurDeLaZone` | 0,03 m au-dessus du sol |
-| épaisseur du contour | `epaisseurDuContour` | 0,06 m |
-| segments de la zone | `segmentsDeLaZone` | 48 |
+| réglage | champ | contact | tireur | lourd |
+|---|---|---|---|---|
+| portée d'éveil | `porteeDEveil` | 4 m | 4 m | 4 m |
+| vitesse d'approche | `vitesseDApproche` | 3,5 m/s | 2,5 m/s | 1,8 m/s |
+| portée de déclenchement | `porteeDeDeclenchement` | 2,5 m | 9 m | 3 m |
+| durée de l'annonce | `tempsDAnnonce` | 2 temps | 2 temps | 4 temps |
+| période du motif | `periodeDuMotif` | 1 temps | 2 temps | 2 temps |
+| temps du motif | `tempsDuMotif[0]` | 0 | 1 | 0 |
+| avance du départ du coup | `avanceDuDepart` | 0 (sans objet) | 0,5 d'un temps | 0 (sans objet) |
+| rayon de la zone | `rayonDeLaZone` | 1,6 m | 0 (sans objet) | 2,8 m |
+| avancée de la zone | `avanceeDeLaZone` | 1,2 m | 0,6 m | 1,6 m |
+| longueur de la zone | `longueurDeLaZone` | 0 (sans objet) | 12 m | 0 (sans objet) |
+| largeur de la zone | `largeurDeLaZone` | 0 (sans objet) | 1,2 m | 0 (sans objet) |
+| dégâts du coup | `degatsDuCoup` | 1 de vie | 1 de vie | 2 de vie |
+| récupération | `tempsDeRecuperation` | 2 temps | 2 temps | 4 temps |
+| points de vie | `pointsDeVie` | 60 points | 30 points | 120 points |
+| dégâts d'un coup renvoyé | `degatsDuRenvoi` | 20 points | 20 points | 40 points |
+| étourdissement | `tempsDEtourdissement` | 2 temps | 2 temps | 4 temps |
+| retour après la chute | `tempsAvantLeRetour` | 4 temps | 4 temps | 4 temps |
+| durée de l'éclair | `dureeDeLEclair` | 0,15 s | 0,15 s | 0,15 s |
+| hauteur de la zone | `hauteurDeLaZone` | 0,03 m | 0,03 m | 0,03 m |
+| épaisseur du contour | `epaisseurDuContour` | 0,06 m | 0,06 m | 0,08 m |
+| segments de la zone | `segmentsDeLaZone` | 48 | 24 | 64 |
+| rayon du trait du tir | `rayonDuTrait` | 0 (sans objet) | 0,45 m | 0 (sans objet) |
+| rayon du corps | `rayonDuCorps` | 0,5 m | 0,3 m | 0,9 m |
+| hauteur du corps | `hauteurDuCorps` | 2 m | 2,6 m | 1,8 m |
+| note | `frequenceDuSon` | 220 Hz | 880 Hz | 82 Hz |
+| partiel de la note | `rapportDuPartielDuSon` | 2 × la note | 1,5 × la note | 2 × la note |
+| durée de la note | `dureeDuSon` | 0,12 s | 0,06 s | 0,3 s |
+| volume de la note | `volumeDuSon` | 0,25 | 0,2 | 0,4 |
+
+La forme de la zone (`formeDeLaZone`) est un disque pour le contact et le
+lourd, un couloir pour le tireur. Le temps du motif est le rang du temps dans
+son cycle : 0 pour le contact (tous les temps) et le lourd (les temps pairs),
+1 pour le tireur (les temps impairs).
 
 ### Ses preuves
 
@@ -1039,6 +1136,46 @@ PC :
   passé sous la portée l'éveille, et il annonce son coup en entier ; un coup
   reçu l'éveille ; suspendu, il ne s'éveille pas ; revenu de sa chute, il
   n'attend plus.
+
+Les trois types, dans les tests EditMode `Larsen.Tests` :
+
+- `TroisEnnemisTests` : sur la même horloge audio simulée, **chaque type
+  enchaîne 200 attaques**, aux quatre réglages de l'horloge. Chacune frappe sur
+  un temps de son motif, `tempsDAnnonce` temps après son début ; sa zone
+  apparaît au plus une image et un tampon après son temps, jamais avant ; le
+  tir du tireur part sur le contretemps, et se voit parti au plus une image et
+  un tampon après. **Un motif vide ne lance aucune attaque : son relevé est
+  vide, donc fautif.** Le relevé d'un type jugé sur le motif d'un autre est vu
+  fautif, comme un tir jugé sans avance ou avec un quart de temps. Un motif
+  changé dans la donnée déplace les frappes. Le couloir : ce qu'il touche
+  devant le tireur, dans sa largeur, en biais ; le trait de son départ à sa
+  frappe. Le catalogue : ses trois types, ses fautes quand il est incomplet,
+  un ennemi complet fabriqué pour chaque type (corps, silhouette sans
+  collision, contrôle, zone à part), un type inconnu refusé. Chaque asset est
+  entièrement réglé, sauf les champs sans objet pour sa zone. Aucun réglage
+  d'ennemi ne retire son effet à un geste hors du temps.
+- `TirDuTireurTests`, en scène, sur une horloge audio posée : le couloir se
+  dessine vers le héros et se remplit depuis le tireur, à ses mesures ; le
+  trait ne se voit qu'entre le départ du tir et sa frappe, et n'avance pas
+  sans que l'horloge bouge ; le tir touche, se renvoie par une parade sur le
+  temps (le tireur perd `degatsDuRenvoi`, à distance), se bloque hors du
+  temps, s'évite d'un dash de côté ; le coup du lourd se bloque hors du temps
+  et se renvoie sur le temps comme tout coup ; chaque type fait entendre sa
+  note à son annonce, le tireur une seconde fois à son tir ; la zone d'un
+  ennemi fabriqué part avec lui.
+- `SilhouettesTests` : chaque type est fabriqué, et sa silhouette dessinée sur
+  une grille de 96 × 96 cases, vue de face, de côté et d'en haut (l'ombre d'un
+  soleil haut). Deux silhouettes se recouvrent de la part de leur surface
+  commune dans leur surface réunie. **Aucune paire ne dépasse 60 %, sous aucune
+  vue** ; la plus proche, le contact et le lourd vus de côté, est à 45 %. Une
+  silhouette se recouvre elle-même à 100 %, et un tireur aux formes du contact
+  est vu confondu avec lui : le contrôle sait échouer.
+- `ReglesDuHerosTests` : les trois colonnes du tableau ci-dessus, chacune
+  contre son asset ; une colonne lue pour un autre type est vue.
+
+La capture `-larsenScenario ennemis`, regardée à l'œil : les trois côte à côte,
+puis chacun pendant son annonce (le disque du contact, le grand disque du
+lourd, le couloir du tireur avec son trait à mi-course).
 
 `AreneTests` vérifie que l'arène porte un seul ennemi, relié au réglage livré, au
 morceau et au héros, qu'il part en attente, plus loin du héros que sa portée

@@ -57,30 +57,39 @@ namespace Larsen.Tests
 
         const string TITRE_DES_ENNEMIS = "## Les ennemis";
 
-        // Le tableau des réglages de l'ennemi dit, champ par champ, la valeur de son asset : chaque champ chiffré de
-        // `ReglagesDeLEnnemi` y a sa ligne, et aucune ligne ne parle d'un champ qui n'existe pas.
-        [Test]
-        public void LeTableauDesReglagesDeLEnnemiEstEgalALAsset()
+        // Le tableau des réglages des ennemis dit, champ par champ, la valeur de l'asset de chaque type, une colonne par
+        // type : chaque champ chiffré de `ReglagesDeLEnnemi` y a sa ligne (un tableau de nombres, une ligne par case), et
+        // aucune ligne ne parle d'un champ qui n'existe pas. Les trois colonnes de valeurs suivent celle du champ.
+        [TestCase("contact", 2)]
+        [TestCase("tireur", 3)]
+        [TestCase("lourd", 4)]
+        public void LeTableauDesReglagesDesEnnemisEstEgalALAssetDeChaqueType(string type, int colonne)
         {
             string chemin = CheminDesRegles;
             Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
             string section = Section(File.ReadAllText(chemin), TITRE_DES_ENNEMIS);
             Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DES_ENNEMIS + " »");
 
-            var tableau = Tableau(section);
+            var tableau = Tableau(section, colonne);
             Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans la section « Les ennemis » : le contrôle ne prouve rien");
 
-            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(EnnemiTests.CHEMIN_DU_REGLAGE);
-            Assert.That(asset, Is.Not.Null, "le réglage de l'ennemi n'est pas à " + EnnemiTests.CHEMIN_DU_REGLAGE);
-            var champs = typeof(ReglagesDeLEnnemi)
-                .GetFields(BindingFlags.Public | BindingFlags.Instance)
-                .Where(f => f.FieldType == typeof(float) || f.FieldType == typeof(int))
-                .Select(f => (f.Name, Convert.ToSingle(f.GetValue(asset))))
-                .ToList();
+            var asset = TroisEnnemisTests.CatalogueLivre().Trouver(type);
+            Assert.That(asset, Is.Not.Null, "le catalogue n'a pas le type " + type);
+            var champs = ChampsChiffres(asset);
             Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
 
             var fautes = Fautes(tableau, champs);
-            Assert.That(fautes, Is.Empty, "le tableau de l'ennemi de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+            Assert.That(fautes, Is.Empty, "la colonne « " + type + " » du tableau des ennemis de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        // Une colonne lue à la place d'une autre est vue : les trois types n'ont pas les mêmes chiffres.
+        [Test]
+        public void UneColonneDuTableauDesEnnemisLuePourUnAutreTypeEstVue()
+        {
+            string section = Section(File.ReadAllText(CheminDesRegles), TITRE_DES_ENNEMIS);
+            var colonneDuTireur = Tableau(section, 3);
+            var fautes = Fautes(colonneDuTireur, ChampsChiffres(TroisEnnemisTests.CatalogueLivre().Trouver("lourd")));
+            Assert.That(fautes, Is.Not.Empty, "la colonne du tireur décrit aussi le lourd : le contrôle ne distingue pas les colonnes");
         }
 
         const string TITRE_DU_TEMPS = "## Le jugement du temps";
@@ -431,7 +440,11 @@ namespace Larsen.Tests
         // Les lignes de tableau de `section` dont la deuxième colonne est un champ entre backticks : champ → texte
         // de la valeur (troisième colonne). Un champ écrit deux fois est refusé : l'une des deux valeurs serait
         // ignorée sans que personne le voie.
-        public static Dictionary<string, string> Tableau(string section)
+        public static Dictionary<string, string> Tableau(string section) => Tableau(section, 2);
+
+        // Le même tableau, la valeur lue dans la colonne de rang `colonne` (0 pour la première) : un tableau à plusieurs
+        // colonnes de valeurs en donne une par asset. Une ligne trop courte pour cette colonne n'est pas lue.
+        public static Dictionary<string, string> Tableau(string section, int colonne)
         {
             var tableau = new Dictionary<string, string>();
             foreach (var ligne in section.Split('\n'))
@@ -439,12 +452,12 @@ namespace Larsen.Tests
                 string brute = ligne.Trim();
                 if (!brute.StartsWith("|")) continue;
                 var colonnes = brute.Trim('|').Split('|').Select(c => c.Trim()).ToArray();
-                if (colonnes.Length < 3) continue;
+                if (colonnes.Length < 3 || colonnes.Length <= colonne) continue;
                 string champ = colonnes[1];
                 if (champ.Length < 3 || !champ.StartsWith("`") || !champ.EndsWith("`")) continue;
                 champ = champ.Substring(1, champ.Length - 2);
                 if (tableau.ContainsKey(champ)) throw new FormatException("le champ `" + champ + "` est écrit deux fois dans le tableau");
-                tableau.Add(champ, colonnes[2]);
+                tableau.Add(champ, colonnes[colonne]);
             }
             return tableau;
         }

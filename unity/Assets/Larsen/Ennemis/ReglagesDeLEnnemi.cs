@@ -1,14 +1,38 @@
+using System;
+using Larsen.Coeur;
 using UnityEngine;
 
 namespace Larsen
 {
-    // Les chiffres de l'ennemi de contact : son approche, ses coups, sa vie et la zone qu'il dessine au sol. Aucun n'a
-    // de valeur dans le code : ils vivent dans `ReglagesDeLEnnemi.asset`, et un champ à 0 veut dire « non réglé ».
-    // Tout ce qui se compte en temps du morceau est un nombre entier de temps, lu sur l'horloge audio ; les distances
-    // sont en mètres, les vitesses en mètres par seconde de jeu, les dégâts et la vie en points.
+    // La forme de la zone qu'un coup frappe : un disque au sol, ou un couloir droit qui part de l'ennemi.
+    public enum FormeDeLaZone { Disque, Couloir }
+
+    // Une partie de la silhouette d'un ennemi : une forme simple, posée et tournée par rapport au milieu de son corps.
+    [Serializable]
+    public struct PartieDeSilhouette
+    {
+        [Tooltip("la forme simple de la partie")]
+        public PrimitiveType forme;
+        [Tooltip("m : sa place, depuis le milieu du corps ; z est devant l'ennemi")]
+        public Vector3 position;
+        [Tooltip("ses trois échelles")]
+        public Vector3 taille;
+        [Tooltip("degrés : sa rotation autour des trois axes")]
+        public Vector3 rotation;
+    }
+
+    // Les chiffres d'un type d'ennemi : son nom, son approche, le motif de ses coups, la zone qu'il dessine au sol, sa
+    // vie, sa silhouette et son son. Aucun n'a de valeur dans le code : chaque type a son asset, et un champ à 0 veut dire
+    // « non réglé », donc sans objet pour ce type (un couloir n'a pas de rayon, un coup de mêlée ne part pas en avance).
+    // Tout ce qui se compte en temps du morceau est lu sur l'horloge audio ; les distances sont en mètres, les vitesses en
+    // mètres par seconde de jeu, les dégâts et la vie en points.
     [CreateAssetMenu(menuName = "Larsen/Réglages de l'ennemi", fileName = "ReglagesDeLEnnemi")]
     public sealed class ReglagesDeLEnnemi : ScriptableObject
     {
+        [Header("Le type")]
+        [Tooltip("le nom par lequel une salle demande cet ennemi : contact, tireur, lourd")]
+        public string type;
+
         [Header("Attente")]
         [Tooltip("m, de centre à centre : tant que le héros reste plus loin, l'ennemi attend à sa place ; un coup reçu l'éveille aussi")]
         public float porteeDEveil;
@@ -22,10 +46,22 @@ namespace Larsen
         [Header("Le coup")]
         [Tooltip("temps : l'annonce commence sur un temps et le coup frappe ce nombre de temps plus loin")]
         public int tempsDAnnonce;
-        [Tooltip("m : le rayon de la zone que le coup frappe")]
+        [Tooltip("temps : la longueur du cycle de son motif ; le coup ne frappe que sur les temps du motif")]
+        public int periodeDuMotif;
+        [Tooltip("les temps du cycle où le coup peut frapper, de 0 à la période exclue ; un motif vide ne frappe jamais")]
+        public int[] tempsDuMotif;
+        [Tooltip("part d'un temps : le coup part de l'ennemi (le tir se voit et s'entend) cette part de temps avant de frapper ; 0 : il part en frappant")]
+        public float avanceDuDepart;
+        [Tooltip("la forme de la zone frappée : un disque, ou un couloir droit vers le héros")]
+        public FormeDeLaZone formeDeLaZone;
+        [Tooltip("m : le rayon de la zone, pour un disque")]
         public float rayonDeLaZone;
-        [Tooltip("m : le centre de la zone est posé à cette distance devant l'ennemi, vers le héros, quand l'annonce est décidée")]
+        [Tooltip("m : la zone commence (couloir) ou a son centre (disque) à cette distance devant l'ennemi, vers le héros, quand l'annonce est décidée")]
         public float avanceeDeLaZone;
+        [Tooltip("m : la longueur de la zone, pour un couloir")]
+        public float longueurDeLaZone;
+        [Tooltip("m : la largeur de la zone, pour un couloir")]
+        public float largeurDeLaZone;
         [Tooltip("points de vie que le héros perd s'il est touché")]
         public int degatsDuCoup;
         [Tooltip("temps : après la frappe, l'ennemi récupère jusqu'à ce temps-là avant de repartir")]
@@ -48,7 +84,36 @@ namespace Larsen
         public float hauteurDeLaZone;
         [Tooltip("m : la largeur du contour de la zone")]
         public float epaisseurDuContour;
-        [Tooltip("segments : en combien de pans le cercle de la zone est découpé")]
+        [Tooltip("segments : en combien de pans un cercle de la zone est découpé")]
         public int segmentsDeLaZone;
+        [Tooltip("m : le rayon du trait qui court le long d'un couloir, du départ du tir à sa frappe")]
+        public float rayonDuTrait;
+
+        [Header("La silhouette")]
+        [Tooltip("m : le rayon du corps, celui que le coup du héros touche et que les bords arrêtent")]
+        public float rayonDuCorps;
+        [Tooltip("m : la hauteur du corps, au moins deux fois son rayon")]
+        public float hauteurDuCorps;
+        [Tooltip("les formes simples qui dessinent l'ennemi ; chaque type a une silhouette qu'on ne confond pas avec une autre")]
+        public PartieDeSilhouette[] silhouette;
+
+        [Header("Le son")]
+        [Tooltip("Hz : la note que l'ennemi fait entendre quand son annonce commence, et quand son tir part")]
+        public float frequenceDuSon;
+        [Tooltip("le partiel sonne à la fréquence multipliée par ce rapport")]
+        public float rapportDuPartielDuSon;
+        [Tooltip("s")]
+        public float dureeDuSon;
+        [Tooltip("part de la pleine échelle")]
+        public float volumeDuSon;
+
+        // La recette que le cœur fabrique en son.
+        public RecetteDuSonDeReussite RecetteDuSon() => new RecetteDuSonDeReussite
+        {
+            Frequence = frequenceDuSon,
+            RapportDuPartiel = rapportDuPartielDuSon,
+            Duree = dureeDuSon,
+            Volume = volumeDuSon,
+        };
     }
 }
