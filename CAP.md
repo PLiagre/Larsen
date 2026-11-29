@@ -68,6 +68,7 @@ joués sur le PC ; l'étape 0 sur GitHub, l'étape 1 préparée.
 | l'outil du testeur (`jouer_le_build.ps1`) essayé sur un build de Larsen | il lance maintenant le jeu seul, mais n'a encore joué aucun build : il prend l'écran, et ne s'essaie que le propriétaire loin du clavier | mode direct, avec l'accord du propriétaire |
 | `dotnet` sur le VPS | les lots du cœur y jouent leurs tests | propriétaire, ou mode direct sur le VPS |
 | deux runners du PC enregistrés sur ce dépôt (`pc-larsen`, `pc-larsen-2`, étiquettes `self-hosted, Windows, unity`) | ceux de Forge ne servent que Forge | propriétaire |
+| la pause du PC levée (`PC_ACTIF = oui`, par `pc\Disponibilite.cmd` ou dans les variables d'Actions du dépôt) | elle est posée tant qu'aucun runner n'existe : sans elle, chaque poussée sur `unity/` laisse un travail en file ; avec elle, le pilote n'envoie aucun lot au PC | propriétaire, une fois les runners enregistrés |
 | le pilote du VPS tourné vers ce dépôt (`~/Larsen`, `atelier/crons/installer.sh`) | la chaîne ne part que par lui | propriétaire |
 | la chaîne de Forge mise à l'arrêt (`atelier-boucle arret`), son dépôt intact | les deux partagent l'abonnement et le PC | propriétaire |
 | la protection de master (`tests` et `gitleaks` exigés) | une PR entre seule sur CI verte | propriétaire |
