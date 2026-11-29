@@ -63,6 +63,12 @@ class _Vue:
     fermes: list[Lot]
 
 
+def deja_regardee(liste: list[dict], sha: str) -> bool:
+    """Unity a-t-il déjà jugé cette révision ? La marque du passage qui l'a
+    regardée porte alors `unity`, avec la révision."""
+    return any(m.get("sha") == sha and m.get("unity") for m in liste)
+
+
 def _verrou_du_lot(numero: int | str) -> str:
     return f"lot-{numero}"
 
@@ -749,7 +755,9 @@ class Pilote:
         self.capture = str(sortie.get("capture") or next((m["capture"] for m in reversed(liste) if m.get("capture")), ""))
         if self.capture:
             champs["capture"] = self.capture
-        if tout_fait and changes and fini:
+        # Le plan fini, la révision se regarde. Une dernière étape peut ne rien écrire (« rendre la capture et
+        # la regarder ») : elle finit le plan elle aussi, et la révision se regarde si elle ne l'a jamais été.
+        if tout_fait and fini and (changes or not deja_regardee(liste, sha)):
             vu = (photographe or self._photographier)(chemin, lot, sha)
         photos = "".join(f"\n\n📷 ![capture du lot #{lot.numero}]({url})" for url in vu.urls)
         note = f"\n\n{vu.note}" if vu.note else ""

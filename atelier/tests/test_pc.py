@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from atelier import lots, pc
+from atelier import pilote as pilote_mod
 from atelier.depot import DepotErreur
 from atelier.verrous import Verrous
 
@@ -156,6 +157,27 @@ def test_le_groupe_de_capture_nomme_a_une_etape_sert_a_la_derniere(projet, gh, d
     assert _marques(gh)[-1]["capture"] == "caserne" and unity.scenarios == []
     _travailler(projet, gh, depot, tmp_path, agents, unity=unity)
     assert unity.scenarios == ["caserne"] and _marques(gh)[-1]["photo"] == "propre"
+
+
+def test_une_derniere_etape_sans_fichier_change_fait_quand_meme_juger_unity(projet, gh, depot, tmp_path):
+    """Le défaut : la dernière étape d'un plan était « rendre la capture et la regarder », sans fichier à
+    écrire. Unity n'a joué ni les tests ni la capture, et le lot est entré sans avoir été jugé."""
+    _lot_pc(gh, _plan(), _etape(1))
+    unity = FauxUnity(images=("plan.png", "caserne.png"))
+    _travailler(projet, gh, depot, tmp_path, Agents(faite(fichiers={}, capture="caserne")), unity=unity)
+    dit, marque = gh.prs_[50]["comments"][-1]["body"], _marques(gh)[-1]
+    assert "sans changement de fichier" in dit
+    assert (marque["etape"], marque["unity"], marque["photo"]) == (2, "vert", "propre")
+    assert unity.scenarios == ["caserne"] and dit.count("📷 ![capture du lot #10](https://x/") == 2
+
+
+def test_une_revision_qu_unity_a_deja_jugee_ne_se_rejoue_pas():
+    """Sans fichier changé, la révision est la même : la rejouer coûterait dix minutes de PC pour rien."""
+    jugee = {"etat": lots.ETAPE, "sha": "abc", "unity": "vert", "photo": "propre"}
+    assert pilote_mod.deja_regardee([jugee], "abc")
+    assert not pilote_mod.deja_regardee([jugee], "def"), "une autre révision n'a pas été jugée"
+    assert not pilote_mod.deja_regardee([{"etat": lots.ETAPE, "sha": "abc"}], "abc"), "une étape sans verdict d'Unity"
+    assert not pilote_mod.deja_regardee([], "abc")
 
 
 def test_des_tests_editmode_rouges_sont_dits_dans_le_compte_rendu(projet, gh, depot, tmp_path):
