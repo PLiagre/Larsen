@@ -5,7 +5,9 @@ namespace Larsen
 {
     // Ce que le coup du héros peut toucher, et dont le corps s'écarte pendant son dash. Chaque cible active est au
     // registre (`Toutes`) ; son corps est son collider, et son rayon au sol se lit sur lui. Une cible sans corps
-    // n'a pas de rayon : elle n'est touchée qu'à son centre.
+    // n'a pas de rayon : elle n'est touchée qu'à son centre. Le registre tient aussi hors du jeu, dans l'éditeur :
+    // les tests EditMode et les outils y voient les cibles posées.
+    [ExecuteAlways]
     public class Cible : MonoBehaviour
     {
         static readonly List<Cible> toutes = new List<Cible>();
