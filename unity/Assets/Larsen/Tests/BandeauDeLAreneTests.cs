@@ -15,10 +15,12 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // Le bandeau de l'arène : une phrase sur un fond plein, dans le coin haut droit de l'écran, sur une toile fabriquée une seule
-    // fois, sous celle de la pause, sans entrée. Il dit l'attente de l'ennemi tant qu'il attend, la chute du héros quand
-    // il est tombé, et se cache sinon et tant qu'un écran a pris la main. Son rectangle se calcule de ses réglages, son
-    // texte y tient, et sa géométrie se prouve avec la caméra de la scène : à plusieurs résolutions, il ne couvre ni le
-    // héros, ni le disque de sol autour de lui, ni la jauge de vie, ni l'ennemi qui attend à sa place.
+    // fois, sous celle de la pause, sans entrée. Il dit l'état de la salle (son attente, sa vague, sa fin), la chute du
+    // héros quand il est tombé, et se cache sans salle et tant qu'un écran a pris la main. Son rectangle se calcule de ses
+    // réglages, son texte y tient, et sa géométrie se prouve avec la caméra de la scène : à plusieurs résolutions, il ne
+    // couvre ni le héros, ni le disque de sol autour de lui, ni la jauge de vie, ni le cercle de départ de la salle. La
+    // salle du montage n'a pas de morceau : elle attend. Le bandeau qui la suit de vague en vague se prouve avec elle,
+    // dans `SalleEnSceneTests`.
     public class BandeauDeLAreneTests
     {
         static readonly Vector3 AILLEURS = new Vector3(300, 0, 300);
@@ -26,31 +28,34 @@ namespace Larsen.Tests
         const int POINTS_DU_CERCLE = 32;
 
         ReglagesDuHeros reglages;
-        ReglagesDeLEnnemi reglagesDeLEnnemi;
+        ReglagesDeLaSalle reglagesDeLaSalle;
         ControleDuHeros controle;
-        ControleDeLEnnemi ennemi;
+        ControleDeLaSalle salle;
         BandeauDeLArene bandeau;
         readonly List<GameObject> poses = new List<GameObject>();
+        readonly List<Object> fichiers = new List<Object>();
 
         [SetUp]
         public void Preparer()
         {
             reglages = HerosTests.ReglageLivre();
-            reglagesDeLEnnemi = EnnemiTests.ReglageLivre();
+            reglagesDeLaSalle = SalleEnSceneTests.ReglagesLivres();
 
             controle = Poser(new GameObject("Héros d'essai")).AddComponent<ControleDuHeros>();
             controle.reglages = reglages;
             controle.Placer(AILLEURS + Vector3.up);
-
-            ennemi = Poser(new GameObject("Ennemi d'essai")).AddComponent<ControleDeLEnnemi>();
-            ennemi.reglages = reglagesDeLEnnemi;
-            ennemi.heros = controle;
-            ennemi.Poser(controle.transform.position + Vector3.right * (reglagesDeLEnnemi.porteeDEveil * 3));
             Physics.SyncTransforms();
+
+            salle = Poser(new GameObject("Salle d'essai")).AddComponent<ControleDeLaSalle>();
+            salle.reglages = reglagesDeLaSalle;
+            salle.fichier = Fichier("vague apres 4 : contact\n");
+            salle.catalogue = TroisEnnemisTests.CatalogueLivre();
+            salle.heros = controle;
+            salle.entrees = new[] { Poser(new GameObject("nord")).transform };
 
             bandeau = Poser(new GameObject("Bandeau d'essai")).AddComponent<BandeauDeLArene>();
             bandeau.heros = controle;
-            bandeau.ennemi = ennemi;
+            bandeau.salle = salle;
         }
 
         [TearDown]
@@ -59,8 +64,17 @@ namespace Larsen.Tests
             foreach (var objet in poses)
                 if (objet != null) Object.DestroyImmediate(objet);
             poses.Clear();
+            foreach (var fichier in fichiers) Object.DestroyImmediate(fichier);
+            fichiers.Clear();
             Object.DestroyImmediate(reglages);
-            Object.DestroyImmediate(reglagesDeLEnnemi);
+            Object.DestroyImmediate(reglagesDeLaSalle);
+        }
+
+        TextAsset Fichier(string texte)
+        {
+            var fichier = new TextAsset(texte);
+            fichiers.Add(fichier);
+            return fichier;
         }
 
         GameObject Poser(GameObject objet)
@@ -72,46 +86,50 @@ namespace Larsen.Tests
         // ------------------------------- ce qu'il dit
 
         [Test]
-        public void LesPhrasesDisentLAttenteLeMannequinEtLaChute()
+        public void LesPhrasesDisentLeCercleLeMannequinLaVagueLaPorteEtLaChute()
         {
-            Assert.That(BandeauDeLArene.PHRASE_DE_L_ATTENTE, Does.Contain("ennemi").And.Contain("attend").And.Contain("approche"));
+            Assert.That(BandeauDeLArene.PHRASE_DE_L_ATTENTE, Does.Contain("cercle").And.Contain("lance"), "le bandeau ne dit pas ce qui lance la salle");
             Assert.That(BandeauDeLArene.PHRASE_DE_L_ATTENTE, Does.Contain("mannequin").And.Contain("sans riposter"), "le bandeau ne dit pas ce qu'est le cylindre clair");
+            Assert.That(BandeauDeLArene.PHRASE_DU_DEPART, Does.Contain("vague"));
+            Assert.That(string.Format(BandeauDeLArene.PHRASE_DE_LA_VAGUE, 2, 3), Is.EqualTo("Vague 2 sur 3."));
+            Assert.That(BandeauDeLArene.PHRASE_DE_LA_FIN, Does.Contain("porte").And.Contain("ouverte"), "le bandeau ne dit pas que la porte est ouverte");
             Assert.That(BandeauDeLArene.PHRASE_DE_LA_CHUTE, Does.Contain("tombé").And.Contain("recommence"));
         }
 
-        [TestCase(false, false, true, BandeauDeLArene.PHRASE_DE_L_ATTENTE)]
-        [TestCase(false, true, true, BandeauDeLArene.PHRASE_DE_LA_CHUTE)]
-        [TestCase(false, true, false, BandeauDeLArene.PHRASE_DE_LA_CHUTE)]
-        [TestCase(false, false, false, "")]
-        [TestCase(true, false, true, "")]
-        [TestCase(true, true, true, "")]
-        public void LaChutePasseAvantLAttenteEtUnEcranOuvertCacheTout(bool ecranOuvert, bool tombe, bool attente, string attendue)
+        [Test]
+        public void LaChutePasseAvantLaSalleEtUnEcranOuvertCacheTout()
         {
-            Assert.That(BandeauDeLArene.PhraseAMontrer(ecranOuvert, tombe, attente), Is.EqualTo(attendue));
+            string Phrase(bool ecranOuvert, bool tombe, EtatDeLaSalle? etat, int parties = 0) => BandeauDeLArene.PhraseAMontrer(ecranOuvert, tombe, etat, parties, 3);
+            Assert.That(Phrase(false, false, EtatDeLaSalle.Attente), Is.EqualTo(BandeauDeLArene.PHRASE_DE_L_ATTENTE));
+            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat), Is.EqualTo(BandeauDeLArene.PHRASE_DU_DEPART));
+            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 1), Is.EqualTo("Vague 1 sur 3."));
+            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 3), Is.EqualTo("Vague 3 sur 3."));
+            Assert.That(Phrase(false, false, EtatDeLaSalle.Nettoyee, 3), Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_FIN));
+            Assert.That(Phrase(false, false, null), Is.EqualTo(""), "sans salle, le bandeau dit quelque chose");
+            foreach (EtatDeLaSalle etat in Enum.GetValues(typeof(EtatDeLaSalle)))
+            {
+                Assert.That(Phrase(false, true, etat, 2), Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_CHUTE), "la chute ne passe pas avant la salle " + etat);
+                Assert.That(Phrase(true, false, etat, 2), Is.EqualTo(""), "un écran ouvert ne cache pas le bandeau de la salle " + etat);
+                Assert.That(Phrase(true, true, etat, 2), Is.EqualTo(""), "un écran ouvert ne cache pas la chute");
+            }
+            Assert.That(Phrase(false, true, null), Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_CHUTE));
         }
 
         [Test]
-        public void TantQueLEnnemiAttendLeBandeauLeDitPuisSEfface()
+        public void TantQueLaSalleAttendLeBandeauDitCommentLaLancer()
         {
             bandeau.Actualiser();
-            Assert.That(ennemi.Eveille, Is.False, "l'ennemi lointain n'attend pas : le test ne prouve rien");
-            Assert.That(bandeau.Visible, Is.True, "le bandeau ne se montre pas alors que l'ennemi attend");
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la salle n'attend pas : le test ne prouve rien");
+            Assert.That(bandeau.Visible, Is.True, "le bandeau ne se montre pas alors que la salle attend");
             Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DE_L_ATTENTE));
             Assert.That(bandeau.Texte.text, Is.EqualTo(BandeauDeLArene.PHRASE_DE_L_ATTENTE));
             Assert.That(bandeau.Toile.enabled, Is.True);
-
-            ennemi.Automate.Eveiller();
-            bandeau.Actualiser();
-            Assert.That(bandeau.Visible, Is.False, "l'ennemi éveillé, le bandeau dit encore qu'il attend");
-            Assert.That(bandeau.Toile.enabled, Is.False, "le bandeau sans phrase laisse son fond à l'écran");
         }
 
         [Test]
         public void QuandLeHerosTombeLeBandeauLeDit()
         {
-            ennemi.Automate.Eveiller();
             bandeau.Actualiser();
-            Assert.That(bandeau.Visible, Is.False);
             controle.Recevoir(reglages.pointsDeVie);
             Assert.That(controle.Tombe, Is.True);
             bandeau.Actualiser();
@@ -127,20 +145,35 @@ namespace Larsen.Tests
             controle.CouperLesEntrees(true);
             bandeau.Actualiser();
             Assert.That(bandeau.Visible, Is.False, "le bandeau reste sous la pause");
+            Assert.That(bandeau.Toile.enabled, Is.False, "le bandeau sans phrase laisse son fond à l'écran");
             controle.CouperLesEntrees(false);
             bandeau.Actualiser();
             Assert.That(bandeau.Visible, Is.True, "la pause refermée, le bandeau ne revient pas");
         }
 
         [Test]
-        public void SansEnnemiLeBandeauNeDitQueLaChute()
+        public void SansSalleOuSalleEteinteLeBandeauNeDitQueLaChute()
         {
-            bandeau.ennemi = null;
+            salle.enabled = false;
             bandeau.Actualiser();
-            Assert.That(bandeau.Visible, Is.False, "sans ennemi, le bandeau annonce une attente");
+            Assert.That(bandeau.Visible, Is.False, "une salle éteinte fait parler le bandeau");
+            bandeau.salle = null;
+            bandeau.Actualiser();
+            Assert.That(bandeau.Visible, Is.False, "sans salle, le bandeau annonce une attente");
             controle.Recevoir(reglages.pointsDeVie);
             bandeau.Actualiser();
             Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_CHUTE));
+        }
+
+        // Une salle que le cœur refuse ne se lancera jamais : le bandeau ne dit pas d'entrer dans son cercle.
+        [Test]
+        public void UneSalleRefuseeNeFaitRienPromettreAuBandeau()
+        {
+            salle.fichier = Fichier("vague apres 4 : dragon\n");
+            LogAssert.Expect(LogType.Error, new Regex("SALLE"));
+            bandeau.Actualiser();
+            Assert.That(salle.Refus, Is.Not.Null, "la salle fausse n'est pas refusée : le test ne prouve rien");
+            Assert.That(bandeau.Visible, Is.False, "le bandeau promet une salle qui ne se lancera jamais");
         }
 
         // ------------------------------- la toile
@@ -201,6 +234,9 @@ namespace Larsen.Tests
         // Chaque phrase tient dans les rangées réservées, sans en laisser une vide. Le fond a la taille du réglage : le texte
         // se mesure dans sa largeur moins le rembourrage.
         [TestCase(BandeauDeLArene.PHRASE_DE_L_ATTENTE)]
+        [TestCase(BandeauDeLArene.PHRASE_DU_DEPART)]
+        [TestCase(BandeauDeLArene.PHRASE_DE_LA_VAGUE)]
+        [TestCase(BandeauDeLArene.PHRASE_DE_LA_FIN)]
         [TestCase(BandeauDeLArene.PHRASE_DE_LA_CHUTE)]
         public void ChaquePhraseTientDansLeBandeau(string phrase)
         {
@@ -284,11 +320,24 @@ namespace Larsen.Tests
             return (PanneauDesCommandes.PointALEcran(camera, largeur, hauteur, pivot), autour);
         }
 
-        [TestCase(1280, 720, TestName = "LeBandeauNeCouvreNiLeHerosNiLeDisqueNiLaJaugeNiLEnnemiQuiAttend_1280x720")]
-        [TestCase(1600, 900, TestName = "LeBandeauNeCouvreNiLeHerosNiLeDisqueNiLaJaugeNiLEnnemiQuiAttend_1600x900")]
-        [TestCase(1920, 1080, TestName = "LeBandeauNeCouvreNiLeHerosNiLeDisqueNiLaJaugeNiLEnnemiQuiAttend_1920x1080")]
-        [TestCase(1280, 800, TestName = "LeBandeauNeCouvreNiLeHerosNiLeDisqueNiLaJaugeNiLEnnemiQuiAttend_1280x800_SteamDeck")]
-        public void LeBandeauNeCouvreNiLeHerosNiLeDisqueNiLaJaugeNiLEnnemiQuiAttend(int largeur, int hauteur)
+        // Les points d'écran du cercle de départ de la salle de la scène, et son centre.
+        static (Vector2 centre, List<Vector2> autour) PointsDuCercleDeDepart(Camera camera, ControleDeLaSalle salle, int largeur, int hauteur)
+        {
+            var centre = salle.depart.position;
+            var autour = new List<Vector2>();
+            for (int i = 0; i < POINTS_DU_CERCLE; i++)
+            {
+                float angle = i * 2 * Mathf.PI / POINTS_DU_CERCLE;
+                autour.Add(PanneauDesCommandes.PointALEcran(camera, largeur, hauteur, centre + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * salle.reglages.rayonDuDepart));
+            }
+            return (PanneauDesCommandes.PointALEcran(camera, largeur, hauteur, centre), autour);
+        }
+
+        [TestCase(1280, 720, TestName = "LeBandeauNeCouvreNiLeHerosNiLeDisqueNiLaJaugeNiLeCercleDeDepart_1280x720")]
+        [TestCase(1600, 900, TestName = "LeBandeauNeCouvreNiLeHerosNiLeDisqueNiLaJaugeNiLeCercleDeDepart_1600x900")]
+        [TestCase(1920, 1080, TestName = "LeBandeauNeCouvreNiLeHerosNiLeDisqueNiLaJaugeNiLeCercleDeDepart_1920x1080")]
+        [TestCase(1280, 800, TestName = "LeBandeauNeCouvreNiLeHerosNiLeDisqueNiLaJaugeNiLeCercleDeDepart_1280x800_SteamDeck")]
+        public void LeBandeauNeCouvreNiLeHerosNiLeDisqueNiLaJaugeNiLeCercleDeDepart(int largeur, int hauteur)
         {
             var livre = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE);
             var ennemiLivre = AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(EnnemiTests.CHEMIN_DU_REGLAGE);
@@ -310,36 +359,28 @@ namespace Larsen.Tests
                     + livre.pointsDeVie * livre.tailleDUneMarque + (livre.pointsDeVie - 1) * livre.ecartEntreLesMarques;
                 Assert.That(rect.xMin, Is.GreaterThan(finDeLaJauge), "à " + largeur + " × " + hauteur + ", le bandeau passe sur la jauge de vie");
 
-                // L'ennemi qui attend à sa place se voit : ni ses pieds, ni sa tête, ni ses flancs ne passent sous le bandeau.
-                var ennemiDeLaScene = Premier<ControleDeLEnnemi>(scene);
-                var corps = ennemiDeLaScene.CorpsDeLEnnemi;
-                var ou = ennemiDeLaScene.transform.position;
-                var droite = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized * corps.radius;
-                var surLEnnemi = new List<Vector2>();
-                foreach (float hauteurDuPoint in new[] { corps.center.y - corps.height / 2, corps.center.y, corps.center.y + corps.height / 2 })
-                    foreach (var cote in new[] { -droite, Vector3.zero, droite })
-                        surLEnnemi.Add(PanneauDesCommandes.PointALEcran(camera, largeur, hauteur, ou + Vector3.up * hauteurDuPoint + cote));
-                var caches = PanneauDesCommandes.Fautes(rect, PanneauDesCommandes.PointALEcran(camera, largeur, hauteur, ou), surLEnnemi);
-                Assert.That(caches, Is.Empty, "à " + largeur + " × " + hauteur + ", le bandeau " + rect + " cache l'ennemi qui attend :\n" + string.Join("\n", caches));
+                // Le cercle de départ, dont le bandeau parle, se voit en entier depuis la place de départ du héros : il
+                // tient à l'écran, et aucun de ses points ne passe sous le bandeau.
+                var (centre, surLeCercle) = PointsDuCercleDeDepart(camera, Premier<ControleDeLaSalle>(scene), largeur, hauteur);
+                var ecran = new Rect(0, 0, largeur, hauteur);
+                Assert.That(surLeCercle.Where(p => !ecran.Contains(p)), Is.Empty, "à " + largeur + " × " + hauteur + ", le cercle de départ sort de l'écran");
+                var caches = PanneauDesCommandes.Fautes(rect, centre, surLeCercle);
+                Assert.That(caches, Is.Empty, "à " + largeur + " × " + hauteur + ", le bandeau " + rect + " cache le cercle de départ :\n" + string.Join("\n", caches));
             });
         }
 
-        // Un bandeau élargi jusqu'au milieu de l'écran passe sur l'ennemi qui attend : le contrôle le voit.
+        // Un bandeau étendu à tout l'écran passe sur le cercle de départ : le contrôle le voit.
         [Test]
-        public void UnBandeauElargiJusquAuMilieuCacheLEnnemiQuiAttendEtLeControleLeVoit()
+        public void UnBandeauSurToutLEcranCacheLeCercleDeDepartEtLeControleLeVoit()
         {
             DansLaScene(scene =>
             {
                 var camera = Premier<Camera>(scene);
-                var ennemiDeLaScene = Premier<ControleDeLEnnemi>(scene);
-                var corps = ennemiDeLaScene.CorpsDeLEnnemi;
-                var ou = ennemiDeLaScene.transform.position;
-                var tete = PanneauDesCommandes.PointALEcran(camera, 1280, 720, ou + Vector3.up * (corps.center.y + corps.height / 2));
-                var pieds = PanneauDesCommandes.PointALEcran(camera, 1280, 720, ou + Vector3.up * (corps.center.y - corps.height / 2));
+                var (centre, surLeCercle) = PointsDuCercleDeDepart(camera, Premier<ControleDeLaSalle>(scene), 1280, 720);
                 reglages.largeurDuBandeau = 1280 - reglages.margeDuBandeau * 2;
-                reglages.rangeesDuBandeau *= 12;
-                var fautes = PanneauDesCommandes.Fautes(BandeauDeLArene.Rectangle(reglages, 1280, 720), PanneauDesCommandes.PointALEcran(camera, 1280, 720, ou), new List<Vector2> { tete, pieds });
-                Assert.That(fautes, Is.Not.Empty, "un bandeau sur toute la largeur ne cache pas l'ennemi qui attend : la preuve ne sait pas échouer");
+                reglages.rangeesDuBandeau *= 40;
+                var fautes = PanneauDesCommandes.Fautes(BandeauDeLArene.Rectangle(reglages, 1280, 720), centre, surLeCercle);
+                Assert.That(fautes, Is.Not.Empty, "un bandeau sur tout l'écran ne cache pas le cercle de départ : la preuve ne sait pas échouer");
             });
         }
 

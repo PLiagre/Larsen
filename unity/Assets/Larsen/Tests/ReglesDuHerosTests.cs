@@ -145,6 +145,30 @@ namespace Larsen.Tests
             Assert.That(fautes, Is.Empty, "le tableau des couches de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
         }
 
+        const string TITRE_DES_SALLES = "## Les salles";
+
+        // Le tableau des réglages de la salle dit, champ par champ, la valeur de son asset : chaque champ chiffré de
+        // `ReglagesDeLaSalle` y a sa ligne, et aucune ligne ne parle d'un champ qui n'existe pas.
+        [Test]
+        public void LeTableauDesReglagesDeLaSalleEstEgalALAsset()
+        {
+            string chemin = CheminDesRegles;
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = Section(File.ReadAllText(chemin), TITRE_DES_SALLES);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DES_SALLES + " »");
+
+            var tableau = Tableau(section);
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans la section « Les salles » : le contrôle ne prouve rien");
+
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDeLaSalle>(SalleEnSceneTests.CHEMIN_DES_REGLAGES);
+            Assert.That(asset, Is.Not.Null, "les réglages de la salle ne sont pas à " + SalleEnSceneTests.CHEMIN_DES_REGLAGES);
+            var champs = ChampsChiffres(asset);
+            Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
+
+            var fautes = Fautes(tableau, champs);
+            Assert.That(fautes, Is.Empty, "le tableau des salles de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
         const string TITRE_DES_LEGENDES = "## Les légendes de l'arène";
         const string ENTETE_DU_PANNEAU = "Le panneau des commandes";
 

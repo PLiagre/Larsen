@@ -4,9 +4,10 @@ using UnityEngine;
 
 namespace Larsen.Captures
 {
-    // L'ennemi qui annonce son coup (groupe « ennemi » : `-larsenScenario ennemi`) : l'ennemi à portée du héros, sa zone
-    // au sol à demi remplie, couleur du danger, et le héros dedans. L'horloge audio est figée à mi-annonce : la zone,
-    // qui ne lit que l'horloge audio, reste à moitié quelle que soit la cadence de la capture, et le coup ne frappe pas.
+    // L'ennemi qui annonce son coup (groupe « ennemi » : `-larsenScenario ennemi`) : un ennemi de contact, fabriqué par
+    // le catalogue de la salle, à portée du héros, sa zone au sol à demi remplie, couleur du danger, et le héros dedans.
+    // L'horloge audio est figée à mi-annonce : la zone, qui ne lit que l'horloge audio, reste à moitié quelle que soit la
+    // cadence de la capture, et le coup ne frappe pas. La salle, elle, attend : le héros n'entre pas dans son cercle.
     static class ScenarioEnnemi
     {
         // La caméra garde sa rotation de la scène et recule le long de son axe de visée, vers le milieu héros-ennemi :
@@ -31,11 +32,7 @@ namespace Larsen.Captures
         static IEnumerator Zone(Camera camera)
         {
             var controle = Retrouver<ControleDuHeros>();
-            var ennemi = Retrouver<ControleDeLEnnemi>();
-            var zone = Retrouver<ZoneDuDanger>();
             var horloge = Retrouver<HorlogeDuMorceau>();
-            if (ennemi.horloge != horloge) throw new InvalidOperationException("l'ennemi ne frappe pas sur le morceau de la scène");
-            if (zone.ennemi != ennemi) throw new InvalidOperationException("la zone ne suit pas l'ennemi de la scène");
 
             // Le temps du jeu se fige : le héros ne bouge plus, et l'ennemi, planté pendant son annonce, ne lit que
             // l'horloge audio.
@@ -52,7 +49,9 @@ namespace Larsen.Captures
 
             // L'ennemi, frais, à portée du héros ; il décide son attaque au milieu du temps qui précède le début.
             var versLaCamera = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
-            ennemi.Poser(controle.transform.position + versLaCamera * (ennemi.reglages.porteeDeDeclenchement * PART_DE_LA_PORTEE));
+            var ennemi = PoserUnContact(controle, horloge, versLaCamera, PART_DE_LA_PORTEE);
+            var zone = ennemi.Zone;
+            if (zone == null || zone.ennemi != ennemi) throw new InvalidOperationException("l'ennemi fabriqué n'a pas sa zone du danger");
             Physics.SyncTransforms();
             source.TempsDsp = horloge.Depart + (TEMPS_DU_DEBUT - 0.5) * duree;
             yield return null;
@@ -74,8 +73,25 @@ namespace Larsen.Captures
             if (ennemi.CoupsResolus != 0) throw new InvalidOperationException("le coup a frappé pendant la pose");
         }
 
-        // Met l'ennemi et sa zone de côté, pour les scénarios qui montrent autre chose : il ne vient ni frapper le héros
-        // ni dessiner sa zone dans leur photo. Ce qu'un scénario pose reste dans la scène pour les suivants du groupe.
+        const string TYPE_DU_CONTACT = "contact";
+
+        // Fabrique un ennemi de contact avec le catalogue de la salle, au sol, dans la direction `vers` du héros, à `part`
+        // de sa portée de déclenchement : il frappe sans approcher, et sa zone couvre le héros. La scène ne pose aucun
+        // ennemi : en jeu, ils n'entrent que par les vagues.
+        internal static ControleDeLEnnemi PoserUnContact(ControleDuHeros controle, HorlogeDuMorceau horloge, Vector3 vers, float part)
+        {
+            var salle = Retrouver<ControleDeLaSalle>();
+            if (salle.catalogue == null) throw new InvalidOperationException("la salle de la scène n'a pas de catalogue des ennemis");
+            var reglages = salle.catalogue.Trouver(TYPE_DU_CONTACT);
+            if (reglages == null) throw new InvalidOperationException("le catalogue ne connaît pas le type « " + TYPE_DU_CONTACT + " »");
+            var ici = controle.transform.position;
+            var auSol = new Vector3(ici.x, 0, ici.z) + vers.normalized * (reglages.porteeDeDeclenchement * part);
+            return salle.catalogue.Fabriquer(reglages, auSol, controle, horloge, -vers);
+        }
+
+        // Met de côté les ennemis qu'un scénario a fabriqués et leurs zones, pour les scénarios qui montrent autre chose :
+        // ils ne viennent ni frapper le héros ni dessiner leur zone dans leur photo. Ce qu'un scénario pose reste dans la
+        // scène pour les suivants du groupe.
         internal static void MettreLEnnemiDeCote()
         {
             foreach (var ennemi in UnityEngine.Object.FindObjectsByType<ControleDeLEnnemi>(FindObjectsSortMode.None))

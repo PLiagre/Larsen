@@ -7,7 +7,7 @@ namespace Larsen.Captures
     // La pause (groupe « pause » : `-larsenScenario pause`) : la pause ouverte pendant que l'ennemi annonçait un coup sur
     // le héros ; la mesure du retard du son en cours, ses touches nommées et le témoin sur le temps ; la mesure refusée,
     // ses chiffres et la voie à la main ; la confirmation de « Quitter le jeu » ; puis le retard réglé à la main, une
-    // ligne survolée. Les cinq se jouent dans l'ordre de leur nom : « annonce » pose l'ennemi et l'horloge audio figée,
+    // ligne survolée. Les cinq se jouent dans l'ordre de leur nom : « annonce » fabrique l'ennemi, pose l'horloge audio figée,
     // ouvre la pause et vérifie que la zone a disparu ; les suivants reprennent la pause restée ouverte. Ce que l'un pose
     // reste pour le suivant.
     static class ScenarioPause
@@ -48,12 +48,8 @@ namespace Larsen.Captures
         static IEnumerator Annonce(Camera camera)
         {
             var controle = Retrouver<ControleDuHeros>();
-            var ennemi = Retrouver<ControleDeLEnnemi>();
-            var zone = Retrouver<ZoneDuDanger>();
             var horloge = Retrouver<HorlogeDuMorceau>();
             var ecran = Retrouver<EcranDuTemps>();
-            if (ennemi.horloge != horloge) throw new InvalidOperationException("l'ennemi ne frappe pas sur le morceau de la scène");
-            if (zone.ennemi != ennemi) throw new InvalidOperationException("la zone ne suit pas l'ennemi de la scène");
             if (ecran.heros != controle) throw new InvalidOperationException("la pause ne suspend pas le héros de la scène");
 
             // Le temps du jeu se fige : le héros ne bouge plus, et l'ennemi, planté pendant son annonce, ne lit que
@@ -71,7 +67,9 @@ namespace Larsen.Captures
 
             // L'ennemi, frais, à portée du héros ; il décide son attaque au milieu du temps qui précède le début.
             var versLaCamera = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
-            ennemi.Poser(controle.transform.position + versLaCamera * (ennemi.reglages.porteeDeDeclenchement * PART_DE_LA_PORTEE));
+            var ennemi = ScenarioEnnemi.PoserUnContact(controle, horloge, versLaCamera, PART_DE_LA_PORTEE);
+            var zone = ennemi.Zone;
+            if (zone == null) throw new InvalidOperationException("l'ennemi fabriqué n'a pas sa zone du danger");
             Physics.SyncTransforms();
             source.TempsDsp = horloge.Depart + (TEMPS_DU_DEBUT - 0.5) * duree;
             yield return null;

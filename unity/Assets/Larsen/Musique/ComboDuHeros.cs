@@ -11,8 +11,8 @@ namespace Larsen
     //     recalé : jamais d'après les images, donc au même compte quelle que soit leur cadence. Sans morceau qui joue,
     //     ou avant son premier échantillon, rien ne s'érode.
     //   - Les temps du morceau qui passent tant que le combat du héros est suspendu (la pause ouverte, le héros tombé) ne
-    //     comptent pas : ils sont retirés des temps donnés au cœur. À la reprise, le combo vaut ce qu'il valait, et le
-    //     délai de l'érosion reprend où il en était, au temps près.
+    //     comptent pas (`TempsDeCombat`) : ils sont retirés des temps donnés au cœur. À la reprise, le combo vaut ce
+    //     qu'il valait, et le délai de l'érosion reprend où il en était, au temps près.
     //   - Quand les couches que le combo ouvre ne sont plus celles que le plan attend, il les demande au plan du
     //     morceau, qui les fait entendre au début de la mesure suivante.
     // Les règles du combo viennent de `reglages`, le même asset que les couches du morceau.
@@ -24,10 +24,7 @@ namespace Larsen
 
         Combo combo;
         ControleDuHeros herosBranche;
-        // Les temps du morceau passés combat suspendu, et le temps atteint quand la suspension en cours a commencé (-1 hors
-        // d'une suspension).
-        long tempsSuspendus;
-        long debutDeLaSuspension = -1;
+        readonly TempsDeCombat temps = new TempsDeCombat();
 
         public Combo Combo => combo ?? (combo = new Combo(reglages.Regles()));
         public int Valeur => Combo.Valeur;
@@ -74,8 +71,8 @@ namespace Larsen
         public void Noter(GesteDuHeros geste)
         {
             if (!geste.SurLeTemps || horloge == null || !horloge.Commence) return;
-            long atteint = TempsDeCombat(horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues));
-            Combo.GesteJuste(geste.Jugement.Indice - tempsSuspendus, atteint);
+            long atteint = Lire();
+            Combo.GesteJuste(geste.Jugement.Indice - temps.Suspendus, atteint);
             Demander();
         }
 
@@ -96,22 +93,12 @@ namespace Larsen
             if (horloge == null) return;
             horloge.Actualiser();
             if (!horloge.Commence) return;
-            Combo.Avancer(TempsDeCombat(horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues)));
+            Combo.Avancer(Lire());
             Demander();
         }
 
-        // Le temps du morceau `atteint`, sans ceux passés combat suspendu. Tant que le combat est suspendu, il reste celui
-        // du début de la suspension : rien ne s'érode. À la reprise, les temps passés entre-temps sont retirés pour de bon.
-        long TempsDeCombat(long atteint)
-        {
-            bool suspendu = heros != null && heros.CombatSuspendu;
-            if (suspendu && debutDeLaSuspension < 0) debutDeLaSuspension = atteint;
-            if (debutDeLaSuspension < 0) return atteint - tempsSuspendus;
-            if (suspendu) return debutDeLaSuspension - tempsSuspendus;
-            tempsSuspendus += Math.Max(0, atteint - debutDeLaSuspension);
-            debutDeLaSuspension = -1;
-            return atteint - tempsSuspendus;
-        }
+        // Le temps de combat à l'échantillon joué : le temps du morceau atteint, sans ceux passés combat suspendu.
+        long Lire() => temps.Lire(horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues), heros != null && heros.CombatSuspendu);
 
         // Demande au plan du morceau les couches que le combo ouvre, si le plan en attend d'autres.
         void Demander()

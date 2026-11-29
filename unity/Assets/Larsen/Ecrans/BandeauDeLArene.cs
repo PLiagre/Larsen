@@ -7,10 +7,12 @@ namespace Larsen
 {
     // Le bandeau de l'arène : une phrase sur un fond plein, dans le coin haut droit de l'écran, sur une toile posée par-dessus
     // le jeu, fabriquée par script au démarrage et jamais posée dans la scène. Il dit ce que l'écran ne montre pas seul. Le
-    // milieu du haut de l'écran reste libre : c'est là que se voit l'ennemi qui attend.
-    //   - Tant que l'ennemi attend à sa place : qu'il attend qu'on l'approche, et à quoi sert le mannequin.
-    //   - Quand le héros est tombé : qu'il est tombé, et que l'arène recommence. Cette phrase passe avant l'autre.
-    //   - Sinon, et tant qu'un écran a pris la main (la pause ouverte), il est caché.
+    // milieu de l'écran reste libre : c'est là que le combat se joue.
+    //   - Tant que la salle attend : qu'entrer dans le cercle la lance, et à quoi sert le mannequin.
+    //   - Pendant le combat : la vague où l'on en est, sur combien.
+    //   - La salle nettoyée : que la porte est ouverte, et ce que la franchir fait.
+    //   - Quand le héros est tombé : qu'il est tombé, et que la salle recommence. Cette phrase passe avant les autres.
+    //   - Sans salle, et tant qu'un écran a pris la main (la pause ouverte), il est caché.
     // Le fond est opaque, dans les couleurs froides du panneau des commandes, hors de la famille du danger. Il ne reçoit
     // aucune entrée. Sa toile passe sous celle de la pause. Son rectangle se calcule de ses réglages et de la taille de
     // l'écran, jamais du texte mesuré : `Rectangle` le dit, et `PanneauDesCommandes.Fautes` liste ce qui passerait dessous.
@@ -18,15 +20,18 @@ namespace Larsen
     public sealed class BandeauDeLArene : MonoBehaviour
     {
         public const string PHRASE_DE_L_ATTENTE =
-            "L'ennemi attend qu'on l'approche. Le mannequin clair encaisse sans riposter : il sert à essayer ses gestes.";
-        public const string PHRASE_DE_LA_CHUTE = "Le héros est tombé : l'arène recommence, la vie pleine.";
+            "Entrer dans le cercle lance la salle. Le mannequin clair encaisse sans riposter : il sert à essayer ses gestes.";
+        public const string PHRASE_DU_DEPART = "La salle est lancée : la première vague arrive.";
+        public const string PHRASE_DE_LA_VAGUE = "Vague {0} sur {1}.";
+        public const string PHRASE_DE_LA_FIN = "Salle nettoyée : la porte est ouverte. La franchir relance la salle.";
+        public const string PHRASE_DE_LA_CHUTE = "Le héros est tombé : la salle recommence, la vie pleine.";
 
         // Le coin haut droit de l'écran : là où le bandeau s'ancre et pivote.
         static readonly Vector2 HAUT_A_DROITE = Vector2.one;
 
         public ControleDuHeros heros;
-        [Tooltip("l'ennemi dont le bandeau dit l'attente")]
-        public ControleDeLEnnemi ennemi;
+        [Tooltip("la salle dont le bandeau dit l'état")]
+        public ControleDeLaSalle salle;
 
         GameObject toile;
         Image fond;
@@ -60,13 +65,16 @@ namespace Larsen
             texte = null;
         }
 
-        // Ce que le bandeau dit : la chute d'abord, puis l'attente de l'ennemi ; rien sinon, ni quand un écran a pris la
-        // main.
-        public static string PhraseAMontrer(bool ecranOuvert, bool herosTombe, bool ennemiEnAttente)
+        // Ce que le bandeau dit : rien quand un écran a pris la main ; la chute d'abord ; puis l'état de la salle, s'il y en
+        // a une (`etat` nul sinon) : son attente, sa première vague qui arrive, la vague où l'on en est, sa fin.
+        public static string PhraseAMontrer(bool ecranOuvert, bool herosTombe, EtatDeLaSalle? etat, int vaguesParties, int nombreDeVagues)
         {
             if (ecranOuvert) return "";
             if (herosTombe) return PHRASE_DE_LA_CHUTE;
-            return ennemiEnAttente ? PHRASE_DE_L_ATTENTE : "";
+            if (!etat.HasValue) return "";
+            if (etat.Value == EtatDeLaSalle.Attente) return PHRASE_DE_L_ATTENTE;
+            if (etat.Value == EtatDeLaSalle.Nettoyee) return PHRASE_DE_LA_FIN;
+            return vaguesParties <= 0 ? PHRASE_DU_DEPART : string.Format(PHRASE_DE_LA_VAGUE, vaguesParties, nombreDeVagues);
         }
 
         // Fabrique la toile une seule fois : le fond dans le coin haut droit, et son texte dedans.
@@ -108,14 +116,16 @@ namespace Larsen
             Actualiser();
         }
 
-        // Choisit la phrase d'après le héros et l'ennemi, la pose dans la toile, et cache le bandeau quand il n'a rien à
+        // Choisit la phrase d'après le héros et la salle, la pose dans la toile, et cache le bandeau quand il n'a rien à
         // dire.
         public void Actualiser()
         {
             if (!Pret) return;
             Fabriquer();
-            bool attente = ennemi != null && ennemi.isActiveAndEnabled && ennemi.reglages != null && !ennemi.Eveille;
-            Phrase = PhraseAMontrer(heros.EntreesCoupees, heros.Tombe, attente);
+            // Une salle refusée ne se joue pas : le bandeau ne promet rien d'elle.
+            bool jouable = salle != null && salle.enabled && salle.gameObject.activeInHierarchy && salle.Preparer();
+            Phrase = PhraseAMontrer(heros.EntreesCoupees, heros.Tombe, jouable ? salle.Etat : (EtatDeLaSalle?)null,
+                jouable ? salle.VaguesParties : 0, jouable ? salle.NombreDeVagues : 0);
             if (texte != null) texte.text = Phrase;
             var canvas = Toile;
             if (canvas != null) canvas.enabled = Visible;

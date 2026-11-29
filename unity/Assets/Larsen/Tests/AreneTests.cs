@@ -141,93 +141,174 @@ namespace Larsen.Tests
             });
         }
 
+        // Les ennemis n'entrent que par les vagues de la salle : la scène n'en pose aucun, ni aucune zone du danger.
         [Test]
-        public void LaSceneAUnEnnemiReliAuReglageLivreAuMorceauEtAuHeros()
-        {
-            var livre = AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(EnnemiTests.CHEMIN_DU_REGLAGE);
-            var corps = AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Ennemi.mat");
-            Assert.That(livre, Is.Not.Null);
-            Assert.That(corps, Is.Not.Null);
-            DansLaScene(scene =>
-            {
-                var ennemis = Dans<ControleDeLEnnemi>(scene);
-                Assert.That(ennemis, Has.Length.EqualTo(1), "l'arène doit porter un seul ennemi");
-                var ennemi = ennemis[0];
-                Assert.That(ennemi.reglages, Is.SameAs(livre), "l'ennemi de la scène n'a pas le réglage livré");
-                Assert.That(ennemi.heros, Is.SameAs(Dans<ControleDuHeros>(scene)[0]), "l'ennemi ne vise pas le héros de la scène");
-                Assert.That(ennemi.horloge, Is.SameAs(Dans<HorlogeDuMorceau>(scene)[0]), "les coups de l'ennemi ne tombent pas sur le morceau de la scène");
-                Assert.That(ennemi.GetComponent<CharacterController>(), Is.Not.Null, "l'ennemi n'a pas de corps : il traverserait les bords");
-                var rendus = ennemi.GetComponentsInChildren<Renderer>(true);
-                Assert.That(rendus, Is.Not.Empty, "l'ennemi ne se voit pas");
-                foreach (var rendu in rendus)
-                    Assert.That(rendu.sharedMaterial, Is.SameAs(corps), "le rendu " + rendu.name + " de l'ennemi n'a pas sa matière froide");
-                var ecart = ennemi.transform.position - Dans<ControleDuHeros>(scene)[0].transform.position;
-                ecart.y = 0;
-                Assert.That(ecart.magnitude, Is.GreaterThan(2 * livre.porteeDeDeclenchement), "l'ennemi commence collé au héros : il doit venir à lui");
-                Assert.That(ecart.magnitude, Is.GreaterThan(livre.porteeDEveil), "l'ennemi commence sous sa portée d'éveil : le combat partirait pendant que le joueur lit");
-                Assert.That(ennemi.Eveille, Is.False, "l'ennemi de la scène ne part pas en attente");
-            });
-        }
-
-        // Le plus près de l'ennemi d'où le coup du héros atteint le mannequin : la distance des deux, moins la portée du coup
-        // et le rayon du mannequin.
-        static float PlusPresDeLEnnemiEnFrappantLeMannequin(Vector3 mannequin, float rayonDuMannequin, Vector3 ennemi, float porteeDuCoup)
-        {
-            var ecart = mannequin - ennemi;
-            ecart.y = 0;
-            return ecart.magnitude - porteeDuCoup - rayonDuMannequin;
-        }
-
-        // Le joueur essaie ses gestes sur le mannequin sans éveiller l'ennemi : d'où qu'il le frappe, il reste plus loin de
-        // l'ennemi que sa portée d'éveil.
-        [Test]
-        public void LeMannequinSeFrappeSansEveillerLEnnemi()
-        {
-            var ennemiLivre = AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(EnnemiTests.CHEMIN_DU_REGLAGE);
-            var herosLivre = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE);
-            DansLaScene(scene =>
-            {
-                var mannequin = Dans<Mannequin>(scene)[0];
-                var ennemi = Dans<ControleDeLEnnemi>(scene)[0];
-                Physics.SyncTransforms();
-                Assert.That(mannequin.Rayon, Is.GreaterThan(0), "le mannequin n'a pas de rayon : la borne ne prouve rien");
-                float plusPres = PlusPresDeLEnnemiEnFrappantLeMannequin(mannequin.transform.position, mannequin.Rayon, ennemi.transform.position, herosLivre.porteeDuCoup);
-                Assert.That(plusPres, Is.GreaterThan(ennemiLivre.porteeDEveil),
-                    "frapper le mannequin peut éveiller l'ennemi : on peut s'en approcher à " + plusPres + " m, sous sa portée d'éveil de " + ennemiLivre.porteeDEveil + " m");
-
-                // Un mannequin rapproché de l'ennemi est vu fautif : la borne se tire de la scène.
-                var rapproche = Vector3.Lerp(mannequin.transform.position, ennemi.transform.position, 0.5f);
-                Assert.That(PlusPresDeLEnnemiEnFrappantLeMannequin(rapproche, mannequin.Rayon, ennemi.transform.position, herosLivre.porteeDuCoup),
-                    Is.LessThan(ennemiLivre.porteeDEveil), "un mannequin à mi-chemin de l'ennemi n'est pas vu fautif");
-            });
-        }
-
-        [Test]
-        public void LeBandeauDitLAttenteDeLEnnemiDeLaSceneEtLaChuteDeSonHeros()
+        public void LaSceneNePoseAucunEnnemi()
         {
             DansLaScene(scene =>
             {
-                var bandeaux = Dans<BandeauDeLArene>(scene);
-                Assert.That(bandeaux, Has.Length.EqualTo(1), "l'arène doit porter un seul bandeau");
-                Assert.That(bandeaux[0].heros, Is.SameAs(Dans<ControleDuHeros>(scene)[0]), "le bandeau ne suit pas le héros de la scène");
-                Assert.That(bandeaux[0].ennemi, Is.SameAs(Dans<ControleDeLEnnemi>(scene)[0]), "le bandeau ne dit pas l'attente de l'ennemi de la scène");
-                Assert.That(bandeaux[0].transform.childCount, Is.EqualTo(0), "le bandeau porte des enfants dans la scène : sa toile se fabrique au démarrage");
+                Assert.That(Dans<ControleDuHeros>(scene), Is.Not.Empty, "la scène est vide : le contrôle ne prouve rien");
+                Assert.That(Dans<ControleDeLEnnemi>(scene), Is.Empty, "un ennemi est posé dans la scène : le combat partirait sans que le joueur le lance");
+                Assert.That(Dans<ZoneDuDanger>(scene), Is.Empty, "une zone du danger est posée dans la scène : chaque ennemi fabriqué a la sienne");
             });
         }
 
+        const string CHEMIN_DU_CATALOGUE = "Assets/Larsen/Ennemis/CatalogueDesEnnemis.asset";
+        static readonly string[] ENTREES_DE_LA_SALLE = { "nord-est", "nord-ouest", "sud-est", "sud-ouest" };
+
         [Test]
-        public void LaZoneDuDangerSuitLEnnemiEtEstCacheeAuDepart()
+        public void LaSalleEstRelieeASonFichierAuCatalogueAuMorceauAuHerosEtASaPorte()
         {
+            var reglages = AssetDatabase.LoadAssetAtPath<ReglagesDeLaSalle>(SalleEnSceneTests.CHEMIN_DES_REGLAGES);
+            var fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(SalleEnSceneTests.CHEMIN_DE_LA_SALLE_DU_JEU);
+            var catalogue = AssetDatabase.LoadAssetAtPath<CatalogueDesEnnemis>(CHEMIN_DU_CATALOGUE);
             var danger = AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Danger.mat");
+            Assert.That(reglages, Is.Not.Null);
+            Assert.That(fichier, Is.Not.Null);
+            Assert.That(catalogue, Is.Not.Null);
             Assert.That(danger, Is.Not.Null);
             DansLaScene(scene =>
             {
-                var zones = Dans<ZoneDuDanger>(scene);
-                Assert.That(zones, Has.Length.EqualTo(1), "l'arène doit porter une seule zone du danger");
-                Assert.That(zones[0].ennemi, Is.SameAs(Dans<ControleDeLEnnemi>(scene)[0]), "la zone ne suit pas l'ennemi de la scène");
-                Assert.That(zones[0].matiere, Is.SameAs(danger), "la zone n'a pas la matière du danger");
-                Assert.That(zones[0].GetComponentsInChildren<Renderer>(true), Is.Empty, "la zone a déjà un dessin : elle se fabrique en jeu, cachée hors d'une annonce");
-                Assert.That(zones[0].transform.position.y, Is.EqualTo(0), "la zone n'est pas posée au sol");
+                var salles = Dans<ControleDeLaSalle>(scene);
+                Assert.That(salles, Has.Length.EqualTo(1), "l'arène doit porter une seule salle");
+                var salle = salles[0];
+                Assert.That(salle.reglages, Is.SameAs(reglages), "la salle n'a pas ses réglages livrés");
+                Assert.That(salle.fichier, Is.SameAs(fichier), "la salle ne joue pas la salle du jeu");
+                Assert.That(salle.catalogue, Is.SameAs(catalogue), "la salle ne fabrique pas ses ennemis avec le catalogue livré");
+                Assert.That(salle.heros, Is.SameAs(Dans<ControleDuHeros>(scene)[0]), "la salle ne suit pas le héros de la scène");
+                Assert.That(salle.horloge, Is.SameAs(Dans<HorlogeDuMorceau>(scene)[0]), "les vagues n'entrent pas sur le morceau de la scène");
+                Assert.That(salle.depart, Is.Not.Null, "la salle n'a pas de cercle de départ : elle ne se lancerait jamais");
+                Assert.That(salle.depart.position.y, Is.EqualTo(0), "le cercle de départ n'est pas au sol");
+                Assert.That(salle.entrees.Select(e => e.name), Is.EquivalentTo(ENTREES_DE_LA_SALLE), "la salle n'a pas ses quatre entrées");
+                var portes = Dans<Porte>(scene);
+                Assert.That(portes, Has.Length.EqualTo(1), "l'arène doit porter une seule porte");
+                Assert.That(salle.porte, Is.SameAs(portes[0]), "la salle n'ouvre pas la porte de la scène");
+                Assert.That(salle.matiereDuCercle, Is.Not.Null.And.Not.SameAs(danger), "le cercle de départ n'a pas de matière, ou celle du danger");
+                Assert.That(salle.matiereDesEntrees, Is.Not.Null.And.Not.SameAs(danger), "les repères des entrées n'ont pas de matière, ou celle du danger");
+                Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la salle ne part pas en attente");
+                Assert.That(salle.GetComponentsInChildren<Renderer>(true), Is.Empty, "la salle a déjà un dessin dans la scène : son cercle et ses repères se fabriquent en jeu");
+
+                // Le cœur accepte la salle du jeu avec les types du catalogue et les entrées de la scène.
+                var donnees = Larsen.Coeur.Salle.Lire(fichier.text, catalogue.Noms(), salle.entrees.Select(e => e.name).ToList());
+                Assert.That(donnees.Vagues.Count, Is.GreaterThan(0));
+            });
+        }
+
+        // La porte ferme le passage du bord nord : elle est entre ses deux pans, sans jour, et arrête le héros.
+        [Test]
+        public void LaPorteFermeLePassageDuBordNord()
+        {
+            DansLaScene(scene =>
+            {
+                var porte = Dans<Porte>(scene)[0];
+                Physics.SyncTransforms();
+                Assert.That(porte.Ouverte, Is.False, "la porte est ouverte au départ");
+                var corps = porte.GetComponent<Collider>();
+                Assert.That(corps, Is.Not.Null, "la porte n'arrête personne");
+                Assert.That(corps.enabled, Is.True);
+                Assert.That(porte.GetComponent<Renderer>().enabled, Is.True, "la porte fermée ne se voit pas");
+                var bords = scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Transform>(true)).Where(t => t.name.StartsWith("Bord Nord")).ToList();
+                Assert.That(bords, Has.Count.EqualTo(2), "le bord nord n'a pas ses deux pans de part et d'autre de la porte");
+                float gauche = porte.transform.position.x - porte.transform.lossyScale.x / 2;
+                float droite = porte.transform.position.x + porte.transform.lossyScale.x / 2;
+                var ouest = bords.OrderBy(b => b.position.x).First();
+                var est = bords.OrderBy(b => b.position.x).Last();
+                Assert.That(ouest.position.x + ouest.lossyScale.x / 2, Is.EqualTo(gauche).Within(1e-3f), "un jour entre le pan ouest et la porte");
+                Assert.That(est.position.x - est.lossyScale.x / 2, Is.EqualTo(droite).Within(1e-3f), "un jour entre la porte et le pan est");
+                Assert.That(porte.transform.position.z, Is.EqualTo(ouest.position.z).Within(1e-3f), "la porte n'est pas dans le bord nord");
+                // Son axe z va vers l'extérieur de la salle : au-delà d'elle, plus loin du héros.
+                var heros = Dans<ControleDuHeros>(scene)[0];
+                var auDela = porte.transform.position + porte.transform.forward * 2;
+                Assert.That(Vector3.Distance(auDela, heros.transform.position), Is.GreaterThan(Vector3.Distance(porte.transform.position, heros.transform.position)), "la porte se franchit vers l'intérieur de la salle");
+                Assert.That(porte.transform.lossyScale.x, Is.GreaterThan(2 * heros.Corps.radius * 2), "la porte est trop étroite pour le héros");
+            });
+        }
+
+        // Le plus près du centre du cercle d'où un geste du héros atteint le mannequin : la distance des deux, moins la
+        // portée du geste et le rayon du mannequin.
+        static float PlusPresDuCercleEnFrappantLeMannequin(Vector3 mannequin, float rayonDuMannequin, Vector3 depart, float portee)
+        {
+            var ecart = mannequin - depart;
+            ecart.y = 0;
+            return ecart.magnitude - portee - rayonDuMannequin;
+        }
+
+        // Le joueur lit et essaie ses gestes sur le mannequin sans lancer la salle : le héros part hors du cercle, et d'où
+        // qu'il frappe le mannequin, de son attaque ou de sa spéciale, il reste hors du cercle.
+        [Test]
+        public void LeHerosPartHorsDuCercleEtLeMannequinSeFrappeSansLancerLaSalle()
+        {
+            var herosLivre = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE);
+            DansLaScene(scene =>
+            {
+                var salle = Dans<ControleDeLaSalle>(scene)[0];
+                var heros = Dans<ControleDuHeros>(scene)[0];
+                var mannequin = Dans<Mannequin>(scene)[0];
+                Physics.SyncTransforms();
+                float rayon = salle.reglages.rayonDuDepart;
+                Assert.That(rayon, Is.GreaterThan(heros.Corps.radius), "le cercle de départ est plus petit que le héros");
+                var duHeros = heros.transform.position - salle.depart.position;
+                duHeros.y = 0;
+                Assert.That(duHeros.magnitude, Is.GreaterThan(2 * rayon), "le héros part dans le cercle ou à son bord : la salle se lancerait pendant que le joueur lit");
+
+                Assert.That(mannequin.Rayon, Is.GreaterThan(0), "le mannequin n'a pas de rayon : la borne ne prouve rien");
+                float portee = Mathf.Max(herosLivre.porteeDuCoup, herosLivre.porteeDeLaSpeciale);
+                float plusPres = PlusPresDuCercleEnFrappantLeMannequin(mannequin.transform.position, mannequin.Rayon, salle.depart.position, portee);
+                Assert.That(plusPres, Is.GreaterThan(rayon), "frapper le mannequin peut lancer la salle : on peut s'approcher à " + plusPres + " m du centre du cercle, de rayon " + rayon + " m");
+
+                // Un mannequin rapproché du cercle est vu fautif : la borne se tire de la scène.
+                var rapproche = Vector3.Lerp(mannequin.transform.position, salle.depart.position, 0.5f);
+                Assert.That(PlusPresDuCercleEnFrappantLeMannequin(rapproche, mannequin.Rayon, salle.depart.position, portee), Is.LessThan(rayon), "un mannequin à mi-chemin du cercle n'est pas vu fautif");
+            });
+        }
+
+        // Un ennemi entre dans l'arène, hors des murs, et jamais à portée de frappe d'un héros resté dans le cercle : aucun
+        // coup de mêlée ne s'annonce à l'image où une vague entre.
+        [Test]
+        public void LesEntreesSontDansLAreneEtLoinDuCercleDeDepart()
+        {
+            var catalogue = AssetDatabase.LoadAssetAtPath<CatalogueDesEnnemis>(CHEMIN_DU_CATALOGUE);
+            DansLaScene(scene =>
+            {
+                var salle = Dans<ControleDeLaSalle>(scene)[0];
+                var heros = Dans<ControleDuHeros>(scene)[0];
+                var types = catalogue.Noms().Select(catalogue.Trouver).ToList();
+                Assert.That(types, Is.Not.Empty, "le catalogue est vide : le contrôle ne prouve rien");
+                float corpsLePlusLarge = types.Max(t => t.rayonDuCorps);
+                // Les ennemis de mêlée : ceux dont le coup ne part pas en trait.
+                float porteeDeMelee = types.Where(t => !(t.avanceDuDepart > 0)).Max(t => t.porteeDeDeclenchement);
+                var bords = scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Transform>(true)).Where(t => t.name.StartsWith("Bord ")).ToList();
+                Assert.That(bords.Count, Is.GreaterThanOrEqualTo(4), "l'arène n'a pas ses bords : le contrôle ne prouve rien");
+                float demiCote = bords.Max(b => Mathf.Max(Mathf.Abs(b.position.x), Mathf.Abs(b.position.z))) - bords.Min(b => Mathf.Min(b.lossyScale.x, b.lossyScale.z)) / 2;
+                Assert.That(salle.entrees, Has.Length.EqualTo(ENTREES_DE_LA_SALLE.Length));
+                foreach (var entree in salle.entrees)
+                {
+                    var ici = entree.position;
+                    Assert.That(ici.y, Is.EqualTo(0), "l'entrée " + entree.name + " n'est pas au sol");
+                    Assert.That(Mathf.Max(Mathf.Abs(ici.x), Mathf.Abs(ici.z)) + corpsLePlusLarge, Is.LessThan(demiCote), "l'entrée " + entree.name + " pose un ennemi dans un mur");
+                    var duCercle = ici - salle.depart.position;
+                    duCercle.y = 0;
+                    Assert.That(duCercle.magnitude - salle.reglages.rayonDuDepart, Is.GreaterThan(porteeDeMelee),
+                        "l'entrée " + entree.name + " met un ennemi de mêlée à portée de frappe d'un héros resté dans le cercle");
+                    var duHeros = ici - heros.transform.position;
+                    duHeros.y = 0;
+                    Assert.That(duHeros.magnitude, Is.GreaterThan(porteeDeMelee), "l'entrée " + entree.name + " est collée à la place de départ du héros");
+                }
+            });
+        }
+
+        [Test]
+        public void LeBandeauEtLePanneauSuiventLaSalleEtLeHerosDeLaScene()
+        {
+            DansLaScene(scene =>
+            {
+                var salle = Dans<ControleDeLaSalle>(scene)[0];
+                var bandeaux = Dans<BandeauDeLArene>(scene);
+                Assert.That(bandeaux, Has.Length.EqualTo(1), "l'arène doit porter un seul bandeau");
+                Assert.That(bandeaux[0].heros, Is.SameAs(Dans<ControleDuHeros>(scene)[0]), "le bandeau ne suit pas le héros de la scène");
+                Assert.That(bandeaux[0].salle, Is.SameAs(salle), "le bandeau ne dit pas l'état de la salle de la scène");
+                Assert.That(bandeaux[0].transform.childCount, Is.EqualTo(0), "le bandeau porte des enfants dans la scène : sa toile se fabrique au démarrage");
+                Assert.That(Dans<PanneauDesCommandes>(scene)[0].salle, Is.SameAs(salle), "le panneau des commandes ne laisse pas l'écran au combat de la salle de la scène");
             });
         }
 

@@ -1,0 +1,345 @@
+using System;
+using System.Collections.Generic;
+using Larsen.Coeur;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+namespace Larsen
+{
+    public enum EtatDeLaSalle { Attente, Combat, Nettoyee }
+
+    // Une salle en scène : elle joue les vagues que son fichier décrit, aux instants que le cœur lui dit
+    // (`DeroulementDeLaSalle`), et s'ouvre quand le dernier ennemi tombe.
+    //   - En attente, rien n'entre : le joueur lit, essaie ses gestes, et lance la salle en entrant dans le cercle de
+    //     départ. La salle s'ouvre alors sur le temps suivant du morceau.
+    //   - En combat, chaque vague entre sur le temps que sa donnée dit : ses ennemis sont fabriqués par le catalogue à
+    //     leur entrée (celle qu'ils nomment, sinon la suivante à tour de rôle), éveillés, tournés vers le héros. Un
+    //     ennemi tombé ne revient pas : il est retiré de la salle. Le combo et les couches du morceau ne sont pas
+    //     touchés : ils continuent d'une vague à l'autre.
+    //   - Nettoyée (toutes les vagues parties, plus aucun ennemi), la porte s'ouvre. Le héros qui la franchit sort de la
+    //     salle (`Sortir`) : par défaut, la scène se recharge et la salle repart.
+    // Le temps de la salle se compte en temps du morceau, lus sur l'horloge audio, sans ceux passés combat suspendu (la
+    // pause ouverte, le héros tombé) : aucune vague n'entre pendant une pause. Sans morceau qui joue, rien ne se lance.
+    // Un fichier que le cœur refuse (illisible, un type que le catalogue ne connaît pas, une entrée que la salle n'a
+    // pas) est dit au journal avec sa raison, et la salle ne se lance jamais. Les chiffres viennent de `reglages`.
+    public sealed class ControleDeLaSalle : MonoBehaviour
+    {
+        // La moitié : d'une épaisseur à sa mi-hauteur.
+        static readonly float MOITIE = new Rect(0, 0, 1, 1).center.x;
+
+        public ReglagesDeLaSalle reglages;
+        [Tooltip("le fichier de la salle : ses vagues, une par ligne (docs/REGLES.md, « Les salles »)")]
+        public TextAsset fichier;
+        public CatalogueDesEnnemis catalogue;
+        public ControleDuHeros heros;
+        [Tooltip("le morceau sur lequel les vagues entrent ; sans lui, la salle ne se lance pas")]
+        public HorlogeDuMorceau horloge;
+        [Tooltip("le centre du cercle de départ, au sol")]
+        public Transform depart;
+        [Tooltip("les entrées de la salle, au sol ; chacune porte le nom par lequel le fichier la désigne")]
+        public Transform[] entrees;
+        public Porte porte;
+        [Tooltip("la matière du cercle de départ : froide, jamais celle du danger")]
+        public Material matiereDuCercle;
+        [Tooltip("la matière des repères des entrées")]
+        public Material matiereDesEntrees;
+
+        // Ce que franchir la porte ouverte déclenche ; par défaut, recharger la scène active. Un test y met la sienne.
+        public Action Sortir = RechargerLaScene;
+        // Une vague vient d'entrer.
+        public event Action<DepartDeVague> UneVagueEstPartie;
+
+        readonly List<ControleDeLEnnemi> vivants = new List<ControleDeLEnnemi>();
+        readonly List<ControleDeLEnnemi> tombes = new List<ControleDeLEnnemi>();
+        readonly TempsDeCombat temps = new TempsDeCombat();
+        Salle donnees;
+        DeroulementDeLaSalle deroulement;
+        bool lue;
+        bool sortie;
+        int prochaineEntree;
+        Mesh maillageDuCercle;
+        MeshRenderer cercle;
+        bool reperesPoses;
+
+        public EtatDeLaSalle Etat { get; private set; } = EtatDeLaSalle.Attente;
+        public bool EnCombat => Etat == EtatDeLaSalle.Combat;
+        // Ce que le cœur a lu du fichier ; nul tant qu'il n'est pas lu, ou s'il est refusé.
+        public Salle Donnees => donnees;
+        // La raison du refus du fichier ; nulle s'il est accepté.
+        public string Refus { get; private set; }
+        public int NombreDeVagues => donnees != null ? donnees.Vagues.Count : 0;
+        public int VaguesParties => deroulement != null ? deroulement.VaguesParties : 0;
+        // Les ennemis en vie, dans l'ordre où ils sont entrés.
+        public IReadOnlyList<ControleDeLEnnemi> Ennemis => vivants;
+        public int EnnemisVivants => vivants.Count;
+        // Le temps de combat où la salle s'est ouverte ; -1 tant qu'elle attend.
+        public long TempsDOuverture => deroulement != null ? deroulement.TempsDOuverture : -1;
+        // Les temps du morceau passés combat suspendu : ils ne comptent pas dans les instants des vagues.
+        public long TempsSuspendus => temps.Suspendus;
+        public MeshRenderer Cercle => cercle;
+
+        void Update() => Actualiser();
+
+        void OnDestroy()
+        {
+            if (maillageDuCercle == null) return;
+            if (Application.isPlaying) Destroy(maillageDuCercle);
+            else DestroyImmediate(maillageDuCercle);
+            maillageDuCercle = null;
+        }
+
+        // Lit le fichier de la salle, une seule fois. Les types sont ceux du catalogue, les entrées celles de la scène :
+        // un nom que l'un ou l'autre ne connaît pas refuse la salle. Faux si elle ne peut pas se jouer.
+        public bool Preparer()
+        {
+            if (lue) return donnees != null;
+            lue = true;
+            if (reglages == null || fichier == null || catalogue == null || heros == null)
+            {
+                Refuser("il manque les réglages, le fichier, le catalogue ou le héros");
+                return false;
+            }
+            try
+            {
+                donnees = Salle.Lire(fichier.text, catalogue.Noms(), NomsDesEntrees());
+            }
+            catch (SalleRefusee refus)
+            {
+                Refuser(refus.Message);
+                return false;
+            }
+            deroulement = new DeroulementDeLaSalle(donnees);
+            return true;
+        }
+
+        void Refuser(string raison)
+        {
+            Refus = raison;
+            Debug.LogError("SALLE : " + name + " ne peut pas se jouer : " + raison);
+        }
+
+        List<string> NomsDesEntrees()
+        {
+            var noms = new List<string>();
+            foreach (var entree in entrees ?? Array.Empty<Transform>())
+                if (entree != null) noms.Add(entree.name);
+            return noms;
+        }
+
+        // Une image de la salle : elle retire les ennemis tombés, montre ou cache son cercle, puis attend, fait entrer ses
+        // vagues ou guette la sortie du héros.
+        public void Actualiser()
+        {
+            if (!Preparer()) return;
+            Balayer();
+            Decorer();
+            if (horloge == null || !horloge.Commence) return;
+            bool suspendu = heros.CombatSuspendu;
+            long combat = temps.Lire(Math.Max(0, horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues)), suspendu);
+            if (suspendu) return;
+
+            switch (Etat)
+            {
+                case EtatDeLaSalle.Attente:
+                    if (!HerosDansLeCercle()) break;
+                    // Elle s'ouvre sur le temps suivant : les temps de la première vague se comptent depuis lui.
+                    deroulement.Ouvrir(combat + 1);
+                    Etat = EtatDeLaSalle.Combat;
+                    break;
+                case EtatDeLaSalle.Combat:
+                    foreach (var depart in deroulement.Avancer(combat, vivants.Count)) FaireEntrer(depart);
+                    if (!deroulement.Finie(vivants.Count)) break;
+                    Etat = EtatDeLaSalle.Nettoyee;
+                    if (porte != null) porte.Ouvrir();
+                    break;
+                case EtatDeLaSalle.Nettoyee:
+                    if (sortie || porte == null || !porte.Franchie(heros.transform.position)) break;
+                    sortie = true;
+                    Sortir?.Invoke();
+                    break;
+            }
+            // La salle lancée à cette image efface son cercle à cette image.
+            MontrerLeCercle();
+        }
+
+        // Vrai si le héros est dans le cercle de départ, à plat ; sans cercle posé, jamais.
+        public bool HerosDansLeCercle()
+        {
+            if (depart == null) return false;
+            var ecart = heros.transform.position - depart.position;
+            ecart.y = 0;
+            return ecart.magnitude <= reglages.rayonDuDepart;
+        }
+
+        // Les ennemis de la vague entrent : chacun par l'entrée qu'il nomme, sinon par la suivante à tour de rôle. Ceux qui
+        // partagent une entrée s'écartent d'un cran de côté, pour ne pas naître l'un dans l'autre.
+        void FaireEntrer(DepartDeVague depart)
+        {
+            var parEntree = new Dictionary<Transform, int>();
+            foreach (var demande in depart.Vague.Ennemis)
+            {
+                var entree = Entree(demande.Entree);
+                if (entree == null)
+                {
+                    Debug.LogError("SALLE : " + name + " n'a aucune entrée où poser l'ennemi " + demande);
+                    continue;
+                }
+                parEntree.TryGetValue(entree, out int rang);
+                parEntree[entree] = rang + 1;
+
+                var versLeHeros = heros.transform.position - entree.position;
+                versLeHeros.y = 0;
+                if (versLeHeros == Vector3.zero) versLeHeros = entree.forward;
+                var deCote = Vector3.Cross(Vector3.up, versLeHeros.normalized);
+                var auSol = entree.position + deCote * (rang * reglages.ecartALEntree);
+
+                var ennemi = catalogue.Fabriquer(demande.Type, auSol, heros, horloge, versLeHeros, transform);
+                ennemi.Automate.Eveiller();
+                ennemi.EstTombe += Retirer;
+                vivants.Add(ennemi);
+            }
+            UneVagueEstPartie?.Invoke(depart);
+        }
+
+        // L'entrée nommée `nom` ; sans nom, la suivante à tour de rôle.
+        Transform Entree(string nom)
+        {
+            if (entrees == null || entrees.Length == 0) return null;
+            if (nom != null)
+            {
+                foreach (var entree in entrees)
+                    if (entree != null && entree.name == nom) return entree;
+                return null;
+            }
+            var suivante = entrees[prochaineEntree % entrees.Length];
+            prochaineEntree++;
+            return suivante;
+        }
+
+        // Un ennemi vient de tomber : il ne compte plus parmi les vivants, et son objet est retiré à l'image suivante,
+        // une fois le coup qui l'a fait tomber fini.
+        void Retirer(ControleDeLEnnemi ennemi)
+        {
+            if (!vivants.Remove(ennemi)) return;
+            ennemi.EstTombe -= Retirer;
+            tombes.Add(ennemi);
+        }
+
+        void Balayer()
+        {
+            foreach (var ennemi in tombes)
+            {
+                if (ennemi == null) continue;
+                // Sa zone part avec lui : elle ne reste pas au sol jusqu'à la fin de l'image.
+                if (ennemi.Zone != null) Detruire(ennemi.Zone.gameObject);
+                Detruire(ennemi.gameObject);
+            }
+            tombes.Clear();
+        }
+
+        static void Detruire(GameObject objet)
+        {
+            if (Application.isPlaying) Destroy(objet);
+            else DestroyImmediate(objet);
+        }
+
+        // Pose une fois le cercle de départ et les repères des entrées, puis montre le cercle tant que la salle attend.
+        void Decorer()
+        {
+            if (!reperesPoses)
+            {
+                reperesPoses = true;
+                PoserLeCercle();
+                foreach (var entree in entrees ?? Array.Empty<Transform>())
+                    if (entree != null) PoserUnRepere(entree);
+            }
+            MontrerLeCercle();
+        }
+
+        void MontrerLeCercle()
+        {
+            if (cercle != null) cercle.enabled = Etat == EtatDeLaSalle.Attente;
+        }
+
+        void PoserLeCercle()
+        {
+            float interieur = reglages.rayonDuDepart - reglages.epaisseurDuCercle;
+            if (depart == null || matiereDuCercle == null || reglages.segmentsDuCercle <= 0 || interieur <= 0 || reglages.epaisseurDuCercle <= 0) return;
+            maillageDuCercle = FormesPlates.Anneau("Cercle de départ", reglages.segmentsDuCercle, reglages.rayonDuDepart, interieur);
+            var objet = new GameObject("Cercle de départ", typeof(MeshFilter), typeof(MeshRenderer));
+            objet.transform.SetParent(depart, false);
+            objet.transform.localPosition = new Vector3(0, reglages.hauteurDuCercle, 0);
+            objet.GetComponent<MeshFilter>().sharedMesh = maillageDuCercle;
+            cercle = objet.GetComponent<MeshRenderer>();
+            cercle.sharedMaterial = matiereDuCercle;
+            cercle.shadowCastingMode = ShadowCastingMode.Off;
+            cercle.receiveShadows = false;
+        }
+
+        // Un disque plat sous l'entrée, sans collision : on voit d'où les ennemis viennent.
+        void PoserUnRepere(Transform entree)
+        {
+            if (matiereDesEntrees == null || !(reglages.rayonDUneEntree > 0) || !(reglages.epaisseurDUneEntree > 0)) return;
+            var repere = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            repere.name = "Repère";
+            var collision = repere.GetComponent<Collider>();
+            if (collision != null)
+            {
+                collision.enabled = false;
+                if (Application.isPlaying) Destroy(collision);
+                else DestroyImmediate(collision);
+            }
+            repere.transform.SetParent(entree, false);
+            // Un cylindre de base fait deux mètres de haut et un de large : son échelle le ramène à l'épaisseur et au rayon.
+            repere.transform.localScale = new Vector3(reglages.rayonDUneEntree + reglages.rayonDUneEntree, reglages.epaisseurDUneEntree * MOITIE, reglages.rayonDUneEntree + reglages.rayonDUneEntree);
+            repere.transform.localPosition = new Vector3(0, reglages.epaisseurDUneEntree * MOITIE, 0);
+            var rendu = repere.GetComponent<Renderer>();
+            rendu.sharedMaterial = matiereDesEntrees;
+            rendu.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        static void RechargerLaScene() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+    // Les formes plates que plusieurs dessins au sol partagent.
+    public static class FormesPlates
+    {
+        // Un anneau plat dans le plan XZ, normales vers le haut : deux sommets par pan (le bord extérieur et le bord
+        // intérieur), deux triangles par pan, dans le sens des aiguilles d'une montre vu d'en haut.
+        public static Mesh Anneau(string nom, int segments, float exterieur, float interieur)
+        {
+            var sommets = new List<Vector3>();
+            var normales = new List<Vector3>();
+            var triangles = new List<int>();
+            for (int i = 0; i < segments; i++)
+            {
+                float angle = i * (Mathf.PI + Mathf.PI) / segments;
+                var sens = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+                sommets.Add(sens * exterieur);
+                sommets.Add(sens * interieur);
+                normales.Add(Vector3.up);
+                normales.Add(Vector3.up);
+
+                int e0 = i + i;
+                int i0 = e0 + 1;
+                int suivant = (i + 1) % segments;
+                int e1 = suivant + suivant;
+                int i1 = e1 + 1;
+                triangles.Add(e0);
+                triangles.Add(i0);
+                triangles.Add(e1);
+                triangles.Add(e1);
+                triangles.Add(i0);
+                triangles.Add(i1);
+            }
+            var maillage = new Mesh { name = nom };
+            maillage.SetVertices(sommets);
+            maillage.SetNormals(normales);
+            maillage.SetTriangles(triangles, 0);
+            maillage.RecalculateBounds();
+            return maillage;
+        }
+    }
+}
