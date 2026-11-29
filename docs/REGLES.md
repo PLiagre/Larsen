@@ -465,10 +465,11 @@ ensemble.
 **Les entrées**
 
 - Manette : le stick gauche pour marcher, le bouton ouest pour attaquer, le
-  bouton sud pour dasher.
+  bouton sud pour dasher, la gâchette haute gauche pour parer.
 - Clavier et souris : ZQSD ou WASD et les flèches pour marcher (les touches se
   lisent à leur place sur le clavier, pas à leur lettre), le clic gauche pour
-  attaquer (il vise le point du sol sous le curseur), l'espace pour dasher.
+  attaquer (il vise le point du sol sous le curseur), l'espace pour dasher, le
+  clic droit pour parer.
 - Le stick se lit par rapport à la caméra : pousser vers le haut fait monter le
   héros à l'écran.
 
@@ -488,7 +489,8 @@ mise en attente.
 - Elle ne touche que pendant le coup, chaque cible une fois par attaque. La
   zone touchée est une part de disque devant le héros (portée, demi-angle) : le
   corps de la cible compte, et une cible collée au héros est toujours touchée.
-- Elle est refusée pendant l'élan et le coup.
+- Elle est refusée pendant l'élan et le coup, pendant la parade et pendant la
+  récupération de la parade.
 - Un mouvement du stick pendant la récupération rend la main aussitôt.
 - Sa direction : la visée de la souris, sinon le stick, sinon le regard du
   héros.
@@ -498,11 +500,32 @@ mise en attente.
 - Il part de tout état sauf d'un dash : il est refusé pendant un dash. Il n'y a
   pas de recharge.
 - Il coupe l'attaque à toutes ses phases, et l'attaque coupée ne touche plus
-  personne.
+  personne. Il coupe aussi la parade et sa récupération.
 - Sa direction se fige à la pression : le stick, sinon le regard.
 - Il parcourt sa distance en sa durée.
 - Pendant le dash seulement, le héros traverse les corps des cibles (le
   mannequin), jamais les bords de l'arène.
+
+**La parade**
+
+- Elle part quand le héros est libre, ou pendant l'attaque, qu'elle coupe à
+  toutes ses phases : l'attaque coupée ne touche plus personne.
+- Elle est refusée pendant un dash, pendant la parade et pendant sa
+  récupération.
+- Le héros reste planté et bloque pendant la durée de la parade. Vient ensuite
+  la récupération de la parade : le héros y marche mais ne bloque plus, et
+  l'attaque comme une nouvelle parade attendent sa fin. Un mouvement ne l'abrège
+  pas ; seul le dash la coupe. La parade ne se répète donc pas sans pause.
+- La parade et le dash retiennent le temps du morceau de leur dernière pression
+  quand elle était sur le temps (« Le jugement du temps »).
+
+**La vie**
+
+- Le héros commence avec ses points de vie. Un coup reçu en retire ses dégâts,
+  sans descendre sous zéro ; le héros touché s'éclaire en blanc le temps de son
+  éclair, et la caméra tremble comme pour un coup porté.
+- À zéro point de vie, le héros tombe : il l'annonce une seule fois, et ne
+  reçoit plus de coup.
 
 **Le temps.** Un pas de temps plus long qu'une phase ne la fait pas durer : ce
 qui dépasse passe à la suivante. Les durées du héros sont en secondes de jeu.
@@ -538,6 +561,10 @@ un test garde ce tableau égal à l'asset.
 | dégâts du coup | `degatsDuCoup` | 10 points |
 | durée du dash | `dureeDuDash` | 0,18 s |
 | distance du dash | `distanceDuDash` | 4,5 m |
+| durée de la parade | `dureeDeLaParade` | 0,3 s |
+| durée de la récupération de la parade | `dureeDeLaRecuperationDeLaParade` | 0,25 s |
+| points de vie | `pointsDeVie` | 5 points |
+| durée de l'éclair du héros | `dureeDeLEclairDuHeros` | 0,15 s |
 | durée de l'arrêt sur image | `dureeDeLArretSurImage` | 0,07 s |
 | amplitude du tremblement | `amplitudeDuTremblement` | 0,15 m |
 | durée du tremblement | `dureeDuTremblement` | 0,18 s |
@@ -579,8 +606,11 @@ même si le coup tombe sur un temps.
 - Hors du temps, un geste part quand même, avec son effet entier : les dégâts
   du coup exactement, la même attaque au même pas, le même dash sur toute sa
   distance. Aucun malus, aucune action annulée, retardée ni abrégée.
-- Le dash est jugé et signalé (l'anneau, le son), mais il ne gagne encore rien :
-  l'esquive parfaite attend les ennemis.
+- Le dash et la parade sont jugés et signalés (l'anneau, le son), comme
+  l'attaque. Chacun retient le temps du morceau de sa dernière pression quand
+  elle était sur le temps, et -1 sinon. Hors du temps, ils partent quand même,
+  avec leur effet entier : toute la distance du dash, toute la durée de la
+  parade.
 - Sans morceau qui joue (aucune sortie audio), aucun geste n'est jugé, donc
   aucun n'est sur le temps, et chacun garde son effet normal.
 
@@ -729,8 +759,11 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   - `HorlogeDuMorceauTests` prouve les cinq minutes à 10 ms ;
   - `GesteSurLeTempsTests` prouve qu'une attaque hors du temps part à la
     pression, touche au même pas qu'une attaque sans morceau, et donne
-    exactement les dégâts du coup, et qu'un dash hors du temps parcourt toute
-    sa distance ;
+    exactement les dégâts du coup, qu'un dash hors du temps parcourt toute
+    sa distance, et qu'une parade hors du temps bloque toute sa durée ; une
+    parade ou un dash sur le temps retient son temps, hors du temps -1 ;
+  - `HerosTests` couvre les phases de la parade, et `VieDuHerosTests` les
+    points de vie, le coup reçu et la chute ;
   - `AnneauDuTempsTests` et `EcranDuTempsTests` couvrent le signal et l'écran.
 - La capture `-larsenScenario geste-sur-le-temps` photographie l'anneau éclaté
   sous le héros qui frappe pile sur un temps, puis l'écran du temps, calibrage

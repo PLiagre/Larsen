@@ -3,9 +3,9 @@ using UnityEngine;
 
 namespace Larsen
 {
-    public enum EtatDuHeros { Libre, Elan, Coup, Recuperation, Dash }
+    public enum EtatDuHeros { Libre, Elan, Coup, Recuperation, Dash, Parade, RecuperationDeLaParade }
 
-    public enum ActionDuHeros { Attaque, Dash }
+    public enum ActionDuHeros { Attaque, Dash, Parade }
 
     // L'automate du héros, sans scène ni image : il reçoit le stick (`Diriger`), les pressions (`Presser`) et le
     // temps qui passe (`Avancer`), et rend le déplacement de chaque pas dans le plan du sol (x, z).
@@ -14,11 +14,18 @@ namespace Larsen
     // attendre un pas de temps ni la musique. Une pression refusée ne relance rien.
     //   - L'attaque part de Libre, de la récupération ou du dash (qu'elle coupe) : élan, coup, récupération,
     //     puis Libre. Le héros reste planté pendant l'élan et le coup ; il ne touche que pendant le coup, chaque
-    //     cible une fois par attaque. Une attaque pendant l'élan ou le coup est refusée.
-    //   - Le dash part de tout état sauf d'un dash : il coupe l'attaque, qui ne touche plus personne. Sa direction
+    //     cible une fois par attaque. Une attaque pendant l'élan, le coup, la parade ou sa récupération est refusée.
+    //   - Le dash part de tout état sauf d'un dash : il coupe l'attaque, qui ne touche plus personne, et la parade.
+    //     Sa direction
     //     se fige à la pression (le stick, sinon le regard) ; il parcourt sa distance en sa durée, et le héros
     //     traverse les corps pendant ce temps seulement.
-    //   - Un mouvement pendant la récupération rend la main aussitôt.
+    //   - La parade part de Libre et de l'attaque, à toutes ses phases (elle la coupe, comme le dash, et l'attaque
+    //     coupée ne touche plus personne). Elle est refusée pendant un dash, pendant la parade et pendant sa
+    //     récupération. Le héros reste planté pendant la parade, qui
+    //     bloque (`Bloque`) le temps de sa durée ; vient ensuite la récupération de la parade, qui ne bloque plus : le
+    //     héros y marche et le dash y part, mais l'attaque et une nouvelle parade attendent sa fin. Un mouvement ne
+    //     l'abrège pas : la parade ne se répète pas sans pause.
+    //   - Un mouvement pendant la récupération de l'attaque rend la main aussitôt.
     // Le temps qui dépasse une phase passe à la suivante : un long pas ne fait durer aucune phase. Toutes les
     // durées viennent du réglage.
     public sealed class Heros
@@ -38,6 +45,8 @@ namespace Larsen
 
         public bool FenetreDuCoupOuverte => Etat == EtatDuHeros.Coup;
         public bool TraverseLesCorps => Etat == EtatDuHeros.Dash;
+        // La parade bloque pendant sa durée, pas pendant sa récupération.
+        public bool Bloque => Etat == EtatDuHeros.Parade;
 
         public Heros(ReglagesDuHeros reglage)
         {
@@ -49,7 +58,7 @@ namespace Larsen
         {
             direction = Vector2.ClampMagnitude(stick, 1f);
             if (Etat == EtatDuHeros.Recuperation && Bouge) Entrer(EtatDuHeros.Libre);
-            if (Etat == EtatDuHeros.Libre && Bouge) Regard = direction.normalized;
+            if ((Etat == EtatDuHeros.Libre || Etat == EtatDuHeros.RecuperationDeLaParade) && Bouge) Regard = direction.normalized;
         }
 
         // `visee` : un point visé (la souris), qui l'emporte sur le stick pour l'attaque ; zéro sinon.
@@ -57,12 +66,19 @@ namespace Larsen
         {
             if (action == ActionDuHeros.Attaque)
             {
-                if (Etat == EtatDuHeros.Elan || Etat == EtatDuHeros.Coup) return false;
+                if (Etat == EtatDuHeros.Elan || Etat == EtatDuHeros.Coup || EnParade) return false;
                 if (visee.sqrMagnitude > 0) Regard = visee.normalized;
                 else if (Bouge) Regard = direction.normalized;
                 NumeroDAttaque++;
                 touchees.Clear();
                 Entrer(EtatDuHeros.Elan);
+                return true;
+            }
+            if (action == ActionDuHeros.Parade)
+            {
+                if (Etat == EtatDuHeros.Dash || EnParade) return false;
+                if (Bouge) Regard = direction.normalized;
+                Entrer(EtatDuHeros.Parade);
                 return true;
             }
             if (Etat == EtatDuHeros.Dash) return false;
@@ -99,6 +115,14 @@ namespace Larsen
                         if (pas > 0) deplacement += directionDuDash * (reglage.distanceDuDash / reglage.dureeDuDash * pas);
                         dt = Ecouler(dt, reglage.dureeDuDash, EtatDuHeros.Libre);
                         break;
+                    case EtatDuHeros.Parade:
+                        dt = Ecouler(dt, reglage.dureeDeLaParade, EtatDuHeros.RecuperationDeLaParade);
+                        break;
+                    case EtatDuHeros.RecuperationDeLaParade:
+                        float marche = Mathf.Min(dt, reglage.dureeDeLaRecuperationDeLaParade - TempsDansLEtat);
+                        if (marche > 0) deplacement += direction * (reglage.vitesseDeMarche * marche);
+                        dt = Ecouler(dt, reglage.dureeDeLaRecuperationDeLaParade, EtatDuHeros.Libre);
+                        break;
                 }
             }
             return deplacement;
@@ -111,6 +135,8 @@ namespace Larsen
         public bool ADejaTouche(object cible) => touchees.Contains(cible);
 
         bool Bouge => direction.sqrMagnitude > 0;
+
+        bool EnParade => Etat == EtatDuHeros.Parade || Etat == EtatDuHeros.RecuperationDeLaParade;
 
         // Passe `dt` dans une phase de `duree` ; rend ce qui dépasse, la phase finie, et entre dans `suivant`.
         float Ecouler(float dt, float duree, EtatDuHeros suivant)

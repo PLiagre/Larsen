@@ -308,7 +308,7 @@ namespace Larsen.Tests
         public void LEcranOuvertCoupeLesEntreesDuHerosEtFermeLesRend()
         {
             controle.Entrees.Activer();
-            Assert.That(controle.Entrees.Marche.enabled && controle.Entrees.Attaque.enabled && controle.Entrees.Dash.enabled, Is.True,
+            Assert.That(controle.Entrees.Marche.enabled && controle.Entrees.Attaque.enabled && controle.Entrees.Dash.enabled && controle.Entrees.Parade.enabled, Is.True,
                 "les entrées du héros ne sont pas actives au départ : le test ne prouve rien");
             Assert.That(controle.EntreesCoupees, Is.False);
 
@@ -318,6 +318,7 @@ namespace Larsen.Tests
             Assert.That(controle.Entrees.Marche.enabled, Is.False, "le héros marche encore");
             Assert.That(controle.Entrees.Attaque.enabled, Is.False, "le héros attaque encore");
             Assert.That(controle.Entrees.Dash.enabled, Is.False, "le héros dashe encore");
+            Assert.That(controle.Entrees.Parade.enabled, Is.False, "le héros pare encore");
 
             ecran.Fermer();
             Assert.That(ecran.Ouvert, Is.False);
@@ -325,6 +326,7 @@ namespace Larsen.Tests
             Assert.That(controle.Entrees.Marche.enabled, Is.True, "le héros ne marche pas après la fermeture");
             Assert.That(controle.Entrees.Attaque.enabled, Is.True);
             Assert.That(controle.Entrees.Dash.enabled, Is.True);
+            Assert.That(controle.Entrees.Parade.enabled, Is.True);
         }
 
         [Test]

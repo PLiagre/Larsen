@@ -43,10 +43,10 @@ namespace Larsen.Tests
             Assert.That(asset, Is.Not.Null, "le réglage du héros n'est pas à " + HerosTests.CHEMIN_DU_REGLAGE);
             var champs = typeof(ReglagesDuHeros)
                 .GetFields(BindingFlags.Public | BindingFlags.Instance)
-                .Where(f => f.FieldType == typeof(float))
-                .Select(f => (f.Name, (float)f.GetValue(asset)))
+                .Where(f => f.FieldType == typeof(float) || f.FieldType == typeof(int))
+                .Select(f => (f.Name, Convert.ToSingle(f.GetValue(asset))))
                 .ToList();
-            Assert.That(champs, Is.Not.Empty, "aucun champ float lu : le contrôle ne prouve rien");
+            Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
 
             var fautes = Fautes(tableau, champs);
             Assert.That(fautes, Is.Empty, "le tableau de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));

@@ -23,6 +23,7 @@ namespace Larsen.Tests
                 case "Marche": return entrees.Marche;
                 case "Attaque": return entrees.Attaque;
                 case "Dash": return entrees.Dash;
+                case "Parade": return entrees.Parade;
             }
             throw new AssertionException("action inconnue : " + nom);
         }
@@ -33,6 +34,7 @@ namespace Larsen.Tests
         [TestCase("Marche")]
         [TestCase("Attaque")]
         [TestCase("Dash")]
+        [TestCase("Parade")]
         public void ChaqueActionSeJoueALaManette(string nom)
         {
             Assert.That(Chemins(nom).Any(c => c.StartsWith("<Gamepad>")), Is.True,
@@ -42,6 +44,7 @@ namespace Larsen.Tests
         [TestCase("Marche")]
         [TestCase("Attaque")]
         [TestCase("Dash")]
+        [TestCase("Parade")]
         public void ChaqueActionSeJoueAuClavierOuALaSouris(string nom)
         {
             Assert.That(Chemins(nom).Any(c => c.StartsWith("<Keyboard>") || c.StartsWith("<Mouse>")), Is.True,
@@ -55,6 +58,8 @@ namespace Larsen.Tests
             Assert.That(Chemins("Attaque"), Does.Contain("<Mouse>/leftButton"), "l'attaque est au clic gauche");
             Assert.That(Chemins("Dash"), Does.Contain("<Gamepad>/buttonSouth"), "le dash est au bouton sud");
             Assert.That(Chemins("Dash"), Does.Contain("<Keyboard>/space"), "le dash est à la barre d'espace");
+            Assert.That(Chemins("Parade"), Does.Contain("<Gamepad>/leftShoulder"), "la parade est à la gâchette haute gauche");
+            Assert.That(Chemins("Parade"), Does.Contain("<Mouse>/rightButton"), "la parade est au clic droit");
             Assert.That(Chemins("Marche"), Does.Contain("<Gamepad>/leftStick"), "la marche est au stick gauche");
         }
     }

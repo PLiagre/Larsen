@@ -186,6 +186,61 @@ namespace Larsen.Tests
         }
 
         [Test]
+        public void UneParadeSurLeTempsRetientSonTemps()
+        {
+            PoserLHorloge(0);
+            Assert.That(controle.Commander(ActionDuHeros.Parade), Is.True);
+            Assert.That(gestes[0].Action, Is.EqualTo(ActionDuHeros.Parade));
+            Assert.That(gestes[0].SurLeTemps, Is.True);
+            Assert.That(controle.TempsDeLaDerniereParade, Is.EqualTo(TEMPS_VISE));
+            Assert.That(controle.TempsDuDernierDash, Is.EqualTo(-1), "la parade a noté un dash");
+        }
+
+        // La parade hors du temps part à la pression et bloque toute sa durée, comme sans morceau : aucun malus.
+        [Test]
+        public void UneParadeHorsDuTempsPartEtBloqueToutSaDuree()
+        {
+            PoserLHorloge(DemiTempsMs);
+            Assert.That(controle.Commander(ActionDuHeros.Parade), Is.True, "la parade hors du temps est refusée");
+            Assert.That(gestes[0].Juge, Is.True);
+            Assert.That(gestes[0].SurLeTemps, Is.False);
+            Assert.That(controle.TempsDeLaDerniereParade, Is.EqualTo(-1));
+            Assert.That(controle.Automate.Bloque, Is.True, "la parade hors du temps ne bloque pas");
+
+            int pas = 0;
+            while (controle.Automate.Bloque)
+            {
+                Assert.That(++pas, Is.LessThan(PAS_MAX), "la parade ne finit pas");
+                controle.Avancer(Pas);
+            }
+            Assert.That(pas * Pas, Is.EqualTo(reglages.dureeDeLaParade).Within(Pas), "la parade hors du temps est abrégée");
+        }
+
+        [Test]
+        public void UnDashRetientSonTempsSurLeTempsEtLOublieHorsDuTemps()
+        {
+            PoserLHorloge(0);
+            Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True);
+            Assert.That(controle.TempsDuDernierDash, Is.EqualTo(TEMPS_VISE));
+            for (int i = 0; i < PAS_MAX && controle.Automate.Etat == EtatDuHeros.Dash; i++) controle.Avancer(Pas);
+            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre));
+
+            PoserLHorloge(DemiTempsMs);
+            Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True);
+            Assert.That(controle.TempsDuDernierDash, Is.EqualTo(-1), "un dash hors du temps garde le temps du dash d'avant");
+        }
+
+        [Test]
+        public void SansMorceauLaParadeNeRetientAucunTemps()
+        {
+            controle.horloge = null;
+            Assert.That(controle.Commander(ActionDuHeros.Parade), Is.True);
+            Assert.That(gestes[0].Juge, Is.False);
+            Assert.That(controle.TempsDeLaDerniereParade, Is.EqualTo(-1));
+            Assert.That(controle.Automate.Bloque, Is.True);
+        }
+
+        [Test]
         public void LeJugementSeFaitALaPressionPasALImpact()
         {
             PoserLHorloge(0);

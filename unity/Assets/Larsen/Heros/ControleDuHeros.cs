@@ -18,6 +18,10 @@ namespace Larsen
     //     (`UnGesteEstJuge`). Le jugement ne retarde, n'annule ni n'abrège rien : l'action est déjà partie. L'attaque
     //     garde le jugement de sa pression jusqu'à son coup : sur le temps, il porte les dégâts du coup plus le bonus
     //     des réglages du temps ; hors du temps, ou sans morceau, les dégâts du coup, entiers.
+    //   - La parade et le dash retiennent le temps de leur dernière pression si elle était sur le temps, -1 sinon :
+    //     c'est ce temps qu'une attaque ennemie compare au sien. Le jugement n'enlève rien au geste.
+    //   - Le héros a ses points de vie. Un coup reçu (`Recevoir`) en retire ses dégâts, l'éclaire en blanc et fait
+    //     trembler la caméra : jamais la couleur du danger. À zéro, il tombe et l'annonce une seule fois (`EstTombe`).
     // Tous les chiffres viennent de `reglages` et des réglages du temps de `horloge`.
     [RequireComponent(typeof(CharacterController))]
     public sealed class ControleDuHeros : MonoBehaviour
@@ -32,9 +36,16 @@ namespace Larsen
 
         // Un geste vient de partir, jugé à sa pression.
         public event Action<GesteDuHeros> UnGesteEstJuge;
+        // Les points de vie viennent de tomber à zéro.
+        public event Action EstTombe;
+
+        static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
 
         Heros automate;
         bool attaqueSurLeTemps;
+        int pointsPerdus;
+        float eclairRestant;
+        MaterialPropertyBlock eclaire;
         EntreesDuHeros entrees;
         CharacterController corps;
         readonly ArretSurImage arret = new ArretSurImage();
@@ -45,6 +56,14 @@ namespace Larsen
         public Tremblement Tremblement { get; } = new Tremblement();
         public CharacterController Corps => corps != null ? corps : (corps = GetComponent<CharacterController>());
         public int CoupsPortes { get; private set; }
+        public int CoupsRecus { get; private set; }
+        public int PointsDeVie => Mathf.Max(0, reglages.pointsDeVie - pointsPerdus);
+        public bool Tombe => PointsDeVie == 0;
+        public bool Eclaire => eclairRestant > 0;
+        // Le temps du morceau de la dernière parade et du dernier dash pressés, s'ils étaient sur le temps ; -1 sinon,
+        // ou tant qu'aucun n'est parti.
+        public long TempsDeLaDerniereParade { get; private set; } = -1;
+        public long TempsDuDernierDash { get; private set; } = -1;
         // Les entrées du héros, créées à la première demande.
         public EntreesDuHeros Entrees
         {
@@ -96,6 +115,7 @@ namespace Larsen
             Automate.Diriger(VersLeSol(image.marche));
             if (image.attaque) Commander(ActionDuHeros.Attaque, image.attaqueALaSouris ? Viser(image.pointeur) : Vector2.zero);
             if (image.dash) Commander(ActionDuHeros.Dash);
+            if (image.parade) Commander(ActionDuHeros.Parade);
             Avancer(Time.deltaTime);
         }
 
@@ -105,7 +125,10 @@ namespace Larsen
         {
             if (!Automate.Presser(action, visee)) return false;
             var geste = Juger(action);
+            long temps = geste.SurLeTemps ? geste.Jugement.Indice : -1;
             if (action == ActionDuHeros.Attaque) attaqueSurLeTemps = geste.SurLeTemps;
+            if (action == ActionDuHeros.Parade) TempsDeLaDerniereParade = temps;
+            if (action == ActionDuHeros.Dash) TempsDuDernierDash = temps;
             arret.Lever();
             Orienter();
             UnGesteEstJuge?.Invoke(geste);
@@ -149,7 +172,42 @@ namespace Larsen
             // L'éclat d'avant s'éteint avant que le coup de cette image n'en allume un : un coup porté garde son
             // éclat toute sa durée, même sur une image longue.
             Eteindre(dt);
+            EteindreLEclair(dt);
             Frapper();
+        }
+
+        // Le héros reçoit un coup de `degats` points : ils se retirent de sa vie, sans descendre sous zéro. Il
+        // s'éclaire en blanc et la caméra tremble. À zéro, il tombe et l'annonce ; tombé, il ne reçoit plus rien.
+        public void Recevoir(int degats)
+        {
+            if (Tombe) return;
+            if (degats < 0) throw new ArgumentOutOfRangeException(nameof(degats), degats, "des dégâts reçus sont positifs ou nuls");
+            CoupsRecus++;
+            pointsPerdus = Mathf.Min(reglages.pointsDeVie, pointsPerdus + degats);
+            eclairRestant = reglages.dureeDeLEclairDuHeros;
+            PeindreLEclair();
+            Tremblement.Declencher(reglages.amplitudeDuTremblement, reglages.dureeDuTremblement, reglages.frequenceDuTremblement);
+            if (Tombe) EstTombe?.Invoke();
+        }
+
+        // L'éclair vit en temps de l'image, comme l'éclat.
+        void EteindreLEclair(float dt)
+        {
+            if (eclairRestant <= 0) return;
+            eclairRestant -= dt;
+            if (eclairRestant <= 0) PeindreLEclair();
+        }
+
+        // Le corps du héros (ses rendus, hors l'éclat d'impact) blanc pendant l'éclair, de sa matière sinon.
+        void PeindreLEclair()
+        {
+            if (eclaire == null)
+            {
+                eclaire = new MaterialPropertyBlock();
+                eclaire.SetColor(COULEUR, Color.white);
+            }
+            foreach (var rendu in GetComponentsInChildren<Renderer>())
+                if (rendu != eclat) rendu.SetPropertyBlock(Eclaire ? eclaire : null);
         }
 
         // Le corps du héros ignore ceux des cibles tant qu'il les traverse. La physique refuse la paire si l'un des

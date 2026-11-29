@@ -21,6 +21,10 @@ MonoBehaviour:
   degatsDuCoup: 10
   dureeDuDash: 0.18
   distanceDuDash: 4.5
+  dureeDeLaParade: 0.3
+  dureeDeLaRecuperationDeLaParade: 0.25
+  pointsDeVie: 5
+  dureeDeLEclairDuHeros: 0.15
   dureeDeLArretSurImage: 0.07
   amplitudeDuTremblement: 0.15
   dureeDuTremblement: 0.18
