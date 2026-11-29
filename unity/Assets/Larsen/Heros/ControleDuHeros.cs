@@ -26,7 +26,8 @@ namespace Larsen
     //   - Le héros a ses points de vie. Un coup reçu (`Recevoir`) en retire ses dégâts, l'éclaire en blanc et fait
     //     trembler la caméra : jamais la couleur du danger. Il annonce chaque coup reçu (`UnCoupEstRecu`). À zéro, il
     //     tombe et l'annonce une seule fois (`EstTombe`). Tombé, il ne marche plus, ses pressions ne font rien, et le
-    //     combat autour de lui est suspendu, que la pause soit ouverte ou non.
+    //     combat autour de lui est suspendu, que la pause soit ouverte ou non. Il retient qui a porté le dernier coup
+    //     reçu, si celui qui frappe le dit. `Relever` le remet à son état de départ, là où on le pose.
     // Tous les chiffres viennent de `reglages` et des réglages du temps de `horloge`.
     [RequireComponent(typeof(CharacterController))]
     public sealed class ControleDuHeros : MonoBehaviour
@@ -65,6 +66,8 @@ namespace Larsen
         public CharacterController Corps => corps != null ? corps : (corps = GetComponent<CharacterController>());
         public int CoupsPortes { get; private set; }
         public int CoupsRecus { get; private set; }
+        // Ce qui a porté le dernier coup reçu, tel que l'écran le nomme ; nul si personne ne l'a dit.
+        public string DernierCoupRecu { get; private set; }
         public int PointsDeVie => Mathf.Max(0, reglages.pointsDeVie - pointsPerdus);
         public bool Tombe => PointsDeVie == 0;
         public bool Eclaire => eclairRestant > 0;
@@ -198,6 +201,29 @@ namespace Larsen
             Corps.enabled = actif;
         }
 
+        // Relève le héros à `position`, tourné comme `rotation`, dans son état de départ : la vie pleine, libre, l'ultime
+        // vide, aucun coup en cours, ni arrêt sur image, ni éclair, ni éclat, ses compteurs à zéro. Ses entrées et la
+        // suspension du combat par un écran ne changent pas : elles appartiennent à l'écran qui les a prises.
+        public void Relever(Vector3 position, Quaternion rotation)
+        {
+            automate = null;
+            coupSurLeTemps = false;
+            pointsPerdus = 0;
+            CoupsPortes = 0;
+            CoupsRecus = 0;
+            DernierCoupRecu = null;
+            TempsDeLaDerniereParade = -1;
+            TempsDuDernierDash = -1;
+            arret.Lever();
+            eclairRestant = 0;
+            PeindreLEclair();
+            eclatRestant = 0;
+            if (eclat != null) eclat.enabled = false;
+            Placer(position);
+            transform.rotation = rotation;
+            PoserLesCorps(false);
+        }
+
         // Fait passer `dt` secondes, comme une image du jeu : l'arrêt sur image filtre le temps, l'automate avance,
         // le corps se déplace, puis le coup touche ce qui est à sa portée.
         public void Avancer(float dt)
@@ -215,11 +241,13 @@ namespace Larsen
 
         // Le héros reçoit un coup de `degats` points : ils se retirent de sa vie, sans descendre sous zéro. Il
         // s'éclaire en blanc et la caméra tremble. À zéro, il tombe et l'annonce ; tombé, il ne reçoit plus rien.
-        public void Recevoir(int degats)
+        // `auteur` nomme ce qui frappe, pour l'écran de mort.
+        public void Recevoir(int degats, string auteur = null)
         {
             if (Tombe) return;
             if (degats < 0) throw new ArgumentOutOfRangeException(nameof(degats), degats, "des dégâts reçus sont positifs ou nuls");
             CoupsRecus++;
+            DernierCoupRecu = auteur;
             pointsPerdus = Mathf.Min(reglages.pointsDeVie, pointsPerdus + degats);
             eclairRestant = reglages.dureeDeLEclairDuHeros;
             PeindreLEclair();

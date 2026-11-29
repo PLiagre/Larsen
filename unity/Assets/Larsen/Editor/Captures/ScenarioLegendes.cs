@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace Larsen.Captures
 {
-    // Les légendes de l'arène (groupe « legendes » : `-larsenScenario legendes`), trois photos prises avec la caméra de jeu,
+    // Les légendes de l'arène (groupe « legendes » : `-larsenScenario legendes`), deux photos prises avec la caméra de jeu,
     // à sa distance de jeu : c'est ce que le joueur voit, et le rapport du panneau au héros et à la zone est le sien.
     //   - « arene-au-depart » : l'arène au départ. La salle attend, sans ennemi ; son cercle de départ se voit, le
     //     bandeau dit qu'y entrer la lance, et ce qu'est le mannequin. Le panneau des commandes dit ses lignes et ses six
@@ -16,8 +16,6 @@ namespace Larsen.Captures
     //     première vague, le panneau des commandes a laissé l'écran au combat, le cercle a disparu. Le compteur dit son
     //     nombre et son mot. L'horloge audio est figée à mi-annonce : la zone, qui ne lit que l'horloge audio, reste à
     //     moitié quelle que soit la cadence de la capture, et le coup ne frappe pas.
-    //   - « heros-tombe » : le héros perd son dernier point de vie. Les marques sont toutes éteintes, la zone a disparu,
-    //     et le bandeau dit la chute. L'action de recommencer est remplacée : la scène ne se recharge pas sous la photo.
     // Chaque scénario échoue si le panneau n'est pas fabriqué ou n'a pas toutes ses lignes, ou si le héros, le disque de
     // danger autour de lui (le cercle de départ pour le premier, la zone dessinée pour le deuxième) ne tiennent pas à
     // l'écran hors du panneau et du bandeau.
@@ -173,37 +171,6 @@ namespace Larsen.Captures
             var bandeau = Retrouver<BandeauDeLArene>();
             bandeau.Actualiser();
             if (bandeau.Phrase != BandeauDeLArene.PHRASE_DU_DEPART) throw new InvalidOperationException("la salle lancée, le bandeau dit : « " + bandeau.Phrase + " »");
-        }
-
-        // Le héros perd son dernier point de vie pendant l'annonce : la chute se voit et se dit.
-        [ScenarioDeCapture("legendes", "heros-tombe")]
-        static IEnumerator HerosTombe(Camera camera)
-        {
-            var controle = Retrouver<ControleDuHeros>();
-            var ennemi = Retrouver<ControleDeLEnnemi>();
-            var zone = Retrouver<ZoneDuDanger>();
-            var jauge = Retrouver<JaugeDeVie>();
-            var bandeau = Retrouver<BandeauDeLArene>();
-            var panneau = Retrouver<PanneauDesCommandes>();
-            var recommencement = Retrouver<Recommencement>();
-
-            // La scène ne se recharge pas sous la photo : l'action de recommencer compte ses appels.
-            int recommence = 0;
-            recommencement.Recommencer = () => recommence++;
-
-            controle.Recevoir(controle.reglages.pointsDeVie);
-            if (!controle.Tombe) throw new InvalidOperationException("le héros n'est pas tombé");
-            for (int i = 0; i < IMAGES_DE_POSE; i++)
-                yield return null;
-
-            if (recommence != 0) throw new InvalidOperationException("la scène a recommencé avant la fin de la chute");
-            if (!recommencement.ChuteEnCours) throw new InvalidOperationException("la chute n'est pas en cours");
-            if (!controle.CombatSuspendu) throw new InvalidOperationException("le héros tombé ne suspend pas le combat");
-            if (ennemi.Automate.Etat == EtatDeLEnnemi.Annonce || zone.Visible) throw new InvalidOperationException("l'ennemi annonce encore son coup sur le héros tombé");
-            if (jauge.MarquesAllumees != 0) throw new InvalidOperationException("la jauge montre encore " + jauge.MarquesAllumees + " marques allumées");
-            bandeau.Actualiser();
-            if (bandeau.Phrase != BandeauDeLArene.PHRASE_DE_LA_CHUTE) throw new InvalidOperationException("le bandeau ne dit pas la chute : « " + bandeau.Phrase + " »");
-            VerifierLeDegagement(camera, panneau, controle, new[] { ("disque du danger", controle.transform.position, PanneauDesCommandes.BorneDuSol(ennemi.reglages, controle.Corps.radius)) });
         }
 
         // Le panneau est fabriqué, a une ligne pour chaque action (les légendes, relues des liaisons du héros) et un texte

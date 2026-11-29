@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: ReglagesDuLourd
   m_EditorClassIdentifier:
   type: lourd
+  nomALEcran: le lourd
   porteeDEveil: 4
   vitesseDApproche: 1.8
   porteeDeDeclenchement: 3

@@ -28,13 +28,30 @@ namespace Larsen.Tests
             Assert.That(Capture.ScenariosDuGroupe("exemple").Length, Is.EqualTo(noms.Length));
         }
 
-        // Les scénarios des légendes s'enchaînent : l'ennemi attend, puis il est posé à portée et annonce son coup, puis
-        // le héros tombe sous cette annonce. Leurs noms doivent se trier dans cet ordre.
+        // Les scénarios des légendes s'enchaînent : la salle attend, puis elle est lancée et un ennemi annonce son coup.
+        // Leurs noms doivent se trier dans cet ordre.
         [Test]
-        public void LeGroupeLegendesJoueLAreneAuDepartPuisLEnnemiAPorteePuisLaChute()
+        public void LeGroupeLegendesJoueLAreneAuDepartPuisLEnnemiAPortee()
         {
             var noms = Capture.ScenariosDuGroupe("legendes").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "arene-au-depart", "ennemi-a-portee", "heros-tombe" }));
+            Assert.That(noms, Is.EqualTo(new[] { "arene-au-depart", "ennemi-a-portee" }));
+        }
+
+        // La salle attend, puis sa deuxième vague, puis sa porte ouverte : chacun reprend la salle que le précédent a
+        // laissée.
+        [Test]
+        public void LeGroupeSalleJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("salle").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-depart", "b-deuxieme-vague", "c-nettoyee" }));
+        }
+
+        // L'écran de mort, puis la salle relancée d'un geste depuis cet écran.
+        [Test]
+        public void LeGroupeMortJoueLEcranPuisLaRelance()
+        {
+            var noms = Capture.ScenariosDuGroupe("mort").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-ecran", "b-relancee" }));
         }
 
         // La spéciale, puis l'ultime, puis la jauge pleine : chacun reprend le héros que le précédent a laissé.

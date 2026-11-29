@@ -286,38 +286,23 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void AZeroPointDeVieLeHerosTombeUneFoisEtLaSceneRecommence()
+        public void AZeroPointDeVieLeHerosTombeUneFoisEtRetientQuiLAFrappe()
         {
-            var objet = Poser(new GameObject("Recommencement d'essai"));
-            var recommencement = objet.AddComponent<Recommencement>();
-            Assert.That(recommencement.Recommencer, Is.Not.Null, "le recommencement ne fait rien par défaut");
-            int recommence = 0;
-            recommencement.Recommencer = () => recommence++;
-            recommencement.heros = controle;
-            recommencement.Brancher();
-            recommencement.Brancher();
             int chutes = 0;
             controle.EstTombe += () => chutes++;
 
             controle.Recevoir(reglages.pointsDeVie - reglagesDeLEnnemi.degatsDuCoup);
-            Assert.That(recommence, Is.EqualTo(0));
+            Assert.That(controle.Tombe, Is.False);
+            Assert.That(controle.DernierCoupRecu, Is.Null, "un coup sans auteur en nomme un");
             Assert.That(Jouer(null, 0), Is.EqualTo(IssueDuCoup.Touche));
             Assert.That(controle.Tombe, Is.True);
             Assert.That(chutes, Is.EqualTo(1));
+            Assert.That(reglagesDeLEnnemi.nomALEcran, Is.Not.Null.And.Not.Empty, "l'ennemi n'a pas de nom à l'écran : le test ne prouve rien");
+            Assert.That(controle.DernierCoupRecu, Is.EqualTo(reglagesDeLEnnemi.nomALEcran), "le héros ne retient pas qui a porté le coup qui l'a fait tomber");
 
-            // La chute reste à l'écran `dureeDeLaChute` : la scène ne recommence ni à l'image de la chute, ni avant la fin.
-            Assert.That(recommencement.ChuteEnCours, Is.True, "la chute du héros n'est pas en cours");
-            Assert.That(recommence, Is.EqualTo(0), "la scène recommence à l'image même de la chute : elle ne se voit pas");
-            const int PAS = 10;
-            for (int i = 0; i < PAS - 1; i++) recommencement.Avancer(reglages.dureeDeLaChute / PAS);
-            Assert.That(recommence, Is.EqualTo(0), "la scène recommence avant la fin de la chute");
-            recommencement.Avancer(reglages.dureeDeLaChute / PAS * 2);
-            Assert.That(recommence, Is.EqualTo(1), "la chute du héros ne recommence pas la scène, ou la recommence deux fois");
-            Assert.That(recommencement.Recommencements, Is.EqualTo(1));
-            Assert.That(recommencement.ChuteEnCours, Is.False);
-            controle.Recevoir(1);
-            recommencement.Avancer(reglages.dureeDeLaChute * 2);
-            Assert.That(recommence, Is.EqualTo(1), "la scène recommence une seconde fois");
+            controle.Recevoir(1, "un autre");
+            Assert.That(chutes, Is.EqualTo(1), "le héros tombe deux fois");
+            Assert.That(controle.DernierCoupRecu, Is.EqualTo(reglagesDeLEnnemi.nomALEcran), "un coup sur le héros tombé change ce qui l'a fait tomber");
         }
 
         // Tombé, le héros suspend le combat par lui-même : l'ennemi ne résout plus rien, sa zone est abandonnée, et les

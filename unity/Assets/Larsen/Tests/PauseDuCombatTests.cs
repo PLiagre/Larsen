@@ -13,8 +13,8 @@ namespace Larsen.Tests
     // Le combat suspendu par la pause, en scène. Le héros et l'ennemi sont posés loin de l'arène, l'ennemi à portée : sa
     // zone couvre le héros. La pause est la vraie, reliée au héros, et l'horloge audio est posée par le test, image par
     // image. À chaque image, la pause passe avant le héros, et le héros avant l'ennemi, comme dans le jeu.
-    //   - Pause ouverte pendant 30 s d'horloge audio : aucun coup ne se résout, le héros garde sa vie, la scène ne
-    //     recommence pas, la zone est cachée. Le même montage pause fermée touche le héros.
+    //   - Pause ouverte pendant 30 s d'horloge audio : aucun coup ne se résout, le héros garde sa vie et reste
+    //     debout, la zone est cachée. Le même montage pause fermée touche le héros.
     //   - Après une reprise, à 50 instants différents de l'annonce : le coup suivant ne frappe pas avant `tempsDAnnonce`
     //     temps comptés depuis la reprise, ni plus d'un temps après cette borne.
     //   - La pression qui ferme la pause (Espace, le bouton sud, un clic) ne fait ni dasher ni frapper le héros, à son
@@ -54,7 +54,6 @@ namespace Larsen.Tests
         Keyboard clavier;
         Mouse souris;
         Gamepad manette;
-        int recommencements;
         long echantillons;
         readonly List<GameObject> poses = new List<GameObject>();
         readonly List<GesteDuHeros> gestes = new List<GesteDuHeros>();
@@ -102,12 +101,6 @@ namespace Larsen.Tests
             zone = Poser(new GameObject("Zone d'essai")).AddComponent<ZoneDuDanger>();
             zone.ennemi = ennemi;
             zone.matiere = danger;
-
-            var recommencement = Poser(new GameObject("Recommencement d'essai")).AddComponent<Recommencement>();
-            recommencements = 0;
-            recommencement.Recommencer = () => recommencements++;
-            recommencement.heros = controle;
-            recommencement.Brancher();
 
             pause = Poser(new GameObject("Pause d'essai")).AddComponent<EcranDuTemps>();
             pause.horloge = horloge;
@@ -195,7 +188,7 @@ namespace Larsen.Tests
             Assert.That(ennemi.CoupsResolus, Is.EqualTo(0), "un coup s'est résolu pendant la pause");
             Assert.That(controle.CoupsRecus, Is.EqualTo(0), "le héros a reçu un coup pendant la pause");
             Assert.That(controle.PointsDeVie, Is.EqualTo(reglages.pointsDeVie), "le héros a perdu des points pendant la pause");
-            Assert.That(recommencements, Is.EqualTo(0), "la scène a recommencé pendant la pause");
+            Assert.That(controle.Tombe, Is.False, "le héros est tombé pendant la pause");
             Assert.That(imagesAvecLaZone, Is.EqualTo(0), "la zone s'est montrée pendant la pause");
             Assert.That(zone.RenduDuContour.enabled || zone.RenduDuRemplissage.enabled, Is.False, "la zone est dessinée pendant la pause");
             Assert.That(ennemi.Automate.Etat, Is.Not.EqualTo(EtatDeLEnnemi.Annonce), "l'attaque annoncée n'est pas abandonnée");

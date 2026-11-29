@@ -19,7 +19,8 @@ namespace Larsen
     //     ennemi tombé ne revient pas : il est retiré de la salle. Le combo et les couches du morceau ne sont pas
     //     touchés : ils continuent d'une vague à l'autre.
     //   - Nettoyée (toutes les vagues parties, plus aucun ennemi), la porte s'ouvre. Le héros qui la franchit sort de la
-    //     salle (`Sortir`) : par défaut, la scène se recharge et la salle repart.
+    //     salle (`Sortir`) : la relance de l'arène s'y branche ; sans elle, la scène se recharge.
+    //   - `Remettre` la ramène à son état de départ, sans relire son fichier : la relance s'en sert.
     // Le temps de la salle se compte en temps du morceau, lus sur l'horloge audio, sans ceux passés combat suspendu (la
     // pause ouverte, le héros tombé) : aucune vague n'entre pendant une pause. Sans morceau qui joue, rien ne se lance.
     // Un fichier que le cœur refuse (illisible, un type que le catalogue ne connaît pas, une entrée que la salle n'a
@@ -161,6 +162,26 @@ namespace Larsen
                     break;
             }
             // La salle lancée à cette image efface son cercle à cette image.
+            MontrerLeCercle();
+        }
+
+        // Remet la salle à son état de départ : plus aucun ennemi ni zone, aucune vague partie, la porte fermée, le cercle
+        // de départ visible, en attente. Son fichier n'est pas relu.
+        public void Remettre()
+        {
+            foreach (var ennemi in vivants)
+            {
+                if (ennemi == null) continue;
+                ennemi.EstTombe -= Retirer;
+                tombes.Add(ennemi);
+            }
+            vivants.Clear();
+            Balayer();
+            if (donnees != null) deroulement = new DeroulementDeLaSalle(donnees);
+            prochaineEntree = 0;
+            sortie = false;
+            Etat = EtatDeLaSalle.Attente;
+            if (porte != null) porte.Fermer();
             MontrerLeCercle();
         }
 

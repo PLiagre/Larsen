@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: ReglagesDeLEnnemi
   m_EditorClassIdentifier:
   type: contact
+  nomALEcran: l'ennemi de contact
   porteeDEveil: 4
   vitesseDApproche: 3.5
   porteeDeDeclenchement: 2.5

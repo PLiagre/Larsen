@@ -32,6 +32,8 @@ namespace Larsen
         [Header("Le type")]
         [Tooltip("le nom par lequel une salle demande cet ennemi : contact, tireur, lourd")]
         public string type;
+        [Tooltip("le nom que l'écran de mort lui donne, avec son article : « le tireur »")]
+        public string nomALEcran;
 
         [Header("Attente")]
         [Tooltip("m, de centre à centre : tant que le héros reste plus loin, l'ennemi attend à sa place ; un coup reçu l'éveille aussi")]

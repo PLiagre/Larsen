@@ -63,6 +63,7 @@ namespace Larsen
                 string nom = string.IsNullOrEmpty(r.type) ? "(sans nom, rang " + i + ")" : r.type;
                 if (string.IsNullOrEmpty(r.type)) fautes.Add("le type de rang " + i + " n'a pas de nom");
                 else if (!vus.Add(r.type)) fautes.Add("deux types s'appellent « " + r.type + " »");
+                if (string.IsNullOrEmpty(r.nomALEcran)) fautes.Add("le type " + nom + " n'a pas de nom à l'écran");
                 string motif = MotifDeLEnnemi.Faute(r.periodeDuMotif, r.tempsDuMotif);
                 if (motif != null) fautes.Add(nom + " : " + motif);
                 if (r.tempsDAnnonce < 1) fautes.Add(nom + " : son annonce dure moins d'un temps");

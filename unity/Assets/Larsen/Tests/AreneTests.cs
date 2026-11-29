@@ -10,7 +10,7 @@ namespace Larsen.Tests
 {
     // L'arène que le joueur ouvre : la première scène du build porte le héros, un mannequin, la caméra qui le
     // suit, l'éclat éteint, le morceau sur lequel ses gestes se jugent, l'anneau du temps sous lui, l'écran du
-    // temps, fermé, un ennemi loin de lui avec sa zone cachée, le recommencement de la scène, la jauge de vie, le
+    // temps, fermé, un ennemi loin de lui avec sa zone cachée, la relance et l'écran de mort, la jauge de vie, le
     // combo qui ouvre les couches du morceau, et le panneau des commandes. Aucune toile n'y est posée.
     public class AreneTests
     {
@@ -313,14 +313,25 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void LaChuteDuHerosRecommenceLaSceneEtSaVieSAfficheALEcran()
+        public void LaRelanceEtLEcranDeMortSontReliesAuHerosALaSalleEtAuComboEtLaVieSAffiche()
         {
             DansLaScene(scene =>
             {
                 var heros = Dans<ControleDuHeros>(scene)[0];
-                var recommencements = Dans<Recommencement>(scene);
-                Assert.That(recommencements, Has.Length.EqualTo(1), "l'arène doit porter un seul recommencement");
-                Assert.That(recommencements[0].heros, Is.SameAs(heros), "la chute du héros de la scène ne la recommence pas");
+                var salle = Dans<ControleDeLaSalle>(scene)[0];
+                var combo = Dans<ComboDuHeros>(scene)[0];
+                var relances = Dans<Relance>(scene);
+                Assert.That(relances, Has.Length.EqualTo(1), "l'arène doit porter une seule relance");
+                Assert.That(relances[0].heros, Is.SameAs(heros), "la relance ne relève pas le héros de la scène");
+                Assert.That(relances[0].salle, Is.SameAs(salle), "la relance ne remet pas la salle de la scène");
+                Assert.That(relances[0].combo, Is.SameAs(combo), "la relance ne remet pas le combo de la scène");
+                var ecrans = Dans<EcranDeMort>(scene);
+                Assert.That(ecrans, Has.Length.EqualTo(1), "l'arène doit porter un seul écran de mort");
+                Assert.That(ecrans[0].heros, Is.SameAs(heros), "l'écran de mort ne suit pas le héros de la scène");
+                Assert.That(ecrans[0].horloge, Is.SameAs(Dans<HorlogeDuMorceau>(scene)[0]), "l'écran de mort n'a pas les réglages de la pause");
+                Assert.That(ecrans[0].combo, Is.SameAs(combo), "l'écran de mort ne dit pas le meilleur combo de la scène");
+                Assert.That(ecrans[0].relance, Is.SameAs(relances[0]), "l'écran de mort ne relance pas la salle de la scène");
+                Assert.That(ecrans[0].transform.childCount, Is.EqualTo(0), "la toile de l'écran de mort est posée dans la scène : elle se fabrique à la première chute");
                 var jauges = Dans<JaugeDeVie>(scene);
                 Assert.That(jauges, Has.Length.EqualTo(1), "l'arène doit porter une seule jauge de vie");
                 Assert.That(jauges[0].heros, Is.SameAs(heros), "la jauge ne montre pas la vie du héros de la scène");

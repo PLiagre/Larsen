@@ -15,6 +15,9 @@ namespace Larsen
     //     qu'il valait, et le délai de l'érosion reprend où il en était, au temps près.
     //   - Quand les couches que le combo ouvre ne sont plus celles que le plan attend, il les demande au plan du
     //     morceau, qui les fait entendre au début de la mesure suivante.
+    //   - Le héros tombé, le morceau retombe à sa première couche, quel que soit le combo : la chute s'entend.
+    //   - Il retient son meilleur : le plus haut qu'il soit monté depuis le départ ou la dernière remise. `Remettre` le
+    //     ramène à zéro, son meilleur aussi.
     // Les règles du combo viennent de `reglages`, le même asset que les couches du morceau.
     public sealed class ComboDuHeros : MonoBehaviour
     {
@@ -22,13 +25,19 @@ namespace Larsen
         public HorlogeDuMorceau horloge;
         public ReglagesDesCouches reglages;
 
+        // Ce que le morceau joue quand le héros est tombé, et au départ.
+        const int PREMIERE_COUCHE = 1;
+
         Combo combo;
+        int meilleur;
         ControleDuHeros herosBranche;
         readonly TempsDeCombat temps = new TempsDeCombat();
 
         public Combo Combo => combo ?? (combo = new Combo(reglages.Regles()));
         public int Valeur => Combo.Valeur;
         public int CouchesOuvertes => Combo.CouchesOuvertes;
+        // Le plus haut que le combo soit monté depuis le départ ou la dernière remise.
+        public int Meilleur => Math.Max(meilleur, Combo.Valeur);
 
         void Awake()
         {
@@ -73,6 +82,7 @@ namespace Larsen
             if (!geste.SurLeTemps || horloge == null || !horloge.Commence) return;
             long atteint = Lire();
             Combo.GesteJuste(geste.Jugement.Indice - temps.Suspendus, atteint);
+            meilleur = Meilleur;
             Demander();
         }
 
@@ -81,6 +91,7 @@ namespace Larsen
 
         public void RecevoirUnCoup()
         {
+            meilleur = Meilleur;
             Combo.CoupRecu();
             Demander();
         }
@@ -93,7 +104,17 @@ namespace Larsen
             if (horloge == null) return;
             horloge.Actualiser();
             if (!horloge.Commence) return;
+            meilleur = Meilleur;
             Combo.Avancer(Lire());
+            Demander();
+        }
+
+        // Remet le combo à son état de départ : zéro, son meilleur aussi. Le morceau retombe à sa première couche au
+        // début de la mesure suivante.
+        public void Remettre()
+        {
+            combo = null;
+            meilleur = 0;
             Demander();
         }
 
@@ -106,7 +127,8 @@ namespace Larsen
             if (horloge == null || !horloge.Commence) return;
             var plan = horloge.PlanDesCouches;
             if (plan == null) return;
-            int voulues = Math.Min(Combo.CouchesOuvertes, plan.NombreDeCouches);
+            int ouvertes = heros != null && heros.Tombe ? PREMIERE_COUCHE : Combo.CouchesOuvertes;
+            int voulues = Math.Min(ouvertes, plan.NombreDeCouches);
             if (voulues != plan.CouchesVoulues) plan.Vouloir(voulues, horloge.EchantillonsJoues);
         }
     }
