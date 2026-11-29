@@ -13,9 +13,11 @@ namespace Larsen
     //     principale si vide), décalé de `decalageDuCompteur` pixels. Il se cache quand ce point est derrière la caméra.
     //     La position se donne ancrée au coin bas gauche de la toile, en pixels divisés par l'échelle de la toile : elle
     //     tient que la toile soit posée par-dessus l'écran ou confiée à une caméra.
-    //   - Sa couleur est froide, jamais celle du danger, réservée aux attaques ennemies.
-    // Taille, hauteur, décalage et couleur viennent des réglages des couches du combo ; le compteur ne lit ni le temps ni
-    // l'horloge.
+    //   - Le mot « combo » suit le nombre, sur sa ligne, à la largeur du nombre plus un écart : il se décale quand le
+    //     nombre prend un chiffre, et se cache avec lui.
+    //   - Les couleurs sont froides, jamais celle du danger, réservée aux attaques ennemies.
+    // Taille, hauteur, décalage, écart et couleurs viennent des réglages des couches du combo ; le compteur ne lit ni le
+    // temps ni l'horloge.
     public sealed class CompteurDuCombo : MonoBehaviour
     {
         public ComboDuHeros combo;
@@ -25,11 +27,15 @@ namespace Larsen
 
         GameObject toile;
         Text affichage;
+        Text mot;
         // La valeur que porte le texte ; -1 tant qu'aucune n'est écrite.
         int valeurEcrite = -1;
 
         public Canvas Toile => toile != null ? toile.GetComponent<Canvas>() : null;
         public Text Affichage => affichage;
+        // Le mot « combo », après le nombre ; nul avant la fabrication.
+        public Text Mot => mot;
+        public bool MotVisible => mot != null && mot.enabled;
         public bool Visible => affichage != null && affichage.enabled;
         // Le nombre affiché ; vide quand le compteur est caché.
         public string Texte => Visible ? affichage.text : "";
@@ -57,9 +63,11 @@ namespace Larsen
             Detruire(toile);
             toile = null;
             affichage = null;
+            mot = null;
         }
 
-        // Fabrique la toile une seule fois, avec son nombre. Aucun EventSystem : le compteur ne reçoit aucune entrée.
+        // Fabrique la toile une seule fois, avec son nombre et son mot. Aucun EventSystem : le compteur ne reçoit aucune
+        // entrée.
         public void Fabriquer()
         {
             if (toile != null || !Pret) return;
@@ -83,6 +91,21 @@ namespace Larsen
             affichage.verticalOverflow = VerticalWrapMode.Overflow;
             affichage.color = reglages.couleurDuCompteur;
             affichage.raycastTarget = false;
+
+            // Le mot est posé comme le nombre : même point d'ancrage, même alignement, même ligne.
+            mot = new GameObject("Mot combo", typeof(Text)).GetComponent<Text>();
+            mot.transform.SetParent(toile.transform, false);
+            var rectDuMot = mot.rectTransform;
+            rectDuMot.anchorMin = rectDuMot.anchorMax = rectDuMot.pivot = Vector2.zero;
+            rectDuMot.sizeDelta = Vector2.zero;
+            mot.font = affichage.font;
+            mot.fontSize = reglages.tailleDuMotCombo;
+            mot.alignment = TextAnchor.MiddleLeft;
+            mot.horizontalOverflow = HorizontalWrapMode.Overflow;
+            mot.verticalOverflow = VerticalWrapMode.Overflow;
+            mot.text = "combo";
+            mot.color = reglages.couleurDuMotCombo;
+            mot.raycastTarget = false;
             valeurEcrite = -1;
             Actualiser();
         }
@@ -111,6 +134,10 @@ namespace Larsen
                 valeurEcrite = valeur;
             }
             affichage.enabled = valeur > 0 && devant;
+            // Le mot suit la fin du nombre : sa largeur est celle du nombre écrit, donc du texte courant.
+            var ancre = affichage.rectTransform.anchoredPosition;
+            mot.rectTransform.anchoredPosition = new Vector2(ancre.x + affichage.preferredWidth + reglages.ecartDuMotCombo, ancre.y);
+            mot.enabled = affichage.enabled;
         }
 
         static void Detruire(Object objet)

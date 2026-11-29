@@ -12,7 +12,8 @@ using UnityEngine;
 namespace Larsen.Tests
 {
     // Garde les sections « Le héros », « Les ennemis », « Le jugement du temps » et « Le combo et les couches » de
-    // docs/REGLES.md : chacune a son tableau des réglages, qui dit champ par champ la valeur de son asset
+    // docs/REGLES.md : chacune a son tableau des réglages, qui dit champ par champ la valeur de son asset (et « Les
+    // légendes de l'arène » redit ceux du panneau des commandes)
     // (`ReglagesDuHeros`, `ReglagesDeLEnnemi`, `ReglagesDuTemps`, `ReglagesDesCouches`). Chaque champ chiffré de la
     // classe y a sa ligne, aucune ligne ne parle d'un champ qui n'existe pas, et chaque valeur égale celle de l'asset.
     // Un tableau de nombres (`seuils`) a une ligne par case (`seuils[0]`, `seuils[1]`, …), et un `Vector2` deux
@@ -133,6 +134,66 @@ namespace Larsen.Tests
 
             var fautes = Fautes(tableau, champs);
             Assert.That(fautes, Is.Empty, "le tableau des couches de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        const string TITRE_DES_LEGENDES = "## Les légendes de l'arène";
+        const string ENTETE_DU_PANNEAU = "Le panneau des commandes";
+
+        // Le tableau des légendes de l'arène redit les réglages du panneau des commandes, champ par champ : chaque champ
+        // chiffré de `ReglagesDuHeros` rangé sous l'en-tête « Le panneau des commandes » y a sa ligne, aucune ligne ne parle
+        // d'un autre champ, et chaque valeur égale celle de l'asset. Le tableau de la section « Le héros » les porte aussi.
+        [Test]
+        public void LeTableauDesLegendesDeLArenEstEgalALAssetPourLePanneau()
+        {
+            string chemin = CheminDesRegles;
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = Section(File.ReadAllText(chemin), TITRE_DES_LEGENDES);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DES_LEGENDES + " »");
+
+            var tableau = Tableau(section);
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans la section « Les légendes de l'arène » : le contrôle ne prouve rien");
+
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE);
+            Assert.That(asset, Is.Not.Null, "le réglage du héros n'est pas à " + HerosTests.CHEMIN_DU_REGLAGE);
+            var champs = ChampsSousLEnTete(asset, ENTETE_DU_PANNEAU);
+            Assert.That(champs, Is.Not.Empty, "aucun champ chiffré sous l'en-tête « " + ENTETE_DU_PANNEAU + " » : le contrôle ne prouve rien");
+
+            var fautes = Fautes(tableau, champs);
+            Assert.That(fautes, Is.Empty, "le tableau des légendes de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        // Les champs chiffrés de `asset` rangés sous l'en-tête `[Header(entete)]`, dans l'ordre de la classe : un en-tête
+        // vaut jusqu'au suivant.
+        public static List<(string champ, float valeur)> ChampsSousLEnTete(object asset, string entete)
+        {
+            var champs = new List<(string champ, float valeur)>();
+            string courant = null;
+            foreach (var f in asset.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance).OrderBy(f => f.MetadataToken))
+            {
+                var enTete = f.GetCustomAttribute<HeaderAttribute>();
+                if (enTete != null) courant = enTete.header;
+                if (courant == entete && (f.FieldType == typeof(int) || f.FieldType == typeof(float)))
+                    champs.Add((f.Name, Convert.ToSingle(f.GetValue(asset))));
+            }
+            return champs;
+        }
+
+        sealed class ReglagesEnTetes
+        {
+            public int avant = 1;
+            [Header("Le premier")] public float a = 2;
+            public int b = 3;
+            public Color couleur = Color.red;
+            [Header("Le second")] public float c = 4;
+        }
+
+        [Test]
+        public void UnEnTeteDonneSesChampsChiffresEtLuiSeul()
+        {
+            var champs = ChampsSousLEnTete(new ReglagesEnTetes(), "Le premier");
+            Assert.That(champs, Is.EqualTo(new[] { ("a", 2f), ("b", 3f) }), "l'en-tête ne donne pas ses champs, ou donne ceux d'un autre");
+            Assert.That(ChampsSousLEnTete(new ReglagesEnTetes(), "Le second"), Is.EqualTo(new[] { ("c", 4f) }));
+            Assert.That(ChampsSousLEnTete(new ReglagesEnTetes(), "Aucun"), Is.Empty, "un en-tête inconnu donne des champs");
         }
 
         // Une petite classe de réglages, où chaque sorte de champ se trouve : des nombres, des tableaux, un Vector2, et

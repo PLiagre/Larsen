@@ -6,7 +6,8 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // Le compteur du combo : il dit la valeur du combo et se cache tant qu'elle est nulle, se pose au point d'écran de
-    // l'épaule du héros plus son décalage, suit le héros quand il bouge, et ne fabrique sa toile qu'une fois. Le héros,
+    // l'épaule du héros plus son décalage, suit le héros quand il bouge, et ne fabrique sa toile qu'une fois ; son mot
+    // « combo » suit le nombre à l'écart du réglage et se cache avec lui. Le héros,
     // le combo et une caméra d'essai sont posés loin de l'arène et détruits après chaque test. Tous les chiffres viennent
     // des réglages livrés.
     public class CompteurDuComboTests
@@ -178,6 +179,111 @@ namespace Larsen.Tests
         {
             Assert.That(compteur.Couleur, Is.EqualTo(couches.couleurDuCompteur));
             Assert.That(compteur.Affichage.fontSize, Is.EqualTo(couches.tailleDuCompteur));
+        }
+
+        // Le point où le mot doit se poser : à la fin du nombre, plus l'écart du réglage, sur la même ligne.
+        Vector2 MotAttendu()
+        {
+            var nombre = compteur.Affichage.rectTransform.anchoredPosition;
+            return new Vector2(nombre.x + compteur.Affichage.preferredWidth + couches.ecartDuMotCombo, nombre.y);
+        }
+
+        [Test]
+        public void LeMotComboEstFabriqueAvecLeNombreEtPorteLeReglage()
+        {
+            Assert.That(couches.tailleDuMotCombo, Is.GreaterThan(0), "la taille du mot n'est pas réglée");
+            Assert.That(couches.ecartDuMotCombo, Is.GreaterThan(0), "l'écart du mot n'est pas réglé");
+            var mot = compteur.Mot;
+            Assert.That(mot, Is.Not.Null, "Fabriquer() ne fabrique pas le mot « combo »");
+            Assert.That(mot.text, Is.EqualTo("combo"));
+            Assert.That(mot.transform.parent, Is.EqualTo(compteur.Toile.transform), "le mot n'est pas sur la toile du compteur");
+            Assert.That(mot, Is.Not.SameAs(compteur.Affichage), "le mot est le nombre lui-même");
+            Assert.That(mot.fontSize, Is.EqualTo(couches.tailleDuMotCombo), "la taille du mot ne vient pas du réglage");
+            Assert.That(mot.color, Is.EqualTo(couches.couleurDuMotCombo), "la couleur du mot ne vient pas du réglage");
+            Assert.That(mot.raycastTarget, Is.False, "le mot reçoit des clics");
+            Assert.That(compteur.Affichage.text, Is.Not.EqualTo("combo"), "le nombre porte le mot : il ne se lirait plus comme un nombre");
+        }
+
+        [Test]
+        public void LeMotComboSuitLeNombreAvecLEcartDuReglage()
+        {
+            Monter(7);
+            compteur.Actualiser();
+            var attendu = MotAttendu();
+            var pose = compteur.Mot.rectTransform.anchoredPosition;
+            Assert.That(pose.x, Is.EqualTo(attendu.x).Within(1e-3), "le mot n'est pas à la fin du nombre plus l'écart du réglage");
+            Assert.That(pose.y, Is.EqualTo(attendu.y).Within(1e-3), "le mot n'est pas sur la ligne du nombre");
+            Assert.That(compteur.Mot.alignment, Is.EqualTo(compteur.Affichage.alignment), "le mot et le nombre ne s'alignent pas pareil");
+
+            couches.ecartDuMotCombo += 9;
+            compteur.Actualiser();
+            Assert.That(compteur.Mot.rectTransform.anchoredPosition.x, Is.EqualTo(MotAttendu().x).Within(1e-3), "l'écart du réglage ne déplace pas le mot");
+
+            controle.Placer(controle.transform.position + Vector3.right * 2);
+            compteur.Actualiser();
+            Assert.That(compteur.Mot.rectTransform.anchoredPosition.x, Is.EqualTo(MotAttendu().x).Within(1e-3), "le mot ne suit pas le nombre quand le héros bouge");
+        }
+
+        [Test]
+        public void LeMotComboSeDecaleQuandLeNombreSAllonge()
+        {
+            Monter(7);
+            compteur.Actualiser();
+            float unChiffre = compteur.Mot.rectTransform.anchoredPosition.x;
+            Monter(5);
+            compteur.Actualiser();
+            Assert.That(compteur.Texte, Is.EqualTo("12"));
+            Assert.That(compteur.Mot.rectTransform.anchoredPosition.x, Is.GreaterThan(unChiffre), "le mot ne s'écarte pas quand le nombre prend un chiffre de plus");
+            Assert.That(compteur.Mot.rectTransform.anchoredPosition.x, Is.EqualTo(MotAttendu().x).Within(1e-3));
+        }
+
+        [Test]
+        public void LeMotComboSeCacheAvecLeNombreAZero()
+        {
+            compteur.Actualiser();
+            Assert.That(combo.Valeur, Is.EqualTo(0));
+            Assert.That(compteur.Visible, Is.False);
+            Assert.That(compteur.MotVisible, Is.False, "le mot « combo » reste affiché à combo nul");
+
+            Monter(3);
+            compteur.Actualiser();
+            Assert.That(compteur.Visible, Is.True);
+            Assert.That(compteur.MotVisible, Is.True, "le mot « combo » ne se montre pas avec le nombre");
+
+            combo.RecevoirUnCoup();
+            compteur.Actualiser();
+            Assert.That(combo.Valeur, Is.EqualTo(0), "un coup reçu ne ramène pas le combo à zéro : le test ne prouve rien");
+            Assert.That(compteur.MotVisible, Is.False, "le mot reste après la chute du combo à zéro");
+        }
+
+        [Test]
+        public void DerriereLaCameraLeMotComboSeCacheAvecLeNombre()
+        {
+            Monter(3);
+            vue.transform.position = controle.transform.position + new Vector3(0, 0, 5);
+            vue.transform.rotation = Quaternion.LookRotation(Vector3.forward);
+            compteur.Actualiser();
+            Assert.That(compteur.Visible, Is.False);
+            Assert.That(compteur.MotVisible, Is.False, "le mot « combo » reste affiché quand le héros est derrière la caméra");
+        }
+
+        [Test]
+        public void LeMotComboALaCouleurFroideDuReglageLivre()
+        {
+            var couleur = couches.couleurDuMotCombo;
+            Assert.That(couleur.a, Is.GreaterThan(0), "la couleur du mot est invisible");
+            Assert.That(couleur.b, Is.GreaterThan(couleur.r), "la couleur du mot n'est pas froide : " + couleur);
+            Assert.That(couleur.r, Is.LessThan(Mathf.Max(couleur.g, couleur.b)), "le rouge domine la couleur du mot, qui est celle du danger : " + couleur);
+        }
+
+        [Test]
+        public void LeNombreGardeSonTexteSaPositionEtSaCouleurAvecLeMot()
+        {
+            Monter(4);
+            compteur.Actualiser();
+            Assert.That(compteur.Texte, Is.EqualTo("4"), "le nombre ne dit plus que la valeur du combo");
+            Assert.That(compteur.PositionALEcran.x, Is.EqualTo(Attendu().x).Within(1e-3), "le mot déplace le nombre");
+            Assert.That(compteur.Couleur, Is.EqualTo(couches.couleurDuCompteur));
         }
     }
 }
