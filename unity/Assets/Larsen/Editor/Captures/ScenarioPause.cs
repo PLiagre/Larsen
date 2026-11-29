@@ -1,0 +1,151 @@
+using System;
+using System.Collections;
+using UnityEngine;
+
+namespace Larsen.Captures
+{
+    // La pause (groupe « pause » : `-larsenScenario pause`) : la pause ouverte pendant que l'ennemi annonçait un coup sur
+    // le héros, puis le calibrage du retard du son en cours, puis la confirmation de « Quitter le jeu ». Les trois se
+    // jouent dans l'ordre de leur nom : « annonce » pose l'ennemi et l'horloge audio figée, ouvre la pause et vérifie que
+    // la zone a disparu ; « calibrage » et « quitter » reprennent la pause restée ouverte. Ce que l'un pose reste pour
+    // le suivant.
+    static class ScenarioPause
+    {
+        // La caméra garde sa rotation de la scène et recule le long de son axe de visée, vers le milieu héros-ennemi.
+        const float DISTANCE_M = 11f;
+        const int IMAGES_DE_POSE = 10;
+        // Les images laissées à l'ennemi et à sa zone pour lire la pause ouverte.
+        const int IMAGES_APRES_L_OUVERTURE = 2;
+        // Le temps du morceau où l'annonce commence, et la fréquence de l'horloge audio figée.
+        const int TEMPS_DU_DEBUT = 8;
+        const int FREQUENCE = 48000;
+        // L'ennemi se pose à cette part de sa portée de déclenchement : il frappe sans approcher, et sa zone couvre le héros.
+        const float PART_DE_LA_PORTEE = 0.8f;
+        // Les tapes déjà faites quand le calibrage est photographié.
+        const int TAPES_PHOTOGRAPHIEES = 3;
+        const string CONFIRMATION = "Valider encore pour quitter";
+
+        // Une horloge audio arrêtée là où le scénario la pose : la zone et le calibrage, comptés en temps audio, ne
+        // dépendent pas de la cadence de la capture.
+        sealed class SourceAudioFigee : ISourceAudio
+        {
+            public double TempsDsp { get; set; }
+            public int Frequence => FREQUENCE;
+        }
+
+        static SourceAudioFigee source;
+
+        // L'ennemi annonce son coup, la zone à moitié remplie sur le héros ; la pause s'ouvre : la zone disparaît, et
+        // l'ennemi n'annonce plus rien.
+        [ScenarioDeCapture("pause", "annonce")]
+        static IEnumerator Annonce(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            var ennemi = Retrouver<ControleDeLEnnemi>();
+            var zone = Retrouver<ZoneDuDanger>();
+            var horloge = Retrouver<HorlogeDuMorceau>();
+            var ecran = Retrouver<EcranDuTemps>();
+            if (ennemi.horloge != horloge) throw new InvalidOperationException("l'ennemi ne frappe pas sur le morceau de la scène");
+            if (zone.ennemi != ennemi) throw new InvalidOperationException("la zone ne suit pas l'ennemi de la scène");
+            if (ecran.heros != controle) throw new InvalidOperationException("la pause ne suspend pas le héros de la scène");
+
+            // Le temps du jeu se fige : le héros ne bouge plus, et l'ennemi, planté pendant son annonce, ne lit que
+            // l'horloge audio.
+            Time.timeScale = 0f;
+
+            // Le morceau repart sur une horloge audio figée, avec les préférences de départ : le fichier du joueur ne
+            // déplace pas la fenêtre de la photo.
+            source = new SourceAudioFigee { TempsDsp = 1 };
+            horloge.UtiliserLesPreferences(new PreferencesDuTemps(horloge.reglages, null));
+            if (!horloge.Demarrer(source)) throw new InvalidOperationException("le morceau ne part pas");
+            // La musique se tait : l'horloge figée ne doit pas se recaler sur une source qui, elle, avancerait.
+            horloge.Taire();
+            double duree = 60.0 / horloge.reglages.tempo;
+
+            // L'ennemi, frais, à portée du héros ; il décide son attaque au milieu du temps qui précède le début.
+            var versLaCamera = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
+            ennemi.Poser(controle.transform.position + versLaCamera * (ennemi.reglages.porteeDeDeclenchement * PART_DE_LA_PORTEE));
+            Physics.SyncTransforms();
+            source.TempsDsp = horloge.Depart + (TEMPS_DU_DEBUT - 0.5) * duree;
+            yield return null;
+            if (ennemi.Automate.Etat != EtatDeLEnnemi.Annonce) throw new InvalidOperationException("l'ennemi n'annonce pas son coup : " + ennemi.Automate.Etat);
+
+            // Mi-annonce : la zone se voit sur le héros.
+            source.TempsDsp = horloge.Depart + (TEMPS_DU_DEBUT + ennemi.reglages.tempsDAnnonce / 2.0) * duree;
+            camera.transform.position = (controle.transform.position + ennemi.transform.position) / 2f - camera.transform.forward * DISTANCE_M;
+            for (int i = 0; i < IMAGES_APRES_L_OUVERTURE; i++)
+                yield return null;
+            if (!zone.Visible) throw new InvalidOperationException("la zone ne se voit pas à mi-annonce");
+            var ou = controle.transform.position;
+            if (!ennemi.Automate.Attaque.Touche(new Vector2(ou.x, ou.z), controle.Corps.radius)) throw new InvalidOperationException("le héros n'est pas dans la zone");
+
+            // La pause s'ouvre : l'ennemi abandonne son annonce, et la zone disparaît à l'image suivante.
+            ecran.Ouvrir();
+            for (int i = 0; i < IMAGES_APRES_L_OUVERTURE; i++)
+                yield return null;
+
+            if (!ecran.Ouvert) throw new InvalidOperationException("la pause n'est pas ouverte");
+            if (ennemi.Automate.Etat == EtatDeLEnnemi.Annonce) throw new InvalidOperationException("l'ennemi annonce encore son coup, la pause ouverte");
+            if (zone.Visible || zone.RenduDuContour.enabled || zone.RenduDuRemplissage.enabled)
+                throw new InvalidOperationException("la zone se voit encore, la pause ouverte");
+            if (ennemi.CoupsResolus != 0) throw new InvalidOperationException("un coup s'est résolu, la pause ouverte");
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+        }
+
+        // La pause, toujours ouverte, sur la ligne du retard du son, calibrage en cours : trois tapes faites.
+        [ScenarioDeCapture("pause", "calibrage")]
+        static IEnumerator Calibrage(Camera camera)
+        {
+            var ecran = Retrouver<EcranDuTemps>();
+            var horloge = Retrouver<HorlogeDuMorceau>();
+            if (!ecran.Ouvert) throw new InvalidOperationException("la pause n'est pas restée ouverte");
+            if (source == null) throw new InvalidOperationException("l'horloge audio figée n'est pas posée");
+
+            ecran.Descendre();
+            ecran.Descendre();
+            if (ecran.Ligne != LigneDeLEcran.RetardDuSon) throw new InvalidOperationException("la pause n'est pas sur la ligne du retard du son : " + ecran.Ligne);
+            ecran.Valider();
+            for (int i = 0; i < TAPES_PHOTOGRAPHIEES; i++)
+            {
+                source.TempsDsp += 60.0 / horloge.reglages.tempo;
+                ecran.Valider();
+            }
+            if (!ecran.CalibrageEnCours || ecran.TapesFaites != TAPES_PHOTOGRAPHIEES)
+                throw new InvalidOperationException("le calibrage n'est pas en cours : " + ecran.Texte);
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+        }
+
+        // « Quitter le jeu » validé une fois : la ligne demande de valider encore, et le jeu ne se ferme pas. L'action de
+        // quitter est remplacée le temps du scénario : elle compte ses appels sans fermer l'éditeur.
+        [ScenarioDeCapture("pause", "quitter")]
+        static IEnumerator Quitter(Camera camera)
+        {
+            var ecran = Retrouver<EcranDuTemps>();
+            if (!ecran.Ouvert) throw new InvalidOperationException("la pause n'est pas restée ouverte");
+
+            int appels = 0;
+            var original = ecran.Quitter;
+            ecran.Quitter = () => appels++;
+            ecran.Descendre();
+            if (ecran.Ligne != LigneDeLEcran.Quitter) throw new InvalidOperationException("la pause n'est pas sur « Quitter le jeu » : " + ecran.Ligne);
+            ecran.Valider();
+            ecran.Quitter = original;
+
+            if (!ecran.ConfirmationDeQuitter) throw new InvalidOperationException("la première validation n'attend pas de confirmation");
+            string ligne = ecran.NomDeLaLigne(LigneDeLEcran.Quitter).text;
+            if (!ligne.Contains(CONFIRMATION)) throw new InvalidOperationException("la ligne ne demande pas de valider encore : " + ligne);
+            if (appels != 0) throw new InvalidOperationException("le jeu a été quitté dès la première validation");
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+        }
+
+        static T Retrouver<T>() where T : UnityEngine.Object
+        {
+            var trouve = UnityEngine.Object.FindFirstObjectByType<T>();
+            if (trouve == null) throw new InvalidOperationException("la scène n'a pas de " + typeof(T).Name);
+            return trouve;
+        }
+    }
+}
