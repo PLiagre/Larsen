@@ -19,7 +19,8 @@ namespace Larsen.Tests
     //     du morceau, reprendre. À la fin, la pause est fermée, les entrées du héros sont rendues, et le fichier relu
     //     porte la tolérance changée du bon nombre de crans et un décalage de +40 ms.
     //   - Quitter, par matériel : rejoindre « Quitter le jeu », une première validation qui demande de valider encore
-    //     sans quitter, une seconde qui quitte une fois et une seule.
+    //     sans quitter ; changer de ligne l'annule, reprendre aussi ; puis deux validations de suite quittent une fois et
+    //     une seule.
     // La souris ne sait pas ouvrir la pause : elle s'ouvre par Échap, puis tout le reste se fait à la souris. Les lettres
     // du clavier se lisent à leur place (Z est la touche W du paquet). Tous les chiffres viennent des réglages livrés,
     // copiés et détruits après chaque cas ; le fichier de préférences vit dans un dossier temporaire neuf, supprimé aussi.
@@ -302,6 +303,12 @@ namespace Larsen.Tests
             Assert.That(quittes, Is.EqualTo(1), materiel + " : le jeu est quitté plus d'une fois");
         }
 
+        // La confirmation est tombée, et rien n'a quitté.
+        bool Annulee() => !pause.ConfirmationDeQuitter && quittes == 0
+            && !pause.NomDeLaLigne(LigneDeLEcran.Quitter).text.Contains("Valider encore pour quitter");
+
+        // Au clavier : la confirmation tombe quand on change de ligne, puis quand on reprend ; deux validations de suite
+        // quittent ensuite une fois.
         [Test]
         public void QuitterAuClavier()
         {
@@ -309,10 +316,18 @@ namespace Larsen.Tests
             Ouvrir("Échap", clavier.escapeKey);
             Presser("Z", clavier.wKey, () => SurLaLigne(LigneDeLEcran.Quitter), "ne monte pas de « Reprendre » à « Quitter le jeu »");
             Presser("Entrée", clavier.enterKey, Confirme, "ne demande pas de valider encore, ou quitte déjà");
+            Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.Reprendre) && Annulee(), "qui change de ligne n'annule pas la confirmation");
+            Presser("Z", clavier.wKey, () => SurLaLigne(LigneDeLEcran.Quitter) && Annulee(), "ramène une confirmation déjà annulée");
+            Presser("Entrée", clavier.enterKey, Confirme, "ne demande pas de valider encore");
+            Presser("Échap", clavier.escapeKey, () => !pause.Ouvert && Annulee(), "qui reprend n'annule pas la confirmation");
+            Ouvrir("Échap", clavier.escapeKey);
+            Presser("Z", clavier.wKey, () => SurLaLigne(LigneDeLEcran.Quitter) && Annulee(), "retrouve la confirmation à la réouverture");
+            Presser("Entrée", clavier.enterKey, Confirme, "ne demande pas de valider encore, ou quitte déjà");
             Presser("Entrée", clavier.enterKey, () => quittes == 1, "ne quitte pas");
             VerifierQuitterUneFois();
         }
 
+        // À la souris : un clic sur une autre ligne annule la confirmation, un clic sur « Reprendre » aussi.
         [Test]
         public void QuitterALaSouris()
         {
@@ -320,16 +335,31 @@ namespace Larsen.Tests
             Ouvrir("Échap", clavier.escapeKey);
             var quitter = pause.RectDeLaLigne(LigneDeLEcran.Quitter);
             Cliquer("clic sur « Quitter le jeu »", quitter, Confirme, "ne demande pas de valider encore, ou quitte déjà");
+            Cliquer("clic sur « Tolérance du geste »", pause.RectDeLaLigne(LigneDeLEcran.Tolerance),
+                () => SurLaLigne(LigneDeLEcran.Tolerance) && Annulee(), "qui change de ligne n'annule pas la confirmation");
+            Cliquer("clic sur « Quitter le jeu »", quitter, Confirme, "ne demande pas de valider encore");
+            Cliquer("clic sur « Reprendre »", pause.RectDeLaLigne(LigneDeLEcran.Reprendre), () => !pause.Ouvert && Annulee(),
+                "qui reprend n'annule pas la confirmation");
+            Ouvrir("Échap", clavier.escapeKey);
+            Cliquer("clic sur « Quitter le jeu »", quitter, Confirme, "ne demande pas de valider encore, ou quitte déjà");
             Cliquer("second clic sur « Quitter le jeu »", quitter, () => quittes == 1, "ne quitte pas");
             VerifierQuitterUneFois();
         }
 
+        // À la manette : la croix qui change de ligne annule la confirmation, le bouton de droite qui reprend aussi.
         [Test]
         public void QuitterALaManette()
         {
             materiel = "manette";
             Ouvrir("Start", manette.startButton);
             Presser("croix haut", manette.dpad.up, () => SurLaLigne(LigneDeLEcran.Quitter), "ne monte pas de « Reprendre » à « Quitter le jeu »");
+            Presser("bouton du bas", manette.buttonSouth, Confirme, "ne demande pas de valider encore, ou quitte déjà");
+            Presser("croix bas", manette.dpad.down, () => SurLaLigne(LigneDeLEcran.Reprendre) && Annulee(), "qui change de ligne n'annule pas la confirmation");
+            Presser("croix haut", manette.dpad.up, () => SurLaLigne(LigneDeLEcran.Quitter) && Annulee(), "ramène une confirmation déjà annulée");
+            Presser("bouton du bas", manette.buttonSouth, Confirme, "ne demande pas de valider encore");
+            Presser("bouton de droite", manette.buttonEast, () => !pause.Ouvert && Annulee(), "qui reprend n'annule pas la confirmation");
+            Ouvrir("Start", manette.startButton);
+            Presser("croix haut", manette.dpad.up, () => SurLaLigne(LigneDeLEcran.Quitter) && Annulee(), "retrouve la confirmation à la réouverture");
             Presser("bouton du bas", manette.buttonSouth, Confirme, "ne demande pas de valider encore, ou quitte déjà");
             Presser("bouton du bas", manette.buttonSouth, () => quittes == 1, "ne quitte pas");
             VerifierQuitterUneFois();

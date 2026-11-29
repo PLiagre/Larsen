@@ -35,9 +35,12 @@ namespace Larsen
     //     touches, en bas, se tire des liaisons des entrées. La toile suit la hauteur de l'écran : ses unités valent un
     //     pixel à la hauteur de référence, et le panneau garde la même taille, en unités, à toute taille d'écran.
     // Tous les chiffres et les couleurs viennent des réglages du temps de `horloge`.
-    [DefaultExecutionOrder(-10)]
+    [DefaultExecutionOrder(-1)]
     public sealed class EcranDuTemps : MonoBehaviour
     {
+        // Le milieu d'un rectangle, en part de sa taille : là où le panneau s'ancre et pivote.
+        static readonly Vector2 MILIEU = new Rect(0, 0, 1, 1).center;
+
         // La toile de la pause passe au-dessus de toutes les autres : c'est le plus grand ordre qu'une toile accepte.
         public const int ORDRE_DE_LA_TOILE = short.MaxValue;
 
@@ -388,7 +391,7 @@ namespace Larsen
             panneau = Poser<Image>("Panneau", toile.transform);
             panneau.color = r.couleurDuPanneau;
             var cadre = panneau.rectTransform;
-            cadre.anchorMin = cadre.anchorMax = cadre.pivot = new Vector2(0.5f, 0.5f);
+            cadre.anchorMin = cadre.anchorMax = cadre.pivot = MILIEU;
             cadre.sizeDelta = new Vector2(r.largeurDuPanneau, 0);
             int marge = Mathf.RoundToInt(r.margeDuPanneau);
             Empiler(panneau.gameObject, r.ecartEntreLesLignes, new RectOffset(marge, marge, marge, marge));
@@ -461,7 +464,7 @@ namespace Larsen
             var rect = fleche.rectTransform;
             rect.anchorMin = new Vector2(cote, 0);
             rect.anchorMax = new Vector2(cote, 1);
-            rect.pivot = new Vector2(cote, 0.5f);
+            rect.pivot = new Vector2(cote, MILIEU.y);
             rect.sizeDelta = new Vector2(r.largeurDesFleches, 0);
             rect.anchoredPosition = Vector2.zero;
             return rect;
