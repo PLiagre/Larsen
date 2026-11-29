@@ -89,6 +89,15 @@ def test_la_carte_n_a_que_tempo_et_decalage_et_resume_la_mesure_en_commentaires(
     assert decalage == pytest.approx(0.2, abs=0.002)
 
 
+def test_le_debut_du_son_avant_le_premier_temps_n_est_pas_compte_comme_un_temps(tmp_path):
+    # La basse et la nappe sonnent dès le premier échantillon ; le premier temps tombe 0,41 s plus tard.
+    morceau = fabriquer(duree=30.0, tempo=132.0, decalage=0.41)
+    mesure = mesurer(morceau.signal, morceau.frequence)
+    assert mesure.vus.size == morceau.temps.size
+    assert int(mesure.vus.sum()) == morceau.temps.size and not mesure.ecartes.any()
+    assert mesure.decalage == pytest.approx(0.41, abs=0.002)
+
+
 def test_un_morceau_mono_se_mesure_comme_un_morceau_stereo(tmp_path):
     morceau = fabriquer(duree=30.0, frequence=44_100, tempo=100.0)
     chemin = _decouper(morceau.signal.mean(axis=1), morceau.frequence, tmp_path)

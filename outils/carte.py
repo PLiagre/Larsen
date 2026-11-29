@@ -33,7 +33,7 @@ def texte(mesure: Mesure, nom: str | None = None) -> str:
     vus = int(mesure.vus.sum())
     lignes = [
         f"# la carte des temps{' de ' + titre if titre else ''}",
-        f"# {vus} temps vus sur {mesure.vus.size}, {int(mesure.ecartes.sum())} écartés comme isolés",
+        f"# temps vus : {vus} sur {mesure.vus.size} ; écartés comme isolés : {int(mesure.ecartes.sum())}",
         f"# dérive {mesure.derive_ms:.2f} ms vers {mesure.instant_derive:.1f} s, seuil {mesure.seuil_derive_ms:g} ms",
         f"# {mesure.echantillons} échantillons à {mesure.frequence} par seconde, {mesure.duree:.3f} s",
         f"tempo {nombre(mesure.tempo)}",

@@ -299,6 +299,15 @@ def mesurer(signal: np.ndarray, frequence: int, reglages: Reglages | None = None
         raise MorceauRefuse("les temps trouvés ne vont pas en avançant : aucun tempo ne se lit")
     ecartes = np.zeros(instants.size, dtype=bool)
     ecartes[k_vus[isoles]] = True
+    # Au bord, un temps écarté n'est souvent que le début du son, pris pour une
+    # attaque : la grille commence et finit sur des temps gardés.
+    gardes_k = k_vus[gardes]
+    premier, dernier = int(gardes_k[0]), int(gardes_k[-1]) + 1
+    instants, vus, ecartes = instants[premier:dernier], vus[premier:dernier], ecartes[premier:dernier]
+    origine += premier * pente
+    k = np.arange(instants.size)
+    k_vus, t_vus = k[vus], instants[vus]
+    gardes = ~ecartes[vus]
 
     k_ok, t_ok = k_vus[gardes], t_vus[gardes]
     residus = t_ok - (origine + pente * k_ok)
