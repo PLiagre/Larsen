@@ -9,16 +9,31 @@ namespace Larsen
     // Le panneau des commandes : un petit panneau plein dans le coin bas gauche de l'écran, sur une toile posée par-dessus
     // le jeu, fabriquée par script au démarrage et jamais posée dans la scène.
     //   - Une ligne par action du héros et une pour la pause, dérivées des liaisons réelles (`LegendesDesCommandes`), puis les
-    //     phrases sur l'anneau, sur la zone de l'ennemi et sur le hors-temps.
+    //     phrases sur l'anneau, sur la zone de l'ennemi, sur le hors-temps, sur la vie et, quand le morceau a ses couches,
+    //     sur le combo, dont les chiffres se lisent dans leurs réglages.
     //   - Le fond est opaque, dans des couleurs froides, hors de la famille du danger. Il ne reçoit aucune entrée : ni
     //     EventSystem, ni lanceur de rayons, ni élément qui se laisse viser.
-    //   - Sa toile passe sous celle de la pause, sous celles de la jauge et du compteur.
+    //   - Sa toile passe sous celle de la pause, sous celles de la jauge et du compteur. Tant qu'un écran a pris la main
+    //     (la pause ouverte coupe les entrées du héros), le panneau est caché : la pause ne le coupe pas en plein mot.
     //   - Chaque texte a une hauteur fixe : les rangées de sa ligne (deux quand le temps lui donne quelque chose, une sinon,
-    //     autant que les réglages en réservent pour une phrase) fois la hauteur d'une rangée. Le rectangle du panneau se
+    //     et pour une phrase celles que les réglages lui réservent) fois la hauteur d'une rangée. Le rectangle du panneau se
     //     calcule de ces réglages et du nombre de lignes, jamais de l'écran ni du texte mesuré.
     //   - Il reste hors du disque de danger autour du héros : `BorneDuSol` dit son rayon, `Fautes` liste les points
     //     d'écran qui passeraient dessous.
     // Tailles, marges, couleurs viennent des réglages du héros ; le bonus du temps, des réglages du temps de son morceau.
+    // Une phrase du panneau, et les rangées de texte qu'elle se réserve.
+    public readonly struct PhraseDuPanneau
+    {
+        public readonly string texte;
+        public readonly int rangees;
+
+        public PhraseDuPanneau(string texte, int rangees)
+        {
+            this.texte = texte;
+            this.rangees = rangees;
+        }
+    }
+
     public sealed class PanneauDesCommandes : MonoBehaviour
     {
         public ControleDuHeros heros;
@@ -28,13 +43,22 @@ namespace Larsen
         EntreesDuTemps entreesDuTemps;
         readonly List<Text> textes = new List<Text>();
         readonly List<LigneDeCommande> lignes = new List<LigneDeCommande>();
+        readonly List<PhraseDuPanneau> phrases = new List<PhraseDuPanneau>();
 
-        static readonly string[] PHRASES =
+        // Les phrases du panneau, de haut en bas, chacune avec les rangées que les réglages lui réservent. Celle du combo
+        // n'y est que si le morceau a ses couches : sans elles, le combo n'a pas de règles à dire.
+        public static List<PhraseDuPanneau> PhrasesDuPanneau(ReglagesDuHeros reglages, ReglagesDesCouches couches)
         {
-            LegendesDesCommandes.PHRASE_DE_L_ANNEAU,
-            LegendesDesCommandes.PHRASE_DE_LA_ZONE,
-            LegendesDesCommandes.PHRASE_HORS_DU_TEMPS,
-        };
+            var phrases = new List<PhraseDuPanneau>
+            {
+                new PhraseDuPanneau(LegendesDesCommandes.PHRASE_DE_L_ANNEAU, reglages.rangeesDeLaPhraseDeLAnneau),
+                new PhraseDuPanneau(LegendesDesCommandes.PHRASE_DE_LA_ZONE, reglages.rangeesDeLaPhraseDeLaZone),
+                new PhraseDuPanneau(LegendesDesCommandes.PHRASE_HORS_DU_TEMPS, reglages.rangeesDeLaPhraseHorsDuTemps),
+                new PhraseDuPanneau(LegendesDesCommandes.PHRASE_DE_LA_VIE, reglages.rangeesDeLaPhraseDeLaVie),
+            };
+            if (couches != null) phrases.Add(new PhraseDuPanneau(LegendesDesCommandes.PhraseDuCombo(couches), reglages.rangeesDeLaPhraseDuCombo));
+            return phrases;
+        }
 
         // Le nom d'une touche de lettre dans la disposition du joueur ; nul : celle du clavier courant.
         public Func<string, string> NomDeLaTouche { get; set; }
@@ -42,6 +66,9 @@ namespace Larsen
         public Canvas Toile => toile != null ? toile.GetComponent<Canvas>() : null;
         public Image Fond => fond;
         public IReadOnlyList<LigneDeCommande> Lignes => lignes;
+        public IReadOnlyList<PhraseDuPanneau> Phrases => phrases;
+        // Faux tant qu'un écran a pris la main, et avant la fabrication.
+        public bool Visible => Toile != null && Toile.enabled;
         // Un texte par ligne, dans l'ordre des lignes, puis un par phrase.
         public IReadOnlyList<Text> Textes => textes;
 
@@ -51,7 +78,7 @@ namespace Larsen
             get
             {
                 if (toile == null) return Rect.zero;
-                var rect = Rectangle(heros.reglages, lignes);
+                var rect = Rectangle(heros.reglages, lignes, phrases);
                 float echelle = Toile.scaleFactor > 0 ? Toile.scaleFactor : 1;
                 return new Rect(rect.x * echelle, rect.y * echelle, rect.width * echelle, rect.height * echelle);
             }
@@ -68,6 +95,15 @@ namespace Larsen
 
         void Start() => Fabriquer();
 
+        void Update() => Actualiser();
+
+        // Cache le panneau tant qu'un écran a pris la main, et le remontre ensuite.
+        public void Actualiser()
+        {
+            var canvas = Toile;
+            if (canvas != null && heros != null) canvas.enabled = !heros.EntreesCoupees;
+        }
+
         void OnDestroy()
         {
             Detruire(toile);
@@ -75,6 +111,7 @@ namespace Larsen
             fond = null;
             textes.Clear();
             lignes.Clear();
+            phrases.Clear();
             entreesDuTemps?.Dispose();
             entreesDuTemps = null;
         }
@@ -87,6 +124,7 @@ namespace Larsen
             var reglages = heros.reglages;
             if (entreesDuTemps == null) entreesDuTemps = new EntreesDuTemps();
             lignes.AddRange(LegendesDesCommandes.Lignes(heros.Entrees, entreesDuTemps, heros.horloge.reglages, NomDeLaTouche));
+            phrases.AddRange(PhrasesDuPanneau(reglages, heros.horloge.couches));
 
             toile = new GameObject("Toile des commandes", typeof(Canvas), typeof(CanvasScaler));
             toile.transform.SetParent(transform, false);
@@ -94,7 +132,7 @@ namespace Larsen
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = -1;
 
-            var rect = Rectangle(reglages, lignes);
+            var rect = Rectangle(reglages, lignes, phrases);
             fond = new GameObject("Fond", typeof(Image)).GetComponent<Image>();
             fond.transform.SetParent(toile.transform, false);
             var rectDuFond = fond.rectTransform;
@@ -109,8 +147,9 @@ namespace Larsen
             float largeur = rect.width - reglages.rembourrageDuPanneau - reglages.rembourrageDuPanneau;
             foreach (var ligne in lignes)
                 haut = Ecrire("Ligne " + ligne.action, ligne.Rangees, ligne.NombreDeRangees, gauche, haut, largeur);
-            for (int i = 0; i < PHRASES.Length; i++)
-                haut = Ecrire("Phrase " + i, PHRASES[i], reglages.rangeesDUnePhrase, gauche, haut, largeur);
+            for (int i = 0; i < phrases.Count; i++)
+                haut = Ecrire("Phrase " + i, phrases[i].texte, phrases[i].rangees, gauche, haut, largeur);
+            Actualiser();
         }
 
         // Pose un texte dont le coin haut gauche est en (`gauche`, `haut`), sur `rangees` rangées ; rend le haut du texte
@@ -140,11 +179,12 @@ namespace Larsen
         // Le rectangle du panneau en pixels de référence de la toile, du coin bas gauche : la marge au coin, la largeur du
         // réglage, et une hauteur faite du rembourrage en haut et en bas, des rangées de chaque ligne et de chaque phrase,
         // et de l'espace entre deux lignes.
-        public static Rect Rectangle(ReglagesDuHeros reglages, IReadOnlyList<LigneDeCommande> lignes)
+        public static Rect Rectangle(ReglagesDuHeros reglages, IReadOnlyList<LigneDeCommande> lignes, IReadOnlyList<PhraseDuPanneau> phrases)
         {
-            int rangees = PHRASES.Length * reglages.rangeesDUnePhrase;
+            int rangees = 0;
+            foreach (var phrase in phrases) rangees += phrase.rangees;
             foreach (var ligne in lignes) rangees += ligne.NombreDeRangees;
-            int elements = lignes.Count + PHRASES.Length;
+            int elements = lignes.Count + phrases.Count;
             float hauteur = reglages.rembourrageDuPanneau + reglages.rembourrageDuPanneau
                 + rangees * reglages.hauteurDUneRangeeDuPanneau
                 + (elements - 1) * reglages.espaceEntreLesLignesDuPanneau;

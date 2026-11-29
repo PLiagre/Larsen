@@ -46,11 +46,16 @@ namespace Larsen
     //   - Une action sans verbe, une liaison sans nom en français, une action sans manette ou sans clavier, ou un jeu sans
     //     ligne lèvent une erreur qui le nomme : rien ne s'oublie en silence.
     //   - Ce que le temps donne à une action se dit sur sa ligne ; le bonus de frapper vient des réglages du temps.
+    //   - Les phrases disent ce que l'écran montre : l'anneau, la zone, le hors-temps, la vie, et le combo, dont chaque
+    //     chiffre se lit dans les réglages des couches.
     public static class LegendesDesCommandes
     {
         public const string PHRASE_DE_L_ANNEAU = "L'anneau sous le héros bat sur le temps.";
         public const string PHRASE_DE_LA_ZONE = "La zone qui se remplit sous l'ennemi annonce son coup : il tombe quand elle est pleine.";
         public const string PHRASE_HORS_DU_TEMPS = "Hors du temps, rien n'est perdu : le geste part quand même.";
+        public const string PHRASE_DE_LA_VIE = "Vie : un coup reçu éteint un carré. Au dernier, le héros tombe et l'arène recommence, la vie pleine.";
+        const string PHRASE_DU_COMBO = "Combo : +1 par geste sur le temps, −{0} par coup reçu, −{1} par temps après {2} temps sans geste juste.";
+        const string PHRASE_DES_COUCHES = " À {0} de combo, le morceau gagne une couche.";
 
         const string PREFIXE = "LÉGENDES : ";
         const string MANETTE = "Gamepad";
@@ -83,10 +88,10 @@ namespace Larsen
             { "buttonEast", "B (bouton de droite)" },
             { "buttonWest", "X (bouton de gauche)" },
             { "buttonNorth", "Y (bouton du haut)" },
-            { "leftShoulder", "LB (gâchette haute gauche)" },
-            { "rightShoulder", "RB (gâchette haute droite)" },
-            { "leftTrigger", "LT (gâchette basse gauche)" },
-            { "rightTrigger", "RT (gâchette basse droite)" },
+            { "leftShoulder", "LB (bouton de tranche gauche)" },
+            { "rightShoulder", "RB (bouton de tranche droit)" },
+            { "leftTrigger", "LT (gâchette gauche)" },
+            { "rightTrigger", "RT (gâchette droite)" },
             { "leftStick", "stick gauche" },
             { "rightStick", "stick droit" },
             { "start", "Start" },
@@ -118,6 +123,19 @@ namespace Larsen
 
         // L'ordre où les parties d'un composite se disent.
         static readonly string[] ORDRE_DES_PARTIES = { "up", "left", "down", "right" };
+
+        // Ce que compte le combo, avec les chiffres de ses règles : ce qui le fait monter, ce qui le fait retomber, et les
+        // combos où le morceau gagne une couche (les seuils des couches disponibles, sauf le premier, qui joue toujours).
+        // Sans couche à gagner, la phrase ne parle pas du morceau.
+        public static string PhraseDuCombo(ReglagesDesCouches couches)
+        {
+            if (couches == null) throw new InvalidOperationException(PREFIXE + "sans les réglages des couches, ce que compte le combo n'est pas connu");
+            string phrase = string.Format(PHRASE_DU_COMBO, couches.chuteSurUnCoup, couches.erosionParTemps, couches.tempsAvantLErosion);
+            var seuils = (couches.seuils ?? new int[0]).Take(couches.couchesDisponibles).Skip(1).Select(s => s.ToString(CultureInfo.InvariantCulture)).ToList();
+            if (seuils.Count == 0) return phrase;
+            string liste = seuils.Count == 1 ? seuils[0] : string.Join(", ", seuils.Take(seuils.Count - 1)) + " et " + seuils[seuils.Count - 1];
+            return phrase + string.Format(PHRASE_DES_COUCHES, liste);
+        }
 
         // Le nom que la disposition du clavier du joueur donne à une touche, nommée par sa place (`w`) : nul sans clavier.
         public static string NomDeLaToucheDuJoueur(string touche)

@@ -164,6 +164,54 @@ namespace Larsen.Tests
                 var ecart = ennemi.transform.position - Dans<ControleDuHeros>(scene)[0].transform.position;
                 ecart.y = 0;
                 Assert.That(ecart.magnitude, Is.GreaterThan(2 * livre.porteeDeDeclenchement), "l'ennemi commence collé au héros : il doit venir à lui");
+                Assert.That(ecart.magnitude, Is.GreaterThan(livre.porteeDEveil), "l'ennemi commence sous sa portée d'éveil : le combat partirait pendant que le joueur lit");
+                Assert.That(ennemi.Eveille, Is.False, "l'ennemi de la scène ne part pas en attente");
+            });
+        }
+
+        // Le plus près de l'ennemi d'où le coup du héros atteint le mannequin : la distance des deux, moins la portée du coup
+        // et le rayon du mannequin.
+        static float PlusPresDeLEnnemiEnFrappantLeMannequin(Vector3 mannequin, float rayonDuMannequin, Vector3 ennemi, float porteeDuCoup)
+        {
+            var ecart = mannequin - ennemi;
+            ecart.y = 0;
+            return ecart.magnitude - porteeDuCoup - rayonDuMannequin;
+        }
+
+        // Le joueur essaie ses gestes sur le mannequin sans éveiller l'ennemi : d'où qu'il le frappe, il reste plus loin de
+        // l'ennemi que sa portée d'éveil.
+        [Test]
+        public void LeMannequinSeFrappeSansEveillerLEnnemi()
+        {
+            var ennemiLivre = AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(EnnemiTests.CHEMIN_DU_REGLAGE);
+            var herosLivre = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE);
+            DansLaScene(scene =>
+            {
+                var mannequin = Dans<Mannequin>(scene)[0];
+                var ennemi = Dans<ControleDeLEnnemi>(scene)[0];
+                Physics.SyncTransforms();
+                Assert.That(mannequin.Rayon, Is.GreaterThan(0), "le mannequin n'a pas de rayon : la borne ne prouve rien");
+                float plusPres = PlusPresDeLEnnemiEnFrappantLeMannequin(mannequin.transform.position, mannequin.Rayon, ennemi.transform.position, herosLivre.porteeDuCoup);
+                Assert.That(plusPres, Is.GreaterThan(ennemiLivre.porteeDEveil),
+                    "frapper le mannequin peut éveiller l'ennemi : on peut s'en approcher à " + plusPres + " m, sous sa portée d'éveil de " + ennemiLivre.porteeDEveil + " m");
+
+                // Un mannequin rapproché de l'ennemi est vu fautif : la borne se tire de la scène.
+                var rapproche = Vector3.Lerp(mannequin.transform.position, ennemi.transform.position, 0.5f);
+                Assert.That(PlusPresDeLEnnemiEnFrappantLeMannequin(rapproche, mannequin.Rayon, ennemi.transform.position, herosLivre.porteeDuCoup),
+                    Is.LessThan(ennemiLivre.porteeDEveil), "un mannequin à mi-chemin de l'ennemi n'est pas vu fautif");
+            });
+        }
+
+        [Test]
+        public void LeBandeauDitLAttenteDeLEnnemiDeLaSceneEtLaChuteDeSonHeros()
+        {
+            DansLaScene(scene =>
+            {
+                var bandeaux = Dans<BandeauDeLArene>(scene);
+                Assert.That(bandeaux, Has.Length.EqualTo(1), "l'arène doit porter un seul bandeau");
+                Assert.That(bandeaux[0].heros, Is.SameAs(Dans<ControleDuHeros>(scene)[0]), "le bandeau ne suit pas le héros de la scène");
+                Assert.That(bandeaux[0].ennemi, Is.SameAs(Dans<ControleDeLEnnemi>(scene)[0]), "le bandeau ne dit pas l'attente de l'ennemi de la scène");
+                Assert.That(bandeaux[0].transform.childCount, Is.EqualTo(0), "le bandeau porte des enfants dans la scène : sa toile se fabrique au démarrage");
             });
         }
 
@@ -257,7 +305,7 @@ namespace Larsen.Tests
         {
             DansLaScene(scene =>
             {
-                Assert.That(Dans<Canvas>(scene), Is.Empty, "une toile est posée dans la scène : la jauge, le compteur, l'écran du temps et le panneau fabriquent la leur au démarrage");
+                Assert.That(Dans<Canvas>(scene), Is.Empty, "une toile est posée dans la scène : la jauge, le compteur, l'écran du temps, le panneau et le bandeau fabriquent la leur au démarrage");
             });
         }
 

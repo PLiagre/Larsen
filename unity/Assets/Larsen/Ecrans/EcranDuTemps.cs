@@ -10,30 +10,39 @@ namespace Larsen
     // Les quatre lignes de la pause, de haut en bas.
     public enum LigneDeLEcran { Reprendre, Tolerance, RetardDuSon, Quitter }
 
-    // La pause : reprendre, régler la tolérance du geste, mesurer le retard du son, quitter le jeu. Sur une toile posée
-    // par-dessus toutes les autres et fabriquée par script, à la première demande.
+    // La pause : reprendre, régler la tolérance du geste, régler ou mesurer le retard du son, quitter le jeu. Sur une
+    // toile posée par-dessus toutes les autres et fabriquée par script, à la première demande.
     //   - Elle s'ouvre et se ferme par ses entrées (`EntreesDuTemps`). Ouverte, elle coupe les entrées du héros, qui
     //     s'arrête, et suspend le combat autour de lui (`SuspendreLeCombat`) : aucun ennemi ne marche ni ne frappe. Elle
     //     ne touche ni à la musique, ni à `Time.timeScale`, ni à l'anneau : le morceau continue et l'anneau bat. Elle
     //     s'ouvre sur « Reprendre ». Elle passe avant le héros à chaque image : la pression qui la ferme est lue alors
     //     que les entrées du héros sont encore coupées, et ne le fait ni dasher ni frapper.
-    //   - Monter et descendre font le tour des quatre lignes. Changer de ligne abandonne le calibrage en cours et la
-    //     confirmation de quitter.
-    //   - La tolérance (la demi-fenêtre du jugement) change d'un cran par gauche ou droite sur sa ligne, par la molette
-    //     ou par un clic sur ◄ ►, qui choisissent aussi sa ligne ; toujours dans les bornes des réglages, et chaque
-    //     changement s'enregistre.
-    //   - Valider sur « Reprendre » ferme la pause. Sur « Retard du son », la première validation lance le calibrage,
-    //     sans tape ; chaque suivante est une tape, lue sur l'horloge audio du morceau à l'image de la pression. À la
-    //     dernière tape demandée, le décalage mesuré par le cœur remplace celui du joueur et s'enregistre, sauf si les
-    //     tapes sont trop dispersées : le calibrage est refusé, et la ligne dit de recommencer. Sans morceau qui joue,
-    //     ou avant son premier échantillon, rien ne se lance. Sur « Quitter le jeu », la première validation demande de
-    //     valider encore, la seconde appelle `Quitter`.
-    //   - Un calibrage ou une confirmation interrompus (pause fermée ou rouverte, ligne changée) ne changent rien.
-    //   - Un clic choisit la ligne sous le pointeur et la valide : sur « Retard du son », chaque clic est donc une tape.
-    //     La position se teste sur les rectangles de la toile, sans EventSystem.
-    //   - Le texte est posé sur un panneau opaque, centré, sur un voile qui couvre le reste de l'écran. La ligne des
-    //     touches, en bas, se tire des liaisons des entrées. La toile suit la hauteur de l'écran : ses unités valent un
-    //     pixel à la hauteur de référence, et le panneau garde la même taille, en unités, à toute taille d'écran.
+    //   - Monter et descendre font le tour des quatre lignes. Changer de ligne abandonne la mesure en cours, son
+    //     résultat affiché et la confirmation de quitter.
+    //   - La tolérance (la demi-fenêtre du jugement) et le retard du son (le décalage du matériel) changent d'un cran
+    //     par gauche ou droite sur leur ligne, et par un clic sur leurs ◄ ►, qui choisit aussi leur ligne. La molette
+    //     change le retard quand sa ligne est choisie, la tolérance sinon, dont elle choisit la ligne. Toujours dans les
+    //     bornes des réglages, et chaque changement s'enregistre. Une flèche arrivée au bout de sa plage s'éteint, et la
+    //     phrase de chaque réglage dit sa plage et sa valeur de départ.
+    //   - Valider sur « Reprendre » ferme la pause. Sur « Retard du son », la première validation lance la mesure, sans
+    //     appui ; chaque suivante est un appui, lu sur l'horloge audio du morceau à l'image de la pression. Au dernier
+    //     appui demandé, le décalage mesuré par le cœur remplace celui du joueur et s'enregistre, et la phrase le dit ;
+    //     sauf si les appuis sont trop dispersés : la mesure est refusée, la phrase dit de combien ils s'écartent et
+    //     combien il faut au plus, et qu'on peut recommencer ou régler à la main. Régler le retard à la main abandonne la
+    //     mesure en cours. Sans morceau qui joue, ou avant son premier échantillon, rien ne se lance. Sur « Quitter le
+    //     jeu », la première validation demande de valider encore, la seconde appelle `Quitter`.
+    //   - Une mesure ou une confirmation interrompues (pause fermée ou rouverte, ligne changée) ne changent rien.
+    //   - Le témoin du temps, un disque sur la ligne du retard, montre le temps à l'image : il bat comme l'anneau, sur
+    //     l'horloge audio, retardé du décalage du joueur. Quand le décalage est juste, il bat avec le son entendu : c'est
+    //     ce que le réglage à la main cherche, et ce que la mesure vérifie.
+    //   - Un clic choisit la ligne sous le pointeur et la valide : sur « Retard du son », chaque clic est donc un appui.
+    //     La ligne que le pointeur survole s'éclaire. La position se teste sur les rectangles de la toile, sans
+    //     EventSystem.
+    //   - Le texte est posé sur un panneau opaque, centré, sur un voile qui couvre le reste de l'écran. Chaque phrase se
+    //     réserve ses rangées : la hauteur du panneau ne dépend pas de ce qu'elle dit, et rien ne saute quand la mesure
+    //     commence. La ligne des touches, en bas, et les touches de la mesure se tirent des liaisons des entrées. La toile
+    //     suit la hauteur de l'écran : ses unités valent un pixel à la hauteur de référence, et le panneau garde la même
+    //     taille, en unités, à toute taille d'écran.
     // Tous les chiffres et les couleurs viennent des réglages du temps de `horloge`.
     [DefaultExecutionOrder(-1)]
     public sealed class EcranDuTemps : MonoBehaviour
@@ -49,14 +58,23 @@ namespace Larsen
         const string MARQUE = "» ";
         const string GAUCHE = "◄";
         const string DROITE = "►";
+        const string FORMAT_DU_RETARD = "{0:+0;-0;0} ms";
         static readonly string[] NOMS = { "Reprendre", "Tolérance du geste", "Retard du son", "Quitter le jeu" };
         const string PHRASE_DE_LA_TOLERANCE =
             "Plus elle est large, plus le geste juste est facile à trouver ; plus elle est étroite, plus il demande de précision.";
+        const string PLAGE_DE_LA_TOLERANCE = "De {0:0} à {1:0} ms ; {2:0} ms au départ.";
         const string PHRASE_DU_RETARD =
-            "À mesurer quand le geste juste semble tomber à côté du temps entendu, ou après avoir changé de casque, " +
-            "d'enceintes ou d'écran : valider, puis taper {0} fois sur le temps entendu.";
-        const string PHRASE_DES_TAPES = "Taper sur chaque temps entendu : {0} / {1}";
-        const string PHRASE_DU_REFUS = "Tapes trop dispersées : valider pour recommencer.";
+            "À régler quand le geste juste semble tomber à côté du temps entendu, ou après avoir changé de casque, " +
+            "d'enceintes ou d'écran. Valider pour le mesurer en {0} appuis sur le temps entendu, ou le régler à la main " +
+            "avec " + GAUCHE + " " + DROITE + " jusqu'à ce que le témoin batte avec le son.";
+        const string PLAGE_DU_RETARD = "De " + FORMAT_DU_RETARD + " à {1:+0;-0;0} ms ; {2:+0;-0;0} ms au départ.";
+        const string PHRASE_DES_APPUIS = "Appuyer à chaque temps entendu, avec {0} : {1} / {2}";
+        const string PHRASE_DU_REFUS =
+            "Appuis trop dispersés : {0:0} ms d'écart entre eux, {1:0} ms au plus. Valider pour recommencer, ou régler à " +
+            "la main avec " + GAUCHE + " " + DROITE + ".";
+        const string PHRASE_DE_LA_REUSSITE =
+            "Retard mesuré : " + FORMAT_DU_RETARD + ". Le témoin bat maintenant avec le son entendu ; sinon, retoucher " +
+            "avec " + GAUCHE + " " + DROITE + ".";
 
         public HorlogeDuMorceau horloge;
         public ControleDuHeros heros;
@@ -73,30 +91,48 @@ namespace Larsen
         Text titre;
         Text aide;
         readonly RectTransform[] lignes = new RectTransform[NOMS.Length];
+        readonly Image[] fonds = new Image[NOMS.Length];
         readonly Text[] noms = new Text[NOMS.Length];
         readonly Text[] phrases = new Text[NOMS.Length];
-        RectTransform flecheGauche;
-        RectTransform flecheDroite;
+        readonly Text[] flechesGauches = new Text[NOMS.Length];
+        readonly Text[] flechesDroites = new Text[NOMS.Length];
+        Image temoin;
+        Sprite disque;
         string texte;
 
         public bool Ouvert { get; private set; }
         public LigneDeLEcran Ligne { get; private set; }
         public bool CalibrageEnCours { get; private set; }
-        // Le dernier calibrage fini a été refusé, ses tapes trop dispersées ; il se recommence par une validation.
+        // La dernière mesure finie a été refusée, ses appuis trop dispersés ; elle se recommence par une validation.
         public bool CalibrageRefuse { get; private set; }
+        // La dernière mesure finie a réglé le décalage : la phrase le dit jusqu'à ce que la ligne change.
+        public bool CalibrageReussi { get; private set; }
+        // La dispersion des appuis de la dernière mesure finie, en millisecondes ; -1 tant qu'aucune n'a fini.
+        public float DispersionMesuree { get; private set; } = -1;
         // « Quitter le jeu » a été validé une fois : la prochaine validation sur cette ligne quitte.
         public bool ConfirmationDeQuitter { get; private set; }
         public int TapesFaites => tapes.Count;
+        // La ligne que le pointeur survole ; nulle quand il n'en survole aucune.
+        public LigneDeLEcran? LigneSurvolee { get; private set; }
+        // Le battement que le témoin montre : 1 pile sur le temps entendu, 0 entre deux temps.
+        public float BattementDuTemoin { get; private set; }
 
         public Canvas Toile => toile != null ? toile.GetComponent<Canvas>() : null;
         public Image Voile => voile;
         public Image Panneau => panneau;
         public Text Titre => titre;
         public Text Aide => aide;
-        public RectTransform FlecheGauche => flecheGauche;
-        public RectTransform FlecheDroite => flecheDroite;
+        public Image Temoin => temoin;
+        // Les flèches de la tolérance.
+        public RectTransform FlecheGauche => Fleche(flechesGauches, LigneDeLEcran.Tolerance);
+        public RectTransform FlecheDroite => Fleche(flechesDroites, LigneDeLEcran.Tolerance);
+        // La flèche ◄ ou ► d'une ligne de réglage ; nulle pour une ligne qui n'en a pas, et avant la construction.
+        public Text FlecheGaucheDeLaLigne(LigneDeLEcran ligne) => flechesGauches[(int)ligne];
+        public Text FlecheDroiteDeLaLigne(LigneDeLEcran ligne) => flechesDroites[(int)ligne];
         // Le rectangle de la ligne, celui où un clic la choisit et la valide ; nul avant la construction.
         public RectTransform RectDeLaLigne(LigneDeLEcran ligne) => lignes[(int)ligne];
+        // Le fond de la ligne, éclairé quand le pointeur la survole.
+        public Image FondDeLaLigne(LigneDeLEcran ligne) => fonds[(int)ligne];
         public Text NomDeLaLigne(LigneDeLEcran ligne) => noms[(int)ligne];
         // La phrase sous la ligne ; nulle pour une ligne qui n'en a pas.
         public Text PhraseDeLaLigne(LigneDeLEcran ligne) => phrases[(int)ligne];
@@ -115,6 +151,14 @@ namespace Larsen
 
         float SeuilDuStick => horloge != null && horloge.reglages != null ? horloge.reglages.seuilDuStick : 0;
 
+        static RectTransform Fleche(Text[] fleches, LigneDeLEcran ligne)
+        {
+            var fleche = fleches[(int)ligne];
+            return fleche != null ? fleche.rectTransform : null;
+        }
+
+        static bool EstUnReglage(LigneDeLEcran ligne) => ligne == LigneDeLEcran.Tolerance || ligne == LigneDeLEcran.RetardDuSon;
+
         void OnEnable() => Entrees.Activer();
 
         void OnDisable()
@@ -128,11 +172,18 @@ namespace Larsen
             Fermer();
             entrees?.Dispose();
             entrees = null;
+            if (disque != null) Detruire(disque.texture);
+            Detruire(disque);
+            disque = null;
             Detruire(toile);
             toile = null;
         }
 
-        void Update() => Traiter(Entrees.Lire(SeuilDuStick));
+        void Update()
+        {
+            Traiter(Entrees.Lire(SeuilDuStick));
+            ActualiserLeTemoin();
+        }
 
         // Ce que le joueur a fait à cette image. Ouvrir bascule la pause et ne fait rien d'autre à cette image ; pause
         // fermée, le reste est ignoré.
@@ -149,11 +200,12 @@ namespace Larsen
                 Fermer();
                 return;
             }
+            if (image.pointeurPresent) Survoler(image.survol);
             if (image.monter) Monter();
             if (image.descendre) Descendre();
             if (image.gauche) Gauche();
             if (image.droite) Droite();
-            if (image.molette != 0) ChangerLaTolerance(image.molette);
+            if (image.molette != 0) Tourner(image.molette);
             if (image.valider) Valider();
             if (image.clic) Cliquer(image.pointeur);
         }
@@ -162,8 +214,9 @@ namespace Larsen
         {
             Construire();
             Annuler();
-            CalibrageRefuse = false;
+            OublierLaMesure();
             Ligne = LigneDeLEcran.Reprendre;
+            LigneSurvolee = null;
             Ouvert = true;
             if (heros != null)
             {
@@ -179,6 +232,7 @@ namespace Larsen
             if (!Ouvert) return;
             Ouvert = false;
             Annuler();
+            LigneSurvolee = null;
             if (heros != null)
             {
                 heros.CouperLesEntrees(false);
@@ -199,37 +253,46 @@ namespace Larsen
 
         public void Descendre() => Choisir((LigneDeLEcran)(((int)Ligne + 1) % NOMS.Length));
 
-        // Choisit `ligne`. Une autre ligne que celle choisie abandonne le calibrage en cours et la confirmation.
+        // Choisit `ligne`. Une autre ligne que celle choisie abandonne la mesure en cours, son résultat et la
+        // confirmation.
         public void Choisir(LigneDeLEcran ligne)
         {
             if (ligne == Ligne) return;
             Annuler();
+            OublierLaMesure();
             Ligne = ligne;
             Actualiser();
         }
 
-        public void Gauche()
-        {
-            if (Ligne == LigneDeLEcran.Tolerance) ElargirLaFenetre(-1);
-        }
+        public void Gauche() => Changer(Ligne, -1);
 
-        public void Droite()
-        {
-            if (Ligne == LigneDeLEcran.Tolerance) ElargirLaFenetre(1);
-        }
+        public void Droite() => Changer(Ligne, 1);
 
-        // La molette et les flèches ◄ ► : elles choisissent la tolérance, puis la changent de `crans` crans.
-        public void ChangerLaTolerance(int crans)
-        {
-            Choisir(LigneDeLEcran.Tolerance);
-            ElargirLaFenetre(crans);
-        }
+        // La molette : elle change le retard du son quand sa ligne est choisie ; sinon la tolérance, dont elle choisit la
+        // ligne.
+        public void Tourner(int crans) => Changer(Ligne == LigneDeLEcran.RetardDuSon ? LigneDeLEcran.RetardDuSon : LigneDeLEcran.Tolerance, crans);
 
-        void ElargirLaFenetre(int crans)
+        // La tolérance change de `crans` crans, et sa ligne est choisie.
+        public void ChangerLaTolerance(int crans) => Changer(LigneDeLEcran.Tolerance, crans);
+
+        // Le retard du son change de `crans` crans à la main, et sa ligne est choisie : la mesure en cours est abandonnée.
+        public void ChangerLeRetard(int crans) => Changer(LigneDeLEcran.RetardDuSon, crans);
+
+        // Change le réglage de `ligne` de `crans` crans et choisit sa ligne ; une ligne qui n'est pas un réglage ne change
+        // rien.
+        void Changer(LigneDeLEcran ligne, int crans)
         {
+            if (!EstUnReglage(ligne)) return;
+            Choisir(ligne);
             var preferences = Preferences();
             if (preferences == null || crans == 0) return;
-            preferences.ElargirLaFenetre(crans);
+            if (ligne == LigneDeLEcran.Tolerance) preferences.ElargirLaFenetre(crans);
+            else
+            {
+                Annuler();
+                OublierLaMesure();
+                preferences.DecalerLeDecalage(crans);
+            }
             Enregistrer(preferences);
             Actualiser();
         }
@@ -259,29 +322,46 @@ namespace Larsen
             }
         }
 
-        // Un clic à `point`, en pixels d'écran : sur ◄ ou ►, la tolérance change d'un cran ; sur une ligne, elle est
-        // choisie et validée. Ailleurs, rien.
+        // Un clic à `point`, en pixels d'écran : sur ◄ ou ►, le réglage de leur ligne change d'un cran ; sur une ligne,
+        // elle est choisie et validée. Ailleurs, rien.
         public void Cliquer(Vector2 point)
         {
             if (!Ouvert || toile == null) return;
             var camera = CameraDeLaToile();
-            if (Contient(flecheGauche, point, camera))
-            {
-                ChangerLaTolerance(-1);
-                return;
-            }
-            if (Contient(flecheDroite, point, camera))
-            {
-                ChangerLaTolerance(1);
-                return;
-            }
             for (int i = 0; i < lignes.Length; i++)
             {
-                if (!Contient(lignes[i], point, camera)) continue;
-                Choisir((LigneDeLEcran)i);
-                Valider();
-                return;
+                if (flechesGauches[i] != null && Contient(flechesGauches[i].rectTransform, point, camera))
+                {
+                    Changer((LigneDeLEcran)i, -1);
+                    return;
+                }
+                if (flechesDroites[i] != null && Contient(flechesDroites[i].rectTransform, point, camera))
+                {
+                    Changer((LigneDeLEcran)i, 1);
+                    return;
+                }
             }
+            var ligne = LigneSous(point, camera);
+            if (ligne == null) return;
+            Choisir(ligne.Value);
+            Valider();
+        }
+
+        // Le pointeur est à `point`, en pixels d'écran : la ligne qu'il survole s'éclaire, sans être choisie.
+        public void Survoler(Vector2 point)
+        {
+            if (!Ouvert || toile == null) return;
+            var survolee = LigneSous(point, CameraDeLaToile());
+            if (survolee == LigneSurvolee) return;
+            LigneSurvolee = survolee;
+            Actualiser();
+        }
+
+        LigneDeLEcran? LigneSous(Vector2 point, Camera camera)
+        {
+            for (int i = 0; i < lignes.Length; i++)
+                if (Contient(lignes[i], point, camera)) return (LigneDeLEcran)i;
+            return null;
         }
 
         static bool Contient(RectTransform rect, Vector2 point, Camera camera) =>
@@ -294,7 +374,7 @@ namespace Larsen
             return canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
         }
 
-        // Sur le retard du son : la première validation lance, les suivantes tapent, la dernière demandée mesure.
+        // Sur le retard du son : la première validation lance, les suivantes sont des appuis, le dernier demandé mesure.
         void Calibrer()
         {
             var preferences = Preferences();
@@ -302,14 +382,14 @@ namespace Larsen
             int demandees = horloge.reglages.tapesDuCalibrage;
             if (demandees <= 0)
             {
-                Debug.LogError("PAUSE : le calibrage demande au moins une tape dans les réglages de " + horloge.name);
+                Debug.LogError("PAUSE : la mesure du retard demande au moins un appui dans les réglages de " + horloge.name);
                 return;
             }
 
             if (!CalibrageEnCours)
             {
+                OublierLaMesure();
                 CalibrageEnCours = true;
-                CalibrageRefuse = false;
                 tapes.Clear();
                 Actualiser();
                 return;
@@ -318,10 +398,12 @@ namespace Larsen
             tapes.Add(horloge.EchantillonsJoues);
             if (tapes.Count >= demandees)
             {
-                // Des tapes trop dispersées (au hasard, ou un retard proche d'un demi-temps) ne mesurent rien : le
-                // décalage reste tel quel, et la ligne demande de recommencer.
-                CalibrageRefuse = Calibrage.Dispersion(horloge.Horloge, tapes) > horloge.reglages.dispersionMaxDuCalibrage;
-                if (!CalibrageRefuse)
+                // Des appuis trop dispersés (au hasard, ou un retard proche d'un demi-temps) ne mesurent rien : le
+                // décalage reste tel quel, et la ligne dit de recommencer ou de régler à la main.
+                DispersionMesuree = (float)Calibrage.Dispersion(horloge.Horloge, tapes);
+                CalibrageRefuse = DispersionMesuree > horloge.reglages.dispersionMaxDuCalibrage;
+                CalibrageReussi = !CalibrageRefuse;
+                if (CalibrageReussi)
                 {
                     preferences.ReglerLeDecalage((float)Calibrage.Mesurer(horloge.Horloge, tapes, demandees));
                     Enregistrer(preferences);
@@ -331,12 +413,19 @@ namespace Larsen
             Actualiser();
         }
 
-        // Abandonne le calibrage en cours et la confirmation de quitter, sans rien changer aux préférences.
+        // Abandonne la mesure en cours et la confirmation de quitter, sans rien changer aux préférences.
         void Annuler()
         {
             CalibrageEnCours = false;
             tapes.Clear();
             ConfirmationDeQuitter = false;
+        }
+
+        // Oublie le résultat de la dernière mesure : la phrase du retard redit ce que la ligne règle.
+        void OublierLaMesure()
+        {
+            CalibrageRefuse = false;
+            CalibrageReussi = false;
         }
 
         PreferencesDuTemps Preferences() => horloge != null ? horloge.Preferences : null;
@@ -358,8 +447,8 @@ namespace Larsen
 
         // Fabrique la toile une seule fois, éteinte tant que la pause est fermée. Aucun EventSystem : la pause lit ses
         // propres entrées. Le voile couvre l'écran ; le panneau, centré, prend la largeur des réglages et la hauteur de
-        // son texte : le titre, les quatre lignes (un nom, et une phrase pour les lignes de réglage), la ligne des
-        // touches.
+        // ce qu'il empile : le titre, les quatre lignes (un nom, et pour une ligne de réglage ses flèches et sa phrase,
+        // aux rangées réservées ; le témoin du temps sur celle du retard), la ligne des touches.
         public void Construire()
         {
             if (toile != null) return;
@@ -403,17 +492,21 @@ namespace Larsen
             for (int i = 0; i < NOMS.Length; i++)
             {
                 var ligne = (LigneDeLEcran)i;
-                var bloc = new GameObject("Ligne " + NOMS[i], typeof(RectTransform));
-                bloc.transform.SetParent(panneau.transform, false);
-                Empiler(bloc, 0, new RectOffset());
-                lignes[i] = (RectTransform)bloc.transform;
-                noms[i] = Ecrire("Nom", bloc.transform, r.tailleDuTexteDeLEcran, r.couleurDuTexte);
-                if (ligne == LigneDeLEcran.Tolerance || ligne == LigneDeLEcran.RetardDuSon)
-                    phrases[i] = Ecrire("Phrase", bloc.transform, r.tailleDesPhrases, r.couleurDesPhrases);
+                fonds[i] = Poser<Image>("Ligne " + NOMS[i], panneau.transform);
+                fonds[i].raycastTarget = false;
+                fonds[i].color = Color.clear;
+                Empiler(fonds[i].gameObject, 0, new RectOffset());
+                lignes[i] = fonds[i].rectTransform;
+                noms[i] = Ecrire("Nom", lignes[i], r.tailleDuTexteDeLEcran, r.couleurDuTexte);
+                if (!EstUnReglage(ligne)) continue;
+                flechesGauches[i] = Fleche("Flèche gauche", noms[i].rectTransform, GAUCHE, 0, r);
+                flechesDroites[i] = Fleche("Flèche droite", noms[i].rectTransform, DROITE, 1, r);
+                if (ligne == LigneDeLEcran.RetardDuSon) temoin = PoserLeTemoin(lignes[i], r);
+                phrases[i] = Ecrire("Phrase", lignes[i], r.tailleDesPhrases, r.couleurDesPhrases);
+                phrases[i].alignment = TextAnchor.UpperCenter;
+                int rangees = ligne == LigneDeLEcran.Tolerance ? r.rangeesDeLaPhraseDeLaTolerance : r.rangeesDeLaPhraseDuRetard;
+                Reserver(phrases[i].gameObject, rangees * r.hauteurDUneRangeeDePhrase);
             }
-            var tolerance = noms[(int)LigneDeLEcran.Tolerance].rectTransform;
-            flecheGauche = Fleche("Flèche gauche", tolerance, GAUCHE, 0, r);
-            flecheDroite = Fleche("Flèche droite", tolerance, DROITE, 1, r);
             aide = Ecrire("Touches", panneau.transform, r.tailleDeLAide, r.couleurDesPhrases);
 
             toile.SetActive(Ouvert);
@@ -440,6 +533,14 @@ namespace Larsen
             pile.childForceExpandHeight = false;
         }
 
+        // L'objet garde `hauteur` unités dans sa pile, quoi qu'il contienne.
+        static void Reserver(GameObject objet, float hauteur)
+        {
+            var place = objet.AddComponent<LayoutElement>();
+            place.minHeight = hauteur;
+            place.preferredHeight = hauteur;
+        }
+
         // Un texte centré, qui revient à la ligne dans sa largeur et déborde en hauteur plutôt que de se couper : un
         // texte trop long se voit.
         static Text Ecrire(string nom, Transform parent, int taille, Color couleur)
@@ -456,8 +557,9 @@ namespace Larsen
             return texte;
         }
 
-        // Une flèche ◄ ou ►, posée au bord gauche (`cote` 0) ou droit (1) du nom de la tolérance, sur toute sa hauteur.
-        static RectTransform Fleche(string nom, RectTransform ligne, string signe, float cote, ReglagesDuTemps r)
+        // Une flèche ◄ ou ►, posée au bord gauche (`cote` 0) ou droit (1) du nom d'une ligne de réglage, sur toute sa
+        // hauteur.
+        static Text Fleche(string nom, RectTransform ligne, string signe, float cote, ReglagesDuTemps r)
         {
             var fleche = Ecrire(nom, ligne, r.tailleDuTexteDeLEcran, r.couleurDuChoix);
             fleche.text = signe;
@@ -467,7 +569,63 @@ namespace Larsen
             rect.pivot = new Vector2(cote, MILIEU.y);
             rect.sizeDelta = new Vector2(r.largeurDesFleches, 0);
             rect.anchoredPosition = Vector2.zero;
-            return rect;
+            return fleche;
+        }
+
+        // Le témoin du temps : un disque centré dans une rangée de la ligne, haute de sa taille quand il bat le plus fort.
+        Image PoserLeTemoin(RectTransform ligne, ReglagesDuTemps r)
+        {
+            var rangee = new GameObject("Rangée du témoin", typeof(RectTransform));
+            rangee.transform.SetParent(ligne, false);
+            Reserver(rangee, r.tailleDuTemoin * (1 + r.amplitudeDuBattement));
+
+            if (disque == null) disque = Disque(Mathf.Max(1, Mathf.CeilToInt(r.tailleDuTemoin + r.tailleDuTemoin)));
+            var image = Poser<Image>("Témoin du temps", rangee.transform);
+            image.sprite = disque;
+            image.raycastTarget = false;
+            image.color = r.couleurDuTemoinEteint;
+            var rect = image.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = MILIEU;
+            rect.sizeDelta = new Vector2(r.tailleDuTemoin, r.tailleDuTemoin);
+            rect.anchoredPosition = Vector2.zero;
+            return image;
+        }
+
+        // Un disque blanc plein de `cote` pixels de côté, au bord adouci sur un pixel.
+        static Sprite Disque(int cote)
+        {
+            var texture = new Texture2D(cote, cote, TextureFormat.RGBA32, false) { name = "Disque du témoin", wrapMode = TextureWrapMode.Clamp };
+            var centre = new Vector2(cote, cote) * MILIEU.x;
+            var pixels = new Color[cote * cote];
+            for (int y = 0; y < cote; y++)
+                for (int x = 0; x < cote; x++)
+                    pixels[y * cote + x] = new Color(1, 1, 1, Mathf.Clamp01(centre.x - Vector2.Distance(new Vector2(x, y) + MILIEU, centre)));
+            texture.SetPixels(pixels);
+            texture.Apply();
+            var sprite = Sprite.Create(texture, new Rect(0, 0, cote, cote), MILIEU);
+            sprite.name = texture.name;
+            return sprite;
+        }
+
+        // Le témoin bat sur le temps entendu : le battement de l'anneau, lu sur l'horloge audio à l'échantillon joué moins
+        // le décalage du joueur. Il grossit et s'éclaire sur le temps, puis revient au repos. Sans morceau qui joue, il
+        // reste au repos.
+        public void ActualiserLeTemoin()
+        {
+            if (!Ouvert || temoin == null || horloge == null || horloge.reglages == null) return;
+            var r = horloge.reglages;
+            float battement = 0;
+            var preferences = Preferences();
+            if (horloge.Commence && preferences != null)
+            {
+                var h = horloge.Horloge;
+                long retard = (long)Math.Round(TimeSpan.FromMilliseconds(preferences.DecalageMs).TotalSeconds * h.Frequence);
+                battement = AnneauDuTemps.Battement(h, horloge.EchantillonsJoues - retard, r.dureeDuBattement);
+            }
+            BattementDuTemoin = battement;
+            float taille = 1 + r.amplitudeDuBattement * battement;
+            temoin.rectTransform.localScale = new Vector3(taille, taille, 1);
+            temoin.color = Color.Lerp(r.couleurDuTemoinEteint, r.couleurDuChoix, battement);
         }
 
         // Recalcule les textes de la pause, les pose dans la toile et la remet en page : un clic de la même image
@@ -488,7 +646,7 @@ namespace Larsen
                 var ligne = (LigneDeLEcran)i;
                 bool choisie = Ligne == ligne;
                 string nom = (choisie ? MARQUE : "") + Nom(ligne, preferences, r);
-                string phrase = Phrase(ligne, r);
+                string phrase = Phrase(ligne, preferences, r);
                 morceaux.Add(nom);
                 if (phrase != null) morceaux.Add(phrase);
                 if (noms[i] != null)
@@ -498,6 +656,9 @@ namespace Larsen
                     noms[i].fontStyle = choisie ? FontStyle.Bold : FontStyle.Normal;
                 }
                 if (phrases[i] != null) phrases[i].text = phrase ?? "";
+                if (fonds[i] != null) fonds[i].color = Ouvert && LigneSurvolee == ligne ? r.couleurDuSurvol : Color.clear;
+                if (flechesGauches[i] != null) flechesGauches[i].color = AuBout(ligne, -1, preferences, r) ? r.couleurDeLaFlecheEteinte : r.couleurDuChoix;
+                if (flechesDroites[i] != null) flechesDroites[i].color = AuBout(ligne, 1, preferences, r) ? r.couleurDeLaFlecheEteinte : r.couleurDuChoix;
             }
             string touches = LigneDesTouches();
             morceaux.Add(touches);
@@ -506,6 +667,18 @@ namespace Larsen
 
             if (panneau != null && panneau.gameObject.activeInHierarchy)
                 LayoutRebuilder.ForceRebuildLayoutImmediate(panneau.rectTransform);
+            ActualiserLeTemoin();
+        }
+
+        // Vrai si le réglage de `ligne` est au bout de sa plage du côté de `sens` (-1 vers le bas, 1 vers le haut) : un
+        // cran de plus ne le changerait pas.
+        public static bool AuBout(LigneDeLEcran ligne, int sens, PreferencesDuTemps preferences, ReglagesDuTemps r)
+        {
+            if (ligne == LigneDeLEcran.Tolerance)
+                return sens < 0 ? preferences.DemiFenetreMs <= r.demiFenetreMin : preferences.DemiFenetreMs >= r.demiFenetreMax;
+            if (ligne == LigneDeLEcran.RetardDuSon)
+                return sens < 0 ? preferences.DecalageMs <= -r.decalageMax : preferences.DecalageMs >= r.decalageMax;
+            return true;
         }
 
         // Le nom de la ligne, et ses millisecondes en petit derrière lui.
@@ -516,7 +689,7 @@ namespace Larsen
                 case LigneDeLEcran.Tolerance:
                     return NOMS[(int)ligne] + Petit(string.Format("±{0:0} ms", preferences.DemiFenetreMs), r);
                 case LigneDeLEcran.RetardDuSon:
-                    return NOMS[(int)ligne] + Petit(string.Format("{0:+0;-0;0} ms", preferences.DecalageMs), r);
+                    return NOMS[(int)ligne] + Petit(string.Format(FORMAT_DU_RETARD, preferences.DecalageMs), r);
                 case LigneDeLEcran.Quitter:
                     return ConfirmationDeQuitter ? CONFIRMER : NOMS[(int)ligne];
                 default:
@@ -526,21 +699,30 @@ namespace Larsen
 
         static string Petit(string texte, ReglagesDuTemps r) => string.Format("  <size={0}>{1}</size>", r.tailleDesMillisecondes, texte);
 
-        // La phrase en mots de joueur sous une ligne de réglage : ce qu'elle change, puis, pendant et après un
-        // calibrage, où il en est. Nulle pour les autres lignes.
-        string Phrase(LigneDeLEcran ligne, ReglagesDuTemps r)
+        // La phrase en mots de joueur sous une ligne de réglage : ce qu'elle change, sa plage et sa valeur de départ ;
+        // pour le retard, pendant et après une mesure, où elle en est. Nulle pour les autres lignes.
+        string Phrase(LigneDeLEcran ligne, PreferencesDuTemps preferences, ReglagesDuTemps r)
         {
             switch (ligne)
             {
                 case LigneDeLEcran.Tolerance:
-                    return PHRASE_DE_LA_TOLERANCE;
+                    return PHRASE_DE_LA_TOLERANCE + "\n" + string.Format(PLAGE_DE_LA_TOLERANCE, r.demiFenetreMin, r.demiFenetreMax, r.demiFenetreDeDepart);
                 case LigneDeLEcran.RetardDuSon:
-                    if (CalibrageEnCours) return string.Format(PHRASE_DES_TAPES, TapesFaites, r.tapesDuCalibrage);
-                    if (CalibrageRefuse) return PHRASE_DU_REFUS;
-                    return string.Format(PHRASE_DU_RETARD, r.tapesDuCalibrage);
+                    if (CalibrageEnCours) return string.Format(PHRASE_DES_APPUIS, TouchesDeLaMesure(), TapesFaites, r.tapesDuCalibrage);
+                    if (CalibrageRefuse) return string.Format(PHRASE_DU_REFUS, DispersionMesuree, r.dispersionMaxDuCalibrage);
+                    if (CalibrageReussi) return string.Format(PHRASE_DE_LA_REUSSITE, preferences.DecalageMs);
+                    return string.Format(PHRASE_DU_RETARD, r.tapesDuCalibrage) + "\n" + string.Format(PLAGE_DU_RETARD, -r.decalageMax, r.decalageMax, r.decalageDeDepart);
                 default:
                     return null;
             }
+        }
+
+        // Ce qu'un appui de la mesure accepte, tiré des liaisons réelles : « bouton du bas, Espace, Entrée ou clic ».
+        public string TouchesDeLaMesure()
+        {
+            var touches = EntreesDuTemps.Noms(Entrees.Valider, Entrees.Clic);
+            if (touches.Count <= 1) return string.Join("", touches);
+            return string.Join(", ", touches.GetRange(0, touches.Count - 1)) + " ou " + touches[touches.Count - 1];
         }
 
         // Ce que chaque geste de la pause demande, tiré des liaisons réelles des entrées : choisir, changer, valider,

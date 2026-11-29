@@ -31,6 +31,7 @@ MonoBehaviour:
   pasDeLaFenetre: 5
   decalageDeDepart: 0
   decalageMax: 250
+  pasDuDecalage: 5
   bonusDeDegats: 0.5
   tapesDuCalibrage: 8
   dispersionMaxDuCalibrage: 40
@@ -61,5 +62,12 @@ MonoBehaviour:
   margeDuPanneau: 48
   ecartEntreLesLignes: 18
   largeurDesFleches: 64
+  couleurDeLaFlecheEteinte: {r: 0.22, g: 0.27, b: 0.36, a: 1}
+  couleurDuSurvol: {r: 0.1, g: 0.14, b: 0.22, a: 1}
+  hauteurDUneRangeeDePhrase: 30
+  rangeesDeLaPhraseDeLaTolerance: 3
+  rangeesDeLaPhraseDuRetard: 4
+  tailleDuTemoin: 36
+  couleurDuTemoinEteint: {r: 0.16, g: 0.22, b: 0.32, a: 1}
   largeurDeReference: 1920
   hauteurDeReference: 1080

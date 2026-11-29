@@ -465,7 +465,7 @@ ensemble.
 **Les entrées**
 
 - Manette : le stick gauche pour marcher, le bouton ouest pour attaquer, le
-  bouton sud pour dasher, la gâchette haute gauche pour parer.
+  bouton sud pour dasher, le bouton de tranche gauche (LB) pour parer.
 - Clavier et souris : ZQSD ou WASD et les flèches pour marcher (les touches se
   lisent à leur place sur le clavier, pas à leur lettre), le clic gauche pour
   attaquer (il vise le point du sol sous le curseur), l'espace pour dasher, le
@@ -527,6 +527,14 @@ mise en attente.
   éclair, et la caméra tremble comme pour un coup porté.
 - À zéro point de vie, le héros tombe : il l'annonce une seule fois, et ne
   reçoit plus de coup.
+- **La chute se voit.** Tombé, le héros ne marche plus et ses pressions ne font
+  rien ; le combat autour de lui est suspendu (« Les ennemis », état suspendu),
+  que la pause soit ouverte ou non ; la jauge montre toutes ses marques
+  éteintes, et le bandeau dit la chute (« Les légendes de l'arène »). L'arène
+  recommence `dureeDeLaChute` secondes de jeu plus tard, une seule fois, jamais
+  à l'image de la chute.
+- **La vie ne remonte que par le recommencement.** Rien ne soigne : aucun
+  autre chemin ne rend un point de vie.
 - La jauge de vie, en haut à gauche de l'écran, porte une marque carrée par
   point de vie de départ. Une marque est d'un bleu glacier
   (`couleurDUnPointDeVie`) tant que son point reste, et d'un bleu sombre à demi
@@ -578,6 +586,7 @@ un test garde ce tableau égal à l'asset.
 | durée de la récupération de la parade | `dureeDeLaRecuperationDeLaParade` | 0,25 s |
 | points de vie | `pointsDeVie` | 5 points |
 | durée de l'éclair du héros | `dureeDeLEclairDuHeros` | 0,15 s |
+| durée de la chute | `dureeDeLaChute` | 1,5 s de jeu avant que l'arène recommence |
 | durée de l'arrêt sur image | `dureeDeLArretSurImage` | 0,07 s |
 | amplitude du tremblement | `amplitudeDuTremblement` | 0,15 m |
 | durée du tremblement | `dureeDuTremblement` | 0,18 s |
@@ -597,7 +606,17 @@ un test garde ce tableau égal à l'asset.
 | taille du texte du panneau | `tailleDuTexteDuPanneau` | 14 points |
 | hauteur d'une rangée du panneau | `hauteurDUneRangeeDuPanneau` | 18 pixels |
 | espace entre deux lignes du panneau | `espaceEntreLesLignesDuPanneau` | 6 pixels |
-| rangées d'une phrase du panneau | `rangeesDUnePhrase` | 2 rangées |
+| rangées de la phrase de l'anneau | `rangeesDeLaPhraseDeLAnneau` | 1 rangée |
+| rangées de la phrase de la zone | `rangeesDeLaPhraseDeLaZone` | 2 rangées |
+| rangées de la phrase du hors-temps | `rangeesDeLaPhraseHorsDuTemps` | 2 rangées |
+| rangées de la phrase de la vie | `rangeesDeLaPhraseDeLaVie` | 2 rangées |
+| rangées de la phrase du combo | `rangeesDeLaPhraseDuCombo` | 3 rangées |
+| marge du bandeau | `margeDuBandeau` | 16 pixels du coin haut droit |
+| largeur du bandeau | `largeurDuBandeau` | 560 pixels |
+| rembourrage du bandeau | `rembourrageDuBandeau` | 10 pixels |
+| taille du texte du bandeau | `tailleDuTexteDuBandeau` | 18 points |
+| hauteur d'une rangée du bandeau | `hauteurDUneRangeeDuBandeau` | 23 pixels |
+| rangées du bandeau | `rangeesDuBandeau` | 2 rangées |
 
 ## Le jugement du temps
 
@@ -692,7 +711,13 @@ tapes que demandé ne mesurent rien. Le décalage est ensuite borné à
 c'est-à-dire quand l'écart médian de leurs écarts à leur médiane dépasse
 `dispersionMaxDuCalibrage`. C'est le cas de tapes au hasard, ou d'un retard
 proche d'un demi-temps, dont les écarts se replient d'un temps sur l'autre. Le
-décalage reste alors tel quel, et la pause dit de recommencer.
+décalage reste alors tel quel, et la pause dit de combien les appuis
+s'écartent, combien il faut au plus, et qu'on peut recommencer ou régler à la
+main. À l'écran, une tape s'appelle un « appui ».
+
+**Le retard se règle aussi à la main**, cran par cran de `pasDuDecalage`, dans
+±`decalageMax`, depuis la valeur en cours ramenée sur un cran : c'est le recours
+de qui n'arrive pas à mesurer, ou joue sans le son.
 
 **Le signal.** Un anneau au sol suit le héros et bat sur chaque temps : sa
 taille grandit de `amplitudeDuBattement` sur le temps, puis revient au repos au
@@ -709,17 +734,20 @@ bleu glacier, jamais la couleur du danger. Un geste hors du temps ne fait ni
 **La pause.** Start à la manette et Échap au clavier l'ouvrent et la referment.
 Ouverte, elle coupe les entrées du héros et suspend le combat (« Les ennemis »,
 état suspendu), sans arrêter la musique, l'horloge audio ni l'anneau, et sans
-toucher `Time.timeScale`. Sa toile passe au-dessus de toutes les autres (ordre
-32767).
+toucher `Time.timeScale`. Le combo ne s'érode pas pendant qu'elle est ouverte
+(« Le combo et les couches »). Sa toile passe au-dessus de toutes les autres
+(ordre 32767), et le panneau des commandes comme le bandeau de l'arène se
+cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
 
 - **Quatre lignes** : Reprendre (choisie à l'ouverture), Tolérance du geste,
   Retard du son, Quitter le jeu. Monter et descendre font le tour.
 - **Les entrées, par matériel.**
   - Choisir : flèches haut et bas, Z et S (lues à leur place sur le clavier),
     croix, stick gauche.
-  - Changer la tolérance d'un cran : flèches gauche et droite, Q et D, croix,
-    stick, molette (un cran par cran reçu), clic sur ◄ ou ►. La molette et ◄ ►
-    choisissent aussi la ligne de la tolérance.
+  - Changer d'un cran la tolérance ou le retard du son, sur leur ligne : flèches
+    gauche et droite, Q et D, croix, stick, clic sur les ◄ ► de la ligne (qui la
+    choisit aussi). La molette (un cran par cran reçu) change le retard quand sa
+    ligne est choisie ; sinon la tolérance, dont elle choisit la ligne.
   - Valider : Entrée (et celle du pavé), Espace, bouton sud, clic sur une ligne
     (qui la choisit et la valide).
   - Reprendre : Échap, Start, bouton est, ou valider « Reprendre ».
@@ -728,11 +756,30 @@ toucher `Time.timeScale`. Sa toile passe au-dessus de toutes les autres (ordre
   sous le seuil ou change de direction.
 - **La tolérance** est la demi-fenêtre : 90 ms au départ, de 40 à 150 ms, par
   crans de 5 ms.
-- **Le retard du son.** La première validation lance le calibrage ; chaque
-  suivante est une tape, lue sur l'horloge audio à l'image de la pression, quel
-  que soit le matériel. À la 8e, le décalage mesuré s'applique (« Le
-  calibrage », plus haut). Un calibrage interrompu (ligne changée, pause fermée
-  ou rouverte) ne change rien.
+- **Le retard du son, mesuré.** La première validation lance la mesure ; chaque
+  suivante est un appui, lu sur l'horloge audio à l'image de la pression, quel
+  que soit le matériel. Pendant la mesure, la phrase nomme ce qui compte pour
+  un appui, tiré des liaisons de valider et du clic (« bouton du bas, Espace,
+  Entrée ou clic »), et compte les appuis faits. Au 8e, le décalage mesuré
+  s'applique (« Le calibrage », plus haut) et la phrase dit sa valeur ; refusée,
+  elle dit la dispersion mesurée, celle permise, et les deux recours. Une
+  mesure interrompue (ligne changée, pause fermée ou rouverte) ne change rien.
+- **Le retard du son, à la main.** Gauche, droite, ses ◄ ► ou la molette le
+  changent d'un cran de `pasDuDecalage` (5 ms), dans ±`decalageMax`, et
+  l'enregistrent. Régler à la main abandonne la mesure en cours et efface son
+  résultat affiché.
+- **Le témoin du temps** montre le temps à l'image : un disque sur la ligne du
+  retard, qui bat comme l'anneau (`amplitudeDuBattement`, `dureeDuBattement`),
+  de `couleurDuTemoinEteint` entre deux temps à `couleurDuChoix` sur le temps.
+  Il lit l'horloge audio à l'échantillon joué moins le décalage du joueur : il
+  bat à l'instant où le son du temps est entendu quand le décalage est juste.
+  C'est ce que le réglage à la main cherche, et ce que la mesure vérifie.
+  L'anneau du héros, lui, bat toujours sans le décalage.
+- **Les plages.** La phrase de chaque réglage dit d'où à où il va et sa valeur
+  de départ, lues des réglages. Une flèche arrivée au bout de sa plage prend
+  `couleurDeLaFlecheEteinte`.
+- **Le survol.** La ligne sous le pointeur de la souris prend le fond
+  `couleurDuSurvol`, sans être choisie ni interrompre une mesure.
 - **Quitter.** Une première validation fait répondre la ligne « Valider encore
   pour quitter » ; une seconde ferme le jeu (`Application.Quit`). Changer de
   ligne ou reprendre annule la confirmation. L'action de quitter se remplace
@@ -745,9 +792,13 @@ toucher `Time.timeScale`. Sa toile passe au-dessus de toutes les autres (ordre
   se tire des liaisons réelles des entrées (une lettre se lit sur le clavier
   branché : Z sur un AZERTY), jamais d'un texte écrit à la main.
 - **La mise en page.** Le texte est posé sur un panneau opaque
-  (`couleurDuPanneau`, alpha 1), centré, large de `largeurDuPanneau`, haut de son
-  texte ; le voile `couleurDuFondDeLEcran` (85 % d'opacité) couvre le reste de
-  l'écran. La toile suit la hauteur de l'écran (une unité vaut un pixel à 1080
+  (`couleurDuPanneau`, alpha 1), centré, large de `largeurDuPanneau`, haut de ce
+  qu'il empile ; le voile `couleurDuFondDeLEcran` (85 % d'opacité) couvre le
+  reste de l'écran. La phrase d'un réglage se réserve ses rangées
+  (`rangeesDeLaPhraseDeLaTolerance`, `rangeesDeLaPhraseDuRetard`, de
+  `hauteurDUneRangeeDePhrase` chacune) quoi qu'elle dise : la hauteur du panneau
+  et la place des lignes ne changent pas quand la mesure commence, finit ou
+  échoue. La toile suit la hauteur de l'écran (une unité vaut un pixel à 1080
   de haut) : le panneau et son texte tiennent en entier de 1280 × 720 à
   1920 × 1080.
 - Les choix s'enregistrent dans `temps.json`, sous le dossier de données du
@@ -781,6 +832,7 @@ revoir manette en main.
 | cran de la fenêtre | `pasDeLaFenetre` | 5 ms |
 | décalage de départ | `decalageDeDepart` | 0 ms |
 | décalage le plus grand | `decalageMax` | 250 ms, en avance comme en retard |
+| cran du retard réglé à la main | `pasDuDecalage` | 5 ms |
 | bonus de dégâts sur le temps | `bonusDeDegats` | 0,5 (+50 %) |
 | tapes du calibrage | `tapesDuCalibrage` | 8 |
 | dispersion la plus grande du calibrage | `dispersionMaxDuCalibrage` | 40 ms |
@@ -806,6 +858,10 @@ revoir manette en main.
 | marge du panneau | `margeDuPanneau` | 48 unités |
 | écart entre deux lignes | `ecartEntreLesLignes` | 18 unités |
 | largeur d'une flèche ◄ ► | `largeurDesFleches` | 64 unités |
+| hauteur d'une rangée de phrase | `hauteurDUneRangeeDePhrase` | 30 unités |
+| rangées de la phrase de la tolérance | `rangeesDeLaPhraseDeLaTolerance` | 3 rangées |
+| rangées de la phrase du retard | `rangeesDeLaPhraseDuRetard` | 4 rangées |
+| diamètre du témoin du temps | `tailleDuTemoin` | 36 unités |
 | largeur de référence de la toile | `largeurDeReference` | 1920 pixels |
 | hauteur de référence de la toile | `hauteurDeReference` | 1080 pixels : une unité vaut un pixel à cette hauteur |
 
@@ -840,13 +896,26 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   - `EcranDuTempsTests` : les quatre lignes, la tolérance dans ses bornes, la
     molette et ◄ ►, le clic, le calibrage, quitter et sa confirmation, les
     phrases, la ligne des touches, le panneau opaque qui couvre le texte aux
-    deux tailles ;
+    deux tailles ; le retard réglé à la main (un cran par pression, borné,
+    enregistré, le cran lu de la donnée, la mesure en cours abandonnée) ; la
+    phrase de la mesure qui nomme ses touches et suit une liaison changée ; le
+    refus qui porte la dispersion mesurée et celle de la donnée, la réussite
+    sa valeur ; les plages affichées qui suivent les réglages, la flèche
+    éteinte à sa borne ; la ligne survolée ; la hauteur du panneau et la place
+    des lignes, les mêmes au repos, pendant la mesure, après un refus, après
+    une réussite et pendant la confirmation ; le témoin, allumé sur le temps,
+    éteint entre deux, retardé du décalage ;
   - `PauseAuxTroisMaterielsTests` : le parcours complet et la sortie au clavier
     sans flèche, à la souris et à la manette, chaque pression traversant les
     liaisons ; une liaison retirée fait échouer son matériel.
 - La capture `-larsenScenario geste-sur-le-temps` photographie l'anneau éclaté
   sous le héros qui frappe pile sur un temps, puis la pause, calibrage en
   cours.
+- La capture `-larsenScenario pause`, regardée à l'œil : la pause ouverte sur
+  une annonce (la zone disparaît) ; la mesure en cours, ses touches nommées et
+  le témoin allumé sur le temps ; la mesure refusée, ses chiffres et la voie à
+  la main ; la confirmation de quitter ; le retard réglé à la main, le témoin
+  retardé d'autant, une ligne survolée.
 
 ## Les ennemis
 
@@ -859,6 +928,15 @@ sur un temps de la carte. Seule sa marche compte en secondes de jeu.
 
 **Ce qu'il fait, état par état**
 
+- **Attente.** Son état de départ : il reste à sa place, ne marche pas, ne
+  décide aucune attaque, n'a pas de zone. Il s'éveille quand le héros est à
+  moins de `porteeDEveil` de lui (de centre à centre), ou dès qu'un coup le
+  touche, et approche au même pas : posé à portée de frappe, il s'éveille et
+  décide dans le même pas. Éveillé, il ne se rendort pas, même après sa chute
+  et son retour ; seul le recommencement de l'arène le remet en attente. La
+  musique, l'anneau, le jugement, le combo et son érosion jouent normalement
+  pendant qu'il attend : le joueur lit, puis essaie ses gestes sur le
+  mannequin, et décide du moment où le combat commence en allant à l'ennemi.
 - **Approche.** Il marche droit sur le héros, à sa vitesse, jusqu'à la portée de
   déclenchement (de centre à centre), sans la dépasser.
 - **Annonce.** À portée, il décide son attaque. Elle commence au prochain temps
@@ -905,7 +983,9 @@ sur un temps de la carte. Seule sa marche compte en secondes de jeu.
 se compte en temps ne s'écoule.
 
 **Dans l'arène.** Un ennemi part de (6 ; 6), à une dizaine de mètres du héros,
-et vient à lui dès le départ. Il se tourne vers le héros tant qu'il approche et
+et l'attend. Le mannequin se frappe sans l'éveiller : d'où que le coup du héros
+l'atteigne, le héros reste à plus de `porteeDEveil` de l'ennemi (leur distance,
+moins la portée du coup et le rayon du mannequin). Il se tourne vers le héros tant qu'il approche et
 au moment où il décide son attaque, puis garde ce regard pendant l'annonce. Sa
 zone est un objet à part, posé au sol. L'arène porte aussi le recommencement de
 la scène à la chute du héros, et la jauge de vie.
@@ -917,6 +997,7 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
 
 | réglage | champ | valeur |
 |---|---|---|
+| portée d'éveil | `porteeDEveil` | 4 m |
 | vitesse d'approche | `vitesseDApproche` | 3,5 m/s |
 | portée de déclenchement | `porteeDeDeclenchement` | 2,5 m |
 | durée de l'annonce | `tempsDAnnonce` | 2 temps |
@@ -950,9 +1031,19 @@ PC :
   trop tôt.
 - Un `tempsDAnnonce` changé dans le réglage change l'annonce. Sans morceau,
   aucune frappe.
+- L'attente : le héros immobile à deux fois et demie la portée d'éveil, sur
+  60 s d'horloge audio, l'ennemi ne marche pas, ne décide aucune attaque et ne
+  montre aucune zone ; un relevé sans image échoue. Le même montage avec une
+  `porteeDEveil` plus grande que la distance éveille l'ennemi, qui marche et
+  attaque : la preuve peut échouer, et la borne vient de la donnée. Le héros
+  passé sous la portée l'éveille, et il annonce son coup en entier ; un coup
+  reçu l'éveille ; suspendu, il ne s'éveille pas ; revenu de sa chute, il
+  n'attend plus.
 
 `AreneTests` vérifie que l'arène porte un seul ennemi, relié au réglage livré, au
-morceau et au héros, et qu'il part loin du héros ; que sa zone le suit, porte
+morceau et au héros, qu'il part en attente, plus loin du héros que sa portée
+d'éveil, et que le mannequin se frappe sans l'éveiller (un mannequin rapproché
+est vu fautif) ; que sa zone le suit, porte
 `Danger.mat` et n'a aucun dessin au départ ; et que le recommencement et la
 jauge suivent le héros de la scène.
 
@@ -1042,8 +1133,10 @@ compris, et l'éclaire en blanc pendant `dureeDeLEclair`. À zéro, il tombe : s
 corps disparaît, le coup du héros ne le touche plus et le héros passe à travers.
 Il revient ensuite à sa place de départ (« Les ennemis »).
 
-**La chute du héros.** À zéro point de vie, le héros tombe et la scène active se
-recharge : le héros repart avec toute sa vie, et l'ennemi à sa place.
+**La chute du héros.** À zéro point de vie, le héros tombe : le combat est
+suspendu, aucun ennemi ne marche ni ne résout un coup, et ses pressions ne font
+rien. `dureeDeLaChute` plus tard, la scène active se recharge, une seule fois :
+le héros repart avec toute sa vie, et l'ennemi à sa place, en attente.
 
 ### Ses preuves
 
@@ -1061,8 +1154,11 @@ par image (4 ms). L'ennemi est à portée, et sa zone couvre le héros :
   parade ou un dash pressé 60 ms après la fin de la fenêtre arrive après le coup ;
 - un décalage calibré de +30 ms fait renvoyer une parade 105 ms en retard, et
   sortir de la fenêtre une parade 75 ms en avance, qui ne fait plus que bloquer ;
-- à zéro point de vie, la chute est annoncée une seule fois et le recommencement
-  appelé une fois ;
+- à zéro point de vie, la chute est annoncée une seule fois, et le
+  recommencement appelé une fois, jamais avant `dureeDeLaChute` : un
+  recommencement à l'image de la chute est vu fautif ; tombé, le héros suspend
+  le combat même si la pause se referme, l'ennemi ne résout plus rien, et
+  aucune pression ne part ;
 - le coup du héros sur le temps blesse l'ennemi de ses dégâts avec le bonus ;
   tombé, l'ennemi disparaît et ne se touche plus, puis revient à sa place ;
 - l'ennemi marche sur le héros sans traverser un bord, et s'arrête à sa portée.
@@ -1104,11 +1200,16 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
     premier échantillon du morceau, rien ne s'érode.
   - Le morceau se recale sur la musique entendue avant que le combo lise son
     temps, quel que soit l'ordre des objets à l'image.
-  - **Limite connue** : une pause plus longue qu'une demi-boucle laisse
-    l'horloge en avance de boucles entières que personne n'a entendues (le
-    recalage ramène l'écart dans une demi-boucle). Leurs temps comptent dans
-    l'érosion : une longue pause érode le combo. La correction viendra avec
-    l'écran de pause.
+  - **Le combat suspendu ne coûte rien.** Les temps du morceau qui passent
+    tant que le combat du héros est suspendu (la pause ouverte, le héros tombé)
+    ne comptent pas dans l'érosion : `ComboDuHeros` les retire des temps qu'il
+    donne au cœur. À la reprise, le combo vaut ce qu'il valait, les couches
+    voulues sont les mêmes, et le délai de l'érosion reprend où il en était, au
+    temps près (la suspension se lit à l'image). Une pause plus longue qu'une
+    demi-boucle, qui laisse l'horloge en avance de boucles entières, ne coûte
+    donc rien non plus.
+  - **Limite connue** : la perte de focus de la fenêtre arrête le jeu sans
+    suspendre le combat ; ses temps comptent encore dans l'érosion.
 - Le code vit dans le cœur (`Combo`, `ReglesDuCombo`) et dans `ComboDuHeros`.
   Quand le morceau joue ses tambours seuls (des couches refusées), le combo
   monte et s'érode, mais ne demande aucune couche.
@@ -1309,7 +1410,10 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
     d'une mesure. Une couche partie une image plus tard et un clip plus long
     d'un échantillon sont vus. Sur l'asset livré, depuis le maximum, un seul coup
     reçu ferme une couche ;
-  - `ComboDuHerosTests` : le combo, par un vrai héros ; il fait recaler le
+  - `ComboDuHerosTests` : le combo, par un vrai héros ; combat suspendu 60 s
+    d'horloge audio, le combo et les couches voulues ne bougent pas, puis
+    l'érosion reprend après le reste de son délai, alors que le même temps
+    passé sans suspension vide le combo ; il fait recaler le
     morceau avant de lire son temps ; une pression juste 20 ms après le premier
     temps érodé donne le même combo, qu'une image du combo ait lu ce temps
     avant elle ou non ;
@@ -1334,9 +1438,33 @@ bas gauche de l'écran :
 
 - une ligne par action, avec le bouton de la manette et la touche du clavier ou de
   la souris côte à côte : marcher, frapper, dasher, parer, puis la pause ;
-- trois phrases : l'anneau sous le héros bat sur le temps ; la zone qui se remplit
+- cinq phrases : l'anneau sous le héros bat sur le temps ; la zone qui se remplit
   sous l'ennemi annonce son coup, qui tombe quand elle est pleine ; hors du temps,
-  rien n'est perdu.
+  rien n'est perdu ; la vie (un coup reçu éteint un carré ; au dernier, le héros
+  tombe et l'arène recommence, la vie pleine) ; le combo (+1 par geste sur le
+  temps, −`chuteSurUnCoup` par coup reçu, −`erosionParTemps` par temps après
+  `tempsAvantLErosion` temps sans geste juste ; aux `seuils` des couches
+  disponibles, sauf le premier, le morceau gagne une couche). Chaque chiffre de
+  la phrase du combo se lit dans `ReglagesDesCouches` : elle change avec eux,
+  et le panneau ne la porte pas quand le morceau n'a pas ses couches.
+
+Le panneau se cache tant qu'un écran a pris la main (la pause ouverte).
+
+**Ce que le bandeau affiche.** Une phrase sur un fond plein, dans le coin haut
+droit de l'écran, quand l'écran ne dit pas seul ce qui se passe :
+
+- tant que l'ennemi attend : « L'ennemi attend qu'on l'approche. Le mannequin
+  clair encaisse sans riposter : il sert à essayer ses gestes. » ;
+- quand le héros est tombé, et cette phrase passe avant l'autre : « Le héros
+  est tombé : l'arène recommence, la vie pleine. » ;
+- sinon, et tant qu'un écran a pris la main, il est caché.
+
+Le milieu du haut de l'écran reste libre : l'ennemi qui attend s'y voit, et le
+bas de l'écran est pris par le disque de sol autour du héros. Le bandeau a le
+fond et la couleur de texte du panneau, ne reçoit aucune entrée, passe sous la
+toile de la pause, et son rectangle se calcule de ses réglages : il reste hors
+du héros, du disque de sol de la borne (plus bas), de la jauge de vie et de
+l'ennemi à sa place de départ.
 
 Les carrés du haut de l'écran portent le mot « Vie », et le nombre au-dessus du
 héros le mot « combo » (« Le héros », « Le combo et les couches »).
@@ -1368,8 +1496,8 @@ lie vraiment.
   flèches.
 - Un bouton de la manette porte sa lettre sur une manette Xbox ou un Steam Deck, et sa
   place : X (bouton de gauche), A (bouton du bas), B (bouton de droite), Y (bouton du
-  haut), LB (gâchette haute gauche), RB (gâchette haute droite), LT (gâchette basse
-  gauche), RT (gâchette basse droite), Start, Select, stick gauche, stick droit.
+  haut), LB (bouton de tranche gauche), RB (bouton de tranche droit), LT (gâchette
+  gauche), RT (gâchette droite), Start, Select, stick gauche, stick droit.
 - La souris : clic gauche, clic droit, clic molette.
 
 | action | manette | clavier ou souris |
@@ -1377,7 +1505,7 @@ lie vraiment.
 | marcher | stick gauche | ZQSD ou flèches (sur un AZERTY) |
 | frapper | X (bouton de gauche) | clic gauche |
 | dasher | A (bouton du bas) | Espace |
-| parer | LB (gâchette haute gauche) | clic droit |
+| parer | LB (bouton de tranche gauche) | clic droit |
 | pause | Start | Échap |
 
 **Ce que le temps donne.** Dit sur la ligne de l'action, tel que « Le jugement du
@@ -1411,8 +1539,10 @@ Hors du temps, le geste part quand même, sans malus : le panneau le dit.
   que vit le panneau.
 - Le rectangle du panneau se calcule de ses réglages et du nombre de lignes : sa marge
   au coin, sa largeur, le rembourrage, et une hauteur faite des rangées de chaque
-  ligne (deux quand le temps lui donne quelque chose, une sinon), de celles d'une
-  phrase, et des espaces. Il ne se mesure jamais à l'écran.
+  ligne (deux quand le temps lui donne quelque chose, une sinon), de celles que
+  chaque phrase se réserve, et des espaces. Il ne se mesure jamais à l'écran. Un
+  test mesure chaque texte : aucun ne déborde ses rangées, aucun n'en laisse une
+  vide.
 
 ### Les réglages du panneau
 
@@ -1428,7 +1558,11 @@ tableau égal à l'asset. Ils sont à revoir manette en main.
 | taille du texte du panneau | `tailleDuTexteDuPanneau` | 14 points |
 | hauteur d'une rangée du panneau | `hauteurDUneRangeeDuPanneau` | 18 pixels |
 | espace entre deux lignes du panneau | `espaceEntreLesLignesDuPanneau` | 6 pixels |
-| rangées d'une phrase du panneau | `rangeesDUnePhrase` | 2 rangées |
+| rangées de la phrase de l'anneau | `rangeesDeLaPhraseDeLAnneau` | 1 rangée |
+| rangées de la phrase de la zone | `rangeesDeLaPhraseDeLaZone` | 2 rangées |
+| rangées de la phrase du hors-temps | `rangeesDeLaPhraseHorsDuTemps` | 2 rangées |
+| rangées de la phrase de la vie | `rangeesDeLaPhraseDeLaVie` | 2 rangées |
+| rangées de la phrase du combo | `rangeesDeLaPhraseDuCombo` | 3 rangées |
 
 Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
 `couleurDuTexteDuPanneau` (un blanc bleuté), sont froides et jamais celle du danger.
@@ -1446,28 +1580,46 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
   - `PanneauDesCommandesTests` : la toile, fabriquée une fois, sous celle de la pause,
     sans entrée ; un texte par ligne et par phrase ; un fond opaque ; le rectangle égal
     à la formule des réglages ; chaque texte tient dans sa hauteur (un panneau trop
-    étroit est vu fautif) ; et la géométrie : à 1280 × 720, 1600 × 900, 1920 × 1080 et
+    étroit est vu fautif) et n'y laisse aucune rangée vide (une rangée de trop est
+    vue) ; la phrase du combo dit les chiffres des réglages des couches, change
+    avec eux, ne dit que les couches disponibles, et manque quand le morceau n'a
+    pas ses couches ; le panneau se cache tant qu'un écran a pris la main ; et la géométrie : à 1280 × 720, 1600 × 900, 1920 × 1080 et
     1280 × 800 (Steam Deck), avec la caméra de la scène, ni le héros ni aucun de 32
     points du cercle de rayon 2 × `rayonDeLaZone` + rayon du héros autour de lui ne
     tombent sous le panneau. Un panneau agrandi jusqu'au centre est vu fautif, et un
     `rayonDeLaZone` doublé dans la donnée déplace la borne et fait couvrir le disque ;
+  - `BandeauDeLAreneTests` : la phrase de l'attente tant que l'ennemi attend, celle
+    de la chute quand le héros est tombé, rien sinon ni sous la pause ; la toile,
+    fabriquée une fois, sans entrée ; le rectangle égal à la formule des réglages ;
+    chaque phrase tient dans ses rangées (un bandeau trois fois plus étroit est vu
+    fautif) ; aux quatre résolutions, il ne couvre ni le héros, ni le disque de la
+    borne, ni la jauge, ni l'ennemi qui attend à sa place (un bandeau douze fois
+    plus haut, ou élargi à tout l'écran, est vu fautif) ;
   - `JaugeDeVieTests`, `CompteurDuComboTests` : les mots « Vie » et « combo » ;
   - `CouleurDuDangerTests` : les couleurs du panneau et des deux mots ;
-  - `AreneTests` : l'arène porte un seul panneau, relié au héros et à ses réglages, et
-    aucune toile n'est posée dans la scène ;
+  - `AreneTests` : l'arène porte un seul panneau, relié au héros et à ses réglages, un
+    seul bandeau, relié au héros et à l'ennemi, et aucune toile n'est posée dans la
+    scène ;
   - `ReglesDuHerosTests` : les deux tableaux de réglages du panneau (celui de
     « Le héros » et celui-ci).
-- La capture `-larsenScenario legendes`, regardée à l'œil : l'arène au départ, le
-  panneau, « Vie » et les cinq carrés lisibles ; puis l'ennemi à portée qui annonce
-  son coup sur le héros, combo affiché, la zone entière visible et rien qui passe sur
-  le héros.
+- La capture `-larsenScenario legendes`, regardée à l'œil : l'arène au départ, l'ennemi
+  en attente en haut de l'écran, le bandeau qui le dit à sa droite, le panneau à cinq phrases,
+  « Vie » et les cinq carrés lisibles ; puis l'ennemi à portée qui annonce son coup
+  sur le héros, bandeau effacé, combo affiché, la zone entière visible et rien qui
+  passe sur le héros ; puis la chute, les cinq carrés éteints et le bandeau qui la
+  dit.
 
 ### Ce que le propriétaire essaie manette en main
 
-Il lance le build sans rien savoir et lit les commandes à l'écran. Il joue trois
-minutes d'un trait : frapper, dasher, parer sur le temps. Il dit si chaque geste juste
-se sent, la parade comprise (LB, ou le clic droit), et si le panneau le gêne en
-combat : sa taille, sa place, la lisibilité du texte au canapé comme sur un Steam Deck.
+Il lance le build sans rien savoir et lit les commandes à l'écran, sans être frappé :
+l'ennemi attend. Il essaie frapper, dasher et parer sur le mannequin, va à l'ennemi,
+puis joue trois minutes d'un trait. Il dit si chaque geste juste se sent, la parade
+comprise (LB, ou le clic droit) ; si l'attente de l'ennemi (4 m) et la seconde et
+demie de la chute lui conviennent ; si le panneau, plus haut de deux phrases, et le
+bandeau le gênent en combat : leur taille, leur place, la lisibilité du texte au
+canapé comme sur un Steam Deck. Dans la pause, il mesure le retard du son à
+l'oreille, dit si le témoin bat bien avec le son une fois la mesure faite, et le
+retouche à la main.
 
 ## Les sections à venir
 

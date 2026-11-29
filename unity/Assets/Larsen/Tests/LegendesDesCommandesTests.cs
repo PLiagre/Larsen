@@ -105,10 +105,11 @@ namespace Larsen.Tests
         public void LaParadeNommeLaGachetteHauteGaucheEtLeClicDroitEtDitCeQueLeTempsLuiDonne()
         {
             var parade = Ligne("parer");
-            Assert.That(parade.manette, Is.EqualTo("LB (gâchette haute gauche)"));
+            Assert.That(parade.manette, Is.EqualTo("LB (bouton de tranche gauche)"));
             Assert.That(parade.clavier, Is.EqualTo("clic droit"));
             Assert.That(parade.effetDuTemps, Does.Contain("sur le temps").And.Contain("renvoyé"));
-            Assert.That(parade.Texte, Does.Contain("LB (gâchette haute gauche)").And.Contain("clic droit").And.Contain("renvoyé"));
+            Assert.That(parade.Texte, Does.Contain("LB (bouton de tranche gauche)").And.Contain("clic droit").And.Contain("renvoyé"));
+            Assert.That(parade.Texte, Does.Not.Contain("gâchette"), "LB est un bouton de tranche : la gâchette est LT");
         }
 
         [Test]
@@ -183,7 +184,7 @@ namespace Larsen.Tests
         {
             heros.Parade.ChangeBinding(IndexDe(heros.Parade, "<Gamepad>/leftShoulder")).WithPath("<Gamepad>/rightShoulder");
             var parade = Ligne("parer");
-            Assert.That(parade.manette, Is.EqualTo("RB (gâchette haute droite)"));
+            Assert.That(parade.manette, Is.EqualTo("RB (bouton de tranche droit)"));
             Assert.That(parade.Texte, Does.Not.Contain("LB"));
         }
 
@@ -207,7 +208,7 @@ namespace Larsen.Tests
         public void UneLiaisonAjouteeSAjouteAuTexte()
         {
             heros.Attaque.AddBinding("<Gamepad>/rightTrigger");
-            Assert.That(Ligne("frapper").manette, Is.EqualTo("X (bouton de gauche) ou RT (gâchette basse droite)"));
+            Assert.That(Ligne("frapper").manette, Is.EqualTo("X (bouton de gauche) ou RT (gâchette droite)"));
         }
 
         // ------------------------------- ce qui doit échouer
@@ -324,6 +325,7 @@ namespace Larsen.Tests
             Assert.That(LegendesDesCommandes.PHRASE_DE_L_ANNEAU, Does.Contain("anneau").And.Contain("héros").And.Contain("temps"));
             Assert.That(LegendesDesCommandes.PHRASE_DE_LA_ZONE, Does.Contain("zone").And.Contain("ennemi").And.Contain("pleine"));
             Assert.That(LegendesDesCommandes.PHRASE_HORS_DU_TEMPS, Does.Contain("rien n'est perdu"));
+            Assert.That(LegendesDesCommandes.PHRASE_DE_LA_VIE, Does.Contain("carré").And.Contain("tombe"));
         }
 
         // ------------------------------- la disposition du joueur

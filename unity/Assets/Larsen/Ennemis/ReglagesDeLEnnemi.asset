@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dc32514910b4445584df523624a9f9d9, type: 3}
   m_Name: ReglagesDeLEnnemi
   m_EditorClassIdentifier:
+  porteeDEveil: 4
   vitesseDApproche: 3.5
   porteeDeDeclenchement: 2.5
   tempsDAnnonce: 2

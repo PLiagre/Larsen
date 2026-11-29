@@ -121,6 +121,88 @@ namespace Larsen.Tests
             Assert.That(gestes.TrueForAll(g => g.SurLeTemps), Is.True);
         }
 
+        // ------------------------------- la pause
+
+        // Combo monté, combat suspendu pendant 60 s d'horloge audio, lue image par image : à la reprise le combo et les
+        // couches voulues n'ont pas bougé, et l'érosion reprend après le reste de son délai, au temps près.
+        [Test]
+        public void CombatSuspenduLeComboNeSErodePasEtLErosionReprendOuElleEnEtait()
+        {
+            Poser();
+            const int GESTES = 6;
+            long dernier = GestesJustes(GESTES);
+            Assert.That(combo.Valeur, Is.EqualTo(GESTES));
+            int couchesVoulues = horloge.PlanDesCouches.CouchesVoulues;
+            Assert.That(couchesVoulues, Is.GreaterThan(1), "le combo n'a ouvert aucune couche : le test ne prouve rien");
+
+            // Deux temps passent en combat, puis la pause s'ouvre.
+            const int TEMPS_AVANT_LA_PAUSE = 2;
+            Assert.That(TEMPS_AVANT_LA_PAUSE, Is.LessThan(couches.tempsAvantLErosion), "l'érosion commencerait avant la pause");
+            PoserLHorloge(dernier + TEMPS_AVANT_LA_PAUSE, 10);
+            combo.Actualiser();
+            controle.SuspendreLeCombat(true);
+            int tempsDeLaPause = (int)Math.Round(60 / DureeDUnTemps);
+            for (int t = 0; t <= tempsDeLaPause * 2; t++)
+            {
+                PoserLHorloge(dernier + TEMPS_AVANT_LA_PAUSE + t / 2.0, 10);
+                combo.Actualiser();
+                Assert.That(combo.Valeur, Is.EqualTo(GESTES), "le combo s'érode pendant la pause, au temps " + t / 2.0);
+            }
+            Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.EqualTo(couchesVoulues), "le morceau perd une couche pendant la pause");
+
+            // La reprise : rien n'est dû pour les temps passés en pause.
+            long reprise = dernier + TEMPS_AVANT_LA_PAUSE + tempsDeLaPause;
+            controle.SuspendreLeCombat(false);
+            combo.Actualiser();
+            Assert.That(combo.Valeur, Is.EqualTo(GESTES), "la reprise fait payer d'un coup les temps de la pause");
+
+            // Le délai reprend où il en était : il restait `tempsAvantLErosion` − 2 temps avant la première érosion.
+            int reste = couches.tempsAvantLErosion - TEMPS_AVANT_LA_PAUSE;
+            PoserLHorloge(reprise + reste, 10);
+            combo.Actualiser();
+            Assert.That(combo.Valeur, Is.EqualTo(GESTES), "l'érosion reprend avant le reste de son délai");
+            PoserLHorloge(reprise + reste + 2, 10);
+            combo.Actualiser();
+            Assert.That(combo.Valeur, Is.LessThan(GESTES), "après la pause, le combo ne s'érode plus jamais");
+            Assert.That(combo.Valeur, Is.GreaterThanOrEqualTo(GESTES - 2 * couches.erosionParTemps - couches.erosionParTemps), "l'érosion a repris de plus d'un temps trop tôt");
+        }
+
+        // Le même montage sans suspendre le combat : le combo tombe à zéro. La preuve du gel peut donc échouer.
+        [Test]
+        public void LeMemeTempsPasseSansPauseVideLeCombo()
+        {
+            Poser();
+            const int GESTES = 6;
+            long dernier = GestesJustes(GESTES);
+            int temps = (int)Math.Round(60 / DureeDUnTemps);
+            for (int t = 0; t <= temps * 2; t++)
+            {
+                PoserLHorloge(dernier + 2 + t / 2.0, 10);
+                combo.Actualiser();
+            }
+            Assert.That(combo.Valeur, Is.EqualTo(0), "soixante secondes sans geste juste ne vident pas le combo");
+        }
+
+        // Un geste juste après une pause compte comme sans elle : il monte le combo d'un et repousse l'érosion.
+        [Test]
+        public void ApresUnePauseUnGesteJusteMonteLeComboEtRepousseLErosion()
+        {
+            Poser();
+            long dernier = GestesJustes(3);
+            controle.SuspendreLeCombat(true);
+            PoserLHorloge(dernier + 1, 10);
+            combo.Actualiser();
+            PoserLHorloge(dernier + 41, 10);
+            combo.Actualiser();
+            controle.SuspendreLeCombat(false);
+            PoserLHorloge(dernier + 42);
+            Dasher();
+            Assert.That(combo.Valeur, Is.EqualTo(4), "le geste juste d'après la pause ne monte pas le combo d'un");
+            PoserLHorloge(dernier + 42 + couches.tempsAvantLErosion, 10);
+            combo.Actualiser();
+            Assert.That(combo.Valeur, Is.EqualTo(4), "le geste juste d'après la pause ne repousse pas l'érosion");
+        }
+
         [Test]
         public void UnGesteHorsDuTempsNeChangeRien()
         {

@@ -194,18 +194,407 @@ namespace Larsen.Tests
         }
 
         [TestCase(LigneDeLEcran.Reprendre)]
-        [TestCase(LigneDeLEcran.RetardDuSon)]
         [TestCase(LigneDeLEcran.Quitter)]
-        public void HorsDeSaLigneGaucheEtDroiteNeChangentPasLaTolerance(LigneDeLEcran ligne)
+        public void HorsDUneLigneDeReglageGaucheEtDroiteNeChangentRien(LigneDeLEcran ligne)
         {
             AllerA(ligne);
             float depart = Preferences.DemiFenetreMs;
+            float retard = Preferences.DecalageMs;
             ecran.Gauche();
             ecran.Droite();
             ecran.Droite();
             Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(depart));
+            Assert.That(Preferences.DecalageMs, Is.EqualTo(retard));
             Assert.That(ecran.Ligne, Is.EqualTo(ligne));
             Assert.That(File.Exists(chemin), Is.False, "rien n'a changé : rien ne s'enregistre");
+        }
+
+        // ------------------------------- le retard du son, réglé à la main
+
+        // Le nombre de crans entre les deux bornes du retard, plus de quoi les dépasser.
+        int CransDuRetardPourTraverser => Mathf.CeilToInt(2 * temps.decalageMax / temps.pasDuDecalage) + 10;
+
+        [Test]
+        public void SurSaLigneLeRetardAvanceDUnCranParPressionSansToucherLaTolerance()
+        {
+            Assert.That(temps.pasDuDecalage, Is.GreaterThan(0), "le cran du retard n'est pas réglé");
+            AllerA(LigneDeLEcran.RetardDuSon);
+            float depart = Preferences.DecalageMs;
+            float fenetre = Preferences.DemiFenetreMs;
+            ecran.Droite();
+            Assert.That(Preferences.DecalageMs, Is.EqualTo(depart + temps.pasDuDecalage).Within(TOLERANCE_MS), "droite n'avance pas le retard d'un cran");
+            ecran.Gauche();
+            ecran.Gauche();
+            Assert.That(Preferences.DecalageMs, Is.EqualTo(depart - temps.pasDuDecalage).Within(TOLERANCE_MS), "gauche ne recule pas le retard d'un cran");
+            Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(fenetre), "régler le retard a changé la tolérance");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.RetardDuSon));
+            Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.RetardDuSon).text, Does.Contain(string.Format("{0:+0;-0;0} ms", depart - temps.pasDuDecalage)),
+                "la ligne ne dit pas la valeur réglée");
+
+            Assert.That(File.Exists(chemin), Is.True, "le retard réglé à la main n'est pas enregistré");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).DecalageMs, Is.EqualTo(depart - temps.pasDuDecalage).Within(TOLERANCE_MS));
+        }
+
+        [Test]
+        public void LeRetardRegleALaMainNeSortPasDeSesBornes()
+        {
+            AllerA(LigneDeLEcran.RetardDuSon);
+            for (int i = 0; i < CransDuRetardPourTraverser; i++) ecran.Droite();
+            Assert.That(Preferences.DecalageMs, Is.EqualTo(temps.decalageMax), "le retard dépasse sa borne haute, ou ne l'atteint pas");
+            for (int i = 0; i < CransDuRetardPourTraverser; i++) ecran.Gauche();
+            Assert.That(Preferences.DecalageMs, Is.EqualTo(-temps.decalageMax), "le retard dépasse sa borne basse, ou ne l'atteint pas");
+        }
+
+        [Test]
+        public void LeCranDuRetardVientDeLaDonnee()
+        {
+            temps.pasDuDecalage *= 3;
+            AllerA(LigneDeLEcran.RetardDuSon);
+            float depart = Preferences.DecalageMs;
+            ecran.Droite();
+            Assert.That(Preferences.DecalageMs, Is.EqualTo(depart + temps.pasDuDecalage).Within(TOLERANCE_MS), "le cran du retard ne suit pas la donnée");
+        }
+
+        // Une mesure laisse une valeur quelconque : le réglage à la main repart du cran le plus proche.
+        [Test]
+        public void LeReglageALaMainRepartDuCranLePlusProcheDeLaValeurMesuree()
+        {
+            Preferences.ReglerLeDecalage(temps.pasDuDecalage * 7 + temps.pasDuDecalage * 0.3f);
+            AllerA(LigneDeLEcran.RetardDuSon);
+            ecran.Droite();
+            Assert.That(Preferences.DecalageMs, Is.EqualTo(temps.pasDuDecalage * 8).Within(TOLERANCE_MS));
+        }
+
+        [Test]
+        public void UnClicSurLesFlechesDuRetardLeRegleEtChoisitSaLigne()
+        {
+            ecran.Ouvrir();
+            float depart = Preferences.DecalageMs;
+            float fenetre = Preferences.DemiFenetreMs;
+            var gauche = ecran.FlecheGaucheDeLaLigne(LigneDeLEcran.RetardDuSon);
+            var droite = ecran.FlecheDroiteDeLaLigne(LigneDeLEcran.RetardDuSon);
+            Assert.That(gauche, Is.Not.Null, "la ligne du retard n'a pas de flèche ◄");
+            Assert.That(droite, Is.Not.Null, "la ligne du retard n'a pas de flèche ►");
+            Assert.That(gauche.text, Is.EqualTo("◄"));
+            Assert.That(droite.text, Is.EqualTo("►"));
+            Cliquer(droite.rectTransform);
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.RetardDuSon), "le clic sur ► ne choisit pas la ligne du retard");
+            Assert.That(ecran.CalibrageEnCours, Is.False, "le clic sur ► a lancé une mesure");
+            Assert.That(Preferences.DecalageMs, Is.EqualTo(depart + temps.pasDuDecalage).Within(TOLERANCE_MS));
+            Cliquer(gauche.rectTransform);
+            Cliquer(gauche.rectTransform);
+            Assert.That(Preferences.DecalageMs, Is.EqualTo(depart - temps.pasDuDecalage).Within(TOLERANCE_MS));
+            Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(fenetre));
+
+            var centres = new[] { ecran.FlecheGauche, ecran.FlecheDroite, gauche.rectTransform, droite.rectTransform }.Select(Centre).ToArray();
+            Assert.That(centres.Distinct().Count(), Is.EqualTo(centres.Length), "deux flèches se confondent");
+        }
+
+        // Régler à la main pendant une mesure l'abandonne : les appuis faits sont oubliés, et la phrase redit le réglage.
+        [Test]
+        public void ReglerLeRetardALaMainAbandonneLaMesureEnCours()
+        {
+            LancerLeCalibrage();
+            for (int i = 0; i < TAPES_DEJA_FAITES; i++) Taper(PREMIER_TEMPS_VISE + i, ECART_DU_MATERIEL_MS);
+            float depart = Preferences.DecalageMs;
+            ecran.Droite();
+            Assert.That(ecran.CalibrageEnCours, Is.False);
+            Assert.That(ecran.TapesFaites, Is.EqualTo(0));
+            Assert.That(Preferences.DecalageMs, Is.EqualTo(depart + temps.pasDuDecalage).Within(TOLERANCE_MS));
+            Assert.That(ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon).text, Does.Contain("à la main"));
+        }
+
+        // Après un refus, le joueur n'est pas sans recours : gauche et droite règlent le retard, et la phrase le lui a dit.
+        [Test]
+        public void ApresUnRefusLeRetardSeRegleALaMain()
+        {
+            double[] auHasard = { -210, 140, -60, 230, 10, -180, 95, -120 };
+            LancerLeCalibrage();
+            for (int i = 0; i < temps.tapesDuCalibrage; i++) Taper(PREMIER_TEMPS_VISE + i, auHasard[i]);
+            Assert.That(ecran.CalibrageRefuse, Is.True);
+            var phrase = ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon).text;
+            Assert.That(phrase, Does.Contain("à la main").And.Contain("◄").And.Contain("►"), "le refus ne dit pas qu'on peut régler à la main");
+            Assert.That(phrase, Does.Contain(string.Format("{0:0} ms d'écart", ecran.DispersionMesuree)), "le refus ne dit pas de combien les appuis s'écartent");
+            Assert.That(phrase, Does.Contain(string.Format("{0:0} ms au plus", temps.dispersionMaxDuCalibrage)), "le refus ne dit pas combien il faut au plus");
+            Assert.That(ecran.DispersionMesuree, Is.GreaterThan(temps.dispersionMaxDuCalibrage));
+            Assert.That(phrase, Does.Not.Contain("ape"), "le refus dit encore « tapes »");
+
+            float depart = Preferences.DecalageMs;
+            ecran.Droite();
+            Assert.That(Preferences.DecalageMs, Is.EqualTo(depart + temps.pasDuDecalage).Within(TOLERANCE_MS));
+            Assert.That(ecran.CalibrageRefuse, Is.False, "le refus reste affiché après un réglage à la main");
+        }
+
+        [Test]
+        public void LaDispersionToleeVientDeLaDonnee()
+        {
+            // Des appuis réguliers à ±15 ms : acceptés avec la donnée livrée, refusés avec une dispersion permise de 5 ms.
+            double[] ecarts = { 25, 55, 25, 55, 25, 55, 25, 55 };
+            temps.dispersionMaxDuCalibrage = 5;
+            LancerLeCalibrage();
+            for (int i = 0; i < temps.tapesDuCalibrage; i++) Taper(PREMIER_TEMPS_VISE + i, ecarts[i]);
+            Assert.That(ecran.CalibrageRefuse, Is.True, "la dispersion permise ne vient pas de la donnée");
+            Assert.That(ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon).text, Does.Contain("5 ms au plus"));
+        }
+
+        [Test]
+        public void UneMesureReussieDitLaValeurMesuree()
+        {
+            LancerLeCalibrage();
+            for (int i = 0; i < temps.tapesDuCalibrage; i++) Taper(PREMIER_TEMPS_VISE + i, ECART_DU_MATERIEL_MS);
+            Assert.That(ecran.CalibrageReussi, Is.True);
+            Assert.That(ecran.CalibrageRefuse, Is.False);
+            var phrase = ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon).text;
+            Assert.That(phrase, Does.Contain("Retard mesuré : +" + ECART_DU_MATERIEL_MS + " ms"), "la réussite ne dit pas la valeur mesurée : " + phrase);
+
+            // Changer de ligne l'oublie : la phrase redit ce que la ligne règle.
+            ecran.Monter();
+            ecran.Descendre();
+            Assert.That(ecran.CalibrageReussi, Is.False);
+            Assert.That(ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon).text, Does.Contain("Valider pour le mesurer"));
+        }
+
+        // ------------------------------- les touches de la mesure
+
+        [Test]
+        public void PendantLaMesureLaPhraseNommeLesTouchesTireesDesLiaisons()
+        {
+            LancerLeCalibrage();
+            var phrase = ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon).text;
+            foreach (var nom in EntreesDuTemps.Noms(ecran.Entrees.Valider, ecran.Entrees.Clic))
+                Assert.That(phrase, Does.Contain(nom), "la phrase de la mesure ne nomme pas « " + nom + " »");
+            Assert.That(phrase, Does.Contain("Espace").And.Contain("Entrée").And.Contain("bouton du bas").And.Contain(" ou clic"), phrase);
+            Assert.That(phrase, Does.Contain("0 / " + temps.tapesDuCalibrage));
+        }
+
+        [Test]
+        public void UneLiaisonDeValiderChangeeChangeLaPhraseDeLaMesure()
+        {
+            var valider = ecran.Entrees.Valider;
+            ecran.Entrees.Couper();
+            valider.ChangeBinding(valider.bindings.ToList().FindIndex(l => l.path == "<Keyboard>/space")).WithPath("<Keyboard>/tab");
+            ecran.Entrees.Activer();
+            LancerLeCalibrage();
+            var phrase = ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon).text;
+            Assert.That(phrase, Does.Not.Contain("Espace"), "la phrase nomme une touche qui ne valide plus");
+            Assert.That(phrase, Does.Contain(EntreesDuTemps.NomDuControle("<Keyboard>/tab")), "la phrase ne nomme pas la touche qui valide maintenant");
+        }
+
+        // ------------------------------- les plages et les bornes
+
+        [Test]
+        public void ChaqueReglageDitSaPlageEtSaValeurDeDepart()
+        {
+            ecran.Ouvrir();
+            Assert.That(ecran.PhraseDeLaLigne(LigneDeLEcran.Tolerance).text,
+                Does.Contain(string.Format("De {0:0} à {1:0} ms ; {2:0} ms au départ.", temps.demiFenetreMin, temps.demiFenetreMax, temps.demiFenetreDeDepart)));
+            Assert.That(ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon).text,
+                Does.Contain(string.Format("De {0:+0;-0;0} ms à {1:+0;-0;0} ms ; {2:+0;-0;0} ms au départ.", -temps.decalageMax, temps.decalageMax, temps.decalageDeDepart)));
+
+            // Les plages affichées suivent les réglages.
+            temps.demiFenetreMax += 25;
+            temps.decalageMax += 50;
+            ecran.Actualiser();
+            Assert.That(ecran.PhraseDeLaLigne(LigneDeLEcran.Tolerance).text, Does.Contain(string.Format("à {0:0} ms", temps.demiFenetreMax)));
+            Assert.That(ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon).text, Does.Contain(string.Format("à {0:+0;-0;0} ms", temps.decalageMax)));
+        }
+
+        [Test]
+        public void UneFlecheSEteintAuBoutDeSaPlage()
+        {
+            Assert.That(temps.couleurDeLaFlecheEteinte, Is.Not.EqualTo(temps.couleurDuChoix), "la flèche éteinte a la couleur de la flèche allumée");
+            AllerA(LigneDeLEcran.Tolerance);
+            var gauche = ecran.FlecheGaucheDeLaLigne(LigneDeLEcran.Tolerance);
+            var droite = ecran.FlecheDroiteDeLaLigne(LigneDeLEcran.Tolerance);
+            Assert.That(gauche.color, Is.EqualTo(temps.couleurDuChoix), "au départ, ◄ est éteinte");
+            Assert.That(droite.color, Is.EqualTo(temps.couleurDuChoix), "au départ, ► est éteinte");
+            for (int i = 0; i < CransPourTraverser; i++) ecran.Droite();
+            Assert.That(droite.color, Is.EqualTo(temps.couleurDeLaFlecheEteinte), "à la borne haute, ► reste allumée");
+            Assert.That(gauche.color, Is.EqualTo(temps.couleurDuChoix));
+            ecran.Gauche();
+            Assert.That(droite.color, Is.EqualTo(temps.couleurDuChoix), "un cran sous la borne, ► reste éteinte");
+            for (int i = 0; i < CransPourTraverser; i++) ecran.Gauche();
+            Assert.That(gauche.color, Is.EqualTo(temps.couleurDeLaFlecheEteinte), "à la borne basse, ◄ reste allumée");
+
+            AllerA(LigneDeLEcran.RetardDuSon);
+            var gaucheDuRetard = ecran.FlecheGaucheDeLaLigne(LigneDeLEcran.RetardDuSon);
+            var droiteDuRetard = ecran.FlecheDroiteDeLaLigne(LigneDeLEcran.RetardDuSon);
+            for (int i = 0; i < CransDuRetardPourTraverser; i++) ecran.Droite();
+            Assert.That(droiteDuRetard.color, Is.EqualTo(temps.couleurDeLaFlecheEteinte), "à la borne haute du retard, ► reste allumée");
+            Assert.That(gaucheDuRetard.color, Is.EqualTo(temps.couleurDuChoix));
+        }
+
+        // ------------------------------- le survol
+
+        [Test]
+        public void LaLigneSurvoleeSEclaireSansEtreChoisie()
+        {
+            ecran.Ouvrir();
+            Assert.That(temps.couleurDuSurvol.a, Is.GreaterThan(0), "la couleur du survol est transparente");
+            Assert.That(temps.couleurDuSurvol, Is.Not.EqualTo(temps.couleurDuPanneau), "la ligne survolée a la couleur du panneau : elle ne se voit pas");
+            foreach (LigneDeLEcran ligne in Enum.GetValues(typeof(LigneDeLEcran)))
+                Assert.That(ecran.FondDeLaLigne(ligne).color.a, Is.EqualTo(0), "sans pointeur, la ligne " + ligne + " est éclairée");
+
+            ecran.Traiter(new EntreesDuTemps.Image { pointeurPresent = true, survol = Centre(ecran.RectDeLaLigne(LigneDeLEcran.Quitter)) });
+            Assert.That(ecran.LigneSurvolee, Is.EqualTo(LigneDeLEcran.Quitter));
+            Assert.That(ecran.FondDeLaLigne(LigneDeLEcran.Quitter).color, Is.EqualTo(temps.couleurDuSurvol), "la ligne survolée ne s'éclaire pas");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Reprendre), "survoler une ligne la choisit");
+            Assert.That(ecran.ConfirmationDeQuitter, Is.False, "survoler « Quitter le jeu » le valide");
+
+            ecran.Traiter(new EntreesDuTemps.Image { pointeurPresent = true, survol = Centre(ecran.RectDeLaLigne(LigneDeLEcran.Tolerance)) });
+            Assert.That(ecran.FondDeLaLigne(LigneDeLEcran.Quitter).color.a, Is.EqualTo(0), "la ligne quittée reste éclairée");
+            Assert.That(ecran.FondDeLaLigne(LigneDeLEcran.Tolerance).color, Is.EqualTo(temps.couleurDuSurvol));
+
+            var cadre = ecran.Panneau.rectTransform;
+            var dehors = RectTransformUtility.WorldToScreenPoint(null, cadre.TransformPoint(cadre.rect.min)) - new Vector2(10, 10);
+            ecran.Traiter(new EntreesDuTemps.Image { pointeurPresent = true, survol = dehors });
+            Assert.That(ecran.LigneSurvolee, Is.Null);
+            foreach (LigneDeLEcran ligne in Enum.GetValues(typeof(LigneDeLEcran)))
+                Assert.That(ecran.FondDeLaLigne(ligne).color.a, Is.EqualTo(0), "hors du panneau, la ligne " + ligne + " reste éclairée");
+        }
+
+        // Survoler la ligne du retard pendant une mesure ne l'interrompt pas, et la pause rouverte n'éclaire rien.
+        [Test]
+        public void LeSurvolNInterromptPasLaMesureEtSOublieALaFermeture()
+        {
+            LancerLeCalibrage();
+            Taper(PREMIER_TEMPS_VISE, 0);
+            ecran.Traiter(new EntreesDuTemps.Image { pointeurPresent = true, survol = Centre(ecran.RectDeLaLigne(LigneDeLEcran.Tolerance)) });
+            Assert.That(ecran.CalibrageEnCours, Is.True, "le survol d'une autre ligne interrompt la mesure");
+            Assert.That(ecran.TapesFaites, Is.EqualTo(1));
+            ecran.Fermer();
+            ecran.Ouvrir();
+            Assert.That(ecran.LigneSurvolee, Is.Null);
+            Assert.That(ecran.FondDeLaLigne(LigneDeLEcran.Tolerance).color.a, Is.EqualTo(0));
+        }
+
+        // ------------------------------- la mise en page ne saute pas
+
+        // La hauteur du panneau et la place de chaque ligne sont les mêmes quoi que disent les phrases : au repos, pendant
+        // la mesure, après un refus, après une réussite, et pendant la confirmation de quitter.
+        [Test]
+        public void LaMiseEnPageNeSautePasQuandLesPhrasesChangent()
+        {
+            ecran.Ouvrir();
+            float Hauteur() => ecran.Panneau.rectTransform.rect.height;
+            float[] Places() => Enum.GetValues(typeof(LigneDeLEcran)).Cast<LigneDeLEcran>().Select(l => ecran.RectDeLaLigne(l).anchoredPosition.y).ToArray();
+            float hauteur = Hauteur();
+            var places = Places();
+            Assert.That(hauteur, Is.GreaterThan(0), "le panneau n'a pas de hauteur : le contrôle ne prouve rien");
+
+            void Verifier(string quand)
+            {
+                Assert.That(Hauteur(), Is.EqualTo(hauteur).Within(JEU_DE_LA_TOILE), "le panneau change de hauteur " + quand);
+                Assert.That(Places(), Is.EqualTo(places).Within(JEU_DE_LA_TOILE), "les lignes changent de place " + quand);
+            }
+
+            LancerLeCalibrage();
+            Verifier("quand la mesure commence");
+            double[] auHasard = { -210, 140, -60, 230, 10, -180, 95, -120 };
+            for (int i = 0; i < temps.tapesDuCalibrage; i++) Taper(PREMIER_TEMPS_VISE + i, auHasard[i]);
+            Assert.That(ecran.CalibrageRefuse, Is.True);
+            Verifier("après un refus");
+            PoserLHorloge(PREMIER_TEMPS_VISE - 1, 0);
+            ecran.Valider();
+            for (int i = 0; i < temps.tapesDuCalibrage; i++) Taper(PREMIER_TEMPS_VISE + i, ECART_DU_MATERIEL_MS);
+            Assert.That(ecran.CalibrageReussi, Is.True);
+            Verifier("après une mesure réussie");
+            AllerA(LigneDeLEcran.Quitter);
+            ecran.Valider();
+            Verifier("pendant la confirmation de quitter");
+        }
+
+        // Chaque phrase tient dans les rangées qu'elle se réserve, quoi qu'elle dise ; la hauteur réservée est bien celle
+        // des réglages.
+        [Test]
+        public void ChaquePhraseTientDansSesRangeesQuoiQuElleDise()
+        {
+            ecran.Ouvrir();
+            var tolerance = ecran.PhraseDeLaLigne(LigneDeLEcran.Tolerance);
+            var retard = ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon);
+            Assert.That(tolerance.rectTransform.rect.height, Is.EqualTo(temps.rangeesDeLaPhraseDeLaTolerance * temps.hauteurDUneRangeeDePhrase).Within(JEU_DE_LA_TOILE));
+            Assert.That(retard.rectTransform.rect.height, Is.EqualTo(temps.rangeesDeLaPhraseDuRetard * temps.hauteurDUneRangeeDePhrase).Within(JEU_DE_LA_TOILE));
+
+            void Tient(Text phrase, string quand) =>
+                Assert.That(phrase.preferredHeight, Is.LessThanOrEqualTo(phrase.rectTransform.rect.height + JEU_DE_LA_TOILE), "la phrase déborde ses rangées " + quand + " : " + phrase.text);
+
+            Tient(tolerance, "au repos");
+            Tient(retard, "au repos");
+            Assert.That(tolerance.preferredHeight, Is.GreaterThan(tolerance.rectTransform.rect.height - temps.hauteurDUneRangeeDePhrase), "la phrase de la tolérance laisse une rangée vide");
+            Assert.That(retard.preferredHeight, Is.GreaterThan(retard.rectTransform.rect.height - temps.hauteurDUneRangeeDePhrase), "la phrase du retard laisse une rangée vide au repos");
+            LancerLeCalibrage();
+            Tient(retard, "pendant la mesure");
+            double[] auHasard = { -210, 140, -60, 230, 10, -180, 95, -120 };
+            for (int i = 0; i < temps.tapesDuCalibrage; i++) Taper(PREMIER_TEMPS_VISE + i, auHasard[i]);
+            Tient(retard, "après un refus");
+            PoserLHorloge(PREMIER_TEMPS_VISE - 1, 0);
+            ecran.Valider();
+            for (int i = 0; i < temps.tapesDuCalibrage; i++) Taper(PREMIER_TEMPS_VISE + i, -ECART_DU_MATERIEL_MS);
+            Assert.That(ecran.CalibrageReussi, Is.True);
+            Tient(retard, "après une réussite");
+        }
+
+        // ------------------------------- le témoin du temps
+
+        [Test]
+        public void LeTemoinBatSurLeTempsEtSEteintEntreDeuxTemps()
+        {
+            AllerA(LigneDeLEcran.RetardDuSon);
+            var temoin = ecran.Temoin;
+            Assert.That(temoin, Is.Not.Null, "la ligne du retard n'a pas de témoin du temps");
+            Assert.That(temoin.sprite, Is.Not.Null, "le témoin n'a pas de disque à montrer");
+            Assert.That(temoin.transform.IsChildOf(ecran.RectDeLaLigne(LigneDeLEcran.RetardDuSon)), Is.True, "le témoin n'est pas sur la ligne du retard");
+            Assert.That(temoin.rectTransform.sizeDelta, Is.EqualTo(new Vector2(temps.tailleDuTemoin, temps.tailleDuTemoin)));
+
+            PoserLHorloge(PREMIER_TEMPS_VISE, 0);
+            ecran.ActualiserLeTemoin();
+            Assert.That(ecran.BattementDuTemoin, Is.EqualTo(1).Within(1e-3), "pile sur le temps, le témoin ne bat pas");
+            Assert.That(temoin.color, Is.EqualTo(temps.couleurDuChoix), "sur le temps, le témoin n'est pas allumé");
+            Assert.That(temoin.rectTransform.localScale.x, Is.EqualTo(1 + temps.amplitudeDuBattement).Within(1e-3));
+
+            PoserLHorloge(PREMIER_TEMPS_VISE, DureeDUnTemps * 1000 / 2);
+            ecran.ActualiserLeTemoin();
+            Assert.That(ecran.BattementDuTemoin, Is.EqualTo(0), "entre deux temps, le témoin bat encore");
+            Assert.That(temoin.color, Is.EqualTo(temps.couleurDuTemoinEteint));
+            Assert.That(temoin.rectTransform.localScale.x, Is.EqualTo(1).Within(1e-6));
+            Assert.That(temps.couleurDuTemoinEteint, Is.Not.EqualTo(temps.couleurDuChoix), "le témoin éteint a la couleur du témoin allumé");
+        }
+
+        // Le témoin montre le temps entendu : retardé du décalage du joueur. Avec +40 ms, il ne bat pas encore à l'instant
+        // du temps, et bat 40 ms plus tard.
+        [Test]
+        public void LeTemoinEstRetardeDuDecalageDuJoueur()
+        {
+            AllerA(LigneDeLEcran.RetardDuSon);
+            Preferences.ReglerLeDecalage((float)ECART_DU_MATERIEL_MS);
+            PoserLHorloge(PREMIER_TEMPS_VISE, 0);
+            ecran.ActualiserLeTemoin();
+            Assert.That(ecran.BattementDuTemoin, Is.EqualTo(0), "le témoin bat à l'instant du temps malgré le retard réglé");
+            PoserLHorloge(PREMIER_TEMPS_VISE, ECART_DU_MATERIEL_MS);
+            ecran.ActualiserLeTemoin();
+            Assert.That(ecran.BattementDuTemoin, Is.EqualTo(1).Within(1e-3), "le témoin ne bat pas à l'instant du temps plus le retard");
+
+            // Régler à la main déplace le témoin d'autant.
+            ecran.Droite();
+            PoserLHorloge(PREMIER_TEMPS_VISE, ECART_DU_MATERIEL_MS + temps.pasDuDecalage);
+            ecran.ActualiserLeTemoin();
+            Assert.That(ecran.BattementDuTemoin, Is.EqualTo(1).Within(1e-3), "un cran réglé à la main ne déplace pas le témoin");
+        }
+
+        [Test]
+        public void PauseFermeeOuSansMorceauLeTemoinResteAuRepos()
+        {
+            ecran.Ouvrir();
+            ecran.Fermer();
+            PoserLHorloge(PREMIER_TEMPS_VISE, 0);
+            ecran.ActualiserLeTemoin();
+            Assert.That(ecran.Temoin.color, Is.EqualTo(temps.couleurDuTemoinEteint).Or.EqualTo(temps.couleurDuChoix));
+
+            // Avant le premier échantillon du morceau, le témoin ne bat pas.
+            ecran.Ouvrir();
+            source.TempsDsp = horloge.Depart - 0.05;
+            ecran.ActualiserLeTemoin();
+            Assert.That(ecran.BattementDuTemoin, Is.EqualTo(0), "le témoin bat avant le premier échantillon du morceau");
         }
 
         // La molette change la tolérance d'un cran par cran reçu, dans ses bornes, d'où que la pause soit : elle choisit
@@ -256,6 +645,7 @@ namespace Larsen.Tests
                 ecran.RectDeLaLigne(LigneDeLEcran.Reprendre), ecran.RectDeLaLigne(LigneDeLEcran.Tolerance),
                 ecran.RectDeLaLigne(LigneDeLEcran.RetardDuSon), ecran.RectDeLaLigne(LigneDeLEcran.Quitter),
                 ecran.FlecheGauche, ecran.FlecheDroite,
+                ecran.FlecheGaucheDeLaLigne(LigneDeLEcran.RetardDuSon).rectTransform, ecran.FlecheDroiteDeLaLigne(LigneDeLEcran.RetardDuSon).rectTransform,
             };
             foreach (var rect in rects)
             {
@@ -450,15 +840,18 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void LaMoletteInterromptLeCalibrageSansRienChanger()
+        public void SurLaLigneDuRetardLaMoletteAbandonneLaMesureEtRegleLeRetardALaMain()
         {
             float decalage = Preferences.DecalageMs;
+            float fenetre = Preferences.DemiFenetreMs;
             LancerLeCalibrage();
             for (int i = 0; i < TAPES_DEJA_FAITES; i++) Taper(PREMIER_TEMPS_VISE + i, ECART_DU_MATERIEL_MS);
             ecran.Traiter(new EntreesDuTemps.Image { molette = 1 });
-            Assert.That(ecran.CalibrageEnCours, Is.False);
+            Assert.That(ecran.CalibrageEnCours, Is.False, "régler à la main n'abandonne pas la mesure en cours");
             Assert.That(ecran.TapesFaites, Is.EqualTo(0));
-            Assert.That(Preferences.DecalageMs, Is.EqualTo(decalage), "le décalage a changé");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.RetardDuSon), "la molette a quitté la ligne du retard");
+            Assert.That(Preferences.DecalageMs, Is.EqualTo(decalage + temps.pasDuDecalage).Within(TOLERANCE_MS), "le retard n'a pas avancé d'un cran, et d'un seul");
+            Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(fenetre), "la molette a changé la tolérance depuis la ligne du retard");
         }
 
         [Test]
@@ -654,8 +1047,11 @@ namespace Larsen.Tests
             var retard = ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon);
             Assert.That(retard, Is.Not.Null, "le retard du son n'a pas de phrase");
             Assert.That(retard.text, Does.Contain("quand"), "la phrase ne dit pas quand mesurer");
-            Assert.That(retard.text, Does.Contain("valider").And.Contain("taper " + temps.tapesDuCalibrage + " fois"),
-                "la phrase ne dit pas comment mesurer : valider, puis taper sur le temps");
+            Assert.That(retard.text, Does.Contain("Valider").And.Contain(temps.tapesDuCalibrage + " appuis"),
+                "la phrase ne dit pas comment mesurer : valider, puis appuyer sur le temps");
+            Assert.That(retard.text, Does.Contain("à la main").And.Contain("◄").And.Contain("►").And.Contain("témoin"),
+                "la phrase ne dit pas qu'on peut régler à la main, ni sur quoi se guider");
+            Assert.That(ecran.Texte, Does.Not.Contain("tape").And.Not.Contain("Tape"), "la pause dit encore « tapes » au joueur");
             Assert.That(ecran.Texte, Does.Contain(tolerance.text).And.Contain(retard.text));
 
             Assert.That(ecran.PhraseDeLaLigne(LigneDeLEcran.Reprendre), Is.Null);
@@ -737,6 +1133,12 @@ namespace Larsen.Tests
                 Assert.That(couleur.b, Is.GreaterThan(couleur.r), "le fond n'est pas froid");
                 Assert.That(Mathf.Max(couleur.r, couleur.g, couleur.b), Is.LessThan(0.5f), "le fond n'est pas sombre");
             }
+            foreach (var couleur in new[] { temps.couleurDuSurvol, temps.couleurDeLaFlecheEteinte, temps.couleurDuTemoinEteint })
+            {
+                Assert.That(couleur.a, Is.EqualTo(1f), "une couleur de la pause est transparente");
+                Assert.That(couleur.b, Is.GreaterThan(couleur.r), "une couleur de la pause n'est pas froide");
+                Assert.That(Mathf.Max(couleur.r, couleur.g, couleur.b), Is.LessThan(0.5f), "le survol, la flèche éteinte ou le témoin éteint n'est pas sombre");
+            }
             foreach (var couleur in new[] { temps.couleurDuTexte, temps.couleurDuChoix, temps.couleurDesPhrases })
             {
                 Assert.That(couleur.a, Is.EqualTo(1f), "un texte de la pause est transparent");
@@ -788,6 +1190,9 @@ namespace Larsen.Tests
             var tolerance = ecran.NomDeLaLigne(LigneDeLEcran.Tolerance);
             Assert.That(tolerance.preferredWidth, Is.LessThanOrEqualTo(tolerance.rectTransform.rect.width - 2 * temps.largeurDesFleches),
                 "le nom de la tolérance passe sous ses flèches");
+            var retard = ecran.NomDeLaLigne(LigneDeLEcran.RetardDuSon);
+            Assert.That(retard.preferredWidth, Is.LessThanOrEqualTo(retard.rectTransform.rect.width - 2 * temps.largeurDesFleches),
+                "le nom du retard passe sous ses flèches");
         }
 
         [Test]

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Larsen
 {
-    public enum EtatDeLEnnemi { Approche, Annonce, Recuperation, Etourdi, Tombe }
+    public enum EtatDeLEnnemi { Attente, Approche, Annonce, Recuperation, Etourdi, Tombe }
 
     // Ce qu'un pas de l'ennemi rend : son déplacement dans le plan du sol (x, z), et le coup qui se résout à ce pas.
     public readonly struct PasDeLEnnemi
@@ -27,6 +27,9 @@ namespace Larsen
     // L'automate de l'ennemi de contact, sans scène ni image. Il reçoit, à chaque pas, le temps de jeu passé, sa
     // position et celle du héros, et l'horloge du morceau avec les échantillons joués ; il rend son déplacement et le
     // coup qui se résout. Le temps de ses coups se lit sur l'horloge audio seule ; seule sa marche compte en temps de jeu.
+    //   - Attente, son état de départ : il reste à sa place, ne marche pas, ne décide aucune attaque et n'a pas de zone.
+    //     Il s'éveille quand le héros est à moins de `porteeDEveil` de lui, quand un coup le touche, ou quand on le lui
+    //     demande (`Eveiller`), et approche au même pas. Éveillé, il ne se rendort pas, même après sa chute et son retour.
     //   - Approche : il marche droit sur le héros jusqu'à la portée de déclenchement, puis décide son attaque. Elle
     //     commence au prochain temps de l'horloge et frappe `tempsDAnnonce` temps plus loin (`AttaqueDeLEnnemi`). Sans
     //     morceau qui joue (horloge absente), il approche mais ne frappe pas.
@@ -45,7 +48,9 @@ namespace Larsen
         // L'instant du morceau où la récupération, l'étourdissement ou la chute finit.
         double finDeLEtat;
 
-        public EtatDeLEnnemi Etat { get; private set; } = EtatDeLEnnemi.Approche;
+        public EtatDeLEnnemi Etat { get; private set; } = EtatDeLEnnemi.Attente;
+        // Faux tant qu'il attend à sa place.
+        public bool Eveille => Etat != EtatDeLEnnemi.Attente;
         // L'attaque annoncée ; elle ne vaut que dans l'état Annonce.
         public AttaqueDeLEnnemi Attaque { get; private set; }
         public float PointsDeVie { get; private set; }
@@ -61,9 +66,16 @@ namespace Larsen
             PointsDeVie = reglage.pointsDeVie;
         }
 
+        // Le tire de son attente : il approche dès le pas suivant. Déjà éveillé, rien ne change.
+        public void Eveiller()
+        {
+            if (Etat == EtatDeLEnnemi.Attente) Etat = EtatDeLEnnemi.Approche;
+        }
+
         // Fait passer `dt` secondes de jeu. `horloge` est nulle quand aucun morceau ne joue, ou qu'il n'a pas commencé ;
         // `echantillons` sont alors ignorés. `retardDeResolution`, en secondes, va de la frappe à la résolution du coup.
-        // `suspendu` (la pause ouverte) : en approche, il ne marche pas et ne décide rien ; une attaque annoncée est
+        // `suspendu` (la pause ouverte, le héros tombé) : en attente, il ne s'éveille pas ; en approche, il ne marche pas
+        // et ne décide rien ; une attaque annoncée est
         // abandonnée, sans frappe, et il revient en approche ; la récupération, l'étourdissement et la chute continuent
         // de s'écouler sur l'horloge audio. À la reprise, sa prochaine attaque s'annonce donc en entier.
         public PasDeLEnnemi Avancer(float dt, Vector2 ici, Vector2 heros, Horloge horloge, long echantillons, double retardDeResolution, bool suspendu = false)
@@ -73,6 +85,7 @@ namespace Larsen
             bool revenu = false;
             var resolue = default(AttaqueDeLEnnemi);
             double instant = horloge != null ? horloge.Instant(echantillons) : double.NegativeInfinity;
+            if (Etat == EtatDeLEnnemi.Attente && !suspendu && Vector2.Distance(heros, ici) < reglage.porteeDEveil) Eveiller();
             switch (Etat)
             {
                 case EtatDeLEnnemi.Approche when suspendu:
@@ -135,11 +148,12 @@ namespace Larsen
             PartRemplie = 0;
         }
 
-        // L'ennemi perd `degats` points de vie ; à zéro, il tombe, et revient `tempsAvantLeRetour` temps après le dernier
+        // L'ennemi perd `degats` points de vie, et le coup le tire de son attente ; à zéro, il tombe, et revient `tempsAvantLeRetour` temps après le dernier
         // temps atteint. Vrai s'il vient de tomber. Tombé, il ne perd plus rien.
         public bool Encaisser(float degats, Horloge horloge, long echantillons)
         {
             if (Etat == EtatDeLEnnemi.Tombe) return false;
+            Eveiller();
             PointsDeVie = Mathf.Max(0, PointsDeVie - degats);
             if (PointsDeVie > 0) return false;
             Etat = EtatDeLEnnemi.Tombe;
