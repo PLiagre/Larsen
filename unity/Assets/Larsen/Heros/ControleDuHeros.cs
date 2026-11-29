@@ -228,7 +228,7 @@ namespace Larsen
             for (int i = 0; i < cibles.Count; i++)
             {
                 var cible = cibles[i];
-                if (cible == null || !cible.isActiveAndEnabled) continue;
+                if (cible == null || !cible.isActiveAndEnabled || !cible.Touchable) continue;
                 if (!Frappe.Touche(ici, Automate.Regard, cible.transform.position, cible.Rayon, reglages.porteeDuCoup, reglages.demiAngleDuCoup)) continue;
                 if (Automate.Toucher(cible)) Impact(cible);
             }

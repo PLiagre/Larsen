@@ -1,0 +1,166 @@
+using System;
+using Larsen.Coeur;
+using UnityEngine;
+
+namespace Larsen
+{
+    // L'ennemi de contact en scène : il donne à son automate (`Ennemi`) le temps de jeu, sa position, celle du héros et
+    // l'horloge du morceau, déplace son corps (un CharacterController, qui ne traverse pas les bords) et applique
+    // l'issue de chaque coup qui se résout (`Defense`).
+    //   - Le coup se résout à la fin de la fenêtre du joueur sur le temps de la frappe : le temps de la frappe, plus le
+    //     décalage calibré et la demi-fenêtre du joueur (jamais avant le temps).
+    //   - Touché, le héros perd les dégâts du coup ; renvoyé, l'ennemi perd les dégâts du renvoi et reste étourdi ;
+    //     bloqué, évité ou traversé, personne ne perd rien.
+    //   - Le coup du héros le blesse de ses dégâts, bonus du temps compris, et l'éclaire en blanc le temps de son éclair.
+    //   - À zéro, il tombe : son corps disparaît, le coup du héros ne le touche plus, et le héros le traverse. Il revient
+    //     à sa place de départ, la vie pleine.
+    // Il passe après le héros à chaque image : une pression de cette image est jugée avant que le coup se résolve.
+    // Comme toute cible, il s'inscrit au registre dans l'éditeur aussi ; il n'avance que le jeu lancé, ou quand un test
+    // le fait avancer. Tous les chiffres viennent de `reglages` et des préférences du joueur.
+    [ExecuteAlways]
+    [DefaultExecutionOrder(1)]
+    [RequireComponent(typeof(CharacterController))]
+    public sealed class ControleDeLEnnemi : Cible
+    {
+        static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
+
+        public ReglagesDeLEnnemi reglages;
+        public ControleDuHeros heros;
+        [Tooltip("le morceau sur lequel ses coups tombent ; sans lui, il approche mais ne frappe pas")]
+        public HorlogeDuMorceau horloge;
+
+        // Un coup vient de se résoudre, avec son issue.
+        public event Action<IssueDuCoup> UnCoupEstResolu;
+
+        Ennemi automate;
+        CharacterController corps;
+        MaterialPropertyBlock eclaire;
+        float eclairRestant;
+        Vector3 depart;
+        bool departNote;
+
+        public Ennemi Automate => automate ?? (automate = new Ennemi(reglages));
+        public CharacterController CorpsDeLEnnemi => corps != null ? corps : (corps = GetComponent<CharacterController>());
+        public bool Eclaire => eclairRestant > 0;
+        public int CoupsResolus { get; private set; }
+        public IssueDuCoup DerniereIssue { get; private set; }
+        public override bool Touchable => Automate.Etat != EtatDeLEnnemi.Tombe;
+
+        void Update()
+        {
+            if (!Application.isPlaying) return;
+            Avancer(Time.deltaTime);
+        }
+
+        // L'horloge du cœur, si le morceau joue et a commencé ; nulle sinon.
+        Horloge HorlogeEnCours => horloge != null && horloge.Commence ? horloge.Horloge : null;
+        long Echantillons => horloge != null ? horloge.EchantillonsJoues : 0;
+
+        // De la frappe à la résolution, en secondes : le décalage calibré et la demi-fenêtre du joueur.
+        public double RetardDeResolution
+        {
+            get
+            {
+                var p = horloge != null ? horloge.Preferences : null;
+                return p == null ? 0 : Math.Max(0, TimeSpan.FromMilliseconds(p.DecalageMs + p.DemiFenetreMs).TotalSeconds);
+            }
+        }
+
+        // Fait passer `dt` secondes, comme une image du jeu.
+        public void Avancer(float dt)
+        {
+            if (reglages == null || heros == null) return;
+            if (!departNote)
+            {
+                depart = transform.position;
+                departNote = true;
+            }
+            var ici = transform.position;
+            var cible = heros.transform.position;
+            var h = HorlogeEnCours;
+            long echantillons = Echantillons;
+            var pas = Automate.Avancer(dt, new Vector2(ici.x, ici.z), new Vector2(cible.x, cible.z), h, echantillons, RetardDeResolution);
+            if (pas.Deplacement != Vector2.zero && CorpsDeLEnnemi.enabled) CorpsDeLEnnemi.Move(new Vector3(pas.Deplacement.x, 0, pas.Deplacement.y));
+            Orienter(cible);
+            if (pas.Frappe) Resoudre(pas.Attaque, h, echantillons);
+            if (pas.Revenu) Revenir();
+            EteindreLEclair(dt);
+        }
+
+        void Resoudre(AttaqueDeLEnnemi attaque, Horloge h, long echantillons)
+        {
+            var ou = heros.transform.position;
+            bool dedans = attaque.Touche(new Vector2(ou.x, ou.z), heros.Corps.radius);
+            var issue = Defense.Juger(attaque.Frappe, heros.TempsDeLaDerniereParade, heros.TempsDuDernierDash, heros.Automate.Bloque, dedans);
+            if (issue == IssueDuCoup.Touche) heros.Recevoir(reglages.degatsDuCoup);
+            if (issue == IssueDuCoup.Renvoye)
+            {
+                Blesser(reglages.degatsDuRenvoi, h, echantillons);
+                Automate.Etourdir(h, echantillons);
+            }
+            CoupsResolus++;
+            DerniereIssue = issue;
+            UnCoupEstResolu?.Invoke(issue);
+        }
+
+        // Le coup du héros vient de le toucher.
+        public override void Encaisser(ReglagesDuHeros reglage, float degats) => Blesser(degats, HorlogeEnCours, Echantillons);
+
+        void Blesser(float degats, Horloge h, long echantillons)
+        {
+            if (!Touchable) return;
+            eclairRestant = reglages.dureeDeLEclair;
+            Peindre();
+            if (Automate.Encaisser(degats, h, echantillons)) Tomber();
+        }
+
+        void Tomber()
+        {
+            eclairRestant = 0;
+            Peindre();
+            Montrer(false);
+        }
+
+        void Revenir()
+        {
+            CorpsDeLEnnemi.enabled = false;
+            transform.position = depart;
+            Montrer(true);
+        }
+
+        // Le corps et ses rendus se montrent, ou disparaissent pendant la chute.
+        void Montrer(bool visible)
+        {
+            CorpsDeLEnnemi.enabled = visible;
+            foreach (var rendu in GetComponentsInChildren<Renderer>(true))
+                rendu.enabled = visible;
+        }
+
+        void Orienter(Vector3 cible)
+        {
+            if (Automate.Etat != EtatDeLEnnemi.Approche) return;
+            var vers = cible - transform.position;
+            vers.y = 0;
+            if (vers != Vector3.zero) transform.rotation = Quaternion.LookRotation(vers, Vector3.up);
+        }
+
+        // L'éclair vit en temps de l'image, comme celui du mannequin.
+        void EteindreLEclair(float dt)
+        {
+            if (eclairRestant <= 0) return;
+            eclairRestant -= dt;
+            if (eclairRestant <= 0) Peindre();
+        }
+
+        void Peindre()
+        {
+            if (eclaire == null)
+            {
+                eclaire = new MaterialPropertyBlock();
+                eclaire.SetColor(COULEUR, Color.white);
+            }
+            foreach (var rendu in GetComponentsInChildren<Renderer>(true))
+                rendu.SetPropertyBlock(Eclaire ? eclaire : null);
+        }
+    }
+}

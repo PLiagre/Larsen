@@ -21,7 +21,7 @@ MonoBehaviour:
   degatsDuCoup: 10
   dureeDuDash: 0.18
   distanceDuDash: 4.5
-  dureeDeLaParade: 0.3
+  dureeDeLaParade: 0.4
   dureeDeLaRecuperationDeLaParade: 0.25
   pointsDeVie: 5
   dureeDeLEclairDuHeros: 0.15

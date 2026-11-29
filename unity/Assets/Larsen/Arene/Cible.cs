@@ -16,6 +16,9 @@ namespace Larsen
 
         public Collider Corps => GetComponent<Collider>();
 
+        // Faux tant que le coup du héros ne peut pas la toucher : un ennemi tombé, par exemple.
+        public virtual bool Touchable => true;
+
         // Le rayon du corps dans le plan du sol.
         public float Rayon
         {

@@ -504,7 +504,7 @@ mise en attente.
 - Sa direction se fige à la pression : le stick, sinon le regard.
 - Il parcourt sa distance en sa durée.
 - Pendant le dash seulement, le héros traverse les corps des cibles (le
-  mannequin), jamais les bords de l'arène.
+  mannequin, l'ennemi), jamais les bords de l'arène.
 
 **La parade**
 
@@ -517,7 +517,8 @@ mise en attente.
   l'attaque comme une nouvelle parade attendent sa fin. Un mouvement ne l'abrège
   pas ; seul le dash la coupe. La parade ne se répète donc pas sans pause.
 - La parade et le dash retiennent le temps du morceau de leur dernière pression
-  quand elle était sur le temps (« Le jugement du temps »).
+  quand elle était sur le temps (« Le jugement du temps ») : c'est lui que le coup
+  de l'ennemi compare au sien (« La défense »).
 
 **La vie**
 
@@ -561,7 +562,7 @@ un test garde ce tableau égal à l'asset.
 | dégâts du coup | `degatsDuCoup` | 10 points |
 | durée du dash | `dureeDuDash` | 0,18 s |
 | distance du dash | `distanceDuDash` | 4,5 m |
-| durée de la parade | `dureeDeLaParade` | 0,3 s |
+| durée de la parade | `dureeDeLaParade` | 0,4 s |
 | durée de la récupération de la parade | `dureeDeLaRecuperationDeLaParade` | 0,25 s |
 | points de vie | `pointsDeVie` | 5 points |
 | durée de l'éclair du héros | `dureeDeLEclairDuHeros` | 0,15 s |
@@ -796,7 +797,7 @@ sur un temps de la carte. Seule sa marche compte en secondes de jeu.
   la fin de la fenêtre où un geste du joueur, corrigé de son décalage calibré,
   est encore sur le temps de la frappe. Ce retard n'est jamais négatif, donc le
   coup ne se résout jamais avant son temps. Ce que le coup fait au héros est
-  écrit dans « La défense ».
+  écrit dans « La défense » plus bas.
 - **Récupération.** Après le coup, jusqu'au temps de la frappe plus
   `tempsDeRecuperation`, puis il approche de nouveau.
 - **Étourdi.** Quand son coup lui est renvoyé : son attaque est perdue, et il
@@ -849,7 +850,65 @@ PC :
 - Un `tempsDAnnonce` changé dans le réglage change l'annonce. Sans morceau,
   aucune frappe.
 
+## La défense
+
+**Quand.** Le coup de l'ennemi se résout à la fin de la fenêtre du joueur sur le
+temps de la frappe : l'instant de la frappe, plus le décalage calibré et la
+demi-fenêtre du joueur (90 ms au départ), jamais avant l'instant de la frappe.
+Une parade ou un dash pressé jusque-là, et jugé sur le temps de la frappe,
+compte donc. À chaque image, le héros passe avant l'ennemi : une pression de
+l'image où le coup se résout est jugée avant lui.
+
+**L'issue**, dans cet ordre, à l'instant de la résolution :
+
+| issue | quand | ce qui se passe |
+|---|---|---|
+| renvoyé | la dernière parade a été pressée sur le temps de la frappe | le héros ne perd rien ; l'ennemi perd `degatsDuRenvoi`, s'éclaire et reste étourdi |
+| traversé | le dernier dash a été pressé sur le temps de la frappe | personne ne perd rien, même si le corps du héros est resté dans la zone |
+| bloqué | le héros est en parade (pas dans sa récupération), pressée hors du temps | personne ne perd rien |
+| évité | le corps du héros ne touche pas la zone | personne ne perd rien |
+| touché | sinon | le héros perd `degatsDuCoup` |
+
+« Sur le temps de la frappe » veut dire : jugé sur le temps, et rapporté à ce
+temps-là (« Le jugement du temps »).
+
+**Le tempo récompense et ne punit jamais.** Hors du temps, la parade bloque
+toute sa durée et le dash emporte le corps sur toute sa distance. Il leur manque
+seulement le renvoi et la traversée. Une parade de 0,4 s pressée jusqu'à 310 ms
+avant la frappe bloque encore à la résolution. Un geste pressé après la
+résolution arrive trop tard : le coup est déjà parti.
+
+**L'ennemi touché.** Le coup du héros le blesse de ses dégâts, bonus du temps
+compris, et l'éclaire en blanc pendant `dureeDeLEclair`. À zéro, il tombe : son
+corps disparaît, le coup du héros ne le touche plus et le héros passe à travers.
+Il revient ensuite à sa place de départ (« Les ennemis »).
+
+**La chute du héros.** À zéro point de vie, le héros tombe et la scène active se
+recharge : le héros repart avec toute sa vie, et l'ennemi à sa place.
+
+### Ses preuves
+
+`DefenseTests`, dans les tests EditMode `Larsen.Tests`. Un joueur scripté pare
+ou dashe à un écart connu du temps de la frappe, posé à l'échantillon près, image
+par image (4 ms). L'ennemi est à portée, et sa zone couvre le héros :
+
+- à 0 ms et aux deux bornes de la demi-fenêtre, la parade renvoie (l'ennemi perd
+  les dégâts du renvoi, le héros rien), et un dash court, qui laisse le corps
+  dans la zone, traverse sans dégât ;
+- un échantillon avant la borne en avance, et au demi-temps, la parade bloque
+  sans renvoyer, et le dash entier sort de la zone et évite le coup, sur toute
+  sa distance ;
+- hors du temps, le dash court qui laisse le corps dans la zone est touché ; une
+  parade ou un dash pressé 60 ms après la fin de la fenêtre arrive après le coup ;
+- un décalage calibré de +30 ms fait renvoyer une parade 105 ms en retard, et
+  sortir de la fenêtre une parade 75 ms en avance, qui ne fait plus que bloquer ;
+- à zéro point de vie, la chute est annoncée une seule fois et le recommencement
+  appelé une fois ;
+- le coup du héros sur le temps blesse l'ennemi de ses dégâts avec le bonus ;
+  tombé, l'ennemi disparaît et ne se touche plus, puis revient à sa place ;
+- l'ennemi marche sur le héros sans traverser un bord, et s'arrête à sa portée.
+
 ## Les sections à venir
 
-Chacune est écrite par le lot qui pose la règle : la défense, le combo et les
-couches, les salles, le butin.
+Chacune est écrite par le lot qui pose la règle : le combo et les couches, les
+salles, le butin.
