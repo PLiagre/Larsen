@@ -62,3 +62,20 @@ def test_le_pilote_passe_toutes_les_deux_minutes():
     tours = [q for q in heure if "pilote" in _roles(q)]
     assert len(tours) == 30
     assert all(int(q[-2:]) % 2 == 0 for q in tours)
+
+
+def test_les_scripts_que_cron_et_le_proprietaire_lancent_sont_executables_dans_git():
+    """Le défaut : entrés dans le dépôt depuis Windows, ils étaient en 100644, et le VPS répondait
+    « Permission denied » à l'installeur comme à cron. Un script qui se lance porte un shebang ; ceux que
+    d'autres lisent (`lib.sh`, les profils) n'en portent pas."""
+    import subprocess
+
+    crons = RACINE / "atelier" / "crons"
+    sortie = subprocess.run(["git", "ls-files", "-s", "--", "atelier/crons"], cwd=RACINE, capture_output=True,
+                            text=True, encoding="utf-8", check=True).stdout
+    modes = {ligne.split("\t", 1)[1]: ligne.split()[0] for ligne in sortie.splitlines()}
+    lances = [f for f in sorted(crons.rglob("*")) if f.is_file() and f.read_bytes().startswith(b"#!")]
+    assert len(lances) >= 4, "le répartiteur, le tour, l'installeur et la boucle au moins"
+    for script in lances:
+        chemin = script.relative_to(RACINE).as_posix()
+        assert modes.get(chemin) == "100755", f"{chemin} est en {modes.get(chemin)} : git update-index --chmod=+x {chemin}"
