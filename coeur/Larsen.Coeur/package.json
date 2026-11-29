@@ -1,0 +1,7 @@
+{
+  "name": "com.larsen.coeur",
+  "version": "0.1.0",
+  "displayName": "Larsen — le cœur",
+  "description": "Les règles du jeu en C# sans Unity : l'horloge du morceau, le jugement du temps. Unity les lit telles quelles, sans moteur.",
+  "unity": "6000.0"
+}

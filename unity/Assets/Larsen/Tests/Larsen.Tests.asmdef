@@ -3,6 +3,7 @@
   "rootNamespace": "Larsen.Tests",
   "references": [
     "Larsen",
+    "Larsen.Coeur",
     "Larsen.Editeur",
     "Unity.RenderPipelines.Universal.Runtime",
     "Unity.InputSystem",

@@ -1,0 +1,13 @@
+<Project>
+
+  <!--
+    Ce dossier est aussi un paquet Unity, que Unity compile depuis ses sources. Ce que dotnet
+    fabrique va dans des dossiers qui finissent par « ~ », que Unity ignore : un AssemblyInfo.cs
+    généré n'entre jamais dans l'assembly d'Unity. MSBuild les exclut de ses propres sources.
+  -->
+  <PropertyGroup>
+    <BaseOutputPath>bin~\</BaseOutputPath>
+    <BaseIntermediateOutputPath>obj~\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+
+</Project>

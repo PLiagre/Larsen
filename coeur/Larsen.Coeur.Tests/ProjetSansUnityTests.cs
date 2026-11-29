@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using NUnit.Framework;
@@ -11,7 +12,9 @@ namespace Larsen.Coeur.Tests
     /// <summary>
     /// Garde le cœur du jeu sans Unity : aucune assembly d'Unity dans son projet,
     /// aucun <c>using</c> d'Unity ni lecture de l'horloge du système dans ses sources.
-    /// Le temps se lit sur l'horloge audio, que le cœur reçoit en paramètre.
+    /// Le temps se lit sur l'horloge audio, que le cœur reçoit en paramètre. Le même dossier est un
+    /// paquet Unity, compilé depuis ses sources : son asmdef ferme le cœur au moteur, le manifeste
+    /// d'Unity le désigne, et chacun de ses fichiers a son .meta.
     /// </summary>
     public class ProjetSansUnityTests
     {
@@ -158,11 +161,144 @@ namespace Larsen.Coeur.Tests
             Assert.That(fautes, Is.Empty, "Lectures interdites :\n" + string.Join("\n", fautes));
         }
 
+        // Ce que dotnet fabrique : bin et obj, ou bin~ et obj~ quand le projet est aussi un paquet Unity.
         private static bool EstSousBinOuObj(string projet, string fichier)
         {
             string premier = Path.GetRelativePath(projet, fichier)
-                .Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
+                .Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0].TrimEnd('~');
             return premier == "bin" || premier == "obj";
+        }
+
+        // ------------------------------- le cœur, paquet Unity
+
+        private const string NomDuPaquet = "com.larsen.coeur";
+
+        /// <summary>
+        /// Ce qu'une définition d'assembly d'Unity ouvre au moteur : sans <c>noEngineReferences</c> vrai,
+        /// UnityEngine y est visible ; une référence, une assembly précompilée ou des références
+        /// imposées y feraient entrer autre chose que le cœur.
+        /// </summary>
+        internal static List<string> OuverturesAuMoteur(string texteDeLAsmdef)
+        {
+            using JsonDocument document = JsonDocument.Parse(texteDeLAsmdef);
+            JsonElement racine = document.RootElement;
+            var ouvertures = new List<string>();
+            if (!racine.TryGetProperty("noEngineReferences", out JsonElement sansMoteur) || sansMoteur.ValueKind != JsonValueKind.True)
+            {
+                ouvertures.Add("noEngineReferences n'est pas vrai : UnityEngine est visible");
+            }
+            foreach (string liste in new[] { "references", "precompiledReferences" })
+            {
+                if (racine.TryGetProperty(liste, out JsonElement valeurs) && valeurs.ValueKind == JsonValueKind.Array && valeurs.GetArrayLength() > 0)
+                {
+                    ouvertures.Add($"{liste} n'est pas vide : {valeurs.GetRawText()}");
+                }
+            }
+            if (racine.TryGetProperty("overrideReferences", out JsonElement imposees) && imposees.ValueKind == JsonValueKind.True)
+            {
+                ouvertures.Add("overrideReferences est vrai");
+            }
+            return ouvertures;
+        }
+
+        /// <summary>
+        /// Les fichiers du paquet sans leur .meta, et les .meta sans leur fichier. Unity ignore les noms qui
+        /// commencent par un point ou finissent par « ~ ».
+        /// </summary>
+        internal static List<string> MetasEnFaute(IEnumerable<string> nomsDuDossier)
+        {
+            var noms = new HashSet<string>(nomsDuDossier.Where(n => !n.StartsWith(".") && !n.EndsWith("~")), StringComparer.Ordinal);
+            var fautes = new List<string>();
+            foreach (string nom in noms.OrderBy(n => n, StringComparer.Ordinal))
+            {
+                if (nom.EndsWith(".meta", StringComparison.Ordinal))
+                {
+                    if (!noms.Contains(nom.Substring(0, nom.Length - ".meta".Length)))
+                    {
+                        fautes.Add($"{nom} n'a pas de fichier");
+                    }
+                }
+                else if (!noms.Contains(nom + ".meta"))
+                {
+                    fautes.Add($"{nom} n'a pas de .meta");
+                }
+            }
+            return fautes;
+        }
+
+        [Test]
+        public void UneAsmdefOuverteAuMoteurEstDetectee()
+        {
+            Assert.That(OuverturesAuMoteur("{\"name\":\"A\",\"noEngineReferences\":true,\"references\":[]}"), Is.Empty, "une asmdef fermée");
+            Assert.That(OuverturesAuMoteur("{\"name\":\"A\"}"), Has.Count.EqualTo(1), "sans noEngineReferences");
+            Assert.That(OuverturesAuMoteur("{\"name\":\"A\",\"noEngineReferences\":false}"), Has.Count.EqualTo(1), "noEngineReferences faux");
+            Assert.That(OuverturesAuMoteur("{\"name\":\"A\",\"noEngineReferences\":true,\"references\":[\"Unity.Mathematics\"]}"), Has.Count.EqualTo(1), "une référence");
+            Assert.That(OuverturesAuMoteur("{\"name\":\"A\",\"noEngineReferences\":true,\"overrideReferences\":true,\"precompiledReferences\":[\"x.dll\"]}"),
+                Has.Count.EqualTo(2), "des références imposées et précompilées");
+        }
+
+        [Test]
+        public void UnFichierSansMetaOuUnMetaSansFichierEstDetecte()
+        {
+            Assert.That(MetasEnFaute(new[] { "A.cs", "A.cs.meta", "bin~", "obj~", ".vs" }), Is.Empty);
+            Assert.That(MetasEnFaute(new[] { "A.cs", "A.cs.meta", "B.cs" }), Is.EqualTo(new[] { "B.cs n'a pas de .meta" }));
+            Assert.That(MetasEnFaute(new[] { "A.cs", "A.cs.meta", "C.cs.meta" }), Is.EqualTo(new[] { "C.cs.meta n'a pas de fichier" }));
+        }
+
+        [Test]
+        public void LAsmdefDuPaquetFermeLeCoeurAuMoteur()
+        {
+            string asmdef = Path.Combine(DossierDuCoeur.Racine(), "Larsen.Coeur", "Larsen.Coeur.asmdef");
+            Assert.That(File.Exists(asmdef), $"Définition d'assembly introuvable : {asmdef}");
+
+            using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(asmdef)))
+            {
+                Assert.That(document.RootElement.GetProperty("name").GetString(), Is.EqualTo("Larsen.Coeur"),
+                    "l'assembly d'Unity porte le nom de celle de dotnet");
+            }
+            List<string> ouvertures = OuverturesAuMoteur(File.ReadAllText(asmdef));
+            Assert.That(ouvertures, Is.Empty, string.Join(" ; ", ouvertures));
+        }
+
+        [Test]
+        public void LeProjetUnityLitLePaquetDuCoeur()
+        {
+            string paquet = Path.Combine(DossierDuCoeur.Racine(), "Larsen.Coeur");
+            using (JsonDocument description = JsonDocument.Parse(File.ReadAllText(Path.Combine(paquet, "package.json"))))
+            {
+                Assert.That(description.RootElement.GetProperty("name").GetString(), Is.EqualTo(NomDuPaquet));
+            }
+
+            string dossierDesPaquets = Path.Combine(DossierDuCoeur.Racine(), "..", "unity", "Packages");
+            using JsonDocument manifeste = JsonDocument.Parse(File.ReadAllText(Path.Combine(dossierDesPaquets, "manifest.json")));
+            Assert.That(manifeste.RootElement.GetProperty("dependencies").TryGetProperty(NomDuPaquet, out JsonElement source),
+                $"unity/Packages/manifest.json ne lit pas {NomDuPaquet}");
+            string? valeur = source.GetString();
+            Assert.That(valeur, Does.StartWith("file:"), "le cœur est un paquet local : Unity lit ses sources telles quelles");
+            string dossier = Path.GetFullPath(Path.Combine(dossierDesPaquets, valeur!.Substring("file:".Length)));
+            Assert.That(dossier, Is.EqualTo(Path.GetFullPath(paquet)), "le manifeste désigne un autre dossier que le cœur");
+        }
+
+        [Test]
+        public void ChaqueFichierDuPaquetASonMeta()
+        {
+            // Unity écrirait un .meta manquant au premier passage du PC, avec un guid au hasard : un fichier
+            // ajouté au cœur sans le sien est une faute ici, qui se voit sans Unity. Un .meta s'écrit à la
+            // main : « fileFormatVersion: 2 », puis « guid: » et 32 chiffres hexadécimaux neufs.
+            string paquet = Path.Combine(DossierDuCoeur.Racine(), "Larsen.Coeur");
+            string[] noms = Directory.EnumerateFileSystemEntries(paquet).Select(Path.GetFileName).Select(n => n!).ToArray();
+            Assert.That(noms.Count(n => n.EndsWith(".cs", StringComparison.Ordinal)), Is.GreaterThan(0), "aucune source : le contrôle ne prouve rien");
+
+            List<string> fautes = MetasEnFaute(noms);
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+
+            var guids = new Dictionary<string, string>();
+            foreach (string meta in noms.Where(n => n.EndsWith(".meta", StringComparison.Ordinal)))
+            {
+                Match guid = Regex.Match(File.ReadAllText(Path.Combine(paquet, meta)), @"^guid: ([0-9a-f]{32})\s*$", RegexOptions.Multiline);
+                Assert.That(guid.Success, $"{meta} n'a pas de guid");
+                Assert.That(guids.TryAdd(guid.Groups[1].Value, meta), $"{meta} a le guid de {guids.GetValueOrDefault(guid.Groups[1].Value)}");
+            }
         }
     }
 }

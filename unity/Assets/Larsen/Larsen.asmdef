@@ -2,6 +2,7 @@
   "name": "Larsen",
   "rootNamespace": "Larsen",
   "references": [
+    "Larsen.Coeur",
     "Unity.InputSystem"
   ],
   "autoReferenced": true

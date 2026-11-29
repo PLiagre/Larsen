@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.larsen.coeur": "file:../../coeur/Larsen.Coeur",
     "com.unity.inputsystem": "1.13.1",
     "com.unity.render-pipelines.universal": "17.0.4",
     "com.unity.test-framework": "1.4.6",
