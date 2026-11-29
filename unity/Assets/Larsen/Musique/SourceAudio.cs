@@ -11,10 +11,25 @@ namespace Larsen
         int Frequence { get; }
     }
 
+    // Une sortie audio qui dit la taille de ses tampons de mixage, en échantillons : le fil audio peut avoir mixé
+    // jusque-là au-delà de ce que l'horloge audio annonce. Une source qui ne le dit pas prend celle de la sortie d'Unity.
+    public interface ITamponDeMixage
+    {
+        int Tampon { get; }
+    }
+
     // La sortie audio d'Unity : `AudioSettings.dspTime` avance d'un tampon de mixage entier à la fois.
-    public sealed class SourceAudioDuJeu : ISourceAudio
+    public sealed class SourceAudioDuJeu : ISourceAudio, ITamponDeMixage
     {
         public double TempsDsp => AudioSettings.dspTime;
         public int Frequence => AudioSettings.outputSampleRate;
+        public int Tampon => TamponDeLaSortie();
+
+        // La taille des tampons de mixage de la sortie d'Unity, en échantillons.
+        public static int TamponDeLaSortie()
+        {
+            AudioSettings.GetDSPBufferSize(out int longueur, out _);
+            return longueur;
+        }
     }
 }

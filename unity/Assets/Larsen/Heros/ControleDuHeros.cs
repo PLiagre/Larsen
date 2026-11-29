@@ -21,7 +21,8 @@ namespace Larsen
     //   - La parade et le dash retiennent le temps de leur dernière pression si elle était sur le temps, -1 sinon :
     //     c'est ce temps qu'une attaque ennemie compare au sien. Le jugement n'enlève rien au geste.
     //   - Le héros a ses points de vie. Un coup reçu (`Recevoir`) en retire ses dégâts, l'éclaire en blanc et fait
-    //     trembler la caméra : jamais la couleur du danger. À zéro, il tombe et l'annonce une seule fois (`EstTombe`).
+    //     trembler la caméra : jamais la couleur du danger. Il annonce chaque coup reçu (`UnCoupEstRecu`). À zéro, il
+    //     tombe et l'annonce une seule fois (`EstTombe`).
     // Tous les chiffres viennent de `reglages` et des réglages du temps de `horloge`.
     [RequireComponent(typeof(CharacterController))]
     public sealed class ControleDuHeros : MonoBehaviour
@@ -36,6 +37,8 @@ namespace Larsen
 
         // Un geste vient de partir, jugé à sa pression.
         public event Action<GesteDuHeros> UnGesteEstJuge;
+        // Un coup vient d'être reçu, de tant de dégâts.
+        public event Action<int> UnCoupEstRecu;
         // Les points de vie viennent de tomber à zéro.
         public event Action EstTombe;
 
@@ -187,6 +190,7 @@ namespace Larsen
             eclairRestant = reglages.dureeDeLEclairDuHeros;
             PeindreLEclair();
             Tremblement.Declencher(reglages.amplitudeDuTremblement, reglages.dureeDuTremblement, reglages.frequenceDuTremblement);
+            UnCoupEstRecu?.Invoke(degats);
             if (Tombe) EstTombe?.Invoke();
         }
 

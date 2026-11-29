@@ -10,7 +10,8 @@ namespace Larsen.Tests
 {
     // L'arène que le joueur ouvre : la première scène du build porte le héros, un mannequin, la caméra qui le
     // suit, l'éclat éteint, le morceau sur lequel ses gestes se jugent, l'anneau du temps sous lui, l'écran du
-    // temps, fermé, un ennemi loin de lui avec sa zone cachée, le recommencement de la scène et la jauge de vie.
+    // temps, fermé, un ennemi loin de lui avec sa zone cachée, le recommencement de la scène, la jauge de vie, et le
+    // combo qui ouvre les couches du morceau.
     public class AreneTests
     {
         static string PremiereScene()
@@ -194,6 +195,41 @@ namespace Larsen.Tests
                 var jauges = Dans<JaugeDeVie>(scene);
                 Assert.That(jauges, Has.Length.EqualTo(1), "l'arène doit porter une seule jauge de vie");
                 Assert.That(jauges[0].heros, Is.SameAs(heros), "la jauge ne montre pas la vie du héros de la scène");
+            });
+        }
+
+        [Test]
+        public void LeComboSuitLeHerosEtOuvreLesCouchesDuMorceau()
+        {
+            var livre = AssetDatabase.LoadAssetAtPath<ReglagesDesCouches>(CouchesEnSceneTests.CHEMIN_DES_COUCHES);
+            Assert.That(livre, Is.Not.Null, "les réglages des couches ne sont pas à " + CouchesEnSceneTests.CHEMIN_DES_COUCHES);
+            DansLaScene(scene =>
+            {
+                var heros = Dans<ControleDuHeros>(scene)[0];
+                var horloge = Dans<HorlogeDuMorceau>(scene)[0];
+                var combos = Dans<ComboDuHeros>(scene);
+                Assert.That(combos, Has.Length.EqualTo(1), "l'arène doit porter un seul combo");
+                Assert.That(combos[0].heros, Is.SameAs(heros), "le combo ne compte pas les gestes du héros de la scène");
+                Assert.That(combos[0].horloge, Is.SameAs(horloge), "le combo ne lit pas le morceau de la scène");
+                Assert.That(combos[0].reglages, Is.SameAs(livre), "le combo n'a pas les réglages des couches livrés");
+                Assert.That(horloge.couches, Is.SameAs(livre), "le morceau de la scène ne joue pas ses couches");
+                Assert.That(horloge.GetComponentsInChildren<AudioSource>(true), Has.Length.EqualTo(1),
+                    "des sources de couches sont posées dans la scène : elles se fabriquent au départ du morceau");
+            });
+        }
+
+        [Test]
+        public void LeCompteurDuComboSuitLeComboEtLeHerosDeLaScene()
+        {
+            DansLaScene(scene =>
+            {
+                var heros = Dans<ControleDuHeros>(scene)[0];
+                var combo = Dans<ComboDuHeros>(scene)[0];
+                var compteurs = Dans<CompteurDuCombo>(scene);
+                Assert.That(compteurs, Has.Length.EqualTo(1), "l'arène doit porter un seul compteur du combo");
+                Assert.That(compteurs[0].combo, Is.SameAs(combo), "le compteur ne dit pas le combo de la scène");
+                Assert.That(compteurs[0].heros, Is.SameAs(heros), "le compteur ne suit pas le héros de la scène");
+                Assert.That(compteurs[0].GetComponentsInChildren<Canvas>(true), Is.Empty, "la toile du compteur est posée dans la scène : elle se fabrique au démarrage");
             });
         }
 

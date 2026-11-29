@@ -62,7 +62,7 @@ namespace Larsen.Captures
             horloge.UtiliserLesPreferences(new PreferencesDuTemps(horloge.reglages, null));
             if (!horloge.Demarrer(source)) throw new InvalidOperationException("le morceau ne part pas");
             // La musique se tait : l'horloge figée ne doit pas se recaler sur une source qui, elle, avancerait.
-            horloge.GetComponent<AudioSource>().Stop();
+            horloge.Taire();
             source.TempsDsp = horloge.Depart + TEMPS_DU_GESTE * 60.0 / horloge.reglages.tempo;
 
             camera.transform.position = (controle.transform.position + mannequin.transform.position) / 2f - camera.transform.forward * DISTANCE_M;

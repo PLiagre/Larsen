@@ -47,7 +47,7 @@ namespace Larsen.Captures
             horloge.UtiliserLesPreferences(new PreferencesDuTemps(horloge.reglages, null));
             if (!horloge.Demarrer(source)) throw new InvalidOperationException("le morceau ne part pas");
             // La musique se tait : l'horloge figée ne doit pas se recaler sur une source qui, elle, avancerait.
-            horloge.GetComponent<AudioSource>().Stop();
+            horloge.Taire();
             double duree = 60.0 / horloge.reglages.tempo;
 
             // L'ennemi, frais, à portée du héros ; il décide son attaque au milieu du temps qui précède le début.

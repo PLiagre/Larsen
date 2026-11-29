@@ -722,11 +722,11 @@ revoir manette en main.
 | durée de la grosse caisse | `dureeDeLaGrosseCaisse` | 0,22 s |
 | fréquence de départ de la grosse caisse | `frequenceDeDepartDeLaGrosseCaisse` | 160 Hz |
 | fréquence d'arrivée de la grosse caisse | `frequenceDArriveeDeLaGrosseCaisse` | 48 Hz |
-| volume de la grosse caisse | `volumeDeLaGrosseCaisse` | 0,55 |
+| volume de la grosse caisse | `volumeDeLaGrosseCaisse` | 0,3 |
 | durée de la caisse claire | `dureeDeLaCaisseClaire` | 0,16 s |
-| volume de la caisse claire | `volumeDeLaCaisseClaire` | 0,25 |
+| volume de la caisse claire | `volumeDeLaCaisseClaire` | 0,14 |
 | durée du charleston | `dureeDuCharleston` | 0,04 s |
-| volume du charleston | `volumeDuCharleston` | 0,12 |
+| volume du charleston | `volumeDuCharleston` | 0,06 |
 | demi-fenêtre de départ | `demiFenetreDeDepart` | 90 ms |
 | demi-fenêtre la plus étroite | `demiFenetreMin` | 40 ms |
 | demi-fenêtre la plus large | `demiFenetreMax` | 150 ms |
@@ -969,7 +969,254 @@ par image (4 ms). L'ennemi est à portée, et sa zone couvre le héros :
   tombé, l'ennemi disparaît et ne se touche plus, puis revient à sa place ;
 - l'ennemi marche sur le héros sans traverser un bord, et s'arrête à sa portée.
 
+## Le combo et les couches
+
+Le combo compte les gestes justes de suite ; plus il monte, plus le morceau
+ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
+
+**Le combo**
+
+- Il monte d'un par geste pressé sur le temps : l'attaque, le dash ou la
+  parade, quand l'action est acceptée et jugée sur le temps (« Le jugement du
+  temps »).
+- Il ne dépasse pas `comboMaximal`. Le maximum est assez bas pour qu'un seul
+  coup reçu, depuis lui, referme une couche : un joueur qui tient le temps
+  entend encore le morceau retomber quand il est touché. Au maximum, un geste
+  juste ne fait plus monter le combo, mais repousse toujours l'érosion.
+- Un geste hors du temps ne change rien : il n'ajoute ni ne retire, et ne
+  repousse pas l'érosion.
+- Un coup reçu retire `chuteSurUnCoup`, sans descendre sous zéro. Il ne change
+  pas le délai de l'érosion.
+- **L'érosion se lit en temps du morceau.** Soit R l'indice du temps du dernier
+  geste juste. Quand le morceau atteint le temps T sur l'horloge audio,
+  l'érosion totale depuis R vaut max(0, T − R − `tempsAvantLErosion`) ×
+  `erosionParTemps`, sans que le combo descende sous zéro.
+  - Elle dépend du temps atteint, jamais du nombre d'images : le compte est le
+    même quelle que soit leur cadence.
+  - **Un geste juste se compte au temps atteint à son échantillon.** L'érosion
+    due à ce temps passe d'abord, puis le geste ajoute un : le combo ne dépend
+    pas de ce qu'une image a lu ou non avant la pression, ni de l'ordre des
+    objets à l'image. Pressé juste avant le premier temps érodé (rapporté à ce
+    temps, pas encore atteint), il ne doit pas l'érosion de ce temps et gagne
+    un ; pressé juste après, il la doit, puis gagne un. Autour de ce temps,
+    deux gestes justes ne valent donc pas tout à fait pareil : c'est à revoir
+    manette en main.
+  - Une lecture qui recule ne rend rien.
+  - Sans morceau qui joue, aucun geste n'est jugé, donc rien ne monte ; avant le
+    premier échantillon du morceau, rien ne s'érode.
+  - Le morceau se recale sur la musique entendue avant que le combo lise son
+    temps, quel que soit l'ordre des objets à l'image.
+  - **Limite connue** : une pause plus longue qu'une demi-boucle laisse
+    l'horloge en avance de boucles entières que personne n'a entendues (le
+    recalage ramène l'écart dans une demi-boucle). Leurs temps comptent dans
+    l'érosion : une longue pause érode le combo. La correction viendra avec
+    l'écran de pause.
+- Le code vit dans le cœur (`Combo`, `ReglesDuCombo`) et dans `ComboDuHeros`.
+  Quand le morceau joue ses tambours seuls (des couches refusées), le combo
+  monte et s'érode, mais ne demande aucune couche.
+
+**Les seuils et le plafond**
+
+- Les couches ouvertes valent le nombre de seuils que le combo atteint (seuil ≤
+  combo), borné par `couchesDisponibles`, le plafond.
+- Le premier seuil vaut 0 : la première couche joue toujours. Les couches
+  s'ouvrent donc dans l'ordre et se referment dans l'ordre inverse.
+- Le plafond vaut 4 pour l'instant ; le butin le fixera plus tard. Le plafond
+  borne les couches, et le maximum borne le combo.
+- Des règles sont refusées à la construction : des seuils absents, vides, dont
+  le premier n'est pas 0, ou qui ne montent pas strictement ; une chute, un
+  délai ou un pas d'érosion inférieur à 1 ; un plafond hors de [1 ; nombre de
+  seuils] ; un maximum sous le seuil de la dernière couche disponible, qui ne
+  s'ouvrirait jamais.
+
+**Le changement d'état au début de la mesure suivante**
+
+- Une mesure fait `tempsParMesure` temps, et la première commence au temps 0. Le
+  premier échantillon d'une mesure est le premier dont l'instant atteint son
+  premier temps, comme l'horloge le compte.
+- Quand les couches que le combo ouvre diffèrent de celles que le plan attend,
+  le jeu les demande au plan (`CouchesDuMorceau.Vouloir`), avec l'échantillon
+  qu'il lit sur l'horloge audio.
+- Elles s'entendent au premier début de mesure **strictement après l'échantillon
+  lu plus la marge**. La marge vaut `tamponsDAvance` tampons de mixage de la
+  sortie d'Unity : c'est ce que le fil audio a pu déjà mixer.
+- Une demande plus récente remplace un changement qui n'a pas encore pu être
+  mixé. Une demande qui revient aux couches entendues l'annule.
+- Ce qui a pu être mixé n'est jamais réécrit, même quand la lecture recule (un
+  recalage de l'horloge).
+- **Limite connue** : après un recalage qui recule (la reprise d'une pause), le
+  plan garde le point le plus loin que le fil audio a pu mixer avant lui. Les
+  demandes attendent le premier début de mesure après ce point, jusqu'à une
+  demi-boucle plus tard (2 s avec la boucle de 8 temps), et sur la zone
+  rejouée les gains suivent les changements déjà écrits. La correction viendra
+  avec l'écran de pause.
+- Sur une carte à liste de temps qui finit, rien ne se programme après sa
+  dernière mesure.
+
+**Le gain d'une couche**
+
+- Chaque couche joue sur sa propre source. Son gain vaut 1 ouverte et 0 fermée.
+- Il passe de l'un à l'autre en ligne droite sur `rampeDesCouches` secondes,
+  arrondies en échantillons. La rampe part du premier échantillon de la mesure :
+  le gain change dès cet échantillon, et pas avant.
+- Il s'applique dans le fil audio (`OnAudioFilterRead`), trame par trame, chaque
+  canal d'une trame par le même gain.
+- Le premier échantillon d'un tampon vaut arrondi((dspTime − départ) ×
+  fréquence), comme l'horloge du morceau.
+- Le plan, la couche et le départ se transmettent d'un seul coup, au départ du
+  morceau et à chaque recalage.
+- **Limite connue** : à la reprise d'une pause, jusqu'au recalage de l'image
+  suivante, les gains lisent encore l'ancien départ.
+
+**Les quatre couches et leurs pistes**
+
+| couche | ce qu'on entend | piste |
+|---|---|---|
+| 1 | les tambours et les chants | `percussions` |
+| 2 | la basse | `basse` |
+| 3 | les guitares | `reste` |
+| 4 | les chœurs | `voix` |
+
+- Le format est celui du dossier d'un morceau découpé (« Un morceau ») : quatre
+  pistes mono de même longueur et de même fréquence, et leur carte
+  (`PistesDuMorceau`).
+- Tant qu'aucun morceau n'est livré, les quatre pistes sont de synthèse. **Aucun
+  chargeur de dossier n'existe encore** : il viendra avec le premier morceau, et
+  produira le même format.
+- La synthèse (`CouchesDeSynthese`) :
+  - percussions : les tambours du morceau de synthèse, inchangés, plus un chant
+    grave (onde triangle) sur le premier temps de chaque mesure ;
+  - basse : une dent de scie sur chaque croche ;
+  - guitares : un accord de dents de scie sur chaque temps, saturé puis écrêté ;
+  - chœurs : une nappe de sinusoïdes par mesure, sous une arche nulle au début et
+    à la fin.
+- Une fondamentale par mesure, reprises en boucle. Une note sonne à la
+  fondamentale fois son rapport.
+- Chaque note commence sur un échantillon entier et tient dans sa place (la
+  croche, le temps, la mesure, la boucle) : la boucle tourne sans couture.
+- La somme des volumes (les trois tambours plus les quatre instruments) ne
+  dépasse pas 1, ce qui borne la crête du mélange. Elle vaut 0,98 aujourd'hui.
+- Une recette est refusée dans ces cas :
+  - une boucle qui n'est pas un nombre entier de mesures ;
+  - un temps d'un nombre impair d'échantillons ;
+  - un nombre de fondamentales qui ne divise pas celui des mesures ;
+  - une fréquence qui n'est pas sous la moitié de celle de la sortie ;
+  - une note plus longue que sa place ;
+  - un volume négatif ;
+  - une saturation sous 1 ;
+  - une somme des volumes au-delà de 1.
+- Des couches refusées sont dites au journal, et le morceau joue ses tambours
+  seuls.
+
+**Le même échantillon**
+
+- Les quatre clips ont la longueur de la boucle des tambours (8 temps, deux
+  mesures).
+- Ils partent par le même `PlayScheduled(départ)` et ne s'arrêtent jamais : une
+  couche se ferme par son gain, jamais en coupant sa source.
+- Les tambours restent sur la source du morceau, sur laquelle l'horloge se
+  recale. Les trois autres couches ont chacune un objet enfant, fabriqué au
+  départ.
+
+**Le compteur**
+
+- Un petit nombre au-dessus de la tête du héros, sur une toile fabriquée au
+  démarrage.
+- Caché tant que le combo vaut 0, et caché aussi quand le héros est derrière la
+  caméra.
+- Il se pose au point d'écran du héros, `hauteurDuCompteur` au-dessus de son
+  pivot, plus `decalageDuCompteur` pixels.
+- Sa couleur, `couleurDuCompteur`, est un blanc bleuté, froid, jamais celle du
+  danger.
+
+### Les réglages des couches
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Musique/ReglagesDesCouches.asset`,
+et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main.
+
+| réglage | champ | valeur |
+|---|---|---|
+| combo qui ouvre la couche 1 | `seuils[0]` | 0 de combo |
+| combo qui ouvre la couche 2 | `seuils[1]` | 4 de combo |
+| combo qui ouvre la couche 3 | `seuils[2]` | 10 de combo |
+| combo qui ouvre la couche 4 | `seuils[3]` | 18 de combo |
+| chute sur un coup reçu | `chuteSurUnCoup` | 8 de combo |
+| délai de l'érosion | `tempsAvantLErosion` | 4 temps |
+| érosion par temps | `erosionParTemps` | 1 de combo par temps |
+| plafond des couches | `couchesDisponibles` | 4 couches |
+| combo le plus haut | `comboMaximal` | 24 de combo |
+| taille du compteur | `tailleDuCompteur` | 28 points |
+| hauteur du compteur | `hauteurDuCompteur` | 1,3 m au-dessus du pivot du héros |
+| décalage du compteur, à droite | `decalageDuCompteur.x` | 24 pixels |
+| décalage du compteur, en haut | `decalageDuCompteur.y` | 8 pixels |
+| temps d'une mesure | `tempsParMesure` | 4 temps |
+| rampe du gain | `rampeDesCouches` | 0,01 s |
+| avance du fil audio | `tamponsDAvance` | 2 tampons de mixage |
+| fondamentale de la mesure 1 | `fondamentales[0]` | 55 Hz |
+| fondamentale de la mesure 2 | `fondamentales[1]` | 43,654 Hz |
+| rapport du chant | `rapportDuChant` | 2 × la fondamentale |
+| durée du chant | `dureeDuChant` | 0,9 s |
+| volume du chant | `volumeDuChant` | 0,08 |
+| rapport de la basse | `rapportDeLaBasse` | 1 × la fondamentale |
+| durée de la basse | `dureeDeLaBasse` | 0,2 s |
+| volume de la basse | `volumeDeLaBasse` | 0,16 |
+| rapport des guitares | `rapportDesGuitares` | 2 × la fondamentale |
+| première note de l'accord | `rapportsDeLAccord[0]` | 1 × la note des guitares |
+| deuxième note de l'accord | `rapportsDeLAccord[1]` | 1,5 × la note des guitares |
+| troisième note de l'accord | `rapportsDeLAccord[2]` | 2 × la note des guitares |
+| durée des guitares | `dureeDesGuitares` | 0,4 s |
+| saturation des guitares | `saturationDesGuitares` | 4 × avant l'écrêtage |
+| volume des guitares | `volumeDesGuitares` | 0,12 |
+| première note des chœurs | `rapportsDesChoeurs[0]` | 4 × la fondamentale |
+| deuxième note des chœurs | `rapportsDesChoeurs[1]` | 4,757 × la fondamentale |
+| troisième note des chœurs | `rapportsDesChoeurs[2]` | 6 × la fondamentale |
+| durée des chœurs | `dureeDesChoeurs` | 1,9 s |
+| volume des chœurs | `volumeDesChoeurs` | 0,12 |
+
+### Ses preuves
+
+- `dotnet test coeur/Larsen.Coeur.sln --filter Combo` : la montée, le hors-temps
+  sans effet, la chute avec plancher, l'érosion après le délai au même compte
+  quel que soit le découpage des lectures, les seuils dans l'ordre, un plafond
+  de 2 qui borne les couches d'un combo monté mille fois, le maximum que le
+  combo ne dépasse pas et d'où un coup reçu referme une couche, les règles
+  refusées, dont un maximum sous le seuil de la dernière couche disponible ;
+  après le délai, un geste juste donne le même combo qu'une lecture du même
+  temps l'ait précédé ou non, et il se compte au temps atteint à son
+  échantillon.
+- `dotnet test coeur/Larsen.Coeur.sln --filter CouchesDuMorceau` : dix mille
+  demandes au hasard, en tampons de 128 à 1 024 échantillons, sur cinq minutes à
+  120 et 128 battements par minute. Chaque changement s'entend au premier
+  échantillon d'une mesure, calculé en décimal depuis le tempo, et ce qui a été
+  mixé est ce que le plan dit à la fin. Un plan qui applique tout de suite, et
+  un plan sans marge, sont vus ; un relevé sans changement échoue.
+- `dotnet test coeur/Larsen.Coeur.sln --filter CouchesDeSynthese` : même
+  longueur, même fréquence et nombre entier de mesures, à 48 000 et 44 100 Hz ;
+  percussions identiques aux tambours sans chant ; fabrication déterministe ;
+  aucune couche muette ; une crête du mélange qui ne dépasse pas 1 ; un cas par
+  refus.
+- Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
+  - `CouchesEnSceneTests` : cinq minutes à 48 000 et 44 100 Hz, en tampons de
+    256, 512 et 1 024, avec une pause rattrapée. Le joueur scripté fait monter
+    et retomber le combo à travers les quatre seuils. À la fin, les quatre
+    sources jouent le même échantillon, à écart nul, et c'est celui que le gain
+    de chacune calcule. Chaque changement de gain tombe au premier échantillon
+    d'une mesure. Une couche partie une image plus tard et un clip plus long
+    d'un échantillon sont vus. Sur l'asset livré, depuis le maximum, un seul coup
+    reçu ferme une couche ;
+  - `ComboDuHerosTests` : le combo, par un vrai héros ; il fait recaler le
+    morceau avant de lire son temps ; une pression juste 20 ms après le premier
+    temps érodé donne le même combo, qu'une image du combo ait lu ce temps
+    avant elle ou non ;
+  - `CompteurDuComboTests` : le compteur ;
+  - `AreneTests` : le combo et le compteur de l'arène ;
+  - `CouleurDuDangerTests` : la couleur du compteur ;
+  - `ReglesDuHerosTests` : le tableau ci-dessus, une ligne par case des
+    tableaux et par moitié du décalage.
+- La capture `-larsenScenario combo-et-couches` : douze gestes pile sur le
+  temps. Le compteur dit 12 au-dessus du héros, et le plan annonce la troisième
+  couche pour le début de la mesure suivante.
+
 ## Les sections à venir
 
-Chacune est écrite par le lot qui pose la règle : le combo et les couches, les
-salles, le butin.
+Chacune est écrite par le lot qui pose la règle : les salles, le butin.
