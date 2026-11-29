@@ -1,0 +1,79 @@
+using Larsen.Coeur;
+using UnityEngine;
+
+namespace Larsen
+{
+    // Le morceau en scène : il fabrique la boucle de synthèse à la fréquence de la sortie audio, la programme sur
+    // l'horloge audio (`PlayScheduled`) à un instant connu, et dit où en est le morceau en échantillons joués depuis
+    // cet instant. Le temps du jeu se lit là : rien ici ne lit `Time` ni l'horloge du système. Le jugement d'un
+    // geste passe par son `Juge`, sur l'horloge du cœur.
+    // Sans sortie audio (fréquence nulle), le morceau ne part pas et le dit : aucun geste n'est alors sur le temps,
+    // et chacun garde son effet normal.
+    [RequireComponent(typeof(AudioSource))]
+    public sealed class HorlogeDuMorceau : MonoBehaviour
+    {
+        public ReglagesDuTemps reglages;
+
+        LectureDuMorceau lecture;
+        AudioClip clip;
+
+        public bool Joue => lecture != null;
+        public ISourceAudio Source { get; private set; }
+        public MorceauDeSynthese Morceau { get; private set; }
+        public AudioClip Clip => clip;
+        public Horloge Horloge => lecture?.Horloge;
+        public JugeDuTemps Juge => lecture?.Juge;
+        // Les échantillons joués depuis le premier du morceau ; zéro tant qu'il n'est pas parti.
+        public long EchantillonsJoues => lecture != null ? lecture.EchantillonsJoues : 0;
+
+        void Start()
+        {
+            if (!Joue) Demarrer(new SourceAudioDuJeu());
+        }
+
+        // Fabrique le morceau à la fréquence de `source` et le programme `delaiDuDepart` secondes plus loin sur son
+        // horloge. Vrai si le morceau part.
+        public bool Demarrer(ISourceAudio source)
+        {
+            if (reglages == null)
+            {
+                Debug.LogError("MORCEAU : aucun réglage du temps sur " + name);
+                return false;
+            }
+            int frequence = source.Frequence;
+            if (frequence <= 0)
+            {
+                Debug.LogError("MORCEAU : la sortie audio n'a pas de fréquence ; le morceau ne part pas");
+                return false;
+            }
+            Arreter();
+            Source = source;
+            Morceau = MorceauDeSynthese.Fabriquer(reglages.Recette(), frequence);
+            clip = AudioClip.Create("Morceau de synthèse", Morceau.Echantillons.Length, 1, frequence, false);
+            clip.SetData(Morceau.Echantillons, 0);
+
+            double depart = source.TempsDsp + reglages.delaiDuDepart;
+            var sortie = GetComponent<AudioSource>();
+            sortie.clip = clip;
+            sortie.loop = true;
+            sortie.playOnAwake = false;
+            sortie.PlayScheduled(depart);
+            lecture = new LectureDuMorceau(source, Morceau.Carte, depart);
+            return true;
+        }
+
+        void Arreter()
+        {
+            var sortie = GetComponent<AudioSource>();
+            if (sortie != null) sortie.Stop();
+            lecture = null;
+            if (clip == null) return;
+            if (sortie != null && sortie.clip == clip) sortie.clip = null;
+            if (Application.isPlaying) Destroy(clip);
+            else DestroyImmediate(clip);
+            clip = null;
+        }
+
+        void OnDestroy() => Arreter();
+    }
+}

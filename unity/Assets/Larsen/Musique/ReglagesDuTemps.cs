@@ -1,0 +1,102 @@
+using Larsen.Coeur;
+using UnityEngine;
+
+namespace Larsen
+{
+    // Les chiffres du temps : le morceau de synthèse, la fenêtre du jugement et ses bornes, le bonus d'un geste sur le
+    // temps, le calibrage, le son de réussite et l'anneau. Aucun n'a de valeur dans le code : ils vivent dans
+    // `ReglagesDuTemps.asset`. Un champ à 0 veut dire « non réglé », sauf le décalage de départ du joueur, où 0 est
+    // une valeur (aucun retard du matériel). Les durées sont en secondes, les fenêtres et les décalages en
+    // millisecondes, les fréquences en hertz, les volumes en part de la pleine échelle.
+    [CreateAssetMenu(menuName = "Larsen/Réglages du temps", fileName = "ReglagesDuTemps")]
+    public sealed class ReglagesDuTemps : ScriptableObject
+    {
+        [Header("Le morceau de synthèse")]
+        [Tooltip("battements par minute ; le premier temps tombe au premier échantillon du morceau")]
+        public float tempo;
+        [Tooltip("temps : la longueur de la boucle, un nombre pair")]
+        public int tempsDeLaBoucle;
+        [Tooltip("la graine du bruit de la caisse claire et du charleston, positive")]
+        public int graineDuBruit;
+        [Tooltip("s : entre la décision de jouer et le premier échantillon, pour que le départ tombe à un instant connu de l'horloge audio")]
+        public float delaiDuDepart;
+        [Tooltip("s")]
+        public float dureeDeLaGrosseCaisse;
+        [Tooltip("Hz : la grosse caisse part de là…")]
+        public float frequenceDeDepartDeLaGrosseCaisse;
+        [Tooltip("Hz : … et descend jusque-là")]
+        public float frequenceDArriveeDeLaGrosseCaisse;
+        public float volumeDeLaGrosseCaisse;
+        [Tooltip("s")]
+        public float dureeDeLaCaisseClaire;
+        public float volumeDeLaCaisseClaire;
+        [Tooltip("s")]
+        public float dureeDuCharleston;
+        public float volumeDuCharleston;
+
+        [Header("Le jugement")]
+        [Tooltip("ms : de part et d'autre du temps, au départ")]
+        public float demiFenetreDeDepart;
+        [Tooltip("ms : la plus étroite que le joueur peut régler")]
+        public float demiFenetreMin;
+        [Tooltip("ms : la plus large que le joueur peut régler")]
+        public float demiFenetreMax;
+        [Tooltip("ms : de combien un cran de réglage change la fenêtre")]
+        public float pasDeLaFenetre;
+        [Tooltip("ms : le retard du matériel du joueur au départ ; 0 est une valeur")]
+        public float decalageDeDepart;
+        [Tooltip("ms : le calibrage ne mesure pas au-delà, en avance comme en retard")]
+        public float decalageMax;
+        [Tooltip("part des dégâts de base qu'un coup sur le temps ajoute : 0,5 pour +50 %")]
+        public float bonusDeDegats;
+        [Tooltip("tapes : combien le calibrage en demande")]
+        public int tapesDuCalibrage;
+
+        [Header("Le son de réussite")]
+        [Tooltip("Hz")]
+        public float frequenceDeLaReussite;
+        [Tooltip("le partiel sonne à la fréquence multipliée par ce rapport")]
+        public float rapportDuPartiel;
+        [Tooltip("s")]
+        public float dureeDeLaReussite;
+        public float volumeDeLaReussite;
+
+        [Header("L'anneau")]
+        [Tooltip("m : le rayon de l'anneau au repos")]
+        public float rayonDeLAnneau;
+        [Tooltip("m : la largeur du trait")]
+        public float epaisseurDeLAnneau;
+        [Tooltip("part du rayon dont l'anneau grandit sur chaque temps")]
+        public float amplitudeDuBattement;
+        [Tooltip("part d'un temps que dure le battement, puis l'anneau revient au repos")]
+        public float dureeDuBattement;
+        [Tooltip("part du rayon dont l'anneau grandit quand il éclate")]
+        public float tailleDeLEclat;
+        [Tooltip("s d'horloge audio : l'éclat d'un geste juste")]
+        public float dureeDeLEclat;
+
+        // La recette que le cœur fabrique en morceau.
+        public RecetteDuMorceau Recette() => new RecetteDuMorceau
+        {
+            Tempo = tempo,
+            NombreDeTemps = tempsDeLaBoucle,
+            Graine = (uint)Mathf.Max(0, graineDuBruit),
+            DureeDeLaGrosseCaisse = dureeDeLaGrosseCaisse,
+            FrequenceDeDepartDeLaGrosseCaisse = frequenceDeDepartDeLaGrosseCaisse,
+            FrequenceDArriveeDeLaGrosseCaisse = frequenceDArriveeDeLaGrosseCaisse,
+            VolumeDeLaGrosseCaisse = volumeDeLaGrosseCaisse,
+            DureeDeLaCaisseClaire = dureeDeLaCaisseClaire,
+            VolumeDeLaCaisseClaire = volumeDeLaCaisseClaire,
+            DureeDuCharleston = dureeDuCharleston,
+            VolumeDuCharleston = volumeDuCharleston,
+        };
+
+        public RecetteDuSonDeReussite RecetteDeLaReussite() => new RecetteDuSonDeReussite
+        {
+            Frequence = frequenceDeLaReussite,
+            RapportDuPartiel = rapportDuPartiel,
+            Duree = dureeDeLaReussite,
+            Volume = volumeDeLaReussite,
+        };
+    }
+}
