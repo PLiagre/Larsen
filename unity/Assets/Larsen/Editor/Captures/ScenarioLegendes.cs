@@ -8,18 +8,19 @@ namespace Larsen.Captures
 {
     // Les légendes de l'arène (groupe « legendes » : `-larsenScenario legendes`), trois photos prises avec la caméra de jeu,
     // à sa distance de jeu : c'est ce que le joueur voit, et le rapport du panneau au héros et à la zone est le sien.
-    //   - « arene-au-depart » : l'arène au départ. L'ennemi attend à sa place, sans zone ; le bandeau le dit, et dit ce
-    //     qu'est le mannequin. Le panneau des commandes dit ses cinq lignes et ses six phrases, le mot « Vie » précède
-    //     les marques, le compteur du combo est caché.
-    //   - « ennemi-a-portee » : l'ennemi posé à portée du héros s'éveille, sa zone à moitié pleine, le combo monté. Le
-    //     bandeau s'est effacé. Le compteur dit son nombre et son mot. L'horloge audio est figée à mi-annonce : la zone,
-    //     qui ne lit que l'horloge audio, reste à moitié quelle que soit la cadence de la capture, et le coup ne frappe
-    //     pas.
+    //   - « arene-au-depart » : l'arène au départ. La salle attend, sans ennemi ; son cercle de départ se voit, le
+    //     bandeau dit qu'y entrer la lance, et ce qu'est le mannequin. Le panneau des commandes dit ses lignes et ses six
+    //     phrases, le mot « Vie » précède les marques, le compteur du combo est caché.
+    //   - « ennemi-a-portee » : la salle vient d'être lancée, sa première vague n'est pas encore entrée ; un ennemi de
+    //     contact, fabriqué à portée du héros, s'éveille, sa zone à moitié pleine, le combo monté. Le bandeau annonce la
+    //     première vague, le panneau des commandes a laissé l'écran au combat, le cercle a disparu. Le compteur dit son
+    //     nombre et son mot. L'horloge audio est figée à mi-annonce : la zone, qui ne lit que l'horloge audio, reste à
+    //     moitié quelle que soit la cadence de la capture, et le coup ne frappe pas.
     //   - « heros-tombe » : le héros perd son dernier point de vie. Les marques sont toutes éteintes, la zone a disparu,
     //     et le bandeau dit la chute. L'action de recommencer est remplacée : la scène ne se recharge pas sous la photo.
     // Chaque scénario échoue si le panneau n'est pas fabriqué ou n'a pas toutes ses lignes, ou si le héros, le disque de
-    // danger autour de lui (et la zone dessinée, pour le deuxième) ne tiennent pas à l'écran hors du panneau et du
-    // bandeau.
+    // danger autour de lui (le cercle de départ pour le premier, la zone dessinée pour le deuxième) ne tiennent pas à
+    // l'écran hors du panneau et du bandeau.
     static class ScenarioLegendes
     {
         const int IMAGES_DE_POSE = 10;
@@ -46,11 +47,9 @@ namespace Larsen.Captures
         [ScenarioDeCapture("legendes", "arene-au-depart")]
         static IEnumerator AreneAuDepart(Camera camera)
         {
-            RemettreLEnnemi();
             var controle = Retrouver<ControleDuHeros>();
             var bandeau = Retrouver<BandeauDeLArene>();
-            var enAttente = Retrouver<ControleDeLEnnemi>();
-            var zoneCachee = Retrouver<ZoneDuDanger>();
+            var salle = Retrouver<ControleDeLaSalle>();
             var panneau = Retrouver<PanneauDesCommandes>();
             var jauge = Retrouver<JaugeDeVie>();
             var compteur = Retrouver<CompteurDuCombo>();
@@ -69,30 +68,34 @@ namespace Larsen.Captures
             compteur.Actualiser();
             if (compteur.Visible || compteur.MotVisible) throw new InvalidOperationException("le compteur est montré à combo nul");
 
-            // L'ennemi attend : il n'a pas bougé, n'a rien décidé, n'a pas de zone, et le héros a toute sa vie.
-            if (enAttente.Eveille) throw new InvalidOperationException("l'ennemi n'attend pas au départ : " + enAttente.Automate.Etat);
-            if (enAttente.Automate.AttaquesLancees != 0 || zoneCachee.Visible) throw new InvalidOperationException("l'ennemi en attente annonce un coup");
+            // La salle attend : aucun ennemi dans l'arène, son cercle de départ se voit, et le héros a toute sa vie.
+            if (salle.Etat != EtatDeLaSalle.Attente) throw new InvalidOperationException("la salle n'attend pas au départ : " + salle.Etat);
+            if (UnityEngine.Object.FindObjectsByType<ControleDeLEnnemi>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length != 0)
+                throw new InvalidOperationException("un ennemi est dans l'arène avant que la salle soit lancée");
+            if (salle.Cercle == null || !salle.Cercle.enabled) throw new InvalidOperationException("le cercle de départ ne se voit pas alors que la salle attend");
             if (controle.PointsDeVie != controle.reglages.pointsDeVie) throw new InvalidOperationException("le héros a perdu de la vie pendant la lecture");
+            if (!panneau.Visible) throw new InvalidOperationException("le panneau des commandes ne se montre pas alors que la salle attend");
             if (panneau.Phrases.Count != ATTENDUES_AU_PANNEAU) throw new InvalidOperationException("le panneau a " + panneau.Phrases.Count + " phrases au lieu de " + ATTENDUES_AU_PANNEAU);
             bandeau.Actualiser();
-            if (bandeau.Phrase != BandeauDeLArene.PHRASE_DE_L_ATTENTE) throw new InvalidOperationException("le bandeau ne dit pas l'attente de l'ennemi : « " + bandeau.Phrase + " »");
+            if (bandeau.Phrase != BandeauDeLArene.PHRASE_DE_L_ATTENTE) throw new InvalidOperationException("le bandeau ne dit pas comment lancer la salle : « " + bandeau.Phrase + " »");
 
-            VerifierLeDegagement(camera, panneau, controle, new[] { ("disque du danger", controle.transform.position, PanneauDesCommandes.BorneDuSol(enAttente.reglages, controle.Corps.radius)) });
+            VerifierLeDegagement(camera, panneau, controle, new[]
+            {
+                ("disque du danger", controle.transform.position, PanneauDesCommandes.BorneDuSol(Contact(salle), controle.Corps.radius)),
+                ("cercle de départ", salle.depart.position, salle.reglages.rayonDuDepart),
+            });
         }
 
         [ScenarioDeCapture("legendes", "ennemi-a-portee")]
         static IEnumerator EnnemiAPortee(Camera camera)
         {
-            RemettreLEnnemi();
             var controle = Retrouver<ControleDuHeros>();
-            var ennemi = Retrouver<ControleDeLEnnemi>();
-            var zone = Retrouver<ZoneDuDanger>();
+            var salle = Retrouver<ControleDeLaSalle>();
             var horloge = Retrouver<HorlogeDuMorceau>();
             var combo = Retrouver<ComboDuHeros>();
             var compteur = Retrouver<CompteurDuCombo>();
             var panneau = Retrouver<PanneauDesCommandes>();
-            if (ennemi.horloge != horloge) throw new InvalidOperationException("l'ennemi ne frappe pas sur le morceau de la scène");
-            if (zone.ennemi != ennemi) throw new InvalidOperationException("la zone ne suit pas l'ennemi de la scène");
+            if (salle.horloge != horloge) throw new InvalidOperationException("la salle ne joue pas sur le morceau de la scène");
             if (combo.horloge != horloge || combo.heros != controle) throw new InvalidOperationException("le combo ne suit pas le héros et le morceau de la scène");
 
             // Le temps du jeu se fige : le héros ne bouge plus, et l'ennemi, planté pendant son annonce, ne lit que
@@ -108,10 +111,21 @@ namespace Larsen.Captures
             horloge.Taire();
             double duree = 60.0 / horloge.reglages.tempo;
 
+            // La salle se lance : son cercle de départ passe un instant sous le héros, deux temps avant le début de
+            // l'annonce, puis reprend sa place. Sa première vague n'entre qu'après la photo.
+            var placeDuCercle = salle.depart.position;
+            salle.depart.position = new Vector3(controle.transform.position.x, placeDuCercle.y, controle.transform.position.z);
+            source.TempsDsp = horloge.Depart + (TEMPS_DU_DEBUT - 1.5) * duree;
+            yield return null;
+            salle.depart.position = placeDuCercle;
+            if (salle.Etat != EtatDeLaSalle.Combat) throw new InvalidOperationException("le héros dans le cercle ne lance pas la salle : " + salle.Etat);
+
             // L'ennemi, frais, à portée du héros, sur le côté droit de l'écran ; il décide son attaque au milieu du temps
             // qui précède le début.
             var versLaCamera = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
-            ennemi.Poser(controle.transform.position + versLaCamera * (ennemi.reglages.porteeDeDeclenchement * PART_DE_LA_PORTEE));
+            var ennemi = ScenarioEnnemi.PoserUnContact(controle, horloge, versLaCamera, PART_DE_LA_PORTEE);
+            var zone = ennemi.Zone;
+            if (zone == null) throw new InvalidOperationException("l'ennemi fabriqué n'a pas sa zone du danger");
             Physics.SyncTransforms();
             source.TempsDsp = horloge.Depart + (TEMPS_DU_DEBUT - 0.5) * duree;
             yield return null;
@@ -144,7 +158,10 @@ namespace Larsen.Captures
             if (!compteur.Visible || compteur.Texte != GESTES.ToString()) throw new InvalidOperationException("le compteur ne dit pas " + GESTES + " : « " + compteur.Texte + " »");
             if (!compteur.MotVisible || compteur.Mot.text != "combo") throw new InvalidOperationException("le mot « combo » ne se montre pas avec le nombre");
 
-            VerifierLePanneau(panneau, controle);
+            // Le combat a l'écran : le panneau des commandes s'est caché, le cercle aussi, et aucune vague n'est entrée.
+            if (panneau.Visible) throw new InvalidOperationException("le panneau des commandes reste sur le combat");
+            if (salle.Cercle == null || salle.Cercle.enabled) throw new InvalidOperationException("le cercle de départ reste alors que la salle est lancée");
+            if (salle.VaguesParties != 0) throw new InvalidOperationException("une vague est entrée avant la photo : " + salle.VaguesParties);
             var attaque = ennemi.Automate.Attaque;
             var centre = new Vector3(attaque.Centre.x, controle.transform.position.y, attaque.Centre.y);
             VerifierLeDegagement(camera, panneau, controle, new[]
@@ -152,12 +169,10 @@ namespace Larsen.Captures
                 ("zone dessinée", centre, attaque.Rayon),
                 ("disque du danger", controle.transform.position, PanneauDesCommandes.BorneDuSol(ennemi.reglages, controle.Corps.radius)),
             });
-            if (panneau.RectangleALEcran.Contains(compteur.PositionALEcran))
-                throw new InvalidOperationException("le compteur du combo passe sous le panneau, en " + compteur.PositionALEcran);
 
             var bandeau = Retrouver<BandeauDeLArene>();
             bandeau.Actualiser();
-            if (bandeau.Visible) throw new InvalidOperationException("l'ennemi éveillé, le bandeau dit encore : « " + bandeau.Phrase + " »");
+            if (bandeau.Phrase != BandeauDeLArene.PHRASE_DU_DEPART) throw new InvalidOperationException("la salle lancée, le bandeau dit : « " + bandeau.Phrase + " »");
         }
 
         // Le héros perd son dernier point de vie pendant l'annonce : la chute se voit et se dit.
@@ -242,13 +257,12 @@ namespace Larsen.Captures
 
         static Vector2 Ecran(Camera camera, Vector3 point) => PanneauDesCommandes.PointALEcran(camera, Capture.LARGEUR, Capture.HAUTEUR, point);
 
-        // Remet l'ennemi et sa zone, que le scénario précédent a mis de côté.
-        static void RemettreLEnnemi()
+        // Les réglages de l'ennemi de contact, lus au catalogue de la salle.
+        static ReglagesDeLEnnemi Contact(ControleDeLaSalle salle)
         {
-            foreach (var ennemi in UnityEngine.Object.FindObjectsByType<ControleDeLEnnemi>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                ennemi.gameObject.SetActive(true);
-            foreach (var zone in UnityEngine.Object.FindObjectsByType<ZoneDuDanger>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                zone.gameObject.SetActive(true);
+            var reglages = salle.catalogue != null ? salle.catalogue.Trouver("contact") : null;
+            if (reglages == null) throw new InvalidOperationException("le catalogue de la salle ne connaît pas l'ennemi de contact");
+            return reglages;
         }
 
         static T Retrouver<T>(bool memeCache = false) where T : UnityEngine.Object

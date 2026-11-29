@@ -15,6 +15,8 @@ namespace Larsen
     //     EventSystem, ni lanceur de rayons, ni élément qui se laisse viser.
     //   - Sa toile passe sous celle de la pause, sous celles de la jauge et du compteur. Tant qu'un écran a pris la main
     //     (la pause ouverte coupe les entrées du héros), le panneau est caché : la pause ne le coupe pas en plein mot.
+    //   - Pendant le combat de sa salle, il est caché aussi : le joueur l'a lu avant de la lancer, et rien ne couvre plus
+    //     le sol où les zones du danger se dessinent. Il revient la salle nettoyée.
     //   - Chaque texte a une hauteur fixe : les rangées de sa ligne (deux quand le temps lui donne quelque chose, une sinon,
     //     et pour une phrase celles que les réglages lui réservent) fois la hauteur d'une rangée. Le rectangle du panneau se
     //     calcule de ces réglages et du nombre de lignes, jamais de l'écran ni du texte mesuré.
@@ -37,6 +39,8 @@ namespace Larsen
     public sealed class PanneauDesCommandes : MonoBehaviour
     {
         public ControleDuHeros heros;
+        [Tooltip("la salle que le héros joue : le panneau se cache pendant son combat ; sans salle, il reste")]
+        public ControleDeLaSalle salle;
 
         GameObject toile;
         Image fond;
@@ -98,11 +102,11 @@ namespace Larsen
 
         void Update() => Actualiser();
 
-        // Cache le panneau tant qu'un écran a pris la main, et le remontre ensuite.
+        // Cache le panneau tant qu'un écran a pris la main ou que la salle est en combat, et le remontre ensuite.
         public void Actualiser()
         {
             var canvas = Toile;
-            if (canvas != null && heros != null) canvas.enabled = !heros.EntreesCoupees;
+            if (canvas != null && heros != null) canvas.enabled = !heros.EntreesCoupees && !(salle != null && salle.EnCombat);
         }
 
         void OnDestroy()

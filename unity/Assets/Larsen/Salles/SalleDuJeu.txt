@@ -1,0 +1,8 @@
+# La salle du jeu : trois vagues qui mêlent les trois ennemis.
+# Une vague part « apres » tant de temps du morceau depuis la précédente (depuis
+# l'ouverture de la salle pour la première), ou dès qu'il reste au plus
+# « restants » ennemis : la première des deux. Un ennemi nomme son entrée après
+# « @ » : nord-est, nord-ouest, sud-est, sud-ouest.
+vague apres 4 : contact@nord-est contact@nord-ouest
+vague apres 32 restants 1 : tireur@sud-est contact@sud-ouest
+vague apres 32 restants 1 : lourd@nord-est tireur@nord-ouest contact@sud-est

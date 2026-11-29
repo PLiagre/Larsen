@@ -37,6 +37,8 @@ namespace Larsen
 
         // Un coup vient de se résoudre, avec son issue.
         public event Action<IssueDuCoup> UnCoupEstResolu;
+        // L'ennemi vient de tomber, ses points de vie à zéro : une salle le retire alors pour de bon.
+        public event Action<ControleDeLEnnemi> EstTombe;
 
         Ennemi automate;
         CharacterController corps;
@@ -201,6 +203,7 @@ namespace Larsen
             eclairRestant = 0;
             Peindre();
             Montrer(false);
+            EstTombe?.Invoke(this);
         }
 
         void Revenir()

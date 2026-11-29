@@ -1163,13 +1163,13 @@ danger, posée à part au sol, qui part avec lui. Fabriqué, il attend à sa
 place comme tout ennemi ; à qui le pose de l'éveiller. Un type inconnu est une
 erreur, et `Fautes` dit ce qui manque à un catalogue incomplet.
 
-**Dans l'arène.** Un ennemi part de (6 ; 6), à une dizaine de mètres du héros,
-et l'attend. Le mannequin se frappe sans l'éveiller : d'où que le coup du héros
-l'atteigne, le héros reste à plus de `porteeDEveil` de l'ennemi (leur distance,
-moins la portée du coup et le rayon du mannequin). Il se tourne vers le héros tant qu'il approche et
-au moment où il décide son attaque, puis garde ce regard pendant l'annonce. Sa
-zone est un objet à part, posé au sol. L'arène porte aussi le recommencement de
-la scène à la chute du héros, et la jauge de vie.
+**Dans l'arène.** La scène ne pose aucun ennemi : ils n'entrent que par les
+vagues de la salle (« Les salles »), fabriqués par le catalogue à leur entrée,
+éveillés, tournés vers le héros. Un ennemi se tourne vers le héros tant qu'il
+approche et au moment où il décide son attaque, puis garde ce regard pendant
+l'annonce. Sa zone est un objet à part, posé au sol, qui part avec lui. Tombé
+dans une salle, il n'y revient pas : la salle le retire. L'arène porte aussi le
+recommencement de la scène à la chute du héros, et la jauge de vie.
 
 ### Les réglages des ennemis
 
@@ -1694,23 +1694,32 @@ bas gauche de l'écran :
   `chargeParGesteJuste` à sa jauge ; pleine (`chargeMaximaleDeLUltime`), il
   peut partir, et elle se vide. Ses chiffres se lisent dans les réglages du héros.
 
-Le panneau se cache tant qu'un écran a pris la main (la pause ouverte).
+Le panneau se cache tant qu'un écran a pris la main (la pause ouverte), et tant
+que la salle est en combat : il se lit avant, laisse l'écran au combat, et
+revient la salle nettoyée.
 
 **Ce que le bandeau affiche.** Une phrase sur un fond plein, dans le coin haut
 droit de l'écran, quand l'écran ne dit pas seul ce qui se passe :
 
-- tant que l'ennemi attend : « L'ennemi attend qu'on l'approche. Le mannequin
-  clair encaisse sans riposter : il sert à essayer ses gestes. » ;
-- quand le héros est tombé, et cette phrase passe avant l'autre : « Le héros
-  est tombé : l'arène recommence, la vie pleine. » ;
-- sinon, et tant qu'un écran a pris la main, il est caché.
+- tant que la salle attend : « Entrer dans le cercle lance la salle. Le
+  mannequin clair encaisse sans riposter : il sert à essayer ses gestes. » ;
+- la salle lancée, avant sa première vague : « La salle est lancée : la
+  première vague arrive. » ;
+- pendant le combat : « Vague 2 sur 3. », la dernière vague entrée, sur leur
+  nombre ;
+- la salle nettoyée : « Salle nettoyée : la porte est ouverte. La franchir
+  relance la salle. » ;
+- quand le héros est tombé, et cette phrase passe avant les autres : « Le héros
+  est tombé : la salle recommence, la vie pleine. » ;
+- sans salle, avec une salle que le cœur refuse, et tant qu'un écran a pris la
+  main, il est caché.
 
-Le milieu du haut de l'écran reste libre : l'ennemi qui attend s'y voit, et le
-bas de l'écran est pris par le disque de sol autour du héros. Le bandeau a le
-fond et la couleur de texte du panneau, ne reçoit aucune entrée, passe sous la
-toile de la pause, et son rectangle se calcule de ses réglages : il reste hors
-du héros, du disque de sol de la borne (plus bas), de la jauge de vie et de
-l'ennemi à sa place de départ.
+Le milieu de l'écran reste libre : c'est là que le combat se joue. Le bandeau a
+le fond et la couleur de texte du panneau, ne reçoit aucune entrée, passe sous
+la toile de la pause, et son rectangle se calcule de ses réglages : il reste
+hors du héros, du disque de sol de la borne (plus bas), de la jauge de vie et
+du cercle de départ de la salle, qui se voit en entier depuis la place de
+départ du héros.
 
 Les carrés du haut de l'écran portent le mot « Vie », et le nombre au-dessus du
 héros le mot « combo » (« Le héros », « Le combo et les couches »).
@@ -1840,35 +1849,39 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     points du cercle de rayon 2 × `rayonDeLaZone` + rayon du héros autour de lui ne
     tombent sous le panneau. Un panneau agrandi jusqu'au centre est vu fautif, et un
     `rayonDeLaZone` doublé dans la donnée déplace la borne et fait couvrir le disque ;
-  - `BandeauDeLAreneTests` : la phrase de l'attente tant que l'ennemi attend, celle
-    de la chute quand le héros est tombé, rien sinon ni sous la pause ; la toile,
+  - `BandeauDeLAreneTests` : la phrase de chaque état de la salle, celle de la
+    chute qui passe avant, rien sans salle, avec une salle éteinte ou refusée,
+    ni sous la pause ; la toile,
     fabriquée une fois, sans entrée ; le rectangle égal à la formule des réglages ;
     chaque phrase tient dans ses rangées (un bandeau trois fois plus étroit est vu
     fautif) ; aux quatre résolutions, il ne couvre ni le héros, ni le disque de la
-    borne, ni la jauge, ni l'ennemi qui attend à sa place (un bandeau douze fois
-    plus haut, ou élargi à tout l'écran, est vu fautif) ;
+    borne, ni la jauge, ni le cercle de départ, qui tient à l'écran (un bandeau
+    douze fois plus haut, ou étendu à tout l'écran, est vu fautif) ;
   - `JaugeDeVieTests`, `CompteurDuComboTests` : les mots « Vie » et « combo » ;
   - `CouleurDuDangerTests` : les couleurs du panneau et des deux mots ;
   - `AreneTests` : l'arène porte un seul panneau, relié au héros et à ses réglages, un
-    seul bandeau, relié au héros et à l'ennemi, et aucune toile n'est posée dans la
-    scène ;
+    seul bandeau, relié au héros ; l'un et l'autre suivent la salle de la scène ; et
+    aucune toile n'est posée dans la scène ;
+  - `SalleEnSceneTests` : le bandeau suit la salle de l'attente à la porte ouverte,
+    et le panneau se cache pendant le combat, puis revient ;
   - `ReglesDuHerosTests` : les deux tableaux de réglages du panneau (celui de
     « Le héros » et celui-ci).
-- La capture `-larsenScenario legendes`, regardée à l'œil : l'arène au départ, l'ennemi
-  en attente en haut de l'écran, le bandeau qui le dit à sa droite, le panneau à cinq phrases,
-  « Vie » et les cinq carrés lisibles ; puis l'ennemi à portée qui annonce son coup
-  sur le héros, bandeau effacé, combo affiché, la zone entière visible et rien qui
-  passe sur le héros ; puis la chute, les cinq carrés éteints et le bandeau qui la
+- La capture `-larsenScenario legendes`, regardée à l'œil : l'arène au départ, sans
+  ennemi, le cercle de départ à droite du héros, le bandeau qui dit comment lancer la
+  salle, le panneau à six phrases, « Vie » et les cinq carrés lisibles ; puis la salle
+  lancée, un ennemi à portée qui annonce son coup sur le héros, le panneau caché, le
+  bandeau qui annonce la première vague, combo affiché, la zone entière visible et rien
+  qui passe sur le héros ; puis la chute, les cinq carrés éteints et le bandeau qui la
   dit.
 
 ### Ce que le propriétaire essaie manette en main
 
 Il lance le build sans rien savoir et lit les commandes à l'écran, sans être frappé :
-l'ennemi attend. Il essaie frapper, dasher et parer sur le mannequin, va à l'ennemi,
-puis joue trois minutes d'un trait. Il dit si chaque geste juste se sent, la parade
-comprise (LB, ou le clic droit) ; si l'attente de l'ennemi (4 m) et la seconde et
-demie de la chute lui conviennent ; si le panneau, plus haut de deux phrases, et le
-bandeau le gênent en combat : leur taille, leur place, la lisibilité du texte au
+la salle attend. Il essaie ses cinq gestes sur le mannequin, entre dans le cercle,
+puis joue la salle d'un trait. Il dit si chaque geste juste se sent, la parade
+comprise (LB, ou le clic droit) ; si la seconde et demie de la chute lui convient ;
+si le panneau lui manque une fois caché par le combat, et si le bandeau le gêne :
+leur taille, leur place, la lisibilité du texte au
 canapé comme sur un Steam Deck. Dans la pause, il mesure le retard du son à
 l'oreille, dit si le témoin bat bien avec le son une fois la mesure faite, et le
 retouche à la main.
@@ -1877,8 +1890,9 @@ retouche à la main.
 
 Une salle se décrit en données : la suite de ses vagues, qui les compose, et ce
 qui fait partir chacune. Le code vit dans le cœur, en C# sans Unity
-(`coeur/Larsen.Coeur/Salle.cs`, `DeroulementDeLaSalle.cs`). Aucun ennemi
-n'apparaît encore : la salle jouée dans Unity viendra lire ces données.
+(`coeur/Larsen.Coeur/Salle.cs`, `DeroulementDeLaSalle.cs`) : il décide quelles
+vagues partent, et sur quel temps. Unity joue ce qu'il décide (« La salle en
+scène ») : il fabrique les ennemis, ouvre la porte, et ne décide aucun instant.
 
 ### Le fichier d'une salle
 
@@ -1965,7 +1979,93 @@ temps : c'est le plus tard qu'elle puisse partir. Une vague qui n'a que
 d'essai, les vagues partent au plus tard aux temps 4, 20 et 36 après
 l'ouverture : à 120 battements par minute, 2 s, 10 s et 18 s.
 
+### La salle en scène
+
+`ControleDeLaSalle` (`unity/Assets/Larsen/Salles/`) lit le fichier de la salle
+et demande au déroulement, à chaque image, quelles vagues partent au temps de
+combat atteint.
+
+- **En attente, rien n'entre.** La scène ne pose aucun ennemi. Le joueur lit,
+  essaie ses gestes sur le mannequin, et **lance la salle en entrant dans le
+  cercle de départ** (`rayonDuDepart`, à plat, de centre à centre). La salle
+  s'ouvre sur le temps suivant du morceau : les temps de la première vague se
+  comptent depuis lui. Le cercle, dessiné au sol dans la couleur froide de
+  l'anneau, s'efface à l'image où la salle se lance. Sans morceau qui joue,
+  rien ne se lance.
+- **En combat, chaque vague entre sur le temps que sa donnée dit**, à l'image
+  qui voit ce temps atteint, jamais avant. Ses ennemis sont fabriqués par le
+  catalogue (« Les ennemis ») : chacun à l'entrée qu'il nomme, sinon à la
+  suivante à tour de rôle ; éveillé, tourné vers le héros. Deux ennemis d'une
+  vague qui partagent une entrée s'écartent de `ecartALEntree`. Les types du
+  fichier sont ceux du catalogue, ses entrées celles de la scène, par leur
+  nom : le cœur refuse un nom que l'un ou l'autre ne connaît pas.
+- **Un ennemi tombé ne revient pas** : il ne compte plus parmi les restants à
+  l'image où il tombe, et la salle le retire, sa zone avec lui, à l'image
+  suivante.
+- **Le temps de la salle est un temps de combat** : les temps du morceau, sans
+  ceux passés combat suspendu (la pause ouverte, le héros tombé). Aucune vague
+  n'entre pendant une pause, et la pause ne mange pas le délai d'une vague. Le
+  combo compte ses temps de la même façon (`TempsDeCombat`).
+- **Le combo et les couches du morceau continuent d'une vague à l'autre** :
+  l'entrée d'une vague ne les touche pas.
+- **Nettoyée** (toutes les vagues parties, plus aucun ennemi), **la porte
+  s'ouvre** : elle ne se voit plus et n'arrête plus personne. Tant qu'un ennemi
+  vit ou qu'une vague n'est pas partie, elle reste fermée. Le héros qui la
+  franchit (au-delà de sa face extérieure, dans sa largeur) sort de la salle,
+  une fois : la scène se recharge, et la salle repart en attente.
+- **Une salle refusée** par le cœur est dite au journal (`SALLE : …`, avec sa
+  raison et sa ligne), ne se lance jamais, et le bandeau ne promet rien d'elle.
+
+Le bandeau dit l'état de la salle et la vague où l'on en est, et le panneau des
+commandes laisse l'écran au combat (« Les légendes de l'arène »).
+
+**Dans l'arène.** Un carré de 20 m de côté. Le héros part de (0 ; −2), le
+mannequin est en (0 ; 1,5), le cercle de départ en (3,5 ; −3,5) : à droite du
+héros à l'écran, visible en entier. Les quatre entrées, `nord-est`,
+`nord-ouest`, `sud-est` et `sud-ouest`, sont à 7 m du centre sur chaque axe,
+marquées d'un disque au sol sans collision. La porte, large de 3 m, ferme le
+milieu du bord nord. Des tests gardent ces distances : le héros part hors du
+cercle ; frapper le mannequin, de l'attaque ou de la spéciale, ne fait pas
+entrer dans le cercle ; aucune entrée ne pose un ennemi dans un mur, ni un
+ennemi de mêlée à portée de frappe d'un héros resté dans le cercle.
+
+### La salle du jeu
+
+`unity/Assets/Larsen/Salles/SalleDuJeu.txt`, que le build embarque :
+
+```
+vague apres 4 : contact@nord-est contact@nord-ouest
+vague apres 32 restants 1 : tireur@sud-est contact@sud-ouest
+vague apres 32 restants 1 : lourd@nord-est tireur@nord-ouest contact@sud-est
+```
+
+Trois vagues, sept ennemis, les trois types. La première entre quatre temps
+après l'ouverture : deux ennemis de contact, de face. La deuxième entre dès
+qu'il n'en reste qu'un, donc avant que la première soit finie, et amène le
+tireur ; la troisième, de même, amène le lourd. Un joueur qui ne tue personne
+voit quand même la vague suivante entrer au bout de 32 temps (16 s à 120
+battements par minute) : la salle ne s'arrête pas sur un joueur qui fuit. Ces
+chiffres sont à revoir manette en main.
+
+### Les réglages de la salle
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Salles/ReglagesDeLaSalle.asset` ;
+un test garde ce tableau égal à l'asset. Ce que la salle joue vit dans son
+fichier.
+
+| réglage | champ | valeur |
+|---|---|---|
+| rayon du cercle de départ | `rayonDuDepart` | 1,5 m |
+| largeur du trait du cercle | `epaisseurDuCercle` | 0,12 m |
+| pans du cercle | `segmentsDuCercle` | 48 |
+| hauteur du cercle | `hauteurDuCercle` | 0,02 m au-dessus du sol |
+| rayon du repère d'une entrée | `rayonDUneEntree` | 0,9 m |
+| épaisseur du repère d'une entrée | `epaisseurDUneEntree` | 0,04 m |
+| écart entre deux ennemis d'une même entrée | `ecartALEntree` | 2,2 m |
+
 ### Ses preuves
+
+Le cœur :
 
 ```
 dotnet test coeur/Larsen.Coeur.sln --filter Salle
@@ -1989,6 +2089,62 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- salle [salle [carte]]
   chacune, ses ennemis, le temps où elle part au plus tard et son instant sur
   la carte. Par défaut, la salle d'essai sur la carte d'essai. Elle sort 0, ou
   2 quand la salle ou la carte est refusée.
+
+Dans Unity, les tests EditMode `Larsen.Tests` :
+
+- `SalleEnSceneTests` joue une salle loin de l'arène, sur une horloge audio
+  posée par le test, image par image, avec un fichier écrit par le test :
+  - tant que le héros n'entre pas dans le cercle, sur 120 temps, rien n'entre ;
+    entré, la salle s'ouvre sur le temps suivant ; le rayon du cercle vient de
+    la donnée ; sans morceau, rien ne se lance ;
+  - chaque vague entre sur le temps que la donnée dit, jamais avant, au plus
+    une image après ; un délai changé dans le fichier déplace la vague ; ses
+    ennemis sont ceux de la donnée, à leurs entrées, éveillés, tournés vers le
+    héros, avec leur zone ; sans entrée nommée, ils prennent les entrées à tour
+    de rôle ;
+  - une vague entre plus tôt dès qu'il reste assez peu d'ennemis, au temps où
+    le jeu le voit, et pas avant ;
+  - un ennemi tombé ne revient pas, même après ses temps de retour, et sa zone
+    part avec lui ;
+  - la porte ne s'ouvre pas tant qu'un ennemi vit, ni tant qu'une vague n'est
+    pas partie ; elle s'ouvre quand le dernier tombe ; la franchir sort de la
+    salle une seule fois, et ni la porte fermée, ni le pas de la porte, ni le
+    mur à côté ne font sortir ;
+  - pendant une pause de quarante temps, aucune vague n'entre, et la vague
+    entre ensuite après le reste de son délai (le même montage sans pause la
+    voit entrer) ; le héros tombé arrête la salle ;
+  - le combo monté et les couches voulues sont les mêmes avant et après
+    l'entrée d'une vague ;
+  - un fichier refusé (type inconnu, entrée inconnue, vague qui ne peut jamais
+    partir, aucune vague) ne lance jamais la salle et dit sa raison ;
+  - le cercle a le rayon qui lance la salle, n'est pas de la couleur du danger,
+    et s'efface à l'image où elle se lance ;
+  - la salle du jeu est acceptée avec les types du catalogue et les entrées de
+    la scène, a trois ou quatre vagues, mêle les trois ennemis, et chacune
+    après la première entre avant que la précédente soit finie.
+- `AreneTests` : la scène ne pose aucun ennemi ; sa salle est reliée à son
+  fichier, au catalogue, au morceau, au héros et à sa porte ; la porte ferme le
+  bord nord sans jour ; le héros part hors du cercle et frappe le mannequin
+  sans y entrer ; les entrées sont dans l'arène et loin du cercle.
+- `ReglesDuHerosTests` : le tableau des réglages de la salle est égal à
+  l'asset.
+
+La capture `-larsenScenario salle`, regardée à l'œil : l'arène entière au
+départ (le cercle, les quatre entrées, la porte fermée, aucun ennemi) ; le
+milieu de la deuxième vague avec la caméra de jeu (un ennemi de contact annonce
+son coup sur le héros, le tireur son tir depuis son entrée, un troisième
+approche, le bandeau dit « Vague 2 sur 3. ») ; puis la salle nettoyée, la porte
+ouverte dans le bord nord.
+
+### Ce que le propriétaire essaie manette en main
+
+Il entre dans le cercle quand il est prêt et nettoie la salle d'un trait. Il
+dit si le cercle se comprend sans lire le bandeau ; si quatre temps avant la
+première vague, c'est trop court ; si les vagues suivantes arrivent trop tôt
+(dès qu'il ne reste qu'un ennemi) ; si le tireur, qui tire de 9 m, tire de
+trop loin pour qu'on le voie à l'écran ; si sept ennemis font une salle trop
+courte ; si la porte ouverte se trouve sans lire ; si le panneau des commandes
+lui manque pendant le combat.
 
 ## Les sections à venir
 

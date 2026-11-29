@@ -13,7 +13,7 @@ namespace Larsen.Captures
     //   - « annonce-du-tireur » : le tireur à distance, son couloir vers le héros presque plein, et le trait du tir à
     //     mi-course, parti sur le contretemps.
     // L'horloge audio est figée : la zone et le trait, qui ne lisent qu'elle, ne dépendent pas de la cadence de la
-    // capture, et aucun coup ne frappe. Chaque scénario range l'ennemi de la scène et ceux du scénario d'avant.
+    // capture, et aucun coup ne frappe. Chaque scénario range les ennemis du scénario d'avant.
     static class ScenarioEnnemis
     {
         const string CHEMIN_DU_CATALOGUE = "Assets/Larsen/Ennemis/CatalogueDesEnnemis.asset";
@@ -51,7 +51,7 @@ namespace Larsen.Captures
             return catalogue;
         }
 
-        // Range l'ennemi de la scène et ceux qu'un scénario précédent a fabriqués.
+        // Range les ennemis qu'un scénario précédent a fabriqués.
         static void Ranger()
         {
             ScenarioEnnemi.MettreLEnnemiDeCote();

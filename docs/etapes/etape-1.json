@@ -59,15 +59,15 @@
       "piste": "combat",
       "machine": "pc",
       "meneur": "chef",
-      "joueur": "Je nettoie une salle entière : les ennemis arrivent par vagues, la suivante entre avant que j'aie fini la précédente, et la salle s'ouvre quand le dernier tombe.",
-      "samedi": "Une salle fermée, trois ou quatre vagues qui mêlent les trois ennemis. Aucun temps mort entre deux vagues. À la fin, la porte s'ouvre.",
-      "regle": "La salle joue les vagues que sa donnée décrit, à leurs instants. Un ennemi entre sur un temps. La salle est finie quand la dernière vague est partie et qu'il ne reste aucun ennemi. Le combo et les couches du morceau continuent d'une vague à l'autre. Section « Les salles » de docs/REGLES.md.",
+      "joueur": "Je lance la salle quand je suis prêt, en entrant dans un cercle au sol, et je la nettoie en entier : les ennemis arrivent par vagues, la suivante entre avant que j'aie fini la précédente, et la porte s'ouvre quand le dernier tombe.",
+      "samedi": "Une salle fermée qui attend : aucun ennemi, un cercle de départ, et le bandeau qui dit qu'y entrer la lance. Puis trois vagues qui mêlent les trois ennemis, sans temps mort, et le bandeau qui dit la vague où j'en suis. Le panneau des commandes laisse l'écran au combat. À la fin, la porte s'ouvre ; la franchir relance la salle.",
+      "regle": "Rien n'entre tant que le héros n'est pas entré dans le cercle de départ : la salle s'ouvre alors sur le temps suivant. Elle joue les vagues que son fichier décrit, aux instants que le cœur décide ; un ennemi entre sur un temps, à l'entrée qu'il nomme, et un ennemi tombé ne revient pas. Le temps de la salle ne compte pas la pause : aucune vague n'entre pendant qu'elle est ouverte. La salle est finie quand la dernière vague est partie et qu'il ne reste aucun ennemi : la porte s'ouvre alors, et pas avant. Le combo et les couches du morceau continuent d'une vague à l'autre. Section « Les salles » de docs/REGLES.md.",
       "preuves": [
-        "tests EditMode `Larsen.Tests` — la salle d'essai : chaque vague entre à l'instant que la donnée dit, sur un temps ; la porte ne s'ouvre pas tant qu'un ennemi vit",
-        "un scénario de capture « salle » : le milieu de la deuxième vague, à l'écran chargé, où chaque attaque reste lisible",
+        "tests EditMode `Larsen.Tests` (`SalleEnSceneTests`) — rouge d'abord : rien n'entre tant que le héros n'est pas dans le cercle ; chaque vague entre à l'instant que la donnée dit, sur un temps, plus tôt quand il reste assez peu d'ennemis ; aucune pendant la pause ; la porte ne s'ouvre pas tant qu'un ennemi vit ; le combo continue d'une vague à l'autre",
+        "un scénario de capture « salle » : la salle qui attend, le milieu de la deuxième vague où chaque attaque reste lisible, la porte ouverte",
         "à essayer manette en main : une salle d'un trait, sans chercher quoi faire"
       ],
-      "hors_du_lot": "Une seule salle, pas de porte à choisir ni de récompense : c'est l'étape 3.",
+      "hors_du_lot": "Une seule salle, pas de porte à choisir ni de récompense : c'est l'étape 3. La porte franchie relance la même salle. La mort garde son bandeau et sa relance d'une seconde et demie : le lot « Mourir et relancer en cinq secondes » les remplace.",
       "apres": [1, 3]
     },
     {

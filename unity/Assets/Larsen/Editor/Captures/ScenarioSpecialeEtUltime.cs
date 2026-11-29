@@ -6,7 +6,7 @@ using Object = UnityEngine.Object;
 namespace Larsen.Captures
 {
     // La spéciale et l'ultime (groupe « speciale-et-ultime » : `-larsenScenario speciale-et-ultime`), avec la caméra de
-    // jeu. L'ennemi de la scène est mis de côté ; le temps du jeu est figé, et le scénario fait avancer le héros à la
+    // jeu. La salle attend, sans ennemi ; le temps du jeu est figé, et le scénario fait avancer le héros à la
     // main : la photo ne dépend pas de la cadence de la capture.
     //   - « a-speciale » : le héros à mi-élan de sa spéciale, l'éventail à demi ouvert devant lui, le mannequin dedans.
     //     La jauge de l'ultime est à moitié chargée.

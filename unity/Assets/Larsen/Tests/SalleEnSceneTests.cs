@@ -1,0 +1,719 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Larsen.Coeur;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace Larsen.Tests
+{
+    // Une salle jouée en scène, loin de l'arène, sur une horloge audio posée par le test, image par image : un héros, un
+    // morceau, le catalogue livré, un cercle de départ, quatre entrées, une porte, et un fichier de salle écrit par le
+    // test.
+    //   - Tant que le héros n'entre pas dans le cercle, rien n'entre. Entré, la salle s'ouvre sur le temps suivant.
+    //   - Chaque vague entre sur le temps que sa donnée dit, jamais avant, au plus une image après ; plus tôt quand il
+    //     reste assez peu d'ennemis. Ses ennemis sont ceux de la donnée, à leurs entrées, éveillés.
+    //   - Un ennemi tombé ne revient pas. La porte ne s'ouvre pas tant qu'un ennemi vit, ni tant qu'une vague n'est pas
+    //     partie ; elle s'ouvre quand le dernier tombe, et la franchir sort de la salle, une fois.
+    //   - La pause n'avance pas la salle. Le combo continue d'une vague à l'autre.
+    //   - La salle du jeu, celle de la scène, est acceptée par le cœur avec les types du catalogue et ses entrées.
+    // Tous les chiffres viennent des réglages livrés.
+    public class SalleEnSceneTests
+    {
+        public const string CHEMIN_DES_REGLAGES = "Assets/Larsen/Salles/ReglagesDeLaSalle.asset";
+        public const string CHEMIN_DE_LA_SALLE_DU_JEU = "Assets/Larsen/Salles/SalleDuJeu.txt";
+        static readonly Vector3 AILLEURS = new Vector3(600, 0, 600);
+        static readonly string[] ENTREES = { "nord-est", "nord-ouest", "sud-est", "sud-ouest" };
+        // Le temps du morceau au milieu duquel le héros entre dans le cercle : la salle s'ouvre au temps suivant.
+        const int TEMPS_DE_L_ENTREE = 8;
+        const int OUVERTURE = TEMPS_DE_L_ENTREE + 1;
+        // Les images d'un temps du morceau : une vague entre au plus une image après son temps.
+        const int IMAGES_PAR_TEMPS = 16;
+        // Trois vagues qui ne partent que par leurs temps : ouverture + 4, puis 8 temps, puis 8 temps.
+        const string TROIS_VAGUES = "vague apres 4 : contact@nord-est contact@nord-ouest\nvague apres 8 : tireur@sud-est\nvague apres 8 : lourd@sud-ouest contact\n";
+        static readonly long[] TEMPS_DES_TROIS_VAGUES = { OUVERTURE + 4, OUVERTURE + 12, OUVERTURE + 20 };
+
+        sealed class SourceAudioPosee : ISourceAudio
+        {
+            public double TempsDsp { get; set; }
+            public int Frequence => 48000;
+        }
+
+        // Une source qui ne joue rien : l'horloge ne se recale pas sur elle.
+        sealed class SortieMuette : ISortieDuMorceau
+        {
+            public long Position => 0;
+            public bool Joue => false;
+            public void Programmer(AudioClip clip, double depart) { }
+            public void Arreter() { }
+        }
+
+        public static ReglagesDeLaSalle ReglagesLivres()
+        {
+            var livre = AssetDatabase.LoadAssetAtPath<ReglagesDeLaSalle>(CHEMIN_DES_REGLAGES);
+            Assert.That(livre, Is.Not.Null, "les réglages de la salle ne sont pas à " + CHEMIN_DES_REGLAGES);
+            return Object.Instantiate(livre);
+        }
+
+        ReglagesDuHeros reglagesDuHeros;
+        ReglagesDuTemps temps;
+        ReglagesDesCouches couches;
+        ReglagesDeLaSalle reglages;
+        ControleDuHeros controle;
+        HorlogeDuMorceau horloge;
+        ComboDuHeros combo;
+        ControleDeLaSalle salle;
+        Porte porte;
+        SourceAudioPosee source;
+        int sorties;
+        readonly List<Object> aDetruire = new List<Object>();
+        readonly List<DepartDeVague> departs = new List<DepartDeVague>();
+
+        double DureeDUnTemps => 60.0 / temps.tempo;
+
+        [SetUp]
+        public void Preparer()
+        {
+            reglagesDuHeros = HerosTests.ReglageLivre();
+            temps = HorlogeDuMorceauTests.ReglagesLivres();
+            couches = CouchesEnSceneTests.CouchesLivrees();
+            reglages = ReglagesLivres();
+            aDetruire.AddRange(new Object[] { reglagesDuHeros, temps, couches, reglages });
+
+            controle = Poser(new GameObject("Héros d'essai")).AddComponent<ControleDuHeros>();
+            controle.reglages = reglagesDuHeros;
+            controle.Placer(AILLEURS + Vector3.up);
+
+            horloge = Poser(new GameObject("Morceau d'essai", typeof(AudioSource))).AddComponent<HorlogeDuMorceau>();
+            horloge.reglages = temps;
+            horloge.couches = couches;
+            horloge.UtiliserLesPreferences(new PreferencesDuTemps(temps, null));
+            horloge.FabriqueDesSorties = (c, audio) => new SortieMuette();
+            source = new SourceAudioPosee { TempsDsp = 10 };
+            Assert.That(horloge.Demarrer(source), Is.True);
+            controle.horloge = horloge;
+
+            combo = Poser(new GameObject("Combo d'essai")).AddComponent<ComboDuHeros>();
+            combo.heros = controle;
+            combo.horloge = horloge;
+            combo.reglages = couches;
+            combo.Brancher();
+            Physics.SyncTransforms();
+            sorties = 0;
+            departs.Clear();
+        }
+
+        [TearDown]
+        public void Ranger()
+        {
+            foreach (var objet in aDetruire)
+                if (objet != null) Object.DestroyImmediate(objet);
+            aDetruire.Clear();
+        }
+
+        GameObject Poser(GameObject objet)
+        {
+            aDetruire.Add(objet);
+            return objet;
+        }
+
+        // Une salle dont le fichier dit `texte` : son cercle de départ à l'écart du héros, quatre entrées aux coins, et
+        // une porte au nord.
+        ControleDeLaSalle PoserLaSalle(string texte)
+        {
+            var objet = Poser(new GameObject("Salle d'essai"));
+            objet.transform.position = AILLEURS;
+            salle = objet.AddComponent<ControleDeLaSalle>();
+            salle.reglages = reglages;
+            var fichier = new TextAsset(texte);
+            aDetruire.Add(fichier);
+            salle.fichier = fichier;
+            salle.catalogue = TroisEnnemisTests.CatalogueLivre();
+            salle.heros = controle;
+            salle.horloge = horloge;
+            salle.matiereDuCercle = AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Anneau.mat");
+            salle.matiereDesEntrees = AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Repere.mat");
+
+            var depart = new GameObject("Départ");
+            depart.transform.SetParent(objet.transform, false);
+            depart.transform.localPosition = new Vector3(3.5f, 0, -3.5f);
+            salle.depart = depart.transform;
+
+            var coins = new[] { new Vector3(7, 0, 7), new Vector3(-7, 0, 7), new Vector3(7, 0, -7), new Vector3(-7, 0, -7) };
+            salle.entrees = new Transform[ENTREES.Length];
+            for (int i = 0; i < ENTREES.Length; i++)
+            {
+                var entree = new GameObject(ENTREES[i]);
+                entree.transform.SetParent(objet.transform, false);
+                entree.transform.localPosition = coins[i];
+                salle.entrees[i] = entree.transform;
+            }
+
+            var battant = Poser(GameObject.CreatePrimitive(PrimitiveType.Cube));
+            battant.name = "Porte d'essai";
+            battant.transform.position = AILLEURS + new Vector3(0, 0.5f, 10);
+            battant.transform.localScale = new Vector3(3, 1, 0.5f);
+            porte = battant.AddComponent<Porte>();
+            salle.porte = porte;
+
+            salle.Sortir = () => sorties++;
+            salle.UneVagueEstPartie += departs.Add;
+            Physics.SyncTransforms();
+            return salle;
+        }
+
+        // Pose l'horloge audio au temps `t` du morceau (un nombre de temps, fractions comprises), puis joue une image :
+        // le combo, puis la salle.
+        void Image(double t)
+        {
+            source.TempsDsp = horloge.Depart + t * DureeDUnTemps;
+            combo.Actualiser();
+            salle.Actualiser();
+        }
+
+        // Le héros entre dans le cercle au milieu du temps de l'entrée : la salle s'ouvre au temps suivant.
+        void Ouvrir()
+        {
+            Image(TEMPS_DE_L_ENTREE);
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la salle se lance sans que le héros soit dans le cercle");
+            controle.Placer(salle.depart.position + Vector3.up);
+            Image(TEMPS_DE_L_ENTREE + 0.5);
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "le héros dans le cercle ne lance pas la salle");
+        }
+
+        // Joue la salle image par image du temps `de` au temps `a` ; rend, pour chaque vague entrée, l'instant (en temps
+        // du morceau) de la première image qui l'a vue.
+        List<double> Jouer(double de, double a)
+        {
+            var vues = new List<double>();
+            int parties = salle.VaguesParties;
+            for (int i = 0; de + (double)i / IMAGES_PAR_TEMPS <= a; i++)
+            {
+                double t = de + (double)i / IMAGES_PAR_TEMPS;
+                Image(t);
+                for (; parties < salle.VaguesParties; parties++) vues.Add(t);
+            }
+            return vues;
+        }
+
+        // Fait tomber l'ennemi, comme un coup du héros qui lui retire toute sa vie.
+        void Abattre(ControleDeLEnnemi ennemi) => ennemi.Encaisser(reglagesDuHeros, ennemi.reglages.pointsDeVie);
+
+        // ------------------------------- l'attente et l'ouverture
+
+        [Test]
+        public void TantQueLeHerosNEntrePasDansLeCercleRienNEntre()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            int images = 0;
+            for (double t = 0; t <= 120; t += 0.5)
+            {
+                Image(t);
+                images++;
+                Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la salle se lance seule, au temps " + t);
+            }
+            Assert.That(images, Is.GreaterThan(100), "le relevé n'a pas d'image : il ne prouve rien");
+            Assert.That(salle.EnnemisVivants, Is.EqualTo(0));
+            Assert.That(salle.VaguesParties, Is.EqualTo(0));
+            Assert.That(salle.TempsDOuverture, Is.EqualTo(-1));
+            Assert.That(porte.Ouverte, Is.False);
+            Assert.That(salle.GetComponentsInChildren<ControleDeLEnnemi>(true), Is.Empty, "un ennemi est posé dans la salle qui attend");
+        }
+
+        [Test]
+        public void LaSalleSOuvreSurLeTempsQuiSuitLEntreeDuHerosDansLeCercle()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            Assert.That(salle.HerosDansLeCercle(), Is.False, "le héros part dans le cercle : le test ne prouve rien");
+            Ouvrir();
+            Assert.That(salle.TempsDOuverture, Is.EqualTo(OUVERTURE), "la salle ne s'ouvre pas sur le temps qui suit l'entrée dans le cercle");
+            Assert.That(salle.EnnemisVivants, Is.EqualTo(0), "des ennemis entrent à l'image de l'ouverture");
+        }
+
+        [Test]
+        public void LeRayonDuCercleVientDeLaDonnee()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            controle.Placer(salle.depart.position + Vector3.up + Vector3.right * (reglages.rayonDuDepart + 0.1f));
+            Image(TEMPS_DE_L_ENTREE);
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "le héros hors du cercle lance la salle");
+            reglages.rayonDuDepart += 1;
+            Image(TEMPS_DE_L_ENTREE + 0.5);
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "un cercle agrandi dans la donnée ne lance pas la salle");
+        }
+
+        [Test]
+        public void SansMorceauQuiJoueLaSalleNeSeLancePas()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            controle.Placer(salle.depart.position + Vector3.up);
+            // Avant le premier échantillon du morceau.
+            source.TempsDsp = horloge.Depart - 0.05;
+            salle.Actualiser();
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la salle se lance avant le premier échantillon du morceau");
+            salle.horloge = null;
+            salle.Actualiser();
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la salle se lance sans morceau");
+        }
+
+        // ------------------------------- les vagues, à leurs instants
+
+        // Rouge d'abord : chaque vague entre sur le temps que la donnée dit, jamais avant, au plus une image après.
+        [Test]
+        public void ChaqueVagueEntreSurLeTempsQueLaDonneeDit()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            Ouvrir();
+            var vues = Jouer(OUVERTURE, OUVERTURE + 24);
+
+            Assert.That(vues, Has.Count.EqualTo(TEMPS_DES_TROIS_VAGUES.Length), "les trois vagues ne sont pas entrées");
+            for (int i = 0; i < vues.Count; i++)
+            {
+                Assert.That(vues[i], Is.GreaterThanOrEqualTo(TEMPS_DES_TROIS_VAGUES[i]), "la vague " + (i + 1) + " entre avant son temps");
+                Assert.That(vues[i], Is.LessThan(TEMPS_DES_TROIS_VAGUES[i] + 1.5 / IMAGES_PAR_TEMPS), "la vague " + (i + 1) + " entre plus d'une image après son temps");
+            }
+            Assert.That(departs.Select(d => d.Temps), Is.EqualTo(TEMPS_DES_TROIS_VAGUES), "les vagues ne partent pas sur les temps de la donnée");
+            Assert.That(departs.Select(d => d.Indice), Is.EqualTo(new[] { 0, 1, 2 }));
+            Assert.That(departs.Select(d => d.Cause), Has.All.EqualTo(CauseDuDepart.Temps));
+        }
+
+        // Le même relevé, jugé un temps plus tôt ou plus tard, est faux : la preuve peut échouer. Et un délai changé dans
+        // le fichier déplace la vague.
+        [Test]
+        public void UnDelaiChangeDansLeFichierDeplaceLaVague()
+        {
+            PoserLaSalle(TROIS_VAGUES.Replace("apres 4", "apres 6"));
+            Ouvrir();
+            var vues = Jouer(OUVERTURE, OUVERTURE + 8);
+            Assert.That(vues, Has.Count.EqualTo(1));
+            Assert.That(vues[0], Is.GreaterThanOrEqualTo(OUVERTURE + 6), "la première vague entre encore à son ancien temps");
+            Assert.That(vues[0], Is.LessThan(OUVERTURE + 6 + 1.5 / IMAGES_PAR_TEMPS));
+            Assert.That(departs[0].Temps, Is.Not.EqualTo(TEMPS_DES_TROIS_VAGUES[0]), "le délai du fichier ne déplace pas la vague");
+        }
+
+        [Test]
+        public void LesEnnemisDUneVagueSontCeuxDeLaDonneeALeursEntreesEtEveilles()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            Ouvrir();
+            Jouer(OUVERTURE, TEMPS_DES_TROIS_VAGUES[0]);
+            Assert.That(salle.Ennemis.Select(e => e.reglages.type), Is.EqualTo(new[] { "contact", "contact" }));
+            var catalogue = TroisEnnemisTests.CatalogueLivre();
+            for (int i = 0; i < 2; i++)
+            {
+                var ennemi = salle.Ennemis[i];
+                var entree = salle.entrees[i].position;
+                Assert.That(ennemi.reglages, Is.SameAs(catalogue.Trouver("contact")), "l'ennemi n'a pas les réglages de son type");
+                Assert.That(new Vector2(ennemi.transform.position.x, ennemi.transform.position.z), Is.EqualTo(new Vector2(entree.x, entree.z)), "l'ennemi n'entre pas par l'entrée qu'il nomme");
+                Assert.That(ennemi.Eveille, Is.True, "l'ennemi d'une vague attend au lieu de venir");
+                Assert.That(ennemi.heros, Is.SameAs(controle));
+                Assert.That(ennemi.horloge, Is.SameAs(horloge));
+                Assert.That(ennemi.Zone, Is.Not.Null, "l'ennemi d'une vague n'a pas de zone du danger");
+                var versLeHeros = Vector3.ProjectOnPlane(controle.transform.position - ennemi.transform.position, Vector3.up);
+                Assert.That(Vector3.Angle(ennemi.transform.forward, versLeHeros), Is.LessThan(1), "l'ennemi n'entre pas tourné vers le héros");
+            }
+
+            Jouer(TEMPS_DES_TROIS_VAGUES[0], TEMPS_DES_TROIS_VAGUES[2]);
+            Assert.That(salle.Ennemis.Select(e => e.reglages.type), Is.EqualTo(new[] { "contact", "contact", "tireur", "lourd", "contact" }));
+            Assert.That(salle.EnnemisVivants, Is.EqualTo(salle.Donnees.NombreDEnnemis));
+        }
+
+        [Test]
+        public void SansEntreeNommeeLesEnnemisPrennentLesEntreesATourDeRole()
+        {
+            PoserLaSalle("vague apres 0 : contact contact contact contact contact\n");
+            Ouvrir();
+            Jouer(OUVERTURE, OUVERTURE + 1);
+            Assert.That(salle.EnnemisVivants, Is.EqualTo(5));
+            for (int i = 0; i < ENTREES.Length; i++)
+            {
+                var entree = salle.entrees[i].position;
+                var ici = salle.Ennemis[i].transform.position;
+                Assert.That(Vector2.Distance(new Vector2(ici.x, ici.z), new Vector2(entree.x, entree.z)), Is.LessThan(1e-3f), "l'ennemi " + i + " ne prend pas l'entrée " + ENTREES[i]);
+            }
+            // Le cinquième revient à la première entrée, à un écart du premier : ils ne naissent pas l'un dans l'autre.
+            var premier = salle.Ennemis[0].transform.position;
+            var cinquieme = salle.Ennemis[4].transform.position;
+            Assert.That(Vector3.Distance(premier, cinquieme), Is.EqualTo(reglages.ecartALEntree).Within(1e-3f), "deux ennemis de la même entrée ne sont pas à l'écart de la donnée");
+            Assert.That(reglages.ecartALEntree, Is.GreaterThan(2 * salle.Ennemis[0].reglages.rayonDuCorps), "l'écart à l'entrée laisse deux corps se chevaucher");
+        }
+
+        // Rouge d'abord : une vague entre plus tôt, dès qu'il reste assez peu d'ennemis, sur le temps où le jeu le voit.
+        [Test]
+        public void UneVagueEntrePlusTotQuandIlResteAssezPeuDEnnemis()
+        {
+            PoserLaSalle("vague apres 4 : contact contact\nvague apres 64 restants 1 : tireur\n");
+            Ouvrir();
+            Jouer(OUVERTURE, OUVERTURE + 6);
+            Assert.That(salle.VaguesParties, Is.EqualTo(1));
+
+            // Les deux en vie : la seconde vague attend. Un tombe au milieu du temps 16 : elle entre aussitôt.
+            Jouer(OUVERTURE + 6, 16);
+            Assert.That(salle.VaguesParties, Is.EqualTo(1), "la seconde vague entre alors qu'il reste deux ennemis");
+            Abattre(salle.Ennemis[0]);
+            Image(16.5);
+            Assert.That(salle.VaguesParties, Is.EqualTo(2), "la seconde vague n'entre pas quand il ne reste qu'un ennemi");
+            Assert.That(departs[1].Cause, Is.EqualTo(CauseDuDepart.EnnemisRestants));
+            Assert.That(departs[1].Temps, Is.EqualTo(16), "la vague entrée par les ennemis restants n'est pas rapportée au temps où le jeu l'a vue");
+            Assert.That(salle.Ennemis.Select(e => e.reglages.type), Is.EqualTo(new[] { "contact", "tireur" }), "la suivante n'entre pas avant que la précédente soit finie");
+        }
+
+        // ------------------------------- un ennemi tombé ne revient pas
+
+        [Test]
+        public void UnEnnemiTombeNeRevientPas()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            Ouvrir();
+            Jouer(OUVERTURE, TEMPS_DES_TROIS_VAGUES[0]);
+            var tombe = salle.Ennemis[0];
+            var zone = tombe.Zone.gameObject;
+            Abattre(tombe);
+            Assert.That(salle.EnnemisVivants, Is.EqualTo(1), "l'ennemi tombé compte encore parmi les vivants");
+            Assert.That(salle.Ennemis, Has.No.Member(tombe));
+
+            // À l'image suivante, il est retiré de la salle, sa zone avec lui ; il ne revient pas après ses temps de retour.
+            Image(TEMPS_DES_TROIS_VAGUES[0] + 0.5);
+            Assert.That(tombe == null, Is.True, "l'ennemi tombé reste dans la salle");
+            Assert.That(zone == null, Is.True, "la zone de l'ennemi tombé reste au sol");
+            int retour = TroisEnnemisTests.CatalogueLivre().Trouver("contact").tempsAvantLeRetour;
+            Jouer(TEMPS_DES_TROIS_VAGUES[0] + 1, TEMPS_DES_TROIS_VAGUES[0] + retour + 2);
+            Assert.That(salle.EnnemisVivants, Is.EqualTo(1), "un ennemi tombé est revenu");
+            Assert.That(salle.GetComponentsInChildren<ControleDeLEnnemi>(true).Length, Is.EqualTo(1));
+        }
+
+        // ------------------------------- la porte
+
+        // Rouge d'abord : la porte ne s'ouvre pas tant qu'un ennemi vit.
+        [Test]
+        public void LaPorteNeSOuvrePasTantQuUnEnnemiVit()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            Ouvrir();
+            Jouer(OUVERTURE, TEMPS_DES_TROIS_VAGUES[2] + 4);
+            Assert.That(salle.VaguesParties, Is.EqualTo(3), "les trois vagues ne sont pas parties : le test ne prouve rien");
+            Assert.That(porte.Ouverte, Is.False, "la porte s'ouvre alors que tous les ennemis vivent");
+
+            double t = TEMPS_DES_TROIS_VAGUES[2] + 5;
+            while (salle.EnnemisVivants > 1)
+            {
+                Abattre(salle.Ennemis[0]);
+                Image(t += 0.25);
+                Assert.That(porte.Ouverte, Is.False, "la porte s'ouvre alors qu'il reste " + salle.EnnemisVivants + " ennemi(s)");
+                Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat));
+                Assert.That(porte.GetComponent<Collider>().enabled, Is.True, "la porte fermée ne retient plus le héros");
+            }
+
+            Abattre(salle.Ennemis[0]);
+            Image(t += 0.25);
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Nettoyee), "le dernier ennemi tombé, la salle n'est pas nettoyée");
+            Assert.That(porte.Ouverte, Is.True, "le dernier ennemi tombé, la porte ne s'ouvre pas");
+            Assert.That(porte.GetComponent<Collider>().enabled, Is.False, "la porte ouverte arrête encore le héros");
+            Assert.That(porte.GetComponent<Renderer>().enabled, Is.False, "la porte ouverte se voit encore");
+        }
+
+        // Tous les ennemis tombés entre deux vagues, la porte reste fermée : une vague n'est pas encore partie.
+        [Test]
+        public void LaPorteNeSOuvrePasTantQuUneVagueNEstPasPartie()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            Ouvrir();
+            Jouer(OUVERTURE, TEMPS_DES_TROIS_VAGUES[0]);
+            foreach (var ennemi in salle.Ennemis.ToList()) Abattre(ennemi);
+            Jouer(TEMPS_DES_TROIS_VAGUES[0] + 0.25, TEMPS_DES_TROIS_VAGUES[0] + 2);
+            Assert.That(salle.EnnemisVivants, Is.EqualTo(0));
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "la salle est nettoyée alors que deux vagues ne sont pas parties");
+            Assert.That(porte.Ouverte, Is.False);
+        }
+
+        [Test]
+        public void FranchirLaPorteOuverteSortDeLaSalleUneFois()
+        {
+            PoserLaSalle("vague apres 0 : contact\n");
+            Ouvrir();
+            Jouer(OUVERTURE, OUVERTURE + 1);
+            var auDela = porte.transform.position + Vector3.forward * 1.5f;
+
+            // Fermée : passer derrière elle (un test peut tout) ne sort pas de la salle.
+            controle.Placer(auDela);
+            Image(OUVERTURE + 2);
+            Assert.That(sorties, Is.EqualTo(0), "le héros sort par une porte fermée");
+            controle.Placer(salle.depart.position + Vector3.up);
+
+            Abattre(salle.Ennemis[0]);
+            Image(OUVERTURE + 3);
+            Assert.That(porte.Ouverte, Is.True);
+            Assert.That(sorties, Is.EqualTo(0), "la salle fait sortir le héros sans qu'il franchisse la porte");
+
+            // Devant la porte, puis à côté d'elle au-delà du mur : toujours dans la salle.
+            controle.Placer(porte.transform.position - Vector3.forward * 1.5f);
+            Image(OUVERTURE + 4);
+            Assert.That(sorties, Is.EqualTo(0));
+            controle.Placer(auDela + Vector3.right * 4);
+            Image(OUVERTURE + 5);
+            Assert.That(sorties, Is.EqualTo(0), "le héros sort en passant à côté de la porte");
+
+            controle.Placer(auDela);
+            Image(OUVERTURE + 6);
+            Image(OUVERTURE + 7);
+            Assert.That(sorties, Is.EqualTo(1), "franchir la porte ouverte ne sort pas de la salle, ou en sort deux fois");
+        }
+
+        // ------------------------------- la pause, le combo
+
+        // Rouge d'abord : pendant une pause de quarante temps, aucune vague n'entre ; à la reprise, la vague entre après
+        // les temps de combat qui lui restaient.
+        [Test]
+        public void PendantUnePauseAucuneVagueNEntreEtSesTempsNeComptentPas()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            Ouvrir();
+            Jouer(OUVERTURE, OUVERTURE + 2);
+            controle.SuspendreLeCombat(true);
+            const int PAUSE = 40;
+            var pendant = Jouer(OUVERTURE + 2, OUVERTURE + 2 + PAUSE);
+            Assert.That(pendant, Is.Empty, "une vague entre pendant la pause");
+            Assert.That(salle.EnnemisVivants, Is.EqualTo(0));
+
+            controle.SuspendreLeCombat(false);
+            var apres = Jouer(OUVERTURE + 2 + PAUSE, OUVERTURE + 8 + PAUSE);
+            Assert.That(apres, Has.Count.EqualTo(1), "la reprise ne fait pas entrer la première vague");
+            // Il restait deux temps de combat avant la première vague.
+            Assert.That(apres[0], Is.GreaterThanOrEqualTo(TEMPS_DES_TROIS_VAGUES[0] + PAUSE - 1.0 / IMAGES_PAR_TEMPS), "la vague entre avant le reste de son délai");
+            Assert.That(apres[0], Is.LessThan(TEMPS_DES_TROIS_VAGUES[0] + PAUSE + 1), "la vague entre plus d'un temps après le reste de son délai");
+            Assert.That(salle.TempsSuspendus, Is.EqualTo(PAUSE).Within(1));
+        }
+
+        // Le même montage sans pause : la vague entre pendant ces quarante temps. La preuve de la pause peut échouer.
+        [Test]
+        public void SansPauseLaVagueEntrePendantCesTemps()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            Ouvrir();
+            Assert.That(Jouer(OUVERTURE, OUVERTURE + 42), Is.Not.Empty);
+        }
+
+        [Test]
+        public void LeHerosTombeArreteLaSalle()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            Ouvrir();
+            Jouer(OUVERTURE, OUVERTURE + 2);
+            controle.Recevoir(reglagesDuHeros.pointsDeVie);
+            Assert.That(Jouer(OUVERTURE + 2, OUVERTURE + 30), Is.Empty, "une vague entre alors que le héros est tombé");
+        }
+
+        // Le combo et les couches du morceau continuent d'une vague à l'autre : l'entrée d'une vague ne les touche pas.
+        [Test]
+        public void LeComboEtLesCouchesContinuentDUneVagueALAutre()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            Ouvrir();
+            Jouer(OUVERTURE, TEMPS_DES_TROIS_VAGUES[1] - 6);
+            // Six gestes justes, un par temps, jusqu'au temps où la deuxième vague entre.
+            for (int i = 6; i >= 1; i--)
+            {
+                long sur = TEMPS_DES_TROIS_VAGUES[1] - i;
+                Image(sur);
+                Assert.That(controle.Commander(ActionDuHeros.Parade), Is.True);
+                for (int pas = 0; pas < 2000 && controle.Automate.Etat != EtatDuHeros.Libre; pas++) controle.Avancer(0.01f);
+                Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre), "le héros ne redevient pas libre");
+            }
+            Image(TEMPS_DES_TROIS_VAGUES[1] - 0.5);
+            int avant = combo.Valeur;
+            int couchesAvant = horloge.PlanDesCouches.CouchesVoulues;
+            Assert.That(avant, Is.EqualTo(6), "six gestes justes ne montent pas le combo à six : le test ne prouve rien");
+            Assert.That(couchesAvant, Is.GreaterThan(1));
+
+            Image(TEMPS_DES_TROIS_VAGUES[1]);
+            Assert.That(salle.VaguesParties, Is.EqualTo(2), "la deuxième vague n'est pas entrée : le test ne prouve rien");
+            Assert.That(combo.Valeur, Is.EqualTo(avant), "l'entrée d'une vague remet le combo à zéro");
+            Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.EqualTo(couchesAvant), "l'entrée d'une vague fait retomber le morceau");
+        }
+
+        // ------------------------------- ce que l'écran dit de la salle
+
+        [Test]
+        public void LeBandeauSuitLaSalleDeLAttenteALaPorteOuverte()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            var bandeau = Poser(new GameObject("Bandeau d'essai")).AddComponent<BandeauDeLArene>();
+            bandeau.heros = controle;
+            bandeau.salle = salle;
+
+            Image(TEMPS_DE_L_ENTREE);
+            bandeau.Actualiser();
+            Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DE_L_ATTENTE), "la salle attend, le bandeau ne dit pas comment la lancer");
+            Ouvrir();
+            bandeau.Actualiser();
+            Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DU_DEPART), "la salle lancée, le bandeau n'annonce pas la première vague");
+
+            double t = OUVERTURE;
+            for (int i = 0; i < TEMPS_DES_TROIS_VAGUES.Length; i++)
+            {
+                Jouer(t, TEMPS_DES_TROIS_VAGUES[i]);
+                t = TEMPS_DES_TROIS_VAGUES[i];
+                bandeau.Actualiser();
+                Assert.That(bandeau.Phrase, Is.EqualTo("Vague " + (i + 1) + " sur 3."), "le bandeau ne dit pas la vague où l'on en est");
+                Assert.That(bandeau.Texte.text, Is.EqualTo(bandeau.Phrase));
+            }
+
+            foreach (var ennemi in salle.Ennemis.ToList()) Abattre(ennemi);
+            Image(t + 1);
+            bandeau.Actualiser();
+            Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_FIN), "la salle nettoyée, le bandeau ne dit pas que la porte est ouverte");
+
+            controle.Recevoir(reglagesDuHeros.pointsDeVie);
+            bandeau.Actualiser();
+            Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_CHUTE), "la chute ne passe pas avant l'état de la salle");
+        }
+
+        // Le panneau des commandes se lit avant le combat : il laisse l'écran au combat tant que la salle se joue, et
+        // revient la salle nettoyée.
+        [Test]
+        public void LePanneauDesCommandesSeCachePendantLeCombatEtRevientALaFin()
+        {
+            PoserLaSalle("vague apres 2 : contact\n");
+            var panneau = Poser(new GameObject("Panneau d'essai")).AddComponent<PanneauDesCommandes>();
+            panneau.heros = controle;
+            panneau.salle = salle;
+            panneau.NomDeLaTouche = touche => touche;
+            panneau.Fabriquer();
+
+            Image(TEMPS_DE_L_ENTREE);
+            panneau.Actualiser();
+            Assert.That(panneau.Visible, Is.True, "le panneau ne se montre pas alors que la salle attend");
+            Ouvrir();
+            panneau.Actualiser();
+            Assert.That(panneau.Visible, Is.False, "le panneau reste sur le combat");
+            Jouer(OUVERTURE, OUVERTURE + 3);
+            panneau.Actualiser();
+            Assert.That(panneau.Visible, Is.False);
+
+            Abattre(salle.Ennemis[0]);
+            Image(OUVERTURE + 4);
+            panneau.Actualiser();
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Nettoyee));
+            Assert.That(panneau.Visible, Is.True, "la salle nettoyée, le panneau ne revient pas");
+        }
+
+        // ------------------------------- un fichier refusé
+
+        [TestCase("vague apres 4 : dragon\n", "dragon")]
+        [TestCase("vague apres 4 : contact@cave\n", "cave")]
+        [TestCase("vague : contact\n", "ne peut jamais partir")]
+        [TestCase("# rien\n", "aucune vague")]
+        public void UnFichierRefuseNeLanceJamaisLaSalleEtDitPourquoi(string texte, string raison)
+        {
+            PoserLaSalle(texte);
+            LogAssert.Expect(LogType.Error, new Regex("SALLE"));
+            Assert.That(salle.Preparer(), Is.False, "une salle fausse est acceptée");
+            Assert.That(salle.Refus, Does.Contain(raison), "le refus ne dit pas sa raison");
+            controle.Placer(salle.depart.position + Vector3.up);
+            Jouer(TEMPS_DE_L_ENTREE, TEMPS_DE_L_ENTREE + 8);
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "une salle refusée se lance quand même");
+            Assert.That(salle.EnnemisVivants, Is.EqualTo(0));
+        }
+
+        // ------------------------------- le cercle, les repères, la porte
+
+        [Test]
+        public void LeCercleDeDepartSeVoitTantQueLaSalleAttendPuisSEfface()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            Image(TEMPS_DE_L_ENTREE);
+            var cercle = salle.Cercle;
+            Assert.That(cercle, Is.Not.Null, "la salle n'a pas de cercle de départ");
+            Assert.That(cercle.enabled, Is.True, "le cercle ne se voit pas alors que la salle attend");
+            Assert.That(cercle.transform.IsChildOf(salle.depart), Is.True);
+            Assert.That(cercle.transform.localPosition.y, Is.EqualTo(reglages.hauteurDuCercle));
+            var rayons = cercle.GetComponent<MeshFilter>().sharedMesh.vertices.Select(s => s.magnitude).ToList();
+            Assert.That(rayons.Max(), Is.EqualTo(reglages.rayonDuDepart).Within(1e-3f), "le cercle dessiné n'a pas le rayon qui lance la salle");
+            Assert.That(rayons.Min(), Is.EqualTo(reglages.rayonDuDepart - reglages.epaisseurDuCercle).Within(1e-3f));
+            var danger = AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Danger.mat");
+            Assert.That(cercle.sharedMaterial, Is.Not.SameAs(danger), "le cercle de départ est de la couleur du danger");
+
+            foreach (var entree in salle.entrees)
+            {
+                Assert.That(entree.childCount, Is.EqualTo(1), "l'entrée " + entree.name + " n'a pas son repère");
+                Assert.That(entree.GetComponentsInChildren<Collider>(true), Is.Empty, "le repère d'une entrée arrête les corps");
+            }
+
+            controle.Placer(salle.depart.position + Vector3.up);
+            Image(TEMPS_DE_L_ENTREE + 0.5);
+            Assert.That(cercle.enabled, Is.False, "le cercle reste alors que la salle est lancée");
+            Image(TEMPS_DE_L_ENTREE + 1);
+            foreach (var entree in salle.entrees) Assert.That(entree.childCount, Is.EqualTo(1), "un second repère est posé sous " + entree.name);
+        }
+
+        [Test]
+        public void LaPorteSeFranchitDansSaLargeurAuDelaDeSaFaceExterieure()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            var ici = porte.transform.position;
+            Assert.That(porte.Franchie(ici + Vector3.forward * 2), Is.False, "une porte fermée est franchie");
+            porte.Ouvrir();
+            Assert.That(porte.Franchie(ici + Vector3.forward * 0.3f), Is.True, "juste au-delà de sa face extérieure, la porte n'est pas franchie");
+            Assert.That(porte.Franchie(ici + Vector3.forward * 0.2f), Is.False, "dans l'épaisseur de la porte, elle est déjà franchie");
+            Assert.That(porte.Franchie(ici - Vector3.forward * 2), Is.False, "devant la porte, elle est franchie");
+            Assert.That(porte.Franchie(ici + Vector3.forward * 2 + Vector3.right * 1.4f), Is.True);
+            Assert.That(porte.Franchie(ici + Vector3.forward * 2 + Vector3.right * 1.6f), Is.False, "à côté de la porte, elle est franchie");
+        }
+
+        // ------------------------------- le temps de combat
+
+        [Test]
+        public void LeTempsDeCombatNeCompteNiLaPauseNiCeQuiLaSuitDeuxFois()
+        {
+            var combat = new TempsDeCombat();
+            Assert.That(combat.Lire(5, false), Is.EqualTo(5));
+            Assert.That(combat.Lire(6, true), Is.EqualTo(6), "le temps où la pause commence est perdu");
+            Assert.That(combat.Lire(20, true), Is.EqualTo(6), "le temps de combat avance pendant la pause");
+            Assert.That(combat.Lire(26, false), Is.EqualTo(6), "la reprise ne retire pas les temps de la pause");
+            Assert.That(combat.Suspendus, Is.EqualTo(20));
+            Assert.That(combat.Lire(30, false), Is.EqualTo(10));
+            Assert.That(combat.Lire(31, true), Is.EqualTo(11));
+            Assert.That(combat.Lire(41, false), Is.EqualTo(11));
+            Assert.That(combat.Suspendus, Is.EqualTo(30));
+        }
+
+        // ------------------------------- la salle du jeu et ses réglages
+
+        [Test]
+        public void LesReglagesDeLaSalleSontEntierementRegles()
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDeLaSalle>(CHEMIN_DES_REGLAGES);
+            var champs = typeof(ReglagesDeLaSalle).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+                .Where(f => f.FieldType == typeof(float) || f.FieldType == typeof(int)).ToList();
+            Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
+            var nonRegles = champs.Where(f => !(Convert.ToSingle(f.GetValue(asset)) > 0)).Select(f => f.Name).ToList();
+            Assert.That(nonRegles, Is.Empty, "champs à 0 ou négatifs, donc non réglés : " + string.Join(", ", nonRegles));
+        }
+
+        // La salle du jeu se lit avec les types du catalogue et les quatre entrées : trois ou quatre vagues, qui mêlent les
+        // trois ennemis, et dont chacune après la première entre avant que la précédente soit finie.
+        [Test]
+        public void LaSalleDuJeuEstAccepteeEtMeleLesTroisEnnemis()
+        {
+            var fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(CHEMIN_DE_LA_SALLE_DU_JEU);
+            Assert.That(fichier, Is.Not.Null, "la salle du jeu n'est pas à " + CHEMIN_DE_LA_SALLE_DU_JEU);
+            var donnees = Salle.Lire(fichier.text, TroisEnnemisTests.CatalogueLivre().Noms(), ENTREES);
+            Assert.That(donnees.Vagues.Count, Is.InRange(3, 4), "la salle du jeu n'a pas trois ou quatre vagues");
+            var types = donnees.Vagues.SelectMany(v => v.Ennemis).Select(e => e.Type).Distinct().ToList();
+            Assert.That(types, Is.EquivalentTo(TroisEnnemisTests.TYPES), "la salle du jeu ne mêle pas les trois ennemis");
+            Assert.That(donnees.Vagues[0].TempsApres, Is.GreaterThan(0), "la première vague entre à l'ouverture, sans laisser un temps au joueur");
+            for (int i = 1; i < donnees.Vagues.Count; i++)
+            {
+                Assert.That(donnees.Vagues[i].EnnemisRestants, Is.GreaterThanOrEqualTo(1), "la vague " + (i + 1) + " attend que la précédente soit finie : un temps mort");
+                Assert.That(donnees.Vagues[i].TempsApres, Is.GreaterThan(0), "la vague " + (i + 1) + " ne part jamais seule");
+            }
+            Assert.That(donnees.Vagues.SelectMany(v => v.Ennemis).All(e => e.Entree != null), Is.True, "un ennemi de la salle du jeu ne nomme pas son entrée");
+        }
+    }
+}
