@@ -464,6 +464,10 @@ class Pilote:
         if action.nom == "arbitrer":
             return self._arbitrer(lot, pr, branche, liste)
         if action.nom == "planifier":
+            # La PR est là sans son plan : le passage qui l'a ouverte est tombé avant de l'écrire. Le plan
+            # d'un lot `pc` se refait sur le PC, où vit la session de son meneur.
+            if lot.machine == "pc" and self.machine != "pc":
+                return self._passer_au_pc(lot, liste, "planifier", pr)
             return self._planifier(lot)
         self.noter(lot.numero, "action inconnue", action.nom)
         return False
@@ -625,8 +629,16 @@ class Pilote:
         sha = self.depot.enregistrer(chemin, f"Lot #{lot.numero} — le plan : {lot.titre}\n\nÉcrit par {res.agent}.",
                                      vide=True)
         self.depot.pousser(chemin, branche)
-        numero_pr = self.gh.creer_pr(branche, self.projet.branche_base, f"Lot #{lot.numero} — {lot.titre}",
-                                     corps_de_pr(lot, self.projet, etapes, set(), prevus), brouillon=True)
+        # Une branche n'a qu'une PR ouverte. Celle d'un passage tombé entre l'ouverture de la PR et l'écriture
+        # du plan reçoit ce plan-ci ; la recréer échouerait à chaque tour.
+        ouverte = self.gh.pr_de_branche(branche)
+        corps = corps_de_pr(lot, self.projet, etapes, set(), prevus)
+        if ouverte is not None and ouverte.get("state") == "OPEN":
+            numero_pr = ouverte["number"]
+            self.gh.corps_de_pr(numero_pr, corps)
+        else:
+            numero_pr = self.gh.creer_pr(branche, self.projet.branche_base, f"Lot #{lot.numero} — {lot.titre}",
+                                         corps, brouillon=True)
         resume = f"\n\n{sortie['resume'].strip()}" if (sortie.get("resume") or "").strip() else ""
         self.gh.commenter_pr(numero_pr, f"🤖 **{nom}** ({res.agent}) — le plan, en {len(etapes)} étape(s).{resume}\n\n"
                              + marque(**self._champs(lot.meneur, res, etat=lots.PLAN, etapes=len(etapes),

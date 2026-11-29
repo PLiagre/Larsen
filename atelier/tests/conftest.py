@@ -22,7 +22,7 @@ if str(RACINE) not in sys.path:
 
 from atelier import agents as agents_mod  # noqa: E402
 from atelier.depot import Depot  # noqa: E402
-from atelier.github import GitHub  # noqa: E402
+from atelier.github import GitHub, GitHubErreur  # noqa: E402
 from atelier.pilote import Photos, Pilote  # noqa: E402
 from atelier.projet import charger  # noqa: E402
 
@@ -199,6 +199,10 @@ class FauxGitHub(GitHub):
         return [p for p in self.prs_.values() if p["state"] == "OPEN"]
 
     def creer_pr(self, branche, base, titre, corps, *, brouillon=True):
+        # Comme le vrai : une branche n'a qu'une PR ouverte.
+        if any(p["headRefName"] == branche and p["state"] == "OPEN" for p in self.prs_.values()):
+            raise GitHubErreur(f'gh pr create -R : a pull request for branch "{branche}" into branch "{base}" '
+                               "already exists")
         self.suivant += 1
         self.ajouter_pr(self.suivant, branche, brouillon=brouillon, ci="attente")
         self.prs_[self.suivant]["body"] = corps

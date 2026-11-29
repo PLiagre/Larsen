@@ -432,3 +432,17 @@ def test_la_version_d_unity_se_lit_dans_le_projet(tmp_path):
     (reglages / "ProjectVersion.txt").write_text("rien\n", encoding="utf-8")
     with pytest.raises(RuntimeError, match="version d'Unity illisible"):
         pc.unity_de(tmp_path)
+
+
+def test_un_lot_pc_dont_la_pr_est_restee_sans_plan_le_recoit_sur_le_pc(projet, gh, depot, tmp_path):
+    """Le défaut : le passage du PC a créé la PR, puis GitHub a répondu 504 au commentaire du plan. Renvoyé,
+    le PC répondait « le lot n'attend pas un passage du meneur (planifier) », et le lot ne repartait plus."""
+    _lot_pc(gh)
+    gh.ajouter_pr(50, BRANCHE, brouillon=True, ci="attente")
+    gh.commenter_pr(50, lots.marque(role="chef", etat=lots.ENVOYE, action="planifier", quand="2026-11-16T10:00:00+00:00"))
+    agents = Agents(PLAN)
+    _travailler(projet, gh, depot, tmp_path, agents)
+    plan = _marques(gh, 50)[-1]
+    assert (plan["etat"], plan["machine"], plan["etapes"]) == (lots.PLAN, "pc", 2)
+    assert agents.appels[0]["cwd"] == depot.racine / "chantiers" / "pc"
+    assert not [g for g in gh.gestes if g[0] == "creer_pr"] and "- [ ] **1. Le bâtiment**" in gh.prs_[50]["body"]

@@ -656,3 +656,39 @@ def test_un_tour_pour_un_seul_lot_ne_touche_a_aucun_autre(projet, gh, depot, tmp
     assert agents.modeles() == ["opus", "opus"], "ni le CTO pour le vieux lot, ni la réparation de master"
     touches = {g[1] for g in gh.gestes if g[0] in ("etiqueter", "commenter_issue")}
     assert touches == {20}, "la boucle, le lot bloqué et master rouge restent où ils sont"
+
+
+# ------------------------------------------- un plan dont la PR existe déjà
+def _pr_restee_sans_plan(gh, *etiquettes):
+    """Le lot #10 en cours, et sa PR ouverte sans aucune marque : GitHub a répondu 504 entre la création de la
+    PR et le commentaire du plan."""
+    gh.ajouter_issue(10, "Lever une armée", ("lot", "en-cours", "monde", *etiquettes), corps=FICHE)
+    branche = lots.Lot.de(gh.issue(10)).branche("lot/")
+    gh.ajouter_pr(50, branche, brouillon=True, ci="attente")
+    return branche
+
+
+def test_un_plan_dont_la_pr_existe_deja_s_y_ecrit_au_lieu_de_la_recreer(projet, gh, depot, tmp_path):
+    """Le défaut : chaque tour rappelait le meneur, poussait un commit de plan, puis échouait à recréer la PR
+    (« already exists »), toutes les deux minutes, sans jamais écrire le plan."""
+    _pr_restee_sans_plan(gh)
+    pilote = piloter(projet, gh, depot, Agents(PLAN, faite()), tmp_path)
+    pilote.tour()
+    assert not [g for g in gh.gestes if g[0] == "creer_pr"], "la PR est là : elle ne se recrée pas"
+    plan = _marques(gh, 50, pr=True)[-1]
+    assert (plan["etat"], plan["etapes"]) == (lots.PLAN, 2)
+    assert "- [ ] **1. La règle de la levée**" in gh.prs_[50]["body"]
+    pilote.tour()
+    assert "- [x] **1. La règle de la levée**" in gh.prs_[50]["body"], "le lot a repris son chemin"
+
+
+def test_le_plan_manquant_d_un_lot_pc_part_au_pc_meme_si_sa_pr_existe(projet, gh, depot, tmp_path):
+    """Le défaut : le VPS écrivait lui-même le plan d'un lot `pc` dès que sa PR existait, dans une session
+    que le PC ne peut pas reprendre."""
+    _pr_restee_sans_plan(gh, "pc")
+    agents = Agents()
+    piloter(projet, gh, depot, agents, tmp_path).tour()
+    assert not agents.appels, "le meneur d'un lot pc vit sur le PC"
+    assert ("lancer_workflow", "lot-pc.yml", {"issue": "10", "chantier": "pc"}) in gh.gestes
+    envoi = _marques(gh, 50, pr=True)[-1]
+    assert (envoi["etat"], envoi["action"]) == (lots.ENVOYE, "planifier")
