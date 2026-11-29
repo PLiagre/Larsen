@@ -11,9 +11,10 @@ Chaque zone a ses règles et ses pièges, chargés quand on y travaille :
 
 Le dépôt porte la vision, la feuille de route, la chaîne de Forge copiée
 puis adaptée, et un projet Unity vide : une arène nue, la capture et le
-build que la chaîne appelle, leurs tests. Il n'y a pas encore de code du
-jeu, et la chaîne n'est pas branchée : ce qui reste à faire avant le premier
-lot est dans [CAP.md](CAP.md), section « La mise en place ».
+build que la chaîne appelle, leurs tests. La chaîne est branchée et mène
+l'étape 0 : le code du jeu arrive par ses lots. Ce qui est posé sur le VPS
+et sur le PC, et ce qui reste au propriétaire, est dans [CAP.md](CAP.md),
+section « La mise en place ».
 
 ## Tester
 
