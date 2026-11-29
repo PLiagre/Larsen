@@ -749,6 +749,7 @@ revoir manette en main.
 | taille de l'éclat | `tailleDeLEclat` | 0,6 du rayon |
 | durée de l'éclat | `dureeDeLEclat` | 0,18 s d'horloge audio |
 | taille du texte de l'écran | `tailleDuTexteDeLEcran` | 40 |
+| seuil du stick dans la pause | `seuilDuStick` | 0,5 de sa course |
 
 ### Ses preuves
 

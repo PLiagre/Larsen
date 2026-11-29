@@ -74,7 +74,7 @@ namespace Larsen
 
         void Update()
         {
-            var image = Entrees.Lire();
+            var image = Entrees.Lire(horloge != null && horloge.reglages != null ? horloge.reglages.seuilDuStick : 0);
             if (image.ouvrir) Basculer();
             if (!Ouvert) return;
             if (image.monter) Monter();

@@ -48,3 +48,4 @@ MonoBehaviour:
   dureeDeLEclat: 0.18
   tailleDuTexteDeLEcran: 40
   couleurDuFondDeLEcran: {r: 0.02, g: 0.03, b: 0.06, a: 0.85}
+  seuilDuStick: 0.5

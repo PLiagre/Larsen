@@ -88,6 +88,8 @@ namespace Larsen
         public int tailleDuTexteDeLEcran;
         [Tooltip("la couleur du fond de l'écran de réglage : sombre et froide, jamais rouge (le rouge est celui du danger)")]
         public Color couleurDuFondDeLEcran;
+        [Tooltip("part de la course du stick : au-delà, une poussée compte une pression dans la pause ; la suivante attend qu'il repasse sous ce seuil")]
+        public float seuilDuStick;
 
         // La recette que le cœur fabrique en morceau.
         public RecetteDuMorceau Recette() => new RecetteDuMorceau
