@@ -1,0 +1,33 @@
+# Les réglages de la découpe d'un morceau : `outils/reglages.py` les lit, et
+# refuse une clé inconnue, une clé manquante ou un chiffre hors de son domaine.
+# Leur sens et leur effet sont dans docs/REGLES.md, section « Un morceau ».
+
+# Le tempo se cherche dans [tempo_min, tempo_max[, en battements par minute.
+# L'intervalle tient dans une octave : un tempo et son double n'y sont jamais
+# ensemble, le tempo trouvé n'a qu'une lecture.
+tempo_min = 85
+tempo_max = 170
+
+# La dérive : l'écart médian des temps mesurés à la grille du tempo trouvé,
+# pris sur chaque fenêtre de `fenetre_derive_temps` temps consécutifs. Un
+# morceau dont la plus grande dérive dépasse `seuil_derive_ms` est refusé.
+seuil_derive_ms = 15
+fenetre_derive_temps = 16
+
+# Il faut au moins `temps_min` temps vus pour juger un morceau.
+temps_min = 32
+
+# Un temps se cherche à `fenetre_recherche` temps de part et d'autre de
+# l'instant prévu, et n'est vu que si son attaque atteint `force_min` fois la
+# force médiane des derniers temps vus.
+fenetre_recherche = 0.125
+force_min = 0.25
+
+# Un morceau dont la crête reste sous `silence_dbfs` (décibels sous la pleine
+# échelle) est muet.
+silence_dbfs = -60
+
+# Un premier temps trouvé moins de `tolerance_debut_ms` avant le premier
+# échantillon est placé sur le premier échantillon : la carte n'a pas de
+# décalage négatif.
+tolerance_debut_ms = 2
