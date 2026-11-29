@@ -66,6 +66,10 @@ namespace Larsen
         public float rayonDeLAnneau;
         [Tooltip("m : la largeur du trait")]
         public float epaisseurDeLAnneau;
+        [Tooltip("segments : en combien de pans le maillage de l'anneau est découpé")]
+        public int segmentsDeLAnneau;
+        [Tooltip("m : au-dessus des pieds du héros, pour ne pas se confondre avec le sol")]
+        public float hauteurDeLAnneau;
         [Tooltip("part du rayon dont l'anneau grandit sur chaque temps")]
         public float amplitudeDuBattement;
         [Tooltip("part d'un temps que dure le battement, puis l'anneau revient au repos")]

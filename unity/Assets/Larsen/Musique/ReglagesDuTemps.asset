@@ -38,6 +38,8 @@ MonoBehaviour:
   volumeDeLaReussite: 0.5
   rayonDeLAnneau: 0.9
   epaisseurDeLAnneau: 0.08
+  segmentsDeLAnneau: 64
+  hauteurDeLAnneau: 0.02
   amplitudeDuBattement: 0.12
   dureeDuBattement: 0.35
   tailleDeLEclat: 0.6
