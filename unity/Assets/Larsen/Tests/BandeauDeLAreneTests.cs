@@ -15,8 +15,8 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // Le bandeau de l'arène : une phrase sur un fond plein, dans le coin haut droit de l'écran, sur une toile fabriquée une seule
-    // fois, sous celle de la pause, sans entrée. Il dit l'état de la salle (son attente, sa vague, sa fin), la chute du
-    // héros quand il est tombé, et se cache sans salle et tant qu'un écran a pris la main. Son rectangle se calcule de ses
+    // fois, sous celle de la pause, sans entrée. Il dit l'état de la salle (son attente, sa vague, sa fin), et se cache
+    // sans salle, tant qu'un écran a pris la main, et quand le héros est tombé : l'écran de mort le dit. Son rectangle se calcule de ses
     // réglages, son texte y tient, et sa géométrie se prouve avec la caméra de la scène : à plusieurs résolutions, il ne
     // couvre ni le héros, ni le disque de sol autour de lui, ni la jauge de vie, ni le cercle de départ de la salle. La
     // salle du montage n'a pas de morceau : elle attend. Le bandeau qui la suit de vague en vague se prouve avec elle,
@@ -86,18 +86,17 @@ namespace Larsen.Tests
         // ------------------------------- ce qu'il dit
 
         [Test]
-        public void LesPhrasesDisentLeCercleLeMannequinLaVagueLaPorteEtLaChute()
+        public void LesPhrasesDisentLeCercleLeMannequinLaVagueEtLaPorte()
         {
             Assert.That(BandeauDeLArene.PHRASE_DE_L_ATTENTE, Does.Contain("cercle").And.Contain("lance"), "le bandeau ne dit pas ce qui lance la salle");
             Assert.That(BandeauDeLArene.PHRASE_DE_L_ATTENTE, Does.Contain("mannequin").And.Contain("sans riposter"), "le bandeau ne dit pas ce qu'est le cylindre clair");
             Assert.That(BandeauDeLArene.PHRASE_DU_DEPART, Does.Contain("vague"));
             Assert.That(string.Format(BandeauDeLArene.PHRASE_DE_LA_VAGUE, 2, 3), Is.EqualTo("Vague 2 sur 3."));
             Assert.That(BandeauDeLArene.PHRASE_DE_LA_FIN, Does.Contain("porte").And.Contain("ouverte"), "le bandeau ne dit pas que la porte est ouverte");
-            Assert.That(BandeauDeLArene.PHRASE_DE_LA_CHUTE, Does.Contain("tombé").And.Contain("recommence"));
         }
 
         [Test]
-        public void LaChutePasseAvantLaSalleEtUnEcranOuvertCacheTout()
+        public void LeHerosTombeEtUnEcranOuvertCachentTout()
         {
             string Phrase(bool ecranOuvert, bool tombe, EtatDeLaSalle? etat, int parties = 0) => BandeauDeLArene.PhraseAMontrer(ecranOuvert, tombe, etat, parties, 3);
             Assert.That(Phrase(false, false, EtatDeLaSalle.Attente), Is.EqualTo(BandeauDeLArene.PHRASE_DE_L_ATTENTE));
@@ -108,11 +107,11 @@ namespace Larsen.Tests
             Assert.That(Phrase(false, false, null), Is.EqualTo(""), "sans salle, le bandeau dit quelque chose");
             foreach (EtatDeLaSalle etat in Enum.GetValues(typeof(EtatDeLaSalle)))
             {
-                Assert.That(Phrase(false, true, etat, 2), Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_CHUTE), "la chute ne passe pas avant la salle " + etat);
+                Assert.That(Phrase(false, true, etat, 2), Is.EqualTo(""), "le héros tombé, le bandeau dit encore la salle " + etat + " : l'écran de mort a la parole");
                 Assert.That(Phrase(true, false, etat, 2), Is.EqualTo(""), "un écran ouvert ne cache pas le bandeau de la salle " + etat);
                 Assert.That(Phrase(true, true, etat, 2), Is.EqualTo(""), "un écran ouvert ne cache pas la chute");
             }
-            Assert.That(Phrase(false, true, null), Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_CHUTE));
+            Assert.That(Phrase(false, true, null), Is.EqualTo(""));
         }
 
         [Test]
@@ -127,14 +126,15 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void QuandLeHerosTombeLeBandeauLeDit()
+        public void QuandLeHerosTombeLeBandeauSeTait()
         {
             bandeau.Actualiser();
+            Assert.That(bandeau.Visible, Is.True, "le bandeau ne dit rien avant la chute : le test ne prouve rien");
             controle.Recevoir(reglages.pointsDeVie);
             Assert.That(controle.Tombe, Is.True);
             bandeau.Actualiser();
-            Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_CHUTE), "le héros tombé, le bandeau ne le dit pas");
-            Assert.That(bandeau.Toile.enabled, Is.True);
+            Assert.That(bandeau.Visible, Is.False, "le héros tombé, le bandeau parle sous l'écran de mort");
+            Assert.That(bandeau.Toile.enabled, Is.False, "le bandeau sans phrase laisse son fond à l'écran");
         }
 
         [Test]
@@ -152,7 +152,7 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void SansSalleOuSalleEteinteLeBandeauNeDitQueLaChute()
+        public void SansSalleOuSalleEteinteLeBandeauNeDitRien()
         {
             salle.enabled = false;
             bandeau.Actualiser();
@@ -160,9 +160,6 @@ namespace Larsen.Tests
             bandeau.salle = null;
             bandeau.Actualiser();
             Assert.That(bandeau.Visible, Is.False, "sans salle, le bandeau annonce une attente");
-            controle.Recevoir(reglages.pointsDeVie);
-            bandeau.Actualiser();
-            Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_CHUTE));
         }
 
         // Une salle que le cœur refuse ne se lancera jamais : le bandeau ne dit pas d'entrer dans son cercle.
@@ -237,7 +234,6 @@ namespace Larsen.Tests
         [TestCase(BandeauDeLArene.PHRASE_DU_DEPART)]
         [TestCase(BandeauDeLArene.PHRASE_DE_LA_VAGUE)]
         [TestCase(BandeauDeLArene.PHRASE_DE_LA_FIN)]
-        [TestCase(BandeauDeLArene.PHRASE_DE_LA_CHUTE)]
         public void ChaquePhraseTientDansLeBandeau(string phrase)
         {
             bandeau.Fabriquer();

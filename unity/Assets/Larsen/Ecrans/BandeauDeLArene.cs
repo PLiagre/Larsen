@@ -11,8 +11,8 @@ namespace Larsen
     //   - Tant que la salle attend : qu'entrer dans le cercle la lance, et à quoi sert le mannequin.
     //   - Pendant le combat : la vague où l'on en est, sur combien.
     //   - La salle nettoyée : que la porte est ouverte, et ce que la franchir fait.
-    //   - Quand le héros est tombé : qu'il est tombé, et que la salle recommence. Cette phrase passe avant les autres.
-    //   - Sans salle, et tant qu'un écran a pris la main (la pause ouverte), il est caché.
+    //   - Sans salle, tant qu'un écran a pris la main (la pause ouverte) et quand le héros est tombé (l'écran de mort
+    //     le dit), il est caché.
     // Le fond est opaque, dans les couleurs froides du panneau des commandes, hors de la famille du danger. Il ne reçoit
     // aucune entrée. Sa toile passe sous celle de la pause. Son rectangle se calcule de ses réglages et de la taille de
     // l'écran, jamais du texte mesuré : `Rectangle` le dit, et `PanneauDesCommandes.Fautes` liste ce qui passerait dessous.
@@ -24,7 +24,6 @@ namespace Larsen
         public const string PHRASE_DU_DEPART = "La salle est lancée : la première vague arrive.";
         public const string PHRASE_DE_LA_VAGUE = "Vague {0} sur {1}.";
         public const string PHRASE_DE_LA_FIN = "Salle nettoyée : la porte est ouverte. La franchir relance la salle.";
-        public const string PHRASE_DE_LA_CHUTE = "Le héros est tombé : la salle recommence, la vie pleine.";
 
         // Le coin haut droit de l'écran : là où le bandeau s'ancre et pivote.
         static readonly Vector2 HAUT_A_DROITE = Vector2.one;
@@ -65,13 +64,12 @@ namespace Larsen
             texte = null;
         }
 
-        // Ce que le bandeau dit : rien quand un écran a pris la main ; la chute d'abord ; puis l'état de la salle, s'il y en
-        // a une (`etat` nul sinon) : son attente, sa première vague qui arrive, la vague où l'on en est, sa fin.
+        // Ce que le bandeau dit : rien quand un écran a pris la main ni quand le héros est tombé ; sinon l'état de la
+        // salle, s'il y en a une (`etat` nul sinon) : son attente, sa première vague qui arrive, la vague où l'on en est,
+        // sa fin.
         public static string PhraseAMontrer(bool ecranOuvert, bool herosTombe, EtatDeLaSalle? etat, int vaguesParties, int nombreDeVagues)
         {
-            if (ecranOuvert) return "";
-            if (herosTombe) return PHRASE_DE_LA_CHUTE;
-            if (!etat.HasValue) return "";
+            if (ecranOuvert || herosTombe || !etat.HasValue) return "";
             if (etat.Value == EtatDeLaSalle.Attente) return PHRASE_DE_L_ATTENTE;
             if (etat.Value == EtatDeLaSalle.Nettoyee) return PHRASE_DE_LA_FIN;
             return vaguesParties <= 0 ? PHRASE_DU_DEPART : string.Format(PHRASE_DE_LA_VAGUE, vaguesParties, nombreDeVagues);

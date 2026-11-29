@@ -48,7 +48,7 @@ MonoBehaviour:
   dureeDeLaRecuperationDeLaParade: 0.25
   pointsDeVie: 5
   dureeDeLEclairDuHeros: 0.15
-  dureeDeLaChute: 1.5
+  delaiAvantLaRelance: 0.6
   dureeDeLArretSurImage: 0.07
   amplitudeDuTremblement: 0.15
   dureeDuTremblement: 0.18

@@ -607,11 +607,10 @@ Sa toile est fabriquée au démarrage.
 - **La chute se voit.** Tombé, le héros ne marche plus et ses pressions ne font
   rien ; le combat autour de lui est suspendu (« Les ennemis », état suspendu),
   que la pause soit ouverte ou non ; la jauge montre toutes ses marques
-  éteintes, et le bandeau dit la chute (« Les légendes de l'arène »). L'arène
-  recommence `dureeDeLaChute` secondes de jeu plus tard, une seule fois, jamais
-  à l'image de la chute.
-- **La vie ne remonte que par le recommencement.** Rien ne soigne : aucun
-  autre chemin ne rend un point de vie.
+  éteintes, et l'écran de mort s'ouvre (« La mort et la relance »). Le héros
+  retient qui a porté le dernier coup reçu, si celui qui frappe le dit.
+- **La vie ne remonte que par la relance.** Rien ne soigne : aucun autre chemin
+  ne rend un point de vie.
 - La jauge de vie, en haut à gauche de l'écran, porte une marque carrée par
   point de vie de départ. Une marque est d'un bleu glacier
   (`couleurDUnPointDeVie`) tant que son point reste, et d'un bleu sombre à demi
@@ -685,7 +684,7 @@ un test garde ce tableau égal à l'asset.
 | durée de la récupération de la parade | `dureeDeLaRecuperationDeLaParade` | 0,25 s |
 | points de vie | `pointsDeVie` | 5 points |
 | durée de l'éclair du héros | `dureeDeLEclairDuHeros` | 0,15 s |
-| durée de la chute | `dureeDeLaChute` | 1,5 s de jeu avant que l'arène recommence |
+| délai avant la relance | `delaiAvantLaRelance` | 0,6 s après la chute, avant que l'écran de mort lise le geste qui relance |
 | durée de l'arrêt sur image | `dureeDeLArretSurImage` | 0,07 s |
 | amplitude du tremblement | `amplitudeDuTremblement` | 0,15 m |
 | durée du tremblement | `dureeDuTremblement` | 0,18 s |
@@ -1070,7 +1069,7 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   moins de `porteeDEveil` de lui (de centre à centre), ou dès qu'un coup le
   touche, et approche au même pas : posé à portée de frappe, il s'éveille et
   décide dans le même pas. Éveillé, il ne se rendort pas, même après sa chute
-  et son retour ; seul le recommencement de l'arène le remet en attente. La
+  et son retour. La
   musique, l'anneau, le jugement, le combo et son érosion jouent normalement
   pendant qu'il attend : le joueur lit, puis essaie ses gestes sur le
   mannequin, et décide du moment où le combat commence en allant à l'ennemi.
@@ -1159,7 +1158,9 @@ de collision.
 
 **Le catalogue** (`CatalogueDesEnnemis`) fabrique un ennemi d'un type : son
 corps, sa silhouette, son contrôle relié au héros et au morceau, et sa zone du
-danger, posée à part au sol, qui part avec lui. Fabriqué, il attend à sa
+danger, posée à part au sol, qui part avec lui. Chaque type a son nom à
+l'écran (`nomALEcran` : « l'ennemi de contact », « le tireur », « le lourd »),
+que son coup donne au héros qu'il touche : l'écran de mort le dit. Fabriqué, il attend à sa
 place comme tout ennemi ; à qui le pose de l'éveiller. Un type inconnu est une
 erreur, et `Fautes` dit ce qui manque à un catalogue incomplet.
 
@@ -1168,8 +1169,8 @@ vagues de la salle (« Les salles »), fabriqués par le catalogue à leur entr�
 éveillés, tournés vers le héros. Un ennemi se tourne vers le héros tant qu'il
 approche et au moment où il décide son attaque, puis garde ce regard pendant
 l'annonce. Sa zone est un objet à part, posé au sol, qui part avec lui. Tombé
-dans une salle, il n'y revient pas : la salle le retire. L'arène porte aussi le
-recommencement de la scène à la chute du héros, et la jauge de vie.
+dans une salle, il n'y revient pas : la salle le retire. L'arène porte aussi la
+relance, l'écran de mort et la jauge de vie.
 
 ### Les réglages des ennemis
 
@@ -1282,23 +1283,19 @@ La capture `-larsenScenario ennemis`, regardée à l'œil : les trois côte à c
 puis chacun pendant son annonce (le disque du contact, le grand disque du
 lourd, le couloir du tireur avec son trait à mi-course).
 
-`AreneTests` vérifie que l'arène porte un seul ennemi, relié au réglage livré, au
-morceau et au héros, qu'il part en attente, plus loin du héros que sa portée
-d'éveil, et que le mannequin se frappe sans l'éveiller (un mannequin rapproché
-est vu fautif) ; que sa zone le suit, porte
-`Danger.mat` et n'a aucun dessin au départ ; et que le recommencement et la
-jauge suivent le héros de la scène.
+`AreneTests` vérifie que la scène ne pose aucun ennemi ni aucune zone du danger :
+ils n'entrent que par les vagues de la salle (« Les salles »).
 
 La capture `-larsenScenario ennemi` (scénario « zone ») fige l'horloge audio à
-mi-annonce et photographie l'ennemi à portée, avec sa zone à moitié remplie et le
-héros dedans. Le scénario échoue si la zone n'est pas visible, si son remplissage
+mi-annonce et photographie un ennemi de contact, fabriqué par le catalogue à portée
+du héros, avec sa zone à moitié remplie et le héros dedans. Le scénario échoue si la zone n'est pas visible, si son remplissage
 n'est pas à la moitié du rayon, ou si le héros n'est pas dedans. Les captures
 `heros` et `geste-sur-le-temps` mettent l'ennemi et sa zone de côté.
 
 `PauseDuCombatTests` :
 
 - 30 s de pause ouverte, l'ennemi à portée et sa zone sur le héros : aucun coup
-  ne se résout, le héros garde ses 5 points de vie, la scène ne recommence pas,
+  ne se résout, le héros garde ses 5 points de vie et reste debout,
   la zone est cachée. Le même montage, pause fermée, touche le
   héros.
 - L'ennemi ne marche pas pendant la pause, et reprend après.
@@ -1377,8 +1374,8 @@ Il revient ensuite à sa place de départ (« Les ennemis »).
 
 **La chute du héros.** À zéro point de vie, le héros tombe : le combat est
 suspendu, aucun ennemi ne marche ni ne résout un coup, et ses pressions ne font
-rien. `dureeDeLaChute` plus tard, la scène active se recharge, une seule fois :
-le héros repart avec toute sa vie, et l'ennemi à sa place, en attente.
+rien. L'écran de mort s'ouvre, et un geste relance la salle (« La mort et la
+relance »).
 
 ### Ses preuves
 
@@ -1396,11 +1393,11 @@ par image (4 ms). L'ennemi est à portée, et sa zone couvre le héros :
   parade ou un dash pressé 60 ms après la fin de la fenêtre arrive après le coup ;
 - un décalage calibré de +30 ms fait renvoyer une parade 105 ms en retard, et
   sortir de la fenêtre une parade 75 ms en avance, qui ne fait plus que bloquer ;
-- à zéro point de vie, la chute est annoncée une seule fois, et le
-  recommencement appelé une fois, jamais avant `dureeDeLaChute` : un
-  recommencement à l'image de la chute est vu fautif ; tombé, le héros suspend
-  le combat même si la pause se referme, l'ennemi ne résout plus rien, et
-  aucune pression ne part ;
+- à zéro point de vie, la chute est annoncée une seule fois, et le héros retient
+  le nom à l'écran de l'ennemi qui l'a fait tomber (un coup sans auteur n'en
+  nomme aucun, un coup sur le héros tombé ne le change pas) ; tombé, le héros
+  suspend le combat même si la pause se referme, l'ennemi ne résout plus rien,
+  et aucune pression ne part ;
 - le coup du héros sur le temps blesse l'ennemi de ses dégâts avec le bonus ;
   tombé, l'ennemi disparaît et ne se touche plus, puis revient à sa place ;
 - l'ennemi marche sur le héros sans traverser un bord, et s'arrête à sa portée.
@@ -1684,7 +1681,7 @@ bas gauche de l'écran :
 - six phrases : l'anneau sous le héros bat sur le temps ; la zone qui se remplit
   sous l'ennemi annonce son coup, qui tombe quand elle est pleine ; hors du temps,
   rien n'est perdu ; la vie (un coup reçu éteint un carré ; au dernier, le héros
-  tombe et l'arène recommence, la vie pleine) ; le combo (+1 par geste sur le
+  tombe : un geste relance la salle, la vie pleine) ; le combo (+1 par geste sur le
   temps, −`chuteSurUnCoup` par coup reçu, −`erosionParTemps` par temps après
   `tempsAvantLErosion` temps sans geste juste ; aux `seuils` des couches
   disponibles, sauf le premier, le morceau gagne une couche). Chaque chiffre de
@@ -1709,10 +1706,8 @@ droit de l'écran, quand l'écran ne dit pas seul ce qui se passe :
   nombre ;
 - la salle nettoyée : « Salle nettoyée : la porte est ouverte. La franchir
   relance la salle. » ;
-- quand le héros est tombé, et cette phrase passe avant les autres : « Le héros
-  est tombé : la salle recommence, la vie pleine. » ;
-- sans salle, avec une salle que le cœur refuse, et tant qu'un écran a pris la
-  main, il est caché.
+- sans salle, avec une salle que le cœur refuse, tant qu'un écran a pris la
+  main, et quand le héros est tombé (l'écran de mort le dit), il est caché.
 
 Le milieu de l'écran reste libre : c'est là que le combat se joue. Le bandeau a
 le fond et la couleur de texte du panneau, ne reçoit aucune entrée, passe sous
@@ -1849,9 +1844,9 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     points du cercle de rayon 2 × `rayonDeLaZone` + rayon du héros autour de lui ne
     tombent sous le panneau. Un panneau agrandi jusqu'au centre est vu fautif, et un
     `rayonDeLaZone` doublé dans la donnée déplace la borne et fait couvrir le disque ;
-  - `BandeauDeLAreneTests` : la phrase de chaque état de la salle, celle de la
-    chute qui passe avant, rien sans salle, avec une salle éteinte ou refusée,
-    ni sous la pause ; la toile,
+  - `BandeauDeLAreneTests` : la phrase de chaque état de la salle ; rien sans
+    salle, avec une salle éteinte ou refusée, sous la pause, ni quand le héros est
+    tombé ; la toile,
     fabriquée une fois, sans entrée ; le rectangle égal à la formule des réglages ;
     chaque phrase tient dans ses rangées (un bandeau trois fois plus étroit est vu
     fautif) ; aux quatre résolutions, il ne couvre ni le héros, ni le disque de la
@@ -1871,15 +1866,14 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
   salle, le panneau à six phrases, « Vie » et les cinq carrés lisibles ; puis la salle
   lancée, un ennemi à portée qui annonce son coup sur le héros, le panneau caché, le
   bandeau qui annonce la première vague, combo affiché, la zone entière visible et rien
-  qui passe sur le héros ; puis la chute, les cinq carrés éteints et le bandeau qui la
-  dit.
+  qui passe sur le héros. La chute se photographie avec la mort (`-larsenScenario mort`).
 
 ### Ce que le propriétaire essaie manette en main
 
 Il lance le build sans rien savoir et lit les commandes à l'écran, sans être frappé :
 la salle attend. Il essaie ses cinq gestes sur le mannequin, entre dans le cercle,
 puis joue la salle d'un trait. Il dit si chaque geste juste se sent, la parade
-comprise (LB, ou le clic droit) ; si la seconde et demie de la chute lui convient ;
+comprise (LB, ou le clic droit) ;
 si le panneau lui manque une fois caché par le combat, et si le bandeau le gêne :
 leur taille, leur place, la lisibilité du texte au
 canapé comme sur un Steam Deck. Dans la pause, il mesure le retard du son à
@@ -2012,7 +2006,8 @@ combat atteint.
   s'ouvre** : elle ne se voit plus et n'arrête plus personne. Tant qu'un ennemi
   vit ou qu'une vague n'est pas partie, elle reste fermée. Le héros qui la
   franchit (au-delà de sa face extérieure, dans sa largeur) sort de la salle,
-  une fois : la scène se recharge, et la salle repart en attente.
+  une fois : la salle est relancée sur place, comme après une mort (« La mort
+  et la relance »).
 - **Une salle refusée** par le cœur est dite au journal (`SALLE : …`, avec sa
   raison et sa ligne), ne se lance jamais, et le bandeau ne promet rien d'elle.
 
@@ -2145,6 +2140,113 @@ première vague, c'est trop court ; si les vagues suivantes arrivent trop tôt
 trop loin pour qu'on le voie à l'écran ; si sept ennemis font une salle trop
 courte ; si la porte ouverte se trouve sans lire ; si le panneau des commandes
 lui manque pendant le combat.
+
+## La mort et la relance
+
+Mourir ne coûte qu'un geste : la salle repart du début en moins de cinq
+secondes, et le morceau ne s'arrête pas.
+
+**L'écran de mort** (`EcranDeMort`) s'ouvre à l'image où le héros tombe, sur
+une toile fabriquée à la première chute, sous celle de la pause et au-dessus du
+reste. Il est sobre, dans les tailles et les couleurs de la pause :
+
+- « Tombé » ;
+- « Dernier coup reçu : le tireur. », le nom à l'écran de l'ennemi qui a porté
+  le coup fatal (« Les ennemis ») ; la ligne manque si personne ne l'a dit ;
+- « Meilleur combo : 12 », le plus haut que le combo soit monté pendant la
+  tentative ;
+- un seul bouton, déjà choisi : « » Relancer la salle » ;
+- ce qui relance, tiré des liaisons : le bouton du bas, Espace, Entrée, ou un
+  clic.
+
+Le bandeau et le panneau des commandes se taisent sous lui.
+
+**Un seul geste relance**, une seule fois. Il n'est lu qu'une fois passé
+`delaiAvantLaRelance` (0,6 s) : la pression d'un combat qui finit ne relance
+pas la salle avant que le joueur ait vu ce qui l'a fait tomber. Le bouton est
+éteint pendant ce délai, et s'allume quand le geste est lu. Les boutons qui
+relancent sont aussi ceux du dash et de l'attaque : l'écran passe après le
+héros à chaque image, le héros lit donc la pression alors qu'il est encore
+tombé, et ne fait aucun geste en se relevant, ni tant que le bouton reste tenu.
+La pause ouverte par-dessus l'écran de mort prend la main : il ne lit rien, et
+attend ensuite que ses boutons soient relâchés, pour que la pression qui ferme
+la pause ne relance pas la salle.
+
+**La relance se fait sur place** (`Relance`) : la scène ne se recharge pas, il
+n'y a aucun chargement. Elle remet à leur état de départ :
+
+- la salle : en attente, plus aucun ennemi ni zone, aucune vague partie, la
+  porte fermée, le cercle de départ visible ; son fichier n'est pas relu ;
+- le héros : à la place où la scène l'a posé, la vie pleine, libre, l'ultime
+  vide, aucun coup en cours ;
+- le combo : zéro, son meilleur aussi.
+
+**Cinq secondes au plus**, de la chute au premier geste possible, pour un
+joueur qui valide dès que l'écran le lit : le délai avant la relance, plus la
+relance elle-même, qui se compte en millisecondes. `Relance` mesure ce que
+chacune a coûté, en temps réel.
+
+**Le morceau ne s'arrête pas.** À la chute, il retombe à sa première couche,
+quel que soit le combo, au début de la mesure qui suit : la mort s'entend. La
+relance ne le fait pas repartir de son début : il faudrait un silence jusqu'à
+la mesure suivante, pendant lequel aucun geste ne pourrait être jugé. Le
+premier geste du héros relevé se juge sur la même horloge.
+
+**La porte franchie** de la salle nettoyée relance la salle de la même façon :
+tout repart de l'état de départ, le combo compris.
+
+### Ses preuves
+
+Les tests EditMode `Larsen.Tests` :
+
+- `RelanceTests`, sur une salle jouée loin de l'arène, horloge audio posée par
+  le test, clavier, souris et manette simulés par le paquet Input System :
+  - un relevé de la salle, du héros, du combo et des couches est pris au
+    départ, au milieu du combat, puis après la mort et la relance : au milieu
+    du combat, chacun des quatre a quitté son état de départ ; après la
+    relance, chacun y est revenu ;
+  - la salle relancée ne repart pas seule, et se rejoue comme la première
+    fois : mêmes vagues aux mêmes temps, mêmes ennemis aux mêmes entrées ;
+  - de la chute au premier geste possible, le joueur pressant à chaque image :
+    cinq secondes au plus, ce que la relance a coûté compris ; avec un délai de
+    six secondes dans la donnée, la mesure dépasse la borne : la preuve peut
+    échouer ; le délai livré est réglé, sous la moitié de la borne ;
+  - l'écran ne s'ouvre pas sur un héros debout, s'ouvre à l'image de la chute,
+    dit qui a porté le dernier coup et le meilleur combo, nomme ses touches, et
+    reste sous la pause ; sans auteur, il ne nomme personne ;
+  - pendant le délai, le geste ne relance rien et le bouton est éteint ; le
+    délai passé, un geste relance une fois, et le bouton tenu ou repressé ne
+    relance plus ; une seconde mort rouvre l'écran avec son délai ;
+  - par les vraies entrées : le bouton du bas, Espace, Entrée et le clic
+    relancent, et aucun ne fait dasher ni frapper le héros relevé, à l'image de
+    la pression comme tant qu'il reste tenu ; l'écran passe après le héros, la
+    pause avant ;
+  - la pause ouverte sur l'écran de mort ne relance rien, la pression qui la
+    referme non plus, tant qu'elle reste tenue ;
+  - à la chute, le morceau veut sa première couche alors que le combo en ouvre
+    encore une autre, la retombée est datée au début d'une mesure à venir, le
+    morceau n'est pas reparti de son début, et le premier geste du héros relevé
+    est jugé sur le temps ;
+  - franchir la porte de la salle nettoyée la relance, une fois, et referme la
+    porte ; une salle remise en plein combat ne garde ni ennemi, ni zone, ni
+    vague en attente.
+- `DefenseTests` : le coup d'un ennemi donne son nom à l'écran au héros qu'il
+  fait tomber.
+- `AreneTests` : l'arène porte une seule relance, reliée au héros, à la salle
+  et au combo, et un seul écran de mort, relié à eux et à la relance.
+
+La capture `-larsenScenario mort`, regardée à l'œil : l'écran de mort sur la
+salle en combat (le dernier coup, le meilleur combo, le bouton allumé), puis la
+salle relancée d'un geste, identique à l'arène au départ.
+
+### Ce que le propriétaire essaie manette en main
+
+Il se laisse tomber, lit l'écran, relance, et recommence trois fois de suite.
+Il dit si 0,6 s avant que le geste soit lu, c'est trop long quand on veut
+repartir, ou trop court pour lire ce qui l'a fait tomber ; si relancer par le
+bouton du dash lui a fait faire un geste en se relevant ; si le morceau qui
+retombe à sa première couche sans s'arrêter lui convient, ou s'il attendait un
+vrai redémarrage ; si l'écran sombre cache trop l'endroit où il est tombé.
 
 ## Les sections à venir
 

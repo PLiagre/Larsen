@@ -176,7 +176,7 @@ namespace Larsen
             var ou = heros.transform.position;
             bool dedans = attaque.Touche(new Vector2(ou.x, ou.z), heros.Corps.radius);
             var issue = Defense.Juger(attaque.Frappe, heros.TempsDeLaDerniereParade, heros.TempsDuDernierDash, heros.Automate.Bloque, dedans);
-            if (issue == IssueDuCoup.Touche) heros.Recevoir(reglages.degatsDuCoup);
+            if (issue == IssueDuCoup.Touche) heros.Recevoir(reglages.degatsDuCoup, string.IsNullOrEmpty(reglages.nomALEcran) ? reglages.type : reglages.nomALEcran);
             if (issue == IssueDuCoup.Renvoye)
             {
                 Blesser(reglages.degatsDuRenvoi, h, echantillons);

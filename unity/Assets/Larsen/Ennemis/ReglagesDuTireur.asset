@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: ReglagesDuTireur
   m_EditorClassIdentifier:
   type: tireur
+  nomALEcran: le tireur
   porteeDEveil: 4
   vitesseDApproche: 2.5
   porteeDeDeclenchement: 9

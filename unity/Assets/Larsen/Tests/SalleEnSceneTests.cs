@@ -571,7 +571,7 @@ namespace Larsen.Tests
 
             controle.Recevoir(reglagesDuHeros.pointsDeVie);
             bandeau.Actualiser();
-            Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_CHUTE), "la chute ne passe pas avant l'état de la salle");
+            Assert.That(bandeau.Phrase, Is.EqualTo(""), "le héros tombé, le bandeau parle sous l'écran de mort");
         }
 
         // Le panneau des commandes se lit avant le combat : il laisse l'écran au combat tant que la salle se joue, et

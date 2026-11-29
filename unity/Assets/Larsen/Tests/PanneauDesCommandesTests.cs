@@ -201,7 +201,7 @@ namespace Larsen.Tests
         [Test]
         public void LaPhraseDeLaVieDitCeQuUnCarreCompteEtCeQuiArriveAuDernier()
         {
-            Assert.That(LegendesDesCommandes.PHRASE_DE_LA_VIE, Does.StartWith("Vie").And.Contain("coup reçu").And.Contain("carré").And.Contain("tombe").And.Contain("recommence"));
+            Assert.That(LegendesDesCommandes.PHRASE_DE_LA_VIE, Does.StartWith("Vie").And.Contain("coup reçu").And.Contain("carré").And.Contain("tombe").And.Contain("relance"));
             panneau.Fabriquer();
             Assert.That(panneau.Textes.Select(t => t.text), Has.Member(LegendesDesCommandes.PHRASE_DE_LA_VIE));
         }

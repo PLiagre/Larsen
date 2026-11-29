@@ -1,0 +1,255 @@
+using UnityEngine;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace Larsen
+{
+    // L'écran de mort : sobre, il dit ce qui a fait tomber le héros, son meilleur combo, et porte un seul bouton, déjà
+    // choisi : relancer la salle. Sur une toile fabriquée par script à la première chute, sous celle de la pause et
+    // au-dessus du reste.
+    //   - Il s'ouvre à l'image où le héros est tombé, et se ferme quand le héros est relevé.
+    //   - Un seul geste relance : valider (le bouton sud ; Espace, Entrée) ou un clic. Il n'est lu qu'une fois passé
+    //     `delaiAvantLaRelance` : la pression d'un combat qui finit ne relance pas la salle avant que le joueur ait vu ce
+    //     qui l'a fait tomber. Le bouton est éteint pendant ce délai, et s'allume quand le geste est lu.
+    //   - La pause ouverte par-dessus lui prend la main : il ne lit rien, et attend ensuite que ses boutons soient
+    //     relâchés, pour que la pression qui ferme la pause ne relance pas la salle.
+    //   - Il passe après le héros à chaque image : la pression qui relance est lue par le héros alors qu'il est encore
+    //     tombé, et ne le fait ni dasher ni frapper une fois relevé.
+    // Le délai vient des réglages du héros ; les tailles et les couleurs sont celles de la pause, dans les réglages du
+    // temps de `horloge`. Ce que le joueur lit des touches se tire des liaisons des entrées.
+    [DefaultExecutionOrder(1)]
+    public sealed class EcranDeMort : MonoBehaviour
+    {
+        // Le milieu d'un rectangle, en part de sa taille : là où le panneau s'ancre et pivote.
+        static readonly Vector2 MILIEU = new Rect(0, 0, 1, 1).center;
+
+        public const string TITRE = "Tombé";
+        public const string PHRASE_DU_COUP = "Dernier coup reçu : {0}.";
+        public const string PHRASE_DU_COMBO = "Meilleur combo : {0}";
+        public const string BOUTON = "» Relancer la salle";
+        public const string PHRASE_DES_TOUCHES = "{0} : relancer";
+
+        public HorlogeDuMorceau horloge;
+        public ControleDuHeros heros;
+        public ComboDuHeros combo;
+        public Relance relance;
+
+        EntreesDuTemps entrees;
+        GameObject toile;
+        Image voile, panneau;
+        Text titre, coup, meilleur, bouton, aide;
+        bool attendreLeRelachement;
+
+        public bool Ouvert { get; private set; }
+        // Les secondes passées depuis l'ouverture.
+        public float Ecoule { get; private set; }
+        // Ce qui a porté le dernier coup, tel que l'écran le nomme ; nul si personne ne l'a dit.
+        public string Auteur { get; private set; }
+        // Le meilleur combo de la tentative, lu à l'ouverture.
+        public int MeilleurCombo { get; private set; }
+        // Vrai quand un geste relancerait la salle à cette image.
+        public bool RelancePossible => Ouvert && !attendreLeRelachement && heros != null && !heros.EntreesCoupees && Ecoule >= Delai;
+
+        public Canvas Toile => toile != null ? toile.GetComponent<Canvas>() : null;
+        public Image Voile => voile;
+        public Image Panneau => panneau;
+        public Text Titre => titre;
+        public Text Coup => coup;
+        public Text Meilleur => meilleur;
+        public Text Bouton => bouton;
+        public Text Aide => aide;
+        public EntreesDuTemps Entrees => entrees ?? (entrees = new EntreesDuTemps());
+
+        float Delai => heros != null && heros.reglages != null ? Mathf.Max(0, heros.reglages.delaiAvantLaRelance) : 0;
+
+        void OnEnable() => Entrees.Activer();
+
+        void OnDisable() => entrees?.Couper();
+
+        void OnDestroy()
+        {
+            entrees?.Dispose();
+            entrees = null;
+            Detruire(toile);
+            toile = null;
+        }
+
+        void Update() => JouerUneImage(Time.unscaledDeltaTime);
+
+        // Une image de l'écran : ce que ses entrées lisent à cette image, puis `dt` secondes passent.
+        public void JouerUneImage(float dt)
+        {
+            var e = Entrees;
+            var image = e.Lire(0);
+            Avancer(dt, image.valider || image.clic, e.Valider.IsPressed() || e.Clic.IsPressed());
+        }
+
+        // Fait passer `dt` secondes. `valide` : le joueur vient de presser un des boutons qui relancent ; `tenu` : l'un
+        // d'eux est enfoncé.
+        public void Avancer(float dt, bool valide, bool tenu)
+        {
+            if (heros == null) return;
+            if (!heros.Tombe)
+            {
+                Fermer();
+                return;
+            }
+            if (!Ouvert) Ouvrir();
+            else Ecoule += Mathf.Max(0, dt);
+
+            if (heros.EntreesCoupees)
+            {
+                attendreLeRelachement = true;
+                Actualiser();
+                return;
+            }
+            if (attendreLeRelachement && !tenu) attendreLeRelachement = false;
+            bool relancer = valide && RelancePossible;
+            Actualiser();
+            if (relancer) Relancer();
+        }
+
+        void Ouvrir()
+        {
+            Construire();
+            Ouvert = true;
+            Ecoule = 0;
+            attendreLeRelachement = false;
+            Auteur = heros.DernierCoupRecu;
+            MeilleurCombo = combo != null ? combo.Meilleur : 0;
+            if (toile != null) toile.SetActive(true);
+        }
+
+        void Fermer()
+        {
+            if (!Ouvert) return;
+            Ouvert = false;
+            Ecoule = 0;
+            attendreLeRelachement = false;
+            if (toile != null) toile.SetActive(false);
+        }
+
+        // Relance la salle, tout de suite : le héros relevé, l'écran se ferme.
+        public void Relancer()
+        {
+            if (relance == null)
+            {
+                Debug.LogError("ÉCRAN DE MORT : aucune relance reliée à " + name);
+                return;
+            }
+            relance.Relancer();
+            if (heros == null || !heros.Tombe) Fermer();
+        }
+
+        public void Construire()
+        {
+            if (toile != null) return;
+            if (horloge == null || horloge.reglages == null)
+            {
+                Debug.LogError("ÉCRAN DE MORT : aucun réglage du temps sur " + name);
+                return;
+            }
+            var r = horloge.reglages;
+
+            toile = new GameObject("Toile de l'écran de mort", typeof(Canvas), typeof(CanvasScaler));
+            toile.transform.SetParent(transform, false);
+            var canvas = toile.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = EcranDuTemps.ORDRE_DE_LA_TOILE - 1;
+            var echelle = toile.GetComponent<CanvasScaler>();
+            echelle.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            echelle.referenceResolution = new Vector2(r.largeurDeReference, r.hauteurDeReference);
+            echelle.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            echelle.matchWidthOrHeight = 1;
+
+            voile = Poser<Image>("Voile", toile.transform);
+            voile.color = r.couleurDuFondDeLEcran;
+            voile.raycastTarget = false;
+            var plein = voile.rectTransform;
+            plein.anchorMin = Vector2.zero;
+            plein.anchorMax = Vector2.one;
+            plein.offsetMin = plein.offsetMax = Vector2.zero;
+
+            panneau = Poser<Image>("Panneau", toile.transform);
+            panneau.color = r.couleurDuPanneau;
+            panneau.raycastTarget = false;
+            var cadre = panneau.rectTransform;
+            cadre.anchorMin = cadre.anchorMax = cadre.pivot = MILIEU;
+            cadre.sizeDelta = new Vector2(r.largeurDuPanneau, 0);
+            int marge = Mathf.RoundToInt(r.margeDuPanneau);
+            var pile = panneau.gameObject.AddComponent<VerticalLayoutGroup>();
+            pile.padding = new RectOffset(marge, marge, marge, marge);
+            pile.spacing = r.ecartEntreLesLignes;
+            pile.childAlignment = TextAnchor.UpperCenter;
+            pile.childControlWidth = true;
+            pile.childControlHeight = true;
+            pile.childForceExpandWidth = true;
+            pile.childForceExpandHeight = false;
+            var ajuste = panneau.gameObject.AddComponent<ContentSizeFitter>();
+            ajuste.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            titre = Ecrire("Titre", r.tailleDuTitre, r.couleurDuTexte);
+            titre.fontStyle = FontStyle.Bold;
+            coup = Ecrire("Dernier coup", r.tailleDuTexteDeLEcran, r.couleurDuTexte);
+            meilleur = Ecrire("Meilleur combo", r.tailleDuTexteDeLEcran, r.couleurDuTexte);
+            bouton = Ecrire("Relancer", r.tailleDuTexteDeLEcran, r.couleurDuChoix);
+            bouton.fontStyle = FontStyle.Bold;
+            aide = Ecrire("Touches", r.tailleDeLAide, r.couleurDesPhrases);
+
+            toile.SetActive(Ouvert);
+        }
+
+        // Écrit ce que l'écran dit, et allume le bouton quand un geste relancerait la salle.
+        public void Actualiser()
+        {
+            if (toile == null || horloge == null || horloge.reglages == null) return;
+            var r = horloge.reglages;
+            titre.text = TITRE;
+            coup.text = string.IsNullOrEmpty(Auteur) ? "" : string.Format(PHRASE_DU_COUP, Auteur);
+            coup.gameObject.SetActive(coup.text.Length > 0);
+            meilleur.text = string.Format(PHRASE_DU_COMBO, MeilleurCombo);
+            bouton.text = BOUTON;
+            bouton.color = RelancePossible ? r.couleurDuChoix : r.couleurDeLaFlecheEteinte;
+            aide.text = LigneDesTouches();
+            if (panneau.gameObject.activeInHierarchy) LayoutRebuilder.ForceRebuildLayoutImmediate(panneau.rectTransform);
+        }
+
+        // Ce qui relance, tiré des liaisons réelles : « bouton du bas, Espace, Entrée ou clic : relancer ».
+        public string LigneDesTouches()
+        {
+            var touches = EntreesDuTemps.Noms(Entrees.Valider, Entrees.Clic);
+            string liste = touches.Count <= 1
+                ? string.Join("", touches)
+                : string.Join(", ", touches.GetRange(0, touches.Count - 1)) + " ou " + touches[touches.Count - 1];
+            return string.Format(PHRASE_DES_TOUCHES, liste);
+        }
+
+        // Un texte centré de la pile du panneau, qui revient à la ligne dans sa largeur.
+        Text Ecrire(string nom, int taille, Color couleur)
+        {
+            var texte = Poser<Text>(nom, panneau.transform);
+            texte.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            texte.fontSize = taille;
+            texte.color = couleur;
+            texte.alignment = TextAnchor.MiddleCenter;
+            texte.horizontalOverflow = HorizontalWrapMode.Wrap;
+            texte.verticalOverflow = VerticalWrapMode.Overflow;
+            texte.raycastTarget = false;
+            return texte;
+        }
+
+        static T Poser<T>(string nom, Transform parent) where T : Component
+        {
+            var objet = new GameObject(nom, typeof(RectTransform), typeof(T));
+            objet.transform.SetParent(parent, false);
+            return objet.GetComponent<T>();
+        }
+
+        static void Detruire(Object objet)
+        {
+            if (objet == null) return;
+            if (Application.isPlaying) Destroy(objet);
+            else DestroyImmediate(objet);
+        }
+    }
+}
