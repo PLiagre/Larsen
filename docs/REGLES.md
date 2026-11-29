@@ -527,6 +527,12 @@ mise en attente.
   éclair, et la caméra tremble comme pour un coup porté.
 - À zéro point de vie, le héros tombe : il l'annonce une seule fois, et ne
   reçoit plus de coup.
+- La jauge de vie, en haut à gauche de l'écran, porte une marque carrée par
+  point de vie de départ. Une marque est d'un bleu glacier
+  (`couleurDUnPointDeVie`) tant que son point reste, et d'un bleu sombre à demi
+  transparent (`couleurDUnPointPerdu`) une fois perdu. Ses deux couleurs sont
+  froides, jamais celle du danger. Sa toile est fabriquée au démarrage, jamais
+  posée dans la scène. `JaugeDeVieTests` le prouve.
 
 **Le temps.** Un pas de temps plus long qu'une phase ne la fait pas durer : ce
 qui dépasse passe à la suivante. Les durées du héros sont en secondes de jeu.
@@ -573,6 +579,9 @@ un test garde ce tableau égal à l'asset.
 | taille de l'éclat | `tailleDeLEclat` | 0,6 m |
 | durée de l'éclat | `dureeDeLEclat` | 0,12 s |
 | durée de l'éclair du mannequin | `dureeDeLEclairDuMannequin` | 0,15 s |
+| côté d'une marque de vie | `tailleDUneMarque` | 28 pixels de la toile |
+| écart entre deux marques | `ecartEntreLesMarques` | 10 pixels |
+| marge de la jauge | `margeDeLaJauge` | 24 pixels du coin haut gauche |
 
 ## Le jugement du temps
 

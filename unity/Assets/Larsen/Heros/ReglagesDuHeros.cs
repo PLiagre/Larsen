@@ -59,5 +59,17 @@ namespace Larsen
         public float dureeDeLEclat;
         [Tooltip("s : le mannequin touché s'éclaire")]
         public float dureeDeLEclairDuMannequin;
+
+        [Header("La jauge de vie")]
+        [Tooltip("pixels de référence de la toile : le côté d'une marque de vie")]
+        public float tailleDUneMarque;
+        [Tooltip("pixels : l'espace entre deux marques de vie")]
+        public float ecartEntreLesMarques;
+        [Tooltip("pixels : la distance de la jauge au coin haut gauche de l'écran")]
+        public float margeDeLaJauge;
+        [Tooltip("couleur d'une marque pour un point de vie restant : froide, jamais rouge, le rouge est celui du danger")]
+        public Color couleurDUnPointDeVie;
+        [Tooltip("couleur d'une marque pour un point de vie perdu : froide et sombre, jamais rouge")]
+        public Color couleurDUnPointPerdu;
     }
 }
