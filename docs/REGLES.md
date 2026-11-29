@@ -793,6 +793,14 @@ sur un temps de la carte. Seule sa marche compte en secondes de jeu.
   décision. Il ne bouge plus ensuite. La zone se voit à partir de l'instant du
   temps du début, se remplit en ligne droite et est pleine sur le temps de la
   frappe. Avant le début et après la résolution, elle ne se voit pas.
+  Elle se dessine au sol, à `hauteurDeLaZone`, en deux formes plates de
+  `segmentsDeLaZone` pans : un contour fixe, large de `epaisseurDuContour`, et un
+  disque dont le rayon vaut la part remplie fois le rayon de la zone. Elle ne
+  lit que ce que l'automate de l'ennemi a lu sur l'horloge audio : des images
+  qui passent sans que l'horloge bouge ne la changent pas. Sa matière,
+  `Rendu/Danger.mat` (non éclairée, transparente, un rouge orangé), porte la
+  couleur du danger. Le corps de l'ennemi, `Rendu/Ennemi.mat`, est d'un bleu
+  sombre : il n'est pas une attaque.
 - **La résolution.** Le coup se résout à l'instant de la frappe plus un retard :
   la fin de la fenêtre où un geste du joueur, corrigé de son décalage calibré,
   est encore sur le temps de la frappe. Ce retard n'est jamais négatif, donc le
@@ -849,6 +857,13 @@ PC :
   trop tôt.
 - Un `tempsDAnnonce` changé dans le réglage change l'annonce. Sans morceau,
   aucune frappe.
+
+`ZoneDuDangerTests` : cachée avant l'annonce et entre la décision et le temps
+du début, la zone est vide au temps du début, à moitié à mi-annonce, pleine au
+temps de la frappe, puis cachée après le coup. Cent images sans que l'horloge
+audio bouge ne la changent pas. Ses maillages ont les rayons des réglages (un
+rayon doublé les double), leurs normales vont vers le haut, et ils ne sont
+fabriqués qu'une fois.
 
 ## La défense
 
