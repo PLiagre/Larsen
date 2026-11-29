@@ -67,6 +67,7 @@ Sur les machines :
 | le VPS | `dotnet` 10, dans `~/.dotnet`, sans sudo, relié dans `~/.local/bin` | le script `dotnet-install.sh` de Microsoft, `--channel 10.0` |
 | le VPS | la chaîne de Forge à l'arrêt, son dépôt intact dans `~/Forge` ; son journal local rangé sous `~/.atelier/journal-forge.jsonl` | pour y revenir : `~/Forge/atelier/crons/installer.sh`, qui reprend la ligne de crontab |
 | le PC | deux runners (`pc-larsen`, `pc-larsen-2`), lancés dans la session ouverte par deux tâches planifiées | `pc\Installer_Runners.cmd` |
+| le PC | `dotnet` 10 (le SDK 10.0.404, à côté du SDK 8) : un lot `pc` qui touche `coeur/` y joue les tests du cœur | `winget install Microsoft.DotNet.SDK.10`, dans un terminal administrateur |
 | le PC | la tâche planifiée du testeur, `LarsenTesteur` | `pc\Installer_Testeur.cmd` |
 
 **Reste.** Rien de cela ne retient un lot.
@@ -74,7 +75,6 @@ Sur les machines :
 | quoi | pourquoi | à qui |
 |---|---|---|
 | la protection de master (`tests` et `gitleaks` exigés) | GitHub la refuse à un dépôt privé sans formule payante : c'est une dépense. Sans elle, le pilote ne fusionne toujours qu'après la CI verte et la relecture, mais rien n'empêche une fusion à la main avant le vert | propriétaire |
-| `dotnet` 10 sur le PC | il n'a que le SDK 8 : un lot `pc` qui touche `coeur/` ne peut pas y jouer les tests du cœur, que le VPS et la CI jouent en 10. `winget install Microsoft.DotNet.SDK.10`, dans un terminal administrateur | propriétaire |
 | les runners du PC en service | ils tournent sans mot de passe, donc seulement session ouverte : un PC redémarré sans ouvrir la session ne prend aucun lot. Les passer en service demande le mot de passe Windows du compte | propriétaire, s'il le veut |
 | l'outil du testeur (`jouer_le_build.ps1`) essayé sur un build de Larsen | il lance le jeu seul, mais n'a encore joué aucun build : il prend l'écran, et ne s'essaie que le propriétaire loin du clavier | mode direct, avec l'accord du propriétaire |
 
@@ -93,6 +93,44 @@ font foi sur GitHub ; ceux de la suivante sont préparés dans
 | 4 | Le boss | battu un boss dont les phases suivent son morceau | 1 semaine |
 | 5 | La tranche | joué le tout habillé, calibré, sur Steam Deck | 1 à 2 semaines |
 
+### Où on en est, au 30 novembre 2026
+
+Le testeur a jugé l'étape 0 non tenue sur le build `palier-1` (issue #24) : le
+combat partait pendant qu'il lisait. Le propriétaire a choisi d'avancer sans
+attendre d'avoir jugé le combat manette en main. Les corrections, puis toute
+l'étape 1, ont été faites **en mode direct**, hors de la chaîne, les 29 et 30
+novembre :
+
+| quoi | PR |
+|---|---|
+| les trois défauts du testeur et les défauts mineurs du palier 1 : l'ennemi attend, l'écran dit le combo et la Vie, le retard du son se règle à la main | [#27](https://github.com/PLiagre/Larsen/pull/27) |
+| étape 1 — une salle se décrit en données | [#28](https://github.com/PLiagre/Larsen/pull/28) |
+| étape 1 — trois ennemis, trois silhouettes | [#29](https://github.com/PLiagre/Larsen/pull/29) |
+| étape 1 — la spéciale et l'ultime | [#30](https://github.com/PLiagre/Larsen/pull/30) |
+| étape 1 — les vagues s'enchaînent | [#31](https://github.com/PLiagre/Larsen/pull/31) |
+| étape 1 — mourir et relancer en cinq secondes | [#32](https://github.com/PLiagre/Larsen/pull/32) |
+
+Deux builds figés sur le PC, chacun avec son `Jouer.cmd` :
+`D:\Larsen\builds\corrections-palier-1` (l'arène corrigée, avant l'étape 1) et
+`D:\Larsen\builds\etape-1` (la salle).
+
+**Ce que la chaîne ne refait pas.**
+
+- La correction que le CTO propose sur l'issue #24 (« L'arène attend et
+  explique ») est livrée par [#27](https://github.com/PLiagre/Larsen/pull/27). Un « oui » sur cette issue ouvrirait des lots
+  déjà faits : le propriétaire y écrit plutôt ce qu'il a joué, et le CTO refait
+  sa proposition d'après lui.
+- Les cinq fiches de [docs/etapes/etape-1.json](docs/etapes/etape-1.json) sont
+  livrées. Elles ne s'ouvrent pas en lots : le fichier reste comme la trace de
+  ce qui a été livré, chaque fiche corrigée de ce que le code est devenu.
+- La suite à proposer est l'étape 2, dont les fiches ne sont pas préparées.
+
+**Ce qui n'est pas tenu.** Ni l'étape 0 ni l'étape 1 n'est tenue au sens de ce
+fichier : personne ne les a jouées manette en main, et aucun build n'a été joué
+dans une fenêtre depuis les corrections. Le propriétaire n'a pas encore jugé le
+combat ; il n'a jamais essayé la parade. Le pari reste ouvert, et c'est lui qui
+le tranche en jouant `builds\etape-1`.
+
 ### L'étape 0 — le temps tient
 
 Six lots. Le cœur (l'horloge du morceau) et la découpe d'un morceau généré
@@ -102,6 +140,18 @@ simples : rien ne s'achète avant qu'elle soit jugée.
 
 Si elle n'est pas tenue, on ne passe pas à l'étape 1 : on corrige, ou on
 revoit le pari avec le propriétaire.
+
+### L'étape 1 — une salle qui se joue
+
+Cinq fiches, faites en mode direct. Le joueur lit les commandes sans être
+frappé, lance la salle en entrant dans un cercle au sol, affronte trois vagues
+qui mêlent l'ennemi de contact, le tireur et le lourd, avec ses cinq actions
+(frapper, dasher, parer, la spéciale, l'ultime), et la porte s'ouvre quand le
+dernier tombe. Tombé, un écran de mort lui dit ce qui l'a frappé et son
+meilleur combo ; un geste relance la salle sur place, sans chargement. Ses
+règles sont dans [docs/REGLES.md](docs/REGLES.md), sections « Les salles »,
+« Les ennemis », « Le héros » et « La mort et la relance », chacune avec ce que
+le propriétaire essaie manette en main.
 
 ### Après la tranche
 

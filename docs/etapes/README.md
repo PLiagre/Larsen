@@ -18,7 +18,13 @@ propriétaire, qui a joué manette en main. Un fichier se retire quand son
 
 | fichier | étape | lots | ce qui part ensemble |
 |---|---|---|---|
-| [etape-1.json](etape-1.json) | 1 — une salle qui se joue | 5 | sur le PC, les trois ennemis (1) à côté de la spéciale et de l'ultime (2) ; sur le VPS, la salle en données (3) ; puis les vagues (4), puis la mort et la relance (5) |
+| [etape-1.json](etape-1.json) | 1 — une salle qui se joue | 5, **tous livrés en mode direct** ([#28](https://github.com/PLiagre/Larsen/pull/28) à [#32](https://github.com/PLiagre/Larsen/pull/32)) | rien : aucune de ses fiches ne s'ouvre en lot |
+
+**Une étape livrée garde son fichier** tant que la suivante n'est pas
+préparée : il faut toujours un fichier ici, et le sien est la trace de ce qui
+a été livré, chaque fiche corrigée de ce que le code est devenu. Sa `note` dit
+alors qu'elle est faite. Le CTO ne la propose pas : il propose l'étape
+d'après, dans l'ordre de [CAP.md](../../CAP.md).
 
 Ces fichiers se changent en mode direct : `atelier/tests/test_palier.py`
 échoue si l'un d'eux n'a plus la forme d'un palier, ou si une fiche en attend
