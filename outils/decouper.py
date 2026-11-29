@@ -13,7 +13,8 @@ Un morceau refusé n'écrit rien. Le relevé de chaque morceau s'imprime.
 Codes de sortie :
     0  chaque morceau est accepté et écrit
     1  un morceau est refusé : vide, muet, sans temps, tempo qui flotte, pistes décalées
-    2  un fichier est illisible, un argument est faux, les réglages sont faux ou le séparateur manque
+    2  un fichier est illisible ou n'est ni mono ni stéréo, un argument est faux, les réglages sont faux
+       ou le séparateur manque
 """
 
 from __future__ import annotations
@@ -106,6 +107,9 @@ def _decouper(chemin: Path, sortie: Path, r: Reglages, separateur_de, sans_piste
         signal, frequence = audio.lire(chemin)
     except audio.MorceauIllisible as e:
         return ERREUR, releve(chemin, refus=str(e))
+    if signal.shape[1] not in (1, 2):
+        return ERREUR, releve(chemin, signal=signal, frequence=frequence,
+                              refus=f"le morceau a {signal.shape[1]} canaux : la découpe lit un morceau mono ou stéréo")
     try:
         mesure = mesurer(signal, frequence, r)
     except MorceauRefuse as e:

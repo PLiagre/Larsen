@@ -2,6 +2,7 @@
 
 import re
 
+import numpy as np
 import pytest
 import soundfile as sf
 
@@ -73,6 +74,16 @@ def test_un_fichier_illisible_donne_le_code_2_dans_le_releve(tmp_path, capsys, s
     assert decouper.main([str(pointeur), "--sortie", str(tmp_path / "morceaux")], separateur=Partage()) == 2
     assert "git lfs pull" in capsys.readouterr().out
     assert not (tmp_path / "morceaux").exists()
+
+
+def test_un_morceau_ni_mono_ni_stereo_donne_le_code_2_sans_rien_ecrire(tmp_path, capsys, sans_demucs):
+    morceau = fabriquer(duree=40.0)
+    chemin = tmp_path / "six.wav"
+    sf.write(chemin, np.tile(morceau.signal, (1, 3)), morceau.frequence, subtype="PCM_16")
+    separateur = Partage()
+    assert decouper.main([str(chemin), "--sortie", str(tmp_path / "morceaux")], separateur=separateur) == 2
+    assert "6 canaux" in _ligne(capsys.readouterr().out, "verdict")
+    assert separateur.recu is None and not (tmp_path / "morceaux").exists()
 
 
 def test_un_argument_faux_ou_un_dossier_vide_donne_le_code_2(tmp_path, capsys, sans_demucs):
