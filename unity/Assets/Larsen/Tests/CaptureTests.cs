@@ -28,12 +28,22 @@ namespace Larsen.Tests
             Assert.That(Capture.ScenariosDuGroupe("exemple").Length, Is.EqualTo(noms.Length));
         }
 
-        // Le second scénario des légendes remet l'ennemi que le premier a mis de côté : son nom doit se trier après.
+        // Les scénarios des légendes s'enchaînent : l'ennemi attend, puis il est posé à portée et annonce son coup, puis
+        // le héros tombe sous cette annonce. Leurs noms doivent se trier dans cet ordre.
         [Test]
-        public void LeGroupeLegendesJoueLAreneAuDepartPuisLEnnemiAPortee()
+        public void LeGroupeLegendesJoueLAreneAuDepartPuisLEnnemiAPorteePuisLaChute()
         {
             var noms = Capture.ScenariosDuGroupe("legendes").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "arene-au-depart", "ennemi-a-portee" }));
+            Assert.That(noms, Is.EqualTo(new[] { "arene-au-depart", "ennemi-a-portee", "heros-tombe" }));
+        }
+
+        // Les scénarios de la pause reprennent la pause que le premier a ouverte : la mesure commence dans « calibrage » et
+        // finit dans « mesure-refusee ».
+        [Test]
+        public void LeGroupePauseJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("pause").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "annonce", "calibrage", "mesure-refusee", "quitter", "retard-a-la-main" }));
         }
 
         [Test]

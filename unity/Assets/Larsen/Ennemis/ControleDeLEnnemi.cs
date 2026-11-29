@@ -14,8 +14,11 @@ namespace Larsen
     //   - Le coup du héros le blesse de ses dégâts, bonus du temps compris, et l'éclaire en blanc le temps de son éclair.
     //   - À zéro, il tombe : son corps disparaît, le coup du héros ne le touche plus, et le héros le traverse. Il revient
     //     à sa place de départ, la vie pleine.
-    //   - Tant que le combat de son héros est suspendu (la pause ouverte), il ne marche pas, ne décide rien, abandonne
-    //     l'attaque annoncée (sa zone disparaît) et ne résout aucun coup ; à la reprise, il reprend son approche.
+    //   - Au départ, il attend à sa place : il ne marche ni ne frappe tant que le héros n'est pas venu à moins de
+    //     `porteeDEveil`, ou qu'un coup ne l'a pas touché. Éveillé, il le reste jusqu'à ce qu'on le repose (`Poser`).
+    //   - Tant que le combat de son héros est suspendu (la pause ouverte, le héros tombé), il ne s'éveille pas, ne marche
+    //     pas, ne décide rien, abandonne l'attaque annoncée (sa zone disparaît) et ne résout aucun coup ; à la reprise, il
+    //     reprend son approche.
     // Il passe après le héros à chaque image : une pression de cette image est jugée avant que le coup se résolve.
     // Comme toute cible, il s'inscrit au registre dans l'éditeur aussi ; il n'avance que le jeu lancé, ou quand un test
     // le fait avancer. Tous les chiffres viennent de `reglages` et des préférences du joueur.
@@ -47,6 +50,8 @@ namespace Larsen
         public int CoupsResolus { get; private set; }
         public IssueDuCoup DerniereIssue { get; private set; }
         public override bool Touchable => Automate.Etat != EtatDeLEnnemi.Tombe;
+        // Faux tant qu'il attend à sa place que le héros approche.
+        public bool Eveille => Automate.Eveille;
 
         void Update()
         {
@@ -68,7 +73,7 @@ namespace Larsen
             }
         }
 
-        // Pose l'ennemi à `position`, frais : vie pleine, en approche, sans attaque, visible. Cette position devient sa
+        // Pose l'ennemi à `position`, frais : vie pleine, en attente, sans attaque, visible. Cette position devient sa
         // place de départ, celle où il revient après une chute.
         public void Poser(Vector3 position)
         {
@@ -97,9 +102,10 @@ namespace Larsen
             long echantillons = Echantillons;
             bool suspendu = heros.CombatSuspendu;
             bool approchait = Automate.Etat == EtatDeLEnnemi.Approche;
+            bool attendait = !Automate.Eveille;
             var pas = Automate.Avancer(dt, new Vector2(ici.x, ici.z), new Vector2(cible.x, cible.z), h, echantillons, RetardDeResolution, suspendu);
             if (pas.Deplacement != Vector2.zero && CorpsDeLEnnemi.enabled) CorpsDeLEnnemi.Move(new Vector3(pas.Deplacement.x, 0, pas.Deplacement.y));
-            if (approchait && !suspendu) Orienter(cible);
+            if ((approchait || (attendait && Automate.Eveille)) && !suspendu) Orienter(cible);
             if (pas.Frappe && !suspendu) Resoudre(pas.Attaque, h, echantillons);
             if (pas.Revenu) Revenir();
             EteindreLEclair(dt);
@@ -154,8 +160,8 @@ namespace Larsen
                 rendu.enabled = visible;
         }
 
-        // L'ennemi se tourne vers le héros tant qu'il approche, et au pas où il décide son attaque ; pendant l'annonce,
-        // il garde ce regard.
+        // L'ennemi se tourne vers le héros au pas où il s'éveille, tant qu'il approche, et au pas où il décide son attaque ;
+        // en attente et pendant l'annonce, il garde son regard.
         void Orienter(Vector3 cible)
         {
             var vers = cible - transform.position;

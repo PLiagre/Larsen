@@ -221,6 +221,8 @@ namespace Larsen.Tests
             ennemi.transform.position = controle.transform.position + Vector3.right * (reglagesDeLEnnemi.porteeDeDeclenchement * 4);
             ennemi.CorpsDeLEnnemi.enabled = true;
             Physics.SyncTransforms();
+            // Plus loin que sa portée d'éveil, il attendrait de toute façon : éveillé, seule la pause le retient.
+            ennemi.Automate.Eveiller();
             Image(PAS_LONG, pause.Ouvrir);
             var ici = ennemi.transform.position;
             JouerTrenteSecondes();
@@ -237,6 +239,9 @@ namespace Larsen.Tests
         // sépare la reprise de la frappe du coup suivant, en temps du morceau.
         List<double> Releve()
         {
+            // Le héros encaisse un coup par reprise : avec ses points de vie livrés il tomberait, et le héros tombé suspend
+            // le combat pour de bon.
+            reglages.pointsDeVie = REPRISES * reglagesDeLEnnemi.degatsDuCoup * 2;
             var delais = new List<double>();
             for (int k = 0; k < REPRISES; k++)
             {

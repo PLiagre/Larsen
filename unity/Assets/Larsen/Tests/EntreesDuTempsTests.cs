@@ -86,7 +86,7 @@ namespace Larsen.Tests
         public void ActiverEtCouperChangentLEtatDeToutesLesActions()
         {
             var actions = entrees.Actions.ToArray();
-            Assert.That(actions, Has.Length.EqualTo(10));
+            Assert.That(actions, Has.Length.EqualTo(11));
             foreach (var action in actions) Assert.That(action.enabled, Is.True, action.name + " devrait être active");
             entrees.Couper();
             foreach (var action in actions) Assert.That(action.enabled, Is.False, action.name + " devrait être coupée");
@@ -256,6 +256,29 @@ namespace Larsen.Tests
             Assert.That(image.clic, Is.True, "le clic ne se lit pas");
             Assert.That(image.pointeur, Is.EqualTo(ou), "le clic n'a pas la position du pointeur");
             Assert.That(ImageSuivante().clic, Is.False, "le clic tenu compte encore");
+        }
+
+        // Le pointeur se lit à chaque image, sans clic : la pause éclaire la ligne qu'il survole.
+        [Test]
+        public void LePointeurSeLitAChaqueImageSansClic()
+        {
+            var ou = new Vector2(412, 233);
+            Move(souris.position, ou);
+            var image = entrees.Lire(Seuil);
+            Assert.That(image.clic, Is.False);
+            Assert.That(image.pointeurPresent, Is.True, "le pointeur de la souris branchée n'est pas lu");
+            Assert.That(image.survol, Is.EqualTo(ou), "le survol n'a pas la position du pointeur");
+            var plusLoin = new Vector2(20, 700);
+            Move(souris.position, plusLoin);
+            Assert.That(entrees.Lire(Seuil).survol, Is.EqualTo(plusLoin), "le survol ne suit pas le pointeur");
+            Assert.That(Chemins("Pointeur"), Is.EqualTo(new[] { "<Mouse>/position" }));
+        }
+
+        [Test]
+        public void SansSourisAucunPointeurNEstLu()
+        {
+            InputSystem.RemoveDevice(souris);
+            Assert.That(entrees.Lire(Seuil).pointeurPresent, Is.False, "un pointeur est lu sans souris");
         }
 
         [Test]

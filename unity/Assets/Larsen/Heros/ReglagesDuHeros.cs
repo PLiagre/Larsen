@@ -43,6 +43,8 @@ namespace Larsen
         public int pointsDeVie;
         [Tooltip("s : le héros touché s'éclaire en blanc")]
         public float dureeDeLEclairDuHeros;
+        [Tooltip("s de jeu : le héros tombé reste à l'écran, le combat suspendu, avant que l'arène recommence")]
+        public float dureeDeLaChute;
 
         [Header("Retour d'un coup porté")]
         [Tooltip("s : l'image s'arrête")]
@@ -93,11 +95,33 @@ namespace Larsen
         public float hauteurDUneRangeeDuPanneau;
         [Tooltip("pixels : l'espace entre deux lignes du panneau")]
         public float espaceEntreLesLignesDuPanneau;
-        [Tooltip("rangées de texte qu'une phrase du panneau se réserve")]
-        public int rangeesDUnePhrase;
+        [Tooltip("rangées de texte que la phrase de l'anneau se réserve")]
+        public int rangeesDeLaPhraseDeLAnneau;
+        [Tooltip("rangées de texte que la phrase de la zone de l'ennemi se réserve")]
+        public int rangeesDeLaPhraseDeLaZone;
+        [Tooltip("rangées de texte que la phrase du hors-temps se réserve")]
+        public int rangeesDeLaPhraseHorsDuTemps;
+        [Tooltip("rangées de texte que la phrase de la vie se réserve")]
+        public int rangeesDeLaPhraseDeLaVie;
+        [Tooltip("rangées de texte que la phrase du combo se réserve")]
+        public int rangeesDeLaPhraseDuCombo;
         [Tooltip("couleur du fond du panneau : opaque, froide et sombre, jamais rouge, le rouge est celui du danger")]
         public Color couleurDuFondDuPanneau;
         [Tooltip("couleur du texte du panneau : froide, jamais rouge")]
         public Color couleurDuTexteDuPanneau;
+
+        [Header("Le bandeau de l'arène")]
+        [Tooltip("pixels de référence de la toile : la distance du bandeau au coin haut droit de l'écran, sur les deux côtés")]
+        public float margeDuBandeau;
+        [Tooltip("pixels : la largeur du bandeau ; assez étroit pour ne pas cacher l'ennemi qui attend, au milieu du haut de l'écran")]
+        public float largeurDuBandeau;
+        [Tooltip("pixels : l'espace entre le bord du bandeau et son texte, sur les quatre côtés")]
+        public float rembourrageDuBandeau;
+        [Tooltip("points : la taille du texte du bandeau ; son fond et sa couleur sont ceux du panneau des commandes")]
+        public int tailleDuTexteDuBandeau;
+        [Tooltip("pixels : la hauteur d'une rangée de texte du bandeau")]
+        public float hauteurDUneRangeeDuBandeau;
+        [Tooltip("rangées de texte que le bandeau se réserve")]
+        public int rangeesDuBandeau;
     }
 }

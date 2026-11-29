@@ -16,6 +16,8 @@ namespace Larsen
     //     dominante dépasse le seuil donné à `Lire`, et la suivante attend qu'il repasse sous le seuil ou change de
     //     direction. Un seuil hors de ]0 ; 1[ n'est pas réglé : le stick ne compte rien.
     //   - le clic gauche, avec la position du pointeur ; la molette, une pression par cran reçu, dans le sens du cran.
+    //   - le pointeur de la souris, lu à chaque image tant qu'une souris est branchée : la pause éclaire la ligne qu'il
+    //     survole.
     // Une pression se lit à l'image où elle arrive (`Lire`). Ce que le joueur lit des touches se tire des liaisons
     // (`Decrire`), jamais d'un texte écrit à la main.
     public sealed class EntreesDuTemps : IDisposable
@@ -30,6 +32,7 @@ namespace Larsen
         public readonly InputAction Stick;
         public readonly InputAction Clic;
         public readonly InputAction Molette;
+        public readonly InputAction Pointeur;
 
         // Ce que le joueur a fait à cette image.
         public struct Image
@@ -40,6 +43,9 @@ namespace Larsen
             public Vector2 pointeur;
             // Les crans de molette reçus depuis la dernière lecture : positif vers le haut, négatif vers le bas.
             public int molette;
+            // Une souris est branchée, et son pointeur est à `survol`, en pixels d'écran.
+            public bool pointeurPresent;
+            public Vector2 survol;
         }
 
         // Les quatre directions d'une poussée du stick ; `Aucune` sous le seuil.
@@ -72,6 +78,9 @@ namespace Larsen
                 if (valeur > 0) crans++;
                 else if (valeur < 0) crans--;
             };
+
+            Pointeur = new InputAction("Pointeur", InputActionType.PassThrough, expectedControlType: "Vector2");
+            Pointeur.AddBinding("<Mouse>/position");
         }
 
         static InputAction Bouton(string nom, params string[] chemins)
@@ -96,6 +105,7 @@ namespace Larsen
                 yield return Stick;
                 yield return Clic;
                 yield return Molette;
+                yield return Pointeur;
             }
         }
 
@@ -130,6 +140,11 @@ namespace Larsen
             };
             crans = 0;
             if (image.clic && Clic.activeControl?.device is Mouse souris) image.pointeur = souris.position.ReadValue();
+            if (Pointeur.enabled && Pointeur.controls.Count > 0)
+            {
+                image.pointeurPresent = true;
+                image.survol = Pointeur.ReadValue<Vector2>();
+            }
 
             var direction = Pousser(Stick.ReadValue<Vector2>(), seuilDuStick);
             if (direction != poussee)

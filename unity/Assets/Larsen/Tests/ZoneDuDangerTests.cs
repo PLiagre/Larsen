@@ -157,8 +157,12 @@ namespace Larsen.Tests
         {
             PoserLEnnemi(controle.transform.position + Vector3.right * (reglagesDeLEnnemi.porteeDeDeclenchement * 4));
             Image(Decision);
+            Assert.That(ennemi.Automate.Etat, Is.EqualTo(EtatDeLEnnemi.Attente), "l'ennemi lointain n'attend pas : le test ne prouve rien");
+            EstCachee("alors que l'ennemi attend, loin du héros");
+            ennemi.Automate.Eveiller();
+            Image(Decision);
             Assert.That(ennemi.Automate.Etat, Is.EqualTo(EtatDeLEnnemi.Approche), "l'ennemi lointain a décidé son attaque : le test ne prouve rien");
-            EstCachee("alors que l'ennemi est loin du héros");
+            EstCachee("alors que l'ennemi approche, loin du héros");
         }
 
         [Test]

@@ -191,6 +191,7 @@ namespace Larsen.Tests
         public void SansMorceauLEnnemiApprocheMaisNeFrappePas()
         {
             var ennemi = new Ennemi(r);
+            ennemi.Eveiller();
             var ici = Vector2.zero;
             var heros = Vector2.right * (r.porteeDeDeclenchement * 4);
             for (int i = 0; i < IMAGES_S.Length * 100; i++)
@@ -209,12 +210,130 @@ namespace Larsen.Tests
         public void LEnnemiMarcheSurLeHerosASaVitesseEtSArreteASaPortee()
         {
             var ennemi = new Ennemi(r);
+            ennemi.Eveiller();
             var heros = Vector2.up * (r.porteeDeDeclenchement * 4);
             var pas = ennemi.Avancer(0.1f, Vector2.zero, heros, null, 0, RETARD_S);
             Assert.That(pas.Deplacement.y, Is.EqualTo(r.vitesseDApproche * 0.1f).Within(1e-5));
             Assert.That(pas.Deplacement.x, Is.EqualTo(0).Within(1e-6));
             var collee = ennemi.Avancer(1, heros - Vector2.up * r.porteeDeDeclenchement, heros, null, 0, RETARD_S);
             Assert.That(collee.Deplacement.magnitude, Is.LessThan(1e-5), "à portée, l'ennemi pousse encore");
+        }
+
+        // ------------------------------- l'attente
+
+        // Le héros immobile, plus loin que la portée d'éveil : pendant 60 s d'horloge audio, l'ennemi ne bouge pas, ne
+        // décide aucune attaque et ne montre aucune zone. Le relevé compte ses images : vide, il ne prouverait rien.
+        static (int images, int attaques, float deplacement, bool zone, bool eveille) Attendre(ReglagesDeLEnnemi reglage, float distance)
+        {
+            var h = HorlogeDEssai();
+            var ennemi = new Ennemi(reglage);
+            var ici = Vector2.zero;
+            var heros = Vector2.right * distance;
+            int images = 0;
+            bool zone = false;
+            float deplacement = 0;
+            long echantillons = 0;
+            while (echantillons < 60L * h.Frequence)
+            {
+                float dt = (float)IMAGES_S[images % IMAGES_S.Length];
+                echantillons += (long)Math.Round(dt * h.Frequence);
+                var pas = ennemi.Avancer(dt, ici, heros, h, echantillons, RETARD_S);
+                ici += pas.Deplacement;
+                deplacement += pas.Deplacement.magnitude;
+                zone |= ennemi.ZoneVisible;
+                images++;
+            }
+            return (images, ennemi.AttaquesLancees, deplacement, zone, ennemi.Eveille);
+        }
+
+        [Test]
+        public void TantQueLeHerosResteLoinLEnnemiAttendSansBougerNiFrapper()
+        {
+            Assert.That(r.porteeDEveil, Is.GreaterThan(r.porteeDeDeclenchement), "l'ennemi s'éveillerait plus près que sa portée de frappe");
+            var releve = Attendre(r, r.porteeDEveil * 2.5f);
+            Assert.That(releve.images, Is.GreaterThan(1000), "le relevé n'a pas d'image : il ne prouve rien");
+            Assert.That(releve.eveille, Is.False, "l'ennemi s'est éveillé sans que le héros approche");
+            Assert.That(releve.attaques, Is.EqualTo(0), "l'ennemi en attente a décidé une attaque");
+            Assert.That(releve.deplacement, Is.EqualTo(0), "l'ennemi en attente a marché");
+            Assert.That(releve.zone, Is.False, "l'ennemi en attente a montré une zone");
+        }
+
+        // Le même montage, la portée d'éveil portée au-delà de la distance du héros : l'ennemi s'éveille, marche et
+        // attaque. La preuve de l'attente peut donc échouer, et la borne vient de la donnée.
+        [Test]
+        public void UnePorteeDEveilPlusGrandeQueLaDistanceEveilleLEnnemi()
+        {
+            float distance = r.porteeDEveil * 2.5f;
+            var large = UnityEngine.Object.Instantiate(r);
+            try
+            {
+                large.porteeDEveil = distance + 1;
+                var releve = Attendre(large, distance);
+                Assert.That(releve.eveille, Is.True, "la portée d'éveil de la donnée ne déplace pas la borne");
+                Assert.That(releve.deplacement, Is.GreaterThan(0), "l'ennemi éveillé ne marche pas");
+                Assert.That(releve.attaques, Is.GreaterThan(0), "l'ennemi éveillé n'attaque pas");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(large);
+            }
+        }
+
+        [Test]
+        public void LEnnemiSEveilleQuandLeHerosPasseSousSaPorteeDEveilPuisAnnonceSonCoupEnEntier()
+        {
+            var h = HorlogeDEssai();
+            var ennemi = new Ennemi(r);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Attente), "l'ennemi ne part pas en attente");
+            var juste = Vector2.right * (r.porteeDEveil + 0.01f);
+            ennemi.Avancer(0.01f, Vector2.zero, juste, h, Echantillons(h, 2.2), RETARD_S);
+            Assert.That(ennemi.Eveille, Is.False, "l'ennemi s'éveille au-delà de sa portée d'éveil");
+
+            var dedans = Vector2.right * (r.porteeDEveil - 0.01f);
+            var pas = ennemi.Avancer(0.01f, Vector2.zero, dedans, h, Echantillons(h, 2.3), RETARD_S);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Approche), "l'ennemi ne s'éveille pas sous sa portée d'éveil");
+            Assert.That(pas.Deplacement.x, Is.GreaterThan(0), "l'ennemi éveillé n'approche pas au même pas");
+
+            // À portée de frappe, il annonce : le début au prochain temps, la frappe `tempsDAnnonce` temps plus loin.
+            ennemi.Avancer(0.01f, Vector2.zero, Vector2.right, h, Echantillons(h, 2.5), RETARD_S);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Annonce));
+            Assert.That(ennemi.Attaque.Debut, Is.EqualTo(3));
+            Assert.That(ennemi.Attaque.Frappe, Is.EqualTo(3 + r.tempsDAnnonce));
+        }
+
+        [Test]
+        public void UnCoupRecuEveilleLEnnemi()
+        {
+            var h = HorlogeDEssai();
+            var ennemi = new Ennemi(r);
+            Assert.That(ennemi.Encaisser(1, h, Echantillons(h, 2)), Is.False);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Approche), "un coup reçu n'éveille pas l'ennemi");
+        }
+
+        [Test]
+        public void SuspenduLEnnemiEnAttenteNeSEveillePas()
+        {
+            var h = HorlogeDEssai();
+            var ennemi = new Ennemi(r);
+            ennemi.Avancer(0.01f, Vector2.zero, Vector2.right, h, Echantillons(h, 2.5), RETARD_S, true);
+            Assert.That(ennemi.Eveille, Is.False, "l'ennemi s'éveille pendant la pause");
+            ennemi.Avancer(0.01f, Vector2.zero, Vector2.right, h, Echantillons(h, 2.6), RETARD_S);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Annonce), "à la reprise, l'ennemi à portée ne s'éveille pas et ne décide pas au même pas");
+        }
+
+        // Tombé puis revenu, il n'attend plus : il approche, même le héros loin.
+        [Test]
+        public void RevenuDeSaChuteLEnnemiNAttendPlus()
+        {
+            var h = HorlogeDEssai();
+            var ennemi = new Ennemi(r);
+            var loin = Vector2.right * (r.porteeDEveil * 3);
+            Assert.That(ennemi.Encaisser(r.pointsDeVie, h, Echantillons(h, 2)), Is.True);
+            var pas = ennemi.Avancer(0.01f, Vector2.zero, loin, h, Echantillons(h, 2 + r.tempsAvantLeRetour), RETARD_S);
+            Assert.That(pas.Revenu, Is.True);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Approche));
+            pas = ennemi.Avancer(0.1f, Vector2.zero, loin, h, Echantillons(h, 2.5 + r.tempsAvantLeRetour), RETARD_S);
+            Assert.That(pas.Deplacement.x, Is.GreaterThan(0), "revenu de sa chute, l'ennemi attend de nouveau");
         }
 
         // Une horloge posée à l'échantillon voulu, à 48 kHz et 120 battements par minute : 24 000 échantillons par temps.

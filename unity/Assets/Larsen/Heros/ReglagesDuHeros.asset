@@ -25,6 +25,7 @@ MonoBehaviour:
   dureeDeLaRecuperationDeLaParade: 0.25
   pointsDeVie: 5
   dureeDeLEclairDuHeros: 0.15
+  dureeDeLaChute: 1.5
   dureeDeLArretSurImage: 0.07
   amplitudeDuTremblement: 0.15
   dureeDuTremblement: 0.18
@@ -47,6 +48,16 @@ MonoBehaviour:
   tailleDuTexteDuPanneau: 14
   hauteurDUneRangeeDuPanneau: 18
   espaceEntreLesLignesDuPanneau: 6
-  rangeesDUnePhrase: 2
+  rangeesDeLaPhraseDeLAnneau: 1
+  rangeesDeLaPhraseDeLaZone: 2
+  rangeesDeLaPhraseHorsDuTemps: 2
+  rangeesDeLaPhraseDeLaVie: 2
+  rangeesDeLaPhraseDuCombo: 3
   couleurDuFondDuPanneau: {r: 0.09, g: 0.12, b: 0.18, a: 1}
   couleurDuTexteDuPanneau: {r: 0.82, g: 0.9, b: 1, a: 1}
+  margeDuBandeau: 16
+  largeurDuBandeau: 560
+  rembourrageDuBandeau: 10
+  tailleDuTexteDuBandeau: 18
+  hauteurDUneRangeeDuBandeau: 23
+  rangeesDuBandeau: 2

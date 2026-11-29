@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Larsen
 {
     // Ce que le joueur règle du temps : la demi-fenêtre du jugement et le décalage de son matériel, en millisecondes.
-    // Leurs valeurs de départ, leurs bornes et le cran de la fenêtre viennent de `ReglagesDuTemps`. Une valeur réglée
+    // Leurs valeurs de départ, leurs bornes et leurs crans viennent de `ReglagesDuTemps`. Une valeur réglée
     // est toujours ramenée dans ses bornes, et la fenêtre sur un cran : un fichier abîmé ou une main qui insiste ne
     // sortent jamais de ce que les réglages permettent. Elles s'enregistrent en JSON à `Chemin` ; sans chemin, elles
     // ne s'enregistrent pas.
@@ -74,6 +74,15 @@ namespace Larsen
         {
             if (float.IsNaN(ms) || float.IsInfinity(ms)) return;
             DecalageMs = Mathf.Clamp(ms, -reglages.decalageMax, reglages.decalageMax);
+        }
+
+        // Déplace le décalage de `crans` crans de `pasDuDecalage` (vers l'avance si négatif), depuis sa valeur ramenée sur
+        // un cran, sans sortir de ses bornes. Un cran non réglé ne déplace rien.
+        public void DecalerLeDecalage(int crans)
+        {
+            float pas = reglages.pasDuDecalage;
+            if (!(pas > 0)) return;
+            ReglerLeDecalage((Mathf.Round(DecalageMs / pas) + crans) * pas);
         }
 
         public void Enregistrer()

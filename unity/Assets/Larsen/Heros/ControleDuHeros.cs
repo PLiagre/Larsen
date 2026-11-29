@@ -22,7 +22,8 @@ namespace Larsen
     //     c'est ce temps qu'une attaque ennemie compare au sien. Le jugement n'enlève rien au geste.
     //   - Le héros a ses points de vie. Un coup reçu (`Recevoir`) en retire ses dégâts, l'éclaire en blanc et fait
     //     trembler la caméra : jamais la couleur du danger. Il annonce chaque coup reçu (`UnCoupEstRecu`). À zéro, il
-    //     tombe et l'annonce une seule fois (`EstTombe`).
+    //     tombe et l'annonce une seule fois (`EstTombe`). Tombé, il ne marche plus, ses pressions ne font rien, et le
+    //     combat autour de lui est suspendu, que la pause soit ouverte ou non.
     // Tous les chiffres viennent de `reglages` et des réglages du temps de `horloge`.
     [RequireComponent(typeof(CharacterController))]
     public sealed class ControleDuHeros : MonoBehaviour
@@ -47,6 +48,7 @@ namespace Larsen
         Heros automate;
         bool attaqueSurLeTemps;
         int pointsPerdus;
+        bool suspenduParUnEcran;
         float eclairRestant;
         MaterialPropertyBlock eclaire;
         EntreesDuHeros entrees;
@@ -107,10 +109,11 @@ namespace Larsen
         }
 
         // Suspend le combat autour du héros, ou le reprend : la pause le suspend le temps qu'elle est ouverte. Les ennemis
-        // qui le visent le lisent : suspendu, aucun ne marche, ne décide ni ne résout un coup.
-        public void SuspendreLeCombat(bool suspendu) => CombatSuspendu = suspendu;
+        // qui le visent le lisent : suspendu, aucun ne marche, ne décide ni ne résout un coup. Le héros tombé le suspend
+        // par lui-même.
+        public void SuspendreLeCombat(bool suspendu) => suspenduParUnEcran = suspendu;
 
-        public bool CombatSuspendu { get; private set; }
+        public bool CombatSuspendu => suspenduParUnEcran || Tombe;
 
         void OnDestroy()
         {
@@ -124,6 +127,12 @@ namespace Larsen
         public void JouerUneImage(float dt)
         {
             var image = Entrees.Lire();
+            if (Tombe)
+            {
+                Automate.Diriger(Vector2.zero);
+                Avancer(dt);
+                return;
+            }
             Automate.Diriger(VersLeSol(image.marche));
             if (image.attaque) Commander(ActionDuHeros.Attaque, image.attaqueALaSouris ? Viser(image.pointeur) : Vector2.zero);
             if (image.dash) Commander(ActionDuHeros.Dash);
@@ -132,10 +141,10 @@ namespace Larsen
         }
 
         // Presse `action` tout de suite, comme le bouton du joueur : l'automate change d'état dans l'appel. `visee`,
-        // dans le plan du sol, oriente l'attaque ; zéro sinon. Vrai si l'action part.
+        // dans le plan du sol, oriente l'attaque ; zéro sinon. Vrai si l'action part ; le héros tombé n'en lance aucune.
         public bool Commander(ActionDuHeros action, Vector2 visee = default)
         {
-            if (!Automate.Presser(action, visee)) return false;
+            if (Tombe || !Automate.Presser(action, visee)) return false;
             var geste = Juger(action);
             long temps = geste.SurLeTemps ? geste.Jugement.Indice : -1;
             if (action == ActionDuHeros.Attaque) attaqueSurLeTemps = geste.SurLeTemps;

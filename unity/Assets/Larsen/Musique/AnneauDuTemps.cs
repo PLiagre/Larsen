@@ -107,7 +107,7 @@ namespace Larsen
             bool commence = horloge.Commence;
             long echantillons = commence ? horloge.EchantillonsJoues : 0;
             double instant = commence ? horloge.Horloge.Instant(echantillons) : 0;
-            float taille = 1 + r.amplitudeDuBattement * (commence ? Battement(echantillons, r) : 0);
+            float taille = 1 + r.amplitudeDuBattement * (commence ? Battement(horloge.Horloge, echantillons, r.dureeDuBattement) : 0);
             float reste = EclatEnCours ? RestantDeLEclat(instant, r) : 0;
             EclatEnCours = reste > 0;
             if (EclatEnCours) taille *= 1 + r.tailleDeLEclat * reste;
@@ -127,20 +127,21 @@ namespace Larsen
             return (float)(1 - ecoule / r.dureeDeLEclat);
         }
 
-        // Le battement du temps en cours, après `echantillons` échantillons joués : 1 pile sur le temps, 0 au bout de
-        // `dureeDuBattement`, et 0 avant le premier temps. La phase est la part parcourue entre ce temps et le suivant.
-        // Tant que le morceau n'a pas commencé, `Actualiser` ne l'appelle pas : l'anneau ne bat pas.
-        float Battement(long echantillons, ReglagesDuTemps r)
+        // Le battement du temps en cours sur l'horloge `h`, après `echantillons` échantillons joués : 1 pile sur le temps,
+        // 0 au bout de `dureeDuBattement` (une part du temps), et 0 avant le premier temps. La phase est la part parcourue
+        // entre ce temps et le suivant. Tant que le morceau n'a pas commencé, `Actualiser` ne l'appelle pas : l'anneau ne
+        // bat pas. Le témoin de la pause bat de la même façon.
+        public static float Battement(Horloge h, long echantillons, float dureeDuBattement)
         {
-            var h = horloge.Horloge;
+            if (h == null || echantillons < 0 || !(dureeDuBattement > 0)) return 0;
             long k = h.TempsEnCours(echantillons);
             if (k < 0) return 0;
             var carte = h.Carte;
             if (carte.NombreDeTemps >= 0 && k + 1 >= carte.NombreDeTemps) return 0;
             double debut = carte.InstantDuTemps(k);
             double phase = (h.Instant(echantillons) - debut) / (carte.InstantDuTemps(k + 1) - debut);
-            if (phase >= r.dureeDuBattement) return 0;
-            float reste = (float)(1 - phase / r.dureeDuBattement);
+            if (phase >= dureeDuBattement) return 0;
+            float reste = (float)(1 - phase / dureeDuBattement);
             return reste * reste;
         }
 

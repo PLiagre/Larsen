@@ -6,15 +6,20 @@ using UnityEngine;
 
 namespace Larsen.Captures
 {
-    // Les légendes de l'arène (groupe « legendes » : `-larsenScenario legendes`), deux photos prises avec la caméra de jeu,
+    // Les légendes de l'arène (groupe « legendes » : `-larsenScenario legendes`), trois photos prises avec la caméra de jeu,
     // à sa distance de jeu : c'est ce que le joueur voit, et le rapport du panneau au héros et à la zone est le sien.
-    //   - « arene-au-depart » : l'arène au départ, l'ennemi et sa zone mis de côté. Le panneau des commandes dit ses cinq
-    //     lignes et ses trois phrases, le mot « Vie » précède les marques, le compteur du combo est caché.
-    //   - « ennemi-a-portee » : l'ennemi remis à portée du héros, sa zone à moitié pleine, le combo monté. Le compteur dit
-    //     son nombre et son mot. L'horloge audio est figée à mi-annonce : la zone, qui ne lit que l'horloge audio, reste à
-    //     moitié quelle que soit la cadence de la capture, et le coup ne frappe pas.
+    //   - « arene-au-depart » : l'arène au départ. L'ennemi attend à sa place, sans zone ; le bandeau le dit, et dit ce
+    //     qu'est le mannequin. Le panneau des commandes dit ses cinq lignes et ses cinq phrases, le mot « Vie » précède
+    //     les marques, le compteur du combo est caché.
+    //   - « ennemi-a-portee » : l'ennemi posé à portée du héros s'éveille, sa zone à moitié pleine, le combo monté. Le
+    //     bandeau s'est effacé. Le compteur dit son nombre et son mot. L'horloge audio est figée à mi-annonce : la zone,
+    //     qui ne lit que l'horloge audio, reste à moitié quelle que soit la cadence de la capture, et le coup ne frappe
+    //     pas.
+    //   - « heros-tombe » : le héros perd son dernier point de vie. Les marques sont toutes éteintes, la zone a disparu,
+    //     et le bandeau dit la chute. L'action de recommencer est remplacée : la scène ne se recharge pas sous la photo.
     // Chaque scénario échoue si le panneau n'est pas fabriqué ou n'a pas toutes ses lignes, ou si le héros, le disque de
-    // danger autour de lui (et la zone dessinée, pour le second) ne tiennent pas à l'écran hors du panneau.
+    // danger autour de lui (et la zone dessinée, pour le deuxième) ne tiennent pas à l'écran hors du panneau et du
+    // bandeau.
     static class ScenarioLegendes
     {
         const int IMAGES_DE_POSE = 10;
@@ -28,6 +33,8 @@ namespace Larsen.Captures
         // retiré quand la photo se prend.
         const int GESTES = 6;
         const int POINTS_DU_CERCLE = 32;
+        // L'anneau, la zone, le hors-temps, la vie, le combo.
+        const int ATTENDUES_AU_PANNEAU = 5;
 
         // Une horloge audio arrêtée là où le scénario la pose.
         sealed class SourceAudioFigee : ISourceAudio
@@ -39,8 +46,11 @@ namespace Larsen.Captures
         [ScenarioDeCapture("legendes", "arene-au-depart")]
         static IEnumerator AreneAuDepart(Camera camera)
         {
-            ScenarioEnnemi.MettreLEnnemiDeCote();
+            RemettreLEnnemi();
             var controle = Retrouver<ControleDuHeros>();
+            var bandeau = Retrouver<BandeauDeLArene>();
+            var enAttente = Retrouver<ControleDeLEnnemi>();
+            var zoneCachee = Retrouver<ZoneDuDanger>();
             var panneau = Retrouver<PanneauDesCommandes>();
             var jauge = Retrouver<JaugeDeVie>();
             var compteur = Retrouver<CompteurDuCombo>();
@@ -59,8 +69,15 @@ namespace Larsen.Captures
             compteur.Actualiser();
             if (compteur.Visible || compteur.MotVisible) throw new InvalidOperationException("le compteur est montré à combo nul");
 
-            var ennemi = Retrouver<ControleDeLEnnemi>(true);
-            VerifierLeDegagement(camera, panneau, controle, new[] { ("disque du danger", controle.transform.position, PanneauDesCommandes.BorneDuSol(ennemi.reglages, controle.Corps.radius)) });
+            // L'ennemi attend : il n'a pas bougé, n'a rien décidé, n'a pas de zone, et le héros a toute sa vie.
+            if (enAttente.Eveille) throw new InvalidOperationException("l'ennemi n'attend pas au départ : " + enAttente.Automate.Etat);
+            if (enAttente.Automate.AttaquesLancees != 0 || zoneCachee.Visible) throw new InvalidOperationException("l'ennemi en attente annonce un coup");
+            if (controle.PointsDeVie != controle.reglages.pointsDeVie) throw new InvalidOperationException("le héros a perdu de la vie pendant la lecture");
+            if (panneau.Phrases.Count != ATTENDUES_AU_PANNEAU) throw new InvalidOperationException("le panneau a " + panneau.Phrases.Count + " phrases au lieu de " + ATTENDUES_AU_PANNEAU);
+            bandeau.Actualiser();
+            if (bandeau.Phrase != BandeauDeLArene.PHRASE_DE_L_ATTENTE) throw new InvalidOperationException("le bandeau ne dit pas l'attente de l'ennemi : « " + bandeau.Phrase + " »");
+
+            VerifierLeDegagement(camera, panneau, controle, new[] { ("disque du danger", controle.transform.position, PanneauDesCommandes.BorneDuSol(enAttente.reglages, controle.Corps.radius)) });
         }
 
         [ScenarioDeCapture("legendes", "ennemi-a-portee")]
@@ -137,6 +154,41 @@ namespace Larsen.Captures
             });
             if (panneau.RectangleALEcran.Contains(compteur.PositionALEcran))
                 throw new InvalidOperationException("le compteur du combo passe sous le panneau, en " + compteur.PositionALEcran);
+
+            var bandeau = Retrouver<BandeauDeLArene>();
+            bandeau.Actualiser();
+            if (bandeau.Visible) throw new InvalidOperationException("l'ennemi éveillé, le bandeau dit encore : « " + bandeau.Phrase + " »");
+        }
+
+        // Le héros perd son dernier point de vie pendant l'annonce : la chute se voit et se dit.
+        [ScenarioDeCapture("legendes", "heros-tombe")]
+        static IEnumerator HerosTombe(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            var ennemi = Retrouver<ControleDeLEnnemi>();
+            var zone = Retrouver<ZoneDuDanger>();
+            var jauge = Retrouver<JaugeDeVie>();
+            var bandeau = Retrouver<BandeauDeLArene>();
+            var panneau = Retrouver<PanneauDesCommandes>();
+            var recommencement = Retrouver<Recommencement>();
+
+            // La scène ne se recharge pas sous la photo : l'action de recommencer compte ses appels.
+            int recommence = 0;
+            recommencement.Recommencer = () => recommence++;
+
+            controle.Recevoir(controle.reglages.pointsDeVie);
+            if (!controle.Tombe) throw new InvalidOperationException("le héros n'est pas tombé");
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+
+            if (recommence != 0) throw new InvalidOperationException("la scène a recommencé avant la fin de la chute");
+            if (!recommencement.ChuteEnCours) throw new InvalidOperationException("la chute n'est pas en cours");
+            if (!controle.CombatSuspendu) throw new InvalidOperationException("le héros tombé ne suspend pas le combat");
+            if (ennemi.Automate.Etat == EtatDeLEnnemi.Annonce || zone.Visible) throw new InvalidOperationException("l'ennemi annonce encore son coup sur le héros tombé");
+            if (jauge.MarquesAllumees != 0) throw new InvalidOperationException("la jauge montre encore " + jauge.MarquesAllumees + " marques allumées");
+            bandeau.Actualiser();
+            if (bandeau.Phrase != BandeauDeLArene.PHRASE_DE_LA_CHUTE) throw new InvalidOperationException("le bandeau ne dit pas la chute : « " + bandeau.Phrase + " »");
+            VerifierLeDegagement(camera, panneau, controle, new[] { ("disque du danger", controle.transform.position, PanneauDesCommandes.BorneDuSol(ennemi.reglages, controle.Corps.radius)) });
         }
 
         // Le panneau est fabriqué, a une ligne pour chaque action (les légendes, relues des liaisons du héros) et un texte
@@ -183,6 +235,9 @@ namespace Larsen.Captures
             }
             var fautes = PanneauDesCommandes.Fautes(rect, Ecran(camera, pivot), autour);
             if (fautes.Count > 0) throw new InvalidOperationException("le panneau couvre ce qui doit rester visible :\n" + string.Join("\n", fautes));
+            var bandeau = BandeauDeLArene.Rectangle(controle.reglages, Capture.LARGEUR, Capture.HAUTEUR);
+            fautes = PanneauDesCommandes.Fautes(bandeau, Ecran(camera, pivot), autour);
+            if (fautes.Count > 0) throw new InvalidOperationException("le bandeau couvre ce qui doit rester visible :\n" + string.Join("\n", fautes));
         }
 
         static Vector2 Ecran(Camera camera, Vector3 point) => PanneauDesCommandes.PointALEcran(camera, Capture.LARGEUR, Capture.HAUTEUR, point);

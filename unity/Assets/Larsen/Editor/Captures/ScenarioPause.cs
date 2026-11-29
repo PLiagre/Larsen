@@ -5,10 +5,11 @@ using UnityEngine;
 namespace Larsen.Captures
 {
     // La pause (groupe « pause » : `-larsenScenario pause`) : la pause ouverte pendant que l'ennemi annonçait un coup sur
-    // le héros, puis le calibrage du retard du son en cours, puis la confirmation de « Quitter le jeu ». Les trois se
-    // jouent dans l'ordre de leur nom : « annonce » pose l'ennemi et l'horloge audio figée, ouvre la pause et vérifie que
-    // la zone a disparu ; « calibrage » et « quitter » reprennent la pause restée ouverte. Ce que l'un pose reste pour
-    // le suivant.
+    // le héros ; la mesure du retard du son en cours, ses touches nommées et le témoin sur le temps ; la mesure refusée,
+    // ses chiffres et la voie à la main ; la confirmation de « Quitter le jeu » ; puis le retard réglé à la main, une
+    // ligne survolée. Les cinq se jouent dans l'ordre de leur nom : « annonce » pose l'ennemi et l'horloge audio figée,
+    // ouvre la pause et vérifie que la zone a disparu ; les suivants reprennent la pause restée ouverte. Ce que l'un pose
+    // reste pour le suivant.
     static class ScenarioPause
     {
         // La caméra garde sa rotation de la scène et recule le long de son axe de visée, vers le milieu héros-ennemi.
@@ -23,6 +24,12 @@ namespace Larsen.Captures
         const float PART_DE_LA_PORTEE = 0.8f;
         // Les tapes déjà faites quand le calibrage est photographié.
         const int TAPES_PHOTOGRAPHIEES = 3;
+        // Le temps du morceau du premier appui de la mesure, et les écarts, en part d'un temps, des appuis dispersés.
+        const int TEMPS_DE_LA_MESURE = 16;
+        static readonly double[] ECARTS_DISPERSES = { 0.3, -0.25, 0.4, -0.1, 0.2, -0.4, 0.15, -0.3 };
+        // Les crans du retard réglé à la main pour la dernière photo.
+        const int CRANS_A_LA_MAIN = 7;
+        const float TOLERANCE = 0.01f;
         const string CONFIRMATION = "Valider encore pour quitter";
 
         // Une horloge audio arrêtée là où le scénario la pose : la zone et le calibrage, comptés en temps audio, ne
@@ -93,7 +100,8 @@ namespace Larsen.Captures
                 yield return null;
         }
 
-        // La pause, toujours ouverte, sur la ligne du retard du son, calibrage en cours : trois tapes faites.
+        // La pause, toujours ouverte, sur la ligne du retard du son, mesure en cours : trois appuis faits, chacun pile sur
+        // un temps, donc le témoin allumé.
         [ScenarioDeCapture("pause", "calibrage")]
         static IEnumerator Calibrage(Camera camera)
         {
@@ -106,15 +114,43 @@ namespace Larsen.Captures
             ecran.Descendre();
             if (ecran.Ligne != LigneDeLEcran.RetardDuSon) throw new InvalidOperationException("la pause n'est pas sur la ligne du retard du son : " + ecran.Ligne);
             ecran.Valider();
+            double duree = 60.0 / horloge.reglages.tempo;
             for (int i = 0; i < TAPES_PHOTOGRAPHIEES; i++)
             {
-                source.TempsDsp += 60.0 / horloge.reglages.tempo;
+                source.TempsDsp = horloge.Depart + (TEMPS_DE_LA_MESURE + i) * duree;
                 ecran.Valider();
             }
             if (!ecran.CalibrageEnCours || ecran.TapesFaites != TAPES_PHOTOGRAPHIEES)
                 throw new InvalidOperationException("le calibrage n'est pas en cours : " + ecran.Texte);
+            string phrase = ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon).text;
+            string touches = ecran.TouchesDeLaMesure();
+            if (touches.Length == 0 || !phrase.Contains(touches)) throw new InvalidOperationException("la phrase de la mesure ne nomme pas ses touches (« " + touches + " ») : " + phrase);
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
+            if (ecran.BattementDuTemoin < 1 - TOLERANCE) throw new InvalidOperationException("le témoin ne bat pas sur le temps : " + ecran.BattementDuTemoin);
+        }
+
+        // La mesure finit sur des appuis dispersés : elle est refusée, la phrase dit de combien ils s'écartent et combien il
+        // faut au plus, et qu'on peut régler à la main. L'horloge s'arrête entre deux temps : le témoin est éteint.
+        [ScenarioDeCapture("pause", "mesure-refusee")]
+        static IEnumerator MesureRefusee(Camera camera)
+        {
+            var ecran = Retrouver<EcranDuTemps>();
+            var horloge = Retrouver<HorlogeDuMorceau>();
+            if (!ecran.CalibrageEnCours) throw new InvalidOperationException("la mesure n'est pas restée en cours");
+            double duree = 60.0 / horloge.reglages.tempo;
+            for (int i = ecran.TapesFaites; i < horloge.reglages.tapesDuCalibrage; i++)
+            {
+                source.TempsDsp = horloge.Depart + (TEMPS_DE_LA_MESURE + i + ECARTS_DISPERSES[i % ECARTS_DISPERSES.Length]) * duree;
+                ecran.Valider();
+            }
+            if (!ecran.CalibrageRefuse) throw new InvalidOperationException("des appuis dispersés ne sont pas refusés : " + ecran.Texte);
+            string phrase = ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon).text;
+            if (!phrase.Contains("à la main") || !phrase.Contains("ms au plus")) throw new InvalidOperationException("le refus ne dit ni ses chiffres ni la voie à la main : " + phrase);
+            source.TempsDsp = horloge.Depart + (TEMPS_DE_LA_MESURE + horloge.reglages.tapesDuCalibrage + 0.5) * duree;
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            if (ecran.BattementDuTemoin > TOLERANCE) throw new InvalidOperationException("le témoin bat entre deux temps : " + ecran.BattementDuTemoin);
         }
 
         // « Quitter le jeu » validé une fois : la ligne demande de valider encore, et le jeu ne se ferme pas. L'action de
@@ -139,6 +175,33 @@ namespace Larsen.Captures
             if (appels != 0) throw new InvalidOperationException("le jeu a été quitté dès la première validation");
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
+        }
+
+        // Le retard réglé à la main, cran par cran ; le témoin, retardé d'autant, bat pile à l'instant où le son est entendu.
+        // Le pointeur survole la ligne de la tolérance, qui s'éclaire sans être choisie.
+        [ScenarioDeCapture("pause", "retard-a-la-main")]
+        static IEnumerator RetardALaMain(Camera camera)
+        {
+            var ecran = Retrouver<EcranDuTemps>();
+            var horloge = Retrouver<HorlogeDuMorceau>();
+            if (!ecran.Ouvert) throw new InvalidOperationException("la pause n'est pas restée ouverte");
+            ecran.Monter();
+            if (ecran.Ligne != LigneDeLEcran.RetardDuSon) throw new InvalidOperationException("la pause n'est pas sur la ligne du retard du son : " + ecran.Ligne);
+            for (int i = 0; i < CRANS_A_LA_MAIN; i++) ecran.Droite();
+            float attendu = horloge.reglages.decalageDeDepart + CRANS_A_LA_MAIN * horloge.reglages.pasDuDecalage;
+            if (Mathf.Abs(horloge.Preferences.DecalageMs - attendu) > TOLERANCE)
+                throw new InvalidOperationException("le retard réglé à la main vaut " + horloge.Preferences.DecalageMs + " ms au lieu de " + attendu);
+
+            var ligne = ecran.RectDeLaLigne(LigneDeLEcran.Tolerance);
+            ecran.Survoler(RectTransformUtility.WorldToScreenPoint(null, ligne.TransformPoint(ligne.rect.center)));
+            if (ecran.LigneSurvolee != LigneDeLEcran.Tolerance) throw new InvalidOperationException("la ligne survolée n'est pas celle de la tolérance : " + ecran.LigneSurvolee);
+            if (ecran.Ligne != LigneDeLEcran.RetardDuSon) throw new InvalidOperationException("le survol a changé la ligne choisie");
+
+            double duree = 60.0 / horloge.reglages.tempo;
+            source.TempsDsp = horloge.Depart + (TEMPS_DE_LA_MESURE * 2) * duree + attendu / 1000.0;
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            if (ecran.BattementDuTemoin < 1 - TOLERANCE) throw new InvalidOperationException("le témoin ne bat pas à l'instant du temps entendu : " + ecran.BattementDuTemoin);
         }
 
         static T Retrouver<T>() where T : UnityEngine.Object

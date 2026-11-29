@@ -304,9 +304,51 @@ namespace Larsen.Tests
             Assert.That(Jouer(null, 0), Is.EqualTo(IssueDuCoup.Touche));
             Assert.That(controle.Tombe, Is.True);
             Assert.That(chutes, Is.EqualTo(1));
+
+            // La chute reste à l'écran `dureeDeLaChute` : la scène ne recommence ni à l'image de la chute, ni avant la fin.
+            Assert.That(recommencement.ChuteEnCours, Is.True, "la chute du héros n'est pas en cours");
+            Assert.That(recommence, Is.EqualTo(0), "la scène recommence à l'image même de la chute : elle ne se voit pas");
+            const int PAS = 10;
+            for (int i = 0; i < PAS - 1; i++) recommencement.Avancer(reglages.dureeDeLaChute / PAS);
+            Assert.That(recommence, Is.EqualTo(0), "la scène recommence avant la fin de la chute");
+            recommencement.Avancer(reglages.dureeDeLaChute / PAS * 2);
             Assert.That(recommence, Is.EqualTo(1), "la chute du héros ne recommence pas la scène, ou la recommence deux fois");
+            Assert.That(recommencement.Recommencements, Is.EqualTo(1));
+            Assert.That(recommencement.ChuteEnCours, Is.False);
             controle.Recevoir(1);
-            Assert.That(recommence, Is.EqualTo(1));
+            recommencement.Avancer(reglages.dureeDeLaChute * 2);
+            Assert.That(recommence, Is.EqualTo(1), "la scène recommence une seconde fois");
+        }
+
+        // Tombé, le héros suspend le combat par lui-même : l'ennemi ne résout plus rien, sa zone est abandonnée, et les
+        // pressions du héros ne font rien.
+        [Test]
+        public void TombeLeHerosSuspendLeCombatEtSesPressionsNeFontRien()
+        {
+            controle.Recevoir(reglages.pointsDeVie - reglagesDeLEnnemi.degatsDuCoup);
+            Assert.That(controle.CombatSuspendu, Is.False, "le combat est suspendu avant la chute");
+            Assert.That(Jouer(null, 0), Is.EqualTo(IssueDuCoup.Touche));
+            Assert.That(controle.Tombe, Is.True);
+            Assert.That(controle.CombatSuspendu, Is.True, "le héros tombé ne suspend pas le combat");
+            controle.SuspendreLeCombat(false);
+            Assert.That(controle.CombatSuspendu, Is.True, "une pause refermée pendant la chute relance le combat");
+
+            int coups = ennemi.CoupsResolus;
+            int lancees = ennemi.Automate.AttaquesLancees;
+            for (int t = 1; t <= 16; t++)
+            {
+                PoserLHorloge((TEMPS_DU_DEBUT + reglagesDeLEnnemi.tempsDAnnonce + t) * EchantillonsParTemps);
+                controle.Avancer(0.016f);
+                ennemi.Avancer(0.016f);
+            }
+            Assert.That(ennemi.CoupsResolus, Is.EqualTo(coups), "l'ennemi frappe encore le héros tombé");
+            Assert.That(ennemi.Automate.AttaquesLancees, Is.EqualTo(lancees), "l'ennemi annonce encore un coup sur le héros tombé");
+
+            int avant = gestes.Count;
+            foreach (ActionDuHeros action in System.Enum.GetValues(typeof(ActionDuHeros)))
+                Assert.That(controle.Commander(action), Is.False, "le héros tombé lance encore : " + action);
+            Assert.That(gestes.Count, Is.EqualTo(avant), "un geste du héros tombé a été jugé");
+            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre).Or.EqualTo(EtatDuHeros.Recuperation).Or.EqualTo(EtatDuHeros.RecuperationDeLaParade));
         }
 
         [Test]
@@ -373,7 +415,8 @@ namespace Larsen.Tests
 
             var ailleurs = ennemi.transform.position + Vector3.back * 3;
             ennemi.Poser(ailleurs);
-            Assert.That(ennemi.Automate.Etat, Is.EqualTo(EtatDeLEnnemi.Approche), "posé, l'ennemi garde son état d'avant");
+            Assert.That(ennemi.Automate.Etat, Is.EqualTo(EtatDeLEnnemi.Attente), "posé, l'ennemi garde son état d'avant : il devait repartir en attente");
+            Assert.That(ennemi.Eveille, Is.False);
             Assert.That(ennemi.Automate.PointsDeVie, Is.EqualTo(reglagesDeLEnnemi.pointsDeVie), "posé, l'ennemi n'a pas sa vie pleine");
             Assert.That(ennemi.Touchable, Is.True);
             Assert.That(ennemi.CorpsDeLEnnemi.enabled, Is.True, "posé, l'ennemi n'a pas de corps");
@@ -393,6 +436,8 @@ namespace Larsen.Tests
             controle.horloge = null;
             ennemi.horloge = null;
             PoserLEnnemi(controle.transform.position + Vector3.right * 10);
+            // Posé plus loin que sa portée d'éveil, il attendrait : le test l'éveille pour le voir marcher.
+            ennemi.Automate.Eveiller();
             var mur = Poser(GameObject.CreatePrimitive(PrimitiveType.Cube));
             mur.name = "Bord d'essai";
             mur.transform.position = controle.transform.position + Vector3.right * 5;

@@ -9,6 +9,10 @@ namespace Larsen
     [CreateAssetMenu(menuName = "Larsen/Réglages de l'ennemi", fileName = "ReglagesDeLEnnemi")]
     public sealed class ReglagesDeLEnnemi : ScriptableObject
     {
+        [Header("Attente")]
+        [Tooltip("m, de centre à centre : tant que le héros reste plus loin, l'ennemi attend à sa place ; un coup reçu l'éveille aussi")]
+        public float porteeDEveil;
+
         [Header("Approche")]
         [Tooltip("m/s : l'ennemi marche droit sur le héros")]
         public float vitesseDApproche;

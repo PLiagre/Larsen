@@ -49,6 +49,8 @@ namespace Larsen
         public float decalageDeDepart;
         [Tooltip("ms : le calibrage ne mesure pas au-delà, en avance comme en retard")]
         public float decalageMax;
+        [Tooltip("ms : de combien un cran de réglage à la main change le retard du son")]
+        public float pasDuDecalage;
         [Tooltip("part des dégâts de base qu'un coup sur le temps ajoute : 0,5 pour +50 %")]
         public float bonusDeDegats;
         [Tooltip("tapes : combien le calibrage en demande")]
@@ -112,8 +114,22 @@ namespace Larsen
         public float margeDuPanneau;
         [Tooltip("unités de la toile : entre deux lignes du panneau")]
         public float ecartEntreLesLignes;
-        [Tooltip("unités de la toile : la largeur de la zone de chaque flèche ◄ ► de la tolérance")]
+        [Tooltip("unités de la toile : la largeur de la zone de chaque flèche ◄ ► d'une ligne de réglage")]
         public float largeurDesFleches;
+        [Tooltip("une flèche ◄ ► arrivée au bout de sa plage : éteinte, froide et sombre")]
+        public Color couleurDeLaFlecheEteinte;
+        [Tooltip("le fond de la ligne que le pointeur survole : froid, à peine plus clair que le panneau")]
+        public Color couleurDuSurvol;
+        [Tooltip("unités de la toile : la hauteur d'une rangée de texte d'une phrase")]
+        public float hauteurDUneRangeeDePhrase;
+        [Tooltip("rangées que la phrase de la tolérance se réserve : la hauteur du panneau ne dépend pas de son texte")]
+        public int rangeesDeLaPhraseDeLaTolerance;
+        [Tooltip("rangées que la phrase du retard du son se réserve, quoi qu'elle dise (le réglage, la mesure en cours, son refus, sa réussite)")]
+        public int rangeesDeLaPhraseDuRetard;
+        [Tooltip("unités de la toile : le diamètre au repos du témoin du temps, le disque qui bat avec le morceau sur la ligne du retard")]
+        public float tailleDuTemoin;
+        [Tooltip("le témoin du temps entre deux temps : froid et sombre ; sur le temps, il prend la couleur du choix")]
+        public Color couleurDuTemoinEteint;
         [Tooltip("pixels : la largeur de l'écran pour laquelle la toile est dessinée ; elle suit la hauteur de l'écran")]
         public float largeurDeReference;
         [Tooltip("pixels : la hauteur de l'écran pour laquelle la toile est dessinée ; une unité de la toile vaut un pixel à cette hauteur")]
