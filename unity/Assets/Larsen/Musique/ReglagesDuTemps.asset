@@ -48,3 +48,18 @@ MonoBehaviour:
   dureeDeLEclat: 0.18
   tailleDuTexteDeLEcran: 40
   couleurDuFondDeLEcran: {r: 0.02, g: 0.03, b: 0.06, a: 0.85}
+  seuilDuStick: 0.5
+  couleurDuPanneau: {r: 0.05, g: 0.07, b: 0.12, a: 1}
+  couleurDuTexte: {r: 0.93, g: 0.95, b: 1, a: 1}
+  couleurDuChoix: {r: 0.55, g: 0.85, b: 1, a: 1}
+  couleurDesPhrases: {r: 0.66, g: 0.73, b: 0.84, a: 1}
+  tailleDuTitre: 56
+  tailleDesPhrases: 26
+  tailleDesMillisecondes: 24
+  tailleDeLAide: 24
+  largeurDuPanneau: 1200
+  margeDuPanneau: 48
+  ecartEntreLesLignes: 18
+  largeurDesFleches: 64
+  largeurDeReference: 1920
+  hauteurDeReference: 1080

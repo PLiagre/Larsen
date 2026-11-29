@@ -14,6 +14,8 @@ namespace Larsen
     //   - Le coup du héros le blesse de ses dégâts, bonus du temps compris, et l'éclaire en blanc le temps de son éclair.
     //   - À zéro, il tombe : son corps disparaît, le coup du héros ne le touche plus, et le héros le traverse. Il revient
     //     à sa place de départ, la vie pleine.
+    //   - Tant que le combat de son héros est suspendu (la pause ouverte), il ne marche pas, ne décide rien, abandonne
+    //     l'attaque annoncée (sa zone disparaît) et ne résout aucun coup ; à la reprise, il reprend son approche.
     // Il passe après le héros à chaque image : une pression de cette image est jugée avant que le coup se résolve.
     // Comme toute cible, il s'inscrit au registre dans l'éditeur aussi ; il n'avance que le jeu lancé, ou quand un test
     // le fait avancer. Tous les chiffres viennent de `reglages` et des préférences du joueur.
@@ -93,11 +95,12 @@ namespace Larsen
             var cible = heros.transform.position;
             var h = HorlogeEnCours;
             long echantillons = Echantillons;
+            bool suspendu = heros.CombatSuspendu;
             bool approchait = Automate.Etat == EtatDeLEnnemi.Approche;
-            var pas = Automate.Avancer(dt, new Vector2(ici.x, ici.z), new Vector2(cible.x, cible.z), h, echantillons, RetardDeResolution);
+            var pas = Automate.Avancer(dt, new Vector2(ici.x, ici.z), new Vector2(cible.x, cible.z), h, echantillons, RetardDeResolution, suspendu);
             if (pas.Deplacement != Vector2.zero && CorpsDeLEnnemi.enabled) CorpsDeLEnnemi.Move(new Vector3(pas.Deplacement.x, 0, pas.Deplacement.y));
-            if (approchait) Orienter(cible);
-            if (pas.Frappe) Resoudre(pas.Attaque, h, echantillons);
+            if (approchait && !suspendu) Orienter(cible);
+            if (pas.Frappe && !suspendu) Resoudre(pas.Attaque, h, echantillons);
             if (pas.Revenu) Revenir();
             EteindreLEclair(dt);
         }

@@ -692,7 +692,7 @@ tapes que demandé ne mesurent rien. Le décalage est ensuite borné à
 c'est-à-dire quand l'écart médian de leurs écarts à leur médiane dépasse
 `dispersionMaxDuCalibrage`. C'est le cas de tapes au hasard, ou d'un retard
 proche d'un demi-temps, dont les écarts se replient d'un temps sur l'autre. Le
-décalage reste alors tel quel, et l'écran dit de recommencer.
+décalage reste alors tel quel, et la pause dit de recommencer.
 
 **Le signal.** Un anneau au sol suit le héros et bat sur chaque temps : sa
 taille grandit de `amplitudeDuBattement` sur le temps, puis revient au repos au
@@ -706,21 +706,53 @@ le son : l'anneau suffit. Sa matière (`Rendu/Anneau.mat`, URP Unlit) est d'un
 bleu glacier, jamais la couleur du danger. Un geste hors du temps ne fait ni
 éclat, ni son.
 
-**L'écran du temps.** Il s'ouvre et se ferme par Start à la manette et par Échap
-au clavier. Ouvert, il coupe les entrées du héros, sans arrêter ni la musique ni
-l'anneau. On y change de ligne par la croix ou les flèches.
+**La pause.** Start à la manette et Échap au clavier l'ouvrent et la referment.
+Ouverte, elle coupe les entrées du héros et suspend le combat (« Les ennemis »,
+état suspendu), sans arrêter la musique, l'horloge audio ni l'anneau, et sans
+toucher `Time.timeScale`. Sa toile passe au-dessus de toutes les autres (ordre
+32767).
 
-- Sur la ligne de la fenêtre, gauche et droite la changent d'un cran, dans ses
-  bornes.
-- Sur la ligne du calibrage, une première validation (bouton sud, espace) le
-  lance, et chaque suivante est une tape. À la dernière, le décalage mesuré
-  s'applique.
-- Un calibrage interrompu (écran fermé, ligne changée) ne change rien.
+- **Quatre lignes** : Reprendre (choisie à l'ouverture), Tolérance du geste,
+  Retard du son, Quitter le jeu. Monter et descendre font le tour.
+- **Les entrées, par matériel.**
+  - Choisir : flèches haut et bas, Z et S (lues à leur place sur le clavier),
+    croix, stick gauche.
+  - Changer la tolérance d'un cran : flèches gauche et droite, Q et D, croix,
+    stick, molette (un cran par cran reçu), clic sur ◄ ou ►. La molette et ◄ ►
+    choisissent aussi la ligne de la tolérance.
+  - Valider : Entrée (et celle du pavé), Espace, bouton sud, clic sur une ligne
+    (qui la choisit et la valide).
+  - Reprendre : Échap, Start, bouton est, ou valider « Reprendre ».
+- **Le stick compte une pression par poussée.** Quand sa direction dominante
+  dépasse `seuilDuStick` (0,5 de sa course), la suivante attend qu'il repasse
+  sous le seuil ou change de direction.
+- **La tolérance** est la demi-fenêtre : 90 ms au départ, de 40 à 150 ms, par
+  crans de 5 ms.
+- **Le retard du son.** La première validation lance le calibrage ; chaque
+  suivante est une tape, lue sur l'horloge audio à l'image de la pression, quel
+  que soit le matériel. À la 8e, le décalage mesuré s'applique (« Le
+  calibrage », plus haut). Un calibrage interrompu (ligne changée, pause fermée
+  ou rouverte) ne change rien.
+- **Quitter.** Une première validation fait répondre la ligne « Valider encore
+  pour quitter » ; une seconde ferme le jeu (`Application.Quit`). Changer de
+  ligne ou reprendre annule la confirmation. L'action de quitter se remplace
+  dans un test.
+- **La pression qui ferme la pause n'est pas un geste du héros** : ni dash
+  (Espace, bouton sud), ni attaque (clic), à son image comme tant que le bouton
+  reste tenu.
+- **Les mots.** Chaque ligne de réglage porte une phrase en mots de joueur ; les
+  millisecondes restent en petit derrière le nom. La ligne des touches, en bas,
+  se tire des liaisons réelles des entrées (une lettre se lit sur le clavier
+  branché : Z sur un AZERTY), jamais d'un texte écrit à la main.
+- **La mise en page.** Le texte est posé sur un panneau opaque
+  (`couleurDuPanneau`, alpha 1), centré, large de `largeurDuPanneau`, haut de son
+  texte ; le voile `couleurDuFondDeLEcran` (85 % d'opacité) couvre le reste de
+  l'écran. La toile suit la hauteur de l'écran (une unité vaut un pixel à 1080
+  de haut) : le panneau et son texte tiennent en entier de 1280 × 720 à
+  1920 × 1080.
 - Les choix s'enregistrent dans `temps.json`, sous le dossier de données du
   joueur (`Application.persistentDataPath`). Un fichier abîmé rend les valeurs
   de départ ; une valeur hors des bornes y est ramenée.
-- Le fond de l'écran est `couleurDuFondDeLEcran`, un bleu nuit presque noir à
-  85 % d'opacité.
 
 ### Les réglages du temps
 
@@ -764,7 +796,18 @@ revoir manette en main.
 | durée du battement | `dureeDuBattement` | 0,35 d'un temps |
 | taille de l'éclat | `tailleDeLEclat` | 0,6 du rayon |
 | durée de l'éclat | `dureeDeLEclat` | 0,18 s d'horloge audio |
-| taille du texte de l'écran | `tailleDuTexteDeLEcran` | 40 |
+| taille du nom d'une ligne de la pause | `tailleDuTexteDeLEcran` | 40 points de la toile |
+| seuil du stick dans la pause | `seuilDuStick` | 0,5 de sa course |
+| taille du titre de la pause | `tailleDuTitre` | 56 points |
+| taille des phrases | `tailleDesPhrases` | 26 points |
+| taille des millisecondes | `tailleDesMillisecondes` | 24 points |
+| taille de la ligne des touches | `tailleDeLAide` | 24 points |
+| largeur du panneau | `largeurDuPanneau` | 1200 unités de la toile |
+| marge du panneau | `margeDuPanneau` | 48 unités |
+| écart entre deux lignes | `ecartEntreLesLignes` | 18 unités |
+| largeur d'une flèche ◄ ► | `largeurDesFleches` | 64 unités |
+| largeur de référence de la toile | `largeurDeReference` | 1920 pixels |
+| hauteur de référence de la toile | `hauteurDeReference` | 1080 pixels : une unité vaut un pixel à cette hauteur |
 
 ### Ses preuves
 
@@ -790,10 +833,20 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     parade ou un dash sur le temps retient son temps, hors du temps -1 ;
   - `HerosTests` couvre les phases de la parade, et `VieDuHerosTests` les
     points de vie, le coup reçu et la chute ;
-  - `AnneauDuTempsTests` et `EcranDuTempsTests` couvrent le signal et l'écran.
+  - `AnneauDuTempsTests` couvre le signal ;
+  - `EntreesDuTempsTests` : les liaisons, Entrée qui valide comme Espace, une
+    poussée du stick = une pression, le seuil de la donnée, la molette, la
+    description qui suit une liaison changée ;
+  - `EcranDuTempsTests` : les quatre lignes, la tolérance dans ses bornes, la
+    molette et ◄ ►, le clic, le calibrage, quitter et sa confirmation, les
+    phrases, la ligne des touches, le panneau opaque qui couvre le texte aux
+    deux tailles ;
+  - `PauseAuxTroisMaterielsTests` : le parcours complet et la sortie au clavier
+    sans flèche, à la souris et à la manette, chaque pression traversant les
+    liaisons ; une liaison retirée fait échouer son matériel.
 - La capture `-larsenScenario geste-sur-le-temps` photographie l'anneau éclaté
-  sous le héros qui frappe pile sur un temps, puis l'écran du temps, calibrage
-  en cours.
+  sous le héros qui frappe pile sur un temps, puis la pause, calibrage en
+  cours.
 
 ## Les ennemis
 
@@ -812,7 +865,8 @@ sur un temps de la carte. Seule sa marche compte en secondes de jeu.
   de l'horloge, ou au temps même si l'échantillon en cours tombe dessus, et
   frappe `tempsDAnnonce` temps plus loin. Une carte à liste de temps qui finit
   avant la frappe ne lance aucune attaque. L'ennemi reste planté pendant
-  l'annonce.
+  l'annonce. La pause ouverte pendant l'annonce l'abandonne (état suspendu,
+  plus bas).
 - **La zone.** Un disque au sol, de rayon `rayonDeLaZone`, dont le centre est
   posé `avanceeDeLaZone` devant l'ennemi, vers le héros, au moment de la
   décision. Il ne bouge plus ensuite. La zone se voit à partir de l'instant du
@@ -838,6 +892,14 @@ sur un temps de la carte. Seule sa marche compte en secondes de jeu.
 - **Tombé.** Ses points de vie à zéro, il ne bouge ni ne frappe. Au dernier temps
   atteint plus `tempsAvantLeRetour`, il revient, la vie pleine. Un coup reçu ne
   coupe pas son annonce.
+- **Suspendu.** Tant que la pause est ouverte (`CombatSuspendu` du héros),
+  l'ennemi ne marche pas et ne décide aucune attaque. Une attaque annoncée est
+  abandonnée : sa zone disparaît et aucun coup ne se résout. La récupération,
+  l'étourdissement et la chute continuent de s'écouler sur l'horloge audio. À la
+  reprise, il reprend son approche, et sa prochaine attaque s'annonce de
+  nouveau en entier : elle commence au prochain temps et frappe `tempsDAnnonce`
+  temps plus loin. Aucun coup ne frappe donc moins de `tempsDAnnonce` temps (2)
+  après la reprise, ni plus d'un temps après cette borne.
 
 **Sans morceau qui joue**, l'ennemi approche mais ne frappe pas : rien de ce qui
 se compte en temps ne s'écoule.
@@ -900,6 +962,23 @@ héros dedans. Le scénario échoue si la zone n'est pas visible, si son remplis
 n'est pas à la moitié du rayon, ou si le héros n'est pas dedans. Les captures
 `heros` et `geste-sur-le-temps` mettent l'ennemi et sa zone de côté.
 
+`PauseDuCombatTests` :
+
+- 30 s de pause ouverte, l'ennemi à portée et sa zone sur le héros : aucun coup
+  ne se résout, le héros garde ses 5 points de vie, la scène ne recommence pas,
+  la zone est cachée. Le même montage, pause fermée, touche le
+  héros.
+- L'ennemi ne marche pas pendant la pause, et reprend après.
+- 50 reprises, à des instants répartis de la décision à la résolution : chaque
+  coup suivant frappe entre `tempsDAnnonce` et `tempsDAnnonce` + 1 temps après la
+  reprise. Un `tempsDAnnonce` changé dans la donnée déplace la borne, et un
+  relevé vide échoue.
+- La reprise par Espace, bouton sud ou clic ne fait ni dash ni attaque.
+
+La capture `-larsenScenario pause` montre la pause ouverte pendant que l'ennemi
+annonçait un coup sur le héros (le scénario échoue si la zone reste visible),
+puis le calibrage en cours, puis la confirmation de « Quitter le jeu ».
+
 `CouleurDuDangerTests` garde la règle « la couleur du danger ne sert qu'aux
 attaques ennemies ».
 
@@ -935,6 +1014,9 @@ demi-fenêtre du joueur (90 ms au départ), jamais avant l'instant de la frappe.
 Une parade ou un dash pressé jusque-là, et jugé sur le temps de la frappe,
 compte donc. À chaque image, le héros passe avant l'ennemi : une pression de
 l'image où le coup se résout est jugée avant lui.
+
+**La pause.** Pendant la pause, aucun coup ne se résout, donc le héros n'en
+reçoit aucun (« Les ennemis », état suspendu).
 
 **L'issue**, dans cet ordre, à l'instant de la résolution :
 

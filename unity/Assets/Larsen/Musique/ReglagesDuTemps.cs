@@ -83,11 +83,41 @@ namespace Larsen
         [Tooltip("s d'horloge audio : l'éclat d'un geste juste")]
         public float dureeDeLEclat;
 
-        [Header("L'écran du temps")]
-        [Tooltip("points : la taille du texte de l'écran de réglage")]
+        [Header("La pause")]
+        [Tooltip("points de la toile : la taille du nom de chaque ligne de la pause")]
         public int tailleDuTexteDeLEcran;
-        [Tooltip("la couleur du fond de l'écran de réglage : sombre et froide, jamais rouge (le rouge est celui du danger)")]
+        [Tooltip("le voile posé sur tout l'écran derrière le panneau : sombre et froid, jamais rouge (le rouge est celui du danger)")]
         public Color couleurDuFondDeLEcran;
+        [Tooltip("part de la course du stick : au-delà, une poussée compte une pression dans la pause ; la suivante attend qu'il repasse sous ce seuil")]
+        public float seuilDuStick;
+        [Tooltip("le panneau sous le texte de la pause : opaque (alpha 1), sombre et froid")]
+        public Color couleurDuPanneau;
+        [Tooltip("le texte de la pause")]
+        public Color couleurDuTexte;
+        [Tooltip("le nom de la ligne choisie : froid, jamais rouge")]
+        public Color couleurDuChoix;
+        [Tooltip("les phrases qui disent ce qu'une ligne change, et la ligne des touches")]
+        public Color couleurDesPhrases;
+        [Tooltip("points de la toile : le titre « Pause »")]
+        public int tailleDuTitre;
+        [Tooltip("points de la toile : la phrase sous une ligne de réglage")]
+        public int tailleDesPhrases;
+        [Tooltip("points de la toile : les millisecondes, en petit derrière le nom d'une ligne")]
+        public int tailleDesMillisecondes;
+        [Tooltip("points de la toile : la ligne des touches, en bas du panneau")]
+        public int tailleDeLAide;
+        [Tooltip("unités de la toile : la largeur du panneau ; sa hauteur suit son texte")]
+        public float largeurDuPanneau;
+        [Tooltip("unités de la toile : entre le bord du panneau et son texte")]
+        public float margeDuPanneau;
+        [Tooltip("unités de la toile : entre deux lignes du panneau")]
+        public float ecartEntreLesLignes;
+        [Tooltip("unités de la toile : la largeur de la zone de chaque flèche ◄ ► de la tolérance")]
+        public float largeurDesFleches;
+        [Tooltip("pixels : la largeur de l'écran pour laquelle la toile est dessinée ; elle suit la hauteur de l'écran")]
+        public float largeurDeReference;
+        [Tooltip("pixels : la hauteur de l'écran pour laquelle la toile est dessinée ; une unité de la toile vaut un pixel à cette hauteur")]
+        public float hauteurDeReference;
 
         // La recette que le cœur fabrique en morceau.
         public RecetteDuMorceau Recette() => new RecetteDuMorceau
