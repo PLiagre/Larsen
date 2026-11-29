@@ -203,6 +203,13 @@ def travailler(projet: Projet, gh: GitHub, depot: Depot, *, issue: int, journal:
         liste = [m for m in lots.marques(pr.get("comments") or []) if m.get("etat") != lots.ENVOYE]
         action = lots.action_suivante(pr, etat_des_controles(pr)[0], liste, corrections_max=projet.corrections_max,
                                       coupures_max=projet.coupures_max)
+        if action.nom == "planifier":
+            # La PR est restée sans plan : le passage qui l'a ouverte est tombé avant de l'écrire.
+            chemin = depot.preparer(chantier, branche)
+            if vendor is not None:
+                lier_vendor(chemin, vendor)
+            pilote._planifier(lot, chantier=chantier, marquer_attente=True)
+            return pilote.lignes
         if action.nom not in ("etape", "corriger_ci", "corriger_relecture", "conflit"):
             # Le lot n'attend plus le PC : la marque le dit, et le VPS reprend la main.
             pilote.marquer_attente(lot, numero_pr, f"le lot n'attend pas un passage du meneur ({action.nom})")

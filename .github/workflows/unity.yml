@@ -24,6 +24,7 @@ on:
   push:
     paths:
       - "unity/**"
+      - "coeur/**"
       - ".github/workflows/unity.yml"
   workflow_dispatch:
 
@@ -50,12 +51,15 @@ jobs:
           # `clean: true` passe `git clean -ffdx`, qui efface `Library/`
           # (ignoré par git) : chaque travail réimporterait tout le projet.
           clean: false
-          # Seul `unity/` sert ici.
-          sparse-checkout: unity
+          # Le projet, et ce qu'il lit hors de son dossier : le cœur, que son
+          # manifeste des paquets relie par un chemin (`file:../../coeur/…`).
+          sparse-checkout: |
+            unity
+            coeur
           lfs: false
 
       - name: Les fichiers LFS du projet Unity, et eux seuls
-        run: git lfs pull --include "unity/**"
+        run: git lfs pull --include "unity/**,coeur/**"
 
       - name: Le projet s'ouvre et compile
         shell: powershell
