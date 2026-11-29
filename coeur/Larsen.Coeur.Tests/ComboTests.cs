@@ -1,0 +1,312 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+
+namespace Larsen.Coeur.Tests
+{
+    /// <summary>
+    /// Le combo : il monte d'un par geste sur le temps, retombe de la chute sur un coup reçu, sans
+    /// descendre sous zéro, et s'érode temps par temps après un délai sans geste juste. Les seuils
+    /// ouvrent les couches dans l'ordre, et le plafond les borne. Les temps sont des indices de la
+    /// carte : le combo ne lit ni les images ni l'horloge du système.
+    /// </summary>
+    public class ComboTests
+    {
+        private static readonly int[] Seuils = { 0, 4, 10, 18 };
+        private const int Chute = 8;
+        private const int Delai = 4;
+        private const int Pas = 1;
+
+        private static ReglesDuCombo Regles(int plafond = 4, int chute = Chute, int delai = Delai, int pas = Pas) =>
+            new ReglesDuCombo(Seuils, chute, delai, pas, plafond);
+
+        // Un combo monté de `n` gestes justes, sur les temps 0 à n − 1.
+        private static Combo Monte(int n, ReglesDuCombo? regles = null)
+        {
+            var combo = new Combo(regles ?? Regles());
+            for (int k = 0; k < n; k++)
+            {
+                combo.GesteJuste(k);
+            }
+            return combo;
+        }
+
+        private static GesteJuge Geste(long temps, bool surLeTemps) => new GesteJuge(temps, surLeTemps ? 0 : 200, surLeTemps ? 0 : 200, surLeTemps);
+
+        // ------------------------------- la montée et la chute
+
+        [Test]
+        public void LeComboPartDeZero()
+        {
+            var combo = new Combo(Regles());
+
+            Assert.That(combo.Valeur, Is.EqualTo(0));
+            Assert.That(combo.CouchesOuvertes, Is.EqualTo(1), "le premier seuil est 0 : la première couche joue toujours");
+        }
+
+        [Test]
+        public void ChaqueGesteJusteFaitMonterLeComboDUn()
+        {
+            var combo = new Combo(Regles());
+            for (int k = 0; k < 25; k++)
+            {
+                combo.GesteJuste(k);
+                Assert.That(combo.Valeur, Is.EqualTo(k + 1), $"après le geste juste du temps {k}");
+            }
+        }
+
+        [Test]
+        public void UnGesteHorsDuTempsNeChangeRien()
+        {
+            var combo = Monte(6);
+            combo.Noter(Geste(6, surLeTemps: false));
+            Assert.That(combo.Valeur, Is.EqualTo(6), "un geste hors du temps ne retire rien ni n'ajoute rien");
+
+            // Il ne repousse pas non plus l'érosion : seul un geste juste le fait.
+            var temoin = Monte(6);
+            for (long t = 6; t <= 20; t++)
+            {
+                if (t == 9) combo.Noter(Geste(t, surLeTemps: false));
+                combo.Avancer(t);
+                temoin.Avancer(t);
+                Assert.That(combo.Valeur, Is.EqualTo(temoin.Valeur), $"au temps {t}");
+            }
+
+            combo.Noter(Geste(21, surLeTemps: true));
+            Assert.That(combo.Valeur, Is.EqualTo(temoin.Valeur + 1), "un geste noté sur le temps compte comme un geste juste");
+        }
+
+        [Test]
+        public void UnCoupRecuRetireLaChute()
+        {
+            var combo = Monte(11);
+            combo.CoupRecu();
+
+            Assert.That(combo.Valeur, Is.EqualTo(11 - Chute));
+        }
+
+        [Test]
+        public void UnCoupRecuNeFaitPasDescendreSousZero()
+        {
+            var combo = Monte(3);
+            combo.CoupRecu();
+            Assert.That(combo.Valeur, Is.EqualTo(0));
+            combo.CoupRecu();
+            Assert.That(combo.Valeur, Is.EqualTo(0));
+            combo.GesteJuste(10);
+            Assert.That(combo.Valeur, Is.EqualTo(1), "le combo remonte de zéro");
+        }
+
+        // ------------------------------- l'érosion
+
+        [Test]
+        public void LErosionNePartQuApresLeDelai()
+        {
+            var combo = Monte(9);
+            long dernier = 8;
+
+            for (long t = dernier; t <= dernier + Delai; t++)
+            {
+                combo.Avancer(t);
+                Assert.That(combo.Valeur, Is.EqualTo(9), $"au temps {t}, {t - dernier} temps après le dernier geste juste : encore dans le délai");
+            }
+            combo.Avancer(dernier + Delai + 1);
+            Assert.That(combo.Valeur, Is.EqualTo(9 - Pas), "le premier temps après le délai érode");
+            combo.Avancer(dernier + Delai + 3);
+            Assert.That(combo.Valeur, Is.EqualTo(9 - 3 * Pas), "chaque temps de plus érode");
+        }
+
+        [Test]
+        public void LErosionNeDescendPasSousZero()
+        {
+            var combo = Monte(5);
+            combo.Avancer(10_000);
+
+            Assert.That(combo.Valeur, Is.EqualTo(0));
+            combo.Avancer(20_000);
+            Assert.That(combo.Valeur, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void UnGesteJusteRepousseLErosion()
+        {
+            var combo = Monte(9);
+            combo.Avancer(8 + Delai);
+            combo.GesteJuste(8 + Delai);
+            combo.Avancer(8 + 2 * Delai);
+
+            Assert.That(combo.Valeur, Is.EqualTo(10), "le délai repart du dernier geste juste");
+        }
+
+        [Test]
+        public void LePasDeLErosionVientDesRegles()
+        {
+            var combo = Monte(18, Regles(pas: 3));
+            combo.Avancer(17 + Delai + 2);
+
+            Assert.That(combo.Valeur, Is.EqualTo(18 - 2 * 3));
+        }
+
+        // Le même morceau lu à trois cadences : à chaque temps, temps par temps avec des répétitions (des
+        // images plus courtes qu'un temps), et par sauts (des images plus longues). Le combo est le même
+        // partout où les trois lectures se rejoignent.
+        [Test]
+        public void LErosionNeDependPasDeLaCadenceDesLectures()
+        {
+            var gestes = new HashSet<long> { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 30, 31, 32, 60 };
+            var coups = new HashSet<long> { 12, 45 };
+            var lectures = new List<long[]>
+            {
+                Enumerable.Range(0, 120).Select(t => (long)t).ToArray(),
+                Enumerable.Range(0, 120).SelectMany(t => new long[] { t, t, t }).ToArray(),
+                Enumerable.Range(0, 120).Where(t => t % 7 == 0 || gestes.Contains(t) || coups.Contains(t)).Select(t => (long)t).ToArray(),
+            };
+            var releves = new List<Dictionary<long, int>>();
+            foreach (long[] lecture in lectures)
+            {
+                var combo = new Combo(Regles());
+                var releve = new Dictionary<long, int>();
+                long precedent = -1;
+                foreach (long t in lecture)
+                {
+                    combo.Avancer(t);
+                    if (t != precedent && gestes.Contains(t)) combo.GesteJuste(t);
+                    if (t != precedent && coups.Contains(t)) combo.CoupRecu();
+                    precedent = t;
+                    releve[t] = combo.Valeur;
+                }
+                releves.Add(releve);
+            }
+
+            Assert.That(releves.Select(r => r.Count), Is.All.GreaterThan(0), "une lecture sans relevé ne prouve rien");
+            foreach (long t in releves[2].Keys)
+            {
+                Assert.That(releves[1][t], Is.EqualTo(releves[0][t]), $"temps {t} : des lectures répétées changent le combo");
+                Assert.That(releves[2][t], Is.EqualTo(releves[0][t]), $"temps {t} : des lectures espacées changent le combo");
+            }
+            Assert.That(releves[0][119], Is.EqualTo(0), "l'érosion a tout repris à la fin");
+            Assert.That(releves[0].Values.Max(), Is.GreaterThanOrEqualTo(12), "le relevé ne monte jamais : il ne prouve rien");
+        }
+
+        [Test]
+        public void UneLectureQuiReculeNeRendPasCeQueLErosionAPris()
+        {
+            var combo = Monte(9);
+            combo.Avancer(8 + Delai + 3);
+            int erode = combo.Valeur;
+            combo.Avancer(8 + Delai);
+
+            Assert.That(combo.Valeur, Is.EqualTo(erode));
+            combo.Avancer(8 + Delai + 3);
+            Assert.That(combo.Valeur, Is.EqualTo(erode), "les temps déjà érodés ne le sont pas deux fois");
+        }
+
+        // ------------------------------- les couches
+
+        [TestCase(0, 1)]
+        [TestCase(3, 1)]
+        [TestCase(4, 2)]
+        [TestCase(9, 2)]
+        [TestCase(10, 3)]
+        [TestCase(17, 3)]
+        [TestCase(18, 4)]
+        [TestCase(1000, 4)]
+        public void LesSeuilsOuvrentLesCouchesDansLOrdre(int valeur, int couches)
+        {
+            Assert.That(Monte(valeur).CouchesOuvertes, Is.EqualTo(couches));
+        }
+
+        [Test]
+        public void LesCouchesSuiventLeComboQuiMonteEtRetombe()
+        {
+            var combo = new Combo(Regles());
+            int avant = combo.CouchesOuvertes;
+            var ouvertures = new List<int>();
+            for (int k = 0; k < 30; k++)
+            {
+                combo.GesteJuste(k);
+                if (combo.CouchesOuvertes != avant) ouvertures.Add(combo.CouchesOuvertes);
+                Assert.That(combo.CouchesOuvertes - avant, Is.InRange(0, 1), "une couche s'ouvre à la fois, dans l'ordre");
+                avant = combo.CouchesOuvertes;
+            }
+            Assert.That(ouvertures, Is.EqualTo(new[] { 2, 3, 4 }));
+
+            // 30, puis 22, 14, 6 et 0 : les couches se referment dans l'ordre inverse.
+            var fermetures = new List<int>();
+            for (int i = 0; i < 4; i++)
+            {
+                combo.CoupRecu();
+                fermetures.Add(combo.CouchesOuvertes);
+            }
+            Assert.That(fermetures, Is.EqualTo(new[] { 4, 3, 2, 1 }));
+        }
+
+        [Test]
+        public void LePlafondBorneLesCouches()
+        {
+            var combo = Monte(1000, Regles(plafond: 2));
+
+            Assert.That(combo.Valeur, Is.EqualTo(1000), "le plafond borne les couches, pas le combo");
+            Assert.That(combo.CouchesOuvertes, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void UnPlafondDUneCoucheNOuvreQueLaPremiere()
+        {
+            Assert.That(Monte(50, Regles(plafond: 1)).CouchesOuvertes, Is.EqualTo(1));
+        }
+
+        // ------------------------------- les règles refusées
+
+        [Test]
+        public void DesReglesJustesSontAcceptees()
+        {
+            var regles = Regles();
+
+            Assert.That(regles.Seuils, Is.EqualTo(Seuils));
+            Assert.That(regles.Chute, Is.EqualTo(Chute));
+            Assert.That(regles.TempsAvantLErosion, Is.EqualTo(Delai));
+            Assert.That(regles.ErosionParTemps, Is.EqualTo(Pas));
+            Assert.That(regles.Plafond, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void LesSeuilsSontCopies()
+        {
+            var seuils = new[] { 0, 4, 10, 18 };
+            var regles = new ReglesDuCombo(seuils, Chute, Delai, Pas, 4);
+            seuils[1] = 50;
+
+            Assert.That(regles.Seuils[1], Is.EqualTo(4), "changer le tableau donné après coup change les règles");
+        }
+
+        private static IEnumerable<TestCaseData> ReglesFausses()
+        {
+            yield return new TestCaseData(null, Chute, Delai, Pas, 1).SetName("DesSeuilsAbsentsSontRefuses");
+            yield return new TestCaseData(new int[0], Chute, Delai, Pas, 1).SetName("DesSeuilsVidesSontRefuses");
+            yield return new TestCaseData(new[] { 1, 4, 10 }, Chute, Delai, Pas, 3).SetName("UnPremierSeuilQuiNEstPasZeroEstRefuse");
+            yield return new TestCaseData(new[] { 0, 4, 4, 18 }, Chute, Delai, Pas, 4).SetName("DeuxSeuilsEgauxSontRefuses");
+            yield return new TestCaseData(new[] { 0, 10, 4, 18 }, Chute, Delai, Pas, 4).SetName("DesSeuilsQuiDescendentSontRefuses");
+            yield return new TestCaseData(Seuils, 0, Delai, Pas, 4).SetName("UneChuteNulleEstRefusee");
+            yield return new TestCaseData(Seuils, -3, Delai, Pas, 4).SetName("UneChuteNegativeEstRefusee");
+            yield return new TestCaseData(Seuils, Chute, 0, Pas, 4).SetName("UnDelaiNulEstRefuse");
+            yield return new TestCaseData(Seuils, Chute, Delai, 0, 4).SetName("UnPasNulEstRefuse");
+            yield return new TestCaseData(Seuils, Chute, Delai, -1, 4).SetName("UnPasNegatifEstRefuse");
+            yield return new TestCaseData(Seuils, Chute, Delai, Pas, 0).SetName("UnPlafondNulEstRefuse");
+            yield return new TestCaseData(Seuils, Chute, Delai, Pas, 5).SetName("UnPlafondAuDelaDesSeuilsEstRefuse");
+        }
+
+        [TestCaseSource(nameof(ReglesFausses))]
+        public void DesReglesHorsDeLeurDomaineSontRefusees(int[]? seuils, int chute, int delai, int pas, int plafond)
+        {
+            Assert.Throws(Is.InstanceOf<ArgumentException>(), () => new ReglesDuCombo(seuils!, chute, delai, pas, plafond));
+        }
+
+        [Test]
+        public void UnComboSansReglesEstRefuse()
+        {
+            Assert.Throws<ArgumentNullException>(() => new Combo(null!));
+        }
+    }
+}
