@@ -19,7 +19,8 @@ namespace Larsen
     // ordre : une parade pressée sur ce temps le renvoie ; un dash pressé sur ce temps le traverse ; la parade en cours
     // le bloque ; un corps hors de la zone l'évite ; sinon le héros est touché. Les temps de la parade et du dash sont
     // ceux de leur dernière pression jugée sur le temps, -1 sinon : un geste hors du temps garde son effet entier (la
-    // parade bloque, le dash emporte le corps), il ne gagne simplement ni le renvoi ni la traversée.
+    // parade bloque, le dash emporte le corps), il ne gagne simplement ni le renvoi ni la traversée. La règle est la même
+    // pour chaque type d'ennemi : aucun coup ne retire son effet à un geste hors du temps.
     public static class Defense
     {
         public static IssueDuCoup Juger(long tempsDeLaFrappe, long tempsDeLaParade, long tempsDuDash, bool bloque, bool dansLaZone)

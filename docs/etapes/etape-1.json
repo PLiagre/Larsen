@@ -8,16 +8,17 @@
       "piste": "combat",
       "machine": "pc",
       "meneur": "chef",
-      "joueur": "J'affronte trois ennemis qui ne se jouent pas pareil : celui de contact, que je connais ; un tireur, qui me force à bouger ; un lourd, lent, que je ne pare qu'au bon moment. Je reconnais chacun à sa forme, même au milieu des autres.",
-      "samedi": "Trois silhouettes qu'on ne confond pas, même en ombre. Chacun annonce son attaque au sol, dans la couleur du danger, et frappe sur le temps : le contact sur chaque temps, le lourd un temps sur deux, le tireur sur le contretemps.",
-      "regle": "Chaque type d'ennemi a son motif rythmique, écrit en temps du morceau, et son annonce d'un nombre entier de temps. Le tir se pare et se renvoie comme un coup. Les chiffres de chaque ennemi (vie, dégâts, annonce, motif) vivent dans une donnée de réglage. Section « Les ennemis » de docs/REGLES.md.",
+      "joueur": "J'affronte trois ennemis qui ne se jouent pas pareil : celui de contact, que je connais ; un tireur, qui reste loin et me force à bouger ; un lourd, lent, large et solide, que je ne pare qu'au bon moment. Je reconnais chacun à sa forme, même au milieu des autres.",
+      "samedi": "Trois silhouettes qu'on ne confond pas, même en ombre. Chacun annonce son attaque au sol, dans la couleur du danger, et frappe sur un temps : le contact sur chaque temps, près de lui ; le lourd un temps sur deux, dans un grand disque annoncé quatre temps ; le tireur sur l'autre temps, le long d'un couloir, son tir parti sur le contretemps. Chacun a sa note.",
+      "regle": "Chaque type d'ennemi a son motif rythmique, écrit en temps du morceau (une période, et les temps de la période où il peut frapper), et son annonce d'un nombre entier de temps. Tout coup frappe sur un temps entier : le jugement d'un geste ne connaît qu'eux, et un coup tombé sur le contretemps ne pourrait pas être renvoyé « sur le temps ». C'est le départ du tir qui tombe sur le contretemps, et sa frappe sur le temps qui suit. Le tir se pare, se renvoie, se traverse et s'évite comme un coup. Aucun type ne retire son effet à un geste hors du temps : la parade bloque le lourd comme le contact. Les chiffres de chaque type (vie, dégâts, annonce, motif, zone, silhouette, note) vivent dans son asset de réglage, et un catalogue fabrique un ennemi par son nom. Section « Les ennemis » de docs/REGLES.md.",
       "preuves": [
-        "tests EditMode `Larsen.Tests` — rouge d'abord : sur 200 attaques de chaque type, chacune part sur un temps de son motif ; un motif vide échoue",
-        "un test compare les silhouettes : aucune des trois ne recouvre une autre au-delà du seuil fixé",
+        "tests EditMode `Larsen.Tests` (`TroisEnnemisTests`) — rouge d'abord : sur 200 attaques de chaque type, chacune frappe sur un temps de son motif, et le tir part sur le contretemps ; un motif vide échoue ; un relevé jugé sur le motif d'un autre type est vu",
+        "tests EditMode `Larsen.Tests` (`TirDuTireurTests`) — le couloir et le trait du tir ; le tir se renvoie, se bloque et s'évite comme un coup ; la parade hors du temps bloque aussi le lourd",
+        "un test compare les silhouettes (`SilhouettesTests`) : de face, de côté et d'en haut, aucune des trois ne recouvre une autre au-delà de 60 %",
         "un scénario de capture « ennemis » : les trois côte à côte, puis chacun pendant son annonce",
         "à essayer manette en main : je sais lequel m'attaque sans le regarder en face, au son et à la zone"
       ],
-      "hors_du_lot": "Pas de vagues ni de salle : le lot « Les vagues s'enchaînent » les assemble. Touche les ennemis et leurs données sous `unity/Assets/Larsen/`, pas le héros.",
+      "hors_du_lot": "Pas de vagues ni de salle : le lot « Les vagues s'enchaînent » les assemble, et l'arène garde son seul ennemi de contact. Touche les ennemis et leurs données sous `unity/Assets/Larsen/`, pas le héros.",
       "apres": []
     },
     {

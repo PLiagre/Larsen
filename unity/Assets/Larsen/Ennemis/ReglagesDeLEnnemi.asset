@@ -12,12 +12,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dc32514910b4445584df523624a9f9d9, type: 3}
   m_Name: ReglagesDeLEnnemi
   m_EditorClassIdentifier:
+  type: contact
   porteeDEveil: 4
   vitesseDApproche: 3.5
   porteeDeDeclenchement: 2.5
   tempsDAnnonce: 2
+  periodeDuMotif: 1
+  tempsDuMotif:
+  - 0
+  avanceDuDepart: 0
+  formeDeLaZone: 0
   rayonDeLaZone: 1.6
   avanceeDeLaZone: 1.2
+  longueurDeLaZone: 0
+  largeurDeLaZone: 0
   degatsDuCoup: 1
   tempsDeRecuperation: 2
   pointsDeVie: 60
@@ -28,3 +36,19 @@ MonoBehaviour:
   hauteurDeLaZone: 0.03
   epaisseurDuContour: 0.06
   segmentsDeLaZone: 48
+  rayonDuTrait: 0
+  rayonDuCorps: 0.5
+  hauteurDuCorps: 2
+  silhouette:
+  - forme: 1
+    position: {x: 0, y: 0, z: 0}
+    taille: {x: 1, y: 1, z: 1}
+    rotation: {x: 0, y: 0, z: 0}
+  - forme: 3
+    position: {x: 0, y: 0.35, z: 0.45}
+    taille: {x: 0.7, y: 0.3, z: 0.35}
+    rotation: {x: 0, y: 0, z: 0}
+  frequenceDuSon: 220
+  rapportDuPartielDuSon: 2
+  dureeDuSon: 0.12
+  volumeDuSon: 0.25

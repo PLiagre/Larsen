@@ -4,13 +4,14 @@ using UnityEngine;
 
 namespace Larsen
 {
-    // L'ennemi de contact en scène : il donne à son automate (`Ennemi`) le temps de jeu, sa position, celle du héros et
+    // Un ennemi en scène, de n'importe quel type : il donne à son automate (`Ennemi`) le temps de jeu, sa position, celle du héros et
     // l'horloge du morceau, déplace son corps (un CharacterController, qui ne traverse pas les bords) et applique
     // l'issue de chaque coup qui se résout (`Defense`).
     //   - Le coup se résout à la fin de la fenêtre du joueur sur le temps de la frappe : le temps de la frappe, plus le
     //     décalage calibré et la demi-fenêtre du joueur (jamais avant le temps).
     //   - Touché, le héros perd les dégâts du coup ; renvoyé, l'ennemi perd les dégâts du renvoi et reste étourdi ;
     //     bloqué, évité ou traversé, personne ne perd rien.
+    //   - Il fait entendre sa note quand son annonce commence, et quand son tir part : chaque type a la sienne.
     //   - Le coup du héros le blesse de ses dégâts, bonus du temps compris, et l'éclaire en blanc le temps de son éclair.
     //   - À zéro, il tombe : son corps disparaît, le coup du héros ne le touche plus, et le héros le traverse. Il revient
     //     à sa place de départ, la vie pleine.
@@ -39,6 +40,10 @@ namespace Larsen
 
         Ennemi automate;
         CharacterController corps;
+        AudioSource voix;
+        AudioClip note;
+        bool zoneVue;
+        bool tirVu;
         MaterialPropertyBlock eclaire;
         float eclairRestant;
         Vector3 depart;
@@ -48,6 +53,10 @@ namespace Larsen
         public CharacterController CorpsDeLEnnemi => corps != null ? corps : (corps = GetComponent<CharacterController>());
         public bool Eclaire => eclairRestant > 0;
         public int CoupsResolus { get; private set; }
+        // Les notes que l'ennemi a fait entendre : une par annonce commencée, une de plus par tir parti.
+        public int SonsJoues { get; private set; }
+        // La zone qui dessine ses attaques, quand la fabrique la lui a donnée : elle part avec lui.
+        public ZoneDuDanger Zone { get; set; }
         public IssueDuCoup DerniereIssue { get; private set; }
         public override bool Touchable => Automate.Etat != EtatDeLEnnemi.Tombe;
         // Faux tant qu'il attend à sa place que le héros approche.
@@ -78,6 +87,8 @@ namespace Larsen
         public void Poser(Vector3 position)
         {
             automate = null;
+            zoneVue = false;
+            tirVu = false;
             eclairRestant = 0;
             Peindre();
             CorpsDeLEnnemi.enabled = false;
@@ -106,9 +117,56 @@ namespace Larsen
             var pas = Automate.Avancer(dt, new Vector2(ici.x, ici.z), new Vector2(cible.x, cible.z), h, echantillons, RetardDeResolution, suspendu);
             if (pas.Deplacement != Vector2.zero && CorpsDeLEnnemi.enabled) CorpsDeLEnnemi.Move(new Vector3(pas.Deplacement.x, 0, pas.Deplacement.y));
             if ((approchait || (attendait && Automate.Eveille)) && !suspendu) Orienter(cible);
+            Annoncer();
             if (pas.Frappe && !suspendu) Resoudre(pas.Attaque, h, echantillons);
             if (pas.Revenu) Revenir();
             EteindreLEclair(dt);
+        }
+
+        // La note de l'ennemi sonne à l'image où sa zone apparaît, puis à celle où son tir part.
+        void Annoncer()
+        {
+            bool zone = Automate.ZoneVisible;
+            bool tir = Automate.TirParti;
+            if (zone && !zoneVue) Sonner();
+            if (tir && !tirVu) Sonner();
+            zoneVue = zone;
+            tirVu = tir;
+        }
+
+        // Fait entendre la note de ce type, fabriquée une fois à la fréquence de la sortie audio. Sans morceau qui joue,
+        // ou hors du jeu lancé, elle se compte sans s'entendre.
+        void Sonner()
+        {
+            SonsJoues++;
+            if (!Application.isPlaying || horloge == null || horloge.Horloge == null || !(reglages.dureeDuSon > 0)) return;
+            if (note == null)
+            {
+                int frequence = horloge.Horloge.Frequence;
+                var donnees = SonDeReussite.Fabriquer(reglages.RecetteDuSon(), frequence);
+                note = AudioClip.Create("Note de l'ennemi " + reglages.type, donnees.Length, 1, frequence, false);
+                note.SetData(donnees, 0);
+            }
+            if (voix == null)
+            {
+                voix = GetComponent<AudioSource>();
+                if (voix == null) voix = gameObject.AddComponent<AudioSource>();
+                voix.playOnAwake = false;
+            }
+            voix.PlayOneShot(note);
+        }
+
+        void OnDestroy()
+        {
+            if (note != null)
+            {
+                if (Application.isPlaying) Destroy(note);
+                else DestroyImmediate(note);
+            }
+            note = null;
+            if (Zone == null) return;
+            if (Application.isPlaying) Destroy(Zone.gameObject);
+            else DestroyImmediate(Zone.gameObject);
         }
 
         void Resoudre(AttaqueDeLEnnemi attaque, Horloge h, long echantillons)

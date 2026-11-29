@@ -459,17 +459,5 @@ namespace Larsen.Tests
             Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Approche));
             Assert.That(ennemi.PointsDeVie, Is.EqualTo(r.pointsDeVie));
         }
-
-        [Test]
-        public void LAssetDeLEnnemiEstEntierementRegle()
-        {
-            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(CHEMIN_DU_REGLAGE);
-            Assert.That(asset, Is.Not.Null);
-            var champs = typeof(ReglagesDeLEnnemi).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
-                .Where(f => f.FieldType == typeof(float) || f.FieldType == typeof(int)).ToList();
-            Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
-            var nonRegles = champs.Where(f => !(Convert.ToSingle(f.GetValue(asset)) > 0)).Select(f => f.Name).ToList();
-            Assert.That(nonRegles, Is.Empty, "champs à 0 ou négatifs, donc non réglés : " + string.Join(", ", nonRegles));
-        }
     }
 }
