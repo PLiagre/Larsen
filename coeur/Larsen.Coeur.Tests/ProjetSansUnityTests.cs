@@ -15,8 +15,6 @@ namespace Larsen.Coeur.Tests
     /// </summary>
     public class ProjetSansUnityTests
     {
-        private const string NomDeLaSolution = "Larsen.Coeur.sln";
-
         private static readonly Regex UsingUnity = new Regex(
             @"^\s*(global\s+)?using\s+(static\s+)?(\w+\s*=\s*)?Unity(Engine|Editor)\b",
             RegexOptions.Compiled);
@@ -30,23 +28,6 @@ namespace Larsen.Coeur.Tests
         private static readonly Regex NomUnity = new Regex(
             @"(^|[/\\.])(UnityEngine|UnityEditor)($|[/\\.])|(^|[/\\])Unity\.",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
-
-        /// <summary>Remonte depuis le dossier des tests jusqu'au dossier qui contient la solution.</summary>
-        internal static string RacineDuCoeur()
-        {
-            string depart = TestContext.CurrentContext.TestDirectory;
-            DirectoryInfo? dossier = new DirectoryInfo(depart);
-            while (dossier != null)
-            {
-                if (File.Exists(Path.Combine(dossier.FullName, NomDeLaSolution)))
-                {
-                    return dossier.FullName;
-                }
-                dossier = dossier.Parent;
-            }
-            Assert.Fail($"Le dossier du cœur est introuvable : aucun {NomDeLaSolution} en remontant depuis {depart}.");
-            throw new InvalidOperationException("inatteignable");
-        }
 
         /// <summary>Rend les références d'un .csproj qui nomment une assembly d'Unity.</summary>
         internal static List<string> ReferencesUnity(string texteDuCsproj)
@@ -145,7 +126,7 @@ namespace Larsen.Coeur.Tests
         [Test]
         public void LeProjetDuCoeurNeReferenceAucuneAssemblyDUnity()
         {
-            string csproj = Path.Combine(RacineDuCoeur(), "Larsen.Coeur", "Larsen.Coeur.csproj");
+            string csproj = Path.Combine(DossierDuCoeur.Racine(), "Larsen.Coeur", "Larsen.Coeur.csproj");
             Assert.That(File.Exists(csproj), $"Projet introuvable : {csproj}");
 
             List<string> references = ReferencesUnity(File.ReadAllText(csproj));
@@ -156,7 +137,7 @@ namespace Larsen.Coeur.Tests
         [Test]
         public void LesSourcesDuCoeurNeLisentNiUnityNiLHorlogeDuSysteme()
         {
-            string projet = Path.Combine(RacineDuCoeur(), "Larsen.Coeur");
+            string projet = Path.Combine(DossierDuCoeur.Racine(), "Larsen.Coeur");
             string[] sources = Directory.EnumerateFiles(projet, "*.cs", SearchOption.AllDirectories)
                 .Where(f => !EstSousBinOuObj(projet, f))
                 .OrderBy(f => f, StringComparer.Ordinal)
