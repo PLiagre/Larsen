@@ -1,12 +1,13 @@
 using System;
 using System.Collections;
+using Larsen.Coeur;
 using UnityEngine;
 
 namespace Larsen.Captures
 {
     // Le combo et les couches (groupe « combo-et-couches » : `-larsenScenario combo-et-couches`) : le héros a fait douze
     // gestes, chacun pile sur un temps, et le compteur du combo dit 12 au-dessus de son épaule. Le plan des couches
-    // annonce la troisième couche pour le début de la mesure suivante.
+    // annonce la couche que ces gestes ouvrent pour le début de la mesure suivante.
     static class ScenarioComboEtCouches
     {
         // La caméra garde sa rotation de la scène et recule le long de son axe de visée, vers le héros : à cette distance,
@@ -17,11 +18,10 @@ namespace Larsen.Captures
         const float PAS_DU_HEROS_S = 1f / 60f;
         // Assez de pas pour qu'une attaque finisse : elle dure moins d'un temps.
         const int PAS_MAX_ENTRE_DEUX_GESTES = 120;
-        // Les gestes tombent sur les temps 8 à 19 : douze gestes justes ouvrent la troisième couche (seuil 10), qui
-        // s'entendra au début de la mesure suivante, au temps 20.
+        // Les gestes tombent sur les temps 8 à 19. Les couches qu'ils doivent ouvrir se tirent des réglages des couches
+        // (avec ceux livrés, la troisième, au seuil 10) ; la dernière ouverte s'entendra au début de la mesure suivante.
         const int PREMIER_TEMPS = 8;
         const int GESTES = 12;
-        const int COUCHES_ANNONCEES = 3;
         const int FREQUENCE = 48000;
 
         // Une horloge audio arrêtée là où le scénario la pose : chaque geste tombe pile sur son temps, quelle que soit la
@@ -92,21 +92,27 @@ namespace Larsen.Captures
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
 
+            // Le combo et les couches que douze gestes justes, chacun sur son temps, donnent avec ces réglages.
+            var attendu = new Combo(combo.reglages.Regles());
+            for (int i = 0; i < GESTES; i++) attendu.GesteJuste(PREMIER_TEMPS + i, PREMIER_TEMPS + i);
+            int annoncees = attendu.CouchesOuvertes;
+
             compteur.Actualiser();
-            if (compteur.Texte != GESTES.ToString())
-                throw new InvalidOperationException("le compteur dit « " + compteur.Texte + " » au lieu de " + GESTES + " (le combo vaut " + combo.Valeur + ")");
+            if (compteur.Texte != attendu.Valeur.ToString())
+                throw new InvalidOperationException("le compteur dit « " + compteur.Texte + " » au lieu de " + attendu.Valeur + " (le combo vaut " + combo.Valeur + ")");
             var ou = compteur.PositionALEcran;
             if (!compteur.Visible || ou.x < 0 || ou.y < 0 || ou.x > camera.pixelWidth || ou.y > camera.pixelHeight)
                 throw new InvalidOperationException("le compteur sort du cadre : il est posé en " + ou + " sur " + camera.pixelWidth + " × " + camera.pixelHeight);
 
+
             long joues = horloge.EchantillonsJoues;
             var changements = plan.Changements;
             var dernier = changements.Count > 0 ? changements[changements.Count - 1] : default;
-            if (plan.CouchesVoulues != COUCHES_ANNONCEES || dernier.Couches != COUCHES_ANNONCEES || dernier.Echantillon <= joues)
-                throw new InvalidOperationException("le plan n'annonce pas " + COUCHES_ANNONCEES + " couches à la mesure suivante : il attend "
+            if (plan.CouchesVoulues != annoncees || dernier.Couches != annoncees || dernier.Echantillon <= joues)
+                throw new InvalidOperationException("le plan n'annonce pas " + annoncees + " couches à la mesure suivante : il attend "
                     + plan.CouchesVoulues + " couches, et son dernier changement est " + dernier + ", l'horloge étant à l'échantillon " + joues);
-            if (plan.CouchesEntendues(joues) >= COUCHES_ANNONCEES)
-                throw new InvalidOperationException("la troisième couche s'entend déjà, au milieu de la mesure");
+            if (plan.CouchesEntendues(joues) >= annoncees)
+                throw new InvalidOperationException("la couche " + annoncees + " s'entend déjà, au milieu de la mesure");
         }
 
         static T Retrouver<T>() where T : UnityEngine.Object

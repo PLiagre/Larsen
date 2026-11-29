@@ -209,7 +209,7 @@ namespace Larsen.Tests
             compteur.vue = vue;
             try
             {
-                combo.Combo.GesteJuste(0);
+                combo.Combo.GesteJuste(0, 0);
                 compteur.Fabriquer();
                 compteur.Actualiser();
                 Assert.That(compteur.Visible, Is.True, "le compteur ne se montre pas : sa couleur ne se lirait pas à l'écran");

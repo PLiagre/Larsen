@@ -217,6 +217,26 @@ namespace Larsen.Tests
             Assert.That(horloge.EchantillonsJoues % longueur, Is.EqualTo(sorties[0].Position).Within(1), "l'horloge ne suit pas la musique entendue");
         }
 
+        // Une pression juste, 20 ms après le premier temps érodé : qu'une image du combo ait lu ce temps avant elle ou non,
+        // le combo est le même. Le héros passe avant le combo (`Dasher`), l'ordre où le geste compte sans lecture.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void UnGesteJusteApresLeDelaiNeDependPasDesImagesQuiLePrecedent(bool imageAvantLaPression)
+        {
+            Poser();
+            long dernier = GestesJustes(9);
+            long premierErode = dernier + couches.tempsAvantLErosion + 1;
+
+            PoserLHorloge(premierErode);
+            if (imageAvantLaPression) combo.Actualiser();
+            PoserLHorloge(premierErode, 20);
+            Dasher();
+
+            Assert.That(gestes[gestes.Count - 1].SurLeTemps, Is.True, "la pression n'est pas jugée sur le temps : le test ne prouve rien");
+            Assert.That(combo.Valeur, Is.EqualTo(Math.Min(couches.comboMaximal, 9 - couches.erosionParTemps + 1)),
+                "le combo dépend de ce qu'une image a lu avant le geste");
+        }
+
         [Test]
         public void SansMorceauRienNeMonte()
         {

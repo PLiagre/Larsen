@@ -131,9 +131,16 @@ namespace Larsen.Coeur
             }
         }
 
-        /// <summary>Un geste sur le temps, rapporté au temps <paramref name="temps"/> de la carte : le combo monte d'un, jusqu'à son maximum, et le délai de l'érosion repart de ce temps, même au maximum.</summary>
-        public void GesteJuste(long temps)
+        /// <summary>
+        /// Un geste sur le temps, rapporté au temps <paramref name="temps"/> de la carte et jugé quand le morceau a
+        /// atteint le temps <paramref name="tempsAtteint"/>. Le combo monte d'un, jusqu'à son maximum, et le délai de
+        /// l'érosion repart de ce temps, même au maximum.
+        /// </summary>
+        public void GesteJuste(long temps, long tempsAtteint)
         {
+            // L'érosion due au temps atteint passe d'abord : le combo après le geste ne dépend que du temps où il est
+            // jugé, pas de ce qu'une lecture a déjà érodé ou non.
+            Avancer(tempsAtteint);
             if (Valeur < _regles.Maximum)
             {
                 Valeur++;
@@ -147,12 +154,15 @@ namespace Larsen.Coeur
             }
         }
 
-        /// <summary>Un geste jugé : sur le temps, il compte comme un geste juste ; hors du temps, il ne change rien.</summary>
-        public void Noter(GesteJuge geste)
+        /// <summary>
+        /// Un geste jugé quand le morceau a atteint le temps <paramref name="tempsAtteint"/> : sur le temps, il compte
+        /// comme un geste juste ; hors du temps, il ne change rien.
+        /// </summary>
+        public void Noter(GesteJuge geste, long tempsAtteint)
         {
             if (geste.SurLeTemps)
             {
-                GesteJuste(geste.Indice);
+                GesteJuste(geste.Indice, tempsAtteint);
             }
         }
 

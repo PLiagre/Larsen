@@ -993,6 +993,14 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
   `erosionParTemps`, sans que le combo descende sous zéro.
   - Elle dépend du temps atteint, jamais du nombre d'images : le compte est le
     même quelle que soit leur cadence.
+  - **Un geste juste se compte au temps atteint à son échantillon.** L'érosion
+    due à ce temps passe d'abord, puis le geste ajoute un : le combo ne dépend
+    pas de ce qu'une image a lu ou non avant la pression, ni de l'ordre des
+    objets à l'image. Pressé juste avant le premier temps érodé (rapporté à ce
+    temps, pas encore atteint), il ne doit pas l'érosion de ce temps et gagne
+    un ; pressé juste après, il la doit, puis gagne un. Autour de ce temps,
+    deux gestes justes ne valent donc pas tout à fait pareil : c'est à revoir
+    manette en main.
   - Une lecture qui recule ne rend rien.
   - Sans morceau qui joue, aucun geste n'est jugé, donc rien ne monte ; avant le
     premier échantillon du morceau, rien ne s'érode.
@@ -1036,6 +1044,12 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
   mixé. Une demande qui revient aux couches entendues l'annule.
 - Ce qui a pu être mixé n'est jamais réécrit, même quand la lecture recule (un
   recalage de l'horloge).
+- **Limite connue** : après un recalage qui recule (la reprise d'une pause), le
+  plan garde le point le plus loin que le fil audio a pu mixer avant lui. Les
+  demandes attendent le premier début de mesure après ce point, jusqu'à une
+  demi-boucle plus tard (2 s avec la boucle de 8 temps), et sur la zone
+  rejouée les gains suivent les changements déjà écrits. La correction viendra
+  avec l'écran de pause.
 - Sur une carte à liste de temps qui finit, rien ne se programme après sa
   dernière mesure.
 
@@ -1166,7 +1180,10 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
   quel que soit le découpage des lectures, les seuils dans l'ordre, un plafond
   de 2 qui borne les couches d'un combo monté mille fois, le maximum que le
   combo ne dépasse pas et d'où un coup reçu referme une couche, les règles
-  refusées, dont un maximum sous le seuil de la dernière couche disponible.
+  refusées, dont un maximum sous le seuil de la dernière couche disponible ;
+  après le délai, un geste juste donne le même combo qu'une lecture du même
+  temps l'ait précédé ou non, et il se compte au temps atteint à son
+  échantillon.
 - `dotnet test coeur/Larsen.Coeur.sln --filter CouchesDuMorceau` : dix mille
   demandes au hasard, en tampons de 128 à 1 024 échantillons, sur cinq minutes à
   120 et 128 battements par minute. Chaque changement s'entend au premier
@@ -1188,7 +1205,9 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
     d'un échantillon sont vus. Sur l'asset livré, depuis le maximum, un seul coup
     reçu ferme une couche ;
   - `ComboDuHerosTests` : le combo, par un vrai héros ; il fait recaler le
-    morceau avant de lire son temps ;
+    morceau avant de lire son temps ; une pression juste 20 ms après le premier
+    temps érodé donne le même combo, qu'une image du combo ait lu ce temps
+    avant elle ou non ;
   - `CompteurDuComboTests` : le compteur ;
   - `AreneTests` : le combo et le compteur de l'arène ;
   - `CouleurDuDangerTests` : la couleur du compteur ;

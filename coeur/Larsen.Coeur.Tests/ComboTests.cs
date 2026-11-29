@@ -29,7 +29,7 @@ namespace Larsen.Coeur.Tests
             var combo = new Combo(regles ?? Regles());
             for (int k = 0; k < n; k++)
             {
-                combo.GesteJuste(k);
+                combo.GesteJuste(k, k);
             }
             return combo;
         }
@@ -53,7 +53,7 @@ namespace Larsen.Coeur.Tests
             var combo = new Combo(Regles());
             for (int k = 0; k < Maximum; k++)
             {
-                combo.GesteJuste(k);
+                combo.GesteJuste(k, k);
                 Assert.That(combo.Valeur, Is.EqualTo(k + 1), $"après le geste juste du temps {k}");
             }
         }
@@ -62,20 +62,20 @@ namespace Larsen.Coeur.Tests
         public void UnGesteHorsDuTempsNeChangeRien()
         {
             var combo = Monte(6);
-            combo.Noter(Geste(6, surLeTemps: false));
+            combo.Noter(Geste(6, surLeTemps: false), 6);
             Assert.That(combo.Valeur, Is.EqualTo(6), "un geste hors du temps ne retire rien ni n'ajoute rien");
 
             // Il ne repousse pas non plus l'érosion : seul un geste juste le fait.
             var temoin = Monte(6);
             for (long t = 6; t <= 20; t++)
             {
-                if (t == 9) combo.Noter(Geste(t, surLeTemps: false));
+                if (t == 9) combo.Noter(Geste(t, surLeTemps: false), t);
                 combo.Avancer(t);
                 temoin.Avancer(t);
                 Assert.That(combo.Valeur, Is.EqualTo(temoin.Valeur), $"au temps {t}");
             }
 
-            combo.Noter(Geste(21, surLeTemps: true));
+            combo.Noter(Geste(21, surLeTemps: true), 21);
             Assert.That(combo.Valeur, Is.EqualTo(temoin.Valeur + 1), "un geste noté sur le temps compte comme un geste juste");
         }
 
@@ -96,7 +96,7 @@ namespace Larsen.Coeur.Tests
             Assert.That(combo.Valeur, Is.EqualTo(0));
             combo.CoupRecu();
             Assert.That(combo.Valeur, Is.EqualTo(0));
-            combo.GesteJuste(10);
+            combo.GesteJuste(10, 10);
             Assert.That(combo.Valeur, Is.EqualTo(1), "le combo remonte de zéro");
         }
 
@@ -135,7 +135,7 @@ namespace Larsen.Coeur.Tests
         {
             var combo = Monte(9);
             combo.Avancer(8 + Delai);
-            combo.GesteJuste(8 + Delai);
+            combo.GesteJuste(8 + Delai, 8 + Delai);
             combo.Avancer(8 + 2 * Delai);
 
             Assert.That(combo.Valeur, Is.EqualTo(10), "le délai repart du dernier geste juste");
@@ -173,7 +173,7 @@ namespace Larsen.Coeur.Tests
                 foreach (long t in lecture)
                 {
                     combo.Avancer(t);
-                    if (t != precedent && gestes.Contains(t)) combo.GesteJuste(t);
+                    if (t != precedent && gestes.Contains(t)) combo.GesteJuste(t, t);
                     if (t != precedent && coups.Contains(t)) combo.CoupRecu();
                     precedent = t;
                     releve[t] = combo.Valeur;
@@ -189,6 +189,40 @@ namespace Larsen.Coeur.Tests
             }
             Assert.That(releves[0][119], Is.EqualTo(0), "l'érosion a tout repris à la fin");
             Assert.That(releves[0].Values.Max(), Is.GreaterThanOrEqualTo(12), "le relevé ne monte jamais : il ne prouve rien");
+        }
+
+        // Après le délai, un geste juste vaut ce que vaut le temps où il est jugé : qu'une lecture de ce temps l'ait
+        // précédé ou non (une image tombée entre le début du temps et la pression), le combo est le même.
+        [TestCase(1)]
+        [TestCase(3)]
+        public void ApresLeDelaiUnGesteJusteNeDependPasDesLecturesQuiLePrecedent(int tempsErodes)
+        {
+            long dernier = 8;
+            long t = dernier + Delai + tempsErodes;
+            var lu = Monte(9);
+            lu.Avancer(t);
+            lu.GesteJuste(t, t);
+            var nonLu = Monte(9);
+            nonLu.GesteJuste(t, t);
+
+            Assert.That(nonLu.Valeur, Is.EqualTo(lu.Valeur), "le combo dépend de ce qu'une image a lu avant le geste");
+            Assert.That(lu.Valeur, Is.EqualTo(9 - tempsErodes * Pas + 1), "l'érosion due au temps atteint, puis le geste");
+        }
+
+        // Un geste juste se compte au temps que le morceau a atteint quand il est jugé : pressé juste avant le premier
+        // temps érodé (rapporté à ce temps, qui n'est pas encore atteint), il ne doit pas l'érosion de ce temps ;
+        // pressé juste après, il la doit, puis compte.
+        [Test]
+        public void UnGesteJusteSeCompteAuTempsAtteintOuIlEstJuge()
+        {
+            long premierErode = 8 + Delai + 1;
+            var avant = Monte(9);
+            avant.GesteJuste(premierErode, premierErode - 1);
+            var apres = Monte(9);
+            apres.GesteJuste(premierErode, premierErode);
+
+            Assert.That(avant.Valeur, Is.EqualTo(10));
+            Assert.That(apres.Valeur, Is.EqualTo(9 - Pas + 1));
         }
 
         [Test]
@@ -227,7 +261,7 @@ namespace Larsen.Coeur.Tests
             var ouvertures = new List<int>();
             for (int k = 0; k < 30; k++)
             {
-                combo.GesteJuste(k);
+                combo.GesteJuste(k, k);
                 if (combo.CouchesOuvertes != avant) ouvertures.Add(combo.CouchesOuvertes);
                 Assert.That(combo.CouchesOuvertes - avant, Is.InRange(0, 1), "une couche s'ouvre à la fois, dans l'ordre");
                 avant = combo.CouchesOuvertes;
@@ -262,7 +296,7 @@ namespace Larsen.Coeur.Tests
             var combo = new Combo(Regles());
             for (int k = 0; k < Maximum + 50; k++)
             {
-                combo.GesteJuste(k);
+                combo.GesteJuste(k, k);
                 Assert.That(combo.Valeur, Is.EqualTo(Math.Min(k + 1, Maximum)), $"après le geste juste du temps {k}");
             }
         }
@@ -273,7 +307,7 @@ namespace Larsen.Coeur.Tests
             var combo = Monte(Maximum + 10);
             long dernier = Maximum + 9;
             combo.Avancer(dernier + Delai);
-            combo.GesteJuste(dernier + Delai);
+            combo.GesteJuste(dernier + Delai, dernier + Delai);
             combo.Avancer(dernier + 2 * Delai);
 
             Assert.That(combo.Valeur, Is.EqualTo(Maximum), "le geste juste au maximum ne fait pas repartir le délai");

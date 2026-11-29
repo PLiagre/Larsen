@@ -473,7 +473,7 @@ namespace Larsen.Tests
             var asset = AssetDatabase.LoadAssetAtPath<ReglagesDesCouches>(CHEMIN_DES_COUCHES);
             Assert.That(asset, Is.Not.Null);
             var combo = new Combo(asset.Regles());
-            for (int k = 0; k < asset.comboMaximal + asset.seuils.Length; k++) combo.GesteJuste(k);
+            for (int k = 0; k < asset.comboMaximal + asset.seuils.Length; k++) combo.GesteJuste(k, k);
 
             Assert.That(combo.Valeur, Is.EqualTo(asset.comboMaximal), "le combo dépasse son maximum");
             int avant = combo.CouchesOuvertes;

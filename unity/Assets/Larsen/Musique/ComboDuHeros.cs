@@ -62,11 +62,13 @@ namespace Larsen
             herosBranche = null;
         }
 
-        // Un geste du héros : sur le temps, le combo monte d'un, rapporté au temps du geste ; sinon rien.
+        // Un geste du héros : sur le temps, le combo monte d'un, rapporté au temps du geste ; sinon rien. L'érosion due au
+        // temps que le morceau a atteint à l'échantillon du geste passe d'abord : le combo ne dépend pas de ce qu'une
+        // image a lu ou non avant la pression, ni de l'ordre des objets à l'image.
         public void Noter(GesteDuHeros geste)
         {
-            if (!geste.SurLeTemps) return;
-            Combo.GesteJuste(geste.Jugement.Indice);
+            if (!geste.SurLeTemps || horloge == null || !horloge.Commence) return;
+            Combo.GesteJuste(geste.Jugement.Indice, horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues));
             Demander();
         }
 

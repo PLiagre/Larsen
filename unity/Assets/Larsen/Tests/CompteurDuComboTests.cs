@@ -64,7 +64,7 @@ namespace Larsen.Tests
 
         void Monter(int gestes)
         {
-            for (int i = 0; i < gestes; i++) combo.Combo.GesteJuste(i);
+            for (int i = 0; i < gestes; i++) combo.Combo.GesteJuste(i, i);
         }
 
         // Le point d'écran où le nombre doit se poser : l'épaule du héros, vue par la caméra, plus le décalage.
