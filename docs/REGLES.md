@@ -149,6 +149,314 @@ la durée un nombre positif, écrit avec un point. Ses codes de sortie :
 | 1 | l'écart maximal dépasse 1 ms (les temps en cause sont listés), ou le relevé est vide |
 | 2 | la carte est refusée, un argument est illisible, ou le relevé ne peut pas se faire |
 
+## Un morceau
+
+### Ce que l'outil fait
+
+Un outil en Python, dans `outils/`, découpe un morceau généré. Il le lit, mesure
+son tempo et la place de ses temps, et **le refuse si son tempo flotte**. Sinon
+il le sépare en quatre pistes et écrit sa carte des temps, au format de
+l'horloge (voir « La carte des temps » plus haut).
+
+Il ne génère aucune musique. Les morceaux viennent du propriétaire, qui les
+demande à tempo constant. Le temps se lit en échantillons du morceau, à sa
+fréquence : jamais sur l'horloge du système.
+
+### Où déposer, et ce qui s'écrit où
+
+- On dépose le morceau dans `musique/depot/`. Les formats lus sont ceux de
+  `audio.EXTENSIONS` : `.wav`, `.flac`, `.ogg` et `.mp3`.
+- Un morceau accepté reçoit le dossier `musique/morceaux/<nom>/`, où `<nom>` est
+  le nom du fichier sans son extension. Il y tient six fichiers :
+  `percussions.wav`, `basse.wav`, `voix.wav`, `reste.wav`, `carte.txt` et
+  `releve.txt`. Avec `--sans-pistes`, il n'en tient que deux : `carte.txt` et
+  `releve.txt`.
+- Un morceau refusé n'écrit rien : ni dossier, ni carte, ni piste.
+- Une nouvelle découpe remplace l'ancienne en entier : tout s'écrit à côté, dans
+  `.<nom>.en-cours`, puis prend la place du dossier précédent. Un dossier de
+  sortie n'est jamais à moitié écrit, et rien de l'ancienne découpe ne survit.
+- Deux morceaux de même nom (`a.wav` et `a.mp3`) sont refusés avant toute
+  lecture : leurs découpes se remplaceraient.
+
+### Les morceaux et les pistes vivent en LFS
+
+`.gitattributes` range en LFS les `.wav`, `.mp3`, `.flac` et `.ogg` : les
+morceaux déposés et les pistes écrites. `carte.txt` et `releve.txt` restent du
+texte.
+
+Le VPS n'a pas git-lfs. **Un morceau se dépose et se découpe depuis le PC**, où
+git-lfs range le fichier. Un fichier qui n'est qu'un pointeur LFS (son contenu
+n'a pas été tiré) est refusé avec la consigne `git lfs pull --include "<chemin>"`.
+
+### Comment les temps se mesurent
+
+Tout se fait sur le mélange mono (la moyenne des canaux).
+
+1. **Le tempo grossier.** Le flux spectral (des trames de 1 024 échantillons,
+   d'un pas de 256) est la hausse du spectre d'une trame à la suivante. Le plus
+   haut pic de son autocorrélation, dans l'intervalle [`tempo_min`,
+   `tempo_max`[, donne le tempo grossier.
+2. **Pourquoi une octave.** L'intervalle ne dépasse pas une octave
+   (`tempo_max` ≤ 2 × `tempo_min`) : un tempo et son double n'y sont jamais
+   ensemble, donc le tempo trouvé n'a qu'une lecture.
+3. **L'ancre.** Un peigne de huit dents, espacées d'une période, est posé sur
+   chaque bloc de huit temps du morceau. Le bloc le plus net désigne l'ancre :
+   son premier temps, recalé sur l'attaque la plus forte à `fenetre_recherche`
+   temps de là.
+4. **La poursuite.** Depuis l'ancre, vers l'avant puis vers l'arrière, chaque
+   temps est prévu une période après le précédent, et cherché à
+   `fenetre_recherche` temps de part et d'autre de cet instant. La recherche se
+   fait sur la fonction d'attaque fine : la hausse du logarithme de l'énergie
+   d'une trame de 256 échantillons, d'un pas de 32, affinée par interpolation
+   parabolique.
+   - Un temps n'est **vu** que si son attaque atteint `force_min` fois la
+     médiane de la force des 16 derniers temps vus (l'ancre comprise).
+   - Un temps non vu est placé à l'instant prévu, et noté non vu.
+   - La période suit les écarts mesurés : à chaque temps vu qui suit un temps
+     vu, elle avance de 0,1 de l'écart entre la période mesurée et la période
+     suivie. Un tempo qui glisse reste suivi, et sa dérive se mesure.
+5. **La régression.** Une droite des moindres carrés sur les temps vus donne le
+   tempo (60 ÷ sa pente) et le premier temps (son origine).
+6. **Le temps isolé.** Pour chaque temps vu, on prend ses voisins vus, à
+   `fenetre_derive_temps` ÷ 2 temps au plus (lui exclu), et la droite de
+   Theil-Sen de leurs résidus (la médiane des pentes de leurs paires, et la
+   médiane des origines). Un temps qui s'écarte de cette droite de plus de
+   `seuil_derive_ms` est un accident de détection : il est écarté, et la
+   régression est refaite sur les temps gardés.
+7. **Les bords.** La grille commence et finit sur des temps gardés : un temps
+   écarté au bord n'est souvent que le début du son pris pour une attaque. Les
+   temps non vus aux bords ne disent rien non plus : la grille les prolonge.
+8. **Le décalage de la carte** est le premier temps de la grille au moins égal à
+   0. Un premier temps trouvé moins de `tolerance_debut_ms` avant le premier
+   échantillon est placé sur le premier échantillon : la carte n'a pas de
+   décalage négatif.
+
+### La dérive, exactement
+
+On prend les **résidus** des temps vus et gardés à la droite de la régression
+finale. Pour chaque fenêtre de `fenetre_derive_temps` temps consécutifs (comptés
+par indice), on prend la **médiane des résidus** qu'elle contient, si elle en
+contient au moins la moitié (la moitié des temps de la grille quand elle compte
+moins de `fenetre_derive_temps` temps). Si aucune fenêtre n'en contient assez, la
+dérive vaut 0.
+
+**La dérive est la plus grande de ces médianes en valeur absolue**, en
+millisecondes. Son instant est le milieu de la fenêtre où elle culmine.
+
+Le morceau est refusé si la dérive dépasse `seuil_derive_ms`. Le message est :
+
+```
+le tempo flotte : la dérive atteint 18.3 ms vers 42.0 s, au-delà du seuil de 15 ms
+```
+
+La dérive y porte une décimale, l'instant une décimale, le seuil s'écrit comme
+dans les réglages. Ces chiffres (la fenêtre, le seuil) vivent dans
+`outils/reglages.toml`, pas dans le code. Les valeurs 18.3 et 42.0 de l'exemple
+sont inventées.
+
+### Les refus et leurs raisons
+
+Un morceau refusé n'écrit rien : la dernière colonne le dit pour chaque cas.
+
+| refus | la raison | le message | ce qui s'écrit |
+|---|---|---|---|
+| vide | aucun échantillon | `le morceau est vide : aucun échantillon` | rien |
+| muet | la crête ne dépasse pas `silence_dbfs` | `le morceau est muet : sa crête reste sous -60 dB` | rien |
+| trop court | le morceau ne contient pas deux fois la plus longue période cherchée, celle de `tempo_min` | `le morceau est trop court pour y trouver un tempo : <durée> s` | rien |
+| aucune attaque | aucune attaque autour de l'ancre | `aucune attaque n'a été trouvée : le morceau n'a pas de temps à suivre` | rien |
+| trop peu de temps vus | moins de `temps_min` temps vus | `trop peu de temps vus : <n>, il en faut 32` | rien |
+| trop peu de temps réguliers | moins de `temps_min` temps gardés une fois les isolés écartés | `trop peu de temps réguliers : <n>, il en faut 32` | rien |
+| temps qui ne vont pas en avançant | la pente de la régression finale est nulle ou négative | `les temps trouvés ne vont pas en avançant : aucun tempo ne se lit` | rien |
+| tempo qui flotte | la dérive dépasse `seuil_derive_ms` | le message de « La dérive, exactement » | rien |
+| pistes décalées | la somme des pistes ne culmine pas au décalage 0 de l'original | `les pistes ne sont pas calées sur l'original : leur somme culmine à <n> échantillons (<x> ms) vers <t> s, au lieu de 0` | rien |
+| calage invérifiable | l'original ou la somme des pistes est muet sur chaque extrait regardé | `le calage des pistes ne peut pas se vérifier : l'original ou leur somme est muet` | rien |
+
+Un morceau refusé pour sa dérive n'est jamais séparé : le refus vient avant la
+séparation. Son relevé s'imprime quand même.
+
+### La carte écrite
+
+Un morceau accepté est à tempo constant : la carte n'a que `tempo` et
+`decalage`, et le temps k tombe à `decalage + k × 60 / tempo`.
+
+Les nombres s'écrivent avec un point décimal, sans exposant, avec neuf décimales
+au plus ; les zéros de fin sont retirés (120 s'écrit `120`). Un nombre infini
+n'entre pas dans la carte. Le fichier est du texte UTF-8, aux fins de ligne
+Linux.
+
+Le relevé de la mesure est résumé en commentaires `#`, au-dessus des deux clés.
+Un exemple, pour un morceau inventé, `exemple.wav`, de 120 s :
+
+```
+# la carte des temps de exemple.wav
+# temps vus : 238 sur 240 ; écartés comme isolés : 2
+# dérive 1.37 ms vers 62.5 s, seuil 15 ms
+# 5760000 échantillons à 48000 par seconde, 120.000 s
+tempo 120.01
+decalage 0.253
+```
+
+Les lignes disent, dans l'ordre : le nom du fichier, les temps vus sur les temps
+de la grille et ceux écartés comme isolés, la dérive avec son seuil, la durée.
+
+### Les quatre pistes
+
+| piste | fichier | source de Demucs |
+|---|---|---|
+| percussions | `percussions.wav` | `drums` |
+| basse | `basse.wav` | `bass` |
+| voix | `voix.wav` | `vocals` |
+| reste | `reste.wav` | `other` |
+
+Le séparateur annonce sa fréquence et son nombre de canaux. L'outil :
+
+- passe le morceau à la fréquence et aux canaux du séparateur : un mono se
+  double, un stéréo se moyenne quand le séparateur est mono ; la fréquence
+  change par `resample_poly`, dont le filtre est centré, donc sans retard ;
+- ramène chaque piste à la fréquence et aux canaux de l'original, **un morceau
+  mono rendant des pistes mono** ;
+- coupe chaque piste, ou la complète de silence, à **la longueur exacte** de
+  l'original.
+
+Il lit un morceau mono ou stéréo.
+
+**Le calage est vérifié.** L'intercorrélation de la somme des quatre pistes
+avec l'original doit culminer au décalage 0. Elle est cherchée à
+`calage_portee_ms` de part et d'autre, sur des extraits de `calage_extrait_s`
+secondes pris au début, au milieu et à la fin du morceau (un morceau qui n'est
+pas plus long qu'un extrait n'en a qu'un). Un extrait où l'original ou la somme
+est muet ne dit rien et n'est pas regardé. Si un extrait culmine ailleurs que
+sur 0, le morceau est refusé, avec le message
+`les pistes ne sont pas calées sur l'original : leur somme culmine à <n> échantillons (<x> ms) vers <t> s, au lieu de 0`.
+
+**Le format.** Chaque piste est un WAV en 16 bits. Dès qu'une piste dépasse la
+pleine échelle, les quatre passent en flottant 32 bits : elles gardent toutes le
+même format.
+
+### Le séparateur
+
+C'est Demucs (licence MIT), avec le modèle `modele_separation` (`htdemucs`), sur
+processeur : aucune carte graphique n'est utilisée.
+
+- torch et demucs s'installent à part, par `outils/requirements-separation.txt`,
+  qui passe d'abord par l'index CPU de PyTorch. La CI ne les installe pas.
+- Les dépendances de base viennent de `outils/requirements.txt` : numpy (≥ 1.26),
+  scipy (≥ 1.11) et soundfile (≥ 0.12).
+- Les poids du modèle se téléchargent une fois, hors du dépôt, dans le cache de
+  torch.
+- Sur le VPS, deux cœurs séparent 20 s de musique en 19 s.
+- torch et demucs ne s'importent qu'à la construction du séparateur : la mesure
+  et la carte s'en passent, et `--sans-pistes` n'en a pas besoin. Un séparateur
+  qui manque (torch, demucs ou le modèle) arrête la découpe avec le code 2 et la
+  commande d'installation.
+
+### Les commandes
+
+L'installation (`python3` sous Linux, `py` sur le PC) :
+
+```
+python3 -m pip install -r outils/requirements.txt
+python3 -m pip install -r outils/requirements-separation.txt
+```
+
+La découpe :
+
+```
+python3 -m outils.decouper [morceau|dossier ...] [--sortie dossier] [--sans-pistes]
+```
+
+- Sans argument, elle prend chaque morceau de `musique/depot/`.
+- Un fichier est pris tel quel. Un dossier donne chacun de ses fichiers aux
+  extensions lues, dans l'ordre des noms.
+- `--sortie` change le dossier qui reçoit celui de chaque morceau accepté
+  (`musique/morceaux/` par défaut).
+- `--sans-pistes` mesure et écrit la carte et le relevé, sans séparer les
+  pistes : ni torch ni demucs.
+
+Pour chaque morceau, dans cet ordre : lire, mesurer les temps, refuser si la
+dérive dépasse le seuil, séparer les pistes, vérifier leur calage, écrire.
+
+**Le relevé** de chaque morceau s'imprime. Celui d'un morceau accepté s'écrit
+aussi dans `releve.txt`, tel qu'il s'imprime. Ses lignes :
+
+| ligne | ce qu'elle dit |
+|---|---|
+| `morceau` | le chemin du morceau |
+| `durée` | la durée en secondes (trois décimales), puis le nombre d'échantillons, la fréquence et le nombre de canaux ; absente quand le fichier ne se lit pas |
+| `tempo trouvé` | le tempo, en battements par minute, à quatre décimales |
+| `premier temps` | le décalage de la carte, en secondes, à quatre décimales |
+| `temps vus` | les temps vus sur ceux de la grille, et ceux écartés comme isolés |
+| `dérive` | la dérive en ms (deux décimales), son instant en s (une décimale), le seuil |
+| `verdict` | `accepté`, ou `refusé : ` suivi de la raison |
+| `pistes` | quand les pistes sont séparées : leur format (`PCM_16` ou `FLOAT`), puis le décalage de leur somme à chaque extrait regardé, en échantillons, avec son instant |
+| une ligne par piste | le fichier, son nombre d'échantillons, sa fréquence et ses canaux |
+| `écrit dans` | le dossier du morceau |
+
+Un morceau refusé n'a ni ligne `pistes` ni ligne `écrit dans`, et les lignes de la mesure
+ne s'y trouvent que si la mesure a abouti. Les morceaux d'une même commande
+s'impriment l'un après l'autre, séparés par une ligne vide.
+
+Les codes de sortie :
+
+| code | sens |
+|---|---|
+| 0 | chaque morceau est accepté et écrit |
+| 1 | un morceau est refusé : vide, muet, sans temps, tempo qui flotte, pistes décalées |
+| 2 | un fichier est illisible ou n'est ni mono ni stéréo, un argument est faux, les réglages sont faux ou le séparateur manque |
+
+Le code d'une commande est le plus grand de ceux de ses morceaux : un morceau
+refusé ou illisible n'empêche pas de découper les suivants. Le code 2 couvre aussi
+un dossier sans morceau, deux morceaux de même nom, et un dossier de sortie où
+rien ne s'écrit. Un morceau qui n'est ni mono ni stéréo est écarté dès sa
+lecture, avant toute mesure. Un séparateur qui manque, ou une sortie qui ne s'écrit pas,
+arrête la commande aussitôt.
+
+### Les preuves
+
+```
+python3 -m pytest outils/tests -q -k carte
+python3 -m pytest outils/tests -q -k derive
+python3 -m pytest outils/tests -q -k pistes -m "not longue"
+python3 -m pytest outils/tests/test_pistes.py -q -m longue
+```
+
+| commande | ce qu'elle prouve |
+|---|---|
+| `-k carte` | sur 120 s de musique de synthèse, chaque temps de la carte tombe à moins de 5 ms du vrai temps (120 battements par minute à 48 000 échantillons par seconde ; 137,3 à 44 100 avec 0,3712 s de décalage ; 128 avec 2 ms de bruit de placement) ; un tempo faussé de 0,01 battement par minute sort des 5 ms, donc la preuve peut échouer ; un morceau vide, muet ou sans attaque est refusé sans rien écrire |
+| `-k derive` | un tempo qui glisse de 120 à 123 battements par minute est refusé, et sa dérive annoncée est à 20 % près celle calculée depuis les vrais temps ; le seuil vient bien de la donnée ; un tempo constant avec 2 ou 3 ms de bruit de placement passe ; un coup isolé 40 ms trop tard est écarté sans faire refuser le morceau |
+| `-k pistes -m "not longue"` | avec des séparateurs de substitution, qui travaillent à une autre fréquence et rendent des échantillons de trop, les quatre pistes ont la même durée, la même fréquence et les mêmes canaux que l'original, et leur somme est calée ; un séparateur qui décale de 10 ms est refusé avec le décalage |
+| `test_pistes.py -m longue` | avec le vrai Demucs, sur 20 s de synthèse puis sur chaque morceau de `musique/depot/`, les quatre pistes ont la même durée, la même fréquence et les mêmes canaux que l'original, et leur somme est calée ; la grosse caisse se retrouve d'abord dans les percussions, avec une corrélation de plus de 0,8 |
+
+Les preuves `longue` ne sont pas jouées par la CI d'une PR. **Celle des morceaux
+déposés échoue tant que `musique/depot/` est vide** : un échantillon vide ne
+prouve rien. Elle échoue aussi quand Demucs manque.
+
+Les codes de sortie et le relevé sont prouvés par
+`python3 -m pytest outils/tests/test_decouper.py -q`, les domaines des réglages
+par `python3 -m pytest outils/tests/test_reglages.py -q`.
+
+### Les réglages
+
+Ils vivent dans `outils/reglages.toml`. Le chargeur refuse une clé inconnue, une
+clé manquante, un fichier introuvable ou illisible, un type faux (un booléen
+n'est pas un nombre ; `fenetre_derive_temps` et `temps_min` sont des entiers) et
+un chiffre hors de son domaine.
+
+| clé | valeur | unité | sens | refusé si |
+|---|---|---|---|---|
+| `tempo_min` | 85 | battements par minute | début de l'intervalle où le tempo se cherche | pas dans 0 < `tempo_min` < `tempo_max` ≤ 2 × `tempo_min` |
+| `tempo_max` | 170 | battements par minute | fin de l'intervalle, exclue | idem |
+| `seuil_derive_ms` | 15 | ms | au-delà, le tempo flotte ; sert aussi à écarter un temps isolé | ≤ 0 |
+| `fenetre_derive_temps` | 16 | temps | largeur de la fenêtre de dérive ; la moitié donne l'étendue des voisins d'un temps isolé | < 2 |
+| `temps_min` | 32 | temps | temps vus (puis gardés) qu'il faut au moins pour juger un morceau | < `fenetre_derive_temps` |
+| `fenetre_recherche` | 0,125 | part d'un temps | un temps se cherche à cette fraction de la période de part et d'autre de l'instant prévu | hors de ]0 ; 0,25[ |
+| `force_min` | 0,25 | part de la force médiane | force minimale d'une attaque, par rapport à la médiane des 16 derniers temps vus | hors de [0 ; 1[ |
+| `silence_dbfs` | -60 | dB sous la pleine échelle | une crête qui ne dépasse pas ce niveau fait un morceau muet | ≥ 0 |
+| `tolerance_debut_ms` | 2 | ms | un premier temps trouvé aussi peu avant le premier échantillon est placé sur lui | < 0 |
+| `modele_separation` | `"htdemucs"` | texte | le modèle de Demucs qui sépare les quatre pistes | texte vide |
+| `calage_portee_ms` | 250 | ms | distance de part et d'autre où le pic de l'intercorrélation se cherche | ≤ 0 |
+| `calage_extrait_s` | 20 | s | durée de chacun des extraits (début, milieu, fin) où le calage se vérifie | pas plus long que deux portées : 1 000 × `calage_extrait_s` ≤ 2 × `calage_portee_ms` |
+
 ## Le héros
 
 Le héros se joue à la manette ou au clavier et à la souris, toujours actifs
