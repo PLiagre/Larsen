@@ -1,0 +1,356 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Larsen.Coeur;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Larsen.Tests
+{
+    // L'ennemi de contact, joué sans scène : ses coups tombent sur les temps de la carte. Le morceau joue sur une horloge
+    // audio simulée, qui avance par tampons de mixage entiers et se lit à des images irrégulières, de 7 à 33 ms. Le héros
+    // se tient à portée : l'ennemi enchaîne annonce, frappe et récupération. Chaque attaque est relevée (son temps de
+    // début, celui de sa frappe, l'instant où sa zone se voit, où elle est pleine, où le coup se résout), et un contrôle
+    // pur juge le relevé : il échoue sur un relevé vide, et sur celui d'un ennemi fautif qui montre sa zone dès qu'il
+    // décide. Tous les chiffres viennent du réglage livré.
+    public class EnnemiTests
+    {
+        public const string CHEMIN_DU_REGLAGE = "Assets/Larsen/Ennemis/ReglagesDeLEnnemi.asset";
+
+        const int ATTAQUES = 200;
+        const int IMAGES_MAX = 2000000;
+        // Les durées des images, en secondes, jouées en boucle : de 7 à 33 ms, irrégulières.
+        static readonly double[] IMAGES_S = { 0.0167, 0.007, 0.033, 0.011, 0.025, 0.0167, 0.009, 0.031, 0.014, 0.02, 0.0083 };
+        // Le retard de résolution d'un joueur sans décalage, à la demi-fenêtre de départ : 90 ms.
+        const double RETARD_S = 0.09;
+        const double TEMPO = 120;
+        // La carte son bat un dix-millième plus vite que l'horloge du système.
+        const double DERIVE = 1e-4;
+
+        // Une image, plus le tampon dont l'horloge audio avance : la lecture qui suit un temps le voit au plus si tard.
+        static double Tolerance(int frequence, int tampon) => IMAGES_S.Max() * (1 + DERIVE) + (double)tampon / frequence;
+
+        // Une copie du réglage livré : un test qui la change ne touche pas à l'asset.
+        public static ReglagesDeLEnnemi ReglageLivre()
+        {
+            var livre = AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(CHEMIN_DU_REGLAGE);
+            Assert.That(livre, Is.Not.Null, "le réglage de l'ennemi n'est pas à " + CHEMIN_DU_REGLAGE);
+            return Object.Instantiate(livre);
+        }
+
+        ReglagesDeLEnnemi r;
+
+        [SetUp]
+        public void Preparer() => r = ReglageLivre();
+
+        [TearDown]
+        public void Ranger() => Object.DestroyImmediate(r);
+
+        // Ce qu'on a vu d'une attaque ; -1 pour un instant que le relevé n'a pas vu.
+        public sealed class Releve
+        {
+            public long Debut, Frappe;
+            public double Decision = -1, Apparition = -1, Pleine = -1, Resolution = -1;
+        }
+
+        // Joue l'ennemi, le héros à portée, jusqu'à `attaques` attaques résolues ; rend leur relevé, et la plus longue
+        // avance de l'horloge audio d'une lecture à la suivante.
+        static List<Releve> Jouer(ReglagesDeLEnnemi reglage, int frequence, int tampon, int attaques, out double pasMax)
+        {
+            var source = new HorlogeDuMorceauTests.SourceAudioSimulee(frequence, tampon, DERIVE);
+            var lecture = new LectureDuMorceau(source, CarteDesTemps.ATempoConstant(TEMPO, 0), source.TempsDsp + IMAGES_S[0]);
+            var ennemi = new Ennemi(reglage);
+            var ici = Vector2.zero;
+            var heros = Vector2.right * (reglage.porteeDeDeclenchement / 2);
+            var releves = new List<Releve>();
+            Releve enCours = null;
+            double precedent = double.NaN;
+            pasMax = 0;
+            int resolues = 0;
+            for (int i = 0; i < IMAGES_MAX && resolues < attaques; i++)
+            {
+                double dt = IMAGES_S[i % IMAGES_S.Length];
+                source.Avancer(dt);
+                var horloge = lecture.Commence ? lecture.Horloge : null;
+                long joues = lecture.EchantillonsJoues;
+                double instant = horloge != null ? horloge.Instant(joues) : double.NaN;
+                if (!double.IsNaN(precedent)) pasMax = Math.Max(pasMax, instant - precedent);
+                if (horloge != null) precedent = instant;
+
+                int avant = ennemi.AttaquesLancees;
+                var pas = ennemi.Avancer((float)dt, ici, heros, horloge, joues, RETARD_S);
+                if (ennemi.AttaquesLancees > avant)
+                {
+                    enCours = new Releve { Debut = ennemi.Attaque.Debut, Frappe = ennemi.Attaque.Frappe, Decision = instant };
+                    releves.Add(enCours);
+                }
+                if (enCours != null && ennemi.ZoneVisible && enCours.Apparition < 0) enCours.Apparition = instant;
+                if (enCours != null && ennemi.ZoneVisible && ennemi.PartRemplie >= 1 && enCours.Pleine < 0) enCours.Pleine = instant;
+                if (pas.Frappe)
+                {
+                    Assert.That(enCours, Is.Not.Null, "un coup se résout sans attaque décidée");
+                    Assert.That(pas.Attaque.Debut, Is.EqualTo(enCours.Debut), "le coup résolu n'est pas celui de l'attaque relevée");
+                    enCours.Resolution = instant;
+                    resolues++;
+                    // La zone a pu se remplir et le coup se résoudre à la même image : elle était pleine à cette image-là.
+                    if (enCours.Pleine < 0 && instant >= ennemi.Attaque.InstantDeLaFrappe) enCours.Pleine = instant;
+                    enCours = null;
+                }
+            }
+            return releves.Where(x => x.Resolution >= 0).ToList();
+        }
+
+        // Les fautes d'un relevé : chaque attaque commence sur un temps de la carte et frappe `tempsDAnnonce` temps plus
+        // loin ; sa zone apparaît au plus `tolerance` secondes après le temps du début, sans jamais le précéder, et est
+        // pleine au plus `tolerance` après le temps de la frappe ; le coup ne se résout pas avant la frappe. Un relevé
+        // vide est une faute : il ne prouve rien.
+        public static List<string> Fautes(IList<Releve> releves, CarteDesTemps carte, int tempsDAnnonce, double tolerance)
+        {
+            var fautes = new List<string>();
+            if (releves.Count == 0)
+            {
+                fautes.Add("aucune attaque relevée : le contrôle ne prouve rien");
+                return fautes;
+            }
+            for (int i = 0; i < releves.Count; i++)
+            {
+                var a = releves[i];
+                string nom = "attaque " + i + " (temps " + a.Debut + " → " + a.Frappe + ")";
+                if (a.Debut < 0) fautes.Add(nom + " : elle ne commence sur aucun temps");
+                if (a.Frappe - a.Debut != tempsDAnnonce) fautes.Add(nom + " : elle frappe " + (a.Frappe - a.Debut) + " temps après son début, au lieu de " + tempsDAnnonce);
+                if (a.Debut < 0 || a.Frappe < 0) continue;
+                double debut = carte.InstantDuTemps(a.Debut);
+                double frappe = carte.InstantDuTemps(a.Frappe);
+                double apparition = a.Apparition - debut;
+                if (a.Apparition < 0 || apparition < 0 || apparition > tolerance)
+                    fautes.Add(nom + " : sa zone apparaît à " + (apparition * 1000).ToString("F1") + " ms de son temps");
+                double pleine = a.Pleine - frappe;
+                if (a.Pleine < 0 || pleine < 0 || pleine > tolerance)
+                    fautes.Add(nom + " : sa zone est pleine à " + (pleine * 1000).ToString("F1") + " ms du temps de la frappe");
+                if (a.Resolution < frappe) fautes.Add(nom + " : le coup se résout avant son temps");
+            }
+            return fautes;
+        }
+
+        [TestCase(48000, 256)]
+        [TestCase(48000, 512)]
+        [TestCase(44100, 256)]
+        [TestCase(44100, 512)]
+        public void DeuxCentsAttaquesCommencentEtFrappentSurLesTempsDeLaCarte(int frequence, int tampon)
+        {
+            var releves = Jouer(r, frequence, tampon, ATTAQUES, out double pasMax);
+            Assert.That(releves, Has.Count.EqualTo(ATTAQUES), "l'ennemi n'a pas mené ses " + ATTAQUES + " attaques");
+            double tolerance = Tolerance(frequence, tampon);
+            Assert.That(pasMax, Is.LessThanOrEqualTo(tolerance), "l'horloge audio a sauté plus d'une image : la tolérance ne tient plus");
+            var fautes = Fautes(releves, CarteDesTemps.ATempoConstant(TEMPO, 0), r.tempsDAnnonce, tolerance);
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes.Take(20)));
+        }
+
+        [Test]
+        public void UnReleveVideEchoue()
+        {
+            var fautes = Fautes(new List<Releve>(), CarteDesTemps.ATempoConstant(TEMPO, 0), r.tempsDAnnonce, Tolerance(48000, 256));
+            Assert.That(fautes, Is.Not.Empty);
+        }
+
+        // Un ennemi fautif montre sa zone à l'image où il décide son attaque, sans attendre le temps du début : le
+        // contrôle le voit hors des temps.
+        [Test]
+        public void UnEnnemiQuiPartALImageDeLaDecisionEstVuHorsDesTemps()
+        {
+            var releves = Jouer(r, 48000, 256, ATTAQUES, out _);
+            Assert.That(releves, Has.Count.EqualTo(ATTAQUES));
+            foreach (var a in releves) a.Apparition = a.Decision;
+            var fautes = Fautes(releves, CarteDesTemps.ATempoConstant(TEMPO, 0), r.tempsDAnnonce, Tolerance(48000, 256));
+            Assert.That(fautes.Count, Is.GreaterThan(ATTAQUES / 2), "le contrôle ne voit pas l'ennemi qui part à sa décision");
+        }
+
+        // Un ennemi qui frappe un temps trop tôt est vu.
+        [Test]
+        public void UneAnnonceTropCourteEstVue()
+        {
+            var releves = Jouer(r, 48000, 256, ATTAQUES, out _);
+            var fautes = Fautes(releves, CarteDesTemps.ATempoConstant(TEMPO, 0), r.tempsDAnnonce + 1, Tolerance(48000, 256));
+            Assert.That(fautes.Count, Is.GreaterThanOrEqualTo(ATTAQUES));
+        }
+
+        [Test]
+        public void LaDureeDeLAnnonceVientDuReglage()
+        {
+            r.tempsDAnnonce += 1;
+            var releves = Jouer(r, 48000, 256, ATTAQUES / 10, out _);
+            Assert.That(releves, Has.Count.EqualTo(ATTAQUES / 10));
+            Assert.That(releves.All(a => a.Frappe - a.Debut == r.tempsDAnnonce), Is.True, "l'annonce ne suit pas son réglage");
+            var fautes = Fautes(releves, CarteDesTemps.ATempoConstant(TEMPO, 0), r.tempsDAnnonce, Tolerance(48000, 256));
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+        }
+
+        [Test]
+        public void SansMorceauLEnnemiApprocheMaisNeFrappePas()
+        {
+            var ennemi = new Ennemi(r);
+            var ici = Vector2.zero;
+            var heros = Vector2.right * (r.porteeDeDeclenchement * 4);
+            for (int i = 0; i < IMAGES_S.Length * 100; i++)
+            {
+                float dt = (float)IMAGES_S[i % IMAGES_S.Length];
+                var pas = ennemi.Avancer(dt, ici, heros, null, 0, RETARD_S);
+                Assert.That(pas.Frappe, Is.False, "l'ennemi frappe sans morceau");
+                ici += pas.Deplacement;
+            }
+            Assert.That(ennemi.AttaquesLancees, Is.EqualTo(0));
+            Assert.That(ennemi.ZoneVisible, Is.False);
+            Assert.That(Vector2.Distance(ici, heros), Is.EqualTo(r.porteeDeDeclenchement).Within(1e-3), "l'ennemi ne vient pas jusqu'à sa portée");
+        }
+
+        [Test]
+        public void LEnnemiMarcheSurLeHerosASaVitesseEtSArreteASaPortee()
+        {
+            var ennemi = new Ennemi(r);
+            var heros = Vector2.up * (r.porteeDeDeclenchement * 4);
+            var pas = ennemi.Avancer(0.1f, Vector2.zero, heros, null, 0, RETARD_S);
+            Assert.That(pas.Deplacement.y, Is.EqualTo(r.vitesseDApproche * 0.1f).Within(1e-5));
+            Assert.That(pas.Deplacement.x, Is.EqualTo(0).Within(1e-6));
+            var collee = ennemi.Avancer(1, heros - Vector2.up * r.porteeDeDeclenchement, heros, null, 0, RETARD_S);
+            Assert.That(collee.Deplacement.magnitude, Is.LessThan(1e-5), "à portée, l'ennemi pousse encore");
+        }
+
+        // Une horloge posée à l'échantillon voulu, à 48 kHz et 120 battements par minute : 24 000 échantillons par temps.
+        static Horloge HorlogeDEssai() => new Horloge(CarteDesTemps.ATempoConstant(TEMPO, 0), 48000);
+
+        static long Echantillons(Horloge h, double temps) => (long)Math.Round(temps * 60 / TEMPO * h.Frequence);
+
+        [Test]
+        public void LAttaqueDecideeEntreDeuxTempsCommenceAuSuivantEtPileSurUnTempsACeTempsLa()
+        {
+            var h = HorlogeDEssai();
+            Assert.That(AttaqueDeLEnnemi.Preparer(h, Echantillons(h, 4.3), r.tempsDAnnonce, RETARD_S, Vector2.zero, r.rayonDeLaZone, out var entre), Is.True);
+            Assert.That(entre.Debut, Is.EqualTo(5));
+            Assert.That(entre.Frappe, Is.EqualTo(5 + r.tempsDAnnonce));
+            Assert.That(AttaqueDeLEnnemi.Preparer(h, Echantillons(h, 4), r.tempsDAnnonce, RETARD_S, Vector2.zero, r.rayonDeLaZone, out var pile), Is.True);
+            Assert.That(pile.Debut, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void LaZoneSeRemplitDuDebutALaFrappeEtSeResoutApresSonRetard()
+        {
+            var h = HorlogeDEssai();
+            AttaqueDeLEnnemi.Preparer(h, Echantillons(h, 3.5), r.tempsDAnnonce, RETARD_S, Vector2.zero, r.rayonDeLaZone, out var a);
+            Assert.That(a.Visible(h.Instant(Echantillons(h, 3.9))), Is.False, "la zone se voit avant son temps");
+            Assert.That(a.Visible(a.InstantDuDebut), Is.True);
+            Assert.That(a.PartRemplie(a.InstantDuDebut), Is.EqualTo(0));
+            Assert.That(a.PartRemplie((a.InstantDuDebut + a.InstantDeLaFrappe) / 2), Is.EqualTo(0.5f).Within(1e-6));
+            Assert.That(a.PartRemplie(a.InstantDeLaFrappe), Is.EqualTo(1));
+            Assert.That(a.Resolue(a.InstantDeLaFrappe), Is.False, "le coup se résout avant la fin de la fenêtre du joueur");
+            Assert.That(a.Resolue(a.InstantDeLaFrappe + RETARD_S), Is.True);
+        }
+
+        [Test]
+        public void UnRetardNegatifNeFaitPasFrapperAvantLeTemps()
+        {
+            var h = HorlogeDEssai();
+            AttaqueDeLEnnemi.Preparer(h, Echantillons(h, 3.5), r.tempsDAnnonce, -RETARD_S, Vector2.zero, r.rayonDeLaZone, out var a);
+            Assert.That(a.RetardDeResolution, Is.EqualTo(0));
+            Assert.That(a.Resolue(a.InstantDeLaFrappe - RETARD_S / 2), Is.False);
+        }
+
+        [Test]
+        public void UneListeDeTempsQuiFinitAvantLaFrappeNeLanceAucuneAttaque()
+        {
+            var h = new Horloge(CarteDesTemps.ATempoVariable(TEMPO, 0, new[] { 0.0, 0.5, 1.0 }), 48000);
+            Assert.That(AttaqueDeLEnnemi.Preparer(h, Echantillons(h, 1.5), r.tempsDAnnonce, RETARD_S, Vector2.zero, r.rayonDeLaZone, out _), Is.False);
+        }
+
+        [Test]
+        public void LaZoneEstPoseeDevantLEnnemiVersLeHeros()
+        {
+            var h = HorlogeDEssai();
+            var ennemi = new Ennemi(r);
+            var heros = Vector2.right * (r.porteeDeDeclenchement / 2);
+            ennemi.Avancer(0.01f, Vector2.zero, heros, h, Echantillons(h, 2.5), RETARD_S);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Annonce));
+            Assert.That(ennemi.Attaque.Centre.x, Is.EqualTo(r.avanceeDeLaZone).Within(1e-5));
+            Assert.That(ennemi.Attaque.Centre.y, Is.EqualTo(0).Within(1e-5));
+            Assert.That(ennemi.Attaque.Rayon, Is.EqualTo(r.rayonDeLaZone));
+            var pas = ennemi.Avancer(0.01f, Vector2.zero, heros * 10, h, Echantillons(h, 2.6), RETARD_S);
+            Assert.That(pas.Deplacement, Is.EqualTo(Vector2.zero), "l'ennemi bouge pendant son annonce");
+        }
+
+        // Mène l'ennemi, le héros à portée, jusqu'à l'annonce d'une attaque à partir du temps `temps`.
+        static Ennemi EnAnnonce(ReglagesDeLEnnemi r, Horloge h, double temps)
+        {
+            var ennemi = new Ennemi(r);
+            ennemi.Avancer(0.01f, Vector2.zero, Vector2.right, h, Echantillons(h, temps), RETARD_S);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Annonce));
+            return ennemi;
+        }
+
+        [Test]
+        public void ApresSaFrappeLEnnemiRecupereSesTempsPuisRepart()
+        {
+            var h = HorlogeDEssai();
+            var ennemi = EnAnnonce(r, h, 2.5);
+            var a = ennemi.Attaque;
+            var pas = ennemi.Avancer(0.01f, Vector2.zero, Vector2.right, h, Echantillons(h, a.Frappe + 0.3), RETARD_S);
+            Assert.That(pas.Frappe, Is.True);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Recuperation));
+            Assert.That(ennemi.ZoneVisible, Is.False, "la zone reste après le coup");
+            ennemi.Avancer(0.01f, Vector2.zero, Vector2.right, h, Echantillons(h, a.Frappe + r.tempsDeRecuperation - 0.1), RETARD_S);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Recuperation));
+            ennemi.Avancer(0.01f, Vector2.zero, Vector2.right, h, Echantillons(h, a.Frappe + r.tempsDeRecuperation), RETARD_S);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Approche));
+        }
+
+        [Test]
+        public void EtourdiLEnnemiPerdSonAttaqueEtResteSesTemps()
+        {
+            var h = HorlogeDEssai();
+            var ennemi = EnAnnonce(r, h, 2.5);
+            ennemi.Etourdir(h, Echantillons(h, 3.2));
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Etourdi));
+            Assert.That(ennemi.ZoneVisible, Is.False);
+            var pas = ennemi.Avancer(0.01f, Vector2.zero, Vector2.right, h, Echantillons(h, 3 + r.tempsDEtourdissement - 0.1), RETARD_S);
+            Assert.That(pas.Frappe, Is.False, "l'attaque perdue frappe quand même");
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Etourdi));
+            ennemi.Avancer(0.01f, Vector2.zero, Vector2.right, h, Echantillons(h, 3 + r.tempsDEtourdissement), RETARD_S);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Approche));
+        }
+
+        [Test]
+        public void AZeroLEnnemiTombePuisRevientLaViePleine()
+        {
+            var h = HorlogeDEssai();
+            var ennemi = EnAnnonce(r, h, 2.5);
+            Assert.That(ennemi.Encaisser(r.pointsDeVie / 2, h, Echantillons(h, 3.1)), Is.False);
+            Assert.That(ennemi.PointsDeVie, Is.EqualTo(r.pointsDeVie / 2).Within(1e-4));
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Annonce), "un coup reçu coupe l'annonce");
+            Assert.That(ennemi.Encaisser(r.pointsDeVie, h, Echantillons(h, 3.2)), Is.True);
+            Assert.That(ennemi.PointsDeVie, Is.EqualTo(0));
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Tombe));
+            Assert.That(ennemi.ZoneVisible, Is.False);
+            Assert.That(ennemi.Encaisser(1, h, Echantillons(h, 3.3)), Is.False, "l'ennemi tombé tombe deux fois");
+
+            var tombe = ennemi.Avancer(0.01f, Vector2.zero, Vector2.right * 10, h, Echantillons(h, 3 + r.tempsAvantLeRetour - 0.1), RETARD_S);
+            Assert.That(tombe.Deplacement, Is.EqualTo(Vector2.zero), "l'ennemi tombé bouge");
+            Assert.That(tombe.Revenu, Is.False);
+            var retour = ennemi.Avancer(0.01f, Vector2.zero, Vector2.right * 10, h, Echantillons(h, 3 + r.tempsAvantLeRetour), RETARD_S);
+            Assert.That(retour.Revenu, Is.True);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Approche));
+            Assert.That(ennemi.PointsDeVie, Is.EqualTo(r.pointsDeVie));
+        }
+
+        [Test]
+        public void LAssetDeLEnnemiEstEntierementRegle()
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(CHEMIN_DU_REGLAGE);
+            Assert.That(asset, Is.Not.Null);
+            var champs = typeof(ReglagesDeLEnnemi).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+                .Where(f => f.FieldType == typeof(float) || f.FieldType == typeof(int)).ToList();
+            Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
+            var nonRegles = champs.Where(f => !(Convert.ToSingle(f.GetValue(asset)) > 0)).Select(f => f.Name).ToList();
+            Assert.That(nonRegles, Is.Empty, "champs à 0 ou négatifs, donc non réglés : " + string.Join(", ", nonRegles));
+        }
+    }
+}

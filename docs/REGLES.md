@@ -769,7 +769,87 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   sous le héros qui frappe pile sur un temps, puis l'écran du temps, calibrage
   en cours.
 
+## Les ennemis
+
+Un seul type d'ennemi pour l'instant : l'ennemi de contact. Son code vit dans
+`unity/Assets/Larsen/Ennemis/`.
+
+**Le temps de ses coups se lit sur l'horloge audio**, comme le jugement d'un
+geste : chaque attaque s'annonce un nombre entier de temps à l'avance et frappe
+sur un temps de la carte. Seule sa marche compte en secondes de jeu.
+
+**Ce qu'il fait, état par état**
+
+- **Approche.** Il marche droit sur le héros, à sa vitesse, jusqu'à la portée de
+  déclenchement (de centre à centre), sans la dépasser.
+- **Annonce.** À portée, il décide son attaque. Elle commence au prochain temps
+  de l'horloge, ou au temps même si l'échantillon en cours tombe dessus, et
+  frappe `tempsDAnnonce` temps plus loin. Une carte à liste de temps qui finit
+  avant la frappe ne lance aucune attaque. L'ennemi reste planté pendant
+  l'annonce.
+- **La zone.** Un disque au sol, de rayon `rayonDeLaZone`, dont le centre est
+  posé `avanceeDeLaZone` devant l'ennemi, vers le héros, au moment de la
+  décision. Il ne bouge plus ensuite. La zone se voit à partir de l'instant du
+  temps du début, se remplit en ligne droite et est pleine sur le temps de la
+  frappe. Avant le début et après la résolution, elle ne se voit pas.
+- **La résolution.** Le coup se résout à l'instant de la frappe plus un retard :
+  la fin de la fenêtre où un geste du joueur, corrigé de son décalage calibré,
+  est encore sur le temps de la frappe. Ce retard n'est jamais négatif, donc le
+  coup ne se résout jamais avant son temps. Ce que le coup fait au héros est
+  écrit dans « La défense ».
+- **Récupération.** Après le coup, jusqu'au temps de la frappe plus
+  `tempsDeRecuperation`, puis il approche de nouveau.
+- **Étourdi.** Quand son coup lui est renvoyé : son attaque est perdue, et il
+  reste planté jusqu'au dernier temps atteint plus `tempsDEtourdissement`.
+- **Tombé.** Ses points de vie à zéro, il ne bouge ni ne frappe. Au dernier temps
+  atteint plus `tempsAvantLeRetour`, il revient, la vie pleine. Un coup reçu ne
+  coupe pas son annonce.
+
+**Sans morceau qui joue**, l'ennemi approche mais ne frappe pas : rien de ce qui
+se compte en temps ne s'écoule.
+
+### Les réglages de l'ennemi
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Ennemis/ReglagesDeLEnnemi.asset`,
+et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main.
+
+| réglage | champ | valeur |
+|---|---|---|
+| vitesse d'approche | `vitesseDApproche` | 3,5 m/s |
+| portée de déclenchement | `porteeDeDeclenchement` | 2,5 m |
+| durée de l'annonce | `tempsDAnnonce` | 2 temps |
+| rayon de la zone | `rayonDeLaZone` | 1,6 m |
+| avancée de la zone | `avanceeDeLaZone` | 1,2 m |
+| dégâts du coup | `degatsDuCoup` | 1 point de vie du héros |
+| récupération | `tempsDeRecuperation` | 2 temps |
+| points de vie | `pointsDeVie` | 60 points |
+| dégâts d'un coup renvoyé | `degatsDuRenvoi` | 20 points |
+| étourdissement | `tempsDEtourdissement` | 2 temps |
+| retour après la chute | `tempsAvantLeRetour` | 4 temps |
+| durée de l'éclair | `dureeDeLEclair` | 0,15 s |
+| hauteur de la zone | `hauteurDeLaZone` | 0,03 m au-dessus du sol |
+| épaisseur du contour | `epaisseurDuContour` | 0,06 m |
+| segments de la zone | `segmentsDeLaZone` | 48 |
+
+### Ses preuves
+
+`EnnemiTests`, dans les tests EditMode `Larsen.Tests`, joués par le passage du
+PC :
+
+- Le morceau joue sur une horloge audio simulée, qui avance par tampons de 256
+  ou 512 échantillons, à 48 000 ou 44 100 Hz, et se lit à des images de 7 à
+  33 ms. Le héros se tient à portée, et l'ennemi enchaîne 200 attaques.
+- Pour chacune, on vérifie trois choses. Elle commence sur un temps de la carte.
+  Elle frappe exactement `tempsDAnnonce` temps plus loin. Sa zone apparaît,
+  puis est pleine, au plus une image et un tampon après le temps du début, puis
+  après celui de la frappe, et jamais avant.
+- Le contrôle échoue sur un relevé vide. Il voit aussi deux ennemis fautifs :
+  celui qui montre sa zone à l'image de sa décision, et celui qui frappe un temps
+  trop tôt.
+- Un `tempsDAnnonce` changé dans le réglage change l'annonce. Sans morceau,
+  aucune frappe.
+
 ## Les sections à venir
 
-Chacune est écrite par le lot qui pose la règle : les ennemis, la défense, le
-combo et les couches, les salles, le butin.
+Chacune est écrite par le lot qui pose la règle : la défense, le combo et les
+couches, les salles, le butin.

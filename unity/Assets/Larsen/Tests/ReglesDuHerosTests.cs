@@ -11,8 +11,9 @@ using UnityEngine;
 
 namespace Larsen.Tests
 {
-    // Garde les sections « Le héros » et « Le jugement du temps » de docs/REGLES.md : chacune a son tableau des
-    // réglages, qui dit champ par champ la valeur de son asset (`ReglagesDuHeros`, `ReglagesDuTemps`). Chaque champ
+    // Garde les sections « Le héros », « Les ennemis » et « Le jugement du temps » de docs/REGLES.md : chacune a son
+    // tableau des réglages, qui dit champ par champ la valeur de son asset (`ReglagesDuHeros`, `ReglagesDeLEnnemi`,
+    // `ReglagesDuTemps`). Chaque champ
     // chiffré de la classe y a sa ligne, aucune ligne ne parle d'un champ qui n'existe pas, et chaque valeur égale
     // celle de l'asset. La lecture du tableau et la comparaison
     // sont des fonctions pures, prouvées sur de petits textes où un champ manque, où une valeur diffère, où un
@@ -50,6 +51,34 @@ namespace Larsen.Tests
 
             var fautes = Fautes(tableau, champs);
             Assert.That(fautes, Is.Empty, "le tableau de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        const string TITRE_DES_ENNEMIS = "## Les ennemis";
+
+        // Le tableau des réglages de l'ennemi dit, champ par champ, la valeur de son asset : chaque champ chiffré de
+        // `ReglagesDeLEnnemi` y a sa ligne, et aucune ligne ne parle d'un champ qui n'existe pas.
+        [Test]
+        public void LeTableauDesReglagesDeLEnnemiEstEgalALAsset()
+        {
+            string chemin = CheminDesRegles;
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = Section(File.ReadAllText(chemin), TITRE_DES_ENNEMIS);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DES_ENNEMIS + " »");
+
+            var tableau = Tableau(section);
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans la section « Les ennemis » : le contrôle ne prouve rien");
+
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(EnnemiTests.CHEMIN_DU_REGLAGE);
+            Assert.That(asset, Is.Not.Null, "le réglage de l'ennemi n'est pas à " + EnnemiTests.CHEMIN_DU_REGLAGE);
+            var champs = typeof(ReglagesDeLEnnemi)
+                .GetFields(BindingFlags.Public | BindingFlags.Instance)
+                .Where(f => f.FieldType == typeof(float) || f.FieldType == typeof(int))
+                .Select(f => (f.Name, Convert.ToSingle(f.GetValue(asset))))
+                .ToList();
+            Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
+
+            var fautes = Fautes(tableau, champs);
+            Assert.That(fautes, Is.Empty, "le tableau de l'ennemi de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
         }
 
         const string TITRE_DU_TEMPS = "## Le jugement du temps";
