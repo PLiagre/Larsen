@@ -109,3 +109,24 @@ def test_la_premiere_scene_du_build_existe():
     assert scenes, "aucune scène active dans la liste du build"
     for scene in scenes:
         assert (UNITY / scene).is_file(), scene
+
+
+def test_le_travail_unity_extrait_et_surveille_ce_que_le_projet_lit_hors_de_son_dossier():
+    """Le défaut : `unity.yml` n'extrayait que `unity/`. Le jour où le projet a lu le cœur comme un paquet
+    local (`file:../../coeur/…`), Unity n'a plus trouvé son `package.json` sur le runner, et le travail est
+    resté rouge sur un projet qui compilait. La référence vient du manifeste des paquets, pas d'une liste."""
+    manifeste = json.loads((UNITY / "Packages" / "manifest.json").read_text(encoding="utf-8"))
+    locaux = [valeur[len("file:"):] for valeur in manifeste["dependencies"].values() if valeur.startswith("file:")]
+    dossiers = {pc.PROJET_UNITY.as_posix()}
+    for chemin in locaux:
+        paquet = (UNITY / "Packages" / chemin).resolve()
+        assert (paquet / "package.json").is_file(), f"le paquet local {chemin} n'a pas de package.json"
+        dossiers.add(paquet.relative_to(RACINE.resolve()).parts[0])
+    texte = (RACINE / ".github" / "workflows" / "unity.yml").read_text(encoding="utf-8")
+    [bloc] = re.findall(r"sparse-checkout: \|\n((?:[ ]+\S+\n)+)", texte)
+    extraits = set(bloc.split())
+    surveilles = set(re.findall(r'- "([^"*]+)/\*\*"', texte))
+    for dossier in sorted(dossiers):
+        assert dossier in extraits, f"unity.yml n'extrait pas {dossier}/ : Unity n'y trouverait pas ce qu'il lit"
+        assert dossier in surveilles, f"une poussée sur {dossier}/ ne relance pas unity.yml"
+
