@@ -19,6 +19,29 @@ MonoBehaviour:
   porteeDuCoup: 1.8
   demiAngleDuCoup: 60
   degatsDuCoup: 10
+  dureeDeLElanDeLaSpeciale: 0.25
+  dureeDuCoupDeLaSpeciale: 0.12
+  dureeDeLaRecuperationDeLaSpeciale: 0.35
+  porteeDeLaSpeciale: 2.8
+  demiAngleDeLaSpeciale: 100
+  degatsDeLaSpeciale: 25
+  chargeMaximaleDeLUltime: 8
+  chargeParGesteJuste: 1
+  dureeDeLElanDeLUltime: 0.2
+  dureeDuCoupDeLUltime: 0.12
+  dureeDeLaRecuperationDeLUltime: 0.3
+  rayonDeLUltime: 6
+  degatsDeLUltime: 60
+  frequenceDeLUltime: 110
+  rapportDuPartielDeLUltime: 1.5
+  dureeDuSonDeLUltime: 0.6
+  volumeDeLUltime: 0.6
+  tailleMaximaleDesEffets: 6
+  opaciteMaximaleDesEffets: 0.35
+  hauteurDesEffets: 0.012
+  segmentsDesEffets: 64
+  epaisseurDeLOnde: 0.7
+  couleurDesEffets: {r: 0.7, g: 0.9, b: 1, a: 0.35}
   dureeDuDash: 0.18
   distanceDuDash: 4.5
   dureeDeLaParade: 0.4
@@ -42,6 +65,14 @@ MonoBehaviour:
   largeurDuMotVie: 48
   ecartDuMotVie: 12
   couleurDuMotVie: {r: 0.78, g: 0.9, b: 1, a: 1}
+  tailleDuMotUltime: 18
+  largeurDuMotUltime: 62
+  tailleDUnCran: 16
+  ecartEntreLesCrans: 6
+  ecartDeLaJaugeDeLUltime: 12
+  couleurDUnCranCharge: {r: 0.55, g: 0.85, b: 1, a: 1}
+  couleurDUnCranVide: {r: 0.2, g: 0.25, b: 0.34, a: 0.6}
+  couleurDeLUltimePret: {r: 0.93, g: 0.97, b: 1, a: 1}
   margeDuPanneau: 16
   largeurDuPanneau: 380
   rembourrageDuPanneau: 10
@@ -53,6 +84,7 @@ MonoBehaviour:
   rangeesDeLaPhraseHorsDuTemps: 2
   rangeesDeLaPhraseDeLaVie: 2
   rangeesDeLaPhraseDuCombo: 3
+  rangeesDeLaPhraseDeLUltime: 2
   couleurDuFondDuPanneau: {r: 0.09, g: 0.12, b: 0.18, a: 1}
   couleurDuTexteDuPanneau: {r: 0.82, g: 0.9, b: 1, a: 1}
   margeDuBandeau: 16

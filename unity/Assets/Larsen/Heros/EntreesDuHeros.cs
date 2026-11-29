@@ -9,7 +9,10 @@ namespace Larsen
     //     lettre : `<Keyboard>/w` est la touche Z d'un clavier AZERTY et la touche W d'un QWERTY.
     //   - attaquer : le bouton ouest de la manette ; le clic gauche, qui vise le point du sol sous le curseur.
     //   - dasher : le bouton sud de la manette ; la barre d'espace.
-    //   - parer : la gâchette haute gauche de la manette ; le clic droit.
+    //   - parer : le bouton de tranche gauche de la manette ; le clic droit.
+    //   - la spéciale : le bouton nord de la manette ; la touche E, lue à sa place sur le clavier. Au clavier, elle vise
+    //     le point du sol sous le curseur, comme l'attaque.
+    //   - l'ultime : le bouton de tranche droit de la manette ; la touche R, lue à sa place.
     // Une pression se lit à l'image où elle arrive (`Lire`), et aucune n'attend la musique.
     public sealed class EntreesDuHeros : IDisposable
     {
@@ -17,14 +20,18 @@ namespace Larsen
         public readonly InputAction Attaque;
         public readonly InputAction Dash;
         public readonly InputAction Parade;
+        public readonly InputAction Speciale;
+        public readonly InputAction Ultime;
 
         // Ce que le joueur a fait à cette image.
         public struct Image
         {
             public Vector2 marche;
-            public bool attaque, dash, parade;
-            // L'attaque vient de la souris : elle vise `pointeur`, en pixels d'écran.
+            public bool attaque, dash, parade, speciale, ultime;
+            // L'attaque vient de la souris, ou la spéciale du clavier d'un joueur à la souris : elles visent `pointeur`,
+            // en pixels d'écran.
             public bool attaqueALaSouris;
+            public bool specialeALaSouris;
             public Vector2 pointeur;
         }
 
@@ -50,6 +57,14 @@ namespace Larsen
             Parade = new InputAction("Parade", InputActionType.Button);
             Parade.AddBinding("<Gamepad>/leftShoulder");
             Parade.AddBinding("<Mouse>/rightButton");
+
+            Speciale = new InputAction("Speciale", InputActionType.Button);
+            Speciale.AddBinding("<Gamepad>/buttonNorth");
+            Speciale.AddBinding("<Keyboard>/e");
+
+            Ultime = new InputAction("Ultime", InputActionType.Button);
+            Ultime.AddBinding("<Gamepad>/rightShoulder");
+            Ultime.AddBinding("<Keyboard>/r");
         }
 
         public void Activer()
@@ -58,6 +73,8 @@ namespace Larsen
             Attaque.Enable();
             Dash.Enable();
             Parade.Enable();
+            Speciale.Enable();
+            Ultime.Enable();
         }
 
         public void Couper()
@@ -66,6 +83,8 @@ namespace Larsen
             Attaque.Disable();
             Dash.Disable();
             Parade.Disable();
+            Speciale.Disable();
+            Ultime.Disable();
         }
 
         public Image Lire()
@@ -76,11 +95,19 @@ namespace Larsen
                 attaque = Attaque.WasPressedThisFrame(),
                 dash = Dash.WasPressedThisFrame(),
                 parade = Parade.WasPressedThisFrame(),
+                speciale = Speciale.WasPressedThisFrame(),
+                ultime = Ultime.WasPressedThisFrame(),
             };
             if (image.attaque && Attaque.activeControl?.device is Mouse souris)
             {
                 image.attaqueALaSouris = true;
                 image.pointeur = souris.position.ReadValue();
+            }
+            // La spéciale pressée au clavier vise le curseur, s'il y a une souris.
+            if (image.speciale && Speciale.activeControl?.device is Keyboard && Mouse.current != null)
+            {
+                image.specialeALaSouris = true;
+                image.pointeur = Mouse.current.position.ReadValue();
             }
             return image;
         }
@@ -91,6 +118,8 @@ namespace Larsen
             Attaque.Dispose();
             Dash.Dispose();
             Parade.Dispose();
+            Speciale.Dispose();
+            Ultime.Dispose();
         }
     }
 }

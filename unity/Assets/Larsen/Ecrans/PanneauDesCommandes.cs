@@ -9,8 +9,8 @@ namespace Larsen
     // Le panneau des commandes : un petit panneau plein dans le coin bas gauche de l'écran, sur une toile posée par-dessus
     // le jeu, fabriquée par script au démarrage et jamais posée dans la scène.
     //   - Une ligne par action du héros et une pour la pause, dérivées des liaisons réelles (`LegendesDesCommandes`), puis les
-    //     phrases sur l'anneau, sur la zone de l'ennemi, sur le hors-temps, sur la vie et, quand le morceau a ses couches,
-    //     sur le combo, dont les chiffres se lisent dans leurs réglages.
+    //     phrases sur l'anneau, sur la zone de l'ennemi, sur le hors-temps, sur la vie, sur le combo quand le morceau a ses
+    //     couches, et sur l'ultime ; leurs chiffres se lisent dans les réglages.
     //   - Le fond est opaque, dans des couleurs froides, hors de la famille du danger. Il ne reçoit aucune entrée : ni
     //     EventSystem, ni lanceur de rayons, ni élément qui se laisse viser.
     //   - Sa toile passe sous celle de la pause, sous celles de la jauge et du compteur. Tant qu'un écran a pris la main
@@ -57,6 +57,7 @@ namespace Larsen
                 new PhraseDuPanneau(LegendesDesCommandes.PHRASE_DE_LA_VIE, reglages.rangeesDeLaPhraseDeLaVie),
             };
             if (couches != null) phrases.Add(new PhraseDuPanneau(LegendesDesCommandes.PhraseDuCombo(couches), reglages.rangeesDeLaPhraseDuCombo));
+            phrases.Add(new PhraseDuPanneau(LegendesDesCommandes.PhraseDeLUltime(reglages), reglages.rangeesDeLaPhraseDeLUltime));
             return phrases;
         }
 

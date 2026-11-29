@@ -37,6 +37,14 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "arene-au-depart", "ennemi-a-portee", "heros-tombe" }));
         }
 
+        // La spéciale, puis l'ultime, puis la jauge pleine : chacun reprend le héros que le précédent a laissé.
+        [Test]
+        public void LeGroupeSpecialeEtUltimeJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("speciale-et-ultime").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-speciale", "b-ultime", "c-pret" }));
+        }
+
         // Les scénarios de la pause reprennent la pause que le premier a ouverte : la mesure commence dans « calibrage » et
         // finit dans « mesure-refusee ».
         [Test]

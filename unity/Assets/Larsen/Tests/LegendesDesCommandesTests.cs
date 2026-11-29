@@ -82,8 +82,8 @@ namespace Larsen.Tests
             var lignes = Lignes();
             Assert.That(ActionsDe(typeof(EntreesDuHeros)), Is.GreaterThan(0), "aucune action lue sur les entrées du héros : le test ne prouve rien");
             Assert.That(lignes, Has.Count.EqualTo(ActionsDe(typeof(EntreesDuHeros)) + 1), "il n'y a pas une ligne par action du héros, plus la pause");
-            Assert.That(lignes.Select(l => l.action), Is.EqualTo(new[] { heros.Marche.name, heros.Attaque.name, heros.Dash.name, heros.Parade.name, temps.Ouvrir.name }));
-            Assert.That(lignes.Select(l => l.verbe), Is.EqualTo(new[] { "marcher", "frapper", "dasher", "parer", "pause" }));
+            Assert.That(lignes.Select(l => l.action), Is.EqualTo(new[] { heros.Marche.name, heros.Attaque.name, heros.Dash.name, heros.Parade.name, heros.Speciale.name, heros.Ultime.name, temps.Ouvrir.name }));
+            Assert.That(lignes.Select(l => l.verbe), Is.EqualTo(new[] { "marcher", "frapper", "dasher", "parer", "spéciale", "ultime", "pause" }));
         }
 
         [Test]
@@ -211,15 +211,51 @@ namespace Larsen.Tests
             Assert.That(Ligne("frapper").manette, Is.EqualTo("X (bouton de gauche) ou RT (gâchette droite)"));
         }
 
+        [Test]
+        public void LaSpecialeNommeLeBoutonDuHautEtLaToucheEEtDitLePlusFort()
+        {
+            var speciale = Ligne("spéciale");
+            Assert.That(speciale.manette, Is.EqualTo("Y (bouton du haut)"));
+            Assert.That(speciale.clavier, Is.EqualTo("E"));
+            Assert.That(speciale.effetDuTemps, Does.Contain("plus large").And.Contain("sur le temps").And.Contain("+50 %"));
+        }
+
+        [Test]
+        public void LUltimeNommeLeBoutonDeTrancheDroitEtLaToucheREtDitSaJauge()
+        {
+            var ultime = Ligne("ultime");
+            Assert.That(ultime.manette, Is.EqualTo("RB (bouton de tranche droit)"));
+            Assert.That(ultime.clavier, Is.EqualTo("R"));
+            Assert.That(ultime.effetDuTemps, Does.Contain("jauge pleine").And.Contain("sur le temps").And.Contain("+50 %"));
+        }
+
+        [Test]
+        public void LaPhraseDeLUltimeDitSaChargeEtSuitLesReglages()
+        {
+            var reglages = HerosTests.ReglageLivre();
+            try
+            {
+                string phrase = LegendesDesCommandes.PhraseDeLUltime(reglages);
+                Assert.That(phrase, Does.StartWith("Ultime").And.Contain("geste sur le temps").And.Contain("Pleine (" + reglages.chargeMaximaleDeLUltime + ")").And.Contain("se vide"));
+                reglages.chargeMaximaleDeLUltime += 4;
+                Assert.That(LegendesDesCommandes.PhraseDeLUltime(reglages), Does.Contain("Pleine (" + reglages.chargeMaximaleDeLUltime + ")"), "la phrase ne suit pas la charge de la donnée");
+                Assert.That(() => LegendesDesCommandes.PhraseDeLUltime(null), Throws.InvalidOperationException);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(reglages);
+            }
+        }
+
         // ------------------------------- ce qui doit échouer
 
         [Test]
         public void UneActionSansVerbeEchoue()
         {
-            var speciale = ActionDEssai("Speciale", "<Gamepad>/buttonNorth", "<Keyboard>/e");
-            var erreur = Assert.Throws<InvalidOperationException>(() => LegendesDesCommandes.Lignes(new[] { speciale }, reglagesDuTemps, Azerty));
-            Assert.That(erreur.Message, Does.Contain("Speciale"), "l'erreur ne nomme pas l'action sans verbe");
-            speciale.Dispose();
+            var saut = ActionDEssai("Saut", "<Gamepad>/buttonNorth", "<Keyboard>/e");
+            var erreur = Assert.Throws<InvalidOperationException>(() => LegendesDesCommandes.Lignes(new[] { saut }, reglagesDuTemps, Azerty));
+            Assert.That(erreur.Message, Does.Contain("Saut"), "l'erreur ne nomme pas l'action sans verbe");
+            saut.Dispose();
         }
 
         // Des entrées d'essai : les actions sont lues par réflexion, comme celles du héros ; ce qui n'est ni public ni une
@@ -227,7 +263,7 @@ namespace Larsen.Tests
         sealed class EntreesDEssai
         {
             public readonly InputAction Marche = ActionDEssai("Marche", "<Gamepad>/leftStick", "<Keyboard>/w");
-            public readonly InputAction Speciale = ActionDEssai("Speciale", "<Gamepad>/buttonNorth", "<Keyboard>/e");
+            public readonly InputAction Saut = ActionDEssai("Saut", "<Gamepad>/buttonNorth", "<Keyboard>/e");
             public readonly int pas = 3;
             readonly InputAction cachee = ActionDEssai("Cachee", null, null);
             public static readonly InputAction statique = ActionDEssai("Statique", null, null);
@@ -238,11 +274,11 @@ namespace Larsen.Tests
         {
             var entrees = new EntreesDEssai();
             var actions = LegendesDesCommandes.ActionsPubliques(entrees);
-            Assert.That(actions.Select(a => a.name), Is.EqualTo(new[] { "Marche", "Speciale" }));
+            Assert.That(actions.Select(a => a.name), Is.EqualTo(new[] { "Marche", "Saut" }));
             Assert.That(actions[0], Is.SameAs(entrees.Marche));
 
             var erreur = Assert.Throws<InvalidOperationException>(() => LegendesDesCommandes.Lignes(actions, reglagesDuTemps, Azerty));
-            Assert.That(erreur.Message, Does.Contain("Speciale"));
+            Assert.That(erreur.Message, Does.Contain("Saut"));
         }
 
         [Test]
@@ -250,7 +286,7 @@ namespace Larsen.Tests
         {
             var actions = LegendesDesCommandes.ActionsPubliques(heros);
             Assert.That(actions, Has.Count.EqualTo(ActionsDe(typeof(EntreesDuHeros))));
-            Assert.That(actions, Is.EquivalentTo(new[] { heros.Marche, heros.Attaque, heros.Dash, heros.Parade }));
+            Assert.That(actions, Is.EquivalentTo(new[] { heros.Marche, heros.Attaque, heros.Dash, heros.Parade, heros.Speciale, heros.Ultime }));
         }
 
         [TestCase("<Gamepad>/rightStickPress", "<Keyboard>/e", "rightStickPress", TestName = "UneLiaisonDeManetteSansNomEchoue")]

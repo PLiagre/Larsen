@@ -1,0 +1,561 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Larsen.Tests
+{
+    // Les cinq actions du héros : l'attaque, le dash, la parade, la spéciale et l'ultime.
+    //   - L'automate, sans scène : pour chaque état et chaque action, si elle part ou si elle est refusée, tel que le
+    //     tableau de docs/REGLES.md le dit ; ce que chacune interrompt, ce qui l'interrompt ; les phases et les durées de
+    //     la spéciale et de l'ultime ; la charge de l'ultime, plafonnée, qui se vide à l'usage.
+    //   - En scène, sur une horloge audio posée par le test : la spéciale et l'ultime partent à la pression, touchent
+    //     plus large et plus loin, portent le même bonus sur le temps ; la charge monte d'un cran par geste sur le temps
+    //     et ne bouge pas sur un geste hors du temps.
+    // Tous les chiffres viennent des réglages livrés.
+    public class CinqActionsTests
+    {
+        static readonly Vector3 AILLEURS = new Vector3(300, 0, 300);
+        const int TEMPS_VISE = 8;
+
+        sealed class SourceAudioPosee : ISourceAudio
+        {
+            public double TempsDsp { get; set; }
+            public int Frequence => 48000;
+        }
+
+        ReglagesDuHeros r;
+        ReglagesDuTemps temps;
+        readonly List<Object> aDetruire = new List<Object>();
+
+        [SetUp]
+        public void Preparer()
+        {
+            r = HerosTests.ReglageLivre();
+            temps = HorlogeDuMorceauTests.ReglagesLivres();
+        }
+
+        [TearDown]
+        public void Ranger()
+        {
+            foreach (var objet in aDetruire)
+                if (objet != null) Object.DestroyImmediate(objet);
+            aDetruire.Clear();
+            Object.DestroyImmediate(r);
+            Object.DestroyImmediate(temps);
+        }
+
+        // ------------------------------- l'automate : d'où part chaque action
+
+        // Un héros dont l'ultime est chargé à plein.
+        Heros Charge()
+        {
+            var h = new Heros(r);
+            for (int i = 0; i < r.chargeMaximaleDeLUltime; i++) h.Charger();
+            Assert.That(h.UltimePret, Is.True, "l'ultime n'est pas prêt après " + r.chargeMaximaleDeLUltime + " crans");
+            return h;
+        }
+
+        // Mène un héros, l'ultime chargé, jusqu'au milieu de l'état voulu. L'ultime reste chargé, sauf dans les états de
+        // l'ultime lui-même, où il vient de se vider.
+        Heros Dans(EtatDuHeros etat)
+        {
+            var h = Charge();
+            switch (etat)
+            {
+                case EtatDuHeros.Libre:
+                    break;
+                case EtatDuHeros.Elan:
+                case EtatDuHeros.Coup:
+                case EtatDuHeros.Recuperation:
+                    Assert.That(h.Presser(ActionDuHeros.Attaque), Is.True);
+                    h.Avancer(etat == EtatDuHeros.Elan ? r.dureeDeLElan / 2
+                        : etat == EtatDuHeros.Coup ? r.dureeDeLElan + r.dureeDuCoup / 2
+                        : r.dureeDeLElan + r.dureeDuCoup + r.dureeDeLaRecuperation / 2);
+                    break;
+                case EtatDuHeros.Dash:
+                    Assert.That(h.Presser(ActionDuHeros.Dash), Is.True);
+                    h.Avancer(r.dureeDuDash / 2);
+                    break;
+                case EtatDuHeros.Parade:
+                case EtatDuHeros.RecuperationDeLaParade:
+                    Assert.That(h.Presser(ActionDuHeros.Parade), Is.True);
+                    h.Avancer(etat == EtatDuHeros.Parade ? r.dureeDeLaParade / 2 : r.dureeDeLaParade + r.dureeDeLaRecuperationDeLaParade / 2);
+                    break;
+                case EtatDuHeros.ElanDeLaSpeciale:
+                case EtatDuHeros.CoupDeLaSpeciale:
+                case EtatDuHeros.RecuperationDeLaSpeciale:
+                    Assert.That(h.Presser(ActionDuHeros.Speciale), Is.True);
+                    h.Avancer(etat == EtatDuHeros.ElanDeLaSpeciale ? r.dureeDeLElanDeLaSpeciale / 2
+                        : etat == EtatDuHeros.CoupDeLaSpeciale ? r.dureeDeLElanDeLaSpeciale + r.dureeDuCoupDeLaSpeciale / 2
+                        : r.dureeDeLElanDeLaSpeciale + r.dureeDuCoupDeLaSpeciale + r.dureeDeLaRecuperationDeLaSpeciale / 2);
+                    break;
+                default:
+                    Assert.That(h.Presser(ActionDuHeros.Ultime), Is.True);
+                    h.Avancer(etat == EtatDuHeros.ElanDeLUltime ? r.dureeDeLElanDeLUltime / 2
+                        : etat == EtatDuHeros.CoupDeLUltime ? r.dureeDeLElanDeLUltime + r.dureeDuCoupDeLUltime / 2
+                        : r.dureeDeLElanDeLUltime + r.dureeDuCoupDeLUltime + r.dureeDeLaRecuperationDeLUltime / 2);
+                    break;
+            }
+            Assert.That(h.Etat, Is.EqualTo(etat), "le héros n'est pas dans l'état voulu : le test ne prouve rien");
+            return h;
+        }
+
+        // Le tableau de « Le héros » : pour chaque état, les actions qui partent. L'ultime n'y est compté que chargé à
+        // plein ; dans les états de l'ultime, il vient de se vider et ne peut pas repartir.
+        static readonly Dictionary<EtatDuHeros, ActionDuHeros[]> CE_QUI_PART = new Dictionary<EtatDuHeros, ActionDuHeros[]>
+        {
+            { EtatDuHeros.Libre, new[] { ActionDuHeros.Attaque, ActionDuHeros.Speciale, ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Ultime } },
+            { EtatDuHeros.Elan, new[] { ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Ultime } },
+            { EtatDuHeros.Coup, new[] { ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Ultime } },
+            { EtatDuHeros.Recuperation, new[] { ActionDuHeros.Attaque, ActionDuHeros.Speciale, ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Ultime } },
+            { EtatDuHeros.Dash, new[] { ActionDuHeros.Attaque, ActionDuHeros.Speciale, ActionDuHeros.Ultime } },
+            { EtatDuHeros.Parade, new[] { ActionDuHeros.Dash, ActionDuHeros.Ultime } },
+            { EtatDuHeros.RecuperationDeLaParade, new[] { ActionDuHeros.Dash, ActionDuHeros.Ultime } },
+            { EtatDuHeros.ElanDeLaSpeciale, new[] { ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Ultime } },
+            { EtatDuHeros.CoupDeLaSpeciale, new[] { ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Ultime } },
+            { EtatDuHeros.RecuperationDeLaSpeciale, new[] { ActionDuHeros.Attaque, ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Ultime } },
+            { EtatDuHeros.ElanDeLUltime, new ActionDuHeros[0] },
+            { EtatDuHeros.CoupDeLUltime, new ActionDuHeros[0] },
+            { EtatDuHeros.RecuperationDeLUltime, new[] { ActionDuHeros.Attaque, ActionDuHeros.Speciale, ActionDuHeros.Dash, ActionDuHeros.Parade } },
+        };
+
+        static IEnumerable<TestCaseData> ChaqueEtatEtChaqueAction()
+        {
+            foreach (EtatDuHeros etat in Enum.GetValues(typeof(EtatDuHeros)))
+                foreach (ActionDuHeros action in Enum.GetValues(typeof(ActionDuHeros)))
+                    yield return new TestCaseData(etat, action).SetName("Depuis" + etat + "_" + action);
+        }
+
+        [Test]
+        public void LeTableauCouvreChaqueEtatDuHeros()
+        {
+            var etats = Enum.GetValues(typeof(EtatDuHeros)).Cast<EtatDuHeros>().ToList();
+            Assert.That(etats, Has.Count.GreaterThan(10), "le héros n'a pas ses états : le tableau ne prouve rien");
+            Assert.That(CE_QUI_PART.Keys, Is.EquivalentTo(etats), "le tableau de ce qui part n'a pas une ligne par état du héros");
+            Assert.That(Enum.GetValues(typeof(ActionDuHeros)).Length, Is.EqualTo(5), "le héros n'a pas cinq actions");
+        }
+
+        [TestCaseSource(nameof(ChaqueEtatEtChaqueAction))]
+        public void UneActionPartOuEstRefuseeCommeLeTableauLeDit(EtatDuHeros etat, ActionDuHeros action)
+        {
+            var h = Dans(etat);
+            float temps = h.TempsDansLEtat;
+            int attaques = h.NumeroDAttaque;
+            bool attendu = CE_QUI_PART[etat].Contains(action);
+
+            Assert.That(h.Presser(action), Is.EqualTo(attendu), action + " depuis " + etat + (attendu ? " devrait partir" : " devrait être refusée"));
+            if (attendu)
+            {
+                Assert.That(h.Etat, Is.Not.EqualTo(etat).Or.EqualTo(PremierEtat(action)), "l'action acceptée ne change pas l'état");
+                Assert.That(h.Etat, Is.EqualTo(PremierEtat(action)), "l'action ne part pas à la pression même");
+                Assert.That(h.TempsDansLEtat, Is.EqualTo(0));
+            }
+            else
+            {
+                Assert.That(h.Etat, Is.EqualTo(etat), "une pression refusée change l'état");
+                Assert.That(h.TempsDansLEtat, Is.EqualTo(temps), "une pression refusée relance l'état");
+                Assert.That(h.NumeroDAttaque, Is.EqualTo(attaques));
+            }
+        }
+
+        static EtatDuHeros PremierEtat(ActionDuHeros action)
+        {
+            switch (action)
+            {
+                case ActionDuHeros.Attaque: return EtatDuHeros.Elan;
+                case ActionDuHeros.Speciale: return EtatDuHeros.ElanDeLaSpeciale;
+                case ActionDuHeros.Dash: return EtatDuHeros.Dash;
+                case ActionDuHeros.Parade: return EtatDuHeros.Parade;
+                default: return EtatDuHeros.ElanDeLUltime;
+            }
+        }
+
+        // ------------------------------- ce qui est coupé ne touche plus personne
+
+        [TestCase(EtatDuHeros.ElanDeLaSpeciale, ActionDuHeros.Dash)]
+        [TestCase(EtatDuHeros.CoupDeLaSpeciale, ActionDuHeros.Dash)]
+        [TestCase(EtatDuHeros.ElanDeLaSpeciale, ActionDuHeros.Parade)]
+        [TestCase(EtatDuHeros.CoupDeLaSpeciale, ActionDuHeros.Parade)]
+        public void LaSpecialeCoupeeNeTouchePlusPersonne(EtatDuHeros phase, ActionDuHeros coupure)
+        {
+            var h = Dans(phase);
+            Assert.That(h.Presser(coupure), Is.True);
+            var cible = new object();
+            h.Avancer(r.dureeDeLElanDeLaSpeciale + r.dureeDuCoupDeLaSpeciale);
+            Assert.That(h.CoupOuvert, Is.Null, "le coup de la spéciale coupée s'ouvre quand même");
+            Assert.That(h.Toucher(cible), Is.False, "la spéciale coupée touche encore");
+        }
+
+        [TestCase(EtatDuHeros.Elan)]
+        [TestCase(EtatDuHeros.CoupDeLaSpeciale)]
+        [TestCase(EtatDuHeros.Parade)]
+        [TestCase(EtatDuHeros.Dash)]
+        public void LUltimeCoupeCeQuIlInterromptEtRienNeLeCoupe(EtatDuHeros etat)
+        {
+            var h = Dans(etat);
+            Assert.That(h.Presser(ActionDuHeros.Ultime), Is.True);
+            Assert.That(h.Bloque, Is.False, "la parade coupée par l'ultime bloque encore");
+            Assert.That(h.TraverseLesCorps, Is.False, "le dash coupé par l'ultime traverse encore les corps");
+            foreach (ActionDuHeros action in Enum.GetValues(typeof(ActionDuHeros)))
+                Assert.That(h.Presser(action), Is.False, action + " part pendant l'élan de l'ultime");
+            h.Avancer(r.dureeDeLElanDeLUltime + r.dureeDuCoupDeLUltime / 2);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.CoupDeLUltime), "l'ultime n'arrive pas à son coup");
+            foreach (ActionDuHeros action in Enum.GetValues(typeof(ActionDuHeros)))
+                Assert.That(h.Presser(action), Is.False, action + " part pendant le coup de l'ultime");
+        }
+
+        // ------------------------------- les phases de la spéciale et de l'ultime
+
+        [Test]
+        public void LaSpecialePasseParSonElanSonCoupSaRecuperationPuisRendLaMain()
+        {
+            var h = new Heros(r);
+            Assert.That(h.Presser(ActionDuHeros.Speciale), Is.True);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.ElanDeLaSpeciale));
+            h.Avancer(r.dureeDeLElanDeLaSpeciale * 0.99f);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.ElanDeLaSpeciale));
+            Assert.That(h.CoupOuvert, Is.Null, "la spéciale touche pendant son élan");
+            h.Avancer(r.dureeDeLElanDeLaSpeciale * 0.02f);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.CoupDeLaSpeciale));
+            Assert.That(h.CoupOuvert, Is.EqualTo(ActionDuHeros.Speciale));
+            h.Avancer(r.dureeDuCoupDeLaSpeciale);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.RecuperationDeLaSpeciale));
+            Assert.That(h.CoupOuvert, Is.Null);
+            h.Avancer(r.dureeDeLaRecuperationDeLaSpeciale);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Libre));
+        }
+
+        [Test]
+        public void LaSpecialeEstPlusLenteEtPlusLargeQueLAttaque()
+        {
+            Assert.That(r.dureeDeLElanDeLaSpeciale, Is.GreaterThan(r.dureeDeLElan), "l'élan de la spéciale n'est pas plus long : il ne se lit pas mieux");
+            Assert.That(r.dureeDeLElanDeLaSpeciale + r.dureeDuCoupDeLaSpeciale + r.dureeDeLaRecuperationDeLaSpeciale,
+                Is.GreaterThan(r.dureeDeLElan + r.dureeDuCoup + r.dureeDeLaRecuperation), "la spéciale n'est pas plus lente que l'attaque");
+            Assert.That(r.porteeDeLaSpeciale, Is.GreaterThan(r.porteeDuCoup));
+            Assert.That(r.demiAngleDeLaSpeciale, Is.GreaterThan(r.demiAngleDuCoup), "la spéciale n'est pas plus large");
+            Assert.That(r.degatsDeLaSpeciale, Is.GreaterThan(r.degatsDuCoup));
+            Assert.That(r.degatsDeLUltime, Is.GreaterThan(r.degatsDeLaSpeciale));
+        }
+
+        [Test]
+        public void LeHerosRestePlantePendantLaSpecialeEtSaRecuperation()
+        {
+            var h = new Heros(r);
+            h.Diriger(Vector2.right);
+            Assert.That(h.Presser(ActionDuHeros.Speciale), Is.True);
+            float duree = r.dureeDeLElanDeLaSpeciale + r.dureeDuCoupDeLaSpeciale + r.dureeDeLaRecuperationDeLaSpeciale;
+            Assert.That(h.Avancer(duree * 0.99f), Is.EqualTo(Vector2.zero), "le héros marche pendant la spéciale");
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.RecuperationDeLaSpeciale), "un mouvement abrège la récupération de la spéciale");
+            h.Avancer(duree * 0.02f);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Libre));
+        }
+
+        [Test]
+        public void LUltimePasseParSonElanSonCoupSaRecuperationEtUnMouvementLAbrege()
+        {
+            var h = Charge();
+            Assert.That(h.Presser(ActionDuHeros.Ultime), Is.True);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.ElanDeLUltime));
+            h.Avancer(r.dureeDeLElanDeLUltime + r.dureeDuCoupDeLUltime / 2);
+            Assert.That(h.CoupOuvert, Is.EqualTo(ActionDuHeros.Ultime));
+            h.Avancer(r.dureeDuCoupDeLUltime);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.RecuperationDeLUltime));
+            h.Diriger(Vector2.up);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Libre), "un mouvement n'abrège pas la récupération de l'ultime");
+        }
+
+        [Test]
+        public void UnLongPasTraverseLaSpecialeEtLUltimeSansLesAllonger()
+        {
+            var h = new Heros(r);
+            h.Presser(ActionDuHeros.Speciale);
+            h.Avancer(r.dureeDeLElanDeLaSpeciale + r.dureeDuCoupDeLaSpeciale + r.dureeDeLaRecuperationDeLaSpeciale + 1);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Libre));
+            Assert.That(h.TempsDansLEtat, Is.EqualTo(1).Within(1e-4));
+
+            h = Charge();
+            h.Presser(ActionDuHeros.Ultime);
+            h.Avancer(r.dureeDeLElanDeLUltime + r.dureeDuCoupDeLUltime + r.dureeDeLaRecuperationDeLUltime + 1);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Libre));
+            Assert.That(h.TempsDansLEtat, Is.EqualTo(1).Within(1e-4));
+        }
+
+        [Test]
+        public void ChaqueCoupToucheUneCibleUneFois()
+        {
+            foreach (var (action, etat) in new[] { (ActionDuHeros.Speciale, EtatDuHeros.CoupDeLaSpeciale), (ActionDuHeros.Ultime, EtatDuHeros.CoupDeLUltime) })
+            {
+                var h = Dans(etat);
+                var cible = new object();
+                Assert.That(h.Toucher(cible), Is.True, action + " ne touche pas pendant son coup");
+                Assert.That(h.Toucher(cible), Is.False, action + " touche deux fois la même cible");
+                Assert.That(h.Toucher(new object()), Is.True, action + " ne touche qu'une cible");
+            }
+        }
+
+        // ------------------------------- la charge de l'ultime, dans l'automate
+
+        [Test]
+        public void LUltimeNePartQueChargeAPleinEtSeVideEnPartant()
+        {
+            Assert.That(r.chargeMaximaleDeLUltime, Is.GreaterThan(1), "une charge d'un seul cran ne prouve rien");
+            var h = new Heros(r);
+            Assert.That(h.ChargeDeLUltime, Is.EqualTo(0), "le héros commence l'ultime chargé");
+            Assert.That(h.Presser(ActionDuHeros.Ultime), Is.False, "l'ultime part sans charge");
+            for (int i = 1; i < r.chargeMaximaleDeLUltime; i++)
+            {
+                h.Charger();
+                Assert.That(h.ChargeDeLUltime, Is.EqualTo(i * r.chargeParGesteJuste));
+                Assert.That(h.UltimePret, Is.False);
+                Assert.That(h.Presser(ActionDuHeros.Ultime), Is.False, "l'ultime part à " + i + " crans sur " + r.chargeMaximaleDeLUltime);
+                Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Libre));
+            }
+            h.Charger();
+            Assert.That(h.UltimePret, Is.True);
+            Assert.That(h.Presser(ActionDuHeros.Ultime), Is.True);
+            Assert.That(h.ChargeDeLUltime, Is.EqualTo(0), "l'ultime ne se vide pas à l'usage");
+            Assert.That(h.UltimePret, Is.False);
+        }
+
+        [Test]
+        public void LaChargeEstPlafonnee()
+        {
+            var h = new Heros(r);
+            for (int i = 0; i < r.chargeMaximaleDeLUltime * 5; i++) h.Charger();
+            Assert.That(h.ChargeDeLUltime, Is.EqualTo(r.chargeMaximaleDeLUltime), "la charge dépasse son maximum : un bonus sans plafond");
+        }
+
+        [Test]
+        public void LaChargeMaximaleVientDeLaDonnee()
+        {
+            r.chargeMaximaleDeLUltime = 3;
+            var h = new Heros(r);
+            h.Charger();
+            h.Charger();
+            Assert.That(h.UltimePret, Is.False);
+            h.Charger();
+            Assert.That(h.UltimePret, Is.True, "la charge maximale ne suit pas la donnée");
+        }
+
+        // ------------------------------- en scène : les coups, le bonus, la charge
+
+        ControleDuHeros controle;
+        HorlogeDuMorceau horloge;
+        SourceAudioPosee source;
+        readonly List<GesteDuHeros> gestes = new List<GesteDuHeros>();
+
+        double DureeDUnTemps => 60.0 / temps.tempo;
+
+        void PoserLaScene()
+        {
+            var objet = new GameObject("Héros d'essai");
+            aDetruire.Add(objet);
+            controle = objet.AddComponent<ControleDuHeros>();
+            controle.reglages = r;
+            controle.Placer(AILLEURS + Vector3.up);
+            gestes.Clear();
+            controle.UnGesteEstJuge += gestes.Add;
+
+            var morceau = new GameObject("Morceau d'essai", typeof(AudioSource));
+            aDetruire.Add(morceau);
+            horloge = morceau.AddComponent<HorlogeDuMorceau>();
+            horloge.reglages = temps;
+            horloge.UtiliserLesPreferences(new PreferencesDuTemps(temps, null));
+            source = new SourceAudioPosee { TempsDsp = 10 };
+            Assert.That(horloge.Demarrer(source), Is.True);
+            controle.horloge = horloge;
+            Physics.SyncTransforms();
+        }
+
+        // Pose l'horloge audio à `ecartMs` du temps `temps` du morceau.
+        void PoserLHorloge(int temps, double ecartMs = 0) => source.TempsDsp = horloge.Depart + temps * DureeDUnTemps + ecartMs / 1000;
+
+        // Un mannequin à `distance` du héros et à `angle` degrés de son regard (vers +z).
+        Mannequin PoserUnMannequin(float distance, float angle)
+        {
+            var corps = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            aDetruire.Add(corps);
+            var mannequin = corps.AddComponent<Mannequin>();
+            corps.transform.position = controle.transform.position + new Vector3(Mathf.Sin(angle * Mathf.Deg2Rad), 0, Mathf.Cos(angle * Mathf.Deg2Rad)) * distance;
+            Physics.SyncTransforms();
+            return mannequin;
+        }
+
+        // Fait passer le temps du jeu par petits pas jusqu'à ce que le héros soit libre.
+        void FinirLeGeste()
+        {
+            for (int i = 0; i < 2000 && controle.Automate.Etat != EtatDuHeros.Libre; i++) controle.Avancer(0.01f);
+            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre), "le héros ne redevient pas libre");
+        }
+
+        // `n` parades pressées chacune pile sur un temps, à partir du temps `premier` : le héros ne quitte pas sa place.
+        void GestesJustes(int n, int premier = TEMPS_VISE)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                PoserLHorloge(premier + i);
+                Assert.That(controle.Commander(ActionDuHeros.Parade), Is.True);
+                FinirLeGeste();
+            }
+        }
+
+        [Test]
+        public void LaSpecialeTouchePlusLoinEtPlusLargeQueLAttaque()
+        {
+            PoserLaScene();
+            // Trop loin et trop de côté pour l'attaque, à portée de la spéciale.
+            float distance = (r.porteeDuCoup + r.porteeDeLaSpeciale) / 2 + 0.5f;
+            float angle = r.demiAngleDeLaSpeciale - 5;
+            var loin = PoserUnMannequin(distance, 0);
+            var deCote = PoserUnMannequin(r.porteeDuCoup * 0.9f, angle);
+            var derriere = PoserUnMannequin(r.porteeDuCoup * 0.9f, 180);
+
+            Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True);
+            FinirLeGeste();
+            Assert.That(loin.CoupsRecus + deCote.CoupsRecus, Is.EqualTo(0), "l'attaque touche ce qui devait être hors de sa portée : le test ne prouve rien");
+
+            Assert.That(controle.Commander(ActionDuHeros.Speciale, Vector2.up), Is.True);
+            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.ElanDeLaSpeciale), "la spéciale ne part pas à la pression");
+            FinirLeGeste();
+            Assert.That(loin.CoupsRecus, Is.EqualTo(1), "la spéciale ne touche pas plus loin que l'attaque");
+            Assert.That(deCote.CoupsRecus, Is.EqualTo(1), "la spéciale ne touche pas plus large que l'attaque");
+            Assert.That(derriere.CoupsRecus, Is.EqualTo(0), "la spéciale touche derrière le héros");
+            Assert.That(loin.DerniersDegats, Is.EqualTo(r.degatsDeLaSpeciale), "la spéciale ne porte pas ses dégâts");
+        }
+
+        [Test]
+        public void LUltimeToucheToutAutourDansSonRayonEtPasAuDela()
+        {
+            PoserLaScene();
+            var devant = PoserUnMannequin(r.rayonDeLUltime * 0.9f, 0);
+            var derriere = PoserUnMannequin(r.rayonDeLUltime * 0.5f, 180);
+            var deCote = PoserUnMannequin(r.rayonDeLUltime * 0.7f, 90);
+            var tropLoin = PoserUnMannequin(r.rayonDeLUltime + 2, 45);
+
+            GestesJustes(r.chargeMaximaleDeLUltime);
+            Assert.That(controle.Automate.UltimePret, Is.True, "huit gestes justes ne chargent pas l'ultime");
+            PoserLHorloge(TEMPS_VISE + r.chargeMaximaleDeLUltime, DureeDUnTemps * 500);
+            Assert.That(controle.Commander(ActionDuHeros.Ultime), Is.True);
+            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.ElanDeLUltime), "l'ultime ne part pas à la pression");
+            FinirLeGeste();
+
+            foreach (var touche in new[] { devant, derriere, deCote })
+            {
+                Assert.That(touche.CoupsRecus, Is.EqualTo(1), "l'ultime ne touche pas tout autour du héros, une fois");
+                Assert.That(touche.DerniersDegats, Is.EqualTo(r.degatsDeLUltime), "hors du temps, l'ultime ne porte pas ses dégâts entiers");
+            }
+            Assert.That(tropLoin.CoupsRecus, Is.EqualTo(0), "l'ultime touche au-delà de son rayon");
+        }
+
+        [Test]
+        public void SurLeTempsLaSpecialeEtLUltimePortentLeMemeBonusQueLAttaque()
+        {
+            PoserLaScene();
+            var mannequin = PoserUnMannequin(r.porteeDuCoup * 0.8f, 0);
+            float facteur = 1 + temps.bonusDeDegats;
+
+            PoserLHorloge(TEMPS_VISE);
+            Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True);
+            FinirLeGeste();
+            Assert.That(mannequin.DerniersDegats, Is.EqualTo(r.degatsDuCoup * facteur).Within(1e-3), "l'attaque sur le temps n'a pas son bonus : le test ne prouve rien");
+
+            PoserLHorloge(TEMPS_VISE + 1);
+            Assert.That(controle.Commander(ActionDuHeros.Speciale, Vector2.up), Is.True);
+            FinirLeGeste();
+            Assert.That(mannequin.DerniersDegats, Is.EqualTo(r.degatsDeLaSpeciale * facteur).Within(1e-3), "la spéciale sur le temps n'a pas le bonus de l'attaque");
+
+            // Hors du temps, au demi-temps : ses dégâts entiers, sans malus.
+            PoserLHorloge(TEMPS_VISE + 2, DureeDUnTemps * 500);
+            Assert.That(controle.Commander(ActionDuHeros.Speciale, Vector2.up), Is.True);
+            FinirLeGeste();
+            Assert.That(gestes[gestes.Count - 1].SurLeTemps, Is.False, "le geste au demi-temps est jugé sur le temps : le test ne prouve rien");
+            Assert.That(mannequin.DerniersDegats, Is.EqualTo(r.degatsDeLaSpeciale), "la spéciale hors du temps ne porte pas ses dégâts entiers");
+
+            GestesJustes(r.chargeMaximaleDeLUltime, TEMPS_VISE + 4);
+            PoserLHorloge(TEMPS_VISE + 4 + r.chargeMaximaleDeLUltime);
+            Assert.That(controle.Commander(ActionDuHeros.Ultime), Is.True);
+            FinirLeGeste();
+            Assert.That(mannequin.DerniersDegats, Is.EqualTo(r.degatsDeLUltime * facteur).Within(1e-3), "l'ultime sur le temps n'a pas le bonus de l'attaque");
+        }
+
+        [Test]
+        public void ChaqueGesteSurLeTempsChargeLUltimeDUnCran()
+        {
+            PoserLaScene();
+            var actions = new[] { ActionDuHeros.Attaque, ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Speciale };
+            for (int i = 0; i < actions.Length; i++)
+            {
+                PoserLHorloge(TEMPS_VISE + i * 2);
+                Assert.That(controle.Commander(actions[i]), Is.True, actions[i] + " est refusée");
+                Assert.That(gestes[gestes.Count - 1].SurLeTemps, Is.True, "le geste n'est pas sur le temps : le test ne prouve rien");
+                Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo((i + 1) * r.chargeParGesteJuste), actions[i] + " sur le temps ne charge pas l'ultime d'un cran");
+                FinirLeGeste();
+            }
+        }
+
+        // Rouge d'abord : la charge ne bouge pas sur un geste hors du temps, quelle que soit l'action.
+        [Test]
+        public void LaChargeNeBougePasSurUnGesteHorsDuTemps()
+        {
+            PoserLaScene();
+            GestesJustes(3);
+            int charge = controle.Automate.ChargeDeLUltime;
+            Assert.That(charge, Is.EqualTo(3 * r.chargeParGesteJuste), "trois gestes justes ne chargent pas trois crans : le test ne prouve rien");
+
+            var actions = new[] { ActionDuHeros.Attaque, ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Speciale };
+            int juges = 0;
+            for (int i = 0; i < actions.Length; i++)
+            {
+                PoserLHorloge(TEMPS_VISE + 4 + i * 2, DureeDUnTemps * 500);
+                Assert.That(controle.Commander(actions[i]), Is.True, actions[i] + " est refusée");
+                var geste = gestes[gestes.Count - 1];
+                Assert.That(geste.Juge, Is.True, "le geste n'a pas été jugé : le test ne prouve rien");
+                Assert.That(geste.SurLeTemps, Is.False, "le geste au demi-temps est sur le temps : le test ne prouve rien");
+                juges++;
+                Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(charge), actions[i] + " hors du temps change la charge de l'ultime");
+                FinirLeGeste();
+            }
+            Assert.That(juges, Is.EqualTo(actions.Length), "aucun geste hors du temps n'a été joué : le test ne prouve rien");
+        }
+
+        [Test]
+        public void UnCoupRecuNeVidePasLaChargeEtSansMorceauRienNeLaCharge()
+        {
+            PoserLaScene();
+            GestesJustes(3);
+            controle.Recevoir(1);
+            Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(3 * r.chargeParGesteJuste), "un coup reçu vide la charge de l'ultime : le hors-temps n'est pas le seul à ne rien coûter");
+
+            controle.horloge = null;
+            Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True);
+            Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(3 * r.chargeParGesteJuste), "sans morceau, un geste charge l'ultime");
+        }
+
+        // L'ultime sur le temps ne se recharge pas lui-même : il se vide, et repart de zéro.
+        [Test]
+        public void LUltimeSurLeTempsSeVideSansSeRecharger()
+        {
+            PoserLaScene();
+            GestesJustes(r.chargeMaximaleDeLUltime);
+            PoserLHorloge(TEMPS_VISE + r.chargeMaximaleDeLUltime);
+            Assert.That(controle.Commander(ActionDuHeros.Ultime), Is.True);
+            Assert.That(gestes[gestes.Count - 1].SurLeTemps, Is.True);
+            Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(0));
+        }
+
+        // Tombé, le héros ne lance ni spéciale ni ultime.
+        [Test]
+        public void TombeLeHerosNeLanceNiSpecialeNiUltime()
+        {
+            PoserLaScene();
+            GestesJustes(r.chargeMaximaleDeLUltime);
+            controle.Recevoir(r.pointsDeVie);
+            Assert.That(controle.Commander(ActionDuHeros.Speciale), Is.False);
+            Assert.That(controle.Commander(ActionDuHeros.Ultime), Is.False);
+            Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(r.chargeMaximaleDeLUltime), "l'ultime refusé s'est vidé");
+        }
+    }
+}
