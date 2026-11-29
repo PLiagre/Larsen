@@ -1,3 +1,5 @@
+using System;
+using Larsen.Coeur;
 using UnityEngine;
 
 namespace Larsen
@@ -12,7 +14,11 @@ namespace Larsen
     //   - Pendant la fenêtre du coup, chaque cible à portée est touchée une fois par attaque. Un coup porté
     //     arrête l'image, fait trembler la caméra et allume l'éclat d'impact, blanc atténué : jamais la couleur
     //     du danger, réservée aux attaques ennemies.
-    // Tous les chiffres viennent de `reglages`.
+    //   - Chaque pression acceptée est jugée sur l'horloge du morceau à l'image de la pression, puis annoncée
+    //     (`UnGesteEstJuge`). Le jugement ne retarde, n'annule ni n'abrège rien : l'action est déjà partie. L'attaque
+    //     garde le jugement de sa pression jusqu'à son coup : sur le temps, il porte les dégâts du coup plus le bonus
+    //     des réglages du temps ; hors du temps, ou sans morceau, les dégâts du coup, entiers.
+    // Tous les chiffres viennent de `reglages` et des réglages du temps de `horloge`.
     [RequireComponent(typeof(CharacterController))]
     public sealed class ControleDuHeros : MonoBehaviour
     {
@@ -21,8 +27,14 @@ namespace Larsen
         public Renderer eclat;
         [Tooltip("la caméra dont le stick et la souris prennent le repère ; la principale si vide")]
         public Camera vue;
+        [Tooltip("le morceau sur lequel les gestes se jugent ; sans lui, aucun geste n'est sur le temps")]
+        public HorlogeDuMorceau horloge;
+
+        // Un geste vient de partir, jugé à sa pression.
+        public event Action<GesteDuHeros> UnGesteEstJuge;
 
         Heros automate;
+        bool attaqueSurLeTemps;
         EntreesDuHeros entrees;
         CharacterController corps;
         readonly ArretSurImage arret = new ArretSurImage();
@@ -73,9 +85,29 @@ namespace Larsen
         public bool Commander(ActionDuHeros action, Vector2 visee = default)
         {
             if (!Automate.Presser(action, visee)) return false;
+            var geste = Juger(action);
+            if (action == ActionDuHeros.Attaque) attaqueSurLeTemps = geste.SurLeTemps;
             arret.Lever();
             Orienter();
+            UnGesteEstJuge?.Invoke(geste);
             return true;
+        }
+
+        GesteDuHeros Juger(ActionDuHeros action)
+        {
+            if (horloge == null || !horloge.Juger(out var jugement)) return new GesteDuHeros(action, false, default);
+            return new GesteDuHeros(action, true, jugement);
+        }
+
+        // Les dégâts du coup de l'attaque en cours : le bonus des réglages du temps s'ajoute si sa pression était sur
+        // le temps, et rien ne se retire sinon.
+        public float DegatsDuCoup
+        {
+            get
+            {
+                if (!attaqueSurLeTemps || horloge == null || horloge.reglages == null) return reglages.degatsDuCoup;
+                return (float)Recompense.Degats(reglages.degatsDuCoup, true, horloge.reglages.bonusDeDegats);
+            }
         }
 
         // Pose le héros à `position`, sans le faire marcher jusque-là.
@@ -128,7 +160,7 @@ namespace Larsen
         void Impact(Cible cible)
         {
             CoupsPortes++;
-            cible.Encaisser(reglages);
+            cible.Encaisser(reglages, DegatsDuCoup);
             arret.Declencher(reglages.dureeDeLArretSurImage);
             Tremblement.Declencher(reglages.amplitudeDuTremblement, reglages.dureeDuTremblement, reglages.frequenceDuTremblement);
             if (eclat == null) return;

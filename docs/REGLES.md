@@ -534,6 +534,7 @@ un test garde ce tableau égal à l'asset.
 | durée de la récupération | `dureeDeLaRecuperation` | 0,22 s |
 | portée du coup | `porteeDuCoup` | 1,8 m |
 | demi-angle du coup | `demiAngleDuCoup` | 60 ° |
+| dégâts du coup | `degatsDuCoup` | 10 points |
 | durée du dash | `dureeDuDash` | 0,18 s |
 | distance du dash | `distanceDuDash` | 4,5 m |
 | durée de l'arrêt sur image | `dureeDeLArretSurImage` | 0,07 s |

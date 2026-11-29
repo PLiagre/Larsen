@@ -4,7 +4,7 @@ namespace Larsen
 {
     // Les chiffres du héros : ses durées, ses distances et la force du retour de ses coups. Aucun n'a de valeur
     // dans le code : ils vivent dans `ReglagesDuHeros.asset`, et un champ à 0 veut dire « non réglé ».
-    // Les durées sont en secondes de jeu, les distances en mètres, les angles en degrés.
+    // Les durées sont en secondes de jeu, les distances en mètres, les angles en degrés, les dégâts en points.
     [CreateAssetMenu(menuName = "Larsen/Réglages du héros", fileName = "ReglagesDuHeros")]
     public sealed class ReglagesDuHeros : ScriptableObject
     {
@@ -23,6 +23,8 @@ namespace Larsen
         public float porteeDuCoup;
         [Tooltip("degrés : de part et d'autre du regard du héros")]
         public float demiAngleDuCoup;
+        [Tooltip("points de dégâts d'un coup ; un coup sur le temps y ajoute le bonus des réglages du temps")]
+        public float degatsDuCoup;
 
         [Header("Dash")]
         [Tooltip("s")]

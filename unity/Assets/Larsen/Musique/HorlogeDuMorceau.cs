@@ -25,6 +25,37 @@ namespace Larsen
         public JugeDuTemps Juge => lecture?.Juge;
         // Les échantillons joués depuis le premier du morceau ; zéro tant qu'il n'est pas parti.
         public long EchantillonsJoues => lecture != null ? lecture.EchantillonsJoues : 0;
+        // L'instant de l'horloge audio où le premier échantillon du morceau joue ; -1 tant qu'il n'est pas programmé.
+        public double Depart => lecture != null ? lecture.Depart : -1;
+
+        PreferencesDuTemps preferences;
+
+        // La fenêtre et le décalage du joueur, lus à la première demande dans son fichier de préférences.
+        public PreferencesDuTemps Preferences
+        {
+            get
+            {
+                if (preferences == null && reglages != null) preferences = PreferencesDuTemps.Lire(reglages, PreferencesDuTemps.CheminDuJoueur);
+                return preferences;
+            }
+        }
+
+        // D'autres préférences que celles du fichier du joueur : un test, ou un écran qui les remplace.
+        public void UtiliserLesPreferences(PreferencesDuTemps autres) => preferences = autres;
+
+        // Juge un geste fait maintenant, à l'échantillon que l'horloge audio dit joué, avec la fenêtre et le décalage
+        // du joueur. Faux si le morceau ne joue pas : le geste n'est alors pas sur le temps.
+        public bool Juger(out GesteJuge geste)
+        {
+            var p = Preferences;
+            if (lecture == null || p == null)
+            {
+                geste = default;
+                return false;
+            }
+            geste = lecture.Juge.Juger(lecture.EchantillonsJoues, p.DemiFenetreMs, p.DecalageMs);
+            return true;
+        }
 
         void Start()
         {

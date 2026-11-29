@@ -1,0 +1,87 @@
+using System;
+using System.IO;
+using UnityEngine;
+
+namespace Larsen
+{
+    // Ce que le joueur règle du temps : la demi-fenêtre du jugement et le décalage de son matériel, en millisecondes.
+    // Leurs valeurs de départ, leurs bornes et le cran de la fenêtre viennent de `ReglagesDuTemps`. Une valeur réglée
+    // est toujours ramenée dans ses bornes, et la fenêtre sur un cran : un fichier abîmé ou une main qui insiste ne
+    // sortent jamais de ce que les réglages permettent. Elles s'enregistrent en JSON à `Chemin` ; sans chemin, elles
+    // ne s'enregistrent pas.
+    public sealed class PreferencesDuTemps
+    {
+        const string NOM_DU_FICHIER = "temps.json";
+
+        [Serializable]
+        sealed class Fichier
+        {
+            public float demiFenetre;
+            public float decalage;
+        }
+
+        readonly ReglagesDuTemps reglages;
+
+        public string Chemin { get; }
+        public float DemiFenetreMs { get; private set; }
+        public float DecalageMs { get; private set; }
+
+        public static string CheminDuJoueur => Path.Combine(Application.persistentDataPath, NOM_DU_FICHIER);
+
+        // Les valeurs de départ des réglages, enregistrées à `chemin` (null : nulle part).
+        public PreferencesDuTemps(ReglagesDuTemps reglages, string chemin)
+        {
+            this.reglages = reglages ?? throw new ArgumentNullException(nameof(reglages));
+            Chemin = chemin;
+            ReglerLaFenetre(reglages.demiFenetreDeDepart);
+            ReglerLeDecalage(reglages.decalageDeDepart);
+        }
+
+        // Les préférences enregistrées à `chemin`, ou celles de départ si le fichier manque ou ne se lit pas.
+        public static PreferencesDuTemps Lire(ReglagesDuTemps reglages, string chemin)
+        {
+            var preferences = new PreferencesDuTemps(reglages, chemin);
+            if (chemin == null || !File.Exists(chemin)) return preferences;
+            try
+            {
+                var lu = JsonUtility.FromJson<Fichier>(File.ReadAllText(chemin));
+                if (lu == null) throw new FormatException("le fichier est vide");
+                preferences.ReglerLaFenetre(lu.demiFenetre);
+                preferences.ReglerLeDecalage(lu.decalage);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("PRÉFÉRENCES : " + chemin + " ne se lit pas, les réglages de départ servent : " + e.Message);
+                return new PreferencesDuTemps(reglages, chemin);
+            }
+            return preferences;
+        }
+
+        // La demi-fenêtre la plus proche de `ms` sur un cran, dans ses bornes.
+        public void ReglerLaFenetre(float ms)
+        {
+            if (float.IsNaN(ms) || float.IsInfinity(ms)) return;
+            float min = reglages.demiFenetreMin, pas = reglages.pasDeLaFenetre;
+            float crans = Mathf.Round((Mathf.Clamp(ms, min, reglages.demiFenetreMax) - min) / pas);
+            DemiFenetreMs = Mathf.Min(min + crans * pas, reglages.demiFenetreMax);
+        }
+
+        // Élargit la fenêtre de `crans` crans (rétrécit si négatif), sans sortir de ses bornes.
+        public void ElargirLaFenetre(int crans) => ReglerLaFenetre(DemiFenetreMs + crans * reglages.pasDeLaFenetre);
+
+        // Le décalage du matériel, borné de part et d'autre par `decalageMax`.
+        public void ReglerLeDecalage(float ms)
+        {
+            if (float.IsNaN(ms) || float.IsInfinity(ms)) return;
+            DecalageMs = Mathf.Clamp(ms, -reglages.decalageMax, reglages.decalageMax);
+        }
+
+        public void Enregistrer()
+        {
+            if (Chemin == null) return;
+            string dossier = Path.GetDirectoryName(Chemin);
+            if (!string.IsNullOrEmpty(dossier)) Directory.CreateDirectory(dossier);
+            File.WriteAllText(Chemin, JsonUtility.ToJson(new Fichier { demiFenetre = DemiFenetreMs, decalage = DecalageMs }));
+        }
+    }
+}
