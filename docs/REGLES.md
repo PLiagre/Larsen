@@ -748,8 +748,18 @@ revoir manette en main.
 | durée du battement | `dureeDuBattement` | 0,35 d'un temps |
 | taille de l'éclat | `tailleDeLEclat` | 0,6 du rayon |
 | durée de l'éclat | `dureeDeLEclat` | 0,18 s d'horloge audio |
-| taille du texte de l'écran | `tailleDuTexteDeLEcran` | 40 |
+| taille du nom d'une ligne de la pause | `tailleDuTexteDeLEcran` | 40 points de la toile |
 | seuil du stick dans la pause | `seuilDuStick` | 0,5 de sa course |
+| taille du titre de la pause | `tailleDuTitre` | 56 points |
+| taille des phrases | `tailleDesPhrases` | 26 points |
+| taille des millisecondes | `tailleDesMillisecondes` | 24 points |
+| taille de la ligne des touches | `tailleDeLAide` | 24 points |
+| largeur du panneau | `largeurDuPanneau` | 1200 unités de la toile |
+| marge du panneau | `margeDuPanneau` | 48 unités |
+| écart entre deux lignes | `ecartEntreLesLignes` | 18 unités |
+| largeur d'une flèche ◄ ► | `largeurDesFleches` | 64 unités |
+| largeur de référence de la toile | `largeurDeReference` | 1920 pixels |
+| hauteur de référence de la toile | `hauteurDeReference` | 1080 pixels : une unité vaut un pixel à cette hauteur |
 
 ### Ses preuves
 

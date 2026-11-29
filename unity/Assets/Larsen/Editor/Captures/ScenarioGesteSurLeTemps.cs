@@ -5,9 +5,9 @@ using UnityEngine;
 namespace Larsen.Captures
 {
     // Le geste sur le temps (groupe « geste-sur-le-temps » : `-larsenScenario geste-sur-le-temps`) : l'anneau éclaté
-    // sous le héros qui frappe le mannequin pile sur un temps, puis l'écran du temps ouvert, calibrage en cours. Les
-    // deux se jouent dans l'ordre de leur nom : « anneau » pose le héros et fige l'horloge audio, « reglages » ouvre
-    // l'écran par-dessus.
+    // sous le héros qui frappe le mannequin pile sur un temps, puis la pause ouverte, calibrage en cours. Les deux se
+    // jouent dans l'ordre de leur nom : « anneau » pose le héros et fige l'horloge audio, « reglages » ouvre la pause
+    // par-dessus.
     static class ScenarioGesteSurLeTemps
     {
         // La caméra garde sa rotation de la scène et recule le long de son axe de visée, vers le milieu héros-mannequin :
@@ -94,7 +94,7 @@ namespace Larsen.Captures
             if (mannequin.DerniersDegats <= reglages.degatsDuCoup) throw new InvalidOperationException("le coup sur le temps n'a pas porté son bonus");
         }
 
-        // L'écran du temps ouvert par-dessus l'arène, sur la ligne du calibrage, quelques tapes faites.
+        // La pause ouverte par-dessus l'arène, sur la ligne du retard du son, calibrage en cours, quelques tapes faites.
         [ScenarioDeCapture("geste-sur-le-temps", "reglages")]
         static IEnumerator Reglages(Camera camera)
         {
@@ -104,7 +104,8 @@ namespace Larsen.Captures
 
             ecran.Ouvrir();
             ecran.Descendre();
-            if (ecran.Ligne != LigneDeLEcran.Calibrage) throw new InvalidOperationException("l'écran n'est pas sur la ligne du calibrage");
+            ecran.Descendre();
+            if (ecran.Ligne != LigneDeLEcran.RetardDuSon) throw new InvalidOperationException("la pause n'est pas sur la ligne du retard du son");
             ecran.Valider();
             for (int i = 0; i < TAPES_PHOTOGRAPHIEES; i++)
             {
