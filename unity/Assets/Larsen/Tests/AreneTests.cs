@@ -10,8 +10,8 @@ namespace Larsen.Tests
 {
     // L'arène que le joueur ouvre : la première scène du build porte le héros, un mannequin, la caméra qui le
     // suit, l'éclat éteint, le morceau sur lequel ses gestes se jugent, l'anneau du temps sous lui, l'écran du
-    // temps, fermé, un ennemi loin de lui avec sa zone cachée, le recommencement de la scène, la jauge de vie, et le
-    // combo qui ouvre les couches du morceau.
+    // temps, fermé, un ennemi loin de lui avec sa zone cachée, le recommencement de la scène, la jauge de vie, le
+    // combo qui ouvre les couches du morceau, et le panneau des commandes. Aucune toile n'y est posée.
     public class AreneTests
     {
         static string PremiereScene()
@@ -230,6 +230,34 @@ namespace Larsen.Tests
                 Assert.That(compteurs[0].combo, Is.SameAs(combo), "le compteur ne dit pas le combo de la scène");
                 Assert.That(compteurs[0].heros, Is.SameAs(heros), "le compteur ne suit pas le héros de la scène");
                 Assert.That(compteurs[0].GetComponentsInChildren<Canvas>(true), Is.Empty, "la toile du compteur est posée dans la scène : elle se fabrique au démarrage");
+            });
+        }
+
+        [Test]
+        public void LePanneauDesCommandesEstReliAuHerosDeLaSceneEtAuxReglagesLivres()
+        {
+            var livre = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE);
+            Assert.That(livre, Is.Not.Null, "le réglage du héros n'est pas à " + HerosTests.CHEMIN_DU_REGLAGE);
+            DansLaScene(scene =>
+            {
+                var heros = Dans<ControleDuHeros>(scene)[0];
+                var panneaux = Dans<PanneauDesCommandes>(scene);
+                Assert.That(panneaux, Has.Length.EqualTo(1), "l'arène doit porter un seul panneau des commandes");
+                Assert.That(panneaux[0].heros, Is.SameAs(heros), "le panneau ne dit pas les commandes du héros de la scène");
+                Assert.That(panneaux[0].heros.reglages, Is.SameAs(livre), "le panneau n'a pas les réglages du héros livrés");
+                Assert.That(panneaux[0].heros.horloge, Is.Not.Null, "le héros du panneau n'a pas de morceau : le bonus du temps resterait inconnu");
+                Assert.That(panneaux[0].heros.horloge.reglages, Is.Not.Null, "le morceau du héros n'a pas de réglages du temps");
+                Assert.That(panneaux[0].GetComponentsInChildren<Canvas>(true), Is.Empty, "la toile du panneau est posée dans la scène : elle se fabrique au démarrage");
+                Assert.That(panneaux[0].transform.childCount, Is.EqualTo(0), "le panneau porte des enfants dans la scène");
+            });
+        }
+
+        [Test]
+        public void AucuneToileNEstPoseeDansLaScene()
+        {
+            DansLaScene(scene =>
+            {
+                Assert.That(Dans<Canvas>(scene), Is.Empty, "une toile est posée dans la scène : la jauge, le compteur, l'écran du temps et le panneau fabriquent la leur au démarrage");
             });
         }
 

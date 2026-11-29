@@ -1241,6 +1241,152 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
   temps. Le compteur dit 12 au-dessus du héros, et le plan annonce la troisième
   couche pour le début de la mesure suivante.
 
+## Les légendes de l'arène
+
+L'arène dit au joueur ce qu'il peut faire et ce qu'il regarde, sans qu'il ait rien
+à deviner. Elle affiche ce que le jeu fait déjà : rien de ce qu'un geste fait ne
+change, aucune liaison non plus.
+
+**Ce que le panneau affiche.** Un panneau sombre et plein, toujours là, dans le coin
+bas gauche de l'écran :
+
+- une ligne par action, avec le bouton de la manette et la touche du clavier ou de
+  la souris côte à côte : marcher, frapper, dasher, parer, puis la pause ;
+- trois phrases : l'anneau sous le héros bat sur le temps ; la zone qui se remplit
+  sous l'ennemi annonce son coup, qui tombe quand elle est pleine ; hors du temps,
+  rien n'est perdu.
+
+Les carrés du haut de l'écran portent le mot « Vie », et le nombre au-dessus du
+héros le mot « combo » (« Le héros », « Le combo et les couches »).
+
+**D'où vient chaque ligne.** Jamais d'un texte écrit à la main : de ce que le jeu
+lie vraiment.
+
+- Une ligne par action publique des entrées du héros (marche, attaque, dash,
+  parade), lues par réflexion, et une pour l'ouverture de la pause. Une action
+  ajoutée plus tard a sa ligne, ou fait échouer le panneau et ses tests : elle ne
+  reste jamais sans légende.
+- Chaque ligne se lit dans les liaisons de l'action : celles de la manette d'un côté,
+  celles du clavier et de la souris de l'autre. Une action sans manette, sans
+  clavier ni souris, sans verbe, ou une liaison sans nom en français est une erreur,
+  jamais une ligne vide. Un jeu sans ligne aussi.
+- Un composite se dit en un nom, ses parties dans l'ordre haut, gauche, bas, droite :
+  « ZQSD » sur un AZERTY, « WASD » sur un QWERTY ; quatre flèches se disent
+  « flèches ».
+- Les lignes se dérivent à la fabrication du panneau, au démarrage : une liaison
+  changée ensuite ne s'y voit qu'au lancement suivant.
+
+**Les noms.**
+
+- Une touche de lettre porte le nom que lui donne la disposition du clavier du joueur :
+  les touches de la marche sont placées comme sur un QWERTY et se lisent à leur
+  place (`<Keyboard>/w`), donc la ligne dit Z, Q, S, D sur un AZERTY. Sans clavier, la
+  touche garde son propre nom.
+- Les autres touches ont un nom français fixe : Espace, Échap, Entrée, Tab, les
+  flèches.
+- Un bouton de la manette porte sa lettre sur une manette Xbox ou un Steam Deck, et sa
+  place : X (bouton de gauche), A (bouton du bas), B (bouton de droite), Y (bouton du
+  haut), LB (gâchette haute gauche), RB (gâchette haute droite), LT (gâchette basse
+  gauche), RT (gâchette basse droite), Start, Select, stick gauche, stick droit.
+- La souris : clic gauche, clic droit, clic molette.
+
+| action | manette | clavier ou souris |
+|---|---|---|
+| marcher | stick gauche | ZQSD ou flèches (sur un AZERTY) |
+| frapper | X (bouton de gauche) | clic gauche |
+| dasher | A (bouton du bas) | Espace |
+| parer | LB (gâchette haute gauche) | clic droit |
+| pause | Start | Échap |
+
+**Ce que le temps donne.** Dit sur la ligne de l'action, tel que « Le jugement du
+temps » l'écrit :
+
+- frapper, sur le temps : plus fort, de `bonusDeDegats` des réglages du temps (+50 %
+  aujourd'hui) ; le pourcentage se lit dans ces réglages, il change avec eux ;
+- parer, sur le temps : le coup est renvoyé ;
+- dasher, sur le temps : le coup est traversé ;
+- marcher et la pause ne reçoivent rien du temps.
+
+Hors du temps, le geste part quand même, sans malus : le panneau le dit.
+
+**La lisibilité du combat.**
+
+- Le panneau est opaque : le jeu ne se voit pas à travers. Son fond et son texte sont
+  dans des couleurs froides, hors de la famille du danger, que la sixième règle
+  (« Les règles qui ne se négocient pas ») réserve aux attaques ennemies. Il passe
+  sous la toile de la pause.
+- Il ne reçoit aucune entrée, et ne couvre jamais le héros ni le sol autour de lui :
+  aucune zone qui peut encore le toucher ne passe dessous.
+- **La borne.** Une zone dont le coup peut encore toucher le héros a son centre à
+  moins de `rayonDeLaZone` + rayon du héros de lui, et se dessine jusqu'à un
+  `rayonDeLaZone` plus loin. Le panneau reste donc hors du disque de sol, centré sur
+  le héros, de rayon 2 × `rayonDeLaZone` + rayon du héros : 2 × 1,6 + 0,5 = 3,7 m
+  aujourd'hui. La borne se tire des réglages de l'ennemi et du corps du héros ; si la
+  zone grandit, elle grandit avec.
+- **Ce que la caméra en fait.** La caméra suit le héros à 21 m avec un champ de 30° :
+  le héros se voit dans le tiers central de l'écran, et le disque tient à peu près
+  entre le tiers et les deux tiers de sa largeur. Les coins sont libres, c'est là
+  que vit le panneau.
+- Le rectangle du panneau se calcule de ses réglages et du nombre de lignes : sa marge
+  au coin, sa largeur, le rembourrage, et une hauteur faite des rangées de chaque
+  ligne (deux quand le temps lui donne quelque chose, une sinon), de celles d'une
+  phrase, et des espaces. Il ne se mesure jamais à l'écran.
+
+### Les réglages du panneau
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Heros/ReglagesDuHeros.asset`, sous
+l'en-tête « Le panneau des commandes », avec ceux du mot « Vie » ; un test garde ce
+tableau égal à l'asset. Ils sont à revoir manette en main.
+
+| réglage | champ | valeur |
+|---|---|---|
+| marge du panneau des commandes | `margeDuPanneau` | 16 pixels du coin bas gauche |
+| largeur du panneau des commandes | `largeurDuPanneau` | 380 pixels |
+| rembourrage du panneau | `rembourrageDuPanneau` | 10 pixels |
+| taille du texte du panneau | `tailleDuTexteDuPanneau` | 14 points |
+| hauteur d'une rangée du panneau | `hauteurDUneRangeeDuPanneau` | 18 pixels |
+| espace entre deux lignes du panneau | `espaceEntreLesLignesDuPanneau` | 6 pixels |
+| rangées d'une phrase du panneau | `rangeesDUnePhrase` | 2 rangées |
+
+Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
+`couleurDuTexteDuPanneau` (un blanc bleuté), sont froides et jamais celle du danger.
+
+### Ses preuves
+
+- Des tests EditMode (`Larsen.Tests`) :
+  - `LegendesDesCommandesTests` : une ligne par action des entrées du héros et une
+    pour la pause, chacune avec un nom de manette et un nom de clavier ou de
+    souris ; une liaison changée change le texte ; une action sans verbe, une
+    liaison sans nom français, une action sans manette ou sans clavier, un jeu sans
+    ligne échouent ; la parade nomme LB et le clic droit et dit ce que le temps lui
+    donne, de même frapper (avec le bonus des réglages) et dasher ; la marche dit
+    ZQSD avec un AZERTY simulé et WASD avec un QWERTY ;
+  - `PanneauDesCommandesTests` : la toile, fabriquée une fois, sous celle de la pause,
+    sans entrée ; un texte par ligne et par phrase ; un fond opaque ; le rectangle égal
+    à la formule des réglages ; chaque texte tient dans sa hauteur (un panneau trop
+    étroit est vu fautif) ; et la géométrie : à 1280 × 720, 1600 × 900, 1920 × 1080 et
+    1280 × 800 (Steam Deck), avec la caméra de la scène, ni le héros ni aucun de 32
+    points du cercle de rayon 2 × `rayonDeLaZone` + rayon du héros autour de lui ne
+    tombent sous le panneau. Un panneau agrandi jusqu'au centre est vu fautif, et un
+    `rayonDeLaZone` doublé dans la donnée déplace la borne et fait couvrir le disque ;
+  - `JaugeDeVieTests`, `CompteurDuComboTests` : les mots « Vie » et « combo » ;
+  - `CouleurDuDangerTests` : les couleurs du panneau et des deux mots ;
+  - `AreneTests` : l'arène porte un seul panneau, relié au héros et à ses réglages, et
+    aucune toile n'est posée dans la scène ;
+  - `ReglesDuHerosTests` : les deux tableaux de réglages du panneau (celui de
+    « Le héros » et celui-ci).
+- La capture `-larsenScenario legendes`, regardée à l'œil : l'arène au départ, le
+  panneau, « Vie » et les cinq carrés lisibles ; puis l'ennemi à portée qui annonce
+  son coup sur le héros, combo affiché, la zone entière visible et rien qui passe sur
+  le héros.
+
+### Ce que le propriétaire essaie manette en main
+
+Il lance le build sans rien savoir et lit les commandes à l'écran. Il joue trois
+minutes d'un trait : frapper, dasher, parer sur le temps. Il dit si chaque geste juste
+se sent, la parade comprise (LB, ou le clic droit), et si le panneau le gêne en
+combat : sa taille, sa place, la lisibilité du texte au canapé comme sur un Steam Deck.
+
 ## Les sections à venir
 
 Chacune est écrite par le lot qui pose la règle : les salles, le butin.
