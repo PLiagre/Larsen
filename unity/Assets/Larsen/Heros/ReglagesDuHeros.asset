@@ -37,3 +37,7 @@ MonoBehaviour:
   margeDeLaJauge: 24
   couleurDUnPointDeVie: {r: 0.55, g: 0.85, b: 1, a: 1}
   couleurDUnPointPerdu: {r: 0.2, g: 0.25, b: 0.34, a: 0.6}
+  tailleDuMotVie: 22
+  largeurDuMotVie: 48
+  ecartDuMotVie: 12
+  couleurDuMotVie: {r: 0.78, g: 0.9, b: 1, a: 1}

@@ -35,6 +35,12 @@ namespace Larsen
         public Vector2 decalageDuCompteur;
         [Tooltip("la couleur du nombre : froide, jamais rouge (le rouge est celui du danger)")]
         public Color couleurDuCompteur;
+        [Tooltip("points : la taille du mot « combo » posé après le nombre")]
+        public int tailleDuMotCombo;
+        [Tooltip("pixels de référence de la toile : l'espace entre le nombre et le mot « combo »")]
+        public float ecartDuMotCombo;
+        [Tooltip("la couleur du mot « combo » : froide, jamais rouge (le rouge est celui du danger)")]
+        public Color couleurDuMotCombo;
 
         [Header("Les couches")]
         [Tooltip("temps : une couche change d'état au premier échantillon d'une mesure")]

@@ -71,5 +71,13 @@ namespace Larsen
         public Color couleurDUnPointDeVie;
         [Tooltip("couleur d'une marque pour un point de vie perdu : froide et sombre, jamais rouge")]
         public Color couleurDUnPointPerdu;
+        [Tooltip("points : la taille du mot « Vie » posé devant les marques")]
+        public int tailleDuMotVie;
+        [Tooltip("pixels de référence de la toile : la largeur réservée au mot « Vie », de la marge aux marques")]
+        public float largeurDuMotVie;
+        [Tooltip("pixels : l'espace entre le mot « Vie » et la première marque")]
+        public float ecartDuMotVie;
+        [Tooltip("couleur du mot « Vie » : froide, jamais rouge, le rouge est celui du danger")]
+        public Color couleurDuMotVie;
     }
 }

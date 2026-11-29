@@ -177,6 +177,8 @@ namespace Larsen.Tests
                 controle.Recevoir(1);
                 jauge.Actualiser();
                 for (int i = 0; i < jauge.Marques.Count; i++) lues.Add(("jauge de vie fabriquée, un point perdu, marque " + i, jauge.Marques[i].color));
+                Assert.That(jauge.MotVie, Is.Not.Null, "la jauge n'a pas de mot « Vie » : sa couleur ne serait pas lue");
+                foreach (var graphique in jauge.Toile.GetComponentsInChildren<Graphic>(true)) lues.Add(("jauge de vie fabriquée, " + graphique.name, graphique.color));
             }
             finally
             {
@@ -214,6 +216,7 @@ namespace Larsen.Tests
                 compteur.Actualiser();
                 Assert.That(compteur.Visible, Is.True, "le compteur ne se montre pas : sa couleur ne se lirait pas à l'écran");
                 lues.Add(("compteur du combo fabriqué, nombre", compteur.Couleur));
+                Assert.That(compteur.MotVisible, Is.True, "le mot « combo » ne se montre pas : sa couleur ne se lirait pas à l'écran");
                 foreach (var texte in compteur.Toile.GetComponentsInChildren<Graphic>(true)) lues.Add(("compteur du combo fabriqué, " + texte.name, texte.color));
             }
             finally
@@ -236,6 +239,7 @@ namespace Larsen.Tests
             {
                 if (compteur.combo == null || compteur.combo.reglages == null) continue;
                 yield return ("scène " + scene.name + " : " + compteur.name + " couleur du nombre", compteur.combo.reglages.couleurDuCompteur);
+                yield return ("scène " + scene.name + " : " + compteur.name + " couleur du mot combo", compteur.combo.reglages.couleurDuMotCombo);
             }
         }
 
@@ -248,6 +252,7 @@ namespace Larsen.Tests
                 if (jauge.heros == null || jauge.heros.reglages == null) continue;
                 yield return ("scène " + scene.name + " : " + jauge.name + " couleur d'un point de vie", jauge.heros.reglages.couleurDUnPointDeVie);
                 yield return ("scène " + scene.name + " : " + jauge.name + " couleur d'un point perdu", jauge.heros.reglages.couleurDUnPointPerdu);
+                yield return ("scène " + scene.name + " : " + jauge.name + " couleur du mot Vie", jauge.heros.reglages.couleurDuMotVie);
             }
         }
 

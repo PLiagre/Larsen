@@ -533,6 +533,12 @@ mise en attente.
   transparent (`couleurDUnPointPerdu`) une fois perdu. Ses deux couleurs sont
   froides, jamais celle du danger. Sa toile est fabriquée au démarrage, jamais
   posée dans la scène. `JaugeDeVieTests` le prouve.
+- La jauge porte son mot : « Vie », à la marge du coin, à la hauteur d'une
+  marque et centré sur elles, dans une place de `largeurDuMotVie` pixels. La
+  première marque commence `ecartDuMotVie` pixels après cette place. Le mot est
+  de la couleur froide `couleurDuMotVie`, de la taille `tailleDuMotVie`. Il
+  n'est pas une marque : les marques gardent leur taille, leur écart et leurs
+  couleurs, et le compte des marques allumées ne le voit pas.
 
 **Le temps.** Un pas de temps plus long qu'une phase ne la fait pas durer : ce
 qui dépasse passe à la suivante. Les durées du héros sont en secondes de jeu.
@@ -582,6 +588,9 @@ un test garde ce tableau égal à l'asset.
 | côté d'une marque de vie | `tailleDUneMarque` | 28 pixels de la toile |
 | écart entre deux marques | `ecartEntreLesMarques` | 10 pixels |
 | marge de la jauge | `margeDeLaJauge` | 24 pixels du coin haut gauche |
+| taille du mot « Vie » | `tailleDuMotVie` | 22 points |
+| largeur réservée au mot « Vie » | `largeurDuMotVie` | 48 pixels de la toile |
+| écart entre le mot « Vie » et la première marque | `ecartDuMotVie` | 12 pixels |
 
 ## Le jugement du temps
 
@@ -1128,6 +1137,11 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
   pivot, plus `decalageDuCompteur` pixels.
 - Sa couleur, `couleurDuCompteur`, est un blanc bleuté, froid, jamais celle du
   danger.
+- Le nombre porte son mot : « combo », sur la même ligne, juste après le nombre,
+  à la largeur du nombre écrit plus `ecartDuMotCombo` pixels. Il se décale donc
+  quand le nombre prend un chiffre de plus. Il est de la taille
+  `tailleDuMotCombo` et de la couleur froide `couleurDuMotCombo`. Il se cache
+  avec le nombre : à combo nul, et quand le héros est derrière la caméra.
 
 ### Les réglages des couches
 
@@ -1149,6 +1163,8 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
 | hauteur du compteur | `hauteurDuCompteur` | 1,3 m au-dessus du pivot du héros |
 | décalage du compteur, à droite | `decalageDuCompteur.x` | 24 pixels |
 | décalage du compteur, en haut | `decalageDuCompteur.y` | 8 pixels |
+| taille du mot « combo » | `tailleDuMotCombo` | 22 points |
+| écart entre le nombre et le mot « combo » | `ecartDuMotCombo` | 8 pixels |
 | temps d'une mesure | `tempsParMesure` | 4 temps |
 | rampe du gain | `rampeDesCouches` | 0,01 s |
 | avance du fil audio | `tamponsDAvance` | 2 tampons de mixage |
@@ -1208,9 +1224,10 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
     morceau avant de lire son temps ; une pression juste 20 ms après le premier
     temps érodé donne le même combo, qu'une image du combo ait lu ce temps
     avant elle ou non ;
-  - `CompteurDuComboTests` : le compteur ;
+  - `CompteurDuComboTests` : le compteur et son mot « combo », qui le suit, se
+    décale avec lui et se cache avec lui ;
   - `AreneTests` : le combo et le compteur de l'arène ;
-  - `CouleurDuDangerTests` : la couleur du compteur ;
+  - `CouleurDuDangerTests` : la couleur du compteur et celle de son mot ;
   - `ReglesDuHerosTests` : le tableau ci-dessus, une ligne par case des
     tableaux et par moitié du décalage.
 - La capture `-larsenScenario combo-et-couches` : douze gestes pile sur le
