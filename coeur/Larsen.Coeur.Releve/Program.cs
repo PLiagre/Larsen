@@ -11,6 +11,7 @@ namespace Larsen.Coeur.Releve
     /// Elle ne calcule rien d'autre : la mesure est celle de la preuve de l'horloge.
     ///
     /// Usage : dotnet run --project coeur/Larsen.Coeur.Releve -- [carte [fréquence [durée en secondes]]]
+    ///         dotnet run --project coeur/Larsen.Coeur.Releve -- salle [salle [carte]]   (le relevé d'une salle : `ReleveDeLaSalle`)
     ///   carte      un fichier de carte, lu depuis le dossier courant ; par défaut cartes/essai-120.txt du dossier coeur/
     ///   fréquence  des échantillons par seconde, un entier positif ; par défaut 48000
     ///   durée      des secondes, un nombre positif ; par défaut 300
@@ -41,6 +42,14 @@ namespace Larsen.Coeur.Releve
 
         public static int Main(string[] args)
         {
+            // « salle » en premier argument : le relevé d'une salle, au lieu de celui des temps.
+            if (args.Length > 0 && args[0] == ReleveDeLaSalle.Commande)
+            {
+                string? carteParDefaut = CheminDeLaCarteParDefaut();
+                string? dossierDuCoeur = carteParDefaut == null ? null : Path.GetDirectoryName(Path.GetDirectoryName(carteParDefaut));
+                return ReleveDeLaSalle.Executer(new ArraySegment<string>(args, 1, args.Length - 1), dossierDuCoeur, Console.Out, Console.Error);
+            }
+
             if (args.Length > 3)
             {
                 return Refuser($"trop d'arguments : {args.Length} donnés, trois au plus");

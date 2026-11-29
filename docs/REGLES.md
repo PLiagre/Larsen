@@ -1621,6 +1621,123 @@ canapé comme sur un Steam Deck. Dans la pause, il mesure le retard du son à
 l'oreille, dit si le témoin bat bien avec le son une fois la mesure faite, et le
 retouche à la main.
 
+## Les salles
+
+Une salle se décrit en données : la suite de ses vagues, qui les compose, et ce
+qui fait partir chacune. Le code vit dans le cœur, en C# sans Unity
+(`coeur/Larsen.Coeur/Salle.cs`, `DeroulementDeLaSalle.cs`). Aucun ennemi
+n'apparaît encore : la salle jouée dans Unity viendra lire ces données.
+
+### Le fichier d'une salle
+
+Un fichier texte UTF-8 (avec ou sans marque d'ordre des octets, fins de ligne
+Windows ou Linux), **une vague par ligne**, dans l'ordre où elles partent. `#`
+ouvre un commentaire jusqu'à la fin de la ligne. Les lignes vides sont
+ignorées. Les mots s'écrivent en minuscules.
+
+```
+vague [apres <temps>] [restants <ennemis>] : <type>[@<entrée>] …
+```
+
+| mot | unité | sens |
+|---|---|---|
+| `apres` | temps du morceau, un entier ≥ 0 | la vague part ce nombre de temps après le départ de la précédente ; pour la première, après l'ouverture de la salle |
+| `restants` | ennemis, un entier ≥ 0 | la vague part dès qu'il reste au plus ce nombre d'ennemis en vie |
+| `<type>` | un nom | le type d'un ennemi de la vague ; un type se répète autant de fois qu'il a d'ennemis |
+| `@<entrée>` | un nom, facultatif | l'entrée de la salle par laquelle cet ennemi arrive ; sans elle, le jeu choisit |
+
+Une vague donne `apres`, `restants` ou les deux, dans l'ordre qu'on veut : avec
+les deux, elle part **à la première des deux** qui arrive. Les deux-points
+séparent ce qui la fait partir de ses ennemis ; ils peuvent se coller aux mots.
+Un nom s'écrit en lettres, chiffres, tirets et tirets bas.
+
+La salle d'essai, `coeur/salles/essai.txt`, sert aux tests et au relevé :
+
+```
+vague apres 4 : contact contact
+vague apres 16 restants 1 : contact tireur
+vague apres 16 restants 0 : lourd tireur contact
+```
+
+Sa première vague part 4 temps après l'ouverture. La deuxième part 16 temps
+après la première, ou dès qu'il reste un ennemi au plus. La troisième part 16
+temps après la deuxième, ou dès qu'il n'en reste aucun.
+
+### Une salle refusée
+
+Une salle fausse est refusée à la lecture, avec sa raison et sa ligne (-1 quand
+aucune ligne n'est en cause). Elle n'est jamais corrigée en silence. Une vague
+se nomme par son rang parmi les vagues, à partir de 1. Sont refusés :
+
+- un fichier introuvable ;
+- une salle vide : un texte vide, ou qui n'a que des commentaires et des lignes
+  vides ;
+- **une vague qui ne peut jamais partir** : elle n'a ni `apres` ni `restants`.
+  Le message la nomme : « la vague 2 ne peut jamais partir : elle n'a ni apres
+  (un nombre de temps) ni restants (un nombre d'ennemis) » ;
+- une ligne qui ne commence pas par `vague`, majuscule comprise ;
+- une vague sans « : », ou sans ennemi après ;
+- un déclencheur inconnu, donné deux fois, ou sans valeur ;
+- une valeur qui n'est pas un entier positif ou nul : négative, décimale, écrite
+  en lettres, avec un signe, ou trop grande ;
+- un ennemi mal écrit : un type vide, une entrée vide, deux `@`, un autre
+  signe ;
+- un type d'ennemi que le jeu ne connaît pas, ou une entrée que la salle n'a
+  pas, **quand le jeu donne ses listes** à la lecture. Sans liste, les noms ne
+  sont pas jugés : le cœur ne sait pas ce que le jeu connaît.
+
+### Le déroulement
+
+Le temps d'une salle se compte en temps du morceau, lus sur l'horloge audio :
+jamais en images, jamais sur l'horloge du système.
+
+- **La salle s'ouvre sur un temps**, une seule fois. Avant, rien ne part.
+- **Une vague part sur un temps.** Ses temps (`apres`) se comptent depuis le
+  départ de la vague précédente, ou depuis l'ouverture pour la première.
+- **Partie par ses temps, elle garde le temps où elle devait partir**, même si
+  le jeu le lit en retard (une image longue) : le délai de la suivante se
+  compte depuis lui. Une lecture très en retard fait partir d'un coup toutes
+  les vagues dues, chacune à son temps.
+- **Partie par les ennemis restants, elle part au temps lu.**
+- **Les ennemis d'une vague qui part comptent aussitôt** parmi les restants :
+  la vague suivante ne part pas dans la même lecture, sauf si son seuil
+  `restants` est au moins le nombre d'ennemis alors en vie. Les deux partent
+  alors ensemble.
+- Relire le même temps, ou un temps plus ancien, ne fait rien partir de plus.
+- **La salle est finie** quand elle est ouverte, que toutes ses vagues sont
+  parties et qu'il ne reste aucun ennemi.
+
+**Au plus tard.** Si aucun ennemi ne tombe, une vague part au bout de ses
+temps : c'est le plus tard qu'elle puisse partir. Une vague qui n'a que
+`restants` ne part alors jamais seule, ni celles qui la suivent. Dans la salle
+d'essai, les vagues partent au plus tard aux temps 4, 20 et 36 après
+l'ouverture : à 120 battements par minute, 2 s, 10 s et 18 s.
+
+### Ses preuves
+
+```
+dotnet test coeur/Larsen.Coeur.sln --filter Salle
+dotnet test coeur/Larsen.Coeur.sln --filter SalleRefusee
+dotnet run --project coeur/Larsen.Coeur.Releve -- salle [salle [carte]]
+```
+
+- `Salle` : la salle d'essai rend ses trois vagues dans l'ordre ; sans ennemi
+  tombé, elles partent aux temps attendus (ouverture au temps 8 : 12, 28, 44),
+  et leurs instants sont ceux de la carte d'essai ; avec des ennemis tombés,
+  elles partent plus tôt, au temps où il en reste assez peu. Un relevé vide
+  échoue, et un déroulement faux d'un seul temps, d'une vague de trop ou de
+  moins, ou ouvert un temps plus tard, est vu. Le déroulement : rien avant
+  l'ouverture, une seule ouverture, une vague ne part qu'une fois, une lecture
+  en retard garde le temps dû, un temps qui recule ne change rien, la fin de
+  la salle. Le format : l'entrée d'un ennemi, les commentaires, les fins de
+  ligne Windows, les listes de types et d'entrées.
+- `SalleRefusee` : un cas par refus, avec sa raison et sa ligne ; la vague qui
+  ne peut jamais partir est nommée par son rang.
+- La console imprime le relevé d'une salle : ses vagues, ce qui fait partir
+  chacune, ses ennemis, le temps où elle part au plus tard et son instant sur
+  la carte. Par défaut, la salle d'essai sur la carte d'essai. Elle sort 0, ou
+  2 quand la salle ou la carte est refusée.
+
 ## Les sections à venir
 
-Chacune est écrite par le lot qui pose la règle : les salles, le butin.
+Chacune est écrite par le lot qui pose la règle : le butin.
