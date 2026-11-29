@@ -149,7 +149,94 @@ la durée un nombre positif, écrit avec un point. Ses codes de sortie :
 | 1 | l'écart maximal dépasse 1 ms (les temps en cause sont listés), ou le relevé est vide |
 | 2 | la carte est refusée, un argument est illisible, ou le relevé ne peut pas se faire |
 
+## Le héros
+
+Le héros se joue à la manette ou au clavier et à la souris, toujours actifs
+ensemble.
+
+**Les entrées**
+
+- Manette : le stick gauche pour marcher, le bouton ouest pour attaquer, le
+  bouton sud pour dasher.
+- Clavier et souris : ZQSD ou WASD et les flèches pour marcher (les touches se
+  lisent à leur place sur le clavier, pas à leur lettre), le clic gauche pour
+  attaquer (il vise le point du sol sous le curseur), l'espace pour dasher.
+- Le stick se lit par rapport à la caméra : pousser vers le haut fait monter le
+  héros à l'écran.
+
+**Une action part à l'image où le bouton est pressé**, sans attendre la
+musique ni l'image suivante. Une pression refusée ne fait rien et n'est pas
+mise en attente.
+
+**La marche.** Le stick, borné à sa course, donne la vitesse de marche.
+
+**L'attaque**
+
+- Elle part quand le héros est libre, pendant la récupération, ou pendant le
+  dash, qu'elle coupe.
+- Elle passe par l'élan, puis le coup, puis la récupération, avant de rendre le
+  héros libre.
+- Le héros reste planté pendant l'élan et le coup.
+- Elle ne touche que pendant le coup, chaque cible une fois par attaque. La
+  zone touchée est une part de disque devant le héros (portée, demi-angle) : le
+  corps de la cible compte, et une cible collée au héros est toujours touchée.
+- Elle est refusée pendant l'élan et le coup.
+- Un mouvement du stick pendant la récupération rend la main aussitôt.
+- Sa direction : la visée de la souris, sinon le stick, sinon le regard du
+  héros.
+
+**Le dash**
+
+- Il part de tout état sauf d'un dash : il est refusé pendant un dash. Il n'y a
+  pas de recharge.
+- Il coupe l'attaque à toutes ses phases, et l'attaque coupée ne touche plus
+  personne.
+- Sa direction se fige à la pression : le stick, sinon le regard.
+- Il parcourt sa distance en sa durée.
+- Pendant le dash seulement, le héros traverse les corps des cibles (le
+  mannequin), jamais les bords de l'arène.
+
+**Le temps.** Un pas de temps plus long qu'une phase ne la fait pas durer : ce
+qui dépasse passe à la suivante. Les durées du héros sont en secondes de jeu.
+Le jeu ne lit encore aucune musique : le jugement du temps lira l'horloge
+audio, dans son propre lot.
+
+**Un coup porté**
+
+- Il arrête l'image : le temps du héros ne passe plus. Deux coups de suite ne
+  s'additionnent pas, et une pression acceptée lève l'arrêt.
+- Il fait trembler la caméra, sans hasard, jamais au-delà de son amplitude, et
+  le tremblement s'éteint jusqu'à zéro.
+- Il allume un éclat blanc atténué au bord du corps touché.
+- Le mannequin touché s'éclaire en blanc le temps de son éclair.
+- Aucun de ces effets ne prend la couleur du danger.
+
+**Le mannequin** encaisse sans riposter.
+
+### Les réglages du héros
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Heros/ReglagesDuHeros.asset`, et
+un test garde ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| vitesse de marche | `vitesseDeMarche` | 7 m/s |
+| durée de l'élan | `dureeDeLElan` | 0,08 s |
+| durée du coup | `dureeDuCoup` | 0,1 s |
+| durée de la récupération | `dureeDeLaRecuperation` | 0,22 s |
+| portée du coup | `porteeDuCoup` | 1,8 m |
+| demi-angle du coup | `demiAngleDuCoup` | 60 ° |
+| durée du dash | `dureeDuDash` | 0,18 s |
+| distance du dash | `distanceDuDash` | 4,5 m |
+| durée de l'arrêt sur image | `dureeDeLArretSurImage` | 0,07 s |
+| amplitude du tremblement | `amplitudeDuTremblement` | 0,15 m |
+| durée du tremblement | `dureeDuTremblement` | 0,18 s |
+| fréquence du tremblement | `frequenceDuTremblement` | 30 tours/s |
+| taille de l'éclat | `tailleDeLEclat` | 0,6 m |
+| durée de l'éclat | `dureeDeLEclat` | 0,12 s |
+| durée de l'éclair du mannequin | `dureeDeLEclairDuMannequin` | 0,15 s |
+
 ## Les sections à venir
 
-Chacune est écrite par le lot qui pose la règle : le héros, le jugement du
-temps, les ennemis, la défense, le combo et les couches, les salles, le butin.
+Chacune est écrite par le lot qui pose la règle : le jugement du temps, les
+ennemis, la défense, le combo et les couches, les salles, le butin.

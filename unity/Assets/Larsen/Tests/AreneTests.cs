@@ -1,0 +1,314 @@
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Larsen.Tests
+{
+    // L'arène que le joueur ouvre : la première scène du build porte le héros, un mannequin, la caméra qui le
+    // suit, l'éclat éteint.
+    public class AreneTests
+    {
+        static string PremiereScene()
+        {
+            var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+            Assert.That(scenes, Is.Not.Empty, "aucune scène au build");
+            return scenes[0];
+        }
+
+        // Joue `verifier` sur la première scène du build. Une scène que l'éditeur tient déjà ouverte n'est ni
+        // rouverte ni refermée : le test ne touche pas au travail en cours de celui qui le lance.
+        static void DansLaScene(System.Action<Scene> verifier)
+        {
+            string chemin = PremiereScene();
+            bool dejaOuverte = SceneManager.GetSceneByPath(chemin).isLoaded;
+            var scene = dejaOuverte ? SceneManager.GetSceneByPath(chemin) : EditorSceneManager.OpenScene(chemin, OpenSceneMode.Additive);
+            try
+            {
+                verifier(scene);
+            }
+            finally
+            {
+                if (!dejaOuverte) EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        static T[] Dans<T>(Scene scene) where T : Component =>
+            scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<T>(true)).ToArray();
+
+        [Test]
+        public void LaSceneAUnSeulHerosQuiPorteLeReglageLivre()
+        {
+            var livre = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE);
+            Assert.That(livre, Is.Not.Null, "le réglage du héros n'est pas à " + HerosTests.CHEMIN_DU_REGLAGE);
+            DansLaScene(scene =>
+            {
+                var heros = Dans<ControleDuHeros>(scene);
+                Assert.That(heros, Has.Length.EqualTo(1), "la scène doit porter un seul héros");
+                Assert.That(heros[0].reglages, Is.SameAs(livre), "le héros de la scène n'a pas le réglage livré");
+            });
+        }
+
+        [Test]
+        public void LaSceneAUnMannequinAvecUnCorps()
+        {
+            DansLaScene(scene =>
+            {
+                var mannequins = Dans<Mannequin>(scene);
+                Assert.That(mannequins, Is.Not.Empty, "aucun mannequin dans la scène : le coup n'a rien à toucher");
+                foreach (var mannequin in mannequins)
+                    Assert.That(mannequin.GetComponent<Collider>(), Is.Not.Null, "le mannequin " + mannequin.name + " n'a pas de collider : le dash ne peut pas le traverser");
+            });
+        }
+
+        [Test]
+        public void LaCameraSuitLeHeros()
+        {
+            DansLaScene(scene =>
+            {
+                var heros = Dans<ControleDuHeros>(scene);
+                Assert.That(heros, Has.Length.EqualTo(1));
+                var suiveuses = Dans<CameraDuHeros>(scene);
+                Assert.That(suiveuses, Is.Not.Empty, "aucune caméra ne porte CameraDuHeros");
+                Assert.That(suiveuses.Any(c => c.heros == heros[0] && c.GetComponent<Camera>() != null), Is.True,
+                    "aucune caméra de la scène ne suit le héros de la scène");
+            });
+        }
+
+        [Test]
+        public void LEclatDuHerosEstRenseigneEtEteintAuDepart()
+        {
+            DansLaScene(scene =>
+            {
+                var heros = Dans<ControleDuHeros>(scene);
+                Assert.That(heros, Has.Length.EqualTo(1));
+                Assert.That(heros[0].eclat, Is.Not.Null, "l'éclat d'impact n'est pas renseigné sur le héros");
+                Assert.That(heros[0].eclat.enabled, Is.False, "l'éclat doit être éteint tant qu'aucun coup n'est porté");
+            });
+        }
+
+    }
+
+    // La traversée du dash, en deux preuves qui échouent séparément : les paires de corps que le dash ignore (le
+    // mannequin, jamais un bord), puis le vrai mouvement du CharacterController, qui seul dit si le héros passe ou
+    // s'arrête. Les objets sont posés loin de l'arène, dans la scène active, et détruits après chaque test : une
+    // classe à part, pour que le héros d'essai ne se compte pas parmi ceux de l'arène. Les durées et les distances
+    // viennent du réglage livré.
+    public class TraverseeDuDashTests
+    {
+        // Les objets de la traversée sont posés à cet écart de l'arène, que rien d'autre n'occupe.
+        static readonly Vector3 AILLEURS = new Vector3(300, 0, 300);
+
+        // Le dash et la marche avancent par pas de cette fraction de la durée du dash : assez petits pour qu'un
+        // pas ne saute pas un corps, assez grands pour dépasser le déplacement minimal du CharacterController.
+        const int PAS_PAR_DASH = 12;
+
+        // Le plus petit déplacement qui compte comme un mouvement.
+        const float MOUVEMENT_MINIMAL = 1e-3f;
+
+        ReglagesDuHeros reglages;
+        ControleDuHeros controle;
+        readonly List<GameObject> poses = new List<GameObject>();
+
+        float Pas => reglages.dureeDuDash / PAS_PAR_DASH;
+        Vector3 Depart => AILLEURS + Vector3.up;
+
+        [SetUp]
+        public void Preparer()
+        {
+            reglages = HerosTests.ReglageLivre();
+            var objet = Poser(new GameObject("Héros d'essai"));
+            controle = objet.AddComponent<ControleDuHeros>();
+            controle.reglages = reglages;
+            controle.Placer(Depart);
+            Physics.SyncTransforms();
+        }
+
+        [TearDown]
+        public void Ranger()
+        {
+            foreach (var objet in poses)
+                if (objet != null) Object.DestroyImmediate(objet);
+            poses.Clear();
+            Object.DestroyImmediate(reglages);
+        }
+
+        GameObject Poser(GameObject objet)
+        {
+            poses.Add(objet);
+            return objet;
+        }
+
+        // Un mannequin dont le centre est à `devant` mètres du héros, sur l'axe de la marche (x).
+        Mannequin PoserUnMannequin(float devant)
+        {
+            var objet = Poser(GameObject.CreatePrimitive(PrimitiveType.Cylinder));
+            objet.name = "Mannequin d'essai";
+            objet.transform.position = Depart + Vector3.right * devant;
+            var mannequin = objet.AddComponent<Mannequin>();
+            Physics.SyncTransforms();
+            return mannequin;
+        }
+
+        // Un bord (sans cible) dont la face tournée vers le héros est à `devant` mètres de son centre, sur
+        // l'axe de la marche. Il est haut et large : le héros ne le contourne pas.
+        Collider PoserUnBord(float devant)
+        {
+            var objet = Poser(GameObject.CreatePrimitive(PrimitiveType.Cube));
+            objet.name = "Bord d'essai";
+            objet.transform.localScale = new Vector3(1, 2, 6);
+            objet.transform.position = Depart + Vector3.right * (devant + objet.transform.localScale.x / 2);
+            Physics.SyncTransforms();
+            return objet.GetComponent<Collider>();
+        }
+
+        // La distance de centre à centre où le héros touche un corps de rayon `rayon`.
+        float Contact(float rayon) => controle.Corps.radius + rayon;
+
+        // Fait avancer le héros de `nombre` pas. Rend le plus grand déplacement d'un pas (en x) : zéro veut dire
+        // que le CharacterController n'a pas bougé du tout.
+        float Avancer(int nombre)
+        {
+            float plusGrand = 0;
+            for (int i = 0; i < nombre; i++)
+            {
+                float avant = controle.transform.position.x;
+                controle.Avancer(Pas);
+                plusGrand = Mathf.Max(plusGrand, Mathf.Abs(controle.transform.position.x - avant));
+            }
+            return plusGrand;
+        }
+
+        // De quoi parcourir `distance` à la vitesse de marche, avec de la marge pour qu'un héros libre la dépasse.
+        int PasPourMarcher(float distance) => Mathf.CeilToInt(distance / (reglages.vitesseDeMarche * Pas)) + 5;
+
+        void AssertBouge(float plusGrandPas, string quoi)
+        {
+            Assert.That(plusGrandPas, Is.GreaterThan(MOUVEMENT_MINIMAL),
+                "le CharacterController n'a pas bougé du tout (" + quoi + ") : en EditMode, la physique ne tourne peut-être pas, et un héros immobile ressemblerait à un mur");
+        }
+
+        // Le héros marche vers le mannequin jusqu'à le toucher. Rend la marge du CharacterController (sa peau),
+        // qui le tient un peu en deçà du contact.
+        float MarcherContreLeMannequin(Mannequin mannequin)
+        {
+            controle.Automate.Diriger(Vector2.right);
+            float plusGrand = Avancer(PasPourMarcher(mannequin.transform.position.x - controle.transform.position.x + 2 * Contact(mannequin.Rayon)));
+            AssertBouge(plusGrand, "la marche vers le mannequin");
+            return controle.Corps.skinWidth;
+        }
+
+        // Presse le dash et le mène à sa fin ; rend le plus grand déplacement d'un pas.
+        float DasherJusquAuBout()
+        {
+            Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True, "le dash est refusé alors que le héros est libre");
+            float plusGrand = 0;
+            for (int i = 0; i < 2 * PAS_PAR_DASH && controle.Automate.Etat == EtatDuHeros.Dash; i++)
+                plusGrand = Mathf.Max(plusGrand, Avancer(1));
+            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre), "le dash ne s'est pas fini dans sa durée");
+            return plusGrand;
+        }
+
+        // ------------------------------- les paires de corps que le dash ignore
+
+        [Test]
+        public void AvantLeDashLeHerosNeTraversePasLeMannequin()
+        {
+            var mannequin = PoserUnMannequin(reglages.distanceDuDash / 2);
+            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre));
+            Assert.That(Physics.GetIgnoreCollision(controle.Corps, mannequin.Corps), Is.False);
+        }
+
+        [Test]
+        public void LeDashFaitIgnorerLeMannequinDesLePremierPas()
+        {
+            var mannequin = PoserUnMannequin(reglages.distanceDuDash / 2);
+            controle.Automate.Diriger(Vector2.right);
+            Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True);
+            controle.Avancer(Pas);
+            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Dash), "le dash est déjà fini après un pas");
+            Assert.That(Physics.GetIgnoreCollision(controle.Corps, mannequin.Corps), Is.True,
+                "le dash n'ignore pas le corps du mannequin : le héros s'y heurtera");
+        }
+
+        [Test]
+        public void LeMannequinRedevientSolideQuandLeDashEstFini()
+        {
+            var mannequin = PoserUnMannequin(reglages.distanceDuDash / 2);
+            controle.Automate.Diriger(Vector2.right);
+            controle.Commander(ActionDuHeros.Dash);
+            controle.Avancer(Pas);
+            for (int i = 0; i < 2 * PAS_PAR_DASH && controle.Automate.Etat == EtatDuHeros.Dash; i++) controle.Avancer(Pas);
+            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre));
+            Assert.That(Physics.GetIgnoreCollision(controle.Corps, mannequin.Corps), Is.False,
+                "le mannequin reste traversable après le dash");
+        }
+
+        [Test]
+        public void LeDashNIgnoreJamaisLeBord()
+        {
+            var mannequin = PoserUnMannequin(reglages.distanceDuDash / 2);
+            var bord = PoserUnBord(reglages.distanceDuDash * 2);
+            Assert.That(Physics.GetIgnoreCollision(controle.Corps, bord), Is.False, "le bord est ignoré avant le dash");
+            controle.Automate.Diriger(Vector2.right);
+            controle.Commander(ActionDuHeros.Dash);
+            int pasDeDash = 0;
+            for (int i = 0; i < 2 * PAS_PAR_DASH && controle.Automate.Etat == EtatDuHeros.Dash; i++)
+            {
+                controle.Avancer(Pas);
+                if (controle.Automate.Etat != EtatDuHeros.Dash) break;
+                pasDeDash++;
+                // Au même pas, le mannequin est ignoré et le bord ne l'est pas : le contrôle distingue les deux.
+                Assert.That(Physics.GetIgnoreCollision(controle.Corps, mannequin.Corps), Is.True, "le mannequin n'est pas ignoré au pas " + pasDeDash + " du dash");
+                Assert.That(Physics.GetIgnoreCollision(controle.Corps, bord), Is.False, "le bord est ignoré au pas " + pasDeDash + " du dash");
+            }
+            Assert.That(pasDeDash, Is.GreaterThan(1), "le dash n'a pas duré : la preuve ne porte sur rien");
+        }
+
+        // ------------------------------- le vrai mouvement du CharacterController
+
+        [Test]
+        public void EnMarchantLeHerosSArreteAvantLeMannequin()
+        {
+            var mannequin = PoserUnMannequin(reglages.distanceDuDash / 2);
+            float peau = MarcherContreLeMannequin(mannequin);
+            float contact = mannequin.transform.position.x - Contact(mannequin.Rayon);
+            float x = controle.transform.position.x;
+            Assert.That(x, Is.LessThanOrEqualTo(contact + peau), "le héros a marché dans le mannequin au lieu de s'arrêter devant");
+            // Il s'est arrêté contre lui, non faute d'avoir marché : il est à un pas et sa peau du contact.
+            Assert.That(x, Is.GreaterThanOrEqualTo(contact - peau - reglages.vitesseDeMarche * Pas), "le héros s'est arrêté loin du mannequin");
+        }
+
+        [Test]
+        public void ColleAuMannequinUnDashLeFaitPasserDeLAutreCote()
+        {
+            var mannequin = PoserUnMannequin(reglages.distanceDuDash / 2);
+            Assert.That(reglages.distanceDuDash, Is.GreaterThan(Contact(mannequin.Rayon)),
+                "le dash est plus court que l'écart de contact : collé au mannequin, il ne peut pas atteindre son centre");
+            MarcherContreLeMannequin(mannequin);
+            Assert.That(controle.transform.position.x, Is.LessThan(mannequin.transform.position.x), "le héros est déjà passé sans dash");
+            AssertBouge(DasherJusquAuBout(), "le dash contre le mannequin");
+            Assert.That(controle.transform.position.x, Is.GreaterThan(mannequin.transform.position.x),
+                "le dash n'a pas fait passer le héros de l'autre côté du mannequin");
+        }
+
+        [Test]
+        public void UnDashVersUnBordProcheSArreteAvantLui()
+        {
+            var bord = PoserUnBord(reglages.distanceDuDash / 2 + controle.Corps.radius);
+            // La face du bord, lue sur son collider : un dash entier la dépasserait de la moitié de sa distance.
+            float face = bord.bounds.min.x;
+            controle.Automate.Diriger(Vector2.right);
+            float plusGrand = DasherJusquAuBout();
+            AssertBouge(plusGrand, "le dash vers le bord");
+            float x = controle.transform.position.x;
+            float peau = controle.Corps.skinWidth;
+            Assert.That(x, Is.LessThanOrEqualTo(face - controle.Corps.radius + peau), "le dash a traversé le bord");
+            Assert.That(x, Is.GreaterThanOrEqualTo(face - controle.Corps.radius - peau - reglages.distanceDuDash / PAS_PAR_DASH),
+                "le dash s'est arrêté loin du bord");
+        }
+    }
+}
