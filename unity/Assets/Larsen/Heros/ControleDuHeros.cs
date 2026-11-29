@@ -95,8 +95,10 @@ namespace Larsen
             PoserLesCorps(Automate.TraverseLesCorps);
             if (deplacement != Vector2.zero && Corps.enabled) Corps.Move(new Vector3(deplacement.x, 0, deplacement.y));
             Orienter();
-            Frapper();
+            // L'éclat d'avant s'éteint avant que le coup de cette image n'en allume un : un coup porté garde son
+            // éclat toute sa durée, même sur une image longue.
             Eteindre(dt);
+            Frapper();
         }
 
         // Le corps du héros ignore ceux des cibles tant qu'il les traverse. La physique refuse la paire si l'un des
