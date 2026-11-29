@@ -79,6 +79,12 @@ namespace Larsen
         [Tooltip("s d'horloge audio : l'éclat d'un geste juste")]
         public float dureeDeLEclat;
 
+        [Header("L'écran du temps")]
+        [Tooltip("points : la taille du texte de l'écran de réglage")]
+        public int tailleDuTexteDeLEcran;
+        [Tooltip("la couleur du fond de l'écran de réglage : sombre et froide, jamais rouge (le rouge est celui du danger)")]
+        public Color couleurDuFondDeLEcran;
+
         // La recette que le cœur fabrique en morceau.
         public RecetteDuMorceau Recette() => new RecetteDuMorceau
         {

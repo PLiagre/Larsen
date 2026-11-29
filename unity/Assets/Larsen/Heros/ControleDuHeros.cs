@@ -45,6 +45,16 @@ namespace Larsen
         public Tremblement Tremblement { get; } = new Tremblement();
         public CharacterController Corps => corps != null ? corps : (corps = GetComponent<CharacterController>());
         public int CoupsPortes { get; private set; }
+        // Les entrées du héros, créées à la première demande.
+        public EntreesDuHeros Entrees
+        {
+            get
+            {
+                if (entrees == null) entrees = new EntreesDuHeros();
+                return entrees;
+            }
+        }
+        public bool EntreesCoupees { get; private set; }
 
         Camera Vue => vue != null ? vue : Camera.main;
 
@@ -59,11 +69,20 @@ namespace Larsen
 
         void OnEnable()
         {
-            if (entrees == null) entrees = new EntreesDuHeros();
-            entrees.Activer();
+            if (!EntreesCoupees) Entrees.Activer();
         }
 
         void OnDisable() => entrees?.Couper();
+
+        // Coupe les entrées du héros, ou les rend : un écran qui prend la main les coupe le temps qu'il est ouvert.
+        // Coupées, les actions sont désactivées : le stick lit zéro et aucune pression n'arrive, le héros s'arrête,
+        // et le temps du jeu continue de passer. Rendues, elles ne s'activent que si le héros est actif.
+        public void CouperLesEntrees(bool coupees)
+        {
+            EntreesCoupees = coupees;
+            if (coupees) Entrees.Couper();
+            else if (isActiveAndEnabled) Entrees.Activer();
+        }
 
         void OnDestroy()
         {
@@ -73,7 +92,7 @@ namespace Larsen
 
         void Update()
         {
-            var image = entrees.Lire();
+            var image = Entrees.Lire();
             Automate.Diriger(VersLeSol(image.marche));
             if (image.attaque) Commander(ActionDuHeros.Attaque, image.attaqueALaSouris ? Viser(image.pointeur) : Vector2.zero);
             if (image.dash) Commander(ActionDuHeros.Dash);

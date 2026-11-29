@@ -3,7 +3,8 @@
   "rootNamespace": "Larsen",
   "references": [
     "Larsen.Coeur",
-    "Unity.InputSystem"
+    "Unity.InputSystem",
+    "UnityEngine.UI"
   ],
   "autoReferenced": true
 }

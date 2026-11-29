@@ -44,3 +44,5 @@ MonoBehaviour:
   dureeDuBattement: 0.35
   tailleDeLEclat: 0.6
   dureeDeLEclat: 0.18
+  tailleDuTexteDeLEcran: 40
+  couleurDuFondDeLEcran: {r: 0.02, g: 0.03, b: 0.06, a: 0.85}
