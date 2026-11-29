@@ -1,0 +1,180 @@
+using UnityEngine;
+
+namespace Larsen
+{
+    // Le héros en scène : il lit les entrées de l'image, les donne à l'automate (`Heros`), déplace son corps
+    // (un CharacterController) et porte ses coups.
+    //   - Les pressions de l'image passent à l'automate avant le pas de temps : l'action part à cette image. Une
+    //     pression acceptée lève l'arrêt sur image.
+    //   - Le stick se lit par rapport à la caméra : pousser vers le haut fait monter le héros à l'écran.
+    //   - Le pas de temps du héros passe par l'arrêt sur image : pendant l'arrêt, il ne bouge ni ne vieillit.
+    //   - Pendant le dash, le corps du héros ignore celui des cibles (il les traverse), jamais celui des bords.
+    //   - Pendant la fenêtre du coup, chaque cible à portée est touchée une fois par attaque. Un coup porté
+    //     arrête l'image, fait trembler la caméra et allume l'éclat d'impact, blanc atténué : jamais la couleur
+    //     du danger, réservée aux attaques ennemies.
+    // Tous les chiffres viennent de `reglages`.
+    [RequireComponent(typeof(CharacterController))]
+    public sealed class ControleDuHeros : MonoBehaviour
+    {
+        public ReglagesDuHeros reglages;
+        [Tooltip("l'éclat d'impact, éteint hors d'un coup porté")]
+        public Renderer eclat;
+        [Tooltip("la caméra dont le stick et la souris prennent le repère ; la principale si vide")]
+        public Camera vue;
+
+        Heros automate;
+        EntreesDuHeros entrees;
+        CharacterController corps;
+        readonly ArretSurImage arret = new ArretSurImage();
+        float eclatRestant;
+
+        public Heros Automate => automate ?? (automate = new Heros(reglages));
+        public ArretSurImage Arret => arret;
+        public Tremblement Tremblement { get; } = new Tremblement();
+        public CharacterController Corps => corps != null ? corps : (corps = GetComponent<CharacterController>());
+        public int CoupsPortes { get; private set; }
+
+        Camera Vue => vue != null ? vue : Camera.main;
+
+        void Awake()
+        {
+            if (reglages == null)
+            {
+                Debug.LogError("HÉROS : aucun réglage sur " + name);
+                enabled = false;
+            }
+        }
+
+        void OnEnable()
+        {
+            if (entrees == null) entrees = new EntreesDuHeros();
+            entrees.Activer();
+        }
+
+        void OnDisable() => entrees?.Couper();
+
+        void OnDestroy()
+        {
+            entrees?.Dispose();
+            entrees = null;
+        }
+
+        void Update()
+        {
+            var image = entrees.Lire();
+            Automate.Diriger(VersLeSol(image.marche));
+            if (image.attaque) Commander(ActionDuHeros.Attaque, image.attaqueALaSouris ? Viser(image.pointeur) : Vector2.zero);
+            if (image.dash) Commander(ActionDuHeros.Dash);
+            Avancer(Time.deltaTime);
+        }
+
+        // Presse `action` tout de suite, comme le bouton du joueur : l'automate change d'état dans l'appel. `visee`,
+        // dans le plan du sol, oriente l'attaque ; zéro sinon. Vrai si l'action part.
+        public bool Commander(ActionDuHeros action, Vector2 visee = default)
+        {
+            if (!Automate.Presser(action, visee)) return false;
+            arret.Lever();
+            Orienter();
+            return true;
+        }
+
+        // Pose le héros à `position`, sans le faire marcher jusque-là.
+        public void Placer(Vector3 position)
+        {
+            bool actif = Corps.enabled;
+            Corps.enabled = false;
+            transform.position = position;
+            Corps.enabled = actif;
+        }
+
+        // Fait passer `dt` secondes, comme une image du jeu : l'arrêt sur image filtre le temps, l'automate avance,
+        // le corps se déplace, puis le coup touche ce qui est à sa portée.
+        public void Avancer(float dt)
+        {
+            var deplacement = Automate.Avancer(arret.Filtrer(dt));
+            PoserLesCorps(Automate.TraverseLesCorps);
+            if (deplacement != Vector2.zero && Corps.enabled) Corps.Move(new Vector3(deplacement.x, 0, deplacement.y));
+            Orienter();
+            Frapper();
+            Eteindre(dt);
+        }
+
+        // Le corps du héros ignore ceux des cibles tant qu'il les traverse. La physique refuse la paire si l'un des
+        // deux corps est éteint.
+        void PoserLesCorps(bool traverse)
+        {
+            if (!Corps.enabled) return;
+            foreach (var cible in Cible.Toutes)
+                if (cible != null && cible.Corps != null && cible.Corps.enabled)
+                    Physics.IgnoreCollision(Corps, cible.Corps, traverse);
+        }
+
+        void Frapper()
+        {
+            if (!Automate.FenetreDuCoupOuverte) return;
+            var ici = transform.position;
+            var cibles = Cible.Toutes;
+            for (int i = 0; i < cibles.Count; i++)
+            {
+                var cible = cibles[i];
+                if (cible == null || !cible.isActiveAndEnabled) continue;
+                if (!Frappe.Touche(ici, Automate.Regard, cible.transform.position, cible.Rayon, reglages.porteeDuCoup, reglages.demiAngleDuCoup)) continue;
+                if (Automate.Toucher(cible)) Impact(cible);
+            }
+        }
+
+        void Impact(Cible cible)
+        {
+            CoupsPortes++;
+            cible.Encaisser(reglages);
+            arret.Declencher(reglages.dureeDeLArretSurImage);
+            Tremblement.Declencher(reglages.amplitudeDuTremblement, reglages.dureeDuTremblement, reglages.frequenceDuTremblement);
+            if (eclat == null) return;
+            // L'éclat se pose sur le bord du corps touché, du côté du héros, à mi-hauteur du corps.
+            var centre = cible.Corps != null ? cible.Corps.bounds.center : cible.transform.position;
+            var versLeHeros = transform.position - centre;
+            versLeHeros.y = 0;
+            eclat.transform.position = centre + versLeHeros.normalized * cible.Rayon;
+            eclat.transform.localScale = Vector3.one * reglages.tailleDeLEclat;
+            eclat.enabled = true;
+            eclatRestant = reglages.dureeDeLEclat;
+        }
+
+        // L'éclat vit en temps de l'image, pas du héros : il reste visible pendant l'arrêt sur image.
+        void Eteindre(float dt)
+        {
+            if (eclat == null || !eclat.enabled) return;
+            eclatRestant -= dt;
+            if (eclatRestant <= 0) eclat.enabled = false;
+        }
+
+        void Orienter()
+        {
+            var regard = Automate.Regard;
+            transform.rotation = Quaternion.LookRotation(new Vector3(regard.x, 0, regard.y), Vector3.up);
+        }
+
+        // Le stick dans le repère de la caméra, ramené au plan du sol.
+        Vector2 VersLeSol(Vector2 stick)
+        {
+            var camera = Vue;
+            if (camera == null || stick == Vector2.zero) return stick;
+            var avant = camera.transform.forward;
+            var droite = camera.transform.right;
+            var auSol = new Vector2(avant.x, avant.z).normalized * stick.y + new Vector2(droite.x, droite.z).normalized * stick.x;
+            return Vector2.ClampMagnitude(auSol, stick.magnitude);
+        }
+
+        // Le point du sol sous le pointeur, vu du héros ; zéro s'il n'y en a pas.
+        Vector2 Viser(Vector2 pointeur)
+        {
+            var camera = Vue;
+            if (camera == null) return Vector2.zero;
+            var rayon = camera.ScreenPointToRay(pointeur);
+            var sol = new Plane(Vector3.up, transform.position);
+            if (!sol.Raycast(rayon, out float distance)) return Vector2.zero;
+            var vers = rayon.GetPoint(distance) - transform.position;
+            return new Vector2(vers.x, vers.z);
+        }
+    }
+}

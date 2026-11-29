@@ -1,6 +1,8 @@
 {
   "name": "Larsen",
   "rootNamespace": "Larsen",
-  "references": [],
+  "references": [
+    "Unity.InputSystem"
+  ],
   "autoReferenced": true
 }
