@@ -15,7 +15,7 @@ prefixe_branche = "lot/"
 proprietaire = "PLiagre"
 # Ce qu'un lot ne touche jamais : un changement d'un lot sur ces chemins est
 # retiré avant l'enregistrement, et le commentaire de la PR le dit.
-interdits = ["atelier/", ".github/", "atelier.toml", "AGENTS.md", "CLAUDE.md", "CAP.md"]
+interdits = ["atelier/", ".github/", "atelier.toml", "AGENTS.md", "CLAUDE.md", "CAP.md", "SUIVI.md", "docs/suivi/"]
 # Le cœur du jeu : l'horloge du morceau et le jugement du temps. Un lot qui
 # touche un de ces chemins est relu par le relecteur, puis par le CTO. Le
 # lot qui écrit l'horloge pose son dossier ici ; la liste se précise alors.

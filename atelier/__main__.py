@@ -5,7 +5,8 @@
     sonde      chaque rôle répond-il, sans écran, avec son modèle ?
     tour       un tour du pilote (--a-sec : lire et dire, sans rien faire ;
                --lot N : ne faire avancer que ce lot)
-    journal    le journal du matin, dans sa propre issue « Journal du JJ/MM/AAAA »
+    journal    le suivi quotidien du matin, sans terme technique, et mise à jour de la feuille de route
+    suivi      le tableau de bord complet d'avancement (feuille de route dans le temps et choix du CTO)
     demo       la démo : le build figé de l'étape et la note du CTO, dès qu'elle n'a plus de lot ouvert
     couts      ce que le palier en cours a coûté, par rôle et par lot
     pc         un pas du meneur d'un lot « pc » (appelé par lot-pc.yml)
@@ -25,7 +26,7 @@ import subprocess
 import sys
 
 from . import agents as agents_mod
-from . import journal, traces
+from . import journal, suivi, traces
 from .depot import Depot
 from .github import GitHub
 from .projet import CHEF, DEVELOPPEUR, MACHINES, OUTILS, ROLES, ProjetIncomplet, charger, table_des_roles
@@ -151,6 +152,20 @@ def _cmd_journal(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_suivi(args: argparse.Namespace) -> int:
+    from datetime import date
+    racine = _racine(args)
+    gh = None
+    if args.avec_github or args.publier:
+        projet = charger(racine)
+        gh = GitHub(projet.depot)
+    jour = date.fromisoformat(args.date) if args.date else None
+    texte = suivi.generer_suivi(racine, aujourd_hui=jour, gh=gh,
+                                ecrire_fichier=args.ecrire, publier=args.publier)
+    print(texte)
+    return 0
+
+
 def _cmd_demo(args: argparse.Namespace) -> int:
     from . import palier
     poser = palier.demo if args.maintenant else palier.demo_si_videe
@@ -245,6 +260,12 @@ def main(argv: list[str] | None = None) -> int:
         if nom == "demo":
             p.add_argument("--maintenant", action="store_true",
                            help="figer et noter tout de suite, même si l'étape a encore des lots ouverts")
+    sv = sous.add_parser("suivi", help="le tableau de bord fonctionnel de la feuille de route et des choix du CTO")
+    sv.add_argument("--ecrire", action="store_true", help="écrire SUIVI.md à la racine du dépôt")
+    sv.add_argument("--avec-github", action="store_true", help="ajouter les choix du CTO et l'historique lus sur GitHub")
+    sv.add_argument("--publier", action="store_true", help="mettre à jour l'issue permanente « Suivi de la feuille de route »")
+    sv.add_argument("--date", help="calculer à cette date (AAAA-MM-JJ)")
+    sv.set_defaults(f=_cmd_suivi)
     couts = sous.add_parser("couts", help="ce que la chaîne a coûté, par rôle et par lot")
     couts.add_argument("--lot", type=int, action="append", help="ces lots seulement (répétable)")
     couts.set_defaults(f=_cmd_couts)

@@ -29,7 +29,7 @@ construit. Le détail : [docs/WORKFLOW.md](docs/WORKFLOW.md).
   PR, commentaire, étiquette et fusion appartiennent au pilote
   (`python3 -m atelier tour`, sur le VPS).
 - **Un lot ne touche jamais** `atelier/`, `.github/`, `atelier.toml`,
-  `AGENTS.md`, `CLAUDE.md`, `CAP.md` : le pilote retire ces changements.
+  `AGENTS.md`, `CLAUDE.md`, `CAP.md`, `SUIVI.md`, `docs/suivi/` : le pilote retire ces changements.
 - **Les lots partent ensemble** : deux sur le VPS, deux sur le PC, tout ce
   qui est prêt. Un lot n'attend que ce dont il dépend vraiment ; ce qui
   touche les mêmes fichiers va dans le même lot.
@@ -66,7 +66,8 @@ journée :
 Un système complet du jeu passe par la chaîne ; une retouche qui tient en
 une PR se fait en mode direct : un réglage de sensation (une durée, une
 force, une fenêtre) en est le cas type. Seul le mode direct touche
-`atelier/`, `.github/`, `atelier.toml`, `AGENTS.md`, `CLAUDE.md` et `CAP.md`.
+`atelier/`, `.github/`, `atelier.toml`, `AGENTS.md`, `CLAUDE.md`, `CAP.md`,
+`SUIVI.md` et `docs/suivi/`.
 
 ## 3. Les principes du jeu, non négociables
 

@@ -1,18 +1,19 @@
-"""Le journal du matin, et ce que la chaîne coûte.
+"""Le suivi quotidien du matin (uniquement des fonctionnalités, zéro jargon) et ce que la chaîne coûte.
 
-Le défaut que ces tests gardent : le coût se lisait dans le journal local de
-chaque machine. Celui d'un appel du PC ne remontait jamais au VPS, et un appel
-coupé par son délai n'en écrivait aucun. Il se lit maintenant dans les marques
-des commentaires, sur GitHub.
+Les coûts se relèvent dans les marques invisibles des commentaires sur GitHub
+(`atelier couts`). Le suivi quotidien du matin, lui, ne présente au propriétaire
+que des fonctionnalités, l'avancement dans le temps de la feuille de route et
+les choix faits par le CTO, sans aucun terme technique.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import json
 
 import pytest
 
-from atelier import journal, lots, pc
+from atelier import journal, lots, pc, suivi
 from atelier.journal import Mesure
 
 from conftest import MAINTENANT, PALIER, Agents, piloter
@@ -32,19 +33,22 @@ CE_MATIN = "2026-11-16T08:00:00Z"
 PLAN = {"sortie": {"decision": "plan", "resume": "La levée.", "etapes": [
     {"titre": "La règle", "quoi": "armees.py", "qui": "chef", "tests": "test_armees.py"}]}}
 FIDELE = """> **Avancé** : on lève enfin une armée.
-> **Arrêté** : rien.
+> **En attente** : rien.
 > **Pour toi** : rien.
 
-### Ce qui a changé dans le jeu
+### Nouvelles fonctionnalités depuis hier
 
-**[Lever une armée](https://x/pull/50)**
-Le lot #10 donne la levée : une armée paraît sur la carte.
+**Lever une armée**
+Tu peux désormais lever une armée directement depuis la carte.
 
-### En route
-- rien
+### En cours de préparation
+- Rien en cours pour le moment.
 
-### À revoir à la démo
-- rien"""
+### Retours du testeur
+- Aucun essai depuis hier.
+
+### Choix faits par le CTO à valider
+- Aucun choix en attente de validation."""
 
 
 def _marque(role="chef", cout=0.5, duree=90, **champs):
@@ -72,6 +76,47 @@ def _arrete(gh, *marques_du_cto):
     gh.ajouter_issue(12, "La caserne", ("lot", "bloque", "ville", "pc"), corps=FICHE)
     for texte in (lots.marque(role="pilote", etat=lots.BLOQUE, raison="il faut une licence"), *marques_du_cto):
         gh.commenter_issue(12, texte)
+
+
+def _avec_roadmap(projet):
+    dossier = projet.racine / "docs" / "suivi"
+    dossier.mkdir(parents=True, exist_ok=True)
+    (dossier / "roadmap.json").write_text(json.dumps({
+        "projet": "Essai",
+        "objectif": "Une démo jouable complète.",
+        "debut_projet": "2026-11-15",
+        "etapes": [
+            {
+                "numero": 0, "titre": "Le départ", "promesse": "Lever une armée.",
+                "duree_min_jours": 7, "duree_max_jours": 14, "statut": "a_valider",
+                "debut": "2026-11-15", "jouable_le": "2026-11-16", "valide_le": None,
+                "fonctionnalites": [
+                    {"titre": "Lever une armée", "theme": "Combat",
+                     "description": "Le joueur lève une armée sur la carte.", "statut": "jouable", "date": "2026-11-16"},
+                ],
+            },
+            {
+                "numero": 1, "titre": "La suite", "promesse": "Agrandir le royaume.",
+                "duree_min_jours": 7, "duree_max_jours": 7, "statut": "a_venir",
+                "debut": None, "jouable_le": None, "valide_le": None,
+                "fonctionnalites": [
+                    {"titre": "Construire une caserne", "theme": "Progression",
+                     "description": "Recruter de nouvelles troupes.", "statut": "a_faire", "date": None},
+                ],
+            },
+        ],
+        "apres_tranche": [],
+        "choix_cto": [
+            {"id": "c1", "date": "2026-11-15", "theme": "Combat",
+             "decision": "Le nombre de soldats est plafonné à 20.",
+             "raison": "Garde les batailles lisibles.", "reversible": True, "statut": "a_valider"},
+        ],
+        "historique": [
+            {"date": "2026-11-15", "etapes_jouables": 0, "etapes_validees": 0,
+             "fonctionnalites_jouables": 0, "fonctionnalites_total": 2,
+             "etape_active": "0. Le départ", "resume": "Lancement du projet."},
+        ],
+    }, ensure_ascii=False), encoding="utf-8")
 
 
 # -------------------------------------------------------------- la fiche
@@ -210,71 +255,74 @@ def test_un_lot_en_cours_dit_son_plan_son_etape_sa_relecture_ou_sa_fusion():
 
 
 # -------------------------------------------------------------- le relevé
-def test_le_releve_donne_la_fiche_d_un_lot_livre(projet, gh):
+def test_le_releve_donne_les_fonctionnalites_livrees_chaine_et_direct_sans_jargon(projet, gh):
     fusionnees = _livre(gh)
+    gh.ajouter_pr(60, "direct/nouvelle-arme", etat="MERGED",
+                  corps="## Ce que je joue de plus\nJe manie une hache lourde.\n")
+    gh.ajouter_pr(61, "direct/refonte", etat="MERGED", corps="Refonte interne sans changement en jeu.")
     fusionnees.append({"number": 40, "title": "La veille", "headRefName": "lot/9-la-veille",
                        "mergedAt": "2026-11-15T10:59:00Z", "url": "u"})
-    fusionnees.append({"number": 60, "title": "Refonte", "headRefName": "direct/refonte", "mergedAt": CE_MATIN, "url": "u"})
+    fusionnees.append({"number": 60, "title": "Étape 1 — La hache lourde", "headRefName": "direct/nouvelle-arme",
+                       "mergedAt": CE_MATIN, "url": "u"})
+    fusionnees.append({"number": 61, "title": "Refonte", "headRefName": "direct/refonte", "mergedAt": CE_MATIN, "url": "u"})
     r = journal.releve(gh, projet, MATIN)
-    assert r.livres == [{"numero": 10, "titre": "Lever une armée", "url": "https://x/pull/50",
-                         "joueur": "Je lève une armée.", "samedi": "Une armée sur la carte."}]
-    for attendu in ("LE PALIER EN COURS : " + PALIER, "LOTS LIVRÉS DEPUIS 2026-11-15 11:00 UTC (1) :",
-                    "- #10 « Lever une armée » — https://x/pull/50 (piste : monde)",
-                    "  Ce que je joue de plus : Je lève une armée.", "  Ce que je vois à la démo : Une armée sur la carte."):
-        assert attendu in r.texte.splitlines()
+    assert r.livres == [
+        {"titre": "Lever une armée", "joueur": "Je lève une armée.", "demo": "Une armée sur la carte."},
+        {"titre": "La hache lourde", "joueur": "Je manie une hache lourde.", "demo": ""},
+    ]
+    assert suivi.jargon_detecte(r.texte) == []
+    assert "Lever une armée" in r.texte and "La hache lourde" in r.texte and "Refonte" not in r.texte
 
 
-def test_le_releve_dit_ou_en_est_un_lot_en_cours(projet, gh):
+def test_le_releve_dit_ou_en_est_une_fonctionnalite_en_cours_sans_jargon(projet, gh):
     gh.ajouter_issue(11, "Les frontières", ("lot", "en-cours", "interface", "pc"), corps=FICHE)
     gh.ajouter_issue(13, "Les noms des pays", ("lot", "en-cours", "interface"), corps=FICHE)
     gh.ajouter_issue(14, "Pas encore pris", ("lot", "pret", "monde"), corps=FICHE)
     gh.ajouter_pr(51, "lot/11-les-frontieres", ci="attente", commentaires=[
         lots.marque(role="chef", etat="plan", etapes=2), lots.marque(role="chef", etat="etape", etape=1, fini=True)])
     r = journal.releve(gh, projet, MATIN)
-    assert r.en_cours == ["#11 « Les frontières » (interface) : étape 2 sur 2",
-                          "#13 « Les noms des pays » (interface) : son plan s'écrit"]
-    assert "- #11 « Les frontières » (interface) : étape 2 sur 2" in r.texte and "#14" not in r.texte
+    assert r.en_cours == ["Les frontières : en construction (partie 2 sur 2)",
+                          "Les noms des pays : en préparation"]
+    assert suivi.jargon_detecte(r.texte) == []
+    assert "Pas encore pris" not in r.texte
 
 
-def test_le_releve_dit_la_raison_d_un_lot_arrete(projet, gh):
+def test_le_releve_dit_la_raison_d_une_fonctionnalite_en_attente(projet, gh):
     _arrete(gh)
     r = journal.releve(gh, projet, MATIN)
-    assert r.arretes == ["#12 « La caserne » : il faut une licence — le CTO le regarde"]
-    assert r.pour_toi == [] and "- #12 « La caserne » : il faut une licence — le CTO le regarde" in r.texte
+    assert r.arretes == ["La caserne : il faut une licence (examiné par le CTO)"]
+    assert r.pour_toi == [] and suivi.jargon_detecte(r.texte) == []
 
 
-def test_un_lot_laisse_au_proprietaire_apparait_dans_pour_toi(projet, gh):
+def test_une_decision_laissee_au_proprietaire_apparait_dans_pour_toi(projet, gh):
     _arrete(gh, lots.marque(role="cto", etat="decision", decision="proprietaire", pourquoi="une licence payante"))
     r = journal.releve(gh, projet, MATIN)
-    assert r.arretes == ["#12 « La caserne » : il faut une licence — il attend le propriétaire"]
-    assert r.pour_toi == ["#12 « La caserne » : le CTO te laisse la décision (une licence payante)"]
-    assert "POUR LE PROPRIÉTAIRE :\n- #12 « La caserne » : le CTO te laisse la décision" in r.texte
+    assert r.arretes == ["La caserne : il faut une licence (attend ta décision)"]
+    assert r.pour_toi == ["La caserne : le CTO te laisse décider (une licence payante)"]
+    assert suivi.jargon_detecte(r.texte) == []
 
 
-def test_le_pc_en_pause_est_dit_au_proprietaire(projet, gh):
+def test_le_pc_en_pause_est_dit_sans_terme_technique(projet, gh):
     assert journal.releve(gh, projet, MATIN).pour_toi == []
     gh.variables_["PC_ACTIF"] = "non"
     r = journal.releve(gh, projet, MATIN)
-    assert r.pour_toi == ["le PC est en pause (PC_ACTIF = non) : les lots de la ville et de l'interface attendent"]
-    assert "POUR LE PROPRIÉTAIRE :\n- le PC est en pause" in r.texte
+    assert len(r.pour_toi) == 1 and "en pause" in r.pour_toi[0]
+    assert suivi.jargon_detecte(r.texte) == []
 
 
-def test_un_palier_sans_lot_ouvert_est_dit_au_proprietaire(projet, gh):
-    """Le défaut : les lots du palier fermés dès le dimanche, la chaîne a tourné à vide jusqu'au vendredi, et
-    chaque journal du matin disait « Pour toi : rien »."""
+def test_une_etape_prete_a_jouer_est_dite_au_proprietaire_sans_jargon(projet, gh):
     gh.ajouter_issue(10, "Lever une armée", ("lot", "livre", "monde"), corps=FICHE, etat="CLOSED")
     gh.ajouter_issue(11, "Les frontières", ("lot", "livre", "interface"), corps=FICHE, etat="CLOSED")
     gh.issues_[10]["closedAt"], gh.issues_[11]["closedAt"] = "2026-11-15T12:58:00Z", "2026-11-16T10:02:00Z"
     r = journal.releve(gh, projet, MATIN)
-    assert r.pour_toi == ["le palier « Palier 1 — La première guerre » n'a plus aucun lot ouvert depuis le 16/11 : "
-                          "la chaîne n'a plus rien à faire. Son build figé et sa note de démo arrivent sur son "
-                          "issue : joue-le, puis réponds « oui » à l'étape suivante que le CTO y propose, ou écris "
-                          "ce qu'il faut changer"]
-    assert "POUR LE PROPRIÉTAIRE :\n- le palier « Palier 1 — La première guerre » n'a plus aucun lot ouvert" in r.texte
+    assert r.pour_toi == ["L'étape « La première guerre » est prête à être jouée depuis le 16/11 : "
+                          "essaie-la manette en main, puis donne ton accord pour lancer la suite ou indique "
+                          "ce que tu veux ajuster"]
+    assert suivi.jargon_detecte(r.texte) == []
 
 
-def test_un_palier_qui_garde_un_lot_ouvert_ou_n_en_a_jamais_eu_n_est_pas_vide(projet, gh):
-    assert journal.releve(gh, projet, MATIN).pour_toi == [], "un palier sans aucun lot n'est pas un palier vidé"
+def test_une_etape_qui_garde_une_fonctionnalite_ouverte_n_est_pas_prete(projet, gh):
+    assert journal.releve(gh, projet, MATIN).pour_toi == []
     gh.ajouter_issue(10, "Lever une armée", ("lot", "livre", "monde"), corps=FICHE, etat="CLOSED")
     gh.ajouter_issue(11, "Les frontières", ("lot", "pret", "interface"), corps=FICHE)
     gh.ajouter_issue(20, "Le trésor", ("lot", "livre", "monde"), jalon="Palier 3 — L'argent", corps=FICHE, etat="CLOSED")
@@ -282,65 +330,62 @@ def test_un_palier_qui_garde_un_lot_ouvert_ou_n_en_a_jamais_eu_n_est_pas_vide(pr
 
 
 def _etape_videe(gh):
-    """Le palier 1 a son issue, la #5, et n'a plus de lot ouvert."""
     gh.ajouter_issue(5, PALIER, ("palier",), corps="Je lève une armée.\n\nSes lots : #10")
     gh.ajouter_issue(10, "Lever une armée", ("lot", "livre", "monde"), corps=FICHE, etat="CLOSED")
 
 
-def test_le_journal_resume_le_verdict_du_testeur_et_ce_qu_il_demande_de_corriger(projet, gh):
-    """Le défaut : ce qu'un joueur trouvait en jouant le build n'arrivait au propriétaire que s'il jouait lui-même."""
+def test_le_suivi_resume_les_retours_du_testeur_sans_jargon(projet, gh):
     assert journal.releve(gh, projet, MATIN).testeur == []
-    assert "LE TESTEUR (il joue le build figé d'une étape par l'écran seul, avant le propriétaire) :\n- (il n'a rien joué depuis hier)" \
-        in journal.releve(gh, projet, MATIN).texte
     _etape_videe(gh)
     gh.commenter_issue(5, "# Le testeur a joué\n\n" + lots.marque(
         role="testeur", etat="joue", verdict="NON_TENUE", a_corriger=["La France n'a pas de ville.", "Le tracé reste rouge"]))
     r = journal.releve(gh, projet, MATIN)
-    assert r.testeur == ["il a joué « Palier 1 — La première guerre » (#5) : non tenue. À corriger d'abord : "
+    assert r.testeur == ["Il a essayé « La première guerre » : non tenue. À corriger en priorité : "
                          "La France n'a pas de ville ; Le tracé reste rouge"]
-    assert "- il a joué « Palier 1 — La première guerre » (#5) : non tenue" in r.texte
     redaction = journal.redaction_du_pilote(r)
-    assert "### Le testeur\n- il a joué « Palier 1 — La première guerre » (#5) : non tenue" in redaction
+    assert "### Retours du testeur\n- Il a essayé « La première guerre » : non tenue" in redaction
     assert journal.infidele(redaction, r.texte) is None
-    assert "### Le testeur\n- il n'a rien joué depuis hier" in journal.redaction_du_pilote(journal.Releve())
+    assert suivi.jargon_detecte(redaction) == []
+    assert "### Retours du testeur\n- Aucun essai depuis hier." in journal.redaction_du_pilote(journal.Releve())
 
 
 def test_un_testeur_qui_attend_l_ecran_est_dit_au_proprietaire(projet, gh):
     _etape_videe(gh)
     gh.commenter_issue(5, lots.marque(role="testeur", etat=lots.ENVOYE, build="palier-1"))
     r = journal.releve(gh, projet, MATIN)
-    assert r.testeur == ["il joue « Palier 1 — La première guerre » (#5), ou attend que le PC le prenne"]
+    assert r.testeur == ["Il est en train d'essayer « La première guerre »"]
     gh.commenter_issue(5, lots.marque(role="testeur", etat=lots.ATTENTE, raison="le propriétaire est au clavier"))
     r = journal.releve(gh, projet, MATIN)
-    assert r.testeur == ["il attend pour jouer « Palier 1 — La première guerre » (#5) : le propriétaire est au clavier"]
-    assert any("le testeur attend l'écran du PC" in l and "dix minutes sans clavier ni souris" in l for l in r.pour_toi)
+    assert r.testeur == ["Il attend pour essayer « La première guerre » : le propriétaire est au clavier"]
+    assert any("attend que ton écran soit libre" in l for l in r.pour_toi)
+    assert suivi.jargon_detecte(r.texte) == []
 
 
-def test_une_correction_que_la_chaine_n_ouvre_plus_seule_revient_au_proprietaire(projet, gh):
+def test_une_correction_qui_attend_le_proprietaire_apparait_dans_pour_toi(projet, gh):
     _etape_videe(gh)
     gh.commenter_issue(5, lots.marque(role="testeur", etat="joue", verdict="NON_TENUE", a_corriger=[]))
     gh.commenter_issue(5, "@moi : à toi\n\n" + lots.marque(role="pilote", etat="appel", refus=2))
     r = journal.releve(gh, projet, MATIN)
-    assert any("la correction proposée sur son issue (#5) attend ton « oui »" in l for l in r.pour_toi)
+    assert any("les corrections proposées attendent ton accord" in l for l in r.pour_toi)
 
 
-def test_le_verdict_qui_a_ferme_une_etape_depuis_hier_est_encore_dit(projet, gh):
+def test_le_retour_qui_a_ferme_une_etape_depuis_hier_est_encore_dit(projet, gh):
     _etape_videe(gh)
     gh.commenter_issue(5, lots.marque(role="testeur", etat="joue", verdict="TENUE_AVEC_PEINE", a_corriger=[]))
     gh.issues_[5]["state"] = "CLOSED"
-    assert journal.releve(gh, projet, MATIN).testeur == [], "fermée on ne sait quand : elle ne revient pas chaque matin"
+    assert journal.releve(gh, projet, MATIN).testeur == []
     gh.issues_[5]["closedAt"] = CE_MATIN
-    assert journal.releve(gh, projet, MATIN).testeur == ["il a joué « Palier 1 — La première guerre » (#5) : tenue avec peine"]
+    assert journal.releve(gh, projet, MATIN).testeur == ["Il a essayé « La première guerre » : tenue avec peine"]
     gh.issues_[5]["closedAt"] = "2026-11-10T08:00:00Z"
     assert journal.releve(gh, projet, MATIN).testeur == []
 
 
-def test_quand_le_testeur_ouvre_la_suite_le_palier_vide_ne_demande_plus_de_oui(projet, gh):
+def test_quand_le_testeur_ouvre_la_suite_l_etape_prete_le_dit(projet, gh):
     from dataclasses import replace
     gh.ajouter_issue(10, "Lever une armée", ("lot", "livre", "monde"), corps=FICHE, etat="CLOSED")
     r = journal.releve(gh, replace(projet, testeur_ouvre=True), MATIN)
-    assert len(r.pour_toi) == 1 and "la suite s'ouvre sur son verdict, sans t'attendre" in r.pour_toi[0]
-    assert "réponds « oui »" not in r.pour_toi[0] and "ce que tu écris sur son issue passe devant" in r.pour_toi[0]
+    assert len(r.pour_toi) == 1 and "ton avis passe toujours devant" in r.pour_toi[0]
+    assert suivi.jargon_detecte(r.texte) == []
 
 
 def test_le_cout_du_testeur_se_releve_comme_celui_des_autres_roles():
@@ -348,17 +393,20 @@ def test_le_cout_du_testeur_se_releve_comme_celui_des_autres_roles():
     assert "| testeur | 1 | 9 min | 2.74 $ | — |" in table and "| **tous** | 2 |" in table
 
 
-def test_le_releve_rassemble_les_choix_du_cto_a_revoir_samedi(projet, gh):
+def test_le_releve_rassemble_tous_les_choix_du_cto_feuille_de_route_et_github(projet, gh):
+    _avec_roadmap(projet)
     _livre(gh)
     gh.commenter_issue(10, lots.marque(role="cto", etat="decision", decision="trancher", a_revoir="un homme pour dix foyers"))
-    gh.ajouter_issue(11, "Les frontières", ("lot", "en-cours", "interface"), corps=FICHE)
-    gh.commenter_issue(11, lots.marque(role="cto", etat="decision", decision="relancer", a_revoir="les frontières en gris"))
-    _arrete(gh, lots.marque(role="cto", etat="decision", decision="reporter", a_revoir="la caserne attend le kit"))
+    gh.ajouter_issue(5, PALIER, ("palier",))
+    gh.commenter_issue(5, lots.marque(role="cto", etat="proposition", sortie={
+        "note": "**Choisi seul, réversible, à revoir à la démo**\n- Quitter demande une seconde validation.\n",
+        "fiches": [],
+    }))
     r = journal.releve(gh, projet, MATIN)
-    assert r.a_revoir == ["#10 Lever une armée : un homme pour dix foyers", "#11 Les frontières : les frontières en gris",
-                          "#12 La caserne : la caserne attend le kit"]
-    assert r.arretes == ["#12 « La caserne » : il faut une licence — reporté à la démo par le CTO"] and r.pour_toi == []
-    assert "À REVOIR À LA DÉMO (les choix que le CTO a pris seul) :\n- #10 Lever une armée : un homme pour dix foyers" in r.texte
+    assert any("plafonné à 20" in c for c in r.a_revoir)
+    assert any("un homme pour dix foyers" in c for c in r.a_revoir)
+    assert any("seconde validation" in c for c in r.a_revoir)
+    assert suivi.jargon_detecte(r.texte) == []
 
 
 def test_le_releve_porte_la_table_des_couts_depuis_hier(projet, gh):
@@ -375,74 +423,78 @@ def test_le_releve_porte_la_table_des_couts_depuis_hier(projet, gh):
 
 
 # ------------------------------------------------------------- la fidélité
-def test_un_texte_hors_gabarit_est_infidele():
-    assert journal.infidele(FIDELE, "#10 https://x/pull/50") is None
+def test_un_texte_hors_gabarit_ou_avec_jargon_est_infidele():
+    assert journal.infidele(FIDELE, "") is None
     sans_entete = FIDELE.replace("> **Pour toi** : rien.\n", "")
-    assert journal.infidele(sans_entete, "#10") == "il sort du gabarit (> **Pour toi** : absent)"
-    assert "### Ce qui a changé dans le jeu absent" in journal.infidele("Tout va bien.", "#10")
+    assert journal.infidele(sans_entete, "") == "il sort du gabarit (> **Pour toi** : absent)"
+    assert "### Nouvelles fonctionnalités depuis hier absent" in journal.infidele("Tout va bien.", "")
+    avec_jargon = FIDELE.replace("une armée", "le lot #10 avec Unity et la PR")
+    raison = journal.infidele(avec_jargon, "")
+    assert raison is not None and "jargon technique" in raison
 
 
-def test_un_texte_qui_cite_un_numero_absent_des_faits_est_infidele():
-    assert journal.infidele(FIDELE, "- #11 « Les frontières »") == "il cite #10, que les faits ne donnent pas"
-    assert journal.infidele(FIDELE + "\n- #7 et #99 avancent", "#10 #7") == "il cite #99, que les faits ne donnent pas"
-    assert journal.infidele(FIDELE.replace("#10", "#50"), "#10 — https://x/pull/50") is None, "le numéro de la PR est un fait"
-
-
-def test_la_redaction_du_pilote_tient_dans_le_gabarit(projet, gh):
+def test_la_redaction_du_pilote_tient_dans_le_gabarit_sans_jargon(projet, gh):
     vide = journal.redaction_du_pilote(journal.Releve())
-    assert journal.infidele(vide, "") is None and "> **Avancé** : rien de livré depuis hier." in vide
+    assert journal.infidele(vide, "") is None and suivi.jargon_detecte(vide) == []
+    assert "> **Avancé** : aucune nouvelle fonctionnalité depuis hier." in vide
     _livre(gh)
     gh.ajouter_issue(11, "Les frontières", ("lot", "en-cours", "interface"), corps=FICHE)
-    _arrete(gh, lots.marque(role="cto", etat="decision", decision="proprietaire", pourquoi="une licence, voir #12",
+    _arrete(gh, lots.marque(role="cto", etat="decision", decision="proprietaire", pourquoi="une licence payante",
                             a_revoir="la caserne attend sa licence"))
     r = journal.releve(gh, projet, MATIN)
     redaction = journal.redaction_du_pilote(r)
     assert journal.infidele(redaction, r.texte) is None
-    for attendu in ("> **Avancé** : Lever une armée.", "> **Arrêté** : #12 « La caserne » : il faut une licence",
-                    "> **Pour toi** : #12 « La caserne » : le CTO te laisse la décision",
-                    "**[Lever une armée](https://x/pull/50)**\nJe lève une armée.\nUne armée sur la carte.",
-                    "### En route\n- #11 « Les frontières » (interface) : son plan s'écrit",
-                    "### À revoir à la démo\n- #12 La caserne : la caserne attend sa licence"):
+    assert suivi.jargon_detecte(redaction) == []
+    for attendu in ("> **Avancé** : Lever une armée.",
+                    "> **En attente** : La caserne : il faut une licence",
+                    "> **Pour toi** : La caserne : le CTO te laisse décider",
+                    "**Lever une armée**\nJe lève une armée. Une armée sur la carte.",
+                    "### En cours de préparation\n- Les frontières : en préparation",
+                    "### Choix faits par le CTO à valider\n- La caserne — la caserne attend sa licence"):
         assert attendu in redaction
 
 
 # ----------------------------------------------------------------- écrire
-def test_le_texte_fidele_du_lecteur_est_garde(projet, gh, tmp_path):
+def test_le_texte_fidele_du_lecteur_est_garde_avec_la_roadmap_et_sans_jargon(projet, gh, tmp_path):
+    _avec_roadmap(projet)
     _livre(gh, commentaires=[_marque("chef", cout=1.5, etat="plan")])
     agents = Agents({"texte": FIDELE, "cout": 0.04})
     corps = journal.ecrire(gh, projet, maintenant=MATIN, executeur=agents, dossier=tmp_path)
     appel = agents.appels[0]
     assert appel["modele"] == "haiku" and appel["argv"][appel["argv"].index("--tools") + 1] == ""
     assert "--allowedTools" not in appel["argv"] and appel["cwd"] == tmp_path
-    assert "- #10 « Lever une armée » — https://x/pull/50" in appel["consigne"]
-    assert corps.startswith(FIDELE + "\n\n<details>")
-    assert "<sub>Écrit par claude/haiku@medium. Ce journal a coûté 0.04 $ au prix de l'API.</sub>" in corps
-    assert "| chef | 1 | 1 min | 1.50 $ | — |" in corps, "les coûts sont ajoutés par le pilote, pas par le lecteur"
+    assert corps.startswith(FIDELE)
+    assert "### Où en est la feuille de route" in corps
+    assert "### Évolution dans le temps" in corps
+    assert "prix de l'API" not in corps and "claude/haiku" not in corps.split("<!-- atelier")[0]
+    assert suivi.jargon_detecte(corps) == []
+    marques = lots.marques([{"body": corps}])
+    assert marques and marques[-1]["mesure"]["cout"] == 0.04 and marques[-1]["suivi"]["date"] == "2026-11-16"
+    # L'issue permanente de la feuille de route a aussi été créée.
+    assert any(i["title"] == suivi.TITRE_FEUILLE_DE_ROUTE for i in gh.issues_.values())
 
 
-@pytest.mark.parametrize("reponse, pourquoi", [
-    ({"code": 1, "brut": "", "erreur": "panne"}, "Le lecteur n'a pas répondu (code 1)"),
-    ({"texte": "Tout va bien, rien à signaler."}, "Le texte du lecteur (claude/haiku@medium) est écarté : il sort du gabarit"),
-    ({"texte": FIDELE.replace("#10", "#77")}, "Le texte du lecteur (claude/haiku@medium) est écarté : il cite #77"),
-], ids=["il se tait", "il sort du gabarit", "il invente un lot"])
-def test_sans_texte_fidele_du_lecteur_le_pilote_ecrit_seul_et_le_dit(projet, gh, tmp_path, reponse, pourquoi):
+@pytest.mark.parametrize("reponse", [
+    {"code": 1, "brut": "", "erreur": "panne"},
+    {"texte": "Tout va bien, rien à signaler."},
+    {"texte": FIDELE.replace("une armée", "le lot #77 en C#")},
+], ids=["il se tait", "il sort du gabarit", "il contient du jargon"])
+def test_sans_texte_propre_du_lecteur_le_secours_ecrit_sans_jargon(projet, gh, tmp_path, reponse):
     _livre(gh)
     corps = journal.ecrire(gh, projet, maintenant=MATIN, executeur=Agents(reponse), dossier=tmp_path)
-    # Le seul lot du palier est livré : le journal dit maintenant que la chaîne n'a plus rien à faire.
-    assert corps.startswith("> **Avancé** : Lever une armée.\n> **Arrêté** : rien.\n> **Pour toi** : le palier "
-                            "« Palier 1 — La première guerre » n'a plus aucun lot ouvert : la chaîne n'a plus rien à faire.")
-    assert pourquoi in corps and "Écrit par le pilote, à partir des faits." in corps
-    assert "Tout va bien" not in corps and "paraît sur la carte" not in corps, "rien du texte écarté ne reste"
-    assert gh.noms_des_gestes() == ["creer_issue", "epingler"], "un journal ne se tait jamais"
+    assert corps.startswith("> **Avancé** : Lever une armée.\n> **En attente** : rien.\n> **Pour toi** : L'étape")
+    assert suivi.jargon_detecte(corps) == []
+    assert "Tout va bien" not in corps and "#77" not in corps
+    assert gh.noms_des_gestes() == ["creer_issue", "epingler"], "le suivi quotidien ne se tait jamais"
 
 
 def test_publier_ouvre_une_issue_l_epingle_et_ferme_celle_d_avant(projet, gh, tmp_path):
-    gh.ajouter_issue(90, "Journal du 15/11/2026", ("journal",), jalon=None)
+    gh.ajouter_issue(90, "Suivi du 15/11/2026", ("journal",), jalon=None)
     gh.ajouter_issue(91, "Un lot qui parle du journal", ("lot", "pret", "monde"))
-    journal.ecrire(gh, projet, maintenant=MATIN, executeur=Agents({"texte": FIDELE.replace("#10", "")}), dossier=tmp_path)
-    assert gh.issues_[101]["title"] == "Journal du 16/11/2026" and gh.etiquettes(101) == ["journal"]
+    journal.ecrire(gh, projet, maintenant=MATIN, executeur=Agents({"texte": FIDELE}), dossier=tmp_path)
+    assert gh.issues_[101]["title"] == "Suivi du 16/11/2026" and gh.etiquettes(101) == ["journal"]
     assert gh.issues_[101]["state"] == "OPEN" and gh.issues_[101]["body"].startswith("> **Avancé**")
-    assert gh.gestes == [("creer_issue", "Journal du 16/11/2026"), ("desepingler", 90), ("fermer_issue", 90, False),
+    assert gh.gestes == [("creer_issue", "Suivi du 16/11/2026"), ("desepingler", 90), ("fermer_issue", 90, False),
                          ("epingler", 101)]
     assert gh.issues_[90]["state"] == "CLOSED" and gh.issues_[91]["state"] == "OPEN"
 
@@ -450,9 +502,9 @@ def test_publier_ouvre_une_issue_l_epingle_et_ferme_celle_d_avant(projet, gh, tm
 def test_une_epingle_refusee_ne_retient_pas_le_journal(gh):
     def refuser(numero):
         raise RuntimeError("trois issues sont déjà épinglées")
-    gh.ajouter_issue(90, "Journal de la veille", ("journal",), jalon=None)
+    gh.ajouter_issue(90, "Suivi de la veille", ("journal",), jalon=None)
     gh.epingler = gh.desepingler = refuser
-    assert journal.publier(gh, "Journal du jour", "le corps") == 101
+    assert journal.publier(gh, "Suivi du jour", "le corps") == 101
     assert gh.issues_[90]["state"] == "CLOSED" and gh.issues_[101]["body"] == "le corps"
 
 
@@ -494,12 +546,10 @@ def test_le_cout_d_une_session_reprise_n_est_pas_compte_deux_fois(projet, gh):
     for minute, cumul in enumerate((1.0, 2.0, 3.0, 3.5)):
         gh.commenter_issue(10, lots.marque(role="chef", session="s-10", mesure={"cout": cumul, "duree": 60}))
         gh.issues_[10]["comments"][-1]["createdAt"] = f"2026-11-16T10:0{minute}:00Z"
-    # Le relecteur n'a pas de session reprise : son coût est le sien.
     gh.commenter_issue(10, lots.marque(role="relecteur", mesure={"cout": 0.5, "duree": 60}))
     mesures = journal.mesures_des_lots(gh, projet, [10])
     assert [round(m.cout, 2) for m in mesures] == [1.0, 1.0, 1.0, 0.5, 0.5]
     assert round(sum(m.cout for m in mesures), 2) == 4.0
-    # Une session rouverte à neuf repart de zéro : son cumul est son coût.
     gh.commenter_issue(10, lots.marque(role="chef", session="s-10", mesure={"cout": 0.25, "duree": 60}))
     gh.issues_[10]["comments"][-1]["createdAt"] = "2026-11-16T10:09:00Z"
     assert round(journal.mesures_des_lots(gh, projet, [10])[-1].cout, 2) == 0.25
