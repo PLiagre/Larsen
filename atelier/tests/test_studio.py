@@ -68,19 +68,19 @@ musique = "synthese"
 
 def flux_agy(*, reponse: str = "", sortie: dict | None = None, conversation_id: str = "conv-neon-1",
              status: str = "SUCCESS", erreur: str = "", coupe: bool = False) -> str:
-    """Flux NDJSON tel que l'émet `agy --output-format stream-json`."""
+    """Flux NDJSON exact tel que l'émet `agy --output-format stream-json` (charges imbriquées sous init/step_update/result)."""
     lignes = [
-        {"event": "init", "conversation_id": conversation_id, "model": "gemini-4-neon-xhigh"},
-        {"event": "step_update", "step_update": {"text_delta": reponse or "analyse en cours"}},
+        {"event": "init", "conversation_id": conversation_id,
+         "init": {"cwd": "/repo", "model": "gemini-4-neon-xhigh", "permission_mode": "request-review"}},
+        {"event": "step_update", "step_update": {"conversation_id": conversation_id, "state": "DONE",
+                                                 "step_type": "agent_response",
+                                                 "text_delta": reponse or "analyse en cours"}},
     ]
     if not coupe:
-        ev = {
-            "event": "result",
+        corps = {
             "conversation_id": conversation_id,
-            "model": "gemini-4-neon-xhigh",
             "status": status,
             "response": reponse,
-            "structured_output": sortie,
             "num_turns": 3,
             "duration_seconds": 42.4,
             "usage": {
@@ -90,9 +90,11 @@ def flux_agy(*, reponse: str = "", sortie: dict | None = None, conversation_id: 
                 "cache_read_tokens": 400,
             },
         }
+        if sortie is not None:
+            corps["structured_output"] = sortie
         if erreur:
-            ev["error"] = erreur
-        lignes.append(ev)
+            corps["error"] = erreur
+        lignes.append({"event": "result", "result": corps})
     return "\n".join(json.dumps(l, ensure_ascii=False) for l in lignes)
 
 
@@ -206,18 +208,20 @@ def test_argv_et_environnement_antigravity_garantissent_abonnement_et_xhigh(monk
 
 def test_executer_ecrit_puis_nettoie_la_consigne_agy_avec_stdin_ferme(tmp_path):
     """Vrai sous-processus Python : prouve que la consigne passe par `.atelier/consigne-studio.md`,
-    que `stdin` est fermé (aucun blocage non-TTY), et que le fichier temporaire est supprimé après l'appel."""
+    que `stdin` est fermé (aucun blocage non-TTY), que les charges imbriquées `init`/`result`
+    d'`agy --output-format stream-json` se lisent bien, et que le fichier temporaire est supprimé."""
     script = tmp_path / "faux_agy.py"
     script.write_text(textwrap.dedent("""\
         import json, pathlib, sys
-        # Si stdin était ouvert sur un pipe vide bloquant ou mal géré, read() retournerait vite mais on vérifie EOF.
         assert sys.stdin.read() == ""
         consigne = pathlib.Path(".atelier/consigne-studio.md").read_text(encoding="utf-8")
-        print(json.dumps({"event": "init", "conversation_id": "conv-reel", "model": "gemini-4-neon-xhigh"}))
-        print(json.dumps({"event": "result", "conversation_id": "conv-reel", "status": "SUCCESS",
-                          "response": "LU:" + consigne, "structured_output": {"ok": True},
-                          "duration_seconds": 1.2, "num_turns": 1,
-                          "usage": {"input_tokens": 5, "output_tokens": 7, "thinking_tokens": 11}}))
+        print(json.dumps({"event": "init", "conversation_id": "conv-reel",
+                          "init": {"cwd": ".", "model": "gemini-4-neon-xhigh"}}))
+        print(json.dumps({"event": "result",
+                          "result": {"conversation_id": "conv-reel", "status": "SUCCESS",
+                                     "response": "LU:" + consigne, "structured_output": {"ok": True},
+                                     "duration_seconds": 1.2, "num_turns": 1,
+                                     "usage": {"input_tokens": 5, "output_tokens": 7, "thinking_tokens": 11}}}))
     """), encoding="utf-8")
     chantier = tmp_path / "chantier"
     chantier.mkdir()
@@ -233,11 +237,28 @@ def test_executer_ecrit_puis_nettoie_la_consigne_agy_avec_stdin_ferme(tmp_path):
 
 
 def test_lire_flux_antigravity_signale_les_statuts_hors_success_et_reprend_session_inconnue(tmp_path):
-    # Même si agy sort en code 0, status != SUCCESS doit devenir une erreur (code 1).
+    # Enveloppe plate `--output-format json` également prise en charge.
+    plat = json.dumps({"conversation_id": "conv-plat", "status": "SUCCESS", "response": '{"ok": true}',
+                       "structured_output": {"ok": True}, "duration_seconds": 2.0, "num_turns": 1})
+    lec_plat = agents_mod.lire_flux(plat)
+    assert lec_plat.fini and lec_plat.session == "conv-plat" and lec_plat.sortie == {"ok": True}
+
+    # Sonde lecture seule sur flux imbriqué `stream-json`.
+    ok_sonde, detail_sonde = agents_mod.sonder(NEON, "studio-neon", lecture_seule=True,
+                                               executeur=AgentsAgy({"reponse": "OK\n"}))
+    assert ok_sonde and "OK" in detail_sonde
+
+    # Même si agy sort en code 0, status != SUCCESS (imbriqué sous result) doit devenir une erreur (code 1).
     exec_err = AgentsAgy({"status": "ERROR", "erreur_flux": "tool denied", "code": 0})
     res = agents_mod.invoquer(NEON, Appel(role="studio-neon", consigne="x", lecture_seule=False), tmp_path, 60,
                               executeur=exec_err)
     assert not res.reussi and res.code == 1 and "tool denied" in res.texte
+
+    # Modèle refusé -> attente (`appel`), avec le message exact d'agy.
+    exec_modele = AgentsAgy({"status": "ERROR", "erreur_flux": 'invalid model selection (--model "x")', "code": 1})
+    res_m = agents_mod.invoquer(NEON, Appel(role="studio-neon", consigne="x", lecture_seule=False), tmp_path, 60,
+                                executeur=exec_modele)
+    assert res_m.attente and "refuse l'appel" in res_m.raison
 
     # Quota épuisé -> attente (pas un échec).
     exec_quota = AgentsAgy({"status": "ERROR", "erreur_flux": "429 quota exceeded", "code": 1})
