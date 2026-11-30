@@ -207,18 +207,34 @@ namespace Larsen.Tests
             Assert.That(images, Is.GreaterThan(SalleLivreeEnEssai.IMAGES_PAR_TEMPS), "l'échantillon n'a pas un temps d'images");
             for (int r = 0; r < RESOLUTIONS.Length; r++)
             {
-                Assert.That(horsDeLEcran[r], Is.GreaterThan(0), Ecran(RESOLUTIONS[r].largeur, RESOLUTIONS[r].hauteur) + ", aucun ennemi n'est hors de l'écran : les repères ne sont pas éprouvés");
-                Assert.That(visibles[r], Is.GreaterThan(0), Ecran(RESOLUTIONS[r].largeur, RESOLUTIONS[r].hauteur) + ", aucun ennemi ne se voit : l'absence de repère n'est pas éprouvée");
+                var fautes = FautesDeLEchantillon(horsDeLEcran[r], visibles[r]);
+                Assert.That(fautes, Is.Empty, Ecran(RESOLUTIONS[r].largeur, RESOLUTIONS[r].hauteur) + " : " + string.Join(" ; ", fautes));
             }
         }
 
-        [Test]
-        public void UnEchantillonSansPointNeProuveRien()
+        // Ce qu'un échantillon doit avoir montré pour prouver les repères : des points hors de l'écran, qui éprouvent les
+        // repères, et des points qui se voient, qui éprouvent leur absence. Sinon, une faute.
+        static List<string> FautesDeLEchantillon(int horsDeLEcran, int visibles)
         {
+            var fautes = new List<string>();
+            if (horsDeLEcran <= 0) fautes.Add("aucun point hors de l'écran : les repères ne sont pas éprouvés");
+            if (visibles <= 0) fautes.Add("aucun point visible : l'absence de repère n'est pas éprouvée");
+            return fautes;
+        }
+
+        // Un échantillon sans point, ou qui n'a vu qu'un des deux cas, est une faute ; et les repères d'un échantillon vide
+        // ne comptent aucun point.
+        [Test]
+        public void UnEchantillonSansPointEstUneFaute()
+        {
+            Assert.That(FautesDeLEchantillon(0, 0), Has.Count.EqualTo(2), "un échantillon sans point passe");
+            Assert.That(FautesDeLEchantillon(3, 0), Has.Count.EqualTo(1), "un échantillon sans point visible passe");
+            Assert.That(FautesDeLEchantillon(0, 3), Has.Count.EqualTo(1), "un échantillon sans point hors de l'écran passe");
+            Assert.That(FautesDeLEchantillon(1, 1), Is.Empty);
+
             Lancer();
-            var fautes = Fautes(new List<Vector3>(), 1600, 900, out int hors, out int vus);
-            Assert.That(fautes, Is.Empty);
-            Assert.That(hors + vus, Is.EqualTo(0), "un échantillon vide compte des points");
+            Assert.That(Fautes(new List<Vector3>(), 1600, 900, out int hors, out int vus), Is.Empty);
+            Assert.That(FautesDeLEchantillon(hors, vus), Is.Not.Empty, "un relevé sans point prouve les repères");
             Assert.That(Reperes.Montres, Is.Empty, "des repères sans point");
         }
 

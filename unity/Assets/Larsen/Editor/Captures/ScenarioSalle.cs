@@ -6,11 +6,14 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Captures
 {
-    // La salle qui se joue (groupe « salle » : `-larsenScenario salle`), cinq photos dans l'ordre de leur nom ; ce que
+    // La salle qui se joue (groupe « salle » : `-larsenScenario salle`), six photos dans l'ordre de leur nom ; ce que
     // l'une pose reste pour la suivante. La salle est celle de la scène, avec son fichier : rien n'est fabriqué à la main,
     // les ennemis entrent par ses vagues.
     //   - « a-depart » : toute l'arène, de loin. La salle attend : son cercle de départ, ses quatre entrées, sa porte
     //     fermée dans le bord nord, le mannequin, et aucun ennemi. Le bandeau dit comment la lancer.
+    //   - « a-mannequin » : avec la caméra de jeu. Le héros a frappé le mannequin d'un vrai coup hors du temps, et
+    //     « 1 coup · dernier : 10 » reste écrit au-dessus de lui (`ScenarioMannequin`). La salle attend toujours ; la photo
+    //     suivante remet le mannequin et le combo à zéro avant de la lancer.
     //   - « b-compte » : avec la caméra de jeu, depuis le cercle. La salle est lancée et sa première vague entre dans
     //     quelques temps : le bandeau les compte, ses deux entrées sont allumées, et celle que l'écran ne montre pas a
     //     son repère au bord.
@@ -85,6 +88,15 @@ namespace Larsen.Captures
             VerifierQueToutSeVoit(camera, salle, porte);
         }
 
+        [ScenarioDeCapture("salle", "a-mannequin")]
+        static IEnumerator ApresUnCoupSurLeMannequin(Camera camera)
+        {
+            var salle = Retrouver<ControleDeLaSalle>();
+            var coup = ScenarioMannequin.Frapper(camera, ecartDeJeu);
+            while (coup.MoveNext()) yield return coup.Current;
+            if (salle.Etat != EtatDeLaSalle.Attente) throw new InvalidOperationException("frapper le mannequin a lancé la salle : " + salle.Etat);
+        }
+
         [ScenarioDeCapture("salle", "b-compte")]
         static IEnumerator Compte(Camera camera)
         {
@@ -94,6 +106,10 @@ namespace Larsen.Captures
             var bandeau = Retrouver<BandeauDeLArene>();
             if (salle.horloge != horloge) throw new InvalidOperationException("la salle ne joue pas sur le morceau de la scène");
             if (salle.Donnees == null || salle.Donnees.Vagues.Count < 2) throw new InvalidOperationException("la salle du jeu n'a pas deux vagues");
+            if (salle.Etat != EtatDeLaSalle.Attente) throw new InvalidOperationException("la salle n'attend plus avant d'être lancée : " + salle.Etat);
+            // Le coup de la photo d'avant ne suit pas la salle : le mannequin et le combo repartent de zéro.
+            Retrouver<Mannequin>().Remettre();
+            Retrouver<ComboDuHeros>().Remettre();
 
             Time.timeScale = 0f;
             source = new SourceAudioFigee { TempsDsp = 1 };

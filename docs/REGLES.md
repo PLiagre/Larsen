@@ -2336,7 +2336,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 
 La capture `-larsenScenario salle`, regardée à l'œil : l'arène entière au
 départ (le cercle, les quatre entrées, la porte fermée, aucun ennemi) ; avec la
-caméra de jeu depuis le cercle, la salle lancée (le bandeau compte, les deux
+caméra de jeu, le mannequin après un vrai coup hors du temps, « 1 coup ·
+dernier : 10 » écrit au-dessus de lui ; depuis le cercle, la salle lancée (le bandeau compte, les deux
 entrées de la première vague allumées, le repère de l'entrée nord-ouest au bord
 gauche) ; la première vague entrée (un ennemi rapproché, visible, sans repère ;
 l'autre repéré au bord) ; le milieu de la deuxième vague (un ennemi de contact
@@ -2350,9 +2351,11 @@ Il lit le bandeau, essaie ses gestes sur le mannequin et regarde ce qui s'y
 écrit, entre dans le cercle quand il est prêt et nettoie la salle d'un trait.
 Il dit si le cercle se comprend sans lire le bandeau ; si huit temps avant la
 première vague, le compte au bandeau, les entrées allumées et les repères au
-bord de l'écran lui laissent voir venir les ennemis, ou s'ils gênent ; si les
-vagues suivantes arrivent trop tôt
-(dès qu'il ne reste qu'un ennemi) ; si le tireur, qui tire de 9 m, tire de
+bord de l'écran lui laissent voir venir les ennemis, ou s'ils gênent. Pendant le
+compte, l'entrée nord-est se voit en haut de l'écran depuis le cercle : seule la
+nord-ouest a son repère, au bord gauche ; il n'y en a pas un second à chercher.
+Il dit si les vagues suivantes arrivent trop tôt (dès qu'il ne reste qu'un
+ennemi) ; si le tireur, qui tire de 9 m, tire de
 trop loin pour qu'on le voie à l'écran ; si sept ennemis font une salle trop
 courte ; si la porte ouverte se trouve sans lire ; si le panneau des commandes
 lui manque pendant le combat.

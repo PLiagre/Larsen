@@ -4,7 +4,8 @@ using UnityEngine;
 
 namespace Larsen.Captures
 {
-    // Le mannequin après un coup (groupe « legendes », photo « arene-au-depart-mannequin », jouée juste après « arene-au-depart »).
+    // Le mannequin après un coup : dans le groupe « legendes » (photo « arene-au-depart-mannequin », jouée juste après
+    // « arene-au-depart »), et dans le groupe « salle » (photo « a-mannequin », que `ScenarioSalle` joue après « a-depart »).
     // Avec la caméra de jeu, qui suit le héros : il s'est avancé à portée du mannequin et l'a frappé d'un vrai coup, hors du
     // temps. Au-dessus du mannequin reste écrit « 1 coup · dernier : 10 ». L'horloge audio est figée au milieu d'un temps :
     // le coup est hors du temps quelle que soit la cadence de la capture. Le temps du jeu est arrêté, et le scénario mène
@@ -26,8 +27,18 @@ namespace Larsen.Captures
             public int Frequence => FREQUENCE;
         }
 
+        // La caméra de jeu est là où la scène l'a posée : elle suit le héros depuis son écart.
         [ScenarioDeCapture("legendes", "arene-au-depart-mannequin")]
         static IEnumerator ApresUnCoup(Camera camera)
+        {
+            var ecart = camera.transform.position - Retrouver<ControleDuHeros>().transform.position;
+            var coup = Frapper(camera, ecart);
+            while (coup.MoveNext()) yield return coup.Current;
+        }
+
+        // Le héros s'avance à portée du mannequin et le frappe d'un vrai coup hors du temps ; la caméra le suit à `ecart`.
+        // Échoue si le mannequin n'écrit pas ce coup au-dessus de lui.
+        public static IEnumerator Frapper(Camera camera, Vector3 ecart)
         {
             var controle = Retrouver<ControleDuHeros>();
             var mannequin = Retrouver<Mannequin>();
@@ -50,7 +61,6 @@ namespace Larsen.Captures
             var versLeHeros = Vector3.ProjectOnPlane(controle.transform.position - mannequin.transform.position, Vector3.up);
             if (versLeHeros == Vector3.zero) versLeHeros = -Vector3.forward;
             var position = mannequin.transform.position + versLeHeros.normalized * ((contact + bout) / 2f);
-            var ecart = camera.transform.position - controle.transform.position;
             position.y = controle.transform.position.y;
             controle.Placer(position);
             camera.transform.position = controle.transform.position + ecart;
@@ -82,9 +92,10 @@ namespace Larsen.Captures
             if (mannequin.Ecrit != attendu || mannequin.Texte == null || mannequin.Texte.text != attendu)
                 throw new InvalidOperationException("le mannequin n'écrit pas « " + attendu + " » : « " + mannequin.Ecrit + " »");
             if (mannequin.Toile == null || !mannequin.Toile.enabled) throw new InvalidOperationException("la toile du mannequin est cachée");
-            var ecran = new Rect(0, 0, Capture.LARGEUR, Capture.HAUTEUR);
+            // L'écran que la caméra rend : celui que lit le texte pour se placer.
+            var ecran = new Rect(0, 0, camera.pixelWidth, camera.pixelHeight);
             var point = camera.WorldToScreenPoint(mannequin.transform.position + Vector3.up * reglages.hauteurDuTexteDuMannequin);
-            if (point.z <= 0 || !new Rect(0, 0, Screen.width, Screen.height).Contains(point)) throw new InvalidOperationException("le texte du mannequin est hors de l'écran : " + point + " (photo " + ecran + ")");
+            if (point.z <= 0 || !ecran.Contains(point)) throw new InvalidOperationException("le texte du mannequin est hors de l'écran : " + point + " (écran " + ecran + ")");
             combo.Remettre();
         }
 
