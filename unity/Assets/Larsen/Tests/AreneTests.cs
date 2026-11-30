@@ -136,6 +136,7 @@ namespace Larsen.Tests
                 Assert.That(ecrans, Has.Length.EqualTo(1));
                 Assert.That(ecrans[0].horloge, Is.SameAs(Dans<HorlogeDuMorceau>(scene)[0]));
                 Assert.That(ecrans[0].heros, Is.SameAs(Dans<ControleDuHeros>(scene)[0]));
+                Assert.That(ecrans[0].combo, Is.SameAs(Dans<ComboDuHeros>(scene)[0]), "la pause ne dit pas le combo du héros de la scène");
                 Assert.That(ecrans[0].Ouvert, Is.False, "l'écran du temps est ouvert au départ");
                 Assert.That(Dans<Canvas>(scene), Is.Empty, "une toile est déjà posée sur l'arène : l'écran se fabrique à son ouverture");
             });

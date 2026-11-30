@@ -42,6 +42,34 @@ namespace Larsen
         [Tooltip("la couleur du mot « combo » : froide, jamais rouge (le rouge est celui du danger)")]
         public Color couleurDuMotCombo;
 
+        [Header("Le combo fixe")]
+        [Tooltip("points : la taille de « Combo n », sur la rangée fixe sous la jauge de l'ultime")]
+        public int tailleDuTexteDuCombo;
+        [Tooltip("pixels : la largeur réservée à « Combo n », assez pour le combo le plus haut")]
+        public float largeurDuTexteDuCombo;
+        [Tooltip("pixels : la hauteur de la rangée fixe ; ses textes et ses marques y tiennent")]
+        public float hauteurDeLaRangeeDuCombo;
+        [Tooltip("pixels : entre le bas de la jauge de l'ultime et le haut de la rangée fixe")]
+        public float ecartSousLUltime;
+        [Tooltip("la couleur de « Combo n » : froide, jamais rouge (le rouge est celui du danger)")]
+        public Color couleurDuTexteDuCombo;
+        [Tooltip("pixels : le côté d'une marque du délai de l'érosion, une par temps du délai")]
+        public float tailleDUneMarqueDuCombo;
+        [Tooltip("pixels : entre deux marques du délai")]
+        public float ecartEntreLesMarquesDuCombo;
+        [Tooltip("une marque d'un temps qui reste avant l'érosion : froide, jamais rouge")]
+        public Color couleurDUneMarqueAllumee;
+        [Tooltip("une marque d'un temps passé sans geste juste : froide et sombre")]
+        public Color couleurDUneMarqueEteinte;
+        [Tooltip("pixels : entre la dernière marque et la phrase du prochain seuil")]
+        public float ecartDuSeuil;
+        [Tooltip("pixels : la largeur réservée à la phrase du prochain seuil, assez pour la plus longue")]
+        public float largeurDuSeuil;
+        [Tooltip("points : la taille de la phrase du prochain seuil")]
+        public int tailleDuSeuil;
+        [Tooltip("la couleur de la phrase du prochain seuil : froide, jamais rouge")]
+        public Color couleurDuSeuil;
+
         [Header("Les couches")]
         [Tooltip("temps : une couche change d'état au premier échantillon d'une mesure")]
         public int tempsParMesure;

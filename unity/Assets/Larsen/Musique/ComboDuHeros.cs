@@ -18,6 +18,8 @@ namespace Larsen
     //   - Le héros tombé, le morceau retombe à sa première couche, quel que soit le combo : la chute s'entend.
     //   - Il retient son meilleur : le plus haut qu'il soit monté depuis le départ ou la dernière remise. `Remettre` le
     //     ramène à zéro, son meilleur aussi.
+    //   - Il dit les temps qui restent avant l'érosion (`TempsAvantLErosion`), lus par le cœur au dernier temps de combat
+    //     qu'il a lu : comme le combo, ils ne bougent pas tant que le combat est suspendu.
     // Les règles du combo viennent de `reglages`, le même asset que les couches du morceau.
     public sealed class ComboDuHeros : MonoBehaviour
     {
@@ -32,9 +34,14 @@ namespace Larsen
         int meilleur;
         ControleDuHeros herosBranche;
         readonly TempsDeCombat temps = new TempsDeCombat();
+        // Le dernier temps de combat lu sur l'horloge audio ; -1 avant la première lecture.
+        long tempsLu = -1;
 
         public Combo Combo => combo ?? (combo = new Combo(reglages.Regles()));
         public int Valeur => Combo.Valeur;
+        // Les temps qui restent avant que l'érosion retire son premier pas, au dernier temps de combat lu ; 0 avant la
+        // première lecture, et quand rien ne s'érode.
+        public int TempsAvantLErosion => tempsLu < 0 ? 0 : Combo.TempsAvantLErosionRestants(tempsLu);
         public int CouchesOuvertes => Combo.CouchesOuvertes;
         // Le plus haut que le combo soit monté depuis le départ ou la dernière remise.
         public int Meilleur => Math.Max(meilleur, Combo.Valeur);
@@ -119,7 +126,7 @@ namespace Larsen
         }
 
         // Le temps de combat à l'échantillon joué : le temps du morceau atteint, sans ceux passés combat suspendu.
-        long Lire() => temps.Lire(horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues), heros != null && heros.CombatSuspendu);
+        long Lire() => tempsLu = temps.Lire(horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues), heros != null && heros.CombatSuspendu);
 
         // Demande au plan du morceau les couches que le combo ouvre, si le plan en attend d'autres.
         void Demander()
