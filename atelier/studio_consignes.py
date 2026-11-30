@@ -1,0 +1,185 @@
+"""Consignes et schémas JSON structurés pour la chaîne secondaire (Studio).
+
+Le chef d'orchestre est Gemini 4 Neon (effort très élevé `xhigh`) appelé par
+Antigravity CLI (`agy`). Chaque appel impose un schéma JSON strict
+(`--json-schema`) afin que le pilote ne devine rien dans un texte libre.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Iterable
+
+from .projet import Projet
+
+_FRONTIERE = (
+    "Tu ne fais ni `git commit`, ni `git push`, ni aucune commande `gh` : "
+    "le pilote de la chaîne secondaire enregistre, pousse, ouvre les issues/PR "
+    "et dialogue avec GitHub."
+)
+
+
+def _chaine(texte: str = "") -> dict:
+    return {"type": "string", "description": texte} if texte else {"type": "string"}
+
+
+def _objet(proprietes: dict, obligatoires: tuple[str, ...]) -> dict:
+    return {"type": "object", "properties": proprietes, "required": list(obligatoires)}
+
+
+def _liste(element: dict) -> dict:
+    return {"type": "array", "items": element}
+
+
+SCHEMA_AUDIT_STUDIO = _objet({
+    "resume": _chaine("ce que tu as lu dans le projet et ta stratégie d'assets en deux ou trois phrases"),
+    "demandes": _liste(_objet({
+        "id": _chaine("identifiant court en minuscules avec tirets, ex. heros-guerrier ou sfx-parade"),
+        "titre": _chaine("titre clair en français pour l'issue GitHub"),
+        "categorie": {"type": "string", "enum": ["3d", "animation", "son", "musique"]},
+        "classe": _chaine("pour 3d/animation : heros, ennemi, boss, decor, objet ou arme ; sinon vide"),
+        "machine": {"type": "string", "enum": ["vps", "pc"]},
+        "pourquoi": _chaine("pourquoi le jeu a besoin de cet asset maintenant, relié à CAP.md / VISION.md"),
+        "brief_artistique": _chaine("direction artistique précise : silhouettes, matériaux, ambiance, timbres"),
+        "specs_techniques": _chaine("budget triangles/dimensions/format WAV/tempo BPM/couches/règles de lisibilité"),
+        "sortie_attendue": _chaine("chemin cible dans le dépôt (ex. unity/Assets/Larsen/Assets/3d/heros)"),
+        "fournisseur_recommande": _chaine("outil recommandé selon la config : blender, synthese, meshy, elevenlabs, acestep, suno-depot, supercollider"),
+    }, ("id", "titre", "categorie", "machine", "pourquoi", "brief_artistique", "specs_techniques", "sortie_attendue"))),
+}, ("resume", "demandes"))
+
+SCHEMA_PREPARATION_STUDIO = _objet({
+    "etat": {"type": "string", "enum": ["pret_execution", "question", "refus"]},
+    "dossier_recette": _chaine("chemin relatif du dossier contenant spec.json (ex. assets/recettes/heros-guerrier)"),
+    "resume": _chaine("ce que la recette construit et comment elle respecte la direction artistique"),
+    "execution_pc": {"type": "boolean", "description": "true si la recette demande Blender, un commit LFS binaire, GPU ou Unity"},
+    "note_proprietaire": _chaine("ce que le propriétaire devra regarder ou écouter pour valider l'asset"),
+    "raison": _chaine("si question ou refus : la raison précise"),
+}, ("etat", "dossier_recette", "resume", "execution_pc"))
+
+SCHEMA_RETOUCHE_STUDIO = _objet({
+    "etat": {"type": "string", "enum": ["pret_execution", "bloque"]},
+    "dossier_recette": _chaine("chemin relatif du dossier contenant spec.json"),
+    "resume": _chaine("ce qui a été corrigé suite au retour ou à l'échec du contrôle"),
+    "execution_pc": {"type": "boolean"},
+    "raison": _chaine("si bloque : pourquoi l'asset ne peut pas avancer seul"),
+}, ("etat", "dossier_recette", "resume", "execution_pc"))
+
+
+def _fournisseurs_texte(projet: Projet) -> str:
+    studio = projet.studio
+    if studio is None:
+        return "non configuré"
+    return "\n".join(f"- `{k}` : `{v}`" for k, v in studio.fournisseurs.items())
+
+
+def _interdits_texte(projet: Projet) -> str:
+    interdits = list(projet.interdits)
+    if projet.studio:
+        interdits += list(projet.studio.interdits_supplementaires)
+    return ", ".join(f"`{c}`" for c in interdits)
+
+
+def audit_projet(projet: Projet, *, ouvertes: Iterable[str], fermees: Iterable[str],
+                 places_libres: int) -> str:
+    """Consigne donnée à Neon (lecture seule) pour lire le projet et décider
+    quels assets créer ensuite."""
+    deja_ouverts = "\n".join(f"- {t}" for t in ouvertes) or "- (aucune demande ouverte)"
+    deja_livres = "\n".join(f"- {t}" for t in fermees) or "- (aucun asset encore livré)"
+    return f"""Tu es Neon, chef d'orchestre de la chaîne secondaire de création d'assets de {projet.nom}.
+Ton rôle : lire l'état réel du projet et décider de façon autonome quels assets (3D, animation, son, musique) créer ensuite pour faire progresser le jeu.
+
+Commence par lire dans le dépôt :
+1. `docs/VISION.md` (direction artistique, univers, musique viking électro en 4 couches, règles de lisibilité) ;
+2. `CAP.md` (l'étape en cours et ce qui manque pour la tranche jouable) ;
+3. `docs/REGLES.md` (silhouettes, couleurs, horloge audio, réglages existants) ;
+4. `assets/catalogue.json`, `assets/provenance.json` et `outils/assets/reglages.toml` ;
+5. l'arborescence de `unity/Assets/Larsen/` et `musique/` pour voir ce qui est encore en primitives ou en sons de synthèse basiques.
+
+Fournisseurs actuellement configurés dans `atelier.toml` (respecte ces fournisseurs ; ne propose aucune API payante hors abonnement configuré) :
+{_fournisseurs_texte(projet)}
+
+Demandes d'assets déjà ouvertes (ne crée aucun doublon) :
+{deja_ouverts}
+
+Assets déjà livrés :
+{deja_livres}
+
+Contraintes non négociables :
+- Direction artistique : 3D stylisée simple (caractère par la silhouette, la lumière et les matières), ambiance sombre (rouille, froid du nord, touche cyberpunk), identité originale (rien repris d'un autre jeu).
+- Lisibilité du combat : la couleur du danger (rouge/orangé vif) est réservée exclusivement aux attaques ennemies ; jamais sur un effet ou matériau du joueur.
+- Musique : viking électro à tempo strictement constant (dérive ≤ 15 ms exigée par `outils/decouper.py`), empilement en 4 couches.
+- Répartition VPS / PC : marque `machine: "pc"` dès que la production demande Blender, un binaire Git LFS (`.fbx`, `.blend`, `.wav`, `.png`), un GPU (ACE-Step) ou Unity.
+- Propose au plus {places_libres} demande(s) prioritaire(s), concrètes, bornées (un asset cohérent par issue). Si le jeu n'a besoin d'aucun nouvel asset pour l'instant, rends une liste `demandes` vide.
+- Tu es en lecture seule : n'édite aucun fichier. {_FRONTIERE}
+Écris tout en français clair et rends uniquement l'objet JSON conforme au schéma."""
+
+
+def corps_issue_asset(demande: dict) -> str:
+    """Texte Markdown de l'issue GitHub créée pour une demande d'asset."""
+    lignes = [
+        f"## Pourquoi cet asset\n{demande.get('pourquoi', '').strip()}",
+        f"## Direction artistique\n{demande.get('brief_artistique', '').strip()}",
+        f"## Spécifications techniques\n{demande.get('specs_techniques', '').strip()}",
+        (f"## Cible\n- Identifiant : `{demande.get('id', '')}`\n"
+         f"- Catégorie : `{demande.get('categorie', '')}`"
+         + (f" · Classe : `{demande['classe']}`" if demande.get("classe") else "") + "\n"
+         f"- Machine : `{demande.get('machine', 'pc')}`\n"
+         f"- Sortie attendue : `{demande.get('sortie_attendue', '')}`\n"
+         f"- Fournisseur recommandé : `{demande.get('fournisseur_recommande', 'auto')}`"),
+    ]
+    return "\n\n".join(lignes) + "\n"
+
+
+def preparer_asset(projet: Projet, *, numero: int, titre: str, corps: str, categorie: str,
+                   dossier_recette: str) -> str:
+    """Consigne donnée à Neon (sur le VPS) pour rédiger la recette exécutable
+    d'un asset dans `assets/recettes/<slug>/`."""
+    fourn_map = projet.studio.fournisseurs if projet.studio else {}
+    return f"""Tu es Neon, chef d'orchestre de la chaîne secondaire d'assets de {projet.nom}.
+Tu prépares la demande d'asset #{numero} « {titre} » (catégorie : `{categorie}`).
+
+Fiche de la demande :
+-----
+{corps.strip() or "(vide)"}
+-----
+
+Fournisseurs actifs (`atelier.toml`) :
+{_fournisseurs_texte(projet)}
+
+Lis `docs/VISION.md`, `outils/assets/reglages.toml`, `outils/assets/executer.py` et `outils/assets/blender_pipeline.py` (ou `audio_pipeline.py`) avant d'écrire.
+
+Ce que tu dois produire dans `{dossier_recette}/` :
+1. `{dossier_recette}/spec.json` contenant au minimum :
+   - `id`, `categorie` (`{categorie}`), `fournisseur` (choisi parmi les fournisseurs actifs : {json.dumps(fourn_map, ensure_ascii=False)}), `prompt` (description complète pour la fiche de provenance Steam), `sortie` (chemin cible dans le dépôt).
+   - Pour `3d` / `animation` : `classe` (`heros`|`ennemi`|`boss`|`decor`|`objet`|`arme`), `hauteur_cible_m`, `budget_triangles`, `effet_joueur` (bool), `lods` (bool), `script_blender` (`generer.py` quand `fournisseur == "blender"`).
+   - Pour `son` : `variations` (1 à 4), `duree_s`, et si `fournisseur == "synthese"`, `recette_audio` (`duree_s`, `couches` avec `forme`, `freq_debut`, `freq_fin`, `filtre_hz`, `gain`, `attaque_ms`, `declin_ms`) ; si `fournisseur == "supercollider"`, `script_scd` (`generer.scd`).
+   - Pour `musique` : `bpm` (entre 85 et 165), `mesures`, `duree_s`, `couches` (4 couches viking électro).
+2. Si `fournisseur == "blender"` : écris `{dossier_recette}/generer.py`, un script Python `bpy` autonome et propre (compatible Blender 5.2 LTS) qui construit le maillage stylisé, ses matières Principled BSDF cohérentes avec la DA (rouille, froid du nord, touche cyberpunk, jamais la couleur du danger sur un effet joueur), son armature et ses actions d'animation si `categorie == "animation"`.
+   Le pipeline `outils/assets/blender_pipeline.py` se chargera ensuite sur le PC du nettoyage, de l'échelle, du pivot au sol, des UVs, des LODs, de l'export FBX Unity 6 et du rendu aperçu PNG.
+3. Ne génère PAS de gros binaires Git LFS sur le VPS : mets `execution_pc: true` dès que la recette doit exécuter Blender, produire des `.fbx`/`.blend`/`.wav`/`.png` en LFS, utiliser un GPU ou vérifier Unity.
+
+Règles strictes :
+- Ne touche jamais : {_interdits_texte(projet)}.
+- Aucune clé d'API ni secret dans les fichiers.
+- {_FRONTIERE}
+Écris en français clair et rends uniquement l'objet JSON conforme au schéma."""
+
+
+def retoucher_asset(projet: Projet, *, numero: int, titre: str, motif: str,
+                    dossier_recette: str, fautes: list[str] | None = None,
+                    retour_humain: str = "") -> str:
+    """Consigne courte de reprise de session pour corriger un échec technique ou
+    appliquer les retouches visuelles/audio demandées par le propriétaire."""
+    bloc_fautes = "\n".join(f"- {f}" for f in (fautes or []))
+    details = []
+    if retour_humain.strip():
+        details.append(f"Retour du propriétaire sur la PR :\n-----\n{retour_humain.strip()}\n-----")
+    if bloc_fautes:
+        details.append(f"Fautes relevées par les contrôles automatiques :\n{bloc_fautes}")
+    return f"""Reprise sur l'asset #{numero} « {titre} » ({motif}).
+
+{chr(10).join(details)}
+
+Corrige la recette dans `{dossier_recette}/` (`spec.json`, `generer.py`, `recette_audio` ou script associé) pour répondre exactement à ce retour tout en respectant `outils/assets/reglages.toml` et la DA de `docs/VISION.md`.
+Ne touche jamais {_interdits_texte(projet)}. {_FRONTIERE}
+Rends uniquement l'objet JSON conforme au schéma."""

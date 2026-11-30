@@ -1,0 +1,29 @@
+{
+  "_commentaire": "Modèle de configuration MCP pour Antigravity CLI (~/.gemini/antigravity-cli/mcp_config.json ou PC). Ne jamais committer de vraie clé dans le dépôt.",
+  "mcpServers": {
+    "blender": {
+      "command": "uvx",
+      "args": ["blender-mcp"],
+      "disabled": true,
+      "_note": "PC Windows uniquement, avec l'add-on Blender MCP actif dans Blender 5.2 LTS."
+    },
+    "meshy": {
+      "command": "npx",
+      "args": ["-y", "@meshy-ai/meshy-mcp-server"],
+      "env": {
+        "MESHY_API_KEY": "${MESHY_SUBSCRIPTION_KEY}"
+      },
+      "disabled": true,
+      "_note": "Abonnement Meshy Pro (20 $/mois, 1000 crédits inclus). Activer seulement si studio.fournisseurs.modele_3d = 'meshy'."
+    },
+    "elevenlabs": {
+      "command": "uvx",
+      "args": ["elevenlabs-mcp"],
+      "env": {
+        "ELEVENLABS_API_KEY": "${ELEVENLABS_SUBSCRIPTION_KEY}"
+      },
+      "disabled": true,
+      "_note": "Abonnement ElevenLabs Starter ou Creator (SFX v2 + Eleven Music v2.5). Activer seulement si studio.fournisseurs.son = 'elevenlabs'."
+    }
+  }
+}

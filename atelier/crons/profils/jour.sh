@@ -16,6 +16,10 @@
 # l'écran, poser la note quand il a rendu son verdict. Ces minutes sont
 # impaires : elles ne tombent jamais sur un tour du pilote.
 
+# La chaîne secondaire d'assets (`studio`) se réveille toutes les dix minutes
+# aux minutes :07, :17, :27, :37, :47, :57 — jamais sur la même minute que
+# `pilote`, `demo`, `veille` ou `journal`.
+
 PAS_DU_PILOTE=2
 
 roles_du_moment() {
@@ -25,6 +29,7 @@ roles_du_moment() {
   [[ "$quand" == "06:45" ]] && printf 'veille\n'
   [[ "$quand" == "07:15" ]] && printf 'journal\n'
   (( 10#$minute % 10 == 3 )) && printf 'demo\n'
+  (( 10#$minute % 10 == 7 )) && printf 'studio\n'
   (( 10#$minute % PAS_DU_PILOTE == 0 )) && printf 'pilote\n'
   # Une minute sans réveil n'est pas une erreur : sans ce `return`, la
   # fonction rendrait le code du dernier test.

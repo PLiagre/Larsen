@@ -1,0 +1,509 @@
+"""Tests de la chaîne secondaire d'assets (Studio) et du harnais Antigravity CLI (`agy`).
+
+Couvre :
+- le chargement et les refus de `[studio]` dans `atelier.toml` ;
+- le harnais Antigravity dans `atelier/agents.py` (argv `gemini-4-neon-xhigh`,
+  effort `xhigh`, environnement sans clé API Gemini/Google, passage de la
+  consigne par fichier temporaire avec `stdin=DEVNULL`, lecture NDJSON
+  `init`/`step_update`/`result`, détection des statuts hors `SUCCESS`, reprise
+  sur session inconnue) ;
+- la boucle complète de `PiloteStudio` (audit autonome Neon, préparation VPS,
+  retrait des chemins interdits, envoi `asset-pc.yml`, respect de `PC_ACTIF`
+  et `STUDIO_ACTIF`, retouches après échec ou retour propriétaire, validation
+  propriétaire `oui` obligatoire, clôture après fusion, étanchéité stricte
+  avec la chaîne principale `lot`) ;
+- `studio_pc.travailler` et `studio_pc.repondre_au_silence` (jamais
+  d'auto-fusion sans accord du propriétaire).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+import json
+from pathlib import Path
+import sys
+import textwrap
+
+import pytest
+
+from atelier import agents as agents_mod
+from atelier import studio, studio_pc
+from atelier.agents import Appel
+from atelier.projet import Agent, ProjetIncomplet, charger
+from outils.assets.executer import ResultatRecette
+
+from conftest import FauxDepot, FauxGitHub, MAINTENANT, RACINE, TOML, piloter
+
+NEON = Agent("antigravity", "gemini-4-neon", "xhigh")
+
+BLOC_STUDIO = """
+[outils]
+claude = 4
+antigravity = 2
+
+[studio]
+actif = true
+prefixe_branche = "asset/"
+categories = ["3d", "animation", "son", "musique"]
+chef_orchestre = "antigravity/gemini-4-neon@xhigh"
+delai = 2700
+en_attente_max = 3
+corrections_max = 2
+validation_proprietaire = true
+dossier_assets = "assets"
+credits_meshy_max = 40
+interdits_supplementaires = ["coeur/"]
+
+[studio.machines]
+vps = 1
+pc = 1
+
+[studio.fournisseurs]
+modele_3d = "blender"
+animation = "blender"
+son = "synthese"
+musique = "synthese"
+"""
+
+
+def flux_agy(*, reponse: str = "", sortie: dict | None = None, conversation_id: str = "conv-neon-1",
+             status: str = "SUCCESS", erreur: str = "", coupe: bool = False) -> str:
+    """Flux NDJSON tel que l'émet `agy --output-format stream-json`."""
+    lignes = [
+        {"event": "init", "conversation_id": conversation_id, "model": "gemini-4-neon-xhigh"},
+        {"event": "step_update", "step_update": {"text_delta": reponse or "analyse en cours"}},
+    ]
+    if not coupe:
+        ev = {
+            "event": "result",
+            "conversation_id": conversation_id,
+            "model": "gemini-4-neon-xhigh",
+            "status": status,
+            "response": reponse,
+            "structured_output": sortie,
+            "num_turns": 3,
+            "duration_seconds": 42.4,
+            "usage": {
+                "input_tokens": 1200,
+                "output_tokens": 350,
+                "thinking_tokens": 900,
+                "cache_read_tokens": 400,
+            },
+        }
+        if erreur:
+            ev["error"] = erreur
+        lignes.append(ev)
+    return "\n".join(json.dumps(l, ensure_ascii=False) for l in lignes)
+
+
+class AgentsAgy:
+    """Doublure d'exécuteur qui simule Antigravity CLI (`agy`) et enregistre chaque appel."""
+
+    def __init__(self, *reponses):
+        self.reponses = list(reponses)
+        self.appels: list[dict] = []
+
+    def __call__(self, argv, cwd, env, delai, consigne, trace):
+        rep = dict(self.reponses.pop(0))
+        conv = argv[argv.index("--conversation") + 1] if "--conversation" in argv else ""
+        self.appels.append({
+            "argv": argv, "cwd": Path(cwd), "env": env, "delai": delai,
+            "consigne": consigne, "trace": trace,
+            "modele": argv[argv.index("--model") + 1],
+            "reprise": "--conversation" in argv,
+            "conversation": conv,
+        })
+        for nom, contenu in (rep.get("fichiers") or {}).items():
+            cible = Path(cwd) / nom
+            cible.parent.mkdir(parents=True, exist_ok=True)
+            cible.write_text(contenu, encoding="utf-8")
+        brut = rep.get("brut")
+        if brut is None:
+            brut = flux_agy(
+                reponse=rep.get("reponse", ""),
+                sortie=rep.get("sortie"),
+                conversation_id=rep.get("conversation_id", conv or f"conv-{len(self.appels)}"),
+                status=rep.get("status", "SUCCESS"),
+                erreur=rep.get("erreur_flux", ""),
+                coupe=bool(rep.get("coupe")),
+            )
+        if trace is not None:
+            Path(trace).parent.mkdir(parents=True, exist_ok=True)
+            Path(trace).write_text(brut, encoding="utf-8")
+        code = agents_mod.CODE_COUPE if rep.get("coupe") else rep.get("code", 0)
+        return code, brut, rep.get("err", "")
+
+
+@pytest.fixture
+def projet_studio(tmp_path):
+    (tmp_path / "atelier.toml").write_text(TOML + BLOC_STUDIO, encoding="utf-8")
+    return charger(tmp_path)
+
+
+# ------------------------------------------------------- config [studio]
+def test_le_vrai_atelier_toml_configure_neon_xhigh_et_les_outils_locaux():
+    vrai = charger(RACINE)
+    assert vrai.studio is not None
+    assert str(vrai.studio.chef_orchestre) == "antigravity/gemini-4-neon@xhigh"
+    assert vrai.studio.validation_proprietaire is True
+    assert vrai.studio.fournisseurs == {
+        "modele_3d": "blender", "animation": "blender", "son": "synthese", "musique": "synthese",
+    }
+    assert vrai.studio.interdit("coeur/Horloge.cs", vrai.interdits)
+    assert vrai.studio.interdit("atelier/studio.py", vrai.interdits)
+    assert not vrai.studio.interdit("assets/recettes/heros/spec.json", vrai.interdits)
+
+
+def test_la_config_studio_refuse_les_fautes_de_modele_fournisseur_et_budget(tmp_path):
+    def essayer(extra, *fautes):
+        (tmp_path / "atelier.toml").write_text(TOML + extra, encoding="utf-8")
+        with pytest.raises(ProjetIncomplet) as exc:
+            charger(tmp_path)
+        for f in fautes:
+            assert f in str(exc.value)
+
+    essayer("\n[studio]\nactif = true\n", "[studio] ne nomme pas : chef_orchestre")
+    essayer('\n[studio]\nchef_orchestre = "antigravity/gpt-5@xhigh"\n', "modèles Gemini 4 de l'abonnement Antigravity")
+    essayer('\n[studio]\nchef_orchestre = "antigravity/gemini-4-neon@max"\n', "ne connaît pas l'effort 'max'")
+    essayer('\n[studio]\nchef_orchestre = "antigravity/gemini-4-neon@xhigh"\ncredits_meshy_max = 0\n',
+            "[studio].credits_meshy_max doit être un entier ≥ 1")
+    essayer('\n[studio]\nchef_orchestre = "antigravity/gemini-4-neon@xhigh"\nactif = "oui"\n',
+            "[studio].actif doit être true ou false")
+    essayer('\n[studio]\nchef_orchestre = "antigravity/gemini-4-neon@xhigh"\n[studio.fournisseurs]\nson = "udio"\n',
+            "[studio.fournisseurs].son refuse 'udio'")
+    essayer('\n[studio]\nchef_orchestre = "antigravity/gemini-4-neon@xhigh"\n[studio.fournisseurs]\nvideo = "runway"\n',
+            "[studio.fournisseurs] ne connaît pas 'video'")
+
+
+# --------------------------------------------------- harnais Antigravity CLI
+def test_argv_et_environnement_antigravity_garantissent_abonnement_et_xhigh(monkeypatch):
+    for cle in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_API_KEY", "AGY_ADC_AUTH", "ANTHROPIC_API_KEY"):
+        monkeypatch.setenv(cle, "cle-interdite")
+    env = agents_mod.environnement("antigravity")
+    assert not (set(agents_mod.CLES_API) & set(env))
+    assert env["AGY_CLI_DISABLE_AUTO_UPDATE"] == "true"
+
+    schema = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}
+    argv_plan = agents_mod.argv(NEON, Appel(role="studio-audit", consigne="Audit secret", lecture_seule=True,
+                                            schema=schema), reprise=False, delai=2700)
+    assert argv_plan[:4] == ["agy", "-p", agents_mod.INVITE_AGY, "--model"]
+    assert argv_plan[argv_plan.index("--model") + 1] == "gemini-4-neon-xhigh"
+    assert argv_plan[argv_plan.index("--effort") + 1] == "xhigh"
+    assert argv_plan[argv_plan.index("--mode") + 1] == "plan"
+    assert argv_plan[argv_plan.index("--output-format") + 1] == "stream-json"
+    assert argv_plan[argv_plan.index("--print-timeout") + 1] == "2700s"
+    assert json.loads(argv_plan[argv_plan.index("--json-schema") + 1]) == schema
+    assert "--conversation" not in argv_plan
+    assert not any("Audit secret" in x for x in argv_plan)
+    # Ne jamais passer --agent (bug de quota 4x sur agy 1.5.x).
+    assert "--agent" not in argv_plan
+
+    argv_reprise = agents_mod.argv(NEON, Appel(role="studio-neon", consigne="x", lecture_seule=False,
+                                               session="conv-42", reprendre=True), reprise=True)
+    assert argv_reprise[argv_reprise.index("--mode") + 1] == "accept-edits"
+    assert argv_reprise[argv_reprise.index("--conversation") + 1] == "conv-42"
+
+
+def test_executer_ecrit_puis_nettoie_la_consigne_agy_avec_stdin_ferme(tmp_path):
+    """Vrai sous-processus Python : prouve que la consigne passe par `.atelier/consigne-studio.md`,
+    que `stdin` est fermé (aucun blocage non-TTY), et que le fichier temporaire est supprimé après l'appel."""
+    script = tmp_path / "faux_agy.py"
+    script.write_text(textwrap.dedent("""\
+        import json, pathlib, sys
+        # Si stdin était ouvert sur un pipe vide bloquant ou mal géré, read() retournerait vite mais on vérifie EOF.
+        assert sys.stdin.read() == ""
+        consigne = pathlib.Path(".atelier/consigne-studio.md").read_text(encoding="utf-8")
+        print(json.dumps({"event": "init", "conversation_id": "conv-reel", "model": "gemini-4-neon-xhigh"}))
+        print(json.dumps({"event": "result", "conversation_id": "conv-reel", "status": "SUCCESS",
+                          "response": "LU:" + consigne, "structured_output": {"ok": True},
+                          "duration_seconds": 1.2, "num_turns": 1,
+                          "usage": {"input_tokens": 5, "output_tokens": 7, "thinking_tokens": 11}}))
+    """), encoding="utf-8")
+    chantier = tmp_path / "chantier"
+    chantier.mkdir()
+    commande = [sys.executable, str(script), "-p", agents_mod.INVITE_AGY]
+    code, brut, err = agents_mod.executer(commande, chantier, dict(), 30, "Bonjour Neon", None)
+    assert code == 0 and err == ""
+    assert not (chantier / agents_mod.FICHIER_CONSIGNE_AGY).exists(), "la consigne temporaire doit être effacée"
+    lecture = agents_mod.lire_flux(brut)
+    assert lecture.fini and lecture.session == "conv-reel"
+    assert lecture.texte == "LU:Bonjour Neon"
+    assert lecture.sortie == {"ok": True}
+    assert lecture.mesure["modeles"]["gemini-4-neon-xhigh"]["reflexion"] == 11
+
+
+def test_lire_flux_antigravity_signale_les_statuts_hors_success_et_reprend_session_inconnue(tmp_path):
+    # Même si agy sort en code 0, status != SUCCESS doit devenir une erreur (code 1).
+    exec_err = AgentsAgy({"status": "ERROR", "erreur_flux": "tool denied", "code": 0})
+    res = agents_mod.invoquer(NEON, Appel(role="studio-neon", consigne="x", lecture_seule=False), tmp_path, 60,
+                              executeur=exec_err)
+    assert not res.reussi and res.code == 1 and "tool denied" in res.texte
+
+    # Quota épuisé -> attente (pas un échec).
+    exec_quota = AgentsAgy({"status": "ERROR", "erreur_flux": "429 quota exceeded", "code": 1})
+    res_q = agents_mod.invoquer(NEON, Appel(role="studio-neon", consigne="x", lecture_seule=False), tmp_path, 60,
+                                executeur=exec_quota)
+    assert res_q.attente and "quota" in res_q.raison
+
+    # Conversation introuvable -> relance automatique à neuf sans --conversation.
+    exec_reprise = AgentsAgy(
+        {"code": 1, "brut": "", "err": "Error: conversation conv-perdue not found"},
+        {"sortie": {"etat": "pret_execution"}, "conversation_id": "conv-nouvelle"},
+    )
+    res_r = agents_mod.invoquer(
+        NEON, Appel(role="studio-neon", consigne="complet", suite="court", lecture_seule=False,
+                    session="conv-perdue", reprendre=True),
+        tmp_path, 60, executeur=exec_reprise,
+    )
+    assert res_r.reussi and res_r.session == "conv-nouvelle" and res_r.neuve is True
+    assert exec_reprise.appels[0]["reprise"] is True and exec_reprise.appels[0]["consigne"] == "court"
+    assert exec_reprise.appels[1]["reprise"] is False and exec_reprise.appels[1]["consigne"] == "complet"
+
+
+# ---------------------------------------------- boucle complète PiloteStudio
+def test_audit_autonome_neon_ouvre_des_issues_sans_doublon_et_respecte_le_plafond(projet_studio, tmp_path):
+    gh = FauxGitHub()
+    depot = FauxDepot(tmp_path / "depot")
+    depot.gh = gh
+    # Une issue déjà existante (ne doit pas être dupliquée).
+    gh.ajouter_issue(10, "Héros guerrier viking", etiquettes=("asset", "pret", "3d", "pc"),
+                     corps="Identifiant : `heros-guerrier`")
+    agents = AgentsAgy({
+        "sortie": {
+            "resume": "Il manque le son d'impact et un ennemi lourd.",
+            "demandes": [
+                {
+                    "id": "heros-guerrier",  # doublon -> ignoré
+                    "titre": "Héros guerrier viking",
+                    "categorie": "3d",
+                    "classe": "heros",
+                    "machine": "pc",
+                    "pourquoi": "déjà là",
+                    "brief_artistique": "idem",
+                    "specs_techniques": "idem",
+                    "sortie_attendue": "unity/Assets/Larsen/Assets/3d/heros",
+                },
+                {
+                    "id": "sfx-impact-lourd",
+                    "titre": "Impact d'attaque lourde",
+                    "categorie": "son",
+                    "machine": "pc",
+                    "pourquoi": "retour de coup",
+                    "brief_artistique": "métal rouillé + tambour",
+                    "specs_techniques": "WAV 48 kHz, 3 variations",
+                    "sortie_attendue": "unity/Assets/Larsen/Assets/son/combat",
+                },
+                {
+                    "id": "ennemi-lourd",
+                    "titre": "Ennemi lourd blindé",
+                    "categorie": "3d",
+                    "classe": "ennemi",
+                    "machine": "vps",  # catégorie 3d force l'étiquette pc
+                    "pourquoi": "silhouette distincte",
+                    "brief_artistique": "armure froide et rouille",
+                    "specs_techniques": "<= 8000 triangles",
+                    "sortie_attendue": "unity/Assets/Larsen/Assets/3d/ennemi-lourd",
+                },
+            ],
+        },
+    })
+    # Issue #10 est `pret` donc le pilote va d'abord la prendre si on la laisse `pret` :
+    # on la passe `en-attente-validation` pour tester l'étape d'audit autonome directement.
+    gh.etiqueter(10, ajouter=("en-attente-validation",), retirer=("pret",))
+    ps = studio.PiloteStudio(projet_studio, gh, depot, journal=tmp_path / "studio.jsonl",
+                             executeur_agents=agents, maintenant=lambda: MAINTENANT)
+    ps.tour()
+    assert len(agents.appels) == 1
+    assert agents.appels[0]["modele"] == "gemini-4-neon-xhigh"
+    creees = [g[1] for g in gh.gestes if g[0] == "creer_issue"]
+    assert creees == ["Impact d'attaque lourde", "Ennemi lourd blindé"]
+    # Vérifie que l'issue 3D porte bien l'étiquette `pc` même si Neon avait proposé `vps`.
+    nouvelles = [i for i in gh.issues("open") if i["title"] == "Ennemi lourd blindé"]
+    assert {"asset", "pret", "3d", "pc"} <= {e["name"] for e in nouvelles[0]["labels"]}
+
+
+def test_cycle_complet_vps_pc_correction_retouche_et_validation_proprietaire(projet_studio, tmp_path):
+    gh = FauxGitHub()
+    depot = FauxDepot(tmp_path / "depot")
+    depot.gh = gh
+    gh.ajouter_issue(20, "Hache runique du héros", etiquettes=("asset", "pret", "3d", "pc"),
+                     corps="Identifiant : `hache-runique`\nArme du héros.")
+
+    # 1) VPS : Neon prépare la recette, touche à tort `coeur/Horloge.cs` et `atelier.toml` -> retirés.
+    agents = AgentsAgy(
+        {
+            "conversation_id": "conv-hache",
+            "sortie": {
+                "etat": "pret_execution",
+                "dossier_recette": "assets/recettes/hache-runique",
+                "resume": "Hache stylisée rouille + acier froid.",
+                "execution_pc": True,
+                "note_proprietaire": "Vérifier la silhouette trois quarts.",
+            },
+            "fichiers": {
+                "assets/recettes/hache-runique/spec.json": '{"id":"hache-runique","categorie":"3d"}',
+                "assets/recettes/hache-runique/generer.py": "# bpy",
+                "coeur/Horloge.cs": "// interdit",
+                "atelier.toml": "# interdit",
+            },
+        },
+        # 3) VPS (après échec PC) : Neon reprend sa session conv-hache et corrige.
+        {
+            "conversation_id": "conv-hache",
+            "sortie": {
+                "etat": "pret_execution",
+                "dossier_recette": "assets/recettes/hache-runique",
+                "resume": "Couleur danger retirée de l'effet joueur.",
+                "execution_pc": True,
+            },
+            "fichiers": {
+                "assets/recettes/hache-runique/generer.py": "# bpy corrige",
+            },
+        },
+        # 5) VPS (après demande de retouche du propriétaire) : Neon reprend conv-hache.
+        {
+            "conversation_id": "conv-hache",
+            "sortie": {
+                "etat": "pret_execution",
+                "dossier_recette": "assets/recettes/hache-runique",
+                "resume": "Lame agrandie de 15 %.",
+                "execution_pc": True,
+            },
+            "fichiers": {
+                "assets/recettes/hache-runique/generer.py": "# bpy retouche",
+            },
+        },
+    )
+    horloge = [MAINTENANT]
+    ps = studio.PiloteStudio(projet_studio, gh, depot, journal=tmp_path / "studio.jsonl",
+                             executeur_agents=agents, maintenant=lambda: horloge[0], seul=20)
+    ps.tour()
+
+    # Fichiers interdits annulés avant commit, PR brouillon ouverte, asset-pc.yml déclenché.
+    assert ("annuler", ("atelier.toml", "coeur/Horloge.cs")) in depot.gestes
+    prs = gh.prs_ouvertes()
+    assert len(prs) == 1
+    pr_num = prs[0]["number"]
+    assert prs[0]["isDraft"] is True
+    assert ("lancer_workflow", "asset-pc.yml",
+            {"issue": "20", "chantier": "asset-pc", "recette": "assets/recettes/hache-runique"}) in gh.gestes
+    assert "fusion_auto" not in gh.noms_des_gestes()
+
+    # 2) PC échoue au contrôle qualité (couleur danger) -> echec_controle, pas de prêt-validation ni fusion.
+    def exec_ko(dossier, racine, **_):
+        return ResultatRecette(False, "hache-runique", "3d", [], [],
+                               ["matériau `Lame` utilise la couleur réservée au danger ennemi"], [])
+
+    lignes_ko = studio_pc.travailler(
+        projet_studio, gh, depot, issue=20, recette="assets/recettes/hache-runique",
+        maintenant=lambda: horloge[0], executer_fn=exec_ko, verifier_fn=lambda _: [],
+        publier=lambda *a: [],
+    )
+    assert "echec-controle" in lignes_ko[0]
+    assert "en-cours" in gh.etiquettes(20)
+    assert "fusion_auto" not in gh.noms_des_gestes()
+
+    # 3) Tour VPS suivant : Neon reprend conv-hache pour corriger et renvoie au PC.
+    ps.tour()
+    assert agents.appels[1]["reprise"] is True and agents.appels[1]["conversation"] == "conv-hache"
+    assert "couleur réservée au danger" in agents.appels[1]["consigne"]
+
+    # 4) PC réussit -> aperçu publié, PR prête, issue en-attente-validation, JAMAIS de fusion_auto !
+    def exec_ok(dossier, racine, **_):
+        png = dossier / "hache-runique_apercu.png"
+        png.parent.mkdir(parents=True, exist_ok=True)
+        png.write_bytes(b"\x89PNG\r\n\x1a\n")
+        return ResultatRecette(
+            True, "hache-runique", "3d",
+            ["unity/Assets/Larsen/Assets/3d/hache/hache-runique.fbx"],
+            [png], [], ["3D : 1800 triangles"],
+        )
+
+    lignes_ok = studio_pc.travailler(
+        projet_studio, gh, depot, issue=20, recette="assets/recettes/hache-runique",
+        maintenant=lambda: horloge[0], executer_fn=exec_ok, verifier_fn=lambda _: [],
+        tests_unity=lambda *a: (5, 0, ""),
+        publier=lambda d, dep, imgs, pref: ["https://img/hache.png"],
+    )
+    assert "pret-validation" in lignes_ok[0]
+    assert gh.pr(pr_num)["isDraft"] is False
+    assert "en-attente-validation" in gh.etiquettes(20)
+    assert "https://img/hache.png" in gh.dits(pr_num, pr=True)
+    assert "5 tests verts" in gh.dits(pr_num, pr=True)
+    assert "fusion_auto" not in gh.noms_des_gestes(), "aucune PR d'asset ne fusionne sans accord propriétaire"
+
+    # Un commentaire d'un autre compte que le propriétaire est ignoré.
+    gh.prs_[pr_num]["comments"].append({"body": "oui", "author": {"login": "inconnu"},
+                                        "createdAt": MAINTENANT.isoformat()})
+    ps.tour()
+    assert "fusion_auto" not in gh.noms_des_gestes()
+
+    # 5) Le propriétaire demande une retouche -> retour en-cours, Neon reprend conv-hache et renvoie au PC.
+    gh.prs_[pr_num]["comments"].append({"body": "Agrandis la lame de 15 %, trop fine en vue trois quarts.",
+                                        "author": {"login": "moi"}, "createdAt": MAINTENANT.isoformat()})
+    ps.tour()
+    assert agents.appels[2]["reprise"] is True and agents.appels[2]["conversation"] == "conv-hache"
+    assert "Agrandis la lame" in agents.appels[2]["consigne"]
+    assert "en-cours" in gh.etiquettes(20)
+
+    # PC rejoue avec succès.
+    studio_pc.travailler(
+        projet_studio, gh, depot, issue=20, recette="assets/recettes/hache-runique",
+        maintenant=lambda: horloge[0], executer_fn=exec_ok, verifier_fn=lambda _: [],
+        tests_unity=lambda *a: (5, 0, ""), publier=lambda *a: ["https://img/hache2.png"],
+    )
+    assert "en-attente-validation" in gh.etiquettes(20)
+
+    # 6) Le propriétaire répond `oui` -> fusion_auto activée !
+    gh.prs_[pr_num]["comments"].append({"body": "oui", "author": {"login": "moi"},
+                                        "createdAt": MAINTENANT.isoformat()})
+    ps.tour()
+    assert ("fusion_auto", pr_num) in gh.gestes
+
+    # 7) Une fois la PR fusionnée sur GitHub, le tour suivant clôt l'issue en `livre` et nettoie le chantier.
+    gh.prs_[pr_num]["state"] = "MERGED"
+    gh.prs_[pr_num]["mergedAt"] = (MAINTENANT + timedelta(minutes=2)).isoformat()
+    ps.tour()
+    assert gh.issue(20)["state"] == "CLOSED"
+    assert "livre" in gh.etiquettes(20)
+    assert ("retirer", "asset-20") in depot.gestes
+
+
+def test_pauses_et_filet_de_securite_pc_et_etancheite_avec_la_chaine_principale(projet_studio, tmp_path):
+    gh = FauxGitHub()
+    depot = FauxDepot(tmp_path / "depot")
+    depot.gh = gh
+    gh.ajouter_issue(30, "Son de parade", etiquettes=("asset", "pret", "son", "pc"))
+    gh.ajouter_issue(31, "Lot de code combat", etiquettes=("lot", "pret", "monde"))
+
+    # STUDIO_ACTIF = non met la chaîne secondaire en pause sans appeler Neon.
+    gh.variables_["STUDIO_ACTIF"] = "non"
+    agents_vide = AgentsAgy()
+    ps = studio.PiloteStudio(projet_studio, gh, depot, journal=tmp_path / "studio.jsonl",
+                             executeur_agents=agents_vide, maintenant=lambda: MAINTENANT)
+    assert ps.tour() == ["RIEN — chaîne secondaire en pause"]
+    assert not agents_vide.appels
+
+    # La chaîne principale (`Pilote`) ignore complètement l'issue `asset` #30 (seul #31 est un lot).
+    p_code = piloter(projet_studio, gh, depot, agents_vide, tmp_path)
+    assert [l.numero for l in p_code._ouvertes() if l.est_un_lot] == [31]
+    gh.issues_.pop(31)
+    assert p_code.tour() == ["RIEN"]
+    assert not agents_vide.appels and gh.etiquettes(30) == ["asset", "pret", "son", "pc"]
+    gh.ajouter_issue(31, "Lot de code combat", etiquettes=("lot", "pret", "monde"))
+
+    # La chaîne secondaire (`PiloteStudio`) ignore complètement l'issue `lot` #31.
+    gh.variables_.pop("STUDIO_ACTIF")
+    ouvertes, _ = ps._ranger()
+    assert [d.numero for d in ouvertes] == [30]
+
+    # Filet de sécurité `repondre_au_silence` quand le job PC tombe hors Python.
+    gh.ajouter_pr(200, "asset/30-son-de-parade", commentaires=[
+        studio.marque_studio(etat=studio.ENVOYE, recette="assets/recettes/son-de-parade",
+                             quand=MAINTENANT.isoformat(timespec="seconds"))
+    ])
+    msg = studio_pc.repondre_au_silence(projet_studio, gh, issue=30, raison="runner coupé",
+                                        maintenant=lambda: MAINTENANT)
+    assert "attente marquée" in msg
+    marques = studio.marques_studio(gh.pr(200)["comments"])
+    assert marques[-1]["etat"] == studio.ATTENTE_PC

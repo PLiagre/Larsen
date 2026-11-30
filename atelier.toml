@@ -62,9 +62,10 @@ testeur     = "claude/claude-opus-5-5@high"
 vps = 2
 pc = 2
 
-# Combien d'agents tournent ensemble sur l'abonnement.
+# Combien d'agents tournent ensemble sur chaque abonnement.
 [outils]
 claude = 4
+antigravity = 2
 
 # Le temps qu'un appel a pour rendre la main, en secondes. Un appel coupé
 # n'est pas perdu : sa session reprend au tour suivant.
@@ -88,3 +89,42 @@ refus_max = 2
 # sans écran pendant un lot. La CI joue la suite ; la nuit joue le reste.
 [gardes]
 jours_max = 400
+
+# La chaîne secondaire : création d'assets (3D, animations, sons, musique),
+# dirigée en chef d'orchestre par Gemini 4 Neon (effort très élevé : xhigh)
+# via Antigravity CLI (`agy`) sur abonnement Google AI Pro/Ultra, sans clé API.
+# Découplée des lots de code : issues `asset`, branches `asset/`, PR en attente
+# de validation visuelle/audio du propriétaire avant toute fusion.
+[studio]
+actif = true
+prefixe_branche = "asset/"
+categories = ["3d", "animation", "son", "musique"]
+chef_orchestre = "antigravity/gemini-4-neon@xhigh"
+delai = 2700
+# Plafond d'assets ouverts ou en attente de validation pour ne pas saturer les revues.
+en_attente_max = 3
+corrections_max = 2
+# Jamais de fusion automatique tant que le propriétaire n'a pas jugé à l'œil et à l'oreille.
+validation_proprietaire = true
+dossier_assets = "assets"
+# Plafond de crédits Meshy Pro par asset (vérifié avant génération par `--dry-run`).
+credits_meshy_max = 40
+# La chaîne d'assets ne touche jamais le cœur C# du moteur (en plus de [projet].interdits).
+interdits_supplementaires = ["coeur/"]
+
+[studio.machines]
+vps = 1
+pc = 1
+
+# Pile hybride : 0 € local par défaut dès aujourd'hui, et abonnements plafonnés
+# prêts à activer en changeant une seule ligne (voir docs/STUDIO.md).
+#   modele_3d : "blender" (0 €, local PC) | "meshy" (Meshy Pro 20 $/mois, CLI/MCP inclus)
+#   animation : "blender" (0 €, local PC) | "meshy" (Meshy Pro) | "mixamo" (0 €, manuel/import)
+#   son       : "synthese" (0 €, Python)  | "supercollider" (0 €) | "elevenlabs" (Starter 6 $/mois)
+#   musique   : "synthese" (0 €, Python)  | "acestep" (0 €, MIT GPU PC) | "supercollider" (0 €)
+#             | "elevenlabs" (Starter/Creator) | "suno-depot" (Suno Pro 10 $/mois assisté)
+[studio.fournisseurs]
+modele_3d = "blender"
+animation = "blender"
+son = "synthese"
+musique = "synthese"

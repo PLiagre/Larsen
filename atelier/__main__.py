@@ -15,6 +15,14 @@
     testeur    le testeur joue le build figé de l'étape, dans la session ouverte du PC
                (appelé par la tâche planifiée « LarsenTesteur », que lance testeur-pc.yml)
     traces     ce qui fait rougir les contrôles d'une PR
+    studio     un tour de la chaîne secondaire d'assets (Antigravity + Gemini 4 Neon)
+    studio-pc  exécution PC d'un asset (Blender, Git LFS, GPU, Unity ; appelé par asset-pc.yml)
+    studio-marquer-attente
+               réponse d'un passage PC studio tombé sans répondre
+    studio-veille
+               ce qui manque pour la chaîne secondaire (agy, Blender, outils audio/3D)
+    studio-sonde
+               sonde Neon (xhigh) sur Antigravity CLI, sans écran
 """
 
 from __future__ import annotations
@@ -239,6 +247,132 @@ def _cmd_traces(args: argparse.Namespace) -> int:
     return code
 
 
+def _cmd_studio(args: argparse.Namespace) -> int:
+    from .studio import PiloteStudio
+    from .verrous import Verrous
+    projet = charger(_racine(args))
+    if projet.studio is None:
+        print("FAIL  atelier.toml ne déclare aucune section [studio]", file=sys.stderr)
+        return 2
+    if args.a_sec:
+        from .asec import DepotASec, GitHubASec, executeur_a_sec
+        pilote = PiloteStudio(
+            projet, GitHubASec(projet.depot), DepotASec(projet.racine, projet.branche_base),
+            executeur_agents=executeur_a_sec, journal=Path(os.devnull), garder_les_traces=False,
+            seul=args.asset, forcer_audit=args.auditer,
+        )
+    else:
+        verrous = Verrous()
+        pilote = PiloteStudio(
+            projet, GitHub(projet.depot), Depot(projet.racine, projet.branche_base, verrous=verrous),
+            verrous=verrous, journal=journal_local(), seul=args.asset, forcer_audit=args.auditer,
+        )
+    for ligne in pilote.tour():
+        print(ligne)
+    return 0
+
+
+def _cmd_studio_pc(args: argparse.Namespace) -> int:
+    from . import studio_pc
+    from .verrous import Verrous
+    projet = charger(_racine(args))
+    verrous = Verrous()
+    lignes = studio_pc.travailler(
+        projet, GitHub(projet.depot),
+        Depot(Path(args.depot_local).resolve(), projet.branche_base, verrous=verrous),
+        issue=args.issue, recette=args.recette, chantier=args.chantier,
+        vendor=Path(args.vendor) if args.vendor else None, verrous=verrous,
+    )
+    for ligne in lignes:
+        print(ligne)
+    return 0
+
+
+def _cmd_studio_marquer_attente(args: argparse.Namespace) -> int:
+    from . import studio_pc
+    projet = charger(_racine(args))
+    print(studio_pc.repondre_au_silence(projet, GitHub(projet.depot), issue=args.issue, raison=args.raison))
+    return 0
+
+
+def _cmd_studio_veille(args: argparse.Namespace) -> int:
+    import shutil
+    fautes = 0
+
+    def dire(ok: bool | None, quoi: str) -> None:
+        nonlocal fautes
+        etiquette = {True: "PASS", False: "FAIL", None: "?   "}[ok]
+        fautes += ok is False
+        print(f"{etiquette}  {quoi}")
+
+    try:
+        projet = charger(_racine(args))
+    except ProjetIncomplet as e:
+        dire(False, f"branchement — {e}")
+        return 1
+    if projet.studio is None:
+        dire(False, "section [studio] absente de atelier.toml")
+        return 1
+    s = projet.studio
+    dire(True, f"studio — chef d'orchestre {s.chef_orchestre} ({'actif' if s.actif else 'en pause'})")
+    binaire = s.chef_orchestre.binaire
+    try:
+        commande, env = agents_mod.lancement([binaire, "--version"], dict(os.environ))
+        version = subprocess.run(commande, env=env, capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace", timeout=30).stdout.strip()
+        dire(bool(version), f"{binaire} — {version.splitlines()[0] if version else 'ne rend pas sa version'}")
+    except (agents_mod.Introuvable, OSError, subprocess.TimeoutExpired) as e:
+        dire(False, f"{binaire} — {e}")
+    fuites = [k for k in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_API_KEY", "AGY_ADC_AUTH")
+              if os.environ.get(k)]
+    dire(None if fuites else True, "clés API Gemini/Google dans l'environnement : "
+         + (", ".join(fuites) + " (retirées avant chaque appel agy)" if fuites else "aucune"))
+    try:
+        from outils.assets import blender_pipeline, connecteurs, reglages as reg_assets
+        reg_assets.charger()
+        dire(True, f"réglages assets — {reg_assets.FICHIER}")
+        blender = blender_pipeline.trouver_blender()
+        dire(True if blender else None, f"Blender — {blender}" if blender else "Blender absent ici (requis sur le PC)")
+        for domaine, fourn in s.fournisseurs.items():
+            if fourn == "meshy":
+                trouve = shutil.which("meshy")
+                dire(bool(trouve), f"fournisseur {domaine}=meshy — {trouve or 'meshy CLI absent'}")
+            elif fourn == "elevenlabs":
+                ok_tok = connecteurs.FICHIER_JETON_ELEVENLABS.is_file()
+                dire(ok_tok, f"fournisseur {domaine}=elevenlabs — jeton {connecteurs.FICHIER_JETON_ELEVENLABS}")
+            elif fourn == "supercollider":
+                trouve = shutil.which("sclang")
+                dire(bool(trouve), f"fournisseur {domaine}=supercollider — {trouve or 'sclang absent'}")
+            elif fourn == "acestep":
+                trouve = os.environ.get("ACESTEP_BIN") or shutil.which("acestep")
+                dire(True if trouve else None, f"fournisseur {domaine}=acestep — {trouve or 'absent ici (PC GPU)'}")
+            else:
+                dire(True, f"fournisseur {domaine}={fourn}")
+    except Exception as e:  # noqa: BLE001
+        dire(False, f"outils/assets — {e}")
+    try:
+        GitHub(projet.depot).json("repo", "view", projet.depot, "--json", "name")
+        dire(True, f"gh — accès à {projet.depot}")
+    except Exception as e:  # noqa: BLE001
+        dire(False, f"gh — {e}")
+    return 1 if fautes else 0
+
+
+def _cmd_studio_sonde(args: argparse.Namespace) -> int:
+    projet = charger(_racine(args))
+    if projet.studio is None:
+        print("FAIL  section [studio] absente de atelier.toml", file=sys.stderr)
+        return 2
+    agent = projet.studio.chef_orchestre
+    fautes = 0
+    for lecture_seule in (True, False):
+        ok, detail = agents_mod.sonder(agent, "studio-neon", lecture_seule=lecture_seule)
+        fautes += not ok
+        mode = "lecture seule" if lecture_seule else "écriture"
+        print(f"{'PASS' if ok else 'FAIL'}  studio-neon  {str(agent):34} {mode:14} {detail}")
+    return 1 if fautes else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="atelier", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -297,6 +431,31 @@ def main(argv: list[str] | None = None) -> int:
     tr.add_argument("--lignes", type=int, default=60)
     tr.add_argument("--depot")
     tr.set_defaults(f=_cmd_traces)
+
+    st = sous.add_parser("studio", help="un tour de la chaîne secondaire d'assets (Antigravity + Neon)")
+    st.add_argument("--a-sec", action="store_true", help="lire et dire, sans rien écrire ni invoquer")
+    st.add_argument("--asset", type=int, help="ne faire avancer que cette issue d'asset")
+    st.add_argument("--auditer", action="store_true", help="forcer un audit du projet par Neon")
+    st.set_defaults(f=_cmd_studio)
+
+    st_pc = sous.add_parser("studio-pc", help="exécuter une recette d'asset sur le PC (Blender, LFS, Unity)")
+    st_pc.add_argument("--depot-local", required=True, help="le dépôt du PC (D:\\Larsen)")
+    st_pc.add_argument("--issue", type=int, required=True)
+    st_pc.add_argument("--recette", required=True, help="dossier relatif de la recette (ex. assets/recettes/heros)")
+    st_pc.add_argument("--chantier", default="asset-pc", help="chantier PC dédié aux assets")
+    st_pc.add_argument("--vendor", help="les packs de l'Asset Store à relier (D:\\Larsen\\unity\\Assets\\Vendor)")
+    st_pc.set_defaults(f=_cmd_studio_pc)
+
+    st_att = sous.add_parser("studio-marquer-attente", help="réponse d'un passage PC studio tombé sans répondre")
+    st_att.add_argument("--issue", type=int, required=True)
+    st_att.add_argument("--raison", required=True)
+    st_att.set_defaults(f=_cmd_studio_marquer_attente)
+
+    sous.add_parser("studio-veille", help="vérifie agy, Blender et les outils de la chaîne secondaire").set_defaults(
+        f=_cmd_studio_veille)
+    sous.add_parser("studio-sonde", help="sonde Neon (xhigh) via Antigravity CLI").set_defaults(
+        f=_cmd_studio_sonde)
+
     args = parser.parse_args(argv)
     try:
         return args.f(args)

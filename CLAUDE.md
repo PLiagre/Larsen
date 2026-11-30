@@ -61,6 +61,9 @@ Le build figé d'une étape est construit par le PC (`build-nuit.yml`) dans
 ## La chaîne
 
 ```bash
-python3 -m atelier agents          # les rôles, leurs modèles, leurs délais
-python3 -m atelier tour --a-sec    # ce que le pilote ferait, sans rien faire
+python3 -m atelier agents            # les rôles, leurs modèles, leurs délais
+python3 -m atelier tour --a-sec      # ce que le pilote ferait, sans rien faire
+python3 -m atelier studio --a-sec    # ce que la chaîne secondaire d'assets (Neon) ferait
+python3 -m atelier studio-veille     # vérifie Antigravity CLI, Blender, LFS et outils audio
+python3 -m outils.assets.verifier --racine .  # contrôle provenance, droits et livrables d'assets
 ```

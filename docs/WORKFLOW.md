@@ -107,4 +107,15 @@ ne lit jamais le code.
 - **L'abonnement** borne le tout. Quand une fenêtre est pleine, les lots
   attendent sa remise à zéro ; rien n'échoue.
 
+## La chaîne secondaire (Studio)
+
+Une deuxième chaîne autonome (`python3 -m atelier studio`, réveillée toutes
+les dix minutes sur le VPS aux minutes `:x7`) produit les **assets 3D,
+animations, sons et musiques** sous la direction de **Gemini 4 Neon**
+(`antigravity/gemini-4-neon@xhigh`). Elle travaille sur des issues `asset` et
+des PR `asset/<n>-<slug>` totalement séparées des lots de code, délègue
+Blender, Git LFS et le GPU au PC via `asset-pc.yml`, et **attend toujours la
+validation du propriétaire** avant fusion. Le détail :
+[docs/STUDIO.md](STUDIO.md).
+
 Le détail de chaque mécanisme, et ses pièges : [atelier/CLAUDE.md](../atelier/CLAUDE.md).
