@@ -6,16 +6,20 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Captures
 {
-    // La salle qui se joue (groupe « salle » : `-larsenScenario salle`), trois photos dans l'ordre de leur nom ; ce que
+    // La salle qui se joue (groupe « salle » : `-larsenScenario salle`), cinq photos dans l'ordre de leur nom ; ce que
     // l'une pose reste pour la suivante. La salle est celle de la scène, avec son fichier : rien n'est fabriqué à la main,
     // les ennemis entrent par ses vagues.
     //   - « a-depart » : toute l'arène, de loin. La salle attend : son cercle de départ, ses quatre entrées, sa porte
     //     fermée dans le bord nord, le mannequin, et aucun ennemi. Le bandeau dit comment la lancer.
-    //   - « b-deuxieme-vague » : avec la caméra de jeu. Le héros est entré dans le cercle, la première vague est entrée à
-    //     son temps, un de ses ennemis est tombé, et la deuxième est entrée aussitôt, avant la fin de la première. Un
-    //     ennemi de contact annonce son coup sur le héros, le tireur annonce son tir depuis son entrée, le troisième
-    //     approche. Le bandeau dit « Vague 2 sur 3 ».
-    //   - « c-nettoyee » : toute l'arène, de loin. Le dernier ennemi de la troisième vague est tombé : la porte est
+    //   - « b-compte » : avec la caméra de jeu, depuis le cercle. La salle est lancée et sa première vague entre dans
+    //     quelques temps : le bandeau les compte, ses deux entrées sont allumées, et celle que l'écran ne montre pas a
+    //     son repère au bord.
+    //   - « c-premiere-vague » : la première vague vient d'entrer. Un de ses ennemis, rapproché, se voit et n'a pas de
+    //     repère ; l'autre, encore à son entrée hors de l'écran, a le sien au bord. Le bandeau dit « Vague 1 sur 3. ».
+    //   - « d-deuxieme-vague » : avec la caméra de jeu. Un ennemi de la première vague est tombé, et la deuxième est
+    //     entrée aussitôt, avant la fin de la première. Un ennemi de contact annonce son coup sur le héros, le tireur
+    //     annonce son tir depuis son entrée, le troisième approche. Le bandeau dit « Vague 2 sur 3 ».
+    //   - « e-nettoyee » : toute l'arène, de loin. Le dernier ennemi de la troisième vague est tombé : la porte est
     //     ouverte, le bandeau le dit.
     // L'horloge audio est figée et le temps du jeu arrêté : les vagues, les zones et les tirs, qui ne lisent que l'horloge
     // audio, ne dépendent pas de la cadence de la capture ; personne ne marche, et aucun coup ne frappe.
@@ -45,6 +49,8 @@ namespace Larsen.Captures
         static SourceAudioFigee source;
         static Vector3 ecartDeJeu;
         static int sorties;
+        static float hauteurDuHeros;
+        static long tempsDeLaPremiere;
 
         [ScenarioDeCapture("salle", "a-depart")]
         static IEnumerator Depart(Camera camera)
@@ -79,14 +85,13 @@ namespace Larsen.Captures
             VerifierQueToutSeVoit(camera, salle, porte);
         }
 
-        [ScenarioDeCapture("salle", "b-deuxieme-vague")]
-        static IEnumerator DeuxiemeVague(Camera camera)
+        [ScenarioDeCapture("salle", "b-compte")]
+        static IEnumerator Compte(Camera camera)
         {
             var controle = Retrouver<ControleDuHeros>();
             var salle = Retrouver<ControleDeLaSalle>();
             var horloge = Retrouver<HorlogeDuMorceau>();
             var bandeau = Retrouver<BandeauDeLArene>();
-            var panneau = Retrouver<PanneauDesCommandes>();
             if (salle.horloge != horloge) throw new InvalidOperationException("la salle ne joue pas sur le morceau de la scène");
             if (salle.Donnees == null || salle.Donnees.Vagues.Count < 2) throw new InvalidOperationException("la salle du jeu n'a pas deux vagues");
 
@@ -96,20 +101,55 @@ namespace Larsen.Captures
             if (!horloge.Demarrer(source)) throw new InvalidOperationException("le morceau ne part pas");
             horloge.Taire();
             double duree = 60.0 / horloge.reglages.tempo;
-            float hauteurDuHeros = controle.transform.position.y;
+            hauteurDuHeros = controle.transform.position.y;
 
-            // Le héros entre dans le cercle au milieu d'un temps : la salle s'ouvre sur le suivant.
+            // Le héros entre dans le cercle au milieu d'un temps : la salle s'ouvre sur le suivant. La caméra de jeu le suit
+            // depuis là.
             controle.Placer(salle.depart.position + Vector3.up * hauteurDuHeros);
             Physics.SyncTransforms();
+            camera.transform.position = controle.transform.position + ecartDeJeu;
             source.TempsDsp = horloge.Depart + (TEMPS_DE_L_ENTREE + 0.5) * duree;
             yield return null;
             if (salle.Etat != EtatDeLaSalle.Combat) throw new InvalidOperationException("le héros dans le cercle ne lance pas la salle : " + salle.Etat);
             if (salle.TempsDOuverture != TEMPS_DE_L_ENTREE + 1) throw new InvalidOperationException("la salle ne s'ouvre pas sur le temps suivant : " + salle.TempsDOuverture);
             if (salle.EnnemisVivants != 0) throw new InvalidOperationException("des ennemis entrent à l'ouverture");
+            var premiere = salle.Donnees.Vagues[0];
+            tempsDeLaPremiere = salle.TempsDOuverture + premiere.TempsApres;
+            if (salle.TempsAvantLaProchaineVague != premiere.TempsApres) throw new InvalidOperationException("à l'ouverture, le compte ne part pas du délai de la première vague : " + salle.TempsAvantLaProchaineVague);
+
+            // Au milieu d'un des derniers temps du compte : les entrées de la vague sont allumées.
+            long reste = Math.Max(1, salle.reglages.tempsDAllumageDesEntrees - 1);
+            source.TempsDsp = horloge.Depart + (tempsDeLaPremiere - reste + 0.5) * duree;
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+
+            if (salle.VaguesParties != 0) throw new InvalidOperationException("la première vague est entrée pendant le compte");
+            if (salle.TempsAvantLaProchaineVague != reste) throw new InvalidOperationException("le compte dit " + salle.TempsAvantLaProchaineVague + " au lieu de " + reste);
+            bandeau.Actualiser();
+            string compte = string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, reste);
+            if (bandeau.Phrase != compte) throw new InvalidOperationException("le bandeau ne dit pas « " + compte + " » : « " + bandeau.Phrase + " »");
+            var attendues = premiere.Ennemis.Select(e => e.Entree).Distinct().ToList();
+            var allumees = salle.EntreesAllumees.Select(e => e.name).ToList();
+            if (allumees.Count != attendues.Count || attendues.Any(n => !allumees.Contains(n)))
+                throw new InvalidOperationException("les entrées allumées sont " + string.Join(", ", allumees) + " au lieu de " + string.Join(", ", attendues));
+            foreach (var entree in salle.EntreesAllumees)
+                if (entree.GetComponentInChildren<Renderer>().sharedMaterial != salle.matiereDuCercle) throw new InvalidOperationException("l'entrée allumée " + entree.name + " n'a pas la matière du cercle");
+            int reperees = VerifierLesReperes(camera, salle, salle.EntreesAllumees.Select(e => (e.name, e.position)));
+            if (reperees == 0) throw new InvalidOperationException("aucune entrée allumée n'est hors de l'écran : la photo ne montre pas de repère au bord");
+        }
+
+        [ScenarioDeCapture("salle", "c-premiere-vague")]
+        static IEnumerator PremiereVague(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            var salle = Retrouver<ControleDeLaSalle>();
+            var horloge = Retrouver<HorlogeDuMorceau>();
+            var bandeau = Retrouver<BandeauDeLArene>();
+            if (source == null || salle.Etat != EtatDeLaSalle.Combat) throw new InvalidOperationException("la salle n'est pas restée lancée");
+            double duree = 60.0 / horloge.reglages.tempo;
 
             // La première vague entre sur son temps, pas avant.
             var premiere = salle.Donnees.Vagues[0];
-            long tempsDeLaPremiere = salle.TempsDOuverture + premiere.TempsApres;
             source.TempsDsp = horloge.Depart + (tempsDeLaPremiere - 0.5) * duree;
             yield return null;
             if (salle.VaguesParties != 0) throw new InvalidOperationException("la première vague entre avant son temps");
@@ -117,6 +157,41 @@ namespace Larsen.Captures
             yield return null;
             if (salle.VaguesParties != 1 || salle.EnnemisVivants != premiere.Ennemis.Count)
                 throw new InvalidOperationException("la première vague n'est pas entrée sur son temps : " + salle.VaguesParties + " vague(s), " + salle.EnnemisVivants + " ennemi(s)");
+            if (salle.EntreesAllumees.Count != 0) throw new InvalidOperationException("la vague entrée, ses entrées restent allumées");
+
+            // Celui qui entre à l'écran se rapproche du héros ; celui qui entre hors de l'écran reste à son entrée. Le temps
+            // du jeu figé, personne ne marche ni ne décide.
+            var visibles = salle.Ennemis.Where(e => Placer(camera, e.transform.position).Visible).ToList();
+            var caches = salle.Ennemis.Where(e => !Placer(camera, e.transform.position).Visible).ToList();
+            if (visibles.Count == 0 || caches.Count == 0)
+                throw new InvalidOperationException("la vague entre avec " + visibles.Count + " ennemi(s) à l'écran et " + caches.Count + " hors de l'écran : la photo ne montre pas les deux");
+            var proche = visibles[0];
+            var versLui = Vector3.ProjectOnPlane(proche.transform.position - controle.transform.position, Vector3.up).normalized;
+            Deplacer(proche, controle.transform.position + versLui * DISTANCE_DE_L_APPROCHE_M);
+            Physics.SyncTransforms();
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+
+            if (salle.Ennemis.Any(e => e.Automate.Etat != EtatDeLEnnemi.Approche)) throw new InvalidOperationException("un ennemi de la première vague n'approche plus pendant la pose");
+            if (salle.Ennemis.Any(e => e.CoupsResolus != 0)) throw new InvalidOperationException("un coup a frappé pendant la pose");
+            int reperes = VerifierLesReperes(camera, salle, salle.Ennemis.Select(e => (e.reglages.type, e.transform.position)));
+            if (reperes != caches.Count) throw new InvalidOperationException(reperes + " ennemi(s) repéré(s) au lieu des " + caches.Count + " hors de l'écran");
+            if (!Placer(camera, proche.transform.position).Visible) throw new InvalidOperationException("l'ennemi rapproché ne se voit pas");
+            bandeau.Actualiser();
+            string attendue = string.Format(BandeauDeLArene.PHRASE_DE_LA_VAGUE, 1, salle.NombreDeVagues);
+            if (bandeau.Phrase != attendue) throw new InvalidOperationException("le bandeau ne dit pas « " + attendue + " » : « " + bandeau.Phrase + " »");
+        }
+
+        [ScenarioDeCapture("salle", "d-deuxieme-vague")]
+        static IEnumerator DeuxiemeVague(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            var salle = Retrouver<ControleDeLaSalle>();
+            var horloge = Retrouver<HorlogeDuMorceau>();
+            var bandeau = Retrouver<BandeauDeLArene>();
+            var panneau = Retrouver<PanneauDesCommandes>();
+            if (source == null || salle.VaguesParties != 1) throw new InvalidOperationException("la première vague n'est pas restée entrée");
+            double duree = 60.0 / horloge.reglages.tempo;
 
             // Des ennemis de la première tombent jusqu'à ce qu'il en reste assez peu : la deuxième entre aussitôt.
             var deuxieme = salle.Donnees.Vagues[1];
@@ -166,6 +241,10 @@ namespace Larsen.Captures
             {
                 if (!DansLaPhoto(camera, ennemi.transform.position, out var vu)) throw new InvalidOperationException("l'ennemi " + ennemi.reglages.type + " est hors de la photo : " + vu);
             }
+            // Tous se voient : aucun repère au bord.
+            if (VerifierLesReperes(camera, salle, salle.Ennemis.Select(e => (e.reglages.type, e.transform.position))) != 0)
+                throw new InvalidOperationException("un ennemi de la deuxième vague est repéré alors qu'il devait se voir");
+            if (salle.Reperes.Montres.Count != 0) throw new InvalidOperationException("un repère reste au bord alors que tout se voit");
             if (salle.VaguesParties != 2) throw new InvalidOperationException("une troisième vague est entrée pendant la pose");
             if (salle.Cercle.enabled) throw new InvalidOperationException("le cercle de départ reste pendant le combat");
             if (panneau.Visible) throw new InvalidOperationException("le panneau des commandes reste sur le combat");
@@ -175,7 +254,7 @@ namespace Larsen.Captures
             if (bandeau.Phrase != attendue) throw new InvalidOperationException("le bandeau ne dit pas « " + attendue + " » : « " + bandeau.Phrase + " »");
         }
 
-        [ScenarioDeCapture("salle", "c-nettoyee")]
+        [ScenarioDeCapture("salle", "e-nettoyee")]
         static IEnumerator Nettoyee(Camera camera)
         {
             var controle = Retrouver<ControleDuHeros>();
@@ -238,11 +317,43 @@ namespace Larsen.Captures
             }
         }
 
-        // Vrai si `point` se voit dans la photo, à sa taille : l'aspect est celui de la photo, pas celui de la fenêtre.
+        // Vrai si `point` se voit dans la photo, à sa taille : l'aspect est celui de la photo, pas celui de la fenêtre. Un
+        // point au-delà d'un bord, ou derrière la caméra, ne se voit pas.
         static bool DansLaPhoto(Camera camera, Vector3 point, out Vector2 vu)
         {
-            vu = PanneauDesCommandes.PointALEcran(camera, Capture.LARGEUR, Capture.HAUTEUR, point);
-            return new Rect(0, 0, Capture.LARGEUR, Capture.HAUTEUR).Contains(vu);
+            var place = Placer(camera, point);
+            vu = place.Position;
+            return place.Visible;
+        }
+
+        // Là où se montre `point` dans la photo : à l'écran, ou par son repère au bord.
+        static PlaceAuBord Placer(Camera camera, Vector3 point)
+        {
+            var reglages = Retrouver<ControleDeLaSalle>().reglages;
+            return ReperesAuBord.Placer(camera, Capture.LARGEUR, Capture.HAUTEUR, point, reglages.tailleDUnRepereAuBord, reglages.margeDesReperesAuBord);
+        }
+
+        // Les repères de la salle sur la photo : chaque point nommé qui ne se voit pas a son losange montré, au bord, et ce
+        // qui se voit n'en a pas. Rend le nombre de points repérés.
+        static int VerifierLesReperes(Camera camera, ControleDeLaSalle salle, System.Collections.Generic.IEnumerable<(string nom, Vector3 point)> points)
+        {
+            var reperes = salle.Reperes;
+            if (reperes == null) throw new InvalidOperationException("la salle n'a pas ses repères au bord");
+            if (Camera.main != camera) throw new InvalidOperationException("les repères suivent la caméra principale, pas celle de la photo");
+            reperes.Actualiser(camera, Capture.LARGEUR, Capture.HAUTEUR);
+            int reperees = 0;
+            foreach (var (nom, point) in points)
+            {
+                bool montre = reperes.Montres.Any(m => Vector3.Distance(m.point, point) < 1e-3f);
+                bool visible = Placer(camera, point).Visible;
+                if (visible && montre) throw new InvalidOperationException(nom + " se voit et a pourtant un repère");
+                if (!visible && !montre) throw new InvalidOperationException(nom + " est hors de l'écran sans repère");
+                if (!visible) reperees++;
+            }
+            int actifs = reperes.Losanges.Count(l => l.gameObject.activeInHierarchy);
+            if (actifs != reperes.Montres.Count) throw new InvalidOperationException(actifs + " losange(s) montré(s) pour " + reperes.Montres.Count + " repère(s)");
+            if (reperees > 0 && (reperes.Toile == null || !reperes.Toile.enabled)) throw new InvalidOperationException("la toile des repères est cachée");
+            return reperees;
         }
 
         static T Retrouver<T>() where T : Object

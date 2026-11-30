@@ -695,7 +695,7 @@ un test garde ce tableau égal à l'asset.
 | durée de l'éclat | `dureeDeLEclat` | 0,12 s |
 | durée de l'éclair du mannequin | `dureeDeLEclairDuMannequin` | 0,15 s |
 | taille du texte du mannequin | `tailleDuTexteDuMannequin` | 20 points |
-| hauteur du texte du mannequin | `hauteurDuTexteDuMannequin` | 1,6 m au-dessus de son milieu |
+| hauteur du texte du mannequin | `hauteurDuTexteDuMannequin` | 2 m au-dessus de son milieu |
 | côté d'une marque de vie | `tailleDUneMarque` | 28 pixels de la toile |
 | écart entre deux marques | `ecartEntreLesMarques` | 10 pixels |
 | marge de la jauge | `margeDeLaJauge` | 24 pixels du coin haut gauche |
@@ -1042,6 +1042,10 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     parade ou un dash sur le temps retient son temps, hors du temps -1 ;
   - `HerosTests` couvre les phases de la parade, et `VieDuHerosTests` les
     points de vie, le coup reçu et la chute ;
+  - `MannequinTests` : un vrai coup hors du temps puis un sur le temps font
+    écrire au mannequin le nombre de coups et les dégâts du dernier, d'après
+    les réglages (10 puis 15 avec les réglages livrés) ; la relance les remet à
+    zéro ; sa toile est sous la pause, sans entrée ;
   - `AnneauDuTempsTests` couvre le signal ;
   - `EntreesDuTempsTests` : les liaisons, Entrée qui valide comme Espace, une
     poussée du stick = une pression, le seuil de la donnée, la molette, la
@@ -2003,9 +2007,11 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
 - La capture `-larsenScenario legendes`, regardée à l'œil : l'arène au départ, sans
   ennemi, le cercle de départ à droite du héros, le bandeau qui dit comment lancer la
   salle, le panneau à six phrases, « Vie » et les cinq carrés lisibles, la rangée
-  fixe du combo à « Combo 0 » sans marque allumée ; puis la salle lancée, un ennemi à
+  fixe du combo à « Combo 0 » sans marque allumée ; puis le héros qui a frappé le
+  mannequin d'un coup hors du temps, « 1 coup · dernier : 10 » écrit au-dessus de lui ;
+  puis la salle lancée, un ennemi à
   portée qui annonce son coup sur le héros, le panneau réduit à son rappel de la pause, le
-  bandeau qui annonce la première vague, combo affiché (le nombre flottant et la rangée
+  bandeau qui compte les temps avant la première vague, combo affiché (le nombre flottant et la rangée
   « Combo 6 » aux marques allumées), la zone entière visible et rien qui passe sur le
   héros ; enfin la salle en combat sans l'ennemi, seule la ligne de rappel de la pause
   au coin bas gauche. La chute se photographie avec la mort (`-larsenScenario mort`).
@@ -2152,9 +2158,39 @@ combat atteint.
   et la relance »).
 - **Une salle refusée** par le cœur est dite au journal (`SALLE : …`, avec sa
   raison et sa ligne), ne se lance jamais, et le bandeau ne promet rien d'elle.
+- **Les ennemis ne l'attendent pas.** Chaque ennemi d'une vague entre éveillé
+  et marche sur le héros ; le bandeau le dit avant le cercle.
+- **Le compte.** En combat, la salle dit les temps de combat qui restent avant
+  la vague due par ses temps (`TempsAvantLaProchaineVague`, lu sur le temps dû
+  que le cœur donne, `DeroulementDeLaSalle.TempsDuProchainDepart`). Il part du
+  délai de la vague à l'image qui lance la salle, perd un par temps, et la pause
+  ne le fait pas avancer. Le bandeau le dit tant que la première vague n'est pas
+  entrée.
+- **Les entrées allumées.** Pendant les `tempsDAllumageDesEntrees` derniers
+  temps d'une vague due par ses temps, le disque de chacune de ses entrées prend
+  la couleur froide de l'anneau ; il s'éteint quand elle entre, et à la relance.
+  Une vague partie par les ennemis restants entre sans compte, sans allumer ses
+  entrées.
+- **Les repères au bord de l'écran** (`ReperesAuBord`, que la salle ajoute à son
+  objet en jeu). Chaque ennemi en vie et chaque entrée allumée que l'écran ne
+  montre pas a son repère : un losange collé au bord, à
+  `margeDesReperesAuBord` du bord, sur la droite qui va du milieu de l'écran vers
+  lui, la pointe tournée vers lui ; un point derrière la caméra se repère du
+  côté où il est. Rien pour ce qui se voit, pour un ennemi tombé, sous la pause
+  ni sous l'écran de mort. Leur toile passe au-dessus du jeu et du bandeau, sous
+  la pause, ne reçoit aucune entrée, et leur couleur est froide
+  (`couleurDesReperesAuBord`), jamais celle du danger. Depuis le cercle, avec la
+  caméra de la scène, l'entrée `nord-est` se voit en haut de l'écran, la
+  `nord-ouest` est au-delà du bord gauche : pendant le compte, elle seule a son
+  repère.
+- **Le répit.** Un héros qui lance la salle livrée et reste immobile dans le
+  cercle n'est pas touché avant `tempsAvantLePremierCoup` temps après
+  l'ouverture. Mesuré en jouant la salle livrée aux mesures de la scène : son
+  premier coup tombe 15,2 temps après l'ouverture (7,6 s à 120 battements par
+  minute).
 
-Le bandeau dit l'état de la salle et la vague où l'on en est, et le panneau des
-commandes laisse l'écran au combat (« Les légendes de l'arène »).
+Le bandeau dit l'état de la salle, le compte et la vague où l'on en est, et le
+panneau des commandes laisse l'écran au combat (« Les légendes de l'arène »).
 
 **Dans l'arène.** Un carré de 20 m de côté. Le héros part de (0 ; −2), le
 mannequin est en (0 ; 1,5), le cercle de départ en (3,5 ; −3,5) : à droite du
@@ -2225,7 +2261,10 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- salle [salle [carte]]
   l'ouverture, une seule ouverture, une vague ne part qu'une fois, une lecture
   en retard garde le temps dû, un temps qui recule ne change rien, la fin de
   la salle. Le format : l'entrée d'un ennemi, les commentaires, les fins de
-  ligne Windows, les listes de types et d'entrées.
+  ligne Windows, les listes de types et d'entrées. Le temps dû de la prochaine
+  vague : -1 avant l'ouverture, après la dernière vague et pour une vague qui
+  n'a que `restants` ; compté depuis le temps dû de la précédente, même lue en
+  retard, ou depuis le temps lu d'un départ par les ennemis restants.
 - `SalleRefusee` : un cas par refus, avec sa raison et sa ligne ; la vague qui
   ne peut jamais partir est nommée par son rang.
 - La console imprime le relevé d'une salle : ses vagues, ce qui fait partir
@@ -2264,26 +2303,55 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     et s'efface à l'image où elle se lance ;
   - la salle du jeu est acceptée avec les types du catalogue et les entrées de
     la scène, a trois ou quatre vagues, mêle les trois ennemis, et chacune
-    après la première entre avant que la précédente soit finie.
+    après la première entre avant que la précédente soit finie ;
+  - le compte part du délai de la vague et perd un par temps de combat ; une
+    pause de quarante temps ne le fait pas avancer ; les entrées de la vague due
+    s'allument sur ses derniers temps et pas avant, s'éteignent à son entrée et
+    à la relance ; une vague partie par les ennemis restants n'en allume
+    aucune ; le bandeau dit le compte à chaque temps, se tait sous la pause, le
+    redit à la reprise, et revient à l'attente à la relance.
+- `PremierCoupTests` joue la salle livrée aux mesures de la scène (le cercle,
+  les entrées, le mannequin sur le chemin), seize images par temps, le héros
+  immobile dans le cercle : du temps d'ouverture au premier coup résolu, au
+  moins `tempsAvantLePremierCoup`. Un relevé sans coup échoue, et le même
+  fichier avec `apres 4` tombe sous le plancher (11,2 temps).
+- `ReperesAuBordTests` joue la même salle, avec la caméra de la scène qui suit
+  le héros, à 1280 × 720, 1600 × 900, 1920 × 1080 et 1280 × 800 : chaque entrée
+  allumée et chaque ennemi en vie hors de l'écran a son repère, au bord, du côté
+  où il est, la pointe vers lui ; rien de ce qui se voit n'en a ; de l'entrée de
+  la première vague à son premier coup, chaque ennemi se voit ou est repéré à
+  chaque image, et l'échantillon doit montrer les deux ; un ennemi tombé, la
+  pause et l'écran de mort n'ont aucun repère ; la toile est sous la pause, sans
+  entrée, à la couleur et à la taille des réglages.
+- `EnnemiTests` : l'ennemi décide son attaque au pas même qui l'amène à sa
+  portée, même quand le reste est plus court que le plus petit pas d'un corps.
 - `AreneTests` : la scène ne pose aucun ennemi ; sa salle est reliée à son
   fichier, au catalogue, au morceau, au héros et à sa porte ; la porte ferme le
   bord nord sans jour ; le héros part hors du cercle et frappe le mannequin
   sans y entrer ; les entrées sont dans l'arène et loin du cercle.
 - `ReglesDuHerosTests` : le tableau des réglages de la salle est égal à
   l'asset.
+- `CouleurDuDangerTests` : les repères au bord et leur réglage de couleur ne
+  sont pas de la famille du danger.
 
 La capture `-larsenScenario salle`, regardée à l'œil : l'arène entière au
-départ (le cercle, les quatre entrées, la porte fermée, aucun ennemi) ; le
-milieu de la deuxième vague avec la caméra de jeu (un ennemi de contact annonce
-son coup sur le héros, le tireur son tir depuis son entrée, un troisième
-approche, le bandeau dit « Vague 2 sur 3. ») ; puis la salle nettoyée, la porte
-ouverte dans le bord nord.
+départ (le cercle, les quatre entrées, la porte fermée, aucun ennemi) ; avec la
+caméra de jeu depuis le cercle, la salle lancée (le bandeau compte, les deux
+entrées de la première vague allumées, le repère de l'entrée nord-ouest au bord
+gauche) ; la première vague entrée (un ennemi rapproché, visible, sans repère ;
+l'autre repéré au bord) ; le milieu de la deuxième vague (un ennemi de contact
+annonce son coup sur le héros, le tireur son tir depuis son entrée, un
+troisième approche, le bandeau dit « Vague 2 sur 3. ») ; puis la salle
+nettoyée, la porte ouverte dans le bord nord.
 
 ### Ce que le propriétaire essaie manette en main
 
-Il entre dans le cercle quand il est prêt et nettoie la salle d'un trait. Il
-dit si le cercle se comprend sans lire le bandeau ; si quatre temps avant la
-première vague, c'est trop court ; si les vagues suivantes arrivent trop tôt
+Il lit le bandeau, essaie ses gestes sur le mannequin et regarde ce qui s'y
+écrit, entre dans le cercle quand il est prêt et nettoie la salle d'un trait.
+Il dit si le cercle se comprend sans lire le bandeau ; si huit temps avant la
+première vague, le compte au bandeau, les entrées allumées et les repères au
+bord de l'écran lui laissent voir venir les ennemis, ou s'ils gênent ; si les
+vagues suivantes arrivent trop tôt
 (dès qu'il ne reste qu'un ennemi) ; si le tireur, qui tire de 9 m, tire de
 trop loin pour qu'on le voie à l'écran ; si sept ennemis font une salle trop
 courte ; si la porte ouverte se trouve sans lire ; si le panneau des commandes

@@ -57,7 +57,7 @@ MonoBehaviour:
   dureeDeLEclat: 0.12
   dureeDeLEclairDuMannequin: 0.15
   tailleDuTexteDuMannequin: 20
-  hauteurDuTexteDuMannequin: 1.6
+  hauteurDuTexteDuMannequin: 2
   tailleDUneMarque: 28
   ecartEntreLesMarques: 10
   margeDeLaJauge: 24

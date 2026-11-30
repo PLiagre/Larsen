@@ -73,9 +73,14 @@ namespace Larsen
             losanges.Clear();
         }
 
-        // Une image : les points de la salle que l'écran ne montre pas reçoivent leur repère, sur l'écran de la taille de
-        // la fenêtre.
-        public void Actualiser() => Actualiser(vue != null ? vue : Camera.main, Screen.width, Screen.height);
+        // Une image : les points de la salle que l'écran ne montre pas reçoivent leur repère, sur l'écran que la caméra
+        // rend (la fenêtre, ou la cible qu'on lui a donnée).
+        public void Actualiser()
+        {
+            var camera = vue != null ? vue : Camera.main;
+            if (camera == null) Actualiser(null, 0, 0);
+            else Actualiser(camera, camera.pixelWidth, camera.pixelHeight);
+        }
 
         // Les repères des points de la salle sur un écran de `largeur` × `hauteur` pixels, vu par `camera`. Aucun sans
         // salle, sans caméra, la pause ouverte ou le héros tombé.
