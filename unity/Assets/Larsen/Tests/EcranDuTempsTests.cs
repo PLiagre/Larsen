@@ -422,6 +422,13 @@ namespace Larsen.Tests
             for (int i = 0; i < CransDuRetardPourTraverser; i++) ecran.Droite();
             Assert.That(droiteDuRetard.color, Is.EqualTo(temps.couleurDeLaFlecheEteinte), "à la borne haute du retard, ► reste allumée");
             Assert.That(gaucheDuRetard.color, Is.EqualTo(temps.couleurDuChoix));
+            ecran.Gauche();
+            Assert.That(droiteDuRetard.color, Is.EqualTo(temps.couleurDuChoix), "un cran sous la borne haute du retard, ► reste éteinte");
+            for (int i = 0; i < CransDuRetardPourTraverser; i++) ecran.Gauche();
+            Assert.That(gaucheDuRetard.color, Is.EqualTo(temps.couleurDeLaFlecheEteinte), "à la borne basse du retard, ◄ reste allumée");
+            Assert.That(droiteDuRetard.color, Is.EqualTo(temps.couleurDuChoix));
+            ecran.Droite();
+            Assert.That(gaucheDuRetard.color, Is.EqualTo(temps.couleurDuChoix), "un cran au-dessus de la borne basse du retard, ◄ reste éteinte");
         }
 
         // ------------------------------- le survol
@@ -579,6 +586,72 @@ namespace Larsen.Tests
             PoserLHorloge(PREMIER_TEMPS_VISE, ECART_DU_MATERIEL_MS + temps.pasDuDecalage);
             ecran.ActualiserLeTemoin();
             Assert.That(ecran.BattementDuTemoin, Is.EqualTo(1).Within(1e-3), "un cran réglé à la main ne déplace pas le témoin");
+        }
+
+        // La mesure mesure ce que le joueur entend : tant qu'elle est en cours, aucun temps n'est montré à l'image, même
+        // l'horloge pile sur un temps et après un appui pile sur un temps. Finie, refusée, ou abandonnée (ligne changée,
+        // retard réglé à la main), le témoin rebat sur le temps entendu : la preuve du repos peut échouer.
+        [Test]
+        public void PendantLaMesureLeTemoinNeBatPas()
+        {
+            AllerA(LigneDeLEcran.RetardDuSon);
+            LeTemoinBat(PREMIER_TEMPS_VISE - 1, "avant la mesure");
+
+            LancerLeCalibrage();
+            LeTemoinEstAuRepos(PREMIER_TEMPS_VISE - 1, "la mesure lancée, l'horloge sur le temps entendu");
+            Taper(PREMIER_TEMPS_VISE, 0);
+            Assert.That(ecran.TapesFaites, Is.EqualTo(1));
+            LeTemoinEstAuRepos(PREMIER_TEMPS_VISE, "après un appui pile sur un temps");
+
+            // Abandonnée par une ligne changée.
+            ecran.Monter();
+            ecran.Descendre();
+            Assert.That(ecran.CalibrageEnCours, Is.False);
+            LeTemoinBat(PREMIER_TEMPS_VISE + 1, "la mesure abandonnée par une ligne changée");
+
+            // Abandonnée par un cran réglé à la main.
+            LancerLeCalibrage();
+            LeTemoinEstAuRepos(PREMIER_TEMPS_VISE + 1, "la mesure relancée");
+            ecran.Droite();
+            Assert.That(ecran.CalibrageEnCours, Is.False);
+            LeTemoinBat(PREMIER_TEMPS_VISE + 2, "la mesure abandonnée par un cran réglé à la main");
+
+            // Refusée.
+            double[] auHasard = { -210, 140, -60, 230, 10, -180, 95, -120 };
+            LancerLeCalibrage();
+            for (int i = 0; i < temps.tapesDuCalibrage; i++)
+            {
+                Taper(PREMIER_TEMPS_VISE + i, auHasard[i % auHasard.Length]);
+                if (ecran.CalibrageEnCours) LeTemoinEstAuRepos(PREMIER_TEMPS_VISE + i, "pendant une mesure, après " + ecran.TapesFaites + " appuis");
+            }
+            Assert.That(ecran.CalibrageRefuse, Is.True);
+            LeTemoinBat(PREMIER_TEMPS_VISE + temps.tapesDuCalibrage + 1, "la mesure refusée");
+
+            // Réussie : le témoin bat au temps entendu, retardé de la valeur mesurée.
+            LancerLeCalibrage();
+            for (int i = 0; i < temps.tapesDuCalibrage; i++) Taper(PREMIER_TEMPS_VISE + i, ECART_DU_MATERIEL_MS);
+            Assert.That(ecran.CalibrageReussi, Is.True);
+            Assert.That(Preferences.DecalageMs, Is.EqualTo((float)ECART_DU_MATERIEL_MS).Within(TOLERANCE_MS));
+            LeTemoinBat(PREMIER_TEMPS_VISE + temps.tapesDuCalibrage + 1, "la mesure réussie");
+        }
+
+        // L'horloge à l'instant où le temps `tempsVise` est entendu, le témoin est au repos : aucun battement, sa couleur
+        // éteinte, sa taille de repos.
+        void LeTemoinEstAuRepos(int tempsVise, string quand)
+        {
+            PoserLHorloge(tempsVise, Preferences.DecalageMs);
+            ecran.ActualiserLeTemoin();
+            Assert.That(ecran.BattementDuTemoin, Is.EqualTo(0), quand + ", le témoin bat");
+            Assert.That(ecran.Temoin.color, Is.EqualTo(temps.couleurDuTemoinEteint), quand + ", le témoin est allumé");
+            Assert.That(ecran.Temoin.rectTransform.localScale.x, Is.EqualTo(1).Within(1e-6), quand + ", le témoin a grossi");
+        }
+
+        // L'horloge à l'instant où le temps `tempsVise` est entendu (retardé du décalage du joueur) : le témoin bat.
+        void LeTemoinBat(int tempsVise, string quand)
+        {
+            PoserLHorloge(tempsVise, Preferences.DecalageMs);
+            ecran.ActualiserLeTemoin();
+            Assert.That(ecran.BattementDuTemoin, Is.EqualTo(1).Within(1e-3), quand + ", le témoin ne bat pas sur le temps entendu");
         }
 
         [Test]
@@ -1154,7 +1227,9 @@ namespace Larsen.Tests
         [TestCase(1920, 1080)]
         public void LePanneauCouvreToutLeTexteEtTientALEcran(int largeur, int hauteur)
         {
-            // La confirmation est le plus long des noms de « Quitter le jeu ».
+            // La confirmation est le plus long des noms de « Quitter le jeu » ; le retard à sa borne basse, le plus long
+            // des noms du retard (« -250 ms » avec la donnée livrée).
+            Preferences.ReglerLeDecalage(-temps.decalageMax);
             AllerA(LigneDeLEcran.Quitter);
             ecran.Valider();
             Assert.That(ecran.ConfirmationDeQuitter, Is.True);

@@ -34,7 +34,9 @@ namespace Larsen
     //   - Une mesure ou une confirmation interrompues (pause fermée ou rouverte, ligne changée) ne changent rien.
     //   - Le témoin du temps, un disque sur la ligne du retard, montre le temps à l'image : il bat comme l'anneau, sur
     //     l'horloge audio, retardé du décalage du joueur. Quand le décalage est juste, il bat avec le son entendu : c'est
-    //     ce que le réglage à la main cherche, et ce que la mesure vérifie.
+    //     ce que le réglage à la main cherche, et ce qu'on vérifie après une mesure. Il reste au repos tant qu'une mesure
+    //     est en cours : elle mesure ce que le joueur entend, et un repère à l'image, retardé du décalage en cours, ferait
+    //     taper sur lui et rendrait ce décalage au lieu de le mesurer. Qui joue sans le son règle à la main.
     //   - Un clic choisit la ligne sous le pointeur et la valide : sur « Retard du son », chaque clic est donc un appui.
     //     La ligne que le pointeur survole s'éclaire. La position se teste sur les rectangles de la toile, sans
     //     EventSystem.
@@ -608,15 +610,15 @@ namespace Larsen
         }
 
         // Le témoin bat sur le temps entendu : le battement de l'anneau, lu sur l'horloge audio à l'échantillon joué moins
-        // le décalage du joueur. Il grossit et s'éclaire sur le temps, puis revient au repos. Sans morceau qui joue, il
-        // reste au repos.
+        // le décalage du joueur. Il grossit et s'éclaire sur le temps, puis revient au repos. Sans morceau qui joue, ou
+        // pendant une mesure, il reste au repos : la mesure ne montre aucun temps à l'image.
         public void ActualiserLeTemoin()
         {
             if (!Ouvert || temoin == null || horloge == null || horloge.reglages == null) return;
             var r = horloge.reglages;
             float battement = 0;
             var preferences = Preferences();
-            if (horloge.Commence && preferences != null)
+            if (horloge.Commence && preferences != null && !CalibrageEnCours)
             {
                 var h = horloge.Horloge;
                 long retard = (long)Math.Round(TimeSpan.FromMilliseconds(preferences.DecalageMs).TotalSeconds * h.Frequence);

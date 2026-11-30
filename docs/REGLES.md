@@ -877,8 +877,14 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   de `couleurDuTemoinEteint` entre deux temps à `couleurDuChoix` sur le temps.
   Il lit l'horloge audio à l'échantillon joué moins le décalage du joueur : il
   bat à l'instant où le son du temps est entendu quand le décalage est juste.
-  C'est ce que le réglage à la main cherche, et ce que la mesure vérifie.
-  L'anneau du héros, lui, bat toujours sans le décalage.
+  C'est ce que le réglage à la main cherche, et ce qu'on vérifie après une
+  mesure. **Il ne bat pas pendant la mesure** : de la validation qui la lance à
+  son dernier appui, il reste au repos (`couleurDuTemoinEteint`, sa taille de
+  repos). La mesure mesure ce que le joueur entend ; un repère à l'image,
+  retardé du décalage en cours, le ferait taper sur l'image et rendrait ce
+  décalage au lieu de le mesurer. Finie, refusée ou abandonnée, il rebat. Qui
+  joue sans le son règle le retard à la main. L'anneau du héros, lui, bat
+  toujours sans le décalage.
 - **Les plages.** La phrase de chaque réglage dit d'où à où il va et sa valeur
   de départ, lues des réglages. Une flèche arrivée au bout de sa plage prend
   `couleurDeLaFlecheEteinte`.
@@ -1005,19 +1011,23 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     phrase de la mesure qui nomme ses touches et suit une liaison changée ; le
     refus qui porte la dispersion mesurée et celle de la donnée, la réussite
     sa valeur ; les plages affichées qui suivent les réglages, la flèche
-    éteinte à sa borne ; la ligne survolée ; la hauteur du panneau et la place
+    éteinte à sa borne, aux deux bornes de chaque réglage ; la ligne survolée ; la hauteur du panneau et la place
     des lignes, les mêmes au repos, pendant la mesure, après un refus, après
     une réussite et pendant la confirmation ; le témoin, allumé sur le temps,
-    éteint entre deux, retardé du décalage ;
-  - `PauseAuxTroisMaterielsTests` : le parcours complet et la sortie au clavier
-    sans flèche, à la souris et à la manette, chaque pression traversant les
-    liaisons ; une liaison retirée fait échouer son matériel.
+    éteint entre deux, retardé du décalage, au repos pendant toute la mesure
+    même sur le temps entendu, et qui rebat quand la mesure finit, est
+    refusée ou abandonnée ;
+  - `PauseAuxTroisMaterielsTests` : le parcours complet, la sortie et le retard
+    réglé à la main (Q et D ; ◄ ►, molette ; croix, stick), au clavier sans
+    flèche, à la souris et à la manette, chaque pression traversant les
+    liaisons, la première abandonnant une mesure en cours, le fichier relu au
+    bon nombre de crans ; une liaison retirée fait échouer son matériel.
 - La capture `-larsenScenario geste-sur-le-temps` photographie l'anneau éclaté
   sous le héros qui frappe pile sur un temps, puis la pause, calibrage en
   cours.
 - La capture `-larsenScenario pause`, regardée à l'œil : la pause ouverte sur
   une annonce (la zone disparaît) ; la mesure en cours, ses touches nommées et
-  le témoin allumé sur le temps ; la mesure refusée, ses chiffres et la voie à
+  le témoin au repos, l'horloge pourtant sur un temps ; la mesure refusée, ses chiffres et la voie à
   la main ; la confirmation de quitter ; le retard réglé à la main, le témoin
   retardé d'autant, une ligne survolée.
 

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Larsen.Captures
 {
     // La pause (groupe « pause » : `-larsenScenario pause`) : la pause ouverte pendant que l'ennemi annonçait un coup sur
-    // le héros ; la mesure du retard du son en cours, ses touches nommées et le témoin sur le temps ; la mesure refusée,
+    // le héros ; la mesure du retard du son en cours, ses touches nommées et le témoin au repos ; la mesure refusée,
     // ses chiffres et la voie à la main ; la confirmation de « Quitter le jeu » ; puis le retard réglé à la main, une
     // ligne survolée. Les cinq se jouent dans l'ordre de leur nom : « annonce » fabrique l'ennemi, pose l'horloge audio figée,
     // ouvre la pause et vérifie que la zone a disparu ; les suivants reprennent la pause restée ouverte. Ce que l'un pose
@@ -99,7 +99,8 @@ namespace Larsen.Captures
         }
 
         // La pause, toujours ouverte, sur la ligne du retard du son, mesure en cours : trois appuis faits, chacun pile sur
-        // un temps, donc le témoin allumé.
+        // un temps, et l'horloge arrêtée sur le dernier. Le témoin reste pourtant au repos : la mesure ne montre aucun temps
+        // à l'image, elle mesure ce que le joueur entend.
         [ScenarioDeCapture("pause", "calibrage")]
         static IEnumerator Calibrage(Camera camera)
         {
@@ -125,7 +126,7 @@ namespace Larsen.Captures
             if (touches.Length == 0 || !phrase.Contains(touches)) throw new InvalidOperationException("la phrase de la mesure ne nomme pas ses touches (« " + touches + " ») : " + phrase);
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
-            if (ecran.BattementDuTemoin < 1 - TOLERANCE) throw new InvalidOperationException("le témoin ne bat pas sur le temps : " + ecran.BattementDuTemoin);
+            if (ecran.BattementDuTemoin > TOLERANCE) throw new InvalidOperationException("le témoin bat pendant la mesure : " + ecran.BattementDuTemoin);
         }
 
         // La mesure finit sur des appuis dispersés : elle est refusée, la phrase dit de combien ils s'écartent et combien il
