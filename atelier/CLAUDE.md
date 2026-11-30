@@ -113,6 +113,10 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   écrire « Dépend de : #n » dans l'issue.
 - **Un lot attend aussi les morceaux d'un lot découpé** : pour savoir ce qui
   retient un lot, calculer `lots.bloquantes` avec les issues fermées.
+- **Un lot bloqué sort de l'étape** quand le CTO l'a reporté, l'a laissé au
+  propriétaire, ou a échoué deux fois à décider (`lots.attend_la_demo`) :
+  lui et les lots qui l'attendent (`lots.retenus_par`) ne retiennent plus la
+  démo. Un échec du CTO ne vaut pas décision : il est rappelé.
 - **La branche `journal` se pousse après un `fetch`** : sans lui, une image
   publiée entre-temps par l'autre machine fait refuser la poussée.
 - **Windows compte les gestes du testeur comme des entrées** : sans la

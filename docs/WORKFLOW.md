@@ -21,7 +21,7 @@ Une étape de [CAP.md](../CAP.md) se compte en jours. Elle a son issue
 | **l'ouverture** | le propriétaire | répond « oui » à l'étape proposée sur l'issue de la précédente. Les lots sont ouverts, et la chaîne part dans la minute |
 | **l'étape** | la chaîne | fait les lots, tous ceux qui sont prêts à la fois : deux sur le VPS, deux sur le PC. Un lot n'attend que ce qu'il écrit dans « Dépend de » |
 | **chaque matin** | le lecteur | écrit le journal : ce qui est livré, en cours, bloqué, ce que le CTO a décidé seul (« à revoir à la démo »), ce que les appels ont coûté, et, dans « Pour toi », ce qui attend le propriétaire |
-| **le dernier lot fermé** | le PC | fige un build de l'étape |
+| **le dernier lot fermé** | le PC | fige un build de l'étape. Un lot que le CTO a reporté, laissé au propriétaire ou n'a pas pu débloquer, et les lots qui l'attendent, ne retiennent pas ce build : la note de démo les dit arrêtés |
 | **le build figé** | le testeur | joue les écrans qui se jouent sans réflexes, s'il y en a, et pose son rapport sur l'issue. Il informe ; il ne décide de rien |
 | **ensuite** | le CTO | une note d'une page sur l'issue : quoi essayer, ce qui marche, ce qui manque. Puis la suite proposée, sur la même issue |
 | **quand il veut** | le propriétaire | joue le build figé, manette en main. Son « oui » ouvre la suite ; ce qu'il écrit d'autre fait reproposer en commençant par ce qui corrige |

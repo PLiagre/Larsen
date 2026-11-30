@@ -479,6 +479,38 @@ def test_un_lot_bloque_par_la_chaine_attend_le_regard_du_cto():
     assert not lots.deblocage_a_faire([du_cto]), "le CTO ne relit pas son propre blocage"
 
 
+ECHEC_DU_CTO = pose(role="cto", etat="echec")
+
+
+def test_un_cto_qui_n_a_rien_rendu_est_rappele_puis_le_lot_sort_de_l_etape():
+    """Le défaut : la marque d'échec du CTO comptait comme sa décision, et le lot attendait le propriétaire."""
+    assert lots.deblocage_a_faire([BLOCAGE, ECHEC_DU_CTO]), "un échec ne vaut pas décision"
+    assert not lots.attend_la_demo([BLOCAGE, ECHEC_DU_CTO])
+    assert not lots.deblocage_a_faire([BLOCAGE, ECHEC_DU_CTO, ECHEC_DU_CTO])
+    assert lots.attend_la_demo([BLOCAGE, ECHEC_DU_CTO, ECHEC_DU_CTO]), "il ne retient plus la démo"
+    assert lots.deblocage_a_faire([ECHEC_DU_CTO, ECHEC_DU_CTO, BLOCAGE]), "un nouveau blocage recompte de zéro"
+
+
+def test_un_lot_reporte_ou_laisse_au_proprietaire_attend_la_demo():
+    assert lots.attend_la_demo([BLOCAGE, pose(role="cto", etat="decision", decision="reporter")])
+    assert lots.attend_la_demo([BLOCAGE, pose(role="cto", etat="decision", decision="proprietaire")])
+    assert not lots.attend_la_demo([BLOCAGE]), "le CTO ne l'a pas encore regardé"
+    assert not lots.attend_la_demo([BLOCAGE, RELANCE])
+    assert not lots.attend_la_demo([pose(role="cto", etat="decision", decision="reporter"), BLOCAGE]), \
+        "un report d'avant le dernier blocage ne compte pas"
+    assert not lots.attend_la_demo([dit("Un mot.")])
+
+
+def test_les_lots_qui_attendent_un_lot_sorti_de_l_etape_le_suivent():
+    ouvertes = [lot(12), lot(13, "Dépend de : #12"), lot(14, "Dépend de : #13"), lot(15), lot(16, "Dépend de : #15")]
+    assert lots.retenus_par(ouvertes, [12]) == {12, 13, 14}
+    assert lots.retenus_par(ouvertes, []) == set()
+    # Un morceau reporté retient le lot redécoupé, et ceux qui l'attendent.
+    morceau = lot(21, "Découpé du lot #20 par le CTO")
+    attend = lot(22, "Dépend de : #20")
+    assert lots.retenus_par([morceau, attend, lot(23)], [21], [lot(20, etiquettes=("lot", "bloque"))]) == {21, 22}
+
+
 def test_les_relances_du_cto_se_comptent():
     commentaires = [RELANCE, pose(role="cto", etat="decision", decision="trancher"), BLOCAGE,
                     pose(role="chef", etat="decision", decision="relancer"), RELANCE]

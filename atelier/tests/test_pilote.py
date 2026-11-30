@@ -521,6 +521,22 @@ def test_le_cto_redecoupe_un_lot_trop_gros(projet, gh, depot, tmp_path):
     assert marcher["milestone"]["title"] == gh.issues_[10]["milestone"]["title"]
 
 
+def test_un_cto_sans_decision_est_rappele_puis_le_lot_est_reporte(projet, gh, depot, tmp_path):
+    """Le défaut : un CTO coupé par son délai ne regardait plus jamais le lot, qui attendait le propriétaire."""
+    gh.ajouter_issue(10, "La caserne", ("lot", "bloque", "ville"), corps=FICHE)
+    gh.issues_[10]["comments"].append({"body": lots.marque(role="pilote", etat=lots.BLOQUE, raison="étape trop grosse")})
+    illisible = {"sortie": {"decision": "autre chose"}}
+    agents = Agents(illisible, illisible)
+    pilote = piloter(projet, gh, depot, agents, tmp_path)
+    pilote.tour()
+    assert "pas de décision" in gh.dits(10) and "au tour suivant" in gh.dits(10)
+    pilote.tour()
+    assert agents.modeles() == ["fable", "fable"], "le CTO est rappelé après un échec"
+    assert "le lot est reporté à la démo" in gh.dits(10)
+    assert lots.attend_la_demo(gh.issues_[10]["comments"])
+    assert pilote.tour() == ["RIEN"], "pas de troisième appel"
+
+
 def test_seuls_l_irreversible_l_argent_et_les_droits_arrivent_au_proprietaire(projet, gh, depot, tmp_path):
     gh.ajouter_issue(10, "Un pack de l'Asset Store", ("lot", "bloque", "ville"), corps=FICHE)
     gh.issues_[10]["comments"].append({"body": lots.marque(role="pilote", etat=lots.BLOQUE, raison="il faut une licence")})
