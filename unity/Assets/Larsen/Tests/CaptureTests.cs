@@ -28,13 +28,13 @@ namespace Larsen.Tests
             Assert.That(Capture.ScenariosDuGroupe("exemple").Length, Is.EqualTo(noms.Length));
         }
 
-        // Les scénarios des légendes s'enchaînent : la salle attend, puis elle est lancée et un ennemi annonce son coup.
-        // Leurs noms doivent se trier dans cet ordre.
+        // Les scénarios des légendes s'enchaînent : la salle attend, puis elle est lancée et un ennemi annonce son coup, puis
+        // la salle en combat ne laisse que le rappel de la pause. Leurs noms doivent se trier dans cet ordre.
         [Test]
-        public void LeGroupeLegendesJoueLAreneAuDepartPuisLEnnemiAPortee()
+        public void LeGroupeLegendesJoueLAreneAuDepartPuisLEnnemiAPorteePuisLaSalleEnCombat()
         {
             var noms = Capture.ScenariosDuGroupe("legendes").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "arene-au-depart", "ennemi-a-portee" }));
+            Assert.That(noms, Is.EqualTo(new[] { "arene-au-depart", "ennemi-a-portee", "salle-en-combat" }));
         }
 
         // La salle attend, puis sa deuxième vague, puis sa porte ouverte : chacun reprend la salle que le précédent a
@@ -63,12 +63,12 @@ namespace Larsen.Tests
         }
 
         // Les scénarios de la pause reprennent la pause que le premier a ouverte : la mesure commence dans « calibrage » et
-        // finit dans « mesure-refusee ».
+        // finit dans « mesure-refusee » ; la page des commandes, laissée ouverte pour sa photo, se referme dans « quitter ».
         [Test]
         public void LeGroupePauseJoueSesScenariosDansLOrdreOuIlsSEnchainent()
         {
             var noms = Capture.ScenariosDuGroupe("pause").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "annonce", "calibrage", "mesure-refusee", "quitter", "retard-a-la-main" }));
+            Assert.That(noms, Is.EqualTo(new[] { "annonce", "calibrage", "mesure-refusee", "page-des-commandes", "quitter", "retard-a-la-main" }));
         }
 
         [Test]

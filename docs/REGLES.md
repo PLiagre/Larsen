@@ -1079,10 +1079,13 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   sous le héros qui frappe pile sur un temps, puis la pause, calibrage en
   cours.
 - La capture `-larsenScenario pause`, regardée à l'œil : la pause ouverte sur
-  une annonce (la zone disparaît) ; la mesure en cours, ses touches nommées et
+  une annonce (la zone disparaît), le combo monté à 3 et dit dans la phrase du
+  combat (« Combo : 3. ») ; la mesure en cours, ses touches nommées et
   le témoin au repos, l'horloge pourtant sur un temps ; la mesure refusée, ses chiffres et la voie à
-  la main ; la confirmation de quitter ; le retard réglé à la main, le témoin
-  retardé d'autant, une ligne survolée.
+  la main ; la page « Commandes et règles » à la place des lignes (une ligne par
+  commande, une phrase par règle, le titre, le retour) ; la confirmation de
+  quitter ; le retard réglé à la main, le témoin retardé d'autant, une ligne
+  survolée, et la phrase du retard qui dit dans quel sens le régler.
 
 ## Les ennemis
 
@@ -1369,8 +1372,10 @@ n'est pas à la moitié du rayon, ou si le héros n'est pas dedans. Les captures
 - La reprise par Espace, bouton sud ou clic ne fait ni dash ni attaque.
 
 La capture `-larsenScenario pause` montre la pause ouverte pendant que l'ennemi
-annonçait un coup sur le héros (le scénario échoue si la zone reste visible),
-puis le calibrage en cours, puis la confirmation de « Quitter le jeu ».
+annonçait un coup sur le héros, le combo à 3 gardé (le scénario échoue si la zone
+reste visible ou si la phrase ne dit pas « Combo : 3. »), puis le calibrage en
+cours, la mesure refusée, la page « Commandes et règles », la confirmation de
+« Quitter le jeu » et le retard réglé à la main.
 
 `CouleurDuDangerTests` garde la règle « la couleur du danger ne sert qu'aux
 attaques ennemies ».
@@ -1771,7 +1776,10 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
     tableaux et par moitié du décalage.
 - La capture `-larsenScenario combo-et-couches` : douze gestes pile sur le
   temps. Le compteur dit 12 au-dessus du héros, et le plan annonce la troisième
-  couche pour le début de la mesure suivante.
+  couche pour le début de la mesure suivante. L'horloge avance ensuite d'un temps :
+  la rangée fixe sous la jauge de l'ultime dit « Combo 12 », montre des marques
+  allumées et une éteinte (le cœur les compte), et annonce « prochaine couche à
+  18 ».
 
 ## Les légendes de l'arène
 
@@ -1985,10 +1993,13 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     « Le héros » et celui-ci).
 - La capture `-larsenScenario legendes`, regardée à l'œil : l'arène au départ, sans
   ennemi, le cercle de départ à droite du héros, le bandeau qui dit comment lancer la
-  salle, le panneau à six phrases, « Vie » et les cinq carrés lisibles ; puis la salle
-  lancée, un ennemi à portée qui annonce son coup sur le héros, le panneau réduit à son rappel de la pause, le
-  bandeau qui annonce la première vague, combo affiché, la zone entière visible et rien
-  qui passe sur le héros. La chute se photographie avec la mort (`-larsenScenario mort`).
+  salle, le panneau à six phrases, « Vie » et les cinq carrés lisibles, la rangée
+  fixe du combo à « Combo 0 » sans marque allumée ; puis la salle lancée, un ennemi à
+  portée qui annonce son coup sur le héros, le panneau réduit à son rappel de la pause, le
+  bandeau qui annonce la première vague, combo affiché (le nombre flottant et la rangée
+  « Combo 6 » aux marques allumées), la zone entière visible et rien qui passe sur le
+  héros ; enfin la salle en combat sans l'ennemi, seule la ligne de rappel de la pause
+  au coin bas gauche. La chute se photographie avec la mort (`-larsenScenario mort`).
 
 ### Ce que le propriétaire essaie manette en main
 

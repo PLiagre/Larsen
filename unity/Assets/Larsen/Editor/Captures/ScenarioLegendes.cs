@@ -6,19 +6,24 @@ using UnityEngine;
 
 namespace Larsen.Captures
 {
-    // Les légendes de l'arène (groupe « legendes » : `-larsenScenario legendes`), deux photos prises avec la caméra de jeu,
-    // à sa distance de jeu : c'est ce que le joueur voit, et le rapport du panneau au héros et à la zone est le sien.
+    // Les légendes de l'arène (groupe « legendes » : `-larsenScenario legendes`), trois photos prises avec la caméra de
+    // jeu, à sa distance de jeu : c'est ce que le joueur voit, et le rapport du panneau au héros et à la zone est le sien.
+    // Les trois se jouent dans l'ordre de leur nom ; ce que l'un pose reste pour le suivant.
     //   - « arene-au-depart » : l'arène au départ. La salle attend, sans ennemi ; son cercle de départ se voit, le
     //     bandeau dit qu'y entrer la lance, et ce qu'est le mannequin. Le panneau des commandes dit ses lignes et ses six
-    //     phrases, le mot « Vie » précède les marques, le compteur du combo est caché.
+    //     phrases, le mot « Vie » précède les marques. Le nombre flottant du combo et son mot sont cachés, mais la rangée
+    //     fixe sous la jauge de l'ultime se voit : « Combo 0 », aucune marque allumée, la prochaine couche.
     //   - « ennemi-a-portee » : la salle vient d'être lancée, sa première vague n'est pas encore entrée ; un ennemi de
     //     contact, fabriqué à portée du héros, s'éveille, sa zone à moitié pleine, le combo monté. Le bandeau annonce la
     //     première vague, le panneau des commandes a laissé l'écran au combat, le cercle a disparu. Le compteur dit son
-    //     nombre et son mot. L'horloge audio est figée à mi-annonce : la zone, qui ne lit que l'horloge audio, reste à
-    //     moitié quelle que soit la cadence de la capture, et le coup ne frappe pas.
+    //     nombre et son mot, et la rangée fixe dit « Combo n » avec des marques allumées. L'horloge audio est figée à
+    //     mi-annonce : la zone, qui ne lit que l'horloge audio, reste à moitié quelle que soit la cadence de la capture,
+    //     et le coup ne frappe pas.
+    //   - « salle-en-combat » : la salle de la scène en combat, l'ennemi du scénario d'avant rangé. Le panneau des
+    //     commandes ne laisse que sa ligne de rappel de la pause, au coin bas gauche, sans couvrir le héros.
     // Chaque scénario échoue si le panneau n'est pas fabriqué ou n'a pas toutes ses lignes, ou si le héros, le disque de
     // danger autour de lui (le cercle de départ pour le premier, la zone dessinée pour le deuxième) ne tiennent pas à
-    // l'écran hors du panneau et du bandeau.
+    // l'écran hors du panneau et du bandeau ; le troisième, si le héros ou le rappel sortent de la photo.
     static class ScenarioLegendes
     {
         const int IMAGES_DE_POSE = 10;
@@ -65,6 +70,11 @@ namespace Larsen.Captures
             compteur.vue = camera;
             compteur.Actualiser();
             if (compteur.Visible || compteur.MotVisible) throw new InvalidOperationException("le compteur est montré à combo nul");
+            if (!compteur.RangeeVisible) throw new InvalidOperationException("la rangée fixe du combo ne se voit pas à combo nul");
+            if (compteur.TexteFixe.text != "Combo 0") throw new InvalidOperationException("la rangée fixe ne dit pas « Combo 0 » : « " + compteur.TexteFixe.text + " »");
+            if (compteur.MarquesAllumees != 0) throw new InvalidOperationException("des marques sont allumées à combo nul : " + compteur.MarquesAllumees);
+            string seuilAttendu = CompteurDuCombo.PhraseDuSeuil(compteur.combo.reglages, 0);
+            if (compteur.Seuil.text != seuilAttendu) throw new InvalidOperationException("la rangée ne dit pas « " + seuilAttendu + " » : « " + compteur.Seuil.text + " »");
 
             // La salle attend : aucun ennemi dans l'arène, son cercle de départ se voit, et le héros a toute sa vie.
             if (salle.Etat != EtatDeLaSalle.Attente) throw new InvalidOperationException("la salle n'attend pas au départ : " + salle.Etat);
@@ -155,6 +165,10 @@ namespace Larsen.Captures
             if (combo.Valeur != GESTES) throw new InvalidOperationException("le combo vaut " + combo.Valeur + " au lieu de " + GESTES + " : l'érosion a retiré des points");
             if (!compteur.Visible || compteur.Texte != GESTES.ToString()) throw new InvalidOperationException("le compteur ne dit pas " + GESTES + " : « " + compteur.Texte + " »");
             if (!compteur.MotVisible || compteur.Mot.text != "combo") throw new InvalidOperationException("le mot « combo » ne se montre pas avec le nombre");
+            if (!compteur.RangeeVisible || compteur.TexteFixe.text != "Combo " + GESTES)
+                throw new InvalidOperationException("la rangée fixe ne dit pas « Combo " + GESTES + " » : « " + compteur.TexteFixe.text + " »");
+            if (compteur.MarquesAllumees == 0 || compteur.MarquesAllumees != combo.TempsAvantLErosion)
+                throw new InvalidOperationException("la rangée allume " + compteur.MarquesAllumees + " marque(s) au lieu des " + combo.TempsAvantLErosion + " temps avant l'érosion");
 
             // Le combat a l'écran : le panneau des commandes s'est caché, le cercle aussi, et aucune vague n'est entrée.
             if (panneau.Visible) throw new InvalidOperationException("le panneau des commandes reste sur le combat");
@@ -171,6 +185,64 @@ namespace Larsen.Captures
             var bandeau = Retrouver<BandeauDeLArene>();
             bandeau.Actualiser();
             if (bandeau.Phrase != BandeauDeLArene.PHRASE_DU_DEPART) throw new InvalidOperationException("la salle lancée, le bandeau dit : « " + bandeau.Phrase + " »");
+        }
+
+        [ScenarioDeCapture("legendes", "salle-en-combat")]
+        static IEnumerator SalleEnCombat(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            var salle = Retrouver<ControleDeLaSalle>();
+            var horloge = Retrouver<HorlogeDuMorceau>();
+            var panneau = Retrouver<PanneauDesCommandes>();
+            if (panneau.salle != salle) throw new InvalidOperationException("le panneau des commandes ne suit pas la salle de la scène");
+
+            // L'ennemi et la zone posés par le scénario d'avant ne sont pas la salle : ils sont rangés, la photo montre le
+            // combat de la salle et rien d'autre.
+            ScenarioEnnemi.MettreLEnnemiDeCote();
+            Time.timeScale = 0f;
+
+            // La salle est déjà lancée par le scénario d'avant. Si elle attend encore, le héros entre dans son cercle sur une
+            // horloge audio figée, et elle s'ouvre : ses vagues n'entrent qu'à leur temps, que la photo n'atteint pas.
+            if (salle.Etat == EtatDeLaSalle.Attente)
+            {
+                var source = new SourceAudioFigee { TempsDsp = 1 };
+                horloge.UtiliserLesPreferences(new PreferencesDuTemps(horloge.reglages, null));
+                if (!horloge.Demarrer(source)) throw new InvalidOperationException("le morceau ne part pas");
+                horloge.Taire();
+                var placeDuCercle = salle.depart.position;
+                salle.depart.position = new Vector3(controle.transform.position.x, placeDuCercle.y, controle.transform.position.z);
+                source.TempsDsp = horloge.Depart + (TEMPS_DU_DEBUT - 1.5) * (60.0 / horloge.reglages.tempo);
+                yield return null;
+                salle.depart.position = placeDuCercle;
+            }
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            panneau.Actualiser();
+
+            var manque = new List<string>();
+            if (!salle.EnCombat) manque.Add("la salle n'est pas en combat : " + salle.Etat);
+            if (panneau.Visible) manque.Add("le panneau entier reste sur le combat");
+            if (!panneau.RappelVisible) manque.Add("le rappel de la pause ne se voit pas");
+            if (panneau.Rappel == null || !panneau.Rappel.text.StartsWith(PanneauDesCommandes.RAPPEL, StringComparison.Ordinal))
+                manque.Add("le rappel ne commence pas par « " + PanneauDesCommandes.RAPPEL + " » : « " + (panneau.Rappel != null ? panneau.Rappel.text : "") + " »");
+            if (manque.Count > 0) throw new InvalidOperationException("la salle en combat ne montre pas son rappel :\n" + string.Join("\n", manque));
+
+            // Le héros, ses pieds et sa tête sont dans la photo, et le rappel, au coin bas gauche, y tient sans les couvrir.
+            var corps = controle.Corps;
+            var pivot = controle.transform.position;
+            var pieds = pivot + Vector3.up * (corps.center.y - corps.height / 2);
+            var tete = pivot + Vector3.up * (corps.center.y + corps.height / 2);
+            var photo = new Rect(0, 0, Capture.LARGEUR, Capture.HAUTEUR);
+            foreach (var (nom, point) in new[] { ("pivot", pivot), ("pieds", pieds), ("tête", tete) })
+            {
+                var vu = Ecran(camera, point);
+                if (!photo.Contains(vu)) throw new InvalidOperationException("le héros (" + nom + ") sort de la photo : " + vu);
+            }
+            var rect = panneau.RectangleDuRappelALEcran;
+            if (rect.width <= 0 || rect.xMin < 0 || rect.yMin < 0 || rect.xMax > Capture.LARGEUR || rect.yMax > Capture.HAUTEUR)
+                throw new InvalidOperationException("le rappel " + rect + " ne tient pas dans la photo de " + Capture.LARGEUR + " × " + Capture.HAUTEUR);
+            var fautes = PanneauDesCommandes.Fautes(rect, Ecran(camera, pivot), new[] { Ecran(camera, pieds), Ecran(camera, tete) });
+            if (fautes.Count > 0) throw new InvalidOperationException("le rappel couvre le héros :\n" + string.Join("\n", fautes));
         }
 
         // Le panneau est fabriqué, a une ligne pour chaque action (les légendes, relues des liaisons du héros) et un texte
