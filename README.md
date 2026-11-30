@@ -8,9 +8,9 @@ qui s'emballe. Le jeu vise une démo Steam, sur PC et Steam Deck, en solo.
 
 | pour savoir | lire |
 |---|---|
+| où en est le jeu (fonctionnalités, avance sur la feuille de route, choix du CTO) | [SUIVI.md](SUIVI.md) et le suivi quotidien sur GitHub |
 | ce que le jeu doit devenir, ce qui est décidé et ce qui ne l'est pas | [docs/VISION.md](docs/VISION.md) |
 | où on va, dans quel ordre, et ce qui reste à mettre en place | [CAP.md](CAP.md) |
-| où on en est aujourd'hui | l'issue épinglée de l'étape en cours |
 | ce que le jeu fait, règle par règle | [docs/REGLES.md](docs/REGLES.md) |
 | les règles du dépôt, en une page | [AGENTS.md](AGENTS.md) |
 | l'étape, les rôles, le chemin d'un lot | [docs/WORKFLOW.md](docs/WORKFLOW.md) |
@@ -39,6 +39,7 @@ Le dépôt reprend la chaîne d'agents de Forge, copiée et adaptée.
 | `pc/` | les lanceurs Windows de la chaîne |
 | `coeur/` | les règles du jeu en C# sans Unity : l'horloge du morceau ; ses tests et la console du relevé |
 | `unity/` | le projet Unity : le jeu, ses tests EditMode, la capture et le build |
+| `SUIVI.md` · `docs/suivi/` | le suivi d'avancement fonctionnel dans le temps et les choix du CTO (sans jargon technique) |
 | `CAP.md` · `AGENTS.md` · `CLAUDE.md` · `atelier.toml` | le cap, les règles, le branchement de la chaîne |
 
 Le dossier des outils en Python (`outils/`) n'existe pas encore : son lot le

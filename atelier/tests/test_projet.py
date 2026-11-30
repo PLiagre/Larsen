@@ -59,7 +59,8 @@ def test_le_vrai_fichier_donne_son_modele_a_chacun_des_six_roles(vrai):
 
 
 def test_le_vrai_fichier_interdit_a_un_lot_les_regles_et_la_chaine(vrai):
-    for chemin in ("CLAUDE.md", "AGENTS.md", "CAP.md", "atelier.toml", "atelier/pilote.py",
+    for chemin in ("CLAUDE.md", "AGENTS.md", "CAP.md", "SUIVI.md", "docs/suivi/roadmap.json",
+                   "atelier.toml", "atelier/pilote.py",
                    "atelier/tests/test_projet.py", ".github/workflows/tests.yml"):
         assert vrai.interdit(chemin), chemin
     for chemin in ("coeur/Horloge.cs", "unity/Assets/Larsen/Heros.cs", "outils/decoupe.py", "docs/VISION.md", "docs/REGLES.md"):

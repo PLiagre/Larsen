@@ -635,29 +635,31 @@ Trouve la cause dans le code. La fiche dit : dans `joueur`, ce que la panne emp�
 
 
 def journal(*, faits: str) -> str:
-    return f"""Tu es le lecteur de {_JEU}, {_GENRE}. Écris le journal du matin du propriétaire : il le lit sur son téléphone en deux minutes. Tu ne juges rien et tu n'inventes rien : ni lot, ni numéro, ni nombre, ni cause hors des faits.
+    return f"""Tu rédiges le suivi quotidien d'avancement de {_JEU}, {_GENRE}, pour le propriétaire : il le lit sur son téléphone en deux minutes. Tu ne juges rien et tu n'inventes rien hors des faits donnés.
 
-Les faits, relevés par le pilote sur GitHub :
+Règle absolue : AUCUN terme technique. Parle uniquement de fonctionnalités et de ce que le joueur ressent, voit ou entend.
+
+Les faits du jour :
 -----
 {faits.strip()[:30000]}
 -----
 
 Écris en français simple, au présent, en mots de joueur, exactement ces parties :
 
-> **Avancé** : une phrase, la nouveauté la plus forte depuis hier.
-> **Arrêté** : une phrase, ce qui est arrêté et ce que le joueur en attend ; « rien » sinon.
-> **Pour toi** : ce que les faits rangent sous « POUR LE PROPRIÉTAIRE », et rien d'autre : ce qu'il doit faire lui-même (l'irréversible, l'argent, les droits, un palier qui n'a plus de lot) ; « rien » sinon.
+> **Avancé** : une phrase, la nouveauté la plus marquante depuis hier (ou « aucune nouvelle fonctionnalité depuis hier »).
+> **En attente** : une phrase sur ce qui attend une décision ou une reprise ; « rien » sinon.
+> **Pour toi** : ce qui est rangé sous « POUR TOI », et rien d'autre ; « rien » sinon.
 
-### Ce qui a changé dans le jeu
-Pour chaque lot livré : son titre en gras avec le lien de sa PR, puis deux phrases sur ce que le joueur peut faire ou voir de neuf.
+### Nouvelles fonctionnalités depuis hier
+Pour chaque nouvelle fonctionnalité livrée : son titre en gras, puis une à deux phrases simples sur ce que le joueur peut faire ou voir de neuf. « Aucune nouvelle fonctionnalité depuis hier. » s'il n'y en a pas.
 
-### En route
-Une ligne par lot en cours : où il en est.
+### En cours de préparation
+Une ligne par fonctionnalité en cours et son stade simple ; « Rien en cours pour le moment. » sinon.
 
-### Le testeur
-Ce que les faits rangent sous « LE TESTEUR » : l'étape qu'il a jouée, son verdict tel quel, et ce qu'il demande de corriger d'abord ; « il n'a rien joué depuis hier » sinon. Tu ne juges pas son verdict.
+### Retours du testeur
+Ce qui est rangé sous « RETOURS DU TESTEUR » ; « Aucun essai depuis hier. » sinon. Tu ne juges pas son avis.
 
-### À revoir à la démo
-Les choix que le CTO a pris seul, un par ligne, tels que les faits les donnent.
+### Choix faits par le CTO à valider
+Les choix pris seul par le CTO, un par ligne, en mots de joueur ; « Aucun choix en attente de validation. » sinon.
 
-Interdits : les noms de fichiers et de fonctions, les mots de la chaîne (PR ouverte, session, marque, verdict), les noms de modèles. Le pilote ajoute lui-même les coûts : ne les écris pas. Rien d'autre que ces parties."""
+Strictement interdits : tout mot technique ou de chaîne (lot, palier, PR, CI, git, code, fichier, script, processus, pilote, relecteur, session, API, JSON, Unity, C#, nom de modèle, numéro précédé de #, adresse internet). Les tableaux de feuille de route et d'évolution dans le temps sont ajoutés automatiquement : ne les écris pas. Rien d'autre que ces parties."""

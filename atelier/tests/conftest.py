@@ -165,11 +165,11 @@ class FauxGitHub(GitHub):
 
     # PR
     def ajouter_pr(self, numero, branche, *, sha="a" * 40, brouillon=False, ci="vert", commentaires=(),
-                   etat="OPEN", mergeable="MERGEABLE"):
+                   etat="OPEN", mergeable="MERGEABLE", corps=""):
         self.prs_[numero] = {"number": numero, "headRefName": branche, "headRefOid": sha, "isDraft": brouillon,
                              "state": etat, "mergeable": mergeable, "statusCheckRollup": [],
                              "comments": [{"body": c, "createdAt": MAINTENANT.isoformat()} for c in commentaires],
-                             "url": f"https://x/pull/{numero}", "title": branche, "body": "",
+                             "url": f"https://x/pull/{numero}", "title": branche, "body": corps,
                              "autoMergeRequest": None, "mergedAt": None}
         self.ci(numero, ci)
         return self.prs_[numero]

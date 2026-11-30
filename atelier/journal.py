@@ -1,18 +1,20 @@
-"""Le journal du matin, et ce que la chaîne coûte.
+"""Le suivi quotidien du matin, et ce que la chaîne coûte.
 
-Les faits se relèvent en Python, sur GitHub : ce que chaque lot livré donne
-au joueur (sa fiche), où en est chaque lot en cours, ce qui est arrêté et
-pourquoi, ce que le CTO a décidé seul (« à revoir à la démo »), ce que le
-testeur a trouvé en jouant le build figé d'une étape, ce que le propriétaire
-doit faire lui-même, et ce que les appels ont coûté. Le lecteur
-en fait un récit court, en mots de joueur ; il ne juge rien. S'il se tait ou
-sort du gabarit, le pilote écrit le journal seul, à partir des mêmes faits :
-un journal ne se tait jamais.
+Chaque matin, les faits se relèvent en Python depuis la feuille de route
+(`docs/suivi/roadmap.json`) et GitHub : nouvelles fonctionnalités jouables
+depuis hier (chaîne et ajouts directs), fonctionnalités en préparation,
+blocages éventuels, retours du testeur, tous les choix faits par le CTO à
+valider, et avancement de la feuille de route dans le temps.
 
-Le coût se relève dans les marques des commentaires, sur GitHub : chaque
-appel d'agent y laisse sa mesure, sur le VPS comme sur le PC, coupé ou non.
+Le texte visible du récapitulatif ne contient aucun terme technique : uniquement
+des fonctionnalités et l'avancement du jeu. Si le lecteur se tait, sort du
+gabarit ou laisse passer du jargon technique, la rédaction de secours prend le
+relais à partir des mêmes faits : le suivi quotidien ne se tait jamais.
 
-Chaque journal est sa propre issue, épinglée ; celle de la veille se ferme.
+Chaque suivi quotidien est sa propre issue, épinglée ; celle de la veille se
+ferme, et l'issue permanente « Suivi de la feuille de route » est mise à jour
+sur place. Les coûts restent relevés séparément (`atelier couts`) dans les
+marques invisibles des commentaires.
 """
 
 from __future__ import annotations
@@ -23,14 +25,20 @@ from pathlib import Path
 import re
 
 from . import agents as agents_mod
-from . import consignes, lots
-from .github import VARIABLE_PC, GitHub
+from . import consignes, lots, suivi
+from .github import GitHub
 from .lots import Lot
 from .projet import CTO, LECTEUR, ROLES, TESTEUR, Projet
 
 ETIQUETTE_JOURNAL = "journal"
-_ENTETES = ("> **Avancé** :", "> **Arrêté** :", "> **Pour toi** :", "### Ce qui a changé dans le jeu")
+_ENTETES = (
+    "> **Avancé** :",
+    "> **En attente** :",
+    "> **Pour toi** :",
+    "### Nouvelles fonctionnalités depuis hier",
+)
 _SECTION = re.compile(r"^##+ (.+?)\n(.*?)(?=^##+ |\Z)", re.S | re.M)
+_PREFIXE_PALIER = re.compile(r"^Palier\s+\d+\s*[—:\-–]\s*", re.I)
 
 
 def _date(texte: str | None) -> datetime | None:
@@ -38,6 +46,10 @@ def _date(texte: str | None) -> datetime | None:
         return datetime.fromisoformat((texte or "").replace("Z", "+00:00"))
     except ValueError:
         return None
+
+
+def _nom_etape_joueur(titre: str) -> str:
+    return suivi.nettoyer_texte_joueur(_PREFIXE_PALIER.sub("", (titre or "").strip())) or "cette étape"
 
 
 def section(corps: str, titre: str) -> str:
@@ -116,7 +128,7 @@ def mesures_des_lots(gh: GitHub, projet: Projet, numeros: list[int]) -> list[Mes
 def issues_hors_lot(gh: GitHub) -> dict[int, str]:
     """Les issues où la chaîne laisse un coût sans que ce soit un lot :
     celle du palier en cours (les propositions et la note de démo du CTO, les
-    passages du testeur), et les journaux du matin parus depuis qu'elle est
+    passages du testeur), et les suivis quotidiens parus depuis qu'elle est
     ouverte (le lecteur)."""
     ouvertes = gh.issues("open")
     du_palier = [i for i in ouvertes if lots.ETIQUETTE_PALIER in {e["name"] for e in i.get("labels") or []}]
@@ -178,7 +190,7 @@ def table_des_couts(mesures: list[Mesure], titres: dict[int, str] | None = None)
 # ------------------------------------------------------------------ faits
 @dataclass
 class Releve:
-    """Les faits du matin, et ce que le pilote en garde pour écrire seul."""
+    """Les faits fonctionnels du matin, et les vues calculées sur la feuille de route."""
 
     texte: str = ""
     livres: list[dict] = field(default_factory=list)
@@ -188,6 +200,10 @@ class Releve:
     testeur: list[str] = field(default_factory=list)
     pour_toi: list[str] = field(default_factory=list)
     couts: str = ""
+    roadmap_tableau: str = ""
+    historique_tableau: str = ""
+    tableau_de_bord: str = ""
+    instantane: dict | None = None
 
 
 def a_revoir_samedi(numero: int, titre: str, commentaires: list[dict]) -> list[str]:
@@ -220,11 +236,8 @@ _VERDICTS = {"TENUE": "promesse tenue", "TENUE_AVEC_PEINE": "tenue avec peine", 
 
 
 def du_testeur(gh: GitHub, depuis: datetime) -> tuple[list[str], list[str]]:
-    """Ce que le testeur a fait du build figé d'une étape : sur l'issue de
-    l'étape en cours, où il en est ; sur celle d'une étape fermée depuis
-    `depuis`, le verdict qui l'a fermée. Rend les faits, et ce qui revient au
-    propriétaire : son écran, que le testeur attend, ou une correction que la
-    chaîne n'ouvre plus seule."""
+    """Ce que le testeur a constaté en essayant une étape, en mots de joueur
+    sans aucun terme technique."""
     faits, pour_toi = [], []
     etapes = [(i, etat == "open") for etat in ("open", "closed") for i in gh.issues(etat)
               if lots.ETIQUETTE_PALIER in {e["name"] for e in i.get("labels") or []}]
@@ -235,31 +248,29 @@ def du_testeur(gh: GitHub, depuis: datetime) -> tuple[list[str], list[str]]:
         siennes = [m for m in lots.marques(commentaires) if m.get("role") == TESTEUR]
         if not siennes:
             continue
-        nom = issue["title"]
+        nom = _nom_etape_joueur(issue["title"])
         verdicts = [m for m in siennes if m.get("verdict") in _VERDICTS]
         if verdicts:
-            d_abord = " ; ".join(str(x).strip().rstrip(".") for x in verdicts[-1].get("a_corriger") or [])
-            faits.append(f"il a joué « {nom} » (#{issue['number']}) : {_VERDICTS[verdicts[-1]['verdict']]}"
-                         + (f". À corriger d'abord : {d_abord}" if d_abord else ""))
+            d_abord = " ; ".join(suivi.nettoyer_texte_joueur(str(x)).rstrip(".")
+                                 for x in verdicts[-1].get("a_corriger") or [] if str(x).strip())
+            faits.append(f"Il a essayé « {nom} » : {_VERDICTS[verdicts[-1]['verdict']]}"
+                         + (f". À corriger en priorité : {d_abord}" if d_abord else ""))
             if ouverte and any(m.get("etat") == "appel" for m in lots.marques(commentaires)):
-                pour_toi.append(f"le testeur a jugé « {nom} » non tenue une fois de plus : la correction proposée sur "
-                                f"son issue (#{issue['number']}) attend ton « oui »")
+                pour_toi.append(f"Le testeur a jugé « {nom} » non tenue une fois de plus : "
+                                "les corrections proposées attendent ton accord")
         elif ouverte and siennes[-1].get("etat") == lots.ATTENTE:
-            raison = (siennes[-1].get("raison") or "").strip()
-            faits.append(f"il attend pour jouer « {nom} » (#{issue['number']})" + (f" : {raison}" if raison else ""))
-            pour_toi.append(f"le testeur attend l'écran du PC pour jouer « {nom} » : il part après dix minutes sans "
-                            "clavier ni souris, session ouverte")
+            raison = suivi.nettoyer_texte_joueur(str(siennes[-1].get("raison") or ""))
+            faits.append(f"Il attend pour essayer « {nom} »" + (f" : {raison}" if raison else ""))
+            pour_toi.append(f"Le testeur attend que ton écran soit libre pour essayer « {nom} » "
+                            "(il se lance après dix minutes sans clavier ni souris)")
         elif ouverte:
-            faits.append(f"il joue « {nom} » (#{issue['number']}), ou attend que le PC le prenne")
+            faits.append(f"Il est en train d'essayer « {nom} »")
     return faits, pour_toi
 
 
 def palier_vide(palier, ouverts: list[Lot], fermees: list[dict], ouvre: bool = False) -> str:
-    """Ce que le journal dit au propriétaire quand le palier en cours a eu
-    des lots et n'en a plus aucun d'ouvert : l'étape attend qu'il la joue,
-    et la chaîne tourne à vide jusqu'à ce qu'il réponde ; ou, si le verdict
-    du testeur ouvre la suite (`ouvre`), il peut la jouer et dire non. Vide
-    tant qu'un lot du palier est ouvert, ou qu'il n'en a jamais eu."""
+    """Ce que le suivi dit au propriétaire quand l'étape en cours n'a plus
+    aucune fonctionnalité ouverte et attend son essai manette en main."""
     if palier is None or any(l.palier == palier.numero for l in ouverts):
         return ""
     siens = [i for i in fermees if Lot.de(i).est_un_lot and Lot.de(i).palier == palier.numero]
@@ -267,13 +278,12 @@ def palier_vide(palier, ouverts: list[Lot], fermees: list[dict], ouvre: bool = F
         return ""
     dernier = max((d for d in (_date(i.get("closedAt")) for i in siens) if d is not None), default=None)
     depuis = f" depuis le {dernier:%d/%m}" if dernier else ""
+    nom = _nom_etape_joueur(palier.titre)
     if ouvre:
-        return (f"le palier « {palier.titre} » n'a plus aucun lot ouvert{depuis} : son build est figé, le testeur le "
-                "joue, et la suite s'ouvre sur son verdict, sans t'attendre. Joue-le quand tu veux : ce que tu écris "
-                "sur son issue passe devant")
-    return (f"le palier « {palier.titre} » n'a plus aucun lot ouvert{depuis} : la chaîne n'a plus rien à faire. "
-            "Son build figé et sa note de démo arrivent sur son issue : joue-le, puis réponds « oui » à l'étape "
-            "suivante que le CTO y propose, ou écris ce qu'il faut changer")
+        return (f"L'étape « {nom} » est prête à être jouée{depuis} : le testeur l'essaie et la suite peut démarrer "
+                "d'après son retour. Joue-la quand tu veux : ton avis passe toujours devant")
+    return (f"L'étape « {nom} » est prête à être jouée{depuis} : essaie-la manette en main, puis donne ton accord "
+            "pour lancer la suite ou indique ce que tu veux ajuster")
 
 
 def fusionnees_depuis(gh: GitHub, depuis: datetime) -> list[dict]:
@@ -284,33 +294,38 @@ def fusionnees_depuis(gh: GitHub, depuis: datetime) -> list[dict]:
 
 
 def releve(gh: GitHub, projet: Projet, maintenant: datetime, *, heures: int = 24) -> Releve:
-    """Ce qui s'est passé depuis `heures` heures, relevé sur GitHub."""
+    """Ce qui a avancé depuis `heures` heures, formulé uniquement en
+    fonctionnalités de jeu, avec le suivi de la feuille de route dans le temps."""
     from .github import etat_des_controles
     r = Releve()
     depuis = maintenant - timedelta(hours=heures)
-    ouvertes = [Lot.de(i) for i in gh.issues("open")]
+    brut_ouvertes = gh.issues("open")
+    brut_fermees = gh.issues("closed")
+    ouvertes = [Lot.de(i) for i in brut_ouvertes]
     des_lots = [l for l in ouvertes if l.est_un_lot]
     palier = lots.palier_courant(lots.paliers(gh.jalons()))
-    lignes = [f"LE PALIER EN COURS : {palier.titre if palier else '(aucun)'}", ""]
-    livrees = [p for p in fusionnees_depuis(gh, depuis)
-               if (p.get("headRefName") or "").startswith(projet.prefixe_branche)]
-    lignes.append(f"LOTS LIVRÉS DEPUIS {depuis:%Y-%m-%d %H:%M} UTC ({len(livrees)}) :")
-    comptes: list[int] = []
-    titres: dict[int, str] = {}
-    for p in livrees:
-        numero = int(p["headRefName"][len(projet.prefixe_branche):].split("-", 1)[0])
-        issue = gh.issue(numero)
-        lot = Lot.de(issue)
-        comptes.append(numero)
-        titres[numero] = lot.titre
-        r.livres.append({"numero": numero, "titre": lot.titre, "url": p.get("url", ""),
-                         "joueur": section(lot.corps, "Ce que je joue de plus"),
-                         "samedi": section(lot.corps, "Ce que je vois à la démo")})
-        lignes += [f"- #{numero} « {lot.titre} » — {p.get('url', '')} (piste : {lot.piste(projet.pistes) or '—'})",
-                   f"  Ce que je joue de plus : {r.livres[-1]['joueur'] or '(non dit)'}",
-                   f"  Ce que je vois à la démo : {r.livres[-1]['samedi'] or '(non dit)'}"]
-        r.a_revoir += a_revoir_samedi(numero, lot.titre, issue.get("comments") or [])
-    lignes += ["", "LOTS EN COURS :"]
+    etape_nom = _nom_etape_joueur(palier.titre) if palier else "en cours de définition"
+
+    prs_recentes = fusionnees_depuis(gh, depuis)
+    livraisons, comptes, titres = suivi.livraisons_recentes(gh, projet, depuis, prs_recentes)
+
+    lignes = [f"ÉTAPE ACTIVE : {etape_nom}", ""]
+    lignes.append(f"NOUVELLES FONCTIONNALITÉS DEPUIS HIER ({len(livraisons)}) :")
+    for liv in livraisons:
+        r.livres.append({
+            "titre": liv["titre"],
+            "joueur": liv["joueur"],
+            "demo": liv["demo"],
+        })
+        lignes += [
+            f"- {liv['titre']}",
+            f"  Ce que le joueur peut faire de plus : {liv['joueur'] or '(non précisé)'}",
+            f"  Ce qu'on voit en jeu : {liv['demo'] or '(non précisé)'}",
+        ]
+    if not livraisons:
+        lignes.append("- (aucune nouvelle fonctionnalité depuis hier)")
+
+    lignes += ["", "FONCTIONNALITÉS EN COURS DE PRÉPARATION :"]
     for lot in des_lots:
         if lot.etat != "en-cours":
             continue
@@ -318,11 +333,12 @@ def releve(gh: GitHub, projet: Projet, maintenant: datetime, *, heures: int = 24
         titres[lot.numero] = lot.titre
         resume = gh.pr_de_branche(lot.branche(projet.prefixe_branche))
         pr = gh.pr(resume["number"]) if resume else None
-        etat = ou_en_est(lots.marques(pr.get("comments") or []), etat_des_controles(pr)[0]) if pr else "son plan s'écrit"
-        r.en_cours.append(f"#{lot.numero} « {lot.titre} » ({lot.piste(projet.pistes) or '—'}) : {etat}")
-        r.a_revoir += a_revoir_samedi(lot.numero, lot.titre, gh.issue(lot.numero).get("comments") or [])
-    lignes += [f"- {l}" for l in r.en_cours] or ["- (aucun)"]
-    lignes += ["", "LOTS ARRÊTÉS :"]
+        etat = (suivi.statut_en_cours_joueur(lots.marques(pr.get("comments") or []), etat_des_controles(pr)[0])
+                if pr else "en préparation")
+        r.en_cours.append(f"{suivi.nettoyer_titre_livraison(lot.titre)} : {etat}")
+    lignes += [f"- {l}" for l in r.en_cours] or ["- (aucune)"]
+
+    lignes += ["", "FONCTIONNALITÉS EN ATTENTE :"]
     for lot in des_lots:
         if lot.etat != "bloque":
             continue
@@ -330,29 +346,74 @@ def releve(gh: GitHub, projet: Projet, maintenant: datetime, *, heures: int = 24
         titres[lot.numero] = lot.titre
         commentaires = gh.issue(lot.numero).get("comments") or []
         trouve = lots.dernier_blocage(commentaires)
-        raison = (trouve[1].get("raison") if trouve else "") or "sans raison écrite"
+        raison = suivi.nettoyer_texte_joueur((trouve[1].get("raison") if trouve else "") or "en attente de décision")
         decisions = [m for m in lots.marques(commentaires) if m.get("role") == CTO and m.get("etat") == lots.DECISION]
-        suite = {"reporter": "reporté à la démo par le CTO", "proprietaire": "il attend le propriétaire"}.get(
+        suite = {"reporter": "reporté à la prochaine démo par le CTO",
+                 "proprietaire": "attend ta décision"}.get(
             decisions[-1].get("decision") if decisions else "",
-            "reporté à la démo : le CTO n'a pas pu décider" if lots.attend_la_demo(commentaires)
-            else "le CTO le regarde")
-        r.arretes.append(f"#{lot.numero} « {lot.titre} » : {raison} — {suite}")
+            "reporté à la prochaine démo : le CTO n'a pas pu décider" if lots.attend_la_demo(commentaires)
+            else "examiné par le CTO")
+        titre_propre = suivi.nettoyer_titre_livraison(lot.titre)
+        r.arretes.append(f"{titre_propre} : {raison} ({suite})")
         if decisions and decisions[-1].get("decision") == "proprietaire":
-            r.pour_toi.append(f"#{lot.numero} « {lot.titre} » : le CTO te laisse la décision "
-                              f"({decisions[-1].get('pourquoi') or raison})")
-        r.a_revoir += a_revoir_samedi(lot.numero, lot.titre, commentaires)
-    lignes += [f"- {l}" for l in r.arretes] or ["- (aucun)"]
-    vide = palier_vide(palier, des_lots, gh.issues("closed"), projet.testeur_ouvre)
+            pourquoi = suivi.nettoyer_texte_joueur(str(decisions[-1].get("pourquoi") or raison))
+            r.pour_toi.append(f"{titre_propre} : le CTO te laisse décider ({pourquoi})")
+    lignes += [f"- {l}" for l in r.arretes] or ["- (aucune)"]
+
+    vide = palier_vide(palier, des_lots, brut_fermees, projet.testeur_ouvre)
     if vide:
         r.pour_toi.append(vide)
     r.testeur, du_proprietaire = du_testeur(gh, depuis)
     r.pour_toi += du_proprietaire
     if not gh.pc_actif():
-        r.pour_toi.append(f"le PC est en pause ({VARIABLE_PC} = non) : les lots de la ville et de l'interface attendent")
-    lignes += ["", "LE TESTEUR (il joue le build figé d'une étape par l'écran seul, avant le propriétaire) :"]
-    lignes += [f"- {l}" for l in r.testeur] or ["- (il n'a rien joué depuis hier)"]
-    lignes += ["", "À REVOIR À LA DÉMO (les choix que le CTO a pris seul) :"] + ([f"- {l}" for l in r.a_revoir] or ["- (rien)"])
-    lignes += ["", "POUR LE PROPRIÉTAIRE :"] + ([f"- {l}" for l in r.pour_toi] or ["- (rien)"])
+        r.pour_toi.append("L'ordinateur dédié au jeu est en pause : les nouveautés visuelles et de combat attendent sa reprise")
+
+    # Tous les choix faits par le CTO : feuille de route + nouveaux choix sur GitHub.
+    roadmap = suivi.charger_du_projet(projet.racine)
+    choix_gh = suivi.choix_cto_depuis_github(gh, brut_ouvertes, brut_fermees,
+                                             depuis=roadmap.choix_cto_depuis if roadmap else None)
+    tous_choix = suivi.fusionner_choix_cto(roadmap.choix_cto if roadmap else (), choix_gh)
+    r.a_revoir = [
+        f"{c.theme} — {c.decision}"
+        for c in tous_choix
+        if c.statut in ("a_valider", "reporte")
+    ]
+
+    lignes += ["", "RETOURS DU TESTEUR :"]
+    lignes += [f"- {l}" for l in r.testeur] or ["- (aucun essai depuis hier)"]
+    lignes += ["", "CHOIX FAITS PAR LE CTO À VALIDER :"]
+    lignes += [f"- {l}" for l in r.a_revoir] or ["- (aucun)"]
+    lignes += ["", "POUR TOI :"]
+    lignes += [f"- {l}" for l in r.pour_toi] or ["- (rien)"]
+
+    if roadmap is not None:
+        jour = maintenant.date()
+        avancement = suivi.calculer_avancement(roadmap, jour)
+        if r.livres:
+            titres_liv = " ; ".join(l["titre"] for l in r.livres[:3])
+            suite_liv = f" et {len(r.livres) - 3} autres" if len(r.livres) > 3 else ""
+            resume_jour = titres_liv + suite_liv
+        elif r.en_cours:
+            resume_jour = f"{len(r.en_cours)} fonctionnalité(s) en préparation"
+        else:
+            resume_jour = "En attente d'essai manette en main"
+        inst = suivi.instantane_du_jour(avancement, resume_jour)
+        r.instantane = suivi.marque_instantanee(inst)
+        hist_gh = suivi.historique_depuis_github(gh, ETIQUETTE_JOURNAL)
+        hist_complet = suivi.fusionner_historique(roadmap.historique, hist_gh, inst)
+        r.roadmap_tableau = suivi.rendre_tableau_roadmap(avancement)
+        r.historique_tableau = suivi.rendre_historique(hist_complet, roadmap.debut_projet, max_lignes=7)
+        r.tableau_de_bord = suivi.rendre_tableau_de_bord(
+            roadmap, jour,
+            choix_supplementaires=choix_gh,
+            historique_supplementaire=[*hist_gh, inst],
+            en_cours=r.en_cours,
+            pour_toi=r.pour_toi,
+        )
+        lignes += ["", "AVANCEMENT FEUILLE DE ROUTE :",
+                   f"- Jour {avancement.jour_projet} · {avancement.fonctionnalites_jouables}/{avancement.fonctionnalites_total} "
+                   f"fonctionnalités jouables ({avancement.pourcentage_jouable} %) · {avancement.statut_calendrier}"]
+
     hors_lot = issues_hors_lot(gh)
     mesures = [m for m in mesures_des_lots(gh, projet, sorted({*comptes, *hors_lot}))
                if m.quand is None or m.quand > depuis]
@@ -363,30 +424,33 @@ def releve(gh: GitHub, projet: Projet, maintenant: datetime, *, heures: int = 24
 
 # ---------------------------------------------------------------- écrire
 def publier(gh: GitHub, titre: str, corps: str) -> int:
-    """Une issue par journal, épinglée ; celles d'avant se désépinglent et se
-    ferment : l'issue ouverte est toujours la dernière."""
+    """Une issue par suivi quotidien, épinglée ; celles d'avant se désépinglent
+    et se ferment : l'issue ouverte est toujours celle du jour."""
     anciennes = [i["number"] for i in gh.issues("open")
                  if ETIQUETTE_JOURNAL in {e["name"] for e in i.get("labels") or []}]
     numero = gh.creer_issue(titre, corps, [ETIQUETTE_JOURNAL])
     for n in anciennes:
         try:
             gh.desepingler(n)
-        except Exception:  # noqa: BLE001 — une issue jamais épinglée ne retient pas le journal
+        except Exception:  # noqa: BLE001 — une issue jamais épinglée ne retient pas le suivi
             pass
-        gh.fermer_issue(n, f"Le suivant : #{numero}.")
+        gh.fermer_issue(n, f"Remplacé par {titre}.")
     try:
         gh.epingler(numero)
-    except Exception:  # noqa: BLE001 — trois issues déjà épinglées ne retiennent pas le journal
+    except Exception:  # noqa: BLE001 — trois issues déjà épinglées ne retiennent pas le suivi
         pass
     return numero
 
 
 def infidele(texte: str, faits_du_matin: str) -> str | None:
-    """Pourquoi le texte du lecteur est écarté : il sort du gabarit, ou cite
-    un numéro que les faits ne donnent pas. None s'il est fidèle."""
+    """Pourquoi le texte du lecteur est écarté : il sort du gabarit, laisse
+    passer un terme technique, ou cite un numéro hors des faits. None s'il est fidèle."""
     manquantes = [e for e in _ENTETES if e not in texte]
     if manquantes:
         return f"il sort du gabarit ({', '.join(manquantes)} absent)"
+    jargon = suivi.jargon_detecte(texte)
+    if jargon:
+        return "il contient du jargon technique (" + ", ".join(jargon) + ")"
     inconnus = sorted({n for n in re.findall(r"#(\d+)", texte)} - set(re.findall(r"#(\d+)", faits_du_matin))
                       - set(re.findall(r"/pull/(\d+)", faits_du_matin)))
     if inconnus:
@@ -395,23 +459,43 @@ def infidele(texte: str, faits_du_matin: str) -> str | None:
 
 
 def redaction_du_pilote(r: Releve) -> str:
-    """Le journal, écrit sans agent, dans le même gabarit."""
-    avance = "; ".join(l["titre"] for l in r.livres[:3]) or "rien de livré depuis hier"
-    lignes = [f"> **Avancé** : {avance}.", f"> **Arrêté** : {'; '.join(r.arretes) or 'rien'}.",
-              f"> **Pour toi** : {'; '.join(r.pour_toi) or 'rien'}.", "", "### Ce qui a changé dans le jeu"]
+    """Le récapitulatif quotidien, rédigé directement à partir des faits,
+    uniquement en fonctionnalités et sans terme technique."""
+    avance = " ; ".join(l["titre"] for l in r.livres[:3]) or "aucune nouvelle fonctionnalité depuis hier"
+    lignes = [
+        f"> **Avancé** : {avance}.",
+        f"> **En attente** : {'; '.join(r.arretes) or 'rien'}.",
+        f"> **Pour toi** : {'; '.join(r.pour_toi) or 'rien'}.",
+        "",
+        "### Nouvelles fonctionnalités depuis hier",
+    ]
     for l in r.livres:
-        lignes += ["", f"**[{l['titre']}]({l['url']})**", l["joueur"] or "", l["samedi"] or ""]
+        detail = " ".join(x for x in (l.get("joueur"), l.get("demo")) if x).strip()
+        lignes += ["", f"**{l['titre']}**", detail] if detail else ["", f"**{l['titre']}**"]
     if not r.livres:
-        lignes.append("Aucun lot livré depuis hier.")
-    lignes += ["", "### En route"] + ([f"- {l}" for l in r.en_cours] or ["- rien"])
-    lignes += ["", "### Le testeur"] + ([f"- {l}" for l in r.testeur] or ["- il n'a rien joué depuis hier"])
-    lignes += ["", "### À revoir à la démo"] + ([f"- {l}" for l in r.a_revoir] or ["- rien"])
+        lignes.append("Aucune nouvelle fonctionnalité depuis hier.")
+    lignes += ["", "### En cours de préparation"] + ([f"- {l}" for l in r.en_cours] or ["- Rien en cours pour le moment."])
+    lignes += ["", "### Retours du testeur"] + ([f"- {l}" for l in r.testeur] or ["- Aucun essai depuis hier."])
+    lignes += ["", "### Choix faits par le CTO à valider"] + (
+        [f"- {l}" for l in r.a_revoir] or ["- Aucun choix en attente de validation."])
     return "\n".join(lignes)
+
+
+def _assembler_corps(redaction: str, r: Releve) -> str:
+    """Ajoute les blocs chiffrés et chronologiques de la feuille de route,
+    calculés de façon exacte sans passer par un modèle."""
+    morceaux = [redaction.strip()]
+    if r.roadmap_tableau:
+        morceaux += ["", "### Où en est la feuille de route", "", r.roadmap_tableau]
+    if r.historique_tableau:
+        morceaux += ["", "### Évolution dans le temps", "", r.historique_tableau]
+    return "\n".join(morceaux)
 
 
 def ecrire(gh: GitHub, projet: Projet, *, maintenant: datetime | None = None, publication: bool = True,
            executeur=agents_mod.executer, dossier: Path | None = None) -> str:
-    """Le journal du matin : les faits, le récit du lecteur (ou du pilote), les coûts."""
+    """Le suivi quotidien du matin : uniquement des fonctionnalités, l'avancement
+    de la feuille de route dans le temps et les choix du CTO à valider."""
     maintenant = maintenant or datetime.now(timezone.utc)
     r = releve(gh, projet, maintenant)
     appel = agents_mod.Appel(role=LECTEUR, lecture_seule=True, sans_outil=True, consigne=consignes.journal(faits=r.texte))
@@ -421,21 +505,21 @@ def ecrire(gh: GitHub, projet: Projet, *, maintenant: datetime | None = None, pu
         pourquoi = f"Le lecteur n'a pas répondu ({res.raison or f'code {res.code}'})"
     else:
         pourquoi = infidele(res.texte, r.texte)
-        pourquoi = pourquoi and f"Le texte du lecteur ({res.agent}) est écarté : {pourquoi}"
-    if pourquoi:
-        redaction, signature = redaction_du_pilote(r), f"{pourquoi}. Écrit par le pilote, à partir des faits."
-    else:
-        redaction, signature = res.texte.strip(), f"Écrit par {res.agent}."
-    mesure = (f" Ce journal a coûté {res.mesure['cout']:.2f} $ au prix de l'API."
-              if isinstance(res.mesure.get("cout"), (int, float)) else "")
-    corps = (f"{redaction}\n\n<details><summary>Ce que les appels ont coûté depuis hier</summary>\n\n{r.couts}\n\n"
-             f"</details>\n\n<sub>{signature}{mesure}</sub>")
+    redaction = redaction_du_pilote(r) if pourquoi else res.texte.strip()
+    corps = _assembler_corps(redaction, r)
+    champs_marque: dict = {"role": LECTEUR, "etat": "journal", "agent": str(projet.agent(LECTEUR))}
     if res.mesure:
-        # La mesure du lecteur vit dans le texte du journal : elle se relève comme les autres.
-        corps += "\n\n" + lots.marque(role=LECTEUR, etat="journal", agent=str(projet.agent(LECTEUR)),
-                                       mesure=res.mesure)
+        champs_marque["mesure"] = res.mesure
+    if r.instantane is not None:
+        champs_marque["suivi"] = r.instantane
+    if res.mesure or r.instantane is not None:
+        # La mesure et l'instantané du jour vivent dans la marque invisible :
+        # rien de technique n'apparaît au lecteur, et l'historique s'accumule seul.
+        corps += "\n\n" + lots.marque(**champs_marque)
     if publication:
-        publier(gh, f"Journal du {maintenant:%d/%m/%Y}", corps)
+        publier(gh, f"Suivi du {maintenant:%d/%m/%Y}", corps)
+        if r.tableau_de_bord:
+            suivi.publier_feuille_de_route(gh, r.tableau_de_bord)
     return corps
 
 
@@ -447,4 +531,3 @@ def couts_du_palier(gh: GitHub, projet: Projet) -> str:
     hors_lot = issues_hors_lot(gh)
     mesures = mesures_des_lots(gh, projet, sorted({*(l.numero for l in siens), *hors_lot}))
     return table_des_couts(mesures, {l.numero: l.titre for l in siens} | hors_lot)
-
