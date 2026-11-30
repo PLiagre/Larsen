@@ -21,6 +21,11 @@ namespace Larsen.Tests
     //   - Quitter, par matériel : rejoindre « Quitter le jeu », une première validation qui demande de valider encore
     //     sans quitter ; changer de ligne l'annule, reprendre aussi ; puis deux validations de suite quittent une fois et
     //     une seule.
+    //   - Le retard à la main, par matériel : rejoindre « Retard du son », lancer une mesure, puis chaque pression de
+    //     gauche ou de droite (Q et D, la croix, le stick, un clic sur ◄ ou ►, la molette) déplace le décalage d'un cran de
+    //     `pasDuDecalage` et l'enregistre ; la pression faite pendant la mesure l'abandonne et déplace quand même le
+    //     décalage. À la fin, le fichier relu porte le décalage de départ plus les crans attendus, et la tolérance de
+    //     départ.
     // La souris ne sait pas ouvrir la pause : elle s'ouvre par Échap, puis tout le reste se fait à la souris. Les lettres
     // du clavier se lisent à leur place (Z est la touche W du paquet). Tous les chiffres viennent des réglages livrés,
     // copiés et détruits après chaque cas ; le fichier de préférences vit dans un dossier temporaire neuf, supprimé aussi.
@@ -288,6 +293,116 @@ namespace Larsen.Tests
 
             Presser("bouton de droite", manette.buttonEast, () => !pause.Ouvert, "ne reprend pas");
             VerifierLaFin(2);
+        }
+
+        // Le décalage de départ, plus `crans` crans.
+        float DecalageAttendu(int crans) => temps.decalageDeDepart + crans * temps.pasDuDecalage;
+
+        bool RetardA(int crans) => Math.Abs(Preferences.DecalageMs - DecalageAttendu(crans)) < TOLERANCE_MS;
+
+        // Le retard a bougé de `crans` crans, sa ligne est toujours choisie et la tolérance n'a pas bougé.
+        bool RetardSurLaLigneA(int crans) => SurLaLigne(LigneDeLEcran.RetardDuSon) && RetardA(crans) && ToleranceA(0);
+
+        // Comme `RetardSurLaLigneA`, et la mesure en cours est abandonnée.
+        bool RetardAbandonneA(int crans) => RetardSurLaLigneA(crans) && !pause.CalibrageEnCours && pause.TapesFaites == 0;
+
+        // Le fichier enregistré porte, relu, le décalage de départ plus `crans` crans.
+        bool FichierDuRetardA(int crans) =>
+            File.Exists(chemin) && Math.Abs(PreferencesDuTemps.Lire(temps, chemin).DecalageMs - DecalageAttendu(crans)) < TOLERANCE_MS;
+
+        // Le départ du retard à la main : de la place pour deux crans de chaque côté, un cran réglé, le décalage au départ.
+        void VerifierLeDepartDuRetard()
+        {
+            Assert.That(temps.pasDuDecalage, Is.GreaterThan(0), "le pas du décalage n'est pas réglé : le test ne prouve rien");
+            // Le réglage à la main repart du cran le plus proche : un départ hors cran ne se compterait pas en crans entiers.
+            Assert.That(Mathf.Round(temps.decalageDeDepart / temps.pasDuDecalage) * temps.pasDuDecalage, Is.EqualTo(temps.decalageDeDepart).Within(TOLERANCE_MS),
+                "le décalage de départ n'est pas sur un cran");
+            Assert.That(DecalageAttendu(2), Is.LessThanOrEqualTo(temps.decalageMax), "le départ n'a pas de place pour deux crans vers le haut");
+            Assert.That(DecalageAttendu(-2), Is.GreaterThanOrEqualTo(-temps.decalageMax), "le départ n'a pas de place pour deux crans vers le bas");
+            Assert.That(RetardA(0), Is.True, "le décalage n'est pas celui de départ avant la première pression");
+        }
+
+        // La fin du retard à la main : pause fermée, entrées du héros rendues, fichier relu au décalage de départ plus
+        // `crans` crans et à la tolérance de départ.
+        void VerifierLaFinDuRetard(int crans)
+        {
+            Assert.That(pause.Ouvert, Is.False, materiel + " : la pause est encore ouverte à la fin du parcours");
+            Assert.That(controle.EntreesCoupees, Is.False, materiel + " : les entrées du héros restent coupées à la fin du parcours");
+            Assert.That(File.Exists(chemin), Is.True, materiel + " : aucun fichier de préférences enregistré");
+            var relues = PreferencesDuTemps.Lire(temps, chemin);
+            Assert.That(relues.DecalageMs, Is.EqualTo(DecalageAttendu(crans)).Within(TOLERANCE_MS),
+                materiel + " : le décalage enregistré ne vaut pas " + crans + " cran(s) de plus que celui de départ");
+            Assert.That(relues.DemiFenetreMs, Is.EqualTo(toleranceDeDepart).Within(TOLERANCE_MS),
+                materiel + " : la tolérance enregistrée n'est pas celle de départ");
+        }
+
+        // Au clavier : D et Q déplacent le retard d'un cran, D pendant la mesure l'abandonne.
+        [Test]
+        public void RetardALaMainAuClavier()
+        {
+            materiel = "clavier";
+            VerifierLeDepart();
+            VerifierLeDepartDuRetard();
+            Ouvrir("Échap", clavier.escapeKey);
+
+            Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.Tolerance), "ne descend pas à « Tolérance du geste »");
+            Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.RetardDuSon), "ne descend pas à « Retard du son »");
+
+            PoserLHorloge(TEMPS_DU_LANCEMENT, 0);
+            Presser("Entrée", clavier.enterKey, CalibrageLance, "ne lance pas le calibrage");
+            Presser("D", clavier.dKey, () => RetardAbandonneA(1), "n'abandonne pas la mesure ni ne monte le retard d'un cran");
+            Presser("D", clavier.dKey, () => RetardSurLaLigneA(2), "ne monte pas le retard d'un cran de plus");
+            Presser("Q", clavier.aKey, () => RetardSurLaLigneA(1), "ne redescend pas le retard d'un cran");
+
+            Presser("Échap", clavier.escapeKey, () => !pause.Ouvert, "ne reprend pas");
+            VerifierLaFinDuRetard(1);
+        }
+
+        // À la souris : un clic sur ► abandonne la mesure et monte d'un cran, ◄ redescend, la molette monte.
+        [Test]
+        public void RetardALaMainALaSouris()
+        {
+            materiel = "souris";
+            VerifierLeDepart();
+            VerifierLeDepartDuRetard();
+            Ouvrir("Échap", clavier.escapeKey);
+
+            var retard = pause.RectDeLaLigne(LigneDeLEcran.RetardDuSon);
+            PoserLHorloge(TEMPS_DU_LANCEMENT, 0);
+            Cliquer("clic sur « Retard du son »", retard,
+                () => SurLaLigne(LigneDeLEcran.RetardDuSon) && CalibrageLance(), "ne choisit pas la ligne ni ne lance le calibrage");
+            Cliquer("clic sur ►", pause.FlecheDroiteDeLaLigne(LigneDeLEcran.RetardDuSon).rectTransform,
+                () => RetardAbandonneA(1), "n'abandonne pas la mesure ni ne monte le retard d'un cran");
+            Cliquer("clic sur ◄", pause.FlecheGaucheDeLaLigne(LigneDeLEcran.RetardDuSon).rectTransform,
+                () => RetardSurLaLigneA(0), "ne redescend pas le retard d'un cran");
+            Rouler("molette vers le haut", () => RetardSurLaLigneA(1), "ne monte pas le retard d'un cran");
+
+            Cliquer("clic sur « Reprendre »", pause.RectDeLaLigne(LigneDeLEcran.Reprendre), () => !pause.Ouvert, "ne reprend pas");
+            VerifierLaFinDuRetard(1);
+        }
+
+        // À la manette : la croix abandonne la mesure et déplace le retard, le stick aussi ; le fichier suit chaque cran.
+        [Test]
+        public void RetardALaMainALaManette()
+        {
+            materiel = "manette";
+            VerifierLeDepart();
+            VerifierLeDepartDuRetard();
+            Ouvrir("Start", manette.startButton);
+
+            Presser("croix bas", manette.dpad.down, () => SurLaLigne(LigneDeLEcran.Tolerance), "ne descend pas à « Tolérance du geste »");
+            Presser("croix bas", manette.dpad.down, () => SurLaLigne(LigneDeLEcran.RetardDuSon), "ne descend pas à « Retard du son »");
+
+            PoserLHorloge(TEMPS_DU_LANCEMENT, 0);
+            Presser("bouton du bas", manette.buttonSouth, CalibrageLance, "ne lance pas le calibrage");
+            Presser("croix droite", manette.dpad.right, () => RetardAbandonneA(1) && FichierDuRetardA(1),
+                "n'abandonne pas la mesure, ne monte pas le retard d'un cran ou ne l'enregistre pas");
+            Presser("croix gauche", manette.dpad.left, () => RetardSurLaLigneA(0), "ne redescend pas le retard d'un cran");
+            Pousser("stick à droite", new Vector2(1, 0), () => RetardSurLaLigneA(1), "ne monte pas le retard d'un cran");
+            Pousser("stick à gauche", new Vector2(-1, 0), () => RetardSurLaLigneA(0), "ne redescend pas le retard d'un cran");
+
+            Presser("bouton de droite", manette.buttonEast, () => !pause.Ouvert, "ne reprend pas");
+            VerifierLaFinDuRetard(0);
         }
 
         bool Confirme() =>
