@@ -1011,15 +1011,17 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     phrase de la mesure qui nomme ses touches et suit une liaison changée ; le
     refus qui porte la dispersion mesurée et celle de la donnée, la réussite
     sa valeur ; les plages affichées qui suivent les réglages, la flèche
-    éteinte à sa borne ; la ligne survolée ; la hauteur du panneau et la place
+    éteinte à sa borne, aux deux bornes de chaque réglage ; la ligne survolée ; la hauteur du panneau et la place
     des lignes, les mêmes au repos, pendant la mesure, après un refus, après
     une réussite et pendant la confirmation ; le témoin, allumé sur le temps,
     éteint entre deux, retardé du décalage, au repos pendant toute la mesure
     même sur le temps entendu, et qui rebat quand la mesure finit, est
     refusée ou abandonnée ;
-  - `PauseAuxTroisMaterielsTests` : le parcours complet et la sortie au clavier
-    sans flèche, à la souris et à la manette, chaque pression traversant les
-    liaisons ; une liaison retirée fait échouer son matériel.
+  - `PauseAuxTroisMaterielsTests` : le parcours complet, la sortie et le retard
+    réglé à la main (Q et D ; ◄ ►, molette ; croix, stick), au clavier sans
+    flèche, à la souris et à la manette, chaque pression traversant les
+    liaisons, la première abandonnant une mesure en cours, le fichier relu au
+    bon nombre de crans ; une liaison retirée fait échouer son matériel.
 - La capture `-larsenScenario geste-sur-le-temps` photographie l'anneau éclaté
   sous le héros qui frappe pile sur un temps, puis la pause, calibrage en
   cours.

@@ -422,6 +422,13 @@ namespace Larsen.Tests
             for (int i = 0; i < CransDuRetardPourTraverser; i++) ecran.Droite();
             Assert.That(droiteDuRetard.color, Is.EqualTo(temps.couleurDeLaFlecheEteinte), "à la borne haute du retard, ► reste allumée");
             Assert.That(gaucheDuRetard.color, Is.EqualTo(temps.couleurDuChoix));
+            ecran.Gauche();
+            Assert.That(droiteDuRetard.color, Is.EqualTo(temps.couleurDuChoix), "un cran sous la borne haute du retard, ► reste éteinte");
+            for (int i = 0; i < CransDuRetardPourTraverser; i++) ecran.Gauche();
+            Assert.That(gaucheDuRetard.color, Is.EqualTo(temps.couleurDeLaFlecheEteinte), "à la borne basse du retard, ◄ reste allumée");
+            Assert.That(droiteDuRetard.color, Is.EqualTo(temps.couleurDuChoix));
+            ecran.Droite();
+            Assert.That(gaucheDuRetard.color, Is.EqualTo(temps.couleurDuChoix), "un cran au-dessus de la borne basse du retard, ◄ reste éteinte");
         }
 
         // ------------------------------- le survol
@@ -1220,7 +1227,9 @@ namespace Larsen.Tests
         [TestCase(1920, 1080)]
         public void LePanneauCouvreToutLeTexteEtTientALEcran(int largeur, int hauteur)
         {
-            // La confirmation est le plus long des noms de « Quitter le jeu ».
+            // La confirmation est le plus long des noms de « Quitter le jeu » ; le retard à sa borne basse, le plus long
+            // des noms du retard (« -250 ms » avec la donnée livrée).
+            Preferences.ReglerLeDecalage(-temps.decalageMax);
             AllerA(LigneDeLEcran.Quitter);
             ecran.Valider();
             Assert.That(ecran.ConfirmationDeQuitter, Is.True);
