@@ -94,7 +94,8 @@ _AUTH = re.compile(
 # version du harnais qui est en cause, pas l'agent.
 _APPEL = re.compile(
     r"error: unknown option '|error: unexpected argument '|unknown variant `|error loading config|"
-    r"unknown model|invalid effort|thinking level is unsupported", re.I)
+    r"unknown model|invalid model selection|not recognized as a known model|invalid effort|"
+    r"thinking level is unsupported", re.I)
 # Ce que dit le harnais quand la session demandée n'est pas celle qu'on croit.
 _SESSION_INCONNUE = re.compile(
     r"No conversation found with session ID|conversation .{0,80}not found|unknown conversation", re.I)
@@ -349,35 +350,58 @@ def _est_flux_antigravity(evenements: list[dict]) -> bool:
 
 def _lire_flux_antigravity(evenements: list[dict]) -> Lecture:
     """Lit le flux NDJSON (`init`, `step_update`, `result`) ou l'enveloppe JSON
-    d'Antigravity CLI (`agy`). Un statut différent de `SUCCESS` vaut erreur."""
+    d'Antigravity CLI (`agy`).
+
+    En mode `--output-format stream-json`, `agy` imbrique chaque charge utile
+    sous la clé du nom de l'événement (`{"event": "result", "result": {...}}`) ;
+    en mode `--output-format json`, les champs vivent directement à la racine.
+    Un statut différent de `SUCCESS` vaut erreur."""
     lecture = Lecture()
-    lecture.session = next((e.get("conversation_id") for e in evenements if e.get("conversation_id")), None)
+    for e in evenements:
+        for bloc in (e, e.get("init"), e.get("step_update"), e.get("result")):
+            if isinstance(bloc, dict) and bloc.get("conversation_id"):
+                lecture.session = str(bloc["conversation_id"])
+                break
+        if lecture.session:
+            break
     init = next((e for e in evenements if e.get("event") == "init"), None)
-    modele_init = (init or {}).get("model") or "antigravity"
+    init_bloc = init.get("init") if isinstance(init, dict) and isinstance(init.get("init"), dict) else (init or {})
+    modele_init = init_bloc.get("model") or (init or {}).get("model") or "antigravity"
     resultat = next((e for e in reversed(evenements)
                      if e.get("event") == "result" or ("status" in e and "event" not in e)), None)
     mesure: dict = {}
     if resultat is not None:
+        payload = resultat.get("result") if isinstance(resultat.get("result"), dict) else resultat
         lecture.fini = True
-        statut = str(resultat.get("status") or "").upper()
-        erreur = bool(statut and statut != "SUCCESS") or bool(resultat.get("error"))
-        reponse = resultat.get("response") if isinstance(resultat.get("response"), str) else ""
-        msg_erreur = resultat.get("error") if isinstance(resultat.get("error"), str) else ""
+        if not lecture.session and payload.get("conversation_id"):
+            lecture.session = str(payload["conversation_id"])
+        statut = str(payload.get("status") or "").upper()
+        erreur = bool(statut and statut != "SUCCESS") or bool(payload.get("error"))
+        reponse = payload.get("response") if isinstance(payload.get("response"), str) else ""
+        msg_erreur = payload.get("error") if isinstance(payload.get("error"), str) else ""
         lecture.texte = reponse or msg_erreur
-        if isinstance(resultat.get("structured_output"), dict):
-            lecture.sortie = resultat["structured_output"]
-        elif isinstance(resultat.get("structured_output"), str):
+        brut_sortie = payload.get("structured_output")
+        if isinstance(brut_sortie, dict):
+            lecture.sortie = brut_sortie
+        elif isinstance(brut_sortie, str):
             try:
-                lu = json.loads(resultat["structured_output"])
+                lu = json.loads(brut_sortie)
                 if isinstance(lu, dict):
                     lecture.sortie = lu
             except ValueError:
                 pass
-        usage = resultat.get("usage")
-        modeles = {str(resultat.get("model") or modele_init): _jetons(usage)} if isinstance(usage, dict) else None
-        duree = resultat.get("duration_seconds")
+        if lecture.sortie is None and reponse.strip().startswith("{"):
+            try:
+                lu = json.loads(reponse)
+                if isinstance(lu, dict):
+                    lecture.sortie = lu
+            except ValueError:
+                pass
+        usage = payload.get("usage")
+        modeles = {str(payload.get("model") or modele_init): _jetons(usage)} if isinstance(usage, dict) else None
+        duree = payload.get("duration_seconds")
         mesure |= {
-            "tours": resultat.get("num_turns"),
+            "tours": payload.get("num_turns"),
             "duree": round(duree) if isinstance(duree, (int, float)) else None,
             "modeles": modeles,
             "erreur": erreur,

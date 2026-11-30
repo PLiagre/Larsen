@@ -459,7 +459,9 @@ class PiloteStudio:
             self.noter(demande.numero, "attente", res.raison)
             return False
         if not res.reussi or not isinstance(res.sortie, dict):
-            self.noter(demande.numero, "echec-neon", res.texte[:200] or res.raison)
+            detail = (res.texte[:200] or res.raison
+                      or f"code={res.code}, sortie={type(res.sortie).__name__}" + (f" ({res.trace})" if res.trace else ""))
+            self.noter(demande.numero, "echec-neon", detail)
             return True
 
         sortie = res.sortie
@@ -572,7 +574,9 @@ class PiloteStudio:
             self.noter("audit", "attente", res.raison)
             return False
         if not res.reussi or not isinstance(res.sortie, dict):
-            self.noter("audit", "echec", res.texte[:200] or res.raison)
+            detail = (res.texte[:200] or res.raison
+                      or f"code={res.code}, sortie={type(res.sortie).__name__}" + (f" ({res.trace})" if res.trace else ""))
+            self.noter("audit", "echec", detail)
             return True
 
         deja_connus = {d.slug_recette() for d in (*ouvertes, *fermees)} | {lots.slug(d.titre) for d in (*ouvertes, *fermees)}
