@@ -3,9 +3,10 @@ using UnityEngine;
 namespace Larsen
 {
     // Les chiffres d'une salle en scène : le cercle de départ qui la lance, les repères de ses entrées, l'écart entre deux
-    // ennemis qui entrent par la même. Aucun n'a de valeur dans le code : ils vivent dans `ReglagesDeLaSalle.asset`, et
-    // un champ à 0 veut dire « non réglé ». Ce que la salle joue (ses vagues, leurs ennemis, leurs instants) vit dans
-    // son fichier, lu par le cœur. Les distances sont en mètres.
+    // ennemis qui entrent par la même, et le répit que la salle livrée doit laisser au joueur. Aucun n'a de valeur dans le
+    // code : ils vivent dans `ReglagesDeLaSalle.asset`, et un champ à 0 veut dire « non réglé ». Ce que la salle joue (ses
+    // vagues, leurs ennemis, leurs instants) vit dans son fichier, lu par le cœur. Les distances sont en mètres, les
+    // durées en temps du morceau.
     [CreateAssetMenu(menuName = "Larsen/Réglages de la salle", fileName = "ReglagesDeLaSalle")]
     public sealed class ReglagesDeLaSalle : ScriptableObject
     {
@@ -26,5 +27,11 @@ namespace Larsen
         public float epaisseurDUneEntree;
         [Tooltip("m : quand plusieurs ennemis d'une vague entrent par la même entrée, l'écart entre deux d'entre eux")]
         public float ecartALEntree;
+        [Tooltip("temps : les entrées d'une vague due par ses temps s'allument pendant ses derniers temps, ceux-ci")]
+        public int tempsDAllumageDesEntrees;
+
+        [Header("Le répit")]
+        [Tooltip("temps : de l'ouverture de la salle livrée au premier coup possible sur un héros immobile dans le cercle, au moins")]
+        public int tempsAvantLePremierCoup;
     }
 }

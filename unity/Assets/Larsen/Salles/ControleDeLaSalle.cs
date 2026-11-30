@@ -17,7 +17,9 @@ namespace Larsen
     //   - En combat, chaque vague entre sur le temps que sa donnée dit : ses ennemis sont fabriqués par le catalogue à
     //     leur entrée (celle qu'ils nomment, sinon la suivante à tour de rôle), éveillés, tournés vers le héros. Un
     //     ennemi tombé ne revient pas : il est retiré de la salle. Le combo et les couches du morceau ne sont pas
-    //     touchés : ils continuent d'une vague à l'autre.
+    //     touchés : ils continuent d'une vague à l'autre. Elle dit les temps qui restent avant la vague due par ses temps
+    //     (`TempsAvantLaProchaineVague`), et en allume les entrées pendant ses derniers temps (`EntreesAllumees`) ; une
+    //     vague partie par les ennemis restants entre sans s'être annoncée.
     //   - Nettoyée (toutes les vagues parties, plus aucun ennemi), la porte s'ouvre. Le héros qui la franchit sort de la
     //     salle (`Sortir`) : la relance de l'arène s'y branche ; sans elle, la scène se recharge.
     //   - `Remettre` la ramène à son état de départ, sans relire son fichier : la relance s'en sert.
@@ -63,6 +65,11 @@ namespace Larsen
         Mesh maillageDuCercle;
         MeshRenderer cercle;
         bool reperesPoses;
+        // Le dernier temps de combat lu ; -1 tant qu'aucun ne l'est.
+        long combatLu = -1;
+        readonly Dictionary<Transform, Renderer> reperes = new Dictionary<Transform, Renderer>();
+        readonly List<Transform> allumees = new List<Transform>();
+        readonly List<Transform> aReperer = new List<Transform>();
 
         public EtatDeLaSalle Etat { get; private set; } = EtatDeLaSalle.Attente;
         public bool EnCombat => Etat == EtatDeLaSalle.Combat;
@@ -80,6 +87,36 @@ namespace Larsen
         // Les temps du morceau passés combat suspendu : ils ne comptent pas dans les instants des vagues.
         public long TempsSuspendus => temps.Suspendus;
         public MeshRenderer Cercle => cercle;
+
+        // Les temps de combat qui restent avant que la prochaine vague entre par ses temps, comptés depuis le dernier temps
+        // lu (depuis l'ouverture, à l'image qui lance la salle) ; -1 hors du combat, ou quand la prochaine vague n'attend
+        // que des ennemis tombés. La pause ne le fait pas avancer : il se lit en temps de combat.
+        public long TempsAvantLaProchaineVague
+        {
+            get
+            {
+                if (Etat != EtatDeLaSalle.Combat || deroulement == null) return -1;
+                long du = deroulement.TempsDuProchainDepart;
+                return du < 0 ? -1 : du - Math.Max(combatLu, deroulement.TempsDOuverture);
+            }
+        }
+
+        // Les entrées allumées : celles par où la vague due par ses temps va entrer, pendant ses `tempsDAllumageDesEntrees`
+        // derniers temps ; aucune sinon.
+        public IReadOnlyList<Transform> EntreesAllumees => allumees;
+
+        // Ce que l'écran doit pouvoir montrer : chaque ennemi en vie, puis chaque entrée allumée.
+        public IReadOnlyList<Transform> PointsAReperer
+        {
+            get
+            {
+                aReperer.Clear();
+                foreach (var ennemi in vivants)
+                    if (ennemi != null) aReperer.Add(ennemi.transform);
+                aReperer.AddRange(allumees);
+                return aReperer;
+            }
+        }
 
         void Update() => Actualiser();
 
@@ -139,6 +176,7 @@ namespace Larsen
             if (horloge == null || !horloge.Commence) return;
             bool suspendu = heros.CombatSuspendu;
             long combat = temps.Lire(Math.Max(0, horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues)), suspendu);
+            combatLu = combat;
             if (suspendu) return;
 
             switch (Etat)
@@ -161,8 +199,9 @@ namespace Larsen
                     Sortir?.Invoke();
                     break;
             }
-            // La salle lancée à cette image efface son cercle à cette image.
+            // La salle lancée à cette image efface son cercle à cette image ; la vague entrée éteint ses entrées.
             MontrerLeCercle();
+            Allumer();
         }
 
         // Remet la salle à son état de départ : plus aucun ennemi ni zone, aucune vague partie, la porte fermée, le cercle
@@ -180,9 +219,11 @@ namespace Larsen
             if (donnees != null) deroulement = new DeroulementDeLaSalle(donnees);
             prochaineEntree = 0;
             sortie = false;
+            combatLu = -1;
             Etat = EtatDeLaSalle.Attente;
             if (porte != null) porte.Fermer();
             MontrerLeCercle();
+            Allumer();
         }
 
         // Vrai si le héros est dans le cercle de départ, à plat ; sans cercle posé, jamais.
@@ -225,7 +266,10 @@ namespace Larsen
         }
 
         // L'entrée nommée `nom` ; sans nom, la suivante à tour de rôle.
-        Transform Entree(string nom)
+        Transform Entree(string nom) => Entree(nom, ref prochaineEntree);
+
+        // L'entrée nommée `nom` ; sans nom, celle de rang `tour` à tour de rôle, et `tour` passe à la suivante.
+        Transform Entree(string nom, ref int tour)
         {
             if (entrees == null || entrees.Length == 0) return null;
             if (nom != null)
@@ -234,9 +278,33 @@ namespace Larsen
                     if (entree != null && entree.name == nom) return entree;
                 return null;
             }
-            var suivante = entrees[prochaineEntree % entrees.Length];
-            prochaineEntree++;
+            var suivante = entrees[tour % entrees.Length];
+            tour++;
             return suivante;
+        }
+
+        // Allume les entrées de la vague due par ses temps quand il lui en reste de 1 à `tempsDAllumageDesEntrees`, et
+        // éteint les autres. Une entrée allumée prend la matière du cercle de départ, froide ; éteinte, celle des entrées.
+        // Le tour de rôle des entrées est prévu sans être avancé : la vague prendra celles qui s'allument.
+        void Allumer()
+        {
+            allumees.Clear();
+            long reste = TempsAvantLaProchaineVague;
+            if (reste >= 1 && reste <= reglages.tempsDAllumageDesEntrees && donnees != null && deroulement != null && !deroulement.ToutesLesVaguesSontParties)
+            {
+                int tour = prochaineEntree;
+                foreach (var demande in donnees.Vagues[deroulement.VaguesParties].Ennemis)
+                {
+                    var entree = Entree(demande.Entree, ref tour);
+                    if (entree != null && !allumees.Contains(entree)) allumees.Add(entree);
+                }
+            }
+            foreach (var paire in reperes)
+            {
+                if (paire.Value == null) continue;
+                var matiere = allumees.Contains(paire.Key) && matiereDuCercle != null ? matiereDuCercle : matiereDesEntrees;
+                if (paire.Value.sharedMaterial != matiere) paire.Value.sharedMaterial = matiere;
+            }
         }
 
         // Un ennemi vient de tomber : il ne compte plus parmi les vivants, et son objet est retiré à l'image suivante,
@@ -319,6 +387,7 @@ namespace Larsen
             var rendu = repere.GetComponent<Renderer>();
             rendu.sharedMaterial = matiereDesEntrees;
             rendu.shadowCastingMode = ShadowCastingMode.Off;
+            reperes[entree] = rendu;
         }
 
         static void RechargerLaScene() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);

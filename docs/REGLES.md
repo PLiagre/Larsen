@@ -1085,7 +1085,10 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   mannequin, et décide du moment où le combat commence en allant à l'ennemi.
 - **Approche.** Il marche droit sur le héros, à sa vitesse, jusqu'à la portée de
   déclenchement (de centre à centre), sans la dépasser.
-- **Annonce.** À portée, il décide son attaque. Elle frappe sur le premier
+- **Annonce.** À portée, il décide son attaque, au pas même qui l'y amène :
+  un corps ne fait pas un déplacement plus court que son plus petit pas, et
+  l'ennemi resterait sinon planté à un cheveu de sa portée devant un héros
+  immobile. Elle frappe sur le premier
   temps de son motif, au plus tôt `tempsDAnnonce` temps après le prochain temps
   de l'horloge (ou le temps même, si l'échantillon en cours tombe dessus), et
   commence `tempsDAnnonce` temps avant sa frappe. Une carte à liste de temps
@@ -2039,13 +2042,14 @@ ennemi de mêlée à portée de frappe d'un héros resté dans le cercle.
 `unity/Assets/Larsen/Salles/SalleDuJeu.txt`, que le build embarque :
 
 ```
-vague apres 4 : contact@nord-est contact@nord-ouest
+vague apres 8 : contact@nord-est contact@nord-ouest
 vague apres 32 restants 1 : tireur@sud-est contact@sud-ouest
 vague apres 32 restants 1 : lourd@nord-est tireur@nord-ouest contact@sud-est
 ```
 
-Trois vagues, sept ennemis, les trois types. La première entre quatre temps
-après l'ouverture : deux ennemis de contact, de face. La deuxième entre dès
+Trois vagues, sept ennemis, les trois types. La première entre huit temps
+après l'ouverture (4 s à 120 battements par minute) : deux ennemis de contact,
+de face. La deuxième entre dès
 qu'il n'en reste qu'un, donc avant que la première soit finie, et amène le
 tireur ; la troisième, de même, amène le lourd. Un joueur qui ne tue personne
 voit quand même la vague suivante entrer au bout de 32 temps (16 s à 120
@@ -2067,6 +2071,8 @@ fichier.
 | rayon du repère d'une entrée | `rayonDUneEntree` | 0,9 m |
 | épaisseur du repère d'une entrée | `epaisseurDUneEntree` | 0,04 m |
 | écart entre deux ennemis d'une même entrée | `ecartALEntree` | 2,2 m |
+| temps où s'allument les entrées d'une vague due | `tempsDAllumageDesEntrees` | 4 temps |
+| de l'ouverture au premier coup sur un héros immobile, au moins | `tempsAvantLePremierCoup` | 12 temps |
 
 ### Ses preuves
 

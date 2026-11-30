@@ -19,3 +19,5 @@ MonoBehaviour:
   rayonDUneEntree: 0.9
   epaisseurDUneEntree: 0.04
   ecartALEntree: 2.2
+  tempsDAllumageDesEntrees: 4
+  tempsAvantLePremierCoup: 12

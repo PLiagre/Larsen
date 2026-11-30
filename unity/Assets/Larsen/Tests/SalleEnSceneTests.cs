@@ -537,6 +537,145 @@ namespace Larsen.Tests
             Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.EqualTo(couchesAvant), "l'entrée d'une vague fait retomber le morceau");
         }
 
+        // ------------------------------- le compte et les entrées allumées
+
+        // Une salle dont la première vague entre deux fois `tempsDAllumageDesEntrees` temps après l'ouverture : son compte
+        // a des temps où ses entrées ne s'allument pas encore, puis ceux où elles s'allument.
+        int Compte => reglages.tempsDAllumageDesEntrees * 2;
+        string SalleQuiCompte => "vague apres " + Compte + " : contact@nord-est contact@nord-ouest\nvague apres 8 : tireur@sud-est\n";
+
+        static Renderer RepereDe(Transform entree) => entree.GetComponentInChildren<Renderer>(true);
+
+        // Rouge d'abord : le compte dit les temps qui restent avant la première vague, d'après sa donnée, un de moins à
+        // chaque temps de combat ; il se tait hors du combat.
+        [Test]
+        public void LeCompteAvanceDUnParTempsDeCombat()
+        {
+            PoserLaSalle(SalleQuiCompte);
+            Image(TEMPS_DE_L_ENTREE);
+            Assert.That(salle.TempsAvantLaProchaineVague, Is.EqualTo(-1), "la salle qui attend compte déjà");
+            Ouvrir();
+            Assert.That(salle.TempsAvantLaProchaineVague, Is.EqualTo(Compte), "à l'image qui lance la salle, le compte n'est pas le délai de la première vague");
+            for (int k = 0; k < Compte; k++)
+            {
+                Image(OUVERTURE + k + 0.5);
+                Assert.That(salle.VaguesParties, Is.EqualTo(0));
+                Assert.That(salle.TempsAvantLaProchaineVague, Is.EqualTo(Compte - k), "au temps " + (OUVERTURE + k) + ", le compte est faux");
+            }
+            Image(OUVERTURE + Compte);
+            Assert.That(salle.VaguesParties, Is.EqualTo(1), "la vague n'entre pas quand le compte arrive à zéro");
+            Assert.That(salle.TempsAvantLaProchaineVague, Is.EqualTo(8), "la vague entrée, le compte ne passe pas à la suivante");
+
+            Jouer(OUVERTURE + Compte, OUVERTURE + Compte + 8);
+            Assert.That(salle.VaguesParties, Is.EqualTo(2));
+            Assert.That(salle.TempsAvantLaProchaineVague, Is.EqualTo(-1), "toutes les vagues parties, le compte parle encore");
+        }
+
+        // Rouge d'abord : pendant une pause de quarante temps, le compte ne bouge pas ; à la reprise, il repart d'où il en
+        // était, un de moins par temps.
+        [Test]
+        public void UnePauseDeQuaranteTempsNeFaitPasAvancerLeCompte()
+        {
+            PoserLaSalle(SalleQuiCompte);
+            Ouvrir();
+            Image(OUVERTURE + 2.5);
+            Assert.That(salle.TempsAvantLaProchaineVague, Is.EqualTo(Compte - 2));
+            controle.SuspendreLeCombat(true);
+            const int PAUSE = 40;
+            Image(OUVERTURE + 3.5);
+            long figee = salle.TempsAvantLaProchaineVague;
+            Assert.That(figee, Is.InRange(Compte - 3, Compte - 2), "la pause ouverte change le compte");
+            for (double t = OUVERTURE + 3.5; t <= OUVERTURE + 3.5 + PAUSE; t += 0.25)
+            {
+                Image(t);
+                Assert.That(salle.TempsAvantLaProchaineVague, Is.EqualTo(figee), "le compte avance pendant la pause, au temps " + t);
+            }
+            controle.SuspendreLeCombat(false);
+            Image(OUVERTURE + 4.5 + PAUSE);
+            Assert.That(salle.TempsAvantLaProchaineVague, Is.EqualTo(figee), "la reprise mange un temps du compte");
+            Image(OUVERTURE + 5.5 + PAUSE);
+            Assert.That(salle.TempsAvantLaProchaineVague, Is.EqualTo(figee - 1), "le compte ne repart pas à la reprise");
+            Assert.That(salle.VaguesParties, Is.EqualTo(0), "la vague est entrée pendant la pause");
+        }
+
+        // Rouge d'abord : les entrées de la vague due s'allument sur ses derniers temps, et pas avant, dans la matière du
+        // cercle ; elles s'éteignent quand elle entre. Les autres entrées restent éteintes.
+        [Test]
+        public void LesEntreesDeLaVagueDueSAllumentSurSesDerniersTempsEtPasAvant()
+        {
+            PoserLaSalle(SalleQuiCompte);
+            Ouvrir();
+            var attendues = new[] { salle.entrees[0], salle.entrees[1] };
+            Assert.That(attendues.Select(e => e.name), Is.EqualTo(new[] { "nord-est", "nord-ouest" }));
+            int eteintes = 0, allumees = 0;
+            for (int i = 0; OUVERTURE + (double)i / IMAGES_PAR_TEMPS < OUVERTURE + Compte; i++)
+            {
+                Image(OUVERTURE + (double)i / IMAGES_PAR_TEMPS);
+                long reste = salle.TempsAvantLaProchaineVague;
+                bool due = reste >= 1 && reste <= reglages.tempsDAllumageDesEntrees;
+                if (due)
+                {
+                    allumees++;
+                    Assert.That(salle.EntreesAllumees, Is.EquivalentTo(attendues), "à " + reste + " temps de la vague, ses entrées ne sont pas allumées");
+                    Assert.That(salle.PointsAReperer, Is.EquivalentTo(attendues), "les entrées allumées ne sont pas à repérer");
+                }
+                else
+                {
+                    eteintes++;
+                    Assert.That(salle.EntreesAllumees, Is.Empty, "à " + reste + " temps de la vague, ses entrées s'allument déjà");
+                }
+                foreach (var entree in salle.entrees)
+                {
+                    var attendue = due && attendues.Contains(entree) ? salle.matiereDuCercle : salle.matiereDesEntrees;
+                    Assert.That(RepereDe(entree).sharedMaterial, Is.SameAs(attendue), "le repère de " + entree.name + " n'a pas sa matière, à " + reste + " temps de la vague");
+                }
+            }
+            Assert.That(eteintes, Is.GreaterThan(0), "aucune image avant l'allumage : le test ne prouve rien");
+            Assert.That(allumees, Is.GreaterThan(0), "aucune image allumée : le test ne prouve rien");
+            Assert.That(salle.matiereDuCercle, Is.Not.SameAs(salle.matiereDesEntrees), "une entrée allumée ne se distingue pas");
+
+            Image(OUVERTURE + Compte);
+            Assert.That(salle.VaguesParties, Is.EqualTo(1));
+            Assert.That(salle.EntreesAllumees, Is.Empty, "la vague entrée, ses entrées restent allumées");
+            Assert.That(salle.entrees.Select(e => RepereDe(e).sharedMaterial), Has.All.SameAs(salle.matiereDesEntrees));
+            Assert.That(salle.PointsAReperer, Is.EquivalentTo(salle.Ennemis.Select(e => e.transform)), "les ennemis entrés ne sont pas à repérer");
+        }
+
+        // La relance éteint les entrées allumées et le compte.
+        [Test]
+        public void LaRelanceEteintLesEntreesEtLeCompte()
+        {
+            PoserLaSalle(SalleQuiCompte);
+            Ouvrir();
+            Image(OUVERTURE + Compte - 1);
+            Assert.That(salle.EntreesAllumees, Is.Not.Empty, "rien n'est allumé avant la relance : le test ne prouve rien");
+            salle.Remettre();
+            Assert.That(salle.EntreesAllumees, Is.Empty, "la relance laisse des entrées allumées");
+            Assert.That(salle.entrees.Select(e => RepereDe(e).sharedMaterial), Has.All.SameAs(salle.matiereDesEntrees));
+            Assert.That(salle.TempsAvantLaProchaineVague, Is.EqualTo(-1), "la relance laisse un compte");
+            Assert.That(salle.PointsAReperer, Is.Empty);
+        }
+
+        // Une vague partie par les ennemis restants entre sans compte : ses entrées ne se sont jamais allumées.
+        [Test]
+        public void UneVaguePartieParLesEnnemisRestantsEntreSansAllumerSesEntrees()
+        {
+            PoserLaSalle("vague apres 0 : contact contact\nvague apres 64 restants 1 : tireur@sud-est\n");
+            Ouvrir();
+            bool allumee = false;
+            for (double t = OUVERTURE; t < 16; t += 1.0 / IMAGES_PAR_TEMPS)
+            {
+                Image(t);
+                allumee |= salle.EntreesAllumees.Count > 0;
+            }
+            Abattre(salle.Ennemis[0]);
+            Image(16.5);
+            allumee |= salle.EntreesAllumees.Count > 0;
+            Assert.That(salle.VaguesParties, Is.EqualTo(2), "la seconde vague n'entre pas : le test ne prouve rien");
+            Assert.That(departs[1].Cause, Is.EqualTo(CauseDuDepart.EnnemisRestants));
+            Assert.That(allumee, Is.False, "une entrée s'est allumée pour une vague partie par les ennemis restants");
+        }
+
         // ------------------------------- ce que l'écran dit de la salle
 
         [Test]
