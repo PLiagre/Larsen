@@ -574,10 +574,10 @@ namespace Larsen.Tests
             Assert.That(bandeau.Phrase, Is.EqualTo(""), "le héros tombé, le bandeau parle sous l'écran de mort");
         }
 
-        // Le panneau des commandes se lit avant le combat : il laisse l'écran au combat tant que la salle se joue, et
-        // revient la salle nettoyée.
+        // Le panneau des commandes se lit avant le combat : pendant que la salle se joue, il ne laisse que le rappel de la
+        // pause, et revient entier la salle nettoyée.
         [Test]
-        public void LePanneauDesCommandesSeCachePendantLeCombatEtRevientALaFin()
+        public void PendantLeCombatLePanneauNeLaisseQueLeRappelDeLaPauseEtRevientALaFin()
         {
             PoserLaSalle("vague apres 2 : contact\n");
             var panneau = Poser(new GameObject("Panneau d'essai")).AddComponent<PanneauDesCommandes>();
@@ -589,18 +589,34 @@ namespace Larsen.Tests
             Image(TEMPS_DE_L_ENTREE);
             panneau.Actualiser();
             Assert.That(panneau.Visible, Is.True, "le panneau ne se montre pas alors que la salle attend");
+            Assert.That(panneau.RappelVisible, Is.False, "la salle attend, le rappel se voit avec le panneau");
             Ouvrir();
             panneau.Actualiser();
             Assert.That(panneau.Visible, Is.False, "le panneau reste sur le combat");
+            VoirLeRappelSeul(panneau);
             Jouer(OUVERTURE, OUVERTURE + 3);
             panneau.Actualiser();
             Assert.That(panneau.Visible, Is.False);
+            VoirLeRappelSeul(panneau);
 
             Abattre(salle.Ennemis[0]);
             Image(OUVERTURE + 4);
             panneau.Actualiser();
             Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Nettoyee));
             Assert.That(panneau.Visible, Is.True, "la salle nettoyée, le panneau ne revient pas");
+            Assert.That(panneau.RappelVisible, Is.False, "la salle nettoyée, le rappel reste");
+            Assert.That(panneau.Fond.enabled, Is.True, "la salle nettoyée, le fond du panneau ne revient pas");
+            Assert.That(panneau.Textes, Has.All.Matches<UnityEngine.UI.Text>(t => t.enabled), "la salle nettoyée, un texte du panneau reste caché");
+        }
+
+        // Pendant le combat : le rappel se voit, le fond et chaque texte du panneau sont éteints.
+        static void VoirLeRappelSeul(PanneauDesCommandes panneau)
+        {
+            Assert.That(panneau.RappelVisible, Is.True, "pendant le combat, le rappel de la pause ne se voit pas");
+            Assert.That(panneau.Rappel.text, Does.StartWith(PanneauDesCommandes.RAPPEL));
+            Assert.That(panneau.Fond.enabled, Is.False, "pendant le combat, le fond du panneau reste allumé");
+            Assert.That(panneau.Textes, Is.Not.Empty);
+            Assert.That(panneau.Textes, Has.All.Matches<UnityEngine.UI.Text>(t => !t.enabled), "pendant le combat, un texte du panneau reste allumé");
         }
 
         // ------------------------------- un fichier refusé

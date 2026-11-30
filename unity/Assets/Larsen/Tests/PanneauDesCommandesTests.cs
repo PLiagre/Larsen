@@ -219,12 +219,119 @@ namespace Larsen.Tests
         {
             panneau.Fabriquer();
             Assert.That(panneau.Visible, Is.True, "le panneau fabriqué ne se voit pas");
+            Assert.That(panneau.RappelVisible, Is.False, "hors du combat, le rappel se voit avec le panneau");
             controle.CouperLesEntrees(true);
             panneau.Actualiser();
             Assert.That(panneau.Visible, Is.False, "la pause ouverte, le panneau reste affiché sous elle");
+            Assert.That(panneau.RappelVisible, Is.False, "la pause ouverte, le rappel reste affiché sous elle");
+            Assert.That(panneau.Toile.enabled, Is.False, "la pause ouverte, la toile reste allumée");
             controle.CouperLesEntrees(false);
             panneau.Actualiser();
             Assert.That(panneau.Visible, Is.True, "la pause refermée, le panneau ne revient pas");
+            Assert.That(panneau.RappelVisible, Is.False);
+        }
+
+        // ------------------------------- ce qui se voit, et le rappel de la pause
+
+        [TestCase(true, true, false, false, false, TestName = "CeQuiSeVoit_EcranOuvertEnCombat")]
+        [TestCase(true, false, false, false, false, TestName = "CeQuiSeVoit_EcranOuvertHorsCombat")]
+        [TestCase(false, true, true, false, true, TestName = "CeQuiSeVoit_EnCombat")]
+        [TestCase(false, false, true, true, false, TestName = "CeQuiSeVoit_HorsCombat")]
+        public void CeQuiSeVoitDependDeLEcranEtDuCombat(bool ecranOuvert, bool enCombat, bool toile, bool panneauMontre, bool rappelMontre)
+        {
+            var vu = PanneauDesCommandes.CeQuiSeVoit(ecranOuvert, enCombat);
+            Assert.That(vu, Is.EqualTo((toile, panneauMontre, rappelMontre)));
+        }
+
+        // Le texte attendu du rappel, lu dans la ligne `Ouvrir` du panneau.
+        string RappelAttendu()
+        {
+            var ouvrir = panneau.Lignes.Single(l => l.action == "Ouvrir");
+            return PanneauDesCommandes.RAPPEL + ouvrir.manette + " | " + ouvrir.clavier;
+        }
+
+        [Test]
+        public void AvantFabriquerLeRappelNExistePas()
+        {
+            Assert.That(panneau.Rappel, Is.Null);
+            Assert.That(panneau.FondDuRappel, Is.Null);
+            Assert.That(panneau.RappelVisible, Is.False);
+            Assert.That(panneau.RectangleDuRappelALEcran, Is.EqualTo(Rect.zero));
+        }
+
+        [Test]
+        public void LeRappelDitLaPauseAvecLaManetteEtLeClavierDeLaLigneOuvrir()
+        {
+            panneau.Fabriquer();
+            Assert.That(panneau.Rappel, Is.Not.Null, "le panneau n'a pas de rappel");
+            Assert.That(panneau.Rappel.text, Is.EqualTo(RappelAttendu()));
+            Assert.That(panneau.Rappel.text, Is.EqualTo("Pause, commandes et règles : Start | Échap"), "avec les liaisons livrées, le rappel ne dit pas Start | Échap");
+            Assert.That(panneau.Textes, Has.None.SameAs(panneau.Rappel), "le rappel est dans les textes du panneau");
+            Assert.That(panneau.Rappel.transform.parent, Is.EqualTo(panneau.Toile.transform));
+            Assert.That(panneau.FondDuRappel.transform.parent, Is.EqualTo(panneau.Toile.transform));
+            Assert.That(panneau.Rappel.raycastTarget, Is.False, "le rappel reçoit des clics");
+            Assert.That(panneau.FondDuRappel.raycastTarget, Is.False, "le fond du rappel reçoit des clics");
+        }
+
+        [Test]
+        public void LeRappelALesCouleursEtLaTailleDesReglagesEtTientSurSaRangee()
+        {
+            panneau.Fabriquer();
+            var rappel = panneau.Rappel;
+            Assert.That(rappel.color, Is.EqualTo(reglages.couleurDuTexteDuPanneau));
+            Assert.That(rappel.fontSize, Is.EqualTo(reglages.tailleDuTexteDuPanneau));
+            Assert.That(panneau.FondDuRappel.color, Is.EqualTo(reglages.couleurDuFondDuPanneau));
+            Assert.That(panneau.FondDuRappel.color.a, Is.EqualTo(1f), "le fond du rappel n'est pas opaque");
+            Assert.That(rappel.rectTransform.sizeDelta.y, Is.EqualTo(reglages.hauteurDUneRangeeDuPanneau).Within(TOLERANCE), "le rappel n'a pas une rangée de hauteur");
+            Assert.That(rappel.preferredHeight, Is.LessThanOrEqualTo(rappel.rectTransform.sizeDelta.y + TOLERANCE), "le rappel déborde sa rangée");
+            Assert.That(rappel.preferredWidth, Is.LessThanOrEqualTo(rappel.rectTransform.sizeDelta.x + TOLERANCE), "le rappel ne tient pas sur une ligne");
+        }
+
+        [Test]
+        public void LeFondDuRappelEstEnBasAGaucheALaMargeSurUneRangee()
+        {
+            panneau.Fabriquer();
+            var attendu = PanneauDesCommandes.RectangleDuRappel(reglages);
+            Assert.That(attendu.x, Is.EqualTo(reglages.margeDuPanneau));
+            Assert.That(attendu.y, Is.EqualTo(reglages.margeDuPanneau));
+            Assert.That(attendu.width, Is.EqualTo(reglages.largeurDuPanneau));
+            Assert.That(attendu.height, Is.EqualTo(reglages.rembourrageDuPanneau * 2 + reglages.hauteurDUneRangeeDuPanneau));
+            var fond = panneau.FondDuRappel.rectTransform;
+            Assert.That(fond.anchoredPosition, Is.EqualTo(attendu.position));
+            Assert.That(fond.sizeDelta, Is.EqualTo(attendu.size));
+            Assert.That(fond.anchorMin, Is.EqualTo(Vector2.zero), "le fond du rappel n'est pas ancré au coin bas gauche");
+            var texte = panneau.Rappel.rectTransform;
+            Assert.That(texte.anchoredPosition.x, Is.EqualTo(attendu.x + reglages.rembourrageDuPanneau).Within(TOLERANCE), "le rappel n'est pas au rembourrage du bord gauche de son fond");
+            Assert.That(texte.anchoredPosition.y, Is.EqualTo(attendu.yMax - reglages.rembourrageDuPanneau).Within(TOLERANCE), "le rappel n'est pas au rembourrage du haut de son fond");
+            Assert.That(texte.sizeDelta.x, Is.EqualTo(attendu.width - reglages.rembourrageDuPanneau * 2).Within(TOLERANCE));
+            float echelle = panneau.Toile.scaleFactor > 0 ? panneau.Toile.scaleFactor : 1;
+            var ecran = panneau.RectangleDuRappelALEcran;
+            Assert.That(ecran.x, Is.EqualTo(attendu.x * echelle).Within(TOLERANCE));
+            Assert.That(ecran.height, Is.EqualTo(attendu.height * echelle).Within(TOLERANCE));
+        }
+
+        [Test]
+        public void UneLiaisonDeLaPauseChangeeChangeLeRappelEtLaLignePause()
+        {
+            var ouvrir = panneau.EntreesDeLaPause.Ouvrir;
+            int echap = ouvrir.bindings.ToList().FindIndex(l => l.path == "<Keyboard>/escape");
+            Assert.That(echap, Is.GreaterThanOrEqualTo(0), "la liaison Échap de la pause n'est pas trouvée");
+            ouvrir.ApplyBindingOverride(echap, "<Keyboard>/tab");
+            panneau.Fabriquer();
+            Assert.That(panneau.Rappel.text, Is.EqualTo("Pause, commandes et règles : Start | Tab"));
+            Assert.That(panneau.Rappel.text, Does.Not.Contain("Échap"));
+            Assert.That(panneau.Rappel.text, Is.EqualTo(RappelAttendu()));
+            var pause = panneau.Textes.Single(t => t.text.StartsWith("pause"));
+            Assert.That(pause.text, Does.Contain("Tab").And.Not.Contain("Échap"), "la ligne pause ne suit pas la liaison changée");
+        }
+
+        [Test]
+        public void EntreesDeLaPauseSeCreeUneSeuleFoisEtSertAFabriquer()
+        {
+            var entrees = panneau.EntreesDeLaPause;
+            Assert.That(panneau.EntreesDeLaPause, Is.SameAs(entrees));
+            panneau.Fabriquer();
+            Assert.That(panneau.EntreesDeLaPause, Is.SameAs(entrees), "Fabriquer() a remplacé les entrées de la pause");
         }
 
         [Test]
@@ -524,6 +631,46 @@ namespace Larsen.Tests
                 Assert.That(rect.width, Is.GreaterThan(0), "le panneau n'a pas de largeur : la preuve ne prouve rien");
                 var fautes = PanneauDesCommandes.Fautes(rect, pivot, autour);
                 Assert.That(fautes, Is.Empty, "à " + largeur + " × " + hauteur + ", le panneau " + rect + " couvre :\n" + string.Join("\n", fautes));
+            });
+        }
+
+        [TestCase(1280, 720, TestName = "LeRappelEstHorsDuDisqueDeSol_1280x720")]
+        [TestCase(1600, 900, TestName = "LeRappelEstHorsDuDisqueDeSol_1600x900")]
+        [TestCase(1920, 1080, TestName = "LeRappelEstHorsDuDisqueDeSol_1920x1080")]
+        [TestCase(1280, 800, TestName = "LeRappelEstHorsDuDisqueDeSol_1280x800_SteamDeck")]
+        public void LeRappelEstHorsDuDisqueDeSol(int largeur, int hauteur)
+        {
+            panneau.Fabriquer();
+            var ennemi = EnnemiLivre();
+            DansLaScene(scene =>
+            {
+                var camera = Premier<Camera>(scene);
+                var herosDeLaScene = Premier<ControleDuHeros>(scene);
+                float borne = PanneauDesCommandes.BorneDuSol(ennemi, herosDeLaScene.Corps.radius);
+                var (pivot, autour) = PointsAutourDuHeros(camera, herosDeLaScene, borne, largeur, hauteur);
+
+                var rect = panneau.RectangleDuRappelALEcran;
+                Assert.That(rect.width, Is.GreaterThan(0), "le rappel n'a pas de largeur : la preuve ne prouve rien");
+                var fautes = PanneauDesCommandes.Fautes(rect, pivot, autour);
+                Assert.That(fautes, Is.Empty, "à " + largeur + " × " + hauteur + ", le rappel " + rect + " couvre :\n" + string.Join("\n", fautes));
+            });
+        }
+
+        [Test]
+        public void UnRappelElargiJusquAuCentreEstVuFautif()
+        {
+            panneau.Fabriquer();
+            var ennemi = EnnemiLivre();
+            DansLaScene(scene =>
+            {
+                var camera = Premier<Camera>(scene);
+                var herosDeLaScene = Premier<ControleDuHeros>(scene);
+                var (pivot, autour) = PointsAutourDuHeros(camera, herosDeLaScene, PanneauDesCommandes.BorneDuSol(ennemi, herosDeLaScene.Corps.radius), 1280, 720);
+                var rappel = panneau.RectangleDuRappelALEcran;
+                var elargi = new Rect(rappel.x, rappel.y, 640 - rappel.x, 360 - rappel.y);
+                var fautes = PanneauDesCommandes.Fautes(elargi, pivot, autour);
+                Assert.That(fautes, Is.Not.Empty, "un rappel qui va jusqu'au centre de l'écran n'est pas vu fautif");
+                Assert.That(fautes.Count, Is.GreaterThan(1), "un rappel qui va jusqu'au centre de l'écran ne couvre qu'un point");
             });
         }
 

@@ -1798,9 +1798,15 @@ bas gauche de l'écran :
   `chargeParGesteJuste` à sa jauge ; pleine (`chargeMaximaleDeLUltime`), il
   peut partir, et elle se vide. Ses chiffres se lisent dans les réglages du héros.
 
-Le panneau se cache tant qu'un écran a pris la main (la pause ouverte), et tant
-que la salle est en combat : il se lit avant, laisse l'écran au combat, et
-revient la salle nettoyée.
+Le panneau se cache tant qu'un écran a pris la main (la pause ouverte) : tout est
+alors caché. Pendant le combat de la salle, il laisse l'écran au combat et ne
+garde qu'une seule ligne, le rappel « Pause, commandes et règles : Start |
+Échap » : la manette et le clavier de la ligne de la pause, tirés des liaisons
+(une liaison changée change le rappel). Le rappel est posé sur un petit fond
+plein au coin bas gauche, avec les réglages du panneau (la marge, la largeur,
+une rangée de hauteur, la taille et les couleurs du texte), sans aucun réglage
+nouveau, et il reste hors du disque de sol comme le panneau. La salle nettoyée,
+le panneau revient entier et le rappel se cache.
 
 **Ce que le bandeau affiche.** Une phrase sur un fond plein, dans le coin haut
 droit de l'écran, quand l'écran ne dit pas seul ce qui se passe :
@@ -1946,10 +1952,18 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     étroit est vu fautif) et n'y laisse aucune rangée vide (une rangée de trop est
     vue) ; la phrase du combo dit les chiffres des réglages des couches, change
     avec eux, ne dit que les couches disponibles, et manque quand le morceau n'a
-    pas ses couches ; le panneau se cache tant qu'un écran a pris la main ; et la géométrie : à 1280 × 720, 1600 × 900, 1920 × 1080 et
+    pas ses couches ; le panneau se cache tant qu'un écran a pris la main, rappel
+    compris ; ce qui se voit se décide en une fonction pure (écran ouvert : rien ;
+    combat : la toile et le rappel ; sinon la toile et le panneau) ; le rappel dit
+    « Pause, commandes et règles : Start | Échap » tiré de la ligne de la pause, n'est
+    pas dans les textes du panneau, ne reçoit aucune entrée, a les couleurs et la
+    taille des réglages, tient sur sa rangée et se pose en bas à gauche à la marge, et
+    une liaison de la pause changée (Échap pour Tab) le change ; et la géométrie : à
+    1280 × 720, 1600 × 900, 1920 × 1080 et
     1280 × 800 (Steam Deck), avec la caméra de la scène, ni le héros ni aucun de 32
     points du cercle de rayon 2 × `rayonDeLaZone` + rayon du héros autour de lui ne
-    tombent sous le panneau. Un panneau agrandi jusqu'au centre est vu fautif, et un
+    tombent sous le panneau, ni sous le rappel. Un panneau ou un rappel agrandi
+    jusqu'au centre est vu fautif, et un
     `rayonDeLaZone` doublé dans la donnée déplace la borne et fait couvrir le disque ;
   - `BandeauDeLAreneTests` : la phrase de chaque état de la salle ; rien sans
     salle, avec une salle éteinte ou refusée, sous la pause, ni quand le héros est
@@ -1965,13 +1979,14 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     seul bandeau, relié au héros ; l'un et l'autre suivent la salle de la scène ; et
     aucune toile n'est posée dans la scène ;
   - `SalleEnSceneTests` : le bandeau suit la salle de l'attente à la porte ouverte,
-    et le panneau se cache pendant le combat, puis revient ;
+    et pendant le combat le panneau ne laisse que le rappel de la pause (fond et
+    textes éteints, rappel allumé), puis revient entier la salle nettoyée ;
   - `ReglesDuHerosTests` : les deux tableaux de réglages du panneau (celui de
     « Le héros » et celui-ci).
 - La capture `-larsenScenario legendes`, regardée à l'œil : l'arène au départ, sans
   ennemi, le cercle de départ à droite du héros, le bandeau qui dit comment lancer la
   salle, le panneau à six phrases, « Vie » et les cinq carrés lisibles ; puis la salle
-  lancée, un ennemi à portée qui annonce son coup sur le héros, le panneau caché, le
+  lancée, un ennemi à portée qui annonce son coup sur le héros, le panneau réduit à son rappel de la pause, le
   bandeau qui annonce la première vague, combo affiché, la zone entière visible et rien
   qui passe sur le héros. La chute se photographie avec la mort (`-larsenScenario mort`).
 
@@ -1981,7 +1996,7 @@ Il lance le build sans rien savoir et lit les commandes à l'écran, sans être 
 la salle attend. Il essaie ses cinq gestes sur le mannequin, entre dans le cercle,
 puis joue la salle d'un trait. Il dit si chaque geste juste se sent, la parade
 comprise (LB, ou le clic droit) ;
-si le panneau lui manque une fois caché par le combat, et si le bandeau le gêne :
+si le panneau lui manque une fois réduit à son rappel par le combat, et si le bandeau le gêne :
 leur taille, leur place, la lisibilité du texte au
 canapé comme sur un Steam Deck. Dans la pause, il mesure le retard du son à
 l'oreille, dit si le témoin bat bien avec le son une fois la mesure faite, et le
