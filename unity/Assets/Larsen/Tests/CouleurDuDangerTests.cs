@@ -297,6 +297,30 @@ namespace Larsen.Tests
             return lues;
         }
 
+        // Le texte du mannequin fabriqué pour un mannequin d'essai touché une fois : chaque graphique de sa toile tel que
+        // le joueur le voit.
+        static IEnumerable<(string ou, Color couleur)> CouleursDuMannequin()
+        {
+            var lues = new List<(string ou, Color couleur)>();
+            var reglages = HerosTests.ReglageLivre();
+            var objet = new GameObject("Mannequin d'essai", typeof(CapsuleCollider));
+            var mannequin = objet.AddComponent<Mannequin>();
+            try
+            {
+                mannequin.Encaisser(reglages, reglages.degatsDuCoup);
+                Assert.That(mannequin.Toile, Is.Not.Null, "aucune toile fabriquée : sa couleur ne serait pas lue");
+                var graphiques = mannequin.Toile.GetComponentsInChildren<Graphic>(true);
+                Assert.That(graphiques, Is.Not.Empty, "la toile du mannequin n'a aucun graphique : sa couleur ne serait pas lue");
+                foreach (var graphique in graphiques) lues.Add(("texte du mannequin fabriqué, " + graphique.name, graphique.color));
+            }
+            finally
+            {
+                Object.DestroyImmediate(objet);
+                Object.DestroyImmediate(reglages);
+            }
+            return lues;
+        }
+
         // Les panneaux posés dans la scène : on lit les couleurs que leur donnent les réglages du héros qu'ils suivent.
         static IEnumerable<(string ou, Color couleur)> CouleursDesPanneauxDeLaScene(Scene scene)
         {
@@ -362,6 +386,7 @@ namespace Larsen.Tests
             lues.AddRange(CouleursDuCompteur());
             lues.AddRange(CouleursDuPanneau());
             lues.AddRange(CouleursDesReperes());
+            lues.AddRange(CouleursDuMannequin());
             return lues;
         }
 

@@ -640,7 +640,9 @@ les distances, ni le moment où une action part.
 - Le mannequin touché s'éclaire en blanc le temps de son éclair.
 - Aucun de ces effets ne prend la couleur du danger.
 
-**Le mannequin** encaisse sans riposter.
+**Le mannequin** encaisse sans riposter. Au-dessus de lui reste écrit le nombre
+de coups reçus et ce qu'a valu le dernier (« 2 coups · dernier : 15 »), remis à
+zéro à la relance.
 
 ### Les réglages du héros
 
@@ -692,6 +694,8 @@ un test garde ce tableau égal à l'asset.
 | taille de l'éclat | `tailleDeLEclat` | 0,6 m |
 | durée de l'éclat | `dureeDeLEclat` | 0,12 s |
 | durée de l'éclair du mannequin | `dureeDeLEclairDuMannequin` | 0,15 s |
+| taille du texte du mannequin | `tailleDuTexteDuMannequin` | 20 points |
+| hauteur du texte du mannequin | `hauteurDuTexteDuMannequin` | 1,6 m au-dessus de son milieu |
 | côté d'une marque de vie | `tailleDUneMarque` | 28 pixels de la toile |
 | écart entre deux marques | `ecartEntreLesMarques` | 10 pixels |
 | marge de la jauge | `margeDeLaJauge` | 24 pixels du coin haut gauche |

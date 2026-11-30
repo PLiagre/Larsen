@@ -114,6 +114,12 @@ namespace Larsen
         [Tooltip("s : le mannequin touché s'éclaire")]
         public float dureeDeLEclairDuMannequin;
 
+        [Header("Le mannequin")]
+        [Tooltip("points : la taille du texte qui reste écrit au-dessus du mannequin")]
+        public int tailleDuTexteDuMannequin;
+        [Tooltip("m : au-dessus du milieu du mannequin, là où le texte se place")]
+        public float hauteurDuTexteDuMannequin;
+
         [Header("La jauge de vie")]
         [Tooltip("pixels de référence de la toile : le côté d'une marque de vie")]
         public float tailleDUneMarque;
