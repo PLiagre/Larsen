@@ -108,7 +108,7 @@ def test_un_modele_hors_de_l_abonnement_se_refuse(tmp_path):
 
 
 def test_un_harnais_inconnu_se_refuse(tmp_path):
-    _refus(tmp_path, _avec_chef("codex/opus@high"), "[agents].chef : outil inconnu 'codex' (connus : claude)")
+    _refus(tmp_path, _avec_chef("codex/opus@high"), "[agents].chef : outil inconnu 'codex' (connus : antigravity, claude)")
 
 
 def test_un_effort_inconnu_se_refuse(tmp_path):
@@ -161,7 +161,7 @@ def test_le_delai_la_capacite_et_le_plafond_se_lisent_ou_prennent_leur_defaut(pr
     assert all(projet.delai(role) == 1800 for role in ROLES), "sans [delais], trente minutes"
     assert (projet.capacite("vps"), projet.capacite("pc"), projet.plafond("claude")) == (1, 1, None)
     assert (vrai.delai("chef"), vrai.delai("lecteur")) == (3600, 600)
-    assert (vrai.capacite("vps"), vrai.capacite("pc"), vrai.plafond("claude")) == (2, 2, 4)
+    assert (vrai.capacite("vps"), vrai.capacite("pc"), vrai.plafond("claude"), vrai.plafond("antigravity")) == (2, 2, 4, 2)
     with pytest.raises(ProjetIncomplet, match="depanneur"):
         projet.agent("depanneur")
 
@@ -172,8 +172,15 @@ def test_la_table_des_roles_a_six_lignes_et_dit_le_parallelisme_et_le_poids_du_t
     assert lignes[1].split() == ["cto", "claude-fable-5-2", "high", "1800", "s"]
     assert lignes[5].split() == ["lecteur", "claude-haiku-5-5", "medium", "600", "s"]
     assert lignes[6].split() == ["testeur", "claude-opus-5-5", "high", "2700", "s"]
-    assert lignes[-3:] == ["lots en même temps : vps 2, pc 2", "agents en même temps : claude 4",
-                           "verdict du testeur : il informe ; le « oui » du propriétaire ouvre l'étape suivante"]
+    assert lignes[8:11] == [
+        "lots en même temps : vps 2, pc 2",
+        "agents en même temps : antigravity 2, claude 4",
+        "verdict du testeur : il informe ; le « oui » du propriétaire ouvre l'étape suivante",
+    ]
+    assert lignes[11] == ""
+    assert lignes[12] == "chaîne secondaire (studio, active) : antigravity/gemini-4-neon@xhigh (2700 s)"
+    assert "fournisseurs assets : modele_3d=blender, animation=blender, son=synthese, musique=synthese" == lignes[13]
+    assert "PR en attente de validation du propriétaire" in lignes[14]
     assert table_des_roles(projet).splitlines()[-3:] == [
         "lots en même temps : vps 1, pc 1", "agents en même temps : sans plafond",
         "verdict du testeur : il informe ; le « oui » du propriétaire ouvre l'étape suivante"]

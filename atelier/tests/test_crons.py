@@ -45,7 +45,18 @@ def test_la_demo_se_regarde_toutes_les_dix_minutes_tous_les_jours():
     for jour in ("1", "5", "7"):
         assert _roles("18:13", jour) == ["demo"]
         assert _roles("03:03", jour) == ["demo"]
-    assert _roles("18:23") == ["demo"] and _roles("18:17") == []
+    assert _roles("18:23") == ["demo"] and _roles("18:19") == []
+
+
+def test_le_studio_passe_toutes_les_dix_minutes_sans_collision():
+    """La chaîne secondaire d'assets se réveille aux minutes :x7, sans jamais
+    chevaucher le pilote (paires), la démo (:x3), la veille (06:45) ou le journal (07:15)."""
+    heure = [f"10:{m:02d}" for m in range(60)]
+    studio_tours = [q for q in heure if "studio" in _roles(q)]
+    assert studio_tours == ["10:07", "10:17", "10:27", "10:37", "10:47", "10:57"]
+    for q in studio_tours:
+        assert _roles(q) == ["studio"], f"collision sur {q}"
+    assert _roles("18:17") == ["studio"]
 
 
 def test_le_prochain_reveil():

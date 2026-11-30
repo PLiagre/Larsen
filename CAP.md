@@ -69,6 +69,7 @@ Sur les machines :
 | le PC | deux runners (`pc-larsen`, `pc-larsen-2`), lancés dans la session ouverte par deux tâches planifiées | `pc\Installer_Runners.cmd` |
 | le PC | `dotnet` 10 (le SDK 10.0.404, à côté du SDK 8) : un lot `pc` qui touche `coeur/` y joue les tests du cœur | `winget install Microsoft.DotNet.SDK.10`, dans un terminal administrateur |
 | le PC | la tâche planifiée du testeur, `LarsenTesteur` | `pc\Installer_Testeur.cmd` |
+| le dépôt | la chaîne secondaire d'assets (`studio`, Neon `xhigh`, Blender 5.2, synthèse 48 kHz, `asset-pc.yml`, provenance Steam) | [docs/STUDIO.md](docs/STUDIO.md) |
 
 **Reste.** Rien de cela ne retient un lot.
 
@@ -77,6 +78,7 @@ Sur les machines :
 | la protection de master (`tests` et `gitleaks` exigés) | GitHub la refuse à un dépôt privé sans formule payante : c'est une dépense. Sans elle, le pilote ne fusionne toujours qu'après la CI verte et la relecture, mais rien n'empêche une fusion à la main avant le vert | propriétaire |
 | les runners du PC en service | ils tournent sans mot de passe, donc seulement session ouverte : un PC redémarré sans ouvrir la session ne prend aucun lot. Les passer en service demande le mot de passe Windows du compte | propriétaire, s'il le veut |
 | l'outil du testeur (`jouer_le_build.ps1`) essayé sur un build de Larsen | il lance le jeu seul, mais n'a encore joué aucun build : il prend l'écran, et ne s'essaie que le propriétaire loin du clavier | mode direct, avec l'accord du propriétaire |
+| l'activation unique du Studio sur le VPS et le PC | lancer `bash atelier/crons/installer_studio.sh` puis connecter `agy` (Google AI Pro) sur le VPS, et lancer `pc\Installer_Studio.cmd` (Blender LTS + audio) sur le PC | propriétaire |
 
 ## Les étapes
 

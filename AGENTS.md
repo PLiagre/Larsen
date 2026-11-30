@@ -47,6 +47,11 @@ construit. Le détail : [docs/WORKFLOW.md](docs/WORKFLOW.md).
 - Les rôles, leurs modèles et leurs délais : `python3 -m atelier agents`.
   Changer un rôle de modèle, c'est changer une ligne de
   [`atelier.toml`](atelier.toml).
+- **La chaîne secondaire (Studio)** crée les assets (3D, animations, sons,
+  musique) en parallèle du code, dirigée par **Gemini 4 Neon**
+  (`antigravity/gemini-4-neon@xhigh`) sur issues `asset` et PR `asset/...`
+  qui attendent toujours la validation visuelle/audio du propriétaire
+  ([docs/STUDIO.md](docs/STUDIO.md)).
 
 ## 2. Le mode direct — réparer, retoucher, changer la chaîne
 
@@ -115,11 +120,12 @@ Héritées de Forge, où chacune a coûté un défaut.
 
 | chemin | quoi |
 |---|---|
-| `docs/` | la vision, les règles du jeu, le workflow, les étapes préparées |
-| `atelier/` | la chaîne : le pilote, les rôles, le journal ; `crons/` pour le VPS ([atelier/CLAUDE.md](atelier/CLAUDE.md)) |
-| `pc/` | les lanceurs Windows de la chaîne |
+| `docs/` | la vision, les règles du jeu, le workflow, le studio d'assets, les étapes préparées |
+| `atelier/` | la chaîne : le pilote, les rôles, le studio, le journal ; `crons/` pour le VPS ([atelier/CLAUDE.md](atelier/CLAUDE.md)) |
+| `pc/` | les lanceurs Windows de la chaîne et du studio |
 | `coeur/` | les règles du jeu en C# sans Unity : l'horloge, le jugement du temps. Posé par le premier lot |
 | `unity/` | le projet Unity : le jeu, ses tests EditMode, et les outils d'éditeur que la chaîne appelle, la capture et le build ([unity/CLAUDE.md](unity/CLAUDE.md)) |
-| `outils/` | les outils en Python : la découpe d'un morceau généré. Posé par son lot |
+| `outils/` | les outils en Python : découpe musicale et pipeline d'assets (`outils/assets/`) |
+| `assets/` | les recettes, le catalogue et la provenance Steam de la chaîne secondaire d'assets |
 
 Les commandes pour tester : [CLAUDE.md](CLAUDE.md).

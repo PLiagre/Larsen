@@ -44,8 +44,17 @@ from .projet import Agent
 
 WINDOWS = sys.platform.startswith("win")
 
-# Les clés qu'on retire avant de lancer un agent.
-CLES_API = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "CURSOR_API_KEY")
+# Les clés qu'on retire avant de lancer un agent (Claude Code ou Antigravity CLI) :
+# leur présence ferait basculer la facture de l'abonnement vers l'API à l'unité.
+CLES_API = (
+    "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "CURSOR_API_KEY",
+    "GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_API_KEY", "AGY_ADC_AUTH",
+)
+# Fichier temporaire dans le chantier où `executer` dépose la consigne pour
+# Antigravity CLI (`agy -p "@.atelier/consigne-studio.md …"`), nettoyé dès la
+# fin de l'appel : la consigne n'entre jamais dans l'argv, et stdin reste fermé.
+FICHIER_CONSIGNE_AGY = ".atelier/consigne-studio.md"
+INVITE_AGY = f"@{FICHIER_CONSIGNE_AGY}\n\nApplique intégralement cette consigne."
 
 # Le jeton longue durée de Claude Code (`claude setup-token`), rangé par le
 # propriétaire dans un fichier en mode 600. Il est lu ici et passé à l'enfant
@@ -75,18 +84,20 @@ GARDE = Path(__file__).resolve().parent / "garde_commandes.py"
 _QUOTA = re.compile(
     r"rate.?limit|usage limit|quota|too many requests|\b429\b|limit reached|"
     r"you'?ve hit your|out of credits|out of usage|insufficient_quota|credit balance|"
-    r"plan limit|overloaded", re.I)
+    r"plan limit|overloaded|model unavailable", re.I)
 _AUTH = re.compile(
     r"unauthori[sz]ed|\b401\b|not logged in|log ?in required|please (log|sign) ?in|"
     r"invalid (api )?key|token (has )?expired|session expired|oauth|setup-token|"
-    r"authentication (failed|required|error)", re.I)
+    r"authentication (failed|required|error)|sign in required", re.I)
 # Le harnais refuse l'appel tel que la chaîne le construit : une option qu'il
 # ne connaît pas, une valeur de réglage qu'il refuse. C'est le réglage ou la
 # version du harnais qui est en cause, pas l'agent.
-_APPEL = re.compile(r"error: unknown option '|error: unexpected argument '|unknown variant `|error loading config",
-                    re.I)
+_APPEL = re.compile(
+    r"error: unknown option '|error: unexpected argument '|unknown variant `|error loading config|"
+    r"unknown model|invalid effort|thinking level is unsupported", re.I)
 # Ce que dit le harnais quand la session demandée n'est pas celle qu'on croit.
-_SESSION_INCONNUE = re.compile(r"No conversation found with session ID", re.I)
+_SESSION_INCONNUE = re.compile(
+    r"No conversation found with session ID|conversation .{0,80}not found|unknown conversation", re.I)
 _SESSION_PRISE = re.compile(r"Session ID \S+ is already in use", re.I)
 
 # Les codes d'un outil qui n'a pas démarré : introuvable (127) ou refusé par
@@ -95,7 +106,7 @@ CODES_INSTALLATION = (126, 127)
 CODE_COUPE = 124
 LIBELLES = {"quota": "quota épuisé", "auth": "session de l'abonnement expirée ou absente",
             "installation": "ne démarre pas", "appel": "refuse l'appel (option, effort ou réglage)"}
-_SECRET = re.compile(r"\b(sk-[A-Za-z0-9_-]{8,}|[A-Za-z0-9_-]{40,})")
+_SECRET = re.compile(r"\b(sk-[A-Za-z0-9_-]{8,}|AIza[A-Za-z0-9_-]{20,}|msy_[A-Za-z0-9_-]{8,}|[A-Za-z0-9_-]{40,})")
 
 
 def cause_de_refus(code: int, texte: str) -> str | None:
@@ -175,6 +186,9 @@ def environnement(outil: str = "claude") -> dict[str, str]:
         jeton = FICHIER_JETON_CLAUDE.read_text(encoding="utf-8").strip()
         if jeton:
             env["CLAUDE_CODE_OAUTH_TOKEN"] = jeton
+    if outil == "antigravity":
+        # Empêche une mise à jour automatique du binaire en plein tour cron.
+        env["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true"
     env["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = "1"
     return env
 
@@ -223,9 +237,44 @@ def reglages(appel: Appel) -> dict:
                                       "hooks": [{"type": "command", "command": commande}]}]}}
 
 
-def argv(agent: Agent, appel: Appel, *, reprise: bool, windows: bool | None = None) -> list[str]:
+def modele_antigravity(agent: Agent) -> str:
+    """Le slug de modèle exact pour `agy --model` : `gemini-4-neon-xhigh`
+    quand l'effort est demandé et que le modèle ne porte pas déjà son suffixe."""
+    if agent.effort and not re.search(r"-(?:low|medium|high|xhigh)$", agent.modele, re.I):
+        return f"{agent.modele}-{agent.effort}"
+    return agent.modele
+
+
+def _argv_antigravity(agent: Agent, appel: Appel, *, reprise: bool, delai: int | None = None) -> list[str]:
+    """L'argv exact pour Antigravity CLI (`agy`) en mode non interactif.
+    La consigne est déposée dans `FICHIER_CONSIGNE_AGY` par `executer` et
+    référencée par `@fichier` : elle n'apparaît jamais dans l'argv et ne
+    dépend pas d'un stdin ouvert."""
+    mode = "plan" if appel.lecture_seule else os.environ.get("ATELIER_AGY_MODE", "accept-edits")
+    commande = [
+        agent.binaire, "-p", INVITE_AGY,
+        "--model", modele_antigravity(agent),
+        "--output-format", "stream-json",
+        "--mode", mode,
+    ]
+    if agent.effort:
+        commande += ["--effort", agent.effort]
+    if appel.session and reprise:
+        commande += ["--conversation", appel.session]
+    if appel.schema:
+        commande += ["--json-schema", json.dumps(appel.schema, ensure_ascii=False)]
+    if delai and delai > 0:
+        commande += ["--print-timeout", f"{delai}s"]
+    return commande
+
+
+def argv(agent: Agent, appel: Appel, *, reprise: bool, windows: bool | None = None,
+         delai: int | None = None) -> list[str]:
     """L'argv exact. Construit ici, exécuté par `invoquer`, jamais recomposé.
-    La consigne n'y est pas : elle passe par l'entrée standard."""
+    La consigne n'y est pas : elle passe par l'entrée standard (Claude Code)
+    ou par un fichier de consigne temporaire (Antigravity CLI)."""
+    if agent.outil == "antigravity":
+        return _argv_antigravity(agent, appel, reprise=reprise, delai=delai)
     windows = WINDOWS if windows is None else windows
     # En flux : chaque message de l'agent s'écrit dès qu'il existe, avec ce
     # qu'il a coûté. Un appel coupé garde donc sa trace et sa mesure.
@@ -269,11 +318,18 @@ def _evenements(sortie: str) -> list[dict]:
 
 
 def _jetons(usage: dict) -> dict:
-    """Les jetons d'un usage de l'API, sous nos noms."""
-    return {"entree": usage.get("input_tokens") or usage.get("inputTokens") or 0,
-            "sortie": usage.get("output_tokens") or usage.get("outputTokens") or 0,
-            "cache_lu": usage.get("cache_read_input_tokens") or usage.get("cacheReadInputTokens") or 0,
-            "cache_ecrit": usage.get("cache_creation_input_tokens") or usage.get("cacheCreationInputTokens") or 0}
+    """Les jetons d'un usage, sous nos noms."""
+    base = {
+        "entree": usage.get("input_tokens") or usage.get("inputTokens") or 0,
+        "sortie": usage.get("output_tokens") or usage.get("outputTokens") or 0,
+        "cache_lu": (usage.get("cache_read_input_tokens") or usage.get("cacheReadInputTokens")
+                     or usage.get("cache_read_tokens") or 0),
+        "cache_ecrit": usage.get("cache_creation_input_tokens") or usage.get("cacheCreationInputTokens") or 0,
+    }
+    reflexion = usage.get("thinking_tokens") or usage.get("thinkingTokens") or 0
+    if reflexion:
+        base["reflexion"] = reflexion
+    return base
 
 
 @dataclass
@@ -285,6 +341,59 @@ class Lecture:
     mesure: dict = field(default_factory=dict)
     session: str | None = None
     fini: bool = False
+
+
+def _est_flux_antigravity(evenements: list[dict]) -> bool:
+    return any("event" in e or ("conversation_id" in e and "status" in e) for e in evenements)
+
+
+def _lire_flux_antigravity(evenements: list[dict]) -> Lecture:
+    """Lit le flux NDJSON (`init`, `step_update`, `result`) ou l'enveloppe JSON
+    d'Antigravity CLI (`agy`). Un statut différent de `SUCCESS` vaut erreur."""
+    lecture = Lecture()
+    lecture.session = next((e.get("conversation_id") for e in evenements if e.get("conversation_id")), None)
+    init = next((e for e in evenements if e.get("event") == "init"), None)
+    modele_init = (init or {}).get("model") or "antigravity"
+    resultat = next((e for e in reversed(evenements)
+                     if e.get("event") == "result" or ("status" in e and "event" not in e)), None)
+    mesure: dict = {}
+    if resultat is not None:
+        lecture.fini = True
+        statut = str(resultat.get("status") or "").upper()
+        erreur = bool(statut and statut != "SUCCESS") or bool(resultat.get("error"))
+        reponse = resultat.get("response") if isinstance(resultat.get("response"), str) else ""
+        msg_erreur = resultat.get("error") if isinstance(resultat.get("error"), str) else ""
+        lecture.texte = reponse or msg_erreur
+        if isinstance(resultat.get("structured_output"), dict):
+            lecture.sortie = resultat["structured_output"]
+        elif isinstance(resultat.get("structured_output"), str):
+            try:
+                lu = json.loads(resultat["structured_output"])
+                if isinstance(lu, dict):
+                    lecture.sortie = lu
+            except ValueError:
+                pass
+        usage = resultat.get("usage")
+        modeles = {str(resultat.get("model") or modele_init): _jetons(usage)} if isinstance(usage, dict) else None
+        duree = resultat.get("duration_seconds")
+        mesure |= {
+            "tours": resultat.get("num_turns"),
+            "duree": round(duree) if isinstance(duree, (int, float)) else None,
+            "modeles": modeles,
+            "erreur": erreur,
+            "statut": statut if erreur and statut else None,
+        }
+    else:
+        deltas = []
+        for e in evenements:
+            if e.get("event") == "step_update" and isinstance(e.get("step_update"), dict):
+                morceau = e["step_update"].get("text_delta")
+                if isinstance(morceau, str):
+                    deltas.append(morceau)
+        lecture.texte = "".join(deltas).strip()
+        mesure |= {"coupe": True}
+    lecture.mesure = {k: v for k, v in mesure.items() if v is not None and v is not False}
+    return lecture
 
 
 def lire_flux(sortie: str) -> Lecture:
@@ -299,6 +408,8 @@ def lire_flux(sortie: str) -> Lecture:
     coupé ne l'a pas écrit : ses jetons se relèvent alors message par message,
     son coût reste inconnu, et la mesure dit `coupe`."""
     evenements = _evenements(sortie)
+    if evenements and _est_flux_antigravity(evenements):
+        return _lire_flux_antigravity(evenements)
     lecture = Lecture()
     lecture.session = next((e.get("session_id") for e in evenements if e.get("session_id")), None)
     limites = [e["rate_limit_info"]["unifiedWindows"] for e in evenements
@@ -405,6 +516,13 @@ def executer(commande: list[str], cwd: Path, env: dict[str, str], delai: int, co
         commande, env = lancement(commande, env)
     except Introuvable as e:
         return 127, "", str(e)
+    par_fichier = any(FICHIER_CONSIGNE_AGY in morceau for morceau in commande)
+    fichier_consigne = Path(cwd) / FICHIER_CONSIGNE_AGY if par_fichier else None
+    dossier_atelier_cree = False
+    if fichier_consigne is not None:
+        dossier_atelier_cree = not fichier_consigne.parent.exists()
+        fichier_consigne.parent.mkdir(parents=True, exist_ok=True)
+        fichier_consigne.write_text(consigne, encoding="utf-8")
     jetable = trace is None
     if jetable:
         descripteur, nom = tempfile.mkstemp(prefix="appel-", suffix=".jsonl")
@@ -415,17 +533,19 @@ def executer(commande: list[str], cwd: Path, env: dict[str, str], delai: int, co
     try:
         with trace.open("wb") as sortie, erreurs.open("wb") as err:
             try:
-                processus = subprocess.Popen(commande, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=sortie,
+                entree = subprocess.DEVNULL if par_fichier else subprocess.PIPE
+                processus = subprocess.Popen(commande, cwd=cwd, env=env, stdin=entree, stdout=sortie,
                                              stderr=err, start_new_session=not WINDOWS)
             except FileNotFoundError:
                 return 127, "", f"binaire introuvable : {commande[0]}"
             except OSError as e:
                 return 126, "", f"ne démarre pas : {commande[0]} ({e})"
-            try:
-                processus.stdin.write(consigne.encode("utf-8"))
-                processus.stdin.close()
-            except OSError:
-                pass
+            if not par_fichier and processus.stdin is not None:
+                try:
+                    processus.stdin.write(consigne.encode("utf-8"))
+                    processus.stdin.close()
+                except OSError:
+                    pass
             try:
                 code = processus.wait(timeout=delai)
                 dit = ""
@@ -436,6 +556,13 @@ def executer(commande: list[str], cwd: Path, env: dict[str, str], delai: int, co
         lu = trace.read_text(encoding="utf-8", errors="replace")
         return code, lu, dit or erreurs.read_text(encoding="utf-8", errors="replace")
     finally:
+        if fichier_consigne is not None and fichier_consigne.exists():
+            fichier_consigne.unlink()
+            if dossier_atelier_cree:
+                try:
+                    fichier_consigne.parent.rmdir()
+                except OSError:
+                    pass
         if erreurs.exists() and (jetable or erreurs.stat().st_size == 0):
             erreurs.unlink()
         if jetable and trace.exists():
@@ -456,7 +583,8 @@ def invoquer(agent: Agent, appel: Appel, cwd: Path, delai: int, *,
         env = environnement(agent.outil) | dict(appel.environnement)
         for essai in (1, 2):
             consigne = appel.suite if reprise and appel.suite else appel.consigne
-            code, brut, err = executeur(argv(agent, appel, reprise=reprise), Path(cwd), env, delai, consigne, trace)
+            code, brut, err = executeur(argv(agent, appel, reprise=reprise, delai=delai),
+                                        Path(cwd), env, delai, consigne, trace)
             if essai == 1 and appel.session and code not in (0, CODE_COUPE):
                 if reprise and _SESSION_INCONNUE.search(f"{brut}\n{err}"):
                     reprise = False
@@ -479,9 +607,13 @@ def invoquer(agent: Agent, appel: Appel, cwd: Path, delai: int, *,
         return Resultat(agent=None, code=code, attente=True, mesure=lecture.mesure,
                         raison=f"{agent} : {LIBELLES[cause]}" + (f" (« {pourquoi} »)" if pourquoi else ""))
     texte = lecture.texte if code == 0 else f"{lecture.texte}\n{err}".strip()
+    if agent.outil == "antigravity":
+        session = lecture.session or (appel.session if reprise else None)
+    else:
+        session = appel.session or lecture.session
     return Resultat(agent=agent, code=code, texte=texte, sortie=lecture.sortie if code == 0 else None,
                     raison=err.strip() if code == CODE_COUPE else "", mesure=lecture.mesure,
-                    session=appel.session or lecture.session, neuve=bool(appel.session) and not reprise,
+                    session=session, neuve=bool(session) and not reprise,
                     trace=str(trace) if trace else "")
 
 

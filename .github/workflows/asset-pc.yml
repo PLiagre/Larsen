@@ -1,0 +1,80 @@
+name: asset-pc
+
+# Exécution côté PC Windows d'une recette d'asset préparée par Neon sur le VPS
+# (Blender 5.2 LTS, commits Git LFS lourds, GPU / ACE-Step, vérifications Unity).
+#
+# Déclenché uniquement par `workflow_dispatch` depuis le pilote studio du VPS,
+# jamais sur `pull_request` : une fourche ne lance rien sur le PC. Tourne sur
+# les runners `pc-larsen` / `pc-larsen-2` dans la session Windows ouverte du
+# propriétaire (`pc\Installer_Runners.cmd`), dans son chantier dédié
+# `.atelier\chantiers\asset-pc`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: "l'issue de l'asset"
+        required: true
+      recette:
+        description: "dossier relatif de la recette (ex. assets/recettes/heros)"
+        required: true
+      chantier:
+        description: "chantier PC dédié aux assets (asset-pc, asset-pc-2…)"
+        required: false
+        default: asset-pc
+
+permissions:
+  contents: read
+
+jobs:
+  asset:
+    runs-on: [self-hosted, Windows, unity]
+    timeout-minutes: 120
+    steps:
+      - name: Produire, vérifier et livrer l'asset sur le PC
+        shell: powershell
+        env:
+          ISSUE: ${{ inputs.issue }}
+          RECETTE: ${{ inputs.recette }}
+          CHANTIER: ${{ inputs.chantier || 'asset-pc' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Ajoute Antigravity CLI, outils npm (meshy-cli) et Blender 5.x au PATH du runner.
+          $blenderDirs = Get-ChildItem 'C:\Program Files\Blender Foundation' -Directory -Filter 'Blender *' -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending | Select-Object -ExpandProperty FullName
+          $extra = @("$env:USERPROFILE\.local\bin", "$env:LOCALAPPDATA\agy\bin", "$env:APPDATA\npm") + $blenderDirs
+          $env:PATH = (($extra | Where-Object { $_ -and (Test-Path $_) }) -join ';') + ";$env:PATH"
+          if ($env:CHANTIER -notmatch '^asset-pc(-[0-9]+)?$') { throw "chantier inconnu : $env:CHANTIER" }
+          if ($env:RECETTE -notmatch '^[a-zA-Z0-9_./-]+$' -or $env:RECETTE -match '\.\.') {
+            throw "chemin de recette invalide : $env:RECETTE"
+          }
+          git -C D:\Larsen fetch --quiet --prune origin
+          $atelier = "D:\Larsen\.atelier\pilote-$env:CHANTIER"
+          if (-not (Test-Path "$atelier\.git")) { git -C D:\Larsen worktree add --force --detach $atelier origin/master }
+          git -C $atelier checkout --quiet --force --detach origin/master
+          $env:PYTHONPATH = $atelier
+          $env:PYTHONUTF8 = '1'
+          py -m atelier --projet $atelier studio-pc --depot-local D:\Larsen --issue $env:ISSUE `
+            --recette $env:RECETTE --chantier $env:CHANTIER --vendor D:\Larsen\unity\Assets\Vendor
+
+  repondre:
+    needs: asset
+    if: ${{ always() && needs.asset.result != 'success' }}
+    runs-on: [self-hosted, Windows, unity]
+    timeout-minutes: 10
+    steps:
+      - name: Marquer l'attente sur l'asset
+        shell: powershell
+        env:
+          ISSUE: ${{ inputs.issue }}
+          CHANTIER: ${{ inputs.chantier || 'asset-pc' }}
+          RAISON: "le passage PC studio est tombé sans répondre (travail `asset` : ${{ needs.asset.result }}, ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $atelier = 'D:\Larsen\.atelier\pilote-asset-pc'
+          if ($env:CHANTIER -match '^asset-pc(-[0-9]+)?$' -and (Test-Path "D:\Larsen\.atelier\pilote-$env:CHANTIER\atelier")) {
+            $atelier = "D:\Larsen\.atelier\pilote-$env:CHANTIER"
+          }
+          $env:PYTHONPATH = $atelier
+          $env:PYTHONUTF8 = '1'
+          py -m atelier --projet $atelier studio-marquer-attente --issue $env:ISSUE --raison $env:RAISON

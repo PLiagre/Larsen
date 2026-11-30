@@ -1,0 +1,165 @@
+# La chaîne secondaire (Studio) — création d'assets par Neon
+
+Larsen dispose de **deux chaînes autonomes et indépendantes** :
+
+| chaîne | harnais & modèle | rôle | issues / branches | fusion |
+|---|---|---|---|---|
+| **principale** (code) | Claude Code (`fable`, `opus`, `sonnet`, `haiku`) | code du jeu (`coeur/`, `unity/*.cs`, `outils/`) | `lot` / `lot/<n>-<slug>` | auto après CI + relecture |
+| **secondaire** (`studio`) | **Antigravity CLI (`agy`) · Gemini 4 Neon (`xhigh`)** | **assets 3D, animations, sons (SFX), musique** | `asset` / `asset/<n>-<slug>` | **manuelle ou commentaire `oui` du propriétaire** |
+
+Les deux chaînes ne partagent ni leurs issues, ni leurs branches, ni leurs
+marques (`<!-- atelier ... -->` vs `<!-- studio ... -->`), ni leurs quotas
+d'abonnement. Un lot de la chaîne principale ignore les issues `asset` ; la
+chaîne secondaire ignore les issues `lot` et ne peut jamais modifier `coeur/`
+ni la machinerie `atelier/`.
+
+---
+
+## 1. Comment Neon orchestre le studio
+
+**Gemini 4 Neon** en raisonnement très élevé (`antigravity/gemini-4-neon@xhigh`)
+est l'unique chef d'orchestre :
+
+1. **Audit autonome du projet (VPS)** — toutes les 10 minutes sur le VPS
+   (`:07, :17, :27, :37, :47, :57`), le pilote `python3 -m atelier studio`
+   vérifie la file. S'il reste de la place (`en_attente_max`), Neon relit
+   `docs/VISION.md`, `docs/REGLES.md`, `CAP.md`, `unity/Assets/Larsen/`,
+   `musique/`, `assets/catalogue.json` et `assets/provenance.json`, puis ouvre
+   des issues `asset` prioritaires sans doublon.
+2. **Conception de la recette (VPS)** — Neon prend une issue `asset` (`pret`),
+   travaille dans son worktree `.atelier/chantiers/asset-<n>` sur la branche
+   `asset/<n>-<slug>`, et écrit la recette reproductible dans
+   `assets/recettes/<id>/` (`spec.json` + script `bpy` Blender ou recette
+   audio). Le pilote retire tout chemin interdit, pousse la branche et ouvre
+   une PR brouillon.
+3. **Production binaire, contrôles et aperçus (PC Windows)** — pour les
+   catégories qui nécessitent Blender, Git LFS (`.fbx`, `.blend`, `.wav`,
+   `.png`), GPU ou Unity (`3d`, `animation`, `musique`, ou tout asset marqué
+   `pc`), le pilote déclenche `.github/workflows/asset-pc.yml` sur les runners
+   self-hosted du PC (`[self-hosted, Windows, unity]`). Le PC :
+   - exécute `python -m outils.assets.executer` (Blender 5.2 headless, DSP /
+     SuperCollider, `outils/decouper.py`, ou connecteur abonné) ;
+   - lance les contrôles déterministes (`python -m outils.assets.verifier`) :
+     budget triangles, échelle en mètres, pivot au sol (`Z = 0`), dépliage
+     UV, **garde couleur danger ennemi**, audio 48 kHz sans saturation ni
+     clics, dérive tempo ≤ 15 ms, licence commerciale et provenance Steam ;
+   - joue les tests EditMode Unity si `unity/` a reçu des fichiers ;
+   - publie les aperçus PNG (vue 3/4 Blender / forme d'onde) sur la branche
+     `journal` ;
+   - commit via Git LFS, pousse, passe la PR en prête et l'issue en
+     `en-attente-validation`.
+4. **Boucle de correction automatique** — si un contrôle échoue sur le PC,
+   le runner pose la marque `echec_controle` avec la liste exacte des fautes ;
+   au tour suivant sur le VPS, Neon **reprend sa même conversation**
+   (`agy --conversation <id>`) pour corriger la recette jusqu'à
+   `corrections_max`.
+5. **Validation du propriétaire** — aucune PR d'asset ne fusionne jamais
+   seule. Le propriétaire regarde les aperçus et écoute les fichiers, puis :
+   - fusionne la PR (ou répond `oui` / `validé` dans un commentaire) → le
+     pilote fusionne et passe l'issue en `livre` ;
+   - ou écrit une demande de retouche → Neon reprend sa conversation pour
+     ajuster la recette et relancer un passage PC.
+
+---
+
+## 2. Outils retenus et maîtrise des coûts (abonnements vs API)
+
+Tous les réglages et seuils vivent dans [`atelier.toml`](../atelier.toml)
+(`[studio]`) et [`outils/assets/reglages.toml`](../outils/assets/reglages.toml).
+
+### Par défaut aujourd'hui : 0 € (100 % local, droits commerciaux propres)
+
+| domaine | outil par défaut | où | droits & déclaration Steam |
+|---|---|---|---|
+| **3D & animations** | **Blender 5.2 LTS** (`--background --python`) | PC | 100 % procédural (`bpy`), aucun modèle IA génératif, libre de droits |
+| **SFX (sons)** | **Synthèse Python** (`numpy`/`scipy`/`soundfile`, 48 kHz + variations) et **SuperCollider** (`sclang`) | VPS / PC | 100 % procédural, aucun modèle IA génératif |
+| **Musique** | **Synthèse boucle tempo constant** + `outils/decouper.py` (ou **ACE-Step 1.5** MIT en GPU local) | PC | Synthèse : procédural pur ; ACE-Step 1.5 : licence MIT (à déclarer comme IA pré-générée sur Steam) |
+
+### Connecteurs par abonnement plafonné (activables en 1 ligne dans `atelier.toml`)
+
+Plutôt que des API facturées à l'appel sans plafond, seuls des outils à
+**abonnement mensuel fixe dont le CLI/MCP consomme les crédits de
+l'abonnement** sont branchés :
+
+| domaine | outil abonné | coût mensuel | pourquoi celui-ci (et qui est écarté) |
+|---|---|---|---|
+| **Orchestrateur** | **Google AI Pro** (Antigravity CLI `agy` · `gemini-4-neon-xhigh`) | ~20 $/mois (quota 5 h + hebdomadaire) | Piloté sans clé API (`GEMINI_API_KEY` / `GOOGLE_API_KEY` / `AGY_ADC_AUTH` retirées, `useG1Credits: false`). Aucune facturation à l'unité. |
+| **3D + auto-rig/anim** | **Meshy Pro** (`meshy-cli` / `@meshy-ai/meshy-mcp-server`) | 20 $/mois (1 000 crédits inclus) | **Meshy CLI consomme les crédits de l'abonnement Pro** (maillage Smart Topology ~15 crédits + auto-rig/anim inclus, droits commerciaux, garde `--dry-run` plafonnée par `credits_meshy_max`). *Tripo CLI est écarté pour l'automatisation car il impose des crédits API séparés hors abonnement Studio.* |
+| **SFX + Musique** | **ElevenLabs** (Starter ~6 $/mois ou Creator ~22 $/mois) | 6 à 22 $/mois (crédits inclus) | Un seul abonnement couvre **Sound Effects v2** (0,5–22 s) et **Eleven Music v2.5** (licence commerciale jeu indépendant < 500 k\$ de revenus), avec serveur MCP officiel (`elevenlabs-mcp`). Les forfaits gratuits sont refusés par le contrôleur. |
+| **Musique (assisté)** | **Suno Pro** (dépôt guidé dans `musique/depot/`) | 8 à 10 $/mois | Droits commerciaux sur les titres générés sous forfait Pro/Premier. Neon prépare la fiche prompt `musique/depot/<nom>.prompt.md` ; dès que le propriétaire dépose l'audio, la chaîne découpe et vérifie le tempo via `outils/decouper.py`. |
+
+**Outils explicitement interdits** (bloqués par `outils/assets/provenance.py` et la CI) :
+- **Udio** : CGU non commerciales et téléchargements coupés ;
+- tout **forfait gratuit cloud** (`free`, `gratuit`, `trial`, `essai`) sur un générateur IA cloud (droits commerciaux absents).
+
+### Activer un connecteur abonné
+
+1. Dans [`atelier.toml`](../atelier.toml), section `[studio.fournisseurs]`,
+   changer la ligne voulue (`modele_3d = "meshy"`, `son = "elevenlabs"`,
+   `musique = "acestep"` ou `"suno-depot"`).
+2. Déposer le jeton hors du dépôt (jamais dans git) :
+   - Meshy Pro : `meshy auth login` (ou `~/.atelier/meshy.token` en mode 600) ;
+   - ElevenLabs : `~/.atelier/elevenlabs.token` (mode 600).
+3. Optionnel pour un usage interactif MCP : copier
+   [`.agents/mcp_config.example.json`](../.agents/mcp_config.example.json)
+   vers `~/.gemini/antigravity-cli/mcp_config.json`.
+
+---
+
+## 3. Séparation VPS / PC et règles Antigravity
+
+- **VPS Linux** (machine principale) :
+  - cron `jour.sh` appelle `tour.sh studio` toutes les 10 min (`:x7`), sans
+    collision avec le pilote principal (minutes paires), la démo (`:x3`), la
+    veille (`06:45`) ni le journal (`07:15`) ;
+  - lance `agy -p "@.atelier/consigne-studio.md …" --model gemini-4-neon-xhigh --effort xhigh --output-format stream-json --mode plan|accept-edits` avec `stdin` fermé et sans aucune clé API Gemini/Google ;
+  - n'utilise jamais `--agent <personnalisé>` (contourne le bug de quota 4×
+    d'`agy` 1.5.x) : Neon charge naturellement
+    [`.agents/skills/larsen-studio-orchestrateur/SKILL.md`](../.agents/skills/larsen-studio-orchestrateur/SKILL.md) ;
+  - n'exécute pas Blender et ne committe pas de gros binaires (le VPS n'a
+    pas `git-lfs`).
+- **PC Windows** (runners existants `pc-larsen` / `pc-larsen-2`) :
+  - exécute `asset-pc.yml` dans le chantier dédié `.atelier/chantiers/asset-pc` ;
+  - héberge Blender 5.2 LTS, Git LFS, Unity 6 et un éventuel GPU (`ACE-Step 1.5`) ;
+  - respecte la variable GitHub Actions `PC_ACTIF = non` (pause PC) et
+    `STUDIO_ACTIF = non` (pause complète de la chaîne secondaire).
+
+---
+
+## 4. Mise en route (une seule fois par machine)
+
+### Sur le VPS (compte `hermes`)
+
+```bash
+cd ~/Larsen
+bash atelier/crons/installer_studio.sh
+# Connexion OAuth Google AI Pro (une seule fois, ouvre une URL d'authentification) :
+agy
+# Vérifier l'installation et sonder Neon :
+python3 -m atelier studio-veille
+python3 -m atelier studio-sonde
+# Simulation sans rien modifier sur GitHub :
+python3 -m atelier studio --a-sec
+```
+
+### Sur le PC Windows (`D:\Larsen`)
+
+```cmd
+pc\Installer_Studio.cmd
+```
+
+Le script vérifie `git-lfs`, installe **Blender LTS** via `winget` si absent,
+installe les dépendances audio Python (`outils/requirements.txt`), et contrôle
+l'environnement via `py -m atelier studio-veille`.
+
+### Mettre en pause ou relancer
+
+- **Mettre en pause la chaîne secondaire seule** : dans GitHub → Settings →
+  Variables → Actions, poser `STUDIO_ACTIF = non` (ou `actif = false` dans
+  `[studio]` d'`atelier.toml`). La chaîne de code continue normalement.
+- **Lancer un audit ou un asset précis à la main** :
+  ```bash
+  python3 -m atelier studio --auditer
+  python3 -m atelier studio --asset 42
+  python3 -m outils.assets.verifier --racine .
+  ```

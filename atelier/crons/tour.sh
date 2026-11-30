@@ -23,8 +23,8 @@ atelier_pythonpath
 
 role="${1:-}"
 case "$role" in
-  pilote|journal|demo|veille) : ;;
-  *) dire "usage : tour.sh <pilote|journal|demo|veille>"; exit 2 ;;
+  pilote|journal|demo|veille|studio) : ;;
+  *) dire "usage : tour.sh <pilote|journal|demo|veille|studio>"; exit 2 ;;
 esac
 
 mkdir -p "$ATELIER_VERROUS"
@@ -58,6 +58,7 @@ fi
 code=0
 case "$role" in
   pilote)   sans_cles timeout -k 30 10800 python3 -m atelier --projet "$ATELIER_PROJET" tour || code=$? ;;
+  studio)   sans_cles timeout -k 30 5400 python3 -m atelier --projet "$ATELIER_PROJET" studio || code=$? ;;
   journal)  sans_cles timeout -k 30 1800 python3 -m atelier --projet "$ATELIER_PROJET" journal || code=$? ;;
   # La démo attend le build figé (50 minutes au plus) ; le CTO écrit sa note
   # à un regard suivant, quand le testeur a rendu son verdict.

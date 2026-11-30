@@ -84,6 +84,8 @@ jobs:
           code=0
           python -m pytest . -q --ignore=atelier -m "$CHOIX" || code=$?
           if [ "$code" -ne 0 ] && [ "$code" -ne 5 ]; then exit "$code"; fi
+      - name: Contrôle des assets et de leur provenance Steam
+        run: python -m outils.assets.verifier --racine .
 
   coeur:
     # Les règles du jeu écrites en C# sans Unity (l'horloge du morceau, le

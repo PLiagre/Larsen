@@ -1,0 +1,63 @@
+# Réglages déterministes du pipeline d'assets de Larsen.
+# Aucun seuil ni budget ne vit dans le code : tout se règle ici.
+
+[trois_d]
+# Budgets de triangles maximaux par classe d'asset (3D stylisée simple, PC + Steam Deck).
+triangles_heros = 12000
+triangles_ennemi = 8000
+triangles_boss = 20000
+triangles_decor = 4000
+triangles_objet = 3000
+triangles_arme = 3500
+# Dimensions physiques attendues en mètres (1 unité Blender = 1 mètre Unity).
+taille_min_m = 0.05
+taille_max_m = 30.0
+# Tolérance sur la position du pivot au sol (Z = 0 en Blender, Y = 0 en Unity).
+tolerance_pivot_z_m = 0.05
+# Ratios de décimation pour les niveaux de détail générés (LOD1, LOD2).
+ratios_lod = [0.5, 0.25]
+# Angle limite pour le dépliage UV automatique (Smart UV Project).
+angle_uv_deg = 66.0
+# Taille de la planche aperçu 4 vues (pixels).
+turntable_largeur = 1024
+turntable_hauteur = 1024
+
+[danger]
+# Plage HSV réservée aux attaques ennemies : aucun effet ni matériau du joueur
+# ne doit empiéter sur cette couleur (règle de lisibilité du combat).
+teinte_min_deg = 345.0
+teinte_max_deg = 25.0
+saturation_min = 0.55
+valeur_min = 0.45
+
+[animation]
+os_min = 3
+duree_min_s = 0.05
+duree_max_s = 30.0
+ips_cible = 30
+
+[audio]
+frequence_cible = 48000
+duree_sfx_min_s = 0.03
+duree_sfx_max_s = 12.0
+silence_dbfs = -60.0
+crete_max_dbfs = -0.5
+cible_crete_dbfs = -1.5
+fondu_anti_clic_ms = 5.0
+seuil_clic_bord = 0.02
+seuil_trim_dbfs = -50.0
+marge_trim_ms = 10.0
+
+[budgets]
+# Plafond de crédits par asset lorsque Meshy Pro est activé.
+credits_meshy_max_par_asset = 40
+# Nombre maximal de variations SFX générées depuis une même recette.
+variations_sfx_max = 6
+
+[licences]
+# Outils refusés pour un jeu commercial (CGU non commerciales ou téléchargement coupé).
+outils_interdits = ["udio"]
+# Forfaits refusés pour les outils IA génératifs cloud (droits commerciaux absents).
+forfaits_interdits = ["free", "gratuit", "trial", "essai"]
+# Outils locaux ou libres sans restriction de forfait cloud.
+outils_locaux_libres = ["blender", "synthese", "supercollider", "acestep", "mixamo", "accurig"]
