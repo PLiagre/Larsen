@@ -720,7 +720,7 @@ un test garde ce tableau égal à l'asset.
 | rembourrage du bandeau | `rembourrageDuBandeau` | 10 pixels |
 | taille du texte du bandeau | `tailleDuTexteDuBandeau` | 18 points |
 | hauteur d'une rangée du bandeau | `hauteurDUneRangeeDuBandeau` | 23 pixels |
-| rangées du bandeau | `rangeesDuBandeau` | 2 rangées |
+| rangées du bandeau | `rangeesDuBandeau` | 3 rangées |
 
 ## Le jugement du temps
 
@@ -1711,10 +1711,12 @@ revient la salle nettoyée.
 **Ce que le bandeau affiche.** Une phrase sur un fond plein, dans le coin haut
 droit de l'écran, quand l'écran ne dit pas seul ce qui se passe :
 
-- tant que la salle attend : « Entrer dans le cercle lance la salle. Le
-  mannequin clair encaisse sans riposter : il sert à essayer ses gestes. » ;
-- la salle lancée, avant sa première vague : « La salle est lancée : la
-  première vague arrive. » ;
+- tant que la salle attend : « Entrer dans le cercle lance la salle : les
+  ennemis entrent par les bords et viennent à vous. Le mannequin clair encaisse
+  sans riposter : il sert à essayer ses gestes. » ;
+- la salle lancée, avant sa première vague : « Première vague dans 8 temps »,
+  le nombre étant les temps de combat qui restent avant la première vague, un de
+  moins à chaque temps ; la pause ne le fait pas avancer ;
 - pendant le combat : « Vague 2 sur 3. », la dernière vague entrée, sur leur
   nombre ;
 - la salle nettoyée : « Salle nettoyée : la porte est ouverte. La franchir

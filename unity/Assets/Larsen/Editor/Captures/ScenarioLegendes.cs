@@ -170,7 +170,8 @@ namespace Larsen.Captures
 
             var bandeau = Retrouver<BandeauDeLArene>();
             bandeau.Actualiser();
-            if (bandeau.Phrase != BandeauDeLArene.PHRASE_DU_DEPART) throw new InvalidOperationException("la salle lancée, le bandeau dit : « " + bandeau.Phrase + " »");
+            var compte = string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, salle.TempsAvantLaProchaineVague);
+            if (bandeau.Phrase != compte) throw new InvalidOperationException("la salle lancée, le bandeau dit : « " + bandeau.Phrase + " » au lieu de « " + compte + " »");
         }
 
         // Le panneau est fabriqué, a une ligne pour chaque action (les légendes, relues des liaisons du héros) et un texte

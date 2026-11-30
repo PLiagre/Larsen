@@ -598,6 +598,48 @@ namespace Larsen.Tests
             Assert.That(salle.VaguesParties, Is.EqualTo(0), "la vague est entrée pendant la pause");
         }
 
+        // Rouge d'abord : le bandeau dit le compte, se tait pendant une pause de quarante temps (le jeu suspend le combat et
+        // coupe les entrées), redit à la reprise la phrase d'avant la pause, puis un de moins au temps suivant ; la relance
+        // le remet sur la phrase d'attente.
+        [Test]
+        public void LeBandeauSeTaitPendantLaPauseEtRedisLeCompteALaReprise()
+        {
+            PoserLaSalle(SalleQuiCompte);
+            var bandeau = Poser(new GameObject("Bandeau d'essai")).AddComponent<BandeauDeLArene>();
+            bandeau.heros = controle;
+            bandeau.salle = salle;
+            string Dit(double t)
+            {
+                Image(t);
+                bandeau.Actualiser();
+                return bandeau.Phrase;
+            }
+            Ouvrir();
+            Assert.That(Dit(OUVERTURE + 0.5), Is.EqualTo(string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, Compte)));
+            Assert.That(Dit(OUVERTURE + 1.5), Is.EqualTo(string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, Compte - 1)));
+            // La dernière image avant la pause, à l'instant même où elle s'ouvre : la phrase à retrouver à la reprise.
+            string avantLaPause = Dit(OUVERTURE + 2.5);
+            Assert.That(avantLaPause, Is.EqualTo(string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, Compte - 2)));
+
+            controle.SuspendreLeCombat(true);
+            controle.CouperLesEntrees(true);
+            const int PAUSE = 40;
+            for (double t = OUVERTURE + 2.5; t <= OUVERTURE + 2.5 + PAUSE; t += 0.5)
+                Assert.That(Dit(t), Is.EqualTo(""), "le bandeau parle sous la pause, au temps " + t);
+            Assert.That(bandeau.Visible, Is.False);
+
+            controle.SuspendreLeCombat(false);
+            controle.CouperLesEntrees(false);
+            double reprise = OUVERTURE + 2.5 + PAUSE;
+            Assert.That(Dit(reprise), Is.EqualTo(avantLaPause), "à la reprise, le bandeau ne redit pas la phrase d'avant la pause");
+            Assert.That(Dit(reprise + 1), Is.EqualTo(string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, Compte - 3)), "le compte ne repart pas au temps suivant");
+            Assert.That(salle.VaguesParties, Is.EqualTo(0), "la salle est entrée pendant la pause");
+
+            salle.Remettre();
+            bandeau.Actualiser();
+            Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DE_L_ATTENTE), "la relance ne remet pas le bandeau sur son attente");
+        }
+
         // Rouge d'abord : les entrées de la vague due s'allument sur ses derniers temps, et pas avant, dans la matière du
         // cercle ; elles s'éteignent quand elle entre. Les autres entrées restent éteintes.
         [Test]
@@ -691,7 +733,16 @@ namespace Larsen.Tests
             Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DE_L_ATTENTE), "la salle attend, le bandeau ne dit pas comment la lancer");
             Ouvrir();
             bandeau.Actualiser();
-            Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DU_DEPART), "la salle lancée, le bandeau n'annonce pas la première vague");
+            // Le compte part du délai de la première vague, pris dans la donnée, et perd un par temps jusqu'à son entrée.
+            long avantLaPremiere = salle.Donnees.Vagues[0].TempsApres;
+            for (int k = 0; k < avantLaPremiere; k++)
+            {
+                Image(OUVERTURE + k + 0.5);
+                bandeau.Actualiser();
+                Assert.That(salle.VaguesParties, Is.EqualTo(0), "la première vague est entrée avant la fin du compte");
+                Assert.That(bandeau.Phrase, Is.EqualTo(string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, avantLaPremiere - k)),
+                    "la salle lancée, le bandeau ne compte pas les temps avant la première vague, au temps " + (OUVERTURE + k));
+            }
 
             double t = OUVERTURE;
             for (int i = 0; i < TEMPS_DES_TROIS_VAGUES.Length; i++)

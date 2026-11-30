@@ -12,12 +12,22 @@ namespace Larsen
             vh.Clear();
             var r = GetPixelAdjustedRect();
             var c = r.center;
-            vh.AddVert(new Vector3(r.xMax, c.y), color, Vector2.zero);
-            vh.AddVert(new Vector3(c.x, r.yMax), color, Vector2.zero);
-            vh.AddVert(new Vector3(r.xMin, c.y), color, Vector2.zero);
-            vh.AddVert(new Vector3(c.x, r.yMin), color, Vector2.zero);
-            vh.AddTriangle(0, 1, 2);
-            vh.AddTriangle(2, 3, 0);
+            // La pointe, le haut, la queue, le bas : un quadrilatère que le tampon coupe en deux triangles.
+            vh.AddUIVertexQuad(new[]
+            {
+                Sommet(new Vector2(r.xMax, c.y)),
+                Sommet(new Vector2(c.x, r.yMax)),
+                Sommet(new Vector2(r.xMin, c.y)),
+                Sommet(new Vector2(c.x, r.yMin)),
+            });
+        }
+
+        UIVertex Sommet(Vector2 position)
+        {
+            var sommet = UIVertex.simpleVert;
+            sommet.position = position;
+            sommet.color = color;
+            return sommet;
         }
     }
 }

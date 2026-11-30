@@ -34,7 +34,8 @@ namespace Larsen
     //   - `Placer` dit, sans rien toucher, où va le repère d'un point ; un point derrière la caméra est hors de l'écran,
     //     du côté où il est. L'écran est jugé à la taille qu'on lui donne, avec l'objectif de la caméra.
     // Taille, largeur, marge et couleur viennent des réglages de la salle.
-    [DefaultExecutionOrder(1000)]
+    // Après la caméra du héros, qui suit dans son LateUpdate à l'ordre par défaut.
+    [DefaultExecutionOrder(1)]
     public sealed class ReperesAuBord : MonoBehaviour
     {
         // Sous la pause et l'écran de mort, au-dessus du bandeau et du panneau des commandes.
