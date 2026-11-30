@@ -399,6 +399,30 @@ def test_la_demo_ne_part_pas_tant_qu_un_lot_de_l_etape_est_ouvert(projet, gh, de
     assert not agents.appels and gh.gestes == []
 
 
+def test_un_lot_reporte_et_ceux_qui_l_attendent_ne_retiennent_pas_la_demo(projet, gh, depot, tmp_path):
+    """Le défaut : un lot reporté à la démo restait ouvert, et la démo attendait qu'il n'y ait plus aucun lot
+    ouvert : l'étape attendait le propriétaire."""
+    _vide(gh)
+    gh.ajouter_issue(12, "La caserne", ("lot", "bloque", "ville"), corps=FICHE)
+    gh.commenter_issue(12, lots.marque(role="pilote", etat=lots.BLOQUE, raison="la règle est mal posée"))
+    gh.ajouter_issue(13, "Les recrues", ("lot", "pret", "ville"), corps=FICHE + "\nDépend de : #12\n")
+    pilote = piloter(projet, gh, depot, Agents(NOTE), tmp_path)
+    assert palier.demo_si_videe(pilote) == "RIEN — l'étape a encore des lots ouverts : #12, #13", \
+        "le CTO n'a pas encore regardé le lot"
+    gh.commenter_issue(12, lots.marque(role="cto", etat="decision", decision="reporter", a_revoir="à repenser"))
+    palier.demo_si_videe(pilote)
+    assert ("lancer_workflow", "build-nuit.yml", {"nom": "palier-1"}) in gh.gestes
+
+
+def test_un_lot_que_le_cto_peut_encore_mener_retient_la_demo(projet, gh, depot, tmp_path):
+    _vide(gh)
+    gh.ajouter_issue(12, "La caserne", ("lot", "bloque", "ville"), corps=FICHE)
+    gh.commenter_issue(12, lots.marque(role="pilote", etat=lots.BLOQUE, raison="x"))
+    gh.commenter_issue(12, lots.marque(role="cto", etat="echec"))
+    assert palier.demo_si_videe(piloter(projet, gh, depot, Agents(NOTE), tmp_path)) == \
+        "RIEN — l'étape a encore des lots ouverts : #12", "un seul échec du CTO : il sera rappelé"
+
+
 def test_la_demo_ne_part_pas_pour_une_etape_sans_lot_ni_deux_fois(projet, gh, depot, tmp_path):
     agents = Agents(NOTE)
     pilote = piloter(projet, gh, depot, agents, tmp_path)

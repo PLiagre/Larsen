@@ -333,7 +333,9 @@ def releve(gh: GitHub, projet: Projet, maintenant: datetime, *, heures: int = 24
         raison = (trouve[1].get("raison") if trouve else "") or "sans raison écrite"
         decisions = [m for m in lots.marques(commentaires) if m.get("role") == CTO and m.get("etat") == lots.DECISION]
         suite = {"reporter": "reporté à la démo par le CTO", "proprietaire": "il attend le propriétaire"}.get(
-            decisions[-1].get("decision") if decisions else "", "le CTO le regarde")
+            decisions[-1].get("decision") if decisions else "",
+            "reporté à la démo : le CTO n'a pas pu décider" if lots.attend_la_demo(commentaires)
+            else "le CTO le regarde")
         r.arretes.append(f"#{lot.numero} « {lot.titre} » : {raison} — {suite}")
         if decisions and decisions[-1].get("decision") == "proprietaire":
             r.pour_toi.append(f"#{lot.numero} « {lot.titre} » : le CTO te laisse la décision "

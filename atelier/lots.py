@@ -612,16 +612,74 @@ def dernier_blocage(commentaires: list[dict]) -> tuple[int, dict] | None:
     return None if rang is None else (rang, liste[rang])
 
 
+def _depuis_le_blocage(commentaires: list[dict]) -> list[dict] | None:
+    """Les marques posées depuis le dernier blocage du lot ; None : jamais bloqué."""
+    trouve = dernier_blocage(commentaires)
+    return None if trouve is None else marques(commentaires)[trouve[0] + 1:]
+
+
+def echecs_du_cto(commentaires: list[dict]) -> int:
+    """Combien d'appels du CTO sur ce lot n'ont rendu aucune décision
+    depuis son dernier blocage (coupé, en panne, décision illisible)."""
+    return sum(1 for m in _depuis_le_blocage(commentaires) or [] if m.get("role") == CTO and m.get("etat") == ECHEC)
+
+
 def deblocage_a_faire(commentaires: list[dict]) -> bool:
     """Le CTO doit-il regarder ce lot bloqué ? Oui si son dernier blocage
-    n'est pas le sien (il ne se relit pas), et qu'il n'a rien dit depuis."""
+    n'est pas le sien (il ne se relit pas), qu'il n'a rien décidé depuis, et
+    qu'il n'a pas échoué `ECHECS_MAX` fois à le faire : un appel qui n'a rien
+    rendu ne vaut pas décision, sinon le lot attendrait le propriétaire."""
     trouve = dernier_blocage(commentaires)
     if trouve is None:
         return False
     rang, blocage = trouve
     if blocage.get("par") == CTO:
         return False
-    return not any(m.get("role") == CTO for m in marques(commentaires)[rang + 1:])
+    if any(m.get("role") == CTO and m.get("etat") != ECHEC for m in marques(commentaires)[rang + 1:]):
+        return False
+    return echecs_du_cto(commentaires) < ECHECS_MAX
+
+
+# Ce que le CTO décide d'un lot qui ne repartira pas dans l'étape.
+_HORS_ETAPE = ("reporter", "proprietaire")
+
+
+def attend_la_demo(commentaires: list[dict]) -> bool:
+    """Ce lot bloqué ne repartira pas dans l'étape : le CTO l'a reporté à la
+    démo, l'a laissé au propriétaire, ou a échoué `ECHECS_MAX` fois à
+    décider. Il ne retient plus la démo ; une parole du propriétaire le
+    relance quand même."""
+    apres = _depuis_le_blocage(commentaires)
+    if apres is None:
+        return False
+    decisions = [m for m in apres if m.get("role") == CTO and m.get("etat") == DECISION]
+    if decisions:
+        return decisions[-1].get("decision") in _HORS_ETAPE
+    return echecs_du_cto(commentaires) >= ECHECS_MAX
+
+
+def retenus_par(ouvertes: list[Lot], hors_etape: Iterable[int], fermees: list[Lot] = ()) -> frozenset[int]:
+    """Les lots ouverts qui attendent, de près ou de loin, un lot sorti de
+    l'étape : ils ne partiront pas avant lui, et ne retiennent pas la démo
+    non plus. Un morceau d'un lot redécoupé retient son lot d'origine, comme
+    dans `bloquantes`. Rend aussi les lots `hors_etape` eux-mêmes."""
+    parents = {l.numero: l.decoupe_de for l in (*ouvertes, *fermees) if l.decoupe_de is not None}
+
+    def avec_ancetres(numeros: Iterable[int]) -> set[int]:
+        tous = set()
+        for n in numeros:
+            while n is not None and n not in tous:
+                tous.add(n)
+                n = parents.get(n)
+        return tous
+
+    retenus = avec_ancetres(hors_etape)
+    change = True
+    while change:
+        nouveaux = {l.numero for l in ouvertes if l.numero not in retenus and l.dependances & retenus}
+        change = bool(nouveaux)
+        retenus |= avec_ancetres(nouveaux)
+    return frozenset(n for n in retenus if any(l.numero == n for l in ouvertes))
 
 
 def relances_du_cto(commentaires: list[dict]) -> int:
