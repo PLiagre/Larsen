@@ -30,7 +30,8 @@ namespace Larsen
     //   - Attente, son état de départ : il reste à sa place, ne marche pas, ne décide aucune attaque et n'a pas de zone.
     //     Il s'éveille quand le héros est à moins de `porteeDEveil` de lui, quand un coup le touche, ou quand on le lui
     //     demande (`Eveiller`), et approche au même pas. Éveillé, il ne se rendort pas, même après sa chute et son retour.
-    //   - Approche : il marche droit sur le héros jusqu'à la portée de déclenchement, puis décide son attaque. Elle
+    //   - Approche : il marche droit sur le héros jusqu'à la portée de déclenchement, et décide son attaque au pas qui l'y
+    //     amène. Elle
     //     frappe sur le premier temps de son motif qui laisse à l'annonce ses `tempsDAnnonce` temps, et commence ce
     //     nombre de temps avant (`AttaqueDeLEnnemi`, `MotifDeLEnnemi`). Sans morceau qui joue (horloge absente), ou avec
     //     un motif faux, il approche mais ne frappe pas.
@@ -105,9 +106,16 @@ namespace Larsen
                     var direction = distance > 0 ? vers / distance : Vector2.up;
                     if (distance > reglage.porteeDeDeclenchement)
                     {
-                        deplacement = direction * Mathf.Min(reglage.vitesseDApproche * dt, distance - reglage.porteeDeDeclenchement);
+                        float pas = reglage.vitesseDApproche * dt;
+                        float reste = distance - reglage.porteeDeDeclenchement;
+                        deplacement = direction * Mathf.Min(pas, reste);
+                        if (pas < reste) break;
+                        // Ce pas l'amène à sa portée : il décide depuis là, sans attendre un pas de plus. Le reste d'un
+                        // pas plus court que le plus petit déplacement de son corps ne serait jamais fait, et il resterait
+                        // planté en approche à un cheveu de sa portée.
+                        ici += deplacement;
                     }
-                    else if (horloge != null && AttaqueDeLEnnemi.Preparer(horloge, echantillons, reglage, retardDeResolution, ici, direction, out var attaque))
+                    if (horloge != null && AttaqueDeLEnnemi.Preparer(horloge, echantillons, reglage, retardDeResolution, ici, direction, out var attaque))
                     {
                         Attaque = attaque;
                         AttaquesLancees++;

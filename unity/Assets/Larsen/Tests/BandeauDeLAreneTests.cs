@@ -89,8 +89,9 @@ namespace Larsen.Tests
         public void LesPhrasesDisentLeCercleLeMannequinLaVagueEtLaPorte()
         {
             Assert.That(BandeauDeLArene.PHRASE_DE_L_ATTENTE, Does.Contain("cercle").And.Contain("lance"), "le bandeau ne dit pas ce qui lance la salle");
+            Assert.That(BandeauDeLArene.PHRASE_DE_L_ATTENTE, Does.Contain("entrent par les bords").And.Contain("viennent à vous"), "le bandeau ne dit pas d'où viennent les ennemis");
             Assert.That(BandeauDeLArene.PHRASE_DE_L_ATTENTE, Does.Contain("mannequin").And.Contain("sans riposter"), "le bandeau ne dit pas ce qu'est le cylindre clair");
-            Assert.That(BandeauDeLArene.PHRASE_DU_DEPART, Does.Contain("vague"));
+            Assert.That(string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, 8), Is.EqualTo("Première vague dans 8 temps"));
             Assert.That(string.Format(BandeauDeLArene.PHRASE_DE_LA_VAGUE, 2, 3), Is.EqualTo("Vague 2 sur 3."));
             Assert.That(BandeauDeLArene.PHRASE_DE_LA_FIN, Does.Contain("porte").And.Contain("ouverte"), "le bandeau ne dit pas que la porte est ouverte");
         }
@@ -98,9 +99,13 @@ namespace Larsen.Tests
         [Test]
         public void LeHerosTombeEtUnEcranOuvertCachentTout()
         {
-            string Phrase(bool ecranOuvert, bool tombe, EtatDeLaSalle? etat, int parties = 0) => BandeauDeLArene.PhraseAMontrer(ecranOuvert, tombe, etat, parties, 3);
+            string Phrase(bool ecranOuvert, bool tombe, EtatDeLaSalle? etat, int parties = 0, long avantLaPremiere = 8) =>
+                BandeauDeLArene.PhraseAMontrer(ecranOuvert, tombe, etat, parties, 3, avantLaPremiere);
             Assert.That(Phrase(false, false, EtatDeLaSalle.Attente), Is.EqualTo(BandeauDeLArene.PHRASE_DE_L_ATTENTE));
-            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat), Is.EqualTo(BandeauDeLArene.PHRASE_DU_DEPART));
+            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat), Is.EqualTo("Première vague dans 8 temps"));
+            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 0, 1), Is.EqualTo("Première vague dans 1 temps"));
+            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 0, -1), Is.EqualTo("Première vague dans 0 temps"), "un compte non calculé se lit 0, jamais -1");
+            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 1, 8), Is.EqualTo("Vague 1 sur 3."), "la première vague entrée, le compte s'efface");
             Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 1), Is.EqualTo("Vague 1 sur 3."));
             Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 3), Is.EqualTo("Vague 3 sur 3."));
             Assert.That(Phrase(false, false, EtatDeLaSalle.Nettoyee, 3), Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_FIN));
@@ -231,7 +236,6 @@ namespace Larsen.Tests
         // Chaque phrase tient dans les rangées réservées, sans en laisser une vide. Le fond a la taille du réglage : le texte
         // se mesure dans sa largeur moins le rembourrage.
         [TestCase(BandeauDeLArene.PHRASE_DE_L_ATTENTE)]
-        [TestCase(BandeauDeLArene.PHRASE_DU_DEPART)]
         [TestCase(BandeauDeLArene.PHRASE_DE_LA_VAGUE)]
         [TestCase(BandeauDeLArene.PHRASE_DE_LA_FIN)]
         public void ChaquePhraseTientDansLeBandeau(string phrase)
@@ -245,6 +249,25 @@ namespace Larsen.Tests
             float mesuree = texte.cachedTextGeneratorForLayout.GetPreferredHeight(phrase, reglagesDuTexte) / texte.pixelsPerUnit;
             Assert.That(mesuree, Is.GreaterThan(0), "le texte ne se mesure pas : le contrôle ne prouve rien");
             Assert.That(mesuree, Is.LessThanOrEqualTo(hauteur + TOLERANCE), "la phrase « " + phrase + " » déborde le bandeau");
+        }
+
+        // Le compte tient dans les rangées réservées pour chaque nombre de temps de 0 à 99.
+        [Test]
+        public void LeCompteTientDansLeBandeauPourChaqueNombreDeTemps()
+        {
+            bandeau.Fabriquer();
+            var texte = bandeau.Texte;
+            float largeur = reglages.largeurDuBandeau - reglages.rembourrageDuBandeau * 2;
+            float hauteur = reglages.rangeesDuBandeau * reglages.hauteurDUneRangeeDuBandeau;
+            var reglagesDuTexte = texte.GetGenerationSettings(new Vector2(largeur, 0));
+            for (int temps = 0; temps <= 99; temps++)
+            {
+                string phrase = string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, temps);
+                texte.text = phrase;
+                float mesuree = texte.cachedTextGeneratorForLayout.GetPreferredHeight(phrase, reglagesDuTexte) / texte.pixelsPerUnit;
+                Assert.That(mesuree, Is.GreaterThan(0), "le texte ne se mesure pas : le contrôle ne prouve rien");
+                Assert.That(mesuree, Is.LessThanOrEqualTo(hauteur + TOLERANCE), "la phrase « " + phrase + " » déborde le bandeau");
+            }
         }
 
         [Test]

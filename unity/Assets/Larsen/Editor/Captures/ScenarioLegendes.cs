@@ -184,7 +184,8 @@ namespace Larsen.Captures
 
             var bandeau = Retrouver<BandeauDeLArene>();
             bandeau.Actualiser();
-            if (bandeau.Phrase != BandeauDeLArene.PHRASE_DU_DEPART) throw new InvalidOperationException("la salle lancée, le bandeau dit : « " + bandeau.Phrase + " »");
+            var compte = string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, salle.TempsAvantLaProchaineVague);
+            if (bandeau.Phrase != compte) throw new InvalidOperationException("la salle lancée, le bandeau dit : « " + bandeau.Phrase + " » au lieu de « " + compte + " »");
         }
 
         [ScenarioDeCapture("legendes", "salle-en-combat")]

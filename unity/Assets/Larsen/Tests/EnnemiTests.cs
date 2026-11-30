@@ -219,6 +219,32 @@ namespace Larsen.Tests
             Assert.That(collee.Deplacement.magnitude, Is.LessThan(1e-5), "à portée, l'ennemi pousse encore");
         }
 
+        // Rouge d'abord : le pas qui amène l'ennemi à sa portée est celui où il décide son attaque. Un corps ne fait pas un
+        // déplacement plus court que son plus petit pas : décider au pas suivant, sur la place où le corps est vraiment,
+        // laissait l'ennemi planté en approche à un cheveu de sa portée, face à un héros immobile. Un pas qui ne
+        // l'amène pas à sa portée ne décide rien.
+        [Test]
+        public void LePasQuiAmeneLEnnemiASaPorteeEstCeluiOuIlDecide()
+        {
+            var h = HorlogeDEssai();
+            var heros = Vector2.right * (r.porteeDeDeclenchement * 4);
+            float dt = 0.02f;
+            var ennemi = new Ennemi(r);
+            ennemi.Eveiller();
+            var avant = heros - Vector2.right * (r.porteeDeDeclenchement + r.vitesseDApproche * dt * 2);
+            ennemi.Avancer(dt, avant, heros, h, Echantillons(h, 2.5), RETARD_S);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Approche), "l'ennemi décide alors que ce pas ne l'amène pas à sa portée");
+
+            // Un millième de millimètre de reste : le corps ne le ferait pas, l'ennemi décide quand même.
+            ennemi = new Ennemi(r);
+            ennemi.Eveiller();
+            var presque = heros - Vector2.right * (r.porteeDeDeclenchement + 1e-6f);
+            var pas = ennemi.Avancer(dt, presque, heros, h, Echantillons(h, 2.5), RETARD_S);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Annonce), "arrivé à un cheveu de sa portée, l'ennemi ne décide pas son attaque");
+            Assert.That(pas.Deplacement.magnitude, Is.LessThan(1e-3f));
+            Assert.That(ennemi.AttaquesLancees, Is.EqualTo(1));
+        }
+
         // ------------------------------- l'attente
 
         // Le héros immobile, plus loin que la portée d'éveil : pendant 60 s d'horloge audio, l'ennemi ne bouge pas, ne

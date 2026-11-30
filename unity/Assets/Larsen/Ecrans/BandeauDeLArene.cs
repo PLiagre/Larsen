@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -9,7 +10,7 @@ namespace Larsen
     // le jeu, fabriquée par script au démarrage et jamais posée dans la scène. Il dit ce que l'écran ne montre pas seul. Le
     // milieu de l'écran reste libre : c'est là que le combat se joue.
     //   - Tant que la salle attend : qu'entrer dans le cercle la lance, et à quoi sert le mannequin.
-    //   - Pendant le combat : la vague où l'on en est, sur combien.
+    //   - Pendant le combat : le compte des temps avant la première vague, puis la vague où l'on en est.
     //   - La salle nettoyée : que la porte est ouverte, et ce que la franchir fait.
     //   - Sans salle, tant qu'un écran a pris la main (la pause ouverte) et quand le héros est tombé (l'écran de mort
     //     le dit), il est caché.
@@ -20,8 +21,8 @@ namespace Larsen
     public sealed class BandeauDeLArene : MonoBehaviour
     {
         public const string PHRASE_DE_L_ATTENTE =
-            "Entrer dans le cercle lance la salle. Le mannequin clair encaisse sans riposter : il sert à essayer ses gestes.";
-        public const string PHRASE_DU_DEPART = "La salle est lancée : la première vague arrive.";
+            "Entrer dans le cercle lance la salle : les ennemis entrent par les bords et viennent à vous. Le mannequin clair encaisse sans riposter : il sert à essayer ses gestes.";
+        public const string PHRASE_DU_COMPTE = "Première vague dans {0} temps";
         public const string PHRASE_DE_LA_VAGUE = "Vague {0} sur {1}.";
         public const string PHRASE_DE_LA_FIN = "Salle nettoyée : la porte est ouverte. La franchir relance la salle.";
 
@@ -65,14 +66,17 @@ namespace Larsen
         }
 
         // Ce que le bandeau dit : rien quand un écran a pris la main ni quand le héros est tombé ; sinon l'état de la
-        // salle, s'il y en a une (`etat` nul sinon) : son attente, sa première vague qui arrive, la vague où l'on en est,
-        // sa fin.
-        public static string PhraseAMontrer(bool ecranOuvert, bool herosTombe, EtatDeLaSalle? etat, int vaguesParties, int nombreDeVagues)
+        // salle, s'il y en a une (`etat` nul sinon) : son attente, le compte des temps de combat qui restent avant sa
+        // première vague (`tempsAvantLaPremiere`, jamais sous 0), la vague où l'on en est, sa fin.
+        public static string PhraseAMontrer(bool ecranOuvert, bool herosTombe, EtatDeLaSalle? etat, int vaguesParties, int nombreDeVagues,
+            long tempsAvantLaPremiere)
         {
             if (ecranOuvert || herosTombe || !etat.HasValue) return "";
             if (etat.Value == EtatDeLaSalle.Attente) return PHRASE_DE_L_ATTENTE;
             if (etat.Value == EtatDeLaSalle.Nettoyee) return PHRASE_DE_LA_FIN;
-            return vaguesParties <= 0 ? PHRASE_DU_DEPART : string.Format(PHRASE_DE_LA_VAGUE, vaguesParties, nombreDeVagues);
+            return vaguesParties <= 0
+                ? string.Format(PHRASE_DU_COMPTE, Math.Max(0, tempsAvantLaPremiere))
+                : string.Format(PHRASE_DE_LA_VAGUE, vaguesParties, nombreDeVagues);
         }
 
         // Fabrique la toile une seule fois : le fond dans le coin haut droit, et son texte dedans.
@@ -123,7 +127,8 @@ namespace Larsen
             // Une salle refusée ne se joue pas : le bandeau ne promet rien d'elle.
             bool jouable = salle != null && salle.enabled && salle.gameObject.activeInHierarchy && salle.Preparer();
             Phrase = PhraseAMontrer(heros.EntreesCoupees, heros.Tombe, jouable ? salle.Etat : (EtatDeLaSalle?)null,
-                jouable ? salle.VaguesParties : 0, jouable ? salle.NombreDeVagues : 0);
+                jouable ? salle.VaguesParties : 0, jouable ? salle.NombreDeVagues : 0,
+                jouable ? salle.TempsAvantLaProchaineVague : 0);
             if (texte != null) texte.text = Phrase;
             var canvas = Toile;
             if (canvas != null) canvas.enabled = Visible;

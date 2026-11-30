@@ -28,22 +28,23 @@ namespace Larsen.Tests
             Assert.That(Capture.ScenariosDuGroupe("exemple").Length, Is.EqualTo(noms.Length));
         }
 
-        // Les scénarios des légendes s'enchaînent : la salle attend, puis elle est lancée et un ennemi annonce son coup, puis
-        // la salle en combat ne laisse que le rappel de la pause. Leurs noms doivent se trier dans cet ordre.
+        // Les scénarios des légendes s'enchaînent : la salle attend, puis le mannequin garde la trace d'un coup, puis la salle
+        // est lancée et un ennemi annonce son coup, puis la salle en combat ne laisse que le rappel de la pause. Leurs noms
+        // doivent se trier dans cet ordre.
         [Test]
         public void LeGroupeLegendesJoueLAreneAuDepartPuisLEnnemiAPorteePuisLaSalleEnCombat()
         {
             var noms = Capture.ScenariosDuGroupe("legendes").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "arene-au-depart", "ennemi-a-portee", "salle-en-combat" }));
+            Assert.That(noms, Is.EqualTo(new[] { "arene-au-depart", "arene-au-depart-mannequin", "ennemi-a-portee", "salle-en-combat" }));
         }
 
-        // La salle attend, puis sa deuxième vague, puis sa porte ouverte : chacun reprend la salle que le précédent a
-        // laissée.
+        // La salle attend, puis le mannequin garde la trace d'un coup, puis elle compte, puis sa première vague entre, puis
+        // sa deuxième, puis sa porte s'ouvre : chacun reprend la salle que le précédent a laissée.
         [Test]
         public void LeGroupeSalleJoueSesScenariosDansLOrdreOuIlsSEnchainent()
         {
             var noms = Capture.ScenariosDuGroupe("salle").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "a-depart", "b-deuxieme-vague", "c-nettoyee" }));
+            Assert.That(noms, Is.EqualTo(new[] { "a-depart", "a-mannequin", "b-compte", "c-premiere-vague", "d-deuxieme-vague", "e-nettoyee" }));
         }
 
         // L'écran de mort, puis la salle relancée d'un geste depuis cet écran.

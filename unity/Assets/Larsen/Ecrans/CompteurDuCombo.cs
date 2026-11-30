@@ -27,6 +27,9 @@ namespace Larsen
     // l'ultime, des réglages du héros. Le compteur ne lit ni le temps ni l'horloge : le combo du héros les lit pour lui.
     public sealed class CompteurDuCombo : MonoBehaviour
     {
+        // La moitié : d'un écart à son milieu.
+        static readonly float MOITIE = new Rect(0, 0, 1, 1).center.x;
+
         public const string TEXTE_FIXE = "Combo {0}";
         public const string PROCHAINE_COUCHE = "prochaine couche à {0}";
         public const string TOUTES_LES_COUCHES = "toutes les couches ouvertes";
@@ -202,7 +205,7 @@ namespace Larsen
 
             float debut = DebutDesMarques(r, couches);
             float pas = couches.tailleDUneMarqueDuCombo + couches.ecartEntreLesMarquesDuCombo;
-            float milieu = haut + (couches.hauteurDeLaRangeeDuCombo - couches.tailleDUneMarqueDuCombo) / 2;
+            float milieu = haut + (couches.hauteurDeLaRangeeDuCombo - couches.tailleDUneMarqueDuCombo) * MOITIE;
             var cote = new Vector2(couches.tailleDUneMarqueDuCombo, couches.tailleDUneMarqueDuCombo);
             for (int i = 0; i < couches.tempsAvantLErosion; i++)
             {

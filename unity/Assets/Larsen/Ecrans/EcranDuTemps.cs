@@ -643,7 +643,7 @@ namespace Larsen
         static float LargeurInterieure(ReglagesDuTemps r) => r.largeurDeLaPage - r.margeDeLaPage - r.margeDeLaPage;
 
         // La largeur d'une des deux colonnes de la page.
-        static float LargeurDUneColonne(ReglagesDuTemps r) => (LargeurInterieure(r) - r.ecartEntreLesColonnes) / 2;
+        static float LargeurDUneColonne(ReglagesDuTemps r) => (LargeurInterieure(r) - r.ecartEntreLesColonnes) * MILIEU.x;
 
         // La hauteur d'une colonne qui empile des textes de `rangees` rangées chacun, à l'écart des réglages.
         static float HauteurDUneColonne(ReglagesDuTemps r, IEnumerable<int> rangees)
@@ -746,7 +746,8 @@ namespace Larsen
         // unités de la toile. Une page sans commandes ni règles ne prouve rien : c'est une faute.
         public static List<string> Fautes(Vector2 page, Vector2 toile, int textesRemplis, IEnumerable<(string nom, float voulue, Rect boite)> textes)
         {
-            const float JEU = 0.5f;
+            // Le jeu laissé à la mesure des boîtes : une demi-unité de la toile.
+            float JEU = MILIEU.x;
             var fautes = new List<string>();
             if (textesRemplis == 0) fautes.Add("la page n'a ni commande ni règle : le contrôle ne prouve rien");
             if (page.x > toile.x) fautes.Add("la page, large de " + page.x + ", dépasse la toile, large de " + toile.x);
@@ -988,7 +989,7 @@ namespace Larsen
         string SensDuRetard(ReglagesDuTemps r)
         {
             int frequence = horloge.Horloge != null ? horloge.Horloge.Frequence : AudioSettings.outputSampleRate;
-            const long JOUES = 1L << 32;
+            const long JOUES = (long)uint.MaxValue + 1;
             if (EchantillonDuTemoin(JOUES, r.pasDuDecalage, frequence) == EchantillonDuTemoin(JOUES, 0, frequence)) return null;
             bool plusPositifEstPlusTard = UnDecalagePlusGrandFaitBattrePlusTard(r.pasDuDecalage, frequence);
             return string.Format(SENS_DU_RETARD, plusPositifEstPlusTard ? PLUS : MOINS, plusPositifEstPlusTard ? MOINS : PLUS);
@@ -1003,7 +1004,7 @@ namespace Larsen
         // plus ancien. Calculé de `EchantillonDuTemoin`, à un échantillon joué et un décalage quelconques.
         public static bool UnDecalagePlusGrandFaitBattrePlusTard(float pasMs, int frequence)
         {
-            const long JOUES = 1L << 32;
+            const long JOUES = (long)uint.MaxValue + 1;
             return EchantillonDuTemoin(JOUES, pasMs, frequence) < EchantillonDuTemoin(JOUES, 0, frequence);
         }
 

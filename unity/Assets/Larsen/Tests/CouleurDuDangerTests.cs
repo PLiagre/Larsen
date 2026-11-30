@@ -15,7 +15,7 @@ namespace Larsen.Tests
 {
     // La couleur du danger ne sert qu'aux attaques ennemies : rien d'autre à l'écran ne tombe dans sa famille de
     // teintes. Le parcours lit toutes les couleurs que l'écran peut montrer (matières, réglages, première scène,
-    // jauge de vie, compteur du combo et panneau des commandes fabriqués, mots compris), hors la matière du danger
+    // jauge de vie, compteur du combo, panneau des commandes et repères au bord fabriqués, mots compris), hors la matière du danger
     // elle-même, et une palette qui en contient une est une faute.
     // L'auto-test prouve que le contrôle sait échouer : une palette rouge est refusée, une palette froide passe.
     public class CouleurDuDangerTests
@@ -40,6 +40,7 @@ namespace Larsen.Tests
             HorlogeDuMorceauTests.CHEMIN_DES_REGLAGES,
             EnnemiTests.CHEMIN_DU_REGLAGE,
             CouchesEnSceneTests.CHEMIN_DES_COUCHES,
+            SalleEnSceneTests.CHEMIN_DES_REGLAGES,
         };
 
         // Vrai quand `couleur` se lit comme `danger` : teinte voisine (distance circulaire), assez saturée, assez claire.
@@ -267,6 +268,59 @@ namespace Larsen.Tests
             return lues;
         }
 
+        // Les repères au bord de l'écran fabriqués pour une salle d'essai, un point hors de l'écran à repérer : chaque
+        // losange tel que le joueur le voit.
+        static IEnumerable<(string ou, Color couleur)> CouleursDesReperes()
+        {
+            var lues = new List<(string ou, Color couleur)>();
+            var reglages = SalleEnSceneTests.ReglagesLivres();
+            var objet = new GameObject("Salle d'essai");
+            var salle = objet.AddComponent<ControleDeLaSalle>();
+            salle.reglages = reglages;
+            var reperes = objet.AddComponent<ReperesAuBord>();
+            reperes.salle = salle;
+            var vue = new GameObject("Caméra d'essai").AddComponent<Camera>();
+            vue.transform.position = new Vector3(300, 10, -310);
+            vue.transform.LookAt(new Vector3(300, 0, -300));
+            try
+            {
+                reperes.Montrer(vue, 1600, 900, new[] { vue.transform.position + vue.transform.forward * 20 + vue.transform.right * 200 });
+                Assert.That(reperes.Montres, Is.Not.Empty, "aucun repère fabriqué : sa couleur ne serait pas lue");
+                foreach (var graphique in reperes.Toile.GetComponentsInChildren<Graphic>(true)) lues.Add(("repère au bord fabriqué, " + graphique.name, graphique.color));
+            }
+            finally
+            {
+                Object.DestroyImmediate(vue.gameObject);
+                Object.DestroyImmediate(objet);
+                Object.DestroyImmediate(reglages);
+            }
+            return lues;
+        }
+
+        // Le texte du mannequin fabriqué pour un mannequin d'essai touché une fois : chaque graphique de sa toile tel que
+        // le joueur le voit.
+        static IEnumerable<(string ou, Color couleur)> CouleursDuMannequin()
+        {
+            var lues = new List<(string ou, Color couleur)>();
+            var reglages = HerosTests.ReglageLivre();
+            var objet = new GameObject("Mannequin d'essai", typeof(CapsuleCollider));
+            var mannequin = objet.AddComponent<Mannequin>();
+            try
+            {
+                mannequin.Encaisser(reglages, reglages.degatsDuCoup);
+                Assert.That(mannequin.Toile, Is.Not.Null, "aucune toile fabriquée : sa couleur ne serait pas lue");
+                var graphiques = mannequin.Toile.GetComponentsInChildren<Graphic>(true);
+                Assert.That(graphiques, Is.Not.Empty, "la toile du mannequin n'a aucun graphique : sa couleur ne serait pas lue");
+                foreach (var graphique in graphiques) lues.Add(("texte du mannequin fabriqué, " + graphique.name, graphique.color));
+            }
+            finally
+            {
+                Object.DestroyImmediate(objet);
+                Object.DestroyImmediate(reglages);
+            }
+            return lues;
+        }
+
         // Les panneaux posés dans la scène : on lit les couleurs que leur donnent les réglages du héros qu'ils suivent.
         static IEnumerable<(string ou, Color couleur)> CouleursDesPanneauxDeLaScene(Scene scene)
         {
@@ -331,6 +385,8 @@ namespace Larsen.Tests
             lues.AddRange(CouleursDeLaJauge());
             lues.AddRange(CouleursDuCompteur());
             lues.AddRange(CouleursDuPanneau());
+            lues.AddRange(CouleursDesReperes());
+            lues.AddRange(CouleursDuMannequin());
             return lues;
         }
 

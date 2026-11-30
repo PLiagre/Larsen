@@ -272,6 +272,95 @@ namespace Larsen.Coeur.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => deroulement.Avancer(41, -1));
         }
 
+        // ------------------------------- le prochain départ par les temps
+
+        [Test]
+        public void SalleFermeeLeTempsDuProchainDepartEstMoinsUn()
+        {
+            var deroulement = new DeroulementDeLaSalle(SalleDEssai());
+
+            Assert.That(deroulement.TempsDuProchainDepart, Is.EqualTo(-1), "une salle fermée annonce un prochain départ");
+        }
+
+        [Test]
+        public void SalleOuverteLeProchainDepartEstLOuverturePlusLeDelaiDeLaPremiere()
+        {
+            var deroulement = new DeroulementDeLaSalle(SalleDEssai());
+            deroulement.Ouvrir(8);
+
+            Assert.That(deroulement.TempsDuProchainDepart, Is.EqualTo(12), "la première vague est due à l'ouverture plus son délai");
+            deroulement.Avancer(11, 0);
+            Assert.That(deroulement.TempsDuProchainDepart, Is.EqualTo(12), "lire un temps avant l'échéance a déplacé le prochain départ");
+        }
+
+        // La précédente lue en retard garde son temps dû : la suivante se compte depuis lui, pas depuis la lecture.
+        [Test]
+        public void SalleEntreDeuxVaguesLeProchainDepartSeCompteDepuisLeTempsDuDeLaPrecedente()
+        {
+            var deroulement = new DeroulementDeLaSalle(SalleDEssai());
+            deroulement.Ouvrir(8);
+
+            deroulement.Avancer(15, 0);
+
+            Assert.That(deroulement.VaguesParties, Is.EqualTo(1));
+            Assert.That(deroulement.TempsDuDernierDepart, Is.EqualTo(12));
+            Assert.That(deroulement.TempsDuProchainDepart, Is.EqualTo(28), "la deuxième vague est due à 12 + 16, pas à 15 + 16");
+        }
+
+        // Partie par les ennemis restants, la précédente a le temps lu : la suivante se compte depuis lui.
+        [Test]
+        public void SalleApresUnDepartParLesEnnemisRestantsLeProchainDepartSeCompteDepuisLeTempsLu()
+        {
+            var deroulement = new DeroulementDeLaSalle(SalleDEssai());
+            deroulement.Ouvrir(8);
+            deroulement.Avancer(12, 0);
+
+            IReadOnlyList<DepartDeVague> departs = deroulement.Avancer(15, 1);
+
+            Assert.That(departs.Select(d => d.Cause), Is.EqualTo(new[] { CauseDuDepart.EnnemisRestants }));
+            Assert.That(deroulement.TempsDuDernierDepart, Is.EqualTo(15));
+            Assert.That(deroulement.TempsDuProchainDepart, Is.EqualTo(31), "la troisième vague est due à 15 + 16");
+        }
+
+        [Test]
+        public void SalleApresLaDerniereVagueLeProchainDepartEstMoinsUn()
+        {
+            var deroulement = new DeroulementDeLaSalle(SalleDEssai());
+            deroulement.Ouvrir(0);
+
+            deroulement.Avancer(100, 0);
+
+            Assert.That(deroulement.ToutesLesVaguesSontParties, Is.True);
+            Assert.That(deroulement.TempsDuProchainDepart, Is.EqualTo(-1), "il reste un prochain départ alors que toutes les vagues sont parties");
+        }
+
+        [Test]
+        public void SalleDontLaProchaineVagueNAttendQueDesEnnemisLeProchainDepartEstMoinsUn()
+        {
+            Salle salle = Salle.Lire("vague apres 2 : contact contact\nvague restants 1 : tireur\n");
+            var deroulement = new DeroulementDeLaSalle(salle);
+            deroulement.Ouvrir(0);
+            Assert.That(deroulement.TempsDuProchainDepart, Is.EqualTo(2));
+
+            deroulement.Avancer(2, 2);
+
+            Assert.That(deroulement.VaguesParties, Is.EqualTo(1));
+            Assert.That(deroulement.TempsDuProchainDepart, Is.EqualTo(-1), "une vague sans délai annonce un temps de départ");
+        }
+
+        [Test]
+        public void SalleUnTempsDeProchainDepartFauxDUnSeulTempsEstVu()
+        {
+            var deroulement = new DeroulementDeLaSalle(SalleDEssai());
+            deroulement.Ouvrir(8);
+            deroulement.Avancer(15, 0);
+
+            Assert.That(deroulement.TempsDuProchainDepart, Is.EqualTo(28));
+            Assert.That(deroulement.TempsDuProchainDepart, Is.Not.EqualTo(27), "un temps de moins n'est pas vu");
+            Assert.That(deroulement.TempsDuProchainDepart, Is.Not.EqualTo(29), "un temps de plus n'est pas vu");
+            Assert.That(deroulement.TempsDuProchainDepart, Is.Not.EqualTo(31), "le temps compté depuis la lecture et non depuis le temps dû n'est pas vu");
+        }
+
         // ------------------------------- le format
 
         [Test]

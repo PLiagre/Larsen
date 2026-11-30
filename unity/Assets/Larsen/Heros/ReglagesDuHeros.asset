@@ -56,6 +56,8 @@ MonoBehaviour:
   tailleDeLEclat: 0.6
   dureeDeLEclat: 0.12
   dureeDeLEclairDuMannequin: 0.15
+  tailleDuTexteDuMannequin: 20
+  hauteurDuTexteDuMannequin: 2
   tailleDUneMarque: 28
   ecartEntreLesMarques: 10
   margeDeLaJauge: 24
@@ -92,4 +94,4 @@ MonoBehaviour:
   rembourrageDuBandeau: 10
   tailleDuTexteDuBandeau: 18
   hauteurDUneRangeeDuBandeau: 23
-  rangeesDuBandeau: 2
+  rangeesDuBandeau: 3
