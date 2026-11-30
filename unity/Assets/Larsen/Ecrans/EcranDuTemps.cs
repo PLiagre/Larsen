@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Larsen.Coeur;
 using UnityEngine;
 using UnityEngine.UI;
@@ -7,23 +8,36 @@ using Object = UnityEngine.Object;
 
 namespace Larsen
 {
-    // Les quatre lignes de la pause, de haut en bas.
-    public enum LigneDeLEcran { Reprendre, Tolerance, RetardDuSon, Quitter }
+    // Les cinq lignes de la pause, de haut en bas.
+    public enum LigneDeLEcran { Reprendre, Tolerance, RetardDuSon, CommandesEtRegles, Quitter }
 
-    // La pause : reprendre, régler la tolérance du geste, régler ou mesurer le retard du son, quitter le jeu. Sur une
-    // toile posée par-dessus toutes les autres et fabriquée par script, à la première demande.
+    // La pause : reprendre, régler la tolérance du geste, régler ou mesurer le retard du son, relire les commandes et
+    // les règles, quitter le jeu. Sur une toile posée par-dessus toutes les autres et fabriquée par script, à la
+    // première demande.
     //   - Elle s'ouvre et se ferme par ses entrées (`EntreesDuTemps`). Ouverte, elle coupe les entrées du héros, qui
     //     s'arrête, et suspend le combat autour de lui (`SuspendreLeCombat`) : aucun ennemi ne marche ni ne frappe. Elle
     //     ne touche ni à la musique, ni à `Time.timeScale`, ni à l'anneau : le morceau continue et l'anneau bat. Elle
     //     s'ouvre sur « Reprendre ». Elle passe avant le héros à chaque image : la pression qui la ferme est lue alors
     //     que les entrées du héros sont encore coupées, et ne le fait ni dasher ni frapper.
-    //   - Monter et descendre font le tour des quatre lignes. Changer de ligne abandonne la mesure en cours, son
+    //   - Sous le titre, une phrase dit que le combat est suspendu et ce que vaut le combo de `combo`, qui ne bouge pas
+    //     tant qu'elle est ouverte. Sans combo relié, la phrase ne dit pas de nombre, et un avertissement le déclare une
+    //     fois.
+    //   - Monter et descendre font le tour des cinq lignes. Changer de ligne abandonne la mesure en cours, son
     //     résultat affiché et la confirmation de quitter.
+    //   - Valider « Commandes et règles » ouvre sa page à la place du panneau des lignes : chaque ligne du panneau des
+    //     commandes (`LegendesDesCommandes`, tirée des liaisons réelles) dans une colonne, chaque phrase du panneau
+    //     (`PanneauDesCommandes.PhrasesDuPanneau`) dans l'autre, et la ligne du retour, tirée des liaisons. Ses textes
+    //     se refont à chaque ouverture : une liaison changée s'y lit. Valider, cliquer, reprendre ou ouvrir la referment
+    //     sur sa ligne ; fermer la pause la referme aussi. Chaque texte se réserve ses rangées, et `FautesDeLaPage` liste
+    //     ce qui ne tient pas à une taille d'écran donnée.
     //   - La tolérance (la demi-fenêtre du jugement) et le retard du son (le décalage du matériel) changent d'un cran
     //     par gauche ou droite sur leur ligne, et par un clic sur leurs ◄ ►, qui choisit aussi leur ligne. La molette
     //     change le retard quand sa ligne est choisie, la tolérance sinon, dont elle choisit la ligne. Toujours dans les
     //     bornes des réglages, et chaque changement s'enregistre. Une flèche arrivée au bout de sa plage s'éteint, et la
-    //     phrase de chaque réglage dit sa plage et sa valeur de départ.
+    //     phrase de chaque réglage dit sa plage et sa valeur de départ. La tolérance vaut de chaque côté du temps : son
+    //     nom dit « N ms avant ou après le temps », et sa plage se lit en ±. La phrase du retard au repos dit dans quel
+    //     sens aller selon que le témoin bat avant ou après le son ; le signe vient du calcul de l'échantillon que le
+    //     témoin lit (`EchantillonDuTemoin`), jamais d'un signe écrit à la main.
     //   - Valider sur « Reprendre » ferme la pause. Sur « Retard du son », la première validation lance la mesure, sans
     //     appui ; chaque suivante est un appui, lu sur l'horloge audio du morceau à l'image de la pression. Au dernier
     //     appui demandé, le décalage mesuré par le cœur remplace celui du joueur et s'enregistre, et la phrase le dit ;
@@ -38,8 +52,10 @@ namespace Larsen
     //     est en cours : elle mesure ce que le joueur entend, et un repère à l'image, retardé du décalage en cours, ferait
     //     taper sur lui et rendrait ce décalage au lieu de le mesurer. Qui joue sans le son règle à la main.
     //   - Un clic choisit la ligne sous le pointeur et la valide : sur « Retard du son », chaque clic est donc un appui.
-    //     La ligne que le pointeur survole s'éclaire. La position se teste sur les rectangles de la toile, sans
-    //     EventSystem.
+    //     Le pointeur qui bouge sur une ligne la choisit, sans la valider ; un pointeur immobile ne choisit rien, et une
+    //     mesure en cours ne se perd pas parce qu'il passe sur une autre ligne. Le fond de survol ne s'allume que sur la
+    //     ligne choisie : une seule ligne est désignée à la fois. La position se teste sur les rectangles de la toile,
+    //     sans EventSystem.
     //   - Le texte est posé sur un panneau opaque, centré, sur un voile qui couvre le reste de l'écran. Chaque phrase se
     //     réserve ses rangées : la hauteur du panneau ne dépend pas de ce qu'elle dit, et rien ne saute quand la mesure
     //     commence. La ligne des touches, en bas, et les touches de la mesure se tirent des liaisons des entrées. La toile
@@ -56,19 +72,27 @@ namespace Larsen
         public const int ORDRE_DE_LA_TOILE = short.MaxValue;
 
         const string TITRE = "Pause";
+        public const string TITRE_DE_LA_PAGE = "Commandes et règles";
+        public const string PHRASE_DU_COMBAT = "Le combat est suspendu : la Vie, le combo et l'ultime ne bougent pas.";
+        const string COMBO_GARDE = " Combo : {0}.";
+        const string RETOUR = "Revenir à la pause : ";
         const string CONFIRMER = "Valider encore pour quitter";
         const string MARQUE = "» ";
         const string GAUCHE = "◄";
         const string DROITE = "►";
         const string FORMAT_DU_RETARD = "{0:+0;-0;0} ms";
-        static readonly string[] NOMS = { "Reprendre", "Tolérance du geste", "Retard du son", "Quitter le jeu" };
+        static readonly string[] NOMS = { "Reprendre", "Tolérance du geste", "Retard du son", TITRE_DE_LA_PAGE, "Quitter le jeu" };
         const string PHRASE_DE_LA_TOLERANCE =
             "Plus elle est large, plus le geste juste est facile à trouver ; plus elle est étroite, plus il demande de précision.";
-        const string PLAGE_DE_LA_TOLERANCE = "De {0:0} à {1:0} ms ; {2:0} ms au départ.";
+        const string NOM_DE_LA_TOLERANCE = "{0:0} ms avant ou après le temps";
+        const string PLAGE_DE_LA_TOLERANCE = "De ±{0:0} à ±{1:0} ms ; ±{2:0} ms au départ.";
         const string PHRASE_DU_RETARD =
             "À régler quand le geste juste semble tomber à côté du temps entendu, ou après avoir changé de casque, " +
             "d'enceintes ou d'écran. Valider pour le mesurer en {0} appuis sur le temps entendu, ou le régler à la main " +
             "avec " + GAUCHE + " " + DROITE + " jusqu'à ce que le témoin batte avec le son.";
+        const string SENS_DU_RETARD = "Le témoin bat avant le son : aller vers {0}. Après le son : aller vers {1}.";
+        const string PLUS = "+";
+        const string MOINS = "−";
         const string PLAGE_DU_RETARD = "De " + FORMAT_DU_RETARD + " à {1:+0;-0;0} ms ; {2:+0;-0;0} ms au départ.";
         const string PHRASE_DES_APPUIS = "Appuyer à chaque temps entendu, avec {0} : {1} / {2}";
         const string PHRASE_DU_REFUS =
@@ -80,6 +104,8 @@ namespace Larsen
 
         public HorlogeDuMorceau horloge;
         public ControleDuHeros heros;
+        [Tooltip("le combo du héros, que la pause dit gardé")]
+        public ComboDuHeros combo;
 
         // Ce que la seconde validation de « Quitter le jeu » déclenche ; par défaut, fermer le jeu. Un test y met la
         // sienne.
@@ -101,8 +127,21 @@ namespace Larsen
         Image temoin;
         Sprite disque;
         string texte;
+        Text phraseDuCombat;
+        bool comboManquantDit;
+        Image page;
+        Text titreDeLaPage;
+        Text retourDeLaPage;
+        readonly List<Text> textesDeLaPage = new List<Text>();
+        readonly List<LigneDeCommande> lignesDeLaPage = new List<LigneDeCommande>();
+        readonly List<PhraseDuPanneau> phrasesDeLaPage = new List<PhraseDuPanneau>();
+        // La dernière position connue du pointeur : il ne choisit une ligne que quand il bouge.
+        Vector2 dernierPointeur;
+        bool pointeurConnu;
 
         public bool Ouvert { get; private set; }
+        // La page « Commandes et règles » est ouverte, à la place du panneau des lignes.
+        public bool PageOuverte { get; private set; }
         public LigneDeLEcran Ligne { get; private set; }
         public bool CalibrageEnCours { get; private set; }
         // La dernière mesure finie a été refusée, ses appuis trop dispersés ; elle se recommence par une validation.
@@ -124,6 +163,18 @@ namespace Larsen
         public Image Panneau => panneau;
         public Text Titre => titre;
         public Text Aide => aide;
+        // La phrase du combat suspendu, sous le titre.
+        public Text PhraseDuCombat => phraseDuCombat;
+        // Le fond de la page « Commandes et règles » ; nul avant la construction.
+        public Image Page => page;
+        public Text TitreDeLaPage => titreDeLaPage;
+        public Text RetourDeLaPage => retourDeLaPage;
+        // Les textes de la page, un par ligne de commande puis un par phrase, à sa dernière ouverture.
+        public IReadOnlyList<Text> TextesDeLaPage => textesDeLaPage;
+        public IReadOnlyList<LigneDeCommande> LignesDeLaPage => lignesDeLaPage;
+        public IReadOnlyList<PhraseDuPanneau> PhrasesDeLaPage => phrasesDeLaPage;
+        // Le nom d'une touche de lettre dans la disposition du joueur, pour la page ; nul : celle du clavier courant.
+        public Func<string, string> NomDeLaTouche { get; set; }
         public Image Temoin => temoin;
         // Les flèches de la tolérance.
         public RectTransform FlecheGauche => Fleche(flechesGauches, LigneDeLEcran.Tolerance);
@@ -187,10 +238,23 @@ namespace Larsen
             ActualiserLeTemoin();
         }
 
-        // Ce que le joueur a fait à cette image. Ouvrir bascule la pause et ne fait rien d'autre à cette image ; pause
-        // fermée, le reste est ignoré.
+        // Ce que le joueur a fait à cette image. La page ouverte, ouvrir, reprendre, valider ou cliquer la referment, et
+        // rien d'autre ne compte. Sinon, ouvrir bascule la pause et ne fait rien d'autre à cette image ; pause fermée, le
+        // reste est ignoré. Le pointeur est suivi à chaque image, pause ouverte ou non : il ne choisit une ligne que
+        // quand il a bougé depuis l'image d'avant.
         public void Traiter(EntreesDuTemps.Image image)
         {
+            bool bouge = image.pointeurPresent && pointeurConnu && image.survol != dernierPointeur;
+            if (image.pointeurPresent)
+            {
+                dernierPointeur = image.survol;
+                pointeurConnu = true;
+            }
+            if (PageOuverte)
+            {
+                if (image.ouvrir || image.reprendre || image.valider || image.clic) FermerLaPage();
+                return;
+            }
             if (image.ouvrir)
             {
                 Basculer();
@@ -202,7 +266,7 @@ namespace Larsen
                 Fermer();
                 return;
             }
-            if (image.pointeurPresent) Survoler(image.survol);
+            if (bouge) Survoler(image.survol);
             if (image.monter) Monter();
             if (image.descendre) Descendre();
             if (image.gauche) Gauche();
@@ -219,6 +283,7 @@ namespace Larsen
             OublierLaMesure();
             Ligne = LigneDeLEcran.Reprendre;
             LigneSurvolee = null;
+            MontrerLaPage(false);
             Ouvert = true;
             if (heros != null)
             {
@@ -235,6 +300,7 @@ namespace Larsen
             Ouvert = false;
             Annuler();
             LigneSurvolee = null;
+            MontrerLaPage(false);
             if (heros != null)
             {
                 heros.CouperLesEntrees(false);
@@ -299,9 +365,14 @@ namespace Larsen
             Actualiser();
         }
 
-        // Ce que la validation fait sur la ligne choisie.
+        // Ce que la validation fait sur la ligne choisie ; la page ouverte, elle la referme.
         public void Valider()
         {
+            if (PageOuverte)
+            {
+                FermerLaPage();
+                return;
+            }
             switch (Ligne)
             {
                 case LigneDeLEcran.Reprendre:
@@ -309,6 +380,9 @@ namespace Larsen
                     break;
                 case LigneDeLEcran.RetardDuSon:
                     Calibrer();
+                    break;
+                case LigneDeLEcran.CommandesEtRegles:
+                    OuvrirLaPage();
                     break;
                 case LigneDeLEcran.Quitter:
                     if (!ConfirmationDeQuitter)
@@ -328,7 +402,7 @@ namespace Larsen
         // elle est choisie et validée. Ailleurs, rien.
         public void Cliquer(Vector2 point)
         {
-            if (!Ouvert || toile == null) return;
+            if (!Ouvert || toile == null || PageOuverte) return;
             var camera = CameraDeLaToile();
             for (int i = 0; i < lignes.Length; i++)
             {
@@ -349,14 +423,48 @@ namespace Larsen
             Valider();
         }
 
-        // Le pointeur est à `point`, en pixels d'écran : la ligne qu'il survole s'éclaire, sans être choisie.
+        // Le pointeur a bougé jusqu'à `point`, en pixels d'écran : la ligne sous lui est choisie, sans être validée. Pendant
+        // une mesure, il ne choisit pas une autre ligne : la mesure ne se perd pas parce qu'il passe dessus.
         public void Survoler(Vector2 point)
         {
-            if (!Ouvert || toile == null) return;
+            if (!Ouvert || toile == null || PageOuverte) return;
             var survolee = LigneSous(point, CameraDeLaToile());
-            if (survolee == LigneSurvolee) return;
+            bool choisir = survolee.HasValue && survolee.Value != Ligne && !CalibrageEnCours;
+            if (survolee == LigneSurvolee && !choisir) return;
             LigneSurvolee = survolee;
+            if (choisir) Choisir(survolee.Value);
+            else Actualiser();
+        }
+
+        // Ouvre la page « Commandes et règles » à la place du panneau des lignes, ses textes refaits des liaisons et des
+        // réglages d'aujourd'hui. Sans héros ni ses réglages, la page n'a rien à dire : elle ne s'ouvre pas, et le journal
+        // le dit.
+        public void OuvrirLaPage()
+        {
+            if (!Ouvert || page == null) return;
+            if (heros == null || heros.reglages == null)
+            {
+                Debug.LogError("PAUSE : sans héros ni réglages du héros, la page des commandes n'a rien à dire, sur " + name);
+                return;
+            }
+            RemplirLaPage();
+            MontrerLaPage(true);
             Actualiser();
+        }
+
+        // Referme la page : le panneau des lignes revient, sur « Commandes et règles ».
+        public void FermerLaPage()
+        {
+            if (!PageOuverte) return;
+            MontrerLaPage(false);
+            Actualiser();
+        }
+
+        void MontrerLaPage(bool ouverte)
+        {
+            PageOuverte = ouverte;
+            if (page != null) page.gameObject.SetActive(ouverte);
+            if (panneau != null) panneau.gameObject.SetActive(!ouverte);
         }
 
         LigneDeLEcran? LigneSous(Vector2 point, Camera camera)
@@ -491,6 +599,8 @@ namespace Larsen
 
             titre = Ecrire("Titre", panneau.transform, r.tailleDuTitre, r.couleurDuTexte);
             titre.fontStyle = FontStyle.Bold;
+            phraseDuCombat = Ecrire("Phrase du combat", panneau.transform, r.tailleDesPhrases, r.couleurDesPhrases);
+            Reserver(phraseDuCombat.gameObject, r.rangeesDeLaPhraseDuCombat * r.hauteurDUneRangeeDePhrase);
             for (int i = 0; i < NOMS.Length; i++)
             {
                 var ligne = (LigneDeLEcran)i;
@@ -511,8 +621,143 @@ namespace Larsen
             }
             aide = Ecrire("Touches", panneau.transform, r.tailleDeLAide, r.couleurDesPhrases);
 
+            // La page, opaque et centrée comme le panneau, éteinte tant qu'elle n'est pas ouverte. Son titre et sa ligne
+            // du retour restent ; ses commandes et ses règles se refont à chaque ouverture.
+            page = Poser<Image>("Page des commandes", toile.transform);
+            page.color = r.couleurDuPanneau;
+            var cadreDeLaPage = page.rectTransform;
+            cadreDeLaPage.anchorMin = cadreDeLaPage.anchorMax = cadreDeLaPage.pivot = MILIEU;
+            titreDeLaPage = EcrireDansLaPage("Titre de la page", r.margeDeLaPage, r.margeDeLaPage, LargeurInterieure(r), r.hauteurDuTitreDeLaPage, r.tailleDuTitre, r.couleurDuTexte);
+            titreDeLaPage.fontStyle = FontStyle.Bold;
+            titreDeLaPage.alignment = TextAnchor.MiddleCenter;
+            titreDeLaPage.text = TITRE_DE_LA_PAGE;
+            retourDeLaPage = EcrireDansLaPage("Retour", r.margeDeLaPage, 0, LargeurInterieure(r), r.rangeesDuRetourDeLaPage * r.hauteurDUneRangeeDeLaPage, r.tailleDeLAide, r.couleurDesPhrases);
+            retourDeLaPage.alignment = TextAnchor.MiddleCenter;
+            MontrerLaPage(PageOuverte);
+
             toile.SetActive(Ouvert);
             Actualiser();
+        }
+
+        // La largeur de la page sans ses marges.
+        static float LargeurInterieure(ReglagesDuTemps r) => r.largeurDeLaPage - r.margeDeLaPage - r.margeDeLaPage;
+
+        // La largeur d'une des deux colonnes de la page.
+        static float LargeurDUneColonne(ReglagesDuTemps r) => (LargeurInterieure(r) - r.ecartEntreLesColonnes) / 2;
+
+        // La hauteur d'une colonne qui empile des textes de `rangees` rangées chacun, à l'écart des réglages.
+        static float HauteurDUneColonne(ReglagesDuTemps r, IEnumerable<int> rangees)
+        {
+            float hauteur = 0;
+            int textes = 0;
+            foreach (int n in rangees)
+            {
+                hauteur += n * r.hauteurDUneRangeeDeLaPage;
+                textes++;
+            }
+            return textes == 0 ? 0 : hauteur + (textes - 1) * r.ecartEntreLesTextesDeLaPage;
+        }
+
+        // La hauteur de la page, en unités de la toile : ses marges, son titre, la plus haute des deux colonnes et la ligne
+        // du retour, chacun à l'écart des réglages. Elle se calcule des réglages et des rangées, jamais du texte mesuré.
+        public static float HauteurDeLaPage(ReglagesDuTemps r, IReadOnlyList<LigneDeCommande> lignes, IReadOnlyList<PhraseDuPanneau> phrases)
+        {
+            float colonnes = Mathf.Max(HauteurDUneColonne(r, lignes.Select(l => l.NombreDeRangees)), HauteurDUneColonne(r, phrases.Select(p => p.rangees)));
+            return r.margeDeLaPage + r.hauteurDuTitreDeLaPage + r.ecartEntreLesTextesDeLaPage + colonnes
+                + r.ecartEntreLesTextesDeLaPage + r.rangeesDuRetourDeLaPage * r.hauteurDUneRangeeDeLaPage + r.margeDeLaPage;
+        }
+
+        // Refait les textes de la page : les lignes des commandes à gauche, les phrases à droite, de haut en bas sous le
+        // titre, puis la ligne du retour en bas.
+        void RemplirLaPage()
+        {
+            var r = horloge.reglages;
+            foreach (var ancien in textesDeLaPage)
+            {
+                if (ancien == null) continue;
+                ancien.gameObject.SetActive(false);
+                Detruire(ancien.gameObject);
+            }
+            textesDeLaPage.Clear();
+            lignesDeLaPage.Clear();
+            phrasesDeLaPage.Clear();
+            lignesDeLaPage.AddRange(LegendesDesCommandes.Lignes(heros.Entrees, Entrees, r, NomDeLaTouche));
+            phrasesDeLaPage.AddRange(PanneauDesCommandes.PhrasesDuPanneau(heros.reglages, horloge.couches));
+
+            float largeur = LargeurDUneColonne(r);
+            float debut = r.margeDeLaPage + r.hauteurDuTitreDeLaPage + r.ecartEntreLesTextesDeLaPage;
+            float haut = debut;
+            foreach (var ligne in lignesDeLaPage)
+                haut = EcrireUnTexteDeLaPage("Ligne " + ligne.action, ligne.Rangees, ligne.NombreDeRangees, r.margeDeLaPage, haut, largeur, r.couleurDuTexte, r);
+            haut = debut;
+            float droite = r.margeDeLaPage + largeur + r.ecartEntreLesColonnes;
+            for (int i = 0; i < phrasesDeLaPage.Count; i++)
+                haut = EcrireUnTexteDeLaPage("Phrase " + i, phrasesDeLaPage[i].texte, phrasesDeLaPage[i].rangees, droite, haut, largeur, r.couleurDesPhrases, r);
+
+            float hauteur = HauteurDeLaPage(r, lignesDeLaPage, phrasesDeLaPage);
+            page.rectTransform.sizeDelta = new Vector2(r.largeurDeLaPage, hauteur);
+            var e = Entrees;
+            retourDeLaPage.text = RETOUR + EntreesDuTemps.Decrire(e.Valider, e.Clic, e.Ouvrir, e.Reprendre);
+            retourDeLaPage.rectTransform.anchoredPosition = new Vector2(r.margeDeLaPage, -(hauteur - r.margeDeLaPage - retourDeLaPage.rectTransform.sizeDelta.y));
+        }
+
+        // Pose un texte de la page sur `rangees` rangées, son coin haut gauche en (`gauche`, `haut`) ; rend le haut du
+        // texte suivant de sa colonne.
+        float EcrireUnTexteDeLaPage(string nom, string contenu, int rangees, float gauche, float haut, float largeur, Color couleur, ReglagesDuTemps r)
+        {
+            var texte = EcrireDansLaPage(nom, gauche, haut, largeur, rangees * r.hauteurDUneRangeeDeLaPage, r.tailleDuTexteDeLaPage, couleur);
+            texte.text = contenu;
+            textesDeLaPage.Add(texte);
+            return haut + rangees * r.hauteurDUneRangeeDeLaPage + r.ecartEntreLesTextesDeLaPage;
+        }
+
+        // Un texte de la page, aligné en haut à gauche, son coin haut gauche à `gauche` du bord gauche de la page et `haut`
+        // sous son bord haut, de `largeur` × `hauteur` unités.
+        Text EcrireDansLaPage(string nom, float gauche, float haut, float largeur, float hauteur, int taille, Color couleur)
+        {
+            var texte = Ecrire(nom, page.transform, taille, couleur);
+            texte.alignment = TextAnchor.UpperLeft;
+            var rect = texte.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
+            rect.sizeDelta = new Vector2(largeur, hauteur);
+            rect.anchoredPosition = new Vector2(gauche, -haut);
+            return texte;
+        }
+
+        // Ce qui ne tient pas sur la page, sur un écran de `largeur` × `hauteur` pixels : la toile y mesure la largeur de
+        // l'écran fois la hauteur de référence sur sa hauteur, sur la hauteur de référence. La page doit être remplie.
+        public List<string> FautesDeLaPage(int largeur, int hauteur)
+        {
+            var r = horloge.reglages;
+            var toileALEcran = new Vector2(largeur * r.hauteurDeReference / hauteur, r.hauteurDeReference);
+            var textes = new List<(string nom, float voulue, Rect boite)>();
+            foreach (var texte in new[] { titreDeLaPage, retourDeLaPage }.Concat(textesDeLaPage))
+            {
+                if (texte == null) continue;
+                var rect = texte.rectTransform;
+                textes.Add((texte.text, texte.preferredHeight, new Rect(rect.anchoredPosition.x, -rect.anchoredPosition.y, rect.sizeDelta.x, rect.sizeDelta.y)));
+            }
+            var taille = page != null ? page.rectTransform.sizeDelta : Vector2.zero;
+            return Fautes(taille, toileALEcran, textesDeLaPage.Count, textes);
+        }
+
+        // Les fautes de mise en page : une page plus large ou plus haute que la toile, un texte plus haut que la boîte qu'il
+        // se réserve, une boîte qui sort de la page. Les boîtes se mesurent depuis le coin haut gauche de la page, en
+        // unités de la toile. Une page sans commandes ni règles ne prouve rien : c'est une faute.
+        public static List<string> Fautes(Vector2 page, Vector2 toile, int textesRemplis, IEnumerable<(string nom, float voulue, Rect boite)> textes)
+        {
+            const float JEU = 0.5f;
+            var fautes = new List<string>();
+            if (textesRemplis == 0) fautes.Add("la page n'a ni commande ni règle : le contrôle ne prouve rien");
+            if (page.x > toile.x) fautes.Add("la page, large de " + page.x + ", dépasse la toile, large de " + toile.x);
+            if (page.y > toile.y) fautes.Add("la page, haute de " + page.y + ", dépasse la toile, haute de " + toile.y);
+            foreach (var (nom, voulue, boite) in textes)
+            {
+                if (voulue > boite.height + JEU) fautes.Add("« " + nom + " » déborde : il lui faut " + voulue + " unités de haut, il en a " + boite.height);
+                if (boite.xMin < -JEU || boite.yMin < -JEU || boite.xMax > page.x + JEU || boite.yMax > page.y + JEU)
+                    fautes.Add("« " + nom + " » sort de la page : " + boite + " dans " + page);
+            }
+            return fautes;
         }
 
         static T Poser<T>(string nom, Transform parent) where T : Component
@@ -621,8 +866,7 @@ namespace Larsen
             if (horloge.Commence && preferences != null && !CalibrageEnCours)
             {
                 var h = horloge.Horloge;
-                long retard = (long)Math.Round(TimeSpan.FromMilliseconds(preferences.DecalageMs).TotalSeconds * h.Frequence);
-                battement = AnneauDuTemps.Battement(h, horloge.EchantillonsJoues - retard, r.dureeDuBattement);
+                battement = AnneauDuTemps.Battement(h, EchantillonDuTemoin(horloge.EchantillonsJoues, preferences.DecalageMs, h.Frequence), r.dureeDuBattement);
             }
             BattementDuTemoin = battement;
             float taille = 1 + r.amplitudeDuBattement * battement;
@@ -641,8 +885,10 @@ namespace Larsen
                 return;
             }
             var r = horloge.reglages;
-            var morceaux = new List<string> { TITRE };
+            string combat = PhraseDuCombatSuspendu();
+            var morceaux = new List<string> { TITRE, combat };
             if (titre != null) titre.text = TITRE;
+            if (phraseDuCombat != null) phraseDuCombat.text = combat;
             for (int i = 0; i < NOMS.Length; i++)
             {
                 var ligne = (LigneDeLEcran)i;
@@ -658,7 +904,8 @@ namespace Larsen
                     noms[i].fontStyle = choisie ? FontStyle.Bold : FontStyle.Normal;
                 }
                 if (phrases[i] != null) phrases[i].text = phrase ?? "";
-                if (fonds[i] != null) fonds[i].color = Ouvert && LigneSurvolee == ligne ? r.couleurDuSurvol : Color.clear;
+                // Le fond de survol ne s'allume que sur la ligne choisie : une seule ligne est désignée à la fois.
+                if (fonds[i] != null) fonds[i].color = Ouvert && choisie && LigneSurvolee == ligne ? r.couleurDuSurvol : Color.clear;
                 if (flechesGauches[i] != null) flechesGauches[i].color = AuBout(ligne, -1, preferences, r) ? r.couleurDeLaFlecheEteinte : r.couleurDuChoix;
                 if (flechesDroites[i] != null) flechesDroites[i].color = AuBout(ligne, 1, preferences, r) ? r.couleurDeLaFlecheEteinte : r.couleurDuChoix;
             }
@@ -670,6 +917,19 @@ namespace Larsen
             if (panneau != null && panneau.gameObject.activeInHierarchy)
                 LayoutRebuilder.ForceRebuildLayoutImmediate(panneau.rectTransform);
             ActualiserLeTemoin();
+        }
+
+        // La phrase sous le titre : le combat est suspendu, et ce que vaut le combo du héros. Sans combo relié, elle ne dit
+        // pas de nombre, et un avertissement le déclare une fois.
+        string PhraseDuCombatSuspendu()
+        {
+            if (combo != null && combo.reglages != null) return PHRASE_DU_COMBAT + string.Format(COMBO_GARDE, combo.Valeur);
+            if (!comboManquantDit)
+            {
+                comboManquantDit = true;
+                Debug.LogWarning("PAUSE : aucun combo relié à " + name + " : la pause ne dit pas ce que vaut le combo");
+            }
+            return PHRASE_DU_COMBAT;
         }
 
         // Vrai si le réglage de `ligne` est au bout de sa plage du côté de `sens` (-1 vers le bas, 1 vers le haut) : un
@@ -689,7 +949,7 @@ namespace Larsen
             switch (ligne)
             {
                 case LigneDeLEcran.Tolerance:
-                    return NOMS[(int)ligne] + Petit(string.Format("±{0:0} ms", preferences.DemiFenetreMs), r);
+                    return NOMS[(int)ligne] + Petit(string.Format(NOM_DE_LA_TOLERANCE, preferences.DemiFenetreMs), r);
                 case LigneDeLEcran.RetardDuSon:
                     return NOMS[(int)ligne] + Petit(string.Format(FORMAT_DU_RETARD, preferences.DecalageMs), r);
                 case LigneDeLEcran.Quitter:
@@ -713,10 +973,38 @@ namespace Larsen
                     if (CalibrageEnCours) return string.Format(PHRASE_DES_APPUIS, TouchesDeLaMesure(), TapesFaites, r.tapesDuCalibrage);
                     if (CalibrageRefuse) return string.Format(PHRASE_DU_REFUS, DispersionMesuree, r.dispersionMaxDuCalibrage);
                     if (CalibrageReussi) return string.Format(PHRASE_DE_LA_REUSSITE, preferences.DecalageMs);
-                    return string.Format(PHRASE_DU_RETARD, r.tapesDuCalibrage) + "\n" + string.Format(PLAGE_DU_RETARD, -r.decalageMax, r.decalageMax, r.decalageDeDepart);
+                    string sens = SensDuRetard(r);
+                    return string.Format(PHRASE_DU_RETARD, r.tapesDuCalibrage) + "\n" + (sens != null ? sens + "\n" : "")
+                        + string.Format(PLAGE_DU_RETARD, -r.decalageMax, r.decalageMax, r.decalageDeDepart);
                 default:
                     return null;
             }
+        }
+
+        // Le sens du réglage à la main, dit depuis le témoin : s'il bat avant le son, aller vers le signe qui le fait battre
+        // plus tard ; s'il bat après, vers l'autre. Le signe sort du calcul du témoin, jamais d'un choix écrit ici. Quand un
+        // cran ne déplace pas le témoin d'un échantillon (un pas non réglé, aucune fréquence connue), le sens n'est pas
+        // connu : la phrase n'en dit rien plutôt que de deviner.
+        string SensDuRetard(ReglagesDuTemps r)
+        {
+            int frequence = horloge.Horloge != null ? horloge.Horloge.Frequence : AudioSettings.outputSampleRate;
+            const long JOUES = 1L << 32;
+            if (EchantillonDuTemoin(JOUES, r.pasDuDecalage, frequence) == EchantillonDuTemoin(JOUES, 0, frequence)) return null;
+            bool plusPositifEstPlusTard = UnDecalagePlusGrandFaitBattrePlusTard(r.pasDuDecalage, frequence);
+            return string.Format(SENS_DU_RETARD, plusPositifEstPlusTard ? PLUS : MOINS, plusPositifEstPlusTard ? MOINS : PLUS);
+        }
+
+        // L'échantillon que le témoin lit : l'échantillon joué moins le décalage du joueur, en échantillons. Un décalage
+        // plus grand fait lire un échantillon plus ancien.
+        public static long EchantillonDuTemoin(long echantillonsJoues, float decalageMs, int frequence) =>
+            echantillonsJoues - (long)Math.Round(TimeSpan.FromMilliseconds(decalageMs).TotalSeconds * frequence);
+
+        // Vrai si un décalage plus grand (d'un cran de `pasMs`) fait battre le témoin plus tard : il lit alors un échantillon
+        // plus ancien. Calculé de `EchantillonDuTemoin`, à un échantillon joué et un décalage quelconques.
+        public static bool UnDecalagePlusGrandFaitBattrePlusTard(float pasMs, int frequence)
+        {
+            const long JOUES = 1L << 32;
+            return EchantillonDuTemoin(JOUES, pasMs, frequence) < EchantillonDuTemoin(JOUES, 0, frequence);
         }
 
         // Ce qu'un appui de la mesure accepte, tiré des liaisons réelles : « bouton du bas, Espace, Entrée ou clic ».

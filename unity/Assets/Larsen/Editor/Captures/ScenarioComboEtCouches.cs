@@ -7,7 +7,9 @@ namespace Larsen.Captures
 {
     // Le combo et les couches (groupe « combo-et-couches » : `-larsenScenario combo-et-couches`) : le héros a fait douze
     // gestes, chacun pile sur un temps, et le compteur du combo dit 12 au-dessus de son épaule. Le plan des couches
-    // annonce la couche que ces gestes ouvrent pour le début de la mesure suivante.
+    // annonce la couche que ces gestes ouvrent pour le début de la mesure suivante. L'horloge, figée, avance d'un temps
+    // après le dernier geste : la rangée fixe sous la jauge de l'ultime dit « Combo 12 », montre des marques allumées et
+    // une éteinte, et annonce le seuil de la prochaine couche.
     static class ScenarioComboEtCouches
     {
         // La caméra garde sa rotation de la scène et recule le long de son axe de visée, vers le héros : à cette distance,
@@ -113,6 +115,43 @@ namespace Larsen.Captures
                     + plan.CouchesVoulues + " couches, et son dernier changement est " + dernier + ", l'horloge étant à l'échantillon " + joues);
             if (plan.CouchesEntendues(joues) >= annoncees)
                 throw new InvalidOperationException("la couche " + annoncees + " s'entend déjà, au milieu de la mesure");
+
+            // La rangée fixe : l'horloge avance d'un temps après le dernier geste, pour que la photo montre des marques
+            // allumées et une éteinte. Le combo n'a encore rien érodé : le délai dure plus d'un temps.
+            source.TempsDsp = horloge.Depart + (PREMIER_TEMPS + GESTES) * dureeDUnTemps;
+            combo.Actualiser();
+            compteur.Actualiser();
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            combo.Actualiser();
+            compteur.Actualiser();
+
+            long tempsLu = horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues);
+            int attendues = attendu.TempsAvantLErosionRestants(tempsLu);
+            int delai = combo.reglages.tempsAvantLErosion;
+            if (combo.Valeur != attendu.Valeur)
+                throw new InvalidOperationException("un temps après le dernier geste, le combo vaut " + combo.Valeur + " au lieu de " + attendu.Valeur);
+            if (!compteur.RangeeVisible) throw new InvalidOperationException("la rangée fixe du combo ne se voit pas");
+            if (compteur.TexteFixe.text != "Combo " + attendu.Valeur)
+                throw new InvalidOperationException("la rangée dit « " + compteur.TexteFixe.text + " » au lieu de « Combo " + attendu.Valeur + " »");
+            if (compteur.Marques.Count != delai)
+                throw new InvalidOperationException("la rangée a " + compteur.Marques.Count + " marques au lieu de " + delai + " temps avant l'érosion");
+            if (attendues != delai - 1)
+                throw new InvalidOperationException("le cœur donne " + attendues + " temps avant l'érosion, un temps après le geste, au lieu de " + (delai - 1));
+            if (compteur.MarquesAllumees != attendues)
+                throw new InvalidOperationException("la rangée allume " + compteur.MarquesAllumees + " marque(s) au lieu de " + attendues + " : le cœur les compte au temps " + tempsLu);
+
+            // La prochaine couche : le premier seuil disponible au-dessus du combo, ou toutes les couches ouvertes.
+            int suivant = -1;
+            for (int i = 0; i < Math.Min(combo.reglages.couchesDisponibles, combo.reglages.seuils.Length); i++)
+            {
+                if (combo.reglages.seuils[i] <= attendu.Valeur) continue;
+                suivant = combo.reglages.seuils[i];
+                break;
+            }
+            string phrase = suivant < 0 ? "toutes les couches ouvertes" : "prochaine couche à " + suivant;
+            if (compteur.Seuil.text != phrase)
+                throw new InvalidOperationException("la rangée dit « " + compteur.Seuil.text + " » au lieu de « " + phrase + " »");
         }
 
         static T Retrouver<T>() where T : UnityEngine.Object

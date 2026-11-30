@@ -130,6 +130,24 @@ namespace Larsen
         public float tailleDuTemoin;
         [Tooltip("le témoin du temps entre deux temps : froid et sombre ; sur le temps, il prend la couleur du choix")]
         public Color couleurDuTemoinEteint;
+        [Tooltip("rangées que la phrase du combat suspendu se réserve, sous le titre de la pause")]
+        public int rangeesDeLaPhraseDuCombat;
+        [Tooltip("unités de la toile : la largeur de la page « Commandes et règles » ; sa hauteur suit ses rangées")]
+        public float largeurDeLaPage;
+        [Tooltip("unités de la toile : entre le bord de la page et son texte")]
+        public float margeDeLaPage;
+        [Tooltip("unités de la toile : entre la colonne des commandes et celle des règles")]
+        public float ecartEntreLesColonnes;
+        [Tooltip("points de la toile : la taille des commandes et des règles de la page")]
+        public int tailleDuTexteDeLaPage;
+        [Tooltip("unités de la toile : la hauteur d'une rangée de texte de la page")]
+        public float hauteurDUneRangeeDeLaPage;
+        [Tooltip("unités de la toile : entre deux textes d'une colonne de la page")]
+        public float ecartEntreLesTextesDeLaPage;
+        [Tooltip("unités de la toile : la hauteur du titre de la page")]
+        public float hauteurDuTitreDeLaPage;
+        [Tooltip("rangées que la ligne du retour à la pause se réserve, en bas de la page")]
+        public int rangeesDuRetourDeLaPage;
         [Tooltip("pixels : la largeur de l'écran pour laquelle la toile est dessinée ; elle suit la hauteur de l'écran")]
         public float largeurDeReference;
         [Tooltip("pixels : la hauteur de l'écran pour laquelle la toile est dessinée ; une unité de la toile vaut un pixel à cette hauteur")]

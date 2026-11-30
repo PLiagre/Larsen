@@ -5,11 +5,13 @@ using UnityEngine;
 namespace Larsen.Captures
 {
     // La pause (groupe « pause » : `-larsenScenario pause`) : la pause ouverte pendant que l'ennemi annonçait un coup sur
-    // le héros ; la mesure du retard du son en cours, ses touches nommées et le témoin au repos ; la mesure refusée,
-    // ses chiffres et la voie à la main ; la confirmation de « Quitter le jeu » ; puis le retard réglé à la main, une
-    // ligne survolée. Les cinq se jouent dans l'ordre de leur nom : « annonce » fabrique l'ennemi, pose l'horloge audio figée,
-    // ouvre la pause et vérifie que la zone a disparu ; les suivants reprennent la pause restée ouverte. Ce que l'un pose
-    // reste pour le suivant.
+    // le héros, le combo à trois gardé et dit dans sa phrase ; la mesure du retard du son en cours, ses touches nommées
+    // et le témoin au repos ; la mesure refusée, ses chiffres et la voie à la main ; la page « Commandes et règles »
+    // ouverte à la place des lignes ; la confirmation de « Quitter le jeu » ; puis le retard réglé à la main, choisi par
+    // le pointeur et seul désigné, sa phrase disant dans quel sens le régler. Les six se jouent dans l'ordre de leur nom :
+    // « annonce » fabrique l'ennemi, monte le combo, pose l'horloge audio figée, ouvre la pause et vérifie que la zone a
+    // disparu ; « calibrage » laisse une mesure en cours que « mesure-refusee » finit, sans rien entre eux ; « quitter »
+    // referme d'abord la page que « page-des-commandes » a laissée ouverte. Ce que l'un pose reste pour le suivant.
     static class ScenarioPause
     {
         // La caméra garde sa rotation de la scène et recule le long de son axe de visée, vers le milieu héros-ennemi.
@@ -31,6 +33,8 @@ namespace Larsen.Captures
         const int CRANS_A_LA_MAIN = 7;
         const float TOLERANCE = 0.01f;
         const string CONFIRMATION = "Valider encore pour quitter";
+        // Le combo que la pause annonce gardé.
+        const int COMBO_ANNONCE = 3;
 
         // Une horloge audio arrêtée là où le scénario la pose : la zone et le calibrage, comptés en temps audio, ne
         // dépendent pas de la cadence de la capture.
@@ -84,12 +88,25 @@ namespace Larsen.Captures
             var ou = controle.transform.position;
             if (!ennemi.Automate.Attaque.Touche(new Vector2(ou.x, ou.z), controle.Corps.radius)) throw new InvalidOperationException("le héros n'est pas dans la zone");
 
+            // Le combo du héros monte à trois de gestes justes, tous sur le temps de combat lu : l'érosion n'a rien retiré
+            // quand la pause l'annonce gardé.
+            var combo = Retrouver<ComboDuHeros>();
+            if (ecran.combo != combo) throw new InvalidOperationException("la pause ne dit pas le combo du héros de la scène");
+            combo.Remettre();
+            long temps = horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues);
+            for (int i = 0; i < COMBO_ANNONCE; i++)
+                combo.Combo.GesteJuste(temps, temps);
+
             // La pause s'ouvre : l'ennemi abandonne son annonce, et la zone disparaît à l'image suivante.
             ecran.Ouvrir();
             for (int i = 0; i < IMAGES_APRES_L_OUVERTURE; i++)
                 yield return null;
 
             if (!ecran.Ouvert) throw new InvalidOperationException("la pause n'est pas ouverte");
+            if (combo.Valeur != COMBO_ANNONCE) throw new InvalidOperationException("le combo vaut " + combo.Valeur + " au lieu de " + COMBO_ANNONCE + ", la pause ouverte");
+            string phraseDuCombat = ecran.PhraseDuCombat.text;
+            if (!phraseDuCombat.EndsWith("Combo : " + COMBO_ANNONCE + ".", StringComparison.Ordinal))
+                throw new InvalidOperationException("la pause ne dit pas le combo gardé : « " + phraseDuCombat + " »");
             if (ennemi.Automate.Etat == EtatDeLEnnemi.Annonce) throw new InvalidOperationException("l'ennemi annonce encore son coup, la pause ouverte");
             if (zone.Visible || zone.RenduDuContour.enabled || zone.RenduDuRemplissage.enabled)
                 throw new InvalidOperationException("la zone se voit encore, la pause ouverte");
@@ -152,18 +169,51 @@ namespace Larsen.Captures
             if (ecran.BattementDuTemoin > TOLERANCE) throw new InvalidOperationException("le témoin bat entre deux temps : " + ecran.BattementDuTemoin);
         }
 
+        // « Commandes et règles » validée : la page prend la place du panneau des lignes, avec une ligne par commande et une
+        // phrase par règle ; elle reste ouverte pour sa photo.
+        [ScenarioDeCapture("pause", "page-des-commandes")]
+        static IEnumerator PageDesCommandes(Camera camera)
+        {
+            var ecran = Retrouver<EcranDuTemps>();
+            if (!ecran.Ouvert) throw new InvalidOperationException("la pause n'est pas restée ouverte");
+
+            ecran.Choisir(LigneDeLEcran.CommandesEtRegles);
+            if (ecran.Ligne != LigneDeLEcran.CommandesEtRegles) throw new InvalidOperationException("la pause n'est pas sur « " + EcranDuTemps.TITRE_DE_LA_PAGE + " » : " + ecran.Ligne);
+            ecran.Valider();
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+
+            if (!ecran.PageOuverte) throw new InvalidOperationException("la validation n'ouvre pas la page des commandes");
+            if (ecran.Page == null || !ecran.Page.gameObject.activeInHierarchy) throw new InvalidOperationException("la page des commandes n'est pas active");
+            if (ecran.Panneau.gameObject.activeSelf) throw new InvalidOperationException("le panneau des lignes reste allumé sous la page");
+            int textes = ecran.TextesDeLaPage.Count;
+            if (textes == 0 || textes != ecran.LignesDeLaPage.Count + ecran.PhrasesDeLaPage.Count)
+                throw new InvalidOperationException("la page a " + textes + " textes pour " + ecran.LignesDeLaPage.Count + " lignes et " + ecran.PhrasesDeLaPage.Count + " phrases");
+            if (ecran.TitreDeLaPage.text != EcranDuTemps.TITRE_DE_LA_PAGE)
+                throw new InvalidOperationException("le titre de la page est « " + ecran.TitreDeLaPage.text + " »");
+            bool frapper = false;
+            for (int i = 0; i < ecran.LignesDeLaPage.Count; i++)
+            {
+                string ligne = ecran.TextesDeLaPage[i].text;
+                if (ligne.StartsWith("frapper", StringComparison.Ordinal) && ligne.Contains("sur le temps")) frapper = true;
+            }
+            if (!frapper) throw new InvalidOperationException("aucune ligne de la page ne dit « frapper … sur le temps »");
+        }
+
         // « Quitter le jeu » validé une fois : la ligne demande de valider encore, et le jeu ne se ferme pas. L'action de
-        // quitter est remplacée le temps du scénario : elle compte ses appels sans fermer l'éditeur.
+        // quitter est remplacée le temps du scénario : elle compte ses appels sans fermer l'éditeur. La page des commandes,
+        // laissée ouverte par le scénario d'avant, se referme d'abord.
         [ScenarioDeCapture("pause", "quitter")]
         static IEnumerator Quitter(Camera camera)
         {
             var ecran = Retrouver<EcranDuTemps>();
             if (!ecran.Ouvert) throw new InvalidOperationException("la pause n'est pas restée ouverte");
+            if (ecran.PageOuverte) ecran.FermerLaPage();
 
             int appels = 0;
             var original = ecran.Quitter;
             ecran.Quitter = () => appels++;
-            ecran.Descendre();
+            ecran.Choisir(LigneDeLEcran.Quitter);
             if (ecran.Ligne != LigneDeLEcran.Quitter) throw new InvalidOperationException("la pause n'est pas sur « Quitter le jeu » : " + ecran.Ligne);
             ecran.Valider();
             ecran.Quitter = original;
@@ -177,24 +227,31 @@ namespace Larsen.Captures
         }
 
         // Le retard réglé à la main, cran par cran ; le témoin, retardé d'autant, bat pile à l'instant où le son est entendu.
-        // Le pointeur survole la ligne de la tolérance, qui s'éclaire sans être choisie.
+        // Le pointeur s'est posé sur la ligne de la tolérance, qu'il a choisie, puis est revenu sur celle du retard : elle
+        // seule est désignée, par sa marque et son fond.
         [ScenarioDeCapture("pause", "retard-a-la-main")]
         static IEnumerator RetardALaMain(Camera camera)
         {
             var ecran = Retrouver<EcranDuTemps>();
             var horloge = Retrouver<HorlogeDuMorceau>();
             if (!ecran.Ouvert) throw new InvalidOperationException("la pause n'est pas restée ouverte");
-            ecran.Monter();
-            if (ecran.Ligne != LigneDeLEcran.RetardDuSon) throw new InvalidOperationException("la pause n'est pas sur la ligne du retard du son : " + ecran.Ligne);
+            ecran.Choisir(LigneDeLEcran.RetardDuSon);
             for (int i = 0; i < CRANS_A_LA_MAIN; i++) ecran.Droite();
             float attendu = horloge.reglages.decalageDeDepart + CRANS_A_LA_MAIN * horloge.reglages.pasDuDecalage;
             if (Mathf.Abs(horloge.Preferences.DecalageMs - attendu) > TOLERANCE)
                 throw new InvalidOperationException("le retard réglé à la main vaut " + horloge.Preferences.DecalageMs + " ms au lieu de " + attendu);
 
-            var ligne = ecran.RectDeLaLigne(LigneDeLEcran.Tolerance);
-            ecran.Survoler(RectTransformUtility.WorldToScreenPoint(null, ligne.TransformPoint(ligne.rect.center)));
-            if (ecran.LigneSurvolee != LigneDeLEcran.Tolerance) throw new InvalidOperationException("la ligne survolée n'est pas celle de la tolérance : " + ecran.LigneSurvolee);
-            if (ecran.Ligne != LigneDeLEcran.RetardDuSon) throw new InvalidOperationException("le survol a changé la ligne choisie");
+            var tolerance = ecran.RectDeLaLigne(LigneDeLEcran.Tolerance);
+            ecran.Survoler(RectTransformUtility.WorldToScreenPoint(null, tolerance.TransformPoint(tolerance.rect.center)));
+            if (ecran.Ligne != LigneDeLEcran.Tolerance) throw new InvalidOperationException("le pointeur posé sur la tolérance ne la choisit pas : " + ecran.Ligne);
+            var retard = ecran.RectDeLaLigne(LigneDeLEcran.RetardDuSon);
+            ecran.Survoler(RectTransformUtility.WorldToScreenPoint(null, retard.TransformPoint(retard.rect.center)));
+            if (ecran.Ligne != LigneDeLEcran.RetardDuSon || ecran.LigneSurvolee != LigneDeLEcran.RetardDuSon)
+                throw new InvalidOperationException("le pointeur revenu sur le retard ne le choisit pas : " + ecran.Ligne);
+            if (ecran.FondDeLaLigne(LigneDeLEcran.Tolerance).color.a > 0) throw new InvalidOperationException("la tolérance reste éclairée : deux lignes sont désignées");
+            string sens = ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon).text;
+            if (!sens.Contains("Le témoin bat avant le son : aller vers") || !sens.Contains("Après le son : aller vers"))
+                throw new InvalidOperationException("la phrase du retard ne dit pas dans quel sens le régler : " + sens);
 
             double duree = 60.0 / horloge.reglages.tempo;
             source.TempsDsp = horloge.Depart + (TEMPS_DE_LA_MESURE * 2) * duree + attendu / 1000.0;
