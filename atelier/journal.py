@@ -350,7 +350,9 @@ def releve(gh: GitHub, projet: Projet, maintenant: datetime, *, heures: int = 24
         decisions = [m for m in lots.marques(commentaires) if m.get("role") == CTO and m.get("etat") == lots.DECISION]
         suite = {"reporter": "reporté à la prochaine démo par le CTO",
                  "proprietaire": "attend ta décision"}.get(
-            decisions[-1].get("decision") if decisions else "", "examiné par le CTO")
+            decisions[-1].get("decision") if decisions else "",
+            "reporté à la prochaine démo : le CTO n'a pas pu décider" if lots.attend_la_demo(commentaires)
+            else "examiné par le CTO")
         titre_propre = suivi.nettoyer_titre_livraison(lot.titre)
         r.arretes.append(f"{titre_propre} : {raison} ({suite})")
         if decisions and decisions[-1].get("decision") == "proprietaire":

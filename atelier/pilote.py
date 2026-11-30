@@ -1283,9 +1283,17 @@ class Pilote:
         else:
             raison = ("coupé par son délai" if res.coupe else f"code {res.code}" if not res.reussi
                       else "décision illisible")
-            self.gh.commenter_issue(lot.numero, f"🤖 **CTO** ({res.agent or '—'}) : pas de décision ({raison}).\n\n"
+            # Un CTO qui n'a rien rendu est rappelé au tour suivant ; à son
+            # dernier échec, le lot est reporté à la démo plutôt que d'attendre.
+            dernier = lots.echecs_du_cto(commentaires) + 1 >= lots.ECHECS_MAX
+            suite_echec = (f"\n\nLe CTO n'a pas pu décider {lots.ECHECS_MAX} fois : le lot est reporté à la démo, "
+                           "sans retenir l'étape. Pour le relancer : écris ici." if dernier
+                           else "\n\nIl le regarde de nouveau au tour suivant.")
+            self.gh.commenter_issue(lot.numero, f"🤖 **CTO** ({res.agent or '—'}) : pas de décision ({raison})."
+                                                f"{suite_echec}\n\n"
                                     + marque(**self._champs(CTO, res, etat=lots.ECHEC)))
-            self.noter(lot.numero, "CTO en échec", raison, str(res.agent or ""))
+            self.noter(lot.numero, "CTO en échec" + (", lot reporté à la démo" if dernier else ""), raison,
+                       str(res.agent or ""))
         return True
 
     def ouvrir_les_fiches(self, fiches: list[dict], palier_titre: str | None, *, decoupe_de: int | None = None,

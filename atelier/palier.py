@@ -4,9 +4,10 @@ Chaque étape de `CAP.md` se mène comme un palier : elle a son issue,
 étiquetée `palier` et épinglée (« Palier 2 — On s'y retrouve »), et son
 jalon, qui porte ses lots. C'est sur l'issue que tout se dit.
 
-- **Dès que l'étape n'a plus de lot ouvert**, le PC en fige un build, et le
-  testeur le joue par l'écran seul, comme un joueur qui le découvre
-  (`testeur.py`). Son rapport est posé sur l'issue, avec son verdict.
+- **Dès que l'étape n'a plus de lot qui puisse y aboutir** (les lots que le
+  CTO a reportés, et ceux qui les attendent, ne la retiennent pas), le PC en
+  fige un build, et le testeur le joue par l'écran seul, comme un joueur qui
+  le découvre (`testeur.py`). Son rapport est posé sur l'issue, avec son verdict.
 - **Le verdict rendu**, le CTO y pose la note de démo : quoi essayer, ce qui
   marche, ce qui manque, ce qu'il a décidé seul, ce que l'étape a coûté. Un
   testeur qui n'a pas pu jouer ne retient pas la note : elle le dit.
@@ -462,10 +463,23 @@ def figer_le_build(pilote, issue: Lot, numero: int, publication: bool) -> tuple[
     return etat_du_build, construit, en_tete
 
 
+def lots_qui_retiennent_la_demo(pilote, siens: list[tuple[Lot, bool]], fermes: list[Lot]) -> list[Lot]:
+    """Les lots ouverts de l'étape qui peuvent encore y aboutir. Un lot que le
+    CTO a reporté ou laissé au propriétaire, ou qu'il n'a pas pu débloquer, ne
+    repartira pas seul : il ne retient pas la démo, ni les lots qui
+    l'attendent. Sans cela, l'étape attendrait le propriétaire."""
+    ouverts = [l for l, ouvert in siens if ouvert]
+    hors_etape = [l.numero for l in ouverts if l.etat == "bloque"
+                  and lots.attend_la_demo(pilote.gh.issue(l.numero).get("comments") or [])]
+    retenus = lots.retenus_par(ouverts, hors_etape, fermes)
+    return [l for l in ouverts if l.numero not in retenus]
+
+
 def demo_si_videe(pilote, *, publication: bool = True) -> str:
-    """Dès que l'étape n'a plus aucun lot ouvert, une fois par étape, à toute
-    heure : son build est figé, le testeur est envoyé le jouer, et la note de
-    démo part quand il a rendu son verdict, ou qu'il n'a pas pu jouer. Chaque
+    """Dès que l'étape n'a plus de lot qui puisse y aboutir, une fois par
+    étape, à toute heure : son build est figé, le testeur est envoyé le
+    jouer, et la note de démo part quand il a rendu son verdict, ou qu'il n'a
+    pas pu jouer. Les lots sortis de l'étape y sont dits « arrêtés ». Chaque
     regard fait le pas que les marques de l'issue disent venu."""
     ouvertes = [Lot.de(i) for i in pilote.gh.issues("open")]
     fermes = [Lot.de(i) for i in pilote.gh.issues("closed")]
@@ -476,7 +490,7 @@ def demo_si_videe(pilote, *, publication: bool = True) -> str:
     siens = _lots_du_palier(numero, ouvertes, fermes)
     if not siens:
         return "RIEN — l'étape n'a encore aucun lot"
-    reste = sorted(l.numero for l, ouvert in siens if ouvert)
+    reste = sorted(l.numero for l in lots_qui_retiennent_la_demo(pilote, siens, fermes))
     if reste:
         return "RIEN — l'étape a encore des lots ouverts : " + ", ".join(f"#{n}" for n in reste)
     commentaires = pilote.gh.issue(issue.numero).get("comments") or []
