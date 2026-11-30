@@ -34,7 +34,10 @@ namespace Larsen
     //     par gauche ou droite sur leur ligne, et par un clic sur leurs ◄ ►, qui choisit aussi leur ligne. La molette
     //     change le retard quand sa ligne est choisie, la tolérance sinon, dont elle choisit la ligne. Toujours dans les
     //     bornes des réglages, et chaque changement s'enregistre. Une flèche arrivée au bout de sa plage s'éteint, et la
-    //     phrase de chaque réglage dit sa plage et sa valeur de départ.
+    //     phrase de chaque réglage dit sa plage et sa valeur de départ. La tolérance vaut de chaque côté du temps : son
+    //     nom dit « N ms avant ou après le temps », et sa plage se lit en ±. La phrase du retard au repos dit dans quel
+    //     sens aller selon que le témoin bat avant ou après le son ; le signe vient du calcul de l'échantillon que le
+    //     témoin lit (`EchantillonDuTemoin`), jamais d'un signe écrit à la main.
     //   - Valider sur « Reprendre » ferme la pause. Sur « Retard du son », la première validation lance la mesure, sans
     //     appui ; chaque suivante est un appui, lu sur l'horloge audio du morceau à l'image de la pression. Au dernier
     //     appui demandé, le décalage mesuré par le cœur remplace celui du joueur et s'enregistre, et la phrase le dit ;
@@ -81,11 +84,15 @@ namespace Larsen
         static readonly string[] NOMS = { "Reprendre", "Tolérance du geste", "Retard du son", TITRE_DE_LA_PAGE, "Quitter le jeu" };
         const string PHRASE_DE_LA_TOLERANCE =
             "Plus elle est large, plus le geste juste est facile à trouver ; plus elle est étroite, plus il demande de précision.";
-        const string PLAGE_DE_LA_TOLERANCE = "De {0:0} à {1:0} ms ; {2:0} ms au départ.";
+        const string NOM_DE_LA_TOLERANCE = "{0:0} ms avant ou après le temps";
+        const string PLAGE_DE_LA_TOLERANCE = "De ±{0:0} à ±{1:0} ms ; ±{2:0} ms au départ.";
         const string PHRASE_DU_RETARD =
             "À régler quand le geste juste semble tomber à côté du temps entendu, ou après avoir changé de casque, " +
             "d'enceintes ou d'écran. Valider pour le mesurer en {0} appuis sur le temps entendu, ou le régler à la main " +
             "avec " + GAUCHE + " " + DROITE + " jusqu'à ce que le témoin batte avec le son.";
+        const string SENS_DU_RETARD = "Le témoin bat avant le son : aller vers {0}. Après le son : aller vers {1}.";
+        const string PLUS = "+";
+        const string MOINS = "−";
         const string PLAGE_DU_RETARD = "De " + FORMAT_DU_RETARD + " à {1:+0;-0;0} ms ; {2:+0;-0;0} ms au départ.";
         const string PHRASE_DES_APPUIS = "Appuyer à chaque temps entendu, avec {0} : {1} / {2}";
         const string PHRASE_DU_REFUS =
@@ -859,8 +866,7 @@ namespace Larsen
             if (horloge.Commence && preferences != null && !CalibrageEnCours)
             {
                 var h = horloge.Horloge;
-                long retard = (long)Math.Round(TimeSpan.FromMilliseconds(preferences.DecalageMs).TotalSeconds * h.Frequence);
-                battement = AnneauDuTemps.Battement(h, horloge.EchantillonsJoues - retard, r.dureeDuBattement);
+                battement = AnneauDuTemps.Battement(h, EchantillonDuTemoin(horloge.EchantillonsJoues, preferences.DecalageMs, h.Frequence), r.dureeDuBattement);
             }
             BattementDuTemoin = battement;
             float taille = 1 + r.amplitudeDuBattement * battement;
@@ -943,7 +949,7 @@ namespace Larsen
             switch (ligne)
             {
                 case LigneDeLEcran.Tolerance:
-                    return NOMS[(int)ligne] + Petit(string.Format("±{0:0} ms", preferences.DemiFenetreMs), r);
+                    return NOMS[(int)ligne] + Petit(string.Format(NOM_DE_LA_TOLERANCE, preferences.DemiFenetreMs), r);
                 case LigneDeLEcran.RetardDuSon:
                     return NOMS[(int)ligne] + Petit(string.Format(FORMAT_DU_RETARD, preferences.DecalageMs), r);
                 case LigneDeLEcran.Quitter:
@@ -967,10 +973,38 @@ namespace Larsen
                     if (CalibrageEnCours) return string.Format(PHRASE_DES_APPUIS, TouchesDeLaMesure(), TapesFaites, r.tapesDuCalibrage);
                     if (CalibrageRefuse) return string.Format(PHRASE_DU_REFUS, DispersionMesuree, r.dispersionMaxDuCalibrage);
                     if (CalibrageReussi) return string.Format(PHRASE_DE_LA_REUSSITE, preferences.DecalageMs);
-                    return string.Format(PHRASE_DU_RETARD, r.tapesDuCalibrage) + "\n" + string.Format(PLAGE_DU_RETARD, -r.decalageMax, r.decalageMax, r.decalageDeDepart);
+                    string sens = SensDuRetard(r);
+                    return string.Format(PHRASE_DU_RETARD, r.tapesDuCalibrage) + "\n" + (sens != null ? sens + "\n" : "")
+                        + string.Format(PLAGE_DU_RETARD, -r.decalageMax, r.decalageMax, r.decalageDeDepart);
                 default:
                     return null;
             }
+        }
+
+        // Le sens du réglage à la main, dit depuis le témoin : s'il bat avant le son, aller vers le signe qui le fait battre
+        // plus tard ; s'il bat après, vers l'autre. Le signe sort du calcul du témoin, jamais d'un choix écrit ici. Quand un
+        // cran ne déplace pas le témoin d'un échantillon (un pas non réglé, aucune fréquence connue), le sens n'est pas
+        // connu : la phrase n'en dit rien plutôt que de deviner.
+        string SensDuRetard(ReglagesDuTemps r)
+        {
+            int frequence = horloge.Horloge != null ? horloge.Horloge.Frequence : AudioSettings.outputSampleRate;
+            const long JOUES = 1L << 32;
+            if (EchantillonDuTemoin(JOUES, r.pasDuDecalage, frequence) == EchantillonDuTemoin(JOUES, 0, frequence)) return null;
+            bool plusPositifEstPlusTard = UnDecalagePlusGrandFaitBattrePlusTard(r.pasDuDecalage, frequence);
+            return string.Format(SENS_DU_RETARD, plusPositifEstPlusTard ? PLUS : MOINS, plusPositifEstPlusTard ? MOINS : PLUS);
+        }
+
+        // L'échantillon que le témoin lit : l'échantillon joué moins le décalage du joueur, en échantillons. Un décalage
+        // plus grand fait lire un échantillon plus ancien.
+        public static long EchantillonDuTemoin(long echantillonsJoues, float decalageMs, int frequence) =>
+            echantillonsJoues - (long)Math.Round(TimeSpan.FromMilliseconds(decalageMs).TotalSeconds * frequence);
+
+        // Vrai si un décalage plus grand (d'un cran de `pasMs`) fait battre le témoin plus tard : il lit alors un échantillon
+        // plus ancien. Calculé de `EchantillonDuTemoin`, à un échantillon joué et un décalage quelconques.
+        public static bool UnDecalagePlusGrandFaitBattrePlusTard(float pasMs, int frequence)
+        {
+            const long JOUES = 1L << 32;
+            return EchantillonDuTemoin(JOUES, pasMs, frequence) < EchantillonDuTemoin(JOUES, 0, frequence);
         }
 
         // Ce qu'un appui de la mesure accepte, tiré des liaisons réelles : « bouton du bas, Espace, Entrée ou clic ».

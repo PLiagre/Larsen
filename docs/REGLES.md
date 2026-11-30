@@ -878,7 +878,9 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   dépasse `seuilDuStick` (0,5 de sa course), la suivante attend qu'il repasse
   sous le seuil ou change de direction.
 - **La tolérance** est la demi-fenêtre : 90 ms au départ, de 40 à 150 ms, par
-  crans de 5 ms.
+  crans de 5 ms. Elle vaut de chaque côté du temps, et la pause le dit : le nom
+  de la ligne porte en petit « 90 ms avant ou après le temps », et sa phrase
+  « De ±40 à ±150 ms ; ±90 ms au départ. ».
 - **Le retard du son, mesuré.** La première validation lance la mesure ; chaque
   suivante est un appui, lu sur l'horloge audio à l'image de la pression, quel
   que soit le matériel. Pendant la mesure, la phrase nomme ce qui compte pour
@@ -890,7 +892,12 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
 - **Le retard du son, à la main.** Gauche, droite, ses ◄ ► ou la molette le
   changent d'un cran de `pasDuDecalage` (5 ms), dans ±`decalageMax`, et
   l'enregistrent. Régler à la main abandonne la mesure en cours et efface son
-  résultat affiché.
+  résultat affiché. Au repos, la phrase dit le sens à suivre, dérivé du témoin :
+  il lit l'échantillon joué moins le décalage, donc un décalage plus grand lui
+  fait lire un échantillon plus ancien et le fait battre plus tard. Elle dit
+  « Le témoin bat avant le son : aller vers + » (plus tard) et « Après le son :
+  aller vers − » (plus tôt) ; aucun signe n'y est écrit à la main, il sort du
+  calcul du témoin (`EcranDuTemps.EchantillonDuTemoin`).
 - **Le témoin du temps** montre le temps à l'image : un disque sur la ligne du
   retard, qui bat comme l'anneau (`amplitudeDuBattement`, `dureeDuBattement`),
   de `couleurDuTemoinEteint` entre deux temps à `couleurDuChoix` sur le temps.
@@ -993,7 +1000,7 @@ revoir manette en main.
 | largeur d'une flèche ◄ ► | `largeurDesFleches` | 64 unités |
 | hauteur d'une rangée de phrase | `hauteurDUneRangeeDePhrase` | 30 unités |
 | rangées de la phrase de la tolérance | `rangeesDeLaPhraseDeLaTolerance` | 3 rangées |
-| rangées de la phrase du retard | `rangeesDeLaPhraseDuRetard` | 4 rangées |
+| rangées de la phrase du retard | `rangeesDeLaPhraseDuRetard` | 5 rangées |
 | diamètre du témoin du temps | `tailleDuTemoin` | 36 unités |
 | rangées de la phrase du combat suspendu | `rangeesDeLaPhraseDuCombat` | 2 rangées |
 | largeur de la page des commandes | `largeurDeLaPage` | 1640 unités |
@@ -1055,7 +1062,13 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     une réussite et pendant la confirmation ; le témoin, allumé sur le temps,
     éteint entre deux, retardé du décalage, au repos pendant toute la mesure
     même sur le temps entendu, et qui rebat quand la mesure finit, est
-    refusée ou abandonnée ;
+    refusée ou abandonnée ; le sens du retard, prouvé avec un son entendu 60 ms
+    en retard : le cran dans le sens que la phrase nomme rapproche le témoin du
+    son (le battement lu au même instant monte ou baisse comme le témoin se
+    déplace, l'écart en ms diminue), l'autre l'en éloigne, pour un témoin avant
+    le son (décalage 0) comme après (120 ms) ; le signe nommé qui suit le
+    calcul de l'échantillon du témoin, et ce calcul lui-même ; le nom de la
+    tolérance, qui dit « avant ou après le temps » et suit un cran ;
   - `PauseAuxTroisMaterielsTests` : le parcours complet, la sortie et le retard
     réglé à la main (Q et D ; ◄ ►, molette ; croix, stick), au clavier sans
     flèche, à la souris et à la manette, chaque pression traversant les

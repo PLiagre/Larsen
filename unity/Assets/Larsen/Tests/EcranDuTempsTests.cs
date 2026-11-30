@@ -394,7 +394,7 @@ namespace Larsen.Tests
         {
             ecran.Ouvrir();
             Assert.That(ecran.PhraseDeLaLigne(LigneDeLEcran.Tolerance).text,
-                Does.Contain(string.Format("De {0:0} à {1:0} ms ; {2:0} ms au départ.", temps.demiFenetreMin, temps.demiFenetreMax, temps.demiFenetreDeDepart)));
+                Does.Contain(string.Format("De ±{0:0} à ±{1:0} ms ; ±{2:0} ms au départ.", temps.demiFenetreMin, temps.demiFenetreMax, temps.demiFenetreDeDepart)));
             Assert.That(ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon).text,
                 Does.Contain(string.Format("De {0:+0;-0;0} ms à {1:+0;-0;0} ms ; {2:+0;-0;0} ms au départ.", -temps.decalageMax, temps.decalageMax, temps.decalageDeDepart)));
 
@@ -402,7 +402,7 @@ namespace Larsen.Tests
             temps.demiFenetreMax += 25;
             temps.decalageMax += 50;
             ecran.Actualiser();
-            Assert.That(ecran.PhraseDeLaLigne(LigneDeLEcran.Tolerance).text, Does.Contain(string.Format("à {0:0} ms", temps.demiFenetreMax)));
+            Assert.That(ecran.PhraseDeLaLigne(LigneDeLEcran.Tolerance).text, Does.Contain(string.Format("à ±{0:0} ms", temps.demiFenetreMax)));
             Assert.That(ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon).text, Does.Contain(string.Format("à {0:+0;-0;0} ms", temps.decalageMax)));
         }
 
@@ -663,6 +663,122 @@ namespace Larsen.Tests
             PoserLHorloge(PREMIER_TEMPS_VISE, ECART_DU_MATERIEL_MS + temps.pasDuDecalage);
             ecran.ActualiserLeTemoin();
             Assert.That(ecran.BattementDuTemoin, Is.EqualTo(1).Within(1e-3), "un cran réglé à la main ne déplace pas le témoin");
+        }
+
+        // ------------------------------- le sens du retard, dit depuis le témoin
+
+        // Le son du temps T est entendu 60 ms après T sur l'horloge.
+        const double SON_ENTENDU_EN_RETARD_MS = 60;
+
+        // Le signe que la phrase du retard nomme pour `moment` (« avant le son » ou « après le son »).
+        string SigneNomme(string moment)
+        {
+            var trouve = Regex.Match(ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon).text, moment + " : aller vers (.)");
+            Assert.That(trouve.Success, Is.True, "la phrase du retard ne dit pas le sens « " + moment + " » : " + ecran.PhraseDeLaLigne(LigneDeLEcran.RetardDuSon).text);
+            return trouve.Groups[1].Value;
+        }
+
+        static string Contraire(string signe) => signe == "+" ? "−" : "+";
+
+        // Un cran dans le sens de `signe` : droite pour « + », gauche pour « − ».
+        void UnCranVers(string signe)
+        {
+            Assert.That(signe, Is.EqualTo("+").Or.EqualTo("−"), "la phrase nomme un signe qui n'en est pas un");
+            if (signe == "+") ecran.Droite();
+            else ecran.Gauche();
+        }
+
+        // Le battement du témoin à `ecartMs` du temps `tempsVise`, strictement entre 0 et 1 : sans cela, comparer deux
+        // battements ne prouve rien.
+        float BattementDuTemoinA(int tempsVise, double ecartMs)
+        {
+            PoserLHorloge(tempsVise, ecartMs);
+            ecran.ActualiserLeTemoin();
+            Assert.That(ecran.BattementDuTemoin, Is.GreaterThan(0).And.LessThan(1), "le battement comparé n'est pas dans la décroissance du témoin, à " + ecartMs + " ms");
+            return ecran.BattementDuTemoin;
+        }
+
+        float EcartAuSon() => (float)Math.Abs(SON_ENTENDU_EN_RETARD_MS - Preferences.DecalageMs);
+
+        // Le témoin bat à T + décalage. Décalage 0 et son entendu à T + 60 ms : il bat avant le son, et le signe nommé pour
+        // « avant le son » le rapproche du son, l'autre l'en éloigne. L'horloge est lue à l'instant où le son est entendu.
+        [Test]
+        public void LeSensNommePourUnTemoinAvantLeSonLeRapprocheDuSon()
+        {
+            Assert.That(Preferences.DecalageMs, Is.EqualTo(0), "le départ n'est pas un décalage nul");
+            AllerA(LigneDeLEcran.RetardDuSon);
+            Assert.That(ecran.CalibrageEnCours, Is.False);
+            string versLeSon = SigneNomme("avant le son");
+            Assert.That(SigneNomme("Après le son"), Is.EqualTo(Contraire(versLeSon)), "les deux sens nomment le même signe");
+
+            float battement = BattementDuTemoinA(PREMIER_TEMPS_VISE, SON_ENTENDU_EN_RETARD_MS);
+            float ecart = EcartAuSon();
+            Assert.That(ecart, Is.EqualTo(SON_ENTENDU_EN_RETARD_MS), "le départ n'est pas à l'écart du son");
+
+            UnCranVers(versLeSon);
+            Assert.That(EcartAuSon(), Is.LessThan(ecart), "le sens nommé n'avance pas le témoin vers le son");
+            Assert.That(BattementDuTemoinA(PREMIER_TEMPS_VISE, SON_ENTENDU_EN_RETARD_MS), Is.GreaterThan(battement), "dans le sens nommé, le battement lu au son ne grandit pas");
+
+            UnCranVers(Contraire(versLeSon));
+            Assert.That(BattementDuTemoinA(PREMIER_TEMPS_VISE, SON_ENTENDU_EN_RETARD_MS), Is.EqualTo(battement).Within(1e-6), "revenir ne ramène pas le battement");
+            UnCranVers(Contraire(versLeSon));
+            Assert.That(EcartAuSon(), Is.GreaterThan(ecart), "l'autre sens ne recule pas le témoin du son");
+            Assert.That(BattementDuTemoinA(PREMIER_TEMPS_VISE, SON_ENTENDU_EN_RETARD_MS), Is.LessThan(battement), "dans l'autre sens, le battement lu au son ne baisse pas");
+        }
+
+        // Décalage 120 ms et même son : le témoin bat à T + 120, après le son. Le signe nommé pour « après le son » le
+        // rapproche du son, donc le fait battre plus tôt : à un instant fixe après son battement, le battement baisse.
+        // L'autre signe le fait battre plus tard : le battement monte.
+        [Test]
+        public void LeSensNommePourUnTemoinApresLeSonLeRapprocheDuSon()
+        {
+            const double DECALAGE_MS = 120;
+            Preferences.ReglerLeDecalage((float)DECALAGE_MS);
+            AllerA(LigneDeLEcran.RetardDuSon);
+            string versLeSon = SigneNomme("Après le son");
+            Assert.That(SigneNomme("avant le son"), Is.EqualTo(Contraire(versLeSon)), "les deux sens nomment le même signe");
+
+            // 60 ms après le battement du témoin : dans sa décroissance.
+            double instant = DECALAGE_MS + SON_ENTENDU_EN_RETARD_MS;
+            float battement = BattementDuTemoinA(PREMIER_TEMPS_VISE, instant);
+            float ecart = EcartAuSon();
+            Assert.That(ecart, Is.EqualTo(DECALAGE_MS - SON_ENTENDU_EN_RETARD_MS));
+
+            UnCranVers(versLeSon);
+            Assert.That(EcartAuSon(), Is.LessThan(ecart), "le sens nommé n'avance pas le témoin vers le son");
+            Assert.That(BattementDuTemoinA(PREMIER_TEMPS_VISE, instant), Is.LessThan(battement), "dans le sens nommé, le témoin ne bat pas plus tôt");
+
+            UnCranVers(Contraire(versLeSon));
+            Assert.That(BattementDuTemoinA(PREMIER_TEMPS_VISE, instant), Is.EqualTo(battement).Within(1e-6), "revenir ne ramène pas le battement");
+            UnCranVers(Contraire(versLeSon));
+            Assert.That(EcartAuSon(), Is.GreaterThan(ecart), "l'autre sens ne recule pas le témoin du son");
+            Assert.That(BattementDuTemoinA(PREMIER_TEMPS_VISE, instant), Is.GreaterThan(battement), "dans l'autre sens, le témoin ne bat pas plus tard");
+        }
+
+        // Le sens dit à l'écran sort du calcul du témoin : un décalage plus grand fait lire un échantillon plus ancien, donc
+        // battre plus tard, et la phrase nomme « + » pour un témoin qui bat avant le son.
+        [Test]
+        public void LeSensDuRetardSuitLeCalculDuTemoin()
+        {
+            const int FREQUENCE = 48000;
+            const long JOUES = 480000;
+            long plusGrand = EcranDuTemps.EchantillonDuTemoin(JOUES, temps.pasDuDecalage, FREQUENCE);
+            long depart = EcranDuTemps.EchantillonDuTemoin(JOUES, 0, FREQUENCE);
+            Assert.That(plusGrand, Is.LessThan(depart), "un décalage plus grand ne fait pas lire un échantillon plus ancien");
+            Assert.That(EcranDuTemps.UnDecalagePlusGrandFaitBattrePlusTard(temps.pasDuDecalage, FREQUENCE), Is.True);
+
+            AllerA(LigneDeLEcran.RetardDuSon);
+            Assert.That(SigneNomme("avant le son"), Is.EqualTo("+"), "un décalage plus grand fait battre le témoin plus tard : « + » le sort d'avant le son");
+            Assert.That(SigneNomme("Après le son"), Is.EqualTo("−"));
+        }
+
+        [Test]
+        public void EchantillonDuTemoinRetireLeDecalageEnEchantillons()
+        {
+            const long JOUES = 123456;
+            Assert.That(EcranDuTemps.EchantillonDuTemoin(JOUES, 0, 44100), Is.EqualTo(JOUES));
+            Assert.That(EcranDuTemps.EchantillonDuTemoin(JOUES, 10, 48000), Is.EqualTo(JOUES - 480));
+            Assert.That(EcranDuTemps.EchantillonDuTemoin(JOUES, -10, 48000), Is.EqualTo(JOUES + 480));
         }
 
         // La mesure mesure ce que le joueur entend : tant qu'elle est en cours, aucun temps n'est montré à l'image, même
@@ -1166,7 +1282,7 @@ namespace Larsen.Tests
         public void LeTexteMarqueLaLigneChoisieEtDitLaToleranceEnMillisecondes()
         {
             ecran.Ouvrir();
-            string tolerance = string.Format("±{0:0} ms", Preferences.DemiFenetreMs);
+            string tolerance = string.Format("{0:0} ms avant ou après le temps", Preferences.DemiFenetreMs);
             Assert.That(ecran.Texte, Does.Contain("» Reprendre"));
             Assert.That(ecran.Texte, Does.Not.Contain("» Tolérance"));
             Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.Tolerance).text, Does.Contain(tolerance));
@@ -1179,8 +1295,9 @@ namespace Larsen.Tests
             ecran.Descendre();
             ecran.Droite();
             Assert.That(ecran.Texte, Does.Contain("» Tolérance du geste"));
-            Assert.That(ecran.Texte, Does.Contain(string.Format("±{0:0} ms", Preferences.DemiFenetreMs)));
+            Assert.That(ecran.Texte, Does.Contain(string.Format("{0:0} ms avant ou après le temps", Preferences.DemiFenetreMs)));
             Assert.That(Preferences.DemiFenetreMs, Is.Not.EqualTo(temps.demiFenetreDeDepart));
+            Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.Tolerance).text, Does.Not.Contain("±"), "le nom de la tolérance garde l'ancien format");
         }
 
         // Chaque ligne de réglage porte sa phrase, en mots de joueur : ce qu'elle change, et pour le retard du son,
@@ -1314,8 +1431,11 @@ namespace Larsen.Tests
         public void LePanneauCouvreToutLeTexteEtTientALEcran(int largeur, int hauteur)
         {
             // La confirmation est le plus long des noms de « Quitter le jeu » ; le retard à sa borne basse, le plus long
-            // des noms du retard (« -250 ms » avec la donnée livrée).
+            // des noms du retard (« -250 ms » avec la donnée livrée) ; la tolérance à sa borne haute, le plus long des
+            // noms de la tolérance (« 150 ms avant ou après le temps » avec la donnée livrée).
             Preferences.ReglerLeDecalage(-temps.decalageMax);
+            Preferences.ReglerLaFenetre(temps.demiFenetreMax);
+            Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(temps.demiFenetreMax), "la tolérance n'est pas à sa borne haute");
             AllerA(LigneDeLEcran.Quitter);
             ecran.Valider();
             Assert.That(ecran.ConfirmationDeQuitter, Is.True);
