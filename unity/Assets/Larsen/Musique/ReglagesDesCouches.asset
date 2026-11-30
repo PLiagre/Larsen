@@ -29,6 +29,19 @@ MonoBehaviour:
   tailleDuMotCombo: 22
   ecartDuMotCombo: 8
   couleurDuMotCombo: {r: 0.78, g: 0.9, b: 1, a: 1}
+  tailleDuTexteDuCombo: 18
+  largeurDuTexteDuCombo: 96
+  hauteurDeLaRangeeDuCombo: 24
+  ecartSousLUltime: 12
+  couleurDuTexteDuCombo: {r: 0.78, g: 0.9, b: 1, a: 1}
+  tailleDUneMarqueDuCombo: 14
+  ecartEntreLesMarquesDuCombo: 6
+  couleurDUneMarqueAllumee: {r: 0.55, g: 0.85, b: 1, a: 1}
+  couleurDUneMarqueEteinte: {r: 0.2, g: 0.25, b: 0.34, a: 0.6}
+  ecartDuSeuil: 14
+  largeurDuSeuil: 220
+  tailleDuSeuil: 14
+  couleurDuSeuil: {r: 0.7, g: 0.82, b: 0.95, a: 0.9}
   tempsParMesure: 4
   rampeDesCouches: 0.01
   tamponsDAvance: 2
