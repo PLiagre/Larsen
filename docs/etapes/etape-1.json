@@ -88,5 +88,5 @@
       "apres": [2, 4]
     }
   ],
-  "note": "Préparée avant que l'étape 0 soit jouée : à corriger de ce que le prototype aura appris, en commençant par ce que le propriétaire aura dit manette en main. Partent ensemble : les trois ennemis et la spéciale sur le PC, la salle en données sur le VPS ; puis les vagues, puis la mort et la relance."
+  "note": "FAITE, en mode direct, les 29 et 30 novembre 2026 : ces cinq fiches sont livrées et ne s'ouvrent pas en lots. Dans l'ordre où elles ont été faites : la salle en données (PR #28), les trois ennemis (#29), la spéciale et l'ultime (#30), les vagues (#31), la mort et la relance (#32). Chaque fiche a été corrigée de ce que le prototype a appris, et sa PR dit ce qui a changé et pourquoi : rien n'entre tant que le joueur n'a pas lancé la salle ; aucun ennemi ne punit un geste hors du temps ; la relance se fait sur place, sans chargement, et le morceau ne s'arrête pas. Le build figé est `D:\\Larsen\\builds\\etape-1`. L'étape n'est pas tenue pour autant : personne ne l'a jouée manette en main. La suite à proposer est l'étape 2 de CAP.md."
 }
