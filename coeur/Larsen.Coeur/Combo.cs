@@ -192,5 +192,24 @@ namespace Larsen.Coeur
             _erodes = dus;
             Valeur = retire >= Valeur ? 0 : Valeur - (int)retire;
         }
+
+        /// <summary>
+        /// Les temps qui restent, au temps <paramref name="tempsEnCours"/> de la carte lu sur l'horloge audio, avant
+        /// que l'érosion retire son premier pas : <see cref="ReglesDuCombo.TempsAvantLErosion"/> juste après un geste
+        /// juste, 0 au temps où le délai s'achève et au-delà. Elle rend 0 aussi quand rien ne s'érode, avant le premier
+        /// geste juste ou quand le combo est à zéro. Lecture pure : elle ne change ni le combo ni l'érosion déjà
+        /// prise, donc la lire, la répéter ou la lire à un temps plus ancien ne change rien à la suite.
+        /// </summary>
+        public int TempsAvantLErosionRestants(long tempsEnCours)
+        {
+            if (_reference < 0 || Valeur == 0)
+            {
+                return 0;
+            }
+            long restants = _reference + _regles.TempsAvantLErosion - tempsEnCours;
+            // Un geste rapporté à un temps pas encore atteint place la référence plus loin que le temps lu : le
+            // délai ne dépasse pas sa durée entière.
+            return (int)Math.Max(0, Math.Min(restants, _regles.TempsAvantLErosion));
+        }
     }
 }

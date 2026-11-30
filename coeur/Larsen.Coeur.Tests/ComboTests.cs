@@ -238,6 +238,154 @@ namespace Larsen.Coeur.Tests
             Assert.That(combo.Valeur, Is.EqualTo(erode), "les temps déjà érodés ne le sont pas deux fois");
         }
 
+        // ------------------------------- les temps avant l'érosion
+
+        [Test]
+        public void AvantToutGesteIlNeResteAucunTemps()
+        {
+            var combo = new Combo(Regles());
+
+            Assert.That(combo.TempsAvantLErosionRestants(0), Is.EqualTo(0));
+            Assert.That(combo.TempsAvantLErosionRestants(50), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void LesTempsRestantsDecomptentDepuisLeDernierGesteJusteJusquAZeroPuisRestentAZero()
+        {
+            var combo = Monte(9);
+            long dernier = 8;
+
+            for (long k = 0; k <= Delai; k++)
+            {
+                long t = dernier + k;
+                combo.Avancer(t);
+                Assert.That(combo.TempsAvantLErosionRestants(t), Is.EqualTo(Delai - k), $"au temps {t}, {k} temps après le dernier geste juste");
+                Assert.That(combo.Valeur, Is.EqualTo(9), $"au temps {t} : le délai n'est pas fini, rien n'est érodé");
+            }
+
+            for (long k = 1; k <= 3; k++)
+            {
+                long t = dernier + Delai + k;
+                combo.Avancer(t);
+                Assert.That(combo.TempsAvantLErosionRestants(t), Is.EqualTo(0), $"au temps {t}, l'érosion a commencé");
+                Assert.That(combo.Valeur, Is.EqualTo(9 - (int)k * Pas), $"au temps {t} : l'érosion retire son pas à chaque temps");
+            }
+        }
+
+        [Test]
+        public void LesTempsRestantsSeLisentAvantQueLErosionNeSoitPriseParAvancer()
+        {
+            var combo = Monte(9);
+            long dernier = 8;
+
+            Assert.That(combo.TempsAvantLErosionRestants(dernier + Delai), Is.EqualTo(0));
+            Assert.That(combo.TempsAvantLErosionRestants(dernier + Delai + 2), Is.EqualTo(0), "lu avant Avancer : le délai est passé");
+            Assert.That(combo.Valeur, Is.EqualTo(9), "la lecture n'érode rien");
+            combo.Avancer(dernier + Delai + 2);
+            Assert.That(combo.Valeur, Is.EqualTo(9 - 2 * Pas), "l'érosion due reste entière après les lectures");
+        }
+
+        [Test]
+        public void UnGesteRapporteAuTempsSuivantNeDepasseJamaisLeDelai()
+        {
+            var combo = new Combo(Regles());
+            combo.GesteJuste(11, 10);
+
+            Assert.That(combo.TempsAvantLErosionRestants(10), Is.EqualTo(Delai), "la référence est plus loin que le temps lu : borné au délai");
+            Assert.That(combo.TempsAvantLErosionRestants(11), Is.EqualTo(Delai));
+            Assert.That(combo.TempsAvantLErosionRestants(12), Is.EqualTo(Delai - 1));
+        }
+
+        [Test]
+        public void AuMaximumUnGesteJusteRendEncoreToutLeDelai()
+        {
+            var combo = Monte(Maximum + 5);
+            long dernier = Maximum + 4;
+
+            Assert.That(combo.Valeur, Is.EqualTo(Maximum));
+            Assert.That(combo.TempsAvantLErosionRestants(dernier), Is.EqualTo(Delai));
+            Assert.That(combo.TempsAvantLErosionRestants(dernier + 1), Is.EqualTo(Delai - 1));
+        }
+
+        [Test]
+        public void UnCoupRecuQuiLaisseUnComboNeChangePasLesTempsRestants()
+        {
+            var combo = Monte(11);
+            long t = 10 + 2;
+            int avant = combo.TempsAvantLErosionRestants(t);
+            Assert.That(avant, Is.EqualTo(Delai - 2), "le témoin doit être non nul pour que la comparaison prouve quelque chose");
+
+            combo.CoupRecu();
+
+            Assert.That(combo.Valeur, Is.EqualTo(11 - Chute));
+            Assert.That(combo.TempsAvantLErosionRestants(t), Is.EqualTo(avant));
+        }
+
+        [Test]
+        public void UnCoupRecuQuiRameneAZeroNeLaisseAucunTemps()
+        {
+            var combo = Monte(3);
+            Assert.That(combo.TempsAvantLErosionRestants(2), Is.EqualTo(Delai));
+
+            combo.CoupRecu();
+
+            Assert.That(combo.Valeur, Is.EqualTo(0));
+            Assert.That(combo.TempsAvantLErosionRestants(2), Is.EqualTo(0), "rien à éroder");
+        }
+
+        [Test]
+        public void UnGesteHorsDuTempsNeDonneAucunTemps()
+        {
+            var jamaisJuste = new Combo(Regles());
+            jamaisJuste.Noter(Geste(5, surLeTemps: false), 5);
+            Assert.That(jamaisJuste.TempsAvantLErosionRestants(5), Is.EqualTo(0), "aucun geste juste : aucun délai");
+
+            var combo = Monte(6);
+            var temoin = Monte(6);
+            long t = 5 + 3;
+            Assert.That(temoin.TempsAvantLErosionRestants(t), Is.EqualTo(Delai - 3), "le témoin doit être non nul");
+
+            combo.Noter(Geste(t, surLeTemps: false), t);
+
+            Assert.That(combo.TempsAvantLErosionRestants(t), Is.EqualTo(temoin.TempsAvantLErosionRestants(t)), "le délai reste celui du dernier geste juste");
+        }
+
+        [Test]
+        public void LireLesTempsRestantsNeChangeRien()
+        {
+            var combo = Monte(9);
+            var temoin = Monte(9);
+            long dernier = 8;
+
+            combo.TempsAvantLErosionRestants(dernier + 2);
+            combo.TempsAvantLErosionRestants(dernier + 2);
+            combo.TempsAvantLErosionRestants(dernier + Delai + 5);
+            combo.TempsAvantLErosionRestants(dernier - 3);
+
+            Assert.That(combo.Valeur, Is.EqualTo(temoin.Valeur));
+            for (long k = 0; k <= Delai + 3; k++)
+            {
+                long t = dernier + k;
+                Assert.That(combo.TempsAvantLErosionRestants(t), Is.EqualTo(temoin.TempsAvantLErosionRestants(t)), $"au temps {t}, après des lectures répétées et reculées");
+                combo.Avancer(t);
+                temoin.Avancer(t);
+                Assert.That(combo.Valeur, Is.EqualTo(temoin.Valeur), $"au temps {t} : la lecture n'a pas changé l'érosion");
+            }
+            Assert.That(temoin.Valeur, Is.LessThan(9), "l'érosion a bien eu lieu : le témoin prouve quelque chose");
+        }
+
+        [Test]
+        public void LeDelaiDesTempsRestantsVientDesRegles()
+        {
+            var regles = Regles(delai: Delai + 3);
+            var combo = Monte(5, regles);
+
+            Assert.That(regles.TempsAvantLErosion, Is.Not.EqualTo(Delai));
+            Assert.That(combo.TempsAvantLErosionRestants(4), Is.EqualTo(regles.TempsAvantLErosion));
+            Assert.That(combo.TempsAvantLErosionRestants(4 + regles.TempsAvantLErosion), Is.EqualTo(0));
+            Assert.That(combo.TempsAvantLErosionRestants(4 + 1), Is.EqualTo(regles.TempsAvantLErosion - 1));
+        }
+
         // ------------------------------- les couches
 
         [TestCase(0, 1)]
