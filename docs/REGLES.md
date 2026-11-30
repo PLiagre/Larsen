@@ -2072,6 +2072,9 @@ fichier.
 | épaisseur du repère d'une entrée | `epaisseurDUneEntree` | 0,04 m |
 | écart entre deux ennemis d'une même entrée | `ecartALEntree` | 2,2 m |
 | temps où s'allument les entrées d'une vague due | `tempsDAllumageDesEntrees` | 4 temps |
+| longueur d'un repère au bord de l'écran | `tailleDUnRepereAuBord` | 30 px |
+| épaisseur d'un repère au bord de l'écran | `largeurDUnRepereAuBord` | 18 px |
+| marge des repères au bord de l'écran | `margeDesReperesAuBord` | 12 px |
 | de l'ouverture au premier coup sur un héros immobile, au moins | `tempsAvantLePremierCoup` | 12 temps |
 
 ### Ses preuves

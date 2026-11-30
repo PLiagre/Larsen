@@ -30,6 +30,16 @@ namespace Larsen
         [Tooltip("temps : les entrées d'une vague due par ses temps s'allument pendant ses derniers temps, ceux-ci")]
         public int tempsDAllumageDesEntrees;
 
+        [Header("Les repères au bord de l'écran")]
+        [Tooltip("px : la longueur d'un repère, de la pointe à la queue")]
+        public float tailleDUnRepereAuBord;
+        [Tooltip("px : l'épaisseur d'un repère, en travers")]
+        public float largeurDUnRepereAuBord;
+        [Tooltip("px : entre le bord de l'écran et le repère le plus près")]
+        public float margeDesReperesAuBord;
+        [Tooltip("la couleur des repères : froide, jamais celle du danger")]
+        public Color couleurDesReperesAuBord;
+
         [Header("Le répit")]
         [Tooltip("temps : de l'ouverture de la salle livrée au premier coup possible sur un héros immobile dans le cercle, au moins")]
         public int tempsAvantLePremierCoup;

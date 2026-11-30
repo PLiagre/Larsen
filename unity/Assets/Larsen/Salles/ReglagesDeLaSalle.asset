@@ -20,4 +20,8 @@ MonoBehaviour:
   epaisseurDUneEntree: 0.04
   ecartALEntree: 2.2
   tempsDAllumageDesEntrees: 4
+  tailleDUnRepereAuBord: 30
+  largeurDUnRepereAuBord: 18
+  margeDesReperesAuBord: 12
+  couleurDesReperesAuBord: {r: 0.55, g: 0.85, b: 1, a: 1}
   tempsAvantLePremierCoup: 12

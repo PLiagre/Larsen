@@ -87,6 +87,8 @@ namespace Larsen
         // Les temps du morceau passés combat suspendu : ils ne comptent pas dans les instants des vagues.
         public long TempsSuspendus => temps.Suspendus;
         public MeshRenderer Cercle => cercle;
+        // Les repères au bord de l'écran de ses ennemis et de ses entrées allumées, ajoutés à son objet en jeu.
+        public ReperesAuBord Reperes { get; private set; }
 
         // Les temps de combat qui restent avant que la prochaine vague entre par ses temps, comptés depuis le dernier temps
         // lu (depuis l'ouverture, à l'image qui lance la salle) ; -1 hors du combat, ou quand la prochaine vague n'attend
@@ -334,7 +336,8 @@ namespace Larsen
             else DestroyImmediate(objet);
         }
 
-        // Pose une fois le cercle de départ et les repères des entrées, puis montre le cercle tant que la salle attend.
+        // Pose une fois le cercle de départ, les repères des entrées et ceux du bord de l'écran, puis montre le cercle tant
+        // que la salle attend.
         void Decorer()
         {
             if (!reperesPoses)
@@ -343,6 +346,9 @@ namespace Larsen
                 PoserLeCercle();
                 foreach (var entree in entrees ?? Array.Empty<Transform>())
                     if (entree != null) PoserUnRepere(entree);
+                Reperes = GetComponent<ReperesAuBord>();
+                if (Reperes == null) Reperes = gameObject.AddComponent<ReperesAuBord>();
+                Reperes.salle = this;
             }
             MontrerLeCercle();
         }
