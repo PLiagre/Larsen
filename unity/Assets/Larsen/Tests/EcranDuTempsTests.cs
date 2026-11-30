@@ -2,21 +2,24 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Larsen.Coeur;
 using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
 {
-    // La pause : quatre lignes qu'on parcourt en boucle, la tolérance qui ne sort pas de ses bornes et avance d'un cran
+    // La pause : cinq lignes qu'on parcourt en boucle, la tolérance qui ne sort pas de ses bornes et avance d'un cran
     // par pression, par la molette ou par ◄ ►, le calibrage qui règle le décalage sur les tapes lues à l'horloge audio,
     // un calibrage interrompu qui ne change rien, quitter qui demande une seconde validation, un clic qui choisit et
-    // valide la ligne sous le pointeur, la pause ouverte qui coupe les entrées du héros sans arrêter le morceau, et la
-    // toile : un voile, un panneau opaque qui couvre tout le texte, une phrase par ligne de réglage et la ligne des
-    // touches tirée des liaisons. L'horloge audio est posée là où le test la veut et n'avance que quand il la déplace.
+    // valide la ligne sous le pointeur, le pointeur qui bouge sur une ligne et la choisit, la pause ouverte qui coupe les
+    // entrées du héros sans arrêter le morceau et dit le combo gardé, la page « Commandes et règles » tirée du panneau des
+    // commandes, et la toile : un voile, un panneau opaque qui couvre tout le texte, une phrase par ligne de réglage et
+    // la ligne des touches tirée des liaisons. L'horloge audio est posée là où le test la veut et n'avance que quand il la déplace.
     // Les objets sont posés loin de l'arène et détruits après chaque test ; le fichier de préférences vit dans un
     // dossier temporaire neuf, supprimé aussi. Tous les chiffres viennent des réglages livrés.
     public class EcranDuTempsTests
@@ -46,6 +49,7 @@ namespace Larsen.Tests
         string dossier;
         string chemin;
         int quittes;
+        ReglagesDesCouches couchesDuCombo;
         readonly List<GameObject> poses = new List<GameObject>();
 
         double DureeDUnTemps => 60.0 / temps.tempo;
@@ -87,6 +91,8 @@ namespace Larsen.Tests
             poses.Clear();
             Object.DestroyImmediate(reglages);
             Object.DestroyImmediate(temps);
+            if (couchesDuCombo != null) Object.DestroyImmediate(couchesDuCombo);
+            couchesDuCombo = null;
             if (Directory.Exists(dossier)) Directory.Delete(dossier, true);
         }
 
@@ -111,7 +117,7 @@ namespace Larsen.Tests
         void AllerA(LigneDeLEcran ligne)
         {
             if (!ecran.Ouvert) ecran.Ouvrir();
-            for (int i = 0; i < 4 && ecran.Ligne != ligne; i++) ecran.Descendre();
+            for (int i = 0; i < Enum.GetValues(typeof(LigneDeLEcran)).Length && ecran.Ligne != ligne; i++) ecran.Descendre();
             Assert.That(ecran.Ligne, Is.EqualTo(ligne));
         }
 
@@ -150,10 +156,10 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void MonterEtDescendreFontLeTourDesQuatreLignes()
+        public void MonterEtDescendreFontLeTourDesCinqLignes()
         {
             ecran.Ouvrir();
-            var attendues = new[] { LigneDeLEcran.Tolerance, LigneDeLEcran.RetardDuSon, LigneDeLEcran.Quitter, LigneDeLEcran.Reprendre };
+            var attendues = new[] { LigneDeLEcran.Tolerance, LigneDeLEcran.RetardDuSon, LigneDeLEcran.CommandesEtRegles, LigneDeLEcran.Quitter, LigneDeLEcran.Reprendre };
             foreach (var attendue in attendues)
             {
                 ecran.Descendre();
@@ -162,7 +168,8 @@ namespace Larsen.Tests
             ecran.Monter();
             Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Quitter), "monter depuis « Reprendre » ne fait pas le tour");
             ecran.Monter();
-            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.RetardDuSon));
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.CommandesEtRegles), "« Commandes et règles » n'est pas juste avant « Quitter le jeu »");
+            Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.CommandesEtRegles).text, Does.Contain("Commandes et règles"));
         }
 
         [Test]
@@ -433,42 +440,112 @@ namespace Larsen.Tests
 
         // ------------------------------- le survol
 
+        // Le pointeur est à `point` à cette image, sans rien presser.
+        void Pointer(Vector2 point) => ecran.Traiter(new EntreesDuTemps.Image { pointeurPresent = true, survol = point });
+
+        // Un point d'écran hors du panneau de la pause, sous son coin bas gauche.
+        Vector2 HorsDuPanneau()
+        {
+            var cadre = ecran.Panneau.rectTransform;
+            return RectTransformUtility.WorldToScreenPoint(null, cadre.TransformPoint(cadre.rect.min)) - new Vector2(10, 10);
+        }
+
+        // Les lignes dont le fond est éclairé ou le nom marqué : celles que le joueur voit désignées.
+        List<LigneDeLEcran> Designees() => Enum.GetValues(typeof(LigneDeLEcran)).Cast<LigneDeLEcran>()
+            .Where(l => ecran.FondDeLaLigne(l).color.a > 0 || ecran.NomDeLaLigne(l).text.StartsWith("» ")).ToList();
+
+        // Le pointeur qui bouge sur une ligne la choisit, sans la valider ; le fond éclairé suit la ligne choisie, et une
+        // seule ligne est désignée à la fois.
         [Test]
-        public void LaLigneSurvoleeSEclaireSansEtreChoisie()
+        public void LePointeurQuiBougeSurUneLigneLaChoisitSansLaValider()
         {
             ecran.Ouvrir();
             Assert.That(temps.couleurDuSurvol.a, Is.GreaterThan(0), "la couleur du survol est transparente");
             Assert.That(temps.couleurDuSurvol, Is.Not.EqualTo(temps.couleurDuPanneau), "la ligne survolée a la couleur du panneau : elle ne se voit pas");
-            foreach (LigneDeLEcran ligne in Enum.GetValues(typeof(LigneDeLEcran)))
-                Assert.That(ecran.FondDeLaLigne(ligne).color.a, Is.EqualTo(0), "sans pointeur, la ligne " + ligne + " est éclairée");
+            Pointer(HorsDuPanneau());
+            Assert.That(Designees(), Is.EqualTo(new[] { LigneDeLEcran.Reprendre }), "à l'ouverture, une autre ligne que « Reprendre » est désignée");
 
-            ecran.Traiter(new EntreesDuTemps.Image { pointeurPresent = true, survol = Centre(ecran.RectDeLaLigne(LigneDeLEcran.Quitter)) });
-            Assert.That(ecran.LigneSurvolee, Is.EqualTo(LigneDeLEcran.Quitter));
-            Assert.That(ecran.FondDeLaLigne(LigneDeLEcran.Quitter).color, Is.EqualTo(temps.couleurDuSurvol), "la ligne survolée ne s'éclaire pas");
-            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Reprendre), "survoler une ligne la choisit");
-            Assert.That(ecran.ConfirmationDeQuitter, Is.False, "survoler « Quitter le jeu » le valide");
+            Pointer(Centre(ecran.RectDeLaLigne(LigneDeLEcran.Quitter)));
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Quitter), "le pointeur posé sur « Quitter le jeu » ne la choisit pas");
+            Assert.That(ecran.FondDeLaLigne(LigneDeLEcran.Quitter).color, Is.EqualTo(temps.couleurDuSurvol), "la ligne sous le pointeur ne s'éclaire pas");
+            Assert.That(ecran.ConfirmationDeQuitter, Is.False, "le pointeur posé sur « Quitter le jeu » la valide");
+            Assert.That(quittes, Is.EqualTo(0));
+            Assert.That(Designees(), Is.EqualTo(new[] { LigneDeLEcran.Quitter }), "deux lignes sont désignées");
 
-            ecran.Traiter(new EntreesDuTemps.Image { pointeurPresent = true, survol = Centre(ecran.RectDeLaLigne(LigneDeLEcran.Tolerance)) });
-            Assert.That(ecran.FondDeLaLigne(LigneDeLEcran.Quitter).color.a, Is.EqualTo(0), "la ligne quittée reste éclairée");
-            Assert.That(ecran.FondDeLaLigne(LigneDeLEcran.Tolerance).color, Is.EqualTo(temps.couleurDuSurvol));
+            Pointer(Centre(ecran.RectDeLaLigne(LigneDeLEcran.Tolerance)));
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Tolerance));
+            Assert.That(Designees(), Is.EqualTo(new[] { LigneDeLEcran.Tolerance }), "la ligne quittée reste désignée");
 
-            var cadre = ecran.Panneau.rectTransform;
-            var dehors = RectTransformUtility.WorldToScreenPoint(null, cadre.TransformPoint(cadre.rect.min)) - new Vector2(10, 10);
-            ecran.Traiter(new EntreesDuTemps.Image { pointeurPresent = true, survol = dehors });
+            // Valider agit sur la ligne désignée, et sur elle seule : la tolérance n'a rien à valider, rien ne quitte.
+            ecran.Valider();
+            Assert.That(ecran.Ouvert, Is.True, "valider sur la tolérance ferme la pause");
+            Assert.That(ecran.ConfirmationDeQuitter, Is.False, "valider agit sur « Quitter le jeu », que le pointeur a quittée");
+
+            // Hors du panneau, la ligne choisie le reste, sans fond éclairé.
+            Pointer(HorsDuPanneau());
             Assert.That(ecran.LigneSurvolee, Is.Null);
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Tolerance), "le pointeur sorti du panneau change la ligne choisie");
             foreach (LigneDeLEcran ligne in Enum.GetValues(typeof(LigneDeLEcran)))
                 Assert.That(ecran.FondDeLaLigne(ligne).color.a, Is.EqualTo(0), "hors du panneau, la ligne " + ligne + " reste éclairée");
         }
 
-        // Survoler la ligne du retard pendant une mesure ne l'interrompt pas, et la pause rouverte n'éclaire rien.
+        // Le pointeur posé sur « Reprendre » puis validé : la pause se ferme, et le clavier qui choisit ensuite une autre
+        // ligne la désigne seule, le fond du pointeur éteint.
         [Test]
-        public void LeSurvolNInterromptPasLaMesureEtSOublieALaFermeture()
+        public void ValiderAgitSurLaLigneQueLePointeurAChoisie()
+        {
+            ecran.Ouvrir();
+            Pointer(HorsDuPanneau());
+            Pointer(Centre(ecran.RectDeLaLigne(LigneDeLEcran.Quitter)));
+            ecran.Valider();
+            Assert.That(ecran.ConfirmationDeQuitter, Is.True, "valider n'agit pas sur la ligne que le pointeur a choisie");
+            ecran.Monter();
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.CommandesEtRegles));
+            Assert.That(Designees(), Is.EqualTo(new[] { LigneDeLEcran.CommandesEtRegles }), "le fond du pointeur reste sur la ligne que le clavier a quittée");
+
+            Pointer(Centre(ecran.RectDeLaLigne(LigneDeLEcran.Reprendre)));
+            ecran.Valider();
+            Assert.That(ecran.Ouvert, Is.False, "valider sur « Reprendre », choisie par le pointeur, ne ferme pas la pause");
+            Assert.That(quittes, Is.EqualTo(0));
+        }
+
+        // Un pointeur immobile ne choisit rien : posé sur une ligne avant l'ouverture, il ne la choisit pas en ouvrant, ni
+        // tant qu'il ne bouge pas.
+        [Test]
+        public void UnPointeurImmobileNeChoisitRien()
+        {
+            ecran.Ouvrir();
+            var surQuitter = Centre(ecran.RectDeLaLigne(LigneDeLEcran.Quitter));
+            ecran.Fermer();
+            Pointer(surQuitter);
+            ecran.Traiter(new EntreesDuTemps.Image { ouvrir = true, pointeurPresent = true, survol = surQuitter });
+            Assert.That(ecran.Ouvert, Is.True);
+            for (int i = 0; i < 3; i++) Pointer(surQuitter);
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Reprendre), "le pointeur immobile sur « Quitter le jeu » la choisit");
+            Assert.That(Designees(), Is.EqualTo(new[] { LigneDeLEcran.Reprendre }));
+            ecran.Descendre();
+            for (int i = 0; i < 3; i++) Pointer(surQuitter);
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Tolerance), "le pointeur immobile reprend la main au clavier");
+        }
+
+        // Une mesure en cours survit au pointeur qui passe sur une autre ligne, qui n'est ni choisie ni éclairée ; la pause
+        // rouverte n'éclaire rien.
+        [Test]
+        public void UneMesureEnCoursSurvitAuPointeurQuiPasseSurUneAutreLigne()
         {
             LancerLeCalibrage();
+            Pointer(HorsDuPanneau());
             Taper(PREMIER_TEMPS_VISE, 0);
-            ecran.Traiter(new EntreesDuTemps.Image { pointeurPresent = true, survol = Centre(ecran.RectDeLaLigne(LigneDeLEcran.Tolerance)) });
-            Assert.That(ecran.CalibrageEnCours, Is.True, "le survol d'une autre ligne interrompt la mesure");
+            foreach (var autre in new[] { LigneDeLEcran.Tolerance, LigneDeLEcran.Quitter, LigneDeLEcran.Reprendre })
+            {
+                Pointer(Centre(ecran.RectDeLaLigne(autre)));
+                Assert.That(ecran.CalibrageEnCours, Is.True, "le pointeur sur « " + autre + " » interrompt la mesure");
+                Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.RetardDuSon), "le pointeur sur « " + autre + " » choisit sa ligne pendant la mesure");
+                Assert.That(Designees(), Is.EqualTo(new[] { LigneDeLEcran.RetardDuSon }), "pendant la mesure, une autre ligne est désignée");
+            }
             Assert.That(ecran.TapesFaites, Is.EqualTo(1));
+            Taper(PREMIER_TEMPS_VISE + 1, 0);
+            Assert.That(ecran.TapesFaites, Is.EqualTo(2), "l'appui suivant ne compte plus après le passage du pointeur");
             ecran.Fermer();
             ecran.Ouvrir();
             Assert.That(ecran.LigneSurvolee, Is.Null);
@@ -716,7 +793,7 @@ namespace Larsen.Tests
             var rects = new[]
             {
                 ecran.RectDeLaLigne(LigneDeLEcran.Reprendre), ecran.RectDeLaLigne(LigneDeLEcran.Tolerance),
-                ecran.RectDeLaLigne(LigneDeLEcran.RetardDuSon), ecran.RectDeLaLigne(LigneDeLEcran.Quitter),
+                ecran.RectDeLaLigne(LigneDeLEcran.RetardDuSon), ecran.RectDeLaLigne(LigneDeLEcran.CommandesEtRegles), ecran.RectDeLaLigne(LigneDeLEcran.Quitter),
                 ecran.FlecheGauche, ecran.FlecheDroite,
                 ecran.FlecheGaucheDeLaLigne(LigneDeLEcran.RetardDuSon).rectTransform, ecran.FlecheDroiteDeLaLigne(LigneDeLEcran.RetardDuSon).rectTransform,
             };
@@ -1190,8 +1267,16 @@ namespace Larsen.Tests
             Assert.That(panneau.rectTransform.anchorMin, Is.EqualTo(new Vector2(0.5f, 0.5f)), "le panneau n'est pas centré");
             Assert.That(panneau.rectTransform.anchorMax, Is.EqualTo(new Vector2(0.5f, 0.5f)), "le panneau n'est pas centré");
             Assert.That(panneau.transform.GetSiblingIndex(), Is.GreaterThan(voile.transform.GetSiblingIndex()), "le voile passe devant le panneau");
+
+            // La page « Commandes et règles » est opaque et centrée comme le panneau, et passe devant le voile.
+            var page = ecran.Page;
+            Assert.That(page, Is.Not.Null, "pas de page des commandes");
+            Assert.That(page.color, Is.EqualTo(temps.couleurDuPanneau));
+            Assert.That(page.rectTransform.anchorMin, Is.EqualTo(new Vector2(0.5f, 0.5f)), "la page n'est pas centrée");
+            Assert.That(page.rectTransform.anchorMax, Is.EqualTo(new Vector2(0.5f, 0.5f)), "la page n'est pas centrée");
+            Assert.That(page.transform.GetSiblingIndex(), Is.GreaterThan(voile.transform.GetSiblingIndex()), "le voile passe devant la page");
             foreach (var texte in ecran.Toile.GetComponentsInChildren<Text>(true))
-                Assert.That(texte.transform.IsChildOf(panneau.transform), Is.True, texte.name + " n'est pas posé sur le panneau");
+                Assert.That(texte.transform.IsChildOf(panneau.transform) || texte.transform.IsChildOf(page.transform), Is.True, texte.name + " n'est posé ni sur le panneau ni sur la page");
         }
 
         [Test]
@@ -1219,12 +1304,13 @@ namespace Larsen.Tests
             }
         }
 
-        // La toile suit la hauteur de l'écran : à 1280 × 720 comme à 1920 × 1080, elle mesure la largeur de l'écran
-        // fois la hauteur de référence sur sa hauteur, sur la hauteur de référence. Le panneau y tient en entier, et
-        // chaque texte tient dans le panneau, à sa hauteur, le titre et les noms sur une seule ligne, sans toucher les
-        // flèches.
+        // La toile suit la hauteur de l'écran : de 1280 × 720 à 1920 × 1080, elle mesure la largeur de l'écran fois la
+        // hauteur de référence sur sa hauteur, sur la hauteur de référence. Le panneau y tient en entier, et chaque texte
+        // tient dans le panneau, à sa hauteur, le titre et les noms sur une seule ligne, sans toucher les flèches.
         [TestCase(1280, 720)]
+        [TestCase(1600, 900)]
         [TestCase(1920, 1080)]
+        [TestCase(1280, 800)]
         public void LePanneauCouvreToutLeTexteEtTientALEcran(int largeur, int hauteur)
         {
             // La confirmation est le plus long des noms de « Quitter le jeu » ; le retard à sa borne basse, le plus long
@@ -1268,6 +1354,231 @@ namespace Larsen.Tests
             var retard = ecran.NomDeLaLigne(LigneDeLEcran.RetardDuSon);
             Assert.That(retard.preferredWidth, Is.LessThanOrEqualTo(retard.rectTransform.rect.width - 2 * temps.largeurDesFleches),
                 "le nom du retard passe sous ses flèches");
+        }
+
+        // ------------------------------- le combat suspendu
+
+        // Un combo du héros d'essai, monté de `gestes` gestes justes, relié à la pause. Ses réglages sont détruits après
+        // le test.
+        ComboDuHeros PoserUnCombo(int gestes)
+        {
+            couchesDuCombo = CouchesEnSceneTests.CouchesLivrees();
+            var combo = Poser(new GameObject("Combo d'essai")).AddComponent<ComboDuHeros>();
+            combo.heros = controle;
+            combo.horloge = horloge;
+            combo.reglages = couchesDuCombo;
+            for (int i = 0; i < gestes; i++) combo.Combo.GesteJuste(i, i);
+            ecran.combo = combo;
+            return combo;
+        }
+
+        // Sous le titre, la pause dit que le combat est suspendu et ce que vaut le combo du héros, sur les rangées que les
+        // réglages lui réservent.
+        [Test]
+        public void LaPauseDitQueLeCombatEstSuspenduEtCeQueVautLeCombo()
+        {
+            PoserUnCombo(3);
+            ecran.Ouvrir();
+            var phrase = ecran.PhraseDuCombat;
+            Assert.That(phrase, Is.Not.Null, "la pause n'a pas de phrase du combat");
+            Assert.That(phrase.text, Is.EqualTo("Le combat est suspendu : la Vie, le combo et l'ultime ne bougent pas. Combo : 3."));
+            Assert.That(ecran.Texte, Does.Contain(phrase.text));
+            Assert.That(phrase.transform.GetSiblingIndex(), Is.EqualTo(ecran.Titre.transform.GetSiblingIndex() + 1), "la phrase n'est pas sous le titre");
+            Assert.That(phrase.rectTransform.rect.height, Is.EqualTo(temps.rangeesDeLaPhraseDuCombat * temps.hauteurDUneRangeeDePhrase).Within(JEU_DE_LA_TOILE));
+            Assert.That(phrase.preferredHeight, Is.LessThanOrEqualTo(phrase.rectTransform.rect.height + JEU_DE_LA_TOILE), "la phrase du combat déborde ses rangées");
+
+            // Le combo qui change entre deux ouvertures se lit à la suivante.
+            ecran.Fermer();
+            ecran.combo.Combo.GesteJuste(3, 3);
+            ecran.Ouvrir();
+            Assert.That(phrase.text, Does.EndWith("Combo : 4."));
+        }
+
+        // Sans combo relié, la phrase ne dit pas de nombre, et un avertissement le déclare.
+        [Test]
+        public void SansComboRelieLaPhraseNeDitPasDeNombreEtLeJournalLeDit()
+        {
+            LogAssert.Expect(LogType.Warning, new Regex("PAUSE : aucun combo relié"));
+            ecran.Ouvrir();
+            Assert.That(ecran.PhraseDuCombat.text, Is.EqualTo(EcranDuTemps.PHRASE_DU_COMBAT));
+            ecran.Fermer();
+            ecran.Ouvrir();
+            Assert.That(ecran.PhraseDuCombat.text, Does.Not.Contain("Combo :"));
+        }
+
+        // ------------------------------- la page « Commandes et règles »
+
+        // Ouvre la pause et la page des commandes, par la validation de sa ligne.
+        void OuvrirLaPage()
+        {
+            AllerA(LigneDeLEcran.CommandesEtRegles);
+            ecran.Valider();
+            Assert.That(ecran.PageOuverte, Is.True, "valider « Commandes et règles » n'ouvre pas sa page");
+        }
+
+        [Test]
+        public void LaPageSOuvreALaPlaceDuPanneauEtSeRefermeSurSaLigne()
+        {
+            OuvrirLaPage();
+            Assert.That(ecran.Page.gameObject.activeInHierarchy, Is.True, "la page ouverte ne se voit pas");
+            Assert.That(ecran.Panneau.gameObject.activeInHierarchy, Is.False, "le panneau des lignes reste sous la page");
+            Assert.That(ecran.Ouvert, Is.True);
+
+            // La page ouverte, choisir et changer ne font rien : ni ligne, ni réglage.
+            float tolerance = Preferences.DemiFenetreMs;
+            ecran.Traiter(new EntreesDuTemps.Image { descendre = true });
+            ecran.Traiter(new EntreesDuTemps.Image { droite = true, molette = 2 });
+            Assert.That(ecran.PageOuverte, Is.True);
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.CommandesEtRegles));
+            Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(tolerance));
+
+            foreach (var (geste, image) in new[]
+            {
+                ("valider", new EntreesDuTemps.Image { valider = true }),
+                ("cliquer", new EntreesDuTemps.Image { clic = true, pointeur = HorsDuPanneau() }),
+                ("reprendre", new EntreesDuTemps.Image { reprendre = true }),
+                ("ouvrir", new EntreesDuTemps.Image { ouvrir = true }),
+            })
+            {
+                if (!ecran.PageOuverte) ecran.Valider();
+                Assert.That(ecran.PageOuverte, Is.True, "la page ne se rouvre pas avant « " + geste + " »");
+                ecran.Traiter(image);
+                Assert.That(ecran.PageOuverte, Is.False, "« " + geste + " » ne referme pas la page");
+                Assert.That(ecran.Ouvert, Is.True, "« " + geste + " » ferme la pause au lieu de la page");
+                Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.CommandesEtRegles), "« " + geste + " » ne revient pas sur « Commandes et règles »");
+                Assert.That(ecran.Panneau.gameObject.activeInHierarchy, Is.True, "le panneau ne revient pas après « " + geste + " »");
+                Assert.That(ecran.Page.gameObject.activeInHierarchy, Is.False);
+            }
+
+            // Fermer la pause referme la page : la pause rouverte montre ses lignes.
+            ecran.Valider();
+            ecran.Fermer();
+            Assert.That(ecran.PageOuverte, Is.False, "la pause fermée laisse la page ouverte");
+            ecran.Ouvrir();
+            Assert.That(ecran.PageOuverte, Is.False);
+            Assert.That(ecran.Panneau.gameObject.activeInHierarchy, Is.True);
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Reprendre));
+
+            // Un clic sur la ligne l'ouvre aussi.
+            Cliquer(ecran.RectDeLaLigne(LigneDeLEcran.CommandesEtRegles));
+            Assert.That(ecran.PageOuverte, Is.True, "un clic sur « Commandes et règles » n'ouvre pas sa page");
+        }
+
+        // La page porte chaque ligne et chaque phrase du panneau des commandes, les mêmes textes, dans le même ordre : les
+        // commandes dans une colonne, les règles dans l'autre, puis le retour tiré des liaisons.
+        [Test]
+        public void LaPagePorteChaqueLigneEtChaquePhraseDuPanneau()
+        {
+            var couches = CouchesEnSceneTests.CouchesLivrees();
+            try
+            {
+                horloge.couches = couches;
+                ecran.NomDeLaTouche = touche => touche;
+                OuvrirLaPage();
+
+                var panneau = Poser(new GameObject("Panneau d'essai")).AddComponent<PanneauDesCommandes>();
+                panneau.heros = controle;
+                panneau.NomDeLaTouche = touche => touche;
+                panneau.Fabriquer();
+                Assert.That(panneau.Textes, Is.Not.Empty, "le panneau n'a pas de texte : la comparaison ne prouve rien");
+                Assert.That(ecran.TextesDeLaPage.Select(t => t.text), Is.EqualTo(panneau.Textes.Select(t => t.text)), "la page ne dit pas ce que dit le panneau");
+
+                var attendues = LegendesDesCommandes.Lignes(controle.Entrees, ecran.Entrees, temps, touche => touche);
+                var phrases = PanneauDesCommandes.PhrasesDuPanneau(reglages, couches);
+                Assert.That(ecran.LignesDeLaPage.Select(l => l.verbe), Is.EqualTo(attendues.Select(l => l.verbe)));
+                Assert.That(ecran.TextesDeLaPage.Count, Is.EqualTo(attendues.Count + phrases.Count));
+                var textes = ecran.TextesDeLaPage.Select(t => t.text).ToList();
+                foreach (var phrase in new[] { LegendesDesCommandes.PHRASE_DE_LA_VIE, LegendesDesCommandes.PhraseDuCombo(couches), LegendesDesCommandes.PhraseDeLUltime(reglages) })
+                    Assert.That(textes, Has.Member(phrase), "la page ne dit pas : " + phrase);
+                Assert.That(textes.First(t => t.StartsWith("frapper")), Does.Contain("sur le temps"), "la ligne de frapper ne dit pas ce que le temps lui donne");
+
+                // Deux colonnes : les commandes à gauche, les règles à droite, chacune de haut en bas.
+                var gauche = ecran.TextesDeLaPage.Take(attendues.Count).Select(t => t.rectTransform.anchoredPosition).ToList();
+                var droite = ecran.TextesDeLaPage.Skip(attendues.Count).Select(t => t.rectTransform.anchoredPosition).ToList();
+                Assert.That(gauche.Select(p => p.x).Distinct().Count(), Is.EqualTo(1), "les commandes ne sont pas en colonne");
+                Assert.That(droite.Select(p => p.x).Distinct().Count(), Is.EqualTo(1), "les règles ne sont pas en colonne");
+                Assert.That(droite[0].x, Is.GreaterThan(gauche[0].x + ecran.TextesDeLaPage[0].rectTransform.sizeDelta.x - JEU_DE_LA_TOILE), "les deux colonnes se chevauchent");
+                for (int i = 1; i < gauche.Count; i++) Assert.That(gauche[i].y, Is.LessThan(gauche[i - 1].y), "les commandes ne descendent pas");
+                for (int i = 1; i < droite.Count; i++) Assert.That(droite[i].y, Is.LessThan(droite[i - 1].y), "les règles ne descendent pas");
+
+                Assert.That(ecran.TitreDeLaPage.text, Is.EqualTo("Commandes et règles"));
+                var e = ecran.Entrees;
+                foreach (var nom in EntreesDuTemps.Noms(e.Valider, e.Clic, e.Ouvrir, e.Reprendre))
+                    Assert.That(ecran.RetourDeLaPage.text, Does.Contain(nom), "la ligne du retour ne nomme pas « " + nom + " »");
+            }
+            finally
+            {
+                horloge.couches = null;
+                Object.DestroyImmediate(couches);
+            }
+        }
+
+        // Une liaison du héros changée change la ligne de la page comme celle du panneau ; une liaison de la pause changée
+        // change la ligne du retour. La page se refait à chaque ouverture.
+        [Test]
+        public void UneLiaisonChangeeChangeLaPageEtLePanneau()
+        {
+            OuvrirLaPage();
+            Assert.That(ecran.TextesDeLaPage.Single(t => t.text.StartsWith("parer")).text, Does.Contain("LB"));
+            ecran.FermerLaPage();
+
+            controle.Entrees.Couper();
+            controle.Entrees.Parade.ChangeBinding(controle.Entrees.Parade.bindings.ToList().FindIndex(l => l.path == "<Gamepad>/leftShoulder")).WithPath("<Gamepad>/rightShoulder");
+            var valider = ecran.Entrees.Valider;
+            valider.ApplyBindingOverride(valider.bindings.ToList().FindIndex(l => l.path == "<Keyboard>/space"), "<Keyboard>/tab");
+            ecran.Valider();
+            Assert.That(ecran.PageOuverte, Is.True);
+
+            var page = ecran.TextesDeLaPage.Single(t => t.text.StartsWith("parer")).text;
+            Assert.That(page, Does.Contain("RB (bouton de tranche droit)").And.Not.Contain("LB"), "la page ne suit pas la liaison changée");
+            var panneau = Poser(new GameObject("Panneau d'essai")).AddComponent<PanneauDesCommandes>();
+            panneau.heros = controle;
+            panneau.Fabriquer();
+            Assert.That(panneau.Textes.Single(t => t.text.StartsWith("parer")).text, Is.EqualTo(page), "la page et le panneau ne disent pas la même ligne");
+            Assert.That(ecran.RetourDeLaPage.text, Does.Not.Contain("Espace").And.Contain(EntreesDuTemps.NomDuControle("<Keyboard>/tab")),
+                "la ligne du retour ne suit pas la liaison changée");
+        }
+
+        // Les textes de la page tiennent dans leurs rangées, et la page dans la toile, aux quatre tailles d'écran.
+        [TestCase(1280, 720)]
+        [TestCase(1600, 900)]
+        [TestCase(1920, 1080)]
+        [TestCase(1280, 800)]
+        public void LesTextesDeLaPageTiennentALEcran(int largeur, int hauteur)
+        {
+            var couches = CouchesEnSceneTests.CouchesLivrees();
+            try
+            {
+                horloge.couches = couches;
+                OuvrirLaPage();
+                var fautes = ecran.FautesDeLaPage(largeur, hauteur);
+                Assert.That(fautes, Is.Empty, "à " + largeur + " × " + hauteur + " :\n" + string.Join("\n", fautes));
+                Assert.That(ecran.Page.rectTransform.sizeDelta.y, Is.EqualTo(EcranDuTemps.HauteurDeLaPage(temps, ecran.LignesDeLaPage, ecran.PhrasesDeLaPage)).Within(JEU_DE_LA_TOILE));
+            }
+            finally
+            {
+                horloge.couches = null;
+                Object.DestroyImmediate(couches);
+            }
+        }
+
+        // Une page trop étroite fait déborder ses textes, une page trop large dépasse la toile du Steam Deck : le contrôle
+        // les voit.
+        [Test]
+        public void UnePageTropEtroiteOuTropLargeEstVueFautive()
+        {
+            temps.largeurDeLaPage = 600;
+            OuvrirLaPage();
+            var etroite = ecran.FautesDeLaPage(1920, 1080);
+            Assert.That(etroite.Any(f => f.Contains("déborde")), Is.True, "une page trop étroite n'est pas vue : " + string.Join("\n", etroite));
+
+            var toileDuDeck = new Vector2(1280 * temps.hauteurDeReference / 800, temps.hauteurDeReference);
+            var large = EcranDuTemps.Fautes(new Vector2(toileDuDeck.x + 1, 500), toileDuDeck, 1, new[] { ("un texte", 10f, new Rect(0, 0, 100, 20)) });
+            Assert.That(large.Any(f => f.Contains("dépasse la toile")), Is.True, "une page plus large que la toile n'est pas vue");
+            var sortie = EcranDuTemps.Fautes(new Vector2(500, 500), toileDuDeck, 1, new[] { ("un texte", 10f, new Rect(450, 0, 100, 20)) });
+            Assert.That(sortie.Any(f => f.Contains("sort de la page")), Is.True, "un texte qui sort de la page n'est pas vu");
+            var vide = EcranDuTemps.Fautes(new Vector2(500, 500), toileDuDeck, 0, new (string, float, Rect)[0]);
+            Assert.That(vide, Is.Not.Empty, "une page vide ne prouve rien et passe");
         }
 
         [Test]

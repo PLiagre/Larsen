@@ -405,6 +405,64 @@ namespace Larsen.Tests
             VerifierLaFinDuRetard(0);
         }
 
+        // ------------------------------- la page « Commandes et règles »
+
+        // La page est ouverte à la place du panneau, la pause restée ouverte, le héros toujours arrêté.
+        bool PageOuverte() => pause.Ouvert && pause.PageOuverte && pause.TextesDeLaPage.Count > 0 && controle.EntreesCoupees;
+
+        // La page est refermée sur sa ligne, la pause restée ouverte.
+        bool PageRefermee() => pause.Ouvert && !pause.PageOuverte && SurLaLigne(LigneDeLEcran.CommandesEtRegles);
+
+        // Au clavier : Entrée l'ouvre, S n'y change rien, Échap puis Espace la referment sans fermer la pause.
+        [Test]
+        public void PageDesCommandesAuClavier()
+        {
+            materiel = "clavier";
+            Ouvrir("Échap", clavier.escapeKey);
+            Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.Tolerance), "ne descend pas à « Tolérance du geste »");
+            Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.RetardDuSon), "ne descend pas à « Retard du son »");
+            Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.CommandesEtRegles), "ne descend pas à « Commandes et règles »");
+            Presser("Entrée", clavier.enterKey, PageOuverte, "n'ouvre pas la page des commandes");
+            Presser("S", clavier.sKey, () => PageOuverte() && SurLaLigne(LigneDeLEcran.CommandesEtRegles), "change de ligne sous la page");
+            Presser("Échap", clavier.escapeKey, PageRefermee, "ne referme pas la page, ou ferme la pause");
+            Presser("Entrée", clavier.enterKey, PageOuverte, "ne rouvre pas la page");
+            Presser("Espace", clavier.spaceKey, PageRefermee, "ne referme pas la page");
+            Presser("Échap", clavier.escapeKey, () => !pause.Ouvert, "ne reprend pas");
+            Assert.That(controle.EntreesCoupees, Is.False, materiel + " : les entrées du héros restent coupées");
+        }
+
+        // À la souris : un clic sur la ligne l'ouvre, un clic n'importe où la referme.
+        [Test]
+        public void PageDesCommandesALaSouris()
+        {
+            materiel = "souris";
+            Ouvrir("Échap", clavier.escapeKey);
+            var ligne = pause.RectDeLaLigne(LigneDeLEcran.CommandesEtRegles);
+            Cliquer("clic sur « Commandes et règles »", ligne, PageOuverte, "n'ouvre pas la page des commandes");
+            Cliquer("clic sur la page", pause.TextesDeLaPage[0].rectTransform, PageRefermee, "ne referme pas la page, ou ferme la pause");
+            Cliquer("clic sur « Commandes et règles »", ligne, PageOuverte, "ne rouvre pas la page");
+            Cliquer("clic sur le titre de la page", pause.TitreDeLaPage.rectTransform, PageRefermee, "ne referme pas la page");
+            Cliquer("clic sur « Reprendre »", pause.RectDeLaLigne(LigneDeLEcran.Reprendre), () => !pause.Ouvert, "ne reprend pas");
+        }
+
+        // À la manette : le bouton du bas l'ouvre, le bouton de droite, Start et le bouton du bas la referment.
+        [Test]
+        public void PageDesCommandesALaManette()
+        {
+            materiel = "manette";
+            Ouvrir("Start", manette.startButton);
+            Presser("croix haut", manette.dpad.up, () => SurLaLigne(LigneDeLEcran.Quitter), "ne monte pas à « Quitter le jeu »");
+            Presser("croix haut", manette.dpad.up, () => SurLaLigne(LigneDeLEcran.CommandesEtRegles), "ne monte pas à « Commandes et règles »");
+            Presser("bouton du bas", manette.buttonSouth, PageOuverte, "n'ouvre pas la page des commandes");
+            Presser("bouton de droite", manette.buttonEast, PageRefermee, "ne referme pas la page, ou ferme la pause");
+            Presser("bouton du bas", manette.buttonSouth, PageOuverte, "ne rouvre pas la page");
+            Presser("Start", manette.startButton, PageRefermee, "ne referme pas la page, ou ferme la pause");
+            Presser("bouton du bas", manette.buttonSouth, PageOuverte, "ne rouvre pas la page");
+            Presser("bouton du bas", manette.buttonSouth, PageRefermee, "ne referme pas la page");
+            Presser("bouton de droite", manette.buttonEast, () => !pause.Ouvert, "ne reprend pas");
+            Assert.That(quittes, Is.EqualTo(0), materiel + " : la page a quitté le jeu");
+        }
+
         bool Confirme() =>
             SurLaLigne(LigneDeLEcran.Quitter) && pause.ConfirmationDeQuitter && quittes == 0
             && pause.NomDeLaLigne(LigneDeLEcran.Quitter).text.Contains("Valider encore pour quitter");

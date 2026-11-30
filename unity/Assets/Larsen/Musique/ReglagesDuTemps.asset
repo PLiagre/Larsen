@@ -69,5 +69,14 @@ MonoBehaviour:
   rangeesDeLaPhraseDuRetard: 4
   tailleDuTemoin: 36
   couleurDuTemoinEteint: {r: 0.16, g: 0.22, b: 0.32, a: 1}
+  rangeesDeLaPhraseDuCombat: 2
+  largeurDeLaPage: 1640
+  margeDeLaPage: 40
+  ecartEntreLesColonnes: 48
+  tailleDuTexteDeLaPage: 22
+  hauteurDUneRangeeDeLaPage: 30
+  ecartEntreLesTextesDeLaPage: 10
+  hauteurDuTitreDeLaPage: 72
+  rangeesDuRetourDeLaPage: 1
   largeurDeReference: 1920
   hauteurDeReference: 1080

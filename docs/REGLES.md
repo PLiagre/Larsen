@@ -843,8 +843,27 @@ toucher `Time.timeScale`. Le combo ne s'érode pas pendant qu'elle est ouverte
 (ordre 32767), et le panneau des commandes comme le bandeau de l'arène se
 cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
 
-- **Quatre lignes** : Reprendre (choisie à l'ouverture), Tolérance du geste,
-  Retard du son, Quitter le jeu. Monter et descendre font le tour.
+- **Le combat suspendu se dit.** Sous le titre : « Le combat est suspendu : la
+  Vie, le combo et l'ultime ne bougent pas. Combo : n. », n étant le combo du
+  héros (`ComboDuHeros`, relié à la pause dans l'arène), sur
+  `rangeesDeLaPhraseDuCombat` rangées. Sans combo relié, la phrase ne dit pas de
+  nombre, et le journal le déclare une fois.
+- **Cinq lignes** : Reprendre (choisie à l'ouverture), Tolérance du geste,
+  Retard du son, Commandes et règles, Quitter le jeu. Monter et descendre font
+  le tour.
+- **La page « Commandes et règles ».** Valider sa ligne (ou cliquer dessus)
+  ouvre sa page à la place du panneau des lignes : à gauche, chaque ligne du
+  panneau des commandes (« Les légendes de l'arène »), tirée des liaisons
+  réelles, avec ce que le temps donne au geste ; à droite, chaque phrase du
+  panneau (l'anneau, la zone, le hors-temps, la Vie, le combo, l'ultime) ; en
+  bas, comment revenir, tiré des liaisons. Ce sont les mêmes textes qu'au
+  panneau, refaits à chaque ouverture : une liaison changée s'y lit. Valider,
+  cliquer, Échap, Start ou le bouton est referment la page sur sa ligne, la
+  pause restée ouverte ; la page ouverte, rien d'autre ne compte. Fermer la
+  pause referme la page. Chaque texte se réserve ses rangées
+  (`hauteurDUneRangeeDeLaPage`, celles que le panneau lui réserve) : la hauteur
+  de la page se calcule des réglages, et ses textes y tiennent de 1280 × 720 à
+  1920 × 1080 et sur le Steam Deck (1280 × 800).
 - **Les entrées, par matériel.**
   - Choisir : flèches haut et bas, Z et S (lues à leur place sur le clavier),
     croix, stick gauche.
@@ -888,8 +907,12 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
 - **Les plages.** La phrase de chaque réglage dit d'où à où il va et sa valeur
   de départ, lues des réglages. Une flèche arrivée au bout de sa plage prend
   `couleurDeLaFlecheEteinte`.
-- **Le survol.** La ligne sous le pointeur de la souris prend le fond
-  `couleurDuSurvol`, sans être choisie ni interrompre une mesure.
+- **Le pointeur choisit.** Le pointeur de la souris qui bouge sur une ligne la
+  choisit, sans la valider : valider agit alors sur elle. Un pointeur immobile
+  ne choisit rien, même posé sur une ligne à l'ouverture. Pendant une mesure du
+  retard, il ne choisit pas une autre ligne : la mesure continue. La ligne
+  choisie sous le pointeur prend le fond `couleurDuSurvol` ; aucune autre ne
+  s'éclaire : une seule ligne est désignée à la fois.
 - **Quitter.** Une première validation fait répondre la ligne « Valider encore
   pour quitter » ; une seconde ferme le jeu (`Application.Quit`). Changer de
   ligne ou reprendre annule la confirmation. L'action de quitter se remplace
@@ -972,6 +995,15 @@ revoir manette en main.
 | rangées de la phrase de la tolérance | `rangeesDeLaPhraseDeLaTolerance` | 3 rangées |
 | rangées de la phrase du retard | `rangeesDeLaPhraseDuRetard` | 4 rangées |
 | diamètre du témoin du temps | `tailleDuTemoin` | 36 unités |
+| rangées de la phrase du combat suspendu | `rangeesDeLaPhraseDuCombat` | 2 rangées |
+| largeur de la page des commandes | `largeurDeLaPage` | 1640 unités |
+| marge de la page | `margeDeLaPage` | 40 unités |
+| écart entre les deux colonnes de la page | `ecartEntreLesColonnes` | 48 unités |
+| taille du texte de la page | `tailleDuTexteDeLaPage` | 22 points |
+| hauteur d'une rangée de la page | `hauteurDUneRangeeDeLaPage` | 30 unités |
+| écart entre deux textes d'une colonne | `ecartEntreLesTextesDeLaPage` | 10 unités |
+| hauteur du titre de la page | `hauteurDuTitreDeLaPage` | 72 unités |
+| rangées de la ligne du retour | `rangeesDuRetourDeLaPage` | 1 rangée |
 | largeur de référence de la toile | `largeurDeReference` | 1920 pixels |
 | hauteur de référence de la toile | `hauteurDeReference` | 1080 pixels : une unité vaut un pixel à cette hauteur |
 
@@ -1003,7 +1035,7 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   - `EntreesDuTempsTests` : les liaisons, Entrée qui valide comme Espace, une
     poussée du stick = une pression, le seuil de la donnée, la molette, la
     description qui suit une liaison changée ;
-  - `EcranDuTempsTests` : les quatre lignes, la tolérance dans ses bornes, la
+  - `EcranDuTempsTests` : les cinq lignes, la tolérance dans ses bornes, la
     molette et ◄ ►, le clic, le calibrage, quitter et sa confirmation, les
     phrases, la ligne des touches, le panneau opaque qui couvre le texte aux
     deux tailles ; le retard réglé à la main (un cran par pression, borné,
@@ -1011,7 +1043,14 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     phrase de la mesure qui nomme ses touches et suit une liaison changée ; le
     refus qui porte la dispersion mesurée et celle de la donnée, la réussite
     sa valeur ; les plages affichées qui suivent les réglages, la flèche
-    éteinte à sa borne, aux deux bornes de chaque réglage ; la ligne survolée ; la hauteur du panneau et la place
+    éteinte à sa borne, aux deux bornes de chaque réglage ; le pointeur qui
+    bouge sur une ligne la choisit, valider agit sur elle seule, un pointeur
+    immobile ne choisit rien, une mesure en cours survit au pointeur qui passe
+    sur une autre ligne, une seule ligne désignée ; la phrase du combat
+    suspendu et le combo du héros ; la page « Commandes et règles », qui
+    s'ouvre et se referme, porte chaque ligne et chaque phrase du panneau (une
+    liaison changée change les deux), et dont les textes tiennent aux quatre
+    tailles d'écran (une page trop étroite est vue fautive) ; la hauteur du panneau et la place
     des lignes, les mêmes au repos, pendant la mesure, après un refus, après
     une réussite et pendant la confirmation ; le témoin, allumé sur le temps,
     éteint entre deux, retardé du décalage, au repos pendant toute la mesure
@@ -1021,7 +1060,8 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     réglé à la main (Q et D ; ◄ ►, molette ; croix, stick), au clavier sans
     flèche, à la souris et à la manette, chaque pression traversant les
     liaisons, la première abandonnant une mesure en cours, le fichier relu au
-    bon nombre de crans ; une liaison retirée fait échouer son matériel.
+    bon nombre de crans ; la page « Commandes et règles » ouverte et refermée
+    à chaque matériel ; une liaison retirée fait échouer son matériel.
 - La capture `-larsenScenario geste-sur-le-temps` photographie l'anneau éclaté
   sous le héros qui frappe pile sur un temps, puis la pause, calibrage en
   cours.

@@ -378,6 +378,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   horloge: {fileID: 855870937}
   heros: {fileID: 1100000006}
+  combo: {fileID: 1500000003}
 --- !u!4 &693600785
 Transform:
   m_ObjectHideFlags: 0

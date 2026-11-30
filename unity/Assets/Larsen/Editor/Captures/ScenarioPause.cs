@@ -6,8 +6,8 @@ namespace Larsen.Captures
 {
     // La pause (groupe « pause » : `-larsenScenario pause`) : la pause ouverte pendant que l'ennemi annonçait un coup sur
     // le héros ; la mesure du retard du son en cours, ses touches nommées et le témoin au repos ; la mesure refusée,
-    // ses chiffres et la voie à la main ; la confirmation de « Quitter le jeu » ; puis le retard réglé à la main, une
-    // ligne survolée. Les cinq se jouent dans l'ordre de leur nom : « annonce » fabrique l'ennemi, pose l'horloge audio figée,
+    // ses chiffres et la voie à la main ; la confirmation de « Quitter le jeu » ; puis le retard réglé à la main, choisi
+    // par le pointeur et seul désigné. Les cinq se jouent dans l'ordre de leur nom : « annonce » fabrique l'ennemi, pose l'horloge audio figée,
     // ouvre la pause et vérifie que la zone a disparu ; les suivants reprennent la pause restée ouverte. Ce que l'un pose
     // reste pour le suivant.
     static class ScenarioPause
@@ -163,7 +163,7 @@ namespace Larsen.Captures
             int appels = 0;
             var original = ecran.Quitter;
             ecran.Quitter = () => appels++;
-            ecran.Descendre();
+            ecran.Choisir(LigneDeLEcran.Quitter);
             if (ecran.Ligne != LigneDeLEcran.Quitter) throw new InvalidOperationException("la pause n'est pas sur « Quitter le jeu » : " + ecran.Ligne);
             ecran.Valider();
             ecran.Quitter = original;
@@ -177,24 +177,28 @@ namespace Larsen.Captures
         }
 
         // Le retard réglé à la main, cran par cran ; le témoin, retardé d'autant, bat pile à l'instant où le son est entendu.
-        // Le pointeur survole la ligne de la tolérance, qui s'éclaire sans être choisie.
+        // Le pointeur s'est posé sur la ligne de la tolérance, qu'il a choisie, puis est revenu sur celle du retard : elle
+        // seule est désignée, par sa marque et son fond.
         [ScenarioDeCapture("pause", "retard-a-la-main")]
         static IEnumerator RetardALaMain(Camera camera)
         {
             var ecran = Retrouver<EcranDuTemps>();
             var horloge = Retrouver<HorlogeDuMorceau>();
             if (!ecran.Ouvert) throw new InvalidOperationException("la pause n'est pas restée ouverte");
-            ecran.Monter();
-            if (ecran.Ligne != LigneDeLEcran.RetardDuSon) throw new InvalidOperationException("la pause n'est pas sur la ligne du retard du son : " + ecran.Ligne);
+            ecran.Choisir(LigneDeLEcran.RetardDuSon);
             for (int i = 0; i < CRANS_A_LA_MAIN; i++) ecran.Droite();
             float attendu = horloge.reglages.decalageDeDepart + CRANS_A_LA_MAIN * horloge.reglages.pasDuDecalage;
             if (Mathf.Abs(horloge.Preferences.DecalageMs - attendu) > TOLERANCE)
                 throw new InvalidOperationException("le retard réglé à la main vaut " + horloge.Preferences.DecalageMs + " ms au lieu de " + attendu);
 
-            var ligne = ecran.RectDeLaLigne(LigneDeLEcran.Tolerance);
-            ecran.Survoler(RectTransformUtility.WorldToScreenPoint(null, ligne.TransformPoint(ligne.rect.center)));
-            if (ecran.LigneSurvolee != LigneDeLEcran.Tolerance) throw new InvalidOperationException("la ligne survolée n'est pas celle de la tolérance : " + ecran.LigneSurvolee);
-            if (ecran.Ligne != LigneDeLEcran.RetardDuSon) throw new InvalidOperationException("le survol a changé la ligne choisie");
+            var tolerance = ecran.RectDeLaLigne(LigneDeLEcran.Tolerance);
+            ecran.Survoler(RectTransformUtility.WorldToScreenPoint(null, tolerance.TransformPoint(tolerance.rect.center)));
+            if (ecran.Ligne != LigneDeLEcran.Tolerance) throw new InvalidOperationException("le pointeur posé sur la tolérance ne la choisit pas : " + ecran.Ligne);
+            var retard = ecran.RectDeLaLigne(LigneDeLEcran.RetardDuSon);
+            ecran.Survoler(RectTransformUtility.WorldToScreenPoint(null, retard.TransformPoint(retard.rect.center)));
+            if (ecran.Ligne != LigneDeLEcran.RetardDuSon || ecran.LigneSurvolee != LigneDeLEcran.RetardDuSon)
+                throw new InvalidOperationException("le pointeur revenu sur le retard ne le choisit pas : " + ecran.Ligne);
+            if (ecran.FondDeLaLigne(LigneDeLEcran.Tolerance).color.a > 0) throw new InvalidOperationException("la tolérance reste éclairée : deux lignes sont désignées");
 
             double duree = 60.0 / horloge.reglages.tempo;
             source.TempsDsp = horloge.Depart + (TEMPS_DE_LA_MESURE * 2) * duree + attendu / 1000.0;
