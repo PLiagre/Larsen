@@ -64,7 +64,28 @@ namespace Larsen.Coeur
         /// <summary>Le temps du départ de la dernière vague partie ; -1 tant qu'aucune n'est partie.</summary>
         public long TempsDuDernierDepart { get; private set; } = -1;
 
+        /// <summary>
+        /// Le temps du morceau où la prochaine vague doit partir par ses temps : le temps dû de la
+        /// précédente (l'ouverture pour la première) plus son délai. -1 si la salle est fermée, si toutes
+        /// les vagues sont parties, ou si la prochaine ne part pas par ses temps.
+        /// </summary>
+        public long TempsDuProchainDepart => EcheanceDeLaProchaine();
+
         public bool ToutesLesVaguesSontParties => VaguesParties >= _salle.Vagues.Count;
+
+        // Le temps où la prochaine vague est due par ses temps, compté depuis le départ de la précédente
+        // (l'ouverture pour la première) ; -1 quand il n'y en a pas.
+        private long EcheanceDeLaProchaine()
+        {
+            if (!Ouverte || ToutesLesVaguesSontParties)
+            {
+                return -1;
+            }
+            Vague vague = _salle.Vagues[VaguesParties];
+            return vague.TempsApres >= 0 ? ReferenceDeLaProchaine() + vague.TempsApres : -1;
+        }
+
+        private long ReferenceDeLaProchaine() => VaguesParties == 0 ? TempsDOuverture : TempsDuDernierDepart;
 
         public DeroulementDeLaSalle(Salle salle)
         {
@@ -112,10 +133,10 @@ namespace Larsen.Coeur
             while (!ToutesLesVaguesSontParties)
             {
                 Vague vague = _salle.Vagues[VaguesParties];
-                long reference = VaguesParties == 0 ? TempsDOuverture : TempsDuDernierDepart;
-                long echeance = vague.TempsApres >= 0 ? reference + vague.TempsApres : long.MaxValue;
+                long reference = ReferenceDeLaProchaine();
+                long echeance = EcheanceDeLaProchaine();
                 DepartDeVague depart;
-                if (echeance <= _tempsLu)
+                if (echeance >= 0 && echeance <= _tempsLu)
                 {
                     depart = new DepartDeVague(VaguesParties, vague, echeance, CauseDuDepart.Temps);
                 }
