@@ -12,8 +12,8 @@ namespace Larsen.Captures
     //   - « a-depart » : toute l'arène, de loin. La salle attend : son cercle de départ, ses quatre entrées, sa porte
     //     fermée dans le bord nord, le mannequin, et aucun ennemi. Le bandeau dit comment la lancer.
     //   - « a-mannequin » : avec la caméra de jeu. Le héros a frappé le mannequin d'un vrai coup hors du temps, et
-    //     « 1 coup · dernier : 10 » reste écrit au-dessus de lui (`ScenarioMannequin`). La salle attend toujours ; la photo
-    //     suivante remet le mannequin et le combo à zéro avant de la lancer.
+    //     « 1 coup · dernier : 10, hors du temps » reste écrit au-dessus de lui (`ScenarioMannequin`). La salle attend
+    //     toujours ; la photo suivante remet le mannequin et le combo à zéro avant de la lancer.
     //   - « b-compte » : avec la caméra de jeu, depuis le cercle. La salle est lancée et sa première vague entre dans
     //     quelques temps : le bandeau les compte, ses deux entrées sont allumées, et celle que l'écran ne montre pas a
     //     son repère au bord.

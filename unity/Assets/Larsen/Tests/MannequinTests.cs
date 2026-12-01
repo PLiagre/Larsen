@@ -7,10 +7,11 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
 {
-    // Le texte qui reste écrit au-dessus du mannequin : le compte des coups reçus et ce qu'a valu le dernier, sa phrase
-    // au singulier et au pluriel, la toile fabriquée une fois, sous la pause et sans entrée, et la relance qui le remet à
-    // zéro. Le héros, le mannequin et le morceau sont posés loin de l'arène, avec une horloge audio posée là où le test
-    // la veut, et détruits après chaque test. Tous les chiffres viennent des réglages livrés.
+    // Le texte qui reste écrit au-dessus du mannequin : son nom avant le premier coup, puis le compte des coups reçus,
+    // ce qu'a valu le dernier et s'il était sur le temps, sa phrase au singulier et au pluriel, la toile fabriquée une
+    // fois (jamais en édition), sous la pause et sans entrée, et la relance qui remet les compteurs à zéro et le nom.
+    // Le héros, le mannequin et le morceau sont posés loin de l'arène, avec une horloge audio posée là où le test la
+    // veut, et détruits après chaque test. Tous les chiffres viennent des réglages livrés.
     public class MannequinTests
     {
         static readonly Vector3 AILLEURS = new Vector3(-300, 0, 300);
@@ -58,6 +59,7 @@ namespace Larsen.Tests
             var corps = Poser(GameObject.CreatePrimitive(PrimitiveType.Cylinder));
             corps.name = "Mannequin d'essai";
             mannequin = corps.AddComponent<Mannequin>();
+            mannequin.reglages = reglages;
             Physics.SyncTransforms();
             // De centre à centre : à mi-chemin entre le contact des deux corps et le bout de la portée du coup.
             float distance = (controle.Corps.radius + mannequin.Rayon + reglages.porteeDuCoup + mannequin.Rayon) / 2;
@@ -122,50 +124,84 @@ namespace Larsen.Tests
             Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre));
         }
 
-        // Avec les réglages livrés : 10 puis 15, donc « 1 coup · dernier : 10 » puis « 2 coups · dernier : 15 ».
+        // Avec les réglages livrés : le nom, puis 10 hors du temps, puis 15 sur le temps, donc « 1 coup · dernier : 10,
+        // hors du temps » puis « 2 coups · dernier : 15, sur le temps ».
         [Test]
         public void ChaqueCoupLaisseUneTraceEcriteQuiResteEtSeMetAJour()
         {
-            Assert.That(mannequin.Ecrit, Is.Empty, "du texte est écrit avant le premier coup");
+            mannequin.Fabriquer();
+            Assert.That(mannequin.Ecrit, Is.EqualTo(Mannequin.NOM), "le mannequin ne porte pas son nom avant le premier coup");
+            Assert.That(mannequin.Texte.text, Is.EqualTo(Mannequin.NOM));
+            Assert.That(mannequin.Toile.enabled, Is.True, "le nom écrit n'est pas montré");
+            Assert.That(mannequin.DernierSurLeTemps, Is.Null);
 
             PoserLHorloge(DemiTempsMs);
             FrapperPuisRecuperer();
-            Assert.That(mannequin.Ecrit, Is.EqualTo(string.Format(Mannequin.PHRASE_D_UN_COUP, 1, Mathf.RoundToInt(reglages.degatsDuCoup))));
+            Assert.That(mannequin.Ecrit, Is.EqualTo(string.Format(Mannequin.PHRASE_D_UN_COUP, 1, Mathf.RoundToInt(reglages.degatsDuCoup)) + Mannequin.HORS_DU_TEMPS));
+            Assert.That(mannequin.Ecrit, Is.EqualTo("1 coup · dernier : 10, hors du temps"));
             Assert.That(mannequin.Texte.text, Is.EqualTo(mannequin.Ecrit));
+            Assert.That(mannequin.DernierSurLeTemps, Is.False, "le coup hors du temps n'est pas jugé hors du temps");
             float premiers = mannequin.DerniersDegats;
 
             PoserLHorloge(0);
             FrapperPuisRecuperer();
-            Assert.That(mannequin.Ecrit, Is.EqualTo(string.Format(Mannequin.PHRASE_DES_COUPS, 2, Mathf.RoundToInt(DegatsSurLeTemps))));
+            Assert.That(mannequin.Ecrit, Is.EqualTo(string.Format(Mannequin.PHRASE_DES_COUPS, 2, Mathf.RoundToInt(DegatsSurLeTemps)) + Mannequin.SUR_LE_TEMPS));
+            Assert.That(mannequin.Ecrit, Is.EqualTo("2 coups · dernier : 15, sur le temps"));
+            Assert.That(mannequin.DernierSurLeTemps, Is.True, "le coup sur le temps n'est pas jugé sur le temps");
             Assert.That(mannequin.DerniersDegats, Is.GreaterThan(premiers), "le coup sur le temps ne vaut pas plus que le coup hors du temps");
             Assert.That(mannequin.Toile.enabled, Is.True, "le texte écrit n'est pas montré");
         }
 
         [Test]
-        public void LaTraceDitRienAZeroCoupLeSingulierAUnEtLePlurielAuDela()
+        public void SansMorceauLaTraceNeDitNiSurLeTempsNiHorsDuTemps()
         {
-            Assert.That(Mannequin.Trace(0, 0), Is.Empty);
-            Assert.That(Mannequin.Trace(1, 10), Is.EqualTo(string.Format(Mannequin.PHRASE_D_UN_COUP, 1, 10)));
-            Assert.That(Mannequin.Trace(2, 15), Is.EqualTo(string.Format(Mannequin.PHRASE_DES_COUPS, 2, 15)));
-            Assert.That(Mannequin.Trace(1, 10), Is.Not.EqualTo(Mannequin.Trace(2, 10)));
+            controle.horloge = null;
+
+            FrapperPuisRecuperer();
+            Assert.That(mannequin.Ecrit, Is.EqualTo(string.Format(Mannequin.PHRASE_D_UN_COUP, 1, 10)));
+            Assert.That(mannequin.Ecrit, Does.Not.Contain("temps"));
+            Assert.That(mannequin.DernierSurLeTemps, Is.Null, "un coup que nul morceau n'a jugé est jugé");
+        }
+
+        [Test]
+        public void LaTraceDitLeNomAZeroCoupLeSingulierAUnEtLePlurielAuDela()
+        {
+            Assert.That(Mannequin.Trace(0, 0, null), Is.EqualTo(Mannequin.NOM));
+            Assert.That(Mannequin.Trace(1, 10, null), Is.EqualTo(string.Format(Mannequin.PHRASE_D_UN_COUP, 1, 10)));
+            Assert.That(Mannequin.Trace(2, 15, null), Is.EqualTo(string.Format(Mannequin.PHRASE_DES_COUPS, 2, 15)));
+            Assert.That(Mannequin.Trace(1, 10, null), Is.Not.EqualTo(Mannequin.Trace(2, 10, null)));
+
+            Assert.That(Mannequin.Trace(1, 10, true), Does.EndWith(Mannequin.SUR_LE_TEMPS));
+            Assert.That(Mannequin.Trace(1, 10, false), Does.EndWith(Mannequin.HORS_DU_TEMPS));
+            Assert.That(Mannequin.Trace(1, 10, true), Is.Not.EqualTo(Mannequin.Trace(1, 10, null)));
+            Assert.That(Mannequin.Trace(1, 10, false), Is.Not.EqualTo(Mannequin.Trace(1, 10, null)));
+            Assert.That(Mannequin.Trace(1, 10, true), Is.Not.EqualTo(Mannequin.Trace(1, 10, false)));
         }
 
         [Test]
         public void LaTraceArrondiLesDegatsALEntier()
         {
-            Assert.That(Mannequin.Trace(3, 14.6f), Is.EqualTo(string.Format(Mannequin.PHRASE_DES_COUPS, 3, 15)));
-            Assert.That(Mannequin.Trace(3, 14.4f), Is.EqualTo(string.Format(Mannequin.PHRASE_DES_COUPS, 3, 14)));
+            Assert.That(Mannequin.Trace(3, 14.6f, null), Is.EqualTo(string.Format(Mannequin.PHRASE_DES_COUPS, 3, 15)));
+            Assert.That(Mannequin.Trace(3, 14.4f, null), Is.EqualTo(string.Format(Mannequin.PHRASE_DES_COUPS, 3, 14)));
         }
 
         [Test]
         public void LaToileEstFabriqueUneSeuleFoisSousLaPauseSansEntree()
         {
-            Assert.That(mannequin.Toile, Is.Null, "la toile existe avant le premier coup");
+            Assert.That(mannequin.Toile, Is.Null, "la toile existe avant la fabrication");
             Assert.That(mannequin.Texte, Is.Null);
 
-            mannequin.Encaisser(reglages, DEGATS_D_ESSAI);
+            // Hors du jeu, le démarrage du mannequin ne pose aucune toile dans la scène.
+            var demarrer = typeof(Mannequin).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(demarrer, Is.Not.Null, "Mannequin n'a plus de Start");
+            demarrer.Invoke(mannequin, null);
+            Assert.That(mannequin.Toile, Is.Null, "le mannequin fabrique sa toile dans la scène en édition");
+
+            mannequin.Fabriquer();
             var toile = mannequin.Toile;
-            Assert.That(toile, Is.Not.Null, "le premier coup ne fabrique aucune toile");
+            Assert.That(toile, Is.Not.Null, "la fabrication ne pose aucune toile");
+            mannequin.Encaisser(reglages, DEGATS_D_ESSAI);
+            Assert.That(mannequin.Toile, Is.SameAs(toile), "le premier coup fabrique une autre toile");
             mannequin.Encaisser(reglages, DEGATS_D_ESSAI);
             Assert.That(mannequin.Toile, Is.SameAs(toile), "un deuxième coup fabrique une autre toile");
             Assert.That(mannequin.GetComponentsInChildren<Canvas>(true), Has.Length.EqualTo(1));
@@ -183,27 +219,49 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void LaRelanceRemetLesCompteursAZeroCacheLeTexteEtLeCoupSuivantLeRemontre()
+        public void LaRelanceRemetLesCompteursAZeroEtRemetLeNom()
         {
             var relance = Poser(new GameObject("Relance d'essai")).AddComponent<Relance>();
             mannequin.Brancher();
 
-            mannequin.Encaisser(reglages, DEGATS_D_ESSAI);
-            mannequin.Encaisser(reglages, DEGATS_D_ESSAI);
+            mannequin.Encaisser(reglages, DEGATS_D_ESSAI, true);
+            mannequin.Encaisser(reglages, DEGATS_D_ESSAI, true);
             Assert.That(mannequin.CoupsRecus, Is.EqualTo(2));
+            Assert.That(mannequin.DernierSurLeTemps, Is.True);
             relance.Relancer();
 
             Assert.That(mannequin.CoupsRecus, Is.EqualTo(0));
             Assert.That(mannequin.DegatsRecus, Is.EqualTo(0));
             Assert.That(mannequin.DerniersDegats, Is.EqualTo(0));
             Assert.That(mannequin.Eclaire, Is.False);
-            Assert.That(mannequin.Ecrit, Is.Empty);
-            Assert.That(mannequin.Texte.text, Is.Empty);
-            Assert.That(mannequin.Toile.enabled, Is.False, "la toile reste montrée après la relance");
+            Assert.That(mannequin.DernierSurLeTemps, Is.Null, "le jugement du dernier coup survit à la relance");
+            Assert.That(mannequin.Ecrit, Is.EqualTo(Mannequin.NOM), "le mannequin ne reprend pas son nom après la relance");
+            Assert.That(mannequin.Texte.text, Is.EqualTo(Mannequin.NOM));
+            Assert.That(mannequin.Toile.enabled, Is.True, "le nom n'est pas montré après la relance");
 
             mannequin.Encaisser(reglages, DEGATS_D_ESSAI);
             Assert.That(mannequin.Ecrit, Is.EqualTo(string.Format(Mannequin.PHRASE_D_UN_COUP, 1, Mathf.RoundToInt(DEGATS_D_ESSAI))));
             Assert.That(mannequin.Toile.enabled, Is.True);
+        }
+
+        [Test]
+        public void SansReglagesPosesLaToileAttendLePremierCoupEtPrendLeReglageDuCoup()
+        {
+            var corps = Poser(GameObject.CreatePrimitive(PrimitiveType.Cylinder));
+            corps.name = "Mannequin sans réglages";
+            var sansReglages = corps.AddComponent<Mannequin>();
+            Assert.That(sansReglages.reglages, Is.Null);
+
+            Assert.DoesNotThrow(() => sansReglages.Fabriquer(), "fabriquer sans réglages lève");
+            Assert.That(sansReglages.Toile, Is.Null, "une toile est fabriquée sans réglages");
+            Assert.That(sansReglages.Texte, Is.Null);
+
+            Assert.DoesNotThrow(() => sansReglages.Encaisser(reglages, DEGATS_D_ESSAI));
+            Assert.That(sansReglages.Toile, Is.Not.Null, "le premier coup ne fabrique aucune toile");
+            Assert.That(sansReglages.Texte.fontSize, Is.EqualTo(reglages.tailleDuTexteDuMannequin));
+            Assert.That(sansReglages.Ecrit, Is.EqualTo(string.Format(Mannequin.PHRASE_D_UN_COUP, 1, Mathf.RoundToInt(DEGATS_D_ESSAI))));
+            Assert.That(sansReglages.Texte.text, Is.EqualTo(sansReglages.Ecrit));
+            Assert.That(sansReglages.Toile.enabled, Is.True);
         }
 
         [Test]

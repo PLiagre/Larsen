@@ -187,8 +187,8 @@ namespace Larsen
             UnCoupEstResolu?.Invoke(issue);
         }
 
-        // Le coup du héros vient de le toucher.
-        public override void Encaisser(ReglagesDuHeros reglage, float degats) => Blesser(degats, HorlogeEnCours, Echantillons);
+        // Le coup du héros vient de le toucher. Le jugement du coup est ignoré : le bonus du temps est déjà dans les dégâts.
+        public override void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null) => Blesser(degats, HorlogeEnCours, Echantillons);
 
         void Blesser(float degats, Horloge h, long echantillons)
         {

@@ -61,8 +61,14 @@ namespace Larsen.Tests
             {
                 var mannequins = Dans<Mannequin>(scene);
                 Assert.That(mannequins, Is.Not.Empty, "aucun mannequin dans la scène : le coup n'a rien à toucher");
+                var heros = Dans<ControleDuHeros>(scene);
+                Assert.That(heros, Has.Length.EqualTo(1), "la scène doit porter un seul héros");
                 foreach (var mannequin in mannequins)
+                {
                     Assert.That(mannequin.GetComponent<Collider>(), Is.Not.Null, "le mannequin " + mannequin.name + " n'a pas de collider : le dash ne peut pas le traverser");
+                    Assert.That(mannequin.reglages, Is.Not.Null, "le mannequin " + mannequin.name + " n'a pas de réglages : son nom n'est écrit qu'au premier coup");
+                    Assert.That(mannequin.reglages, Is.SameAs(heros[0].reglages), "le mannequin " + mannequin.name + " n'a pas les réglages du héros de la scène");
+                }
             });
         }
 

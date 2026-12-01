@@ -44,7 +44,8 @@ namespace Larsen
         protected virtual void OnDisable() => toutes.Remove(this);
 
         // Le coup du héros vient de toucher cette cible, pour `degats` points : ceux du coup, avec le bonus d'un geste
-        // sur le temps s'il y en a un.
-        public virtual void Encaisser(ReglagesDuHeros reglage, float degats) { }
+        // sur le temps s'il y en a un. `surLeTemps` est le jugement de la pression du coup ; nul quand aucun morceau
+        // ne l'a jugé.
+        public virtual void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null) { }
     }
 }

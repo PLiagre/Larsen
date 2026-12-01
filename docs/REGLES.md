@@ -640,9 +640,14 @@ les distances, ni le moment où une action part.
 - Le mannequin touché s'éclaire en blanc le temps de son éclair.
 - Aucun de ces effets ne prend la couleur du danger.
 
-**Le mannequin** encaisse sans riposter. Au-dessus de lui reste écrit le nombre
-de coups reçus et ce qu'a valu le dernier (« 2 coups · dernier : 15 »), remis à
-zéro à la relance.
+**Le mannequin** encaisse sans riposter. Au-dessus de lui est écrit son nom
+(« Mannequin : frappez-le pour essayer vos gestes ») avant le premier coup et
+après la relance. Au premier coup, ce nom devient le nombre de coups reçus, ce
+qu'a valu le dernier et si ce coup était sur le temps (« 1 coup · dernier : 10,
+hors du temps », « 2 coups · dernier : 15, sur le temps ») ; quand aucun morceau
+ne juge le coup, la trace n'en dit rien de plus (« 1 coup · dernier : 10 »). La
+relance remet les compteurs à zéro et réécrit le nom. Le texte est fabriqué au
+démarrage du jeu, jamais dans la scène en édition.
 
 ### Les réglages du héros
 
@@ -1042,10 +1047,14 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     parade ou un dash sur le temps retient son temps, hors du temps -1 ;
   - `HerosTests` couvre les phases de la parade, et `VieDuHerosTests` les
     points de vie, le coup reçu et la chute ;
-  - `MannequinTests` : un vrai coup hors du temps puis un sur le temps font
-    écrire au mannequin le nombre de coups et les dégâts du dernier, d'après
-    les réglages (10 puis 15 avec les réglages livrés) ; la relance les remet à
-    zéro ; sa toile est sous la pause, sans entrée ;
+  - `MannequinTests` : le mannequin porte son nom avant le premier coup ; un
+    vrai coup hors du temps puis un sur le temps lui font écrire le nombre de
+    coups, les dégâts du dernier et « hors du temps » puis « sur le temps »,
+    d'après les réglages (« 1 coup · dernier : 10, hors du temps » puis
+    « 2 coups · dernier : 15, sur le temps » avec les réglages livrés) ; sans
+    morceau, la trace ne dit ni l'un ni l'autre ; la relance remet les compteurs
+    à zéro et le nom ; sa toile est sous la pause, sans entrée, et jamais
+    fabriquée dans la scène en édition ;
   - `AnneauDuTempsTests` couvre le signal ;
   - `EntreesDuTempsTests` : les liaisons, Entrée qui valide comme Espace, une
     poussée du stick = une pression, le seuil de la donnée, la molette, la
@@ -2010,7 +2019,7 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
   ennemi, le cercle de départ à droite du héros, le bandeau qui dit comment lancer la
   salle, le panneau à six phrases, « Vie » et les cinq carrés lisibles, la rangée
   fixe du combo à « Combo 0 » sans marque allumée ; puis le héros qui a frappé le
-  mannequin d'un coup hors du temps, « 1 coup · dernier : 10 » écrit au-dessus de lui ;
+  mannequin d'un coup hors du temps, « 1 coup · dernier : 10, hors du temps » écrit au-dessus de lui ;
   puis la salle lancée, un ennemi à
   portée qui annonce son coup sur le héros, le panneau réduit à son rappel de la pause, le
   bandeau qui compte les temps avant la première vague, combo affiché (le nombre flottant et la rangée
@@ -2348,7 +2357,7 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 La capture `-larsenScenario salle`, regardée à l'œil : l'arène entière au
 départ (le cercle, les quatre entrées, la porte fermée, aucun ennemi) ; avec la
 caméra de jeu, le mannequin après un vrai coup hors du temps, « 1 coup ·
-dernier : 10 » écrit au-dessus de lui ; depuis le cercle, la salle lancée (le bandeau compte, les deux
+dernier : 10, hors du temps » écrit au-dessus de lui ; depuis le cercle, la salle lancée (le bandeau compte, les deux
 entrées de la première vague allumées, le repère de l'entrée nord-ouest au bord
 gauche) ; la première vague entrée (un ennemi rapproché, visible, sans repère ;
 l'autre repéré au bord) ; le milieu de la deuxième vague (un ennemi de contact
