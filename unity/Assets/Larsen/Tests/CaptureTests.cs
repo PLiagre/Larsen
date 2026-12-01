@@ -82,6 +82,15 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "annonce", "calibrage", "mesure-refusee", "page-des-commandes", "quitter", "retard-a-la-main" }));
         }
 
+        // Le butin : le seuil, la carte, l'objet équipé, la pause, puis les effets ; chacun reprend ce que le précédent a laissé,
+        // et « e-effets » ferme la pause que « d-pause » a ouverte.
+        [Test]
+        public void LeGroupeButinJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("butin").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-seuil", "b-carte", "c-equipe", "d-pause", "e-effets" }));
+        }
+
         [Test]
         public void UnGroupeInconnuOuVideNAAucunScenario()
         {

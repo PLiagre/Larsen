@@ -7,18 +7,21 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Captures
 {
-    // Le butin sur le seuil (groupe « butin » : `-larsenScenario butin`), quatre photos dans l'ordre de leur nom ; ce que
+    // Le butin sur le seuil (groupe « butin » : `-larsenScenario butin`), cinq photos dans l'ordre de leur nom ; ce que
     // l'une pose reste pour la suivante. La salle, le seuil, l'équipement et les écrans sont ceux de la scène : rien n'est
     // fabriqué à la main, l'objet est celui que la salle nettoyée tire.
     //   - « a-seuil » : la salle de la scène, lancée depuis son cercle, est nettoyée, chaque ennemi tombant d'un coup qui lui
     //     retire toute sa vie : la porte est ouverte, et un seul objet attend sur le seuil, devant elle, de la couleur de sa
     //     rareté. Rien n'était posé avant.
     //   - « b-carte » : le héros s'approche, à portée : la carte du coin bas droit dit le nom de l'objet, sa rareté, son
-    //     emplacement, ses couches, « à la place de : rien » et le bouton qui l'équipe.
+    //     emplacement, ses couches, son effet, « à la place de : rien » et le bouton qui l'équipe.
     //   - « c-equipe » : le héros équipe l'objet, puis monte son combo de gestes pile sur le temps jusqu'au dernier seuil
     //     que l'équipement ouvre : la case de l'emplacement a pris la couleur de la rareté, et la ligne sous le combo dit
     //     « couches ouvertes : p sur 4 », p étant le plafond porté (3 avec un rare). La carte dit ce qui reste au sol : rien.
     //   - « d-pause » : la pause ouverte écrit les trois emplacements et ce que le héros porte.
+    //   - « e-effets » : la pause fermée, un objet est porté à l'emplacement du seuil et un autre est au sol : la carte dit
+    //     l'effet de celui du sol, et sous « à la place de » les couches et l'effet de celui qu'il remplacerait. Le commun
+    //     qui retire deux crans d'ultime est porté : la jauge de l'ultime ne montre plus que 6 crans.
     // L'horloge audio est figée et le temps du jeu arrêté : rien ne dépend de la cadence de la capture ; personne ne marche,
     // et aucun coup ne frappe.
     static class ScenarioButin
@@ -136,7 +139,7 @@ namespace Larsen.Captures
             string touches = carte.Touches();
             string attendu = string.Join("\n", CarteDuButin.Lignes(objet, seuil.Emplacement, null, touches));
             if (carte.Texte != attendu) throw new InvalidOperationException("la carte dit « " + carte.Texte.Replace("\n", " / ") + " » au lieu de « " + attendu.Replace("\n", " / ") + " »");
-            foreach (var ligne in new[] { TextesDuButin.NomALEcran(objet), TextesDuButin.NomDeLaRarete(objet.Rarete), "à la place de : rien", touches + " : équiper" })
+            foreach (var ligne in new[] { TextesDuButin.NomALEcran(objet), TextesDuButin.NomDeLaRarete(objet.Rarete), TextesDuButin.Effet(objet), "à la place de : rien", touches + " : équiper" })
                 if (!carte.Texte.Split('\n').Contains(ligne)) throw new InvalidOperationException("la carte ne dit pas « " + ligne + " »");
             VerifierQueCelaSeVoit(camera, Retrouver<ControleDeLaSalle>(), "l'objet du seuil", seuil.Forme.transform.position);
             VerifierQueLeMannequinEviteLaCarte(carte);
@@ -251,6 +254,72 @@ namespace Larsen.Captures
             }
             if (!lignes.Any(l => !l.EndsWith(TextesDuButin.RIEN, StringComparison.Ordinal))) throw new InvalidOperationException("la pause ne dit aucun objet porté : la photo ne prouve rien");
             if (carte.Visible) throw new InvalidOperationException("la carte reste sous la pause");
+        }
+
+        [ScenarioDeCapture("butin", "e-effets")]
+        static IEnumerator Effets(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            var ecran = Retrouver<EcranDuTemps>();
+            var seuil = Retrouver<ButinDuSeuil>();
+            var carte = Retrouver<CarteDuButin>();
+            var jauge = Retrouver<JaugeDeLUltime>();
+            var equipement = seuil.equipement;
+            if (source == null || equipement == null || !seuil.Pose || seuil.AuSol != null || !seuil.HerosAPortee())
+                throw new InvalidOperationException("« c-equipe » n'a pas laissé l'objet porté et rien au sol, le héros à portée : « e-effets » se joue après lui");
+            if (controle.equipement != equipement) throw new InvalidOperationException("les gestes du héros ne lisent pas l'équipement du seuil");
+            if (jauge.heros != controle) throw new InvalidOperationException("la jauge de l'ultime ne suit pas le héros de la scène");
+            ecran.Fermer();
+
+            string emplacement = seuil.Emplacement;
+            var tire = equipement.Porte(emplacement);
+            var butin = equipement.Butin;
+            var ultime = butin.Objets.FirstOrDefault(o => o.Rarete == Rarete.Commun && o.Effet == TypeDEffet.Ultime);
+            if (ultime == null) throw new InvalidOperationException("le fichier du jeu n'a pas de commun qui retire des crans d'ultime");
+
+            // L'objet tiré retourne au sol ; l'emplacement prend un autre objet, et le seuil garde de quoi échanger.
+            if (!seuil.Equiper() || seuil.AuSol != tire) throw new InvalidOperationException("l'objet tiré ne retourne pas au sol");
+            if (emplacement == ultime.Emplacement)
+            {
+                // Le commun d'ultime est porté à la place : le sol garde l'objet tiré.
+                equipement.Echanger(emplacement, ultime);
+            }
+            else
+            {
+                // Le commun de l'emplacement est porté, puis échangé sur le seuil : l'objet tiré revient, le commun est au sol ;
+                // le commun d'ultime se porte à son propre emplacement.
+                var commun = butin.Objets.First(o => o.Emplacement == emplacement && o.Rarete == Rarete.Commun);
+                equipement.Echanger(emplacement, commun);
+                if (!seuil.Equiper() || seuil.AuSol != commun || equipement.Porte(emplacement) != tire)
+                    throw new InvalidOperationException("l'échange sur le seuil ne remet pas l'objet tiré et ne pose pas le commun");
+                equipement.Echanger(ultime.Emplacement, ultime);
+            }
+            var auSol = seuil.AuSol;
+            var porte = equipement.Porte(emplacement);
+            if (auSol == null || porte == null || auSol == porte) throw new InvalidOperationException("il faut un objet au sol et un autre porté à son emplacement");
+            if (equipement.Porte(ultime.Emplacement) != ultime) throw new InvalidOperationException("le commun d'ultime n'est pas porté");
+
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            controle.Avancer(0);
+            jauge.Actualiser();
+            carte.Actualiser();
+
+            if (!carte.Visible) throw new InvalidOperationException("la carte ne se montre pas, le héros à portée");
+            string attendu = string.Join("\n", CarteDuButin.Lignes(auSol, emplacement, porte, carte.Touches()));
+            if (carte.Texte != attendu) throw new InvalidOperationException("la carte dit « " + carte.Texte.Replace("\n", " / ") + " » au lieu de « " + attendu.Replace("\n", " / ") + " »");
+            var lignes = carte.Texte.Split('\n');
+            int place = Array.IndexOf(lignes, "à la place de : " + TextesDuButin.NomALEcran(porte));
+            if (!lignes.Contains(TextesDuButin.Effet(auSol))) throw new InvalidOperationException("la carte ne dit pas l'effet de l'objet au sol : « " + TextesDuButin.Effet(auSol) + " »");
+            if (place < 0 || place + 1 >= lignes.Length || lignes[place + 1] != TextesDuButin.CeQuIlPorte(porte))
+                throw new InvalidOperationException("la carte ne dit pas, sous « à la place de », ce que porte l'objet remplacé : « " + TextesDuButin.CeQuIlPorte(porte) + " »");
+
+            var r = controle.reglages;
+            int crans = r.chargeMaximaleDeLUltime - (int)Math.Min(ultime.ValeurDEffet, butin.Plafond(TypeDEffet.Ultime));
+            if (crans >= r.chargeMaximaleDeLUltime) throw new InvalidOperationException("le commun d'ultime ne retire aucun cran : la photo ne prouve rien");
+            if (controle.Automate.ChargeQuIlFaut != crans) throw new InvalidOperationException("l'ultime demande " + controle.Automate.ChargeQuIlFaut + " crans au lieu de " + crans);
+            if (jauge.Crans.Count != crans) throw new InvalidOperationException("la jauge de l'ultime montre " + jauge.Crans.Count + " crans au lieu de " + crans);
+            VerifierQueLeMannequinEviteLaCarte(carte);
         }
 
         // `point` tient dans la photo, hors de l'interface : il n'a pas besoin de repère au bord.
