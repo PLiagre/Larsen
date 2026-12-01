@@ -74,7 +74,7 @@ namespace Larsen.Captures
             if (!compteur.RangeeVisible) throw new InvalidOperationException("la rangée fixe du combo ne se voit pas à combo nul");
             if (compteur.TexteFixe.text != "Combo 0") throw new InvalidOperationException("la rangée fixe ne dit pas « Combo 0 » : « " + compteur.TexteFixe.text + " »");
             if (compteur.MarquesAllumees != 0) throw new InvalidOperationException("des marques sont allumées à combo nul : " + compteur.MarquesAllumees);
-            string seuilAttendu = CompteurDuCombo.PhraseDuSeuil(compteur.combo.reglages, 0);
+            string seuilAttendu = CompteurDuCombo.PhraseDuSeuil(compteur.combo.reglages, compteur.combo.Plafond, 0);
             if (compteur.Seuil.text != seuilAttendu) throw new InvalidOperationException("la rangée ne dit pas « " + seuilAttendu + " » : « " + compteur.Seuil.text + " »");
 
             // La salle attend : aucun ennemi dans l'arène, son cercle de départ se voit, et le héros a toute sa vie.

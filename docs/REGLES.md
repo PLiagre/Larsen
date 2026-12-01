@@ -651,9 +651,10 @@ démarrage du jeu, jamais dans la scène en édition.
 
 Le texte se pose au plus près de son point (à `hauteurDuTexteDuMannequin` au-dessus
 du mannequin), dans l'écran et hors des rectangles de l'interface : le panneau
-des commandes, le rappel de la pause, les deux jauges, la rangée du combo et le
-bandeau, chacun calculé par la fonction de son écran, jamais d'un chiffre
-recopié. Il peut toucher un rectangle, jamais le couper, et il ne sort pas de
+des commandes, le rappel de la pause, les deux jauges, la rangée du combo, les
+cases de l'équipement quand la scène en a, la carte du butin quand elle se
+montre (`CarteDuButin.Rectangle`) et le bandeau, chacun calculé par la
+fonction de son écran, jamais d'un chiffre recopié. Il peut toucher un rectangle, jamais le couper, et il ne sort pas de
 l'écran ; le nom entier comme la trace la plus longue se lisent donc en entier,
 où que le héros se place. La trace et la jauge de l'ultime lisent le même
 jugement, celui de la pression du coup : une trace « sur le temps » (à 15 points
@@ -877,6 +878,14 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   La phrase tient sur `rangeesDeLaPhraseDuCombat` rangées, même au combo le
   plus haut. Sans combo relié, elle ne dit pas de nombre, et le journal le
   déclare une fois.
+- **Ce que le héros porte se dit.** Sous cette phrase, un texte dit chaque
+  emplacement du butin et ce qu'il porte, une rangée par emplacement : « arme :
+  lance a bobine », « armure : rien », « talisman : rien ». Le nom est celui du
+  fichier d'objets sans ses tirets (« Le butin », « La carte, les cases et la
+  pause »). Le texte tient sur `rangeesDesEmplacements` rangées réservées
+  (`ReglagesDuButin`, une par emplacement) : la hauteur du panneau ne dépend pas
+  de ce que le héros porte. Il se refait à chaque ouverture. Sans équipement
+  relié à la pause, il n'y a ni texte ni rangées.
 - **Cinq lignes** : Reprendre (choisie à l'ouverture), Tolérance du geste,
   Retard du son, Commandes et règles, Quitter le jeu. Monter et descendre font
   le tour.
@@ -1105,7 +1114,13 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     sur une autre ligne, une seule ligne désignée ; la phrase du combat
     suspendu, qui dit le combo du héros et son délai dans les trois cas (délai
     en cours, combo qui retombe, combo nul) et tient dans ses rangées au combo
-    le plus haut ; combat suspendu 60 s d'horloge audio, le délai dit à
+    le plus haut ; les emplacements du butin dits sous elle (« rien » d'abord,
+    puis le nom à l'écran de l'objet équipé, relu à la réouverture, puis « rien »
+    après avoir vidé l'équipement), sur les rangées des réglages du butin, avec un
+    panneau de la même hauteur quoi que le héros porte, et plus haut que sans
+    équipement des seules rangées réservées et de leur écart ; avec
+    l'équipement relié, le panneau tient à l'écran et la page aussi, aux quatre
+    tailles, au pire des noms ; combat suspendu 60 s d'horloge audio, le délai dit à
     l'ouverture est le nombre de marques allumées à la reprise ; la page « Commandes et règles », qui
     s'ouvre et se referme, porte chaque ligne et chaque phrase du panneau (une
     liaison changée change les deux), et dont les textes tiennent aux quatre
@@ -1584,10 +1599,19 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
   combo), borné par le plafond du combo.
 - Le premier seuil vaut 0 : la première couche joue toujours. Les couches
   s'ouvrent donc dans l'ordre et se referment dans l'ordre inverse.
-- Le plafond part de `couchesDisponibles` (4 dans le jeu d'aujourd'hui). Le
-  butin le calcule d'après ce que le héros porte (« Le butin », « Le plafond des
-  couches ») ; le jeu ne le branche qu'avec le seuil, et le plafond reste 4
-  jusque-là. Le plafond borne les couches, et le maximum borne le combo.
+- **Le plafond suit ce que le héros porte** (`EquipementDuHeros`, « Le butin »,
+  « Le plafond des couches ») : les couches sans objet du fichier d'objets plus
+  celles des objets portés, borné par `couchesDisponibles`, le nombre de couches
+  du morceau (4). Sans objet, il vaut 2 ; un rare porté le fait passer à 3. Un
+  combo sans équipement relié a le plafond `couchesDisponibles`. Le plafond
+  borne les couches, et le maximum borne le combo.
+- Il change **à l'image où l'équipement change**, sans toucher la valeur du
+  combo, ni son érosion, ni l'ultime ; la remise du combo (la relance) garde le
+  plafond de ce qui est porté. L'équipement échangé fait entendre son aperçu
+  (« Le butin », « L'aperçu ») : toutes les couches du nouveau plafond pendant 2
+  mesures, à partir du premier début de mesure après l'échantillon lu plus la
+  marge, puis ce que le combo ouvre. L'équipement vidé et la remise du combo
+  arrêtent l'aperçu en cours : il ne rouvre pas un plafond perdu.
 - **Le plafond change en cours de combo** (`Combo.ChangerLePlafond`), sans
   toucher la valeur du combo, ni le délai de l'érosion, ni ce qu'elle a déjà
   retiré : seules les couches ouvertes suivent. Un plafond hors de [1 ; nombre
@@ -1733,9 +1757,14 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
   - à combo nul : rien d'autre que « Combo 0 », ni mot ni marque, puisqu'il
     n'y a rien à perdre.
 - La ligne du seuil, à la marge, dans `largeurDuSeuil` pixels, dit « prochaine
-  couche à s », où s est le premier des seuils des couches disponibles qui
-  dépasse le combo ; « toutes les couches ouvertes » au-delà du dernier. Elle
-  est sur sa propre ligne pour ne pas se lire comme la suite des marques.
+  couche à s », où s est le premier des seuils **du plafond porté** (« Le
+  butin » : ce que le héros équipe) qui dépasse le combo ; au-delà du dernier,
+  « couches ouvertes : p sur n », p étant le plafond porté et n
+  `couchesDisponibles`. Sans objet, le plafond est de 2 couches : « couches
+  ouvertes : 2 sur 4 » dès que le combo atteint le seuil de la deuxième. Un
+  objet équipé ou rendu change la ligne à l'image de l'échange, sans que le
+  combo bouge. Sans équipement relié, p vaut n. Elle est sur sa propre ligne
+  pour ne pas se lire comme la suite des marques.
 - Aucune règle du combo ne change : la rangée montre ce que le combo fait déjà.
 - Ses couleurs (`couleurDuTexteDuCombo`, `couleurDesMotsDuDelai`,
   `couleurDUneMarqueAllumee`, `couleurDUneMarqueEteinte`, `couleurDuSeuil`)
@@ -1756,7 +1785,7 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
 | chute sur un coup reçu | `chuteSurUnCoup` | 8 de combo |
 | délai de l'érosion | `tempsAvantLErosion` | 4 temps |
 | érosion par temps | `erosionParTemps` | 1 de combo par temps |
-| plafond des couches | `couchesDisponibles` | 4 couches |
+| couches du morceau, qui bornent le plafond porté | `couchesDisponibles` | 4 couches |
 | combo le plus haut | `comboMaximal` | 24 de combo |
 | taille du compteur | `tailleDuCompteur` | 28 points |
 | hauteur du compteur | `hauteurDuCompteur` | 1,3 m au-dessus du pivot du héros |
@@ -1862,18 +1891,36 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
     le combo ; à 1280 × 720, 1600 × 900, 1920 × 1080 et 1280 × 800, la rangée
     agrandie (ses deux lignes) ne couvre ni le héros, ni le disque de sol, ni
     la Vie, ni l'Ultime, ni le bandeau, et une rangée posée sur l'Ultime est
-    vue fautive ;
+    vue fautive ; la ligne du seuil ne nomme, sous un plafond de 2 puis de 3, à
+    chaque valeur du combo, aucune couche au-delà du plafond, et dit
+    exactement « couches ouvertes : 2 sur 4 » (resp. « 3 sur 4 ») au-delà de
+    son dernier seuil ; par un vrai héros et l'équipement du jeu, sans objet
+    elle dit « couches ouvertes : 2 sur 4 » au seuil de la deuxième couche, un
+    rare équipé la change en « prochaine couche à 10 » sans que le combo
+    bouge, et l'équipement vidé la ramène ; toutes les phrases « couches
+    ouvertes : p sur n » tiennent dans `largeurDuSeuil` ;
+  - `ButinSurLeSeuilTests`, par un vrai héros et l'équipement du jeu, horloge
+    posée par le test : à combo 12 sans objet, le plan veut 2 couches ; un rare
+    équipé à l'échantillon s passe le plafond à 3 à cette image, et le plan date
+    3 couches au premier début de mesure après s plus la marge, sans toucher le
+    combo, son érosion ni l'ultime ; à combo nul, 3 couches puis 1 exactement 2
+    mesures plus tard, et rien d'autre ; sur 200 échanges répartis sur la mesure,
+    le premier changement porte le nouveau plafond et ne tombe jamais plus d'une
+    mesure plus la marge après la pression ; l'équipement vidé ramène le plafond
+    à 2 et arrête l'aperçu ;
   - `AreneTests` : le combo et le compteur de l'arène ;
   - `CouleurDuDangerTests` : la couleur du compteur et celle de son mot ;
   - `ReglesDuHerosTests` : le tableau ci-dessus, une ligne par case des
     tableaux et par moitié du décalage.
 - La capture `-larsenScenario combo-et-couches` : douze gestes pile sur le
-  temps. Le compteur dit 12 au-dessus du héros, et le plan annonce la troisième
-  couche pour le début de la mesure suivante. Deux photos, dans l'ordre :
+  temps, le héros ne portant rien. Le compteur dit 12 au-dessus du héros ; le
+  plan veut les 2 couches du plafond porté et n'annonce pas la troisième, que le
+  combo atteint sans que le plafond l'ouvre (la photo échoue si 12 n'atteint
+  aucun seuil au-delà du plafond). Deux photos, dans l'ordre :
   - « compteur » : l'horloge avance d'un temps. La rangée fixe sous la jauge de
     l'ultime dit « Combo 12 · retombe dans », montre des marques allumées et une
     éteinte (le cœur les compte), puis « temps » ; l'érosion est cachée. La phrase
-    « prochaine couche à 18 » tient sur sa propre ligne, dessous, à la marge de
+    « couches ouvertes : 2 sur 4 » tient sur sa propre ligne, dessous, à la marge de
     « Combo 12 », sous le bas de « Combo 12 » et de chaque marque. Elle échoue si
     les mots du délai ou une marque manquent, si l'érosion se voit, ou si la
     phrase passe sur la ligne du combo ;
@@ -1895,7 +1942,7 @@ bas gauche de l'écran :
 
 - une ligne par action, avec le bouton de la manette et la touche du clavier ou de
   la souris côte à côte : marcher, frapper, dasher, parer, la spéciale, l'ultime,
-  puis la pause ;
+  équiper (l'objet du seuil, « Le butin »), puis la pause ;
 - six phrases : l'anneau sous le héros bat sur le temps ; la zone qui se remplit
   sous l'ennemi annonce son coup, qui tombe quand elle est pleine ; hors du temps,
   rien n'est perdu ; la vie (un coup reçu éteint un carré ; au dernier, le héros
@@ -1903,10 +1950,14 @@ bas gauche de l'écran :
   temps, −`chuteSurUnCoup` par coup reçu ; sans geste juste, les carrés à côté du
   combo, ceux de la rangée fixe du coin haut gauche, s'éteignent, un par temps :
   les `tempsAvantLErosion` éteints, −`erosionParTemps` par temps ; aux `seuils` des
-  couches disponibles, sauf le premier, le morceau gagne une couche). Avec les
-  réglages livrés : « Combo : +1 par geste sur le temps, −8 par coup reçu. Sans geste
-  juste, les carrés à côté du combo s'éteignent, un par temps ; les 4 éteints, −1 par
-  temps. À 4, 10 et 18 de combo, le morceau gagne une couche. » Chaque chiffre de
+  couches que le plafond porté ouvre, sauf le premier, le morceau gagne une couche).
+  Sans objet, le plafond est de 2 couches : « Combo : +1 par geste sur le temps, −8
+  par coup reçu. Sans geste juste, les carrés à côté du combo s'éteignent, un par
+  temps ; les 4 éteints, −1 par temps. À 4 de combo, le morceau gagne une couche. »
+  Un rare équipé en ouvre une troisième : « À 4 et 10 de combo, … ». Sans combo
+  relié au panneau, le plafond est celui des couches disponibles : « À 4, 10 et 18
+  de combo, … ». La phrase change quand l'équipement change, à l'image où le panneau
+  s'actualise, sans bouger d'un pixel : ses rangées sont réservées. Chaque chiffre de
   la phrase du combo se lit dans `ReglagesDesCouches` : elle change avec eux,
   et le panneau ne la porte pas quand le morceau n'a pas ses couches. Une
   sixième phrase dit l'ultime : chaque geste sur le temps ajoute
@@ -1955,7 +2006,7 @@ héros le mot « combo » (« Le héros », « Le combo et les couches »).
 lie vraiment.
 
 - Une ligne par action publique des entrées du héros (marche, attaque, dash,
-  parade, spéciale, ultime), lues par réflexion, et une pour l'ouverture de la
+  parade, spéciale, ultime, équiper), lues par réflexion, et une pour l'ouverture de la
   pause. Une action
   ajoutée plus tard a sa ligne, ou fait échouer le panneau et ses tests : elle ne
   reste jamais sans légende.
@@ -2064,14 +2115,20 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     liaison sans nom français, une action sans manette ou sans clavier, un jeu sans
     ligne échouent ; la parade nomme LB et le clic droit et dit ce que le temps lui
     donne, de même frapper (avec le bonus des réglages) et dasher ; la marche dit
-    ZQSD avec un AZERTY simulé et WASD avec un QWERTY ;
+    ZQSD avec un AZERTY simulé et WASD avec un QWERTY ; équiper nomme le bouton de
+    droite et F, sans rien du temps, et ses touches courtes « B | F » suivent une
+    liaison changée ;
   - `PanneauDesCommandesTests` : la toile, fabriquée une fois, sous celle de la pause,
     sans entrée ; un texte par ligne et par phrase ; un fond opaque ; le rectangle égal
     à la formule des réglages ; chaque texte tient dans sa hauteur (un panneau trop
     étroit est vu fautif) et n'y laisse aucune rangée vide (une rangée de trop est
     vue) ; la phrase du combo nomme les carrés à côté du combo, dit les chiffres des réglages des couches, change
-    avec eux, ne dit que les couches disponibles, et manque quand le morceau n'a
-    pas ses couches ; le panneau se cache tant qu'un écran a pris la main, rappel
+    avec eux, ne dit que les couches du plafond (borné aux couches disponibles : un
+    plafond de 2, de 3 ou de 1 donne un seul seuil, deux, ou aucun), et manque quand
+    le morceau n'a pas ses couches ; relié à un combo et à un vrai équipement, le
+    panneau cite, sans objet, le seul seuil « À 4 de combo », un rare équipé et le
+    panneau actualisé, « À 4 et 10 de combo », l'équipement vidé, de nouveau le seul
+    seuil, sans que le panneau bouge d'un pixel ; le panneau se cache tant qu'un écran a pris la main, rappel
     compris ; ce qui se voit se décide en une fonction pure (écran ouvert : rien ;
     combat : la toile et le rappel ; sinon la toile et le panneau) ; le rappel dit
     « Pause, commandes et règles : Start | Échap » tiré de la ligne de la pause, n'est
@@ -2257,10 +2314,13 @@ combat atteint.
   l'entrée d'une vague ne les touche pas.
 - **Nettoyée** (toutes les vagues parties, plus aucun ennemi), **la porte
   s'ouvre** : elle ne se voit plus et n'arrête plus personne. Tant qu'un ennemi
-  vit ou qu'une vague n'est pas partie, elle reste fermée. Le héros qui la
-  franchit (au-delà de sa face extérieure, dans sa largeur) sort de la salle,
-  une fois : la salle est relancée sur place, comme après une mort (« La mort
-  et la relance »).
+  vit ou qu'une vague n'est pas partie, elle reste fermée. À la même image, un
+  objet est posé sur le seuil, devant la porte, dans la salle (« Le butin »,
+  « Le seuil ») ; rien n'y est posé avant. Le héros qui franchit la porte
+  (au-delà de sa face extérieure, dans sa largeur) sort de la salle, une fois :
+  la salle est relancée sur place, comme après une mort, mais le héros garde ce
+  qu'il porte, et l'objet laissé sur le seuil disparaît (« La mort et la
+  relance »).
 - **Une salle refusée** par le cœur est dite au journal (`SALLE : …`, avec sa
   raison et sa ligne), ne se lance jamais, et le bandeau ne promet rien d'elle.
 - **Les ennemis ne l'attendent pas.** Chaque ennemi d'une vague entre éveillé
@@ -2282,11 +2342,15 @@ combat atteint.
 - **Les repères au bord de l'écran** (`ReperesAuBord`, que la salle ajoute à son
   objet en jeu). Un point se voit s'il tombe à l'écran, devant la caméra, hors
   des rectangles de l'interface : la jauge de vie, la jauge de l'ultime, la
-  rangée du combo, le bandeau et le rappel de la pause, chacun calculé de ses
-  réglages par la fonction de son écran (`JaugeDeVie.Rectangle`,
-  `JaugeDeLUltime.Rectangle`, `CompteurDuCombo.RectangleDeLaRangee`,
+  rangée du combo, les cases de l'équipement, le bandeau et le rappel de la
+  pause, chacun calculé de ses réglages par la fonction de son écran
+  (`JaugeDeVie.Rectangle`, `JaugeDeLUltime.Rectangle`,
+  `CompteurDuCombo.RectangleDeLaRangee`, `EmplacementsDuHeros.Rectangle`,
   `BandeauDeLArene.Rectangle`, `PanneauDesCommandes.RectangleDuRappel`), jamais
-  d'un chiffre recopié. Chaque ennemi en vie et chaque entrée allumée qui ne se
+  d'un chiffre recopié. Les cases n'y sont que si la salle est reliée à son
+  butin du seuil (`ControleDeLaSalle.seuil` : ses réglages et le nombre
+  d'emplacements de son équipement) ; sans lui, ou sans les couches du morceau,
+  la salle ne leur laisse aucune place. Chaque ennemi en vie et chaque entrée allumée qui ne se
   voit pas, hors de l'écran ou caché sous l'interface, a son repère : un losange
   sur la droite qui va du milieu de l'écran vers lui, arrêté au premier bord
   rencontré, celui de l'écran ou celui d'un rectangle de l'interface, à
@@ -2444,8 +2508,11 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   allumée et chaque ennemi en vie qui ne se voit pas, hors de l'écran ou sous
   l'interface, a son repère au premier bord rencontré, sans couvrir l'interface,
   du côté où il est, la pointe vers lui ; rien de ce qui se voit n'en a. Les
-  rectangles de l'interface sont ceux de la fonction de chaque écran, et celui
-  de chaque jauge borde exactement ce qu'elle fabrique. Un point du sol vu au
+  rectangles de l'interface sont ceux de la fonction de chaque écran, les cases
+  de l'équipement y entrent quand les réglages du butin et les emplacements sont
+  donnés et pas sinon (un point sous elles est repéré dès que la salle a son
+  butin du seuil, et son repère ne les couvre pas), et celui de chaque jauge
+  borde exactement ce qu'elle fabrique. Un point du sol vu au
   milieu de chaque rectangle est repéré, un point de l'écran libre ne l'est pas
   (la règle d'avant, qui ne regardait que l'écran, échoue ici). Depuis le
   cercle, à chaque image du compte, chaque entrée allumée se voit ou est
@@ -2541,7 +2608,12 @@ n'y a aucun chargement. Elle remet à leur état de départ :
   porte fermée, le cercle de départ visible ; son fichier n'est pas relu ;
 - le héros : à la place où la scène l'a posé, la vie pleine, libre, l'ultime
   vide, aucun coup en cours ;
-- le combo : zéro, son meilleur aussi.
+- le combo : zéro, son meilleur aussi ;
+- l'équipement : **la mort fait perdre ce que le héros porte**. Ses
+  emplacements sont vides, son plafond revient aux couches sans objet (2), et
+  une nouvelle tentative commence, dont le premier tirage sera au moins rare
+  (« Le butin ») ;
+- le seuil : l'objet qui y restait disparaît.
 
 **Cinq secondes au plus**, de la chute au premier geste possible, pour un
 joueur qui valide dès que l'écran le lit : le délai avant la relance, plus la
@@ -2555,7 +2627,9 @@ la mesure suivante, pendant lequel aucun geste ne pourrait être jugé. Le
 premier geste du héros relevé se juge sur la même horloge.
 
 **La porte franchie** de la salle nettoyée relance la salle de la même façon :
-tout repart de l'état de départ, le combo compris.
+tout repart de l'état de départ, le combo compris, **sauf l'équipement** : le
+héros garde ce qu'il porte, et son plafond avec. La tentative continue : le
+tirage suivant n'a pas de plancher. L'objet laissé sur le seuil disparaît.
 
 ### Ses preuves
 
@@ -2592,6 +2666,9 @@ Les tests EditMode `Larsen.Tests` :
   - franchir la porte de la salle nettoyée la relance, une fois, et referme la
     porte ; une salle remise en plein combat ne garde ni ennemi, ni zone, ni
     vague en attente.
+- `ButinSurLeSeuilTests` : la porte franchie relance la salle et garde
+  l'équipement et son plafond ; la mort puis la relance le vident, le plafond
+  revient à 2, l'objet laissé disparaît et le premier tirage revient.
 - `DefenseTests` : le coup d'un ennemi donne son nom à l'écran au héros qu'il
   fait tomber.
 - `AreneTests` : l'arène porte une seule relance, reliée au héros, à la salle
@@ -2618,9 +2695,11 @@ au plus un effet plafonné sur un geste. Ce qu'il porte fixe jusqu'où son combo
 peut faire monter le morceau. Le code vit dans le cœur, en C# sans Unity
 (`coeur/Larsen.Coeur/Butin.cs`, `Equipement.cs`, `ApercuDesCouches.cs`,
 `Tirage.cs`, `GenerateurAGraine.cs`, `MesureDuTirage.cs`), et tous les chiffres
-dans un fichier d'objets. **Rien ne se joue encore** : ni objet au sol, ni
-écran, ni bouton. Le seuil des salles les fera jouer ; les effets ne sont que
-calculés et bornés ici, le héros les lira plus tard.
+dans un fichier d'objets. Le seuil des salles le fait jouer (« Le seuil »,
+`unity/Assets/Larsen/Butin/`) : l'objet posé devant la porte de la salle
+nettoyée, le bouton qui l'équipe, et le morceau qui fait entendre ce qu'il
+ouvre. Les effets ne sont que calculés et bornés ici, le héros les lira plus
+tard : aucun objet du jeu n'en porte.
 
 ### Le fichier d'objets
 
@@ -2684,6 +2763,29 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 - un plafond d'effet négatif ou illisible ;
 - `couches-sans-objet` ou `apercu` sous 1, ou qui ne sont pas un entier.
 
+### Le fichier du jeu
+
+`unity/Assets/Larsen/Butin/ObjetsDuJeu.txt` : le fichier que le jeu lit et que
+le build embarque, au même format que le fichier d'essai. Ses réglages sont
+les mêmes : 2 couches sans objet, 2 mesures d'aperçu, des poids de 60 / 30 /
+10, des plafonds de 5 points de dégâts, 1,5 m de dash et 3 crans d'ultime.
+Trois emplacements, neuf objets, **aucun effet** : les effets sur les gestes
+viennent plus tard. Chaque emplacement a un objet de chaque rareté ; un commun
+rend 0 couche, un rare 1, un légendaire 2. Un rare porté fait passer le
+plafond des couches de 2 à 3.
+
+| objet | emplacement | rareté | couches |
+|---|---|---|---|
+| `masse-de-ferraille` | arme | commun | 0 |
+| `lance-a-bobine` | arme | rare | 1 |
+| `hache-du-grand-ampli` | arme | légendaire | 2 |
+| `gilet-de-cuir-brut` | armure | commun | 0 |
+| `broigne-a-fusibles` | armure | rare | 1 |
+| `harnois-des-tempetes` | armure | légendaire | 2 |
+| `perle-de-verre` | talisman | commun | 0 |
+| `amulette-a-diode` | talisman | rare | 1 |
+| `oeil-du-haut-parleur` | talisman | légendaire | 2 |
+
 ### Les emplacements, les raretés, les couches
 
 - **Les emplacements sont nommés dans le fichier** ; celui d'essai en a trois.
@@ -2742,7 +2844,8 @@ une valeur négative est refusée.
 - **Le premier tirage d'une tentative est au moins rare** : un commun tiré
   devient rare, et ce tirage ne descend pas sous rare. Le légendaire garde son
   poids. Ce plancher ne vaut que pour le premier tirage, qu'il rende un objet
-  ou non.
+  ou non. Un tirage peut reprendre une tentative commencée, sur une graine
+  neuve : il n'a alors pas de plancher, même pour son premier objet.
 - **Une absence se déclare** : quand aucun objet libre n'a la rareté tirée ni
   une rareté d'en dessous permise, le tirage ne rend rien. Il ne prend jamais
   un objet d'une rareté au-dessus.
@@ -2753,10 +2856,85 @@ une valeur négative est refusée.
   générateur de la plateforme : le contrôle `ProjetSansUnity` refuse les deux
   dans les sources du cœur.
 
+### Le seuil
+
+Ce que le héros porte vit dans `EquipementDuHeros`, qui lit le fichier du jeu
+(un fichier refusé est dit au journal, `BUTIN : …`, et rien ne se tire) ; le
+seuil vit dans `ButinDuSeuil`.
+
+- **La salle nettoyée pose un objet sur le seuil**, à l'image où la porte
+  s'ouvre, et jamais avant. Il est tiré (« Le tirage ») sur une graine : **le
+  nombre d'échantillons joués à cet instant sur l'horloge audio**. Seul le
+  premier tirage d'une tentative a le plancher « au moins rare » ; les suivants
+  reprennent la tentative, sans plancher. Quand le tirage ne rend rien, rien
+  n'est posé.
+- Il est posé au sol, à `distanceDuSeuil` (2 m) devant la porte, dans la salle,
+  sous une forme simple (un cube de `tailleDeLObjet`, son centre à
+  `hauteurDeLObjet` du sol) de la couleur de sa rareté. Hors de l'écran ou sous
+  l'interface, un losange au bord pointe vers lui (« La salle en scène », les
+  repères au bord de l'écran).
+- **Le bouton d'équipement** est le bouton de droite de la manette (B) et F au
+  clavier, lu à sa place. Il ne sert à aucune des cinq actions ni à la marche.
+  Il part à l'image où il est pressé, n'est pas jugé sur le temps, et ne
+  nourrit ni le combo ni l'ultime. Un bouton tenu n'échange qu'une fois.
+- **À `rayonDuButin` (1,8 m) du seuil**, à plat, il échange ce qui est au sol
+  avec ce que porte son emplacement : l'objet s'équipe, et l'ancien prend sa
+  place au sol (rien, si l'emplacement était vide : la forme se cache). Le
+  même bouton échange de nouveau, tant que le héros n'a pas passé la porte.
+  Hors de portée, il ne fait rien ; entrées coupées (la pause) ou combat
+  suspendu (la pause, le héros tombé), non plus. La pression de B qui ferme la
+  pause n'équipe pas.
+- **Une note sonne à la pression**, tout de suite, une note de synthèse
+  (`SonDeReussite`, comme celle de l'ultime) à la fréquence de la rareté de
+  l'objet équipé, ou de celui reposé au sol quand on reprend rien.
+- Le plafond des couches suit l'équipement à l'image de la pression, et
+  l'aperçu part au début de mesure suivant (« Le combo et les couches »).
+- **La porte franchie garde l'équipement ; la mort le vide** (« La mort et la
+  relance »). Dans les deux cas, l'objet laissé sur le seuil disparaît.
+
+### La carte, les cases et la pause
+
+Trois écrans disent le butin, tous sans entrée, en pixels d'écran depuis le coin
+bas gauche ; leurs chiffres sont dans « Les réglages du seuil ». Les mots
+viennent de `TextesDuButin` : le nom d'un objet est celui du fichier sans ses
+tirets (« lance a bobine »), sa rareté s'écrit « commun », « rare »,
+« légendaire », ses couches « +0 couche », « +1 couche », « +2 couches ».
+
+- **La carte** (`CarteDuButin`) est fixe, dans le coin bas droit, à
+  `margeDeLaCarte` des bords, de `largeurDeLaCarte` × `hauteurDeLaCarte`, sur
+  un fond plein ; le texte y est posé avec `margeDeLaCarte` de rembourrage, à
+  `tailleDuTexteDeLaCarte`, et tient dans la place intérieure pour le plus long
+  des noms. Elle se montre quand une place est posée sur le seuil et que le
+  héros est à portée ; elle se cache sinon, les entrées du héros coupées (la
+  pause) et le héros tombé (l'écran de mort). Une ligne par rangée :
+  - objet au sol : son nom, sa rareté, « emplacement : arme », « +1 couche »,
+    « à la place de : rien » (ou le nom de ce que porte l'emplacement), puis
+    « B | F : équiper », les touches tirées des liaisons du bouton ;
+  - rien au sol (le héros y a laissé rien) : « rien », puis « emplacement :
+    arme », « +0 couche », « à la place de : » ce que le héros porte, et les
+    touches.
+- **Les cases** (`EmplacementsDuHeros`) sont une case carrée par emplacement du
+  butin, de gauche à droite, sous la rangée du combo : la première à la marge de
+  la jauge (`margeDeLaJauge`), `ecartSousLaRangee` sous le bas de la rangée,
+  chacune de `coteDUneCase` de côté et à `ecartEntreLesCases` de la suivante.
+  Elles sont toujours là, comme la rangée du combo. Une case sans objet a la
+  couleur `couleurDUneCaseVide` ; une case pleine, celle de la rareté de l'objet
+  porté (`couleursDesRaretes`). La mort et la relance les vident.
+- **La pause** dit chaque emplacement et ce qu'il porte, une rangée chacun
+  (« Le jugement du temps »).
+
+Carte et cases sont des toiles posées par-dessus le jeu, sous la pause et
+l'écran de mort ; les couleurs sont froides, jamais celle du danger. La carte
+et les cases ne couvrent ni le héros ni le disque de sol autour de lui, ni la
+Vie, l'Ultime, la rangée du combo ou le bandeau, aux quatre tailles d'écran ;
+les cases sont, pour les repères au bord, un rectangle de l'interface (« La
+salle en scène »).
+
 ### Les réglages du butin
 
 Ces chiffres vivent dans `coeur/objets/essai.txt`, le fichier d'essai, et un
-test garde ce tableau égal au fichier. Le fichier du jeu viendra avec le seuil.
+test garde ce tableau égal au fichier. Le fichier du jeu (« Le fichier du jeu »)
+porte les mêmes réglages.
 
 | réglage | clé | valeur |
 |---|---|---|
@@ -2779,7 +2957,51 @@ test garde ce tableau égal au fichier. Le fichier du jeu viendra avec le seuil.
   lecture garderait le plancher jusqu'au premier objet sorti ; quand tous les
   rares et les légendaires sont portés, plus rien ne sortirait ;
 - le héros tombé passe avant l'aperçu, et l'aperçu ne s'allonge pas pour
-  autant.
+  autant ;
+- reprendre rien sur le seuil (rendre l'objet qu'on vient d'équiper sur un
+  emplacement vide) fait sonner la note de l'objet reposé au sol ; l'autre
+  lecture ne ferait rien sonner ;
+- la place où le héros a laissé rien garde la carte : à portée, elle dit
+  « rien », « +0 couche » et ce qu'il porte, pour qu'il sache que le même bouton
+  reprend l'ancien. L'autre lecture cacherait la carte tant que rien n'est au
+  sol ;
+- un combo sans équipement relié a le plafond `couchesDisponibles` (4) : c'est
+  le cas des scènes et des tests qui ne posent pas de butin ; dans l'arène, le
+  héros part de 2 couches ;
+- la relance, par la porte comme par la mort, arrête l'aperçu en cours : le
+  combo repart de zéro et le morceau retombe à sa première couche ;
+- le nom d'un objet à l'écran est celui du fichier, ses tirets remplacés par
+  des espaces et sans accent (« lance a bobine ») ; le panneau des commandes
+  gagne la ligne « équiper : B (bouton de droite) | F ».
+
+### Les réglages du seuil
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Butin/ReglagesDuButin.asset`, et
+un test garde ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| distance du seuil, devant la porte | `distanceDuSeuil` | 2 m |
+| rayon du butin, de centre à centre | `rayonDuButin` | 1,8 m |
+| côté de la forme posée au sol | `tailleDeLObjet` | 0,5 m |
+| hauteur du centre de la forme | `hauteurDeLObjet` | 0,5 m |
+| note du commun | `frequencesDesRaretes[0]` | 440 Hz |
+| note du rare | `frequencesDesRaretes[1]` | 587,33 Hz |
+| note du légendaire | `frequencesDesRaretes[2]` | 880 Hz |
+| rapport du partiel de la note | `rapportDuPartielDeLaNote` | 1,5 × la note |
+| durée de la note | `dureeDeLaNote` | 0,35 s |
+| volume de la note | `volumeDeLaNote` | 0,5 de la pleine échelle |
+| largeur de la carte | `largeurDeLaCarte` | 320 pixels |
+| hauteur de la carte | `hauteurDeLaCarte` | 150 pixels |
+| marge de la carte, du bord de l'écran | `margeDeLaCarte` | 16 pixels |
+| taille du texte de la carte | `tailleDuTexteDeLaCarte` | 16 points |
+| côté d'une case | `coteDUneCase` | 22 pixels |
+| écart entre deux cases | `ecartEntreLesCases` | 6 pixels |
+| écart entre la rangée du combo et les cases | `ecartSousLaRangee` | 8 pixels |
+| rangées des emplacements dans la pause | `rangeesDesEmplacements` | 3 rangées |
+
+Les couleurs des raretés, de la carte et des cases sont froides, jamais celle
+du danger.
 
 ### Ses preuves
 
@@ -2804,7 +3026,9 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages
 - `Tirage` : la suite de référence de SplitMix64 ; même graine, même suite,
   de nombres et d'objets ; sur 10 000 tirages par graine, pour cinq graines, la
   part de chaque rareté est à 2 points de son poids ; le premier tirage est au
-  moins rare, sur cent graines, et seulement lui ; aucun objet porté ne sort ;
+  moins rare, sur cent graines, et seulement lui ; un tirage qui reprend une
+  tentative commencée (le jeu tire chaque objet sur une graine neuve) suit les
+  poids bruts dès son premier objet ; aucun objet porté ne sort ;
   les légendaires portés, leur part tombe sur le rare ; rien de libre au
   plancher, le premier tirage ne rend rien ; un relevé vide échoue ; des
   tirages à 40 / 40 / 20 mesurés contre les poids d'essai font échouer la
@@ -2826,10 +3050,97 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages
   vide, 2 si le fichier est refusé ou un argument illisible. Sur 20 tirages, la
   graine 1 tombe pile sur 60 / 30 / 10 ; la graine 2 en est loin.
 
-### Ce que le propriétaire essaiera au seuil
+Dans Unity, les tests EditMode `Larsen.Tests` :
 
-Rien ne se joue avec ce lot. Avec le seuil, il équipera un objet rare au vol et
-dira : si deux mesures d'aperçu suffisent pour entendre ce que l'objet ouvre,
-ou si c'est trop long quand le combat reprend ; si le retour à ce que son combo
-ouvre se comprend, ou s'il croit avoir perdu la couche ; si un premier objet au
-moins rare fait plaisir sans rendre les suivants fades.
+- `ButinSurLeSeuilTests` :
+  - le fichier du jeu, accepté par le cœur : 9 objets, un de chaque rareté par
+    emplacement, 0 / 1 / 2 couches, aucun effet ; l'asset du seuil entièrement
+    réglé ;
+  - sur une salle d'une vague jouée par un vrai héros, horloge posée par le
+    test, clavier et manette simulés : aucun objet pendant tout le combat ; à
+    l'image du nettoyage, un seul, celui que tirent les échantillons joués à
+    cette image, au moins rare, au sol à 2 m devant la porte, dans la salle,
+    repéré au bord de l'écran ; rien de plus aux images suivantes ;
+  - hors de portée (le rayon plus 0,1 m), ni B ni F ne font rien, ni note ; en
+    deçà (le rayon moins 0,1 m), F équipe ;
+  - à portée, B équipe, l'ancien prend la place au sol, une note de la rareté
+    sonne, le plafond suit à cette image ; tenu, il n'échange qu'une fois ; F
+    échange de nouveau ; aucun geste jugé, ni combo ni ultime ; sur un
+    emplacement vide, rien reste au sol et la forme se cache, puis la seconde
+    pression reprend l'objet ;
+  - la pression de B qui ferme la pause n'équipe pas, ni tenue ; relâché puis
+    repressé, B équipe ;
+  - la porte franchie garde l'équipement, la mort puis la relance le vident
+    (« La mort et la relance ») ; le morceau (« Le combo et les couches ») ;
+  - les mots du butin : le nom sans tirets, la rareté en français, le pluriel
+    des couches à partir de deux ;
+  - la carte, cachée avant le nettoyage, hors de portée et quand le héros
+    s'éloigne, se montre à portée et dit exactement ses six lignes
+    (« à la place de : rien », « B | F : équiper ») ; après l'équipement sur un
+    emplacement vide elle dit « rien », « +0 couche », « à la place de : » le
+    nom de l'objet, puis ses six lignes à la reprise, et l'objet déjà porté se
+    lit dans « à la place de » ; cachée sous la pause, et le héros tombé alors
+    que l'objet est posé et à portée ; sa toile et celle des cases sans entrée
+    ni EventSystem, sous la pause et l'écran de mort, fabriquées une fois ; son
+    texte, pour chaque objet du jeu au sol devant chacun du même emplacement,
+    devant rien, et pour rien au sol, tient en hauteur et en largeur dans la
+    place intérieure ; la carte et chaque case sont où leur fonction les pose
+    (marge du bord, écart sous la rangée, écart entre cases) ;
+  - les cases, vides de la couleur d'une case vide au départ ; après
+    l'équipement, la case de l'emplacement a la couleur de la rareté, les autres
+    restent vides ; un commun d'un autre emplacement colore sa case de la
+    couleur du commun ; après la mort et la relance, toutes vides.
+- `PlaceDeLaCarteEtDesCasesTests` : à 1280 × 720, 1600 × 900, 1920 × 1080 et
+  1280 × 800, avec la caméra et le héros de la première scène, la carte et les
+  cases ne couvrent ni le héros ni le disque autour de lui, ni la Vie, l'Ultime,
+  la rangée du combo ou le bandeau, ni l'écran qu'elles dépassent, ni l'une
+  l'autre ; une carte posée sur l'Ultime, sur le héros, hors de l'écran ou sur
+  les cases est vue fautive, et un disque sans point échoue.
+- `ReperesAuBordTests` : les cases sont dans les rectangles de l'interface quand
+  les réglages du butin sont donnés, et pas sans eux, sans emplacement ni sans
+  couches ; la salle reliée à son butin du seuil repère un point sous elles.
+- `CouleurDuDangerTests` : les couleurs des réglages du butin, un tableau de
+  couleurs lu élément par élément (les couleurs des raretés), et une rareté
+  rouge vue.
+- `EntreesTests` : équiper est au bouton de droite et à F, et à eux seuls ;
+  aucune de ses liaisons ne sert aux cinq actions ni à la marche, et une
+  liaison posée sur le dash est vue.
+- `LegendesDesCommandesTests` : la ligne « équiper » et les touches courtes de
+  la carte, tirées des liaisons.
+- `ReglesDuHerosTests` : le tableau des réglages du seuil est égal à l'asset.
+- `AreneTests` : l'arène porte un seul équipement, lu du fichier du jeu, et un
+  seul seuil, reliés au héros, à la salle et à sa porte, au morceau, au combo, à
+  la relance, à la pause, au panneau, aux cases et à la carte ; l'objet n'est pas
+  posé dans la scène, il se pose au nettoyage.
+
+La capture `-larsenScenario butin`, regardée à l'œil, quatre photos dans
+l'ordre :
+
+- « a-seuil » : la salle de la scène lancée depuis son cercle et nettoyée, chaque
+  ennemi tombant d'un coup qui lui retire toute sa vie : la porte ouverte, et un
+  seul objet devant elle, à 2 m, dans la salle, de la couleur de sa rareté. Elle
+  échoue si un objet est posé pendant le combat, si l'objet manque, est commun,
+  n'est pas à sa place, ou si l'objet ou la porte ne se voient pas ;
+- « b-carte » : le héros à portée, la carte du coin bas droit dit les six lignes
+  de l'objet, dont « à la place de : rien » et « B | F : équiper » ; elle échoue
+  si la carte se montre de loin, se tait à portée, dit autre chose, ou si le
+  texte du mannequin passe sous elle ;
+- « c-equipe » : l'objet équipé, puis le combo monté pile sur le temps jusqu'au
+  dernier seuil du plafond porté : la case de l'emplacement a la couleur de la
+  rareté, les deux autres restent vides, la ligne sous le combo dit « couches
+  ouvertes : 3 sur 4 » (avec un rare), la carte dit que rien reste au sol ;
+- « d-pause » : la pause écrit les trois emplacements et ce que le héros porte,
+  et la carte se cache sous elle.
+
+### Ce que le propriétaire essaie au seuil
+
+Il nettoie la salle, s'approche de l'objet et équipe un objet rare sur le seuil :
+il dit s'il entend les guitares entrer sans avoir rien lu d'autre que la carte ;
+si l'attente jusqu'à la mesure suivante est trop longue ; si deux mesures
+d'aperçu suffisent pour entendre ce que l'objet ouvre, ou si c'est trop long
+quand le combat reprend ; si le retour à ce que son combo ouvre se comprend, ou
+s'il croit avoir perdu la couche ; si partir de deux couches sans objet est le
+bon départ ; si un premier objet au moins rare fait plaisir sans rendre les
+suivants fades. Il rappuie pour reprendre l'ancien, passe la porte, puis se
+laisse tomber : il dit si garder l'équipement à la porte et le perdre à la mort
+se comprend sans lire.

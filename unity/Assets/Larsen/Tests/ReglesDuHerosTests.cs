@@ -11,10 +11,12 @@ using UnityEngine;
 
 namespace Larsen.Tests
 {
-    // Garde les sections « Le héros », « Les ennemis », « Le jugement du temps » et « Le combo et les couches » de
-    // docs/REGLES.md : chacune a son tableau des réglages, qui dit champ par champ la valeur de son asset (et « Les
-    // légendes de l'arène » redit ceux du panneau des commandes)
-    // (`ReglagesDuHeros`, `ReglagesDeLEnnemi`, `ReglagesDuTemps`, `ReglagesDesCouches`). Chaque champ chiffré de la
+    // Garde les sections « Le héros », « Les ennemis », « Le jugement du temps », « Le combo et les couches » et « Les
+    // salles » de docs/REGLES.md, et la sous-section « Les réglages du seuil » de « Le butin » : chacune a son tableau
+    // des réglages, qui dit champ par champ la valeur de son asset (et « Les légendes de l'arène » redit ceux du
+    // panneau des commandes)
+    // (`ReglagesDuHeros`, `ReglagesDeLEnnemi`, `ReglagesDuTemps`, `ReglagesDesCouches`, `ReglagesDeLaSalle`,
+    // `ReglagesDuButin`). Chaque champ chiffré de la
     // classe y a sa ligne, aucune ligne ne parle d'un champ qui n'existe pas, et chaque valeur égale celle de l'asset.
     // Un tableau de nombres (`seuils`) a une ligne par case (`seuils[0]`, `seuils[1]`, …), et un `Vector2` deux
     // lignes (`decalage.x`, `decalage.y`). La lecture du tableau, celle des champs chiffrés et la comparaison sont des
@@ -167,6 +169,34 @@ namespace Larsen.Tests
 
             var fautes = Fautes(tableau, champs);
             Assert.That(fautes, Is.Empty, "le tableau des salles de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        const string TITRE_DU_BUTIN = "## Le butin";
+        const string TITRE_DES_REGLAGES_DU_SEUIL = "### Les réglages du seuil";
+
+        // Le tableau des réglages du seuil dit, case par case, la valeur de son asset : chaque champ chiffré de
+        // `ReglagesDuButin` y a sa ligne, et aucune ligne ne parle d'un champ qui n'existe pas. La section « Le butin »
+        // porte aussi le tableau du fichier d'essai, qui n'est pas un champ de l'asset : seule la sous-section est lue.
+        [Test]
+        public void LeTableauDesReglagesDuSeuilEstEgalALAsset()
+        {
+            string chemin = CheminDesRegles;
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = Section(File.ReadAllText(chemin), TITRE_DU_BUTIN);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DU_BUTIN + " »");
+            string sousSection = SousSection(section, TITRE_DES_REGLAGES_DU_SEUIL);
+            Assert.That(sousSection, Is.Not.Null, "la section « Le butin » n'a pas de sous-section « " + TITRE_DES_REGLAGES_DU_SEUIL + " »");
+
+            var tableau = Tableau(sousSection);
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans la sous-section « Les réglages du seuil » : le contrôle ne prouve rien");
+
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            Assert.That(asset, Is.Not.Null, "les réglages du butin ne sont pas à " + ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            var champs = ChampsChiffres(asset);
+            Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
+
+            var fautes = Fautes(tableau, champs);
+            Assert.That(fautes, Is.Empty, "le tableau du seuil de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
         }
 
         const string TITRE_DES_LEGENDES = "## Les légendes de l'arène";
@@ -341,6 +371,21 @@ namespace Larsen.Tests
             Assert.That(Section("## Le héros\nh\n", TITRE_DU_TEMPS), Is.Null);
         }
 
+        // Une sous-section ne lit que son tableau : ni celui qui la précède, ni celui qui la suit.
+        [Test]
+        public void UneSousSectionNeDonneQueSonTableau()
+        {
+            const string texte = "## Le butin\n\n### Le premier\n\n| réglage | champ | valeur |\n|---|---|---|\n| a | `un` | 1 |\n\n" +
+                "### Le second\n\n| réglage | champ | valeur |\n|---|---|---|\n| b | `deux` | 2 |\n\n### Le dernier\n\n| c | `trois` | 3 |\n\n## Après\n\n| d | `quatre` | 4 |\n";
+
+            var second = Tableau(SousSection(texte, "### Le second"));
+            Assert.That(second.Keys, Is.EquivalentTo(new[] { "deux" }), "la sous-section lit le tableau d'une autre");
+            Assert.That(Tableau(SousSection(texte, "### Le premier")).Keys, Is.EquivalentTo(new[] { "un" }));
+            Assert.That(Tableau(SousSection(texte, "### Le dernier")).Keys, Is.EquivalentTo(new[] { "trois" }), "la dernière sous-section déborde sur la section suivante");
+            Assert.That(SousSection(texte, "### Un titre absent"), Is.Null);
+            Assert.That(SousSection("## Le butin\r\n\r\n### Le second\r\ndernière ligne\r\n", "### Le second"), Does.Contain("dernière ligne"));
+        }
+
         const string EN_TETE_DU_TABLEAU = "| réglage | champ | valeur |\n|---|---|---|\n";
 
         const string TABLEAU_JUSTE = EN_TETE_DU_TABLEAU + "| la marche | `marche` | 7 m/s |\n| l'élan | `elan` | 0,08 s |\n";
@@ -457,6 +502,18 @@ namespace Larsen.Tests
             int debut = lignes.FindIndex(l => l.TrimEnd() == titre);
             if (debut < 0) return null;
             int fin = lignes.FindIndex(debut + 1, l => l.StartsWith("## "));
+            if (fin < 0) fin = lignes.Count;
+            return string.Join("\n", lignes.Skip(debut).Take(fin - debut));
+        }
+
+        // Le texte de la sous-section de titre `titre` (« ### … »), titre compris, jusqu'au titre `###` ou `##` suivant
+        // ou à la fin ; null si le titre manque. `section` est le texte où la chercher.
+        public static string SousSection(string section, string titre)
+        {
+            var lignes = section.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+            int debut = lignes.FindIndex(l => l.TrimEnd() == titre);
+            if (debut < 0) return null;
+            int fin = lignes.FindIndex(debut + 1, l => l.StartsWith("## ") || l.StartsWith("### "));
             if (fin < 0) fin = lignes.Count;
             return string.Join("\n", lignes.Skip(debut).Take(fin - debut));
         }

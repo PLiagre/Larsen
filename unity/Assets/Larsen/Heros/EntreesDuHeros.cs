@@ -13,6 +13,9 @@ namespace Larsen
     //   - la spéciale : le bouton nord de la manette ; la touche E, lue à sa place sur le clavier. Au clavier, elle vise
     //     le point du sol sous le curseur, comme l'attaque.
     //   - l'ultime : le bouton de tranche droit de la manette ; la touche R, lue à sa place.
+    //   - équiper l'objet du seuil : le bouton de droite de la manette ; la touche F, lue à sa place. Ce n'est pas un geste
+    //     du combat : le héros ne le lit pas, le butin du seuil le lit (`ButinDuSeuil`), et aucune de ses liaisons ne sert
+    //     aux cinq actions ni à la marche.
     // Une pression se lit à l'image où elle arrive (`Lire`), et aucune n'attend la musique.
     public sealed class EntreesDuHeros : IDisposable
     {
@@ -22,6 +25,7 @@ namespace Larsen
         public readonly InputAction Parade;
         public readonly InputAction Speciale;
         public readonly InputAction Ultime;
+        public readonly InputAction Equiper;
 
         // Ce que le joueur a fait à cette image.
         public struct Image
@@ -65,6 +69,10 @@ namespace Larsen
             Ultime = new InputAction("Ultime", InputActionType.Button);
             Ultime.AddBinding("<Gamepad>/rightShoulder");
             Ultime.AddBinding("<Keyboard>/r");
+
+            Equiper = new InputAction("Equiper", InputActionType.Button);
+            Equiper.AddBinding("<Gamepad>/buttonEast");
+            Equiper.AddBinding("<Keyboard>/f");
         }
 
         public void Activer()
@@ -75,6 +83,7 @@ namespace Larsen
             Parade.Enable();
             Speciale.Enable();
             Ultime.Enable();
+            Equiper.Enable();
         }
 
         public void Couper()
@@ -85,6 +94,7 @@ namespace Larsen
             Parade.Disable();
             Speciale.Disable();
             Ultime.Disable();
+            Equiper.Disable();
         }
 
         public Image Lire()
@@ -120,6 +130,7 @@ namespace Larsen
             Parade.Dispose();
             Speciale.Dispose();
             Ultime.Dispose();
+            Equiper.Dispose();
         }
     }
 }

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.TestTools;
@@ -19,7 +20,8 @@ namespace Larsen.Tests
     // valide la ligne sous le pointeur, le pointeur qui bouge sur une ligne et la choisit, la pause ouverte qui coupe les
     // entrées du héros sans arrêter le morceau et dit le combo gardé avec son délai, la page « Commandes et règles » tirée du panneau des
     // commandes, et la toile : un voile, un panneau opaque qui couvre tout le texte, une phrase par ligne de réglage et
-    // la ligne des touches tirée des liaisons. L'horloge audio est posée là où le test la veut et n'avance que quand il la déplace.
+    // la ligne des touches tirée des liaisons, et les emplacements du butin dits sous la phrase du combat, une rangée
+    // chacun. L'horloge audio est posée là où le test la veut et n'avance que quand il la déplace.
     // Les objets sont posés loin de l'arène et détruits après chaque test ; le fichier de préférences vit dans un
     // dossier temporaire neuf, supprimé aussi. Tous les chiffres viennent des réglages livrés.
     public class EcranDuTempsTests
@@ -1438,7 +1440,9 @@ namespace Larsen.Tests
         [TestCase(1600, 900)]
         [TestCase(1920, 1080)]
         [TestCase(1280, 800)]
-        public void LePanneauCouvreToutLeTexteEtTientALEcran(int largeur, int hauteur)
+        public void LePanneauCouvreToutLeTexteEtTientALEcran(int largeur, int hauteur) => VerifierLePanneauALEcran(largeur, hauteur);
+
+        void VerifierLePanneauALEcran(int largeur, int hauteur)
         {
             // La confirmation est le plus long des noms de « Quitter le jeu » ; le retard à sa borne basse, le plus long
             // des noms du retard (« -250 ms » avec la donnée livrée) ; la tolérance à sa borne haute, le plus long des
@@ -1657,6 +1661,139 @@ namespace Larsen.Tests
             Assert.That(ecran.PhraseDuCombat.text, Does.Not.Contain("Combo :"));
         }
 
+        // ------------------------------- les emplacements du butin
+
+        // Relie à la pause l'équipement du jeu, vide, et les réglages du butin livrés.
+        EquipementDuHeros RelierLEquipement()
+        {
+            var porteur = Poser(new GameObject("Équipement d'essai")).AddComponent<EquipementDuHeros>();
+            porteur.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            Assert.That(porteur.Preparer(), Is.True, "le fichier d'objets du jeu est refusé : " + porteur.Refus);
+            var butin = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            Assert.That(butin, Is.Not.Null, "les réglages du butin ne sont pas à " + ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            ecran.equipement = porteur;
+            ecran.reglagesDuButin = butin;
+            return porteur;
+        }
+
+        // Les lignes que la pause doit dire pour `porteur`, tirées de ses données : un emplacement par rangée, « rien » quand
+        // il est vide, sinon le nom de l'objet à l'écran.
+        static string[] LignesAttendues(EquipementDuHeros porteur) =>
+            porteur.Butin.Emplacements.Select(e => e + " : " + (porteur.Porte(e) != null ? porteur.Porte(e).Nom.Replace('-', ' ') : "rien")).ToArray();
+
+        // Sous la phrase du combat, la pause dit chaque emplacement et ce qu'il porte, une rangée chacun : « rien » d'abord,
+        // puis le nom à l'écran de l'objet équipé, relu à la réouverture. Un texte qui n'écrit que les emplacements, ou
+        // qui garde le nom du fichier, échoue.
+        [Test]
+        public void LaPauseDitChaqueEmplacementEtCeQuIlPorte()
+        {
+            var porteur = RelierLEquipement();
+            ecran.Ouvrir();
+            var texte = ecran.Emplacements;
+            Assert.That(texte, Is.Not.Null, "la pause n'a pas de texte des emplacements");
+            Assert.That(porteur.Butin.Emplacements.Count, Is.GreaterThan(1), "le jeu n'a qu'un emplacement : le contrôle ne prouve rien");
+            var vide = LignesAttendues(porteur);
+            Assert.That(vide, Is.All.EndsWith(" : rien"));
+            Assert.That(texte.text, Is.EqualTo(string.Join("\n", vide)), "la pause ne dit pas trois emplacements vides");
+            Assert.That(ecran.Texte, Does.Contain(texte.text), "le texte de la pause ne contient pas les emplacements");
+            Assert.That(texte.transform.GetSiblingIndex(), Is.EqualTo(ecran.PhraseDuCombat.transform.GetSiblingIndex() + 1), "les emplacements ne sont pas sous la phrase du combat");
+
+            ecran.Fermer();
+            var objet = porteur.Butin.Objets.First(o => o.Rarete == Rarete.Rare && o.Nom.Contains("-"));
+            porteur.Echanger(objet.Emplacement, objet);
+            ecran.Ouvrir();
+            var equipe = LignesAttendues(porteur);
+            Assert.That(equipe.Count(l => !l.EndsWith(" : rien")), Is.EqualTo(1), "le test n'a équipé qu'un objet");
+            Assert.That(texte.text, Is.EqualTo(string.Join("\n", equipe)), "la pause ne dit pas l'objet équipé à la réouverture");
+            Assert.That(texte.text, Does.Contain(objet.Emplacement + " : " + objet.Nom.Replace('-', ' ')));
+            Assert.That(texte.text, Does.Not.Contain(objet.Nom), "la pause dit le nom du fichier, tirets compris");
+
+            ecran.Fermer();
+            porteur.Vider();
+            ecran.Ouvrir();
+            Assert.That(texte.text, Is.EqualTo(string.Join("\n", vide)), "la pause ne dit pas l'équipement vidé");
+        }
+
+        // Les emplacements gardent leurs rangées quoi qu'ils disent : la hauteur du panneau ne bouge pas quand un objet est
+        // équipé, et le texte tient dans les rangées que les réglages du butin lui réservent.
+        [Test]
+        public void LesEmplacementsGardentLeursRangeesEtLaHauteurDuPanneauNeBougePas()
+        {
+            var porteur = RelierLEquipement();
+            var butin = ecran.reglagesDuButin;
+            ecran.Ouvrir();
+            var texte = ecran.Emplacements;
+            float reservee = butin.rangeesDesEmplacements * temps.hauteurDUneRangeeDePhrase;
+            Assert.That(butin.rangeesDesEmplacements, Is.EqualTo(porteur.Butin.Emplacements.Count), "les rangées réservées ne sont pas une par emplacement");
+            Assert.That(texte.rectTransform.rect.height, Is.EqualTo(reservee).Within(JEU_DE_LA_TOILE));
+            Assert.That(texte.preferredHeight, Is.LessThanOrEqualTo(reservee + JEU_DE_LA_TOILE), "les emplacements débordent leurs rangées : " + texte.text);
+            float hauteur = ecran.Panneau.rectTransform.rect.height;
+
+            foreach (var objet in porteur.Butin.Objets)
+            {
+                ecran.Fermer();
+                porteur.Echanger(objet.Emplacement, objet);
+                ecran.Ouvrir();
+                Assert.That(texte.preferredHeight, Is.LessThanOrEqualTo(reservee + JEU_DE_LA_TOILE), "les emplacements débordent leurs rangées avec " + objet.Nom + " : " + texte.text);
+                Assert.That(texte.preferredWidth, Is.LessThanOrEqualTo(texte.rectTransform.rect.width), "un emplacement revient à la ligne avec " + objet.Nom + " : " + texte.text);
+                Assert.That(ecran.Panneau.rectTransform.rect.height, Is.EqualTo(hauteur).Within(JEU_DE_LA_TOILE), "le panneau change de hauteur avec " + objet.Nom);
+            }
+        }
+
+        // Sans équipement relié, ou sans les réglages du butin, la pause n'a ni texte ni rangées : son panneau est plus bas
+        // des rangées réservées et de l'écart qui les sépare.
+        [Test]
+        public void SansEquipementLaPauseNeDitRienDesEmplacementsEtNeReservePasDeRangees()
+        {
+            ecran.Ouvrir();
+            Assert.That(ecran.Emplacements, Is.Null, "la pause a un texte des emplacements sans équipement");
+            Assert.That(ecran.Texte, Does.Not.Contain(" : rien"));
+            float sans = ecran.Panneau.rectTransform.rect.height;
+            Assert.That(sans, Is.GreaterThan(0), "le panneau n'a pas de hauteur : le contrôle ne prouve rien");
+            ecran.Fermer();
+
+            var autre = Poser(new GameObject("Autre pause d'essai")).AddComponent<EcranDuTemps>();
+            autre.horloge = horloge;
+            autre.heros = controle;
+            var porteur = Poser(new GameObject("Équipement d'essai")).AddComponent<EquipementDuHeros>();
+            porteur.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            autre.equipement = porteur;
+            autre.Ouvrir();
+            Assert.That(autre.Emplacements, Is.Null, "sans réglages du butin, la pause réserve des rangées");
+            Assert.That(autre.Panneau.rectTransform.rect.height, Is.EqualTo(sans).Within(JEU_DE_LA_TOILE));
+            autre.Fermer();
+
+            RelierLEquipement();
+            var avec = Poser(new GameObject("Pause équipée d'essai")).AddComponent<EcranDuTemps>();
+            avec.horloge = horloge;
+            avec.heros = controle;
+            avec.equipement = ecran.equipement;
+            avec.reglagesDuButin = ecran.reglagesDuButin;
+            avec.Ouvrir();
+            Assert.That(avec.Emplacements, Is.Not.Null);
+            float reservee = avec.reglagesDuButin.rangeesDesEmplacements * temps.hauteurDUneRangeeDePhrase + temps.ecartEntreLesLignes;
+            Assert.That(avec.Panneau.rectTransform.rect.height, Is.EqualTo(sans + reservee).Within(JEU_DE_LA_TOILE), "le panneau n'est pas plus haut des rangées réservées");
+            avec.Fermer();
+        }
+
+        // Avec l'équipement relié, le panneau de la pause tient encore à l'écran et chaque texte dans sa boîte, aux quatre
+        // tailles d'écran, au pire des noms, tous les emplacements pleins.
+        [TestCase(1280, 720)]
+        [TestCase(1600, 900)]
+        [TestCase(1920, 1080)]
+        [TestCase(1280, 800)]
+        public void AvecLEquipementLePanneauTientEncoreALEcran(int largeur, int hauteur)
+        {
+            var porteur = RelierLEquipement();
+            foreach (var emplacement in porteur.Butin.Emplacements)
+            {
+                var plusLong = porteur.Butin.Objets.Where(o => o.Emplacement == emplacement).OrderByDescending(o => o.Nom.Length).First();
+                porteur.Echanger(emplacement, plusLong);
+            }
+            VerifierLePanneauALEcran(largeur, hauteur);
+            Assert.That(ecran.Emplacements.text, Does.Not.Contain(" : rien"), "un emplacement est vide : le pire des noms n'est pas éprouvé");
+        }
+
         // ------------------------------- la page « Commandes et règles »
 
         // Ouvre la pause et la page des commandes, par la validation de sa ligne.
@@ -1735,11 +1872,11 @@ namespace Larsen.Tests
                 Assert.That(ecran.TextesDeLaPage.Select(t => t.text), Is.EqualTo(panneau.Textes.Select(t => t.text)), "la page ne dit pas ce que dit le panneau");
 
                 var attendues = LegendesDesCommandes.Lignes(controle.Entrees, ecran.Entrees, temps, touche => touche);
-                var phrases = PanneauDesCommandes.PhrasesDuPanneau(reglages, couches);
+                var phrases = PanneauDesCommandes.PhrasesDuPanneau(reglages, couches, couches.couchesDisponibles);
                 Assert.That(ecran.LignesDeLaPage.Select(l => l.verbe), Is.EqualTo(attendues.Select(l => l.verbe)));
                 Assert.That(ecran.TextesDeLaPage.Count, Is.EqualTo(attendues.Count + phrases.Count));
                 var textes = ecran.TextesDeLaPage.Select(t => t.text).ToList();
-                foreach (var phrase in new[] { LegendesDesCommandes.PHRASE_DE_LA_VIE, LegendesDesCommandes.PhraseDuCombo(couches), LegendesDesCommandes.PhraseDeLUltime(reglages) })
+                foreach (var phrase in new[] { LegendesDesCommandes.PHRASE_DE_LA_VIE, LegendesDesCommandes.PhraseDuCombo(couches, couches.couchesDisponibles),LegendesDesCommandes.PhraseDeLUltime(reglages) })
                     Assert.That(textes, Has.Member(phrase), "la page ne dit pas : " + phrase);
                 Assert.That(textes.First(t => t.StartsWith("frapper")), Does.Contain("sur le temps"), "la ligne de frapper ne dit pas ce que le temps lui donne");
 
@@ -1805,6 +1942,29 @@ namespace Larsen.Tests
                 var fautes = ecran.FautesDeLaPage(largeur, hauteur);
                 Assert.That(fautes, Is.Empty, "à " + largeur + " × " + hauteur + " :\n" + string.Join("\n", fautes));
                 Assert.That(ecran.Page.rectTransform.sizeDelta.y, Is.EqualTo(EcranDuTemps.HauteurDeLaPage(temps, ecran.LignesDeLaPage, ecran.PhrasesDeLaPage)).Within(JEU_DE_LA_TOILE));
+            }
+            finally
+            {
+                horloge.couches = null;
+                Object.DestroyImmediate(couches);
+            }
+        }
+
+        // Avec l'équipement relié, la page tient aussi à l'écran aux quatre tailles : les emplacements ne la touchent pas.
+        [TestCase(1280, 720)]
+        [TestCase(1600, 900)]
+        [TestCase(1920, 1080)]
+        [TestCase(1280, 800)]
+        public void AvecLEquipementLesTextesDeLaPageTiennentALEcran(int largeur, int hauteur)
+        {
+            var couches = CouchesEnSceneTests.CouchesLivrees();
+            try
+            {
+                horloge.couches = couches;
+                RelierLEquipement();
+                OuvrirLaPage();
+                var fautes = ecran.FautesDeLaPage(largeur, hauteur);
+                Assert.That(fautes, Is.Empty, "à " + largeur + " × " + hauteur + " :\n" + string.Join("\n", fautes));
             }
             finally
             {

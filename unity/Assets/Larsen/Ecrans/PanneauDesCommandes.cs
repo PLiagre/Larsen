@@ -45,6 +45,8 @@ namespace Larsen
         public ControleDuHeros heros;
         [Tooltip("la salle que le héros joue : le panneau se cache pendant son combat et ne laisse que le rappel de la pause ; sans salle, il reste")]
         public ControleDeLaSalle salle;
+        [Tooltip("le combo du héros : son plafond dit les couches que la phrase du combo cite ; sans lui, le plafond vaut couchesDisponibles")]
+        public ComboDuHeros combo;
 
         // Ce que dit le rappel avant les boutons de la pause.
         public const string RAPPEL = "Pause, commandes et règles : ";
@@ -57,10 +59,13 @@ namespace Larsen
         readonly List<Text> textes = new List<Text>();
         readonly List<LigneDeCommande> lignes = new List<LigneDeCommande>();
         readonly List<PhraseDuPanneau> phrases = new List<PhraseDuPanneau>();
+        // Le plafond que dit la phrase du combo ; -1 avant la fabrication.
+        int plafondEcrit = -1;
 
         // Les phrases du panneau, de haut en bas, chacune avec les rangées que les réglages lui réservent. Celle du combo
-        // n'y est que si le morceau a ses couches : sans elles, le combo n'a pas de règles à dire.
-        public static List<PhraseDuPanneau> PhrasesDuPanneau(ReglagesDuHeros reglages, ReglagesDesCouches couches)
+        // n'y est que si le morceau a ses couches : sans elles, le combo n'a pas de règles à dire. Elle cite les couches que
+        // `plafond` ouvre.
+        public static List<PhraseDuPanneau> PhrasesDuPanneau(ReglagesDuHeros reglages, ReglagesDesCouches couches, int plafond)
         {
             var phrases = new List<PhraseDuPanneau>
             {
@@ -69,7 +74,7 @@ namespace Larsen
                 new PhraseDuPanneau(LegendesDesCommandes.PHRASE_HORS_DU_TEMPS, reglages.rangeesDeLaPhraseHorsDuTemps),
                 new PhraseDuPanneau(LegendesDesCommandes.PHRASE_DE_LA_VIE, reglages.rangeesDeLaPhraseDeLaVie),
             };
-            if (couches != null) phrases.Add(new PhraseDuPanneau(LegendesDesCommandes.PhraseDuCombo(couches), reglages.rangeesDeLaPhraseDuCombo));
+            if (couches != null) phrases.Add(new PhraseDuPanneau(LegendesDesCommandes.PhraseDuCombo(couches, plafond), reglages.rangeesDeLaPhraseDuCombo));
             phrases.Add(new PhraseDuPanneau(LegendesDesCommandes.PhraseDeLUltime(reglages), reglages.rangeesDeLaPhraseDeLUltime));
             return phrases;
         }
@@ -139,11 +144,34 @@ namespace Larsen
 
         void Update() => Actualiser();
 
-        // Applique `CeQuiSeVoit` : la toile, le fond et les textes du panneau, le fond et le texte du rappel.
+        // Le plafond des couches que la phrase du combo cite : celui du combo relié, sinon les couches disponibles.
+        int PlafondPorte(ReglagesDesCouches couches) => combo != null ? combo.Plafond : couches.couchesDisponibles;
+
+        // Refait le texte de la phrase du combo quand le plafond porté a changé depuis la fabrication : les rangées
+        // réservées restent celles des réglages, rien ne bouge en hauteur. Aucune chaîne fabriquée tant que le plafond tient.
+        void RefaireLaPhraseDuCombo()
+        {
+            var couches = heros.horloge.couches;
+            if (couches == null) return;
+            int plafond = PlafondPorte(couches);
+            if (plafond == plafondEcrit) return;
+            plafondEcrit = plafond;
+            var refaites = PhrasesDuPanneau(heros.reglages, couches, plafond);
+            for (int i = 0; i < phrases.Count && i < refaites.Count; i++)
+            {
+                if (refaites[i].texte == phrases[i].texte) continue;
+                phrases[i] = refaites[i];
+                textes[lignes.Count + i].text = refaites[i].texte;
+            }
+        }
+
+        // Applique `CeQuiSeVoit` : la toile, le fond et les textes du panneau, le fond et le texte du rappel, après avoir
+        // refait la phrase du combo si le plafond a changé.
         public void Actualiser()
         {
             var canvas = Toile;
             if (canvas == null || heros == null) return;
+            RefaireLaPhraseDuCombo();
             var (toileAllumee, panneauMontre, rappelMontre) = CeQuiSeVoit(heros.EntreesCoupees, salle != null && salle.EnCombat);
             canvas.enabled = toileAllumee;
             if (fond != null) fond.enabled = panneauMontre;
@@ -162,6 +190,7 @@ namespace Larsen
             textes.Clear();
             lignes.Clear();
             phrases.Clear();
+            plafondEcrit = -1;
             entreesDuTemps?.Dispose();
             entreesDuTemps = null;
         }
@@ -174,7 +203,9 @@ namespace Larsen
             var reglages = heros.reglages;
             lignes.AddRange(LegendesDesCommandes.Lignes(heros.Entrees, EntreesDeLaPause, heros.horloge.reglages, NomDeLaTouche));
             string rappelDeLaPause = TexteDuRappel();
-            phrases.AddRange(PhrasesDuPanneau(reglages, heros.horloge.couches));
+            var couches = heros.horloge.couches;
+            plafondEcrit = couches != null ? PlafondPorte(couches) : 0;
+            phrases.AddRange(PhrasesDuPanneau(reglages, couches, plafondEcrit));
 
             toile = new GameObject("Toile des commandes", typeof(Canvas), typeof(CanvasScaler));
             toile.transform.SetParent(transform, false);

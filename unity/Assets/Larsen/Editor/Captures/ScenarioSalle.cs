@@ -439,7 +439,7 @@ namespace Larsen.Captures
         static System.Collections.Generic.List<Rect> Interface(ControleDeLaSalle salle)
         {
             var heros = salle.heros;
-            return ReperesAuBord.RectanglesDeLInterface(heros.reglages, heros.horloge != null ? heros.horloge.couches : null, Capture.LARGEUR, Capture.HAUTEUR);
+            return ReperesAuBord.RectanglesDeLInterface(heros.reglages, heros.horloge != null ? heros.horloge.couches : null, salle.ReglagesDuButin, salle.Emplacements, Capture.LARGEUR, Capture.HAUTEUR);
         }
 
         // Les repères de la salle sur la photo : chaque point nommé qui ne se voit pas (hors de la photo, ou sous

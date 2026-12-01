@@ -20,8 +20,9 @@ namespace Larsen
     //     touchés : ils continuent d'une vague à l'autre. Elle dit les temps qui restent avant la vague due par ses temps
     //     (`TempsAvantLaProchaineVague`), et en allume les entrées pendant ses derniers temps (`EntreesAllumees`) ; une
     //     vague partie par les ennemis restants entre sans s'être annoncée.
-    //   - Nettoyée (toutes les vagues parties, plus aucun ennemi), la porte s'ouvre. Le héros qui la franchit sort de la
-    //     salle (`Sortir`) : la relance de l'arène s'y branche ; sans elle, la scène se recharge.
+    //   - Nettoyée (toutes les vagues parties, plus aucun ennemi), la porte s'ouvre et la salle le signale (`EstNettoyee`) :
+    //     le butin du seuil y pose son objet. Le héros qui franchit la porte sort de la salle (`Sortir`) : la relance de
+    //     l'arène s'y branche ; sans elle, la scène se recharge.
     //   - `Remettre` la ramène à son état de départ, sans relire son fichier : la relance s'en sert.
     // Le temps de la salle se compte en temps du morceau, lus sur l'horloge audio, sans ceux passés combat suspendu (la
     // pause ouverte, le héros tombé) : aucune vague n'entre pendant une pause. Sans morceau qui joue, rien ne se lance.
@@ -44,6 +45,8 @@ namespace Larsen
         [Tooltip("les entrées de la salle, au sol ; chacune porte le nom par lequel le fichier la désigne")]
         public Transform[] entrees;
         public Porte porte;
+        [Tooltip("le butin du seuil : ses réglages et l'équipement du héros disent les cases que les repères au bord laissent libres ; sans lui, aucune")]
+        public ButinDuSeuil seuil;
         [Tooltip("la matière du cercle de départ : froide, jamais celle du danger")]
         public Material matiereDuCercle;
         [Tooltip("la matière des repères des entrées")]
@@ -53,6 +56,8 @@ namespace Larsen
         public Action Sortir = RechargerLaScene;
         // Une vague vient d'entrer.
         public event Action<DepartDeVague> UneVagueEstPartie;
+        // La salle vient d'être nettoyée : la porte s'ouvre à cette image.
+        public event Action EstNettoyee;
 
         readonly List<ControleDeLEnnemi> vivants = new List<ControleDeLEnnemi>();
         readonly List<ControleDeLEnnemi> tombes = new List<ControleDeLEnnemi>();
@@ -70,6 +75,7 @@ namespace Larsen
         readonly Dictionary<Transform, Renderer> reperes = new Dictionary<Transform, Renderer>();
         readonly List<Transform> allumees = new List<Transform>();
         readonly List<Transform> aReperer = new List<Transform>();
+        readonly List<Transform> autresPoints = new List<Transform>();
 
         public EtatDeLaSalle Etat { get; private set; } = EtatDeLaSalle.Attente;
         public bool EnCombat => Etat == EtatDeLaSalle.Combat;
@@ -89,6 +95,17 @@ namespace Larsen
         public MeshRenderer Cercle => cercle;
         // Les repères au bord de l'écran de ses ennemis et de ses entrées allumées, ajoutés à son objet en jeu.
         public ReperesAuBord Reperes { get; private set; }
+        // Les réglages du butin du seuil ; nuls sans butin du seuil relié.
+        public ReglagesDuButin ReglagesDuButin => seuil != null ? seuil.reglages : null;
+        // Le nombre d'emplacements de ce que porte le héros ; 0 sans butin du seuil relié, ou si le butin est refusé.
+        public int Emplacements
+        {
+            get
+            {
+                var butin = seuil != null && seuil.equipement != null ? seuil.equipement.Butin : null;
+                return butin != null ? butin.Emplacements.Count : 0;
+            }
+        }
 
         // Les temps de combat qui restent avant que la prochaine vague entre par ses temps, comptés depuis le dernier temps
         // lu (depuis l'ouverture, à l'image qui lance la salle) ; -1 hors du combat, ou quand la prochaine vague n'attend
@@ -107,7 +124,8 @@ namespace Larsen
         // derniers temps ; aucune sinon.
         public IReadOnlyList<Transform> EntreesAllumees => allumees;
 
-        // Ce que l'écran doit pouvoir montrer : chaque ennemi en vie, puis chaque entrée allumée.
+        // Ce que l'écran doit pouvoir montrer : chaque ennemi en vie, puis chaque entrée allumée, puis ce qui s'est fait
+        // repérer (`Reperer`) : l'objet posé sur le seuil.
         public IReadOnlyList<Transform> PointsAReperer
         {
             get
@@ -116,9 +134,19 @@ namespace Larsen
                 foreach (var ennemi in vivants)
                     if (ennemi != null) aReperer.Add(ennemi.transform);
                 aReperer.AddRange(allumees);
+                foreach (var point in autresPoints)
+                    if (point != null) aReperer.Add(point);
                 return aReperer;
             }
         }
+
+        // Ajoute `point` à ce que l'écran doit pouvoir montrer, une seule fois, jusqu'à `NePlusReperer`.
+        public void Reperer(Transform point)
+        {
+            if (point != null && !autresPoints.Contains(point)) autresPoints.Add(point);
+        }
+
+        public void NePlusReperer(Transform point) => autresPoints.Remove(point);
 
         void Update() => Actualiser();
 
@@ -194,6 +222,7 @@ namespace Larsen
                     if (!deroulement.Finie(vivants.Count)) break;
                     Etat = EtatDeLaSalle.Nettoyee;
                     if (porte != null) porte.Ouvrir();
+                    EstNettoyee?.Invoke();
                     break;
                 case EtatDeLaSalle.Nettoyee:
                     if (sortie || porte == null || !porte.Franchie(heros.transform.position)) break;

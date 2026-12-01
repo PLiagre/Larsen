@@ -419,6 +419,66 @@ namespace Larsen.Tests
             });
         }
 
+        // Le butin de l'arène : un seul équipement, lu du fichier du jeu, que le combo suit pour son plafond ; un seul seuil,
+        // relié à la salle (donc à sa porte), au héros, au morceau, à l'équipement et à sa matière ; la relance garde ou vide
+        // cet équipement et retire ce seuil ; la salle évite ses cases pour les repères ; la pause, le panneau, les cases et
+        // la carte lisent le même équipement, le même combo et le même seuil. Rien n'est fabriqué dans la scène.
+        [Test]
+        public void LeButinEstRelieAuHerosALaSalleAuComboALaRelanceEtAuxEcrans()
+        {
+            var fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            var reglages = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            var matiere = AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Butin.mat");
+            Assert.That(fichier, Is.Not.Null);
+            Assert.That(reglages, Is.Not.Null);
+            Assert.That(matiere, Is.Not.Null, "la matière de l'objet du seuil n'est pas dans Rendu");
+            DansLaScene(scene =>
+            {
+                var heros = Dans<ControleDuHeros>(scene)[0];
+                var salle = Dans<ControleDeLaSalle>(scene)[0];
+                var combo = Dans<ComboDuHeros>(scene)[0];
+                var relance = Dans<Relance>(scene)[0];
+
+                var equipements = Dans<EquipementDuHeros>(scene);
+                Assert.That(equipements, Has.Length.EqualTo(1), "l'arène doit porter un seul équipement");
+                var equipement = equipements[0];
+                Assert.That(equipement.fichier, Is.SameAs(fichier), "l'équipement ne lit pas le fichier des objets du jeu");
+                Assert.That(combo.equipement, Is.SameAs(equipement), "le plafond du combo ne suit pas l'équipement de la scène");
+
+                var seuils = Dans<ButinDuSeuil>(scene);
+                Assert.That(seuils, Has.Length.EqualTo(1), "l'arène doit porter un seul seuil");
+                var seuil = seuils[0];
+                Assert.That(seuil.salle, Is.SameAs(salle), "le seuil n'attend pas le nettoyage de la salle de la scène");
+                Assert.That(seuil.salle.porte, Is.Not.Null, "la salle du seuil n'a pas de porte devant laquelle poser l'objet");
+                Assert.That(seuil.heros, Is.SameAs(heros), "le seuil ne lit pas le bouton du héros de la scène");
+                Assert.That(seuil.horloge, Is.SameAs(Dans<HorlogeDuMorceau>(scene)[0]), "le seuil ne tire pas sur l'horloge du morceau de la scène");
+                Assert.That(seuil.equipement, Is.SameAs(equipement), "le seuil n'équipe pas l'équipement de la scène");
+                Assert.That(seuil.reglages, Is.SameAs(reglages), "le seuil n'a pas les réglages du butin livrés");
+                Assert.That(seuil.matiere, Is.SameAs(matiere), "l'objet du seuil n'a pas sa matière");
+                Assert.That(salle.seuil, Is.SameAs(seuil), "la salle ne laisse pas libres les cases de l'équipement pour ses repères");
+
+                Assert.That(relance.equipement, Is.SameAs(equipement), "la relance ne vide ni ne garde l'équipement de la scène");
+                Assert.That(relance.seuil, Is.SameAs(seuil), "la relance ne retire pas l'objet du seuil");
+
+                var pause = Dans<EcranDuTemps>(scene)[0];
+                Assert.That(pause.equipement, Is.SameAs(equipement), "la pause n'écrit pas ce que porte le héros de la scène");
+                Assert.That(pause.reglagesDuButin, Is.SameAs(reglages), "la pause n'a pas les réglages du butin livrés");
+                Assert.That(Dans<PanneauDesCommandes>(scene)[0].combo, Is.SameAs(combo), "le panneau ne lit pas le plafond du combo de la scène");
+
+                var cases = Dans<EmplacementsDuHeros>(scene);
+                Assert.That(cases, Has.Length.EqualTo(1), "l'arène doit porter une seule rangée de cases");
+                Assert.That(cases[0].equipement, Is.SameAs(equipement));
+                Assert.That(cases[0].combo, Is.SameAs(combo));
+                Assert.That(cases[0].reglages, Is.SameAs(reglages));
+                var cartes = Dans<CarteDuButin>(scene);
+                Assert.That(cartes, Has.Length.EqualTo(1), "l'arène doit porter une seule carte du butin");
+                Assert.That(cartes[0].seuil, Is.SameAs(seuil));
+                Assert.That(cartes[0].reglages, Is.SameAs(reglages));
+
+                Assert.That(seuil.transform.childCount, Is.EqualTo(0), "l'objet du seuil est posé dans la scène : il se pose au nettoyage");
+            });
+        }
+
         [Test]
         public void AucuneToileNEstPoseeDansLaScene()
         {

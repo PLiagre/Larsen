@@ -82,8 +82,25 @@ namespace Larsen.Tests
             var lignes = Lignes();
             Assert.That(ActionsDe(typeof(EntreesDuHeros)), Is.GreaterThan(0), "aucune action lue sur les entrées du héros : le test ne prouve rien");
             Assert.That(lignes, Has.Count.EqualTo(ActionsDe(typeof(EntreesDuHeros)) + 1), "il n'y a pas une ligne par action du héros, plus la pause");
-            Assert.That(lignes.Select(l => l.action), Is.EqualTo(new[] { heros.Marche.name, heros.Attaque.name, heros.Dash.name, heros.Parade.name, heros.Speciale.name, heros.Ultime.name, temps.Ouvrir.name }));
-            Assert.That(lignes.Select(l => l.verbe), Is.EqualTo(new[] { "marcher", "frapper", "dasher", "parer", "spéciale", "ultime", "pause" }));
+            Assert.That(lignes.Select(l => l.action), Is.EqualTo(new[] { heros.Marche.name, heros.Attaque.name, heros.Dash.name, heros.Parade.name, heros.Speciale.name, heros.Ultime.name, heros.Equiper.name, temps.Ouvrir.name }));
+            Assert.That(lignes.Select(l => l.verbe), Is.EqualTo(new[] { "marcher", "frapper", "dasher", "parer", "spéciale", "ultime", "équiper", "pause" }));
+        }
+
+        // Le bouton d'équipement a sa ligne, et la carte du seuil le nomme en mots courts, tirés des mêmes liaisons : une
+        // liaison changée change ce que la carte dit.
+        [Test]
+        public void EquiperNommeLeBoutonDeDroiteEtFEtLaCarteLeDitEnCourt()
+        {
+            var equiper = Ligne("équiper");
+            Assert.That(equiper.manette, Is.EqualTo("B (bouton de droite)"));
+            Assert.That(equiper.clavier, Is.EqualTo("F"));
+            Assert.That(equiper.effetDuTemps, Is.Empty, "équiper n'est pas jugé sur le temps : le temps ne lui donne rien");
+            Assert.That(LegendesDesCommandes.TouchesCourtes(heros.Equiper, Azerty), Is.EqualTo("B | F"));
+
+            heros.Equiper.ApplyBindingOverride(0, "<Gamepad>/buttonNorth");
+            heros.Equiper.ApplyBindingOverride(1, "<Keyboard>/g");
+            Assert.That(LegendesDesCommandes.TouchesCourtes(heros.Equiper, Azerty), Is.EqualTo("Y | G"), "la carte ne suit pas les liaisons");
+            Assert.That(() => LegendesDesCommandes.TouchesCourtes(null), Throws.InvalidOperationException);
         }
 
         [Test]
@@ -286,7 +303,7 @@ namespace Larsen.Tests
         {
             var actions = LegendesDesCommandes.ActionsPubliques(heros);
             Assert.That(actions, Has.Count.EqualTo(ActionsDe(typeof(EntreesDuHeros))));
-            Assert.That(actions, Is.EquivalentTo(new[] { heros.Marche, heros.Attaque, heros.Dash, heros.Parade, heros.Speciale, heros.Ultime }));
+            Assert.That(actions, Is.EquivalentTo(new[] { heros.Marche, heros.Attaque, heros.Dash, heros.Parade, heros.Speciale, heros.Ultime, heros.Equiper }));
         }
 
         [TestCase("<Gamepad>/rightStickPress", "<Keyboard>/e", "rightStickPress", TestName = "UneLiaisonDeManetteSansNomEchoue")]
