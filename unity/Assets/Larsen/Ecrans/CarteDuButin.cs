@@ -159,13 +159,15 @@ namespace Larsen
             string emplacement = seuil.Emplacement;
             var porte = seuil.equipement != null ? seuil.equipement.Porte(emplacement) : null;
             if (ecrit && ReferenceEquals(auSol, auSolEcrit) && ReferenceEquals(porte, porteEcrit) && emplacement == emplacementEcrit) return;
-            string touches = LegendesDesCommandes.TouchesCourtes(seuil.heros.Entrees.Equiper, NomDeLaTouche);
-            affichage.text = string.Join("\n", Lignes(auSol, emplacement, porte, touches));
+            affichage.text = string.Join("\n", Lignes(auSol, emplacement, porte, Touches()));
             ecrit = true;
             auSolEcrit = auSol;
             porteEcrit = porte;
             emplacementEcrit = emplacement;
         }
+
+        // Les touches du bouton d'équipement du héros du seuil, en mots courts, tirées de ses liaisons : « B | F ».
+        public string Touches() => LegendesDesCommandes.TouchesCourtes(seuil.heros.Entrees.Equiper, NomDeLaTouche);
 
         static void Detruire(Object objet)
         {

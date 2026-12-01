@@ -652,7 +652,8 @@ démarrage du jeu, jamais dans la scène en édition.
 Le texte se pose au plus près de son point (à `hauteurDuTexteDuMannequin` au-dessus
 du mannequin), dans l'écran et hors des rectangles de l'interface : le panneau
 des commandes, le rappel de la pause, les deux jauges, la rangée du combo, les
-cases de l'équipement quand la scène en a et le bandeau, chacun calculé par la
+cases de l'équipement quand la scène en a, la carte du butin quand elle se
+montre (`CarteDuButin.Rectangle`) et le bandeau, chacun calculé par la
 fonction de son écran, jamais d'un chiffre recopié. Il peut toucher un rectangle, jamais le couper, et il ne sort pas de
 l'écran ; le nom entier comme la trace la plus longue se lisent donc en entier,
 où que le héros se place. La trace et la jauge de l'ultime lisent le même
@@ -1912,12 +1913,14 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
   - `ReglesDuHerosTests` : le tableau ci-dessus, une ligne par case des
     tableaux et par moitié du décalage.
 - La capture `-larsenScenario combo-et-couches` : douze gestes pile sur le
-  temps. Le compteur dit 12 au-dessus du héros, et le plan annonce la troisième
-  couche pour le début de la mesure suivante. Deux photos, dans l'ordre :
+  temps, le héros ne portant rien. Le compteur dit 12 au-dessus du héros ; le
+  plan veut les 2 couches du plafond porté et n'annonce pas la troisième, que le
+  combo atteint sans que le plafond l'ouvre (la photo échoue si 12 n'atteint
+  aucun seuil au-delà du plafond). Deux photos, dans l'ordre :
   - « compteur » : l'horloge avance d'un temps. La rangée fixe sous la jauge de
     l'ultime dit « Combo 12 · retombe dans », montre des marques allumées et une
     éteinte (le cœur les compte), puis « temps » ; l'érosion est cachée. La phrase
-    « prochaine couche à 18 » tient sur sa propre ligne, dessous, à la marge de
+    « couches ouvertes : 2 sur 4 » tient sur sa propre ligne, dessous, à la marge de
     « Combo 12 », sous le bas de « Combo 12 » et de chaque marque. Elle échoue si
     les mots du délai ou une marque manquent, si l'érosion se voit, ou si la
     phrase passe sur la ligne du combo ;
@@ -3093,11 +3096,39 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 - `LegendesDesCommandesTests` : la ligne « équiper » et les touches courtes de
   la carte, tirées des liaisons.
 - `ReglesDuHerosTests` : le tableau des réglages du seuil est égal à l'asset.
+- `AreneTests` : l'arène porte un seul équipement, lu du fichier du jeu, et un
+  seul seuil, reliés au héros, à la salle et à sa porte, au morceau, au combo, à
+  la relance, à la pause, au panneau, aux cases et à la carte ; l'objet n'est pas
+  posé dans la scène, il se pose au nettoyage.
 
-### Ce que le propriétaire essaiera au seuil
+La capture `-larsenScenario butin`, regardée à l'œil, quatre photos dans
+l'ordre :
 
-Rien ne se joue avec ce lot. Avec le seuil, il équipera un objet rare au vol et
-dira : si deux mesures d'aperçu suffisent pour entendre ce que l'objet ouvre,
-ou si c'est trop long quand le combat reprend ; si le retour à ce que son combo
-ouvre se comprend, ou s'il croit avoir perdu la couche ; si un premier objet au
-moins rare fait plaisir sans rendre les suivants fades.
+- « a-seuil » : la salle de la scène lancée depuis son cercle et nettoyée, chaque
+  ennemi tombant d'un coup qui lui retire toute sa vie : la porte ouverte, et un
+  seul objet devant elle, à 2 m, dans la salle, de la couleur de sa rareté. Elle
+  échoue si un objet est posé pendant le combat, si l'objet manque, est commun,
+  n'est pas à sa place, ou si l'objet ou la porte ne se voient pas ;
+- « b-carte » : le héros à portée, la carte du coin bas droit dit les six lignes
+  de l'objet, dont « à la place de : rien » et « B | F : équiper » ; elle échoue
+  si la carte se montre de loin, se tait à portée, dit autre chose, ou si le
+  texte du mannequin passe sous elle ;
+- « c-equipe » : l'objet équipé, puis le combo monté pile sur le temps jusqu'au
+  dernier seuil du plafond porté : la case de l'emplacement a la couleur de la
+  rareté, les deux autres restent vides, la ligne sous le combo dit « couches
+  ouvertes : 3 sur 4 » (avec un rare), la carte dit que rien reste au sol ;
+- « d-pause » : la pause écrit les trois emplacements et ce que le héros porte,
+  et la carte se cache sous elle.
+
+### Ce que le propriétaire essaie au seuil
+
+Il nettoie la salle, s'approche de l'objet et équipe un objet rare sur le seuil :
+il dit s'il entend les guitares entrer sans avoir rien lu d'autre que la carte ;
+si l'attente jusqu'à la mesure suivante est trop longue ; si deux mesures
+d'aperçu suffisent pour entendre ce que l'objet ouvre, ou si c'est trop long
+quand le combat reprend ; si le retour à ce que son combo ouvre se comprend, ou
+s'il croit avoir perdu la couche ; si partir de deux couches sans objet est le
+bon départ ; si un premier objet au moins rare fait plaisir sans rendre les
+suivants fades. Il rappuie pour reprendre l'ancien, passe la porte, puis se
+laisse tomber : il dit si garder l'équipement à la porte et le perdre à la mort
+se comprend sans lire.

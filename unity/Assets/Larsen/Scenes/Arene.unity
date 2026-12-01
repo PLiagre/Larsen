@@ -380,6 +380,8 @@ MonoBehaviour:
   horloge: {fileID: 855870937}
   heros: {fileID: 1100000006}
   combo: {fileID: 1500000003}
+  equipement: {fileID: 2300000003}
+  reglagesDuButin: {fileID: 11400000, guid: 930c80a4370d4ef5b7b486ec94de93cb, type: 2}
 --- !u!4 &693600785
 Transform:
   m_ObjectHideFlags: 0
@@ -2022,6 +2024,8 @@ MonoBehaviour:
   heros: {fileID: 1100000006}
   salle: {fileID: 2100000003}
   combo: {fileID: 1500000003}
+  equipement: {fileID: 2300000003}
+  seuil: {fileID: 2300000004}
 --- !u!4 &1974645201
 Transform:
   m_ObjectHideFlags: 0
@@ -2084,6 +2088,7 @@ MonoBehaviour:
   heros: {fileID: 1100000006}
   horloge: {fileID: 855870937}
   reglages: {fileID: 11400000, guid: 509e96d682704140a222e89c2a6b456a, type: 2}
+  equipement: {fileID: 2300000003}
 --- !u!1 &1600000001
 GameObject:
   m_ObjectHideFlags: 0
@@ -2421,6 +2426,7 @@ MonoBehaviour:
   - {fileID: 2100000042}
   - {fileID: 2100000052}
   porte: {fileID: 1400000069}
+  seuil: {fileID: 2300000004}
   matiereDuCercle: {fileID: 2100000, guid: cb5cd0280a8b49c59a92152494a30d44, type: 2}
   matiereDesEntrees: {fileID: 2100000, guid: bad1cab501754444cb4942a4c0472bc6, type: 2}
 --- !u!1 &2100000011
@@ -2626,6 +2632,101 @@ MonoBehaviour:
   heros: {fileID: 1100000006}
   combo: {fileID: 1500000003}
   relance: {fileID: 1974645200}
+--- !u!1 &2300000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2300000002}
+  - component: {fileID: 2300000003}
+  - component: {fileID: 2300000004}
+  - component: {fileID: 2300000005}
+  - component: {fileID: 2300000006}
+  m_Layer: 0
+  m_Name: Butin
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2300000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2300000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2300000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2300000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c280f65a2b241be90c3694d777ac150, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  fichier: {fileID: 4900000, guid: 98ed96cf91e549f7b87854ad8b2a9a98, type: 3}
+--- !u!114 &2300000004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2300000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbe41bee8e744abea89e420afde49199, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  reglages: {fileID: 11400000, guid: 930c80a4370d4ef5b7b486ec94de93cb, type: 2}
+  equipement: {fileID: 2300000003}
+  salle: {fileID: 2100000003}
+  heros: {fileID: 1100000006}
+  horloge: {fileID: 855870937}
+  matiere: {fileID: 2100000, guid: 9c93e53c2c724bdd805dc9ce9a8a7a3c, type: 2}
+--- !u!114 &2300000005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2300000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: feec06bb387b4c349dfebbbf03d88869, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  equipement: {fileID: 2300000003}
+  reglages: {fileID: 11400000, guid: 930c80a4370d4ef5b7b486ec94de93cb, type: 2}
+  combo: {fileID: 1500000003}
+--- !u!114 &2300000006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2300000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b36729aedf6a4f979c7499de6236102b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  seuil: {fileID: 2300000004}
+  reglages: {fileID: 11400000, guid: 930c80a4370d4ef5b7b486ec94de93cb, type: 2}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -2650,3 +2751,4 @@ SceneRoots:
   - {fileID: 2000000002}
   - {fileID: 2100000002}
   - {fileID: 2200000002}
+  - {fileID: 2300000002}

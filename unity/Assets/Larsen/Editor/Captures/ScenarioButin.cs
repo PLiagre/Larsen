@@ -1,0 +1,286 @@
+using System;
+using System.Collections;
+using System.Linq;
+using Larsen.Coeur;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Larsen.Captures
+{
+    // Le butin sur le seuil (groupe « butin » : `-larsenScenario butin`), quatre photos dans l'ordre de leur nom ; ce que
+    // l'une pose reste pour la suivante. La salle, le seuil, l'équipement et les écrans sont ceux de la scène : rien n'est
+    // fabriqué à la main, l'objet est celui que la salle nettoyée tire.
+    //   - « a-seuil » : la salle de la scène, lancée depuis son cercle, est nettoyée, chaque ennemi tombant d'un coup qui lui
+    //     retire toute sa vie : la porte est ouverte, et un seul objet attend sur le seuil, devant elle, de la couleur de sa
+    //     rareté. Rien n'était posé avant.
+    //   - « b-carte » : le héros s'approche, à portée : la carte du coin bas droit dit le nom de l'objet, sa rareté, son
+    //     emplacement, ses couches, « à la place de : rien » et le bouton qui l'équipe.
+    //   - « c-equipe » : le héros équipe l'objet, puis monte son combo de gestes pile sur le temps jusqu'au dernier seuil
+    //     que l'équipement ouvre : la case de l'emplacement a pris la couleur de la rareté, et la ligne sous le combo dit
+    //     « couches ouvertes : p sur 4 », p étant le plafond porté (3 avec un rare). La carte dit ce qui reste au sol : rien.
+    //   - « d-pause » : la pause ouverte écrit les trois emplacements et ce que le héros porte.
+    // L'horloge audio est figée et le temps du jeu arrêté : rien ne dépend de la cadence de la capture ; personne ne marche,
+    // et aucun coup ne frappe.
+    static class ScenarioButin
+    {
+        const int IMAGES_DE_POSE = 10;
+        const int FREQUENCE = 48000;
+        // Le temps du morceau au milieu duquel le héros entre dans le cercle.
+        const int TEMPS_DE_L_ENTREE = 2;
+        // La caméra garde sa rotation de la scène et recule le long de son axe de visée, vers le seuil : à cette distance, la
+        // porte ouverte et l'objet tiennent au milieu de l'image.
+        const float DISTANCE_DU_SEUIL_M = 14f;
+        // Le héros s'approche du seuil jusqu'à cette part du rayon du butin, de côté : il ne cache pas l'objet.
+        const float PART_DU_RAYON = 0.6f;
+        // Le pas que le scénario donne au héros entre deux gestes, le temps du jeu figé, et le plus de pas qu'un geste attend.
+        const float PAS_DU_HEROS_S = 1f / 60f;
+        const int PAS_MAX_ENTRE_DEUX_GESTES = 120;
+
+        sealed class SourceAudioFigee : ISourceAudio
+        {
+            public double TempsDsp { get; set; }
+            public int Frequence => FREQUENCE;
+        }
+
+        static SourceAudioFigee source;
+        static Vector3 ecartDeJeu;
+        static float hauteurDuHeros;
+        static int sorties;
+
+        [ScenarioDeCapture("butin", "a-seuil")]
+        static IEnumerator Seuil(Camera camera)
+        {
+            ScenarioEnnemi.MettreLEnnemiDeCote();
+            var controle = Retrouver<ControleDuHeros>();
+            var salle = Retrouver<ControleDeLaSalle>();
+            var horloge = Retrouver<HorlogeDuMorceau>();
+            var seuil = Retrouver<ButinDuSeuil>();
+            var porte = Retrouver<Porte>();
+            if (seuil.salle != salle || salle.porte != porte || seuil.heros != controle) throw new InvalidOperationException("le seuil ne suit pas la salle, la porte ou le héros de la scène");
+            if (seuil.equipement == null || seuil.equipement.Butin == null) throw new InvalidOperationException("le seuil n'a pas d'équipement au butin lu : " + (seuil.equipement != null ? seuil.equipement.Refus : "aucun"));
+
+            // La porte franchie ne relance pas la salle sous les photos : la sortie compte ses appels.
+            sorties = 0;
+            salle.Sortir = () => sorties++;
+            ecartDeJeu = camera.transform.position - controle.transform.position;
+            hauteurDuHeros = controle.transform.position.y;
+
+            Time.timeScale = 0f;
+            source = new SourceAudioFigee { TempsDsp = 1 };
+            horloge.UtiliserLesPreferences(new PreferencesDuTemps(horloge.reglages, null));
+            if (!horloge.Demarrer(source)) throw new InvalidOperationException("le morceau ne part pas");
+            horloge.Taire();
+            double duree = 60.0 / horloge.reglages.tempo;
+
+            controle.Placer(salle.depart.position + Vector3.up * hauteurDuHeros);
+            Physics.SyncTransforms();
+            source.TempsDsp = horloge.Depart + (TEMPS_DE_L_ENTREE + 0.5) * duree;
+            yield return null;
+            if (salle.Etat != EtatDeLaSalle.Combat) throw new InvalidOperationException("le héros dans le cercle ne lance pas la salle : " + salle.Etat);
+
+            // Chaque vague entre sur son temps et tombe : la porte reste fermée et le seuil vide tant que la salle se bat.
+            double temps = TEMPS_DE_L_ENTREE + 1;
+            for (int tour = 0; tour < 4 * salle.NombreDeVagues + 64 && salle.Etat == EtatDeLaSalle.Combat; tour++)
+            {
+                if (seuil.Pose || seuil.FormeVisible) throw new InvalidOperationException("un objet est posé sur le seuil avant que la salle soit nettoyée");
+                if (porte.Ouverte) throw new InvalidOperationException("la porte s'ouvre alors que la salle est en combat");
+                foreach (var ennemi in salle.Ennemis.ToList()) ennemi.Encaisser(controle.reglages, ennemi.reglages.pointsDeVie);
+                temps += 1;
+                source.TempsDsp = horloge.Depart + temps * duree;
+                yield return null;
+            }
+            if (salle.Etat != EtatDeLaSalle.Nettoyee) throw new InvalidOperationException("tous les ennemis tombés, la salle n'est pas nettoyée : " + salle.Etat);
+            if (!porte.Ouverte) throw new InvalidOperationException("la salle nettoyée garde sa porte fermée");
+            if (!seuil.Pose || seuil.AuSol == null || !seuil.FormeVisible) throw new InvalidOperationException("la salle nettoyée ne pose aucun objet sur le seuil");
+            if (seuil.AuSol.Rarete == Rarete.Commun) throw new InvalidOperationException("le premier objet de la tentative est commun : " + seuil.AuSol.Nom);
+            int formes = seuil.GetComponentsInChildren<MeshRenderer>().Count(r => r.enabled);
+            if (formes != 1) throw new InvalidOperationException(formes + " objets se voient sur le seuil au lieu d'un");
+
+            var porteAuSol = new Vector3(porte.transform.position.x, seuil.Seuil.y, porte.transform.position.z);
+            float distance = Vector3.Distance(porteAuSol, seuil.Seuil);
+            if (Mathf.Abs(distance - seuil.reglages.distanceDuSeuil) > 1e-3f) throw new InvalidOperationException("l'objet est à " + distance + " m de la porte au lieu de " + seuil.reglages.distanceDuSeuil);
+            if (Vector3.Dot(porteAuSol - seuil.Seuil, porte.transform.forward) <= 0) throw new InvalidOperationException("l'objet est posé hors de la salle");
+
+            camera.transform.position = Vector3.Lerp(seuil.Seuil, porteAuSol, 0.5f) - camera.transform.forward * DISTANCE_DU_SEUIL_M;
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            VerifierQueCelaSeVoit(camera, salle, "l'objet du seuil", seuil.Forme.transform.position);
+            VerifierQueCelaSeVoit(camera, salle, "la porte", porte.transform.position);
+            if (sorties != 0) throw new InvalidOperationException("le héros est sorti de la salle sans franchir la porte");
+        }
+
+        [ScenarioDeCapture("butin", "b-carte")]
+        static IEnumerator Carte(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            var seuil = Retrouver<ButinDuSeuil>();
+            var carte = Retrouver<CarteDuButin>();
+            if (source == null || !seuil.Pose || seuil.AuSol == null) throw new InvalidOperationException("« a-seuil » n'a pas laissé d'objet sur le seuil : « b-carte » se joue après lui");
+            if (carte.seuil != seuil) throw new InvalidOperationException("la carte ne lit pas le seuil de la scène");
+
+            // Hors de portée, la carte se tait.
+            carte.Actualiser();
+            if (seuil.HerosAPortee() || carte.Visible) throw new InvalidOperationException("la carte se montre alors que le héros est loin du seuil");
+
+            // Le héros s'approche, de côté, la caméra de jeu avec lui.
+            controle.Placer(seuil.Seuil + Vector3.right * (seuil.reglages.rayonDuButin * PART_DU_RAYON) + Vector3.up * hauteurDuHeros);
+            Physics.SyncTransforms();
+            camera.transform.position = controle.transform.position + ecartDeJeu;
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            carte.Actualiser();
+
+            if (!seuil.HerosAPortee()) throw new InvalidOperationException("le héros placé près du seuil n'est pas à portée");
+            if (!carte.Visible) throw new InvalidOperationException("la carte ne se montre pas, le héros à portée");
+            var objet = seuil.AuSol;
+            string touches = carte.Touches();
+            string attendu = string.Join("\n", CarteDuButin.Lignes(objet, seuil.Emplacement, null, touches));
+            if (carte.Texte != attendu) throw new InvalidOperationException("la carte dit « " + carte.Texte.Replace("\n", " / ") + " » au lieu de « " + attendu.Replace("\n", " / ") + " »");
+            foreach (var ligne in new[] { TextesDuButin.NomALEcran(objet), TextesDuButin.NomDeLaRarete(objet.Rarete), "à la place de : rien", touches + " : équiper" })
+                if (!carte.Texte.Split('\n').Contains(ligne)) throw new InvalidOperationException("la carte ne dit pas « " + ligne + " »");
+            VerifierQueCelaSeVoit(camera, Retrouver<ControleDeLaSalle>(), "l'objet du seuil", seuil.Forme.transform.position);
+            VerifierQueLeMannequinEviteLaCarte(carte);
+        }
+
+        [ScenarioDeCapture("butin", "c-equipe")]
+        static IEnumerator Equipe(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            var horloge = Retrouver<HorlogeDuMorceau>();
+            var seuil = Retrouver<ButinDuSeuil>();
+            var combo = Retrouver<ComboDuHeros>();
+            var compteur = Retrouver<CompteurDuCombo>();
+            var cases = Retrouver<EmplacementsDuHeros>();
+            var carte = Retrouver<CarteDuButin>();
+            if (source == null || !seuil.Pose || seuil.AuSol == null || !seuil.HerosAPortee()) throw new InvalidOperationException("« b-carte » n'a pas laissé le héros à portée de l'objet");
+            if (combo.equipement != seuil.equipement || cases.equipement != seuil.equipement) throw new InvalidOperationException("le combo et les cases ne suivent pas l'équipement du seuil");
+            var equipement = seuil.equipement;
+            var objet = seuil.AuSol;
+            string emplacement = seuil.Emplacement;
+            int plafondAvant = combo.Plafond;
+
+            if (!seuil.Equiper()) throw new InvalidOperationException("le héros à portée n'équipe pas l'objet");
+            if (equipement.Porte(emplacement) != objet) throw new InvalidOperationException("l'objet n'est pas porté à son emplacement");
+            if (seuil.AuSol != null) throw new InvalidOperationException("l'emplacement était vide : rien ne doit rester au sol");
+            if (seuil.NotesJouees != 1) throw new InvalidOperationException("l'équipement ne fait pas sonner sa note");
+            int plafond = combo.Plafond;
+            if (plafond != Math.Min(plafondAvant + objet.Couches, combo.reglages.couchesDisponibles) || plafond <= plafondAvant)
+                throw new InvalidOperationException("le plafond porté passe de " + plafondAvant + " à " + plafond + " avec un objet de " + objet.Couches + " couche(s)");
+
+            // Le combo monte, d'attaques pile sur le temps, jusqu'au dernier seuil que le plafond porté ouvre.
+            double duree = 60.0 / horloge.reglages.tempo;
+            int vise = combo.reglages.seuils[Math.Min(plafond, combo.reglages.seuils.Length) - 1];
+            long premier = (long)Math.Floor((source.TempsDsp - horloge.Depart) / duree) + 1;
+            bool surLeTemps = false;
+            Action<GesteDuHeros> noter = geste => surLeTemps = geste.SurLeTemps;
+            controle.UnGesteEstJuge += noter;
+            try
+            {
+                for (int i = 0; combo.Valeur < vise; i++)
+                {
+                    if (i > combo.reglages.comboMaximal) throw new InvalidOperationException("le combo ne monte pas jusqu'à " + vise + " : il vaut " + combo.Valeur);
+                    source.TempsDsp = horloge.Depart + (premier + i) * duree;
+                    surLeTemps = false;
+                    int pas = 0;
+                    while (!controle.Commander(ActionDuHeros.Attaque))
+                    {
+                        if (++pas > PAS_MAX_ENTRE_DEUX_GESTES) throw new InvalidOperationException("l'attaque " + (i + 1) + " ne part pas");
+                        controle.Avancer(PAS_DU_HEROS_S);
+                    }
+                    if (!surLeTemps) throw new InvalidOperationException("l'attaque " + (i + 1) + ", pile sur un temps, n'est pas jugée sur le temps");
+                    combo.Actualiser();
+                    yield return null;
+                }
+            }
+            finally
+            {
+                controle.UnGesteEstJuge -= noter;
+            }
+            // Un demi-temps après le dernier geste : l'érosion ne commence pas, la photo voit des marques allumées.
+            source.TempsDsp += duree / 2;
+            compteur.vue = camera;
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            combo.Actualiser();
+            compteur.Actualiser();
+            cases.Actualiser();
+            carte.Actualiser();
+
+            string ligne = CompteurDuCombo.PhraseDuSeuil(combo.reglages, plafond, combo.Valeur);
+            string ouvertes = string.Format(CompteurDuCombo.COUCHES_OUVERTES, plafond, Math.Min(combo.reglages.couchesDisponibles, combo.reglages.seuils.Length));
+            if (ligne != ouvertes || compteur.Seuil.text != ouvertes)
+                throw new InvalidOperationException("la ligne sous le combo dit « " + compteur.Seuil.text + " » au lieu de « " + ouvertes + " » (combo " + combo.Valeur + ")");
+            int rang = equipement.Butin.IndiceDeLEmplacement(emplacement);
+            if (cases.Cases.Count != equipement.Butin.Emplacements.Count) throw new InvalidOperationException("il n'y a pas une case par emplacement");
+            var couleur = seuil.reglages.couleursDesRaretes[(int)objet.Rarete];
+            for (int i = 0; i < cases.Cases.Count; i++)
+            {
+                var attendue = i == rang ? couleur : seuil.reglages.couleurDUneCaseVide;
+                if (cases.Cases[i].color != attendue) throw new InvalidOperationException("la case " + equipement.Butin.Emplacements[i] + " a la couleur " + cases.Cases[i].color + " au lieu de " + attendue);
+            }
+            if (!carte.Visible || !carte.Texte.StartsWith(TextesDuButin.RIEN + "\n", StringComparison.Ordinal))
+                throw new InvalidOperationException("la carte ne dit pas que rien reste au sol : « " + carte.Texte.Replace("\n", " / ") + " »");
+            VerifierQueLeMannequinEviteLaCarte(carte);
+        }
+
+        [ScenarioDeCapture("butin", "d-pause")]
+        static IEnumerator Pause(Camera camera)
+        {
+            var ecran = Retrouver<EcranDuTemps>();
+            var seuil = Retrouver<ButinDuSeuil>();
+            var carte = Retrouver<CarteDuButin>();
+            var equipement = seuil.equipement;
+            if (source == null || equipement == null || equipement.Equipement.Portes.Count == 0) throw new InvalidOperationException("« c-equipe » n'a rien laissé d'équipé : « d-pause » se joue après lui");
+            if (ecran.equipement != equipement) throw new InvalidOperationException("la pause ne lit pas l'équipement de la scène");
+
+            ecran.Ouvrir();
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            carte.Actualiser();
+
+            if (!ecran.Ouvert) throw new InvalidOperationException("la pause ne s'ouvre pas");
+            if (ecran.Emplacements == null || !ecran.Emplacements.enabled) throw new InvalidOperationException("la pause n'écrit pas les emplacements");
+            var lignes = ecran.Emplacements.text.Split('\n');
+            var emplacements = equipement.Butin.Emplacements;
+            if (lignes.Length != emplacements.Count) throw new InvalidOperationException("la pause écrit " + lignes.Length + " emplacement(s) au lieu de " + emplacements.Count);
+            for (int i = 0; i < emplacements.Count; i++)
+            {
+                var porte = equipement.Porte(emplacements[i]);
+                string attendue = emplacements[i] + " : " + (porte != null ? TextesDuButin.NomALEcran(porte) : TextesDuButin.RIEN);
+                if (lignes[i] != attendue) throw new InvalidOperationException("la pause dit « " + lignes[i] + " » au lieu de « " + attendue + " »");
+            }
+            if (!lignes.Any(l => !l.EndsWith(TextesDuButin.RIEN, StringComparison.Ordinal))) throw new InvalidOperationException("la pause ne dit aucun objet porté : la photo ne prouve rien");
+            if (carte.Visible) throw new InvalidOperationException("la carte reste sous la pause");
+        }
+
+        // `point` tient dans la photo, hors de l'interface : il n'a pas besoin de repère au bord.
+        static void VerifierQueCelaSeVoit(Camera camera, ControleDeLaSalle salle, string nom, Vector3 point)
+        {
+            var heros = salle.heros;
+            var interfaceDeLEcran = ReperesAuBord.RectanglesDeLInterface(heros.reglages, heros.horloge != null ? heros.horloge.couches : null,
+                salle.ReglagesDuButin, salle.Emplacements, Capture.LARGEUR, Capture.HAUTEUR);
+            var place = ReperesAuBord.Placer(camera, Capture.LARGEUR, Capture.HAUTEUR, point, salle.reglages.tailleDUnRepereAuBord, salle.reglages.margeDesReperesAuBord, interfaceDeLEcran);
+            if (!place.Visible) throw new InvalidOperationException(nom + " ne se voit pas sur la photo : " + place.Position);
+        }
+
+        // Le texte du mannequin, quand il se voit, ne passe pas sous la carte montrée : il peut la toucher, jamais la couper.
+        static void VerifierQueLeMannequinEviteLaCarte(CarteDuButin carte)
+        {
+            var mannequin = Retrouver<Mannequin>();
+            var texte = mannequin.RectangleDuTexte;
+            if (!carte.Visible || !texte.HasValue || mannequin.Texte == null || !mannequin.Texte.enabled) return;
+            mannequin.Placer(Camera.main, Capture.LARGEUR, Capture.HAUTEUR);
+            var r = mannequin.RectangleDuTexte.Value;
+            var c = CarteDuButin.Rectangle(carte.reglages, Capture.LARGEUR, Capture.HAUTEUR);
+            bool coupe = Mathf.Min(r.xMax, c.xMax) - Mathf.Max(r.xMin, c.xMin) > 1e-3f && Mathf.Min(r.yMax, c.yMax) - Mathf.Max(r.yMin, c.yMin) > 1e-3f;
+            if (coupe) throw new InvalidOperationException("le texte du mannequin " + r + " passe sous la carte du butin " + c);
+        }
+
+        static T Retrouver<T>() where T : Object
+        {
+            var trouve = Object.FindFirstObjectByType<T>();
+            if (trouve == null) throw new InvalidOperationException("la scène n'a pas de " + typeof(T).Name);
+            return trouve;
+        }
+    }
+}
