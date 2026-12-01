@@ -2960,7 +2960,19 @@ porte les mêmes réglages.
   autant ;
 - reprendre rien sur le seuil (rendre l'objet qu'on vient d'équiper sur un
   emplacement vide) fait sonner la note de l'objet reposé au sol ; l'autre
-  lecture ne ferait rien sonner.
+  lecture ne ferait rien sonner ;
+- la place où le héros a laissé rien garde la carte : à portée, elle dit
+  « rien », « +0 couche » et ce qu'il porte, pour qu'il sache que le même bouton
+  reprend l'ancien. L'autre lecture cacherait la carte tant que rien n'est au
+  sol ;
+- un combo sans équipement relié a le plafond `couchesDisponibles` (4) : c'est
+  le cas des scènes et des tests qui ne posent pas de butin ; dans l'arène, le
+  héros part de 2 couches ;
+- la relance, par la porte comme par la mort, arrête l'aperçu en cours : le
+  combo repart de zéro et le morceau retombe à sa première couche ;
+- le nom d'un objet à l'écran est celui du fichier, ses tirets remplacés par
+  des espaces et sans accent (« lance a bobine ») ; le panneau des commandes
+  gagne la ligne « équiper : B (bouton de droite) | F ».
 
 ### Les réglages du seuil
 
