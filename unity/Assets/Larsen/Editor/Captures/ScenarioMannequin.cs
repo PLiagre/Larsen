@@ -7,10 +7,10 @@ namespace Larsen.Captures
     // Le mannequin après un coup : dans le groupe « legendes » (photo « arene-au-depart-mannequin », jouée juste après
     // « arene-au-depart »), et dans le groupe « salle » (photo « a-mannequin », que `ScenarioSalle` joue après « a-depart »).
     // Avec la caméra de jeu, qui suit le héros : il s'est avancé à portée du mannequin et l'a frappé d'un vrai coup, hors du
-    // temps. Au-dessus du mannequin reste écrit « 1 coup · dernier : 10 ». L'horloge audio est figée au milieu d'un temps :
-    // le coup est hors du temps quelle que soit la cadence de la capture. Le temps du jeu est arrêté, et le scénario mène
-    // le héros d'un pas fixe par image jusqu'au coup qui touche. Le combo est remis à zéro ensuite, pour les photos qui
-    // suivent.
+    // temps. Au-dessus du mannequin, son nom est écrit avant le coup, puis « 1 coup · dernier : 10, hors du temps ».
+    // L'horloge audio est figée au milieu d'un temps : le coup est hors du temps quelle que soit la cadence de la
+    // capture. Le temps du jeu est arrêté, et le scénario mène le héros d'un pas fixe par image jusqu'au coup qui
+    // touche. Le combo est remis à zéro ensuite, pour les photos qui suivent.
     static class ScenarioMannequin
     {
         const int FREQUENCE = 48000;
@@ -45,7 +45,8 @@ namespace Larsen.Captures
             var horloge = Retrouver<HorlogeDuMorceau>();
             var combo = Retrouver<ComboDuHeros>();
             var reglages = controle.reglages;
-            if (mannequin.CoupsRecus != 0 || mannequin.Ecrit.Length != 0) throw new InvalidOperationException("le mannequin a déjà reçu un coup : « " + mannequin.Ecrit + " »");
+            if (mannequin.CoupsRecus != 0) throw new InvalidOperationException("le mannequin a déjà reçu un coup : « " + mannequin.Ecrit + " »");
+            if (mannequin.Ecrit != Mannequin.NOM) throw new InvalidOperationException("le mannequin ne porte pas son nom avant le coup : « " + mannequin.Ecrit + " »");
 
             Time.timeScale = 0f;
             var source = new SourceAudioFigee { TempsDsp = 1 };
@@ -88,7 +89,7 @@ namespace Larsen.Captures
             if (mannequin.CoupsRecus != 1) throw new InvalidOperationException("le mannequin a reçu " + mannequin.CoupsRecus + " coups au lieu d'un");
             if (!Mathf.Approximately(mannequin.DerniersDegats, reglages.degatsDuCoup))
                 throw new InvalidOperationException("le coup hors du temps vaut " + mannequin.DerniersDegats + " au lieu de " + reglages.degatsDuCoup + " : il a été jugé sur le temps");
-            string attendu = Mannequin.Trace(1, reglages.degatsDuCoup);
+            string attendu = Mannequin.Trace(1, reglages.degatsDuCoup, false);
             if (mannequin.Ecrit != attendu || mannequin.Texte == null || mannequin.Texte.text != attendu)
                 throw new InvalidOperationException("le mannequin n'écrit pas « " + attendu + " » : « " + mannequin.Ecrit + " »");
             if (mannequin.Toile == null || !mannequin.Toile.enabled) throw new InvalidOperationException("la toile du mannequin est cachée");

@@ -297,16 +297,23 @@ namespace Larsen.Tests
             return lues;
         }
 
-        // Le texte du mannequin fabriqué pour un mannequin d'essai touché une fois : chaque graphique de sa toile tel que
-        // le joueur le voit.
+        // Le texte du mannequin fabriqué pour un mannequin d'essai, avant tout coup (son nom) puis touché une fois :
+        // chaque graphique de sa toile tel que le joueur le voit.
         static IEnumerable<(string ou, Color couleur)> CouleursDuMannequin()
         {
             var lues = new List<(string ou, Color couleur)>();
             var reglages = HerosTests.ReglageLivre();
             var objet = new GameObject("Mannequin d'essai", typeof(CapsuleCollider));
             var mannequin = objet.AddComponent<Mannequin>();
+            mannequin.reglages = reglages;
             try
             {
+                mannequin.Fabriquer();
+                Assert.That(mannequin.Toile, Is.Not.Null, "aucune toile du nom fabriquée : sa couleur ne serait pas lue");
+                var graphiquesDuNom = mannequin.Toile.GetComponentsInChildren<Graphic>(true);
+                Assert.That(graphiquesDuNom, Is.Not.Empty, "la toile du nom du mannequin n'a aucun graphique : sa couleur ne serait pas lue");
+                foreach (var graphique in graphiquesDuNom) lues.Add(("texte du nom du mannequin, " + graphique.name, graphique.color));
+
                 mannequin.Encaisser(reglages, reglages.degatsDuCoup);
                 Assert.That(mannequin.Toile, Is.Not.Null, "aucune toile fabriquée : sa couleur ne serait pas lue");
                 var graphiques = mannequin.Toile.GetComponentsInChildren<Graphic>(true);

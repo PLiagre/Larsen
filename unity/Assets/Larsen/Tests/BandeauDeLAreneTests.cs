@@ -86,12 +86,12 @@ namespace Larsen.Tests
         // ------------------------------- ce qu'il dit
 
         [Test]
-        public void LesPhrasesDisentLeCercleLeMannequinLaVagueEtLaPorte()
+        public void LesPhrasesDisentLeCercleLesDisquesLeLosangeLaVagueEtLaPorte()
         {
             Assert.That(BandeauDeLArene.PHRASE_DE_L_ATTENTE, Does.Contain("cercle").And.Contain("lance"), "le bandeau ne dit pas ce qui lance la salle");
-            Assert.That(BandeauDeLArene.PHRASE_DE_L_ATTENTE, Does.Contain("entrent par les bords").And.Contain("viennent à vous"), "le bandeau ne dit pas d'où viennent les ennemis");
-            Assert.That(BandeauDeLArene.PHRASE_DE_L_ATTENTE, Does.Contain("mannequin").And.Contain("sans riposter"), "le bandeau ne dit pas ce qu'est le cylindre clair");
-            Assert.That(string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, 8), Is.EqualTo("Première vague dans 8 temps"));
+            Assert.That(BandeauDeLArene.PHRASE_DE_L_ATTENTE, Does.Contain("par les disques qui s'allument au sol").And.Contain("viennent à vous"), "le bandeau ne dit pas d'où viennent les ennemis");
+            Assert.That(BandeauDeLArene.PHRASE_DE_L_ATTENTE, Does.Contain("losange").And.Contain("bord de l'écran"), "le bandeau ne dit pas ce que montre le repère au bord de l'écran");
+            Assert.That(string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, 8), Is.EqualTo("Première vague dans 8 temps, par les disques allumés."));
             Assert.That(string.Format(BandeauDeLArene.PHRASE_DE_LA_VAGUE, 2, 3), Is.EqualTo("Vague 2 sur 3."));
             Assert.That(BandeauDeLArene.PHRASE_DE_LA_FIN, Does.Contain("porte").And.Contain("ouverte"), "le bandeau ne dit pas que la porte est ouverte");
         }
@@ -102,9 +102,9 @@ namespace Larsen.Tests
             string Phrase(bool ecranOuvert, bool tombe, EtatDeLaSalle? etat, int parties = 0, long avantLaPremiere = 8) =>
                 BandeauDeLArene.PhraseAMontrer(ecranOuvert, tombe, etat, parties, 3, avantLaPremiere);
             Assert.That(Phrase(false, false, EtatDeLaSalle.Attente), Is.EqualTo(BandeauDeLArene.PHRASE_DE_L_ATTENTE));
-            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat), Is.EqualTo("Première vague dans 8 temps"));
-            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 0, 1), Is.EqualTo("Première vague dans 1 temps"));
-            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 0, -1), Is.EqualTo("Première vague dans 0 temps"), "un compte non calculé se lit 0, jamais -1");
+            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat), Is.EqualTo("Première vague dans 8 temps, par les disques allumés."));
+            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 0, 1), Is.EqualTo("Première vague dans 1 temps, par les disques allumés."));
+            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 0, -1), Is.EqualTo("Première vague dans 0 temps, par les disques allumés."), "un compte non calculé se lit 0, jamais -1");
             Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 1, 8), Is.EqualTo("Vague 1 sur 3."), "la première vague entrée, le compte s'efface");
             Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 1), Is.EqualTo("Vague 1 sur 3."));
             Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 3), Is.EqualTo("Vague 3 sur 3."));

@@ -51,6 +51,8 @@ namespace Larsen
 
         Heros automate;
         bool coupSurLeTemps;
+        // Un morceau a jugé la pression du coup en cours : sans lui, le coup n'est ni sur le temps ni hors du temps.
+        bool coupJuge;
         int pointsPerdus;
         bool suspenduParUnEcran;
         float eclairRestant;
@@ -155,7 +157,11 @@ namespace Larsen
             if (Tombe || !Automate.Presser(action, visee)) return false;
             var geste = Juger(action);
             long temps = geste.SurLeTemps ? geste.Jugement.Indice : -1;
-            if (action == ActionDuHeros.Attaque || action == ActionDuHeros.Speciale || action == ActionDuHeros.Ultime) coupSurLeTemps = geste.SurLeTemps;
+            if (action == ActionDuHeros.Attaque || action == ActionDuHeros.Speciale || action == ActionDuHeros.Ultime)
+            {
+                coupSurLeTemps = geste.SurLeTemps;
+                coupJuge = geste.Juge;
+            }
             if (action == ActionDuHeros.Parade) TempsDeLaDerniereParade = temps;
             if (action == ActionDuHeros.Dash) TempsDuDernierDash = temps;
             if (geste.SurLeTemps && action != ActionDuHeros.Ultime) Automate.Charger();
@@ -208,6 +214,7 @@ namespace Larsen
         {
             automate = null;
             coupSurLeTemps = false;
+            coupJuge = false;
             pointsPerdus = 0;
             CoupsPortes = 0;
             CoupsRecus = 0;
@@ -317,7 +324,7 @@ namespace Larsen
         void Impact(Cible cible)
         {
             CoupsPortes++;
-            cible.Encaisser(reglages, DegatsDuCoup);
+            cible.Encaisser(reglages, DegatsDuCoup, coupJuge ? coupSurLeTemps : (bool?)null);
             arret.Declencher(reglages.dureeDeLArretSurImage);
             Tremblement.Declencher(reglages.amplitudeDuTremblement, reglages.dureeDuTremblement, reglages.frequenceDuTremblement);
             if (eclat == null) return;
