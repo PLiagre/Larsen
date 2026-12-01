@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using NUnit.Framework;
 
@@ -332,6 +333,74 @@ namespace Larsen.Coeur.Tests
             Assert.That(equipement.Effet(TypeDEffet.Degats), Is.EqualTo(2));
             Assert.That(equipement.Effet(TypeDEffet.Dash), Is.EqualTo(0.5));
             Assert.That(equipement.Effet(TypeDEffet.Ultime), Is.EqualTo(0));
+        }
+
+        // ------------------------------- les règles écrites
+
+        // Le tableau « Les réglages du butin » de docs/REGLES.md, clé → nombre en tête de la valeur (« 1,5 m » donne
+        // 1,5) : les lignes dont la deuxième colonne est une clé entre accents graves.
+        private static Dictionary<string, double> TableauDesReglages(string regles)
+        {
+            List<string> lignes = regles.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+            int section = lignes.FindIndex(l => l.TrimEnd() == "## Le butin");
+            Assert.That(section, Is.GreaterThanOrEqualTo(0), "docs/REGLES.md n'a pas de section « Le butin »");
+            int debut = lignes.FindIndex(section, l => l.TrimEnd() == "### Les réglages du butin");
+            Assert.That(debut, Is.GreaterThan(section), "la section « Le butin » n'a pas de « Les réglages du butin »");
+            int fin = lignes.FindIndex(debut + 1, l => l.StartsWith("#"));
+            var tableau = new Dictionary<string, double>();
+            foreach (string ligne in lignes.Skip(debut).Take((fin < 0 ? lignes.Count : fin) - debut))
+            {
+                string[] colonnes = ligne.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
+                if (!ligne.TrimStart().StartsWith("|") || colonnes.Length < 3 || !Regex.IsMatch(colonnes[1], "^`[^`]+`$"))
+                {
+                    continue;
+                }
+                Match nombre = Regex.Match(colonnes[2], @"^[0-9]+([,.][0-9]+)?");
+                Assert.That(nombre.Success, $"la valeur « {colonnes[2]} » de {colonnes[1]} ne commence pas par un nombre");
+                string cle = colonnes[1].Trim('`');
+                Assert.That(tableau.ContainsKey(cle), Is.False, $"{cle} est écrit deux fois dans le tableau");
+                tableau.Add(cle, double.Parse(nombre.Value.Replace(',', '.'), CultureInfo.InvariantCulture));
+            }
+            return tableau;
+        }
+
+        [Test]
+        public void LeTableauDesReglagesDuButinEstLeFichierDEssai()
+        {
+            Butin butin = ButinDEssai();
+            var attendu = new Dictionary<string, double>
+            {
+                [Butin.CleCouchesSansObjet] = butin.CouchesSansObjet,
+                [Butin.CleApercu] = butin.MesuresDApercu,
+            };
+            foreach (Rarete rarete in new[] { Rarete.Commun, Rarete.Rare, Rarete.Legendaire })
+            {
+                attendu[Butin.ClePoids + " " + Butin.Nom(rarete)] = butin.Poids(rarete);
+            }
+            foreach (TypeDEffet effet in new[] { TypeDEffet.Degats, TypeDEffet.Dash, TypeDEffet.Ultime })
+            {
+                attendu[Butin.ClePlafond + " " + Butin.Nom(effet)] = butin.Plafond(effet);
+            }
+            string chemin = Path.Combine(DossierDuCoeur.Racine(), "..", "docs", "REGLES.md");
+            Assert.That(File.Exists(chemin), $"docs/REGLES.md est introuvable à {chemin}");
+
+            Dictionary<string, double> tableau = TableauDesReglages(File.ReadAllText(chemin));
+
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau : le contrôle ne prouve rien");
+            Assert.That(tableau, Is.EquivalentTo(attendu), "le tableau de docs/REGLES.md dit autre chose que coeur/objets/essai.txt");
+        }
+
+        [Test]
+        public void UnTableauQuiDitAutreChoseQueLeFichierEstVu()
+        {
+            const string regles =
+                "## Le butin\n\n### Les réglages du butin\n\n| réglage | clé | valeur |\n|---|---|---|\n" +
+                "| durée de l'aperçu | `apercu` | 3 mesures |\n| plafond du dash | `plafond dash` | 1,5 m |\n\n### Ses preuves\n\n| a | `b` | 9 |\n";
+
+            Dictionary<string, double> tableau = TableauDesReglages(regles);
+
+            Assert.That(tableau, Is.EquivalentTo(new Dictionary<string, double> { ["apercu"] = 3, ["plafond dash"] = 1.5 }), "le tableau s'arrête à la sous-section suivante");
+            Assert.That(tableau["apercu"], Is.Not.EqualTo(ButinDEssai().MesuresDApercu));
         }
     }
 }

@@ -148,7 +148,7 @@ namespace Larsen.Coeur.Tests
         }
 
         [TestCaseSource(nameof(Morceaux))]
-        public void UnChangementDEquipementACombNulJoueLePlafondPendantLApercuPuisRevientAuCombo(string nom, int frequence, double place)
+        public void UnChangementDEquipementAComboNulJoueLePlafondPendantLApercuPuisRevientAuCombo(string nom, int frequence, double place)
         {
             CarteDesTemps carte = Carte(nom);
             long[] debuts = DebutsDesMesures(carte, frequence, Mesures + 2);
