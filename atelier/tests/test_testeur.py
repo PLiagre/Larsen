@@ -2,8 +2,13 @@
 
 Les défauts que ces tests gardent : le premier à jouer un build était le propriétaire ; une démo réussie par
 script disait « jouée de bout en bout » d'un jeu où il n'a su ni démarrer ni ouvrir la ville. Un testeur qui lirait
-le code saurait où cliquer ; un testeur complaisant dirait « tenue » d'un objectif trouvé au huitième essai ; un
+le code saurait où cliquer ; un testeur complaisant dirait « tenue » d'un objectif qu'il n'a pas pu atteindre ; un
 testeur qui joue sur l'écran du propriétaire pendant qu'il s'en sert lui prendrait sa souris.
+
+Et l'inverse : un testeur pointilleux faisait tomber chaque étape. Le combat manette en main, qu'il ne peut pas jouer,
+comptait contre l'étape ; une légende mal placée était « bloquante » ; une règle qu'il avait comprise en jouant
+devenait un texte de plus à l'écran, et le palier suivant ne corrigeait que cela. Le testeur juge que le build
+fonctionne et tient sa promesse ; ce que le joueur découvre en jouant n'est pas un défaut.
 """
 
 from __future__ import annotations
@@ -34,8 +39,8 @@ def _recit(verdict="TENUE", objectifs=None, defauts=(), **plus):
             "defauts": list(defauts), "a_corriger_d_abord": ["La France n'a pas de ville."], **plus}
 
 
-def _defaut(gravite, quoi="Le tracé reste rouge quand il est accepté."):
-    return {"quoi": quoi, "nature": "ecran", "gravite": gravite, "photo": "p02"}
+def _defaut(gravite, quoi="Le tracé reste rouge quand il est accepté.", nature="panne"):
+    return {"quoi": quoi, "nature": nature, "gravite": gravite, "photo": "p02"}
 
 
 # ------------------------------------------------------------- le verdict
@@ -45,39 +50,92 @@ def test_tout_du_premier_coup_et_prouve_est_tenu():
 
 @pytest.mark.parametrize("recit, attendu, raison", [
     (_recit("TENUE", [_objectif(), _objectif("bloque", 5, (), "Entrer dans la ville")]), "NON_TENUE", "est bloqué"),
-    (_recit("TENUE_AVEC_PEINE", [_objectif("apres_essais", 7)]), "NON_TENUE", "au-delà de 5"),
-    (_recit("TENUE", [_objectif(), _objectif("non_joue", 0, (), "Lever une armée")]), "NON_TENUE", "n'a pas été joué"),
     (_recit("TENUE", defauts=[_defaut("bloquant")]), "NON_TENUE", "défaut bloquant"),
-    (_recit("TENUE", [_objectif("apres_essais", 3)]), "TENUE_AVEC_PEINE", "pas été trouvé du premier coup"),
-    (_recit("TENUE", [_objectif("premier_coup", 2)]), "TENUE_AVEC_PEINE", "pas été trouvé du premier coup"),
+    (_recit("TENUE", defauts=[_defaut("bloquant", nature="regle")]), "NON_TENUE", "défaut bloquant"),
+    (_recit("TENUE", defauts=[_defaut("bloquant", nature="chiffre")]), "NON_TENUE", "défaut bloquant"),
+    (_recit("TENUE", [_objectif("apres_essais", 7)]), "TENUE_AVEC_PEINE", "qu'après 7 essais"),
     (_recit("TENUE", defauts=[_defaut("genant")]), "TENUE_AVEC_PEINE", "défaut gênant"),
-], ids=["un objectif bloqué", "trouvé au septième essai", "un objectif pas joué", "un défaut bloquant",
-        "trouvé au troisième essai", "premier coup en deux essais", "un défaut gênant"])
+], ids=["un objectif bloqué", "le jeu en panne", "une règle qui se contredit", "un chiffre qui ment",
+        "trouvé au septième essai", "une panne gênante"])
 def test_un_verdict_complaisant_est_durci_par_ce_que_le_recit_rapporte(recit, attendu, raison):
-    """Avoir fini par trouver ne veut pas dire que c'était trouvable : le récit décide, pas l'humeur de celui qui l'écrit."""
+    """Ce qui est promis et ne marche pas fait tomber l'étape, quoi qu'en dise celui qui l'a écrit."""
     verdict, raisons = testeur.verdict_qui_pese(recit, {"p01", "p02"})
     assert verdict == attendu and any(raison in r for r in raisons)
 
 
+# Le palier 3 tel que le testeur l'a rendu : tout ce qu'il a pu jouer marche, mais il dit « non tenue » pour une
+# légende collée à la mauvaise jauge, une pause qui n'écrit pas un délai et une entrée de vague que rien ne nomme.
+PALIER_3 = _recit("NON_TENUE", [
+    _objectif(nom="Je lance la salle quand je le décide"),
+    _objectif("apres_essais", 2, nom="L'écran me dit quand la première vague entre"),
+    _objectif("apres_essais", 5, nom="Je vois le délai qui reste à mon combo"),
+    _objectif("non_joue", 0, (), "Le propriétaire joue trois minutes d'un trait, manette en main"),
+], defauts=[
+    _defaut("bloquant", "Les quatre carrés du délai du combo sont collés à « prochaine couche à 4 ».", "ecran"),
+    _defaut("genant", "La pause donne le combo, jamais son délai.", "ecran"),
+    _defaut("genant", "Le disque d'entrée passe sous la barre Vie/Ultime.", "finition"),
+    _defaut("mineur", "Le panneau des règles est une page de texte.", "finition"),
+])
+
+
+def test_ce_que_l_ecran_n_ecrit_pas_ni_ce_qui_se_joue_manette_en_main_ne_fait_tomber_l_etape():
+    """Rouge d'abord : ce récit faisait un « non tenue », et le palier suivant n'ajoutait que du texte à l'écran."""
+    verdict, raisons = testeur.verdict_qui_pese(PALIER_3, {"p01", "p02"})
+    assert verdict == "TENUE", raisons
+    assert raisons and all("aucun" in r for r in raisons), "un verdict adouci ne dit pas pourquoi"
+
+
+@pytest.mark.parametrize("recit", [
+    _recit("TENUE", [_objectif(), _objectif("non_joue", 0, (), "Parer sur le temps, manette en main")]),
+    _recit("TENUE", [_objectif("apres_essais", 3)]),
+    _recit("TENUE", [_objectif("apres_essais", 5)]),
+    _recit("TENUE", [_objectif("premier_coup", 2)]),
+    _recit("TENUE", defauts=[_defaut("genant", nature="ecran"), _defaut("genant", nature="finition"),
+                             _defaut("genant", nature="univers")]),
+    _recit("TENUE", defauts=[_defaut("bloquant", nature="ecran"), _defaut("bloquant", nature="finition")]),
+], ids=["un combat qu'il ne peut pas jouer", "trouvé au troisième essai", "trouvé au cinquième essai",
+        "premier coup en deux essais", "des remarques d'écran gênantes", "des remarques d'écran dites bloquantes"])
+def test_decouvrir_en_jouant_n_est_pas_un_defaut(recit):
+    """Le joueur découvre en jouant : une règle comprise après quelques essais, une légende absente ou un écran à
+    retoucher n'empêchent pas l'étape d'être tenue. Ces remarques restent dans le rapport, pour le propriétaire."""
+    assert testeur.verdict_qui_pese(recit, {"p01", "p02"})[0] == "TENUE"
+
+
+def test_un_non_tenue_que_rien_ne_porte_est_adouci_et_dit_pourquoi():
+    verdict, raisons = testeur.verdict_qui_pese(_recit("NON_TENUE", defauts=[_defaut("bloquant", nature="ecran")]), {"p01"})
+    assert verdict == "TENUE" and len(raisons) == 1 and "aucun objectif n'est bloqué" in raisons[0]
+    assert testeur.verdict_qui_pese(_recit("TENUE_AVEC_PEINE", defauts=[_defaut("genant")]), {"p01"}) == ("TENUE_AVEC_PEINE", [])
+
+
+def test_un_recit_ou_rien_n_a_pu_etre_joue_ne_prouve_rien():
+    """Si aucun objectif n'a été joué, le récit ne dit pas que le build fonctionne : ni tenue, ni non tenue."""
+    recit = _recit("TENUE", [_objectif("non_joue", 0, (), "Se battre"), _objectif("non_joue", 0, (), "Parer")])
+    verdict, raisons = testeur.verdict_qui_pese(recit, {"p01"})
+    assert verdict == testeur.SANS_PREUVE and "aucun objectif" in raisons[0]
+
+
 def test_seules_les_raisons_qui_portent_le_verdict_retenu_sont_dites():
     """Le défaut : un « non tenue » s'expliquait par dix-sept raisons, dont chaque défaut gênant du récit."""
-    recit = _recit("TENUE", [_objectif("apres_essais", 2), _objectif("bloque", 5, (), "Entrer dans la ville")],
+    recit = _recit("TENUE", [_objectif("apres_essais", 7), _objectif("bloque", 5, (), "Entrer dans la ville")],
                    defauts=[_defaut("genant"), _defaut("bloquant", "Le monde reste en pause.")])
     assert testeur.verdict_qui_pese(recit, {"p01", "p02"}) == (
         "NON_TENUE", ["« Entrer dans la ville » est bloqué", "défaut bloquant : Le monde reste en pause."])
 
 
-def test_un_verdict_plus_dur_que_son_recit_est_garde():
-    assert testeur.verdict_qui_pese(_recit("NON_TENUE"), {"p01"}) == ("NON_TENUE", [])
-    assert testeur.verdict_qui_pese(_recit("TENUE_AVEC_PEINE", defauts=[_defaut("mineur")]), {"p01"})[0] == "TENUE_AVEC_PEINE"
+def test_le_verdict_est_celui_que_le_recit_porte():
+    """Le récit décide, dans les deux sens : un « non tenue » sans objectif bloqué ni défaut de fonctionnement
+    bloquant ne fait pas tomber l'étape, un « tenue » qui en porte un ne l'ouvre pas."""
+    assert testeur.verdict_qui_pese(_recit("NON_TENUE", [_objectif("bloque", 5, ())]), {"p01"})[0] == "NON_TENUE"
+    assert testeur.verdict_qui_pese(_recit("TENUE_AVEC_PEINE", defauts=[_defaut("mineur")]), {"p01"})[0] == "TENUE"
 
 
 @pytest.mark.parametrize("recit, photos", [
     (_recit(), set()), (_recit(objectifs=[_objectif(photos=())]), {"p01"}),
     (_recit(objectifs=[_objectif(photos=("p09",))]), {"p01"}),
     ({"verdict": "TENUE", "resume": "", "objectifs": [], "non_explique": [], "defauts": [], "a_corriger_d_abord": []}, {"p01"}),
-    (_recit("PARFAIT"), {"p01"})],
-    ids=["aucune photo prise", "aucune photo citée", "une photo qui n'existe pas", "aucun objectif", "verdict inconnu"])
+    (_recit("PARFAIT"), {"p01"}), (_recit(objectifs=[_objectif("non_joue", 0, ())]), {"p01"})],
+    ids=["aucune photo prise", "aucune photo citée", "une photo qui n'existe pas", "aucun objectif", "verdict inconnu",
+         "rien de joué"])
 def test_une_reussite_que_rien_ne_montre_ne_prouve_rien(recit, photos):
     """Un échantillon vide échoue : un « tenue » sans photo n'ouvre aucune étape."""
     assert testeur.verdict_qui_pese(recit, photos)[0] == testeur.SANS_PREUVE
@@ -268,7 +326,7 @@ def test_le_testeur_joue_le_build_fige_et_pose_son_rapport_prouve_sur_l_issue(pr
     pose = gh.issues_[5]["comments"][-1]["body"]
     for attendu in ("# Le testeur a joué le palier 1 — La première guerre", "22 gestes, 2 photos",
                     "**Verdict : PROMESSE TENUE**", "1. **Choisir un pays** — du premier coup ([p01](https://raw.githubusercontent.com/",
-                    "## Ce que l'écran n'explique pas\n- Rien ne dit que seule Biskra est bâtie. ([p02](",
+                    "## Où je suis resté coincé\n- Rien ne dit que seule Biskra est bâtie. ([p02](",
                     "## À corriger d'abord\n1. La France n'a pas de ville.", "<details><summary>Ses 2 photos</summary>",
                     "testeur-palier-1-1000-p01.jpg)", "<sub>Joué par le testeur (claude/opus@high).</sub>"):
         assert attendu in pose
@@ -406,11 +464,34 @@ def test_un_passage_qui_n_a_pas_pu_partir_repond_par_une_attente(gh):
     assert testeur.repondre_au_silence(gh, raison="encore").startswith("RIEN"), "une réponse déjà écrite se garde"
 
 
+def test_un_verdict_adouci_le_dit_dans_le_rapport(projet, gh, depot, tmp_path):
+    _envoye(gh)
+    pointilleux = _recit("NON_TENUE", defauts=[_defaut("bloquant", "Une légende est collée à la mauvaise jauge.", "ecran")])
+    _passage(projet, gh, depot, tmp_path, Agents({"sortie": pointilleux, "fichiers": PHOTOS}))
+    marque = _marques(gh)[-1]
+    assert (marque["verdict"], marque["dit"]) == ("TENUE", "NON_TENUE")
+    pose = gh.issues_[5]["comments"][-1]["body"]
+    assert "**Verdict : PROMESSE TENUE** (il disait « NON TENUE » ; adouci par la chaîne :" in pose
+
+
+def test_la_consigne_du_testeur_juge_le_bon_fonctionnement_pas_ce_que_l_ecran_ecrit():
+    consigne = consignes.testeur(numero=3, titre="Voir venir", promesse="Je lance la salle.", outil="o.ps1",
+                                 dossier="d", minutes=45, gestes_max=60, essais_max=5)
+    assert "fonctionne" in consigne and "découvre en jouant" in consigne
+    assert "n'est pas un défaut" in consigne
+    assert "Ne demande jamais" in consigne and "texte" in consigne
+    assert "Sois exigeant" not in consigne, "le testeur ne cherche plus la petite bête"
+    assert "panne" in consigne and "bloquant" in consigne
+
+
 def test_le_schema_du_testeur_exige_un_recit_par_objectif_avec_ses_photos():
     schema = consignes.SCHEMA_TESTEUR
     assert set(schema["required"]) == {"verdict", "resume", "objectifs", "non_explique", "defauts", "a_corriger_d_abord"}
     assert {"essais", "photos", "resultat", "recit"} <= set(schema["properties"]["objectifs"]["items"]["required"])
     assert schema["properties"]["verdict"]["enum"] == ["TENUE", "TENUE_AVEC_PEINE", "NON_TENUE", "INTERROMPU"]
+    natures = schema["properties"]["defauts"]["items"]["properties"]["nature"]["enum"]
+    assert "panne" in natures and set(testeur.NATURES_QUI_PESENT) <= set(natures)
+    assert set(testeur.NATURES_QUI_PESENT) == {"panne", "regle", "chiffre"}
 
 
 def test_ce_qu_un_testeur_interrompu_avait_trouve_ne_se_perd_pas_sans_faire_un_verdict(projet, gh, depot, tmp_path):

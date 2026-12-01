@@ -7,9 +7,11 @@ promesse de l'étape, la vision du jeu et les ordres de grandeur de 1400 ; il
 joue par la seule fenêtre du jeu (`jouer_le_build.ps1`), compte ses essais,
 et rend un récit prouvé par ses photos.
 
-Son verdict pèse, donc il ne se croit pas sur parole : `verdict_qui_pese` le
-recalcule d'après ce qu'il rapporte (un objectif bloqué, un défaut bloquant,
-une réussite sans photo) et ne garde que le plus dur.
+Il juge que le build fonctionne et tient sa promesse, pas ce que l'écran
+explique : le joueur découvre en jouant, et l'écran n'écrit pas chaque règle.
+Son verdict ne se croit pas sur parole : `verdict_qui_pese` le recalcule
+d'après ce qu'il rapporte (un objectif bloqué, une panne, une règle qui se
+contredit, un chiffre qui ment, une réussite sans photo), dans les deux sens.
 
 Il joue sur le PC, dans la session Windows ouverte du propriétaire : c'est le
 seul endroit où le jeu a un écran. Le pilote du VPS l'envoie par
@@ -54,8 +56,12 @@ VERDICTS = (TENUE, AVEC_PEINE, NON_TENUE)
 INTERROMPU, SANS_PREUVE = "INTERROMPU", "SANS_PREUVE"
 EN_CLAIR = {TENUE: "PROMESSE TENUE", AVEC_PEINE: "TENUE AVEC PEINE", NON_TENUE: "NON TENUE",
             INTERROMPU: "INTERROMPU", SANS_PREUVE: "SANS PREUVE"}
-# Au-delà, un objectif trouvé n'était pas trouvable : il compte comme bloqué.
+# Au-delà, un objectif trouvé a demandé de la peine : l'étape est tenue avec peine. Il le compte, et au bout de
+# tant d'essais sans trouver, il le dit bloqué.
 ESSAIS_MAX = 5
+# Les défauts qui pèsent sur le verdict : ce qui ne fonctionne pas. Les remarques sur l'écran, l'univers et la
+# finition restent dans le rapport, pour le propriétaire, et ne font jamais tomber une étape.
+NATURES_QUI_PESENT = ("panne", "regle", "chiffre")
 # Ce qu'un passage joue au plus ; l'outil refuse le geste suivant.
 GESTES_MAX = 60
 # Le propriétaire est tenu pour absent après tant de secondes sans clavier ni souris.
@@ -74,18 +80,22 @@ def verdict_qui_pese(sortie: dict, photos: set[str]) -> tuple[str, list[str]]:
     """Le verdict que la chaîne retient, et pourquoi il diffère de celui du
     testeur. `photos` : les noms des photos qui existent vraiment.
 
-    Un récit sans objectif, ou une réussite qu'aucune photo ne montre, ne
-    prouve rien : `SANS_PREUVE`. Sinon le plus dur de ce qu'il dit et de ce
-    que ses objectifs et ses défauts imposent : un objectif bloqué, pas joué
-    ou trouvé après plus de `ESSAIS_MAX` essais, ou un défaut bloquant, et
-    l'étape n'est pas tenue ; un objectif trouvé après plusieurs essais ou un
-    défaut gênant, et elle l'est avec peine."""
+    Un récit sans objectif, sans objectif joué, ou dont une réussite n'est
+    montrée par aucune photo, ne prouve rien : `SANS_PREUVE`. Sinon le récit
+    décide, dans les deux sens : l'étape n'est pas tenue si un objectif est
+    bloqué ou si un défaut bloquant dit que le jeu tombe en panne, se
+    contredit ou ment ; elle l'est avec peine si un objectif n'a été trouvé
+    qu'après plus de `ESSAIS_MAX` essais, ou si un défaut de cette sorte gêne ;
+    elle l'est sinon. Ce qu'il n'a pas pu jouer (le combat, le son, la manette),
+    ce qu'il a découvert en jouant et ses remarques sur l'écran ne pèsent pas."""
     dit = sortie.get("verdict")
     if dit == INTERROMPU:
         return INTERROMPU, []
     objectifs = [o for o in sortie.get("objectifs") or [] if isinstance(o, dict)]
     if dit not in VERDICTS or not objectifs:
         return SANS_PREUVE, ["le récit ne porte aucun objectif" if dit in VERDICTS else f"verdict inconnu : {dit!r}"]
+    if all(o.get("resultat") == "non_joue" for o in objectifs):
+        return SANS_PREUVE, ["aucun objectif n'a pu être joué : le récit ne dit pas que le build fonctionne"]
     reussis = [o for o in objectifs if o.get("resultat") in ("premier_coup", "apres_essais")]
     sans_photo = [o.get("objectif", "?") for o in reussis
                   if not any(str(p).strip() in photos for p in o.get("photos") or [])]
@@ -103,22 +113,24 @@ def verdict_qui_pese(sortie: dict, photos: set[str]) -> tuple[str, list[str]]:
         nom, resultat, essais = o.get("objectif", "?"), o.get("resultat"), int(o.get("essais") or 0)
         if resultat == "bloque":
             durcir(NON_TENUE, f"« {nom} » est bloqué")
-        elif resultat == "non_joue":
-            durcir(NON_TENUE, f"« {nom} » n'a pas été joué")
         elif resultat == "apres_essais" and essais > ESSAIS_MAX:
-            durcir(NON_TENUE, f"« {nom} » n'a été trouvé qu'après {essais} essais : au-delà de {ESSAIS_MAX}, "
-                              "ce n'était pas trouvable")
-        elif resultat == "apres_essais" or essais > 1:
-            durcir(AVEC_PEINE, f"« {nom} » n'a pas été trouvé du premier coup")
+            durcir(AVEC_PEINE, f"« {nom} » n'a été trouvé qu'après {essais} essais")
     for d in sortie.get("defauts") or []:
-        if isinstance(d, dict) and d.get("gravite") == "bloquant":
+        if not isinstance(d, dict) or d.get("nature") not in NATURES_QUI_PESENT:
+            continue
+        if d.get("gravite") == "bloquant":
             durcir(NON_TENUE, f"défaut bloquant : {d.get('quoi', '?')}")
-        elif isinstance(d, dict) and d.get("gravite") == "genant":
+        elif d.get("gravite") == "genant":
             durcir(AVEC_PEINE, f"défaut gênant : {d.get('quoi', '?')}")
+    if impose == dit:
+        return dit, []
     if VERDICTS.index(impose) > VERDICTS.index(dit):
         # Seules les raisons qui portent le verdict retenu : les autres sont déjà dans le récit.
         return impose, [raison for verdict, raison in relevees if verdict == impose]
-    return dit, []
+    if impose == TENUE:
+        return impose, ["aucun objectif n'est bloqué, et aucun défaut ne dit que le jeu tombe en panne, se contredit "
+                        "ou ment : ses remarques restent pour le propriétaire"]
+    return impose, ["aucun objectif n'est bloqué, et aucun défaut de fonctionnement n'arrête le joueur"]
 
 
 def photos_citees(sortie: dict) -> list[str]:
@@ -156,6 +168,11 @@ def promesse(titre: str, corps: str, livres: list[Lot], corrige: tuple[str, str]
 
 
 # ------------------------------------------------------------ le rapport
+# Le mot du rapport quand la chaîne change le verdict du testeur : durci, ou adouci.
+_SENS = {(dit, retenu): ("durci" if VERDICTS.index(retenu) > VERDICTS.index(dit) else "adouci")
+         for dit in VERDICTS for retenu in VERDICTS if dit != retenu}
+
+
 def rapport_en_clair(sortie: dict, verdict: str, raisons: list[str], adresses: dict[str, str]) -> str:
     """Le rapport du testeur, lisible sur un téléphone ; chaque photo citée
     renvoie à son image (`adresses` : nom → adresse publiée, ou chemin local)."""
@@ -165,15 +182,15 @@ def rapport_en_clair(sortie: dict, verdict: str, raisons: list[str], adresses: d
 
     dit = sortie.get("verdict")
     lignes = [f"**Verdict : {EN_CLAIR.get(verdict, verdict)}**"
-              + (f" (il disait « {EN_CLAIR.get(dit, dit)} » ; durci par la chaîne : {' ; '.join(raisons)})"
-                 if raisons and verdict != dit else ""), "", (sortie.get("resume") or "").strip(), "",
+              + (f" (il disait « {EN_CLAIR.get(dit, dit)} » ; {_SENS.get((dit, verdict), 'recalculé')} par la chaîne : "
+                 f"{' ; '.join(raisons)})" if raisons and verdict != dit else ""), "", (sortie.get("resume") or "").strip(), "",
               "## Le parcours"]
     for rang, o in enumerate(sortie.get("objectifs") or [], start=1):
         resultat = _RESULTATS.get(o.get("resultat"), str(o.get("resultat"))).format(n=o.get("essais") or 0)
         montre = ", ".join(photo(p) for p in o.get("photos") or [])
         lignes += [f"{rang}. **{o.get('objectif', '')}** — {resultat}" + (f" ({montre})" if montre else ""),
                    f"   {(o.get('recit') or '').strip()}"]
-    lignes += ["", "## Ce que l'écran n'explique pas"]
+    lignes += ["", "## Où je suis resté coincé"]
     lignes += [f"- {x.get('quoi', '')}" + (f" ({photo(x.get('photo'))})" if x.get("photo") else "")
                for x in sortie.get("non_explique") or []] or ["- rien"]
     lignes += ["", "## Ce qui paraît faux ou brouillon"]

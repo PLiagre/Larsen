@@ -48,7 +48,7 @@ Leur modèle, leur effort et leur délai sont une ligne chacun dans
 | **le développeur** | Sonnet | par le chef, dans sa session, pour une tâche bornée ; ou à la place du chef pour un lot simple | des fichiers, et un compte rendu d'une ligne au chef |
 | **le relecteur** | Opus, autre session, lecture seule | quand la CI est verte, sur tout lot | un verdict structuré : `ACCEPTE` ou `CORRIGER`, ses constats, la promesse au joueur tenue ou non, les tests changés justifiés ou non |
 | **le lecteur** | Haiku, lecture seule | une CI rouge ; chaque matin | le résumé d'un journal de CI ; le journal du matin |
-| **le testeur** | Opus, sur le PC, par l'écran seul | une étape qui n'a plus de lot ouvert, quand son build est figé | un récit des écrans qu'il a pu jouer, prouvé par ses photos ; ce qui demande de se battre est « non joué » |
+| **le testeur** | Opus, sur le PC, par l'écran seul | une étape qui n'a plus de lot ouvert, quand son build est figé | un récit des écrans qu'il a pu jouer, prouvé par ses photos : ce qui fonctionne et ce qui ne fonctionne pas. Ce qui demande de se battre est « non joué » et ne compte ni pour ni contre ; ce que le joueur découvre en jouant n'est pas un défaut, et ne devient jamais un texte de plus à l'écran |
 
 Le lecteur ne juge jamais. Le CTO ne code jamais. Le chef ne relit jamais son
 propre lot. Le développeur ne décide jamais d'une règle du jeu. Le testeur

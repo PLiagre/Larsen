@@ -21,7 +21,7 @@ construit. Le détail : [docs/WORKFLOW.md](docs/WORKFLOW.md).
 | **le développeur** | Sonnet | les tâches bornées que le chef lui confie, dans la session du chef ; mène seul les lots simples (données, écran courant) | décider d'une règle du jeu |
 | **le relecteur** | Opus, autre session, lecture seule | lit la fiche et le diff, rejoue des tests, rend un verdict | écrire |
 | **le lecteur** | Haiku | résume un journal de CI, écrit le journal du matin | juger : ni verdict, ni tri d'un blocage |
-| **le testeur** | Opus, sur le PC, par l'écran seul | joue geste par geste les écrans qui se jouent sans réflexes (menus, butin, haltes, réglages) et rend un récit prouvé par ses photos | juger un combat, le son ou les sensations ; lire le code ; ouvrir une étape |
+| **le testeur** | Opus, sur le PC, par l'écran seul | joue geste par geste les écrans qui se jouent sans réflexes (menus, butin, haltes, réglages), vérifie qu'ils fonctionnent et tiennent leur promesse, et rend un récit prouvé par ses photos | juger un combat, le son ou les sensations ; lire le code ; ouvrir une étape ; demander du texte à l'écran pour une règle que le joueur découvre en jouant |
 
 - **Un lot = une issue = une session = une PR.** La session du chef est
   reprise à chaque étape et à chaque correction, jamais relancée à froid.
