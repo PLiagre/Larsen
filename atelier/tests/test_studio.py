@@ -67,7 +67,8 @@ musique = "synthese"
 
 
 def flux_agy(*, reponse: str = "", sortie: dict | None = None, conversation_id: str = "conv-neon-1",
-             status: str = "SUCCESS", erreur: str = "", coupe: bool = False) -> str:
+             status: str = "SUCCESS", erreur: str = "", denied_actions: list | None = None,
+             coupe: bool = False) -> str:
     """Flux NDJSON exact tel que l'émet `agy --output-format stream-json` (charges imbriquées sous init/step_update/result)."""
     lignes = [
         {"event": "init", "conversation_id": conversation_id,
@@ -94,6 +95,8 @@ def flux_agy(*, reponse: str = "", sortie: dict | None = None, conversation_id: 
             corps["structured_output"] = sortie
         if erreur:
             corps["error"] = erreur
+        if denied_actions:
+            corps["denied_actions"] = denied_actions
         lignes.append({"event": "result", "result": corps})
     return "\n".join(json.dumps(l, ensure_ascii=False) for l in lignes)
 
@@ -127,6 +130,7 @@ class AgentsAgy:
                 conversation_id=rep.get("conversation_id", conv or f"conv-{len(self.appels)}"),
                 status=rep.get("status", "SUCCESS"),
                 erreur=rep.get("erreur_flux", ""),
+                denied_actions=rep.get("denied_actions"),
                 coupe=bool(rep.get("coupe")),
             )
         if trace is not None:
@@ -528,3 +532,53 @@ def test_pauses_et_filet_de_securite_pc_et_etancheite_avec_la_chaine_principale(
     assert "attente marquée" in msg
     marques = studio.marques_studio(gh.pr(200)["comments"])
     assert marques[-1]["etat"] == studio.ATTENTE_PC
+
+
+def test_relance_automatique_agy_sur_action_refusee_et_json_en_bloc_markdown(projet_studio, tmp_path):
+    """En mode headless `agy -p`, une commande shell refusée sort en code 0 + status SUCCESS
+    avec `structured_output: null` et `denied_actions`. `invoquer` relance une seule fois sur
+    la même conversation pour récupérer la sortie JSON sans commande shell."""
+    schema = {"type": "object", "properties": {"resume": {"type": "string"}, "demandes": {"type": "array"}},
+              "required": ["resume", "demandes"]}
+    exec_recup = AgentsAgy(
+        {
+            "conversation_id": "conv-audit-1",
+            "reponse": "Je vais explorer le dépôt...",
+            "denied_actions": [{"action": "command", "display_name": "Bash"}],
+        },
+        {
+            "conversation_id": "conv-audit-1",
+            "reponse": '```json\n{"resume": "ok", "demandes": []}\n```',
+        },
+    )
+    res = agents_mod.invoquer(
+        NEON, Appel(role="studio-audit", consigne="Audite", lecture_seule=True, schema=schema),
+        tmp_path, 60, executeur=exec_recup,
+    )
+    assert res.reussi and res.sortie == {"resume": "ok", "demandes": []}
+    assert len(exec_recup.appels) == 2
+    assert exec_recup.appels[1]["reprise"] is True and exec_recup.appels[1]["conversation"] == "conv-audit-1"
+    assert "Bash (command)" in exec_recup.appels[1]["consigne"]
+
+    # Si le deuxième essai échoue encore sur une action refusée, on s'arrête et on nomme l'action.
+    exec_echec = AgentsAgy(
+        {"conversation_id": "conv-2", "denied_actions": [{"action": "command", "display_name": "Bash"}]},
+        {"conversation_id": "conv-2", "denied_actions": [{"action": "command", "display_name": "Bash"}]},
+    )
+    res_ko = agents_mod.invoquer(
+        NEON, Appel(role="studio-audit", consigne="Audite", lecture_seule=True, schema=schema),
+        tmp_path, 60, executeur=exec_echec,
+    )
+    assert len(exec_echec.appels) == 2 and res_ko.sortie is None
+    assert "Bash (command)" in res_ko.texte and res_ko.mesure["actions_refusees"] == ["Bash (command)"]
+
+    # La consigne d'audit embarque l'arborescence réelle (sans .meta) et interdit les commandes shell.
+    (projet_studio.racine / "unity" / "Assets" / "Larsen" / "Heros").mkdir(parents=True)
+    (projet_studio.racine / "unity" / "Assets" / "Larsen" / "Heros" / "Heros.cs").write_text("//", encoding="utf-8")
+    (projet_studio.racine / "unity" / "Assets" / "Larsen" / "Heros" / "Heros.cs.meta").write_text("", encoding="utf-8")
+    from atelier import studio_consignes
+    consigne = studio_consignes.audit_projet(projet_studio, ouvertes=[], fermees=[], places_libres=2)
+    assert "unity/Assets/Larsen/Heros/Heros.cs" in consigne
+    assert "Heros.cs.meta" not in consigne
+    assert "n'exécute JAMAIS de commande de terminal / shell" in consigne
+

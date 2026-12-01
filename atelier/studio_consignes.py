@@ -79,21 +79,58 @@ def _interdits_texte(projet: Projet) -> str:
     return ", ".join(f"`{c}`" for c in interdits)
 
 
+def _arborescence_projet(projet: Projet, *, limite: int = 120) -> str:
+    """Liste compacte des fichiers pertinents du jeu (sans .meta) pour éviter que
+    Neon lance une commande shell `ls`/`find`, refusée en mode headless `agy`."""
+    lignes: list[str] = []
+    for dossier in ("unity/Assets/Larsen", "musique", "assets/recettes"):
+        base = projet.racine / dossier
+        if not base.is_dir():
+            continue
+        fichiers = sorted(
+            p.relative_to(projet.racine).as_posix()
+            for p in base.rglob("*")
+            if p.is_file() and not p.name.endswith(".meta") and p.name != ".gitkeep"
+        )
+        if not fichiers:
+            lignes.append(f"- `{dossier}/` : (vide)")
+            continue
+        for rel in fichiers:
+            if len(lignes) >= limite:
+                lignes.append(f"- … (tronqué à {limite} entrées)")
+                return "\n".join(lignes)
+            lignes.append(f"- `{rel}`")
+    return "\n".join(lignes) or "- (aucun fichier trouvé dans unity/Assets/Larsen, musique ou assets/recettes)"
+
+
+_SANS_SHELL_HEADLESS = (
+    "RÈGLE CRITIQUE (mode non interactif `agy -p`) : n'exécute JAMAIS de commande de terminal / shell "
+    "(`run_command`, Bash, `ls`, `find`, `python3`, `git`, `gh`). En mode sans écran, toute commande shell "
+    "est refusée automatiquement et coupe immédiatement ton tour sans sortie JSON. Utilise exclusivement "
+    "les outils natifs de lecture/écriture de fichiers."
+)
+
+
 def audit_projet(projet: Projet, *, ouvertes: Iterable[str], fermees: Iterable[str],
                  places_libres: int) -> str:
     """Consigne donnée à Neon (lecture seule) pour lire le projet et décider
     quels assets créer ensuite."""
     deja_ouverts = "\n".join(f"- {t}" for t in ouvertes) or "- (aucune demande ouverte)"
     deja_livres = "\n".join(f"- {t}" for t in fermees) or "- (aucun asset encore livré)"
+    arbo = _arborescence_projet(projet)
     return f"""Tu es Neon, chef d'orchestre de la chaîne secondaire de création d'assets de {projet.nom}.
 Ton rôle : lire l'état réel du projet et décider de façon autonome quels assets (3D, animation, son, musique) créer ensuite pour faire progresser le jeu.
 
-Commence par lire dans le dépôt :
+{_SANS_SHELL_HEADLESS}
+
+Lis uniquement avec les outils de lecture de fichiers (sans aucune commande shell) :
 1. `docs/VISION.md` (direction artistique, univers, musique viking électro en 4 couches, règles de lisibilité) ;
 2. `CAP.md` (l'étape en cours et ce qui manque pour la tranche jouable) ;
 3. `docs/REGLES.md` (silhouettes, couleurs, horloge audio, réglages existants) ;
-4. `assets/catalogue.json`, `assets/provenance.json` et `outils/assets/reglages.toml` ;
-5. l'arborescence de `unity/Assets/Larsen/` et `musique/` pour voir ce qui est encore en primitives ou en sons de synthèse basiques.
+4. `assets/catalogue.json`, `assets/provenance.json` et `outils/assets/reglages.toml`.
+
+Arborescence actuelle de `unity/Assets/Larsen/`, `musique/` et `assets/recettes/` (fournie ici pour t'éviter toute exploration shell) :
+{arbo}
 
 Fournisseurs actuellement configurés dans `atelier.toml` (respecte ces fournisseurs ; ne propose aucune API payante hors abonnement configuré) :
 {_fournisseurs_texte(projet)}
@@ -110,7 +147,7 @@ Contraintes non négociables :
 - Musique : viking électro à tempo strictement constant (dérive ≤ 15 ms exigée par `outils/decouper.py`), empilement en 4 couches.
 - Répartition VPS / PC : marque `machine: "pc"` dès que la production demande Blender, un binaire Git LFS (`.fbx`, `.blend`, `.wav`, `.png`), un GPU (ACE-Step) ou Unity.
 - Propose au plus {places_libres} demande(s) prioritaire(s), concrètes, bornées (un asset cohérent par issue). Si le jeu n'a besoin d'aucun nouvel asset pour l'instant, rends une liste `demandes` vide.
-- Tu es en lecture seule : n'édite aucun fichier. {_FRONTIERE}
+- Tu es en lecture seule : n'édite aucun fichier et n'exécute aucune commande shell. {_FRONTIERE}
 Écris tout en français clair et rends uniquement l'objet JSON conforme au schéma."""
 
 
@@ -138,6 +175,8 @@ def preparer_asset(projet: Projet, *, numero: int, titre: str, corps: str, categ
     return f"""Tu es Neon, chef d'orchestre de la chaîne secondaire d'assets de {projet.nom}.
 Tu prépares la demande d'asset #{numero} « {titre} » (catégorie : `{categorie}`).
 
+{_SANS_SHELL_HEADLESS}
+
 Fiche de la demande :
 -----
 {corps.strip() or "(vide)"}
@@ -161,7 +200,7 @@ Ce que tu dois produire dans `{dossier_recette}/` :
 Règles strictes :
 - Ne touche jamais : {_interdits_texte(projet)}.
 - Aucune clé d'API ni secret dans les fichiers.
-- {_FRONTIERE}
+- N'exécute aucune commande shell : le PC lancera `outils.assets.executer` et `outils.assets.verifier`. {_FRONTIERE}
 Écris en français clair et rends uniquement l'objet JSON conforme au schéma."""
 
 
@@ -178,8 +217,10 @@ def retoucher_asset(projet: Projet, *, numero: int, titre: str, motif: str,
         details.append(f"Fautes relevées par les contrôles automatiques :\n{bloc_fautes}")
     return f"""Reprise sur l'asset #{numero} « {titre} » ({motif}).
 
+{_SANS_SHELL_HEADLESS}
+
 {chr(10).join(details)}
 
 Corrige la recette dans `{dossier_recette}/` (`spec.json`, `generer.py`, `recette_audio` ou script associé) pour répondre exactement à ce retour tout en respectant `outils/assets/reglages.toml` et la DA de `docs/VISION.md`.
-Ne touche jamais {_interdits_texte(projet)}. {_FRONTIERE}
+Ne touche jamais {_interdits_texte(projet)}. N'exécute aucune commande shell. {_FRONTIERE}
 Rends uniquement l'objet JSON conforme au schéma."""

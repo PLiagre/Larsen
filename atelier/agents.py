@@ -251,7 +251,8 @@ def _argv_antigravity(agent: Agent, appel: Appel, *, reprise: bool, delai: int |
     La consigne est déposée dans `FICHIER_CONSIGNE_AGY` par `executer` et
     référencée par `@fichier` : elle n'apparaît jamais dans l'argv et ne
     dépend pas d'un stdin ouvert."""
-    mode = "plan" if appel.lecture_seule else os.environ.get("ATELIER_AGY_MODE", "accept-edits")
+    mode = (os.environ.get("ATELIER_AGY_MODE_LECTURE", "plan")
+            if appel.lecture_seule else os.environ.get("ATELIER_AGY_MODE", "accept-edits"))
     commande = [
         agent.binaire, "-p", INVITE_AGY,
         "--model", modele_antigravity(agent),
@@ -348,6 +349,38 @@ def _est_flux_antigravity(evenements: list[dict]) -> bool:
     return any("event" in e or ("conversation_id" in e and "status" in e) for e in evenements)
 
 
+def _extraire_json_objet(texte: str) -> dict | None:
+    """Extrait un objet JSON depuis un texte nu ou un bloc ```json ... ```."""
+    brut = (texte or "").strip()
+    if not brut:
+        return None
+    if brut.startswith("```"):
+        lignes = brut.splitlines()
+        if len(lignes) >= 3 and lignes[-1].strip().startswith("```"):
+            brut = "\n".join(lignes[1:-1]).strip()
+    if not brut.startswith("{"):
+        return None
+    try:
+        lu = json.loads(brut)
+    except ValueError:
+        return None
+    return lu if isinstance(lu, dict) else None
+
+
+def _noms_actions_refusees(actions: object) -> list[str]:
+    if not isinstance(actions, list):
+        return []
+    noms: list[str] = []
+    for item in actions:
+        if isinstance(item, dict):
+            nom = str(item.get("display_name") or item.get("tool") or item.get("action") or "outil")
+            act = str(item.get("action") or "")
+            noms.append(f"{nom} ({act})" if act and act.lower() != nom.lower() else nom)
+        elif item:
+            noms.append(str(item))
+    return noms
+
+
 def _lire_flux_antigravity(evenements: list[dict]) -> Lecture:
     """Lit le flux NDJSON (`init`, `step_update`, `result`) ou l'enveloppe JSON
     d'Antigravity CLI (`agy`).
@@ -355,7 +388,9 @@ def _lire_flux_antigravity(evenements: list[dict]) -> Lecture:
     En mode `--output-format stream-json`, `agy` imbrique chaque charge utile
     sous la clé du nom de l'événement (`{"event": "result", "result": {...}}`) ;
     en mode `--output-format json`, les champs vivent directement à la racine.
-    Un statut différent de `SUCCESS` vaut erreur."""
+    Un statut différent de `SUCCESS` vaut erreur ; en mode sans écran, un appel
+    d'outil refusé automatiquement (`denied_actions`) sort en `SUCCESS` avec
+    `structured_output: null` et est relevé dans `mesure["actions_refusees"]`."""
     lecture = Lecture()
     for e in evenements:
         for bloc in (e, e.get("init"), e.get("step_update"), e.get("result")):
@@ -379,24 +414,19 @@ def _lire_flux_antigravity(evenements: list[dict]) -> Lecture:
         erreur = bool(statut and statut != "SUCCESS") or bool(payload.get("error"))
         reponse = payload.get("response") if isinstance(payload.get("response"), str) else ""
         msg_erreur = payload.get("error") if isinstance(payload.get("error"), str) else ""
-        lecture.texte = reponse or msg_erreur
+        refusees = _noms_actions_refusees(payload.get("denied_actions"))
         brut_sortie = payload.get("structured_output")
         if isinstance(brut_sortie, dict):
             lecture.sortie = brut_sortie
         elif isinstance(brut_sortie, str):
-            try:
-                lu = json.loads(brut_sortie)
-                if isinstance(lu, dict):
-                    lecture.sortie = lu
-            except ValueError:
-                pass
-        if lecture.sortie is None and reponse.strip().startswith("{"):
-            try:
-                lu = json.loads(reponse)
-                if isinstance(lu, dict):
-                    lecture.sortie = lu
-            except ValueError:
-                pass
+            lecture.sortie = _extraire_json_objet(brut_sortie)
+        if lecture.sortie is None:
+            lecture.sortie = _extraire_json_objet(reponse)
+        if refusees and lecture.sortie is None and not msg_erreur:
+            resume_refus = f"actions refusées en mode headless : {', '.join(refusees)}"
+            lecture.texte = f"{resume_refus} — {reponse.strip()}" if reponse.strip() else resume_refus
+        else:
+            lecture.texte = reponse or msg_erreur
         usage = payload.get("usage")
         modeles = {str(payload.get("model") or modele_init): _jetons(usage)} if isinstance(usage, dict) else None
         duree = payload.get("duration_seconds")
@@ -406,6 +436,7 @@ def _lire_flux_antigravity(evenements: list[dict]) -> Lecture:
             "modeles": modeles,
             "erreur": erreur,
             "statut": statut if erreur and statut else None,
+            "actions_refusees": refusees or None,
         }
     else:
         deltas = []
@@ -604,17 +635,41 @@ def invoquer(agent: Agent, appel: Appel, cwd: Path, delai: int, *,
             return Resultat(agent=None, code=-1, attente=True,
                             raison=f"{agent} : occupé ({agent.outil} a déjà tous ses agents en route)")
         reprise = bool(appel.session and appel.reprendre)
+        session_courante = appel.session
+        consigne_relance: str | None = None
         env = environnement(agent.outil) | dict(appel.environnement)
         for essai in (1, 2):
-            consigne = appel.suite if reprise and appel.suite else appel.consigne
-            code, brut, err = executeur(argv(agent, appel, reprise=reprise, delai=delai),
+            appel_effectif = (Appel(**(appel.__dict__ | {"session": session_courante}))
+                              if session_courante != appel.session else appel)
+            consigne = consigne_relance if consigne_relance is not None else (
+                appel.suite if reprise and appel.suite else appel.consigne
+            )
+            code, brut, err = executeur(argv(agent, appel_effectif, reprise=reprise, delai=delai),
                                         Path(cwd), env, delai, consigne, trace)
-            if essai == 1 and appel.session and code not in (0, CODE_COUPE):
+            if essai == 1 and session_courante and code not in (0, CODE_COUPE):
                 if reprise and _SESSION_INCONNUE.search(f"{brut}\n{err}"):
                     reprise = False
                     continue
                 if not reprise and _SESSION_PRISE.search(f"{brut}\n{err}"):
                     reprise = True
+                    continue
+            if essai == 1 and agent.outil == "antigravity" and code == 0 and appel.schema:
+                lec_essai = lire_flux(brut)
+                if lec_essai.fini and lec_essai.sortie is None and lec_essai.session and not lec_essai.mesure.get("erreur"):
+                    refusees = lec_essai.mesure.get("actions_refusees")
+                    session_courante = lec_essai.session
+                    reprise = True
+                    if refusees:
+                        consigne_relance = (
+                            f"Action(s) refusée(s) en mode sans écran ({', '.join(refusees)}). "
+                            "N'exécute AUCUNE commande de terminal/shell. Appuie-toi uniquement sur les fichiers "
+                            "déjà lus et rends immédiatement l'objet JSON conforme au schéma."
+                        )
+                    else:
+                        consigne_relance = (
+                            "Ta réponse précédente ne contenait pas encore l'objet JSON structuré final. "
+                            "Sans exécuter aucune commande shell, rends maintenant uniquement l'objet JSON conforme au schéma."
+                        )
                     continue
             break
     lecture = lire_flux(brut)
