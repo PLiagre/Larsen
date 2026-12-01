@@ -94,7 +94,10 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   minutes (`demo`), et fait à chaque regard le pas que les marques de
   l'issue de l'étape disent venu : figer le build, envoyer le testeur, le
   renvoyer, poser la note. Le tour suivant fait proposer la suite au CTO,
-  et le suivant l'ouvre sur le verdict du testeur (`[testeur] ouvre`).
+  et le suivant l'ouvre sans attendre le propriétaire (`[testeur] ouvre`) :
+  sur le verdict du testeur, ou sans lui s'il n'a pas pu jouer. Après
+  `refus_max` « non tenue » de suite, le CTO tranche et propose l'étape
+  suivante plutôt qu'une correction de plus.
 - **Le testeur joue dans la session ouverte du propriétaire**, la seule où
   le jeu a un écran : un runner en service n'a pas de bureau. `testeur-pc.yml`
   démarre la tâche planifiée « LarsenTesteur » (`pc\Installer_Testeur.cmd`,

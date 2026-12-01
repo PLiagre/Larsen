@@ -175,7 +175,8 @@ def test_la_table_des_roles_a_six_lignes_et_dit_le_parallelisme_et_le_poids_du_t
     assert lignes[8:11] == [
         "lots en même temps : vps 2, pc 2",
         "agents en même temps : antigravity 2, claude 4",
-        "verdict du testeur : il informe ; le « oui » du propriétaire ouvre l'étape suivante",
+        "verdict du testeur : la suite s'ouvre sans attendre le propriétaire ; après 2 « non tenue » de suite, "
+        "le CTO tranche et passe à l'étape suivante",
     ]
     assert lignes[11] == ""
     assert lignes[12] == "chaîne secondaire (studio, active) : antigravity/gemini-4-neon@xhigh (2700 s)"
@@ -188,8 +189,8 @@ def test_la_table_des_roles_a_six_lignes_et_dit_le_parallelisme_et_le_poids_du_t
 
 def test_le_poids_du_verdict_du_testeur_se_regle_et_se_refuse_s_il_se_lit_mal(tmp_path, vrai):
     """Sans la section, le testeur informe et le propriétaire ouvre : un dépôt ne perd pas sa garde par oubli.
-    Le vrai fichier le dit aussi : le testeur ne juge ni un combat ni le son, il n'ouvre donc aucune étape."""
-    assert (vrai.testeur_ouvre, vrai.testeur_refus_max) == (False, 2)
+    Le vrai fichier ne fait pas attendre le propriétaire : la suite s'ouvre seule, et il juge en jouant."""
+    assert (vrai.testeur_ouvre, vrai.testeur_refus_max) == (True, 2)
     assert (_charger(tmp_path, TOML).testeur_ouvre, _charger(tmp_path, TOML).testeur_refus_max) == (False, 2)
     regle = _charger(tmp_path, TOML + "\n[testeur]\nouvre = true\nrefus_max = 3\n")
     assert (regle.testeur_ouvre, regle.testeur_refus_max) == (True, 3)
