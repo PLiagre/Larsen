@@ -11,6 +11,14 @@ sensations d'une manette ne se jugent pas ainsi : le propriétaire les juge
 lui-même. Un objectif qui demande de se battre est « non joué », pas un
 défaut.
 
+## Ce que le joueur découvre seul
+
+Le joueur découvre en jouant : ce que compte un nombre, comment une jauge se
+vide ou se recharge, d'où viennent les ennemis, ce que fait un repère au sol.
+L'écran n'écrit pas chaque règle, et un écran chargé d'écrit est un défaut de
+finition. Ce qu'il a fallu quelques essais pour comprendre n'est pas un
+défaut ; ce qui reste introuvable, ou qui trompe le joueur, en est un.
+
 ## Un objet de butin
 
 - Son nom, sa rareté et ce qu'il change se lisent d'un coup d'œil, sans

@@ -708,6 +708,16 @@ def test_une_etape_va_de_ses_lots_fermes_au_premier_lot_de_la_suivante_sur_un_se
 
 
 # ------------------------------------- le testeur joue le build figé avant la note de démo
+@pytest.mark.parametrize("verdict", ["NON_TENUE", "TENUE_AVEC_PEINE"])
+def test_la_proposition_du_cto_ne_corrige_que_ce_qui_ne_fonctionne_pas(projet, verdict):
+    """Le défaut : les remarques du testeur sur ce que l'écran n'écrivait pas devenaient un palier entier de texte."""
+    consigne = consignes.palier(projet, numero=3, note_du_proprietaire="", etat_du_palier="", a_revoir="",
+                                d_avance=True, rapport_du_testeur="Le délai du combo n'est écrit nulle part.",
+                                verdict_du_testeur=verdict)
+    assert "ne fonctionne pas" in consigne
+    assert "découvre en jouant" in consigne and "texte" in consigne
+
+
 # Le défaut que ces tests gardent : le premier à jouer le build d'une étape était le propriétaire. La note de
 # démo partait dès le build construit, écrite par un CTO qui n'avait pas joué, et l'étape suivante se proposait
 # sur une étape que personne n'avait vue tourner.
