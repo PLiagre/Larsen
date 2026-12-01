@@ -119,11 +119,11 @@ class Projet:
     machines: dict[str, int] = field(default_factory=lambda: {m: 1 for m in MACHINES})
     plafonds: dict[str, int] = field(default_factory=dict)
     jours_max: int = 400
-    # Le verdict du testeur ouvre-t-il l'étape suivante sans attendre le
-    # « oui » du propriétaire ? Sans la section [testeur], non.
+    # La suite proposée par le CTO s'ouvre-t-elle sans attendre le « oui » du
+    # propriétaire ? Sans la section [testeur], non.
     testeur_ouvre: bool = False
-    # Verdicts « non tenue » de suite après lesquels la chaîne n'ouvre plus
-    # seule un tour de correction : le propriétaire décide.
+    # Verdicts « non tenue » de suite après lesquels le CTO ne propose plus
+    # une correction de plus : il tranche, et passe à l'étape suivante.
     testeur_refus_max: int = 2
     # La chaîne secondaire d'assets (optionnelle tant qu'elle n'est pas déclarée).
     studio: Studio | None = None
@@ -325,7 +325,8 @@ def table_des_roles(projet: Projet) -> str:
     lignes.append("agents en même temps : " + (", ".join(f"{o} {n}" for o, n in sorted(projet.plafonds.items()))
                                                or "sans plafond"))
     lignes.append("verdict du testeur : " + (
-        f"il ouvre l'étape suivante ; après {projet.testeur_refus_max} « non tenue » de suite, le propriétaire décide"
+        f"la suite s'ouvre sans attendre le propriétaire ; après {projet.testeur_refus_max} « non tenue » de suite, "
+        "le CTO tranche et passe à l'étape suivante"
         if projet.testeur_ouvre else "il informe ; le « oui » du propriétaire ouvre l'étape suivante"))
     if projet.studio is not None:
         s = projet.studio

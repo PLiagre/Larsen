@@ -21,9 +21,12 @@ tient. L'étape 0 ne sert qu'à le savoir, vite et pour presque rien.
    plus long enchaînement de lots qui s'attendent, pas la somme de ses lots.
 2. **Une étape est tenue quand le propriétaire l'a jouée manette en main et
    le dit.** Dès qu'une étape n'a plus de lot ouvert, le PC en fige un
-   build ; le CTO pose sa note de démo et propose la suite. Rien ne s'ouvre
-   sans le « oui » du propriétaire : les sensations et le son ne se jugent
-   qu'en jouant. La cadence dépend donc de sa disponibilité pour jouer.
+   build ; le CTO pose sa note de démo et propose la suite, qui s'ouvre
+   au tour suivant **sans attendre le propriétaire**. Il joue quand il veut :
+   ce qu'il écrit passe devant et fait reproposer la suite. Après deux
+   « non tenue » de suite du testeur, le CTO tranche et passe à l'étape
+   suivante en y emportant les défauts. La chaîne avance, et le propriétaire
+   valide en jouant : avancer n'est pas tenir.
 3. **Ce qui se mesure se prouve.** Un écart au temps, une dérive, une durée
    de relance : une commande qui peut échouer. Ce qui se sent ne se prouve
    pas ainsi, et la fiche le dit.
@@ -41,7 +44,7 @@ tient. L'étape 0 ne sert qu'à le savoir, vite et pour presque rien.
 
 | la borne | ce qu'elle impose |
 |---|---|
-| **le « oui » du propriétaire** | chaque étape l'attend ; c'est voulu |
+| **le jugement du propriétaire** | la chaîne ne l'attend pas pour avancer ; une étape n'est tenue que quand il l'a jouée et le dit |
 | **l'abonnement** | mesuré sur Forge : un lot prend 35 à 50 % d'une fenêtre de cinq heures, et la semaine porte une vingtaine de lots |
 | **le PC** | Unity ne tourne que là, PC allumé ; ses deux runners mènent deux lots ensemble |
 | **la musique** | la chaîne n'en génère pas : le propriétaire produit les morceaux et les dépose |
