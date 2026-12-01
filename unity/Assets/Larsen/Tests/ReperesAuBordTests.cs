@@ -232,7 +232,10 @@ namespace Larsen.Tests
             Assert.That(FautesDeLEchantillon(0, 3), Has.Count.EqualTo(1), "un échantillon sans point hors de l'écran passe");
             Assert.That(FautesDeLEchantillon(1, 1), Is.Empty);
 
-            Lancer();
+            // La salle attend, hors du cercle : rien n'est à repérer, pas même une entrée allumée.
+            essai.Image(TEMPS_DE_L_ENTREE);
+            Assert.That(Salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la salle se lance sans que le héros soit dans le cercle");
+            Assert.That(Reperes, Is.Not.Null, "la salle n'a pas ajouté ses repères au bord");
             Assert.That(Fautes(new List<Vector3>(), 1600, 900, out int hors, out int vus), Is.Empty);
             Assert.That(FautesDeLEchantillon(hors, vus), Is.Not.Empty, "un relevé sans point prouve les repères");
             Assert.That(Reperes.Montres, Is.Empty, "des repères sans point");

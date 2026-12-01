@@ -539,10 +539,11 @@ namespace Larsen.Tests
 
         // ------------------------------- le compte et les entrées allumées
 
-        // Une salle dont la première vague entre deux fois `tempsDAllumageDesEntrees` temps après l'ouverture : son compte
-        // a des temps où ses entrées ne s'allument pas encore, puis ceux où elles s'allument.
+        // Une salle dont chaque vague entre deux fois `tempsDAllumageDesEntrees` temps après la précédente (après
+        // l'ouverture pour la première) : chaque compte a des temps où ses entrées ne s'allument pas encore, puis ceux où
+        // elles s'allument.
         int Compte => reglages.tempsDAllumageDesEntrees * 2;
-        string SalleQuiCompte => "vague apres " + Compte + " : contact@nord-est contact@nord-ouest\nvague apres 8 : tireur@sud-est\n";
+        string SalleQuiCompte => "vague apres " + Compte + " : contact@nord-est contact@nord-ouest\nvague apres " + Compte + " : tireur@sud-est\n";
 
         static Renderer RepereDe(Transform entree) => entree.GetComponentInChildren<Renderer>(true);
 
@@ -564,9 +565,9 @@ namespace Larsen.Tests
             }
             Image(OUVERTURE + Compte);
             Assert.That(salle.VaguesParties, Is.EqualTo(1), "la vague n'entre pas quand le compte arrive à zéro");
-            Assert.That(salle.TempsAvantLaProchaineVague, Is.EqualTo(8), "la vague entrée, le compte ne passe pas à la suivante");
+            Assert.That(salle.TempsAvantLaProchaineVague, Is.EqualTo(Compte), "la vague entrée, le compte ne passe pas à la suivante");
 
-            Jouer(OUVERTURE + Compte, OUVERTURE + Compte + 8);
+            Jouer(OUVERTURE + Compte, OUVERTURE + Compte + Compte);
             Assert.That(salle.VaguesParties, Is.EqualTo(2));
             Assert.That(salle.TempsAvantLaProchaineVague, Is.EqualTo(-1), "toutes les vagues parties, le compte parle encore");
         }
@@ -681,6 +682,53 @@ namespace Larsen.Tests
             Assert.That(salle.EntreesAllumees, Is.Empty, "la vague entrée, ses entrées restent allumées");
             Assert.That(salle.entrees.Select(e => RepereDe(e).sharedMaterial), Has.All.SameAs(salle.matiereDesEntrees));
             Assert.That(salle.PointsAReperer, Is.EquivalentTo(salle.Ennemis.Select(e => e.transform)), "les ennemis entrés ne sont pas à repérer");
+        }
+
+        // Rouge d'abord : sur la salle livrée, les entrées de la première vague restent allumées de l'ouverture à son
+        // entrée, tout le compte, et le bandeau dit « par les disques allumés » ; avec `tempsDAllumageDesEntrees` à 4,
+        // aucune entrée n'est allumée à huit temps du départ.
+        [Test]
+        public void SurLaSalleLivreeLesEntreesDeLaPremiereVagueSontAllumeesDeLOuvertureASonEntreeEtLeBandeauLesNomme()
+        {
+            PoserLaSalle(PremierCoupTests.TexteLivre());
+            var bandeau = Poser(new GameObject("Bandeau d'essai")).AddComponent<BandeauDeLArene>();
+            bandeau.heros = controle;
+            bandeau.salle = salle;
+            Ouvrir();
+
+            var premiere = salle.Donnees.Vagues[0];
+            var noms = premiere.Ennemis.Select(e => e.Entree).Distinct().ToList();
+            Assert.That(noms, Is.Not.Empty, "la première vague de la salle livrée ne nomme aucune entrée : le test ne prouve rien");
+            Assert.That(noms, Has.None.Null, "un ennemi de la première vague ne nomme pas son entrée");
+            var attendues = noms.Select(nom => salle.entrees.Single(e => e.name == nom)).ToList();
+            Assert.That(salle.TempsAvantLaProchaineVague, Is.EqualTo(premiere.TempsApres), "à l'ouverture, le compte n'est pas le délai de la première vague");
+            Assert.That(salle.EntreesAllumees, Is.EquivalentTo(attendues), "à l'image qui lance la salle, les entrées de la première vague ne sont pas allumées");
+
+            int images = 0;
+            for (int i = 0; OUVERTURE + (double)i / IMAGES_PAR_TEMPS < OUVERTURE + premiere.TempsApres; i++)
+            {
+                Image(OUVERTURE + (double)i / IMAGES_PAR_TEMPS);
+                images++;
+                long reste = salle.TempsAvantLaProchaineVague;
+                string quand = "à " + reste + " temps de la première vague";
+                Assert.That(salle.VaguesParties, Is.EqualTo(0), "la première vague est entrée avant la fin du compte");
+                Assert.That(reste, Is.GreaterThanOrEqualTo(1), "le compte est tombé sous 1 avant l'entrée de la première vague");
+                Assert.That(salle.EntreesAllumees, Is.EquivalentTo(attendues), "les entrées de la première vague ne sont pas allumées, " + quand);
+                foreach (var entree in salle.entrees)
+                {
+                    var attendue = attendues.Contains(entree) ? salle.matiereDuCercle : salle.matiereDesEntrees;
+                    Assert.That(RepereDe(entree).sharedMaterial, Is.SameAs(attendue), "le repère de " + entree.name + " n'a pas sa matière, " + quand);
+                }
+                bandeau.Actualiser();
+                Assert.That(bandeau.Phrase, Is.EqualTo(string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, reste)), "le bandeau ne dit pas le compte, " + quand);
+                Assert.That(bandeau.Phrase, Does.Contain("par les disques allumés"), "le bandeau ne nomme pas les disques, " + quand);
+            }
+            Assert.That(images, Is.GreaterThanOrEqualTo(premiere.TempsApres * IMAGES_PAR_TEMPS), "le relevé n'a pas un temps d'images par temps du compte : il ne prouve rien");
+            Assert.That(salle.matiereDuCercle, Is.Not.SameAs(salle.matiereDesEntrees), "une entrée allumée ne se distingue pas");
+
+            Image(OUVERTURE + premiere.TempsApres);
+            Assert.That(salle.VaguesParties, Is.EqualTo(1), "la première vague n'entre pas sur son temps");
+            Assert.That(salle.EntreesAllumees, Is.Empty, "la vague entrée, ses entrées restent allumées");
         }
 
         // La relance éteint les entrées allumées et le compte.

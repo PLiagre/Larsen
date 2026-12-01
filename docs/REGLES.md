@@ -1831,11 +1831,13 @@ le panneau revient entier et le rappel se cache.
 droit de l'écran, quand l'écran ne dit pas seul ce qui se passe :
 
 - tant que la salle attend : « Entrer dans le cercle lance la salle : les
-  ennemis entrent par les bords et viennent à vous. Le mannequin clair encaisse
-  sans riposter : il sert à essayer ses gestes. » ;
-- la salle lancée, avant sa première vague : « Première vague dans 8 temps »,
-  le nombre étant les temps de combat qui restent avant la première vague, un de
-  moins à chaque temps ; la pause ne le fait pas avancer ;
+  ennemis entrent par les disques qui s'allument au sol et viennent à vous. Un
+  losange au bord de l'écran pointe vers ce que l'écran ne montre pas. » (le
+  losange est le repère au bord de l'écran, « La salle en scène ») ;
+- la salle lancée, avant sa première vague : « Première vague dans 8 temps, par
+  les disques allumés. », le nombre étant les temps de combat qui restent avant
+  la première vague, un de moins à chaque temps ; la pause ne le fait pas
+  avancer ;
 - pendant le combat : « Vague 2 sur 3. », la dernière vague entrée, sur leur
   nombre ;
 - la salle nettoyée : « Salle nettoyée : la porte est ouverte. La franchir
@@ -2169,6 +2171,9 @@ combat atteint.
 - **Les entrées allumées.** Pendant les `tempsDAllumageDesEntrees` derniers
   temps d'une vague due par ses temps, le disque de chacune de ses entrées prend
   la couleur froide de l'anneau ; il s'éteint quand elle entre, et à la relance.
+  Sur la salle livrée, ce sont les huit temps de son délai : les entrées de la
+  première vague s'allument à l'image qui lance la salle et restent allumées
+  tout le compte.
   Une vague partie par les ennemis restants entre sans compte, sans allumer ses
   entrées.
 - **Les repères au bord de l'écran** (`ReperesAuBord`, que la salle ajoute à son
@@ -2236,7 +2241,7 @@ fichier.
 | rayon du repère d'une entrée | `rayonDUneEntree` | 0,9 m |
 | épaisseur du repère d'une entrée | `epaisseurDUneEntree` | 0,04 m |
 | écart entre deux ennemis d'une même entrée | `ecartALEntree` | 2,2 m |
-| temps où s'allument les entrées d'une vague due | `tempsDAllumageDesEntrees` | 4 temps |
+| temps où s'allument les entrées d'une vague due | `tempsDAllumageDesEntrees` | 8 temps |
 | longueur d'un repère au bord de l'écran | `tailleDUnRepereAuBord` | 30 px |
 | épaisseur d'un repère au bord de l'écran | `largeurDUnRepereAuBord` | 18 px |
 | marge des repères au bord de l'écran | `margeDesReperesAuBord` | 12 px |
@@ -2309,7 +2314,13 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     s'allument sur ses derniers temps et pas avant, s'éteignent à son entrée et
     à la relance ; une vague partie par les ennemis restants n'en allume
     aucune ; le bandeau dit le compte à chaque temps, se tait sous la pause, le
-    redit à la reprise, et revient à l'attente à la relance.
+    redit à la reprise, et revient à l'attente à la relance ;
+  - sur la salle livrée, les entrées que nomme sa première vague sont
+    allumées, avec la matière du cercle et elles seules, de l'image qui lance la
+    salle jusqu'à l'image avant son entrée (au moins seize images par temps du
+    compte), le bandeau dit « par les disques allumés » à chacune, et à
+    l'entrée de la vague plus aucune n'est allumée (avec quatre temps
+    d'allumage, aucune entrée n'est allumée à huit temps du départ).
 - `PremierCoupTests` joue la salle livrée aux mesures de la scène (le cercle,
   les entrées, le mannequin sur le chemin), seize images par temps, le héros
   immobile dans le cercle : du temps d'ouverture au premier coup résolu, au
@@ -2350,8 +2361,9 @@ nettoyée, la porte ouverte dans le bord nord.
 Il lit le bandeau, essaie ses gestes sur le mannequin et regarde ce qui s'y
 écrit, entre dans le cercle quand il est prêt et nettoie la salle d'un trait.
 Il dit si le cercle se comprend sans lire le bandeau ; si huit temps avant la
-première vague, le compte au bandeau, les entrées allumées et les repères au
-bord de l'écran lui laissent voir venir les ennemis, ou s'ils gênent. Pendant le
+première vague, le compte au bandeau, les entrées allumées pendant tout ce
+compte et les repères au bord de l'écran lui laissent voir venir les ennemis, ou
+s'ils gênent. Pendant le
 compte, l'entrée nord-est se voit en haut de l'écran depuis le cercle : seule la
 nord-ouest a son repère, au bord gauche ; il n'y en a pas un second à chercher.
 Il dit si les vagues suivantes arrivent trop tôt (dès qu'il ne reste qu'un

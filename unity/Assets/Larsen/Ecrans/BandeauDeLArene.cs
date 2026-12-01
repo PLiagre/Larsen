@@ -9,8 +9,10 @@ namespace Larsen
     // Le bandeau de l'arène : une phrase sur un fond plein, dans le coin haut droit de l'écran, sur une toile posée par-dessus
     // le jeu, fabriquée par script au démarrage et jamais posée dans la scène. Il dit ce que l'écran ne montre pas seul. Le
     // milieu de l'écran reste libre : c'est là que le combat se joue.
-    //   - Tant que la salle attend : qu'entrer dans le cercle la lance, et à quoi sert le mannequin.
-    //   - Pendant le combat : le compte des temps avant la première vague, puis la vague où l'on en est.
+    //   - Tant que la salle attend : qu'entrer dans le cercle la lance, que les ennemis viennent des disques allumés au
+    //     sol, et que le losange au bord de l'écran pointe vers ce que l'écran ne montre pas.
+    //   - Pendant le combat : le compte des temps avant la première vague, par les disques allumés, puis la vague où
+    //     l'on en est.
     //   - La salle nettoyée : que la porte est ouverte, et ce que la franchir fait.
     //   - Sans salle, tant qu'un écran a pris la main (la pause ouverte) et quand le héros est tombé (l'écran de mort
     //     le dit), il est caché.
@@ -21,8 +23,8 @@ namespace Larsen
     public sealed class BandeauDeLArene : MonoBehaviour
     {
         public const string PHRASE_DE_L_ATTENTE =
-            "Entrer dans le cercle lance la salle : les ennemis entrent par les bords et viennent à vous. Le mannequin clair encaisse sans riposter : il sert à essayer ses gestes.";
-        public const string PHRASE_DU_COMPTE = "Première vague dans {0} temps";
+            "Entrer dans le cercle lance la salle : les ennemis entrent par les disques qui s'allument au sol et viennent à vous. Un losange au bord de l'écran pointe vers ce que l'écran ne montre pas.";
+        public const string PHRASE_DU_COMPTE = "Première vague dans {0} temps, par les disques allumés.";
         public const string PHRASE_DE_LA_VAGUE = "Vague {0} sur {1}.";
         public const string PHRASE_DE_LA_FIN = "Salle nettoyée : la porte est ouverte. La franchir relance la salle.";
 
