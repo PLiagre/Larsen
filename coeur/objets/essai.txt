@@ -1,0 +1,40 @@
+# Les objets d'essai : trois emplacements, quinze objets, les trois raretés.
+# Les couches d'un objet sont une donnée de l'objet : ici 0 pour un commun,
+# 1 pour un rare, 2 pour un légendaire.
+
+emplacements arme armure talisman
+
+# Les couches que le morceau rend disponibles quand on ne porte rien.
+couches-sans-objet 2
+# Les mesures pendant lesquelles le morceau joue toutes les couches du
+# nouveau plafond, après un changement d'équipement.
+apercu 2
+
+# Le poids de chaque rareté au tirage.
+poids commun 60
+poids rare 30
+poids legendaire 10
+
+# Le plafond de chaque effet, sommé sur les objets portés : des points de
+# dégâts, des mètres de dash, des crans de charge de l'ultime en moins.
+plafond degats 5
+plafond dash 1.5
+plafond ultime 3
+
+objet hache-rouillee : arme commun couches 0 degats 1
+objet tambour-de-poing : arme commun couches 0 ultime 1
+objet marteau-ampli : arme rare couches 1 degats 3
+objet lame-de-cable : arme rare couches 1 dash 1
+objet fendoir-hurlant : arme legendaire couches 2 degats 3
+
+objet cotte-de-fil : armure commun couches 0
+objet plastron-de-tole : armure commun couches 0 dash 0.5
+objet cuirasse-a-rivets : armure rare couches 1 degats 3
+objet armure-des-choeurs : armure legendaire couches 2 ultime 2
+
+objet jeton-de-cuivre : talisman commun couches 0
+objet dent-de-loup : talisman commun couches 0 degats 1
+objet rune-felee : talisman commun couches 0 ultime 1
+objet corne-de-signal : talisman rare couches 1 dash 0.5
+objet os-grave : talisman rare couches 1 ultime 1
+objet crane-a-lampes : talisman legendaire couches 2 degats 3

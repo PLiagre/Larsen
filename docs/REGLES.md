@@ -1558,11 +1558,18 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
 **Les seuils et le plafond**
 
 - Les couches ouvertes valent le nombre de seuils que le combo atteint (seuil ≤
-  combo), borné par `couchesDisponibles`, le plafond.
+  combo), borné par le plafond du combo.
 - Le premier seuil vaut 0 : la première couche joue toujours. Les couches
   s'ouvrent donc dans l'ordre et se referment dans l'ordre inverse.
-- Le plafond vaut 4 pour l'instant ; le butin le fixera plus tard. Le plafond
-  borne les couches, et le maximum borne le combo.
+- Le plafond part de `couchesDisponibles` (4 dans le jeu d'aujourd'hui). Le
+  butin le calcule d'après ce que le héros porte (« Le butin », « Le plafond des
+  couches ») ; le jeu ne le branche qu'avec le seuil, et le plafond reste 4
+  jusque-là. Le plafond borne les couches, et le maximum borne le combo.
+- **Le plafond change en cours de combo** (`Combo.ChangerLePlafond`), sans
+  toucher la valeur du combo, ni le délai de l'érosion, ni ce qu'elle a déjà
+  retiré : seules les couches ouvertes suivent. Un plafond hors de [1 ; nombre
+  de seuils], ou dont la dernière couche a un seuil au-dessus du maximum, est
+  refusé, et le plafond en place reste.
 - Des règles sont refusées à la construction : des seuils absents, vides, dont
   le premier n'est pas 0, ou qui ne montent pas strictement ; une chute, un
   délai ou un pas d'érosion inférieur à 1 ; un plafond hors de [1 ; nombre de
@@ -1785,7 +1792,12 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
   échantillon. Les temps qui restent avant l'érosion : le délai entier après
   un geste juste, même au maximum, un de moins à chaque temps, 0 pendant
   l'érosion et à combo nul ; un coup reçu qui laisse un combo ne les change
-  pas, un geste hors du temps ne les rend pas.
+  pas, un geste hors du temps ne les rend pas. Le plafond qui change : de 2 à
+  3 à combo 12, la valeur et les temps avant l'érosion ne bougent pas, les
+  couches ouvertes passent de 2 à 3, et l'érosion qui suit est celle d'un combo
+  resté à 2 ; il redescend à 2, elles reviennent à 2 ; un plafond de 0, de 5,
+  ou dont la dernière couche dépasse le maximum est refusé sans changer celui en
+  place.
 - `dotnet test coeur/Larsen.Coeur.sln --filter CouchesDuMorceau` : dix mille
   demandes au hasard, en tampons de 128 à 1 024 échantillons, sur cinq minutes à
   120 et 128 battements par minute. Chaque changement s'entend au premier
@@ -2568,6 +2580,226 @@ bouton du dash lui a fait faire un geste en se relevant ; si le morceau qui
 retombe à sa première couche sans s'arrêter lui convient, ou s'il attendait un
 vrai redémarrage ; si l'écran sombre cache trop l'endroit où il est tombé.
 
-## Les sections à venir
+## Le butin
 
-Chacune est écrite par le lot qui pose la règle : le butin.
+Le butin pose ce que le héros peut porter : des objets, chacun à son
+emplacement, avec sa rareté, les couches du morceau qu'il rend disponibles et
+au plus un effet plafonné sur un geste. Ce qu'il porte fixe jusqu'où son combo
+peut faire monter le morceau. Le code vit dans le cœur, en C# sans Unity
+(`coeur/Larsen.Coeur/Butin.cs`, `Equipement.cs`, `ApercuDesCouches.cs`,
+`Tirage.cs`, `GenerateurAGraine.cs`, `MesureDuTirage.cs`), et tous les chiffres
+dans un fichier d'objets. **Rien ne se joue encore** : ni objet au sol, ni
+écran, ni bouton. Le seuil des salles les fera jouer ; les effets ne sont que
+calculés et bornés ici, le héros les lira plus tard.
+
+### Le fichier d'objets
+
+Un fichier texte UTF-8 (avec ou sans marque d'ordre des octets, fins de ligne
+Windows ou Linux), **un réglage ou un objet par ligne**, dans l'ordre qu'on
+veut. `#` ouvre un commentaire jusqu'à la fin de la ligne. Les lignes vides
+sont ignorées. Les mots s'écrivent en minuscules, sans accent. Les nombres
+s'écrivent en chiffres, avec un point décimal, quelle que soit la langue de la
+machine.
+
+```
+emplacements <nom> …
+couches-sans-objet <n>
+apercu <mesures>
+poids <rareté> <n>
+plafond <effet> <valeur>
+objet <nom> : <emplacement> <rareté> couches <n> [<effet> <valeur>]
+```
+
+| ligne | unité | sens |
+|---|---|---|
+| `emplacements` | des noms | les emplacements des objets ; un objet par emplacement |
+| `couches-sans-objet` | couches, un entier ≥ 1 | les couches disponibles quand on ne porte rien |
+| `apercu` | mesures, un entier ≥ 1 | la durée de l'aperçu des couches après un changement d'équipement |
+| `poids` | un entier ≥ 0, une ligne par rareté | le poids de la rareté au tirage |
+| `plafond` | l'unité de l'effet, ≥ 0, une ligne par effet | le plus que la somme de l'effet sur les objets portés peut valoir |
+| `objet` | | un objet : son nom, son emplacement, sa rareté, ses couches (un entier ≥ 0), et au plus un effet avec sa valeur (≥ 0) |
+
+Les raretés s'écrivent `commun`, `rare`, `legendaire` ; les effets `degats`,
+`dash`, `ultime`. Un nom (d'objet, d'emplacement) s'écrit en lettres, chiffres,
+tirets et tirets bas.
+
+Le fichier d'essai, `coeur/objets/essai.txt`, sert aux tests et au relevé :
+trois emplacements (`arme`, `armure`, `talisman`) et quinze objets, sept
+communs, cinq rares et trois légendaires, un légendaire par emplacement. Ses
+communs rendent 0 couche, ses rares 1 et ses légendaires 2. Un objet par
+emplacement suffit à dépasser chaque plafond d'effet : 9 points de dégâts, 2 m
+de dash, 4 crans d'ultime.
+
+### Un fichier refusé
+
+Un fichier faux est refusé à la lecture, avec sa raison et sa ligne (-1 quand
+aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés :
+
+- un fichier introuvable ; un fichier vide (ni réglage ni objet) ; un fichier
+  sans objet ;
+- une clé inconnue, majuscule comprise, ou une ligne sans clé ;
+- un réglage manquant (`emplacements`, `couches-sans-objet`, `apercu`, le poids
+  de chaque rareté, le plafond de chaque effet), donné deux fois, sans valeur ou
+  avec une valeur de trop ;
+- une ligne `emplacements` vide, un emplacement nommé deux fois ou mal écrit ;
+- un emplacement ou une rareté inconnus ;
+- un nom d'objet en double, mal écrit, absent ou en deux mots ; un objet sans
+  « : » ;
+- des couches absentes, sans valeur, négatives, ou qui ne sont pas un entier ;
+- un effet inconnu, deux effets sur un objet, un effet sans valeur ;
+- une valeur d'effet négative (aucun malus) ou illisible (une virgule, un
+  signe plus, un point sans chiffre devant, des lettres) ;
+- un effet ou un plafond `ultime` qui n'est pas un nombre entier de crans ;
+- un poids négatif ou qui n'est pas un entier ; des poids tous nuls ;
+- un plafond d'effet négatif ou illisible ;
+- `couches-sans-objet` ou `apercu` sous 1, ou qui ne sont pas un entier.
+
+### Les emplacements, les raretés, les couches
+
+- **Les emplacements sont nommés dans le fichier** ; celui d'essai en a trois.
+  Un objet par emplacement : **équiper remplace** l'objet de l'emplacement et
+  **rend l'ancien** (rien s'il était vide). Un objet d'un autre butin est
+  refusé.
+- **Trois raretés** : commun, rare, légendaire.
+- **Chaque objet dit combien de couches il rend disponibles.** C'est une donnée
+  de l'objet, pas de sa rareté : un rare peut en rendre deux.
+
+### Le plafond des couches
+
+Plafond = `couches-sans-objet` + la somme des couches des objets portés, borné
+au nombre de couches du morceau (4). Avec le fichier d'essai : rien porté, 2 ;
+un rare, 3 ; un rare et un légendaire, 4, et pas 5.
+
+Le combo remplit jusqu'à ce plafond, avec ses seuils (0, 4, 10, 18). Le
+plafond change en cours de combo sans toucher sa valeur ni son érosion (« Le
+combo et les couches »).
+
+### L'aperçu
+
+Quand l'équipement change, le morceau joue **toutes les couches du nouveau
+plafond** pendant `apercu` mesures (2, soit 8 temps), à partir du premier
+début de mesure strictement après l'échantillon lu plus la marge, comme toute
+demande au plan des couches. Puis il revient à ce que le combo ouvre, au premier
+échantillon de la mesure qui suit l'aperçu.
+
+- L'aperçu se compte en mesures du morceau, sur l'horloge audio.
+- Un nouveau changement pendant l'aperçu le relance, depuis sa propre mesure.
+- **Le héros tombé garde la première couche**, aperçu ou non : il passe avant.
+  L'aperçu ne s'allonge pas pour autant, ses mesures continuent de passer.
+- Sur une carte qui finit, rien ne se programme après sa dernière mesure.
+
+### Les effets
+
+Un objet porte **au plus un effet** parmi trois :
+
+| effet | unité | ce qu'il ajoute |
+|---|---|---|
+| `degats` | points | au coup de l'attaque |
+| `dash` | mètres | à la distance du dash |
+| `ultime` | crans, un entier | en moins sur la charge qu'il faut à l'ultime |
+
+La somme de chaque effet sur les objets portés est **bornée par son plafond**,
+lu dans le fichier. Un équipement vide donne 0 à chaque effet. **Aucun malus** :
+une valeur négative est refusée.
+
+### Le tirage
+
+- **Une rareté selon ses poids**, des entiers : chaque rareté sort en
+  proportion de son poids sur la somme des poids. Une rareté de poids nul ne
+  sort jamais du tirage de la rareté.
+- **Puis un objet de cette rareté qui n'est pas porté**, chacun aussi probable.
+  S'il n'en reste aucun, l'objet vient de la rareté d'en dessous.
+- **Le premier tirage d'une tentative est au moins rare** : un commun tiré
+  devient rare, et ce tirage ne descend pas sous rare. Le légendaire garde son
+  poids. Ce plancher ne vaut que pour le premier tirage, qu'il rende un objet
+  ou non.
+- **Une absence se déclare** : quand aucun objet libre n'a la rareté tirée ni
+  une rareté d'en dessous permise, le tirage ne rend rien. Il ne prend jamais
+  un objet d'une rareté au-dessus.
+- **Le hasard sort d'un générateur écrit dans le cœur**, SplitMix64, à graine
+  donnée : des opérations entières sur 64 bits, la même suite sous dotnet comme
+  sous Unity. Un entier sous n se tire sans biais, en rejetant les tirages qui
+  tombent sous le reste de 2^64 par n. Jamais l'horloge du système, jamais le
+  générateur de la plateforme : le contrôle `ProjetSansUnity` refuse les deux
+  dans les sources du cœur.
+
+### Les réglages du butin
+
+Ces chiffres vivent dans `coeur/objets/essai.txt`, le fichier d'essai, et un
+test garde ce tableau égal au fichier. Le fichier du jeu viendra avec le seuil.
+
+| réglage | clé | valeur |
+|---|---|---|
+| couches disponibles sans objet | `couches-sans-objet` | 2 couches |
+| durée de l'aperçu | `apercu` | 2 mesures |
+| poids du commun | `poids commun` | 60 |
+| poids du rare | `poids rare` | 30 |
+| poids du légendaire | `poids legendaire` | 10 |
+| plafond des dégâts ajoutés | `plafond degats` | 5 points |
+| plafond de la distance de dash ajoutée | `plafond dash` | 1,5 m |
+| plafond des crans d'ultime en moins | `plafond ultime` | 3 crans |
+
+**À revoir à la démo** :
+
+- le plancher du premier tirage est lu comme un plancher : un commun tiré
+  devient rare, et le légendaire garde ses 10 %. L'autre lecture referait le
+  tirage entre rare et légendaire seuls, et donnerait 25 % de légendaires au
+  premier tirage ;
+- le premier tirage consomme le plancher même quand il ne rend rien. L'autre
+  lecture garderait le plancher jusqu'au premier objet sorti ; quand tous les
+  rares et les légendaires sont portés, plus rien ne sortirait ;
+- le héros tombé passe avant l'aperçu, et l'aperçu ne s'allonge pas pour
+  autant.
+
+### Ses preuves
+
+```
+dotnet test coeur/Larsen.Coeur.sln --filter Butin
+dotnet test coeur/Larsen.Coeur.sln --filter Tirage
+dotnet test coeur/Larsen.Coeur.sln --filter Apercu
+dotnet test coeur/Larsen.Coeur.sln --filter Combo
+dotnet test coeur/Larsen.Coeur.sln --filter ProjetSansUnity
+dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages]]]
+```
+
+- `Butin` : la lecture du fichier d'essai et son format (marque d'ordre des
+  octets, fins de ligne Windows, commentaires, ordre libre, point décimal sous
+  une langue française) ; un cas par refus, avec sa raison et sa ligne ; équiper
+  remplace et rend l'ancien ; le plafond des couches pour chacun des 210
+  équipements du fichier d'essai (un objet ou rien par emplacement), dérivé des
+  couches lues, jamais au-delà de 4, la borne éprouvée ; rien, 2 ; un rare, 3 ;
+  un rare et un légendaire, 4 et pas 5 ; trois objets dont l'effet `degats` fait
+  9 n'en donnent que 5 ; le dash et l'ultime bornés de même ; un équipement
+  vide donne 0 à chaque effet ; le tableau ci-dessus égal au fichier.
+- `Tirage` : la suite de référence de SplitMix64 ; même graine, même suite,
+  de nombres et d'objets ; sur 10 000 tirages par graine, pour cinq graines, la
+  part de chaque rareté est à 2 points de son poids ; le premier tirage est au
+  moins rare, sur cent graines, et seulement lui ; aucun objet porté ne sort ;
+  les légendaires portés, leur part tombe sur le rare ; rien de libre au
+  plancher, le premier tirage ne rend rien ; un relevé vide échoue ; des
+  tirages à 40 / 40 / 20 mesurés contre les poids d'essai font échouer la
+  mesure, comme un tirage qui ne peut pas sortir une rareté.
+- `Apercu` : à combo nul, un changement d'équipement à quatre places de la
+  mesure, à 120 battements par minute (la carte d'essai, 48 000 Hz) et à 128
+  (44 100 Hz, décalée) : le plan reçoit le plafond au premier début de mesure
+  après l'échantillon lu plus la marge, puis les couches du combo exactement 2
+  mesures (8 temps) plus tard, les deux sur un premier échantillon de mesure,
+  calculé en décimal ; sans aperçu, ou avec un aperçu d'une ou de trois mesures,
+  la vérification échoue ; le héros tombé pendant l'aperçu ramène la première
+  couche ; un nouveau changement relance l'aperçu.
+- `Combo` : le plafond qui change (« Le combo et les couches »).
+- `ProjetSansUnity` : ni Unity, ni horloge du système, ni hasard sans graine
+  dans le cœur.
+- Le relevé imprime les objets lus, les tirages d'une graine par rareté avec la
+  part de son poids et l'écart, et le plafond de trois équipements pris dans le
+  fichier. Il rend 0 si les parts suivent les poids, 1 sinon ou si le relevé est
+  vide, 2 si le fichier est refusé ou un argument illisible. Sur 20 tirages, la
+  graine 1 tombe pile sur 60 / 30 / 10 ; la graine 2 en est loin.
+
+### Ce que le propriétaire essaiera au seuil
+
+Rien ne se joue avec ce lot. Avec le seuil, il équipera un objet rare au vol et
+dira : si deux mesures d'aperçu suffisent pour entendre ce que l'objet ouvre,
+ou si c'est trop long quand le combat reprend ; si le retour à ce que son combo
+ouvre se comprend, ou s'il croit avoir perdu la couche ; si un premier objet au
+moins rare fait plaisir sans rendre les suivants fades.

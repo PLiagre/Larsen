@@ -12,6 +12,7 @@ namespace Larsen.Coeur.Releve
     ///
     /// Usage : dotnet run --project coeur/Larsen.Coeur.Releve -- [carte [fréquence [durée en secondes]]]
     ///         dotnet run --project coeur/Larsen.Coeur.Releve -- salle [salle [carte]]   (le relevé d'une salle : `ReleveDeLaSalle`)
+    ///         dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages]]]   (le relevé du butin et de son tirage : `ReleveDuButin`)
     ///   carte      un fichier de carte, lu depuis le dossier courant ; par défaut cartes/essai-120.txt du dossier coeur/
     ///   fréquence  des échantillons par seconde, un entier positif ; par défaut 48000
     ///   durée      des secondes, un nombre positif ; par défaut 300
@@ -48,6 +49,14 @@ namespace Larsen.Coeur.Releve
                 string? carteParDefaut = CheminDeLaCarteParDefaut();
                 string? dossierDuCoeur = carteParDefaut == null ? null : Path.GetDirectoryName(Path.GetDirectoryName(carteParDefaut));
                 return ReleveDeLaSalle.Executer(new ArraySegment<string>(args, 1, args.Length - 1), dossierDuCoeur, Console.Out, Console.Error);
+            }
+
+            // « butin » en premier argument : le relevé du butin et de son tirage.
+            if (args.Length > 0 && args[0] == ReleveDuButin.Commande)
+            {
+                string? carteParDefaut = CheminDeLaCarteParDefaut();
+                string? dossierDuCoeur = carteParDefaut == null ? null : Path.GetDirectoryName(Path.GetDirectoryName(carteParDefaut));
+                return ReleveDuButin.Executer(new ArraySegment<string>(args, 1, args.Length - 1), dossierDuCoeur, Console.Out, Console.Error);
             }
 
             if (args.Length > 3)
