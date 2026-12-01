@@ -28,8 +28,10 @@ namespace Larsen
     //       - à combo non nul, les marques toutes éteintes : « · retombe : −n par temps », n étant l'érosion d'un temps, à
     //         la place des marques et de leurs mots, qui se cachent ;
     //       - à combo nul : rien après « Combo 0 », puisqu'il n'y a rien à perdre.
-    //     Sa seconde ligne, dessous, à la marge, dit le prochain seuil des couches disponibles, ou que toutes sont
-    //     ouvertes : elle ne se lit pas comme la suite des marques. La rangée commence à la marge de la jauge,
+    //     Sa seconde ligne, dessous, à la marge, dit le prochain seuil des couches que le plafond porté ouvre (celui du
+    //     combo du héros, qui suit son équipement), ou, au-delà du dernier, « couches ouvertes : p sur n », p le plafond
+    //     porté et n les couches disponibles : elle se refait quand le plafond change, même si le combo ne bouge pas, et
+    //     ne se lit pas comme la suite des marques. La rangée commence à la marge de la jauge,
     //     `ecartSousLUltime` sous le bas de la jauge de l'ultime ; le rectangle de chaque élément se calcule des réglages
     //     (`ZoneDe`, `RectangleDeLaRangee`), jamais du texte mesuré, et `FautesDeLaRangee` liste ceux qui se chevauchent.
     //   - Les couleurs sont froides, jamais celle du danger, réservée aux attaques ennemies.
@@ -45,7 +47,7 @@ namespace Larsen
         public const string TEMPS = "temps";
         public const string RETOMBE_PAR_TEMPS = "· retombe : −{0} par temps";
         public const string PROCHAINE_COUCHE = "prochaine couche à {0}";
-        public const string TOUTES_LES_COUCHES = "toutes les couches ouvertes";
+        public const string COUCHES_OUVERTES = "couches ouvertes : {0} sur {1}";
 
         // Les noms que `FautesDeLaRangee` donne aux éléments.
         static readonly Dictionary<ElementDeLaRangee, string> NOMS = new Dictionary<ElementDeLaRangee, string>
@@ -74,6 +76,8 @@ namespace Larsen
         readonly List<Image> marques = new List<Image>();
         // La valeur que portent les textes ; -1 tant qu'aucune n'est écrite.
         int valeurEcrite = -1;
+        // Le plafond que dit la phrase du seuil ; -1 tant qu'aucun n'est écrit.
+        int plafondEcrit = -1;
 
         public Canvas Toile => toile != null ? toile.GetComponent<Canvas>() : null;
         public Text Affichage => affichage;
@@ -251,22 +255,25 @@ namespace Larsen
             return fautes;
         }
 
-        // Le premier seuil des couches disponibles qui dépasse `valeur` : la couche que le combo ouvrira ensuite ; -1
-        // quand toutes les couches disponibles sont ouvertes.
-        public static int ProchainSeuil(ReglagesDesCouches couches, int valeur)
+        // Le premier seuil des couches que `plafond` ouvre qui dépasse `valeur` : la couche que le combo ouvrira ensuite ;
+        // -1 quand le plafond est atteint.
+        public static int ProchainSeuil(ReglagesDesCouches couches, int plafond, int valeur)
         {
             if (couches.seuils == null) return -1;
-            int disponibles = Mathf.Min(couches.couchesDisponibles, couches.seuils.Length);
-            for (int i = 0; i < disponibles; i++)
+            int ouvertes = Mathf.Min(plafond, couches.seuils.Length);
+            for (int i = 0; i < ouvertes; i++)
                 if (couches.seuils[i] > valeur) return couches.seuils[i];
             return -1;
         }
 
-        // La phrase du seuil pour un combo de `valeur`.
-        public static string PhraseDuSeuil(ReglagesDesCouches couches, int valeur)
+        // La phrase du seuil pour un combo de `valeur` sous un plafond de `plafond` couches : la prochaine couche, ou, au-delà
+        // du dernier seuil du plafond, les couches ouvertes sur celles que le morceau a de disponibles.
+        public static string PhraseDuSeuil(ReglagesDesCouches couches, int plafond, int valeur)
         {
-            int prochain = ProchainSeuil(couches, valeur);
-            return prochain < 0 ? TOUTES_LES_COUCHES : string.Format(CultureInfo.InvariantCulture, PROCHAINE_COUCHE, prochain);
+            int prochain = ProchainSeuil(couches, plafond, valeur);
+            if (prochain >= 0) return string.Format(CultureInfo.InvariantCulture, PROCHAINE_COUCHE, prochain);
+            int seuils = couches.seuils != null ? couches.seuils.Length : 0;
+            return string.Format(CultureInfo.InvariantCulture, COUCHES_OUVERTES, Mathf.Min(plafond, seuils), Mathf.Min(couches.couchesDisponibles, seuils));
         }
 
         // Fabrique la toile une seule fois : le nombre et son mot, puis la rangée fixe. Aucun EventSystem : le compteur ne
@@ -312,6 +319,7 @@ namespace Larsen
 
             FabriquerLaRangee();
             valeurEcrite = -1;
+            plafondEcrit = -1;
             Actualiser();
         }
 
@@ -385,15 +393,21 @@ namespace Larsen
             }
             float echelle = Toile.scaleFactor > 0 ? Toile.scaleFactor : 1;
             affichage.rectTransform.anchoredPosition = PositionALEcran / echelle;
-            // Les textes ne se réécrivent que quand la valeur change : aucune chaîne fabriquée aux images où rien ne bouge.
+            // Les textes ne se réécrivent que quand la valeur change, et la phrase du seuil aussi quand le plafond change :
+            // aucune chaîne fabriquée aux images où rien ne bouge.
             int valeur = combo.Valeur;
+            int plafond = combo.Plafond;
             if (valeur != valeurEcrite)
             {
                 affichage.text = valeur.ToString(CultureInfo.InvariantCulture);
                 texteFixe.text = string.Format(CultureInfo.InvariantCulture, TEXTE_FIXE, valeur);
                 erosion.text = string.Format(CultureInfo.InvariantCulture, RETOMBE_PAR_TEMPS, reglages.erosionParTemps);
-                seuil.text = PhraseDuSeuil(reglages, valeur);
+            }
+            if (valeur != valeurEcrite || plafond != plafondEcrit)
+            {
+                seuil.text = PhraseDuSeuil(reglages, plafond, valeur);
                 valeurEcrite = valeur;
+                plafondEcrit = plafond;
             }
             affichage.enabled = valeur > 0 && devant;
             // Le mot suit la fin du nombre : sa largeur est celle du nombre écrit, donc du texte courant.

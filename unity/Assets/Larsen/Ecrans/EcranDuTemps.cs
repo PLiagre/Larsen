@@ -685,7 +685,9 @@ namespace Larsen
             lignesDeLaPage.Clear();
             phrasesDeLaPage.Clear();
             lignesDeLaPage.AddRange(LegendesDesCommandes.Lignes(heros.Entrees, Entrees, r, NomDeLaTouche));
-            phrasesDeLaPage.AddRange(PanneauDesCommandes.PhrasesDuPanneau(heros.reglages, horloge.couches));
+            var couches = horloge.couches;
+            int plafond = combo != null ? combo.Plafond : couches != null ? couches.couchesDisponibles : 0;
+            phrasesDeLaPage.AddRange(PanneauDesCommandes.PhrasesDuPanneau(heros.reglages, couches, plafond));
 
             float largeur = LargeurDUneColonne(r);
             float debut = r.margeDeLaPage + r.hauteurDuTitreDeLaPage + r.ecartEntreLesTextesDeLaPage;

@@ -229,19 +229,10 @@ namespace Larsen.Captures
                 throw new InvalidOperationException("la phrase du seuil dit « " + compteur.Seuil.text + " »" + (compteur.Seuil.enabled ? "" : " (cachée)") + " au lieu de « " + phrase + " »");
         }
 
-        // La phrase du prochain seuil que le compteur doit dire pour un combo de `valeur` : le premier seuil des couches
-        // disponibles au-dessus du combo, ou toutes les couches ouvertes.
-        static string PhraseAttendue(ComboDuHeros combo, int valeur)
-        {
-            int suivant = -1;
-            for (int i = 0; i < Math.Min(combo.reglages.couchesDisponibles, combo.reglages.seuils.Length); i++)
-            {
-                if (combo.reglages.seuils[i] <= valeur) continue;
-                suivant = combo.reglages.seuils[i];
-                break;
-            }
-            return suivant < 0 ? "toutes les couches ouvertes" : "prochaine couche à " + suivant;
-        }
+        // La phrase du prochain seuil que le compteur doit dire pour un combo de `valeur` : la règle du compteur, sous le
+        // plafond que le combo porte.
+        static string PhraseAttendue(ComboDuHeros combo, int valeur) =>
+            CompteurDuCombo.PhraseDuSeuil(combo.reglages, combo.Plafond, valeur);
 
         static T Retrouver<T>() where T : UnityEngine.Object
         {

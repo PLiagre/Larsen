@@ -563,12 +563,13 @@ namespace Larsen.Tests
             Assert.That(compteur.RangeeVisible, Is.True);
         }
 
-        // Le prochain seuil est le premier des couches disponibles au-dessus du combo ; au-delà du dernier, toutes sont
-        // ouvertes.
+        // Sans équipement relié, le plafond est celui des couches disponibles : le prochain seuil est le premier de ces
+        // couches au-dessus du combo ; au-delà du dernier, « couches ouvertes : p sur n », p et n étant ici les mêmes.
         [Test]
-        public void LaRangeeDitLeProchainSeuilDesCouchesDisponibles()
+        public void LaRangeeDitLeProchainSeuilDesCouchesDuPlafond()
         {
             Assert.That(couches.couchesDisponibles, Is.GreaterThanOrEqualTo(3), "il faut trois couches disponibles pour voir le seuil avancer");
+            Assert.That(combo.Plafond, Is.EqualTo(couches.couchesDisponibles), "sans équipement, le plafond n'est pas celui des couches disponibles");
             Monter(couches.seuils[1]);
             compteur.Actualiser();
             Assert.That(compteur.Seuil.text, Is.EqualTo("prochaine couche à " + couches.seuils[2]), "au seuil de la deuxième couche");
@@ -577,12 +578,76 @@ namespace Larsen.Tests
             Monter(dernier - combo.Valeur);
             compteur.Actualiser();
             Assert.That(combo.Valeur, Is.EqualTo(dernier));
-            Assert.That(compteur.Seuil.text, Is.EqualTo(CompteurDuCombo.TOUTES_LES_COUCHES));
+            Assert.That(compteur.Seuil.text, Is.EqualTo("couches ouvertes : " + couches.couchesDisponibles + " sur " + couches.couchesDisponibles));
 
-            // Le plafond borne le seuil annoncé : une couche au-delà ne s'ouvre pas.
-            couches.couchesDisponibles = 2;
-            Assert.That(CompteurDuCombo.PhraseDuSeuil(couches, couches.seuils[1]), Is.EqualTo(CompteurDuCombo.TOUTES_LES_COUCHES), "le seuil annoncé ignore le plafond");
-            Assert.That(CompteurDuCombo.PhraseDuSeuil(couches, 0), Is.EqualTo("prochaine couche à " + couches.seuils[1]));
+            // Un plafond plus bas borne le seuil annoncé : une couche au-delà ne s'ouvre pas.
+            Assert.That(CompteurDuCombo.PhraseDuSeuil(couches, 2, couches.seuils[1]), Is.EqualTo("couches ouvertes : 2 sur " + couches.couchesDisponibles), "le seuil annoncé ignore le plafond");
+            Assert.That(CompteurDuCombo.PhraseDuSeuil(couches, 2, 0), Is.EqualTo("prochaine couche à " + couches.seuils[1]));
+        }
+
+        // Sous un plafond de 2 puis de 3, à chaque valeur du combo, la phrase ne nomme jamais une couche que le plafond
+        // n'ouvre pas ; au-delà du dernier seuil du plafond, elle dit les couches ouvertes sur celles qui sont disponibles.
+        [Test]
+        public void LaPhraseDuSeuilNeNommeJamaisUneCoucheAuDelaDuPlafond()
+        {
+            Assert.That(couches.couchesDisponibles, Is.EqualTo(4), "les réglages livrés n'ont pas quatre couches disponibles");
+            Assert.That(couches.seuils.Length, Is.GreaterThan(3), "il faut des seuils au-delà du plus haut plafond essayé");
+            for (int plafond = 2; plafond <= 3; plafond++)
+            {
+                var interdites = couches.seuils.Skip(plafond).Select(s => "prochaine couche à " + s).ToList();
+                Assert.That(interdites, Is.Not.Empty, "aucune phrase interdite sous un plafond de " + plafond + " : le test ne prouve rien");
+                int dernierDuPlafond = couches.seuils[plafond - 1];
+                Assert.That(couches.comboMaximal, Is.GreaterThanOrEqualTo(dernierDuPlafond), "le combo ne monte jamais jusqu'au dernier seuil d'un plafond de " + plafond);
+                string ouvertes = "couches ouvertes : " + plafond + " sur " + couches.couchesDisponibles;
+                int auDela = 0;
+                for (int valeur = 0; valeur <= couches.comboMaximal; valeur++)
+                {
+                    string phrase = CompteurDuCombo.PhraseDuSeuil(couches, plafond, valeur);
+                    Assert.That(interdites, Does.Not.Contain(phrase), "un plafond de " + plafond + " et un combo de " + valeur + " : la phrase annonce une couche qu'il n'ouvre pas");
+                    if (valeur >= dernierDuPlafond)
+                    {
+                        Assert.That(phrase, Is.EqualTo(ouvertes), "un plafond de " + plafond + " et un combo de " + valeur);
+                        auDela++;
+                    }
+                    else
+                    {
+                        int prochain = couches.seuils.Take(plafond).First(s => s > valeur);
+                        Assert.That(phrase, Is.EqualTo("prochaine couche à " + prochain), "un plafond de " + plafond + " et un combo de " + valeur);
+                    }
+                }
+                Assert.That(auDela, Is.GreaterThan(0), "aucun combo n'atteint le dernier seuil d'un plafond de " + plafond);
+            }
+        }
+
+        // Le compteur lit le plafond que le combo porte : sans objet, deux couches ; un rare porté en ouvre une troisième, et
+        // la phrase le dit sans que le combo ait bougé ; vidé, le plafond revient et la phrase aussi.
+        [Test]
+        public void LaRangeeSuitLePlafondDeLEquipementSansQueLeComboBouge()
+        {
+            var equipement = Poser(new GameObject("Équipement d'essai")).AddComponent<EquipementDuHeros>();
+            equipement.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            Assert.That(equipement.Preparer(), Is.True, "le fichier d'objets du jeu est refusé : " + equipement.Refus);
+            combo.equipement = equipement;
+            combo.Brancher();
+            string sansObjet = "couches ouvertes : 2 sur " + couches.couchesDisponibles;
+
+            Assert.That(combo.Plafond, Is.EqualTo(2), "sans objet, le plafond n'est pas de deux couches : le test ne prouve rien");
+            Monter(couches.seuils[1]);
+            compteur.Actualiser();
+            Assert.That(compteur.Seuil.text, Is.EqualTo(sansObjet), "sans objet, au seuil de la deuxième couche");
+
+            int valeur = combo.Valeur;
+            var rare = equipement.Butin.Objets.First(o => o.Rarete == Larsen.Coeur.Rarete.Rare);
+            equipement.Echanger(rare.Emplacement, rare);
+            Assert.That(combo.Plafond, Is.EqualTo(3), "un rare porté n'ouvre pas une troisième couche : le test ne prouve rien");
+            compteur.Actualiser();
+            Assert.That(combo.Valeur, Is.EqualTo(valeur), "équiper a fait bouger le combo");
+            Assert.That(compteur.Seuil.text, Is.EqualTo("prochaine couche à " + couches.seuils[2]), "un rare porté");
+
+            equipement.Vider();
+            compteur.Actualiser();
+            Assert.That(combo.Valeur, Is.EqualTo(valeur), "vider l'équipement a fait bouger le combo");
+            Assert.That(compteur.Seuil.text, Is.EqualTo(sansObjet), "l'équipement vidé");
         }
 
         [Test]
@@ -674,7 +739,12 @@ namespace Larsen.Tests
                 Assert.That(texte.preferredWidth, Is.LessThanOrEqualTo(largeur), "« " + texte.text + " » déborde de sa place");
                 Assert.That(texte.preferredHeight, Is.LessThanOrEqualTo(couches.hauteurDeLaRangeeDuCombo), "« " + texte.text + " » est plus haut que la rangée");
             }
-            var phrases = new List<string> { CompteurDuCombo.TOUTES_LES_COUCHES };
+            // Toutes les phrases des couches ouvertes, p et n parcourant 1 au nombre de seuils : la plus large y est.
+            var phrases = new List<string>();
+            for (int p = 1; p <= couches.seuils.Length; p++)
+                for (int n = 1; n <= couches.seuils.Length; n++)
+                    phrases.Add(string.Format(CompteurDuCombo.COUCHES_OUVERTES, p, n));
+            Assert.That(phrases, Is.Not.Empty, "aucune phrase des couches ouvertes : le contrôle de largeur ne prouve rien");
             phrases.AddRange(couches.seuils.Select(s => string.Format(CompteurDuCombo.PROCHAINE_COUCHE, s)));
             foreach (var phrase in phrases)
             {

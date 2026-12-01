@@ -133,12 +133,14 @@ namespace Larsen
         // Ce que compte le combo, avec les chiffres de ses règles : ce qui le fait monter, ce qu'un coup reçu retire, les
         // carrés à côté du combo qui s'éteignent un par temps sans geste juste (les temps qui restent avant qu'il retombe),
         // ce que l'érosion retire une fois tous éteints, et les combos où le morceau gagne une couche (les seuils des couches
-        // disponibles, sauf le premier, qui joue toujours). Sans couche à gagner, la phrase ne parle pas du morceau.
-        public static string PhraseDuCombo(ReglagesDesCouches couches)
+        // que le plafond porté ouvre, dans la limite des couches disponibles, sauf le premier, qui joue toujours). Sans couche
+        // à gagner, la phrase ne parle pas du morceau.
+        public static string PhraseDuCombo(ReglagesDesCouches couches, int plafond)
         {
             if (couches == null) throw new InvalidOperationException(PREFIXE + "sans les réglages des couches, ce que compte le combo n'est pas connu");
             string phrase = string.Format(PHRASE_DU_COMBO, couches.chuteSurUnCoup, couches.tempsAvantLErosion, couches.erosionParTemps);
-            var seuils = (couches.seuils ?? new int[0]).Take(couches.couchesDisponibles).Skip(1).Select(s => s.ToString(CultureInfo.InvariantCulture)).ToList();
+            int ouvertes = Math.Min(plafond, couches.couchesDisponibles);
+            var seuils = (couches.seuils ?? new int[0]).Take(ouvertes).Skip(1).Select(s => s.ToString(CultureInfo.InvariantCulture)).ToList();
             if (seuils.Count == 0) return phrase;
             string liste = seuils.Count == 1 ? seuils[0] : string.Join(", ", seuils.Take(seuils.Count - 1)) + " et " + seuils[seuils.Count - 1];
             return phrase + string.Format(PHRASE_DES_COUCHES, liste);

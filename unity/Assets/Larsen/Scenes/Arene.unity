@@ -210,6 +210,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   heros: {fileID: 1100000006}
   salle: {fileID: 2100000003}
+  combo: {fileID: 1500000003}
 --- !u!1 &1800000001
 GameObject:
   m_ObjectHideFlags: 0

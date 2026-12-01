@@ -1742,9 +1742,14 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
   - à combo nul : rien d'autre que « Combo 0 », ni mot ni marque, puisqu'il
     n'y a rien à perdre.
 - La ligne du seuil, à la marge, dans `largeurDuSeuil` pixels, dit « prochaine
-  couche à s », où s est le premier des seuils des couches disponibles qui
-  dépasse le combo ; « toutes les couches ouvertes » au-delà du dernier. Elle
-  est sur sa propre ligne pour ne pas se lire comme la suite des marques.
+  couche à s », où s est le premier des seuils **du plafond porté** (« Le
+  butin » : ce que le héros équipe) qui dépasse le combo ; au-delà du dernier,
+  « couches ouvertes : p sur n », p étant le plafond porté et n
+  `couchesDisponibles`. Sans objet, le plafond est de 2 couches : « couches
+  ouvertes : 2 sur 4 » dès que le combo atteint le seuil de la deuxième. Un
+  objet équipé ou rendu change la ligne à l'image de l'échange, sans que le
+  combo bouge. Sans équipement relié, p vaut n. Elle est sur sa propre ligne
+  pour ne pas se lire comme la suite des marques.
 - Aucune règle du combo ne change : la rangée montre ce que le combo fait déjà.
 - Ses couleurs (`couleurDuTexteDuCombo`, `couleurDesMotsDuDelai`,
   `couleurDUneMarqueAllumee`, `couleurDUneMarqueEteinte`, `couleurDuSeuil`)
@@ -1871,7 +1876,14 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
     le combo ; à 1280 × 720, 1600 × 900, 1920 × 1080 et 1280 × 800, la rangée
     agrandie (ses deux lignes) ne couvre ni le héros, ni le disque de sol, ni
     la Vie, ni l'Ultime, ni le bandeau, et une rangée posée sur l'Ultime est
-    vue fautive ;
+    vue fautive ; la ligne du seuil ne nomme, sous un plafond de 2 puis de 3, à
+    chaque valeur du combo, aucune couche au-delà du plafond, et dit
+    exactement « couches ouvertes : 2 sur 4 » (resp. « 3 sur 4 ») au-delà de
+    son dernier seuil ; par un vrai héros et l'équipement du jeu, sans objet
+    elle dit « couches ouvertes : 2 sur 4 » au seuil de la deuxième couche, un
+    rare équipé la change en « prochaine couche à 10 » sans que le combo
+    bouge, et l'équipement vidé la ramène ; toutes les phrases « couches
+    ouvertes : p sur n » tiennent dans `largeurDuSeuil` ;
   - `ButinSurLeSeuilTests`, par un vrai héros et l'équipement du jeu, horloge
     posée par le test : à combo 12 sans objet, le plan veut 2 couches ; un rare
     équipé à l'échantillon s passe le plafond à 3 à cette image, et le plan date
@@ -1921,10 +1933,14 @@ bas gauche de l'écran :
   temps, −`chuteSurUnCoup` par coup reçu ; sans geste juste, les carrés à côté du
   combo, ceux de la rangée fixe du coin haut gauche, s'éteignent, un par temps :
   les `tempsAvantLErosion` éteints, −`erosionParTemps` par temps ; aux `seuils` des
-  couches disponibles, sauf le premier, le morceau gagne une couche). Avec les
-  réglages livrés : « Combo : +1 par geste sur le temps, −8 par coup reçu. Sans geste
-  juste, les carrés à côté du combo s'éteignent, un par temps ; les 4 éteints, −1 par
-  temps. À 4, 10 et 18 de combo, le morceau gagne une couche. » Chaque chiffre de
+  couches que le plafond porté ouvre, sauf le premier, le morceau gagne une couche).
+  Sans objet, le plafond est de 2 couches : « Combo : +1 par geste sur le temps, −8
+  par coup reçu. Sans geste juste, les carrés à côté du combo s'éteignent, un par
+  temps ; les 4 éteints, −1 par temps. À 4 de combo, le morceau gagne une couche. »
+  Un rare équipé en ouvre une troisième : « À 4 et 10 de combo, … ». Sans combo
+  relié au panneau, le plafond est celui des couches disponibles : « À 4, 10 et 18
+  de combo, … ». La phrase change quand l'équipement change, à l'image où le panneau
+  s'actualise, sans bouger d'un pixel : ses rangées sont réservées. Chaque chiffre de
   la phrase du combo se lit dans `ReglagesDesCouches` : elle change avec eux,
   et le panneau ne la porte pas quand le morceau n'a pas ses couches. Une
   sixième phrase dit l'ultime : chaque geste sur le temps ajoute
@@ -2090,8 +2106,12 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     à la formule des réglages ; chaque texte tient dans sa hauteur (un panneau trop
     étroit est vu fautif) et n'y laisse aucune rangée vide (une rangée de trop est
     vue) ; la phrase du combo nomme les carrés à côté du combo, dit les chiffres des réglages des couches, change
-    avec eux, ne dit que les couches disponibles, et manque quand le morceau n'a
-    pas ses couches ; le panneau se cache tant qu'un écran a pris la main, rappel
+    avec eux, ne dit que les couches du plafond (borné aux couches disponibles : un
+    plafond de 2, de 3 ou de 1 donne un seul seuil, deux, ou aucun), et manque quand
+    le morceau n'a pas ses couches ; relié à un combo et à un vrai équipement, le
+    panneau cite, sans objet, le seul seuil « À 4 de combo », un rare équipé et le
+    panneau actualisé, « À 4 et 10 de combo », l'équipement vidé, de nouveau le seul
+    seuil, sans que le panneau bouge d'un pixel ; le panneau se cache tant qu'un écran a pris la main, rappel
     compris ; ce qui se voit se décide en une fonction pure (écran ouvert : rien ;
     combat : la toile et le rappel ; sinon la toile et le panneau) ; le rappel dit
     « Pause, commandes et règles : Start | Échap » tiré de la ligne de la pause, n'est

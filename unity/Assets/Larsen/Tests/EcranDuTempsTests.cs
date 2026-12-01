@@ -1735,11 +1735,11 @@ namespace Larsen.Tests
                 Assert.That(ecran.TextesDeLaPage.Select(t => t.text), Is.EqualTo(panneau.Textes.Select(t => t.text)), "la page ne dit pas ce que dit le panneau");
 
                 var attendues = LegendesDesCommandes.Lignes(controle.Entrees, ecran.Entrees, temps, touche => touche);
-                var phrases = PanneauDesCommandes.PhrasesDuPanneau(reglages, couches);
+                var phrases = PanneauDesCommandes.PhrasesDuPanneau(reglages, couches, couches.couchesDisponibles);
                 Assert.That(ecran.LignesDeLaPage.Select(l => l.verbe), Is.EqualTo(attendues.Select(l => l.verbe)));
                 Assert.That(ecran.TextesDeLaPage.Count, Is.EqualTo(attendues.Count + phrases.Count));
                 var textes = ecran.TextesDeLaPage.Select(t => t.text).ToList();
-                foreach (var phrase in new[] { LegendesDesCommandes.PHRASE_DE_LA_VIE, LegendesDesCommandes.PhraseDuCombo(couches), LegendesDesCommandes.PhraseDeLUltime(reglages) })
+                foreach (var phrase in new[] { LegendesDesCommandes.PHRASE_DE_LA_VIE, LegendesDesCommandes.PhraseDuCombo(couches, couches.couchesDisponibles),LegendesDesCommandes.PhraseDeLUltime(reglages) })
                     Assert.That(textes, Has.Member(phrase), "la page ne dit pas : " + phrase);
                 Assert.That(textes.First(t => t.StartsWith("frapper")), Does.Contain("sur le temps"), "la ligne de frapper ne dit pas ce que le temps lui donne");
 

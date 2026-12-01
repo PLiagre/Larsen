@@ -77,14 +77,15 @@ namespace Larsen.Tests
         }
 
         // Les phrases que le panneau doit porter, avec les rangées que les réglages leur réservent : l'anneau, la zone, le
-        // hors-temps, la vie, le combo, dont les chiffres viennent des réglages des couches, puis l'ultime.
+        // hors-temps, la vie, le combo, dont les chiffres viennent des réglages des couches, puis l'ultime. Sans combo
+        // relié au panneau, le plafond que dit la phrase du combo est celui des couches disponibles.
         (string texte, int rangees)[] Phrases => new[]
         {
             (LegendesDesCommandes.PHRASE_DE_L_ANNEAU, reglages.rangeesDeLaPhraseDeLAnneau),
             (LegendesDesCommandes.PHRASE_DE_LA_ZONE, reglages.rangeesDeLaPhraseDeLaZone),
             (LegendesDesCommandes.PHRASE_HORS_DU_TEMPS, reglages.rangeesDeLaPhraseHorsDuTemps),
             (LegendesDesCommandes.PHRASE_DE_LA_VIE, reglages.rangeesDeLaPhraseDeLaVie),
-            (LegendesDesCommandes.PhraseDuCombo(couches), reglages.rangeesDeLaPhraseDuCombo),
+            (LegendesDesCommandes.PhraseDuCombo(couches, couches.couchesDisponibles), reglages.rangeesDeLaPhraseDuCombo),
             (LegendesDesCommandes.PhraseDeLUltime(reglages), reglages.rangeesDeLaPhraseDeLUltime),
         };
 
@@ -165,12 +166,12 @@ namespace Larsen.Tests
         [Test]
         public void UnChiffreDuComboChangeDansLaDonneeChangeLaPhrase()
         {
-            string avant = LegendesDesCommandes.PhraseDuCombo(couches);
+            string avant = LegendesDesCommandes.PhraseDuCombo(couches, couches.couchesDisponibles);
             couches.chuteSurUnCoup += 3;
             couches.tempsAvantLErosion += 2;
             couches.erosionParTemps += 2;
             couches.seuils[1] += 1;
-            string apres = LegendesDesCommandes.PhraseDuCombo(couches);
+            string apres = LegendesDesCommandes.PhraseDuCombo(couches, couches.couchesDisponibles);
             Assert.That(apres, Is.Not.EqualTo(avant));
             Assert.That(apres, Does.Contain("−" + couches.chuteSurUnCoup + " par coup reçu."));
             Assert.That(apres, Does.Contain("les " + couches.tempsAvantLErosion + " éteints, −" + couches.erosionParTemps + " par temps."));
@@ -178,22 +179,81 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void LaPhraseDuComboNeDitQueLesCouchesDisponibles()
+        public void LaPhraseDuComboNeDitQueLesCouchesDuPlafond()
         {
+            Assert.That(couches.couchesDisponibles, Is.EqualTo(4), "les réglages livrés n'ont pas quatre couches disponibles");
+            string phrase = LegendesDesCommandes.PhraseDuCombo(couches, 2);
+            Assert.That(phrase, Does.Contain(PhraseDesSeuils(couches.seuils[1])));
+            Assert.That(phrase, Does.Not.Contain(" et "), "la phrase annonce une couche que le plafond n'ouvre pas");
+            Assert.That(LegendesDesCommandes.PhraseDuCombo(couches, 3), Does.Contain(PhraseDesSeuils(couches.seuils[1], couches.seuils[2])), "un plafond de trois couches ne cite pas deux seuils");
+
+            // Un plafond plus haut que les couches disponibles est borné par elles.
             couches.couchesDisponibles = 2;
             couches.comboMaximal = couches.seuils[1] + couches.chuteSurUnCoup;
-            string phrase = LegendesDesCommandes.PhraseDuCombo(couches);
-            Assert.That(phrase, Does.Contain("À " + couches.seuils[1] + " de combo"));
-            Assert.That(phrase, Does.Not.Contain(" et "), "la phrase annonce une couche que le plafond n'ouvre pas");
+            phrase = LegendesDesCommandes.PhraseDuCombo(couches, 3);
+            Assert.That(phrase, Does.Contain(PhraseDesSeuils(couches.seuils[1])));
+            Assert.That(phrase, Does.Not.Contain(" et "), "la phrase annonce une couche que les couches disponibles n'ont pas");
 
+            // Sans couche à gagner, la phrase ne parle pas du morceau.
+            Assert.That(LegendesDesCommandes.PhraseDuCombo(couches, 1), Does.Not.Contain("couche"), "avec un plafond d'une couche, la phrase parle encore du morceau");
             couches.couchesDisponibles = 1;
-            Assert.That(LegendesDesCommandes.PhraseDuCombo(couches), Does.Not.Contain("couche"), "sans couche à gagner, la phrase parle encore du morceau");
+            Assert.That(LegendesDesCommandes.PhraseDuCombo(couches, 3), Does.Not.Contain("couche"), "avec une couche disponible, la phrase parle encore du morceau");
+        }
+
+        // La sous-phrase qui cite `seuils` : « À 4 de combo, … » pour un seuil, « À 4 et 10 de combo, … » pour deux.
+        static string PhraseDesSeuils(params int[] seuils) => "À " + string.Join(" et ", seuils) + " de combo, le morceau gagne une couche.";
+
+        // Le panneau relié au combo du héros cite les seuils des couches que le plafond porté ouvre, et refait sa phrase
+        // quand l'équipement change, sans bouger d'un pixel : sans objet deux couches, un rare en ouvre une troisième, et
+        // l'équipement vidé les referme.
+        [Test]
+        public void LaPhraseDuComboDuPanneauSuitLePlafondDeLEquipement()
+        {
+            var equipement = Poser(new GameObject("Équipement d'essai")).AddComponent<EquipementDuHeros>();
+            equipement.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            Assert.That(equipement.Preparer(), Is.True, "le fichier d'objets du jeu est refusé : " + equipement.Refus);
+            var combo = Poser(new GameObject("Combo d'essai")).AddComponent<ComboDuHeros>();
+            combo.heros = controle;
+            combo.horloge = horloge;
+            combo.reglages = couches;
+            combo.equipement = equipement;
+            combo.Brancher();
+            panneau.combo = combo;
+            panneau.Fabriquer();
+            Assert.That(combo.Plafond, Is.EqualTo(2), "sans objet, le plafond n'est pas de deux couches : le test ne prouve rien");
+
+            string Phrase() => panneau.Textes.Select(t => t.text).Single(t => t.StartsWith("Combo :"));
+            var rectangle = panneau.RectangleALEcran;
+            var tailles = panneau.Textes.Select(t => t.rectTransform.sizeDelta).ToList();
+            var positions = panneau.Textes.Select(t => t.rectTransform.anchoredPosition).ToList();
+            string un = PhraseDesSeuils(couches.seuils[1]);
+            string deux = PhraseDesSeuils(couches.seuils[1], couches.seuils[2]);
+
+            Assert.That(Phrase(), Does.Contain(un), "sans objet, la phrase ne cite pas le seul seuil du plafond");
+            Assert.That(Phrase(), Does.Not.Contain(deux).And.Not.Contain(" et "), "sans objet, la phrase cite une couche que le plafond n'ouvre pas");
+
+            var rare = equipement.Butin.Objets.First(o => o.Rarete == Larsen.Coeur.Rarete.Rare);
+            equipement.Echanger(rare.Emplacement, rare);
+            Assert.That(combo.Plafond, Is.EqualTo(3), "un rare porté n'ouvre pas une troisième couche : le test ne prouve rien");
+            panneau.Actualiser();
+            Assert.That(Phrase(), Does.Contain(deux), "un rare porté, la phrase ne cite pas deux seuils");
+            Assert.That(Phrase(), Does.Not.Contain(un), "un rare porté, la phrase garde l'ancien seuil seul");
+            Assert.That(panneau.Phrases.Select(f => f.texte), Has.Member(Phrase()), "la liste des phrases du panneau ne suit pas son texte");
+            Assert.That(panneau.RectangleALEcran, Is.EqualTo(rectangle), "la phrase refaite a bougé le panneau");
+            Assert.That(panneau.Textes.Select(t => t.rectTransform.sizeDelta), Is.EqualTo(tailles), "la phrase refaite a changé la hauteur d'un texte");
+            Assert.That(panneau.Textes.Select(t => t.rectTransform.anchoredPosition), Is.EqualTo(positions), "la phrase refaite a déplacé un texte");
+
+            equipement.Vider();
+            panneau.Actualiser();
+            Assert.That(combo.Plafond, Is.EqualTo(2), "l'équipement vidé, le plafond ne revient pas à deux couches");
+            Assert.That(Phrase(), Does.Contain(un), "l'équipement vidé, la phrase ne cite plus que le premier seuil");
+            Assert.That(Phrase(), Does.Not.Contain(deux).And.Not.Contain(" et "));
         }
 
         [Test]
         public void SansLesReglagesDesCouchesLaPhraseDuComboEchoueEtLePanneauNeLaPortePas()
         {
-            Assert.That(() => LegendesDesCommandes.PhraseDuCombo(null), Throws.InvalidOperationException.With.Message.Contains("couches"));
+            Assert.That(() => LegendesDesCommandes.PhraseDuCombo(null, 2), Throws.InvalidOperationException.With.Message.Contains("couches"));
             horloge.couches = null;
             panneau.Fabriquer();
             Assert.That(panneau.Phrases.Count, Is.EqualTo(Phrases.Length - 1), "sans couches, le panneau porte encore une phrase du combo");
