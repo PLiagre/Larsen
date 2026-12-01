@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Larsen.Coeur;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -76,10 +77,9 @@ namespace Larsen.Tests
             return objet;
         }
 
-        // Les phrases que le panneau doit porter, avec les rangées que les réglages leur réservent : l'anneau, la zone, le
-        // hors-temps, la vie, le combo, dont les chiffres viennent des réglages des couches, puis l'ultime. Sans combo
-        // relié au panneau, le plafond que dit la phrase du combo est celui des couches disponibles.
-        (string texte, int rangees)[] Phrases => new[]
+        // Les six phrases de règles : l'anneau, la zone, le hors-temps, la vie, le combo, dont les chiffres viennent des
+        // réglages des couches, puis l'ultime. Elles se disent à la page de la pause : le panneau n'en porte aucune.
+        (string texte, int rangees)[] PhrasesDeRegles => new[]
         {
             (LegendesDesCommandes.PHRASE_DE_L_ANNEAU, reglages.rangeesDeLaPhraseDeLAnneau),
             (LegendesDesCommandes.PHRASE_DE_LA_ZONE, reglages.rangeesDeLaPhraseDeLaZone),
@@ -130,7 +130,7 @@ namespace Larsen.Tests
         // ------------------------------- les lignes
 
         [Test]
-        public void IlYAUnTextePourChaqueLigneDesLegendesPuisUnParPhrase()
+        public void IlYAUnTexteParLigneDesLegendesEtAucunAutre()
         {
             panneau.Fabriquer();
             using (var entreesDuTemps = new EntreesDuTemps())
@@ -138,141 +138,19 @@ namespace Larsen.Tests
                 var attendues = LegendesDesCommandes.Lignes(controle.Entrees, entreesDuTemps, temps, Azerty);
                 Assert.That(attendues, Is.Not.Empty);
                 Assert.That(panneau.Lignes.Select(l => l.Texte), Is.EqualTo(attendues.Select(l => l.Texte)), "le panneau ne dit pas les lignes des légendes");
-                Assert.That(panneau.Textes.Count, Is.EqualTo(attendues.Count + Phrases.Length), "il n'y a pas un texte par ligne, plus un par phrase");
+                Assert.That(panneau.Textes.Count, Is.EqualTo(attendues.Count), "il n'y a pas un texte par ligne, et rien d'autre");
                 for (int i = 0; i < attendues.Count; i++)
                     Assert.That(panneau.Textes[i].text, Is.EqualTo(attendues[i].Rangees), "le texte " + i + " n'est pas celui de la ligne « " + attendues[i].verbe + " »");
-                for (int i = 0; i < Phrases.Length; i++)
-                    Assert.That(panneau.Textes[attendues.Count + i].text, Is.EqualTo(Phrases[i].texte));
-                Assert.That(panneau.Phrases.Select(f => (f.texte, f.rangees)), Is.EqualTo(Phrases), "les phrases du panneau ne sont pas celles attendues, avec leurs rangées");
+                Assert.That(PhrasesDeRegles, Has.Length.EqualTo(6), "la liste des phrases de règles n'a pas les six phrases : la preuve ne prouve rien");
+                foreach (var phrase in PhrasesDeRegles)
+                    Assert.That(panneau.Textes.Select(t => t.text), Has.None.EqualTo(phrase.texte), "le panneau dit encore une règle : " + phrase.texte);
             }
         }
 
         [Test]
-        public void LaPhraseDuComboDitLesChiffresDesReglagesDesCouches()
+        public void LePanneauPorteLesHuitLignesDesCommandes()
         {
             panneau.Fabriquer();
-            string combo = panneau.Textes.Select(t => t.text).FirstOrDefault(t => t.StartsWith("Combo"));
-            Assert.That(combo, Is.Not.Null, "le panneau n'a pas de phrase du combo");
-            Assert.That(combo, Does.Contain("+1 par geste sur le temps"), "la phrase ne dit pas ce qui fait monter le combo");
-            Assert.That(combo, Does.Contain("−" + couches.chuteSurUnCoup + " par coup reçu."), "la phrase ne dit pas ce qu'un coup reçu retire");
-            Assert.That(combo, Does.Contain("Sans geste juste, les carrés à côté du combo s'éteignent, un par temps"), "la phrase ne nomme pas les carrés du combo");
-            Assert.That(combo, Does.Contain("les " + couches.tempsAvantLErosion + " éteints, −" + couches.erosionParTemps + " par temps."),
-                "la phrase ne dit pas le nombre de carrés et l'érosion");
-            Assert.That(combo, Does.Contain("le morceau gagne une couche"), "la phrase ne dit pas que le combo fait monter le morceau");
-            foreach (int seuil in couches.seuils.Skip(1))
-                Assert.That(combo, Does.Contain(seuil.ToString()), "la phrase ne dit pas le seuil " + seuil);
-        }
-
-        [Test]
-        public void UnChiffreDuComboChangeDansLaDonneeChangeLaPhrase()
-        {
-            string avant = LegendesDesCommandes.PhraseDuCombo(couches, couches.couchesDisponibles);
-            couches.chuteSurUnCoup += 3;
-            couches.tempsAvantLErosion += 2;
-            couches.erosionParTemps += 2;
-            couches.seuils[1] += 1;
-            string apres = LegendesDesCommandes.PhraseDuCombo(couches, couches.couchesDisponibles);
-            Assert.That(apres, Is.Not.EqualTo(avant));
-            Assert.That(apres, Does.Contain("−" + couches.chuteSurUnCoup + " par coup reçu."));
-            Assert.That(apres, Does.Contain("les " + couches.tempsAvantLErosion + " éteints, −" + couches.erosionParTemps + " par temps."));
-            Assert.That(apres, Does.Contain("À " + couches.seuils[1] + ","), "le premier seuil dit n'est pas celui de la donnée");
-        }
-
-        [Test]
-        public void LaPhraseDuComboNeDitQueLesCouchesDuPlafond()
-        {
-            Assert.That(couches.couchesDisponibles, Is.EqualTo(4), "les réglages livrés n'ont pas quatre couches disponibles");
-            string phrase = LegendesDesCommandes.PhraseDuCombo(couches, 2);
-            Assert.That(phrase, Does.Contain(PhraseDesSeuils(couches.seuils[1])));
-            Assert.That(phrase, Does.Not.Contain(" et "), "la phrase annonce une couche que le plafond n'ouvre pas");
-            Assert.That(LegendesDesCommandes.PhraseDuCombo(couches, 3), Does.Contain(PhraseDesSeuils(couches.seuils[1], couches.seuils[2])), "un plafond de trois couches ne cite pas deux seuils");
-
-            // Un plafond plus haut que les couches disponibles est borné par elles.
-            couches.couchesDisponibles = 2;
-            couches.comboMaximal = couches.seuils[1] + couches.chuteSurUnCoup;
-            phrase = LegendesDesCommandes.PhraseDuCombo(couches, 3);
-            Assert.That(phrase, Does.Contain(PhraseDesSeuils(couches.seuils[1])));
-            Assert.That(phrase, Does.Not.Contain(" et "), "la phrase annonce une couche que les couches disponibles n'ont pas");
-
-            // Sans couche à gagner, la phrase ne parle pas du morceau.
-            Assert.That(LegendesDesCommandes.PhraseDuCombo(couches, 1), Does.Not.Contain("couche"), "avec un plafond d'une couche, la phrase parle encore du morceau");
-            couches.couchesDisponibles = 1;
-            Assert.That(LegendesDesCommandes.PhraseDuCombo(couches, 3), Does.Not.Contain("couche"), "avec une couche disponible, la phrase parle encore du morceau");
-        }
-
-        // La sous-phrase qui cite `seuils` : « À 4 de combo, … » pour un seuil, « À 4 et 10 de combo, … » pour deux.
-        static string PhraseDesSeuils(params int[] seuils) => "À " + string.Join(" et ", seuils) + " de combo, le morceau gagne une couche.";
-
-        // Le panneau relié au combo du héros cite les seuils des couches que le plafond porté ouvre, et refait sa phrase
-        // quand l'équipement change, sans bouger d'un pixel : sans objet deux couches, un rare en ouvre une troisième, et
-        // l'équipement vidé les referme.
-        [Test]
-        public void LaPhraseDuComboDuPanneauSuitLePlafondDeLEquipement()
-        {
-            var equipement = Poser(new GameObject("Équipement d'essai")).AddComponent<EquipementDuHeros>();
-            equipement.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
-            Assert.That(equipement.Preparer(), Is.True, "le fichier d'objets du jeu est refusé : " + equipement.Refus);
-            var combo = Poser(new GameObject("Combo d'essai")).AddComponent<ComboDuHeros>();
-            combo.heros = controle;
-            combo.horloge = horloge;
-            combo.reglages = couches;
-            combo.equipement = equipement;
-            combo.Brancher();
-            panneau.combo = combo;
-            panneau.Fabriquer();
-            Assert.That(combo.Plafond, Is.EqualTo(2), "sans objet, le plafond n'est pas de deux couches : le test ne prouve rien");
-
-            string Phrase() => panneau.Textes.Select(t => t.text).Single(t => t.StartsWith("Combo :"));
-            var rectangle = panneau.RectangleALEcran;
-            var tailles = panneau.Textes.Select(t => t.rectTransform.sizeDelta).ToList();
-            var positions = panneau.Textes.Select(t => t.rectTransform.anchoredPosition).ToList();
-            string un = PhraseDesSeuils(couches.seuils[1]);
-            string deux = PhraseDesSeuils(couches.seuils[1], couches.seuils[2]);
-
-            Assert.That(Phrase(), Does.Contain(un), "sans objet, la phrase ne cite pas le seul seuil du plafond");
-            Assert.That(Phrase(), Does.Not.Contain(deux).And.Not.Contain(" et "), "sans objet, la phrase cite une couche que le plafond n'ouvre pas");
-
-            var rare = equipement.Butin.Objets.First(o => o.Rarete == Larsen.Coeur.Rarete.Rare);
-            equipement.Echanger(rare.Emplacement, rare);
-            Assert.That(combo.Plafond, Is.EqualTo(3), "un rare porté n'ouvre pas une troisième couche : le test ne prouve rien");
-            panneau.Actualiser();
-            Assert.That(Phrase(), Does.Contain(deux), "un rare porté, la phrase ne cite pas deux seuils");
-            Assert.That(Phrase(), Does.Not.Contain(un), "un rare porté, la phrase garde l'ancien seuil seul");
-            Assert.That(panneau.Phrases.Select(f => f.texte), Has.Member(Phrase()), "la liste des phrases du panneau ne suit pas son texte");
-            Assert.That(panneau.RectangleALEcran, Is.EqualTo(rectangle), "la phrase refaite a bougé le panneau");
-            Assert.That(panneau.Textes.Select(t => t.rectTransform.sizeDelta), Is.EqualTo(tailles), "la phrase refaite a changé la hauteur d'un texte");
-            Assert.That(panneau.Textes.Select(t => t.rectTransform.anchoredPosition), Is.EqualTo(positions), "la phrase refaite a déplacé un texte");
-
-            equipement.Vider();
-            panneau.Actualiser();
-            Assert.That(combo.Plafond, Is.EqualTo(2), "l'équipement vidé, le plafond ne revient pas à deux couches");
-            Assert.That(Phrase(), Does.Contain(un), "l'équipement vidé, la phrase ne cite plus que le premier seuil");
-            Assert.That(Phrase(), Does.Not.Contain(deux).And.Not.Contain(" et "));
-        }
-
-        [Test]
-        public void SansLesReglagesDesCouchesLaPhraseDuComboEchoueEtLePanneauNeLaPortePas()
-        {
-            Assert.That(() => LegendesDesCommandes.PhraseDuCombo(null, 2), Throws.InvalidOperationException.With.Message.Contains("couches"));
-            horloge.couches = null;
-            panneau.Fabriquer();
-            Assert.That(panneau.Phrases.Count, Is.EqualTo(Phrases.Length - 1), "sans couches, le panneau porte encore une phrase du combo");
-            Assert.That(panneau.Textes.Select(t => t.text), Has.None.StartsWith("Combo"));
-        }
-
-        [Test]
-        public void LaPhraseDeLaVieDitCeQuUnCarreCompteEtCeQuiArriveAuDernier()
-        {
-            Assert.That(LegendesDesCommandes.PHRASE_DE_LA_VIE, Does.StartWith("Vie").And.Contain("coup reçu").And.Contain("carré").And.Contain("tombe").And.Contain("relance"));
-            panneau.Fabriquer();
-            Assert.That(panneau.Textes.Select(t => t.text), Has.Member(LegendesDesCommandes.PHRASE_DE_LA_VIE));
-        }
-
-        [Test]
-        public void LePanneauPorteLaPhraseDeLUltimeEtSesDeuxLignes()
-        {
-            panneau.Fabriquer();
-            Assert.That(panneau.Textes.Select(t => t.text), Has.Member(LegendesDesCommandes.PhraseDeLUltime(reglages)));
             Assert.That(panneau.Lignes.Select(l => l.verbe), Is.EqualTo(new[] { "marcher", "frapper", "dasher", "parer", "spéciale", "ultime", "équiper", "pause" }));
         }
 
@@ -471,11 +349,11 @@ namespace Larsen.Tests
         // ------------------------------- la disposition, calculée des réglages
 
         // Le rectangle que le panneau doit avoir, recalculé ici de la façon la plus plate : la marge au coin, la largeur du
-        // réglage, et une hauteur faite du rembourrage, des rangées de chaque ligne et de chaque phrase, et des espaces.
+        // réglage, et une hauteur faite du rembourrage, des rangées de chaque ligne, et des espaces.
         Rect Attendu()
         {
-            int rangees = panneau.Lignes.Sum(l => l.NombreDeRangees) + Phrases.Sum(f => f.rangees);
-            int lignes = panneau.Lignes.Count + Phrases.Length;
+            int rangees = panneau.Lignes.Sum(l => l.NombreDeRangees);
+            int lignes = panneau.Lignes.Count;
             float hauteur = reglages.rembourrageDuPanneau * 2 + rangees * reglages.hauteurDUneRangeeDuPanneau + (lignes - 1) * reglages.espaceEntreLesLignesDuPanneau;
             return new Rect(reglages.margeDuPanneau, reglages.margeDuPanneau, reglages.largeurDuPanneau, hauteur);
         }
@@ -483,8 +361,7 @@ namespace Larsen.Tests
         [Test]
         public void LeRectangleSeCalculeDesReglagesEtDuNombreDeLignes()
         {
-            foreach (var champ in new[] { reglages.margeDuPanneau, reglages.largeurDuPanneau, reglages.rembourrageDuPanneau, reglages.hauteurDUneRangeeDuPanneau, reglages.espaceEntreLesLignesDuPanneau,
-                reglages.rangeesDeLaPhraseDeLAnneau, reglages.rangeesDeLaPhraseDeLaZone, reglages.rangeesDeLaPhraseHorsDuTemps, reglages.rangeesDeLaPhraseDeLaVie, reglages.rangeesDeLaPhraseDuCombo, reglages.rangeesDeLaPhraseDeLUltime })
+            foreach (var champ in new[] { reglages.margeDuPanneau, reglages.largeurDuPanneau, reglages.rembourrageDuPanneau, reglages.hauteurDUneRangeeDuPanneau, reglages.espaceEntreLesLignesDuPanneau })
                 Assert.That(champ, Is.GreaterThan(0), "un réglage du panneau n'est pas réglé");
             panneau.Fabriquer();
             float echelle = panneau.Toile.scaleFactor > 0 ? panneau.Toile.scaleFactor : 1;
@@ -498,6 +375,26 @@ namespace Larsen.Tests
             var fond = panneau.Fond.rectTransform;
             Assert.That(fond.anchoredPosition, Is.EqualTo(attendu.position), "le fond n'est pas posé au rectangle du panneau");
             Assert.That(fond.sizeDelta, Is.EqualTo(attendu.size), "le fond n'a pas la taille du rectangle du panneau");
+        }
+
+        // Sans ses phrases, le panneau s'arrête sous les cases à 720 de haut ; avec elles, ajoutées à sa hauteur, il les
+        // couvrirait : la preuve sait échouer.
+        [Test]
+        public void SansPhrasesLePanneauSArreteSousLesCasesAuxSeptCentVingtEtAvecEllesCouvrirait()
+        {
+            panneau.Fabriquer();
+            DansLaScene(scene =>
+            {
+                var cases = ZonesSousLePanneau(scene, reglages, couches, 720).First(z => z.nom == "les cases").zone;
+                var attendu = Attendu();
+                var rect = panneau.RectangleALEcran;
+                Assert.That(rect.yMax, Is.EqualTo(attendu.yMax).Within(TOLERANCE), "le haut du panneau n'est pas celui des lignes seules");
+                Assert.That(rect.yMax, Is.LessThanOrEqualTo(cases.yMin + TOLERANCE), "le panneau monte jusqu'aux cases");
+
+                float desPhrases = PhrasesDeRegles.Sum(f => f.rangees) * reglages.hauteurDUneRangeeDuPanneau + PhrasesDeRegles.Length * reglages.espaceEntreLesLignesDuPanneau;
+                var avecElles = new Rect(rect.x, rect.y, rect.width, rect.height + desPhrases);
+                Assert.That(avecElles.Overlaps(cases), Is.True, "avec ses six phrases, le panneau ne couvre pas les cases : la preuve ne sait pas échouer");
+            });
         }
 
         [Test]
@@ -527,8 +424,7 @@ namespace Larsen.Tests
                 Assert.That(rect.anchoredPosition.x, Is.EqualTo(attendu.x + reglages.rembourrageDuPanneau).Within(TOLERANCE), "le texte " + i + " n'est pas au rembourrage du bord gauche");
                 Assert.That(rect.anchoredPosition.y, Is.EqualTo(haut).Within(TOLERANCE), "le texte " + i + " n'est pas sous le précédent, à l'espace près");
                 Assert.That(rect.sizeDelta.x, Is.EqualTo(attendu.width - reglages.rembourrageDuPanneau * 2).Within(TOLERANCE), "le texte " + i + " n'a pas la largeur du panneau moins son rembourrage");
-                int rangees = i < panneau.Lignes.Count ? panneau.Lignes[i].NombreDeRangees : Phrases[i - panneau.Lignes.Count].rangees;
-                Assert.That(rect.sizeDelta.y, Is.EqualTo(rangees * reglages.hauteurDUneRangeeDuPanneau).Within(TOLERANCE), "le texte " + i + " n'a pas la hauteur de ses rangées");
+                Assert.That(rect.sizeDelta.y, Is.EqualTo(panneau.Lignes[i].NombreDeRangees *reglages.hauteurDUneRangeeDuPanneau).Within(TOLERANCE), "le texte " + i + " n'a pas la hauteur de ses rangées");
                 haut -= rect.sizeDelta.y + reglages.espaceEntreLesLignesDuPanneau;
             }
             Assert.That(haut + reglages.espaceEntreLesLignesDuPanneau, Is.EqualTo(attendu.y + reglages.rembourrageDuPanneau).Within(TOLERANCE), "le dernier texte ne finit pas au rembourrage du bord bas");
@@ -556,9 +452,9 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void UnePhraseQuiSeReserveUneRangeeDeTropEstVue()
+        public void DesRangeesDeTropSontVuesEtLeBlancSaitEchouer()
         {
-            reglages.rangeesDeLaPhraseDeLAnneau += 1;
+            reglages.hauteurDUneRangeeDuPanneau *= 2;
             panneau.Fabriquer();
             Assert.That(panneau.Textes.Any(t => t.preferredHeight <= t.rectTransform.sizeDelta.y - reglages.hauteurDUneRangeeDuPanneau), Is.True,
                 "une rangée de trop n'est pas vue : la preuve du blanc ne sait pas échouer");
@@ -750,6 +646,70 @@ namespace Larsen.Tests
                 var fautes = PanneauDesCommandes.Fautes(agrandi, pivot, autour);
                 Assert.That(fautes, Is.Not.Empty, "un panneau qui va jusqu'au centre de l'écran n'est pas vu fautif");
                 Assert.That(fautes.Count, Is.GreaterThan(1), "un panneau qui va jusqu'au centre de l'écran ne couvre qu'un point");
+            });
+        }
+
+        // Ce que le panneau couvre : une zone de l'interface du haut et de la gauche qu'il chevauche. Un panneau vide, ou une
+        // zone vide, est une faute : le contrôle ne prouverait rien. Se toucher n'est pas se chevaucher.
+        static List<string> FautesContreLInterface(Rect panneau, IEnumerable<(string nom, Rect zone)> zones)
+        {
+            var fautes = new List<string>();
+            if (!(panneau.width > 0 && panneau.height > 0)) fautes.Add("le panneau est vide : " + panneau);
+            foreach (var (nom, zone) in zones)
+            {
+                if (!(zone.width > 0 && zone.height > 0)) fautes.Add(nom + " est vide : " + zone + ", le contrôle ne prouve rien");
+                else if (panneau.Overlaps(zone)) fautes.Add("le panneau " + panneau + " passe sur " + nom + " " + zone);
+            }
+            return fautes;
+        }
+
+        // Les zones que le panneau ne couvre jamais, de la fonction de chaque écran et des réglages livrés, sur un écran de
+        // `hauteur` pixels : les trois cases de l'équipement de la scène, la rangée du combo, la Vie et l'Ultime.
+        static List<(string nom, Rect zone)> ZonesSousLePanneau(Scene scene, ReglagesDuHeros heros, ReglagesDesCouches couches, int hauteur)
+        {
+            var casesDeLaScene = Premier<EmplacementsDuHeros>(scene);
+            Assert.That(casesDeLaScene.reglages, Is.Not.Null, "les cases de la scène n'ont pas de réglages du butin");
+            var texte = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            Assert.That(texte, Is.Not.Null, "le fichier d'objets du jeu n'est pas à " + ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            int emplacements = Butin.Lire(texte.text).Emplacements.Count;
+            Assert.That(emplacements, Is.GreaterThan(0), "le butin n'a aucun emplacement : les cases ne prouvent rien");
+            return new List<(string nom, Rect zone)>
+            {
+                ("les cases", EmplacementsDuHeros.Rectangle(casesDeLaScene.reglages, heros, couches, emplacements, hauteur)),
+                ("la rangée du combo", CompteurDuCombo.RectangleDeLaRangee(heros, couches, hauteur)),
+                ("la Vie", JaugeDeVie.Rectangle(heros, hauteur)),
+                ("l'Ultime", JaugeDeLUltime.Rectangle(heros, hauteur)),
+            };
+        }
+
+        [TestCase(1280, 720, TestName = "LePanneauNeCoupeNiLesCasesNiLeComboNiLesJauges_1280x720")]
+        [TestCase(1600, 900, TestName = "LePanneauNeCoupeNiLesCasesNiLeComboNiLesJauges_1600x900")]
+        [TestCase(1920, 1080, TestName = "LePanneauNeCoupeNiLesCasesNiLeComboNiLesJauges_1920x1080")]
+        [TestCase(1280, 800, TestName = "LePanneauNeCoupeNiLesCasesNiLeComboNiLesJauges_1280x800_SteamDeck")]
+        public void LePanneauNeCoupeNiLesCasesNiLeComboNiLesJauges(int largeur, int hauteur)
+        {
+            panneau.Fabriquer();
+            DansLaScene(scene =>
+            {
+                var zones = ZonesSousLePanneau(scene, reglages, couches, hauteur);
+                var fautes = FautesContreLInterface(panneau.RectangleALEcran, zones);
+                Assert.That(fautes, Is.Empty, "à " + largeur + " × " + hauteur + " :\n" + string.Join("\n", fautes));
+            });
+        }
+
+        [Test]
+        public void UnPanneauRallongeJusquAuxCasesEstVuFautif()
+        {
+            panneau.Fabriquer();
+            DansLaScene(scene =>
+            {
+                var zones = ZonesSousLePanneau(scene, reglages, couches, 720);
+                var cases = zones.First(z => z.nom == "les cases").zone;
+                var rect = panneau.RectangleALEcran;
+                var rallonge = Rect.MinMaxRect(rect.xMin, rect.yMin, rect.xMax, cases.yMax);
+                var fautes = FautesContreLInterface(rallonge, zones);
+                Assert.That(fautes.Any(f => f.Contains("les cases")), Is.True, "un panneau rallongé jusqu'aux cases n'est pas vu fautif : " + string.Join("\n", fautes));
+                Assert.That(FautesContreLInterface(Rect.zero, zones), Is.Not.Empty, "un panneau vide passe : le contrôle ne prouve rien");
             });
         }
 

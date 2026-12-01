@@ -421,8 +421,8 @@ namespace Larsen.Tests
 
         // Le butin de l'arène : un seul équipement, lu du fichier du jeu, que le combo suit pour son plafond ; un seul seuil,
         // relié à la salle (donc à sa porte), au héros, au morceau, à l'équipement et à sa matière ; la relance garde ou vide
-        // cet équipement et retire ce seuil ; la salle évite ses cases pour les repères ; la pause, le panneau, les cases et
-        // la carte lisent le même équipement, le même combo et le même seuil. Rien n'est fabriqué dans la scène.
+        // cet équipement et retire ce seuil ; la salle évite ses cases pour les repères ; la pause, les cases et la carte
+        // lisent le même équipement, le même combo et le même seuil. Rien n'est fabriqué dans la scène.
         [Test]
         public void LeButinEstRelieAuHerosALaSalleAuComboALaRelanceEtAuxEcrans()
         {
@@ -464,7 +464,6 @@ namespace Larsen.Tests
                 var pause = Dans<EcranDuTemps>(scene)[0];
                 Assert.That(pause.equipement, Is.SameAs(equipement), "la pause n'écrit pas ce que porte le héros de la scène");
                 Assert.That(pause.reglagesDuButin, Is.SameAs(reglages), "la pause n'a pas les réglages du butin livrés");
-                Assert.That(Dans<PanneauDesCommandes>(scene)[0].combo, Is.SameAs(combo), "le panneau ne lit pas le plafond du combo de la scène");
 
                 var cases = Dans<EmplacementsDuHeros>(scene);
                 Assert.That(cases, Has.Length.EqualTo(1), "l'arène doit porter une seule rangée de cases");

@@ -423,7 +423,7 @@ namespace Larsen.Tests
                 CompteurDuCombo.RectangleDeLaRangee(heros, couches, hauteur),
                 BandeauDeLArene.Rectangle(heros, largeur, hauteur),
                 PanneauDesCommandes.RectangleDuRappel(heros),
-                PanneauDesCommandes.Rectangle(heros, panneau.Lignes, panneau.Phrases),
+                PanneauDesCommandes.Rectangle(heros, panneau.Lignes),
             };
             foreach (var rectangle in liste)
                 Assert.That(rectangle.width > 0 && rectangle.height > 0, Is.True, "un rectangle de l'interface est vide : " + rectangle);
