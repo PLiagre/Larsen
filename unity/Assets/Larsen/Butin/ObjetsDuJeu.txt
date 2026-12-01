@@ -1,0 +1,35 @@
+# Les objets du jeu : le fichier que le jeu lit et que le build embarque.
+# Trois emplacements, neuf objets, un de chaque rareté par emplacement. Les
+# couches d'un objet sont une donnée de l'objet : 0 pour un commun, 1 pour un
+# rare, 2 pour un légendaire. Aucun objet n'a encore d'effet sur un geste.
+
+emplacements arme armure talisman
+
+# Les couches que le morceau rend disponibles quand on ne porte rien.
+couches-sans-objet 2
+# Les mesures pendant lesquelles le morceau joue toutes les couches du
+# nouveau plafond, après un changement d'équipement.
+apercu 2
+
+# Le poids de chaque rareté au tirage.
+poids commun 60
+poids rare 30
+poids legendaire 10
+
+# Le plafond de chaque effet, sommé sur les objets portés : des points de
+# dégâts, des mètres de dash, des crans de charge de l'ultime en moins.
+plafond degats 5
+plafond dash 1.5
+plafond ultime 3
+
+objet masse-de-ferraille : arme commun couches 0
+objet lance-a-bobine : arme rare couches 1
+objet hache-du-grand-ampli : arme legendaire couches 2
+
+objet gilet-de-cuir-brut : armure commun couches 0
+objet broigne-a-fusibles : armure rare couches 1
+objet harnois-des-tempetes : armure legendaire couches 2
+
+objet perle-de-verre : talisman commun couches 0
+objet amulette-a-diode : talisman rare couches 1
+objet oeil-du-haut-parleur : talisman legendaire couches 2

@@ -2654,6 +2654,29 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 - un plafond d'effet négatif ou illisible ;
 - `couches-sans-objet` ou `apercu` sous 1, ou qui ne sont pas un entier.
 
+### Le fichier du jeu
+
+`unity/Assets/Larsen/Butin/ObjetsDuJeu.txt` : le fichier que le jeu lit et que
+le build embarque, au même format que le fichier d'essai. Ses réglages sont
+les mêmes : 2 couches sans objet, 2 mesures d'aperçu, des poids de 60 / 30 /
+10, des plafonds de 5 points de dégâts, 1,5 m de dash et 3 crans d'ultime.
+Trois emplacements, neuf objets, **aucun effet** : les effets sur les gestes
+viennent plus tard. Chaque emplacement a un objet de chaque rareté ; un commun
+rend 0 couche, un rare 1, un légendaire 2. Un rare porté fait passer le
+plafond des couches de 2 à 3.
+
+| objet | emplacement | rareté | couches |
+|---|---|---|---|
+| `masse-de-ferraille` | arme | commun | 0 |
+| `lance-a-bobine` | arme | rare | 1 |
+| `hache-du-grand-ampli` | arme | légendaire | 2 |
+| `gilet-de-cuir-brut` | armure | commun | 0 |
+| `broigne-a-fusibles` | armure | rare | 1 |
+| `harnois-des-tempetes` | armure | légendaire | 2 |
+| `perle-de-verre` | talisman | commun | 0 |
+| `amulette-a-diode` | talisman | rare | 1 |
+| `oeil-du-haut-parleur` | talisman | légendaire | 2 |
+
 ### Les emplacements, les raretés, les couches
 
 - **Les emplacements sont nommés dans le fichier** ; celui d'essai en a trois.
@@ -2726,7 +2749,8 @@ une valeur négative est refusée.
 ### Les réglages du butin
 
 Ces chiffres vivent dans `coeur/objets/essai.txt`, le fichier d'essai, et un
-test garde ce tableau égal au fichier. Le fichier du jeu viendra avec le seuil.
+test garde ce tableau égal au fichier. Le fichier du jeu (« Le fichier du jeu »)
+porte les mêmes réglages.
 
 | réglage | clé | valeur |
 |---|---|---|
@@ -2750,6 +2774,35 @@ test garde ce tableau égal au fichier. Le fichier du jeu viendra avec le seuil.
   rares et les légendaires sont portés, plus rien ne sortirait ;
 - le héros tombé passe avant l'aperçu, et l'aperçu ne s'allonge pas pour
   autant.
+
+### Les réglages du seuil
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Butin/ReglagesDuButin.asset`, et
+un test garde ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| distance du seuil, devant la porte | `distanceDuSeuil` | 2 m |
+| rayon du butin, de centre à centre | `rayonDuButin` | 1,8 m |
+| côté de la forme posée au sol | `tailleDeLObjet` | 0,5 m |
+| hauteur du centre de la forme | `hauteurDeLObjet` | 0,5 m |
+| note du commun | `frequencesDesRaretes[0]` | 440 Hz |
+| note du rare | `frequencesDesRaretes[1]` | 587,33 Hz |
+| note du légendaire | `frequencesDesRaretes[2]` | 880 Hz |
+| rapport du partiel de la note | `rapportDuPartielDeLaNote` | 1,5 × la note |
+| durée de la note | `dureeDeLaNote` | 0,35 s |
+| volume de la note | `volumeDeLaNote` | 0,5 de la pleine échelle |
+| largeur de la carte | `largeurDeLaCarte` | 320 pixels |
+| hauteur de la carte | `hauteurDeLaCarte` | 150 pixels |
+| marge de la carte, du bord de l'écran | `margeDeLaCarte` | 16 pixels |
+| taille du texte de la carte | `tailleDuTexteDeLaCarte` | 16 points |
+| côté d'une case | `coteDUneCase` | 22 pixels |
+| écart entre deux cases | `ecartEntreLesCases` | 6 pixels |
+| écart entre la rangée du combo et les cases | `ecartSousLaRangee` | 8 pixels |
+| rangées des emplacements dans la pause | `rangeesDesEmplacements` | 3 rangées |
+
+Les couleurs des raretés, de la carte et des cases sont froides, jamais celle
+du danger.
 
 ### Ses preuves
 
