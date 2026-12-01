@@ -2949,15 +2949,16 @@ signe typographique U+2212, la virgule est décimale) ou « aucun effet ».
   `tailleDuTexteDeLaCarte`, et tient dans la place intérieure pour le plus long
   des noms. Elle se montre quand une place est posée sur le seuil et que le
   héros est à portée ; elle se cache sinon, les entrées du héros coupées (la
-  pause) et le héros tombé (l'écran de mort). Une ligne par rangée :
-  - objet au sol : son nom, sa rareté, « emplacement : arme », « +1 couche »,
-    son effet (« +2 dégâts » ; « aucun effet » pour un légendaire),
-    « à la place de : rien » (ou le nom de ce que porte l'emplacement), la ligne
-    de ce que porte l'emplacement, ses couches et son effet (« +0 couche · +4
-    dégâts »), absente devant un emplacement vide, puis « B | F : équiper », les
-    touches tirées des liaisons du bouton ;
+  pause) et le héros tombé (l'écran de mort). Une ligne par rangée, six au plus :
+  - objet au sol : son nom et sa rareté (« lance a bobine · rare »),
+    « emplacement : arme », ses couches et son effet (« +1 couche · +2 dégâts » ;
+    « +2 couches · aucun effet » pour un légendaire), « à la place de : rien »
+    (ou le nom de ce que porte l'emplacement), la ligne de ce que porte
+    l'emplacement, ses couches et son effet (« +0 couche · +4 dégâts »), absente
+    devant un emplacement vide, puis « B | F : équiper », les touches tirées des
+    liaisons du bouton ;
   - rien au sol (le héros y a laissé rien) : « rien », puis « emplacement :
-    arme », « +0 couche », « aucun effet », « à la place de : » ce que le héros
+    arme », « +0 couche · aucun effet », « à la place de : » ce que le héros
     porte, la ligne de ce qu'il porte, et les touches.
 - **Les cases** (`EmplacementsDuHeros`) sont une case carrée par emplacement du
   butin, de gauche à droite, sous la rangée du combo : la première à la marge de
@@ -3024,9 +3025,10 @@ porte les mêmes réglages.
 - un légendaire, qui ouvre deux couches, ne renforce aucun geste, et sa carte
   le dit (« aucun effet ») ;
 - la carte écrit l'effet en mots courts (« +4 dégâts », « +0,5 m de dash »,
-  « −2 crans d'ultime »), et ce que porte l'objet remplacé sur une ligne
-  (« +0 couche · +4 dégâts ») ; elle passe à 190 pixels de haut pour ses huit
-  lignes ;
+  « −2 crans d'ultime »), les couches et l'effet d'un objet sur une ligne
+  (« +0 couche · +4 dégâts »), le nom et la rareté sur une autre : elle garde
+  ainsi six lignes au plus et ses 150 pixels de haut, sans couvrir le héros sur
+  l'écran du Steam Deck ;
 - la phrase de l'ultime du panneau des commandes garde la charge du réglage
   (« Pleine (8) »), même quand un objet en retire ; la jauge, elle, compte ce
   qu'il faut ;
@@ -3055,7 +3057,7 @@ un test garde ce tableau égal à l'asset.
 | durée de la note | `dureeDeLaNote` | 0,35 s |
 | volume de la note | `volumeDeLaNote` | 0,5 de la pleine échelle |
 | largeur de la carte | `largeurDeLaCarte` | 320 pixels |
-| hauteur de la carte | `hauteurDeLaCarte` | 190 pixels |
+| hauteur de la carte | `hauteurDeLaCarte` | 150 pixels |
 | marge de la carte, du bord de l'écran | `margeDeLaCarte` | 16 pixels |
 | taille du texte de la carte | `tailleDuTexteDeLaCarte` | 16 points |
 | côté d'une case | `coteDUneCase` | 22 pixels |
@@ -3141,13 +3143,14 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   - les mots du butin : le nom sans tirets, la rareté en français, le pluriel
     des couches à partir de deux, les textes d'effet de chaque objet du fichier
     (« +4 dégâts », « +0,5 m de dash », « −2 crans d'ultime », « aucun effet »),
-    sans point ni trait d'union, et la ligne de ce qu'un objet porte (« +0 couche
-    · +4 dégâts ») ;
+    sans point ni trait d'union, la ligne de ce qu'un objet porte (« +0 couche
+    · +4 dégâts », « +0 couche · aucun effet » pour rien), et le nom avec la
+    rareté (« lance a bobine · rare ») ;
   - la carte, cachée avant le nettoyage, hors de portée et quand le héros
-    s'éloigne, se montre à portée et dit exactement ses sept lignes devant un
-    emplacement vide (l'effet de l'objet au sol, « à la place de : rien »,
-    « B | F : équiper ») ; après l'équipement sur un emplacement vide elle dit
-    « rien », « +0 couche », « aucun effet », « à la place de : » le nom de
+    s'éloigne, se montre à portée et dit exactement ses cinq lignes devant un
+    emplacement vide (les couches et l'effet de l'objet au sol, « à la place de :
+    rien », « B | F : équiper ») ; après l'équipement sur un emplacement vide
+    elle dit « rien », « +0 couche · aucun effet », « à la place de : » le nom de
     l'objet et la ligne de ses couches et de son effet, puis ses lignes à la
     reprise, et l'objet déjà porté se lit dans « à la place de », la ligne qui
     suit disant ses couches et son effet ; cachée sous la pause, et le héros tombé alors
@@ -3216,9 +3219,9 @@ l'ordre :
   seul objet devant elle, à 2 m, dans la salle, de la couleur de sa rareté. Elle
   échoue si un objet est posé pendant le combat, si l'objet manque, est commun,
   n'est pas à sa place, ou si l'objet ou la porte ne se voient pas ;
-- « b-carte » : le héros à portée, la carte du coin bas droit dit les sept
-  lignes de l'objet, dont son effet, « à la place de : rien » et « B | F :
-  équiper » ; elle échoue
+- « b-carte » : le héros à portée, la carte du coin bas droit dit les cinq
+  lignes de l'objet, dont ses couches et son effet, « à la place de : rien » et
+  « B | F : équiper » ; elle échoue
   si la carte se montre de loin, se tait à portée, dit autre chose, ou si le
   texte du mannequin passe sous elle ;
 - « c-equipe » : l'objet équipé, puis le combo monté pile sur le temps jusqu'au

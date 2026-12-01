@@ -14,7 +14,7 @@ namespace Larsen.Captures
     //     retire toute sa vie : la porte est ouverte, et un seul objet attend sur le seuil, devant elle, de la couleur de sa
     //     rareté. Rien n'était posé avant.
     //   - « b-carte » : le héros s'approche, à portée : la carte du coin bas droit dit le nom de l'objet, sa rareté, son
-    //     emplacement, ses couches, son effet, « à la place de : rien » et le bouton qui l'équipe.
+    //     emplacement, ses couches et son effet, « à la place de : rien » et le bouton qui l'équipe.
     //   - « c-equipe » : le héros équipe l'objet, puis monte son combo de gestes pile sur le temps jusqu'au dernier seuil
     //     que l'équipement ouvre : la case de l'emplacement a pris la couleur de la rareté, et la ligne sous le combo dit
     //     « couches ouvertes : p sur 4 », p étant le plafond porté (3 avec un rare). La carte dit ce qui reste au sol : rien.
@@ -139,7 +139,7 @@ namespace Larsen.Captures
             string touches = carte.Touches();
             string attendu = string.Join("\n", CarteDuButin.Lignes(objet, seuil.Emplacement, null, touches));
             if (carte.Texte != attendu) throw new InvalidOperationException("la carte dit « " + carte.Texte.Replace("\n", " / ") + " » au lieu de « " + attendu.Replace("\n", " / ") + " »");
-            foreach (var ligne in new[] { TextesDuButin.NomALEcran(objet), TextesDuButin.NomDeLaRarete(objet.Rarete), TextesDuButin.Effet(objet), "à la place de : rien", touches + " : équiper" })
+            foreach (var ligne in new[] { TextesDuButin.NomEtRarete(objet), TextesDuButin.CeQuIlPorte(objet), "à la place de : rien", touches + " : équiper" })
                 if (!carte.Texte.Split('\n').Contains(ligne)) throw new InvalidOperationException("la carte ne dit pas « " + ligne + " »");
             VerifierQueCelaSeVoit(camera, Retrouver<ControleDeLaSalle>(), "l'objet du seuil", seuil.Forme.transform.position);
             VerifierQueLeMannequinEviteLaCarte(carte);
@@ -310,7 +310,7 @@ namespace Larsen.Captures
             if (carte.Texte != attendu) throw new InvalidOperationException("la carte dit « " + carte.Texte.Replace("\n", " / ") + " » au lieu de « " + attendu.Replace("\n", " / ") + " »");
             var lignes = carte.Texte.Split('\n');
             int place = Array.IndexOf(lignes, "à la place de : " + TextesDuButin.NomALEcran(porte));
-            if (!lignes.Contains(TextesDuButin.Effet(auSol))) throw new InvalidOperationException("la carte ne dit pas l'effet de l'objet au sol : « " + TextesDuButin.Effet(auSol) + " »");
+            if (!lignes.Contains(TextesDuButin.CeQuIlPorte(auSol))) throw new InvalidOperationException("la carte ne dit pas les couches et l'effet de l'objet au sol : « " + TextesDuButin.CeQuIlPorte(auSol) + " »");
             if (place < 0 || place + 1 >= lignes.Length || lignes[place + 1] != TextesDuButin.CeQuIlPorte(porte))
                 throw new InvalidOperationException("la carte ne dit pas, sous « à la place de », ce que porte l'objet remplacé : « " + TextesDuButin.CeQuIlPorte(porte) + " »");
 

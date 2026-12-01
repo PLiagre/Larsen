@@ -221,14 +221,17 @@ namespace Larsen.Tests
 
             Assert.That(HorsDuTemps(), Is.EqualTo(COUP_SANS_OBJET), "sans objet, le coup hors du temps ne vaut pas les dégâts du réglage");
             Assert.That(SurLeTemps(), Is.EqualTo(COUP_SANS_OBJET * (1 + temps.bonusDeDegats)).Within(TOLERANCE));
-            Assert.That(Dasher(), Is.EqualTo(DASH_SANS_OBJET).Within(controle.Corps.skinWidth), "sans objet, le dash ne parcourt pas la distance du réglage");
             Assert.That(controle.Automate.ChargeQuIlFaut, Is.EqualTo(CRANS_SANS_OBJET));
             Assert.That(controle.DegatsDe(ActionDuHeros.Speciale), Is.EqualTo(reglages.degatsDeLaSpeciale));
             Assert.That(controle.DegatsDe(ActionDuHeros.Ultime), Is.EqualTo(reglages.degatsDeLUltime));
 
+            // Sans équipement relié, de même ; le coup se donne avant le dash, qui éloigne le héros du mannequin.
             controle.equipement = null;
             Assert.That(HorsDuTemps(), Is.EqualTo(COUP_SANS_OBJET), "sans équipement relié, le coup change");
             Assert.That(controle.Automate.ChargeQuIlFaut, Is.EqualTo(CRANS_SANS_OBJET));
+            Assert.That(Dasher(), Is.EqualTo(DASH_SANS_OBJET).Within(controle.Corps.skinWidth), "sans objet, le dash ne parcourt pas la distance du réglage");
+            controle.equipement = equipement;
+            Assert.That(Dasher(), Is.EqualTo(DASH_SANS_OBJET).Within(controle.Corps.skinWidth), "équipement vide, le dash ne parcourt pas la distance du réglage");
         }
 
         // ------------------------------- un effet

@@ -296,6 +296,9 @@ namespace Larsen.Tests
             Assert.That(TextesDuButin.Effet(TypeDEffet.Degats, 2.5), Is.EqualTo("+2,5 dégâts"));
             Assert.That(TextesDuButin.CeQuIlPorte(butin.Trouver("masse-de-ferraille")), Is.EqualTo("+0 couche · +4 dégâts"));
             Assert.That(TextesDuButin.CeQuIlPorte(butin.Trouver("hache-du-grand-ampli")), Is.EqualTo("+2 couches · aucun effet"));
+            Assert.That(TextesDuButin.CeQuIlPorte(null), Is.EqualTo("+0 couche · aucun effet"));
+            Assert.That(TextesDuButin.NomEtRarete(lance), Is.EqualTo("lance a bobine · rare"));
+            Assert.That(TextesDuButin.NomEtRarete(butin.Trouver("hache-du-grand-ampli")), Is.EqualTo("hache du grand ampli · légendaire"));
         }
 
         // ------------------------------- le morceau
@@ -996,37 +999,32 @@ namespace Larsen.Tests
             }
         }
 
+        // Ce qu'un objet porte, écrit ici sans passer par les mots du butin : « +1 couche · +2 dégâts », et « +0 couche ·
+        // aucun effet » pour rien.
+        static string CeQuIlPorteAttendu(Objet o) =>
+            o != null ? "+" + o.Couches + " couche" + (o.Couches >= 2 ? "s" : "") + " · " + EffetAttendu(o) : "+0 couche · aucun effet";
+
         // Les lignes d'une carte dont l'objet au sol est `auSol` (nul : rien), écrites ici sans passer par les mots du butin :
-        // le nom sans tirets, la rareté en français, les couches au pluriel à partir de deux, l'effet (le moins est U+2212, la
-        // virgule est décimale), ce que l'emplacement porte : ses couches et son effet, absents devant un emplacement vide.
+        // le nom sans tirets et la rareté en français sur une ligne, l'emplacement, les couches (au pluriel à partir de deux)
+        // et l'effet (le moins est U+2212, la virgule est décimale) sur une ligne, ce que l'emplacement porte : son nom, puis
+        // ses couches et son effet, absents devant un emplacement vide ; les touches. Six lignes au plus.
         static string[] LignesAttendues(Objet auSol, string emplacement, Objet porte)
         {
             string Nom(Objet o) => o.Nom.Replace('-', ' ');
-            string Couches(int n) => "+" + n + " couche" + (n >= 2 ? "s" : "");
-            string Effet(Objet o) => EffetAttendu(o);
             var raretes = new Dictionary<Rarete, string> { { Rarete.Commun, "commun" }, { Rarete.Rare, "rare" }, { Rarete.Legendaire, "légendaire" } };
             var lignes = new List<string>();
-            if (auSol != null)
-            {
-                lignes.Add(Nom(auSol));
-                lignes.Add(raretes[auSol.Rarete]);
-            }
-            else
-            {
-                lignes.Add("rien");
-            }
+            lignes.Add(auSol != null ? Nom(auSol) + " · " + raretes[auSol.Rarete] : "rien");
             lignes.Add("emplacement : " + emplacement);
-            lignes.Add(Couches(auSol != null ? auSol.Couches : 0));
-            lignes.Add(auSol != null ? Effet(auSol) : "aucun effet");
+            lignes.Add(CeQuIlPorteAttendu(auSol));
             lignes.Add("à la place de : " + (porte != null ? Nom(porte) : "rien"));
-            if (porte != null) lignes.Add(Couches(porte.Couches) + " · " + Effet(porte));
+            if (porte != null) lignes.Add(CeQuIlPorteAttendu(porte));
             lignes.Add(TOUCHES_ATTENDUES + " : équiper");
             return lignes.ToArray();
         }
 
         // Rouge d'abord : sans place posée, ou hors de portée, la carte est cachée ; à portée elle se montre et dit
-        // exactement les sept lignes de l'objet au sol, l'emplacement vide : son effet, « à la place de : rien » sans ligne de
-        // ce qu'il porte, les touches du bouton.
+        // exactement les cinq lignes de l'objet au sol, l'emplacement vide : ses couches et son effet, « à la place de : rien »
+        // sans ligne de ce qu'il porte, les touches du bouton.
         [Test]
         public void LaCarteSeMontreSeulementAPorteeEtDitSesLignes()
         {
@@ -1047,11 +1045,11 @@ namespace Larsen.Tests
             ImageJouee();
             Assert.That(carte.Visible, Is.True, "la carte ne se voit pas à portée");
             var lignes = LignesDeLaCarte();
-            Assert.That(lignes, Has.Length.EqualTo(7));
+            Assert.That(lignes, Has.Length.EqualTo(5));
             Assert.That(lignes, Is.EqualTo(LignesAttendues(auSol, auSol.Emplacement, null)));
-            Assert.That(lignes[4], Is.EqualTo(EffetAttendu(auSol)), "la carte ne dit pas l'effet de l'objet au sol");
-            Assert.That(lignes[5], Is.EqualTo("à la place de : rien"));
-            Assert.That(lignes[6], Is.EqualTo("B | F : équiper"));
+            Assert.That(lignes[2], Does.EndWith(" · " + EffetAttendu(auSol)), "la carte ne dit pas l'effet de l'objet au sol");
+            Assert.That(lignes[3], Is.EqualTo("à la place de : rien"));
+            Assert.That(lignes[4], Is.EqualTo("B | F : équiper"));
             Assert.That(carte.Affichage.enabled, Is.True);
 
             PlacerAuSeuil(reglagesDuButin.rayonDuButin + PRES_DU_BORD);
@@ -1060,7 +1058,7 @@ namespace Larsen.Tests
         }
 
         // Ce que la carte dit suit ce qui est porté : après l'équipement sur un emplacement vide, le sol ne porte rien, la
-        // carte dit « rien », « +0 couche », « aucun effet », le nom de l'objet qu'elle remplacerait et la ligne de ce qu'il
+        // carte dit « rien », « +0 couche · aucun effet », le nom de l'objet qu'elle remplacerait et la ligne de ce qu'il
         // porte ; une seconde pression remet l'objet au sol, et la carte redit ses lignes. Un objet déjà porté se lit dans « à la
         // place de », suivi de ses couches et de son effet.
         [Test]
@@ -1077,13 +1075,10 @@ namespace Larsen.Tests
             var lignes = LignesDeLaCarte();
             Assert.That(lignes, Is.EqualTo(LignesAttendues(null, objet.Emplacement, objet)));
             Assert.That(lignes[0], Is.EqualTo("rien"));
-            Assert.That(lignes, Does.Contain("+0 couche"));
-            Assert.That(lignes, Has.Length.EqualTo(7));
-            Assert.That(lignes[2], Is.EqualTo("+0 couche"));
-            Assert.That(lignes[3], Is.EqualTo("aucun effet"), "rien au sol ne dit pas « aucun effet »");
-            Assert.That(lignes[4], Is.EqualTo("à la place de : " + objet.Nom.Replace('-', ' ')));
-            Assert.That(lignes[5], Is.EqualTo("+" + objet.Couches + (objet.Couches >= 2 ? " couches" : " couche") + " · " + EffetAttendu(objet)),
-                "la carte ne dit pas ce que porte l'emplacement");
+            Assert.That(lignes, Has.Length.EqualTo(6));
+            Assert.That(lignes[2], Is.EqualTo("+0 couche · aucun effet"), "rien au sol ne dit pas « +0 couche · aucun effet »");
+            Assert.That(lignes[3], Is.EqualTo("à la place de : " + objet.Nom.Replace('-', ' ')));
+            Assert.That(lignes[4], Is.EqualTo(CeQuIlPorteAttendu(objet)), "la carte ne dit pas ce que porte l'emplacement");
 
             PresserEtTenir(clavier.fKey);
             Assert.That(seuil.AuSol, Is.SameAs(objet));

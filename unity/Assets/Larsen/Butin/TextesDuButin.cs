@@ -70,7 +70,12 @@ namespace Larsen
             }
         }
 
-        // Ce qu'un objet porte, pour la carte : ses couches puis son effet, « +0 couche · +4 dégâts ».
-        public static string CeQuIlPorte(Objet objet) => Couches(objet.Couches) + SEPARATEUR + Effet(objet);
+        // Ce qu'un objet porte, pour la carte : ses couches puis son effet, « +0 couche · +4 dégâts » ; rien (nul) porte
+        // « +0 couche · aucun effet ».
+        public static string CeQuIlPorte(Objet objet) =>
+            objet != null ? Couches(objet.Couches) + SEPARATEUR + Effet(objet) : Couches(0) + SEPARATEUR + AUCUN_EFFET;
+
+        // Le nom d'un objet et sa rareté, sur une ligne : « lance a bobine · rare ».
+        public static string NomEtRarete(Objet objet) => NomALEcran(objet) + SEPARATEUR + NomDeLaRarete(objet.Rarete);
     }
 }

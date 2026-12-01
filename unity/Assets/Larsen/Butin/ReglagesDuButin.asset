@@ -28,7 +28,7 @@ MonoBehaviour:
   dureeDeLaNote: 0.35
   volumeDeLaNote: 0.5
   largeurDeLaCarte: 320
-  hauteurDeLaCarte: 190
+  hauteurDeLaCarte: 150
   margeDeLaCarte: 16
   tailleDuTexteDeLaCarte: 16
   couleurDuFondDeLaCarte: {r: 0.08, g: 0.11, b: 0.16, a: 0.92}
