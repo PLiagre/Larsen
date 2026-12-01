@@ -848,10 +848,19 @@ toucher `Time.timeScale`. Le combo ne s'érode pas pendant qu'elle est ouverte
 cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
 
 - **Le combat suspendu se dit.** Sous le titre : « Le combat est suspendu : la
-  Vie, le combo et l'ultime ne bougent pas. Combo : n. », n étant le combo du
-  héros (`ComboDuHeros`, relié à la pause dans l'arène), sur
-  `rangeesDeLaPhraseDuCombat` rangées. Sans combo relié, la phrase ne dit pas de
-  nombre, et le journal le déclare une fois.
+  Vie, le combo et l'ultime ne bougent pas. », puis ce que vaut le combo du
+  héros (`ComboDuHeros`, relié à la pause dans l'arène) et ce qu'il risque à la
+  reprise, lus sur le combo, qui ne bouge pas tant que la pause est ouverte :
+  - tant qu'il reste des temps avant l'érosion : « Combo : n, qui commence à
+    retomber dans d temps. », d étant le nombre de marques allumées de la
+    rangée fixe, celles qu'on retrouve à la reprise ;
+  - le combo qui retombe déjà : « Combo : n, qui retombe de e par temps dès la
+    reprise. », e étant `erosionParTemps` ;
+  - à combo nul : « Combo : 0. ».
+
+  La phrase tient sur `rangeesDeLaPhraseDuCombat` rangées, même au combo le
+  plus haut. Sans combo relié, elle ne dit pas de nombre, et le journal le
+  déclare une fois.
 - **Cinq lignes** : Reprendre (choisie à l'ouverture), Tolérance du geste,
   Retard du son, Commandes et règles, Quitter le jeu. Monter et descendre font
   le tour.
@@ -1062,7 +1071,10 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     bouge sur une ligne la choisit, valider agit sur elle seule, un pointeur
     immobile ne choisit rien, une mesure en cours survit au pointeur qui passe
     sur une autre ligne, une seule ligne désignée ; la phrase du combat
-    suspendu et le combo du héros ; la page « Commandes et règles », qui
+    suspendu, qui dit le combo du héros et son délai dans les trois cas (délai
+    en cours, combo qui retombe, combo nul) et tient dans ses rangées au combo
+    le plus haut ; combat suspendu 60 s d'horloge audio, le délai dit à
+    l'ouverture est le nombre de marques allumées à la reprise ; la page « Commandes et règles », qui
     s'ouvre et se referme, porte chaque ligne et chaque phrase du panneau (une
     liaison changée change les deux), et dont les textes tiennent aux quatre
     tailles d'écran (une page trop étroite est vue fautive) ; la hauteur du panneau et la place
@@ -1088,7 +1100,8 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   cours.
 - La capture `-larsenScenario pause`, regardée à l'œil : la pause ouverte sur
   une annonce (la zone disparaît), le combo monté à 3 et dit dans la phrase du
-  combat (« Combo : 3. ») ; la mesure en cours, ses touches nommées et
+  combat avec son délai (« Combo : 3, qui commence à retomber dans 2 temps. ») ;
+  la mesure en cours, ses touches nommées et
   le témoin au repos, l'horloge pourtant sur un temps ; la mesure refusée, ses chiffres et la voie à
   la main ; la page « Commandes et règles » à la place des lignes (une ligne par
   commande, une phrase par règle, le titre, le retour) ; la confirmation de
@@ -1384,7 +1397,8 @@ n'est pas à la moitié du rayon, ou si le héros n'est pas dedans. Les captures
 
 La capture `-larsenScenario pause` montre la pause ouverte pendant que l'ennemi
 annonçait un coup sur le héros, le combo à 3 gardé (le scénario échoue si la zone
-reste visible ou si la phrase ne dit pas « Combo : 3. »), puis le calibrage en
+reste visible ou si la phrase ne dit pas « Combo : 3, qui commence à retomber
+dans 2 temps. »), puis le calibrage en
 cours, la mesure refusée, la page « Commandes et règles », la confirmation de
 « Quitter le jeu » et le retard réglé à la main.
 

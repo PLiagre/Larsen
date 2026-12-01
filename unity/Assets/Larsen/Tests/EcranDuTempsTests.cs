@@ -17,7 +17,7 @@ namespace Larsen.Tests
     // par pression, par la molette ou par ◄ ►, le calibrage qui règle le décalage sur les tapes lues à l'horloge audio,
     // un calibrage interrompu qui ne change rien, quitter qui demande une seconde validation, un clic qui choisit et
     // valide la ligne sous le pointeur, le pointeur qui bouge sur une ligne et la choisit, la pause ouverte qui coupe les
-    // entrées du héros sans arrêter le morceau et dit le combo gardé, la page « Commandes et règles » tirée du panneau des
+    // entrées du héros sans arrêter le morceau et dit le combo gardé avec son délai, la page « Commandes et règles » tirée du panneau des
     // commandes, et la toile : un voile, un panneau opaque qui couvre tout le texte, une phrase par ligne de réglage et
     // la ligne des touches tirée des liaisons. L'horloge audio est posée là où le test la veut et n'avance que quand il la déplace.
     // Les objets sont posés loin de l'arène et détruits après chaque test ; le fichier de préférences vit dans un
@@ -38,6 +38,15 @@ namespace Larsen.Tests
             public double TempsDsp { get; set; }
             public int Frequence { get; }
             public SourceAudioPosee(int frequence) { Frequence = frequence; }
+        }
+
+        // Une source qui ne joue rien : l'horloge ne se recale pas sur elle quand le combo la lit.
+        sealed class SortieMuette : ISortieDuMorceau
+        {
+            public long Position => 0;
+            public bool Joue => false;
+            public void Programmer(AudioClip clip, double depart) { }
+            public void Arreter() { }
         }
 
         ReglagesDuHeros reglages;
@@ -72,6 +81,7 @@ namespace Larsen.Tests
             horloge = morceau.AddComponent<HorlogeDuMorceau>();
             horloge.reglages = temps;
             horloge.UtiliserLesPreferences(new PreferencesDuTemps(temps, chemin));
+            horloge.FabriqueDesSorties = (c, audio) => new SortieMuette();
             source = new SourceAudioPosee(48000) { TempsDsp = 10 };
             Assert.That(horloge.Demarrer(source), Is.True);
             controle.horloge = horloge;
@@ -1478,40 +1488,161 @@ namespace Larsen.Tests
 
         // ------------------------------- le combat suspendu
 
-        // Un combo du héros d'essai, monté de `gestes` gestes justes, relié à la pause. Ses réglages sont détruits après
+        const string COMBAT_SUSPENDU = "Le combat est suspendu : la Vie, le combo et l'ultime ne bougent pas.";
+
+        // Un combo du héros d'essai, à zéro, branché sur ses gestes et relié à la pause. Ses réglages sont détruits après
         // le test.
-        ComboDuHeros PoserUnCombo(int gestes)
+        ComboDuHeros PoserUnCombo()
         {
             couchesDuCombo = CouchesEnSceneTests.CouchesLivrees();
             var combo = Poser(new GameObject("Combo d'essai")).AddComponent<ComboDuHeros>();
             combo.heros = controle;
             combo.horloge = horloge;
             combo.reglages = couchesDuCombo;
-            for (int i = 0; i < gestes; i++) combo.Combo.GesteJuste(i, i);
+            combo.Brancher();
             ecran.combo = combo;
             return combo;
         }
 
-        // Sous le titre, la pause dit que le combat est suspendu et ce que vaut le combo du héros, sur les rangées que les
-        // réglages lui réservent.
-        [Test]
-        public void LaPauseDitQueLeCombatEstSuspenduEtCeQueVautLeCombo()
+        // `n` dashs pressés pile sur le temps, à partir du temps `premier`, chacun mené jusqu'au bout et lu par le combo
+        // sur l'horloge audio : rend le temps du dernier.
+        long GestesJustes(ComboDuHeros combo, int n, long premier = PREMIER_TEMPS_VISE)
         {
-            PoserUnCombo(3);
+            int avant = combo.Valeur;
+            for (int i = 0; i < n; i++)
+            {
+                source.TempsDsp = horloge.Depart + (premier + i) * DureeDUnTemps;
+                Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True, "le dash ne part pas");
+                controle.Avancer(reglages.dureeDuDash * 2);
+                combo.Actualiser();
+            }
+            Assert.That(combo.Valeur, Is.EqualTo(Math.Min(avant + n, couchesDuCombo.comboMaximal)), "les dashs ne sont pas tous jugés sur le temps : le test ne prouve rien");
+            return premier + n - 1;
+        }
+
+        // Pose l'horloge audio 10 ms après le temps `t` du morceau, puis lit le combo et le compteur, dans l'ordre d'une
+        // image.
+        void Image(ComboDuHeros combo, double t, CompteurDuCombo compteur = null)
+        {
+            source.TempsDsp = horloge.Depart + t * DureeDUnTemps + 0.010;
+            combo.Actualiser();
+            if (compteur != null) compteur.Actualiser();
+        }
+
+        // Le délai que la phrase de la pause dit, en temps ; -1 quand elle n'en dit pas.
+        static int DelaiDit(string phrase)
+        {
+            var lu = Regex.Match(phrase, @"retomber dans (\d+) temps");
+            return lu.Success ? int.Parse(lu.Groups[1].Value) : -1;
+        }
+
+        // Sous le titre, la pause dit que le combat est suspendu, ce que vaut le combo du héros et dans combien de temps il
+        // commence à retomber, sur les rangées que les réglages lui réservent. La phrase qui ne dit que « Combo : 3. »
+        // échoue.
+        [Test]
+        public void LaPauseDitQueLeCombatEstSuspenduEtCeQueVautLeComboAvecSonDelai()
+        {
+            var combo = PoserUnCombo();
+            const int TEMPS_ATTENDUS = 2;
+            int delai = couchesDuCombo.tempsAvantLErosion;
+            Assert.That(TEMPS_ATTENDUS, Is.LessThan(delai), "le délai livré est trop court pour qu'il en reste à l'ouverture");
+            long dernier = GestesJustes(combo, 3);
+            Image(combo, dernier + TEMPS_ATTENDUS);
+            Assert.That(combo.TempsAvantLErosion, Is.EqualTo(delai - TEMPS_ATTENDUS), "le combo ne lit pas le délai qui reste : le test ne prouve rien");
+
             ecran.Ouvrir();
             var phrase = ecran.PhraseDuCombat;
             Assert.That(phrase, Is.Not.Null, "la pause n'a pas de phrase du combat");
-            Assert.That(phrase.text, Is.EqualTo("Le combat est suspendu : la Vie, le combo et l'ultime ne bougent pas. Combo : 3."));
+            Assert.That(phrase.text, Is.EqualTo(COMBAT_SUSPENDU + " Combo : 3, qui commence à retomber dans " + (delai - TEMPS_ATTENDUS) + " temps."));
+            Assert.That(phrase.text, Does.Not.EndWith("Combo : 3."), "la pause ne dit que le nombre, pas son délai");
             Assert.That(ecran.Texte, Does.Contain(phrase.text));
             Assert.That(phrase.transform.GetSiblingIndex(), Is.EqualTo(ecran.Titre.transform.GetSiblingIndex() + 1), "la phrase n'est pas sous le titre");
             Assert.That(phrase.rectTransform.rect.height, Is.EqualTo(temps.rangeesDeLaPhraseDuCombat * temps.hauteurDUneRangeeDePhrase).Within(JEU_DE_LA_TOILE));
             Assert.That(phrase.preferredHeight, Is.LessThanOrEqualTo(phrase.rectTransform.rect.height + JEU_DE_LA_TOILE), "la phrase du combat déborde ses rangées");
 
-            // Le combo qui change entre deux ouvertures se lit à la suivante.
+            // Le combo qui change entre deux ouvertures se lit à la suivante, son délai aussi.
             ecran.Fermer();
-            ecran.combo.Combo.GesteJuste(3, 3);
+            GestesJustes(combo, 1, dernier + TEMPS_ATTENDUS + 1);
             ecran.Ouvrir();
-            Assert.That(phrase.text, Does.EndWith("Combo : 4."));
+            Assert.That(phrase.text, Does.EndWith("Combo : 4, qui commence à retomber dans " + delai + " temps."));
+        }
+
+        // Le combo qui retombe déjà se dit avec son érosion, et le combo nul sans délai.
+        [Test]
+        public void LaPauseDitLeComboQuiRetombeEtLeComboNul()
+        {
+            var combo = PoserUnCombo();
+            ecran.Ouvrir();
+            Assert.That(ecran.PhraseDuCombat.text, Is.EqualTo(COMBAT_SUSPENDU + " Combo : 0."), "le combo nul se dit avec un délai");
+            ecran.Fermer();
+
+            int delai = couchesDuCombo.tempsAvantLErosion;
+            long dernier = GestesJustes(combo, 3);
+            Image(combo, dernier + delai + 1);
+            Assert.That(combo.Valeur, Is.EqualTo(3 - couchesDuCombo.erosionParTemps), "le combo ne retombe pas encore : le test ne prouve rien");
+            Assert.That(combo.TempsAvantLErosion, Is.EqualTo(0));
+            ecran.Ouvrir();
+            Assert.That(ecran.PhraseDuCombat.text, Is.EqualTo(COMBAT_SUSPENDU + " Combo : " + combo.Valeur + ", qui retombe de " + couchesDuCombo.erosionParTemps + " par temps dès la reprise."),
+                "le combo qui retombe ne se dit pas");
+            Assert.That(DelaiDit(ecran.PhraseDuCombat.text), Is.EqualTo(-1), "le combo qui retombe se dit avec un délai");
+            ecran.Fermer();
+
+            for (long t = dernier + delai + 2; combo.Valeur > 0; t++) Image(combo, t);
+            ecran.Ouvrir();
+            Assert.That(ecran.PhraseDuCombat.text, Is.EqualTo(COMBAT_SUSPENDU + " Combo : 0."), "le combo retombé à zéro se dit encore en train de retomber");
+        }
+
+        // Les phrases les plus longues des trois cas, au combo le plus haut, tiennent dans les rangées de la phrase.
+        [Test]
+        public void LaPhraseDuCombatTientDansSesRangeesDansLesTroisCas()
+        {
+            var combo = PoserUnCombo();
+            float rangees = temps.rangeesDeLaPhraseDuCombat * temps.hauteurDUneRangeeDePhrase;
+            void Verifier(string quand)
+            {
+                ecran.Ouvrir();
+                var phrase = ecran.PhraseDuCombat;
+                Assert.That(phrase.rectTransform.rect.height, Is.EqualTo(rangees).Within(JEU_DE_LA_TOILE));
+                Assert.That(phrase.preferredHeight, Is.LessThanOrEqualTo(rangees + JEU_DE_LA_TOILE), quand + " : la phrase déborde ses rangées : " + phrase.text);
+                ecran.Fermer();
+            }
+            Verifier("combo nul");
+            long dernier = GestesJustes(combo, couchesDuCombo.comboMaximal);
+            Assert.That(ecran.combo.TempsAvantLErosion, Is.EqualTo(couchesDuCombo.tempsAvantLErosion));
+            Verifier("au combo le plus haut, le délai entier");
+            Image(combo, dernier + couchesDuCombo.tempsAvantLErosion + 1);
+            Assert.That(combo.Valeur, Is.GreaterThanOrEqualTo(10), "le combo qui retombe n'a plus deux chiffres : la phrase la plus longue n'est pas éprouvée");
+            Verifier("au combo le plus haut qui retombe");
+        }
+
+        // Combat suspendu pendant 60 s d'horloge audio, lue image par image : le délai que la pause dit à l'ouverture est le
+        // nombre de marques allumées à la reprise, et le combo est celui qu'elle a dit.
+        [Test]
+        public void LeDelaiDitALOuvertureEstCeluiDesMarquesALaReprise()
+        {
+            var combo = PoserUnCombo();
+            var compteur = Poser(new GameObject("Compteur d'essai")).AddComponent<CompteurDuCombo>();
+            compteur.combo = combo;
+            compteur.heros = controle;
+            compteur.Fabriquer();
+            const int TEMPS_ATTENDUS = 2;
+            long dernier = GestesJustes(combo, 3);
+            double ouverture = dernier + TEMPS_ATTENDUS;
+            Image(combo, ouverture, compteur);
+
+            ecran.Ouvrir();
+            Assert.That(controle.CombatSuspendu, Is.True, "la pause ne suspend pas le combat");
+            int dit = DelaiDit(ecran.PhraseDuCombat.text);
+            Assert.That(dit, Is.GreaterThan(0), "la pause ne dit pas de délai : « " + ecran.PhraseDuCombat.text + " »");
+            int tempsDeLaPause = (int)Math.Round(60 / DureeDUnTemps);
+            for (int t = 0; t <= tempsDeLaPause * 2; t++) Image(combo, ouverture + t / 2.0, compteur);
+            ecran.Fermer();
+            Assert.That(controle.CombatSuspendu, Is.False, "la reprise ne rend pas le combat");
+
+            Image(combo, ouverture + tempsDeLaPause, compteur);
+            Assert.That(compteur.MarquesAllumees, Is.EqualTo(dit), "le délai dit à l'ouverture n'est pas celui des marques à la reprise");
+            Assert.That(combo.TempsAvantLErosion, Is.EqualTo(dit));
+            Assert.That(compteur.TexteFixe.text, Is.EqualTo("Combo 3"), "la reprise ne rend pas le combo dit par la pause");
         }
 
         // Sans combo relié, la phrase ne dit pas de nombre, et un avertissement le déclare.

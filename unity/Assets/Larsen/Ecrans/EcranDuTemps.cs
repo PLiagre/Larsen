@@ -19,9 +19,10 @@ namespace Larsen
     //     ne touche ni à la musique, ni à `Time.timeScale`, ni à l'anneau : le morceau continue et l'anneau bat. Elle
     //     s'ouvre sur « Reprendre ». Elle passe avant le héros à chaque image : la pression qui la ferme est lue alors
     //     que les entrées du héros sont encore coupées, et ne le fait ni dasher ni frapper.
-    //   - Sous le titre, une phrase dit que le combat est suspendu et ce que vaut le combo de `combo`, qui ne bouge pas
-    //     tant qu'elle est ouverte. Sans combo relié, la phrase ne dit pas de nombre, et un avertissement le déclare une
-    //     fois.
+    //   - Sous le titre, une phrase dit que le combat est suspendu, ce que vaut le combo de `combo`, qui ne bouge pas
+    //     tant qu'elle est ouverte, et ce qu'il risque à la reprise : dans combien de temps il commence à retomber, ou de
+    //     combien il retombe par temps s'il retombe déjà ; à combo nul, le nombre seul. Sans combo relié, la phrase ne dit
+    //     pas de nombre, et un avertissement le déclare une fois.
     //   - Monter et descendre font le tour des cinq lignes. Changer de ligne abandonne la mesure en cours, son
     //     résultat affiché et la confirmation de quitter.
     //   - Valider « Commandes et règles » ouvre sa page à la place du panneau des lignes : chaque ligne du panneau des
@@ -75,6 +76,8 @@ namespace Larsen
         public const string TITRE_DE_LA_PAGE = "Commandes et règles";
         public const string PHRASE_DU_COMBAT = "Le combat est suspendu : la Vie, le combo et l'ultime ne bougent pas.";
         const string COMBO_GARDE = " Combo : {0}.";
+        const string COMBO_EN_DELAI = " Combo : {0}, qui commence à retomber dans {1} temps.";
+        const string COMBO_QUI_RETOMBE = " Combo : {0}, qui retombe de {1} par temps dès la reprise.";
         const string RETOUR = "Revenir à la pause : ";
         const string CONFIRMER = "Valider encore pour quitter";
         const string MARQUE = "» ";
@@ -920,17 +923,28 @@ namespace Larsen
             ActualiserLeTemoin();
         }
 
-        // La phrase sous le titre : le combat est suspendu, et ce que vaut le combo du héros. Sans combo relié, elle ne dit
+        // La phrase sous le titre : le combat est suspendu, ce que vaut le combo du héros et ce qu'il risque à la reprise,
+        // lus sur le combo, qui ne bouge pas tant que la pause est ouverte : les temps qui restent avant qu'il commence à
+        // retomber, ou, s'il retombe déjà, ce que chaque temps lui retire ; rien à combo nul. Sans combo relié, elle ne dit
         // pas de nombre, et un avertissement le déclare une fois.
         string PhraseDuCombatSuspendu()
         {
-            if (combo != null && combo.reglages != null) return PHRASE_DU_COMBAT + string.Format(COMBO_GARDE, combo.Valeur);
+            if (combo != null && combo.reglages != null) return PHRASE_DU_COMBAT + PhraseDuCombo(combo.Valeur, combo.TempsAvantLErosion, combo.reglages.erosionParTemps);
             if (!comboManquantDit)
             {
                 comboManquantDit = true;
                 Debug.LogWarning("PAUSE : aucun combo relié à " + name + " : la pause ne dit pas ce que vaut le combo");
             }
             return PHRASE_DU_COMBAT;
+        }
+
+        // Ce que la phrase du combat suspendu dit du combo : sa valeur, puis son délai en temps tant qu'il en reste, ou son
+        // érosion par temps quand il n'en reste plus ; la valeur seule à combo nul.
+        static string PhraseDuCombo(int valeur, int tempsAvantLErosion, int erosionParTemps)
+        {
+            if (valeur <= 0) return string.Format(COMBO_GARDE, valeur);
+            if (tempsAvantLErosion > 0) return string.Format(COMBO_EN_DELAI, valeur, tempsAvantLErosion);
+            return string.Format(COMBO_QUI_RETOMBE, valeur, erosionParTemps);
         }
 
         // Vrai si le réglage de `ligne` est au bout de sa plage du côté de `sens` (-1 vers le bas, 1 vers le haut) : un
