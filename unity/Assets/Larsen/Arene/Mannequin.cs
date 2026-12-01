@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
@@ -12,12 +14,24 @@ namespace Larsen
     // temps (« 2 coups · dernier : 15, sur le temps », « 1 coup · dernier : 10, hors du temps »). Quand aucun morceau
     // n'a jugé le coup, la trace n'en dit rien de plus (« 1 coup · dernier : 10 »). Le texte est sur une toile posée
     // par-dessus le jeu, fabriquée au démarrage du jeu ou, à défaut, au premier coup, et jamais posée dans la scène : en
-    // édition, la scène ne reçoit aucune toile. Le texte suit le mannequin à l'écran (`hauteurDuTexteDuMannequin` au-dessus
-    // de son milieu). Sa toile passe sous celle de la pause et ne reçoit aucune entrée. La relance de la salle remet les
-    // compteurs à zéro et réécrit le nom.
+    // édition, la scène ne reçoit aucune toile. Le texte suit le mannequin à l'écran, au plus près du point situé à
+    // `hauteurDuTexteDuMannequin` au-dessus de son milieu, jamais hors de l'écran ni sous un rectangle de l'interface
+    // (`RectanglesDeLInterface` : les deux jauges, la rangée du combo, le bandeau, le rappel de la pause, plus le panneau
+    // des commandes), chacun calculé par la fonction de son écran. Sa toile passe sous celle de la pause et ne reçoit
+    // aucune entrée. La relance de la salle remet les compteurs à zéro et réécrit le nom.
+    //   - `AuPlusPres` dit où va un rectangle de la taille du texte : au point voulu s'il y tient, sinon à la position la
+    //     plus proche, dans l'écran, qui ne coupe aucun rectangle (un côté peut toucher un rectangle, jamais le couper).
+    //     Quand aucune ne convient, elle rend la plus proche dans l'écran et le dit (`libre` faux).
+    //   - Le héros et le panneau se retrouvent dans la scène du mannequin, ou se posent par `HerosDeLaScene` et
+    //     `PanneauDeLaScene`. Sans panneau fabriqué, son rectangle est vide : il ne retient rien. Sans héros, aucun
+    //     rectangle de l'interface.
+    //   - Sa toile est posée dans la scène du mannequin, jamais sous lui : confiée à une caméra pour une photo, une toile
+    //     hérite de l'échelle de son parent, et le texte ne serait plus où il est calculé.
     // Taille, hauteur et couleur viennent des réglages du héros posés sur le mannequin ; sans eux, la toile n'est
     // fabriquée qu'au premier coup, avec le réglage du héros qui frappe.
+    // Après la caméra du héros, qui suit dans son LateUpdate à l'ordre par défaut.
     [ExecuteAlways]
+    [DefaultExecutionOrder(1)]
     public sealed class Mannequin : Cible
     {
         public const string NOM = "Mannequin : frappez-le pour essayer vos gestes";
@@ -37,6 +51,9 @@ namespace Larsen
         Text texte;
         float hauteurDuTexte;
         Relance relance;
+        ControleDuHeros heros;
+        PanneauDesCommandes panneau;
+        readonly List<Rect> interfaceDeLEcran = new List<Rect>();
 
         public int CoupsRecus { get; private set; }
         // Les dégâts reçus, en tout et au dernier coup : le mannequin ne meurt pas, il les compte.
@@ -51,6 +68,22 @@ namespace Larsen
         public bool? DernierSurLeTemps { get; private set; }
         // Le texte montré : vide tant que rien n'est écrit, puis le nom à zéro coup, puis la trace du dernier coup.
         public string Ecrit { get; private set; } = "";
+        // Le rectangle du texte en pixels d'écran depuis le coin bas gauche, tel qu'il est posé ; nul avant la fabrication.
+        public Rect? RectangleDuTexte => texte != null ? RectangleDe(texte.rectTransform) : (Rect?)null;
+        // La dernière pose a trouvé une place qui ne coupe aucun rectangle de l'interface.
+        public bool TexteLibre { get; private set; } = true;
+        // Le héros de la scène du mannequin, dont il lit les réglages et le morceau pour les rectangles de l'interface.
+        public ControleDuHeros HerosDeLaScene
+        {
+            get => heros != null ? heros : (heros = DeLaScene<ControleDuHeros>());
+            set => heros = value;
+        }
+        // Le panneau des commandes de la scène du mannequin.
+        public PanneauDesCommandes PanneauDeLaScene
+        {
+            get => panneau != null ? panneau : (panneau = DeLaScene<PanneauDesCommandes>());
+            set => panneau = value;
+        }
 
         // Ce que le texte dit après `coups` coups reçus, le dernier de `derniers` points (arrondis à l'entier) : le nom
         // à zéro coup, puis le singulier à un, le pluriel au-delà, suivis de « sur le temps » ou « hors du temps » si le
@@ -162,7 +195,8 @@ namespace Larsen
         {
             if (toile != null) return;
             toile = new GameObject("Toile du mannequin", typeof(Canvas));
-            toile.transform.SetParent(transform, false);
+            var scene = gameObject.scene;
+            if (scene.IsValid() && scene.isLoaded) SceneManager.MoveGameObjectToScene(toile, scene);
             var canvas = toile.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = -1;
@@ -188,18 +222,135 @@ namespace Larsen
             if (canvas != null) canvas.enabled = phrase.Length > 0;
         }
 
-        // Pose le texte sur l'écran, au point du monde situé à la hauteur des réglages posés sur le mannequin (celle du
-        // dernier coup, sans eux) au-dessus de lui. Sans caméra principale, ou si ce point est derrière elle, le texte
-        // reste où il est.
+        // Pose le texte sur l'écran que rend la caméra principale. Sans elle, le texte reste où il est.
         void Placer()
         {
-            if (texte == null) return;
             var camera = Camera.main;
             if (camera == null) return;
-            float hauteur = reglages != null ? reglages.hauteurDuTexteDuMannequin : hauteurDuTexte;
-            var point = camera.WorldToScreenPoint(transform.position + Vector3.up * hauteur);
-            if (point.z <= 0) return;
-            texte.rectTransform.anchoredPosition = new Vector2(point.x, point.y);
+            Placer(camera, camera.pixelWidth, camera.pixelHeight);
+        }
+
+        // Pose le texte sur un écran de `largeur` × `hauteur` pixels vu par `camera`, au plus près du point du monde situé à
+        // la hauteur des réglages posés sur le mannequin (celle du dernier coup, sans eux) au-dessus de lui, hors des
+        // rectangles de l'interface. Si ce point est derrière la caméra, le texte reste où il est.
+        public void Placer(Camera camera, int largeur, int hauteur)
+        {
+            if (texte == null || camera == null || largeur <= 0 || hauteur <= 0) return;
+            texte.rectTransform.sizeDelta = new Vector2(texte.preferredWidth, texte.preferredHeight);
+            float haut = reglages != null ? reglages.hauteurDuTexteDuMannequin : hauteurDuTexte;
+            RemplirLInterface(largeur, hauteur);
+            var place = PlaceDuTexte(camera, largeur, hauteur, transform.position + Vector3.up * haut, texte.rectTransform.sizeDelta, interfaceDeLEcran, out bool libre);
+            if (!place.HasValue) return;
+            TexteLibre = libre;
+            texte.rectTransform.anchoredPosition = place.Value.center;        }
+
+        // Où va le rectangle du texte, de `taille` pixels, pour le point du monde `point` sur un écran de `largeur` ×
+        // `hauteur` pixels vu par `camera` : voir `AuPlusPres`. Nul si le point est derrière la caméra.
+        public static Rect? PlaceDuTexte(Camera camera, int largeur, int hauteur, Vector3 point, Vector2 taille,
+            IReadOnlyList<Rect> interfaceDeLEcran, out bool libre)
+        {
+            libre = true;
+            // La caméra regarde vers ses z négatifs.
+            if (!(camera.worldToCameraMatrix.MultiplyPoint(point).z < -camera.nearClipPlane)) return null;
+            return AuPlusPres(PanneauDesCommandes.PointALEcran(camera, largeur, hauteur, point), taille, largeur, hauteur, interfaceDeLEcran, out libre);
+        }
+
+        // Le milieu d'une taille.
+        static readonly float MOITIE = new Rect(0, 0, 1, 1).center.x;
+
+        // Le rectangle de `taille` pixels, dans l'écran de `largeur` × `hauteur`, dont le centre est le plus près de `voulu`
+        // sans couper aucun des rectangles de `interfaceDeLEcran` : le centre au point voulu, ou collé à un côté d'un
+        // rectangle, ou à un bord de l'écran, sur chaque axe ; le meilleur de ces candidats est le plus proche de tous.
+        // `libre` est faux quand aucun ne convient : le rectangle rendu est alors le plus proche dans l'écran.
+        public static Rect AuPlusPres(Vector2 voulu, Vector2 taille, int largeur, int hauteur, IReadOnlyList<Rect> interfaceDeLEcran, out bool libre)
+        {
+            var moitie = taille * MOITIE;
+            var xs = new List<float> { voulu.x, moitie.x, largeur - moitie.x };
+            var ys = new List<float> { voulu.y, moitie.y, hauteur - moitie.y };
+            if (interfaceDeLEcran != null)
+            {
+                foreach (var r in interfaceDeLEcran)
+                {
+                    xs.Add(r.xMin - moitie.x);
+                    xs.Add(r.xMax + moitie.x);
+                    ys.Add(r.yMin - moitie.y);
+                    ys.Add(r.yMax + moitie.y);
+                }
+            }
+            var plusProche = Vector2.zero;
+            var plusProcheLibre = Vector2.zero;
+            float distance = float.PositiveInfinity, distanceLibre = float.PositiveInfinity;
+            foreach (float x in xs)
+            {
+                float cx = Centrer(x, moitie.x, largeur);
+                foreach (float y in ys)
+                {
+                    var centre = new Vector2(cx, Centrer(y, moitie.y, hauteur));
+                    float ecart = (centre - voulu).sqrMagnitude;
+                    if (ecart < distance)
+                    {
+                        distance = ecart;
+                        plusProche = centre;
+                    }
+                    if (ecart < distanceLibre && !Coupe(new Rect(centre - moitie, taille), interfaceDeLEcran))
+                    {
+                        distanceLibre = ecart;
+                        plusProcheLibre = centre;
+                    }
+                }
+            }
+            libre = distanceLibre < float.PositiveInfinity;
+            return new Rect((libre ? plusProcheLibre : plusProche) - moitie, taille);
+        }
+
+        // Le centre `v` ramené pour que le rectangle de demi-taille `moitie` tienne dans `[0, bout]` ; au milieu s'il est
+        // plus grand que l'écran.
+        static float Centrer(float v, float moitie, float bout) =>
+            moitie + moitie > bout ? bout * MOITIE : Mathf.Clamp(v, moitie, bout - moitie);
+
+        // Vrai si `r` coupe un des rectangles de `interfaceDeLEcran` de plus que la tolérance.
+        public static bool Coupe(Rect r, IReadOnlyList<Rect> interfaceDeLEcran)
+        {
+            if (interfaceDeLEcran == null) return false;
+            foreach (var autre in interfaceDeLEcran)
+            {
+                if (!(autre.width > 0 && autre.height > 0)) continue;
+                if (Chevauche(r.xMin, r.xMax, autre.xMin, autre.xMax) && Chevauche(r.yMin, r.yMax, autre.yMin, autre.yMax)) return true;
+            }
+            return false;
+        }
+
+        // Vrai si deux segments se recouvrent : se toucher, aux erreurs d'arrondi près, n'est pas se recouvrir.
+        static bool Chevauche(float min, float max, float autreMin, float autreMax)
+        {
+            float debut = Mathf.Max(min, autreMin), fin = Mathf.Min(max, autreMax);
+            return fin > debut && !Mathf.Approximately(fin, debut);
+        }
+
+        // Les rectangles de l'interface du héros de la scène sur un écran de `largeur` × `hauteur` pixels, de la fonction de
+        // chaque écran, puis le panneau des commandes tel qu'il est posé.
+        void RemplirLInterface(int largeur, int hauteur)
+        {
+            interfaceDeLEcran.Clear();
+            var h = HerosDeLaScene;
+            if (h == null || h.reglages == null) return;
+            var horloge = h.horloge;
+            interfaceDeLEcran.AddRange(ReperesAuBord.RectanglesDeLInterface(h.reglages, horloge != null ? horloge.couches : null, largeur, hauteur));
+            var p = PanneauDeLaScene;
+            if (p != null) interfaceDeLEcran.Add(p.RectangleALEcran);
+        }
+
+        // Le rectangle d'un élément de toile ancré au coin bas gauche, en pixels d'écran.
+        static Rect RectangleDe(RectTransform rect) =>
+            new Rect(rect.anchoredPosition - Vector2.Scale(rect.pivot, rect.sizeDelta), rect.sizeDelta);
+
+        // Le premier composant `T` actif de la scène du mannequin ; nul s'il n'y en a pas.
+        T DeLaScene<T>() where T : Component
+        {
+            var scene = gameObject.scene;
+            foreach (var candidat in FindObjectsByType<T>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                if (candidat.gameObject.scene == scene) return candidat;
+            return null;
         }
 
         void Peindre()

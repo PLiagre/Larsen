@@ -649,6 +649,17 @@ ne juge le coup, la trace n'en dit rien de plus (« 1 coup · dernier : 10 »). 
 relance remet les compteurs à zéro et réécrit le nom. Le texte est fabriqué au
 démarrage du jeu, jamais dans la scène en édition.
 
+Le texte se pose au plus près de son point (à `hauteurDuTexteDuMannequin` au-dessus
+du mannequin), dans l'écran et hors des rectangles de l'interface : le panneau
+des commandes, le rappel de la pause, les deux jauges, la rangée du combo et le
+bandeau, chacun calculé par la fonction de son écran, jamais d'un chiffre
+recopié. Il peut toucher un rectangle, jamais le couper, et il ne sort pas de
+l'écran ; le nom entier comme la trace la plus longue se lisent donc en entier,
+où que le héros se place. La trace et la jauge de l'ultime lisent le même
+jugement, celui de la pression du coup : une trace « sur le temps » (à 15 points
+avec les réglages livrés) charge l'ultime d'un cran, une trace « hors du temps »
+(10 points) ne le charge pas.
+
 ### Les réglages du héros
 
 Ces chiffres vivent dans `unity/Assets/Larsen/Heros/ReglagesDuHeros.asset`, et
@@ -1062,8 +1073,20 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     d'après les réglages (« 1 coup · dernier : 10, hors du temps » puis
     « 2 coups · dernier : 15, sur le temps » avec les réglages livrés) ; sans
     morceau, la trace ne dit ni l'un ni l'autre ; la relance remet les compteurs
-    à zéro et le nom ; sa toile est sous la pause, sans entrée, et jamais
-    fabriquée dans la scène en édition ;
+    à zéro et le nom ; sa toile est sous la pause, sans entrée, sans parent, et
+    jamais fabriquée dans la scène en édition ; le héros marche pour de vrai de sa
+    place de départ jusqu'au cercle, puis le long du bord sud jusqu'aux murs
+    ouest et est, à 1280 × 720, 1600 × 900, 1920 × 1080 et 1280 × 800 : à chaque
+    pas, le rectangle du nom, puis celui d'une trace de 88 coups, reste dans
+    l'écran et ne coupe aucun des six rectangles de l'interface, tirés de la
+    fonction de chaque écran, et sur la même marche l'ancienne pose, au point du
+    monde, sort de l'écran ou coupe l'interface (elle passe sous le panneau à
+    1280 × 720, 1600 × 900 et 1280 × 800) ; un texte posé sous le panneau,
+    hors de l'écran ou vide est vu fautif ; vingt vraies attaques d'un vrai héros,
+    pressées de 25 ms en 25 ms sur un temps (120 battements par minute, demi-fenêtre
+    de 90 ms), donnent 7 traces « sur le temps » à 15 points et 13 « hors du temps »
+    à 10 points, et la charge de l'ultime gagne un cran par trace « sur le temps »
+    et aucun sinon ; le test échoue si toutes les traces disent la même chose ;
   - `AnneauDuTempsTests` couvre le signal ;
   - `EntreesDuTempsTests` : les liaisons, Entrée qui valide comme Espace, une
     poussée du stick = une pression, le seuil de la donnée, la molette, la
@@ -2079,6 +2102,12 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     textes éteints, rappel allumé), puis revient entier la salle nettoyée ;
   - `ReglesDuHerosTests` : les deux tableaux de réglages du panneau (celui de
     « Le héros » et celui-ci).
+- La capture `-larsenScenario mannequin`, regardée à l'œil : le héros placé là où
+  le texte du mannequin, au point du monde, passerait sous le panneau des commandes,
+  le nom « Mannequin : frappez-le pour essayer vos gestes » entier à côté du panneau ;
+  puis le coup hors du temps, « 1 coup · dernier : 10, hors du temps » entier au-dessus
+  du mannequin. Chaque scénario échoue si le rectangle du texte sort de la photo ou
+  coupe un rectangle de l'interface.
 - La capture `-larsenScenario legendes`, regardée à l'œil : l'arène au départ, sans
   ennemi, le cercle de départ à droite du héros, le bandeau qui dit comment lancer la
   salle, par où les ennemis entrent et ce que montre le losange, le mannequin qui
@@ -2441,7 +2470,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 La capture `-larsenScenario salle`, regardée à l'œil : l'arène entière au
 départ (le cercle, les quatre entrées, la porte fermée, le mannequin qui porte
 son nom, aucun ennemi) ; avec la caméra de jeu, le mannequin après un vrai coup
-hors du temps, « 1 coup · dernier : 10, hors du temps » écrit au-dessus de lui ;
+hors du temps, « 1 coup · dernier : 10, hors du temps » écrit en entier au-dessus
+de lui, hors de l'interface ;
 depuis le cercle, au milieu du premier temps du compte (le bandeau dit
 « Première vague dans 8 temps, par les disques allumés. », les deux entrées de
 la première vague déjà allumées, le repère de l'entrée nord-ouest au bord
