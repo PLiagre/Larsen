@@ -315,6 +315,134 @@ namespace Larsen.Tests
             }
         }
 
+        // ------------------------------- le tableau de docs/REGLES.md
+
+        const string TITRE_DES_SALLES = "## Les salles";
+        const string TITRE_DU_TABLEAU = "### Les douze salles de la run";
+        static readonly string[] ENTETES_DU_TABLEAU = { "série", "rang", "fichier", "vagues", "ennemis", "types", "départs au plus tard" };
+        const int COLONNE_DU_FICHIER = 2;
+        const int COLONNE_DES_TYPES = 5;
+        const int COLONNE_DES_DEPARTS = 6;
+
+        static string CheminDesRegles => Path.Combine(Application.dataPath, "..", "..", "docs", "REGLES.md");
+
+        // Le texte de la sous-section « Les douze salles de la run » de docs/REGLES.md, titre compris.
+        static string TableauDeLaDoc()
+        {
+            string chemin = CheminDesRegles;
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = ReglesDuHerosTests.Section(File.ReadAllText(chemin), TITRE_DES_SALLES);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DES_SALLES + " »");
+            string sousSection = ReglesDuHerosTests.SousSection(section, TITRE_DU_TABLEAU);
+            Assert.That(sousSection, Is.Not.Null, "docs/REGLES.md n'a pas de sous-section « " + TITRE_DU_TABLEAU + " »");
+            return sousSection;
+        }
+
+        static string[] Cellules(string ligne) => ligne.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
+
+        // Les lignes de salle du tableau : celles qui ont autant de cellules que d'en-têtes, la première étant un entier (la
+        // série). L'en-tête et le filet n'en sont pas.
+        static List<string[]> LignesDuTableau(string texte) =>
+            texte.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith("|")).Select(Cellules)
+                .Where(c => c.Length == ENTETES_DU_TABLEAU.Length && int.TryParse(c[0], out _)).ToList();
+
+        // Les fautes d'un tableau jugé contre `salles` (nom → texte) : ce que le cœur lit dans chaque fichier, calculé ici, est
+        // ce que le tableau doit dire, cellule par cellule.
+        static List<string> FautesDuTableau(string tableau, Dictionary<string, string> salles, IReadOnlyCollection<string> types)
+        {
+            var fautes = new List<string>();
+            var lignes = LignesDuTableau(tableau);
+            if (lignes.Count != NOMBRE_DE_SALLES)
+                fautes.Add("le tableau a " + lignes.Count + " lignes de salle au lieu de " + NOMBRE_DE_SALLES);
+            foreach (var nom in salles.Keys.OrderBy(n => n, StringComparer.Ordinal))
+            {
+                var siennes = lignes.Where(l => l[COLONNE_DU_FICHIER] == nom).ToList();
+                if (siennes.Count == 0)
+                {
+                    fautes.Add("le tableau n'a pas de ligne pour " + nom);
+                    continue;
+                }
+                if (siennes.Count > 1) fautes.Add("le tableau a " + siennes.Count + " lignes pour " + nom);
+                var donnees = Salle.Lire(salles[nom], types, ENTREES);
+                var rang = NOM_D_UNE_SALLE.Match(nom);
+                var attendues = new[]
+                {
+                    rang.Groups[1].Value,
+                    rang.Groups[2].Value,
+                    nom,
+                    donnees.Vagues.Count.ToString(),
+                    donnees.NombreDEnnemis.ToString(),
+                    string.Join(", ", donnees.Vagues.SelectMany(v => v.Ennemis).Select(e => e.Type).Distinct().OrderBy(t => t, StringComparer.Ordinal)),
+                    string.Join(", ", donnees.DepartsAuPlusTard()),
+                };
+                for (int c = 0; c < attendues.Length; c++)
+                    if (siennes[0][c] != attendues[c])
+                        fautes.Add(nom + " : colonne « " + ENTETES_DU_TABLEAU[c] + " » : le tableau dit « " + siennes[0][c] + " », le fichier « " + attendues[c] + " »");
+            }
+            foreach (var ligne in lignes.Where(l => !salles.ContainsKey(l[COLONNE_DU_FICHIER])))
+                fautes.Add("le tableau parle de " + ligne[COLONNE_DU_FICHIER] + ", qui n'est pas un fichier du dossier");
+            return fautes;
+        }
+
+        // Le tableau dont la cellule `colonne` de la ligne de `nom` est fausse d'un seul chiffre (ou d'un seul mot).
+        static string Altere(string tableau, string nom, int colonne)
+        {
+            var lignes = tableau.Split('\n').ToList();
+            int i = lignes.FindIndex(l => l.Trim().StartsWith("|") && Cellules(l).Length == ENTETES_DU_TABLEAU.Length && Cellules(l)[COLONNE_DU_FICHIER] == nom);
+            Assert.That(i, Is.GreaterThanOrEqualTo(0), "le tableau n'a pas de ligne pour " + nom + " : le cas ne prouve rien");
+            var cellules = Cellules(lignes[i]);
+            string cellule = cellules[colonne];
+            if (colonne == COLONNE_DU_FICHIER) cellule = "autre.txt";
+            else if (colonne == COLONNE_DES_TYPES) cellule = cellule.StartsWith("contact") ? cellule.Replace("contact", "lourd") : "contact";
+            else if (colonne == COLONNE_DES_DEPARTS) cellule = Regex.Replace(cellule, @"\d+$", m => (int.Parse(m.Value) + 1).ToString());
+            else cellule = (int.Parse(cellule) + 1).ToString();
+            cellules[colonne] = cellule;
+            lignes[i] = "| " + string.Join(" | ", cellules) + " |";
+            return string.Join("\n", lignes);
+        }
+
+        // Rouge d'abord : le tableau de docs/REGLES.md dit ce que le cœur lit dans chacun des douze fichiers.
+        [Test]
+        public void LeTableauDesDouzeSallesEstEgalAuxFichiers()
+        {
+            var fautes = FautesDuTableau(TableauDeLaDoc(), Livrees(), TypesDuCatalogue());
+            Assert.That(fautes, Is.Empty, "le tableau des douze salles de docs/REGLES.md dit autre chose que les fichiers :\n" + string.Join("\n", fautes));
+            Assert.That(LignesDuTableau(TableauDeLaDoc()), Has.Count.EqualTo(NOMBRE_DE_SALLES));
+        }
+
+        // Un tableau sans ligne, sans une ligne, avec une ligne en double, ou dont une cellule est fausse d'un seul chiffre est
+        // vu : la comparaison lit chaque cellule.
+        [Test]
+        public void UnTableauSansLigneOuAltereEstVu()
+        {
+            var salles = Livrees();
+            var types = TypesDuCatalogue();
+            string tableau = TableauDeLaDoc();
+            Assert.That(FautesDuTableau(tableau, salles, types), Is.Empty, "le tableau de la doc est déjà faux : les cas qui suivent ne prouvent rien");
+
+            var sansLigne = string.Join("\n", tableau.Split('\n').Where(l => !l.Trim().StartsWith("|") || Cellules(l).Length != ENTETES_DU_TABLEAU.Length || !int.TryParse(Cellules(l)[0], out _)));
+            Assert.That(sansLigne, Is.Not.EqualTo(tableau), "le cas du tableau sans ligne ne retire rien");
+            Assert.That(string.Join("\n", FautesDuTableau(sansLigne, salles, types)), Does.Contain("0 lignes"), "un tableau sans ligne passe");
+
+            var lignesDeSalle = tableau.Split('\n').Where(l => l.Trim().StartsWith("|") && int.TryParse(Cellules(l)[0], out _) && Cellules(l).Length == ENTETES_DU_TABLEAU.Length).ToList();
+            var sansUne = string.Join("\n", tableau.Split('\n').Where(l => l != lignesDeSalle[0]));
+            Assert.That(string.Join("\n", FautesDuTableau(sansUne, salles, types)), Does.Contain("11 lignes").And.Contain(NomDeLaSalle(1, 1)), "un tableau sans une ligne passe");
+            var doublee = tableau + "\n" + lignesDeSalle[0];
+            Assert.That(string.Join("\n", FautesDuTableau(doublee, salles, types)), Does.Contain("13 lignes").And.Contain("2 lignes pour " + NomDeLaSalle(1, 1)), "un tableau à une ligne en double passe");
+
+            foreach (var nom in new[] { NomDeLaSalle(1, 1), NomDeLaSalle(2, 1), NomDeLaSalle(3, 4) })
+            {
+                for (int colonne = 0; colonne < ENTETES_DU_TABLEAU.Length; colonne++)
+                {
+                    string altere = Altere(tableau, nom, colonne);
+                    Assert.That(altere, Is.Not.EqualTo(tableau), "le cas de " + nom + ", colonne " + ENTETES_DU_TABLEAU[colonne] + ", ne change rien");
+                    var fautes = FautesDuTableau(altere, salles, types);
+                    Assert.That(fautes, Is.Not.Empty, nom + " : une cellule fausse de la colonne « " + ENTETES_DU_TABLEAU[colonne] + " » passe");
+                    Assert.That(string.Join("\n", fautes), Does.Contain(nom), nom + " : la faute de la colonne « " + ENTETES_DU_TABLEAU[colonne] + " » ne nomme pas la salle");
+                }
+            }
+        }
+
         // ------------------------------- le répit, aux mesures de l'arène
 
         // Joue la salle de fichier `texte` aux mesures de la scène, le héros immobile : dans le cercle dès l'image où il y
