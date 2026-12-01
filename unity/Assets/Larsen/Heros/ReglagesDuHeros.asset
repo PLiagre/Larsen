@@ -85,7 +85,7 @@ MonoBehaviour:
   rangeesDeLaPhraseDeLaZone: 2
   rangeesDeLaPhraseHorsDuTemps: 2
   rangeesDeLaPhraseDeLaVie: 2
-  rangeesDeLaPhraseDuCombo: 3
+  rangeesDeLaPhraseDuCombo: 4
   rangeesDeLaPhraseDeLUltime: 2
   couleurDuFondDuPanneau: {r: 0.09, g: 0.12, b: 0.18, a: 1}
   couleurDuTexteDuPanneau: {r: 0.82, g: 0.9, b: 1, a: 1}

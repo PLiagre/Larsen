@@ -717,7 +717,7 @@ un test garde ce tableau égal à l'asset.
 | rangées de la phrase de la zone | `rangeesDeLaPhraseDeLaZone` | 2 rangées |
 | rangées de la phrase du hors-temps | `rangeesDeLaPhraseHorsDuTemps` | 2 rangées |
 | rangées de la phrase de la vie | `rangeesDeLaPhraseDeLaVie` | 2 rangées |
-| rangées de la phrase du combo | `rangeesDeLaPhraseDuCombo` | 3 rangées |
+| rangées de la phrase du combo | `rangeesDeLaPhraseDuCombo` | 4 rangées |
 | rangées de la phrase de l'ultime | `rangeesDeLaPhraseDeLUltime` | 2 rangées |
 | marge du bandeau | `margeDuBandeau` | 16 pixels du coin haut droit |
 | largeur du bandeau | `largeurDuBandeau` | 560 pixels |
@@ -1846,9 +1846,13 @@ bas gauche de l'écran :
   sous l'ennemi annonce son coup, qui tombe quand elle est pleine ; hors du temps,
   rien n'est perdu ; la vie (un coup reçu éteint un carré ; au dernier, le héros
   tombe : un geste relance la salle, la vie pleine) ; le combo (+1 par geste sur le
-  temps, −`chuteSurUnCoup` par coup reçu, −`erosionParTemps` par temps après
-  `tempsAvantLErosion` temps sans geste juste ; aux `seuils` des couches
-  disponibles, sauf le premier, le morceau gagne une couche). Chaque chiffre de
+  temps, −`chuteSurUnCoup` par coup reçu ; sans geste juste, les carrés à côté du
+  combo, ceux de la rangée fixe du coin haut gauche, s'éteignent, un par temps :
+  les `tempsAvantLErosion` éteints, −`erosionParTemps` par temps ; aux `seuils` des
+  couches disponibles, sauf le premier, le morceau gagne une couche). Avec les
+  réglages livrés : « Combo : +1 par geste sur le temps, −8 par coup reçu. Sans geste
+  juste, les carrés à côté du combo s'éteignent, un par temps ; les 4 éteints, −1 par
+  temps. À 4, 10 et 18 de combo, le morceau gagne une couche. » Chaque chiffre de
   la phrase du combo se lit dans `ReglagesDesCouches` : elle change avec eux,
   et le panneau ne la porte pas quand le morceau n'a pas ses couches. Une
   sixième phrase dit l'ultime : chaque geste sur le temps ajoute
@@ -1989,7 +1993,7 @@ tableau égal à l'asset. Ils sont à revoir manette en main.
 | rangées de la phrase de la zone | `rangeesDeLaPhraseDeLaZone` | 2 rangées |
 | rangées de la phrase du hors-temps | `rangeesDeLaPhraseHorsDuTemps` | 2 rangées |
 | rangées de la phrase de la vie | `rangeesDeLaPhraseDeLaVie` | 2 rangées |
-| rangées de la phrase du combo | `rangeesDeLaPhraseDuCombo` | 3 rangées |
+| rangées de la phrase du combo | `rangeesDeLaPhraseDuCombo` | 4 rangées |
 | rangées de la phrase de l'ultime | `rangeesDeLaPhraseDeLUltime` | 2 rangées |
 
 Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
@@ -2009,7 +2013,7 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     sans entrée ; un texte par ligne et par phrase ; un fond opaque ; le rectangle égal
     à la formule des réglages ; chaque texte tient dans sa hauteur (un panneau trop
     étroit est vu fautif) et n'y laisse aucune rangée vide (une rangée de trop est
-    vue) ; la phrase du combo dit les chiffres des réglages des couches, change
+    vue) ; la phrase du combo nomme les carrés à côté du combo, dit les chiffres des réglages des couches, change
     avec eux, ne dit que les couches disponibles, et manque quand le morceau n'a
     pas ses couches ; le panneau se cache tant qu'un écran a pris la main, rappel
     compris ; ce qui se voit se décide en une fonction pure (écran ouvert : rien ;

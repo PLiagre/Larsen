@@ -54,7 +54,7 @@ namespace Larsen
         public const string PHRASE_DE_LA_ZONE = "La zone qui se remplit sous l'ennemi annonce son coup : il tombe quand elle est pleine.";
         public const string PHRASE_HORS_DU_TEMPS = "Hors du temps, rien n'est perdu : le geste part quand même.";
         public const string PHRASE_DE_LA_VIE = "Vie : un coup reçu éteint un carré. Au dernier, le héros tombe : un geste relance la salle, la vie pleine.";
-        const string PHRASE_DU_COMBO = "Combo : +1 par geste sur le temps, −{0} par coup reçu, −{1} par temps après {2} temps sans geste juste.";
+        const string PHRASE_DU_COMBO = "Combo : +1 par geste sur le temps, −{0} par coup reçu. Sans geste juste, les carrés à côté du combo s'éteignent, un par temps ; les {1} éteints, −{2} par temps.";
         const string PHRASE_DES_COUCHES = " À {0} de combo, le morceau gagne une couche.";
         const string PHRASE_DE_L_ULTIME = "Ultime : chaque geste sur le temps ajoute {0} à sa jauge. Pleine ({1}), il peut partir, et elle se vide.";
 
@@ -129,13 +129,14 @@ namespace Larsen
         // L'ordre où les parties d'un composite se disent.
         static readonly string[] ORDRE_DES_PARTIES = { "up", "left", "down", "right" };
 
-        // Ce que compte le combo, avec les chiffres de ses règles : ce qui le fait monter, ce qui le fait retomber, et les
-        // combos où le morceau gagne une couche (les seuils des couches disponibles, sauf le premier, qui joue toujours).
-        // Sans couche à gagner, la phrase ne parle pas du morceau.
+        // Ce que compte le combo, avec les chiffres de ses règles : ce qui le fait monter, ce qu'un coup reçu retire, les
+        // carrés à côté du combo qui s'éteignent un par temps sans geste juste (les temps qui restent avant qu'il retombe),
+        // ce que l'érosion retire une fois tous éteints, et les combos où le morceau gagne une couche (les seuils des couches
+        // disponibles, sauf le premier, qui joue toujours). Sans couche à gagner, la phrase ne parle pas du morceau.
         public static string PhraseDuCombo(ReglagesDesCouches couches)
         {
             if (couches == null) throw new InvalidOperationException(PREFIXE + "sans les réglages des couches, ce que compte le combo n'est pas connu");
-            string phrase = string.Format(PHRASE_DU_COMBO, couches.chuteSurUnCoup, couches.erosionParTemps, couches.tempsAvantLErosion);
+            string phrase = string.Format(PHRASE_DU_COMBO, couches.chuteSurUnCoup, couches.tempsAvantLErosion, couches.erosionParTemps);
             var seuils = (couches.seuils ?? new int[0]).Take(couches.couchesDisponibles).Skip(1).Select(s => s.ToString(CultureInfo.InvariantCulture)).ToList();
             if (seuils.Count == 0) return phrase;
             string liste = seuils.Count == 1 ? seuils[0] : string.Join(", ", seuils.Take(seuils.Count - 1)) + " et " + seuils[seuils.Count - 1];

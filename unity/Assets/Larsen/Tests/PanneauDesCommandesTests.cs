@@ -153,9 +153,10 @@ namespace Larsen.Tests
             string combo = panneau.Textes.Select(t => t.text).FirstOrDefault(t => t.StartsWith("Combo"));
             Assert.That(combo, Is.Not.Null, "le panneau n'a pas de phrase du combo");
             Assert.That(combo, Does.Contain("+1 par geste sur le temps"), "la phrase ne dit pas ce qui fait monter le combo");
-            Assert.That(combo, Does.Contain("−" + couches.chuteSurUnCoup + " par coup reçu"), "la phrase ne dit pas ce qu'un coup reçu retire");
-            Assert.That(combo, Does.Contain("−" + couches.erosionParTemps + " par temps après " + couches.tempsAvantLErosion + " temps sans geste juste"),
-                "la phrase ne dit pas l'érosion et son délai");
+            Assert.That(combo, Does.Contain("−" + couches.chuteSurUnCoup + " par coup reçu."), "la phrase ne dit pas ce qu'un coup reçu retire");
+            Assert.That(combo, Does.Contain("Sans geste juste, les carrés à côté du combo s'éteignent, un par temps"), "la phrase ne nomme pas les carrés du combo");
+            Assert.That(combo, Does.Contain("les " + couches.tempsAvantLErosion + " éteints, −" + couches.erosionParTemps + " par temps."),
+                "la phrase ne dit pas le nombre de carrés et l'érosion");
             Assert.That(combo, Does.Contain("le morceau gagne une couche"), "la phrase ne dit pas que le combo fait monter le morceau");
             foreach (int seuil in couches.seuils.Skip(1))
                 Assert.That(combo, Does.Contain(seuil.ToString()), "la phrase ne dit pas le seuil " + seuil);
@@ -167,11 +168,12 @@ namespace Larsen.Tests
             string avant = LegendesDesCommandes.PhraseDuCombo(couches);
             couches.chuteSurUnCoup += 3;
             couches.tempsAvantLErosion += 2;
+            couches.erosionParTemps += 2;
             couches.seuils[1] += 1;
             string apres = LegendesDesCommandes.PhraseDuCombo(couches);
             Assert.That(apres, Is.Not.EqualTo(avant));
-            Assert.That(apres, Does.Contain("−" + couches.chuteSurUnCoup + " par coup reçu"));
-            Assert.That(apres, Does.Contain("après " + couches.tempsAvantLErosion + " temps"));
+            Assert.That(apres, Does.Contain("−" + couches.chuteSurUnCoup + " par coup reçu."));
+            Assert.That(apres, Does.Contain("les " + couches.tempsAvantLErosion + " éteints, −" + couches.erosionParTemps + " par temps."));
             Assert.That(apres, Does.Contain("À " + couches.seuils[1] + ","), "le premier seuil dit n'est pas celui de la donnée");
         }
 
