@@ -1825,10 +1825,20 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
     tableaux et par moitié du décalage.
 - La capture `-larsenScenario combo-et-couches` : douze gestes pile sur le
   temps. Le compteur dit 12 au-dessus du héros, et le plan annonce la troisième
-  couche pour le début de la mesure suivante. L'horloge avance ensuite d'un temps :
-  la rangée fixe sous la jauge de l'ultime dit « Combo 12 », montre des marques
-  allumées et une éteinte (le cœur les compte), et annonce « prochaine couche à
-  18 ».
+  couche pour le début de la mesure suivante. Deux photos, dans l'ordre :
+  - « compteur » : l'horloge avance d'un temps. La rangée fixe sous la jauge de
+    l'ultime dit « Combo 12 · retombe dans », montre des marques allumées et une
+    éteinte (le cœur les compte), puis « temps » ; l'érosion est cachée. La phrase
+    « prochaine couche à 18 » tient sur sa propre ligne, dessous, à la marge de
+    « Combo 12 », sous le bas de « Combo 12 » et de chaque marque. Elle échoue si
+    les mots du délai ou une marque manquent, si l'érosion se voit, ou si la
+    phrase passe sur la ligne du combo ;
+  - « retombe » : l'horloge avance de `tempsAvantLErosion` temps après le dernier
+    geste. La ligne dit « Combo 12 · retombe : −1 par temps », sans marque ni mot
+    du délai, et la phrase du seuil reste dessous. Elle échoue si le combo n'est
+    plus 12, si le cœur compte encore des temps avant l'érosion, si l'érosion ne
+    se voit pas ou dit autre chose, ou si une marque ou un mot du délai se voit
+    encore.
 
 ## Les légendes de l'arène
 
