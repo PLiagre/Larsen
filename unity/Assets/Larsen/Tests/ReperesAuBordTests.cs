@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Larsen.Coeur;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -15,7 +17,8 @@ namespace Larsen.Tests
     // Chaque ennemi en vie et chaque entrée allumée qui ne se voit pas, hors de l'écran ou sous l'interface, a son repère
     // au premier bord rencontré, sans couvrir l'interface, du côté où il est ; rien de ce qui se voit, aucun ennemi
     // tombé, rien sous la pause ni sous l'écran de mort. De l'entrée de la première vague à son premier coup, chacun de
-    // ses ennemis se voit ou est repéré, à chaque image ; un échantillon sans ennemi ne prouve rien.
+    // ses ennemis se voit ou est repéré, à chaque image ; un échantillon sans ennemi ne prouve rien. Les cases de
+    // l'équipement sont un rectangle de l'interface quand la salle a son butin du seuil, et n'y sont pas sinon.
     public class ReperesAuBordTests
     {
         static readonly Vector3 AILLEURS = new Vector3(600, 0, -600);
@@ -238,12 +241,95 @@ namespace Larsen.Tests
             foreach (var (largeur, hauteur) in RESOLUTIONS)
             {
                 var attendus = Interface(largeur, hauteur);
-                Assert.That(ReperesAuBord.RectanglesDeLInterface(heros, essai.Horloge.couches, largeur, hauteur), Is.EqualTo(attendus), Ecran(largeur, hauteur));
+                Assert.That(ReperesAuBord.RectanglesDeLInterface(heros, essai.Horloge.couches, null, 0, largeur, hauteur), Is.EqualTo(attendus), Ecran(largeur, hauteur));
                 Assert.That(attendus.All(r => r.width > 0 && r.height > 0), Is.True, Ecran(largeur, hauteur) + ", un rectangle de l'interface est vide");
-                var sansCouches = ReperesAuBord.RectanglesDeLInterface(heros, null, largeur, hauteur);
+                var sansCouches = ReperesAuBord.RectanglesDeLInterface(heros, null, null, 0, largeur, hauteur);
                 Assert.That(sansCouches, Is.EqualTo(attendus.Where((r, i) => i != 2).ToList()), "sans couches, l'interface n'est pas privée de la seule rangée du combo");
             }
-            Assert.That(ReperesAuBord.RectanglesDeLInterface(null, essai.Horloge.couches, 1600, 900), Is.Empty);
+            Assert.That(ReperesAuBord.RectanglesDeLInterface(null, essai.Horloge.couches, null, 0, 1600, 900), Is.Empty);
+        }
+
+        static ReglagesDuButin ReglagesDuButinLivres()
+        {
+            var butin = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            Assert.That(butin, Is.Not.Null, "les réglages du butin ne sont pas à " + ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            return butin;
+        }
+
+        // Le nombre d'emplacements du fichier d'objets du jeu.
+        static int EmplacementsDuJeu()
+        {
+            var texte = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            Assert.That(texte, Is.Not.Null, "le fichier d'objets du jeu n'est pas à " + ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            return Butin.Lire(texte.text).Emplacements.Count;
+        }
+
+        // Les cases de l'équipement sont un rectangle de l'interface quand les réglages du butin et les emplacements sont
+        // donnés, à la place que la fonction des cases leur donne, sous la rangée du combo ; sans réglages du butin, sans
+        // emplacement ou sans couches, il n'y en a pas.
+        [Test]
+        public void LesCasesDeLEquipementSontUnRectangleDeLInterfaceQuandLeButinEstDonne()
+        {
+            var heros = essai.Heros.reglages;
+            var couches = essai.Horloge.couches;
+            var butin = ReglagesDuButinLivres();
+            int emplacements = EmplacementsDuJeu();
+            Assert.That(emplacements, Is.GreaterThan(1), "le jeu n'a qu'un emplacement : le rectangle des cases ne prouve rien");
+            foreach (var (largeur, hauteur) in RESOLUTIONS)
+            {
+                var sans = ReperesAuBord.RectanglesDeLInterface(heros, couches, null, 0, largeur, hauteur);
+                var avec = ReperesAuBord.RectanglesDeLInterface(heros, couches, butin, emplacements, largeur, hauteur);
+                var cases = EmplacementsDuHeros.Rectangle(butin, heros, couches, emplacements, hauteur);
+                Assert.That(cases.width, Is.GreaterThan(0), Ecran(largeur, hauteur) + ", le rectangle des cases est vide");
+                Assert.That(avec, Has.Count.EqualTo(sans.Count + 1), Ecran(largeur, hauteur) + ", les cases ne s'ajoutent pas à l'interface");
+                Assert.That(avec, Has.Member(cases), Ecran(largeur, hauteur) + ", le rectangle des cases n'est pas dans l'interface");
+                Assert.That(sans, Has.No.Member(cases), Ecran(largeur, hauteur) + ", sans réglages du butin, les cases sont dans l'interface");
+                Assert.That(avec.Where(r => !r.Equals(cases)).ToList(), Is.EqualTo(sans), Ecran(largeur, hauteur) + ", les cases changent les autres rectangles");
+                Assert.That(ReperesAuBord.RectanglesDeLInterface(heros, couches, butin, 0, largeur, hauteur), Is.EqualTo(sans), "sans emplacement, il y a des cases");
+                Assert.That(ReperesAuBord.RectanglesDeLInterface(heros, null, butin, emplacements, largeur, hauteur), Has.No.Member(cases), "sans couches, il y a des cases");
+            }
+        }
+
+        // Rouge d'abord : une salle sans butin du seuil ne laisse pas de place aux cases (un point sous elles se voit) ; reliée
+        // à un butin du seuil, les cases sont sous l'interface des repères : le même point est repéré, et son repère ne
+        // couvre pas les cases.
+        [Test]
+        public void UnPointSousLesCasesNEstRepereQueQuandLaSalleALeButinDuSeuil()
+        {
+            Lancer();
+            const int LARGEUR = 1600, HAUTEUR = 900;
+            var camera = essai.Camera;
+            var butin = ReglagesDuButinLivres();
+            var cases = EmplacementsDuHeros.Rectangle(butin, essai.Heros.reglages, essai.Horloge.couches, EmplacementsDuJeu(), HAUTEUR);
+            var point = AuSol(LARGEUR, HAUTEUR, cases.center);
+            var points = new[] { point };
+
+            Reperes.Montrer(camera, LARGEUR, HAUTEUR, points);
+            Assert.That(Reperes.Montres, Is.Empty, "sans butin du seuil, un point sous les cases est repéré : le test ne prouve rien");
+
+            var objets = new GameObject("Butin d'essai");
+            try
+            {
+                var equipement = objets.AddComponent<EquipementDuHeros>();
+                equipement.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+                var seuil = objets.AddComponent<ButinDuSeuil>();
+                seuil.reglages = butin;
+                seuil.equipement = equipement;
+                Salle.seuil = seuil;
+
+                Reperes.Montrer(camera, LARGEUR, HAUTEUR, points);
+                Assert.That(Reperes.Montres, Has.Count.EqualTo(1), "avec le butin du seuil, un point sous les cases n'est pas repéré");
+                var place = Reperes.Montres[0].place;
+                Assert.That(place.Visible, Is.False);
+                var retrait = reglages.margeDesReperesAuBord + reglages.tailleDUnRepereAuBord / 2;
+                var elargi = Rect.MinMaxRect(cases.xMin - retrait, cases.yMin - retrait, cases.xMax + retrait, cases.yMax + retrait);
+                Assert.That(BienDedans(elargi, place.Position), Is.False, "le repère couvre les cases, en " + place.Position);
+            }
+            finally
+            {
+                Salle.seuil = null;
+                Object.DestroyImmediate(objets);
+            }
         }
 
         // Le rectangle de chaque jauge borde exactement ce qu'elle fabrique : chacun de ses graphiques y tient, et leur
@@ -314,7 +400,7 @@ namespace Larsen.Tests
             foreach (var (largeur, hauteur) in RESOLUTIONS)
             {
                 var interfaceDeLEcran = Interface(largeur, hauteur);
-                var donnee = ReperesAuBord.RectanglesDeLInterface(essai.Heros.reglages, essai.Horloge.couches, largeur, hauteur);
+                var donnee = ReperesAuBord.RectanglesDeLInterface(essai.Heros.reglages, essai.Horloge.couches, null, 0, largeur, hauteur);
                 var centre = new Vector2(largeur, hauteur) / 2;
                 foreach (var rectangle in interfaceDeLEcran)
                 {

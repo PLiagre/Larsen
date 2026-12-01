@@ -23,6 +23,10 @@ namespace Larsen
     //     tant qu'elle est ouverte, et ce qu'il risque à la reprise : dans combien de temps il commence à retomber, ou de
     //     combien il retombe par temps s'il retombe déjà ; à combo nul, le nombre seul. Sans combo relié, la phrase ne dit
     //     pas de nombre, et un avertissement le déclare une fois.
+    //   - Sous cette phrase, un texte dit chaque emplacement du butin et ce que le héros y porte (« arme : lance a bobine »,
+    //     « armure : rien »), une rangée par emplacement, sur les rangées que les réglages du butin lui réservent : la
+    //     hauteur du panneau ne dépend pas de ce qu'il dit. Il se refait à chaque ouverture. Sans équipement ni réglages du
+    //     butin reliés, il n'y a ni texte ni rangées.
     //   - Monter et descendre font le tour des cinq lignes. Changer de ligne abandonne la mesure en cours, son
     //     résultat affiché et la confirmation de quitter.
     //   - Valider « Commandes et règles » ouvre sa page à la place du panneau des lignes : chaque ligne du panneau des
@@ -78,6 +82,7 @@ namespace Larsen
         const string COMBO_GARDE = " Combo : {0}.";
         const string COMBO_EN_DELAI = " Combo : {0}, qui commence à retomber dans {1} temps.";
         const string COMBO_QUI_RETOMBE = " Combo : {0}, qui retombe de {1} par temps dès la reprise.";
+        const string EMPLACEMENT_PORTE = "{0} : {1}";
         const string RETOUR = "Revenir à la pause : ";
         const string CONFIRMER = "Valider encore pour quitter";
         const string MARQUE = "» ";
@@ -109,6 +114,10 @@ namespace Larsen
         public ControleDuHeros heros;
         [Tooltip("le combo du héros, que la pause dit gardé")]
         public ComboDuHeros combo;
+        [Tooltip("l'équipement du héros, dont la pause dit chaque emplacement ; sans lui, la pause n'en dit rien")]
+        public EquipementDuHeros equipement;
+        [Tooltip("les réglages du butin : les rangées que la pause réserve aux emplacements")]
+        public ReglagesDuButin reglagesDuButin;
 
         // Ce que la seconde validation de « Quitter le jeu » déclenche ; par défaut, fermer le jeu. Un test y met la
         // sienne.
@@ -131,6 +140,7 @@ namespace Larsen
         Sprite disque;
         string texte;
         Text phraseDuCombat;
+        Text emplacements;
         bool comboManquantDit;
         Image page;
         Text titreDeLaPage;
@@ -168,6 +178,8 @@ namespace Larsen
         public Text Aide => aide;
         // La phrase du combat suspendu, sous le titre.
         public Text PhraseDuCombat => phraseDuCombat;
+        // Le texte des emplacements, sous la phrase du combat ; nul sans équipement ni réglages du butin reliés.
+        public Text Emplacements => emplacements;
         // Le fond de la page « Commandes et règles » ; nul avant la construction.
         public Image Page => page;
         public Text TitreDeLaPage => titreDeLaPage;
@@ -604,6 +616,11 @@ namespace Larsen
             titre.fontStyle = FontStyle.Bold;
             phraseDuCombat = Ecrire("Phrase du combat", panneau.transform, r.tailleDesPhrases, r.couleurDesPhrases);
             Reserver(phraseDuCombat.gameObject, r.rangeesDeLaPhraseDuCombat * r.hauteurDUneRangeeDePhrase);
+            if (equipement != null && reglagesDuButin != null)
+            {
+                emplacements = Ecrire("Emplacements", panneau.transform, r.tailleDesPhrases, r.couleurDesPhrases);
+                Reserver(emplacements.gameObject, reglagesDuButin.rangeesDesEmplacements * r.hauteurDUneRangeeDePhrase);
+            }
             for (int i = 0; i < NOMS.Length; i++)
             {
                 var ligne = (LigneDeLEcran)i;
@@ -895,6 +912,9 @@ namespace Larsen
             var morceaux = new List<string> { TITRE, combat };
             if (titre != null) titre.text = TITRE;
             if (phraseDuCombat != null) phraseDuCombat.text = combat;
+            string portes = LesEmplacements();
+            if (portes.Length > 0) morceaux.Add(portes);
+            if (emplacements != null) emplacements.text = portes;
             for (int i = 0; i < NOMS.Length; i++)
             {
                 var ligne = (LigneDeLEcran)i;
@@ -938,6 +958,19 @@ namespace Larsen
                 Debug.LogWarning("PAUSE : aucun combo relié à " + name + " : la pause ne dit pas ce que vaut le combo");
             }
             return PHRASE_DU_COMBAT;
+        }
+
+        // Chaque emplacement du butin et ce qu'il porte, une rangée chacun : « arme : lance a bobine », « armure : rien ».
+        // Vide sans équipement ni réglages du butin reliés, ou si le butin n'est pas lu.
+        string LesEmplacements()
+        {
+            var butin = equipement != null && reglagesDuButin != null ? equipement.Butin : null;
+            if (butin == null) return "";
+            return string.Join("\n", butin.Emplacements.Select(emplacement =>
+            {
+                var porte = equipement.Porte(emplacement);
+                return string.Format(EMPLACEMENT_PORTE, emplacement, porte != null ? TextesDuButin.NomALEcran(porte) : TextesDuButin.RIEN);
+            }));
         }
 
         // Ce que la phrase du combat suspendu dit du combo : sa valeur, puis son délai en temps tant qu'il en reste, ou son

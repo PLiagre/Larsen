@@ -22,7 +22,9 @@ namespace Larsen.Tests
     //   - La salle : une salle d'une vague jouée par le même héros, sa porte, la relance, le butin du seuil et la pause ; le
     //     clavier et la manette sont simulés par le paquet Input System. Aucun objet avant le nettoyage, un seul après, sur
     //     le seuil ; le bouton d'équipement échange à portée et ne fait rien hors de portée ni en fermant la pause ; la
-    //     porte garde l'équipement, la mort le vide.
+    //     porte garde l'équipement, la mort le vide. La carte du coin bas droit dit l'objet au sol, ce qu'il remplace et le
+    //     bouton, seulement à portée, hors de la pause et le héros debout ; les cases sous le combo portent la couleur de la
+    //     rareté de ce que le héros porte, et sont vides après la mort. Leurs textes viennent de `TextesDuButin`.
     public class ButinSurLeSeuilTests : InputTestFixture
     {
         public const string CHEMIN_DES_REGLAGES = "Assets/Larsen/Butin/ReglagesDuButin.asset";
@@ -43,10 +45,10 @@ namespace Larsen.Tests
             Butin butin = LireLeFichierDuJeu();
             var raretes = Enum.GetValues(typeof(Rarete)).Cast<Rarete>().ToList();
 
-            Assert.That(butin.Emplacements, Has.Count.EqualTo(3), "le fichier du jeu n'a pas trois emplacements : " + string.Join(", ", butin.Emplacements));
-            Assert.That(butin.Objets, Has.Count.EqualTo(butin.Emplacements.Count * raretes.Count),
+            Assert.That(butin.Emplacements.Count, Is.EqualTo(3), "le fichier du jeu n'a pas trois emplacements : " + string.Join(", ", butin.Emplacements));
+            Assert.That(butin.Objets.Count, Is.EqualTo(butin.Emplacements.Count * raretes.Count),
                 "il faut un objet de chaque rareté par emplacement : " + string.Join(", ", butin.Objets.Select(o => o.Nom)));
-            Assert.That(butin.Objets, Has.Count.EqualTo(9), "le fichier du jeu n'a pas neuf objets");
+            Assert.That(butin.Objets.Count, Is.EqualTo(9), "le fichier du jeu n'a pas neuf objets");
             Assert.That(butin.CouchesSansObjet, Is.EqualTo(2), "le fichier du jeu ne donne pas deux couches sans objet");
 
             foreach (Rarete rarete in raretes)
@@ -91,6 +93,27 @@ namespace Larsen.Tests
             Assert.That(asset.couleurDuFondDeLaCarte.a, Is.GreaterThan(0f), "le fond de la carte est transparent");
             Assert.That(asset.couleurDuTexteDeLaCarte.a, Is.GreaterThan(0f), "le texte de la carte est transparent");
             Assert.That(asset.couleurDUneCaseVide.a, Is.GreaterThan(0f), "une case vide est transparente");
+        }
+
+        // ------------------------------- les mots du butin
+
+        // Le nom d'un objet à l'écran est celui de son fichier sans ses tirets ; sa rareté s'écrit en français, accent
+        // compris ; les couches prennent leur pluriel à partir de deux.
+        [Test]
+        public void LesMotsDuButinSontCeuxDeLEcran()
+        {
+            Butin butin = LireLeFichierDuJeu();
+            var lance = butin.Trouver("lance-a-bobine");
+            Assert.That(lance, Is.Not.Null, "le fichier du jeu n'a plus la lance à bobine : le test ne prouve rien");
+            Assert.That(TextesDuButin.NomALEcran(lance), Is.EqualTo("lance a bobine"));
+            Assert.That(butin.Objets.Select(TextesDuButin.NomALEcran), Has.None.Contain("-"), "un nom à l'écran garde un tiret");
+            Assert.That(TextesDuButin.NomDeLaRarete(Rarete.Commun), Is.EqualTo("commun"));
+            Assert.That(TextesDuButin.NomDeLaRarete(Rarete.Rare), Is.EqualTo("rare"));
+            Assert.That(TextesDuButin.NomDeLaRarete(Rarete.Legendaire), Is.EqualTo("légendaire"));
+            Assert.That(TextesDuButin.Couches(0), Is.EqualTo("+0 couche"));
+            Assert.That(TextesDuButin.Couches(1), Is.EqualTo("+1 couche"));
+            Assert.That(TextesDuButin.Couches(2), Is.EqualTo("+2 couches"));
+            Assert.That(TextesDuButin.Couches(3), Is.EqualTo("+3 couches"));
         }
 
         // ------------------------------- le morceau
@@ -407,6 +430,8 @@ namespace Larsen.Tests
         Relance relance;
         ButinDuSeuil seuil;
         EcranDuTemps pause;
+        CarteDuButin carte;
+        EmplacementsDuHeros cases;
         double atteint;
 
         // Le héros, son morceau, son combo et ce qu'il porte, puis la salle, sa porte, le butin du seuil, la relance et la
@@ -474,6 +499,16 @@ namespace Larsen.Tests
             pause.heros = controle;
             pause.Quitter = () => { };
 
+            carte = Poser(new GameObject("Carte d'essai")).AddComponent<CarteDuButin>();
+            carte.seuil = seuil;
+            carte.reglages = reglagesDuButin;
+            carte.NomDeLaTouche = touche => touche.ToUpperInvariant();
+
+            cases = Poser(new GameObject("Cases d'essai")).AddComponent<EmplacementsDuHeros>();
+            cases.equipement = equipement;
+            cases.reglages = reglagesDuButin;
+            cases.combo = combo;
+
             controle.Entrees.Activer();
             pause.Entrees.Activer();
             Physics.SyncTransforms();
@@ -489,6 +524,8 @@ namespace Larsen.Tests
             combo.Actualiser();
             salle.Actualiser();
             seuil.Actualiser();
+            carte.Actualiser();
+            cases.Actualiser();
         }
 
         // Une image du jeu par les vraies entrées, dans l'ordre du jeu : la pause, puis le héros, puis le seuil.
@@ -497,6 +534,8 @@ namespace Larsen.Tests
             pause.Traiter(pause.Entrees.Lire(temps.seuilDuStick));
             controle.JouerUneImage(IMAGE_S);
             seuil.Actualiser();
+            carte.Actualiser();
+            cases.Actualiser();
         }
 
         // Le héros lance la salle, puis abat le seul ennemi de sa vague : la salle est nettoyée à l'image rendue.
@@ -752,6 +791,275 @@ namespace Larsen.Tests
             Assert.That(seuil.Pose, Is.False, "l'objet laissé reste sur le seuil");
             Assert.That(seuil.FormeVisible, Is.False);
             Assert.That(equipement.PremierTirage, Is.True, "la tentative suivante n'a pas son premier tirage");
+        }
+
+        // ------------------------------- la carte et les cases
+
+        const string TOUCHES_ATTENDUES = "B | F";
+
+        // Les lignes que la carte dit, telles qu'elles s'écrivent : une par rangée.
+        string[] LignesDeLaCarte() => carte.Texte.Split('\n');
+
+        // Les lignes d'une carte dont l'objet au sol est `auSol` (nul : rien), écrites ici sans passer par les mots du butin :
+        // le nom sans tirets, la rareté en français, les couches au pluriel à partir de deux, ce que l'emplacement porte.
+        static string[] LignesAttendues(Objet auSol, string emplacement, Objet porte)
+        {
+            string Nom(Objet o) => o.Nom.Replace('-', ' ');
+            string Couches(int n) => "+" + n + " couche" + (n >= 2 ? "s" : "");
+            var raretes = new Dictionary<Rarete, string> { { Rarete.Commun, "commun" }, { Rarete.Rare, "rare" }, { Rarete.Legendaire, "légendaire" } };
+            var lignes = new List<string>();
+            if (auSol != null)
+            {
+                lignes.Add(Nom(auSol));
+                lignes.Add(raretes[auSol.Rarete]);
+            }
+            else
+            {
+                lignes.Add("rien");
+            }
+            lignes.Add("emplacement : " + emplacement);
+            lignes.Add(Couches(auSol != null ? auSol.Couches : 0));
+            lignes.Add("à la place de : " + (porte != null ? Nom(porte) : "rien"));
+            lignes.Add(TOUCHES_ATTENDUES + " : équiper");
+            return lignes.ToArray();
+        }
+
+        // Rouge d'abord : sans place posée, ou hors de portée, la carte est cachée ; à portée elle se montre et dit
+        // exactement les six lignes de l'objet au sol, l'emplacement vide : « à la place de : rien », les touches du bouton.
+        [Test]
+        public void LaCarteSeMontreSeulementAPorteeEtDitSixLignes()
+        {
+            PoserLaSalle();
+            carte.Actualiser();
+            Assert.That(carte.Visible, Is.False, "la carte se voit avant le nettoyage de la salle");
+            Nettoyer();
+            var auSol = seuil.AuSol;
+
+            PlacerAuSeuil(reglagesDuButin.rayonDuButin + PRES_DU_BORD);
+            ImageJouee();
+            Assert.That(seuil.Pose, Is.True);
+            Assert.That(seuil.HerosAPortee(), Is.False);
+            Assert.That(carte.Visible, Is.False, "la carte se voit hors de portée");
+            Assert.That(carte.Texte, Is.Empty);
+
+            PlacerAuSeuil(reglagesDuButin.rayonDuButin - PRES_DU_BORD);
+            ImageJouee();
+            Assert.That(carte.Visible, Is.True, "la carte ne se voit pas à portée");
+            var lignes = LignesDeLaCarte();
+            Assert.That(lignes, Has.Length.EqualTo(6));
+            Assert.That(lignes, Is.EqualTo(LignesAttendues(auSol, auSol.Emplacement, null)));
+            Assert.That(lignes[4], Is.EqualTo("à la place de : rien"));
+            Assert.That(lignes[5], Is.EqualTo("B | F : équiper"));
+            Assert.That(carte.Affichage.enabled, Is.True);
+
+            PlacerAuSeuil(reglagesDuButin.rayonDuButin + PRES_DU_BORD);
+            ImageJouee();
+            Assert.That(carte.Visible, Is.False, "la carte reste visible quand le héros s'éloigne");
+        }
+
+        // Ce que la carte dit suit ce qui est porté : après l'équipement sur un emplacement vide, le sol ne porte rien, la
+        // carte dit « rien », « +0 couche » et le nom de l'objet qu'elle remplacerait ; une seconde pression remet l'objet au
+        // sol, et la carte redit ses six lignes. Un objet déjà porté se lit dans « à la place de ».
+        [Test]
+        public void LaCarteSuitCeQuiEstAuSolEtCeQuiEstPorte()
+        {
+            PoserLaSalle();
+            Nettoyer();
+            var objet = seuil.AuSol;
+            PlacerAuSeuil(reglagesDuButin.rayonDuButin - PRES_DU_BORD);
+
+            PresserEtTenir(manette.buttonEast);
+            Assert.That(seuil.AuSol, Is.Null, "l'emplacement vide laisse un objet au sol : le test ne prouve rien");
+            Assert.That(carte.Visible, Is.True, "la carte se cache quand le sol ne porte rien");
+            var lignes = LignesDeLaCarte();
+            Assert.That(lignes, Is.EqualTo(LignesAttendues(null, objet.Emplacement, objet)));
+            Assert.That(lignes[0], Is.EqualTo("rien"));
+            Assert.That(lignes, Does.Contain("+0 couche"));
+            Assert.That(lignes, Does.Contain("à la place de : " + objet.Nom.Replace('-', ' ')));
+
+            PresserEtTenir(clavier.fKey);
+            Assert.That(seuil.AuSol, Is.SameAs(objet));
+            Assert.That(LignesDeLaCarte(), Is.EqualTo(LignesAttendues(objet, objet.Emplacement, null)));
+
+            // Un autre objet du même emplacement, porté : il se lit dans « à la place de ».
+            var porte = Butin.Objets.First(o => o.Emplacement == objet.Emplacement && !ReferenceEquals(o, objet));
+            equipement.Echanger(porte.Emplacement, porte);
+            ImageJouee();
+            Assert.That(LignesDeLaCarte(), Is.EqualTo(LignesAttendues(objet, objet.Emplacement, porte)));
+        }
+
+        // Sous la pause, la carte est cachée, et elle revient quand la pause se ferme ; le héros tombé, elle est cachée aussi,
+        // alors que l'objet est posé et à portée.
+        [Test]
+        public void SousLaPauseEtLeHerosTombeLaCarteEstCachee()
+        {
+            PoserLaSalle();
+            Nettoyer();
+            PlacerAuSeuil(reglagesDuButin.rayonDuButin - PRES_DU_BORD);
+            ImageJouee();
+            Assert.That(carte.Visible, Is.True, "la carte ne se voit pas à portée : le test ne prouve rien");
+
+            pause.Ouvrir();
+            carte.Actualiser();
+            Assert.That(seuil.HerosAPortee(), Is.True);
+            Assert.That(carte.Visible, Is.False, "la carte se voit sous la pause");
+            pause.Fermer();
+            carte.Actualiser();
+            Assert.That(carte.Visible, Is.True, "la carte ne revient pas à la fermeture de la pause");
+
+            controle.Recevoir(controle.PointsDeVie);
+            Assert.That(controle.Tombe, Is.True);
+            carte.Actualiser();
+            Assert.That(seuil.Pose && seuil.HerosAPortee(), Is.True, "le héros tombé n'est plus à portée : le test ne prouve rien");
+            Assert.That(carte.Visible, Is.False, "la carte se voit quand le héros est tombé");
+        }
+
+        // La carte et les cases ne reçoivent aucune entrée, sont des toiles posées par-dessus l'écran sous celles de la pause
+        // et de l'écran de mort, et ne sont fabriquées qu'une fois.
+        [Test]
+        public void LaCarteEtLesCasesSontDesToilesSansEntreeSousLaPause()
+        {
+            PoserLaSalle();
+            carte.Actualiser();
+            cases.Actualiser();
+            var toileDeLaCarte = carte.Toile;
+            var toileDesCases = cases.Toile;
+            foreach (var toile in new[] { toileDeLaCarte, toileDesCases })
+            {
+                Assert.That(toile, Is.Not.Null);
+                Assert.That(toile.renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
+                Assert.That(toile.sortingOrder, Is.LessThan(EcranDuTemps.ORDRE_DE_LA_TOILE - 1), "la toile passe au-dessus de la pause ou de l'écran de mort");
+                var graphiques = toile.GetComponentsInChildren<UnityEngine.UI.Graphic>(true);
+                Assert.That(graphiques, Is.Not.Empty, "la toile n'a aucun graphique : le contrôle ne prouve rien");
+                Assert.That(graphiques.Where(g => g.raycastTarget), Is.Empty, "un graphique reçoit les entrées");
+            }
+            Assert.That(carte.GetComponentsInChildren<UnityEngine.EventSystems.EventSystem>(true), Is.Empty, "la carte pose un EventSystem");
+            Assert.That(cases.GetComponentsInChildren<UnityEngine.EventSystems.EventSystem>(true), Is.Empty, "les cases posent un EventSystem");
+            carte.Actualiser();
+            cases.Actualiser();
+            Assert.That(carte.Toile, Is.SameAs(toileDeLaCarte), "la toile de la carte est refabriquée");
+            Assert.That(cases.Toile, Is.SameAs(toileDesCases), "la toile des cases est refabriquée");
+            Assert.That(cases.Cases, Has.Count.EqualTo(Butin.Emplacements.Count), "il n'y a pas une case par emplacement");
+        }
+
+        // Le texte de la carte tient dans la carte : pour chaque objet du jeu au sol, devant chaque objet du même emplacement
+        // et devant rien, et pour rien au sol, sa hauteur et sa largeur voulues tiennent dans la place intérieure, de la
+        // taille des réglages moins le rembourrage.
+        [Test]
+        public void LeTexteDeLaCarteTientDansLaCarteAuPireDesNoms()
+        {
+            PoserLaSalle();
+            carte.Fabriquer();
+            var texte = carte.Affichage;
+            Assert.That(texte, Is.Not.Null, "la carte n'a pas de texte");
+            float largeur = reglagesDuButin.largeurDeLaCarte - 2 * reglagesDuButin.margeDeLaCarte;
+            float hauteur = reglagesDuButin.hauteurDeLaCarte - 2 * reglagesDuButin.margeDeLaCarte;
+            Assert.That(texte.rectTransform.rect.width, Is.EqualTo(largeur).Within(0.5f), "le texte n'est pas à la marge de la carte en largeur");
+            Assert.That(texte.rectTransform.rect.height, Is.EqualTo(hauteur).Within(0.5f), "le texte n'est pas à la marge de la carte en hauteur");
+
+            int verifies = 0;
+            void Tient(Objet auSol, string emplacement, Objet porte)
+            {
+                texte.text = string.Join("\n", CarteDuButin.Lignes(auSol, emplacement, porte, TOUCHES_ATTENDUES));
+                string quoi = (auSol != null ? auSol.Nom : "rien") + " devant " + (porte != null ? porte.Nom : "rien");
+                Assert.That(texte.preferredHeight, Is.LessThanOrEqualTo(hauteur), quoi + " : le texte est plus haut que la carte :\n" + texte.text);
+                Assert.That(texte.preferredWidth, Is.LessThanOrEqualTo(largeur), quoi + " : le texte est plus large que la carte :\n" + texte.text);
+                verifies++;
+            }
+            foreach (var objet in Butin.Objets)
+            {
+                Tient(objet, objet.Emplacement, null);
+                foreach (var autre in Butin.Objets.Where(o => o.Emplacement == objet.Emplacement && !ReferenceEquals(o, objet)))
+                    Tient(objet, objet.Emplacement, autre);
+            }
+            foreach (var emplacement in Butin.Emplacements)
+                foreach (var porte in Butin.Objets.Where(o => o.Emplacement == emplacement))
+                    Tient(null, emplacement, porte);
+            Assert.That(verifies, Is.GreaterThan(Butin.Objets.Count), "peu de cas vérifiés : le contrôle ne prouve rien");
+        }
+
+        // La carte est dans le coin bas droit et les cases sous la rangée du combo, là où les fonctions de leurs rectangles les
+        // posent, sur un écran de `hauteur` pixels : ce que la fonction calcule est ce que la toile fabrique.
+        [Test]
+        public void LaCarteEtLesCasesSontOuLeursFonctionsLesPosent()
+        {
+            PoserLaSalle();
+            carte.Actualiser();
+            cases.Actualiser();
+            const float LARGEUR = 1600, HAUTEUR = 900;
+
+            var cadre = carte.Fond.rectTransform;
+            Assert.That(cadre.anchorMin, Is.EqualTo(cadre.anchorMax), "la carte n'est pas ancrée en un seul point");
+            var ancreDeLaCarte = new Vector2(cadre.anchorMin.x * LARGEUR, cadre.anchorMin.y * HAUTEUR);
+            var coin = ancreDeLaCarte + cadre.anchoredPosition - Vector2.Scale(cadre.pivot, cadre.sizeDelta);
+            var attendue = CarteDuButin.Rectangle(reglagesDuButin, LARGEUR, HAUTEUR);
+            Assert.That(RectsPres(new Rect(coin, cadre.sizeDelta), attendue), Is.True, "la carte " + new Rect(coin, cadre.sizeDelta) + " n'est pas où sa fonction la pose : " + attendue);
+            Assert.That(attendue.xMax, Is.EqualTo(LARGEUR - reglagesDuButin.margeDeLaCarte).Within(0.01f), "la carte n'est pas à la marge du bord droit");
+            Assert.That(attendue.yMin, Is.EqualTo(reglagesDuButin.margeDeLaCarte).Within(0.01f), "la carte n'est pas à la marge du bas");
+
+            Assert.That(cases.Cases, Is.Not.Empty);
+            var unies = new List<Rect>();
+            for (int i = 0; i < cases.Cases.Count; i++)
+            {
+                var rect = cases.Cases[i].rectTransform;
+                Assert.That(rect.anchorMin, Is.EqualTo(rect.anchorMax), "une case n'est pas ancrée en un seul point");
+                var ancre = new Vector2(rect.anchorMin.x * LARGEUR, rect.anchorMin.y * HAUTEUR);
+                var vue = new Rect(ancre + rect.anchoredPosition - Vector2.Scale(rect.pivot, rect.sizeDelta), rect.sizeDelta);
+                unies.Add(vue);
+                var voulue = EmplacementsDuHeros.RectangleDUneCase(reglagesDuButin, reglagesDuHeros, couches, i, HAUTEUR);
+                Assert.That(RectsPres(vue, voulue), Is.True, "la case " + i + " " + vue + " n'est pas où sa fonction la pose : " + voulue);
+                Assert.That(vue.width, Is.EqualTo(reglagesDuButin.coteDUneCase).Within(0.01f));
+                Assert.That(vue.height, Is.EqualTo(reglagesDuButin.coteDUneCase).Within(0.01f));
+                if (i > 0) Assert.That(vue.xMin - unies[i - 1].xMax, Is.EqualTo(reglagesDuButin.ecartEntreLesCases).Within(0.01f), "l'écart entre deux cases n'est pas celui des réglages");
+            }
+            var rangee = CompteurDuCombo.RectangleDeLaRangee(reglagesDuHeros, couches, HAUTEUR);
+            Assert.That(rangee.yMin - unies[0].yMax, Is.EqualTo(reglagesDuButin.ecartSousLaRangee).Within(0.01f), "les cases ne sont pas à l'écart sous la rangée du combo");
+            Assert.That(unies[0].xMin, Is.EqualTo(reglagesDuHeros.margeDeLaJauge).Within(0.01f), "les cases ne commencent pas à la marge de la jauge");
+            var enTout = EmplacementsDuHeros.Rectangle(reglagesDuButin, reglagesDuHeros, couches, cases.Cases.Count, HAUTEUR);
+            var reunion = Rect.MinMaxRect(unies.Min(r => r.xMin), unies.Min(r => r.yMin), unies.Max(r => r.xMax), unies.Max(r => r.yMax));
+            Assert.That(RectsPres(enTout, reunion), Is.True, "le rectangle des cases " + enTout + " ne borde pas les cases " + reunion);
+        }
+
+        static bool RectsPres(Rect a, Rect b) =>
+            Mathf.Abs(a.xMin - b.xMin) < 0.01f && Mathf.Abs(a.yMin - b.yMin) < 0.01f && Mathf.Abs(a.xMax - b.xMax) < 0.01f && Mathf.Abs(a.yMax - b.yMax) < 0.01f;
+
+        // Les cases sont toujours là : vides de la couleur d'une case vide au départ, même avant le nettoyage de la salle ;
+        // après l'équipement, la case de l'emplacement a la couleur de la rareté de l'objet et les autres restent vides ; un
+        // objet commun d'un autre emplacement colore sa case de la couleur du commun ; après la mort et la relance, toutes
+        // sont vides.
+        [Test]
+        public void LesCasesPortentLaCouleurDeLaRareteEtSeVidentALaMort()
+        {
+            PoserLaSalle();
+            cases.Actualiser();
+            var vide = reglagesDuButin.couleurDUneCaseVide;
+            Assert.That(cases.Cases, Has.Count.EqualTo(Butin.Emplacements.Count));
+            Assert.That(cases.Cases.Select(c => c.color), Is.All.EqualTo(vide), "une case du départ n'est pas vide");
+            Assert.That(cases.Cases.Select(c => c.enabled), Is.All.True, "une case vide ne se voit pas");
+
+            Nettoyer();
+            var objet = seuil.AuSol;
+            int rang = Butin.IndiceDeLEmplacement(objet.Emplacement);
+            Assert.That(cases.Cases.Select(c => c.color), Is.All.EqualTo(vide), "une case est pleine avant l'équipement");
+            PlacerAuSeuil(reglagesDuButin.rayonDuButin - PRES_DU_BORD);
+            PresserEtTenir(manette.buttonEast);
+            Assert.That(equipement.Porte(objet.Emplacement), Is.SameAs(objet));
+            Assert.That(cases.Cases[rang].color, Is.EqualTo(reglagesDuButin.couleursDesRaretes[(int)objet.Rarete]), "la case n'a pas la couleur de la rareté de l'objet");
+            Assert.That(cases.Cases[rang].color, Is.Not.EqualTo(vide), "la case équipée reste vide");
+            for (int i = 0; i < cases.Cases.Count; i++)
+                if (i != rang) Assert.That(cases.Cases[i].color, Is.EqualTo(vide), "la case " + i + " n'est pas vide");
+
+            var commun = Butin.Objets.First(o => o.Rarete == Rarete.Commun && o.Emplacement != objet.Emplacement);
+            equipement.Echanger(commun.Emplacement, commun);
+            cases.Actualiser();
+            int rangDuCommun = Butin.IndiceDeLEmplacement(commun.Emplacement);
+            Assert.That(cases.Cases[rangDuCommun].color, Is.EqualTo(reglagesDuButin.couleursDesRaretes[(int)Rarete.Commun]));
+            Assert.That(cases.Cases.Count(c => c.color != vide), Is.EqualTo(2));
+
+            controle.Recevoir(controle.PointsDeVie);
+            relance.Relancer();
+            cases.Actualiser();
+            Assert.That(cases.Cases.Select(c => c.color), Is.All.EqualTo(vide), "une case reste pleine après la mort et la relance");
         }
     }
 }

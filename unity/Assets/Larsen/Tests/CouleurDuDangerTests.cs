@@ -41,6 +41,7 @@ namespace Larsen.Tests
             EnnemiTests.CHEMIN_DU_REGLAGE,
             CouchesEnSceneTests.CHEMIN_DES_COUCHES,
             SalleEnSceneTests.CHEMIN_DES_REGLAGES,
+            ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES,
         };
 
         // Vrai quand `couleur` se lit comme `danger` : teinte voisine (distance circulaire), assez saturée, assez claire.
@@ -116,13 +117,19 @@ namespace Larsen.Tests
         static T[] Dans<T>(Scene scene) where T : Component =>
             scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<T>(true)).ToArray();
 
-        // Les champs publics de type `Color` d'un asset de réglage, lus par réflexion : un champ ajouté plus tard entre tout seul.
+        // Les champs publics de type `Color`, ou tableau de `Color` (une couleur par rareté), d'un asset de réglage, lus par
+        // réflexion : un champ ajouté plus tard entre tout seul.
         static IEnumerable<(string ou, Color couleur)> CouleursDuReglage(string chemin)
         {
             var reglage = AssetDatabase.LoadMainAssetAtPath(chemin);
             Assert.That(reglage, Is.Not.Null, "le réglage n'est pas à " + chemin);
             foreach (var champ in reglage.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
+            {
                 if (champ.FieldType == typeof(Color)) yield return (chemin + " " + champ.Name, (Color)champ.GetValue(reglage));
+                if (champ.FieldType != typeof(Color[])) continue;
+                var tableau = (Color[])champ.GetValue(reglage) ?? new Color[0];
+                for (int i = 0; i < tableau.Length; i++) yield return (chemin + " " + champ.Name + "[" + i + "]", tableau[i]);
+            }
         }
 
         static IEnumerable<(string ou, Color couleur)> CouleursDeLaScene(Scene scene, Material danger)
@@ -406,6 +413,28 @@ namespace Larsen.Tests
                 "le parcours n'a lu que " + lues.Count + " couleurs : il ne prouve rien");
             var fautes = Fautes(lues, CouleurDuDanger());
             Assert.That(fautes, Is.Empty, "des couleurs de l'écran se lisent comme le danger :\n" + string.Join("\n", fautes));
+        }
+
+        // Un tableau de couleurs d'un réglage est lu élément par élément : les couleurs des raretes entrent dans le parcours,
+        // et une rareté rouge serait vue.
+        [Test]
+        public void LesCouleursDUnTableauDeReglageSontLues()
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            Assert.That(asset, Is.Not.Null, "les réglages du butin ne sont pas à " + ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            Assert.That(asset.couleursDesRaretes, Is.Not.Empty, "le réglage n'a aucune couleur de rareté : le contrôle ne prouve rien");
+            var lues = CouleursDuReglage(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES).ToList();
+            for (int i = 0; i < asset.couleursDesRaretes.Length; i++)
+            {
+                string ou = ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES + " couleursDesRaretes[" + i + "]";
+                int rang = i;
+                Assert.That(lues.Any(l => l.ou == ou && l.couleur == asset.couleursDesRaretes[rang]), Is.True, "la couleur de la rareté " + i + " n'est pas lue");
+            }
+            Assert.That(CouleursDeLEcran().Any(c => c.ou.Contains("couleursDesRaretes[0]")), Is.True, "le parcours de l'écran ne lit pas les raretés");
+
+            var rouge = new List<(string ou, Color couleur)> { ("rareté", Color.white), ("rareté rouge", new Color(1, 0.2f, 0.1f)) };
+            var fautes = Fautes(rouge, CouleurDuDanger());
+            Assert.That(fautes, Has.Count.EqualTo(1), "une couleur de rareté rouge n'est pas vue");
         }
 
         [Test]

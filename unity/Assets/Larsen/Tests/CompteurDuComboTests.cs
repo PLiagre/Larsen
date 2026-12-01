@@ -779,7 +779,7 @@ namespace Larsen.Tests
 
         // ------------------------------- la géométrie de la rangée, avec la caméra de la scène
 
-        static void DansLaScene(Action<Scene> verifier)
+        internal static void DansLaScene(Action<Scene> verifier)
         {
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             Assert.That(scenes, Is.Not.Empty, "aucune scène au build");
@@ -795,7 +795,7 @@ namespace Larsen.Tests
             }
         }
 
-        static T Premier<T>(Scene scene) where T : Component
+        internal static T Premier<T>(Scene scene) where T : Component
         {
             var trouves = scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<T>(true)).ToArray();
             Assert.That(trouves, Is.Not.Empty, "la scène n'a pas de " + typeof(T).Name);
@@ -804,7 +804,7 @@ namespace Larsen.Tests
 
         // Le pivot du héros de la scène à l'écran, et les points à surveiller autour de lui : les pieds, la tête, puis le
         // cercle de `rayon` mètres sur le sol autour de ses pieds.
-        static (Vector2 pivot, List<Vector2> autour) PointsAutourDuHeros(Camera camera, ControleDuHeros heros, float rayon, int largeur, int hauteur)
+        internal static (Vector2 pivot, List<Vector2> autour) PointsAutourDuHeros(Camera camera, ControleDuHeros heros, float rayon, int largeur, int hauteur)
         {
             var corps = heros.Corps;
             var pivot = heros.transform.position;
@@ -826,7 +826,7 @@ namespace Larsen.Tests
         // Les rectangles des autres écrans du coin haut, en pixels d'écran depuis le coin bas gauche, sur un écran de
         // `largeur` × `hauteur` : la jauge de vie (son mot et ses marques), la jauge de l'ultime (son mot, ses crans et
         // son mot « prêt »), et le bandeau.
-        static List<(string nom, Rect zone)> ZonesDuHaut(ReglagesDuHeros r, int largeur, int hauteur)
+        internal static List<(string nom, Rect zone)> ZonesDuHaut(ReglagesDuHeros r, int largeur, int hauteur)
         {
             float finDeLaVie = r.margeDeLaJauge + r.largeurDuMotVie + r.ecartDuMotVie + r.pointsDeVie * r.tailleDUneMarque + (r.pointsDeVie - 1) * r.ecartEntreLesMarques;
             float debutDesCrans = r.margeDeLaJauge + Mathf.Max(r.largeurDuMotUltime, r.largeurDuMotVie) + r.ecartDuMotVie;

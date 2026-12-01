@@ -651,9 +651,9 @@ démarrage du jeu, jamais dans la scène en édition.
 
 Le texte se pose au plus près de son point (à `hauteurDuTexteDuMannequin` au-dessus
 du mannequin), dans l'écran et hors des rectangles de l'interface : le panneau
-des commandes, le rappel de la pause, les deux jauges, la rangée du combo et le
-bandeau, chacun calculé par la fonction de son écran, jamais d'un chiffre
-recopié. Il peut toucher un rectangle, jamais le couper, et il ne sort pas de
+des commandes, le rappel de la pause, les deux jauges, la rangée du combo, les
+cases de l'équipement quand la scène en a et le bandeau, chacun calculé par la
+fonction de son écran, jamais d'un chiffre recopié. Il peut toucher un rectangle, jamais le couper, et il ne sort pas de
 l'écran ; le nom entier comme la trace la plus longue se lisent donc en entier,
 où que le héros se place. La trace et la jauge de l'ultime lisent le même
 jugement, celui de la pression du coup : une trace « sur le temps » (à 15 points
@@ -877,6 +877,14 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   La phrase tient sur `rangeesDeLaPhraseDuCombat` rangées, même au combo le
   plus haut. Sans combo relié, elle ne dit pas de nombre, et le journal le
   déclare une fois.
+- **Ce que le héros porte se dit.** Sous cette phrase, un texte dit chaque
+  emplacement du butin et ce qu'il porte, une rangée par emplacement : « arme :
+  lance a bobine », « armure : rien », « talisman : rien ». Le nom est celui du
+  fichier d'objets sans ses tirets (« Le butin », « La carte, les cases et la
+  pause »). Le texte tient sur `rangeesDesEmplacements` rangées réservées
+  (`ReglagesDuButin`, une par emplacement) : la hauteur du panneau ne dépend pas
+  de ce que le héros porte. Il se refait à chaque ouverture. Sans équipement
+  relié à la pause, il n'y a ni texte ni rangées.
 - **Cinq lignes** : Reprendre (choisie à l'ouverture), Tolérance du geste,
   Retard du son, Commandes et règles, Quitter le jeu. Monter et descendre font
   le tour.
@@ -1105,7 +1113,13 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     sur une autre ligne, une seule ligne désignée ; la phrase du combat
     suspendu, qui dit le combo du héros et son délai dans les trois cas (délai
     en cours, combo qui retombe, combo nul) et tient dans ses rangées au combo
-    le plus haut ; combat suspendu 60 s d'horloge audio, le délai dit à
+    le plus haut ; les emplacements du butin dits sous elle (« rien » d'abord,
+    puis le nom à l'écran de l'objet équipé, relu à la réouverture, puis « rien »
+    après avoir vidé l'équipement), sur les rangées des réglages du butin, avec un
+    panneau de la même hauteur quoi que le héros porte, et plus haut que sans
+    équipement des seules rangées réservées et de leur écart ; avec
+    l'équipement relié, le panneau tient à l'écran et la page aussi, aux quatre
+    tailles, au pire des noms ; combat suspendu 60 s d'horloge audio, le délai dit à
     l'ouverture est le nombre de marques allumées à la reprise ; la page « Commandes et règles », qui
     s'ouvre et se referme, porte chaque ligne et chaque phrase du panneau (une
     liaison changée change les deux), et dont les textes tiennent aux quatre
@@ -2325,11 +2339,15 @@ combat atteint.
 - **Les repères au bord de l'écran** (`ReperesAuBord`, que la salle ajoute à son
   objet en jeu). Un point se voit s'il tombe à l'écran, devant la caméra, hors
   des rectangles de l'interface : la jauge de vie, la jauge de l'ultime, la
-  rangée du combo, le bandeau et le rappel de la pause, chacun calculé de ses
-  réglages par la fonction de son écran (`JaugeDeVie.Rectangle`,
-  `JaugeDeLUltime.Rectangle`, `CompteurDuCombo.RectangleDeLaRangee`,
+  rangée du combo, les cases de l'équipement, le bandeau et le rappel de la
+  pause, chacun calculé de ses réglages par la fonction de son écran
+  (`JaugeDeVie.Rectangle`, `JaugeDeLUltime.Rectangle`,
+  `CompteurDuCombo.RectangleDeLaRangee`, `EmplacementsDuHeros.Rectangle`,
   `BandeauDeLArene.Rectangle`, `PanneauDesCommandes.RectangleDuRappel`), jamais
-  d'un chiffre recopié. Chaque ennemi en vie et chaque entrée allumée qui ne se
+  d'un chiffre recopié. Les cases n'y sont que si la salle est reliée à son
+  butin du seuil (`ControleDeLaSalle.seuil` : ses réglages et le nombre
+  d'emplacements de son équipement) ; sans lui, ou sans les couches du morceau,
+  la salle ne leur laisse aucune place. Chaque ennemi en vie et chaque entrée allumée qui ne se
   voit pas, hors de l'écran ou caché sous l'interface, a son repère : un losange
   sur la droite qui va du milieu de l'écran vers lui, arrêté au premier bord
   rencontré, celui de l'écran ou celui d'un rectangle de l'interface, à
@@ -2487,8 +2505,11 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   allumée et chaque ennemi en vie qui ne se voit pas, hors de l'écran ou sous
   l'interface, a son repère au premier bord rencontré, sans couvrir l'interface,
   du côté où il est, la pointe vers lui ; rien de ce qui se voit n'en a. Les
-  rectangles de l'interface sont ceux de la fonction de chaque écran, et celui
-  de chaque jauge borde exactement ce qu'elle fabrique. Un point du sol vu au
+  rectangles de l'interface sont ceux de la fonction de chaque écran, les cases
+  de l'équipement y entrent quand les réglages du butin et les emplacements sont
+  donnés et pas sinon (un point sous elles est repéré dès que la salle a son
+  butin du seuil, et son repère ne les couvre pas), et celui de chaque jauge
+  borde exactement ce qu'elle fabrique. Un point du sol vu au
   milieu de chaque rectangle est repéré, un point de l'écran libre ne l'est pas
   (la règle d'avant, qui ne regardait que l'écran, échoue ici). Depuis le
   cercle, à chaque image du compte, chaque entrée allumée se voit ou est
@@ -2868,6 +2889,44 @@ seuil vit dans `ButinDuSeuil`.
 - **La porte franchie garde l'équipement ; la mort le vide** (« La mort et la
   relance »). Dans les deux cas, l'objet laissé sur le seuil disparaît.
 
+### La carte, les cases et la pause
+
+Trois écrans disent le butin, tous sans entrée, en pixels d'écran depuis le coin
+bas gauche ; leurs chiffres sont dans « Les réglages du seuil ». Les mots
+viennent de `TextesDuButin` : le nom d'un objet est celui du fichier sans ses
+tirets (« lance a bobine »), sa rareté s'écrit « commun », « rare »,
+« légendaire », ses couches « +0 couche », « +1 couche », « +2 couches ».
+
+- **La carte** (`CarteDuButin`) est fixe, dans le coin bas droit, à
+  `margeDeLaCarte` des bords, de `largeurDeLaCarte` × `hauteurDeLaCarte`, sur
+  un fond plein ; le texte y est posé avec `margeDeLaCarte` de rembourrage, à
+  `tailleDuTexteDeLaCarte`, et tient dans la place intérieure pour le plus long
+  des noms. Elle se montre quand une place est posée sur le seuil et que le
+  héros est à portée ; elle se cache sinon, les entrées du héros coupées (la
+  pause) et le héros tombé (l'écran de mort). Une ligne par rangée :
+  - objet au sol : son nom, sa rareté, « emplacement : arme », « +1 couche »,
+    « à la place de : rien » (ou le nom de ce que porte l'emplacement), puis
+    « B | F : équiper », les touches tirées des liaisons du bouton ;
+  - rien au sol (le héros y a laissé rien) : « rien », puis « emplacement :
+    arme », « +0 couche », « à la place de : » ce que le héros porte, et les
+    touches.
+- **Les cases** (`EmplacementsDuHeros`) sont une case carrée par emplacement du
+  butin, de gauche à droite, sous la rangée du combo : la première à la marge de
+  la jauge (`margeDeLaJauge`), `ecartSousLaRangee` sous le bas de la rangée,
+  chacune de `coteDUneCase` de côté et à `ecartEntreLesCases` de la suivante.
+  Elles sont toujours là, comme la rangée du combo. Une case sans objet a la
+  couleur `couleurDUneCaseVide` ; une case pleine, celle de la rareté de l'objet
+  porté (`couleursDesRaretes`). La mort et la relance les vident.
+- **La pause** dit chaque emplacement et ce qu'il porte, une rangée chacun
+  (« Le jugement du temps »).
+
+Carte et cases sont des toiles posées par-dessus le jeu, sous la pause et
+l'écran de mort ; les couleurs sont froides, jamais celle du danger. La carte
+et les cases ne couvrent ni le héros ni le disque de sol autour de lui, ni la
+Vie, l'Ultime, la rangée du combo ou le bandeau, aux quatre tailles d'écran ;
+les cases sont, pour les repères au bord, un rectangle de l'interface (« La
+salle en scène »).
+
 ### Les réglages du butin
 
 Ces chiffres vivent dans `coeur/objets/essai.txt`, le fichier d'essai, et un
@@ -2997,7 +3056,37 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   - la pression de B qui ferme la pause n'équipe pas, ni tenue ; relâché puis
     repressé, B équipe ;
   - la porte franchie garde l'équipement, la mort puis la relance le vident
-    (« La mort et la relance ») ; le morceau (« Le combo et les couches »).
+    (« La mort et la relance ») ; le morceau (« Le combo et les couches ») ;
+  - les mots du butin : le nom sans tirets, la rareté en français, le pluriel
+    des couches à partir de deux ;
+  - la carte, cachée avant le nettoyage, hors de portée et quand le héros
+    s'éloigne, se montre à portée et dit exactement ses six lignes
+    (« à la place de : rien », « B | F : équiper ») ; après l'équipement sur un
+    emplacement vide elle dit « rien », « +0 couche », « à la place de : » le
+    nom de l'objet, puis ses six lignes à la reprise, et l'objet déjà porté se
+    lit dans « à la place de » ; cachée sous la pause, et le héros tombé alors
+    que l'objet est posé et à portée ; sa toile et celle des cases sans entrée
+    ni EventSystem, sous la pause et l'écran de mort, fabriquées une fois ; son
+    texte, pour chaque objet du jeu au sol devant chacun du même emplacement,
+    devant rien, et pour rien au sol, tient en hauteur et en largeur dans la
+    place intérieure ; la carte et chaque case sont où leur fonction les pose
+    (marge du bord, écart sous la rangée, écart entre cases) ;
+  - les cases, vides de la couleur d'une case vide au départ ; après
+    l'équipement, la case de l'emplacement a la couleur de la rareté, les autres
+    restent vides ; un commun d'un autre emplacement colore sa case de la
+    couleur du commun ; après la mort et la relance, toutes vides.
+- `PlaceDeLaCarteEtDesCasesTests` : à 1280 × 720, 1600 × 900, 1920 × 1080 et
+  1280 × 800, avec la caméra et le héros de la première scène, la carte et les
+  cases ne couvrent ni le héros ni le disque autour de lui, ni la Vie, l'Ultime,
+  la rangée du combo ou le bandeau, ni l'écran qu'elles dépassent, ni l'une
+  l'autre ; une carte posée sur l'Ultime, sur le héros, hors de l'écran ou sur
+  les cases est vue fautive, et un disque sans point échoue.
+- `ReperesAuBordTests` : les cases sont dans les rectangles de l'interface quand
+  les réglages du butin sont donnés, et pas sans eux, sans emplacement ni sans
+  couches ; la salle reliée à son butin du seuil repère un point sous elles.
+- `CouleurDuDangerTests` : les couleurs des réglages du butin, un tableau de
+  couleurs lu élément par élément (les couleurs des raretés), et une rareté
+  rouge vue.
 - `EntreesTests` : équiper est au bouton de droite et à F, et à eux seuls ;
   aucune de ses liaisons ne sert aux cinq actions ni à la marche, et une
   liaison posée sur le dash est vue.

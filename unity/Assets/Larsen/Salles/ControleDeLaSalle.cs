@@ -45,6 +45,8 @@ namespace Larsen
         [Tooltip("les entrées de la salle, au sol ; chacune porte le nom par lequel le fichier la désigne")]
         public Transform[] entrees;
         public Porte porte;
+        [Tooltip("le butin du seuil : ses réglages et l'équipement du héros disent les cases que les repères au bord laissent libres ; sans lui, aucune")]
+        public ButinDuSeuil seuil;
         [Tooltip("la matière du cercle de départ : froide, jamais celle du danger")]
         public Material matiereDuCercle;
         [Tooltip("la matière des repères des entrées")]
@@ -93,6 +95,17 @@ namespace Larsen
         public MeshRenderer Cercle => cercle;
         // Les repères au bord de l'écran de ses ennemis et de ses entrées allumées, ajoutés à son objet en jeu.
         public ReperesAuBord Reperes { get; private set; }
+        // Les réglages du butin du seuil ; nuls sans butin du seuil relié.
+        public ReglagesDuButin ReglagesDuButin => seuil != null ? seuil.reglages : null;
+        // Le nombre d'emplacements de ce que porte le héros ; 0 sans butin du seuil relié, ou si le butin est refusé.
+        public int Emplacements
+        {
+            get
+            {
+                var butin = seuil != null && seuil.equipement != null ? seuil.equipement.Butin : null;
+                return butin != null ? butin.Emplacements.Count : 0;
+            }
+        }
 
         // Les temps de combat qui restent avant que la prochaine vague entre par ses temps, comptés depuis le dernier temps
         // lu (depuis l'ouverture, à l'image qui lance la salle) ; -1 hors du combat, ou quand la prochaine vague n'attend

@@ -303,7 +303,7 @@ namespace Larsen.Tests
         {
             var actions = LegendesDesCommandes.ActionsPubliques(heros);
             Assert.That(actions, Has.Count.EqualTo(ActionsDe(typeof(EntreesDuHeros))));
-            Assert.That(actions, Is.EquivalentTo(new[] { heros.Marche, heros.Attaque, heros.Dash, heros.Parade, heros.Speciale, heros.Ultime }));
+            Assert.That(actions, Is.EquivalentTo(new[] { heros.Marche, heros.Attaque, heros.Dash, heros.Parade, heros.Speciale, heros.Ultime, heros.Equiper }));
         }
 
         [TestCase("<Gamepad>/rightStickPress", "<Keyboard>/e", "rightStickPress", TestName = "UneLiaisonDeManetteSansNomEchoue")]

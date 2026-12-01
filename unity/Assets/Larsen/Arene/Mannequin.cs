@@ -16,8 +16,8 @@ namespace Larsen
     // par-dessus le jeu, fabriquée au démarrage du jeu ou, à défaut, au premier coup, et jamais posée dans la scène : en
     // édition, la scène ne reçoit aucune toile. Le texte suit le mannequin à l'écran, au plus près du point situé à
     // `hauteurDuTexteDuMannequin` au-dessus de son milieu, jamais hors de l'écran ni sous un rectangle de l'interface
-    // (`RectanglesDeLInterface` : les deux jauges, la rangée du combo, le bandeau, le rappel de la pause, plus le panneau
-    // des commandes), chacun calculé par la fonction de son écran. Sa toile passe sous celle de la pause et ne reçoit
+    // (`RectanglesDeLInterface` : les deux jauges, la rangée du combo, les cases de l'équipement, le bandeau, le rappel
+    // de la pause, plus le panneau des commandes), chacun calculé par la fonction de son écran. Sa toile passe sous celle de la pause et ne reçoit
     // aucune entrée. La relance de la salle remet les compteurs à zéro et réécrit le nom.
     //   - `AuPlusPres` dit où va un rectangle de la taille du texte : au point voulu s'il y tient, sinon à la position la
     //     plus proche, dans l'écran, qui ne coupe aucun rectangle (un côté peut toucher un rectangle, jamais le couper).
@@ -53,6 +53,7 @@ namespace Larsen
         Relance relance;
         ControleDuHeros heros;
         PanneauDesCommandes panneau;
+        EmplacementsDuHeros emplacements;
         readonly List<Rect> interfaceDeLEcran = new List<Rect>();
 
         public int CoupsRecus { get; private set; }
@@ -83,6 +84,12 @@ namespace Larsen
         {
             get => panneau != null ? panneau : (panneau = DeLaScene<PanneauDesCommandes>());
             set => panneau = value;
+        }
+        // Les cases de l'équipement de la scène du mannequin ; nulles s'il n'y en a pas : elles ne retiennent rien.
+        public EmplacementsDuHeros EmplacementsDeLaScene
+        {
+            get => emplacements != null ? emplacements : (emplacements = DeLaScene<EmplacementsDuHeros>());
+            set => emplacements = value;
         }
 
         // Ce que le texte dit après `coups` coups reçus, le dernier de `derniers` points (arrondis à l'entier) : le nom
@@ -335,7 +342,9 @@ namespace Larsen
             var h = HerosDeLaScene;
             if (h == null || h.reglages == null) return;
             var horloge = h.horloge;
-            interfaceDeLEcran.AddRange(ReperesAuBord.RectanglesDeLInterface(h.reglages, horloge != null ? horloge.couches : null, largeur, hauteur));
+            var cases = EmplacementsDeLaScene;
+            interfaceDeLEcran.AddRange(ReperesAuBord.RectanglesDeLInterface(h.reglages, horloge != null ? horloge.couches : null,
+                cases != null ? cases.reglages : null, cases != null ? cases.Nombre : 0, largeur, hauteur));
             var p = PanneauDeLaScene;
             if (p != null) interfaceDeLEcran.Add(p.RectangleALEcran);
         }

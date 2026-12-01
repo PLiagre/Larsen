@@ -273,7 +273,7 @@ namespace Larsen.Tests
         {
             panneau.Fabriquer();
             Assert.That(panneau.Textes.Select(t => t.text), Has.Member(LegendesDesCommandes.PhraseDeLUltime(reglages)));
-            Assert.That(panneau.Lignes.Select(l => l.verbe), Is.EqualTo(new[] { "marcher", "frapper", "dasher", "parer", "spéciale", "ultime", "pause" }));
+            Assert.That(panneau.Lignes.Select(l => l.verbe), Is.EqualTo(new[] { "marcher", "frapper", "dasher", "parer", "spéciale", "ultime", "équiper", "pause" }));
         }
 
         [Test]
@@ -400,7 +400,7 @@ namespace Larsen.Tests
         public void LesLignesVontDesActionsDuHerosALaPause()
         {
             panneau.Fabriquer();
-            Assert.That(panneau.Lignes.Select(l => l.verbe), Is.EqualTo(new[] { "marcher", "frapper", "dasher", "parer", "spéciale", "ultime", "pause" }));
+            Assert.That(panneau.Lignes.Select(l => l.verbe), Is.EqualTo(new[] { "marcher", "frapper", "dasher", "parer", "spéciale", "ultime", "équiper", "pause" }));
         }
 
         [Test]
