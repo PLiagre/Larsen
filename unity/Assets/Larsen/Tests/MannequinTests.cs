@@ -157,6 +157,72 @@ namespace Larsen.Tests
             Assert.That(mannequin.Toile.enabled, Is.True, "le texte écrit n'est pas montré");
         }
 
+        // ------------------------------- la trace et la jauge de l'ultime lisent le même jugement
+
+        const int INSTANTS_D_UN_TEMPS = 20;
+
+        // Les fautes d'un échantillon de traces : il doit en avoir de chaque sorte, sinon la preuve ne porte sur rien.
+        static List<string> FautesDeLEchantillon(int surLeTemps, int horsDuTemps)
+        {
+            var fautes = new List<string>();
+            if (surLeTemps <= 0) fautes.Add("aucune trace « sur le temps » : la charge de l'ultime n'est pas éprouvée");
+            if (horsDuTemps <= 0) fautes.Add("aucune trace « hors du temps » : l'absence de charge n'est pas éprouvée");
+            return fautes;
+        }
+
+        // Vingt vraies attaques d'un vrai héros, pressées à vingt instants répartis sur un temps (de l'instant du temps
+        // jusqu'au suivant, d'un vingtième de temps chacun) : chaque trace dit « sur le temps » à `degatsDuCoup` plus le bonus
+        // si la pression tombe dans la demi-fenêtre du joueur autour du battement le plus proche, « hors du temps » aux
+        // dégâts du coup sinon ; et la charge de l'ultime monte d'un cran exactement quand la trace dit « sur le temps ».
+        // L'attendu se tire de la fenêtre et du tempo des réglages, instant par instant.
+        [Test]
+        public void VingtCoupsRepartisSurUnTempsLaTraceEtLaChargeDeLUltimeDisentLaMemeChose()
+        {
+            Assert.That(horloge.Preferences.DecalageMs, Is.EqualTo(0), "le décalage des réglages livrés n'est pas nul : la preuve compte à partir du battement");
+            double demiFenetre = horloge.Preferences.DemiFenetreMs;
+            int surLeTemps = 0, horsDuTemps = 0;
+            for (int k = 0; k < INSTANTS_D_UN_TEMPS; k++)
+            {
+                double decalageMs = k * DureeDUnTemps * 1000 / INSTANTS_D_UN_TEMPS;
+                double ecartAuBattementMs = Math.Min(decalageMs, DureeDUnTemps * 1000 - decalageMs);
+                bool attenduSurLeTemps = ecartAuBattementMs <= demiFenetre;
+                int chargeAvant = controle.Automate.ChargeDeLUltime;
+                int coupsAvant = mannequin.CoupsRecus;
+
+                PoserLHorloge(decalageMs);
+                FrapperPuisRecuperer();
+
+                string instant = "à " + decalageMs.ToString("0.#") + " ms du temps, " + ecartAuBattementMs.ToString("0.#") + " ms du battement le plus proche";
+                float degats = attenduSurLeTemps ? DegatsSurLeTemps : reglages.degatsDuCoup;
+                Assert.That(mannequin.CoupsRecus, Is.EqualTo(coupsAvant + 1), instant + " : le coup ne touche pas une fois");
+                Assert.That(mannequin.DernierSurLeTemps, Is.EqualTo(attenduSurLeTemps), instant + " : le jugement de la trace n'est pas celui de la fenêtre");
+                Assert.That(mannequin.Ecrit, Is.EqualTo(Mannequin.Trace(coupsAvant + 1, degats, attenduSurLeTemps)), instant);
+                Assert.That(mannequin.Ecrit, Does.EndWith(attenduSurLeTemps ? Mannequin.SUR_LE_TEMPS : Mannequin.HORS_DU_TEMPS), instant);
+                Assert.That(controle.Automate.ChargeDeLUltime - chargeAvant, Is.EqualTo(attenduSurLeTemps ? reglages.chargeParGesteJuste : 0),
+                    instant + " : la jauge de l'ultime ne lit pas le jugement de la trace « " + mannequin.Ecrit + " »");
+                if (attenduSurLeTemps) surLeTemps++;
+                else horsDuTemps++;
+            }
+
+            Assert.That(FautesDeLEchantillon(surLeTemps, horsDuTemps), Is.Empty, "toutes les traces disent la même chose");
+            Assert.That(surLeTemps, Is.EqualTo(7), "traces « sur le temps »");
+            Assert.That(horsDuTemps, Is.EqualTo(13), "traces « hors du temps »");
+            Assert.That(Mathf.RoundToInt(DegatsSurLeTemps), Is.EqualTo(15));
+            Assert.That(Mathf.RoundToInt(reglages.degatsDuCoup), Is.EqualTo(10));
+            Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(surLeTemps * reglages.chargeParGesteJuste), "la charge de l'ultime n'a pas gagné un cran par trace « sur le temps »");
+            Assert.That(controle.Automate.ChargeDeLUltime, Is.LessThan(reglages.chargeMaximaleDeLUltime), "la jauge est pleine : le plafond cache des crans");
+        }
+
+        // Un échantillon qui n'a qu'une sorte de trace, ou aucune, est une faute.
+        [Test]
+        public void UnEchantillonDeTracesAUneSeuleSorteEstUneFaute()
+        {
+            Assert.That(FautesDeLEchantillon(0, 20), Has.Count.EqualTo(1), "vingt traces hors du temps passent");
+            Assert.That(FautesDeLEchantillon(20, 0), Has.Count.EqualTo(1), "vingt traces sur le temps passent");
+            Assert.That(FautesDeLEchantillon(0, 0), Has.Count.EqualTo(2), "un échantillon sans trace passe");
+            Assert.That(FautesDeLEchantillon(7, 13), Is.Empty);
+        }
+
         [Test]
         public void SansMorceauLaTraceNeDitNiSurLeTempsNiHorsDuTemps()
         {
