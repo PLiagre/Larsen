@@ -2900,7 +2900,9 @@ Trois écrans disent le butin, tous sans entrée, en pixels d'écran depuis le c
 bas gauche ; leurs chiffres sont dans « Les réglages du seuil ». Les mots
 viennent de `TextesDuButin` : le nom d'un objet est celui du fichier sans ses
 tirets (« lance a bobine »), sa rareté s'écrit « commun », « rare »,
-« légendaire », ses couches « +0 couche », « +1 couche », « +2 couches ».
+« légendaire », ses couches « +0 couche », « +1 couche », « +2 couches », son
+effet « +4 dégâts », « +0,5 m de dash », « −2 crans d'ultime » (le moins est le
+signe typographique U+2212, la virgule est décimale) ou « aucun effet ».
 
 - **La carte** (`CarteDuButin`) est fixe, dans le coin bas droit, à
   `margeDeLaCarte` des bords, de `largeurDeLaCarte` × `hauteurDeLaCarte`, sur
@@ -2910,11 +2912,14 @@ tirets (« lance a bobine »), sa rareté s'écrit « commun », « rare »,
   héros est à portée ; elle se cache sinon, les entrées du héros coupées (la
   pause) et le héros tombé (l'écran de mort). Une ligne par rangée :
   - objet au sol : son nom, sa rareté, « emplacement : arme », « +1 couche »,
-    « à la place de : rien » (ou le nom de ce que porte l'emplacement), puis
-    « B | F : équiper », les touches tirées des liaisons du bouton ;
+    son effet (« +2 dégâts » ; « aucun effet » pour un légendaire),
+    « à la place de : rien » (ou le nom de ce que porte l'emplacement), la ligne
+    de ce que porte l'emplacement, ses couches et son effet (« +0 couche · +4
+    dégâts »), absente devant un emplacement vide, puis « B | F : équiper », les
+    touches tirées des liaisons du bouton ;
   - rien au sol (le héros y a laissé rien) : « rien », puis « emplacement :
-    arme », « +0 couche », « à la place de : » ce que le héros porte, et les
-    touches.
+    arme », « +0 couche », « aucun effet », « à la place de : » ce que le héros
+    porte, la ligne de ce qu'il porte, et les touches.
 - **Les cases** (`EmplacementsDuHeros`) sont une case carrée par emplacement du
   butin, de gauche à droite, sous la rangée du combo : la première à la marge de
   la jauge (`margeDeLaJauge`), `ecartSousLaRangee` sous le bas de la rangée,
@@ -2994,7 +2999,7 @@ un test garde ce tableau égal à l'asset.
 | durée de la note | `dureeDeLaNote` | 0,35 s |
 | volume de la note | `volumeDeLaNote` | 0,5 de la pleine échelle |
 | largeur de la carte | `largeurDeLaCarte` | 320 pixels |
-| hauteur de la carte | `hauteurDeLaCarte` | 150 pixels |
+| hauteur de la carte | `hauteurDeLaCarte` | 190 pixels |
 | marge de la carte, du bord de l'écran | `margeDeLaCarte` | 16 pixels |
 | taille du texte de la carte | `tailleDuTexteDeLaCarte` | 16 points |
 | côté d'une case | `coteDUneCase` | 22 pixels |
@@ -3078,13 +3083,18 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   - la porte franchie garde l'équipement, la mort puis la relance le vident
     (« La mort et la relance ») ; le morceau (« Le combo et les couches ») ;
   - les mots du butin : le nom sans tirets, la rareté en français, le pluriel
-    des couches à partir de deux ;
+    des couches à partir de deux, les textes d'effet de chaque objet du fichier
+    (« +4 dégâts », « +0,5 m de dash », « −2 crans d'ultime », « aucun effet »),
+    sans point ni trait d'union, et la ligne de ce qu'un objet porte (« +0 couche
+    · +4 dégâts ») ;
   - la carte, cachée avant le nettoyage, hors de portée et quand le héros
-    s'éloigne, se montre à portée et dit exactement ses six lignes
-    (« à la place de : rien », « B | F : équiper ») ; après l'équipement sur un
-    emplacement vide elle dit « rien », « +0 couche », « à la place de : » le
-    nom de l'objet, puis ses six lignes à la reprise, et l'objet déjà porté se
-    lit dans « à la place de » ; cachée sous la pause, et le héros tombé alors
+    s'éloigne, se montre à portée et dit exactement ses sept lignes devant un
+    emplacement vide (l'effet de l'objet au sol, « à la place de : rien »,
+    « B | F : équiper ») ; après l'équipement sur un emplacement vide elle dit
+    « rien », « +0 couche », « aucun effet », « à la place de : » le nom de
+    l'objet et la ligne de ses couches et de son effet, puis ses lignes à la
+    reprise, et l'objet déjà porté se lit dans « à la place de », la ligne qui
+    suit disant ses couches et son effet ; cachée sous la pause, et le héros tombé alors
     que l'objet est posé et à portée ; sa toile et celle des cases sans entrée
     ni EventSystem, sous la pause et l'écran de mort, fabriquées une fois ; son
     texte, pour chaque objet du jeu au sol devant chacun du même emplacement,
