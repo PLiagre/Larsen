@@ -1,0 +1,416 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using Larsen.Coeur;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace Larsen.Tests
+{
+    // Ce que le héros porte change ses gestes, des effets bornés que le cœur calcule de l'équipement : des points au coup de
+    // l'attaque, avant le bonus du temps ; des mètres au dash, parcourus dans la même durée ; des crans en moins sur la
+    // charge qu'il faut à l'ultime, sans jamais faire perdre une charge acquise. Sans objet, chaque chiffre est celui des
+    // réglages livrés ; aucun effet ne passe son plafond, lu dans le fichier des objets du jeu.
+    // Les objets d'essai s'ajoutent au texte du fichier du jeu, dont ils gardent les emplacements et les plafonds : leurs
+    // valeurs sont celles de la fiche. Le héros, le mannequin et le morceau sont posés loin de l'arène, l'horloge audio là
+    // où le test la veut, et détruits après chaque test.
+    public class EffetsDuButinTests
+    {
+        static readonly Vector3 AILLEURS = new Vector3(-300, 0, -300);
+        // Le temps du morceau où les gestes se jouent : assez loin du départ pour que rien ne tombe avant.
+        const int TEMPS_VISE = 8;
+        // Le pas que le test donne au héros : une fraction de la durée du coup.
+        const int PAS_PAR_COUP = 5;
+        const int PAS_MAX = 400;
+        const float TOLERANCE = 1e-4f;
+
+        // Les chiffres de la fiche : ceux du héros sans objet, et les plafonds du fichier du jeu.
+        const float COUP_SANS_OBJET = 10;
+        const float DASH_SANS_OBJET = 4.5f;
+        const int CRANS_SANS_OBJET = 8;
+        const double PLAFOND_DES_DEGATS = 5;
+        const double PLAFOND_DU_DASH = 1.5;
+        const double PLAFOND_DE_L_ULTIME = 3;
+
+        // Une horloge audio arrêtée, que le test pose où il veut.
+        sealed class SourceAudioPosee : ISourceAudio
+        {
+            public double TempsDsp { get; set; }
+            public int Frequence { get; }
+            public SourceAudioPosee(int frequence) { Frequence = frequence; }
+        }
+
+        ReglagesDuHeros reglages;
+        ReglagesDuTemps temps;
+        ControleDuHeros controle;
+        Mannequin mannequin;
+        HorlogeDuMorceau horloge;
+        SourceAudioPosee source;
+        EquipementDuHeros equipement;
+        string texteDuJeu;
+        readonly List<Object> poses = new List<Object>();
+
+        float Pas => reglages.dureeDuCoup / PAS_PAR_COUP;
+        double DureeDUnTemps => 60.0 / temps.tempo;
+        double DemiTempsMs => DureeDUnTemps * 1000 / 2;
+
+        [SetUp]
+        public void Preparer()
+        {
+            reglages = HerosTests.ReglageLivre();
+            temps = HorlogeDuMorceauTests.ReglagesLivres();
+            var fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            Assert.That(fichier, Is.Not.Null, "le fichier d'objets du jeu n'est pas à " + ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            texteDuJeu = fichier.text;
+
+            var objet = Poser(new GameObject("Héros d'essai"));
+            controle = objet.AddComponent<ControleDuHeros>();
+            controle.reglages = reglages;
+            controle.Placer(AILLEURS + Vector3.up);
+
+            var corps = Poser(GameObject.CreatePrimitive(PrimitiveType.Cylinder));
+            corps.name = "Mannequin d'essai";
+            mannequin = corps.AddComponent<Mannequin>();
+            mannequin.reglages = reglages;
+            Physics.SyncTransforms();
+            // De centre à centre : à mi-chemin entre le contact des deux corps et le bout de la portée du coup.
+            float distance = (controle.Corps.radius + mannequin.Rayon + reglages.porteeDuCoup + mannequin.Rayon) / 2;
+            corps.transform.position = controle.transform.position + Vector3.forward * distance;
+            Physics.SyncTransforms();
+
+            var morceau = Poser(new GameObject("Morceau d'essai", typeof(AudioSource)));
+            horloge = morceau.AddComponent<HorlogeDuMorceau>();
+            horloge.reglages = temps;
+            horloge.UtiliserLesPreferences(new PreferencesDuTemps(temps, null));
+            source = new SourceAudioPosee(48000) { TempsDsp = 10 };
+            Assert.That(horloge.Demarrer(source), Is.True);
+            controle.horloge = horloge;
+
+            equipement = Relier(AvecLesObjetsDEssai(texteDuJeu));
+            Assert.That(equipement.Preparer(), Is.True, "le fichier du jeu et ses objets d'essai sont refusés : " + equipement.Refus);
+        }
+
+        [TearDown]
+        public void Ranger()
+        {
+            foreach (var objet in poses)
+                if (objet != null) Object.DestroyImmediate(objet);
+            poses.Clear();
+            Object.DestroyImmediate(reglages);
+            Object.DestroyImmediate(temps);
+        }
+
+        T Poser<T>(T objet) where T : Object
+        {
+            poses.Add(objet);
+            return objet;
+        }
+
+        // Un équipement qui lit `texte`, relié au héros.
+        EquipementDuHeros Relier(string texte)
+        {
+            var porteur = Poser(new GameObject("Équipement d'essai")).AddComponent<EquipementDuHeros>();
+            porteur.fichier = Poser(new TextAsset(texte));
+            controle.equipement = porteur;
+            return porteur;
+        }
+
+        // Le texte du fichier du jeu, plus des objets d'essai sur chacun de ses emplacements : +3 points, +1 m, +0,5 m,
+        // −2 crans, −1 cran. Ils gardent les plafonds du fichier.
+        static string AvecLesObjetsDEssai(string texte)
+        {
+            var emplacements = Butin.Lire(texte).Emplacements;
+            var ecrit = new StringBuilder(texte).Append('\n');
+            foreach (string e in emplacements)
+            {
+                ecrit.Append("objet ").Append(NomDEssai("degats-3", e)).Append(" : ").Append(e).Append(" commun couches 0 degats 3\n");
+                ecrit.Append("objet ").Append(NomDEssai("dash-1", e)).Append(" : ").Append(e).Append(" commun couches 0 dash 1\n");
+                ecrit.Append("objet ").Append(NomDEssai("dash-demi", e)).Append(" : ").Append(e).Append(" commun couches 0 dash 0.5\n");
+                ecrit.Append("objet ").Append(NomDEssai("ultime-2", e)).Append(" : ").Append(e).Append(" commun couches 0 ultime 2\n");
+                ecrit.Append("objet ").Append(NomDEssai("ultime-1", e)).Append(" : ").Append(e).Append(" commun couches 0 ultime 1\n");
+            }
+            return ecrit.ToString();
+        }
+
+        static string NomDEssai(string effet, string emplacement) => "essai-" + effet + "-" + emplacement;
+
+        // Le texte où la ligne du plafond de `effet` est remplacée par `ligne` (rien : la ligne est retirée).
+        static string AvecLePlafond(string texte, string effet, string ligne)
+        {
+            var motif = new Regex("^plafond " + effet + "[^\r\n]*", RegexOptions.Multiline);
+            Assert.That(motif.IsMatch(texte), Is.True, "le fichier n'a pas de ligne « plafond " + effet + " » : le test ne prouve rien");
+            return motif.Replace(texte, ligne);
+        }
+
+        string Emplacement(int rang) => equipement.Butin.Emplacements[rang];
+
+        // Porte l'objet d'essai `effet` à l'emplacement de rang `rang`.
+        void Porter(string effet, int rang)
+        {
+            var objet = equipement.Butin.Trouver(NomDEssai(effet, Emplacement(rang)));
+            Assert.That(objet, Is.Not.Null, "l'objet d'essai " + NomDEssai(effet, Emplacement(rang)) + " n'est pas lu");
+            equipement.Echanger(objet.Emplacement, objet);
+        }
+
+        // Pose l'horloge audio à `ecartMs` du temps visé.
+        void PoserLHorloge(double ecartMs) =>
+            source.TempsDsp = horloge.Depart + TEMPS_VISE * DureeDUnTemps + ecartMs / 1000;
+
+        // Le héros attaque le mannequin, avance jusqu'au coup qui le touche, puis jusqu'à être libre ; rend ce qu'a valu le
+        // coup.
+        float Frapper(double ecartMs)
+        {
+            PoserLHorloge(ecartMs);
+            var vers = mannequin.transform.position - controle.transform.position;
+            Assert.That(controle.Commander(ActionDuHeros.Attaque, new Vector2(vers.x, vers.z)), Is.True);
+            int avant = mannequin.CoupsRecus;
+            for (int pas = 0; mannequin.CoupsRecus == avant; pas++)
+            {
+                Assert.That(pas, Is.LessThan(PAS_MAX), "le coup n'a pas touché le mannequin");
+                controle.Avancer(Pas);
+            }
+            Libre();
+            return mannequin.DerniersDegats;
+        }
+
+        float HorsDuTemps() => Frapper(DemiTempsMs);
+        float SurLeTemps() => Frapper(0);
+
+        void Libre()
+        {
+            for (int pas = 0; pas < PAS_MAX && controle.Automate.Etat != EtatDuHeros.Libre; pas++) controle.Avancer(Pas);
+            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre));
+        }
+
+        // Le héros dashe vers la gauche, hors du temps ; rend la distance parcourue au sol.
+        float Dasher()
+        {
+            PoserLHorloge(DemiTempsMs);
+            var depart = controle.transform.position;
+            controle.Automate.Diriger(Vector2.left);
+            Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True);
+            controle.Automate.Diriger(Vector2.zero);
+            for (int pas = 0; pas < PAS_MAX && controle.Automate.Etat == EtatDuHeros.Dash; pas++) controle.Avancer(Pas);
+            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre));
+            var arrivee = controle.transform.position;
+            return Vector2.Distance(new Vector2(depart.x, depart.z), new Vector2(arrivee.x, arrivee.z));
+        }
+
+        // Charge l'ultime de `crans` crans, comme autant de gestes sur le temps.
+        void Charger(int crans)
+        {
+            for (int i = 0; i < crans; i++) controle.Automate.Charger();
+        }
+
+        // ------------------------------- sans objet
+
+        // Rouge d'abord : sans objet, le coup vaut 10, le dash 4,5 m et l'ultime demande 8 crans, les chiffres des réglages
+        // livrés, sur le temps comme hors du temps ; le héros sans équipement relié joue de même.
+        [Test]
+        public void SansObjetChaqueChiffreEstCeluiDesReglages()
+        {
+            Assert.That(reglages.degatsDuCoup, Is.EqualTo(COUP_SANS_OBJET));
+            Assert.That(reglages.distanceDuDash, Is.EqualTo(DASH_SANS_OBJET));
+            Assert.That(reglages.chargeMaximaleDeLUltime, Is.EqualTo(CRANS_SANS_OBJET));
+            Assert.That(equipement.Equipement.Portes, Is.Empty);
+
+            Assert.That(HorsDuTemps(), Is.EqualTo(COUP_SANS_OBJET), "sans objet, le coup hors du temps ne vaut pas les dégâts du réglage");
+            Assert.That(SurLeTemps(), Is.EqualTo(COUP_SANS_OBJET * (1 + temps.bonusDeDegats)).Within(TOLERANCE));
+            Assert.That(Dasher(), Is.EqualTo(DASH_SANS_OBJET).Within(controle.Corps.skinWidth), "sans objet, le dash ne parcourt pas la distance du réglage");
+            Assert.That(controle.Automate.ChargeQuIlFaut, Is.EqualTo(CRANS_SANS_OBJET));
+            Assert.That(controle.DegatsDe(ActionDuHeros.Speciale), Is.EqualTo(reglages.degatsDeLaSpeciale));
+            Assert.That(controle.DegatsDe(ActionDuHeros.Ultime), Is.EqualTo(reglages.degatsDeLUltime));
+
+            controle.equipement = null;
+            Assert.That(HorsDuTemps(), Is.EqualTo(COUP_SANS_OBJET), "sans équipement relié, le coup change");
+            Assert.That(controle.Automate.ChargeQuIlFaut, Is.EqualTo(CRANS_SANS_OBJET));
+        }
+
+        // ------------------------------- un effet
+
+        // +3 points : le mannequin encaisse 13 hors du temps et l'écrit, 19,5 sur le temps. La spéciale et l'ultime ne
+        // changent pas.
+        [Test]
+        public void TroisPointsDeDegatsSAjoutentAvantLeBonusDuTemps()
+        {
+            Porter("degats-3", 0);
+            mannequin.Fabriquer();
+            Assert.That(HorsDuTemps(), Is.EqualTo(13f), "hors du temps, +3 points ne font pas un coup de 13");
+            Assert.That(mannequin.Ecrit, Is.EqualTo("1 coup · dernier : 13, hors du temps"));
+            Assert.That(SurLeTemps(), Is.EqualTo(19.5f).Within(TOLERANCE), "sur le temps, le bonus ne s'applique pas à 13");
+            Assert.That(controle.DegatsDe(ActionDuHeros.Speciale), Is.EqualTo(reglages.degatsDeLaSpeciale), "l'effet de dégâts change la spéciale");
+            Assert.That(controle.DegatsDe(ActionDuHeros.Ultime), Is.EqualTo(reglages.degatsDeLUltime), "l'effet de dégâts change l'ultime");
+        }
+
+        // +1 m : le dash parcourt 5,5 m en 0,18 s, sur l'automate seul comme sur le héros en scène. La distance se fige à la
+        // pression : un effet qui change pendant le dash ne l'allonge pas.
+        [Test]
+        public void UnMetreDeDashSeParcourtDansLaMemeDuree()
+        {
+            var automate = new Heros(reglages) { Effets = new EffetsDuButin(0, 1, 0) };
+            Assert.That(automate.Presser(ActionDuHeros.Dash), Is.True);
+            var avant = automate.Avancer(reglages.dureeDuDash - 0.001f);
+            Assert.That(automate.Etat, Is.EqualTo(EtatDuHeros.Dash), "le dash allongé dure plus longtemps");
+            automate.Effets = EffetsDuButin.Aucun;
+            // Le pas passe la fin du dash : ce qui dépasse ne se parcourt pas.
+            var total = avant + automate.Avancer(0.01f);
+            Assert.That(automate.Etat, Is.EqualTo(EtatDuHeros.Libre), "le dash allongé ne finit pas dans sa durée");
+            Assert.That(total.magnitude, Is.EqualTo(5.5f).Within(TOLERANCE), "le dash d'un mètre de plus ne parcourt pas 5,5 m");
+            Assert.That(reglages.dureeDuDash, Is.EqualTo(0.18f));
+
+            Porter("dash-1", 1);
+            Assert.That(Dasher(), Is.EqualTo(5.5f).Within(controle.Corps.skinWidth), "le héros en scène ne dashe pas 5,5 m");
+        }
+
+        // −2 crans : l'ultime part à 6 crans, pas à 5.
+        [Test]
+        public void DeuxCransEnMoinsFontPartirLUltimeASix()
+        {
+            Porter("ultime-2", 2);
+            controle.Avancer(0);
+            Assert.That(controle.Automate.ChargeQuIlFaut, Is.EqualTo(6));
+            Charger(5);
+            Assert.That(controle.Automate.UltimePret, Is.False);
+            Assert.That(controle.Commander(ActionDuHeros.Ultime), Is.False, "l'ultime part à 5 crans");
+            Charger(1);
+            Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(6));
+            Assert.That(controle.Commander(ActionDuHeros.Ultime), Is.True, "l'ultime ne part pas à 6 crans");
+            Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(0), "l'ultime ne se vide pas en partant");
+            Charger(CRANS_SANS_OBJET * 2);
+            Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(6), "la charge dépasse ce qu'il faut");
+        }
+
+        // Changer d'objet ne fait pas perdre une charge acquise : 6 crans sous un objet de −2 restent 6 l'objet retiré, et
+        // l'ultime attend les 8 ; 7 crans sans objet rendent l'ultime prêt dès que l'objet de −2 est porté, et restent 7.
+        [Test]
+        public void UneChargeAcquiseNEstPasPerdueEnChangeantDObjet()
+        {
+            Porter("ultime-2", 2);
+            controle.Avancer(0);
+            Charger(6);
+            Assert.That(controle.Automate.UltimePret, Is.True);
+            equipement.Echanger(Emplacement(2), null);
+            controle.Avancer(0);
+            Assert.That(controle.Automate.ChargeQuIlFaut, Is.EqualTo(CRANS_SANS_OBJET));
+            Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(6), "retirer l'objet fait perdre la charge");
+            Assert.That(controle.Automate.UltimePret, Is.False);
+            Charger(2);
+            Assert.That(controle.Automate.UltimePret, Is.True);
+            Assert.That(controle.Commander(ActionDuHeros.Ultime), Is.True);
+            Libre();
+
+            Charger(7);
+            Assert.That(controle.Automate.UltimePret, Is.False);
+            Porter("ultime-2", 2);
+            controle.Avancer(0);
+            Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(7), "porter l'objet baisse la charge");
+            Assert.That(controle.Automate.UltimePret, Is.True, "7 crans ne rendent pas l'ultime prêt quand il en faut 6");
+            Assert.That(controle.Commander(ActionDuHeros.Ultime), Is.True);
+        }
+
+        // Le hors-temps n'est jamais puni : l'effet ajoute autant au coup hors du temps qu'au coup sans morceau.
+        [Test]
+        public void LEffetSAjoutePareilHorsDuTempsEtSansMorceau()
+        {
+            Porter("degats-3", 0);
+            float horsDuTemps = HorsDuTemps();
+            controle.horloge = null;
+            float sansMorceau = Frapper(0);
+            Assert.That(horsDuTemps, Is.EqualTo(sansMorceau));
+            Assert.That(horsDuTemps - COUP_SANS_OBJET, Is.EqualTo(3f));
+        }
+
+        // ------------------------------- les plafonds
+
+        // Le fichier du jeu porte les plafonds de la fiche.
+        [Test]
+        public void LeFichierDuJeuPorteLesPlafondsDeLaFiche()
+        {
+            var butin = Butin.Lire(texteDuJeu);
+            Assert.That(butin.Plafond(TypeDEffet.Degats), Is.EqualTo(PLAFOND_DES_DEGATS));
+            Assert.That(butin.Plafond(TypeDEffet.Dash), Is.EqualTo(PLAFOND_DU_DASH));
+            Assert.That(butin.Plafond(TypeDEffet.Ultime), Is.EqualTo(PLAFOND_DE_L_ULTIME));
+        }
+
+        // Ce qui ne va pas dans un coup porté avec trois objets de +3 points : il doit valoir les dégâts du réglage plus le
+        // plafond de la fiche ; nul s'il les vaut.
+        string FauteDuCoupBorne(float coup)
+        {
+            float attendu = reglages.degatsDuCoup + (float)PLAFOND_DES_DEGATS;
+            return Mathf.Approximately(coup, attendu) ? null : "le coup vaut " + coup.ToString(CultureInfo.InvariantCulture) + " au lieu de " + attendu.ToString(CultureInfo.InvariantCulture);
+        }
+
+        // Trois objets de +3 points, un par emplacement : 9 points, bornés au plafond lu, font un coup de 15 et pas de 19.
+        [Test]
+        public void TroisObjetsDeDegatsSArretentAuPlafond()
+        {
+            for (int rang = 0; rang < 3; rang++) Porter("degats-3", rang);
+            double plafond = equipement.Butin.Plafond(TypeDEffet.Degats);
+            Assert.That(9, Is.GreaterThan(plafond), "les trois objets ne dépassent pas le plafond : le test ne prouve rien");
+            float coup = HorsDuTemps();
+            Assert.That(coup, Is.EqualTo(reglages.degatsDuCoup + (float)plafond));
+            Assert.That(coup, Is.EqualTo(15f), "trois objets de +3 points ne font pas un coup de 15");
+            Assert.That(FauteDuCoupBorne(coup), Is.Null);
+        }
+
+        // +2,5 m (1, 1 et 0,5), bornés au plafond lu, font un dash de 6 m.
+        [Test]
+        public void LeDashSArreteAuPlafond()
+        {
+            Porter("dash-1", 0);
+            Porter("dash-1", 1);
+            Porter("dash-demi", 2);
+            double plafond = equipement.Butin.Plafond(TypeDEffet.Dash);
+            Assert.That(2.5, Is.GreaterThan(plafond), "les trois objets ne dépassent pas le plafond : le test ne prouve rien");
+            float dash = Dasher();
+            Assert.That(dash, Is.EqualTo(reglages.distanceDuDash + (float)plafond).Within(controle.Corps.skinWidth));
+            Assert.That(dash, Is.EqualTo(6f).Within(controle.Corps.skinWidth), "+2,5 m ne font pas un dash de 6 m");
+        }
+
+        // −5 crans (2, 2 et 1), bornés au plafond lu, laissent 5 crans : l'ultime part à 5, pas à 4.
+        [Test]
+        public void LUltimeSArreteAuPlafond()
+        {
+            Porter("ultime-2", 0);
+            Porter("ultime-2", 1);
+            Porter("ultime-1", 2);
+            double plafond = equipement.Butin.Plafond(TypeDEffet.Ultime);
+            Assert.That(5, Is.GreaterThan(plafond), "les trois objets ne dépassent pas le plafond : le test ne prouve rien");
+            controle.Avancer(0);
+            Assert.That(controle.Automate.ChargeQuIlFaut, Is.EqualTo(reglages.chargeMaximaleDeLUltime - (int)plafond));
+            Assert.That(controle.Automate.ChargeQuIlFaut, Is.EqualTo(5), "−5 crans ne laissent pas 5 crans");
+            Charger(4);
+            Assert.That(controle.Commander(ActionDuHeros.Ultime), Is.False, "l'ultime part à 4 crans");
+            Charger(1);
+            Assert.That(controle.Commander(ActionDuHeros.Ultime), Is.True);
+        }
+
+        // Le même fichier, son plafond des dégâts relevé à 20 : les trois objets font 19, et le contrôle le voit fautif.
+        [Test]
+        public void UnPlafondReleveEstVu()
+        {
+            equipement = Relier(AvecLePlafond(AvecLesObjetsDEssai(texteDuJeu), "degats", "plafond degats 20"));
+            Assert.That(equipement.Preparer(), Is.True, equipement.Refus);
+            for (int rang = 0; rang < 3; rang++) Porter("degats-3", rang);
+            float coup = HorsDuTemps();
+            Assert.That(coup, Is.EqualTo(19f), "le plafond relevé ne laisse pas passer les 9 points");
+            Assert.That(FauteDuCoupBorne(coup), Is.Not.Null, "le contrôle ne voit pas un coup de 19");
+        }
+
+        // Le même fichier sans sa ligne de plafond des dégâts est refusé : le jeu le dit, et aucun effet ne compte.
+        [Test]
+        public void UnPlafondRetireFaitRefuserLeFichier()
+        {
+            var texte = AvecLePlafond(AvecLesObjetsDEssai(texteDuJeu), "degats", "");
+            LogAssert.Expect(LogType.Error, new Regex("^BUTIN : .*plafond"));
+            equipement = Relier(texte);
+            Assert.That(equipement.Preparer(), Is.False, "un fichier sans plafond des dégâts est accepté");
+            Assert.That(equipement.Refus, Does.Contain("plafond"));
+            Assert.That(HorsDuTemps(), Is.EqualTo(COUP_SANS_OBJET), "un fichier refusé change le coup");
+        }
+    }
+}

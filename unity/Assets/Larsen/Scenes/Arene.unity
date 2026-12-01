@@ -931,6 +931,7 @@ MonoBehaviour:
   eclat: {fileID: 1300000004}
   vue: {fileID: 866886202}
   horloge: {fileID: 855870937}
+  equipement: {fileID: 2300000003}
 --- !u!1 &1100000011
 GameObject:
   m_ObjectHideFlags: 0
