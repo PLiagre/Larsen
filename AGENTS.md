@@ -54,9 +54,10 @@ construit. Le détail : [docs/WORKFLOW.md](docs/WORKFLOW.md).
   [`atelier.toml`](atelier.toml).
 - **La chaîne secondaire (Studio)** crée les assets (3D, animations, sons,
   musique) en parallèle du code, dirigée par **Gemini 4 Neon**
-  (`antigravity/gemini-4-neon@xhigh`) sur issues `asset` et PR `asset/...`
-  qui attendent toujours la validation visuelle/audio du propriétaire
-  ([docs/STUDIO.md](docs/STUDIO.md)).
+  (`antigravity/gemini-4-neon@xhigh`) sur issues `asset` et PR `asset/...`,
+  importés automatiquement dans Unity (`CatalogueDesAssetsStudio.asset`) et
+  validés par le **CTO (Fable)** sur les aperçus et captures en jeu avant
+  fusion ([docs/STUDIO.md](docs/STUDIO.md)).
 
 ## 2. Le mode direct — réparer, retoucher, changer la chaîne
 
