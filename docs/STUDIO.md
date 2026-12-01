@@ -5,60 +5,78 @@ Larsen dispose de **deux chaînes autonomes et indépendantes** :
 | chaîne | harnais & modèle | rôle | issues / branches | fusion |
 |---|---|---|---|---|
 | **principale** (code) | Claude Code (`fable`, `opus`, `sonnet`, `haiku`) | code du jeu (`coeur/`, `unity/*.cs`, `outils/`) | `lot` / `lot/<n>-<slug>` | auto après CI + relecture |
-| **secondaire** (`studio`) | **Antigravity CLI (`agy`) · Gemini 4 Neon (`xhigh`)** | **assets 3D, animations, sons (SFX), musique** | `asset` / `asset/<n>-<slug>` | **manuelle ou commentaire `oui` du propriétaire** |
+| **secondaire** (`studio`) | **Antigravity CLI (`agy`) · Gemini 4 Neon (`xhigh`)** + **CTO (Fable)** | **assets 3D, animations, sons (SFX), musique** | `asset` / `asset/<n>-<slug>` | **auto après import Unity + validation CTO (Fable)** |
 
 Les deux chaînes ne partagent ni leurs issues, ni leurs branches, ni leurs
 marques (`<!-- atelier ... -->` vs `<!-- studio ... -->`), ni leurs quotas
-d'abonnement. Un lot de la chaîne principale ignore les issues `asset` ; la
-chaîne secondaire ignore les issues `lot` et ne peut jamais modifier `coeur/`
-ni la machinerie `atelier/`.
+d'abonnement de production. Un lot de la chaîne principale ignore les issues
+`asset` ; la chaîne secondaire ignore les issues `lot` et ne peut jamais
+modifier `coeur/` ni la machinerie `atelier/`. Le **CTO (Fable)** relit et
+valide les livrables des deux chaînes.
 
 ---
 
-## 1. Comment Neon orchestre le studio
+## 1. Comment Neon orchestre le studio et comment le CTO valide
 
 **Gemini 4 Neon** en raisonnement très élevé (`antigravity/gemini-4-neon@xhigh`)
-est l'unique chef d'orchestre :
+est le chef d'orchestre de production ; le **CTO (Fable)** valide chaque asset
+intégré avant fusion :
 
 1. **Audit autonome du projet (VPS)** — toutes les 10 minutes sur le VPS
    (`:07, :17, :27, :37, :47, :57`), le pilote `python3 -m atelier studio`
    vérifie la file. S'il reste de la place (`en_attente_max`), Neon relit
    `docs/VISION.md`, `docs/REGLES.md`, `CAP.md`, `unity/Assets/Larsen/`,
    `musique/`, `assets/catalogue.json` et `assets/provenance.json`, puis ouvre
-   des issues `asset` prioritaires sans doublon.
+   des issues `asset` prioritaires sans doublon, chacune avec son `slot` cible
+   (`heros`, `ennemi:contact`, `sfx:impact`, …).
 2. **Conception de la recette (VPS)** — Neon prend une issue `asset` (`pret`),
    travaille dans son worktree `.atelier/chantiers/asset-<n>` sur la branche
    `asset/<n>-<slug>`, et écrit la recette reproductible dans
-   `assets/recettes/<id>/` (`spec.json` + script `bpy` Blender ou recette
-   audio). Le pilote retire tout chemin interdit, pousse la branche et ouvre
-   une PR brouillon.
-3. **Production binaire, contrôles et aperçus (PC Windows)** — pour les
-   catégories qui nécessitent Blender, Git LFS (`.fbx`, `.blend`, `.wav`,
-   `.png`), GPU ou Unity (`3d`, `animation`, `musique`, ou tout asset marqué
-   `pc`), le pilote déclenche `.github/workflows/asset-pc.yml` sur les runners
-   self-hosted du PC (`[self-hosted, Windows, unity]`). Le PC :
+   `assets/recettes/<id>/` (`spec.json` avec `slot` + script `bpy` Blender ou
+   recette audio). Le pilote retire tout chemin interdit, pousse la branche et
+   ouvre une PR brouillon.
+3. **Production binaire, import automatique Unity et captures en jeu (PC Windows)** —
+   pour les catégories qui nécessitent Blender, Git LFS (`.fbx`, `.blend`,
+   `.wav`, `.png`), GPU ou Unity (`3d`, `animation`, `musique`, ou tout asset
+   marqué `pc`), le pilote déclenche `.github/workflows/asset-pc.yml` sur les
+   runners self-hosted du PC (`[self-hosted, Windows, unity]`). Le PC :
    - exécute `python -m outils.assets.executer` (Blender 5.2 headless, DSP /
      SuperCollider, `outils/decouper.py`, ou connecteur abonné) ;
    - lance les contrôles déterministes (`python -m outils.assets.verifier`) :
      budget triangles, échelle en mètres, pivot au sol (`Z = 0`), dépliage
      UV, **garde couleur danger ennemi**, audio 48 kHz sans saturation ni
      clics, dérive tempo ≤ 15 ms, licence commerciale et provenance Steam ;
-   - joue les tests EditMode Unity si `unity/` a reçu des fichiers ;
-   - publie les aperçus PNG (vue 3/4 Blender / forme d'onde) sur la branche
-     `journal` ;
-   - commit via Git LFS, pousse, passe la PR en prête et l'issue en
-     `en-attente-validation`.
-4. **Boucle de correction automatique** — si un contrôle échoue sur le PC,
-   le runner pose la marque `echec_controle` avec la liste exacte des fautes ;
-   au tour suivant sur le VPS, Neon **reprend sa même conversation**
-   (`agy --conversation <id>`) pour corriger la recette jusqu'à
-   `corrections_max`.
-5. **Validation du propriétaire** — aucune PR d'asset ne fusionne jamais
-   seule. Le propriétaire regarde les aperçus et écoute les fichiers, puis :
-   - fusionne la PR (ou répond `oui` / `validé` dans un commentaire) → le
-     pilote fusionne et passe l'issue en `livre` ;
-   - ou écrit une demande de retouche → Neon reprend sa conversation pour
-     ajuster la recette et relancer un passage PC.
+   - lance `Larsen.IntegrationStudio.Integrer` (Unity batchmode) qui génère
+     les `.meta`, **convertit automatiquement les matières FBX en
+     `Universal Render Pipeline/Lit`** (aucun shader rose, et toutes les
+     matières passent par `CouleurDuDangerTests`), et relie l'asset au bon
+     `slot` dans `unity/Assets/Larsen/Studio/Resources/CatalogueDesAssetsStudio.asset`
+     (lu au lancement du jeu par `HabilleurStudio`) ;
+   - joue les tests EditMode dédiés aux assets (`CouleurDuDangerTests`,
+     `IntegrationStudioTests`, `AreneTests`, `ProjetTests`) ;
+   - photographie le rendu réel dans l'arène Unity URP (`studio-heros` ou
+     `studio-ennemis`) en plus de l'aperçu Blender 3/4 ou forme d'onde ;
+   - publie tous les aperçus PNG sur la branche `journal`, commit via Git LFS,
+     pousse, passe la PR en prête et pose la marque `pret_relecture_cto`.
+4. **Validation par le CTO (Fable, VPS, lecture seule)** — au tour suivant sur
+   le VPS, `PiloteStudio` télécharge les aperçus (Blender + capture Unity en
+   jeu) dans `.atelier/captures/` et appelle le **CTO (Fable)** en lecture
+   seule. Le CTO vérifie la DA et la lisibilité de silhouette, l'absence de
+   shader rose ou de couleur danger, l'intégration effective dans
+   `CatalogueDesAssetsStudio.asset`, et la provenance Steam :
+   - **`ACCEPTE`** → la fusion automatique GitHub (`fusion_auto`) est activée
+     immédiatement (ou la PR attend le propriétaire si
+     `validation_proprietaire = true` dans `atelier.toml`). Dès que la PR est
+     fusionnée, le tour suivant ferme l'issue en `livre` et l'asset apparaît
+     dès le prochain build !
+   - **`CORRIGER`** (ou un verdict `ACCEPTE` incohérent avec un constat
+     bloquant) → marque `retouche_cto` avec les constats précis.
+5. **Boucle de correction automatique et priorité au propriétaire** — après un
+   `echec_controle` PC, un `retouche_cto` du CTO ou un commentaire du
+   propriétaire sur la PR, Neon **reprend sa même conversation**
+   (`agy --conversation <id>`) pour corriger la recette (jusqu'à
+   `corrections_max`, sinon l'asset passe en `bloque` pour le propriétaire). La
+   parole du propriétaire sur une PR passe toujours devant.
 
 ---
 

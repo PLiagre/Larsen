@@ -88,7 +88,9 @@ namespace Larsen.Captures
             foreach (var ennemi in fabriques)
             {
                 if (ennemi.Eveille) throw new InvalidOperationException("l'ennemi " + ennemi.reglages.type + " du rang s'est éveillé");
-                if (ennemi.GetComponentsInChildren<Renderer>().Length != ennemi.reglages.silhouette.Length)
+                bool modeleStudio = ennemi.transform.Find(HabilleurStudio.NOM_MODELE) != null;
+                int rendusActifs = ennemi.GetComponentsInChildren<Renderer>().Length;
+                if (modeleStudio ? rendusActifs == 0 : rendusActifs != ennemi.reglages.silhouette.Length)
                     throw new InvalidOperationException("la silhouette du " + ennemi.reglages.type + " n'a pas toutes ses formes");
                 var ecran = camera.WorldToViewportPoint(ennemi.transform.position);
                 if (ecran.z <= 0 || ecran.x < 0 || ecran.x > 1 || ecran.y < 0 || ecran.y > 1)

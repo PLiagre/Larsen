@@ -5,19 +5,26 @@ packs `Vendor`) la recette préparée par Neon sur le VPS :
 1. prépare le worktree persistant `.atelier/chantiers/asset-pc` sur la branche
    `asset/<n>-<slug>` ;
 2. exécute `outils.assets.executer.executer_recette(...)` (Blender, audio,
-   `outils/decouper.py`, ou connecteur abonné configuré) ;
-3. lance `outils.assets.verifier.verifier_depot(...)` et, si des fichiers ont
-   été livrés sous `unity/Assets/`, joue les tests EditMode Unity ;
-4. publie les aperçus PNG (turntable 3D / forme d'onde) sur la branche `journal` ;
-5. commit via Git LFS, pousse, met la PR prête et passe l'issue en
-   `en-attente-validation` pour le propriétaire — sans jamais auto-fusionner.
+   `outils/decouper.py`, ou connecteur abonné configuré) et contrôle le dépôt ;
+3. si l'asset cible `unity/Assets/`, lance `Larsen.IntegrationStudio.Integrer`
+   pour importer les fichiers, convertir les matières FBX en URP Lit et relier
+   le slot dans `CatalogueDesAssetsStudio.asset`, puis joue les tests EditMode
+   pertinents (`pc.TESTS_STUDIO`) et photographie le rendu réel en jeu ;
+4. publie tous les aperçus PNG (Blender / forme d'onde + captures Unity en jeu)
+   sur la branche `journal` ;
+5. commit via Git LFS, pousse, met la PR prête et passe la main au CTO (Fable)
+   pour validation (`PRET_RELECTURE_CTO`), ou au propriétaire si
+   `validation_cto = false` — sans jamais fusionner seul.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import inspect
 from pathlib import Path
+import tempfile
 
+from outils.assets import executer as exec_recette
 from outils.assets import provenance as prov_mod
 
 from . import captures, pc, studio
@@ -41,18 +48,42 @@ def _marquer_attente(gh: GitHub, demande: studio.DemandeAsset, numero_pr: int | 
         gh.commenter_issue(demande.numero, texte)
 
 
+def _scenario_capture_studio(slot: str) -> str:
+    """Choisit le scénario de capture Unity qui montre l'asset intégré en jeu."""
+    if slot == "heros":
+        return "studio-heros"
+    if slot.startswith("ennemi:"):
+        return "studio-ennemis"
+    return ""
+
+
+def _appeler_tests_unity(tests_unity, chemin: Path, dossier: Path, filtre: str) -> tuple[int, int, str]:
+    """Passe `filtre` à `tests_unity` s'il l'accepte, sans casser les doublures à 2 arguments."""
+    try:
+        sig = inspect.signature(tests_unity)
+        accepte_filtre = "filtre" in sig.parameters or any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+        )
+    except (TypeError, ValueError):
+        accepte_filtre = False
+    if accepte_filtre:
+        return tests_unity(chemin, dossier, filtre=filtre)
+    return tests_unity(chemin, dossier)
+
+
 def travailler(projet: Projet, gh: GitHub, depot: Depot, *, issue: int, recette: str,
                chantier: str = studio.CHANTIER_ASSET_PC, vendor: Path | None = None,
                verrous=None, maintenant=None,
                executer_fn=None,
                verifier_fn=None,
+               integrer_fn=pc.integrer_asset_studio,
                tests_unity=pc.jouer_les_tests,
+               capturer_fn=pc.compiler_et_photographier,
                publier=captures.publier) -> list[str]:
-    """Exécute la recette sur le PC et répond toujours sur la PR."""
+    """Exécute la recette sur le PC, intègre l'asset dans Unity et répond toujours sur la PR."""
     if projet.studio is None:
         raise ValueError("atelier.toml ne déclare aucune section [studio]")
     if executer_fn is None:
-        from outils.assets import executer as exec_recette
         executer_fn = exec_recette.executer_recette
     if verifier_fn is None:
         from outils.assets import verifier as verif_mod
@@ -84,29 +115,74 @@ def travailler(projet: Projet, gh: GitHub, depot: Depot, *, issue: int, recette:
         if not fautes:
             fautes.extend(verifier_fn(chemin))
 
-        # Si l'asset touche le projet Unity, on vérifie qu'il ne casse aucun test EditMode.
-        touche_unity = any(f.startswith("unity/") for f in res.fichiers_livres)
-        note_unity = ""
-        if not fautes and touche_unity:
-            import tempfile
-            with tempfile.TemporaryDirectory(prefix="studio-unity-", ignore_cleanup_errors=True) as tmp:
-                try:
-                    joues, echecs, rates = tests_unity(chemin, Path(tmp))
-                    if joues == 0 or echecs:
-                        fautes.append(f"Unity EditMode en échec ({echecs}/{joues}) : {rates[:240]}")
-                    else:
-                        note_unity = f"\n- **Unity EditMode** : ✅ {joues} tests verts."
-                except Exception as e:  # noqa: BLE001
-                    note_unity = f"\n- **Unity EditMode** : ⚠️ non joué ({e})."
-
-        # Publication des aperçus PNG sur la branche `journal`.
+        fichiers_unity = [f for f in res.fichiers_livres if f.startswith("unity/")]
+        touche_unity = bool(fichiers_unity)
+        slot = getattr(res, "slot", "") or ""
+        integre_unity = False
+        notes_unity: list[str] = []
         urls_apercus: list[str] = []
-        if res.apercus:
-            jour = f"{maintenant():%Y-%m-%d}"
-            try:
-                urls_apercus = publier(depot, gh.depot, res.apercus, f"assets/{jour}")
-            except Exception:  # noqa: BLE001
-                urls_apercus = []
+        jour = f"{maintenant():%Y-%m-%d}"
+
+        with tempfile.TemporaryDirectory(prefix="studio-unity-", ignore_cleanup_errors=True) as tmp:
+            tmp_path = Path(tmp)
+            apercus_a_publier: list[Path] = list(res.apercus)
+
+            if not fautes and touche_unity:
+                # 1. Import automatique dans Unity + conversion URP Lit + liaison CatalogueDesAssetsStudio.
+                if slot and integrer_fn is not None:
+                    try:
+                        ok_int, detail_int = integrer_fn(chemin, slot, fichiers_unity, tmp_path / "integration")
+                        if not ok_int:
+                            fautes.append(f"Intégration Unity en échec ({slot}) : {detail_int[:240]}")
+                        else:
+                            integre_unity = True
+                            exec_recette.marquer_integre(
+                                chemin / "assets" / "catalogue.json", res.id_asset, slot=slot, integre=True,
+                            )
+                            notes_unity.append(
+                                f"- **Intégration Unity** : ✅ slot `{slot}` relié dans `CatalogueDesAssetsStudio.asset`."
+                            )
+                    except Exception as e:  # noqa: BLE001
+                        notes_unity.append(f"- **Intégration Unity** : ⚠️ non jouée ({e}).")
+
+                # 2. Tests EditMode dédiés aux assets (danger, intégration Studio, arène, projet).
+                if not fautes and tests_unity is not None:
+                    try:
+                        joues, echecs, rates = _appeler_tests_unity(
+                            tests_unity, chemin, tmp_path / "tests", pc.TESTS_STUDIO,
+                        )
+                        if joues == 0 or echecs:
+                            fautes.append(f"Unity EditMode en échec ({echecs}/{joues}) : {rates[:240]}")
+                        else:
+                            notes_unity.append(f"- **Unity EditMode** : ✅ {joues} tests verts.")
+                    except Exception as e:  # noqa: BLE001
+                        notes_unity.append(f"- **Unity EditMode** : ⚠️ non joué ({e}).")
+
+                # 3. Capture réelle en jeu dans l'arène URP pour les modèles 3D / animations.
+                if not fautes and res.categorie in ("3d", "animation") and capturer_fn is not None:
+                    scenario = _scenario_capture_studio(slot)
+                    try:
+                        ok_cap, imgs_cap, fin_cap = capturer_fn(chemin, tmp_path / "captures", scenario=scenario)
+                        if ok_cap and imgs_cap:
+                            for img in imgs_cap:
+                                cible = tmp_path / f"{res.id_asset}_unity_{img.name}"
+                                img.rename(cible)
+                                apercus_a_publier.append(cible)
+                            notes_unity.append(
+                                f"- **Capture Unity en jeu** : ✅ {len(imgs_cap)} photo(s) "
+                                f"({scenario or 'plan fixe'})."
+                            )
+                        else:
+                            notes_unity.append(f"- **Capture Unity en jeu** : ⚠️ non aboutie ({fin_cap[:160]}).")
+                    except Exception as e:  # noqa: BLE001
+                        notes_unity.append(f"- **Capture Unity en jeu** : ⚠️ non jouée ({e}).")
+
+            # Publication de tous les aperçus PNG (Blender / onde + captures Unity) sur `journal`.
+            if apercus_a_publier:
+                try:
+                    urls_apercus = publier(depot, gh.depot, apercus_a_publier, f"assets/{jour}")
+                except Exception:  # noqa: BLE001
+                    urls_apercus = []
 
         # Retrait des chemins interdits avant commit LFS.
         changements = depot.changements(chemin)
@@ -144,30 +220,52 @@ def travailler(projet: Projet, gh: GitHub, depot: Depot, *, issue: int, recette:
             lignes.append(f"asset #{issue} echec-controle — {len(fautes)} faute(s)")
             return lignes
 
-        sha = depot.enregistrer(chemin, f"Asset #{issue} — livrables générés sur PC ({res.id_asset})", vide=not changements)
+        sha = depot.enregistrer(chemin, f"Asset #{issue} — livrables générés et intégrés sur PC ({res.id_asset})",
+                                vide=not changements)
         depot.pousser(chemin, branche)
 
         if numero_pr is not None:
             gh.pr_prete(numero_pr)
-        gh.etiqueter(issue, ajouter=("en-attente-validation",), retirer=("en-cours", "pret"))
 
         bloc_images = "\n".join(f"![{Path(u).name}]({u})" for u in urls_apercus)
-        bloc_notes = "\n".join(f"- {n}" for n in res.notes)
+        bloc_notes = "\n".join([*(f"- {n}" for n in res.notes), *notes_unity])
         bloc_fichiers = "\n".join(f"- `{f}`" for f in res.fichiers_livres)
         prov_path = chemin / "assets" / "provenance.json"
         resume_steam = prov_mod.rapport_steam(prov_path) if prov_path.is_file() else ""
+
+        if projet.studio.validation_cto:
+            gh.etiqueter(issue, ajouter=("en-cours",), retirer=("pret", "en-attente-validation"))
+            entete = f"✅ **Asset produit et intégré — prêt pour validation du CTO** (`{res.id_asset}`, `{sha[:7]}`)"
+            pied = (
+                "Le CTO (Fable) va relire les aperçus (Blender + rendu Unity en jeu), "
+                "l'intégration dans `CatalogueDesAssetsStudio.asset` et la provenance Steam avant fusion."
+            )
+            etat_suivant = studio.PRET_RELECTURE_CTO
+            action_log = "pret-relecture-cto"
+        else:
+            gh.etiqueter(issue, ajouter=("en-attente-validation",), retirer=("en-cours", "pret"))
+            entete = f"✅ **Asset prêt pour ta validation** (`{res.id_asset}`, `{sha[:7]}`)"
+            pied = (
+                f"@{projet.proprietaire} — **Fusionne cette PR** (ou réponds `oui`) pour livrer l'asset, "
+                "ou écris ici les retouches souhaitées pour que Neon reprenne la recette."
+            )
+            etat_suivant = studio.PRET_VALIDATION
+            action_log = "pret-validation"
+
         rapport = (
-            f"✅ **Asset prêt pour ta validation** (`{res.id_asset}`, `{sha[:7]}`)\n\n"
+            f"{entete}\n\n"
+            + (f"- **Slot jeu** : `{slot}`\n\n" if slot else "")
             + (f"### Aperçus\n{bloc_images}\n\n" if bloc_images else "")
             + f"### Livrables\n{bloc_fichiers or '- (aucun)'}\n\n"
-            + (f"### Mesures\n{bloc_notes}{note_unity}\n\n" if (bloc_notes or note_unity) else "")
+            + (f"### Mesures et intégration\n{bloc_notes}\n\n" if bloc_notes else "")
             + (f"### Licence et déclaration Steam\n{resume_steam}\n\n" if resume_steam else "")
-            + f"@{projet.proprietaire} — **Fusionne cette PR** (ou réponds `oui`) pour livrer l'asset, "
-              "ou écris ici les retouches souhaitées pour que Neon reprenne la recette.\n"
+            + pied + "\n"
             + studio.marque_studio(
-                etat=studio.PRET_VALIDATION,
+                etat=etat_suivant,
                 sha=sha,
                 recette=recette,
+                slot=slot,
+                integre=integre_unity,
                 session=session,
                 quand=maintenant().isoformat(timespec="seconds"),
             )
@@ -176,7 +274,7 @@ def travailler(projet: Projet, gh: GitHub, depot: Depot, *, issue: int, recette:
             gh.commenter_pr(numero_pr, rapport)
         else:
             gh.commenter_issue(issue, rapport)
-        lignes.append(f"asset #{issue} pret-validation — {len(res.fichiers_livres)} fichier(s)")
+        lignes.append(f"asset #{issue} {action_log} — {len(res.fichiers_livres)} fichier(s)")
         return lignes
     except Exception as e:
         try:
