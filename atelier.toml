@@ -77,12 +77,14 @@ relecteur = 1800
 lecteur = 600
 testeur = 2700
 
-# Ce que pèse le verdict du testeur. `ouvre = false` : le testeur informe, et
-# seul le « oui » du propriétaire, manette en main, ouvre l'étape suivante.
-# Les sensations d'un combat et le son ne se jugent qu'en jouant : ce réglage
-# ne passe pas à `true` tant qu'un autre juge ne sait pas les jouer.
+# La chaîne n'attend pas le propriétaire. `ouvre = true` : la suite que le
+# CTO propose s'ouvre au tour suivant, sur le verdict du testeur ou sans lui ;
+# ce que le propriétaire écrit sur l'issue passe devant et fait reproposer.
+# Après `refus_max` « non tenue » de suite, le CTO tranche : l'étape suivante
+# part, avec les défauts qui restent. Une étape n'est tenue que quand le
+# propriétaire l'a jouée et le dit ; ce réglage n'en tient aucune.
 [testeur]
-ouvre = false
+ouvre = true
 refus_max = 2
 
 # La durée la plus longue qu'un agent a le droit de faire jouer à un essai

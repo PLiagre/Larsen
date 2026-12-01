@@ -156,7 +156,7 @@ def test_la_consigne_de_la_proposition_porte_la_note_l_etat_des_lots_et_les_choi
 def test_la_proposition_est_posee_lisible_sur_l_issue_du_palier(projet, gh, depot, tmp_path):
     pilote, _ = _propose(projet, gh, depot, tmp_path)
     pose = gh.issues_[5]["comments"][-1]["body"]
-    for attendu in ("🤖 **CTO** (claude/fable@high) propose le palier suivant.", "## " + SUIVANT, "Le joueur traite la paix.",
+    for attendu in ("🤖 **CTO** (claude/fable@high) propose le palier suivant, d'après ce que tu as écrit.", "## " + SUIVANT, "Le joueur traite la paix.",
                     "### 1. Traiter la paix\n*monde · vps · mené par le chef de lot*",
                     "### 3. L'écran des relations\n*interface · pc · mené par le développeur seul · après 1*",
                     "**Ce que je joue de plus** : Je joue : Les murs vus de la ville.",
@@ -892,28 +892,70 @@ def test_non_tenue_ouvre_un_tour_de_correction_et_un_seul(projet_ouvert, gh, dep
     assert "corrige le palier 1" in corps and "non tenu" in corps
 
 
-def test_deux_non_tenue_de_suite_et_la_chaine_laisse_la_main_au_proprietaire(projet_ouvert, gh, depot, tmp_path):
+def test_deux_non_tenue_de_suite_et_le_cto_tranche_sans_appeler_le_proprietaire(projet_ouvert, gh, depot, tmp_path):
+    """Le propriétaire ne veut pas que la chaîne l'attende : au bout de `refus_max` corrections, le CTO passe à
+    l'étape suivante en y emportant les défauts, et elle s'ouvre seule."""
     gh.issues_[5]["body"] += "\n" + lots.marque(role="pilote", etat="ouvert", par="testeur", verdict="NON_TENUE",
                                                 corrige=3, refus=1)
     pilote, agents = _joue(projet_ouvert, gh, depot, tmp_path, "NON_TENUE", _proposition())
     pilote.tour()
-    lignes = pilote.tour()
-    assert "creer_jalon" not in gh.noms_des_gestes(), "un second tour de correction ne part pas seul"
-    assert "@moi" in gh.issues_[5]["comments"][-1]["body"] and any("propriétaire" in l for l in lignes)
-    avant = len(gh.issues_[5]["comments"])
-    assert pilote.tour() == ["RIEN"] and len(gh.issues_[5]["comments"]) == avant, "il n'est appelé qu'une fois"
-    gh.commentaire_humain(5, "oui")
+    consigne = agents.appels[1]["consigne"]
+    assert "tu tranches" in consigne and "l'étape suivante de `CAP.md`" in consigne
+    assert "ne passe pas à l'étape suivante" not in consigne, "pas un tour de correction de plus"
+    proposition = _marques(gh)[-1]
+    assert "corrige" not in proposition and proposition["sortie"]["tranche"] is True
+    assert "tranche" in gh.issues_[5]["comments"][-1]["body"]
+    assert not [c for c in gh.issues_[5]["comments"] if "@moi" in (c.get("body") or "")], "personne n'est appelé"
     assert pilote.tour() == [f"#104 palier ouvert — {SUIVANT} : #101, #102, #103"] and len(agents.appels) == 2
+    ouvert = next(m for m in lots.marques([{"body": gh.issues_[104]["body"]}]) if m.get("etat") == "ouvert")
+    assert ouvert["refus"] == 0 and "corrige" not in ouvert, "le compte repart : ce palier ne corrige pas"
+    assert "corrige le palier" not in gh.issues_[104]["body"]
 
 
-def test_si_le_proprietaire_a_parle_le_verdict_du_testeur_n_ouvre_plus_rien(projet_ouvert, gh, depot, tmp_path):
+def test_si_le_proprietaire_a_parle_la_suite_est_reproposee_puis_s_ouvre_sans_son_oui(projet_ouvert, gh, depot,
+                                                                                      tmp_path):
     pilote, agents = _joue(projet_ouvert, gh, depot, tmp_path, "TENUE", _proposition(), _proposition())
     gh.commentaire_humain(5, "Non : la carte est laide. Corrige-la avant d'aller plus loin.")
     pilote.tour()
     assert "la carte est laide" in agents.appels[1]["consigne"]
-    assert pilote.tour() == ["RIEN"] and "creer_jalon" not in gh.noms_des_gestes(), "il a pris la main : son oui ouvre"
-    gh.commentaire_humain(5, "oui")
+    assert "creer_jalon" not in gh.noms_des_gestes(), "sa parole fait reproposer avant d'ouvrir"
+    assert pilote.tour() == [f"#104 palier ouvert — {SUIVANT} : #101, #102, #103"], "puis la chaîne repart seule"
+    ouvert = next(m for m in lots.marques([{"body": gh.issues_[104]["body"]}]) if m.get("etat") == "ouvert")
+    assert ouvert["par"] == "cto" and len(agents.appels) == 2
+
+
+def test_ce_que_le_proprietaire_ecrit_apres_la_reproposition_la_fait_refaire(projet_ouvert, gh, depot, tmp_path):
+    pilote, agents = _joue(projet_ouvert, gh, depot, tmp_path, "TENUE", _proposition(), _proposition(),
+                           _proposition())
+    gh.commentaire_humain(5, "Non : la carte est laide.")
+    pilote.tour()
+    gh.commentaire_humain(5, "Et la musique trop forte.")
+    pilote.tour()
+    assert "la musique trop forte" in agents.appels[2]["consigne"] and "creer_jalon" not in gh.noms_des_gestes()
+
+
+def test_sans_verdict_du_testeur_la_suite_s_ouvre_aussi(projet_ouvert, gh, depot, tmp_path):
+    """Un testeur qui n'a pas pu jouer ne fait pas attendre la chaîne non plus."""
+    _vide(gh)
+    _testeur(gh, lots.ENVOYE, quand=_il_y_a(hours=7))
+    _testeur(gh, lots.ATTENTE, quand=_il_y_a(minutes=20), raison="le propriétaire est au clavier")
+    agents = Agents(NOTE, _proposition())
+    pilote = piloter(projet_ouvert, gh, depot, agents, tmp_path)
+    palier.demo_si_videe(pilote)
+    pilote.tour()
+    assert "sans t'attendre" in gh.issues_[5]["comments"][-1]["body"]
     assert pilote.tour() == [f"#104 palier ouvert — {SUIVANT} : #101, #102, #103"]
+    assert "Ouvert sur la proposition du CTO" in gh.issues_[104]["body"]
+
+
+def test_un_lot_reporte_se_ferme_quand_l_etape_suivante_s_ouvre(projet_ouvert, gh, depot, tmp_path):
+    pilote, _ = _joue(projet_ouvert, gh, depot, tmp_path, "TENUE", _proposition())
+    gh.ajouter_issue(12, "La caserne", ("lot", "bloque", "ville", "pc"), corps=FICHE)
+    gh.commenter_issue(12, lots.marque(role="pilote", etat=lots.BLOQUE, raison="déjà fait"))
+    gh.commenter_issue(12, lots.marque(role="cto", etat="decision", decision="reporter", a_revoir="déjà fait"))
+    pilote.tour()
+    pilote.tour()
+    assert ("fermer_issue", 12, True) in gh.gestes, "il ne repartirait jamais seul"
 
 
 def test_ce_que_le_proprietaire_ecrit_pendant_que_le_testeur_joue_compte(projet_ouvert, gh, depot, tmp_path):

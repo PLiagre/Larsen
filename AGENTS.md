@@ -4,8 +4,9 @@ Larsen (nom de travail) est un action roguelite musical vu de trois quarts :
 un combat nerveux calé sur le tempo, des runs courtes, et un butin qui
 change ce qu'on joue et ce qu'on entend
 ([docs/VISION.md](docs/VISION.md)). On avance par **étapes comptées en
-jours, jugées manette en main** par le propriétaire : aucune étape ne
-s'ouvre sans son « oui » ([CAP.md](CAP.md)). Tout s'écrit en **français
+jours, jugées manette en main** par le propriétaire. La chaîne ne
+l'attend pas pour avancer : la suite s'ouvre seule, et ce qu'il écrit passe
+devant ([CAP.md](CAP.md)). Tout s'écrit en **français
 clair**.
 
 ## 1. La chaîne — elle fait le travail d'une étape
@@ -40,8 +41,12 @@ construit. Le détail : [docs/WORKFLOW.md](docs/WORKFLOW.md).
 - **Une étape est tenue quand le propriétaire l'a jouée manette en main et
   le dit.** Les sensations d'un combat et le son ne se jugent qu'en jouant.
   Ce qui se mesure (un écart au temps, une dérive, une durée) est prouvé par
-  une commande qui peut échouer ; le testeur informe sur les écrans. Rien de
-  cela n'ouvre l'étape suivante : seul son « oui » le fait.
+  une commande qui peut échouer ; le testeur informe sur les écrans.
+- **La chaîne n'attend pas le propriétaire entre deux étapes.** La suite que
+  le CTO propose s'ouvre au tour suivant, que le testeur ait joué ou non ;
+  ce que le propriétaire écrit sur l'issue de l'étape la fait reproposer, et
+  son « oui » l'ouvre tout de suite. Après deux « non tenue » de suite, le
+  CTO tranche : l'étape suivante part, avec les défauts qui restent.
 - **Ce que le propriétaire écrit sur une issue suit le lot** : le chef et le
   relecteur le reçoivent comme une consigne, avec ses raisons.
 - Les rôles, leurs modèles et leurs délais : `python3 -m atelier agents`.
