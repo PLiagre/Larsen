@@ -158,6 +158,22 @@ namespace Larsen.Coeur
         }
 
         /// <summary>
+        /// La mesure où une demande faite en lisant <paramref name="echantillonLu"/> sur l'horloge audio
+        /// s'entendrait : la première qui commence strictement après l'échantillon lu plus la marge, et après ce
+        /// que le fil audio a pu mixer d'après les lectures passées. -1 quand la carte n'a plus de mesure. Lecture
+        /// pure : elle ne change pas le plan.
+        /// </summary>
+        public long ProchaineMesure(long echantillonLu)
+        {
+            if (echantillonLu < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(echantillonLu), echantillonLu, "un échantillon lu est positif ou nul");
+            }
+            long mesure = MesureApres(Math.Max(_mixeJusqua, MixeApres(echantillonLu)));
+            return PremierEchantillonDeLaMesure(mesure) < 0 ? -1 : mesure;
+        }
+
+        /// <summary>
         /// Le jeu, qui lit <paramref name="echantillonLu"/> sur l'horloge audio, demande
         /// <paramref name="couches"/> couches. Rend l'échantillon où elles s'entendront, ou -1 si rien n'est
         /// programmé : elles s'entendent déjà, ou la carte n'a plus de mesure.
@@ -172,7 +188,7 @@ namespace Larsen.Coeur
             {
                 throw new ArgumentOutOfRangeException(nameof(echantillonLu), echantillonLu, "un échantillon lu est positif ou nul");
             }
-            long mixe = echantillonLu > long.MaxValue - Marge ? long.MaxValue : echantillonLu + Marge;
+            long mixe = MixeApres(echantillonLu);
             if (mixe > _mixeJusqua)
             {
                 _mixeJusqua = mixe;
@@ -245,14 +261,19 @@ namespace Larsen.Coeur
             }
         }
 
-        // Le premier début de mesure strictement après l'échantillon : celui de la mesure qui suit la mesure en
-        // cours, ou la mesure 0 avant le premier temps. -1 quand la carte n'a plus de mesure.
-        private long ProchainDebutDeMesure(long echantillon)
+        // Le premier début de mesure strictement après l'échantillon. -1 quand la carte n'a plus de mesure.
+        private long ProchainDebutDeMesure(long echantillon) => PremierEchantillonDeLaMesure(MesureApres(echantillon));
+
+        // La mesure qui commence strictement après l'échantillon : celle qui suit la mesure en cours, ou la mesure 0
+        // avant le premier temps.
+        private long MesureApres(long echantillon)
         {
             long temps = Horloge.TempsEnCours(echantillon);
-            long mesure = temps < 0 ? 0 : temps / TempsParMesure + 1;
-            return PremierEchantillonDeLaMesure(mesure);
+            return temps < 0 ? 0 : temps / TempsParMesure + 1;
         }
+
+        // Le plus loin que le fil audio a pu mixer quand le jeu lit cet échantillon.
+        private long MixeApres(long echantillonLu) => echantillonLu > long.MaxValue - Marge ? long.MaxValue : echantillonLu + Marge;
 
         private static Etat EtatA(Etat tete, long echantillon)
         {
