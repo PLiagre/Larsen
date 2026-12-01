@@ -10,7 +10,8 @@ namespace Larsen.Captures
     // jeu, à sa distance de jeu : c'est ce que le joueur voit, et le rapport du panneau au héros et à la zone est le sien.
     // Les trois se jouent dans l'ordre de leur nom ; ce que l'un pose reste pour le suivant.
     //   - « arene-au-depart » : l'arène au départ. La salle attend, sans ennemi ; son cercle de départ se voit, le
-    //     bandeau dit qu'y entrer la lance, et ce qu'est le mannequin. Le panneau des commandes dit ses lignes et ses six
+    //     bandeau dit qu'y entrer la lance, que les ennemis entrent par les disques allumés, et ce que montre le losange
+    //     au bord ; le mannequin porte son nom. Le panneau des commandes dit ses lignes et ses six
     //     phrases, le mot « Vie » précède les marques. Le nombre flottant du combo et son mot sont cachés, mais la rangée
     //     fixe sous la jauge de l'ultime se voit : « Combo 0 », aucune marque allumée, la prochaine couche.
     //   - « ennemi-a-portee » : la salle vient d'être lancée, sa première vague n'est pas encore entrée ; un ennemi de
@@ -86,6 +87,9 @@ namespace Larsen.Captures
             if (panneau.Phrases.Count != ATTENDUES_AU_PANNEAU) throw new InvalidOperationException("le panneau a " + panneau.Phrases.Count + " phrases au lieu de " + ATTENDUES_AU_PANNEAU);
             bandeau.Actualiser();
             if (bandeau.Phrase != BandeauDeLArene.PHRASE_DE_L_ATTENTE) throw new InvalidOperationException("le bandeau ne dit pas comment lancer la salle : « " + bandeau.Phrase + " »");
+            var mannequin = Retrouver<Mannequin>();
+            if (mannequin.Ecrit != Mannequin.NOM || mannequin.Toile == null || !mannequin.Toile.enabled)
+                throw new InvalidOperationException("le mannequin ne porte pas son nom au départ : « " + mannequin.Ecrit + " »");
 
             VerifierLeDegagement(camera, panneau, controle, new[]
             {

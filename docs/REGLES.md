@@ -2017,12 +2017,13 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     « Le héros » et celui-ci).
 - La capture `-larsenScenario legendes`, regardée à l'œil : l'arène au départ, sans
   ennemi, le cercle de départ à droite du héros, le bandeau qui dit comment lancer la
-  salle, le panneau à six phrases, « Vie » et les cinq carrés lisibles, la rangée
+  salle, par où les ennemis entrent et ce que montre le losange, le mannequin qui
+  porte son nom, le panneau à six phrases, « Vie » et les cinq carrés lisibles, la rangée
   fixe du combo à « Combo 0 » sans marque allumée ; puis le héros qui a frappé le
   mannequin d'un coup hors du temps, « 1 coup · dernier : 10, hors du temps » écrit au-dessus de lui ;
   puis la salle lancée, un ennemi à
   portée qui annonce son coup sur le héros, le panneau réduit à son rappel de la pause, le
-  bandeau qui compte les temps avant la première vague, combo affiché (le nombre flottant et la rangée
+  bandeau qui compte les temps avant la première vague « par les disques allumés », combo affiché (le nombre flottant et la rangée
   « Combo 6 » aux marques allumées), la zone entière visible et rien qui passe sur le
   héros ; enfin la salle en combat sans l'ennemi, seule la ligne de rappel de la pause
   au coin bas gauche. La chute se photographie avec la mort (`-larsenScenario mort`).
@@ -2374,12 +2375,20 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   sont pas de la famille du danger.
 
 La capture `-larsenScenario salle`, regardée à l'œil : l'arène entière au
-départ (le cercle, les quatre entrées, la porte fermée, aucun ennemi) ; avec la
-caméra de jeu, le mannequin après un vrai coup hors du temps, « 1 coup ·
-dernier : 10, hors du temps » écrit au-dessus de lui ; depuis le cercle, la salle lancée (le bandeau compte, les deux
-entrées de la première vague allumées, le repère de l'entrée nord-ouest au bord
-gauche) ; la première vague entrée (un ennemi rapproché, visible, sans repère ;
-l'autre repéré au bord) ; le milieu de la deuxième vague (un ennemi de contact
+départ (le cercle, les quatre entrées, la porte fermée, le mannequin qui porte
+son nom, aucun ennemi) ; avec la caméra de jeu, le mannequin après un vrai coup
+hors du temps, « 1 coup · dernier : 10, hors du temps » écrit au-dessus de lui ;
+depuis le cercle, au milieu du premier temps du compte (le bandeau dit
+« Première vague dans 8 temps, par les disques allumés. », les deux entrées de
+la première vague déjà allumées, le repère de l'entrée nord-ouest au bord
+gauche) ; au même instant, le héros déplacé dans l'arène pour que l'entrée
+nord-est passe sous les jauges du coin haut gauche, son repère au bord de
+l'interface, la pointe vers elle, aucun losange sur l'interface (sur la photo,
+la capture confie l'interface à la caméra, et le disque allumé s'y dessine
+par-dessus les marques : en jeu, l'interface passe par-dessus le jeu) ; la
+première vague entrée, le héros revenu dans le cercle (un ennemi rapproché,
+visible, sans repère ; l'autre repéré au bord) ; le milieu de la deuxième vague,
+où aucun ennemi n'est caché sous l'interface (un ennemi de contact
 annonce son coup sur le héros, le tireur son tir depuis son entrée, un
 troisième approche, le bandeau dit « Vague 2 sur 3. ») ; puis la salle
 nettoyée, la porte ouverte dans le bord nord.

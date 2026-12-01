@@ -38,13 +38,14 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "arene-au-depart", "arene-au-depart-mannequin", "ennemi-a-portee", "salle-en-combat" }));
         }
 
-        // La salle attend, puis le mannequin garde la trace d'un coup, puis elle compte, puis sa première vague entre, puis
-        // sa deuxième, puis sa porte s'ouvre : chacun reprend la salle que le précédent a laissée.
+        // La salle attend, puis le mannequin garde la trace d'un coup, puis elle compte, puis le héros fait passer une entrée
+        // allumée sous les jauges, puis sa première vague entre, puis sa deuxième, puis sa porte s'ouvre : chacun reprend la
+        // salle que le précédent a laissée.
         [Test]
         public void LeGroupeSalleJoueSesScenariosDansLOrdreOuIlsSEnchainent()
         {
             var noms = Capture.ScenariosDuGroupe("salle").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "a-depart", "a-mannequin", "b-compte", "c-premiere-vague", "d-deuxieme-vague", "e-nettoyee" }));
+            Assert.That(noms, Is.EqualTo(new[] { "a-depart", "a-mannequin", "b-compte", "b-compte-sous-les-jauges", "c-premiere-vague", "d-deuxieme-vague", "e-nettoyee" }));
         }
 
         // L'écran de mort, puis la salle relancée d'un geste depuis cet écran.
