@@ -27,7 +27,7 @@ namespace Larsen.Coeur
         /// <summary>Ce que chaque temps retire au combo une fois le délai passé, au moins 1.</summary>
         public int ErosionParTemps { get; }
 
-        /// <summary>Le nombre de couches disponibles, entre 1 et le nombre de seuils : le combo n'ouvre jamais au-delà.</summary>
+        /// <summary>Le nombre de couches disponibles au départ, entre 1 et le nombre de seuils : le combo n'ouvre jamais au-delà, tant que son plafond ne change pas.</summary>
         public int Plafond { get; }
 
         /// <summary>
@@ -99,6 +99,8 @@ namespace Larsen.Coeur
     /// juste, chaque temps de plus lui retire <see cref="ReglesDuCombo.ErosionParTemps"/>, sans descendre
     /// sous zéro. Le temps se compte en indices de la carte, lus sur l'horloge audio : l'érosion dépend
     /// du temps atteint, jamais du nombre de lectures, donc ni des images ni de l'horloge du système.
+    /// Le plafond des couches part de <see cref="ReglesDuCombo.Plafond"/> et peut changer en cours de combo,
+    /// sans toucher la valeur ni l'érosion.
     /// </summary>
     public sealed class Combo
     {
@@ -111,13 +113,36 @@ namespace Larsen.Coeur
         public Combo(ReglesDuCombo regles)
         {
             _regles = regles ?? throw new ArgumentNullException(nameof(regles));
+            Plafond = _regles.Plafond;
         }
 
         public ReglesDuCombo Regles => _regles;
 
         public int Valeur { get; private set; }
 
-        /// <summary>Le nombre de seuils que le combo atteint, borné par le plafond : au moins 1.</summary>
+        /// <summary>Le nombre de couches disponibles : il part de celui des règles, entre 1 et le nombre de seuils.</summary>
+        public int Plafond { get; private set; }
+
+        /// <summary>
+        /// Change le nombre de couches disponibles. Le plafond est refusé hors de 1 et du nombre de seuils, ou si
+        /// le seuil de sa dernière couche dépasse <see cref="ReglesDuCombo.Maximum"/> : elle ne s'ouvrirait jamais.
+        /// Un refus laisse le plafond en place ; ni la valeur du combo ni l'érosion ne changent.
+        /// </summary>
+        public void ChangerLePlafond(int plafond)
+        {
+            if (plafond < 1 || plafond > _regles.Seuils.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(plafond), plafond, $"le plafond des couches est entre 1 et le nombre de seuils, {_regles.Seuils.Count}");
+            }
+            int dernierSeuil = _regles.Seuils[plafond - 1];
+            if (dernierSeuil > _regles.Maximum)
+            {
+                throw new ArgumentOutOfRangeException(nameof(plafond), plafond, $"le seuil de la dernière couche disponible ({dernierSeuil}) dépasse le combo le plus haut ({_regles.Maximum}) : elle ne s'ouvrirait jamais");
+            }
+            Plafond = plafond;
+        }
+
+        /// <summary>Le nombre de seuils que le combo atteint, borné par <see cref="Plafond"/> : au moins 1.</summary>
         public int CouchesOuvertes
         {
             get
@@ -127,7 +152,7 @@ namespace Larsen.Coeur
                 {
                     atteints++;
                 }
-                return Math.Min(atteints, _regles.Plafond);
+                return Math.Min(atteints, Plafond);
             }
         }
 

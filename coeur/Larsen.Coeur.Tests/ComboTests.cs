@@ -436,6 +436,77 @@ namespace Larsen.Coeur.Tests
             Assert.That(combo.CouchesOuvertes, Is.EqualTo(2));
         }
 
+        // ------------------------------- le plafond qui change
+
+        [Test]
+        public void LePlafondDuComboPartDeCeluiDesRegles()
+        {
+            Assert.That(new Combo(Regles(plafond: 2)).Plafond, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void UnPlafondQuiMonteOuvreUneCoucheSansToucherLeComboNiLErosion()
+        {
+            var combo = Monte(12, Regles(plafond: 2));
+            var jumeau = Monte(12, Regles(plafond: 2));
+            int valeur = combo.Valeur;
+            int restants = combo.TempsAvantLErosionRestants(13);
+            Assert.That(valeur, Is.EqualTo(12));
+            Assert.That(restants, Is.GreaterThan(0), "le délai n'est pas écoulé : l'érosion reste à venir");
+            Assert.That(combo.CouchesOuvertes, Is.EqualTo(2), "le seuil de la couche 3 est atteint mais le plafond la retient");
+
+            combo.ChangerLePlafond(3);
+
+            Assert.That(combo.Plafond, Is.EqualTo(3));
+            Assert.That(combo.Valeur, Is.EqualTo(valeur));
+            Assert.That(combo.TempsAvantLErosionRestants(13), Is.EqualTo(restants));
+            Assert.That(combo.CouchesOuvertes, Is.EqualTo(3));
+
+            combo.Avancer(18);
+            jumeau.Avancer(18);
+            Assert.That(combo.Valeur, Is.LessThan(valeur), "l'érosion a bien retiré quelque chose");
+            Assert.That(combo.Valeur, Is.EqualTo(jumeau.Valeur), "l'érosion est la même qu'avec le plafond d'avant");
+        }
+
+        [Test]
+        public void UnPlafondQuiRedescendRefermeLaCouche()
+        {
+            var combo = Monte(12, Regles(plafond: 2));
+
+            combo.ChangerLePlafond(3);
+            Assert.That(combo.CouchesOuvertes, Is.EqualTo(3));
+            combo.ChangerLePlafond(2);
+
+            Assert.That(combo.Plafond, Is.EqualTo(2));
+            Assert.That(combo.CouchesOuvertes, Is.EqualTo(2));
+            Assert.That(combo.Valeur, Is.EqualTo(12));
+        }
+
+        [TestCase(0)]
+        [TestCase(5)]
+        public void UnPlafondHorsDesSeuilsEstRefuseEnCoursDeCombo(int plafond)
+        {
+            var combo = Monte(12, Regles(plafond: 2));
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => combo.ChangerLePlafond(plafond));
+
+            Assert.That(combo.Plafond, Is.EqualTo(2));
+            Assert.That(combo.CouchesOuvertes, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void UnPlafondDontLaDerniereCoucheDepasseLeMaximumEstRefuse()
+        {
+            // Le seuil de la couche 3 vaut 10, au-dessus du maximum : elle ne s'ouvrirait jamais.
+            var combo = new Combo(Regles(plafond: 2, maximum: 9));
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => combo.ChangerLePlafond(3));
+            Assert.That(combo.Plafond, Is.EqualTo(2));
+
+            combo.ChangerLePlafond(1);
+            Assert.That(combo.Plafond, Is.EqualTo(1));
+        }
+
         // ------------------------------- le maximum
 
         [Test]
