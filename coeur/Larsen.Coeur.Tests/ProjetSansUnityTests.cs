@@ -11,8 +11,9 @@ namespace Larsen.Coeur.Tests
 {
     /// <summary>
     /// Garde le cœur du jeu sans Unity : aucune assembly d'Unity dans son projet,
-    /// aucun <c>using</c> d'Unity ni lecture de l'horloge du système dans ses sources.
-    /// Le temps se lit sur l'horloge audio, que le cœur reçoit en paramètre. Le même dossier est un
+    /// aucun <c>using</c> d'Unity, ni lecture de l'horloge du système, ni hasard sans graine dans ses sources.
+    /// Le temps se lit sur l'horloge audio, que le cœur reçoit en paramètre ; le hasard sort du générateur à
+    /// graine du cœur, qui donne la même suite sous dotnet et sous Unity. Le même dossier est un
     /// paquet Unity, compilé depuis ses sources : son asmdef ferme le cœur au moteur, le manifeste
     /// d'Unity le désigne, et chacun de ses fichiers a son .meta.
     /// </summary>
@@ -24,6 +25,11 @@ namespace Larsen.Coeur.Tests
 
         private static readonly Regex LectureDeLHorloge = new Regex(
             @"\b(DateTimeOffset|DateTime|Stopwatch)\b|\bEnvironment\s*\.\s*TickCount(64)?\b",
+            RegexOptions.Compiled);
+
+        // Un hasard qui ne sort pas du générateur à graine du cœur : sa suite dépend du moteur, ou de l'instant.
+        private static readonly Regex HasardSansGraine = new Regex(
+            @"\b(Random|RandomNumberGenerator)\b|\bGuid\s*\.\s*NewGuid\b",
             RegexOptions.Compiled);
 
         // Un nom désigne Unity quand un segment du nom, délimité par un séparateur
@@ -66,7 +72,7 @@ namespace Larsen.Coeur.Tests
             return trouvees;
         }
 
-        /// <summary>Rend, avec leur numéro, les lignes d'une source qui importent Unity ou lisent l'horloge du système.</summary>
+        /// <summary>Rend, avec leur numéro, les lignes d'une source qui importent Unity, lisent l'horloge du système ou tirent au hasard sans graine.</summary>
         internal static List<string> LecturesInterdites(string source)
         {
             var fautives = new List<string>();
@@ -75,7 +81,7 @@ namespace Larsen.Coeur.Tests
             {
                 string ligne = lignes[i].TrimEnd('\r');
                 string code = SansCommentaireDeFin(ligne);
-                if (UsingUnity.IsMatch(code) || LectureDeLHorloge.IsMatch(code))
+                if (UsingUnity.IsMatch(code) || LectureDeLHorloge.IsMatch(code) || HasardSansGraine.IsMatch(code))
                 {
                     fautives.Add($"ligne {i + 1} : {ligne.Trim()}");
                 }
@@ -127,6 +133,20 @@ namespace Larsen.Coeur.Tests
         }
 
         [Test]
+        public void UneSourceQuiTireAuHasardSansGraineEstDetectee()
+        {
+            Assert.That(LecturesInterdites("var r = new Random();"), Is.Not.Empty, "new Random()");
+            Assert.That(LecturesInterdites("var r = new System.Random(3);"), Is.Not.Empty, "System.Random, même à graine : sa suite dépend du moteur");
+            Assert.That(LecturesInterdites("int n = Random.Shared.Next();"), Is.Not.Empty, "Random.Shared");
+            Assert.That(LecturesInterdites("RandomNumberGenerator.Fill(octets);"), Is.Not.Empty, "RandomNumberGenerator");
+            Assert.That(LecturesInterdites("var g = Guid.NewGuid();"), Is.Not.Empty, "Guid.NewGuid");
+            Assert.That(
+                LecturesInterdites("var g = new GenerateurAGraine(graine); // pas de Random ici\nlong n = g.Entier(3);"),
+                Is.Empty,
+                "le générateur à graine du cœur");
+        }
+
+        [Test]
         public void LeProjetDuCoeurNeReferenceAucuneAssemblyDUnity()
         {
             string csproj = Path.Combine(DossierDuCoeur.Racine(), "Larsen.Coeur", "Larsen.Coeur.csproj");
@@ -138,7 +158,7 @@ namespace Larsen.Coeur.Tests
         }
 
         [Test]
-        public void LesSourcesDuCoeurNeLisentNiUnityNiLHorlogeDuSysteme()
+        public void LesSourcesDuCoeurNeLisentNiUnityNiLHorlogeDuSystemeNiLeHasardSansGraine()
         {
             string projet = Path.Combine(DossierDuCoeur.Racine(), "Larsen.Coeur");
             string[] sources = Directory.EnumerateFiles(projet, "*.cs", SearchOption.AllDirectories)
