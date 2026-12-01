@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -78,6 +80,9 @@ namespace Larsen.Tests
         [TearDown]
         public void Ranger()
         {
+            essai?.Dispose();
+            essai = null;
+            if (reglagesDeLaSalle != null) Object.DestroyImmediate(reglagesDeLaSalle);
             foreach (var objet in poses)
                 if (objet != null) Object.DestroyImmediate(objet);
             poses.Clear();
@@ -278,6 +283,8 @@ namespace Larsen.Tests
             Assert.That(mannequin.Texte.rectTransform.anchoredPosition, Is.EqualTo(place), "le texte bouge sans caméra");
         }
 
+        // Rien ne gêne le texte : il se pose au point projeté à `hauteurDuTexteDuMannequin` au-dessus du mannequin, sur un
+        // écran de la taille qu'on lui donne.
         [Test]
         public void AvecUneCameraLeTexteSePoseAuDessusDuMannequin()
         {
@@ -286,13 +293,250 @@ namespace Larsen.Tests
             vue.tag = "MainCamera";
             vue.transform.position = mannequin.transform.position + Vector3.up * reglages.hauteurDuTexteDuMannequin + Vector3.back * 10;
             vue.transform.LookAt(mannequin.transform.position + Vector3.up * reglages.hauteurDuTexteDuMannequin);
+            mannequin.HerosDeLaScene = controle;
 
             mannequin.Encaisser(reglages, DEGATS_D_ESSAI);
-            var attendu = vue.WorldToScreenPoint(mannequin.transform.position + Vector3.up * reglages.hauteurDuTexteDuMannequin);
+            mannequin.Placer(vue, ECRAN_LARGEUR, ECRAN_HAUTEUR);
+            var attendu = PanneauDesCommandes.PointALEcran(vue, ECRAN_LARGEUR, ECRAN_HAUTEUR, mannequin.transform.position + Vector3.up * reglages.hauteurDuTexteDuMannequin);
             var pose = mannequin.Texte.rectTransform.anchoredPosition;
-            Assert.That(attendu.z, Is.GreaterThan(0));
-            Assert.That(pose.x, Is.EqualTo(attendu.x).Within(1e-3));
+            Assert.That(pose.x, Is.EqualTo(attendu.x).Within(1e-3), "le texte libre n'est pas au point");
             Assert.That(pose.y, Is.EqualTo(attendu.y).Within(1e-3));
+            Assert.That(mannequin.TexteLibre, Is.True);
+        }
+
+        // ------------------------------- la place du texte, hors de l'interface
+
+        const int ECRAN_LARGEUR = 1600, ECRAN_HAUTEUR = 900;
+        const float TOLERANCE_PX = 0.5f;
+        static readonly Vector3 LOIN = new Vector3(600, 0, -600);
+        static readonly (int largeur, int hauteur)[] RESOLUTIONS = { (1280, 720), (1600, 900), (1920, 1080), (1280, 800) };
+        // Une image de la marche : à trente par seconde, 0,23 m à la vitesse de marche livrée.
+        const float PAS_DE_MARCHE_S = 1f / 30f;
+        const int PAS_DE_MARCHE_MAX = 400;
+        // Le héros est arrivé au cercle à moins d'un pas ; une marche contre un mur n'avance plus de plus que ça.
+        const float ARRIVEE_M = 0.25f;
+        const float BLOQUE_M = 1e-3f;
+        const int COUPS_DE_LA_TRACE_LONGUE = 88;
+        const float DEGATS_DE_LA_TRACE_LONGUE = 60;
+
+        ReglagesDeLaSalle reglagesDeLaSalle;
+        SalleLivreeEnEssai essai;
+        PanneauDesCommandes panneau;
+
+        // La salle livrée loin de l'arène, ses bords, un vrai panneau des commandes sur le héros de l'essai, et le
+        // mannequin copié de la scène, qui lit ce héros et ce panneau.
+        void PoserLEssai()
+        {
+            reglagesDeLaSalle = Object.Instantiate(PremierCoupTests.ReglagesLivres());
+            essai = new SalleLivreeEnEssai(PremierCoupTests.TexteLivre(), reglagesDeLaSalle, LOIN);
+            essai.PoserLesBords();
+            panneau = Poser(new GameObject("Panneau d'essai")).AddComponent<PanneauDesCommandes>();
+            panneau.heros = essai.Heros;
+            panneau.NomDeLaTouche = touche => touche.ToUpperInvariant();
+            panneau.Fabriquer();
+            Assert.That(panneau.Toile, Is.Not.Null, "le panneau n'est pas fabriqué : son rectangle ne prouve rien");
+            essai.Mannequin.HerosDeLaScene = essai.Heros;
+            essai.Mannequin.PanneauDeLaScene = panneau;
+        }
+
+        // Les rectangles de l'interface de l'essai sur un écran de `largeur` × `hauteur`, tirés ici de la fonction de
+        // chaque écran : les deux jauges, la rangée du combo, le bandeau, le rappel de la pause et le panneau entier. La
+        // preuve ne relit pas la liste que le mannequin se donne.
+        List<Rect> Interface(int largeur, int hauteur)
+        {
+            var heros = essai.Heros.reglages;
+            var couches = essai.Horloge.couches;
+            Assert.That(couches, Is.Not.Null, "le morceau de l'essai n'a pas de couches : la rangée du combo manquerait à l'interface");
+            var liste = new List<Rect>
+            {
+                JaugeDeVie.Rectangle(heros, hauteur),
+                JaugeDeLUltime.Rectangle(heros, hauteur),
+                CompteurDuCombo.RectangleDeLaRangee(heros, couches, hauteur),
+                BandeauDeLArene.Rectangle(heros, largeur, hauteur),
+                PanneauDesCommandes.RectangleDuRappel(heros),
+                PanneauDesCommandes.Rectangle(heros, panneau.Lignes, panneau.Phrases),
+            };
+            foreach (var rectangle in liste)
+                Assert.That(rectangle.width > 0 && rectangle.height > 0, Is.True, "un rectangle de l'interface est vide : " + rectangle);
+            return liste;
+        }
+
+        // Vrai si `r` coupe `autre` de plus que la tolérance : se toucher n'est pas se couper.
+        static bool Coupe(Rect r, Rect autre) =>
+            Mathf.Min(r.xMax, autre.xMax) - Mathf.Max(r.xMin, autre.xMin) > TOLERANCE_PX
+            && Mathf.Min(r.yMax, autre.yMax) - Mathf.Max(r.yMin, autre.yMin) > TOLERANCE_PX;
+
+        // Les fautes d'un rectangle de texte sur un écran de `largeur` × `hauteur` : vide, hors de l'écran, ou coupant un
+        // rectangle de l'interface.
+        static List<string> FautesDuTexte(string quoi, Rect texte, IReadOnlyList<Rect> interfaceDeLEcran, int largeur, int hauteur)
+        {
+            var fautes = new List<string>();
+            if (!(texte.width > 0 && texte.height > 0)) fautes.Add(quoi + " : le texte est vide, " + texte);
+            if (texte.xMin < -TOLERANCE_PX || texte.yMin < -TOLERANCE_PX || texte.xMax > largeur + TOLERANCE_PX || texte.yMax > hauteur + TOLERANCE_PX)
+                fautes.Add(quoi + " : le texte sort de l'écran " + largeur + " × " + hauteur + " : " + texte);
+            foreach (var rectangle in interfaceDeLEcran)
+                if (Coupe(texte, rectangle)) fautes.Add(quoi + " : le texte " + texte + " coupe " + rectangle);
+            return fautes;
+        }
+
+        // Le héros marche d'un pas à la fois, la caméra le suit ; `sens` dit où il va (nul : il s'arrête), `chaquePas` est
+        // joué après chaque pas. La marche s'arrête aussi quand le héros n'avance plus : un mur.
+        void Marcher(Func<Vector2> sens, Action chaquePas)
+        {
+            int pas = 0;
+            while (true)
+            {
+                var vers = sens();
+                if (vers == Vector2.zero) break;
+                Assert.That(++pas, Is.LessThan(PAS_DE_MARCHE_MAX), "le héros n'arrive pas : la marche ne finit pas");
+                var avant = essai.Heros.transform.position;
+                essai.Heros.Automate.Diriger(vers);
+                essai.Heros.Avancer(PAS_DE_MARCHE_S);
+                Physics.SyncTransforms();
+                essai.Suivre();
+                chaquePas();
+                if (Vector3.Distance(avant, essai.Heros.transform.position) < BLOQUE_M) break;
+            }
+            essai.Heros.Automate.Diriger(Vector2.zero);
+        }
+
+        // La marche du joueur qui relance : de sa place de départ au cercle, puis tout droit jusqu'au bord sud, puis le long
+        // de ce bord jusqu'au mur ouest, puis jusqu'au mur est. Rend le nombre de pas joués.
+        int MarcherJusquAuBordSud(Action chaquePas)
+        {
+            int pas = 0;
+            Action compter = () => { pas++; chaquePas(); };
+            essai.PlacerLeHerosAuDepart();
+            var cercle = essai.Salle.depart.position;
+            Marcher(() =>
+            {
+                var ecart = cercle - essai.Heros.transform.position;
+                var plan = new Vector2(ecart.x, ecart.z);
+                return plan.magnitude < ARRIVEE_M ? Vector2.zero : plan.normalized;
+            }, compter);
+            Marcher(() => Vector2.down, compter);
+            Marcher(() => Vector2.left, compter);
+            Marcher(() => Vector2.right, compter);
+            return pas;
+        }
+
+        // Écrit le nom, ou le mannequin reçoit `COUPS_DE_LA_TRACE_LONGUE` coups hors du temps : sa trace est la plus longue.
+        void Ecrire(bool traceLongue)
+        {
+            essai.Mannequin.Remettre();
+            if (traceLongue)
+                for (int i = 0; i < COUPS_DE_LA_TRACE_LONGUE; i++) essai.Mannequin.Encaisser(essai.Heros.reglages, DEGATS_DE_LA_TRACE_LONGUE, false);
+            Assert.That(essai.Mannequin.Ecrit, Is.EqualTo(traceLongue ? Mannequin.Trace(COUPS_DE_LA_TRACE_LONGUE, DEGATS_DE_LA_TRACE_LONGUE, false) : Mannequin.NOM));
+        }
+
+        // Le texte écrit, sur la marche, à une résolution : les fautes de sa place, et le nombre de pas où l'ancienne pose,
+        // au point du monde sans plus, aurait coupé l'interface ou serait sortie de l'écran.
+        (List<string> fautes, int anciennePoseFautive, int pas, int anciennePoseSousLePanneau) ParcourirLaMarche(bool traceLongue, int largeur, int hauteur)
+        {
+            Ecrire(traceLongue);
+            var mannequin = essai.Mannequin;
+            var fautes = new List<string>();
+            int anciennePoseFautive = 0, anciennePoseSousLePanneau = 0;
+            int pas = MarcherJusquAuBordSud(() =>
+            {
+                string quoi = (traceLongue ? "la trace" : "le nom") + " à " + largeur + " × " + hauteur + ", le héros en " + essai.Heros.transform.position;
+                // Un point derrière la caméra lève ici : la marche doit toujours le voir.
+                var point = mannequin.transform.position + Vector3.up * mannequin.reglages.hauteurDuTexteDuMannequin;
+                var ecran = PanneauDesCommandes.PointALEcran(essai.Camera, largeur, hauteur, point);
+                mannequin.Placer(essai.Camera, largeur, hauteur);
+                var texte = mannequin.RectangleDuTexte.Value;
+                var interfaceDeLEcran = Interface(largeur, hauteur);
+                fautes.AddRange(FautesDuTexte(quoi, texte, interfaceDeLEcran, largeur, hauteur));
+                var ancienne = new Rect(ecran - texte.size / 2, texte.size);
+                if (FautesDuTexte(quoi, ancienne, interfaceDeLEcran, largeur, hauteur).Count > 0) anciennePoseFautive++;
+                // Le panneau est le dernier rectangle de l'interface.
+                if (Coupe(ancienne, interfaceDeLEcran[interfaceDeLEcran.Count - 1])) anciennePoseSousLePanneau++;
+            });
+            return (fautes, anciennePoseFautive, pas, anciennePoseSousLePanneau);
+        }
+
+        // Rouge d'abord : à quatre résolutions, le héros marche de sa place de départ au cercle puis le long du bord sud ; à
+        // chaque pas le rectangle du nom, puis celui d'une trace longue, reste dans l'écran et ne coupe aucun rectangle de
+        // l'interface, panneau des commandes compris.
+        [Test]
+        public void LeTexteDuMannequinResteEntierEtHorsDeLInterfaceLeLongDeLaMarche()
+        {
+            PoserLEssai();
+            foreach (bool traceLongue in new[] { false, true })
+            {
+                foreach (var (largeur, hauteur) in RESOLUTIONS)
+                {
+                    var (fautes, _, pas, _) = ParcourirLaMarche(traceLongue, largeur, hauteur);
+                    Assert.That(pas, Is.GreaterThan(3 * 16), "la marche est trop courte pour prouver le placement");
+                    Assert.That(fautes, Is.Empty, string.Join("\n", fautes.Take(8)));
+                }
+            }
+        }
+
+        // La marche montre le défaut : sans la correction, au point du monde, le texte passe sous l'interface (ou sort de
+        // l'écran) à un pas au moins, pour le nom comme pour la trace longue ; sinon la marche ne prouve rien.
+        [Test]
+        public void SansLaCorrectionLeTexteAuPointDuMondePasseSousLInterfaceEnMarchant()
+        {
+            PoserLEssai();
+            foreach (bool traceLongue in new[] { false, true })
+            {
+                int fautifs = 0, sousLePanneau = 0;
+                foreach (var (largeur, hauteur) in RESOLUTIONS)
+                {
+                    var (_, anciennePoseFautive, pas, anciennePoseSousLePanneau) = ParcourirLaMarche(traceLongue, largeur, hauteur);
+                    TestContext.WriteLine((traceLongue ? "trace" : "nom") + " à " + largeur + " × " + hauteur + " : " + anciennePoseFautive + " pas fautifs sur " + pas
+                        + ", dont " + anciennePoseSousLePanneau + " sous le panneau");
+                    fautifs += anciennePoseFautive;
+                    sousLePanneau += anciennePoseSousLePanneau;
+                }
+                Assert.That(fautifs, Is.GreaterThan(0), (traceLongue ? "la trace" : "le nom") + " : l'ancien placement ne coupe jamais l'interface sur la marche : elle ne prouve rien");
+                Assert.That(sousLePanneau, Is.GreaterThan(0), (traceLongue ? "la trace" : "le nom") + " : l'ancien placement ne passe jamais sous le panneau sur la marche");
+            }
+        }
+
+        // Le contrôle voit la faute : un texte posé sous le panneau, un texte hors de l'écran, un texte vide.
+        [Test]
+        public void UnTextePoseSousLePanneauOuHorsDeLEcranEstVuFautif()
+        {
+            PoserLEssai();
+            var (largeur, hauteur) = (ECRAN_LARGEUR, ECRAN_HAUTEUR);
+            var interfaceDeLEcran = Interface(largeur, hauteur);
+            var sousLePanneau = interfaceDeLEcran[interfaceDeLEcran.Count - 1];
+            var taille = new Vector2(sousLePanneau.width / 2, sousLePanneau.height / 4);
+            Assert.That(FautesDuTexte("sous le panneau", new Rect(sousLePanneau.center - taille / 2, taille), interfaceDeLEcran, largeur, hauteur), Is.Not.Empty);
+            Assert.That(FautesDuTexte("hors de l'écran", new Rect(largeur - 10, 10, 100, 20), interfaceDeLEcran, largeur, hauteur), Is.Not.Empty);
+            Assert.That(FautesDuTexte("vide", new Rect(largeur / 2f, hauteur / 2f, 0, 0), interfaceDeLEcran, largeur, hauteur), Is.Not.Empty);
+            Assert.That(FautesDuTexte("libre", new Rect(largeur / 2f, hauteur / 2f, 40, 20), interfaceDeLEcran, largeur, hauteur), Is.Empty, "le contrôle voit une faute à un texte libre");
+        }
+
+        // La fonction qui place : au point voulu quand rien ne gêne, collée au rectangle sinon, dans l'écran toujours, et
+        // elle dit quand rien ne convient.
+        [Test]
+        public void AuPlusPresPoseLeTexteAuPointOuColleAuRectangleSansLeCouper()
+        {
+            var taille = new Vector2(200, 40);
+            var aucun = new List<Rect>();
+            var libre = Mannequin.AuPlusPres(new Vector2(500, 400), taille, 1000, 800, aucun, out bool estLibre);
+            Assert.That(estLibre, Is.True);
+            Assert.That(libre.center, Is.EqualTo(new Vector2(500, 400)));
+
+            var bloc = new Rect(450, 380, 100, 40);
+            var autour = Mannequin.AuPlusPres(new Vector2(500, 400), taille, 1000, 800, new[] { bloc }, out estLibre);
+            Assert.That(estLibre, Is.True);
+            Assert.That(Coupe(autour, bloc), Is.False, "le texte coupe le rectangle : " + autour);
+            Assert.That(Vector2.Distance(autour.center, new Vector2(500, 400)), Is.GreaterThan(0), "le texte n'a pas bougé de sous le rectangle");
+            // Le plus proche : le haut ou le bas du rectangle, à moitié du texte de lui.
+            Assert.That(Vector2.Distance(autour.center, new Vector2(500, 400)), Is.EqualTo(Mathf.Min(bloc.yMax + taille.y / 2 - 400, 400 - (bloc.yMin - taille.y / 2))).Within(1e-3));
+
+            var horsEcran = Mannequin.AuPlusPres(new Vector2(-300, 2000), taille, 1000, 800, aucun, out estLibre);
+            Assert.That(estLibre, Is.True);
+            Assert.That(horsEcran, Is.EqualTo(new Rect(0, 800 - taille.y, taille.x, taille.y)), "le texte d'un point hors de l'écran n'est pas ramené dans le coin");
+
+            var tout = new Rect(0, 0, 1000, 800);
+            var rien = Mannequin.AuPlusPres(new Vector2(500, 400), taille, 1000, 800, new[] { tout }, out estLibre);
+            Assert.That(estLibre, Is.False, "un écran couvert laisse une place libre");
+            Assert.That(rien.xMin >= 0 && rien.xMax <= 1000 && rien.yMin >= 0 && rien.yMax <= 800, Is.True, "à défaut de place, le texte sort de l'écran");
         }
     }
 }
