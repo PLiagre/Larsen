@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using Larsen.Coeur;
@@ -310,6 +311,64 @@ namespace Larsen.Tests
             Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(7), "porter l'objet baisse la charge");
             Assert.That(controle.Automate.UltimePret, Is.True, "7 crans ne rendent pas l'ultime prêt quand il en faut 6");
             Assert.That(controle.Commander(ActionDuHeros.Ultime), Is.True);
+        }
+
+        // La jauge compte la charge qu'il faut : 8 crans sans objet ; avec −2 crans, 6, et six coups sur le temps la
+        // remplissent et lui font dire « prêt » ; l'objet retiré, elle remontre 8 crans dont les 6 acquis allumés. Le mot
+        // « prêt » suit le dernier cran montré, et la jauge ne sort jamais de sa place, celle de la charge du réglage.
+        [Test]
+        public void LaJaugeDeLUltimeCompteLesCransQuIlFaut()
+        {
+            var jauge = Poser(new GameObject("Jauge d'essai")).AddComponent<JaugeDeLUltime>();
+            jauge.heros = controle;
+            jauge.Actualiser();
+            Assert.That(jauge.Crans.Count, Is.EqualTo(CRANS_SANS_OBJET), "sans objet, la jauge n'a pas les crans du réglage");
+            var place = JaugeDeLUltime.Rectangle(reglages, 900);
+
+            Porter("ultime-2", 2);
+            controle.Avancer(0);
+            jauge.Actualiser();
+            Assert.That(jauge.Crans.Count, Is.EqualTo(6), "avec −2 crans, la jauge ne montre pas 6 crans");
+            Assert.That(jauge.CransAllumes, Is.EqualTo(0));
+            CransEnPlace(jauge, place);
+
+            for (int i = 1; i <= 6; i++)
+            {
+                SurLeTemps();
+                jauge.Actualiser();
+                Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(i), "un coup sur le temps ne charge pas l'ultime d'un cran");
+                Assert.That(jauge.Crans.Count, Is.EqualTo(6));
+                Assert.That(jauge.MotPret.enabled, Is.EqualTo(i == 6), "la jauge dit « prêt » à tort, à " + i + " crans");
+                if (i < 6) Assert.That(jauge.CransAllumes, Is.EqualTo(i), "la jauge ne montre pas " + i + " crans chargés");
+            }
+            Assert.That(jauge.Crans.Select(c => c.color), Has.All.EqualTo(reglages.couleurDeLUltimePret), "à 6 crans sur 6, la jauge n'est pas pleine");
+
+            equipement.Echanger(Emplacement(2), null);
+            controle.Avancer(0);
+            jauge.Actualiser();
+            Assert.That(jauge.Crans.Count, Is.EqualTo(CRANS_SANS_OBJET), "l'objet retiré, la jauge ne remontre pas ses 8 crans");
+            Assert.That(jauge.CransAllumes, Is.EqualTo(6), "l'objet retiré, la jauge perd la charge acquise");
+            Assert.That(jauge.Crans[5].color, Is.EqualTo(reglages.couleurDUnCranCharge));
+            Assert.That(jauge.Crans[6].color, Is.EqualTo(reglages.couleurDUnCranVide));
+            Assert.That(jauge.MotPret.enabled, Is.False);
+            CransEnPlace(jauge, place);
+        }
+
+        // Les crans de la jauge sont côte à côte sans se chevaucher, le mot « prêt » après le dernier, et le tout dans la place
+        // de la jauge.
+        void CransEnPlace(JaugeDeLUltime jauge, Rect place)
+        {
+            float gauche = float.MinValue;
+            foreach (var cran in jauge.Crans)
+            {
+                float x = cran.rectTransform.anchoredPosition.x;
+                Assert.That(x, Is.GreaterThanOrEqualTo(gauche + reglages.tailleDUnCran), "deux crans se chevauchent");
+                gauche = x;
+            }
+            float pret = jauge.MotPret.rectTransform.anchoredPosition.x;
+            Assert.That(pret, Is.GreaterThanOrEqualTo(gauche + reglages.tailleDUnCran), "le mot « prêt » passe sur le dernier cran");
+            Assert.That(pret - gauche, Is.LessThanOrEqualTo(reglages.tailleDUnCran + reglages.ecartDuMotVie + 0.5f), "le mot « prêt » ne suit pas le dernier cran montré");
+            Assert.That(pret + reglages.largeurDuMotUltime, Is.LessThanOrEqualTo(place.xMax + 0.5f), "la jauge sort de sa place");
         }
 
         // Le hors-temps n'est jamais puni : l'effet ajoute autant au coup hors du temps qu'au coup sans morceau.
