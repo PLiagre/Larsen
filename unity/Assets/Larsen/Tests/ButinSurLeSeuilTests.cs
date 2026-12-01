@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using Larsen.Coeur;
@@ -12,9 +14,10 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // Le butin sur le seuil.
-    //   - Les données que le jeu livre : le fichier d'objets, lu par le cœur, porte les neuf objets sans effet, un de chaque
-    //     rareté par emplacement, et l'asset des réglages n'a aucun champ laissé à 0, un élément par rareté dans ses
-    //     tableaux.
+    //   - Les données que le jeu livre : le fichier d'objets, lu par le cœur, porte les neuf objets, un de chaque rareté
+    //     par emplacement, un effet fort sur chaque commun, un effet faible sur chaque rare, aucun sur les légendaires ;
+    //     le tableau de docs/REGLES.md lui est égal, et l'asset des réglages n'a aucun champ laissé à 0, un élément par
+    //     rareté dans ses tableaux.
     //   - Le morceau : un vrai héros, son combo et ce qu'il porte, sur une horloge audio posée par le test, loin de
     //     l'arène. Le plafond des couches suit l'équipement à l'image de l'échange, et l'aperçu du nouveau plafond part au
     //     premier début de mesure après l'échantillon lu plus la marge, puis revient au combo après les mesures d'aperçu.
@@ -39,8 +42,26 @@ namespace Larsen.Tests
             return butin;
         }
 
+        // La valeur d'effet d'un commun (forte) et celle d'un rare (faible), par effet, écrites ici : les valeurs que le
+        // fichier du jeu doit porter, et que le tableau de docs/REGLES.md redit.
+        static readonly Dictionary<TypeDEffet, double> VALEURS_FORTES = new Dictionary<TypeDEffet, double>
+        {
+            { TypeDEffet.Degats, 4 }, { TypeDEffet.Dash, 1 }, { TypeDEffet.Ultime, 2 },
+        };
+        static readonly Dictionary<TypeDEffet, double> VALEURS_FAIBLES = new Dictionary<TypeDEffet, double>
+        {
+            { TypeDEffet.Degats, 2 }, { TypeDEffet.Dash, 0.5 }, { TypeDEffet.Ultime, 1 },
+        };
+        static readonly Dictionary<TypeDEffet, double> PLAFONDS = new Dictionary<TypeDEffet, double>
+        {
+            { TypeDEffet.Degats, 5 }, { TypeDEffet.Dash, 1.5 }, { TypeDEffet.Ultime, 3 },
+        };
+
+        // Les neuf objets du fichier du jeu, un de chaque rareté par emplacement, leurs couches (0 / 1 / 2), un effet fort sur
+        // chaque commun, un effet faible sur chaque rare, aucun sur les légendaires ; chaque effet une fois parmi les
+        // communs, une fois parmi les rares ; les plafonds du fichier.
         [Test]
-        public void LeFichierDuJeuPorteNeufObjetsSansEffet()
+        public void LeFichierDuJeuPorteNeufObjetsEtLeursEffets()
         {
             Butin butin = LireLeFichierDuJeu();
             var raretes = Enum.GetValues(typeof(Rarete)).Cast<Rarete>().ToList();
@@ -69,8 +90,145 @@ namespace Larsen.Tests
             {
                 Assert.That(objet.Couches, Is.EqualTo((int)objet.Rarete),
                     "« " + objet.Nom + " » (" + Butin.Nom(objet.Rarete) + ") ne rend pas " + (int)objet.Rarete + " couche(s)");
-                Assert.That(objet.Effet, Is.Null, "« " + objet.Nom + " » porte un effet : le fichier du jeu n'en a aucun");
+                if (objet.Rarete == Rarete.Legendaire)
+                {
+                    Assert.That(objet.Effet, Is.Null, "« " + objet.Nom + " » (légendaire) porte un effet : un légendaire n'en porte aucun");
+                    continue;
+                }
+                var attendues = objet.Rarete == Rarete.Commun ? VALEURS_FORTES : VALEURS_FAIBLES;
+                string force = objet.Rarete == Rarete.Commun ? "forte" : "faible";
+                Assert.That(objet.Effet, Is.Not.Null, "« " + objet.Nom + " » (" + Butin.Nom(objet.Rarete) + ") ne porte aucun effet");
+                Assert.That(objet.ValeurDEffet, Is.EqualTo(attendues[objet.Effet.Value]).Within(1e-9),
+                    "« " + objet.Nom + " » : l'effet " + Butin.Nom(objet.Effet.Value) + " n'a pas la valeur " + force + " attendue");
             }
+
+            foreach (Rarete rarete in new[] { Rarete.Commun, Rarete.Rare })
+            {
+                foreach (TypeDEffet effet in Enum.GetValues(typeof(TypeDEffet)))
+                {
+                    var porteurs = butin.Objets.Where(o => o.Rarete == rarete && o.Effet == effet).Select(o => o.Nom).ToList();
+                    Assert.That(porteurs, Has.Count.EqualTo(1),
+                        "l'effet " + Butin.Nom(effet) + " n'est pas porté par exactement un objet « " + Butin.Nom(rarete) + " » : " + string.Join(", ", porteurs));
+                }
+            }
+
+            foreach (TypeDEffet effet in Enum.GetValues(typeof(TypeDEffet)))
+                Assert.That(butin.Plafond(effet), Is.EqualTo(PLAFONDS[effet]).Within(1e-9), "le plafond de l'effet " + Butin.Nom(effet) + " n'est pas celui du fichier du jeu");
+        }
+
+        // ------------------------------- le tableau du fichier du jeu
+
+        const string TITRE_DU_BUTIN = "## Le butin";
+        const string TITRE_DU_FICHIER_DU_JEU = "### Le fichier du jeu";
+        static string CheminDesRegles => Path.Combine(Application.dataPath, "..", "..", "docs", "REGLES.md");
+
+        static readonly Dictionary<Rarete, string> RARETES_DU_DOCUMENT = new Dictionary<Rarete, string>
+        {
+            { Rarete.Commun, "commun" }, { Rarete.Rare, "rare" }, { Rarete.Legendaire, "légendaire" },
+        };
+        const string AUCUN_EFFET = "aucun";
+
+        // Le texte de la sous-section « Le fichier du jeu » de docs/REGLES.md.
+        static string SousSectionDuFichierDuJeu()
+        {
+            string chemin = CheminDesRegles;
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = ReglesDuHerosTests.Section(File.ReadAllText(chemin), TITRE_DU_BUTIN);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DU_BUTIN + " »");
+            string sousSection = ReglesDuHerosTests.SousSection(section, TITRE_DU_FICHIER_DU_JEU);
+            Assert.That(sousSection, Is.Not.Null, "la section « Le butin » n'a pas de sous-section « " + TITRE_DU_FICHIER_DU_JEU + " »");
+            return sousSection;
+        }
+
+        // Les lignes d'objet d'un texte : celles qui commencent par « | » puis un nom entre backticks.
+        static List<string> LignesDObjets(string texte) =>
+            texte.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith("| `")).ToList();
+
+        // L'effet d'un objet du fichier, écrit comme dans le tableau mais avec le point décimal : « `degats` 4 » ou « aucun ».
+        static string DireLEffet(Objet objet) =>
+            objet.Effet == null ? AUCUN_EFFET : "`" + Butin.Nom(objet.Effet.Value) + "` " + objet.ValeurDEffet.ToString(CultureInfo.InvariantCulture);
+
+        // L'effet écrit dans une case du tableau, remis au point décimal ; null si la case est illisible.
+        static string LireLEffetDuTableau(string case_)
+        {
+            if (case_ == AUCUN_EFFET) return AUCUN_EFFET;
+            if (!case_.StartsWith("`")) return null;
+            int fin = case_.IndexOf('`', 1);
+            if (fin < 0) return null;
+            string valeur = case_.Substring(fin + 1).Trim().Replace(',', '.');
+            if (!double.TryParse(valeur, NumberStyles.Float, CultureInfo.InvariantCulture, out double nombre)) return null;
+            return case_.Substring(0, fin + 1) + " " + nombre.ToString(CultureInfo.InvariantCulture);
+        }
+
+        // Les fautes entre des lignes de tableau « | objet | emplacement | rareté | couches | effet | » et le butin : un objet
+        // du fichier que le tableau ne dit pas, un objet du tableau que le fichier n'a pas, ou un emplacement, une rareté,
+        // des couches ou un effet qui diffèrent. Chaque faute nomme l'objet.
+        static List<string> FautesDuTableauDesObjets(IEnumerable<string> lignes, Butin butin)
+        {
+            var fautes = new List<string>();
+            var vus = new HashSet<string>();
+            foreach (string ligne in lignes)
+            {
+                var colonnes = ligne.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
+                string nom = colonnes[0].Trim('`');
+                if (colonnes.Length != 5)
+                {
+                    fautes.Add("« " + nom + " » : la ligne n'a pas cinq colonnes (" + colonnes.Length + ")");
+                    continue;
+                }
+                if (!vus.Add(nom))
+                {
+                    fautes.Add("« " + nom + " » : écrit deux fois dans le tableau");
+                    continue;
+                }
+                var objet = butin.Trouver(nom);
+                if (objet == null)
+                {
+                    fautes.Add("« " + nom + " » : dans le tableau, mais le fichier du jeu n'a pas cet objet");
+                    continue;
+                }
+                if (colonnes[1] != objet.Emplacement)
+                    fautes.Add("« " + nom + " » : emplacement « " + colonnes[1] + " » dans le tableau, « " + objet.Emplacement + " » dans le fichier");
+                if (colonnes[2] != RARETES_DU_DOCUMENT[objet.Rarete])
+                    fautes.Add("« " + nom + " » : rareté « " + colonnes[2] + " » dans le tableau, « " + RARETES_DU_DOCUMENT[objet.Rarete] + " » dans le fichier");
+                if (!int.TryParse(colonnes[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int couches) || couches != objet.Couches)
+                    fautes.Add("« " + nom + " » : couches « " + colonnes[3] + " » dans le tableau, " + objet.Couches + " dans le fichier");
+                string effetDuTableau = LireLEffetDuTableau(colonnes[4]);
+                if (effetDuTableau != DireLEffet(objet))
+                    fautes.Add("« " + nom + " » : effet « " + colonnes[4] + " » dans le tableau, « " + DireLEffet(objet) + " » dans le fichier");
+            }
+            foreach (Objet objet in butin.Objets)
+                if (!vus.Contains(objet.Nom))
+                    fautes.Add("« " + objet.Nom + " » : dans le fichier du jeu, mais le tableau ne le dit pas");
+            return fautes;
+        }
+
+        // Le tableau de docs/REGLES.md, sous « Le fichier du jeu », dit exactement le fichier du jeu : neuf lignes, aucune
+        // faute. Un tableau vide échoue.
+        [Test]
+        public void LeTableauDuFichierDuJeuEstEgalAuFichier()
+        {
+            var lignes = LignesDObjets(SousSectionDuFichierDuJeu());
+            Assert.That(lignes, Has.Count.EqualTo(9), "le tableau du fichier du jeu de docs/REGLES.md n'a pas neuf lignes d'objet");
+
+            var fautes = FautesDuTableauDesObjets(lignes, LireLeFichierDuJeu());
+            Assert.That(fautes, Is.Empty, "le tableau du fichier du jeu de docs/REGLES.md dit autre chose que le fichier :\n" + string.Join("\n", fautes));
+        }
+
+        // Rouge d'abord : le même tableau où l'effet de la masse de ferraille passe de 4 à 3 points est fautif, et la faute
+        // nomme la masse.
+        [Test]
+        public void UnEffetChangeDansLeTableauEstVuFautif()
+        {
+            string texte = SousSectionDuFichierDuJeu();
+            string change = texte.Replace("`degats` 4", "`degats` 3");
+            Assert.That(change, Is.Not.EqualTo(texte), "le remplacement n'a rien changé : le tableau n'a pas « `degats` 4 », le contrôle ne prouve rien");
+
+            var lignes = LignesDObjets(change);
+            Assert.That(lignes, Has.Count.EqualTo(9));
+            var fautes = FautesDuTableauDesObjets(lignes, LireLeFichierDuJeu());
+            Assert.That(fautes, Is.Not.Empty, "un effet changé dans le tableau n'est pas vu");
+            Assert.That(fautes, Has.Some.Contain("masse-de-ferraille"), "la faute ne nomme pas l'objet dont l'effet a changé : " + string.Join("\n", fautes));
         }
 
         [Test]

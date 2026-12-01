@@ -2769,22 +2769,24 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 le build embarque, au même format que le fichier d'essai. Ses réglages sont
 les mêmes : 2 couches sans objet, 2 mesures d'aperçu, des poids de 60 / 30 /
 10, des plafonds de 5 points de dégâts, 1,5 m de dash et 3 crans d'ultime.
-Trois emplacements, neuf objets, **aucun effet** : les effets sur les gestes
-viennent plus tard. Chaque emplacement a un objet de chaque rareté ; un commun
-rend 0 couche, un rare 1, un légendaire 2. Un rare porté fait passer le
-plafond des couches de 2 à 3.
+Trois emplacements, neuf objets. Chaque emplacement a un objet de chaque
+rareté. Chaque commun porte un effet fort (+4 points de dégâts, +1 m de dash
+ou −2 crans d'ultime) et 0 couche ; chaque rare un effet faible (+2 points,
++0,5 m ou −1 cran) et 1 couche ; chaque légendaire 2 couches et aucun effet.
+Un rare porté fait passer le plafond des couches de 2 à 3. Un test garde le
+tableau égal au fichier.
 
-| objet | emplacement | rareté | couches |
-|---|---|---|---|
-| `masse-de-ferraille` | arme | commun | 0 |
-| `lance-a-bobine` | arme | rare | 1 |
-| `hache-du-grand-ampli` | arme | légendaire | 2 |
-| `gilet-de-cuir-brut` | armure | commun | 0 |
-| `broigne-a-fusibles` | armure | rare | 1 |
-| `harnois-des-tempetes` | armure | légendaire | 2 |
-| `perle-de-verre` | talisman | commun | 0 |
-| `amulette-a-diode` | talisman | rare | 1 |
-| `oeil-du-haut-parleur` | talisman | légendaire | 2 |
+| objet | emplacement | rareté | couches | effet |
+|---|---|---|---|---|
+| `masse-de-ferraille` | arme | commun | 0 | `degats` 4 |
+| `lance-a-bobine` | arme | rare | 1 | `degats` 2 |
+| `hache-du-grand-ampli` | arme | légendaire | 2 | aucun |
+| `gilet-de-cuir-brut` | armure | commun | 0 | `dash` 1 |
+| `broigne-a-fusibles` | armure | rare | 1 | `dash` 0,5 |
+| `harnois-des-tempetes` | armure | légendaire | 2 | aucun |
+| `perle-de-verre` | talisman | commun | 0 | `ultime` 2 |
+| `amulette-a-diode` | talisman | rare | 1 | `ultime` 1 |
+| `oeil-du-haut-parleur` | talisman | légendaire | 2 | aucun |
 
 ### Les emplacements, les raretés, les couches
 
@@ -3054,8 +3056,11 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 
 - `ButinSurLeSeuilTests` :
   - le fichier du jeu, accepté par le cœur : 9 objets, un de chaque rareté par
-    emplacement, 0 / 1 / 2 couches, aucun effet ; l'asset du seuil entièrement
-    réglé ;
+    emplacement, 0 / 1 / 2 couches ; un effet fort sur chaque commun (+4 points,
+    +1 m, −2 crans), un effet faible sur chaque rare (+2 points, +0,5 m, −1
+    cran), aucun sur les légendaires ; le tableau du fichier du jeu égal au
+    fichier, et un effet changé dans le tableau vu fautif ; l'asset du seuil
+    entièrement réglé ;
   - sur une salle d'une vague jouée par un vrai héros, horloge posée par le
     test, clavier et manette simulés : aucun objet pendant tout le combat ; à
     l'image du nettoyage, un seul, celui que tirent les échantillons joués à
