@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
@@ -13,8 +15,11 @@ namespace Larsen.Tests
     // Le compteur du combo : il dit la valeur du combo et se cache tant qu'elle est nulle, se pose au point d'écran de
     // l'épaule du héros plus son décalage, suit le héros quand il bouge, et ne fabrique sa toile qu'une fois ; son mot
     // « combo » suit le nombre à l'écart du réglage et se cache avec lui. La rangée fixe, sous la jauge de l'ultime, se
-    // voit même à combo nul, éteint une marque par temps sans geste juste, ne bouge pas tant que le combat est suspendu,
-    // dit le prochain seuil, et sa géométrie se prouve avec la caméra de la scène. Le héros, le combo, un morceau dont le
+    // voit même à combo nul, éteint une marque par temps sans geste juste, ne bouge pas tant que le combat est suspendu.
+    // Ses mots disent ce que comptent les marques : « retombe dans … temps » autour d'elles à combo non nul, « retombe :
+    // −n par temps » à leur place quand elles sont toutes éteintes et que le combo reste, rien à combo nul. Le prochain
+    // seuil est dit sur sa propre ligne, dessous ; ses éléments ne se chevauchent pas, et sa géométrie se prouve avec la
+    // caméra de la scène. Le héros, le combo, un morceau dont le
     // test pose l'horloge audio et une caméra d'essai sont posés loin de l'arène et détruits après chaque test. Tous les
     // chiffres viennent des réglages livrés.
     public class CompteurDuComboTests
@@ -380,8 +385,109 @@ namespace Larsen.Tests
             Assert.That(compteur.TexteFixe.text, Is.EqualTo("Combo 0"));
             Assert.That(compteur.TexteFixe.color.a, Is.GreaterThan(0), "« Combo 0 » est transparent");
             VerifierLesMarques(0, "à combo nul : rien ne s'érode");
+            Assert.That(compteur.MarquesVisibles, Is.EqualTo(0), "des marques se voient à combo nul : il n'y a rien à perdre");
+            Assert.That(compteur.MotsDuDelaiVisibles, Is.False, "les mots du délai se voient à combo nul");
+            Assert.That(compteur.ErosionVisible, Is.False, "le combo nul se dit en train de retomber");
             Assert.That(compteur.Seuil.text, Is.EqualTo("prochaine couche à " + couches.seuils[1]));
+            Assert.That(compteur.Seuil.enabled, Is.True, "la phrase du seuil se cache à combo nul");
             Assert.That(compteur.Visible, Is.False, "le nombre au-dessus du héros se montre à combo nul");
+        }
+
+        // Ce que la ligne du combo dit, lue de gauche à droite comme le joueur la lit : les textes visibles posés sur la
+        // ligne du combo, et les marques visibles, ■ allumée, □ éteinte, collées entre elles. Le nombre au-dessus du héros
+        // et son mot, ancrés au coin bas gauche, n'en sont pas.
+        string LigneLue()
+        {
+            float haut = CompteurDuCombo.HautDeLaRangee(reglagesDuHeros, couches);
+            var morceaux = new List<(float x, string mot, bool marque)>();
+            foreach (var texte in compteur.Toile.GetComponentsInChildren<Text>())
+            {
+                var rect = texte.rectTransform;
+                if (!texte.enabled || rect.anchorMin != new Vector2(0, 1)) continue;
+                if (Mathf.Abs(-rect.anchoredPosition.y - haut) > 1e-3f) continue;
+                morceaux.Add((rect.anchoredPosition.x, texte.text, false));
+            }
+            foreach (var marque in compteur.Marques)
+                if (marque.enabled) morceaux.Add((marque.rectTransform.anchoredPosition.x, marque.color == couches.couleurDUneMarqueAllumee ? "■" : "□", true));
+            var ligne = new StringBuilder();
+            bool precedentEstUneMarque = false;
+            foreach (var (_, mot, marque) in morceaux.OrderBy(m => m.x))
+            {
+                if (ligne.Length > 0 && !(marque && precedentEstUneMarque)) ligne.Append(' ');
+                ligne.Append(mot);
+                precedentEstUneMarque = marque;
+            }
+            return ligne.ToString();
+        }
+
+        // La ligne du combo, de la démo : « Combo 0 » seul ; un geste juste, « Combo 1 · retombe dans ■■■■ temps » ; un
+        // carré s'éteint par temps ; les quatre éteints, « Combo 1 · retombe : −1 par temps » ; puis « Combo 0 ». Les
+        // chiffres viennent des réglages livrés.
+        [Test]
+        public void LaLigneDuComboDitLeDelaiEnMotsAutourDesMarques()
+        {
+            int delai = couches.tempsAvantLErosion;
+            Assert.That(delai, Is.GreaterThan(1), "un délai d'un seul temps ne montrerait pas les carrés s'éteindre un à un");
+            compteur.Actualiser();
+            Assert.That(LigneLue(), Is.EqualTo("Combo 0"), "à combo nul, il n'y a rien à perdre : ni mots ni carrés");
+
+            long dernier = GestesJustes(1);
+            Assert.That(LigneLue(), Is.EqualTo("Combo 1 · retombe dans " + new string('■', delai) + " temps"), "juste après un geste juste");
+            for (int k = 1; k < delai; k++)
+            {
+                Image(dernier + k);
+                Assert.That(LigneLue(), Is.EqualTo("Combo 1 · retombe dans " + new string('■', delai - k) + new string('□', k) + " temps"), k + " temps après le geste");
+            }
+
+            Image(dernier + delai);
+            Assert.That(combo.Valeur, Is.EqualTo(1), "les carrés éteints, le combo n'a pas encore perdu son premier pas : le test ne prouve rien");
+            Assert.That(LigneLue(), Is.EqualTo("Combo 1 · retombe : −" + couches.erosionParTemps + " par temps"), "les carrés éteints, le combo qui retombe ne se dit pas");
+            Assert.That(compteur.ErosionVisible, Is.True);
+            Assert.That(compteur.MotsDuDelaiVisibles, Is.False, "« retombe dans … temps » reste alors qu'aucun temps ne reste");
+            Assert.That(compteur.MarquesVisibles, Is.EqualTo(0), "les carrés éteints restent à la place des mots de l'érosion");
+
+            Image(dernier + delai + 1);
+            int valeur = combo.Valeur;
+            Assert.That(valeur, Is.EqualTo(Math.Max(0, 1 - couches.erosionParTemps)));
+            Assert.That(LigneLue(), Is.EqualTo(valeur == 0 ? "Combo 0" : "Combo " + valeur + " · retombe : −" + couches.erosionParTemps + " par temps"));
+        }
+
+        // Les mots du délai, et ceux de l'érosion, sont fabriqués une fois, à la taille et à la couleur froide du réglage.
+        [Test]
+        public void LesMotsDuDelaiPortentLeReglageEtUneCouleurFroide()
+        {
+            foreach (var mot in new[] { compteur.MotRetombe, compteur.MotTemps, compteur.Erosion })
+            {
+                Assert.That(mot, Is.Not.Null, "Fabriquer() ne fabrique pas les mots du délai");
+                Assert.That(mot.fontSize, Is.EqualTo(couches.tailleDesMotsDuDelai), mot.name + " : la taille ne vient pas du réglage");
+                Assert.That(mot.color, Is.EqualTo(couches.couleurDesMotsDuDelai), mot.name + " : la couleur ne vient pas du réglage");
+                Assert.That(mot.raycastTarget, Is.False, mot.name + " reçoit des clics");
+                Assert.That(mot.transform.parent, Is.EqualTo(compteur.Toile.transform), mot.name + " n'est pas sur la toile du compteur");
+            }
+            Assert.That(compteur.MotRetombe.text, Is.EqualTo("· retombe dans"));
+            Assert.That(compteur.MotTemps.text, Is.EqualTo("temps"));
+            var couleur = couches.couleurDesMotsDuDelai;
+            Assert.That(couleur.a, Is.GreaterThan(0), "les mots du délai sont transparents");
+            Assert.That(couleur.b, Is.GreaterThan(couleur.r), "la couleur des mots du délai n'est pas froide : " + couleur);
+            Assert.That(couleur.r, Is.LessThan(Mathf.Max(couleur.g, couleur.b)), "le rouge domine la couleur des mots du délai, qui est celle du danger : " + couleur);
+        }
+
+        // La phrase du seuil est sur sa propre ligne, sous la ligne du combo, à la marge : elle ne se lit plus comme la
+        // suite des carrés.
+        [Test]
+        public void LaPhraseDuSeuilEstSurSaPropreLigneSousLeCombo()
+        {
+            GestesJustes(1);
+            var seuil = compteur.Seuil.rectTransform;
+            float basDeLaLigne = CompteurDuCombo.HautDeLaRangee(reglagesDuHeros, couches) + couches.hauteurDeLaRangeeDuCombo;
+            Assert.That(compteur.Seuil.enabled, Is.True);
+            Assert.That(compteur.Seuil.text, Is.EqualTo("prochaine couche à " + couches.seuils[1]));
+            Assert.That(seuil.anchoredPosition.x, Is.EqualTo(reglagesDuHeros.margeDeLaJauge).Within(1e-3f), "la phrase du seuil ne commence pas à la marge, sous « Combo n »");
+            Assert.That(-seuil.anchoredPosition.y, Is.EqualTo(basDeLaLigne + couches.ecartDuSeuil).Within(1e-3f), "la phrase du seuil n'est pas à son écart sous la ligne du combo");
+            Assert.That(-seuil.anchoredPosition.y, Is.GreaterThanOrEqualTo(basDeLaLigne - 1e-3f), "la phrase du seuil n'est pas sous la ligne du combo");
+            foreach (var marque in compteur.Marques)
+                Assert.That(-marque.rectTransform.anchoredPosition.y + marque.rectTransform.sizeDelta.y, Is.LessThanOrEqualTo(-seuil.anchoredPosition.y + 1e-3f), marque.name + " descend sur la phrase du seuil");
+            Assert.That(LigneLue(), Does.Not.Contain("couche"), "la phrase du seuil est encore sur la ligne des carrés");
         }
 
         [Test]
@@ -496,35 +602,78 @@ namespace Larsen.Tests
             Assert.That(compteur.TexteFixe.raycastTarget || compteur.Seuil.raycastTarget, Is.False, "un texte de la rangée reçoit des clics");
         }
 
-        // Chaque élément de la rangée tient dans son rectangle : le coin haut gauche à la marge et sous l'ultime, les marques
-        // centrées sur la hauteur de la rangée, la phrase du seuil finissant au bord droit, et les textes les plus longs
-        // tiennent dans leur place réservée.
+        // Le rectangle d'un objet de la rangée, ancré et pivoté au coin haut gauche, en pixels d'écran depuis le coin bas
+        // gauche, sur un écran de `hauteur` pixels de haut.
+        static Rect Pose(RectTransform rect, float hauteur) =>
+            new Rect(rect.anchoredPosition.x, hauteur + rect.anchoredPosition.y - rect.sizeDelta.y, rect.sizeDelta.x, rect.sizeDelta.y);
+
+        static void VerifierLaPose(RectTransform rect, Rect attendue, string quoi)
+        {
+            var pose = Pose(rect, H_DE_LA_POSE);
+            Assert.That(pose.xMin, Is.EqualTo(attendue.xMin).Within(1e-3), quoi + " n'est pas à sa gauche réservée");
+            Assert.That(pose.yMax, Is.EqualTo(attendue.yMax).Within(1e-3), quoi + " n'est pas à son haut réservé");
+            Assert.That(pose.width, Is.EqualTo(attendue.width).Within(1e-3), quoi + " n'a pas sa largeur réservée");
+            Assert.That(pose.height, Is.EqualTo(attendue.height).Within(1e-3), quoi + " n'a pas sa hauteur réservée");
+        }
+
+        const float H_DE_LA_POSE = 900;
+
+        // Chaque élément de la rangée est posé à la place que les réglages lui réservent, toutes dans le rectangle de la
+        // rangée : « Combo n » à la marge et sous l'ultime ; « retombe dans », les marques centrées sur la ligne, puis
+        // « temps » ; l'érosion à la place des marques et de leurs mots ; la phrase du seuil sur sa ligne, dessous. Aucun
+        // ne passe sur un autre qui se montre avec lui, et les textes les plus longs tiennent dans leur place.
         [Test]
         public void LaRangeeEstPoseeDansSonRectangleEtSesTextesYTiennent()
         {
-            const float H = 900;
+            const float H = H_DE_LA_POSE;
             var rect = CompteurDuCombo.RectangleDeLaRangee(reglagesDuHeros, couches, H);
             float haut = H - rect.yMax;
             Assert.That(haut, Is.EqualTo(JaugeDeLUltime.Haut(reglagesDuHeros) + reglagesDuHeros.tailleDUnCran + couches.ecartSousLUltime).Within(1e-3));
+            Assert.That(rect.xMin, Is.EqualTo(reglagesDuHeros.margeDeLaJauge).Within(1e-3), "la rangée ne commence pas à la marge de la jauge");
+            Assert.That(rect.height, Is.GreaterThanOrEqualTo(2 * couches.hauteurDeLaRangeeDuCombo), "la rangée ne porte pas deux lignes");
 
-            var texte = compteur.TexteFixe.rectTransform;
-            Assert.That(texte.anchoredPosition.x, Is.EqualTo(rect.xMin).Within(1e-3), "« Combo n » n'est pas à la marge de la jauge");
-            Assert.That(-texte.anchoredPosition.y, Is.EqualTo(haut).Within(1e-3), "« Combo n » n'est pas sous la jauge de l'ultime");
-            var seuil = compteur.Seuil.rectTransform;
-            Assert.That(seuil.anchoredPosition.x + seuil.sizeDelta.x, Is.EqualTo(rect.xMax).Within(1e-3), "la phrase du seuil ne finit pas au bord du rectangle");
-            float finDesMarques = compteur.Marques.Max(m => m.rectTransform.anchoredPosition.x + m.rectTransform.sizeDelta.x);
-            Assert.That(seuil.anchoredPosition.x, Is.GreaterThan(finDesMarques), "la phrase du seuil passe sur les marques");
-            Assert.That(compteur.Marques.Min(m => m.rectTransform.anchoredPosition.x), Is.GreaterThanOrEqualTo(texte.anchoredPosition.x + texte.sizeDelta.x - 1e-3f), "les marques passent sur « Combo n »");
-            foreach (var marque in compteur.Marques)
+            Rect Zone(ElementDeLaRangee e) => CompteurDuCombo.ZoneDe(e, reglagesDuHeros, couches, H);
+            foreach (ElementDeLaRangee e in Enum.GetValues(typeof(ElementDeLaRangee)))
             {
-                float hautDeLaMarque = -marque.rectTransform.anchoredPosition.y;
-                Assert.That(hautDeLaMarque, Is.GreaterThanOrEqualTo(haut - 1e-3f));
-                Assert.That(hautDeLaMarque + marque.rectTransform.sizeDelta.y, Is.LessThanOrEqualTo(haut + couches.hauteurDeLaRangeeDuCombo + 1e-3f), marque.name + " sort de la rangée");
+                var zone = Zone(e);
+                Assert.That(zone.width, Is.GreaterThan(0), e + " n'a pas de largeur");
+                Assert.That(zone.xMin >= rect.xMin - 1e-3f && zone.xMax <= rect.xMax + 1e-3f && zone.yMin >= rect.yMin - 1e-3f && zone.yMax <= rect.yMax + 1e-3f, Is.True,
+                    e + " " + zone + " sort du rectangle de la rangée " + rect);
             }
+            VerifierLaPose(compteur.TexteFixe.rectTransform, Zone(ElementDeLaRangee.Combo), "« Combo n »");
+            VerifierLaPose(compteur.MotRetombe.rectTransform, Zone(ElementDeLaRangee.Retombe), "« retombe dans »");
+            VerifierLaPose(compteur.MotTemps.rectTransform, Zone(ElementDeLaRangee.Temps), "« temps »");
+            VerifierLaPose(compteur.Erosion.rectTransform, Zone(ElementDeLaRangee.Erosion), "l'érosion");
+            VerifierLaPose(compteur.Seuil.rectTransform, Zone(ElementDeLaRangee.Seuil), "la phrase du seuil");
+            Assert.That(-compteur.TexteFixe.rectTransform.anchoredPosition.y, Is.EqualTo(haut).Within(1e-3), "« Combo n » n'est pas sous la jauge de l'ultime");
+
+            // Les marques couvrent leur zone, de la première à la dernière, centrées sur la hauteur de la ligne.
+            var marques = Zone(ElementDeLaRangee.Marques);
+            var poses = compteur.Marques.Select(m => Pose(m.rectTransform, H)).ToList();
+            Assert.That(poses.Min(p => p.xMin), Is.EqualTo(marques.xMin).Within(1e-3), "la première marque n'est pas au début de sa zone");
+            Assert.That(poses.Max(p => p.xMax), Is.EqualTo(marques.xMax).Within(1e-3), "la dernière marque n'est pas à la fin de sa zone");
+            foreach (var pose in poses)
+            {
+                Assert.That(pose.yMax, Is.EqualTo(marques.yMax).Within(1e-3), "une marque n'est pas à la hauteur de sa zone");
+                Assert.That(H - pose.yMax, Is.EqualTo(haut + (couches.hauteurDeLaRangeeDuCombo - couches.tailleDUneMarqueDuCombo) / 2).Within(1e-3),
+                    "une marque n'est pas centrée sur la ligne du combo");
+            }
+            Assert.That(CompteurDuCombo.FautesDeLaRangee(reglagesDuHeros, couches), Is.Empty, "la rangée livrée a des éléments qui se chevauchent");
 
             compteur.TexteFixe.text = string.Format(CompteurDuCombo.TEXTE_FIXE, couches.comboMaximal);
-            Assert.That(compteur.TexteFixe.preferredWidth, Is.LessThanOrEqualTo(couches.largeurDuTexteDuCombo), "« " + compteur.TexteFixe.text + " » déborde de sa place");
-            Assert.That(compteur.TexteFixe.preferredHeight, Is.LessThanOrEqualTo(couches.hauteurDeLaRangeeDuCombo), "« Combo n » est plus haut que la rangée");
+            compteur.Erosion.text = string.Format(CompteurDuCombo.RETOMBE_PAR_TEMPS, couches.erosionParTemps);
+            var textes = new List<(Text texte, float largeur)>
+            {
+                (compteur.TexteFixe, couches.largeurDuTexteDuCombo),
+                (compteur.MotRetombe, couches.largeurDuMotRetombe),
+                (compteur.MotTemps, couches.largeurDuMotTemps),
+                (compteur.Erosion, couches.largeurDeLErosion),
+            };
+            foreach (var (texte, largeur) in textes)
+            {
+                Assert.That(texte.preferredWidth, Is.LessThanOrEqualTo(largeur), "« " + texte.text + " » déborde de sa place");
+                Assert.That(texte.preferredHeight, Is.LessThanOrEqualTo(couches.hauteurDeLaRangeeDuCombo), "« " + texte.text + " » est plus haut que la rangée");
+            }
             var phrases = new List<string> { CompteurDuCombo.TOUTES_LES_COUCHES };
             phrases.AddRange(couches.seuils.Select(s => string.Format(CompteurDuCombo.PROCHAINE_COUCHE, s)));
             foreach (var phrase in phrases)
@@ -533,6 +682,29 @@ namespace Larsen.Tests
                 Assert.That(compteur.Seuil.preferredWidth, Is.LessThanOrEqualTo(couches.largeurDuSeuil), "« " + phrase + " » déborde de sa place");
                 Assert.That(compteur.Seuil.preferredHeight, Is.LessThanOrEqualTo(couches.hauteurDeLaRangeeDuCombo), "« " + phrase + " » est plus haute que la rangée");
             }
+        }
+
+        // Une phrase du seuil remontée sur la ligne du combo touche les marques, et un mot du délai collé dessus aussi : le
+        // contrôle des chevauchements sait échouer. L'érosion, elle, prend la place des marques et de leurs mots, qui ne se
+        // montrent jamais avec elle : la recouvrir n'est pas une faute.
+        [Test]
+        public void UneRangeeOuLeSeuilToucheLesMarquesEstVueFautive()
+        {
+            Assert.That(CompteurDuCombo.FautesDeLaRangee(reglagesDuHeros, couches), Is.Empty, "la rangée livrée est vue fautive");
+            var erosion = CompteurDuCombo.ZoneDe(ElementDeLaRangee.Erosion, reglagesDuHeros, couches, H_DE_LA_POSE);
+            Assert.That(erosion.Overlaps(CompteurDuCombo.ZoneDe(ElementDeLaRangee.Marques, reglagesDuHeros, couches, H_DE_LA_POSE)), Is.True,
+                "l'érosion ne prend pas la place des marques : l'exception du contrôle n'est pas éprouvée");
+
+            float ecartLivre = couches.ecartDuSeuil;
+            couches.ecartDuSeuil = -couches.hauteurDeLaRangeeDuCombo;
+            var fautes = CompteurDuCombo.FautesDeLaRangee(reglagesDuHeros, couches);
+            Assert.That(fautes.Any(f => f.Contains("seuil") && f.Contains("marques")), Is.True, "une phrase du seuil posée sur les marques n'est pas vue : " + string.Join("\n", fautes));
+
+            couches.ecartDuSeuil = ecartLivre;
+            couches.ecartDesMotsDuDelai = -couches.tailleDUneMarqueDuCombo;
+            fautes = CompteurDuCombo.FautesDeLaRangee(reglagesDuHeros, couches);
+            Assert.That(fautes.Any(f => f.Contains("retombe dans") && f.Contains("marques")), Is.True, "« retombe dans » posé sur les marques n'est pas vu : " + string.Join("\n", fautes));
+            Assert.That(fautes.Any(f => f.Contains("temps") && f.Contains("marques")), Is.True, "« temps » posé sur les marques n'est pas vu : " + string.Join("\n", fautes));
         }
 
         // ------------------------------- la géométrie de la rangée, avec la caméra de la scène
@@ -628,6 +800,7 @@ namespace Larsen.Tests
 
                 var rangee = CompteurDuCombo.RectangleDeLaRangee(reglagesDuHeros, couches, hauteur);
                 Assert.That(rangee.width, Is.GreaterThan(0), "la rangée n'a pas de largeur : la preuve ne prouve rien");
+                Assert.That(rangee.height, Is.GreaterThanOrEqualTo(2 * couches.hauteurDeLaRangeeDuCombo), "la rangée ne couvre pas la ligne du seuil : la preuve ne juge pas la rangée agrandie");
                 var fautes = FautesDeLaRangee(rangee, ZonesDuHaut(reglagesDuHeros, largeur, hauteur), pivot, autour, largeur, hauteur);
                 Assert.That(fautes, Is.Empty, "à " + largeur + " × " + hauteur + " :\n" + string.Join("\n", fautes));
             });

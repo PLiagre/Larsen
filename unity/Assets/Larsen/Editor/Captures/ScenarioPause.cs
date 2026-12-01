@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Larsen.Captures
 {
     // La pause (groupe « pause » : `-larsenScenario pause`) : la pause ouverte pendant que l'ennemi annonçait un coup sur
-    // le héros, le combo à trois gardé et dit dans sa phrase ; la mesure du retard du son en cours, ses touches nommées
+    // le héros, le combo à trois gardé et dit dans sa phrase avec les temps qui restent avant qu'il commence à retomber ; la mesure du retard du son en cours, ses touches nommées
     // et le témoin au repos ; la mesure refusée, ses chiffres et la voie à la main ; la page « Commandes et règles »
     // ouverte à la place des lignes ; la confirmation de « Quitter le jeu » ; puis le retard réglé à la main, choisi par
     // le pointeur et seul désigné, sa phrase disant dans quel sens le régler. Les six se jouent dans l'ordre de leur nom :
@@ -33,8 +33,9 @@ namespace Larsen.Captures
         const int CRANS_A_LA_MAIN = 7;
         const float TOLERANCE = 0.01f;
         const string CONFIRMATION = "Valider encore pour quitter";
-        // Le combo que la pause annonce gardé.
+        // Le combo que la pause annonce gardé, et les temps passés depuis ses gestes quand elle s'ouvre.
         const int COMBO_ANNONCE = 3;
+        const int TEMPS_DEPUIS_LES_GESTES = 2;
 
         // Une horloge audio arrêtée là où le scénario la pose : la zone et le calibrage, comptés en temps audio, ne
         // dépendent pas de la cadence de la capture.
@@ -88,14 +89,18 @@ namespace Larsen.Captures
             var ou = controle.transform.position;
             if (!ennemi.Automate.Attaque.Touche(new Vector2(ou.x, ou.z), controle.Corps.radius)) throw new InvalidOperationException("le héros n'est pas dans la zone");
 
-            // Le combo du héros monte à trois de gestes justes, tous sur le temps de combat lu : l'érosion n'a rien retiré
-            // quand la pause l'annonce gardé.
+            // Le combo du héros monte à trois de gestes justes, rapportés `TEMPS_DEPUIS_LES_GESTES` temps avant le temps de
+            // combat lu : l'érosion n'a rien retiré quand la pause l'annonce gardé, et son délai a commencé à passer. Le
+            // combo lit le temps avant que la pause s'ouvre, comme à chaque image.
             var combo = Retrouver<ComboDuHeros>();
             if (ecran.combo != combo) throw new InvalidOperationException("la pause ne dit pas le combo du héros de la scène");
             combo.Remettre();
             long temps = horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues);
             for (int i = 0; i < COMBO_ANNONCE; i++)
-                combo.Combo.GesteJuste(temps, temps);
+                combo.Combo.GesteJuste(temps - TEMPS_DEPUIS_LES_GESTES, temps);
+            combo.Actualiser();
+            int delai = combo.reglages.tempsAvantLErosion - TEMPS_DEPUIS_LES_GESTES;
+            if (delai <= 0) throw new InvalidOperationException("le délai de l'érosion (" + combo.reglages.tempsAvantLErosion + " temps) est fini avant que la pause s'ouvre");
 
             // La pause s'ouvre : l'ennemi abandonne son annonce, et la zone disparaît à l'image suivante.
             ecran.Ouvrir();
@@ -105,8 +110,9 @@ namespace Larsen.Captures
             if (!ecran.Ouvert) throw new InvalidOperationException("la pause n'est pas ouverte");
             if (combo.Valeur != COMBO_ANNONCE) throw new InvalidOperationException("le combo vaut " + combo.Valeur + " au lieu de " + COMBO_ANNONCE + ", la pause ouverte");
             string phraseDuCombat = ecran.PhraseDuCombat.text;
-            if (!phraseDuCombat.EndsWith("Combo : " + COMBO_ANNONCE + ".", StringComparison.Ordinal))
-                throw new InvalidOperationException("la pause ne dit pas le combo gardé : « " + phraseDuCombat + " »");
+            string annonce = "Combo : " + COMBO_ANNONCE + ", qui commence à retomber dans " + delai + " temps.";
+            if (!phraseDuCombat.EndsWith(annonce, StringComparison.Ordinal))
+                throw new InvalidOperationException("la pause ne dit pas le combo gardé et son délai, « " + annonce + " » : « " + phraseDuCombat + " »");
             if (ennemi.Automate.Etat == EtatDeLEnnemi.Annonce) throw new InvalidOperationException("l'ennemi annonce encore son coup, la pause ouverte");
             if (zone.Visible || zone.RenduDuContour.enabled || zone.RenduDuRemplissage.enabled)
                 throw new InvalidOperationException("la zone se voit encore, la pause ouverte");

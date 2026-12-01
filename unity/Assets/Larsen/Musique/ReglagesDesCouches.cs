@@ -61,7 +61,19 @@ namespace Larsen
         public Color couleurDUneMarqueAllumee;
         [Tooltip("une marque d'un temps passé sans geste juste : froide et sombre")]
         public Color couleurDUneMarqueEteinte;
-        [Tooltip("pixels : entre la dernière marque et la phrase du prochain seuil")]
+        [Tooltip("points : la taille des mots du délai, « · retombe dans », « temps » et « · retombe : −n par temps »")]
+        public int tailleDesMotsDuDelai;
+        [Tooltip("la couleur des mots du délai : froide, jamais rouge (le rouge est celui du danger)")]
+        public Color couleurDesMotsDuDelai;
+        [Tooltip("pixels : la largeur réservée à « · retombe dans », après « Combo n »")]
+        public float largeurDuMotRetombe;
+        [Tooltip("pixels : la largeur réservée à « temps », après les marques")]
+        public float largeurDuMotTemps;
+        [Tooltip("pixels : la largeur réservée à « · retombe : −n par temps », qui prend la place des marques et de leurs mots quand elles sont toutes éteintes")]
+        public float largeurDeLErosion;
+        [Tooltip("pixels : entre un mot du délai et les marques")]
+        public float ecartDesMotsDuDelai;
+        [Tooltip("pixels : entre le bas de la ligne du combo et le haut de la phrase du prochain seuil, posée dessous")]
         public float ecartDuSeuil;
         [Tooltip("pixels : la largeur réservée à la phrase du prochain seuil, assez pour la plus longue")]
         public float largeurDuSeuil;

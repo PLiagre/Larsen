@@ -7,9 +7,13 @@ namespace Larsen.Captures
 {
     // Le combo et les couches (groupe « combo-et-couches » : `-larsenScenario combo-et-couches`) : le héros a fait douze
     // gestes, chacun pile sur un temps, et le compteur du combo dit 12 au-dessus de son épaule. Le plan des couches
-    // annonce la couche que ces gestes ouvrent pour le début de la mesure suivante. L'horloge, figée, avance d'un temps
-    // après le dernier geste : la rangée fixe sous la jauge de l'ultime dit « Combo 12 », montre des marques allumées et
-    // une éteinte, et annonce le seuil de la prochaine couche.
+    // annonce la couche que ces gestes ouvrent pour le début de la mesure suivante. Les deux se jouent dans l'ordre de
+    // leur nom, « retombe » suivant « compteur » sur la même scène, la même horloge figée et la même caméra.
+    //   - « compteur » : l'horloge, figée, avance d'un temps après le dernier geste. La rangée fixe sous la jauge de
+    //     l'ultime dit « Combo 12 · retombe dans », montre des marques allumées et une éteinte, puis « temps » ; la phrase
+    //     du seuil de la prochaine couche tient sur sa propre ligne, dessous, à la marge.
+    //   - « retombe » : l'horloge avance jusqu'au bout du délai de l'érosion. La rangée dit « Combo 12 · retombe : −1 par
+    //     temps », sans marque ni mot du délai ; la phrase du seuil reste dessous.
     static class ScenarioComboEtCouches
     {
         // La caméra garde sa rotation de la scène et recule le long de son axe de visée, vers le héros : à cette distance,
@@ -34,6 +38,9 @@ namespace Larsen.Captures
             public int Frequence => FREQUENCE;
         }
 
+        // La source que « compteur » pose sous l'horloge du morceau : « retombe » la reprend pour avancer le temps.
+        static SourceAudioFigee source;
+
         [ScenarioDeCapture("combo-et-couches", "compteur")]
         static IEnumerator Compteur(Camera camera)
         {
@@ -50,7 +57,7 @@ namespace Larsen.Captures
             // Le morceau repart sur une horloge audio figée, avec les préférences de départ : le fichier du joueur ne
             // déplace pas la fenêtre de la photo. La musique se tait : l'horloge figée ne doit pas se recaler sur une
             // source qui, elle, avancerait.
-            var source = new SourceAudioFigee { TempsDsp = 1 };
+            source = new SourceAudioFigee { TempsDsp = 1 };
             horloge.UtiliserLesPreferences(new PreferencesDuTemps(horloge.reglages, null));
             if (!horloge.Demarrer(source)) throw new InvalidOperationException("le morceau ne part pas");
             horloge.Taire();
@@ -141,17 +148,99 @@ namespace Larsen.Captures
             if (compteur.MarquesAllumees != attendues)
                 throw new InvalidOperationException("la rangée allume " + compteur.MarquesAllumees + " marque(s) au lieu de " + attendues + " : le cœur les compte au temps " + tempsLu);
 
-            // La prochaine couche : le premier seuil disponible au-dessus du combo, ou toutes les couches ouvertes.
+            string phrase = PhraseAttendue(combo, attendu.Valeur);
+            if (compteur.Seuil.text != phrase)
+                throw new InvalidOperationException("la rangée dit « " + compteur.Seuil.text + " » au lieu de « " + phrase + " »");
+
+            // Les mots du délai entourent les marques, et l'érosion se tait : le combo a encore des temps devant lui.
+            if (!compteur.MotsDuDelaiVisibles)
+                throw new InvalidOperationException("« retombe dans » et « temps » ne se voient pas, un temps après le dernier geste");
+            if (compteur.MotRetombe.text != "· retombe dans" || compteur.MotTemps.text != "temps")
+                throw new InvalidOperationException("les mots du délai disent « " + compteur.MotRetombe.text + " » et « " + compteur.MotTemps.text + " » au lieu de « · retombe dans » et « temps »");
+            if (compteur.MarquesVisibles != delai)
+                throw new InvalidOperationException(compteur.MarquesVisibles + " marque(s) se voient au lieu de " + delai + ", un temps après le dernier geste");
+            if (compteur.ErosionVisible)
+                throw new InvalidOperationException("l'érosion se voit (« " + compteur.Erosion.text + " »), un temps après le dernier geste");
+
+            // La phrase du seuil a sa ligne : son haut passe sous le bas de « Combo n » et de chaque marque, et sa gauche
+            // est celle de « Combo n ». Les objets de la rangée sont ancrés au coin haut gauche : leur haut sous le haut de
+            // l'écran est l'opposé de leur position verticale.
+            float hautDuSeuil = -compteur.Seuil.rectTransform.anchoredPosition.y;
+            float basDuCombo = -compteur.TexteFixe.rectTransform.anchoredPosition.y + compteur.TexteFixe.rectTransform.sizeDelta.y;
+            if (hautDuSeuil < basDuCombo)
+                throw new InvalidOperationException("la phrase du seuil, haut à " + hautDuSeuil + " px sous le haut de l'écran, passe sur « Combo n », dont le bas est à " + basDuCombo + " px");
+            foreach (var marque in compteur.Marques)
+            {
+                float basDeLaMarque = -marque.rectTransform.anchoredPosition.y + marque.rectTransform.sizeDelta.y;
+                if (hautDuSeuil < basDeLaMarque)
+                    throw new InvalidOperationException("la phrase du seuil, haut à " + hautDuSeuil + " px sous le haut de l'écran, passe sur une marque, dont le bas est à " + basDeLaMarque + " px");
+            }
+            float gaucheDuSeuil = compteur.Seuil.rectTransform.anchoredPosition.x;
+            float gaucheDuCombo = compteur.TexteFixe.rectTransform.anchoredPosition.x;
+            if (!Mathf.Approximately(gaucheDuSeuil, gaucheDuCombo))
+                throw new InvalidOperationException("la phrase du seuil commence à " + gaucheDuSeuil + " px du bord gauche, et « Combo n » à " + gaucheDuCombo + " px");
+        }
+
+        // Le délai de l'érosion passé : la ligne dit « Combo 12 · retombe : −1 par temps », sans marque ni mot du délai, et
+        // le combo, que l'érosion n'a pas encore entamé, vaut toujours 12.
+        [ScenarioDeCapture("combo-et-couches", "retombe")]
+        static IEnumerator Retombe(Camera camera)
+        {
+            if (source == null) throw new InvalidOperationException("« compteur » n'a pas posé la source audio figée : « retombe » se joue après lui");
+            var horloge = Retrouver<HorlogeDuMorceau>();
+            var combo = Retrouver<ComboDuHeros>();
+            var compteur = Retrouver<CompteurDuCombo>();
+
+            // Le dernier geste est au temps PREMIER_TEMPS + GESTES - 1 : l'horloge avance de tous les temps du délai, plus
+            // un dixième de temps pour ne pas tomber pile sur la frontière.
+            double dureeDUnTemps = 60.0 / horloge.reglages.tempo;
+            int delai = combo.reglages.tempsAvantLErosion;
+            source.TempsDsp = horloge.Depart + (PREMIER_TEMPS + GESTES - 1 + delai + 0.1) * dureeDUnTemps;
+            combo.Actualiser();
+            compteur.Actualiser();
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            combo.Actualiser();
+            compteur.Actualiser();
+
+            // Le combo attendu : celui des douze gestes justes, que le délai qui vient de passer n'a pas encore érodé.
+            var attendu = new Combo(combo.reglages.Regles());
+            for (int i = 0; i < GESTES; i++) attendu.GesteJuste(PREMIER_TEMPS + i, PREMIER_TEMPS + i);
+            long tempsLu = horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues);
+            int attendues = attendu.TempsAvantLErosionRestants(tempsLu);
+            if (combo.Valeur != attendu.Valeur)
+                throw new InvalidOperationException("le délai passé, le combo vaut " + combo.Valeur + " au lieu de " + attendu.Valeur);
+            if (attendues != 0)
+                throw new InvalidOperationException("le cœur donne " + attendues + " temps avant l'érosion au temps " + tempsLu + ", au lieu de 0 : le délai est passé");
+
+            string erosion = "· retombe : −" + combo.reglages.erosionParTemps + " par temps";
+            if (!compteur.ErosionVisible)
+                throw new InvalidOperationException("l'érosion ne se voit pas, le délai passé");
+            if (compteur.Erosion.text != erosion)
+                throw new InvalidOperationException("l'érosion dit « " + compteur.Erosion.text + " » au lieu de « " + erosion + " »");
+            if (compteur.MotsDuDelaiVisibles)
+                throw new InvalidOperationException("« retombe dans » et « temps » se voient encore, le délai passé");
+            if (compteur.MarquesVisibles != 0)
+                throw new InvalidOperationException(compteur.MarquesVisibles + " marque(s) se voient encore, le délai passé");
+            if (compteur.TexteFixe.text != "Combo " + attendu.Valeur)
+                throw new InvalidOperationException("la rangée dit « " + compteur.TexteFixe.text + " » au lieu de « Combo " + attendu.Valeur + " »");
+            string phrase = PhraseAttendue(combo, attendu.Valeur);
+            if (!compteur.Seuil.enabled || compteur.Seuil.text != phrase)
+                throw new InvalidOperationException("la phrase du seuil dit « " + compteur.Seuil.text + " »" + (compteur.Seuil.enabled ? "" : " (cachée)") + " au lieu de « " + phrase + " »");
+        }
+
+        // La phrase du prochain seuil que le compteur doit dire pour un combo de `valeur` : le premier seuil des couches
+        // disponibles au-dessus du combo, ou toutes les couches ouvertes.
+        static string PhraseAttendue(ComboDuHeros combo, int valeur)
+        {
             int suivant = -1;
             for (int i = 0; i < Math.Min(combo.reglages.couchesDisponibles, combo.reglages.seuils.Length); i++)
             {
-                if (combo.reglages.seuils[i] <= attendu.Valeur) continue;
+                if (combo.reglages.seuils[i] <= valeur) continue;
                 suivant = combo.reglages.seuils[i];
                 break;
             }
-            string phrase = suivant < 0 ? "toutes les couches ouvertes" : "prochaine couche à " + suivant;
-            if (compteur.Seuil.text != phrase)
-                throw new InvalidOperationException("la rangée dit « " + compteur.Seuil.text + " » au lieu de « " + phrase + " »");
+            return suivant < 0 ? "toutes les couches ouvertes" : "prochaine couche à " + suivant;
         }
 
         static T Retrouver<T>() where T : UnityEngine.Object
