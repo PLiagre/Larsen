@@ -255,8 +255,6 @@ namespace Larsen
             return AuPlusPres(PanneauDesCommandes.PointALEcran(camera, largeur, hauteur, point), taille, largeur, hauteur, interfaceDeLEcran, out libre);
         }
 
-        // Un côté qui touche un rectangle n'est pas un chevauchement, aux erreurs d'arrondi près.
-        const float TOLERANCE_PX = 0.01f;
         // Le milieu d'une taille.
         static readonly float MOITIE = new Rect(0, 0, 1, 1).center.x;
 
@@ -317,10 +315,16 @@ namespace Larsen
             foreach (var autre in interfaceDeLEcran)
             {
                 if (!(autre.width > 0 && autre.height > 0)) continue;
-                if (Mathf.Min(r.xMax, autre.xMax) - Mathf.Max(r.xMin, autre.xMin) > TOLERANCE_PX
-                    && Mathf.Min(r.yMax, autre.yMax) - Mathf.Max(r.yMin, autre.yMin) > TOLERANCE_PX) return true;
+                if (Chevauche(r.xMin, r.xMax, autre.xMin, autre.xMax) && Chevauche(r.yMin, r.yMax, autre.yMin, autre.yMax)) return true;
             }
             return false;
+        }
+
+        // Vrai si deux segments se recouvrent : se toucher, aux erreurs d'arrondi près, n'est pas se recouvrir.
+        static bool Chevauche(float min, float max, float autreMin, float autreMax)
+        {
+            float debut = Mathf.Max(min, autreMin), fin = Mathf.Min(max, autreMax);
+            return fin > debut && !Mathf.Approximately(fin, debut);
         }
 
         // Les rectangles de l'interface du héros de la scène sur un écran de `largeur` × `hauteur` pixels, de la fonction de
