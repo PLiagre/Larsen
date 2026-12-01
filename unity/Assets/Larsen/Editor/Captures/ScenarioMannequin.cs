@@ -1,9 +1,14 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Larsen.Captures
 {
+    // Le texte du mannequin, dans le groupe « mannequin » : « a-nom-a-cote-du-panneau » (le héros se tient là où le texte,
+    // au point du monde, passerait sous le panneau des commandes : le nom est entier à côté du panneau) puis
+    // « b-trace-hors-du-temps » (le coup qui suit). Chacun échoue si le rectangle du texte sort de la photo ou coupe un
+    // rectangle de l'interface.
     // Le mannequin après un coup : dans le groupe « legendes » (photo « arene-au-depart-mannequin », jouée juste après
     // « arene-au-depart »), et dans le groupe « salle » (photo « a-mannequin », que `ScenarioSalle` joue après « a-depart »).
     // Avec la caméra de jeu, qui suit le héros : il s'est avancé à portée du mannequin et l'a frappé d'un vrai coup, hors du
@@ -20,6 +25,13 @@ namespace Larsen.Captures
         const int IMAGES_MAX_POUR_TOUCHER = 300;
         // Le pas que le scénario donne au héros à chaque image, le temps du jeu figé : une image à soixante par seconde.
         const float PAS_DU_HEROS_S = 1f / 60f;
+        // La part de l'arène où le héros peut se tenir, depuis son milieu ; le pas de la recherche ; l'écart que le héros
+        // garde au mannequin et au cercle de départ, au-delà de leurs rayons.
+        const float ARENE_UTILE_M = 8f;
+        const float PAS_DE_LA_RECHERCHE_M = 0.5f;
+        const float MARGE_DU_MANNEQUIN_M = 0.5f;
+        // De combien de pixels deux rectangles se coupent : en deçà, ils se touchent.
+        const float TOLERANCE_PX = 0.5f;
 
         sealed class SourceAudioFigee : ISourceAudio
         {
@@ -93,11 +105,130 @@ namespace Larsen.Captures
             if (mannequin.Ecrit != attendu || mannequin.Texte == null || mannequin.Texte.text != attendu)
                 throw new InvalidOperationException("le mannequin n'écrit pas « " + attendu + " » : « " + mannequin.Ecrit + " »");
             if (mannequin.Toile == null || !mannequin.Toile.enabled) throw new InvalidOperationException("la toile du mannequin est cachée");
-            // L'écran que la caméra rend : celui que lit le texte pour se placer.
-            var ecran = new Rect(0, 0, camera.pixelWidth, camera.pixelHeight);
-            var point = camera.WorldToScreenPoint(mannequin.transform.position + Vector3.up * reglages.hauteurDuTexteDuMannequin);
-            if (point.z <= 0 || !ecran.Contains(point)) throw new InvalidOperationException("le texte du mannequin est hors de l'écran : " + point + " (écran " + ecran + ")");
+            VerifierLeTexte(camera, mannequin, controle, horloge, Retrouver<PanneauDesCommandes>());
             combo.Remettre();
+        }
+
+        // Le texte du mannequin posé sur l'écran de la photo : son rectangle est dans l'écran et ne coupe aucun rectangle de
+        // l'interface (les rectangles de chaque écran, plus le panneau des commandes tel qu'il est posé), et sa place est
+        // libre.
+        static void VerifierLeTexte(Camera camera, Mannequin mannequin, ControleDuHeros controle, HorlogeDuMorceau horloge, PanneauDesCommandes panneau)
+        {
+            mannequin.Placer(camera, Capture.LARGEUR, Capture.HAUTEUR);
+            if (mannequin.RectangleDuTexte == null) throw new InvalidOperationException("le mannequin n'a pas de texte posé");
+            var texte = mannequin.RectangleDuTexte.Value;
+            var fautes = new List<string>();
+            if (!(texte.width > 0 && texte.height > 0)) fautes.Add("le texte est vide : " + texte);
+            if (texte.xMin < -TOLERANCE_PX || texte.yMin < -TOLERANCE_PX || texte.xMax > Capture.LARGEUR + TOLERANCE_PX || texte.yMax > Capture.HAUTEUR + TOLERANCE_PX)
+                fautes.Add("le texte " + texte + " sort de l'écran de " + Capture.LARGEUR + " × " + Capture.HAUTEUR);
+            foreach (var rectangle in Interface(controle, horloge, panneau))
+                if (Recouvrement(texte, rectangle) > TOLERANCE_PX) fautes.Add("le texte " + texte + " coupe " + rectangle);
+            if (!mannequin.TexteLibre) fautes.Add("le mannequin ne trouve aucune place libre pour son texte");
+            if (fautes.Count > 0) throw new InvalidOperationException("le texte du mannequin « " + mannequin.Ecrit + " » est mal posé :\n" + string.Join("\n", fautes));
+        }
+
+        // Les rectangles de l'interface sur l'écran de la photo, chacun de la fonction de son écran : les deux jauges, la
+        // rangée du combo (si le morceau a ses couches), le bandeau, le rappel de la pause et le panneau entier.
+        static List<Rect> Interface(ControleDuHeros controle, HorlogeDuMorceau horloge, PanneauDesCommandes panneau)
+        {
+            var r = controle.reglages;
+            var liste = new List<Rect>
+            {
+                JaugeDeVie.Rectangle(r, Capture.HAUTEUR),
+                JaugeDeLUltime.Rectangle(r, Capture.HAUTEUR),
+                BandeauDeLArene.Rectangle(r, Capture.LARGEUR, Capture.HAUTEUR),
+                PanneauDesCommandes.RectangleDuRappel(r),
+                panneau.RectangleALEcran,
+            };
+            if (horloge.couches != null) liste.Add(CompteurDuCombo.RectangleDeLaRangee(r, horloge.couches, Capture.HAUTEUR));
+            return liste;
+        }
+
+        // De combien de pixels `a` et `b` se recouvrent, au plus sur un axe ; zéro s'ils ne se recouvrent pas ou se touchent.
+        static float Recouvrement(Rect a, Rect b)
+        {
+            float largeur = Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin);
+            float hauteur = Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin);
+            return largeur > 0 && hauteur > 0 ? Mathf.Min(largeur, hauteur) : 0;
+        }
+
+        // Le héros se tient là où le texte du mannequin, posé au point du monde sans plus, passerait sous le panneau des
+        // commandes ; il est tiré des mesures de la scène (la caméra de jeu garde son écart au héros), et le scénario échoue
+        // s'il n'y en a pas. Le nom est entier à côté du panneau.
+        [ScenarioDeCapture("mannequin", "a-nom-a-cote-du-panneau")]
+        static IEnumerator NomACoteDuPanneau(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            var mannequin = Retrouver<Mannequin>();
+            var panneau = Retrouver<PanneauDesCommandes>();
+            var horloge = Retrouver<HorlogeDuMorceau>();
+            var salle = Retrouver<ControleDeLaSalle>();
+            if (mannequin.CoupsRecus != 0) throw new InvalidOperationException("le mannequin a déjà reçu un coup : « " + mannequin.Ecrit + " »");
+            if (mannequin.Ecrit != Mannequin.NOM) throw new InvalidOperationException("le mannequin ne porte pas son nom : « " + mannequin.Ecrit + " »");
+            if (!panneau.Visible) throw new InvalidOperationException("le panneau des commandes ne se voit pas alors que la salle attend");
+
+            var ecart = camera.transform.position - controle.transform.position;
+            var taille = new Vector2(mannequin.Texte.preferredWidth, mannequin.Texte.preferredHeight);
+            var ecran = new Rect(0, 0, Capture.LARGEUR, Capture.HAUTEUR);
+            var rectDuPanneau = panneau.RectangleALEcran;
+            var pointDuTexte = mannequin.transform.position + Vector3.up * controle.reglages.hauteurDuTexteDuMannequin;
+            float aDistance = controle.Corps.radius + mannequin.Rayon + MARGE_DU_MANNEQUIN_M;
+            float horsDuCercle = salle.reglages.rayonDuDepart + controle.Corps.radius + MARGE_DU_MANNEQUIN_M;
+
+            // Le meilleur endroit de l'arène : celui où l'ancienne pose du texte, au point du monde, entre le plus dans le
+            // panneau tout en tenant dans l'écran. Il reste hors du cercle de départ, qui lancerait la salle, et à distance
+            // du mannequin.
+            var cameraDeDepart = camera.transform.position;
+            var meilleur = Vector3.zero;
+            float recouvrementMax = 0;
+            for (float x = -ARENE_UTILE_M; x <= ARENE_UTILE_M; x += PAS_DE_LA_RECHERCHE_M)
+            {
+                for (float z = -ARENE_UTILE_M; z <= ARENE_UTILE_M; z += PAS_DE_LA_RECHERCHE_M)
+                {
+                    var place = new Vector3(x, controle.transform.position.y, z);
+                    if (Vector2.Distance(new Vector2(x, z), new Vector2(mannequin.transform.position.x, mannequin.transform.position.z)) < aDistance) continue;
+                    if (Vector2.Distance(new Vector2(x, z), new Vector2(salle.depart.position.x, salle.depart.position.z)) < horsDuCercle) continue;
+                    camera.transform.position = place + ecart;
+                    var centre = PanneauDesCommandes.PointALEcran(camera, Capture.LARGEUR, Capture.HAUTEUR, pointDuTexte);
+                    var ancienne = new Rect(centre - taille / 2, taille);
+                    if (ancienne.xMin < 0 || ancienne.yMin < 0 || ancienne.xMax > ecran.xMax || ancienne.yMax > ecran.yMax) continue;
+                    float recouvrement = Recouvrement(ancienne, rectDuPanneau);
+                    if (recouvrement > recouvrementMax)
+                    {
+                        recouvrementMax = recouvrement;
+                        meilleur = place;
+                    }
+                }
+            }
+            camera.transform.position = cameraDeDepart;
+            if (!(recouvrementMax > TOLERANCE_PX)) throw new InvalidOperationException("aucune place du héros ne met le texte du mannequin sous le panneau : la photo ne montrerait pas le cas");
+
+            controle.Placer(meilleur);
+            camera.transform.position = controle.transform.position + ecart;
+            Physics.SyncTransforms();
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+
+            if (salle.Etat != EtatDeLaSalle.Attente) throw new InvalidOperationException("le héros a lancé la salle en se plaçant : " + salle.Etat);
+            if (mannequin.Ecrit != Mannequin.NOM) throw new InvalidOperationException("le mannequin ne porte plus son nom : « " + mannequin.Ecrit + " »");
+            if (!panneau.Visible) throw new InvalidOperationException("le panneau des commandes ne se voit plus");
+            // La preuve que le cas est là : au point du monde, le texte passerait sous le panneau ; il est ailleurs.
+            var point = PanneauDesCommandes.PointALEcran(camera, Capture.LARGEUR, Capture.HAUTEUR, pointDuTexte);
+            if (Recouvrement(new Rect(point - taille / 2, taille), rectDuPanneau) <= TOLERANCE_PX)
+                throw new InvalidOperationException("le texte du mannequin ne passerait pas sous le panneau à cette place : la photo ne montre pas le cas");
+            VerifierLeTexte(camera, mannequin, controle, horloge, panneau);
+            if (Vector2.Distance(mannequin.RectangleDuTexte.Value.center, point) <= TOLERANCE_PX)
+                throw new InvalidOperationException("le texte du mannequin est resté au point du monde, sous le panneau");
+        }
+
+        // Le héros frappe le mannequin d'un vrai coup hors du temps : « 1 coup · dernier : 10, hors du temps » est entier
+        // à côté du panneau, ou ailleurs que sous un rectangle de l'interface.
+        [ScenarioDeCapture("mannequin", "b-trace-hors-du-temps")]
+        static IEnumerator TraceHorsDuTemps(Camera camera)
+        {
+            var ecart = camera.transform.position - Retrouver<ControleDuHeros>().transform.position;
+            var coup = Frapper(camera, ecart);
+            while (coup.MoveNext()) yield return coup.Current;
         }
 
         static T Retrouver<T>() where T : UnityEngine.Object

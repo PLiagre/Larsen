@@ -36,11 +36,17 @@ namespace Larsen.Tests
         readonly List<Object> aDetruire = new List<Object>();
         readonly SourceAudioPosee source = new SourceAudioPosee { TempsDsp = 10 };
         readonly Vector3 ecartDeLaCamera;
+        // Les quatre bords de l'arène, copiés éteints : `PoserLesBords` les allume pour les essais qui marchent jusqu'à eux.
+        readonly GameObject bords;
 
         public ControleDuHeros Heros { get; }
         public HorlogeDuMorceau Horloge { get; }
         public ControleDeLaSalle Salle { get; }
         public Camera Camera { get; }
+        // Le mannequin de la scène, copié à sa place décalée.
+        public Mannequin Mannequin { get; }
+        // Où la scène pose le héros au départ, décalé comme le reste.
+        public Vector3 DepartDuHeros { get; }
         public float HauteurDuHeros { get; }
         public double DureeDUnTemps { get; }
         // Le temps du morceau, fractions comprises, de la dernière image jouée.
@@ -56,6 +62,9 @@ namespace Larsen.Tests
         public SalleLivreeEnEssai(string texte, ReglagesDeLaSalle reglages, Vector3 ailleurs)
         {
             Vector3 depart = default;
+            Vector3 departDuHeros = default;
+            Mannequin mannequinCopie = null;
+            GameObject bordsCopies = null;
             var entrees = new List<(string nom, Vector3 position)>();
             Camera camera = null;
             float hauteur = 0;
@@ -76,6 +85,7 @@ namespace Larsen.Tests
                 depart = salle.depart.position;
                 foreach (var entree in salle.entrees) entrees.Add((entree.name, entree.position));
                 hauteur = heros.transform.position.y;
+                departDuHeros = heros.transform.position + ailleurs;
                 ecart = vue.transform.position - heros.transform.position;
 
                 camera = Poser(new GameObject("Caméra d'essai")).AddComponent<Camera>();
@@ -89,8 +99,17 @@ namespace Larsen.Tests
                 SceneManager.MoveGameObjectToScene(copie, SceneManager.GetActiveScene());
                 copie.transform.position = mannequin.transform.position + ailleurs;
                 Assert.That(copie.GetComponent<Collider>(), Is.Not.Null, "le mannequin copié n'a pas de corps : il n'est pas un obstacle");
+                mannequinCopie = copie.GetComponent<Mannequin>();
+                var bords = Poser(Object.Instantiate(scene.GetRootGameObjects().Single(o => o.name == "Bords")));
+                bords.SetActive(false);
+                SceneManager.MoveGameObjectToScene(bords, SceneManager.GetActiveScene());
+                bords.transform.position += ailleurs;
+                bordsCopies = bords;
             });
             Assert.That(entrees, Is.Not.Empty, "la salle de la scène n'a aucune entrée");
+            Mannequin = mannequinCopie;
+            bords = bordsCopies;
+            DepartDuHeros = departDuHeros;
             Camera = camera;
             HauteurDuHeros = hauteur;
             ecartDeLaCamera = ecart;
@@ -164,6 +183,21 @@ namespace Larsen.Tests
             Heros.Placer(DansLeCercle);
             Physics.SyncTransforms();
             Suivre();
+        }
+
+        // Le héros à sa place de départ dans la scène.
+        public void PlacerLeHerosAuDepart()
+        {
+            Heros.Placer(DepartDuHeros);
+            Physics.SyncTransforms();
+            Suivre();
+        }
+
+        // Allume les bords de l'arène : le héros qui marche s'y arrête.
+        public void PoserLesBords()
+        {
+            bords.SetActive(true);
+            Physics.SyncTransforms();
         }
 
         // La caméra suit le héros, à l'écart de la scène.
