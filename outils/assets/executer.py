@@ -36,10 +36,52 @@ class ResultatRecette:
     apercus: list[Path]
     fautes: list[str]
     notes: list[str]
+    slot: str = ""
 
 
 def _relatif(chemin: Path, racine: Path) -> str:
     return chemin.resolve().relative_to(racine.resolve()).as_posix()
+
+
+def inferer_slot(spec: dict, id_asset: str, categorie: str) -> str:
+    """Déduit le slot logique du jeu (`heros`, `ennemi:<type>`, `sfx:<cle>`, …)
+    à partir de `spec.json` si l'auteur de la recette ne l'a pas posé."""
+    explicite = str(spec.get("slot") or "").strip().lower()
+    if explicite:
+        return explicite
+    texte = " ".join(
+        str(spec.get(k) or "") for k in ("id", "classe", "preset", "prompt", "description")
+    ).lower() + " " + id_asset.lower()
+    if categorie in ("3d", "animation"):
+        classe = str(spec.get("classe") or "decor").strip().lower()
+        if classe == "heros":
+            return "heros"
+        if classe == "boss":
+            return "ennemi:boss"
+        if classe == "ennemi":
+            for type_ennemi in ("tireur", "lourd", "boss", "contact"):
+                if type_ennemi in texte:
+                    return f"ennemi:{type_ennemi}"
+            return "ennemi:contact"
+        if classe in ("arme", "objet", "decor"):
+            return f"{classe}:{id_asset}"
+        return f"objet:{id_asset}"
+    if categorie == "son":
+        for mots, cle in (
+            (("parade", "parry", "renvoi"), "parade"),
+            (("dash", "esquive"), "dash"),
+            (("ultime", "ultimate"), "ultime"),
+            (("geste_juste", "geste-juste", "sur le temps", "tempo"), "geste_juste"),
+            (("coup_recu", "coup-recu", "degat", "blesse"), "coup_recu"),
+            (("ui_clic", "ui-clic", "bouton", "menu", "clic"), "ui_clic"),
+            (("impact", "frappe", "coup", "melee", "mêlée"), "impact"),
+        ):
+            if any(m in texte for m in mots):
+                return f"sfx:{cle}"
+        return f"sfx:{id_asset}"
+    if categorie == "musique":
+        return f"musique:{id_asset}"
+    return ""
 
 
 def _mettre_a_jour_catalogue(chemin_catalogue: Path, entree: dict) -> None:
@@ -52,6 +94,25 @@ def _mettre_a_jour_catalogue(chemin_catalogue: Path, entree: dict) -> None:
     doc["assets"].sort(key=lambda a: str(a.get("id", "")))
     chemin_catalogue.parent.mkdir(parents=True, exist_ok=True)
     chemin_catalogue.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def marquer_integre(chemin_catalogue: Path, id_asset: str, *, slot: str = "", integre: bool = True) -> None:
+    """Met à jour le statut d'intégration Unity d'un asset dans `assets/catalogue.json`."""
+    if not chemin_catalogue.is_file():
+        return
+    doc = json.loads(chemin_catalogue.read_text(encoding="utf-8"))
+    modifie = False
+    for entree in doc.get("assets", []):
+        if entree.get("id") == id_asset:
+            entree["integre"] = integre
+            if slot:
+                entree["slot"] = slot
+            if integre:
+                entree["statut"] = "integre-en-attente-cto"
+            modifie = True
+            break
+    if modifie:
+        chemin_catalogue.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def executer_recette(dossier_recette: Path, racine: Path, *,
@@ -262,6 +323,7 @@ def executer_recette(dossier_recette: Path, racine: Path, *,
     else:
         fautes.append(f"catégorie inconnue dans spec.json : {categorie!r}")
 
+    slot = inferer_slot(spec, id_asset, categorie)
     relatifs = [_relatif(p, racine) for p in livres if p.is_file()]
     if not fautes and relatifs:
         chemin_prov = racine / "assets" / "provenance.json"
@@ -280,6 +342,8 @@ def executer_recette(dossier_recette: Path, racine: Path, *,
         _mettre_a_jour_catalogue(racine / "assets" / "catalogue.json", {
             "id": id_asset,
             "categorie": categorie,
+            "slot": slot,
+            "integre": False,
             "statut": "pret-validation",
             "fichiers": relatifs,
             "recette": _relatif(dossier_recette, racine),
@@ -294,6 +358,7 @@ def executer_recette(dossier_recette: Path, racine: Path, *,
         apercus=apercus,
         fautes=fautes,
         notes=notes,
+        slot=slot,
     )
 
 

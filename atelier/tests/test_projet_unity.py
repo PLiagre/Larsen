@@ -68,6 +68,19 @@ def test_la_capture_lit_les_arguments_que_le_pc_lui_passe(unity_dicte, tmp_path)
         assert f'"{argument}"' in source.read_text(encoding="utf-8"), f"{argument} n'est lu nulle part dans {source.name}"
 
 
+def test_l_integration_studio_existe_et_lit_les_arguments_du_pc(unity_dicte, tmp_path):
+    pc.integrer_asset_studio(RACINE, "heros", ["unity/Assets/Larsen/Assets/3d/heros/heros.fbx"], tmp_path / "int")
+    arguments = _arguments_du_jeu(unity_dicte[0])
+    assert set(arguments) == {"-larsenSlot", "-larsenChemins"}
+    [source] = _porte(pc.METHODE_INTEGRATION_STUDIO)
+    texte = source.read_text(encoding="utf-8")
+    for argument in arguments:
+        assert f'"{argument}"' in texte, f"{argument} n'est lu nulle part dans {source.name}"
+    for classe in pc.TESTS_STUDIO.split(";"):
+        nom_classe = classe.rsplit(".", 1)[-1]
+        assert any(re.search(rf"\bclass\s+{re.escape(nom_classe)}\b", src) for src in _sources().values()), classe
+
+
 def test_chaque_assembly_de_tests_a_sa_definition(unity_dicte, tmp_path):
     pc.jouer_les_tests(RACINE, tmp_path / "tests")
     argv = unity_dicte[0]

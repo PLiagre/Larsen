@@ -63,6 +63,7 @@ Chaque demande d'asset est réalisée par une recette reproductible contenant :
 - `spec.json` — contrat exécuté par `python3 -m outils.assets.executer` :
   - `id` : identifiant slug unique (`heros-guerrier`, `sfx-impact-lourd`, …)
   - `categorie` : `3d` | `animation` | `son` | `musique`
+  - `slot` : emplacement d'import automatique dans le jeu (`heros`, `ennemi:contact`, `ennemi:tireur`, `ennemi:lourd`, `ennemi:boss`, `sfx:impact`, `sfx:parade`, `sfx:dash`, `sfx:geste_juste`, `sfx:ultime`, `sfx:coup_recu`, `sfx:ui_clic`, `objet:<id>`, `arme:<id>`, `decor:<id>`, `musique:<id>`). Sur le PC, `Larsen.IntegrationStudio.Integrer` convertit automatiquement les matières FBX en URP Lit, relie le `slot` dans `CatalogueDesAssetsStudio.asset` et photographie le rendu réel dans l'arène pour le CTO (Fable).
   - `classe` (3D/animation) : `heros` | `ennemi` | `boss` | `decor` | `objet` | `arme`
   - `effet_joueur` (3D, booléen) : `true` si c'est un matériau/effet du joueur (interdiction stricte de la couleur danger)
   - `fournisseur` : `blender` | `synthese` | `supercollider` | `meshy` | `elevenlabs` | `acestep` | `suno-depot`
