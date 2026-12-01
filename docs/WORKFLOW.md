@@ -18,13 +18,13 @@ Une étape de [CAP.md](../CAP.md) se compte en jours. Elle a son issue
 
 | quand | qui | quoi |
 |---|---|---|
-| **l'ouverture** | le propriétaire | répond « oui » à l'étape proposée sur l'issue de la précédente. Les lots sont ouverts, et la chaîne part dans la minute |
+| **l'ouverture** | la chaîne | ouvre l'étape proposée par le CTO au tour suivant, sans attendre le propriétaire : les lots sont ouverts, et la chaîne part dans la minute. Les lots que le CTO avait sortis de l'étape précédente sont fermés |
 | **l'étape** | la chaîne | fait les lots, tous ceux qui sont prêts à la fois : deux sur le VPS, deux sur le PC. Un lot n'attend que ce qu'il écrit dans « Dépend de » |
 | **chaque matin** | le lecteur | écrit le suivi quotidien sans terme technique (nouvelles fonctionnalités livrées, en préparation, retours du testeur, choix du CTO à valider, avancement dans le temps de la feuille de route) et met à jour l'issue permanente « Suivi de la feuille de route » |
 | **le dernier lot fermé** | le PC | fige un build de l'étape. Un lot que le CTO a reporté, laissé au propriétaire ou n'a pas pu débloquer, et les lots qui l'attendent, ne retiennent pas ce build : la note de démo les dit arrêtés |
 | **le build figé** | le testeur | joue les écrans qui se jouent sans réflexes, s'il y en a, et pose son rapport sur l'issue. Il informe ; il ne décide de rien |
-| **ensuite** | le CTO | une note d'une page sur l'issue : quoi essayer, ce qui marche, ce qui manque. Puis la suite proposée, sur la même issue |
-| **quand il veut** | le propriétaire | joue le build figé, manette en main. Son « oui » ouvre la suite ; ce qu'il écrit d'autre fait reproposer en commençant par ce qui corrige |
+| **ensuite** | le CTO | une note d'une page sur l'issue : quoi essayer, ce qui marche, ce qui manque. Puis la suite proposée, sur la même issue : ce qui corrige si le testeur dit l'étape non tenue, l'étape suivante sinon. Après deux « non tenue » de suite, il tranche et passe à l'étape suivante, avec les défauts qui restent |
+| **quand il veut** | le propriétaire | joue le build figé, manette en main. Ce qu'il écrit fait reproposer la suite, qui s'ouvre ensuite seule ; son « oui » l'ouvre tout de suite |
 
 Pendant une étape, aucune question n'attend le propriétaire. Le CTO prend le
 choix réversible, le note dans « à revoir à la démo », et le lot continue.

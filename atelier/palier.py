@@ -14,10 +14,18 @@ jalon, qui porte ses lots. C'est sur l'issue que tout se dit.
 - **Aussitôt la note posée**, le CTO propose la suite : l'étape suivante de
   `CAP.md` si le testeur dit l'étape tenue, ce qui la corrige s'il la dit non
   tenue.
-- **La suite s'ouvre** sur le verdict du testeur quand `atelier.toml` le
-  règle ainsi (`[testeur] ouvre`), sinon sur le « oui » du propriétaire. Le
-  propriétaire joue quand il veut : dès qu'il écrit sur l'issue, c'est sa
-  parole qui décide, et le CTO repropose en en tenant compte.
+- **La suite s'ouvre sans attendre le propriétaire** quand `atelier.toml`
+  le règle ainsi (`[testeur] ouvre`), sinon sur son « oui ». Elle s'ouvre
+  au tour qui suit la proposition, que le testeur ait joué ou non. Le
+  propriétaire joue quand il veut : dès qu'il écrit sur l'issue, le CTO
+  repropose en tenant compte de ce qu'il dit, et cette nouvelle proposition
+  s'ouvre à son tour. Son « oui » l'ouvre tout de suite.
+- **La chaîne ne tourne pas en rond** : après `refus_max` « non tenue » de
+  suite, le CTO tranche. Il ne propose pas une correction de plus mais
+  l'étape suivante de `CAP.md`, et y emporte les défauts qui restent.
+- **Un lot reporté ne traîne pas** : quand l'étape suivante s'ouvre, les lots
+  encore ouverts de celle qui se ferme le sont aussi. Le CTO les a lus dans
+  l'état du palier, et il a repris dans ses fiches ce qui devait l'être.
 
 Rien n'est gardé ailleurs : la proposition vit dans la marque de son
 commentaire, le verdict dans celle du rapport, et le « oui » est un
@@ -38,9 +46,8 @@ from .lots import Lot, marque
 from .projet import CTO, TESTEUR
 
 PROPOSITION, DEMO = "proposition", "demo"
-# Les marques du pilote sur l'issue d'une étape : dans son texte, comment
-# elle a été ouverte ; en commentaire, l'appel au propriétaire.
-OUVERT, APPEL = "ouvert", "appel"
+# La marque du pilote dans le texte de l'issue d'une étape : comment elle a été ouverte.
+OUVERT = "ouvert"
 WORKFLOW_DU_TESTEUR = "testeur-pc.yml"
 # Le testeur a répondu qu'il attend le bureau du PC, ou n'a rien prouvé : il
 # est renvoyé au bout de tant d'heures. Le passage attend lui-même le bureau
@@ -216,13 +223,14 @@ def reponse(pilote, palier, ouvertes: list[Lot], fermes: list[Lot]) -> bool:
     return _proposer(pilote, issue, numero, consigne, encore=rates + 1 < ESSAIS_DE_PROPOSITION)
 
 
-def accord_du_testeur(pilote, palier, ouvertes: list[Lot], fermes: list[Lot]) -> bool:
-    """Le verdict du testeur ouvre la suite que le CTO a proposée en le
-    connaissant, quand `[testeur] ouvre` le règle ainsi et que le propriétaire
-    n'a rien écrit depuis que l'étape se juge : l'étape suivante si elle est
-    tenue, le tour de correction sinon. Après `refus_max` « non tenue » de
-    suite, la correction ne s'ouvre plus seule : le propriétaire est appelé,
-    une fois. N'appelle aucun agent."""
+def sans_attendre(pilote, palier, ouvertes: list[Lot], fermes: list[Lot]) -> bool:
+    """La suite que le CTO a proposée s'ouvre sans le « oui » du propriétaire,
+    quand `[testeur] ouvre` le règle ainsi. C'est la dernière proposition,
+    posée une fois l'étape jugée : après la note de démo, que le testeur ait
+    joué ou non, ou après ce que le propriétaire a écrit. Elle ne s'ouvre pas
+    si le propriétaire a écrit depuis : le CTO repropose d'abord. Le compte
+    des « non tenue » de suite ne monte que pour une correction. N'appelle
+    aucun agent."""
     if not pilote.projet.testeur_ouvre:
         return False
     issue = issue_du_palier(pilote.gh, ouvertes)
@@ -230,23 +238,17 @@ def accord_du_testeur(pilote, palier, ouvertes: list[Lot], fermes: list[Lot]) ->
         return False
     commentaires = pilote.gh.issue(issue.numero).get("comments") or []
     fil = _fil(commentaires, pilote.projet.proprietaire)
-    if (fil.verdict is None or fil.proposition is None or fil.a_parle
-            or not fil.rang_verdict < fil.rang_demo < fil.rang_proposition):
+    if fil.proposition is None or fil.siens or not 0 <= fil.debut < fil.rang_proposition:
         return False
-    verdict = _verdict(fil)
-    refus = refus_de_suite(issue.corps) + 1 if verdict == testeur_mod.NON_TENUE else 0
-    if refus >= pilote.projet.testeur_refus_max:
-        if not any(m.get("etat") == APPEL for m in lots.marques(commentaires[fil.rang_proposition:])):
-            pilote.gh.commenter_issue(
-                issue.numero, f"@{pilote.projet.proprietaire} : le testeur a jugé {refus} étapes de suite « non tenue ». "
-                              "La chaîne n'ouvre pas seule un tour de correction de plus : la correction proposée "
-                              "ci-dessus attend ta réponse. **Réponds « oui »** pour l'ouvrir, ou dis ce qu'il faut "
-                              "changer.\n\n" + marque(role="pilote", etat=APPEL, refus=refus))
-            pilote.noter(issue.numero, "au propriétaire", f"{refus} « non tenue » de suite : la correction attend son oui")
+    if not (fil.a_parle or 0 <= fil.rang_demo < fil.rang_proposition):
         return False
+    # Un verdict rendu après la proposition ne l'a pas inspirée : il ne la qualifie pas.
+    verdict = _verdict(fil) if fil.rang_verdict < fil.rang_proposition else ""
+    refus = refus_de_suite(issue.corps) + 1 if fil.proposition.get("corrige") else 0
+    par = CTO if fil.a_parle or not verdict else TESTEUR
     numero = lots.numero_de_palier(issue.titre) or (palier.numero if palier else 0)
     ouvrir_le_palier(pilote, issue, palier, numero + 1, fil.proposition.get("sortie") or {}, verdict=verdict,
-                     par=TESTEUR, refus=refus)
+                     par=par, refus=refus)
     return False
 
 
@@ -268,19 +270,27 @@ def d_avance(pilote, palier, ouvertes: list[Lot], fermes: list[Lot]) -> bool:
         return False
     numero = lots.numero_de_palier(issue.titre) or (palier.numero if palier else 0)
     etat, a_revoir = etat_du_palier(pilote, numero, ouvertes, fermes)
+    verdict = _verdict(fil)
+    # Sans le propriétaire pour arrêter les tours de correction, le CTO tranche
+    # au bout de `refus_max` « non tenue » de suite : l'étape suivante part.
+    refus = refus_de_suite(issue.corps) + 1 if verdict == testeur_mod.NON_TENUE else 0
+    tranche = pilote.projet.testeur_ouvre and refus >= pilote.projet.testeur_refus_max
     consigne = consignes.palier(pilote.projet, numero=numero, note_du_proprietaire="", etat_du_palier=etat,
                                 a_revoir="\n".join(f"- {l}" for l in a_revoir), d_avance=True,
-                                rapport_du_testeur=fil.rapport, verdict_du_testeur=_verdict(fil))
+                                rapport_du_testeur=fil.rapport, verdict_du_testeur=verdict,
+                                refus_de_suite=refus if tranche else 0)
     return _proposer(pilote, issue, numero, consigne, encore=rates + 1 < ESSAIS_DE_PROPOSITION, d_avance=True,
-                     verdict=_verdict(fil))
+                     verdict=verdict, tranche=tranche)
 
 
 def _proposer(pilote, issue: Lot, numero: int, consigne: str, *, encore: bool, d_avance: bool = False,
-              verdict: str = "") -> bool:
+              verdict: str = "", tranche: bool = False) -> bool:
     """Le CTO est appelé, et ce qu'il rend est posé sur l'issue de l'étape :
     le palier `numero + 1`. `verdict` : celui du testeur, quand la suite se
     propose d'avance en le connaissant ; « non tenue » en fait une correction,
-    jamais dite atteinte. Vrai quand le CTO a été appelé."""
+    jamais dite atteinte, sauf quand le CTO `tranche` après trop de tours de
+    correction : il propose alors l'étape suivante. Vrai quand le CTO a été
+    appelé."""
     appel = agents_mod.Appel(role=CTO, lecture_seule=True, consigne=consigne,
                              schema=consignes.schema_palier(pilote.projet), jours_max=pilote.projet.jours_max)
     res = pilote._invoquer(CTO, appel, pilote.projet.racine, lot=issue.numero)
@@ -299,25 +309,30 @@ def _proposer(pilote, issue: Lot, numero: int, consigne: str, *, encore: bool, d
         pilote.noter(issue.numero, "CTO en échec", f"le palier suivant : {raison}", str(res.agent or ""))
         return True
     sortie["fiches"] = fiches
-    corrige = d_avance and verdict == testeur_mod.NON_TENUE
-    if corrige:
+    non_tenue = d_avance and verdict == testeur_mod.NON_TENUE
+    corrige = non_tenue and not tranche
+    if non_tenue:
         sortie["palier_atteint"] = False
+    if tranche:
+        sortie["tranche"] = True
     au_oui = "« oui »** pour ouvrir ces lots, ou dis ce qu'il faut changer."
     apres_avoir_joue = "Joue le build figé de la note ci-dessus, puis **réponds " + au_oui
-    seule = ("Ces lots s'ouvrent sans t'attendre. Joue le build figé quand tu veux : ce que tu écris ici passe "
-             "devant, et ton « non » fait reproposer la suite.")
+    seule = ("Ces lots s'ouvrent au prochain tour, sans t'attendre. Joue le build figé quand tu veux : ce que tu "
+             "écris ici passe devant, et ton « non » fait reproposer la suite.")
     ouvre = pilote.projet.testeur_ouvre
-    if corrige:
-        entete, appel_au_oui = ("propose la correction : le testeur a jugé l'étape non tenue.",
-                                seule if ouvre else apres_avoir_joue)
+    if tranche:
+        entete = ("tranche : le testeur a jugé l'étape non tenue, et la chaîne ne fait pas un tour de correction "
+                  "de plus. Il propose l'étape suivante, et y emporte les défauts qui restent.")
+    elif corrige:
+        entete = "propose la correction : le testeur a jugé l'étape non tenue."
     elif d_avance and verdict:
-        entete, appel_au_oui = (f"propose l'étape suivante : le testeur a joué celle-ci "
-                                f"(« {testeur_mod.EN_CLAIR[verdict].lower()} »), pas encore toi.",
-                                seule if ouvre else apres_avoir_joue)
+        entete = (f"propose l'étape suivante : le testeur a joué celle-ci "
+                  f"(« {testeur_mod.EN_CLAIR[verdict].lower()} »), pas encore toi.")
     elif d_avance:
-        entete, appel_au_oui = "propose l'étape suivante, d'avance : tu n'as pas encore joué celle-ci.", apres_avoir_joue
+        entete = "propose l'étape suivante, d'avance : tu n'as pas encore joué celle-ci."
     else:
-        entete, appel_au_oui = "propose le palier suivant.", "**Réponds " + au_oui
+        entete = "propose le palier suivant, d'après ce que tu as écrit."
+    appel_au_oui = seule if ouvre else apres_avoir_joue if d_avance else "**Réponds " + au_oui
     pilote.gh.commenter_issue(issue.numero, f"🤖 **CTO** ({res.agent}) {entete}\n\n"
                                             f"{proposition_en_clair(sortie, numero + 1)}\n\n{appel_au_oui}\n\n"
                               + marque(**pilote._champs(CTO, res, etat=PROPOSITION, sortie=sortie,
@@ -329,18 +344,20 @@ def _proposer(pilote, issue: Lot, numero: int, consigne: str, *, encore: bool, d
 def ouvrir_le_palier(pilote, issue: Lot, palier, numero: int, sortie: dict, *, verdict: str = "",
                      par: str = "proprietaire", refus: int = 0) -> None:
     """Le jalon du palier, son issue et ses lots sont ouverts ; le palier
-    d'avant se ferme, et la chaîne part. `par` : qui l'ouvre, le « oui » du
-    propriétaire ou le verdict du testeur. Le texte de la nouvelle issue garde
+    d'avant se ferme avec ses lots encore ouverts, et la chaîne part. `par` :
+    qui l'ouvre, le « oui » du propriétaire, le verdict du testeur, ou le CTO
+    sans attendre personne. Le texte de la nouvelle issue garde
     ce verdict, ce qu'elle corrige et le compte des « non tenue » de suite :
     le testeur y relira l'étape qui reste à tenir."""
     titre = f"Palier {numero} — {(sortie.get('titre') or '').strip() or 'sans titre'}"
     pilote.gh.creer_jalon(titre)
     crees = pilote.ouvrir_les_fiches(sortie.get("fiches") or [], titre)
-    non_tenu = verdict == testeur_mod.NON_TENUE
+    # Quand le CTO a tranché, le palier ne corrige pas : il passe à l'étape suivante.
+    non_tenu = verdict == testeur_mod.NON_TENUE and not sortie.get("tranche")
     suite = ("Dès que ces lots sont livrés, le build est figé et le testeur le joue ; son rapport et la note de démo "
              "arrivent ici, puis la suite. " + (
-                 "Si le testeur dit l'étape tenue, la suivante s'ouvre sans t'attendre. Joue quand tu veux : ce que "
-                 "tu écris ici passe devant." if pilote.projet.testeur_ouvre else
+                 "La suite s'ouvre sans t'attendre. Joue quand tu veux : ce que tu écris ici passe devant."
+                 if pilote.projet.testeur_ouvre else
                  "Joue quand tu veux : réponds « oui » pour l'ouvrir, ou écris ce qu'il faut changer."))
     corps = f"{(sortie.get('but') or '').strip()}\n\nSes lots : " + ", ".join(f"#{n}" for n in crees) + f"\n\n{suite}\n"
     if non_tenu:
@@ -349,6 +366,9 @@ def ouvrir_le_palier(pilote, issue: Lot, palier, numero: int, sortie: dict, *, v
     elif par == TESTEUR:
         corps += (f"\nOuvert sur le verdict du testeur (« {testeur_mod.EN_CLAIR[verdict].lower()} », #{issue.numero}), "
                   "sans t'attendre : ton « non », écrit ici à tout moment, fait passer la correction devant.\n")
+    elif par == CTO:
+        corps += (f"\nOuvert sur la proposition du CTO (#{issue.numero}), sans t'attendre : ton « non », écrit ici "
+                  "à tout moment, fait passer la correction devant.\n")
     if verdict:
         corps += "\n" + marque(role="pilote", etat=OUVERT, par=par, verdict=verdict, refus=refus,
                                **({"corrige": issue.numero} if non_tenu else {})) + "\n"
@@ -361,6 +381,14 @@ def ouvrir_le_palier(pilote, issue: Lot, palier, numero: int, sortie: dict, *, v
     atteint = ("non tenu d'après le testeur : le suivant le corrige" if non_tenu else
                f"{testeur_mod.EN_CLAIR[verdict].lower()} d'après le testeur" if par == TESTEUR else
                "atteint" if sortie.get("palier_atteint") else "clos sans être dit atteint")
+    # Un lot que le CTO a sorti de l'étape (reporté, laissé de côté) ne
+    # repartirait jamais seul : le CTO l'a lu dans l'état du palier, et a repris
+    # ce qu'il fallait. Un lot qui travaille encore n'est pas touché.
+    for lot, _ in _lots_du_palier(numero - 1, [Lot.de(i) for i in pilote.gh.issues()], []):
+        if lot.etat == "bloque" and lots.attend_la_demo(pilote.gh.issue(lot.numero).get("comments") or []):
+            pilote.gh.fermer_issue(lot.numero, f"🤖 **pilote** : le palier {numero} s'ouvre sans ce lot (#{nouvelle}) ; "
+                                               "ce qui en restait est repris dans ses fiches s'il le fallait.\n\n"
+                                               + marque(role="pilote", etat="clos", palier=numero), abandon=True)
     pilote.gh.fermer_issue(issue.numero, f"Palier {atteint}. Le suivant : #{nouvelle}.")
     if palier is not None:
         pilote.gh.fermer_jalon(palier.id)

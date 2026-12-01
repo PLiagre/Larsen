@@ -247,7 +247,7 @@ class Pilote:
             return False
         try:
             return (palier.reponse(self, vue.palier, vue.ouvertes, vue.fermes)
-                    or palier.accord_du_testeur(self, vue.palier, vue.ouvertes, vue.fermes)
+                    or palier.sans_attendre(self, vue.palier, vue.ouvertes, vue.fermes)
                     or palier.d_avance(self, vue.palier, vue.ouvertes, vue.fermes))
         finally:
             self.verrous.lacher("palier")

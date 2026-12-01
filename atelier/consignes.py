@@ -481,20 +481,24 @@ _CE_QUI_NE_FONCTIONNE_PAS = ("Ne reprends du testeur que ce qui ne fonctionne pa
 
 def palier(projet: Projet, *, numero: int, note_du_proprietaire: str, etat_du_palier: str, a_revoir: str,
            proposition: str = "", remarques: str = "", d_avance: bool = False, rapport_du_testeur: str = "",
-           verdict_du_testeur: str = "") -> str:
+           verdict_du_testeur: str = "", refus_de_suite: int = 0) -> str:
     """Le CTO, quand une étape est finie : tirer les lots de l'étape suivante, d'après `CAP.md` et ce que le
     propriétaire a dit ; `d_avance`, avant qu'il ait joué. Si le testeur a joué le build figé, son verdict
-    décide de ce qui se propose d'avance : l'étape suivante, ou ce qui corrige celle-ci."""
+    décide de ce qui se propose d'avance : l'étape suivante, ou ce qui corrige celle-ci. `refus_de_suite` :
+    le compte des « non tenue » de suite, quand il est assez haut pour que le CTO tranche et passe à
+    l'étape suivante plutôt que de corriger encore."""
     reprise = (f"\nTa proposition précédente :\n-----\n{proposition.strip()[:8000]}\n-----\n"
                f"Ce que le propriétaire en a dit :\n-----\n{remarques.strip()[:4000]}\n-----\nRefais-la en en tenant compte.\n"
                if proposition.strip() else "")
     verdict = _VERDICTS_EN_CLAIR.get(verdict_du_testeur, "")
-    if d_avance and verdict_du_testeur == "NON_TENUE":
+    if d_avance and verdict_du_testeur == "NON_TENUE" and refus_de_suite:
+        moment = (f"Les lots du palier {numero} sont tous fermés et son build est figé. Le testeur l'a joué par l'écran seul et son verdict est NON TENUE : c'est la {refus_de_suite}e étape de suite qu'il juge ainsi. La chaîne ne fait pas un tour de correction de plus et n'attend pas le propriétaire : tu tranches. Propose le palier {numero + 1} : l'étape suivante de `CAP.md`. Chaque défaut de fonctionnement qui reste dans son rapport entre dans la fiche qui touche le même écran, ou dans une fiche de retouches qui part tout de suite, sans rien attendre. Ce qui tient à ce que l'écran explique, plutôt qu'à ce qui fonctionne, ne retient pas l'étape : laisse-le, ou garde-le pour la démo. Dis dans `note` ce que tu as fait de chaque défaut. " + _CE_QUI_NE_FONCTIONNE_PAS + " `palier_atteint` est faux.")
+    elif d_avance and verdict_du_testeur == "NON_TENUE":
         moment = (f"Les lots du palier {numero} sont tous fermés et son build est figé. Le testeur l'a joué par l'écran seul, comme un joueur qui le découvre, sans connaître le code : son verdict est NON TENUE. L'étape n'est pas tenue, et le palier {numero + 1} ne passe pas à l'étape suivante de `CAP.md` : il corrige d'abord ce que le testeur a trouvé, comme pour un refus du propriétaire. Chaque objectif bloqué et chaque défaut bloquant de son rapport a sa fiche, ou sa place dans une fiche ; ses défauts « à corriger d'abord » partent en premier. " + _CE_QUI_NE_FONCTIONNE_PAS + " `palier_atteint` est faux. Vérifie dans le code la cause de chaque défaut avant d'écrire la fiche : le testeur dit ce qu'un joueur voit, pas d'où cela vient.")
     elif d_avance and verdict:
         moment = (f"Les lots du palier {numero} sont tous fermés, son build est figé, et le testeur l'a joué par l'écran seul, comme un joueur qui le découvre : son verdict est {verdict}. Le propriétaire n'a pas encore joué. Propose le palier {numero + 1} : l'étape suivante de `CAP.md`. Les défauts de fonctionnement que le testeur demande de corriger d'abord ne se perdent pas : chacun entre dans la fiche qui touche le même écran, ou dans une fiche de retouches qui part tout de suite, sans rien attendre ; dis dans `note` ce que tu as fait de chacun. " + _CE_QUI_NE_FONCTIONNE_PAS)
     elif d_avance:
-        moment = f"Les lots du palier {numero} sont tous fermés, son build est figé et sa note de démo est posée. Le propriétaire n'a pas encore joué. Propose d'avance le palier {numero + 1} : l'étape suivante de `CAP.md`, pour qu'un « oui » l'ouvre dès qu'il aura joué."
+        moment = f"Les lots du palier {numero} sont tous fermés, son build est figé et sa note de démo est posée. Le propriétaire n'a pas encore joué. Propose d'avance le palier {numero + 1} : l'étape suivante de `CAP.md`."
     else:
         moment = f"Le propriétaire a joué la démo du palier {numero} et a écrit ce qu'il veut. Tire de sa note et de `CAP.md` le palier {numero + 1}."
     du_testeur = (f"\nCe que le testeur a trouvé en jouant le build figé du palier {numero} (un récit prouvé par ses photos ; "
