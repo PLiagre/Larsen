@@ -50,6 +50,11 @@ roguelite musical vu de trois quarts (**Hades × Diablo sur scène**).
   `docs/suivi/`. Tout changement sur ces chemins est annulé par le pilote.
 - **Aucun geste Git ni GitHub** : tu n'exécutes jamais `git commit`,
   `git push`, `git reset`, `git merge` ni `gh`. Le pilote s'en charge.
+- **Aucune commande shell en mode non interactif (`agy -p`)** : n'appelle
+  jamais de terminal (`run_command`, Bash, `ls`, `find`, `python3`) sur le
+  VPS ; en mode sans écran, une commande non approuvée coupe le tour sans
+  sortie JSON. Utilise uniquement les outils natifs de lecture/écriture de
+  fichiers.
 
 ## 3. Format d'une recette (`assets/recettes/<id>/`)
 
