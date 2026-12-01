@@ -1913,7 +1913,7 @@ bas gauche de l'écran :
 
 - une ligne par action, avec le bouton de la manette et la touche du clavier ou de
   la souris côte à côte : marcher, frapper, dasher, parer, la spéciale, l'ultime,
-  puis la pause ;
+  équiper (l'objet du seuil, « Le butin »), puis la pause ;
 - six phrases : l'anneau sous le héros bat sur le temps ; la zone qui se remplit
   sous l'ennemi annonce son coup, qui tombe quand elle est pleine ; hors du temps,
   rien n'est perdu ; la vie (un coup reçu éteint un carré ; au dernier, le héros
@@ -1973,7 +1973,7 @@ héros le mot « combo » (« Le héros », « Le combo et les couches »).
 lie vraiment.
 
 - Une ligne par action publique des entrées du héros (marche, attaque, dash,
-  parade, spéciale, ultime), lues par réflexion, et une pour l'ouverture de la
+  parade, spéciale, ultime, équiper), lues par réflexion, et une pour l'ouverture de la
   pause. Une action
   ajoutée plus tard a sa ligne, ou fait échouer le panneau et ses tests : elle ne
   reste jamais sans légende.
@@ -2082,7 +2082,9 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     liaison sans nom français, une action sans manette ou sans clavier, un jeu sans
     ligne échouent ; la parade nomme LB et le clic droit et dit ce que le temps lui
     donne, de même frapper (avec le bonus des réglages) et dasher ; la marche dit
-    ZQSD avec un AZERTY simulé et WASD avec un QWERTY ;
+    ZQSD avec un AZERTY simulé et WASD avec un QWERTY ; équiper nomme le bouton de
+    droite et F, sans rien du temps, et ses touches courtes « B | F » suivent une
+    liaison changée ;
   - `PanneauDesCommandesTests` : la toile, fabriquée une fois, sous celle de la pause,
     sans entrée ; un texte par ligne et par phrase ; un fond opaque ; le rectangle égal
     à la formule des réglages ; chaque texte tient dans sa hauteur (un panneau trop
@@ -2275,10 +2277,13 @@ combat atteint.
   l'entrée d'une vague ne les touche pas.
 - **Nettoyée** (toutes les vagues parties, plus aucun ennemi), **la porte
   s'ouvre** : elle ne se voit plus et n'arrête plus personne. Tant qu'un ennemi
-  vit ou qu'une vague n'est pas partie, elle reste fermée. Le héros qui la
-  franchit (au-delà de sa face extérieure, dans sa largeur) sort de la salle,
-  une fois : la salle est relancée sur place, comme après une mort (« La mort
-  et la relance »).
+  vit ou qu'une vague n'est pas partie, elle reste fermée. À la même image, un
+  objet est posé sur le seuil, devant la porte, dans la salle (« Le butin »,
+  « Le seuil ») ; rien n'y est posé avant. Le héros qui franchit la porte
+  (au-delà de sa face extérieure, dans sa largeur) sort de la salle, une fois :
+  la salle est relancée sur place, comme après une mort, mais le héros garde ce
+  qu'il porte, et l'objet laissé sur le seuil disparaît (« La mort et la
+  relance »).
 - **Une salle refusée** par le cœur est dite au journal (`SALLE : …`, avec sa
   raison et sa ligne), ne se lance jamais, et le bandeau ne promet rien d'elle.
 - **Les ennemis ne l'attendent pas.** Chaque ennemi d'une vague entre éveillé
@@ -2559,7 +2564,12 @@ n'y a aucun chargement. Elle remet à leur état de départ :
   porte fermée, le cercle de départ visible ; son fichier n'est pas relu ;
 - le héros : à la place où la scène l'a posé, la vie pleine, libre, l'ultime
   vide, aucun coup en cours ;
-- le combo : zéro, son meilleur aussi.
+- le combo : zéro, son meilleur aussi ;
+- l'équipement : **la mort fait perdre ce que le héros porte**. Ses
+  emplacements sont vides, son plafond revient aux couches sans objet (2), et
+  une nouvelle tentative commence, dont le premier tirage sera au moins rare
+  (« Le butin ») ;
+- le seuil : l'objet qui y restait disparaît.
 
 **Cinq secondes au plus**, de la chute au premier geste possible, pour un
 joueur qui valide dès que l'écran le lit : le délai avant la relance, plus la
@@ -2573,7 +2583,9 @@ la mesure suivante, pendant lequel aucun geste ne pourrait être jugé. Le
 premier geste du héros relevé se juge sur la même horloge.
 
 **La porte franchie** de la salle nettoyée relance la salle de la même façon :
-tout repart de l'état de départ, le combo compris.
+tout repart de l'état de départ, le combo compris, **sauf l'équipement** : le
+héros garde ce qu'il porte, et son plafond avec. La tentative continue : le
+tirage suivant n'a pas de plancher. L'objet laissé sur le seuil disparaît.
 
 ### Ses preuves
 
@@ -2610,6 +2622,9 @@ Les tests EditMode `Larsen.Tests` :
   - franchir la porte de la salle nettoyée la relance, une fois, et referme la
     porte ; une salle remise en plein combat ne garde ni ennemi, ni zone, ni
     vague en attente.
+- `ButinSurLeSeuilTests` : la porte franchie relance la salle et garde
+  l'équipement et son plafond ; la mort puis la relance le vident, le plafond
+  revient à 2, l'objet laissé disparaît et le premier tirage revient.
 - `DefenseTests` : le coup d'un ennemi donne son nom à l'écran au héros qu'il
   fait tomber.
 - `AreneTests` : l'arène porte une seule relance, reliée au héros, à la salle
@@ -2636,9 +2651,11 @@ au plus un effet plafonné sur un geste. Ce qu'il porte fixe jusqu'où son combo
 peut faire monter le morceau. Le code vit dans le cœur, en C# sans Unity
 (`coeur/Larsen.Coeur/Butin.cs`, `Equipement.cs`, `ApercuDesCouches.cs`,
 `Tirage.cs`, `GenerateurAGraine.cs`, `MesureDuTirage.cs`), et tous les chiffres
-dans un fichier d'objets. **Rien ne se joue encore** : ni objet au sol, ni
-écran, ni bouton. Le seuil des salles les fera jouer ; les effets ne sont que
-calculés et bornés ici, le héros les lira plus tard.
+dans un fichier d'objets. Le seuil des salles le fait jouer (« Le seuil »,
+`unity/Assets/Larsen/Butin/`) : l'objet posé devant la porte de la salle
+nettoyée, le bouton qui l'équipe, et le morceau qui fait entendre ce qu'il
+ouvre. Les effets ne sont que calculés et bornés ici, le héros les lira plus
+tard : aucun objet du jeu n'en porte.
 
 ### Le fichier d'objets
 
@@ -2795,6 +2812,42 @@ une valeur négative est refusée.
   générateur de la plateforme : le contrôle `ProjetSansUnity` refuse les deux
   dans les sources du cœur.
 
+### Le seuil
+
+Ce que le héros porte vit dans `EquipementDuHeros`, qui lit le fichier du jeu
+(un fichier refusé est dit au journal, `BUTIN : …`, et rien ne se tire) ; le
+seuil vit dans `ButinDuSeuil`.
+
+- **La salle nettoyée pose un objet sur le seuil**, à l'image où la porte
+  s'ouvre, et jamais avant. Il est tiré (« Le tirage ») sur une graine : **le
+  nombre d'échantillons joués à cet instant sur l'horloge audio**. Seul le
+  premier tirage d'une tentative a le plancher « au moins rare » ; les suivants
+  reprennent la tentative, sans plancher. Quand le tirage ne rend rien, rien
+  n'est posé.
+- Il est posé au sol, à `distanceDuSeuil` (2 m) devant la porte, dans la salle,
+  sous une forme simple (un cube de `tailleDeLObjet`, son centre à
+  `hauteurDeLObjet` du sol) de la couleur de sa rareté. Hors de l'écran ou sous
+  l'interface, un losange au bord pointe vers lui (« La salle en scène », les
+  repères au bord de l'écran).
+- **Le bouton d'équipement** est le bouton de droite de la manette (B) et F au
+  clavier, lu à sa place. Il ne sert à aucune des cinq actions ni à la marche.
+  Il part à l'image où il est pressé, n'est pas jugé sur le temps, et ne
+  nourrit ni le combo ni l'ultime. Un bouton tenu n'échange qu'une fois.
+- **À `rayonDuButin` (1,8 m) du seuil**, à plat, il échange ce qui est au sol
+  avec ce que porte son emplacement : l'objet s'équipe, et l'ancien prend sa
+  place au sol (rien, si l'emplacement était vide : la forme se cache). Le
+  même bouton échange de nouveau, tant que le héros n'a pas passé la porte.
+  Hors de portée, il ne fait rien ; entrées coupées (la pause) ou combat
+  suspendu (la pause, le héros tombé), non plus. La pression de B qui ferme la
+  pause n'équipe pas.
+- **Une note sonne à la pression**, tout de suite, une note de synthèse
+  (`SonDeReussite`, comme celle de l'ultime) à la fréquence de la rareté de
+  l'objet équipé, ou de celui reposé au sol quand on reprend rien.
+- Le plafond des couches suit l'équipement à l'image de la pression, et
+  l'aperçu part au début de mesure suivant (« Le combo et les couches »).
+- **La porte franchie garde l'équipement ; la mort le vide** (« La mort et la
+  relance »). Dans les deux cas, l'objet laissé sur le seuil disparaît.
+
 ### Les réglages du butin
 
 Ces chiffres vivent dans `coeur/objets/essai.txt`, le fichier d'essai, et un
@@ -2822,7 +2875,10 @@ porte les mêmes réglages.
   lecture garderait le plancher jusqu'au premier objet sorti ; quand tous les
   rares et les légendaires sont portés, plus rien ne sortirait ;
 - le héros tombé passe avant l'aperçu, et l'aperçu ne s'allonge pas pour
-  autant.
+  autant ;
+- reprendre rien sur le seuil (rendre l'objet qu'on vient d'équiper sur un
+  emplacement vide) fait sonner la note de l'objet reposé au sol ; l'autre
+  lecture ne ferait rien sonner.
 
 ### Les réglages du seuil
 
@@ -2899,6 +2955,35 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages
   fichier. Il rend 0 si les parts suivent les poids, 1 sinon ou si le relevé est
   vide, 2 si le fichier est refusé ou un argument illisible. Sur 20 tirages, la
   graine 1 tombe pile sur 60 / 30 / 10 ; la graine 2 en est loin.
+
+Dans Unity, les tests EditMode `Larsen.Tests` :
+
+- `ButinSurLeSeuilTests` :
+  - le fichier du jeu, accepté par le cœur : 9 objets, un de chaque rareté par
+    emplacement, 0 / 1 / 2 couches, aucun effet ; l'asset du seuil entièrement
+    réglé ;
+  - sur une salle d'une vague jouée par un vrai héros, horloge posée par le
+    test, clavier et manette simulés : aucun objet pendant tout le combat ; à
+    l'image du nettoyage, un seul, celui que tirent les échantillons joués à
+    cette image, au moins rare, au sol à 2 m devant la porte, dans la salle,
+    repéré au bord de l'écran ; rien de plus aux images suivantes ;
+  - hors de portée (le rayon plus 0,1 m), ni B ni F ne font rien, ni note ; en
+    deçà (le rayon moins 0,1 m), F équipe ;
+  - à portée, B équipe, l'ancien prend la place au sol, une note de la rareté
+    sonne, le plafond suit à cette image ; tenu, il n'échange qu'une fois ; F
+    échange de nouveau ; aucun geste jugé, ni combo ni ultime ; sur un
+    emplacement vide, rien reste au sol et la forme se cache, puis la seconde
+    pression reprend l'objet ;
+  - la pression de B qui ferme la pause n'équipe pas, ni tenue ; relâché puis
+    repressé, B équipe ;
+  - la porte franchie garde l'équipement, la mort puis la relance le vident
+    (« La mort et la relance ») ; le morceau (« Le combo et les couches »).
+- `EntreesTests` : équiper est au bouton de droite et à F, et à eux seuls ;
+  aucune de ses liaisons ne sert aux cinq actions ni à la marche, et une
+  liaison posée sur le dash est vue.
+- `LegendesDesCommandesTests` : la ligne « équiper » et les touches courtes de
+  la carte, tirées des liaisons.
+- `ReglesDuHerosTests` : le tableau des réglages du seuil est égal à l'asset.
 
 ### Ce que le propriétaire essaiera au seuil
 

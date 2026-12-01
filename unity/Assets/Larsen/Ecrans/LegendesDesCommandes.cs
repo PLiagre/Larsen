@@ -71,6 +71,7 @@ namespace Larsen
             { "Parade", "parer" },
             { "Speciale", "spéciale" },
             { "Ultime", "ultime" },
+            { "Equiper", "équiper" },
             { "Ouvrir", "pause" },
         };
 
@@ -220,9 +221,27 @@ namespace Larsen
             if (manette.Count == 0) throw new InvalidOperationException(PREFIXE + "l'action " + action.name + " n'a aucune liaison de manette");
             if (clavier.Count == 0) throw new InvalidOperationException(PREFIXE + "l'action " + action.name + " n'a aucune liaison de clavier ni de souris");
 
-            string effet = EFFETS.TryGetValue(action.name, out var dire) ? dire(reglagesDuTemps) : "";
+            string effet = reglagesDuTemps != null && EFFETS.TryGetValue(action.name, out var dire) ? dire(reglagesDuTemps) : "";
             return new LigneDeCommande(action.name, verbe, string.Join(" ou ", manette), string.Join(" ou ", clavier), effet);
         }
+
+        // Les touches d'une action en mots courts, la manette puis le clavier, tirées de ses liaisons comme sa ligne : « B | F ».
+        // Un bouton de manette se dit par sa lettre, sans sa place ; plusieurs liaisons d'un côté se joignent par « ou ».
+        // `nomDeLaTouche` donne le nom d'une touche de lettre dans la disposition du joueur ; sans lui, celle du clavier
+        // courant.
+        public static string TouchesCourtes(InputAction action, Func<string, string> nomDeLaTouche = null)
+        {
+            if (action == null) throw new InvalidOperationException(PREFIXE + "aucune action dont dire les touches");
+            var ligne = Ligne(action, null, nomDeLaTouche ?? NomDeLaToucheDuJoueur);
+            return Court(ligne.manette) + " | " + Court(ligne.clavier);
+        }
+
+        // Des noms joints par « ou », chacun sans sa place entre parenthèses : « B (bouton de droite) » devient « B ».
+        static string Court(string noms) => string.Join(" ou ", noms.Split(new[] { " ou " }, StringSplitOptions.None).Select(nom =>
+        {
+            int place = nom.IndexOf(" (", StringComparison.Ordinal);
+            return place > 0 ? nom.Substring(0, place) : nom;
+        }));
 
         // La place d'une partie de composite dans l'ordre où on la dit ; une partie inconnue passe après les autres, dans
         // l'ordre où elle a été ajoutée.

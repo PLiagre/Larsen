@@ -6,6 +6,7 @@ using Larsen.Coeur;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
@@ -18,7 +19,11 @@ namespace Larsen.Tests
     //     l'arène. Le plafond des couches suit l'équipement à l'image de l'échange, et l'aperçu du nouveau plafond part au
     //     premier début de mesure après l'échantillon lu plus la marge, puis revient au combo après les mesures d'aperçu.
     //     Les références se tirent des données livrées et des débuts de mesure que le plan calcule.
-    public class ButinSurLeSeuilTests
+    //   - La salle : une salle d'une vague jouée par le même héros, sa porte, la relance, le butin du seuil et la pause ; le
+    //     clavier et la manette sont simulés par le paquet Input System. Aucun objet avant le nettoyage, un seul après, sur
+    //     le seuil ; le bouton d'équipement échange à portée et ne fait rien hors de portée ni en fermant la pause ; la
+    //     porte garde l'équipement, la mort le vide.
+    public class ButinSurLeSeuilTests : InputTestFixture
     {
         public const string CHEMIN_DES_REGLAGES = "Assets/Larsen/Butin/ReglagesDuButin.asset";
         public const string CHEMIN_DES_OBJETS = "Assets/Larsen/Butin/ObjetsDuJeu.txt";
@@ -111,6 +116,17 @@ namespace Larsen.Tests
             public SourceAudioPosee(int frequence) { Frequence = frequence; }
         }
 
+        // Une source qui ne joue rien : l'horloge ne se recale pas sur elle.
+        sealed class SortieMuette : ISortieDuMorceau
+        {
+            public long Position => 0;
+            public bool Joue => false;
+            public void Programmer(AudioClip clip, double depart) { }
+            public void Arreter() { }
+        }
+
+        Keyboard clavier;
+        Gamepad manette;
         ReglagesDuHeros reglagesDuHeros;
         ReglagesDuTemps temps;
         ReglagesDesCouches couches;
@@ -163,15 +179,22 @@ namespace Larsen.Tests
             combo.Brancher();
         }
 
-        [TearDown]
-        public void Ranger()
+        public override void Setup()
+        {
+            base.Setup();
+            clavier = InputSystem.AddDevice<Keyboard>();
+            manette = InputSystem.AddDevice<Gamepad>();
+        }
+
+        public override void TearDown()
         {
             foreach (var objet in poses)
                 if (objet != null) Object.DestroyImmediate(objet);
             poses.Clear();
             gestes = 0;
-            foreach (var reglage in new Object[] { reglagesDuHeros, temps, couches })
+            foreach (var reglage in new Object[] { reglagesDuHeros, temps, couches, reglagesDeLaSalle, fichierDeLaSalle })
                 if (reglage != null) Object.DestroyImmediate(reglage);
+            base.TearDown();
         }
 
         GameObject Poser(GameObject objet)
@@ -358,6 +381,376 @@ namespace Larsen.Tests
             Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet), "le plafond ne revient pas aux couches sans objet");
             Assert.That(Plan.CouchesVoulues, Is.EqualTo(1), "l'aperçu d'un équipement perdu continue");
             Assert.That(equipement.Porte(rare.Emplacement), Is.Null);
+            Assert.That(equipement.PremierTirage, Is.True, "la tentative suivante n'a pas son premier tirage");
+        }
+
+        // ------------------------------- la salle
+
+        static readonly string[] ENTREES = { "nord-est", "nord-ouest", "sud-est", "sud-ouest" };
+        // Une salle d'une vague d'un seul ennemi : il suffit de l'abattre pour la nettoyer.
+        const string SALLE = "vague apres 2 : contact@nord-est\n";
+        // Le temps au milieu duquel le héros entre dans le cercle : la salle s'ouvre au temps suivant, sa vague deux temps
+        // plus tard.
+        const int TEMPS_DE_L_ENTREE = 8;
+        const int OUVERTURE = TEMPS_DE_L_ENTREE + 1;
+        const float IMAGE_S = 1f / 60f;
+        // Les images où un bouton reste tenu.
+        const int IMAGES_TENUES = 30;
+        // De combien le héros se place en deçà ou au-delà du rayon du butin.
+        const float PRES_DU_BORD = 0.1f;
+
+        ReglagesDeLaSalle reglagesDeLaSalle;
+        TextAsset fichierDeLaSalle;
+        ReglagesDuButin reglagesDuButin;
+        ControleDeLaSalle salle;
+        Porte porte;
+        Relance relance;
+        ButinDuSeuil seuil;
+        EcranDuTemps pause;
+        double atteint;
+
+        // Le héros, son morceau, son combo et ce qu'il porte, puis la salle, sa porte, le butin du seuil, la relance et la
+        // pause ; les entrées du héros et de la pause sont actives.
+        void PoserLaSalle()
+        {
+            Poser();
+            reglagesDeLaSalle = SalleEnSceneTests.ReglagesLivres();
+            reglagesDuButin = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(CHEMIN_DES_REGLAGES);
+            Assert.That(reglagesDuButin, Is.Not.Null, "les réglages du butin ne sont pas à " + CHEMIN_DES_REGLAGES);
+            controle.Placer(AILLEURS + Vector3.up);
+
+            var objet = Poser(new GameObject("Salle d'essai"));
+            objet.transform.position = AILLEURS;
+            salle = objet.AddComponent<ControleDeLaSalle>();
+            salle.reglages = reglagesDeLaSalle;
+            fichierDeLaSalle = new TextAsset(SALLE);
+            salle.fichier = fichierDeLaSalle;
+            salle.catalogue = TroisEnnemisTests.CatalogueLivre();
+            salle.heros = controle;
+            salle.horloge = horloge;
+            salle.matiereDuCercle = AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Anneau.mat");
+            salle.matiereDesEntrees = AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Repere.mat");
+
+            var depart = new GameObject("Départ");
+            depart.transform.SetParent(objet.transform, false);
+            depart.transform.localPosition = new Vector3(3.5f, 0, -3.5f);
+            salle.depart = depart.transform;
+            var coins = new[] { new Vector3(7, 0, 7), new Vector3(-7, 0, 7), new Vector3(7, 0, -7), new Vector3(-7, 0, -7) };
+            salle.entrees = new Transform[ENTREES.Length];
+            for (int i = 0; i < ENTREES.Length; i++)
+            {
+                var entree = new GameObject(ENTREES[i]);
+                entree.transform.SetParent(objet.transform, false);
+                entree.transform.localPosition = coins[i];
+                salle.entrees[i] = entree.transform;
+            }
+
+            var battant = Poser(GameObject.CreatePrimitive(PrimitiveType.Cube));
+            battant.name = "Porte d'essai";
+            battant.transform.position = AILLEURS + new Vector3(0, 0.5f, 10);
+            battant.transform.localScale = new Vector3(3, 1, 0.5f);
+            porte = battant.AddComponent<Porte>();
+            salle.porte = porte;
+
+            seuil = Poser(new GameObject("Seuil d'essai")).AddComponent<ButinDuSeuil>();
+            seuil.reglages = reglagesDuButin;
+            seuil.equipement = equipement;
+            seuil.salle = salle;
+            seuil.heros = controle;
+            seuil.horloge = horloge;
+            seuil.matiere = salle.matiereDuCercle;
+            seuil.Brancher();
+
+            relance = Poser(new GameObject("Relance d'essai")).AddComponent<Relance>();
+            relance.heros = controle;
+            relance.salle = salle;
+            relance.combo = combo;
+            relance.equipement = equipement;
+            relance.seuil = seuil;
+            relance.Brancher();
+
+            pause = Poser(new GameObject("Pause d'essai")).AddComponent<EcranDuTemps>();
+            pause.horloge = horloge;
+            pause.heros = controle;
+            pause.Quitter = () => { };
+
+            controle.Entrees.Activer();
+            pause.Entrees.Activer();
+            Physics.SyncTransforms();
+            Image(TEMPS_DE_L_ENTREE - 1);
+            gestes = 0;
+        }
+
+        // Pose l'horloge audio au temps `t` du morceau, puis joue une image de la salle : le combo, la salle, le seuil.
+        void Image(double t)
+        {
+            atteint = t;
+            PoserLHorloge(t);
+            combo.Actualiser();
+            salle.Actualiser();
+            seuil.Actualiser();
+        }
+
+        // Une image du jeu par les vraies entrées, dans l'ordre du jeu : la pause, puis le héros, puis le seuil.
+        void ImageJouee()
+        {
+            pause.Traiter(pause.Entrees.Lire(temps.seuilDuStick));
+            controle.JouerUneImage(IMAGE_S);
+            seuil.Actualiser();
+        }
+
+        // Le héros lance la salle, puis abat le seul ennemi de sa vague : la salle est nettoyée à l'image rendue.
+        void Nettoyer()
+        {
+            controle.Placer(salle.depart.position + Vector3.up);
+            Image(TEMPS_DE_L_ENTREE + 0.5);
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "le héros dans le cercle ne lance pas la salle");
+            for (double t = OUVERTURE; t <= OUVERTURE + 3; t += 0.25)
+            {
+                Image(t);
+                Assert.That(seuil.Pose, Is.False, "un objet est posé avant que la salle soit nettoyée");
+                Assert.That(seuil.FormeVisible, Is.False, "une forme se voit sur le seuil avant que la salle soit nettoyée");
+            }
+            Assert.That(salle.EnnemisVivants, Is.EqualTo(1), "la vague n'est pas entrée : le test ne prouve rien");
+            salle.Ennemis[0].Encaisser(reglagesDuHeros, salle.Ennemis[0].reglages.pointsDeVie);
+            Image(OUVERTURE + 3.5);
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Nettoyee), "la salle n'est pas nettoyée");
+        }
+
+        // Place le héros à `distance` du seuil, à plat, du côté de la salle.
+        void PlacerAuSeuil(float distance)
+        {
+            controle.Placer(seuil.Seuil + new Vector3(distance, 0, 0) + Vector3.up);
+            Physics.SyncTransforms();
+        }
+
+        // Presse `bouton` pour une image, puis le tient `IMAGES_TENUES` images, puis le relâche.
+        void PresserEtTenir(UnityEngine.InputSystem.Controls.ButtonControl bouton)
+        {
+            Press(bouton);
+            ImageJouee();
+            for (int i = 0; i < IMAGES_TENUES; i++)
+            {
+                InputSystem.Update();
+                ImageJouee();
+            }
+            Release(bouton);
+            ImageJouee();
+        }
+
+        // Rouge d'abord : pendant tout le combat, rien sur le seuil ; à l'image du nettoyage, un seul objet, tiré sur les
+        // échantillons joués à cette image, posé au sol à `distanceDuSeuil` devant la porte, dans la salle, repéré au bord
+        // de l'écran. Le premier objet de la tentative est au moins rare.
+        [Test]
+        public void AucunObjetAvantLeNettoyageUnSeulApresADeuxMetresDevantLaPorte()
+        {
+            PoserLaSalle();
+            Nettoyer();
+            long graine = horloge.EchantillonsJoues;
+
+            Assert.That(seuil.Pose, Is.True, "aucun objet n'est posé sur le seuil de la salle nettoyée");
+            Assert.That(seuil.AuSol, Is.Not.Null);
+            Assert.That(seuil.FormeVisible, Is.True, "l'objet du seuil ne se voit pas");
+            Assert.That(seuil.GetComponentsInChildren<MeshRenderer>().Count(r => r.enabled && r.gameObject.activeInHierarchy), Is.EqualTo(1), "il n'y a pas un seul objet sur le seuil");
+
+            var attendu = new Tirage(Butin, (ulong)graine, true).Tirer(new Equipement(Butin));
+            Assert.That(seuil.AuSol, Is.SameAs(attendu), "l'objet n'est pas celui que tirent les échantillons joués à l'image du nettoyage");
+            Assert.That(seuil.AuSol.Rarete, Is.Not.EqualTo(Rarete.Commun), "le premier objet de la tentative est commun");
+            Assert.That(equipement.PremierTirage, Is.False, "le premier tirage de la tentative n'est pas compté");
+
+            var porteAuSol = porte.transform.position;
+            porteAuSol.y = salle.depart.position.y;
+            Assert.That(Vector3.Distance(seuil.Seuil, porteAuSol), Is.EqualTo(reglagesDuButin.distanceDuSeuil).Within(1e-4f), "l'objet n'est pas à la distance du seuil de la porte");
+            Assert.That(Vector3.Dot(porteAuSol - seuil.Seuil, porte.transform.forward), Is.GreaterThan(0), "l'objet est posé hors de la salle");
+            Assert.That(seuil.Seuil.y, Is.EqualTo(salle.depart.position.y).Within(1e-4f), "le seuil n'est pas au sol");
+            Assert.That(seuil.Forme.transform.position.y - seuil.Seuil.y, Is.EqualTo(reglagesDuButin.hauteurDeLObjet).Within(1e-4f));
+            Assert.That(salle.PointsAReperer, Does.Contain(seuil.Forme.transform), "l'objet du seuil n'est pas repéré au bord de l'écran");
+
+            // La salle nettoyée ne pose rien de plus aux images suivantes.
+            Image(OUVERTURE + 4);
+            Image(OUVERTURE + 5);
+            Assert.That(seuil.GetComponentsInChildren<MeshRenderer>().Count(r => r.enabled && r.gameObject.activeInHierarchy), Is.EqualTo(1));
+            Assert.That(seuil.AuSol, Is.SameAs(attendu));
+        }
+
+        // Hors de portée, le bouton ne fait rien ; juste en deçà du rayon, le même bouton équipe.
+        [Test]
+        public void HorsDePorteeLeBoutonNeFaitRien()
+        {
+            PoserLaSalle();
+            Nettoyer();
+            var auSol = seuil.AuSol;
+
+            PlacerAuSeuil(reglagesDuButin.rayonDuButin + PRES_DU_BORD);
+            Assert.That(seuil.HerosAPortee(), Is.False);
+            PresserEtTenir(clavier.fKey);
+            PresserEtTenir(manette.buttonEast);
+            Assert.That(seuil.Echanges, Is.EqualTo(0), "le bouton hors de portée échange l'objet");
+            Assert.That(seuil.AuSol, Is.SameAs(auSol));
+            Assert.That(equipement.Porte(auSol.Emplacement), Is.Null, "le bouton hors de portée équipe l'objet");
+            Assert.That(seuil.NotesJouees, Is.EqualTo(0), "le bouton hors de portée fait sonner une note");
+
+            PlacerAuSeuil(reglagesDuButin.rayonDuButin - PRES_DU_BORD);
+            Assert.That(seuil.HerosAPortee(), Is.True);
+            PresserEtTenir(clavier.fKey);
+            Assert.That(equipement.Porte(auSol.Emplacement), Is.SameAs(auSol), "à portée, le bouton n'équipe pas : le test ne prouve rien");
+        }
+
+        // À portée, le bouton (B puis F) échange ce qui est au sol avec ce que porte l'emplacement : l'ancien prend la
+        // place au sol, et une seconde pression échange de nouveau. Chaque pression, à son image, fait sonner une note,
+        // change le plafond, et n'est jugée comme aucun geste ; un bouton tenu n'échange qu'une fois.
+        [Test]
+        public void APorteeLeBoutonEquipeEtLAncienPrendLaPlaceAuSol()
+        {
+            PoserLaSalle();
+            Nettoyer();
+            var nouveau = seuil.AuSol;
+            var ancien = Butin.Objets.First(o => o.Emplacement == nouveau.Emplacement && !ReferenceEquals(o, nouveau));
+            equipement.Echanger(ancien.Emplacement, ancien);
+            int plafondAvecLAncien = combo.Plafond;
+            int combo0 = combo.Valeur;
+            int charge = controle.Automate.ChargeDeLUltime;
+            PlacerAuSeuil(reglagesDuButin.rayonDuButin - PRES_DU_BORD);
+            gestes = 0;
+
+            Press(manette.buttonEast);
+            ImageJouee();
+            Assert.That(equipement.Porte(nouveau.Emplacement), Is.SameAs(nouveau), "le bouton de droite n'équipe pas l'objet du seuil");
+            Assert.That(seuil.AuSol, Is.SameAs(ancien), "l'ancien objet ne prend pas la place du nouveau au sol");
+            Assert.That(seuil.FormeVisible, Is.True);
+            Assert.That(seuil.NotesJouees, Is.EqualTo(1), "aucune note ne sonne à la pression");
+            Assert.That(seuil.DerniereNote, Is.EqualTo(nouveau.Rarete));
+            Assert.That(combo.Plafond, Is.EqualTo(Math.Min(Butin.CouchesSansObjet + nouveau.Couches, couches.couchesDisponibles)), "le plafond ne suit pas l'équipement à l'image de la pression");
+            for (int i = 0; i < IMAGES_TENUES; i++)
+            {
+                InputSystem.Update();
+                ImageJouee();
+            }
+            Release(manette.buttonEast);
+            ImageJouee();
+            Assert.That(seuil.Echanges, Is.EqualTo(1), "le bouton tenu échange encore");
+
+            Press(clavier.fKey);
+            ImageJouee();
+            Release(clavier.fKey);
+            ImageJouee();
+            Assert.That(equipement.Porte(nouveau.Emplacement), Is.SameAs(ancien), "une seconde pression ne rend pas l'ancien");
+            Assert.That(seuil.AuSol, Is.SameAs(nouveau), "une seconde pression ne repose pas le nouveau au sol");
+            Assert.That(combo.Plafond, Is.EqualTo(plafondAvecLAncien));
+            Assert.That(seuil.NotesJouees, Is.EqualTo(2));
+
+            Assert.That(gestes, Is.EqualTo(0), "équiper est jugé comme un geste");
+            Assert.That(combo.Valeur, Is.EqualTo(combo0), "équiper change le combo");
+            Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(charge), "équiper charge l'ultime");
+            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre), "le bouton d'équipement lance une action du héros");
+        }
+
+        // Un emplacement vide : l'objet s'équipe et rien reste au sol, la forme se cache ; la seconde pression le reprend,
+        // l'emplacement est de nouveau vide et la forme revient.
+        [Test]
+        public void SurUnEmplacementVideLaSecondePressionReprendLObjet()
+        {
+            PoserLaSalle();
+            Nettoyer();
+            var objet = seuil.AuSol;
+            PlacerAuSeuil(reglagesDuButin.rayonDuButin - PRES_DU_BORD);
+
+            PresserEtTenir(manette.buttonEast);
+            Assert.That(equipement.Porte(objet.Emplacement), Is.SameAs(objet));
+            Assert.That(seuil.AuSol, Is.Null, "l'emplacement vide ne laisse pas rien au sol");
+            Assert.That(seuil.FormeVisible, Is.False, "la forme se voit alors que rien n'est au sol");
+            Assert.That(salle.PointsAReperer, Has.No.Member(seuil.Forme.transform), "rien au sol est encore repéré");
+            Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet + objet.Couches));
+
+            PresserEtTenir(clavier.fKey);
+            Assert.That(equipement.Porte(objet.Emplacement), Is.Null, "la seconde pression ne reprend pas l'objet");
+            Assert.That(seuil.AuSol, Is.SameAs(objet));
+            Assert.That(seuil.FormeVisible, Is.True);
+            Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet), "le plafond ne revient pas à celui d'un héros qui ne porte rien");
+            Assert.That(seuil.NotesJouees, Is.EqualTo(2));
+        }
+
+        // Le bouton de droite est aussi celui qui ferme la pause : la pression qui la ferme n'équipe pas, ni tant qu'elle
+        // reste tenue. Relâché puis repressé, il équipe.
+        [Test]
+        public void LaPressionDeBQuiFermeLaPauseNEquipePas()
+        {
+            PoserLaSalle();
+            Nettoyer();
+            PlacerAuSeuil(reglagesDuButin.rayonDuButin - PRES_DU_BORD);
+
+            Press(clavier.escapeKey);
+            ImageJouee();
+            Release(clavier.escapeKey);
+            ImageJouee();
+            Assert.That(pause.Ouvert, Is.True, "Échap n'ouvre pas la pause");
+
+            Press(manette.buttonEast);
+            ImageJouee();
+            Assert.That(pause.Ouvert, Is.False, "le bouton de droite ne reprend pas");
+            for (int i = 0; i < IMAGES_TENUES; i++)
+            {
+                InputSystem.Update();
+                ImageJouee();
+            }
+            Release(manette.buttonEast);
+            ImageJouee();
+            Assert.That(seuil.Echanges, Is.EqualTo(0), "la pression qui ferme la pause équipe l'objet");
+            Assert.That(seuil.NotesJouees, Is.EqualTo(0));
+
+            PresserEtTenir(manette.buttonEast);
+            Assert.That(seuil.Echanges, Is.EqualTo(1), "la pause fermée, le bouton de droite n'équipe pas : le test ne prouve rien");
+        }
+
+        // La porte franchie relance la salle, une fois, et le héros garde ce qu'il porte : le plafond reste, l'objet laissé
+        // disparaît. Une seconde salle nettoyée pose un objet que le héros ne porte pas, sans plancher.
+        [Test]
+        public void LaPorteFranchieRelanceLaSalleEtGardeLEquipement()
+        {
+            PoserLaSalle();
+            Nettoyer();
+            var porte0 = seuil.AuSol;
+            PlacerAuSeuil(reglagesDuButin.rayonDuButin - PRES_DU_BORD);
+            PresserEtTenir(manette.buttonEast);
+            int plafond = combo.Plafond;
+            Assert.That(plafond, Is.GreaterThan(Butin.CouchesSansObjet), "l'objet équipé n'ouvre aucune couche : le test ne prouve rien");
+
+            controle.Placer(porte.transform.position + Vector3.forward * 1.5f);
+            Physics.SyncTransforms();
+            Image(OUVERTURE + 6);
+            Assert.That(relance.Relances, Is.EqualTo(1), "franchir la porte ne relance pas la salle");
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente));
+            Assert.That(equipement.Porte(porte0.Emplacement), Is.SameAs(porte0), "la porte franchie fait perdre l'équipement");
+            Assert.That(combo.Valeur, Is.EqualTo(0), "la salle relancée garde le combo");
+            Assert.That(combo.Plafond, Is.EqualTo(plafond), "la porte franchie fait perdre le plafond porté");
+            Assert.That(seuil.Pose, Is.False, "l'objet laissé reste sur le seuil");
+            Assert.That(seuil.FormeVisible, Is.False);
+            Assert.That(salle.PointsAReperer, Is.Empty, "l'objet laissé est encore repéré");
+            Assert.That(equipement.PremierTirage, Is.False, "la porte franchie ouvre une nouvelle tentative");
+        }
+
+        // La mort puis la relance vident l'équipement : le plafond revient aux couches sans objet, l'objet laissé disparaît,
+        // et la tentative suivante a de nouveau son premier tirage.
+        [Test]
+        public void LaMortPuisLaRelanceVidentLEquipementEtLePlafondRevientADeux()
+        {
+            PoserLaSalle();
+            Nettoyer();
+            var objet = seuil.AuSol;
+            PlacerAuSeuil(reglagesDuButin.rayonDuButin - PRES_DU_BORD);
+            PresserEtTenir(manette.buttonEast);
+            Assert.That(equipement.Porte(objet.Emplacement), Is.SameAs(objet));
+            Assert.That(combo.Plafond, Is.GreaterThan(Butin.CouchesSansObjet), "l'objet équipé n'ouvre aucune couche : le test ne prouve rien");
+
+            controle.Recevoir(controle.PointsDeVie);
+            Assert.That(controle.Tombe, Is.True);
+            relance.Relancer();
+            Assert.That(equipement.Porte(objet.Emplacement), Is.Null, "la relance après la mort garde l'équipement");
+            Assert.That(equipement.Equipement.Portes, Is.Empty);
+            Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet), "le plafond ne revient pas aux couches sans objet");
+            Assert.That(Butin.CouchesSansObjet, Is.EqualTo(2));
+            Assert.That(seuil.Pose, Is.False, "l'objet laissé reste sur le seuil");
+            Assert.That(seuil.FormeVisible, Is.False);
             Assert.That(equipement.PremierTirage, Is.True, "la tentative suivante n'a pas son premier tirage");
         }
     }
