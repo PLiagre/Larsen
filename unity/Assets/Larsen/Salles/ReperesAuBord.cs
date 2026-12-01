@@ -7,7 +7,7 @@ namespace Larsen
     // Où un point du monde se montre : à l'écran, ou par un repère collé au bord, dans le sens où il est.
     public readonly struct PlaceAuBord
     {
-        // Le point tient à l'écran : il n'a pas de repère.
+        // Le point tient à l'écran, hors de l'interface : il n'a pas de repère.
         public bool Visible { get; }
         // La place du repère, en pixels d'écran depuis le coin bas gauche ; celle du point quand il se voit et qu'il est
         // devant la caméra.
@@ -27,13 +27,20 @@ namespace Larsen
     // Les repères au bord de l'écran : pour chaque ennemi en vie et chaque entrée allumée de la salle que l'écran ne montre
     // pas, un losange collé au bord, du côté où il est, la pointe tournée vers lui. Rien pour ce qui se voit. Ils se
     // taisent quand un écran a pris la main (la pause ouverte) et quand le héros est tombé.
+    //   - Un point se voit s'il tombe à l'écran hors des rectangles de l'interface (`RectanglesDeLInterface` : les deux
+    //     jauges, la rangée du combo, le bandeau, le rappel de la pause), chacun calculé de ses réglages par la fonction
+    //     de son écran. Un point caché sous l'un d'eux se repère comme un point hors de l'écran.
+    //   - Le repère se pose sur la droite qui va du milieu de l'écran vers le point, au premier bord rencontré : celui
+    //     de l'écran ou celui d'un rectangle de l'interface, à la marge plus la moitié de sa taille. Il ne couvre donc
+    //     jamais l'interface, et sa pointe va vers le point.
     //   - La salle les ajoute à son objet en jeu ; ils ne sont jamais posés dans la scène. Ils se placent après que la
     //     caméra a suivi le héros, sur la caméra principale, ou celle qu'on leur donne.
     //   - Leur toile passe par-dessus le jeu et le bandeau, sous la pause et l'écran de mort ; elle ne reçoit aucune
     //     entrée. Leur couleur est froide, jamais celle du danger.
     //   - `Placer` dit, sans rien toucher, où va le repère d'un point ; un point derrière la caméra est hors de l'écran,
     //     du côté où il est. L'écran est jugé à la taille qu'on lui donne, avec l'objectif de la caméra.
-    // Taille, largeur, marge et couleur viennent des réglages de la salle.
+    // Taille, largeur, marge et couleur viennent des réglages de la salle ; les rectangles de l'interface, des réglages
+    // du héros de la salle et des couches de son morceau.
     // Après la caméra du héros, qui suit dans son LateUpdate à l'ordre par défaut.
     [DefaultExecutionOrder(1)]
     public sealed class ReperesAuBord : MonoBehaviour
@@ -51,6 +58,7 @@ namespace Larsen
         readonly List<Losange> losanges = new List<Losange>();
         readonly List<(Vector3 point, PlaceAuBord place)> montres = new List<(Vector3 point, PlaceAuBord place)>();
         readonly List<Vector3> points = new List<Vector3>();
+        readonly List<Rect> rectangles = new List<Rect>();
 
         public Canvas Toile => toile != null ? toile.GetComponent<Canvas>() : null;
         // Les points repérés à la dernière actualisation, chacun avec la place de son repère.
@@ -101,16 +109,20 @@ namespace Larsen
             Montrer(camera, largeur, hauteur, points);
         }
 
-        // Un repère pour chaque point de `aMontrer` que l'écran ne montre pas ; les autres losanges se cachent.
+        // Un repère pour chaque point de `aMontrer` que l'écran ne montre pas, hors de l'interface du héros de la salle ;
+        // les autres losanges se cachent.
         public void Montrer(Camera camera, int largeur, int hauteur, IReadOnlyList<Vector3> aMontrer)
         {
             montres.Clear();
             var reglages = Reglages;
             if (camera != null && reglages != null && largeur > 0 && hauteur > 0)
             {
+                var heros = salle != null ? salle.heros : null;
+                var horloge = heros != null ? heros.horloge : null;
+                Remplir(rectangles, heros != null ? heros.reglages : null, horloge != null ? horloge.couches : null, largeur, hauteur);
                 foreach (var point in aMontrer)
                 {
-                    var place = Placer(camera, largeur, hauteur, point, reglages.tailleDUnRepereAuBord, reglages.margeDesReperesAuBord);
+                    var place = Placer(camera, largeur, hauteur, point, reglages.tailleDUnRepereAuBord, reglages.margeDesReperesAuBord, rectangles);
                     if (!place.Visible) montres.Add((point, place));
                 }
             }
@@ -152,11 +164,35 @@ namespace Larsen
             return losange;
         }
 
+        // Les rectangles de l'interface sur un écran de `largeur` × `hauteur` pixels, en pixels d'écran depuis le coin bas
+        // gauche : la jauge de vie, la jauge de l'ultime, la rangée du combo, le bandeau et le rappel de la pause, chacun
+        // de la fonction de son écran. Sans couches, le compteur du combo ne pose pas sa rangée : elle n'y est pas. Sans
+        // réglages du héros, aucun.
+        public static List<Rect> RectanglesDeLInterface(ReglagesDuHeros heros, ReglagesDesCouches couches, int largeur, int hauteur)
+        {
+            var liste = new List<Rect>();
+            Remplir(liste, heros, couches, largeur, hauteur);
+            return liste;
+        }
+
+        static void Remplir(List<Rect> liste, ReglagesDuHeros heros, ReglagesDesCouches couches, int largeur, int hauteur)
+        {
+            liste.Clear();
+            if (heros == null) return;
+            liste.Add(JaugeDeVie.Rectangle(heros, hauteur));
+            liste.Add(JaugeDeLUltime.Rectangle(heros, hauteur));
+            if (couches != null) liste.Add(CompteurDuCombo.RectangleDeLaRangee(heros, couches, hauteur));
+            liste.Add(BandeauDeLArene.Rectangle(heros, largeur, hauteur));
+            liste.Add(PanneauDesCommandes.RectangleDuRappel(heros));
+        }
+
         // Où va le repère de `point` sur un écran de `largeur` × `hauteur` pixels vu par `camera` : rien s'il tient à
-        // l'écran, devant la caméra ; sinon collé au bord, à `marge` pixels plus la moitié de `taille` du bord, sur la
-        // droite qui va du milieu de l'écran vers le point. Un point derrière la caméra se repère du côté où il est dans
-        // le plan de la caméra.
-        public static PlaceAuBord Placer(Camera camera, int largeur, int hauteur, Vector3 point, float taille, float marge)
+        // l'écran, devant la caméra, hors de tous les rectangles de `interfaceDeLEcran` ; sinon sur la droite qui va du
+        // milieu de l'écran vers le point, au premier bord rencontré : celui de l'écran, ou celui d'un rectangle de
+        // l'interface, à `marge` pixels plus la moitié de `taille` de lui. Un point derrière la caméra se repère du côté où
+        // il est dans le plan de la caméra.
+        public static PlaceAuBord Placer(Camera camera, int largeur, int hauteur, Vector3 point, float taille, float marge,
+            IReadOnlyList<Rect> interfaceDeLEcran)
         {
             var centre = new Vector2(largeur, hauteur) * MOITIE;
             var dansLaCamera = camera.worldToCameraMatrix.MultiplyPoint(point);
@@ -166,7 +202,7 @@ namespace Larsen
             if (devant)
             {
                 var ecran = PointALEcran(camera, largeur, hauteur, point);
-                if (new Rect(0, 0, largeur, hauteur).Contains(ecran)) return new PlaceAuBord(true, ecran, 0);
+                if (new Rect(0, 0, largeur, hauteur).Contains(ecran) && !SousLInterface(ecran, interfaceDeLEcran)) return new PlaceAuBord(true, ecran, 0);
                 sens = ecran - centre;
             }
             else
@@ -178,8 +214,52 @@ namespace Larsen
             var demi = new Vector2(Mathf.Max(0, centre.x - retrait), Mathf.Max(0, centre.y - retrait));
             float parX = Mathf.Abs(sens.x) > 0 ? demi.x / Mathf.Abs(sens.x) : float.PositiveInfinity;
             float parY = Mathf.Abs(sens.y) > 0 ? demi.y / Mathf.Abs(sens.y) : float.PositiveInfinity;
-            var position = centre + sens * Mathf.Min(parX, parY);
+            float jusqua = Mathf.Min(parX, parY);
+            if (interfaceDeLEcran != null)
+            {
+                foreach (var rectangle in interfaceDeLEcran)
+                {
+                    var elargi = Rect.MinMaxRect(rectangle.xMin - retrait, rectangle.yMin - retrait, rectangle.xMax + retrait, rectangle.yMax + retrait);
+                    if (Entree(centre, sens, elargi, out float entree) && entree < jusqua) jusqua = entree;
+                }
+            }
+            var position = centre + sens * jusqua;
             return new PlaceAuBord(false, position, Mathf.Atan2(sens.y, sens.x) * Mathf.Rad2Deg);
+        }
+
+        // Vrai si le point d'écran `ecran` tombe dans un des rectangles de l'interface.
+        public static bool SousLInterface(Vector2 ecran, IReadOnlyList<Rect> interfaceDeLEcran)
+        {
+            if (interfaceDeLEcran == null) return false;
+            foreach (var rectangle in interfaceDeLEcran)
+                if (rectangle.Contains(ecran)) return true;
+            return false;
+        }
+
+        // Le pas où la demi-droite partie de `depart`, dans le sens `sens`, entre dans `rectangle` : vrai s'il y entre
+        // devant le départ ; faux si elle le manque ou si elle part de dedans.
+        static bool Entree(Vector2 depart, Vector2 sens, Rect rectangle, out float pas)
+        {
+            pas = 0;
+            float entree = float.NegativeInfinity;
+            float sortie = float.PositiveInfinity;
+            for (int axe = 0; axe < 2; axe++)
+            {
+                float d = depart[axe], s = sens[axe];
+                float min = axe == 0 ? rectangle.xMin : rectangle.yMin;
+                float max = axe == 0 ? rectangle.xMax : rectangle.yMax;
+                if (Mathf.Abs(s) <= 0)
+                {
+                    if (d < min || d > max) return false;
+                    continue;
+                }
+                float a = (min - d) / s, b = (max - d) / s;
+                entree = Mathf.Max(entree, Mathf.Min(a, b));
+                sortie = Mathf.Min(sortie, Mathf.Max(a, b));
+            }
+            if (entree > sortie || !(entree > 0)) return false;
+            pas = entree;
+            return true;
         }
 
         // Le point d'écran de `point`, devant la caméra, sur un écran de `largeur` × `hauteur` pixels : la projection de

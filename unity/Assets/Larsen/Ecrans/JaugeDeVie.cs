@@ -60,6 +60,20 @@ namespace Larsen
             marques.Clear();
         }
 
+        // La gauche de la première marque, en pixels depuis le bord gauche : après la largeur réservée au mot « Vie » et son
+        // écart.
+        static float DebutDesMarques(ReglagesDuHeros r) => r.margeDeLaJauge + r.largeurDuMotVie + r.ecartDuMotVie;
+
+        // Le rectangle de la jauge en pixels d'écran depuis le coin bas gauche, sur un écran de `hauteur` pixels de haut :
+        // du mot « Vie » au bout de la dernière marque, sur la hauteur d'une marque, à la marge du coin haut gauche. Il se
+        // calcule des réglages, comme `Fabriquer` pose le mot et les marques, jamais du texte mesuré.
+        public static Rect Rectangle(ReglagesDuHeros r, float hauteur)
+        {
+            float finDesMarques = DebutDesMarques(r) + r.pointsDeVie * r.tailleDUneMarque + Mathf.Max(0, r.pointsDeVie - 1) * r.ecartEntreLesMarques;
+            float droite = Mathf.Max(r.margeDeLaJauge + r.largeurDuMotVie, finDesMarques);
+            return Rect.MinMaxRect(r.margeDeLaJauge, hauteur - r.margeDeLaJauge - r.tailleDUneMarque, droite, hauteur - r.margeDeLaJauge);
+        }
+
         // Fabrique la toile une seule fois : le mot « Vie » au coin haut gauche, puis une image carrée par point de vie,
         // alignées de gauche à droite après lui. Aucun EventSystem : la jauge ne reçoit aucune entrée.
         public void Fabriquer()
@@ -86,7 +100,7 @@ namespace Larsen
             motVie.color = reglages.couleurDuMotVie;
             motVie.raycastTarget = false;
 
-            float debutDesMarques = reglages.margeDeLaJauge + reglages.largeurDuMotVie + reglages.ecartDuMotVie;
+            float debutDesMarques = DebutDesMarques(reglages);
             var cote = new Vector2(reglages.tailleDUneMarque, reglages.tailleDUneMarque);
             for (int i = 0; i < reglages.pointsDeVie; i++)
             {

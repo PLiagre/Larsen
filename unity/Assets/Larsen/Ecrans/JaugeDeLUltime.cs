@@ -68,6 +68,23 @@ namespace Larsen
         // Le haut de la jauge, en pixels sous le haut de l'écran : sous la jauge de vie, à son écart.
         public static float Haut(ReglagesDuHeros r) => r.margeDeLaJauge + r.tailleDUneMarque + r.ecartDeLaJaugeDeLUltime;
 
+        // La gauche du premier cran, en pixels depuis le bord gauche : sous la première marque de vie, les deux jauges
+        // s'alignent.
+        static float DebutDesCrans(ReglagesDuHeros r) => r.margeDeLaJauge + Mathf.Max(r.largeurDuMotUltime, r.largeurDuMotVie) + r.ecartDuMotVie;
+
+        // La gauche du mot « prêt » : après le dernier cran, à l'écart du mot « Vie ».
+        static float GaucheDuMotPret(ReglagesDuHeros r) =>
+            DebutDesCrans(r) + r.chargeMaximaleDeLUltime * (r.tailleDUnCran + r.ecartEntreLesCrans) + r.ecartDuMotVie - r.ecartEntreLesCrans;
+
+        // Le rectangle de la jauge en pixels d'écran depuis le coin bas gauche, sur un écran de `hauteur` pixels de haut :
+        // du mot « Ultime » au bout de la place du mot « prêt », montré ou non, sur la hauteur d'un cran. Il se calcule des
+        // réglages, comme `Fabriquer` pose les mots et les crans, jamais du texte mesuré.
+        public static Rect Rectangle(ReglagesDuHeros r, float hauteur)
+        {
+            float haut = Haut(r);
+            return Rect.MinMaxRect(r.margeDeLaJauge, hauteur - haut - r.tailleDUnCran, GaucheDuMotPret(r) + r.largeurDuMotUltime, hauteur - haut);
+        }
+
         // Fabrique la toile une seule fois : le mot à la marge gauche, puis un cran par cran de charge, de gauche à droite.
         // Aucun EventSystem : la jauge ne reçoit aucune entrée.
         public void Fabriquer()
@@ -82,8 +99,7 @@ namespace Larsen
             float haut = Haut(r);
             mot = Ecrire("Mot Ultime", MOT, r.margeDeLaJauge, haut, r);
 
-            // Les crans commencent sous la première marque de vie : les deux jauges s'alignent.
-            float debut = r.margeDeLaJauge + Mathf.Max(r.largeurDuMotUltime, r.largeurDuMotVie) + r.ecartDuMotVie;
+            float debut = DebutDesCrans(r);
             var cote = new Vector2(r.tailleDUnCran, r.tailleDUnCran);
             for (int i = 0; i < r.chargeMaximaleDeLUltime; i++)
             {
@@ -96,7 +112,7 @@ namespace Larsen
                 cran.raycastTarget = false;
                 crans.Add(cran);
             }
-            motPret = Ecrire("Mot prêt", MOT_PRET, debut + r.chargeMaximaleDeLUltime * (r.tailleDUnCran + r.ecartEntreLesCrans) + r.ecartDuMotVie - r.ecartEntreLesCrans, haut, r);
+            motPret = Ecrire("Mot prêt", MOT_PRET, GaucheDuMotPret(r), haut, r);
             Colorier();
         }
 

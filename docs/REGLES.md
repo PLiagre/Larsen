@@ -2186,17 +2186,27 @@ combat atteint.
   Une vague partie par les ennemis restants entre sans compte, sans allumer ses
   entrées.
 - **Les repères au bord de l'écran** (`ReperesAuBord`, que la salle ajoute à son
-  objet en jeu). Chaque ennemi en vie et chaque entrée allumée que l'écran ne
-  montre pas a son repère : un losange collé au bord, à
-  `margeDesReperesAuBord` du bord, sur la droite qui va du milieu de l'écran vers
-  lui, la pointe tournée vers lui ; un point derrière la caméra se repère du
-  côté où il est. Rien pour ce qui se voit, pour un ennemi tombé, sous la pause
-  ni sous l'écran de mort. Leur toile passe au-dessus du jeu et du bandeau, sous
-  la pause, ne reçoit aucune entrée, et leur couleur est froide
-  (`couleurDesReperesAuBord`), jamais celle du danger. Depuis le cercle, avec la
-  caméra de la scène, l'entrée `nord-est` se voit en haut de l'écran, la
+  objet en jeu). Un point se voit s'il tombe à l'écran, devant la caméra, hors
+  des rectangles de l'interface : la jauge de vie, la jauge de l'ultime, la
+  rangée du combo, le bandeau et le rappel de la pause, chacun calculé de ses
+  réglages par la fonction de son écran (`JaugeDeVie.Rectangle`,
+  `JaugeDeLUltime.Rectangle`, `CompteurDuCombo.RectangleDeLaRangee`,
+  `BandeauDeLArene.Rectangle`, `PanneauDesCommandes.RectangleDuRappel`), jamais
+  d'un chiffre recopié. Chaque ennemi en vie et chaque entrée allumée qui ne se
+  voit pas, hors de l'écran ou caché sous l'interface, a son repère : un losange
+  sur la droite qui va du milieu de l'écran vers lui, arrêté au premier bord
+  rencontré, celui de l'écran ou celui d'un rectangle de l'interface, à
+  `margeDesReperesAuBord` plus la moitié d'un repère de lui ; il ne couvre donc
+  jamais l'interface, et sa pointe est tournée vers le point. Un point derrière
+  la caméra se repère du côté où il est. Rien pour ce qui se voit, pour un
+  ennemi tombé, sous la pause ni sous l'écran de mort. Leur toile passe au-dessus
+  du jeu et du bandeau, sous la pause, ne reçoit aucune entrée, et leur couleur
+  est froide (`couleurDesReperesAuBord`), jamais celle du danger. Depuis le
+  cercle, avec la caméra de la scène, l'entrée `nord-est` se voit en haut à
+  gauche de l'écran, tout contre les jauges sans passer dessous, et la
   `nord-ouest` est au-delà du bord gauche : pendant le compte, elle seule a son
-  repère.
+  repère. Le héros qui se place pour que le disque nord-est passe sous les
+  jauges lui voit un repère au bord de l'interface.
 - **Le répit.** Un héros qui lance la salle livrée et reste immobile dans le
   cercle n'est pas touché avant `tempsAvantLePremierCoup` temps après
   l'ouverture. Mesuré en jouant la salle livrée aux mesures de la scène : son
@@ -2337,12 +2347,21 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   fichier avec `apres 4` tombe sous le plancher (11,2 temps).
 - `ReperesAuBordTests` joue la même salle, avec la caméra de la scène qui suit
   le héros, à 1280 × 720, 1600 × 900, 1920 × 1080 et 1280 × 800 : chaque entrée
-  allumée et chaque ennemi en vie hors de l'écran a son repère, au bord, du côté
-  où il est, la pointe vers lui ; rien de ce qui se voit n'en a ; de l'entrée de
-  la première vague à son premier coup, chaque ennemi se voit ou est repéré à
-  chaque image, et l'échantillon doit montrer les deux ; un ennemi tombé, la
-  pause et l'écran de mort n'ont aucun repère ; la toile est sous la pause, sans
-  entrée, à la couleur et à la taille des réglages.
+  allumée et chaque ennemi en vie qui ne se voit pas, hors de l'écran ou sous
+  l'interface, a son repère au premier bord rencontré, sans couvrir l'interface,
+  du côté où il est, la pointe vers lui ; rien de ce qui se voit n'en a. Les
+  rectangles de l'interface sont ceux de la fonction de chaque écran, et celui
+  de chaque jauge borde exactement ce qu'elle fabrique. Un point du sol vu au
+  milieu de chaque rectangle est repéré, un point de l'écran libre ne l'est pas
+  (la règle d'avant, qui ne regardait que l'écran, échoue ici). Depuis le
+  cercle, à chaque image du compte, chaque entrée allumée se voit ou est
+  repérée, et l'échantillon doit montrer les deux ; le héros placé pour que
+  l'entrée nord-est passe sous la jauge de vie la voit repérée à chaque image
+  d'un temps (la règle d'avant échoue aussi). De l'entrée de la première vague à
+  son premier coup, chaque ennemi se voit ou est repéré à chaque image, et
+  l'échantillon doit montrer les deux ; un ennemi tombé, la pause et l'écran de
+  mort n'ont aucun repère ; la toile est sous la pause, sans entrée, à la
+  couleur et à la taille des réglages.
 - `EnnemiTests` : l'ennemi décide son attaque au pas même qui l'amène à sa
   portée, même quand le reste est plus court que le plus petit pas d'un corps.
 - `AreneTests` : la scène ne pose aucun ennemi ; sa salle est reliée à son

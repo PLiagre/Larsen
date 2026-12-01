@@ -342,11 +342,21 @@ namespace Larsen.Captures
             return place.Visible;
         }
 
-        // Là où se montre `point` dans la photo : à l'écran, ou par son repère au bord.
+        // Là où se montre `point` dans la photo : à l'écran hors de l'interface du héros de la salle, ou par son repère au
+        // bord.
         static PlaceAuBord Placer(Camera camera, Vector3 point)
         {
-            var reglages = Retrouver<ControleDeLaSalle>().reglages;
-            return ReperesAuBord.Placer(camera, Capture.LARGEUR, Capture.HAUTEUR, point, reglages.tailleDUnRepereAuBord, reglages.margeDesReperesAuBord);
+            var salle = Retrouver<ControleDeLaSalle>();
+            var reglages = salle.reglages;
+            return ReperesAuBord.Placer(camera, Capture.LARGEUR, Capture.HAUTEUR, point, reglages.tailleDUnRepereAuBord, reglages.margeDesReperesAuBord,
+                Interface(salle));
+        }
+
+        // Les rectangles de l'interface du héros de la salle, à la taille de la photo.
+        static System.Collections.Generic.List<Rect> Interface(ControleDeLaSalle salle)
+        {
+            var heros = salle.heros;
+            return ReperesAuBord.RectanglesDeLInterface(heros.reglages, heros.horloge != null ? heros.horloge.couches : null, Capture.LARGEUR, Capture.HAUTEUR);
         }
 
         // Les repères de la salle sur la photo : chaque point nommé qui ne se voit pas a son losange montré, au bord, et ce
