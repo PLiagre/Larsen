@@ -444,6 +444,7 @@ namespace Larsen.Tests
                 var equipement = equipements[0];
                 Assert.That(equipement.fichier, Is.SameAs(fichier), "l'équipement ne lit pas le fichier des objets du jeu");
                 Assert.That(combo.equipement, Is.SameAs(equipement), "le plafond du combo ne suit pas l'équipement de la scène");
+                Assert.That(heros.equipement, Is.SameAs(equipement), "les gestes du héros ne lisent pas les effets de l'équipement de la scène");
 
                 var seuils = Dans<ButinDuSeuil>(scene);
                 Assert.That(seuils, Has.Length.EqualTo(1), "l'arène doit porter un seul seuil");

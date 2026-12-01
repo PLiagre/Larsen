@@ -12,10 +12,11 @@ namespace Larsen
     // scène. Une carte fixe dans le coin bas droit, sur un fond plein.
     //   - Elle se montre quand une place est posée sur le seuil et que le héros est à portée ; elle se cache sinon, quand
     //     les entrées du héros sont coupées (la pause, un écran) et quand le héros est tombé (l'écran de mort).
-    //   - Une ligne par rangée. Objet au sol : son nom, sa rareté, « emplacement : … », ses couches, « à la place de : … »
-    //     (ce que porte l'emplacement, ou rien), puis les touches de l'équipement et leur verbe. Rien au sol (le héros y a
-    //     laissé rien) : « rien », puis les mêmes lignes sans celle de la rareté, avec « +0 couche ». Les touches sont tirées
-    //     des liaisons réelles du bouton d'équipement.
+    //   - Une ligne par rangée, six au plus. Objet au sol : son nom et sa rareté, « emplacement : … », ses couches et son
+    //     effet (« +1 couche · +2 dégâts », « aucun effet » sans effet), « à la place de : … » (ce que porte l'emplacement,
+    //     ou rien), les couches et l'effet de ce que porte l'emplacement (absents devant un emplacement vide), puis les
+    //     touches de l'équipement et leur verbe. Rien au sol (le héros y a laissé rien) : « rien », puis les mêmes lignes,
+    //     avec « +0 couche · aucun effet ». Les touches sont tirées des liaisons réelles du bouton d'équipement.
     //   - Le texte se refait quand ce qui est au sol, ce qui est porté ou l'emplacement change, et à chaque fois que la
     //     carte se remontre : une liaison changée s'y lit.
     //   - La carte se pose des réglages du butin : sa taille, sa marge au bord de l'écran, le rembourrage du texte, la taille
@@ -77,24 +78,19 @@ namespace Larsen
         public static Rect Rectangle(ReglagesDuButin reglages, float largeur, float hauteur) =>
             new Rect(largeur - reglages.margeDeLaCarte - reglages.largeurDeLaCarte, reglages.margeDeLaCarte, reglages.largeurDeLaCarte, reglages.hauteurDeLaCarte);
 
-        // Les lignes de la carte. `auSol` est l'objet posé, nul quand le héros y a laissé rien ; `porte` ce que porte
-        // l'emplacement, nul s'il est vide ; `touches` le nom des touches de l'équipement. Sans objet au sol, la ligne de
-        // la rareté n'y est pas, et ses couches sont nulles.
+        // Les lignes de la carte, six au plus : la carte tient dans sa hauteur sans couvrir le héros. `auSol` est l'objet
+        // posé, nul quand le héros y a laissé rien ; `porte` ce que porte l'emplacement, nul s'il est vide ; `touches` le
+        // nom des touches de l'équipement. Le nom et la rareté partagent une ligne, les couches et l'effet une autre ; sans
+        // objet au sol, la première dit « rien » et la seconde « +0 couche · aucun effet ». La ligne de ce que porte
+        // l'emplacement (ses couches et son effet) suit « à la place de : » et n'y est pas quand l'emplacement est vide.
         public static List<string> Lignes(Objet auSol, string emplacement, Objet porte, string touches)
         {
             var lignes = new List<string>();
-            if (auSol != null)
-            {
-                lignes.Add(TextesDuButin.NomALEcran(auSol));
-                lignes.Add(TextesDuButin.NomDeLaRarete(auSol.Rarete));
-            }
-            else
-            {
-                lignes.Add(TextesDuButin.RIEN);
-            }
+            lignes.Add(auSol != null ? TextesDuButin.NomEtRarete(auSol) : TextesDuButin.RIEN);
             lignes.Add(string.Format(LIGNE_EMPLACEMENT, emplacement));
-            lignes.Add(TextesDuButin.Couches(auSol != null ? auSol.Couches : 0));
+            lignes.Add(TextesDuButin.CeQuIlPorte(auSol));
             lignes.Add(string.Format(LIGNE_A_LA_PLACE, porte != null ? TextesDuButin.NomALEcran(porte) : TextesDuButin.RIEN));
+            if (porte != null) lignes.Add(TextesDuButin.CeQuIlPorte(porte));
             lignes.Add(string.Format(LIGNE_DES_TOUCHES, touches));
             return lignes;
         }

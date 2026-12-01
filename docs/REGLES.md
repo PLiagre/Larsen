@@ -506,7 +506,9 @@ mise en attente.
 - Il coupe l'attaque à toutes ses phases, et l'attaque coupée ne touche plus
   personne. Il coupe aussi la parade et sa récupération.
 - Sa direction se fige à la pression : le stick, sinon le regard.
-- Il parcourt sa distance en sa durée.
+- Il parcourt sa distance en sa durée : `distanceDuDash` plus l'effet de dash
+  porté (« Ce que le héros porte »), figée à la pression, dans la même
+  `dureeDuDash`.
 - Pendant le dash seulement, le héros traverse les corps des cibles (le
   mannequin, l'ennemi), jamais les bords de l'arène.
 
@@ -558,11 +560,17 @@ Un coup coupé ne touche plus personne.
 
 - **Il ne se charge que par les gestes sur le temps.** Chaque geste accepté et
   jugé sur le temps (l'attaque, le dash, la parade, la spéciale) ajoute
-  `chargeParGesteJuste` à sa charge, jusqu'à `chargeMaximaleDeLUltime`. Un
-  geste hors du temps ne change pas la charge ; un coup reçu non plus ; sans
-  morceau qui joue, rien ne la charge.
-- **Il ne part que chargé à plein, et se vide en partant.** Pressé avant, il
-  est refusé. Un ultime sur le temps ne se recharge pas lui-même.
+  `chargeParGesteJuste` à sa charge, jusqu'à la charge qu'il faut. Un geste
+  hors du temps ne change pas la charge ; un coup reçu non plus ; sans morceau
+  qui joue, rien ne la charge.
+- **La charge qu'il faut** est `chargeMaximaleDeLUltime` moins l'effet
+  d'ultime porté (« Ce que le héros porte »), jamais sous un cran.
+- **Il ne part qu'avec la charge qu'il faut, et se vide en partant.** Pressé
+  avant, il est refusé. Un ultime sur le temps ne se recharge pas lui-même.
+- **Changer d'objet ne fait pas perdre une charge acquise.** Une charge qui
+  dépasse ce qu'il faut (7 crans quand un objet en fait demander 6) rend
+  l'ultime prêt ; un objet retiré ne baisse pas la charge, l'ultime attend
+  seulement qu'elle atteigne ce qu'il faut de nouveau.
 - Il part de tout état, et coupe ce qu'il interrompt ; pendant son élan et son
   coup, rien ne part et rien ne le coupe. Un mouvement abrège sa récupération.
 - Il touche pendant son coup, chaque cible une fois, tout autour du héros,
@@ -575,10 +583,31 @@ spéciale ou l'ultime porte ses dégâts × (1 + `bonusDeDegats`) ; hors du temp
 ses dégâts entiers, sans malus.
 
 **La jauge de l'ultime**, sous la jauge de vie : le mot « Ultime », puis un cran
-par cran de charge. Un cran chargé prend `couleurDUnCranCharge`, un cran vide
-`couleurDUnCranVide`. À plein, tous prennent `couleurDeLUltimePret`, et le mot
-« prêt » s'écrit après eux. Ses couleurs sont froides, jamais celle du danger.
-Sa toile est fabriquée au démarrage.
+par cran de la charge qu'il faut (8 sans objet, 6 avec un objet de −2 crans) ;
+quand ce compte change, les crans se refont. Un cran chargé prend
+`couleurDUnCranCharge`, un cran vide `couleurDUnCranVide`. À plein, tous prennent
+`couleurDeLUltimePret`, et le mot « prêt » s'écrit après le dernier cran montré.
+Sa place à l'écran est celle de `chargeMaximaleDeLUltime` crans, la plus
+longue : ce qui l'évite ne bouge pas avec l'équipement. Ses couleurs sont
+froides, jamais celle du danger. Sa toile est fabriquée au démarrage.
+
+**Ce que le héros porte change ses gestes.** Le héros lit les effets que le cœur
+calcule de son équipement, chacun borné par son plafond du fichier des objets
+(« Le butin », « Les effets ») :
+
+- `degats` s'ajoute aux dégâts du coup de l'attaque, avant le bonus du temps :
+  avec +3 points, le coup vaut 13 hors du temps et 19,5 sur le temps. La
+  spéciale et l'ultime ne changent pas ;
+- `dash` s'ajoute à la distance du dash, parcourue dans la même durée : avec
+  +1 m, 5,5 m en 0,18 s ;
+- `ultime` retire des crans à la charge qu'il faut : avec −2 crans, l'ultime
+  part à 6 et la jauge montre 6 crans.
+
+Les plafonds : +5 points, +1,5 m, −3 crans ; trois objets de +3 points font un
+coup de 15, pas de 19. Le hors-temps n'est jamais puni : un effet s'ajoute
+pareil sur le temps, hors du temps et sans morceau. Un objet équipé compte dès
+le geste suivant. **Sans objet, chaque chiffre du héros est celui de
+`ReglagesDuHeros.asset`.**
 
 **Les effets du héros sont plafonnés.**
 
@@ -2692,14 +2721,16 @@ vrai redémarrage ; si l'écran sombre cache trop l'endroit où il est tombé.
 Le butin pose ce que le héros peut porter : des objets, chacun à son
 emplacement, avec sa rareté, les couches du morceau qu'il rend disponibles et
 au plus un effet plafonné sur un geste. Ce qu'il porte fixe jusqu'où son combo
-peut faire monter le morceau. Le code vit dans le cœur, en C# sans Unity
+peut faire monter le morceau, et change ses gestes. Le code vit dans le cœur, en C# sans Unity
 (`coeur/Larsen.Coeur/Butin.cs`, `Equipement.cs`, `ApercuDesCouches.cs`,
 `Tirage.cs`, `GenerateurAGraine.cs`, `MesureDuTirage.cs`), et tous les chiffres
 dans un fichier d'objets. Le seuil des salles le fait jouer (« Le seuil »,
 `unity/Assets/Larsen/Butin/`) : l'objet posé devant la porte de la salle
 nettoyée, le bouton qui l'équipe, et le morceau qui fait entendre ce qu'il
-ouvre. Les effets ne sont que calculés et bornés ici, le héros les lira plus
-tard : aucun objet du jeu n'en porte.
+ouvre. Les effets sont calculés et bornés par le cœur, et le héros les lit
+(`unity/Assets/Larsen/Heros/EffetsDuButin.cs`, « Le héros », « Ce que le héros
+porte ») : sur le seuil, on choisit entre un objet qui ouvre une couche et un
+objet qui renforce un geste.
 
 ### Le fichier d'objets
 
@@ -2769,22 +2800,24 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 le build embarque, au même format que le fichier d'essai. Ses réglages sont
 les mêmes : 2 couches sans objet, 2 mesures d'aperçu, des poids de 60 / 30 /
 10, des plafonds de 5 points de dégâts, 1,5 m de dash et 3 crans d'ultime.
-Trois emplacements, neuf objets, **aucun effet** : les effets sur les gestes
-viennent plus tard. Chaque emplacement a un objet de chaque rareté ; un commun
-rend 0 couche, un rare 1, un légendaire 2. Un rare porté fait passer le
-plafond des couches de 2 à 3.
+Trois emplacements, neuf objets. Chaque emplacement a un objet de chaque
+rareté. Chaque commun porte un effet fort (+4 points de dégâts, +1 m de dash
+ou −2 crans d'ultime) et 0 couche ; chaque rare un effet faible (+2 points,
++0,5 m ou −1 cran) et 1 couche ; chaque légendaire 2 couches et aucun effet.
+Un rare porté fait passer le plafond des couches de 2 à 3. Un test garde le
+tableau égal au fichier.
 
-| objet | emplacement | rareté | couches |
-|---|---|---|---|
-| `masse-de-ferraille` | arme | commun | 0 |
-| `lance-a-bobine` | arme | rare | 1 |
-| `hache-du-grand-ampli` | arme | légendaire | 2 |
-| `gilet-de-cuir-brut` | armure | commun | 0 |
-| `broigne-a-fusibles` | armure | rare | 1 |
-| `harnois-des-tempetes` | armure | légendaire | 2 |
-| `perle-de-verre` | talisman | commun | 0 |
-| `amulette-a-diode` | talisman | rare | 1 |
-| `oeil-du-haut-parleur` | talisman | légendaire | 2 |
+| objet | emplacement | rareté | couches | effet |
+|---|---|---|---|---|
+| `masse-de-ferraille` | arme | commun | 0 | `degats` 4 |
+| `lance-a-bobine` | arme | rare | 1 | `degats` 2 |
+| `hache-du-grand-ampli` | arme | légendaire | 2 | aucun |
+| `gilet-de-cuir-brut` | armure | commun | 0 | `dash` 1 |
+| `broigne-a-fusibles` | armure | rare | 1 | `dash` 0,5 |
+| `harnois-des-tempetes` | armure | légendaire | 2 | aucun |
+| `perle-de-verre` | talisman | commun | 0 | `ultime` 2 |
+| `amulette-a-diode` | talisman | rare | 1 | `ultime` 1 |
+| `oeil-du-haut-parleur` | talisman | légendaire | 2 | aucun |
 
 ### Les emplacements, les raretés, les couches
 
@@ -2833,6 +2866,14 @@ Un objet porte **au plus un effet** parmi trois :
 La somme de chaque effet sur les objets portés est **bornée par son plafond**,
 lu dans le fichier. Un équipement vide donne 0 à chaque effet. **Aucun malus** :
 une valeur négative est refusée.
+
+**Le héros les lit** (`EffetsDuButin`) : le héros en scène est relié à
+l'équipement de la scène, et pose ses effets avant chaque pression et chaque pas
+de temps ; un objet équipé au seuil compte dès le geste suivant. Les dégâts
+s'ajoutent au coup de l'attaque avant le bonus du temps, les mètres au dash dans
+la même durée, et les crans se retirent de la charge qu'il faut à l'ultime, que
+la jauge compte (« Le héros », « Ce que le héros porte »). Sans équipement
+relié, ou le fichier refusé, rien ne s'ajoute.
 
 ### Le tirage
 
@@ -2898,7 +2939,9 @@ Trois écrans disent le butin, tous sans entrée, en pixels d'écran depuis le c
 bas gauche ; leurs chiffres sont dans « Les réglages du seuil ». Les mots
 viennent de `TextesDuButin` : le nom d'un objet est celui du fichier sans ses
 tirets (« lance a bobine »), sa rareté s'écrit « commun », « rare »,
-« légendaire », ses couches « +0 couche », « +1 couche », « +2 couches ».
+« légendaire », ses couches « +0 couche », « +1 couche », « +2 couches », son
+effet « +4 dégâts », « +0,5 m de dash », « −2 crans d'ultime » (le moins est le
+signe typographique U+2212, la virgule est décimale) ou « aucun effet ».
 
 - **La carte** (`CarteDuButin`) est fixe, dans le coin bas droit, à
   `margeDeLaCarte` des bords, de `largeurDeLaCarte` × `hauteurDeLaCarte`, sur
@@ -2906,13 +2949,17 @@ tirets (« lance a bobine »), sa rareté s'écrit « commun », « rare »,
   `tailleDuTexteDeLaCarte`, et tient dans la place intérieure pour le plus long
   des noms. Elle se montre quand une place est posée sur le seuil et que le
   héros est à portée ; elle se cache sinon, les entrées du héros coupées (la
-  pause) et le héros tombé (l'écran de mort). Une ligne par rangée :
-  - objet au sol : son nom, sa rareté, « emplacement : arme », « +1 couche »,
-    « à la place de : rien » (ou le nom de ce que porte l'emplacement), puis
-    « B | F : équiper », les touches tirées des liaisons du bouton ;
+  pause) et le héros tombé (l'écran de mort). Une ligne par rangée, six au plus :
+  - objet au sol : son nom et sa rareté (« lance a bobine · rare »),
+    « emplacement : arme », ses couches et son effet (« +1 couche · +2 dégâts » ;
+    « +2 couches · aucun effet » pour un légendaire), « à la place de : rien »
+    (ou le nom de ce que porte l'emplacement), la ligne de ce que porte
+    l'emplacement, ses couches et son effet (« +0 couche · +4 dégâts »), absente
+    devant un emplacement vide, puis « B | F : équiper », les touches tirées des
+    liaisons du bouton ;
   - rien au sol (le héros y a laissé rien) : « rien », puis « emplacement :
-    arme », « +0 couche », « à la place de : » ce que le héros porte, et les
-    touches.
+    arme », « +0 couche · aucun effet », « à la place de : » ce que le héros
+    porte, la ligne de ce qu'il porte, et les touches.
 - **Les cases** (`EmplacementsDuHeros`) sont une case carrée par emplacement du
   butin, de gauche à droite, sous la rangée du combo : la première à la marge de
   la jauge (`margeDeLaJauge`), `ecartSousLaRangee` sous le bas de la rangée,
@@ -2972,7 +3019,25 @@ porte les mêmes réglages.
   combo repart de zéro et le morceau retombe à sa première couche ;
 - le nom d'un objet à l'écran est celui du fichier, ses tirets remplacés par
   des espaces et sans accent (« lance a bobine ») ; le panneau des commandes
-  gagne la ligne « équiper : B (bouton de droite) | F ».
+  gagne la ligne « équiper : B (bouton de droite) | F » ;
+- l'arme porte l'effet de dégâts, l'armure celui du dash, le talisman celui de
+  l'ultime : chaque emplacement renforce un seul geste ;
+- un légendaire, qui ouvre deux couches, ne renforce aucun geste, et sa carte
+  le dit (« aucun effet ») ;
+- la carte écrit l'effet en mots courts (« +4 dégâts », « +0,5 m de dash »,
+  « −2 crans d'ultime »), les couches et l'effet d'un objet sur une ligne
+  (« +0 couche · +4 dégâts »), le nom et la rareté sur une autre : elle garde
+  ainsi six lignes au plus et ses 150 pixels de haut, sans couvrir le héros sur
+  l'écran du Steam Deck ;
+- la phrase de l'ultime du panneau des commandes garde la charge du réglage
+  (« Pleine (8) »), même quand un objet en retire ; la jauge, elle, compte ce
+  qu'il faut ;
+- la trace du mannequin arrondit toujours à l'entier : un coup de 19,5 s'écrit
+  « 20 » ;
+- l'effet de dash se fige à la pression : un objet équipé pendant le dash ne
+  l'allonge pas ; l'effet de dégâts se lit au coup ;
+- un effet ne fait jamais demander moins d'un cran à l'ultime ; avec les
+  plafonds livrés (−3 crans sur 8), cela n'arrive pas.
 
 ### Les réglages du seuil
 
@@ -3054,8 +3119,11 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 
 - `ButinSurLeSeuilTests` :
   - le fichier du jeu, accepté par le cœur : 9 objets, un de chaque rareté par
-    emplacement, 0 / 1 / 2 couches, aucun effet ; l'asset du seuil entièrement
-    réglé ;
+    emplacement, 0 / 1 / 2 couches ; un effet fort sur chaque commun (+4 points,
+    +1 m, −2 crans), un effet faible sur chaque rare (+2 points, +0,5 m, −1
+    cran), aucun sur les légendaires ; le tableau du fichier du jeu égal au
+    fichier, et un effet changé dans le tableau vu fautif ; l'asset du seuil
+    entièrement réglé ;
   - sur une salle d'une vague jouée par un vrai héros, horloge posée par le
     test, clavier et manette simulés : aucun objet pendant tout le combat ; à
     l'image du nettoyage, un seul, celui que tirent les échantillons joués à
@@ -3073,13 +3141,19 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   - la porte franchie garde l'équipement, la mort puis la relance le vident
     (« La mort et la relance ») ; le morceau (« Le combo et les couches ») ;
   - les mots du butin : le nom sans tirets, la rareté en français, le pluriel
-    des couches à partir de deux ;
+    des couches à partir de deux, les textes d'effet de chaque objet du fichier
+    (« +4 dégâts », « +0,5 m de dash », « −2 crans d'ultime », « aucun effet »),
+    sans point ni trait d'union, la ligne de ce qu'un objet porte (« +0 couche
+    · +4 dégâts », « +0 couche · aucun effet » pour rien), et le nom avec la
+    rareté (« lance a bobine · rare ») ;
   - la carte, cachée avant le nettoyage, hors de portée et quand le héros
-    s'éloigne, se montre à portée et dit exactement ses six lignes
-    (« à la place de : rien », « B | F : équiper ») ; après l'équipement sur un
-    emplacement vide elle dit « rien », « +0 couche », « à la place de : » le
-    nom de l'objet, puis ses six lignes à la reprise, et l'objet déjà porté se
-    lit dans « à la place de » ; cachée sous la pause, et le héros tombé alors
+    s'éloigne, se montre à portée et dit exactement ses cinq lignes devant un
+    emplacement vide (les couches et l'effet de l'objet au sol, « à la place de :
+    rien », « B | F : équiper ») ; après l'équipement sur un emplacement vide
+    elle dit « rien », « +0 couche · aucun effet », « à la place de : » le nom de
+    l'objet et la ligne de ses couches et de son effet, puis ses lignes à la
+    reprise, et l'objet déjà porté se lit dans « à la place de », la ligne qui
+    suit disant ses couches et son effet ; cachée sous la pause, et le héros tombé alors
     que l'objet est posé et à portée ; sa toile et celle des cases sans entrée
     ni EventSystem, sous la pause et l'écran de mort, fabriquées une fois ; son
     texte, pour chaque objet du jeu au sol devant chacun du même emplacement,
@@ -3111,9 +3185,33 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 - `AreneTests` : l'arène porte un seul équipement, lu du fichier du jeu, et un
   seul seuil, reliés au héros, à la salle et à sa porte, au morceau, au combo, à
   la relance, à la pause, au panneau, aux cases et à la carte ; l'objet n'est pas
-  posé dans la scène, il se pose au nettoyage.
+  posé dans la scène, il se pose au nettoyage ; les gestes du héros lisent cet
+  équipement.
+- `EffetsDuButinTests` (des objets d'essai ajoutés au texte du fichier du jeu,
+  dont ils gardent les emplacements et les plafonds) :
+  - rouge d'abord, sans objet : le coup vaut 10 (15 sur le temps), le dash
+    4,5 m, l'ultime demande 8 crans, la spéciale et l'ultime leurs dégâts ; de
+    même sans équipement relié ;
+  - +3 points : le mannequin encaisse 13 hors du temps et écrit « 1 coup ·
+    dernier : 13, hors du temps », puis 19,5 sur le temps ; la spéciale et
+    l'ultime ne changent pas ; l'effet ajoute autant hors du temps que sans
+    morceau ;
+  - +1 m : 5,5 m en 0,18 s, sur l'automate seul et sur le héros en scène ; un
+    effet changé pendant le dash ne l'allonge pas ;
+  - −2 crans : l'ultime est refusé à 5, part à 6, et la charge ne dépasse pas
+    6 ; 6 crans restent 6 l'objet retiré, et l'ultime attend 8 ; 7 crans sans
+    objet rendent l'ultime prêt dès que l'objet de −2 est porté, et restent 7 ;
+  - la jauge : 8 crans sans objet ; 6 avec −2 crans, que six coups sur le temps
+    allument un à un avant « prêt » ; l'objet retiré, 8 crans dont les 6 acquis
+    allumés ; « prêt » suit le dernier cran montré, dans la place de la jauge ;
+  - les plafonds : le fichier du jeu porte 5, 1,5 et 3 ; trois objets de +9
+    points font un coup de 15, +2,5 m un dash de 6 m, −5 crans en laissent 5 ;
+    le plafond des dégâts relevé à 20 donne 19, que le contrôle voit fautif ;
+    sa ligne retirée fait refuser le fichier, et le coup reste 10.
+- `CaptureTests` : le groupe `butin` joue ses cinq scénarios dans l'ordre où ils
+  s'enchaînent.
 
-La capture `-larsenScenario butin`, regardée à l'œil, quatre photos dans
+La capture `-larsenScenario butin`, regardée à l'œil, cinq photos dans
 l'ordre :
 
 - « a-seuil » : la salle de la scène lancée depuis son cercle et nettoyée, chaque
@@ -3121,8 +3219,9 @@ l'ordre :
   seul objet devant elle, à 2 m, dans la salle, de la couleur de sa rareté. Elle
   échoue si un objet est posé pendant le combat, si l'objet manque, est commun,
   n'est pas à sa place, ou si l'objet ou la porte ne se voient pas ;
-- « b-carte » : le héros à portée, la carte du coin bas droit dit les six lignes
-  de l'objet, dont « à la place de : rien » et « B | F : équiper » ; elle échoue
+- « b-carte » : le héros à portée, la carte du coin bas droit dit les cinq
+  lignes de l'objet, dont ses couches et son effet, « à la place de : rien » et
+  « B | F : équiper » ; elle échoue
   si la carte se montre de loin, se tait à portée, dit autre chose, ou si le
   texte du mannequin passe sous elle ;
 - « c-equipe » : l'objet équipé, puis le combo monté pile sur le temps jusqu'au
@@ -3130,7 +3229,13 @@ l'ordre :
   rareté, les deux autres restent vides, la ligne sous le combo dit « couches
   ouvertes : 3 sur 4 » (avec un rare), la carte dit que rien reste au sol ;
 - « d-pause » : la pause écrit les trois emplacements et ce que le héros porte,
-  et la carte se cache sous elle.
+  et la carte se cache sous elle ;
+- « e-effets » : la pause fermée, un objet est porté à l'emplacement du seuil et
+  un autre est au sol ; la carte dit l'effet de celui du sol et, sous « à la
+  place de », les couches et l'effet de celui qu'il remplacerait ; le commun qui
+  retire deux crans d'ultime est porté, et la jauge de l'ultime ne montre que 6
+  crans. Elle échoue si la carte dit autre chose, si l'une de ces deux lignes
+  manque, ou si la jauge n'a pas la charge que l'objet fait demander.
 
 ### Ce que le propriétaire essaie au seuil
 
@@ -3144,3 +3249,11 @@ bon départ ; si un premier objet au moins rare fait plaisir sans rendre les
 suivants fades. Il rappuie pour reprendre l'ancien, passe la porte, puis se
 laisse tomber : il dit si garder l'équipement à la porte et le perdre à la mort
 se comprend sans lire.
+
+D'un trait, dans le build figé : il nettoie la salle, équipe l'objet rare du
+seuil au vol, entend le morceau changer, passe la porte et fait monter le combo
+jusqu'à la couche gagnée. À la salle suivante, la carte lui propose un commun :
+il dit si une couche de plus lui fait préférer un rare à un commun plus fort,
+si la carte suffit à choisir (« +4 dégâts », « à la place de : … », « +1 couche
+· +2 dégâts »), si +4 points ou +1 m de dash déforment le combat, et s'il voit
+sans lire que la jauge de l'ultime a perdu deux crans avec le talisman commun.
