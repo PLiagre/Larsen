@@ -33,11 +33,19 @@ namespace Larsen.Coeur
         /// ainsi chaque objet sur une graine neuve sans redonner le plancher « au moins rare » à un tirage qui n'est
         /// pas le premier de la tentative.
         /// </summary>
-        public Tirage(Butin butin, ulong graine, bool premierTirage)
+        public Tirage(Butin butin, ulong graine, bool premierTirage) : this(butin, new GenerateurAGraine(graine), premierTirage)
+        {
+        }
+
+        /// <summary>
+        /// Un tirage qui puise dans <paramref name="generateur"/>, partagé avec le reste d'une run : tout le hasard
+        /// de la run sort d'un seul générateur, dans l'ordre où elle le demande.
+        /// </summary>
+        internal Tirage(Butin butin, GenerateurAGraine generateur, bool premierTirage)
         {
             Butin = butin ?? throw new ArgumentNullException(nameof(butin));
             PremierTirage = premierTirage;
-            _generateur = new GenerateurAGraine(graine);
+            _generateur = generateur ?? throw new ArgumentNullException(nameof(generateur));
             for (int r = 0; r <= (int)Rarete.Legendaire; r++)
             {
                 _sommeDesPoids += butin.Poids((Rarete)r);

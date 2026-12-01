@@ -570,6 +570,34 @@ namespace Larsen.Coeur.Tests
             Assert.That(s.Etal.Reserves, Is.EqualTo(new[] { s.AVendreAuxArmes, armure, talisman }));
         }
 
+        // ------------------------------- la mort
+
+        // Le héros nettoie des salles, garde ce qu'elles donnent et amasse du cuivre, puis tombe : la bourse et
+        // l'équipement se vident, et la run est close.
+        [Test]
+        public void LaMortVideLaBourseEtLEquipement()
+        {
+            var run = new Run(PlanDEssai(), ButinDEssai(), 11);
+            for (int salle = 0; salle < 3; salle++)
+            {
+                run.Nettoyer();
+                run.EchangerSurLeSeuil();
+                run.Prendre(0);
+            }
+            Assert.That(run.Etat, Is.EqualTo(EtatDeRun.EnSalle));
+            Assert.That(run.Bourse.Cuivre, Is.GreaterThan(0), "sans cuivre, la mort ne prouve rien");
+            Assert.That(run.Equipement.Portes, Is.Not.Empty, "sans équipement, la mort ne prouve rien");
+
+            run.Mourir();
+
+            Assert.That(run.Bourse.Cuivre, Is.EqualTo(0));
+            Assert.That(run.Equipement.Portes, Is.Empty);
+            Assert.That(run.Etat, Is.EqualTo(EtatDeRun.Morte));
+            Assert.That(run.Recit.Fin, Is.EqualTo(FinDeRun.Morte));
+            Assert.That(run.Recit.BourseFinale, Is.EqualTo(0));
+            Assert.Throws<InvalidOperationException>(() => run.Nettoyer(), "une run morte est close");
+        }
+
         // ------------------------------- les erreurs de programmation
 
         [Test]

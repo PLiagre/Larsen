@@ -1,0 +1,374 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Larsen.Coeur
+{
+    /// <summary>
+    /// Ce qu'une salle donne : l'objet de tout emplacement, au moins rare, de la première salle de la run ; l'objet
+    /// d'un emplacement nommé ; ou du cuivre.
+    /// </summary>
+    public enum NatureDeRecompense
+    {
+        PremierObjet,
+        Objet,
+        Cuivre,
+    }
+
+    /// <summary>La récompense qu'une porte promet pour la salle qu'elle ouvre.</summary>
+    public readonly struct RecompenseDePorte : IEquatable<RecompenseDePorte>
+    {
+        public NatureDeRecompense Nature { get; }
+
+        /// <summary>L'emplacement de l'objet promis ; <c>null</c> pour le cuivre et le premier objet.</summary>
+        public string? Emplacement { get; }
+
+        private RecompenseDePorte(NatureDeRecompense nature, string? emplacement)
+        {
+            Nature = nature;
+            Emplacement = emplacement;
+        }
+
+        public static RecompenseDePorte Cuivre => new RecompenseDePorte(NatureDeRecompense.Cuivre, null);
+
+        public static RecompenseDePorte PremierObjet => new RecompenseDePorte(NatureDeRecompense.PremierObjet, null);
+
+        public static RecompenseDePorte Objet(string emplacement) =>
+            new RecompenseDePorte(NatureDeRecompense.Objet, emplacement ?? throw new ArgumentNullException(nameof(emplacement)));
+
+        public bool Equals(RecompenseDePorte autre) => Nature == autre.Nature && Emplacement == autre.Emplacement;
+
+        public override bool Equals(object? obj) => obj is RecompenseDePorte autre && Equals(autre);
+
+        public override int GetHashCode() => ((int)Nature * 397) ^ (Emplacement?.GetHashCode() ?? 0);
+
+        public static bool operator ==(RecompenseDePorte a, RecompenseDePorte b) => a.Equals(b);
+
+        public static bool operator !=(RecompenseDePorte a, RecompenseDePorte b) => !a.Equals(b);
+
+        public override string ToString()
+        {
+            switch (Nature)
+            {
+                case NatureDeRecompense.Cuivre:
+                    return "cuivre";
+                case NatureDeRecompense.Objet:
+                    return "objet " + Emplacement;
+                default:
+                    return "objet de tout emplacement, au moins rare";
+            }
+        }
+    }
+
+    /// <summary>Où une porte mène : à la salle suivante, à la halte, ou à la fin de la run.</summary>
+    public enum DestinationDePorte
+    {
+        Salle,
+        Halte,
+        Fin,
+    }
+
+    /// <summary>Une porte : où elle mène, et pour une salle, la récompense qu'elle promet.</summary>
+    public sealed class PorteDeRun
+    {
+        public DestinationDePorte Destination { get; }
+
+        /// <summary>La récompense promise ; <c>null</c> pour une porte vers la halte ou vers la fin.</summary>
+        public RecompenseDePorte? Recompense { get; }
+
+        private PorteDeRun(DestinationDePorte destination, RecompenseDePorte? recompense)
+        {
+            Destination = destination;
+            Recompense = recompense;
+        }
+
+        public static PorteDeRun VersUneSalle(RecompenseDePorte recompense) => new PorteDeRun(DestinationDePorte.Salle, recompense);
+
+        public static PorteDeRun VersLaHalte { get; } = new PorteDeRun(DestinationDePorte.Halte, null);
+
+        public static PorteDeRun VersLaFin { get; } = new PorteDeRun(DestinationDePorte.Fin, null);
+
+        public override string ToString()
+        {
+            switch (Destination)
+            {
+                case DestinationDePorte.Halte:
+                    return "vers la halte";
+                case DestinationDePorte.Fin:
+                    return "vers la fin";
+                default:
+                    return Recompense.ToString()!;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Une salle nettoyée : sa série et son rang (comptés à partir de 0), son nom, ce que sa porte promettait, ce que
+    /// le héros portait en y entrant, ce qu'elle a posé sur le seuil, le cuivre gagné, la bourse après elle, les
+    /// portes proposées et celle qui a été prise.
+    /// </summary>
+    public sealed class SalleJouee
+    {
+        public int Serie { get; }
+
+        public int Rang { get; }
+
+        public string Nom { get; }
+
+        public RecompenseDePorte Promesse { get; }
+
+        /// <summary>Les objets portés quand la salle est nettoyée, avant que son objet soit posé.</summary>
+        public IReadOnlyList<Objet> EquipementAvant { get; }
+
+        /// <summary>L'objet posé sur le seuil ; <c>null</c> derrière une porte « cuivre », ou quand le tirage n'a rien rendu.</summary>
+        public Objet? Donne { get; }
+
+        /// <summary>Vrai si le héros porte l'objet posé quand il passe la porte.</summary>
+        public bool Equipe { get; }
+
+        public int CuivreGagne { get; }
+
+        public int BourseApres { get; }
+
+        public IReadOnlyList<PorteDeRun> Portes { get; }
+
+        /// <summary>Le rang de la porte prise dans <see cref="Portes"/>.</summary>
+        public int PorteChoisie { get; }
+
+        public SalleJouee(int serie, int rang, string nom, RecompenseDePorte promesse, IReadOnlyList<Objet> equipementAvant, Objet? donne, bool equipe,
+            int cuivreGagne, int bourseApres, IReadOnlyList<PorteDeRun> portes, int porteChoisie)
+        {
+            Serie = serie;
+            Rang = rang;
+            Nom = nom ?? throw new ArgumentNullException(nameof(nom));
+            Promesse = promesse;
+            EquipementAvant = equipementAvant ?? throw new ArgumentNullException(nameof(equipementAvant));
+            Donne = donne;
+            Equipe = equipe;
+            CuivreGagne = cuivreGagne;
+            BourseApres = bourseApres;
+            Portes = portes ?? throw new ArgumentNullException(nameof(portes));
+            PorteChoisie = porteChoisie;
+        }
+    }
+
+    /// <summary>Un objet de l'étal et son prix.</summary>
+    public readonly struct ObjetDEtal
+    {
+        public Objet Objet { get; }
+
+        public int Prix { get; }
+
+        public ObjetDEtal(Objet objet, int prix)
+        {
+            Objet = objet ?? throw new ArgumentNullException(nameof(objet));
+            Prix = prix;
+        }
+    }
+
+    /// <summary>Un geste accepté à l'étal : un achat, ou la reprise d'un achat.</summary>
+    public enum NatureDOperation
+    {
+        Achat,
+        Reprise,
+    }
+
+    /// <summary>Un achat ou une reprise : l'objet acheté ou rendu à l'étal, et le cuivre payé ou rendu.</summary>
+    public readonly struct OperationDEtal
+    {
+        public NatureDOperation Nature { get; }
+
+        public Objet Objet { get; }
+
+        public int Prix { get; }
+
+        public OperationDEtal(NatureDOperation nature, Objet objet, int prix)
+        {
+            Nature = nature;
+            Objet = objet ?? throw new ArgumentNullException(nameof(objet));
+            Prix = prix;
+        }
+    }
+
+    /// <summary>
+    /// Une halte : la série qu'elle suit (comptée à partir de 0), ce que le héros portait en y arrivant, l'étal tel
+    /// qu'il a été dressé, les achats et les reprises acceptés dans l'ordre, la bourse au départ, les portes
+    /// proposées et celle qui a été prise.
+    /// </summary>
+    public sealed class HalteJouee
+    {
+        public int ApresSerie { get; }
+
+        public IReadOnlyList<Objet> EquipementEnArrivant { get; }
+
+        public IReadOnlyList<ObjetDEtal> Etal { get; }
+
+        public IReadOnlyList<OperationDEtal> Operations { get; }
+
+        public int BourseEnPartant { get; }
+
+        public IReadOnlyList<PorteDeRun> Portes { get; }
+
+        public int PorteChoisie { get; }
+
+        public HalteJouee(int apresSerie, IReadOnlyList<Objet> equipementEnArrivant, IReadOnlyList<ObjetDEtal> etal, IReadOnlyList<OperationDEtal> operations,
+            int bourseEnPartant, IReadOnlyList<PorteDeRun> portes, int porteChoisie)
+        {
+            ApresSerie = apresSerie;
+            EquipementEnArrivant = equipementEnArrivant ?? throw new ArgumentNullException(nameof(equipementEnArrivant));
+            Etal = etal ?? throw new ArgumentNullException(nameof(etal));
+            Operations = operations ?? throw new ArgumentNullException(nameof(operations));
+            BourseEnPartant = bourseEnPartant;
+            Portes = portes ?? throw new ArgumentNullException(nameof(portes));
+            PorteChoisie = porteChoisie;
+        }
+    }
+
+    /// <summary>Où en est une run racontée : en cours, finie (la porte de la fin passée), ou morte.</summary>
+    public enum FinDeRun
+    {
+        EnCours,
+        Finie,
+        Morte,
+    }
+
+    /// <summary>
+    /// Le récit d'une run : sa graine, ses salles nettoyées dans l'ordre, ses haltes, comment elle s'est terminée, et
+    /// ce qui restait au héros (bourse et équipement) à la fin. <see cref="EpreuveDeLaRun"/> le juge contre le plan.
+    /// </summary>
+    public sealed class RecitDeRun
+    {
+        private static readonly CultureInfo Invariante = CultureInfo.InvariantCulture;
+
+        public ulong Graine { get; }
+
+        public IReadOnlyList<SalleJouee> Salles { get; }
+
+        public IReadOnlyList<HalteJouee> Haltes { get; }
+
+        public FinDeRun Fin { get; }
+
+        /// <summary>La série de la salle où le héros est tombé ; -1 s'il n'est pas tombé.</summary>
+        public int SerieDeLaMort { get; }
+
+        /// <summary>Le nom de la salle où le héros est tombé ; <c>null</c> s'il n'est pas tombé.</summary>
+        public string? SalleDeLaMort { get; }
+
+        public int BourseFinale { get; }
+
+        public IReadOnlyList<Objet> EquipementFinal { get; }
+
+        public RecitDeRun(ulong graine, IReadOnlyList<SalleJouee> salles, IReadOnlyList<HalteJouee> haltes, FinDeRun fin, int serieDeLaMort, string? salleDeLaMort,
+            int bourseFinale, IReadOnlyList<Objet> equipementFinal)
+        {
+            Graine = graine;
+            Salles = salles ?? throw new ArgumentNullException(nameof(salles));
+            Haltes = haltes ?? throw new ArgumentNullException(nameof(haltes));
+            Fin = fin;
+            SerieDeLaMort = serieDeLaMort;
+            SalleDeLaMort = salleDeLaMort;
+            BourseFinale = bourseFinale;
+            EquipementFinal = equipementFinal ?? throw new ArgumentNullException(nameof(equipementFinal));
+        }
+
+        /// <summary>
+        /// Le récit en lignes de texte, dans l'ordre où la run s'est jouée : série par série, chaque salle avec sa
+        /// promesse, ce qu'elle a donné, le cuivre et la bourse, puis ses portes et celle qui a été prise ; chaque
+        /// halte avec son étal et ses prix, les achats et les reprises, puis ses portes. Deux récits égaux donnent
+        /// les mêmes lignes.
+        /// </summary>
+        public IReadOnlyList<string> Lignes()
+        {
+            var lignes = new List<string>();
+            int halte = 0;
+            int serie = -1;
+            foreach (SalleJouee salle in Salles)
+            {
+                if (salle.Serie != serie)
+                {
+                    if (serie >= 0)
+                    {
+                        while (halte < Haltes.Count && Haltes[halte].ApresSerie < salle.Serie)
+                        {
+                            AjouterLaHalte(lignes, Haltes[halte++]);
+                        }
+                    }
+                    serie = salle.Serie;
+                    lignes.Add($"série {(serie + 1).ToString(Invariante)}");
+                }
+                AjouterLaSalle(lignes, salle);
+            }
+            while (halte < Haltes.Count)
+            {
+                AjouterLaHalte(lignes, Haltes[halte++]);
+            }
+            switch (Fin)
+            {
+                case FinDeRun.Finie:
+                    lignes.Add($"fin : la run est finie ; bourse {BourseFinale.ToString(Invariante)} ; porté : {Noms(EquipementFinal)}");
+                    break;
+                case FinDeRun.Morte:
+                    lignes.Add($"mort dans {SalleDeLaMort} (série {(SerieDeLaMort + 1).ToString(Invariante)}) ; bourse {BourseFinale.ToString(Invariante)} ; porté : {Noms(EquipementFinal)}");
+                    break;
+                default:
+                    lignes.Add("la run est en cours");
+                    break;
+            }
+            return lignes;
+        }
+
+        private static void AjouterLaSalle(List<string> lignes, SalleJouee salle)
+        {
+            string donne = salle.Donne == null ? "rien" : Decrire(salle.Donne) + (salle.Equipe ? ", équipé" : ", laissé");
+            lignes.Add(
+                $"  salle {(salle.Rang + 1).ToString(Invariante)} : {salle.Nom} ; promesse : {salle.Promesse} ; donné : {donne} ; " +
+                $"+{salle.CuivreGagne.ToString(Invariante)} cuivre ; bourse {salle.BourseApres.ToString(Invariante)}");
+            lignes.Add("    portes : " + Portes(salle.Portes, salle.PorteChoisie));
+        }
+
+        private static void AjouterLaHalte(List<string> lignes, HalteJouee halte)
+        {
+            lignes.Add($"halte après la série {(halte.ApresSerie + 1).ToString(Invariante)}");
+            var etal = new List<string>();
+            foreach (ObjetDEtal objet in halte.Etal)
+            {
+                etal.Add($"{Decrire(objet.Objet)} à {objet.Prix.ToString(Invariante)}");
+            }
+            lignes.Add("  étal : " + (etal.Count == 0 ? "rien" : string.Join(" ; ", etal)));
+            foreach (OperationDEtal operation in halte.Operations)
+            {
+                string geste = operation.Nature == NatureDOperation.Achat ? "achat" : "reprise";
+                string signe = operation.Nature == NatureDOperation.Achat ? "-" : "+";
+                lignes.Add($"  {geste} : {operation.Objet.Nom} ({signe}{operation.Prix.ToString(Invariante)} cuivre)");
+            }
+            lignes.Add($"  bourse en partant : {halte.BourseEnPartant.ToString(Invariante)}");
+            lignes.Add("  portes : " + Portes(halte.Portes, halte.PorteChoisie));
+        }
+
+        private static string Portes(IReadOnlyList<PorteDeRun> portes, int choisie)
+        {
+            var textes = new List<string>();
+            for (int i = 0; i < portes.Count; i++)
+            {
+                textes.Add($"[{(i + 1).ToString(Invariante)}] {portes[i]}");
+            }
+            return string.Join("  ", textes) + $"  → prise : {(choisie + 1).ToString(Invariante)}";
+        }
+
+        private static string Decrire(Objet objet) => $"{objet.Nom} ({objet.Emplacement}, {Butin.Nom(objet.Rarete)})";
+
+        private static string Noms(IReadOnlyList<Objet> objets)
+        {
+            if (objets.Count == 0)
+            {
+                return "rien";
+            }
+            var noms = new string[objets.Count];
+            for (int i = 0; i < objets.Count; i++)
+            {
+                noms[i] = objets[i].Nom;
+            }
+            return string.Join(", ", noms);
+        }
+    }
+}
