@@ -38,7 +38,13 @@ MonoBehaviour:
   ecartEntreLesMarquesDuCombo: 6
   couleurDUneMarqueAllumee: {r: 0.55, g: 0.85, b: 1, a: 1}
   couleurDUneMarqueEteinte: {r: 0.2, g: 0.25, b: 0.34, a: 0.6}
-  ecartDuSeuil: 14
+  tailleDesMotsDuDelai: 14
+  couleurDesMotsDuDelai: {r: 0.7, g: 0.82, b: 0.95, a: 0.9}
+  largeurDuMotRetombe: 110
+  largeurDuMotTemps: 48
+  largeurDeLErosion: 180
+  ecartDesMotsDuDelai: 6
+  ecartDuSeuil: 4
   largeurDuSeuil: 220
   tailleDuSeuil: 14
   couleurDuSeuil: {r: 0.7, g: 0.82, b: 0.95, a: 0.9}

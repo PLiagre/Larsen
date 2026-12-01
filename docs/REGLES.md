@@ -1656,26 +1656,38 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
 - Une troisième rangée dans le coin haut gauche, sous la Vie et l'Ultime, sur
   la toile du compteur. Elle est toujours là, même à combo nul : « Combo 0 ».
 - Elle commence à `margeDeLaJauge` (des réglages du héros), `ecartSousLUltime`
-  pixels sous le bas de la jauge de l'ultime, sur `hauteurDeLaRangeeDuCombo`
-  pixels de haut. Son rectangle se calcule des réglages, jamais du texte
-  mesuré.
-- Elle dit, de gauche à droite :
+  pixels sous le bas de la jauge de l'ultime. Elle a deux lignes de
+  `hauteurDeLaRangeeDuCombo` pixels de haut : la ligne du combo, puis,
+  `ecartDuSeuil` pixels dessous, la ligne du seuil. Le rectangle de chacun de
+  ses éléments se calcule des réglages, jamais du texte mesuré, et aucun ne
+  passe sur un autre qui se montre avec lui.
+- La ligne du combo dit, de gauche à droite :
   - « Combo n », dans `largeurDuTexteDuCombo` pixels ;
-  - `tempsAvantLErosion` marques carrées, une par temps du délai de
-    l'érosion. Autant sont allumées qu'il reste de temps avant que l'érosion
-    retire son premier pas, comme le cœur les compte (`Combo`), au dernier
-    temps de combat que le combo du héros a lu. Toutes s'allument sur un geste
-    juste ; une s'éteint à chaque temps sans geste juste ; les quatre éteintes,
-    le combo descend d'`erosionParTemps` par temps. Elles sont toutes éteintes
-    à combo nul, puisque rien ne s'érode. Le combat suspendu ne les fait pas
-    bouger ;
-  - « prochaine couche à s », où s est le premier des seuils des couches
-    disponibles qui dépasse le combo ; « toutes les couches ouvertes » au-delà
-    du dernier.
+  - à combo non nul, tant qu'il reste des temps avant l'érosion : « · retombe
+    dans » (dans `largeurDuMotRetombe` pixels), les marques, puis « temps »
+    (dans `largeurDuMotTemps` pixels), chaque mot à `ecartDesMotsDuDelai`
+    pixels des marques. Il y a `tempsAvantLErosion` marques carrées, une par
+    temps du délai de l'érosion. Autant sont allumées qu'il reste de temps
+    avant que l'érosion retire son premier pas, comme le cœur les compte
+    (`Combo`), au dernier temps de combat que le combo du héros a lu. Toutes
+    s'allument sur un geste juste ; une s'éteint à chaque temps sans geste
+    juste. Le combat suspendu ne les fait pas bouger. Exemple : « Combo 1 ·
+    retombe dans ■■■■ temps » ;
+  - à combo non nul, les marques toutes éteintes : « · retombe : −e par
+    temps », e étant `erosionParTemps`, dans `largeurDeLErosion` pixels, à la
+    place des marques et de leurs mots, qui se cachent. Le combo descend alors
+    d'`erosionParTemps` par temps ;
+  - à combo nul : rien d'autre que « Combo 0 », ni mot ni marque, puisqu'il
+    n'y a rien à perdre.
+- La ligne du seuil, à la marge, dans `largeurDuSeuil` pixels, dit « prochaine
+  couche à s », où s est le premier des seuils des couches disponibles qui
+  dépasse le combo ; « toutes les couches ouvertes » au-delà du dernier. Elle
+  est sur sa propre ligne pour ne pas se lire comme la suite des marques.
 - Aucune règle du combo ne change : la rangée montre ce que le combo fait déjà.
-- Ses couleurs (`couleurDuTexteDuCombo`, `couleurDUneMarqueAllumee`,
-  `couleurDUneMarqueEteinte`, `couleurDuSeuil`) sont froides, jamais celle du
-  danger.
+- Ses couleurs (`couleurDuTexteDuCombo`, `couleurDesMotsDuDelai`,
+  `couleurDUneMarqueAllumee`, `couleurDUneMarqueEteinte`, `couleurDuSeuil`)
+  sont froides, jamais celle du danger. Les mots du délai et de l'érosion sont
+  de la taille `tailleDesMotsDuDelai`.
 
 ### Les réglages des couches
 
@@ -1705,7 +1717,12 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
 | écart sous la jauge de l'ultime | `ecartSousLUltime` | 12 pixels |
 | côté d'une marque du délai | `tailleDUneMarqueDuCombo` | 14 pixels |
 | écart entre deux marques du délai | `ecartEntreLesMarquesDuCombo` | 6 pixels |
-| écart avant la phrase du prochain seuil | `ecartDuSeuil` | 14 pixels |
+| taille des mots du délai et de l'érosion | `tailleDesMotsDuDelai` | 14 points |
+| largeur réservée à « · retombe dans » | `largeurDuMotRetombe` | 110 pixels |
+| largeur réservée à « temps » | `largeurDuMotTemps` | 48 pixels |
+| largeur réservée à « · retombe : −e par temps » | `largeurDeLErosion` | 180 pixels |
+| écart entre un mot du délai et les marques | `ecartDesMotsDuDelai` | 6 pixels |
+| écart entre la ligne du combo et celle du seuil, dessous | `ecartDuSeuil` | 4 pixels |
 | largeur réservée à la phrase du prochain seuil | `largeurDuSeuil` | 220 pixels |
 | taille de la phrase du prochain seuil | `tailleDuSeuil` | 14 points |
 | temps d'une mesure | `tempsParMesure` | 4 temps |
@@ -1776,11 +1793,18 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
   - `CompteurDuComboTests` : le compteur et son mot « combo », qui le suit, se
     décale avec lui et se cache avec lui ; la rangée fixe se voit à combo nul ;
     après k temps sans geste juste il reste `tempsAvantLErosion` − k marques ;
-    combat suspendu 60 s d'horloge audio, le nombre et les marques sont les
-    mêmes à la reprise, alors que le même temps sans suspension vide le combo ;
-    à 1280 × 720, 1600 × 900, 1920 × 1080 et 1280 × 800, la rangée ne couvre ni
-    le héros, ni le disque de sol, ni la Vie, ni l'Ultime, ni le bandeau, et
-    une rangée posée sur l'Ultime est vue fautive ;
+    la ligne du combo, lue de gauche à droite, dit « Combo 0 » seul à combo
+    nul, « Combo 1 · retombe dans ■■■■ temps » après un geste juste, un carré
+    de moins par temps, « Combo 1 · retombe : −1 par temps » les carrés
+    éteints, puis « Combo 0 » ; les mots du délai portent leur réglage et une
+    couleur froide ; la phrase du seuil est sur sa ligne, sous les marques, et
+    une phrase du seuil ou un mot du délai posés sur les marques sont vus
+    fautifs ; combat suspendu 60 s d'horloge audio, le nombre et les marques
+    sont les mêmes à la reprise, alors que le même temps sans suspension vide
+    le combo ; à 1280 × 720, 1600 × 900, 1920 × 1080 et 1280 × 800, la rangée
+    agrandie (ses deux lignes) ne couvre ni le héros, ni le disque de sol, ni
+    la Vie, ni l'Ultime, ni le bandeau, et une rangée posée sur l'Ultime est
+    vue fautive ;
   - `AreneTests` : le combo et le compteur de l'arène ;
   - `CouleurDuDangerTests` : la couleur du compteur et celle de son mot ;
   - `ReglesDuHerosTests` : le tableau ci-dessus, une ligne par case des
