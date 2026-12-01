@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
@@ -24,6 +25,8 @@ namespace Larsen
     //   - Le héros et le panneau se retrouvent dans la scène du mannequin, ou se posent par `HerosDeLaScene` et
     //     `PanneauDeLaScene`. Sans panneau fabriqué, son rectangle est vide : il ne retient rien. Sans héros, aucun
     //     rectangle de l'interface.
+    //   - Sa toile est posée dans la scène du mannequin, jamais sous lui : confiée à une caméra pour une photo, une toile
+    //     hérite de l'échelle de son parent, et le texte ne serait plus où il est calculé.
     // Taille, hauteur et couleur viennent des réglages du héros posés sur le mannequin ; sans eux, la toile n'est
     // fabriquée qu'au premier coup, avec le réglage du héros qui frappe.
     // Après la caméra du héros, qui suit dans son LateUpdate à l'ordre par défaut.
@@ -192,7 +195,8 @@ namespace Larsen
         {
             if (toile != null) return;
             toile = new GameObject("Toile du mannequin", typeof(Canvas));
-            toile.transform.SetParent(transform, false);
+            var scene = gameObject.scene;
+            if (scene.IsValid() && scene.isLoaded) SceneManager.MoveGameObjectToScene(toile, scene);
             var canvas = toile.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = -1;
@@ -238,8 +242,7 @@ namespace Larsen
             var place = PlaceDuTexte(camera, largeur, hauteur, transform.position + Vector3.up * haut, texte.rectTransform.sizeDelta, interfaceDeLEcran, out bool libre);
             if (!place.HasValue) return;
             TexteLibre = libre;
-            texte.rectTransform.anchoredPosition = place.Value.center;
-        }
+            texte.rectTransform.anchoredPosition = place.Value.center;        }
 
         // Où va le rectangle du texte, de `taille` pixels, pour le point du monde `point` sur un écran de `largeur` ×
         // `hauteur` pixels vu par `camera` : voir `AuPlusPres`. Nul si le point est derrière la caméra.

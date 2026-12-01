@@ -275,7 +275,10 @@ namespace Larsen.Tests
             Assert.That(mannequin.Toile, Is.SameAs(toile), "le premier coup fabrique une autre toile");
             mannequin.Encaisser(reglages, DEGATS_D_ESSAI);
             Assert.That(mannequin.Toile, Is.SameAs(toile), "un deuxième coup fabrique une autre toile");
-            Assert.That(mannequin.GetComponentsInChildren<Canvas>(true), Has.Length.EqualTo(1));
+            // La toile n'est pas sous le mannequin (elle hériterait de son échelle sur une photo) : une seule, dans sa scène.
+            Assert.That(mannequin.GetComponentsInChildren<Canvas>(true), Is.Empty, "la toile est sous le mannequin");
+            Assert.That(toile.transform.parent, Is.Null, "la toile est sous un autre objet");
+            Assert.That(toile.gameObject.scene, Is.EqualTo(mannequin.gameObject.scene), "la toile n'est pas dans la scène du mannequin");
 
             Assert.That(toile.renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
             Assert.That(toile.sortingOrder, Is.LessThan(0), "la toile passe par-dessus la pause");
