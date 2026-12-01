@@ -21,9 +21,20 @@ namespace Larsen.Coeur
         /// <summary>Vrai tant que la tentative n'a pas fait son premier tirage, qui est au moins rare.</summary>
         public bool PremierTirage { get; private set; } = true;
 
-        public Tirage(Butin butin, ulong graine)
+        public Tirage(Butin butin, ulong graine) : this(butin, graine, true)
+        {
+        }
+
+        /// <summary>
+        /// Un tirage à graine donnée qui reprend une tentative déjà commencée : avec
+        /// <paramref name="premierTirage"/> faux, son premier objet suit les poids bruts, sans plancher. Le jeu tire
+        /// ainsi chaque objet sur une graine neuve sans redonner le plancher « au moins rare » à un tirage qui n'est
+        /// pas le premier de la tentative.
+        /// </summary>
+        public Tirage(Butin butin, ulong graine, bool premierTirage)
         {
             Butin = butin ?? throw new ArgumentNullException(nameof(butin));
+            PremierTirage = premierTirage;
             _generateur = new GenerateurAGraine(graine);
             for (int r = 0; r <= (int)Rarete.Legendaire; r++)
             {

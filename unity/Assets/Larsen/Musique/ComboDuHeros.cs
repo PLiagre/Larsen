@@ -20,12 +20,20 @@ namespace Larsen
     //     ramène à zéro, son meilleur aussi.
     //   - Il dit les temps qui restent avant l'érosion (`TempsAvantLErosion`), lus par le cœur au dernier temps de combat
     //     qu'il a lu : comme le combo, ils ne bougent pas tant que le combat est suspendu.
+    //   - Le plafond des couches suit ce que le héros porte (`equipement`) : `couchesDisponibles`, le nombre de couches du
+    //     morceau, borne celui que l'équipement donne ; sans équipement relié, le plafond vaut `couchesDisponibles`. Il
+    //     change à l'image où l'équipement change, sans toucher la valeur du combo ni son érosion, et la remise le garde.
+    //   - L'équipement échangé fait entendre son aperçu (`ApercuDesCouches`) : toutes les couches du nouveau plafond
+    //     pendant les mesures d'aperçu du butin, à partir du début de mesure suivant, puis ce que le combo ouvre.
+    //     L'équipement vidé et la remise arrêtent l'aperçu en cours : il ne rouvre pas un plafond perdu.
     // Les règles du combo viennent de `reglages`, le même asset que les couches du morceau.
     public sealed class ComboDuHeros : MonoBehaviour
     {
         public ControleDuHeros heros;
         public HorlogeDuMorceau horloge;
         public ReglagesDesCouches reglages;
+        [Tooltip("ce que le héros porte : il fixe le plafond des couches ; sans lui, le plafond vaut couchesDisponibles")]
+        public EquipementDuHeros equipement;
 
         // Ce que le morceau joue quand le héros est tombé, et au départ.
         const int PREMIERE_COUCHE = 1;
@@ -33,12 +41,18 @@ namespace Larsen
         Combo combo;
         int meilleur;
         ControleDuHeros herosBranche;
+        EquipementDuHeros equipementBranche;
+        ApercuDesCouches apercu;
         readonly TempsDeCombat temps = new TempsDeCombat();
         // Le dernier temps de combat lu sur l'horloge audio ; -1 avant la première lecture.
         long tempsLu = -1;
 
-        public Combo Combo => combo ?? (combo = new Combo(reglages.Regles()));
+        public Combo Combo => combo ?? (combo = Nouveau());
         public int Valeur => Combo.Valeur;
+        // Le plafond des couches que le combo peut ouvrir, d'après ce que le héros porte.
+        public int Plafond => Combo.Plafond;
+        // L'aperçu des couches en cours, ou le dernier ; nul sans équipement relié ou sans plan des couches.
+        public ApercuDesCouches Apercu => apercu;
         // Les temps qui restent avant que l'érosion retire son premier pas, au dernier temps de combat lu ; 0 avant la
         // première lecture, et quand rien ne s'érode.
         public int TempsAvantLErosion => tempsLu < 0 ? 0 : Combo.TempsAvantLErosionRestants(tempsLu);
@@ -63,10 +77,18 @@ namespace Larsen
 
         void Update() => Actualiser();
 
-        // S'abonne aux gestes et aux coups du héros, une seule fois même si on l'appelle deux fois.
+        // S'abonne aux gestes et aux coups du héros, et aux changements de l'équipement, une seule fois même si on
+        // l'appelle deux fois. Le plafond se cale sur l'équipement relié.
         public void Brancher()
         {
             Debrancher();
+            if (equipement != null)
+            {
+                equipementBranche = equipement;
+                equipementBranche.EstEchange += Equiper;
+                equipementBranche.EstVide += Vider;
+            }
+            if (combo != null) AppliquerLePlafond();
             if (heros == null) return;
             herosBranche = heros;
             herosBranche.UnGesteEstJuge += Noter;
@@ -75,11 +97,83 @@ namespace Larsen
 
         void Debrancher()
         {
+            if (equipementBranche != null)
+            {
+                equipementBranche.EstEchange -= Equiper;
+                equipementBranche.EstVide -= Vider;
+                equipementBranche = null;
+            }
             if (herosBranche == null) return;
             herosBranche.UnGesteEstJuge -= Noter;
             herosBranche.UnCoupEstRecu -= RecevoirUnCoup;
             herosBranche = null;
         }
+
+        // L'équipement vient d'être échangé, à cette image : le plafond le suit tout de suite, et le plan reçoit l'aperçu
+        // du nouveau plafond pour le début de mesure suivant, l'échantillon lu sur l'horloge recalée. Ni la valeur du combo,
+        // ni son érosion, ni l'ultime ne bougent : équiper n'est pas un geste.
+        public void Equiper()
+        {
+            if (horloge != null) horloge.Actualiser();
+            AppliquerLePlafond();
+            if (horloge == null || !horloge.Commence) return;
+            var plan = horloge.PlanDesCouches;
+            var suivi = ApercuDu(plan);
+            if (suivi == null)
+            {
+                Demander();
+                return;
+            }
+            suivi.Equiper(Math.Min(Combo.Plafond, plan.NombreDeCouches), horloge.EchantillonsJoues);
+            Demander();
+        }
+
+        // L'équipement vient d'être vidé : le plafond revient à celui d'un héros qui ne porte rien, et l'aperçu en cours
+        // s'arrête.
+        public void Vider()
+        {
+            AppliquerLePlafond();
+            ArreterLApercu();
+            Demander();
+        }
+
+        // Le combo de départ, au plafond de ce que le héros porte.
+        Combo Nouveau()
+        {
+            var nouveau = new Combo(reglages.Regles());
+            Plafonner(nouveau);
+            return nouveau;
+        }
+
+        void AppliquerLePlafond() => Plafonner(Combo);
+
+        // Cale le plafond de `cible` sur ce que le héros porte, borné à `couchesDisponibles`. Un plafond que le combo
+        // refuse (une couche qui ne s'ouvrirait jamais) est dit au journal, et l'ancien reste.
+        void Plafonner(Combo cible)
+        {
+            int plafond = equipement != null ? equipement.PlafondDesCouches(reglages.couchesDisponibles) : reglages.couchesDisponibles;
+            if (plafond == cible.Plafond) return;
+            try
+            {
+                cible.ChangerLePlafond(plafond);
+            }
+            catch (ArgumentOutOfRangeException refus)
+            {
+                Debug.LogError("COMBO : le plafond de " + plafond + " couches est refusé sur " + name + " : " + refus.Message);
+            }
+        }
+
+        // L'aperçu qui suit `plan`, refait quand le morceau a changé de plan ; nul sans équipement au butin lu, ou sans plan.
+        ApercuDesCouches ApercuDu(CouchesDuMorceau plan)
+        {
+            var butin = equipement != null ? equipement.Butin : null;
+            if (plan == null || butin == null) return null;
+            if (apercu == null || apercu.Plan != plan) apercu = new ApercuDesCouches(plan, butin.MesuresDApercu);
+            return apercu;
+        }
+
+        // Oublie l'aperçu en cours : le plan suit de nouveau ce que le combo ouvre, dès la demande suivante.
+        void ArreterLApercu() => apercu = null;
 
         // Un geste du héros : sur le temps, le combo monte d'un, rapporté au temps du geste ; sinon rien. L'érosion due au
         // temps que le morceau a atteint à l'échantillon du geste passe d'abord : le combo ne dépend pas de ce qu'une
@@ -116,26 +210,35 @@ namespace Larsen
             Demander();
         }
 
-        // Remet le combo à son état de départ : zéro, son meilleur aussi. Le morceau retombe à sa première couche au
-        // début de la mesure suivante.
+        // Remet le combo à son état de départ : zéro, son meilleur aussi, au plafond de ce que le héros porte. L'aperçu en
+        // cours s'arrête, et le morceau retombe à sa première couche au début de la mesure suivante.
         public void Remettre()
         {
             combo = null;
             meilleur = 0;
+            ArreterLApercu();
             Demander();
         }
 
         // Le temps de combat à l'échantillon joué : le temps du morceau atteint, sans ceux passés combat suspendu.
         long Lire() => tempsLu = temps.Lire(horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues), heros != null && heros.CombatSuspendu);
 
-        // Demande au plan du morceau les couches que le combo ouvre, si le plan en attend d'autres.
+        // Demande au plan du morceau les couches que le combo ouvre, si le plan en attend d'autres : la première couche si
+        // le héros est tombé, le plafond tant que l'aperçu dure, sinon ce que le combo ouvre.
         void Demander()
         {
             if (horloge == null || !horloge.Commence) return;
             var plan = horloge.PlanDesCouches;
             if (plan == null) return;
-            int ouvertes = heros != null && heros.Tombe ? PREMIERE_COUCHE : Combo.CouchesOuvertes;
-            int voulues = Math.Min(ouvertes, plan.NombreDeCouches);
+            bool tombe = heros != null && heros.Tombe;
+            int duCombo = Math.Min(Combo.CouchesOuvertes, plan.NombreDeCouches);
+            var suivi = ApercuDu(plan);
+            if (suivi != null)
+            {
+                suivi.Suivre(duCombo, tombe, horloge.EchantillonsJoues);
+                return;
+            }
+            int voulues = tombe ? Math.Min(PREMIERE_COUCHE, plan.NombreDeCouches) : duCombo;
             if (voulues != plan.CouchesVoulues) plan.Vouloir(voulues, horloge.EchantillonsJoues);
         }
     }

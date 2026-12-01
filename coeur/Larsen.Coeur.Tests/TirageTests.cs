@@ -119,6 +119,29 @@ namespace Larsen.Coeur.Tests
             Assert.That(communsEnSecond, Is.GreaterThan(0), "aucun commun en second tirage : le plancher ne vaut pas que pour le premier");
         }
 
+        // Un tirage qui reprend une tentative commencée suit les poids bruts dès son premier objet : sur cent graines, des
+        // communs sortent ; la même graine avec le plancher n'en sort aucun.
+        [Test]
+        public void UnTirageQuiReprendUneTentativeNAPasDePlancher()
+        {
+            Butin butin = ButinDEssai();
+            int communs = 0;
+            for (ulong graine = 1; graine <= 100; graine++)
+            {
+                var avecPlancher = new Tirage(butin, graine, true);
+                var sansPlancher = new Tirage(butin, graine, false);
+                Assert.That(avecPlancher.PremierTirage, Is.True);
+                Assert.That(sansPlancher.PremierTirage, Is.False, "un tirage qui reprend une tentative se croit le premier");
+
+                Assert.That(avecPlancher.Tirer(new Equipement(butin))!.Rarete, Is.Not.EqualTo(Rarete.Commun), $"graine {graine}");
+                if (sansPlancher.Tirer(new Equipement(butin))!.Rarete == Rarete.Commun)
+                {
+                    communs++;
+                }
+            }
+            Assert.That(communs, Is.GreaterThan(0), "sans plancher, aucun commun ne sort sur cent graines : le premier tirage garde son plancher");
+        }
+
         [Test]
         public void UneNouvelleTentativeRetablitLePremierTirage()
         {

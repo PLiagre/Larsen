@@ -1584,10 +1584,19 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
   combo), borné par le plafond du combo.
 - Le premier seuil vaut 0 : la première couche joue toujours. Les couches
   s'ouvrent donc dans l'ordre et se referment dans l'ordre inverse.
-- Le plafond part de `couchesDisponibles` (4 dans le jeu d'aujourd'hui). Le
-  butin le calcule d'après ce que le héros porte (« Le butin », « Le plafond des
-  couches ») ; le jeu ne le branche qu'avec le seuil, et le plafond reste 4
-  jusque-là. Le plafond borne les couches, et le maximum borne le combo.
+- **Le plafond suit ce que le héros porte** (`EquipementDuHeros`, « Le butin »,
+  « Le plafond des couches ») : les couches sans objet du fichier d'objets plus
+  celles des objets portés, borné par `couchesDisponibles`, le nombre de couches
+  du morceau (4). Sans objet, il vaut 2 ; un rare porté le fait passer à 3. Un
+  combo sans équipement relié a le plafond `couchesDisponibles`. Le plafond
+  borne les couches, et le maximum borne le combo.
+- Il change **à l'image où l'équipement change**, sans toucher la valeur du
+  combo, ni son érosion, ni l'ultime ; la remise du combo (la relance) garde le
+  plafond de ce qui est porté. L'équipement échangé fait entendre son aperçu
+  (« Le butin », « L'aperçu ») : toutes les couches du nouveau plafond pendant 2
+  mesures, à partir du premier début de mesure après l'échantillon lu plus la
+  marge, puis ce que le combo ouvre. L'équipement vidé et la remise du combo
+  arrêtent l'aperçu en cours : il ne rouvre pas un plafond perdu.
 - **Le plafond change en cours de combo** (`Combo.ChangerLePlafond`), sans
   toucher la valeur du combo, ni le délai de l'érosion, ni ce qu'elle a déjà
   retiré : seules les couches ouvertes suivent. Un plafond hors de [1 ; nombre
@@ -1756,7 +1765,7 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
 | chute sur un coup reçu | `chuteSurUnCoup` | 8 de combo |
 | délai de l'érosion | `tempsAvantLErosion` | 4 temps |
 | érosion par temps | `erosionParTemps` | 1 de combo par temps |
-| plafond des couches | `couchesDisponibles` | 4 couches |
+| couches du morceau, qui bornent le plafond porté | `couchesDisponibles` | 4 couches |
 | combo le plus haut | `comboMaximal` | 24 de combo |
 | taille du compteur | `tailleDuCompteur` | 28 points |
 | hauteur du compteur | `hauteurDuCompteur` | 1,3 m au-dessus du pivot du héros |
@@ -1863,6 +1872,15 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
     agrandie (ses deux lignes) ne couvre ni le héros, ni le disque de sol, ni
     la Vie, ni l'Ultime, ni le bandeau, et une rangée posée sur l'Ultime est
     vue fautive ;
+  - `ButinSurLeSeuilTests`, par un vrai héros et l'équipement du jeu, horloge
+    posée par le test : à combo 12 sans objet, le plan veut 2 couches ; un rare
+    équipé à l'échantillon s passe le plafond à 3 à cette image, et le plan date
+    3 couches au premier début de mesure après s plus la marge, sans toucher le
+    combo, son érosion ni l'ultime ; à combo nul, 3 couches puis 1 exactement 2
+    mesures plus tard, et rien d'autre ; sur 200 échanges répartis sur la mesure,
+    le premier changement porte le nouveau plafond et ne tombe jamais plus d'une
+    mesure plus la marge après la pression ; l'équipement vidé ramène le plafond
+    à 2 et arrête l'aperçu ;
   - `AreneTests` : le combo et le compteur de l'arène ;
   - `CouleurDuDangerTests` : la couleur du compteur et celle de son mot ;
   - `ReglesDuHerosTests` : le tableau ci-dessus, une ligne par case des
@@ -2765,7 +2783,8 @@ une valeur négative est refusée.
 - **Le premier tirage d'une tentative est au moins rare** : un commun tiré
   devient rare, et ce tirage ne descend pas sous rare. Le légendaire garde son
   poids. Ce plancher ne vaut que pour le premier tirage, qu'il rende un objet
-  ou non.
+  ou non. Un tirage peut reprendre une tentative commencée, sur une graine
+  neuve : il n'a alors pas de plancher, même pour son premier objet.
 - **Une absence se déclare** : quand aucun objet libre n'a la rareté tirée ni
   une rareté d'en dessous permise, le tirage ne rend rien. Il ne prend jamais
   un objet d'une rareté au-dessus.
@@ -2857,7 +2876,9 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages
 - `Tirage` : la suite de référence de SplitMix64 ; même graine, même suite,
   de nombres et d'objets ; sur 10 000 tirages par graine, pour cinq graines, la
   part de chaque rareté est à 2 points de son poids ; le premier tirage est au
-  moins rare, sur cent graines, et seulement lui ; aucun objet porté ne sort ;
+  moins rare, sur cent graines, et seulement lui ; un tirage qui reprend une
+  tentative commencée (le jeu tire chaque objet sur une graine neuve) suit les
+  poids bruts dès son premier objet ; aucun objet porté ne sort ;
   les légendaires portés, leur part tombe sur le rare ; rien de libre au
   plancher, le premier tirage ne rend rien ; un relevé vide échoue ; des
   tirages à 40 / 40 / 20 mesurés contre les poids d'essai font échouer la
