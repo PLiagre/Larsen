@@ -524,7 +524,10 @@ mise en attente.
   pas ; seul le dash la coupe. La parade ne se répète donc pas sans pause.
 - La parade et le dash retiennent le temps du morceau de leur dernière pression
   quand elle était sur le temps (« Le jugement du temps ») : c'est lui que le coup
-  de l'ennemi compare au sien (« La défense »).
+  de l'ennemi compare au sien (« La défense »). Ils retiennent aussi le morceau où
+  elle a été pressée : quand le jeu change de morceau (« Le morceau du boss »), ce
+  temps ne vaut plus rien, et ni la parade ni le dash d'avant ne renvoient ou ne
+  traversent un coup du nouveau morceau.
 
 **Les cinq actions.** L'attaque, le dash, la parade, la spéciale et l'ultime.
 Ce tableau dit, pour chaque état du héros, celles qui partent ; les autres sont
@@ -2236,7 +2239,113 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
 ## Le morceau du boss
 
 Le morceau que joue le boss : de synthèse, en quatre sections de quatre mesures, à
-150 battements par minute.
+150 battements par minute. Le jeu sait passer du morceau des salles à celui du
+boss et en revenir sans perdre le temps ; rien ne le demande encore en jeu : c'est
+le boss qui changera de morceau et demandera ses sections.
+
+### Le morceau en sections
+
+- **De synthèse, comme celui des salles** : `musique/depot/` est vide, et aucun
+  chargeur de vrai morceau n'existe encore. Le cœur le fabrique
+  (`MorceauEnSections`) à la fréquence de la sortie, depuis sa recette
+  (`ReglagesDuMorceauEnSections`, l'asset `MorceauDuBoss.asset`).
+- **Quatre sections**, « couplet », « refrain », « pont » et « final », dans cet
+  ordre ; le jeu les nomme par leur rang (0 à 3). Chacune est une boucle de
+  `mesuresParSection` mesures (4) de `tempsParMesure` temps (4), et toutes ont la
+  même longueur et la même carte des temps.
+- **Ses quatre couches** sont celles du format des pistes (« Le combo et les
+  couches ») : percussions (les tambours et le chant), basse, guitares, chœurs.
+  Le chant, la basse, les guitares et les chœurs sonnent comme dans le morceau
+  des salles, sur la fondamentale de la mesure ; leur timbre est commun aux
+  quatre sections.
+- **Chaque section a ses tambours et ses fondamentales.** Chaque tambour (grosse
+  caisse, caisse claire, charleston) suit un motif d'une mesure écrit en
+  croches, `x` une frappe, `.` un silence, repris à chaque mesure ; les
+  fondamentales, une par mesure, sont reprises en boucle sur la section. Deux
+  sections n'ont jamais les mêmes trois motifs : une section se reconnaît aux
+  tambours seuls, puisqu'un héros sans objet n'ouvre que deux couches.
+- **150 battements par minute** : un temps de 0,4 s, une croche de 0,2 s, une
+  mesure de 1,6 s, une section de 6,4 s. Un temps y fait un nombre pair
+  d'échantillons, 17 640 à 44 100 par seconde et 19 200 à 48 000, ce que la
+  synthèse exige : chaque croche, donc chaque coup, tombe sur un échantillon
+  entier.
+- **Chaque coup tient avant la frappe suivante du même tambour**, celle de la
+  mesure suivante et celle du début de la boucle comprises : ce qui dépasse la
+  fin d'une section reprend à son début, et la boucle tourne sans couture. La
+  somme des volumes (les trois tambours et les quatre instruments) ne dépasse
+  pas 1 : elle vaut 0,92 aujourd'hui.
+- **Une recette est refusée**, avec sa raison, dans ces cas : un tempo qui n'est
+  pas fini et positif ; un temps qui ne fait pas un nombre entier et pair
+  d'échantillons ; une mesure sans temps ou une section sans mesure ; une graine
+  nulle ; un morceau sans section ; une section absente, sans nom, ou de même nom
+  qu'une autre ; un motif qui ne fait pas une mesure de croches (deux par
+  temps), qui porte une autre lettre que `x` et `.`, ou qui n'a aucune frappe ; un coup plus long
+  que l'écart le plus court entre deux frappes de son tambour ; deux sections aux
+  mêmes tambours, même avec d'autres fondamentales ; des fondamentales qui ne
+  divisent pas les mesures de la section ; et les refus des instruments (« Le
+  combo et les couches ») : une fréquence au-delà de la moitié de la sortie, une
+  note plus longue que sa place, un volume négatif, une saturation sous 1, une
+  somme des volumes au-delà de 1.
+- Tous ces chiffres vivent dans l'asset (« Les réglages du morceau du boss »),
+  aucun dans le code.
+
+### Le plan des sections
+
+- **Le plan des sections vit dans le cœur** (`SectionsDuMorceau`), au modèle du
+  plan des couches, dont il partage la mécanique (`PlanALaMesure`) : une seule
+  section s'entend à la fois, et elle ne change qu'au premier échantillon d'une
+  mesure. Le morceau part sur sa première section.
+- **Le jeu demande une section** (`DemanderLaSection`) avec l'échantillon s qu'il
+  lit sur l'horloge audio, recalée d'abord. Elle s'entend au premier début de
+  mesure **strictement après s plus la marge** (`tamponsDAvance` tampons de
+  mixage, « Le combo et les couches ») : 1,6 s d'attente au plus, marge en sus.
+- Une demande plus récente remplace celle qui n'a pas encore pu être mixée ;
+  une demande qui revient à la section entendue l'annule. Ce qui a pu être mixé
+  n'est jamais réécrit, même quand la lecture recule.
+- **Toutes les sources partent du même `PlayScheduled` et ne s'arrêtent
+  jamais**. Le morceau joue une source par section et par couche, seize en tout :
+  la source du morceau joue les percussions de la première section, sur
+  laquelle l'horloge se recale ; chaque autre a un objet enfant nommé « <section>
+  <piste> », fabriqué au premier passage au boss et repris aux suivants.
+- **Une section se tait par son gain, comme une couche.** Le gain d'une source
+  vaut celui de sa couche fois celui de sa section : elle s'entend quand sa
+  couche est ouverte et que sa section est celle du plan. Le passage d'une
+  section à l'autre suit la même rampe que les couches (`rampeDesCouches`,
+  0,01 s), qui part du premier échantillon de la mesure : la section quittée
+  descend pendant que la demandée monte, et leurs gains font 1 ensemble.
+- L'horloge ne bouge donc pas d'une section à l'autre : les temps continuent.
+- **Limite connue** : une section s'entend là où en est sa boucle, pas
+  forcément à sa première mesure.
+
+### Le changement de morceau
+
+- **`HorlogeDuMorceau` quitte un morceau pour un autre et y revient**
+  (`ChangerDeMorceau`, `RevenirAuMorceauDesSalles`). Le morceau quitté se tait.
+  Le nouveau part `delaiDuDepart` plus loin (0,2 s) sur une horloge neuve, avec
+  une carte neuve, dont les temps repartent de zéro. Le nouveau plan des couches
+  part sur les couches voulues de l'ancien.
+- Un changement que le cœur refuse (une recette fausse), ou qui manque des
+  réglages des couches (leur marge et leur rampe servent aux sections), est dit
+  au journal (`MORCEAU : …`), et le morceau en cours continue.
+- **Aucun geste n'est jugé avant le premier échantillon du nouveau morceau** :
+  il part avec son effet normal, sans malus (« Le jugement du temps »).
+- **Le combo garde sa valeur et son meilleur, l'ultime sa charge** ; le délai de
+  l'érosion repart entier depuis le premier temps du nouveau morceau
+  (`Combo.RepartirDe`).
+- **Tout ce qui retenait un temps de l'ancien morceau l'oublie**, à la première
+  lecture qui voit le changement (`NumeroDuMorceau`) : le dernier geste juste du
+  combo et ses temps de combat, l'aperçu des couches, la parade et le dash
+  mémorisés (« Le héros »), les temps de combat et le dernier temps lu de la
+  salle (« La salle en scène »). Une première lecture n'oublie rien, et l'ordre
+  des objets à l'image ne compte pas.
+- **La durée d'une run**, comptée en échantillons joués, ne perd ni ne gagne rien
+  au changement (« La run en scène ») : les échantillons des morceaux quittés,
+  comptés à l'instant du changement, s'ajoutent à ceux du morceau en cours.
+- **Limites connues, à revoir** : une salle en plein combat au moment du
+  changement garde les temps de ses vagues sur l'ancien morceau, qui ne valent
+  rien sur le nouveau ; un coup d'ennemi en cours garde aussi le temps de sa
+  frappe sur l'ancien morceau. Le changement de morceau se fera quand la salle du
+  boss s'ouvre, et elle s'ouvrira sur le nouveau.
 
 ### Les réglages du morceau du boss
 
@@ -2305,6 +2414,87 @@ et un test garde ce tableau égal à l'asset.
 | fondamentale de la mesure 2 du final | `sections[3].fondamentales[1]` | 55 Hz |
 | fondamentale de la mesure 3 du final | `sections[3].fondamentales[2]` | 65,406 Hz |
 | fondamentale de la mesure 4 du final | `sections[3].fondamentales[3]` | 73,416 Hz |
+
+Les fondamentales d'une section se reprennent en boucle : le pont, qui en a deux,
+joue la première aux mesures 1 et 3, la seconde aux mesures 2 et 4.
+
+### Ses preuves
+
+- `dotnet test coeur/Larsen.Coeur.sln --filter MorceauEnSections` : à 44 100 et
+  48 000 par seconde, chaque section fait un nombre entier de mesures sur quatre
+  pistes de même longueur ; chaque coup de tambour tombe sur l'échantillon que sa
+  croche donne, calculé en décimal depuis le tempo, à 0 échantillon d'écart ;
+  chaque tambour seul est nul juste avant sa frappe, s'entend dès elle et se tait
+  avant la frappe suivante, boucle comprise, et le coup qui déborde de la fin
+  reprend au début ; la crête du mélange de chaque section ne dépasse pas 1 ;
+  sans chant, les percussions de deux sections diffèrent deux à deux ; deux
+  sections aux mêmes tambours, même avec d'autres fondamentales, et un morceau
+  sans section sont refusés ; la fabrication est déterministe ; un cas par
+  refus.
+- `dotnet test coeur/Larsen.Coeur.sln --filter SectionsDuMorceau` : 5 000
+  demandes au hasard, en tampons de 128 à 1 024 échantillons, à 150 battements
+  par minute, à 44 100 et à 48 000. Chaque section demandée à l'échantillon s se
+  programme au premier début de mesure strictement après s plus la marge,
+  calculé en décimal, à 0 échantillon d'écart, et c'est elle qu'on entend là ;
+  l'attente ne dépasse jamais une mesure plus la marge ; chaque changement
+  entendu tombe au premier échantillon d'une mesure, et à chaque échantillon les
+  gains des quatre sections font exactement 1 ; ce qui a été mixé est ce que le
+  plan dit à la fin. Un plan qui applique tout de suite et un plan sans marge
+  sont vus ; un relevé sans changement échoue. Des cas précis : la marge, le
+  remplacement, l'annulation, ce qui est déjà mixé, la lecture qui recule, la
+  rampe, les refus.
+- `dotnet test coeur/Larsen.Coeur.sln --filter Combo` : `RepartirDe` garde la
+  valeur et le plafond et rend le délai entier, et le premier temps érodé du
+  nouveau morceau retire un pas ; sans lui, mille temps du nouveau morceau
+  n'éroderaient rien.
+- `dotnet test coeur/Larsen.Coeur.sln --filter CouchesDuMorceau` : le plan des
+  couches, qui partage sa mécanique avec celui des sections, n'a pas changé.
+- Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
+  - `SectionsEnSceneTests` : les seize sources ont la longueur d'une section,
+    jouent chacune la piste de sa section et de sa couche, et partent au même
+    départ ; un retour au boss reprend les mêmes sources ; le gain de chaque
+    source, lu sur le plan et filtré sur un tampon, vaut 1 seulement quand sa
+    couche est ouverte et sa section entendue, avant et après un changement de
+    section et de couches ; pendant la rampe d'un changement de section, la
+    section quittée et la section demandée font 1 ensemble ; une minute de
+    demandes n'arrête ni ne reprogramme aucune source ; un morceau refusé, ou
+    sans réglages des couches, laisse jouer le morceau en cours ; l'asset livré
+    est entièrement réglé et se fabrique à 44 100 et à 48 000, ses sections
+    différant deux à deux aux tambours seuls ;
+  - `ChangementDeMorceauTests` : le morceau des salles se tait ; le boss part
+    `delaiDuDepart` plus loin à 150 battements par minute, sur une horloge neuve,
+    sa première section, sans geste jugé avant son premier échantillon ; les
+    couches voulues passent d'un morceau à l'autre ; l'écart entre la musique
+    entendue et l'horloge reste sous `ecartDeRecalage` sur les salles, sur le
+    boss et après le retour, une pause rattrapée à chaque fois, et une horloge
+    qui ne se recale pas est vue ; une section demandée s'entend pile au premier
+    début de mesure après la lecture plus la marge ; les échantillons de tous les
+    morceaux se comptent sans perte ni ajout. Par un vrai héros, dans la scène
+    de la run (`ChangementDeMorceauTests+DansLaRun`) : un geste sur un temps du
+    boss est sur le temps, un geste à 1,0 s du départ, sur un temps de l'ancien
+    tempo, ne l'est pas, et un geste d'avant le premier échantillon n'est pas
+    jugé et garde ses dégâts ; le combo garde sa valeur, ne doit rien pendant les
+    `tempsAvantLErosion` premiers temps et perd un pas au suivant ; le meilleur
+    et la charge de l'ultime restent ; une parade sur le temps 8 de l'ancien
+    morceau ne renvoie pas un coup sur le temps 8 du boss ; une salle lancée
+    juste après le changement s'ouvre sur le temps du boss qui suit sa lecture ;
+    la durée de la run égale, à l'échantillon près, les échantillons joués par
+    les deux morceaux, le changement tombant entre deux images ;
+  - `ReglesDuHerosTests` : le tableau ci-dessus, une ligne par champ, par case
+    et par texte de section.
+- La capture `-larsenScenario changement-de-morceau` : douze gestes pile sur le
+  temps du morceau des salles, puis le boss. Une photo, « combo-garde » : au
+  premier temps du boss, la rangée fixe dit « Combo 12 · retombe dans », ses
+  quatre marques allumées, puis « temps », et le compteur dit 12 au-dessus du
+  héros. Elle échoue si le tempo lu n'est pas celui du boss, si le combo n'est
+  plus 12, s'il manque une marque, ou si l'érosion se voit.
+
+### Ce que le propriétaire essaie manette en main
+
+Avec la fiche « J'affronte le boss dans l'arène », qui fera entendre le morceau :
+le passage d'une section à l'autre s'entend net, sans claquement ni trou ; les
+quatre sections ne se confondent pas, même aux tambours seuls ; le combo et
+l'ultime traversent le changement de morceau sans rien perdre.
 
 ## Les légendes de l'arène
 
@@ -2753,7 +2943,12 @@ combat atteint.
 - **La salle suivante d'une run** se charge sur place (`Charger` : le cœur relit
   l'autre fichier, sans recharger la scène) et s'ouvre aussitôt, sans cercle
   (`Lancer`), sur le temps qui suit le dernier temps de combat lu : les temps de
-  sa première vague se comptent depuis lui. **La halte** (`OuvrirLaHalte`) est la
+  sa première vague se comptent depuis lui. **Quand le jeu change de morceau**
+  (« Le morceau du boss »), la salle oublie ses temps de combat et son dernier
+  temps lu, dès qu'elle voit le changement, avant même le premier échantillon du
+  nouveau morceau et au moment où elle est lancée : une salle lancée après le
+  changement s'ouvre sur le temps du nouveau morceau qui suit sa première lecture,
+  et non des centaines de temps plus tard. **La halte** (`OuvrirLaHalte`) est la
   salle remise à son départ, sans ennemi ni cercle, nettoyée d'avance, ses portes
   ouvertes comme la run les propose ; la run y rend la vie, et le marchand y pose
   son étal (« La run en scène »). La première salle de la run, elle, attend
@@ -4059,7 +4254,10 @@ place, sans chargement.
   bandeau, le panneau des commandes et les mots des portes se taisent.
 - **La durée** de la run se lit sur l'horloge audio : les échantillons joués de
   son départ à sa dernière porte, sans ceux passés combat suspendu (la pause
-  ouverte). Elle ne court plus après la fin.
+  ouverte). Elle ne court plus après la fin. Elle se compte sur tous les morceaux
+  joués (`EchantillonsDeTousLesMorceaux`) : au changement de morceau (« Le morceau
+  du boss »), elle ne perd ni ne gagne rien, et le délai du départ du nouveau
+  morceau, où rien ne joue, n'y entre pas.
 
 ### Le fichier de run du jeu
 
