@@ -602,9 +602,10 @@ namespace Larsen.Tests
                 fin.Actualiser();
                 var cadre = fin.Panneau.rectTransform;
 
-                // Les textes montrés tiennent dans le panneau et chacun sur sa ligne : ceux de la run, puis ceux du mode boss, sans
-                // la ligne des salles.
-                Rect Verifier(string quand, bool auBoss)
+                // Les textes montrés tiennent dans le panneau, chacun sur sa ligne et sans chevaucher le suivant : ceux de la run,
+                // ceux de la run à boss avec la ligne « Boss vaincu » de plus, puis ceux du mode boss, sans la ligne des salles.
+                // `attendus` : le nombre de textes que le panneau doit montrer.
+                Rect Verifier(string quand, int attendus)
                 {
                     LayoutRebuilder.ForceRebuildLayoutImmediate(fin.Panneau.rectTransform);
                     var ecran = new Vector2(largeur * temps.hauteurDeReference / hauteur, temps.hauteurDeReference);
@@ -615,8 +616,9 @@ namespace Larsen.Tests
                     Assert.That(mesure.height, Is.LessThanOrEqualTo(ecran.y), "le panneau déborde de l'écran en hauteur à " + largeur + " × " + hauteur + ", " + quand);
 
                     var textes = fin.Panneau.GetComponentsInChildren<Text>(false);
-                    Assert.That(textes.Length, Is.GreaterThanOrEqualTo(auBoss ? 5 : 6), "le panneau n'a pas ses textes : le contrôle ne prouve rien, " + quand);
+                    Assert.That(textes.Length, Is.EqualTo(attendus), "le panneau ne montre pas ses textes : une ligne est cachée ou absente, " + quand);
                     var coins = new Vector3[4];
+                    var bandes = new List<Vector2>();
                     foreach (var texte in textes)
                     {
                         Assert.That(texte.text, Is.Not.Empty, texte.name + " est vide, " + quand);
@@ -628,8 +630,15 @@ namespace Larsen.Tests
                             Assert.That(dansLePanneau.y, Is.InRange(mesure.yMin - 0.5f, mesure.yMax + 0.5f), texte.name + " sort du panneau, " + quand);
                         }
                         Assert.That(texte.preferredHeight, Is.LessThanOrEqualTo(texte.rectTransform.rect.height + 0.5f), texte.name + " déborde en hauteur : " + texte.text + ", " + quand);
+                        texte.rectTransform.GetWorldCorners(coins);
+                        var haut = cadre.InverseTransformPoint(coins[1]).y;
+                        var bas = cadre.InverseTransformPoint(coins[0]).y;
+                        bandes.Add(new Vector2(haut, bas));
                     }
-                    foreach (var texte in new[] { fin.Titre, fin.Salles, fin.Duree, fin.Meilleur, fin.Bouton })
+                    bandes.Sort((a, b) => b.x.CompareTo(a.x));
+                    for (int i = 1; i < bandes.Count; i++)
+                        Assert.That(bandes[i].x, Is.LessThanOrEqualTo(bandes[i - 1].y + 0.5f), "deux lignes se chevauchent, " + quand);
+                    foreach (var texte in new[] { fin.Titre, fin.Salles, fin.LigneDuBoss, fin.Duree, fin.Meilleur, fin.Bouton })
                         if (texte.gameObject.activeInHierarchy)
                             Assert.That(texte.preferredWidth, Is.LessThanOrEqualTo(texte.rectTransform.rect.width), texte.name + " revient à la ligne : " + texte.text + ", " + quand);
                     return mesure;
@@ -638,12 +647,28 @@ namespace Larsen.Tests
                 fin.Salles.text = string.Format(EcranDeFin.PHRASE_DES_SALLES, 12);
                 fin.Duree.text = string.Format(EcranDeFin.PHRASE_DE_LA_DUREE, 123, 45);
                 fin.Meilleur.text = string.Format(EcranDeFin.PHRASE_DU_COMBO, 999);
-                var panneau = Verifier("la run finie", false);
+                Assert.That(fin.LigneDuBoss, Is.Not.Null, "l'écran de fin n'a pas de ligne « Boss vaincu »");
+                Assert.That(fin.LigneDuBoss.gameObject.activeSelf, Is.False, "la ligne « Boss vaincu » se voit dans une run sans boss");
+                var panneau = Verifier("la run finie", 6);
 
-                // Le mode boss : « Boss vaincu », sans la ligne des salles, la durée la plus longue et le combo à trois chiffres.
+                // La run à boss : la ligne « Boss vaincu » entre celle des salles et celle de la durée, et un panneau plus haut.
+                fin.LigneDuBoss.gameObject.SetActive(true);
+                var avecLeBoss = Verifier("la run finie sur un boss", 7);
+                Assert.That(fin.LigneDuBoss.text, Is.EqualTo(EcranDeFin.TITRE_DU_BOSS));
+                Assert.That(avecLeBoss.height, Is.GreaterThan(panneau.height), "la ligne « Boss vaincu » n'agrandit pas le panneau : elle n'est pas mise en page");
+                var cadreDuBoss = fin.LigneDuBoss.rectTransform;
+                Assert.That(cadreDuBoss.GetSiblingIndex(), Is.GreaterThan(fin.Salles.rectTransform.GetSiblingIndex()), "la ligne « Boss vaincu » est avant celle des salles");
+                Assert.That(cadreDuBoss.GetSiblingIndex(), Is.LessThan(fin.Duree.rectTransform.GetSiblingIndex()), "la ligne « Boss vaincu » est après celle de la durée");
+                float Milieu(Text t) => cadre.InverseTransformPoint(t.rectTransform.TransformPoint(t.rectTransform.rect.center)).y;
+                Assert.That(Milieu(fin.LigneDuBoss), Is.LessThan(Milieu(fin.Salles)), "la ligne « Boss vaincu » n'est pas sous celle des salles");
+                Assert.That(Milieu(fin.LigneDuBoss), Is.GreaterThan(Milieu(fin.Duree)), "la ligne « Boss vaincu » n'est pas au-dessus de celle de la durée");
+
+                // Le mode boss : « Boss vaincu », sans la ligne des salles ni celle du boss, la durée la plus longue et le combo à
+                // trois chiffres.
                 fin.Titre.text = EcranDeFin.TITRE_DU_BOSS;
                 fin.Salles.gameObject.SetActive(false);
-                Verifier("le boss vaincu", true);
+                fin.LigneDuBoss.gameObject.SetActive(false);
+                Verifier("le boss vaincu", 5);
                 Assert.That(fin.Titre.text, Is.EqualTo("Boss vaincu"));
 
                 // Un panneau six fois plus étroit fait revenir une ligne à la ligne : le contrôle sait échouer.

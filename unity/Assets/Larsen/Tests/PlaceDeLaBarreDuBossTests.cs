@@ -594,6 +594,7 @@ namespace Larsen.Tests
                 Assert.That(fin.Titre.text, Is.EqualTo("Boss vaincu"));
                 Assert.That(fin.Titre.text, Is.EqualTo(EcranDeFin.TITRE_DU_BOSS));
                 Assert.That(fin.Salles.gameObject.activeSelf, Is.False, "la ligne des salles se voit en mode boss");
+                Assert.That(fin.LigneDuBoss.gameObject.activeSelf, Is.False, "la ligne « Boss vaincu » se voit en mode boss, où le titre le dit déjà");
                 int secondes = (int)System.Math.Floor(boss.DureeDuCombat);
                 Assert.That(fin.SecondesJouees, Is.EqualTo(secondes));
                 Assert.That(fin.Duree.text, Is.EqualTo(string.Format(EcranDeFin.PHRASE_DE_LA_DUREE, secondes / 60, secondes % 60)), "la durée n'est pas celle du combat du boss");

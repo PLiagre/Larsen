@@ -12,6 +12,9 @@ namespace Larsen
     //   - Les trois valeurs sont lues à l'ouverture : le nombre de salles du récit de la run, sa durée sur l'horloge audio
     //     (pauses retirées, en secondes entières arrondies vers le bas), et le meilleur combo, que la porte ne remet pas à
     //     zéro.
+    //   - Une run qui s'est finie sur un boss (le récit nomme son boss, lu à l'ouverture : `BossVaincuDansLaRun`) ajoute
+    //     une ligne « Boss vaincu » entre celle des salles et celle de la durée ; elle est cachée dans une run sans boss
+    //     et en mode boss, où le titre le dit déjà. Le panneau se dimensionne d'après les lignes montrées.
     //   - Il s'ouvre aussi à l'image où le boss relié est tombé, en mode boss (`AuBoss`, lu à l'ouverture) : le titre est
     //     « Boss vaincu », la ligne des salles est cachée, la durée est celle du combat du boss, lue sur l'horloge audio par
     //     le boss (en secondes entières arrondies vers le bas), le meilleur combo comme pour la run, et le même bouton, au
@@ -55,7 +58,7 @@ namespace Larsen
         EntreesDuTemps entrees;
         GameObject toile;
         Image voile, panneau;
-        Text titre, salles, duree, meilleur, bouton, aide;
+        Text titre, salles, ligneDuBoss, duree, meilleur, bouton, aide;
         bool attendreLeRelachement;
         // L'écran a suspendu le combat du héros, et le rendra ; il a coupé ses actions, et les rendra.
         bool combatPris, actionsCoupees;
@@ -67,6 +70,8 @@ namespace Larsen
         public float Ecoule { get; private set; }
         // Les salles du récit de la run, lues à l'ouverture ; 0 en mode boss.
         public int SallesJouees { get; private set; }
+        // La run qui finit a un boss dans son récit (mode run seulement), lu à l'ouverture : la ligne « Boss vaincu » se montre.
+        public bool BossVaincuDansLaRun { get; private set; }
         // La durée de la run, ou du combat du boss en mode boss, en secondes entières arrondies vers le bas, lue à l'ouverture.
         public int SecondesJouees { get; private set; }
         // Le meilleur combo de la run, lu à l'ouverture.
@@ -79,6 +84,7 @@ namespace Larsen
         public Image Panneau => panneau;
         public Text Titre => titre;
         public Text Salles => salles;
+        public Text LigneDuBoss => ligneDuBoss;
         public Text Duree => duree;
         public Text Meilleur => meilleur;
         public Text Bouton => bouton;
@@ -151,6 +157,7 @@ namespace Larsen
             attendreLeRelachement = false;
             AuBoss = !RunFinie;
             SallesJouees = AuBoss ? 0 : run.Run.Recit.Salles.Count;
+            BossVaincuDansLaRun = !AuBoss && run.Run.Recit.Boss != null;
             SecondesJouees = AuBoss ? (int)Math.Floor(boss.DureeDuCombat) : (int)TimeSpan.FromSeconds(Math.Floor(run.Duree)).TotalSeconds;
             MeilleurCombo = combo != null ? combo.Meilleur : 0;
             combatPris = !heros.CombatSuspendu;
@@ -241,6 +248,7 @@ namespace Larsen
             titre = Ecrire("Titre", r.tailleDuTitre, r.couleurDuTexte);
             titre.fontStyle = FontStyle.Bold;
             salles = Ecrire("Salles jouées", r.tailleDuTexteDeLEcran, r.couleurDuTexte);
+            ligneDuBoss = Ecrire("Boss vaincu", r.tailleDuTexteDeLEcran, r.couleurDuTexte);
             duree = Ecrire("Durée", r.tailleDuTexteDeLEcran, r.couleurDuTexte);
             meilleur = Ecrire("Meilleur combo", r.tailleDuTexteDeLEcran, r.couleurDuTexte);
             bouton = Ecrire("Repartir", r.tailleDuTexteDeLEcran, r.couleurDuChoix);
@@ -259,6 +267,8 @@ namespace Larsen
             titre.text = AuBoss ? TITRE_DU_BOSS : TITRE;
             salles.text = string.Format(PHRASE_DES_SALLES, SallesJouees);
             salles.gameObject.SetActive(!AuBoss);
+            ligneDuBoss.text = TITRE_DU_BOSS;
+            ligneDuBoss.gameObject.SetActive(BossVaincuDansLaRun);
             duree.text = string.Format(PHRASE_DE_LA_DUREE, (int)ecoule.TotalMinutes, ecoule.Seconds);
             meilleur.text = string.Format(PHRASE_DU_COMBO, MeilleurCombo);
             bouton.text = BOUTON;

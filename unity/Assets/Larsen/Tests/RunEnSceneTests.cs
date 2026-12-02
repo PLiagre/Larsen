@@ -1067,6 +1067,9 @@ namespace Larsen.Tests
             Assert.That(fin.Titre.text, Is.EqualTo("Run finie"));
             Assert.That(run.Run.Recit.Salles.Count, Is.EqualTo(12), "le récit de la run n'a pas douze salles");
             Assert.That(fin.Salles.text, Is.EqualTo("Salles jouées : 12"));
+            Assert.That(fin.BossVaincuDansLaRun, Is.True, "l'écran de fin ne lit pas le boss du récit de la run");
+            Assert.That(fin.LigneDuBoss.text, Is.EqualTo("Boss vaincu"));
+            Assert.That(fin.LigneDuBoss.gameObject.activeSelf, Is.True, "la ligne « Boss vaincu » ne se voit pas à la fin d'une run à boss");
             Assert.That(combo.Meilleur, Is.GreaterThan(0), "le combo n'est jamais monté : le test ne prouve rien");
             Assert.That(fin.MeilleurCombo, Is.EqualTo(combo.Meilleur));
             Assert.That(fin.Meilleur.text, Is.EqualTo("Meilleur combo : " + combo.Meilleur), "l'écran de fin ne dit pas le meilleur combo de la run");
