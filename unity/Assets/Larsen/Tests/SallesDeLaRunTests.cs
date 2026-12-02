@@ -47,8 +47,6 @@ namespace Larsen.Tests
         // Les temps joués après l'ouverture : bien plus que ce qu'il faut à la première vague de chaque salle pour entrer et
         // frapper, le lourd compris.
         const int TEMPS_JOUES = 48;
-        // La première vague d'avant le répit, qui frappait trop tôt.
-        const int APRES_D_AVANT = 4;
 
         static string DossierDesSalles => Path.Combine(Application.dataPath, "Larsen", "Salles", "Run");
 
@@ -513,27 +511,51 @@ namespace Larsen.Tests
             Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
         }
 
-        // Le même fichier avec quatre temps avant la première vague tombe sous le plancher : la preuve sait échouer. Une
-        // salle dont la première vague n'a que des lourds (ils sont lents) ne frappe pas si tôt : elle n'est pas essayée.
+        // Rouge d'abord, salle par salle : jouée telle qu'elle est livrée, la salle frappe pour la première fois E temps après
+        // l'ouverture, au plancher ou après. Sa première vague, avancée de floor(E − plancher) + 1 temps, puis d'un temps de
+        // plus tant qu'elle passe encore, jusqu'à « apres 0 », fait tomber le premier coup sous le plancher : l'échantillon
+        // est la salle avancée juste au-delà de sa marge, et la preuve sait échouer sur chaque salle, quel que soit son délai
+        // livré. Une salle dont la marge dépasse son délai, ou qui passe encore à « apres 0 », est une faute : rien de ce que
+        // son fichier règle ne la ferait frapper trop tôt. Une salle dont la première vague n'a que des lourds (ils sont
+        // lents) ne frappe pas si tôt : elle n'est pas essayée.
         [Test]
-        public void AvecQuatreTempsAvantLaPremiereVagueLePremierCoupTombeSousLePlancher()
+        public void ChaqueSalleAvanceeAuDelaDeSaMargeTombeSousLePlancher()
         {
             var reglages = PremierCoupTests.ReglagesLivres();
+            int plancher = reglages.tempsAvantLePremierCoup;
             var types = TypesDuCatalogue();
             var premiere = new Regex(@"^(\s*vague\b[^:\n]*\bapres\s+)\d+", RegexOptions.Multiline);
+            var fautes = new List<string>();
             int essayees = 0;
             foreach (var salle in Livrees().OrderBy(s => s.Key, StringComparer.Ordinal))
             {
-                if (Salle.Lire(salle.Value, types, ENTREES).Vagues[0].Ennemis.All(e => e.Type == "lourd")) continue;
+                var lue = Salle.Lire(salle.Value, types, ENTREES);
+                if (lue.Vagues[0].Ennemis.All(e => e.Type == "lourd")) continue;
                 Assert.That(premiere.IsMatch(salle.Value), Is.True, salle.Key + " : la première vague n'a pas de délai « apres » à changer");
-                var releve = Jouer(premiere.Replace(salle.Value, "${1}" + APRES_D_AVANT, 1), reglages, false);
-                TestContext.WriteLine(salle.Key + " avec apres " + APRES_D_AVANT + " : " + releve);
-                Assert.That(releve.Ecart, Is.GreaterThanOrEqualTo(0), salle.Key + " : aucun coup résolu, le relevé ne prouve rien");
-                Assert.That(PremierCoupTests.Fautes(releve, reglages.tempsAvantLePremierCoup), Is.Not.Empty,
-                    salle.Key + " avec apres " + APRES_D_AVANT + " frappe " + releve.Ecart.ToString("0.###") + " temps après l'ouverture et passe le plancher : la preuve ne sait pas échouer");
+                int apres = lue.Vagues[0].TempsApres;
+                Assert.That(apres, Is.GreaterThanOrEqualTo(0), salle.Key + " : la première vague n'a pas de délai « apres » lu");
+
+                var livree = Jouer(salle.Value, reglages, false);
+                Assert.That(livree.Ecart, Is.GreaterThanOrEqualTo(plancher), salle.Key + " livrée frappe déjà sous le plancher : " + livree);
+                int avance = (int)Math.Floor(livree.Ecart - plancher) + 1;
+                if (avance > apres)
+                {
+                    fautes.Add(salle.Key + " : sa marge de " + (livree.Ecart - plancher).ToString("0.###") + " temps dépasse son délai « apres " + apres + " » : la preuve ne sait pas échouer");
+                    continue;
+                }
                 essayees++;
+                bool sous = false;
+                for (; avance <= apres && !sous; avance++)
+                {
+                    var avancee = Jouer(premiere.Replace(salle.Value, "${1}" + (apres - avance), 1), reglages, false);
+                    TestContext.WriteLine(salle.Key + " livrée : " + livree + " ; avec apres " + (apres - avance) + " : " + avancee);
+                    Assert.That(avancee.Ecart, Is.GreaterThanOrEqualTo(0), salle.Key + " avec apres " + (apres - avance) + " : aucun coup résolu, le relevé ne prouve rien");
+                    sous = PremierCoupTests.Fautes(avancee, plancher).Count > 0;
+                }
+                if (!sous) fautes.Add(salle.Key + " avancée jusqu'à « apres 0 » frappe encore au plancher ou après : la preuve ne sait pas échouer");
             }
             Assert.That(essayees, Is.GreaterThan(0), "aucune salle essayée : le contrôle ne prouve rien");
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
         }
     }
 }
