@@ -1,0 +1,14 @@
+{
+  "id": "decor-mannequin",
+  "categorie": "3d",
+  "slot": "decor:mannequin",
+  "classe": "decor",
+  "fournisseur": "blender",
+  "hauteur_cible_m": 1.85,
+  "budget_triangles": 4000,
+  "effet_joueur": false,
+  "lods": false,
+  "script_blender": "generer.py",
+  "sortie": "unity/Assets/Larsen/Assets/3d/decor/mannequin",
+  "prompt": "Modèle 3D procédural Blender 5.2 LTS (bpy, 100 % original, sans IA générative) du mannequin d'entraînement de l'arène de Larsen : totem blindé inanimé et non menaçant à silhouette immédiatement lisible en vue isométrique trois quarts, ancré dans l'univers viking électro en ruine. Composé d'un socle octogonal lourd boulonné (0,80 m × 0,80 m) à contreforts radiaux, d'un pieu central en acier sombre à collier lumineux bleu glacier discret, d'un torse-cible en fût de tambour de guerre en bois froid cerclé de fer, protégé par des tôles rivetées et muni d'un coussin de frappe en peau froide à glyphe cible sur la face avant (-Y), flanqué de deux baffles nordiques grillagés inclinés avec câbles blindés, et couronné d'un heaume nordique géométrique sans cornes, cabossé et gravé de runes géométriques bleu glacier. Palette strictement froide et sombre (acier gris-bleuté, bois et peau désaturés brun-gris froid, patine de rouille très sombre désaturée hors zone de danger, émission bleu glacier retenue), hauteur 1,85 m, pivot au sol Z = 0, face avant -Y, matériaux Principled BSDF autonomes compatibles URP Lit et éclair blanc (_BaseColor), sans collider."
+}
