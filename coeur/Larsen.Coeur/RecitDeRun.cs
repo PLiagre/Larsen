@@ -60,12 +60,13 @@ namespace Larsen.Coeur
         }
     }
 
-    /// <summary>Où une porte mène : à la salle suivante, à la halte, ou à la fin de la run.</summary>
+    /// <summary>Où une porte mène : à la salle suivante, à la halte, à la fin de la run, ou au boss.</summary>
     public enum DestinationDePorte
     {
         Salle,
         Halte,
         Fin,
+        Boss,
     }
 
     /// <summary>Une porte : où elle mène, et pour une salle, la récompense qu'elle promet.</summary>
@@ -73,7 +74,7 @@ namespace Larsen.Coeur
     {
         public DestinationDePorte Destination { get; }
 
-        /// <summary>La récompense promise ; <c>null</c> pour une porte vers la halte ou vers la fin.</summary>
+        /// <summary>La récompense promise ; <c>null</c> pour une porte vers la halte, vers la fin ou vers le boss.</summary>
         public RecompenseDePorte? Recompense { get; }
 
         private PorteDeRun(DestinationDePorte destination, RecompenseDePorte? recompense)
@@ -88,6 +89,9 @@ namespace Larsen.Coeur
 
         public static PorteDeRun VersLaFin { get; } = new PorteDeRun(DestinationDePorte.Fin, null);
 
+        /// <summary>La seule porte de la halte d'avant le boss : elle ne promet rien.</summary>
+        public static PorteDeRun VersLeBoss { get; } = new PorteDeRun(DestinationDePorte.Boss, null);
+
         public override string ToString()
         {
             switch (Destination)
@@ -96,6 +100,8 @@ namespace Larsen.Coeur
                     return "vers la halte";
                 case DestinationDePorte.Fin:
                     return "vers la fin";
+                case DestinationDePorte.Boss:
+                    return "vers le boss";
                 default:
                     return Recompense.ToString()!;
             }
@@ -224,7 +230,10 @@ namespace Larsen.Coeur
         }
     }
 
-    /// <summary>Où en est une run racontée : en cours, finie (la porte de la fin passée), ou morte.</summary>
+    /// <summary>
+    /// Où en est une run racontée : en cours (au boss compris), finie (la porte de la fin passée, ou le boss vaincu),
+    /// ou morte.
+    /// </summary>
     public enum FinDeRun
     {
         EnCours,
@@ -233,8 +242,8 @@ namespace Larsen.Coeur
     }
 
     /// <summary>
-    /// Le récit d'une run : sa graine, ses salles nettoyées dans l'ordre, ses haltes, comment elle s'est terminée, et
-    /// ce qui restait au héros (bourse et équipement) à la fin. <see cref="EpreuveDeLaRun"/> le juge contre le plan.
+    /// Le récit d'une run : sa graine, ses salles nettoyées dans l'ordre, ses haltes, le boss dont la porte a été
+    /// passée, comment elle s'est terminée, et ce qui restait au héros (bourse et équipement) à la fin. <see cref="EpreuveDeLaRun"/> le juge contre le plan.
     /// </summary>
     public sealed class RecitDeRun
     {
@@ -248,18 +257,21 @@ namespace Larsen.Coeur
 
         public FinDeRun Fin { get; }
 
-        /// <summary>La série de la salle où le héros est tombé ; -1 s'il n'est pas tombé.</summary>
+        /// <summary>La série de la salle où le héros est tombé ; -1 s'il n'est pas tombé, ou s'il est tombé au boss.</summary>
         public int SerieDeLaMort { get; }
 
-        /// <summary>Le nom de la salle où le héros est tombé ; <c>null</c> s'il n'est pas tombé.</summary>
+        /// <summary>Le nom de la salle où le héros est tombé ; <c>null</c> s'il n'est pas tombé, ou s'il est tombé au boss.</summary>
         public string? SalleDeLaMort { get; }
 
         public int BourseFinale { get; }
 
         public IReadOnlyList<Objet> EquipementFinal { get; }
 
+        /// <summary>Le boss dont la porte a été passée ; <c>null</c> tant que la run n'est pas allée au boss.</summary>
+        public string? Boss { get; }
+
         public RecitDeRun(ulong graine, IReadOnlyList<SalleJouee> salles, IReadOnlyList<HalteJouee> haltes, FinDeRun fin, int serieDeLaMort, string? salleDeLaMort,
-            int bourseFinale, IReadOnlyList<Objet> equipementFinal)
+            int bourseFinale, IReadOnlyList<Objet> equipementFinal, string? boss = null)
         {
             Graine = graine;
             Salles = salles ?? throw new ArgumentNullException(nameof(salles));
@@ -269,13 +281,14 @@ namespace Larsen.Coeur
             SalleDeLaMort = salleDeLaMort;
             BourseFinale = bourseFinale;
             EquipementFinal = equipementFinal ?? throw new ArgumentNullException(nameof(equipementFinal));
+            Boss = boss;
         }
 
         /// <summary>
         /// Le récit en lignes de texte, dans l'ordre où la run s'est jouée : série par série, chaque salle avec sa
         /// promesse, ce qu'elle a donné, le cuivre et la bourse, puis ses portes et celle qui a été prise ; chaque
-        /// halte avec son étal et ses prix, les achats et les reprises, puis ses portes. Deux récits égaux donnent
-        /// les mêmes lignes.
+        /// halte avec son étal et ses prix, les achats et les reprises, puis ses portes ; le boss après la dernière
+        /// halte, et son issue. Deux récits égaux donnent les mêmes lignes.
         /// </summary>
         public IReadOnlyList<string> Lignes()
         {
@@ -302,16 +315,27 @@ namespace Larsen.Coeur
             {
                 AjouterLaHalte(lignes, Haltes[halte++]);
             }
+            if (Boss != null)
+            {
+                lignes.Add($"boss : {Boss}");
+            }
             switch (Fin)
             {
                 case FinDeRun.Finie:
+                    if (Boss != null)
+                    {
+                        lignes.Add("boss : vaincu");
+                    }
                     lignes.Add($"fin : la run est finie ; bourse {BourseFinale.ToString(Invariante)} ; porté : {Noms(EquipementFinal)}");
+                    break;
+                case FinDeRun.Morte when SalleDeLaMort == null && Boss != null:
+                    lignes.Add($"mort face au boss {Boss} ; bourse {BourseFinale.ToString(Invariante)} ; porté : {Noms(EquipementFinal)}");
                     break;
                 case FinDeRun.Morte:
                     lignes.Add($"mort dans {SalleDeLaMort} (série {(SerieDeLaMort + 1).ToString(Invariante)}) ; bourse {BourseFinale.ToString(Invariante)} ; porté : {Noms(EquipementFinal)}");
                     break;
                 default:
-                    lignes.Add("la run est en cours");
+                    lignes.Add(Boss != null ? "la run est au boss" : "la run est en cours");
                     break;
             }
             return lignes;

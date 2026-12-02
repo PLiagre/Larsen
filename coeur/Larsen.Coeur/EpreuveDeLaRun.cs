@@ -6,13 +6,14 @@ namespace Larsen.Coeur
 {
     /// <summary>
     /// L'épreuve de la run : le joueur simulé joue une run par graine, et chaque récit est jugé contre le plan,
-    /// qui seul donne la référence (les séries, leurs tailles, les haltes, les gains et les prix). Un récit est
-    /// faux quand une salle revient ou sort de la liste de sa série, quand une série n'a pas sa taille, quand une
+    /// qui seul donne la référence (les séries, leurs tailles, les haltes, le boss, les gains et les prix). Un récit
+    /// est faux quand une salle revient ou sort de la liste de sa série, quand une série n'a pas sa taille, quand une
     /// halte manque ou s'ajoute, quand deux portes promettent la même récompense, quand une porte promet ce qu'elle ne
     /// peut pas tenir, quand ce qu'une porte promettait n'est pas donné, quand l'étal n'a pas un objet à son prix par
-    /// emplacement qui en a encore un de libre, ou quand la bourse passe sous
-    /// zéro ou ne suit pas les gains, les achats et les reprises. Un échantillon de zéro graine n'est jamais
-    /// accepté.
+    /// emplacement qui en a encore un de libre, quand la bourse passe sous zéro ou ne suit pas les gains, les achats
+    /// et les reprises, quand une porte mène au boss ailleurs qu'à la dernière halte, quand une run à boss finit sans
+    /// l'avoir passé, quand le récit passe un boss que le plan n'a pas, ou quand le boss paie du cuivre ou un objet.
+    /// Un échantillon de zéro graine n'est jamais accepté.
     /// </summary>
     public sealed class EpreuveDeLaRun
     {
@@ -83,11 +84,13 @@ namespace Larsen.Coeur
             VerifierLesPortesEtLesPromesses(plan, butin, recit, fautes);
             VerifierLesEtals(plan, butin, recit, fautes);
             VerifierLaBourse(plan, recit, fautes);
+            VerifierLeBoss(plan, recit, fautes);
             return fautes;
         }
 
         // Les salles dans l'ordre du plan, série par série, chacune prise dans la liste de sa série et jamais deux
-        // fois ; une halte entre deux séries entamées ; une run finie joue toutes ses salles.
+        // fois ; une halte entre deux séries entamées, et une avant le boss ; une run finie, ou passée au boss, joue
+        // toutes ses salles et toutes ses haltes.
         private static void VerifierLesSeriesEtLesHaltes(PlanDeRun plan, RecitDeRun recit, List<string> fautes)
         {
             if (recit.Fin == FinDeRun.EnCours)
@@ -130,9 +133,10 @@ namespace Larsen.Coeur
                 }
                 rang++;
             }
-            if (recit.Fin == FinDeRun.Finie && recit.Salles.Count != plan.NombreDeSalles)
+            bool auBout = recit.Fin == FinDeRun.Finie || recit.Boss != null;
+            if (auBout && recit.Salles.Count != plan.NombreDeSalles)
             {
-                fautes.Add($"la run finie joue {recit.Salles.Count.ToString(Invariante)} salles : le plan en demande {plan.NombreDeSalles.ToString(Invariante)}");
+                fautes.Add($"la run {(recit.Fin == FinDeRun.Finie ? "finie" : "passée au boss")} joue {recit.Salles.Count.ToString(Invariante)} salles : le plan en demande {plan.NombreDeSalles.ToString(Invariante)}");
             }
             for (int s = 0; s < plan.Series.Count; s++)
             {
@@ -141,17 +145,18 @@ namespace Larsen.Coeur
                 {
                     jouees += salle.Serie == s ? 1 : 0;
                 }
-                bool close = recit.Fin == FinDeRun.Finie || SerieEntamee(recit) > s;
+                bool close = auBout || SerieEntamee(recit) > s;
                 if (close && jouees != plan.Series[s].SallesJouees)
                 {
                     fautes.Add($"la série {Rang(s)} joue {jouees.ToString(Invariante)} salles : le plan en demande {plan.Series[s].SallesJouees.ToString(Invariante)}");
                 }
             }
 
-            int attendues = recit.Fin == FinDeRun.Finie ? plan.Haltes : Math.Max(0, SerieEntamee(recit));
+            int attendues = auBout ? plan.Haltes : Math.Max(0, SerieEntamee(recit));
             if (recit.Haltes.Count != attendues)
             {
-                fautes.Add($"la run passe {recit.Haltes.Count.ToString(Invariante)} halte(s) : il en faut {attendues.ToString(Invariante)}, une entre deux séries");
+                string pourquoi = plan.Boss == null ? "une entre deux séries" : "une entre deux séries et une avant le boss";
+                fautes.Add($"la run passe {recit.Haltes.Count.ToString(Invariante)} halte(s) : il en faut {attendues.ToString(Invariante)}, {pourquoi}");
             }
             for (int h = 0; h < recit.Haltes.Count; h++)
             {
@@ -164,8 +169,10 @@ namespace Larsen.Coeur
 
         // Après chaque salle sauf la dernière de sa série, et à chaque halte, une ou deux portes vers une salle, aux
         // récompenses différentes, une seule n'étant permise que pour le cuivre ; la dernière salle d'une série mène
-        // à la halte, la dernière de la run à la fin. Chaque salle reçoit ce que la porte prise promettait, et le
-        // donne : un objet de l'emplacement promis qui n'était pas porté, au moins rare pour la première salle.
+        // à la halte, la dernière de la run à la fin, ou à la halte d'avant le boss quand le plan en a un ; cette halte
+        // n'ouvre qu'une porte, vers le boss, qui ne promet rien. Aucune autre porte ne mène au boss. Chaque salle
+        // reçoit ce que la porte prise promettait, et le donne : un objet de l'emplacement promis qui n'était pas
+        // porté, au moins rare pour la première salle.
         private static void VerifierLesPortesEtLesPromesses(PlanDeRun plan, Butin butin, RecitDeRun recit, List<string> fautes)
         {
             RecompenseDePorte? attendue = RecompenseDePorte.PremierObjet;
@@ -187,7 +194,7 @@ namespace Larsen.Coeur
 
                 bool derniereDeLaSerie = salle.Serie >= 0 && salle.Serie < plan.Series.Count && salle.Rang == plan.Series[salle.Serie].SallesJouees - 1;
                 bool derniereDeLaRun = derniereDeLaSerie && salle.Serie == plan.Series.Count - 1;
-                if (derniereDeLaRun)
+                if (derniereDeLaRun && plan.Boss == null)
                 {
                     VerifierUneSeulePorte(nom, salle.Portes, DestinationDePorte.Fin, "vers la fin", fautes);
                 }
@@ -211,6 +218,12 @@ namespace Larsen.Coeur
             {
                 HalteJouee halte = recit.Haltes[h];
                 string nom = $"la halte {Rang(h)}";
+                if (plan.Boss != null && halte.ApresSerie == plan.Series.Count - 1)
+                {
+                    VerifierUneSeulePorte(nom, halte.Portes, DestinationDePorte.Boss, "vers le boss", fautes);
+                    VerifierLaPorteChoisie(nom, halte.Portes, halte.PorteChoisie, fautes);
+                    continue;
+                }
                 var reserves = new List<Objet>();
                 foreach (ObjetDEtal objet in halte.Etal)
                 {
@@ -463,6 +476,74 @@ namespace Larsen.Coeur
             }
             return bourse;
         }
+
+        // Le boss du récit est celui du plan ; une run à boss finie l'a passé. Le boss vaincu ne paie rien : la bourse
+        // finale est celle du départ de la dernière halte, et le héros porte ce qu'il portait en la quittant (ce qu'il
+        // portait en y arrivant, changé par ses achats et ses reprises).
+        private static void VerifierLeBoss(PlanDeRun plan, RecitDeRun recit, List<string> fautes)
+        {
+            if (recit.Boss != null && plan.Boss == null)
+            {
+                fautes.Add($"la run passe le boss « {recit.Boss} » : le plan n'a pas de boss");
+            }
+            else if (recit.Boss != null && recit.Boss != plan.Boss)
+            {
+                fautes.Add($"la run passe le boss « {recit.Boss} » : le boss du plan est « {plan.Boss} »");
+            }
+            if (plan.Boss != null && recit.Fin == FinDeRun.Finie && recit.Boss == null)
+            {
+                fautes.Add($"la run est finie sans avoir passé le boss « {plan.Boss} »");
+            }
+            if (recit.Boss == null || recit.Fin != FinDeRun.Finie || recit.Haltes.Count == 0)
+            {
+                return;
+            }
+            HalteJouee halte = recit.Haltes[recit.Haltes.Count - 1];
+            if (recit.BourseFinale != halte.BourseEnPartant)
+            {
+                fautes.Add($"le boss paie : la bourse finale vaut {recit.BourseFinale.ToString(Invariante)}, elle valait {halte.BourseEnPartant.ToString(Invariante)} en quittant la dernière halte");
+            }
+            var porte = new Dictionary<string, Objet?>();
+            foreach (Objet objet in halte.EquipementEnArrivant)
+            {
+                porte[objet.Emplacement] = objet;
+            }
+            var avantLAchat = new Dictionary<string, Objet?>();
+            foreach (OperationDEtal operation in halte.Operations)
+            {
+                string emplacement = operation.Objet.Emplacement;
+                if (operation.Nature == NatureDOperation.Achat)
+                {
+                    avantLAchat[emplacement] = porte.TryGetValue(emplacement, out Objet? ancien) ? ancien : null;
+                    porte[emplacement] = operation.Objet;
+                }
+                else
+                {
+                    porte[emplacement] = avantLAchat.TryGetValue(emplacement, out Objet? ancien) ? ancien : null;
+                }
+            }
+            var attendu = new List<string>();
+            foreach (Objet? objet in porte.Values)
+            {
+                if (objet != null)
+                {
+                    attendu.Add(objet.Nom);
+                }
+            }
+            var final = new List<string>();
+            foreach (Objet objet in recit.EquipementFinal)
+            {
+                final.Add(objet.Nom);
+            }
+            attendu.Sort(StringComparer.Ordinal);
+            final.Sort(StringComparer.Ordinal);
+            if (string.Join(", ", attendu) != string.Join(", ", final))
+            {
+                fautes.Add($"le boss change l'équipement : le héros finit avec {Lister(final)}, il quittait la dernière halte avec {Lister(attendu)}");
+            }
+        }
+
+        private static string Lister(List<string> noms) => noms.Count == 0 ? "rien" : string.Join(", ", noms);
 
         // La série la plus avancée que la run a entamée : celle de sa dernière salle, ou celle où le héros est tombé.
         private static int SerieEntamee(RecitDeRun recit)

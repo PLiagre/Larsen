@@ -1,5 +1,5 @@
-# La run d'essai : trois séries de quatre salles, chacune tirée dans une liste de six.
-# Une halte sépare deux séries ; la fin suit la dernière. Elles n'ont pas de ligne.
+# La run d'essai : trois séries de quatre salles, chacune tirée dans une liste de six, puis le boss.
+# Une halte sépare deux séries, une autre suit la dernière, avant le boss. Elles n'ont pas de ligne.
 # « serie <salles jouées> : <salle> … », une ligne par série, dans l'ordre où on les joue.
 
 serie 4 : quai-des-amplis forge-froide halle-aux-tambours puits-de-cables cour-des-pylones atelier-rouille
@@ -14,3 +14,6 @@ gain cuivre 30
 prix commun 20
 prix rare 45
 prix legendaire 90
+
+# Le boss, après la halte qui suit la dernière série ; il ne paie rien. Son nom est à revoir avec ses phases.
+boss hurleur-de-fonte
