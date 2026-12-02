@@ -5466,3 +5466,36 @@ emplacement nommé et du cuivre est un choix qu'il a envie de faire.
   disent rien de ce qu'un joueur ferait ;
 - « cuivre » est un nom de travail, et `BossDuJeu` le nom de travail du boss de
   la run (le fichier d'essai du cœur nomme le sien `hurleur-de-fonte`).
+
+## Le décor du Studio
+
+Ce que le Studio modèle (les objets du butin, les portes, l'étal, le mannequin,
+les piliers) se pose au lancement par `HabilleurStudio`
+(`unity/Assets/Larsen/Studio/`), sans collision et sans changer une règle : le
+décor est une peau, il ne bouge rien au jeu. Ce qui n'a pas encore son modèle
+garde sa forme simple. Les chiffres vivent dans
+`unity/Assets/Larsen/Studio/Resources/ReglagesDuDecor.asset`.
+
+### Les réglages du décor
+
+Ces chiffres vivent dans
+`unity/Assets/Larsen/Studio/Resources/ReglagesDuDecor.asset`, et un test garde
+ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| côté du socle sous un objet du butin | `coteDuSocle` | 0,7 m |
+| épaisseur du socle | `epaisseurDuSocle` | 0,08 m |
+| premier pilier, x du sol | `placesDesPiliers[0].x` | -11,5 m |
+| premier pilier, z du sol | `placesDesPiliers[0].y` | 12 m |
+| deuxième pilier, x du sol | `placesDesPiliers[1].x` | -7,5 m |
+| deuxième pilier, z du sol | `placesDesPiliers[1].y` | 12 m |
+| troisième pilier, x du sol | `placesDesPiliers[2].x` | 7,5 m |
+| troisième pilier, z du sol | `placesDesPiliers[2].y` | 12 m |
+| quatrième pilier, x du sol | `placesDesPiliers[3].x` | 11,5 m |
+| quatrième pilier, z du sol | `placesDesPiliers[3].y` | 12 m |
+| côté de la boîte d'un pilier | `coteDUnPilier` | 1,2 m |
+| hauteur d'un pilier | `hauteurDUnPilier` | 4 m |
+
+Les piliers sont au-delà du mur nord, derrière les portes, du côté opposé à la
+caméra : hors du sol jouable.
