@@ -40,9 +40,18 @@ from .verrous import AucunVerrou
 
 PROJET_UNITY = Path("unity")
 METHODE_CAPTURE = "Larsen.Capture.Photographier"
+METHODE_INTEGRATION_STUDIO = "Larsen.IntegrationStudio.Integrer"
 # Les assemblies de tests EditMode du projet. La liste se sépare par « ; » :
 # avec une virgule, Unity ne joue aucun cas et sort 0.
 ASSEMBLIES_DE_TESTS = "Larsen.Tests"
+# Sous-ensemble de tests EditMode vérifié lors d'un import d'asset Studio :
+# couleurs du danger, liaison Studio, scène d'arène et structure du projet.
+TESTS_STUDIO = (
+    "Larsen.Tests.CouleurDuDangerTests;"
+    "Larsen.Tests.IntegrationStudioTests;"
+    "Larsen.Tests.AreneTests;"
+    "Larsen.Tests.ProjetTests"
+)
 
 
 def unity_de(projet_unity: Path) -> Path:
@@ -78,7 +87,34 @@ def _lancer_unity(argv: list[str], delai: int) -> int:
         return 124
 
 
-def jouer_les_tests(chantier: Path, sortie: Path, *, delai: int = 1800) -> tuple[int, int, str]:
+def integrer_asset_studio(chantier: Path, slot: str, chemins: list[str], sortie: Path, *,
+                          delai: int = 900) -> tuple[bool, str]:
+    """Importe un asset Studio dans Unity (génération des `.meta`, conversion des
+    matières FBX en URP Lit, liaison dans `CatalogueDesAssetsStudio.asset`)."""
+    projet = (chantier / PROJET_UNITY).resolve()
+    sortie = sortie.resolve()
+    sortie.mkdir(parents=True, exist_ok=True)
+    journal = sortie / "integration-studio.log"
+    code = _lancer_unity([
+        str(unity_de(projet)), "-batchmode", "-quit", "-nographics",
+        "-projectPath", str(projet),
+        "-executeMethod", METHODE_INTEGRATION_STUDIO,
+        "-larsenSlot", slot,
+        "-larsenChemins", ";".join(chemins),
+        "-logFile", str(journal),
+    ], delai)
+    texte = journal.read_text(encoding="utf-8", errors="replace") if journal.exists() else ""
+    erreurs_cs = [l for l in texte.splitlines() if re.search(r"error CS\d+", l)]
+    lignes_studio = [l for l in texte.splitlines() if "INTEGRATION STUDIO :" in l]
+    succes = any("relié à" in l for l in lignes_studio)
+    if code in (0, 124) and not erreurs_cs and succes:
+        return True, lignes_studio[-1].strip()
+    detail = "\n".join((erreurs_cs or lignes_studio or texte.splitlines())[-20:])
+    return False, detail or f"Unity a échoué pendant l'intégration Studio (code {code})"
+
+
+def jouer_les_tests(chantier: Path, sortie: Path, *, delai: int = 1800,
+                    filtre: str = "") -> tuple[int, int, str]:
     """Les tests EditMode du projet : (cas joués, cas en échec, ce qui a
     échoué). Le compte se lit dans le XML : zéro cas joué est un échec, pas un
     succès."""
@@ -87,6 +123,7 @@ def jouer_les_tests(chantier: Path, sortie: Path, *, delai: int = 1800) -> tuple
     resultats, journal = (sortie / "tests.xml").resolve(), (sortie / "tests.log").resolve()
     _lancer_unity([str(unity_de(projet)), "-batchmode", "-projectPath", str(projet), "-runTests",
                    "-testPlatform", "EditMode", "-assemblyNames", ASSEMBLIES_DE_TESTS,
+                   *(["-testFilter", filtre] if filtre else []),
                    "-testResults", str(resultats), "-logFile", str(journal)], delai)
     if not resultats.is_file():
         texte = journal.read_text(encoding="utf-8", errors="replace") if journal.is_file() else ""

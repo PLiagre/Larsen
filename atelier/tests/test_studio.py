@@ -49,6 +49,7 @@ chef_orchestre = "antigravity/gemini-4-neon@xhigh"
 delai = 2700
 en_attente_max = 3
 corrections_max = 2
+validation_cto = false
 validation_proprietaire = true
 dossier_assets = "assets"
 credits_meshy_max = 40
@@ -151,7 +152,8 @@ def test_le_vrai_atelier_toml_configure_neon_xhigh_et_les_outils_locaux():
     vrai = charger(RACINE)
     assert vrai.studio is not None
     assert str(vrai.studio.chef_orchestre) == "antigravity/gemini-4-neon@xhigh"
-    assert vrai.studio.validation_proprietaire is True
+    assert vrai.studio.validation_cto is True
+    assert vrai.studio.validation_proprietaire is False
     assert vrai.studio.fournisseurs == {
         "modele_3d": "blender", "animation": "blender", "son": "synthese", "musique": "synthese",
     }
@@ -175,6 +177,8 @@ def test_la_config_studio_refuse_les_fautes_de_modele_fournisseur_et_budget(tmp_
             "[studio].credits_meshy_max doit être un entier ≥ 1")
     essayer('\n[studio]\nchef_orchestre = "antigravity/gemini-4-neon@xhigh"\nactif = "oui"\n',
             "[studio].actif doit être true ou false")
+    essayer('\n[studio]\nchef_orchestre = "antigravity/gemini-4-neon@xhigh"\nvalidation_cto = "oui"\n',
+            "[studio].validation_cto doit être true ou false")
     essayer('\n[studio]\nchef_orchestre = "antigravity/gemini-4-neon@xhigh"\n[studio.fournisseurs]\nson = "udio"\n',
             "[studio.fournisseurs].son refuse 'udio'")
     essayer('\n[studio]\nchef_orchestre = "antigravity/gemini-4-neon@xhigh"\n[studio.fournisseurs]\nvideo = "runway"\n',
@@ -447,7 +451,7 @@ def test_cycle_complet_vps_pc_correction_retouche_et_validation_proprietaire(pro
     lignes_ok = studio_pc.travailler(
         projet_studio, gh, depot, issue=20, recette="assets/recettes/hache-runique",
         maintenant=lambda: horloge[0], executer_fn=exec_ok, verifier_fn=lambda _: [],
-        tests_unity=lambda *a: (5, 0, ""),
+        integrer_fn=None, tests_unity=lambda *a: (5, 0, ""), capturer_fn=None,
         publier=lambda d, dep, imgs, pref: ["https://img/hache.png"],
     )
     assert "pret-validation" in lignes_ok[0]
@@ -475,7 +479,8 @@ def test_cycle_complet_vps_pc_correction_retouche_et_validation_proprietaire(pro
     studio_pc.travailler(
         projet_studio, gh, depot, issue=20, recette="assets/recettes/hache-runique",
         maintenant=lambda: horloge[0], executer_fn=exec_ok, verifier_fn=lambda _: [],
-        tests_unity=lambda *a: (5, 0, ""), publier=lambda *a: ["https://img/hache2.png"],
+        integrer_fn=None, tests_unity=lambda *a: (5, 0, ""), capturer_fn=None,
+        publier=lambda *a: ["https://img/hache2.png"],
     )
     assert "en-attente-validation" in gh.etiquettes(20)
 
@@ -582,3 +587,357 @@ def test_relance_automatique_agy_sur_action_refusee_et_json_en_bloc_markdown(pro
     assert "Heros.cs.meta" not in consigne
     assert "n'exécute JAMAIS de commande de terminal / shell" in consigne
 
+
+class AgentsMixtes:
+    """Doublure gérant à la fois Antigravity CLI (`agy` pour Neon) et Claude Code (`claude` pour le CTO Fable)."""
+
+    def __init__(self, *reponses):
+        self.reponses = list(reponses)
+        self.appels: list[dict] = []
+
+    def __call__(self, argv, cwd, env, delai, consigne, trace):
+        from conftest import flux as flux_claude
+        rep = dict(self.reponses.pop(0))
+        est_agy = Path(argv[0]).name.startswith("agy")
+        conv = argv[argv.index("--conversation") + 1] if "--conversation" in argv else ""
+        self.appels.append({
+            "outil": "antigravity" if est_agy else "claude",
+            "argv": argv, "cwd": Path(cwd), "consigne": consigne,
+            "modele": argv[argv.index("--model") + 1],
+            "reprise": "--conversation" in argv,
+            "conversation": conv,
+            "lecture_seule": ("plan" in argv) if est_agy else ("--disallowedTools" in argv or "--allowedTools" in argv),
+        })
+        for nom, contenu in (rep.get("fichiers") or {}).items():
+            cible = Path(cwd) / nom
+            cible.parent.mkdir(parents=True, exist_ok=True)
+            cible.write_text(contenu, encoding="utf-8")
+        if est_agy:
+            brut = flux_agy(
+                reponse=rep.get("reponse", ""),
+                sortie=rep.get("sortie"),
+                conversation_id=rep.get("conversation_id", conv or f"conv-{len(self.appels)}"),
+                status=rep.get("status", "SUCCESS"),
+            )
+        else:
+            brut = flux_claude(
+                texte=rep.get("reponse", ""),
+                sortie=rep.get("sortie"),
+                session=rep.get("session", f"cto-{len(self.appels)}"),
+                coupe=bool(rep.get("coupe")),
+            )
+        if trace is not None:
+            Path(trace).parent.mkdir(parents=True, exist_ok=True)
+            Path(trace).write_text(brut, encoding="utf-8")
+        code = agents_mod.CODE_COUPE if rep.get("coupe") else rep.get("code", 0)
+        return code, brut, rep.get("err", "")
+
+
+def test_cycle_complet_import_auto_et_validation_cto_fable(tmp_path):
+    """Bout en bout : Neon prépare le héros -> PC exécute Blender, appelle `integrer_fn` (slot heros),
+    joue `pc.TESTS_STUDIO`, capture le rendu réel dans l'arène (`studio-heros`), publie les deux PNG et
+    passe en `pret_relecture_cto` -> le CTO (Fable) reçoit les captures téléchargées -> un `ACCEPTE`
+    incohérent est basculé en `CORRIGER` -> Neon reprend sa session -> PC réimporte -> CTO `ACCEPTE` ->
+    `fusion_auto` activée -> PR fusionnée clôt l'issue en `livre`."""
+    from atelier import captures, pc
+    (tmp_path / "atelier.toml").write_text(
+        TOML + BLOC_STUDIO.replace("validation_cto = false", "validation_cto = true")
+                          .replace("validation_proprietaire = true", "validation_proprietaire = false"),
+        encoding="utf-8",
+    )
+    projet_cto = charger(tmp_path)
+    gh = FauxGitHub()
+    depot = FauxDepot(tmp_path / "depot")
+    depot.gh = gh
+    gh.ajouter_issue(
+        40, "Modèle 3D du héros",
+        corps="- Identifiant : `heros-guerrier`\n- Slot : `heros`\n",
+        etiquettes=("asset", "pret", "3d", "pc"),
+    )
+
+    agents = AgentsMixtes(
+        # 1. Neon prépare la recette.
+        {
+            "conversation_id": "conv-heros",
+            "fichiers": {"assets/recettes/heros-guerrier/spec.json": '{"id":"heros-guerrier","slot":"heros"}'},
+            "sortie": {
+                "etat": "pret_execution", "dossier_recette": "assets/recettes/heros-guerrier",
+                "resume": "Héros viking cyber prêt.", "execution_pc": True,
+            },
+        },
+        # 2. CTO Fable rend un ACCEPTE incohérent (integration_valide=False) -> pilote bascule en CORRIGER !
+        {
+            "sortie": {
+                "verdict": "ACCEPTE",
+                "resume": "Silhouette lisible mais matière rose sur l'épaulette.",
+                "da_respectee": True,
+                "integration_valide": False,
+                "provenance_conforme": True,
+                "constats": [{"gravite": "bloquant", "quoi": "Corriger le matériau de l'épaulette en URP Lit"}],
+            },
+        },
+        # 3. Neon reprend conv-heros pour corriger.
+        {
+            "conversation_id": "conv-heros",
+            "fichiers": {"assets/recettes/heros-guerrier/generer.py": "# matiere corrigee\n"},
+            "sortie": {
+                "etat": "pret_execution", "dossier_recette": "assets/recettes/heros-guerrier",
+                "resume": "Matériau de l'épaulette corrigé.", "execution_pc": True,
+            },
+        },
+        # 4. CTO Fable valide proprement -> ACCEPTE -> fusion_auto !
+        {
+            "sortie": {
+                "verdict": "ACCEPTE",
+                "resume": "Héros lisible en vue 3/4, URP Lit propre dans l'arène, provenance conforme.",
+                "da_respectee": True,
+                "integration_valide": True,
+                "provenance_conforme": True,
+                "constats": [{"gravite": "mineur", "quoi": "On pourra ajouter un cape animée plus tard"}],
+            },
+        },
+    )
+
+    blocs_png: dict[str, bytes] = {}
+
+    def faux_publier(d, dep, fichiers, dossier):
+        urls = []
+        for f in fichiers:
+            chemin_journal = f"captures/{dossier}/{Path(f).name}"
+            blocs_png[chemin_journal] = Path(f).read_bytes()
+            urls.append(captures.adresse(dep, chemin_journal))
+        return urls
+
+    ps = studio.PiloteStudio(
+        projet_cto, gh, depot, journal=tmp_path / "studio.jsonl",
+        executeur_agents=agents, maintenant=lambda: MAINTENANT, seul=40,
+        lecteur_captures=lambda chemin: blocs_png[chemin],
+    )
+
+    # 1) Neon prépare -> envoi PC.
+    ps.tour()
+    pr_num = gh.pr_de_branche("asset/40-modele-3d-du-heros")["number"]
+    assert agents.appels[0]["outil"] == "antigravity"
+
+    # 2) PC produit + importe Unity + tests filtrés + capture Unity -> pret_relecture_cto (JAMAIS fusion_auto).
+    appels_int: list[tuple[str, list[str]]] = []
+    filtres_tests: list[str] = []
+    scenarios_cap: list[str] = []
+
+    def exec_heros(dossier, racine, **_):
+        cat = racine / "assets" / "catalogue.json"
+        cat.parent.mkdir(parents=True, exist_ok=True)
+        cat.write_text(json.dumps({"version": 1, "assets": [
+            {"id": "heros-guerrier", "categorie": "3d", "slot": "heros", "integre": False, "statut": "pret-validation"}
+        ]}), encoding="utf-8")
+        png = dossier / "heros-guerrier_apercu.png"
+        png.parent.mkdir(parents=True, exist_ok=True)
+        png.write_bytes(b"\x89PNGblender")
+        return ResultatRecette(
+            True, "heros-guerrier", "3d",
+            ["unity/Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx"],
+            [png], [], ["3D : 3200 triangles"], slot="heros",
+        )
+
+    def faux_integrer(chantier, slot, chemins, sortie):
+        appels_int.append((slot, list(chemins)))
+        chantier_pc.append(Path(chantier))
+        return True, "INTEGRATION STUDIO : slot `heros` relié à 1 asset(s)"
+
+    chantier_pc: list[Path] = []
+
+    catalogue_apres_integration: list[dict] = []
+
+    def faux_tests(chantier, sortie, *, filtre=""):
+        filtres_tests.append(filtre)
+        catalogue_apres_integration.append(
+            json.loads((Path(chantier) / "assets" / "catalogue.json").read_text(encoding="utf-8"))
+        )
+        return 12, 0, ""
+
+    def faux_capture(chantier, sortie, *, scenario=""):
+        scenarios_cap.append(scenario)
+        sortie.mkdir(parents=True, exist_ok=True)
+        img = sortie / "Arene--vue-proche.png"
+        img.write_bytes(b"\x89PNGunity")
+        return True, [img], ""
+
+    lignes_pc = studio_pc.travailler(
+        projet_cto, gh, depot, issue=40, recette="assets/recettes/heros-guerrier",
+        maintenant=lambda: MAINTENANT, executer_fn=exec_heros, verifier_fn=lambda _: [],
+        integrer_fn=faux_integrer, tests_unity=faux_tests, capturer_fn=faux_capture,
+        publier=faux_publier,
+    )
+    assert "pret-relecture-cto" in lignes_pc[0]
+    assert appels_int == [("heros", ["unity/Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx"])]
+    assert filtres_tests == [pc.TESTS_STUDIO]
+    assert scenarios_cap == ["studio-heros"]
+    assert "en-cours" in gh.etiquettes(40)
+    assert "fusion_auto" not in gh.noms_des_gestes()
+    # catalogue.json a bien été marqué intégré avant l'enregistrement git.
+    assert catalogue_apres_integration[0]["assets"][0]["integre"] is True
+
+    # 3) Tour VPS : CTO Fable relit avec les 2 captures téléchargées ; son ACCEPTE incohérent devient CORRIGER.
+    ps.tour()
+    appel_cto_1 = agents.appels[1]
+    assert appel_cto_1["outil"] == "claude" and "fable" in appel_cto_1["modele"]
+    assert ".atelier/captures/heros-guerrier_apercu.png" in appel_cto_1["consigne"]
+    assert ".atelier/captures/heros-guerrier_unity_Arene--vue-proche.png" in appel_cto_1["consigne"]
+    assert (appel_cto_1["cwd"] / ".atelier" / "captures" / "heros-guerrier_unity_Arene--vue-proche.png").is_file()
+    assert "fusion_auto" not in gh.noms_des_gestes()
+    assert studio.marques_studio(gh.pr(pr_num)["comments"])[-1]["etat"] == studio.RETOUCHE_CTO
+
+    # 4) Tour VPS suivant : Neon reprend conv-heros avec le constat du CTO.
+    ps.tour()
+    assert agents.appels[2]["outil"] == "antigravity"
+    assert agents.appels[2]["reprise"] is True and agents.appels[2]["conversation"] == "conv-heros"
+    assert "épaulette" in agents.appels[2]["consigne"]
+
+    # 5) PC ré-exécute et repasse en pret_relecture_cto.
+    studio_pc.travailler(
+        projet_cto, gh, depot, issue=40, recette="assets/recettes/heros-guerrier",
+        maintenant=lambda: MAINTENANT, executer_fn=exec_heros, verifier_fn=lambda _: [],
+        integrer_fn=faux_integrer, tests_unity=faux_tests, capturer_fn=faux_capture,
+        publier=faux_publier,
+    )
+
+    # 6) Tour VPS : CTO Fable rend ACCEPTE -> fusion_auto activée !
+    ps.tour()
+    assert agents.appels[3]["outil"] == "claude" and "fable" in agents.appels[3]["modele"]
+    assert ("fusion_auto", pr_num) in gh.gestes
+    assert studio.marques_studio(gh.pr(pr_num)["comments"])[-1]["etat"] == studio.VALIDE_CTO
+
+    # 7) Une fois fusionnée sur GitHub, le tour suivant ferme l'issue en `livre`.
+    gh.prs_[pr_num]["state"] = "MERGED"
+    gh.prs_[pr_num]["mergedAt"] = (MAINTENANT + timedelta(minutes=1)).isoformat()
+    ps.tour()
+    assert gh.issue(40)["state"] == "CLOSED" and "livre" in gh.etiquettes(40)
+
+
+def test_validation_cto_puis_proprietaire_et_blocage_apres_echecs(tmp_path):
+    """Avec `validation_cto = true` ET `validation_proprietaire = true`, l'accord du CTO
+    passe la PR en `en-attente-validation` sans activer `fusion_auto` tant que le propriétaire
+    n'a pas validé ; deux échecs CTO sur la même révision bloquent l'asset pour le propriétaire."""
+    (tmp_path / "atelier.toml").write_text(
+        TOML + BLOC_STUDIO.replace("validation_cto = false", "validation_cto = true"),
+        encoding="utf-8",
+    )
+    projet_double = charger(tmp_path)
+    gh = FauxGitHub()
+    depot = FauxDepot(tmp_path / "depot")
+    depot.gh = gh
+    gh.ajouter_issue(41, "Ennemi contact", etiquettes=("asset", "en-cours", "3d", "pc"))
+    gh.ajouter_pr(301, "asset/41-ennemi-contact", commentaires=[
+        studio.marque_studio(etat=studio.PRET_RELECTURE_CTO, sha="abcdef123456",
+                             recette="assets/recettes/ennemi-contact", slot="ennemi:contact"),
+    ])
+
+    agents = AgentsMixtes(
+        {"sortie": None, "code": 1},
+        {"sortie": None, "code": 1},
+    )
+    ps = studio.PiloteStudio(projet_double, gh, depot, journal=tmp_path / "studio.jsonl",
+                             executeur_agents=agents, maintenant=lambda: MAINTENANT, seul=41)
+    ps.tour()
+    assert studio.marques_studio(gh.pr(301)["comments"])[-1]["etat"] == studio.ECHEC_CTO
+    ps.tour()
+    ps.tour()  # 3e tour : 2 échecs déjà enregistrés sur ce sha -> bloque.
+    assert "bloque" in gh.etiquettes(41)
+
+    # Cas double garde (CTO ACCEPTE + validation_proprietaire=True -> en-attente-validation sans fusion_auto).
+    gh.ajouter_issue(42, "SFX impact", etiquettes=("asset", "en-cours", "son", "pc"))
+    gh.ajouter_pr(302, "asset/42-sfx-impact", commentaires=[
+        studio.marque_studio(etat=studio.PRET_RELECTURE_CTO, sha="123456abcdef",
+                             recette="assets/recettes/sfx-impact", slot="sfx:impact"),
+    ])
+    agents_ok = AgentsMixtes({
+        "sortie": {
+            "verdict": "ACCEPTE", "resume": "SFX propre.",
+            "da_respectee": True, "integration_valide": True, "provenance_conforme": True, "constats": [],
+        },
+    })
+    ps2 = studio.PiloteStudio(projet_double, gh, depot, journal=tmp_path / "studio2.jsonl",
+                              executeur_agents=agents_ok, maintenant=lambda: MAINTENANT, seul=42)
+    ps2.tour()
+    assert "en-attente-validation" in gh.etiquettes(42)
+    assert "fusion_auto" not in gh.noms_des_gestes()
+
+
+
+
+def test_un_asset_bloque_passe_au_cto_qui_relance_fait_attendre_ou_abandonne(projet_studio, tmp_path):
+    """Un asset arrêté n'appelle jamais le propriétaire : le CTO le relance avec
+    une consigne (Neon reprend, compte de corrections remis à zéro, base fusionnée),
+    le fait attendre (regardé de nouveau après `ATTENTE_CTO`), ou l'abandonne."""
+    gh = FauxGitHub()
+    depot = FauxDepot(tmp_path / "depot")
+    depot.gh = gh
+    gh.ajouter_issue(50, "Masse de ferraille", etiquettes=("asset", "bloque", "3d", "pc"),
+                     corps="Identifiant : `masse`")
+    gh.issues_[50]["comments"].append({"body": "Neon a arrêté : test Unity rouge sur master.\n"
+                                       + studio.marque_studio(etat=studio.BLOQUE, raison="test Unity rouge",
+                                                              session="conv-masse"),
+                                       "author": {"login": "moi"}})
+    marques_pr = [studio.marque_studio(etat=studio.ECHEC_CONTROLE, recette="assets/recettes/masse",
+                                       fautes=["Unity EditMode en échec"], session="conv-masse")] * 3
+    gh.ajouter_pr(400, "asset/50-masse-de-ferraille", commentaires=marques_pr)
+
+    horloge = [MAINTENANT]
+    agents = AgentsMixtes(
+        {"sortie": {"decision": "attendre", "consigne": "", "pourquoi": "le test est rouge sur master"}},
+        {"sortie": {"decision": "relancer", "consigne": "Rejoue la recette : le test est réparé sur master.",
+                    "pourquoi": "réparé"}},
+        {"conversation_id": "conv-masse",
+         "sortie": {"etat": "pret_execution", "dossier_recette": "assets/recettes/masse",
+                    "resume": "Recette rejouée.", "execution_pc": True}},
+    )
+    ps = studio.PiloteStudio(projet_studio, gh, depot, journal=tmp_path / "studio.jsonl",
+                             executeur_agents=agents, maintenant=lambda: horloge[0], seul=50)
+
+    # Le CTO fait attendre : l'asset reste bloqué, sans mention du propriétaire.
+    ps.tour()
+    assert agents.appels[0]["outil"] == "claude" and agents.appels[0]["lecture_seule"]
+    assert "test Unity rouge" in agents.appels[0]["consigne"]
+    assert "bloque" in gh.etiquettes(50)
+    assert "@moi" not in gh.dits(50)
+    ps.tour()
+    assert len(agents.appels) == 1, "une attente décidée n'est pas redemandée avant son terme"
+
+    # L'attente échue, le CTO relance : Neon reprend sa session avec la consigne, base fusionnée,
+    # et les trois échecs d'avant ne le rebloquent pas.
+    horloge[0] = MAINTENANT + studio.PiloteStudio.ATTENTE_CTO
+    ps.tour()
+    assert "en-cours" in gh.etiquettes(50) and "bloque" not in gh.etiquettes(50)
+    ps.tour()
+    neon = agents.appels[2]
+    assert neon["outil"] == "antigravity" and neon["conversation"] == "conv-masse"
+    assert "le test est réparé sur master" in neon["consigne"]
+    assert ("fusionner_base",) in depot.gestes
+    assert ("lancer_workflow", "asset-pc.yml",
+            {"issue": "50", "chantier": "asset-pc", "recette": "assets/recettes/masse"}) in gh.gestes
+
+    # Un abandon ferme l'issue et sa PR.
+    gh.ajouter_issue(51, "Vieux décor", etiquettes=("asset", "bloque", "3d", "pc"))
+    gh.ajouter_pr(401, "asset/51-vieux-decor")
+    ps2 = studio.PiloteStudio(projet_studio, gh, depot, journal=tmp_path / "studio2.jsonl",
+                              executeur_agents=AgentsMixtes({"sortie": {"decision": "abandonner", "consigne": "",
+                                                                        "pourquoi": "hors vision"}}),
+                              maintenant=lambda: MAINTENANT, seul=51)
+    ps2.tour()
+    assert gh.issue(51)["state"] == "CLOSED"
+    assert ("fermer_pr", 401) in [g[:2] for g in gh.gestes]
+
+
+def test_un_asset_bloque_occupe_sa_place_dans_le_plafond_de_l_audit(projet_studio, tmp_path):
+    gh = FauxGitHub()
+    depot = FauxDepot(tmp_path / "depot")
+    depot.gh = gh
+    for n in (60, 61, 62):
+        gh.ajouter_issue(n, f"Asset {n}", etiquettes=("asset", "bloque", "son", "pc"))
+        gh.issues_[n]["comments"].append({"body": studio.marque_studio(
+            etat=studio.DECISION_CTO, decision="attendre", quand=MAINTENANT.isoformat()), "author": {"login": "moi"}})
+    agents = AgentsAgy()
+    ps = studio.PiloteStudio(projet_studio, gh, depot, journal=tmp_path / "studio.jsonl",
+                             executeur_agents=agents, maintenant=lambda: MAINTENANT)
+    ps.tour()
+    assert not agents.appels, "trois assets bloqués remplissent le plafond : pas d'audit"

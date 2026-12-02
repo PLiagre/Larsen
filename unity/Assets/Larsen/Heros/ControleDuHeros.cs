@@ -27,8 +27,14 @@ namespace Larsen
     //     trembler la caméra : jamais la couleur du danger. Il annonce chaque coup reçu (`UnCoupEstRecu`). À zéro, il
     //     tombe et l'annonce une seule fois (`EstTombe`). Tombé, il ne marche plus, ses pressions ne font rien, et le
     //     combat autour de lui est suspendu, que la pause soit ouverte ou non. Il retient qui a porté le dernier coup
-    //     reçu, si celui qui frappe le dit. `Relever` le remet à son état de départ, là où on le pose.
-    // Tous les chiffres viennent de `reglages` et des réglages du temps de `horloge`.
+    //     reçu, si celui qui frappe le dit. `Relever` le remet à son état de départ, là où on le pose. `Soigner` lui
+    //     rend tous ses points de vie, et rien d'autre : la run s'en sert à l'entrée d'une halte, le seul soin du jeu.
+    //   - Ce qu'il porte (`equipement`) change ses gestes, des effets que le cœur borne : des points au coup de l'attaque,
+    //     avant le bonus du temps (la spéciale et l'ultime ne changent pas), des mètres au dash, des crans en moins sur la
+    //     charge qu'il faut à l'ultime. Les effets se posent sur l'automate avant chaque pression et chaque pas : un objet
+    //     équipé au seuil compte dès le geste suivant. Le hors-temps n'est jamais puni : l'effet s'ajoute pareil sur le
+    //     temps et hors du temps. Sans équipement, chaque chiffre est celui de `reglages`.
+    // Tous les chiffres viennent de `reglages`, des réglages du temps de `horloge` et du fichier d'objets de `equipement`.
     [RequireComponent(typeof(CharacterController))]
     public sealed class ControleDuHeros : MonoBehaviour
     {
@@ -39,6 +45,8 @@ namespace Larsen
         public Camera vue;
         [Tooltip("le morceau sur lequel les gestes se jugent ; sans lui, aucun geste n'est sur le temps")]
         public HorlogeDuMorceau horloge;
+        [Tooltip("ce que le héros porte ; sans lui, aucun objet ne change ses gestes")]
+        public EquipementDuHeros equipement;
 
         // Un geste vient de partir, jugé à sa pression.
         public event Action<GesteDuHeros> UnGesteEstJuge;
@@ -62,7 +70,9 @@ namespace Larsen
         readonly ArretSurImage arret = new ArretSurImage();
         float eclatRestant;
 
-        public Heros Automate => automate ?? (automate = new Heros(reglages));
+        public Heros Automate => automate ?? (automate = new Heros(reglages) { Effets = Effets });
+        // Ce que l'équipement porté ajoute aux gestes, borné par le cœur ; aucun effet sans équipement ou sans butin lu.
+        public EffetsDuButin Effets => EffetsDuButin.De(equipement);
         public ArretSurImage Arret => arret;
         public Tremblement Tremblement { get; } = new Tremblement();
         public CharacterController Corps => corps != null ? corps : (corps = GetComponent<CharacterController>());
@@ -74,9 +84,15 @@ namespace Larsen
         public bool Tombe => PointsDeVie == 0;
         public bool Eclaire => eclairRestant > 0;
         // Le temps du morceau de la dernière parade et du dernier dash pressés, s'ils étaient sur le temps ; -1 sinon,
-        // ou tant qu'aucun n'est parti.
-        public long TempsDeLaDerniereParade { get; private set; } = -1;
-        public long TempsDuDernierDash { get; private set; } = -1;
+        // tant qu'aucun n'est parti, ou quand le morceau a changé depuis : un temps de l'ancien morceau ne vaut rien sur
+        // le nouveau.
+        public long TempsDeLaDerniereParade => DuMorceauEnCours(tempsDeLaParade, morceauDeLaParade);
+        public long TempsDuDernierDash => DuMorceauEnCours(tempsDuDash, morceauDuDash);
+        long tempsDeLaParade = -1;
+        long tempsDuDash = -1;
+        // Le numéro du morceau sur lequel chacun a été pressé.
+        int morceauDeLaParade;
+        int morceauDuDash;
         // Les entrées du héros, créées à la première demande.
         public EntreesDuHeros Entrees
         {
@@ -154,7 +170,9 @@ namespace Larsen
         // dans le plan du sol, oriente l'attaque ; zéro sinon. Vrai si l'action part ; le héros tombé n'en lance aucune.
         public bool Commander(ActionDuHeros action, Vector2 visee = default)
         {
-            if (Tombe || !Automate.Presser(action, visee)) return false;
+            if (Tombe) return false;
+            PoserLesEffets();
+            if (!Automate.Presser(action, visee)) return false;
             var geste = Juger(action);
             long temps = geste.SurLeTemps ? geste.Jugement.Indice : -1;
             if (action == ActionDuHeros.Attaque || action == ActionDuHeros.Speciale || action == ActionDuHeros.Ultime)
@@ -162,8 +180,17 @@ namespace Larsen
                 coupSurLeTemps = geste.SurLeTemps;
                 coupJuge = geste.Juge;
             }
-            if (action == ActionDuHeros.Parade) TempsDeLaDerniereParade = temps;
-            if (action == ActionDuHeros.Dash) TempsDuDernierDash = temps;
+            int morceau = NumeroDuMorceau;
+            if (action == ActionDuHeros.Parade)
+            {
+                tempsDeLaParade = temps;
+                morceauDeLaParade = morceau;
+            }
+            if (action == ActionDuHeros.Dash)
+            {
+                tempsDuDash = temps;
+                morceauDuDash = morceau;
+            }
             if (geste.SurLeTemps && action != ActionDuHeros.Ultime) Automate.Charger();
             arret.Lever();
             Orienter();
@@ -171,11 +198,20 @@ namespace Larsen
             return true;
         }
 
+        // Le numéro du morceau qui joue ; 0 sans morceau.
+        int NumeroDuMorceau => horloge != null ? horloge.NumeroDuMorceau : 0;
+
+        // Un temps retenu sur le morceau `morceau` : lui-même si c'est encore le morceau qui joue, -1 sinon.
+        long DuMorceauEnCours(long temps, int morceau) => morceau == NumeroDuMorceau ? temps : -1;
+
         GesteDuHeros Juger(ActionDuHeros action)
         {
             if (horloge == null || !horloge.Juger(out var jugement)) return new GesteDuHeros(action, false, default);
             return new GesteDuHeros(action, true, jugement);
         }
+
+        // L'automate reçoit les effets de ce que le héros porte à cet instant.
+        void PoserLesEffets() => Automate.Effets = Effets;
 
         // Les dégâts du coup en cours (celui de l'attaque hors d'une fenêtre de coup) : ceux de l'attaque, de la spéciale
         // ou de l'ultime. Le bonus des réglages du temps s'ajoute si sa pression était sur le temps, et rien ne se retire
@@ -190,12 +226,12 @@ namespace Larsen
             }
         }
 
-        // Les dégâts de base d'un coup, hors bonus du temps.
+        // Les dégâts d'un coup hors bonus du temps : ceux du réglage, plus l'effet de dégâts porté pour l'attaque seule.
         public float DegatsDe(ActionDuHeros coup)
         {
             if (coup == ActionDuHeros.Speciale) return reglages.degatsDeLaSpeciale;
             if (coup == ActionDuHeros.Ultime) return reglages.degatsDeLUltime;
-            return reglages.degatsDuCoup;
+            return reglages.degatsDuCoup + Effets.degats;
         }
 
         // Pose le héros à `position`, sans le faire marcher jusque-là.
@@ -219,8 +255,8 @@ namespace Larsen
             CoupsPortes = 0;
             CoupsRecus = 0;
             DernierCoupRecu = null;
-            TempsDeLaDerniereParade = -1;
-            TempsDuDernierDash = -1;
+            tempsDeLaParade = -1;
+            tempsDuDash = -1;
             arret.Lever();
             eclairRestant = 0;
             PeindreLEclair();
@@ -231,10 +267,19 @@ namespace Larsen
             PoserLesCorps(false);
         }
 
+        // Rend au héros tous ses points de vie, sans toucher l'ultime, les compteurs, l'état de ses gestes ni sa place. Le
+        // héros tombé ne se soigne pas : seule la relance le relève.
+        public void Soigner()
+        {
+            if (Tombe) return;
+            pointsPerdus = 0;
+        }
+
         // Fait passer `dt` secondes, comme une image du jeu : l'arrêt sur image filtre le temps, l'automate avance,
         // le corps se déplace, puis le coup touche ce qui est à sa portée.
         public void Avancer(float dt)
         {
+            PoserLesEffets();
             var deplacement = Automate.Avancer(arret.Filtrer(dt));
             PoserLesCorps(Automate.TraverseLesCorps);
             if (deplacement != Vector2.zero && Corps.enabled) Corps.Move(new Vector3(deplacement.x, 0, deplacement.y));

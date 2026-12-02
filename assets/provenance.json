@@ -1,4 +1,20 @@
 {
   "version": 1,
-  "assets": []
+  "assets": [
+    {
+      "id": "objet-gilet-de-cuir-brut",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/objet-gilet-de-cuir-brut/objet-gilet-de-cuir-brut.fbx",
+        "unity/Assets/Larsen/Assets/3d/objet-gilet-de-cuir-brut/objet-gilet-de-cuir-brut.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-02",
+      "prompt": "Armure commune légère et fonctionnelle « Gilet de cuir brut » (+0 couche musicale, +1 m de dash) pour Larsen : gilet-brigandine nordique sans manches en pans de cuir brut tanné sombre ardoise/brun très désaturé et mat à coutures épaisses apparentes et tassettes évasées à fente frontale en V, renforcé aux épaules par deux demi-spallières asymétriques en tôle d'acier froide (double lame articulée sur l'épaule d'attaque, garde courte biseautée sur l'épaule d'arme) et fermé sur le torse par trois sangles sombres croisées à boucles ouvertes en acier clair. Liseré gris-bleu glacier assorti à la rareté commune (ReglagesDuButin), sans aucun composant lumineux ni couleur danger. Monté sur un trépied minimal en fer forgé froid (hauteur 0,65 m, base posée à Z = 0, face avant -Y). Génération 100 % procédurale sous Blender 5.2 LTS (bpy), droits commerciaux propres, sans IA générative."
+    }
+  ]
 }

@@ -1,13 +1,15 @@
 using System;
 using System.Collections;
+using System.Linq;
 using Larsen.Coeur;
 using UnityEngine;
 
 namespace Larsen.Captures
 {
     // Le combo et les couches (groupe « combo-et-couches » : `-larsenScenario combo-et-couches`) : le héros a fait douze
-    // gestes, chacun pile sur un temps, et le compteur du combo dit 12 au-dessus de son épaule. Le plan des couches
-    // annonce la couche que ces gestes ouvrent pour le début de la mesure suivante. Les deux se jouent dans l'ordre de
+    // gestes, chacun pile sur un temps, et le compteur du combo dit 12 au-dessus de son épaule. Le héros ne porte rien :
+    // le plan des couches veut les couches de son plafond, et n'annonce pas celle que le combo atteint au-delà. Les deux
+    // se jouent dans l'ordre de
     // leur nom, « retombe » suivant « compteur » sur la même scène, la même horloge figée et la même caméra.
     //   - « compteur » : l'horloge, figée, avance d'un temps après le dernier geste. La rangée fixe sous la jauge de
     //     l'ultime dit « Combo 12 · retombe dans », montre des marques allumées et une éteinte, puis « temps » ; la phrase
@@ -101,10 +103,15 @@ namespace Larsen.Captures
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
 
-            // Le combo et les couches que douze gestes justes, chacun sur son temps, donnent avec ces réglages.
+            // Le combo et les couches que douze gestes justes, chacun sur son temps, donnent avec ces réglages, sous le
+            // plafond de ce que le héros porte : sans objet, il retient la couche que le combo atteindrait.
             var attendu = new Combo(combo.reglages.Regles());
+            attendu.ChangerLePlafond(combo.Plafond);
             for (int i = 0; i < GESTES; i++) attendu.GesteJuste(PREMIER_TEMPS + i, PREMIER_TEMPS + i);
             int annoncees = attendu.CouchesOuvertes;
+            int atteintes = combo.reglages.seuils.Count(s => s <= attendu.Valeur);
+            if (atteintes <= annoncees)
+                throw new InvalidOperationException("douze gestes n'atteignent aucun seuil au-delà du plafond de " + combo.Plafond + " couches : la photo ne montre pas le plafond");
 
             compteur.Actualiser();
             if (compteur.Texte != attendu.Valeur.ToString())
@@ -114,14 +121,16 @@ namespace Larsen.Captures
                 throw new InvalidOperationException("le compteur sort du cadre : il est posé en " + ou + " sur " + camera.pixelWidth + " × " + camera.pixelHeight);
 
 
+            // Le plan veut les couches du plafond, et n'en annonce aucune au-delà : la couche que le combo atteint sans que
+            // le plafond l'ouvre ne s'entendra pas.
             long joues = horloge.EchantillonsJoues;
             var changements = plan.Changements;
-            var dernier = changements.Count > 0 ? changements[changements.Count - 1] : default;
-            if (plan.CouchesVoulues != annoncees || dernier.Couches != annoncees || dernier.Echantillon <= joues)
-                throw new InvalidOperationException("le plan n'annonce pas " + annoncees + " couches à la mesure suivante : il attend "
-                    + plan.CouchesVoulues + " couches, et son dernier changement est " + dernier + ", l'horloge étant à l'échantillon " + joues);
-            if (plan.CouchesEntendues(joues) >= annoncees)
-                throw new InvalidOperationException("la couche " + annoncees + " s'entend déjà, au milieu de la mesure");
+            if (plan.CouchesVoulues != annoncees || plan.CouchesEntendues(joues) != annoncees)
+                throw new InvalidOperationException("le plan ne veut pas les " + annoncees + " couches du plafond : il attend " + plan.CouchesVoulues
+                    + " couches et en fait entendre " + plan.CouchesEntendues(joues) + " à l'échantillon " + joues);
+            foreach (var changement in changements)
+                if (changement.Couches > annoncees)
+                    throw new InvalidOperationException("le plan annonce une couche au-delà du plafond : " + changement);
 
             // La rangée fixe : l'horloge avance d'un temps après le dernier geste, pour que la photo montre des marques
             // allumées et une éteinte. Le combo n'a encore rien érodé : le délai dure plus d'un temps.
@@ -229,19 +238,10 @@ namespace Larsen.Captures
                 throw new InvalidOperationException("la phrase du seuil dit « " + compteur.Seuil.text + " »" + (compteur.Seuil.enabled ? "" : " (cachée)") + " au lieu de « " + phrase + " »");
         }
 
-        // La phrase du prochain seuil que le compteur doit dire pour un combo de `valeur` : le premier seuil des couches
-        // disponibles au-dessus du combo, ou toutes les couches ouvertes.
-        static string PhraseAttendue(ComboDuHeros combo, int valeur)
-        {
-            int suivant = -1;
-            for (int i = 0; i < Math.Min(combo.reglages.couchesDisponibles, combo.reglages.seuils.Length); i++)
-            {
-                if (combo.reglages.seuils[i] <= valeur) continue;
-                suivant = combo.reglages.seuils[i];
-                break;
-            }
-            return suivant < 0 ? "toutes les couches ouvertes" : "prochaine couche à " + suivant;
-        }
+        // La phrase du prochain seuil que le compteur doit dire pour un combo de `valeur` : la règle du compteur, sous le
+        // plafond que le combo porte.
+        static string PhraseAttendue(ComboDuHeros combo, int valeur) =>
+            CompteurDuCombo.PhraseDuSeuil(combo.reglages, combo.Plafond, valeur);
 
         static T Retrouver<T>() where T : UnityEngine.Object
         {

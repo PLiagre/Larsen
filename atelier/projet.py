@@ -90,6 +90,7 @@ class Studio:
     fournisseurs: dict[str, str]
     credits_meshy_max: int = 40
     interdits_supplementaires: tuple[str, ...] = ("coeur/",)
+    validation_cto: bool = True
 
     def capacite(self, machine: str) -> int:
         return self.machines.get(machine, 1)
@@ -184,8 +185,8 @@ def lire_agent(role: str, texte: object, *, section: str = "agents") -> Agent:
 
 def _charger_studio(bloc: dict) -> Studio:
     connus = {"actif", "prefixe_branche", "categories", "chef_orchestre", "delai", "en_attente_max",
-              "corrections_max", "machines", "validation_proprietaire", "dossier_assets", "fournisseurs",
-              "credits_meshy_max", "interdits_supplementaires"}
+              "corrections_max", "machines", "validation_cto", "validation_proprietaire", "dossier_assets",
+              "fournisseurs", "credits_meshy_max", "interdits_supplementaires"}
     inconnus = sorted(set(bloc) - connus)
     if inconnus:
         raise ProjetIncomplet(f"[studio] ne connaît pas : {', '.join(inconnus)}")
@@ -194,7 +195,10 @@ def _charger_studio(bloc: dict) -> Studio:
     actif = bloc.get("actif", True)
     if not isinstance(actif, bool):
         raise ProjetIncomplet(f"[studio].actif doit être true ou false, pas {actif!r}")
-    validation = bloc.get("validation_proprietaire", True)
+    validation_cto = bloc.get("validation_cto", True)
+    if not isinstance(validation_cto, bool):
+        raise ProjetIncomplet(f"[studio].validation_cto doit être true ou false, pas {validation_cto!r}")
+    validation = bloc.get("validation_proprietaire", False)
     if not isinstance(validation, bool):
         raise ProjetIncomplet(f"[studio].validation_proprietaire doit être true ou false, pas {validation!r}")
     prefixe = bloc.get("prefixe_branche", "asset/")
@@ -238,6 +242,7 @@ def _charger_studio(bloc: dict) -> Studio:
         fournisseurs=fournisseurs,
         credits_meshy_max=nombres.get("credits_meshy_max", 40),
         interdits_supplementaires=interdits_sup,
+        validation_cto=validation_cto,
     )
 
 
@@ -332,7 +337,15 @@ def table_des_roles(projet: Projet) -> str:
         s = projet.studio
         etat = "active" if s.actif else "en pause"
         fourn = ", ".join(f"{k}={v}" for k, v in s.fournisseurs.items())
-        validation = "PR en attente de validation du propriétaire" if s.validation_proprietaire else "fusion auto"
+        cto_modele = projet.agent(CTO).modele
+        if s.validation_cto and s.validation_proprietaire:
+            validation = f"validé par le CTO ({cto_modele}) puis validation du propriétaire"
+        elif s.validation_cto:
+            validation = f"validé par le CTO ({cto_modele}) puis fusion auto"
+        elif s.validation_proprietaire:
+            validation = "PR en attente de validation du propriétaire"
+        else:
+            validation = "fusion auto"
         lignes.append("")
         lignes.append(f"chaîne secondaire (studio, {etat}) : {s.chef_orchestre} ({s.delai} s)")
         lignes.append(f"fournisseurs assets : {fourn}")

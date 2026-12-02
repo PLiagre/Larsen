@@ -26,6 +26,7 @@ namespace Larsen.Tests
                 case "Parade": return entrees.Parade;
                 case "Speciale": return entrees.Speciale;
                 case "Ultime": return entrees.Ultime;
+                case "Equiper": return entrees.Equiper;
             }
             throw new AssertionException("action inconnue : " + nom);
         }
@@ -39,6 +40,7 @@ namespace Larsen.Tests
         [TestCase("Parade")]
         [TestCase("Speciale")]
         [TestCase("Ultime")]
+        [TestCase("Equiper")]
         public void ChaqueActionSeJoueALaManette(string nom)
         {
             Assert.That(Chemins(nom).Any(c => c.StartsWith("<Gamepad>")), Is.True,
@@ -51,6 +53,7 @@ namespace Larsen.Tests
         [TestCase("Parade")]
         [TestCase("Speciale")]
         [TestCase("Ultime")]
+        [TestCase("Equiper")]
         public void ChaqueActionSeJoueAuClavierOuALaSouris(string nom)
         {
             Assert.That(Chemins(nom).Any(c => c.StartsWith("<Keyboard>") || c.StartsWith("<Mouse>")), Is.True,
@@ -71,16 +74,31 @@ namespace Larsen.Tests
             Assert.That(Chemins("Speciale"), Does.Contain("<Keyboard>/e"), "la spéciale est à la touche E");
             Assert.That(Chemins("Ultime"), Does.Contain("<Gamepad>/rightShoulder"), "l'ultime est au bouton de tranche droit");
             Assert.That(Chemins("Ultime"), Does.Contain("<Keyboard>/r"), "l'ultime est à la touche R");
+            Assert.That(Chemins("Equiper"), Is.EquivalentTo(new[] { "<Gamepad>/buttonEast", "<Keyboard>/f" }), "équiper est au bouton de droite et à la touche F, et à eux seuls");
         }
 
-        // Les cinq actions tombent sous des doigts différents : aucun bouton de la manette, aucune touche, ne sert à deux
-        // d'entre elles, ni à une action et à la marche.
+        // Les cinq actions et le bouton d'équipement tombent sous des doigts différents : aucun bouton de la manette, aucune
+        // touche, ne sert à deux d'entre eux, ni à l'un d'eux et à la marche.
         [Test]
         public void AucuneLiaisonNeSertADeuxActions()
         {
-            var tous = new[] { "Marche", "Attaque", "Dash", "Parade", "Speciale", "Ultime" }.SelectMany(Chemins).Where(c => c.StartsWith("<")).ToList();
+            var tous = new[] { "Marche", "Attaque", "Dash", "Parade", "Speciale", "Ultime", "Equiper" }.SelectMany(Chemins).Where(c => c.StartsWith("<")).ToList();
             Assert.That(tous, Is.Not.Empty);
             Assert.That(tous.GroupBy(c => c).Where(g => g.Count() > 1).Select(g => g.Key), Is.Empty, "une liaison sert à deux actions");
+        }
+
+        // Le bouton d'équipement ne prend aucune liaison des cinq actions ni de la marche : le presser ne fait aucun geste.
+        // Une liaison partagée est vue.
+        [Test]
+        public void AucuneLiaisonDEquiperNeSertAUneActionDuCombat()
+        {
+            var combat = new[] { "Marche", "Attaque", "Dash", "Parade", "Speciale", "Ultime" }.SelectMany(Chemins).ToList();
+            Assert.That(Chemins("Equiper"), Is.Not.Empty);
+            Assert.That(Chemins("Equiper").Intersect(combat), Is.Empty, "une liaison d'équiper sert aussi au combat");
+
+            entrees.Equiper.ApplyBindingOverride(0, "<Gamepad>/buttonSouth");
+            var effectifs = entrees.Equiper.bindings.Select(lien => lien.effectivePath);
+            Assert.That(effectifs.Intersect(combat), Is.Not.Empty, "un bouton d'équipement posé sur le dash n'est pas vu : le contrôle ne sait pas échouer");
         }
     }
 }

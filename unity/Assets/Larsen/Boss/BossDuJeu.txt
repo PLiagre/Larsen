@@ -1,0 +1,19 @@
+# Le boss du jeu : quatre phases, une par section de son morceau, et trois attaques. Ses chiffres sont ceux du
+# fichier d'essai du cœur (coeur/boss/essai.txt), à revoir manette en main ; docs/REGLES.md, « Le boss », les redit.
+
+# « attaque <nom> annonce <temps> » : les temps entiers dont l'attaque s'annonce avant de frapper. Leur forme vit dans
+# les réglages du boss, sous le même nom.
+attaque frappe annonce 2
+attaque salve annonce 2
+attaque onde annonce 4
+
+# Un coup renvoyé retire ces points au boss, et l'étourdit tant de temps.
+renvoi 40
+etourdissement 2
+
+# « phase <section> vie <points> cycle <temps> : <attaque>@<temps du cycle> … », dans l'ordre où elles se
+# jouent ; la dernière est le final. Le temps 0 du cycle est le premier temps de la mesure où la section commence.
+phase couplet vie 250 cycle 8 : frappe@3 frappe@7
+phase refrain vie 300 cycle 8 : frappe@1 salve@3 frappe@5 onde@7
+phase pont vie 200 cycle 4 : salve@1 salve@3
+phase final vie 350 cycle 8 : frappe@1 salve@2 frappe@3 onde@5 salve@6 frappe@7
