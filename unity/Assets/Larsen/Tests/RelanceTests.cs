@@ -635,7 +635,7 @@ namespace Larsen.Tests
                 Assert.That(EcranDeFin.BOUTON, Is.EqualTo("» Repartir"), "le bouton de l'écran de fin n'est plus « Repartir » : le test ne prouve rien");
                 Assert.That(ecranDeMort.Bouton.text, Is.EqualTo(EcranDeFin.BOUTON), "le bouton ne dit pas « Repartir » au boss sans run");
                 Assert.That(ecranDeMort.Bouton.text, Is.Not.EqualTo(EcranDeMort.BOUTON));
-
+                Assert.That(ecranDeMort.Aide.text, Does.EndWith(": repartir").And.Not.Contain("relancer"), "la ligne des touches ne dit pas « repartir » comme le bouton");
                 ecranDeMort.Avancer(reglages.delaiAvantLaRelance, false, false);
                 Assert.That(relance.Relances, Is.EqualTo(0), "la relance part sans geste");
                 ecranDeMort.Avancer(IMAGE_S, true, true);
@@ -793,6 +793,7 @@ namespace Larsen.Tests
                 Assert.That(ecranDeMort.Salle.gameObject.activeSelf, Is.True, "la ligne « Au boss » est cachée");
                 Assert.That(ecranDeMort.RunPartieALaChute, Is.True, "l'écran ne voit pas la run partie par la porte du boss");
                 Assert.That(ecranDeMort.Bouton.text, Is.EqualTo(EcranDeMort.BOUTON), "au boss de la run, le bouton ne relance plus la run");
+                Assert.That(ecranDeMort.Aide.text, Does.EndWith(": relancer"), "au boss de la run, la ligne des touches ne dit plus « relancer »");
 
                 // Le joueur valide à chaque image : l'écran relance dès que son délai le permet.
                 double duree = -1;

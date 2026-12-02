@@ -2059,7 +2059,11 @@ et sont à revoir manette en main :
   frappe du temps 11 aurait demandé une annonce au temps 9, avant la fin du répit ;
 - **les dégâts** : la frappe et la salve retirent un carré, l'onde deux, comme le
   lourd parmi les ennemis. Un héros immobile tombe en cinq frappes, 6,4 s après
-  la première ; la phrase de la Vie dit « chaque coup reçu éteint des carrés ».
+  la première ; la phrase de la Vie dit « chaque coup reçu éteint des carrés » ;
+- **le mot « boss » dans une petite fenêtre** : il évite le panneau des commandes
+  entier, prouvé aux quatre tailles d'écran (de 1280 × 720 à 1920 × 1080). Dans
+  une fenêtre plus petite, le panneau prend plus de place et le mot se cache plus
+  souvent, là où il se montrait avant.
 
 Le boss marche droit sur le héros, et glisse le long du mannequin s'il le
 rencontre.
@@ -3695,7 +3699,7 @@ reste. Il est sobre, dans les tailles et les couleurs de la pause :
   face au boss affronté par son cercle, sans run : il dit alors « » Repartir »,
   comme l'écran « Boss vaincu ». Le geste et son délai restent les mêmes ;
 - ce qui relance, tiré des liaisons : le bouton du bas, Espace, Entrée, ou un
-  clic.
+  clic (« … : relancer » ; « … : repartir » quand le bouton dit « » Repartir »).
 
 Le bandeau et le panneau des commandes se taisent sous lui.
 

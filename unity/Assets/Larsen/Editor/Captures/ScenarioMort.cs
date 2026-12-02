@@ -17,7 +17,7 @@ namespace Larsen.Captures
     //     entier de nouveau.
     //   - « c-au-boss » : la salle en attente, la run non partie et le héros relevé, il entre dans le cercle du boss : le boss
     //     s'engage, sans run. Le coup fatal tombe au nom du boss. L'écran de mort dit « Tombé » et « Au boss », son bouton dit
-    //     « » Repartir » (aucune run à relancer), allumé une fois le délai passé.
+    //     « » Repartir » (aucune run à relancer), allumé une fois le délai passé, et sa ligne des touches « … : repartir ».
     // L'horloge audio est figée et le temps du jeu arrêté : rien ne dépend de la cadence de la capture.
     static class ScenarioMort
     {
@@ -218,6 +218,8 @@ namespace Larsen.Captures
                 throw new InvalidOperationException("l'écran de mort ne dit pas « " + EcranDeMort.PHRASE_DU_BOSS + " » : « " + ecran.Salle.text + " »");
             if (ecran.Bouton.text != EcranDeFin.BOUTON)
                 throw new InvalidOperationException("l'écran de mort n'a pas son bouton « " + EcranDeFin.BOUTON + " » : « " + ecran.Bouton.text + " »");
+            if (!ecran.Aide.text.EndsWith(": repartir", StringComparison.Ordinal))
+                throw new InvalidOperationException("la ligne des touches ne dit pas « repartir » comme le bouton : « " + ecran.Aide.text + " »");
             if (!ecran.RelancePossible) throw new InvalidOperationException("le délai passé, le geste qui relance n'est pas lu");
             if (ecran.Bouton.color != horloge.reglages.couleurDuChoix) throw new InvalidOperationException("le bouton n'est pas allumé");
             if (!ecran.Coup.text.Contains(boss.Reglages.nomALEcran)) throw new InvalidOperationException("l'écran ne nomme pas le boss : « " + ecran.Coup.text + " »");
