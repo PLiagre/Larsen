@@ -27,7 +27,8 @@ namespace Larsen.Captures
     //     montre le compteur monté et les nouvelles portes, sans objet sur le seuil.
     //   - « c-halte » : le héros prend la première porte et nettoie chaque salle jusqu'à la halte : aucun ennemi n'y entre,
     //     elle est nettoyée d'avance, ses portes sont celles que la run propose avec leurs mots, le bandeau dit « Halte »,
-    //     et le seuil est vide.
+    //     et le seuil est vide : aucun objet n'y est posé, l'étal du marchand est seul à montrer des objets (le groupe
+    //     « halte » le regarde).
     //   - « d-fin » : de la halte, le héros prend la première porte à chaque fois et nettoie chaque salle, jusqu'à la porte
     //     de la fin : l'écran de fin n'a pas parlé avant elle, puis il s'ouvre et dit le titre, « Salles jouées : 12 », la
     //     durée de la run et le meilleur combo ; le bandeau et les mots des portes se taisent. La caméra est celle du jeu.
@@ -421,7 +422,7 @@ namespace Larsen.Captures
         }
 
         // Le plus petit rectangle d'écran, en pixels, qui contient les huit coins du volume.
-        static Rect RectangleAEcran(Camera camera, Bounds volume)
+        internal static Rect RectangleAEcran(Camera camera, Bounds volume)
         {
             float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
             for (int i = 0; i < 8; i++)

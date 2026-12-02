@@ -3976,7 +3976,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   bourse, les mots et l'écran de fin la lisent ; un seul marchand, relié à elle,
   au héros, à l'équipement, au seuil, à la salle, aux réglages livrés et à la
   matière du butin, sans rien de posé dans la scène.
-- `CaptureTests` : le groupe `run` joue ses quatre scénarios dans l'ordre.
+- `CaptureTests` : le groupe `run` joue ses quatre scénarios dans l'ordre ; le
+  groupe `halte` joue ses quatre scénarios dans l'ordre.
 
 La capture `-larsenScenario run`, regardée à l'œil, quatre photos sur la run de la
 scène, la graine tirée de l'horloge figée :
@@ -3990,9 +3991,33 @@ scène, la graine tirée de l'horloge figée :
   compteur a monté du gain de la salle et du cuivre, à l'image du nettoyage, une
   note a sonné ;
 - « c-halte » : la halte, sans ennemi, ses deux portes ouvertes et leurs mots,
-  le bandeau qui dit « Halte », aucun objet ;
+  le bandeau qui dit « Halte », aucun objet sur le seuil, l'étal du marchand posé ;
 - « d-fin » : l'écran de fin, « Run finie », « Salles jouées : 12 », la durée et le
   meilleur combo ; le bandeau et les mots se taisent.
+
+La capture `-larsenScenario halte`, regardée à l'œil, quatre photos sur la halte
+et son marchand : le héros nettoie la première série, équipe l'objet de chaque
+seuil, prend la porte « cuivre » la première fois qu'elle est proposée, puis celle
+d'un objet quand il y en a une, et arrive à la halte avec de quoi payer un rare
+sans payer un légendaire :
+
+- « a-etal » : la halte, sans ennemi, le bandeau qui dit « Halte », le héros à sa
+  place de départ, la vie pleine ; l'étal posé sur son plateau, chaque place
+  montrant l'objet à vendre de la couleur de sa rareté, sans que le héros le
+  cache ; la carte cachée. Elle échoue si la bourse n'est pas entre le prix d'un
+  rare et celui d'un légendaire, ou si une place est vide, d'une autre couleur ou
+  cachée ;
+- « b-carte » : le héros à côté de l'objet le moins cher que sa bourse paie, à
+  portée : la carte dit le nom et la rareté de l'objet, puis son prix, celui du
+  fichier de run (« 45 cuivre ») ; la forme et la carte se voient, le héros ne
+  cache pas la forme ;
+- « c-achat » : le bouton achète : la bourse a baissé du prix, l'objet est porté, sa
+  case a pris la couleur de sa rareté, l'étal montre à sa place l'ancien objet,
+  une note a sonné, le compteur dit la nouvelle bourse, la carte dit « rend 45
+  cuivre » ;
+- « d-refus » : les objets abordables achetés, un objet que la bourse ne paie plus
+  devant le héros, la carte qui dit son prix : le bouton est refusé, et ni la
+  bourse, ni ce que le héros porte, ni l'étal, ni les notes n'ont changé.
 
 ### Ce que le propriétaire essaie manette en main
 
@@ -4031,8 +4056,14 @@ emplacement nommé et du cuivre est un choix qu'il a envie de faire.
   la halte, la fin ou le cuivre) est toujours celle de gauche ;
 - les mots sont à 3,5 m au-dessus du centre des portes : à 2 m, au seuil, le mot
   de la porte ouest couvrait le disque autour du héros ;
-- la halte est vide : la scène ne montre pas l'étal que le cœur y dresse, et ses
-  objets restent réservés ;
+- à la halte, un geste sur le temps ne fait pas monter le combo, puisque les
+  temps de la halte ne comptent pas ; l'autre lecture le laisserait monter, sans
+  érosion jusqu'à la porte ;
+- l'étal est à 6 m devant la place de départ, vers les portes, ses objets à 3 m
+  l'un de l'autre : plus près, il touchait le mannequin de l'arène ; il n'a pas
+  de repère au bord de l'écran ;
+- le bouton qui achète dit toujours « équiper » sur la carte, achat et reprise
+  compris ;
 - l'écran de fin compte les salles du récit, une durée arrondie à la seconde
   vers le bas, et repart par la relance après une mort : la run finie est close
   sans rien perdre de plus ;
