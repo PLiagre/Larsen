@@ -132,6 +132,9 @@ namespace Larsen.Tests
             silhouette.name = "Silhouette Capsule";
             silhouette.transform.SetParent(objetEnnemi.transform, false);
             var controle = objetEnnemi.AddComponent<ControleDeLEnnemi>();
+            // L'habillage lit `Touchable`, donc l'automate : l'ennemi a besoin de son réglage.
+            var reglages = EnnemiTests.ReglageLivre();
+            controle.reglages = reglages;
             var modele = GameObject.CreatePrimitive(PrimitiveType.Cube);
             modele.name = "ModeleEnnemiImporte";
 
@@ -152,6 +155,7 @@ namespace Larsen.Tests
             {
                 Object.DestroyImmediate(modele);
                 Object.DestroyImmediate(objetEnnemi);
+                Object.DestroyImmediate(reglages);
             }
         }
 
