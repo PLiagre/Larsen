@@ -3110,6 +3110,147 @@ En jouant le boss dans l'arène (« Le boss en scène ») : le passage d'une sec
 quatre sections ne se confondent pas, même aux tambours seuls ; le combo et
 l'ultime traversent le changement de morceau sans rien perdre.
 
+## L'ambiance
+
+L'arène est sombre, bleu froid et rouille. La lumière et la lueur du décor battent
+doucement avec le morceau, plus fort sur le premier temps de la mesure : on peut
+suivre le temps sans le son, par la lumière (« tout signal du temps existe aussi
+sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
+
+### Les trois ambiances
+
+- **Trois ambiances** : la salle, la halte et le boss. Chacune a la couleur et
+  l'intensité de la lumière principale, la couleur de l'éclairage ambiant (uni) et
+  la lueur des matières du décor (les six bords de l'arène, `Rendu/Decor.mat`).
+- **Le lieu** : le boss tant que son combat est là (engagé par son cercle ou par
+  la porte de la run, puis vaincu, jusqu'à la remise) ; sinon la halte quand la
+  run y est ; sinon la salle. Un boss vaincu garde donc son ambiance jusqu'à la
+  relance : à revoir à la démo.
+- **Au boss, la couleur de la lumière est la teinte de la section que le morceau
+  fait entendre** (couplet, refrain, pont, final), lue sur le plan des sections à
+  l'échantillon joué, jamais la section seulement demandée ; la première avant le
+  premier échantillon.
+- **Le passage d'un lieu ou d'une teinte à l'autre est un fondu** : couleurs et
+  intensité passent en `dureeDuFondu`, compté sur l'horloge audio, jamais sur les
+  images. Un fondu interrompu repart de ce qui se voyait.
+- **La relance rend l'ambiance de la salle tout de suite**, sans fondu.
+- **Toutes les couleurs sont froides ou rouille**, jamais dans la famille de la
+  couleur du danger, au repos comme au sommet du battement.
+
+### Le battement
+
+- **Il se lit sur l'horloge audio**, à l'échantillon joué, sans le décalage calibré
+  du joueur : comme l'anneau, il bat sur ce que le morceau joue.
+- **Il a la forme du battement de l'anneau** : sommet pile sur le temps, retour au
+  repos en `dureeDuBattement` d'un temps (une part du temps, en carré décroissant).
+- **Le premier temps de la mesure porte `accentDeLaMesure` en plus** : l'amplitude y
+  vaut `amplitudeDuBattement` × (1 + `accentDeLaMesure`). Les temps se comptent
+  depuis le premier du morceau qui joue, avec les temps par mesure de ce morceau :
+  ceux des couches pour le morceau des salles, ceux du morceau en sections au boss.
+- **Il fait monter de sa part** l'intensité de la lumière, l'éclairage ambiant et
+  la lueur du décor : ×(1 + battement).
+- **Rien ne bat sans morceau**, ni avant le premier échantillon d'un morceau.
+- **Il ne garde rien d'une image à l'autre** : il suit le changement de morceau dès
+  le premier temps du nouveau, à son tempo (120 puis 150 battements par minute).
+
+### Le plafond
+
+- **L'amplitude lue ne dépasse jamais `amplitudeMaximale`**, premier temps de la
+  mesure compris. L'asset est refusé si l'amplitude accentuée la dépasse.
+- Aucun bonus n'est sans plafond (règle 4).
+
+### La lisibilité du danger
+
+- **Dans chaque ambiance et chaque teinte de section, au creux comme au sommet du
+  battement, le rapport de contraste entre la zone du danger et le sol éclairé reste
+  au moins `contrasteMinimalDuDanger`.**
+- Le rapport est celui des luminances relatives (WCAG) : (la plus claire + 0,05) ÷
+  (la plus sombre + 0,05).
+- **Le sol** (`Rendu/Sol.mat`, rouille sombre, Lit opaque) vaut sa couleur fois
+  l'éclairage ambiant plus la lumière (couleur × intensité × cosinus de son angle au
+  sol, lu sur la lumière de la scène).
+- **La zone** (`Rendu/Danger.mat`, Unlit transparente, inchangée) vaut sa couleur
+  posée à son alpha sur ce sol : la lumière ne change pas la zone, elle change le
+  sol. Le reflet spéculaire est négligé.
+- Aujourd'hui, le rapport va de 3,86 (le boss au final, au sommet) à 4,31.
+
+### Ce que l'ambiance ne change pas
+
+- **Aucune règle du jeu** : ni collision, ni sol, ni distance, ni matière partagée
+  (la lueur du décor passe par un bloc de propriétés).
+- Elle ne touche que la lumière principale, l'éclairage ambiant et l'émission des
+  rendus du décor.
+
+### Les réglages de l'ambiance
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Ambiance/ReglagesDeLAmbiance.asset`,
+et un test garde ce tableau égal à l'asset. Ce sont des valeurs de départ, à revoir
+manette en main.
+
+| réglage | champ | valeur |
+|---|---|---|
+| couleur de la lumière de la salle | `salle.couleurDeLaLumiere` | (0,62 ; 0,76 ; 0,95) |
+| intensité de la lumière de la salle | `salle.intensiteDeLaLumiere` | 0,7 |
+| couleur de l'éclairage ambiant de la salle | `salle.couleurAmbiante` | (0,05 ; 0,07 ; 0,11) |
+| lueur du décor de la salle | `salle.lueurDuDecor` | (0,14 ; 0,06 ; 0,025) |
+| couleur de la lumière de la halte | `halte.couleurDeLaLumiere` | (0,62 ; 0,85 ; 0,86) |
+| intensité de la lumière de la halte | `halte.intensiteDeLaLumiere` | 0,55 |
+| couleur de l'éclairage ambiant de la halte | `halte.couleurAmbiante` | (0,09 ; 0,09 ; 0,11) |
+| lueur du décor de la halte | `halte.lueurDuDecor` | (0,11 ; 0,055 ; 0,035) |
+| couleur de la lumière du boss | `boss.couleurDeLaLumiere` | (0,5 ; 0,45 ; 0,95) |
+| intensité de la lumière du boss | `boss.intensiteDeLaLumiere` | 0,85 |
+| couleur de l'éclairage ambiant du boss | `boss.couleurAmbiante` | (0,03 ; 0,04 ; 0,08) |
+| lueur du décor du boss | `boss.lueurDuDecor` | (0,13 ; 0,055 ; 0,025) |
+| teinte de la lumière au couplet | `teintesDesSections[0]` | (0,35 ; 0,55 ; 0,9) |
+| teinte de la lumière au refrain | `teintesDesSections[1]` | (0,2 ; 0,9 ; 1) |
+| teinte de la lumière au pont | `teintesDesSections[2]` | (0,5 ; 0,4 ; 0,85) |
+| teinte de la lumière au final | `teintesDesSections[3]` | (0,78 ; 0,88 ; 1) |
+| durée du fondu | `dureeDuFondu` | 0,8 s |
+| amplitude du battement | `amplitudeDuBattement` | 0,35 |
+| durée du battement | `dureeDuBattement` | 0,45 temps |
+| accent du premier temps de la mesure | `accentDeLaMesure` | 0,5 |
+| amplitude maximale | `amplitudeMaximale` | 0,6 |
+| contraste minimal du danger | `contrasteMinimalDuDanger` | 3 |
+
+### Ses preuves
+
+- Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
+  - `ReglagesDeLAmbianceTests` : l'asset livré est entièrement réglé ; il a une
+    teinte par section du morceau du boss ; l'amplitude accentuée est sous le
+    plafond ; chaque faute est refusée par une phrase qui nomme son champ ; aucune
+    couleur n'est dans la famille du danger ;
+  - `BattementDeLAmbianceTests` : à 30, 60 et 144 images par seconde sur l'horloge
+    simulée, le sommet tombe sur chaque temps à une image près, le temps vrai
+    calculé en décimal depuis le tempo ; rien ne bat avant le premier échantillon ;
+    le battement suit le boss dès son premier temps, et jugé au tempo des salles il
+    ne tomberait plus ; un relevé sans aucun temps échoue, et un battement en retard
+    de deux images est vu ; l'amplitude ne dépasse jamais le plafond sur une
+    minute, et un plafond abaissé est atteint sans être dépassé ;
+  - `AmbianceDeLAreneTests` : la salle en combat, la halte à la halte, le boss dès
+    l'entrée par le cercle ou par la porte ; la teinte de la section entendue, et
+    pas celle de la section demandée ; la part du fondu égale au temps audio passé
+    sur sa durée ; la relance rend la salle, et ni collision ni place ne bouge ; la
+    scène pose l'ambiance reliée au jeu, déjà au repos de la salle ;
+  - `CouleurDuDangerTests` : les couleurs des trois ambiances et des teintes
+    entrent dans le parcours de l'écran, au repos et au sommet, et aucune n'est dans
+    la famille du danger ;
+  - `ContrasteDuDangerTests` : le contraste de chaque ambiance et de chaque teinte,
+    au creux et au sommet ; une ambiance forgée trop proche du danger est refusée ;
+  - `ReglesDeLAmbianceTests` : le tableau ci-dessus, égal à l'asset, une ligne par
+    valeur.
+- La capture `-larsenScenario ambiance` : cinq photos, `1-salle-creux`,
+  `2-salle-sommet`, `3-halte`, `4-boss-couplet` et `5-boss-refrain`, avec un témoin
+  de la zone du danger posé dans chacune. Chacune échoue si l'ambiance lue n'est pas
+  celle attendue.
+
+### Ce que le propriétaire essaie manette en main
+
+Couper le son et suivre le temps du pied à la lumière, dans une salle et au boss.
+Dire si l'arène a l'ambiance voulue : sombre, froide, rouille. Voir la halte se
+poser d'un regard. Au boss, voir la teinte changer quand le refrain éclate. Vérifier
+que le battement reste doux et que les zones du danger se voient toujours le mieux.
+Ces sensations ne se prouvent pas par une commande.
+
 ## Les légendes de l'arène
 
 L'arène dit au joueur ce qu'il peut faire et ce qu'il regarde, sans qu'il ait rien
