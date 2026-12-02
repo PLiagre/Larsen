@@ -40,6 +40,8 @@ namespace Larsen.Tests
         // La taille de l'écran sur lequel les mots se placent.
         protected const int LARGEUR_DE_L_ECRAN = 1600, HAUTEUR_DE_L_ECRAN = 900;
         protected const float IMAGE_S = 1f / 60f;
+        // Des points qui vident n'importe quelle part du boss d'un seul coup.
+        protected const float COUP_QUI_VIDE = 100000;
         protected static readonly string[] NOMS_DES_SALLES = Enumerable.Range(1, 3).SelectMany(s => Enumerable.Range(1, 4).Select(r => "serie-" + s + "-salle-" + r)).ToArray();
 
         protected sealed class SourceAudioPosee : ISourceAudio
@@ -78,12 +80,20 @@ namespace Larsen.Tests
         protected MarchandDeLaHalte marchand;
         protected MotsDesPortes mots;
         protected EcranDeFin fin;
+        protected ReglagesDuMorceauEnSections morceauDuBoss;
+        protected ControleDuBoss boss;
         protected Camera vue;
         protected SourceAudioPosee source;
+        // Le temps du morceau en cours que la dernière image a atteint, compté sur ce morceau.
         protected double atteint;
+        // Le morceau sur lequel `atteint` se compte, et la durée d'un de ses temps.
+        int morceauAtteint;
+        double dureeAtteinte;
         protected readonly List<Object> aDetruire = new List<Object>();
 
         protected double DureeDUnTemps => 60.0 / temps.tempo;
+        // La durée d'un temps du morceau qui joue : celui des salles, ou celui du boss.
+        protected double DureeDUnTempsEnCours => horloge.ReglagesEnSections != null ? 60.0 / horloge.ReglagesEnSections.tempo : DureeDUnTemps;
         protected Butin Butin => equipement.Butin;
 
         // Les douze fichiers de salle livrés, dans l'ordre de leur nom.
@@ -153,6 +163,23 @@ namespace Larsen.Tests
             run.equipement = equipement;
             run.seuil = seuil;
             run.reglages = reglagesDeLaRun;
+
+            // Le boss du jeu, que la run engage après sa dernière halte : son cercle et son arrivée posés dans la salle d'essai,
+            // à l'écart du cercle de départ et des portes.
+            morceauDuBoss = SectionsEnSceneTests.BossLivre();
+            aDetruire.Add(morceauDuBoss);
+            boss = Poser(new GameObject("Boss d'essai")).AddComponent<ControleDuBoss>();
+            boss.catalogue = TroisEnnemisTests.CatalogueLivre();
+            boss.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(TroisEnnemisTests.CHEMIN_DU_FICHIER_DU_BOSS);
+            boss.morceau = morceauDuBoss;
+            boss.heros = controle;
+            boss.horloge = horloge;
+            boss.salle = salle;
+            boss.run = run;
+            boss.cercle = Enfant(salle.transform, "Cercle du boss", new Vector3(-3.5f, 0, -3.5f));
+            boss.arrivee = Enfant(salle.transform, "Arrivée du boss", new Vector3(0, 0, 6.5f));
+            Assert.That(boss.Preparer(), Is.True, "le boss du jeu ne se prépare pas : " + boss.Refus);
+            run.boss = boss;
             run.Brancher();
             combo.run = run;
 
@@ -185,6 +212,7 @@ namespace Larsen.Tests
             relance.equipement = equipement;
             relance.seuil = seuil;
             relance.run = run;
+            relance.boss = boss;
             relance.Brancher();
 
             // La caméra des mots : au-dessus de la salle d'essai, tournée vers ses portes.
@@ -205,8 +233,11 @@ namespace Larsen.Tests
             fin.combo = combo;
             fin.relance = relance;
             fin.run = run;
+            fin.boss = boss;
 
             Physics.SyncTransforms();
+            morceauAtteint = horloge.NumeroDuMorceau;
+            dureeAtteinte = DureeDUnTempsEnCours;
             Image(TEMPS_DE_L_ENTREE - 1);
         }
 
@@ -222,6 +253,14 @@ namespace Larsen.Tests
         {
             aDetruire.Add(objet);
             return objet;
+        }
+
+        static Transform Enfant(Transform parent, string nom, Vector3 ou)
+        {
+            var enfant = new GameObject(nom).transform;
+            enfant.SetParent(parent, false);
+            enfant.localPosition = ou;
+            return enfant;
         }
 
         // La salle d'essai : son cercle de départ à l'écart du héros, quatre entrées aux coins, deux portes au nord, de part
@@ -269,14 +308,26 @@ namespace Larsen.Tests
             return battant.AddComponent<Porte>();
         }
 
-        // Pose l'horloge audio au temps `t` du morceau, puis joue une image : le combo, la salle, la run.
+        // Pose l'horloge audio au temps `t` du morceau qui joue, puis joue une image : le combo, la salle, la run, le boss.
+        // Quand le morceau a changé depuis l'image d'avant (la porte du boss, la relance), `t` se comptait encore sur
+        // l'ancien, depuis `atteint` : l'horloge audio avance d'autant, sans saut, et les temps se recomptent sur le
+        // nouveau, délai de son départ compris (un temps négatif).
         protected void Image(double t)
         {
+            if (horloge.NumeroDuMorceau != morceauAtteint)
+            {
+                double instant = source.TempsDsp + (t - atteint) * dureeAtteinte;
+                morceauAtteint = horloge.NumeroDuMorceau;
+                t = (instant - horloge.Depart) / DureeDUnTempsEnCours;
+            }
             atteint = t;
-            source.TempsDsp = horloge.Depart + t * DureeDUnTemps;
+            dureeAtteinte = DureeDUnTempsEnCours;
+            source.TempsDsp = horloge.Depart + t * dureeAtteinte;
             combo.Actualiser();
             salle.Actualiser();
             run.Actualiser();
+            // Le boss ne marche pas : seul le temps de l'horloge audio le fait jouer.
+            boss.Actualiser(0);
             marchand.Actualiser();
             cases.Actualiser();
             bourse.Actualiser();
@@ -392,24 +443,30 @@ namespace Larsen.Tests
             return portes.Count - 1;
         }
 
-        // Le mot que dit une porte de la run, écrit à part de `MotsDesPortes.Mot` : « halte », « fin », « cuivre », ou le nom
-        // de l'emplacement de l'objet promis.
+        // Le mot que dit une porte de la run, écrit à part de `MotsDesPortes.Mot` : « halte », « fin », « boss », « cuivre »,
+        // ou le nom de l'emplacement de l'objet promis.
         protected static string MotAttendu(PorteDeRun porte)
         {
             if (porte.Destination == DestinationDePorte.Halte) return "halte";
             if (porte.Destination == DestinationDePorte.Fin) return "fin";
+            if (porte.Destination == DestinationDePorte.Boss) return "boss";
             var promesse = porte.Recompense.Value;
             return promesse.Nature == NatureDeRecompense.Cuivre ? "cuivre" : promesse.Emplacement;
         }
 
         // Joue la run partie jusqu'à sa fin, une salle ou une halte après l'autre : la salle nettoyée, l'objet équipé, puis
         // `aLaPorte` à l'image où les portes sont ouvertes, avant que le héros en passe une. Le héros passe tour à tour la
-        // porte du cuivre et celle d'un objet.
+        // porte du cuivre et celle d'un objet. Au bout, il bat le boss.
         protected void JouerLaRunJusquALaFin(Action<string> aLaPorte)
         {
             int choix = 0;
             while (!run.Finie)
             {
+                if (run.AuBoss)
+                {
+                    BattreLeBoss();
+                    continue;
+                }
                 string ou;
                 if (run.Run.Etat == EtatDeRun.EnSalle)
                 {
@@ -462,16 +519,41 @@ namespace Larsen.Tests
             Assert.That(salle.EnHalte, Is.True);
         }
 
-        // Mène la run du cœur jusqu'à sa fin sans jouer ses salles : chaque salle nettoyée, la dernière porte prise ; puis une
-        // image.
+        // Mène la run du cœur jusqu'à sa fin sans jouer ses salles ni le combat : chaque salle nettoyée, la dernière porte
+        // prise, le boss vaincu ; puis une image.
         protected void FinirLaRunParLeCoeur()
         {
             while (run.Run.Etat != EtatDeRun.Finie)
             {
+                if (run.Run.Etat == EtatDeRun.AuBoss)
+                {
+                    run.Run.VaincreLeBoss();
+                    continue;
+                }
                 if (run.Run.Etat == EtatDeRun.EnSalle) run.Run.Nettoyer();
                 run.Run.Prendre(run.Run.Portes.Count - 1);
             }
             Image(atteint + PAS);
+        }
+
+        // Joue le combat du boss que la porte de la run a engagé, une image tous les quarts de temps du morceau du boss : à
+        // l'image où chaque phase entre, sa part est vidée d'un coup, avant qu'aucun coup n'ait pu frapper le héros. Le boss
+        // tombé, la run est finie.
+        protected void BattreLeBoss()
+        {
+            Assert.That(run.AuBoss, Is.True, "la run n'est pas au boss");
+            Assert.That(boss.Engage, Is.True, "la porte du boss n'engage pas le boss");
+            int videes = 0;
+            for (int images = 0; !boss.Vaincu; images++)
+            {
+                Assert.That(images, Is.LessThan(TEMPS_MAX_PAR_SALLE / PAS), "le boss ne tombe pas");
+                Image(atteint + PAS);
+                var combat = boss.Combat;
+                if (boss.Vaincu || combat == null || combat.Phase != videes || combat.Chancelle) continue;
+                boss.Corps.Encaisser(reglages, COUP_QUI_VIDE, true);
+                videes++;
+            }
+            Assert.That(run.Finie, Is.True, "le boss tombé ne finit pas la run");
         }
 
         // Une image du jeu, dans l'ordre du jeu : le héros, puis l'écran de fin.

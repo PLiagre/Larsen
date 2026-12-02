@@ -11,7 +11,7 @@ namespace Larsen.Tests
 {
     // L'arène du boss montée loin de l'arène : un vrai héros à grande vie, son morceau sur une horloge audio qui avance par
     // tampons entiers (ou qui se pose à l'échantillon près), son combo et ce qu'il porte, la salle et son cercle de départ, la
-    // run du jeu, et le boss relié au catalogue livré, au fichier de boss du jeu et au morceau du boss. Une image joue,
+    // run du jeu reliée au boss, et le boss relié au catalogue livré, au fichier de boss du jeu et au morceau du boss. Une image joue,
     // dans l'ordre du jeu : le morceau, le héros, le combo, la salle, la run, puis le boss.
     public abstract class BossEnSceneEnEssai
     {
@@ -167,6 +167,10 @@ namespace Larsen.Tests
             boss.cercle = Enfant(objet.transform, "Cercle du boss", new Vector3(-3.5f, 0, -3.5f));
             boss.arrivee = Enfant(objet.transform, "Arrivée du boss", new Vector3(0, 0, 6.5f));
             Assert.That(boss.Preparer(), Is.True, "le boss ne se prépare pas : " + boss.Refus);
+            // La run du jeu nomme le boss : elle n'est acceptée qu'avec lui.
+            run.boss = boss;
+            run.Brancher();
+            Assert.That(run.Plan, Is.Not.Null, "le fichier de run du jeu est refusé avec le boss du jeu : " + run.Refus);
 
             Physics.SyncTransforms();
             // Le morceau des salles a commencé : le cercle peut lancer le boss.

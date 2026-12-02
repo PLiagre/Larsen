@@ -3034,6 +3034,7 @@ MonoBehaviour:
   equipement: {fileID: 2300000003}
   seuil: {fileID: 2300000004}
   reglages: {fileID: 11400000, guid: 4e8d2b17c6a94350b1f7a3d92c5e08f6, type: 2}
+  boss: {fileID: 2900000003}
 --- !u!1 &2500000001
 GameObject:
   m_ObjectHideFlags: 0

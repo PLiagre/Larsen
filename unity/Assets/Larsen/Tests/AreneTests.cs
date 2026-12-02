@@ -259,7 +259,7 @@ namespace Larsen.Tests
         // La run de la scène : une seule, reliée au fichier de run du jeu, aux douze salles livrées, à la salle, au héros, au
         // morceau, à l'équipement et au seuil ; la relance la clôt ; le combo y lit la halte ; un seul marchand en montre
         // l'étal ; le bandeau, le panneau des commandes et l'écran de mort
-        // la lisent. Le cœur accepte le fichier avec ces douze salles, et
+        // la lisent ; elle engage le boss de la scène. Le cœur accepte le fichier avec ces douze salles et ce boss, et
         // chaque salle avec les types du catalogue et les entrées de la scène.
         [Test]
         public void LaRunEstRelieeAuFichierDuJeuAuxDouzeSallesEtALaScene()
@@ -327,9 +327,14 @@ namespace Larsen.Tests
                 Assert.That(fins[0].relance, Is.SameAs(Dans<Relance>(scene)[0]), "l'écran de fin ne repart pas par la relance de la scène");
                 Assert.That(fins[0].transform.childCount, Is.EqualTo(0), "la toile de l'écran de fin est posée dans la scène : elle se fabrique à la fin");
 
+                var bossDeLaScene = Dans<ControleDuBoss>(scene);
+                Assert.That(bossDeLaScene, Has.Length.EqualTo(1), "l'arène doit porter un seul boss");
+                Assert.That(run.boss, Is.SameAs(bossDeLaScene[0]), "la run n'engage pas le boss de la scène : sa dernière halte mènerait à une porte que la scène ne sait pas jouer");
+                Assert.That(run.boss.fichier, Is.Not.Null, "le boss de la scène n'a pas de fichier de boss");
                 var noms = run.salles.Select(f => f.name).ToList();
-                var plan = Larsen.Coeur.PlanDeRun.Lire(run.fichier.text, noms);
+                var plan = Larsen.Coeur.PlanDeRun.Lire(run.fichier.text, noms, new[] { run.boss.fichier.name });
                 Assert.That(plan.NombreDeSalles, Is.EqualTo(12));
+                Assert.That(plan.Boss, Is.EqualTo(run.boss.fichier.name), "le fichier de run du jeu ne nomme pas le boss de la scène");
                 var entrees = salle.entrees.Select(e => e.name).ToList();
                 foreach (var fichierDeSalle in run.salles)
                     Assert.DoesNotThrow(() => Larsen.Coeur.Salle.Lire(fichierDeSalle.text, catalogue.Noms(), entrees), "le cœur refuse " + fichierDeSalle.name + " avec le catalogue et les entrées de la scène");

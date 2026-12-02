@@ -19,11 +19,16 @@ namespace Larsen
     //     héros posé à sa place de départ ; il garde sa vie, son ultime, son combo, ce qu'il porte et sa bourse. La halte
     //     est une salle sans ennemi aux portes ouvertes : le héros y entre la vie pleine (le seul soin du jeu), et le combo
     //     n'y fond pas (`ComboDuHeros` lit `EnHalte`). L'étal du cœur s'y montre (`MarchandDeLaHalte`) : `EchangerALEtal`
-    //     y achète ou y reprend un achat, par le cœur. Après la dernière salle, la run est finie.
-    //   - `Abandonner` : le héros est tombé. La run est close (sa bourse et ce qu'il porte se vident), et la suivante
-    //     attendra de nouveau le cercle, sur une graine neuve.
+    //     y achète ou y reprend un achat, par le cœur. Après la dernière salle, sans boss, la run est finie.
+    //   - Le boss : un fichier de run qui nomme un boss n'est accepté que si la scène relie un boss qui se joue, nommé
+    //     comme son fichier de boss ; sinon il est refusé, pour que la run ne mène jamais à une porte que la scène ne sait
+    //     pas jouer. Après la dernière série, la halte n'a qu'une porte, vers lui. La franchir pose le héros à sa place
+    //     de départ sans rien lui retirer, remet la salle (portes fermées, plus repérées) et engage le boss comme son
+    //     cercle le ferait : le morceau du boss part, au plafond de ce que le héros porte. Le boss tombé, la run est finie.
+    //   - `Abandonner` : le héros est tombé, dans une salle ou face au boss. La run est close (sa bourse et ce qu'il porte
+    //     se vident), et la suivante attendra de nouveau le cercle, sur une graine neuve.
     //   - La durée de la run se lit sur l'horloge audio : les échantillons joués de son départ à sa fin, sans ceux passés
-    //     combat suspendu (la pause ouverte). Ceux de la halte comptent : la halte n'est pas une pause.
+    //     combat suspendu (la pause ouverte). Ceux de la halte et du boss comptent : la halte n'est pas une pause.
     public sealed class ControleDeLaRun : MonoBehaviour
     {
         [Tooltip("le fichier de run du jeu (docs/REGLES.md, « La run »)")]
@@ -41,6 +46,8 @@ namespace Larsen
         public ButinDuSeuil seuil;
         [Tooltip("les réglages de la run à l'écran : la salle les donne aux repères du bord, qui laissent la place du compteur de la bourse")]
         public ReglagesDeLaRun reglages;
+        [Tooltip("le boss de la scène : la run qui en nomme un l'engage après sa dernière halte ; sans lui, elle est refusée")]
+        public ControleDuBoss boss;
 
         // La bourse vient de gagner tant de cuivre : la salle est nettoyée à cette image.
         public event Action<int> LaBourseAGagne;
@@ -52,6 +59,7 @@ namespace Larsen
         bool lu;
         Run run;
         ControleDeLaSalle salleBranchee;
+        ControleDuBoss bossBranche;
         Vector3 place;
         Quaternion regard;
         bool placeNotee;
@@ -67,6 +75,8 @@ namespace Larsen
         public bool Partie => run != null;
         public bool Finie => run != null && run.Etat == EtatDeRun.Finie;
         public bool EnHalte => run != null && run.Etat == EtatDeRun.ALaHalte;
+        // La run a passé la porte du boss, et le boss n'est pas encore tombé.
+        public bool AuBoss => run != null && run.Etat == EtatDeRun.AuBoss;
         // Le nombre de runs parties depuis le début.
         public int Departs { get; private set; }
         // Le cuivre de la bourse ; 0 hors d'une run.
@@ -99,7 +109,7 @@ namespace Larsen
         void Update() => Actualiser();
 
         // Note la place de départ du héros, une seule fois, et prend la main sur le départ, le nettoyage et la sortie de
-        // la salle, une seule fois même si on l'appelle deux fois.
+        // la salle, et sur la chute du boss, une seule fois même si on l'appelle deux fois.
         public void Brancher()
         {
             if (heros != null && !placeNotee)
@@ -109,6 +119,11 @@ namespace Larsen
                 placeNotee = true;
             }
             Debrancher();
+            if (boss != null)
+            {
+                bossBranche = boss;
+                bossBranche.EstVaincu += VaincreLeBoss;
+            }
             if (salle == null) return;
             salleBranchee = salle;
             salleBranchee.ReglagesDeLaRun = reglages;
@@ -119,13 +134,19 @@ namespace Larsen
 
         void Debrancher()
         {
+            if (bossBranche != null)
+            {
+                bossBranche.EstVaincu -= VaincreLeBoss;
+                bossBranche = null;
+            }
             if (salleBranchee == null) return;
             salleBranchee.EstNettoyee -= Nettoyer;
             if (salleBranchee.AvantDOuvrir == (Func<bool>)Partir) salleBranchee.AvantDOuvrir = null;
             salleBranchee = null;
         }
 
-        // Lit le fichier de run une seule fois, avec les noms des fichiers de salle. Faux s'il ne peut pas se jouer.
+        // Lit le fichier de run une seule fois, avec les noms des fichiers de salle et celui du boss relié s'il se joue.
+        // Faux s'il ne peut pas se jouer.
         public bool Preparer()
         {
             if (lu) return plan != null;
@@ -145,15 +166,25 @@ namespace Larsen
                 }
                 fichiersDesSalles.Add(fichierDeSalle.name, fichierDeSalle);
             }
+            bool bossJouable = boss != null && boss.fichier != null && boss.Preparer();
+            PlanDeRun lecture;
             try
             {
-                plan = PlanDeRun.Lire(fichier.text, fichiersDesSalles.Keys);
+                // Sans boss qui se joue, le nom du boss n'est pas jugé ici : le refus qui suit dit pourquoi.
+                lecture = PlanDeRun.Lire(fichier.text, fichiersDesSalles.Keys, bossJouable ? new[] { boss.fichier.name } : null);
             }
             catch (RunRefusee refus)
             {
                 Refuser(refus.Message, refus.Ligne);
                 return false;
             }
+            if (lecture.Boss != null && !bossJouable)
+            {
+                Refuser("la run mène au boss « " + lecture.Boss + " », mais la scène ne relie aucun boss qui se joue"
+                    + (boss != null && boss.Refus != null ? " (" + boss.Refus + ")" : ""), -1);
+                return false;
+            }
+            plan = lecture;
             return true;
         }
 
@@ -210,8 +241,8 @@ namespace Larsen
             if (gain > 0) LaBourseAGagne?.Invoke(gain);
         }
 
-        // Le héros a franchi une porte ouverte : la run la prend, et la salle devient la suivante, la halte, ou reste
-        // ouverte sur la fin.
+        // Le héros a franchi une porte ouverte : la run la prend, et la salle devient la suivante, la halte, laisse la place
+        // au boss, ou reste ouverte sur la fin.
         void PasserLaPorte()
         {
             if (run == null || (run.Etat != EtatDeRun.SurLeSeuil && run.Etat != EtatDeRun.ALaHalte)) return;
@@ -230,6 +261,14 @@ namespace Larsen
                     RamenerLeHeros();
                     if (heros != null) heros.Soigner();
                     salle.OuvrirLaHalte(run.Portes.Count);
+                    break;
+                case EtatDeRun.AuBoss:
+                    // Le héros garde tout ; la salle remise ferme ses portes, et son cercle de départ, retiré, n'ouvre rien.
+                    RamenerLeHeros();
+                    salle.Remettre();
+                    salle.RetirerLeCercle();
+                    if (boss == null || !boss.Engager())
+                        Debug.LogError("RUN : " + name + " a passé la porte du boss, mais le boss ne s'engage pas");
                     break;
                 case EtatDeRun.Finie:
                     // L'écran de fin a la parole : les portes restent ouvertes, mais ne se repèrent plus au bord de l'écran.
@@ -259,12 +298,21 @@ namespace Larsen
             Physics.SyncTransforms();
         }
 
+        // Le boss engagé par la run est tombé : la run est finie, sans rien payer, et sa durée s'arrête à cette image. Le
+        // boss engagé par son cercle, sans run, ne finit rien.
+        void VaincreLeBoss()
+        {
+            if (run == null || run.Etat != EtatDeRun.AuBoss) return;
+            Compter();
+            run.VaincreLeBoss();
+        }
+
         // Le héros est tombé : la run est close, sa bourse et ce qu'il porte se vident. La suivante attend le cercle.
         public void Abandonner()
         {
             if (run == null) return;
             Compter();
-            if (run.Etat == EtatDeRun.EnSalle) run.Mourir();
+            if (run.Etat == EtatDeRun.EnSalle || run.Etat == EtatDeRun.AuBoss) run.Mourir();
             run = null;
             EchantillonsDeLaRun = 0;
             dernierEchantillon = -1;

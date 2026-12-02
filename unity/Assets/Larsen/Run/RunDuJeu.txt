@@ -1,6 +1,6 @@
-# La run du jeu : trois séries de quatre salles, les douze salles de Salles/Run/, chacune nommée par son fichier.
+# La run du jeu : trois séries de quatre salles, les douze salles de Salles/Run/, chacune nommée par son fichier, puis le boss.
 # Une série joue ses quatre salles dans l'ordre que le cœur tire pour la graine de la run.
-# Une halte sépare deux séries ; la fin suit la dernière. Elles n'ont pas de ligne.
+# Une halte sépare deux séries, une autre suit la dernière, avant le boss. Elles n'ont pas de ligne.
 # « serie <salles jouées> : <salle> … », une ligne par série, dans l'ordre où on les joue.
 
 serie 4 : serie-1-salle-1 serie-1-salle-2 serie-1-salle-3 serie-1-salle-4
@@ -15,3 +15,6 @@ gain cuivre 30
 prix commun 20
 prix rare 45
 prix legendaire 90
+
+# Le boss, après la halte qui suit la dernière série, nommé par son fichier (Boss/BossDuJeu.txt) ; il ne paie rien.
+boss BossDuJeu
