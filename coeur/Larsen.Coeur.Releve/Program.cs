@@ -14,6 +14,7 @@ namespace Larsen.Coeur.Releve
     ///         dotnet run --project coeur/Larsen.Coeur.Releve -- salle [salle [carte]]   (le relevé d'une salle : `ReleveDeLaSalle`)
     ///         dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages]]]   (le relevé du butin et de son tirage : `ReleveDuButin`)
     ///         dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]   (le relevé d'une run jouée de bout en bout : `ReleveDeLaRun`)
+    ///         dotnet run --project coeur/Larsen.Coeur.Releve -- boss [boss [temps par mesure]]   (le relevé du boss, son combat joué de bout en bout : `ReleveDuBoss`)
     ///   carte      un fichier de carte, lu depuis le dossier courant ; par défaut cartes/essai-120.txt du dossier coeur/
     ///   fréquence  des échantillons par seconde, un entier positif ; par défaut 48000
     ///   durée      des secondes, un nombre positif ; par défaut 300
@@ -66,6 +67,14 @@ namespace Larsen.Coeur.Releve
                 string? carteParDefaut = CheminDeLaCarteParDefaut();
                 string? dossierDuCoeur = carteParDefaut == null ? null : Path.GetDirectoryName(Path.GetDirectoryName(carteParDefaut));
                 return ReleveDeLaRun.Executer(new ArraySegment<string>(args, 1, args.Length - 1), dossierDuCoeur, Console.Out, Console.Error);
+            }
+
+            // « boss » en premier argument : le relevé du boss, son combat joué de bout en bout.
+            if (args.Length > 0 && args[0] == ReleveDuBoss.Commande)
+            {
+                string? carteParDefaut = CheminDeLaCarteParDefaut();
+                string? dossierDuCoeur = carteParDefaut == null ? null : Path.GetDirectoryName(Path.GetDirectoryName(carteParDefaut));
+                return ReleveDuBoss.Executer(new ArraySegment<string>(args, 1, args.Length - 1), dossierDuCoeur, Console.Out, Console.Error);
             }
 
             if (args.Length > 3)

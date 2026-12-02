@@ -1591,6 +1591,251 @@ par image (4 ms). L'ennemi est à portée, et sa zone couvre le héros :
   tombé, l'ennemi disparaît et ne se touche plus, puis revient à sa place ;
 - l'ennemi marche sur le héros sans traverser un bord, et s'arrête à sa portée.
 
+## Le boss
+
+Le boss a quatre phases, une par section de son morceau (couplet, refrain,
+pont, final), et trois attaques (une frappe, une salve, une onde). Chaque coup
+est écrit d'avance sur les temps. Sa vie est coupée en parts, une par phase :
+vider une part fait passer le morceau à la section suivante, et le boss à la
+phase suivante. Le code vit dans le cœur, en C# sans Unity
+(`coeur/Larsen.Coeur/PlanDuBoss.cs`, `BossRefuse.cs`, `CombatDuBoss.cs`,
+`RecitDuBoss.cs`, `JoueurDuBoss.cs`, `EpreuveDuBoss.cs`), et tous les chiffres
+dans un fichier de boss. Rien ne se joue encore en scène : l'arène du boss, son
+corps, ses zones et la forme de ses attaques viennent avec la fiche « J'affronte
+le boss dans l'arène », et son morceau avec la fiche « Le morceau du boss, en
+quatre sections ».
+
+### Le fichier de boss
+
+Un fichier texte UTF-8 (avec ou sans marque d'ordre des octets, fins de ligne
+Windows ou Linux), **une attaque, une phase ou un réglage par ligne**, dans
+l'ordre qu'on veut ; seules les phases gardent l'ordre du fichier, celui où
+elles se jouent, et la dernière est le final. `#` ouvre un commentaire jusqu'à
+la fin de la ligne. Les lignes vides sont ignorées. Les mots s'écrivent en
+minuscules, sans accent ; les nombres sont des entiers.
+
+```
+attaque <nom> annonce <temps>
+phase <section> vie <points> cycle <temps> : <attaque>@<temps du cycle> …
+renvoi <points>
+etourdissement <temps>
+```
+
+| ligne | unité | sens |
+|---|---|---|
+| `attaque` | temps, un entier ≥ 1 | une attaque que le jeu dessine sous ce nom, et les temps entiers dont elle s'annonce avant de frapper |
+| `phase` | points ≥ 1, temps ≥ 1, puis des coups | une phase : la section du morceau qui la fait entendre, sa part de vie, son cycle, et sa partition |
+| `renvoi` | points, un entier ≥ 0 | les points qu'un coup renvoyé retire au boss |
+| `etourdissement` | temps, un entier ≥ 0 | les temps dont un coup renvoyé étourdit le boss |
+
+**Un coup** s'écrit `<attaque>@<temps du cycle>`. **Le temps du cycle se compte
+depuis 0** : 0 est le premier temps de la mesure où la section commence, et un
+cycle de 8 temps va de 0 à 7. Une attaque peut être déclarée après la phase qui
+la joue. Un nom (d'attaque ou de section) s'écrit en lettres, chiffres, tirets
+et tirets bas.
+
+Le fichier d'essai, `coeur/boss/essai.txt`, sert aux tests et au relevé ; ses
+chiffres sont dans « Les chiffres du boss ».
+
+### Un fichier refusé
+
+Un fichier faux est refusé à la lecture, avec sa raison et sa ligne (-1 quand
+aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés :
+
+- un fichier introuvable ; un fichier vide (ni attaque, ni phase, ni réglage) ;
+  un fichier sans phase ;
+- une clé inconnue, majuscule comprise, ou une ligne sans clé ;
+- une attaque qui ne s'écrit pas `attaque <nom> annonce <temps>`, mal nommée,
+  déclarée deux fois, à l'annonce sous 1 ou illisible ;
+- une phase sans « : », sans section, à la section mal écrite ou nommée deux
+  fois, sans `vie` ou sans `cycle`, qui les donne deux fois ou sans valeur, avec
+  un autre mot avant « : », à la vie sous 1, au cycle sous 1, à un nombre
+  illisible (des lettres, un décimal) ;
+- **une phase sans aucun coup** : sa partition ne frapperait jamais ;
+- un coup mal écrit (sans `@`, sans attaque, sans temps, deux `@`, un nom mal
+  écrit, un temps illisible), un temps hors du cycle (sous 0, ou au moins le
+  cycle), **le même coup écrit deux fois** dans une phase ;
+- un coup dont l'attaque n'est déclarée par aucune ligne `attaque` (le refus
+  donne la ligne du coup) ;
+- `renvoi` ou `etourdissement` manquant, donné deux fois, négatif, illisible,
+  sans valeur ou avec une valeur de trop ;
+- quand le jeu donne ses listes : **une section que le morceau n'a pas**, et une
+  attaque qu'il ne sait pas dessiner. Sans liste, ces noms ne sont pas jugés.
+
+### Le combat
+
+Le jeu mène le combat du cœur (`CombatDuBoss`) par temps entiers, lus sur
+l'horloge audio, jamais sur les images ni sur l'horloge du système. À chaque
+image, il lui donne le temps en cours, la section que le morceau fait entendre,
+et le premier temps de la mesure où elle a commencé (`Avancer`). Le cœur traite
+dans l'ordre chaque temps depuis le dernier appel : le combat ne dépend pas de
+la cadence des images, et un temps qui recule est une erreur. Le jeu lui dit
+aussi les coups du héros (`Blesser`), les renvois (`Renvoyer`), la pause et le
+héros tombé (`Suspendre`, `Reprendre`). Il lit en retour les coups annoncés, la
+phase, la part, la section demandée, et la chute. Le cœur écrit le récit du
+combat : chaque événement avec son temps.
+
+1. **La phase est la section que le morceau fait entendre.** Le boss entre dans
+   la première phase quand sa section s'entend. Le cycle d'une phase se compte
+   depuis le premier temps de la mesure où sa section commence ; une section qui
+   tourne et reprend ne remet pas le cycle à zéro.
+2. **Tout coup frappe sur un temps entier**, le temps de sa partition, et
+   **s'annonce ses `annonce` temps entiers avant**. Une attaque ne part que si
+   toute son annonce tient dans la phase. Une annonce ne commence jamais avant
+   l'entrée de la phase, avant la fin d'un étourdissement, ni avant le temps qui
+   suit une reprise. Aucun coup ne frappe donc moins de `annonce` temps après un
+   changement de phase, la fin d'un étourdissement ou une reprise. Plusieurs
+   coups peuvent être annoncés en même temps.
+3. **Les dégâts ne mordent que sur la part de la phase entendue** : un coup de
+   trop ne déborde jamais sur la part suivante. La part vidée, le boss
+   **chancelle** : ses attaques annoncées sont abandonnées, il n'en lance plus,
+   il ne perd plus rien, ne reçoit plus de renvoi, et la section suivante est
+   demandée **une seule fois**. Il reprend quand elle s'entend, au premier temps
+   de sa mesure ; une autre section ne change rien. **Aucune phase n'est
+   sautée**, quel que soit le coup. Au final, la part vidée, **il tombe
+   aussitôt** ; il ne tombe qu'au final.
+4. **Une section tourne tant que sa part n'est pas vidée** : sans part vidée,
+   rien n'est demandé.
+5. **Un coup renvoyé** lui retire `renvoi` points, sur la part entendue comme
+   tout dégât, abandonne ses attaques annoncées, et l'étourdit `etourdissement`
+   temps : la prochaine annonce commence au plus tôt au temps du renvoi plus
+   l'étourdissement. Un renvoi qui vide la part le fait chanceler, sans
+   étourdissement.
+6. **Le combat suspendu** (la pause, le héros tombé) : comme pour les ennemis,
+   les attaques annoncées sont abandonnées, aucune ne s'annonce, et la suivante
+   s'annonce en entier, au plus tôt au temps qui suit la reprise.
+7. **Le tempo ne punit jamais** : une attaque n'a qu'un nom et une annonce ;
+   aucune ne retire son effet à un geste hors du temps.
+
+**Ce qui est à revoir à la démo.** La fiche laissait trois lectures ouvertes,
+prises ainsi : le temps du cycle compte depuis 0 ; la borne d'un étourdissement
+part de sa fin ; après une reprise, l'annonce commence au plus tôt au temps qui
+suit. Deux refus s'ajoutent à ceux de la fiche : une phase sans coup, et le même
+coup écrit deux fois.
+
+### Les chiffres du boss
+
+Ces chiffres vivent dans `coeur/boss/essai.txt`, le fichier d'essai, et un test
+garde ce tableau égal au fichier. Ils sont à revoir manette en main : 1 100
+points en tout, contre 10 à 15 par coup du héros.
+
+| réglage | clé | valeur |
+|---|---|---|
+| annonce de la frappe | `attaque frappe` | 2 temps |
+| annonce de la salve | `attaque salve` | 2 temps |
+| annonce de l'onde | `attaque onde` | 4 temps |
+| points d'un coup renvoyé | `renvoi` | 40 points |
+| étourdissement d'un coup renvoyé | `etourdissement` | 2 temps |
+| vie du couplet | `couplet vie` | 250 points |
+| cycle du couplet | `couplet cycle` | 8 temps |
+| partition du couplet | `couplet coups` | `frappe@3 frappe@7` |
+| vie du refrain | `refrain vie` | 300 points |
+| cycle du refrain | `refrain cycle` | 8 temps |
+| partition du refrain | `refrain coups` | `frappe@1 salve@3 frappe@5 onde@7` |
+| vie du pont | `pont vie` | 200 points |
+| cycle du pont | `pont cycle` | 4 temps |
+| partition du pont | `pont coups` | `salve@1 salve@3` |
+| vie du final | `final vie` | 350 points |
+| cycle du final | `final cycle` | 8 temps |
+| partition du final | `final coups` | `frappe@1 salve@2 frappe@3 onde@5 salve@6 frappe@7` |
+
+Les phases se jouent dans l'ordre du tableau : couplet, refrain, pont, final.
+
+### Le relevé
+
+```
+dotnet run --project coeur/Larsen.Coeur.Releve -- boss [boss [temps par mesure]]
+```
+
+Par défaut `boss/essai.txt` du dossier `coeur/`, et 4 temps par mesure. Il fait
+jouer le combat par **un banc du cœur** (`JoueurDuBoss`), sans hasard :
+
+- **le morceau simulé** joue les sections dans l'ordre du plan ; une section
+  reprend toutes les 5 mesures tant que rien n'est demandé, et une section
+  demandée s'entend au premier début de mesure strictement après la demande ;
+- **le joueur simulé** blesse de 12 points à chaque temps, renvoie une frappe
+  sur quatre, et ouvre une pause de 3 temps quand la phase a duré 6 temps, puis
+  tous les 37 temps ; pendant la pause, il ne fait rien.
+
+Le relevé imprime le plan (les attaques et leur annonce, le renvoi,
+l'étourdissement, chaque phase avec sa vie, son cycle et sa partition), puis le
+récit tel que le cœur l'écrit, temps par temps : chaque phase entrée et la
+mesure où elle commence, chaque attaque qui s'annonce avec le temps où elle
+frappera, chaque frappe et chaque abandon, les dégâts et ce qui reste de la
+part, les renvois, les étourdissements, les pauses, le temps où chaque part se
+vide, la section demandée, et le temps où le boss tombe. Il finit par les fautes
+de l'épreuve. Deux lancers impriment le même combat. Avec le fichier d'essai, les
+phases entrent aux temps 0, 24, 52 et 72, et le boss tombe au temps 97.
+
+| code | sens |
+|---|---|
+| 0 | le combat est joué et l'épreuve ne relève aucune faute |
+| 1 | l'épreuve relève au moins une faute, listée |
+| 2 | le fichier est refusé, un argument est illisible ou de trop, ou le boss ne tombe pas |
+
+### Ses preuves
+
+L'épreuve (`EpreuveDuBoss`) juge un récit contre le plan, qui seul donne la
+référence. Elle compte une faute pour : une frappe hors de la partition de sa
+phase ; une annonce qui n'a pas ses temps entiers ; un coup qui frappe sans avoir
+été annoncé ; un coup qui frappe moins de son annonce après l'entrée de sa
+phase, la fin d'un étourdissement ou une reprise ; une annonce pendant la
+suspension ou le chancellement ; des coups gardés après une part vidée, une
+suspension ou un étourdissement ; une phase sautée ou hors d'ordre ; une part
+vidée qui ne demande pas la section suivante, ou la demande deux fois ; des
+dégâts qui mordent pendant que le boss chancelle, ou qui ne suivent pas la
+part ; une chute ailleurs qu'au final ; une phase passée sans aucun coup
+frappé ; un événement après la chute. Un récit vide n'est jamais accepté.
+
+```
+dotnet test coeur/Larsen.Coeur.sln --filter Boss
+dotnet test coeur/Larsen.Coeur.sln --filter BossRefuse
+dotnet run --project coeur/Larsen.Coeur.Releve -- boss
+```
+
+`BossTests` :
+
+- **deux cents cycles de chaque phase** : le joueur ne blesse pas avant deux
+  cents cycles, renvoie et fait ses pauses (le renvoi mis à 0 dans ce test, pour
+  que la part tienne) ; l'épreuve ne trouve aucune faute, chaque frappe est sur
+  sa partition et s'annonce ses temps entiers avant, comptée à part de
+  l'épreuve, et chaque phase voit plus de dix étourdissements et dix reprises ;
+- le combat de démonstration bat le boss sans faute, les quatre phases dans
+  l'ordre et 1 100 points mordus ; deux combats se racontent pareil ;
+- **sous des coups de 10 000 points**, chaque coup ne vide que sa part, la
+  section suivante est demandée une seule fois, rien ne mord avant qu'elle
+  s'entende, au début de la mesure qui suit, les quatre phases passent dans
+  l'ordre, et le boss ne tombe qu'au final ;
+- **rouge d'abord** : des récits faussés un à un sont vus (une frappe décalée
+  d'un temps, une annonce raccourcie, un coup trop tôt après une entrée de
+  phase, un étourdissement ou une reprise, une phase sautée, deux demandes, une
+  demande absente, un dégât pendant que le boss chancelle, une chute avant le
+  final, une phase sans coup, un récit vide) ;
+- chaque règle sur une situation posée à la main : l'entrée de la première
+  phase, le cycle depuis la mesure et qui ne repart pas quand la section
+  reprend, la cadence des appels sans effet, plusieurs coups annoncés ensemble,
+  la part qui ne déborde pas, la demande unique, la section qui n'est pas la
+  demandée sans effet, la chute au final, le renvoi et son étourdissement, la
+  pause et la reprise, le temps qui recule refusé, l'attaque qui ne porte que
+  son nom et son annonce ;
+- le fichier d'essai se lit, et le tableau des chiffres ci-dessus lui est égal ;
+  un tableau qui dit autre chose est vu.
+
+`BossRefuseTests` : chaque refus, avec sa raison et sa ligne, sur un fichier
+valide faussé d'une seule ligne ; le même fichier non faussé se lit.
+
+`ProjetSansUnityTests` : chaque fichier du boss a son `.meta`, et le cœur ne lit
+ni Unity ni l'horloge du système.
+
+### Ce que le propriétaire essaie manette en main
+
+Avec la fiche « J'affronte le boss dans l'arène » : que chaque coup du boss se
+voit venir assez tôt pour être paré sur le temps, qu'une onde de quatre temps se
+distingue d'une frappe de deux, que le passage d'une section à l'autre se sent
+comme un palier du combat, que le chancellement laisse respirer sans ennuyer,
+et que 1 100 points se vident en un combat qui tient dans le morceau sans
+traîner.
+
 ## Le combo et les couches
 
 Le combo compte les gestes justes de suite ; plus il monte, plus le morceau
