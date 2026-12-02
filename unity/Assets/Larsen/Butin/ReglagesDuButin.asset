@@ -27,7 +27,7 @@ MonoBehaviour:
   rapportDuPartielDeLaNote: 1.5
   dureeDeLaNote: 0.35
   volumeDeLaNote: 0.5
-  largeurDeLaCarte: 320
+  largeurDeLaCarte: 300
   hauteurDeLaCarte: 172
   margeDeLaCarte: 16
   tailleDuTexteDeLaCarte: 16

@@ -124,7 +124,9 @@ namespace Larsen.Tests
         {
             var faux = new TextAsset(texte);
             aDetruire.Add(faux);
-            run.fichier = faux;
+            // Une run lit son fichier une seule fois, et celle de l'essai a lu le sien dès la première image (le cercle du
+            // boss demande son plan) : une run neuve, reliée comme elle à la scène, lit le fichier faux.
+            run = RunSur(faux);
             LogAssert.Expect(LogType.Error, new Regex("^RUN : "));
             controle.Placer(salle.depart.position + Vector3.up);
             Physics.SyncTransforms();
@@ -134,6 +136,25 @@ namespace Larsen.Tests
             Assert.That(run.Partie, Is.False, "une run part d'un fichier refusé");
             Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la salle s'ouvre sur une run refusée");
             Assert.That(salle.EnnemisVivants, Is.EqualTo(0));
+        }
+
+        // Une run sur `fichier`, reliée à la salle, au héros, au morceau, à l'équipement, au seuil et au boss de l'essai, qui
+        // prend la main sur la salle et sur le cercle du boss à la place de la run de l'essai.
+        ControleDeLaRun RunSur(TextAsset fichier)
+        {
+            var neuve = Poser(new GameObject("Run d'essai sur un autre fichier")).AddComponent<ControleDeLaRun>();
+            neuve.fichier = fichier;
+            neuve.salles = run.salles;
+            neuve.salle = salle;
+            neuve.heros = controle;
+            neuve.horloge = horloge;
+            neuve.equipement = equipement;
+            neuve.seuil = seuil;
+            neuve.reglages = reglagesDeLaRun;
+            neuve.boss = boss;
+            boss.run = neuve;
+            neuve.Brancher();
+            return neuve;
         }
 
         // ------------------------------- la run entière
@@ -152,7 +173,7 @@ namespace Larsen.Tests
             EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
             double entree = atteint;
             double instantDeLEntree = source.TempsDsp;
-            ulong graine = (ulong)horloge.EchantillonsJoues;
+            ulong graine = (ulong)horloge.EchantillonsDeTousLesMorceaux;
             Assert.That(run.Partie, Is.True);
             Assert.That(run.Run.Graine, Is.EqualTo(graine), "la graine n'est pas le nombre d'échantillons joués à l'entrée dans le cercle");
             Assert.That(salle.TempsDOuverture, Is.EqualTo(OuvertureApres(entree)), "la première salle ne s'ouvre pas sur le temps qui suit l'entrée");
@@ -270,7 +291,7 @@ namespace Larsen.Tests
                 bool troisiemeHalte = reference.Etat == EtatDeRun.ALaHalte && reference.Serie == reference.SallesTirees.Count - 1;
                 Assert.That(reference.Portes.Any(p => p.Destination == DestinationDePorte.Boss), Is.EqualTo(troisiemeHalte),
                     "la porte « boss » s'ouvre ailleurs qu'à la troisième halte, ou pas à elle, " + ou);
-                if (troisiemeHalte) Assert.That(reference.Portes, Has.Count.EqualTo(1), "la troisième halte ouvre une autre porte que celle du boss");
+                if (troisiemeHalte) Assert.That(reference.Portes, Is.EqualTo(new[] { PorteDeRun.VersLeBoss }), "la troisième halte ouvre une autre porte que celle du boss");
                 Assert.That(reference.Portes.Any(p => p.Destination == DestinationDePorte.Fin), Is.False, "une porte mène à la fin sans passer par le boss, " + ou);
                 // Le héros est entamé avant d'entrer dans une halte : c'est elle qui doit lui rendre sa vie.
                 if (reference.Portes.Any(p => p.Destination == DestinationDePorte.Halte))
@@ -309,7 +330,7 @@ namespace Larsen.Tests
                 "l'échantillon n'a pas pris une porte « cuivre », une porte « objet » et la seconde porte : il ne prouve rien");
             Assert.That(achats, Is.GreaterThan(0), "l'échantillon n'a rien acheté à l'étal : il ne prouve rien");
             Assert.That(achatsAuDernierEtal, Is.GreaterThan(0), "rien n'est acheté au dernier étal, avant le boss");
-            Assert.That(run.Run.Recit.Haltes, Has.Count.EqualTo(3));
+            Assert.That(run.Run.Recit.Haltes.Count, Is.EqualTo(3), "le récit de la run ne garde pas ses trois haltes");
             Assert.That(run.Run.Recit.Haltes.Sum(h => h.Operations.Count(o => o.Nature == NatureDOperation.Achat)), Is.EqualTo(achats), "le récit de la run ne garde pas les achats faits à l'étal");
             Assert.That(fin.Ouvert, Is.True, "la chute du boss n'ouvre pas l'écran de fin");
             Assert.That(fin.AuBoss, Is.False, "l'écran de fin de la run s'ouvre comme celui du boss seul");
@@ -327,7 +348,8 @@ namespace Larsen.Tests
         // ------------------------------- le boss au bout de la run
 
         // Rouge d'abord : à la porte du boss, le héros garde sa vie, la charge de son ultime, la valeur de son combo, ce qu'il
-        // porte et sa bourse, et il est posé à sa place de départ. Le morceau change pour celui du boss, le plafond des couches
+        // porte (dont l'objet qui ouvre le plus de couches, acheté au dernier étal) et sa bourse, et il est posé à sa place
+        // de départ. Le morceau change pour celui du boss, le plafond des couches
         // reste celui de l'équipement, la salle ferme ses portes et garde son cercle retiré, l'étal se retire, le boss est
         // engagé, et le bandeau dit « Halte », puis « Boss ». Jusqu'à la première phase, rien de ce que le héros porte ne
         // bouge.
@@ -352,8 +374,16 @@ namespace Larsen.Tests
             });
             bandeau.Actualiser();
             Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_HALTE), "à la troisième halte, le bandeau ne dit pas « Halte »");
-            Assert.That(run.Run.Portes, Has.Count.EqualTo(1));
+            Assert.That(run.Run.Portes, Is.EqualTo(new[] { PorteDeRun.VersLeBoss }), "la troisième halte n'a pas pour seule porte celle du boss");
             Assert.That(marchand.Pose, Is.True, "le dernier étal ne se montre pas");
+            // Le héros achète à ce dernier étal l'objet qui ouvre le plus de couches, la bourse complétée s'il le faut pour
+            // qu'il lui reste du cuivre : ce qu'il porte doit ouvrir des couches au-delà de celles sans objet.
+            string ouvrant = marchand.Emplacements.OrderByDescending(e => marchand.ObjetDe(e).Couches).First();
+            int prix = marchand.PrixDe(ouvrant);
+            if (run.Cuivre <= prix) run.Run.Bourse.Ajouter(prix + 1 - run.Cuivre);
+            AllerA(ouvrant);
+            Assert.That(marchand.Echanger(), Is.True, "l'achat au dernier étal n'a pas lieu : le test ne prouve rien");
+            Image(atteint + PAS);
             controle.Recevoir(1);
 
             int vie = controle.PointsDeVie;
@@ -765,7 +795,7 @@ namespace Larsen.Tests
 
             EntrerDansLeCercle(Math.Floor(atteint) + 1);
             Assert.That(run.Departs, Is.EqualTo(2));
-            Assert.That(run.Run.Graine, Is.EqualTo((ulong)horloge.EchantillonsJoues), "la run suivante ne part pas sur les échantillons joués à l'entrée");
+            Assert.That(run.Run.Graine, Is.EqualTo((ulong)horloge.EchantillonsDeTousLesMorceaux), "la run suivante ne part pas sur les échantillons joués à l'entrée");
             Assert.That(run.Run.Graine, Is.Not.EqualTo(premiere), "la run suivante reprend la graine de la morte");
             Assert.That(run.NumeroDeLaSalle, Is.EqualTo(1));
             Assert.That(salle.fichier.name, Is.EqualTo(run.Run.SallesTirees[0][0]), "la run suivante ne commence pas par sa première salle");
@@ -1122,7 +1152,9 @@ namespace Larsen.Tests
 
             EntrerDansLeCercle(Math.Floor(atteint) + 1);
             Assert.That(run.Departs, Is.EqualTo(2));
-            Assert.That(run.Run.Graine, Is.EqualTo((ulong)horloge.EchantillonsJoues), "la nouvelle run ne part pas sur les échantillons joués à l'entrée");
+            // Le morceau du boss a joué entre les deux runs : la graine compte ses échantillons avec ceux des salles.
+            Assert.That(horloge.EchantillonsDeTousLesMorceaux, Is.GreaterThan(horloge.EchantillonsJoues), "aucun autre morceau n'a joué avant la nouvelle run : le cas ne prouve rien");
+            Assert.That(run.Run.Graine, Is.EqualTo((ulong)horloge.EchantillonsDeTousLesMorceaux), "la nouvelle run ne part pas sur les échantillons joués à l'entrée, tous morceaux comptés");
             Assert.That(run.Run.Graine, Is.Not.EqualTo(premiere), "la nouvelle run reprend la graine de la première");
             Assert.That(salle.fichier.name, Is.EqualTo(run.Run.SallesTirees[0][0]), "la nouvelle run ne commence pas par sa première salle");
         }

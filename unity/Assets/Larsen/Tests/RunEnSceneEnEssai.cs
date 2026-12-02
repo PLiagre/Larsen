@@ -518,7 +518,7 @@ namespace Larsen.Tests
         // Le héros passe la seule porte de la dernière salle de la série : la run est à la halte.
         protected void EntrerDansLaHalte()
         {
-            Assert.That(run.Run.Portes, Has.Count.EqualTo(1), "la dernière salle de la série n'a pas une seule porte");
+            Assert.That(run.Run.Portes, Is.EqualTo(new[] { PorteDeRun.VersLaHalte }), "la dernière salle de la série n'a pas pour seule porte celle de la halte");
             Franchir(0);
             Assert.That(run.EnHalte, Is.True, "la porte de la dernière salle de la série ne mène pas à la halte");
             Assert.That(salle.EnHalte, Is.True);
@@ -560,6 +560,9 @@ namespace Larsen.Tests
                 boss.Corps.Encaisser(reglages, COUP_QUI_VIDE, true);
                 videes++;
             }
+            // Le coup qui vide la dernière part tombe entre deux images, comme celui du héros : l'image où le boss tombe se
+            // finit au même temps de l'horloge, et ce qui passe après le héros (l'écran de fin) lit la chute.
+            Image(atteint);
             Assert.That(controle.Tombe, Is.False, "le héros est tombé pendant le combat du boss");
             Assert.That(run.Finie, Is.True, "le boss tombé ne finit pas la run");
             return videes;

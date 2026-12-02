@@ -8,7 +8,7 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Captures
 {
-    // La halte et son marchand (groupe « halte » : `-larsenScenario halte`), quatre photos dans l'ordre de leur nom ; ce que
+    // La halte et son marchand (groupe « halte » : `-larsenScenario halte`), cinq photos dans l'ordre de leur nom ; ce que
     // l'une laisse dans la scène, la suivante le reprend. La scène, la run, la salle, le seuil, la bourse, le marchand, sa carte
     // et le bandeau sont ceux du jeu : rien n'est fabriqué à la main, et l'achat passe par `MarchandDeLaHalte.Echanger`, le
     // geste du bouton d'équipement à portée d'une place de l'étal. Les salles et les portes viennent de la graine de la run, tirée
@@ -37,6 +37,11 @@ namespace Larsen.Captures
     //     Rien ne change : ni la bourse, ni ce que le héros porte, ni l'étal, ni les notes sonnées ; seul le compte des refus
     //     du marchand monte de un. Elle échoue si l'étal est épuisé sans objet trop cher, si le bouton achète, ou si quelque
     //     chose a changé.
+    //   - « e-carte-la-plus-large » : le héros se pose devant la place de l'étal dont le texte de la carte est le plus large ;
+    //     la carte se montre devant l'étal avec son prix (« rend … » si la place est achetée), son texte tient dans sa place
+    //     intérieure, la largeur de la carte moins deux marges sur la hauteur de la carte moins deux marges, et son rectangle
+    //     ne couvre ni le héros ni l'objet de la place. Elle échoue si « d-refus » n'a pas joué, si l'étal n'a aucun objet, si
+    //     le texte déborde de la place intérieure, ou si la carte cache le héros ou l'objet.
     // L'horloge audio est figée et le temps du jeu arrêté : rien ne dépend de la cadence de la capture ; personne ne marche,
     // aucun coup ne frappe.
     static class ScenarioHalte
@@ -318,6 +323,50 @@ namespace Larsen.Captures
             VerifierQueCelaSeVoit(camera, s.salle, "l'objet trop cher de « " + trop + " »", forme.transform.position);
             VerifierQueLeHerosNeCachePas(camera, s, trop, forme);
             VerifierQueLaCarteSeVoit(camera, s, forme);
+        }
+
+        [ScenarioDeCapture("halte", "e-carte-la-plus-large")]
+        static IEnumerator CarteLaPlusLarge(Camera camera)
+        {
+            var s = Retrouver();
+            VerifierQueLaHalteEstLa(s, "« d-refus »");
+            if (s.marchand.Refus < 1) throw new InvalidOperationException("« d-refus » n'a pas joué : « e-carte-la-plus-large » se joue après lui");
+
+            // La carte de chaque place qui montre un objet se mesure ; on garde celle dont le texte est le plus large.
+            string e = null;
+            float plusLarge = -1f;
+            foreach (string emplacement in s.marchand.Emplacements.ToList())
+            {
+                if (s.marchand.ObjetDe(emplacement) == null) continue;
+                foreach (var image in PoserLeHerosDevant(camera, s, emplacement)) yield return null;
+                float largeur = s.carte.Affichage.preferredWidth;
+                if (largeur <= plusLarge) continue;
+                plusLarge = largeur;
+                e = emplacement;
+            }
+            if (e == null) throw new InvalidOperationException("aucune place de l'étal n'a d'objet : " + DireLEtal(s));
+            foreach (var image in PoserLeHerosDevant(camera, s, e)) yield return null;
+
+            var objet = s.marchand.ObjetDe(e);
+            int prix = s.marchand.PrixDe(e);
+            VerifierLaCarte(s, e, objet, prix, s.marchand.Achete(e));
+
+            // Le texte tient dans la place intérieure de la carte : la carte moins une marge de chaque côté.
+            var reglages = s.carte.reglages;
+            float largeurInterieure = reglages.largeurDeLaCarte - 2 * reglages.margeDeLaCarte;
+            float hauteurInterieure = reglages.hauteurDeLaCarte - 2 * reglages.margeDeLaCarte;
+            float largeurDuTexte = s.carte.Affichage.preferredWidth;
+            float hauteurDuTexte = s.carte.Affichage.preferredHeight;
+            if (largeurDuTexte > largeurInterieure || hauteurDuTexte > hauteurInterieure)
+                throw new InvalidOperationException("le texte de la carte de « " + e + " » (" + largeurDuTexte + " × " + hauteurDuTexte + " px) ne tient pas dans sa place intérieure (" + largeurInterieure + " × " + hauteurInterieure + " px) : « " + s.carte.Texte.Replace("\n", " / ") + " »");
+
+            // La carte ne couvre pas le héros sur la photo.
+            var rectangleDeLaCarte = CarteDuButin.Rectangle(reglages, Capture.LARGEUR, Capture.HAUTEUR);
+            var herosAEcran = ScenarioRun.RectangleAEcran(camera, s.heros.Corps.bounds);
+            if (rectangleDeLaCarte.Overlaps(herosAEcran)) throw new InvalidOperationException("la carte " + rectangleDeLaCarte + " couvre le héros " + herosAEcran);
+
+            VerifierQueLaCarteSeVoit(camera, s, s.marchand.FormeDe(e));
+            VerifierQueLeHerosNeCachePas(camera, s, e, s.marchand.FormeDe(e));
         }
 
         // ----- les gestes de la run -----

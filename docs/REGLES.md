@@ -3572,9 +3572,11 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   série sont lues dans les fichiers (vagues, ennemis, types, première vague à 8,
   dernière au plus tard à 64) et chaque borne dépassée est vue. Aux mesures de
   l'arène, le héros immobile dans le cercle comme à sa place de départ n'est
-  touché qu'après `tempsAvantLePremierCoup` temps ; le même fichier avec `apres 4`
-  tombe sous ce plancher. Le tableau des douze salles est égal à ce que le cœur
-  lit dans les fichiers ; un tableau sans ligne, ou une cellule fausse d'un seul
+  touché qu'après `tempsAvantLePremierCoup` temps ; le même fichier, sa première
+  vague avancée juste au-delà de la marge mesurée (de floor(écart − plancher) + 1
+  temps, puis d'un temps de plus tant qu'il passe, jusqu'à `apres 0`), tombe sous
+  ce plancher, salle par salle ; une salle qui n'y tombe jamais est une faute.
+  Le tableau des douze salles est égal à ce que le cœur lit dans les fichiers ; un tableau sans ligne, ou une cellule fausse d'un seul
   chiffre, est vu.
 - `EnnemiTests` : l'ennemi décide son attaque au pas même qui l'amène à sa
   portée, même quand le reste est plus court que le plus petit pas d'un corps.
@@ -4159,8 +4161,10 @@ porte les mêmes réglages.
 - la carte écrit l'effet en mots courts (« +4 dégâts », « +0,5 m de dash »,
   « −2 crans d'ultime »), les couches et l'effet d'un objet sur une ligne
   (« +0 couche · +4 dégâts »), le nom et la rareté sur une autre : elle garde
-  ainsi six lignes au plus (sept avec la ligne de prix de l'étal) et ses 172
-  pixels de haut, sans couvrir le héros sur l'écran du Steam Deck ;
+  ainsi six lignes au plus (sept avec la ligne de prix de l'étal) dans ses 300 ×
+  172 pixels (le texte le plus large, 257 pixels, tient dans les 268 de sa
+  place intérieure), sans couvrir le héros ni le disque autour de lui sur
+  l'écran du Steam Deck ;
 - la phrase de l'ultime, à la page des règles de la pause, garde la charge du réglage
   (« Pleine (8) »), même quand un objet en retire ; la jauge, elle, compte ce
   qu'il faut ;
@@ -4188,7 +4192,7 @@ un test garde ce tableau égal à l'asset.
 | rapport du partiel de la note | `rapportDuPartielDeLaNote` | 1,5 × la note |
 | durée de la note | `dureeDeLaNote` | 0,35 s |
 | volume de la note | `volumeDeLaNote` | 0,5 de la pleine échelle |
-| largeur de la carte | `largeurDeLaCarte` | 320 pixels |
+| largeur de la carte | `largeurDeLaCarte` | 300 pixels |
 | hauteur de la carte | `hauteurDeLaCarte` | 172 pixels |
 | marge de la carte, du bord de l'écran | `margeDeLaCarte` | 16 pixels |
 | taille du texte de la carte | `tailleDuTexteDeLaCarte` | 16 points |
@@ -4595,7 +4599,10 @@ place, sans chargement.
   jamais à une porte que la scène ne sait pas jouer.
 - **Le départ.** La première salle attend dans son cercle, comme une salle seule.
   À l'image où le héros y entre, la run part : **sa graine est le nombre
-  d'échantillons joués à cet instant sur l'horloge audio**. La salle charge la
+  d'échantillons joués à cet instant sur l'horloge audio**, par tous les
+  morceaux depuis son départ. Ce compte ne revient jamais en arrière, même quand
+  le morceau des salles repart après celui du boss : la run suivante part
+  toujours sur une graine neuve. La salle charge la
   première salle que le cœur a tirée pour cette graine et s'ouvre sur le temps
   suivant. Ce que le héros porte est l'équipement de la run, vide.
 - **Le nettoyage.** À l'image où la salle est nettoyée, la run paie la bourse (le
@@ -4894,7 +4901,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     bourse ; la mort ramène la salle 1 en attente, cases et bourse vides, et la
     run suivante part sur une graine neuve ;
   - rouge d'abord, `LaPorteDuBossGardeLaVieLUltimeLeComboLEquipementEtLaBourseEtChangeDeMorceau` :
-    à la porte du boss, le héros est posé à sa place de départ et garde sa vie,
+    après avoir acheté au dernier étal l'objet qui ouvre le plus de couches, le
+    héros passe la porte du boss : il est posé à sa place de départ et garde sa vie,
     l'ultime, la valeur du combo, son équipement et sa bourse, sans relance ; le
     morceau change pour celui du boss et le plafond des couches reste celui de
     l'équipement, avant comme pendant le combat ; la salle est remise (en attente,
@@ -4903,7 +4911,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     engagé et repéré, et le bandeau dit « Halte » puis « Boss » ;
   - rouge d'abord, `TomberAuBossVideLaBourseEtLesCasesEtLaRunSuivantePartSurLeMorceauDesSalles` :
     la chute au boss clôt la run et la relance revient au morceau des salles
-    (« La mort et la relance ») ;
+    (« La mort et la relance ») ; la run suivante, partie au même temps du morceau
+    des salles que la première, a une autre graine ;
   - rouge d'abord : la mort dans la cinquième salle après un achat à la halte
     vide la bourse et les cases, l'objet acheté compris : « 0 cuivre », cases
     de la couleur vide, plafond sans objet, et plus d'étal ;

@@ -45,7 +45,10 @@ intégré avant fusion :
    - lance les contrôles déterministes (`python -m outils.assets.verifier`) :
      budget triangles, échelle en mètres, pivot au sol (`Z = 0`), dépliage
      UV, **garde couleur danger ennemi**, audio 48 kHz sans saturation ni
-     clics, dérive tempo ≤ 15 ms, licence commerciale et provenance Steam ;
+     clics, dérive tempo ≤ 15 ms, licence commerciale et provenance Steam.
+     Sans le contenu Git LFS (le checkout de la CI), un WAV n'est qu'un
+     pointeur : il est déclaré « NON VÉRIFIÉ », sans faute, et c'est ici, sur
+     le PC, qu'il est mesuré ; un pointeur mal formé reste une faute ;
    - lance `Larsen.IntegrationStudio.Integrer` (Unity batchmode) qui génère
      les `.meta`, **convertit automatiquement les matières FBX en
      `Universal Render Pipeline/Lit`** (aucun shader rose, et toutes les
