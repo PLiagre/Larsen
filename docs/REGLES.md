@@ -1944,7 +1944,9 @@ attaque, ni un temps, ni une phase.
   cercle de départ de la salle (3,5 ; −3,5), à sa mesure (`rayonDuDepart`,
   `epaisseurDuCercle`, `segmentsDuCercle`, `hauteurDuCercle`) et à sa matière
   froide. Le mot « boss » se tient au-dessus, comme un mot de porte (« Les mots
-  des portes ») : même fond, mêmes tailles, placé hors de l'interface. Le cercle
+  des portes ») : même fond, mêmes tailles, placé hors de l'interface. Il évite
+  aussi le panneau des commandes entier tant que celui-ci se montre, comme le nom
+  du mannequin, et plus seulement son rappel ; sans place, il se cache. Le cercle
   et son mot se voient tant que la run n'est pas partie (sans run lue, tant que la
   salle attend), que le héros est debout et qu'aucun combat n'est engagé.
 - **L'entrée.** Le héros qui entre dans le cercle, à plat, engage le combat :
@@ -2145,6 +2147,11 @@ l'échantillon près, le combo, la salle, la run du jeu, le boss livré.
   - le corps est repéré au bord ;
   - le mot « boss » a sa place depuis la place de départ du héros, et ne se voit que
     tant que le cercle se voit ;
+  - le héros promené sur tout le sol de l'arène de départ, la caméra posée comme
+    celle de la scène, aux quatre tailles d'écran (1280 × 720, 1600 × 900,
+    1920 × 1080, 1280 × 800) : le mot « boss » ne coupe jamais le panneau des
+    commandes entier ; la liste d'avant, qui ne portait que le rappel, l'y pose à
+    chaque taille ;
   - l'écran de fin s'ouvre en « Boss vaincu » et passe par la relance.
 - `BandeauDeLAreneTests`, `PanneauDesCommandesTests`, `RelanceTests`,
   `PlaceDesEcransDeLaRunTests`, `CouleurDuDangerTests`, `AreneTests`,
@@ -4747,7 +4754,9 @@ La porte de gauche, à l'ouest, est la première que la run propose. Le mot est 
 fond de `largeurDUnMot` × `hauteurDUnMot`,
 centré sur le centre de la porte relevé de `hauteurDesMots` et projeté par la
 caméra ; ramené dans l'écran à `margeDesMots`, et descendu sous chaque rectangle
-de l'interface qu'il toucherait. Sans place, il se cache, et sa porte garde son
+de l'interface qu'il toucherait : ceux des repères au bord, plus le panneau des
+commandes entier tant qu'il se montre (avant la run, quand seul le mot « boss »
+se voit ; replié, il ne laisse que son rappel). Sans place, il se cache, et sa porte garde son
 losange au bord. Les mots se taisent en combat, sous la pause, le héros tombé et
 la run finie. Leur toile ne reçoit aucune entrée, sous la pause et l'écran de
 mort.

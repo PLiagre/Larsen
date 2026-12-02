@@ -17,14 +17,17 @@ namespace Larsen.Tests
     //     des réglages livrés, et celles de la barre fabriquée, pleine puis entamée ; une part rouge, sur une copie des
     //     réglages, est vue fautive.
     //   - Le mot « boss » au-dessus du cercle du boss, vu de la place de départ du héros dans la première scène, ne couvre ni le
-    //     héros ni le disque de sol autour de lui ni aucun rectangle de l'interface, et ne sort pas de l'écran ; un mot posé
-    //     sur la Vie, sur le héros ou hors de l'écran est vu fautif.
+    //     héros ni le disque de sol autour de lui ni aucun rectangle de l'interface, panneau des commandes entier compris, et
+    //     ne sort pas de l'écran ; un mot posé sur la Vie, sur le héros ou hors de l'écran est vu fautif.
     //   - Avec le boss, la liste des rectangles de l'interface est celle d'avant plus la barre, en dernier.
     //   - En combat (`EnCombat`), dans l'arène du boss montée loin de l'arène : la barre est cachée avant l'entrée, se voit
     //     pendant le combat avec quatre parts à la mesure des vies du plan, n'allume que la part de la phase entendue, la
     //     vide à mesure des coups, l'éteint quand le boss chancelle, passe à la part suivante à l'entrée de sa phase, et se
     //     cache après la remise ; le corps du boss est repéré au bord de l'écran pendant le combat ; le mot « boss » se tient au-
-    //     dessus du cercle avant l'entrée et après la remise, et se cache pendant le combat, la run partie et sous la pause.
+    //     dessus du cercle avant l'entrée et après la remise, et se cache pendant le combat, la run partie et sous la pause. Le
+    //     héros promené sur tout le sol de l'arène de départ, la caméra posée comme celle de la scène, aux quatre tailles
+    //     d'écran, le mot ne coupe jamais le panneau des commandes entier ; la liste d'avant, qui ne portait que son rappel,
+    //     l'y pose à chaque taille.
     public class PlaceDeLaBarreDuBossTests
     {
         public const string CHEMIN_DES_REGLAGES_DU_BOSS = "Assets/Larsen/Boss/ReglagesDuBoss.asset";
@@ -187,7 +190,7 @@ namespace Larsen.Tests
         // ------------------------------- le mot du boss
 
         // Les zones qu'un mot ne couvre jamais : la Vie, l'Ultime, le bandeau, la rangée du combo, les cases, le compteur de
-        // la bourse et le rappel du panneau.
+        // la bourse, le rappel du panneau, et le panneau des commandes entier, qui se montre tant que le mot du boss se voit.
         List<(string nom, Rect zone)> ZonesAEviter(int largeur, int hauteur)
         {
             var zones = CompteurDuComboTests.ZonesDuHaut(reglagesDuHeros, largeur, hauteur);
@@ -195,7 +198,26 @@ namespace Larsen.Tests
             zones.Add(("les cases", EmplacementsDuHeros.Rectangle(butin, reglagesDuHeros, couches, emplacements, hauteur)));
             zones.Add(("le compteur de la bourse", BourseDuHeros.Rectangle(reglagesDeLaRun, butin, reglagesDuHeros, couches, emplacements, hauteur)));
             zones.Add(("le rappel du panneau", PanneauDesCommandes.RectangleDuRappel(reglagesDuHeros)));
+            zones.Add(("le panneau des commandes", PanneauEntier()));
             return zones;
+        }
+
+        // Le rectangle du panneau des commandes entier, tiré des lignes des liaisons livrées et des réglages du héros.
+        Rect PanneauEntier()
+        {
+            var temps = AssetDatabase.LoadAssetAtPath<ReglagesDuTemps>(HorlogeDuMorceauTests.CHEMIN_DES_REGLAGES);
+            Assert.That(temps, Is.Not.Null, "les réglages du temps ne sont pas à " + HorlogeDuMorceauTests.CHEMIN_DES_REGLAGES);
+            using (var heros = new EntreesDuHeros())
+            using (var pause = new EntreesDuTemps())
+                return PanneauDesCommandes.Rectangle(reglagesDuHeros, LegendesDesCommandes.Lignes(heros, pause, temps, touche => touche));
+        }
+
+        // L'interface que le mot du boss évite avant la run : celle des repères au bord, plus le panneau entier.
+        List<Rect> InterfaceAvantLaRun(int largeur, int hauteur)
+        {
+            var liste = InterfaceSansBoss(largeur, hauteur);
+            liste.Add(PanneauEntier());
+            return liste;
         }
 
         // Joue `verifier` sur la première scène, le héros à sa place de départ, la caméra de la scène : le point d'écran du mot du
@@ -231,7 +253,7 @@ namespace Larsen.Tests
             Assert.That(reglagesDeLaRun.hauteurDUnMot, Is.GreaterThan(0), "un mot n'a pas de hauteur : la preuve ne prouve rien");
             SurLaScene(largeur, hauteur, (ecran, pivot, autour) =>
             {
-                Assert.That(MotsDesPortes.Placer(ecran, reglagesDeLaRun, InterfaceSansBoss(largeur, hauteur), largeur, hauteur, out var place), Is.True,
+                Assert.That(MotsDesPortes.Placer(ecran, reglagesDeLaRun, InterfaceAvantLaRun(largeur, hauteur), largeur, hauteur, out var place), Is.True,
                     "le mot du boss n'a pas de place à " + largeur + " × " + hauteur);
                 var fautes = PlaceDeLaCarteEtDesCasesTests.Fautes("le mot du boss", place, ZonesAEviter(largeur, hauteur), pivot, autour, largeur, hauteur);
                 Assert.That(fautes, Is.Empty, "à " + largeur + " × " + hauteur + " :\n" + string.Join("\n", fautes));
@@ -246,7 +268,7 @@ namespace Larsen.Tests
             SurLaScene(LARGEUR, HAUTEUR, (ecran, pivot, autour) =>
             {
                 var zones = ZonesAEviter(LARGEUR, HAUTEUR);
-                Assert.That(MotsDesPortes.Placer(ecran, reglagesDeLaRun, InterfaceSansBoss(LARGEUR, HAUTEUR), LARGEUR, HAUTEUR, out var place), Is.True);
+                Assert.That(MotsDesPortes.Placer(ecran, reglagesDeLaRun, InterfaceAvantLaRun(LARGEUR, HAUTEUR), LARGEUR, HAUTEUR, out var place), Is.True);
                 Assert.That(PlaceDeLaCarteEtDesCasesTests.Fautes("le mot", place, zones, pivot, autour, LARGEUR, HAUTEUR), Is.Empty, "le mot placé est vu fautif");
 
                 var vie = zones.First(z => z.nom == "la Vie").zone;
@@ -559,6 +581,116 @@ namespace Larsen.Tests
                 Assert.That(run.Partie, Is.True, "le cercle de départ ne lance pas la run : le test ne prouve rien");
                 Assert.That(mots.MotDuBoss, Is.EqualTo(""), "le mot du boss reste une fois la run partie");
                 Assert.That(mots.Toile.enabled, Is.False);
+            }
+
+            static readonly (int largeur, int hauteur)[] TAILLES_DE_L_ECRAN = { (1280, 720), (1600, 900), (1920, 1080), (1280, 800) };
+            // Le pas de la grille où le héros se promène sur le sol de l'arène.
+            const float PAS_DE_LA_PROMENADE_M = 0.5f;
+
+            // Pose le cercle du boss là où la première scène le met par rapport à sa salle, et une caméra qui a l'objectif et
+            // l'orientation de celle de la scène. Rend l'écart de cette caméra au héros, la hauteur du héros au-dessus de la
+            // salle, et l'étendue du sol de la scène en (x, z), relative à sa salle.
+            Camera CommeLaScene(out Vector3 ecart, out float hauteurDuHeros, out Rect sol)
+            {
+                Vector3 e = default, cercle = default;
+                float h = 0, champ = 0, pres = 0, loin = 0;
+                Rect s = default;
+                Quaternion orientation = default;
+                CompteurDuComboTests.DansLaScene(scene =>
+                {
+                    var vue = CompteurDuComboTests.Premier<CameraDuHeros>(scene).GetComponent<Camera>();
+                    var herosDeLaScene = CompteurDuComboTests.Premier<ControleDuHeros>(scene);
+                    var origine = CompteurDuComboTests.Premier<ControleDeLaSalle>(scene).transform.position;
+                    var bossDeLaScene = CompteurDuComboTests.Premier<ControleDuBoss>(scene);
+                    Assert.That(bossDeLaScene.cercle, Is.Not.Null, "le boss de la scène n'a pas de cercle");
+                    e = vue.transform.position - herosDeLaScene.transform.position;
+                    h = herosDeLaScene.transform.position.y - origine.y;
+                    cercle = bossDeLaScene.cercle.position - origine;
+                    champ = vue.fieldOfView;
+                    pres = vue.nearClipPlane;
+                    loin = vue.farClipPlane;
+                    orientation = vue.transform.rotation;
+                    var leSol = scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Transform>(true)).FirstOrDefault(t => t.name == "Sol");
+                    Assert.That(leSol, Is.Not.Null, "la scène n'a pas de sol");
+                    var rendu = leSol.GetComponent<Renderer>();
+                    Assert.That(rendu, Is.Not.Null, "le sol de la scène n'a pas de rendu : son étendue n'est pas connue");
+                    var b = rendu.bounds;
+                    s = Rect.MinMaxRect(b.min.x - origine.x, b.min.z - origine.z, b.max.x - origine.x, b.max.z - origine.z);
+                });
+                boss.cercle.position = salle.transform.position + cercle;
+                var camera = Poser(new GameObject("Caméra de la scène")).AddComponent<Camera>();
+                camera.enabled = false;
+                camera.fieldOfView = champ;
+                camera.nearClipPlane = pres;
+                camera.farClipPlane = loin;
+                camera.transform.rotation = orientation;
+                ecart = e;
+                hauteurDuHeros = h;
+                sol = s;
+                return camera;
+            }
+
+            // Le héros promené sur tout le sol de l'arène de départ, la caméra à l'écart de la scène, aux quatre tailles
+            // d'écran : partout où le mot « boss » se montre, il ne coupe pas le panneau des commandes entier, et il se montre
+            // au moins une fois par taille. Rouge d'abord : aux mêmes places, la liste d'avant (le rappel du panneau seul)
+            // pose le mot sur le panneau entier au moins une fois.
+            [Test]
+            public void PromeneSurLeSolLeHerosNeVoitJamaisLeMotDuBossSousLePanneauEntier()
+            {
+                Preparer();
+                var camera = CommeLaScene(out var ecart, out float hauteurDuHeros, out var sol);
+                var panneau = Poser(new GameObject("Panneau d'essai")).AddComponent<PanneauDesCommandes>();
+                panneau.heros = controle;
+                panneau.salle = salle;
+                panneau.run = run;
+                panneau.boss = boss;
+                panneau.NomDeLaTouche = touche => touche;
+                panneau.Fabriquer();
+                panneau.Actualiser();
+                Assert.That(panneau.Visible, Is.True, "le panneau entier ne se voit pas avant la run : le test ne prouve rien");
+                Assert.That(boss.CercleOuvert, Is.True, "le cercle du boss ne se voit pas avant la run : le test ne prouve rien");
+                mots.vue = camera;
+                mots.PanneauDeLaScene = panneau;
+                var entier = panneau.RectangleALEcran;
+                Assert.That(entier.width > 0 && entier.height > 0, Is.True, "le panneau entier n'a pas de rectangle : le test ne prouve rien");
+
+                float rayon = controle.Corps.radius;
+                var point = boss.cercle.position + Vector3.up * reglagesDeLaRun.hauteurDesMots;
+                var compte = new List<string>();
+                foreach (var (largeur, hauteur) in TAILLES_DE_L_ECRAN)
+                {
+                    int places = 0, montres = 0, avant = 0;
+                    var fautes = new List<string>();
+                    for (float x = sol.xMin + rayon; x <= sol.xMax - rayon; x += PAS_DE_LA_PROMENADE_M)
+                    {
+                        for (float z = sol.yMin + rayon; z <= sol.yMax - rayon; z += PAS_DE_LA_PROMENADE_M)
+                        {
+                            var place = salle.transform.position + new Vector3(x, hauteurDuHeros, z);
+                            controle.Placer(place);
+                            camera.transform.position = place + ecart;
+                            places++;
+                            mots.Actualiser(largeur, hauteur);
+                            if (mots.MotDuBoss == MotsDesPortes.MOT_DU_BOSS)
+                            {
+                                montres++;
+                                if (mots.PlaceDuMotDuBoss.Overlaps(entier))
+                                    fautes.Add("le héros en (" + x + " ; " + z + ") : le mot " + mots.PlaceDuMotDuBoss + " coupe le panneau " + entier);
+                            }
+                            // La liste d'avant : les rectangles des repères au bord, que le mot évitait seuls.
+                            if (!(camera.worldToCameraMatrix.MultiplyPoint(point).z < -camera.nearClipPlane)) continue;
+                            var ecran = PanneauDesCommandes.PointALEcran(camera, largeur, hauteur, point);
+                            var listeDAvant = ReperesAuBord.RectanglesDeLInterface(controle.reglages, horloge.couches, salle.ReglagesDuButin, salle.Emplacements,
+                                largeur, hauteur, reglagesDeLaRun, salle.BarreDuBoss);
+                            if (MotsDesPortes.Placer(ecran, reglagesDeLaRun, listeDAvant, largeur, hauteur, out var ancienne) && ancienne.Overlaps(entier)) avant++;
+                        }
+                    }
+                    compte.Add(largeur + " × " + hauteur + " : " + places + " places, le mot montré à " + montres + ", posé sur le panneau par la liste d'avant à " + avant);
+                    Assert.That(places, Is.GreaterThan(0), "aucune place sur le sol : le test ne prouve rien");
+                    Assert.That(montres, Is.GreaterThan(0), "à " + largeur + " × " + hauteur + ", le mot du boss ne se montre nulle part : le test ne prouve rien");
+                    Assert.That(fautes, Is.Empty, "à " + largeur + " × " + hauteur + " :\n" + string.Join("\n", fautes.Take(20)));
+                    Assert.That(avant, Is.GreaterThan(0), "à " + largeur + " × " + hauteur + ", la liste d'avant ne pose jamais le mot sur le panneau entier : la preuve ne sait pas échouer");
+                }
+                TestContext.WriteLine(string.Join("\n", compte));
             }
 
             // L'écran de fin en mode boss : fermé pendant le combat, ouvert à la chute du boss avec son titre, sans la ligne des
