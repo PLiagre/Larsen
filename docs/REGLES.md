@@ -2863,8 +2863,12 @@ ouverture :
 - la zone qui se remplit sous l'ennemi annonce son coup, qui tombe quand elle est
   pleine ;
 - hors du temps, rien n'est perdu ;
-- la vie : un coup reçu éteint un carré ; au dernier, le héros tombe : un geste
-  relance la run, la vie pleine ;
+- la vie : chaque coup reçu éteint des carrés (les dégâts de son attaque : 1 pour
+  la plupart des coups, 2 pour le lourd et l'onde du boss) ; au dernier, le héros
+  tombe : un geste relance la run, la vie pleine. La phrase ne dit « un carré »
+  que si tous les dégâts du catalogue et du boss valent 1
+  (`LegendesDesCommandesTests` lit les dégâts livrés et le prouve) ; ces dégâts
+  sont à revoir à la démo ;
 - le combo : +1 par geste sur le temps, −`chuteSurUnCoup` par coup reçu ; sans geste
   juste, les carrés à côté du combo, ceux de la rangée fixe du coin haut gauche,
   s'éteignent, un par temps : les `tempsAvantLErosion` éteints, −`erosionParTemps` par
@@ -3065,7 +3069,9 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     ZQSD avec un AZERTY simulé et WASD avec un QWERTY ; équiper nomme le bouton de
     droite et F, sans rien du temps, et ses touches courtes « B | F » suivent une
     liaison changée ; les phrases de règles (l'anneau, la zone, le hors-temps, la
-    vie) sont écrites, la phrase de la vie dit un carré, le dernier coup et la
+    vie) sont écrites, la phrase de la vie dit que chaque coup éteint des carrés (et
+    jamais « un carré » tant qu'un dégât livré diffère de 1 : le contrôle échoue sur
+    l'ancienne phrase et sur une liste vide), le dernier coup et la
     relance, la phrase du combo dit les chiffres des réglages des couches, change
     avec eux, ne dit que les couches du plafond (borné aux couches disponibles : un
     plafond de 2, de 3 ou de 1 donne un seul seuil, deux, ou aucun) et échoue sans

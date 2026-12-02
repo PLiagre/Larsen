@@ -1924,7 +1924,7 @@ namespace Larsen.Tests
             OuvrirLaPage();
             var textes = ecran.TextesDeLaPage.Select(t => t.text).ToList();
             Assert.That(textes, Has.Member(LegendesDesCommandes.PHRASE_DE_LA_VIE), "la page ne dit pas la vie");
-            Assert.That(LegendesDesCommandes.PHRASE_DE_LA_VIE, Does.StartWith("Vie").And.Contain("coup reçu").And.Contain("carré").And.Contain("tombe").And.Contain("relance"));
+            Assert.That(LegendesDesCommandes.PHRASE_DE_LA_VIE, Does.StartWith("Vie").And.Contain("coup reçu").And.Contain("carré").And.Contain("tombe").And.Contain("relance").And.Not.Contain("un carré"));
             Assert.That(textes, Has.Member(LegendesDesCommandes.PhraseDeLUltime(reglages)), "la page ne dit pas l'ultime");
             Assert.That(LegendesDesCommandes.PhraseDeLUltime(reglages), Does.Contain("Pleine (" + reglages.chargeMaximaleDeLUltime + ")"));
             string combo = textes.FirstOrDefault(t => t.StartsWith("Combo"));
@@ -2067,6 +2067,14 @@ namespace Larsen.Tests
                 var fautes = ecran.FautesDeLaPage(largeur, hauteur);
                 Assert.That(fautes, Is.Empty, "à " + largeur + " × " + hauteur + " :\n" + string.Join("\n", fautes));
                 Assert.That(ecran.Page.rectTransform.sizeDelta.y, Is.EqualTo(EcranDuTemps.HauteurDeLaPage(temps, ecran.LignesDeLaPage, ecran.PhrasesDeLaPage)).Within(JEU_DE_LA_TOILE));
+
+                // La phrase de la vie tient dans les rangées qu'elle se réserve, et les réserve toutes.
+                var vie = ecran.TextesDeLaPage.FirstOrDefault(t => t.text == LegendesDesCommandes.PHRASE_DE_LA_VIE);
+                Assert.That(vie, Is.Not.Null, "la page n'a pas de texte pour la phrase de la vie");
+                float reservee = reglages.rangeesDeLaPhraseDeLaVie * temps.hauteurDUneRangeeDeLaPage;
+                Assert.That(vie.rectTransform.sizeDelta.y, Is.EqualTo(reservee).Within(JEU_DE_LA_TOILE), "la phrase de la vie n'a pas les rangées réglées");
+                Assert.That(vie.preferredHeight, Is.LessThanOrEqualTo(reservee + JEU_DE_LA_TOILE),
+                    "à " + largeur + " × " + hauteur + ", la phrase de la vie déborde ses " + reglages.rangeesDeLaPhraseDeLaVie + " rangées");
             }
             finally
             {
