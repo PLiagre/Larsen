@@ -1,12 +1,13 @@
 using System;
 using System.Collections;
+using System.Linq;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace Larsen.Captures
 {
-    // La mort et la relance (groupe « mort » : `-larsenScenario mort`), deux photos avec la caméra de jeu, dans l'ordre
-    // de leur nom ; ce que la première pose reste pour la seconde.
+    // La mort et la relance (groupe « mort » : `-larsenScenario mort`), trois photos avec la caméra de jeu, dans l'ordre
+    // de leur nom ; ce que la première pose reste pour la suivante.
     //   - « a-ecran » : la run partie, sa première salle lancée, sa première vague entrée, le combo monté ; le héros reçoit
     //     son dernier coup. L'écran de mort dit la salle où il tombe, ce qui l'a porté et le meilleur combo, son bouton
     //     de relance de la run déjà choisi, allumé une fois le délai passé. Le bandeau se tait, et le panneau des commandes
@@ -14,6 +15,9 @@ namespace Larsen.Captures
     //   - « b-relancee » : un seul geste, et la run est relancée sur place : le héros à sa place de départ, la vie pleine,
     //     plus aucun ennemi, le cercle de départ revenu, le bandeau qui dit « Salle 1 sur 12 », le panneau des commandes
     //     entier de nouveau.
+    //   - « c-au-boss » : la salle en attente, la run non partie et le héros relevé, il entre dans le cercle du boss : le boss
+    //     s'engage, sans run. Le coup fatal tombe au nom du boss. L'écran de mort dit « Tombé » et « Au boss », son bouton dit
+    //     « » Repartir » (aucune run à relancer), allumé une fois le délai passé.
     // L'horloge audio est figée et le temps du jeu arrêté : rien ne dépend de la cadence de la capture.
     static class ScenarioMort
     {
@@ -24,11 +28,26 @@ namespace Larsen.Captures
         // Les gestes justes qui montent le combo avant le coup fatal.
         const int GESTES = 12;
         const string TYPE_QUI_FRAPPE = "contact";
+        // Le morceau des salles a commencé quand le scénario le pose à cet instant (en secondes) après son départ.
+        const double INSTANT_DU_MORCEAU_S = 0.5;
+        // Les images laissées au boss pour s'engager quand le héros entre dans son cercle.
+        const int IMAGES_POUR_ENTRER = 8;
+        // Le héros se tient à cette distance du boss, au sud de son arrivée.
+        const float DISTANCE_DU_BOSS_M = 5f;
 
         sealed class SourceAudioFigee : ISourceAudio
         {
             public double TempsDsp { get; set; }
             public int Frequence => FREQUENCE;
+        }
+
+        // Une sortie qui ne joue rien : l'horloge figée ne se recale sur aucune source, au passage au morceau du boss non plus.
+        sealed class SortieMuette : ISortieDuMorceau
+        {
+            public long Position => 0;
+            public bool Joue => false;
+            public void Programmer(AudioClip clip, double depart) { }
+            public void Arreter() { }
         }
 
         static Vector3 placeDeDepart;
@@ -136,6 +155,72 @@ namespace Larsen.Captures
             if (bandeau.run == null || bandeau.Phrase != attente) throw new InvalidOperationException("le bandeau ne dit pas « " + attente + " » : « " + bandeau.Phrase + " »");
             if (Retrouver<ControleDeLaRun>().Partie) throw new InvalidOperationException("la run est restée partie après la relance");
             if (!panneau.Visible) throw new InvalidOperationException("le panneau des commandes n'est pas revenu");
+        }
+
+        [ScenarioDeCapture("mort", "c-au-boss")]
+        static IEnumerator AuBoss(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            var salle = Retrouver<ControleDeLaSalle>();
+            var horloge = Retrouver<HorlogeDuMorceau>();
+            var ecran = Retrouver<EcranDeMort>();
+            var boss = Retrouver<ControleDuBoss>();
+            var run = Retrouver<ControleDeLaRun>();
+            if (ecran.boss != boss) throw new InvalidOperationException("l'écran de mort n'est pas relié au boss de la scène");
+            if (ecran.Ouvert || controle.Tombe || run.Partie || salle.Etat != EtatDeLaSalle.Attente)
+                throw new InvalidOperationException("« b-relancee » n'a pas laissé la salle en attente, la run non partie et le héros relevé : « c-au-boss » se joue après lui");
+            if (!boss.Preparer()) throw new InvalidOperationException("le boss ne peut pas se jouer : " + boss.Refus);
+            if (boss.Engage || !boss.CercleOuvert) throw new InvalidOperationException("le cercle du boss n'est pas ouvert, sans combat engagé");
+
+            // Le morceau des salles repart sur une horloge audio figée, sans aucune source qui joue : le passage au morceau du
+            // boss ne se recale sur rien.
+            var source = new SourceAudioFigee { TempsDsp = 1 };
+            horloge.FabriqueDesSorties = (rang, audio) => new SortieMuette();
+            horloge.UtiliserLesPreferences(new PreferencesDuTemps(horloge.reglages, null));
+            if (!horloge.Demarrer(source)) throw new InvalidOperationException("le morceau ne part pas");
+            source.TempsDsp = horloge.Depart + INSTANT_DU_MORCEAU_S;
+
+            // Le héros entre dans le cercle du boss, sans run : le combat s'engage.
+            var cercle = boss.cercle.position;
+            controle.Placer(new Vector3(cercle.x, placeDeDepart.y, cercle.z));
+            Physics.SyncTransforms();
+            for (int i = 0; i < IMAGES_POUR_ENTRER && !boss.Engage; i++)
+                yield return null;
+            if (!boss.Engage) throw new InvalidOperationException("le héros dans le cercle du boss ne l'engage pas");
+            if (run.Partie) throw new InvalidOperationException("le cercle du boss lance la run");
+
+            // Puis il se tient face au boss, qui reste à son arrivée : l'horloge, figée au début de son morceau, ne mène aucun
+            // coup. Le coup fatal est porté au nom du boss.
+            source.TempsDsp = horloge.Depart;
+            var arrivee = boss.arrivee.position;
+            controle.Placer(new Vector3(arrivee.x, placeDeDepart.y, arrivee.z - DISTANCE_DU_BOSS_M));
+            Physics.SyncTransforms();
+            ScenarioBoss.Cadrer(camera, ScenarioBoss.PointsDUnCorps(controle.transform, controle.Corps)
+                .Concat(ScenarioBoss.PointsDUnCorps(boss.Corps.transform, boss.Corps.CorpsDuControleur)).ToList());
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            if (ecran.Ouvert) throw new InvalidOperationException("l'écran de mort est ouvert sur un héros debout");
+            controle.Recevoir(controle.PointsDeVie, boss.Reglages.nomALEcran);
+            if (!controle.Tombe) throw new InvalidOperationException("le héros n'est pas tombé");
+            yield return null;
+            if (!ecran.Ouvert) throw new InvalidOperationException("l'écran de mort ne s'ouvre pas à la chute");
+
+            // Le délai passe sans pression : le bouton s'allume.
+            ecran.Avancer(controle.reglages.delaiAvantLaRelance, false, false);
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+
+            if (run.Partie) throw new InvalidOperationException("la run est partie pendant la chute au boss");
+            if (!ecran.TombeAuBoss || ecran.RunPartieALaChute) throw new InvalidOperationException("l'écran de mort ne lit pas une chute au boss sans run partie");
+            if (ecran.Titre == null || ecran.Titre.text != EcranDeMort.TITRE)
+                throw new InvalidOperationException("l'écran de mort ne dit pas « " + EcranDeMort.TITRE + " » : « " + (ecran.Titre != null ? ecran.Titre.text : "aucun titre") + " »");
+            if (ecran.Salle.text != EcranDeMort.PHRASE_DU_BOSS || !ecran.Salle.gameObject.activeInHierarchy)
+                throw new InvalidOperationException("l'écran de mort ne dit pas « " + EcranDeMort.PHRASE_DU_BOSS + " » : « " + ecran.Salle.text + " »");
+            if (ecran.Bouton.text != EcranDeFin.BOUTON)
+                throw new InvalidOperationException("l'écran de mort n'a pas son bouton « " + EcranDeFin.BOUTON + " » : « " + ecran.Bouton.text + " »");
+            if (!ecran.RelancePossible) throw new InvalidOperationException("le délai passé, le geste qui relance n'est pas lu");
+            if (ecran.Bouton.color != horloge.reglages.couleurDuChoix) throw new InvalidOperationException("le bouton n'est pas allumé");
+            if (!ecran.Coup.text.Contains(boss.Reglages.nomALEcran)) throw new InvalidOperationException("l'écran ne nomme pas le boss : « " + ecran.Coup.text + " »");
         }
 
         static T Retrouver<T>() where T : Object

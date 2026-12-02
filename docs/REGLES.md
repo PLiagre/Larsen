@@ -2156,11 +2156,13 @@ l'échantillon près, le combo, la salle, la run du jeu, le boss livré.
 - `BandeauDeLAreneTests`, `PanneauDesCommandesTests`, `RelanceTests`,
   `PlaceDesEcransDeLaRunTests`, `CouleurDuDangerTests`, `AreneTests`,
   `IntegrationStudioTests` : chacun dans sa section.
-- `CaptureTests` : le groupe « boss » joue ses sept scénarios dans l'ordre où ils
+- `CaptureTests` : le groupe « boss » joue ses huit scénarios dans l'ordre où ils
   s'enchaînent.
 
-La capture `-larsenScenario boss`, regardée à l'œil : sept photos.
+La capture `-larsenScenario boss`, regardée à l'œil : huit photos.
 - « a-cercle » : les deux cercles et le mot « boss ».
+- « a-mot-pres-du-panneau » : le héros vers la droite de l'arène, le mot « boss »
+  entier à côté du panneau des commandes.
 - « b-couplet » : une frappe à mi-annonce, la barre et le bandeau « Boss ».
 - « c-refrain » : une onde à mi-annonce.
 - « d-chancelle » : le boss penché, sans zone, la part du refrain éteinte.
@@ -3838,7 +3840,9 @@ La capture `-larsenScenario mort`, regardée à l'œil : l'écran de mort sur la
 première salle de la run en combat (« Salle 1 sur 12 », le dernier coup, le
 meilleur combo, le bouton « » Relancer la run » allumé, le rappel de la pause
 seul en bas à gauche), puis la run relancée d'un geste : l'arène au départ, le
-bandeau qui dit « Salle 1 sur 12 », le panneau des commandes entier.
+bandeau qui dit « Salle 1 sur 12 », le panneau des commandes entier ; enfin
+(« c-au-boss ») le héros tombé face au boss engagé par son cercle, sans run : « Tombé »,
+« Au boss », et le bouton « » Repartir » allumé.
 
 ### Ce que le propriétaire essaie manette en main
 
