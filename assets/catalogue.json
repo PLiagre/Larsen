@@ -4,7 +4,7 @@
     {
       "id": "ennemi-contact",
       "categorie": "3d",
-      "slot": "ennemi:boss",
+      "slot": "ennemi:contact",
       "integre": true,
       "statut": "integre-en-attente-cto",
       "fichiers": [
