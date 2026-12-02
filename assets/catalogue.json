@@ -2,6 +2,19 @@
   "version": 1,
   "assets": [
     {
+      "id": "ennemi-contact",
+      "categorie": "3d",
+      "slot": "ennemi:contact",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/ennemis/ennemi-contact.fbx",
+        "unity/Assets/Larsen/Assets/3d/ennemis/ennemi-contact.blend"
+      ],
+      "recette": "assets/recettes/ennemi-contact",
+      "outil": "blender"
+    },
+    {
       "id": "heros-guerrier",
       "categorie": "3d",
       "slot": "heros",
