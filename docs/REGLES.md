@@ -5551,3 +5551,60 @@ ce tableau égal à l'asset.
 Les deux premiers piliers sont au-delà du mur nord, de part et d'autre des
 portes et loin d'elles ; les deux autres au-delà du mur est. Tous sont du côté
 opposé à la caméra, hors du sol jouable.
+
+### Ses preuves
+
+- `ButinDuStudioTests` (`unity/Assets/Larsen/Tests/`), sur la scène d'essai de
+  la run, avec des modèles d'essai non cubiques :
+  - rouge d'abord : chaque objet du fichier d'objets du jeu, rangé sous
+    `objet:<nom>` ou `arme:<nom>`, se pose sur le seuil, sa plus grande
+    dimension égale à `tailleDeLObjet`, son centre à `hauteurDeLObjet`, sur un
+    socle de `coteDuSocle` × `epaisseurDuSocle` teint de sa rareté. Il n'a
+    aucune collision, et le cube est éteint. Une liste d'objets vide est une
+    faute, et un modèle déréglé est vu ;
+  - sans modèle, la forme simple reste, teinte de sa rareté ;
+  - l'échange au seuil montre le modèle de l'objet rendu, ou sa forme simple ;
+    la relance ne laisse rien de visible ;
+  - à la halte, chaque place de l'étal montre le modèle de son objet ou sa
+    forme simple ; l'achat montre le modèle de l'objet laissé ; la porte passée
+    ne laisse rien de visible.
+- `DecorDuStudioTests`, sur la première scène du build :
+  - les portes et le mannequin prennent leur modèle dans la boîte de leur forme
+    simple, sans une collision de plus ni de moins ;
+  - la porte ouverte n'a aucun rendu allumé, et refermée, elle montre son
+    modèle ;
+  - le mannequin touché a son modèle blanc, puis l'éclair passé reprend sa
+    couleur ;
+  - chaque pilier est hors du sol et de ses bords lus dans la scène, et plus
+    loin de la caméra que le centre du sol ; un pilier posé sur le sol ou du
+    côté de la caméra est vu. Sans modèle, rien ne change.
+- `EtalDuStudioTests` : le modèle de l'étal tient dans l'emprise du plateau,
+  sous le bas des objets ; il suit la taille du plateau et se retire avec lui.
+- `SonDeLInterfaceTests` : choisir une autre ligne puis valider sonne deux
+  fois, et rechoisir la même ligne ne sonne pas. Chaque relance des écrans de
+  mort et de fin sonne une fois. Sans `sfx:ui_clic`, rien ne sonne.
+- `IntegrationStudioTests` : chaque clé du catalogue livré a un emploi, et le
+  catalogue en a au moins une ; des clés inventées sont rendues sans emploi,
+  et la phrase se lit au journal.
+- `ReglagesDuDecorTests` : le tableau ci-dessus est égal à l'asset, et une
+  valeur fausse, une ligne retirée ou une taille à 0 est vue.
+- `CouleurDuDangerTests` : le socle de chaque rareté et les matières des
+  modèles d'objets, d'armes et de décor du catalogue livré ne prennent jamais
+  la couleur du danger ; un socle rouge est vu.
+- La capture `-larsenScenario studio-butin`, regardée à l'œil :
+  - « a-seuil » : le gilet de cuir brut sur le seuil, devant les portes, sur
+    son socle gris de commun ;
+  - « b-etal » : le gilet sur l'étal, après l'achat d'une armure, à côté d'un
+    objet sans modèle resté un cube teint.
+
+### Ce que le propriétaire essaie manette en main
+
+Il nettoie une salle et regarde ce qui l'attend sur le seuil. Quand c'est le
+gilet de cuir brut, il voit un gilet à sangles de fer sur un socle gris ; les
+objets que le Studio n'a pas encore modelés restent des cubes teints. Il
+l'équipe, et la note sonne comme avant. À la halte, il regarde l'étal : les
+objets qui ont leur modèle le montrent. Il dit si la rareté se lit encore d'un
+coup d'œil sur le socle, si l'objet se reconnaît à sa taille, et si les
+portes, le mannequin et les piliers livrés gênent la lecture du combat. Il
+dit aussi si le clic de l'interface s'entend sans gêner le morceau, une fois
+le son livré.
