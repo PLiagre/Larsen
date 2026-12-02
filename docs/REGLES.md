@@ -2056,7 +2056,10 @@ et sont à revoir manette en main :
   chancellement et de la barre (« Les réglages du boss en scène ») ;
 - **la salve**, qui part du bord du corps (1,8 m devant le boss) ;
 - **le répit**, qui fait tomber le premier coup au temps 15 et non au temps 11 : la
-  frappe du temps 11 aurait demandé une annonce au temps 9, avant la fin du répit.
+  frappe du temps 11 aurait demandé une annonce au temps 9, avant la fin du répit ;
+- **les dégâts** : la frappe et la salve retirent un carré, l'onde deux, comme le
+  lourd parmi les ennemis. Un héros immobile tombe en cinq frappes, 6,4 s après
+  la première ; la phrase de la Vie dit « chaque coup reçu éteint des carrés ».
 
 Le boss marche droit sur le héros, et glisse le long du mannequin s'il le
 rencontre.
@@ -2176,6 +2179,12 @@ photographié à la fin du refrain : après le final, le boss tombe.
 ### Ce que le propriétaire essaie manette en main
 
 - Entrer dans le cercle « boss » et le battre.
+- Entrer dans le cercle « boss » et ne plus bouger : à chaque disque qui se
+  remplit puis frappe, un carré s'éteint, un seul ; cinq frappes, quatre temps
+  l'une après l'autre, font tomber le héros. L'écran dit « Tombé », « Au boss »,
+  et le bouton « » Repartir ».
+- Marcher vers la droite de l'arène avant la run : le mot « boss » reste entier à
+  côté du panneau des commandes, ou se cache, sans jamais passer dessous.
 - Sentir chaque phase arriver avec la musique, et savoir, au son et à la zone,
   laquelle de ses attaques vient.
 - Que chaque coup du boss se voie venir assez tôt pour être paré sur le temps,
