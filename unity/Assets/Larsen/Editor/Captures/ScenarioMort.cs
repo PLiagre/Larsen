@@ -7,11 +7,13 @@ namespace Larsen.Captures
 {
     // La mort et la relance (groupe « mort » : `-larsenScenario mort`), deux photos avec la caméra de jeu, dans l'ordre
     // de leur nom ; ce que la première pose reste pour la seconde.
-    //   - « a-ecran » : la salle lancée, sa première vague entrée, le combo monté ; le héros reçoit son dernier coup. L'écran
-    //     de mort dit ce qui l'a porté et le meilleur combo, son bouton déjà choisi, allumé une fois le délai passé. Le
-    //     bandeau et le panneau des commandes se taisent.
-    //   - « b-relancee » : un seul geste, et la salle est relancée sur place : le héros à sa place de départ, la vie pleine,
-    //     plus aucun ennemi, le cercle de départ revenu, le bandeau qui dit comment lancer la salle.
+    //   - « a-ecran » : la run partie, sa première salle lancée, sa première vague entrée, le combo monté ; le héros reçoit
+    //     son dernier coup. L'écran de mort dit la salle où il tombe, ce qui l'a porté et le meilleur combo, son bouton
+    //     de relance de la run déjà choisi, allumé une fois le délai passé. Le bandeau se tait, et le panneau des commandes
+    //     n'a que son rappel de la pause.
+    //   - « b-relancee » : un seul geste, et la run est relancée sur place : le héros à sa place de départ, la vie pleine,
+    //     plus aucun ennemi, le cercle de départ revenu, le bandeau qui dit « Salle 1 sur 12 », le panneau des commandes
+    //     entier de nouveau.
     // L'horloge audio est figée et le temps du jeu arrêté : rien ne dépend de la cadence de la capture.
     static class ScenarioMort
     {
@@ -42,7 +44,8 @@ namespace Larsen.Captures
             var relance = Retrouver<Relance>();
             var bandeau = Retrouver<BandeauDeLArene>();
             var panneau = Retrouver<PanneauDesCommandes>();
-            if (ecran.heros != controle || ecran.relance != relance || ecran.combo != combo) throw new InvalidOperationException("l'écran de mort ne suit pas le héros, le combo et la relance de la scène");
+            var run = Retrouver<ControleDeLaRun>();
+            if (ecran.heros != controle || ecran.relance != relance || ecran.combo != combo || ecran.run != run) throw new InvalidOperationException("l'écran de mort ne suit pas le héros, le combo, la relance et la run de la scène");
             if (relance.heros != controle || relance.salle != salle || relance.combo != combo) throw new InvalidOperationException("la relance ne remet pas le héros, la salle et le combo de la scène");
             placeDeDepart = controle.transform.position;
             if (relance.PlaceDeDepart != placeDeDepart) throw new InvalidOperationException("la relance n'a pas noté la place de départ du héros");
@@ -87,10 +90,13 @@ namespace Larsen.Captures
             if (ecran.Bouton.color != horloge.reglages.couleurDuChoix) throw new InvalidOperationException("le bouton de relance n'est pas allumé");
             if (!ecran.Coup.text.Contains(auteur)) throw new InvalidOperationException("l'écran ne dit pas ce qui a porté le dernier coup : « " + ecran.Coup.text + " »");
             if (!ecran.Meilleur.text.EndsWith(GESTES.ToString())) throw new InvalidOperationException("l'écran ne dit pas le meilleur combo, " + GESTES + " : « " + ecran.Meilleur.text + " »");
-            if (!ecran.Bouton.text.Contains("Relancer")) throw new InvalidOperationException("l'écran n'a pas son bouton de relance");
+            string chute = string.Format(BandeauDeLArene.PHRASE_DE_LA_SALLE, run.NumeroDeLaSalle, run.NombreDeSalles);
+            if (!run.Partie || ecran.Salle.text != chute) throw new InvalidOperationException("l'écran ne dit pas « " + chute + " » : « " + ecran.Salle.text + " »");
+            if (ecran.Bouton.text != EcranDeMort.BOUTON) throw new InvalidOperationException("l'écran n'a pas son bouton « " + EcranDeMort.BOUTON + " » : « " + ecran.Bouton.text + " »");
             bandeau.Actualiser();
             if (bandeau.Visible) throw new InvalidOperationException("le bandeau parle sous l'écran de mort : « " + bandeau.Phrase + " »");
-            if (panneau.Visible) throw new InvalidOperationException("le panneau des commandes reste sous l'écran de mort");
+            if (panneau.Visible) throw new InvalidOperationException("le panneau des commandes reste entier sous l'écran de mort");
+            if (!panneau.RappelVisible) throw new InvalidOperationException("la run partie, le rappel de la pause ne reste pas sous l'écran de mort");
             if (relance.Relances != 0) throw new InvalidOperationException("la salle s'est relancée pendant la pose");
         }
 
@@ -126,7 +132,9 @@ namespace Larsen.Captures
             if (salle.Cercle == null || !salle.Cercle.enabled) throw new InvalidOperationException("le cercle de départ n'est pas revenu");
             if (combo.Valeur != 0 || combo.Meilleur != 0) throw new InvalidOperationException("le combo n'est pas revenu à zéro");
             bandeau.Actualiser();
-            if (bandeau.Phrase != BandeauDeLArene.PHRASE_DE_L_ATTENTE) throw new InvalidOperationException("le bandeau ne dit pas comment lancer la salle : « " + bandeau.Phrase + " »");
+            string attente = ScenarioSalle.PhraseDuBandeau(bandeau.run, "");
+            if (bandeau.run == null || bandeau.Phrase != attente) throw new InvalidOperationException("le bandeau ne dit pas « " + attente + " » : « " + bandeau.Phrase + " »");
+            if (Retrouver<ControleDeLaRun>().Partie) throw new InvalidOperationException("la run est restée partie après la relance");
             if (!panneau.Visible) throw new InvalidOperationException("le panneau des commandes n'est pas revenu");
         }
 

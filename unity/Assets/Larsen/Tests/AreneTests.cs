@@ -256,7 +256,8 @@ namespace Larsen.Tests
         }
 
         // La run de la scène : une seule, reliée au fichier de run du jeu, aux douze salles livrées, à la salle, au héros, au
-        // morceau, à l'équipement et au seuil ; la relance la clôt. Le cœur accepte le fichier avec ces douze salles, et
+        // morceau, à l'équipement et au seuil ; la relance la clôt ; le bandeau, le panneau des commandes et l'écran de mort
+        // la lisent. Le cœur accepte le fichier avec ces douze salles, et
         // chaque salle avec les types du catalogue et les entrées de la scène.
         [Test]
         public void LaRunEstRelieeAuFichierDuJeuAuxDouzeSallesEtALaScene()
@@ -280,6 +281,9 @@ namespace Larsen.Tests
                 Assert.That(run.equipement, Is.SameAs(Dans<EquipementDuHeros>(scene)[0]), "la run ne donne pas son équipement au héros de la scène");
                 Assert.That(run.seuil, Is.SameAs(Dans<ButinDuSeuil>(scene)[0]), "la run ne pose pas ses objets sur le seuil de la scène");
                 Assert.That(Dans<Relance>(scene)[0].run, Is.SameAs(run), "la relance ne clôt pas la run de la scène");
+                Assert.That(Dans<BandeauDeLArene>(scene)[0].run, Is.SameAs(run), "le bandeau ne dit pas la salle de la run de la scène");
+                Assert.That(Dans<PanneauDesCommandes>(scene)[0].run, Is.SameAs(run), "le panneau des commandes ne suit pas le départ de la run de la scène");
+                Assert.That(Dans<EcranDeMort>(scene)[0].run, Is.SameAs(run), "l'écran de mort ne dit pas la salle de la run de la scène");
 
                 var noms = run.salles.Select(f => f.name).ToList();
                 var plan = Larsen.Coeur.PlanDeRun.Lire(run.fichier.text, noms);

@@ -210,6 +210,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   heros: {fileID: 1100000006}
   salle: {fileID: 2100000003}
+  run: {fileID: 2400000003}
   combo: {fileID: 1500000003}
 --- !u!1 &1800000001
 GameObject:
@@ -257,6 +258,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   heros: {fileID: 1100000006}
   salle: {fileID: 2100000003}
+  run: {fileID: 2400000003}
 --- !u!1 &1900000001
 GameObject:
   m_ObjectHideFlags: 0
@@ -2866,6 +2868,7 @@ MonoBehaviour:
   heros: {fileID: 1100000006}
   combo: {fileID: 1500000003}
   relance: {fileID: 1974645200}
+  run: {fileID: 2400000003}
 --- !u!1 &2300000001
 GameObject:
   m_ObjectHideFlags: 0

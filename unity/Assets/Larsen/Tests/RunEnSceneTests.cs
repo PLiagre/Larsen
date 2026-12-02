@@ -26,6 +26,8 @@ namespace Larsen.Tests
     //     temps qui suit, sans cercle. La mort ramène à la première salle en attente, cases et bourse vides, et la run
     //     suivante part sur une graine neuve.
     //   - Un fichier de run sans salle, ou qui nomme une salle qu'aucun fichier ne porte, est refusé : la run ne part pas.
+    //   - Le bandeau relié à la run dit son rang et son état de l'attente à la halte, et le panneau des commandes ne laisse
+    //     que le rappel une fois la run partie.
     //   - La durée de la run est celle de l'horloge audio, pauses retirées, au temps près, et s'arrête à la fin.
     public class RunEnSceneTests : InputTestFixture
     {
@@ -557,6 +559,83 @@ namespace Larsen.Tests
             Assert.That(relance.Relances, Is.EqualTo(0), "la porte franchie relance");
             Assert.That(seuil.Pose, Is.False, "l'objet laissé reste sur le seuil");
             Assert.That(porte.Ouverte || secondePorte.Ouverte, Is.False, "une porte reste ouverte dans la salle suivante");
+        }
+
+        // ------------------------------- ce que l'écran dit de la run
+
+        // Rouge d'abord : le bandeau relié à la run dit, de l'attente à la halte, le rang de la salle sur douze puis son état :
+        // « Salle 1 sur 12 » en attente, le compte, la vague, « nettoyée », puis « Halte » après la quatrième salle, et la salle
+        // suivante reprend au rang cinq. Le panneau des commandes ne se montre entier qu'avant le départ : une fois la run
+        // partie, il ne laisse que le rappel, salle nettoyée et à la halte comprises.
+        [Test]
+        public void LeBandeauDitLaRunDeLAttenteALaHalteEtLePanneauNeLaisseQueLeRappel()
+        {
+            const string POINT = " · ";
+            var bandeau = Poser(new GameObject("Bandeau d'essai")).AddComponent<BandeauDeLArene>();
+            bandeau.heros = controle;
+            bandeau.salle = salle;
+            bandeau.run = run;
+            var panneau = Poser(new GameObject("Panneau d'essai")).AddComponent<PanneauDesCommandes>();
+            panneau.heros = controle;
+            panneau.salle = salle;
+            panneau.run = run;
+            panneau.NomDeLaTouche = touche => touche;
+            panneau.Fabriquer();
+            string Dit()
+            {
+                bandeau.Actualiser();
+                panneau.Actualiser();
+                return bandeau.Phrase;
+            }
+            void RappelSeul(string ou)
+            {
+                Assert.That(panneau.RappelVisible, Is.True, "le rappel ne se voit pas, " + ou);
+                Assert.That(panneau.Visible, Is.False, "le panneau entier se voit, " + ou);
+            }
+
+            Assert.That(Dit(), Is.EqualTo("Salle 1 sur 12"), "en attente, le bandeau ne dit pas le rang de la première salle");
+            Assert.That(bandeau.Visible, Is.True);
+            Assert.That(panneau.Visible, Is.True, "avant le départ, le panneau n'est pas entier");
+            Assert.That(panneau.RappelVisible, Is.False);
+
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            long avant = salle.TempsAvantLaProchaineVague;
+            Assert.That(avant, Is.GreaterThan(0), "le compte ne part pas de la donnée : le test ne prouve rien");
+            Assert.That(Dit(), Is.EqualTo("Salle 1 sur 12" + POINT + "vague 1 dans " + avant + " temps"));
+            RappelSeul("la run partie");
+
+            for (int i = 0; salle.VaguesParties == 0; i++)
+            {
+                Assert.That(i, Is.LessThan(TEMPS_MAX_PAR_SALLE / PAS), "la première vague n'entre pas");
+                Image(atteint + PAS);
+            }
+            Assert.That(Dit(), Is.EqualTo("Salle 1 sur 12" + POINT + "vague " + salle.VaguesParties + " sur " + salle.NombreDeVagues));
+            Assert.That(salle.VaguesParties, Is.EqualTo(1), "le bandeau ne dit pas la première vague : le test ne prouve rien");
+
+            Nettoyer();
+            int numero = 1;
+            while (true)
+            {
+                Assert.That(Dit(), Is.EqualTo("Salle " + numero + " sur 12" + POINT + "nettoyée"));
+                RappelSeul("la salle " + numero + " nettoyée");
+                if (seuil.AuSol != null) EquiperAuSeuil();
+                Franchir(0);
+                if (run.EnHalte) break;
+                numero++;
+                Assert.That(numero, Is.LessThanOrEqualTo(4), "la halte n'arrive pas après la quatrième salle");
+                Assert.That(Dit(), Does.StartWith("Salle " + numero + " sur 12" + POINT + "vague "), "la salle suivante ne dit pas son rang et sa vague");
+                Nettoyer();
+            }
+            Assert.That(numero, Is.EqualTo(4));
+            Assert.That(salle.EnHalte, Is.True);
+            Assert.That(run.NumeroDeLaSalle, Is.EqualTo(4), "à la halte, la run ne dit pas la salle qu'elle suit");
+            Assert.That(Dit(), Is.EqualTo("Halte"), "à la halte, le bandeau ne dit que « Halte »");
+            RappelSeul("la halte");
+
+            Franchir(0);
+            Assert.That(run.EnHalte, Is.False);
+            Assert.That(Dit(), Does.StartWith("Salle 5 sur 12" + POINT + "vague "), "après la halte, le bandeau ne reprend pas au rang cinq");
+            RappelSeul("la salle d'après la halte");
         }
 
         // ------------------------------- la mort

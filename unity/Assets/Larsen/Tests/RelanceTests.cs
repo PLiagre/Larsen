@@ -22,8 +22,8 @@ namespace Larsen.Tests
     //     cinq. La salle relancée se rejoue comme la première fois.
     //   - De la chute au premier geste possible, le joueur validant dès qu'il le peut : cinq secondes au plus, la relance
     //     de la run comprise. Un délai de six secondes dans la donnée dépasse la borne, et la mesure le voit.
-    //   - L'écran de mort s'ouvre à l'image de la chute, dit ce qui a porté le dernier coup et le meilleur combo, et son
-    //     bouton est déjà choisi. Un seul geste relance, une fois, et pas avant le délai. Ce geste ne fait ni dasher ni
+    //   - L'écran de mort s'ouvre à l'image de la chute, dit la salle de la run où le héros tombe (rien sans run reliée), ce
+    //     qui a porté le dernier coup et le meilleur combo, et son bouton, qui relance la run, est déjà choisi. Un seul geste relance, une fois, et pas avant le délai. Ce geste ne fait ni dasher ni
     //     frapper le héros relevé. La pause ouverte par-dessus ne relance rien, sa fermeture non plus.
     //   - À la chute, le morceau retombe à sa première couche au début d'une mesure, sans s'arrêter.
     // Tous les chiffres viennent des réglages livrés, copiés pour qu'un test puisse en changer un.
@@ -151,6 +151,7 @@ namespace Larsen.Tests
             ecran.heros = controle;
             ecran.combo = combo;
             ecran.relance = relance;
+            ecran.run = run;
 
             Physics.SyncTransforms();
             gestes.Clear();
@@ -438,12 +439,18 @@ namespace Larsen.Tests
             Assert.That(ecran.Ouvert, Is.True, "l'écran de mort ne s'ouvre pas à l'image de la chute");
             Assert.That(ecran.Toile.gameObject.activeSelf, Is.True);
             Assert.That(ecran.Titre.text, Is.EqualTo(EcranDeMort.TITRE));
+            Assert.That(ecran.SalleDeLaChute, Is.EqualTo(1), "l'écran ne lit pas la salle de la chute dans la run");
+            Assert.That(ecran.Salle.text, Is.EqualTo("Salle 1 sur 2"), "l'écran ne dit pas la salle où le héros est tombé");
+            Assert.That(ecran.Salle.gameObject.activeSelf, Is.True);
+            Assert.That(ecran.Salle.transform.GetSiblingIndex(), Is.EqualTo(ecran.Titre.transform.GetSiblingIndex() + 1), "la salle n'est pas juste sous le titre");
             Assert.That(ecran.Auteur, Is.EqualTo(NomDuTireur));
             Assert.That(ecran.Coup.text, Is.EqualTo("Dernier coup reçu : " + NomDuTireur + "."), "l'écran ne dit pas ce qui a fait tomber le héros");
             Assert.That(ecran.Coup.gameObject.activeSelf, Is.True);
             Assert.That(ecran.MeilleurCombo, Is.EqualTo(meilleur));
             Assert.That(ecran.Meilleur.text, Is.EqualTo("Meilleur combo : " + meilleur), "l'écran ne dit pas le meilleur combo de la tentative");
-            Assert.That(ecran.Bouton.text, Does.StartWith("»").And.Contain("Relancer"), "le bouton de relance n'est pas déjà choisi");
+            Assert.That(ecran.Bouton.text, Is.EqualTo("» Relancer la run"), "le bouton de relance n'est pas déjà choisi, ou ne dit pas la run");
+            Assert.That(ecran.Salle.fontSize, Is.EqualTo(ecran.Meilleur.fontSize), "la ligne de la salle n'a pas la taille des autres lignes");
+            Assert.That(ecran.Salle.color, Is.EqualTo(ecran.Meilleur.color), "la ligne de la salle n'a pas la couleur des autres lignes");
             foreach (string touche in new[] { "bouton du bas", "Espace", "Entrée", "clic" })
                 Assert.That(ecran.Aide.text, Does.Contain(touche), "l'écran ne nomme pas « " + touche + " » parmi ce qui relance");
             Assert.That(ecran.Aide.text, Does.Contain("relancer"));
@@ -464,6 +471,36 @@ namespace Larsen.Tests
             Assert.That(ecran.Auteur, Is.Null);
             Assert.That(ecran.Coup.gameObject.activeSelf, Is.False, "l'écran garde une ligne vide pour un coup sans auteur");
             Assert.That(ecran.Meilleur.text, Is.EqualTo("Meilleur combo : 0"));
+        }
+
+        // L'écran lit le rang de la salle de la chute sur la run reliée, à l'ouverture ; la relance clôt ensuite la run.
+        [Test]
+        public void LEcranDitLaSalleOuLeHerosTombeDansLaRun()
+        {
+            Assert.That(run.NombreDeSalles, Is.EqualTo(2), "la run d'essai n'a pas deux salles : le test ne prouve rien");
+            JouerJusquAuMilieuDuCombat();
+            Tuer();
+            ecran.Avancer(0, false, false);
+            Assert.That(ecran.Salle.text, Is.EqualTo(string.Format(BandeauDeLArene.PHRASE_DE_LA_SALLE, run.NumeroDeLaSalle, run.NombreDeSalles)));
+
+            PasserLeDelai();
+            ecran.Avancer(IMAGE_S, true, true);
+            Assert.That(relance.Relances, Is.EqualTo(1));
+            Assert.That(run.Partie, Is.False, "la relance garde la run");
+            Assert.That(ecran.Ouvert, Is.False);
+        }
+
+        [Test]
+        public void SansRunRelieeALEcranLaLigneDeLaSalleEstCachee()
+        {
+            ecran.run = null;
+            Tuer();
+            ecran.Avancer(0, false, false);
+            Assert.That(ecran.Ouvert, Is.True);
+            Assert.That(ecran.SalleDeLaChute, Is.EqualTo(-1), "sans run, l'écran lit une salle");
+            Assert.That(ecran.Salle.text, Is.EqualTo(""));
+            Assert.That(ecran.Salle.gameObject.activeSelf, Is.False, "l'écran garde une ligne vide pour une salle sans run");
+            Assert.That(ecran.Bouton.text, Is.EqualTo(EcranDeMort.BOUTON));
         }
 
         [Test]

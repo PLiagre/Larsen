@@ -39,6 +39,7 @@ namespace Larsen.Tests
         HorlogeDuMorceau horloge;
         PanneauDesCommandes panneau;
         readonly List<GameObject> poses = new List<GameObject>();
+        readonly List<Object> aDetruire = new List<Object>();
 
         [SetUp]
         public void Preparer()
@@ -66,6 +67,9 @@ namespace Larsen.Tests
             foreach (var objet in poses)
                 if (objet != null) Object.DestroyImmediate(objet);
             poses.Clear();
+            foreach (var objet in aDetruire)
+                if (objet != null) Object.DestroyImmediate(objet);
+            aDetruire.Clear();
             Object.DestroyImmediate(reglages);
             Object.DestroyImmediate(temps);
             Object.DestroyImmediate(couches);
@@ -75,6 +79,14 @@ namespace Larsen.Tests
         {
             poses.Add(objet);
             return objet;
+        }
+
+        // Un fichier texte nommé `nom`, détruit avec le reste.
+        TextAsset Texte(string nom, string texte)
+        {
+            var fichier = new TextAsset(texte) { name = nom };
+            aDetruire.Add(fichier);
+            return fichier;
         }
 
         // Les six phrases de règles : l'anneau, la zone, le hors-temps, la vie, le combo, dont les chiffres viennent des
@@ -159,7 +171,7 @@ namespace Larsen.Tests
         {
             panneau.Fabriquer();
             Assert.That(panneau.Visible, Is.True, "le panneau fabriqué ne se voit pas");
-            Assert.That(panneau.RappelVisible, Is.False, "hors du combat, le rappel se voit avec le panneau");
+            Assert.That(panneau.RappelVisible, Is.False, "avant le départ de la run, le rappel se voit avec le panneau");
             controle.CouperLesEntrees(true);
             panneau.Actualiser();
             Assert.That(panneau.Visible, Is.False, "la pause ouverte, le panneau reste affiché sous elle");
@@ -173,14 +185,146 @@ namespace Larsen.Tests
 
         // ------------------------------- ce qui se voit, et le rappel de la pause
 
-        [TestCase(true, true, false, false, false, TestName = "CeQuiSeVoit_EcranOuvertEnCombat")]
-        [TestCase(true, false, false, false, false, TestName = "CeQuiSeVoit_EcranOuvertHorsCombat")]
-        [TestCase(false, true, true, false, true, TestName = "CeQuiSeVoit_EnCombat")]
-        [TestCase(false, false, true, true, false, TestName = "CeQuiSeVoit_HorsCombat")]
-        public void CeQuiSeVoitDependDeLEcranEtDuCombat(bool ecranOuvert, bool enCombat, bool toile, bool panneauMontre, bool rappelMontre)
+        [TestCase(true, true, false, false, false, TestName = "CeQuiSeVoit_EcranOuvertRunPartie")]
+        [TestCase(true, false, false, false, false, TestName = "CeQuiSeVoit_EcranOuvertAvantLeDepart")]
+        [TestCase(false, true, true, false, true, TestName = "CeQuiSeVoit_RunPartie")]
+        [TestCase(false, false, true, true, false, TestName = "CeQuiSeVoit_AvantLeDepart")]
+        public void CeQuiSeVoitDependDeLEcranEtDeLaRun(bool ecranOuvert, bool runPartie, bool toile, bool panneauMontre, bool rappelMontre)
         {
-            var vu = PanneauDesCommandes.CeQuiSeVoit(ecranOuvert, enCombat);
+            var vu = PanneauDesCommandes.CeQuiSeVoit(ecranOuvert, runPartie);
             Assert.That(vu, Is.EqualTo((toile, panneauMontre, rappelMontre)));
+        }
+
+        // ------------------------------- le panneau et la run
+
+        sealed class SourceAudioPosee : ISourceAudio
+        {
+            public double TempsDsp { get; set; }
+            public int Frequence => 48000;
+        }
+
+        // Une source qui ne joue rien : l'horloge ne se recale pas sur elle.
+        sealed class SortieMuette : ISortieDuMorceau
+        {
+            public long Position => 0;
+            public bool Joue => false;
+            public void Programmer(AudioClip clip, double depart) { }
+            public void Arreter() { }
+        }
+
+        // Une run de deux salles qui jouent la même salle d'une vague, sur l'horloge audio posée par le test.
+        const string SALLE_DE_LA_RUN = "vague apres 2 : contact@nord-est\n";
+        const string RUN_DE_DEUX_SALLES = "serie 2 : premiere seconde\ngain salle 10\ngain cuivre 30\nprix commun 20\nprix rare 45\nprix legendaire 90\n";
+        const int TEMPS_DE_L_ENTREE = 8;
+        const double PAS = 0.25;
+
+        // Rouge d'abord : relié à une run, le panneau est entier avant son départ ; une fois partie, il ne laisse que le
+        // rappel, pendant le combat comme salle nettoyée ; la pause ouverte cache tout ; la mort et la relance le rendent
+        // entier.
+        [Test]
+        public void LePanneauSeCacheDesLeDepartDeLaRunNeLaisseQueLeRappelEtRevientEntierApresLaMort()
+        {
+            horloge.UtiliserLesPreferences(new PreferencesDuTemps(temps, null));
+            horloge.FabriqueDesSorties = (c, audio) => new SortieMuette();
+            var source = new SourceAudioPosee { TempsDsp = 10 };
+            Assert.That(horloge.Demarrer(source), Is.True);
+            double dureeDUnTemps = 60.0 / temps.tempo;
+
+            var reglagesDeLaSalle = SalleEnSceneTests.ReglagesLivres();
+            aDetruire.Add(reglagesDeLaSalle);
+            var objetDeLaSalle = Poser(new GameObject("Salle d'essai"));
+            objetDeLaSalle.transform.position = AILLEURS + new Vector3(30, 0, 0);
+            var salle = objetDeLaSalle.AddComponent<ControleDeLaSalle>();
+            salle.reglages = reglagesDeLaSalle;
+            salle.fichier = Texte("salle", SALLE_DE_LA_RUN);
+            salle.catalogue = TroisEnnemisTests.CatalogueLivre();
+            salle.heros = controle;
+            salle.horloge = horloge;
+            var depart = new GameObject("Départ");
+            depart.transform.SetParent(objetDeLaSalle.transform, false);
+            salle.depart = depart.transform;
+            var entree = new GameObject("nord-est");
+            entree.transform.SetParent(objetDeLaSalle.transform, false);
+            entree.transform.localPosition = new Vector3(7, 0, 7);
+            salle.entrees = new[] { entree.transform };
+
+            var equipement = Poser(new GameObject("Équipement d'essai")).AddComponent<EquipementDuHeros>();
+            equipement.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            var run = Poser(new GameObject("Run d'essai")).AddComponent<ControleDeLaRun>();
+            run.fichier = Texte("run", RUN_DE_DEUX_SALLES);
+            run.salles = new[] { Texte("premiere", SALLE_DE_LA_RUN), Texte("seconde", SALLE_DE_LA_RUN) };
+            run.salle = salle;
+            run.heros = controle;
+            run.horloge = horloge;
+            run.equipement = equipement;
+            run.Brancher();
+            var relance = Poser(new GameObject("Relance d'essai")).AddComponent<Relance>();
+            relance.heros = controle;
+            relance.salle = salle;
+            relance.equipement = equipement;
+            relance.run = run;
+            relance.Brancher();
+
+            void Image(double t)
+            {
+                source.TempsDsp = horloge.Depart + t * dureeDUnTemps;
+                salle.Actualiser();
+                run.Actualiser();
+                panneau.Actualiser();
+            }
+            void VoirLePanneauEntier(string quand)
+            {
+                Assert.That(panneau.Visible, Is.True, "le panneau entier ne se voit pas, " + quand);
+                Assert.That(panneau.RappelVisible, Is.False, "le rappel se voit avec le panneau, " + quand);
+                Assert.That(panneau.Textes, Has.All.Matches<Text>(t => t.enabled), "un texte du panneau est caché, " + quand);
+            }
+            void VoirLeRappelSeul(string quand)
+            {
+                Assert.That(panneau.Toile.enabled, Is.True, "la toile est éteinte, " + quand);
+                Assert.That(panneau.RappelVisible, Is.True, "le rappel ne se voit pas, " + quand);
+                Assert.That(panneau.Visible, Is.False, "le panneau entier se voit, " + quand);
+                Assert.That(panneau.Textes, Has.All.Matches<Text>(t => !t.enabled), "un texte du panneau se voit, " + quand);
+            }
+
+            panneau.run = run;
+            panneau.salle = salle;
+            panneau.Fabriquer();
+            Image(TEMPS_DE_L_ENTREE - 1);
+            Assert.That(run.Partie, Is.False, "la run est partie avant le cercle : le test ne prouve rien");
+            VoirLePanneauEntier("avant le départ de la run");
+
+            controle.Placer(salle.depart.position + Vector3.up);
+            Physics.SyncTransforms();
+            Image(TEMPS_DE_L_ENTREE + 0.5);
+            Assert.That(run.Partie, Is.True, "le héros dans le cercle ne fait pas partir la run : le test ne prouve rien");
+            VoirLeRappelSeul("la run partie");
+
+            controle.CouperLesEntrees(true);
+            panneau.Actualiser();
+            Assert.That(panneau.Toile.enabled, Is.False, "la pause ouverte, la toile reste allumée");
+            Assert.That(panneau.Visible || panneau.RappelVisible, Is.False, "la pause ouverte, le panneau ou le rappel reste affiché");
+            controle.CouperLesEntrees(false);
+            panneau.Actualiser();
+            VoirLeRappelSeul("la pause refermée");
+
+            for (double t = TEMPS_DE_L_ENTREE + 1; salle.EnnemisVivants == 0; t += PAS)
+            {
+                Assert.That(t, Is.LessThan(TEMPS_DE_L_ENTREE + 20), "aucun ennemi n'entre : le test ne prouve rien");
+                Image(t);
+            }
+            VoirLeRappelSeul("le combat");
+            foreach (var ennemi in salle.Ennemis.ToList()) ennemi.Encaisser(reglages, ennemi.reglages.pointsDeVie);
+            Image(TEMPS_DE_L_ENTREE + 20);
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Nettoyee), "la salle n'est pas nettoyée : le test ne prouve rien");
+            Assert.That(run.Partie, Is.True);
+            VoirLeRappelSeul("la salle nettoyée");
+
+            controle.Recevoir(controle.PointsDeVie);
+            Assert.That(controle.Tombe, Is.True);
+            relance.Relancer();
+            panneau.Actualiser();
+            Assert.That(run.Partie, Is.False, "la relance garde la run : le test ne prouve rien");
+            VoirLePanneauEntier("après la mort et la relance");
         }
 
         // Le texte attendu du rappel, lu dans la ligne `Ouvrir` du panneau.

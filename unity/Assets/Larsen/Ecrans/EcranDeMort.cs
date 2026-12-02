@@ -4,15 +4,17 @@ using Object = UnityEngine.Object;
 
 namespace Larsen
 {
-    // L'écran de mort : sobre, il dit ce qui a fait tomber le héros, son meilleur combo, et porte un seul bouton, déjà
-    // choisi : relancer la salle. Sur une toile fabriquée par script à la première chute, sous celle de la pause et
-    // au-dessus du reste.
+    // L'écran de mort : sobre, il dit la salle où le héros est tombé, ce qui l'a fait tomber, son meilleur combo, et porte
+    // un seul bouton, déjà choisi : relancer la run. Sur une toile fabriquée par script à la première chute, sous celle de
+    // la pause et au-dessus du reste.
     //   - Il s'ouvre à l'image où le héros est tombé, et se ferme quand le héros est relevé.
+    //   - Sous le titre, la salle de la chute : son rang et le nombre de salles de la run reliée, lus à l'ouverture, dans
+    //     la phrase du bandeau. Sans run reliée, la ligne est cachée.
     //   - Un seul geste relance : valider (le bouton sud ; Espace, Entrée) ou un clic. Il n'est lu qu'une fois passé
-    //     `delaiAvantLaRelance` : la pression d'un combat qui finit ne relance pas la salle avant que le joueur ait vu ce
+    //     `delaiAvantLaRelance` : la pression d'un combat qui finit ne relance pas la run avant que le joueur ait vu ce
     //     qui l'a fait tomber. Le bouton est éteint pendant ce délai, et s'allume quand le geste est lu.
     //   - La pause ouverte par-dessus lui prend la main : il ne lit rien, et attend ensuite que ses boutons soient
-    //     relâchés, pour que la pression qui ferme la pause ne relance pas la salle.
+    //     relâchés, pour que la pression qui ferme la pause ne relance pas la run.
     //   - Il passe après le héros à chaque image : la pression qui relance est lue par le héros alors qu'il est encore
     //     tombé, et ne le fait ni dasher ni frapper une fois relevé.
     // Le délai vient des réglages du héros ; les tailles et les couleurs sont celles de la pause, dans les réglages du
@@ -26,18 +28,20 @@ namespace Larsen
         public const string TITRE = "Tombé";
         public const string PHRASE_DU_COUP = "Dernier coup reçu : {0}.";
         public const string PHRASE_DU_COMBO = "Meilleur combo : {0}";
-        public const string BOUTON = "» Relancer la salle";
+        public const string BOUTON = "» Relancer la run";
         public const string PHRASE_DES_TOUCHES = "{0} : relancer";
 
         public HorlogeDuMorceau horloge;
         public ControleDuHeros heros;
         public ComboDuHeros combo;
         public Relance relance;
+        [Tooltip("la run du héros : l'écran dit la salle où il tombe ; sans run, il ne dit pas de salle")]
+        public ControleDeLaRun run;
 
         EntreesDuTemps entrees;
         GameObject toile;
         Image voile, panneau;
-        Text titre, coup, meilleur, bouton, aide;
+        Text titre, salle, coup, meilleur, bouton, aide;
         bool attendreLeRelachement;
 
         public bool Ouvert { get; private set; }
@@ -47,13 +51,16 @@ namespace Larsen
         public string Auteur { get; private set; }
         // Le meilleur combo de la tentative, lu à l'ouverture.
         public int MeilleurCombo { get; private set; }
-        // Vrai quand un geste relancerait la salle à cette image.
+        // Le rang de la salle où le héros est tombé, lu à l'ouverture ; -1 sans run reliée, ou si son fichier est refusé.
+        public int SalleDeLaChute { get; private set; } = -1;
+        // Vrai quand un geste relancerait la run à cette image.
         public bool RelancePossible => Ouvert && !attendreLeRelachement && heros != null && !heros.EntreesCoupees && Ecoule >= Delai;
 
         public Canvas Toile => toile != null ? toile.GetComponent<Canvas>() : null;
         public Image Voile => voile;
         public Image Panneau => panneau;
         public Text Titre => titre;
+        public Text Salle => salle;
         public Text Coup => coup;
         public Text Meilleur => meilleur;
         public Text Bouton => bouton;
@@ -116,6 +123,7 @@ namespace Larsen
             Ecoule = 0;
             attendreLeRelachement = false;
             Auteur = heros.DernierCoupRecu;
+            SalleDeLaChute = run != null && run.Plan != null ? run.NumeroDeLaSalle : -1;
             MeilleurCombo = combo != null ? combo.Meilleur : 0;
             if (toile != null) toile.SetActive(true);
         }
@@ -129,7 +137,7 @@ namespace Larsen
             if (toile != null) toile.SetActive(false);
         }
 
-        // Relance la salle, tout de suite : le héros relevé, l'écran se ferme.
+        // Relance la run, tout de suite : le héros relevé, l'écran se ferme.
         public void Relancer()
         {
             if (relance == null)
@@ -190,6 +198,7 @@ namespace Larsen
 
             titre = Ecrire("Titre", r.tailleDuTitre, r.couleurDuTexte);
             titre.fontStyle = FontStyle.Bold;
+            salle = Ecrire("Salle", r.tailleDuTexteDeLEcran, r.couleurDuTexte);
             coup = Ecrire("Dernier coup", r.tailleDuTexteDeLEcran, r.couleurDuTexte);
             meilleur = Ecrire("Meilleur combo", r.tailleDuTexteDeLEcran, r.couleurDuTexte);
             bouton = Ecrire("Relancer", r.tailleDuTexteDeLEcran, r.couleurDuChoix);
@@ -199,12 +208,14 @@ namespace Larsen
             toile.SetActive(Ouvert);
         }
 
-        // Écrit ce que l'écran dit, et allume le bouton quand un geste relancerait la salle.
+        // Écrit ce que l'écran dit, et allume le bouton quand un geste relancerait la run.
         public void Actualiser()
         {
             if (toile == null || horloge == null || horloge.reglages == null) return;
             var r = horloge.reglages;
             titre.text = TITRE;
+            salle.text = SalleDeLaChute >= 1 ? string.Format(BandeauDeLArene.PHRASE_DE_LA_SALLE, SalleDeLaChute, run.NombreDeSalles) : "";
+            salle.gameObject.SetActive(salle.text.Length > 0);
             coup.text = string.IsNullOrEmpty(Auteur) ? "" : string.Format(PHRASE_DU_COUP, Auteur);
             coup.gameObject.SetActive(coup.text.Length > 0);
             meilleur.text = string.Format(PHRASE_DU_COMBO, MeilleurCombo);
