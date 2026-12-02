@@ -123,6 +123,9 @@ namespace Larsen
         // Les réglages de la run à l'écran, que la run donne à la salle qu'elle joue : les repères au bord laissent la place
         // du compteur de la bourse ; nuls sans run reliée. Non sérialisés : la scène ne les porte pas.
         public ReglagesDeLaRun ReglagesDeLaRun { get; set; }
+        // Les réglages du boss, que le boss donne à la salle pendant son combat : les repères au bord laissent la place de
+        // sa barre ; nuls hors du combat. Non sérialisés : la scène ne les porte pas.
+        public ReglagesDuBoss BarreDuBoss { get; set; }
         // Le nombre d'emplacements de ce que porte le héros ; 0 sans butin du seuil relié, ou si le butin est refusé.
         public int Emplacements
         {

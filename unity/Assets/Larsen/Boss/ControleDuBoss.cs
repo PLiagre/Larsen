@@ -29,6 +29,8 @@ namespace Larsen
     //     l'étourdit. Le combat suspendu au moment de la résolution, le coup est perdu.
     //   - Il marche droit sur le héros, à `vitesseDeMarche`, tant qu'aucune attaque n'est annoncée, qu'il n'est ni étourdi
     //     ni chancelant, jusqu'au contact des deux corps. Seule sa marche compte en secondes de jeu.
+    //   - Pendant le combat, la salle laisse la place de sa barre aux repères du bord (`BarreDuBoss`) et repère le boss
+    //     hors de l'écran.
     //   - Tombé, ses zones s'effacent et son corps disparaît. La durée du combat se compte en échantillons du morceau du
     //     boss, sans ceux passés combat suspendu.
     //   - `Remettre` retire le corps et les zones et revient au morceau des salles ; le cercle du boss se revoit selon la
@@ -239,6 +241,8 @@ namespace Larsen
             EchantillonsDuCombat = 0;
             dernierEchantillon = -1;
             salle.RetirerLeCercle();
+            salle.BarreDuBoss = Reglages;
+            salle.Reperer(corps.transform);
             Entrees++;
             EstEntre?.Invoke();
         }
@@ -463,8 +467,17 @@ namespace Larsen
             Compter();
             Vaincu = true;
             EffacerLesZones();
+            QuitterLaSalle();
             if (corps != null) corps.Montrer(false);
             EstVaincu?.Invoke();
+        }
+
+        // Hors du combat, la salle ne laisse plus la place de la barre et ne repère plus le boss.
+        void QuitterLaSalle()
+        {
+            if (salle == null) return;
+            salle.BarreDuBoss = null;
+            if (corps != null) salle.NePlusReperer(corps.transform);
         }
 
         // Retire le corps et les zones et revient au morceau des salles, si c'est le boss qui l'avait quitté. Le cercle du boss
@@ -472,6 +485,7 @@ namespace Larsen
         public void Remettre()
         {
             EffacerLesZones();
+            QuitterLaSalle();
             if (corps != null)
             {
                 corps.UnCoupEstRecu -= SurCoupRecu;

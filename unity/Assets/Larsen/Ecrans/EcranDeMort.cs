@@ -9,7 +9,8 @@ namespace Larsen
     // la pause et au-dessus du reste.
     //   - Il s'ouvre à l'image où le héros est tombé, et se ferme quand le héros est relevé.
     //   - Sous le titre, la salle de la chute : son rang et le nombre de salles de la run reliée, lus à l'ouverture, dans
-    //     la phrase du bandeau. Sans run reliée, la ligne est cachée.
+    //     la phrase du bandeau. Sans run reliée, la ligne est cachée. Quand le héros tombe pendant le combat du boss relié
+    //     (lu à l'ouverture), la ligne dit « Au boss » à la place de la salle, avec ou sans run.
     //   - Un seul geste relance : valider (le bouton sud ; Espace, Entrée) ou un clic. Il n'est lu qu'une fois passé
     //     `delaiAvantLaRelance` : la pression d'un combat qui finit ne relance pas la run avant que le joueur ait vu ce
     //     qui l'a fait tomber. Le bouton est éteint pendant ce délai, et s'allume quand le geste est lu.
@@ -30,6 +31,7 @@ namespace Larsen
         public const string PHRASE_DU_COMBO = "Meilleur combo : {0}";
         public const string BOUTON = "» Relancer la run";
         public const string PHRASE_DES_TOUCHES = "{0} : relancer";
+        public const string PHRASE_DU_BOSS = "Au boss";
 
         public HorlogeDuMorceau horloge;
         public ControleDuHeros heros;
@@ -37,6 +39,8 @@ namespace Larsen
         public Relance relance;
         [Tooltip("la run du héros : l'écran dit la salle où il tombe ; sans run, il ne dit pas de salle")]
         public ControleDeLaRun run;
+        [Tooltip("le boss : le héros tombé pendant son combat, l'écran le dit à la place de la salle")]
+        public ControleDuBoss boss;
 
         EntreesDuTemps entrees;
         GameObject toile;
@@ -53,6 +57,8 @@ namespace Larsen
         public int MeilleurCombo { get; private set; }
         // Le rang de la salle où le héros est tombé, lu à l'ouverture ; -1 sans run reliée, ou si son fichier est refusé.
         public int SalleDeLaChute { get; private set; } = -1;
+        // Le héros est tombé pendant le combat du boss relié, lu à l'ouverture.
+        public bool TombeAuBoss { get; private set; }
         // Vrai quand un geste relancerait la run à cette image.
         public bool RelancePossible => Ouvert && !attendreLeRelachement && heros != null && !heros.EntreesCoupees && Ecoule >= Delai;
 
@@ -124,6 +130,7 @@ namespace Larsen
             attendreLeRelachement = false;
             Auteur = heros.DernierCoupRecu;
             SalleDeLaChute = run != null && run.Plan != null ? run.NumeroDeLaSalle : -1;
+            TombeAuBoss = boss != null && boss.Engage;
             MeilleurCombo = combo != null ? combo.Meilleur : 0;
             if (toile != null) toile.SetActive(true);
         }
@@ -214,7 +221,8 @@ namespace Larsen
             if (toile == null || horloge == null || horloge.reglages == null) return;
             var r = horloge.reglages;
             titre.text = TITRE;
-            salle.text = SalleDeLaChute >= 1 ? string.Format(BandeauDeLArene.PHRASE_DE_LA_SALLE, SalleDeLaChute, run.NombreDeSalles) : "";
+            if (TombeAuBoss) salle.text = PHRASE_DU_BOSS;
+            else salle.text = SalleDeLaChute >= 1 ? string.Format(BandeauDeLArene.PHRASE_DE_LA_SALLE, SalleDeLaChute, run.NombreDeSalles) : "";
             salle.gameObject.SetActive(salle.text.Length > 0);
             coup.text = string.IsNullOrEmpty(Auteur) ? "" : string.Format(PHRASE_DU_COUP, Auteur);
             coup.gameObject.SetActive(coup.text.Length > 0);

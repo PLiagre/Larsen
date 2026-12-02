@@ -12,6 +12,10 @@ namespace Larsen
     //   - Les trois valeurs sont lues à l'ouverture : le nombre de salles du récit de la run, sa durée sur l'horloge audio
     //     (pauses retirées, en secondes entières arrondies vers le bas), et le meilleur combo, que la porte ne remet pas à
     //     zéro.
+    //   - Il s'ouvre aussi à l'image où le boss relié est tombé, en mode boss (`AuBoss`, lu à l'ouverture) : le titre est
+    //     « Boss vaincu », la ligne des salles est cachée, la durée est celle du combat du boss, lue sur l'horloge audio par
+    //     le boss (en secondes entières arrondies vers le bas), le meilleur combo comme pour la run, et le même bouton, au
+    //     même délai, avec le même geste. Il se ferme quand le boss n'est plus tombé.
     //   - Un seul geste repart : valider (le bouton sud ; Espace, Entrée) ou un clic. Il n'est lu qu'une fois passé
     //     `delaiAvantLaRelance` : la pression qui a franchi la dernière porte ne relance pas la run avant que le joueur ait
     //     lu l'écran. Le bouton est éteint pendant ce délai, et s'allume quand le geste est lu. La relance clôt la run et
@@ -32,6 +36,7 @@ namespace Larsen
         static readonly Vector2 MILIEU = new Rect(0, 0, 1, 1).center;
 
         public const string TITRE = "Run finie";
+        public const string TITRE_DU_BOSS = "Boss vaincu";
         public const string PHRASE_DES_SALLES = "Salles jouées : {0}";
         public const string PHRASE_DE_LA_DUREE = "Durée : {0} min {1:00} s";
         public const string PHRASE_DU_COMBO = "Meilleur combo : {0}";
@@ -44,6 +49,8 @@ namespace Larsen
         public Relance relance;
         [Tooltip("la run du héros : l'écran s'ouvre quand elle est finie")]
         public ControleDeLaRun run;
+        [Tooltip("le boss : l'écran s'ouvre aussi à sa chute, en « Boss vaincu »")]
+        public ControleDuBoss boss;
 
         EntreesDuTemps entrees;
         GameObject toile;
@@ -54,11 +61,13 @@ namespace Larsen
         bool combatPris, actionsCoupees;
 
         public bool Ouvert { get; private set; }
+        // L'écran s'est ouvert à la chute du boss, non à la fin de la run ; lu à l'ouverture.
+        public bool AuBoss { get; private set; }
         // Les secondes passées depuis l'ouverture.
         public float Ecoule { get; private set; }
-        // Les salles du récit de la run, lues à l'ouverture.
+        // Les salles du récit de la run, lues à l'ouverture ; 0 en mode boss.
         public int SallesJouees { get; private set; }
-        // La durée de la run en secondes entières, arrondies vers le bas, lue à l'ouverture.
+        // La durée de la run, ou du combat du boss en mode boss, en secondes entières arrondies vers le bas, lue à l'ouverture.
         public int SecondesJouees { get; private set; }
         // Le meilleur combo de la run, lu à l'ouverture.
         public int MeilleurCombo { get; private set; }
@@ -104,8 +113,8 @@ namespace Larsen
         // d'eux est enfoncé.
         public void Avancer(float dt, bool valide, bool tenu)
         {
-            if (heros == null || run == null) return;
-            if (!run.Finie)
+            if (heros == null) return;
+            if (!Tient())
             {
                 Fermer();
                 return;
@@ -126,14 +135,23 @@ namespace Larsen
             if (repartir) Relancer();
         }
 
+        bool RunFinie => run != null && run.Finie;
+
+        bool BossVaincu => boss != null && boss.Vaincu;
+
+        // L'écran doit être ouvert : la run est finie, ou le boss est tombé. Ouvert, il reste dans son mode : il se ferme
+        // quand la run n'est plus finie (mode run) ou que le boss n'est plus tombé (mode boss).
+        bool Tient() => Ouvert ? (AuBoss ? BossVaincu : RunFinie) : RunFinie || BossVaincu;
+
         void Ouvrir()
         {
             Construire();
             Ouvert = true;
             Ecoule = 0;
             attendreLeRelachement = false;
-            SallesJouees = run.Run.Recit.Salles.Count;
-            SecondesJouees = (int)TimeSpan.FromSeconds(Math.Floor(run.Duree)).TotalSeconds;
+            AuBoss = !RunFinie;
+            SallesJouees = AuBoss ? 0 : run.Run.Recit.Salles.Count;
+            SecondesJouees = AuBoss ? (int)Math.Floor(boss.DureeDuCombat) : (int)TimeSpan.FromSeconds(Math.Floor(run.Duree)).TotalSeconds;
             MeilleurCombo = combo != null ? combo.Meilleur : 0;
             combatPris = !heros.CombatSuspendu;
             if (toile != null) toile.SetActive(true);
@@ -170,7 +188,7 @@ namespace Larsen
                 return;
             }
             relance.Relancer();
-            if (run == null || !run.Finie) Fermer();
+            if (!Tient()) Fermer();
         }
 
         public void Construire()
@@ -238,8 +256,9 @@ namespace Larsen
             if (toile == null || horloge == null || horloge.reglages == null) return;
             var r = horloge.reglages;
             var ecoule = TimeSpan.FromSeconds(SecondesJouees);
-            titre.text = TITRE;
+            titre.text = AuBoss ? TITRE_DU_BOSS : TITRE;
             salles.text = string.Format(PHRASE_DES_SALLES, SallesJouees);
+            salles.gameObject.SetActive(!AuBoss);
             duree.text = string.Format(PHRASE_DE_LA_DUREE, (int)ecoule.TotalMinutes, ecoule.Seconds);
             meilleur.text = string.Format(PHRASE_DU_COMBO, MeilleurCombo);
             bouton.text = BOUTON;

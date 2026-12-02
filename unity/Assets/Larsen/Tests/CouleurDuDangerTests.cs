@@ -16,7 +16,9 @@ namespace Larsen.Tests
     // La couleur du danger ne sert qu'aux attaques ennemies : rien d'autre à l'écran ne tombe dans sa famille de
     // teintes. Le parcours lit toutes les couleurs que l'écran peut montrer (matières, réglages, première scène,
     // jauge de vie, compteur du combo, panneau des commandes et repères au bord fabriqués, mots compris), hors la matière du danger
-    // elle-même, et une palette qui en contient une est une faute.
+    // elle-même, et une palette qui en contient une est une faute. Il parcourt aussi les réglages du boss (les trois couleurs
+    // de sa barre) ; la barre du boss fabriquée, pleine puis entamée, est jugée par la même fonction dans
+    // `PlaceDeLaBarreDuBossTests`, où un boss est engagé.
     // L'auto-test prouve que le contrôle sait échouer : une palette rouge est refusée, une palette froide passe.
     public class CouleurDuDangerTests
     {
@@ -43,6 +45,7 @@ namespace Larsen.Tests
             SalleEnSceneTests.CHEMIN_DES_REGLAGES,
             ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES,
             RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN,
+            PlaceDeLaBarreDuBossTests.CHEMIN_DES_REGLAGES_DU_BOSS,
         };
 
         // Vrai quand `couleur` se lit comme `danger` : teinte voisine (distance circulaire), assez saturée, assez claire.
@@ -59,7 +62,7 @@ namespace Larsen.Tests
 
         // Une faute par couleur de la famille du danger, avec son origine et sa valeur ; une seule faute si rien n'a
         // été lu, car un parcours vide ne prouve rien.
-        static List<string> Fautes(IEnumerable<(string ou, Color couleur)> couleurs, Color danger)
+        public static List<string> Fautes(IEnumerable<(string ou, Color couleur)> couleurs, Color danger)
         {
             var lues = couleurs.ToList();
             if (lues.Count == 0) return new List<string> { "aucune couleur lue : le parcours ne prouve rien" };
@@ -80,7 +83,7 @@ namespace Larsen.Tests
             return danger;
         }
 
-        static Color CouleurDuDanger() => LeDanger().GetColor("_BaseColor");
+        public static Color CouleurDuDanger() => LeDanger().GetColor("_BaseColor");
 
         // Les couleurs qu'une matière peut montrer : la base, la teinte, et l'émission si elle est allumée.
         static IEnumerable<(string ou, Color couleur)> CouleursDeLaMatiere(string ou, Material matiere)
@@ -513,6 +516,27 @@ namespace Larsen.Tests
 
             var rouge = lues.Select(l => (l.ou, couleur: new Color(1, 0.2f, 0.1f))).ToList();
             Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "un compteur ou des mots rouges ne sont pas vus");
+        }
+
+        // Les trois couleurs de la barre du boss (la part, le fond d'une part, la part éteinte) sont lues dans les réglages du
+        // boss, entrent dans le parcours de l'écran, et aucune ne se lit comme le danger ; la même couleur rendue rouge serait
+        // vue.
+        [Test]
+        public void LesCouleursDeLaBarreDuBossSontLuesEtNeSontPasDeLaFamilleDuDanger()
+        {
+            string chemin = PlaceDeLaBarreDuBossTests.CHEMIN_DES_REGLAGES_DU_BOSS;
+            var lues = CouleursDuReglage(chemin).ToList();
+            Assert.That(lues.Select(l => l.ou), Is.EquivalentTo(new[]
+            {
+                chemin + " couleurDeLaPart", chemin + " couleurDuFondDeLaPart", chemin + " couleurDUnePartEteinte",
+            }), "les couleurs lues ne sont pas celles de la barre du boss : le contrôle ne prouve rien");
+            Assert.That(lues.Select(l => l.couleur.a), Is.All.GreaterThan(0f), "une couleur de la barre est transparente : elle ne se voit pas, le contrôle ne prouve rien");
+            Assert.That(CouleursDeLEcran().Select(c => c.ou), Has.Some.EqualTo(chemin + " couleurDeLaPart"), "le parcours de l'écran ne lit pas les réglages du boss");
+            var fautes = Fautes(lues, CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "des couleurs de la barre du boss se lisent comme le danger :\n" + string.Join("\n", fautes));
+
+            var rouge = lues.Select(l => (l.ou, couleur: new Color(1, 0.2f, 0.1f))).ToList();
+            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "une barre rouge n'est pas vue");
         }
 
         // Les couleurs lues qui ne sont pas parmi `permises` : une faute par couleur, avec son origine ; une seule faute si rien

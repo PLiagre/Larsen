@@ -338,6 +338,108 @@ namespace Larsen.Tests
             VoirLePanneauEntier("après la mort et la relance");
         }
 
+        // Le panneau face au boss, dans l'arène du boss montée loin de l'arène : entier avant l'entrée, réduit à son rappel
+        // pendant le combat comme pendant une run partie, caché le boss tombé, entier de nouveau une fois le boss remis.
+        public class FaceAuBoss : BossEnSceneEnEssai
+        {
+            PanneauDesCommandes panneauDuBoss;
+
+            // Monte l'arène et pose le panneau, relié au héros, à la salle, à la run et au boss, puis le fabrique.
+            void Preparer()
+            {
+                Monter();
+                panneauDuBoss = Poser(new GameObject("Panneau d'essai")).AddComponent<PanneauDesCommandes>();
+                panneauDuBoss.heros = controle;
+                panneauDuBoss.salle = salle;
+                panneauDuBoss.run = run;
+                panneauDuBoss.boss = boss;
+                panneauDuBoss.NomDeLaTouche = Azerty;
+                panneauDuBoss.Fabriquer();
+                panneauDuBoss.Actualiser();
+            }
+
+            // Une image du jeu, puis celle du panneau.
+            void ImageEtPanneau()
+            {
+                Image(ProchaineImage);
+                panneauDuBoss.Actualiser();
+            }
+
+            void VoirLePanneauEntier(string quand)
+            {
+                Assert.That(panneauDuBoss.Visible, Is.True, "le panneau entier ne se voit pas, " + quand);
+                Assert.That(panneauDuBoss.RappelVisible, Is.False, "le rappel se voit avec le panneau, " + quand);
+                Assert.That(panneauDuBoss.Textes, Has.All.Matches<Text>(t => t.enabled), "un texte du panneau est caché, " + quand);
+            }
+
+            void VoirLeRappelSeul(string quand)
+            {
+                Assert.That(panneauDuBoss.Toile.enabled, Is.True, "la toile est éteinte, " + quand);
+                Assert.That(panneauDuBoss.RappelVisible, Is.True, "le rappel ne se voit pas, " + quand);
+                Assert.That(panneauDuBoss.Visible, Is.False, "le panneau entier se voit, " + quand);
+                Assert.That(panneauDuBoss.Textes, Has.All.Matches<Text>(t => !t.enabled), "un texte du panneau se voit, " + quand);
+            }
+
+            // Vide la part en cours ; joue jusqu'à la phase suivante, ou jusqu'à la chute si c'était le final.
+            void PasserALaPhaseSuivanteOuTomber()
+            {
+                int phase = Combat.Phase;
+                ViderLaPart();
+                JouerJusqua(() => boss.Vaincu || Combat.Phase > phase, 10, "la phase " + (phase + 1) + " n'arrive pas, et le boss ne tombe pas");
+            }
+
+            [Test]
+            public void LePanneauEstEntierAvantLEntreeEtNeLaisseQueLeRappelPendantLeCombat()
+            {
+                Preparer();
+                Assert.That(run.Partie, Is.False, "la run est partie : le test ne prouve rien");
+                Assert.That(boss.Engage, Is.False, "le boss est engagé avant l'entrée : le test ne prouve rien");
+                VoirLePanneauEntier("avant l'entrée du boss");
+
+                Entrer();
+                ImageEtPanneau();
+                Assert.That(boss.Engage, Is.True, "le boss n'est pas engagé : le test ne prouve rien");
+                Assert.That(run.Partie, Is.False, "la run est partie : le panneau serait réduit sans le boss, le test ne prouve rien");
+                VoirLeRappelSeul("pendant le combat du boss");
+                AttendreLaPremierePhase();
+                panneauDuBoss.Actualiser();
+                VoirLeRappelSeul("en pleine phase");
+            }
+
+            [Test]
+            public void LeBossTombeLePanneauEtLeRappelSeCachent()
+            {
+                Preparer();
+                Entrer();
+                AttendreLaPremierePhase();
+                panneauDuBoss.Actualiser();
+                VoirLeRappelSeul("avant la chute du boss");
+                while (!boss.Vaincu)
+                {
+                    PasserALaPhaseSuivanteOuTomber();
+                    panneauDuBoss.Actualiser();
+                }
+                Assert.That(panneauDuBoss.Toile.enabled, Is.False, "le boss tombé, la toile reste allumée sous l'écran de sa défaite");
+                Assert.That(panneauDuBoss.Visible || panneauDuBoss.RappelVisible, Is.False, "le boss tombé, le panneau ou le rappel reste affiché");
+            }
+
+            [Test]
+            public void ApresLaRemiseLePanneauRevientEntier()
+            {
+                Preparer();
+                Entrer();
+                AttendreLaPremierePhase();
+                panneauDuBoss.Actualiser();
+                VoirLeRappelSeul("pendant le combat du boss");
+                boss.Remettre();
+                salle.Remettre();
+                ImageEtPanneau();
+                Assert.That(boss.Engage, Is.False);
+                Assert.That(run.Partie, Is.False, "la run est partie : le test ne prouve rien");
+                VoirLePanneauEntier("après la remise du boss");
+            }
+        }
+
         // Le texte attendu du rappel, lu dans la ligne `Ouvrir` du panneau.
         string RappelAttendu()
         {

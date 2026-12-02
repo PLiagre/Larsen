@@ -501,38 +501,54 @@ namespace Larsen.Tests
                 Assert.That(fin.Toile, Is.Not.Null, "l'écran de fin n'a pas de toile");
                 fin.Toile.gameObject.SetActive(true);
                 fin.Actualiser();
+                var cadre = fin.Panneau.rectTransform;
+
+                // Les textes montrés tiennent dans le panneau et chacun sur sa ligne : ceux de la run, puis ceux du mode boss, sans
+                // la ligne des salles.
+                Rect Verifier(string quand, bool auBoss)
+                {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(fin.Panneau.rectTransform);
+                    var ecran = new Vector2(largeur * temps.hauteurDeReference / hauteur, temps.hauteurDeReference);
+                    var mesure = cadre.rect;
+                    Assert.That(mesure.width, Is.GreaterThan(0));
+                    Assert.That(mesure.height, Is.GreaterThan(0), "le panneau n'a pas de hauteur : ses textes ne sont pas mis en page, " + quand);
+                    Assert.That(mesure.width, Is.LessThanOrEqualTo(ecran.x), "le panneau déborde de l'écran en largeur à " + largeur + " × " + hauteur + ", " + quand);
+                    Assert.That(mesure.height, Is.LessThanOrEqualTo(ecran.y), "le panneau déborde de l'écran en hauteur à " + largeur + " × " + hauteur + ", " + quand);
+
+                    var textes = fin.Panneau.GetComponentsInChildren<Text>(false);
+                    Assert.That(textes.Length, Is.GreaterThanOrEqualTo(auBoss ? 5 : 6), "le panneau n'a pas ses textes : le contrôle ne prouve rien, " + quand);
+                    var coins = new Vector3[4];
+                    foreach (var texte in textes)
+                    {
+                        Assert.That(texte.text, Is.Not.Empty, texte.name + " est vide, " + quand);
+                        texte.rectTransform.GetWorldCorners(coins);
+                        foreach (var coin in coins)
+                        {
+                            var dansLePanneau = (Vector2)cadre.InverseTransformPoint(coin);
+                            Assert.That(dansLePanneau.x, Is.InRange(mesure.xMin - 0.5f, mesure.xMax + 0.5f), texte.name + " sort du panneau, " + quand);
+                            Assert.That(dansLePanneau.y, Is.InRange(mesure.yMin - 0.5f, mesure.yMax + 0.5f), texte.name + " sort du panneau, " + quand);
+                        }
+                        Assert.That(texte.preferredHeight, Is.LessThanOrEqualTo(texte.rectTransform.rect.height + 0.5f), texte.name + " déborde en hauteur : " + texte.text + ", " + quand);
+                    }
+                    foreach (var texte in new[] { fin.Titre, fin.Salles, fin.Duree, fin.Meilleur, fin.Bouton })
+                        if (texte.gameObject.activeInHierarchy)
+                            Assert.That(texte.preferredWidth, Is.LessThanOrEqualTo(texte.rectTransform.rect.width), texte.name + " revient à la ligne : " + texte.text + ", " + quand);
+                    return mesure;
+                }
+
                 fin.Salles.text = string.Format(EcranDeFin.PHRASE_DES_SALLES, 12);
                 fin.Duree.text = string.Format(EcranDeFin.PHRASE_DE_LA_DUREE, 123, 45);
                 fin.Meilleur.text = string.Format(EcranDeFin.PHRASE_DU_COMBO, 999);
-                LayoutRebuilder.ForceRebuildLayoutImmediate(fin.Panneau.rectTransform);
+                var panneau = Verifier("la run finie", false);
 
-                var toile = new Vector2(largeur * temps.hauteurDeReference / hauteur, temps.hauteurDeReference);
-                var cadre = fin.Panneau.rectTransform;
-                var panneau = cadre.rect;
-                Assert.That(panneau.width, Is.GreaterThan(0));
-                Assert.That(panneau.height, Is.GreaterThan(0), "le panneau n'a pas de hauteur : ses textes ne sont pas mis en page");
-                Assert.That(panneau.width, Is.LessThanOrEqualTo(toile.x), "le panneau déborde de l'écran en largeur à " + largeur + " × " + hauteur);
-                Assert.That(panneau.height, Is.LessThanOrEqualTo(toile.y), "le panneau déborde de l'écran en hauteur à " + largeur + " × " + hauteur);
-
-                var textes = fin.Panneau.GetComponentsInChildren<Text>(true);
-                Assert.That(textes.Length, Is.GreaterThanOrEqualTo(6), "le panneau n'a pas ses textes : le contrôle ne prouve rien");
-                var coins = new Vector3[4];
-                foreach (var texte in textes)
-                {
-                    Assert.That(texte.text, Is.Not.Empty, texte.name + " est vide");
-                    texte.rectTransform.GetWorldCorners(coins);
-                    foreach (var coin in coins)
-                    {
-                        var dansLePanneau = (Vector2)cadre.InverseTransformPoint(coin);
-                        Assert.That(dansLePanneau.x, Is.InRange(panneau.xMin - 0.5f, panneau.xMax + 0.5f), texte.name + " sort du panneau");
-                        Assert.That(dansLePanneau.y, Is.InRange(panneau.yMin - 0.5f, panneau.yMax + 0.5f), texte.name + " sort du panneau");
-                    }
-                    Assert.That(texte.preferredHeight, Is.LessThanOrEqualTo(texte.rectTransform.rect.height + 0.5f), texte.name + " déborde en hauteur : " + texte.text);
-                }
-                foreach (var texte in new[] { fin.Titre, fin.Salles, fin.Duree, fin.Meilleur, fin.Bouton })
-                    Assert.That(texte.preferredWidth, Is.LessThanOrEqualTo(texte.rectTransform.rect.width), texte.name + " revient à la ligne : " + texte.text);
+                // Le mode boss : « Boss vaincu », sans la ligne des salles, la durée la plus longue et le combo à trois chiffres.
+                fin.Titre.text = EcranDeFin.TITRE_DU_BOSS;
+                fin.Salles.gameObject.SetActive(false);
+                Verifier("le boss vaincu", true);
+                Assert.That(fin.Titre.text, Is.EqualTo("Boss vaincu"));
 
                 // Un panneau six fois plus étroit fait revenir une ligne à la ligne : le contrôle sait échouer.
+                fin.Salles.gameObject.SetActive(true);
                 cadre.sizeDelta = new Vector2(panneau.width / 6, 0);
                 LayoutRebuilder.ForceRebuildLayoutImmediate(cadre);
                 Assert.That(fin.Duree.preferredWidth, Is.GreaterThan(fin.Duree.rectTransform.rect.width), "un panneau étroit ne fait pas revenir la durée à la ligne : le contrôle ne prouve rien");

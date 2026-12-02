@@ -24,6 +24,11 @@ namespace Larsen
     //   - Tout est caché quand aucune run n'est partie ou qu'elle est finie (l'écran de fin a la parole), tant que la salle
     //     n'est pas nettoyée, quand aucune porte n'est ouverte, quand un écran a pris la main (la pause ouverte) et quand
     //     le héros est tombé.
+    //   - Un mot de plus, « boss », se tient au-dessus du cercle du boss tant que ce cercle se voit (`CercleOuvert` du boss
+    //     relié), le héros debout et aucun écran n'ayant pris la main, run partie ou non. Il est fait comme les mots des
+    //     portes : même fond, mêmes tailles et couleurs, placé par `Placer` hors de l'interface ; faux, il se cache. Il
+    //     n'est ni dans `Mots` ni dans `Places` : `MotDuBoss` et `PlaceDuMotDuBoss` le disent à part. La toile s'allume
+    //     pour lui seul.
     //   - La toile ne reçoit aucune entrée : aucun EventSystem, aucune image ne reçoit de rayon. Elle passe sous la pause et
     //     l'écran de mort. `Mots` et `Places` disent ce qui est montré, dans l'ordre des portes.
     // Les tailles, la hauteur, la marge et les couleurs viennent des réglages de la run ; les rectangles de l'interface, de
@@ -36,6 +41,7 @@ namespace Larsen
         public const string MOT_DE_LA_FIN = "fin";
         // Une promesse sans emplacement (le premier objet) : une porte n'en propose jamais, le mot reste honnête.
         public const string MOT_D_UN_OBJET = "objet";
+        public const string MOT_DU_BOSS = "boss";
 
         // Sous la pause et l'écran de mort, comme le bandeau.
         const int ORDRE_DE_LA_TOILE = -1;
@@ -47,6 +53,8 @@ namespace Larsen
         [Tooltip("la salle dont les portes portent les mots")]
         public ControleDeLaSalle salle;
         public ControleDuHeros heros;
+        [Tooltip("le boss : tant que son cercle se voit, son mot se tient au-dessus")]
+        public ControleDuBoss boss;
         [Tooltip("la caméra qui projette les portes ; sans elle, la caméra principale")]
         public Camera vue;
 
@@ -55,12 +63,18 @@ namespace Larsen
         readonly List<Text> textes = new List<Text>();
         readonly List<string> mots = new List<string>();
         readonly List<Rect> places = new List<Rect>();
+        Image fondDuBoss;
+        Text texteDuBoss;
 
         public Canvas Toile => toile != null ? toile.GetComponent<Canvas>() : null;
         // Le mot de chaque porte montrée, dans l'ordre des portes ; vide quand rien n'est montré.
         public IReadOnlyList<string> Mots => mots;
         // La place de chaque mot montré, en pixels d'écran depuis le coin bas gauche, dans le même ordre que `Mots`.
         public IReadOnlyList<Rect> Places => places;
+        // Le mot du boss, quand le cercle du boss se voit et que son mot a une place ; vide sinon. À part des portes.
+        public string MotDuBoss { get; private set; } = "";
+        // La place du mot du boss, en pixels d'écran depuis le coin bas gauche ; nulle quand il est caché.
+        public Rect PlaceDuMotDuBoss { get; private set; }
 
         Camera Vue => vue != null ? vue : Camera.main;
 
@@ -72,6 +86,8 @@ namespace Larsen
             toile = null;
             fonds.Clear();
             textes.Clear();
+            fondDuBoss = null;
+            texteDuBoss = null;
         }
 
         // Ce que dit une porte de la run : « cuivre » pour une salle qui paie du cuivre, le nom de l'emplacement pour une
@@ -159,18 +175,45 @@ namespace Larsen
         {
             mots.Clear();
             places.Clear();
+            MotDuBoss = "";
+            PlaceDuMotDuBoss = Rect.zero;
             var camera = Vue;
-            bool pret = reglages != null && run != null && salle != null && heros != null && heros.reglages != null && camera != null && largeur > 0 && hauteur > 0;
+            bool pretPourLeBoss = reglages != null && heros != null && heros.reglages != null && camera != null && largeur > 0 && hauteur > 0;
+            bool pret = pretPourLeBoss && run != null && salle != null;
             if (pret && run.Partie && !run.Finie && salle.Etat == EtatDeLaSalle.Nettoyee && !heros.EntreesCoupees && !heros.Tombe)
                 Poser(camera, largeur, hauteur);
+            if (pretPourLeBoss && boss != null && boss.CercleOuvert && !heros.EntreesCoupees && !heros.Tombe)
+                PoserLeMotDuBoss(camera, largeur, hauteur);
             Montrer();
+        }
+
+        // Les rectangles de l'interface que les mots évitent, avec les entrées que la salle leur donne ; sans salle, ceux du
+        // héros seuls.
+        List<Rect> InterfaceDeLEcran(int largeur, int hauteur)
+        {
+            var horloge = heros.horloge;
+            return ReperesAuBord.RectanglesDeLInterface(heros.reglages, horloge != null ? horloge.couches : null,
+                salle != null ? salle.ReglagesDuButin : null, salle != null ? salle.Emplacements : 0, largeur, hauteur, reglages,
+                salle != null ? salle.BarreDuBoss : null);
+        }
+
+        // Cherche la place du mot du boss : au-dessus du centre de son cercle, relevé de `hauteurDesMots`.
+        void PoserLeMotDuBoss(Camera camera, int largeur, int hauteur)
+        {
+            if (boss.cercle == null) return;
+            var point = boss.cercle.position + Vector3.up * reglages.hauteurDesMots;
+            // La caméra regarde vers ses z négatifs.
+            if (!(camera.worldToCameraMatrix.MultiplyPoint(point).z < -camera.nearClipPlane)) return;
+            var ecran = ReperesAuBord.PointALEcran(camera, largeur, hauteur, point);
+            if (!Placer(ecran, reglages, InterfaceDeLEcran(largeur, hauteur), largeur, hauteur, out var place)) return;
+            MotDuBoss = MOT_DU_BOSS;
+            PlaceDuMotDuBoss = place;
         }
 
         // Cherche la place du mot de chaque porte ouverte que la run propose.
         void Poser(Camera camera, int largeur, int hauteur)
         {
             var portes = run.Run.Portes;
-            var horloge = heros.horloge;
             List<Rect> interfaceDeLEcran = null;
             for (int i = 0; i <= 1; i++)
             {
@@ -179,9 +222,7 @@ namespace Larsen
                 var point = battant.transform.position + Vector3.up * reglages.hauteurDesMots;
                 // La caméra regarde vers ses z négatifs.
                 if (!(camera.worldToCameraMatrix.MultiplyPoint(point).z < -camera.nearClipPlane)) continue;
-                if (interfaceDeLEcran == null)
-                    interfaceDeLEcran = ReperesAuBord.RectanglesDeLInterface(heros.reglages, horloge != null ? horloge.couches : null, salle.ReglagesDuButin,
-                        salle.Emplacements, largeur, hauteur, reglages);
+                if (interfaceDeLEcran == null) interfaceDeLEcran = InterfaceDeLEcran(largeur, hauteur);
                 var ecran = ReperesAuBord.PointALEcran(camera, largeur, hauteur, point);
                 if (!Placer(ecran, reglages, interfaceDeLEcran, largeur, hauteur, out var place)) continue;
                 mots.Add(Mot(portes[i]));
@@ -189,10 +230,12 @@ namespace Larsen
             }
         }
 
-        // Pose un fond et son texte par mot montré, cache les autres, et éteint la toile quand rien ne se montre.
+        // Pose un fond et son texte par mot montré, cache les autres, et éteint la toile quand rien ne se montre : ni mot de
+        // porte, ni mot du boss.
         void Montrer()
         {
-            if (mots.Count > 0) Fabriquer();
+            bool montreLeBoss = MotDuBoss.Length > 0;
+            if (mots.Count > 0 || montreLeBoss) Fabriquer();
             if (toile == null) return;
             Garnir(mots.Count);
             for (int i = 0; i < fonds.Count; i++)
@@ -205,43 +248,61 @@ namespace Larsen
                 rect.anchoredPosition = places[i].center;
                 textes[i].text = mots[i];
             }
-            Toile.enabled = mots.Count > 0;
+            if (montreLeBoss && fondDuBoss == null) fondDuBoss = NouveauFond("Fond du mot du boss", out texteDuBoss);
+            if (fondDuBoss != null)
+            {
+                fondDuBoss.gameObject.SetActive(montreLeBoss);
+                if (montreLeBoss)
+                {
+                    var rect = fondDuBoss.rectTransform;
+                    rect.sizeDelta = PlaceDuMotDuBoss.size;
+                    rect.anchoredPosition = PlaceDuMotDuBoss.center;
+                    texteDuBoss.text = MotDuBoss;
+                }
+            }
+            Toile.enabled = mots.Count > 0 || montreLeBoss;
         }
 
-        // Fabrique les fonds qui manquent pour qu'il y en ait `nombre` : un rectangle plein de la taille d'un mot, ancré au
-        // coin bas gauche de l'écran, pivoté sur son milieu, et son texte centré dedans.
+        // Fabrique les fonds qui manquent pour qu'il y en ait `nombre`.
         void Garnir(int nombre)
         {
             while (fonds.Count < nombre)
             {
-                var fond = new GameObject("Fond d'un mot", typeof(Image)).GetComponent<Image>();
-                fond.transform.SetParent(toile.transform, false);
-                var rect = fond.rectTransform;
-                rect.anchorMin = rect.anchorMax = Vector2.zero;
-                rect.pivot = Vector2.one * MOITIE;
-                rect.sizeDelta = new Vector2(reglages.largeurDUnMot, reglages.hauteurDUnMot);
-                fond.color = reglages.couleurDuFondDesMots;
-                fond.raycastTarget = false;
-
-                var texte = new GameObject("Mot", typeof(Text)).GetComponent<Text>();
-                texte.transform.SetParent(fond.transform, false);
-                var cadre = texte.rectTransform;
-                cadre.anchorMin = Vector2.zero;
-                cadre.anchorMax = Vector2.one;
-                cadre.offsetMin = new Vector2(reglages.rembourrageDesMots, reglages.rembourrageDesMots);
-                cadre.offsetMax = new Vector2(-reglages.rembourrageDesMots, -reglages.rembourrageDesMots);
-                texte.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                texte.fontSize = reglages.tailleDuTexteDesMots;
-                texte.alignment = TextAnchor.MiddleCenter;
-                texte.horizontalOverflow = HorizontalWrapMode.Overflow;
-                texte.verticalOverflow = VerticalWrapMode.Overflow;
-                texte.color = reglages.couleurDesMots;
-                texte.raycastTarget = false;
-
-                fond.gameObject.SetActive(false);
-                fonds.Add(fond);
+                fonds.Add(NouveauFond("Fond d'un mot", out var texte));
                 textes.Add(texte);
             }
+        }
+
+        // Un fond de mot, éteint : un rectangle plein de la taille d'un mot, ancré au coin bas gauche de l'écran, pivoté sur
+        // son milieu, et son texte centré dedans.
+        Image NouveauFond(string nom, out Text texte)
+        {
+            var fond = new GameObject(nom, typeof(Image)).GetComponent<Image>();
+            fond.transform.SetParent(toile.transform, false);
+            var rect = fond.rectTransform;
+            rect.anchorMin = rect.anchorMax = Vector2.zero;
+            rect.pivot = Vector2.one * MOITIE;
+            rect.sizeDelta = new Vector2(reglages.largeurDUnMot, reglages.hauteurDUnMot);
+            fond.color = reglages.couleurDuFondDesMots;
+            fond.raycastTarget = false;
+
+            texte = new GameObject("Mot", typeof(Text)).GetComponent<Text>();
+            texte.transform.SetParent(fond.transform, false);
+            var cadre = texte.rectTransform;
+            cadre.anchorMin = Vector2.zero;
+            cadre.anchorMax = Vector2.one;
+            cadre.offsetMin = new Vector2(reglages.rembourrageDesMots, reglages.rembourrageDesMots);
+            cadre.offsetMax = new Vector2(-reglages.rembourrageDesMots, -reglages.rembourrageDesMots);
+            texte.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            texte.fontSize = reglages.tailleDuTexteDesMots;
+            texte.alignment = TextAnchor.MiddleCenter;
+            texte.horizontalOverflow = HorizontalWrapMode.Overflow;
+            texte.verticalOverflow = VerticalWrapMode.Overflow;
+            texte.color = reglages.couleurDesMots;
+            texte.raycastTarget = false;
+
+            fond.gameObject.SetActive(false);
+            return fond;
         }
 
         static void Detruire(Object objet)
