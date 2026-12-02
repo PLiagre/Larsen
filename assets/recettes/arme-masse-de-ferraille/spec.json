@@ -1,0 +1,14 @@
+{
+  "id": "arme-masse-de-ferraille",
+  "categorie": "3d",
+  "classe": "arme",
+  "slot": "arme:masse-de-ferraille",
+  "fournisseur": "blender",
+  "hauteur_cible_m": 0.75,
+  "budget_triangles": 3500,
+  "effet_joueur": true,
+  "lods": false,
+  "script_blender": "generer.py",
+  "sortie": "unity/Assets/Larsen/Assets/3d/arme-masse-de-ferraille",
+  "prompt": "Modèle 3D stylisé de l'arme de mêlée commune « Masse de ferraille » pour Larsen (viking électro d'un futur en ruine) : masse nordique courte et trapue en acier riveté, tête octogonale lourde assemblée de plaques de ferraille biseautées et rivetées autour d'un vieux culot de transformateur écrasé aux tôles feuilletées tordues, hérissée d'écrous hexagonaux massifs et ligaturée par deux colliers métalliques boulonnés et quatre attelles sur un manche court en bois charbonné cerclé d'acier et enroulé de câble tressé gris sombre. Aucune bobine lumineuse (0 couche musicale), silhouette lourde traduisant son bonus de +4 dégâts. Matériaux PBR sombres et froids (ferraille gris-acier patiné, rouille brune très sombre et désaturée strictement hors plage danger, bois noirci, câble gris sombre et arêtes gris-bleu givré cohérentes avec la rareté commune). Redressée sur une petite base d'appui octogonale stable, orientée -Y face avant, posée sur Z = 0, hauteur 0,75 m, générée de manière 100 % procédurale sous Blender 5.2 LTS sans IA générative."
+}
