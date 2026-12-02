@@ -21,8 +21,21 @@ namespace Larsen
     //     autre place), la forme prend le modèle rangé sous `objet:<nom>`, ou à défaut `arme:<nom>` (`HabillerObjet`), ou
     //     redevient la forme simple s'il n'en a pas. La forme garde sa place, sa teinte et sa visibilité : la cacher cache
     //     tout ce qu'elle porte. Les tailles viennent des réglages du butin et de ceux du décor (`ReglagesDuDecor`).
+    //   - Le son de l'interface : choisir ou valider une ligne de la pause, relancer depuis l'écran de mort ou de fin fait
+    //     sonner `sfx:ui_clic` s'il est au catalogue, à l'image où le compteur de l'écran monte ; sans lui, l'interface
+    //     reste muette. Les écrans ne changent pas.
     public sealed class HabilleurStudio : MonoBehaviour
     {
+        public const string SON_IMPACT = "impact";
+        public const string SON_PARADE = "parade";
+        public const string SON_DASH = "dash";
+        public const string SON_GESTE_JUSTE = "geste_juste";
+        public const string SON_ULTIME = "ultime";
+        public const string SON_COUP_RECU = "coup_recu";
+        public const string SON_DE_L_INTERFACE = "ui_clic";
+        // Les clés de son que l'habilleur joue.
+        public static readonly string[] SONS_JOUES =
+            { SON_IMPACT, SON_PARADE, SON_DASH, SON_GESTE_JUSTE, SON_ULTIME, SON_COUP_RECU, SON_DE_L_INTERFACE };
         public const string NOM_MODELE = "ModeleStudio";
         public const string NOM_SOCLE = "Socle de l'objet";
         public const string PREFIXE_OBJET = "objet:";
@@ -46,10 +59,17 @@ namespace Larsen
         readonly Dictionary<GameObject, Objet> objetsMontres = new Dictionary<GameObject, Objet>();
         // L'échelle de chaque plateau d'étal quand il a été habillé : un plateau qui change de taille est rhabillé.
         readonly Dictionary<GameObject, Vector3> plateauxHabilles = new Dictionary<GameObject, Vector3>();
+        // Les sons partis, par clé.
+        readonly Dictionary<string, int> sonsJoues = new Dictionary<string, int>();
+        // Le dernier compte vu de chaque écran, pour faire sonner chaque hausse une fois.
+        readonly Dictionary<Object, int> comptesDesEcrans = new Dictionary<Object, int>();
         ButinDuSeuil[] seuils;
         MarchandDeLaHalte[] marchands;
         ControleDeLaSalle[] salles;
         Mannequin[] mannequins;
+        EcranDuTemps[] pauses;
+        EcranDeMort[] morts;
+        EcranDeFin[] fins;
         GameObject piliers;
         bool sceneCherchee;
         ControleDuHeros herosSuivi;
@@ -87,6 +107,7 @@ namespace Larsen
             habilles.Clear();
             objetsMontres.Clear();
             plateauxHabilles.Clear();
+            comptesDesEcrans.Clear();
             piliers = null;
             sceneCherchee = false;
             DetacherHeros();
@@ -103,12 +124,46 @@ namespace Larsen
             else if (herosSuivi.CoupsPortes != coupsPortesConnus)
             {
                 if (herosSuivi.CoupsPortes > coupsPortesConnus)
-                    JouerSon("impact");
+                    JouerSon(SON_IMPACT);
                 coupsPortesConnus = herosSuivi.CoupsPortes;
             }
             AppliquerAuxEnnemis();
             AppliquerAuButin();
             AppliquerAuDecor();
+            SuivreLInterface();
+        }
+
+        // Fait sonner `ui_clic` une fois par hausse du compteur de chaque écran (la pause, l'écran de mort, l'écran de fin)
+        // depuis la dernière fois. Un écran vu pour la première fois prend son compte sans rien jouer ; une baisse ne joue
+        // rien.
+        public void SuivreLInterface()
+        {
+            if (catalogue == null) return;
+            ChercherLaScene();
+            foreach (var pause in pauses)
+            {
+                if (pause == null) sceneCherchee = false;
+                else SuivreLeCompte(pause, pause.Choix);
+            }
+            foreach (var mort in morts)
+            {
+                if (mort == null) sceneCherchee = false;
+                else SuivreLeCompte(mort, mort.Validations);
+            }
+            foreach (var fin in fins)
+            {
+                if (fin == null) sceneCherchee = false;
+                else SuivreLeCompte(fin, fin.Validations);
+            }
+        }
+
+        void SuivreLeCompte(Object ecran, int compte)
+        {
+            if (comptesDesEcrans.TryGetValue(ecran, out int vu))
+            {
+                for (int i = vu; i < compte; i++) JouerSon(SON_DE_L_INTERFACE);
+            }
+            comptesDesEcrans[ecran] = compte;
         }
 
         public void AppliquerDansLaScene()
@@ -154,8 +209,8 @@ namespace Larsen
             }
         }
 
-        // Retrouve une fois par scène le seuil, l'étal, les salles et le mannequin ; un composant détruit fait chercher de
-        // nouveau.
+        // Retrouve une fois par scène le seuil, l'étal, les salles, le mannequin et les écrans ; un composant détruit fait
+        // chercher de nouveau.
         void ChercherLaScene()
         {
             if (sceneCherchee && seuils != null) return;
@@ -163,6 +218,9 @@ namespace Larsen
             marchands = Object.FindObjectsByType<MarchandDeLaHalte>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             salles = Object.FindObjectsByType<ControleDeLaSalle>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             mannequins = Object.FindObjectsByType<Mannequin>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            pauses = Object.FindObjectsByType<EcranDuTemps>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            morts = Object.FindObjectsByType<EcranDeMort>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            fins = Object.FindObjectsByType<EcranDeFin>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             sceneCherchee = true;
         }
 
@@ -517,16 +575,19 @@ namespace Larsen
 
         void SurGesteDuHeros(GesteDuHeros geste)
         {
-            if (geste.Action == ActionDuHeros.Dash) JouerSon("dash");
-            else if (geste.Action == ActionDuHeros.Parade) JouerSon("parade");
-            else if (geste.Action == ActionDuHeros.Ultime) JouerSon("ultime");
-            if (geste.SurLeTemps) JouerSon("geste_juste");
+            if (geste.Action == ActionDuHeros.Dash) JouerSon(SON_DASH);
+            else if (geste.Action == ActionDuHeros.Parade) JouerSon(SON_PARADE);
+            else if (geste.Action == ActionDuHeros.Ultime) JouerSon(SON_ULTIME);
+            if (geste.SurLeTemps) JouerSon(SON_GESTE_JUSTE);
         }
 
         void SurCoupRecu(int degats)
         {
-            if (degats > 0) JouerSon("coup_recu");
+            if (degats > 0) JouerSon(SON_COUP_RECU);
         }
+
+        // Le nombre de fois où la banque `cle` a fait partir un son ; 0 si jamais.
+        public int Joues(string cle) => cle != null && sonsJoues.TryGetValue(cle, out int n) ? n : 0;
 
         void JouerSon(string cle)
         {
@@ -543,6 +604,7 @@ namespace Larsen
                 sourceAudio.playOnAwake = false;
                 sourceAudio.spatialBlend = 0;
             }
+            sonsJoues[cle] = Joues(cle) + 1;
             sourceAudio.PlayOneShot(clip);
         }
 

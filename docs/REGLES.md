@@ -5512,6 +5512,12 @@ proportions, et posé au bas de cette boîte :
 portes, l'étal et le mannequin gardent leur corps d'origine. Une porte fermée
 arrête le héros par son corps, qu'elle montre son pan ou son modèle.
 
+**Le son de l'interface.** Choisir une autre ligne de la pause ou en valider
+une, relancer depuis l'écran de mort ou l'écran de fin fait sonner `sfx:ui_clic`
+(une variation du catalogue, tour à tour) à l'image du geste, s'il est au
+catalogue ; sinon l'interface reste muette, comme aujourd'hui. Il ne change rien
+à ce que l'écran fait.
+
 ### Les réglages du décor
 
 Ces chiffres vivent dans
