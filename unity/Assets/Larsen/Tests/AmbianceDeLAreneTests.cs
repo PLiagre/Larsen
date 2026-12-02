@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Lieu = Larsen.AmbianceDeLArene.Lieu;
 using Object = UnityEngine.Object;
 
@@ -16,6 +19,7 @@ namespace Larsen.Tests
     public class AmbianceDeLAreneTests
     {
         const float TOLERANCE = 1e-4f;
+        public const string CHEMIN_DU_DECOR = "Assets/Larsen/Rendu/Decor.mat";
         static readonly int EMISSION = Shader.PropertyToID("_EmissionColor");
 
         // L'ambiance d'essai : une lumière, un décor loin de tout, et la copie des réglages livrés.
@@ -89,6 +93,54 @@ namespace Larsen.Tests
                 for (int j = i + 1; j < lumieres.Length; j++)
                     Assert.That(Proche(lumieres[i], lumieres[j]), Is.False, "deux lumières livrées sont égales (" + i + ", " + j + ")");
             Assert.That(Proche(r.salle.couleurAmbiante, r.halte.couleurAmbiante) && Proche(r.salle.lueurDuDecor, r.halte.lueurDuDecor), Is.False, "la halte ne se distingue pas de la salle");
+        }
+
+        // La première scène pose une ambiance, reliée aux réglages livrés, au morceau, à la run, au boss et à la relance de la
+        // scène, qui fait battre sa seule lumière directionnelle et la lueur des rendus du décor, chacun en matière à émission.
+        // Au repos, la scène est déjà celle de la salle : sa lumière et son éclairage ambiant uni en ont les couleurs.
+        [Test]
+        public void LaScenePoseLAmbianceRelieeAuJeuEtDejaAuReposDeLaSalle()
+        {
+            var chemin = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).First();
+            bool dejaOuverte = SceneManager.GetSceneByPath(chemin).isLoaded;
+            var scene = dejaOuverte ? SceneManager.GetSceneByPath(chemin) : EditorSceneManager.OpenScene(chemin, OpenSceneMode.Additive);
+            var active = SceneManager.GetActiveScene();
+            try
+            {
+                T[] Dans<T>() where T : Component => scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<T>(true)).ToArray();
+                var ambiances = Dans<AmbianceDeLArene>();
+                Assert.That(ambiances, Has.Length.EqualTo(1), "la scène n'a pas une ambiance");
+                var a = ambiances[0];
+                Assert.That(a.reglages, Is.SameAs(ReglagesDeLAmbianceTests.ReglagesLivres()), "l'ambiance n'a pas les réglages livrés");
+                Assert.That(a.horloge, Is.SameAs(Dans<HorlogeDuMorceau>().Single()), "l'ambiance ne lit pas le morceau de la scène");
+                Assert.That(a.run, Is.SameAs(Dans<ControleDeLaRun>().Single()), "l'ambiance ne lit pas la run de la scène");
+                Assert.That(a.boss, Is.SameAs(Dans<ControleDuBoss>().Single()), "l'ambiance ne lit pas le boss de la scène");
+                Assert.That(a.relance, Is.SameAs(Dans<Relance>().Single()), "l'ambiance n'écoute pas la relance de la scène");
+
+                var directionnelles = Dans<Light>().Where(l => l.type == LightType.Directional).ToList();
+                Assert.That(directionnelles, Has.Count.EqualTo(1), "la scène n'a pas une seule lumière principale");
+                Assert.That(a.lumiere, Is.SameAs(directionnelles[0]), "l'ambiance ne fait pas battre la lumière principale");
+
+                var decor = AssetDatabase.LoadAssetAtPath<Material>(CHEMIN_DU_DECOR);
+                Assert.That(decor, Is.Not.Null, "la matière du décor n'est pas à " + CHEMIN_DU_DECOR);
+                Assert.That(decor.IsKeywordEnabled("_EMISSION"), Is.True, "la matière du décor n'a pas d'émission : sa lueur ne battrait pas");
+                var enDecor = Dans<Renderer>().Where(r => r.sharedMaterials.Contains(decor)).ToList();
+                Assert.That(enDecor, Is.Not.Empty, "aucun rendu de la scène ne porte la matière du décor");
+                Assert.That(a.decor, Is.EquivalentTo(enDecor), "l'ambiance ne fait pas battre tous les rendus du décor, ou en fait battre d'autres");
+
+                var salle = a.reglages.salle;
+                MemeCouleur(a.lumiere.color, salle.couleurDeLaLumiere, "la lumière de la scène au repos");
+                Assert.That(a.lumiere.intensity, Is.EqualTo(salle.intensiteDeLaLumiere).Within(TOLERANCE), "l'intensité de la lumière de la scène au repos");
+                MemeCouleur(decor.GetColor(EMISSION), salle.lueurDuDecor, "la lueur de la matière du décor au repos");
+                SceneManager.SetActiveScene(scene);
+                Assert.That(RenderSettings.ambientMode, Is.EqualTo(UnityEngine.Rendering.AmbientMode.Flat), "la scène ne s'éclaire pas d'un ambiant uni : l'ambiance ne le règle pas");
+                MemeCouleur(RenderSettings.ambientLight, salle.couleurAmbiante, "l'éclairage ambiant de la scène au repos");
+            }
+            finally
+            {
+                if (active.IsValid() && active.isLoaded) SceneManager.SetActiveScene(active);
+                if (!dejaOuverte) EditorSceneManager.CloseScene(scene, true);
+            }
         }
 
         // Les collisions et les places de la scène : chaque collisionneur (actif, déclencheur, boîte) et chaque transformée.
