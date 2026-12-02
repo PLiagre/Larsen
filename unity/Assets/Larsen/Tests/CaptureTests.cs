@@ -111,12 +111,13 @@ namespace Larsen.Tests
         }
 
         // La halte et son marchand : l'étal posé, la carte devant l'objet qu'on va acheter, l'achat, puis le refus d'un objet trop
-        // cher ; chacun reprend la run, la bourse et l'étal que le précédent a laissés.
+        // cher, puis la carte la plus large de l'étal, qui tient dans sa place ; chacun reprend la run, la bourse et l'étal que le
+        // précédent a laissés.
         [Test]
         public void LeGroupeHalteJoueSesScenariosDansLOrdreOuIlsSEnchainent()
         {
             var noms = Capture.ScenariosDuGroupe("halte").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "a-etal", "b-carte", "c-achat", "d-refus" }));
+            Assert.That(noms, Is.EqualTo(new[] { "a-etal", "b-carte", "c-achat", "d-refus", "e-carte-la-plus-large" }));
         }
 
         // Le boss : les deux cercles, puis le couplet, le refrain, le chancellement, le pont, le final et la chute ; chacun reprend le
