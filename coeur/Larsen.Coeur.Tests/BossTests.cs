@@ -426,5 +426,254 @@ namespace Larsen.Coeur.Tests
             Assert.That(typeof(AttaqueDuBoss).GetProperties().Select(p => p.Name), Is.EquivalentTo(new[] { "Nom", "Annonce", "Ligne" }));
             Assert.That(typeof(CoupDuBoss).GetProperties().Select(p => p.Name), Is.EquivalentTo(new[] { "Attaque", "Temps" }));
         }
+
+        // ------------------------------- le banc : le morceau et le joueur simulés, l'épreuve
+
+        private const int TempsParMesure = 4;
+
+        private const int DeuxCentsCycles = 200;
+
+        private static List<string> Fautes(RecitDuBoss recit) => EpreuveDuBoss.Verifier(PlanDEssai(), recit).ToList();
+
+        // Le récit de chaque phase : ses événements, de son entrée à l'entrée de la suivante.
+        private static List<EvenementDuBoss> DeLaPhase(RecitDuBoss recit, int phase) => recit.Evenements.Where(e => e.Phase == phase).ToList();
+
+        [Test]
+        public void SurDeuxCentsCyclesDeChaquePhaseChaqueFrappeEstSurSaPartitionEtLEpreuveNeTrouveAucuneFaute()
+        {
+            // Le renvoi ne retire rien ici, pour que deux cents cycles d'étourdissements ne vident pas la part.
+            PlanDuBoss plan = PlanDuBoss.Lire(File.ReadAllText(CheminDuBossDEssai).Replace("renvoi 40", "renvoi 0"));
+
+            RecitDuBoss recit = JoueurDuBoss.JouerLongtemps(plan, TempsParMesure, DeuxCentsCycles, 10000);
+
+            List<string> fautes = EpreuveDuBoss.Verifier(plan, recit).ToList();
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes.Take(20)));
+            for (int p = 0; p < plan.Phases.Count; p++)
+            {
+                PhaseDuBoss phase = plan.Phases[p];
+                List<EvenementDuBoss> evenements = DeLaPhase(recit, p);
+                EvenementDuBoss entree = evenements.Single(e => e.Sorte == SorteDEvenementDuBoss.PhaseEntree);
+                List<EvenementDuBoss> frappes = evenements.Where(e => e.Sorte == SorteDEvenementDuBoss.CoupFrappe).ToList();
+                string ou = $"phase {phase.Section}";
+
+                Assert.That(frappes.Count, Is.GreaterThan(DeuxCentsCycles / 2 * phase.Coups.Count), ou);
+                foreach (EvenementDuBoss frappe in frappes)
+                {
+                    long dansLeCycle = (frappe.Temps - entree.DebutDeLaMesure) % phase.Cycle;
+                    Assert.That(phase.Coups.Any(c => c.Attaque == frappe.Attaque && c.Temps == dansLeCycle), $"{ou}, temps {frappe.Temps} : {frappe.Attaque} hors de sa partition");
+                    Assert.That(frappe.Temps - frappe.DebutDeLAnnonce, Is.EqualTo(plan.Attaque(frappe.Attaque!).Annonce), $"{ou}, temps {frappe.Temps}");
+                }
+                Assert.That(evenements.Count(e => e.Sorte == SorteDEvenementDuBoss.Etourdi), Is.GreaterThan(10), $"{ou} : des étourdissements semés");
+                Assert.That(evenements.Count(e => e.Sorte == SorteDEvenementDuBoss.Repris), Is.GreaterThan(10), $"{ou} : des reprises semées");
+                Assert.That(evenements.Last(e => e.Sorte == SorteDEvenementDuBoss.CoupFrappe || e.Sorte == SorteDEvenementDuBoss.PhaseEntree).Temps - entree.Temps,
+                    Is.GreaterThanOrEqualTo((DeuxCentsCycles - 1) * phase.Cycle), $"{ou} : deux cents cycles joués");
+            }
+        }
+
+        [Test]
+        public void LeJoueurSimuleBatLeBossDeBoutEnBoutSansFaute()
+        {
+            RecitDuBoss recit = JoueurDuBoss.Jouer(PlanDEssai(), TempsParMesure);
+
+            Assert.That(Fautes(recit), Is.Empty, string.Join("\n", Fautes(recit)));
+            Assert.That(recit.Evenements.Where(e => e.Sorte == SorteDEvenementDuBoss.PhaseEntree).Select(e => e.Section), Is.EqualTo(Sections));
+            Assert.That(recit.Evenements.Last().Sorte, Is.EqualTo(SorteDEvenementDuBoss.Tombe));
+            Assert.That(recit.Evenements.Count(e => e.Sorte == SorteDEvenementDuBoss.Etourdi), Is.GreaterThan(0));
+            Assert.That(recit.Evenements.Count(e => e.Sorte == SorteDEvenementDuBoss.Repris), Is.GreaterThanOrEqualTo(4), "une pause par phase");
+            Assert.That(recit.Evenements.Where(e => e.Sorte == SorteDEvenementDuBoss.Degats).Sum(e => e.Points), Is.EqualTo(1100));
+        }
+
+        [Test]
+        public void DeuxCombatsDuMemePlanSeRacontentPareil()
+        {
+            Assert.That(JoueurDuBoss.Jouer(PlanDEssai(), TempsParMesure).Lignes(), Is.EqualTo(JoueurDuBoss.Jouer(PlanDEssai(), TempsParMesure).Lignes()));
+        }
+
+        [Test]
+        public void SousUnCoupDeDixMillePointsChaquePartSeVideSeuleEtLesQuatrePhasesPassentDansLOrdre()
+        {
+            RecitDuBoss recit = JoueurDuBoss.JouerLongtemps(PlanDEssai(), TempsParMesure, 2, 10000);
+            List<EvenementDuBoss> evenements = recit.Evenements.ToList();
+
+            Assert.That(Fautes(recit), Is.Empty, string.Join("\n", Fautes(recit)));
+            Assert.That(evenements.Where(e => e.Sorte == SorteDEvenementDuBoss.PhaseEntree).Select(e => e.Section), Is.EqualTo(Sections), "aucune phase sautée");
+            Assert.That(evenements.Where(e => e.Sorte == SorteDEvenementDuBoss.SectionDemandee).Select(e => e.Section), Is.EqualTo(new[] { "refrain", "pont", "final" }), "une demande par part vidée");
+            Assert.That(evenements.Count(e => e.Sorte == SorteDEvenementDuBoss.PartVidee), Is.EqualTo(4));
+            for (int p = 0; p < 4; p++)
+            {
+                Assert.That(DeLaPhase(recit, p).Where(e => e.Sorte == SorteDEvenementDuBoss.Degats).Sum(e => e.Points), Is.EqualTo(PlanDEssai().Phases[p].Vie),
+                    $"phase {Sections[p]} : le coup ne mord que sur sa part");
+            }
+            // Entre une demande et l'entrée de la phase suivante, rien ne mord ; la section s'entend au début d'une mesure
+            // strictement après la demande.
+            foreach (EvenementDuBoss demande in evenements.Where(e => e.Sorte == SorteDEvenementDuBoss.SectionDemandee))
+            {
+                int i = evenements.IndexOf(demande);
+                int j = evenements.FindIndex(i, e => e.Sorte == SorteDEvenementDuBoss.PhaseEntree);
+                Assert.That(evenements.Skip(i).Take(j - i).Where(e => e.Sorte == SorteDEvenementDuBoss.Degats), Is.Empty, $"temps {demande.Temps}");
+                Assert.That(evenements[j].Temps, Is.GreaterThan(demande.Temps));
+                Assert.That(evenements[j].Temps % TempsParMesure, Is.Zero);
+                Assert.That(evenements[j].Temps - demande.Temps, Is.LessThanOrEqualTo(TempsParMesure));
+            }
+            Assert.That(evenements.Single(e => e.Sorte == SorteDEvenementDuBoss.Tombe).Phase, Is.EqualTo(3), "le boss ne tombe qu'au final");
+            Assert.That(evenements.Last().Sorte, Is.EqualTo(SorteDEvenementDuBoss.Tombe));
+        }
+
+        // ------------------------------- l'épreuve voit un récit faussé
+
+        private static RecitDuBoss Demo() => JoueurDuBoss.Jouer(PlanDEssai(), TempsParMesure);
+
+        // Le récit, son événement de rang `rang` remplacé par `par` (aucun : retiré).
+        private static RecitDuBoss Remplacer(RecitDuBoss recit, int rang, params EvenementDuBoss[] par)
+        {
+            List<EvenementDuBoss> evenements = recit.Evenements.ToList();
+            evenements.RemoveAt(rang);
+            evenements.InsertRange(rang, par);
+            return new RecitDuBoss(evenements);
+        }
+
+        private static int Rang(RecitDuBoss recit, System.Func<EvenementDuBoss, bool> quoi, int depuis = 0)
+        {
+            for (int i = depuis; i < recit.Evenements.Count; i++)
+            {
+                if (quoi(recit.Evenements[i]))
+                {
+                    return i;
+                }
+            }
+            Assert.Fail("le récit de démonstration n'a pas l'événement cherché");
+            return -1;
+        }
+
+        // Le premier coup frappé après le rang donné, dans la même phase.
+        private static EvenementDuBoss FrappeQuiSuit(RecitDuBoss recit, int rang) =>
+            recit.Evenements[Rang(recit, e => e.Sorte == SorteDEvenementDuBoss.CoupFrappe && e.Phase == recit.Evenements[rang].Phase, rang)];
+
+        private static void EstVu(RecitDuBoss faux, string mot)
+        {
+            List<string> fautes = Fautes(faux);
+            Assert.That(fautes.Any(f => f.Contains(mot)), $"aucune faute ne dit « {mot} » : {string.Join(" | ", fautes)}");
+        }
+
+        [Test]
+        public void LeRecitDeDemonstrationEstJuste()
+        {
+            Assert.That(Fautes(Demo()), Is.Empty, "un récit faussé n'est vu que si le juste passe");
+        }
+
+        [Test]
+        public void UneFrappeDecaleeDUnTempsEstVue()
+        {
+            RecitDuBoss recit = Demo();
+            int i = Rang(recit, e => e.Sorte == SorteDEvenementDuBoss.CoupFrappe);
+            EvenementDuBoss f = recit.Evenements[i];
+
+            EstVu(Remplacer(recit, i, EvenementDuBoss.CoupFrappe(f.Temps + 1, f.Phase, f.Attaque!, f.DebutDeLAnnonce)), "hors de la partition");
+        }
+
+        [Test]
+        public void UneAnnonceRaccourcieEstVue()
+        {
+            RecitDuBoss recit = Demo();
+            int i = Rang(recit, e => e.Sorte == SorteDEvenementDuBoss.CoupAnnonce);
+            EvenementDuBoss a = recit.Evenements[i];
+
+            EstVu(Remplacer(recit, i, EvenementDuBoss.CoupAnnonce(a.Temps + 1, a.Phase, a.Attaque!, a.Frappe)), "temps entiers");
+        }
+
+        [Test]
+        public void UnCoupTropTotApresLEntreeDUnePhaseEstVu()
+        {
+            RecitDuBoss recit = Demo();
+            int i = Rang(recit, e => e.Sorte == SorteDEvenementDuBoss.PhaseEntree && e.Phase == 1);
+            EvenementDuBoss entree = recit.Evenements[i];
+            EvenementDuBoss frappe = FrappeQuiSuit(recit, i);
+            long tropTard = frappe.Temps - PlanDEssai().Attaque(frappe.Attaque!).Annonce + 1;
+
+            EstVu(Remplacer(recit, i, EvenementDuBoss.PhaseEntree(tropTard, 1, entree.Section!, entree.DebutDeLaMesure, entree.Points)), "après l'entrée de la phase");
+        }
+
+        [Test]
+        public void UnCoupTropTotApresUnEtourdissementEstVu()
+        {
+            RecitDuBoss recit = Demo();
+            int i = Rang(recit, e => e.Sorte == SorteDEvenementDuBoss.Etourdi);
+            EvenementDuBoss etourdi = recit.Evenements[i];
+            EvenementDuBoss frappe = FrappeQuiSuit(recit, i);
+            long tropTard = frappe.Temps - PlanDEssai().Attaque(frappe.Attaque!).Annonce + 1;
+
+            EstVu(Remplacer(recit, i, EvenementDuBoss.Etourdi(etourdi.Temps, etourdi.Phase, tropTard)), "après la fin de l'étourdissement");
+        }
+
+        [Test]
+        public void UnCoupTropTotApresUneRepriseEstVu()
+        {
+            RecitDuBoss recit = Demo();
+            int i = Rang(recit, e => e.Sorte == SorteDEvenementDuBoss.Repris);
+            EvenementDuBoss frappe = FrappeQuiSuit(recit, i);
+            long tropTard = frappe.Temps - PlanDEssai().Attaque(frappe.Attaque!).Annonce + 1;
+
+            EstVu(Remplacer(recit, i, EvenementDuBoss.Repris(tropTard, recit.Evenements[i].Phase)), "après la reprise");
+        }
+
+        [Test]
+        public void UnePhaseSauteeEstVue()
+        {
+            RecitDuBoss recit = Demo();
+            int i = Rang(recit, e => e.Sorte == SorteDEvenementDuBoss.PhaseEntree && e.Phase == 1);
+            EvenementDuBoss entree = recit.Evenements[i];
+
+            EstVu(Remplacer(recit, i, EvenementDuBoss.PhaseEntree(entree.Temps, 2, "pont", entree.DebutDeLaMesure, 200)), "sautée");
+        }
+
+        [Test]
+        public void DeuxDemandesEstVu()
+        {
+            RecitDuBoss recit = Demo();
+            int i = Rang(recit, e => e.Sorte == SorteDEvenementDuBoss.SectionDemandee);
+
+            EstVu(Remplacer(recit, i, recit.Evenements[i], recit.Evenements[i]), "deuxième fois");
+        }
+
+        [Test]
+        public void UneDemandeAbsenteEstVue()
+        {
+            RecitDuBoss recit = Demo();
+
+            EstVu(Remplacer(recit, Rang(recit, e => e.Sorte == SorteDEvenementDuBoss.SectionDemandee)), "sans que la section ait été demandée");
+        }
+
+        [Test]
+        public void UnDegatPendantQueLeBossChancelleEstVu()
+        {
+            RecitDuBoss recit = Demo();
+            int i = Rang(recit, e => e.Sorte == SorteDEvenementDuBoss.SectionDemandee);
+            EvenementDuBoss demande = recit.Evenements[i];
+
+            EstVu(Remplacer(recit, i, demande, EvenementDuBoss.Degats(demande.Temps + 1, demande.Phase, 12, 0)), "chancelle");
+        }
+
+        [Test]
+        public void UneChuteAvantLeFinalEstVue()
+        {
+            RecitDuBoss recit = Demo();
+            int i = Rang(recit, e => e.Sorte == SorteDEvenementDuBoss.SectionDemandee);
+            EvenementDuBoss demande = recit.Evenements[i];
+
+            EstVu(Remplacer(recit, i, demande, EvenementDuBoss.Tombe(demande.Temps, demande.Phase)), "hors du final");
+        }
+
+        [Test]
+        public void UnePhaseSansAucunCoupFrappeEstVue()
+        {
+            // Le joueur vide chaque part dès son entrée : aucune phase n'a le temps de frapper.
+            EstVu(JoueurDuBoss.JouerLongtemps(PlanDEssai(), TempsParMesure, 0, 10000), "sans aucun coup frappé");
+        }
+
+        [Test]
+        public void UnRecitVideEstVu()
+        {
+            EstVu(new RecitDuBoss(), "vide");
+        }
     }
 }
