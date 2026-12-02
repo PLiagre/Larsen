@@ -152,6 +152,7 @@ namespace Larsen.Tests
             run.seuil = seuil;
             run.reglages = reglagesDeLaRun;
             run.Brancher();
+            combo.run = run;
 
             cases = Poser(new GameObject("Cases d'essai")).AddComponent<EmplacementsDuHeros>();
             cases.equipement = equipement;

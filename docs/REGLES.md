@@ -638,8 +638,11 @@ le geste suivant. **Sans objet, chaque chiffre du héros est celui de
   que la pause soit ouverte ou non ; la jauge montre toutes ses marques
   éteintes, et l'écran de mort s'ouvre (« La mort et la relance »). Le héros
   retient qui a porté le dernier coup reçu, si celui qui frappe le dit.
-- **La vie ne remonte que par la relance.** Rien ne soigne : aucun autre chemin
-  ne rend un point de vie.
+- **La vie ne remonte que par la relance et par la halte.** Le héros qui entre
+  dans la halte d'une run retrouve tous ses points de vie, à l'image de la porte
+  (`Soigner`), sans que l'ultime, ses compteurs ou sa place changent ; le héros
+  tombé ne se soigne pas. Rien d'autre ne soigne : aucun autre chemin ne rend un
+  point de vie.
 - La jauge de vie, en haut à gauche de l'écran, porte une marque carrée par
   point de vie de départ. Une marque est d'un bleu glacier
   (`couleurDUnPointDeVie`) tant que son point reste, et d'un bleu sombre à demi
@@ -1632,6 +1635,13 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
     temps près (la suspension se lit à l'image). Une pause plus longue qu'une
     demi-boucle, qui laisse l'horloge en avance de boucles entières, ne coûte
     donc rien non plus.
+  - **La halte ne coûte rien non plus.** Les temps passés à la halte d'une run
+    (« La run en scène ») ne comptent pas dans l'érosion, comme sous la pause :
+    `ComboDuHeros` lit la run et les retire de même. Un geste sur le temps n'y
+    fait pas monter le combo, puisque ses temps ne comptent pas. La porte
+    passée, l'érosion reprend sur le délai qui restait, au temps près. Le
+    morceau ne s'arrête pas : les couches voulues et l'aperçu d'un objet se
+    lisent sur l'horloge audio, halte comprise, pour qu'un achat s'entende.
   - **Limite connue** : la perte de focus de la fenêtre arrête le jeu sans
     suspendre le combat ; ses temps comptent encore dans l'érosion.
 - Le code vit dans le cœur (`Combo`, `ReglesDuCombo`) et dans `ComboDuHeros`.
@@ -3655,9 +3665,14 @@ place, sans chargement.
   suivante se charge et s'ouvre aussitôt, sans cercle, sur le temps qui suit. **Le
   héros garde tout** : sa vie, la charge de son ultime, son combo, ce qu'il porte
   et sa bourse.
-- **La halte** est, dans ce lot, une salle sans ennemi aux portes ouvertes : la
-  salle remise à son départ, sans cercle, le héros à sa place de départ, et deux
-  portes vers la première salle de la série suivante. Le cœur y dresse son étal
+- **La halte** est une salle sans ennemi aux portes ouvertes : la salle remise à
+  son départ, sans cercle, le héros à sa place de départ, et deux portes vers la
+  première salle de la série suivante. **Le héros y entre la vie pleine** : c'est
+  le seul soin du jeu (« La vie »). **Le combo n'y fond pas** : ses temps ne
+  comptent pas dans l'érosion, comme sous la pause, et l'érosion reprend à la
+  porte (« Le combo et les couches »). Aucune vague n'y entre. Le morceau
+  continue, et la halte n'est pas une pause : ses temps comptent dans la durée de
+  la run. Le cœur y dresse son étal
   (ses objets sont réservés, et les portes ne promettent jamais leur
   emplacement), mais la scène ne le montre pas : le marchand vient avec sa fiche.
 - **La mort** clôt la run (« La mort et la relance ») : la suivante repart du
@@ -3853,6 +3868,17 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   - l'écran de fin s'ouvre à la dernière porte et pas avant, dit douze salles et
     le meilleur combo, et son geste, par les vraies entrées, repart sans faire
     dasher ni frapper le héros ; sous lui, plus aucune porte n'est repérée.
+- `HalteTests`, sur la même scène d'essai, la première série jouée jusqu'à la
+  porte de la halte, puis trente-deux temps d'horloge à la halte :
+  - rouge d'abord : touché dans la dernière salle de la série, le héros entre
+    dans la halte la vie pleine, à l'image de la porte, l'ultime et le compte des
+    coups reçus inchangés ;
+  - rouge d'abord : le combo monté avant la halte ne perd rien pendant ses
+    trente-deux temps, ses temps avant l'érosion ne bougent pas, et un geste sur
+    le temps n'y monte pas ; la porte passée, il tient tant qu'il reste des temps
+    avant l'érosion, puis perd son premier pas au temps suivant ;
+  - aucune vague ni aucun ennemi n'entre dans la halte, le combat n'y est pas
+    suspendu, et ses temps comptent dans la durée de la run.
 - `RelanceTests` : de la chute au premier geste possible, cinq secondes au plus,
   la clôture de la run comprise (« La mort et la relance »).
 - `PlaceDesEcransDeLaRunTests` : à 1280 × 720, 1600 × 900, 1920 × 1080 et
@@ -3870,8 +3896,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   fin ne sont pas de la famille du danger.
 - `AreneTests` : l'arène porte une seule run, reliée au fichier du jeu, aux douze
   salles, à la salle, au héros, au morceau, à l'équipement, au seuil et à ses
-  réglages ; la relance, le bandeau, le panneau, l'écran de mort, la bourse, les
-  mots et l'écran de fin la lisent.
+  réglages ; la relance, le combo, le bandeau, le panneau, l'écran de mort, la
+  bourse, les mots et l'écran de fin la lisent.
 - `CaptureTests` : le groupe `run` joue ses quatre scénarios dans l'ordre.
 
 La capture `-larsenScenario run`, regardée à l'œil, quatre photos sur la run de la

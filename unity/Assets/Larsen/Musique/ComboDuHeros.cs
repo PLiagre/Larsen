@@ -13,6 +13,9 @@ namespace Larsen
     //   - Les temps du morceau qui passent tant que le combat du héros est suspendu (la pause ouverte, le héros tombé) ne
     //     comptent pas (`TempsDeCombat`) : ils sont retirés des temps donnés au cœur. À la reprise, le combo vaut ce
     //     qu'il valait, et le délai de l'érosion reprend où il en était, au temps près.
+    //   - À la halte de la run (`run`), ses temps ne comptent pas non plus, comme sous la pause : rien ne s'érode, un geste
+    //     sur le temps n'y fait pas monter le combo, et l'érosion reprend à la porte, sur le délai qui restait. Le morceau,
+    //     lui, continue : les couches demandées et l'aperçu d'un objet se lisent sur l'horloge audio, halte comprise.
     //   - Quand les couches que le combo ouvre ne sont plus celles que le plan attend, il les demande au plan du
     //     morceau, qui les fait entendre au début de la mesure suivante.
     //   - Le héros tombé, le morceau retombe à sa première couche, quel que soit le combo : la chute s'entend.
@@ -34,6 +37,8 @@ namespace Larsen
         public ReglagesDesCouches reglages;
         [Tooltip("ce que le héros porte : il fixe le plafond des couches ; sans lui, le plafond vaut couchesDisponibles")]
         public EquipementDuHeros equipement;
+        [Tooltip("la run : à sa halte, les temps ne comptent pas pour le combo ; sans elle, seule la suspension du combat les retire")]
+        public ControleDeLaRun run;
 
         // Ce que le morceau joue quand le héros est tombé, et au départ.
         const int PREMIERE_COUCHE = 1;
@@ -175,12 +180,13 @@ namespace Larsen
         // Oublie l'aperçu en cours : le plan suit de nouveau ce que le combo ouvre, dès la demande suivante.
         void ArreterLApercu() => apercu = null;
 
-        // Un geste du héros : sur le temps, le combo monte d'un, rapporté au temps du geste ; sinon rien. L'érosion due au
-        // temps que le morceau a atteint à l'échantillon du geste passe d'abord : le combo ne dépend pas de ce qu'une
-        // image a lu ou non avant la pression, ni de l'ordre des objets à l'image.
+        // Un geste du héros : sur le temps, le combo monte d'un, rapporté au temps du geste ; sinon rien, et rien à la halte,
+        // dont les temps ne comptent pas. L'érosion due au temps que le morceau a atteint à l'échantillon du geste passe
+        // d'abord : le combo ne dépend pas de ce qu'une image a lu ou non avant la pression, ni de l'ordre des objets à
+        // l'image.
         public void Noter(GesteDuHeros geste)
         {
-            if (!geste.SurLeTemps || horloge == null || !horloge.Commence) return;
+            if (!geste.SurLeTemps || horloge == null || !horloge.Commence || ALaHalte) return;
             long atteint = Lire();
             Combo.GesteJuste(geste.Jugement.Indice - temps.Suspendus, atteint);
             meilleur = Meilleur;
@@ -220,8 +226,12 @@ namespace Larsen
             Demander();
         }
 
-        // Le temps de combat à l'échantillon joué : le temps du morceau atteint, sans ceux passés combat suspendu.
-        long Lire() => tempsLu = temps.Lire(horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues), heros != null && heros.CombatSuspendu);
+        // Vrai tant que la run est à sa halte.
+        bool ALaHalte => run != null && run.EnHalte;
+
+        // Le temps de combat à l'échantillon joué : le temps du morceau atteint, sans ceux passés combat suspendu ni à la
+        // halte.
+        long Lire() => tempsLu = temps.Lire(horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues), (heros != null && heros.CombatSuspendu) || ALaHalte);
 
         // Demande au plan du morceau les couches que le combo ouvre, si le plan en attend d'autres : la première couche si
         // le héros est tombé, le plafond tant que l'aperçu dure, sinon ce que le combo ouvre.

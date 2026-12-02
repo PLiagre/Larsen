@@ -17,11 +17,12 @@ namespace Larsen
     //     run propose.
     //   - La porte franchie fait passer la run : la salle suivante se charge sur place et s'ouvre aussitôt, sans cercle, le
     //     héros posé à sa place de départ ; il garde sa vie, son ultime, son combo, ce qu'il porte et sa bourse. La halte
-    //     est une salle sans ennemi aux portes ouvertes. Après la dernière salle, la run est finie.
+    //     est une salle sans ennemi aux portes ouvertes : le héros y entre la vie pleine (le seul soin du jeu), et le combo
+    //     n'y fond pas (`ComboDuHeros` lit `EnHalte`). Après la dernière salle, la run est finie.
     //   - `Abandonner` : le héros est tombé. La run est close (sa bourse et ce qu'il porte se vident), et la suivante
     //     attendra de nouveau le cercle, sur une graine neuve.
     //   - La durée de la run se lit sur l'horloge audio : les échantillons joués de son départ à sa fin, sans ceux passés
-    //     combat suspendu (la pause ouverte).
+    //     combat suspendu (la pause ouverte). Ceux de la halte comptent : la halte n'est pas une pause.
     public sealed class ControleDeLaRun : MonoBehaviour
     {
         [Tooltip("le fichier de run du jeu (docs/REGLES.md, « La run »)")]
@@ -225,6 +226,7 @@ namespace Larsen
                     break;
                 case EtatDeRun.ALaHalte:
                     RamenerLeHeros();
+                    if (heros != null) heros.Soigner();
                     salle.OuvrirLaHalte(run.Portes.Count);
                     break;
                 case EtatDeRun.Finie:
