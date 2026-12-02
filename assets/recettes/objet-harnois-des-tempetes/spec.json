@@ -1,0 +1,14 @@
+{
+  "id": "objet-harnois-des-tempetes",
+  "categorie": "3d",
+  "classe": "objet",
+  "slot": "objet:harnois-des-tempetes",
+  "fournisseur": "blender",
+  "hauteur_cible_m": 0.65,
+  "budget_triangles": 3000,
+  "effet_joueur": true,
+  "lods": true,
+  "script_blender": "generer.py",
+  "sortie": "unity/Assets/Larsen/Assets/3d/objets/harnois-des-tempetes",
+  "prompt": "Armure légendaire Harnois des tempêtes (identité originale Larsen, clans vikings d'un futur en ruine) : plastron massif à plaques anguleuses en acier ardoise sombre et bordures en acier brossé froid, gorgerin haut et tassettes blindées posées au sol, épaulières asymétriques surmontées d'ailettes de dissipateur d'amplificateur en fer patiné sombre, sangles de cuir brut très sombre à boucles métalliques et résonateur latéral, deux condensateurs cylindriques cryo-acoustiques inclinés sur le haut du torse reliés au dissipateur dorsal par des conduits, et grille de baffle centrale gravée de motifs runiques géométriques éclairée par un cœur émissif violet-indigo légendaire (#9E7AFF) et bleu glacier, sans aucune teinte de la couleur du danger."
+}
