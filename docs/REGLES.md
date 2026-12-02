@@ -3673,7 +3673,9 @@ reste. Il est sobre, dans les tailles et les couleurs de la pause :
   ligne manque si personne ne l'a dit ;
 - « Meilleur combo : 12 », le plus haut que le combo soit monté pendant la
   run ;
-- un seul bouton, déjà choisi : « » Relancer la run » ;
+- un seul bouton, déjà choisi : « » Relancer la run », sauf quand le héros tombe
+  face au boss affronté par son cercle, sans run : il dit alors « » Repartir »,
+  comme l'écran « Boss vaincu ». Le geste et son délai restent les mêmes ;
 - ce qui relance, tiré des liaisons : le bouton du bas, Espace, Entrée, ou un
   clic.
 
@@ -3788,8 +3790,9 @@ Les tests EditMode `Larsen.Tests` :
     attente.
 - `RelanceTests.FaceAuBoss`, dans l'arène du boss montée loin de l'arène :
   - le héros, à une seule vie, tombe d'un vrai coup du boss : l'écran dit « Au
-    boss » et « Dernier coup reçu : le boss. » ; tombé dans une salle de la run,
-    sans boss, il dit la salle comme avant ;
+    boss » et « Dernier coup reçu : le boss. », son bouton dit « » Repartir »
+    (aucune run partie) et le geste relance quand même ; tombé dans une salle de
+    la run, sans boss, il dit la salle comme avant ;
   - la relance après une mort au boss ramène les deux cercles, le héros à sa
     place la vie pleine, le combo à zéro et le morceau des salles
     (`ReglagesEnSections` nul, `NumeroDuMorceau` augmenté), et
@@ -3801,8 +3804,9 @@ Les tests EditMode `Larsen.Tests` :
   (`DeLaChuteAuBossAuPremierGestePossibleDevantLaPremiereSalleMoinsDeCinqSecondes`) :
   le héros joue les douze salles et les trois haltes, passe la porte du boss et
   tombe d'un vrai coup du boss ; l'écran de mort dit « Au boss » à la place de la
-  salle ; le joueur validant à chaque image, la relance revient au morceau des
-  salles (`ReglagesEnSections` nul, `NumeroDuMorceau` augmenté), clôt la run,
+  salle et garde « » Relancer la run » (la run est partie) ; le joueur validant
+  à chaque image, la relance revient au morceau des salles (`ReglagesEnSections`
+  nul, `NumeroDuMorceau` augmenté), clôt la run,
   ramène la salle 1 en attente avec son cercle, et le temps de la chute au
   premier geste, plus `delaiDuDepart`, reste sous cinq secondes.
 - `RunEnSceneTests` : la porte franchie garde la vie, l'ultime, le combo,
