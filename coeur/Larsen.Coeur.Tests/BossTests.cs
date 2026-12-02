@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 
 namespace Larsen.Coeur.Tests
@@ -674,6 +676,100 @@ namespace Larsen.Coeur.Tests
         public void UnRecitVideEstVu()
         {
             EstVu(new RecitDuBoss(), "vide");
+        }
+
+        // ------------------------------- les règles écrites
+
+        // Le tableau « Les chiffres du boss » de docs/REGLES.md, clé → valeur : les lignes dont la deuxième colonne est
+        // une clé entre accents graves. La valeur est le nombre en tête (« 2 temps » donne 2) ou, pour une partition,
+        // le texte entre accents graves.
+        private static Dictionary<string, string> TableauDesChiffresDuBoss(string regles)
+        {
+            List<string> lignes = regles.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+            int section = lignes.FindIndex(l => l.TrimEnd() == "## Le boss");
+            Assert.That(section, Is.GreaterThanOrEqualTo(0), "docs/REGLES.md n'a pas de section « Le boss »");
+            int debut = lignes.FindIndex(section, l => l.TrimEnd() == "### Les chiffres du boss");
+            Assert.That(debut, Is.GreaterThan(section), "la section « Le boss » n'a pas de « Les chiffres du boss »");
+            int fin = lignes.FindIndex(debut + 1, l => l.StartsWith("#"));
+            var tableau = new Dictionary<string, string>();
+            foreach (string ligne in lignes.Skip(debut).Take((fin < 0 ? lignes.Count : fin) - debut))
+            {
+                string[] colonnes = ligne.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
+                if (!ligne.TrimStart().StartsWith("|") || colonnes.Length < 3 || !Regex.IsMatch(colonnes[1], "^`[^`]+`$"))
+                {
+                    continue;
+                }
+                string cle = colonnes[1].Trim('`');
+                Match partition = Regex.Match(colonnes[2], "^`([^`]+)`$");
+                Match nombre = Regex.Match(colonnes[2], "^[0-9]+");
+                Assert.That(partition.Success || nombre.Success, $"la valeur « {colonnes[2]} » de {cle} n'est ni un nombre en tête ni une partition entre accents graves");
+                Assert.That(tableau.ContainsKey(cle), Is.False, $"{cle} est écrit deux fois dans le tableau");
+                tableau.Add(cle, partition.Success ? partition.Groups[1].Value : nombre.Value);
+            }
+            return tableau;
+        }
+
+        private static string Entier(int valeur) => valeur.ToString(CultureInfo.InvariantCulture);
+
+        [Test]
+        public void LeTableauDesChiffresDuBossEstLeFichierDEssai()
+        {
+            PlanDuBoss plan = PlanDEssai();
+            var attendu = new Dictionary<string, string>();
+            foreach (AttaqueDuBoss attaque in plan.Attaques)
+            {
+                attendu["attaque " + attaque.Nom] = Entier(attaque.Annonce);
+            }
+            attendu["renvoi"] = Entier(plan.Renvoi);
+            attendu["etourdissement"] = Entier(plan.Etourdissement);
+            foreach (PhaseDuBoss phase in plan.Phases)
+            {
+                attendu[phase.Section + " vie"] = Entier(phase.Vie);
+                attendu[phase.Section + " cycle"] = Entier(phase.Cycle);
+                attendu[phase.Section + " coups"] = string.Join(" ", phase.Coups);
+            }
+            string chemin = Path.Combine(DossierDuCoeur.Racine(), "..", "docs", "REGLES.md");
+            Assert.That(File.Exists(chemin), $"docs/REGLES.md est introuvable à {chemin}");
+
+            Dictionary<string, string> tableau = TableauDesChiffresDuBoss(File.ReadAllText(chemin));
+
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau : le contrôle ne prouve rien");
+            Assert.That(tableau, Is.EquivalentTo(attendu), "le tableau de docs/REGLES.md dit autre chose que coeur/boss/essai.txt");
+            Assert.That(tableau.Keys.Where(k => k.EndsWith(" vie")).Select(k => k.Substring(0, k.Length - " vie".Length)),
+                Is.EqualTo(plan.Phases.Select(p => p.Section)), "les phases du tableau ne sont pas dans l'ordre du fichier");
+        }
+
+        [Test]
+        public void UnTableauDesChiffresDuBossQuiDitAutreChoseQueLeFichierEstVu()
+        {
+            const string regles =
+                "## Le boss\n\n### Les chiffres du boss\n\n| réglage | clé | valeur |\n|---|---|---|\n" +
+                "| annonce de la frappe | `attaque frappe` | 2 temps |\n| vie du couplet | `couplet vie` | 251 points |\n" +
+                "| partition du couplet | `couplet coups` | `frappe@3 frappe@6` |\n\n### Le relevé\n\n| a | `b` | 9 |\n";
+
+            Dictionary<string, string> tableau = TableauDesChiffresDuBoss(regles);
+
+            Assert.That(tableau, Is.EquivalentTo(new Dictionary<string, string>
+            {
+                ["attaque frappe"] = "2",
+                ["couplet vie"] = "251",
+                ["couplet coups"] = "frappe@3 frappe@6",
+            }), "le tableau s'arrête à la sous-section suivante");
+            PhaseDuBoss couplet = PlanDEssai().Phases[0];
+            Assert.That(tableau["couplet vie"], Is.Not.EqualTo(Entier(couplet.Vie)));
+            Assert.That(tableau["couplet coups"], Is.Not.EqualTo(string.Join(" ", couplet.Coups)));
+        }
+
+        [Test]
+        public void UnTableauDesChiffresDuBossVideOuIllisibleEchoue()
+        {
+            const string entete = "## Le boss\n\n### Les chiffres du boss\n\n| réglage | clé | valeur |\n|---|---|---|\n";
+
+            Assert.That(TableauDesChiffresDuBoss(entete + "\n### Le relevé\n\n| a | `b` | 9 |\n"), Is.Empty, "sans ligne de tableau, le contrôle principal échoue sur ce vide");
+            Assert.Throws<AssertionException>(() => TableauDesChiffresDuBoss("## La run\n\n### Les chiffres du boss\n"), "sans section « Le boss »");
+            Assert.Throws<AssertionException>(() => TableauDesChiffresDuBoss("## Le boss\n\n### Le fichier de boss\n"), "sans « Les chiffres du boss »");
+            Assert.Throws<AssertionException>(() => TableauDesChiffresDuBoss(entete + "| a | `renvoi` | beaucoup |\n"), "une valeur illisible");
+            Assert.Throws<AssertionException>(() => TableauDesChiffresDuBoss(entete + "| a | `renvoi` | 40 points |\n| b | `renvoi` | 41 points |\n"), "une clé écrite deux fois");
         }
     }
 }
