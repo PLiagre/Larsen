@@ -1,0 +1,327 @@
+using System.Collections.Generic;
+using Larsen.Coeur;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
+
+namespace Larsen
+{
+    // Le marchand de la halte : l'étal que le cœur dresse (`Run.Etal`), montré en scène, et le bouton qui y achète.
+    //   - À l'image où la run entre dans une halte, il pose une place par objet de l'étal, dans l'ordre des emplacements,
+    //     de gauche à droite : en rang, `distanceDeLEtal` devant la place de départ du héros, du côté des portes, à
+    //     `ecartEntreLesObjetsDeLEtal` l'une de l'autre, sur un plateau froid posé au sol. Chaque objet est une forme simple
+    //     de `tailleDeLObjet`, son centre à `hauteurDeLObjet` du sol, teinte de la couleur de sa rareté, comme au seuil. Il
+    //     les retire quand la run quitte la halte (la porte, la relance).
+    //   - Une place montre l'objet à vendre ; achetée, l'ancien objet que le héros y a laissé, et rien s'il ne portait rien :
+    //     la place reste, pour que le même bouton reprenne l'achat.
+    //   - La place la plus proche du héros, à plat, à `rayonDuButin` au plus, est à portée. Le bouton d'équipement pressé à
+    //     cette image y achète l'objet à vendre, ou reprend l'achat qui y a été fait, par la run (`EchangerALEtal`) : le cœur
+    //     décide, au prix de la rareté lu dans le fichier de run. Hors de portée, entrées coupées, combat suspendu ou héros
+    //     tombé, le bouton ne fait rien. Sans assez de cuivre, il ne fait rien et ne coûte rien : ni note, ni bourse, ni
+    //     équipement, ni étal. Il n'est ni un geste, ni jugé sur le temps : il ne nourrit ni le combo ni l'ultime.
+    //   - Un achat ou une reprise fait sonner tout de suite la note de la rareté (`ButinDuSeuil.Sonner`) : celle de l'objet
+    //     équipé, ou de celui revenu sur l'étal quand le héros reprend rien ; l'équipement le signale (`Annoncer`), et le
+    //     morceau en fait entendre l'aperçu au début de mesure suivant (`ComboDuHeros`).
+    // Les distances et la couleur du plateau viennent de `reglages` ; le rayon, la forme et les couleurs des raretés, des
+    // réglages du butin du seuil.
+    public sealed class MarchandDeLaHalte : MonoBehaviour
+    {
+        static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
+        // La moitié : le milieu d'un rang, le milieu de deux portes, la mi-épaisseur du plateau.
+        static readonly float MOITIE = new Rect(0, 0, 1, 1).center.x;
+
+        public ReglagesDeLaRun reglages;
+        public ControleDeLaRun run;
+        public ControleDuHeros heros;
+        public EquipementDuHeros equipement;
+        [Tooltip("le butin du seuil : ses réglages donnent le rayon, la forme et les couleurs des raretés, et il fait sonner la note")]
+        public ButinDuSeuil seuil;
+        [Tooltip("la salle : ses portes disent de quel côté se pose l'étal, son départ la hauteur du sol")]
+        public ControleDeLaSalle salle;
+        [Tooltip("la matière des objets et du plateau, teinte par place : froide, jamais celle du danger")]
+        public Material matiere;
+
+        readonly List<string> emplacements = new List<string>();
+        readonly List<Vector3> positions = new List<Vector3>();
+        readonly List<GameObject> formes = new List<GameObject>();
+        GameObject plateau;
+        MaterialPropertyBlock teinte;
+        // L'étal du cœur montré ; nul hors d'une halte.
+        Etal etal;
+        ControleDeLaRun runBranchee;
+
+        // Vrai tant que l'étal d'une halte est montré.
+        public bool Pose => etal != null;
+        // Les emplacements des places de l'étal, de gauche à droite ; aucun hors d'une halte.
+        public IReadOnlyList<string> Emplacements => emplacements;
+        // Le plateau sous les objets ; nul tant qu'aucun étal n'a été posé.
+        public GameObject Plateau => plateau;
+        public bool PlateauVisible => plateau != null && plateau.activeSelf;
+        // Les achats et les reprises faits depuis le début.
+        public int Echanges { get; private set; }
+        // Les pressions à portée que le cœur a refusées (sans assez de cuivre) depuis le début.
+        public int Refus { get; private set; }
+
+        bool Pret => reglages != null && run != null && heros != null && equipement != null && seuil != null && seuil.reglages != null && salle != null;
+        ReglagesDuButin DuButin => seuil.reglages;
+
+        void Awake()
+        {
+            if (Pret) return;
+            Debug.LogError("MARCHAND : il manque les réglages de la run, la run, le héros, l'équipement, le seuil ou la salle sur " + name);
+            enabled = false;
+        }
+
+        void OnEnable() => Brancher();
+
+        void OnDisable() => Debrancher();
+
+        void OnDestroy()
+        {
+            Debrancher();
+            foreach (var forme in formes)
+                if (forme != null) Detruire(forme);
+            formes.Clear();
+            if (plateau != null) Detruire(plateau);
+        }
+
+        void Update() => Actualiser();
+
+        // Suit les portes de la run, une seule fois même si on l'appelle deux fois : l'étal se pose ou se retire à l'image où
+        // une porte est passée.
+        public void Brancher()
+        {
+            Debrancher();
+            if (run == null) return;
+            runBranchee = run;
+            runBranchee.UnePorteEstPassee += Suivre;
+        }
+
+        void Debrancher()
+        {
+            if (runBranchee == null) return;
+            runBranchee.UnePorteEstPassee -= Suivre;
+            runBranchee = null;
+        }
+
+        // Une image de l'étal : il suit la halte, puis le bouton d'équipement pressé à cette image, à portée, y achète ou y
+        // reprend un achat.
+        public void Actualiser()
+        {
+            if (!Pret) return;
+            Suivre();
+            if (!Pose || heros.EntreesCoupees || heros.CombatSuspendu || heros.Tombe) return;
+            if (!heros.Entrees.Equiper.WasPressedThisFrame()) return;
+            Echanger();
+        }
+
+        // Pose l'étal de la halte où la run vient d'entrer, ou le retire quand elle n'est plus à la halte.
+        void Suivre()
+        {
+            if (!Pret) return;
+            var dresse = run.EnHalte ? run.Run.Etal : null;
+            if (ReferenceEquals(dresse, etal)) return;
+            Retirer();
+            if (dresse != null) Poser(dresse);
+        }
+
+        // Pose une place par objet de `dresse`, dans l'ordre des emplacements, en rang devant la place de départ.
+        void Poser(Etal dresse)
+        {
+            etal = dresse;
+            foreach (string emplacement in dresse.Butin.Emplacements)
+                if (dresse.AVendre(emplacement) != null) emplacements.Add(emplacement);
+            if (emplacements.Count == 0) return;
+
+            var depart = run.PlaceDeDepart;
+            var versLesPortes = MilieuDesPortes() - depart;
+            versLesPortes.y = 0;
+            versLesPortes = versLesPortes.sqrMagnitude > 0 ? versLesPortes.normalized : Vector3.forward;
+            var aDroite = Vector3.Cross(Vector3.up, versLesPortes);
+            float sol = salle.depart != null ? salle.depart.position.y : salle.transform.position.y;
+            var milieu = depart + versLesPortes * reglages.distanceDeLEtal;
+            milieu.y = sol;
+            float premier = -(emplacements.Count - 1) * MOITIE;
+            for (int i = 0; i < emplacements.Count; i++)
+                positions.Add(milieu + aDroite * ((premier + i) * reglages.ecartEntreLesObjetsDeLEtal));
+
+            PoserLePlateau(milieu, versLesPortes);
+            Montrer();
+        }
+
+        // Le milieu des deux portes de la salle, ou sa seule porte ; devant le héros sans porte.
+        Vector3 MilieuDesPortes()
+        {
+            if (salle.porte == null) return run.PlaceDeDepart + Vector3.forward;
+            var porte = salle.porte.transform.position;
+            return salle.secondePorte != null ? (porte + salle.secondePorte.transform.position) * MOITIE : porte;
+        }
+
+        // Retire l'étal : les formes et le plateau se cachent.
+        public void Retirer()
+        {
+            etal = null;
+            emplacements.Clear();
+            positions.Clear();
+            foreach (var forme in formes)
+                if (forme != null) forme.SetActive(false);
+            if (plateau != null) plateau.SetActive(false);
+        }
+
+        // L'objet que la place de `emplacement` montre : celui à vendre, ou, acheté, celui que le héros y a laissé (nul s'il
+        // ne portait rien) ; nul sans place à cet emplacement.
+        public Objet ObjetDe(string emplacement)
+        {
+            if (!APlace(emplacement)) return null;
+            return etal.Achete(emplacement) ? etal.Laisse(emplacement) : etal.AVendre(emplacement);
+        }
+
+        // Le cuivre du geste de la place de `emplacement` : le prix de l'objet à vendre, lu dans le fichier de run, ou,
+        // acheté, le prix payé que la reprise rend ; -1 sans place à cet emplacement.
+        public int PrixDe(string emplacement)
+        {
+            if (!APlace(emplacement)) return -1;
+            return etal.Achete(emplacement) ? etal.PrixPaye(emplacement) : etal.Prix(emplacement);
+        }
+
+        // Vrai si l'objet de la place de `emplacement` a été acheté et peut être repris.
+        public bool Achete(string emplacement) => APlace(emplacement) && etal.Achete(emplacement);
+
+        // Le point du sol de la place de `emplacement` ; le zéro sans place.
+        public Vector3 PositionDe(string emplacement)
+        {
+            int i = emplacements.IndexOf(emplacement);
+            return i < 0 ? Vector3.zero : positions[i];
+        }
+
+        // La forme de la place de `emplacement` ; nulle sans place, ou tant qu'elle n'a rien montré.
+        public GameObject FormeDe(string emplacement)
+        {
+            int i = emplacements.IndexOf(emplacement);
+            return i < 0 || i >= formes.Count ? null : formes[i];
+        }
+
+        public bool FormeVisible(string emplacement)
+        {
+            var forme = FormeDe(emplacement);
+            return forme != null && forme.activeSelf;
+        }
+
+        bool APlace(string emplacement) => etal != null && emplacements.Contains(emplacement);
+
+        // L'emplacement de la place la plus proche du héros, à plat, à `rayonDuButin` au plus ; nul sans place à portée.
+        public string EmplacementAPortee()
+        {
+            if (!Pose || heros == null) return null;
+            string plusProche = null;
+            float meilleure = float.MaxValue;
+            for (int i = 0; i < emplacements.Count; i++)
+            {
+                var ecart = heros.transform.position - positions[i];
+                ecart.y = 0;
+                float distance = ecart.magnitude;
+                if (distance > DuButin.rayonDuButin || distance >= meilleure) continue;
+                meilleure = distance;
+                plusProche = emplacements[i];
+            }
+            return plusProche;
+        }
+
+        // Achète l'objet de la place à portée, ou reprend l'achat qui y a été fait. Vrai si l'équipement et la bourse ont
+        // changé ; faux sans place à portée ou si le cœur refuse (sans assez de cuivre) : rien ne change alors.
+        public bool Echanger()
+        {
+            if (!Pret || !Pose) return false;
+            string emplacement = EmplacementAPortee();
+            if (emplacement == null) return false;
+            bool reprise = etal.Achete(emplacement);
+            var montre = ObjetDe(emplacement);
+            if (!run.EchangerALEtal(emplacement))
+            {
+                Refus++;
+                return false;
+            }
+            Echanges++;
+            var porte = equipement.Porte(emplacement);
+            var sonne = porte ?? (reprise ? ObjetDe(emplacement) : montre);
+            if (sonne != null) seuil.Sonner(sonne.Rarete);
+            equipement.Annoncer();
+            Montrer();
+            return true;
+        }
+
+        // Montre chaque place : la forme de l'objet qu'elle tient, teinte de sa rareté, ou rien.
+        void Montrer()
+        {
+            for (int i = 0; i < emplacements.Count; i++)
+            {
+                var objet = ObjetDe(emplacements[i]);
+                var forme = Forme(i);
+                if (objet == null)
+                {
+                    forme.SetActive(false);
+                    continue;
+                }
+                forme.transform.position = positions[i] + Vector3.up * DuButin.hauteurDeLObjet;
+                forme.SetActive(true);
+                Teindre(forme, seuil.CouleurDe(objet.Rarete));
+            }
+        }
+
+        // Le plateau sous le rang : au sol, aussi large que le rang plus son débord, tourné vers les portes.
+        void PoserLePlateau(Vector3 milieu, Vector3 versLesPortes)
+        {
+            if (plateau == null) plateau = Fabriquer("Plateau de l'étal");
+            float largeur = (emplacements.Count - 1) * reglages.ecartEntreLesObjetsDeLEtal + DuButin.tailleDeLObjet + 2 * reglages.debordDuPlateau;
+            float profondeur = DuButin.tailleDeLObjet + 2 * reglages.debordDuPlateau;
+            plateau.transform.localScale = new Vector3(largeur, reglages.epaisseurDuPlateau, profondeur);
+            plateau.transform.rotation = Quaternion.LookRotation(versLesPortes, Vector3.up);
+            plateau.transform.position = milieu + Vector3.up * (reglages.epaisseurDuPlateau * MOITIE);
+            plateau.SetActive(true);
+            Teindre(plateau, reglages.couleurDuPlateau);
+        }
+
+        // La forme de la place `i`, fabriquée une seule fois : un cube de `tailleDeLObjet` de côté.
+        GameObject Forme(int i)
+        {
+            while (formes.Count <= i)
+            {
+                var forme = Fabriquer("Objet de l'étal " + (formes.Count + 1));
+                forme.transform.localScale = Vector3.one * DuButin.tailleDeLObjet;
+                formes.Add(forme);
+            }
+            return formes[i];
+        }
+
+        // Un cube sans collision ni ombre portée, de la matière du marchand.
+        GameObject Fabriquer(string nom)
+        {
+            var objet = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            objet.name = nom;
+            var collision = objet.GetComponent<Collider>();
+            if (collision != null)
+            {
+                collision.enabled = false;
+                Detruire(collision);
+            }
+            objet.transform.SetParent(transform, true);
+            var rendu = objet.GetComponent<MeshRenderer>();
+            if (matiere != null) rendu.sharedMaterial = matiere;
+            rendu.shadowCastingMode = ShadowCastingMode.Off;
+            return objet;
+        }
+
+        void Teindre(GameObject objet, Color couleur)
+        {
+            if (teinte == null) teinte = new MaterialPropertyBlock();
+            teinte.SetColor(COULEUR, couleur);
+            objet.GetComponent<MeshRenderer>().SetPropertyBlock(teinte);
+        }
+
+        static void Detruire(Object objet)
+        {
+            if (Application.isPlaying) Destroy(objet);
+            else DestroyImmediate(objet);
+        }
+    }
+}

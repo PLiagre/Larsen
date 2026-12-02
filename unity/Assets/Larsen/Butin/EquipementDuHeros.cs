@@ -9,6 +9,8 @@ namespace Larsen
     //   - `Echanger` pose un objet (ou rien) à son emplacement et rend ce qui s'y trouvait (ou rien) : c'est le geste du
     //     seuil, où l'ancien prend la place du nouveau au sol. Chaque échange qui change l'équipement le signale
     //     (`EstEchange`) : le morceau en fait entendre l'aperçu.
+    //   - `Annoncer` signale de même un changement que la run a fait dans l'équipement adopté : un achat ou une reprise à
+    //     l'étal de la halte.
     //   - `Vider` retire tout ; il le signale (`EstVide`), sans aperçu : la mort ne s'annonce pas comme un objet.
     //   - `Adopter` fait de l'équipement d'une run, du même butin, ce que le héros porte : la run tire ses objets et ses
     //     portes d'après lui, et le seuil y échange. Ce que le héros portait avant est perdu, et le signale comme `Vider`.
@@ -84,6 +86,10 @@ namespace Larsen
             if (!ReferenceEquals(ancien, objet)) EstEchange?.Invoke();
             return ancien;
         }
+
+        // Signale un changement que la run vient de faire dans l'équipement adopté, à l'étal d'une halte (un achat, une
+        // reprise) : il se signale comme un échange du seuil, et le morceau en fait entendre l'aperçu.
+        public void Annoncer() => EstEchange?.Invoke();
 
         // Retire tout ce que le héros porte.
         public void Vider()

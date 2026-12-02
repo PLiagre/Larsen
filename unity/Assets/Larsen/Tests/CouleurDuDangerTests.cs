@@ -495,8 +495,9 @@ namespace Larsen.Tests
             Assert.That(fautes, Has.Count.EqualTo(1), "une couleur de rareté rouge n'est pas vue");
         }
 
-        // Les trois couleurs des réglages de la run en scène (le compteur de la bourse, le texte et le fond des mots des
-        // portes) sont lues, et aucune ne se lit comme le danger ; la même couleur rendue rouge serait vue.
+        // Les quatre couleurs des réglages de la run en scène (le compteur de la bourse, le texte et le fond des mots des
+        // portes, le plateau de l'étal) sont lues, et aucune ne se lit comme le danger ; la même couleur rendue rouge serait
+        // vue.
         [Test]
         public void LesCouleursDeLaRunEnSceneNeSontPasDeLaFamilleDuDanger()
         {
@@ -504,7 +505,7 @@ namespace Larsen.Tests
             var lues = CouleursDuReglage(chemin).ToList();
             Assert.That(lues.Select(l => l.ou), Is.EquivalentTo(new[]
             {
-                chemin + " couleurDuCompteur", chemin + " couleurDesMots", chemin + " couleurDuFondDesMots",
+                chemin + " couleurDuCompteur", chemin + " couleurDesMots", chemin + " couleurDuFondDesMots", chemin + " couleurDuPlateau",
             }), "les couleurs lues ne sont pas celles des réglages de la run : le contrôle ne prouve rien");
             Assert.That(lues.Select(l => l.couleur.a), Is.All.GreaterThan(0f), "une couleur de la run est transparente : elle ne se voit pas, le contrôle ne prouve rien");
             var fautes = Fautes(lues, CouleurDuDanger());

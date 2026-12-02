@@ -3672,9 +3672,31 @@ place, sans chargement.
   comptent pas dans l'érosion, comme sous la pause, et l'érosion reprend à la
   porte (« Le combo et les couches »). Aucune vague n'y entre. Le morceau
   continue, et la halte n'est pas une pause : ses temps comptent dans la durée de
-  la run. Le cœur y dresse son étal
-  (ses objets sont réservés, et les portes ne promettent jamais leur
-  emplacement), mais la scène ne le montre pas : le marchand vient avec sa fiche.
+  la run. Le cœur y dresse son étal (ses objets sont réservés, et les portes ne
+  promettent jamais leur emplacement), et le marchand le montre (« L'étal en
+  scène »).
+- **L'étal en scène** (`MarchandDeLaHalte`). À l'image où la run entre dans la
+  halte, une place par objet de l'étal, dans l'ordre des emplacements, de gauche
+  à droite : en rang, `distanceDeLEtal` devant la place de départ du héros, du
+  côté des portes, à `ecartEntreLesObjetsDeLEtal` l'une de l'autre, sur un
+  plateau froid posé au sol (`couleurDuPlateau`). Chaque objet est la forme du
+  seuil, teinte de la couleur de sa rareté. Une place achetée montre l'ancien
+  objet que le héros y a laissé, et rien s'il ne portait rien. La porte passée
+  (ou la relance), l'étal se retire.
+  - **La place la plus proche du héros**, à plat, à `rayonDuButin` au plus, est
+    à portée. **Le bouton d'équipement** y achète l'objet à vendre, au prix de
+    sa rareté lu dans le fichier de run, ou reprend l'achat qui y a été fait et
+    rend le prix payé, tant que le héros n'a pas passé une porte. Le cœur décide
+    (`Run.Acheter`, `Run.Reprendre`), et le récit de la halte garde chaque
+    achat et chaque reprise.
+  - **Sans assez de cuivre, le bouton ne fait rien et ne coûte rien** : ni
+    note, ni bourse, ni équipement, ni étal.
+  - Un achat ou une reprise fait sonner tout de suite la note de la rareté,
+    comme au seuil (celle de l'objet équipé, ou de celui revenu sur l'étal
+    quand le héros reprend rien), et le morceau fait entendre l'aperçu du
+    nouvel équipement au début de mesure suivant (« L'aperçu »).
+  - Le bouton n'est pas un geste : ni combo, ni ultime. Hors de portée, entrées
+    coupées (la pause), combat suspendu ou héros tombé, il ne fait rien.
 - **La mort** clôt la run (« La mort et la relance ») : la suivante repart du
   cercle de la première salle, cases et bourse vides, sur une graine neuve.
 - **La fin.** Après la dernière porte, la run est finie : l'écran de fin s'ouvre
@@ -3781,9 +3803,13 @@ test garde ce tableau égal à l'asset.
 | largeur du fond d'un mot | `largeurDUnMot` | 120 pixels |
 | hauteur du fond d'un mot | `hauteurDUnMot` | 34 pixels |
 | écart gardé entre un mot et l'interface ou le bord de l'écran | `margeDesMots` | 8 pixels |
+| de la place de départ au milieu de l'étal, vers les portes | `distanceDeLEtal` | 6 m |
+| écart entre deux objets de l'étal, de centre à centre | `ecartEntreLesObjetsDeLEtal` | 3 m |
+| épaisseur du plateau de l'étal | `epaisseurDuPlateau` | 0,1 m |
+| débord du plateau autour des objets | `debordDuPlateau` | 0,4 m |
 
-Les couleurs du compteur et des mots des portes sont froides, jamais celle du
-danger.
+Les couleurs du compteur, des mots des portes et du plateau de l'étal sont
+froides, jamais celle du danger.
 
 ### Ses preuves
 
@@ -3879,6 +3905,29 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     avant l'érosion, puis perd son premier pas au temps suivant ;
   - aucune vague ni aucun ennemi n'entre dans la halte, le combat n'y est pas
     suspendu, et ses temps comptent dans la durée de la run.
+- `MarchandTests`, sur la même scène d'essai, la première série jouée puis la
+  halte, la bourse posée au cuivre près :
+  - rouge d'abord : l'étal montre les objets que le cœur a tirés, un par
+    emplacement, dans leur ordre, aucun porté, au prix de leur rareté lu dans le
+    fichier (20, 45, 90), teints de leur rareté, en rang à leur distance devant
+    la place de départ, vers les portes, à leur écart, sur le plateau ; rien
+    avant la halte, et rien à portée depuis la place de départ ;
+  - rouge d'abord : un achat retire le prix du fichier de la bourse, équipe
+    l'objet, laisse l'ancien sur l'étal, fait sonner la note de sa rareté et
+    change le plafond, sans toucher le combo, son érosion ni l'ultime ; le
+    compteur dit la bourse qui reste ;
+  - rouge d'abord : au prix moins un, la bourse, l'équipement, l'étal et le
+    plafond ne changent pas et rien ne sonne ; au prix exact, l'achat passe ;
+  - rouge d'abord : le même bouton défait l'achat, rend le prix et l'ancien
+    objet, remet l'objet à vendre au même prix, et on peut le racheter ;
+  - le bouton d'équipement, par les vraies entrées, achète puis rend ; tenu, il
+    ne refait rien ;
+  - rouge d'abord : la porte passée, l'étal se retire, l'achat reste au héros,
+    et ni le marchand ni la run ne le reprennent ; le récit de la halte garde
+    l'achat à son prix ;
+  - rouge d'abord : à combo nul, en milieu de mesure, l'achat fait dater au
+    plan toutes les couches du nouveau plafond au premier début de mesure après
+    l'échantillon de l'achat.
 - `RelanceTests` : de la chute au premier geste possible, cinq secondes au plus,
   la clôture de la run comprise (« La mort et la relance »).
 - `PlaceDesEcransDeLaRunTests` : à 1280 × 720, 1600 × 900, 1920 × 1080 et
@@ -3892,12 +3941,14 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   Vie, il est vu fautif.
 - `ReglesDuHerosTests` : le tableau des réglages de la run en scène est égal à
   l'asset, et l'asset est entièrement réglé.
-- `CouleurDuDangerTests` : les couleurs du compteur, des mots et de l'écran de
-  fin ne sont pas de la famille du danger.
+- `CouleurDuDangerTests` : les couleurs du compteur, des mots, du plateau de
+  l'étal et de l'écran de fin ne sont pas de la famille du danger.
 - `AreneTests` : l'arène porte une seule run, reliée au fichier du jeu, aux douze
   salles, à la salle, au héros, au morceau, à l'équipement, au seuil et à ses
   réglages ; la relance, le combo, le bandeau, le panneau, l'écran de mort, la
-  bourse, les mots et l'écran de fin la lisent.
+  bourse, les mots et l'écran de fin la lisent ; un seul marchand, relié à elle,
+  au héros, à l'équipement, au seuil, à la salle, aux réglages livrés et à la
+  matière du butin, sans rien de posé dans la scène.
 - `CaptureTests` : le groupe `run` joue ses quatre scénarios dans l'ordre.
 
 La capture `-larsenScenario run`, regardée à l'œil, quatre photos sur la run de la

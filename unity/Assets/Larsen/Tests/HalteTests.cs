@@ -18,32 +18,6 @@ namespace Larsen.Tests
         // Les temps que le héros passe à la halte.
         const int TEMPS_DANS_LA_HALTE = 32;
 
-        // Joue la première série depuis le cercle, chaque salle nettoyée et son objet équipé, jusqu'à la dernière salle de
-        // la série nettoyée : sa seule porte mène à la halte, et le héros ne l'a pas encore passée.
-        void AllerJusquALaPorteDeLaHalte()
-        {
-            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
-            int choix = 0;
-            for (int salles = 0; salles <= run.Plan.Series[0].SallesJouees; salles++)
-            {
-                Assert.That(run.Run.Etat, Is.EqualTo(EtatDeRun.EnSalle), "la run n'est pas dans une salle de la première série");
-                Nettoyer();
-                if (seuil.AuSol != null) EquiperAuSeuil();
-                if (run.Run.Portes[0].Destination == DestinationDePorte.Halte) return;
-                Franchir(Choisir(run.Run.Portes, choix++));
-            }
-            Assert.Fail("la première série ne mène pas à la halte");
-        }
-
-        // Le héros passe la seule porte de la dernière salle de la série : la run est à la halte.
-        void EntrerDansLaHalte()
-        {
-            Assert.That(run.Run.Portes, Has.Count.EqualTo(1), "la dernière salle de la série n'a pas une seule porte");
-            Franchir(0);
-            Assert.That(run.EnHalte, Is.True, "la porte de la dernière salle de la série ne mène pas à la halte");
-            Assert.That(salle.EnHalte, Is.True);
-        }
-
         // Rouge d'abord : touché dans la dernière salle de la série, le héros entre dans la halte la vie pleine, à l'image
         // de la porte ; ni l'ultime ni ses compteurs ne changent.
         [Test]

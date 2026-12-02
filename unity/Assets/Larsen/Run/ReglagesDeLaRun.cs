@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Larsen
 {
     // Les chiffres de la run à l'écran : le compteur de la bourse à droite des cases de l'équipement, la note qui sonne
-    // quand la bourse gagne, et les mots qui se lisent au-dessus des portes. Aucun n'a de valeur dans le code : ils vivent
+    // quand la bourse gagne, les mots qui se lisent au-dessus des portes et l'étal de la halte. Aucun n'a de valeur dans le code : ils vivent
     // dans `ReglagesDeLaRun.asset`, et un champ à 0 veut dire « non réglé ». Ce que gagne la bourse vit dans le fichier de
     // run, lu par le cœur. Les distances sont en mètres, les tailles d'écran en pixels, les tailles de texte en points, la
     // note en hertz.
@@ -47,5 +47,17 @@ namespace Larsen
         public Color couleurDesMots;
         [Tooltip("la couleur du fond des mots : froide et sombre, jamais celle du danger")]
         public Color couleurDuFondDesMots;
+
+        [Header("L'étal de la halte")]
+        [Tooltip("m : de la place de départ du héros au milieu de l'étal, vers les portes")]
+        public float distanceDeLEtal;
+        [Tooltip("m : de centre à centre, entre deux objets de l'étal")]
+        public float ecartEntreLesObjetsDeLEtal;
+        [Tooltip("m : l'épaisseur du plateau posé au sol sous les objets")]
+        public float epaisseurDuPlateau;
+        [Tooltip("m : ce que le plateau dépasse autour des objets")]
+        public float debordDuPlateau;
+        [Tooltip("la couleur du plateau : froide et sombre, jamais celle du danger")]
+        public Color couleurDuPlateau;
     }
 }

@@ -12,7 +12,8 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // La scène de la run montée loin de l'arène : un vrai héros, son morceau sur une horloge audio posée par le test, son
-    // combo, ce qu'il porte, une salle à deux portes, le seuil, la relance, la bourse, les mots, l'écran de fin, et la run
+    // combo, ce qu'il porte, une salle à deux portes, le seuil, le marchand, la relance, la bourse, les mots, l'écran de
+    // fin, et la run
     // reliée au fichier de run du jeu et aux douze salles livrées. Les essais y jouent leurs gestes ; les ennemis sont
     // abattus par le test, chacun à l'image qui suit son entrée.
     public abstract class RunEnSceneEnEssai : InputTestFixture
@@ -74,6 +75,7 @@ namespace Larsen.Tests
         protected BourseDuHeros bourse;
         protected Relance relance;
         protected ControleDeLaRun run;
+        protected MarchandDeLaHalte marchand;
         protected MotsDesPortes mots;
         protected EcranDeFin fin;
         protected Camera vue;
@@ -153,6 +155,16 @@ namespace Larsen.Tests
             run.reglages = reglagesDeLaRun;
             run.Brancher();
             combo.run = run;
+
+            marchand = Poser(new GameObject("Marchand d'essai")).AddComponent<MarchandDeLaHalte>();
+            marchand.reglages = reglagesDeLaRun;
+            marchand.run = run;
+            marchand.heros = controle;
+            marchand.equipement = equipement;
+            marchand.seuil = seuil;
+            marchand.salle = salle;
+            marchand.matiere = salle.matiereDuCercle;
+            marchand.Brancher();
 
             cases = Poser(new GameObject("Cases d'essai")).AddComponent<EmplacementsDuHeros>();
             cases.equipement = equipement;
@@ -265,6 +277,7 @@ namespace Larsen.Tests
             combo.Actualiser();
             salle.Actualiser();
             run.Actualiser();
+            marchand.Actualiser();
             cases.Actualiser();
             bourse.Actualiser();
             mots.Actualiser(LARGEUR_DE_L_ECRAN, HAUTEUR_DE_L_ECRAN);
@@ -413,6 +426,32 @@ namespace Larsen.Tests
                 aLaPorte(ou);
                 Franchir(Choisir(run.Run.Portes, choix++));
             }
+        }
+
+        // Joue la première série depuis le cercle, chaque salle nettoyée et son objet équipé, jusqu'à la dernière salle de
+        // la série nettoyée : sa seule porte mène à la halte, et le héros ne l'a pas encore passée.
+        protected void AllerJusquALaPorteDeLaHalte()
+        {
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            int choix = 0;
+            for (int salles = 0; salles <= run.Plan.Series[0].SallesJouees; salles++)
+            {
+                Assert.That(run.Run.Etat, Is.EqualTo(EtatDeRun.EnSalle), "la run n'est pas dans une salle de la première série");
+                Nettoyer();
+                if (seuil.AuSol != null) EquiperAuSeuil();
+                if (run.Run.Portes[0].Destination == DestinationDePorte.Halte) return;
+                Franchir(Choisir(run.Run.Portes, choix++));
+            }
+            Assert.Fail("la première série ne mène pas à la halte");
+        }
+
+        // Le héros passe la seule porte de la dernière salle de la série : la run est à la halte.
+        protected void EntrerDansLaHalte()
+        {
+            Assert.That(run.Run.Portes, Has.Count.EqualTo(1), "la dernière salle de la série n'a pas une seule porte");
+            Franchir(0);
+            Assert.That(run.EnHalte, Is.True, "la porte de la dernière salle de la série ne mène pas à la halte");
+            Assert.That(salle.EnHalte, Is.True);
         }
 
         // Mène la run du cœur jusqu'à sa fin sans jouer ses salles : chaque salle nettoyée, la dernière porte prise ; puis une

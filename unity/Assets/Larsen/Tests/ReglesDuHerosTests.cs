@@ -242,6 +242,7 @@ namespace Larsen.Tests
             Assert.That(asset.couleurDuCompteur.a, Is.GreaterThan(0f), "le texte du compteur est transparent");
             Assert.That(asset.couleurDesMots.a, Is.GreaterThan(0f), "le texte des mots est transparent");
             Assert.That(asset.couleurDuFondDesMots.a, Is.GreaterThan(0f), "le fond des mots est transparent");
+            Assert.That(asset.couleurDuPlateau.a, Is.GreaterThan(0f), "le plateau de l'étal est transparent");
         }
 
         const string TITRE_DES_LEGENDES = "## Les légendes de l'arène";

@@ -3175,6 +3175,57 @@ MonoBehaviour:
   combo: {fileID: 1500000003}
   relance: {fileID: 1974645200}
   run: {fileID: 2400000003}
+--- !u!1 &2800000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2800000002}
+  - component: {fileID: 2800000003}
+  m_Layer: 0
+  m_Name: Marchand
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2800000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2800000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2800000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2800000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1ede407c8e6e41e6b567eda1866a4117, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  reglages: {fileID: 11400000, guid: 4e8d2b17c6a94350b1f7a3d92c5e08f6, type: 2}
+  run: {fileID: 2400000003}
+  heros: {fileID: 1100000006}
+  equipement: {fileID: 2300000003}
+  seuil: {fileID: 2300000004}
+  salle: {fileID: 2100000003}
+  matiere: {fileID: 2100000, guid: 9c93e53c2c724bdd805dc9ce9a8a7a3c, type: 2}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -3204,3 +3255,4 @@ SceneRoots:
   - {fileID: 2500000002}
   - {fileID: 2600000002}
   - {fileID: 2700000002}
+  - {fileID: 2800000002}

@@ -28,3 +28,8 @@ MonoBehaviour:
   margeDesMots: 8
   couleurDesMots: {r: 0.85, g: 0.93, b: 1, a: 1}
   couleurDuFondDesMots: {r: 0.09, g: 0.12, b: 0.18, a: 1}
+  distanceDeLEtal: 6
+  ecartEntreLesObjetsDeLEtal: 3
+  epaisseurDuPlateau: 0.1
+  debordDuPlateau: 0.4
+  couleurDuPlateau: {r: 0.16, g: 0.22, b: 0.3, a: 1}
