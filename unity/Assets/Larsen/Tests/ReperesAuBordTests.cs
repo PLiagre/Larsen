@@ -18,7 +18,8 @@ namespace Larsen.Tests
     // au premier bord rencontré, sans couvrir l'interface, du côté où il est ; rien de ce qui se voit, aucun ennemi
     // tombé, rien sous la pause ni sous l'écran de mort. De l'entrée de la première vague à son premier coup, chacun de
     // ses ennemis se voit ou est repéré, à chaque image ; un échantillon sans ennemi ne prouve rien. Les cases de
-    // l'équipement sont un rectangle de l'interface quand la salle a son butin du seuil, et n'y sont pas sinon.
+    // l'équipement sont un rectangle de l'interface quand la salle a son butin du seuil, et n'y sont pas sinon ; le
+    // compteur de la bourse, à leur droite, l'est quand la salle porte les réglages de la run, et n'y est pas sinon.
     public class ReperesAuBordTests
     {
         static readonly Vector3 AILLEURS = new Vector3(600, 0, -600);
@@ -328,6 +329,92 @@ namespace Larsen.Tests
             finally
             {
                 Salle.seuil = null;
+                Object.DestroyImmediate(objets);
+            }
+        }
+
+        static ReglagesDeLaRun ReglagesDeLaRunLivres()
+        {
+            var run = AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
+            Assert.That(run, Is.Not.Null, "les réglages de la run ne sont pas à " + RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
+            return run;
+        }
+
+        // Le compteur de la bourse est un rectangle de l'interface quand les réglages de la run, ceux du butin, les
+        // emplacements et les couches sont donnés : il est juste après les cases, à la place que sa fonction lui donne. Sans
+        // réglages de la run, sans réglages du butin, sans emplacement ou sans couches, il n'y est pas.
+        [Test]
+        public void LeCompteurDeLaBourseEstUnRectangleDeLInterfaceQuandLaRunEstDonnee()
+        {
+            var heros = essai.Heros.reglages;
+            var couches = essai.Horloge.couches;
+            var butin = ReglagesDuButinLivres();
+            var run = ReglagesDeLaRunLivres();
+            int emplacements = EmplacementsDuJeu();
+            foreach (var (largeur, hauteur) in RESOLUTIONS)
+            {
+                var sans = ReperesAuBord.RectanglesDeLInterface(heros, couches, butin, emplacements, largeur, hauteur);
+                var avec = ReperesAuBord.RectanglesDeLInterface(heros, couches, butin, emplacements, largeur, hauteur, run);
+                var cases = EmplacementsDuHeros.Rectangle(butin, heros, couches, emplacements, hauteur);
+                var bourse = BourseDuHeros.Rectangle(run, butin, heros, couches, emplacements, hauteur);
+                Assert.That(bourse.width, Is.GreaterThan(0), Ecran(largeur, hauteur) + ", le rectangle du compteur est vide");
+                Assert.That(bourse.height, Is.GreaterThan(0), Ecran(largeur, hauteur) + ", le rectangle du compteur est plat");
+                Assert.That(avec, Has.Count.EqualTo(sans.Count + 1), Ecran(largeur, hauteur) + ", le compteur ne s'ajoute pas à l'interface");
+                Assert.That(avec, Has.Member(bourse), Ecran(largeur, hauteur) + ", le rectangle du compteur n'est pas dans l'interface");
+                Assert.That(sans, Has.No.Member(bourse), Ecran(largeur, hauteur) + ", sans réglages de la run, le compteur est dans l'interface");
+                Assert.That(avec.IndexOf(bourse), Is.EqualTo(avec.IndexOf(cases) + 1), Ecran(largeur, hauteur) + ", le compteur ne suit pas les cases");
+                Assert.That(avec.Where(r => !r.Equals(bourse)).ToList(), Is.EqualTo(sans), Ecran(largeur, hauteur) + ", le compteur change les autres rectangles");
+                Assert.That(ReperesAuBord.RectanglesDeLInterface(heros, couches, butin, emplacements, largeur, hauteur, null), Is.EqualTo(sans), "sans réglages de la run, il y a un compteur");
+                Assert.That(ReperesAuBord.RectanglesDeLInterface(heros, couches, null, emplacements, largeur, hauteur, run), Has.No.Member(bourse), "sans réglages du butin, il y a un compteur");
+                Assert.That(ReperesAuBord.RectanglesDeLInterface(heros, couches, butin, 0, largeur, hauteur, run), Has.No.Member(bourse), "sans emplacement, il y a un compteur");
+                Assert.That(ReperesAuBord.RectanglesDeLInterface(heros, null, butin, emplacements, largeur, hauteur, run), Has.No.Member(bourse), "sans couches, il y a un compteur");
+            }
+            Assert.That(BourseDuHeros.Rectangle(null, butin, heros, couches, emplacements, 900), Is.EqualTo(Rect.zero), "sans réglages de la run, le compteur a une place");
+            Assert.That(BourseDuHeros.Rectangle(run, butin, heros, couches, 0, 900), Is.EqualTo(Rect.zero), "sans emplacement, le compteur a une place");
+        }
+
+        // Rouge d'abord : une salle reliée au butin du seuil mais sans réglages de la run ne laisse pas de place au compteur
+        // de la bourse (un point sous lui se voit) ; avec les réglages de la run, le même point est repéré, et son repère
+        // ne couvre pas le compteur.
+        [Test]
+        public void UnPointSousLeCompteurDeLaBourseNEstRepereQueQuandLaSalleALesReglagesDeLaRun()
+        {
+            Lancer();
+            const int LARGEUR = 1600, HAUTEUR = 900;
+            var camera = essai.Camera;
+            var butin = ReglagesDuButinLivres();
+            var run = ReglagesDeLaRunLivres();
+            var bourse = BourseDuHeros.Rectangle(run, butin, essai.Heros.reglages, essai.Horloge.couches, EmplacementsDuJeu(), HAUTEUR);
+            Assert.That(bourse.width, Is.GreaterThan(0), "le compteur n'a pas de place : le test ne prouve rien");
+            var point = AuSol(LARGEUR, HAUTEUR, bourse.center);
+            var points = new[] { point };
+
+            var objets = new GameObject("Butin d'essai");
+            try
+            {
+                var equipement = objets.AddComponent<EquipementDuHeros>();
+                equipement.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+                var seuil = objets.AddComponent<ButinDuSeuil>();
+                seuil.reglages = butin;
+                seuil.equipement = equipement;
+                Salle.seuil = seuil;
+
+                Reperes.Montrer(camera, LARGEUR, HAUTEUR, points);
+                Assert.That(Reperes.Montres, Is.Empty, "sans réglages de la run, un point sous le compteur est repéré : le test ne prouve rien");
+
+                Salle.ReglagesDeLaRun = run;
+                Reperes.Montrer(camera, LARGEUR, HAUTEUR, points);
+                Assert.That(Reperes.Montres, Has.Count.EqualTo(1), "avec les réglages de la run, un point sous le compteur n'est pas repéré");
+                var place = Reperes.Montres[0].place;
+                Assert.That(place.Visible, Is.False);
+                var retrait = reglages.margeDesReperesAuBord + reglages.tailleDUnRepereAuBord / 2;
+                var elargi = Rect.MinMaxRect(bourse.xMin - retrait, bourse.yMin - retrait, bourse.xMax + retrait, bourse.yMax + retrait);
+                Assert.That(BienDedans(elargi, place.Position), Is.False, "le repère couvre le compteur, en " + place.Position);
+            }
+            finally
+            {
+                Salle.seuil = null;
+                Salle.ReglagesDeLaRun = null;
                 Object.DestroyImmediate(objets);
             }
         }

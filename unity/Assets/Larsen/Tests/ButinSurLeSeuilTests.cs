@@ -400,8 +400,9 @@ namespace Larsen.Tests
                 if (objet != null) Object.DestroyImmediate(objet);
             poses.Clear();
             gestes = 0;
-            foreach (var reglage in new Object[] { reglagesDuHeros, temps, couches, reglagesDeLaSalle, fichierDeLaSalle })
+            foreach (var reglage in new Object[] { reglagesDuHeros, temps, couches, reglagesDeLaSalle, fichierDeLaSalle }.Concat(textes))
                 if (reglage != null) Object.DestroyImmediate(reglage);
+            textes.Clear();
             base.TearDown();
         }
 
@@ -589,7 +590,6 @@ namespace Larsen.Tests
             Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet), "le plafond ne revient pas aux couches sans objet");
             Assert.That(Plan.CouchesVoulues, Is.EqualTo(1), "l'aperçu d'un équipement perdu continue");
             Assert.That(equipement.Porte(rare.Emplacement), Is.Null);
-            Assert.That(equipement.PremierTirage, Is.True, "la tentative suivante n'a pas son premier tirage");
         }
 
         // ------------------------------- la salle
@@ -597,6 +597,9 @@ namespace Larsen.Tests
         static readonly string[] ENTREES = { "nord-est", "nord-ouest", "sud-est", "sud-ouest" };
         // Une salle d'une vague d'un seul ennemi : il suffit de l'abattre pour la nettoyer.
         const string SALLE = "vague apres 2 : contact@nord-est\n";
+        // Une run d'une série de deux salles, `premiere` et `seconde`, qui jouent toutes deux `SALLE` : la première donne
+        // un objet au moins rare, puis deux portes mènent à la seconde.
+        const string RUN = "serie 2 : premiere seconde\ngain salle 10\ngain cuivre 30\nprix commun 20\nprix rare 45\nprix legendaire 90\n";
         // Le temps au milieu duquel le héros entre dans le cercle : la salle s'ouvre au temps suivant, sa vague deux temps
         // plus tard.
         const int TEMPS_DE_L_ENTREE = 8;
@@ -614,13 +617,23 @@ namespace Larsen.Tests
         Porte porte;
         Relance relance;
         ButinDuSeuil seuil;
+        ControleDeLaRun run;
         EcranDuTemps pause;
         CarteDuButin carte;
         EmplacementsDuHeros cases;
         double atteint;
+        readonly List<Object> textes = new List<Object>();
 
-        // Le héros, son morceau, son combo et ce qu'il porte, puis la salle, sa porte, le butin du seuil, la relance et la
-        // pause ; les entrées du héros et de la pause sont actives.
+        // Un fichier texte nommé `nom`, détruit avec le reste.
+        TextAsset Texte(string nom, string texte)
+        {
+            var fichier = new TextAsset(texte) { name = nom };
+            textes.Add(fichier);
+            return fichier;
+        }
+
+        // Le héros, son morceau, son combo et ce qu'il porte, puis la salle, sa porte, le butin du seuil, la run qui joue la
+        // salle, la relance et la pause ; les entrées du héros et de la pause sont actives.
         void PoserLaSalle()
         {
             Poser();
@@ -669,7 +682,16 @@ namespace Larsen.Tests
             seuil.heros = controle;
             seuil.horloge = horloge;
             seuil.matiere = salle.matiereDuCercle;
-            seuil.Brancher();
+
+            run = Poser(new GameObject("Run d'essai")).AddComponent<ControleDeLaRun>();
+            run.fichier = Texte("run", RUN);
+            run.salles = new[] { Texte("premiere", SALLE), Texte("seconde", SALLE) };
+            run.salle = salle;
+            run.heros = controle;
+            run.horloge = horloge;
+            run.equipement = equipement;
+            run.seuil = seuil;
+            run.Brancher();
 
             relance = Poser(new GameObject("Relance d'essai")).AddComponent<Relance>();
             relance.heros = controle;
@@ -677,6 +699,7 @@ namespace Larsen.Tests
             relance.combo = combo;
             relance.equipement = equipement;
             relance.seuil = seuil;
+            relance.run = run;
             relance.Brancher();
 
             pause = Poser(new GameObject("Pause d'essai")).AddComponent<EcranDuTemps>();
@@ -701,13 +724,15 @@ namespace Larsen.Tests
             gestes = 0;
         }
 
-        // Pose l'horloge audio au temps `t` du morceau, puis joue une image de la salle : le combo, la salle, le seuil.
+        // Pose l'horloge audio au temps `t` du morceau, puis joue une image de la salle : le combo, la salle, la run, le
+        // seuil.
         void Image(double t)
         {
             atteint = t;
             PoserLHorloge(t);
             combo.Actualiser();
             salle.Actualiser();
+            run.Actualiser();
             seuil.Actualiser();
             carte.Actualiser();
             cases.Actualiser();
@@ -762,25 +787,25 @@ namespace Larsen.Tests
             ImageJouee();
         }
 
-        // Rouge d'abord : pendant tout le combat, rien sur le seuil ; à l'image du nettoyage, un seul objet, tiré sur les
-        // échantillons joués à cette image, posé au sol à `distanceDuSeuil` devant la porte, dans la salle, repéré au bord
-        // de l'écran. Le premier objet de la tentative est au moins rare.
+        // Rouge d'abord : pendant tout le combat, rien sur le seuil ; à l'image du nettoyage, un seul objet, celui que la
+        // run du cœur donne à sa première salle pour la graine lue à l'entrée dans le cercle, posé au sol à
+        // `distanceDuSeuil` devant la porte, dans la salle, repéré au bord de l'écran. Le premier objet de la run est au
+        // moins rare.
         [Test]
         public void AucunObjetAvantLeNettoyageUnSeulApresADeuxMetresDevantLaPorte()
         {
             PoserLaSalle();
             Nettoyer();
-            long graine = horloge.EchantillonsJoues;
 
             Assert.That(seuil.Pose, Is.True, "aucun objet n'est posé sur le seuil de la salle nettoyée");
             Assert.That(seuil.AuSol, Is.Not.Null);
             Assert.That(seuil.FormeVisible, Is.True, "l'objet du seuil ne se voit pas");
             Assert.That(seuil.GetComponentsInChildren<MeshRenderer>().Count(r => r.enabled && r.gameObject.activeInHierarchy), Is.EqualTo(1), "il n'y a pas un seul objet sur le seuil");
 
-            var attendu = new Tirage(Butin, (ulong)graine, true).Tirer(new Equipement(Butin));
-            Assert.That(seuil.AuSol, Is.SameAs(attendu), "l'objet n'est pas celui que tirent les échantillons joués à l'image du nettoyage");
-            Assert.That(seuil.AuSol.Rarete, Is.Not.EqualTo(Rarete.Commun), "le premier objet de la tentative est commun");
-            Assert.That(equipement.PremierTirage, Is.False, "le premier tirage de la tentative n'est pas compté");
+            var reference = new Run(PlanDeRun.Lire(RUN), Butin, run.Run.Graine);
+            reference.Nettoyer();
+            Assert.That(seuil.AuSol, Is.SameAs(reference.AuSeuil), "l'objet n'est pas celui que la run du cœur donne à sa première salle");
+            Assert.That(seuil.AuSol.Rarete, Is.Not.EqualTo(Rarete.Commun), "le premier objet de la run est commun");
 
             var porteAuSol = porte.transform.position;
             porteAuSol.y = salle.depart.position.y;
@@ -788,13 +813,13 @@ namespace Larsen.Tests
             Assert.That(Vector3.Dot(porteAuSol - seuil.Seuil, porte.transform.forward), Is.GreaterThan(0), "l'objet est posé hors de la salle");
             Assert.That(seuil.Seuil.y, Is.EqualTo(salle.depart.position.y).Within(1e-4f), "le seuil n'est pas au sol");
             Assert.That(seuil.Forme.transform.position.y - seuil.Seuil.y, Is.EqualTo(reglagesDuButin.hauteurDeLObjet).Within(1e-4f));
-            Assert.That(salle.PointsAReperer, Does.Contain(seuil.Forme.transform), "l'objet du seuil n'est pas repéré au bord de l'écran");
+            Assert.That(salle.PointsAReperer.Contains(seuil.Forme.transform), Is.True, "l'objet du seuil n'est pas repéré au bord de l'écran");
 
             // La salle nettoyée ne pose rien de plus aux images suivantes.
             Image(OUVERTURE + 4);
             Image(OUVERTURE + 5);
             Assert.That(seuil.GetComponentsInChildren<MeshRenderer>().Count(r => r.enabled && r.gameObject.activeInHierarchy), Is.EqualTo(1));
-            Assert.That(seuil.AuSol, Is.SameAs(attendu));
+            Assert.That(seuil.AuSol, Is.SameAs(reference.AuSeuil));
         }
 
         // Hors de portée, le bouton ne fait rien ; juste en deçà du rayon, le même bouton équipe.
@@ -883,7 +908,8 @@ namespace Larsen.Tests
             Assert.That(equipement.Porte(objet.Emplacement), Is.SameAs(objet));
             Assert.That(seuil.AuSol, Is.Null, "l'emplacement vide ne laisse pas rien au sol");
             Assert.That(seuil.FormeVisible, Is.False, "la forme se voit alors que rien n'est au sol");
-            Assert.That(salle.PointsAReperer, Has.No.Member(seuil.Forme.transform), "rien au sol est encore repéré");
+            // Une transformée sans enfant se compare à une autre comme une collection vide : on cherche celle-là, et pas une autre.
+            Assert.That(salle.PointsAReperer.Contains(seuil.Forme.transform), Is.False, "rien au sol est encore repéré");
             Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet + objet.Couches));
 
             PresserEtTenir(clavier.fKey);
@@ -926,10 +952,10 @@ namespace Larsen.Tests
             Assert.That(seuil.Echanges, Is.EqualTo(1), "la pause fermée, le bouton de droite n'équipe pas : le test ne prouve rien");
         }
 
-        // La porte franchie relance la salle, une fois, et le héros garde ce qu'il porte : le plafond reste, l'objet laissé
-        // disparaît. Une seconde salle nettoyée pose un objet que le héros ne porte pas, sans plancher.
+        // La porte franchie mène à la salle suivante, sans relance, et le héros garde ce qu'il porte : le plafond reste,
+        // l'objet laissé disparaît et n'est plus repéré.
         [Test]
-        public void LaPorteFranchieRelanceLaSalleEtGardeLEquipement()
+        public void LaPorteFranchieMeneALaSalleSuivanteEtGardeLEquipement()
         {
             PoserLaSalle();
             Nettoyer();
@@ -937,24 +963,26 @@ namespace Larsen.Tests
             PlacerAuSeuil(reglagesDuButin.rayonDuButin - PRES_DU_BORD);
             PresserEtTenir(manette.buttonEast);
             int plafond = combo.Plafond;
+            int valeur = combo.Valeur;
+            string avant = salle.fichier.name;
             Assert.That(plafond, Is.GreaterThan(Butin.CouchesSansObjet), "l'objet équipé n'ouvre aucune couche : le test ne prouve rien");
 
             controle.Placer(porte.transform.position + Vector3.forward * 1.5f);
             Physics.SyncTransforms();
             Image(OUVERTURE + 6);
-            Assert.That(relance.Relances, Is.EqualTo(1), "franchir la porte ne relance pas la salle");
-            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente));
+            Assert.That(relance.Relances, Is.EqualTo(0), "franchir la porte relance la salle");
+            Assert.That(salle.fichier.name, Is.Not.EqualTo(avant).And.EqualTo(run.Run.Salle), "franchir la porte ne mène pas à la salle suivante");
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "la salle suivante ne s'ouvre pas aussitôt");
             Assert.That(equipement.Porte(porte0.Emplacement), Is.SameAs(porte0), "la porte franchie fait perdre l'équipement");
-            Assert.That(combo.Valeur, Is.EqualTo(0), "la salle relancée garde le combo");
+            Assert.That(combo.Valeur, Is.EqualTo(valeur), "la porte franchie change le combo");
             Assert.That(combo.Plafond, Is.EqualTo(plafond), "la porte franchie fait perdre le plafond porté");
             Assert.That(seuil.Pose, Is.False, "l'objet laissé reste sur le seuil");
             Assert.That(seuil.FormeVisible, Is.False);
-            Assert.That(salle.PointsAReperer, Is.Empty, "l'objet laissé est encore repéré");
-            Assert.That(equipement.PremierTirage, Is.False, "la porte franchie ouvre une nouvelle tentative");
+            Assert.That(salle.PointsAReperer.Contains(seuil.Forme.transform), Is.False, "l'objet laissé est encore repéré");
         }
 
         // La mort puis la relance vident l'équipement : le plafond revient aux couches sans objet, l'objet laissé disparaît,
-        // et la tentative suivante a de nouveau son premier tirage.
+        // et la run est close : la suivante repartira de sa première salle.
         [Test]
         public void LaMortPuisLaRelanceVidentLEquipementEtLePlafondRevientADeux()
         {
@@ -975,7 +1003,7 @@ namespace Larsen.Tests
             Assert.That(Butin.CouchesSansObjet, Is.EqualTo(2));
             Assert.That(seuil.Pose, Is.False, "l'objet laissé reste sur le seuil");
             Assert.That(seuil.FormeVisible, Is.False);
-            Assert.That(equipement.PremierTirage, Is.True, "la tentative suivante n'a pas son premier tirage");
+            Assert.That(run.Partie, Is.False, "la mort ne clôt pas la run");
         }
 
         // ------------------------------- la carte et les cases

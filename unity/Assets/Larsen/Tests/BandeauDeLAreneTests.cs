@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Larsen.Coeur;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -15,8 +16,10 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // Le bandeau de l'arène : une phrase sur un fond plein, dans le coin haut droit de l'écran, sur une toile fabriquée une seule
-    // fois, sous celle de la pause, sans entrée. Il dit l'état de la salle (son attente, sa vague, sa fin), et se cache
-    // sans salle, tant qu'un écran a pris la main, et quand le héros est tombé : l'écran de mort le dit. Son rectangle se calcule de ses
+    // fois, sous celle de la pause, sans entrée. Il dit le rang de la salle dans la run et son état (le compte, la vague, sa
+    // fin), « Halte » à la halte, sans phrase de règle ; sans run, l'état seul, et rien tant que la salle attend. Il se cache
+    // sans salle, tant qu'un écran a pris la main, quand le héros est tombé (l'écran de mort le dit) et quand la run reliée est
+    // finie (l'écran de fin le dit). Son rectangle se calcule de ses
     // réglages, son texte y tient, et sa géométrie se prouve avec la caméra de la scène : à plusieurs résolutions, il ne
     // couvre ni le héros, ni le disque de sol autour de lui, ni la jauge de vie, ni le cercle de départ de la salle. La
     // salle du montage n'a pas de morceau : elle attend. Le bandeau qui la suit de vague en vague se prouve avec elle,
@@ -86,53 +89,104 @@ namespace Larsen.Tests
         // ------------------------------- ce qu'il dit
 
         [Test]
-        public void LesPhrasesDisentLeCercleLesDisquesLeLosangeLaVagueEtLaPorte()
+        public void LesPhrasesDisentLaSalleLeCompteLaVagueLaFinEtLaHalte()
         {
-            Assert.That(BandeauDeLArene.PHRASE_DE_L_ATTENTE, Does.Contain("cercle").And.Contain("lance"), "le bandeau ne dit pas ce qui lance la salle");
-            Assert.That(BandeauDeLArene.PHRASE_DE_L_ATTENTE, Does.Contain("par les disques qui s'allument au sol").And.Contain("viennent à vous"), "le bandeau ne dit pas d'où viennent les ennemis");
-            Assert.That(BandeauDeLArene.PHRASE_DE_L_ATTENTE, Does.Contain("losange").And.Contain("bord de l'écran"), "le bandeau ne dit pas ce que montre le repère au bord de l'écran");
-            Assert.That(string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, 8), Is.EqualTo("Première vague dans 8 temps, par les disques allumés."));
-            Assert.That(string.Format(BandeauDeLArene.PHRASE_DE_LA_VAGUE, 2, 3), Is.EqualTo("Vague 2 sur 3."));
-            Assert.That(BandeauDeLArene.PHRASE_DE_LA_FIN, Does.Contain("porte").And.Contain("ouverte"), "le bandeau ne dit pas que la porte est ouverte");
+            Assert.That(string.Format(BandeauDeLArene.PHRASE_DE_LA_SALLE, 3, 12), Is.EqualTo("Salle 3 sur 12"));
+            Assert.That(BandeauDeLArene.SEPARATEUR, Is.EqualTo(" \u00B7 "), "le séparateur n'est pas le point médian entre deux espaces");
+            Assert.That(string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, 8), Is.EqualTo("vague 1 dans 8 temps"));
+            Assert.That(string.Format(BandeauDeLArene.PHRASE_DE_LA_VAGUE, 2, 3), Is.EqualTo("vague 2 sur 3"));
+            Assert.That(BandeauDeLArene.PHRASE_DE_LA_FIN, Is.EqualTo("nettoyée"));
+            Assert.That(BandeauDeLArene.PHRASE_DE_LA_HALTE, Is.EqualTo("Halte"));
+        }
+
+        // Une phrase de run : « Salle <numero> sur 12 », puis l'état.
+        static string DansLaRun(EtatDeLaSalle etat, int numero = 3, int parties = 0, long avantLaPremiere = 8, bool halte = false) =>
+            BandeauDeLArene.PhraseAMontrer(false, false, etat, parties, 3, avantLaPremiere, numero, 12, halte);
+
+        // Une phrase de salle seule : sans run, le nombre de salles est 0.
+        static string SansRun(EtatDeLaSalle? etat, int parties = 0, long avantLaPremiere = 8) =>
+            BandeauDeLArene.PhraseAMontrer(false, false, etat, parties, 3, avantLaPremiere, 1, 0, false);
+
+        [Test]
+        public void DansUneRunLeBandeauDitLeRangDeLaSalleEtSonEtat()
+        {
+            Assert.That(DansLaRun(EtatDeLaSalle.Attente, 1), Is.EqualTo("Salle 1 sur 12"), "l'attente ne dit que le rang de la salle");
+            Assert.That(DansLaRun(EtatDeLaSalle.Combat), Is.EqualTo("Salle 3 sur 12 \u00B7 vague 1 dans 8 temps"));
+            Assert.That(DansLaRun(EtatDeLaSalle.Combat, 3, 0, 1), Is.EqualTo("Salle 3 sur 12 \u00B7 vague 1 dans 1 temps"));
+            Assert.That(DansLaRun(EtatDeLaSalle.Combat, 3, 0, -1), Is.EqualTo("Salle 3 sur 12 \u00B7 vague 1 dans 0 temps"), "un compte non calculé se lit 0, jamais -1");
+            Assert.That(DansLaRun(EtatDeLaSalle.Combat, 3, 1, 8), Is.EqualTo("Salle 3 sur 12 \u00B7 vague 1 sur 3"), "la première vague entrée, le compte s'efface");
+            Assert.That(DansLaRun(EtatDeLaSalle.Combat, 3, 2), Is.EqualTo("Salle 3 sur 12 \u00B7 vague 2 sur 3"));
+            Assert.That(DansLaRun(EtatDeLaSalle.Nettoyee, 3, 3), Is.EqualTo("Salle 3 sur 12 \u00B7 nettoyée"));
+            Assert.That(DansLaRun(EtatDeLaSalle.Nettoyee, 12, 3), Is.EqualTo("Salle 12 sur 12 \u00B7 nettoyée"));
+        }
+
+        [Test]
+        public void SansRunLeBandeauDitLEtatSeulAvecUneMajusculeEtSeTaitALAttente()
+        {
+            Assert.That(SansRun(EtatDeLaSalle.Attente), Is.EqualTo(""), "sans run, l'attente ne dit rien : le bandeau se cache");
+            Assert.That(SansRun(EtatDeLaSalle.Combat), Is.EqualTo("Vague 1 dans 8 temps"));
+            Assert.That(SansRun(EtatDeLaSalle.Combat, 0, -1), Is.EqualTo("Vague 1 dans 0 temps"), "un compte non calculé se lit 0, jamais -1");
+            Assert.That(SansRun(EtatDeLaSalle.Combat, 2), Is.EqualTo("Vague 2 sur 3"));
+            Assert.That(SansRun(EtatDeLaSalle.Combat, 3), Is.EqualTo("Vague 3 sur 3"));
+            Assert.That(SansRun(EtatDeLaSalle.Nettoyee, 3), Is.EqualTo("Nettoyée"));
+            Assert.That(SansRun(null), Is.EqualTo(""), "sans salle, le bandeau dit quelque chose");
+            Assert.That(BandeauDeLArene.PhraseAMontrer(false, false, EtatDeLaSalle.Combat, 2, 3, 8, 5, 0, false), Does.Not.Contain("Salle"),
+                "sans run, le rang de la salle se dit quand même");
+        }
+
+        [Test]
+        public void ALaHalteLeBandeauNeDitQueHalte()
+        {
+            Assert.That(DansLaRun(EtatDeLaSalle.Nettoyee, 4, 0, 8, true), Is.EqualTo("Halte"));
+            Assert.That(DansLaRun(EtatDeLaSalle.Nettoyee, 8, 0, 8, true), Is.EqualTo("Halte"), "la halte ne dit pas le rang de la salle qu'elle suit");
+            Assert.That(BandeauDeLArene.PhraseAMontrer(false, false, EtatDeLaSalle.Nettoyee, 0, 0, 0, 1, 0, true), Is.EqualTo("Halte"));
         }
 
         [Test]
         public void LeHerosTombeEtUnEcranOuvertCachentTout()
         {
-            string Phrase(bool ecranOuvert, bool tombe, EtatDeLaSalle? etat, int parties = 0, long avantLaPremiere = 8) =>
-                BandeauDeLArene.PhraseAMontrer(ecranOuvert, tombe, etat, parties, 3, avantLaPremiere);
-            Assert.That(Phrase(false, false, EtatDeLaSalle.Attente), Is.EqualTo(BandeauDeLArene.PHRASE_DE_L_ATTENTE));
-            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat), Is.EqualTo("Première vague dans 8 temps, par les disques allumés."));
-            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 0, 1), Is.EqualTo("Première vague dans 1 temps, par les disques allumés."));
-            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 0, -1), Is.EqualTo("Première vague dans 0 temps, par les disques allumés."), "un compte non calculé se lit 0, jamais -1");
-            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 1, 8), Is.EqualTo("Vague 1 sur 3."), "la première vague entrée, le compte s'efface");
-            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 1), Is.EqualTo("Vague 1 sur 3."));
-            Assert.That(Phrase(false, false, EtatDeLaSalle.Combat, 3), Is.EqualTo("Vague 3 sur 3."));
-            Assert.That(Phrase(false, false, EtatDeLaSalle.Nettoyee, 3), Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_FIN));
-            Assert.That(Phrase(false, false, null), Is.EqualTo(""), "sans salle, le bandeau dit quelque chose");
             foreach (EtatDeLaSalle etat in Enum.GetValues(typeof(EtatDeLaSalle)))
-            {
-                Assert.That(Phrase(false, true, etat, 2), Is.EqualTo(""), "le héros tombé, le bandeau dit encore la salle " + etat + " : l'écran de mort a la parole");
-                Assert.That(Phrase(true, false, etat, 2), Is.EqualTo(""), "un écran ouvert ne cache pas le bandeau de la salle " + etat);
-                Assert.That(Phrase(true, true, etat, 2), Is.EqualTo(""), "un écran ouvert ne cache pas la chute");
-            }
-            Assert.That(Phrase(false, true, null), Is.EqualTo(""));
+                foreach (bool halte in new[] { false, true })
+                    foreach (int salles in new[] { 0, 12 })
+                    {
+                        string quand = " (salle " + etat + ", halte " + halte + ", " + salles + " salles)";
+                        Assert.That(BandeauDeLArene.PhraseAMontrer(false, true, etat, 2, 3, 8, 3, salles, halte), Is.EqualTo(""), "le héros tombé, le bandeau dit encore la salle : l'écran de mort a la parole" + quand);
+                        Assert.That(BandeauDeLArene.PhraseAMontrer(true, false, etat, 2, 3, 8, 3, salles, halte), Is.EqualTo(""), "un écran ouvert ne cache pas le bandeau" + quand);
+                        Assert.That(BandeauDeLArene.PhraseAMontrer(true, true, etat, 2, 3, 8, 3, salles, halte), Is.EqualTo(""), "un écran ouvert ne cache pas la chute" + quand);
+                    }
+            Assert.That(BandeauDeLArene.PhraseAMontrer(false, true, null, 0, 0, 0, 3, 12, false), Is.EqualTo(""));
+            Assert.That(BandeauDeLArene.PhraseAMontrer(false, false, null, 0, 0, 0, 3, 12, false), Is.EqualTo(""), "sans salle, le bandeau dit le rang de la run");
         }
 
+        // La salle du montage n'a pas de morceau : elle attend, et sans run le bandeau n'a rien à dire.
         [Test]
-        public void TantQueLaSalleAttendLeBandeauDitCommentLaLancer()
+        public void TantQueLaSalleAttendSansRunLeBandeauSeCache()
         {
             bandeau.Actualiser();
             Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la salle n'attend pas : le test ne prouve rien");
-            Assert.That(bandeau.Visible, Is.True, "le bandeau ne se montre pas alors que la salle attend");
-            Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DE_L_ATTENTE));
-            Assert.That(bandeau.Texte.text, Is.EqualTo(BandeauDeLArene.PHRASE_DE_L_ATTENTE));
+            Assert.That(bandeau.Visible, Is.False, "sans run, le bandeau parle alors que la salle attend");
+            Assert.That(bandeau.Phrase, Is.EqualTo(""));
+            Assert.That(bandeau.Texte.text, Is.EqualTo(""));
+            Assert.That(bandeau.Toile.enabled, Is.False);
+        }
+
+        // À la halte, la salle est nettoyée d'avance, sans morceau : le bandeau dit « Halte ».
+        [Test]
+        public void ALaHalteDeLaSalleLeBandeauDitHalte()
+        {
+            salle.OuvrirLaHalte(1);
+            bandeau.Actualiser();
+            Assert.That(salle.EnHalte, Is.True, "la salle n'est pas à la halte : le test ne prouve rien");
+            Assert.That(bandeau.Visible, Is.True);
+            Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_HALTE));
+            Assert.That(bandeau.Texte.text, Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_HALTE));
             Assert.That(bandeau.Toile.enabled, Is.True);
         }
 
         [Test]
         public void QuandLeHerosTombeLeBandeauSeTait()
         {
+            salle.OuvrirLaHalte(1);
             bandeau.Actualiser();
             Assert.That(bandeau.Visible, Is.True, "le bandeau ne dit rien avant la chute : le test ne prouve rien");
             controle.Recevoir(reglages.pointsDeVie);
@@ -145,6 +199,7 @@ namespace Larsen.Tests
         [Test]
         public void LaPauseOuverteCacheLeBandeau()
         {
+            salle.OuvrirLaHalte(1);
             bandeau.Actualiser();
             Assert.That(bandeau.Visible, Is.True);
             controle.CouperLesEntrees(true);
@@ -167,7 +222,7 @@ namespace Larsen.Tests
             Assert.That(bandeau.Visible, Is.False, "sans salle, le bandeau annonce une attente");
         }
 
-        // Une salle que le cœur refuse ne se lancera jamais : le bandeau ne dit pas d'entrer dans son cercle.
+        // Une salle que le cœur refuse ne se lancera jamais : le bandeau ne promet rien d'elle.
         [Test]
         public void UneSalleRefuseeNeFaitRienPromettreAuBandeau()
         {
@@ -235,10 +290,7 @@ namespace Larsen.Tests
 
         // Chaque phrase tient dans les rangées réservées, sans en laisser une vide. Le fond a la taille du réglage : le texte
         // se mesure dans sa largeur moins le rembourrage.
-        [TestCase(BandeauDeLArene.PHRASE_DE_L_ATTENTE)]
-        [TestCase(BandeauDeLArene.PHRASE_DE_LA_VAGUE)]
-        [TestCase(BandeauDeLArene.PHRASE_DE_LA_FIN)]
-        public void ChaquePhraseTientDansLeBandeau(string phrase)
+        void VerifierQuePhraseTient(string phrase)
         {
             bandeau.Fabriquer();
             var texte = bandeau.Texte;
@@ -251,35 +303,34 @@ namespace Larsen.Tests
             Assert.That(mesuree, Is.LessThanOrEqualTo(hauteur + TOLERANCE), "la phrase « " + phrase + " » déborde le bandeau");
         }
 
-        // Le compte tient dans les rangées réservées pour chaque nombre de temps de 0 à 99.
+        [TestCase("Salle 1 sur 12")]
+        [TestCase("Salle 12 sur 12 \u00B7 vague 3 sur 4")]
+        [TestCase("Salle 12 sur 12 \u00B7 nettoyée")]
+        [TestCase("Halte")]
+        [TestCase("Vague 3 sur 4")]
+        [TestCase("Nettoyée")]
+        public void ChaquePhraseTientDansLeBandeau(string phrase) => VerifierQuePhraseTient(phrase);
+
+        // Le compte, le plus long : la dernière salle et deux chiffres de temps, pour chaque nombre de temps de 0 à 99.
         [Test]
         public void LeCompteTientDansLeBandeauPourChaqueNombreDeTemps()
         {
-            bandeau.Fabriquer();
-            var texte = bandeau.Texte;
-            float largeur = reglages.largeurDuBandeau - reglages.rembourrageDuBandeau * 2;
-            float hauteur = reglages.rangeesDuBandeau * reglages.hauteurDUneRangeeDuBandeau;
-            var reglagesDuTexte = texte.GetGenerationSettings(new Vector2(largeur, 0));
             for (int temps = 0; temps <= 99; temps++)
-            {
-                string phrase = string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, temps);
-                texte.text = phrase;
-                float mesuree = texte.cachedTextGeneratorForLayout.GetPreferredHeight(phrase, reglagesDuTexte) / texte.pixelsPerUnit;
-                Assert.That(mesuree, Is.GreaterThan(0), "le texte ne se mesure pas : le contrôle ne prouve rien");
-                Assert.That(mesuree, Is.LessThanOrEqualTo(hauteur + TOLERANCE), "la phrase « " + phrase + " » déborde le bandeau");
-            }
+                VerifierQuePhraseTient(BandeauDeLArene.PhraseAMontrer(false, false, EtatDeLaSalle.Combat, 0, 3, temps, 12, 12, false));
+            VerifierQuePhraseTient("Salle 12 sur 12 \u00B7 vague 1 dans 64 temps");
         }
 
         [Test]
-        public void UnBandeauTropEtroitFaitDeborderLaPhraseEtLeControleLeVoit()
+        public void UnBandeauSixFoisPlusEtroitFaitDeborderLaPhraseEtLeControleLeVoit()
         {
             bandeau.Fabriquer();
             var texte = bandeau.Texte;
-            float largeur = (reglages.largeurDuBandeau - reglages.rembourrageDuBandeau * 2) / 3;
+            const string PLUS_LONGUE = "Salle 12 sur 12 \u00B7 vague 1 dans 64 temps";
+            float largeur = (reglages.largeurDuBandeau - reglages.rembourrageDuBandeau * 2) / 6;
             float hauteur = reglages.rangeesDuBandeau * reglages.hauteurDUneRangeeDuBandeau;
             var reglagesDuTexte = texte.GetGenerationSettings(new Vector2(largeur, 0));
-            float mesuree = texte.cachedTextGeneratorForLayout.GetPreferredHeight(BandeauDeLArene.PHRASE_DE_L_ATTENTE, reglagesDuTexte) / texte.pixelsPerUnit;
-            Assert.That(mesuree, Is.GreaterThan(hauteur), "un bandeau trois fois plus étroit ne fait pas déborder la phrase : la preuve ne sait pas échouer");
+            float mesuree = texte.cachedTextGeneratorForLayout.GetPreferredHeight(PLUS_LONGUE, reglagesDuTexte) / texte.pixelsPerUnit;
+            Assert.That(mesuree, Is.GreaterThan(hauteur), "un bandeau six fois plus étroit ne fait pas déborder la phrase : la preuve ne sait pas échouer");
         }
 
         [Test]
@@ -417,6 +468,96 @@ namespace Larsen.Tests
                 var fautes = PanneauDesCommandes.Fautes(BandeauDeLArene.Rectangle(reglages, 1280, 720), pivot, autour);
                 Assert.That(fautes, Is.Not.Empty, "un bandeau douze fois plus haut ne couvre rien : la preuve ne sait pas échouer");
             });
+        }
+
+        // ------------------------------- la run finie
+
+        sealed class SourceAudioPosee : ISourceAudio
+        {
+            public double TempsDsp { get; set; }
+            public int Frequence => 48000;
+        }
+
+        // Une source qui ne joue rien : l'horloge ne se recale pas sur elle.
+        sealed class SortieMuette : ISortieDuMorceau
+        {
+            public long Position => 0;
+            public bool Joue => false;
+            public void Programmer(AudioClip clip, double depart) { }
+            public void Arreter() { }
+        }
+
+        // Rouge d'abord : relié à une run partie, le bandeau dit le rang de la salle ; une fois la run finie (la dernière porte
+        // prise), il se tait, la toile éteinte : l'écran de fin a la parole.
+        [Test]
+        public void UneRunFinieCacheLeBandeauQuiLaDisaitPartie()
+        {
+            const double TEMPS_DE_L_ENTREE = 8;
+            var temps = HorlogeDuMorceauTests.ReglagesLivres();
+            fichiers.Add(temps);
+            var horloge = Poser(new GameObject("Morceau d'essai", typeof(AudioSource))).AddComponent<HorlogeDuMorceau>();
+            horloge.reglages = temps;
+            horloge.UtiliserLesPreferences(new PreferencesDuTemps(temps, null));
+            horloge.FabriqueDesSorties = (c, audio) => new SortieMuette();
+            var source = new SourceAudioPosee { TempsDsp = 10 };
+            Assert.That(horloge.Demarrer(source), Is.True);
+            controle.horloge = horloge;
+
+            var depart = Poser(new GameObject("Départ"));
+            depart.transform.SetParent(salle.transform, false);
+            salle.depart = depart.transform;
+            var entree = Poser(new GameObject("nord-est"));
+            entree.transform.SetParent(salle.transform, false);
+            entree.transform.localPosition = new Vector3(7, 0, 7);
+            salle.entrees = new[] { entree.transform };
+            salle.horloge = horloge;
+            var equipement = Poser(new GameObject("Équipement d'essai")).AddComponent<EquipementDuHeros>();
+            equipement.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+
+            const string SALLE_DE_LA_RUN = "vague apres 2 : contact@nord-est\n";
+            var run = Poser(new GameObject("Run d'essai")).AddComponent<ControleDeLaRun>();
+            run.fichier = Fichier("serie 2 : premiere seconde\ngain salle 10\ngain cuivre 30\nprix commun 20\nprix rare 45\nprix legendaire 90\n");
+            run.salles = new[] { Nommer(Fichier(SALLE_DE_LA_RUN), "premiere"), Nommer(Fichier(SALLE_DE_LA_RUN), "seconde") };
+            run.salle = salle;
+            run.heros = controle;
+            run.horloge = horloge;
+            run.equipement = equipement;
+            run.Brancher();
+            bandeau.run = run;
+
+            double dureeDUnTemps = 60.0 / temps.tempo;
+            void Image(double t)
+            {
+                source.TempsDsp = horloge.Depart + t * dureeDUnTemps;
+                salle.Actualiser();
+                run.Actualiser();
+                bandeau.Actualiser();
+            }
+            Image(TEMPS_DE_L_ENTREE - 1);
+            Assert.That(run.Partie, Is.False, "la run est partie avant le cercle : le test ne prouve rien");
+            controle.Placer(salle.depart.position + Vector3.up);
+            Physics.SyncTransforms();
+            Image(TEMPS_DE_L_ENTREE + 0.5);
+            Assert.That(run.Partie, Is.True, "le héros dans le cercle ne fait pas partir la run : le test ne prouve rien");
+            Assert.That(bandeau.Visible, Is.True, "le bandeau se tait pendant la run : le test ne prouve rien");
+            Assert.That(bandeau.Phrase, Does.StartWith("Salle 1 sur 2"));
+
+            while (run.Run.Etat != EtatDeRun.Finie)
+            {
+                if (run.Run.Etat == EtatDeRun.EnSalle) run.Run.Nettoyer();
+                run.Run.Prendre(run.Run.Portes.Count - 1);
+            }
+            Assert.That(run.Finie, Is.True, "la run n'est pas finie : le test ne prouve rien");
+            bandeau.Actualiser();
+            Assert.That(bandeau.Visible, Is.False, "le bandeau parle une fois la run finie : l'écran de fin a la parole");
+            Assert.That(bandeau.Phrase, Is.EqualTo(""));
+            Assert.That(bandeau.Toile.enabled, Is.False, "le bandeau sans phrase laisse son fond à l'écran");
+        }
+
+        static TextAsset Nommer(TextAsset fichier, string nom)
+        {
+            fichier.name = nom;
+            return fichier;
         }
     }
 }

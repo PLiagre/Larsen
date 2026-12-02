@@ -7,28 +7,29 @@ using Object = UnityEngine.Object;
 namespace Larsen.Captures
 {
     // La salle qui se joue (groupe « salle » : `-larsenScenario salle`), sept photos dans l'ordre de leur nom ; ce que
-    // l'une pose reste pour la suivante. La salle est celle de la scène, avec son fichier : rien n'est fabriqué à la main,
-    // les ennemis entrent par ses vagues. Un point se voit s'il tombe dans la photo hors de l'interface ; sinon il a son
+    // l'une pose reste pour la suivante. La salle est celle de la scène, avec son fichier, la salle du jeu, la run
+    // débranchée, comme le bandeau et le panneau des commandes : la salle se joue seule, et ils la disent seule, sans rang de
+    // salle. Rien n'est fabriqué à la main, les ennemis entrent par ses vagues. Un point se voit s'il tombe dans la photo hors de l'interface ; sinon il a son
     // repère au bord.
     //   - « a-depart » : toute l'arène, de loin. La salle attend : son cercle de départ, ses quatre entrées, sa porte
-    //     fermée dans le bord nord, le mannequin qui porte son nom, et aucun ennemi. Le bandeau dit comment la lancer,
-    //     par où les ennemis entrent et ce que montre le losange au bord.
+    //     fermée dans le bord nord, le mannequin qui porte son nom, et aucun ennemi. Le bandeau, sans run, n'a rien à dire
+    //     tant que la salle attend : il est caché.
     //   - « a-mannequin » : avec la caméra de jeu. Le héros a frappé le mannequin d'un vrai coup hors du temps, et
     //     « 1 coup · dernier : 10, hors du temps » reste écrit au-dessus de lui (`ScenarioMannequin`). La salle attend
     //     toujours ; la photo suivante remet le mannequin et le combo à zéro avant de la lancer.
     //   - « b-compte » : avec la caméra de jeu, depuis le cercle, au milieu du premier temps du compte. Le bandeau dit
-    //     « Première vague dans 8 temps, par les disques allumés. », les deux entrées de la vague sont déjà allumées, et
+    //     « Vague 1 dans 8 temps », les deux entrées de la vague sont déjà allumées, et
     //     celle que l'écran ne montre pas (la nord-ouest) a son repère au bord gauche.
     //   - « b-compte-sous-les-jauges » : le même instant, le héros déplacé dans l'arène, et la caméra avec lui, pour que
     //     l'entrée nord-est allumée passe sous les jauges du coin haut gauche : elle a son repère au bord de l'interface,
     //     la pointe vers elle, et aucun losange ne couvre l'interface.
     //   - « c-premiere-vague » : la première vague vient d'entrer. Un de ses ennemis, rapproché, se voit et n'a pas de
-    //     repère ; l'autre, encore à son entrée hors de l'écran, a le sien au bord. Le bandeau dit « Vague 1 sur 3. ».
+    //     repère ; l'autre, encore à son entrée hors de l'écran, a le sien au bord. Le bandeau dit « Vague 1 sur 3 ».
     //   - « d-deuxieme-vague » : avec la caméra de jeu. Un ennemi de la première vague est tombé, et la deuxième est
     //     entrée aussitôt, avant la fin de la première. Un ennemi de contact annonce son coup sur le héros, le tireur
     //     annonce son tir depuis son entrée, le troisième approche. Le bandeau dit « Vague 2 sur 3 ».
     //   - « e-nettoyee » : toute l'arène, de loin. Le dernier ennemi de la troisième vague est tombé : la porte est
-    //     ouverte, le bandeau le dit.
+    //     ouverte, le bandeau dit « Nettoyée ».
     // L'horloge audio est figée et le temps du jeu arrêté : les vagues, les zones et les tirs, qui ne lisent que l'horloge
     // audio, ne dépendent pas de la cadence de la capture ; personne ne marche, et aucun coup ne frappe.
     static class ScenarioSalle
@@ -71,12 +72,16 @@ namespace Larsen.Captures
             var controle = Retrouver<ControleDuHeros>();
             var salle = Retrouver<ControleDeLaSalle>();
             var bandeau = Retrouver<BandeauDeLArene>();
-            var porte = Retrouver<Porte>();
-            if (salle.heros != controle || salle.porte != porte) throw new InvalidOperationException("la salle ne suit pas le héros ou la porte de la scène");
+            var porte = salle.porte;
+            if (salle.heros != controle || porte == null) throw new InvalidOperationException("la salle ne suit pas le héros, ou n'a pas de porte");
 
-            // La porte franchie ne recharge pas la scène sous les photos : la sortie compte ses appels.
+            // La porte franchie ne recharge pas la scène sous les photos : la sortie compte ses appels. La run est
+            // débranchée : la salle joue son propre fichier, la salle du jeu, d'un bout à l'autre.
             sorties = 0;
             salle.Sortir = () => sorties++;
+            salle.AvantDOuvrir = null;
+            bandeau.run = null;
+            Retrouver<PanneauDesCommandes>().run = null;
             ecartDeJeu = camera.transform.position - controle.transform.position;
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
@@ -93,7 +98,7 @@ namespace Larsen.Captures
             if (mannequin.Ecrit != Mannequin.NOM || mannequin.Toile == null || !mannequin.Toile.enabled)
                 throw new InvalidOperationException("le mannequin ne porte pas son nom au départ : « " + mannequin.Ecrit + " »");
             bandeau.Actualiser();
-            if (bandeau.Phrase != BandeauDeLArene.PHRASE_DE_L_ATTENTE) throw new InvalidOperationException("le bandeau ne dit pas comment lancer la salle : « " + bandeau.Phrase + " »");
+            if (bandeau.Visible || bandeau.Phrase.Length != 0) throw new InvalidOperationException("sans run, le bandeau parle alors que la salle attend : « " + bandeau.Phrase + " »");
 
             camera.transform.position = -camera.transform.forward * DISTANCE_DE_L_ARENE_M;
             for (int i = 0; i < IMAGES_DE_POSE; i++)
@@ -155,7 +160,7 @@ namespace Larsen.Captures
             if (salle.VaguesParties != 0) throw new InvalidOperationException("la première vague est entrée pendant le compte");
             if (salle.TempsAvantLaProchaineVague != reste) throw new InvalidOperationException("le compte dit " + salle.TempsAvantLaProchaineVague + " au lieu de " + reste);
             bandeau.Actualiser();
-            string compte = string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, reste);
+            string compte = PhraseDuBandeau(null, string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, reste));
             if (bandeau.Phrase != compte) throw new InvalidOperationException("le bandeau ne dit pas « " + compte + " » : « " + bandeau.Phrase + " »");
             var attendues = premiere.Ennemis.Select(e => e.Entree).Distinct().ToList();
             var allumees = salle.EntreesAllumees.Select(e => e.name).ToList();
@@ -229,7 +234,7 @@ namespace Larsen.Captures
             float pointe = Mathf.DeltaAngle(repere.Angle, Mathf.Atan2(sens.y, sens.x) * Mathf.Rad2Deg);
             if (Mathf.Abs(pointe) > TOLERANCE_DEG) throw new InvalidOperationException("le repère de l'entrée cachée ne pointe pas vers elle : " + pointe + "° d'écart");
             bandeau.Actualiser();
-            string compte = string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, salle.TempsAvantLaProchaineVague);
+            string compte = PhraseDuBandeau(null, string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, salle.TempsAvantLaProchaineVague));
             if (bandeau.Phrase != compte) throw new InvalidOperationException("le bandeau ne dit pas « " + compte + " » : « " + bandeau.Phrase + " »");
         }
 
@@ -277,7 +282,7 @@ namespace Larsen.Captures
             if (reperes != caches.Count) throw new InvalidOperationException(reperes + " ennemi(s) repéré(s) au lieu des " + caches.Count + " hors de l'écran");
             if (!Placer(camera, proche.transform.position).Visible) throw new InvalidOperationException("l'ennemi rapproché ne se voit pas");
             bandeau.Actualiser();
-            string attendue = string.Format(BandeauDeLArene.PHRASE_DE_LA_VAGUE, 1, salle.NombreDeVagues);
+            string attendue = PhraseDuBandeau(null, string.Format(BandeauDeLArene.PHRASE_DE_LA_VAGUE, 1, salle.NombreDeVagues));
             if (bandeau.Phrase != attendue) throw new InvalidOperationException("le bandeau ne dit pas « " + attendue + " » : « " + bandeau.Phrase + " »");
         }
 
@@ -349,7 +354,7 @@ namespace Larsen.Captures
             if (panneau.Visible) throw new InvalidOperationException("le panneau des commandes reste sur le combat");
             if (salle.porte.Ouverte) throw new InvalidOperationException("la porte est ouverte alors que des ennemis vivent");
             bandeau.Actualiser();
-            string attendue = string.Format(BandeauDeLArene.PHRASE_DE_LA_VAGUE, 2, salle.NombreDeVagues);
+            string attendue = PhraseDuBandeau(null, string.Format(BandeauDeLArene.PHRASE_DE_LA_VAGUE, 2, salle.NombreDeVagues));
             if (bandeau.Phrase != attendue) throw new InvalidOperationException("le bandeau ne dit pas « " + attendue + " » : « " + bandeau.Phrase + " »");
         }
 
@@ -360,7 +365,7 @@ namespace Larsen.Captures
             var salle = Retrouver<ControleDeLaSalle>();
             var horloge = Retrouver<HorlogeDuMorceau>();
             var bandeau = Retrouver<BandeauDeLArene>();
-            var porte = Retrouver<Porte>();
+            var porte = salle.porte;
             if (source == null || salle.Etat != EtatDeLaSalle.Combat) throw new InvalidOperationException("la salle n'est pas restée en combat");
             double duree = 60.0 / horloge.reglages.tempo;
             double temps = (source.TempsDsp - horloge.Depart) / duree;
@@ -389,8 +394,23 @@ namespace Larsen.Captures
                 throw new InvalidOperationException("une zone du danger reste dans la salle nettoyée");
             if (sorties != 0) throw new InvalidOperationException("le héros est sorti de la salle sans franchir la porte");
             bandeau.Actualiser();
-            if (bandeau.Phrase != BandeauDeLArene.PHRASE_DE_LA_FIN) throw new InvalidOperationException("le bandeau ne dit pas que la porte est ouverte : « " + bandeau.Phrase + " »");
+            string fin = PhraseDuBandeau(null, BandeauDeLArene.PHRASE_DE_LA_FIN);
+            if (bandeau.Phrase != fin) throw new InvalidOperationException("le bandeau ne dit pas « " + fin + " » : « " + bandeau.Phrase + " »");
             if (!Retrouver<PanneauDesCommandes>().Visible) throw new InvalidOperationException("la salle nettoyée, le panneau des commandes ne revient pas");
+        }
+
+        // Ce que le bandeau dit de l'état `etat` (le texte des constantes, minuscule) : précédé du rang de la salle dans `run`
+        // quand le bandeau lui est relié, sans run l'état seul ; la première lettre en majuscule. Rien tant que `etat` est
+        // vide sans run : le bandeau est caché.
+        internal static string PhraseDuBandeau(ControleDeLaRun run, string etat)
+        {
+            string phrase = etat;
+            if (run != null)
+            {
+                phrase = string.Format(BandeauDeLArene.PHRASE_DE_LA_SALLE, run.NumeroDeLaSalle, run.NombreDeSalles);
+                if (etat.Length > 0) phrase += BandeauDeLArene.SEPARATEUR + etat;
+            }
+            return phrase.Length > 0 ? char.ToUpperInvariant(phrase[0]) + phrase.Substring(1) : phrase;
         }
 
         // Fait tomber l'ennemi, comme un coup du héros qui lui retire toute sa vie.
