@@ -1,0 +1,14 @@
+{
+  "id": "arme-lance-a-bobine",
+  "categorie": "3d",
+  "classe": "arme",
+  "slot": "arme:lance-a-bobine",
+  "fournisseur": "blender",
+  "sortie": "unity/Assets/Larsen/Assets/3d/armes/lance-a-bobine",
+  "hauteur_cible_m": 1.15,
+  "budget_triangles": 3500,
+  "effet_joueur": true,
+  "lods": false,
+  "script_blender": "generer.py",
+  "prompt": "Modèle 3D procédural stylisé de l'arme rare « Lance à bobine » pour Larsen : arme d'hast viking électro au caractère industriel et nordique, présentée verticalement sur un petit sabot d'ancrage sobre en fer sombre (pivot au sol centré à Z = 0, hauteur 1,15 m, face avant -Y). Hampe octogonale en acier froid gainée de lanières sombres inclinées et parcourue de rails d'alimentation jusqu'à la tête d'induction ; sous la douille crantée, deux bobines inductrices cylindriques à spires hélicoïdales métalliques patinées flanquant un condensateur runique central ajouré et protégées par des arceaux latéraux ; fer de lance asymétrique cranté aux arêtes biseautées en acier glacé. Accents lumineux bleu électrique froid (RGB 0,30 / 0,62 / 1,00, teinte 212,6°, en écho à la rareté rare) dans les fentes d'induction des bobines, la rune du condensateur et les gravures de la lame. Identité 100 % originale, aucune couleur rouge ou orangée vive (respect strict de la lisibilité du combat)."
+}
