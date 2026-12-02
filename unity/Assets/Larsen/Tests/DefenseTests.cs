@@ -510,10 +510,16 @@ namespace Larsen.Tests
             }
 
             // Joue jusqu'à l'annonce de `nom`, pose le héros dans sa zone (puis fait `apresLaPose`), et joue image par image
-            // jusqu'à sa résolution ; `action` est pressée à `ecart` échantillons du premier échantillon du temps de sa
-            // frappe. Rend l'issue, qui doit être la seule.
-            IssueDuCoup Jouer(string nom, ActionDuHeros? action, long ecart, Action apresLaPose = null)
+            // jusqu'à sa résolution ; `action` est pressée à `ecartEnTemps` temps du premier échantillon du temps de sa
+            // frappe (une part du temps qui la précède, mesurée en échantillons sur l'horloge audio : -0,5 pour le
+            // demi-temps d'avant). Rend l'issue, qui doit être la seule.
+            IssueDuCoup Jouer(string nom, ActionDuHeros? action, double ecartEnTemps, Action apresLaPose = null)
             {
+                // NUnit garde une seule instance de la classe pour tous ses cas : ce que la résolution a vu repart de zéro.
+                issue = default;
+                resolutions = 0;
+                vieAvantLImage = vieALaResolution = 0;
+                bossEclaire = false;
                 Monter();
                 Entrer();
                 AttendreLaPremierePhase();
@@ -537,6 +543,7 @@ namespace Larsen.Tests
                     bossEclaire = boss.Corps.Eclaire;
                 };
                 long frappe = PremierEchantillonDuTemps(attaque.Frappe);
+                long ecart = (long)Math.Round(ecartEnTemps * (frappe - PremierEchantillonDuTemps(attaque.Frappe - 1)));
                 long presse = frappe + ecart;
                 long fin = frappe + Ms(300) + Math.Max(0, ecart);
                 long pas = Ms(PAS_PRECIS_S * 1000);
@@ -582,8 +589,7 @@ namespace Larsen.Tests
             public void LaParadeHorsDuTempsBloqueLAttaque(string nom)
             {
                 // Au demi-temps du morceau du boss, avant la frappe : hors de la fenêtre, la parade tient encore à la résolution.
-                double demiTempsMs = 60000.0 / morceauDuBoss.tempo / 2;
-                Assert.That(Jouer(nom, ActionDuHeros.Parade, -Ms(demiTempsMs)), Is.EqualTo(IssueDuCoup.Bloque), "la parade hors du temps ne bloque pas la " + nom);
+                Assert.That(Jouer(nom, ActionDuHeros.Parade, -0.5), Is.EqualTo(IssueDuCoup.Bloque), "la parade hors du temps ne bloque pas la " + nom);
                 Assert.That(vieALaResolution, Is.EqualTo(vieAvantLImage), "le héros perd des points sur un coup bloqué");
                 Assert.That(Combat.VieDeLaPart, Is.EqualTo(vieDeLaPart), "un coup bloqué blesse le boss");
                 Assert.That(Combat.FinDeLEtourdissement, Is.LessThan(attaque.Frappe), "une parade hors du temps étourdit le boss");

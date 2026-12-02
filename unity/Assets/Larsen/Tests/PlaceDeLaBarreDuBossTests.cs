@@ -456,6 +456,11 @@ namespace Larsen.Tests
                 AttendreLaPremierePhase();
                 var corps = boss.Corps.transform;
                 Assert.That(salle.PointsAReperer.Contains(corps), Is.True, "le corps du boss n'est pas repéré pendant le combat");
+                // La toile se fabrique à la première image où la barre se montre : pendant le combat, elle est là et allumée.
+                barre.Actualiser();
+                Assert.That(barre.Visible, Is.True, "la barre ne se voit pas pendant le combat : le test ne prouve rien");
+                Assert.That(barre.Toile, Is.Not.Null, "la toile de la barre n'est pas fabriquée pendant le combat");
+                Assert.That(barre.Toile.enabled, Is.True, "la toile de la barre est éteinte pendant le combat : le test ne prouve rien");
 
                 boss.Remettre();
                 barre.Actualiser();

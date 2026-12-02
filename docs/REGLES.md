@@ -3575,8 +3575,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   touché qu'après `tempsAvantLePremierCoup` temps ; le même fichier, sa première
   vague avancée juste au-delà de la marge mesurée (de floor(écart − plancher) + 1
   temps, puis d'un temps de plus tant qu'il passe, jusqu'à `apres 0`), tombe sous
-  ce plancher, salle par salle ; une salle qui n'y tombe jamais est une faute. Le tableau des douze salles est égal à ce que le cœur
-  lit dans les fichiers ; un tableau sans ligne, ou une cellule fausse d'un seul
+  ce plancher, salle par salle ; une salle qui n'y tombe jamais est une faute.
+  Le tableau des douze salles est égal à ce que le cœur lit dans les fichiers ; un tableau sans ligne, ou une cellule fausse d'un seul
   chiffre, est vu.
 - `EnnemiTests` : l'ennemi décide son attaque au pas même qui l'amène à sa
   portée, même quand le reste est plus court que le plus petit pas d'un corps.
