@@ -530,6 +530,7 @@ Les étapes, leur ordre, leur durée en jours et la règle d'un lot sont dans `C
 - Chaque fiche dit ce que je joue de plus, ce que je vois à la démo, la règle du jeu (ses chiffres, la section de `docs/REGLES.md`), les preuves, la piste ({", ".join(projet.pistes)}), la machine (`pc` pour Unity ou Blender) et qui le mène (`chef`, ou `developpeur` pour un lot simple de données ou d'écran courant). Une preuve de sensation (« le coup se sent ») ne se prouve pas par une commande : dis ce que le propriétaire essaie manette en main, et prouve par une mesure ce qui se mesure (un écart au temps, une dérive, une durée). Dans `hors_du_lot`, les dossiers que le lot touche et ce qu'il laisse à un autre.
 - Une fiche promet ce que le joueur fait et voit en jouant, pas un texte qui lui explique une règle : le joueur découvre en jouant, et l'écran reste léger.
 - Ce qui reste du palier {numero} et que le propriétaire veut encore, reprends-le dans une fiche ; ce qu'il écarte, laisse-le.
+- Si `assets/catalogue.json` liste des assets livrés par la chaîne secondaire (Studio) qui attendent un branchement de gameplay plus poussé (animations, boss, décors de salle), tiens-en compte dans les fiches concernées.
 - `palier_atteint` : vrai seulement s'il le dit. `note` : ce que tu as fait de chacune de ses demandes, ce que tu reportes, et ce qui part en parallèle. {_FRONTIERE}"""
 
 
@@ -542,7 +543,7 @@ def note_de_demo(projet: Projet, *, numero: int, titre: str, faits: str, joue_pa
             "ou gênant qu'il a trouvés, sans les adoucir." if joue_par_le_testeur else "")
     return f"""{_contexte_cto(projet)}
 
-Tous les lots du palier {numero} « {titre} » sont fermés, et son build est figé. Écris la note d'une page que le propriétaire lira avant de le jouer, seul et sans guide. Tu réponds de cette démo : n'écris que ce qui est vrai sur master, vérifie dans le code ce dont tu doutes. Les faits disent si le build a été construit : s'il ne l'a pas été, dis-le en tête de « Ce qui manque ».{joue}
+Tous les lots du palier {numero} « {titre} » sont fermés, et son build est figé. Écris la note d'une page que le propriétaire lira avant de le jouer, seul et sans guide. Tu réponds de cette démo : n'écris que ce qui est vrai sur master, vérifie dans le code (et dans `assets/catalogue.json` pour les assets intégrés par la chaîne secondaire) ce dont tu doutes. Les faits disent si le build a été construit : s'il ne l'a pas été, dis-le en tête de « Ce qui manque ».{joue}
 
 Les faits, relevés par le pilote sur GitHub :
 -----

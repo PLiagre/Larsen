@@ -1,4 +1,31 @@
 {
   "version": 1,
-  "assets": []
+  "assets": [
+    {
+      "id": "heros-guerrier",
+      "categorie": "3d",
+      "slot": "heros",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx",
+        "unity/Assets/Larsen/Assets/3d/heros/heros-guerrier.blend"
+      ],
+      "recette": "assets/recettes/heros-guerrier",
+      "outil": "blender"
+    },
+    {
+      "id": "objet-gilet-de-cuir-brut",
+      "categorie": "3d",
+      "slot": "objet:gilet-de-cuir-brut",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/objet-gilet-de-cuir-brut/objet-gilet-de-cuir-brut.fbx",
+        "unity/Assets/Larsen/Assets/3d/objet-gilet-de-cuir-brut/objet-gilet-de-cuir-brut.blend"
+      ],
+      "recette": "assets/recettes/objet-gilet-de-cuir-brut",
+      "outil": "blender"
+    }
+  ]
 }

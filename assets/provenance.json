@@ -1,4 +1,35 @@
 {
   "version": 1,
-  "assets": []
+  "assets": [
+    {
+      "id": "heros-guerrier",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx",
+        "unity/Assets/Larsen/Assets/3d/heros/heros-guerrier.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-02",
+      "prompt": "Modèle 3D stylisé original du héros de Larsen : guerrier éternel issu d'un clan viking d'un futur en ruine qui vénère les machines sonores. Silhouette massive, anguleuse et immédiatement lisible en caméra isométrique trois quarts (21 m, FOV 30°), hauteur 2,0 m, largeur ~1,1 m, face avant -Y, pivot au sol Z = 0. Posture martiale ancrée, bottes et grèves à facettes, genouillères anguleuses, tabard avant et manteau court arrière fendus en bas avec ourlets acier clair pour détacher la silhouette du sol sombre, cuirasse nordique industrielle avec cœur résonateur sternal bleu glacier, épaulières asymétriques à plaques rivées (gauche massive à deux rangs et garde-cou, droite agile), casque fermé nordique sans cornes à crête sagittale et visière fendue lumineuse bleu glacier, et harnais dorsal portant deux bobines/résonateurs acoustiques d'ampli ancien en cage de fer oxydé reliés par des tubulures rigides. Matériaux PBR Principled BSDF sans texture externe : acier clair froid bleuté brossé, acier sombre forgé, fer oxydé très désaturé (saturation <= 0,25), tissu/cuir bleu nuit et fines veines émissives bleu glacier, strictement hors de la plage HSV du danger ennemi."
+    },
+    {
+      "id": "objet-gilet-de-cuir-brut",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/objet-gilet-de-cuir-brut/objet-gilet-de-cuir-brut.fbx",
+        "unity/Assets/Larsen/Assets/3d/objet-gilet-de-cuir-brut/objet-gilet-de-cuir-brut.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-02",
+      "prompt": "Armure commune légère et fonctionnelle « Gilet de cuir brut » (+0 couche musicale, +1 m de dash) pour Larsen : gilet-brigandine nordique sans manches en pans de cuir brut tanné sombre ardoise/brun très désaturé et mat à coutures épaisses apparentes et tassettes évasées à fente frontale en V, renforcé aux épaules par deux demi-spallières asymétriques en tôle d'acier froide (double lame articulée sur l'épaule d'attaque, garde courte biseautée sur l'épaule d'arme) et fermé sur le torse par trois sangles sombres croisées à boucles ouvertes en acier clair. Liseré gris-bleu glacier assorti à la rareté commune (ReglagesDuButin), sans aucun composant lumineux ni couleur danger. Monté sur un trépied minimal en fer forgé froid (hauteur 0,65 m, base posée à Z = 0, face avant -Y). Génération 100 % procédurale sous Blender 5.2 LTS (bpy), droits commerciaux propres, sans IA générative."
+    }
+  ]
 }

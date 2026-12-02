@@ -1,0 +1,9 @@
+# Série 2, salle 4 : le contact et le tireur mêlés, plus serrés. Sept ennemis en trois
+# vagues.
+# Une vague part « apres » tant de temps du morceau depuis la précédente (depuis
+# l'ouverture de la salle pour la première), ou dès qu'il reste au plus « restants »
+# ennemis : la première des deux. La première vague n'entre que par le nord : les
+# entrées du sud, plus proches du cercle de départ, servent aux vagues suivantes.
+vague apres 8 : contact@nord-est contact@nord-ouest
+vague apres 20 restants 1 : tireur@sud-est contact@sud-ouest contact@nord-est
+vague apres 24 restants 1 : tireur@nord-ouest tireur@sud-ouest

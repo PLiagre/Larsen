@@ -95,8 +95,9 @@ jours_max = 400
 # La chaîne secondaire : création d'assets (3D, animations, sons, musique),
 # dirigée en chef d'orchestre par Gemini 4 Neon (effort très élevé : xhigh)
 # via Antigravity CLI (`agy`) sur abonnement Google AI Pro/Ultra, sans clé API.
-# Découplée des lots de code : issues `asset`, branches `asset/`, PR en attente
-# de validation visuelle/audio du propriétaire avant toute fusion.
+# Découplée des lots de code : issues `asset`, branches `asset/`, import
+# automatique dans Unity (`CatalogueDesAssetsStudio.asset`), puis validation
+# par le CTO (Fable) avant fusion automatique.
 [studio]
 actif = true
 prefixe_branche = "asset/"
@@ -106,8 +107,11 @@ delai = 2700
 # Plafond d'assets ouverts ou en attente de validation pour ne pas saturer les revues.
 en_attente_max = 3
 corrections_max = 2
-# Jamais de fusion automatique tant que le propriétaire n'a pas jugé à l'œil et à l'oreille.
-validation_proprietaire = true
+# Le CTO (Fable) relit les aperçus (Blender + capture Unity en jeu), la DA,
+# l'intégration et la provenance Steam, puis active la fusion automatique.
+validation_cto = true
+# Passer à true pour exiger en plus une validation manuelle du propriétaire avant fusion.
+validation_proprietaire = false
 dossier_assets = "assets"
 # Plafond de crédits Meshy Pro par asset (vérifié avant génération par `--dry-run`).
 credits_meshy_max = 40

@@ -53,7 +53,7 @@ namespace Larsen
         public const string PHRASE_DE_L_ANNEAU = "L'anneau sous le héros bat sur le temps.";
         public const string PHRASE_DE_LA_ZONE = "La zone qui se remplit sous l'ennemi annonce son coup : il tombe quand elle est pleine.";
         public const string PHRASE_HORS_DU_TEMPS = "Hors du temps, rien n'est perdu : le geste part quand même.";
-        public const string PHRASE_DE_LA_VIE = "Vie : un coup reçu éteint un carré. Au dernier, le héros tombe : un geste relance la salle, la vie pleine.";
+        public const string PHRASE_DE_LA_VIE = "Vie : un coup reçu éteint un carré. Au dernier, le héros tombe : un geste relance la run, la vie pleine.";
         const string PHRASE_DU_COMBO = "Combo : +1 par geste sur le temps, −{0} par coup reçu. Sans geste juste, les carrés à côté du combo s'éteignent, un par temps ; les {1} éteints, −{2} par temps.";
         const string PHRASE_DES_COUCHES = " À {0} de combo, le morceau gagne une couche.";
         const string PHRASE_DE_L_ULTIME = "Ultime : chaque geste sur le temps ajoute {0} à sa jauge. Pleine ({1}), il peut partir, et elle se vide.";
@@ -71,6 +71,7 @@ namespace Larsen
             { "Parade", "parer" },
             { "Speciale", "spéciale" },
             { "Ultime", "ultime" },
+            { "Equiper", "équiper" },
             { "Ouvrir", "pause" },
         };
 
@@ -132,12 +133,14 @@ namespace Larsen
         // Ce que compte le combo, avec les chiffres de ses règles : ce qui le fait monter, ce qu'un coup reçu retire, les
         // carrés à côté du combo qui s'éteignent un par temps sans geste juste (les temps qui restent avant qu'il retombe),
         // ce que l'érosion retire une fois tous éteints, et les combos où le morceau gagne une couche (les seuils des couches
-        // disponibles, sauf le premier, qui joue toujours). Sans couche à gagner, la phrase ne parle pas du morceau.
-        public static string PhraseDuCombo(ReglagesDesCouches couches)
+        // que le plafond porté ouvre, dans la limite des couches disponibles, sauf le premier, qui joue toujours). Sans couche
+        // à gagner, la phrase ne parle pas du morceau.
+        public static string PhraseDuCombo(ReglagesDesCouches couches, int plafond)
         {
             if (couches == null) throw new InvalidOperationException(PREFIXE + "sans les réglages des couches, ce que compte le combo n'est pas connu");
             string phrase = string.Format(PHRASE_DU_COMBO, couches.chuteSurUnCoup, couches.tempsAvantLErosion, couches.erosionParTemps);
-            var seuils = (couches.seuils ?? new int[0]).Take(couches.couchesDisponibles).Skip(1).Select(s => s.ToString(CultureInfo.InvariantCulture)).ToList();
+            int ouvertes = Math.Min(plafond, couches.couchesDisponibles);
+            var seuils = (couches.seuils ?? new int[0]).Take(ouvertes).Skip(1).Select(s => s.ToString(CultureInfo.InvariantCulture)).ToList();
             if (seuils.Count == 0) return phrase;
             string liste = seuils.Count == 1 ? seuils[0] : string.Join(", ", seuils.Take(seuils.Count - 1)) + " et " + seuils[seuils.Count - 1];
             return phrase + string.Format(PHRASE_DES_COUCHES, liste);
@@ -220,9 +223,27 @@ namespace Larsen
             if (manette.Count == 0) throw new InvalidOperationException(PREFIXE + "l'action " + action.name + " n'a aucune liaison de manette");
             if (clavier.Count == 0) throw new InvalidOperationException(PREFIXE + "l'action " + action.name + " n'a aucune liaison de clavier ni de souris");
 
-            string effet = EFFETS.TryGetValue(action.name, out var dire) ? dire(reglagesDuTemps) : "";
+            string effet = reglagesDuTemps != null && EFFETS.TryGetValue(action.name, out var dire) ? dire(reglagesDuTemps) : "";
             return new LigneDeCommande(action.name, verbe, string.Join(" ou ", manette), string.Join(" ou ", clavier), effet);
         }
+
+        // Les touches d'une action en mots courts, la manette puis le clavier, tirées de ses liaisons comme sa ligne : « B | F ».
+        // Un bouton de manette se dit par sa lettre, sans sa place ; plusieurs liaisons d'un côté se joignent par « ou ».
+        // `nomDeLaTouche` donne le nom d'une touche de lettre dans la disposition du joueur ; sans lui, celle du clavier
+        // courant.
+        public static string TouchesCourtes(InputAction action, Func<string, string> nomDeLaTouche = null)
+        {
+            if (action == null) throw new InvalidOperationException(PREFIXE + "aucune action dont dire les touches");
+            var ligne = Ligne(action, null, nomDeLaTouche ?? NomDeLaToucheDuJoueur);
+            return Court(ligne.manette) + " | " + Court(ligne.clavier);
+        }
+
+        // Des noms joints par « ou », chacun sans sa place entre parenthèses : « B (bouton de droite) » devient « B ».
+        static string Court(string noms) => string.Join(" ou ", noms.Split(new[] { " ou " }, StringSplitOptions.None).Select(nom =>
+        {
+            int place = nom.IndexOf(" (", StringComparison.Ordinal);
+            return place > 0 ? nom.Substring(0, place) : nom;
+        }));
 
         // La place d'une partie de composite dans l'ordre où on la dit ; une partie inconnue passe après les autres, dans
         // l'ordre où elle a été ajoutée.
