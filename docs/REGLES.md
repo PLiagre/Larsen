@@ -925,7 +925,8 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   (`ReglagesDuButin`, une par emplacement) : la hauteur du panneau ne dépend pas
   de ce que le héros porte. Il se refait à chaque ouverture. Sans équipement
   relié à la pause, il n'y a ni texte ni rangées.
-- **Cinq lignes** : Reprendre (choisie à l'ouverture), Tolérance du geste,
+- **Cinq lignes** : Reprendre (choisie à l'ouverture, sauf au premier lancement,
+  qui s'ouvre sur Retard du son : « Le premier lancement », plus bas), Tolérance du geste,
   Retard du son, Commandes et règles, Quitter le jeu. Monter et descendre font
   le tour.
 - **La page « Commandes et règles ».** Valider sa ligne (ou cliquer dessus)
@@ -1024,6 +1025,29 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
 - Les choix s'enregistrent dans `temps.json`, sous le dossier de données du
   joueur (`Application.persistentDataPath`). Un fichier abîmé rend les valeurs
   de départ ; une valeur hors des bornes y est ramenée.
+
+### Le premier lancement
+
+La première fois que le jeu se lance sur une machine, il s'ouvre sur le réglage
+du retard du son, puis ne le montre plus : le réglage reste dans la pause.
+
+- **Sans `temps.json` lisible, la pause s'ouvre à la première image**, sur sa
+  ligne Retard du son. C'est la même pause, avec le même texte : rien n'est
+  ajouté à l'écran. Elle coupe les entrées du héros et suspend le combat, comme
+  toute pause. Un fichier abîmé (vide, illisible) compte comme un fichier absent.
+- **Reprendre l'enregistre.** Reprendre cette pause (Start, Échap, le bouton
+  est, ou valider « Reprendre »), mesure faite ou non, enregistre les valeurs en
+  cours : le fichier existe, et le jeu ne s'ouvre plus jamais sur la pause. Une
+  mesure finie s'enregistre déjà d'elle-même ; une mesure interrompue par la
+  reprise ne change rien, et ce sont les valeurs d'avant elle qui s'enregistrent.
+- **Quitter n'enregistre rien.** Quitter le jeu depuis cette pause, ou le fermer
+  autrement, laisse la machine sans fichier : le lancement suivant rouvre la pause.
+- **Seul le jeu construit s'ouvre ainsi.** L'éditeur, la capture et les tests
+  partagent le fichier du joueur de la machine : ce qu'ils montrent n'en dépend
+  pas. La capture et les tests appellent eux-mêmes l'ouverture du premier
+  lancement (`EcranDuTemps.OuvrirAuLancement`) sur un fichier à eux.
+- Ouverte à la main, la pause n'enregistre rien en se refermant : seuls les
+  réglages changés s'enregistrent, chacun quand il change.
 
 ### Les réglages du temps
 
@@ -1193,7 +1217,20 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     flèche, à la souris et à la manette, chaque pression traversant les
     liaisons, la première abandonnant une mesure en cours, le fichier relu au
     bon nombre de crans ; la page « Commandes et règles » ouverte et refermée
-    à chaque matériel ; une liaison retirée fait échouer son matériel.
+    à chaque matériel ; une liaison retirée fait échouer son matériel ;
+  - `PremierLancementTests` (« Le premier lancement ») : sans fichier, la pause
+    s'ouvre sur Retard du son, sans choix compté, les entrées du héros coupées et
+    le combat suspendu, avec exactement le texte d'une pause ouverte à la main sur
+    la même ligne, et rien n'est encore écrit ; la reprendre par le bouton est, par
+    Start ou en validant « Reprendre » écrit les valeurs en cours, relues ensuite
+    comme un fichier lu, et le lancement suivant reste fermé ; avec un fichier, le
+    jeu s'ouvre sur l'arène ; un fichier abîmé rouvre la pause une fois (le journal
+    le dit), puis il est réécrit ; une mesure réussie puis reprise garde le
+    décalage mesuré, une mesure interrompue par la reprise enregistre les valeurs
+    de départ ; quitter, puis la fermeture qui suit, n'écrit rien ; une pause
+    ouverte à la main et reprise n'écrit rien. `PreferencesDuTempsTests` : seul un
+    fichier trouvé et lu est dit lu, jamais un fichier absent, abîmé, ou juste
+    enregistré.
 - La capture `-larsenScenario geste-sur-le-temps` photographie l'anneau éclaté
   sous le héros qui frappe pile sur un temps, puis la pause, calibrage en
   cours.
@@ -1207,12 +1244,41 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   quitter ; le retard réglé à la main, le témoin retardé d'autant, une ligne
   survolée, et la phrase du retard qui dit dans quel sens le régler.
 
-## L'affichage
+## L'affichage, la manette et l'écran du Deck
 
-Le jeu construit se lance en plein écran à la taille de l'écran, synchronisation
-verticale active, 60 images par seconde au plus ; ces chiffres vivent dans
-`unity/Assets/Larsen/Affichage/Resources/ReglagesDeLAffichage.asset`. L'éditeur, la
-capture et les tests ne changent pas l'affichage de la machine.
+Le jeu se joue d'un trait sur le Steam Deck, à la manette seule, du premier
+lancement à « Run finie » ou à la chute.
+
+- **L'affichage.** Le jeu construit se lance en plein écran à la taille de
+  l'écran, synchronisation verticale active, 60 images par seconde au plus ;
+  ces chiffres vivent dans
+  `unity/Assets/Larsen/Affichage/Resources/ReglagesDeLAffichage.asset`, appliqués
+  avant la première scène (`AffichageDuJeu`). Tous les niveaux de qualité du
+  projet ont la synchronisation de la donnée. La synchronisation verticale
+  active, le moteur ne lit plus le plafond : le jeu suit alors l'écran, 60
+  images par seconde sur l'écran à 60 Hz du Deck, 90 sur un écran à 90 Hz. Le
+  plafond ne vaut que synchronisation coupée. C'est à revoir sur le Deck,
+  l'affichage de performance ouvert. L'éditeur, la capture et les tests ne
+  changent pas l'affichage de la machine.
+- **La manette seule.** Chaque geste de chaque écran a une liaison de manette :
+  le héros (marcher, frapper, dasher, parer, la spéciale, l'ultime, équiper),
+  le seuil (équiper), l'étal (acheter ou reprendre), la pause (l'ouvrir, la
+  reprendre, choisir une ligne, changer un réglage, valider ; quitter, c'est
+  valider sur sa ligne), l'écran de mort et l'écran de fin (relancer). Les
+  gestes se lisent dans les liaisons des entrées telles qu'elles valent, jamais
+  dans une liste recopiée (`Gestes` de chaque écran, `Manette`). La souris et
+  le clavier doublent la manette : le clic, la molette et le pointeur n'ont pas
+  de manette, mais chacun double un geste qui en a une.
+- **L'écran du Deck.** Tout tient en 1280 × 800 avec l'habillage, à chaque état
+  de la run. Au départ, en combat, au seuil, à la halte et au boss, aucun
+  rectangle de l'interface affichée n'en coupe un autre ni ne sort de l'écran.
+  La mort, la fin et la pause sont des écrans posés sur un voile : ils couvrent
+  l'interface du dessous, et leur panneau et leurs lignes tiennent à l'écran.
+  Aucun texte n'est plus petit que `tailleMinimaleDuTexte` (12 pixels). Le plus
+  petit d'aujourd'hui fait 14 pixels : le panneau des commandes et les mots du
+  combo.
+- **Le build.** Le build reste celui de Windows, joué sur le Deck par Proton.
+  C'est à revoir à la démo, avec l'ouverture sur la pause.
 
 ### Les réglages de l'affichage
 
@@ -1225,6 +1291,69 @@ nombre de l'asset (pour le mode d'écran, la valeur de `FullScreenMode`).
 | synchronisation verticale | `synchronisationVerticale` | 1 image de l'écran par image du jeu |
 | images par seconde au plus | `imagesParSecondeAuPlus` | 60 images par seconde |
 | taille minimale du texte | `tailleMinimaleDuTexte` | 12 pixels |
+
+### Ses preuves
+
+Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
+
+- `AffichageTests` : la donnée se charge par `Resources`, à ses chiffres
+  valides ; `AffichageDuJeu.Appliquer` règle la synchronisation verticale et
+  le plafond d'images de l'asset livré, puis ceux d'un asset aux chiffres
+  changés ; des réglages absents ne changent rien, et le journal le dit ; chaque
+  niveau de `QualitySettings.asset` porte la synchronisation de la donnée (un
+  niveau changé, un fichier sans niveau sont vus) ; ce tableau est égal à
+  l'asset (une ligne retirée, une valeur changée, une ligne en trop sont vues).
+- `ManetteSeuleTests` : pour le héros, le seuil, l'étal, la pause, l'écran de
+  mort et l'écran de fin, sur les entrées réelles de chacun, aucun geste sans
+  liaison de manette ; chaque action publique des entrées du héros et de la
+  pause, lue par réflexion, appartient à un geste ; le seuil, l'étal, la mort et
+  la fin portent les actions mêmes qu'ils lisent. Les erreurs sont vues : un
+  geste au clavier et à la souris seuls, un composite au clavier seul, le bouton
+  de manette de l'attaque remplacé par une touche, une action hors de tout
+  geste, une liste vide.
+- `TrancheEn1280x800Tests` : en 1280 × 800, l'interface du départ (le panneau
+  des commandes entier), celle du combat (son rappel replié), celle du seuil (les
+  mots des deux portes, la carte de l'objet), celle de la halte (l'étal et sa
+  carte) et celle du boss (la barre, le mot de sa porte) : aucun rectangle n'en
+  coupe un autre ni ne sort de l'écran, chacun tiré de la fonction de son écran ;
+  la mort et la fin tiennent dans l'écran, lignes comprises, et la pause aussi,
+  panneau et page, avec et sans l'équipement. Une carte posée sur la Vie et une
+  liste vide sont vues.
+- `TrancheEn1280x800TextesTests` : les écrans montés en scène, au départ, en
+  combat, au seuil, à la halte, à la halte du boss et dans son combat, à la
+  mort, à la fin, dans la pause et sur sa page. Chaque texte actif compte pour
+  sa taille, `fontSize` et chaque `<size=N>`, multipliée par l'échelle de sa
+  toile à 800 pixels de haut. Le plus petit vaut au moins
+  `tailleMinimaleDuTexte`. Un texte de 11 pixels, un `<size=10>` et une toile
+  qui suit la hauteur sont vus ; aucun texte ramassé échoue.
+
+La capture `-larsenScenario tranche`, regardée à l'œil, montre la run habillée
+d'un bout à l'autre :
+
+- le premier lancement, la pause sur Retard du son ;
+- après la reprise, l'arène et ses deux cercles, le second lancement fermé ;
+- une salle en combat, un ennemi en pleine annonce ;
+- le seuil, son objet et sa carte ;
+- la halte et son étal ;
+- le boss et sa barre ;
+- l'écran de fin, « Run finie ».
+
+### Ce que le propriétaire essaie manette en main
+
+La preuve de l'étape, que seul le propriétaire donne. Sur le Steam Deck, il
+efface `temps.json` s'il existe (le dossier de données du jeu, sous Proton), et
+lance le build :
+
+- la pause s'ouvre sur « Retard du son » : il valide, tape huit fois sur les
+  tambours, lit la valeur, et reprend ;
+- il joue d'un trait, manette seule, sans clavier ni geste à connaître :
+  l'arène, ses deux cercles, les douze salles, les trois haltes, la porte
+  « boss », le boss, jusqu'à « Run finie » ou à sa chute ;
+- il quitte par la pause, puis relance : le jeu s'ouvre droit sur l'arène, son
+  réglage gardé.
+
+Il dit si c'est habillé, calibré, et si ça tient sur le Deck : tout lisible
+dans l'écran, et les images par seconde de l'affichage de performance.
 
 ## Les ennemis
 

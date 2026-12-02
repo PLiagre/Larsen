@@ -20,7 +20,7 @@ namespace Larsen.Tests
     public class AffichageTests
     {
         const string CHEMIN_DE_L_ASSET = "Assets/Larsen/Affichage/Resources/ReglagesDeLAffichage.asset";
-        const string TITRE_DE_LA_SECTION = "## L'affichage";
+        const string TITRE_DE_LA_SECTION = "## L'affichage, la manette et l'écran du Deck";
         const string TITRE_DES_REGLAGES = "### Les réglages de l'affichage";
 
         int _synchronisationDeLEditeur;
@@ -230,7 +230,7 @@ namespace Larsen.Tests
             string section = ReglesDuHerosTests.Section(File.ReadAllText(chemin), TITRE_DE_LA_SECTION);
             Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DE_LA_SECTION + " »");
             string sousSection = ReglesDuHerosTests.SousSection(section, TITRE_DES_REGLAGES);
-            Assert.That(sousSection, Is.Not.Null, "la section « L'affichage » n'a pas de sous-section « " + TITRE_DES_REGLAGES + " »");
+            Assert.That(sousSection, Is.Not.Null, "la section « " + TITRE_DE_LA_SECTION + " » n'a pas de sous-section « " + TITRE_DES_REGLAGES + " »");
             return sousSection;
         }
 
