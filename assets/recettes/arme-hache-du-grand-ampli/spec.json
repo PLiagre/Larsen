@@ -1,0 +1,14 @@
+{
+  "id": "arme-hache-du-grand-ampli",
+  "categorie": "3d",
+  "classe": "arme",
+  "slot": "arme:hache-du-grand-ampli",
+  "fournisseur": "blender",
+  "sortie": "unity/Assets/Larsen/Assets/3d/armes/hache-du-grand-ampli",
+  "hauteur_cible_m": 1.55,
+  "budget_triangles": 3500,
+  "effet_joueur": true,
+  "lods": false,
+  "script_blender": "generer.py",
+  "prompt": "Hache du grand ampli — arme légendaire 3D stylisée originale pour Larsen (action roguelite musical viking électro vu de trois quarts). Grande hache de guerre nordique à deux mains (hauteur 1,55 m, largeur de tête 0,70 m, épaisseur 0,26 m) dont le double fer asymétrique massif — grand tranchant barbu nordique à droite (+X) et contre-lame crantée à bobine de résonance à gauche (-X) — enserre un cœur d'amplificateur blindé. Face avant (-Y) munie d'un haut-parleur blindé en retrait derrière des barreaux de grille acoustique avec anneau et dôme émissifs violet-indigo légendaire (#9E7AFF), face arrière (+Y) équipée de trois lampes froides sous arceaux de protection, couronne d'ailettes de dissipateur thermique au sommet, runes nordiques géométriques originales gravées sur les joues des lames, long manche octogonal en acier givré gainé de lanières sombres et longé de deux câbles tressés jusqu'à un pommeau-connecteur jack industriel posé sur Z = 0. Palette sombre nordique/cyberpunk sans aucune teinte rouge ni orangée (acier givré, fer oxydé anthracite désaturé S < 0,30, cuir anthracite froid, émissifs violet-indigo #9E7AFF et bleu glacier). Production 100 % procédurale Blender 5.2 LTS (bpy, sans IA générative)."
+}
