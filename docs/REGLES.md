@@ -1559,7 +1559,7 @@ Il revient ensuite à sa place de départ (« Les ennemis »).
 
 **La chute du héros.** À zéro point de vie, le héros tombe : le combat est
 suspendu, aucun ennemi ne marche ni ne résout un coup, et ses pressions ne font
-rien. L'écran de mort s'ouvre, et un geste relance la salle (« La mort et la
+rien. L'écran de mort s'ouvre, et un geste relance la run (« La mort et la
 relance »).
 
 ### Ses preuves
@@ -1998,7 +1998,7 @@ ouverture :
   pleine ;
 - hors du temps, rien n'est perdu ;
 - la vie : un coup reçu éteint un carré ; au dernier, le héros tombe : un geste
-  relance la salle, la vie pleine ;
+  relance la run, la vie pleine ;
 - le combo : +1 par geste sur le temps, −`chuteSurUnCoup` par coup reçu ; sans geste
   juste, les carrés à côté du combo, ceux de la rangée fixe du coin haut gauche,
   s'éteignent, un par temps : les `tempsAvantLErosion` éteints, −`erosionParTemps` par
@@ -2026,32 +2026,39 @@ jauges de la Vie et de l'Ultime, aux quatre tailles d'écran (1280 × 720, 1600 
 cases, qui se voient avant le cercle.
 
 Le panneau se cache tant qu'un écran a pris la main (la pause ouverte) : tout est
-alors caché. Pendant le combat de la salle, il laisse l'écran au combat et ne
-garde qu'une seule ligne, le rappel « Pause, commandes et règles : Start |
-Échap » : la manette et le clavier de la ligne de la pause, tirés des liaisons
-(une liaison changée change le rappel). Le rappel est posé sur un petit fond
+alors caché. **Il ne se montre entier qu'avant le départ de la run** (« La run en
+scène ») : dès que le héros entre dans le cercle de la première salle, il laisse
+l'écran au jeu et ne garde qu'une seule ligne, le rappel « Pause, commandes et
+règles : Start | Échap » : la manette et le clavier de la ligne de la pause, tirés
+des liaisons (une liaison changée change le rappel). Le rappel reste, salle
+nettoyée et halte comprises, jusqu'à la relance après une mort : la run n'est
+plus partie, le panneau revient entier et le rappel se cache. La run finie,
+l'écran de fin a la parole : tout est caché. Le rappel est posé sur un petit fond
 plein au coin bas gauche, avec les réglages du panneau (la marge, la largeur,
 une rangée de hauteur, la taille et les couleurs du texte), sans aucun réglage
-nouveau, et il reste hors du disque de sol comme le panneau. La salle nettoyée,
-le panneau revient entier et le rappel se cache.
+nouveau, et il reste hors du disque de sol comme le panneau. Un panneau sans run
+reliée (une scène d'essai qui joue une salle seule) garde la règle de la salle :
+il se replie sur son rappel pendant le combat et revient entier salle nettoyée.
 
-**Ce que le bandeau affiche.** Une phrase sur un fond plein, dans le coin haut
-droit de l'écran, quand l'écran ne dit pas seul ce qui se passe :
+**Ce que le bandeau affiche.** Où l'on en est, sans phrase de règle : les règles
+se disent à la pause. Une phrase courte sur un fond plein, dans le coin haut droit
+de l'écran, qui commence par une majuscule :
 
-- tant que la salle attend : « Entrer dans le cercle lance la salle : les
-  ennemis entrent par les disques qui s'allument au sol et viennent à vous. Un
-  losange au bord de l'écran pointe vers ce que l'écran ne montre pas. » (le
-  losange est le repère au bord de l'écran, « La salle en scène ») ;
-- la salle lancée, avant sa première vague : « Première vague dans 8 temps, par
-  les disques allumés. », le nombre étant les temps de combat qui restent avant
-  la première vague, un de moins à chaque temps ; la pause ne le fait pas
-  avancer ;
-- pendant le combat : « Vague 2 sur 3. », la dernière vague entrée, sur leur
-  nombre ;
-- la salle nettoyée : « Salle nettoyée : la porte est ouverte. La franchir
-  relance la salle. » ;
-- sans salle, avec une salle que le cœur refuse, tant qu'un écran a pris la
-  main, et quand le héros est tombé (l'écran de mort le dit), il est caché.
+- dans une run, le rang de la salle sur le nombre de salles de la run, puis,
+  séparé par un point médian, l'état de la salle :
+  - tant qu'elle attend, le rang seul : « Salle 1 sur 12 » ;
+  - la salle lancée, avant sa première vague : « Salle 3 sur 12 · vague 1 dans
+    8 temps », le nombre étant les temps de combat qui restent avant la première
+    vague, un de moins à chaque temps ; la pause ne le fait pas avancer ;
+  - pendant le combat : « Salle 3 sur 12 · vague 2 sur 3 », la dernière vague
+    entrée, sur leur nombre ;
+  - la salle nettoyée : « Salle 3 sur 12 · nettoyée » ;
+  - à la halte, un seul mot : « Halte » ;
+- sans run reliée, l'état de la salle seul (« Vague 1 dans 8 temps », « Vague 2
+  sur 3 », « Nettoyée »), et rien tant que la salle attend ;
+- sans salle, avec une salle ou une run que le cœur refuse, tant qu'un écran a
+  pris la main, quand le héros est tombé (l'écran de mort le dit) et la run finie
+  (l'écran de fin le dit), il est caché.
 
 Le milieu de l'écran reste libre : c'est là que le combat se joue. Le bandeau a
 le fond et la couleur de texte du panneau, ne reçoit aucune entrée, passe sous
@@ -2215,22 +2222,29 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     l'équipement de la scène, ni la rangée du combo, ni la Vie, ni l'Ultime, chacun
     tiré de la fonction de son écran (un rectangle vide est une faute) : un panneau
     rallongé jusqu'aux cases est vu fautif ;
-  - `BandeauDeLAreneTests` : la phrase de chaque état de la salle ; rien sans
-    salle, avec une salle éteinte ou refusée, sous la pause, ni quand le héros est
-    tombé ; la toile,
+  - `BandeauDeLAreneTests` : la phrase exacte de chaque état de la salle, dans une
+    run (le rang, le point médian, l'état, « Halte ») et sans run (l'état seul, la
+    majuscule, rien en attente) ; rien sans salle, avec une salle éteinte ou
+    refusée, sous la pause, quand le héros est tombé, ni la run finie ; la toile,
     fabriquée une fois, sans entrée ; le rectangle égal à la formule des réglages ;
-    chaque phrase tient dans ses rangées (un bandeau trois fois plus étroit est vu
-    fautif) ; aux quatre résolutions, il ne couvre ni le héros, ni le disque de la
+    chaque phrase tient dans ses rangées, jusqu'à la plus longue, « Salle 12 sur
+    12 · vague 1 dans 64 temps » (un bandeau six fois plus étroit est vu fautif) ; aux quatre résolutions, il ne couvre ni le héros, ni le disque de la
     borne, ni la jauge, ni le cercle de départ, qui tient à l'écran (un bandeau
     douze fois plus haut, ou étendu à tout l'écran, est vu fautif) ;
   - `JaugeDeVieTests`, `CompteurDuComboTests` : les mots « Vie » et « combo » ;
   - `CouleurDuDangerTests` : les couleurs du panneau et des deux mots ;
   - `AreneTests` : l'arène porte un seul panneau, relié au héros et à ses réglages, un
-    seul bandeau, relié au héros ; l'un et l'autre suivent la salle de la scène ; et
-    aucune toile n'est posée dans la scène ;
-  - `SalleEnSceneTests` : le bandeau suit la salle de l'attente à la porte ouverte,
-    et pendant le combat le panneau ne laisse que le rappel de la pause (fond et
-    textes éteints, rappel allumé), puis revient entier la salle nettoyée ;
+    seul bandeau, relié au héros ; l'un et l'autre suivent la salle et la run de la
+    scène ; et aucune toile n'est posée dans la scène ;
+  - `PanneauDesCommandesTests` : avec une run, le panneau entier avant le départ, le
+    rappel seul une fois la run partie (en combat, salle nettoyée, après la pause),
+    tout caché sous la pause et la run finie, entier après la mort et la relance ;
+  - `SalleEnSceneTests` : sans run, le bandeau suit la salle de l'attente à la porte
+    ouverte, et pendant le combat le panneau ne laisse que le rappel de la pause
+    (fond et textes éteints, rappel allumé), puis revient entier la salle nettoyée ;
+  - `RunEnSceneTests` : sur la run du jeu, le bandeau dit « Salle 1 sur 12 », le
+    compte, la vague, « Salle n sur 12 · nettoyée » et « Halte », et le panneau ne
+    garde que son rappel dès le départ ;
   - `ReglesDuHerosTests` : les deux tableaux de réglages du panneau (celui de
     « Le héros » et celui-ci).
 - La capture `-larsenScenario mannequin`, regardée à l'œil : le héros placé là où
@@ -2244,15 +2258,15 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
   le rappel ne se voit pas, si le texte n'est pas à son point du monde ou touche la
   ligne « Vie ».
 - La capture `-larsenScenario legendes`, regardée à l'œil : l'arène au départ, sans
-  ennemi, le cercle de départ à droite du héros, le bandeau qui dit comment lancer la
-  salle, par où les ennemis entrent et ce que montre le losange, le mannequin qui
+  ennemi, le cercle de départ à droite du héros, le bandeau qui dit « Salle 1 sur
+  12 », le mannequin qui
   porte son nom, le panneau réduit à ses lignes de commandes et arrêté sous les trois
   cases de l'équipement, « Vie » et les cinq carrés lisibles, la rangée
   fixe du combo à « Combo 0 » sans marque allumée ; puis le héros qui a frappé le
   mannequin d'un coup hors du temps, « 1 coup · dernier : 10, hors du temps » écrit au-dessus de lui ;
   puis la salle lancée, un ennemi à
   portée qui annonce son coup sur le héros, le panneau réduit à son rappel de la pause, le
-  bandeau qui compte les temps avant la première vague « par les disques allumés », combo affiché (le nombre flottant et la rangée
+  bandeau qui dit « Salle 1 sur 12 · vague 1 dans N temps », combo affiché (le nombre flottant et la rangée
   « Combo 6 » aux marques allumées), la zone entière visible et rien qui passe sur le
   héros ; enfin la salle en combat sans l'ennemi, seule la ligne de rappel de la pause
   au coin bas gauche. La chute se photographie avec la mort (`-larsenScenario mort`).
@@ -2263,7 +2277,8 @@ Il lance le build sans rien savoir et lit les commandes à l'écran, sans être 
 la salle attend. Il essaie ses cinq gestes sur le mannequin, entre dans le cercle,
 puis joue la salle d'un trait. Il dit si chaque geste juste se sent, la parade
 comprise (LB, ou le clic droit) ;
-si le panneau lui manque une fois réduit à son rappel par le combat, et si le bandeau le gêne :
+si le panneau lui manque une fois réduit à son rappel par le départ de la run, si le bandeau lui
+suffit sans phrase de règle, et s'il le gêne :
 leur taille, leur place, la lisibilité du texte au
 canapé comme sur un Steam Deck. Dans la pause, il mesure le retard du son à
 l'oreille, dit si le témoin bat bien avec le son une fois la mesure faite, et le
@@ -2275,7 +2290,9 @@ Une salle se décrit en données : la suite de ses vagues, qui les compose, et c
 qui fait partir chacune. Le code vit dans le cœur, en C# sans Unity
 (`coeur/Larsen.Coeur/Salle.cs`, `DeroulementDeLaSalle.cs`) : il décide quelles
 vagues partent, et sur quel temps. Unity joue ce qu'il décide (« La salle en
-scène ») : il fabrique les ennemis, ouvre la porte, et ne décide aucun instant.
+scène ») : il fabrique les ennemis, ouvre les portes, et ne décide aucun instant.
+Dans l'arène, la salle est jouée par la run (« La run en scène ») : elle charge
+chaque salle de la run sur place, l'une après l'autre.
 
 ### Le fichier d'une salle
 
@@ -2393,23 +2410,34 @@ combat atteint.
   l'entrée d'une vague ne les touche pas.
 - **Nettoyée** (toutes les vagues parties, plus aucun ennemi), **la porte
   s'ouvre** : elle ne se voit plus et n'arrête plus personne. Tant qu'un ennemi
-  vit ou qu'une vague n'est pas partie, elle reste fermée. À la même image, un
-  objet est posé sur le seuil, devant la porte, dans la salle (« Le butin »,
-  « Le seuil ») ; rien n'y est posé avant. Le héros qui franchit la porte
-  (au-delà de sa face extérieure, dans sa largeur) sort de la salle, une fois :
-  la salle est relancée sur place, comme après une mort, mais le héros garde ce
-  qu'il porte, et l'objet laissé sur le seuil disparaît (« La mort et la
-  relance »).
+  vit ou qu'une vague n'est pas partie, elle reste fermée. **La salle a deux
+  portes** (`porte`, puis `secondePorte`) : la première s'ouvre toujours, la
+  seconde seulement quand la run propose deux portes (`OuvrirLesPortes`). Une
+  porte ouverte se repère au bord de l'écran ; fermée, plus. À la même image,
+  l'objet que la run donne est posé sur le seuil, devant le milieu des deux
+  portes, dans la salle (« Le butin », « Le seuil ») ; rien n'y est posé avant.
+  Le héros qui franchit une porte ouverte (au-delà de sa face extérieure, dans
+  sa largeur) sort de la salle, une fois, et la salle dit laquelle
+  (`PorteFranchie`, 0 ou 1) : la run mène alors à la salle suivante, à la halte
+  ou à la fin (« La run en scène »). Sans run, la scène se recharge.
+- **La salle suivante d'une run** se charge sur place (`Charger` : le cœur relit
+  l'autre fichier, sans recharger la scène) et s'ouvre aussitôt, sans cercle
+  (`Lancer`), sur le temps qui suit le dernier temps de combat lu : les temps de
+  sa première vague se comptent depuis lui. **La halte** (`OuvrirLaHalte`) est la
+  salle remise à son départ, sans ennemi ni cercle, nettoyée d'avance, ses portes
+  ouvertes comme la run les propose. La première salle de la run, elle, attend
+  dans son cercle : la run y charge sa première salle à l'image où le héros y
+  entre (`AvantDOuvrir`), et une run refusée ne la laisse pas s'ouvrir.
 - **Une salle refusée** par le cœur est dite au journal (`SALLE : …`, avec sa
   raison et sa ligne), ne se lance jamais, et le bandeau ne promet rien d'elle.
 - **Les ennemis ne l'attendent pas.** Chaque ennemi d'une vague entre éveillé
-  et marche sur le héros ; le bandeau le dit avant le cercle.
+  et marche sur le héros.
 - **Le compte.** En combat, la salle dit les temps de combat qui restent avant
   la vague due par ses temps (`TempsAvantLaProchaineVague`, lu sur le temps dû
   que le cœur donne, `DeroulementDeLaSalle.TempsDuProchainDepart`). Il part du
   délai de la vague à l'image qui lance la salle, perd un par temps, et la pause
   ne le fait pas avancer. Le bandeau le dit tant que la première vague n'est pas
-  entrée.
+  entrée (« vague 1 dans 8 temps »).
 - **Les entrées allumées.** Pendant les `tempsDAllumageDesEntrees` derniers
   temps d'une vague due par ses temps, le disque de chacune de ses entrées prend
   la couleur froide de l'anneau ; il s'éteint quand elle entre, et à la relance.
@@ -2421,22 +2449,27 @@ combat atteint.
 - **Les repères au bord de l'écran** (`ReperesAuBord`, que la salle ajoute à son
   objet en jeu). Un point se voit s'il tombe à l'écran, devant la caméra, hors
   des rectangles de l'interface : la jauge de vie, la jauge de l'ultime, la
-  rangée du combo, les cases de l'équipement, le bandeau et le rappel de la
-  pause, chacun calculé de ses réglages par la fonction de son écran
-  (`JaugeDeVie.Rectangle`, `JaugeDeLUltime.Rectangle`,
+  rangée du combo, les cases de l'équipement, le compteur de la bourse, le
+  bandeau et le rappel de la pause, chacun calculé de ses réglages par la
+  fonction de son écran (`JaugeDeVie.Rectangle`, `JaugeDeLUltime.Rectangle`,
   `CompteurDuCombo.RectangleDeLaRangee`, `EmplacementsDuHeros.Rectangle`,
-  `BandeauDeLArene.Rectangle`, `PanneauDesCommandes.RectangleDuRappel`), jamais
-  d'un chiffre recopié. Les cases n'y sont que si la salle est reliée à son
-  butin du seuil (`ControleDeLaSalle.seuil` : ses réglages et le nombre
-  d'emplacements de son équipement) ; sans lui, ou sans les couches du morceau,
-  la salle ne leur laisse aucune place. Chaque ennemi en vie et chaque entrée allumée qui ne se
-  voit pas, hors de l'écran ou caché sous l'interface, a son repère : un losange
+  `BourseDuHeros.Rectangle`, `BandeauDeLArene.Rectangle`,
+  `PanneauDesCommandes.RectangleDuRappel`), jamais d'un chiffre recopié. Les
+  cases n'y sont que si la salle est reliée à son butin du seuil
+  (`ControleDeLaSalle.seuil` : ses réglages et le nombre d'emplacements de son
+  équipement) ; sans lui, ou sans les couches du morceau, la salle ne leur
+  laisse aucune place. Le compteur de la bourse y est avec les cases, quand la
+  run a donné ses réglages à la salle (`ControleDeLaSalle.ReglagesDeLaRun`).
+  Chaque ennemi en vie, chaque entrée allumée, l'objet du seuil et chaque porte
+  ouverte qui ne se voit pas, hors de l'écran ou caché sous l'interface, a son
+  repère : un losange
   sur la droite qui va du milieu de l'écran vers lui, arrêté au premier bord
   rencontré, celui de l'écran ou celui d'un rectangle de l'interface, à
   `margeDesReperesAuBord` plus la moitié d'un repère de lui ; il ne couvre donc
   jamais l'interface, et sa pointe est tournée vers le point. Un point derrière
   la caméra se repère du côté où il est. Rien pour ce qui se voit, pour un
-  ennemi tombé, sous la pause ni sous l'écran de mort. Leur toile passe au-dessus
+  ennemi tombé, sous la pause, sous l'écran de mort, ni sous l'écran de fin : la
+  run finie, ses portes ne se repèrent plus. Leur toile passe au-dessus
   du jeu et du bandeau, sous la pause, ne reçoit aucune entrée, et leur couleur
   est froide (`couleurDesReperesAuBord`), jamais celle du danger. Depuis le
   cercle, avec la caméra de la scène, l'entrée `nord-est` se voit en haut à
@@ -2450,22 +2483,30 @@ combat atteint.
   premier coup tombe 15,2 temps après l'ouverture (7,6 s à 120 battements par
   minute).
 
-Le bandeau dit l'état de la salle, le compte et la vague où l'on en est, et le
-panneau des commandes laisse l'écran au combat (« Les légendes de l'arène »).
+Le bandeau dit la salle de la run, le compte et la vague où l'on en est, et le
+panneau des commandes laisse l'écran au jeu dès le départ de la run (« Les
+légendes de l'arène »).
 
 **Dans l'arène.** Un carré de 20 m de côté. Le héros part de (0 ; −2), le
 mannequin est en (0 ; 1,5), le cercle de départ en (3,5 ; −3,5) : à droite du
 héros à l'écran, visible en entier. Les quatre entrées, `nord-est`,
 `nord-ouest`, `sud-est` et `sud-ouest`, sont à 7 m du centre sur chaque axe,
-marquées d'un disque au sol sans collision. La porte, large de 3 m, ferme le
-milieu du bord nord. Des tests gardent ces distances : le héros part hors du
-cercle ; frapper le mannequin, de l'attaque ou de la spéciale, ne fait pas
-entrer dans le cercle ; aucune entrée ne pose un ennemi dans un mur, ni un
-ennemi de mêlée à portée de frappe d'un héros resté dans le cercle.
+marquées d'un disque au sol sans collision. Le bord nord porte deux portes de
+3 m, symétriques de part et d'autre du milieu, la première à l'ouest (centrée
+en x = −3), la seconde à l'est (x = 3) ; d'ouest en est, un pan de 5,75 m, la
+porte, un pan de 3 m, la seconde porte, un pan de 5,75 m, sans jour. Le seuil
+est à 2 m devant le milieu des deux portes, dans la salle. Des tests gardent ces
+distances : le héros part hors du cercle ; frapper le mannequin, de l'attaque ou
+de la spéciale, ne fait pas entrer dans le cercle ; aucune entrée ne pose un
+ennemi dans un mur, ni un ennemi de mêlée à portée de frappe d'un héros resté
+dans le cercle.
 
 ### La salle du jeu
 
-`unity/Assets/Larsen/Salles/SalleDuJeu.txt`, que le build embarque :
+`unity/Assets/Larsen/Salles/SalleDuJeu.txt`, que le build embarque. Elle sert
+aux essais d'une seule salle : c'est le fichier de départ de la salle de
+l'arène, que la run remplace par sa première salle au cercle, et celui des tests
+et des captures qui débranchent la run pour jouer une salle seule.
 
 ```
 vague apres 8 : contact@nord-est contact@nord-ouest
@@ -2486,10 +2527,10 @@ chiffres sont à revoir manette en main.
 
 `unity/Assets/Larsen/Salles/Run/` : douze fichiers de salle, au format de « Le
 fichier d'une salle », trois séries de quatre, nommés par leur série
-(`serie-1-salle-1.txt` à `serie-3-salle-4.txt`). Ils sont écrits pour être
-enchaînés par la run ; aucun n'est branché dans la scène, aucun ne se joue
-encore dans le build : la fiche « De salle en salle » les branche.
-`SalleDuJeu.txt` ne change pas. Les types sont ceux du catalogue (contact,
+(`serie-1-salle-1.txt` à `serie-3-salle-4.txt`). Ils sont enchaînés par la run
+du jeu (« La run en scène ») : le fichier de run du jeu les nomme par leur
+fichier, et chaque série joue ses quatre salles dans l'ordre que le cœur tire
+pour la graine de la run. Les types sont ceux du catalogue (contact,
 tireur, lourd), les entrées celles de l'arène : chaque ennemi nomme la sienne.
 
 - **Série 1, elle présente.** 2 vagues, 3 à 5 ennemis. Le contact d'abord, le
@@ -2600,7 +2641,7 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   - la porte ne s'ouvre pas tant qu'un ennemi vit, ni tant qu'une vague n'est
     pas partie ; elle s'ouvre quand le dernier tombe ; la franchir sort de la
     salle une seule fois, et ni la porte fermée, ni le pas de la porte, ni le
-    mur à côté ne font sortir ;
+    mur à côté ne font sortir ; une salle remise ne garde aucune porte repérée ;
   - pendant une pause de quarante temps, aucune vague n'entre, et la vague
     entre ensuite après le reste de son délai (le même montage sans pause la
     voit entrer) ; le héros tombé arrête la salle ;
@@ -2617,12 +2658,13 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     pause de quarante temps ne le fait pas avancer ; les entrées de la vague due
     s'allument sur ses derniers temps et pas avant, s'éteignent à son entrée et
     à la relance ; une vague partie par les ennemis restants n'en allume
-    aucune ; le bandeau dit le compte à chaque temps, se tait sous la pause, le
-    redit à la reprise, et revient à l'attente à la relance ;
+    aucune ; le bandeau dit le compte à chaque temps (« Vague 1 dans N temps »,
+    sans run), se tait sous la pause, le redit à la reprise, et se tait de
+    nouveau à la relance, la salle attendant ;
   - sur la salle livrée, les entrées que nomme sa première vague sont
     allumées, avec la matière du cercle et elles seules, de l'image qui lance la
     salle jusqu'à l'image avant son entrée (au moins seize images par temps du
-    compte), le bandeau dit « par les disques allumés » à chacune, et à
+    compte), le bandeau dit le compte à chacune, et à
     l'entrée de la vague plus aucune n'est allumée (avec quatre temps
     d'allumage, aucune entrée n'est allumée à huit temps du départ).
 - `PremierCoupTests` joue la salle livrée aux mesures de la scène (le cercle,
@@ -2638,7 +2680,9 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   rectangles de l'interface sont ceux de la fonction de chaque écran, les cases
   de l'équipement y entrent quand les réglages du butin et les emplacements sont
   donnés et pas sinon (un point sous elles est repéré dès que la salle a son
-  butin du seuil, et son repère ne les couvre pas), et celui de chaque jauge
+  butin du seuil, et son repère ne les couvre pas), le compteur de la bourse
+  juste après elles quand les réglages de la run sont donnés aussi (un point sous
+  lui est repéré dès que la salle les porte), et celui de chaque jauge
   borde exactement ce qu'elle fabrique. Un point du sol vu au
   milieu de chaque rectangle est repéré, un point de l'écran libre ne l'est pas
   (la règle d'avant, qui ne regardait que l'écran, échoue ici). Depuis le
@@ -2665,21 +2709,26 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 - `EnnemiTests` : l'ennemi décide son attaque au pas même qui l'amène à sa
   portée, même quand le reste est plus court que le plus petit pas d'un corps.
 - `AreneTests` : la scène ne pose aucun ennemi ; sa salle est reliée à son
-  fichier, au catalogue, au morceau, au héros et à sa porte ; la porte ferme le
-  bord nord sans jour ; le héros part hors du cercle et frappe le mannequin
-  sans y entrer ; les entrées sont dans l'arène et loin du cercle.
+  fichier (la salle du jeu), au catalogue, au morceau, au héros et à ses deux
+  portes ; d'ouest en est, un pan, la porte, un pan, la seconde porte, un pan,
+  sans jour ni chevauchement, les portes de même largeur, symétriques, fermées
+  au départ, qui arrêtent le héros et se franchissent vers l'extérieur ; le
+  seuil est à sa distance du milieu des portes, dans la salle ; le héros part
+  hors du cercle et frappe le mannequin sans y entrer ; les entrées sont dans
+  l'arène et loin du cercle.
 - `ReglesDuHerosTests` : le tableau des réglages de la salle est égal à
   l'asset.
 - `CouleurDuDangerTests` : les repères au bord et leur réglage de couleur ne
   sont pas de la famille du danger.
 
-La capture `-larsenScenario salle`, regardée à l'œil : l'arène entière au
-départ (le cercle, les quatre entrées, la porte fermée, le mannequin qui porte
-son nom, aucun ennemi) ; avec la caméra de jeu, le mannequin après un vrai coup
-hors du temps, « 1 coup · dernier : 10, hors du temps » écrit en entier au-dessus
-de lui, hors de l'interface ;
+La capture `-larsenScenario salle` joue la salle du jeu seule, la run débranchée
+de la salle, du bandeau et du panneau. Regardée à l'œil : l'arène entière au
+départ (le cercle, les quatre entrées, les deux portes fermées, le mannequin qui
+porte son nom, aucun ennemi, le bandeau caché) ; avec la caméra de jeu, le
+mannequin après un vrai coup hors du temps, « 1 coup · dernier : 10, hors du
+temps » écrit en entier au-dessus de lui, hors de l'interface ;
 depuis le cercle, au milieu du premier temps du compte (le bandeau dit
-« Première vague dans 8 temps, par les disques allumés. », les deux entrées de
+« Vague 1 dans 8 temps », les deux entrées de
 la première vague déjà allumées, le repère de l'entrée nord-ouest au bord
 gauche) ; au même instant, le héros déplacé dans l'arène pour que l'entrée
 nord-est passe sous les jauges du coin haut gauche, son repère au bord de
@@ -2690,14 +2739,16 @@ première vague entrée, le héros revenu dans le cercle (un ennemi rapproché,
 visible, sans repère ; l'autre repéré au bord) ; le milieu de la deuxième vague,
 où aucun ennemi n'est caché sous l'interface (un ennemi de contact
 annonce son coup sur le héros, le tireur son tir depuis son entrée, un
-troisième approche, le bandeau dit « Vague 2 sur 3. ») ; puis la salle
-nettoyée, la porte ouverte dans le bord nord.
+troisième approche, le bandeau dit « Vague 2 sur 3 ») ; puis la salle
+nettoyée, la porte ouverte dans le bord nord, le bandeau qui dit « Nettoyée ».
+La capture `-larsenScenario salles-de-la-run` joue de même la quatrième salle de
+chaque série, seule, la run débranchée.
 
 ### Ce que le propriétaire essaie manette en main
 
-Il lit le bandeau, essaie ses gestes sur le mannequin et regarde ce qui s'y
+Il lit le panneau, essaie ses gestes sur le mannequin et regarde ce qui s'y
 écrit, entre dans le cercle quand il est prêt et nettoie la salle d'un trait.
-Il dit si le cercle se comprend sans lire le bandeau ; si huit temps avant la
+Il dit si le cercle se comprend sans phrase qui l'explique ; si huit temps avant la
 première vague, le compte au bandeau, les entrées allumées pendant tout ce
 compte et les repères au bord de l'écran lui laissent voir venir les ennemis, ou
 s'ils gênent. Pendant le
@@ -2706,24 +2757,26 @@ nord-ouest a son repère, au bord gauche ; il n'y en a pas un second à chercher
 Il dit si les vagues suivantes arrivent trop tôt (dès qu'il ne reste qu'un
 ennemi) ; si le tireur, qui tire de 9 m, tire de
 trop loin pour qu'on le voie à l'écran ; si sept ennemis font une salle trop
-courte ; si la porte ouverte se trouve sans lire ; si le panneau des commandes
-lui manque pendant le combat.
+courte ; si les portes ouvertes se trouvent sans lire ; si le panneau des
+commandes lui manque une fois la run partie.
 
 ## La mort et la relance
 
-Mourir ne coûte qu'un geste : la salle repart du début en moins de cinq
-secondes, et le morceau ne s'arrête pas.
+Mourir ne coûte qu'un geste : la run repart de sa première salle en moins de
+cinq secondes, et le morceau ne s'arrête pas.
 
 **L'écran de mort** (`EcranDeMort`) s'ouvre à l'image où le héros tombe, sur
 une toile fabriquée à la première chute, sous celle de la pause et au-dessus du
 reste. Il est sobre, dans les tailles et les couleurs de la pause :
 
 - « Tombé » ;
+- « Salle 6 sur 12 », la salle de la run où le héros est tombé, lue à
+  l'ouverture ; la ligne manque sans run reliée ;
 - « Dernier coup reçu : le tireur. », le nom à l'écran de l'ennemi qui a porté
   le coup fatal (« Les ennemis ») ; la ligne manque si personne ne l'a dit ;
 - « Meilleur combo : 12 », le plus haut que le combo soit monté pendant la
-  tentative ;
-- un seul bouton, déjà choisi : « » Relancer la salle » ;
+  run ;
+- un seul bouton, déjà choisi : « » Relancer la run » ;
 - ce qui relance, tiré des liaisons : le bouton du bas, Espace, Entrée, ou un
   clic.
 
@@ -2731,33 +2784,39 @@ Le bandeau et le panneau des commandes se taisent sous lui.
 
 **Un seul geste relance**, une seule fois. Il n'est lu qu'une fois passé
 `delaiAvantLaRelance` (0,6 s) : la pression d'un combat qui finit ne relance
-pas la salle avant que le joueur ait vu ce qui l'a fait tomber. Le bouton est
+pas la run avant que le joueur ait vu ce qui l'a fait tomber. Le bouton est
 éteint pendant ce délai, et s'allume quand le geste est lu. Les boutons qui
 relancent sont aussi ceux du dash et de l'attaque : l'écran passe après le
 héros à chaque image, le héros lit donc la pression alors qu'il est encore
 tombé, et ne fait aucun geste en se relevant, ni tant que le bouton reste tenu.
 La pause ouverte par-dessus l'écran de mort prend la main : il ne lit rien, et
 attend ensuite que ses boutons soient relâchés, pour que la pression qui ferme
-la pause ne relance pas la salle.
+la pause ne relance pas la run.
 
 **La relance se fait sur place** (`Relance`) : la scène ne se recharge pas, il
 n'y a aucun chargement. Elle remet à leur état de départ :
 
-- la salle : en attente, plus aucun ennemi ni zone, aucune vague partie, la
-  porte fermée, le cercle de départ visible ; son fichier n'est pas relu ;
+- la run : elle est close (`ControleDeLaRun.Abandonner`, qui appelle
+  `Run.Mourir` : la bourse et ce que le héros porte se vident) ; la suivante
+  attend le cercle de la première salle, et partira sur une graine neuve, les
+  échantillons joués à l'entrée dans le cercle (« La run en scène ») ;
+- la salle : en attente, plus aucun ennemi ni zone, aucune vague partie, les
+  portes fermées, le cercle de départ visible ; son fichier n'est pas relu, la
+  run chargera sa première salle au cercle ;
 - le héros : à la place où la scène l'a posé, la vie pleine, libre, l'ultime
   vide, aucun coup en cours ;
 - le combo : zéro, son meilleur aussi ;
 - l'équipement : **la mort fait perdre ce que le héros porte**. Ses
-  emplacements sont vides, son plafond revient aux couches sans objet (2), et
-  une nouvelle tentative commence, dont le premier tirage sera au moins rare
-  (« Le butin ») ;
+  emplacements sont vides, et son plafond revient aux couches sans objet (2) ;
+  la première salle de la run suivante redonnera un objet au moins rare (« La
+  run ») ;
+- la bourse : vide, le compteur à « 0 cuivre » ;
 - le seuil : l'objet qui y restait disparaît.
 
 **Cinq secondes au plus**, de la chute au premier geste possible, pour un
 joueur qui valide dès que l'écran le lit : le délai avant la relance, plus la
-relance elle-même, qui se compte en millisecondes. `Relance` mesure ce que
-chacune a coûté, en temps réel.
+relance elle-même, clôture de la run comprise, qui se compte en millisecondes.
+`Relance` mesure ce que chacune a coûté, en temps réel.
 
 **Le morceau ne s'arrête pas.** À la chute, il retombe à sa première couche,
 quel que soit le combo, au début de la mesure qui suit : la mort s'entend. La
@@ -2765,30 +2824,38 @@ relance ne le fait pas repartir de son début : il faudrait un silence jusqu'à
 la mesure suivante, pendant lequel aucun geste ne pourrait être jugé. Le
 premier geste du héros relevé se juge sur la même horloge.
 
-**La porte franchie** de la salle nettoyée relance la salle de la même façon :
-tout repart de l'état de départ, le combo compris, **sauf l'équipement** : le
-héros garde ce qu'il porte, et son plafond avec. La tentative continue : le
-tirage suivant n'a pas de plancher. L'objet laissé sur le seuil disparaît.
+**La porte franchie n'est pas une relance** : elle mène à la salle suivante de
+la run, sur place (« La run en scène »), et **le héros garde tout** : sa vie, la
+charge de son ultime, son combo, ce qu'il porte et sa bourse. Seul l'objet
+laissé sur le seuil disparaît.
+
+**Après la dernière salle**, l'écran de fin (« La run en scène ») ramène à la
+première salle par la même relance : la run finie est close sans rien perdre de
+plus, et la suivante part du cercle, cases et bourse vides.
 
 ### Ses preuves
 
 Les tests EditMode `Larsen.Tests` :
 
-- `RelanceTests`, sur une salle jouée loin de l'arène, horloge audio posée par
-  le test, clavier, souris et manette simulés par le paquet Input System :
-  - un relevé de la salle, du héros, du combo et des couches est pris au
-    départ, au milieu du combat, puis après la mort et la relance : au milieu
-    du combat, chacun des quatre a quitté son état de départ ; après la
-    relance, chacun y est revenu ;
+- `RelanceTests`, sur une salle jouée loin de l'arène par une run de deux salles
+  au même fichier, horloge audio posée par le test, clavier, souris et manette
+  simulés par le paquet Input System :
+  - un relevé de la run (partie, salle, bourse, objets portés, durée), de la
+    salle, du héros, du combo et des couches est pris au départ, au milieu du
+    combat, puis après la mort et la relance : au milieu du combat, chacun des
+    cinq a quitté son état de départ ; après la relance, chacun y est revenu ;
   - la salle relancée ne repart pas seule, et se rejoue comme la première
     fois : mêmes vagues aux mêmes temps, mêmes ennemis aux mêmes entrées ;
   - de la chute au premier geste possible, le joueur pressant à chaque image :
-    cinq secondes au plus, ce que la relance a coûté compris ; avec un délai de
+    cinq secondes au plus, ce que la relance a coûté compris, clôture de la run
+    comprise ; avec un délai de
     six secondes dans la donnée, la mesure dépasse la borne : la preuve peut
     échouer ; le délai livré est réglé, sous la moitié de la borne ;
   - l'écran ne s'ouvre pas sur un héros debout, s'ouvre à l'image de la chute,
-    dit qui a porté le dernier coup et le meilleur combo, nomme ses touches, et
-    reste sous la pause ; sans auteur, il ne nomme personne ;
+    dit la salle de la run (« Salle 1 sur 2 »), qui a porté le dernier coup et
+    le meilleur combo, porte « » Relancer la run », nomme ses touches, et reste
+    sous la pause ; sans auteur, il ne nomme personne ; sans run, il ne dit pas
+    de salle ;
   - pendant le délai, le geste ne relance rien et le bouton est éteint ; le
     délai passé, un geste relance une fois, et le bouton tenu ou repressé ne
     relance plus ; une seconde mort rouvre l'écran avec son délai ;
@@ -2802,24 +2869,31 @@ Les tests EditMode `Larsen.Tests` :
     encore une autre, la retombée est datée au début d'une mesure à venir, le
     morceau n'est pas reparti de son début, et le premier geste du héros relevé
     est jugé sur le temps ;
-  - franchir la porte de la salle nettoyée la relance, une fois, et referme la
-    porte ; une salle remise en plein combat ne garde ni ennemi, ni zone, ni
-    vague en attente.
-- `ButinSurLeSeuilTests` : la porte franchie relance la salle et garde
-  l'équipement et son plafond ; la mort puis la relance le vident, le plafond
-  revient à 2, l'objet laissé disparaît et le premier tirage revient.
+  - une salle remise en plein combat ne garde ni ennemi, ni zone, ni vague en
+    attente.
+- `RunEnSceneTests` : la porte franchie garde la vie, l'ultime, le combo,
+  l'équipement et la bourse, sans relance ; la mort ramène la salle 1 en attente,
+  cases et bourse vides, et la run suivante part sur une graine neuve
+  (« La run en scène »).
+- `ButinSurLeSeuilTests` : la porte franchie mène à la salle suivante et garde
+  l'équipement, son plafond et le combo ; la mort puis la relance le vident, le
+  plafond revient à 2, l'objet laissé disparaît et la run est close.
 - `DefenseTests` : le coup d'un ennemi donne son nom à l'écran au héros qu'il
   fait tomber.
-- `AreneTests` : l'arène porte une seule relance, reliée au héros, à la salle
-  et au combo, et un seul écran de mort, relié à eux et à la relance.
+- `AreneTests` : l'arène porte une seule relance, reliée au héros, à la salle,
+  au combo et à la run, et un seul écran de mort, relié à eux, à la relance et à
+  la run.
 
 La capture `-larsenScenario mort`, regardée à l'œil : l'écran de mort sur la
-salle en combat (le dernier coup, le meilleur combo, le bouton allumé), puis la
-salle relancée d'un geste, identique à l'arène au départ.
+première salle de la run en combat (« Salle 1 sur 12 », le dernier coup, le
+meilleur combo, le bouton « » Relancer la run » allumé, le rappel de la pause
+seul en bas à gauche), puis la run relancée d'un geste : l'arène au départ, le
+bandeau qui dit « Salle 1 sur 12 », le panneau des commandes entier.
 
 ### Ce que le propriétaire essaie manette en main
 
-Il se laisse tomber, lit l'écran, relance, et recommence trois fois de suite.
+Il se laisse tomber en salle 6, lit l'écran, relance, et se retrouve devant le
+cercle de la salle 1, cases et bourse vides ; il recommence trois fois de suite.
 Il dit si 0,6 s avant que le geste soit lu, c'est trop long quand on veut
 repartir, ou trop court pour lire ce qui l'a fait tomber ; si relancer par le
 bouton du dash lui a fait faire un geste en se relevant ; si le morceau qui
@@ -2835,8 +2909,8 @@ peut faire monter le morceau, et change ses gestes. Le code vit dans le cœur, e
 (`coeur/Larsen.Coeur/Butin.cs`, `Equipement.cs`, `ApercuDesCouches.cs`,
 `Tirage.cs`, `GenerateurAGraine.cs`, `MesureDuTirage.cs`), et tous les chiffres
 dans un fichier d'objets. Le seuil des salles le fait jouer (« Le seuil »,
-`unity/Assets/Larsen/Butin/`) : l'objet posé devant la porte de la salle
-nettoyée, le bouton qui l'équipe, et le morceau qui fait entendre ce qu'il
+`unity/Assets/Larsen/Butin/`) : l'objet que la run donne, posé devant les portes
+de la salle nettoyée, le bouton qui l'équipe, et le morceau qui fait entendre ce qu'il
 ouvre. Les effets sont calculés et bornés par le cœur, et le héros les lit
 (`unity/Assets/Larsen/Heros/EffetsDuButin.cs`, « Le héros », « Ce que le héros
 porte ») : sur le seuil, on choisit entre un objet qui ouvre une couche et un
@@ -3020,21 +3094,28 @@ tirable et le tirage ne rend rien. Il n'a pas de plancher, et compte comme un
 tirage de la tentative : le plancher « au moins rare » ne revient pas après
 lui. Savoir si un emplacement est tirable ne consomme pas le hasard.
 `Equipement` sait aussi retirer l'objet d'un emplacement et le rendre : la
-reprise d'un achat à l'étal s'en sert.
+reprise d'un achat à l'étal s'en sert, et le seuil quand le héros reprend rien.
+
+**Dans le jeu, c'est la run qui tire** (« La run en scène ») : une seule
+tentative par run, sur la graine de la run ; le premier objet, celui de sa
+première salle, a le plancher « au moins rare », et chaque objet promis par une
+porte est le tirage de son emplacement.
 
 ### Le seuil
 
 Ce que le héros porte vit dans `EquipementDuHeros`, qui lit le fichier du jeu
 (un fichier refusé est dit au journal, `BUTIN : …`, et rien ne se tire) ; le
-seuil vit dans `ButinDuSeuil`.
+seuil vit dans `ButinDuSeuil`. Au départ d'une run, `EquipementDuHeros` adopte
+l'équipement de la run (`Adopter`), vide : la run tire ses objets et ses portes
+d'après lui, et le seuil y échange.
 
-- **La salle nettoyée pose un objet sur le seuil**, à l'image où la porte
-  s'ouvre, et jamais avant. Il est tiré (« Le tirage ») sur une graine : **le
-  nombre d'échantillons joués à cet instant sur l'horloge audio**. Seul le
-  premier tirage d'une tentative a le plancher « au moins rare » ; les suivants
-  reprennent la tentative, sans plancher. Quand le tirage ne rend rien, rien
-  n'est posé.
-- Il est posé au sol, à `distanceDuSeuil` (2 m) devant la porte, dans la salle,
+- **La salle nettoyée pose un objet sur le seuil**, à l'image où ses portes
+  s'ouvrent, et jamais avant : celui que la run donne (`Run.Nettoyer`, « La
+  run »), l'objet que promettait la porte prise, ou au moins rare en première
+  salle. Le seuil ne tire rien lui-même. Une salle « cuivre », ou une promesse
+  qui ne se tire pas, ne pose rien.
+- Il est posé au sol, à `distanceDuSeuil` (2 m) devant le milieu des deux portes
+  (devant la porte, quand la salle n'en a qu'une), dans la salle,
   sous une forme simple (un cube de `tailleDeLObjet`, son centre à
   `hauteurDeLObjet` du sol) de la couleur de sa rareté. Hors de l'écran ou sous
   l'interface, un losange au bord pointe vers lui (« La salle en scène », les
@@ -3056,7 +3137,8 @@ seuil vit dans `ButinDuSeuil`.
 - Le plafond des couches suit l'équipement à l'image de la pression, et
   l'aperçu part au début de mesure suivant (« Le combo et les couches »).
 - **La porte franchie garde l'équipement ; la mort le vide** (« La mort et la
-  relance »). Dans les deux cas, l'objet laissé sur le seuil disparaît.
+  relance »). Dans les deux cas, l'objet laissé sur le seuil disparaît : la run
+  le retire quand une porte est passée, la relance quand le héros est tombé.
 
 ### La carte, les cases et la pause
 
@@ -3140,8 +3222,9 @@ porte les mêmes réglages.
 - un combo sans équipement relié a le plafond `couchesDisponibles` (4) : c'est
   le cas des scènes et des tests qui ne posent pas de butin ; dans l'arène, le
   héros part de 2 couches ;
-- la relance, par la porte comme par la mort, arrête l'aperçu en cours : le
-  combo repart de zéro et le morceau retombe à sa première couche ;
+- la relance après une mort arrête l'aperçu en cours : le combo repart de zéro
+  et le morceau retombe à sa première couche ; la porte franchie, qui garde le
+  combo, le laisse courir ;
 - le nom d'un objet à l'écran est celui du fichier, ses tirets remplacés par
   des espaces et sans accent (« lance a bobine ») ; le panneau des commandes
   gagne la ligne « équiper : B (bouton de droite) | F » ;
@@ -3251,9 +3334,10 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     entièrement réglé ;
   - sur une salle d'une vague jouée par un vrai héros, horloge posée par le
     test, clavier et manette simulés : aucun objet pendant tout le combat ; à
-    l'image du nettoyage, un seul, celui que tirent les échantillons joués à
-    cette image, au moins rare, au sol à 2 m devant la porte, dans la salle,
-    repéré au bord de l'écran ; rien de plus aux images suivantes ;
+    l'image du nettoyage, un seul, celui que la run du cœur donne à sa première
+    salle pour la graine lue au cercle (la salle est jouée par une run de deux
+    salles au même fichier), au moins rare, au sol à 2 m devant la porte, dans la
+    salle, repéré au bord de l'écran ; rien de plus aux images suivantes ;
   - hors de portée (le rayon plus 0,1 m), ni B ni F ne font rien, ni note ; en
     deçà (le rayon moins 0,1 m), F équipe ;
   - à portée, B équipe, l'ancien prend la place au sol, une note de la rareté
@@ -3339,9 +3423,10 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 La capture `-larsenScenario butin`, regardée à l'œil, cinq photos dans
 l'ordre :
 
-- « a-seuil » : la salle de la scène lancée depuis son cercle et nettoyée, chaque
-  ennemi tombant d'un coup qui lui retire toute sa vie : la porte ouverte, et un
-  seul objet devant elle, à 2 m, dans la salle, de la couleur de sa rareté. Elle
+- « a-seuil » : la première salle de la run lancée depuis le cercle et nettoyée,
+  chaque ennemi tombant d'un coup qui lui retire toute sa vie : les portes
+  ouvertes, et un seul objet, celui que la run donne, à 2 m devant le milieu des
+  deux portes, dans la salle, de la couleur de sa rareté. Elle
   échoue si un objet est posé pendant le combat, si l'objet manque, est commun,
   n'est pas à sa place, ou si l'objet ou la porte ne se voient pas ;
 - « b-carte » : le héros à portée, la carte du coin bas droit dit les cinq
@@ -3391,9 +3476,10 @@ un emplacement nommé, ou du cuivre. Le cuivre s'amasse dans une bourse, se
 dépense à l'étal d'une halte, et se perd à la mort. Le code vit dans le cœur,
 en C# sans Unity (`coeur/Larsen.Coeur/PlanDeRun.cs`, `RunRefusee.cs`, `Run.cs`,
 `Bourse.cs`, `Etal.cs`, `RecitDeRun.cs`, `JoueurDeRun.cs`,
-`EpreuveDeLaRun.cs`), et tous les chiffres dans un fichier de run. Rien ne se
-joue encore en scène ni à l'écran : le fichier de run du jeu et ce que le
-joueur voit des portes et de la halte viennent avec leurs propres fiches.
+`EpreuveDeLaRun.cs`), et tous les chiffres dans un fichier de run. La scène joue
+ce que le cœur décide (« La run en scène », `unity/Assets/Larsen/Run/`) : elle
+charge les salles, ouvre les portes, pose les objets et dit la bourse, et ne
+décide ni une salle, ni une porte, ni un objet.
 
 ### Le fichier de run
 
@@ -3541,6 +3627,109 @@ la même run.
 | 1 | l'épreuve relève au moins une faute, listée |
 | 2 | un fichier (run ou objets) est refusé, un argument est illisible ou de trop |
 
+### La run en scène
+
+`ControleDeLaRun` (`unity/Assets/Larsen/Run/`) tient le `Run` du cœur et fait jouer
+ses salles par la salle de l'arène (« Les salles », « La salle en scène »), sur
+place, sans chargement.
+
+- **Le plan.** Le fichier de run du jeu est lu une fois par le cœur, avec la
+  liste des fichiers de salle que la scène lui donne, chacun nommé comme la salle
+  que le fichier de run nomme. Un fichier refusé (sans série, une salle qu'aucun
+  fichier ne porte, deux fichiers du même nom) est dit au journal (`RUN : …`, avec
+  sa raison et sa ligne) : la run ne part jamais, la salle ne s'ouvre pas, et le
+  bandeau ne promet rien.
+- **Le départ.** La première salle attend dans son cercle, comme une salle seule.
+  À l'image où le héros y entre, la run part : **sa graine est le nombre
+  d'échantillons joués à cet instant sur l'horloge audio**. La salle charge la
+  première salle que le cœur a tirée pour cette graine et s'ouvre sur le temps
+  suivant. Ce que le héros porte est l'équipement de la run, vide.
+- **Le nettoyage.** À l'image où la salle est nettoyée, la run paie la bourse (le
+  gain de la salle, plus celui du cuivre si sa porte promettait du cuivre), tire
+  l'objet promis et le pose sur le seuil (« Le seuil »), tire les portes
+  suivantes et les ouvre : deux, une seule vers la halte après la dernière salle
+  d'une série, une seule vers la fin après la douzième, une seule vers le cuivre
+  quand il ne reste que lui.
+- **La porte franchie** fait passer la run par cette porte : l'objet laissé sur
+  le seuil disparaît, le héros est posé à sa place de départ, et la salle
+  suivante se charge et s'ouvre aussitôt, sans cercle, sur le temps qui suit. **Le
+  héros garde tout** : sa vie, la charge de son ultime, son combo, ce qu'il porte
+  et sa bourse.
+- **La halte** est, dans ce lot, une salle sans ennemi aux portes ouvertes : la
+  salle remise à son départ, sans cercle, le héros à sa place de départ, et deux
+  portes vers la première salle de la série suivante. Le cœur y dresse son étal
+  (ses objets sont réservés, et les portes ne promettent jamais leur
+  emplacement), mais la scène ne le montre pas : le marchand vient avec sa fiche.
+- **La mort** clôt la run (« La mort et la relance ») : la suivante repart du
+  cercle de la première salle, cases et bourse vides, sur une graine neuve.
+- **La fin.** Après la dernière porte, la run est finie : l'écran de fin s'ouvre
+  (« L'écran de fin »), les portes ne se repèrent plus au bord de l'écran, le
+  bandeau, le panneau des commandes et les mots des portes se taisent.
+- **La durée** de la run se lit sur l'horloge audio : les échantillons joués de
+  son départ à sa dernière porte, sans ceux passés combat suspendu (la pause
+  ouverte). Elle ne court plus après la fin.
+
+### Le fichier de run du jeu
+
+`unity/Assets/Larsen/Run/RunDuJeu.txt`, que le build embarque, au format du
+fichier d'essai, dont il reprend les chiffres : trois séries de quatre salles,
+deux haltes, 10 cuivre par salle nettoyée, 30 de plus derrière une porte
+« cuivre », et les prix 20, 45 et 90. Chaque série nomme les quatre salles livrées
+de sa série (« Les douze salles de la run ») et les joue toutes, dans l'ordre que
+le cœur tire pour la graine. Un test garde le fichier accepté avec les douze
+fichiers de salle, et ses chiffres égaux à ceux du fichier d'essai.
+
+| série | salles jouées | salles nommées |
+|---|---|---|
+| 1 | 4 | `serie-1-salle-1` à `serie-1-salle-4` |
+| 2 | 4 | `serie-2-salle-1` à `serie-2-salle-4` |
+| 3 | 4 | `serie-3-salle-1` à `serie-3-salle-4` |
+
+### La bourse à l'écran
+
+`BourseDuHeros` écrit « 40 cuivre » à `ecartALaDroiteDesCases` à droite des cases
+de l'équipement, à leur hauteur, sur `largeurDuCompteur`, à
+`tailleDuTexteDuCompteur`, sur une toile sans entrée, sous la pause et l'écran de
+mort, comme les cases. Il est toujours là : « 0 cuivre » avant la run et après la
+mort. Il lit la bourse de la run à chaque image : **il monte d'un coup à l'image
+où la salle est nettoyée**, et une note de synthèse sonne tout de suite
+(`SonDeReussite`, à `frequenceDeLaNote`, comme la note du butin). Son rectangle
+(`BourseDuHeros.Rectangle`) est, pour les repères au bord, un rectangle de
+l'interface.
+
+### Les mots des portes
+
+`MotsDesPortes` écrit, au-dessus de chaque porte ouverte que la run propose, son
+mot : « arme », « armure » ou « talisman » pour l'objet d'un emplacement,
+« cuivre », « halte », « fin ». La porte de gauche, à l'ouest, est la première
+que la run propose. Le mot est un fond de `largeurDUnMot` × `hauteurDUnMot`,
+centré sur le centre de la porte relevé de `hauteurDesMots` et projeté par la
+caméra ; ramené dans l'écran à `margeDesMots`, et descendu sous chaque rectangle
+de l'interface qu'il toucherait. Sans place, il se cache, et sa porte garde son
+losange au bord. Les mots se taisent en combat, sous la pause, le héros tombé et
+la run finie. Leur toile ne reçoit aucune entrée, sous la pause et l'écran de
+mort.
+
+### L'écran de fin
+
+`EcranDeFin` s'ouvre à l'image de la dernière porte, sur le modèle de l'écran de
+mort, dans les tailles et les couleurs de la pause :
+
+- « Run finie » ;
+- « Salles jouées : 12 », les salles du récit de la run ;
+- « Durée : 7 min 05 s », la durée de la run (« La run en scène »), en secondes
+  entières arrondies vers le bas ;
+- « Meilleur combo : 37 », le plus haut que le combo soit monté de toute la run :
+  la porte ne le remet plus à zéro ;
+- un seul bouton, déjà choisi : « » Repartir », et ce qui le presse, tiré des
+  liaisons.
+
+Le geste n'est lu qu'après `delaiAvantLaRelance`, et passe par la relance (« La
+mort et la relance ») : la première salle attend dans son cercle, cases et bourse
+vides. Tant qu'il est ouvert, l'écran suspend le combat du héros et coupe ses
+actions : le geste qui repart ne le fait ni dasher ni frapper. La pause ouverte
+par-dessus prend la main.
+
 ### Les chiffres de la run
 
 Ces chiffres vivent dans `coeur/runs/essai.txt`, le fichier d'essai, et un test
@@ -3626,17 +3815,124 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]
 - Le relevé : code 0 sur le fichier d'essai, 1 quand l'épreuve relève une faute
   (un butin sans rare, dont la première salle ne peut pas tenir sa promesse), 2
   sur un fichier refusé ; deux lancers de la même graine impriment la même run.
+  Le fichier de run du jeu, avec les objets du jeu, se joue sans faute :
+  `dotnet run --project coeur/Larsen.Coeur.Releve -- run
+  unity/Assets/Larsen/Run/RunDuJeu.txt unity/Assets/Larsen/Butin/ObjetsDuJeu.txt`.
 
-### Ce que le propriétaire lit à la démo
+Dans Unity, les tests EditMode `Larsen.Tests` :
 
-Rien ne se joue encore à l'écran. Il lance le relevé d'une graine, puis d'une
-autre, et dit si douze salles et deux haltes font une run de la bonne longueur ;
-si le cuivre gagné (10 par salle, 40 derrière une porte « cuivre ») laisse un
-vrai choix à l'étal entre un commun à 20, un rare à 45 et un légendaire à 90 ;
-si choisir entre un objet d'un emplacement nommé et du cuivre est un choix qu'il
-a envie de faire.
+- `RunEnSceneTests`, une run jouée loin de l'arène, sur une horloge audio posée
+  par le test, le fichier de run du jeu et les douze salles livrées, une salle à
+  deux portes, le seuil, la relance, la bourse, les mots et l'écran de fin ; les
+  ennemis abattus par le test :
+  - le fichier du jeu reprend les chiffres d'essai et nomme les douze salles ; un
+    fichier sans salle, ou qui nomme une salle qu'aucun fichier ne porte, est
+    refusé, et la run ne part pas ;
+  - rouge d'abord : une run entière traverse ses douze salles et ses deux haltes
+    dans l'ordre que le cœur tire pour la graine lue à l'entrée dans le cercle,
+    chaque salle jouant les ennemis de son fichier, et finit ; une run du cœur
+    menée à côté sur la même graine, avec les mêmes choix, donne les mêmes
+    salles, les mêmes portes, le même objet, la même bourse et le même récit ;
+    deux portes ne promettent jamais la même chose ; la salle nettoyée donne ce
+    que promettait la porte prise, l'objet de l'emplacement ou le cuivre en plus,
+    à l'image du nettoyage ; la salle suivante s'ouvre sur le temps qui suit,
+    sans cercle ; l'échantillon doit prendre une porte « cuivre », une porte
+    « objet » et la seconde porte ;
+  - la porte franchie garde la vie, l'ultime, le combo, l'équipement et la
+    bourse ; la mort ramène la salle 1 en attente, cases et bourse vides, et la
+    run suivante part sur une graine neuve ;
+  - la durée est celle de l'horloge, au temps près, une pause de quarante temps
+    retirée (la mesure qui garderait la pause est vue fausse), et ne court plus
+    après la fin ; l'écran de fin l'écrit ;
+  - le bandeau dit chaque phrase de la run, halte comprise ; le panneau ne garde
+    que son rappel dès le départ ; le compteur de la bourse monte avec une note à
+    chaque gain et revient à zéro à la mort ; les mots disent, à chaque salle
+    nettoyée et à chaque halte, le mot de chaque porte proposée, « halte » et
+    « fin » compris, et se taisent en combat, sous la pause, à la chute et à la
+    fin ;
+  - l'écran de fin s'ouvre à la dernière porte et pas avant, dit douze salles et
+    le meilleur combo, et son geste, par les vraies entrées, repart sans faire
+    dasher ni frapper le héros ; sous lui, plus aucune porte n'est repérée.
+- `RelanceTests` : de la chute au premier geste possible, cinq secondes au plus,
+  la clôture de la run comprise (« La mort et la relance »).
+- `PlaceDesEcransDeLaRunTests` : à 1280 × 720, 1600 × 900, 1920 × 1080 et
+  1280 × 800, avec la caméra et le héros de la scène, au seuil et à la place de
+  départ, les mots des deux portes ne couvrent ni le héros ni le disque autour de
+  lui, ni la Vie, l'Ultime, la rangée du combo, les cases, la bourse ou le
+  bandeau, ni l'un l'autre, et ne sortent pas de l'écran ; un mot sur la Vie est
+  vu fautif. L'écran de fin tient dans l'écran, et ses lignes dans son panneau.
+- `PlaceDeLaBourseTests` : aux mêmes tailles, le compteur ne couvre ni le héros,
+  ni les jauges, ni la rangée du combo, ni le bandeau, ni les cases ; posé sur la
+  Vie, il est vu fautif.
+- `ReglesDuHerosTests` : le tableau des réglages de la run en scène est égal à
+  l'asset, et l'asset est entièrement réglé.
+- `CouleurDuDangerTests` : les couleurs du compteur, des mots et de l'écran de
+  fin ne sont pas de la famille du danger.
+- `AreneTests` : l'arène porte une seule run, reliée au fichier du jeu, aux douze
+  salles, à la salle, au héros, au morceau, à l'équipement, au seuil et à ses
+  réglages ; la relance, le bandeau, le panneau, l'écran de mort, la bourse, les
+  mots et l'écran de fin la lisent.
+- `CaptureTests` : le groupe `run` joue ses quatre scénarios dans l'ordre.
+
+La capture `-larsenScenario run`, regardée à l'œil, quatre photos sur la run de la
+scène, la graine tirée de l'horloge figée :
+
+- « a-portes » : la première salle nettoyée, l'objet au moins rare entre les deux
+  portes ouvertes, et au-dessus de chacune son mot, ceux des portes que la run
+  propose ; le bandeau dit « Salle 1 sur 12 · nettoyée ». Elle échoue si l'objet
+  manque ou n'est pas à sa place, si les mots ne sont pas ceux des portes, ou si
+  un mot ou l'objet ne se voit pas ;
+- « b-bourse » : une porte « cuivre » prise, la salle suivante nettoyée : le
+  compteur a monté du gain de la salle et du cuivre, à l'image du nettoyage, une
+  note a sonné ;
+- « c-halte » : la halte, sans ennemi, ses deux portes ouvertes et leurs mots,
+  le bandeau qui dit « Halte », aucun objet ;
+- « d-fin » : l'écran de fin, « Run finie », « Salles jouées : 12 », la durée et le
+  meilleur combo ; le bandeau et les mots se taisent.
+
+### Ce que le propriétaire essaie manette en main
+
+Il entre dans le cercle : « Salle 1 sur 12 ». Le dernier ennemi tombé, il lit les
+mots au-dessus des deux portes, prend celle du cuivre et entend la note quand la
+salle suivante est nettoyée. Il enchaîne les quatre salles d'une série sans
+s'arrêter, passe la halte, se laisse tomber une fois en salle 6, puis va au bout
+des douze salles. Il dit s'il sait à chaque porte ce qu'il choisit ; si garder son
+combo d'une salle à l'autre lui donne envie de courir ; si la salle suivante qui
+s'ouvre aussitôt lui laisse assez de répit ; si le compteur de cuivre se voit
+quand il monte ; si les mots, à 3,5 m au-dessus des portes, se lisent et se
+rattachent à leur porte ; si une halte vide le repose ou l'ennuie ; si repartir
+de la salle 1 après une mort en salle 6 donne envie de recommencer.
+
+Il lance aussi le relevé d'une graine, puis d'une autre, et dit si douze salles
+et deux haltes font une run de la bonne longueur ; si le cuivre gagné (10 par
+salle, 40 derrière une porte « cuivre ») laisse un vrai choix à l'étal entre un
+commun à 20, un rare à 45 et un légendaire à 90 ; si choisir entre un objet d'un
+emplacement nommé et du cuivre est un choix qu'il a envie de faire.
 
 **À revoir à la démo** :
+
+- la graine tire l'ordre des quatre salles de chaque série : la série 1, écrite
+  pour présenter le contact, puis le tireur, puis le lourd, ne les présente pas
+  toujours dans cet ordre ; l'autre lecture fixerait l'ordre des salles d'une
+  série ;
+- la salle suivante s'ouvre sur le temps qui suit la porte, sans cercle : sa
+  première vague entre huit temps plus tard ; l'autre lecture la ferait attendre
+  dans son cercle comme la première ;
+- le bandeau ne dit plus de règle (ni le cercle, ni les disques allumés, ni le
+  losange) : les règles se disent à la pause ; il garde ses trois rangées
+  réglées, larges pour une phrase aussi courte ;
+- le panneau des commandes ne revient entier qu'après une mort, plus à chaque
+  salle nettoyée ;
+- la porte de gauche est la première que la run propose ; une porte seule (vers
+  la halte, la fin ou le cuivre) est toujours celle de gauche ;
+- les mots sont à 3,5 m au-dessus du centre des portes : à 2 m, au seuil, le mot
+  de la porte ouest couvrait le disque autour du héros ;
+- la halte est vide : la scène ne montre pas l'étal que le cœur y dresse, et ses
+  objets restent réservés ;
+- l'écran de fin compte les salles du récit, une durée arrondie à la seconde
+  vers le bas, et repart par la relance après une mort : la run finie est close
+  sans rien perdre de plus ;
+- l'écran de fin couvre le héros, au milieu de l'image, comme l'écran de mort ;
 
 - les portes sont tirées sans poids : le cuivre sort autant que chaque
   emplacement ; avec trois emplacements libres, une paire de portes sur deux
@@ -3655,7 +3951,8 @@ a envie de faire.
 - l'étal n'a un objet que pour un emplacement qui en a encore un de libre : il
   en a moins de trois quand le butin s'épuise ;
 - un achat ne se reprend que tant que la halte dure ;
-- la mort clôt la run, et le héros ne tombe qu'en salle ;
+- la mort clôt la run, et le héros ne tombe qu'en salle ; dans la scène, la run
+  suivante part du cercle sur une graine neuve ;
 - le relevé fait jouer un joueur simulé, sur la graine de la run aux bits
   inversés, qui ne meurt jamais : ses choix (équiper, reprendre, acheter) ne
   disent rien de ce qu'un joueur ferait ;

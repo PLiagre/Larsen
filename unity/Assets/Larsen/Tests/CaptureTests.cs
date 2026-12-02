@@ -100,6 +100,15 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-seuil", "b-carte", "c-equipe", "d-pause", "e-effets" }));
         }
 
+        // La run, de salle en salle : les deux portes de la première salle, la bourse d'une salle « cuivre », la halte, puis l'écran
+        // de fin ; chacun reprend la run que le précédent a laissée.
+        [Test]
+        public void LeGroupeRunJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("run").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-portes", "b-bourse", "c-halte", "d-fin" }));
+        }
+
         [Test]
         public void UnGroupeInconnuOuVideNAAucunScenario()
         {
