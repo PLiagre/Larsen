@@ -492,7 +492,7 @@ namespace Larsen.Captures
 
         // Déplace la caméra, dans son propre plan, pour que la boîte qui contient les points soit au milieu de l'image : elle
         // garde sa rotation, donc le recul et l'angle de la scène. Elle suit le héros à ce nouvel écart.
-        static void Cadrer(Camera camera, IReadOnlyList<Vector3> points)
+        internal static void Cadrer(Camera camera, IReadOnlyList<Vector3> points)
         {
             if (points.Count == 0) throw new InvalidOperationException("aucun point à cadrer");
             for (int tour = 0; tour < TOURS_DE_CADRAGE; tour++)
@@ -525,7 +525,7 @@ namespace Larsen.Captures
         }
 
         // Les pieds, le milieu et la tête d'un corps tenu par un contrôleur de personnage.
-        static IEnumerable<Vector3> PointsDUnCorps(Transform corps, CharacterController controleur)
+        internal static IEnumerable<Vector3> PointsDUnCorps(Transform corps, CharacterController controleur)
         {
             var centre = corps.TransformPoint(controleur.center);
             yield return centre - Vector3.up * controleur.height / 2;

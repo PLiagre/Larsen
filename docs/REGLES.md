@@ -5013,7 +5013,7 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 - `CaptureTests` : le groupe `run` joue ses quatre scénarios dans l'ordre ; le
   groupe `halte` joue ses quatre scénarios dans l'ordre.
 
-La capture `-larsenScenario run`, regardée à l'œil, quatre photos sur la run de la
+La capture `-larsenScenario run`, regardée à l'œil, sept photos sur la run de la
 scène, la graine tirée de l'horloge figée :
 
 - « a-portes » : la première salle nettoyée, l'objet au moins rare entre les deux
@@ -5026,8 +5026,22 @@ scène, la graine tirée de l'horloge figée :
   note a sonné ;
 - « c-halte » : la halte, sans ennemi, ses deux portes ouvertes et leurs mots,
   le bandeau qui dit « Halte », aucun objet sur le seuil, l'étal du marchand posé ;
-- « d-fin » : l'écran de fin, « Run finie », « Salles jouées : 12 », la durée et le
-  meilleur combo ; le bandeau et les mots se taisent.
+- « d-halte-du-boss » : la troisième halte, le héros à sa place de départ, la vie
+  pleine, l'étal posé, une seule porte ouverte et son mot « boss », le bandeau qui
+  dit « Halte » ; aucune porte « boss » ne s'est ouverte avant elle ;
+- « e-boss » : la porte du boss passée, le héros a gardé sa vie, sa bourse et ce
+  qu'il porte, les portes sont fermées, le morceau du boss joue ; le boss posé face
+  au héros, sa première phase entrée, le bandeau qui dit « Boss », la barre en
+  quatre parts, la première seule allumée ;
+- « f-tombe-au-boss » : le héros, entamé à la main jusqu'à son dernier point de
+  vie, tombe d'un vrai coup du boss ; l'écran de mort dit « Tombé », « Au boss » et
+  le boss pour le dernier coup ;
+- « g-run-finie » : le geste relance (la première salle en attente dans son
+  cercle, cases et bourse vides, le morceau des salles revenu, le cercle du boss
+  revu), puis une nouvelle run joue ses douze salles et ses trois haltes, passe la
+  porte du boss, et le boss tombe, chaque part vidée à l'entrée de sa phase :
+  l'écran de fin dit « Run finie », « Salles jouées : 12 », « Boss vaincu », la
+  durée et le meilleur combo ; le bandeau, la barre et les mots se taisent.
 
 La capture `-larsenScenario halte`, regardée à l'œil, quatre photos sur la halte
 et son marchand : le héros nettoie la première série, équipe l'objet de chaque
