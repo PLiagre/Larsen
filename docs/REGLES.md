@@ -3535,8 +3535,9 @@ en lettres, chiffres, tirets et tirets bas. Un nom de salle n'apparaît qu'une
 fois dans tout le fichier : aucune salle ne revient dans une run.
 
 Le fichier d'essai, `coeur/runs/essai.txt`, sert aux tests et au relevé :
-trois séries de quatre salles, chacune tirée dans sa liste de six, donc deux
-haltes et douze salles ; ses chiffres sont dans « Les chiffres de la run ».
+trois séries de quatre salles, chacune tirée dans sa liste de six, puis le boss
+`hurleur-de-fonte`, donc trois haltes (deux entre les séries, une avant le boss)
+et douze salles ; ses chiffres sont dans « Les chiffres de la run ».
 
 ### Un fichier refusé
 
@@ -3577,12 +3578,25 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
   emplacement du butin (arme, armure, talisman). Elles sont tirées **sans
   poids** : chaque récompense possible a la même chance.
 - **La dernière salle d'une série n'a qu'une porte, vers la halte ; la dernière
-  de la run, vers la fin.**
+  de la run, vers la fin, ou vers la halte quand le fichier a une ligne
+  `boss`.**
 - **La halte** dresse un étal, puis rouvre deux portes vers la première salle
   de la série suivante.
+- **Le boss.** Avec la ligne `boss`, la dernière série mène à une halte comme
+  les autres (son étal, ses objets réservés), qui n'ouvre qu'une porte, vers le
+  boss, sans récompense promise. La porte passée, la run est au boss ; le boss
+  vaincu, elle est finie. **Le boss ne paie rien**, ni cuivre ni objet, et
+  **n'est pas une salle** : la run garde ses salles. Sans la ligne `boss`, rien
+  ne change : la run finit après sa dernière série. Pourquoi cette halte de
+  plus : sans elle, le cuivre gagné dans la dernière série ne se dépenserait
+  nulle part, alors que ses portes promettent encore « cuivre », et le héros
+  arriverait au boss sans soin après la série la plus dure.
 - Tout le hasard de la run sort d'un seul générateur à graine du cœur, dans
   l'ordre où elle le demande : les salles, puis les objets, les portes et les
-  étals. La même graine et les mêmes choix redonnent la même run.
+  étals. La même graine et les mêmes choix redonnent la même run. Le boss ne
+  déplace pas le hasard : pour une même graine, les salles, les portes et les
+  étals jusqu'à la dernière salle sont ceux d'une run sans boss, et l'étal de la
+  halte d'avant le boss se tire après.
 
 ### Une porte ne promet que ce qu'elle peut tenir
 
@@ -3626,9 +3640,9 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 
 ### La mort
 
-**Le héros tombé dans une salle vide sa bourse et son équipement, et la run est
-close** : elle ne se reprend pas. Il ne tombe qu'en salle : le seuil et la halte
-n'ont pas de combat.
+**Le héros tombé dans une salle ou face au boss vide sa bourse et son
+équipement, et la run est close** : elle ne se reprend pas. Il ne tombe qu'en
+salle ou au boss : le seuil et la halte n'ont pas de combat.
 
 ### Le relevé
 
@@ -3642,12 +3656,17 @@ sur la graine de la run, ses bits inversés pour que ses choix ne suivent pas le
 hasard de la run : il équipe ce que chaque salle donne (et une fois sur quatre
 reprend l'ancien), prend une porte au hasard, tente à chaque halte d'acheter
 chaque objet une fois sur deux et reprend un achat une fois sur quatre ; il ne
-meurt jamais. Le relevé imprime le plan, puis le récit tel que le cœur l'écrit :
-les salles dans l'ordre, série par série, la promesse et ce qui a été donné, le
-cuivre gagné et la bourse après chaque salle, les portes proposées et celle qui
-a été prise, et à chaque halte l'étal avec ses prix, les achats et les reprises.
-Il finit par les fautes de l'épreuve. Deux lancers de la même graine impriment
-la même run.
+meurt jamais, et il bat toujours le boss. Le relevé imprime le plan, avec dans
+l'en-tête le boss du plan (ou « aucun »), puis le récit tel que le cœur
+l'écrit : les salles dans l'ordre, série par série, la promesse et ce qui a été
+donné, le cuivre gagné et la bourse après chaque salle, les portes proposées et
+celle qui a été prise, et à chaque halte l'étal avec ses prix, les achats et les
+reprises. Avec un boss, il imprime aussi la halte d'avant le boss, avec son
+étal, ses prix et sa seule porte, puis « boss : <nom> » et l'issue (« boss :
+vaincu » et la fin). Il finit par les fautes de l'épreuve, qui compte en plus
+une porte « boss » ailleurs qu'à la dernière halte, une récompense promise
+derrière elle, une run à boss finie sans l'avoir passé, un boss qui paie. Deux
+lancers de la même graine impriment la même run.
 
 | code | sens |
 |---|---|
@@ -3731,8 +3750,11 @@ fichier d'essai, dont il reprend les chiffres : trois séries de quatre salles,
 deux haltes, 10 cuivre par salle nettoyée, 30 de plus derrière une porte
 « cuivre », et les prix 20, 45 et 90. Chaque série nomme les quatre salles livrées
 de sa série (« Les douze salles de la run ») et les joue toutes, dans l'ordre que
-le cœur tire pour la graine. Un test garde le fichier accepté avec les douze
-fichiers de salle, et ses chiffres égaux à ceux du fichier d'essai.
+le cœur tire pour la graine. Il n'a pas encore de ligne `boss` : il la recevra
+quand la scène saura jouer le boss, pour que le build ne mène jamais à une porte
+qu'elle ne sait pas jouer. Sa run finit donc après sa troisième série, avec deux
+haltes. Un test garde le fichier accepté avec les douze fichiers de salle, et
+ses chiffres égaux à ceux du fichier d'essai.
 
 | série | salles jouées | salles nommées |
 |---|---|---|
@@ -3800,6 +3822,9 @@ garde ce tableau égal au fichier. Ils sont à revoir manette en main.
 | prix d'un commun | `prix commun` | 20 cuivre |
 | prix d'un rare | `prix rare` | 45 cuivre |
 | prix d'un légendaire | `prix legendaire` | 90 cuivre |
+| boss de la run | `boss` | `hurleur-de-fonte` |
+
+Le nom du boss est à revoir avec ses phases.
 
 ### Les réglages de la run en scène
 
