@@ -110,6 +110,15 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-portes", "b-bourse", "c-halte", "d-halte-du-boss", "e-boss", "f-tombe-au-boss", "g-run-finie" }));
         }
 
+        // Le butin habillé par le Studio : le gilet sur le seuil, puis sur l'étal à côté d'un objet sans modèle ; l'étal reprend
+        // la run et le gilet que le seuil a laissés.
+        [Test]
+        public void LeGroupeStudioButinJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("studio-butin").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-seuil", "b-etal" }));
+        }
+
         // La halte et son marchand : l'étal posé, la carte devant l'objet qu'on va acheter, l'achat, puis le refus d'un objet trop
         // cher, puis la carte la plus large de l'étal, qui tient dans sa place ; chacun reprend la run, la bourse et l'étal que le
         // précédent a laissés.

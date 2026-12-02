@@ -66,14 +66,14 @@ namespace Larsen.Captures
 
         static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
 
-        sealed class SourceAudioFigee : ISourceAudio
+        internal sealed class SourceAudioFigee : ISourceAudio
         {
             public double TempsDsp { get; set; }
             public int Frequence => FREQUENCE;
         }
 
         // Ce que la scène porte et que les scénarios lisent.
-        sealed class Scene
+        internal sealed class Scene
         {
             public ControleDuHeros heros;
             public ControleDeLaSalle salle;
@@ -87,64 +87,23 @@ namespace Larsen.Captures
             public CarteDuButin carte;
         }
 
-        static SourceAudioFigee source;
-        static Vector3 ecartDeJeu;
-        static float hauteurDuHeros;
+        internal static SourceAudioFigee source;
+        internal static Vector3 ecartDeJeu;
+        internal static float hauteurDuHeros;
         // L'emplacement de l'objet que « b-carte » choisit et que « c-achat » achète.
         static string emplacementAchete;
 
         [ScenarioDeCapture("halte", "a-etal")]
         static IEnumerator Etal(Camera camera)
         {
-            ScenarioEnnemi.MettreLEnnemiDeCote();
-            var s = Retrouver();
-            VerifierLeCablage(s);
-            if (!s.run.Preparer()) throw new InvalidOperationException("la run ne peut pas se jouer : " + s.run.Refus);
-            if (s.run.Partie || s.salle.Etat != EtatDeLaSalle.Attente) throw new InvalidOperationException("la run est déjà partie : « a-etal » se joue depuis le départ de la scène");
-
-            ecartDeJeu = camera.transform.position - s.heros.transform.position;
-            hauteurDuHeros = s.heros.transform.position.y;
+            foreach (var image in DemarrerLaRun(camera)) yield return null;
             emplacementAchete = null;
-
-            Time.timeScale = 0f;
-            source = new SourceAudioFigee { TempsDsp = 1 };
-            s.horloge.UtiliserLesPreferences(new PreferencesDuTemps(s.horloge.reglages, null));
-            if (!s.horloge.Demarrer(source)) throw new InvalidOperationException("le morceau ne part pas");
-            s.horloge.Taire();
+            var s = Retrouver();
             double duree = 60.0 / s.horloge.reglages.tempo;
-
-            // Le héros entre dans le cercle au milieu d'un temps : la run part, et sa première salle s'ouvre sur le suivant.
-            if (s.seuil.Pose || s.seuil.FormeVisible || s.marchand.Pose) throw new InvalidOperationException("un objet est posé sur le seuil ou l'étal avant le départ de la run");
-            s.heros.Placer(s.salle.depart.position + Vector3.up * hauteurDuHeros);
-            Physics.SyncTransforms();
-            source.TempsDsp = s.horloge.Depart + (TEMPS_DE_L_ENTREE + 0.5) * duree;
-            yield return null;
-            if (!s.run.Partie) throw new InvalidOperationException("le héros dans le cercle ne fait pas partir la run");
-            if (s.salle.Etat != EtatDeLaSalle.Combat) throw new InvalidOperationException("le héros dans le cercle ne lance pas la première salle : " + s.salle.Etat);
 
             // La première série : chaque salle nettoyée, son objet équipé, puis une porte, jusqu'à celle de la halte.
             var prises = new List<string>();
-            bool cuivrePris = false;
-            int sallesDeLaSerie = s.run.Plan.Series[0].SallesJouees;
-            for (int salles = 1; ; salles++)
-            {
-                if (salles > sallesDeLaSerie) throw new InvalidOperationException("la première série ne mène pas à la halte après " + sallesDeLaSerie + " salle(s) : " + DirePortes(s));
-                foreach (var image in NettoyerLaSalle()) yield return null;
-                if (s.seuil.AuSol != null) EquiperAuSeuil(s);
-
-                int porte = cuivrePris ? -1 : IndiceDeLaPorte(s, NatureDeRecompense.Cuivre);
-                if (porte >= 0) cuivrePris = true;
-                else
-                {
-                    porte = IndiceDeLaPorte(s, NatureDeRecompense.Objet);
-                    if (porte < 0) porte = 0;
-                }
-                bool versLaHalte = s.run.Run.Portes[porte].Destination == DestinationDePorte.Halte;
-                prises.Add(MotsDesPortes.Mot(s.run.Run.Portes[porte]));
-                foreach (var image in PasserLaPorte(porte)) yield return null;
-                if (versLaHalte) break;
-            }
-            if (!s.run.EnHalte || !s.salle.EnHalte || s.salle.Etat != EtatDeLaSalle.Nettoyee) throw new InvalidOperationException("la porte de la dernière salle de la série ne mène pas à la halte : " + s.run.Run.Etat + ", " + s.salle.Etat);
+            foreach (var image in PremiereSerie(s, false, EquiperToutAuSeuil, prises)) yield return null;
 
             // La bourse permet d'acheter un rare, pas un légendaire.
             var plan = s.run.Plan;
@@ -371,9 +330,75 @@ namespace Larsen.Captures
 
         // ----- les gestes de la run -----
 
+        // Lance la run depuis le départ de la scène : l'horloge audio est figée et le temps du jeu arrêté, puis le héros entre
+        // dans le cercle au milieu d'un temps ; la run part, et sa première salle s'ouvre sur le suivant. Elle pose
+        // `source`, `ecartDeJeu` et `hauteurDuHeros`, que les gestes qui suivent lisent.
+        internal static IEnumerable DemarrerLaRun(Camera camera)
+        {
+            ScenarioEnnemi.MettreLEnnemiDeCote();
+            var s = Retrouver();
+            VerifierLeCablage(s);
+            if (!s.run.Preparer()) throw new InvalidOperationException("la run ne peut pas se jouer : " + s.run.Refus);
+            if (s.run.Partie || s.salle.Etat != EtatDeLaSalle.Attente) throw new InvalidOperationException("la run est déjà partie : la capture se joue depuis le départ de la scène");
+
+            ecartDeJeu = camera.transform.position - s.heros.transform.position;
+            hauteurDuHeros = s.heros.transform.position.y;
+
+            Time.timeScale = 0f;
+            source = new SourceAudioFigee { TempsDsp = 1 };
+            s.horloge.UtiliserLesPreferences(new PreferencesDuTemps(s.horloge.reglages, null));
+            if (!s.horloge.Demarrer(source)) throw new InvalidOperationException("le morceau ne part pas");
+            s.horloge.Taire();
+            double duree = 60.0 / s.horloge.reglages.tempo;
+
+            if (s.seuil.Pose || s.seuil.FormeVisible || s.marchand.Pose) throw new InvalidOperationException("un objet est posé sur le seuil ou l'étal avant le départ de la run");
+            s.heros.Placer(s.salle.depart.position + Vector3.up * hauteurDuHeros);
+            Physics.SyncTransforms();
+            source.TempsDsp = s.horloge.Depart + (TEMPS_DE_L_ENTREE + 0.5) * duree;
+            yield return null;
+            if (!s.run.Partie) throw new InvalidOperationException("le héros dans le cercle ne fait pas partir la run");
+            if (s.salle.Etat != EtatDeLaSalle.Combat) throw new InvalidOperationException("le héros dans le cercle ne lance pas la première salle : " + s.salle.Etat);
+        }
+
+        // Joue la première série jusqu'à la halte : chaque salle nettoyée, `auSeuil` jouée sur son seuil, puis une porte ;
+        // « cuivre » la première fois qu'elle est proposée, puis celle d'un objet quand il y en a une, sinon la première.
+        // Avec `salleNettoyee`, la première salle l'est déjà et le héros n'a plus qu'à choisir sa porte. Les portes prises
+        // s'ajoutent à `prises`. Elle échoue si la série ne mène pas à la halte.
+        internal static IEnumerable PremiereSerie(Scene s, bool salleNettoyee, Action<Scene> auSeuil, List<string> prises)
+        {
+            bool cuivrePris = false;
+            int sallesDeLaSerie = s.run.Plan.Series[0].SallesJouees;
+            for (int salles = 1; ; salles++)
+            {
+                if (salles > sallesDeLaSerie) throw new InvalidOperationException("la première série ne mène pas à la halte après " + sallesDeLaSerie + " salle(s) : " + DirePortes(s));
+                if (!(salleNettoyee && salles == 1))
+                    foreach (var image in NettoyerLaSalle()) yield return null;
+                auSeuil(s);
+
+                int porte = cuivrePris ? -1 : IndiceDeLaPorte(s, NatureDeRecompense.Cuivre);
+                if (porte >= 0) cuivrePris = true;
+                else
+                {
+                    porte = IndiceDeLaPorte(s, NatureDeRecompense.Objet);
+                    if (porte < 0) porte = 0;
+                }
+                bool versLaHalte = s.run.Run.Portes[porte].Destination == DestinationDePorte.Halte;
+                prises.Add(MotsDesPortes.Mot(s.run.Run.Portes[porte]));
+                foreach (var image in PasserLaPorte(porte)) yield return null;
+                if (versLaHalte) break;
+            }
+            if (!s.run.EnHalte || !s.salle.EnHalte || s.salle.Etat != EtatDeLaSalle.Nettoyee) throw new InvalidOperationException("la porte de la dernière salle de la série ne mène pas à la halte : " + s.run.Run.Etat + ", " + s.salle.Etat);
+        }
+
+        // Équipe l'objet posé sur le seuil, s'il y en a un.
+        static void EquiperToutAuSeuil(Scene s)
+        {
+            if (s.seuil.AuSol != null) EquiperAuSeuil(s);
+        }
+
         // Nettoie la salle en cours : à chaque image, tous les ennemis vivants tombent, puis l'horloge avance d'un temps ; la
         // coroutine s'arrête à l'image où la salle est nettoyée.
-        static IEnumerable NettoyerLaSalle()
+        internal static IEnumerable NettoyerLaSalle()
         {
             var s = Retrouver();
             string nom = s.run.Run.Salle + " (salle " + s.run.NumeroDeLaSalle + ")";
@@ -395,7 +420,7 @@ namespace Larsen.Captures
         }
 
         // Le héros va sur le seuil et équipe l'objet posé : un achat de la halte laissera alors un ancien objet sur l'étal.
-        static void EquiperAuSeuil(Scene s)
+        internal static void EquiperAuSeuil(Scene s)
         {
             var objet = s.seuil.AuSol;
             s.heros.Placer(new Vector3(s.seuil.Seuil.x, hauteurDuHeros, s.seuil.Seuil.z));
@@ -427,7 +452,7 @@ namespace Larsen.Captures
 
         // Pose le héros à côté de la place de `emplacement`, à portée, à sa droite vue de la caméra (à plat), et la caméra à
         // son écart de jeu ; des images passent, puis la carte se refait.
-        static IEnumerable PoserLeHerosDevant(Camera camera, Scene s, string emplacement)
+        internal static IEnumerable PoserLeHerosDevant(Camera camera, Scene s, string emplacement)
         {
             if (!s.marchand.Emplacements.Contains(emplacement)) throw new InvalidOperationException("l'étal n'a pas de place pour « " + emplacement + " » : " + DireLEtal(s));
             var place = s.marchand.PositionDe(emplacement);
@@ -555,20 +580,29 @@ namespace Larsen.Captures
             if (!(r.width > 0) || !(r.height > 0) || r.xMin < 0 || r.yMin < 0 || r.xMax > Capture.LARGEUR || r.yMax > Capture.HAUTEUR)
                 throw new InvalidOperationException("la carte " + r + " ne tient pas dans la photo");
             if (forme == null) return;
-            var formeAEcran = ScenarioRun.RectangleAEcran(camera, forme.GetComponent<MeshRenderer>().bounds);
+            var formeAEcran = ScenarioRun.RectangleAEcran(camera, BornesDeLaForme(forme, "la forme de l'objet"));
             if (r.Overlaps(formeAEcran)) throw new InvalidOperationException("la carte " + r + " cache la forme " + formeAEcran);
+        }
+
+        // Les bornes de ce que la forme montre : son cube, ou son modèle et son socle quand elle est habillée. Un rendu éteint
+        // n'a pas de bornes fiables : seuls les rendus allumés comptent, et une forme sans aucun rendu allumé ne se voit pas.
+        internal static Bounds BornesDeLaForme(GameObject forme, string nom)
+        {
+            if (forme == null || !HabilleurStudio.Bornes(forme, out var bornes))
+                throw new InvalidOperationException(nom + " n'a aucun rendu allumé : rien ne se voit");
+            return bornes;
         }
 
         // La forme ne passe pas derrière le héros : leurs rectangles à l'écran, tirés de leurs volumes, ne se recouvrent pas.
         static void VerifierQueLeHerosNeCachePas(Camera camera, Scene s, string emplacement, GameObject forme)
         {
             var herosAEcran = ScenarioRun.RectangleAEcran(camera, s.heros.Corps.bounds);
-            var formeAEcran = ScenarioRun.RectangleAEcran(camera, forme.GetComponent<MeshRenderer>().bounds);
+            var formeAEcran = ScenarioRun.RectangleAEcran(camera, BornesDeLaForme(forme, "l'objet de « " + emplacement + " »"));
             if (herosAEcran.Overlaps(formeAEcran)) throw new InvalidOperationException("le héros " + herosAEcran + " cache l'objet de « " + emplacement + " » " + formeAEcran);
         }
 
         // `point` tient dans la photo, hors de l'interface (y compris le compteur de la bourse) : il n'a pas besoin de repère au bord.
-        static void VerifierQueCelaSeVoit(Camera camera, ControleDeLaSalle salle, string nom, Vector3 point)
+        internal static void VerifierQueCelaSeVoit(Camera camera, ControleDeLaSalle salle, string nom, Vector3 point)
         {
             var heros = salle.heros;
             var interfaceDeLEcran = ReperesAuBord.RectanglesDeLInterface(heros.reglages, heros.horloge != null ? heros.horloge.couches : null,
@@ -592,7 +626,7 @@ namespace Larsen.Captures
             if (s.carte.marchand != s.marchand || s.carte.seuil != s.seuil) throw new InvalidOperationException("la carte du butin ne lit pas le marchand et le seuil de la scène");
         }
 
-        static Scene Retrouver() => new Scene
+        internal static Scene Retrouver() => new Scene
         {
             heros = Retrouver<ControleDuHeros>(),
             salle = Retrouver<ControleDeLaSalle>(),

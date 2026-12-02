@@ -64,6 +64,8 @@ namespace Larsen
         bool combatPris, actionsCoupees;
 
         public bool Ouvert { get; private set; }
+        // Les relances validées depuis le début ; le Studio la suit pour faire sonner l'interface.
+        public int Validations { get; private set; }
         // L'écran s'est ouvert à la chute du boss, non à la fin de la run ; lu à l'ouverture.
         public bool AuBoss { get; private set; }
         // Les secondes passées depuis l'ouverture.
@@ -194,6 +196,7 @@ namespace Larsen
                 Debug.LogError("ÉCRAN DE FIN : aucune relance reliée à " + name);
                 return;
             }
+            Validations++;
             relance.Relancer();
             if (!Tient()) Fermer();
         }

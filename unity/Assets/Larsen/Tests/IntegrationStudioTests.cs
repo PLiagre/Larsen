@@ -1,6 +1,10 @@
+using System.Collections.Generic;
 using System.Linq;
+using Larsen.Coeur;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
@@ -8,7 +12,8 @@ namespace Larsen.Tests
     // Prouve l'import automatique Studio : le catalogue relie chaque slot valide et refuse l'inconnu,
     // `HabilleurStudio` remplace les rendus primitifs sans ajouter de collider tout en conservant
     // l'éclair blanc au coup reçu et la visibilité d'un ennemi qui revient après chute ; le corps du boss s'habille de même,
-    // par son nom au catalogue des ennemis.
+    // par son nom au catalogue des ennemis. Chaque clé du catalogue livré a un emploi ; une clé que rien ne lit est rendue
+    // sans emploi et se dit au journal.
     public class IntegrationStudioTests
     {
         [Test]
@@ -205,6 +210,82 @@ namespace Larsen.Tests
                 Object.DestroyImmediate(boss.gameObject);
                 Object.DestroyImmediate(modele);
                 Object.DestroyImmediate(catalogue);
+            }
+        }
+
+        // Les noms des objets du fichier d'objets du jeu.
+        static List<string> NomsDesObjetsDuJeu()
+        {
+            var texte = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            Assert.That(texte, Is.Not.Null, "le fichier d'objets du jeu n'est pas à " + ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            return Butin.Lire(texte.text).Objets.Select(o => o.Nom).ToList();
+        }
+
+        // Rouge d'abord : chaque clé du catalogue livré du Studio a un emploi : un type du catalogue des ennemis, un son que
+        // l'habilleur joue, un objet ou une arme du fichier d'objets, un décor. Un asset livré n'attend pas en silence. Un
+        // catalogue sans clé ne prouverait rien.
+        [Test]
+        public void ChaqueCleDuCatalogueLivreAUnEmploi()
+        {
+            var catalogue = AssetDatabase.LoadAssetAtPath<CatalogueDesAssetsStudio>(CatalogueDesAssetsStudio.CHEMIN_ASSET);
+            Assert.That(catalogue, Is.Not.Null, "le catalogue du Studio n'est pas à " + CatalogueDesAssetsStudio.CHEMIN_ASSET);
+            int cles = catalogue.modelesEnnemis.Count + catalogue.sons.Count + catalogue.objets.Count;
+            Assert.That(cles, Is.GreaterThan(0), "le catalogue livré n'a aucune clé : le contrôle ne prouve rien");
+            var types = HabilleurStudio.TypesDEnnemis(TroisEnnemisTests.CatalogueLivre());
+            Assert.That(types, Does.Contain("boss"), "les types d'ennemis lus n'ont pas le boss");
+
+            var sansEmploi = HabilleurStudio.ClesSansEmploi(catalogue, NomsDesObjetsDuJeu(), types);
+            Assert.That(sansEmploi, Is.Empty, "des clés du catalogue livré n'ont aucun emploi : " + string.Join(", ", sansEmploi));
+        }
+
+        // Le contrôle sait échouer : des clés inventées (un décor, un objet, un son, un ennemi que rien ne lit) sont toutes
+        // rendues sans emploi, à côté des clés lues, qui ne le sont pas.
+        [Test]
+        public void DesClesInventeesSontSansEmploi()
+        {
+            var catalogue = ScriptableObject.CreateInstance<CatalogueDesAssetsStudio>();
+            var modele = new GameObject("Modèle d'essai");
+            var clip = AudioClip.Create("clip d'essai", 512, 1, 48000, false);
+            try
+            {
+                var noms = NomsDesObjetsDuJeu();
+                var types = HabilleurStudio.TypesDEnnemis(TroisEnnemisTests.CatalogueLivre());
+                foreach (string cle in new[] { "decor:torche", "objet:inconnu", "decor:mannequin", "arme:" + noms[0], "objet:" + noms[1] })
+                    catalogue.objets.Add(new EntreeObjetStudio { cle = cle, modele = modele });
+                catalogue.sons.Add(new EntreeSonStudio { cle = "inconnu", clips = new[] { clip } });
+                catalogue.sons.Add(new EntreeSonStudio { cle = HabilleurStudio.SON_DE_L_INTERFACE, clips = new[] { clip } });
+                catalogue.modelesEnnemis.Add(new EntreeModeleEnnemi { type = "fantome", modele = modele });
+                catalogue.modelesEnnemis.Add(new EntreeModeleEnnemi { type = "boss", modele = modele });
+
+                var sansEmploi = HabilleurStudio.ClesSansEmploi(catalogue, noms, types);
+                Assert.That(sansEmploi, Is.EquivalentTo(new[] { "decor:torche", "objet:inconnu", "sfx:inconnu", "ennemi:fantome" }));
+            }
+            finally
+            {
+                Object.DestroyImmediate(catalogue);
+                Object.DestroyImmediate(modele);
+                Object.DestroyImmediate(clip);
+            }
+        }
+
+        // Une clé sans emploi se dit au journal, une ligne par clé.
+        [Test]
+        public void UneCleSansEmploiSeDitAuJournal()
+        {
+            var catalogue = ScriptableObject.CreateInstance<CatalogueDesAssetsStudio>();
+            var modele = new GameObject("Modèle d'essai");
+            try
+            {
+                catalogue.objets.Add(new EntreeObjetStudio { cle = "decor:torche", modele = modele });
+                LogAssert.Expect(LogType.Warning, HabilleurStudio.PHRASE_SANS_EMPLOI + "decor:torche");
+                var dites = HabilleurStudio.SignalerLesClesSansEmploi(catalogue, NomsDesObjetsDuJeu(), new[] { "contact" });
+                Assert.That(dites, Is.EqualTo(new[] { "decor:torche" }));
+                LogAssert.NoUnexpectedReceived();
+            }
+            finally
+            {
+                Object.DestroyImmediate(catalogue);
+                Object.DestroyImmediate(modele);
             }
         }
 

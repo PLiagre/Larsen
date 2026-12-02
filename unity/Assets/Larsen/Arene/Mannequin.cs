@@ -198,10 +198,13 @@ namespace Larsen
             texte = null;
         }
 
-        void Update()
+        void Update() => Avancer(Time.deltaTime);
+
+        // Fait passer `secondes` sur l'éclair : à sa fin, les rendus reprennent leur couleur.
+        public void Avancer(float secondes)
         {
             if (eclair <= 0) return;
-            eclair -= Time.deltaTime;
+            eclair -= secondes;
             Peindre();
         }
 
@@ -375,21 +378,17 @@ namespace Larsen
             return null;
         }
 
+        // Peint en blanc chacun de ses rendus, ceux de ses enfants compris (le modèle du Studio qui l'habille), le temps de
+        // l'éclair ; hors de l'éclair, chacun reprend sa couleur.
         void Peindre()
         {
-            var rendu = GetComponentInChildren<Renderer>();
-            if (rendu == null) return;
-            if (!Eclaire)
-            {
-                rendu.SetPropertyBlock(null);
-                return;
-            }
-            if (eclaire == null)
+            if (Eclaire && eclaire == null)
             {
                 eclaire = new MaterialPropertyBlock();
                 eclaire.SetColor(COULEUR, Color.white);
             }
-            rendu.SetPropertyBlock(eclaire);
+            foreach (var rendu in GetComponentsInChildren<Renderer>())
+                rendu.SetPropertyBlock(Eclaire ? eclaire : null);
         }
 
         static void Detruire(Object objet)

@@ -4472,9 +4472,17 @@ d'après lui, et le seuil y échange.
   salle. Le seuil ne tire rien lui-même. Une salle « cuivre », ou une promesse
   qui ne se tire pas, ne pose rien.
 - Il est posé au sol, à `distanceDuSeuil` (2 m) devant le milieu des deux portes
-  (devant la porte, quand la salle n'en a qu'une), dans la salle,
-  sous une forme simple (un cube de `tailleDeLObjet`, son centre à
-  `hauteurDeLObjet` du sol) de la couleur de sa rareté. Hors de l'écran ou sous
+  (devant la porte, quand la salle n'en a qu'une), dans la salle.
+  **L'objet montre le modèle que le Studio lui a fait**, rangé au catalogue
+  sous `objet:<son nom>`, ou à défaut `arme:<son nom>` : le modèle garde ses
+  proportions, ramené pour que sa plus grande dimension vaille `tailleDeLObjet`,
+  le centre de ses bornes à `hauteurDeLObjet` du sol, posé sur un socle plat
+  (`coteDuSocle` de côté, `epaisseurDuSocle` d'épaisseur, « Le décor du
+  Studio ») teint de la couleur de sa rareté : la rareté se lit toujours. Sans
+  modèle, il garde sa forme simple (un cube de `tailleDeLObjet`, son centre à
+  `hauteurDeLObjet` du sol) de la couleur de sa rareté. Ni le modèle ni le
+  socle n'ont de collision. Quand l'objet au sol change (l'échange), sa forme
+  change avec lui. Hors de l'écran ou sous
   l'interface, un losange au bord pointe vers lui (« La salle en scène », les
   repères au bord de l'écran).
 - **Le bouton d'équipement** est le bouton de droite de la manette (B) et F au
@@ -5070,9 +5078,11 @@ place, sans chargement.
   halte, une place par objet de l'étal, dans l'ordre des emplacements, de gauche
   à droite : en rang, `distanceDeLEtal` devant la place de départ du héros, du
   côté des portes, à `ecartEntreLesObjetsDeLEtal` l'une de l'autre, sur un
-  plateau froid posé au sol (`couleurDuPlateau`). Chaque objet est la forme du
-  seuil, teinte de la couleur de sa rareté. Une place achetée montre l'ancien
-  objet que le héros y a laissé, et rien s'il ne portait rien. La porte passée
+  plateau froid posé au sol (`couleurDuPlateau`). Chaque objet est montré comme
+  sur le seuil : son modèle du Studio sur son socle teint de sa rareté, ou la
+  forme simple teinte de sa rareté s'il n'a pas de modèle. Une place achetée
+  montre l'ancien objet que le héros y a laissé, avec son modèle s'il en a un,
+  et rien s'il ne portait rien. La porte passée
   (ou la relance), l'étal se retire.
   - **La place la plus proche du héros**, à plat, à `rayonDuButin` au plus, est
     à portée. **Le bouton d'équipement** y achète l'objet à vendre, au prix de
@@ -5607,3 +5617,135 @@ emplacement nommé et du cuivre est un choix qu'il a envie de faire.
   disent rien de ce qu'un joueur ferait ;
 - « cuivre » est un nom de travail, et `BossDuJeu` le nom de travail du boss de
   la run (le fichier d'essai du cœur nomme le sien `hurleur-de-fonte`).
+
+## Le décor du Studio
+
+Ce que le Studio modèle (les objets du butin, les portes, l'étal, le mannequin,
+les piliers) se pose au lancement par `HabilleurStudio`
+(`unity/Assets/Larsen/Studio/`), sans collision et sans changer une règle : le
+décor est une peau, il ne bouge rien au jeu. Ce qui n'a pas encore son modèle
+garde sa forme simple. Les chiffres vivent dans
+`unity/Assets/Larsen/Studio/Resources/ReglagesDuDecor.asset`.
+
+Le butin du seuil et de l'étal est dit dans « Le seuil » et « L'étal en
+scène ». Le décor se lit au catalogue sous quatre clés ; chaque modèle est
+posé une fois, ramené pour tenir dans la boîte de sa cible en gardant ses
+proportions, et posé au bas de cette boîte :
+
+- **`decor:porte-arene`** habille les deux portes de la salle, dans la boîte de
+  leur pan de mur. Fermée, la porte montre le modèle et son pan reste éteint ;
+  ouverte, elle ne montre rien, comme aujourd'hui.
+- **`decor:etal-marchand`** habille le plateau de l'étal, dans son emprise, sa
+  hauteur bornée au bas des objets posés dessus (`hauteurDeLObjet` moins la
+  moitié de `tailleDeLObjet`, 0,25 m) : il ne cache jamais un objet. Le plateau
+  s'éteint, le modèle se retire avec lui, et un étal d'un autre nombre de
+  places le fait reposer à sa nouvelle taille.
+- **`decor:mannequin`** habille le mannequin, dans les bornes de sa forme simple,
+  qui s'éteint. Il garde son nom au-dessus de lui, et son éclair blanc au coup
+  reçu peint le modèle.
+- **`decor:pilier-ampli`** pose un pilier à chaque place de `placesDesPiliers`,
+  sur le sol de la salle, dans une boîte de `coteDUnPilier` de côté et
+  `hauteurDUnPilier` de haut. Les places sont hors du sol jouable et de ses
+  bords, au nord et à l'est, du côté opposé à la caméra, qui regarde l'arène
+  depuis son coin sud-ouest : un pilier ne cache jamais le combat.
+
+**Le décor ne change jamais le jeu** : aucun modèle n'a de collision, et les
+portes, l'étal et le mannequin gardent leur corps d'origine. Une porte fermée
+arrête le héros par son corps, qu'elle montre son pan ou son modèle.
+
+**Le son de l'interface.** Choisir une autre ligne de la pause ou en valider
+une, relancer depuis l'écran de mort ou l'écran de fin fait sonner `sfx:ui_clic`
+(une variation du catalogue, tour à tour) à l'image du geste, s'il est au
+catalogue ; sinon l'interface reste muette, comme aujourd'hui. Il ne change rien
+à ce que l'écran fait.
+
+**Une clé sans emploi se dit.** Au lancement, chaque clé du catalogue que rien
+ne lit est écrite au journal (`STUDIO : clé sans emploi <clé>`). Une clé est lue
+quand c'est un type du catalogue des ennemis, boss compris (`ennemi:<type>`), un
+son que le jeu joue (`sfx:impact`, `sfx:parade`, `sfx:dash`,
+`sfx:geste_juste`, `sfx:ultime`, `sfx:coup_recu`, `sfx:ui_clic`), un objet du
+fichier d'objets (`objet:<nom>` ou `arme:<nom>`), ou l'une des quatre clés du
+décor. Un test garde le catalogue livré sans clé sans emploi : un asset livré
+n'attend pas en silence.
+
+### Les réglages du décor
+
+Ces chiffres vivent dans
+`unity/Assets/Larsen/Studio/Resources/ReglagesDuDecor.asset`, et un test garde
+ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| côté du socle sous un objet du butin | `coteDuSocle` | 0,7 m |
+| épaisseur du socle | `epaisseurDuSocle` | 0,08 m |
+| premier pilier, x du sol | `placesDesPiliers[0].x` | -6 m |
+| premier pilier, z du sol | `placesDesPiliers[0].y` | 12 m |
+| deuxième pilier, x du sol | `placesDesPiliers[1].x` | 6 m |
+| deuxième pilier, z du sol | `placesDesPiliers[1].y` | 12 m |
+| troisième pilier, x du sol | `placesDesPiliers[2].x` | 12 m |
+| troisième pilier, z du sol | `placesDesPiliers[2].y` | 6 m |
+| quatrième pilier, x du sol | `placesDesPiliers[3].x` | 12 m |
+| quatrième pilier, z du sol | `placesDesPiliers[3].y` | -6 m |
+| côté de la boîte d'un pilier | `coteDUnPilier` | 1,2 m |
+| hauteur d'un pilier | `hauteurDUnPilier` | 4 m |
+
+Les deux premiers piliers sont au-delà du mur nord, de part et d'autre des
+portes et loin d'elles ; les deux autres au-delà du mur est. Tous sont du côté
+opposé à la caméra, hors du sol jouable.
+
+### Ses preuves
+
+- `ButinDuStudioTests` (`unity/Assets/Larsen/Tests/`), sur la scène d'essai de
+  la run, avec des modèles d'essai non cubiques :
+  - rouge d'abord : chaque objet du fichier d'objets du jeu, rangé sous
+    `objet:<nom>` ou `arme:<nom>`, se pose sur le seuil, sa plus grande
+    dimension égale à `tailleDeLObjet`, son centre à `hauteurDeLObjet`, sur un
+    socle de `coteDuSocle` × `epaisseurDuSocle` teint de sa rareté. Il n'a
+    aucune collision, et le cube est éteint. Une liste d'objets vide est une
+    faute, et un modèle déréglé est vu ;
+  - sans modèle, la forme simple reste, teinte de sa rareté ;
+  - l'échange au seuil montre le modèle de l'objet rendu, ou sa forme simple ;
+    la relance ne laisse rien de visible ;
+  - à la halte, chaque place de l'étal montre le modèle de son objet ou sa
+    forme simple ; l'achat montre le modèle de l'objet laissé ; la porte passée
+    ne laisse rien de visible.
+- `DecorDuStudioTests`, sur la première scène du build :
+  - les portes et le mannequin prennent leur modèle dans la boîte de leur forme
+    simple, sans une collision de plus ni de moins ;
+  - la porte ouverte n'a aucun rendu allumé, et refermée, elle montre son
+    modèle ;
+  - le mannequin touché a son modèle blanc, puis l'éclair passé reprend sa
+    couleur ;
+  - chaque pilier est hors du sol et de ses bords lus dans la scène, et plus
+    loin de la caméra que le centre du sol ; un pilier posé sur le sol ou du
+    côté de la caméra est vu. Sans modèle, rien ne change.
+- `EtalDuStudioTests` : le modèle de l'étal tient dans l'emprise du plateau,
+  sous le bas des objets ; il suit la taille du plateau et se retire avec lui.
+- `SonDeLInterfaceTests` : choisir une autre ligne puis valider sonne deux
+  fois, et rechoisir la même ligne ne sonne pas. Chaque relance des écrans de
+  mort et de fin sonne une fois. Sans `sfx:ui_clic`, rien ne sonne.
+- `IntegrationStudioTests` : chaque clé du catalogue livré a un emploi, et le
+  catalogue en a au moins une ; des clés inventées sont rendues sans emploi,
+  et la phrase se lit au journal.
+- `ReglagesDuDecorTests` : le tableau ci-dessus est égal à l'asset, et une
+  valeur fausse, une ligne retirée ou une taille à 0 est vue.
+- `CouleurDuDangerTests` : le socle de chaque rareté et les matières des
+  modèles d'objets, d'armes et de décor du catalogue livré ne prennent jamais
+  la couleur du danger ; un socle rouge est vu.
+- La capture `-larsenScenario studio-butin`, regardée à l'œil :
+  - « a-seuil » : le gilet de cuir brut sur le seuil, devant les portes, sur
+    son socle gris de commun ;
+  - « b-etal » : le gilet sur l'étal, après l'achat d'une armure, à côté d'un
+    objet sans modèle resté un cube teint.
+
+### Ce que le propriétaire essaie manette en main
+
+Il nettoie une salle et regarde ce qui l'attend sur le seuil. Quand c'est le
+gilet de cuir brut, il voit un gilet à sangles de fer sur un socle gris ; les
+objets que le Studio n'a pas encore modelés restent des cubes teints. Il
+l'équipe, et la note sonne comme avant. À la halte, il regarde l'étal : les
+objets qui ont leur modèle le montrent. Il dit si la rareté se lit encore d'un
+coup d'œil sur le socle, si l'objet se reconnaît à sa taille, et si les
+portes, le mannequin et les piliers livrés gênent la lecture du combat. Il
+dit aussi si le clic de l'interface s'entend sans gêner le morceau, une fois
+le son livré.

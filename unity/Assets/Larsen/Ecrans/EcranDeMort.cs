@@ -50,6 +50,8 @@ namespace Larsen
         bool attendreLeRelachement;
 
         public bool Ouvert { get; private set; }
+        // Les relances validées depuis le début ; le Studio la suit pour faire sonner l'interface.
+        public int Validations { get; private set; }
         // Les secondes passées depuis l'ouverture.
         public float Ecoule { get; private set; }
         // Ce qui a porté le dernier coup, tel que l'écran le nomme ; nul si personne ne l'a dit.
@@ -159,6 +161,7 @@ namespace Larsen
                 Debug.LogError("ÉCRAN DE MORT : aucune relance reliée à " + name);
                 return;
             }
+            Validations++;
             relance.Relancer();
             if (heros == null || !heros.Tombe) Fermer();
         }

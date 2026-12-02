@@ -157,6 +157,8 @@ namespace Larsen
         // La page « Commandes et règles » est ouverte, à la place du panneau des lignes.
         public bool PageOuverte { get; private set; }
         public LigneDeLEcran Ligne { get; private set; }
+        // Les choix de ligne et les validations faits depuis le début ; le Studio la suit pour faire sonner l'interface.
+        public int Choix { get; private set; }
         public bool CalibrageEnCours { get; private set; }
         // La dernière mesure finie a été refusée, ses appuis trop dispersés ; elle se recommence par une validation.
         public bool CalibrageRefuse { get; private set; }
@@ -342,6 +344,7 @@ namespace Larsen
         public void Choisir(LigneDeLEcran ligne)
         {
             if (ligne == Ligne) return;
+            Choix++;
             Annuler();
             OublierLaMesure();
             Ligne = ligne;
@@ -384,6 +387,7 @@ namespace Larsen
         // Ce que la validation fait sur la ligne choisie ; la page ouverte, elle la referme.
         public void Valider()
         {
+            Choix++;
             if (PageOuverte)
             {
                 FermerLaPage();
