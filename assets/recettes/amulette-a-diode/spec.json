@@ -1,0 +1,14 @@
+{
+  "id": "amulette-a-diode",
+  "categorie": "3d",
+  "classe": "objet",
+  "slot": "objet:amulette-a-diode",
+  "fournisseur": "blender",
+  "script_blender": "generer.py",
+  "sortie": "unity/Assets/Larsen/Assets/3d/amulette-a-diode",
+  "hauteur_cible_m": 0.60,
+  "budget_triangles": 3000,
+  "effet_joueur": true,
+  "lods": true,
+  "prompt": "Modèle 3D stylisé low-poly à facettes franches du talisman rare « Amulette à diode » pour Larsen (univers nordique cyber-industriel sombre, rouille froide et touche cyberpunk, 100 % original). Socle-présentoir bas octogonal en fer forgé bleu-anthracite boulonné de 8 têtes hexagonales en acier froid avec 4 contreforts diagonaux et anneau supérieur en acier patiné, surmonté d'un berceau forgé incliné à 38° présentant vers la caméra un épais médaillon hexagonal chanfreiné à couronne runique géométrique originale en relief et 5 crampons d'angle en acier froid. Anneau de suspension forgé en tête traversé par une courte lanière sombre repliée sur le socle avec embouts métalliques. Au cœur de la chambre hexagonale creusée : un tube-diode cryo-électrique facetté en cristal bleu azur rare (RGB ≈ 0,30, 0,62, 1,00) à émission froide maîtrisée, maintenu par deux broches métalliques en patine vert-de-gris très désaturée et froide, encadré par un dissipateur à 10 ailettes radiales en acier froid et trois micro-diodes triangulaires azur serties dans des logements vert-de-gris évoquant la charge d'ultime (−1 cran) et l'ouverture de couche (+1 couche). Aucune couleur rouge ou orangée de danger n'apparaît."
+}
