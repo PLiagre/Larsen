@@ -679,11 +679,15 @@ relance remet les compteurs à zéro et réécrit le nom. Le texte est fabriqué
 démarrage du jeu, jamais dans la scène en édition.
 
 Le texte se pose au plus près de son point (à `hauteurDuTexteDuMannequin` au-dessus
-du mannequin), dans l'écran et hors des rectangles de l'interface : le panneau
-des commandes, le rappel de la pause, les deux jauges, la rangée du combo, les
-cases de l'équipement quand la scène en a, la carte du butin quand elle se
+du mannequin), dans l'écran et hors des rectangles de l'interface qui se montrent :
+le panneau des commandes entier quand il est affiché, son seul rappel de la pause
+quand il est replié (pendant le combat de la salle), les deux jauges, la rangée du
+combo, les cases de l'équipement quand la scène en a, la carte du butin quand elle se
 montre (`CarteDuButin.Rectangle`) et le bandeau, chacun calculé par la
-fonction de son écran, jamais d'un chiffre recopié. Il peut toucher un rectangle, jamais le couper, et il ne sort pas de
+fonction de son écran, jamais d'un chiffre recopié. Le panneau replié ne retient
+plus rien : en combat, le texte reste près de son point, au-dessus du mannequin,
+même là où le panneau entier se trouvait, au lieu d'être chassé sur la ligne
+« Vie ». Il peut toucher un rectangle, jamais le couper, et il ne sort pas de
 l'écran ; le nom entier comme la trace la plus longue se lisent donc en entier,
 où que le héros se place. La trace et la jauge de l'ultime lisent le même
 jugement, celui de la pression du coup : une trace « sur le temps » (à 15 points
@@ -921,14 +925,17 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
 - **La page « Commandes et règles ».** Valider sa ligne (ou cliquer dessus)
   ouvre sa page à la place du panneau des lignes : à gauche, chaque ligne du
   panneau des commandes (« Les légendes de l'arène »), tirée des liaisons
-  réelles, avec ce que le temps donne au geste ; à droite, chaque phrase du
-  panneau (l'anneau, la zone, le hors-temps, la Vie, le combo, l'ultime) ; en
-  bas, comment revenir, tiré des liaisons. Ce sont les mêmes textes qu'au
-  panneau, refaits à chaque ouverture : une liaison changée s'y lit. Valider,
+  réelles, avec ce que le temps donne au geste ; à droite, les six phrases de
+  règles (l'anneau, la zone, le hors-temps, la Vie, le combo, l'ultime), que le
+  panneau ne porte plus ; en bas, comment revenir, tiré des liaisons. Les lignes
+  sont les mêmes textes qu'au panneau ; la page est refaite à chaque ouverture :
+  une liaison changée s'y lit, et la phrase du combo suit le plafond du combo relié
+  (sans lui, les couches disponibles) ; sans les couches du morceau, la page n'a que
+  cinq phrases. Valider,
   cliquer, Échap, Start ou le bouton est referment la page sur sa ligne, la
   pause restée ouverte ; la page ouverte, rien d'autre ne compte. Fermer la
   pause referme la page. Chaque texte se réserve ses rangées
-  (`hauteurDUneRangeeDeLaPage`, celles que le panneau lui réserve) : la hauteur
+  (`hauteurDUneRangeeDeLaPage`, celles que les réglages du héros lui réservent) : la hauteur
   de la page se calcule des réglages, et ses textes y tiennent de 1280 × 720 à
   1920 × 1080 et sur le Steam Deck (1280 × 800).
 - **Les entrées, par matériel.**
@@ -1116,11 +1123,16 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     place de départ jusqu'au cercle, puis le long du bord sud jusqu'aux murs
     ouest et est, à 1280 × 720, 1600 × 900, 1920 × 1080 et 1280 × 800 : à chaque
     pas, le rectangle du nom, puis celui d'une trace de 88 coups, reste dans
-    l'écran et ne coupe aucun des six rectangles de l'interface, tirés de la
-    fonction de chaque écran, et sur la même marche l'ancienne pose, au point du
-    monde, sort de l'écran ou coupe l'interface (elle passe sous le panneau à
-    1280 × 720, 1600 × 900 et 1280 × 800) ; un texte posé sous le panneau,
-    hors de l'écran ou vide est vu fautif ; vingt vraies attaques d'un vrai héros,
+    l'écran et ne coupe aucun rectangle de l'interface, tirés de la fonction de
+    chaque écran (le panneau entier quand il est affiché, son seul rappel quand il
+    est replié : la marche se joue des deux façons), et sur la même marche l'ancienne
+    pose, au point du monde, sort de l'écran ou coupe l'interface ; à 1280 × 720,
+    1600 × 900, 1920 × 1080 et 1280 × 800, le héros placé là où le point du texte
+    tombe sous le panneau entier et sous lui seul (une recherche dans l'arène ; sans
+    place, le test échoue) : le panneau affiché, le texte l'évite et quitte son point ;
+    la salle en combat et le panneau replié, il reste à son point du monde, là où le
+    panneau entier se trouvait, hors du rappel et de tout autre rectangle ; un texte
+    posé sous le panneau, hors de l'écran ou vide est vu fautif ; vingt vraies attaques d'un vrai héros,
     pressées de 25 ms en 25 ms sur un temps (120 battements par minute, demi-fenêtre
     de 90 ms), donnent 7 traces « sur le temps » à 15 points et 13 « hors du temps »
     à 10 points, et la charge de l'ultime gagne un cran par trace « sur le temps »
@@ -1151,8 +1163,12 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     l'équipement relié, le panneau tient à l'écran et la page aussi, aux quatre
     tailles, au pire des noms ; combat suspendu 60 s d'horloge audio, le délai dit à
     l'ouverture est le nombre de marques allumées à la reprise ; la page « Commandes et règles », qui
-    s'ouvre et se referme, porte chaque ligne et chaque phrase du panneau (une
-    liaison changée change les deux), et dont les textes tiennent aux quatre
+    s'ouvre et se referme, porte à gauche les lignes du panneau (les mêmes textes) et
+    à droite exactement les six phrases de règles, dans l'ordre et avec leurs rangées
+    (une phrase retirée de la liste est vue ; sans couches, cinq phrases ; une liaison
+    changée change la ligne), la phrase du combo suivant le plafond de l'équipement à
+    chaque ouverture sans que la page bouge d'un pixel, une rangée de trop vue comme
+    un blanc, et dont les textes tiennent aux quatre
     tailles d'écran (une page trop étroite est vue fautive) ; la hauteur du panneau et la place
     des lignes, les mêmes au repos, pendant la mesure, après un refus, après
     une réussite et pendant la confirmation ; le témoin, allumé sur le temps,
@@ -1967,31 +1983,47 @@ L'arène dit au joueur ce qu'il peut faire et ce qu'il regarde, sans qu'il ait r
 change, aucune liaison non plus.
 
 **Ce que le panneau affiche.** Un panneau sombre et plein, toujours là, dans le coin
-bas gauche de l'écran :
+bas gauche de l'écran. Il ne porte que les commandes : une ligne par action, avec
+le bouton de la manette et la touche du clavier ou de la souris côte à côte :
+marcher, frapper, dasher, parer, la spéciale, l'ultime, équiper (l'objet du seuil,
+« Le butin »), puis la pause en dernier. Ses lignes se tirent des liaisons ; ses
+règles, non : elles se disent à la pause.
 
-- une ligne par action, avec le bouton de la manette et la touche du clavier ou de
-  la souris côte à côte : marcher, frapper, dasher, parer, la spéciale, l'ultime,
-  équiper (l'objet du seuil, « Le butin »), puis la pause ;
-- six phrases : l'anneau sous le héros bat sur le temps ; la zone qui se remplit
-  sous l'ennemi annonce son coup, qui tombe quand elle est pleine ; hors du temps,
-  rien n'est perdu ; la vie (un coup reçu éteint un carré ; au dernier, le héros
-  tombe : un geste relance la salle, la vie pleine) ; le combo (+1 par geste sur le
-  temps, −`chuteSurUnCoup` par coup reçu ; sans geste juste, les carrés à côté du
-  combo, ceux de la rangée fixe du coin haut gauche, s'éteignent, un par temps :
-  les `tempsAvantLErosion` éteints, −`erosionParTemps` par temps ; aux `seuils` des
-  couches que le plafond porté ouvre, sauf le premier, le morceau gagne une couche).
-  Sans objet, le plafond est de 2 couches : « Combo : +1 par geste sur le temps, −8
-  par coup reçu. Sans geste juste, les carrés à côté du combo s'éteignent, un par
-  temps ; les 4 éteints, −1 par temps. À 4 de combo, le morceau gagne une couche. »
-  Un rare équipé en ouvre une troisième : « À 4 et 10 de combo, … ». Sans combo
-  relié au panneau, le plafond est celui des couches disponibles : « À 4, 10 et 18
-  de combo, … ». La phrase change quand l'équipement change, à l'image où le panneau
-  s'actualise, sans bouger d'un pixel : ses rangées sont réservées. Chaque chiffre de
-  la phrase du combo se lit dans `ReglagesDesCouches` : elle change avec eux,
-  et le panneau ne la porte pas quand le morceau n'a pas ses couches. Une
-  sixième phrase dit l'ultime : chaque geste sur le temps ajoute
-  `chargeParGesteJuste` à sa jauge ; pleine (`chargeMaximaleDeLUltime`), il
-  peut partir, et elle se vide. Ses chiffres se lisent dans les réglages du héros.
+**Ce que dit la pause.** Les six phrases de règles sont à droite de la page
+« Commandes et règles » de la pause (« Le jugement du temps »), refaites à chaque
+ouverture :
+
+- l'anneau sous le héros bat sur le temps ;
+- la zone qui se remplit sous l'ennemi annonce son coup, qui tombe quand elle est
+  pleine ;
+- hors du temps, rien n'est perdu ;
+- la vie : un coup reçu éteint un carré ; au dernier, le héros tombe : un geste
+  relance la salle, la vie pleine ;
+- le combo : +1 par geste sur le temps, −`chuteSurUnCoup` par coup reçu ; sans geste
+  juste, les carrés à côté du combo, ceux de la rangée fixe du coin haut gauche,
+  s'éteignent, un par temps : les `tempsAvantLErosion` éteints, −`erosionParTemps` par
+  temps ; aux `seuils` des couches que le plafond porté ouvre, sauf le premier, le
+  morceau gagne une couche. Sans objet, le plafond est de 2 couches : « Combo : +1
+  par geste sur le temps, −8 par coup reçu. Sans geste juste, les carrés à côté du
+  combo s'éteignent, un par temps ; les 4 éteints, −1 par temps. À 4 de combo, le
+  morceau gagne une couche. » Un rare équipé en ouvre une troisième : « À 4 et 10
+  de combo, … ». Sans combo relié à la pause, le plafond est celui des couches
+  disponibles : « À 4, 10 et 18 de combo, … ». La phrase change quand
+  l'équipement change, à la réouverture de la page, sans bouger d'un pixel : ses
+  rangées sont réservées. Chaque chiffre de la phrase du combo se lit dans
+  `ReglagesDesCouches` : elle change avec eux, et la page ne la porte pas quand le
+  morceau n'a pas ses couches (cinq phrases) ;
+- l'ultime : chaque geste sur le temps ajoute `chargeParGesteJuste` à sa jauge ;
+  pleine (`chargeMaximaleDeLUltime`), il peut partir, et elle se vide. Ses chiffres
+  se lisent dans les réglages du héros.
+
+**Où il s'arrête.** Sans ses phrases, le panneau fait 312 pixels de haut depuis le
+bas de l'écran avec les réglages livrés (16 de marge, 20 de rembourrage, 13 rangées
+de 18 pour ses huit lignes, 7 espaces de 6), au lieu de 582 avec elles : son
+rectangle ne coupe ni les cases de l'équipement, ni la rangée du combo, ni les
+jauges de la Vie et de l'Ultime, aux quatre tailles d'écran (1280 × 720, 1600 × 900,
+1920 × 1080 et 1280 × 800). Sur un écran de 720 de haut, il s'arrête sous les trois
+cases, qui se voient avant le cercle.
 
 Le panneau se cache tant qu'un écran a pris la main (la pause ouverte) : tout est
 alors caché. Pendant le combat de la salle, il laisse l'écran au combat et ne
@@ -2084,7 +2116,8 @@ temps » l'écrit :
 - l'ultime : il part jauge pleine ; sur le temps, plus fort, du même bonus ;
 - marcher et la pause ne reçoivent rien du temps.
 
-Hors du temps, le geste part quand même, sans malus : le panneau le dit.
+Hors du temps, le geste part quand même, sans malus : la page des règles de la
+pause le dit.
 
 **La lisibilité du combat.**
 
@@ -2106,10 +2139,12 @@ Hors du temps, le geste part quand même, sans malus : le panneau le dit.
   que vit le panneau.
 - Le rectangle du panneau se calcule de ses réglages et du nombre de lignes : sa marge
   au coin, sa largeur, le rembourrage, et une hauteur faite des rangées de chaque
-  ligne (deux quand le temps lui donne quelque chose, une sinon), de celles que
-  chaque phrase se réserve, et des espaces. Il ne se mesure jamais à l'écran. Un
-  test mesure chaque texte : aucun ne déborde ses rangées, aucun n'en laisse une
-  vide.
+  ligne (deux quand le temps lui donne quelque chose, une sinon) et des espaces.
+  Il ne se mesure jamais à l'écran. Un test mesure chaque texte : aucun ne déborde
+  ses rangées, aucun n'en laisse une vide.
+- **Ce qu'il ne couvre pas.** Son rectangle s'arrête sous les cases de l'équipement
+  et ne coupe ni la rangée du combo, ni les jauges, aux quatre tailles d'écran :
+  un panneau rallongé jusqu'aux cases est vu fautif.
 
 ### Les réglages du panneau
 
@@ -2132,6 +2167,10 @@ tableau égal à l'asset. Ils sont à revoir manette en main.
 | rangées de la phrase du combo | `rangeesDeLaPhraseDuCombo` | 4 rangées |
 | rangées de la phrase de l'ultime | `rangeesDeLaPhraseDeLUltime` | 2 rangées |
 
+Les six dernières lignes du tableau sont les rangées que la page « Commandes et
+règles » de la pause réserve à ses phrases : le panneau ne les lit plus, sa hauteur
+ne dépend que de ses lignes.
+
 Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
 `couleurDuTexteDuPanneau` (un blanc bleuté), sont froides et jamais celle du danger.
 
@@ -2146,18 +2185,20 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     donne, de même frapper (avec le bonus des réglages) et dasher ; la marche dit
     ZQSD avec un AZERTY simulé et WASD avec un QWERTY ; équiper nomme le bouton de
     droite et F, sans rien du temps, et ses touches courtes « B | F » suivent une
-    liaison changée ;
-  - `PanneauDesCommandesTests` : la toile, fabriquée une fois, sous celle de la pause,
-    sans entrée ; un texte par ligne et par phrase ; un fond opaque ; le rectangle égal
-    à la formule des réglages ; chaque texte tient dans sa hauteur (un panneau trop
-    étroit est vu fautif) et n'y laisse aucune rangée vide (une rangée de trop est
-    vue) ; la phrase du combo nomme les carrés à côté du combo, dit les chiffres des réglages des couches, change
+    liaison changée ; les phrases de règles (l'anneau, la zone, le hors-temps, la
+    vie) sont écrites, la phrase de la vie dit un carré, le dernier coup et la
+    relance, la phrase du combo dit les chiffres des réglages des couches, change
     avec eux, ne dit que les couches du plafond (borné aux couches disponibles : un
-    plafond de 2, de 3 ou de 1 donne un seul seuil, deux, ou aucun), et manque quand
-    le morceau n'a pas ses couches ; relié à un combo et à un vrai équipement, le
-    panneau cite, sans objet, le seul seuil « À 4 de combo », un rare équipé et le
-    panneau actualisé, « À 4 et 10 de combo », l'équipement vidé, de nouveau le seul
-    seuil, sans que le panneau bouge d'un pixel ; le panneau se cache tant qu'un écran a pris la main, rappel
+    plafond de 2, de 3 ou de 1 donne un seul seuil, deux, ou aucun) et échoue sans
+    les couches, la phrase de l'ultime suit la charge du réglage ;
+  - `PanneauDesCommandesTests` : la toile, fabriquée une fois, sous celle de la pause,
+    sans entrée ; un texte par ligne et aucun autre (aucune des six phrases de règles
+    n'y est) ; un fond opaque ; le rectangle égal
+    à la formule des réglages, qui ne compte que les lignes ; chaque texte tient dans
+    sa hauteur (un panneau trop étroit est vu fautif) et n'y laisse aucune rangée vide
+    (des rangées de trop sont vues) ; sans ses phrases, le haut du panneau est sous les
+    cases à 720 de haut, et avec leurs six phrases ajoutées à sa hauteur il les
+    couvrirait ; le panneau se cache tant qu'un écran a pris la main, rappel
     compris ; ce qui se voit se décide en une fonction pure (écran ouvert : rien ;
     combat : la toile et le rappel ; sinon la toile et le panneau) ; le rappel dit
     « Pause, commandes et règles : Start | Échap » tiré de la ligne de la pause, n'est
@@ -2170,6 +2211,10 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     tombent sous le panneau, ni sous le rappel. Un panneau ou un rappel agrandi
     jusqu'au centre est vu fautif, et un
     `rayonDeLaZone` doublé dans la donnée déplace la borne et fait couvrir le disque ;
+    et, aux mêmes quatre tailles, le rectangle du panneau ne coupe ni les cases de
+    l'équipement de la scène, ni la rangée du combo, ni la Vie, ni l'Ultime, chacun
+    tiré de la fonction de son écran (un rectangle vide est une faute) : un panneau
+    rallongé jusqu'aux cases est vu fautif ;
   - `BandeauDeLAreneTests` : la phrase de chaque état de la salle ; rien sans
     salle, avec une salle éteinte ou refusée, sous la pause, ni quand le héros est
     tombé ; la toile,
@@ -2192,12 +2237,17 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
   le texte du mannequin, au point du monde, passerait sous le panneau des commandes,
   le nom « Mannequin : frappez-le pour essayer vos gestes » entier à côté du panneau ;
   puis le coup hors du temps, « 1 coup · dernier : 10, hors du temps » entier au-dessus
-  du mannequin. Chaque scénario échoue si le rectangle du texte sort de la photo ou
-  coupe un rectangle de l'interface.
+  du mannequin ; puis la salle lancée, le panneau replié sur son rappel, le héros au
+  même endroit : le nom reste à son point, au-dessus du mannequin, et ne monte pas sur
+  la ligne « Vie ». Chaque scénario échoue si le rectangle du texte sort de la photo ou
+  coupe un rectangle de l'interface ; le dernier, aussi si le panneau reste entier, si
+  le rappel ne se voit pas, si le texte n'est pas à son point du monde ou touche la
+  ligne « Vie ».
 - La capture `-larsenScenario legendes`, regardée à l'œil : l'arène au départ, sans
   ennemi, le cercle de départ à droite du héros, le bandeau qui dit comment lancer la
   salle, par où les ennemis entrent et ce que montre le losange, le mannequin qui
-  porte son nom, le panneau à six phrases, « Vie » et les cinq carrés lisibles, la rangée
+  porte son nom, le panneau réduit à ses lignes de commandes et arrêté sous les trois
+  cases de l'équipement, « Vie » et les cinq carrés lisibles, la rangée
   fixe du combo à « Combo 0 » sans marque allumée ; puis le héros qui a frappé le
   mannequin d'un coup hors du temps, « 1 coup · dernier : 10, hors du temps » écrit au-dessus de lui ;
   puis la salle lancée, un ennemi à
@@ -3104,7 +3154,7 @@ porte les mêmes réglages.
   (« +0 couche · +4 dégâts »), le nom et la rareté sur une autre : elle garde
   ainsi six lignes au plus et ses 150 pixels de haut, sans couvrir le héros sur
   l'écran du Steam Deck ;
-- la phrase de l'ultime du panneau des commandes garde la charge du réglage
+- la phrase de l'ultime, à la page des règles de la pause, garde la charge du réglage
   (« Pleine (8) »), même quand un objet en retire ; la jauge, elle, compte ce
   qu'il faut ;
 - la trace du mannequin arrondit toujours à l'entier : un coup de 19,5 s'écrit
