@@ -10,8 +10,9 @@ namespace Larsen
     //     cœur lit le plan une fois, avec la liste de ces noms : un fichier refusé (sans série, une salle qu'aucun fichier
     //     ne porte…) est dit au journal (`RUN : …`, avec sa raison et sa ligne), et la run ne part jamais.
     //   - La run part quand le héros entre dans le cercle de la première salle : sa graine est le nombre d'échantillons
-    //     joués à cet instant sur l'horloge audio. La salle charge alors la première salle que le cœur a tirée, et s'ouvre
-    //     sur le temps suivant. Ce que le héros porte est celui de la run, vide au départ.
+    //     joués à cet instant sur l'horloge audio, par tous les morceaux depuis son départ. Ce compte ne revient jamais en
+    //     arrière, même quand le morceau des salles repart après celui du boss : la run suivante part toujours sur une
+    //     graine neuve. La salle charge alors la première salle que le cœur a tirée, et s'ouvre sur le temps suivant. Ce que le héros porte est celui de la run, vide au départ.
     //   - La salle nettoyée paie la bourse (le gain de la salle, plus celui du cuivre si sa porte en promettait) et pose
     //     sur le seuil l'objet que sa porte promettait, à cette image ; ses portes s'ouvrent, une ou deux, selon ce que la
     //     run propose.
@@ -215,7 +216,7 @@ namespace Larsen
         bool Partir()
         {
             if (!Preparer() || equipement.Butin == null || horloge == null || !horloge.Commence) return false;
-            long graine = horloge.EchantillonsJoues;
+            long graine = horloge.EchantillonsDeTousLesMorceaux;
             run = new Run(plan, equipement.Butin, (ulong)graine);
             equipement.Adopter(run.Equipement);
             EchantillonsDeLaRun = 0;

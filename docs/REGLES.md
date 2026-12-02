@@ -4595,7 +4595,10 @@ place, sans chargement.
   jamais à une porte que la scène ne sait pas jouer.
 - **Le départ.** La première salle attend dans son cercle, comme une salle seule.
   À l'image où le héros y entre, la run part : **sa graine est le nombre
-  d'échantillons joués à cet instant sur l'horloge audio**. La salle charge la
+  d'échantillons joués à cet instant sur l'horloge audio**, par tous les
+  morceaux depuis son départ. Ce compte ne revient jamais en arrière, même quand
+  le morceau des salles repart après celui du boss : la run suivante part
+  toujours sur une graine neuve. La salle charge la
   première salle que le cœur a tirée pour cette graine et s'ouvre sur le temps
   suivant. Ce que le héros porte est l'équipement de la run, vide.
 - **Le nettoyage.** À l'image où la salle est nettoyée, la run paie la bourse (le
@@ -4894,7 +4897,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     bourse ; la mort ramène la salle 1 en attente, cases et bourse vides, et la
     run suivante part sur une graine neuve ;
   - rouge d'abord, `LaPorteDuBossGardeLaVieLUltimeLeComboLEquipementEtLaBourseEtChangeDeMorceau` :
-    à la porte du boss, le héros est posé à sa place de départ et garde sa vie,
+    après avoir acheté au dernier étal l'objet qui ouvre le plus de couches, le
+    héros passe la porte du boss : il est posé à sa place de départ et garde sa vie,
     l'ultime, la valeur du combo, son équipement et sa bourse, sans relance ; le
     morceau change pour celui du boss et le plafond des couches reste celui de
     l'équipement, avant comme pendant le combat ; la salle est remise (en attente,
@@ -4903,7 +4907,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     engagé et repéré, et le bandeau dit « Halte » puis « Boss » ;
   - rouge d'abord, `TomberAuBossVideLaBourseEtLesCasesEtLaRunSuivantePartSurLeMorceauDesSalles` :
     la chute au boss clôt la run et la relance revient au morceau des salles
-    (« La mort et la relance ») ;
+    (« La mort et la relance ») ; la run suivante, partie au même temps du morceau
+    des salles que la première, a une autre graine ;
   - rouge d'abord : la mort dans la cinquième salle après un achat à la halte
     vide la bourse et les cases, l'objet acheté compris : « 0 cuivre », cases
     de la couleur vide, plafond sans objet, et plus d'étal ;
