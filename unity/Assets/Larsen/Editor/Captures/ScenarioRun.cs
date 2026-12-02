@@ -643,7 +643,7 @@ namespace Larsen.Captures
         static void VerifierQueLeHerosNeCachePasLObjet(Camera camera, Scene s)
         {
             var herosAEcran = RectangleAEcran(camera, s.heros.Corps.bounds);
-            var objetAEcran = RectangleAEcran(camera, s.seuil.Forme.GetComponent<MeshRenderer>().bounds);
+            var objetAEcran = RectangleAEcran(camera, ScenarioHalte.BornesDeLaForme(s.seuil.Forme, "l'objet du seuil"));
             if (herosAEcran.Overlaps(objetAEcran)) throw new InvalidOperationException("le héros " + herosAEcran + " cache l'objet du seuil " + objetAEcran);
         }
 
