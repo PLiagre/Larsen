@@ -1,0 +1,14 @@
+{
+  "id": "objet-broigne-a-fusibles",
+  "categorie": "3d",
+  "classe": "objet",
+  "slot": "objet:broigne-a-fusibles",
+  "fournisseur": "blender",
+  "hauteur_cible_m": 0.8,
+  "budget_triangles": 3000,
+  "effet_joueur": true,
+  "lods": false,
+  "script_blender": "generer.py",
+  "sortie": "unity/Assets/Larsen/Assets/3d/objets/broigne-a-fusibles",
+  "prompt": "Armure rare nordique industrielle « Broigne à fusibles » en 3D stylisée simple (procédurale locale Blender, identité originale) : cuirasse intermédiaire en cuir charbon-ardoise sombre et rangées d'écailles d'acier froid rivetées chevauchantes, tassettes articulées à patine de rouille très sombre hors plage danger, épaulières courtes et anguleuses à écailles métalliques marquant une silhouette agile, harnais thoracique en fer forgé portant une rangée frontale de quatre fusibles cylindriques cryo-électriques enchâssés dans des colliers d'acier avec lueur bleu électrique rare (RGB 0,30 / 0,62 / 1,00), conduits latéraux reliés à une colonne dorsale de refroidissement, le tout exposé sur un présentoir trépied minimaliste en fer forgé posé à Z = 0, face avant -Y, gabarit ~0,62 x 0,42 x 0,80 m."
+}
