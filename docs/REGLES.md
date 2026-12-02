@@ -4331,9 +4331,17 @@ d'après lui, et le seuil y échange.
   salle. Le seuil ne tire rien lui-même. Une salle « cuivre », ou une promesse
   qui ne se tire pas, ne pose rien.
 - Il est posé au sol, à `distanceDuSeuil` (2 m) devant le milieu des deux portes
-  (devant la porte, quand la salle n'en a qu'une), dans la salle,
-  sous une forme simple (un cube de `tailleDeLObjet`, son centre à
-  `hauteurDeLObjet` du sol) de la couleur de sa rareté. Hors de l'écran ou sous
+  (devant la porte, quand la salle n'en a qu'une), dans la salle.
+  **L'objet montre le modèle que le Studio lui a fait**, rangé au catalogue
+  sous `objet:<son nom>`, ou à défaut `arme:<son nom>` : le modèle garde ses
+  proportions, ramené pour que sa plus grande dimension vaille `tailleDeLObjet`,
+  le centre de ses bornes à `hauteurDeLObjet` du sol, posé sur un socle plat
+  (`coteDuSocle` de côté, `epaisseurDuSocle` d'épaisseur, « Le décor du
+  Studio ») teint de la couleur de sa rareté : la rareté se lit toujours. Sans
+  modèle, il garde sa forme simple (un cube de `tailleDeLObjet`, son centre à
+  `hauteurDeLObjet` du sol) de la couleur de sa rareté. Ni le modèle ni le
+  socle n'ont de collision. Quand l'objet au sol change (l'échange), sa forme
+  change avec lui. Hors de l'écran ou sous
   l'interface, un losange au bord pointe vers lui (« La salle en scène », les
   repères au bord de l'écran).
 - **Le bouton d'équipement** est le bouton de droite de la manette (B) et F au
@@ -4929,9 +4937,11 @@ place, sans chargement.
   halte, une place par objet de l'étal, dans l'ordre des emplacements, de gauche
   à droite : en rang, `distanceDeLEtal` devant la place de départ du héros, du
   côté des portes, à `ecartEntreLesObjetsDeLEtal` l'une de l'autre, sur un
-  plateau froid posé au sol (`couleurDuPlateau`). Chaque objet est la forme du
-  seuil, teinte de la couleur de sa rareté. Une place achetée montre l'ancien
-  objet que le héros y a laissé, et rien s'il ne portait rien. La porte passée
+  plateau froid posé au sol (`couleurDuPlateau`). Chaque objet est montré comme
+  sur le seuil : son modèle du Studio sur son socle teint de sa rareté, ou la
+  forme simple teinte de sa rareté s'il n'a pas de modèle. Une place achetée
+  montre l'ancien objet que le héros y a laissé, avec son modèle s'il en a un,
+  et rien s'il ne portait rien. La porte passée
   (ou la relance), l'étal se retire.
   - **La place la plus proche du héros**, à plat, à `rayonDuButin` au plus, est
     à portée. **Le bouton d'équipement** y achète l'objet à vendre, au prix de

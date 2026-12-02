@@ -394,6 +394,63 @@ namespace Larsen.Tests
             return lues;
         }
 
+        // Le socle que l'habilleur du Studio pose sous un objet du butin qui a son modèle, fabriqué une fois par rareté, de la
+        // couleur que le seuil lui donne : sa teinte et les couleurs de sa matière (celle de la forme du seuil, ici aucune).
+        static IEnumerable<(string ou, Color couleur)> CouleursDuSocle()
+        {
+            var lues = new List<(string ou, Color couleur)>();
+            var butin = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            Assert.That(butin, Is.Not.Null, "les réglages du butin ne sont pas à " + ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            var couleurs = butin.couleursDesRaretes ?? new Color[0];
+            for (int i = 0; i < couleurs.Length; i++) lues.AddRange(CouleursDUnSocle("socle d'un objet de rareté " + i, couleurs[i]));
+            return lues;
+        }
+
+        static List<(string ou, Color couleur)> CouleursDUnSocle(string ou, Color couleur)
+        {
+            var lues = new List<(string ou, Color couleur)>();
+            var butin = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            var forme = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            forme.transform.position = new Vector3(300, 0.5f, -300);
+            var modele = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            modele.transform.position = new Vector3(310, 0, -300);
+            try
+            {
+                Assert.That(HabilleurStudio.HabillerObjet(forme, modele, couleur, butin, ReglagesDuDecorTests.ReglagesLivres()), Is.Not.Null, "aucun modèle posé : le socle ne serait pas lu");
+                var socle = forme.transform.Find(HabilleurStudio.NOM_SOCLE);
+                Assert.That(socle, Is.Not.Null, "aucun socle fabriqué : sa couleur ne serait pas lue");
+                var rendu = socle.GetComponent<MeshRenderer>();
+                var bloc = new MaterialPropertyBlock();
+                rendu.GetPropertyBlock(bloc);
+                lues.Add((ou + " fabriqué, teinte", bloc.GetColor("_BaseColor")));
+                foreach (var matiere in rendu.sharedMaterials)
+                    if (matiere != null) lues.AddRange(CouleursDeLaMatiere(ou + " fabriqué, matière " + matiere.name, matiere));
+            }
+            finally
+            {
+                Object.DestroyImmediate(modele);
+                Object.DestroyImmediate(forme);
+            }
+            return lues;
+        }
+
+        // Les matières des modèles d'objets, d'armes et de décor que le catalogue livré du Studio range : ce que l'habilleur
+        // pose sur le seuil, l'étal et autour de l'arène.
+        static IEnumerable<(string ou, Color couleur)> CouleursDesModelesDuCatalogue()
+        {
+            var catalogue = AssetDatabase.LoadAssetAtPath<CatalogueDesAssetsStudio>(CatalogueDesAssetsStudio.CHEMIN_ASSET);
+            Assert.That(catalogue, Is.Not.Null, "le catalogue du Studio n'est pas à " + CatalogueDesAssetsStudio.CHEMIN_ASSET);
+            foreach (var entree in catalogue.objets ?? new List<EntreeObjetStudio>())
+            {
+                if (entree.modele == null) continue;
+                foreach (var rendu in entree.modele.GetComponentsInChildren<Renderer>(true))
+                    foreach (var matiere in rendu.sharedMaterials)
+                        if (matiere != null)
+                            foreach (var c in CouleursDeLaMatiere("modèle du Studio " + entree.cle + " : " + rendu.name + " matière " + matiere.name, matiere))
+                                yield return c;
+            }
+        }
+
         // Les panneaux posés dans la scène : on lit les couleurs que leur donnent les réglages du héros qu'ils suivent.
         static IEnumerable<(string ou, Color couleur)> CouleursDesPanneauxDeLaScene(Scene scene)
         {
@@ -462,7 +519,26 @@ namespace Larsen.Tests
             lues.AddRange(CouleursDesMotsDesPortes());
             lues.AddRange(CouleursDeLEcranDeFin());
             lues.AddRange(CouleursDuMannequin());
+            lues.AddRange(CouleursDuSocle());
+            lues.AddRange(CouleursDesModelesDuCatalogue());
             return lues;
+        }
+
+        // Ce que le butin du Studio pose ne prend jamais la couleur du danger : le socle fabriqué pour chaque rareté, et les
+        // matières des modèles d'objets, d'armes et de décor du catalogue livré. Un socle teint de rouge serait vu.
+        [Test]
+        public void LeSocleEtLesModelesDuStudioNeSontPasDeLaFamilleDuDanger()
+        {
+            var butin = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            var socles = CouleursDuSocle().ToList();
+            Assert.That(socles.Count(c => c.ou.EndsWith("teinte")), Is.EqualTo(butin.couleursDesRaretes.Length), "un socle par rareté n'est pas lu : le contrôle ne prouve rien");
+            var modeles = CouleursDesModelesDuCatalogue().ToList();
+            Assert.That(modeles, Is.Not.Empty, "aucune matière lue sur les modèles d'objets du catalogue livré : le contrôle ne prouve rien");
+            var fautes = Fautes(socles.Concat(modeles), CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "le butin du Studio se lit comme le danger :\n" + string.Join("\n", fautes));
+
+            var rouge = CouleursDUnSocle("socle rouge", new Color(1, 0.2f, 0.1f)).Where(c => c.ou.EndsWith("teinte")).ToList();
+            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(1), "un socle rouge n'est pas vu");
         }
 
         [Test]
