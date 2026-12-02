@@ -5,8 +5,9 @@ using Object = UnityEngine.Object;
 namespace Larsen
 {
     // L'écran de mort : sobre, il dit la salle où le héros est tombé, ce qui l'a fait tomber, son meilleur combo, et porte
-    // un seul bouton, déjà choisi : relancer la run. Sur une toile fabriquée par script à la première chute, sous celle de
-    // la pause et au-dessus du reste.
+    // un seul bouton, déjà choisi : il relance la run, ou dit « Repartir » quand le héros tombe au boss affronté sans run
+    // partie (le boss engagé par son cercle), comme l'écran « Boss vaincu ». La ligne des touches dit alors « repartir »
+    // elle aussi. Sur une toile fabriquée par script à la première chute, sous celle de la pause et au-dessus du reste.
     //   - Il s'ouvre à l'image où le héros est tombé, et se ferme quand le héros est relevé.
     //   - Sous le titre, la salle de la chute : son rang et le nombre de salles de la run reliée, lus à l'ouverture, dans
     //     la phrase du bandeau. Sans run reliée, la ligne est cachée. Quand le héros tombe pendant le combat du boss relié
@@ -59,6 +60,11 @@ namespace Larsen
         public int SalleDeLaChute { get; private set; } = -1;
         // Le héros est tombé pendant le combat du boss relié, lu à l'ouverture.
         public bool TombeAuBoss { get; private set; }
+        // Une run était partie à la chute, lue à l'ouverture : elle le reste jusqu'à la relance, qui seule la clôt. Sans
+        // elle, au boss, il n'y a pas de run à relancer.
+        public bool RunPartieALaChute { get; private set; }
+        // Tombé au boss sans run partie : l'écran dit « Repartir », comme l'écran « Boss vaincu ».
+        public bool RepartSansRun => TombeAuBoss && !RunPartieALaChute;
         // Vrai quand un geste relancerait la run à cette image.
         public bool RelancePossible => Ouvert && !attendreLeRelachement && heros != null && !heros.EntreesCoupees && Ecoule >= Delai;
 
@@ -131,6 +137,7 @@ namespace Larsen
             Auteur = heros.DernierCoupRecu;
             SalleDeLaChute = run != null && run.Plan != null ? run.NumeroDeLaSalle : -1;
             TombeAuBoss = boss != null && boss.Engage;
+            RunPartieALaChute = run != null && run.Partie;
             MeilleurCombo = combo != null ? combo.Meilleur : 0;
             if (toile != null) toile.SetActive(true);
         }
@@ -227,20 +234,21 @@ namespace Larsen
             coup.text = string.IsNullOrEmpty(Auteur) ? "" : string.Format(PHRASE_DU_COUP, Auteur);
             coup.gameObject.SetActive(coup.text.Length > 0);
             meilleur.text = string.Format(PHRASE_DU_COMBO, MeilleurCombo);
-            bouton.text = BOUTON;
+            bouton.text = RepartSansRun ? EcranDeFin.BOUTON : BOUTON;
             bouton.color = RelancePossible ? r.couleurDuChoix : r.couleurDeLaFlecheEteinte;
             aide.text = LigneDesTouches();
             if (panneau.gameObject.activeInHierarchy) LayoutRebuilder.ForceRebuildLayoutImmediate(panneau.rectTransform);
         }
 
-        // Ce qui relance, tiré des liaisons réelles : « bouton du bas, Espace, Entrée ou clic : relancer ».
+        // Ce qui relance, tiré des liaisons réelles : « bouton du bas, Espace, Entrée ou clic : relancer » ; « … : repartir »
+        // au boss sans run, comme l'écran « Boss vaincu ».
         public string LigneDesTouches()
         {
             var touches = EntreesDuTemps.Noms(Entrees.Valider, Entrees.Clic);
             string liste = touches.Count <= 1
                 ? string.Join("", touches)
                 : string.Join(", ", touches.GetRange(0, touches.Count - 1)) + " ou " + touches[touches.Count - 1];
-            return string.Format(PHRASE_DES_TOUCHES, liste);
+            return string.Format(RepartSansRun ? EcranDeFin.PHRASE_DES_TOUCHES : PHRASE_DES_TOUCHES, liste);
         }
 
         // Un texte centré de la pile du panneau, qui revient à la ligne dans sa largeur.

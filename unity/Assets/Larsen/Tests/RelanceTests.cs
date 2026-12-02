@@ -611,9 +611,12 @@ namespace Larsen.Tests
                 reglages.pointsDeVie = 1;
                 Assert.That(controle.Tombe, Is.False, "le héros est tombé avant le combat : le test ne prouve rien");
                 PoserLEcran();
+                var relance = PoserLaRelance(true);
+                ecranDeMort.relance = relance;
                 Entrer();
                 JouerJusqua(() => controle.Tombe, BORNE_DE_LA_CHUTE_S, "le boss ne fait pas tomber le héros en une minute de jeu");
                 Assert.That(boss.Engage, Is.True, "le boss n'est plus engagé à la chute : le test ne prouve rien");
+                Assert.That(run.Partie, Is.False, "une run est partie : l'arène du boss n'est plus celle du cercle, le test ne prouve rien");
                 Assert.That(boss.CoupsResolus, Is.GreaterThan(0), "aucun coup du boss ne s'est résolu : le héros n'est pas tombé de son fait");
 
                 ecranDeMort.Avancer(0, false, false);
@@ -626,6 +629,19 @@ namespace Larsen.Tests
                 Assert.That(ecranDeMort.Coup.text, Is.EqualTo("Dernier coup reçu : le boss."));
                 Assert.That(controle.DernierCoupRecu, Is.EqualTo(boss.Reglages.nomALEcran), "le héros ne retient pas le boss pour dernier coup");
                 Assert.That(ecranDeMort.Auteur, Is.EqualTo(boss.Reglages.nomALEcran));
+
+                // Sans run à relancer, le bouton dit « Repartir », comme l'écran « Boss vaincu » ; le geste relance quand même.
+                Assert.That(ecranDeMort.RunPartieALaChute, Is.False, "l'écran voit une run partie là où le cercle du boss n'en a lancé aucune");
+                Assert.That(EcranDeFin.BOUTON, Is.EqualTo("» Repartir"), "le bouton de l'écran de fin n'est plus « Repartir » : le test ne prouve rien");
+                Assert.That(ecranDeMort.Bouton.text, Is.EqualTo(EcranDeFin.BOUTON), "le bouton ne dit pas « Repartir » au boss sans run");
+                Assert.That(ecranDeMort.Bouton.text, Is.Not.EqualTo(EcranDeMort.BOUTON));
+                Assert.That(ecranDeMort.Aide.text, Does.EndWith(": repartir").And.Not.Contain("relancer"), "la ligne des touches ne dit pas « repartir » comme le bouton");
+                ecranDeMort.Avancer(reglages.delaiAvantLaRelance, false, false);
+                Assert.That(relance.Relances, Is.EqualTo(0), "la relance part sans geste");
+                ecranDeMort.Avancer(IMAGE_S, true, true);
+                Assert.That(relance.Relances, Is.EqualTo(1), "le geste ne relance pas au boss sans run");
+                Assert.That(controle.Tombe, Is.False, "le héros n'est pas relevé");
+                Assert.That(ecranDeMort.Ouvert, Is.False, "l'écran de mort reste ouvert après la relance");
             }
 
             // Pose la relance reliée au héros, à la salle, au combo, à l'équipement, à la run et, si demandé, au boss ; la
@@ -775,6 +791,9 @@ namespace Larsen.Tests
                 Assert.That(ecranDeMort.TombeAuBoss, Is.True, "l'écran ne voit pas la chute au boss de la run");
                 Assert.That(ecranDeMort.Salle.text, Is.EqualTo(EcranDeMort.PHRASE_DU_BOSS), "l'écran ne dit pas « Au boss » à la place de la salle");
                 Assert.That(ecranDeMort.Salle.gameObject.activeSelf, Is.True, "la ligne « Au boss » est cachée");
+                Assert.That(ecranDeMort.RunPartieALaChute, Is.True, "l'écran ne voit pas la run partie par la porte du boss");
+                Assert.That(ecranDeMort.Bouton.text, Is.EqualTo(EcranDeMort.BOUTON), "au boss de la run, le bouton ne relance plus la run");
+                Assert.That(ecranDeMort.Aide.text, Does.EndWith(": relancer"), "au boss de la run, la ligne des touches ne dit plus « relancer »");
 
                 // Le joueur valide à chaque image : l'écran relance dès que son délai le permet.
                 double duree = -1;

@@ -7,12 +7,17 @@ using UnityEngine;
 
 namespace Larsen.Captures
 {
-    // Le boss, de son cercle à sa chute (groupe « boss » : `-larsenScenario boss`), sept photos dans l'ordre de leur nom ;
+    // Le boss, de son cercle à sa chute (groupe « boss » : `-larsenScenario boss`), huit photos dans l'ordre de leur nom ;
     // ce que l'une laisse dans la scène, la suivante le reprend. La scène, la salle, la run, le boss, sa barre, le bandeau, les
     // mots, le panneau et l'écran de fin sont ceux du jeu : rien n'est fabriqué à la main. Le boss ne peut pas chanceler après
     // son final (vider sa dernière part le fait tomber) : le chancellement se photographie donc à la fin du refrain.
     //   - « a-cercle » : avant toute entrée, le cercle de départ de la salle et, en miroir, le cercle du boss, tous deux au sol,
     //     et le mot « boss » sur son fond plein au-dessus du cercle du boss. Le héros est à sa place de départ, entre eux.
+    //   - « a-mot-pres-du-panneau » : avant toute entrée encore, le héros est à la place où le mot « boss » se montre le plus près
+    //     du panneau des commandes entier, sans le couper ni couvrir le nom du mannequin : la place est cherchée en grille sur le
+    //     sol de l'arène, le héros, le cercle du boss et le mot dans l'image. La caméra suit le héros à l'écart d'origine de la scène. Le panneau entier se
+    //     voit, le mot est entier à côté. Le héros et la caméra sont remis où ils étaient au début du scénario suivant : la
+    //     photo se prend après la fin de celui-ci.
     //   - « b-couplet » : le héros est entré dans le cercle du boss puis remis à sa place, face au boss, au nord de l'arène ;
     //     la phase du couplet est entrée et une frappe est à mi-annonce : sa zone, un disque devant le boss, est à moitié
     //     remplie. La barre du boss montre sa première part pleine, allumée, et trois parts éteintes ; le bandeau dit « Boss ».
@@ -60,6 +65,10 @@ namespace Larsen.Captures
         const float MARGE_DES_COTES = 0.03f;
         const float MARGE_DU_BAS = 0.10f;
         const float MARGE_DU_HAUT = 0.05f;
+        // Le pas de la grille où la recherche promène le héros sur le sol, et ce qu'elle laisse entre le héros et un cercle
+        // pour qu'il n'y entre pas.
+        const float PAS_DE_LA_RECHERCHE_M = 0.5f;
+        const float MARGE_DES_CERCLES_M = 0.5f;
 
         sealed class SourceAudioFigee : ISourceAudio
         {
@@ -94,6 +103,13 @@ namespace Larsen.Captures
 
         static SourceAudioFigee source;
         static float hauteurDuHeros;
+        // L'écart de la caméra au héros et la rotation de la caméra dans la scène, avant que le premier scénario la cadre.
+        static Vector3 ecartDOrigine;
+        static Quaternion rotationDOrigine;
+        // Ce que « a-mot-pres-du-panneau » déplace, que le scénario suivant remet : le héros et la caméra d'avant.
+        static bool aDeplace;
+        static Vector3 placeDAvant, positionDeLaCameraDAvant;
+        static Quaternion rotationDeLaCameraDAvant;
         // La zone que le dernier scénario a trouvée à mi-annonce.
         static ZoneDuBoss zone;
 
@@ -113,6 +129,9 @@ namespace Larsen.Captures
             if (!s.boss.Preparer()) throw new InvalidOperationException("le boss ne peut pas se jouer : " + s.boss.Refus);
             if (s.boss.Engage || s.run.Partie || s.salle.Etat != EtatDeLaSalle.Attente) throw new InvalidOperationException("la scène n'est pas au départ : « a-cercle » se joue avant toute entrée");
             hauteurDuHeros = s.heros.transform.position.y;
+            ecartDOrigine = camera.transform.position - s.heros.transform.position;
+            rotationDOrigine = camera.transform.rotation;
+            aDeplace = false;
 
             // Le morceau des salles repart sur une horloge audio figée, sans aucune source qui joue : l'horloge ne se recale
             // sur rien, au passage au morceau du boss non plus.
@@ -138,6 +157,9 @@ namespace Larsen.Captures
             if (!s.boss.CercleOuvert) throw new InvalidOperationException("le cercle du boss n'est pas ouvert : il ne se voit pas");
             if (s.boss.RenduDuCercle == null || !s.boss.RenduDuCercle.enabled) throw new InvalidOperationException("le cercle du boss n'est pas allumé");
             if (s.salle.Cercle == null || !s.salle.Cercle.enabled) throw new InvalidOperationException("le cercle de départ de la salle n'est pas allumé");
+            // Le mot se lit sur l'écran de la photo : pendant le scénario, la caméra n'a pas encore la cible de la photo, et son
+            // écran de jeu est trop petit pour que le mot tienne à côté du panneau entier.
+            s.mots.Actualiser(Capture.LARGEUR, Capture.HAUTEUR);
             if (s.mots.MotDuBoss != MotsDesPortes.MOT_DU_BOSS)
                 throw new InvalidOperationException("le mot du boss dit « " + s.mots.MotDuBoss + " » au lieu de « " + MotsDesPortes.MOT_DU_BOSS + " »");
             if (s.mots.Toile == null || !s.mots.Toile.enabled) throw new InvalidOperationException("la toile des mots est éteinte : le mot du boss ne se voit pas");
@@ -147,11 +169,59 @@ namespace Larsen.Captures
             VerifierQueCelaSeVoit(camera, "le mot du boss", pointDuMot);
         }
 
+        [ScenarioDeCapture("boss", "a-mot-pres-du-panneau")]
+        static IEnumerator MotPresDuPanneau(Camera camera)
+        {
+            var s = Retrouver();
+            if (source == null) throw new InvalidOperationException("« a-cercle » n'a pas figé l'horloge : « a-mot-pres-du-panneau » se joue après lui");
+            if (s.boss.Engage || s.run.Partie || s.salle.Etat != EtatDeLaSalle.Attente || !s.boss.CercleOuvert)
+                throw new InvalidOperationException("« a-cercle » n'a pas laissé la scène au départ : « a-mot-pres-du-panneau » se joue avant toute entrée");
+            s.panneau.Actualiser();
+            if (!s.panneau.Visible) throw new InvalidOperationException("le panneau des commandes entier ne se voit pas avant la run");
+            var entier = s.panneau.RectangleALEcran;
+            if (!(entier.width > 0 && entier.height > 0)) throw new InvalidOperationException("le panneau des commandes n'a pas de rectangle à l'écran");
+
+            // La place d'avant la recherche se remet au scénario suivant.
+            placeDAvant = s.heros.transform.position;
+            positionDeLaCameraDAvant = camera.transform.position;
+            rotationDeLaCameraDAvant = camera.transform.rotation;
+            aDeplace = true;
+
+            var place = ChercherLaPlaceDuMot(s, camera, entier, out var ecartAuPanneau);
+            if (!place.HasValue)
+                throw new InvalidOperationException("aucune place du héros ne montre le mot du boss entier à côté du panneau entier, le héros, le cercle et le mot dans l'image : la photo ne montrerait pas le cas");
+            s.heros.Placer(place.Value);
+            PoserLaCameraAuHeros(camera, place.Value);
+            Physics.SyncTransforms();
+            foreach (var image in Attendre(IMAGES_DE_POSE)) yield return null;
+
+            if (s.boss.Engage || s.run.Partie || s.salle.Etat != EtatDeLaSalle.Attente) throw new InvalidOperationException("le héros à cette place engage le boss ou lance la salle");
+            if (!s.panneau.Visible) throw new InvalidOperationException("le panneau des commandes entier ne se voit plus");
+            // L'écran de la photo : le mot se place comme sur la photo, 1600 × 900.
+            s.mots.Actualiser(Capture.LARGEUR, Capture.HAUTEUR);
+            if (s.mots.MotDuBoss != MotsDesPortes.MOT_DU_BOSS)
+                throw new InvalidOperationException("le mot du boss dit « " + s.mots.MotDuBoss + " » au lieu de « " + MotsDesPortes.MOT_DU_BOSS + " »");
+            if (s.mots.Toile == null || !s.mots.Toile.enabled) throw new InvalidOperationException("la toile des mots est éteinte : le mot du boss ne se voit pas");
+            var panneau = s.panneau.RectangleALEcran;
+            if (s.mots.PlaceDuMotDuBoss.Overlaps(panneau))
+                throw new InvalidOperationException("le mot du boss " + s.mots.PlaceDuMotDuBoss + " coupe le panneau des commandes " + panneau);
+            var cercleDuBoss = s.boss.cercle.position;
+            var pointDuMot = cercleDuBoss + Vector3.up * s.mots.reglages.hauteurDesMots;
+            VerifierQueCelaSeVoit(camera, "le héros", s.heros.transform.position);
+            VerifierQueCelaSeVoit(camera, "le cercle du boss", cercleDuBoss);
+            VerifierQueCelaSeVoit(camera, "le mot du boss", pointDuMot);
+            // Ce que la règle d'avant, sans le panneau entier, posait à la même place : le mot est-il là où il était ?
+            var avant = PlaceSansLePanneauEntier(s, camera, pointDuMot);
+            Debug.Log("CAPTURE_MOT_DU_BOSS le héros en " + place.Value + " : le mot se pose en " + s.mots.PlaceDuMotDuBoss + " à " + ecartAuPanneau
+                + " px du panneau " + panneau + " ; la règle d'avant le posait en " + (avant.HasValue ? avant.Value.ToString() : "nulle part"));
+        }
+
         [ScenarioDeCapture("boss", "b-couplet")]
         static IEnumerator Couplet(Camera camera)
         {
             var s = Retrouver();
             if (source == null) throw new InvalidOperationException("« a-cercle » n'a pas figé l'horloge : « b-couplet » se joue après lui");
+            RemettreLaScene(s, camera);
 
             // Le héros entre dans le cercle du boss : le combat s'engage, le morceau du boss part sur la même horloge figée.
             var cercle = s.boss.cercle.position;
@@ -478,6 +548,91 @@ namespace Larsen.Captures
             if (s.mort.boss != boss) throw new InvalidOperationException("l'écran de mort n'est pas relié au boss");
         }
 
+        // ----- le mot du boss près du panneau -----
+
+        // La caméra suit le héros à l'écart d'origine de la scène, sans tourner.
+        static void PoserLaCameraAuHeros(Camera camera, Vector3 heros)
+        {
+            camera.transform.SetPositionAndRotation(heros + ecartDOrigine, rotationDOrigine);
+        }
+
+        // Rend au héros et à la caméra la place qu'ils avaient avant « a-mot-pres-du-panneau ».
+        static void RemettreLaScene(Scene s, Camera camera)
+        {
+            if (!aDeplace) return;
+            aDeplace = false;
+            s.heros.Placer(placeDAvant);
+            camera.transform.SetPositionAndRotation(positionDeLaCameraDAvant, rotationDeLaCameraDAvant);
+            Physics.SyncTransforms();
+        }
+
+        // La place du mot du boss que la règle d'avant posait, sans le panneau entier parmi les rectangles évités : les
+        // mêmes arguments que `MotsDesPortes`, sur l'écran de la photo, pour la caméra là où elle est. Nulle si le point du mot
+        // est derrière la caméra ou si aucune place ne tient.
+        static Rect? PlaceSansLePanneauEntier(Scene s, Camera camera, Vector3 pointDuMot)
+        {
+            // La caméra regarde vers ses z négatifs.
+            if (!(camera.worldToCameraMatrix.MultiplyPoint(pointDuMot).z < -camera.nearClipPlane)) return null;
+            var horloge = s.heros.horloge;
+            var liste = ReperesAuBord.RectanglesDeLInterface(s.heros.reglages, horloge != null ? horloge.couches : null,
+                s.salle.ReglagesDuButin, s.salle.Emplacements, Capture.LARGEUR, Capture.HAUTEUR, s.mots.reglages, s.salle.BarreDuBoss);
+            var ecran = PanneauDesCommandes.PointALEcran(camera, Capture.LARGEUR, Capture.HAUTEUR, pointDuMot);
+            return MotsDesPortes.Placer(ecran, s.mots.reglages, liste, Capture.LARGEUR, Capture.HAUTEUR, out var place) ? place : (Rect?)null;
+        }
+
+        // Promène le héros sur le sol de l'arène, en grille, la caméra à l'écart d'origine, et rend la place où le mot du boss
+        // se montre le plus près du panneau entier, sans le couper : le mot est entier dans l'écran de la photo, et le héros, le
+        // cercle du boss et le point du mot sont dans l'image. `ecartAuPanneau` est l'écart en pixels entre le mot et le
+        // panneau. Le héros reste hors des cercles : il n'engage rien. Nulle si aucune place ne convient. La caméra n'est pas
+        // remise : l'appelant la pose.
+        static Vector3? ChercherLaPlaceDuMot(Scene s, Camera camera, Rect panneau, out float ecartAuPanneau)
+        {
+            ecartAuPanneau = float.MaxValue;
+            var objetDuSol = GameObject.Find("Sol");
+            var renduDuSol = objetDuSol != null ? objetDuSol.GetComponent<Renderer>() : null;
+            if (renduDuSol == null) throw new InvalidOperationException("la scène n'a pas de sol avec un rendu : son étendue n'est pas connue");
+            var sol = renduDuSol.bounds;
+            float rayon = s.heros.Corps.radius;
+            float interdit = s.salle.reglages.rayonDuDepart + rayon + MARGE_DES_CERCLES_M;
+            var cercleDuBoss = s.boss.cercle.position;
+            var pointDuMot = cercleDuBoss + Vector3.up * s.mots.reglages.hauteurDesMots;
+            // Le nom du mannequin reste affiché sur sa toile, mannequin caché compris : le mot ne se pose pas dessus, pour que
+            // la photo ne montre que le mot et le panneau.
+            var mannequin = UnityEngine.Object.FindFirstObjectByType<Mannequin>(FindObjectsInactive.Include);
+            Rect? texteDuMannequin = mannequin != null && mannequin.Toile != null && mannequin.Toile.enabled ? mannequin.RectangleDuTexte : null;
+
+            Vector3? meilleure = null;
+            for (float x = sol.min.x + rayon; x <= sol.max.x - rayon; x += PAS_DE_LA_RECHERCHE_M)
+            {
+                for (float z = sol.min.z + rayon; z <= sol.max.z - rayon; z += PAS_DE_LA_RECHERCHE_M)
+                {
+                    var place = new Vector3(x, hauteurDuHeros, z);
+                    if (Distance2D(place, cercleDuBoss) < interdit || Distance2D(place, s.salle.depart.position) < interdit) continue;
+                    PoserLaCameraAuHeros(camera, place);
+                    if (!SeVoitDansLImage(camera, place) || !SeVoitDansLImage(camera, cercleDuBoss) || !SeVoitDansLImage(camera, pointDuMot)) continue;
+                    s.mots.Actualiser(Capture.LARGEUR, Capture.HAUTEUR);
+                    if (s.mots.MotDuBoss != MotsDesPortes.MOT_DU_BOSS || s.mots.PlaceDuMotDuBoss.Overlaps(panneau)) continue;
+                    if (texteDuMannequin.HasValue && s.mots.PlaceDuMotDuBoss.Overlaps(texteDuMannequin.Value)) continue;
+                    float ecart = EcartEntre(s.mots.PlaceDuMotDuBoss, panneau);
+                    if (!(ecart < ecartAuPanneau)) continue;
+                    ecartAuPanneau = ecart;
+                    meilleure = place;
+                }
+            }
+            return meilleure;
+        }
+
+        // La distance à plat entre deux points.
+        static float Distance2D(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+
+        // L'écart en pixels entre deux rectangles : zéro s'ils se touchent ou se recouvrent.
+        static float EcartEntre(Rect a, Rect b)
+        {
+            float dx = Mathf.Max(0, Mathf.Max(a.xMin - b.xMax, b.xMin - a.xMax));
+            float dy = Mathf.Max(0, Mathf.Max(a.yMin - b.yMax, b.yMin - a.yMax));
+            return Mathf.Sqrt(dx * dx + dy * dy);
+        }
+
         // ----- le cadrage -----
 
         // Le point d'écran de `point` pour la caméra, sur l'écran de la capture : x et y en parts de la largeur et de la hauteur
@@ -520,8 +675,18 @@ namespace Larsen.Captures
         static void VerifierQueCelaSeVoit(Camera camera, string quoi, Vector3 point)
         {
             var e = Ecran(camera, point);
-            if (e.x < MARGE_DES_COTES || e.x > 1 - MARGE_DES_COTES || e.y < MARGE_DU_BAS || e.y > 1 - MARGE_DU_HAUT)
+            if (!DansLeCadre(e))
                 throw new InvalidOperationException(quoi + " sort du cadre : il est en (" + e.x.ToString("0.00") + ", " + e.y.ToString("0.00") + ") de l'image");
+        }
+
+        // Un point d'écran (parts de l'image) est dans le cadre d'un sujet.
+        static bool DansLeCadre(Vector3 e) => !(e.x < MARGE_DES_COTES || e.x > 1 - MARGE_DES_COTES || e.y < MARGE_DU_BAS || e.y > 1 - MARGE_DU_HAUT);
+
+        // Le point est devant la caméra et dans le cadre d'un sujet.
+        static bool SeVoitDansLImage(Camera camera, Vector3 point)
+        {
+            // La caméra regarde vers ses z négatifs.
+            return camera.worldToCameraMatrix.MultiplyPoint(point).z < -camera.nearClipPlane && DansLeCadre(Ecran(camera, point));
         }
 
         // Les pieds, le milieu et la tête d'un corps tenu par un contrôleur de personnage.

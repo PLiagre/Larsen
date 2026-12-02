@@ -66,12 +66,12 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-serie-1", "b-serie-2", "c-serie-3" }));
         }
 
-        // L'écran de mort, puis la salle relancée d'un geste depuis cet écran.
+        // L'écran de mort, la salle relancée d'un geste depuis cet écran, puis l'écran de mort du héros tombé face au boss.
         [Test]
-        public void LeGroupeMortJoueLEcranPuisLaRelance()
+        public void LeGroupeMortJoueLEcranLaRelanceEtLaChuteAuBoss()
         {
             var noms = Capture.ScenariosDuGroupe("mort").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "a-ecran", "b-relancee" }));
+            Assert.That(noms, Is.EqualTo(new[] { "a-ecran", "b-relancee", "c-au-boss" }));
         }
 
         // La spéciale, puis l'ultime, puis la jauge pleine : chacun reprend le héros que le précédent a laissé.
@@ -120,13 +120,14 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-etal", "b-carte", "c-achat", "d-refus", "e-carte-la-plus-large" }));
         }
 
-        // Le boss : les deux cercles, puis le couplet, le refrain, le chancellement, le pont, le final et la chute ; chacun reprend le
-        // combat que le précédent a laissé. Le chancellement se joue avant le pont : vider la dernière part fait tomber le boss.
+        // Le boss : les deux cercles, le mot du boss à côté du panneau des commandes, puis le couplet, le refrain, le chancellement,
+        // le pont, le final et la chute ; chacun reprend le combat que le précédent a laissé. Le chancellement se joue avant le
+        // pont : vider la dernière part fait tomber le boss.
         [Test]
         public void LeGroupeBossJoueSesScenariosDansLOrdreOuIlsSEnchainent()
         {
             var noms = Capture.ScenariosDuGroupe("boss").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "a-cercle", "b-couplet", "c-refrain", "d-chancelle", "e-pont", "f-final", "g-vaincu" }));
+            Assert.That(noms, Is.EqualTo(new[] { "a-cercle", "a-mot-pres-du-panneau", "b-couplet", "c-refrain", "d-chancelle", "e-pont", "f-final", "g-vaincu" }));
         }
 
         // Les corps : le héros en pleine frappe, en plein dash puis en garde, puis le contact, le tireur et le lourd à

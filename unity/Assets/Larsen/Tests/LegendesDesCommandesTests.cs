@@ -382,9 +382,54 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void LaPhraseDeLaVieDitCeQuUnCarreCompteEtCeQuiArriveAuDernier()
+        public void LaPhraseDeLaVieDitQuUnCoupEteintDesCarresEtCeQuiArriveAuDernier()
         {
-            Assert.That(LegendesDesCommandes.PHRASE_DE_LA_VIE, Does.StartWith("Vie").And.Contain("coup reçu").And.Contain("carré").And.Contain("tombe").And.Contain("relance"));
+            Assert.That(LegendesDesCommandes.PHRASE_DE_LA_VIE, Does.StartWith("Vie").And.Contain("coup reçu").And.Contain("carrés").And.Contain("tombe").And.Contain("relance")
+                .And.Not.Contain("un carré"));
+        }
+
+        // Les fautes de la phrase de la vie au regard des dégâts de chaque coup : elle ne dit « un carré » que si tous les
+        // coups en éteignent un seul. Sans aucun dégât lu, la preuve ne prouve rien.
+        public static List<string> FautesDeLaPhraseDeLaVie(string phrase, IReadOnlyCollection<int> degats)
+        {
+            var fautes = new List<string>();
+            if (degats == null || degats.Count == 0)
+            {
+                fautes.Add("aucun dégât lu : la preuve ne prouve rien");
+                return fautes;
+            }
+            if (phrase.Contains("un carré") && degats.Any(d => d != 1))
+                fautes.Add("la phrase dit « un carré » alors que les dégâts sont " + string.Join(", ", degats));
+            return fautes;
+        }
+
+        // Les dégâts d'un coup de chaque type d'ennemi du catalogue livré, puis de chaque attaque du boss.
+        static List<int> DegatsLivres()
+        {
+            var catalogue = TroisEnnemisTests.CatalogueLivre();
+            var degats = new List<int>();
+            foreach (var type in catalogue.types) degats.Add(type.degatsDuCoup);
+            foreach (var attaque in catalogue.boss.attaques) degats.Add(attaque.degatsDuCoup);
+            return degats;
+        }
+
+        [Test]
+        public void LaPhraseDeLaVieDitJusteLesDegatsLivres()
+        {
+            var degats = DegatsLivres();
+            Assert.That(degats.Any(d => d != 1), Is.True, "tous les dégâts livrés valent 1 : la preuve ne prouve rien");
+            Assert.That(FautesDeLaPhraseDeLaVie(LegendesDesCommandes.PHRASE_DE_LA_VIE, degats), Is.Empty,
+                "la phrase de la vie ne dit pas les dégâts livrés (" + string.Join(", ", degats) + ")");
+        }
+
+        [Test]
+        public void LeControleDeLaPhraseDeLaVieSaitEchouer()
+        {
+            const string ancienne = "Vie : un coup reçu éteint un carré. Au dernier, le héros tombe : un geste relance la run, la vie pleine.";
+            Assert.That(FautesDeLaPhraseDeLaVie(ancienne, DegatsLivres()), Is.Not.Empty, "l'ancienne phrase passe avec les dégâts livrés : le contrôle ne sait pas échouer");
+            Assert.That(FautesDeLaPhraseDeLaVie(LegendesDesCommandes.PHRASE_DE_LA_VIE, new List<int>()), Is.Not.Empty, "une liste vide passe : le contrôle ne sait pas échouer");
+            Assert.That(FautesDeLaPhraseDeLaVie(LegendesDesCommandes.PHRASE_DE_LA_VIE, null), Is.Not.Empty, "une liste nulle passe : le contrôle ne sait pas échouer");
+            Assert.That(FautesDeLaPhraseDeLaVie(ancienne, new List<int> { 1, 1, 1 }), Is.Empty, "avec des dégâts tous à 1, « un carré » est vu fautif à tort");
         }
 
         // La sous-phrase qui cite `seuils` : « À 4 de combo, … » pour un seuil, « À 4 et 10 de combo, … » pour deux.
