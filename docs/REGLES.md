@@ -2233,6 +2233,79 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
     se voit pas ou dit autre chose, ou si une marque ou un mot du délai se voit
     encore.
 
+## Le morceau du boss
+
+Le morceau que joue le boss : de synthèse, en quatre sections de quatre mesures, à
+150 battements par minute.
+
+### Les réglages du morceau du boss
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Musique/MorceauDuBoss.asset`,
+et un test garde ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| tempo du morceau | `tempo` | 150 battements par minute |
+| temps d'une mesure | `tempsParMesure` | 4 temps |
+| mesures d'une section | `mesuresParSection` | 4 mesures |
+| graine du bruit de la caisse claire et du charleston | `graineDuBruit` | 6271 |
+| durée de la grosse caisse | `dureeDeLaGrosseCaisse` | 0,18 s |
+| fréquence de départ de la grosse caisse | `frequenceDeDepartDeLaGrosseCaisse` | 150 Hz |
+| fréquence d'arrivée de la grosse caisse | `frequenceDArriveeDeLaGrosseCaisse` | 45 Hz |
+| volume de la grosse caisse | `volumeDeLaGrosseCaisse` | 0,28 |
+| durée de la caisse claire | `dureeDeLaCaisseClaire` | 0,15 s |
+| volume de la caisse claire | `volumeDeLaCaisseClaire` | 0,13 |
+| durée du charleston | `dureeDuCharleston` | 0,04 s |
+| volume du charleston | `volumeDuCharleston` | 0,06 |
+| rapport du chant | `rapportDuChant` | 2 × la fondamentale |
+| durée du chant | `dureeDuChant` | 0,9 s |
+| volume du chant | `volumeDuChant` | 0,07 |
+| rapport de la basse | `rapportDeLaBasse` | 1 × la fondamentale |
+| durée de la basse | `dureeDeLaBasse` | 0,18 s |
+| volume de la basse | `volumeDeLaBasse` | 0,15 |
+| rapport des guitares | `rapportDesGuitares` | 2 × la fondamentale |
+| première note de l'accord | `rapportsDeLAccord[0]` | 1 × la note des guitares |
+| deuxième note de l'accord | `rapportsDeLAccord[1]` | 1,5 × la note des guitares |
+| troisième note de l'accord | `rapportsDeLAccord[2]` | 2 × la note des guitares |
+| durée des guitares | `dureeDesGuitares` | 0,35 s |
+| saturation des guitares | `saturationDesGuitares` | 5 × avant l'écrêtage |
+| volume des guitares | `volumeDesGuitares` | 0,13 |
+| première note des chœurs | `rapportsDesChoeurs[0]` | 4 × la fondamentale |
+| deuxième note des chœurs | `rapportsDesChoeurs[1]` | 4,757 × la fondamentale |
+| troisième note des chœurs | `rapportsDesChoeurs[2]` | 6 × la fondamentale |
+| durée des chœurs | `dureeDesChoeurs` | 1,5 s |
+| volume des chœurs | `volumeDesChoeurs` | 0,1 |
+| nom de la première section | `sections[0].nom` | `couplet` |
+| motif de la grosse caisse du couplet | `sections[0].grosseCaisse` | `x...x...` |
+| motif de la caisse claire du couplet | `sections[0].caisseClaire` | `..x...x.` |
+| motif du charleston du couplet | `sections[0].charleston` | `x.x.x.x.` |
+| fondamentale de la mesure 1 du couplet | `sections[0].fondamentales[0]` | 55 Hz |
+| fondamentale de la mesure 2 du couplet | `sections[0].fondamentales[1]` | 43,654 Hz |
+| fondamentale de la mesure 3 du couplet | `sections[0].fondamentales[2]` | 49 Hz |
+| fondamentale de la mesure 4 du couplet | `sections[0].fondamentales[3]` | 41,203 Hz |
+| nom de la deuxième section | `sections[1].nom` | `refrain` |
+| motif de la grosse caisse du refrain | `sections[1].grosseCaisse` | `x.x.x.x.` |
+| motif de la caisse claire du refrain | `sections[1].caisseClaire` | `..x...x.` |
+| motif du charleston du refrain | `sections[1].charleston` | `xxxxxxxx` |
+| fondamentale de la mesure 1 du refrain | `sections[1].fondamentales[0]` | 65,406 Hz |
+| fondamentale de la mesure 2 du refrain | `sections[1].fondamentales[1]` | 49 Hz |
+| fondamentale de la mesure 3 du refrain | `sections[1].fondamentales[2]` | 55 Hz |
+| fondamentale de la mesure 4 du refrain | `sections[1].fondamentales[3]` | 61,735 Hz |
+| nom de la troisième section | `sections[2].nom` | `pont` |
+| motif de la grosse caisse du pont | `sections[2].grosseCaisse` | `x.......` |
+| motif de la caisse claire du pont | `sections[2].caisseClaire` | `....x...` |
+| motif du charleston du pont | `sections[2].charleston` | `..x...x.` |
+| fondamentale de la mesure 1 du pont | `sections[2].fondamentales[0]` | 41,203 Hz |
+| fondamentale de la mesure 2 du pont | `sections[2].fondamentales[1]` | 43,654 Hz |
+| nom de la quatrième section | `sections[3].nom` | `final` |
+| motif de la grosse caisse du final | `sections[3].grosseCaisse` | `x..x..x.` |
+| motif de la caisse claire du final | `sections[3].caisseClaire` | `..x.x.xx` |
+| motif du charleston du final | `sections[3].charleston` | `xxxxxxxx` |
+| fondamentale de la mesure 1 du final | `sections[3].fondamentales[0]` | 55 Hz |
+| fondamentale de la mesure 2 du final | `sections[3].fondamentales[1]` | 55 Hz |
+| fondamentale de la mesure 3 du final | `sections[3].fondamentales[2]` | 65,406 Hz |
+| fondamentale de la mesure 4 du final | `sections[3].fondamentales[3]` | 73,416 Hz |
+
 ## Les légendes de l'arène
 
 L'arène dit au joueur ce qu'il peut faire et ce qu'il regarde, sans qu'il ait rien

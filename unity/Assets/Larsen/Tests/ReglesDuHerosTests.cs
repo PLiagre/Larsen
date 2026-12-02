@@ -13,10 +13,11 @@ namespace Larsen.Tests
 {
     // Garde les sections « Le héros », « Les ennemis », « Le jugement du temps », « Le combo et les couches » et « Les
     // salles » de docs/REGLES.md, et les sous-sections « Les réglages du seuil » de « Le butin » et « Les réglages de la
-    // run en scène » de « La run » : chacune a son tableau des réglages, qui dit champ par champ la valeur de son asset
+    // run en scène » de « La run » et « Les réglages du morceau du boss » de « Le morceau du boss » : chacune a son
+    // tableau des réglages, qui dit champ par champ la valeur de son asset
     // (et « Les légendes de l'arène » redit ceux du panneau des commandes)
     // (`ReglagesDuHeros`, `ReglagesDeLEnnemi`, `ReglagesDuTemps`, `ReglagesDesCouches`, `ReglagesDeLaSalle`,
-    // `ReglagesDuButin`, `ReglagesDeLaRun`). Chaque champ chiffré de la
+    // `ReglagesDuButin`, `ReglagesDeLaRun`, `ReglagesDuMorceauEnSections`). Chaque champ chiffré de la
     // classe y a sa ligne, aucune ligne ne parle d'un champ qui n'existe pas, et chaque valeur égale celle de l'asset.
     // Un tableau de nombres (`seuils`) a une ligne par case (`seuils[0]`, `seuils[1]`, …), et un `Vector2` deux
     // lignes (`decalage.x`, `decalage.y`). La lecture du tableau, celle des champs chiffrés et la comparaison sont des
@@ -225,6 +226,78 @@ namespace Larsen.Tests
 
             var fautes = Fautes(tableau, champs);
             Assert.That(fautes, Is.Empty, "le tableau de la run en scène de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        const string TITRE_DU_MORCEAU_DU_BOSS = "## Le morceau du boss";
+        const string TITRE_DES_REGLAGES_DU_MORCEAU_DU_BOSS = "### Les réglages du morceau du boss";
+
+        // Une ligne de texte d'une section du morceau : `sections[i].nom` ou l'un des trois motifs.
+        static readonly Regex LIGNE_DE_TEXTE_D_UNE_SECTION = new Regex(@"^sections\[\d+\]\.(nom|grosseCaisse|caisseClaire|charleston)$");
+
+        // Le tableau des réglages du morceau du boss dit, ligne par ligne, ce que dit son asset : chaque champ chiffré de
+        // `ReglagesDuMorceauEnSections` y a sa ligne, chaque case d'un tableau de nombres et chaque fondamentale de chaque
+        // section la sienne, et chaque nom et chaque motif de tambour de chaque section la sienne, comparés comme du texte
+        // (backticks ôtés). Une ligne qui manque, qui dit autre chose, ou qui parle d'une section ou d'un champ que l'asset
+        // n'a pas est une faute. La section « Le morceau du boss » dira d'autres choses : seule la sous-section est lue.
+        [Test]
+        public void LeTableauDuMorceauDuBossEstEgalALAsset()
+        {
+            string chemin = CheminDesRegles;
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = Section(File.ReadAllText(chemin), TITRE_DU_MORCEAU_DU_BOSS);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DU_MORCEAU_DU_BOSS + " »");
+            string sousSection = SousSection(section, TITRE_DES_REGLAGES_DU_MORCEAU_DU_BOSS);
+            Assert.That(sousSection, Is.Not.Null, "la section « Le morceau du boss » n'a pas de sous-section « " + TITRE_DES_REGLAGES_DU_MORCEAU_DU_BOSS + " »");
+
+            var tableau = Tableau(sousSection);
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans la sous-section « Les réglages du morceau du boss » : le contrôle ne prouve rien");
+
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDuMorceauEnSections>(SectionsEnSceneTests.CHEMIN_DU_BOSS);
+            Assert.That(asset, Is.Not.Null, "le morceau du boss n'est pas à " + SectionsEnSceneTests.CHEMIN_DU_BOSS);
+            Assert.That(asset.sections, Is.Not.Null.And.Not.Empty, "le morceau du boss n'a aucune section : le contrôle ne prouve rien");
+
+            var champs = ChampsChiffres(asset);
+            Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
+            var textes = new List<(string champ, string valeur)>();
+            for (int i = 0; i < asset.sections.Length; i++)
+            {
+                var s = asset.sections[i];
+                Assert.That(s, Is.Not.Null, "la section " + i + " du morceau du boss est vide");
+                string prefixe = "sections[" + i + "].";
+                textes.Add((prefixe + "nom", s.nom ?? ""));
+                textes.Add((prefixe + "grosseCaisse", s.grosseCaisse ?? ""));
+                textes.Add((prefixe + "caisseClaire", s.caisseClaire ?? ""));
+                textes.Add((prefixe + "charleston", s.charleston ?? ""));
+                var fondamentales = s.fondamentales ?? new float[0];
+                for (int j = 0; j < fondamentales.Length; j++)
+                    champs.Add((prefixe + "fondamentales[" + j + "]", fondamentales[j]));
+            }
+
+            // Les lignes de texte sortent du tableau avant la comparaison des nombres : `Fautes` ne connaît que des nombres.
+            var nombres = tableau.Where(l => !LIGNE_DE_TEXTE_D_UNE_SECTION.IsMatch(l.Key)).ToDictionary(l => l.Key, l => l.Value);
+            var fautes = Fautes(nombres, champs);
+            fautes.AddRange(FautesDesTextes(tableau, textes));
+            Assert.That(fautes, Is.Empty, "le tableau du morceau du boss de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        // Ce que dit le tableau de faux sur les textes de l'asset : une ligne par texte qui manque ou qui diffère (la valeur
+        // du tableau, backticks ôtés, doit être égale au texte), et par ligne de texte de section que l'asset n'a pas.
+        static List<string> FautesDesTextes(Dictionary<string, string> tableau, IEnumerable<(string champ, string valeur)> textes)
+        {
+            var fautes = new List<string>();
+            var connus = new HashSet<string>();
+            foreach (var (champ, valeur) in textes)
+            {
+                connus.Add(champ);
+                if (!tableau.TryGetValue(champ, out string dit))
+                    fautes.Add(champ + " : le tableau n'a pas de ligne ; l'asset dit « " + valeur + " »");
+                else if (dit.Replace("`", "") != valeur)
+                    fautes.Add(champ + " : le tableau dit « " + dit.Replace("`", "") + " » ; l'asset dit « " + valeur + " »");
+            }
+            foreach (var champ in tableau.Keys)
+                if (LIGNE_DE_TEXTE_D_UNE_SECTION.IsMatch(champ) && !connus.Contains(champ))
+                    fautes.Add(champ + " : le tableau dit « " + tableau[champ].Replace("`", "") + " » ; l'asset n'a pas ce champ");
+            return fautes;
         }
 
         // Aucun champ chiffré de l'asset des réglages de la run n'est à 0 ou négatif (« non réglé »), et les couleurs se
