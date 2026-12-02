@@ -1,0 +1,14 @@
+{
+  "id": "decor-etal-marchand",
+  "categorie": "3d",
+  "classe": "decor",
+  "slot": "decor:etal-marchand",
+  "fournisseur": "blender",
+  "hauteur_cible_m": 0.2,
+  "budget_triangles": 4000,
+  "effet_joueur": false,
+  "lods": false,
+  "script_blender": "generer.py",
+  "sortie": "unity/Assets/Larsen/Assets/3d/decors/etal-marchand",
+  "prompt": "Modèle 3D procédural stylisé (Blender 5.2 LTS, sans IA générative) de l'étal du marchand de la halte de Larsen : banc bas d'amplificateurs de récupération et de fer nordique forgé (7,3 m en X, 1,3 m en Y, 0,20 m en Z, plateau chanfreiné de 0,10 m en acier sombre bleuté), posé sur quatre patins en fer forgé au sol (Z = 0), renforcé aux extrémités par des équerres d'angle rivetées en patine rouille très désaturée et poignées de transport latérales. Façade avant (-Y) inclinée en retour de scène intégrant trois grilles de baffles sous les emplacements et deux caissons double haut-parleur de récupération avec grilles de protection, potentiomètres hexagonaux et barres témoins cyan froid. Trois socles acoustiques circulaires légèrement surélevés (X = -3,0 m, 0,0 m, +3,0 m, Y = 0,0 m, hauteur ≤ 0,16 m afin de dégager les objets posés à 0,5 m) à couronne en fer forgé, fin liseré émissif bleu glacier/cyan froid, quatre griffes radiales et nervures runiques géométriques originales, reliés par un bus lumineux cyan et des câbles blindés. Identité originale, matériaux PBR Principled BSDF autonomes sans aucune teinte de la plage danger rouge/orangé."
+}
