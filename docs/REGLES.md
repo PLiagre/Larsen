@@ -1992,8 +1992,13 @@ attaque, ni un temps, ni une phase.
   - **renvoyé** : le cœur retire `renvoi` (40 points) à la part entendue et étourdit
     le boss `etourdissement` temps (2), et le corps s'éclaire ;
   - **traversé, bloqué ou évité** : personne ne perd rien ;
-  - **touché** : le héros perd les dégâts de l'attaque, et retient « le boss »
-    comme dernier coup.
+  - **touché** : le héros perd les dégâts de l'attaque (`degatsDuCoup` : 1 pour
+    la frappe et la salve, 2 pour l'onde), une seule fois, et retient « le boss »
+    comme dernier coup. Chaque zone se résout une fois : deux zones qui couvrent
+    le héros ensemble comptent chacune une fois, jamais plus. Le héros immobile,
+    avec sa vie livrée (5), perd donc un carré à chaque frappe de la première
+    phase, aux temps 15, 19, 23, 27 et 31 du morceau du boss (une frappe tous les
+    4 temps, 1,6 s à 150 battements par minute), et tombe à la cinquième.
   
   Si le combat est suspendu à l'instant de la résolution, le coup est perdu. Aucune
   attaque ne retire son effet à un geste hors du temps.
@@ -2086,6 +2091,18 @@ l'échantillon près, le combo, la salle, la run du jeu, le boss livré.
   - seules les zones portent la matière du danger : ni le corps, ni le cercle ;
   - le boss marche à sa vitesse et s'arrête au contact, aux peaux des deux corps
     près.
+- `CoupsDuBossTests`, le héros immobile dans la zone :
+  - avec sa vie livrée, à 48 000 et 44 100 Hz, par tampons de 256, 512 et 1 024,
+    à des images de 7 à 33 ms, et avec une image de 2 s qui couvre une frappe et
+    sa résolution : après chaque coup « touché », la vie baisse exactement des
+    dégâts de son attaque ; le héros compte autant de coups reçus que de coups
+    touchés et ne perd rien d'autre ; les carrés tombent aux frappes que le plan
+    donne après le répit (la fin du répit, la partition de la première phase,
+    les annonces et les dégâts, jamais un chiffre du test), jusqu'à la chute ;
+  - l'onde touchée retire ses dégâts une fois ; au final, deux zones qui couvrent
+    le héros ensemble se résolvent chacune une fois ;
+  - un relevé sans coup touché, un coup compté deux fois, une frappe qui retire
+    deux carrés, un coup reçu en trop et un carré décalé d'un temps sont vus.
 - `PhasesDuBossTests` :
   - une part vidée demande la section suivante une seule fois, quels que soient les
     coups suivants ;
