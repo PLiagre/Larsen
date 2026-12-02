@@ -5486,6 +5486,32 @@ décor est une peau, il ne bouge rien au jeu. Ce qui n'a pas encore son modèle
 garde sa forme simple. Les chiffres vivent dans
 `unity/Assets/Larsen/Studio/Resources/ReglagesDuDecor.asset`.
 
+Le butin du seuil et de l'étal est dit dans « Le seuil » et « L'étal en
+scène ». Le décor se lit au catalogue sous quatre clés ; chaque modèle est
+posé une fois, ramené pour tenir dans la boîte de sa cible en gardant ses
+proportions, et posé au bas de cette boîte :
+
+- **`decor:porte-arene`** habille les deux portes de la salle, dans la boîte de
+  leur pan de mur. Fermée, la porte montre le modèle et son pan reste éteint ;
+  ouverte, elle ne montre rien, comme aujourd'hui.
+- **`decor:etal-marchand`** habille le plateau de l'étal, dans son emprise, sa
+  hauteur bornée au bas des objets posés dessus (`hauteurDeLObjet` moins la
+  moitié de `tailleDeLObjet`, 0,25 m) : il ne cache jamais un objet. Le plateau
+  s'éteint, le modèle se retire avec lui, et un étal d'un autre nombre de
+  places le fait reposer à sa nouvelle taille.
+- **`decor:mannequin`** habille le mannequin, dans les bornes de sa forme simple,
+  qui s'éteint. Il garde son nom au-dessus de lui, et son éclair blanc au coup
+  reçu peint le modèle.
+- **`decor:pilier-ampli`** pose un pilier à chaque place de `placesDesPiliers`,
+  sur le sol de la salle, dans une boîte de `coteDUnPilier` de côté et
+  `hauteurDUnPilier` de haut. Les places sont hors du sol jouable et de ses
+  bords, au nord et à l'est, du côté opposé à la caméra, qui regarde l'arène
+  depuis son coin sud-ouest : un pilier ne cache jamais le combat.
+
+**Le décor ne change jamais le jeu** : aucun modèle n'a de collision, et les
+portes, l'étal et le mannequin gardent leur corps d'origine. Une porte fermée
+arrête le héros par son corps, qu'elle montre son pan ou son modèle.
+
 ### Les réglages du décor
 
 Ces chiffres vivent dans
@@ -5496,16 +5522,17 @@ ce tableau égal à l'asset.
 |---|---|---|
 | côté du socle sous un objet du butin | `coteDuSocle` | 0,7 m |
 | épaisseur du socle | `epaisseurDuSocle` | 0,08 m |
-| premier pilier, x du sol | `placesDesPiliers[0].x` | -11,5 m |
+| premier pilier, x du sol | `placesDesPiliers[0].x` | -6 m |
 | premier pilier, z du sol | `placesDesPiliers[0].y` | 12 m |
-| deuxième pilier, x du sol | `placesDesPiliers[1].x` | -7,5 m |
+| deuxième pilier, x du sol | `placesDesPiliers[1].x` | 6 m |
 | deuxième pilier, z du sol | `placesDesPiliers[1].y` | 12 m |
-| troisième pilier, x du sol | `placesDesPiliers[2].x` | 7,5 m |
-| troisième pilier, z du sol | `placesDesPiliers[2].y` | 12 m |
-| quatrième pilier, x du sol | `placesDesPiliers[3].x` | 11,5 m |
-| quatrième pilier, z du sol | `placesDesPiliers[3].y` | 12 m |
+| troisième pilier, x du sol | `placesDesPiliers[2].x` | 12 m |
+| troisième pilier, z du sol | `placesDesPiliers[2].y` | 6 m |
+| quatrième pilier, x du sol | `placesDesPiliers[3].x` | 12 m |
+| quatrième pilier, z du sol | `placesDesPiliers[3].y` | -6 m |
 | côté de la boîte d'un pilier | `coteDUnPilier` | 1,2 m |
 | hauteur d'un pilier | `hauteurDUnPilier` | 4 m |
 
-Les piliers sont au-delà du mur nord, derrière les portes, du côté opposé à la
-caméra : hors du sol jouable.
+Les deux premiers piliers sont au-delà du mur nord, de part et d'autre des
+portes et loin d'elles ; les deux autres au-delà du mur est. Tous sont du côté
+opposé à la caméra, hors du sol jouable.

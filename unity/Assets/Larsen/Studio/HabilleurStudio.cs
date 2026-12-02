@@ -27,6 +27,11 @@ namespace Larsen
         public const string NOM_SOCLE = "Socle de l'objet";
         public const string PREFIXE_OBJET = "objet:";
         public const string PREFIXE_ARME = "arme:";
+        public const string CLE_PORTE = "decor:porte-arene";
+        public const string CLE_ETAL = "decor:etal-marchand";
+        public const string CLE_MANNEQUIN = "decor:mannequin";
+        public const string CLE_PILIER = "decor:pilier-ampli";
+        public const string NOM_DECOR = "Décor du Studio";
         const string PREFIXE_SILHOUETTE = "Silhouette";
         static readonly float MOITIE = new Rect(0, 0, 1, 1).center.x;
         static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
@@ -39,9 +44,14 @@ namespace Larsen
         readonly Dictionary<string, int> indexVariations = new Dictionary<string, int>();
         // L'objet que chaque forme du butin montrait quand elle a été habillée (ou rendue à sa forme simple).
         readonly Dictionary<GameObject, Objet> objetsMontres = new Dictionary<GameObject, Objet>();
+        // L'échelle de chaque plateau d'étal quand il a été habillé : un plateau qui change de taille est rhabillé.
+        readonly Dictionary<GameObject, Vector3> plateauxHabilles = new Dictionary<GameObject, Vector3>();
         ButinDuSeuil[] seuils;
         MarchandDeLaHalte[] marchands;
-        bool butinCherche;
+        ControleDeLaSalle[] salles;
+        Mannequin[] mannequins;
+        GameObject piliers;
+        bool sceneCherchee;
         ControleDuHeros herosSuivi;
         int coupsPortesConnus;
         AudioSource sourceAudio;
@@ -76,7 +86,9 @@ namespace Larsen
         {
             habilles.Clear();
             objetsMontres.Clear();
-            butinCherche = false;
+            plateauxHabilles.Clear();
+            piliers = null;
+            sceneCherchee = false;
             DetacherHeros();
             AppliquerDansLaScene();
         }
@@ -96,6 +108,7 @@ namespace Larsen
             }
             AppliquerAuxEnnemis();
             AppliquerAuButin();
+            AppliquerAuDecor();
         }
 
         public void AppliquerDansLaScene()
@@ -104,6 +117,7 @@ namespace Larsen
             AppliquerAuHeros();
             AppliquerAuxEnnemis();
             AppliquerAuButin();
+            AppliquerAuDecor();
         }
 
         // Suit l'objet que montre chaque forme du seuil et de l'étal : une forme dont l'objet a changé depuis la dernière
@@ -111,12 +125,12 @@ namespace Larsen
         public void AppliquerAuButin()
         {
             if (catalogue == null || catalogue.objets == null || catalogue.objets.Count == 0) return;
-            ChercherLeButin();
+            ChercherLaScene();
             foreach (var seuil in seuils)
             {
                 if (seuil == null)
                 {
-                    butinCherche = false;
+                    sceneCherchee = false;
                     continue;
                 }
                 if (seuil.reglages == null) continue;
@@ -126,7 +140,7 @@ namespace Larsen
             {
                 if (marchand == null)
                 {
-                    butinCherche = false;
+                    sceneCherchee = false;
                     continue;
                 }
                 var teintes = marchand.seuil;
@@ -140,14 +154,185 @@ namespace Larsen
             }
         }
 
-        // Retrouve une fois par scène le seuil et l'étal ; un composant détruit fait chercher de nouveau.
-        void ChercherLeButin()
+        // Retrouve une fois par scène le seuil, l'étal, les salles et le mannequin ; un composant détruit fait chercher de
+        // nouveau.
+        void ChercherLaScene()
         {
-            if (butinCherche && seuils != null && marchands != null) return;
+            if (sceneCherchee && seuils != null) return;
             seuils = Object.FindObjectsByType<ButinDuSeuil>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             marchands = Object.FindObjectsByType<MarchandDeLaHalte>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-            butinCherche = true;
+            salles = Object.FindObjectsByType<ControleDeLaSalle>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            mannequins = Object.FindObjectsByType<Mannequin>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            sceneCherchee = true;
         }
+
+        // Habille le décor de la scène des modèles du catalogue, chacun une fois : les deux portes de chaque salle
+        // (`decor:porte-arene`), le mannequin (`decor:mannequin`), le plateau de l'étal (`decor:etal-marchand`), rhabillé
+        // quand il change de taille, et les piliers (`decor:pilier-ampli`), posés aux places des réglages du décor. Sans
+        // modèle pour une clé, sa cible garde sa forme simple.
+        public void AppliquerAuDecor()
+        {
+            if (catalogue == null || catalogue.objets == null || catalogue.objets.Count == 0) return;
+            ChercherLaScene();
+            var modeleDesPortes = catalogue.ModeleObjet(CLE_PORTE);
+            var modeleDuPilier = catalogue.ModeleObjet(CLE_PILIER);
+            foreach (var salle in salles)
+            {
+                if (salle == null)
+                {
+                    sceneCherchee = false;
+                    continue;
+                }
+                if (modeleDesPortes != null)
+                {
+                    foreach (var porte in new[] { salle.porte, salle.secondePorte })
+                        if (porte != null && habilles.Add(porte.GetInstanceID())) HabillerPorte(porte, modeleDesPortes);
+                }
+                if (modeleDuPilier != null && decor != null && piliers == null)
+                    piliers = PoserLesPiliers(salle.gameObject.scene, modeleDuPilier, decor, MarchandDeLaHalte.SolDe(salle));
+            }
+
+            var modeleDuMannequin = catalogue.ModeleObjet(CLE_MANNEQUIN);
+            foreach (var mannequin in mannequins)
+            {
+                if (mannequin == null)
+                {
+                    sceneCherchee = false;
+                    continue;
+                }
+                if (modeleDuMannequin != null && habilles.Add(mannequin.GetInstanceID())) HabillerMannequin(mannequin, modeleDuMannequin);
+            }
+
+            var modeleDeLEtal = catalogue.ModeleObjet(CLE_ETAL);
+            if (modeleDeLEtal == null) return;
+            foreach (var marchand in marchands)
+            {
+                if (marchand == null || marchand.seuil == null || marchand.seuil.reglages == null) continue;
+                var plateau = marchand.Plateau;
+                if (plateau == null) continue;
+                var echelle = plateau.transform.localScale;
+                if (plateauxHabilles.TryGetValue(plateau, out var habillee) && habillee == echelle) continue;
+                plateauxHabilles[plateau] = echelle;
+                HabillerPlateau(plateau, modeleDeLEtal, marchand.seuil.reglages);
+            }
+        }
+
+        // Pose le modèle d'une porte dans la boîte de son pan de mur : fermée, il se montre à la place du pan, que la porte
+        // garde éteint (`FormeSimpleCachee`) ; ouverte, rien ne se voit. Son corps ne change pas.
+        public static GameObject HabillerPorte(Porte porte, GameObject modele)
+        {
+            if (porte == null || !BoiteDuMaillage(porte.transform, out var taille, out var bas)) return null;
+            var pose = Ramener(porte.transform, modele, taille, bas);
+            if (pose == null) return null;
+            porte.FormeSimpleCachee = true;
+            var propre = porte.GetComponent<Renderer>();
+            if (propre != null) propre.enabled = false;
+            foreach (var rendu in pose.GetComponentsInChildren<Renderer>(true)) rendu.enabled = !porte.Ouverte;
+            return pose;
+        }
+
+        // Pose le modèle du mannequin dans les bornes de sa forme simple, qui s'éteint ; son corps, son nom et son éclair
+        // restent.
+        public static GameObject HabillerMannequin(Mannequin mannequin, GameObject modele)
+        {
+            if (mannequin == null || !BoiteDuMaillage(mannequin.transform, out var taille, out var bas)) return null;
+            var pose = Ramener(mannequin.transform, modele, taille, bas);
+            if (pose == null) return null;
+            var propre = mannequin.GetComponent<Renderer>();
+            if (propre != null) propre.enabled = false;
+            return pose;
+        }
+
+        // Pose le modèle de l'étal dans l'emprise du plateau, posé au bas du plateau, sa hauteur bornée au bas des objets
+        // de l'étal (`hauteurDeLObjet` moins la moitié de `tailleDeLObjet`) : il ne cache jamais un objet. Le plateau
+        // s'éteint, et le modèle se cache avec lui.
+        public static GameObject HabillerPlateau(GameObject plateau, GameObject modele, ReglagesDuButin butin)
+        {
+            if (plateau == null || butin == null || !BoiteDuMaillage(plateau.transform, out var taille, out var bas)) return null;
+            taille.y = butin.hauteurDeLObjet - butin.tailleDeLObjet * MOITIE;
+            if (!(taille.y > 0)) return null;
+            var pose = Ramener(plateau.transform, modele, taille, bas);
+            if (pose == null) return null;
+            var propre = plateau.GetComponent<Renderer>();
+            if (propre != null) propre.enabled = false;
+            return pose;
+        }
+
+        // Pose sous une racine (`Décor du Studio`), dans `scene`, un pilier à chaque place des réglages du décor : le modèle
+        // ramené dans une boîte de `coteDUnPilier` × `hauteurDUnPilier` × `coteDUnPilier`, posé au sol `sol`. Nulle sans
+        // place ni modèle.
+        public static GameObject PoserLesPiliers(Scene scene, GameObject modele, ReglagesDuDecor decor, float sol)
+        {
+            if (modele == null || decor == null || decor.placesDesPiliers == null || decor.placesDesPiliers.Length == 0) return null;
+            var racine = new GameObject(NOM_DECOR);
+            if (scene.IsValid() && scene.isLoaded) SceneManager.MoveGameObjectToScene(racine, scene);
+            var boite = new Vector3(decor.coteDUnPilier, decor.hauteurDUnPilier, decor.coteDUnPilier);
+            for (int i = 0; i < decor.placesDesPiliers.Length; i++)
+            {
+                var place = decor.placesDesPiliers[i];
+                var pilier = new GameObject("Pilier " + (i + 1)).transform;
+                pilier.SetParent(racine.transform, false);
+                pilier.position = new Vector3(place.x, sol, place.y);
+                Ramener(pilier, modele, boite, Vector3.zero);
+            }
+            return racine;
+        }
+
+        // La boîte du maillage de `cible` dans son propre repère, en mètres : sa taille, et le milieu de sa face du bas
+        // depuis son pivot. Faux sans maillage.
+        public static bool BoiteDuMaillage(Transform cible, out Vector3 taille, out Vector3 bas)
+        {
+            taille = bas = Vector3.zero;
+            var filtre = cible.GetComponent<MeshFilter>();
+            if (filtre == null || filtre.sharedMesh == null) return false;
+            var bornes = filtre.sharedMesh.bounds;
+            var echelle = cible.lossyScale;
+            echelle = new Vector3(Mathf.Abs(echelle.x), Mathf.Abs(echelle.y), Mathf.Abs(echelle.z));
+            taille = Vector3.Scale(bornes.size, echelle);
+            bas = Vector3.Scale(bornes.center, echelle) - Vector3.up * (taille.y * MOITIE);
+            return true;
+        }
+
+        // Pose `modele` sous `parent` dans une boîte de `taille` mètres, dans le repère du parent, le milieu de sa face du
+        // bas à `bas` du pivot. Un support (`ModeleStudio`) annule l'échelle du parent, qui peut ne pas être la même sur
+        // ses trois axes : le modèle garde ses proportions, ramené pour tenir dans la boîte et en toucher un côté, posé au
+        // bas de la boîte, sans collision. Un ancien support est retiré. Nul, sans rien changer, si le modèle n'a aucun rendu.
+        public static GameObject Ramener(Transform parent, GameObject modele, Vector3 taille, Vector3 bas)
+        {
+            if (parent == null || modele == null) return null;
+            var instance = Instantiate(modele);
+            RetirerLesCollisions(instance);
+            instance.transform.position = Vector3.zero;
+            float facteur = float.PositiveInfinity;
+            if (Bornes(instance, out var bornes))
+            {
+                for (int i = 0; i < 3; i++)
+                    if (bornes.size[i] > 0) facteur = Mathf.Min(facteur, taille[i] / bornes.size[i]);
+            }
+            if (float.IsInfinity(facteur) || !(facteur > 0))
+            {
+                Detruire(instance);
+                return null;
+            }
+            RetirerEnfant(parent, NOM_MODELE);
+
+            var support = new GameObject(NOM_MODELE).transform;
+            support.SetParent(parent, false);
+            var echelle = parent.lossyScale;
+            support.localScale = new Vector3(Inverse(echelle.x), Inverse(echelle.y), Inverse(echelle.z));
+
+            // Racine à l'origine : les bornes, prises dans le repère du support, grandissent autour d'elle.
+            var rotation = instance.transform.rotation;
+            var echelleDuModele = instance.transform.localScale;
+            instance.transform.SetParent(support, false);
+            instance.transform.localRotation = rotation;
+            instance.transform.localScale = echelleDuModele * facteur;
+            var centre = bornes.center * facteur;
+            instance.transform.localPosition = bas - new Vector3(centre.x, centre.y - bornes.extents.y * facteur, centre.z);
+            return support.gameObject;
+        }
+
+        static float Inverse(float v) => Mathf.Approximately(v, 0) ? 1 : 1 / v;
 
         // `forme` montre `objet` : si ce n'est plus celui qu'elle montrait, elle prend son modèle, ou sa forme simple.
         void Suivre(GameObject forme, Objet objet, ButinDuSeuil teintes)

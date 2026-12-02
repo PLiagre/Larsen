@@ -15,9 +15,9 @@ MonoBehaviour:
   coteDuSocle: 0.7
   epaisseurDuSocle: 0.08
   placesDesPiliers:
-  - {x: -11.5, y: 12}
-  - {x: -7.5, y: 12}
-  - {x: 7.5, y: 12}
-  - {x: 11.5, y: 12}
+  - {x: -6, y: 12}
+  - {x: 6, y: 12}
+  - {x: 12, y: 6}
+  - {x: 12, y: -6}
   coteDUnPilier: 1.2
   hauteurDUnPilier: 4
