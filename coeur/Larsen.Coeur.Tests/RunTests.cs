@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 
 namespace Larsen.Coeur.Tests
@@ -423,6 +425,72 @@ namespace Larsen.Coeur.Tests
             IReadOnlyList<string> fautes = Fautes(run.Recit);
 
             Assert.That(fautes.Any(f => f.Contains("en cours")), string.Join(" | ", fautes));
+        }
+
+        // ------------------------------- les règles écrites
+
+        // Le tableau « Les chiffres de la run » de docs/REGLES.md, clé → nombre en tête de la valeur (« 4 salles, tirées
+        // dans une liste de 6 » donne 4) : les lignes dont la deuxième colonne est une clé entre accents graves.
+        private static Dictionary<string, double> TableauDesChiffres(string regles)
+        {
+            List<string> lignes = regles.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+            int section = lignes.FindIndex(l => l.TrimEnd() == "## La run");
+            Assert.That(section, Is.GreaterThanOrEqualTo(0), "docs/REGLES.md n'a pas de section « La run »");
+            int debut = lignes.FindIndex(section, l => l.TrimEnd() == "### Les chiffres de la run");
+            Assert.That(debut, Is.GreaterThan(section), "la section « La run » n'a pas de « Les chiffres de la run »");
+            int fin = lignes.FindIndex(debut + 1, l => l.StartsWith("#"));
+            var tableau = new Dictionary<string, double>();
+            foreach (string ligne in lignes.Skip(debut).Take((fin < 0 ? lignes.Count : fin) - debut))
+            {
+                string[] colonnes = ligne.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
+                if (!ligne.TrimStart().StartsWith("|") || colonnes.Length < 3 || !Regex.IsMatch(colonnes[1], "^`[^`]+`$"))
+                {
+                    continue;
+                }
+                Match nombre = Regex.Match(colonnes[2], @"^[0-9]+([,.][0-9]+)?");
+                Assert.That(nombre.Success, $"la valeur « {colonnes[2]} » de {colonnes[1]} ne commence pas par un nombre");
+                string cle = colonnes[1].Trim('`');
+                Assert.That(tableau.ContainsKey(cle), Is.False, $"{cle} est écrit deux fois dans le tableau");
+                tableau.Add(cle, double.Parse(nombre.Value.Replace(',', '.'), CultureInfo.InvariantCulture));
+            }
+            return tableau;
+        }
+
+        [Test]
+        public void LeTableauDesChiffresDeLaRunEstLeFichierDEssai()
+        {
+            PlanDeRun plan = PlanDEssai();
+            var attendu = new Dictionary<string, double>();
+            for (int i = 0; i < plan.Series.Count; i++)
+            {
+                attendu[PlanDeRun.CleSerie + " " + (i + 1).ToString(CultureInfo.InvariantCulture)] = plan.Series[i].SallesJouees;
+            }
+            attendu[PlanDeRun.CleGain + " " + PlanDeRun.MotSalle] = plan.GainParSalle;
+            attendu[PlanDeRun.CleGain + " " + PlanDeRun.MotCuivre] = plan.GainDuCuivre;
+            foreach (Rarete rarete in new[] { Rarete.Commun, Rarete.Rare, Rarete.Legendaire })
+            {
+                attendu[PlanDeRun.ClePrix + " " + Butin.Nom(rarete)] = plan.Prix(rarete);
+            }
+            string chemin = Path.Combine(DossierDuCoeur.Racine(), "..", "docs", "REGLES.md");
+            Assert.That(File.Exists(chemin), $"docs/REGLES.md est introuvable à {chemin}");
+
+            Dictionary<string, double> tableau = TableauDesChiffres(File.ReadAllText(chemin));
+
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau : le contrôle ne prouve rien");
+            Assert.That(tableau, Is.EquivalentTo(attendu), "le tableau de docs/REGLES.md dit autre chose que coeur/runs/essai.txt");
+        }
+
+        [Test]
+        public void UnTableauDesChiffresQuiDitAutreChoseQueLeFichierEstVu()
+        {
+            const string regles =
+                "## La run\n\n### Les chiffres de la run\n\n| réglage | clé | valeur |\n|---|---|---|\n" +
+                "| salles jouées de la série 1 | `serie 1` | 4 salles, tirées dans une liste de 6 |\n| cuivre par salle nettoyée | `gain salle` | 11 cuivre |\n\n### Ses preuves\n\n| a | `b` | 9 |\n";
+
+            Dictionary<string, double> tableau = TableauDesChiffres(regles);
+
+            Assert.That(tableau, Is.EquivalentTo(new Dictionary<string, double> { ["serie 1"] = 4, ["gain salle"] = 11 }), "le tableau s'arrête à la sous-section suivante");
+            Assert.That(tableau["gain salle"], Is.Not.EqualTo(PlanDEssai().GainParSalle));
         }
     }
 }

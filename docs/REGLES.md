@@ -2897,6 +2897,21 @@ relié, ou le fichier refusé, rien ne s'ajoute.
   générateur de la plateforme : le contrôle `ProjetSansUnity` refuse les deux
   dans les sources du cœur.
 
+**Le tirage d'un emplacement** est celui des portes et des étals de la run
+(« La run ») : il ne prend que les objets de cet emplacement qui ne sont ni
+portés ni réservés (l'objet posé sur le seuil, ceux de l'étal). Sa rareté suit
+les poids des seules raretés qui y ont encore un tel objet : une rareté épuisée
+laisse sa part aux autres selon leurs poids, sans repli vers celle d'en
+dessous. Avec le légendaire de l'arme porté, le commun sort à 60 / 90 et le
+rare à 30 / 90 ; avec les deux communs de l'arme réservés, le rare sort à
+30 / 40 et le légendaire à 10 / 40. Une rareté de poids nul ne sort jamais.
+Sans objet libre d'une rareté de poids non nul, l'emplacement n'est pas
+tirable et le tirage ne rend rien. Il n'a pas de plancher, et compte comme un
+tirage de la tentative : le plancher « au moins rare » ne revient pas après
+lui. Savoir si un emplacement est tirable ne consomme pas le hasard.
+`Equipement` sait aussi retirer l'objet d'un emplacement et le rendre : la
+reprise d'un achat à l'étal s'en sert.
+
 ### Le seuil
 
 Ce que le héros porte vit dans `EquipementDuHeros`, qui lit le fichier du jeu
@@ -3257,3 +3272,257 @@ il dit si une couche de plus lui fait préférer un rare à un commun plus fort,
 si la carte suffit à choisir (« +4 dégâts », « à la place de : … », « +1 couche
 · +2 dégâts »), si +4 points ou +1 m de dash déforment le combat, et s'il voit
 sans lire que la jauge de l'ultime a perdu deux crans avec le talisman commun.
+
+## La run
+
+Une run est une suite de séries de salles coupées de haltes. Après chaque
+salle, des portes promettent la récompense de la salle suivante : un objet pour
+un emplacement nommé, ou du cuivre. Le cuivre s'amasse dans une bourse, se
+dépense à l'étal d'une halte, et se perd à la mort. Le code vit dans le cœur,
+en C# sans Unity (`coeur/Larsen.Coeur/PlanDeRun.cs`, `RunRefusee.cs`, `Run.cs`,
+`Bourse.cs`, `Etal.cs`, `RecitDeRun.cs`, `JoueurDeRun.cs`,
+`EpreuveDeLaRun.cs`), et tous les chiffres dans un fichier de run. Rien ne se
+joue encore en scène ni à l'écran : le fichier de run du jeu et ce que le
+joueur voit des portes et de la halte viennent avec leurs propres fiches.
+
+### Le fichier de run
+
+Un fichier texte UTF-8 (avec ou sans marque d'ordre des octets, fins de ligne
+Windows ou Linux), **une série ou un réglage par ligne**, dans l'ordre qu'on
+veut ; seules les séries gardent l'ordre du fichier, celui où elles se jouent.
+`#` ouvre un commentaire jusqu'à la fin de la ligne. Les lignes vides sont
+ignorées. Les mots s'écrivent en minuscules, sans accent ; les nombres sont des
+entiers.
+
+```
+serie <salles jouées> : <salle> …
+gain salle <cuivre>
+gain cuivre <cuivre>
+prix <rareté> <cuivre>
+```
+
+| ligne | unité | sens |
+|---|---|---|
+| `serie` | salles, un entier ≥ 1, au plus le nombre de salles listées ; puis des noms | une série : combien de salles elle joue, tirées sans remise dans sa liste |
+| `gain salle` | cuivre, un entier ≥ 0 | le cuivre gagné par salle nettoyée |
+| `gain cuivre` | cuivre, un entier ≥ 0 | le cuivre gagné en plus derrière une porte « cuivre » |
+| `prix` | cuivre, un entier ≥ 0, une ligne par rareté | le prix à l'étal d'un objet de cette rareté |
+
+**La halte n'a pas de ligne** : il y en a une entre deux séries, puis la fin
+suit la dernière. Un nom de salle s'écrit en lettres, chiffres, tirets et
+tirets bas, et n'apparaît qu'une fois dans tout le fichier : aucune salle ne
+revient dans une run.
+
+Le fichier d'essai, `coeur/runs/essai.txt`, sert aux tests et au relevé :
+trois séries de quatre salles, chacune tirée dans sa liste de six, donc deux
+haltes et douze salles ; ses chiffres sont dans « Les chiffres de la run ».
+
+### Un fichier refusé
+
+Un fichier faux est refusé à la lecture, avec sa raison et sa ligne (-1 quand
+aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés :
+
+- un fichier introuvable ; un fichier vide (ni série ni réglage) ; un fichier
+  sans série ;
+- une clé inconnue, majuscule comprise, ou une ligne sans clé ;
+- une série vide (aucune salle après « : »), sans « : », qui ne dit pas combien
+  de salles elle joue, avec deux nombres, au nombre illisible (des lettres, un
+  décimal), qui joue moins d'une salle, ou qui demande plus de salles qu'elle
+  n'en liste ;
+- une salle mal écrite, nommée deux fois (dans une série ou dans deux : le
+  refus donne la ligne de la première) ;
+- une salle que le jeu ne connaît pas, quand il donne la liste de ses salles ;
+- un gain ou un prix manquant, donné deux fois, négatif, illisible (des lettres,
+  un décimal, une virgule, un signe plus), sans valeur ou avec une valeur de
+  trop ; un gain autre que `salle` et `cuivre` ; le prix d'une rareté inconnue.
+
+### Le déroulé
+
+- **Les séries se jouent dans l'ordre du fichier.** Les salles de chaque série
+  sont tirées sans remise dans sa liste, au départ de la run.
+- **Une salle nettoyée paie** le gain de la salle, plus le gain du cuivre si sa
+  porte promettait du cuivre, et **pose sur le seuil l'objet que sa porte
+  promettait**, tiré à cet instant (« Le tirage d'un emplacement »). Sur le
+  seuil, le même geste qu'au butin échange l'objet posé avec celui que porte
+  son emplacement, et l'objet laissé disparaît quand la porte est passée.
+- **La première salle de la run** donne un objet de tout emplacement, au moins
+  rare, comme le premier tirage d'une tentative (« Le tirage »). La première
+  salle d'une série suivante reçoit ce que promettait la porte de la halte.
+- **Après chaque salle sauf la dernière de sa série, deux portes** aux
+  récompenses différentes, tirées parmi le cuivre et un objet de chaque
+  emplacement du butin (arme, armure, talisman). Elles sont tirées **sans
+  poids** : chaque récompense possible a la même chance.
+- **La dernière salle d'une série n'a qu'une porte, vers la halte ; la dernière
+  de la run, vers la fin.**
+- **La halte** dresse un étal, puis rouvre deux portes vers la première salle
+  de la série suivante.
+- Tout le hasard de la run sort d'un seul générateur à graine du cœur, dans
+  l'ordre où elle le demande : les salles, puis les objets, les portes et les
+  étals. La même graine et les mêmes choix redonnent la même run.
+
+### Une porte ne promet que ce qu'elle peut tenir
+
+- **Un emplacement n'est proposé que s'il a un objet ni porté ni réservé**,
+  d'une rareté de poids non nul. Les portes d'une salle sont tirées quand elle
+  est nettoyée, l'objet du seuil encore au sol : **il est réservé**. À la halte,
+  **les objets de l'étal sont réservés**. Ce que le héros fait ensuite (équiper
+  l'objet du seuil, reprendre l'ancien, acheter, reprendre un achat) ne fait que
+  libérer des objets : la porte tient toujours. Sans la réserve, un héros qui
+  équipe le seul objet de son emplacement sur un emplacement vide rendrait
+  vide la porte qui le promettait.
+- **Le cuivre est toujours possible.** Quand il ne reste que lui, une seule
+  porte, vers le cuivre.
+- **L'objet promis se tire parmi les objets non portés de l'emplacement**, la
+  rareté selon les poids des raretés qui en ont encore un de libre. S'il ne se
+  tire pas, rien n'est posé et le récit le dit : jamais un autre objet. C'est une
+  faute de la run, que l'épreuve compte.
+
+### La bourse
+
+- **+`gain salle` par salle nettoyée, et +`gain cuivre` de plus derrière une
+  porte « cuivre »** : 10, et 40 derrière une porte « cuivre », avec le fichier
+  d'essai.
+- **Elle ne descend jamais sous zéro** : une dépense qu'elle ne couvre pas est
+  refusée et ne change rien.
+- Elle est gardée de porte en porte et de halte en halte. **La mort la vide, avec
+  l'équipement.**
+
+### L'étal
+
+- **Un objet par emplacement qui en a encore un de libre**, tiré dans cet
+  emplacement (« Le tirage d'un emplacement »), au **prix de sa rareté** : trois
+  objets avec le fichier d'essai. Quand le butin s'épuise, l'étal en a moins.
+- **Acheter échange comme sur le seuil** : la bourse paie le prix, l'objet
+  s'équipe, et l'ancien reste à l'étal (rien si l'emplacement était vide).
+- **Sans assez de cuivre, l'achat est refusé** : ni la bourse, ni l'équipement,
+  ni l'étal ne changent.
+- **Reprendre l'ancien rend le prix payé** : l'ancien revient (ou l'emplacement
+  se vide), et l'objet acheté redevient à vendre, au même prix. On peut le
+  racheter. Un achat ne se reprend que tant que la halte dure.
+
+### La mort
+
+**Le héros tombé dans une salle vide sa bourse et son équipement, et la run est
+close** : elle ne se reprend pas. Il ne tombe qu'en salle : le seuil et la halte
+n'ont pas de combat.
+
+### Le relevé
+
+```
+dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]
+```
+
+Par défaut `runs/essai.txt`, `objets/essai.txt` du dossier `coeur/`, et la
+graine 1. Il fait jouer la run par **un joueur simulé** du cœur (`JoueurDeRun`),
+sur la graine de la run, ses bits inversés pour que ses choix ne suivent pas le
+hasard de la run : il équipe ce que chaque salle donne (et une fois sur quatre
+reprend l'ancien), prend une porte au hasard, tente à chaque halte d'acheter
+chaque objet une fois sur deux et reprend un achat une fois sur quatre ; il ne
+meurt jamais. Le relevé imprime le plan, puis le récit tel que le cœur l'écrit :
+les salles dans l'ordre, série par série, la promesse et ce qui a été donné, le
+cuivre gagné et la bourse après chaque salle, les portes proposées et celle qui
+a été prise, et à chaque halte l'étal avec ses prix, les achats et les reprises.
+Il finit par les fautes de l'épreuve. Deux lancers de la même graine impriment
+la même run.
+
+| code | sens |
+|---|---|
+| 0 | la run est jouée et l'épreuve ne relève aucune faute |
+| 1 | l'épreuve relève au moins une faute, listée |
+| 2 | un fichier (run ou objets) est refusé, un argument est illisible ou de trop |
+
+### Les chiffres de la run
+
+Ces chiffres vivent dans `coeur/runs/essai.txt`, le fichier d'essai, et un test
+garde ce tableau égal au fichier. Ils sont à revoir manette en main.
+
+| réglage | clé | valeur |
+|---|---|---|
+| salles jouées de la série 1 | `serie 1` | 4 salles, tirées dans une liste de 6 |
+| salles jouées de la série 2 | `serie 2` | 4 salles, tirées dans une liste de 6 |
+| salles jouées de la série 3 | `serie 3` | 4 salles, tirées dans une liste de 6 |
+| cuivre par salle nettoyée | `gain salle` | 10 cuivre |
+| cuivre en plus derrière une porte « cuivre » | `gain cuivre` | 30 cuivre |
+| prix d'un commun | `prix commun` | 20 cuivre |
+| prix d'un rare | `prix rare` | 45 cuivre |
+| prix d'un légendaire | `prix legendaire` | 90 cuivre |
+
+### Ses preuves
+
+```
+dotnet test coeur/Larsen.Coeur.sln --filter Run
+dotnet test coeur/Larsen.Coeur.sln --filter Bourse
+dotnet test coeur/Larsen.Coeur.sln --filter RunRefusee
+dotnet test coeur/Larsen.Coeur.sln --filter Tirage
+dotnet test coeur/Larsen.Coeur.sln --filter ProjetSansUnity
+dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]
+```
+
+- `Run` : sur 1 000 graines, l'épreuve ne trouve aucune faute dans les runs du
+  fichier d'essai ; les mêmes règles sont aussi comptées à côté d'elle : trois
+  séries de quatre salles prises dans leurs listes, deux haltes, jamais deux
+  fois la même salle, deux portes différentes après chaque salle qui n'est pas
+  la dernière de sa série et à chaque halte, chaque objet promis donné, de
+  l'emplacement promis, pas déjà porté, un objet par emplacement à chaque étal ;
+  l'échantillon a pris des portes « objet » et « cuivre », fait des achats, des
+  reprises et laissé des objets sur le seuil, sinon il échoue. Même graine, même
+  récit ; une autre graine, un autre. Sur 300 graines d'un butin d'un seul objet
+  par emplacement, aucune porte ne promet l'emplacement de l'objet du seuil, des
+  portes seules vers le cuivre et des étals incomplets apparaissent, et
+  l'épreuve ne trouve aucune faute. L'épreuve voit un récit faussé : une salle
+  qui revient, une salle hors de sa série, deux portes égales, une porte qui ne
+  peut pas tenir, une promesse vide, un objet déjà porté donné, une halte
+  manquante, une série trop courte, une dernière salle qui ne mène pas à la
+  halte, une bourse qui ne suit pas les gains, une bourse sous zéro, un achat
+  qui ne suit pas le prix, une mort qui ne vide pas la bourse, une run en cours.
+  Un échantillon de zéro graine n'est jamais accepté. Le tableau ci-dessus égal
+  au fichier.
+- `Bourse` : la bourse ne descend jamais sous zéro, sur mille opérations tirées
+  par graine ; un achat sans assez de cuivre (le prix moins un) est refusé et ne
+  change ni la bourse, ni l'équipement, ni l'étal ; reprendre l'ancien rend le
+  prix ; acheter puis reprendre redonne l'état de départ ; la mort vide la
+  bourse et l'équipement.
+- `RunRefusee` : la lecture du fichier d'essai et du format ; un cas par refus,
+  avec sa raison et sa ligne.
+- `Tirage` : le tirage d'un emplacement ne rend que ses objets ni portés ni
+  réservés ; sur 10 000 tirages, la part de chaque rareté suit les poids des
+  raretés restantes, à 2 points, quand le légendaire est porté et quand les
+  communs sont réservés, et rend toujours un objet ; un emplacement épuisé n'est
+  pas tirable ; une rareté de poids nul n'y sort jamais ; même graine, même suite.
+- Le relevé : code 0 sur le fichier d'essai, 1 quand l'épreuve relève une faute
+  (un butin sans rare, dont la première salle ne peut pas tenir sa promesse), 2
+  sur un fichier refusé ; deux lancers de la même graine impriment la même run.
+
+### Ce que le propriétaire lit à la démo
+
+Rien ne se joue encore à l'écran. Il lance le relevé d'une graine, puis d'une
+autre, et dit si douze salles et deux haltes font une run de la bonne longueur ;
+si le cuivre gagné (10 par salle, 40 derrière une porte « cuivre ») laisse un
+vrai choix à l'étal entre un commun à 20, un rare à 45 et un légendaire à 90 ;
+si choisir entre un objet d'un emplacement nommé et du cuivre est un choix qu'il
+a envie de faire.
+
+**À revoir à la démo** :
+
+- les portes sont tirées sans poids : le cuivre sort autant que chaque
+  emplacement ; avec trois emplacements libres, une paire de portes sur deux
+  propose du cuivre ;
+- quand il ne reste que le cuivre, une seule porte, vers le cuivre ; l'autre
+  lecture proposerait deux portes « cuivre » ;
+- l'objet posé sur le seuil et les objets de l'étal sont réservés : une porte
+  ne promet jamais leur emplacement s'ils en sont le dernier objet libre ;
+- l'objet promis se tire quand la salle est nettoyée, pas quand la porte est
+  choisie : la porte promet un emplacement, la rareté se découvre au seuil ;
+- seule la première salle de la run a l'objet « au moins rare » ; la première
+  salle des séries suivantes reçoit ce que la porte de la halte promettait ;
+- le tirage d'un emplacement compte comme un tirage de la tentative : le
+  plancher « au moins rare » ne revient pas après lui ;
+- la halte n'a pas de ligne dans le fichier : une entre deux séries ;
+- l'étal n'a un objet que pour un emplacement qui en a encore un de libre : il
+  en a moins de trois quand le butin s'épuise ;
+- un achat ne se reprend que tant que la halte dure ;
+- la mort clôt la run, et le héros ne tombe qu'en salle ;
+- le relevé fait jouer un joueur simulé, sur la graine de la run aux bits
+  inversés, qui ne meurt jamais : ses choix (équiper, reprendre, acheter) ne
+  disent rien de ce qu'un joueur ferait ;
+- « cuivre » est un nom de travail.
