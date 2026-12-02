@@ -527,7 +527,7 @@ namespace Larsen.Captures
         }
 
         // Chaque place de l'étal montre l'objet à vendre, de la couleur de sa rareté, à l'écran et pas derrière le héros.
-        static void VerifierLesFormes(Camera camera, Scene s)
+        internal static void VerifierLesFormes(Camera camera, Scene s)
         {
             foreach (string emplacement in s.marchand.Emplacements)
             {
@@ -569,7 +569,7 @@ namespace Larsen.Captures
 
         // La carte est à l'écran : sa toile, son fond et son texte sont allumés, son rectangle tient dans la photo, et il ne
         // recouvre pas la forme qu'on lui montre (nulle : rien à comparer).
-        static void VerifierQueLaCarteSeVoit(Camera camera, Scene s, GameObject forme)
+        internal static void VerifierQueLaCarteSeVoit(Camera camera, Scene s, GameObject forme)
         {
             var carte = s.carte;
             var toile = carte.Toile;

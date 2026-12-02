@@ -48,14 +48,14 @@ namespace Larsen.Captures
         // Le temps du morceau au milieu duquel l'ennemi décide son attaque.
         const int TEMPS_DE_LA_DECISION = 8;
         // Un ennemi de mêlée se pose à cette part de sa portée de déclenchement ; le tireur, à cette distance du héros.
-        const float PART_DE_LA_PORTEE = 0.8f;
-        const float DISTANCE_DU_TIREUR_M = 6f;
+        internal const float PART_DE_LA_PORTEE = 0.8f;
+        internal const float DISTANCE_DU_TIREUR_M = 6f;
         // L'annonce de l'ennemi à mi-chemin, et du boss à neuf dixièmes.
-        const float MILIEU_DE_L_ANNONCE = 0.5f;
+        internal const float MILIEU_DE_L_ANNONCE = 0.5f;
         const float ANNONCE_DU_BOSS = 0.9f;
-        const float TOLERANCE_DE_LA_PART = 0.05f;
+        internal const float TOLERANCE_DE_LA_PART = 0.05f;
         // L'écart de la pose à son repos au-delà duquel elle se lit à l'œil, en mètres.
-        const float ECART_MINIMAL_M = 0.01f;
+        internal const float ECART_MINIMAL_M = 0.01f;
 
         // Le boss : l'instant du morceau des salles au départ, le pas de l'horloge (une part de temps), les pas qu'une
         // attente peut durer, la distance du héros au boss.
@@ -397,7 +397,7 @@ namespace Larsen.Captures
         // ----- la caméra -----
 
         // L'enveloppe de l'habit tel qu'il est posé : la boîte de toutes ses formes.
-        static Bounds Enveloppe(HabitDuCorps habit)
+        internal static Bounds Enveloppe(HabitDuCorps habit)
         {
             Bounds? boite = null;
             foreach (var partie in habit.Parties())
@@ -420,7 +420,7 @@ namespace Larsen.Captures
         // (le sud), `TANGAGE_DEG` au-dessus de l'habit. Elle part d'une distance où la sphère qui contient son enveloppe tient
         // dans l'image, puis s'approche jusqu'à ce que les coins de l'enveloppe laissent `MARGE_DU_CADRAGE` de l'image autour
         // d'eux : l'habit y tient en entier, quelle que soit sa pose, et le plus gros possible.
-        static void CadrerLeCorps(Camera camera, Transform racine, HabitDuCorps habit)
+        internal static void CadrerLeCorps(Camera camera, Transform racine, HabitDuCorps habit)
         {
             if (camera.orthographic) throw new InvalidOperationException("la caméra est orthographique : le cadrage attend une perspective");
             var regard = Vector3.ProjectOnPlane(racine.forward, Vector3.up);
@@ -467,7 +467,7 @@ namespace Larsen.Captures
         }
 
         // Les huit coins de l'enveloppe de l'habit sont dans l'image, hors des marges.
-        static void VerifierQueLeCorpsSeVoit(Camera camera, string quoi, Bounds enveloppe)
+        internal static void VerifierQueLeCorpsSeVoit(Camera camera, string quoi, Bounds enveloppe)
         {
             foreach (var coin in Coins(enveloppe))
             {
