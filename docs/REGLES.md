@@ -2482,6 +2482,54 @@ voit quand même la vague suivante entrer au bout de 32 temps (16 s à 120
 battements par minute) : la salle ne s'arrête pas sur un joueur qui fuit. Ces
 chiffres sont à revoir manette en main.
 
+### Les douze salles de la run
+
+`unity/Assets/Larsen/Salles/Run/` : douze fichiers de salle, au format de « Le
+fichier d'une salle », trois séries de quatre, nommés par leur série
+(`serie-1-salle-1.txt` à `serie-3-salle-4.txt`). Ils sont écrits pour être
+enchaînés par la run ; aucun n'est branché dans la scène, aucun ne se joue
+encore dans le build : la fiche « De salle en salle » les branche.
+`SalleDuJeu.txt` ne change pas. Les types sont ceux du catalogue (contact,
+tireur, lourd), les entrées celles de l'arène : chaque ennemi nomme la sienne.
+
+- **Série 1, elle présente.** 2 vagues, 3 à 5 ennemis. Le contact d'abord, le
+  tireur puis le lourd, chacun seul dans sa salle (salles 1 à 3) ; la salle 4
+  garde un seul type, le contact, en plus grand nombre.
+- **Série 2, elle mêle.** 3 vagues, 5 à 7 ennemis, deux types mêlés dans chaque
+  salle.
+- **Série 3, elle presse.** 3 ou 4 vagues, 7 à 9 ennemis, les trois types, des
+  délais plus courts.
+- **Chaque vague a `apres`** : aucune salle ne s'arrête sur un joueur qui fuit.
+  La première vague part 8 temps après l'ouverture (4 s à 120 battements par
+  minute) ; la dernière part au plus tard 64 temps après l'ouverture (32 s à 120
+  battements par minute). Une vague peut aussi partir par `restants`, plus tôt.
+- **Le répit.** Un héros immobile à sa place de départ, comme dans le cercle, n'est
+  pas touché avant `tempsAvantLePremierCoup` temps après l'ouverture (« Les
+  réglages de la salle »). La première vague n'entre donc que par les entrées du
+  nord : celles du sud, plus proches du cercle, servent aux vagues suivantes.
+
+Le tableau dit, pour chaque salle, ce que le cœur lit dans son fichier : ses
+vagues, ses ennemis, ses types, et le temps où chaque vague part au plus tard,
+compté depuis l'ouverture. Un test le garde égal aux fichiers.
+
+| série | rang | fichier | vagues | ennemis | types | départs au plus tard (temps) |
+|---|---|---|---|---|---|---|
+| 1 | 1 | serie-1-salle-1.txt | 2 | 3 | contact | 8, 32 |
+| 1 | 2 | serie-1-salle-2.txt | 2 | 3 | tireur | 8, 32 |
+| 1 | 3 | serie-1-salle-3.txt | 2 | 3 | lourd | 8, 40 |
+| 1 | 4 | serie-1-salle-4.txt | 2 | 5 | contact | 8, 32 |
+| 2 | 1 | serie-2-salle-1.txt | 3 | 6 | contact, tireur | 8, 32, 56 |
+| 2 | 2 | serie-2-salle-2.txt | 3 | 7 | contact, lourd | 8, 32, 60 |
+| 2 | 3 | serie-2-salle-3.txt | 3 | 6 | lourd, tireur | 8, 32, 60 |
+| 2 | 4 | serie-2-salle-4.txt | 3 | 7 | contact, tireur | 8, 28, 52 |
+| 3 | 1 | serie-3-salle-1.txt | 3 | 8 | contact, lourd, tireur | 8, 24, 40 |
+| 3 | 2 | serie-3-salle-2.txt | 4 | 9 | contact, lourd, tireur | 8, 22, 36, 50 |
+| 3 | 3 | serie-3-salle-3.txt | 3 | 7 | contact, lourd, tireur | 8, 28, 44 |
+| 3 | 4 | serie-3-salle-4.txt | 4 | 9 | contact, lourd, tireur | 8, 20, 32, 44 |
+
+Ces chiffres sont un point de départ, à revoir manette en main : la difficulté de
+chaque série, le choix de la salle 4 de la série 1, et le temps de 64.
+
 ### Les réglages de la salle
 
 Ces chiffres vivent dans `unity/Assets/Larsen/Salles/ReglagesDeLaSalle.asset` ;
@@ -2602,6 +2650,18 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   l'échantillon doit montrer les deux ; un ennemi tombé, la pause et l'écran de
   mort n'ont aucun repère ; la toile est sous la pause, sans entrée, à la
   couleur et à la taille des réglages.
+- `SallesDeLaRunTests` juge le dossier des douze salles de la run : douze
+  fichiers aux noms attendus, chacun accepté par le cœur avec les types du
+  catalogue et les entrées de la scène, chaque vague avec `apres`, chaque ennemi
+  avec son entrée ; un dossier vide ou absent, onze ou treize fichiers, un type
+  ou une entrée inconnus, une vague sans `apres` sont vus. Les bornes de chaque
+  série sont lues dans les fichiers (vagues, ennemis, types, première vague à 8,
+  dernière au plus tard à 64) et chaque borne dépassée est vue. Aux mesures de
+  l'arène, le héros immobile dans le cercle comme à sa place de départ n'est
+  touché qu'après `tempsAvantLePremierCoup` temps ; le même fichier avec `apres 4`
+  tombe sous ce plancher. Le tableau des douze salles est égal à ce que le cœur
+  lit dans les fichiers ; un tableau sans ligne, ou une cellule fausse d'un seul
+  chiffre, est vu.
 - `EnnemiTests` : l'ennemi décide son attaque au pas même qui l'amène à sa
   portée, même quand le reste est plus court que le plus petit pas d'un corps.
 - `AreneTests` : la scène ne pose aucun ennemi ; sa salle est reliée à son
