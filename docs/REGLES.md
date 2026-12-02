@@ -5518,6 +5518,15 @@ une, relancer depuis l'écran de mort ou l'écran de fin fait sonner `sfx:ui_cli
 catalogue ; sinon l'interface reste muette, comme aujourd'hui. Il ne change rien
 à ce que l'écran fait.
 
+**Une clé sans emploi se dit.** Au lancement, chaque clé du catalogue que rien
+ne lit est écrite au journal (`STUDIO : clé sans emploi <clé>`). Une clé est lue
+quand c'est un type du catalogue des ennemis, boss compris (`ennemi:<type>`), un
+son que le jeu joue (`sfx:impact`, `sfx:parade`, `sfx:dash`,
+`sfx:geste_juste`, `sfx:ultime`, `sfx:coup_recu`, `sfx:ui_clic`), un objet du
+fichier d'objets (`objet:<nom>` ou `arme:<nom>`), ou l'une des quatre clés du
+décor. Un test garde le catalogue livré sans clé sans emploi : un asset livré
+n'attend pas en silence.
+
 ### Les réglages du décor
 
 Ces chiffres vivent dans

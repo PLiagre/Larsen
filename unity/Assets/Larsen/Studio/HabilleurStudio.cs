@@ -45,6 +45,9 @@ namespace Larsen
         public const string CLE_MANNEQUIN = "decor:mannequin";
         public const string CLE_PILIER = "decor:pilier-ampli";
         public const string NOM_DECOR = "Décor du Studio";
+        // Les clés du décor que l'habilleur lit.
+        public static readonly string[] CLES_DU_DECOR = { CLE_PORTE, CLE_ETAL, CLE_MANNEQUIN, CLE_PILIER };
+        public const string PHRASE_SANS_EMPLOI = "STUDIO : clé sans emploi ";
         const string PREFIXE_SILHOUETTE = "Silhouette";
         static readonly float MOITIE = new Rect(0, 0, 1, 1).center.x;
         static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
@@ -89,6 +92,73 @@ namespace Larsen
             habilleur.decor = Resources.Load<ReglagesDuDecor>(ReglagesDuDecor.NOM_RESSOURCE);
             if (habilleur.decor == null) Debug.LogError("STUDIO : les réglages du décor manquent dans Resources (" + ReglagesDuDecor.NOM_RESSOURCE + ")");
             habilleur.AppliquerDansLaScene();
+            habilleur.SignalerLesClesSansEmploi();
+        }
+
+        // Dit au journal chaque clé du catalogue que rien ne lit, d'après le fichier d'objets de l'équipement de la scène et
+        // les catalogues des ennemis de ses salles et de son boss. Sans l'un ou l'autre, la vérification ne se fait pas, et
+        // le journal le dit.
+        public void SignalerLesClesSansEmploi()
+        {
+            var equipement = Object.FindFirstObjectByType<EquipementDuHeros>();
+            var butin = equipement != null ? equipement.Butin : null;
+            var types = new HashSet<string>();
+            foreach (var salle in Object.FindObjectsByType<ControleDeLaSalle>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                types.UnionWith(TypesDEnnemis(salle.catalogue));
+            foreach (var boss in Object.FindObjectsByType<ControleDuBoss>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                types.UnionWith(TypesDEnnemis(boss.catalogue));
+            if (butin == null || types.Count == 0)
+            {
+                Debug.LogWarning("STUDIO : les clés sans emploi ne se vérifient pas : " + (butin == null ? "aucun fichier d'objets lu" : "aucun catalogue des ennemis"));
+                return;
+            }
+            var noms = new List<string>();
+            foreach (var objet in butin.Objets) noms.Add(objet.Nom);
+            SignalerLesClesSansEmploi(catalogue, noms, types);
+        }
+
+        // Écrit au journal « STUDIO : clé sans emploi <clé> » pour chaque clé que `ClesSansEmploi` rend, et les rend.
+        public static List<string> SignalerLesClesSansEmploi(CatalogueDesAssetsStudio catalogue, IEnumerable<string> nomsDesObjets, IEnumerable<string> typesDEnnemis)
+        {
+            var sansEmploi = ClesSansEmploi(catalogue, nomsDesObjets, typesDEnnemis);
+            foreach (string cle in sansEmploi) Debug.LogWarning(PHRASE_SANS_EMPLOI + cle);
+            return sansEmploi;
+        }
+
+        // Les types d'ennemis d'un catalogue des ennemis, le boss compris ; aucun sans catalogue.
+        public static List<string> TypesDEnnemis(CatalogueDesEnnemis catalogueDesEnnemis)
+        {
+            var types = new List<string>();
+            if (catalogueDesEnnemis == null) return types;
+            types.AddRange(catalogueDesEnnemis.Noms());
+            if (catalogueDesEnnemis.boss != null && !string.IsNullOrEmpty(catalogueDesEnnemis.boss.type)) types.Add(catalogueDesEnnemis.boss.type);
+            return types;
+        }
+
+        // Les clés du catalogue que rien ne lit, telles que le Studio les range (`ennemi:<type>`, `sfx:<clé>`, `objet:<nom>`,
+        // `arme:<nom>`, `decor:<nom>`). Une clé est lue quand c'est un type de `typesDEnnemis`, un son que l'habilleur joue
+        // (`SONS_JOUES`), un objet ou une arme de `nomsDesObjets`, ou l'une des clés du décor ; la casse ne compte pas. Une
+        // fonction pure.
+        public static List<string> ClesSansEmploi(CatalogueDesAssetsStudio catalogue, IEnumerable<string> nomsDesObjets, IEnumerable<string> typesDEnnemis)
+        {
+            var sansEmploi = new List<string>();
+            if (catalogue == null) return sansEmploi;
+            var comparer = System.StringComparer.OrdinalIgnoreCase;
+            var types = new HashSet<string>(typesDEnnemis ?? new string[0], comparer);
+            var sons = new HashSet<string>(SONS_JOUES, comparer);
+            var lues = new HashSet<string>(CLES_DU_DECOR, comparer);
+            foreach (string nom in nomsDesObjets ?? new string[0])
+            {
+                lues.Add(PREFIXE_OBJET + nom);
+                lues.Add(PREFIXE_ARME + nom);
+            }
+            foreach (var entree in catalogue.modelesEnnemis ?? new List<EntreeModeleEnnemi>())
+                if (!types.Contains(entree.type ?? "")) sansEmploi.Add("ennemi:" + entree.type);
+            foreach (var entree in catalogue.sons ?? new List<EntreeSonStudio>())
+                if (!sons.Contains(entree.cle ?? "")) sansEmploi.Add("sfx:" + entree.cle);
+            foreach (var entree in catalogue.objets ?? new List<EntreeObjetStudio>())
+                if (!lues.Contains(entree.cle ?? "")) sansEmploi.Add(entree.cle);
+            return sansEmploi;
         }
 
         void OnEnable()
