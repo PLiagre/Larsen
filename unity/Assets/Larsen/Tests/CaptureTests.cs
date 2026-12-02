@@ -57,6 +57,15 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-depart", "a-mannequin", "b-compte", "b-compte-sous-les-jauges", "c-premiere-vague", "d-deuxieme-vague", "e-nettoyee" }));
         }
 
+        // Les salles de la run : la dernière vague de la salle 4 de la série qui présente, puis de celle qui mêle, puis de celle
+        // qui presse. Leurs noms doivent se trier dans cet ordre.
+        [Test]
+        public void LeGroupeSallesDeLaRunJoueLesTroisSeriesDansLOrdre()
+        {
+            var noms = Capture.ScenariosDuGroupe("salles-de-la-run").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-serie-1", "b-serie-2", "c-serie-3" }));
+        }
+
         // L'écran de mort, puis la salle relancée d'un geste depuis cet écran.
         [Test]
         public void LeGroupeMortJoueLEcranPuisLaRelance()
