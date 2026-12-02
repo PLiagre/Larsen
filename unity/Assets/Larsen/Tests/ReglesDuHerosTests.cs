@@ -13,11 +13,11 @@ namespace Larsen.Tests
 {
     // Garde les sections « Le héros », « Les ennemis », « Le jugement du temps », « Le combo et les couches » et « Les
     // salles » de docs/REGLES.md, et les sous-sections « Les réglages du seuil » de « Le butin » et « Les réglages de la
-    // run en scène » de « La run » et « Les réglages du morceau du boss » de « Le morceau du boss » : chacune a son
-    // tableau des réglages, qui dit champ par champ la valeur de son asset
+    // run en scène » de « La run », « Les réglages du morceau du boss » de « Le morceau du boss » et « Les réglages du
+    // boss en scène » de « Le boss » : chacune a son tableau des réglages, qui dit champ par champ la valeur de son asset
     // (et « Les légendes de l'arène » redit ceux du panneau des commandes)
     // (`ReglagesDuHeros`, `ReglagesDeLEnnemi`, `ReglagesDuTemps`, `ReglagesDesCouches`, `ReglagesDeLaSalle`,
-    // `ReglagesDuButin`, `ReglagesDeLaRun`, `ReglagesDuMorceauEnSections`). Chaque champ chiffré de la
+    // `ReglagesDuButin`, `ReglagesDeLaRun`, `ReglagesDuMorceauEnSections`, `ReglagesDuBoss`). Chaque champ chiffré de la
     // classe y a sa ligne, aucune ligne ne parle d'un champ qui n'existe pas, et chaque valeur égale celle de l'asset.
     // Un tableau de nombres (`seuils`) a une ligne par case (`seuils[0]`, `seuils[1]`, …), et un `Vector2` deux
     // lignes (`decalage.x`, `decalage.y`). La lecture du tableau, celle des champs chiffrés et la comparaison sont des
@@ -282,7 +282,10 @@ namespace Larsen.Tests
 
         // Ce que dit le tableau de faux sur les textes de l'asset : une ligne par texte qui manque ou qui diffère (la valeur
         // du tableau, backticks ôtés, doit être égale au texte), et par ligne de texte de section que l'asset n'a pas.
-        static List<string> FautesDesTextes(Dictionary<string, string> tableau, IEnumerable<(string champ, string valeur)> textes)
+        static List<string> FautesDesTextes(Dictionary<string, string> tableau, IEnumerable<(string champ, string valeur)> textes) =>
+            FautesDesTextes(tableau, textes, LIGNE_DE_TEXTE_D_UNE_SECTION);
+
+        static List<string> FautesDesTextes(Dictionary<string, string> tableau, IEnumerable<(string champ, string valeur)> textes, Regex lignesDeTexte)
         {
             var fautes = new List<string>();
             var connus = new HashSet<string>();
@@ -295,9 +298,86 @@ namespace Larsen.Tests
                     fautes.Add(champ + " : le tableau dit « " + dit.Replace("`", "") + " » ; l'asset dit « " + valeur + " »");
             }
             foreach (var champ in tableau.Keys)
-                if (LIGNE_DE_TEXTE_D_UNE_SECTION.IsMatch(champ) && !connus.Contains(champ))
+                if (lignesDeTexte.IsMatch(champ) && !connus.Contains(champ))
                     fautes.Add(champ + " : le tableau dit « " + tableau[champ].Replace("`", "") + " » ; l'asset n'a pas ce champ");
             return fautes;
+        }
+
+        const string TITRE_DU_BOSS = "## Le boss";
+        const string TITRE_DES_REGLAGES_DU_BOSS = "### Les réglages du boss en scène";
+
+        // Une ligne de texte des réglages du boss : son type, son nom à l'écran, le nom et la forme de chaque attaque.
+        static readonly Regex LIGNE_DE_TEXTE_DU_BOSS = new Regex(@"^(type|nomALEcran|attaques\[\d+\]\.(nom|formeDeLaZone))$");
+
+        // Les lignes que le tableau du boss doit avoir : chaque champ chiffré de `ReglagesDuBoss`, chaque champ chiffré de
+        // chaque attaque (`attaques[0].rayonDeLaZone`…), et les textes (le type, le nom à l'écran, le nom et la forme de
+        // chaque attaque, la forme en minuscules : `disque`, `couloir`). La silhouette, comme celle des ennemis, n'a pas de
+        // ligne : ses formes sont dites en phrases.
+        public static (List<(string champ, float valeur)> nombres, List<(string champ, string valeur)> textes) LignesDuBoss(ReglagesDuBoss asset)
+        {
+            var nombres = ChampsChiffres(asset);
+            var textes = new List<(string champ, string valeur)> { ("type", asset.type ?? ""), ("nomALEcran", asset.nomALEcran ?? "") };
+            var attaques = asset.attaques ?? new AttaqueDuBossEnScene[0];
+            for (int i = 0; i < attaques.Length; i++)
+            {
+                string prefixe = "attaques[" + i + "].";
+                textes.Add((prefixe + "nom", attaques[i].nom ?? ""));
+                textes.Add((prefixe + "formeDeLaZone", attaques[i].formeDeLaZone.ToString().ToLowerInvariant()));
+                foreach (var (champ, valeur) in ChampsChiffres(attaques[i]))
+                    nombres.Add((prefixe + champ, valeur));
+            }
+            return (nombres, textes);
+        }
+
+        // Le tableau des réglages du boss en scène dit, ligne par ligne, ce que dit son asset. Une ligne qui manque, qui dit
+        // autre chose, ou qui parle d'une attaque ou d'un champ que l'asset n'a pas est une faute. La section « Le boss »
+        // porte aussi le tableau du fichier d'essai du cœur : seule la sous-section est lue.
+        [Test]
+        public void LeTableauDesReglagesDuBossEstEgalALAsset()
+        {
+            string chemin = CheminDesRegles;
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = Section(File.ReadAllText(chemin), TITRE_DU_BOSS);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DU_BOSS + " »");
+            string sousSection = SousSection(section, TITRE_DES_REGLAGES_DU_BOSS);
+            Assert.That(sousSection, Is.Not.Null, "la section « Le boss » n'a pas de sous-section « " + TITRE_DES_REGLAGES_DU_BOSS + " »");
+
+            var tableau = Tableau(sousSection);
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans la sous-section « Les réglages du boss en scène » : le contrôle ne prouve rien");
+
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDuBoss>(TroisEnnemisTests.CHEMIN_DU_BOSS);
+            Assert.That(asset, Is.Not.Null, "les réglages du boss ne sont pas à " + TroisEnnemisTests.CHEMIN_DU_BOSS);
+            Assert.That(asset.attaques, Is.Not.Null.And.Not.Empty, "le boss n'a aucune attaque : le contrôle ne prouve rien");
+
+            var (nombres, textes) = LignesDuBoss(asset);
+            var lignesDeNombres = tableau.Where(l => !LIGNE_DE_TEXTE_DU_BOSS.IsMatch(l.Key)).ToDictionary(l => l.Key, l => l.Value);
+            var fautes = Fautes(lignesDeNombres, nombres);
+            fautes.AddRange(FautesDesTextes(tableau, textes, LIGNE_DE_TEXTE_DU_BOSS));
+            Assert.That(fautes, Is.Empty, "le tableau du boss de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        // Le même tableau, comparé à un boss dont la frappe a la forme de l'onde, est vu : les attaques ne se confondent pas.
+        [Test]
+        public void UnTableauDuBossLuPourUneAutreAttaqueEstVu()
+        {
+            string section = SousSection(Section(File.ReadAllText(CheminDesRegles), TITRE_DU_BOSS), TITRE_DES_REGLAGES_DU_BOSS);
+            var tableau = Tableau(section);
+            var faux = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<ReglagesDuBoss>(TroisEnnemisTests.CHEMIN_DU_BOSS));
+            try
+            {
+                var attaques = (AttaqueDuBossEnScene[])faux.attaques.Clone();
+                string nom = attaques[0].nom;
+                attaques[0] = attaques[attaques.Length - 1];
+                attaques[0].nom = nom;
+                faux.attaques = attaques;
+                var (nombres, _) = LignesDuBoss(faux);
+                var lignesDeNombres = tableau.Where(l => !LIGNE_DE_TEXTE_DU_BOSS.IsMatch(l.Key)).ToDictionary(l => l.Key, l => l.Value);
+                Assert.That(Fautes(lignesDeNombres, nombres), Is.Not.Empty, "une frappe aux chiffres de l'onde passe le tableau : le contrôle ne distingue pas les attaques");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(faux);
+            }
         }
 
         // Aucun champ chiffré de l'asset des réglages de la run n'est à 0 ou négatif (« non réglé »), et les couleurs se

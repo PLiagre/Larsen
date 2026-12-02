@@ -20,7 +20,7 @@ namespace Larsen.Tests
     public class ReglagesDuHerosTests
     {
         // Les dossiers du code du jeu que le balayage lit ; un dossier qui n'existe pas encore est toléré.
-        static readonly string[] DOSSIERS_DU_CODE = { "Heros", "Combat", "Vue", "Arene", "Musique", "Ecrans", "Ennemis", "Salles", "Run" };
+        static readonly string[] DOSSIERS_DU_CODE = { "Heros", "Combat", "Vue", "Arene", "Musique", "Ecrans", "Ennemis", "Salles", "Run", "Boss" };
 
         // Autant de pas par coup que d'états du héros : un pas fin, qui ne tient à aucun chiffre de réglage.
         static readonly int PAS_PAR_COUP = Enum.GetValues(typeof(EtatDuHeros)).Length;

@@ -1744,6 +1744,91 @@ points en tout, contre 10 à 15 par coup du héros.
 
 Les phases se jouent dans l'ordre du tableau : couplet, refrain, pont, final.
 
+Le jeu lit son propre fichier, `unity/Assets/Larsen/Boss/BossDuJeu.txt`, que le
+build embarque : un test le garde égal au fichier d'essai, lu par le cœur avec
+les sections du morceau du boss et les attaques que le boss sait dessiner.
+
+### Les réglages du boss en scène
+
+Le boss est un type du catalogue des ennemis (`CatalogueDesEnnemis.boss`), à
+part des trois autres : aucune salle ne le demande, et la liste des types
+qu'une salle peut nommer ne le contient pas. Son nom au catalogue est « boss »,
+celui par lequel le Studio l'habillera ; son nom à l'écran, « le boss ». Le
+catalogue fabrique son corps : un cylindre de `rayonDuCorps` et de
+`hauteurDuCorps` (deux fois le rayon du lourd), et sa silhouette, faite de
+formes simples à la matière froide du corps, sans collision : un large fût
+bas, des épaules en ellipse plus larges que lui, une petite tête en losange,
+et deux poings ronds posés bas, de part et d'autre. Ce qui frappe sur les
+temps (les phases, les coups, l'annonce, le renvoi, l'étourdissement) vit dans
+le fichier de boss ; la forme de chaque attaque, sous son nom, vit ici.
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Boss/ReglagesDuBoss.asset`, et un
+test garde ce tableau égal à l'asset. Un champ à 0 est sans objet pour sa forme :
+un couloir n'a pas de rayon, un disque n'a ni longueur ni largeur, un coup qui
+ne part pas en avance n'a pas de trait ; une avancée de 0 centre la zone sur le
+boss. Les rayons des disques sont ceux de la fiche, « un disque de 2,6 m » et
+« un disque de 5 m » lus comme des rayons, comme le `rayonDeLaZone` des
+ennemis : c'est à revoir à la démo, avec tous ces chiffres, manette en main.
+
+| réglage | champ | valeur |
+|---|---|---|
+| nom au catalogue | `type` | `boss` |
+| nom à l'écran | `nomALEcran` | `le boss` |
+| vitesse de marche | `vitesseDeMarche` | 2 m/s |
+| nom de la première attaque | `attaques[0].nom` | `frappe` |
+| forme de la frappe | `attaques[0].formeDeLaZone` | `disque` |
+| rayon de la frappe | `attaques[0].rayonDeLaZone` | 2,6 m |
+| avancée de la frappe | `attaques[0].avanceeDeLaZone` | 2,4 m devant le boss |
+| longueur de la frappe | `attaques[0].longueurDeLaZone` | 0 (sans objet) |
+| largeur de la frappe | `attaques[0].largeurDeLaZone` | 0 (sans objet) |
+| avance du départ de la frappe | `attaques[0].avanceDuDepart` | 0 (sans objet) |
+| dégâts de la frappe | `attaques[0].degatsDuCoup` | 1 de vie |
+| note de la frappe | `attaques[0].frequenceDuSon` | 147 Hz |
+| partiel de la note de la frappe | `attaques[0].rapportDuPartielDuSon` | 2 × la note |
+| durée de la note de la frappe | `attaques[0].dureeDuSon` | 0,18 s |
+| volume de la note de la frappe | `attaques[0].volumeDuSon` | 0,35 |
+| nom de la deuxième attaque | `attaques[1].nom` | `salve` |
+| forme de la salve | `attaques[1].formeDeLaZone` | `couloir` |
+| rayon de la salve | `attaques[1].rayonDeLaZone` | 0 (sans objet) |
+| avancée de la salve | `attaques[1].avanceeDeLaZone` | 1,8 m devant le boss, le bord de son corps |
+| longueur de la salve | `attaques[1].longueurDeLaZone` | 14 m |
+| largeur de la salve | `attaques[1].largeurDeLaZone` | 1,6 m |
+| avance du départ de la salve | `attaques[1].avanceDuDepart` | 0,5 d'un temps : le contretemps |
+| dégâts de la salve | `attaques[1].degatsDuCoup` | 1 de vie |
+| note de la salve | `attaques[1].frequenceDuSon` | 1175 Hz |
+| partiel de la note de la salve | `attaques[1].rapportDuPartielDuSon` | 1,5 × la note |
+| durée de la note de la salve | `attaques[1].dureeDuSon` | 0,07 s |
+| volume de la note de la salve | `attaques[1].volumeDuSon` | 0,2 |
+| nom de la troisième attaque | `attaques[2].nom` | `onde` |
+| forme de l'onde | `attaques[2].formeDeLaZone` | `disque` |
+| rayon de l'onde | `attaques[2].rayonDeLaZone` | 5 m |
+| avancée de l'onde | `attaques[2].avanceeDeLaZone` | 0 : centrée sur le boss |
+| longueur de l'onde | `attaques[2].longueurDeLaZone` | 0 (sans objet) |
+| largeur de l'onde | `attaques[2].largeurDeLaZone` | 0 (sans objet) |
+| avance du départ de l'onde | `attaques[2].avanceDuDepart` | 0 (sans objet) |
+| dégâts de l'onde | `attaques[2].degatsDuCoup` | 2 de vie |
+| note de l'onde | `attaques[2].frequenceDuSon` | 49 Hz |
+| partiel de la note de l'onde | `attaques[2].rapportDuPartielDuSon` | 3 × la note |
+| durée de la note de l'onde | `attaques[2].dureeDuSon` | 0,5 s |
+| volume de la note de l'onde | `attaques[2].volumeDuSon` | 0,45 |
+| durée de l'éclair | `dureeDeLEclair` | 0,15 s |
+| inclinaison du chancellement | `inclinaisonDuChancellement` | 18 degrés |
+| temps pour pencher | `tempsDeLInclinaison` | 0,5 d'un temps |
+| hauteur des zones | `hauteurDeLaZone` | 0,03 m |
+| épaisseur du contour des zones | `epaisseurDuContour` | 0,1 m |
+| segments d'une zone | `segmentsDeLaZone` | 72 |
+| rayon du trait de la salve | `rayonDuTrait` | 0,6 m |
+| rayon du corps | `rayonDuCorps` | 1,8 m |
+| hauteur du corps | `hauteurDuCorps` | 3,6 m |
+| largeur de la barre | `largeurDeLaBarre` | 440 pixels |
+| hauteur de la barre | `hauteurDeLaBarre` | 18 pixels |
+| du bas de l'écran à la barre | `margeDeLaBarre` | 24 pixels |
+| écart entre deux parts de la barre | `ecartEntreLesParts` | 6 pixels |
+
+Les notes des trois attaques ne sont pas celles des ennemis (220, 880 et 82 Hz) :
+une frappe grave et courte, une salve aiguë et sèche, une onde très grave et
+longue. Les couleurs de la barre sont froides, jamais celle du danger.
+
 ### Le relevé
 
 ```
