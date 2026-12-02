@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Larsen.Coeur
 {
-    /// <summary>Où en est une run : dans une salle, sur son seuil nettoyé, à une halte, finie ou morte.</summary>
+    /// <summary>Où en est une run : dans une salle, sur son seuil nettoyé, à une halte, finie, morte, ou au boss.</summary>
     public enum EtatDeRun
     {
         EnSalle,
@@ -11,21 +11,26 @@ namespace Larsen.Coeur
         ALaHalte,
         Finie,
         Morte,
+        AuBoss,
     }
 
     /// <summary>
     /// Une run, d'après un plan et un butin, à graine donnée. Elle va de salle en salle : <see cref="Nettoyer"/> paie
     /// la salle et pose sur le seuil l'objet que sa porte promettait, puis propose les portes suivantes ;
     /// <see cref="Prendre"/> passe une porte. La dernière salle d'une série n'ouvre qu'une porte, vers la halte ; la
-    /// dernière de la run, vers la fin. À la halte, un étal vend un objet par emplacement, puis deux portes ouvrent
-    /// la série suivante. <see cref="Mourir"/> vide la bourse et l'équipement et clôt la run.
+    /// dernière de la run, vers la fin, ou vers une halte de plus quand le plan a un boss. À la halte, un étal vend un
+    /// objet par emplacement, puis deux portes ouvrent la série suivante ; après la dernière série, une seule porte
+    /// mène au boss, qui ne promet rien. <see cref="VaincreLeBoss"/> finit la run sans rien payer ;
+    /// <see cref="Mourir"/>, en salle ou au boss, vide la bourse et l'équipement et clôt la run.
     /// </summary>
     /// <remarks>
     /// Tout le hasard sort d'un seul <see cref="GenerateurAGraine"/>, dans l'ordre où la run le demande : les salles
     /// de chaque série, tirées sans remise au départ, puis les objets, les portes et les étals. Une porte ne promet
     /// que ce qu'elle peut tenir : un emplacement n'est proposé que s'il a un objet ni porté ni réservé (l'objet du
     /// seuil, ceux de l'étal), et ce que le héros échange ensuite ne fait que libérer des objets. Si l'objet promis
-    /// ne se tire pas, rien n'est posé et le récit le dit : jamais un autre objet.
+    /// ne se tire pas, rien n'est posé et le récit le dit : jamais un autre objet. Le boss ne déplace pas le hasard :
+    /// la dernière salle n'ouvre qu'une porte, sans tirage, avec ou sans lui, et l'étal de la halte d'avant le boss se
+    /// tire après la dernière salle.
     /// </remarks>
     public sealed class Run
     {
@@ -49,6 +54,7 @@ namespace Larsen.Coeur
 
         private int _serieDeLaMort = -1;
         private string? _salleDeLaMort;
+        private bool _bossAtteint;
 
         public PlanDeRun Plan { get; }
 
@@ -62,7 +68,7 @@ namespace Larsen.Coeur
 
         public EtatDeRun Etat { get; private set; } = EtatDeRun.EnSalle;
 
-        /// <summary>La série en cours, comptée à partir de 0 ; à la halte, celle qu'elle suit.</summary>
+        /// <summary>La série en cours, comptée à partir de 0 ; à la halte, celle qu'elle suit ; au boss, la dernière.</summary>
         public int Serie { get; private set; }
 
         /// <summary>Le rang de la salle en cours dans sa série, compté à partir de 0.</summary>
@@ -137,7 +143,7 @@ namespace Larsen.Coeur
 
             bool derniereDeLaSerie = Rang == _salles[Serie].Length - 1;
             bool derniereDeLaRun = derniereDeLaSerie && Serie == _salles.Length - 1;
-            if (derniereDeLaRun)
+            if (derniereDeLaRun && Plan.Boss == null)
             {
                 _portes = new[] { PorteDeRun.VersLaFin };
             }
@@ -203,7 +209,7 @@ namespace Larsen.Coeur
 
         /// <summary>
         /// Passe la porte <paramref name="indice"/> des <see cref="Portes"/>, depuis le seuil ou la halte : l'objet
-        /// laissé sur le seuil disparaît, l'étal se ferme, et la run entre dans la salle, la halte ou la fin.
+        /// laissé sur le seuil disparaît, l'étal se ferme, et la run entre dans la salle, la halte, la fin ou au boss.
         /// </summary>
         public void Prendre(int indice)
         {
@@ -240,6 +246,11 @@ namespace Larsen.Coeur
                 case DestinationDePorte.Halte:
                     OuvrirLaHalte();
                     break;
+                case DestinationDePorte.Boss:
+                    _portes = new PorteDeRun[0];
+                    _bossAtteint = true;
+                    Etat = EtatDeRun.AuBoss;
+                    break;
                 default:
                     if (depuisLaHalte)
                     {
@@ -257,17 +268,33 @@ namespace Larsen.Coeur
             }
         }
 
-        /// <summary>Le héros tombe dans la salle en cours : la bourse et l'équipement se vident, et la run est close.</summary>
+        /// <summary>Le boss est vaincu : la run est finie. Il ne paie rien, ni cuivre ni objet.</summary>
+        public void VaincreLeBoss()
+        {
+            Exiger(EtatDeRun.AuBoss, "vaincre le boss");
+            Etat = EtatDeRun.Finie;
+        }
+
+        /// <summary>
+        /// Le héros tombe dans la salle en cours, ou face au boss : la bourse et l'équipement se vident, et la run est
+        /// close. Le seuil et la halte n'ont pas de combat.
+        /// </summary>
         public void Mourir()
         {
-            Exiger(EtatDeRun.EnSalle, "mourir");
+            if (Etat != EtatDeRun.EnSalle && Etat != EtatDeRun.AuBoss)
+            {
+                throw new InvalidOperationException($"mourir se fait dans l'état {EtatDeRun.EnSalle} ou {EtatDeRun.AuBoss}, pas dans l'état {Etat}");
+            }
             Bourse.Vider();
             foreach (string emplacement in Butin.Emplacements)
             {
                 Equipement.Retirer(emplacement);
             }
-            _serieDeLaMort = Serie;
-            _salleDeLaMort = Salle;
+            if (Etat == EtatDeRun.EnSalle)
+            {
+                _serieDeLaMort = Serie;
+                _salleDeLaMort = Salle;
+            }
             Etat = EtatDeRun.Morte;
         }
 
@@ -277,11 +304,13 @@ namespace Larsen.Coeur
             get
             {
                 FinDeRun fin = Etat == EtatDeRun.Finie ? FinDeRun.Finie : Etat == EtatDeRun.Morte ? FinDeRun.Morte : FinDeRun.EnCours;
-                return new RecitDeRun(Graine, _sallesJouees.ToArray(), _haltes.ToArray(), fin, _serieDeLaMort, _salleDeLaMort, Bourse.Cuivre, Equipement.Portes);
+                return new RecitDeRun(Graine, _sallesJouees.ToArray(), _haltes.ToArray(), fin, _serieDeLaMort, _salleDeLaMort, Bourse.Cuivre, Equipement.Portes,
+                    _bossAtteint ? Plan.Boss : null);
             }
         }
 
-        // L'étal tire un objet par emplacement qui en a un de libre, puis deux portes sont tirées, ses objets réservés.
+        // L'étal tire un objet par emplacement qui en a un de libre, puis deux portes sont tirées, ses objets réservés ;
+        // après la dernière série, seule la porte du boss s'ouvre, sans tirage.
         private void OuvrirLaHalte()
         {
             _equipementALaHalte = Equipement.Portes;
@@ -300,7 +329,7 @@ namespace Larsen.Coeur
                 _etalDresse.Add(new ObjetDEtal(objet, Etal.Prix(objet.Emplacement)));
             }
             _operations = new List<OperationDEtal>();
-            _portes = TirerDesPortes(Etal.Reserves);
+            _portes = Serie == _salles.Length - 1 ? new[] { PorteDeRun.VersLeBoss } : TirerDesPortes(Etal.Reserves);
             Etat = EtatDeRun.ALaHalte;
         }
 

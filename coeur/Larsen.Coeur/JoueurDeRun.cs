@@ -5,8 +5,9 @@ namespace Larsen.Coeur
     /// <summary>
     /// Un joueur simulé, qui joue une run jusqu'à sa fin sur sa propre graine : il nettoie chaque salle, équipe ce
     /// qu'elle donne (et une fois sur quatre reprend l'ancien), prend une porte au hasard, et à chaque halte tente
-    /// d'acheter chaque objet de l'étal une fois sur deux, puis reprend un achat une fois sur quatre. Il ne meurt
-    /// jamais. Ses choix ne sortent que de son générateur : même graine de run et même graine de joueur, même récit.
+    /// d'acheter chaque objet de l'étal une fois sur deux, puis reprend un achat une fois sur quatre. Il bat toujours
+    /// le boss, et ne meurt jamais. Ses choix ne sortent que de son générateur : même graine de run et même graine de
+    /// joueur, même récit.
     /// </summary>
     public sealed class JoueurDeRun
     {
@@ -53,6 +54,9 @@ namespace Larsen.Coeur
                             }
                         }
                         run.Prendre((int)_hasard.Entier(run.Portes.Count));
+                        break;
+                    case EtatDeRun.AuBoss:
+                        run.VaincreLeBoss();
                         break;
                 }
             }
