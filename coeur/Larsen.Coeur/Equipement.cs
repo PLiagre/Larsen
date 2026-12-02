@@ -56,15 +56,26 @@ namespace Larsen.Coeur
             return ancien;
         }
 
+        /// <summary>Vide l'emplacement <paramref name="emplacement"/> et rend ce qu'il portait, <c>null</c> s'il était vide. Un emplacement inconnu est refusé.</summary>
+        public Objet? Retirer(string emplacement)
+        {
+            int indice = IndiceConnu(emplacement);
+            Objet? ancien = _portes[indice];
+            _portes[indice] = null;
+            return ancien;
+        }
+
         /// <summary>L'objet porté à l'emplacement <paramref name="emplacement"/> ; <c>null</c> s'il est vide. Un emplacement inconnu est refusé.</summary>
-        public Objet? Porte(string emplacement)
+        public Objet? Porte(string emplacement) => _portes[IndiceConnu(emplacement)];
+
+        private int IndiceConnu(string emplacement)
         {
             int indice = Butin.IndiceDeLEmplacement(emplacement);
             if (indice < 0)
             {
                 throw new ArgumentException($"l'emplacement « {emplacement} » est inconnu : le butin nomme {string.Join(", ", Butin.Emplacements)}", nameof(emplacement));
             }
-            return _portes[indice];
+            return indice;
         }
 
         /// <summary>Vrai si <paramref name="objet"/> est porté.</summary>

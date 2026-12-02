@@ -8,7 +8,9 @@ namespace Larsen.Coeur.Tests
 {
     /// <summary>
     /// Le tirage : une rareté selon ses poids, puis un objet de cette rareté qui n'est pas porté, à défaut la
-    /// rareté d'en dessous ; le premier tirage d'une tentative est au moins rare. Il sort d'un générateur à
+    /// rareté d'en dessous ; le premier tirage d'une tentative est au moins rare. Le tirage d'un emplacement ne
+    /// prend que ses objets ni portés ni réservés, selon les poids des seules raretés qui en ont encore un, et ne
+    /// rend rien quand il n'en reste aucun. Il sort d'un générateur à
     /// graine écrit dans le cœur : même graine, même suite. Sa mesure compare la part de chaque rareté sur
     /// dix mille tirages à la part de son poids, lue dans la donnée.
     /// </summary>
@@ -241,6 +243,192 @@ namespace Larsen.Coeur.Tests
             Assert.Throws<ArgumentException>(() => tirage.Tirer(new Equipement(ButinDEssai())));
             Assert.Throws<ArgumentNullException>(() => tirage.Tirer(null!));
             Assert.Throws<ArgumentNullException>(() => new Tirage(null!, 1));
+        }
+
+        // ------------------------------- le tirage d'un emplacement
+
+        private static Objet[] DeLEmplacement(Butin butin, string emplacement, Rarete rarete) =>
+            butin.Objets.Where(o => o.Emplacement == emplacement && o.Rarete == rarete).ToArray();
+
+        // La part attendue de chaque rareté dans un emplacement : son poids sur la somme des poids des raretés qui y ont
+        // encore un objet ni porté ni réservé, lue dans la donnée ; 0 pour une rareté sans objet libre.
+        private static double[] PartsAttenduesDansLEmplacement(Butin butin, Equipement equipement, string emplacement, IReadOnlyCollection<Objet> reserves)
+        {
+            bool[] libre = Raretes.Select(r => DeLEmplacement(butin, emplacement, r).Any(o => !equipement.Contient(o) && !reserves.Contains(o))).ToArray();
+            double somme = Raretes.Where(r => libre[(int)r]).Sum(r => butin.Poids(r));
+            return Raretes.Select(r => libre[(int)r] ? 100.0 * butin.Poids(r) / somme : 0).ToArray();
+        }
+
+        // Dix mille tirages dans l'emplacement : la part de chaque rareté, en points ; un tirage vide échoue.
+        private static double[] PartsTirees(Tirage tirage, Equipement equipement, string emplacement, IReadOnlyCollection<Objet> reserves)
+        {
+            var comptes = new int[Raretes.Length];
+            for (int i = 0; i < DixMille; i++)
+            {
+                Objet? objet = tirage.TirerDansLEmplacement(equipement, emplacement, reserves);
+                Assert.That(objet, Is.Not.Null, $"le tirage {i} de l'emplacement {emplacement} n'a rien rendu : la promesse d'une porte ne serait pas tenue");
+                comptes[(int)objet!.Rarete]++;
+            }
+            return comptes.Select(c => 100.0 * c / DixMille).ToArray();
+        }
+
+        [Test]
+        public void LeTirageDUnEmplacementNeRendQueSesObjetsNiPortesNiReserves()
+        {
+            Butin butin = ButinDEssai();
+            var equipement = new Equipement(butin);
+            equipement.Equiper(butin.Trouver("marteau-ampli")!);
+            equipement.Equiper(butin.Trouver("cotte-de-fil")!);
+            var reserves = new[] { butin.Trouver("hache-rouillee")!, butin.Trouver("os-grave")! };
+            var tirage = new Tirage(butin, 13);
+
+            var sortis = new HashSet<string>();
+            for (int i = 0; i < DixMille; i++)
+            {
+                Objet objet = tirage.TirerDansLEmplacement(equipement, "arme", reserves)!;
+                Assert.That(objet.Emplacement, Is.EqualTo("arme"), objet.Nom);
+                Assert.That(equipement.Contient(objet), Is.False, $"{objet.Nom} est porté");
+                Assert.That(reserves, Does.Not.Contain(objet), $"{objet.Nom} est réservé");
+                sortis.Add(objet.Nom);
+            }
+            Assert.That(sortis, Is.EquivalentTo(new[] { "tambour-de-poing", "lame-de-cable", "fendoir-hurlant" }), "chaque objet libre de l'emplacement sort");
+        }
+
+        // Le légendaire de l'arme porté : ses dix points se partagent entre le commun et le rare selon leurs poids, et
+        // non sur le rare seul comme le ferait un repli vers la rareté d'en dessous.
+        [TestCase(1UL)]
+        [TestCase(77UL)]
+        public void UneRareteEpuiseeDansLEmplacementLaisseLesAutresSelonLeursPoids(ulong graine)
+        {
+            Butin butin = ButinDEssai();
+            var equipement = new Equipement(butin);
+            equipement.Equiper(DeLEmplacement(butin, "arme", Rarete.Legendaire).Single());
+            var reserves = new Objet[0];
+
+            double[] attendues = PartsAttenduesDansLEmplacement(butin, equipement, "arme", reserves);
+            double[] tirees = PartsTirees(new Tirage(butin, graine), equipement, "arme", reserves);
+
+            Assert.That(attendues[(int)Rarete.Legendaire], Is.EqualTo(0));
+            foreach (Rarete rarete in Raretes)
+            {
+                Assert.That(tirees[(int)rarete], Is.EqualTo(attendues[(int)rarete]).Within(MesureDuTirage.EcartTolere), $"{rarete} : {tirees[(int)rarete]} % pour {attendues[(int)rarete]} % attendus");
+            }
+        }
+
+        // Les deux communs de l'arme réservés : le tirage reste entre le rare et le légendaire, selon leurs poids, et
+        // rend toujours un objet, même quand la rareté que les poids bruts auraient tirée est le commun.
+        [Test]
+        public void SansCommunLibreLeTirageDeLEmplacementRendToujoursUnObjet()
+        {
+            Butin butin = ButinDEssai();
+            var equipement = new Equipement(butin);
+            Objet[] reserves = DeLEmplacement(butin, "arme", Rarete.Commun);
+            Assert.That(reserves, Has.Length.GreaterThan(0));
+
+            double[] attendues = PartsAttenduesDansLEmplacement(butin, equipement, "arme", reserves);
+            double[] tirees = PartsTirees(new Tirage(butin, 5), equipement, "arme", reserves);
+
+            Assert.That(tirees[(int)Rarete.Commun], Is.EqualTo(0));
+            Assert.That(tirees[(int)Rarete.Rare], Is.EqualTo(attendues[(int)Rarete.Rare]).Within(MesureDuTirage.EcartTolere));
+            Assert.That(tirees[(int)Rarete.Legendaire], Is.EqualTo(attendues[(int)Rarete.Legendaire]).Within(MesureDuTirage.EcartTolere));
+        }
+
+        [Test]
+        public void UnEmplacementSansObjetLibreNEstPasTirable()
+        {
+            Butin butin = ButinDEssai();
+            var equipement = new Equipement(butin);
+            Objet[] talismans = butin.Objets.Where(o => o.Emplacement == "talisman").ToArray();
+            equipement.Equiper(talismans[0]);
+            var tirage = new Tirage(butin, 2);
+
+            Assert.That(tirage.PeutTirerDansLEmplacement(equipement, "talisman", talismans.Skip(2).ToArray()), Is.True, "un talisman reste libre");
+            Assert.That(tirage.TirerDansLEmplacement(equipement, "talisman", talismans.Skip(2).ToArray()), Is.SameAs(talismans[1]));
+
+            Objet[] reserves = talismans.Skip(1).ToArray();
+            Assert.That(tirage.PeutTirerDansLEmplacement(equipement, "talisman", reserves), Is.False);
+            Assert.That(tirage.TirerDansLEmplacement(equipement, "talisman", reserves), Is.Null, "une absence se déclare, jamais un autre objet");
+            Assert.That(tirage.PeutTirerDansLEmplacement(equipement, "arme", reserves), Is.True, "les autres emplacements restent tirables");
+        }
+
+        [Test]
+        public void UneRareteDePoidsNulNEstJamaisTireeDansUnEmplacement()
+        {
+            Butin butin = Butin.Lire(File.ReadAllText(CheminDuButinDEssai).Replace("poids legendaire 10", "poids legendaire 0"));
+            var equipement = new Equipement(butin);
+            var tirage = new Tirage(butin, 8);
+
+            for (int i = 0; i < DixMille; i++)
+            {
+                Assert.That(tirage.TirerDansLEmplacement(equipement, "armure")!.Rarete, Is.Not.EqualTo(Rarete.Legendaire));
+            }
+
+            Objet[] autres = butin.Objets.Where(o => o.Emplacement == "armure" && o.Rarete != Rarete.Legendaire).ToArray();
+            Assert.That(tirage.PeutTirerDansLEmplacement(equipement, "armure", autres), Is.False, "seul le légendaire, de poids nul, reste libre");
+            Assert.That(tirage.TirerDansLEmplacement(equipement, "armure", autres), Is.Null);
+        }
+
+        [Test]
+        public void MemeGraineMemeSuiteDansUnEmplacement()
+        {
+            Butin butin = ButinDEssai();
+            string[] Suite(ulong graine)
+            {
+                var tirage = new Tirage(butin, graine);
+                var equipement = new Equipement(butin);
+                return Enumerable.Range(0, 200).Select(i => tirage.TirerDansLEmplacement(equipement, butin.Emplacements[i % 3])!.Nom).ToArray();
+            }
+
+            Assert.That(Suite(31), Is.EqualTo(Suite(31)));
+            Assert.That(Suite(32), Is.Not.EqualTo(Suite(31)), "une autre graine donne les mêmes objets");
+        }
+
+        [Test]
+        public void SavoirSiUnEmplacementEstTirableNeConsommePasLeHasard()
+        {
+            Butin butin = ButinDEssai();
+            var equipement = new Equipement(butin);
+            var seul = new Tirage(butin, 17);
+            var questionne = new Tirage(butin, 17);
+
+            for (int i = 0; i < 100; i++)
+            {
+                Assert.That(questionne.PeutTirerDansLEmplacement(equipement, "arme"), Is.True);
+                Assert.That(questionne.TirerDansLEmplacement(equipement, "arme"), Is.SameAs(seul.TirerDansLEmplacement(equipement, "arme")));
+            }
+        }
+
+        // Le tirage d'un emplacement suit les poids bruts dès le premier : sur cent graines, des communs sortent. Il
+        // compte comme un tirage de la tentative : le plancher « au moins rare » ne revient pas après lui.
+        [Test]
+        public void LeTirageDUnEmplacementNAPasDePlancherEtCompteDansLaTentative()
+        {
+            Butin butin = ButinDEssai();
+            int communs = 0;
+            for (ulong graine = 1; graine <= 100; graine++)
+            {
+                var tirage = new Tirage(butin, graine);
+                if (tirage.TirerDansLEmplacement(new Equipement(butin), "arme")!.Rarete == Rarete.Commun)
+                {
+                    communs++;
+                }
+                Assert.That(tirage.PremierTirage, Is.False, $"graine {graine}");
+            }
+            Assert.That(communs, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void UnEmplacementInconnuOuUnEquipementDUnAutreButinEstRefuse()
+        {
+            Butin butin = ButinDEssai();
+            var tirage = new Tirage(butin, 1);
+            var equipement = new Equipement(butin);
+
+            Assert.Throws<ArgumentException>(() => tirage.TirerDansLEmplacement(equipement, "bouclier"));
+            Assert.Throws<ArgumentException>(() => tirage.PeutTirerDansLEmplacement(equipement, "bouclier"));
+            Assert.Throws<ArgumentException>(() => tirage.TirerDansLEmplacement(new Equipement(ButinDEssai()), "arme"));
+            Assert.Throws<ArgumentException>(() => tirage.PeutTirerDansLEmplacement(new Equipement(ButinDEssai()), "arme"));
+            Assert.Throws<ArgumentNullException>(() => tirage.TirerDansLEmplacement(null!, "arme"));
         }
 
         // ------------------------------- la mesure
