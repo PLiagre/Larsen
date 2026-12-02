@@ -3517,6 +3517,7 @@ serie <salles jouées> : <salle> …
 gain salle <cuivre>
 gain cuivre <cuivre>
 prix <rareté> <cuivre>
+boss <nom>
 ```
 
 | ligne | unité | sens |
@@ -3525,11 +3526,13 @@ prix <rareté> <cuivre>
 | `gain salle` | cuivre, un entier ≥ 0 | le cuivre gagné par salle nettoyée |
 | `gain cuivre` | cuivre, un entier ≥ 0 | le cuivre gagné en plus derrière une porte « cuivre » |
 | `prix` | cuivre, un entier ≥ 0, une ligne par rareté | le prix à l'étal d'un objet de cette rareté |
+| `boss` | un nom, une fois au plus | le boss que la run affronte après sa dernière série : la dernière série mène à une halte, puis une seule porte, vers lui |
 
-**La halte n'a pas de ligne** : il y en a une entre deux séries, puis la fin
-suit la dernière. Un nom de salle s'écrit en lettres, chiffres, tirets et
-tirets bas, et n'apparaît qu'une fois dans tout le fichier : aucune salle ne
-revient dans une run.
+**La halte n'a pas de ligne** : il y en a une entre deux séries. Sans ligne
+`boss`, la fin suit la dernière série ; avec elle, une halte de plus suit la
+dernière série, puis le boss. Le nom du boss s'écrit comme un nom de salle :
+en lettres, chiffres, tirets et tirets bas. Un nom de salle n'apparaît qu'une
+fois dans tout le fichier : aucune salle ne revient dans une run.
 
 Le fichier d'essai, `coeur/runs/essai.txt`, sert aux tests et au relevé :
 trois séries de quatre salles, chacune tirée dans sa liste de six, donc deux
@@ -3550,6 +3553,9 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 - une salle mal écrite, nommée deux fois (dans une série ou dans deux : le
   refus donne la ligne de la première) ;
 - une salle que le jeu ne connaît pas, quand il donne la liste de ses salles ;
+- un boss donné deux fois (le refus donne la ligne du premier), sans nom ou
+  avec deux noms, mal écrit, ou que le jeu ne connaît pas quand il donne la
+  liste de ses boss ;
 - un gain ou un prix manquant, donné deux fois, négatif, illisible (des lettres,
   un décimal, une virgule, un signe plus), sans valeur ou avec une valeur de
   trop ; un gain autre que `salle` et `cuivre` ; le prix d'une rareté inconnue.

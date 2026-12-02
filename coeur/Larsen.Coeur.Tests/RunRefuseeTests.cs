@@ -7,9 +7,9 @@ namespace Larsen.Coeur.Tests
 {
     /// <summary>
     /// Le fichier de run se lit : ses séries dans l'ordre, les salles qu'elles listent et combien elles en jouent,
-    /// une halte entre deux séries, les gains de cuivre et le prix de chaque rareté. Un fichier faux est refusé à
-    /// la lecture, avec sa raison et sa ligne (-1 quand aucune ligne n'est en cause) ; il n'est jamais corrigé en
-    /// silence.
+    /// une halte entre deux séries, un boss facultatif derrière une dernière halte, les gains de cuivre et le prix
+    /// de chaque rareté. Un fichier faux est refusé à la lecture, avec sa raison et sa ligne (-1 quand aucune ligne
+    /// n'est en cause) ; il n'est jamais corrigé en silence.
     /// </summary>
     public class RunRefuseeTests
     {
@@ -33,8 +33,8 @@ namespace Larsen.Coeur.Tests
             return string.Join("\n", lignes);
         }
 
-        private static RunRefusee Refus(string texte, IReadOnlyCollection<string>? sallesConnues = null) =>
-            Assert.Throws<RunRefusee>(() => PlanDeRun.Lire(texte, sallesConnues))!;
+        private static RunRefusee Refus(string texte, IReadOnlyCollection<string>? sallesConnues = null, IReadOnlyCollection<string>? bossConnus = null) =>
+            Assert.Throws<RunRefusee>(() => PlanDeRun.Lire(texte, sallesConnues, bossConnus))!;
 
         // ------------------------------- la lecture
 
@@ -52,6 +52,7 @@ namespace Larsen.Coeur.Tests
             Assert.That(plan.Series[1].Ligne, Is.EqualTo(2));
             Assert.That(plan.Haltes, Is.EqualTo(1), "une halte entre deux séries");
             Assert.That(plan.NombreDeSalles, Is.EqualTo(3));
+            Assert.That(plan.Boss, Is.Null);
             Assert.That(plan.GainParSalle, Is.EqualTo(10));
             Assert.That(plan.GainDuCuivre, Is.EqualTo(30));
             Assert.That(plan.Prix(Rarete.Commun), Is.EqualTo(20));
@@ -111,6 +112,25 @@ namespace Larsen.Coeur.Tests
         }
 
         [Test]
+        public void UnFichierAvecUnBossSeLit()
+        {
+            PlanDeRun plan = PlanDeRun.Lire(Valide + "boss grand-ampli\n");
+
+            Assert.That(plan.Boss, Is.EqualTo("grand-ampli"));
+            Assert.That(plan.Haltes, Is.EqualTo(2), "une halte entre les deux séries, une avant le boss");
+            Assert.That(plan.NombreDeSalles, Is.EqualTo(3), "le boss n'est pas une salle");
+            Assert.That(plan.Series, Has.Count.EqualTo(2));
+        }
+
+        [Test]
+        public void UnBossQueLeJeuConnaitEstAccepte()
+        {
+            PlanDeRun plan = PlanDeRun.Lire(Valide + "boss x\n", null, new[] { "x", "y" });
+
+            Assert.That(plan.Boss, Is.EqualTo("x"));
+        }
+
+        [Test]
         public void LesSallesQueLeJeuConnaitSontAcceptees()
         {
             PlanDeRun plan = PlanDeRun.Lire(Valide, new[] { "a", "b", "c", "d", "e" });
@@ -161,6 +181,15 @@ namespace Larsen.Coeur.Tests
         }
 
         [Test]
+        public void UnBossQueLeJeuNeConnaitPasEstRefuse()
+        {
+            RunRefusee refus = Refus(Valide + "boss z\n", null, new[] { "x", "y" });
+
+            Assert.That(refus.Raison, Does.Contain("« z »").And.Contain("inconnu").And.Contain("x, y"));
+            Assert.That(refus.Ligne, Is.EqualTo(8));
+        }
+
+        [Test]
         public void LeMessageDitLaLigneEtLaRaison()
         {
             RunRefusee refus = Refus(Avec(1, "serie 4 : a b c"));
@@ -171,7 +200,7 @@ namespace Larsen.Coeur.Tests
         private static IEnumerable<TestCaseData> FichiersFaux()
         {
             // la clé
-            yield return Cas(Valide + "boss 1\n", 8, "« boss »", "inconnue").SetName("UneCleInconnueEstRefusee");
+            yield return Cas(Valide + "tresor 1\n", 8, "« tresor »", "inconnue").SetName("UneCleInconnueEstRefusee");
             yield return Cas(Avec(1, "Serie 2 : a b c"), 1, "« Serie »", "inconnue").SetName("UneCleEnMajusculeEstRefusee");
             yield return Cas(Avec(1, ": a b c"), 1, "clé").SetName("UneLigneSansCleEstRefusee");
 
@@ -192,6 +221,12 @@ namespace Larsen.Coeur.Tests
             yield return Cas(Avec(1, "serie 2 : a b a"), 1, "« a »", "deux fois").SetName("UneSalleNommeeDeuxFoisDansUneSerieEstRefusee");
             yield return Cas(Avec(2, "serie 1 : b"), 2, "« b »", "deux fois", "ligne 1").SetName("UneSalleNommeeDansDeuxSeriesEstRefusee");
             yield return Cas(Avec(1, "serie 2 : a b+ c"), 1, "« b+ »", "mal écrit").SetName("UneSalleMalEcriteEstRefusee");
+
+            // le boss
+            yield return Cas(Valide + "boss a\nboss b\n", 9, "boss", "deux fois", "ligne 8").SetName("UnBossDonneDeuxFoisEstRefuse");
+            yield return Cas(Valide + "boss\n", 8, "un seul nom").SetName("UnBossSansNomEstRefuse");
+            yield return Cas(Valide + "boss a b\n", 8, "un seul nom").SetName("UnBossAvecDeuxNomsEstRefuse");
+            yield return Cas(Valide + "boss a+b\n", 8, "« a+b »", "mal écrit").SetName("UnBossMalEcritEstRefuse");
 
             // les gains
             yield return Cas(Avec(3, ""), -1, "gain salle", "manque").SetName("SansGainParSalleLeFichierEstRefuse");

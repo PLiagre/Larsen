@@ -30,9 +30,9 @@ namespace Larsen.Coeur
 
     /// <summary>
     /// Le plan d'une run, tel que le fichier de run le donne : ses séries dans l'ordre où on les joue (une halte
-    /// entre deux séries, puis la fin), le cuivre gagné par salle nettoyée et derrière une porte « cuivre », et le
-    /// prix de chaque rareté à l'étal. Un plan lu est valide : tout ce qui le rendrait faux est refusé à la
-    /// lecture, avec sa raison et sa ligne.
+    /// entre deux séries), puis, facultatifs, une dernière halte et le boss ; le cuivre gagné par salle nettoyée et
+    /// derrière une porte « cuivre », et le prix de chaque rareté à l'étal. Un plan lu est valide : tout ce qui le
+    /// rendrait faux est refusé à la lecture, avec sa raison et sa ligne.
     /// </summary>
     /// <remarks>
     /// Le format, un texte UTF-8 d'une série ou d'un réglage par ligne, est écrit dans docs/REGLES.md, section
@@ -43,6 +43,7 @@ namespace Larsen.Coeur
         public const string CleSerie = "serie";
         public const string CleGain = "gain";
         public const string ClePrix = "prix";
+        public const string CleBoss = "boss";
         public const string MotSalle = "salle";
         public const string MotCuivre = "cuivre";
         public const char Separateur = ':';
@@ -57,8 +58,14 @@ namespace Larsen.Coeur
 
         public IReadOnlyList<SerieDeRun> Series => _series;
 
-        /// <summary>Les haltes : une entre deux séries.</summary>
-        public int Haltes => _series.Length - 1;
+        /// <summary>Les haltes : une entre deux séries, et une avant le boss quand il y en a un.</summary>
+        public int Haltes => _series.Length - 1 + (Boss == null ? 0 : 1);
+
+        /// <summary>
+        /// Le boss que la run affronte après sa dernière halte ; <c>null</c> sans ligne <c>boss</c> : la run finit
+        /// après sa dernière série.
+        /// </summary>
+        public string? Boss { get; }
 
         /// <summary>Les salles jouées dans toute la run.</summary>
         public int NombreDeSalles { get; }
@@ -69,9 +76,10 @@ namespace Larsen.Coeur
         /// <summary>Le cuivre gagné en plus derrière une porte « cuivre », positif ou nul.</summary>
         public int GainDuCuivre { get; }
 
-        private PlanDeRun(SerieDeRun[] series, int gainParSalle, int gainDuCuivre, int[] prix)
+        private PlanDeRun(SerieDeRun[] series, int gainParSalle, int gainDuCuivre, int[] prix, string? boss)
         {
             _series = series;
+            Boss = boss;
             GainParSalle = gainParSalle;
             GainDuCuivre = gainDuCuivre;
             _prix = prix;
@@ -87,21 +95,22 @@ namespace Larsen.Coeur
         public int Prix(Rarete rarete) => _prix[(int)rarete];
 
         /// <summary>Lit un fichier de run, en UTF-8 ; un fichier absent est refusé.</summary>
-        public static PlanDeRun LireFichier(string chemin, IReadOnlyCollection<string>? sallesConnues = null)
+        public static PlanDeRun LireFichier(string chemin, IReadOnlyCollection<string>? sallesConnues = null, IReadOnlyCollection<string>? bossConnus = null)
         {
             if (!File.Exists(chemin))
             {
                 throw new RunRefusee($"le fichier {chemin} est introuvable");
             }
-            return Lire(File.ReadAllText(chemin, Encoding.UTF8), sallesConnues);
+            return Lire(File.ReadAllText(chemin, Encoding.UTF8), sallesConnues, bossConnus);
         }
 
         /// <summary>
         /// Lit le texte d'un fichier de run, ou le refuse avec sa raison et sa ligne. Avec
         /// <paramref name="sallesConnues"/>, une salle hors de la liste est refusée ; sans liste, les noms ne sont
-        /// pas jugés.
+        /// pas jugés. Avec <paramref name="bossConnus"/>, un boss hors de la liste est refusé ; sans liste, le nom
+        /// n'est pas jugé.
         /// </summary>
-        public static PlanDeRun Lire(string texte, IReadOnlyCollection<string>? sallesConnues = null)
+        public static PlanDeRun Lire(string texte, IReadOnlyCollection<string>? sallesConnues = null, IReadOnlyCollection<string>? bossConnus = null)
         {
             if (texte == null)
             {
@@ -113,6 +122,7 @@ namespace Larsen.Coeur
             int gainParSalle = -1;
             int gainDuCuivre = -1;
             var prix = new[] { -1, -1, -1 };
+            string? boss = null;
             bool lu = false;
 
             string[] lignes = texte.TrimStart('﻿').Split('\n');
@@ -182,8 +192,27 @@ namespace Larsen.Coeur
                         prix[rarete] = LirePositifOuNul(mots[2], nom, numero);
                         break;
                     }
+                    case CleBoss:
+                    {
+                        string[] mots = Mots(ligne);
+                        if (mots.Length != 2)
+                        {
+                            throw new RunRefusee($"{CleBoss} attend un seul nom : « {CleBoss} <nom> »", numero);
+                        }
+                        if (!EstUnNom(mots[1]))
+                        {
+                            throw new RunRefusee($"le boss « {mots[1]} » est mal écrit : des lettres, des chiffres, des tirets et des tirets bas", numero);
+                        }
+                        PasDeuxFois(lignesDesReglages, CleBoss, numero);
+                        if (bossConnus != null && !Contient(bossConnus, mots[1]))
+                        {
+                            throw new RunRefusee($"le boss « {mots[1]} » est inconnu : le jeu connaît {string.Join(", ", bossConnus)}", numero);
+                        }
+                        boss = mots[1];
+                        break;
+                    }
                     default:
-                        throw new RunRefusee($"la clé « {gauche[0]} » est inconnue : un fichier de run n'a que des lignes {CleSerie}, {CleGain} et {ClePrix}", numero);
+                        throw new RunRefusee($"la clé « {gauche[0]} » est inconnue : un fichier de run n'a que des lignes {CleSerie}, {CleGain}, {ClePrix} et {CleBoss}", numero);
                 }
             }
 
@@ -210,7 +239,7 @@ namespace Larsen.Coeur
                     throw new RunRefusee($"le réglage {ClePrix} {Butin.Nom(rarete)} manque : chaque rareté a son prix à l'étal");
                 }
             }
-            return new PlanDeRun(series.ToArray(), gainParSalle, gainDuCuivre, prix);
+            return new PlanDeRun(series.ToArray(), gainParSalle, gainDuCuivre, prix, boss);
         }
 
         // « serie <salles jouées> : <salle> … » ; une salle n'est nommée qu'une fois dans tout le fichier.
