@@ -12,7 +12,8 @@ namespace Larsen.Tests
     // suit, l'éclat éteint, le morceau sur lequel ses gestes se jugent, l'anneau du temps sous lui, l'écran du
     // temps, fermé, un ennemi loin de lui avec sa zone cachée, la relance et l'écran de mort, la jauge de vie, le
     // combo qui ouvre les couches du morceau, et le panneau des commandes. Sa salle a deux portes dans le bord nord, et
-    // une run la fait jouer salle après salle. Aucune toile n'y est posée.
+    // une run la fait jouer salle après salle. Le boss y a son contrôle, son cercle en miroir du cercle de départ, son
+    // arrivée au nord et sa barre, sans corps ni zone : il n'entre que par son cercle. Aucune toile n'y est posée.
     public class AreneTests
     {
         static string PremiereScene()
@@ -405,6 +406,95 @@ namespace Larsen.Tests
                     duHeros.y = 0;
                     Assert.That(duHeros.magnitude, Is.GreaterThan(porteeDeMelee), "l'entrée " + entree.name + " est collée à la place de départ du héros");
                 }
+            });
+        }
+
+        // Le boss : la scène pose son contrôle, relié à ce qu'il joue, et sa barre, mais aucun corps ni aucune zone : le
+        // boss n'entre que par son cercle. Les écrans et la relance le connaissent.
+        [Test]
+        public void LaScenePoseLeControleDuBossRelieMaisNiCorpsNiZone()
+        {
+            DansLaScene(scene =>
+            {
+                var controles = Dans<ControleDuBoss>(scene);
+                Assert.That(controles, Has.Length.EqualTo(1), "l'arène doit porter un seul boss");
+                var boss = controles[0];
+                Assert.That(boss.catalogue, Is.SameAs(AssetDatabase.LoadAssetAtPath<CatalogueDesEnnemis>(CHEMIN_DU_CATALOGUE)), "le boss n'est pas relié au catalogue livré");
+                Assert.That(boss.fichier, Is.SameAs(AssetDatabase.LoadAssetAtPath<TextAsset>(TroisEnnemisTests.CHEMIN_DU_FICHIER_DU_BOSS)), "le boss n'est pas relié au fichier de boss du jeu");
+                Assert.That(boss.morceau, Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDuMorceauEnSections>(SectionsEnSceneTests.CHEMIN_DU_BOSS)), "le boss n'est pas relié au morceau du boss");
+                Assert.That(boss.heros, Is.SameAs(Dans<ControleDuHeros>(scene)[0]));
+                Assert.That(boss.horloge, Is.SameAs(Dans<HorlogeDuMorceau>(scene)[0]));
+                Assert.That(boss.salle, Is.SameAs(Dans<ControleDeLaSalle>(scene)[0]));
+                Assert.That(boss.run, Is.SameAs(Dans<ControleDeLaRun>(scene)[0]));
+                Assert.That(boss.cercle, Is.Not.Null, "le boss n'a pas de cercle");
+                Assert.That(boss.arrivee, Is.Not.Null, "le boss n'a pas de point d'arrivée");
+                Assert.That(boss.Preparer(), Is.True, "le boss de la scène ne se prépare pas : " + boss.Refus);
+
+                Assert.That(Dans<CorpsDuBoss>(scene), Is.Empty, "un corps de boss est posé dans la scène : le combat partirait sans que le joueur entre dans le cercle");
+                Assert.That(Dans<ZoneDuBoss>(scene), Is.Empty, "une zone du boss est posée dans la scène");
+
+                var barres = Dans<BarreDuBoss>(scene);
+                Assert.That(barres, Has.Length.EqualTo(1), "l'arène doit porter une seule barre du boss");
+                Assert.That(barres[0].boss, Is.SameAs(boss));
+                Assert.That(barres[0].transform.childCount, Is.EqualTo(0), "la barre porte des enfants dans la scène : sa toile se fabrique en jeu");
+                Assert.That(Dans<Relance>(scene)[0].boss, Is.SameAs(boss), "la relance ne remet pas le boss");
+                Assert.That(Dans<EcranDeMort>(scene)[0].boss, Is.SameAs(boss), "l'écran de mort ne sait pas dire « Au boss »");
+                Assert.That(Dans<EcranDeFin>(scene)[0].boss, Is.SameAs(boss), "l'écran de fin ne s'ouvre pas à la chute du boss");
+                Assert.That(Dans<BandeauDeLArene>(scene)[0].boss, Is.SameAs(boss), "le bandeau ne dit pas « Boss »");
+                Assert.That(Dans<PanneauDesCommandes>(scene)[0].boss, Is.SameAs(boss), "le panneau ne laisse pas l'écran au combat du boss");
+                Assert.That(Dans<MotsDesPortes>(scene)[0].boss, Is.SameAs(boss), "le mot « boss » ne se tient pas au-dessus du cercle");
+            });
+        }
+
+        // Le cercle du boss est le miroir du cercle de départ de part et d'autre de l'axe nord-sud ; le boss arrive au nord,
+        // dans l'arène, loin du héros.
+        [Test]
+        public void LeCercleDuBossEstLeMiroirDuCercleDeDepartEtLeBossArriveAuNord()
+        {
+            DansLaScene(scene =>
+            {
+                var boss = Dans<ControleDuBoss>(scene)[0];
+                var salle = Dans<ControleDeLaSalle>(scene)[0];
+                var heros = Dans<ControleDuHeros>(scene)[0];
+                var depart = salle.depart.position;
+                Assert.That(Mathf.Abs(depart.x), Is.GreaterThan(0), "le cercle de départ est sur l'axe : son miroir le recouvrirait");
+                Assert.That(boss.cercle.position.x, Is.EqualTo(-depart.x).Within(1e-4f), "le cercle du boss n'est pas le miroir du cercle de départ");
+                Assert.That(boss.cercle.position.z, Is.EqualTo(depart.z).Within(1e-4f), "le cercle du boss n'est pas à la hauteur du cercle de départ");
+                Assert.That(boss.cercle.position.y, Is.EqualTo(0), "le cercle du boss n'est pas au sol");
+
+                var arrivee = boss.arrivee.position;
+                Assert.That(arrivee.y, Is.EqualTo(0), "l'arrivée du boss n'est pas au sol");
+                Assert.That(arrivee.z, Is.GreaterThan(heros.transform.position.z), "le boss n'arrive pas au nord du héros");
+                var bords = scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Transform>(true)).Where(t => t.name.StartsWith("Bord ")).ToList();
+                Assert.That(bords.Count, Is.GreaterThanOrEqualTo(4), "l'arène n'a pas ses bords : le contrôle ne prouve rien");
+                float demiCote = bords.Max(b => Mathf.Max(Mathf.Abs(b.position.x), Mathf.Abs(b.position.z))) - bords.Min(b => Mathf.Min(b.lossyScale.x, b.lossyScale.z)) / 2;
+                float rayon = boss.Reglages.rayonDuCorps;
+                Assert.That(Mathf.Max(Mathf.Abs(arrivee.x), Mathf.Abs(arrivee.z)) + rayon, Is.LessThan(demiCote), "le boss arrive dans un mur");
+                var duCercle = arrivee - boss.cercle.position;
+                duCercle.y = 0;
+                Assert.That(duCercle.magnitude, Is.GreaterThan(rayon + salle.reglages.rayonDuDepart), "le boss arrive sur le héros resté dans le cercle");
+            });
+        }
+
+        // Le héros part hors du cercle du boss, et frapper le mannequin ne l'y fait pas entrer.
+        [Test]
+        public void LeHerosPartHorsDuCercleDuBossEtLeMannequinSeFrappeSansYEntrer()
+        {
+            var herosLivre = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE);
+            DansLaScene(scene =>
+            {
+                var boss = Dans<ControleDuBoss>(scene)[0];
+                var salle = Dans<ControleDeLaSalle>(scene)[0];
+                var heros = Dans<ControleDuHeros>(scene)[0];
+                var mannequin = Dans<Mannequin>(scene)[0];
+                Physics.SyncTransforms();
+                float rayon = salle.reglages.rayonDuDepart;
+                var duHeros = heros.transform.position - boss.cercle.position;
+                duHeros.y = 0;
+                Assert.That(duHeros.magnitude, Is.GreaterThan(2 * rayon), "le héros part dans le cercle du boss ou à son bord : le boss arriverait pendant que le joueur lit");
+                float portee = Mathf.Max(herosLivre.porteeDuCoup, herosLivre.porteeDeLaSpeciale);
+                float plusPres = PlusPresDuCercleEnFrappantLeMannequin(mannequin.transform.position, mannequin.Rayon, boss.cercle.position, portee);
+                Assert.That(plusPres, Is.GreaterThan(rayon), "frapper le mannequin peut faire entrer dans le cercle du boss : on peut s'approcher à " + plusPres + " m de son centre");
             });
         }
 

@@ -1332,14 +1332,16 @@ se compte en temps ne s'écoule.
 s'évite comme un coup (« La défense »). Aucun type n'a de coup qui retire son
 effet à un geste hors du temps : la parade bloque le lourd comme le contact.
 
-**La silhouette.** Trois silhouettes qu'on ne confond pas, même en ombre,
-faites de formes simples que les réglages de chaque type décrivent
-(`silhouette` : une forme, sa place, sa taille, sa rotation), toutes à la
-matière froide du corps.
+**La silhouette.** Quatre silhouettes qu'on ne confond pas, même en ombre : les
+trois types et le boss (« Les réglages du boss en scène »). Elles sont faites
+de formes simples que les réglages de chaque type décrivent (`silhouette` : une
+forme, sa place, sa taille, sa rotation), toutes à la matière froide du corps.
 
 - Le contact : une capsule, et un mufle devant.
 - Le tireur : un fût mince et haut, une tête ronde, et un long canon devant.
 - Le lourd : un bloc large et bas, une tête, et deux gros bras.
+- Le boss : deux fois plus large que le lourd, un fût bas, des épaules en
+  ellipse, une petite tête en losange et deux poings ronds posés bas.
 
 Le corps qui arrête et qui se touche est à part : un cylindre de
 `rayonDuCorps` et de `hauteurDuCorps`. Les formes de la silhouette n'ont pas
@@ -1359,7 +1361,9 @@ vagues de la salle (« Les salles »), fabriqués par le catalogue à leur entr�
 approche et au moment où il décide son attaque, puis garde ce regard pendant
 l'annonce. Sa zone est un objet à part, posé au sol, qui part avec lui. Tombé
 dans une salle, il n'y revient pas : la salle le retire. L'arène porte aussi la
-relance, l'écran de mort et la jauge de vie.
+relance, l'écran de mort et la jauge de vie. Le boss n'y entre que par son
+cercle (« Le boss en scène ») : la scène porte son contrôle et sa barre, jamais
+son corps.
 
 ### Les réglages des ennemis
 
@@ -1458,13 +1462,18 @@ Les trois types, dans les tests EditMode `Larsen.Tests` :
   et se renvoie sur le temps comme tout coup ; chaque type fait entendre sa
   note à son annonce, le tireur une seconde fois à son tir ; la zone d'un
   ennemi fabriqué part avec lui.
-- `SilhouettesTests` : chaque type est fabriqué, et sa silhouette dessinée sur
-  une grille de 96 × 96 cases, vue de face, de côté et d'en haut (l'ombre d'un
-  soleil haut). Deux silhouettes se recouvrent de la part de leur surface
-  commune dans leur surface réunie. **Aucune paire ne dépasse 60 %, sous aucune
-  vue** ; la plus proche, le contact et le lourd vus de côté, est à 45 %. Une
-  silhouette se recouvre elle-même à 100 %, et un tireur aux formes du contact
-  est vu confondu avec lui : le contrôle sait échouer.
+- `SilhouettesTests` : chaque type et le boss sont fabriqués, et leur silhouette
+  est dessinée sur une grille de 144 × 144 cases de 5 cm, vue de face, de côté et
+  d'en haut (l'ombre d'un soleil haut). La grille, assez grande pour le boss, a
+  gardé la case de 5 cm et le quadrillage d'avant : les mesures entre les trois
+  types n'ont pas bougé. Deux silhouettes se recouvrent de la part de leur
+  surface commune dans leur surface réunie. **Aucune des six paires ne dépasse
+  60 %, sous aucune vue** ; la plus proche des trois types, le contact et le
+  lourd vus de côté, est à 45 %. Celles du boss, bien plus grand, sont plus
+  basses : le test les imprime. Une silhouette se recouvre elle-même à 100 %, un
+  tireur aux formes du contact est vu confondu avec lui, et un boss aux formes du
+  lourd aussi : le contrôle sait échouer. Le corps du boss est deux fois plus
+  large que celui du lourd.
 - `ReglesDuHerosTests` : les trois colonnes du tableau ci-dessus, chacune
   contre son asset ; une colonne lue pour un autre type est vue.
 
@@ -1473,7 +1482,13 @@ puis chacun pendant son annonce (le disque du contact, le grand disque du
 lourd, le couloir du tireur avec son trait à mi-course).
 
 `AreneTests` vérifie que la scène ne pose aucun ennemi ni aucune zone du danger :
-ils n'entrent que par les vagues de la salle (« Les salles »).
+ils n'entrent que par les vagues de la salle (« Les salles »). Il vérifie aussi
+qu'elle ne pose ni corps ni zone du boss. Elle porte son contrôle, relié au
+catalogue, au fichier de boss du jeu, au morceau du boss, au héros, au morceau, à
+la salle et à la run, ainsi que sa barre, et les écrans et la relance le
+connaissent. Son cercle est le miroir exact du cercle de départ, et le boss arrive
+au nord, dans l'arène, loin du cercle. Le héros part hors des deux cercles, et
+frapper le mannequin n'y fait pas entrer.
 
 La capture `-larsenScenario ennemi` (scénario « zone ») fige l'horloge audio à
 mi-annonce et photographie un ennemi de contact, fabriqué par le catalogue à portée
@@ -1512,10 +1527,13 @@ attaques ennemies ».
   `Danger.mat` (leur couleur, et leur émission quand elle est active) ; chaque
   champ de couleur des réglages ; et, dans l'arène, ses rendus, ses lumières, le
   fond de ses caméras, ses éléments d'interface et son ambiance. Il lit aussi la
-  jauge de vie fabriquée, pleine et entamée.
+  jauge de vie fabriquée, pleine et entamée. Les réglages du boss en font partie ;
+  la barre du boss fabriquée, pleine et entamée, est jugée par la même fonction
+  dans `PlaceDeLaBarreDuBossTests`.
 - **Il échoue** si une seule de ces couleurs est de la famille, ou s'il en a lu
   moins de dix. Il échoue aussi si un objet de l'arène porte `Danger.mat` sans
-  être la zone d'un ennemi.
+  être la zone d'un ennemi ou celle d'un coup du boss. Le corps et le cercle du
+  boss ne la portent pas (`BossEnSceneTests`).
 - **Il sait échouer** : une palette où un effet du joueur est rouge donne une
   faute, une palette froide n'en donne aucune, une palette vide échoue.
 - Il a trouvé les bords de l'arène dans la famille, en brun-rouille vif. Ils sont
@@ -1603,10 +1621,11 @@ vider une part fait passer le morceau à la section suivante, et le boss à la
 phase suivante. Le code vit dans le cœur, en C# sans Unity
 (`coeur/Larsen.Coeur/PlanDuBoss.cs`, `BossRefuse.cs`, `CombatDuBoss.cs`,
 `RecitDuBoss.cs`, `JoueurDuBoss.cs`, `EpreuveDuBoss.cs`), et tous les chiffres
-dans un fichier de boss. Rien ne se joue encore en scène : l'arène du boss, son
-corps, ses zones et la forme de ses attaques viennent avec la fiche « J'affronte
-le boss dans l'arène », et son morceau avec la fiche « Le morceau du boss, en
-quatre sections ».
+dans un fichier de boss. Il se joue dans l'arène, par un second cercle (« Le boss
+en scène ») : la scène joue ce que le cœur décide, sur son morceau en sections
+(« Le morceau du boss »), et la forme de ses attaques vit dans ses réglages
+(« Les réglages du boss en scène »). La run ne mène pas encore au boss : sa porte
+viendra avec la fiche « Au bout de la run, le boss ».
 
 ### Le fichier de boss
 
@@ -1744,6 +1763,91 @@ points en tout, contre 10 à 15 par coup du héros.
 
 Les phases se jouent dans l'ordre du tableau : couplet, refrain, pont, final.
 
+Le jeu lit son propre fichier, `unity/Assets/Larsen/Boss/BossDuJeu.txt`, que le
+build embarque : un test le garde égal au fichier d'essai, lu par le cœur avec
+les sections du morceau du boss et les attaques que le boss sait dessiner.
+
+### Les réglages du boss en scène
+
+Le boss est un type du catalogue des ennemis (`CatalogueDesEnnemis.boss`), à
+part des trois autres : aucune salle ne le demande, et la liste des types
+qu'une salle peut nommer ne le contient pas. Son nom au catalogue est « boss »,
+celui par lequel le Studio l'habillera ; son nom à l'écran, « le boss ». Le
+catalogue fabrique son corps : un cylindre de `rayonDuCorps` et de
+`hauteurDuCorps` (deux fois le rayon du lourd), et sa silhouette, faite de
+formes simples à la matière froide du corps, sans collision : un large fût
+bas, des épaules en ellipse plus larges que lui, une petite tête en losange,
+et deux poings ronds posés bas, de part et d'autre. Ce qui frappe sur les
+temps (les phases, les coups, l'annonce, le renvoi, l'étourdissement) vit dans
+le fichier de boss ; la forme de chaque attaque, sous son nom, vit ici.
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Boss/ReglagesDuBoss.asset`, et un
+test garde ce tableau égal à l'asset. Un champ à 0 est sans objet pour sa forme :
+un couloir n'a pas de rayon, un disque n'a ni longueur ni largeur, un coup qui
+ne part pas en avance n'a pas de trait ; une avancée de 0 centre la zone sur le
+boss. Les rayons des disques sont ceux de la fiche, « un disque de 2,6 m » et
+« un disque de 5 m » lus comme des rayons, comme le `rayonDeLaZone` des
+ennemis : c'est à revoir à la démo, avec tous ces chiffres, manette en main.
+
+| réglage | champ | valeur |
+|---|---|---|
+| nom au catalogue | `type` | `boss` |
+| nom à l'écran | `nomALEcran` | `le boss` |
+| vitesse de marche | `vitesseDeMarche` | 2 m/s |
+| nom de la première attaque | `attaques[0].nom` | `frappe` |
+| forme de la frappe | `attaques[0].formeDeLaZone` | `disque` |
+| rayon de la frappe | `attaques[0].rayonDeLaZone` | 2,6 m |
+| avancée de la frappe | `attaques[0].avanceeDeLaZone` | 2,4 m devant le boss |
+| longueur de la frappe | `attaques[0].longueurDeLaZone` | 0 (sans objet) |
+| largeur de la frappe | `attaques[0].largeurDeLaZone` | 0 (sans objet) |
+| avance du départ de la frappe | `attaques[0].avanceDuDepart` | 0 (sans objet) |
+| dégâts de la frappe | `attaques[0].degatsDuCoup` | 1 de vie |
+| note de la frappe | `attaques[0].frequenceDuSon` | 147 Hz |
+| partiel de la note de la frappe | `attaques[0].rapportDuPartielDuSon` | 2 × la note |
+| durée de la note de la frappe | `attaques[0].dureeDuSon` | 0,18 s |
+| volume de la note de la frappe | `attaques[0].volumeDuSon` | 0,35 |
+| nom de la deuxième attaque | `attaques[1].nom` | `salve` |
+| forme de la salve | `attaques[1].formeDeLaZone` | `couloir` |
+| rayon de la salve | `attaques[1].rayonDeLaZone` | 0 (sans objet) |
+| avancée de la salve | `attaques[1].avanceeDeLaZone` | 1,8 m devant le boss, le bord de son corps |
+| longueur de la salve | `attaques[1].longueurDeLaZone` | 14 m |
+| largeur de la salve | `attaques[1].largeurDeLaZone` | 1,6 m |
+| avance du départ de la salve | `attaques[1].avanceDuDepart` | 0,5 d'un temps : le contretemps |
+| dégâts de la salve | `attaques[1].degatsDuCoup` | 1 de vie |
+| note de la salve | `attaques[1].frequenceDuSon` | 1175 Hz |
+| partiel de la note de la salve | `attaques[1].rapportDuPartielDuSon` | 1,5 × la note |
+| durée de la note de la salve | `attaques[1].dureeDuSon` | 0,07 s |
+| volume de la note de la salve | `attaques[1].volumeDuSon` | 0,2 |
+| nom de la troisième attaque | `attaques[2].nom` | `onde` |
+| forme de l'onde | `attaques[2].formeDeLaZone` | `disque` |
+| rayon de l'onde | `attaques[2].rayonDeLaZone` | 5 m |
+| avancée de l'onde | `attaques[2].avanceeDeLaZone` | 0 : centrée sur le boss |
+| longueur de l'onde | `attaques[2].longueurDeLaZone` | 0 (sans objet) |
+| largeur de l'onde | `attaques[2].largeurDeLaZone` | 0 (sans objet) |
+| avance du départ de l'onde | `attaques[2].avanceDuDepart` | 0 (sans objet) |
+| dégâts de l'onde | `attaques[2].degatsDuCoup` | 2 de vie |
+| note de l'onde | `attaques[2].frequenceDuSon` | 49 Hz |
+| partiel de la note de l'onde | `attaques[2].rapportDuPartielDuSon` | 3 × la note |
+| durée de la note de l'onde | `attaques[2].dureeDuSon` | 0,5 s |
+| volume de la note de l'onde | `attaques[2].volumeDuSon` | 0,45 |
+| durée de l'éclair | `dureeDeLEclair` | 0,15 s |
+| inclinaison du chancellement | `inclinaisonDuChancellement` | 18 degrés |
+| temps pour pencher | `tempsDeLInclinaison` | 0,5 d'un temps |
+| hauteur des zones | `hauteurDeLaZone` | 0,03 m |
+| épaisseur du contour des zones | `epaisseurDuContour` | 0,1 m |
+| segments d'une zone | `segmentsDeLaZone` | 72 |
+| rayon du trait de la salve | `rayonDuTrait` | 0,6 m |
+| rayon du corps | `rayonDuCorps` | 1,8 m |
+| hauteur du corps | `hauteurDuCorps` | 3,6 m |
+| largeur de la barre | `largeurDeLaBarre` | 440 pixels |
+| hauteur de la barre | `hauteurDeLaBarre` | 18 pixels |
+| du bas de l'écran à la barre | `margeDeLaBarre` | 24 pixels |
+| écart entre deux parts de la barre | `ecartEntreLesParts` | 6 pixels |
+
+Les notes des trois attaques ne sont pas celles des ennemis (220, 880 et 82 Hz) :
+une frappe grave et courte, une salve aiguë et sèche, une onde très grave et
+longue. Les couleurs de la barre sont froides, jamais celle du danger.
+
 ### Le relevé
 
 ```
@@ -1830,14 +1934,232 @@ valide faussé d'une seule ligne ; le même fichier non faussé se lit.
 `ProjetSansUnityTests` : chaque fichier du boss a son `.meta`, et le cœur ne lit
 ni Unity ni l'horloge du système.
 
+### Le boss en scène
+
+`ControleDuBoss` (`unity/Assets/Larsen/Boss/`) joue dans l'arène ce que le cœur
+décide (`CombatDuBoss`, sur le plan du fichier de boss du jeu). Il ne décide ni une
+attaque, ni un temps, ni une phase.
+
+- **Le cercle du boss.** Un second cercle au sol, en (−3,5 ; −3,5) : le miroir du
+  cercle de départ de la salle (3,5 ; −3,5), à sa mesure (`rayonDuDepart`,
+  `epaisseurDuCercle`, `segmentsDuCercle`, `hauteurDuCercle`) et à sa matière
+  froide. Le mot « boss » se tient au-dessus, comme un mot de porte (« Les mots
+  des portes ») : même fond, mêmes tailles, placé hors de l'interface. Le cercle
+  et son mot se voient tant que la run n'est pas partie (sans run lue, tant que la
+  salle attend), que le héros est debout et qu'aucun combat n'est engagé.
+- **L'entrée.** Le héros qui entre dans le cercle, à plat, engage le combat :
+  - le morceau du boss remplace celui des salles (« Le changement de morceau ») ;
+  - le corps du boss est posé à son arrivée, au nord, en (0 ; 6,5), tourné vers
+    le héros ;
+  - le cercle de départ de la salle est retiré : il ne se voit plus et n'ouvre
+    plus la salle, jusqu'à la remise de la salle.
+  
+  Si le morceau ne peut pas changer, rien ne se passe. Sans run, le héros ne porte
+  rien : le morceau du boss n'ouvre que les deux couches d'un héros sans objet.
+- **Le plan.** `unity/Assets/Larsen/Boss/BossDuJeu.txt` est lu une fois par le
+  cœur, avec les sections du morceau du boss et les attaques que le boss sait
+  dessiner. Un fichier refusé est dit au journal (`BOSS : …`), et le cercle ne se
+  montre jamais.
+- **La lecture du temps.** À chaque image, et avant tout appel au cœur (le coup
+  du héros, le renvoi compris), la scène donne au cœur trois choses lues sur
+  l'horloge audio : le temps en cours, la section que le morceau fait entendre (le
+  dernier changement du plan des sections déjà entendu), et le premier temps de la
+  mesure où elle a commencé. Le cœur voit donc la nouvelle section avant de traiter
+  le temps où elle s'entend. Un coup du héros porté à l'image même du changement
+  mord sur la part de la nouvelle phase.
+- **Le répit.** Le cœur est suspendu dès sa première lecture. Il reprend au temps
+  `tempsAvantLePremierCoup` − 1 − la plus courte annonce du plan, soit 12 − 1 − 2 =
+  9 : la première annonce commence au plus tôt au temps 10, et aucun coup ne frappe
+  avant le temps 12, la borne des salles (« Les réglages de la salle »). Ce chiffre
+  se tire des réglages de la salle et du plan, jamais du code. Avec le fichier du
+  jeu, le premier coup est la frappe du temps 15. La pause et le héros tombé
+  suspendent aussi le cœur, et le rendent à la reprise.
+- **Les zones.** Chaque coup que le cœur annonce a sa zone (`ZoneDuBoss`), à la
+  matière du danger, posée à la première image qui voit l'annonce.
+  - La frappe et la salve visent alors le héros (du boss vers lui) ; l'onde,
+    d'avancée nulle, est centrée sur le boss. Plus rien ne bouge ensuite.
+  - Sa forme est celle de l'attaque dans les réglages : un disque qui se remplit
+    depuis son centre, ou un couloir qui se remplit depuis le boss. Elle se voit
+    dès l'instant du début de l'annonce et est pleine à la frappe.
+  - Le trait de la salve part du boss sur le contretemps (`avanceDuDepart` 0,5) et
+    court le long du couloir jusqu'à la frappe.
+  - Sa note sonne quand elle apparaît, et de nouveau quand le trait part.
+  - Plusieurs zones se voient ensemble quand les annonces se chevauchent.
+  - Un coup que le cœur abandonne (part vidée, renvoi, suspension) efface sa zone.
+- **La défense.** Elle est la même que face aux ennemis (« La défense »). Un coup
+  frappé se résout à sa frappe plus le retard de résolution des ennemis (le
+  décalage calibré et la demi-fenêtre), par `Defense.Juger` :
+  - **renvoyé** : le cœur retire `renvoi` (40 points) à la part entendue et étourdit
+    le boss `etourdissement` temps (2), et le corps s'éclaire ;
+  - **traversé, bloqué ou évité** : personne ne perd rien ;
+  - **touché** : le héros perd les dégâts de l'attaque, et retient « le boss »
+    comme dernier coup.
+  
+  Si le combat est suspendu à l'instant de la résolution, le coup est perdu. Aucune
+  attaque ne retire son effet à un geste hors du temps.
+- **La marche.** Le boss marche droit sur le héros à `vitesseDeMarche` (2 m/s), en
+  secondes de jeu, jusqu'au contact des deux corps. Il marche tant qu'aucune
+  attaque n'est annoncée ou en attente de sa résolution, qu'il n'est ni étourdi ni
+  chancelant, et que le combat n'est pas suspendu. Son corps ne traverse pas les
+  bords. Au pont, ses salves s'annoncent sans trou : la partition `salve@1
+  salve@3`, sur un cycle de 4 et une annonce de 2, fait commencer chaque annonce à
+  la frappe de la précédente. Il ne marche donc plus, et tire.
+- **Les phases.** La part vidée, la section suivante est demandée au morceau une
+  seule fois (« Le plan des sections »). Elle s'entend au premier début de mesure
+  après la lecture plus la marge, et la phase entre à cet échantillon même.
+  Pendant ce temps, le boss **chancelle**, et cela se voit sans le son : ses zones
+  s'effacent, son corps penche de `inclinaisonDuChancellement` (18°) en
+  `tempsDeLInclinaison` d'un temps (0,5), lus sur l'horloge audio, et la part vidée
+  s'éteint sur la barre. La suivante s'allume à l'entrée de sa phase, et le boss se
+  redresse. Aucune phase n'est sautée, et il ne tombe qu'au final.
+- **La barre** (`BarreDuBoss`). Quatre parts côte à côte en bas au milieu de
+  l'écran, chacune à la mesure de sa vie :
+  - leurs largeurs se partagent `largeurDeLaBarre` moins les écarts ;
+  - la part entendue est allumée et se vide depuis la droite de ce qu'elle perd ;
+  - les autres sont éteintes, dans les couleurs froides des réglages ;
+  - la barre ne se voit que pendant le combat ;
+  - son rectangle (`BarreDuBoss.Rectangle`) se calcule de ses réglages, et la salle
+    le déclare aux repères au bord et aux mots pendant le combat ;
+  - le boss hors de l'écran a son repère au bord.
+- **Les écrans pendant le combat.** Le bandeau dit « Boss » seul, et le panneau
+  des commandes ne laisse que son rappel, comme pendant une run (« Les légendes
+  de l'arène »). Le héros tombé, l'écran de mort dit « Au boss » à la place de la
+  salle (« La mort et la relance »).
+- **La chute.** La dernière part vidée, le boss tombe :
+  - ses zones s'effacent, son corps disparaît et ne se touche plus ;
+  - la barre, le bandeau et le panneau se taisent ;
+  - l'écran de fin s'ouvre en « Boss vaincu » (« L'écran de fin »), sur la durée du
+    combat : les échantillons du morceau du boss joués depuis l'entrée, sans ceux
+    passés combat suspendu, jusqu'à la chute.
+- **La relance** (« Repartir », ou la relance après une mort). Elle remet le boss
+  avant la salle : son corps et ses zones sont retirés, le morceau des salles
+  revient, et son cercle se revoit. La salle rend alors son cercle de départ. Les
+  deux cercles et le morceau des salles sont là en moins de cinq secondes,
+  changement de morceau compris.
+- **L'habillage.** Le Studio habille le boss par son nom au catalogue, « boss »
+  (`HabilleurStudio`), comme un ennemi : ses formes simples s'éteignent sous le
+  modèle. Aujourd'hui `assets/catalogue.json` est vide, et il reste fait de formes
+  simples.
+
+**À revoir à la démo.** Plusieurs choix ont été pris pour que le combat se joue,
+et sont à revoir manette en main :
+- **les disques lus comme des rayons** : « un disque de 2,6 m » et « un disque de
+  5 m » sont pris comme des rayons, comme le `rayonDeLaZone` des ennemis ;
+- **tous les chiffres** du corps, des zones, des notes, de la marche, du
+  chancellement et de la barre (« Les réglages du boss en scène ») ;
+- **la salve**, qui part du bord du corps (1,8 m devant le boss) ;
+- **le répit**, qui fait tomber le premier coup au temps 15 et non au temps 11 : la
+  frappe du temps 11 aurait demandé une annonce au temps 9, avant la fin du répit.
+
+Le boss marche droit sur le héros, et glisse le long du mannequin s'il le
+rencontre.
+
+### Les preuves du boss en scène
+
+Les tests EditMode `Larsen.Tests`, joués par le passage du PC. Ils se jouent dans
+l'arène du boss montée loin de l'arène (`BossEnSceneEnEssai`) : un vrai héros, le
+morceau sur une horloge audio qui avance par tampons entiers ou se pose à
+l'échantillon près, le combo, la salle, la run du jeu, le boss livré.
+
+- `BossEnSceneTests` :
+  - **deux cents attaques dans chaque phase**, à 48 000 Hz par tampons de 256 et à
+    44 100 Hz par tampons de 512, lues à des images irrégulières de 7 à 33 ms. On
+    atteint chaque phase en vidant d'un coup la part d'avant. Chaque attaque frappe
+    sur un temps de la partition de sa phase, compté depuis la mesure où sa section
+    a commencé, et s'annonce ses temps entiers. Sa zone apparaît au plus une image
+    et un tampon après le début de l'annonce, jamais avant, et elle est pleine à la
+    frappe. Chaque phase joue chacune de ses attaques, et l'épreuve du cœur ne
+    trouve aucune faute dans le récit ;
+  - un relevé vide, une frappe décalée d'un temps, une annonce raccourcie, une zone
+    vue trop tôt ou trop tard, une zone vide à la frappe sont vus ;
+  - **le répit** : aucun coup avant le temps 12, et le premier tombe dans le cycle
+    qui suit ; la même scène avec un répit de trois temps dans la donnée frappe trop
+    tôt, et le contrôle le voit ;
+  - la frappe et la salve visent le héros au début de l'annonce, puis ne bougent
+    plus quand il bouge, et le trait de la salve sonne ; l'onde est centrée sur le
+    boss ;
+  - le cercle du boss se voit au rayon et à la matière du cercle de départ. Y entrer
+    le cache, change de morceau et retire le cercle de départ, qui n'ouvre plus la
+    salle ni ne lance la run, jusqu'à la remise de la salle. La run partie cache le
+    cercle du boss, qui ne lance plus rien ;
+  - sans run, deux couches au plus ;
+  - seules les zones portent la matière du danger : ni le corps, ni le cercle ;
+  - le boss marche à sa vitesse et s'arrête au contact, aux peaux des deux corps
+    près.
+- `PhasesDuBossTests` :
+  - une part vidée demande la section suivante une seule fois, quels que soient les
+    coups suivants ;
+  - la phase change à la première image dont l'échantillon atteint le changement du
+    plan des sections, et jamais avant. Le premier échantillon de la mesure
+    d'entrée lui est égal, à 0 échantillon d'écart, pour chaque phase, à trois
+    réglages de l'horloge ;
+  - un coup du héros porté à l'image du changement, avant celle du boss, mord sur
+    la nouvelle part ;
+  - sous des coups qui vident chaque part, aucune phase n'est sautée et le boss ne
+    tombe qu'au final ;
+  - un combat joué, pause comprise, se raconte sans faute pour l'épreuve du cœur. La
+    pause efface les zones et ne compte pas dans la durée. Le chancellement efface
+    les zones et penche le corps de son angle. Tombé, le boss disparaît, et la durée
+    s'arrête ;
+  - la remise retire le boss et revient au morceau des salles.
+- `DefenseTests.FaceAuBoss` : sur une horloge posée à l'échantillon près, pour la
+  frappe, la salve et l'onde, le héros posé dans la zone :
+  - la parade sur le temps renvoie : le boss perd 40 points, est étourdi jusqu'à la
+    frappe plus 2 temps, et s'éclaire ;
+  - la parade au demi-temps bloque, sans blesser ni étourdir ;
+  - un dash court sur le temps traverse sans faire sortir le corps de la zone.
+  
+  Le boss passe après le héros à chaque image.
+- `SilhouettesTests`, `TroisEnnemisTests`, `ReglesDuHerosTests` (« Les réglages du
+  boss en scène »).
+- `PlaceDeLaBarreDuBossTests` :
+  - à 1280 × 720 et à 1600 × 900, la barre ne coupe aucun rectangle de l'interface
+    et ne sort pas de l'écran. Une barre posée sur la Vie, hors de l'écran, ou jugée
+    contre une liste vide est vue fautive ;
+  - avec le boss, la liste des rectangles de l'interface est celle d'avant plus la
+    barre ;
+  - en combat, la barre :
+    - est cachée avant l'entrée ;
+    - a ses parts à la mesure des vies du plan ;
+    - n'allume que la part entendue et la vide des coups ;
+    - éteint la part au chancellement et allume la suivante à l'entrée de sa phase ;
+    - se cache à la chute et à la remise ;
+    - ses couleurs, pleine et entamée, ne sont pas de la famille du danger ;
+  - le corps est repéré au bord ;
+  - le mot « boss » a sa place depuis la place de départ du héros, et ne se voit que
+    tant que le cercle se voit ;
+  - l'écran de fin s'ouvre en « Boss vaincu » et passe par la relance.
+- `BandeauDeLAreneTests`, `PanneauDesCommandesTests`, `RelanceTests`,
+  `PlaceDesEcransDeLaRunTests`, `CouleurDuDangerTests`, `AreneTests`,
+  `IntegrationStudioTests` : chacun dans sa section.
+- `CaptureTests` : le groupe « boss » joue ses sept scénarios dans l'ordre où ils
+  s'enchaînent.
+
+La capture `-larsenScenario boss`, regardée à l'œil : sept photos.
+- « a-cercle » : les deux cercles et le mot « boss ».
+- « b-couplet » : une frappe à mi-annonce, la barre et le bandeau « Boss ».
+- « c-refrain » : une onde à mi-annonce.
+- « d-chancelle » : le boss penché, sans zone, la part du refrain éteinte.
+- « e-pont » : une salve et son trait.
+- « f-final » : deux zones ensemble.
+- « g-vaincu » : « Boss vaincu », la durée du combat et le meilleur combo.
+
+Chaque photo échoue si ce qu'elle montre n'est pas vrai. Le chancellement est
+photographié à la fin du refrain : après le final, le boss tombe.
+
 ### Ce que le propriétaire essaie manette en main
 
-Avec la fiche « J'affronte le boss dans l'arène » : que chaque coup du boss se
-voit venir assez tôt pour être paré sur le temps, qu'une onde de quatre temps se
-distingue d'une frappe de deux, que le passage d'une section à l'autre se sent
-comme un palier du combat, que le chancellement laisse respirer sans ennuyer,
-et que 1 100 points se vident en un combat qui tient dans le morceau sans
-traîner.
+- Entrer dans le cercle « boss » et le battre.
+- Sentir chaque phase arriver avec la musique, et savoir, au son et à la zone,
+  laquelle de ses attaques vient.
+- Que chaque coup du boss se voie venir assez tôt pour être paré sur le temps,
+  qu'une onde de quatre temps se distingue d'une frappe de deux, et que la salve
+  se lise à son trait.
+- Que le passage d'une section à l'autre se sente comme un palier du combat, et
+  que le chancellement laisse respirer sans ennuyer.
+- Que 1 100 points se vident en un combat qui tient dans le morceau sans traîner.
+- Tomber, et se retrouver devant les deux cercles, le morceau des salles revenu,
+  en moins de cinq secondes.
 
 ## Le combo et les couches
 
@@ -2240,8 +2562,10 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
 
 Le morceau que joue le boss : de synthèse, en quatre sections de quatre mesures, à
 150 battements par minute. Le jeu sait passer du morceau des salles à celui du
-boss et en revenir sans perdre le temps ; rien ne le demande encore en jeu : c'est
-le boss qui changera de morceau et demandera ses sections.
+boss et en revenir sans perdre le temps. C'est le boss qui le demande : le héros
+qui entre dans son cercle fait passer au morceau du boss, chaque part vidée
+demande la section suivante, et la relance ramène le morceau des salles (« Le boss
+en scène »).
 
 ### Le morceau en sections
 
@@ -2344,8 +2668,13 @@ le boss qui changera de morceau et demandera ses sections.
 - **Limites connues, à revoir** : une salle en plein combat au moment du
   changement garde les temps de ses vagues sur l'ancien morceau, qui ne valent
   rien sur le nouveau ; un coup d'ennemi en cours garde aussi le temps de sa
-  frappe sur l'ancien morceau. Le changement de morceau se fera quand la salle du
-  boss s'ouvre, et elle s'ouvrira sur le nouveau.
+  frappe sur l'ancien morceau. En jeu, le changement ne se fait qu'à l'entrée
+  dans le cercle du boss, la salle en attente et sans ennemi, et le retour qu'à la
+  relance, après la remise du boss (« Le boss en scène ») : aucune vague ni aucun
+  coup en cours ne traverse le changement.
+- **Le retour au morceau des salles** le fait repartir `delaiDuDepart` plus loin,
+  sur une horloge neuve : la relance après le boss, qui le demande, compte ce délai
+  dans ses cinq secondes (« La mort et la relance »).
 
 ### Les réglages du morceau du boss
 
@@ -2491,8 +2820,8 @@ joue la première aux mesures 1 et 3, la seconde aux mesures 2 et 4.
 
 ### Ce que le propriétaire essaie manette en main
 
-Avec la fiche « J'affronte le boss dans l'arène », qui fera entendre le morceau :
-le passage d'une section à l'autre s'entend net, sans claquement ni trou ; les
+En jouant le boss dans l'arène (« Le boss en scène ») : le passage d'une section
+à l'autre s'entend net, sans claquement ni trou ; les
 quatre sections ne se confondent pas, même aux tambours seuls ; le combo et
 l'ultime traversent le changement de morceau sans rien perdre.
 
@@ -2559,6 +2888,9 @@ une rangée de hauteur, la taille et les couleurs du texte), sans aucun réglage
 nouveau, et il reste hors du disque de sol comme le panneau. Un panneau sans run
 reliée (une scène d'essai qui joue une salle seule) garde la règle de la salle :
 il se replie sur son rappel pendant le combat et revient entier salle nettoyée.
+**Le combat du boss compte comme une run partie** : le panneau se replie sur son
+rappel dès l'entrée dans le cercle du boss, et revient entier à la relance. Le
+boss tombé, l'écran « Boss vaincu » a la parole : tout est caché.
 
 **Ce que le bandeau affiche.** Où l'on en est, sans phrase de règle : les règles
 se disent à la pause. Une phrase courte sur un fond plein, dans le coin haut droit
@@ -2576,9 +2908,12 @@ de l'écran, qui commence par une majuscule :
   - à la halte, un seul mot : « Halte » ;
 - sans run reliée, l'état de la salle seul (« Vague 1 dans 8 temps », « Vague 2
   sur 3 », « Nettoyée »), et rien tant que la salle attend ;
+- pendant le combat du boss, un seul mot : « Boss », quel que soit l'état de la
+  salle ;
 - sans salle, avec une salle ou une run que le cœur refuse, tant qu'un écran a
-  pris la main, quand le héros est tombé (l'écran de mort le dit) et la run finie
-  (l'écran de fin le dit), il est caché.
+  pris la main, quand le héros est tombé (l'écran de mort le dit), la run finie
+  (l'écran de fin le dit) et le boss tombé (l'écran « Boss vaincu » le dit), il est
+  caché.
 
 Le milieu de l'écran reste libre : c'est là que le combat se joue. Le bandeau a
 le fond et la couleur de texte du panneau, ne reçoit aucune entrée, passe sous
@@ -2759,6 +3094,12 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
   - `PanneauDesCommandesTests` : avec une run, le panneau entier avant le départ, le
     rappel seul une fois la run partie (en combat, salle nettoyée, après la pause),
     tout caché sous la pause et la run finie, entier après la mort et la relance ;
+    face au boss (`FaceAuBoss`), le panneau entier avant l'entrée, le rappel seul
+    pendant le combat sans que la run parte, tout caché le boss tombé, entier
+    après la remise ;
+  - `BandeauDeLAreneTests` face au boss : « Boss » seul pendant le combat, quel que
+    soit l'état de la salle (la phrase tient dans le bandeau) ; caché sous la pause
+    et le boss tombé ; après la remise, la phrase d'avant l'entrée ;
   - `SalleEnSceneTests` : sans run, le bandeau suit la salle de l'attente à la porte
     ouverte, et pendant le combat le panneau ne laisse que le rappel de la pause
     (fond et textes éteints, rappel allumé), puis revient entier la salle nettoyée ;
@@ -2980,7 +3321,10 @@ combat atteint.
   fonction de son écran (`JaugeDeVie.Rectangle`, `JaugeDeLUltime.Rectangle`,
   `CompteurDuCombo.RectangleDeLaRangee`, `EmplacementsDuHeros.Rectangle`,
   `BourseDuHeros.Rectangle`, `BandeauDeLArene.Rectangle`,
-  `PanneauDesCommandes.RectangleDuRappel`), jamais d'un chiffre recopié. Les
+  `PanneauDesCommandes.RectangleDuRappel`), jamais d'un chiffre recopié ;
+  pendant le combat du boss, sa barre aussi (`BarreDuBoss.Rectangle`, que le boss
+  donne à la salle par `ControleDeLaSalle.BarreDuBoss`), et le boss hors de
+  l'écran a son repère, comme un ennemi, jusqu'à sa chute. Les
   cases n'y sont que si la salle est reliée à son butin du seuil
   (`ControleDeLaSalle.seuil` : ses réglages et le nombre d'emplacements de son
   équipement) ; sans lui, ou sans les couches du morceau, la salle ne leur
@@ -3297,9 +3641,11 @@ reste. Il est sobre, dans les tailles et les couleurs de la pause :
 
 - « Tombé » ;
 - « Salle 6 sur 12 », la salle de la run où le héros est tombé, lue à
-  l'ouverture ; la ligne manque sans run reliée ;
+  l'ouverture ; la ligne manque sans run reliée. Tombé pendant le combat du boss,
+  elle dit « Au boss », run ou non ;
 - « Dernier coup reçu : le tireur. », le nom à l'écran de l'ennemi qui a porté
-  le coup fatal (« Les ennemis ») ; la ligne manque si personne ne l'a dit ;
+  le coup fatal (« Les ennemis ») ; « Dernier coup reçu : le boss. » au boss ; la
+  ligne manque si personne ne l'a dit ;
 - « Meilleur combo : 12 », le plus haut que le combo soit monté pendant la
   run ;
 - un seul bouton, déjà choisi : « » Relancer la run » ;
@@ -3337,18 +3683,26 @@ n'y a aucun chargement. Elle remet à leur état de départ :
   la première salle de la run suivante redonnera un objet au moins rare (« La
   run ») ;
 - la bourse : vide, le compteur à « 0 cuivre » ;
-- le seuil : l'objet qui y restait disparaît.
+- le seuil : l'objet qui y restait disparaît ;
+- le boss, remis avant la salle : son corps et ses zones retirés, le morceau des
+  salles revenu s'il avait été quitté, son cercle de nouveau visible ; la salle
+  remise rend son cercle de départ (« Le boss en scène »).
 
 **Cinq secondes au plus**, de la chute au premier geste possible, pour un
 joueur qui valide dès que l'écran le lit : le délai avant la relance, plus la
 relance elle-même, clôture de la run comprise, qui se compte en millisecondes.
-`Relance` mesure ce que chacune a coûté, en temps réel.
+Après une mort au boss s'y ajoute le départ du morceau des salles,
+`delaiDuDepart` (0,2 s) : 0,6 + 0,2 s, et la relance. `Relance` mesure ce que
+chacune a coûté, en temps réel.
 
 **Le morceau ne s'arrête pas.** À la chute, il retombe à sa première couche,
 quel que soit le combo, au début de la mesure qui suit : la mort s'entend. La
 relance ne le fait pas repartir de son début : il faudrait un silence jusqu'à
 la mesure suivante, pendant lequel aucun geste ne pourrait être jugé. Le
-premier geste du héros relevé se juge sur la même horloge.
+premier geste du héros relevé se juge sur la même horloge. **Au boss, c'est
+autre chose** : la relance quitte le morceau du boss pour celui des salles, qui
+repart sur une horloge neuve (« Le changement de morceau ») ; avant son premier
+échantillon, aucun geste n'est jugé, et chacun garde son effet.
 
 **La porte franchie n'est pas une relance** : elle mène à la salle suivante de
 la run, sur place (« La run en scène »), et **le héros garde tout** : sa vie, la
@@ -3397,6 +3751,17 @@ Les tests EditMode `Larsen.Tests` :
     est jugé sur le temps ;
   - une salle remise en plein combat ne garde ni ennemi, ni zone, ni vague en
     attente.
+- `RelanceTests.FaceAuBoss`, dans l'arène du boss montée loin de l'arène :
+  - le héros, à une seule vie, tombe d'un vrai coup du boss : l'écran dit « Au
+    boss » et « Dernier coup reçu : le boss. » ; tombé dans une salle de la run,
+    sans boss, il dit la salle comme avant ;
+  - la relance après une mort au boss ramène les deux cercles, le héros à sa
+    place la vie pleine, le combo à zéro et le morceau des salles
+    (`ReglagesEnSections` nul, `NumeroDuMorceau` augmenté), et
+    `DureeDeLaDerniereRelance` + `delaiAvantLaRelance` + `delaiDuDepart` reste sous
+    5 s ;
+  - la même scène avec une relance qui ne connaît pas le boss est vue fautive : le
+    boss reste, son morceau joue.
 - `RunEnSceneTests` : la porte franchie garde la vie, l'ultime, le combo,
   l'équipement et la bourse, sans relance ; la mort ramène la salle 1 en attente,
   cases et bourse vides, et la run suivante part sur une graine neuve
@@ -3407,8 +3772,8 @@ Les tests EditMode `Larsen.Tests` :
 - `DefenseTests` : le coup d'un ennemi donne son nom à l'écran au héros qu'il
   fait tomber.
 - `AreneTests` : l'arène porte une seule relance, reliée au héros, à la salle,
-  au combo et à la run, et un seul écran de mort, relié à eux, à la relance et à
-  la run.
+  au combo, à la run et au boss, et un seul écran de mort, relié à eux, à la
+  relance, à la run et au boss.
 
 La capture `-larsenScenario mort`, regardée à l'œil : l'écran de mort sur la
 première salle de la run en combat (« Salle 1 sur 12 », le dernier coup, le
@@ -3424,7 +3789,9 @@ Il dit si 0,6 s avant que le geste soit lu, c'est trop long quand on veut
 repartir, ou trop court pour lire ce qui l'a fait tomber ; si relancer par le
 bouton du dash lui a fait faire un geste en se relevant ; si le morceau qui
 retombe à sa première couche sans s'arrêter lui convient, ou s'il attendait un
-vrai redémarrage ; si l'écran sombre cache trop l'endroit où il est tombé.
+vrai redémarrage ; si l'écran sombre cache trop l'endroit où il est tombé. Il se
+laisse aussi tomber au boss, lit « Au boss », relance, et se retrouve devant les
+deux cercles, le morceau des salles revenu.
 
 ## Le butin
 
@@ -4322,6 +4689,22 @@ mort et la relance ») : la première salle attend dans son cercle, cases et bou
 vides. Tant qu'il est ouvert, l'écran suspend le combat du héros et coupe ses
 actions : le geste qui repart ne le fait ni dasher ni frapper. La pause ouverte
 par-dessus prend la main.
+
+**« Boss vaincu ».** Le même écran s'ouvre aussi à l'image où le boss tombe
+(« Le boss en scène »), en mode boss, lu à l'ouverture :
+- « Boss vaincu » ;
+- pas de ligne des salles ;
+- « Durée : 2 min 41 s », la durée du combat, lue sur l'horloge audio : les
+  échantillons du morceau du boss joués depuis l'entrée dans le cercle, sans ceux
+  passés combat suspendu, en secondes entières arrondies vers le bas ;
+- « Meilleur combo : 37 » ;
+- le même bouton, « » Repartir », au même délai, par la même relance : le boss
+  remis, la salle en attente, les deux cercles, le morceau des salles.
+
+Il se ferme quand le boss n'est plus tombé, c'est-à-dire à la relance. Sans run
+finie ni boss tombé, rien ne l'ouvre. Ses lignes tiennent dans son panneau
+(`PlaceDesEcransDeLaRunTests`), et il s'ouvre à la chute du boss et passe par la
+relance (`PlaceDeLaBarreDuBossTests`).
 
 ### Les chiffres de la run
 

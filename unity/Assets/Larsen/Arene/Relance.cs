@@ -9,6 +9,8 @@ namespace Larsen
     //   - la run : elle est close, sa bourse et ce que le héros porte se vident ; la suivante attend le cercle de la
     //     première salle, sur une graine neuve ;
     //   - ce que le héros porte : l'équipement se vide, et l'objet laissé sur le seuil disparaît ;
+    //   - le boss : son corps et ses zones retirés, le morceau des salles revenu s'il l'avait quitté (il repart
+    //     `delaiDuDepart` plus loin, compris dans les cinq secondes), son cercle de nouveau visible ;
     //   - la salle : en attente, sans ennemi ni zone, les portes fermées, le cercle de départ visible ;
     //   - le héros : à sa place de départ, la vie pleine, libre, l'ultime vide ;
     //   - le combo : zéro, donc la première couche du morceau, au plafond de ce que le héros porte. Le morceau ne s'arrête
@@ -26,6 +28,8 @@ namespace Larsen
         public ButinDuSeuil seuil;
         [Tooltip("la run : la mort la clôt, et la suivante repart de la première salle")]
         public ControleDeLaRun run;
+        [Tooltip("le boss : la relance le retire et revient au morceau des salles ; son cercle se revoit")]
+        public ControleDuBoss boss;
 
         // La salle vient d'être relancée.
         public event Action EstRelancee;
@@ -59,6 +63,7 @@ namespace Larsen
             if (run != null) run.Abandonner();
             if (seuil != null) seuil.Retirer();
             if (equipement != null) equipement.Vider();
+            if (boss != null) boss.Remettre();
             if (salle != null) salle.Remettre();
             if (heros != null && placeNotee) heros.Relever(place, regard);
             if (combo != null) combo.Remettre();

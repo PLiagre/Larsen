@@ -25,6 +25,8 @@ namespace Larsen
     //     porte ouverte sort de la salle (`Sortir`), une fois, et la salle dit laquelle (`PorteFranchie`) : la run de
     //     l'arène s'y branche ; sans elle, la scène se recharge. Une porte ouverte est repérée au bord de l'écran.
     //   - `Remettre` la ramène à son état de départ, sans relire son fichier : la relance s'en sert.
+    //   - Le boss engagé retire le cercle de départ (`RetirerLeCercle`) : il ne se voit plus et n'ouvre plus la salle
+    //     jusqu'à la remise.
     //   - La run la fait jouer salle après salle, sans recharger la scène : `AvantDOuvrir` lui fait charger sa première
     //     salle quand le héros entre dans le cercle ; `Charger` lui fait lire un autre fichier ; `Lancer` l'ouvre sans
     //     cercle, sur le temps qui suit le dernier lu ; `OuvrirLaHalte` en fait une salle sans ennemi aux portes ouvertes.
@@ -93,6 +95,8 @@ namespace Larsen
         readonly List<Transform> autresPoints = new List<Transform>();
 
         public EtatDeLaSalle Etat { get; private set; } = EtatDeLaSalle.Attente;
+        // Vrai quand le boss a retiré le cercle de départ : il ne se voit plus et n'ouvre plus la salle, jusqu'à la remise.
+        public bool CercleRetire { get; private set; }
         public bool EnCombat => Etat == EtatDeLaSalle.Combat;
         // Vrai dans une halte : une salle sans ennemi, ses portes ouvertes, nettoyée d'avance.
         public bool EnHalte { get; private set; }
@@ -119,6 +123,9 @@ namespace Larsen
         // Les réglages de la run à l'écran, que la run donne à la salle qu'elle joue : les repères au bord laissent la place
         // du compteur de la bourse ; nuls sans run reliée. Non sérialisés : la scène ne les porte pas.
         public ReglagesDeLaRun ReglagesDeLaRun { get; set; }
+        // Les réglages du boss, que le boss donne à la salle pendant son combat : les repères au bord laissent la place de
+        // sa barre ; nuls hors du combat. Non sérialisés : la scène ne les porte pas.
+        public ReglagesDuBoss BarreDuBoss { get; set; }
         // Le nombre d'emplacements de ce que porte le héros ; 0 sans butin du seuil relié, ou si le butin est refusé.
         public int Emplacements
         {
@@ -241,7 +248,7 @@ namespace Larsen
                         Ouvrir(combat);
                         break;
                     }
-                    if (!HerosDansLeCercle()) break;
+                    if (CercleRetire || !HerosDansLeCercle()) break;
                     // La run charge ici sa première salle : la salle s'ouvre sur ce qu'elle a chargé.
                     if (AvantDOuvrir != null && (!AvantDOuvrir() || !Preparer())) break;
                     Ouvrir(combat);
@@ -286,6 +293,7 @@ namespace Larsen
             combatLu = -1;
             lancementDemande = false;
             EnHalte = false;
+            CercleRetire = false;
             Etat = EtatDeLaSalle.Attente;
             OuvrirLesPortes(0);
             MontrerLeCercle();
@@ -335,6 +343,13 @@ namespace Larsen
             temps = new TempsDeCombat();
             combatLu = -1;
             dernierTempsLu = -1;
+        }
+
+        // Le boss engagé retire le cercle de départ : il s'efface tout de suite et n'ouvre plus la salle. `Remettre` le rend.
+        public void RetirerLeCercle()
+        {
+            CercleRetire = true;
+            MontrerLeCercle();
         }
 
         // Fait de la salle une halte : remise à son départ, sans ennemi ni cercle, nettoyée d'avance, ses `portes` premières
@@ -516,7 +531,7 @@ namespace Larsen
 
         void MontrerLeCercle()
         {
-            if (cercle != null) cercle.enabled = Etat == EtatDeLaSalle.Attente && !lancementDemande;
+            if (cercle != null) cercle.enabled = Etat == EtatDeLaSalle.Attente && !lancementDemande && !CercleRetire;
         }
 
         void PoserLeCercle()
