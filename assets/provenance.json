@@ -92,6 +92,23 @@
       "ia_generative": false,
       "date": "2026-12-02",
       "prompt": "Banque de 4 variations de SFX d'impact de frappe mêlée (mono WAV PCM 16 bits, 48 kHz, 0,24 s) pour Larsen : timbre percussif court, dense et viscéral mêlant peau de tambour de guerre tendue (balayage sub-grave 165 → 44 Hz, déclin 165 ms) et choc de fer froid industriel sur armure (corps métallique triangle 410 → 290 Hz, résonance d'acier courte et mate par partiel inharmonique 715 → 560 Hz sans queue traînante, et double transitoire granuleux passe-bas à 2 400 Hz et 4 200 Hz). Conçu pour percer au-dessus du mix viking électro 4 couches tout en restant clairement distinct de la note cristalline de geste juste (1 320 Hz, SonDeReussite) et des annonces ennemies (82 Hz, 220 Hz, 880 Hz). Synthèse procédurale déterministe 100 % locale à 0 €, sans IA générative."
+    },
+    {
+      "id": "sfx-parade",
+      "categorie": "son",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/combat/sfx-parade.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-parade_v2.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-parade_v3.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-parade_v4.wav"
+      ],
+      "outil": "synthese",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-02",
+      "prompt": "SFX de parade défensive (4 variations, WAV 48 kHz mono PCM 16 bits, 0,39 s) pour Larsen : choc métallique sec et tendu d'acier nordique (bouclier et lame qui verrouillent la garde) à attaque quasi instantanée (1 à 1,5 ms), soutenu par un impact bas-médium compact (365 à 295 Hz), trois partiels inharmoniques d'acier tendu (640 à 612 Hz, 1 630 à 1 575 Hz, 2 515 à 2 435 Hz), une brève résonance électro-industrielle froide (dent de scie atténuée 1 115 à 1 075 Hz) et un court frottement bruité filtré passe-bas à 4 600 Hz. Spectres volontairement écartés du carillon de geste juste (1 320 / 1 980 Hz), de l'ultime (110 / 165 Hz) et des annonces ennemies (82 / 220 / 880 Hz), indépendant du mix musical 4 couches viking électro. Synthèse procédurale locale Python (0 €, sans IA générative)."
     }
   ]
 }
