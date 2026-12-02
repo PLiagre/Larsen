@@ -1114,7 +1114,8 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     sa distance, et qu'une parade hors du temps bloque toute sa durée ; une
     parade ou un dash sur le temps retient son temps, hors du temps -1 ;
   - `HerosTests` couvre les phases de la parade, et `VieDuHerosTests` les
-    points de vie, le coup reçu et la chute ;
+    points de vie, le coup reçu et la chute ; `HalteTests` (« La run ») prouve
+    que l'entrée dans la halte rend tous les points de vie ;
   - `MannequinTests` : le mannequin porte son nom avant le premier coup ; un
     vrai coup hors du temps puis un sur le temps lui font écrire le nombre de
     coups, les dégâts du dernier et « hors du temps » puis « sur le temps »,
@@ -1931,7 +1932,8 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
     passé sans suspension vide le combo ; il fait recaler le
     morceau avant de lire son temps ; une pression juste 20 ms après le premier
     temps érodé donne le même combo, qu'une image du combo ait lu ce temps
-    avant elle ou non ;
+    avant elle ou non ; `HalteTests` (« La run ») prouve que le combo ne perd
+    rien pendant 32 temps à la halte et reprend son érosion à la porte ;
   - `CompteurDuComboTests` : le compteur et son mot « combo », qui le suit, se
     décale avec lui et se cache avec lui ; la rangée fixe se voit à combo nul ;
     après k temps sans geste juste il reste `tempsAvantLErosion` − k marques ;
@@ -2435,7 +2437,8 @@ combat atteint.
   (`Lancer`), sur le temps qui suit le dernier temps de combat lu : les temps de
   sa première vague se comptent depuis lui. **La halte** (`OuvrirLaHalte`) est la
   salle remise à son départ, sans ennemi ni cercle, nettoyée d'avance, ses portes
-  ouvertes comme la run les propose. La première salle de la run, elle, attend
+  ouvertes comme la run les propose ; la run y rend la vie, et le marchand y pose
+  son étal (« La run en scène »). La première salle de la run, elle, attend
   dans son cercle : la run y charge sa première salle à l'image où le héros y
   entre (`AvantDOuvrir`), et une run refusée ne la laisse pas s'ouvrir.
 - **Une salle refusée** par le cœur est dite au journal (`SALLE : …`, avec sa
@@ -3133,7 +3136,8 @@ d'après lui, et le seuil y échange.
 - **Le bouton d'équipement** est le bouton de droite de la manette (B) et F au
   clavier, lu à sa place. Il ne sert à aucune des cinq actions ni à la marche.
   Il part à l'image où il est pressé, n'est pas jugé sur le temps, et ne
-  nourrit ni le combo ni l'ultime. Un bouton tenu n'échange qu'une fois.
+  nourrit ni le combo ni l'ultime. Un bouton tenu n'échange qu'une fois. À la
+  halte, le même bouton achète à l'étal et rend un achat (« L'étal en scène »).
 - **À `rayonDuButin` (1,8 m) du seuil**, à plat, il échange ce qui est au sol
   avec ce que porte son emplacement : l'objet s'équipe, et l'ancien prend sa
   place au sol (rien, si l'emplacement était vide : la forme se cache). Le
@@ -3496,7 +3500,7 @@ en C# sans Unity (`coeur/Larsen.Coeur/PlanDeRun.cs`, `RunRefusee.cs`, `Run.cs`,
 `Bourse.cs`, `Etal.cs`, `RecitDeRun.cs`, `JoueurDeRun.cs`,
 `EpreuveDeLaRun.cs`), et tous les chiffres dans un fichier de run. La scène joue
 ce que le cœur décide (« La run en scène », `unity/Assets/Larsen/Run/`) : elle
-charge les salles, ouvre les portes, pose les objets et dit la bourse, et ne
+charge les salles, ouvre les portes, pose les objets, montre l'étal et dit la bourse, et ne
 décide ni une salle, ni une porte, ni un objet.
 
 ### Le fichier de run
@@ -4029,8 +4033,19 @@ des douze salles. Il dit s'il sait à chaque porte ce qu'il choisit ; si garder 
 combo d'une salle à l'autre lui donne envie de courir ; si la salle suivante qui
 s'ouvre aussitôt lui laisse assez de répit ; si le compteur de cuivre se voit
 quand il monte ; si les mots, à 3,5 m au-dessus des portes, se lisent et se
-rattachent à leur porte ; si une halte vide le repose ou l'ennuie ; si repartir
-de la salle 1 après une mort en salle 6 donne envie de recommencer.
+rattachent à leur porte ; si repartir de la salle 1 après une mort en salle 6
+donne envie de recommencer.
+
+À la halte, sans geste à connaître : il voit ses carrés de vie se rallumer tous,
+s'approche des trois formes de l'étal, lit sur la carte ce que chacune est, ce
+qu'elle remplacerait et son prix ; il achète, entend la note puis, à la mesure
+suivante, les couches que l'objet ouvre ; il rend l'achat et rachète ; devant un
+objet trop cher, il appuie et rien ne se passe. Il dit si la halte le repose ou
+l'ennuie ; si l'étal, à 6 m de sa place, se trouve sans le chercher ; si la
+ligne du prix se lit d'un coup d'œil ; si le refus muet est clair ou s'il
+attendait un signe ; si un combo qui ne fond pas mais ne monte pas non plus à la
+halte lui paraît juste. Il joue ensuite vingt minutes d'affilée, séries, portes,
+haltes et marchand, et lit la durée de sa run sur l'écran de fin.
 
 Il lance aussi le relevé d'une graine, puis d'une autre, et dit si douze salles
 et deux haltes font une run de la bonne longueur ; si le cuivre gagné (10 par
