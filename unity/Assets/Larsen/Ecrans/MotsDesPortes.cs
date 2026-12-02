@@ -10,8 +10,8 @@ namespace Larsen
     // la porte promet ou où elle mène. Sur une toile posée par-dessus le jeu, fabriquée par script à la première porte
     // ouverte et jamais posée dans la scène.
     //   - Le mot d'une porte vers une salle est « cuivre » pour une salle qui paie du cuivre, ou le nom de l'emplacement de
-    //     l'objet promis (« arme », « armure », « talisman ») ; vers la halte, « halte » ; vers la fin, « fin ». La porte `i`
-    //     de la salle est la porte `i` que la run propose.
+    //     l'objet promis (« arme », « armure », « talisman ») ; vers la halte, « halte » ; vers le boss, « boss » ; vers la
+    //     fin, « fin ». La porte `i` de la salle est la porte `i` que la run propose.
     //   - Le point du mot est le centre de la porte, relevé de `hauteurDesMots`, projeté par la caméra en pixels d'écran
     //     depuis le coin bas gauche. Le fond a `largeurDUnMot` × `hauteurDUnMot`, centré sur ce point, et le texte s'y
     //     centre : un mot ne se mesure jamais au texte.
@@ -91,13 +91,15 @@ namespace Larsen
         }
 
         // Ce que dit une porte de la run : « cuivre » pour une salle qui paie du cuivre, le nom de l'emplacement pour une
-        // salle qui donne un objet, « halte » vers la halte, « fin » vers la fin.
+        // salle qui donne un objet, « halte » vers la halte, « boss » vers le boss, « fin » vers la fin.
         public static string Mot(PorteDeRun porte)
         {
             switch (porte.Destination)
             {
                 case DestinationDePorte.Halte:
                     return MOT_DE_LA_HALTE;
+                case DestinationDePorte.Boss:
+                    return MOT_DU_BOSS;
                 case DestinationDePorte.Fin:
                     return MOT_DE_LA_FIN;
                 default:

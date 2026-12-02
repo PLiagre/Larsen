@@ -17,6 +17,12 @@ namespace Larsen.Tests
     //     le bandeau, ne se couvrent pas l'un l'autre et ne sortent pas de l'écran. Au seuil, les deux ont leur place : un
     //     échantillon vide échoue. La fonction qui liste les fautes est celle de la carte et des cases, pure : un mot posé
     //     sur la Vie, sur le héros ou hors de l'écran est vu fautif.
+    //   - Le mot de la porte du boss, seule porte ouverte à la troisième halte (la première porte de la salle), placé par
+    //     `MotsDesPortes.Placer` à 1280 × 720 : il a une place et ne coupe aucun rectangle de l'interface ni aucune zone que
+    //     les autres mots évitent. La fonction qui liste les rectangles coupés est pure : un mot décalé sur la bourse est
+    //     vu, une liste vide ou un mot sans place échoue.
+    //   - La barre du boss, à 1280 × 720, ne coupe aucun rectangle de l'interface de la run, bourse et cases comprises ; la
+    //     même fonction la juge : une barre décalée sur la bourse est vue, une liste vide ou une barre sans taille échoue.
     //   - L'étal de la halte, posé comme le marchand le pose (`MarchandDeLaHalte.Places`), le héros à sa place de départ
     //     puis devant chaque objet : chaque forme projetée se voit dans l'écran, sous aucun écran (carte comprise), et ne
     //     couvre pas le héros ; à la place de départ, pas non plus le disque autour de lui. Un objet posé sur la Vie, la
@@ -34,6 +40,7 @@ namespace Larsen.Tests
         ReglagesDuButin butin;
         ReglagesDeLaRun reglagesDeLaRun;
         ReglagesDeLEnnemi ennemi;
+        ReglagesDuBoss reglagesDuBoss;
         int emplacements;
 
         [SetUp]
@@ -48,6 +55,8 @@ namespace Larsen.Tests
             Assert.That(reglagesDeLaRun, Is.Not.Null, "les réglages de la run ne sont pas à " + RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
             ennemi = AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(EnnemiTests.CHEMIN_DU_REGLAGE);
             Assert.That(ennemi, Is.Not.Null, "le réglage de l'ennemi n'est pas à " + EnnemiTests.CHEMIN_DU_REGLAGE);
+            reglagesDuBoss = AssetDatabase.LoadAssetAtPath<ReglagesDuBoss>(PlaceDeLaBarreDuBossTests.CHEMIN_DES_REGLAGES_DU_BOSS);
+            Assert.That(reglagesDuBoss, Is.Not.Null, "les réglages du boss ne sont pas à " + PlaceDeLaBarreDuBossTests.CHEMIN_DES_REGLAGES_DU_BOSS);
             var texte = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
             Assert.That(texte, Is.Not.Null, "le fichier d'objets du jeu n'est pas à " + ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
             emplacements = Butin.Lire(texte.text).Emplacements.Count;
@@ -217,6 +226,95 @@ namespace Larsen.Tests
                 Assert.That(Recouvrements(superposes), Is.Not.Empty, "deux mots l'un sur l'autre ne sont pas vus");
                 Assert.That(Recouvrements(places), Is.Empty, "les mots livrés se couvrent");
             });
+        }
+
+        // ------------------------------- la porte du boss et sa barre
+
+        // Les rectangles que `rect` coupe : ceux de `aEviter` qu'il chevauche. Une liste vide est une faute, et un rectangle sans
+        // taille aussi : la preuve ne prouve rien.
+        static List<string> RectanglesCoupes(string quoi, Rect rect, IReadOnlyList<Rect> aEviter)
+        {
+            var fautes = new List<string>();
+            if (aEviter == null || aEviter.Count == 0)
+            {
+                fautes.Add("aucun rectangle d'interface à éviter : la preuve ne prouve rien");
+                return fautes;
+            }
+            if (!(rect.width > 0) || !(rect.height > 0))
+            {
+                fautes.Add(quoi + " n'a pas de place " + rect + " : la preuve ne prouve rien");
+                return fautes;
+            }
+            for (int i = 0; i < aEviter.Count; i++)
+                if (rect.Overlaps(aEviter[i])) fautes.Add(quoi + " " + rect + " coupe le rectangle " + i + " de l'interface " + aEviter[i]);
+            return fautes;
+        }
+
+        // À la troisième halte, la run ne propose qu'une porte, vers le boss : c'est la première porte de la salle. Son mot est
+        // placé par `Placer` comme tout mot de porte, sur les rectangles de l'interface de la run et les zones que les autres
+        // mots évitent.
+        [Test]
+        public void LeMotDeLaPorteDuBossALaTroisiemeHalteALaPlaceEtNeCoupeAucunRectangleDeLInterface()
+        {
+            const int LARGEUR = 1280, HAUTEUR = 720;
+            Assert.That(reglagesDeLaRun.largeurDUnMot, Is.GreaterThan(0), "un mot n'a pas de largeur : la preuve ne prouve rien");
+            Assert.That(reglagesDeLaRun.hauteurDUnMot, Is.GreaterThan(0), "un mot n'a pas de hauteur : la preuve ne prouve rien");
+            Assert.That(MotsDesPortes.Mot(PorteDeRun.VersLeBoss), Is.EqualTo(MotsDesPortes.MOT_DU_BOSS), "la porte du boss ne dit pas « boss »");
+            SurLaScene(LARGEUR, HAUTEUR, true, (vue, salle, pivot, autour) =>
+            {
+                Assert.That(salle.porte, Is.Not.Null, "la salle de la scène n'a pas de première porte");
+                var interfaceDeLEcran = InterfaceDeLEcran(LARGEUR, HAUTEUR);
+                Assert.That(interfaceDeLEcran, Has.Count.GreaterThanOrEqualTo(6), "l'interface n'a pas tous ses rectangles : la preuve ne prouve rien");
+                var aEviter = interfaceDeLEcran.Concat(ZonesAEviter(LARGEUR, HAUTEUR).Select(z => z.zone)).ToList();
+
+                Assert.That(MotsDesPortes.Placer(PointDuMot(vue, salle.porte, LARGEUR, HAUTEUR), reglagesDeLaRun, interfaceDeLEcran, LARGEUR, HAUTEUR, out var place), Is.True,
+                    "le mot de la porte du boss n'a pas de place à " + LARGEUR + " × " + HAUTEUR);
+                var fautes = RectanglesCoupes("le mot de la porte du boss", place, aEviter);
+                Assert.That(fautes, Is.Empty, "à " + LARGEUR + " × " + HAUTEUR + " :\n" + string.Join("\n", fautes));
+
+                // Rouge d'abord : le même mot décalé sur la bourse est vu, une liste vide ou un mot sans place échoue.
+                var bourse = BourseDuHeros.Rectangle(reglagesDeLaRun, butin, reglagesDuHeros, couches, emplacements, HAUTEUR);
+                var surLaBourse = RectanglesCoupes("le mot de la porte du boss", new Rect(bourse.x, bourse.y, place.width, place.height), aEviter);
+                Assert.That(surLaBourse, Is.Not.Empty, "un mot de la porte du boss posé sur la bourse n'est pas vu");
+                Assert.That(RectanglesCoupes("le mot de la porte du boss", place, new List<Rect>()), Is.Not.Empty, "une liste vide passe : le contrôle ne prouve rien");
+                Assert.That(RectanglesCoupes("le mot de la porte du boss", Rect.zero, aEviter), Is.Not.Empty, "un mot sans place passe : le contrôle ne prouve rien");
+            });
+            // Le héros entre dans la halte à sa place de départ : là aussi, le mot qui trouve sa place ne coupe rien ; sans
+            // place, il se cache et la porte garde son losange au bord.
+            SurLaScene(LARGEUR, HAUTEUR, false, (vue, salle, pivot, autour) =>
+            {
+                var interfaceDeLEcran = InterfaceDeLEcran(LARGEUR, HAUTEUR);
+                var aEviter = interfaceDeLEcran.Concat(ZonesAEviter(LARGEUR, HAUTEUR).Select(z => z.zone)).ToList();
+                if (!MotsDesPortes.Placer(PointDuMot(vue, salle.porte, LARGEUR, HAUTEUR), reglagesDeLaRun, interfaceDeLEcran, LARGEUR, HAUTEUR, out var place)) return;
+                var fautes = RectanglesCoupes("le mot de la porte du boss", place, aEviter);
+                Assert.That(fautes, Is.Empty, "le héros à sa place de départ, à " + LARGEUR + " × " + HAUTEUR + " :\n" + string.Join("\n", fautes));
+            });
+        }
+
+        // La barre du boss, au bas de l'écran pendant le combat, ne coupe aucun rectangle de l'interface de la run : la Vie,
+        // l'Ultime, la rangée du combo, les cases, la bourse, le bandeau et le rappel du panneau.
+        [Test]
+        public void LaBarreDuBossNeCoupeAucunRectangleDeLInterfaceDeLaRunBourseEtCasesComprises()
+        {
+            const int LARGEUR = 1280, HAUTEUR = 720;
+            Assert.That(reglagesDuBoss.largeurDeLaBarre, Is.GreaterThan(0), "la barre n'a pas de largeur : la preuve ne prouve rien");
+            Assert.That(reglagesDuBoss.hauteurDeLaBarre, Is.GreaterThan(0), "la barre n'a pas de hauteur : la preuve ne prouve rien");
+            var interfaceDeLEcran = InterfaceDeLEcran(LARGEUR, HAUTEUR);
+            Assert.That(interfaceDeLEcran, Has.Count.GreaterThanOrEqualTo(6), "l'interface n'a pas tous ses rectangles : la preuve ne prouve rien");
+            var bourse = BourseDuHeros.Rectangle(reglagesDeLaRun, butin, reglagesDuHeros, couches, emplacements, HAUTEUR);
+            var cases = EmplacementsDuHeros.Rectangle(butin, reglagesDuHeros, couches, emplacements, HAUTEUR);
+            Assert.That(interfaceDeLEcran, Does.Contain(bourse), "la bourse n'est pas dans l'interface de la run : la preuve ne prouve rien");
+            Assert.That(interfaceDeLEcran, Does.Contain(cases), "les cases ne sont pas dans l'interface de la run : la preuve ne prouve rien");
+
+            var barre = BarreDuBoss.Rectangle(reglagesDuBoss, LARGEUR, HAUTEUR);
+            var fautes = RectanglesCoupes("la barre du boss", barre, interfaceDeLEcran);
+            Assert.That(fautes, Is.Empty, "à " + LARGEUR + " × " + HAUTEUR + " :\n" + string.Join("\n", fautes));
+
+            // Rouge d'abord : la même barre décalée sur la bourse, ou sur les cases, est vue ; une liste vide ou une barre sans taille échoue.
+            Assert.That(RectanglesCoupes("la barre du boss", new Rect(bourse.x, bourse.y, barre.width, barre.height), interfaceDeLEcran), Is.Not.Empty, "une barre posée sur la bourse n'est pas vue");
+            Assert.That(RectanglesCoupes("la barre du boss", new Rect(cases.x, cases.y, barre.width, barre.height), interfaceDeLEcran), Is.Not.Empty, "une barre posée sur les cases n'est pas vue");
+            Assert.That(RectanglesCoupes("la barre du boss", barre, new List<Rect>()), Is.Not.Empty, "une liste vide passe : le contrôle ne prouve rien");
+            Assert.That(RectanglesCoupes("la barre du boss", Rect.zero, interfaceDeLEcran), Is.Not.Empty, "une barre sans taille passe : le contrôle ne prouve rien");
         }
 
         // ------------------------------- l'étal de la halte
@@ -474,6 +572,7 @@ namespace Larsen.Tests
         {
             Assert.That(MotsDesPortes.Mot(PorteDeRun.VersLaHalte), Is.EqualTo("halte"));
             Assert.That(MotsDesPortes.Mot(PorteDeRun.VersLaFin), Is.EqualTo("fin"));
+            Assert.That(MotsDesPortes.Mot(PorteDeRun.VersLeBoss), Is.EqualTo("boss"));
             Assert.That(MotsDesPortes.Mot(PorteDeRun.VersUneSalle(RecompenseDePorte.Cuivre)), Is.EqualTo("cuivre"));
             foreach (var emplacement in new[] { "arme", "armure", "talisman" })
                 Assert.That(MotsDesPortes.Mot(PorteDeRun.VersUneSalle(RecompenseDePorte.Objet(emplacement))), Is.EqualTo(emplacement));
