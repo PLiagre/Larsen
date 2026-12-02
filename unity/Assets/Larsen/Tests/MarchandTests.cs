@@ -18,6 +18,8 @@ namespace Larsen.Tests
     //   - Le même bouton défait l'achat et rend le prix et l'ancien objet ; la porte passée, plus aucune reprise.
     //   - Le bouton d'équipement, par les vraies entrées, achète puis rend ; tenu, il ne refait rien.
     //   - L'aperçu de l'objet acheté part au premier début de mesure après l'achat, lu sur l'horloge audio.
+    //   - La carte du butin se montre devant une place de l'étal, avec le prix du fichier sous la première ligne, puis ce que
+    //     la reprise rend après un achat ; elle se cache hors de portée, entrées coupées et après la porte.
     public class MarchandTests : RunEnSceneEnEssai
     {
         // Le cuivre en plus du prix qu'on donne à la bourse quand l'achat doit passer : la bourse après l'achat n'est pas vide.
@@ -298,6 +300,76 @@ namespace Larsen.Tests
             Assert.That(operation.Nature, Is.EqualTo(NatureDOperation.Achat));
             Assert.That(operation.Objet, Is.SameAs(objet));
             Assert.That(operation.Prix, Is.EqualTo(prix), "le récit de la halte ne garde pas le prix du fichier");
+        }
+
+        // La carte du butin, posée sur le seuil et le marchand de la scène d'essai.
+        CarteDuButin PoserLaCarte()
+        {
+            var carte = Poser(new GameObject("Carte d'essai")).AddComponent<CarteDuButin>();
+            carte.seuil = seuil;
+            carte.reglages = reglagesDuButin;
+            carte.marchand = marchand;
+            carte.NomDeLaTouche = touche => touche.ToUpperInvariant();
+            return carte;
+        }
+
+        // Rouge d'abord : à la halte, la carte est cachée à la place de départ ; devant une place de l'étal elle dit le nom et
+        // la rareté de l'objet, puis son prix lu dans le fichier ; après l'achat elle dit l'ancien objet (ou rien), puis ce
+        // que la reprise rend. Entrées coupées, hors de portée et après la porte, elle est cachée.
+        [Test]
+        public void LaCarteDitLePrixDuFichierDevantLEtalEtCeQueRendLaReprise()
+        {
+            AllerALaHalte(false);
+            var carte = PoserLaCarte();
+            controle.Placer(run.PlaceDeDepart);
+            Physics.SyncTransforms();
+            carte.Actualiser();
+            Assert.That(carte.Visible, Is.False, "la carte se voit à la place de départ, loin de l'étal");
+
+            string emplacement = marchand.Emplacements[0];
+            var objet = Etal.AVendre(emplacement);
+            int prix = PrixDuFichier(objet.Rarete);
+            Assert.That(prix, Is.EqualTo(run.Plan.Prix(objet.Rarete)), "le prix du fichier n'est pas celui du plan de la run");
+            Assert.That(prix, Is.GreaterThan(0), "le prix est nul : le test ne prouve rien");
+            var ancien = equipement.Porte(emplacement);
+            DonnerLaBourse(prix + CUIVRE_EN_PLUS);
+
+            AllerA(emplacement);
+            carte.Actualiser();
+            Assert.That(carte.Visible, Is.True, "la carte ne se voit pas devant une place de l'étal");
+            Assert.That(carte.DevantLEtal, Is.True, "la carte ne dit pas qu'elle décrit une place de l'étal");
+            var lignes = carte.Texte.Split('\n');
+            Assert.That(lignes[0], Is.EqualTo(TextesDuButin.NomEtRarete(objet)), "la première ligne n'est pas le nom et la rareté de l'objet à vendre");
+            Assert.That(lignes[1], Is.EqualTo(prix + " cuivre"), "la deuxième ligne n'est pas le prix du fichier");
+            Assert.That(lignes, Has.Length.LessThanOrEqualTo(7));
+
+            Assert.That(marchand.Echanger(), Is.True, "l'achat n'a pas lieu : le test ne prouve rien");
+            carte.Actualiser();
+            Assert.That(carte.Visible, Is.True, "la carte se cache après l'achat");
+            lignes = carte.Texte.Split('\n');
+            Assert.That(lignes[0], Is.EqualTo(ancien != null ? TextesDuButin.NomEtRarete(ancien) : TextesDuButin.RIEN), "la première ligne n'est pas l'ancien objet laissé, ou rien");
+            Assert.That(lignes[1], Is.EqualTo("rend " + prix + " cuivre"), "la deuxième ligne n'est pas ce que la reprise rend");
+            Assert.That(lignes, Has.Length.LessThanOrEqualTo(7));
+
+            controle.CouperLesEntrees(true);
+            carte.Actualiser();
+            Assert.That(carte.Visible, Is.False, "la carte se voit les entrées coupées");
+            controle.CouperLesEntrees(false);
+            carte.Actualiser();
+            Assert.That(carte.Visible, Is.True, "la carte ne revient pas quand les entrées sont rendues");
+
+            controle.Placer(run.PlaceDeDepart);
+            Physics.SyncTransforms();
+            carte.Actualiser();
+            Assert.That(carte.Visible, Is.False, "la carte se voit hors de portée de l'étal");
+
+            AllerA(emplacement);
+            carte.Actualiser();
+            Assert.That(carte.Visible, Is.True, "la carte ne se voit pas devant l'étal avant la porte : la preuve suivante ne prouve rien");
+            Franchir(0);
+            carte.Actualiser();
+            Assert.That(carte.Visible, Is.False, "la carte se voit après la porte de la halte");
+            Assert.That(carte.DevantLEtal, Is.False);
         }
 
         // Rouge d'abord : l'achat, à combo nul et en milieu de mesure, fait entendre l'aperçu : le plan date toutes les

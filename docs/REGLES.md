@@ -3165,8 +3165,10 @@ signe typographique U+2212, la virgule est décimale) ou « aucun effet ».
   un fond plein ; le texte y est posé avec `margeDeLaCarte` de rembourrage, à
   `tailleDuTexteDeLaCarte`, et tient dans la place intérieure pour le plus long
   des noms. Elle se montre quand une place est posée sur le seuil et que le
-  héros est à portée ; elle se cache sinon, les entrées du héros coupées (la
-  pause) et le héros tombé (l'écran de mort). Une ligne par rangée, six au plus :
+  héros est à portée, et à la halte devant l'objet de l'étal à portée (« L'étal
+  en scène »), avec une ligne de prix ; elle se cache sinon, les
+  entrées du héros coupées (la pause) et le héros tombé (l'écran de mort). Le
+  seuil passe avant l'étal. Une ligne par rangée, sept au plus :
   - objet au sol : son nom et sa rareté (« lance a bobine · rare »),
     « emplacement : arme », ses couches et son effet (« +1 couche · +2 dégâts » ;
     « +2 couches · aucun effet » pour un légendaire), « à la place de : rien »
@@ -3176,7 +3178,11 @@ signe typographique U+2212, la virgule est décimale) ou « aucun effet ».
     liaisons du bouton ;
   - rien au sol (le héros y a laissé rien) : « rien », puis « emplacement :
     arme », « +0 couche · aucun effet », « à la place de : » ce que le héros
-    porte, la ligne de ce qu'il porte, et les touches.
+    porte, la ligne de ce qu'il porte, et les touches ;
+  - devant un objet de l'étal de la halte, une ligne de prix s'insère sous la
+    première : « 45 cuivre » pour un objet à vendre, « rend 45 cuivre » devant
+    ce qu'un achat a laissé (un objet, ou « rien »). Le prix est lu dans le
+    fichier de run ; la carte a sept lignes au plus.
 - **Les cases** (`EmplacementsDuHeros`) sont une case carrée par emplacement du
   butin, de gauche à droite, sous la rangée du combo : la première à la marge de
   la jauge (`margeDeLaJauge`), `ecartSousLaRangee` sous le bas de la rangée,
@@ -3245,8 +3251,8 @@ porte les mêmes réglages.
 - la carte écrit l'effet en mots courts (« +4 dégâts », « +0,5 m de dash »,
   « −2 crans d'ultime »), les couches et l'effet d'un objet sur une ligne
   (« +0 couche · +4 dégâts »), le nom et la rareté sur une autre : elle garde
-  ainsi six lignes au plus et ses 150 pixels de haut, sans couvrir le héros sur
-  l'écran du Steam Deck ;
+  ainsi six lignes au plus (sept avec la ligne de prix de l'étal) et ses 172
+  pixels de haut, sans couvrir le héros sur l'écran du Steam Deck ;
 - la phrase de l'ultime, à la page des règles de la pause, garde la charge du réglage
   (« Pleine (8) »), même quand un objet en retire ; la jauge, elle, compte ce
   qu'il faut ;
@@ -3275,7 +3281,7 @@ un test garde ce tableau égal à l'asset.
 | durée de la note | `dureeDeLaNote` | 0,35 s |
 | volume de la note | `volumeDeLaNote` | 0,5 de la pleine échelle |
 | largeur de la carte | `largeurDeLaCarte` | 320 pixels |
-| hauteur de la carte | `hauteurDeLaCarte` | 150 pixels |
+| hauteur de la carte | `hauteurDeLaCarte` | 172 pixels |
 | marge de la carte, du bord de l'écran | `margeDeLaCarte` | 16 pixels |
 | taille du texte de la carte | `tailleDuTexteDeLaCarte` | 16 points |
 | côté d'une case | `coteDUneCase` | 22 pixels |
@@ -3377,7 +3383,9 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     ni EventSystem, sous la pause et l'écran de mort, fabriquées une fois ; son
     texte, pour chaque objet du jeu au sol devant chacun du même emplacement,
     devant rien, et pour rien au sol, tient en hauteur et en largeur dans la
-    place intérieure ; la carte et chaque case sont où leur fonction les pose
+    place intérieure, aussi avec la ligne de prix au pire (« rend 90 cuivre ») ;
+    sans prix, les lignes sont celles du seuil, et avec un prix la ligne de prix
+    est la deuxième ; la carte et chaque case sont où leur fonction les pose
     (marge du bord, écart sous la rangée, écart entre cases) ;
   - les cases, vides de la couleur d'une case vide au départ ; après
     l'équipement, la case de l'emplacement a la couleur de la rareté, les autres
@@ -3925,6 +3933,11 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   - rouge d'abord : la porte passée, l'étal se retire, l'achat reste au héros,
     et ni le marchand ni la run ne le reprennent ; le récit de la halte garde
     l'achat à son prix ;
+  - la carte du butin, cachée à la place de départ, se montre
+    devant une place de l'étal avec le nom et la rareté de l'objet, puis
+    « <prix du fichier> cuivre » ; après l'achat, elle dit l'ancien objet (ou
+    « rien ») puis « rend <prix> cuivre » ; cachée entrées coupées, hors de
+    portée et après la porte.
   - rouge d'abord : à combo nul, en milieu de mesure, l'achat fait dater au
     plan toutes les couches du nouveau plafond au premier début de mesure après
     l'échantillon de l'achat.

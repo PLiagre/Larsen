@@ -1193,14 +1193,27 @@ namespace Larsen.Tests
             Assert.That(texte.rectTransform.rect.width, Is.EqualTo(largeur).Within(0.5f), "le texte n'est pas à la marge de la carte en largeur");
             Assert.That(texte.rectTransform.rect.height, Is.EqualTo(hauteur).Within(0.5f), "le texte n'est pas à la marge de la carte en hauteur");
 
+            var plan = PlanDeRun.Lire(AssetDatabase.LoadAssetAtPath<TextAsset>(RunEnSceneEnEssai.CHEMIN_DE_LA_RUN).text);
+            int pire = Enum.GetValues(typeof(Rarete)).Cast<Rarete>().Max(r => plan.Prix(r));
+            Assert.That(pire, Is.GreaterThan(0), "le plus grand prix du fichier de run est nul : la ligne de prix au pire ne prouve rien");
+
             int verifies = 0;
+            int avecPrix = 0;
             void Tient(Objet auSol, string emplacement, Objet porte)
             {
-                texte.text = string.Join("\n", CarteDuButin.Lignes(auSol, emplacement, porte, TOUCHES_ATTENDUES));
                 string quoi = (auSol != null ? auSol.Nom : "rien") + " devant " + (porte != null ? porte.Nom : "rien");
-                Assert.That(texte.preferredHeight, Is.LessThanOrEqualTo(hauteur), quoi + " : le texte est plus haut que la carte :\n" + texte.text);
-                Assert.That(texte.preferredWidth, Is.LessThanOrEqualTo(largeur), quoi + " : le texte est plus large que la carte :\n" + texte.text);
-                verifies++;
+                // Sans prix (le seuil), puis avec le plus grand prix du fichier, à vendre et rendu.
+                foreach (var (prix, rendu) in new[] { (-1, false), (pire, false), (pire, true) })
+                {
+                    texte.text = string.Join("\n", CarteDuButin.Lignes(auSol, emplacement, porte, TOUCHES_ATTENDUES, prix, rendu));
+                    string cas = quoi + (prix >= 0 ? (rendu ? ", prix rendu " : ", prix ") + prix : "");
+                    Assert.That(texte.preferredHeight, Is.LessThanOrEqualTo(hauteur), cas + " : le texte est plus haut que la carte :\n" + texte.text);
+                    Assert.That(texte.preferredWidth, Is.LessThanOrEqualTo(largeur), cas + " : le texte est plus large que la carte :\n" + texte.text);
+                    verifies++;
+                    if (prix < 0) continue;
+                    Assert.That(texte.text, Does.Contain((rendu ? "rend " : "") + pire + " cuivre"), cas + " : la ligne de prix n'est pas dans le texte :\n" + texte.text);
+                    avecPrix++;
+                }
             }
             foreach (var objet in Butin.Objets)
             {
@@ -1212,6 +1225,38 @@ namespace Larsen.Tests
                 foreach (var porte in Butin.Objets.Where(o => o.Emplacement == emplacement))
                     Tient(null, emplacement, porte);
             Assert.That(verifies, Is.GreaterThan(Butin.Objets.Count), "peu de cas vérifiés : le contrôle ne prouve rien");
+            Assert.That(avecPrix, Is.GreaterThan(Butin.Objets.Count), "peu de cas vérifiés avec la ligne de prix : le contrôle ne prouve rien");
+        }
+
+        // Sans prix, les lignes sont exactement celles du seuil, comme avec quatre arguments ; avec un prix, une ligne de plus
+        // s'insère en deuxième position : « 45 cuivre », ou « rend 45 cuivre » quand le prix est rendu. Sept lignes au plus.
+        [Test]
+        public void LaLigneDePrixSInsereEnDeuxiemePositionEtSansPrixLesLignesNeChangentPas()
+        {
+            var objets = Butin.Objets.ToList();
+            var auSol = objets.First(o => o.Rarete == Rarete.Rare);
+            var porte = objets.First(o => o.Emplacement == auSol.Emplacement && !ReferenceEquals(o, auSol));
+            var cas = new (Objet, Objet)[] { (auSol, porte), (auSol, null), (null, porte) };
+            foreach (var (a, p) in cas)
+            {
+                var sansPrix = CarteDuButin.Lignes(a, auSol.Emplacement, p, TOUCHES_ATTENDUES);
+                Assert.That(CarteDuButin.Lignes(a, auSol.Emplacement, p, TOUCHES_ATTENDUES, -1), Is.EqualTo(sansPrix), "un prix négatif change les lignes");
+                Assert.That(CarteDuButin.Lignes(a, auSol.Emplacement, p, TOUCHES_ATTENDUES, -1, true), Is.EqualTo(sansPrix), "un prix négatif rendu change les lignes");
+                Assert.That(sansPrix, Is.EqualTo(LignesAttendues(a, auSol.Emplacement, p)), "les lignes sans prix ne sont pas celles du seuil");
+
+                var aVendre = CarteDuButin.Lignes(a, auSol.Emplacement, p, TOUCHES_ATTENDUES, 45);
+                var rendu = CarteDuButin.Lignes(a, auSol.Emplacement, p, TOUCHES_ATTENDUES, 45, true);
+                Assert.That(aVendre, Has.Count.EqualTo(sansPrix.Count + 1), "le prix n'ajoute pas une ligne");
+                Assert.That(rendu, Has.Count.EqualTo(sansPrix.Count + 1), "le prix rendu n'ajoute pas une ligne");
+                Assert.That(aVendre[1], Is.EqualTo("45 cuivre"));
+                Assert.That(rendu[1], Is.EqualTo("rend 45 cuivre"));
+                Assert.That(aVendre.Where((l, i) => i != 1), Is.EqualTo(sansPrix), "le prix change les autres lignes");
+                Assert.That(rendu.Where((l, i) => i != 1), Is.EqualTo(sansPrix), "le prix rendu change les autres lignes");
+                Assert.That(rendu, Has.Count.LessThanOrEqualTo(7), "la carte a plus de sept lignes");
+            }
+            var zero = CarteDuButin.Lignes(auSol, auSol.Emplacement, porte, TOUCHES_ATTENDUES, 0);
+            Assert.That(zero[1], Is.EqualTo("0 cuivre"), "un prix de zéro n'a pas sa ligne");
+            Assert.That(CarteDuButin.Lignes(auSol, auSol.Emplacement, porte, TOUCHES_ATTENDUES, 45, true), Has.Count.EqualTo(7), "devant un emplacement porté, la carte n'a pas ses sept lignes");
         }
 
         // La carte est dans le coin bas droit et les cases sous la rangée du combo, là où les fonctions de leurs rectangles les
