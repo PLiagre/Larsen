@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d535b3a4487c413e848038d388fdcd9f, type: 3}
+  m_Name: ReglagesDuButin
+  m_EditorClassIdentifier:
+  distanceDuSeuil: 2
+  rayonDuButin: 1.8
+  tailleDeLObjet: 0.5
+  hauteurDeLObjet: 0.5
+  couleursDesRaretes:
+  - {r: 0.72, g: 0.8, b: 0.88, a: 1}
+  - {r: 0.3, g: 0.62, b: 1, a: 1}
+  - {r: 0.62, g: 0.48, b: 1, a: 1}
+  frequencesDesRaretes:
+  - 440
+  - 587.33
+  - 880
+  rapportDuPartielDeLaNote: 1.5
+  dureeDeLaNote: 0.35
+  volumeDeLaNote: 0.5
+  largeurDeLaCarte: 320
+  hauteurDeLaCarte: 172
+  margeDeLaCarte: 16
+  tailleDuTexteDeLaCarte: 16
+  couleurDuFondDeLaCarte: {r: 0.08, g: 0.11, b: 0.16, a: 0.92}
+  couleurDuTexteDeLaCarte: {r: 0.86, g: 0.92, b: 1, a: 1}
+  coteDUneCase: 22
+  ecartEntreLesCases: 6
+  ecartSousLaRangee: 8
+  couleurDUneCaseVide: {r: 0.2, g: 0.26, b: 0.34, a: 0.85}
+  rangeesDesEmplacements: 3

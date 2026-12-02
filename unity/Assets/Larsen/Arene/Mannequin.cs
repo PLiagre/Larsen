@@ -16,14 +16,16 @@ namespace Larsen
     // par-dessus le jeu, fabriquée au démarrage du jeu ou, à défaut, au premier coup, et jamais posée dans la scène : en
     // édition, la scène ne reçoit aucune toile. Le texte suit le mannequin à l'écran, au plus près du point situé à
     // `hauteurDuTexteDuMannequin` au-dessus de son milieu, jamais hors de l'écran ni sous un rectangle de l'interface
-    // (`RectanglesDeLInterface` : les deux jauges, la rangée du combo, le bandeau, le rappel de la pause, plus le panneau
-    // des commandes), chacun calculé par la fonction de son écran. Sa toile passe sous celle de la pause et ne reçoit
+    // (`RectanglesDeLInterface` : les deux jauges, la rangée du combo, les cases de l'équipement, le bandeau, le rappel
+    // de la pause, plus le panneau des commandes entier quand il se montre et la carte du butin quand elle se montre),
+    // chacun calculé par la fonction de son écran. Le panneau replié, pendant le combat de la salle, ne laisse que son
+    // rappel : le texte reste alors près du mannequin, là où le panneau entier se trouvait. Sa toile passe sous celle de la pause et ne reçoit
     // aucune entrée. La relance de la salle remet les compteurs à zéro et réécrit le nom.
     //   - `AuPlusPres` dit où va un rectangle de la taille du texte : au point voulu s'il y tient, sinon à la position la
     //     plus proche, dans l'écran, qui ne coupe aucun rectangle (un côté peut toucher un rectangle, jamais le couper).
     //     Quand aucune ne convient, elle rend la plus proche dans l'écran et le dit (`libre` faux).
     //   - Le héros et le panneau se retrouvent dans la scène du mannequin, ou se posent par `HerosDeLaScene` et
-    //     `PanneauDeLaScene`. Sans panneau fabriqué, son rectangle est vide : il ne retient rien. Sans héros, aucun
+    //     `PanneauDeLaScene`. Sans panneau fabriqué, ou panneau caché, il ne retient rien. Sans héros, aucun
     //     rectangle de l'interface.
     //   - Sa toile est posée dans la scène du mannequin, jamais sous lui : confiée à une caméra pour une photo, une toile
     //     hérite de l'échelle de son parent, et le texte ne serait plus où il est calculé.
@@ -53,6 +55,8 @@ namespace Larsen
         Relance relance;
         ControleDuHeros heros;
         PanneauDesCommandes panneau;
+        EmplacementsDuHeros emplacements;
+        CarteDuButin carte;
         readonly List<Rect> interfaceDeLEcran = new List<Rect>();
 
         public int CoupsRecus { get; private set; }
@@ -83,6 +87,19 @@ namespace Larsen
         {
             get => panneau != null ? panneau : (panneau = DeLaScene<PanneauDesCommandes>());
             set => panneau = value;
+        }
+        // Les cases de l'équipement de la scène du mannequin ; nulles s'il n'y en a pas : elles ne retiennent rien.
+        public EmplacementsDuHeros EmplacementsDeLaScene
+        {
+            get => emplacements != null ? emplacements : (emplacements = DeLaScene<EmplacementsDuHeros>());
+            set => emplacements = value;
+        }
+        // La carte du butin de la scène du mannequin ; nulle s'il n'y en a pas. Montrée, elle retient le texte comme le
+        // panneau des commandes.
+        public CarteDuButin CarteDeLaScene
+        {
+            get => carte != null ? carte : (carte = DeLaScene<CarteDuButin>());
+            set => carte = value;
         }
 
         // Ce que le texte dit après `coups` coups reçus, le dernier de `derniers` points (arrondis à l'entier) : le nom
@@ -328,16 +345,21 @@ namespace Larsen
         }
 
         // Les rectangles de l'interface du héros de la scène sur un écran de `largeur` × `hauteur` pixels, de la fonction de
-        // chaque écran, puis le panneau des commandes tel qu'il est posé.
+        // chaque écran (le rappel de la pause y est toujours), puis le panneau des commandes entier quand il se montre : replié,
+        // il ne retient plus rien.
         void RemplirLInterface(int largeur, int hauteur)
         {
             interfaceDeLEcran.Clear();
             var h = HerosDeLaScene;
             if (h == null || h.reglages == null) return;
             var horloge = h.horloge;
-            interfaceDeLEcran.AddRange(ReperesAuBord.RectanglesDeLInterface(h.reglages, horloge != null ? horloge.couches : null, largeur, hauteur));
+            var cases = EmplacementsDeLaScene;
+            interfaceDeLEcran.AddRange(ReperesAuBord.RectanglesDeLInterface(h.reglages, horloge != null ? horloge.couches : null,
+                cases != null ? cases.reglages : null, cases != null ? cases.Nombre : 0, largeur, hauteur));
             var p = PanneauDeLaScene;
-            if (p != null) interfaceDeLEcran.Add(p.RectangleALEcran);
+            if (p != null && p.Visible) interfaceDeLEcran.Add(p.RectangleALEcran);
+            var carte = CarteDeLaScene;
+            if (carte != null && carte.Visible && carte.reglages != null) interfaceDeLEcran.Add(CarteDuButin.Rectangle(carte.reglages, largeur, hauteur));
         }
 
         // Le rectangle d'un élément de toile ancré au coin bas gauche, en pixels d'écran.

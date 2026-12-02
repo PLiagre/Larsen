@@ -8,19 +8,21 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
 {
-    // Trois silhouettes qu'on ne confond pas, même en ombre. Chaque type est fabriqué par le catalogue, puis sa
-    // silhouette est dessinée en noir et blanc sur une grille, vue de face, de côté et d'en haut (l'ombre d'un soleil
-    // haut) : chaque triangle de ses formes est projeté à plat et rempli. Deux silhouettes se recouvrent de la part de
-    // leur surface commune dans leur surface réunie. Aucune paire ne se recouvre au-delà du seuil, sous aucune des trois
-    // vues. Le contrôle sait échouer : une silhouette se recouvre elle-même en entier, et un tireur à qui l'on donne les
-    // formes du contact est vu confondu avec lui.
+    // Quatre silhouettes qu'on ne confond pas, même en ombre : les trois types d'ennemis et le boss. Chacun est fabriqué
+    // par le catalogue, puis sa silhouette est dessinée en noir et blanc sur une grille, vue de face, de côté et d'en haut
+    // (l'ombre d'un soleil haut) : chaque triangle de ses formes est projeté à plat et rempli. Deux silhouettes se
+    // recouvrent de la part de leur surface commune dans leur surface réunie. Aucune paire ne se recouvre au-delà du
+    // seuil, sous aucune des trois vues. Le contrôle sait échouer : une silhouette se recouvre elle-même en entier, un
+    // tireur à qui l'on donne les formes du contact est vu confondu avec lui, et un boss aux formes du lourd aussi.
     public class SilhouettesTests
     {
         // La part de recouvrement au-delà de laquelle deux silhouettes se confondent.
         public const float SEUIL_DE_RECOUVREMENT = 0.6f;
-        // La grille : son côté en cases, et la demi-largeur du carré de sol et de ciel qu'elle couvre, en mètres.
-        const int CASES = 96;
-        const float DEMI_ETENDUE_M = 2.4f;
+        // La grille : son côté en cases, et la demi-largeur du carré de sol et de ciel qu'elle couvre, en mètres. Elle
+        // contient le boss, deux fois plus large que le lourd, avec des cases de 5 cm, comme avant lui.
+        const int CASES = 144;
+        const float DEMI_ETENDUE_M = 3.6f;
+        const string BOSS = "boss";
         static readonly Vector3 AILLEURS = new Vector3(-300, 0, -300);
 
         // Les trois vues : les deux axes du monde que la vue garde, à plat.
@@ -50,9 +52,27 @@ namespace Larsen.Tests
             return ennemi;
         }
 
-        // La silhouette de l'ennemi sous une vue : vrai pour chaque case de la grille que l'une de ses formes couvre. Le
+        // Fabrique le corps du boss des réglages `r`.
+        CorpsDuBoss Fabriquer(ReglagesDuBoss r)
+        {
+            var boss = TroisEnnemisTests.CatalogueLivre().FabriquerLeBoss(r, AILLEURS);
+            aDetruire.Add(boss.gameObject);
+            return boss;
+        }
+
+        // Les quatre silhouettes du catalogue livré, par nom : les trois types, puis le boss.
+        Dictionary<string, Component> LesQuatre()
+        {
+            var catalogue = TroisEnnemisTests.CatalogueLivre();
+            Assert.That(catalogue.boss, Is.Not.Null, "le catalogue livré n'a pas de boss");
+            var corps = TroisEnnemisTests.TYPES.ToDictionary(type => type, type => (Component)Fabriquer(catalogue.Trouver(type)));
+            corps.Add(BOSS, Fabriquer(catalogue.boss));
+            return corps;
+        }
+
+        // La silhouette d'un corps sous une vue : vrai pour chaque case de la grille que l'une de ses formes couvre. Le
         // milieu de la grille est le milieu de son corps.
-        static bool[,] Silhouette(ControleDeLEnnemi ennemi, Vector3 droite, Vector3 haut)
+        static bool[,] Silhouette(Component ennemi, Vector3 droite, Vector3 haut)
         {
             var grille = new bool[CASES, CASES];
             var origine = ennemi.transform.position;
@@ -119,9 +139,11 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void AucuneDesTroisSilhouettesNeRecouvreUneAutreAuDelaDuSeuil()
+        public void AucuneDesQuatreSilhouettesNeRecouvreUneAutreAuDelaDuSeuil()
         {
-            var ennemis = TroisEnnemisTests.TYPES.ToDictionary(type => type, type => Fabriquer(TroisEnnemisTests.CatalogueLivre().Trouver(type)));
+            var ennemis = LesQuatre();
+            var noms = ennemis.Keys.ToArray();
+            Assert.That(noms, Has.Length.EqualTo(4), "les quatre silhouettes ne sont pas toutes fabriquées");
             var releve = new List<string>();
             foreach (var (nom, droite, haut) in VUES)
             {
@@ -131,11 +153,11 @@ namespace Larsen.Tests
                     Assert.That(Surface(s.Value), Is.GreaterThan(CASES), "la silhouette du " + s.Key + " " + nom + " est vide ou presque : la comparaison ne prouve rien");
                     Assert.That(SortDeLaGrille(s.Value), Is.False, "la silhouette du " + s.Key + " " + nom + " sort de la grille : elle est coupée");
                 }
-                for (int i = 0; i < TroisEnnemisTests.TYPES.Length; i++)
+                for (int i = 0; i < noms.Length; i++)
                 {
-                    for (int j = i + 1; j < TroisEnnemisTests.TYPES.Length; j++)
+                    for (int j = i + 1; j < noms.Length; j++)
                     {
-                        string un = TroisEnnemisTests.TYPES[i], autre = TroisEnnemisTests.TYPES[j];
+                        string un = noms[i], autre = noms[j];
                         float part = Recouvrement(silhouettes[un], silhouettes[autre]);
                         releve.Add(un + " et " + autre + ", " + nom + " : " + part.ToString("P0", CultureInfo.InvariantCulture));
                         Assert.That(part, Is.LessThanOrEqualTo(SEUIL_DE_RECOUVREMENT),
@@ -143,7 +165,7 @@ namespace Larsen.Tests
                     }
                 }
             }
-            Assert.That(releve, Has.Count.EqualTo(VUES.Length * 3), "toutes les paires n'ont pas été comparées sous toutes les vues");
+            Assert.That(releve, Has.Count.EqualTo(VUES.Length * 6), "toutes les paires n'ont pas été comparées sous toutes les vues");
             TestContext.WriteLine(string.Join("\n", releve));
         }
 
@@ -173,6 +195,22 @@ namespace Larsen.Tests
                     "vues " + nom + ", deux silhouettes faites des mêmes formes ne sont pas vues confondues");
         }
 
+        // Un boss à qui l'on donne les formes du lourd se confond avec lui : le contrôle voit le boss comme les autres.
+        [Test]
+        public void UnBossAuxFormesDuLourdEstVuConfondu()
+        {
+            var catalogue = TroisEnnemisTests.CatalogueLivre();
+            var lourd = catalogue.Trouver("lourd");
+            var faux = Object.Instantiate(catalogue.boss);
+            aDetruire.Add(faux);
+            faux.silhouette = lourd.silhouette;
+            var vrai = Fabriquer(lourd);
+            var copie = Fabriquer(faux);
+            foreach (var (nom, droite, haut) in VUES)
+                Assert.That(Recouvrement(Silhouette(vrai, droite, haut), Silhouette(copie, droite, haut)), Is.GreaterThan(SEUIL_DE_RECOUVREMENT),
+                    "vues " + nom + ", un boss fait des formes du lourd n'est pas vu confondu avec lui");
+        }
+
         [Test]
         public void DeuxSilhouettesVidesNeProuventRien()
         {
@@ -192,6 +230,20 @@ namespace Larsen.Tests
                 var haut = ennemi.GetComponentsInChildren<Renderer>().Max(x => x.bounds.max.y) - ennemi.transform.position.y;
                 Assert.That(haut, Is.GreaterThanOrEqualTo(r.hauteurDuCorps / 2 - 0.01f), type + " : sa silhouette est plus basse que son corps");
             }
+        }
+
+        // Le corps du boss est deux fois plus large que celui du lourd, et sa silhouette ne finit pas sous son corps.
+        [Test]
+        public void LeCorpsDuBossEstDeuxFoisPlusLargeQueLeLourd()
+        {
+            var catalogue = TroisEnnemisTests.CatalogueLivre();
+            var b = catalogue.boss;
+            Assert.That(b, Is.Not.Null, "le catalogue livré n'a pas de boss");
+            Assert.That(b.rayonDuCorps, Is.EqualTo(2 * catalogue.Trouver("lourd").rayonDuCorps).Within(1e-4f), "le boss n'est pas deux fois plus large que le lourd");
+            Assert.That(b.hauteurDuCorps, Is.GreaterThanOrEqualTo(2 * b.rayonDuCorps), "son corps est plus large que haut, la physique le ramènerait");
+            var boss = Fabriquer(b);
+            var haut = boss.GetComponentsInChildren<Renderer>().Max(x => x.bounds.max.y) - boss.transform.position.y;
+            Assert.That(haut, Is.GreaterThanOrEqualTo(b.hauteurDuCorps / 2 - 0.01f), "sa silhouette est plus basse que son corps");
         }
     }
 }
