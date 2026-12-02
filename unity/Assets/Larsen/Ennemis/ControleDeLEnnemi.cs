@@ -75,13 +75,13 @@ namespace Larsen
         long Echantillons => horloge != null ? horloge.EchantillonsJoues : 0;
 
         // De la frappe à la résolution, en secondes : le décalage calibré et la demi-fenêtre du joueur.
-        public double RetardDeResolution
+        public double RetardDeResolution => RetardDe(horloge);
+
+        // Le même retard pour tout coup qui frappe sur `horloge` : celui du boss aussi.
+        public static double RetardDe(HorlogeDuMorceau horloge)
         {
-            get
-            {
-                var p = horloge != null ? horloge.Preferences : null;
-                return p == null ? 0 : Math.Max(0, TimeSpan.FromMilliseconds(p.DecalageMs + p.DemiFenetreMs).TotalSeconds);
-            }
+            var p = horloge != null ? horloge.Preferences : null;
+            return p == null ? 0 : Math.Max(0, TimeSpan.FromMilliseconds(p.DecalageMs + p.DemiFenetreMs).TotalSeconds);
         }
 
         // Pose l'ennemi à `position`, frais : vie pleine, en attente, sans attaque, visible. Cette position devient sa

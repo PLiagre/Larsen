@@ -41,7 +41,7 @@ namespace Larsen.Tests
 
         // Ce que `rectangle` couvre : une zone de l'interface qu'il chevauche, le héros ou un point du disque de sol, ou
         // l'écran de `largeur` × `hauteur` qu'il dépasse. Vide quand il tient à sa place ; un disque sans point est une faute.
-        static List<string> Fautes(string quoi, Rect rectangle, IEnumerable<(string nom, Rect zone)> zones, Vector2 pivot, IReadOnlyList<Vector2> autour, int largeur, int hauteur)
+        internal static List<string> Fautes(string quoi, Rect rectangle, IEnumerable<(string nom, Rect zone)> zones, Vector2 pivot, IReadOnlyList<Vector2> autour, int largeur, int hauteur)
         {
             var fautes = new List<string>();
             foreach (var (nom, zone) in zones)

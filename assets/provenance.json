@@ -1,4 +1,97 @@
 {
   "version": 1,
-  "assets": []
+  "assets": [
+    {
+      "id": "ennemi-contact",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/ennemis/ennemi-contact.fbx",
+        "unity/Assets/Larsen/Assets/3d/ennemis/ennemi-contact.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-02",
+      "prompt": "Modèle 3D stylisé original de l'ennemi de contact de Larsen : pillard cyber-nordique de mêlée des clans de la ferraille, corps compact tendu et penché vers l'avant pour la charge, casque-masque anguleux avancé en mâchoire et groin de fer avec visière cyber glacée, épaulières crantées étroites, avant-bras droit prolongé en lame-griffe brutale de contact à vérin hydraulique, ampli-résonateur dorsal compact à doubles ailerons et petit tambour-cylindre de peau cabossé sanglé à la taille. Matériaux PBR stylisés sombres et froids (fer forgé bleu ardoise, tôle rouillée très terne et désaturée, sangles charbon, acier froid clair sur le tranchant, peau de tambour givrée, optique cyan glacé) strictement hors de la famille de couleur du danger ennemi. Maillage 100 % procédural Blender 5.2 LTS (bpy), hauteur 2,0 m, largeur <= 1,1 m, face avant -Y (+Z Unity), pivot centré XY et pieds à Z = 0, LOD1 50 % et LOD2 25 %."
+    },
+    {
+      "id": "ennemi-lourd",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/ennemis/lourd/ennemi-lourd.fbx",
+        "unity/Assets/Larsen/Assets/3d/ennemis/lourd/ennemi-lourd.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-02",
+      "prompt": "Modèle 3D procédural Blender (bpy, 100 % original, sans IA générative) de l'ennemi lourd de Larsen : colosse broyeur cyber-nordique massif, bas et très large (hauteur 1,8 m, envergure ~2,36 m, profondeur ~1,8 m, aligné sur ReglagesDuLourd.asset), debout face -Y (+Z Unity) avec pivot aux pieds Z = 0. Bloc-cuirasse trapu en fonte ardoise bleu-gris rivetée intégrant une grille d'enceinte frontale, tête casquée géométrique nordique enfoncée entre des épaulières monumentales équipées de grilles d'amplis rouillées, deux avant-bras surdimensionnés terminés par des gantelets-marteaux pneumatiques à vérins prêts à écraser le sol, et un module dorsal à bobines de résonance bleu acier/turquoise surmonté de deux tuyères sonores évasées. Matériaux PBR Principled BSDF autonomes (fer froid sombre proche d'Ennemi.mat, acier brossé froid, rouille terne fortement désaturée S < 0,35 façon Repere.mat, sangles sombres et faibles accents lumineux froids bleu-turquoise), strictement sans aucune couleur ni émission rouge ou orangé vif afin de laisser sa grande zone de danger au sol (rayon 2,8 m) parfaitement lisible."
+    },
+    {
+      "id": "ennemi-tireur",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/ennemis/tireur/ennemi-tireur.fbx",
+        "unity/Assets/Larsen/Assets/3d/ennemis/tireur/ennemi-tireur.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-02",
+      "prompt": "Modèle 3D procédural Blender 5.2 LTS (0 €, sans IA générative) de l'ennemi tireur de Larsen : vigie cyber-nordique élancée et longiligne (hauteur 2,60 m, emprise au sol étroite ~0,68 m de large pour rayonDuCorps = 0,30 m) immédiatement lisible à longue portée (9 m) en vue isométrique trois quarts. Torse-fût étroit et haut en acier ardoise sombre et fer bleu-nuit dans l'esprit d'Ennemi.mat, jambes blindées et basques segmentées, collerette haute, épaulières à écailles et manteau court de tôles rivetées en rouille terne très désaturée façon Repere.mat (saturation < 0,30, strictement hors de la famille du danger), ampli-émetteur de guerre dorsal à tubes cryogéniques froids et antennes en diapason, tête sphérique façon casque-optique scandinave à cimier et lentille froide cyan-glacier, et long canon électro-runique droit pointé vers l'avant (~1,55 m) à rails d'acier clair, quatre bobines condensatrices froides cyan-glacier et bouche en diapason. Identité 100 % originale, sans aucune teinte rouge ou orangé vif."
+    },
+    {
+      "id": "heros-guerrier",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx",
+        "unity/Assets/Larsen/Assets/3d/heros/heros-guerrier.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-02",
+      "prompt": "Modèle 3D stylisé original du héros de Larsen : guerrier éternel issu d'un clan viking d'un futur en ruine qui vénère les machines sonores. Silhouette massive, anguleuse et immédiatement lisible en caméra isométrique trois quarts (21 m, FOV 30°), hauteur 2,0 m, largeur ~1,1 m, face avant -Y, pivot au sol Z = 0. Posture martiale ancrée, bottes et grèves à facettes, genouillères anguleuses, tabard avant et manteau court arrière fendus en bas avec ourlets acier clair pour détacher la silhouette du sol sombre, cuirasse nordique industrielle avec cœur résonateur sternal bleu glacier, épaulières asymétriques à plaques rivées (gauche massive à deux rangs et garde-cou, droite agile), casque fermé nordique sans cornes à crête sagittale et visière fendue lumineuse bleu glacier, et harnais dorsal portant deux bobines/résonateurs acoustiques d'ampli ancien en cage de fer oxydé reliés par des tubulures rigides. Matériaux PBR Principled BSDF sans texture externe : acier clair froid bleuté brossé, acier sombre forgé, fer oxydé très désaturé (saturation <= 0,25), tissu/cuir bleu nuit et fines veines émissives bleu glacier, strictement hors de la plage HSV du danger ennemi."
+    },
+    {
+      "id": "objet-gilet-de-cuir-brut",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/objet-gilet-de-cuir-brut/objet-gilet-de-cuir-brut.fbx",
+        "unity/Assets/Larsen/Assets/3d/objet-gilet-de-cuir-brut/objet-gilet-de-cuir-brut.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-02",
+      "prompt": "Armure commune légère et fonctionnelle « Gilet de cuir brut » (+0 couche musicale, +1 m de dash) pour Larsen : gilet-brigandine nordique sans manches en pans de cuir brut tanné sombre ardoise/brun très désaturé et mat à coutures épaisses apparentes et tassettes évasées à fente frontale en V, renforcé aux épaules par deux demi-spallières asymétriques en tôle d'acier froide (double lame articulée sur l'épaule d'attaque, garde courte biseautée sur l'épaule d'arme) et fermé sur le torse par trois sangles sombres croisées à boucles ouvertes en acier clair. Liseré gris-bleu glacier assorti à la rareté commune (ReglagesDuButin), sans aucun composant lumineux ni couleur danger. Monté sur un trépied minimal en fer forgé froid (hauteur 0,65 m, base posée à Z = 0, face avant -Y). Génération 100 % procédurale sous Blender 5.2 LTS (bpy), droits commerciaux propres, sans IA générative."
+    },
+    {
+      "id": "sfx-impact-frappe",
+      "categorie": "son",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-frappe.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-frappe_v2.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-frappe_v3.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-frappe_v4.wav"
+      ],
+      "outil": "synthese",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-02",
+      "prompt": "Banque de 4 variations de SFX d'impact de frappe mêlée (mono WAV PCM 16 bits, 48 kHz, 0,24 s) pour Larsen : timbre percussif court, dense et viscéral mêlant peau de tambour de guerre tendue (balayage sub-grave 165 → 44 Hz, déclin 165 ms) et choc de fer froid industriel sur armure (corps métallique triangle 410 → 290 Hz, résonance d'acier courte et mate par partiel inharmonique 715 → 560 Hz sans queue traînante, et double transitoire granuleux passe-bas à 2 400 Hz et 4 200 Hz). Conçu pour percer au-dessus du mix viking électro 4 couches tout en restant clairement distinct de la note cristalline de geste juste (1 320 Hz, SonDeReussite) et des annonces ennemies (82 Hz, 220 Hz, 880 Hz). Synthèse procédurale déterministe 100 % locale à 0 €, sans IA générative."
+    }
+  ]
 }

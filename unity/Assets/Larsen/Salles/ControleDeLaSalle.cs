@@ -21,9 +21,15 @@ namespace Larsen
     //     (`TempsAvantLaProchaineVague`), et en allume les entrées pendant ses derniers temps (`EntreesAllumees`) ; une
     //     vague partie par les ennemis restants entre sans s'être annoncée.
     //   - Nettoyée (toutes les vagues parties, plus aucun ennemi), la porte s'ouvre et la salle le signale (`EstNettoyee`) :
-    //     le butin du seuil y pose son objet. Le héros qui franchit la porte sort de la salle (`Sortir`) : la relance de
-    //     l'arène s'y branche ; sans elle, la scène se recharge.
+    //     la run y ouvre ses portes (`OuvrirLesPortes`, une ou deux) et y pose l'objet du seuil. Le héros qui franchit une
+    //     porte ouverte sort de la salle (`Sortir`), une fois, et la salle dit laquelle (`PorteFranchie`) : la run de
+    //     l'arène s'y branche ; sans elle, la scène se recharge. Une porte ouverte est repérée au bord de l'écran.
     //   - `Remettre` la ramène à son état de départ, sans relire son fichier : la relance s'en sert.
+    //   - Le boss engagé retire le cercle de départ (`RetirerLeCercle`) : il ne se voit plus et n'ouvre plus la salle
+    //     jusqu'à la remise.
+    //   - La run la fait jouer salle après salle, sans recharger la scène : `AvantDOuvrir` lui fait charger sa première
+    //     salle quand le héros entre dans le cercle ; `Charger` lui fait lire un autre fichier ; `Lancer` l'ouvre sans
+    //     cercle, sur le temps qui suit le dernier lu ; `OuvrirLaHalte` en fait une salle sans ennemi aux portes ouvertes.
     // Le temps de la salle se compte en temps du morceau, lus sur l'horloge audio, sans ceux passés combat suspendu (la
     // pause ouverte, le héros tombé) : aucune vague n'entre pendant une pause. Sans morceau qui joue, rien ne se lance.
     // Un fichier que le cœur refuse (illisible, un type que le catalogue ne connaît pas, une entrée que la salle n'a
@@ -45,6 +51,8 @@ namespace Larsen
         [Tooltip("les entrées de la salle, au sol ; chacune porte le nom par lequel le fichier la désigne")]
         public Transform[] entrees;
         public Porte porte;
+        [Tooltip("la seconde porte : la run l'ouvre quand elle propose deux récompenses ; sans elle, une seule porte s'ouvre")]
+        public Porte secondePorte;
         [Tooltip("le butin du seuil : ses réglages et l'équipement du héros disent les cases que les repères au bord laissent libres ; sans lui, aucune")]
         public ButinDuSeuil seuil;
         [Tooltip("la matière du cercle de départ : froide, jamais celle du danger")]
@@ -54,6 +62,9 @@ namespace Larsen
 
         // Ce que franchir la porte ouverte déclenche ; par défaut, recharger la scène active. Un test y met la sienne.
         public Action Sortir = RechargerLaScene;
+        // Ce que la salle demande quand le héros entre dans son cercle, avant de s'ouvrir : la run y charge sa première
+        // salle. Faux, la salle ne s'ouvre pas ; sans rien, elle s'ouvre sur son fichier.
+        public Func<bool> AvantDOuvrir;
         // Une vague vient d'entrer.
         public event Action<DepartDeVague> UneVagueEstPartie;
         // La salle vient d'être nettoyée : la porte s'ouvre à cette image.
@@ -61,7 +72,9 @@ namespace Larsen
 
         readonly List<ControleDeLEnnemi> vivants = new List<ControleDeLEnnemi>();
         readonly List<ControleDeLEnnemi> tombes = new List<ControleDeLEnnemi>();
-        readonly TempsDeCombat temps = new TempsDeCombat();
+        TempsDeCombat temps = new TempsDeCombat();
+        // Le numéro du morceau vu à la dernière lecture ; -1 avant la première.
+        int morceauLu = -1;
         Salle donnees;
         DeroulementDeLaSalle deroulement;
         bool lue;
@@ -72,13 +85,23 @@ namespace Larsen
         bool reperesPoses;
         // Le dernier temps de combat lu ; -1 tant qu'aucun ne l'est.
         long combatLu = -1;
+        // Le dernier temps de combat lu, que la remise n'oublie pas : `Lancer` ouvre la salle sur le temps qui le suit.
+        long dernierTempsLu = -1;
+        // `Lancer` n'a pas encore trouvé de temps lu : la salle s'ouvre à l'image suivante.
+        bool lancementDemande;
         readonly Dictionary<Transform, Renderer> reperes = new Dictionary<Transform, Renderer>();
         readonly List<Transform> allumees = new List<Transform>();
         readonly List<Transform> aReperer = new List<Transform>();
         readonly List<Transform> autresPoints = new List<Transform>();
 
         public EtatDeLaSalle Etat { get; private set; } = EtatDeLaSalle.Attente;
+        // Vrai quand le boss a retiré le cercle de départ : il ne se voit plus et n'ouvre plus la salle, jusqu'à la remise.
+        public bool CercleRetire { get; private set; }
         public bool EnCombat => Etat == EtatDeLaSalle.Combat;
+        // Vrai dans une halte : une salle sans ennemi, ses portes ouvertes, nettoyée d'avance.
+        public bool EnHalte { get; private set; }
+        // La porte que le héros a franchie : 0 la première, 1 la seconde ; -1 tant qu'aucune ne l'est.
+        public int PorteFranchie { get; private set; } = -1;
         // Ce que le cœur a lu du fichier ; nul tant qu'il n'est pas lu, ou s'il est refusé.
         public Salle Donnees => donnees;
         // La raison du refus du fichier ; nulle s'il est accepté.
@@ -97,6 +120,12 @@ namespace Larsen
         public ReperesAuBord Reperes { get; private set; }
         // Les réglages du butin du seuil ; nuls sans butin du seuil relié.
         public ReglagesDuButin ReglagesDuButin => seuil != null ? seuil.reglages : null;
+        // Les réglages de la run à l'écran, que la run donne à la salle qu'elle joue : les repères au bord laissent la place
+        // du compteur de la bourse ; nuls sans run reliée. Non sérialisés : la scène ne les porte pas.
+        public ReglagesDeLaRun ReglagesDeLaRun { get; set; }
+        // Les réglages du boss, que le boss donne à la salle pendant son combat : les repères au bord laissent la place de
+        // sa barre ; nuls hors du combat. Non sérialisés : la scène ne les porte pas.
+        public ReglagesDuBoss BarreDuBoss { get; set; }
         // Le nombre d'emplacements de ce que porte le héros ; 0 sans butin du seuil relié, ou si le butin est refusé.
         public int Emplacements
         {
@@ -203,30 +232,40 @@ namespace Larsen
             if (!Preparer()) return;
             Balayer();
             Decorer();
+            OublierLAncienMorceau();
             if (horloge == null || !horloge.Commence) return;
             bool suspendu = heros.CombatSuspendu;
             long combat = temps.Lire(Math.Max(0, horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues)), suspendu);
             combatLu = combat;
+            dernierTempsLu = combat;
             if (suspendu) return;
 
             switch (Etat)
             {
                 case EtatDeLaSalle.Attente:
-                    if (!HerosDansLeCercle()) break;
-                    // Elle s'ouvre sur le temps suivant : les temps de la première vague se comptent depuis lui.
-                    deroulement.Ouvrir(combat + 1);
-                    Etat = EtatDeLaSalle.Combat;
+                    if (lancementDemande)
+                    {
+                        Ouvrir(combat);
+                        break;
+                    }
+                    if (CercleRetire || !HerosDansLeCercle()) break;
+                    // La run charge ici sa première salle : la salle s'ouvre sur ce qu'elle a chargé.
+                    if (AvantDOuvrir != null && (!AvantDOuvrir() || !Preparer())) break;
+                    Ouvrir(combat);
                     break;
                 case EtatDeLaSalle.Combat:
                     foreach (var depart in deroulement.Avancer(combat, vivants.Count)) FaireEntrer(depart);
                     if (!deroulement.Finie(vivants.Count)) break;
                     Etat = EtatDeLaSalle.Nettoyee;
-                    if (porte != null) porte.Ouvrir();
+                    OuvrirLesPortes(1);
                     EstNettoyee?.Invoke();
                     break;
                 case EtatDeLaSalle.Nettoyee:
-                    if (sortie || porte == null || !porte.Franchie(heros.transform.position)) break;
+                    if (sortie) break;
+                    int franchie = Franchie(heros.transform.position);
+                    if (franchie < 0) break;
                     sortie = true;
+                    PorteFranchie = franchie;
                     Sortir?.Invoke();
                     break;
             }
@@ -235,8 +274,8 @@ namespace Larsen
             Allumer();
         }
 
-        // Remet la salle à son état de départ : plus aucun ennemi ni zone, aucune vague partie, la porte fermée, le cercle
-        // de départ visible, en attente. Son fichier n'est pas relu.
+        // Remet la salle à son état de départ : plus aucun ennemi ni zone, aucune vague partie, les portes fermées, le
+        // cercle de départ visible, en attente, hors d'une halte. Son fichier n'est pas relu.
         public void Remettre()
         {
             foreach (var ennemi in vivants)
@@ -250,11 +289,119 @@ namespace Larsen
             if (donnees != null) deroulement = new DeroulementDeLaSalle(donnees);
             prochaineEntree = 0;
             sortie = false;
+            PorteFranchie = -1;
             combatLu = -1;
+            lancementDemande = false;
+            EnHalte = false;
+            CercleRetire = false;
             Etat = EtatDeLaSalle.Attente;
-            if (porte != null) porte.Fermer();
+            OuvrirLesPortes(0);
             MontrerLeCercle();
             Allumer();
+        }
+
+        // Remet la salle à son départ et lui fait lire `fichierDeLaSalle` à la place du sien, par le cœur, sans recharger
+        // la scène. Faux si le cœur le refuse : la salle ne se lance pas.
+        public bool Charger(TextAsset fichierDeLaSalle)
+        {
+            Remettre();
+            fichier = fichierDeLaSalle;
+            lue = false;
+            donnees = null;
+            deroulement = null;
+            Refus = null;
+            return Preparer();
+        }
+
+        // Remet la salle à son départ et l'ouvre sans passer par son cercle, sur le temps qui suit le dernier temps de
+        // combat lu : la salle suivante d'une run part dès que le héros y entre. Sans temps lu, elle s'ouvre à l'image
+        // suivante, sur le temps qui suit celui de cette image. Le cercle ne se montre pas.
+        public void Lancer()
+        {
+            OublierLAncienMorceau();
+            long lu = dernierTempsLu;
+            Remettre();
+            if (!Preparer()) return;
+            if (lu >= 0) Ouvrir(lu);
+            else lancementDemande = true;
+            MontrerLeCercle();
+            Allumer();
+        }
+
+        // Quand le morceau a changé depuis la dernière lecture, ses temps repartent de zéro : les temps de combat et le dernier
+        // temps lu de l'ancien morceau sont oubliés, sans quoi la salle suivante s'ouvrirait des milliers de temps plus tard.
+        // Elle se lit aussi avant le premier échantillon du nouveau morceau, et quand la salle est lancée, pour qu'aucun
+        // temps de l'ancien ne serve. La première lecture n'oublie rien.
+        void OublierLAncienMorceau()
+        {
+            if (horloge == null) return;
+            int numero = horloge.NumeroDuMorceau;
+            if (numero == morceauLu) return;
+            bool change = morceauLu >= 0;
+            morceauLu = numero;
+            if (!change) return;
+            temps = new TempsDeCombat();
+            combatLu = -1;
+            dernierTempsLu = -1;
+        }
+
+        // Le boss engagé retire le cercle de départ : il s'efface tout de suite et n'ouvre plus la salle. `Remettre` le rend.
+        public void RetirerLeCercle()
+        {
+            CercleRetire = true;
+            MontrerLeCercle();
+        }
+
+        // Fait de la salle une halte : remise à son départ, sans ennemi ni cercle, nettoyée d'avance, ses `portes` premières
+        // portes ouvertes. La franchir sort de la salle, comme d'une salle nettoyée.
+        public void OuvrirLaHalte(int portes)
+        {
+            Remettre();
+            EnHalte = true;
+            Etat = EtatDeLaSalle.Nettoyee;
+            OuvrirLesPortes(portes);
+            MontrerLeCercle();
+            Allumer();
+        }
+
+        // Ouvre les `nombre` premières portes (la porte, puis la seconde) et ferme les autres. Une porte ouverte est
+        // repérée au bord de l'écran ; fermée, plus.
+        public void OuvrirLesPortes(int nombre)
+        {
+            Basculer(porte, nombre >= 1);
+            Basculer(secondePorte, nombre > 1);
+        }
+
+        void Basculer(Porte cible, bool ouverte)
+        {
+            if (cible == null) return;
+            if (ouverte)
+            {
+                cible.Ouvrir();
+                Reperer(cible.transform);
+            }
+            else
+            {
+                cible.Fermer();
+                NePlusReperer(cible.transform);
+            }
+        }
+
+        // La porte ouverte que `position` a franchie : 0 la porte, 1 la seconde ; -1 aucune.
+        int Franchie(Vector3 position)
+        {
+            if (porte != null && porte.Franchie(position)) return 0;
+            if (secondePorte != null && secondePorte.Franchie(position)) return 1;
+            return -1;
+        }
+
+        // Ouvre la salle sur le temps qui suit `combat` : les temps de sa première vague se comptent depuis lui.
+        void Ouvrir(long combat)
+        {
+            lancementDemande = false;
+            combatLu = combat;
+            deroulement.Ouvrir(combat + 1);
+            Etat = EtatDeLaSalle.Combat;
         }
 
         // Vrai si le héros est dans le cercle de départ, à plat ; sans cercle posé, jamais.
@@ -384,7 +531,7 @@ namespace Larsen
 
         void MontrerLeCercle()
         {
-            if (cercle != null) cercle.enabled = Etat == EtatDeLaSalle.Attente;
+            if (cercle != null) cercle.enabled = Etat == EtatDeLaSalle.Attente && !lancementDemande && !CercleRetire;
         }
 
         void PoserLeCercle()

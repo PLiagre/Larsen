@@ -191,6 +191,23 @@ namespace Larsen.Coeur
             }
         }
 
+        /// <summary>
+        /// Le morceau a changé, et ses temps repartent : le délai de l'érosion repart entier depuis le temps
+        /// <paramref name="temps"/> du nouveau morceau, comme après un geste juste, sans que la valeur ni le plafond
+        /// changent. Les temps de l'ancien morceau ne comptent plus : une lecture du nouveau, même plus petite que
+        /// l'ancienne référence, n'érode que ce que le délai doit depuis <paramref name="temps"/>. Sans geste juste
+        /// encore, rien ne s'érode, et rien ne change.
+        /// </summary>
+        public void RepartirDe(long temps)
+        {
+            if (_reference < 0)
+            {
+                return;
+            }
+            _reference = temps;
+            _erodes = 0;
+        }
+
         /// <summary>Un coup reçu : le combo retombe de la chute, sans descendre sous zéro. Le délai de l'érosion ne change pas.</summary>
         public void CoupRecu()
         {

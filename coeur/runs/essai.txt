@@ -1,0 +1,19 @@
+# La run d'essai : trois séries de quatre salles, chacune tirée dans une liste de six, puis le boss.
+# Une halte sépare deux séries, une autre suit la dernière, avant le boss. Elles n'ont pas de ligne.
+# « serie <salles jouées> : <salle> … », une ligne par série, dans l'ordre où on les joue.
+
+serie 4 : quai-des-amplis forge-froide halle-aux-tambours puits-de-cables cour-des-pylones atelier-rouille
+serie 4 : marche-gele tour-de-relais salle-des-fusibles crypte-a-bobines pont-de-ferraille nef-des-hurleurs
+serie 4 : autel-des-baffles fosse-aux-echos rempart-de-tole chambre-d-ecoute gouffre-des-basses seuil-du-grand-ampli
+
+# Le cuivre gagné : par salle nettoyée, et en plus derrière une porte « cuivre ».
+gain salle 10
+gain cuivre 30
+
+# Le prix d'un objet de l'étal, selon sa rareté.
+prix commun 20
+prix rare 45
+prix legendaire 90
+
+# Le boss, après la halte qui suit la dernière série ; il ne paie rien. Son nom est à revoir avec ses phases.
+boss hurleur-de-fonte

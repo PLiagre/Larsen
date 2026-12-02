@@ -1,0 +1,649 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Larsen.Coeur
+{
+    /// <summary>
+    /// L'épreuve de la run : le joueur simulé joue une run par graine, et chaque récit est jugé contre le plan,
+    /// qui seul donne la référence (les séries, leurs tailles, les haltes, le boss, les gains et les prix). Un récit
+    /// est faux quand une salle revient ou sort de la liste de sa série, quand une série n'a pas sa taille, quand une
+    /// halte manque ou s'ajoute, quand deux portes promettent la même récompense, quand une porte promet ce qu'elle ne
+    /// peut pas tenir, quand ce qu'une porte promettait n'est pas donné, quand l'étal n'a pas un objet à son prix par
+    /// emplacement qui en a encore un de libre, quand la bourse passe sous zéro ou ne suit pas les gains, les achats
+    /// et les reprises, quand une porte mène au boss ailleurs qu'à la dernière halte, quand une run à boss finit sans
+    /// l'avoir passé, quand le récit passe un boss que le plan n'a pas, ou quand le boss paie du cuivre ou un objet.
+    /// Un échantillon de zéro graine n'est jamais accepté.
+    /// </summary>
+    public sealed class EpreuveDeLaRun
+    {
+        private static readonly CultureInfo Invariante = CultureInfo.InvariantCulture;
+
+        /// <summary>Les graines jouées.</summary>
+        public int Graines { get; }
+
+        /// <summary>Les fautes trouvées, chacune précédée de sa graine.</summary>
+        public IReadOnlyList<string> Fautes { get; }
+
+        /// <summary>Vrai si au moins une graine a été jouée et qu'aucun récit n'a de faute.</summary>
+        public bool Accepte => Graines > 0 && Fautes.Count == 0;
+
+        private EpreuveDeLaRun(int graines, IReadOnlyList<string> fautes)
+        {
+            Graines = graines;
+            Fautes = fautes;
+        }
+
+        /// <summary>
+        /// Joue <paramref name="graines"/> runs, de la graine <paramref name="premiereGraine"/> aux suivantes, chacune
+        /// par <see cref="JoueurDeRun.Jouer(PlanDeRun, Butin, ulong)"/>, et juge chaque récit.
+        /// </summary>
+        public static EpreuveDeLaRun Jouer(PlanDeRun plan, Butin butin, ulong premiereGraine, int graines)
+        {
+            if (plan == null)
+            {
+                throw new ArgumentNullException(nameof(plan));
+            }
+            if (butin == null)
+            {
+                throw new ArgumentNullException(nameof(butin));
+            }
+            if (graines < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(graines), graines, "un nombre de graines est positif ou nul");
+            }
+            var fautes = new List<string>();
+            for (int i = 0; i < graines; i++)
+            {
+                ulong graine = unchecked(premiereGraine + (ulong)i);
+                foreach (string faute in Verifier(plan, butin, JoueurDeRun.Jouer(plan, butin, graine)))
+                {
+                    fautes.Add($"graine {graine.ToString(Invariante)} : {faute}");
+                }
+            }
+            return new EpreuveDeLaRun(graines, fautes);
+        }
+
+        /// <summary>Les fautes du récit <paramref name="recit"/> contre le plan ; aucune pour un récit juste.</summary>
+        public static IReadOnlyList<string> Verifier(PlanDeRun plan, Butin butin, RecitDeRun recit)
+        {
+            if (plan == null)
+            {
+                throw new ArgumentNullException(nameof(plan));
+            }
+            if (butin == null)
+            {
+                throw new ArgumentNullException(nameof(butin));
+            }
+            if (recit == null)
+            {
+                throw new ArgumentNullException(nameof(recit));
+            }
+            var fautes = new List<string>();
+            VerifierLesSeriesEtLesHaltes(plan, recit, fautes);
+            VerifierLesPortesEtLesPromesses(plan, butin, recit, fautes);
+            VerifierLesEtals(plan, butin, recit, fautes);
+            VerifierLaBourse(plan, recit, fautes);
+            VerifierLeBoss(plan, recit, fautes);
+            return fautes;
+        }
+
+        // Les salles dans l'ordre du plan, série par série, chacune prise dans la liste de sa série et jamais deux
+        // fois ; une halte entre deux séries entamées, et une avant le boss ; une run finie, ou passée au boss, joue
+        // toutes ses salles et toutes ses haltes.
+        private static void VerifierLesSeriesEtLesHaltes(PlanDeRun plan, RecitDeRun recit, List<string> fautes)
+        {
+            if (recit.Fin == FinDeRun.EnCours)
+            {
+                fautes.Add("la run est en cours : elle n'est ni finie ni morte");
+            }
+            var vues = new Dictionary<string, int>();
+            int serie = 0;
+            int rang = 0;
+            for (int k = 0; k < recit.Salles.Count; k++)
+            {
+                SalleJouee salle = recit.Salles[k];
+                while (serie < plan.Series.Count && rang >= plan.Series[serie].SallesJouees)
+                {
+                    serie++;
+                    rang = 0;
+                }
+                string nom = $"la salle {Rang(k)} ({salle.Nom})";
+                if (serie >= plan.Series.Count)
+                {
+                    fautes.Add($"{nom} est de trop : le plan joue {plan.NombreDeSalles.ToString(Invariante)} salles");
+                }
+                else if (salle.Serie != serie || salle.Rang != rang)
+                {
+                    fautes.Add($"{nom} se dit série {Rang(salle.Serie)}, rang {Rang(salle.Rang)}, à la place de la série {Rang(serie)}, rang {Rang(rang)} : la série {Rang(serie)} joue {plan.Series[serie].SallesJouees.ToString(Invariante)} salles");
+                    serie = Math.Max(serie, salle.Serie);
+                    rang = salle.Serie == serie ? salle.Rang : rang;
+                }
+                if (salle.Serie >= 0 && salle.Serie < plan.Series.Count && !Contient(plan.Series[salle.Serie].Salles, salle.Nom))
+                {
+                    fautes.Add($"{nom} n'est pas dans la liste de la série {Rang(salle.Serie)}");
+                }
+                if (vues.TryGetValue(salle.Nom, out int premiere))
+                {
+                    fautes.Add($"{nom} revient : déjà jouée en salle {Rang(premiere)}");
+                }
+                else
+                {
+                    vues.Add(salle.Nom, k);
+                }
+                rang++;
+            }
+            bool auBout = recit.Fin == FinDeRun.Finie || recit.Boss != null;
+            if (auBout && recit.Salles.Count != plan.NombreDeSalles)
+            {
+                fautes.Add($"la run {(recit.Fin == FinDeRun.Finie ? "finie" : "passée au boss")} joue {recit.Salles.Count.ToString(Invariante)} salles : le plan en demande {plan.NombreDeSalles.ToString(Invariante)}");
+            }
+            for (int s = 0; s < plan.Series.Count; s++)
+            {
+                int jouees = 0;
+                foreach (SalleJouee salle in recit.Salles)
+                {
+                    jouees += salle.Serie == s ? 1 : 0;
+                }
+                bool close = auBout || SerieEntamee(recit) > s;
+                if (close && jouees != plan.Series[s].SallesJouees)
+                {
+                    fautes.Add($"la série {Rang(s)} joue {jouees.ToString(Invariante)} salles : le plan en demande {plan.Series[s].SallesJouees.ToString(Invariante)}");
+                }
+            }
+
+            int attendues = auBout ? plan.Haltes : Math.Max(0, SerieEntamee(recit));
+            if (recit.Haltes.Count != attendues)
+            {
+                string pourquoi = plan.Boss == null ? "une entre deux séries" : "une entre deux séries et une avant le boss";
+                fautes.Add($"la run passe {recit.Haltes.Count.ToString(Invariante)} halte(s) : il en faut {attendues.ToString(Invariante)}, {pourquoi}");
+            }
+            for (int h = 0; h < recit.Haltes.Count; h++)
+            {
+                if (recit.Haltes[h].ApresSerie != h)
+                {
+                    fautes.Add($"la halte {Rang(h)} suit la série {Rang(recit.Haltes[h].ApresSerie)} : elle doit suivre la série {Rang(h)}");
+                }
+            }
+        }
+
+        // Après chaque salle sauf la dernière de sa série, et à chaque halte, une ou deux portes vers une salle, aux
+        // récompenses différentes, une seule n'étant permise que pour le cuivre ; la dernière salle d'une série mène
+        // à la halte, la dernière de la run à la fin, ou à la halte d'avant le boss quand le plan en a un ; cette halte
+        // n'ouvre qu'une porte, vers le boss, qui ne promet rien. Aucune autre porte ne mène au boss. Chaque salle
+        // reçoit ce que la porte prise promettait, et le donne : un objet de l'emplacement promis qui n'était pas
+        // porté, au moins rare pour la première salle.
+        private static void VerifierLesPortesEtLesPromesses(PlanDeRun plan, Butin butin, RecitDeRun recit, List<string> fautes)
+        {
+            RecompenseDePorte? attendue = RecompenseDePorte.PremierObjet;
+            for (int k = 0; k < recit.Salles.Count; k++)
+            {
+                SalleJouee salle = recit.Salles[k];
+                string nom = $"la salle {Rang(k)} ({salle.Nom})";
+
+                if (salle.Rang == 0 && salle.Serie > 0)
+                {
+                    HalteJouee? halte = HalteApres(recit, salle.Serie - 1);
+                    attendue = halte == null ? (RecompenseDePorte?)null : PromesseDeLaPorte(halte.Portes, halte.PorteChoisie);
+                }
+                if (attendue != null && salle.Promesse != attendue.Value)
+                {
+                    fautes.Add($"{nom} promet {salle.Promesse} : la porte prise promettait {attendue.Value}");
+                }
+                VerifierLaPromesse(nom, salle, fautes);
+
+                bool derniereDeLaSerie = salle.Serie >= 0 && salle.Serie < plan.Series.Count && salle.Rang == plan.Series[salle.Serie].SallesJouees - 1;
+                bool derniereDeLaRun = derniereDeLaSerie && salle.Serie == plan.Series.Count - 1;
+                if (derniereDeLaRun && plan.Boss == null)
+                {
+                    VerifierUneSeulePorte(nom, salle.Portes, DestinationDePorte.Fin, "vers la fin", fautes);
+                }
+                else if (derniereDeLaSerie)
+                {
+                    VerifierUneSeulePorte(nom, salle.Portes, DestinationDePorte.Halte, "vers la halte", fautes);
+                }
+                else
+                {
+                    var reserves = new List<Objet>();
+                    if (salle.Donne != null)
+                    {
+                        reserves.Add(salle.Donne);
+                    }
+                    VerifierDesPortesVersDesSalles(nom, salle.Portes, butin, salle.EquipementAvant, reserves, fautes);
+                }
+                VerifierLaPorteChoisie(nom, salle.Portes, salle.PorteChoisie, fautes);
+                attendue = PromesseDeLaPorte(salle.Portes, salle.PorteChoisie);
+            }
+            for (int h = 0; h < recit.Haltes.Count; h++)
+            {
+                HalteJouee halte = recit.Haltes[h];
+                string nom = $"la halte {Rang(h)}";
+                if (plan.Boss != null && halte.ApresSerie == plan.Series.Count - 1)
+                {
+                    VerifierUneSeulePorte(nom, halte.Portes, DestinationDePorte.Boss, "vers le boss", fautes);
+                    VerifierLaPorteChoisie(nom, halte.Portes, halte.PorteChoisie, fautes);
+                    continue;
+                }
+                var reserves = new List<Objet>();
+                foreach (ObjetDEtal objet in halte.Etal)
+                {
+                    reserves.Add(objet.Objet);
+                }
+                VerifierDesPortesVersDesSalles(nom, halte.Portes, butin, halte.EquipementEnArrivant, reserves, fautes);
+                VerifierLaPorteChoisie(nom, halte.Portes, halte.PorteChoisie, fautes);
+            }
+        }
+
+        private static void VerifierLaPromesse(string nom, SalleJouee salle, List<string> fautes)
+        {
+            Objet? donne = salle.Donne;
+            switch (salle.Promesse.Nature)
+            {
+                case NatureDeRecompense.Cuivre:
+                    if (donne != null)
+                    {
+                        fautes.Add($"{nom} promettait du cuivre et pose {donne.Nom} sur le seuil");
+                    }
+                    return;
+                case NatureDeRecompense.PremierObjet:
+                    if (donne == null)
+                    {
+                        fautes.Add($"{nom} : la promesse {salle.Promesse} n'est pas tenue, rien n'est posé");
+                        return;
+                    }
+                    if (donne.Rarete < Rarete.Rare)
+                    {
+                        fautes.Add($"{nom} : la promesse {salle.Promesse} n'est pas tenue, {donne.Nom} est {Butin.Nom(donne.Rarete)}");
+                    }
+                    break;
+                default:
+                    if (donne == null)
+                    {
+                        fautes.Add($"{nom} : la promesse {salle.Promesse} n'est pas tenue, rien n'est posé");
+                        return;
+                    }
+                    if (donne.Emplacement != salle.Promesse.Emplacement)
+                    {
+                        fautes.Add($"{nom} : la promesse {salle.Promesse} n'est pas tenue, {donne.Nom} est un objet {donne.Emplacement}");
+                    }
+                    break;
+            }
+            if (Contient(salle.EquipementAvant, donne))
+            {
+                fautes.Add($"{nom} donne {donne.Nom}, déjà porté");
+            }
+        }
+
+        private static void VerifierUneSeulePorte(string nom, IReadOnlyList<PorteDeRun> portes, DestinationDePorte destination, string texte, List<string> fautes)
+        {
+            if (portes.Count != 1 || portes[0].Destination != destination)
+            {
+                fautes.Add($"{nom} doit n'ouvrir qu'une porte, {texte} ; elle ouvre : {Lister(portes)}");
+            }
+        }
+
+        // Une porte ne promet que ce qu'elle peut tenir : l'emplacement qu'elle promet a, quand elle est tirée, un objet
+        // ni porté ni réservé, d'une rareté de poids non nul. Une porte seule n'est permise que si aucun n'en a.
+        private static void VerifierDesPortesVersDesSalles(string nom, IReadOnlyList<PorteDeRun> portes, Butin butin, IReadOnlyList<Objet> equipement, IReadOnlyList<Objet> reserves, List<string> fautes)
+        {
+            if (portes.Count < 1 || portes.Count > 2)
+            {
+                fautes.Add($"{nom} ouvre {portes.Count.ToString(Invariante)} porte(s) : il en faut deux, une seule quand il ne reste que le cuivre");
+                return;
+            }
+            foreach (PorteDeRun porte in portes)
+            {
+                if (porte.Destination != DestinationDePorte.Salle || porte.Recompense == null)
+                {
+                    fautes.Add($"{nom} ouvre une porte {porte} : ses portes mènent à une salle");
+                    return;
+                }
+                RecompenseDePorte recompense = porte.Recompense.Value;
+                if (recompense.Nature == NatureDeRecompense.PremierObjet
+                    || (recompense.Nature == NatureDeRecompense.Objet && butin.IndiceDeLEmplacement(recompense.Emplacement!) < 0))
+                {
+                    fautes.Add($"{nom} ouvre une porte qui promet {recompense} : une porte promet un objet d'un emplacement du butin, ou du cuivre");
+                }
+                else if (recompense.Nature == NatureDeRecompense.Objet && !Tirable(butin, recompense.Emplacement!, equipement, reserves))
+                {
+                    fautes.Add($"{nom} ouvre une porte qui promet {recompense} : l'emplacement n'a plus d'objet ni porté ni réservé, elle ne peut pas tenir");
+                }
+            }
+            if (portes.Count == 1)
+            {
+                if (portes[0].Recompense != RecompenseDePorte.Cuivre)
+                {
+                    fautes.Add($"{nom} n'ouvre qu'une porte, qui promet {portes[0]} : une seule porte ne se propose que quand il ne reste que le cuivre");
+                }
+                foreach (string emplacement in butin.Emplacements)
+                {
+                    if (Tirable(butin, emplacement, equipement, reserves))
+                    {
+                        fautes.Add($"{nom} n'ouvre qu'une porte alors que l'emplacement {emplacement} peut encore donner un objet");
+                        break;
+                    }
+                }
+            }
+            if (portes.Count == 2 && portes[0].Recompense == portes[1].Recompense)
+            {
+                fautes.Add($"{nom} ouvre deux portes qui promettent la même récompense : {portes[0]}");
+            }
+        }
+
+        private static void VerifierLaPorteChoisie(string nom, IReadOnlyList<PorteDeRun> portes, int choisie, List<string> fautes)
+        {
+            if (choisie < 0 || choisie >= portes.Count)
+            {
+                fautes.Add($"{nom} prend la porte {Rang(choisie)} : elle n'en ouvre que {portes.Count.ToString(Invariante)}");
+            }
+        }
+
+        // Un objet par emplacement qui a encore un objet libre en arrivant, aucun pour les autres ; chacun au prix de sa
+        // rareté, et pas déjà porté.
+        private static void VerifierLesEtals(PlanDeRun plan, Butin butin, RecitDeRun recit, List<string> fautes)
+        {
+            for (int h = 0; h < recit.Haltes.Count; h++)
+            {
+                HalteJouee halte = recit.Haltes[h];
+                string nom = $"l'étal de la halte {Rang(h)}";
+                foreach (string emplacement in butin.Emplacements)
+                {
+                    int nombre = 0;
+                    foreach (ObjetDEtal objet in halte.Etal)
+                    {
+                        nombre += objet.Objet.Emplacement == emplacement ? 1 : 0;
+                    }
+                    int attendu = Tirable(butin, emplacement, halte.EquipementEnArrivant, new Objet[0]) ? 1 : 0;
+                    if (nombre != attendu)
+                    {
+                        fautes.Add($"{nom} a {nombre.ToString(Invariante)} objet(s) pour l'emplacement {emplacement} : il en faut {attendu.ToString(Invariante)}");
+                    }
+                }
+                foreach (ObjetDEtal objet in halte.Etal)
+                {
+                    int prix = plan.Prix(objet.Objet.Rarete);
+                    if (objet.Prix != prix)
+                    {
+                        fautes.Add($"{nom} vend {objet.Objet.Nom} à {objet.Prix.ToString(Invariante)} : le prix d'un {Butin.Nom(objet.Objet.Rarete)} est {prix.ToString(Invariante)}");
+                    }
+                    if (Contient(halte.EquipementEnArrivant, objet.Objet))
+                    {
+                        fautes.Add($"{nom} vend {objet.Objet.Nom}, déjà porté");
+                    }
+                }
+            }
+        }
+
+        // La bourse part de zéro ; chaque salle ajoute son gain, plus celui du cuivre derrière une porte « cuivre » ;
+        // chaque achat retire le prix de l'étal, chaque reprise rend le prix payé ; elle ne passe jamais sous zéro.
+        // La mort la vide.
+        private static void VerifierLaBourse(PlanDeRun plan, RecitDeRun recit, List<string> fautes)
+        {
+            long bourse = 0;
+            int halte = 0;
+            for (int k = 0; k < recit.Salles.Count; k++)
+            {
+                SalleJouee salle = recit.Salles[k];
+                while (halte < recit.Haltes.Count && recit.Haltes[halte].ApresSerie < salle.Serie)
+                {
+                    bourse = AppliquerLaHalte(plan, recit.Haltes[halte], halte, bourse, fautes);
+                    halte++;
+                }
+                string nom = $"la salle {Rang(k)} ({salle.Nom})";
+                int gain = plan.GainParSalle + (salle.Promesse.Nature == NatureDeRecompense.Cuivre ? plan.GainDuCuivre : 0);
+                if (salle.CuivreGagne != gain)
+                {
+                    fautes.Add($"{nom} rapporte {salle.CuivreGagne.ToString(Invariante)} cuivre : le plan en donne {gain.ToString(Invariante)}");
+                }
+                bourse += gain;
+                if (salle.BourseApres < 0)
+                {
+                    fautes.Add($"après {nom}, la bourse passe sous zéro : {salle.BourseApres.ToString(Invariante)}");
+                }
+                if (salle.BourseApres != bourse)
+                {
+                    fautes.Add($"après {nom}, la bourse vaut {salle.BourseApres.ToString(Invariante)} : le compte des gains, des achats et des reprises donne {bourse.ToString(Invariante)}");
+                    bourse = salle.BourseApres;
+                }
+            }
+            while (halte < recit.Haltes.Count)
+            {
+                bourse = AppliquerLaHalte(plan, recit.Haltes[halte], halte, bourse, fautes);
+                halte++;
+            }
+            if (recit.Fin == FinDeRun.Morte)
+            {
+                if (recit.BourseFinale != 0 || recit.EquipementFinal.Count != 0)
+                {
+                    fautes.Add($"après la mort, la bourse vaut {recit.BourseFinale.ToString(Invariante)} et le héros porte {recit.EquipementFinal.Count.ToString(Invariante)} objet(s) : la mort vide les deux");
+                }
+            }
+            else if (recit.BourseFinale != bourse)
+            {
+                fautes.Add($"la bourse finale vaut {recit.BourseFinale.ToString(Invariante)} : le compte donne {bourse.ToString(Invariante)}");
+            }
+        }
+
+        // Les achats et les reprises d'une halte, dans l'ordre : un achat paie le prix de l'objet à l'étal, une
+        // reprise rend le prix payé pour un achat de la même halte qui n'a pas encore été repris.
+        private static long AppliquerLaHalte(PlanDeRun plan, HalteJouee halte, int indice, long bourse, List<string> fautes)
+        {
+            string nom = $"à la halte {Rang(indice)}";
+            var payes = new Dictionary<string, OperationDEtal>();
+            foreach (OperationDEtal operation in halte.Operations)
+            {
+                string emplacement = operation.Objet.Emplacement;
+                if (operation.Nature == NatureDOperation.Achat)
+                {
+                    int prix = plan.Prix(operation.Objet.Rarete);
+                    if (operation.Prix != prix)
+                    {
+                        fautes.Add($"{nom}, {operation.Objet.Nom} est acheté {operation.Prix.ToString(Invariante)} : le prix d'un {Butin.Nom(operation.Objet.Rarete)} est {prix.ToString(Invariante)}");
+                    }
+                    if (!ALEtal(halte, operation.Objet))
+                    {
+                        fautes.Add($"{nom}, {operation.Objet.Nom} est acheté sans être à l'étal");
+                    }
+                    if (payes.ContainsKey(emplacement))
+                    {
+                        fautes.Add($"{nom}, l'emplacement {emplacement} est acheté deux fois sans reprise");
+                    }
+                    payes[emplacement] = operation;
+                    bourse -= operation.Prix;
+                    if (bourse < 0)
+                    {
+                        fautes.Add($"{nom}, l'achat de {operation.Objet.Nom} fait passer la bourse sous zéro : {bourse.ToString(Invariante)}");
+                    }
+                }
+                else
+                {
+                    if (!payes.TryGetValue(emplacement, out OperationDEtal achat) || !ReferenceEquals(achat.Objet, operation.Objet) || achat.Prix != operation.Prix)
+                    {
+                        fautes.Add($"{nom}, la reprise de {operation.Objet.Nom} à {operation.Prix.ToString(Invariante)} ne rend pas un achat de la halte");
+                    }
+                    payes.Remove(emplacement);
+                    bourse += operation.Prix;
+                }
+            }
+            if (halte.BourseEnPartant < 0)
+            {
+                fautes.Add($"{nom}, la bourse passe sous zéro : {halte.BourseEnPartant.ToString(Invariante)}");
+            }
+            if (halte.BourseEnPartant != bourse)
+            {
+                fautes.Add($"{nom}, la bourse en partant vaut {halte.BourseEnPartant.ToString(Invariante)} : le compte des achats et des reprises donne {bourse.ToString(Invariante)}");
+                bourse = halte.BourseEnPartant;
+            }
+            return bourse;
+        }
+
+        // Le boss du récit est celui du plan ; une run à boss finie l'a passé. Le boss vaincu ne paie rien : la bourse
+        // finale est celle du départ de la dernière halte, et le héros porte ce qu'il portait en la quittant (ce qu'il
+        // portait en y arrivant, changé par ses achats et ses reprises).
+        private static void VerifierLeBoss(PlanDeRun plan, RecitDeRun recit, List<string> fautes)
+        {
+            if (recit.Boss != null && plan.Boss == null)
+            {
+                fautes.Add($"la run passe le boss « {recit.Boss} » : le plan n'a pas de boss");
+            }
+            else if (recit.Boss != null && recit.Boss != plan.Boss)
+            {
+                fautes.Add($"la run passe le boss « {recit.Boss} » : le boss du plan est « {plan.Boss} »");
+            }
+            if (plan.Boss != null && recit.Fin == FinDeRun.Finie && recit.Boss == null)
+            {
+                fautes.Add($"la run est finie sans avoir passé le boss « {plan.Boss} »");
+            }
+            if (recit.Boss == null || recit.Fin != FinDeRun.Finie || recit.Haltes.Count == 0)
+            {
+                return;
+            }
+            HalteJouee halte = recit.Haltes[recit.Haltes.Count - 1];
+            if (recit.BourseFinale != halte.BourseEnPartant)
+            {
+                fautes.Add($"le boss paie : la bourse finale vaut {recit.BourseFinale.ToString(Invariante)}, elle valait {halte.BourseEnPartant.ToString(Invariante)} en quittant la dernière halte");
+            }
+            var porte = new Dictionary<string, Objet?>();
+            foreach (Objet objet in halte.EquipementEnArrivant)
+            {
+                porte[objet.Emplacement] = objet;
+            }
+            var avantLAchat = new Dictionary<string, Objet?>();
+            foreach (OperationDEtal operation in halte.Operations)
+            {
+                string emplacement = operation.Objet.Emplacement;
+                if (operation.Nature == NatureDOperation.Achat)
+                {
+                    avantLAchat[emplacement] = porte.TryGetValue(emplacement, out Objet? ancien) ? ancien : null;
+                    porte[emplacement] = operation.Objet;
+                }
+                else
+                {
+                    porte[emplacement] = avantLAchat.TryGetValue(emplacement, out Objet? ancien) ? ancien : null;
+                }
+            }
+            var attendu = new List<string>();
+            foreach (Objet? objet in porte.Values)
+            {
+                if (objet != null)
+                {
+                    attendu.Add(objet.Nom);
+                }
+            }
+            var final = new List<string>();
+            foreach (Objet objet in recit.EquipementFinal)
+            {
+                final.Add(objet.Nom);
+            }
+            attendu.Sort(StringComparer.Ordinal);
+            final.Sort(StringComparer.Ordinal);
+            if (string.Join(", ", attendu) != string.Join(", ", final))
+            {
+                fautes.Add($"le boss change l'équipement : le héros finit avec {Lister(final)}, il quittait la dernière halte avec {Lister(attendu)}");
+            }
+        }
+
+        private static string Lister(List<string> noms) => noms.Count == 0 ? "rien" : string.Join(", ", noms);
+
+        // La série la plus avancée que la run a entamée : celle de sa dernière salle, ou celle où le héros est tombé.
+        private static int SerieEntamee(RecitDeRun recit)
+        {
+            int serie = recit.SerieDeLaMort;
+            foreach (SalleJouee salle in recit.Salles)
+            {
+                serie = Math.Max(serie, salle.Serie);
+            }
+            return serie;
+        }
+
+        // Vrai si l'emplacement a un objet du butin ni porté ni réservé, d'une rareté de poids non nul. Les objets se
+        // comparent par leur nom, unique dans un butin : le récit peut venir d'une autre lecture du même fichier.
+        private static bool Tirable(Butin butin, string emplacement, IReadOnlyList<Objet> equipement, IReadOnlyList<Objet> reserves)
+        {
+            foreach (Objet objet in butin.Objets)
+            {
+                if (objet.Emplacement == emplacement && butin.Poids(objet.Rarete) > 0 && !NomParmi(equipement, objet.Nom) && !NomParmi(reserves, objet.Nom))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool NomParmi(IReadOnlyList<Objet> objets, string nom)
+        {
+            foreach (Objet objet in objets)
+            {
+                if (objet.Nom == nom)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static HalteJouee? HalteApres(RecitDeRun recit, int serie)
+        {
+            foreach (HalteJouee halte in recit.Haltes)
+            {
+                if (halte.ApresSerie == serie)
+                {
+                    return halte;
+                }
+            }
+            return null;
+        }
+
+        private static RecompenseDePorte? PromesseDeLaPorte(IReadOnlyList<PorteDeRun> portes, int choisie) =>
+            choisie >= 0 && choisie < portes.Count ? portes[choisie].Recompense : null;
+
+        private static bool ALEtal(HalteJouee halte, Objet objet)
+        {
+            foreach (ObjetDEtal present in halte.Etal)
+            {
+                if (ReferenceEquals(present.Objet, objet))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Une recherche par identité : deux butins lus du même fichier ont des objets distincts.
+        private static bool Contient(IReadOnlyList<Objet> objets, Objet objet)
+        {
+            foreach (Objet present in objets)
+            {
+                if (ReferenceEquals(present, objet))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool Contient(IReadOnlyList<string> noms, string nom)
+        {
+            foreach (string present in noms)
+            {
+                if (present == nom)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static string Lister(IReadOnlyList<PorteDeRun> portes)
+        {
+            var textes = new string[portes.Count];
+            for (int i = 0; i < portes.Count; i++)
+            {
+                textes[i] = portes[i].ToString();
+            }
+            return textes.Length == 0 ? "aucune" : string.Join(", ", textes);
+        }
+
+        private static string Rang(int indice) => (indice + 1).ToString(Invariante);
+    }
+}
