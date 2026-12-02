@@ -1546,6 +1546,252 @@ audio bouge ne la changent pas. Ses maillages ont les rayons des réglages (un
 rayon doublé les double), leurs normales vont vers le haut, et ils ne sont
 fabriqués qu'une fois.
 
+## Les corps
+
+Le héros, les ennemis et le boss jouent leurs gestes sur leur corps : on lit ce
+qu'ils font sans regarder le sol. Le code vit dans
+`unity/Assets/Larsen/Corps/`, et tout y est une pose du corps entier.
+
+**Ce qui bouge est l'habit, jamais le corps qui touche.**
+
+- L'habit est le modèle du Studio (`ModeleStudio`) s'il est là, sinon les formes
+  simples du corps : les enfants de la racine dont le nom commence par
+  `Silhouette`. Il se relit quand le modèle apparaît, change ou part, et ce qu'il
+  quitte retrouve sa place de repos.
+- Le `CharacterController`, les portées, les zones et les distances ne bougent
+  pas : une pose ne déplace ni ne tourne la racine du corps, seuls les enfants
+  de l'habit changent de place.
+- Aucun modèle n'a de squelette. Une pose est donc un mouvement du corps entier
+  autour de ses pieds (le bas du `CharacterController`), en six champs :
+  - `avancee` (m) : l'habit avance devant le corps, ou recule si c'est négatif ;
+  - `elevation` (m) : il monte, ou s'enfonce ;
+  - `inclinaison` (°) : il penche en avant, ou en arrière ;
+  - `roulis` (°) : il roule sur le côté ;
+  - `rotation` (°) : il tourne sur lui-même, autour de l'axe du corps ;
+  - `ecrasement` (part de la hauteur) : il s'écrase, ou s'étire s'il est négatif,
+    à volume gardé : la hauteur se multiplie par 1 moins l'écrasement, la
+    largeur par sa racine inverse.
+
+  Chaque partie de l'habit est écrasée, penchée, roulée et tournée autour des
+  pieds, puis déplacée. La pose nulle est le repos. Sans réglages des corps,
+  l'habit reste au repos.
+- Les gestes posent l'habit le jeu lancé, à chaque image, après que l'image a
+  joué.
+
+**L'habit du héros en formes simples.** La capsule du héros est sur sa racine
+même, avec son `CharacterController`. Au premier passage, elle est copiée en un
+enfant, « Silhouette du héros » : sa visière passe dessous, l'éclat d'impact
+n'en est pas, et le rendu de la racine s'éteint. Cette silhouette se cache sous
+le modèle du Studio. La hiérarchie des ennemis et du boss ne change pas : leurs
+formes simples sont déjà des enfants de leur racine.
+
+**Le héros lit son automate.** L'état du héros et le temps passé dedans, en
+secondes de jeu, donnent son geste et sa part : l'arrêt sur image les fige, donc
+la pose aussi. **Une action part toujours quand le bouton est pressé** : la pose
+suit l'automate, elle ne retarde rien et ne change rien à ce qu'il fait. Libre,
+le héros est au repos. Ce que `PoseDuCorps.PartDuHeros` fait, geste par geste :
+
+- **L'attaque, la spéciale et l'ultime.** À la pression, la pose monte en ligne
+  droite vers son plein, en la `duree` de son geste, à travers l'élan puis le
+  coup : aux réglages livrés, cette durée est celle de l'élan, et la pose est
+  donc pleine quand le coup part. Pendant la récupération, elle redescend en
+  ligne droite, de la pose où le coup l'a laissée jusqu'au repos, en la durée de
+  la récupération.
+  - L'attaque **se fend** : le héros avance et penche en avant.
+  - La spéciale **tourne** : il tourne sur lui-même, un peu penché.
+  - L'ultime **se dresse** : il monte, se cambre et s'étire.
+- **Le dash** **se couche dans sa course** : le héros avance, penche en avant et
+  s'écrase. La pose monte en la `duree` de son geste depuis le départ du dash et
+  redescend de même avant sa fin ; un dash plus court que deux fois cette durée
+  n'atteint pas son plein.
+- **La parade** **se ramasse derrière sa garde** : le héros recule un peu,
+  penche et s'écrase. La pose monte en la `duree` de son geste à la pression et
+  y reste tant que la parade bloque ; pendant la récupération de la parade, elle
+  redescend en ligne droite jusqu'au repos.
+- **Un geste coupé par un autre** laisse la place à la pose du nouvel état, qui
+  monte depuis le repos.
+- **Le coup reçu** **fait reculer** le héros : il recule et se renverse en
+  arrière. C'est une bosse de la `duree` de son geste, de 0 au coup à son plein
+  à mi-chemin, puis de nouveau 0 ; elle s'ajoute à la pose du geste en cours. Son
+  temps est en secondes de jeu et ne passe pas pendant l'arrêt sur image.
+- **La chute** **effondre** le héros : il penche et s'écrase. La pose monte en la
+  `duree` de son geste depuis la chute, remplace toute autre pose et le coup
+  reçu, et **reste pleine jusqu'à la relance**. La relance (le héros relevé, ses
+  compteurs remis à zéro) rend le repos.
+
+**Les ennemis et le boss lisent leur annonce sur l'horloge audio**, jamais sur
+les images.
+
+- La pose armée de leur type (`armee`) va de 0 au début de l'annonce à son plein
+  à l'échantillon de la frappe, en ligne droite, comme la zone se remplit
+  (`PartRemplie`).
+- Le tireur **recule en entier dès que son tir part**, sur le contretemps : son
+  `recul` s'ajoute à la pose armée à l'échantillon du départ du tir, pas avant.
+  Les autres types n'ont pas de recul.
+- Après la frappe, la pose, recul compris, se détend jusqu'au repos en
+  `tempsDeDetente` temps, comptés depuis le temps de la frappe sur la carte des
+  temps.
+- Un ennemi n'a de pose que pendant son annonce, sa récupération et son
+  étourdissement. Attente, approche, chute, ou sans morceau qui joue : il est au
+  repos.
+- Le boss suit le plus avancé de ses coups annoncés, d'après ses zones : sa
+  pose est celle de ce coup, détente comprise. Un coup abandonné avant sa frappe
+  (part vidée, renvoi, suspension) rend le repos. Hors du combat et vaincu, il
+  est au repos.
+- **Étourdi**, l'ennemi ou le boss **vacille** : la pose `vacillement` va et
+  vient en `tempsDuVacillement` temps, de 0 au début de l'étourdissement à son
+  plein au quart de la période, à son opposé aux trois quarts. Le boss étourdi
+  est celui dont la fin de l'étourdissement est devant le temps en cours.
+- L'inclinaison du boss qui chancelle (18°, `inclinaisonDuChancellement`) s'y
+  ajoute sans changer : elle est posée sur la racine du corps, la pose sur
+  l'habit.
+- Des images qui passent sans que l'horloge bouge ne changent pas la pose.
+
+**Le débord et son plafond.** Le débord d'une pose est la plus grande distance
+dont elle fait sortir du cylindre du corps (son rayon, du sol à sa hauteur) un
+point de son enveloppe : à côté, sous le sol ou au-dessus de la tête. L'enveloppe,
+ce sont les pieds, la taille et la tête, chacun au centre et aux quatre points
+de son cercle. Tourner sur soi ne déborde donc pas.
+
+- **Aucune pose ne déborde de plus que `debordMaximal`.** Toute pose passe par
+  la borne avant de poser l'habit. Une pose qui dépasse est ramenée vers le
+  repos par `iterationsDeLaBorne` dichotomies sur sa part, et garde sa forme en
+  plus petit ; une pose qui tient n'est pas touchée.
+- Les gestes livrés tiennent tous sous le plafond : la borne ne les rogne pas.
+
+**La lisibilité et le tempo.**
+
+- **Aucune pose ne prend la couleur du danger.** Les matières ne changent pas :
+  seules les places changent.
+- **Aucune pose ne couvre une zone.** L'habit reste à son corps, sous le plafond
+  du débord, et les zones, posées à part au sol, ne bougent pas.
+- **Aucune pose ne retire son effet à un geste hors du temps.** La pose ne change
+  rien à ce que le geste fait, ni à ce que l'ennemi ou le boss font : le combat
+  est le même avec et sans elle.
+
+### Les réglages des corps
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Corps/Resources/ReglagesDesCorps.asset`.
+Ils sont à revoir manette en main, et un test garde ces tableaux égaux à
+l'asset : chaque valeur a sa case, et chaque champ de l'asset a la sienne. Les
+unités : mètres, degrés, part de la hauteur pour `ecrasement` (négatif, il
+étire), secondes de jeu pour la durée d'un geste du héros, temps du morceau pour
+la détente et le vacillement des ennemis et du boss.
+
+Les gestes du héros : la pose à son plein, et la durée de sa montée (pour le
+coup reçu, celle de toute la bosse).
+
+| geste | champ | `avancee` | `elevation` | `inclinaison` | `roulis` | `rotation` | `ecrasement` | `duree` |
+|---|---|---|---|---|---|---|---|---|
+| il se fend | `attaque` | 0,25 m | 0 m | 12 ° | 0 ° | 0 ° | 0,08 | 0,08 s |
+| il se couche dans sa course | `dash` | 0,1 m | 0 m | 20 ° | 0 ° | 0 ° | 0,15 | 0,06 s |
+| il se ramasse derrière sa garde | `parade` | -0,08 m | 0 m | 6 ° | 0 ° | 0 ° | 0,15 | 0,06 s |
+| il tourne | `speciale` | 0 m | 0 m | 8 ° | 0 ° | -120 ° | 0,1 | 0,25 s |
+| il se dresse | `ultime` | 0 m | 0,15 m | -8 ° | 0 ° | 0 ° | -0,15 | 0,2 s |
+| il recule, touché | `coupRecu` | -0,25 m | 0 m | -12 ° | 0 ° | 0 ° | 0 | 0,2 s |
+| il s'effondre, tombé | `chute` | 0 m | 0 m | 25 ° | 0 ° | 0 ° | 0,45 | 0,4 s |
+
+Les poses des ennemis et du boss, par type : la pose armée, pleine à la frappe ;
+le recul du tir (sans objet, donc à 0, pour qui ne tire pas) ; le vacillement de
+l'étourdi, à son plein.
+
+| pose | champ | `avancee` | `elevation` | `inclinaison` | `roulis` | `rotation` | `ecrasement` |
+|---|---|---|---|---|---|---|---|
+| contact, armé | `contact.armee` | 0,3 m | 0 m | 12 ° | 0 ° | 0 ° | 0,1 |
+| contact, recul | `contact.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
+| contact, vacillement | `contact.vacillement` | 0 m | 0 m | 0 ° | 10 ° | 0 ° | 0 |
+| tireur, armé | `tireur.armee` | 0 m | 0 m | 6 ° | 0 ° | 0 ° | 0,12 |
+| tireur, recul | `tireur.recul` | -0,3 m | 0 m | -10 ° | 0 ° | 0 ° | 0 |
+| tireur, vacillement | `tireur.vacillement` | 0 m | 0 m | 0 ° | 10 ° | 0 ° | 0 |
+| lourd, armé | `lourd.armee` | 0 m | 0,15 m | -18 ° | 0 ° | 0 ° | -0,1 |
+| lourd, recul | `lourd.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
+| lourd, vacillement | `lourd.vacillement` | 0 m | 0 m | 0 ° | 8 ° | 0 ° | 0 |
+| boss, armé | `boss.armee` | 0 m | 0,2 m | -6 ° | 0 ° | 0 ° | -0,08 |
+| boss, recul | `boss.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
+| boss, vacillement | `boss.vacillement` | 0 m | 0 m | 0 ° | 6 ° | 0 ° | 0 |
+
+Les durées des ennemis et du boss, et la borne.
+
+| réglage | champ | valeur |
+|---|---|---|
+| détente du contact | `contact.tempsDeDetente` | 0,5 temps |
+| période du vacillement du contact | `contact.tempsDuVacillement` | 1 temps |
+| détente du tireur | `tireur.tempsDeDetente` | 0,5 temps |
+| période du vacillement du tireur | `tireur.tempsDuVacillement` | 1 temps |
+| détente du lourd | `lourd.tempsDeDetente` | 1 temps |
+| période du vacillement du lourd | `lourd.tempsDuVacillement` | 1 temps |
+| détente du boss | `boss.tempsDeDetente` | 1 temps |
+| période du vacillement du boss | `boss.tempsDuVacillement` | 1 temps |
+| plafond du débord | `debordMaximal` | 0,8 m |
+| dichotomies de la borne | `iterationsDeLaBorne` | 24 |
+
+### Ses preuves
+
+Dans les tests EditMode `Larsen.Tests`, joués par le passage du PC :
+
+- `PosesDuCorpsTests`, sans scène ni image. Les réglages livrés sont complets
+  (chaque type du catalogue et le boss ont leurs gestes) et rangés dans
+  `Resources` où le jeu les lit ; des réglages incomplets sont dits. La pose
+  nulle est le repos. **Chaque geste, à son plein, quitte le repos et tient sous
+  `debordMaximal`.** Les coups du héros montent pendant l'élan, sont pleins au
+  coup et rendent le repos au bout de la récupération ; le dash plonge et
+  ressort ; la parade se cale et se relâche ; le coup reçu est une bosse et la
+  chute reste. **L'annonce de chaque type et du boss va de 0 au début à son plein
+  à l'échantillon même de la frappe, et pas à celui d'avant**, puis se détend
+  jusqu'au repos ; le recul du tireur part à l'échantillon du départ de son tir.
+  **Le relevé compte ses annonces : un relevé vide échoue.** Une pose démesurée
+  déborde sans la borne, et la borne la ramène sous le plafond sans la réduire au
+  repos ni changer sa forme. Le vacillement va et vient sur sa période.
+- `GestesDuHerosTests`, avec les formes simples puis avec le modèle : chacune des
+  cinq actions, le coup reçu et la chute quittent le repos, l'habit qu'on voit
+  bouge, et le repos revient ; la chute dure jusqu'à la relance ; l'arrêt sur
+  image fige la pose ; un geste démesuré ne déborde pas au-delà du plafond ; la
+  pose ne déplace jamais le corps.
+- `GestesDesEnnemisTests`, à 30, 60 et 144 images par seconde, avec les formes
+  simples puis avec un modèle : à mi-annonce la pose est à la moitié et l'habit
+  bouge ; à la première image qui a joué l'échantillon de la frappe, elle est
+  pleine à une image près. L'ennemi qui n'attaque pas donne un relevé vide, qui
+  échoue, et un relevé plein une image trop tard est vu. L'étourdi vacille sans
+  déborder. Pour le boss (`DuBoss`) : sa pose est pleine à la frappe, il vacille
+  étourdi, et son chancellement penche pareil, la racine tournant pareil, avec
+  et sans les poses.
+- `GestesSansEffetTests` : le même combat joué deux fois, avec les mêmes
+  pressions du héros, sans actualiser les gestes puis en les actualisant, dans
+  une salle du jeu et contre le boss. Les positions, les vies, les coups portés
+  et reçus, et le récit des issues sont égaux ; le contrôle garde que l'habit a
+  vraiment quitté son repos et que des coups se sont résolus.
+- `ReglagesDuHerosTests.LeCodeDuHerosNEcritAucunChiffreDeReglage` couvre le
+  dossier `Corps` : aucun chiffre de réglage n'est écrit dans son code.
+- `ReglagesDesCorpsTests` : **les tableaux ci-dessus sont égaux à l'asset**, case
+  par case. Un champ de l'asset sans ligne ni colonne, une ligne qui parle d'un
+  champ qui n'existe pas, une valeur qui diffère et un tableau lu vide échouent.
+  **Aucun champ qui doit être positif n'est à 0** (`debordMaximal`,
+  `iterationsDeLaBorne`, chaque `duree`, chaque `tempsDeDetente` et chaque
+  `tempsDuVacillement`) ; dans une pose, 0 est une valeur réglée. Le contrôle sait
+  échouer : il voit une valeur changée dans le tableau, une valeur changée dans
+  l'asset, une ligne ou une case en moins, une ligne en trop, un tableau mal
+  formé.
+
+### Ce que le propriétaire essaie manette en main
+
+Une sensation ne se prouve pas par une commande :
+
+- Sur le mannequin, ses cinq gestes : l'attaque se fend, le dash se couche, la
+  parade se ramasse derrière sa garde, la spéciale tourne, l'ultime se dresse.
+  Qu'on lise chacun sur le corps du héros, sans que la pose retarde ou gêne le
+  geste.
+- Le coup du lourd lu sur son corps, sans regarder le sol : qu'on le voie se
+  dresser pendant ses quatre temps, et qu'on sache à son corps quand il va
+  frapper.
+- Le tireur qui se ramasse, puis recule d'un coup quand son tir part sur le
+  contretemps.
+- Un coup reçu qui fait reculer le héros, et la chute qui l'effondre jusqu'à la
+  relance.
+- L'ennemi et le boss étourdis qui vacillent, et le boss qui chancelle en
+  penchant.
+- Que l'habit ne cache jamais une zone ni ne déborde de son corps au point de
+  tromper la portée d'un coup.
+
 ## La défense
 
 **Quand.** Le coup de l'ennemi se résout à la fin de la fenêtre du joueur sur le

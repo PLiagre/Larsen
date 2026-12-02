@@ -1,0 +1,177 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8eaea93d4fcc4282a5ad43bb12a52f91, type: 3}
+  m_Name: ReglagesDesCorps
+  m_EditorClassIdentifier:
+  attaque:
+    pleine:
+      avancee: 0.25
+      elevation: 0
+      inclinaison: 12
+      roulis: 0
+      rotation: 0
+      ecrasement: 0.08
+    duree: 0.08
+  dash:
+    pleine:
+      avancee: 0.1
+      elevation: 0
+      inclinaison: 20
+      roulis: 0
+      rotation: 0
+      ecrasement: 0.15
+    duree: 0.06
+  parade:
+    pleine:
+      avancee: -0.08
+      elevation: 0
+      inclinaison: 6
+      roulis: 0
+      rotation: 0
+      ecrasement: 0.15
+    duree: 0.06
+  speciale:
+    pleine:
+      avancee: 0
+      elevation: 0
+      inclinaison: 8
+      roulis: 0
+      rotation: -120
+      ecrasement: 0.1
+    duree: 0.25
+  ultime:
+    pleine:
+      avancee: 0
+      elevation: 0.15
+      inclinaison: -8
+      roulis: 0
+      rotation: 0
+      ecrasement: -0.15
+    duree: 0.2
+  coupRecu:
+    pleine:
+      avancee: -0.25
+      elevation: 0
+      inclinaison: -12
+      roulis: 0
+      rotation: 0
+      ecrasement: 0
+    duree: 0.2
+  chute:
+    pleine:
+      avancee: 0
+      elevation: 0
+      inclinaison: 25
+      roulis: 0
+      rotation: 0
+      ecrasement: 0.45
+    duree: 0.4
+  ennemis:
+  - type: contact
+    armee:
+      avancee: 0.3
+      elevation: 0
+      inclinaison: 12
+      roulis: 0
+      rotation: 0
+      ecrasement: 0.1
+    recul:
+      avancee: 0
+      elevation: 0
+      inclinaison: 0
+      roulis: 0
+      rotation: 0
+      ecrasement: 0
+    tempsDeDetente: 0.5
+    vacillement:
+      avancee: 0
+      elevation: 0
+      inclinaison: 0
+      roulis: 10
+      rotation: 0
+      ecrasement: 0
+    tempsDuVacillement: 1
+  - type: tireur
+    armee:
+      avancee: 0
+      elevation: 0
+      inclinaison: 6
+      roulis: 0
+      rotation: 0
+      ecrasement: 0.12
+    recul:
+      avancee: -0.3
+      elevation: 0
+      inclinaison: -10
+      roulis: 0
+      rotation: 0
+      ecrasement: 0
+    tempsDeDetente: 0.5
+    vacillement:
+      avancee: 0
+      elevation: 0
+      inclinaison: 0
+      roulis: 10
+      rotation: 0
+      ecrasement: 0
+    tempsDuVacillement: 1
+  - type: lourd
+    armee:
+      avancee: 0
+      elevation: 0.15
+      inclinaison: -18
+      roulis: 0
+      rotation: 0
+      ecrasement: -0.1
+    recul:
+      avancee: 0
+      elevation: 0
+      inclinaison: 0
+      roulis: 0
+      rotation: 0
+      ecrasement: 0
+    tempsDeDetente: 1
+    vacillement:
+      avancee: 0
+      elevation: 0
+      inclinaison: 0
+      roulis: 8
+      rotation: 0
+      ecrasement: 0
+    tempsDuVacillement: 1
+  boss:
+    type: boss
+    armee:
+      avancee: 0
+      elevation: 0.2
+      inclinaison: -6
+      roulis: 0
+      rotation: 0
+      ecrasement: -0.08
+    recul:
+      avancee: 0
+      elevation: 0
+      inclinaison: 0
+      roulis: 0
+      rotation: 0
+      ecrasement: 0
+    tempsDeDetente: 1
+    vacillement:
+      avancee: 0
+      elevation: 0
+      inclinaison: 0
+      roulis: 6
+      rotation: 0
+      ecrasement: 0
+    tempsDuVacillement: 1
+  debordMaximal: 0.8
+  iterationsDeLaBorne: 24
