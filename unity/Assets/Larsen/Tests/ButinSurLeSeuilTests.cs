@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using Larsen.Coeur;
@@ -12,9 +14,10 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // Le butin sur le seuil.
-    //   - Les données que le jeu livre : le fichier d'objets, lu par le cœur, porte les neuf objets sans effet, un de chaque
-    //     rareté par emplacement, et l'asset des réglages n'a aucun champ laissé à 0, un élément par rareté dans ses
-    //     tableaux.
+    //   - Les données que le jeu livre : le fichier d'objets, lu par le cœur, porte les neuf objets, un de chaque rareté
+    //     par emplacement, un effet fort sur chaque commun, un effet faible sur chaque rare, aucun sur les légendaires ;
+    //     le tableau de docs/REGLES.md lui est égal, et l'asset des réglages n'a aucun champ laissé à 0, un élément par
+    //     rareté dans ses tableaux.
     //   - Le morceau : un vrai héros, son combo et ce qu'il porte, sur une horloge audio posée par le test, loin de
     //     l'arène. Le plafond des couches suit l'équipement à l'image de l'échange, et l'aperçu du nouveau plafond part au
     //     premier début de mesure après l'échantillon lu plus la marge, puis revient au combo après les mesures d'aperçu.
@@ -22,8 +25,8 @@ namespace Larsen.Tests
     //   - La salle : une salle d'une vague jouée par le même héros, sa porte, la relance, le butin du seuil et la pause ; le
     //     clavier et la manette sont simulés par le paquet Input System. Aucun objet avant le nettoyage, un seul après, sur
     //     le seuil ; le bouton d'équipement échange à portée et ne fait rien hors de portée ni en fermant la pause ; la
-    //     porte garde l'équipement, la mort le vide. La carte du coin bas droit dit l'objet au sol, ce qu'il remplace et le
-    //     bouton, seulement à portée, hors de la pause et le héros debout ; les cases sous le combo portent la couleur de la
+    //     porte garde l'équipement, la mort le vide. La carte du coin bas droit dit l'objet au sol et son effet, ce qu'il remplace
+    //     avec ses couches et son effet, et le bouton, seulement à portée, hors de la pause et le héros debout ; les cases sous le combo portent la couleur de la
     //     rareté de ce que le héros porte, et sont vides après la mort. Leurs textes viennent de `TextesDuButin`.
     public class ButinSurLeSeuilTests : InputTestFixture
     {
@@ -39,8 +42,26 @@ namespace Larsen.Tests
             return butin;
         }
 
+        // La valeur d'effet d'un commun (forte) et celle d'un rare (faible), par effet, écrites ici : les valeurs que le
+        // fichier du jeu doit porter, et que le tableau de docs/REGLES.md redit.
+        static readonly Dictionary<TypeDEffet, double> VALEURS_FORTES = new Dictionary<TypeDEffet, double>
+        {
+            { TypeDEffet.Degats, 4 }, { TypeDEffet.Dash, 1 }, { TypeDEffet.Ultime, 2 },
+        };
+        static readonly Dictionary<TypeDEffet, double> VALEURS_FAIBLES = new Dictionary<TypeDEffet, double>
+        {
+            { TypeDEffet.Degats, 2 }, { TypeDEffet.Dash, 0.5 }, { TypeDEffet.Ultime, 1 },
+        };
+        static readonly Dictionary<TypeDEffet, double> PLAFONDS = new Dictionary<TypeDEffet, double>
+        {
+            { TypeDEffet.Degats, 5 }, { TypeDEffet.Dash, 1.5 }, { TypeDEffet.Ultime, 3 },
+        };
+
+        // Les neuf objets du fichier du jeu, un de chaque rareté par emplacement, leurs couches (0 / 1 / 2), un effet fort sur
+        // chaque commun, un effet faible sur chaque rare, aucun sur les légendaires ; chaque effet une fois parmi les
+        // communs, une fois parmi les rares ; les plafonds du fichier.
         [Test]
-        public void LeFichierDuJeuPorteNeufObjetsSansEffet()
+        public void LeFichierDuJeuPorteNeufObjetsEtLeursEffets()
         {
             Butin butin = LireLeFichierDuJeu();
             var raretes = Enum.GetValues(typeof(Rarete)).Cast<Rarete>().ToList();
@@ -69,8 +90,145 @@ namespace Larsen.Tests
             {
                 Assert.That(objet.Couches, Is.EqualTo((int)objet.Rarete),
                     "« " + objet.Nom + " » (" + Butin.Nom(objet.Rarete) + ") ne rend pas " + (int)objet.Rarete + " couche(s)");
-                Assert.That(objet.Effet, Is.Null, "« " + objet.Nom + " » porte un effet : le fichier du jeu n'en a aucun");
+                if (objet.Rarete == Rarete.Legendaire)
+                {
+                    Assert.That(objet.Effet, Is.Null, "« " + objet.Nom + " » (légendaire) porte un effet : un légendaire n'en porte aucun");
+                    continue;
+                }
+                var attendues = objet.Rarete == Rarete.Commun ? VALEURS_FORTES : VALEURS_FAIBLES;
+                string force = objet.Rarete == Rarete.Commun ? "forte" : "faible";
+                Assert.That(objet.Effet, Is.Not.Null, "« " + objet.Nom + " » (" + Butin.Nom(objet.Rarete) + ") ne porte aucun effet");
+                Assert.That(objet.ValeurDEffet, Is.EqualTo(attendues[objet.Effet.Value]).Within(1e-9),
+                    "« " + objet.Nom + " » : l'effet " + Butin.Nom(objet.Effet.Value) + " n'a pas la valeur " + force + " attendue");
             }
+
+            foreach (Rarete rarete in new[] { Rarete.Commun, Rarete.Rare })
+            {
+                foreach (TypeDEffet effet in Enum.GetValues(typeof(TypeDEffet)))
+                {
+                    var porteurs = butin.Objets.Where(o => o.Rarete == rarete && o.Effet == effet).Select(o => o.Nom).ToList();
+                    Assert.That(porteurs, Has.Count.EqualTo(1),
+                        "l'effet " + Butin.Nom(effet) + " n'est pas porté par exactement un objet « " + Butin.Nom(rarete) + " » : " + string.Join(", ", porteurs));
+                }
+            }
+
+            foreach (TypeDEffet effet in Enum.GetValues(typeof(TypeDEffet)))
+                Assert.That(butin.Plafond(effet), Is.EqualTo(PLAFONDS[effet]).Within(1e-9), "le plafond de l'effet " + Butin.Nom(effet) + " n'est pas celui du fichier du jeu");
+        }
+
+        // ------------------------------- le tableau du fichier du jeu
+
+        const string TITRE_DU_BUTIN = "## Le butin";
+        const string TITRE_DU_FICHIER_DU_JEU = "### Le fichier du jeu";
+        static string CheminDesRegles => Path.Combine(Application.dataPath, "..", "..", "docs", "REGLES.md");
+
+        static readonly Dictionary<Rarete, string> RARETES_DU_DOCUMENT = new Dictionary<Rarete, string>
+        {
+            { Rarete.Commun, "commun" }, { Rarete.Rare, "rare" }, { Rarete.Legendaire, "légendaire" },
+        };
+        const string AUCUN_EFFET = "aucun";
+
+        // Le texte de la sous-section « Le fichier du jeu » de docs/REGLES.md.
+        static string SousSectionDuFichierDuJeu()
+        {
+            string chemin = CheminDesRegles;
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = ReglesDuHerosTests.Section(File.ReadAllText(chemin), TITRE_DU_BUTIN);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DU_BUTIN + " »");
+            string sousSection = ReglesDuHerosTests.SousSection(section, TITRE_DU_FICHIER_DU_JEU);
+            Assert.That(sousSection, Is.Not.Null, "la section « Le butin » n'a pas de sous-section « " + TITRE_DU_FICHIER_DU_JEU + " »");
+            return sousSection;
+        }
+
+        // Les lignes d'objet d'un texte : celles qui commencent par « | » puis un nom entre backticks.
+        static List<string> LignesDObjets(string texte) =>
+            texte.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith("| `")).ToList();
+
+        // L'effet d'un objet du fichier, écrit comme dans le tableau mais avec le point décimal : « `degats` 4 » ou « aucun ».
+        static string DireLEffet(Objet objet) =>
+            objet.Effet == null ? AUCUN_EFFET : "`" + Butin.Nom(objet.Effet.Value) + "` " + objet.ValeurDEffet.ToString(CultureInfo.InvariantCulture);
+
+        // L'effet écrit dans une case du tableau, remis au point décimal ; null si la case est illisible.
+        static string LireLEffetDuTableau(string case_)
+        {
+            if (case_ == AUCUN_EFFET) return AUCUN_EFFET;
+            if (!case_.StartsWith("`")) return null;
+            int fin = case_.IndexOf('`', 1);
+            if (fin < 0) return null;
+            string valeur = case_.Substring(fin + 1).Trim().Replace(',', '.');
+            if (!double.TryParse(valeur, NumberStyles.Float, CultureInfo.InvariantCulture, out double nombre)) return null;
+            return case_.Substring(0, fin + 1) + " " + nombre.ToString(CultureInfo.InvariantCulture);
+        }
+
+        // Les fautes entre des lignes de tableau « | objet | emplacement | rareté | couches | effet | » et le butin : un objet
+        // du fichier que le tableau ne dit pas, un objet du tableau que le fichier n'a pas, ou un emplacement, une rareté,
+        // des couches ou un effet qui diffèrent. Chaque faute nomme l'objet.
+        static List<string> FautesDuTableauDesObjets(IEnumerable<string> lignes, Butin butin)
+        {
+            var fautes = new List<string>();
+            var vus = new HashSet<string>();
+            foreach (string ligne in lignes)
+            {
+                var colonnes = ligne.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
+                string nom = colonnes[0].Trim('`');
+                if (colonnes.Length != 5)
+                {
+                    fautes.Add("« " + nom + " » : la ligne n'a pas cinq colonnes (" + colonnes.Length + ")");
+                    continue;
+                }
+                if (!vus.Add(nom))
+                {
+                    fautes.Add("« " + nom + " » : écrit deux fois dans le tableau");
+                    continue;
+                }
+                var objet = butin.Trouver(nom);
+                if (objet == null)
+                {
+                    fautes.Add("« " + nom + " » : dans le tableau, mais le fichier du jeu n'a pas cet objet");
+                    continue;
+                }
+                if (colonnes[1] != objet.Emplacement)
+                    fautes.Add("« " + nom + " » : emplacement « " + colonnes[1] + " » dans le tableau, « " + objet.Emplacement + " » dans le fichier");
+                if (colonnes[2] != RARETES_DU_DOCUMENT[objet.Rarete])
+                    fautes.Add("« " + nom + " » : rareté « " + colonnes[2] + " » dans le tableau, « " + RARETES_DU_DOCUMENT[objet.Rarete] + " » dans le fichier");
+                if (!int.TryParse(colonnes[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int couches) || couches != objet.Couches)
+                    fautes.Add("« " + nom + " » : couches « " + colonnes[3] + " » dans le tableau, " + objet.Couches + " dans le fichier");
+                string effetDuTableau = LireLEffetDuTableau(colonnes[4]);
+                if (effetDuTableau != DireLEffet(objet))
+                    fautes.Add("« " + nom + " » : effet « " + colonnes[4] + " » dans le tableau, « " + DireLEffet(objet) + " » dans le fichier");
+            }
+            foreach (Objet objet in butin.Objets)
+                if (!vus.Contains(objet.Nom))
+                    fautes.Add("« " + objet.Nom + " » : dans le fichier du jeu, mais le tableau ne le dit pas");
+            return fautes;
+        }
+
+        // Le tableau de docs/REGLES.md, sous « Le fichier du jeu », dit exactement le fichier du jeu : neuf lignes, aucune
+        // faute. Un tableau vide échoue.
+        [Test]
+        public void LeTableauDuFichierDuJeuEstEgalAuFichier()
+        {
+            var lignes = LignesDObjets(SousSectionDuFichierDuJeu());
+            Assert.That(lignes, Has.Count.EqualTo(9), "le tableau du fichier du jeu de docs/REGLES.md n'a pas neuf lignes d'objet");
+
+            var fautes = FautesDuTableauDesObjets(lignes, LireLeFichierDuJeu());
+            Assert.That(fautes, Is.Empty, "le tableau du fichier du jeu de docs/REGLES.md dit autre chose que le fichier :\n" + string.Join("\n", fautes));
+        }
+
+        // Rouge d'abord : le même tableau où l'effet de la masse de ferraille passe de 4 à 3 points est fautif, et la faute
+        // nomme la masse.
+        [Test]
+        public void UnEffetChangeDansLeTableauEstVuFautif()
+        {
+            string texte = SousSectionDuFichierDuJeu();
+            string change = texte.Replace("`degats` 4", "`degats` 3");
+            Assert.That(change, Is.Not.EqualTo(texte), "le remplacement n'a rien changé : le tableau n'a pas « `degats` 4 », le contrôle ne prouve rien");
+
+            var lignes = LignesDObjets(change);
+            Assert.That(lignes, Has.Count.EqualTo(9));
+            var fautes = FautesDuTableauDesObjets(lignes, LireLeFichierDuJeu());
+            Assert.That(fautes, Is.Not.Empty, "un effet changé dans le tableau n'est pas vu");
+            Assert.That(fautes, Has.Some.Contain("masse-de-ferraille"), "la faute ne nomme pas l'objet dont l'effet a changé : " + string.Join("\n", fautes));
         }
 
         [Test]
@@ -98,7 +256,8 @@ namespace Larsen.Tests
         // ------------------------------- les mots du butin
 
         // Le nom d'un objet à l'écran est celui de son fichier sans ses tirets ; sa rareté s'écrit en français, accent
-        // compris ; les couches prennent leur pluriel à partir de deux.
+        // compris ; les couches prennent leur pluriel à partir de deux ; l'effet s'écrit « +4 dégâts », « +0,5 m de dash »,
+        // « −2 crans d'ultime » (le moins est U+2212), « aucun effet » sans effet.
         [Test]
         public void LesMotsDuButinSontCeuxDeLEcran()
         {
@@ -114,6 +273,32 @@ namespace Larsen.Tests
             Assert.That(TextesDuButin.Couches(1), Is.EqualTo("+1 couche"));
             Assert.That(TextesDuButin.Couches(2), Is.EqualTo("+2 couches"));
             Assert.That(TextesDuButin.Couches(3), Is.EqualTo("+3 couches"));
+
+            var effets = new Dictionary<string, string>
+            {
+                { "masse-de-ferraille", "+4 dégâts" },
+                { "lance-a-bobine", "+2 dégâts" },
+                { "gilet-de-cuir-brut", "+1 m de dash" },
+                { "broigne-a-fusibles", "+0,5 m de dash" },
+                { "perle-de-verre", "−2 crans d'ultime" },
+                { "amulette-a-diode", "−1 cran d'ultime" },
+                { "hache-du-grand-ampli", "aucun effet" },
+            };
+            foreach (var attendu in effets)
+            {
+                var objet = butin.Trouver(attendu.Key);
+                Assert.That(objet, Is.Not.Null, "le fichier du jeu n'a plus « " + attendu.Key + " » : le test ne prouve rien");
+                Assert.That(TextesDuButin.Effet(objet), Is.EqualTo(attendu.Value), "l'effet de « " + attendu.Key + " » ne se lit pas comme l'écran le dit");
+            }
+            Assert.That(butin.Objets.Select(o => TextesDuButin.Effet(o)), Has.None.Contain("."), "un texte d'effet garde un point décimal");
+            Assert.That(butin.Objets.Select(o => TextesDuButin.Effet(o)), Has.None.Contain("-"), "un texte d'effet garde un trait d'union : le moins est U+2212");
+            Assert.That(TextesDuButin.Effet(null, 0), Is.EqualTo("aucun effet"));
+            Assert.That(TextesDuButin.Effet(TypeDEffet.Degats, 2.5), Is.EqualTo("+2,5 dégâts"));
+            Assert.That(TextesDuButin.CeQuIlPorte(butin.Trouver("masse-de-ferraille")), Is.EqualTo("+0 couche · +4 dégâts"));
+            Assert.That(TextesDuButin.CeQuIlPorte(butin.Trouver("hache-du-grand-ampli")), Is.EqualTo("+2 couches · aucun effet"));
+            Assert.That(TextesDuButin.CeQuIlPorte(null), Is.EqualTo("+0 couche · aucun effet"));
+            Assert.That(TextesDuButin.NomEtRarete(lance), Is.EqualTo("lance a bobine · rare"));
+            Assert.That(TextesDuButin.NomEtRarete(butin.Trouver("hache-du-grand-ampli")), Is.EqualTo("hache du grand ampli · légendaire"));
         }
 
         // ------------------------------- le morceau
@@ -215,8 +400,9 @@ namespace Larsen.Tests
                 if (objet != null) Object.DestroyImmediate(objet);
             poses.Clear();
             gestes = 0;
-            foreach (var reglage in new Object[] { reglagesDuHeros, temps, couches, reglagesDeLaSalle, fichierDeLaSalle })
+            foreach (var reglage in new Object[] { reglagesDuHeros, temps, couches, reglagesDeLaSalle, fichierDeLaSalle }.Concat(textes))
                 if (reglage != null) Object.DestroyImmediate(reglage);
+            textes.Clear();
             base.TearDown();
         }
 
@@ -404,7 +590,6 @@ namespace Larsen.Tests
             Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet), "le plafond ne revient pas aux couches sans objet");
             Assert.That(Plan.CouchesVoulues, Is.EqualTo(1), "l'aperçu d'un équipement perdu continue");
             Assert.That(equipement.Porte(rare.Emplacement), Is.Null);
-            Assert.That(equipement.PremierTirage, Is.True, "la tentative suivante n'a pas son premier tirage");
         }
 
         // ------------------------------- la salle
@@ -412,6 +597,9 @@ namespace Larsen.Tests
         static readonly string[] ENTREES = { "nord-est", "nord-ouest", "sud-est", "sud-ouest" };
         // Une salle d'une vague d'un seul ennemi : il suffit de l'abattre pour la nettoyer.
         const string SALLE = "vague apres 2 : contact@nord-est\n";
+        // Une run d'une série de deux salles, `premiere` et `seconde`, qui jouent toutes deux `SALLE` : la première donne
+        // un objet au moins rare, puis deux portes mènent à la seconde.
+        const string RUN = "serie 2 : premiere seconde\ngain salle 10\ngain cuivre 30\nprix commun 20\nprix rare 45\nprix legendaire 90\n";
         // Le temps au milieu duquel le héros entre dans le cercle : la salle s'ouvre au temps suivant, sa vague deux temps
         // plus tard.
         const int TEMPS_DE_L_ENTREE = 8;
@@ -429,13 +617,23 @@ namespace Larsen.Tests
         Porte porte;
         Relance relance;
         ButinDuSeuil seuil;
+        ControleDeLaRun run;
         EcranDuTemps pause;
         CarteDuButin carte;
         EmplacementsDuHeros cases;
         double atteint;
+        readonly List<Object> textes = new List<Object>();
 
-        // Le héros, son morceau, son combo et ce qu'il porte, puis la salle, sa porte, le butin du seuil, la relance et la
-        // pause ; les entrées du héros et de la pause sont actives.
+        // Un fichier texte nommé `nom`, détruit avec le reste.
+        TextAsset Texte(string nom, string texte)
+        {
+            var fichier = new TextAsset(texte) { name = nom };
+            textes.Add(fichier);
+            return fichier;
+        }
+
+        // Le héros, son morceau, son combo et ce qu'il porte, puis la salle, sa porte, le butin du seuil, la run qui joue la
+        // salle, la relance et la pause ; les entrées du héros et de la pause sont actives.
         void PoserLaSalle()
         {
             Poser();
@@ -484,7 +682,16 @@ namespace Larsen.Tests
             seuil.heros = controle;
             seuil.horloge = horloge;
             seuil.matiere = salle.matiereDuCercle;
-            seuil.Brancher();
+
+            run = Poser(new GameObject("Run d'essai")).AddComponent<ControleDeLaRun>();
+            run.fichier = Texte("run", RUN);
+            run.salles = new[] { Texte("premiere", SALLE), Texte("seconde", SALLE) };
+            run.salle = salle;
+            run.heros = controle;
+            run.horloge = horloge;
+            run.equipement = equipement;
+            run.seuil = seuil;
+            run.Brancher();
 
             relance = Poser(new GameObject("Relance d'essai")).AddComponent<Relance>();
             relance.heros = controle;
@@ -492,6 +699,7 @@ namespace Larsen.Tests
             relance.combo = combo;
             relance.equipement = equipement;
             relance.seuil = seuil;
+            relance.run = run;
             relance.Brancher();
 
             pause = Poser(new GameObject("Pause d'essai")).AddComponent<EcranDuTemps>();
@@ -516,13 +724,15 @@ namespace Larsen.Tests
             gestes = 0;
         }
 
-        // Pose l'horloge audio au temps `t` du morceau, puis joue une image de la salle : le combo, la salle, le seuil.
+        // Pose l'horloge audio au temps `t` du morceau, puis joue une image de la salle : le combo, la salle, la run, le
+        // seuil.
         void Image(double t)
         {
             atteint = t;
             PoserLHorloge(t);
             combo.Actualiser();
             salle.Actualiser();
+            run.Actualiser();
             seuil.Actualiser();
             carte.Actualiser();
             cases.Actualiser();
@@ -577,25 +787,25 @@ namespace Larsen.Tests
             ImageJouee();
         }
 
-        // Rouge d'abord : pendant tout le combat, rien sur le seuil ; à l'image du nettoyage, un seul objet, tiré sur les
-        // échantillons joués à cette image, posé au sol à `distanceDuSeuil` devant la porte, dans la salle, repéré au bord
-        // de l'écran. Le premier objet de la tentative est au moins rare.
+        // Rouge d'abord : pendant tout le combat, rien sur le seuil ; à l'image du nettoyage, un seul objet, celui que la
+        // run du cœur donne à sa première salle pour la graine lue à l'entrée dans le cercle, posé au sol à
+        // `distanceDuSeuil` devant la porte, dans la salle, repéré au bord de l'écran. Le premier objet de la run est au
+        // moins rare.
         [Test]
         public void AucunObjetAvantLeNettoyageUnSeulApresADeuxMetresDevantLaPorte()
         {
             PoserLaSalle();
             Nettoyer();
-            long graine = horloge.EchantillonsJoues;
 
             Assert.That(seuil.Pose, Is.True, "aucun objet n'est posé sur le seuil de la salle nettoyée");
             Assert.That(seuil.AuSol, Is.Not.Null);
             Assert.That(seuil.FormeVisible, Is.True, "l'objet du seuil ne se voit pas");
             Assert.That(seuil.GetComponentsInChildren<MeshRenderer>().Count(r => r.enabled && r.gameObject.activeInHierarchy), Is.EqualTo(1), "il n'y a pas un seul objet sur le seuil");
 
-            var attendu = new Tirage(Butin, (ulong)graine, true).Tirer(new Equipement(Butin));
-            Assert.That(seuil.AuSol, Is.SameAs(attendu), "l'objet n'est pas celui que tirent les échantillons joués à l'image du nettoyage");
-            Assert.That(seuil.AuSol.Rarete, Is.Not.EqualTo(Rarete.Commun), "le premier objet de la tentative est commun");
-            Assert.That(equipement.PremierTirage, Is.False, "le premier tirage de la tentative n'est pas compté");
+            var reference = new Run(PlanDeRun.Lire(RUN), Butin, run.Run.Graine);
+            reference.Nettoyer();
+            Assert.That(seuil.AuSol, Is.SameAs(reference.AuSeuil), "l'objet n'est pas celui que la run du cœur donne à sa première salle");
+            Assert.That(seuil.AuSol.Rarete, Is.Not.EqualTo(Rarete.Commun), "le premier objet de la run est commun");
 
             var porteAuSol = porte.transform.position;
             porteAuSol.y = salle.depart.position.y;
@@ -603,13 +813,13 @@ namespace Larsen.Tests
             Assert.That(Vector3.Dot(porteAuSol - seuil.Seuil, porte.transform.forward), Is.GreaterThan(0), "l'objet est posé hors de la salle");
             Assert.That(seuil.Seuil.y, Is.EqualTo(salle.depart.position.y).Within(1e-4f), "le seuil n'est pas au sol");
             Assert.That(seuil.Forme.transform.position.y - seuil.Seuil.y, Is.EqualTo(reglagesDuButin.hauteurDeLObjet).Within(1e-4f));
-            Assert.That(salle.PointsAReperer, Does.Contain(seuil.Forme.transform), "l'objet du seuil n'est pas repéré au bord de l'écran");
+            Assert.That(salle.PointsAReperer.Contains(seuil.Forme.transform), Is.True, "l'objet du seuil n'est pas repéré au bord de l'écran");
 
             // La salle nettoyée ne pose rien de plus aux images suivantes.
             Image(OUVERTURE + 4);
             Image(OUVERTURE + 5);
             Assert.That(seuil.GetComponentsInChildren<MeshRenderer>().Count(r => r.enabled && r.gameObject.activeInHierarchy), Is.EqualTo(1));
-            Assert.That(seuil.AuSol, Is.SameAs(attendu));
+            Assert.That(seuil.AuSol, Is.SameAs(reference.AuSeuil));
         }
 
         // Hors de portée, le bouton ne fait rien ; juste en deçà du rayon, le même bouton équipe.
@@ -698,7 +908,8 @@ namespace Larsen.Tests
             Assert.That(equipement.Porte(objet.Emplacement), Is.SameAs(objet));
             Assert.That(seuil.AuSol, Is.Null, "l'emplacement vide ne laisse pas rien au sol");
             Assert.That(seuil.FormeVisible, Is.False, "la forme se voit alors que rien n'est au sol");
-            Assert.That(salle.PointsAReperer, Has.No.Member(seuil.Forme.transform), "rien au sol est encore repéré");
+            // Une transformée sans enfant se compare à une autre comme une collection vide : on cherche celle-là, et pas une autre.
+            Assert.That(salle.PointsAReperer.Contains(seuil.Forme.transform), Is.False, "rien au sol est encore repéré");
             Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet + objet.Couches));
 
             PresserEtTenir(clavier.fKey);
@@ -741,10 +952,10 @@ namespace Larsen.Tests
             Assert.That(seuil.Echanges, Is.EqualTo(1), "la pause fermée, le bouton de droite n'équipe pas : le test ne prouve rien");
         }
 
-        // La porte franchie relance la salle, une fois, et le héros garde ce qu'il porte : le plafond reste, l'objet laissé
-        // disparaît. Une seconde salle nettoyée pose un objet que le héros ne porte pas, sans plancher.
+        // La porte franchie mène à la salle suivante, sans relance, et le héros garde ce qu'il porte : le plafond reste,
+        // l'objet laissé disparaît et n'est plus repéré.
         [Test]
-        public void LaPorteFranchieRelanceLaSalleEtGardeLEquipement()
+        public void LaPorteFranchieMeneALaSalleSuivanteEtGardeLEquipement()
         {
             PoserLaSalle();
             Nettoyer();
@@ -752,24 +963,26 @@ namespace Larsen.Tests
             PlacerAuSeuil(reglagesDuButin.rayonDuButin - PRES_DU_BORD);
             PresserEtTenir(manette.buttonEast);
             int plafond = combo.Plafond;
+            int valeur = combo.Valeur;
+            string avant = salle.fichier.name;
             Assert.That(plafond, Is.GreaterThan(Butin.CouchesSansObjet), "l'objet équipé n'ouvre aucune couche : le test ne prouve rien");
 
             controle.Placer(porte.transform.position + Vector3.forward * 1.5f);
             Physics.SyncTransforms();
             Image(OUVERTURE + 6);
-            Assert.That(relance.Relances, Is.EqualTo(1), "franchir la porte ne relance pas la salle");
-            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente));
+            Assert.That(relance.Relances, Is.EqualTo(0), "franchir la porte relance la salle");
+            Assert.That(salle.fichier.name, Is.Not.EqualTo(avant).And.EqualTo(run.Run.Salle), "franchir la porte ne mène pas à la salle suivante");
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "la salle suivante ne s'ouvre pas aussitôt");
             Assert.That(equipement.Porte(porte0.Emplacement), Is.SameAs(porte0), "la porte franchie fait perdre l'équipement");
-            Assert.That(combo.Valeur, Is.EqualTo(0), "la salle relancée garde le combo");
+            Assert.That(combo.Valeur, Is.EqualTo(valeur), "la porte franchie change le combo");
             Assert.That(combo.Plafond, Is.EqualTo(plafond), "la porte franchie fait perdre le plafond porté");
             Assert.That(seuil.Pose, Is.False, "l'objet laissé reste sur le seuil");
             Assert.That(seuil.FormeVisible, Is.False);
-            Assert.That(salle.PointsAReperer, Is.Empty, "l'objet laissé est encore repéré");
-            Assert.That(equipement.PremierTirage, Is.False, "la porte franchie ouvre une nouvelle tentative");
+            Assert.That(salle.PointsAReperer.Contains(seuil.Forme.transform), Is.False, "l'objet laissé est encore repéré");
         }
 
         // La mort puis la relance vident l'équipement : le plafond revient aux couches sans objet, l'objet laissé disparaît,
-        // et la tentative suivante a de nouveau son premier tirage.
+        // et la run est close : la suivante repartira de sa première salle.
         [Test]
         public void LaMortPuisLaRelanceVidentLEquipementEtLePlafondRevientADeux()
         {
@@ -790,7 +1003,7 @@ namespace Larsen.Tests
             Assert.That(Butin.CouchesSansObjet, Is.EqualTo(2));
             Assert.That(seuil.Pose, Is.False, "l'objet laissé reste sur le seuil");
             Assert.That(seuil.FormeVisible, Is.False);
-            Assert.That(equipement.PremierTirage, Is.True, "la tentative suivante n'a pas son premier tirage");
+            Assert.That(run.Partie, Is.False, "la mort ne clôt pas la run");
         }
 
         // ------------------------------- la carte et les cases
@@ -800,34 +1013,48 @@ namespace Larsen.Tests
         // Les lignes que la carte dit, telles qu'elles s'écrivent : une par rangée.
         string[] LignesDeLaCarte() => carte.Texte.Split('\n');
 
+        // Le texte d'effet d'un objet, écrit ici sans passer par les mots du butin : « +4 dégâts », « +0,5 m de dash »,
+        // « −2 crans d'ultime » (le moins est U+2212), « aucun effet » ; la valeur sans décimale inutile, virgule décimale.
+        static string EffetAttendu(Objet objet)
+        {
+            if (objet.Effet == null) return "aucun effet";
+            string n = objet.ValeurDEffet.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',');
+            switch (objet.Effet.Value)
+            {
+                case TypeDEffet.Degats: return "+" + n + " dégâts";
+                case TypeDEffet.Dash: return "+" + n + " m de dash";
+                default: return "−" + n + " cran" + (objet.ValeurDEffet >= 2 ? "s" : "") + " d'ultime";
+            }
+        }
+
+        // Ce qu'un objet porte, écrit ici sans passer par les mots du butin : « +1 couche · +2 dégâts », et « +0 couche ·
+        // aucun effet » pour rien.
+        static string CeQuIlPorteAttendu(Objet o) =>
+            o != null ? "+" + o.Couches + " couche" + (o.Couches >= 2 ? "s" : "") + " · " + EffetAttendu(o) : "+0 couche · aucun effet";
+
         // Les lignes d'une carte dont l'objet au sol est `auSol` (nul : rien), écrites ici sans passer par les mots du butin :
-        // le nom sans tirets, la rareté en français, les couches au pluriel à partir de deux, ce que l'emplacement porte.
+        // le nom sans tirets et la rareté en français sur une ligne, l'emplacement, les couches (au pluriel à partir de deux)
+        // et l'effet (le moins est U+2212, la virgule est décimale) sur une ligne, ce que l'emplacement porte : son nom, puis
+        // ses couches et son effet, absents devant un emplacement vide ; les touches. Six lignes au plus.
         static string[] LignesAttendues(Objet auSol, string emplacement, Objet porte)
         {
             string Nom(Objet o) => o.Nom.Replace('-', ' ');
-            string Couches(int n) => "+" + n + " couche" + (n >= 2 ? "s" : "");
             var raretes = new Dictionary<Rarete, string> { { Rarete.Commun, "commun" }, { Rarete.Rare, "rare" }, { Rarete.Legendaire, "légendaire" } };
             var lignes = new List<string>();
-            if (auSol != null)
-            {
-                lignes.Add(Nom(auSol));
-                lignes.Add(raretes[auSol.Rarete]);
-            }
-            else
-            {
-                lignes.Add("rien");
-            }
+            lignes.Add(auSol != null ? Nom(auSol) + " · " + raretes[auSol.Rarete] : "rien");
             lignes.Add("emplacement : " + emplacement);
-            lignes.Add(Couches(auSol != null ? auSol.Couches : 0));
+            lignes.Add(CeQuIlPorteAttendu(auSol));
             lignes.Add("à la place de : " + (porte != null ? Nom(porte) : "rien"));
+            if (porte != null) lignes.Add(CeQuIlPorteAttendu(porte));
             lignes.Add(TOUCHES_ATTENDUES + " : équiper");
             return lignes.ToArray();
         }
 
         // Rouge d'abord : sans place posée, ou hors de portée, la carte est cachée ; à portée elle se montre et dit
-        // exactement les six lignes de l'objet au sol, l'emplacement vide : « à la place de : rien », les touches du bouton.
+        // exactement les cinq lignes de l'objet au sol, l'emplacement vide : ses couches et son effet, « à la place de : rien »
+        // sans ligne de ce qu'il porte, les touches du bouton.
         [Test]
-        public void LaCarteSeMontreSeulementAPorteeEtDitSixLignes()
+        public void LaCarteSeMontreSeulementAPorteeEtDitSesLignes()
         {
             PoserLaSalle();
             carte.Actualiser();
@@ -846,10 +1073,11 @@ namespace Larsen.Tests
             ImageJouee();
             Assert.That(carte.Visible, Is.True, "la carte ne se voit pas à portée");
             var lignes = LignesDeLaCarte();
-            Assert.That(lignes, Has.Length.EqualTo(6));
+            Assert.That(lignes, Has.Length.EqualTo(5));
             Assert.That(lignes, Is.EqualTo(LignesAttendues(auSol, auSol.Emplacement, null)));
-            Assert.That(lignes[4], Is.EqualTo("à la place de : rien"));
-            Assert.That(lignes[5], Is.EqualTo("B | F : équiper"));
+            Assert.That(lignes[2], Does.EndWith(" · " + EffetAttendu(auSol)), "la carte ne dit pas l'effet de l'objet au sol");
+            Assert.That(lignes[3], Is.EqualTo("à la place de : rien"));
+            Assert.That(lignes[4], Is.EqualTo("B | F : équiper"));
             Assert.That(carte.Affichage.enabled, Is.True);
 
             PlacerAuSeuil(reglagesDuButin.rayonDuButin + PRES_DU_BORD);
@@ -858,8 +1086,9 @@ namespace Larsen.Tests
         }
 
         // Ce que la carte dit suit ce qui est porté : après l'équipement sur un emplacement vide, le sol ne porte rien, la
-        // carte dit « rien », « +0 couche » et le nom de l'objet qu'elle remplacerait ; une seconde pression remet l'objet au
-        // sol, et la carte redit ses six lignes. Un objet déjà porté se lit dans « à la place de ».
+        // carte dit « rien », « +0 couche · aucun effet », le nom de l'objet qu'elle remplacerait et la ligne de ce qu'il
+        // porte ; une seconde pression remet l'objet au sol, et la carte redit ses lignes. Un objet déjà porté se lit dans « à la
+        // place de », suivi de ses couches et de son effet.
         [Test]
         public void LaCarteSuitCeQuiEstAuSolEtCeQuiEstPorte()
         {
@@ -874,18 +1103,25 @@ namespace Larsen.Tests
             var lignes = LignesDeLaCarte();
             Assert.That(lignes, Is.EqualTo(LignesAttendues(null, objet.Emplacement, objet)));
             Assert.That(lignes[0], Is.EqualTo("rien"));
-            Assert.That(lignes, Does.Contain("+0 couche"));
-            Assert.That(lignes, Does.Contain("à la place de : " + objet.Nom.Replace('-', ' ')));
+            Assert.That(lignes, Has.Length.EqualTo(6));
+            Assert.That(lignes[2], Is.EqualTo("+0 couche · aucun effet"), "rien au sol ne dit pas « +0 couche · aucun effet »");
+            Assert.That(lignes[3], Is.EqualTo("à la place de : " + objet.Nom.Replace('-', ' ')));
+            Assert.That(lignes[4], Is.EqualTo(CeQuIlPorteAttendu(objet)), "la carte ne dit pas ce que porte l'emplacement");
 
             PresserEtTenir(clavier.fKey);
             Assert.That(seuil.AuSol, Is.SameAs(objet));
             Assert.That(LignesDeLaCarte(), Is.EqualTo(LignesAttendues(objet, objet.Emplacement, null)));
 
-            // Un autre objet du même emplacement, porté : il se lit dans « à la place de ».
+            // Un autre objet du même emplacement, porté : il se lit dans « à la place de », puis ses couches et son effet.
             var porte = Butin.Objets.First(o => o.Emplacement == objet.Emplacement && !ReferenceEquals(o, objet));
             equipement.Echanger(porte.Emplacement, porte);
             ImageJouee();
-            Assert.That(LignesDeLaCarte(), Is.EqualTo(LignesAttendues(objet, objet.Emplacement, porte)));
+            var avecPorte = LignesDeLaCarte();
+            Assert.That(avecPorte, Is.EqualTo(LignesAttendues(objet, objet.Emplacement, porte)));
+            int indiceDeLaPlace = Array.IndexOf(avecPorte, "à la place de : " + porte.Nom.Replace('-', ' '));
+            Assert.That(indiceDeLaPlace, Is.GreaterThanOrEqualTo(0), "la carte ne dit pas ce que l'objet remplace");
+            Assert.That(avecPorte[indiceDeLaPlace + 1], Is.EqualTo("+" + porte.Couches + (porte.Couches >= 2 ? " couches" : " couche") + " · " + EffetAttendu(porte)),
+                "la ligne qui suit « à la place de : » ne dit pas les couches et l'effet de l'objet porté");
         }
 
         // Sous la pause, la carte est cachée, et elle revient quand la pause se ferme ; le héros tombé, elle est cachée aussi,
@@ -957,14 +1193,27 @@ namespace Larsen.Tests
             Assert.That(texte.rectTransform.rect.width, Is.EqualTo(largeur).Within(0.5f), "le texte n'est pas à la marge de la carte en largeur");
             Assert.That(texte.rectTransform.rect.height, Is.EqualTo(hauteur).Within(0.5f), "le texte n'est pas à la marge de la carte en hauteur");
 
+            var plan = PlanDeRun.Lire(AssetDatabase.LoadAssetAtPath<TextAsset>(RunEnSceneEnEssai.CHEMIN_DE_LA_RUN).text);
+            int pire = Enum.GetValues(typeof(Rarete)).Cast<Rarete>().Max(r => plan.Prix(r));
+            Assert.That(pire, Is.GreaterThan(0), "le plus grand prix du fichier de run est nul : la ligne de prix au pire ne prouve rien");
+
             int verifies = 0;
+            int avecPrix = 0;
             void Tient(Objet auSol, string emplacement, Objet porte)
             {
-                texte.text = string.Join("\n", CarteDuButin.Lignes(auSol, emplacement, porte, TOUCHES_ATTENDUES));
                 string quoi = (auSol != null ? auSol.Nom : "rien") + " devant " + (porte != null ? porte.Nom : "rien");
-                Assert.That(texte.preferredHeight, Is.LessThanOrEqualTo(hauteur), quoi + " : le texte est plus haut que la carte :\n" + texte.text);
-                Assert.That(texte.preferredWidth, Is.LessThanOrEqualTo(largeur), quoi + " : le texte est plus large que la carte :\n" + texte.text);
-                verifies++;
+                // Sans prix (le seuil), puis avec le plus grand prix du fichier, à vendre et rendu.
+                foreach (var (prix, rendu) in new[] { (-1, false), (pire, false), (pire, true) })
+                {
+                    texte.text = string.Join("\n", CarteDuButin.Lignes(auSol, emplacement, porte, TOUCHES_ATTENDUES, prix, rendu));
+                    string cas = quoi + (prix >= 0 ? (rendu ? ", prix rendu " : ", prix ") + prix : "");
+                    Assert.That(texte.preferredHeight, Is.LessThanOrEqualTo(hauteur), cas + " : le texte est plus haut que la carte :\n" + texte.text);
+                    Assert.That(texte.preferredWidth, Is.LessThanOrEqualTo(largeur), cas + " : le texte est plus large que la carte :\n" + texte.text);
+                    verifies++;
+                    if (prix < 0) continue;
+                    Assert.That(texte.text, Does.Contain((rendu ? "rend " : "") + pire + " cuivre"), cas + " : la ligne de prix n'est pas dans le texte :\n" + texte.text);
+                    avecPrix++;
+                }
             }
             foreach (var objet in Butin.Objets)
             {
@@ -976,6 +1225,38 @@ namespace Larsen.Tests
                 foreach (var porte in Butin.Objets.Where(o => o.Emplacement == emplacement))
                     Tient(null, emplacement, porte);
             Assert.That(verifies, Is.GreaterThan(Butin.Objets.Count), "peu de cas vérifiés : le contrôle ne prouve rien");
+            Assert.That(avecPrix, Is.GreaterThan(Butin.Objets.Count), "peu de cas vérifiés avec la ligne de prix : le contrôle ne prouve rien");
+        }
+
+        // Sans prix, les lignes sont exactement celles du seuil, comme avec quatre arguments ; avec un prix, une ligne de plus
+        // s'insère en deuxième position : « 45 cuivre », ou « rend 45 cuivre » quand le prix est rendu. Sept lignes au plus.
+        [Test]
+        public void LaLigneDePrixSInsereEnDeuxiemePositionEtSansPrixLesLignesNeChangentPas()
+        {
+            var objets = Butin.Objets.ToList();
+            var auSol = objets.First(o => o.Rarete == Rarete.Rare);
+            var porte = objets.First(o => o.Emplacement == auSol.Emplacement && !ReferenceEquals(o, auSol));
+            var cas = new (Objet, Objet)[] { (auSol, porte), (auSol, null), (null, porte) };
+            foreach (var (a, p) in cas)
+            {
+                var sansPrix = CarteDuButin.Lignes(a, auSol.Emplacement, p, TOUCHES_ATTENDUES);
+                Assert.That(CarteDuButin.Lignes(a, auSol.Emplacement, p, TOUCHES_ATTENDUES, -1), Is.EqualTo(sansPrix), "un prix négatif change les lignes");
+                Assert.That(CarteDuButin.Lignes(a, auSol.Emplacement, p, TOUCHES_ATTENDUES, -1, true), Is.EqualTo(sansPrix), "un prix négatif rendu change les lignes");
+                Assert.That(sansPrix, Is.EqualTo(LignesAttendues(a, auSol.Emplacement, p)), "les lignes sans prix ne sont pas celles du seuil");
+
+                var aVendre = CarteDuButin.Lignes(a, auSol.Emplacement, p, TOUCHES_ATTENDUES, 45);
+                var rendu = CarteDuButin.Lignes(a, auSol.Emplacement, p, TOUCHES_ATTENDUES, 45, true);
+                Assert.That(aVendre, Has.Count.EqualTo(sansPrix.Count + 1), "le prix n'ajoute pas une ligne");
+                Assert.That(rendu, Has.Count.EqualTo(sansPrix.Count + 1), "le prix rendu n'ajoute pas une ligne");
+                Assert.That(aVendre[1], Is.EqualTo("45 cuivre"));
+                Assert.That(rendu[1], Is.EqualTo("rend 45 cuivre"));
+                Assert.That(aVendre.Where((l, i) => i != 1), Is.EqualTo(sansPrix), "le prix change les autres lignes");
+                Assert.That(rendu.Where((l, i) => i != 1), Is.EqualTo(sansPrix), "le prix rendu change les autres lignes");
+                Assert.That(rendu, Has.Count.LessThanOrEqualTo(7), "la carte a plus de sept lignes");
+            }
+            var zero = CarteDuButin.Lignes(auSol, auSol.Emplacement, porte, TOUCHES_ATTENDUES, 0);
+            Assert.That(zero[1], Is.EqualTo("0 cuivre"), "un prix de zéro n'a pas sa ligne");
+            Assert.That(CarteDuButin.Lignes(auSol, auSol.Emplacement, porte, TOUCHES_ATTENDUES, 45, true), Has.Count.EqualTo(7), "devant un emplacement porté, la carte n'a pas ses sept lignes");
         }
 
         // La carte est dans le coin bas droit et les cases sous la rangée du combo, là où les fonctions de leurs rectangles les

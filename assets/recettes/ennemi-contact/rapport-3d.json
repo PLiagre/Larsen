@@ -1,0 +1,64 @@
+{
+  "triangles": 4584,
+  "sommets": 2557,
+  "maillages": 1,
+  "dimensions_m": [
+    1.0644,
+    1.0344,
+    2.0
+  ],
+  "pivot_z_min_m": 0.0,
+  "uv_present": true,
+  "materiaux": [
+    {
+      "nom": "EnnemiContact_AcierFroid",
+      "couleur_rgb": [
+        0.48,
+        0.56,
+        0.64
+      ]
+    },
+    {
+      "nom": "EnnemiContact_FerForge",
+      "couleur_rgb": [
+        0.18,
+        0.23,
+        0.32
+      ]
+    },
+    {
+      "nom": "EnnemiContact_OptiqueCyber",
+      "couleur_rgb": [
+        0.24,
+        0.52,
+        0.64
+      ]
+    },
+    {
+      "nom": "EnnemiContact_PeauGivree",
+      "couleur_rgb": [
+        0.4,
+        0.39,
+        0.36
+      ]
+    },
+    {
+      "nom": "EnnemiContact_SanglesCharbon",
+      "couleur_rgb": [
+        0.12,
+        0.14,
+        0.17
+      ]
+    },
+    {
+      "nom": "EnnemiContact_ToleRouillee",
+      "couleur_rgb": [
+        0.32,
+        0.29,
+        0.26
+      ]
+    }
+  ],
+  "os": 0,
+  "animations": []
+}

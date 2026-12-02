@@ -38,7 +38,12 @@ namespace Larsen
     //     Son coup touche tout ce qui est dans son rayon, chaque cible une fois.
     //   - Un mouvement pendant la récupération de l'attaque ou de l'ultime rend la main aussitôt ; pas pendant celle de
     //     la spéciale.
-    // La charge de l'ultime monte d'un cran par appel de `Charger` (un geste sur le temps), sans dépasser son maximum.
+    // La charge de l'ultime monte d'un cran par appel de `Charger` (un geste sur le temps), sans dépasser la charge qu'il
+    // faut (`ChargeQuIlFaut`).
+    // Les effets de l'équipement (`Effets`, déjà bornés par le cœur) s'ajoutent aux réglages : la distance du dash, figée
+    // à sa pression et parcourue dans la même durée ; des crans en moins sur la charge qu'il faut à l'ultime, qui ne
+    // descend jamais sous un cran. Changer d'effets ne retire rien à une charge déjà acquise : une charge qui atteint ce
+    // qu'il faut rend l'ultime prêt. Sans effet, chaque chiffre est celui du réglage.
     // Le temps qui dépasse une phase passe à la suivante : un long pas ne fait durer aucune phase. Toutes les
     // durées et la charge viennent du réglage.
     public sealed class Heros
@@ -47,6 +52,17 @@ namespace Larsen
         readonly HashSet<object> touchees = new HashSet<object>();
         Vector2 direction;
         Vector2 directionDuDash;
+        // La distance du dash en cours, figée à sa pression : le réglage plus l'effet porté alors.
+        float distanceDuDashEnCours;
+
+        // Ce que l'équipement ajoute aux gestes ; aucun effet tant que personne n'en pose.
+        public EffetsDuButin Effets { get; set; } = EffetsDuButin.Aucun;
+        // La distance d'un dash pressé maintenant : le réglage plus l'effet porté.
+        public float DistanceDuDash => reglage.distanceDuDash + Effets.dash;
+        // La charge qu'il faut à l'ultime : le réglage moins les crans de l'effet porté, jamais sous un cran ; 0 si le réglage
+        // n'en demande aucune (l'ultime n'est alors jamais prêt).
+        public int ChargeQuIlFaut =>
+            reglage.chargeMaximaleDeLUltime > 0 ? Mathf.Max(1, reglage.chargeMaximaleDeLUltime - Effets.crans) : reglage.chargeMaximaleDeLUltime;
 
         public EtatDuHeros Etat { get; private set; } = EtatDuHeros.Libre;
         // Le temps passé dans l'état, en secondes de jeu.
@@ -55,7 +71,7 @@ namespace Larsen
         public Vector2 Regard { get; private set; } = Vector2.up;
         // Compte les coups partis (attaque, spéciale, ultime) : chacun a ses cibles touchées.
         public int NumeroDAttaque { get; private set; }
-        // La charge de l'ultime, de 0 à son maximum.
+        // La charge de l'ultime, de 0 à la charge qu'il faut ; au-dessus quand un effet a baissé ce compte après coup.
         public int ChargeDeLUltime { get; private set; }
 
         public bool FenetreDuCoupOuverte => Etat == EtatDuHeros.Coup;
@@ -70,8 +86,8 @@ namespace Larsen
         public bool TraverseLesCorps => Etat == EtatDuHeros.Dash;
         // La parade bloque pendant sa durée, pas pendant sa récupération.
         public bool Bloque => Etat == EtatDuHeros.Parade;
-        // L'ultime est chargé à plein : sa pression part.
-        public bool UltimePret => reglage.chargeMaximaleDeLUltime > 0 && ChargeDeLUltime >= reglage.chargeMaximaleDeLUltime;
+        // L'ultime a la charge qu'il faut : sa pression part.
+        public bool UltimePret => ChargeQuIlFaut > 0 && ChargeDeLUltime >= ChargeQuIlFaut;
 
         public Heros(ReglagesDuHeros reglage)
         {
@@ -86,10 +102,12 @@ namespace Larsen
             if ((Etat == EtatDuHeros.Libre || Etat == EtatDuHeros.RecuperationDeLaParade) && Bouge) Regard = direction.normalized;
         }
 
-        // Un geste sur le temps charge l'ultime d'un cran, sans dépasser son maximum.
+        // Un geste sur le temps charge l'ultime d'un cran, sans dépasser la charge qu'il faut ; une charge déjà au-dessus
+        // n'est jamais baissée.
         public void Charger()
         {
-            ChargeDeLUltime = Mathf.Min(reglage.chargeMaximaleDeLUltime, ChargeDeLUltime + reglage.chargeParGesteJuste);
+            if (ChargeDeLUltime >= ChargeQuIlFaut) return;
+            ChargeDeLUltime = Mathf.Min(ChargeQuIlFaut, ChargeDeLUltime + reglage.chargeParGesteJuste);
         }
 
         // `visee` : un point visé (la souris), qui l'emporte sur le stick pour l'attaque et la spéciale ; zéro sinon.
@@ -120,6 +138,7 @@ namespace Larsen
                 default:
                     if (Etat == EtatDuHeros.Dash || EnUltime) return false;
                     directionDuDash = Bouge ? direction.normalized : Regard;
+                    distanceDuDashEnCours = DistanceDuDash;
                     Regard = directionDuDash;
                     Entrer(EtatDuHeros.Dash);
                     return true;
@@ -150,7 +169,7 @@ namespace Larsen
                         break;
                     case EtatDuHeros.Dash:
                         float pas = Mathf.Min(dt, reglage.dureeDuDash - TempsDansLEtat);
-                        if (pas > 0) deplacement += directionDuDash * (reglage.distanceDuDash / reglage.dureeDuDash * pas);
+                        if (pas > 0) deplacement += directionDuDash * (distanceDuDashEnCours / reglage.dureeDuDash * pas);
                         dt = Ecouler(dt, reglage.dureeDuDash, EtatDuHeros.Libre);
                         break;
                     case EtatDuHeros.Parade:

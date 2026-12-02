@@ -6,12 +6,12 @@ using Object = UnityEngine.Object;
 
 namespace Larsen
 {
-    // Le butin du seuil : l'objet qui attend le héros devant la porte de la salle nettoyée, et le bouton qui l'équipe.
-    //   - À l'image où la salle est nettoyée, un objet est tiré (`EquipementDuHeros.Tirer`), la graine étant le nombre
-    //     d'échantillons joués à cet instant sur l'horloge audio, et posé sur le seuil : au sol, `distanceDuSeuil` devant
-    //     la porte, dans la salle (l'axe z de la porte va vers l'extérieur). Quand rien ne convient au tirage, rien n'est
-    //     posé. L'objet est une forme simple, de `tailleDeLObjet` de côté, son centre à `hauteurDeLObjet` du sol, teinte de
-    //     la couleur de sa rareté ; la salle le repère au bord de l'écran tant qu'il est posé.
+    // Le butin du seuil : l'objet qui attend le héros devant les portes de la salle nettoyée, et le bouton qui l'équipe.
+    //   - À l'image où la salle est nettoyée, la run lui donne l'objet que la porte prise promettait (`Poser`), et il le
+    //     pose sur le seuil : au sol, `distanceDuSeuil` devant les portes (au milieu des deux quand la salle en a deux),
+    //     dans la salle (l'axe z de la porte va vers l'extérieur). Sans objet donné, rien n'est posé. L'objet est une
+    //     forme simple, de `tailleDeLObjet` de côté, son centre à `hauteurDeLObjet` du sol, teinte de la couleur de sa
+    //     rareté ; la salle le repère au bord de l'écran tant qu'il est posé.
     //   - À chaque image, le héros à `rayonDuButin` du seuil, à plat, qui presse le bouton d'équipement à cette image
     //     échange ce qui est au sol avec ce que porte son emplacement : l'ancien prend sa place au sol, et rien s'il était
     //     vide. Le même bouton échange de nouveau, tant que l'objet est là. Hors de portée, entrées coupées (un écran a la
@@ -19,22 +19,24 @@ namespace Larsen
     //     temps : il ne nourrit ni le combo ni l'ultime.
     //   - L'échange fait sonner tout de suite la note de la rareté de l'objet équipé, ou de celui reposé au sol quand on
     //     reprend rien ; le morceau fait entendre ce que l'équipement ouvre (`ComboDuHeros`).
-    //   - `Retirer` enlève ce qui reste sur le seuil : la relance s'en sert, que la porte soit franchie ou le héros tombé.
-    // Les chiffres et les couleurs viennent de `reglages` ; la porte, le sol et le moment du nettoyage, de `salle`.
+    //   - `Retirer` enlève ce qui reste sur le seuil : la run s'en sert quand une porte est franchie, la relance quand le
+    //     héros est tombé.
+    // Les chiffres et les couleurs viennent de `reglages` ; les portes et le sol, de `salle`.
     public sealed class ButinDuSeuil : MonoBehaviour
     {
         static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
+        // La moitié : le milieu de deux portes.
+        static readonly float MOITIE = new Rect(0, 0, 1, 1).center.x;
 
         public ReglagesDuButin reglages;
         public EquipementDuHeros equipement;
         public ControleDeLaSalle salle;
         public ControleDuHeros heros;
-        [Tooltip("le morceau : ses échantillons joués donnent la graine du tirage, sa fréquence celle de la note")]
+        [Tooltip("le morceau : sa fréquence est celle de la note")]
         public HorlogeDuMorceau horloge;
         [Tooltip("la matière de l'objet posé, teinte par la couleur de sa rareté : froide, jamais celle du danger")]
         public Material matiere;
 
-        ControleDeLaSalle salleBranchee;
         GameObject forme;
         MeshRenderer rendu;
         MaterialPropertyBlock teinte;
@@ -68,35 +70,14 @@ namespace Larsen
             }
         }
 
-        void OnEnable() => Brancher();
-
-        void OnDisable() => Debrancher();
-
         void OnDestroy()
         {
-            Debrancher();
             if (forme != null) Detruire(forme);
             foreach (var note in notes)
                 if (note != null) Detruire(note);
         }
 
         void Update() => Actualiser();
-
-        // S'abonne au nettoyage de la salle, une seule fois même si on l'appelle deux fois.
-        public void Brancher()
-        {
-            Debrancher();
-            if (salle == null) return;
-            salleBranchee = salle;
-            salleBranchee.EstNettoyee += Poser;
-        }
-
-        void Debrancher()
-        {
-            if (salleBranchee == null) return;
-            salleBranchee.EstNettoyee -= Poser;
-            salleBranchee = null;
-        }
 
         // Vrai si le héros est à portée du seuil, à plat ; sans place posée, jamais.
         public bool HerosAPortee()
@@ -107,25 +88,25 @@ namespace Larsen
             return ecart.magnitude <= reglages.rayonDuButin;
         }
 
-        // Le point du seuil : `distanceDuSeuil` devant la porte, du côté de la salle, au sol du cercle de départ.
+        // Le point du seuil : `distanceDuSeuil` devant la porte, ou devant le milieu des deux portes quand la salle en a
+        // deux, du côté de la salle, au sol du cercle de départ.
         public Vector3 PointDuSeuil()
         {
             var porte = salle.porte.transform;
             var devant = porte.forward;
             devant.y = 0;
-            var point = porte.position - devant.normalized * reglages.distanceDuSeuil;
+            var milieu = salle.secondePorte != null ? (porte.position + salle.secondePorte.transform.position) * MOITIE : porte.position;
+            var point = milieu - devant.normalized * reglages.distanceDuSeuil;
             point.y = salle.depart != null ? salle.depart.position.y : salle.transform.position.y;
             return point;
         }
 
-        // La salle vient d'être nettoyée : un objet est tiré sur les échantillons joués et posé sur le seuil. Une place déjà
-        // posée est retirée d'abord ; rien ne se pose sans porte, sans morceau, ou quand le tirage ne rend rien.
-        public void Poser()
+        // La salle vient d'être nettoyée : `objet` est posé sur le seuil. Une place déjà posée est retirée d'abord ; rien
+        // ne se pose sans porte, ou sans objet.
+        public void Poser(Objet objet)
         {
             if (!Pret || salle.porte == null) return;
             Retirer();
-            if (horloge == null || !horloge.Commence) return;
-            var objet = equipement.Tirer((ulong)horloge.EchantillonsJoues);
             if (objet == null) return;
             Pose = true;
             Emplacement = objet.Emplacement;
@@ -215,8 +196,8 @@ namespace Larsen
         }
 
         // La note d'une rareté, fabriquée une fois à la fréquence de la sortie audio. Sans morceau qui joue, ou hors du jeu
-        // lancé, elle se compte sans s'entendre.
-        void Sonner(Rarete rarete)
+        // lancé, elle se compte sans s'entendre. L'étal de la halte la fait sonner aussi : la même note qu'au seuil.
+        public void Sonner(Rarete rarete)
         {
             NotesJouees++;
             DerniereNote = rarete;
