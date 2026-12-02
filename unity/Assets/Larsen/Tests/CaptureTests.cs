@@ -109,6 +109,15 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-portes", "b-bourse", "c-halte", "d-fin" }));
         }
 
+        // La halte et son marchand : l'étal posé, la carte devant l'objet qu'on va acheter, l'achat, puis le refus d'un objet trop
+        // cher ; chacun reprend la run, la bourse et l'étal que le précédent a laissés.
+        [Test]
+        public void LeGroupeHalteJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("halte").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-etal", "b-carte", "c-achat", "d-refus" }));
+        }
+
         [Test]
         public void UnGroupeInconnuOuVideNAAucunScenario()
         {

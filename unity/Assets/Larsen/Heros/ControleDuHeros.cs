@@ -27,7 +27,8 @@ namespace Larsen
     //     trembler la caméra : jamais la couleur du danger. Il annonce chaque coup reçu (`UnCoupEstRecu`). À zéro, il
     //     tombe et l'annonce une seule fois (`EstTombe`). Tombé, il ne marche plus, ses pressions ne font rien, et le
     //     combat autour de lui est suspendu, que la pause soit ouverte ou non. Il retient qui a porté le dernier coup
-    //     reçu, si celui qui frappe le dit. `Relever` le remet à son état de départ, là où on le pose.
+    //     reçu, si celui qui frappe le dit. `Relever` le remet à son état de départ, là où on le pose. `Soigner` lui
+    //     rend tous ses points de vie, et rien d'autre : la run s'en sert à l'entrée d'une halte, le seul soin du jeu.
     //   - Ce qu'il porte (`equipement`) change ses gestes, des effets que le cœur borne : des points au coup de l'attaque,
     //     avant le bonus du temps (la spéciale et l'ultime ne changent pas), des mètres au dash, des crans en moins sur la
     //     charge qu'il faut à l'ultime. Les effets se posent sur l'automate avant chaque pression et chaque pas : un objet
@@ -243,6 +244,14 @@ namespace Larsen
             Placer(position);
             transform.rotation = rotation;
             PoserLesCorps(false);
+        }
+
+        // Rend au héros tous ses points de vie, sans toucher l'ultime, les compteurs, l'état de ses gestes ni sa place. Le
+        // héros tombé ne se soigne pas : seule la relance le relève.
+        public void Soigner()
+        {
+            if (Tombe) return;
+            pointsPerdus = 0;
         }
 
         // Fait passer `dt` secondes, comme une image du jeu : l'arrêt sur image filtre le temps, l'automate avance,

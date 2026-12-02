@@ -256,7 +256,8 @@ namespace Larsen.Tests
         }
 
         // La run de la scène : une seule, reliée au fichier de run du jeu, aux douze salles livrées, à la salle, au héros, au
-        // morceau, à l'équipement et au seuil ; la relance la clôt ; le bandeau, le panneau des commandes et l'écran de mort
+        // morceau, à l'équipement et au seuil ; la relance la clôt ; le combo y lit la halte ; un seul marchand en montre
+        // l'étal ; le bandeau, le panneau des commandes et l'écran de mort
         // la lisent. Le cœur accepte le fichier avec ces douze salles, et
         // chaque salle avec les types du catalogue et les entrées de la scène.
         [Test]
@@ -281,6 +282,18 @@ namespace Larsen.Tests
                 Assert.That(run.equipement, Is.SameAs(Dans<EquipementDuHeros>(scene)[0]), "la run ne donne pas son équipement au héros de la scène");
                 Assert.That(run.seuil, Is.SameAs(Dans<ButinDuSeuil>(scene)[0]), "la run ne pose pas ses objets sur le seuil de la scène");
                 Assert.That(Dans<Relance>(scene)[0].run, Is.SameAs(run), "la relance ne clôt pas la run de la scène");
+                Assert.That(Dans<ComboDuHeros>(scene)[0].run, Is.SameAs(run), "le combo ne sait pas quand la run de la scène est à la halte : il y fondrait");
+                var marchands = Dans<MarchandDeLaHalte>(scene);
+                Assert.That(marchands, Has.Length.EqualTo(1), "l'arène doit porter un seul marchand");
+                var marchand = marchands[0];
+                Assert.That(marchand.run, Is.SameAs(run), "le marchand ne montre pas l'étal de la run de la scène");
+                Assert.That(marchand.heros, Is.SameAs(run.heros), "le marchand ne lit pas le bouton du héros de la scène");
+                Assert.That(marchand.equipement, Is.SameAs(run.equipement), "le marchand n'annonce pas l'équipement de la scène");
+                Assert.That(marchand.seuil, Is.SameAs(run.seuil), "le marchand ne fait pas sonner la note du seuil de la scène");
+                Assert.That(marchand.salle, Is.SameAs(salle), "le marchand ne pose pas l'étal devant les portes de la salle de la scène");
+                Assert.That(marchand.reglages, Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN)), "le marchand n'a pas les réglages de la run livrés");
+                Assert.That(marchand.matiere, Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Butin.mat")), "les objets de l'étal n'ont pas la matière du butin");
+                Assert.That(marchand.transform.childCount, Is.EqualTo(0), "l'étal est posé dans la scène : il se fabrique en jeu");
                 Assert.That(Dans<BandeauDeLArene>(scene)[0].run, Is.SameAs(run), "le bandeau ne dit pas la salle de la run de la scène");
                 Assert.That(Dans<PanneauDesCommandes>(scene)[0].run, Is.SameAs(run), "le panneau des commandes ne suit pas le départ de la run de la scène");
                 Assert.That(Dans<EcranDeMort>(scene)[0].run, Is.SameAs(run), "l'écran de mort ne dit pas la salle de la run de la scène");
@@ -565,6 +578,7 @@ namespace Larsen.Tests
                 Assert.That(cartes, Has.Length.EqualTo(1), "l'arène doit porter une seule carte du butin");
                 Assert.That(cartes[0].seuil, Is.SameAs(seuil));
                 Assert.That(cartes[0].reglages, Is.SameAs(reglages));
+                Assert.That(cartes[0].marchand, Is.SameAs(Dans<MarchandDeLaHalte>(scene)[0]), "la carte du butin n'est pas reliée au marchand de la scène : elle ne se montrerait pas devant l'étal");
 
                 Assert.That(seuil.transform.childCount, Is.EqualTo(0), "l'objet du seuil est posé dans la scène : il se pose au nettoyage");
             });

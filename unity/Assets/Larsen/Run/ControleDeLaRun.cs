@@ -17,11 +17,13 @@ namespace Larsen
     //     run propose.
     //   - La porte franchie fait passer la run : la salle suivante se charge sur place et s'ouvre aussitôt, sans cercle, le
     //     héros posé à sa place de départ ; il garde sa vie, son ultime, son combo, ce qu'il porte et sa bourse. La halte
-    //     est une salle sans ennemi aux portes ouvertes. Après la dernière salle, la run est finie.
+    //     est une salle sans ennemi aux portes ouvertes : le héros y entre la vie pleine (le seul soin du jeu), et le combo
+    //     n'y fond pas (`ComboDuHeros` lit `EnHalte`). L'étal du cœur s'y montre (`MarchandDeLaHalte`) : `EchangerALEtal`
+    //     y achète ou y reprend un achat, par le cœur. Après la dernière salle, la run est finie.
     //   - `Abandonner` : le héros est tombé. La run est close (sa bourse et ce qu'il porte se vident), et la suivante
     //     attendra de nouveau le cercle, sur une graine neuve.
     //   - La durée de la run se lit sur l'horloge audio : les échantillons joués de son départ à sa fin, sans ceux passés
-    //     combat suspendu (la pause ouverte).
+    //     combat suspendu (la pause ouverte). Ceux de la halte comptent : la halte n'est pas une pause.
     public sealed class ControleDeLaRun : MonoBehaviour
     {
         [Tooltip("le fichier de run du jeu (docs/REGLES.md, « La run »)")]
@@ -225,6 +227,7 @@ namespace Larsen
                     break;
                 case EtatDeRun.ALaHalte:
                     RamenerLeHeros();
+                    if (heros != null) heros.Soigner();
                     salle.OuvrirLaHalte(run.Portes.Count);
                     break;
                 case EtatDeRun.Finie:
@@ -234,6 +237,15 @@ namespace Larsen
                     break;
             }
             UnePorteEstPassee?.Invoke();
+        }
+
+        // À la halte, le geste de l'étal à cet emplacement : l'achat de l'objet à vendre, ou la reprise de l'achat qui y a été
+        // fait. Le cœur décide et le récit le garde ; vrai si l'équipement et la bourse ont changé. Faux hors de la halte,
+        // sans objet à vendre ni achat à reprendre, ou sans assez de cuivre : rien ne change.
+        public bool EchangerALEtal(string emplacement)
+        {
+            if (run == null || run.Etat != EtatDeRun.ALaHalte || run.Etal == null) return false;
+            return run.Etal.Achete(emplacement) ? run.Reprendre(emplacement) : run.Acheter(emplacement);
         }
 
         // Pose le héros à sa place de départ, sans rien changer d'autre en lui.

@@ -196,8 +196,8 @@ namespace Larsen
         }
 
         // La note d'une rareté, fabriquée une fois à la fréquence de la sortie audio. Sans morceau qui joue, ou hors du jeu
-        // lancé, elle se compte sans s'entendre.
-        void Sonner(Rarete rarete)
+        // lancé, elle se compte sans s'entendre. L'étal de la halte la fait sonner aussi : la même note qu'au seuil.
+        public void Sonner(Rarete rarete)
         {
             NotesJouees++;
             DerniereNote = rarete;

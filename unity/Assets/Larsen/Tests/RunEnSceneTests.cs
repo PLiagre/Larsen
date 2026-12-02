@@ -23,10 +23,11 @@ namespace Larsen.Tests
     //     l'entrée dans le cercle, chaque salle jouant son fichier, puis finit. Une run du cœur, menée à côté sur la même
     //     graine avec les mêmes choix, en donne la référence : mêmes salles, mêmes portes, même objet, même bourse, même
     //     récit. Les deux portes promettent deux récompenses différentes, et la salle nettoyée donne ce que promettait la
-    //     porte prise : l'objet de l'emplacement, ou le cuivre en plus, à l'image du nettoyage.
+    //     porte prise : l'objet de l'emplacement, ou le cuivre en plus, à l'image du nettoyage. À chaque halte, le héros
+    //     achète à l'étal, le moins cher d'abord, tant que sa bourse le permet, et la run du cœur fait les mêmes achats.
     //   - La porte franchie garde la vie, l'ultime, le combo, l'équipement et la bourse, et ouvre la salle suivante sur le
     //     temps qui suit, sans cercle. La mort ramène à la première salle en attente, cases et bourse vides, et la run
-    //     suivante part sur une graine neuve.
+    //     suivante part sur une graine neuve ; après un achat à la halte, elle vide aussi l'objet acheté.
     //   - Un fichier de run sans salle, ou qui nomme une salle qu'aucun fichier ne porte, est refusé : la run ne part pas.
     //   - Le bandeau relié à la run dit son rang et son état de l'attente à la halte, et le panneau des commandes ne laisse
     //     que le rappel une fois la run partie.
@@ -43,417 +44,8 @@ namespace Larsen.Tests
     //     retirée) et le meilleur combo ; son geste, après le délai, ramène la première salle en attente, les cases et la
     //     bourse vides, puis une nouvelle run part sur une graine neuve. Ce geste, par les vraies entrées, ne fait ni dasher
     //     ni frapper le héros. Le bandeau et le panneau des commandes se taisent sous lui.
-    public class RunEnSceneTests : InputTestFixture
+    public class RunEnSceneTests : RunEnSceneEnEssai
     {
-        public const string CHEMIN_DE_LA_RUN = "Assets/Larsen/Run/RunDuJeu.txt";
-        public const string DOSSIER_DES_SALLES = "Assets/Larsen/Salles/Run";
-        public const string CHEMIN_DES_REGLAGES_DE_LA_RUN = "Assets/Larsen/Run/ReglagesDeLaRun.asset";
-        static readonly Vector3 AILLEURS = new Vector3(-900, 0, 900);
-        static readonly string[] ENTREES = { "nord-est", "nord-ouest", "sud-est", "sud-ouest" };
-        const int FREQUENCE = 48000;
-        // Le temps du morceau au milieu duquel le héros entre dans le cercle : la première salle s'ouvre au temps suivant.
-        const int TEMPS_DE_L_ENTREE = 8;
-        // Une image tous les quarts de temps.
-        const double PAS = 0.25;
-        // Le plus de temps qu'une salle peut durer avant que le test la dise bloquée : ses vagues partent au plus tard au
-        // temps 64 après son ouverture.
-        const int TEMPS_MAX_PAR_SALLE = 200;
-        // Les temps qu'une pause dure, et ceux qu'on reste dans une halte.
-        const int TEMPS_DE_PAUSE = 40;
-        const int TEMPS_A_LA_HALTE = 2;
-        // Les gestes justes qui font monter le combo et charger l'ultime avant de passer une porte.
-        const int GESTES = 3;
-        const string HALTE = "halte";
-        // La taille de l'écran sur lequel les mots se placent.
-        const int LARGEUR_DE_L_ECRAN = 1600, HAUTEUR_DE_L_ECRAN = 900;
-        const float IMAGE_S = 1f / 60f;
-        static readonly string[] NOMS_DES_SALLES = Enumerable.Range(1, 3).SelectMany(s => Enumerable.Range(1, 4).Select(r => "serie-" + s + "-salle-" + r)).ToArray();
-
-        sealed class SourceAudioPosee : ISourceAudio
-        {
-            public double TempsDsp { get; set; }
-            public int Frequence => FREQUENCE;
-        }
-
-        // Une source qui ne joue rien : l'horloge ne se recale pas sur elle.
-        sealed class SortieMuette : ISortieDuMorceau
-        {
-            public long Position => 0;
-            public bool Joue => false;
-            public void Programmer(AudioClip clip, double depart) { }
-            public void Arreter() { }
-        }
-
-        ReglagesDuHeros reglages;
-        ReglagesDuTemps temps;
-        ReglagesDesCouches couches;
-        ReglagesDeLaSalle reglagesDeLaSalle;
-        ReglagesDuButin reglagesDuButin;
-        ReglagesDeLaRun reglagesDeLaRun;
-        ControleDuHeros controle;
-        HorlogeDuMorceau horloge;
-        ComboDuHeros combo;
-        EquipementDuHeros equipement;
-        ControleDeLaSalle salle;
-        Porte porte;
-        Porte secondePorte;
-        ButinDuSeuil seuil;
-        EmplacementsDuHeros cases;
-        BourseDuHeros bourse;
-        Relance relance;
-        ControleDeLaRun run;
-        MotsDesPortes mots;
-        EcranDeFin fin;
-        Camera vue;
-        SourceAudioPosee source;
-        double atteint;
-        readonly List<Object> aDetruire = new List<Object>();
-
-        double DureeDUnTemps => 60.0 / temps.tempo;
-        Butin Butin => equipement.Butin;
-
-        // Les douze fichiers de salle livrés, dans l'ordre de leur nom.
-        public static TextAsset[] SallesLivrees()
-        {
-            var dossier = Path.Combine(Application.dataPath, "Larsen", "Salles", "Run");
-            Assert.That(Directory.Exists(dossier), Is.True, "le dossier des salles de la run est introuvable : " + dossier);
-            return Directory.GetFiles(dossier, "*.txt").OrderBy(f => f, StringComparer.Ordinal)
-                .Select(f => AssetDatabase.LoadAssetAtPath<TextAsset>(DOSSIER_DES_SALLES + "/" + Path.GetFileName(f))).ToArray();
-        }
-
-        public override void Setup()
-        {
-            base.Setup();
-            reglages = HerosTests.ReglageLivre();
-            temps = HorlogeDuMorceauTests.ReglagesLivres();
-            couches = CouchesEnSceneTests.CouchesLivrees();
-            reglagesDeLaSalle = SalleEnSceneTests.ReglagesLivres();
-            aDetruire.AddRange(new Object[] { reglages, temps, couches, reglagesDeLaSalle });
-            reglagesDuButin = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
-            Assert.That(reglagesDuButin, Is.Not.Null);
-            reglagesDeLaRun = AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(CHEMIN_DES_REGLAGES_DE_LA_RUN);
-            Assert.That(reglagesDeLaRun, Is.Not.Null, "les réglages de la run ne sont pas à " + CHEMIN_DES_REGLAGES_DE_LA_RUN);
-
-            controle = Poser(new GameObject("Héros d'essai")).AddComponent<ControleDuHeros>();
-            controle.reglages = reglages;
-            controle.Placer(AILLEURS + Vector3.up);
-
-            horloge = Poser(new GameObject("Morceau d'essai", typeof(AudioSource))).AddComponent<HorlogeDuMorceau>();
-            horloge.reglages = temps;
-            horloge.couches = couches;
-            horloge.UtiliserLesPreferences(new PreferencesDuTemps(temps, null));
-            horloge.FabriqueDesSorties = (c, audio) => new SortieMuette();
-            source = new SourceAudioPosee { TempsDsp = 10 };
-            Assert.That(horloge.Demarrer(source), Is.True);
-            controle.horloge = horloge;
-
-            equipement = Poser(new GameObject("Équipement d'essai")).AddComponent<EquipementDuHeros>();
-            equipement.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
-            Assert.That(equipement.Preparer(), Is.True, "le fichier d'objets du jeu est refusé : " + equipement.Refus);
-
-            combo = Poser(new GameObject("Combo d'essai")).AddComponent<ComboDuHeros>();
-            combo.heros = controle;
-            combo.horloge = horloge;
-            combo.reglages = couches;
-            combo.equipement = equipement;
-            combo.Brancher();
-
-            PoserLaSalle();
-
-            seuil = Poser(new GameObject("Seuil d'essai")).AddComponent<ButinDuSeuil>();
-            seuil.reglages = reglagesDuButin;
-            seuil.equipement = equipement;
-            seuil.salle = salle;
-            seuil.heros = controle;
-            seuil.horloge = horloge;
-            seuil.matiere = salle.matiereDuCercle;
-            salle.seuil = seuil;
-
-            run = Poser(new GameObject("Run d'essai")).AddComponent<ControleDeLaRun>();
-            run.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(CHEMIN_DE_LA_RUN);
-            Assert.That(run.fichier, Is.Not.Null, "le fichier de run du jeu n'est pas à " + CHEMIN_DE_LA_RUN);
-            run.salles = SallesLivrees();
-            run.salle = salle;
-            run.heros = controle;
-            run.horloge = horloge;
-            run.equipement = equipement;
-            run.seuil = seuil;
-            run.reglages = reglagesDeLaRun;
-            run.Brancher();
-
-            cases = Poser(new GameObject("Cases d'essai")).AddComponent<EmplacementsDuHeros>();
-            cases.equipement = equipement;
-            cases.reglages = reglagesDuButin;
-            cases.combo = combo;
-
-            bourse = Poser(new GameObject("Bourse d'essai")).AddComponent<BourseDuHeros>();
-            bourse.reglages = reglagesDeLaRun;
-            bourse.run = run;
-            bourse.cases = cases;
-            bourse.horloge = horloge;
-            bourse.Brancher();
-
-            relance = Poser(new GameObject("Relance d'essai")).AddComponent<Relance>();
-            relance.heros = controle;
-            relance.salle = salle;
-            relance.combo = combo;
-            relance.equipement = equipement;
-            relance.seuil = seuil;
-            relance.run = run;
-            relance.Brancher();
-
-            // La caméra des mots : au-dessus de la salle d'essai, tournée vers ses portes.
-            vue = Poser(new GameObject("Caméra d'essai")).AddComponent<Camera>();
-            vue.transform.position = AILLEURS + new Vector3(0, 12, 2);
-            vue.transform.LookAt(AILLEURS + new Vector3(0, 0.5f, 10));
-
-            mots = Poser(new GameObject("Mots d'essai")).AddComponent<MotsDesPortes>();
-            mots.reglages = reglagesDeLaRun;
-            mots.run = run;
-            mots.salle = salle;
-            mots.heros = controle;
-            mots.vue = vue;
-
-            fin = Poser(new GameObject("Écran de fin d'essai")).AddComponent<EcranDeFin>();
-            fin.horloge = horloge;
-            fin.heros = controle;
-            fin.combo = combo;
-            fin.relance = relance;
-            fin.run = run;
-
-            Physics.SyncTransforms();
-            Image(TEMPS_DE_L_ENTREE - 1);
-        }
-
-        public override void TearDown()
-        {
-            foreach (var objet in aDetruire)
-                if (objet != null) Object.DestroyImmediate(objet);
-            aDetruire.Clear();
-            base.TearDown();
-        }
-
-        GameObject Poser(GameObject objet)
-        {
-            aDetruire.Add(objet);
-            return objet;
-        }
-
-        // La salle d'essai : son cercle de départ à l'écart du héros, quatre entrées aux coins, deux portes au nord, de part
-        // et d'autre du milieu.
-        void PoserLaSalle()
-        {
-            var objet = Poser(new GameObject("Salle d'essai"));
-            objet.transform.position = AILLEURS;
-            salle = objet.AddComponent<ControleDeLaSalle>();
-            salle.reglages = reglagesDeLaSalle;
-            salle.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Larsen/Salles/SalleDuJeu.txt");
-            salle.catalogue = TroisEnnemisTests.CatalogueLivre();
-            salle.heros = controle;
-            salle.horloge = horloge;
-            salle.matiereDuCercle = AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Anneau.mat");
-            salle.matiereDesEntrees = AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Repere.mat");
-
-            var depart = new GameObject("Départ");
-            depart.transform.SetParent(objet.transform, false);
-            depart.transform.localPosition = new Vector3(3.5f, 0, -3.5f);
-            salle.depart = depart.transform;
-
-            var coins = new[] { new Vector3(7, 0, 7), new Vector3(-7, 0, 7), new Vector3(7, 0, -7), new Vector3(-7, 0, -7) };
-            salle.entrees = new Transform[ENTREES.Length];
-            for (int i = 0; i < ENTREES.Length; i++)
-            {
-                var entree = new GameObject(ENTREES[i]);
-                entree.transform.SetParent(objet.transform, false);
-                entree.transform.localPosition = coins[i];
-                salle.entrees[i] = entree.transform;
-            }
-
-            porte = PoserUnePorte("Porte d'essai", -2.5f);
-            secondePorte = PoserUnePorte("Seconde porte d'essai", 2.5f);
-            salle.porte = porte;
-            salle.secondePorte = secondePorte;
-        }
-
-        Porte PoserUnePorte(string nom, float x)
-        {
-            var battant = Poser(GameObject.CreatePrimitive(PrimitiveType.Cube));
-            battant.name = nom;
-            battant.transform.position = AILLEURS + new Vector3(x, 0.5f, 10);
-            battant.transform.localScale = new Vector3(3, 1, 0.5f);
-            return battant.AddComponent<Porte>();
-        }
-
-        // Pose l'horloge audio au temps `t` du morceau, puis joue une image : le combo, la salle, la run.
-        void Image(double t)
-        {
-            atteint = t;
-            source.TempsDsp = horloge.Depart + t * DureeDUnTemps;
-            combo.Actualiser();
-            salle.Actualiser();
-            run.Actualiser();
-            cases.Actualiser();
-            bourse.Actualiser();
-            mots.Actualiser(LARGEUR_DE_L_ECRAN, HAUTEUR_DE_L_ECRAN);
-            fin.Avancer(0, false, false);
-        }
-
-        // Joue une image tous les quarts de temps, du temps `de` au temps `a`.
-        void Jouer(double de, double a)
-        {
-            for (double t = de; t <= a; t += PAS) Image(t);
-        }
-
-        // Le héros entre dans le cercle au milieu du temps `temps` : la run part, et sa première salle s'ouvre au temps suivant.
-        void EntrerDansLeCercle(double temps)
-        {
-            controle.Placer(salle.depart.position + Vector3.up);
-            Physics.SyncTransforms();
-            Image(temps + 0.5);
-            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "le héros dans le cercle ne lance pas la première salle");
-        }
-
-        void Abattre(ControleDeLEnnemi ennemi) => ennemi.Encaisser(reglages, ennemi.reglages.pointsDeVie);
-
-        // Joue la salle en cours image par image, chaque ennemi abattu à l'image qui suit son entrée, jusqu'à l'image qui
-        // la nettoie. Rend les ennemis abattus et le cuivre que la bourse a gagné à cette image ; avant elle, la bourse ne
-        // bouge pas.
-        (int abattus, int gain) Nettoyer()
-        {
-            int abattus = 0;
-            double fin = atteint + TEMPS_MAX_PAR_SALLE;
-            while (true)
-            {
-                Assert.That(atteint, Is.LessThan(fin), "la salle " + salle.fichier.name + " ne se nettoie pas");
-                foreach (var ennemi in salle.Ennemis.ToList())
-                {
-                    Abattre(ennemi);
-                    abattus++;
-                }
-                int avant = run.Cuivre;
-                int notes = bourse.NotesJouees;
-                Assert.That(seuil.Pose, Is.False, "un objet est posé avant que la salle soit nettoyée");
-                Image(atteint + PAS);
-                if (salle.Etat == EtatDeLaSalle.Nettoyee) return (abattus, run.Cuivre - avant);
-                Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat));
-                Assert.That(run.Cuivre, Is.EqualTo(avant), "la bourse gagne avant que la salle soit nettoyée");
-                Assert.That(bourse.NotesJouees, Is.EqualTo(notes), "une note sonne avant que la salle soit nettoyée");
-                Assert.That(bourse.Ecrit, Is.EqualTo(avant + " cuivre"), "le compteur bouge avant que la salle soit nettoyée");
-            }
-        }
-
-        // Le héros va sur le seuil et équipe l'objet posé.
-        void EquiperAuSeuil()
-        {
-            controle.Placer(seuil.Seuil + Vector3.up);
-            Physics.SyncTransforms();
-            Assert.That(seuil.Equiper(), Is.True, "le héros sur le seuil n'équipe pas l'objet");
-        }
-
-        // Le héros passe la porte `indice` (0 la première, 1 la seconde), à l'image suivante.
-        void Franchir(int indice)
-        {
-            var cible = indice == 0 ? porte : secondePorte;
-            Assert.That(cible.Ouverte, Is.True, "la porte " + indice + " est fermée : le héros ne peut pas la passer");
-            controle.Placer(cible.transform.position + Vector3.forward * 1.5f);
-            Physics.SyncTransforms();
-            Image(atteint + PAS);
-        }
-
-        // `n` parades pressées chacune pile sur un temps, à partir du temps `premier` : le héros ne quitte pas sa place.
-        void GestesJustes(int n, long premier)
-        {
-            for (int i = 0; i < n; i++)
-            {
-                Image(premier + i);
-                Assert.That(controle.Commander(ActionDuHeros.Parade), Is.True, "la parade ne part pas");
-                for (int pas = 0; pas < 2000 && controle.Automate.Etat != EtatDuHeros.Libre; pas++) controle.Avancer(0.01f);
-                Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre), "le héros ne redevient pas libre");
-            }
-        }
-
-        // Le temps de combat sur lequel la salle lancée à l'image `t` doit s'ouvrir : celui qui suit le temps de `t`.
-        long OuvertureApres(double t) => (long)Math.Floor(t) + 1 - salle.TempsSuspendus;
-
-        // Les ennemis que le cœur lit dans le fichier de la salle `nom`.
-        int EnnemisDuFichier(string nom)
-        {
-            var fichier = run.salles.First(f => f.name == nom);
-            return Salle.Lire(fichier.text).Vagues.Sum(v => v.Ennemis.Count());
-        }
-
-        // Les portes de la salle : celles que la run propose, ouvertes une à une, et deux portes ne promettent jamais la
-        // même chose.
-        void LesPortesSontCellesDe(Run reference, string ou)
-        {
-            Assert.That(run.Run.Portes.Select(p => p.ToString()), Is.EqualTo(reference.Portes.Select(p => p.ToString())), "les portes ne sont pas celles du cœur, " + ou);
-            Assert.That(porte.Ouverte, Is.EqualTo(reference.Portes.Count >= 1), "la première porte, " + ou);
-            Assert.That(secondePorte.Ouverte, Is.EqualTo(reference.Portes.Count >= 2), "la seconde porte ne suit pas le nombre de portes proposées, " + ou);
-            // Une transformée sans enfant se compare à une autre comme une collection vide : on cherche celle-là, et pas une autre.
-            Assert.That(salle.PointsAReperer.Contains(porte.transform), Is.True, "la porte ouverte n'est pas repérée au bord de l'écran, " + ou);
-            Assert.That(salle.PointsAReperer.Contains(secondePorte.transform), Is.EqualTo(reference.Portes.Count >= 2), "la seconde porte n'est pas repérée quand elle est ouverte, " + ou);
-            if (reference.Portes.Count == 2)
-                Assert.That(reference.Portes[0].ToString(), Is.Not.EqualTo(reference.Portes[1].ToString()), "deux portes promettent la même récompense, " + ou);
-        }
-
-        // La porte que le test prend : tour à tour celle du cuivre et celle d'un objet, quand la run les propose ; sinon la
-        // dernière, pour passer aussi par la seconde porte.
-        static int Choisir(IReadOnlyList<PorteDeRun> portes, int choix)
-        {
-            var voulue = choix % 2 == 0 ? NatureDeRecompense.Cuivre : NatureDeRecompense.Objet;
-            for (int i = 0; i < portes.Count; i++)
-                if (portes[i].Recompense.HasValue && portes[i].Recompense.Value.Nature == voulue) return i;
-            return portes.Count - 1;
-        }
-
-        // Le mot que dit une porte de la run, écrit à part de `MotsDesPortes.Mot` : « halte », « fin », « cuivre », ou le nom
-        // de l'emplacement de l'objet promis.
-        static string MotAttendu(PorteDeRun porte)
-        {
-            if (porte.Destination == DestinationDePorte.Halte) return "halte";
-            if (porte.Destination == DestinationDePorte.Fin) return "fin";
-            var promesse = porte.Recompense.Value;
-            return promesse.Nature == NatureDeRecompense.Cuivre ? "cuivre" : promesse.Emplacement;
-        }
-
-        // Joue la run partie jusqu'à sa fin, une salle ou une halte après l'autre : la salle nettoyée, l'objet équipé, puis
-        // `aLaPorte` à l'image où les portes sont ouvertes, avant que le héros en passe une. Le héros passe tour à tour la
-        // porte du cuivre et celle d'un objet.
-        void JouerLaRunJusquALaFin(Action<string> aLaPorte)
-        {
-            int choix = 0;
-            while (!run.Finie)
-            {
-                string ou;
-                if (run.Run.Etat == EtatDeRun.EnSalle)
-                {
-                    ou = "salle " + run.NumeroDeLaSalle;
-                    Assert.That(mots.Mots, Is.Empty, "un mot se montre pendant le combat, " + ou);
-                    Nettoyer();
-                    if (seuil.AuSol != null) EquiperAuSeuil();
-                }
-                else
-                {
-                    ou = "halte après la salle " + run.NumeroDeLaSalle;
-                    Jouer(atteint + PAS, atteint + TEMPS_A_LA_HALTE);
-                }
-                aLaPorte(ou);
-                Franchir(Choisir(run.Run.Portes, choix++));
-            }
-        }
-
-        // Mène la run du cœur jusqu'à sa fin sans jouer ses salles : chaque salle nettoyée, la dernière porte prise ; puis une
-        // image.
-        void FinirLaRunParLeCoeur()
-        {
-            while (run.Run.Etat != EtatDeRun.Finie)
-            {
-                if (run.Run.Etat == EtatDeRun.EnSalle) run.Run.Nettoyer();
-                run.Run.Prendre(run.Run.Portes.Count - 1);
-            }
-            Image(atteint + PAS);
-        }
-
         // ------------------------------- le fichier du jeu
 
         // Le fichier de run du jeu est accepté avec les douze salles livrées, en joue trois séries de quatre (douze salles,
@@ -532,6 +124,7 @@ namespace Larsen.Tests
             var jouees = new List<string>();
             int choix = 0;
             bool cuivrePris = false, objetPris = false, secondePrise = false;
+            int achats = 0;
             while (reference.Etat != EtatDeRun.Finie)
             {
                 string ou;
@@ -590,6 +183,7 @@ namespace Larsen.Tests
                     }
                     Assert.That(salle.Cercle.enabled, Is.False, "la halte montre le cercle de départ");
                     Assert.That(seuil.Pose, Is.False, "un objet est posé dans la halte");
+                    achats += AcheterALEtal(reference, ou);
                 }
                 LesPortesSontCellesDe(reference, ou);
 
@@ -619,6 +213,9 @@ namespace Larsen.Tests
             Assert.That(run.Run.Recit.Lignes(), Is.EqualTo(reference.Recit.Lignes()), "le récit de la run n'est pas celui du cœur");
             Assert.That(cuivrePris && objetPris && secondePrise, Is.True,
                 "l'échantillon n'a pas pris une porte « cuivre », une porte « objet » et la seconde porte : il ne prouve rien");
+            Assert.That(achats, Is.GreaterThan(0), "l'échantillon n'a rien acheté à l'étal : il ne prouve rien");
+            Assert.That(run.Run.Recit.Haltes.Sum(h => h.Operations.Count(o => o.Nature == NatureDOperation.Achat)), Is.EqualTo(achats), "le récit de la run ne garde pas les achats faits à l'étal");
+            Assert.That(fin.Ouvert, Is.True, "la run qui a acheté ne finit pas sur l'écran de fin");
             Assert.That(run.Departs, Is.EqualTo(1));
 
             // La durée s'arrête à la fin : celle de l'horloge, de l'entrée dans le cercle à la dernière porte.
@@ -626,6 +223,75 @@ namespace Larsen.Tests
             Assert.That(duree, Is.EqualTo((atteint - entree) * DureeDUnTemps).Within(DureeDUnTemps), "la durée de la run n'est pas celle de l'horloge audio");
             Jouer(atteint + PAS, atteint + 8);
             Assert.That(run.Duree, Is.EqualTo(duree), "la durée de la run court encore après sa fin");
+        }
+
+        // À la halte, le héros va devant chaque objet de l'étal, le moins cher d'abord, et fait le geste du bouton
+        // d'équipement (`Echanger`, comme `EquiperAuSeuil` au seuil ; le vrai bouton est prouvé par `MarchandTests`) ; la
+        // run du cœur menée à côté fait le même achat. L'achat a lieu si et seulement si la bourse couvre le prix du fichier,
+        // et la bourse, l'équipement et l'étal restent ceux du cœur. Rend le nombre d'achats faits.
+        int AcheterALEtal(Run reference, string ou)
+        {
+            var etal = reference.Etal;
+            var attendus = etal.Butin.Emplacements.Where(e => etal.AVendre(e) != null).ToList();
+            Assert.That(marchand.Pose, Is.True, "l'étal ne se montre pas, " + ou);
+            Assert.That(marchand.Emplacements, Is.EqualTo(attendus), "l'étal ne montre pas les objets du cœur, " + ou);
+            int achats = 0;
+            foreach (var emplacement in attendus.OrderBy(e => etal.Prix(e)).ToList())
+            {
+                var objet = etal.AVendre(emplacement);
+                int prix = etal.Prix(emplacement);
+                Assert.That(prix, Is.EqualTo(run.Plan.Prix(objet.Rarete)), "le prix de l'étal n'est pas celui du fichier, " + ou);
+                Assert.That(marchand.ObjetDe(emplacement), Is.SameAs(objet), "la place de « " + emplacement + " » ne montre pas l'objet du cœur, " + ou);
+                bool peut = run.Cuivre >= prix;
+                AllerA(emplacement);
+                Assert.That(marchand.Echanger(), Is.EqualTo(peut), (peut ? "l'achat n'a pas lieu alors que la bourse le permet, " : "l'achat a lieu sans assez de cuivre, ") + ou);
+                Assert.That(reference.Acheter(emplacement), Is.EqualTo(peut), "la run du cœur ne fait pas le même achat, " + ou);
+                Assert.That(run.Cuivre, Is.EqualTo(reference.Bourse.Cuivre), "la bourse n'est pas celle du cœur après l'étal, " + ou);
+                Assert.That(equipement.Equipement.Portes, Is.EqualTo(reference.Equipement.Portes), "l'équipement n'est pas celui du cœur après l'étal, " + ou);
+                if (!peut) continue;
+                Assert.That(equipement.Porte(emplacement), Is.SameAs(objet), "l'objet acheté n'est pas équipé, " + ou);
+                achats++;
+            }
+            Image(atteint + PAS);
+            return achats;
+        }
+
+        // Rouge d'abord : le héros achète à la halte, passe dans la cinquième salle et y tombe : la mort vide la bourse et les
+        // cases, l'objet acheté compris, et le compteur dit « 0 cuivre ».
+        [Test]
+        public void LaMortApresUnAchatVideLaBourseEtLesCases()
+        {
+            AllerJusquALaPorteDeLaHalte();
+            EntrerDansLaHalte();
+            Image(atteint + PAS);
+            string emplacement = marchand.Emplacements.OrderBy(e => marchand.PrixDe(e)).First();
+            var objet = run.Run.Etal.AVendre(emplacement);
+            int prix = marchand.PrixDe(emplacement);
+            // La bourse couvre le prix et garde du cuivre après l'achat : la mort a quelque chose à vider.
+            if (run.Cuivre <= prix) run.Run.Bourse.Ajouter(prix + 1 - run.Cuivre);
+            AllerA(emplacement);
+            Assert.That(marchand.Echanger(), Is.True, "l'achat n'a pas lieu : le test ne prouve rien");
+            Franchir(0);
+            Image(atteint + PAS);
+            Assert.That(run.NumeroDeLaSalle, Is.EqualTo(5), "la porte de la halte ne mène pas à la cinquième salle");
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat));
+            Assert.That(equipement.Porte(emplacement), Is.SameAs(objet), "l'objet acheté n'est plus porté dans la salle suivante : le test ne prouve rien");
+            Assert.That(run.Cuivre, Is.GreaterThan(0), "la bourse est vide : le test ne prouve rien");
+            Assert.That(bourse.Ecrit, Is.EqualTo(run.Cuivre + " cuivre"));
+            Assert.That(cases.Cases.Any(c => c.color != reglagesDuButin.couleurDUneCaseVide), Is.True, "aucune case n'est colorée : le test ne prouve rien");
+
+            controle.Recevoir(controle.PointsDeVie);
+            Assert.That(controle.Tombe, Is.True);
+            relance.Relancer();
+            Image(atteint + PAS);
+            Assert.That(run.Partie, Is.False, "la mort ne clôt pas la run");
+            Assert.That(run.Cuivre, Is.EqualTo(0), "la mort après un achat ne vide pas la bourse");
+            Assert.That(bourse.Ecrit, Is.EqualTo("0 cuivre"), "le compteur ne revient pas à zéro après la mort");
+            Assert.That(equipement.Equipement.Portes, Is.Empty, "la mort après un achat ne vide pas l'équipement");
+            Assert.That(equipement.Porte(emplacement), Is.Null, "l'objet acheté survit à la mort");
+            Assert.That(cases.Cases.Select(c => c.color), Is.All.EqualTo(reglagesDuButin.couleurDUneCaseVide), "la mort après un achat ne vide pas les cases");
+            Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet), "le plafond garde l'objet acheté après la mort");
+            Assert.That(marchand.Pose, Is.False, "l'étal reste après la mort");
         }
 
         // ------------------------------- la porte
@@ -1171,13 +837,6 @@ namespace Larsen.Tests
 
         static ButtonControl Bouton(Keyboard clavier, Mouse souris, Gamepad manette, string moyen) =>
             moyen == "espace" ? clavier.spaceKey : moyen == "entree" ? clavier.enterKey : moyen == "sud" ? manette.buttonSouth : (ButtonControl)souris.leftButton;
-
-        // Une image du jeu, dans l'ordre du jeu : le héros, puis l'écran de fin.
-        void ImageJouee(float dt = IMAGE_S)
-        {
-            controle.JouerUneImage(dt);
-            fin.JouerUneImage(dt);
-        }
 
         // Rouge d'abord : le bouton sud est aussi le dash, Espace aussi, et le clic est aussi l'attaque. La pression qui
         // repart ne fait aucun geste du héros, à son image comme aux suivantes tant que le bouton reste tenu ; le héros
