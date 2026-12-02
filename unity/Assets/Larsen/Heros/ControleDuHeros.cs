@@ -84,9 +84,15 @@ namespace Larsen
         public bool Tombe => PointsDeVie == 0;
         public bool Eclaire => eclairRestant > 0;
         // Le temps du morceau de la dernière parade et du dernier dash pressés, s'ils étaient sur le temps ; -1 sinon,
-        // ou tant qu'aucun n'est parti.
-        public long TempsDeLaDerniereParade { get; private set; } = -1;
-        public long TempsDuDernierDash { get; private set; } = -1;
+        // tant qu'aucun n'est parti, ou quand le morceau a changé depuis : un temps de l'ancien morceau ne vaut rien sur
+        // le nouveau.
+        public long TempsDeLaDerniereParade => DuMorceauEnCours(tempsDeLaParade, morceauDeLaParade);
+        public long TempsDuDernierDash => DuMorceauEnCours(tempsDuDash, morceauDuDash);
+        long tempsDeLaParade = -1;
+        long tempsDuDash = -1;
+        // Le numéro du morceau sur lequel chacun a été pressé.
+        int morceauDeLaParade;
+        int morceauDuDash;
         // Les entrées du héros, créées à la première demande.
         public EntreesDuHeros Entrees
         {
@@ -174,14 +180,29 @@ namespace Larsen
                 coupSurLeTemps = geste.SurLeTemps;
                 coupJuge = geste.Juge;
             }
-            if (action == ActionDuHeros.Parade) TempsDeLaDerniereParade = temps;
-            if (action == ActionDuHeros.Dash) TempsDuDernierDash = temps;
+            int morceau = NumeroDuMorceau;
+            if (action == ActionDuHeros.Parade)
+            {
+                tempsDeLaParade = temps;
+                morceauDeLaParade = morceau;
+            }
+            if (action == ActionDuHeros.Dash)
+            {
+                tempsDuDash = temps;
+                morceauDuDash = morceau;
+            }
             if (geste.SurLeTemps && action != ActionDuHeros.Ultime) Automate.Charger();
             arret.Lever();
             Orienter();
             UnGesteEstJuge?.Invoke(geste);
             return true;
         }
+
+        // Le numéro du morceau qui joue ; 0 sans morceau.
+        int NumeroDuMorceau => horloge != null ? horloge.NumeroDuMorceau : 0;
+
+        // Un temps retenu sur le morceau `morceau` : lui-même si c'est encore le morceau qui joue, -1 sinon.
+        long DuMorceauEnCours(long temps, int morceau) => morceau == NumeroDuMorceau ? temps : -1;
 
         GesteDuHeros Juger(ActionDuHeros action)
         {
@@ -234,8 +255,8 @@ namespace Larsen
             CoupsPortes = 0;
             CoupsRecus = 0;
             DernierCoupRecu = null;
-            TempsDeLaDerniereParade = -1;
-            TempsDuDernierDash = -1;
+            tempsDeLaParade = -1;
+            tempsDuDash = -1;
             arret.Lever();
             eclairRestant = 0;
             PeindreLEclair();

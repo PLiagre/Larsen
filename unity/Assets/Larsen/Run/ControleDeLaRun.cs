@@ -167,11 +167,12 @@ namespace Larsen
         public void Actualiser() => Compter();
 
         // Ajoute à la durée les échantillons joués depuis la dernière lecture, sauf combat suspendu ; rien hors d'une run
-        // en cours.
+        // en cours. Ils se comptent sur tous les morceaux joués : au changement de morceau, la durée ne perd ni ne gagne
+        // rien.
         void Compter()
         {
             if (horloge == null || !horloge.Commence) return;
-            long joues = horloge.EchantillonsJoues;
+            long joues = horloge.EchantillonsDeTousLesMorceaux;
             bool enCours = run != null && run.Etat != EtatDeRun.Finie && run.Etat != EtatDeRun.Morte;
             if (enCours && dernierEchantillon >= 0 && !(heros != null && heros.CombatSuspendu))
                 EchantillonsDeLaRun += Math.Max(0, joues - dernierEchantillon);
@@ -187,7 +188,7 @@ namespace Larsen
             run = new Run(plan, equipement.Butin, (ulong)graine);
             equipement.Adopter(run.Equipement);
             EchantillonsDeLaRun = 0;
-            dernierEchantillon = graine;
+            dernierEchantillon = horloge.EchantillonsDeTousLesMorceaux;
             Departs++;
             if (salle.Charger(fichiersDesSalles[run.Salle])) return true;
             run = null;
