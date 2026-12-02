@@ -130,11 +130,11 @@ namespace Larsen.Coeur
                 case SorteDEvenementDuBoss.PhaseEntree:
                     return temps + $"phase {(Phase + 1).ToString(Invariante)}, {Section}, entrée ; sa mesure commence au temps {DebutDeLaMesure.ToString(Invariante)} ; {Points.ToString(Invariante)} points";
                 case SorteDEvenementDuBoss.CoupAnnonce:
-                    return temps + $"annonce {Attaque}, qui frappe au temps {Frappe.ToString(Invariante)}";
+                    return temps + $"« {Attaque} » s'annonce, frappe au temps {Frappe.ToString(Invariante)}";
                 case SorteDEvenementDuBoss.CoupFrappe:
-                    return temps + $"frappe {Attaque}, annoncé au temps {DebutDeLAnnonce.ToString(Invariante)}";
+                    return temps + $"« {Attaque} » frappe, annoncée au temps {DebutDeLAnnonce.ToString(Invariante)}";
                 case SorteDEvenementDuBoss.CoupAbandonne:
-                    return temps + $"abandon {Attaque}, annoncé au temps {DebutDeLAnnonce.ToString(Invariante)}, qui devait frapper au temps {Frappe.ToString(Invariante)}";
+                    return temps + $"« {Attaque} » abandonnée, annoncée au temps {DebutDeLAnnonce.ToString(Invariante)}, devait frapper au temps {Frappe.ToString(Invariante)}";
                 case SorteDEvenementDuBoss.Renvoi:
                     return temps + "un coup renvoyé";
                 case SorteDEvenementDuBoss.Degats:
