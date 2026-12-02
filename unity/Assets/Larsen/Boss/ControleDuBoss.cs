@@ -12,6 +12,7 @@ namespace Larsen
     //   - Le cercle du boss, dessiné au sol à la mesure et à la matière froide du cercle de départ de la salle, se voit
     //     tant que la run n'est pas partie (sans run lue : tant que la salle attend). Y entrer change de morceau (celui du
     //     boss), pose le corps du boss au point d'arrivée, tourné vers le héros, et retire le cercle de départ de la salle.
+    //     La porte du boss de la run l'engage de même (`Engager`), le cercle caché.
     //   - Chaque lecture (`Synchroniser`) donne au cœur le temps de l'horloge audio, la section que le morceau fait
     //     entendre et le premier temps de la mesure où elle a commencé. Elle passe avant tout appel au cœur, le coup du héros
     //     compris : le cœur voit la nouvelle section avant de traiter le temps où elle s'entend.
@@ -191,7 +192,7 @@ namespace Larsen
             if (combat == null)
             {
                 MontrerLeCercle();
-                if (CercleOuvert && HerosDansLeCercle()) Entrer();
+                if (CercleOuvert && HerosDansLeCercle()) Engager();
                 return;
             }
             if (!Vaincu)
@@ -220,11 +221,13 @@ namespace Larsen
             return ecart.magnitude <= salle.reglages.rayonDuDepart;
         }
 
-        // Le héros entre : le morceau du boss part, le corps est posé à l'arrivée, le cercle de départ se retire. Rien ne se
-        // fait si le morceau ne peut pas changer.
-        void Entrer()
+        // Le combat s'engage, par le cercle ou par la porte du boss de la run : le morceau du boss part, le corps est posé à
+        // l'arrivée, le cercle de départ se retire. Faux, et rien ne se fait, si le boss ne se joue pas, si un combat est
+        // déjà là, si le héros est tombé ou si le morceau ne peut pas changer.
+        public bool Engager()
         {
-            if (!horloge.Joue || !horloge.ChangerDeMorceau(morceau)) return;
+            if (!Preparer() || combat != null || heros.Tombe) return false;
+            if (!horloge.Joue || !horloge.ChangerDeMorceau(morceau)) return false;
             numeroDuMorceau = horloge.NumeroDuMorceau;
             var versLeHeros = heros.transform.position - arrivee.position;
             corps = catalogue.FabriquerLeBoss(Reglages, arrivee.position, versLeHeros, transform);
@@ -245,6 +248,7 @@ namespace Larsen
             salle.Reperer(corps.transform);
             Entrees++;
             EstEntre?.Invoke();
+            return true;
         }
 
         // Donne au cœur le temps lu sur l'horloge audio, avec la section entendue et le début de sa mesure, puis la

@@ -21,7 +21,8 @@ namespace Larsen.Tests
     //     pris au départ et celui d'après la relance sont égaux, et celui d'avant la mort diffère des deux sur chacun des
     //     cinq. La salle relancée se rejoue comme la première fois.
     //   - De la chute au premier geste possible, le joueur validant dès qu'il le peut : cinq secondes au plus, la relance
-    //     de la run comprise. Un délai de six secondes dans la donnée dépasse la borne, et la mesure le voit.
+    //     de la run comprise. Un délai de six secondes dans la donnée dépasse la borne, et la mesure le voit. Tombé au boss
+    //     au bout de la run, le héros est de nouveau devant la première salle, sur le morceau des salles, dans la même borne.
     //   - L'écran de mort s'ouvre à l'image de la chute, dit la salle de la run où le héros tombe (rien sans run reliée ;
     //     « Au boss » quand le héros tombe pendant le combat du boss), ce
     //     qui a porté le dernier coup et le meilleur combo, et son bouton, qui relance la run, est déjà choisi. Un seul geste relance, une fois, et pas avant le délai. Ce geste ne fait ni dasher ni
@@ -728,6 +729,77 @@ namespace Larsen.Tests
                 Assert.That(ecranDeMort.Salle.text, Does.StartWith("Salle 1 sur "));
                 Assert.That(ecranDeMort.Salle.gameObject.activeSelf, Is.True);
                 Assert.That(ecranDeMort.Coup.text, Is.EqualTo("Dernier coup reçu : le tireur."));
+            }
+        }
+
+        // La chute au boss au bout de la run, dans la scène de la run montée loin de l'arène : le héros joue les douze salles et
+        // les trois haltes, passe la porte du boss et tombe face à lui. L'écran de mort dit « Au boss » ; de la chute au premier
+        // geste possible devant la première salle, le joueur validant dès qu'il le peut, moins de cinq secondes, le départ du
+        // morceau des salles compris.
+        public class AuBossDeLaRun : RunEnSceneEnEssai
+        {
+            EcranDeMort ecranDeMort;
+
+            public override void Setup()
+            {
+                base.Setup();
+                ecranDeMort = Poser(new GameObject("Écran de mort d'essai")).AddComponent<EcranDeMort>();
+                ecranDeMort.horloge = horloge;
+                ecranDeMort.heros = controle;
+                ecranDeMort.combo = combo;
+                ecranDeMort.relance = relance;
+                ecranDeMort.run = run;
+                ecranDeMort.boss = boss;
+            }
+
+            [Test]
+            public void DeLaChuteAuBossAuPremierGestePossibleDevantLaPremiereSalleMoinsDeCinqSecondes()
+            {
+                EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+                JouerJusquALaHalteDuBoss();
+                Franchir(0);
+                Assert.That(run.AuBoss, Is.True, "la porte du boss ne mène pas la run au boss : le test ne prouve rien");
+                for (int i = 0; boss.Combat.Phase < 0; i++)
+                {
+                    Assert.That(i, Is.LessThan(TEMPS_MAX_PAR_SALLE / PAS), "le boss n'entre pas dans sa première phase");
+                    Image(atteint + PAS);
+                }
+                Assert.That(horloge.ReglagesEnSections, Is.SameAs(morceauDuBoss), "le morceau du boss ne joue pas à la chute : le test ne prouve rien");
+                int numero = horloge.NumeroDuMorceau;
+
+                controle.Recevoir(controle.PointsDeVie, boss.Reglages.nomALEcran);
+                Assert.That(controle.Tombe, Is.True);
+                ecranDeMort.Avancer(0, false, false);
+                Assert.That(ecranDeMort.Ouvert, Is.True, "l'écran de mort ne s'ouvre pas à la chute au boss");
+                Assert.That(ecranDeMort.Titre.text, Is.EqualTo(EcranDeMort.TITRE));
+                Assert.That(ecranDeMort.TombeAuBoss, Is.True, "l'écran ne voit pas la chute au boss de la run");
+                Assert.That(ecranDeMort.Salle.text, Is.EqualTo(EcranDeMort.PHRASE_DU_BOSS), "l'écran ne dit pas « Au boss » à la place de la salle");
+                Assert.That(ecranDeMort.Salle.gameObject.activeSelf, Is.True, "la ligne « Au boss » est cachée");
+
+                // Le joueur valide à chaque image : l'écran relance dès que son délai le permet.
+                double duree = -1;
+                for (int images = 0; images < IMAGES_MAX; )
+                {
+                    ecranDeMort.Avancer(images == 0 ? 0 : IMAGE_S, true, true);
+                    images++;
+                    if (controle.Tombe) continue;
+                    Assert.That(controle.Commander(ActionDuHeros.Parade), Is.True, "le héros relevé ne peut pas faire un geste");
+                    duree = (images - 1) * (double)IMAGE_S + relance.DureeDeLaDerniereRelance;
+                    break;
+                }
+                Assert.That(duree, Is.GreaterThan(0), "la relance n'a pas eu lieu, ou sa mesure est vide");
+                Assert.That(relance.Relances, Is.EqualTo(1));
+                Assert.That(duree, Is.GreaterThanOrEqualTo(reglages.delaiAvantLaRelance - IMAGE_S), "la relance part avant le délai de la donnée");
+                Assert.That(horloge.ReglagesEnSections, Is.Null, "le morceau du boss joue encore devant la première salle");
+                Assert.That(horloge.NumeroDuMorceau, Is.EqualTo(numero + 1), "la relance ne revient pas au morceau des salles");
+                Assert.That(run.Partie, Is.False, "la chute au boss ne clôt pas la run");
+                Assert.That(run.NumeroDeLaSalle, Is.EqualTo(1));
+                Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la première salle n'attend pas");
+                Assert.That(salle.Cercle.enabled, Is.True, "la première salle ne montre pas son cercle");
+
+                double total = duree + temps.delaiDuDepart;
+                TestContext.WriteLine("de la chute au premier geste " + duree + " s, + départ du morceau des salles " + temps.delaiDuDepart + " s");
+                Assert.That(total, Is.LessThan(BORNE_DE_LA_RELANCE_S), "de la chute au boss au premier geste devant la première salle, plus de cinq secondes");
             }
         }
 

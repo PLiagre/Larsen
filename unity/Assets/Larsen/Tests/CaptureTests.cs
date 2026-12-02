@@ -100,13 +100,14 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-seuil", "b-carte", "c-equipe", "d-pause", "e-effets" }));
         }
 
-        // La run, de salle en salle : les deux portes de la première salle, la bourse d'une salle « cuivre », la halte, puis l'écran
-        // de fin ; chacun reprend la run que le précédent a laissée.
+        // La run, de salle en salle jusqu'au boss : les deux portes de la première salle, la bourse d'une salle « cuivre », la
+        // halte, la troisième halte et sa porte « boss », le boss engagé, la chute au boss, puis la relance et une run menée
+        // jusqu'à la chute du boss et l'écran de fin ; chacun reprend la run que le précédent a laissée.
         [Test]
         public void LeGroupeRunJoueSesScenariosDansLOrdreOuIlsSEnchainent()
         {
             var noms = Capture.ScenariosDuGroupe("run").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "a-portes", "b-bourse", "c-halte", "d-fin" }));
+            Assert.That(noms, Is.EqualTo(new[] { "a-portes", "b-bourse", "c-halte", "d-halte-du-boss", "e-boss", "f-tombe-au-boss", "g-run-finie" }));
         }
 
         // La halte et son marchand : l'étal posé, la carte devant l'objet qu'on va acheter, l'achat, puis le refus d'un objet trop
