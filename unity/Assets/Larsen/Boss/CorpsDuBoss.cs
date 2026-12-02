@@ -40,9 +40,16 @@ namespace Larsen
         public override void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null)
         {
             if (!Touchable) return;
+            Eclairer();
+            UnCoupEstRecu?.Invoke(degats);
+        }
+
+        // Le corps s'éclaire en blanc le temps de l'éclair : un coup du héros, ou un coup renvoyé.
+        public void Eclairer()
+        {
+            if (!Touchable) return;
             eclairRestant = reglages != null ? reglages.dureeDeLEclair : 0;
             Peindre();
-            UnCoupEstRecu?.Invoke(degats);
         }
 
         // Le corps et ses rendus se montrent, ou disparaissent : caché, il ne se touche plus et n'arrête plus personne.

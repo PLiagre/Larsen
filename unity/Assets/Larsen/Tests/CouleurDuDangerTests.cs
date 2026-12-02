@@ -559,16 +559,20 @@ namespace Larsen.Tests
             }
         }
 
+        // Une zone d'ennemi ou une zone du boss : les seules attaques que la couleur du danger annonce.
+        public static bool EstUneZoneDAttaque(Component rendu) =>
+            rendu.GetComponentInParent<ZoneDuDanger>(true) != null || rendu.GetComponentInParent<ZoneDuBoss>(true) != null;
+
         [Test]
-        public void SeuleLaZoneDUnEnnemiPorteLaMatiereDuDanger()
+        public void SeuleLaZoneDUneAttaquePorteLaMatiereDuDanger()
         {
             var danger = LeDanger();
             DansLaScene(scene =>
             {
                 foreach (var rendu in Dans<Renderer>(scene))
                     if (rendu.sharedMaterials.Contains(danger))
-                        Assert.That(rendu.GetComponentInParent<ZoneDuDanger>(true), Is.Not.Null,
-                            "le rendu " + rendu.name + " porte la matière du danger sans être dans la zone d'un ennemi");
+                        Assert.That(EstUneZoneDAttaque(rendu), Is.True,
+                            "le rendu " + rendu.name + " porte la matière du danger sans être dans la zone d'un ennemi ou du boss");
                 foreach (var zone in Dans<ZoneDuDanger>(scene))
                     Assert.That(zone.matiere, Is.SameAs(danger), "la zone " + zone.name + " n'a pas la matière du danger");
             });
