@@ -2,6 +2,19 @@
   "version": 1,
   "assets": [
     {
+      "id": "heros-guerrier",
+      "categorie": "3d",
+      "slot": "heros",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx",
+        "unity/Assets/Larsen/Assets/3d/heros/heros-guerrier.blend"
+      ],
+      "recette": "assets/recettes/heros-guerrier",
+      "outil": "blender"
+    },
+    {
       "id": "objet-gilet-de-cuir-brut",
       "categorie": "3d",
       "slot": "objet:gilet-de-cuir-brut",
