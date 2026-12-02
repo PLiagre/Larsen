@@ -1,0 +1,14 @@
+{
+  "id": "boss-hurleur-de-fonte",
+  "categorie": "3d",
+  "classe": "boss",
+  "slot": "ennemi:boss",
+  "fournisseur": "blender",
+  "hauteur_cible_m": 3.2,
+  "budget_triangles": 20000,
+  "effet_joueur": false,
+  "lods": false,
+  "script_blender": "generer.py",
+  "sortie": "unity/Assets/Larsen/Assets/3d/boss-hurleur-de-fonte",
+  "prompt": "Modèle 3D stylisé du boss « Hurleur de fonte » pour Larsen : colosse acoustique viking électro massif et démesuré (3,2 m de hauteur, ~3,0 m d'envergure), identité originale. Corps-caisson blindé en fonte bleu-gris sombre et plaques d'acier givré rivetées abritant une cage thoracique d'amplificateurs à grilles métalliques et subwoofer central, grand tambour de guerre à peau tendue cerclé de fer et tirants dans le dos, casque-couronne nordique à deux pavillons acoustiques recourbés en cornes évasées, bras gauche en brassard-baffle blindé pour les salves et bras droit tenant un massif marteau-diapason en fonte à deux branches parallèles pour les frappes et ondes de choc. Matériaux PBR Principled BSDF sombres et froids (fonte sombre, acier givré brossé, rouille nordique très sombre et désaturée hors plage danger, peau de tambour pâle vieillie, accents émissifs cryo-cyan et bleu-violet électrique dans les fentes des baffles). Aucun rouge ni orangé vif. Orienté face avant -Y, centré en X/Y, pieds posés à Z = 0, généré de façon 100 % procédurale en Python bpy sous Blender 5.2 LTS."
+}
