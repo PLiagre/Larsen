@@ -61,7 +61,7 @@ namespace Larsen.Coeur.Tests
         }
 
         [Test]
-        public void LeFichierDEssaiJoueTroisSeriesDeQuatreSallesEtDeuxHaltes()
+        public void LeFichierDEssaiJoueTroisSeriesDeQuatreSallesTroisHaltesEtSonBoss()
         {
             PlanDeRun plan = PlanDeRun.LireFichier(CheminDeLaRunDEssai);
 
@@ -73,8 +73,9 @@ namespace Larsen.Coeur.Tests
             }
             List<string> toutes = plan.Series.SelectMany(s => s.Salles).ToList();
             Assert.That(toutes.Distinct().Count(), Is.EqualTo(toutes.Count), "une salle est nommée deux fois");
-            Assert.That(plan.Haltes, Is.EqualTo(2));
-            Assert.That(plan.NombreDeSalles, Is.EqualTo(12));
+            Assert.That(plan.Haltes, Is.EqualTo(3), "une halte entre deux séries, une avant le boss");
+            Assert.That(plan.NombreDeSalles, Is.EqualTo(12), "le boss n'est pas une salle");
+            Assert.That(plan.Boss, Is.EqualTo("hurleur-de-fonte"));
             Assert.That(plan.GainParSalle, Is.EqualTo(10));
             Assert.That(plan.GainDuCuivre, Is.EqualTo(30));
             Assert.That(plan.Prix(Rarete.Commun), Is.EqualTo(20));

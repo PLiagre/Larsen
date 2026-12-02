@@ -22,6 +22,7 @@ namespace Larsen.Coeur.Tests
 
         private static Butin ButinDEssai() => Butin.LireFichier(Path.Combine(DossierDuCoeur.Racine(), "objets", "essai.txt"));
 
+        // Le boss du fichier d'essai.
         private const string BossDEssai = "hurleur-de-fonte";
 
         // Le fichier d'essai sans sa ligne `boss`, s'il en a une : ses séries, ses gains et ses prix.
@@ -30,8 +31,6 @@ namespace Larsen.Coeur.Tests
                 .Where(l => !Regex.IsMatch(l, @"^\s*" + PlanDeRun.CleBoss + @"(\s|#|$)")));
 
         private static PlanDeRun PlanSansBoss() => PlanDeRun.Lire(TexteSansBoss());
-
-        private static PlanDeRun PlanABoss() => PlanDeRun.Lire(TexteSansBoss() + "\n" + PlanDeRun.CleBoss + " " + BossDEssai + "\n");
 
         // ------------------------------- les mille graines
 
@@ -43,6 +42,58 @@ namespace Larsen.Coeur.Tests
             Assert.That(epreuve.Graines, Is.EqualTo(MilleGraines));
             Assert.That(epreuve.Fautes, Is.Empty, string.Join("\n", epreuve.Fautes.Take(20)));
             Assert.That(epreuve.Accepte, Is.True);
+        }
+
+        // Le récit d'une run qui a battu son boss passe, dans cet ordre, sa dernière salle, la halte qui suit la dernière
+        // série, la porte du boss, le boss, sa défaite et la fin.
+        private static void VerifierLOrdreDuBoss(RecitDeRun recit, PlanDeRun plan, string ou)
+        {
+            List<string> lignes = recit.Lignes().ToList();
+            var ordre = new[]
+            {
+                lignes.FindLastIndex(l => l.StartsWith("  salle ")),
+                lignes.IndexOf($"halte après la série {plan.Series.Count.ToString(CultureInfo.InvariantCulture)}"),
+                lignes.IndexOf("  portes : [1] vers le boss  → prise : 1"),
+                lignes.IndexOf("boss : " + plan.Boss),
+                lignes.IndexOf("boss : vaincu"),
+                lignes.Count - 1,
+            };
+            string recitEcrit = $"{ou} :\n{string.Join("\n", lignes)}";
+            Assert.That(ordre, Is.All.GreaterThanOrEqualTo(0), recitEcrit);
+            Assert.That(ordre, Is.Ordered.Ascending.And.Unique, recitEcrit);
+            Assert.That(lignes[lignes.Count - 1], Does.StartWith("fin : la run est finie"), recitEcrit);
+        }
+
+        // Rouge d'abord : sur mille graines, chaque run du fichier d'essai, qui a un boss, passe dans cet ordre sa
+        // dernière série, une halte, la porte du boss, le boss et la fin, sans qu'aucune autre porte mène au boss, et
+        // l'épreuve n'y trouve aucune faute. Un échantillon sans run à boss ne prouve rien.
+        [Test]
+        public void SurMilleGrainesChaqueRunABossPasseSaDerniereSerieUneHalteLaPorteBossLeBossEtLaFin()
+        {
+            PlanDeRun plan = PlanDEssai();
+            Butin butin = ButinDEssai();
+            Assert.That(plan.Boss, Is.Not.Null, "le fichier d'essai n'a pas de boss : le test ne prouve rien");
+            int runsABoss = 0;
+
+            for (ulong graine = 1; graine <= MilleGraines; graine++)
+            {
+                RecitDeRun recit = JoueurDeRun.Jouer(plan, butin, graine);
+                string ou = $"graine {graine}";
+
+                Assert.That(EpreuveDeLaRun.Verifier(plan, butin, recit), Is.Empty, ou);
+                Assert.That(recit.Fin, Is.EqualTo(FinDeRun.Finie), ou);
+                Assert.That(recit.Boss, Is.EqualTo(plan.Boss), $"{ou} : la run finit sans passer le boss");
+                Assert.That(recit.Salles, Has.Count.EqualTo(plan.NombreDeSalles), ou);
+                Assert.That(recit.Haltes.Select(h => h.ApresSerie), Is.EqualTo(Enumerable.Range(0, plan.Series.Count)), $"{ou} : la dernière série ne mène pas à une halte");
+                HalteJouee derniere = recit.Haltes[recit.Haltes.Count - 1];
+                Assert.That(derniere.Portes, Is.EqualTo(new[] { PorteDeRun.VersLeBoss }), $"{ou} : la dernière halte n'ouvre pas la seule porte du boss");
+                Assert.That(derniere.Etal, Is.Not.Empty, $"{ou} : la halte d'avant le boss n'a pas d'étal");
+                IEnumerable<PorteDeRun> ailleurs = recit.Salles.SelectMany(s => s.Portes).Concat(recit.Haltes.Take(recit.Haltes.Count - 1).SelectMany(h => h.Portes));
+                Assert.That(ailleurs.Select(p => p.Destination), Does.Not.Contain(DestinationDePorte.Boss), $"{ou} : une porte mène au boss avant la dernière halte");
+                VerifierLOrdreDuBoss(recit, plan, ou);
+                runsABoss++;
+            }
+            Assert.That(runsABoss, Is.EqualTo(MilleGraines), "aucune run à boss jouée");
         }
 
         // Les mêmes règles comptées ici, à côté de l'épreuve : une épreuve qui ne dirait rien ne suffit pas à passer.
@@ -90,8 +141,15 @@ namespace Larsen.Coeur.Tests
                 }
                 foreach (HalteJouee halte in recit.Haltes)
                 {
-                    Assert.That(halte.Portes, Has.Count.EqualTo(2), ou);
-                    Assert.That(halte.Portes[0].Recompense, Is.Not.EqualTo(halte.Portes[1].Recompense), $"{ou} : deux portes égales à la halte");
+                    if (halte.ApresSerie == plan.Series.Count - 1)
+                    {
+                        Assert.That(halte.Portes, Is.EqualTo(new[] { PorteDeRun.VersLeBoss }), $"{ou} : la halte d'avant le boss n'ouvre pas sa seule porte");
+                    }
+                    else
+                    {
+                        Assert.That(halte.Portes, Has.Count.EqualTo(2), ou);
+                        Assert.That(halte.Portes[0].Recompense, Is.Not.EqualTo(halte.Portes[1].Recompense), $"{ou} : deux portes égales à la halte");
+                    }
                     Assert.That(halte.Etal.Select(o => o.Objet.Emplacement), Is.EqualTo(butin.Emplacements), $"{ou} : l'étal n'a pas un objet par emplacement");
                     achats += halte.Operations.Count(o => o.Nature == NatureDOperation.Achat);
                     reprises += halte.Operations.Count(o => o.Nature == NatureDOperation.Reprise);
@@ -282,7 +340,7 @@ namespace Larsen.Coeur.Tests
         [Test]
         public void AvecUnBossLaDerniereSalleMeneAUneHalteDontLaSeulePorteMeneAuBoss()
         {
-            PlanDeRun plan = PlanABoss();
+            PlanDeRun plan = PlanDEssai();
             var run = new Run(plan, ButinDEssai(), 3);
             for (int salle = 1; salle <= plan.NombreDeSalles; salle++)
             {
@@ -325,26 +383,13 @@ namespace Larsen.Coeur.Tests
             Assert.That(recit.Salles, Has.Count.EqualTo(plan.NombreDeSalles), "le boss n'est pas une salle");
             Assert.That(recit.Haltes.Select(h => h.ApresSerie), Is.EqualTo(new[] { 0, 1, 2 }));
             Assert.That(recit.Haltes[2].Portes, Is.EqualTo(new[] { PorteDeRun.VersLeBoss }));
-            List<string> lignes = recit.Lignes().ToList();
-            int derniereSalle = lignes.FindLastIndex(l => l.StartsWith("  salle "));
-            var ordre = new[]
-            {
-                derniereSalle,
-                lignes.IndexOf("halte après la série 3"),
-                lignes.IndexOf("  portes : [1] vers le boss  → prise : 1"),
-                lignes.IndexOf("boss : " + BossDEssai),
-                lignes.IndexOf("boss : vaincu"),
-                lignes.Count - 1,
-            };
-            Assert.That(ordre, Is.All.GreaterThanOrEqualTo(0), string.Join("\n", lignes));
-            Assert.That(ordre, Is.Ordered.Ascending.And.Unique, string.Join("\n", lignes));
-            Assert.That(lignes[lignes.Count - 1], Does.StartWith("fin : la run est finie"));
+            VerifierLOrdreDuBoss(recit, plan, "graine 3");
         }
 
         [Test]
         public void LeBossSeBatOuSeTombeEtRienDAutre()
         {
-            var run = new Run(PlanABoss(), ButinDEssai(), 1);
+            var run = new Run(PlanDEssai(), ButinDEssai(), 1);
             Assert.Throws<InvalidOperationException>(() => run.VaincreLeBoss());
             run.Nettoyer();
             Assert.Throws<InvalidOperationException>(() => run.VaincreLeBoss());
@@ -366,7 +411,7 @@ namespace Larsen.Coeur.Tests
         [Test]
         public void TomberAuBossVideLaBourseEtLEquipementEtClotLaRun()
         {
-            var run = new Run(PlanABoss(), ButinDEssai(), 2);
+            var run = new Run(PlanDEssai(), ButinDEssai(), 2);
             AllerAuBoss(run);
             Assert.That(run.Bourse.Cuivre, Is.GreaterThan(0), "la bourse est vide avant le boss : le test ne prouve rien");
             Assert.That(run.Equipement.Portes, Is.Not.Empty, "le héros ne porte rien avant le boss : le test ne prouve rien");
@@ -393,7 +438,7 @@ namespace Larsen.Coeur.Tests
         public void PourUneMemeGraineLesDouzeSallesSontLesMemesAvecEtSansBoss()
         {
             PlanDeRun sans = PlanSansBoss();
-            PlanDeRun avec = PlanABoss();
+            PlanDeRun avec = PlanDEssai();
             Butin butin = ButinDEssai();
             Assert.That(sans.Boss, Is.Null);
             Assert.That(avec.Boss, Is.EqualTo(BossDEssai));
@@ -451,9 +496,9 @@ namespace Larsen.Coeur.Tests
                 cuivreGagne ?? s.CuivreGagne, bourseApres ?? s.BourseApres, portes ?? s.Portes, s.PorteChoisie);
 
         private static RecitDeRun Avec(RecitDeRun r, IEnumerable<SalleJouee>? salles = null, IEnumerable<HalteJouee>? haltes = null, FinDeRun? fin = null,
-            int? bourseFinale = null) =>
+            int? bourseFinale = null, IReadOnlyList<Objet>? equipementFinal = null, string? boss = null, bool sansBoss = false) =>
             new RecitDeRun(r.Graine, (salles ?? r.Salles).ToArray(), (haltes ?? r.Haltes).ToArray(), fin ?? r.Fin, r.SerieDeLaMort, r.SalleDeLaMort,
-                bourseFinale ?? r.BourseFinale, r.EquipementFinal);
+                bourseFinale ?? r.BourseFinale, equipementFinal ?? r.EquipementFinal, sansBoss ? null : boss ?? r.Boss);
 
         private static RecitDeRun AvecLaSalle(RecitDeRun r, int indice, SalleJouee salle) =>
             Avec(r, r.Salles.Select((s, i) => i == indice ? salle : s));
@@ -617,6 +662,83 @@ namespace Larsen.Coeur.Tests
             IReadOnlyList<string> fautes = Fautes(run.Recit);
 
             Assert.That(fautes.Any(f => f.Contains("en cours")), string.Join(" | ", fautes));
+        }
+
+        private static RecitDeRun AvecLaHalte(RecitDeRun r, int indice, IReadOnlyList<PorteDeRun> portes)
+        {
+            HalteJouee h = r.Haltes[indice];
+            var fausse = new HalteJouee(h.ApresSerie, h.EquipementEnArrivant, h.Etal, h.Operations, h.BourseEnPartant, portes, 0);
+            return Avec(r, haltes: r.Haltes.Select((x, i) => i == indice ? fausse : x));
+        }
+
+        [Test]
+        public void UnePorteDuBossApresUneSalleEstVue()
+        {
+            RecitDeRun recit = Jouer(1);
+            int derniereDeLaPremiere = recit.Salles.ToList().FindLastIndex(s => s.Serie == 0);
+            var versLeBoss = new[] { PorteDeRun.VersLeBoss };
+
+            DoitVoir(AvecLaSalle(recit, 0, Copie(recit.Salles[0], portes: versLeBoss)), "vers le boss");
+            DoitVoir(AvecLaSalle(recit, derniereDeLaPremiere, Copie(recit.Salles[derniereDeLaPremiere], portes: versLeBoss)), "vers le boss");
+            DoitVoir(AvecLaSalle(recit, recit.Salles.Count - 1, Copie(recit.Salles[recit.Salles.Count - 1], portes: versLeBoss)), "vers le boss");
+        }
+
+        [Test]
+        public void UnePorteDuBossALaPremiereHalteEstVue()
+        {
+            RecitDeRun recit = Jouer(1);
+
+            DoitVoir(AvecLaHalte(recit, 0, new[] { PorteDeRun.VersLeBoss }), "vers le boss");
+        }
+
+        [Test]
+        public void UneRecompensePromiseALaHalteDuBossEstVue()
+        {
+            RecitDeRun recit = Jouer(1);
+            int derniere = recit.Haltes.Count - 1;
+
+            DoitVoir(AvecLaHalte(recit, derniere, new[] { PorteDeRun.VersUneSalle(RecompenseDePorte.Cuivre) }), "vers le boss");
+            DoitVoir(AvecLaHalte(recit, derniere, new[] { PorteDeRun.VersLeBoss, PorteDeRun.VersUneSalle(RecompenseDePorte.Objet("arme")) }), "vers le boss");
+        }
+
+        [Test]
+        public void UneRunABossFinieSansLAvoirPasseEstVue()
+        {
+            RecitDeRun recit = Jouer(1);
+
+            DoitVoir(Avec(recit, sansBoss: true), "sans avoir passé le boss");
+        }
+
+        [Test]
+        public void UnBossQueLePlanNAPasEstVu()
+        {
+            RecitDeRun recit = Jouer(1);
+
+            DoitVoir(Avec(recit, boss: "autre-boss"), "le boss du plan est « " + BossDEssai + " »");
+            IReadOnlyList<string> fautes = EpreuveDeLaRun.Verifier(PlanSansBoss(), ButinDEssai(), recit);
+            Assert.That(fautes.Any(f => f.Contains("le plan n'a pas de boss")), string.Join(" | ", fautes));
+        }
+
+        [Test]
+        public void UnBossQuiPaieEstVu()
+        {
+            RecitDeRun recit = Jouer(1);
+            Objet absent = ButinDEssai().Objets.First(o => recit.EquipementFinal.All(p => p.Nom != o.Nom));
+
+            DoitVoir(Avec(recit, bourseFinale: recit.BourseFinale + PlanDEssai().GainDuCuivre), "le boss paie");
+            DoitVoir(Avec(recit, equipementFinal: recit.EquipementFinal.Append(absent).ToArray()), "le boss change l'équipement");
+        }
+
+        [Test]
+        public void UneMortAuBossQuiNeVidePasLaBourseEstVue()
+        {
+            var run = new Run(PlanDEssai(), ButinDEssai(), 2);
+            AllerAuBoss(run);
+            run.Mourir();
+            RecitDeRun mort = run.Recit;
+            Assert.That(Fautes(mort), Is.Empty, "la mort au boss racontée est juste");
+
+            DoitVoir(Avec(mort, bourseFinale: 10), "mort");
         }
 
         // ------------------------------- les règles écrites
