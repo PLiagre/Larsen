@@ -19,6 +19,12 @@ namespace Larsen
     //     ne touche ni à la musique, ni à `Time.timeScale`, ni à l'anneau : le morceau continue et l'anneau bat. Elle
     //     s'ouvre sur « Reprendre ». Elle passe avant le héros à chaque image : la pression qui la ferme est lue alors
     //     que les entrées du héros sont encore coupées, et ne le fait ni dasher ni frapper.
+    //   - Le premier lancement (`OuvrirAuLancement`) : quand les préférences de l'horloge n'ont pas lu de fichier (aucun,
+    //     ou abîmé), la pause s'ouvre sur « Retard du son », la même pause, sans texte de plus. La reprendre, mesure faite
+    //     ou non, enregistre les valeurs en cours : le fichier existe, et le lancement suivant ne s'ouvre plus sur elle.
+    //     Quitter le jeu, ou une pause détruite avec la scène, n'enregistre rien. Seul le jeu construit l'appelle à son
+    //     démarrage : l'éditeur, la capture et les tests partagent le fichier du joueur de la machine, et n'en
+    //     dépendent pas.
     //   - Sous le titre, une phrase dit que le combat est suspendu, ce que vaut le combo de `combo`, qui ne bouge pas
     //     tant qu'elle est ouverte, et ce qu'il risque à la reprise : dans combien de temps il commence à retomber, ou de
     //     combien il retombe par temps s'il retombe déjà ; à combo nul, le nombre seul. Sans combo relié, la phrase ne dit
@@ -154,6 +160,9 @@ namespace Larsen
         bool pointeurConnu;
 
         public bool Ouvert { get; private set; }
+        // La pause a été ouverte par le premier lancement et n'a pas encore été reprise : la reprendre enregistre les
+        // préférences.
+        public bool OuverteAuLancement { get; private set; }
         // La page « Commandes et règles » est ouverte, à la place du panneau des lignes.
         public bool PageOuverte { get; private set; }
         public LigneDeLEcran Ligne { get; private set; }
@@ -232,14 +241,23 @@ namespace Larsen
 
         void OnEnable() => Entrees.Activer();
 
+        // Le jeu construit s'ouvre sur la pause tant que la machine n'a pas de fichier de préférences lisible.
+        void Start()
+        {
+            if (!Application.isEditor) OuvrirAuLancement();
+        }
+
+        // Une pause éteinte ou détruite se ferme sans être reprise : elle n'enregistre rien.
         void OnDisable()
         {
             entrees?.Couper();
+            OuverteAuLancement = false;
             Fermer();
         }
 
         void OnDestroy()
         {
+            OuverteAuLancement = false;
             Fermer();
             entrees?.Dispose();
             entrees = null;
@@ -294,12 +312,15 @@ namespace Larsen
             if (image.clic) Cliquer(image.pointeur);
         }
 
-        public void Ouvrir()
+        public void Ouvrir() => Ouvrir(LigneDeLEcran.Reprendre);
+
+        // Ouvre la pause sur `ligne`, sans compter de choix.
+        public void Ouvrir(LigneDeLEcran ligne)
         {
             Construire();
             Annuler();
             OublierLaMesure();
-            Ligne = LigneDeLEcran.Reprendre;
+            Ligne = ligne;
             LigneSurvolee = null;
             MontrerLaPage(false);
             Ouvert = true;
@@ -312,10 +333,28 @@ namespace Larsen
             Actualiser();
         }
 
+        // Le premier lancement : sans fichier de préférences lu, la pause s'ouvre sur « Retard du son » et retient qu'elle
+        // enregistrera à la reprise. Avec un fichier lu, rien ne change. Vrai si la pause s'est ouverte.
+        public bool OuvrirAuLancement()
+        {
+            var preferences = Preferences();
+            if (preferences == null || preferences.FichierLu) return false;
+            Ouvrir(LigneDeLEcran.RetardDuSon);
+            OuverteAuLancement = Ouvert;
+            return Ouvert;
+        }
+
+        // Ferme la pause. Ouverte par le premier lancement, elle enregistre les valeurs en cours, mesure faite ou non.
         public void Fermer()
         {
             if (!Ouvert) return;
             Ouvert = false;
+            if (OuverteAuLancement)
+            {
+                OuverteAuLancement = false;
+                var preferences = Preferences();
+                if (preferences != null) Enregistrer(preferences);
+            }
             Annuler();
             LigneSurvolee = null;
             MontrerLaPage(false);
@@ -412,6 +451,8 @@ namespace Larsen
                         break;
                     }
                     ConfirmationDeQuitter = false;
+                    // Quitter n'est pas reprendre : la pause du premier lancement n'enregistre rien en fermant le jeu.
+                    OuverteAuLancement = false;
                     Actualiser();
                     Quitter?.Invoke();
                     break;

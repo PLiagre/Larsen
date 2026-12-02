@@ -50,10 +50,10 @@ namespace Larsen.Captures
     // Personne ne marche ; seul le boss frappe, et seulement quand le scénario mène l'horloge pour lui.
     static class ScenarioRun
     {
-        const int IMAGES_DE_POSE = 10;
+        internal const int IMAGES_DE_POSE = 10;
         const int FREQUENCE = 48000;
         // Le temps du morceau au milieu duquel le héros entre dans le cercle.
-        const int TEMPS_DE_L_ENTREE = 2;
+        internal const int TEMPS_DE_L_ENTREE = 2;
         // Le héros franchit une porte quand il est posé à cette distance au-delà d'elle, le long de son axe z.
         const float AU_DELA_DE_LA_PORTE_M = 1.5f;
         // Les vagues d'une salle partent au plus tard ce nombre de temps après son ouverture ; chaque vague en laisse quatre de
@@ -67,23 +67,23 @@ namespace Larsen.Captures
         // Face au boss, l'horloge avance d'un quart de temps par image : une annonce dure au moins deux temps.
         const int PAS_PAR_TEMPS = 4;
         // Le plus de pas qu'une attente face au boss peut durer avant que le scénario la dise bloquée.
-        const int PAS_MAX = 600;
+        internal const int PAS_MAX = 600;
         // Le héros se tient à cette distance au sud de l'arrivée du boss : dans la frappe du boss.
-        const float DISTANCE_DU_BOSS_M = 4f;
+        internal const float DISTANCE_DU_BOSS_M = 4f;
         // Un coup du héros qui vide n'importe quelle part d'un seul coup.
-        const float COUP_QUI_VIDE = 100000f;
+        internal const float COUP_QUI_VIDE = 100000f;
         // Les images du geste qui relance : bien plus que le délai de l'écran de mort.
         const int IMAGES_DU_GESTE = 600;
         const float IMAGE_S = 1f / 60f;
 
-        sealed class SourceAudioFigee : ISourceAudio
+        internal sealed class SourceAudioFigee : ISourceAudio
         {
             public double TempsDsp { get; set; }
             public int Frequence => FREQUENCE;
         }
 
         // Une sortie qui ne joue rien : l'horloge figée ne se recale sur aucune source, au passage au morceau du boss non plus.
-        sealed class SortieMuette : ISortieDuMorceau
+        internal sealed class SortieMuette : ISortieDuMorceau
         {
             public long Position => 0;
             public bool Joue => false;
@@ -92,7 +92,7 @@ namespace Larsen.Captures
         }
 
         // Ce que la scène porte et que les scénarios lisent.
-        sealed class Scene
+        internal sealed class Scene
         {
             public ControleDuHeros heros;
             public ControleDeLaSalle salle;
@@ -110,11 +110,11 @@ namespace Larsen.Captures
             public EcranDeMort mort;
         }
 
-        static SourceAudioFigee source;
-        static Vector3 ecartDeJeu;
-        static float hauteurDuHeros;
+        internal static SourceAudioFigee source;
+        internal static Vector3 ecartDeJeu;
+        internal static float hauteurDuHeros;
         // Les salles que les scénarios ont nettoyées depuis le départ de la run.
-        static int sallesNettoyees;
+        internal static int sallesNettoyees;
         // Le gain de la bourse et les notes sonnées à l'image où la dernière salle a été nettoyée.
         static int dernierGain;
         static int dernieresNotes;
@@ -428,7 +428,7 @@ namespace Larsen.Captures
         // coroutine s'arrête à l'image où la salle est nettoyée. Rien n'est posé sur le seuil et la bourse ne bouge pas avant
         // ; à l'image du nettoyage, la bourse gagne le gain de la salle (et celui du cuivre si sa porte le promettait) et
         // sonne une note.
-        static IEnumerable NettoyerLaSalle()
+        internal static IEnumerable NettoyerLaSalle()
         {
             var s = Retrouver();
             string nom = s.run.Run.Salle + " (salle " + s.run.NumeroDeLaSalle + ")";
@@ -465,7 +465,7 @@ namespace Larsen.Captures
 
         // Fait franchir la porte `i` : le héros est posé au-delà d'elle, le long de son axe z, puis une image passe. Après
         // elle, la salle suivante est en combat, ou à la halte, ou le boss est engagé dans la salle remise, ou la run est finie.
-        static IEnumerable PasserLaPorte(int i)
+        internal static IEnumerable PasserLaPorte(int i)
         {
             var s = Retrouver();
             var run = s.run.Run;
@@ -504,7 +504,7 @@ namespace Larsen.Captures
 
         // Passe la halte où la run est arrivée : le héros y est ramené à sa place, les portes sont ouvertes ; au besoin, la
         // porte qui y mène est prise, en nettoyant les salles, jusqu'à la halte.
-        static IEnumerable ALaHalte()
+        internal static IEnumerable ALaHalte()
         {
             var s = Retrouver();
             for (int portes = 0; !s.run.EnHalte; portes++)
@@ -518,7 +518,7 @@ namespace Larsen.Captures
         }
 
         // À la halte, aucun ennemi n'est là ni n'entre pendant quelques temps d'horloge.
-        static IEnumerable ResterALaHalte(Scene s)
+        internal static IEnumerable ResterALaHalte(Scene s)
         {
             double duree = 60.0 / s.horloge.reglages.tempo;
             double temps = Math.Floor((source.TempsDsp - s.horloge.Depart) / duree);
@@ -533,7 +533,7 @@ namespace Larsen.Captures
 
         // Un pas de l'horloge face au boss : un quart de temps du morceau qui joue, une image. Si `soigner`, le héros retrouve
         // toute sa vie après le pas, et le scénario échoue s'il est tombé.
-        static IEnumerable UnPas(Scene s, bool soigner)
+        internal static IEnumerable UnPas(Scene s, bool soigner)
         {
             source.TempsDsp += 60.0 / s.horloge.Horloge.Carte.Tempo / PAS_PAR_TEMPS;
             yield return null;
@@ -543,7 +543,7 @@ namespace Larsen.Captures
         }
 
         // Le boss et le héros : de quoi voir leurs deux corps, et la distance qui les sépare.
-        static List<Vector3> PointsDuBossEtDuHeros(Scene s)
+        internal static List<Vector3> PointsDuBossEtDuHeros(Scene s)
         {
             if (s.boss.Corps == null) throw new InvalidOperationException("le boss n'a pas de corps à cadrer");
             var points = ScenarioBoss.PointsDUnCorps(s.heros.transform, s.heros.Corps).ToList();
@@ -554,7 +554,7 @@ namespace Larsen.Captures
         // Pose le héros sur le seuil, à la hauteur qu'il a en jeu, et la caméra à son écart de jeu ; des images passent pour que
         // les mots des portes se placent dans leur `LateUpdate`. Le héros est du côté droit de l'écran, à portée de ce que le
         // seuil porte : debout dessus, il cacherait l'objet.
-        static IEnumerable PoserLaPhoto(Camera camera)
+        internal static IEnumerable PoserLaPhoto(Camera camera)
         {
             var s = Retrouver();
             var versLaDroite = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
@@ -575,10 +575,10 @@ namespace Larsen.Captures
             return -1;
         }
 
-        static string DirePortes(Scene s) => "portes de la run : [" + string.Join(", ", s.run.Run.Portes.Select(MotsDesPortes.Mot)) + "], état " + s.run.Run.Etat;
+        internal static string DirePortes(Scene s) => "portes de la run : [" + string.Join(", ", s.run.Run.Portes.Select(MotsDesPortes.Mot)) + "], état " + s.run.Run.Etat;
 
         // Les portes de la salle sont ouvertes comme la run les propose : les premières ouvertes, les autres fermées.
-        static void VerifierLesPortes(Scene s)
+        internal static void VerifierLesPortes(Scene s)
         {
             int n = s.run.Run.Portes.Count;
             if (n < 1 || n > 2) throw new InvalidOperationException("la run propose " + n + " porte(s) : " + DirePortes(s));
@@ -600,7 +600,7 @@ namespace Larsen.Captures
         }
 
         // Le mot de chaque porte montrée est celui que la run lui donne, dans l'ordre des portes, sur un fond qui tient à l'écran.
-        static void VerifierLesMots(Scene s)
+        internal static void VerifierLesMots(Scene s)
         {
             var attendus = s.run.Run.Portes.Select(MotsDesPortes.Mot).ToList();
             var montres = s.mots.Mots;
@@ -613,7 +613,7 @@ namespace Larsen.Captures
             if (s.mots.Toile == null || !s.mots.Toile.enabled) throw new InvalidOperationException("la toile des mots des portes n'est pas à l'écran");
         }
 
-        static void VerifierLeBandeau(Scene s, string attendu)
+        internal static void VerifierLeBandeau(Scene s, string attendu)
         {
             s.bandeau.Actualiser();
             if (!s.bandeau.Visible || s.bandeau.Phrase != attendu) throw new InvalidOperationException("le bandeau dit « " + s.bandeau.Phrase + " » au lieu de « " + attendu + " »");
@@ -663,7 +663,7 @@ namespace Larsen.Captures
             return Rect.MinMaxRect(xMin, yMin, xMax, yMax);
         }
 
-        static void VerifierQueLesPortesSeVoient(Camera camera, Scene s)
+        internal static void VerifierQueLesPortesSeVoient(Camera camera, Scene s)
         {
             int n = s.run.Run.Portes.Count;
             VerifierQueCelaSeVoit(camera, s, "la première porte", s.salle.porte.transform.position);
@@ -671,7 +671,7 @@ namespace Larsen.Captures
         }
 
         // `point` tient dans la photo, hors de l'interface (y compris le compteur de la bourse) : il n'a pas besoin de repère au bord.
-        static void VerifierQueCelaSeVoit(Camera camera, Scene s, string nom, Vector3 point)
+        internal static void VerifierQueCelaSeVoit(Camera camera, Scene s, string nom, Vector3 point)
         {
             var heros = s.salle.heros;
             var interfaceDeLEcran = ReperesAuBord.RectanglesDeLInterface(heros.reglages, heros.horloge != null ? heros.horloge.couches : null,
@@ -681,7 +681,7 @@ namespace Larsen.Captures
         }
 
         // La scène relie ses écrans à la run et à la salle que les scénarios jouent.
-        static void VerifierLeCablage(Scene s)
+        internal static void VerifierLeCablage(Scene s)
         {
             if (s.run.salle != s.salle || s.run.heros != s.heros || s.run.seuil != s.seuil) throw new InvalidOperationException("la run ne joue pas la salle, le héros ou le seuil de la scène");
             if (s.seuil.salle != s.salle || s.seuil.heros != s.heros) throw new InvalidOperationException("le seuil ne suit pas la salle ou le héros de la scène");
@@ -699,7 +699,7 @@ namespace Larsen.Captures
             if (s.cases.equipement == null) throw new InvalidOperationException("les cases ne lisent aucun équipement");
         }
 
-        static Scene Retrouver() => new Scene
+        internal static Scene Retrouver() => new Scene
         {
             heros = Retrouver<ControleDuHeros>(),
             salle = Retrouver<ControleDeLaSalle>(),

@@ -92,6 +92,8 @@ namespace Larsen
         public Text Bouton => bouton;
         public Text Aide => aide;
         public EntreesDuTemps Entrees => entrees ?? (entrees = new EntreesDuTemps());
+        // Le seul geste de l'écran, pour le contrôle de la manette : relancer, par les actions que `JouerUneImage` lit.
+        public GesteDuJoueur[] Gestes => new[] { new GesteDuJoueur("relancer", Entrees.Valider, Entrees.Clic) };
 
         float Delai => heros != null && heros.reglages != null ? Mathf.Max(0, heros.reglages.delaiAvantLaRelance) : 0;
 

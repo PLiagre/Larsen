@@ -86,7 +86,7 @@ namespace Larsen.Tests
 
         // Joue `verifier` sur la première scène, le héros posé au seuil (devant le milieu des deux portes) ou à sa place de
         // départ, la caméra à son écart de la scène : un héros et une caméra copiés, pour que la scène n'en soit pas touchée.
-        void SurLaScene(int largeur, int hauteur, bool auSeuil, Action<Camera, ControleDeLaSalle, Vector2, List<Vector2>> verifier)
+        internal void SurLaScene(int largeur, int hauteur, bool auSeuil, Action<Camera, ControleDeLaSalle, Vector2, List<Vector2>> verifier)
         {
             SurLaScene(largeur, hauteur, (salle, seuil, depart) =>
             {
@@ -99,7 +99,7 @@ namespace Larsen.Tests
 
         // Joue `verifier` sur la première scène, le héros posé où `placer` le dit d'après la salle, le seuil et sa place de
         // départ, la caméra à son écart de la scène : un héros et une caméra copiés, pour que la scène n'en soit pas touchée.
-        void SurLaScene(int largeur, int hauteur, Func<ControleDeLaSalle, ButinDuSeuil, Vector3, Vector3> placer, Action<Camera, ControleDeLaSalle, Vector3, Vector2, List<Vector2>> verifier)
+        internal void SurLaScene(int largeur, int hauteur, Func<ControleDeLaSalle, ButinDuSeuil, Vector3, Vector3> placer, Action<Camera, ControleDeLaSalle, Vector3, Vector2, List<Vector2>> verifier)
         {
             CompteurDuComboTests.DansLaScene(scene =>
             {
@@ -133,7 +133,7 @@ namespace Larsen.Tests
 
         // Le point d'écran au-dessus de la porte `battant`, comme le fait `MotsDesPortes` : son centre relevé de
         // `hauteurDesMots`.
-        Vector2 PointDuMot(Camera vue, Porte battant, int largeur, int hauteur)
+        internal Vector2 PointDuMot(Camera vue, Porte battant, int largeur, int hauteur)
         {
             var point = battant.transform.position + Vector3.up * reglagesDeLaRun.hauteurDesMots;
             Assert.That(vue.worldToCameraMatrix.MultiplyPoint(point).z, Is.LessThan(-vue.nearClipPlane), "la porte " + battant.name + " est derrière la caméra");
@@ -151,7 +151,7 @@ namespace Larsen.Tests
         }
 
         // Les places des mots des deux portes ; une porte sans place n'a pas de mot.
-        List<Rect> PlacesDesMots(Camera vue, ControleDeLaSalle salle, int largeur, int hauteur)
+        internal List<Rect> PlacesDesMots(Camera vue, ControleDeLaSalle salle, int largeur, int hauteur)
         {
             var interfaceDeLEcran = InterfaceDeLEcran(largeur, hauteur);
             var places = new List<Rect>();
@@ -323,12 +323,12 @@ namespace Larsen.Tests
         const float PAS_DANS_LE_RAYON = 0.3f;
 
         // Les places de l'étal de la scène, posées comme le marchand les pose à la halte : un objet par emplacement du butin.
-        List<Vector3> PlacesDeLEtal(ControleDeLaSalle salle, Vector3 depart) =>
+        internal List<Vector3> PlacesDeLEtal(ControleDeLaSalle salle, Vector3 depart) =>
             MarchandDeLaHalte.Places(reglagesDeLaRun, depart, MarchandDeLaHalte.MilieuDesPortes(salle, depart), MarchandDeLaHalte.SolDe(salle), emplacements);
 
         // Où se tient le héros : à sa place de départ (`devant` négatif), ou devant la place `devant`, à portée, venu de sa
         // place de départ.
-        Vector3 PlaceDuHeros(ControleDeLaSalle salle, Vector3 depart, int devant)
+        internal Vector3 PlaceDuHeros(ControleDeLaSalle salle, Vector3 depart, int devant)
         {
             if (devant < 0) return depart;
             var vers = MarchandDeLaHalte.VersLesPortes(depart, MarchandDeLaHalte.MilieuDesPortes(salle, depart));
@@ -339,7 +339,7 @@ namespace Larsen.Tests
 
         // Le rectangle d'écran de la forme posée sur `place` : les huit coins du cube de `tailleDeLObjet`, son centre à
         // `hauteurDeLObjet` du sol, projetés par la caméra.
-        Rect RectangleDUneForme(Camera vue, Vector3 place, int largeur, int hauteur)
+        internal Rect RectangleDUneForme(Camera vue, Vector3 place, int largeur, int hauteur)
         {
             var centre = place + Vector3.up * butin.hauteurDeLObjet;
             float demi = butin.tailleDeLObjet / 2;

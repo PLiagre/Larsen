@@ -115,6 +115,12 @@ namespace Larsen
             Echanger();
         }
 
+        // Le seul geste de l'étal, pour le contrôle de la manette : acheter ou reprendre, par l'action que `Actualiser`
+        // lit. Aucun sans héros.
+        public GesteDuJoueur[] Gestes => heros != null
+            ? new[] { new GesteDuJoueur("acheter ou reprendre à l'étal", heros.Entrees.Equiper) }
+            : new GesteDuJoueur[0];
+
         // Pose l'étal de la halte où la run vient d'entrer, ou le retire quand elle n'est plus à la halte.
         void Suivre()
         {
