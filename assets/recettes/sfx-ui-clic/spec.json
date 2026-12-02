@@ -1,0 +1,39 @@
+{
+  "id": "sfx-ui-clic",
+  "categorie": "son",
+  "slot": "sfx:ui_clic",
+  "fournisseur": "synthese",
+  "sortie": "unity/Assets/Larsen/Assets/son/interface",
+  "variations": 4,
+  "duree_s": 0.08,
+  "prompt": "Effet sonore d'interface et de navigation des menus pour Larsen (action roguelite musical viking-électro) : claquement mécanique froid et net évoquant un commutateur d'ampli en acier brossé mêlé à un bref tintement runique cristallin. Timbre sobre, sec et non fatigant à la répétition lors du défilement d'options, des crans de ±5 ms du calibrage audio (EcranDuTemps), de la pause, de l'écran de mort (EcranDeMort), du seuil de butin (CarteDuButin) et des écrans de halte et de marchand ; nettement distinct des signaux de combat (aucune basse lourde ni résonance confondable avec sfx:geste_juste). Synthèse procédurale pure 0 € (4 variations subtiles mono PCM 16 bits à 48 000 Hz, 0,08 s, crête -1,5 dBFS, fondu anti-clic 5 ms, licence propriétaire Larsen, sans IA générative).",
+  "recette_audio": {
+    "duree_s": 0.08,
+    "graine": 42,
+    "couches": [
+      {
+        "forme": "sine",
+        "freq_debut": 880.0,
+        "freq_fin": 660.0,
+        "gain": 0.62,
+        "attaque_ms": 1.0,
+        "declin_ms": 55.0
+      },
+      {
+        "forme": "triangle",
+        "freq_debut": 2200.0,
+        "freq_fin": 1980.0,
+        "gain": 0.18,
+        "attaque_ms": 1.0,
+        "declin_ms": 28.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 3600.0,
+        "gain": 0.48,
+        "attaque_ms": 1.0,
+        "declin_ms": 14.0
+      }
+    ]
+  }
+}
