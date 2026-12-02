@@ -17,6 +17,10 @@ namespace Larsen.Tests
     //     le bandeau, ne se couvrent pas l'un l'autre et ne sortent pas de l'écran. Au seuil, les deux ont leur place : un
     //     échantillon vide échoue. La fonction qui liste les fautes est celle de la carte et des cases, pure : un mot posé
     //     sur la Vie, sur le héros ou hors de l'écran est vu fautif.
+    //   - L'étal de la halte, posé comme le marchand le pose (`MarchandDeLaHalte.Places`), le héros à sa place de départ
+    //     puis devant chaque objet : chaque forme projetée se voit dans l'écran, sous aucun écran (carte comprise), et ne
+    //     couvre pas le héros ; à la place de départ, pas non plus le disque autour de lui. Un objet posé sur la Vie, la
+    //     carte, la bourse, le héros ou hors de l'écran est vu fautif.
     //   - `Placer` est prouvée seule, sur de petits rectangles : le centre sur le point, ramené dans l'écran à la marge, descendu
     //     sous l'interface, faux quand rien ne tient.
     //   - L'écran de fin est un écran modal au milieu de l'image, comme celui de la mort : il couvre le héros, on ne lui
@@ -75,6 +79,19 @@ namespace Larsen.Tests
         // départ, la caméra à son écart de la scène : un héros et une caméra copiés, pour que la scène n'en soit pas touchée.
         void SurLaScene(int largeur, int hauteur, bool auSeuil, Action<Camera, ControleDeLaSalle, Vector2, List<Vector2>> verifier)
         {
+            SurLaScene(largeur, hauteur, (salle, seuil, depart) =>
+            {
+                if (!auSeuil) return depart;
+                var point = seuil.PointDuSeuil();
+                point.y = depart.y;
+                return point;
+            }, (vue, salle, depart, pivot, autour) => verifier(vue, salle, pivot, autour));
+        }
+
+        // Joue `verifier` sur la première scène, le héros posé où `placer` le dit d'après la salle, le seuil et sa place de
+        // départ, la caméra à son écart de la scène : un héros et une caméra copiés, pour que la scène n'en soit pas touchée.
+        void SurLaScene(int largeur, int hauteur, Func<ControleDeLaSalle, ButinDuSeuil, Vector3, Vector3> placer, Action<Camera, ControleDeLaSalle, Vector3, Vector2, List<Vector2>> verifier)
+        {
             CompteurDuComboTests.DansLaScene(scene =>
             {
                 var camera = CompteurDuComboTests.Premier<Camera>(scene);
@@ -82,12 +99,7 @@ namespace Larsen.Tests
                 var salle = CompteurDuComboTests.Premier<ControleDeLaSalle>(scene);
                 var seuil = CompteurDuComboTests.Premier<ButinDuSeuil>(scene);
                 var depart = heros.transform.position;
-                var ou = depart;
-                if (auSeuil)
-                {
-                    ou = seuil.PointDuSeuil();
-                    ou.y = depart.y;
-                }
+                var ou = placer(salle, seuil, depart);
                 var copie = Object.Instantiate(heros.gameObject);
                 var vue = new GameObject("Caméra d'essai").AddComponent<Camera>();
                 try
@@ -100,7 +112,7 @@ namespace Larsen.Tests
                     var (pivot, autour) = CompteurDuComboTests.PointsAutourDuHeros(vue, herosCopie, PanneauDesCommandes.BorneDuSol(ennemi, herosCopie.Corps.radius), largeur, hauteur);
                     Assert.That(pivot.x, Is.InRange(largeur / 3f, largeur * 2 / 3f), "le héros n'est pas au tiers central de la largeur : la projection est fausse");
                     Assert.That(pivot.y, Is.InRange(hauteur / 3f, hauteur * 2 / 3f), "le héros n'est pas au tiers central de la hauteur : la projection est fausse");
-                    verifier(vue, salle, pivot, autour);
+                    verifier(vue, salle, depart, pivot, autour);
                 }
                 finally
                 {
@@ -204,6 +216,121 @@ namespace Larsen.Tests
                 var superposes = new[] { places[0], new Rect(places[0].x + largeur / 2, places[0].y, largeur, hauteur) };
                 Assert.That(Recouvrements(superposes), Is.Not.Empty, "deux mots l'un sur l'autre ne sont pas vus");
                 Assert.That(Recouvrements(places), Is.Empty, "les mots livrés se couvrent");
+            });
+        }
+
+        // ------------------------------- l'étal de la halte
+
+        // Devant un objet, le héros est à `rayonDuButin` moins ce pas de sa place, venu de sa place de départ.
+        const float PAS_DANS_LE_RAYON = 0.3f;
+
+        // Les places de l'étal de la scène, posées comme le marchand les pose à la halte : un objet par emplacement du butin.
+        List<Vector3> PlacesDeLEtal(ControleDeLaSalle salle, Vector3 depart) =>
+            MarchandDeLaHalte.Places(reglagesDeLaRun, depart, MarchandDeLaHalte.MilieuDesPortes(salle, depart), MarchandDeLaHalte.SolDe(salle), emplacements);
+
+        // Où se tient le héros : à sa place de départ (`devant` négatif), ou devant la place `devant`, à portée, venu de sa
+        // place de départ.
+        Vector3 PlaceDuHeros(ControleDeLaSalle salle, Vector3 depart, int devant)
+        {
+            if (devant < 0) return depart;
+            var vers = MarchandDeLaHalte.VersLesPortes(depart, MarchandDeLaHalte.MilieuDesPortes(salle, depart));
+            var ou = PlacesDeLEtal(salle, depart)[devant] - vers * (butin.rayonDuButin - PAS_DANS_LE_RAYON);
+            ou.y = depart.y;
+            return ou;
+        }
+
+        // Le rectangle d'écran de la forme posée sur `place` : les huit coins du cube de `tailleDeLObjet`, son centre à
+        // `hauteurDeLObjet` du sol, projetés par la caméra.
+        Rect RectangleDUneForme(Camera vue, Vector3 place, int largeur, int hauteur)
+        {
+            var centre = place + Vector3.up * butin.hauteurDeLObjet;
+            float demi = butin.tailleDeLObjet / 2;
+            float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
+            foreach (int sx in new[] { -1, 1 })
+                foreach (int sy in new[] { -1, 1 })
+                    foreach (int sz in new[] { -1, 1 })
+                    {
+                        var coin = centre + new Vector3(sx, sy, sz) * demi;
+                        Assert.That(vue.worldToCameraMatrix.MultiplyPoint(coin).z, Is.LessThan(-vue.nearClipPlane), "un objet de l'étal est derrière la caméra");
+                        var point = PanneauDesCommandes.PointALEcran(vue, largeur, hauteur, coin);
+                        xMin = Mathf.Min(xMin, point.x);
+                        yMin = Mathf.Min(yMin, point.y);
+                        xMax = Mathf.Max(xMax, point.x);
+                        yMax = Mathf.Max(yMax, point.y);
+                    }
+            return Rect.MinMaxRect(xMin, yMin, xMax, yMax);
+        }
+
+        // Les zones qu'un objet de l'étal ne passe jamais sous : celles des mots, et la carte du butin, qui se montre devant
+        // un objet.
+        List<(string nom, Rect zone)> ZonesSurLEtal(int largeur, int hauteur)
+        {
+            var zones = ZonesAEviter(largeur, hauteur);
+            zones.Add(("la carte", CarteDuButin.Rectangle(butin, largeur, hauteur)));
+            return zones;
+        }
+
+        // Le héros à sa place de départ, puis devant chaque objet de l'étal : chaque objet se voit dans l'écran, sous aucun
+        // écran (la Vie, l'Ultime, le bandeau, la rangée du combo, les cases, la bourse, la carte), et ne couvre pas le
+        // héros. À la place de départ, il ne couvre pas non plus le disque de sol autour de lui ; devant un objet, le héros
+        // est par construction à portée, donc l'objet dans son disque : seuls le héros, ses pieds et sa tête comptent.
+        [TestCase(1280, 720, TestName = "LEtalNeCouvreRien_1280x720")]
+        [TestCase(1600, 900, TestName = "LEtalNeCouvreRien_1600x900")]
+        [TestCase(1920, 1080, TestName = "LEtalNeCouvreRien_1920x1080")]
+        [TestCase(1280, 800, TestName = "LEtalNeCouvreRien_1280x800_SteamDeck")]
+        public void LEtalSeVoitSousAucunEcranEtNeCouvrePasLeHerosAuDepartEtDevantChaqueObjet(int largeur, int hauteur)
+        {
+            Assert.That(emplacements, Is.GreaterThan(0), "le butin n'a aucun emplacement : la preuve ne prouve rien");
+            Assert.That(reglagesDeLaRun.distanceDeLEtal, Is.GreaterThan(0), "l'étal n'a pas de distance : la preuve ne prouve rien");
+            int verifies = 0;
+            for (int devant = -1; devant < emplacements; devant++)
+            {
+                int ici = devant;
+                string ou = ici < 0 ? "le héros à sa place de départ" : "le héros devant l'objet " + ici;
+                SurLaScene(largeur, hauteur, (salle, seuil, depart) => PlaceDuHeros(salle, depart, ici), (vue, salle, depart, pivot, autour) =>
+                {
+                    var places = PlacesDeLEtal(salle, depart);
+                    Assert.That(places, Has.Count.EqualTo(emplacements));
+                    var cercle = ici < 0 ? autour : autour.Take(2).ToList();
+                    var zones = ZonesSurLEtal(largeur, hauteur);
+                    var fautes = new List<string>();
+                    for (int i = 0; i < places.Count; i++)
+                    {
+                        fautes.AddRange(PlaceDeLaCarteEtDesCasesTests.Fautes("l'objet " + i + " de l'étal", RectangleDUneForme(vue, places[i], largeur, hauteur), zones, pivot, cercle, largeur, hauteur));
+                        verifies++;
+                    }
+                    Assert.That(fautes, Is.Empty, ou + ", à " + largeur + " × " + hauteur + " :\n" + string.Join("\n", fautes));
+                });
+            }
+            Assert.That(verifies, Is.EqualTo(emplacements * (emplacements + 1)), "toutes les places n'ont pas été vues : la preuve ne prouve rien");
+        }
+
+        // Rouge d'abord : un objet de l'étal posé sur la Vie, sur la carte, sur le compteur de la bourse, sur le héros ou hors
+        // de l'écran est vu fautif ; à sa place livrée, il ne l'est pas.
+        [Test]
+        public void UnObjetDeLEtalPoseSurLaVieSurLaCarteSurLeHerosOuHorsDeLEcranEstVuFautif()
+        {
+            const int LARGEUR = 1280, HAUTEUR = 720;
+            SurLaScene(LARGEUR, HAUTEUR, (salle, seuil, depart) => depart, (vue, salle, depart, pivot, autour) =>
+            {
+                var zones = ZonesSurLEtal(LARGEUR, HAUTEUR);
+                var livre = RectangleDUneForme(vue, PlacesDeLEtal(salle, depart)[0], LARGEUR, HAUTEUR);
+                Assert.That(livre.width, Is.GreaterThan(0), "l'objet livré n'a pas de taille à l'écran : le test ne prouve rien");
+                var aSaPlace = PlaceDeLaCarteEtDesCasesTests.Fautes("l'objet", livre, zones, pivot, autour, LARGEUR, HAUTEUR);
+                Assert.That(aSaPlace, Is.Empty, "l'objet livré est vu fautif : " + string.Join("\n", aSaPlace));
+
+                foreach (var nom in new[] { "la Vie", "la carte", "le compteur de la bourse" })
+                {
+                    var zone = zones.First(z => z.nom == nom).zone;
+                    var dessus = PlaceDeLaCarteEtDesCasesTests.Fautes("l'objet", new Rect(zone.x, zone.y, livre.width, livre.height), zones, pivot, autour, LARGEUR, HAUTEUR);
+                    Assert.That(dessus.Any(f => f.Contains(nom)), Is.True, "un objet posé sur " + nom + " n'est pas vu : " + string.Join("\n", dessus));
+                }
+
+                var surLeHeros = PlaceDeLaCarteEtDesCasesTests.Fautes("l'objet", new Rect(pivot.x - livre.width / 2, pivot.y - livre.height / 2, livre.width, livre.height), zones, pivot, autour.Take(2).ToList(), LARGEUR, HAUTEUR);
+                Assert.That(surLeHeros.Any(f => f.Contains("héros")), Is.True, "un objet posé sur le héros n'est pas vu : " + string.Join("\n", surLeHeros));
+
+                var dehors = PlaceDeLaCarteEtDesCasesTests.Fautes("l'objet", new Rect(LARGEUR - livre.width / 2, livre.y, livre.width, livre.height), zones, pivot, autour, LARGEUR, HAUTEUR);
+                Assert.That(dehors.Any(f => f.Contains("sort de l'écran")), Is.True, "un objet qui sort de l'écran n'est pas vu : " + string.Join("\n", dehors));
             });
         }
 

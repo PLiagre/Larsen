@@ -23,10 +23,11 @@ namespace Larsen.Tests
     //     l'entrée dans le cercle, chaque salle jouant son fichier, puis finit. Une run du cœur, menée à côté sur la même
     //     graine avec les mêmes choix, en donne la référence : mêmes salles, mêmes portes, même objet, même bourse, même
     //     récit. Les deux portes promettent deux récompenses différentes, et la salle nettoyée donne ce que promettait la
-    //     porte prise : l'objet de l'emplacement, ou le cuivre en plus, à l'image du nettoyage.
+    //     porte prise : l'objet de l'emplacement, ou le cuivre en plus, à l'image du nettoyage. À chaque halte, le héros
+    //     achète à l'étal, le moins cher d'abord, tant que sa bourse le permet, et la run du cœur fait les mêmes achats.
     //   - La porte franchie garde la vie, l'ultime, le combo, l'équipement et la bourse, et ouvre la salle suivante sur le
     //     temps qui suit, sans cercle. La mort ramène à la première salle en attente, cases et bourse vides, et la run
-    //     suivante part sur une graine neuve.
+    //     suivante part sur une graine neuve ; après un achat à la halte, elle vide aussi l'objet acheté.
     //   - Un fichier de run sans salle, ou qui nomme une salle qu'aucun fichier ne porte, est refusé : la run ne part pas.
     //   - Le bandeau relié à la run dit son rang et son état de l'attente à la halte, et le panneau des commandes ne laisse
     //     que le rappel une fois la run partie.
@@ -123,6 +124,7 @@ namespace Larsen.Tests
             var jouees = new List<string>();
             int choix = 0;
             bool cuivrePris = false, objetPris = false, secondePrise = false;
+            int achats = 0;
             while (reference.Etat != EtatDeRun.Finie)
             {
                 string ou;
@@ -181,6 +183,7 @@ namespace Larsen.Tests
                     }
                     Assert.That(salle.Cercle.enabled, Is.False, "la halte montre le cercle de départ");
                     Assert.That(seuil.Pose, Is.False, "un objet est posé dans la halte");
+                    achats += AcheterALEtal(reference, ou);
                 }
                 LesPortesSontCellesDe(reference, ou);
 
@@ -210,6 +213,9 @@ namespace Larsen.Tests
             Assert.That(run.Run.Recit.Lignes(), Is.EqualTo(reference.Recit.Lignes()), "le récit de la run n'est pas celui du cœur");
             Assert.That(cuivrePris && objetPris && secondePrise, Is.True,
                 "l'échantillon n'a pas pris une porte « cuivre », une porte « objet » et la seconde porte : il ne prouve rien");
+            Assert.That(achats, Is.GreaterThan(0), "l'échantillon n'a rien acheté à l'étal : il ne prouve rien");
+            Assert.That(run.Run.Recit.Haltes.Sum(h => h.Operations.Count(o => o.Nature == NatureDOperation.Achat)), Is.EqualTo(achats), "le récit de la run ne garde pas les achats faits à l'étal");
+            Assert.That(fin.Ouvert, Is.True, "la run qui a acheté ne finit pas sur l'écran de fin");
             Assert.That(run.Departs, Is.EqualTo(1));
 
             // La durée s'arrête à la fin : celle de l'horloge, de l'entrée dans le cercle à la dernière porte.
@@ -217,6 +223,75 @@ namespace Larsen.Tests
             Assert.That(duree, Is.EqualTo((atteint - entree) * DureeDUnTemps).Within(DureeDUnTemps), "la durée de la run n'est pas celle de l'horloge audio");
             Jouer(atteint + PAS, atteint + 8);
             Assert.That(run.Duree, Is.EqualTo(duree), "la durée de la run court encore après sa fin");
+        }
+
+        // À la halte, le héros va devant chaque objet de l'étal, le moins cher d'abord, et fait le geste du bouton
+        // d'équipement (`Echanger`, comme `EquiperAuSeuil` au seuil ; le vrai bouton est prouvé par `MarchandTests`) ; la
+        // run du cœur menée à côté fait le même achat. L'achat a lieu si et seulement si la bourse couvre le prix du fichier,
+        // et la bourse, l'équipement et l'étal restent ceux du cœur. Rend le nombre d'achats faits.
+        int AcheterALEtal(Run reference, string ou)
+        {
+            var etal = reference.Etal;
+            var attendus = etal.Butin.Emplacements.Where(e => etal.AVendre(e) != null).ToList();
+            Assert.That(marchand.Pose, Is.True, "l'étal ne se montre pas, " + ou);
+            Assert.That(marchand.Emplacements, Is.EqualTo(attendus), "l'étal ne montre pas les objets du cœur, " + ou);
+            int achats = 0;
+            foreach (var emplacement in attendus.OrderBy(e => etal.Prix(e)).ToList())
+            {
+                var objet = etal.AVendre(emplacement);
+                int prix = etal.Prix(emplacement);
+                Assert.That(prix, Is.EqualTo(run.Plan.Prix(objet.Rarete)), "le prix de l'étal n'est pas celui du fichier, " + ou);
+                Assert.That(marchand.ObjetDe(emplacement), Is.SameAs(objet), "la place de « " + emplacement + " » ne montre pas l'objet du cœur, " + ou);
+                bool peut = run.Cuivre >= prix;
+                AllerA(emplacement);
+                Assert.That(marchand.Echanger(), Is.EqualTo(peut), (peut ? "l'achat n'a pas lieu alors que la bourse le permet, " : "l'achat a lieu sans assez de cuivre, ") + ou);
+                Assert.That(reference.Acheter(emplacement), Is.EqualTo(peut), "la run du cœur ne fait pas le même achat, " + ou);
+                Assert.That(run.Cuivre, Is.EqualTo(reference.Bourse.Cuivre), "la bourse n'est pas celle du cœur après l'étal, " + ou);
+                Assert.That(equipement.Equipement.Portes, Is.EqualTo(reference.Equipement.Portes), "l'équipement n'est pas celui du cœur après l'étal, " + ou);
+                if (!peut) continue;
+                Assert.That(equipement.Porte(emplacement), Is.SameAs(objet), "l'objet acheté n'est pas équipé, " + ou);
+                achats++;
+            }
+            Image(atteint + PAS);
+            return achats;
+        }
+
+        // Rouge d'abord : le héros achète à la halte, passe dans la cinquième salle et y tombe : la mort vide la bourse et les
+        // cases, l'objet acheté compris, et le compteur dit « 0 cuivre ».
+        [Test]
+        public void LaMortApresUnAchatVideLaBourseEtLesCases()
+        {
+            AllerJusquALaPorteDeLaHalte();
+            EntrerDansLaHalte();
+            Image(atteint + PAS);
+            string emplacement = marchand.Emplacements.OrderBy(e => marchand.PrixDe(e)).First();
+            var objet = run.Run.Etal.AVendre(emplacement);
+            int prix = marchand.PrixDe(emplacement);
+            // La bourse couvre le prix et garde du cuivre après l'achat : la mort a quelque chose à vider.
+            if (run.Cuivre <= prix) run.Run.Bourse.Ajouter(prix + 1 - run.Cuivre);
+            AllerA(emplacement);
+            Assert.That(marchand.Echanger(), Is.True, "l'achat n'a pas lieu : le test ne prouve rien");
+            Franchir(0);
+            Image(atteint + PAS);
+            Assert.That(run.NumeroDeLaSalle, Is.EqualTo(5), "la porte de la halte ne mène pas à la cinquième salle");
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat));
+            Assert.That(equipement.Porte(emplacement), Is.SameAs(objet), "l'objet acheté n'est plus porté dans la salle suivante : le test ne prouve rien");
+            Assert.That(run.Cuivre, Is.GreaterThan(0), "la bourse est vide : le test ne prouve rien");
+            Assert.That(bourse.Ecrit, Is.EqualTo(run.Cuivre + " cuivre"));
+            Assert.That(cases.Cases.Any(c => c.color != reglagesDuButin.couleurDUneCaseVide), Is.True, "aucune case n'est colorée : le test ne prouve rien");
+
+            controle.Recevoir(controle.PointsDeVie);
+            Assert.That(controle.Tombe, Is.True);
+            relance.Relancer();
+            Image(atteint + PAS);
+            Assert.That(run.Partie, Is.False, "la mort ne clôt pas la run");
+            Assert.That(run.Cuivre, Is.EqualTo(0), "la mort après un achat ne vide pas la bourse");
+            Assert.That(bourse.Ecrit, Is.EqualTo("0 cuivre"), "le compteur ne revient pas à zéro après la mort");
+            Assert.That(equipement.Equipement.Portes, Is.Empty, "la mort après un achat ne vide pas l'équipement");
+            Assert.That(equipement.Porte(emplacement), Is.Null, "l'objet acheté survit à la mort");
+            Assert.That(cases.Cases.Select(c => c.color), Is.All.EqualTo(reglagesDuButin.couleurDUneCaseVide), "la mort après un achat ne vide pas les cases");
+            Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet), "le plafond garde l'objet acheté après la mort");
+            Assert.That(marchand.Pose, Is.False, "l'étal reste après la mort");
         }
 
         // ------------------------------- la porte

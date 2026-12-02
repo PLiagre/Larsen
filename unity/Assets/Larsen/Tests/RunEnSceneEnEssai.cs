@@ -445,6 +445,14 @@ namespace Larsen.Tests
             Assert.Fail("la première série ne mène pas à la halte");
         }
 
+        // Le héros se pose sur la place de l'étal de `emplacement` : elle est à portée.
+        protected void AllerA(string emplacement)
+        {
+            controle.Placer(marchand.PositionDe(emplacement) + Vector3.up);
+            Physics.SyncTransforms();
+            Assert.That(marchand.EmplacementAPortee(), Is.EqualTo(emplacement), "le héros sur la place de « " + emplacement + " » ne l'a pas à portée");
+        }
+
         // Le héros passe la seule porte de la dernière salle de la série : la run est à la halte.
         protected void EntrerDansLaHalte()
         {

@@ -134,28 +134,49 @@ namespace Larsen
             if (emplacements.Count == 0) return;
 
             var depart = run.PlaceDeDepart;
-            var versLesPortes = MilieuDesPortes() - depart;
-            versLesPortes.y = 0;
-            versLesPortes = versLesPortes.sqrMagnitude > 0 ? versLesPortes.normalized : Vector3.forward;
-            var aDroite = Vector3.Cross(Vector3.up, versLesPortes);
-            float sol = salle.depart != null ? salle.depart.position.y : salle.transform.position.y;
-            var milieu = depart + versLesPortes * reglages.distanceDeLEtal;
+            var portes = MilieuDesPortes(salle, depart);
+            float sol = SolDe(salle);
+            positions.AddRange(Places(reglages, depart, portes, sol, emplacements.Count));
+            var milieu = depart + VersLesPortes(depart, portes) * reglages.distanceDeLEtal;
             milieu.y = sol;
-            float premier = -(emplacements.Count - 1) * MOITIE;
-            for (int i = 0; i < emplacements.Count; i++)
-                positions.Add(milieu + aDroite * ((premier + i) * reglages.ecartEntreLesObjetsDeLEtal));
-
-            PoserLePlateau(milieu, versLesPortes);
+            PoserLePlateau(milieu, VersLesPortes(depart, portes));
             Montrer();
         }
 
-        // Le milieu des deux portes de la salle, ou sa seule porte ; devant le héros sans porte.
-        Vector3 MilieuDesPortes()
+        // Les points du sol des `nombre` places d'un étal, de gauche à droite : en rang, `distanceDeLEtal` devant `depart`,
+        // vers `portes`, à `ecartEntreLesObjetsDeLEtal` l'une de l'autre, à la hauteur `sol`. Une fonction pure : la scène
+        // et les tests de place la partagent.
+        public static List<Vector3> Places(ReglagesDeLaRun reglages, Vector3 depart, Vector3 portes, float sol, int nombre)
         {
-            if (salle.porte == null) return run.PlaceDeDepart + Vector3.forward;
+            var places = new List<Vector3>();
+            var versLesPortes = VersLesPortes(depart, portes);
+            var aDroite = Vector3.Cross(Vector3.up, versLesPortes);
+            var milieu = depart + versLesPortes * reglages.distanceDeLEtal;
+            milieu.y = sol;
+            float premier = -(nombre - 1) * MOITIE;
+            for (int i = 0; i < nombre; i++)
+                places.Add(milieu + aDroite * ((premier + i) * reglages.ecartEntreLesObjetsDeLEtal));
+            return places;
+        }
+
+        // La direction, à plat, de `depart` vers `portes` ; devant (z) quand ils sont l'un sur l'autre.
+        public static Vector3 VersLesPortes(Vector3 depart, Vector3 portes)
+        {
+            var vers = portes - depart;
+            vers.y = 0;
+            return vers.sqrMagnitude > 0 ? vers.normalized : Vector3.forward;
+        }
+
+        // Le milieu des deux portes de `salle`, ou sa seule porte ; devant `depart` sans porte.
+        public static Vector3 MilieuDesPortes(ControleDeLaSalle salle, Vector3 depart)
+        {
+            if (salle.porte == null) return depart + Vector3.forward;
             var porte = salle.porte.transform.position;
             return salle.secondePorte != null ? (porte + salle.secondePorte.transform.position) * MOITIE : porte;
         }
+
+        // La hauteur du sol de `salle` : celle de son cercle de départ, ou la sienne.
+        public static float SolDe(ControleDeLaSalle salle) => salle.depart != null ? salle.depart.position.y : salle.transform.position.y;
 
         // Retire l'étal : les formes et le plateau se cachent.
         public void Retirer()

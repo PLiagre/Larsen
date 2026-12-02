@@ -63,14 +63,6 @@ namespace Larsen.Tests
             Assert.That(run.Cuivre, Is.EqualTo(cuivre));
         }
 
-        // Le héros se pose sur la place de `emplacement` : elle est à portée.
-        void AllerA(string emplacement)
-        {
-            controle.Placer(marchand.PositionDe(emplacement) + Vector3.up);
-            Physics.SyncTransforms();
-            Assert.That(marchand.EmplacementAPortee(), Is.EqualTo(emplacement), "le héros sur la place de « " + emplacement + " » ne l'a pas à portée");
-        }
-
         // Le prix d'un objet de cette rareté, lu dans le fichier de run du jeu par le cœur.
         int PrixDuFichier(Rarete rarete) => PlanDeRun.Lire(run.fichier.text).Prix(rarete);
 

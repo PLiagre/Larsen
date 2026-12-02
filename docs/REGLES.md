@@ -3885,11 +3885,18 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     deux portes ne promettent jamais la même chose ; la salle nettoyée donne ce
     que promettait la porte prise, l'objet de l'emplacement ou le cuivre en plus,
     à l'image du nettoyage ; la salle suivante s'ouvre sur le temps qui suit,
-    sans cercle ; l'échantillon doit prendre une porte « cuivre », une porte
-    « objet » et la seconde porte ;
+    sans cercle ; à chaque halte, le héros va devant chaque objet de l'étal, le
+    moins cher d'abord, et fait le geste du bouton : l'achat a lieu si et seulement si
+    la bourse couvre le prix du fichier, la run du cœur menée à côté fait le
+    même, et la bourse, l'équipement et le récit restent les siens ;
+    l'échantillon doit prendre une porte « cuivre », une porte « objet » et la
+    seconde porte, et faire au moins un achat ; la run finit sur l'écran de fin ;
   - la porte franchie garde la vie, l'ultime, le combo, l'équipement et la
     bourse ; la mort ramène la salle 1 en attente, cases et bourse vides, et la
     run suivante part sur une graine neuve ;
+  - rouge d'abord : la mort dans la cinquième salle après un achat à la halte
+    vide la bourse et les cases, l'objet acheté compris : « 0 cuivre », cases
+    de la couleur vide, plafond sans objet, et plus d'étal ;
   - la durée est celle de l'horloge, au temps près, une pause de quarante temps
     retirée (la mesure qui garderait la pause est vue fausse), et ne court plus
     après la fin ; l'écran de fin l'écrit ;
@@ -3949,6 +3956,13 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   lui, ni la Vie, l'Ultime, la rangée du combo, les cases, la bourse ou le
   bandeau, ni l'un l'autre, et ne sortent pas de l'écran ; un mot sur la Vie est
   vu fautif. L'écran de fin tient dans l'écran, et ses lignes dans son panneau.
+  L'étal de la halte, posé comme le marchand le pose, le héros à sa place de
+  départ puis devant chaque objet, à portée : chaque forme projetée se voit dans
+  l'écran, sous aucun écran (la Vie, l'Ultime, le bandeau, la rangée du combo,
+  les cases, la bourse, la carte), et ne couvre pas le héros ; à la place de
+  départ, ni le disque autour de lui (devant un objet, l'objet est à portée, donc
+  dans ce disque : seuls le héros, ses pieds et sa tête comptent). Un objet posé
+  sur la Vie, la carte, la bourse, le héros ou hors de l'écran est vu fautif.
 - `PlaceDeLaBourseTests` : aux mêmes tailles, le compteur ne couvre ni le héros,
   ni les jauges, ni la rangée du combo, ni le bandeau, ni les cases ; posé sur la
   Vie, il est vu fautif.
