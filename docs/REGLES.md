@@ -1624,8 +1624,8 @@ phase suivante. Le code vit dans le cœur, en C# sans Unity
 dans un fichier de boss. Il se joue dans l'arène, par un second cercle (« Le boss
 en scène ») : la scène joue ce que le cœur décide, sur son morceau en sections
 (« Le morceau du boss »), et la forme de ses attaques vit dans ses réglages
-(« Les réglages du boss en scène »). La run ne mène pas encore au boss : sa porte
-viendra avec la fiche « Au bout de la run, le boss ».
+(« Les réglages du boss en scène »). La run du jeu y mène : sa troisième halte n'a
+qu'une porte, vers lui (« La run en scène »).
 
 ### Le fichier de boss
 
@@ -3704,14 +3704,24 @@ autre chose** : la relance quitte le morceau du boss pour celui des salles, qui
 repart sur une horloge neuve (« Le changement de morceau ») ; avant son premier
 échantillon, aucun geste n'est jugé, et chacun garde son effet.
 
+**Tomber au boss de la run.** Le héros qui tombe face au boss que la run a
+engagé par sa porte clôt la run comme une chute en salle (`Run.Mourir`) : l'écran
+de mort dit « Au boss » à la place du rang de la salle, et la relance vide la
+bourse et les cases, retire le boss, rend le cercle de départ de la première
+salle et revient au morceau des salles. De la chute au premier geste devant la
+première salle, il faut moins de cinq secondes, le départ du morceau des salles
+compris.
+
 **La porte franchie n'est pas une relance** : elle mène à la salle suivante de
 la run, sur place (« La run en scène »), et **le héros garde tout** : sa vie, la
 charge de son ultime, son combo, ce qu'il porte et sa bourse. Seul l'objet
-laissé sur le seuil disparaît.
+laissé sur le seuil disparaît. La porte du boss ne fait pas autrement : elle
+garde tout, et ne relance rien.
 
-**Après la dernière salle**, l'écran de fin (« La run en scène ») ramène à la
-première salle par la même relance : la run finie est close sans rien perdre de
-plus, et la suivante part du cercle, cases et bourse vides.
+**À la chute du boss de la run**, l'écran de fin (« La run en scène ») ramène à
+la première salle par la même relance : la run finie est close sans rien perdre
+de plus, et la suivante part du cercle, cases et bourse vides, sur le morceau des
+salles.
 
 ### Ses preuves
 
@@ -3762,10 +3772,23 @@ Les tests EditMode `Larsen.Tests` :
     5 s ;
   - la même scène avec une relance qui ne connaît pas le boss est vue fautive : le
     boss reste, son morceau joue.
+- `RelanceTests.AuBossDeLaRun`, dans la scène de la run montée loin de l'arène
+  (`DeLaChuteAuBossAuPremierGestePossibleDevantLaPremiereSalleMoinsDeCinqSecondes`) :
+  le héros joue les douze salles et les trois haltes, passe la porte du boss et
+  tombe d'un vrai coup du boss ; l'écran de mort dit « Au boss » à la place de la
+  salle ; le joueur validant à chaque image, la relance revient au morceau des
+  salles (`ReglagesEnSections` nul, `NumeroDuMorceau` augmenté), clôt la run,
+  ramène la salle 1 en attente avec son cercle, et le temps de la chute au
+  premier geste, plus `delaiDuDepart`, reste sous cinq secondes.
 - `RunEnSceneTests` : la porte franchie garde la vie, l'ultime, le combo,
   l'équipement et la bourse, sans relance ; la mort ramène la salle 1 en attente,
   cases et bourse vides, et la run suivante part sur une graine neuve
-  (« La run en scène »).
+  (« La run en scène ») ; `TomberAuBossVideLaBourseEtLesCasesEtLaRunSuivantePartSurLeMorceauDesSalles` :
+  rouge d'abord, le héros tombé face au boss de la run, la run du cœur meurt (bourse
+  et équipement vidés, le récit dit la mort et le boss affronté), la relance vide
+  la bourse et les cases, retire le boss, rend les deux cercles et revient au
+  morceau des salles, et la run suivante part du cercle de la première salle sur
+  une graine neuve et sur ce morceau.
 - `ButinSurLeSeuilTests` : la porte franchie mène à la salle suivante et garde
   l'équipement, son plafond et le combo ; la mort puis la relance le vident, le
   plafond revient à 2, l'objet laissé disparaît et la run est close.
@@ -3790,8 +3813,9 @@ repartir, ou trop court pour lire ce qui l'a fait tomber ; si relancer par le
 bouton du dash lui a fait faire un geste en se relevant ; si le morceau qui
 retombe à sa première couche sans s'arrêter lui convient, ou s'il attendait un
 vrai redémarrage ; si l'écran sombre cache trop l'endroit où il est tombé. Il se
-laisse aussi tomber au boss, lit « Au boss », relance, et se retrouve devant les
-deux cercles, le morceau des salles revenu.
+laisse aussi tomber au boss, par son cercle ou au bout de la run, lit « Au boss »,
+relance, et se retrouve devant les deux cercles, le morceau des salles revenu,
+cases et bourse vides.
 
 ## Le butin
 
@@ -4565,7 +4589,10 @@ place, sans chargement.
   que le fichier de run nomme. Un fichier refusé (sans série, une salle qu'aucun
   fichier ne porte, deux fichiers du même nom) est dit au journal (`RUN : …`, avec
   sa raison et sa ligne) : la run ne part jamais, la salle ne s'ouvre pas, et le
-  bandeau ne promet rien.
+  bandeau ne promet rien. **Un fichier qui nomme un boss n'est accepté que si la
+  scène relie un boss qui se joue, nommé comme son fichier de boss** ; sinon il
+  est refusé de même (`RUN : …`, en nommant le boss), pour que la run ne mène
+  jamais à une porte que la scène ne sait pas jouer.
 - **Le départ.** La première salle attend dans son cercle, comme une salle seule.
   À l'image où le héros y entre, la run part : **sa graine est le nombre
   d'échantillons joués à cet instant sur l'horloge audio**. La salle charge la
@@ -4575,8 +4602,8 @@ place, sans chargement.
   gain de la salle, plus celui du cuivre si sa porte promettait du cuivre), tire
   l'objet promis et le pose sur le seuil (« Le seuil »), tire les portes
   suivantes et les ouvre : deux, une seule vers la halte après la dernière salle
-  d'une série, une seule vers la fin après la douzième, une seule vers le cuivre
-  quand il ne reste que lui.
+  d'une série, la douzième comprise (sans boss dans le plan, une seule vers la fin
+  après elle), une seule vers le cuivre quand il ne reste que lui.
 - **La porte franchie** fait passer la run par cette porte : l'objet laissé sur
   le seuil disparaît, le héros est posé à sa place de départ, et la salle
   suivante se charge et s'ouvre aussitôt, sans cercle, sur le temps qui suit. **Le
@@ -4584,7 +4611,9 @@ place, sans chargement.
   et sa bourse.
 - **La halte** est une salle sans ennemi aux portes ouvertes : la salle remise à
   son départ, sans cercle, le héros à sa place de départ, et deux portes vers la
-  première salle de la série suivante. **Le héros y entre la vie pleine** : c'est
+  première salle de la série suivante. **La troisième halte**, après la dernière
+  série, est une halte comme les autres (la vie pleine, le combo qui ne fond pas,
+  l'étal) et n'a qu'une porte, vers le boss. **Le héros y entre la vie pleine** : c'est
   le seul soin du jeu (« La vie »). **Le combo n'y fond pas** : ses temps ne
   comptent pas dans l'érosion, comme sous la pause, et l'érosion reprend à la
   porte (« Le combo et les couches »). Aucune vague n'y entre. Le morceau
@@ -4614,30 +4643,48 @@ place, sans chargement.
     nouvel équipement au début de mesure suivant (« L'aperçu »).
   - Le bouton n'est pas un geste : ni combo, ni ultime. Hors de portée, entrées
     coupées (la pause), combat suspendu ou héros tombé, il ne fait rien.
-- **La mort** clôt la run (« La mort et la relance ») : la suivante repart du
-  cercle de la première salle, cases et bourse vides, sur une graine neuve.
-- **La fin.** Après la dernière porte, la run est finie : l'écran de fin s'ouvre
-  (« L'écran de fin »), les portes ne se repèrent plus au bord de l'écran, le
-  bandeau, le panneau des commandes et les mots des portes se taisent.
+- **La porte du boss** (la seule porte de la troisième halte) fait passer la run
+  au boss. Le héros est posé à sa place de départ et **garde tout** : sa vie, la
+  charge de son ultime, la valeur de son combo, ce qu'il porte et sa bourse. La
+  salle est remise : ses portes se ferment et ne sont plus repérées au bord de
+  l'écran, son cercle de départ est retiré, et l'étal se retire. Le boss est
+  engagé comme par son cercle (`ControleDuBoss.Engager`) : le morceau change pour
+  celui du boss, dont le plafond des couches est celui de l'équipement, et le
+  combat est celui du cercle « boss » (« Le boss en scène »). Si le boss ne
+  s'engage pas, la scène le dit au journal (`RUN : …`).
+- **Le cercle « boss »** de l'arène reste, pour affronter le boss sans la run,
+  tant que la run n'est pas partie.
+- **La mort** clôt la run (« La mort et la relance »), au boss aussi
+  (`Run.Mourir`) : la suivante repart du cercle de la première salle, cases et
+  bourse vides, sur une graine neuve.
+- **La fin.** La run est finie à la chute du boss que la run a engagé
+  (`Run.VaincreLeBoss`) ; sans boss dans le plan, après la dernière porte, comme
+  avant. Le boss vaincu ne donne rien de plus que l'écran de fin, et celui d'un
+  boss engagé par son cercle ne finit aucune run. À la fin, l'écran de fin
+  s'ouvre (« L'écran de fin »), les portes ne se repèrent plus au bord de
+  l'écran, le bandeau, le panneau des commandes et les mots des portes se
+  taisent.
 - **La durée** de la run se lit sur l'horloge audio : les échantillons joués de
-  son départ à sa dernière porte, sans ceux passés combat suspendu (la pause
-  ouverte). Elle ne court plus après la fin. Elle se compte sur tous les morceaux
-  joués (`EchantillonsDeTousLesMorceaux`) : au changement de morceau (« Le morceau
-  du boss »), elle ne perd ni ne gagne rien, et le délai du départ du nouveau
-  morceau, où rien ne joue, n'y entre pas.
+  son départ à sa fin, sans ceux passés combat suspendu (la pause ouverte). Elle
+  compte la troisième halte et le combat du boss, jusqu'à sa chute, et ne court
+  plus après la fin. Elle se compte sur tous les morceaux joués
+  (`EchantillonsDeTousLesMorceaux`) : au changement de morceau (« Le morceau du
+  boss »), elle ne perd ni ne gagne rien, et le délai du départ du morceau du
+  boss, où rien ne joue, n'y entre pas.
 
 ### Le fichier de run du jeu
 
 `unity/Assets/Larsen/Run/RunDuJeu.txt`, que le build embarque, au format du
 fichier d'essai, dont il reprend les chiffres : trois séries de quatre salles,
-deux haltes, 10 cuivre par salle nettoyée, 30 de plus derrière une porte
+trois haltes, 10 cuivre par salle nettoyée, 30 de plus derrière une porte
 « cuivre », et les prix 20, 45 et 90. Chaque série nomme les quatre salles livrées
 de sa série (« Les douze salles de la run ») et les joue toutes, dans l'ordre que
-le cœur tire pour la graine. Il n'a pas encore de ligne `boss` : il la recevra
-quand la scène saura jouer le boss, pour que le build ne mène jamais à une porte
-qu'elle ne sait pas jouer. Sa run finit donc après sa troisième série, avec deux
-haltes. Un test garde le fichier accepté avec les douze fichiers de salle, et
-ses chiffres égaux à ceux du fichier d'essai.
+le cœur tire pour la graine. Il a sa ligne `boss BossDuJeu` : le boss est nommé
+par son fichier (`unity/Assets/Larsen/Boss/BossDuJeu.txt`), comme une salle, et la
+run le joue après sa troisième halte. Un test garde le fichier accepté avec les
+douze fichiers de salle et le boss du jeu, et ses chiffres égaux à ceux du
+fichier d'essai. Le nom `BossDuJeu` est à revoir avec le propriétaire : le fichier
+d'essai du cœur nomme son boss `hurleur-de-fonte`.
 
 | série | salles jouées | salles nommées |
 |---|---|---|
@@ -4661,8 +4708,9 @@ l'interface.
 
 `MotsDesPortes` écrit, au-dessus de chaque porte ouverte que la run propose, son
 mot : « arme », « armure » ou « talisman » pour l'objet d'un emplacement,
-« cuivre », « halte », « fin ». La porte de gauche, à l'ouest, est la première
-que la run propose. Le mot est un fond de `largeurDUnMot` × `hauteurDUnMot`,
+« cuivre », « halte », « boss » (vers le boss), « fin » (sans boss dans le plan).
+La porte de gauche, à l'ouest, est la première que la run propose. Le mot est un
+fond de `largeurDUnMot` × `hauteurDUnMot`,
 centré sur le centre de la porte relevé de `hauteurDesMots` et projeté par la
 caméra ; ramené dans l'écran à `margeDesMots`, et descendu sous chaque rectangle
 de l'interface qu'il toucherait. Sans place, il se cache, et sa porte garde son
@@ -4672,13 +4720,17 @@ mort.
 
 ### L'écran de fin
 
-`EcranDeFin` s'ouvre à l'image de la dernière porte, sur le modèle de l'écran de
-mort, dans les tailles et les couleurs de la pause :
+`EcranDeFin` s'ouvre à l'image où la run est finie : la chute du boss que la run a
+engagé, et non une porte (sans boss dans le plan, la dernière porte). Il est sur le
+modèle de l'écran de mort, dans les tailles et les couleurs de la pause :
 
 - « Run finie » ;
 - « Salles jouées : 12 », les salles du récit de la run ;
-- « Durée : 7 min 05 s », la durée de la run (« La run en scène »), en secondes
-  entières arrondies vers le bas ;
+- « Boss vaincu », quand la run s'est finie sur un boss (le récit de la run le
+  nomme, lu à l'ouverture) ; la ligne est cachée dans une run sans boss et en mode
+  boss seul ;
+- « Durée : 7 min 05 s », la durée de la run (« La run en scène »), de l'entrée
+  dans le cercle à la chute du boss, en secondes entières arrondies vers le bas ;
 - « Meilleur combo : 37 », le plus haut que le combo soit monté de toute la run :
   la porte ne le remet plus à zéro ;
 - un seul bouton, déjà choisi : « » Repartir », et ce qui le presse, tiré des
@@ -4691,7 +4743,8 @@ actions : le geste qui repart ne le fait ni dasher ni frapper. La pause ouverte
 par-dessus prend la main.
 
 **« Boss vaincu ».** Le même écran s'ouvre aussi à l'image où le boss tombe
-(« Le boss en scène »), en mode boss, lu à l'ouverture :
+(« Le boss en scène ») quand le héros l'a affronté par son cercle, sans run : le
+mode boss, lu à l'ouverture :
 - « Boss vaincu » ;
 - pas de ligne des salles ;
 - « Durée : 2 min 41 s », la durée du combat, lue sur l'horloge audio : les
@@ -4701,10 +4754,11 @@ par-dessus prend la main.
 - le même bouton, « » Repartir », au même délai, par la même relance : le boss
   remis, la salle en attente, les deux cercles, le morceau des salles.
 
-Il se ferme quand le boss n'est plus tombé, c'est-à-dire à la relance. Sans run
-finie ni boss tombé, rien ne l'ouvre. Ses lignes tiennent dans son panneau
-(`PlaceDesEcransDeLaRunTests`), et il s'ouvre à la chute du boss et passe par la
-relance (`PlaceDeLaBarreDuBossTests`).
+Il se ferme quand la run n'est plus finie, ou que le boss n'est plus tombé : c'est
+la relance. Sans run finie ni boss tombé, rien ne l'ouvre. Ses lignes, avec ou sans
+celle du boss, tiennent dans son panneau (`PlaceDesEcransDeLaRunTests`), et il
+s'ouvre à la chute du boss et passe par la relance (`PlaceDeLaBarreDuBossTests`,
+`RunEnSceneTests`).
 
 ### Les chiffres de la run
 
@@ -4766,9 +4820,10 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]
 
 - `Run` : sur 1 000 graines, l'épreuve ne trouve aucune faute dans les runs du
   fichier d'essai ; les mêmes règles sont aussi comptées à côté d'elle : trois
-  séries de quatre salles prises dans leurs listes, deux haltes, jamais deux
+  séries de quatre salles prises dans leurs listes, trois haltes dont la dernière
+  n'ouvre que la porte du boss, jamais deux
   fois la même salle, deux portes différentes après chaque salle qui n'est pas
-  la dernière de sa série et à chaque halte, chaque objet promis donné, de
+  la dernière de sa série et à chaque halte d'entre deux séries, chaque objet promis donné, de
   l'emplacement promis, pas déjà porté, un objet par emplacement à chaque étal ;
   l'échantillon a pris des portes « objet » et « cuivre », fait des achats, des
   reprises et laissé des objets sur le seuil, sinon il échoue. Même graine, même
@@ -4805,15 +4860,25 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]
 Dans Unity, les tests EditMode `Larsen.Tests` :
 
 - `RunEnSceneTests`, une run jouée loin de l'arène, sur une horloge audio posée
-  par le test, le fichier de run du jeu et les douze salles livrées, une salle à
-  deux portes, le seuil, la relance, la bourse, les mots et l'écran de fin ; les
-  ennemis abattus par le test :
-  - le fichier du jeu reprend les chiffres d'essai et nomme les douze salles ; un
-    fichier sans salle, ou qui nomme une salle qu'aucun fichier ne porte, est
+  par le test, le fichier de run du jeu, les douze salles livrées et le boss du
+  jeu, une salle à deux portes, le seuil, la relance, la bourse, les mots et
+  l'écran de fin ; les ennemis abattus par le test, et chaque part du boss vidée
+  d'un coup à l'image où sa phase entre :
+  - `LeFichierDeRunDuJeuReprendLesChiffresDEssaiEtNommeLesDouzeSalles` : le
+    fichier du jeu est accepté avec les douze fichiers de salle et le boss du jeu,
+    reprend les chiffres d'essai (les salles jouées par série, trois haltes, les
+    gains, les prix), nomme chaque salle une fois et le boss par son fichier
+    (`BossDuJeu`) ;
+  - `LeFichierDeRunDuJeuEstRefuseSansLeBossQuIlNomme` : sans boss relié, ou avec un
+    boss dont le fichier porte un autre nom, le fichier du jeu est refusé et dit au
+    journal (`RUN : …`), en nommant le boss qui manque ;
+  - un fichier sans salle, ou qui nomme une salle qu'aucun fichier ne porte, est
     refusé, et la run ne part pas ;
-  - rouge d'abord : une run entière traverse ses douze salles et ses deux haltes
+  - rouge d'abord, `LaRunDuJeuTraverseSesDouzeSallesSesTroisHaltesLeBossPuisFinit` :
+    une run entière traverse ses douze salles et ses trois haltes
     dans l'ordre que le cœur tire pour la graine lue à l'entrée dans le cercle,
-    chaque salle jouant les ennemis de son fichier, et finit ; une run du cœur
+    chaque salle jouant les ennemis de son fichier, puis le boss, et finit à sa
+    chute ; seule la troisième halte a la porte « boss », et rien qu'elle ; une run du cœur
     menée à côté sur la même graine, avec les mêmes choix, donne les mêmes
     salles, les mêmes portes, le même objet, la même bourse et le même récit ;
     deux portes ne promettent jamais la même chose ; la salle nettoyée donne ce
@@ -4828,21 +4893,48 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   - la porte franchie garde la vie, l'ultime, le combo, l'équipement et la
     bourse ; la mort ramène la salle 1 en attente, cases et bourse vides, et la
     run suivante part sur une graine neuve ;
+  - rouge d'abord, `LaPorteDuBossGardeLaVieLUltimeLeComboLEquipementEtLaBourseEtChangeDeMorceau` :
+    à la porte du boss, le héros est posé à sa place de départ et garde sa vie,
+    l'ultime, la valeur du combo, son équipement et sa bourse, sans relance ; le
+    morceau change pour celui du boss et le plafond des couches reste celui de
+    l'équipement, avant comme pendant le combat ; la salle est remise (en attente,
+    portes fermées et plus repérées au bord de l'écran, cercle de départ retiré),
+    l'étal et les mots se retirent, le cercle du boss ne se voit pas, le boss est
+    engagé et repéré, et le bandeau dit « Halte » puis « Boss » ;
+  - rouge d'abord, `TomberAuBossVideLaBourseEtLesCasesEtLaRunSuivantePartSurLeMorceauDesSalles` :
+    la chute au boss clôt la run et la relance revient au morceau des salles
+    (« La mort et la relance ») ;
   - rouge d'abord : la mort dans la cinquième salle après un achat à la halte
     vide la bourse et les cases, l'objet acheté compris : « 0 cuivre », cases
     de la couleur vide, plafond sans objet, et plus d'étal ;
   - la durée est celle de l'horloge, au temps près, une pause de quarante temps
     retirée (la mesure qui garderait la pause est vue fausse), et ne court plus
     après la fin ; l'écran de fin l'écrit ;
+  - rouge d'abord, `LaDureeDeLaRunEgaleLesEchantillonsJouesPausesRetireesDePartEtDAutreDuChangementDeMorceau` :
+    la durée de la run égale, à l'échantillon près, les échantillons joués moins
+    ceux passés combat suspendu, de part et d'autre du changement de morceau : une
+    pause de quarante temps dans la première salle, une autre face au boss, et
+    entre les deux le délai du départ du morceau du boss, où rien ne joue ; une
+    mesure qui garderait ce délai, ou l'une des pauses, est vue fausse ;
   - le bandeau dit chaque phrase de la run, halte comprise ; le panneau ne garde
     que son rappel dès le départ ; le compteur de la bourse monte avec une note à
     chaque gain et revient à zéro à la mort ; les mots disent, à chaque salle
-    nettoyée et à chaque halte, le mot de chaque porte proposée, « halte » et
-    « fin » compris, et se taisent en combat, sous la pause, à la chute et à la
-    fin ;
-  - l'écran de fin s'ouvre à la dernière porte et pas avant, dit douze salles et
-    le meilleur combo, et son geste, par les vraies entrées, repart sans faire
-    dasher ni frapper le héros ; sous lui, plus aucune porte n'est repérée.
+    nettoyée et à chaque halte, le mot de chaque porte proposée, « halte » compris,
+    et « boss » seul à la troisième halte, jamais « fin »
+    (`LesMotsDisentExactementLaPromesseDeChaquePorteALaSalleNettoyeeEtALaHalte`, qui
+    passe par douze salles et trois haltes), et se taisent en combat, sous la
+    pause, à la chute et à la fin ;
+  - `LEcranDeFinSOuvreALaChuteDuBossEtSonGesteRameneLaPremiereSalleEnAttente` :
+    l'écran de fin s'ouvre à la chute du boss, et ni avant, ni à une porte, ni
+    pendant le combat ; il dit « Run finie », douze salles, la ligne « Boss
+    vaincu » et le meilleur combo, et son geste, par les vraies entrées, repart
+    sans faire dasher ni frapper le héros ; sous lui, plus aucune porte n'est
+    repérée ; la relance ramène la première salle en attente, cases et bourse
+    vides, le morceau des salles, et une nouvelle run part sur une graine neuve ;
+  - `LaDureeEcriteSurLEcranDeFinEstCelleDeLHorlogePauseRetiree` : la durée écrite
+    est celle de l'horloge, de l'entrée dans le cercle à la chute du boss, sans le
+    délai du départ du morceau du boss et avec une pause retirée ; la mesure qui
+    garderait la pause est vue fausse.
 - `HalteTests`, sur la même scène d'essai, la première série jouée jusqu'à la
   porte de la halte, puis trente-deux temps d'horloge à la halte :
   - rouge d'abord : touché dans la dernière salle de la série, le héros entre
@@ -4889,7 +4981,14 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   départ, les mots des deux portes ne couvrent ni le héros ni le disque autour de
   lui, ni la Vie, l'Ultime, la rangée du combo, les cases, la bourse ou le
   bandeau, ni l'un l'autre, et ne sortent pas de l'écran ; un mot sur la Vie est
-  vu fautif. L'écran de fin tient dans l'écran, et ses lignes dans son panneau.
+  vu fautif. Le mot de la porte du boss, seule porte de la troisième halte,
+  trouve sa place (`LeMotDeLaPorteDuBossALaTroisiemeHalteALaPlaceEtNeCoupeAucunRectangleDeLInterface`),
+  et `ChaquePorteDeLaRunADeuxMotsQuiLaDisent` garde « boss » pour la porte vers
+  le boss. La barre du boss ne coupe aucun rectangle de l'interface de la run, la
+  bourse et les cases comprises. L'écran de fin tient dans l'écran, et ses lignes
+  dans son panneau : celles de la run, celles de la run finie sur un boss avec la
+  ligne « Boss vaincu » de plus (le panneau grandit), puis celles du mode boss,
+  sans la ligne des salles.
   L'étal de la halte, posé comme le marchand le pose, le héros à sa place de
   départ puis devant chaque objet, à portée : chaque forme projetée se voit dans
   l'écran, sous aucun écran (la Vie, l'Ultime, le bandeau, la rangée du combo,
@@ -4905,7 +5004,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 - `CouleurDuDangerTests` : les couleurs du compteur, des mots, du plateau de
   l'étal et de l'écran de fin ne sont pas de la famille du danger.
 - `AreneTests` : l'arène porte une seule run, reliée au fichier du jeu, aux douze
-  salles, à la salle, au héros, au morceau, à l'équipement, au seuil et à ses
+  salles, au boss de la scène (que le fichier de run nomme, par son fichier), à la
+  salle, au héros, au morceau, à l'équipement, au seuil et à ses
   réglages ; la relance, le combo, le bandeau, le panneau, l'écran de mort, la
   bourse, les mots et l'écran de fin la lisent ; un seul marchand, relié à elle,
   au héros, à l'équipement, au seuil, à la salle, aux réglages livrés et à la
@@ -4977,8 +5077,13 @@ attendait un signe ; si un combo qui ne fond pas mais ne monte pas non plus à l
 halte lui paraît juste. Il joue ensuite vingt minutes d'affilée, séries, portes,
 haltes et marchand, et lit la durée de sa run sur l'écran de fin.
 
+**Le critère de l'étape :** il lance le build, enchaîne les douze salles et les
+trois haltes, passe la porte du boss à la troisième halte, et bat le boss d'un
+trait ; ou, sans la run, il l'affronte par le cercle « boss ». Il dit si les
+phases du boss suivent son morceau.
+
 Il lance aussi le relevé d'une graine, puis d'une autre, et dit si douze salles
-et deux haltes font une run de la bonne longueur ; si le cuivre gagné (10 par
+et trois haltes font une run de la bonne longueur ; si le cuivre gagné (10 par
 salle, 40 derrière une porte « cuivre ») laisse un vrai choix à l'étal entre un
 commun à 20, un rare à 45 et un légendaire à 90 ; si choisir entre un objet d'un
 emplacement nommé et du cuivre est un choix qu'il a envie de faire.
@@ -4998,7 +5103,7 @@ emplacement nommé et du cuivre est un choix qu'il a envie de faire.
 - le panneau des commandes ne revient entier qu'après une mort, plus à chaque
   salle nettoyée ;
 - la porte de gauche est la première que la run propose ; une porte seule (vers
-  la halte, la fin ou le cuivre) est toujours celle de gauche ;
+  la halte, le boss, la fin ou le cuivre) est toujours celle de gauche ;
 - les mots sont à 3,5 m au-dessus du centre des portes : à 2 m, au seuil, le mot
   de la porte ouest couvrait le disque autour du héros ;
 - à la halte, un geste sur le temps ne fait pas monter le combo, puisque les
@@ -5027,13 +5132,15 @@ emplacement nommé et du cuivre est un choix qu'il a envie de faire.
   salle des séries suivantes reçoit ce que la porte de la halte promettait ;
 - le tirage d'un emplacement compte comme un tirage de la tentative : le
   plancher « au moins rare » ne revient pas après lui ;
-- la halte n'a pas de ligne dans le fichier : une entre deux séries ;
+- la halte n'a pas de ligne dans le fichier : une entre deux séries, et une de
+  plus avant le boss quand le fichier en nomme un ;
 - l'étal n'a un objet que pour un emplacement qui en a encore un de libre : il
   en a moins de trois quand le butin s'épuise ;
 - un achat ne se reprend que tant que la halte dure ;
-- la mort clôt la run, et le héros ne tombe qu'en salle ; dans la scène, la run
-  suivante part du cercle sur une graine neuve ;
+- la mort clôt la run, et le héros ne tombe qu'en salle ou au boss ; dans la
+  scène, la run suivante part du cercle sur une graine neuve ;
 - le relevé fait jouer un joueur simulé, sur la graine de la run aux bits
   inversés, qui ne meurt jamais : ses choix (équiper, reprendre, acheter) ne
   disent rien de ce qu'un joueur ferait ;
-- « cuivre » est un nom de travail.
+- « cuivre » est un nom de travail, et `BossDuJeu` le nom de travail du boss de
+  la run (le fichier d'essai du cœur nomme le sien `hurleur-de-fonte`).
