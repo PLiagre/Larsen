@@ -7,8 +7,8 @@ using Object = UnityEngine.Object;
 namespace Larsen.Captures
 {
     // La salle qui se joue (groupe « salle » : `-larsenScenario salle`), sept photos dans l'ordre de leur nom ; ce que
-    // l'une pose reste pour la suivante. La salle est celle de la scène, avec son fichier : rien n'est fabriqué à la main,
-    // les ennemis entrent par ses vagues. Un point se voit s'il tombe dans la photo hors de l'interface ; sinon il a son
+    // l'une pose reste pour la suivante. La salle est celle de la scène, avec son fichier, la salle du jeu, la run
+    // débranchée : rien n'est fabriqué à la main, les ennemis entrent par ses vagues. Un point se voit s'il tombe dans la photo hors de l'interface ; sinon il a son
     // repère au bord.
     //   - « a-depart » : toute l'arène, de loin. La salle attend : son cercle de départ, ses quatre entrées, sa porte
     //     fermée dans le bord nord, le mannequin qui porte son nom, et aucun ennemi. Le bandeau dit comment la lancer,
@@ -71,12 +71,14 @@ namespace Larsen.Captures
             var controle = Retrouver<ControleDuHeros>();
             var salle = Retrouver<ControleDeLaSalle>();
             var bandeau = Retrouver<BandeauDeLArene>();
-            var porte = Retrouver<Porte>();
-            if (salle.heros != controle || salle.porte != porte) throw new InvalidOperationException("la salle ne suit pas le héros ou la porte de la scène");
+            var porte = salle.porte;
+            if (salle.heros != controle || porte == null) throw new InvalidOperationException("la salle ne suit pas le héros, ou n'a pas de porte");
 
-            // La porte franchie ne recharge pas la scène sous les photos : la sortie compte ses appels.
+            // La porte franchie ne recharge pas la scène sous les photos : la sortie compte ses appels. La run est
+            // débranchée : la salle joue son propre fichier, la salle du jeu, d'un bout à l'autre.
             sorties = 0;
             salle.Sortir = () => sorties++;
+            salle.AvantDOuvrir = null;
             ecartDeJeu = camera.transform.position - controle.transform.position;
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
@@ -360,7 +362,7 @@ namespace Larsen.Captures
             var salle = Retrouver<ControleDeLaSalle>();
             var horloge = Retrouver<HorlogeDuMorceau>();
             var bandeau = Retrouver<BandeauDeLArene>();
-            var porte = Retrouver<Porte>();
+            var porte = salle.porte;
             if (source == null || salle.Etat != EtatDeLaSalle.Combat) throw new InvalidOperationException("la salle n'est pas restée en combat");
             double duree = 60.0 / horloge.reglages.tempo;
             double temps = (source.TempsDsp - horloge.Depart) / duree;

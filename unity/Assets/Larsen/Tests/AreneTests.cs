@@ -11,7 +11,8 @@ namespace Larsen.Tests
     // L'arène que le joueur ouvre : la première scène du build porte le héros, un mannequin, la caméra qui le
     // suit, l'éclat éteint, le morceau sur lequel ses gestes se jugent, l'anneau du temps sous lui, l'écran du
     // temps, fermé, un ennemi loin de lui avec sa zone cachée, la relance et l'écran de mort, la jauge de vie, le
-    // combo qui ouvre les couches du morceau, et le panneau des commandes. Aucune toile n'y est posée.
+    // combo qui ouvre les couches du morceau, et le panneau des commandes. Sa salle a deux portes dans le bord nord, et
+    // une run la fait jouer salle après salle. Aucune toile n'y est posée.
     public class AreneTests
     {
         static string PremiereScene()
@@ -163,8 +164,9 @@ namespace Larsen.Tests
         const string CHEMIN_DU_CATALOGUE = "Assets/Larsen/Ennemis/CatalogueDesEnnemis.asset";
         static readonly string[] ENTREES_DE_LA_SALLE = { "nord-est", "nord-ouest", "sud-est", "sud-ouest" };
 
+        // La salle part sur la salle du jeu, celle des essais d'une seule salle : la run lui fait charger les siennes en jeu.
         [Test]
-        public void LaSalleEstRelieeASonFichierAuCatalogueAuMorceauAuHerosEtASaPorte()
+        public void LaSalleEstRelieeASonFichierAuCatalogueAuMorceauAuHerosEtASesDeuxPortes()
         {
             var reglages = AssetDatabase.LoadAssetAtPath<ReglagesDeLaSalle>(SalleEnSceneTests.CHEMIN_DES_REGLAGES);
             var fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(SalleEnSceneTests.CHEMIN_DE_LA_SALLE_DU_JEU);
@@ -188,8 +190,9 @@ namespace Larsen.Tests
                 Assert.That(salle.depart.position.y, Is.EqualTo(0), "le cercle de départ n'est pas au sol");
                 Assert.That(salle.entrees.Select(e => e.name), Is.EquivalentTo(ENTREES_DE_LA_SALLE), "la salle n'a pas ses quatre entrées");
                 var portes = Dans<Porte>(scene);
-                Assert.That(portes, Has.Length.EqualTo(1), "l'arène doit porter une seule porte");
-                Assert.That(salle.porte, Is.SameAs(portes[0]), "la salle n'ouvre pas la porte de la scène");
+                Assert.That(portes, Has.Length.EqualTo(2), "l'arène doit porter deux portes");
+                Assert.That(new[] { salle.porte, salle.secondePorte }, Is.EquivalentTo(portes), "la salle n'ouvre pas les deux portes de la scène");
+                Assert.That(salle.porte, Is.Not.SameAs(salle.secondePorte), "la salle a deux fois la même porte");
                 Assert.That(salle.matiereDuCercle, Is.Not.Null.And.Not.SameAs(danger), "le cercle de départ n'a pas de matière, ou celle du danger");
                 Assert.That(salle.matiereDesEntrees, Is.Not.Null.And.Not.SameAs(danger), "les repères des entrées n'ont pas de matière, ou celle du danger");
                 Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la salle ne part pas en attente");
@@ -201,33 +204,89 @@ namespace Larsen.Tests
             });
         }
 
-        // La porte ferme le passage du bord nord : elle est entre ses deux pans, sans jour, et arrête le héros.
+        // Les deux portes ferment le bord nord : d'ouest en est, un pan, la porte, un pan, la seconde porte, un pan, chacun
+        // collé au suivant, sans jour, tous dans le bord. Les portes ont la même largeur, sont symétriques de part et d'autre
+        // du milieu (la première à l'ouest), fermées au départ, arrêtent le héros et se franchissent vers l'extérieur. Le
+        // seuil se pose entre elles, à sa distance devant leur milieu, dans la salle.
         [Test]
-        public void LaPorteFermeLePassageDuBordNord()
+        public void LesDeuxPortesFermentLeBordNordSansJourEtLeSeuilEstEntreElles()
         {
             DansLaScene(scene =>
             {
-                var porte = Dans<Porte>(scene)[0];
-                Physics.SyncTransforms();
-                Assert.That(porte.Ouverte, Is.False, "la porte est ouverte au départ");
-                var corps = porte.GetComponent<Collider>();
-                Assert.That(corps, Is.Not.Null, "la porte n'arrête personne");
-                Assert.That(corps.enabled, Is.True);
-                Assert.That(porte.GetComponent<Renderer>().enabled, Is.True, "la porte fermée ne se voit pas");
-                var bords = scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Transform>(true)).Where(t => t.name.StartsWith("Bord Nord")).ToList();
-                Assert.That(bords, Has.Count.EqualTo(2), "le bord nord n'a pas ses deux pans de part et d'autre de la porte");
-                float gauche = porte.transform.position.x - porte.transform.lossyScale.x / 2;
-                float droite = porte.transform.position.x + porte.transform.lossyScale.x / 2;
-                var ouest = bords.OrderBy(b => b.position.x).First();
-                var est = bords.OrderBy(b => b.position.x).Last();
-                Assert.That(ouest.position.x + ouest.lossyScale.x / 2, Is.EqualTo(gauche).Within(1e-3f), "un jour entre le pan ouest et la porte");
-                Assert.That(est.position.x - est.lossyScale.x / 2, Is.EqualTo(droite).Within(1e-3f), "un jour entre la porte et le pan est");
-                Assert.That(porte.transform.position.z, Is.EqualTo(ouest.position.z).Within(1e-3f), "la porte n'est pas dans le bord nord");
-                // Son axe z va vers l'extérieur de la salle : au-delà d'elle, plus loin du héros.
+                var salle = Dans<ControleDeLaSalle>(scene)[0];
                 var heros = Dans<ControleDuHeros>(scene)[0];
-                var auDela = porte.transform.position + porte.transform.forward * 2;
-                Assert.That(Vector3.Distance(auDela, heros.transform.position), Is.GreaterThan(Vector3.Distance(porte.transform.position, heros.transform.position)), "la porte se franchit vers l'intérieur de la salle");
-                Assert.That(porte.transform.lossyScale.x, Is.GreaterThan(2 * heros.Corps.radius * 2), "la porte est trop étroite pour le héros");
+                var seuil = Dans<ButinDuSeuil>(scene)[0];
+                Physics.SyncTransforms();
+                var portes = new[] { salle.porte, salle.secondePorte };
+                Assert.That(portes, Has.All.Not.Null, "la salle n'a pas ses deux portes");
+                foreach (var porte in portes)
+                {
+                    Assert.That(porte.Ouverte, Is.False, porte.name + " est ouverte au départ");
+                    var corps = porte.GetComponent<Collider>();
+                    Assert.That(corps, Is.Not.Null, porte.name + " n'arrête personne");
+                    Assert.That(corps.enabled, Is.True);
+                    Assert.That(porte.GetComponent<Renderer>().enabled, Is.True, porte.name + " fermée ne se voit pas");
+                    // Son axe z va vers l'extérieur de la salle : au-delà d'elle, plus loin du héros.
+                    var auDela = porte.transform.position + porte.transform.forward * 2;
+                    Assert.That(Vector3.Distance(auDela, heros.transform.position), Is.GreaterThan(Vector3.Distance(porte.transform.position, heros.transform.position)), porte.name + " se franchit vers l'intérieur de la salle");
+                    Assert.That(porte.transform.lossyScale.x, Is.GreaterThan(2 * heros.Corps.radius * 2), porte.name + " est trop étroite pour le héros");
+                }
+                Assert.That(salle.secondePorte.transform.lossyScale.x, Is.EqualTo(salle.porte.transform.lossyScale.x).Within(1e-3f), "les deux portes n'ont pas la même largeur");
+                Assert.That(salle.porte.transform.position.x, Is.LessThan(0), "la première porte n'est pas à l'ouest");
+                Assert.That(salle.secondePorte.transform.position.x, Is.EqualTo(-salle.porte.transform.position.x).Within(1e-3f), "les portes ne sont pas symétriques de part et d'autre du milieu");
+
+                var bords = scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Transform>(true)).Where(t => t.name.StartsWith("Bord Nord")).ToList();
+                Assert.That(bords, Has.Count.EqualTo(3), "le bord nord n'a pas ses trois pans autour des deux portes");
+                var suite = bords.Concat(portes.Select(p => p.transform)).OrderBy(t => t.position.x).ToList();
+                Assert.That(suite.Select(t => t.GetComponent<Porte>() != null), Is.EqualTo(new[] { false, true, false, true, false }), "le bord nord ne va pas d'un pan à une porte, à un pan, à une porte, à un pan");
+                for (int i = 1; i < suite.Count; i++)
+                {
+                    float droite = suite[i - 1].position.x + suite[i - 1].lossyScale.x / 2;
+                    float gauche = suite[i].position.x - suite[i].lossyScale.x / 2;
+                    Assert.That(gauche, Is.EqualTo(droite).Within(1e-3f), "un jour ou un chevauchement entre " + suite[i - 1].name + " et " + suite[i].name);
+                    Assert.That(suite[i].position.z, Is.EqualTo(suite[0].position.z).Within(1e-3f), suite[i].name + " n'est pas dans le bord nord");
+                }
+
+                var milieu = (salle.porte.transform.position + salle.secondePorte.transform.position) / 2;
+                milieu.y = salle.depart.position.y;
+                var point = seuil.PointDuSeuil();
+                Assert.That(Vector3.Distance(point, milieu), Is.EqualTo(seuil.reglages.distanceDuSeuil).Within(1e-4f), "le seuil n'est pas à sa distance du milieu des deux portes");
+                Assert.That(Vector3.Dot(milieu - point, salle.porte.transform.forward), Is.GreaterThan(0), "le seuil est hors de la salle");
+            });
+        }
+
+        // La run de la scène : une seule, reliée au fichier de run du jeu, aux douze salles livrées, à la salle, au héros, au
+        // morceau, à l'équipement et au seuil ; la relance la clôt. Le cœur accepte le fichier avec ces douze salles, et
+        // chaque salle avec les types du catalogue et les entrées de la scène.
+        [Test]
+        public void LaRunEstRelieeAuFichierDuJeuAuxDouzeSallesEtALaScene()
+        {
+            var fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(RunEnSceneTests.CHEMIN_DE_LA_RUN);
+            var catalogue = AssetDatabase.LoadAssetAtPath<CatalogueDesEnnemis>(CHEMIN_DU_CATALOGUE);
+            var livrees = RunEnSceneTests.SallesLivrees();
+            Assert.That(fichier, Is.Not.Null);
+            Assert.That(livrees, Has.Length.EqualTo(12));
+            DansLaScene(scene =>
+            {
+                var runs = Dans<ControleDeLaRun>(scene);
+                Assert.That(runs, Has.Length.EqualTo(1), "l'arène doit porter une seule run");
+                var run = runs[0];
+                var salle = Dans<ControleDeLaSalle>(scene)[0];
+                Assert.That(run.fichier, Is.SameAs(fichier), "la run ne lit pas le fichier de run du jeu");
+                Assert.That(run.salles, Is.EquivalentTo(livrees), "la run n'a pas les douze salles livrées");
+                Assert.That(run.salle, Is.SameAs(salle), "la run ne joue pas la salle de la scène");
+                Assert.That(run.heros, Is.SameAs(Dans<ControleDuHeros>(scene)[0]), "la run ne pose pas le héros de la scène");
+                Assert.That(run.horloge, Is.SameAs(Dans<HorlogeDuMorceau>(scene)[0]), "la run ne lit pas sa graine sur le morceau de la scène");
+                Assert.That(run.equipement, Is.SameAs(Dans<EquipementDuHeros>(scene)[0]), "la run ne donne pas son équipement au héros de la scène");
+                Assert.That(run.seuil, Is.SameAs(Dans<ButinDuSeuil>(scene)[0]), "la run ne pose pas ses objets sur le seuil de la scène");
+                Assert.That(Dans<Relance>(scene)[0].run, Is.SameAs(run), "la relance ne clôt pas la run de la scène");
+
+                var noms = run.salles.Select(f => f.name).ToList();
+                var plan = Larsen.Coeur.PlanDeRun.Lire(run.fichier.text, noms);
+                Assert.That(plan.NombreDeSalles, Is.EqualTo(12));
+                var entrees = salle.entrees.Select(e => e.name).ToList();
+                foreach (var fichierDeSalle in run.salles)
+                    Assert.DoesNotThrow(() => Larsen.Coeur.Salle.Lire(fichierDeSalle.text, catalogue.Noms(), entrees), "le cœur refuse " + fichierDeSalle.name + " avec le catalogue et les entrées de la scène");
             });
         }
 
@@ -452,7 +511,7 @@ namespace Larsen.Tests
                 Assert.That(seuil.salle, Is.SameAs(salle), "le seuil n'attend pas le nettoyage de la salle de la scène");
                 Assert.That(seuil.salle.porte, Is.Not.Null, "la salle du seuil n'a pas de porte devant laquelle poser l'objet");
                 Assert.That(seuil.heros, Is.SameAs(heros), "le seuil ne lit pas le bouton du héros de la scène");
-                Assert.That(seuil.horloge, Is.SameAs(Dans<HorlogeDuMorceau>(scene)[0]), "le seuil ne tire pas sur l'horloge du morceau de la scène");
+                Assert.That(seuil.horloge, Is.SameAs(Dans<HorlogeDuMorceau>(scene)[0]), "le seuil ne sonne pas sur l'horloge du morceau de la scène");
                 Assert.That(seuil.equipement, Is.SameAs(equipement), "le seuil n'équipe pas l'équipement de la scène");
                 Assert.That(seuil.reglages, Is.SameAs(reglages), "le seuil n'a pas les réglages du butin livrés");
                 Assert.That(seuil.matiere, Is.SameAs(matiere), "l'objet du seuil n'a pas sa matière");
