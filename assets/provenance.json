@@ -45,6 +45,23 @@
       "ia_generative": false,
       "date": "2026-12-02",
       "prompt": "Armure commune légère et fonctionnelle « Gilet de cuir brut » (+0 couche musicale, +1 m de dash) pour Larsen : gilet-brigandine nordique sans manches en pans de cuir brut tanné sombre ardoise/brun très désaturé et mat à coutures épaisses apparentes et tassettes évasées à fente frontale en V, renforcé aux épaules par deux demi-spallières asymétriques en tôle d'acier froide (double lame articulée sur l'épaule d'attaque, garde courte biseautée sur l'épaule d'arme) et fermé sur le torse par trois sangles sombres croisées à boucles ouvertes en acier clair. Liseré gris-bleu glacier assorti à la rareté commune (ReglagesDuButin), sans aucun composant lumineux ni couleur danger. Monté sur un trépied minimal en fer forgé froid (hauteur 0,65 m, base posée à Z = 0, face avant -Y). Génération 100 % procédurale sous Blender 5.2 LTS (bpy), droits commerciaux propres, sans IA générative."
+    },
+    {
+      "id": "sfx-impact-frappe",
+      "categorie": "son",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-frappe.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-frappe_v2.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-frappe_v3.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-frappe_v4.wav"
+      ],
+      "outil": "synthese",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-02",
+      "prompt": "Banque de 4 variations de SFX d'impact de frappe mêlée (mono WAV PCM 16 bits, 48 kHz, 0,24 s) pour Larsen : timbre percussif court, dense et viscéral mêlant peau de tambour de guerre tendue (balayage sub-grave 165 → 44 Hz, déclin 165 ms) et choc de fer froid industriel sur armure (corps métallique triangle 410 → 290 Hz, résonance d'acier courte et mate par partiel inharmonique 715 → 560 Hz sans queue traînante, et double transitoire granuleux passe-bas à 2 400 Hz et 4 200 Hz). Conçu pour percer au-dessus du mix viking électro 4 couches tout en restant clairement distinct de la note cristalline de geste juste (1 320 Hz, SonDeReussite) et des annonces ennemies (82 Hz, 220 Hz, 880 Hz). Synthèse procédurale déterministe 100 % locale à 0 €, sans IA générative."
     }
   ]
 }

@@ -16,7 +16,13 @@ MonoBehaviour:
   modelesEnnemis:
   - type: contact
     modele: {fileID: 919132149155446097, guid: 34142c1cea879e142a445cec32a54bbe, type: 3}
-  sons: []
+  sons:
+  - cle: impact
+    clips:
+    - {fileID: 8300000, guid: 806eb515e0c441b4b8a025ffd355e86e, type: 3}
+    - {fileID: 8300000, guid: dba030078aa3a8a4aac136cd195ae197, type: 3}
+    - {fileID: 8300000, guid: 191a3258617bff14c8f81d053ae48a85, type: 3}
+    - {fileID: 8300000, guid: b846e69e59d162d4591133ce82f8bb9c, type: 3}
   objets:
   - cle: objet:gilet-de-cuir-brut
     modele: {fileID: 919132149155446097, guid: 36340e640d8399e44960fb46b0d55839, type: 3}
