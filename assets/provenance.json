@@ -2,6 +2,21 @@
   "version": 1,
   "assets": [
     {
+      "id": "ennemi-contact",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/ennemis/ennemi-contact.fbx",
+        "unity/Assets/Larsen/Assets/3d/ennemis/ennemi-contact.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-02",
+      "prompt": "Modèle 3D stylisé original de l'ennemi de contact de Larsen : pillard cyber-nordique de mêlée des clans de la ferraille, corps compact tendu et penché vers l'avant pour la charge, casque-masque anguleux avancé en mâchoire et groin de fer avec visière cyber glacée, épaulières crantées étroites, avant-bras droit prolongé en lame-griffe brutale de contact à vérin hydraulique, ampli-résonateur dorsal compact à doubles ailerons et petit tambour-cylindre de peau cabossé sanglé à la taille. Matériaux PBR stylisés sombres et froids (fer forgé bleu ardoise, tôle rouillée très terne et désaturée, sangles charbon, acier froid clair sur le tranchant, peau de tambour givrée, optique cyan glacé) strictement hors de la famille de couleur du danger ennemi. Maillage 100 % procédural Blender 5.2 LTS (bpy), hauteur 2,0 m, largeur <= 1,1 m, face avant -Y (+Z Unity), pivot centré XY et pieds à Z = 0, LOD1 50 % et LOD2 25 %."
+    },
+    {
       "id": "heros-guerrier",
       "categorie": "3d",
       "fichiers": [
