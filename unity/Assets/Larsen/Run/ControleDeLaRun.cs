@@ -227,6 +227,11 @@ namespace Larsen
                     RamenerLeHeros();
                     salle.OuvrirLaHalte(run.Portes.Count);
                     break;
+                case EtatDeRun.Finie:
+                    // L'écran de fin a la parole : les portes restent ouvertes, mais ne se repèrent plus au bord de l'écran.
+                    if (salle.porte != null) salle.NePlusReperer(salle.porte.transform);
+                    if (salle.secondePorte != null) salle.NePlusReperer(salle.secondePorte.transform);
+                    break;
             }
             UnePorteEstPassee?.Invoke();
         }

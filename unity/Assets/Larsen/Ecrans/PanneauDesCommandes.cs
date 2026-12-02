@@ -22,7 +22,7 @@ namespace Larsen
     //     une seule rangée de hauteur ; il n'est pas dans `Textes`. Il reste, salle nettoyée et à la halte comprises, jusqu'à
     //     la mort du héros : la run n'est plus partie, le panneau revient entier et le rappel se cache. Sans run reliée, le
     //     panneau se cache pendant le combat de sa salle et revient salle nettoyée. Tant qu'un écran a pris la main, tout est
-    //     caché.
+    //     caché : la pause ouverte, et l'écran de fin, qu'une run reliée et finie ouvre.
     //   - Chaque texte a une hauteur fixe : les rangées de sa ligne (deux quand le temps lui donne quelque chose, une sinon)
     //     fois la hauteur d'une rangée. Le rectangle du panneau se calcule de ces réglages et du nombre de lignes, jamais de
     //     l'écran ni du texte mesuré.
@@ -149,7 +149,8 @@ namespace Larsen
             var canvas = Toile;
             if (canvas == null || heros == null) return;
             bool partie = run != null ? run.Partie : salle != null && salle.EnCombat;
-            var (toileAllumee, panneauMontre, rappelMontre) = CeQuiSeVoit(heros.EntreesCoupees, partie);
+            // La run finie a son écran : il couvre le panneau comme une pause ouverte.
+            var (toileAllumee, panneauMontre, rappelMontre) = CeQuiSeVoit(heros.EntreesCoupees || (run != null && run.Finie), partie);
             canvas.enabled = toileAllumee;
             if (fond != null) fond.enabled = panneauMontre;
             foreach (var texte in textes) texte.enabled = panneauMontre;

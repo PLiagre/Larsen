@@ -276,7 +276,7 @@ namespace Larsen
 
         // Le point d'écran de `point`, devant la caméra, sur un écran de `largeur` × `hauteur` pixels : la projection de
         // `PanneauDesCommandes.PointALEcran`, sans la ramener dans l'écran, pour qu'un point au-delà d'un bord y reste.
-        static Vector2 PointALEcran(Camera camera, int largeur, int hauteur, Vector3 point)
+        internal static Vector2 PointALEcran(Camera camera, int largeur, int hauteur, Vector3 point)
         {
             var projection = Matrix4x4.Perspective(camera.fieldOfView, (float)largeur / hauteur, camera.nearClipPlane, camera.farClipPlane);
             var clip = projection * camera.worldToCameraMatrix * new Vector4(point.x, point.y, point.z, 1);

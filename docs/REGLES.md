@@ -3572,8 +3572,11 @@ test garde ce tableau égal à l'asset.
 | durée de la note | `dureeDeLaNote` | 0,3 s |
 | volume de la note | `volumeDeLaNote` | 0,5 de la pleine échelle |
 | taille du texte des mots au-dessus des portes | `tailleDuTexteDesMots` | 20 points |
-| hauteur des mots au-dessus du centre de la porte | `hauteurDesMots` | 2 m |
+| hauteur des mots au-dessus du centre de la porte | `hauteurDesMots` | 3,5 m |
 | rembourrage d'un mot, dans son fond | `rembourrageDesMots` | 6 pixels |
+| largeur du fond d'un mot | `largeurDUnMot` | 120 pixels |
+| hauteur du fond d'un mot | `hauteurDUnMot` | 34 pixels |
+| écart gardé entre un mot et l'interface ou le bord de l'écran | `margeDesMots` | 8 pixels |
 
 Les couleurs du compteur et des mots des portes sont froides, jamais celle du
 danger.

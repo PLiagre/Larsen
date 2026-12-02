@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Larsen.Coeur;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -17,7 +18,8 @@ namespace Larsen.Tests
     // Le bandeau de l'arène : une phrase sur un fond plein, dans le coin haut droit de l'écran, sur une toile fabriquée une seule
     // fois, sous celle de la pause, sans entrée. Il dit le rang de la salle dans la run et son état (le compte, la vague, sa
     // fin), « Halte » à la halte, sans phrase de règle ; sans run, l'état seul, et rien tant que la salle attend. Il se cache
-    // sans salle, tant qu'un écran a pris la main, et quand le héros est tombé : l'écran de mort le dit. Son rectangle se calcule de ses
+    // sans salle, tant qu'un écran a pris la main, quand le héros est tombé (l'écran de mort le dit) et quand la run reliée est
+    // finie (l'écran de fin le dit). Son rectangle se calcule de ses
     // réglages, son texte y tient, et sa géométrie se prouve avec la caméra de la scène : à plusieurs résolutions, il ne
     // couvre ni le héros, ni le disque de sol autour de lui, ni la jauge de vie, ni le cercle de départ de la salle. La
     // salle du montage n'a pas de morceau : elle attend. Le bandeau qui la suit de vague en vague se prouve avec elle,
@@ -466,6 +468,96 @@ namespace Larsen.Tests
                 var fautes = PanneauDesCommandes.Fautes(BandeauDeLArene.Rectangle(reglages, 1280, 720), pivot, autour);
                 Assert.That(fautes, Is.Not.Empty, "un bandeau douze fois plus haut ne couvre rien : la preuve ne sait pas échouer");
             });
+        }
+
+        // ------------------------------- la run finie
+
+        sealed class SourceAudioPosee : ISourceAudio
+        {
+            public double TempsDsp { get; set; }
+            public int Frequence => 48000;
+        }
+
+        // Une source qui ne joue rien : l'horloge ne se recale pas sur elle.
+        sealed class SortieMuette : ISortieDuMorceau
+        {
+            public long Position => 0;
+            public bool Joue => false;
+            public void Programmer(AudioClip clip, double depart) { }
+            public void Arreter() { }
+        }
+
+        // Rouge d'abord : relié à une run partie, le bandeau dit le rang de la salle ; une fois la run finie (la dernière porte
+        // prise), il se tait, la toile éteinte : l'écran de fin a la parole.
+        [Test]
+        public void UneRunFinieCacheLeBandeauQuiLaDisaitPartie()
+        {
+            const double TEMPS_DE_L_ENTREE = 8;
+            var temps = HorlogeDuMorceauTests.ReglagesLivres();
+            fichiers.Add(temps);
+            var horloge = Poser(new GameObject("Morceau d'essai", typeof(AudioSource))).AddComponent<HorlogeDuMorceau>();
+            horloge.reglages = temps;
+            horloge.UtiliserLesPreferences(new PreferencesDuTemps(temps, null));
+            horloge.FabriqueDesSorties = (c, audio) => new SortieMuette();
+            var source = new SourceAudioPosee { TempsDsp = 10 };
+            Assert.That(horloge.Demarrer(source), Is.True);
+            controle.horloge = horloge;
+
+            var depart = Poser(new GameObject("Départ"));
+            depart.transform.SetParent(salle.transform, false);
+            salle.depart = depart.transform;
+            var entree = Poser(new GameObject("nord-est"));
+            entree.transform.SetParent(salle.transform, false);
+            entree.transform.localPosition = new Vector3(7, 0, 7);
+            salle.entrees = new[] { entree.transform };
+            salle.horloge = horloge;
+            var equipement = Poser(new GameObject("Équipement d'essai")).AddComponent<EquipementDuHeros>();
+            equipement.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+
+            const string SALLE_DE_LA_RUN = "vague apres 2 : contact@nord-est\n";
+            var run = Poser(new GameObject("Run d'essai")).AddComponent<ControleDeLaRun>();
+            run.fichier = Fichier("serie 2 : premiere seconde\ngain salle 10\ngain cuivre 30\nprix commun 20\nprix rare 45\nprix legendaire 90\n");
+            run.salles = new[] { Nommer(Fichier(SALLE_DE_LA_RUN), "premiere"), Nommer(Fichier(SALLE_DE_LA_RUN), "seconde") };
+            run.salle = salle;
+            run.heros = controle;
+            run.horloge = horloge;
+            run.equipement = equipement;
+            run.Brancher();
+            bandeau.run = run;
+
+            double dureeDUnTemps = 60.0 / temps.tempo;
+            void Image(double t)
+            {
+                source.TempsDsp = horloge.Depart + t * dureeDUnTemps;
+                salle.Actualiser();
+                run.Actualiser();
+                bandeau.Actualiser();
+            }
+            Image(TEMPS_DE_L_ENTREE - 1);
+            Assert.That(run.Partie, Is.False, "la run est partie avant le cercle : le test ne prouve rien");
+            controle.Placer(salle.depart.position + Vector3.up);
+            Physics.SyncTransforms();
+            Image(TEMPS_DE_L_ENTREE + 0.5);
+            Assert.That(run.Partie, Is.True, "le héros dans le cercle ne fait pas partir la run : le test ne prouve rien");
+            Assert.That(bandeau.Visible, Is.True, "le bandeau se tait pendant la run : le test ne prouve rien");
+            Assert.That(bandeau.Phrase, Does.StartWith("Salle 1 sur 2"));
+
+            while (run.Run.Etat != EtatDeRun.Finie)
+            {
+                if (run.Run.Etat == EtatDeRun.EnSalle) run.Run.Nettoyer();
+                run.Run.Prendre(run.Run.Portes.Count - 1);
+            }
+            Assert.That(run.Finie, Is.True, "la run n'est pas finie : le test ne prouve rien");
+            bandeau.Actualiser();
+            Assert.That(bandeau.Visible, Is.False, "le bandeau parle une fois la run finie : l'écran de fin a la parole");
+            Assert.That(bandeau.Phrase, Is.EqualTo(""));
+            Assert.That(bandeau.Toile.enabled, Is.False, "le bandeau sans phrase laisse son fond à l'écran");
+        }
+
+        static TextAsset Nommer(TextAsset fichier, string nom)
+        {
+            fichier.name = nom;
+            return fichier;
         }
     }
 }

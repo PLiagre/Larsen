@@ -219,8 +219,8 @@ namespace Larsen.Tests
         const double PAS = 0.25;
 
         // Rouge d'abord : relié à une run, le panneau est entier avant son départ ; une fois partie, il ne laisse que le
-        // rappel, pendant le combat comme salle nettoyée ; la pause ouverte cache tout ; la mort et la relance le rendent
-        // entier.
+        // rappel, pendant le combat comme salle nettoyée ; la pause ouverte cache tout, et la run finie aussi (l'écran de fin
+        // a la parole) ; la mort et la relance le rendent entier.
         [Test]
         public void LePanneauSeCacheDesLeDepartDeLaRunNeLaisseQueLeRappelEtRevientEntierApresLaMort()
         {
@@ -318,6 +318,17 @@ namespace Larsen.Tests
             Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Nettoyee), "la salle n'est pas nettoyée : le test ne prouve rien");
             Assert.That(run.Partie, Is.True);
             VoirLeRappelSeul("la salle nettoyée");
+
+            // La run du cœur menée à sa fin, salle après salle : l'écran de fin ouvre, le panneau et le rappel se taisent.
+            while (run.Run.Etat != EtatDeRun.Finie)
+            {
+                if (run.Run.Etat == EtatDeRun.EnSalle) run.Run.Nettoyer();
+                run.Run.Prendre(run.Run.Portes.Count - 1);
+            }
+            Assert.That(run.Finie, Is.True, "la run n'est pas finie : le test ne prouve rien");
+            panneau.Actualiser();
+            Assert.That(panneau.Toile.enabled, Is.False, "la run finie, la toile reste allumée sous l'écran de fin");
+            Assert.That(panneau.Visible || panneau.RappelVisible, Is.False, "la run finie, le panneau ou le rappel reste affiché sous l'écran de fin");
 
             controle.Recevoir(controle.PointsDeVie);
             Assert.That(controle.Tombe, Is.True);

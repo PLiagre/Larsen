@@ -13,8 +13,9 @@ namespace Larsen
     //     la salle. Tant qu'elle attend, le rang seul ; pendant le compte des temps avant la première vague, ce compte ;
     //     en combat, la vague où l'on en est ; nettoyée, sa fin. À la halte, un seul mot.
     //   - Sans run : l'état de la salle seul (le compte, la vague, la fin), et rien tant qu'elle attend.
-    //   - Sans salle, avec une salle ou une run que le cœur refuse, tant qu'un écran a pris la main (la pause ouverte) et
-    //     quand le héros est tombé (l'écran de mort le dit), il est caché.
+    //   - Sans salle, avec une salle ou une run que le cœur refuse, tant qu'un écran a pris la main (la pause ouverte),
+    //     quand le héros est tombé (l'écran de mort le dit) et quand la run reliée est finie (l'écran de fin le dit), il est
+    //     caché.
     //   - La phrase commence par une majuscule.
     // Le fond est opaque, dans les couleurs froides du panneau des commandes, hors de la famille du danger. Il ne reçoit
     // aucune entrée. Sa toile passe sous celle de la pause. Son rectangle se calcule de ses réglages et de la taille de
@@ -146,7 +147,8 @@ namespace Larsen
             // Une salle ou une run refusée ne se joue pas : le bandeau ne promet rien d'elle.
             bool avecRun = run != null && run.Plan != null;
             bool jouable = (run == null || avecRun) && salle != null && salle.enabled && salle.gameObject.activeInHierarchy && salle.Preparer();
-            Phrase = PhraseAMontrer(heros.EntreesCoupees, heros.Tombe, jouable ? salle.Etat : (EtatDeLaSalle?)null,
+            // La run finie a son écran : il parle à la place du bandeau, comme une pause ouverte.
+            Phrase = PhraseAMontrer(heros.EntreesCoupees || (run != null && run.Finie), heros.Tombe, jouable ? salle.Etat : (EtatDeLaSalle?)null,
                 jouable ? salle.VaguesParties : 0, jouable ? salle.NombreDeVagues : 0,
                 jouable ? salle.TempsAvantLaProchaineVague : 0,
                 avecRun ? run.NumeroDeLaSalle : 0, avecRun ? run.NombreDeSalles : 0, jouable && salle.EnHalte);

@@ -21,7 +21,10 @@ MonoBehaviour:
   dureeDeLaNote: 0.3
   volumeDeLaNote: 0.5
   tailleDuTexteDesMots: 20
-  hauteurDesMots: 2
+  hauteurDesMots: 3.5
   rembourrageDesMots: 6
+  largeurDUnMot: 120
+  hauteurDUnMot: 34
+  margeDesMots: 8
   couleurDesMots: {r: 0.85, g: 0.93, b: 1, a: 1}
   couleurDuFondDesMots: {r: 0.09, g: 0.12, b: 0.18, a: 1}

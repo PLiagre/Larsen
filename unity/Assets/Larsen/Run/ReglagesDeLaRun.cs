@@ -37,6 +37,12 @@ namespace Larsen
         public float hauteurDesMots;
         [Tooltip("px : entre un mot et le bord de son fond")]
         public float rembourrageDesMots;
+        [Tooltip("px : la largeur du fond d'un mot, jamais mesurée sur le texte")]
+        public float largeurDUnMot;
+        [Tooltip("px : la hauteur du fond d'un mot, jamais mesurée sur le texte")]
+        public float hauteurDUnMot;
+        [Tooltip("px : l'écart gardé entre un mot et l'interface ou le bord de l'écran")]
+        public float margeDesMots;
         [Tooltip("la couleur du texte des mots : froide, jamais celle du danger")]
         public Color couleurDesMots;
         [Tooltip("la couleur du fond des mots : froide et sombre, jamais celle du danger")]

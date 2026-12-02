@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using Larsen.Coeur;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
@@ -33,6 +35,14 @@ namespace Larsen.Tests
     //     « 0 cuivre » après la mort. Il est à droite des cases, à leur hauteur, sans les toucher ; sa toile ne reçoit
     //     aucune entrée et passe sous la pause et l'écran de mort.
     //   - La durée de la run est celle de l'horloge audio, pauses retirées, au temps près, et s'arrête à la fin.
+    //   - Les mots des portes, reliés à la run, à la salle et à une caméra posée au-dessus de la salle, disent à chaque
+    //     salle nettoyée et à chaque halte exactement le mot de chaque porte proposée (« cuivre », le nom d'un emplacement,
+    //     « halte » après la quatrième salle, « fin » après la douzième) ; ils se taisent en combat, la pause ouverte, le
+    //     héros tombé, la caméra tournée ailleurs, la run finie et après la mort.
+    //   - L'écran de fin s'ouvre à la dernière porte et pas avant, dit les douze salles, la durée de l'horloge (pause
+    //     retirée) et le meilleur combo ; son geste, après le délai, ramène la première salle en attente, les cases et la
+    //     bourse vides, puis une nouvelle run part sur une graine neuve. Ce geste, par les vraies entrées, ne fait ni dasher
+    //     ni frapper le héros. Le bandeau et le panneau des commandes se taisent sous lui.
     public class RunEnSceneTests : InputTestFixture
     {
         public const string CHEMIN_DE_LA_RUN = "Assets/Larsen/Run/RunDuJeu.txt";
@@ -54,6 +64,9 @@ namespace Larsen.Tests
         // Les gestes justes qui font monter le combo et charger l'ultime avant de passer une porte.
         const int GESTES = 3;
         const string HALTE = "halte";
+        // La taille de l'écran sur lequel les mots se placent.
+        const int LARGEUR_DE_L_ECRAN = 1600, HAUTEUR_DE_L_ECRAN = 900;
+        const float IMAGE_S = 1f / 60f;
         static readonly string[] NOMS_DES_SALLES = Enumerable.Range(1, 3).SelectMany(s => Enumerable.Range(1, 4).Select(r => "serie-" + s + "-salle-" + r)).ToArray();
 
         sealed class SourceAudioPosee : ISourceAudio
@@ -89,6 +102,9 @@ namespace Larsen.Tests
         BourseDuHeros bourse;
         Relance relance;
         ControleDeLaRun run;
+        MotsDesPortes mots;
+        EcranDeFin fin;
+        Camera vue;
         SourceAudioPosee source;
         double atteint;
         readonly List<Object> aDetruire = new List<Object>();
@@ -186,6 +202,25 @@ namespace Larsen.Tests
             relance.run = run;
             relance.Brancher();
 
+            // La caméra des mots : au-dessus de la salle d'essai, tournée vers ses portes.
+            vue = Poser(new GameObject("Caméra d'essai")).AddComponent<Camera>();
+            vue.transform.position = AILLEURS + new Vector3(0, 12, 2);
+            vue.transform.LookAt(AILLEURS + new Vector3(0, 0.5f, 10));
+
+            mots = Poser(new GameObject("Mots d'essai")).AddComponent<MotsDesPortes>();
+            mots.reglages = reglagesDeLaRun;
+            mots.run = run;
+            mots.salle = salle;
+            mots.heros = controle;
+            mots.vue = vue;
+
+            fin = Poser(new GameObject("Écran de fin d'essai")).AddComponent<EcranDeFin>();
+            fin.horloge = horloge;
+            fin.heros = controle;
+            fin.combo = combo;
+            fin.relance = relance;
+            fin.run = run;
+
             Physics.SyncTransforms();
             Image(TEMPS_DE_L_ENTREE - 1);
         }
@@ -259,6 +294,8 @@ namespace Larsen.Tests
             run.Actualiser();
             cases.Actualiser();
             bourse.Actualiser();
+            mots.Actualiser(LARGEUR_DE_L_ECRAN, HAUTEUR_DE_L_ECRAN);
+            fin.Avancer(0, false, false);
         }
 
         // Joue une image tous les quarts de temps, du temps `de` au temps `a`.
@@ -367,6 +404,54 @@ namespace Larsen.Tests
             for (int i = 0; i < portes.Count; i++)
                 if (portes[i].Recompense.HasValue && portes[i].Recompense.Value.Nature == voulue) return i;
             return portes.Count - 1;
+        }
+
+        // Le mot que dit une porte de la run, écrit à part de `MotsDesPortes.Mot` : « halte », « fin », « cuivre », ou le nom
+        // de l'emplacement de l'objet promis.
+        static string MotAttendu(PorteDeRun porte)
+        {
+            if (porte.Destination == DestinationDePorte.Halte) return "halte";
+            if (porte.Destination == DestinationDePorte.Fin) return "fin";
+            var promesse = porte.Recompense.Value;
+            return promesse.Nature == NatureDeRecompense.Cuivre ? "cuivre" : promesse.Emplacement;
+        }
+
+        // Joue la run partie jusqu'à sa fin, une salle ou une halte après l'autre : la salle nettoyée, l'objet équipé, puis
+        // `aLaPorte` à l'image où les portes sont ouvertes, avant que le héros en passe une. Le héros passe tour à tour la
+        // porte du cuivre et celle d'un objet.
+        void JouerLaRunJusquALaFin(Action<string> aLaPorte)
+        {
+            int choix = 0;
+            while (!run.Finie)
+            {
+                string ou;
+                if (run.Run.Etat == EtatDeRun.EnSalle)
+                {
+                    ou = "salle " + run.NumeroDeLaSalle;
+                    Assert.That(mots.Mots, Is.Empty, "un mot se montre pendant le combat, " + ou);
+                    Nettoyer();
+                    if (seuil.AuSol != null) EquiperAuSeuil();
+                }
+                else
+                {
+                    ou = "halte après la salle " + run.NumeroDeLaSalle;
+                    Jouer(atteint + PAS, atteint + TEMPS_A_LA_HALTE);
+                }
+                aLaPorte(ou);
+                Franchir(Choisir(run.Run.Portes, choix++));
+            }
+        }
+
+        // Mène la run du cœur jusqu'à sa fin sans jouer ses salles : chaque salle nettoyée, la dernière porte prise ; puis une
+        // image.
+        void FinirLaRunParLeCoeur()
+        {
+            while (run.Run.Etat != EtatDeRun.Finie)
+            {
+                if (run.Run.Etat == EtatDeRun.EnSalle) run.Run.Nettoyer();
+                run.Run.Prendre(run.Run.Portes.Count - 1);
+            }
+            Image(atteint + PAS);
         }
 
         // ------------------------------- le fichier du jeu
@@ -529,6 +614,7 @@ namespace Larsen.Tests
             }
 
             Assert.That(run.Finie, Is.True, "la dernière porte ne finit pas la run");
+            Assert.That(salle.PointsAReperer, Is.Empty, "sous l'écran de fin, une porte ouverte est encore repérée au bord de l'écran");
             Assert.That(jouees, Is.EqualTo(attendues), "la run ne traverse pas les salles et les haltes dans l'ordre du cœur");
             Assert.That(run.Run.Recit.Lignes(), Is.EqualTo(reference.Recit.Lignes()), "le récit de la run n'est pas celui du cœur");
             Assert.That(cuivrePris && objetPris && secondePrise, Is.True,
@@ -857,6 +943,388 @@ namespace Larsen.Tests
             double joue = (atteint - depart) * DureeDUnTemps;
             Assert.That(run.Duree, Is.EqualTo(joue - TEMPS_DE_PAUSE * DureeDUnTemps).Within(DureeDUnTemps), "la durée de la run n'est pas celle de l'horloge, pause retirée");
             Assert.That(joue - run.Duree, Is.GreaterThan((TEMPS_DE_PAUSE - 1) * DureeDUnTemps), "la pause est comptée dans la durée de la run");
+        }
+
+        // ------------------------------- les mots des portes
+
+        // Rouge d'abord : à chaque salle nettoyée et à chaque halte de la run entière, les mots sont exactement ceux des
+        // portes que la run propose, dans l'ordre des portes (« halte » après la quatrième salle, « fin » après la douzième),
+        // chacun sur une place qui tient à l'écran ; l'échantillon voit du cuivre, un emplacement, la halte et la fin.
+        [Test]
+        public void LesMotsDisentExactementLaPromesseDeChaquePorteALaSalleNettoyeeEtALaHalte()
+        {
+            Assert.That(mots.Mots, Is.Empty, "un mot se montre avant la run");
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            Assert.That(mots.Mots, Is.Empty, "un mot se montre au départ de la run");
+            var vus = new HashSet<string>();
+            bool haltes = false, fins = false;
+            int passages = 0;
+            JouerLaRunJusquALaFin(ou =>
+            {
+                passages++;
+                var portes = run.Run.Portes;
+                Assert.That(mots.Mots, Is.EqualTo(portes.Select(MotAttendu).ToList()), "les mots ne sont pas ceux des portes proposées, " + ou);
+                Assert.That(mots.Places, Has.Count.EqualTo(portes.Count), "un mot n'a pas de place, " + ou);
+                foreach (var place in mots.Places)
+                {
+                    Assert.That(place.xMin, Is.GreaterThanOrEqualTo(0f).And.LessThanOrEqualTo(LARGEUR_DE_L_ECRAN - place.width), "un mot sort de l'écran, " + ou);
+                    Assert.That(place.yMin, Is.GreaterThanOrEqualTo(0f).And.LessThanOrEqualTo(HAUTEUR_DE_L_ECRAN - place.height), "un mot sort de l'écran, " + ou);
+                    Assert.That(place.width, Is.EqualTo(reglagesDeLaRun.largeurDUnMot), "un mot n'a pas la largeur du réglage, " + ou);
+                    Assert.That(place.height, Is.EqualTo(reglagesDeLaRun.hauteurDUnMot), "un mot n'a pas la hauteur du réglage, " + ou);
+                }
+                var ecrits = mots.Toile.GetComponentsInChildren<UnityEngine.UI.Text>(false).Select(x => x.text).ToList();
+                Assert.That(ecrits, Is.EqualTo(portes.Select(MotAttendu).ToList()), "la toile n'écrit pas les mots des portes, " + ou);
+                foreach (var porteProposee in portes) vus.Add(MotAttendu(porteProposee));
+                if (portes.Any(p => p.Destination == DestinationDePorte.Halte))
+                {
+                    haltes = true;
+                    Assert.That(run.NumeroDeLaSalle, Is.EqualTo(4).Or.EqualTo(8), "une porte vers la halte ailleurs qu'après la quatrième salle d'une série, " + ou);
+                    Assert.That(mots.Mots, Does.Contain("halte"), ou);
+                }
+                if (portes.Any(p => p.Destination == DestinationDePorte.Fin))
+                {
+                    fins = true;
+                    Assert.That(run.NumeroDeLaSalle, Is.EqualTo(12), "une porte vers la fin ailleurs qu'après la douzième salle, " + ou);
+                    Assert.That(mots.Mots, Does.Contain("fin"), ou);
+                }
+            });
+            Assert.That(passages, Is.EqualTo(14), "la run ne passe pas par douze salles et deux haltes");
+            Assert.That(haltes && fins, Is.True, "l'échantillon n'a vu ni la porte de la halte ni celle de la fin : il ne prouve rien");
+            Assert.That(vus, Does.Contain("cuivre"), "l'échantillon n'a pas vu de porte « cuivre »");
+            Assert.That(vus.Any(m => m == "arme" || m == "armure" || m == "talisman"), Is.True, "l'échantillon n'a vu aucun nom d'emplacement");
+            Assert.That(mots.Mots, Is.Empty, "un mot reste montré une fois la run finie");
+        }
+
+        // Les mots se taisent tant que la salle n'est pas nettoyée, la pause ouverte, le héros tombé, la caméra tournée vers
+        // l'arrière, et après la mort ; ils reviennent quand la cause cesse.
+        [Test]
+        public void LesMotsSeTaisentPendantLeCombatLaPauseLaChuteUneCameraTourneeAilleursEtApresLaMort()
+        {
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            Assert.That(mots.Mots, Is.Empty, "un mot se montre pendant le combat");
+            Nettoyer();
+            Assert.That(mots.Mots, Is.Not.Empty, "la salle nettoyée ne montre aucun mot : le test ne prouve rien");
+            Assert.That(mots.Toile.enabled, Is.True);
+
+            controle.CouperLesEntrees(true);
+            mots.Actualiser(LARGEUR_DE_L_ECRAN, HAUTEUR_DE_L_ECRAN);
+            Assert.That(mots.Mots, Is.Empty, "les mots restent sous la pause");
+            Assert.That(mots.Toile.enabled, Is.False, "la toile des mots reste allumée sous la pause");
+            controle.CouperLesEntrees(false);
+            mots.Actualiser(LARGEUR_DE_L_ECRAN, HAUTEUR_DE_L_ECRAN);
+            Assert.That(mots.Mots, Is.Not.Empty, "la pause refermée, les mots ne reviennent pas");
+
+            var regard = vue.transform.rotation;
+            vue.transform.rotation = Quaternion.LookRotation(-vue.transform.forward);
+            mots.Actualiser(LARGEUR_DE_L_ECRAN, HAUTEUR_DE_L_ECRAN);
+            Assert.That(mots.Mots, Is.Empty, "un mot se montre derrière la caméra");
+            vue.transform.rotation = regard;
+            mots.Actualiser(LARGEUR_DE_L_ECRAN, HAUTEUR_DE_L_ECRAN);
+            Assert.That(mots.Mots, Is.Not.Empty);
+
+            controle.Recevoir(controle.PointsDeVie);
+            Assert.That(controle.Tombe, Is.True);
+            mots.Actualiser(LARGEUR_DE_L_ECRAN, HAUTEUR_DE_L_ECRAN);
+            Assert.That(mots.Mots, Is.Empty, "les mots restent sous l'écran de mort");
+            relance.Relancer();
+            Image(atteint + PAS);
+            Assert.That(run.Partie, Is.False);
+            Assert.That(mots.Mots, Is.Empty, "un mot reste après la mort");
+        }
+
+        // La toile des mots est fabriquée une fois, sous la pause et l'écran de mort, et ne reçoit aucune entrée.
+        [Test]
+        public void LaToileDesMotsNeRecoitAucuneEntreeEtPasseSousLaPauseEtLEcranDeMort()
+        {
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            Nettoyer();
+            var toile = mots.Toile;
+            Assert.That(toile, Is.Not.Null, "les mots n'ont pas de toile");
+            Assert.That(toile.renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
+            Assert.That(toile.sortingOrder, Is.LessThan(EcranDuTemps.ORDRE_DE_LA_TOILE - 1), "la toile passe au-dessus de la pause ou de l'écran de mort");
+            var textes = toile.GetComponentsInChildren<UnityEngine.UI.Text>(false);
+            Assert.That(textes, Is.Not.Empty, "la toile n'a aucun texte montré : le contrôle ne prouve rien");
+            Assert.That(toile.GetComponentsInChildren<UnityEngine.UI.Graphic>(true).Where(g => g.raycastTarget), Is.Empty, "un graphique de la toile reçoit les entrées");
+            Assert.That(mots.GetComponentsInChildren<UnityEngine.UI.GraphicRaycaster>(true), Is.Empty, "la toile pose un GraphicRaycaster");
+            Assert.That(mots.GetComponentsInChildren<UnityEngine.EventSystems.EventSystem>(true), Is.Empty, "les mots posent un EventSystem");
+            Assert.That(textes, Has.All.Matches<UnityEngine.UI.Text>(x => x.fontSize == reglagesDeLaRun.tailleDuTexteDesMots && x.color == reglagesDeLaRun.couleurDesMots && x.alignment == TextAnchor.MiddleCenter),
+                "un mot n'a pas la taille, la couleur ou l'alignement des réglages");
+            var fonds = toile.GetComponentsInChildren<UnityEngine.UI.Image>(false);
+            Assert.That(fonds, Has.Length.EqualTo(textes.Length), "un mot n'a pas son fond");
+            Assert.That(fonds, Has.All.Matches<UnityEngine.UI.Image>(x => x.color == reglagesDeLaRun.couleurDuFondDesMots), "un fond n'a pas la couleur des réglages");
+            mots.Actualiser(LARGEUR_DE_L_ECRAN, HAUTEUR_DE_L_ECRAN);
+            Assert.That(mots.Toile, Is.SameAs(toile), "la toile est refabriquée");
+        }
+
+        // ------------------------------- l'écran de fin
+
+        // L'écran de fin s'ouvre à l'image de la dernière porte et pas avant, dit douze salles et le meilleur combo, et son
+        // geste, après le délai, ramène la première salle en attente, les cases et la bourse vides ; une nouvelle run part
+        // ensuite du cercle sur une graine neuve.
+        [Test]
+        public void LEcranDeFinSOuvreALaDernierePorteEtSonGesteRameneLaPremiereSalleEnAttente()
+        {
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            ulong premiere = run.Run.Graine;
+            bool combote = false;
+            JouerLaRunJusquALaFin(ou =>
+            {
+                Assert.That(fin.Ouvert, Is.False, "l'écran de fin s'ouvre avant la dernière porte, " + ou);
+                Assert.That(fin.Toile == null || !fin.Toile.gameObject.activeSelf, Is.True, "la toile de l'écran de fin se voit avant la dernière porte, " + ou);
+                if (combote) return;
+                combote = true;
+                long premier = (long)Math.Ceiling(atteint) + 1;
+                GestesJustes(GESTES, premier);
+                Image(premier + GESTES - 0.5);
+            });
+            Assert.That(run.Finie, Is.True);
+            Assert.That(fin.Ouvert, Is.True, "l'écran de fin ne s'ouvre pas à la dernière porte");
+            Assert.That(fin.Toile.gameObject.activeSelf, Is.True);
+            Assert.That(fin.Titre.text, Is.EqualTo("Run finie"));
+            Assert.That(run.Run.Recit.Salles.Count, Is.EqualTo(12), "le récit de la run n'a pas douze salles");
+            Assert.That(fin.Salles.text, Is.EqualTo("Salles jouées : 12"));
+            Assert.That(combo.Meilleur, Is.GreaterThan(0), "le combo n'est jamais monté : le test ne prouve rien");
+            Assert.That(fin.MeilleurCombo, Is.EqualTo(combo.Meilleur));
+            Assert.That(fin.Meilleur.text, Is.EqualTo("Meilleur combo : " + combo.Meilleur), "l'écran de fin ne dit pas le meilleur combo de la run");
+            Assert.That(fin.Bouton.text, Is.EqualTo("» Repartir"));
+            Assert.That(fin.Aide.text, Does.Contain("repartir").And.Contain("Espace").And.Contain("clic"));
+            Assert.That(controle.CombatSuspendu, Is.True, "l'écran de fin ne suspend pas le combat");
+            Assert.That(fin.Toile.sortingOrder, Is.LessThan(EcranDuTemps.ORDRE_DE_LA_TOILE).And.GreaterThan(0));
+            Assert.That(fin.Panneau.color, Is.EqualTo(temps.couleurDuPanneau));
+            Assert.That(fin.Voile.color, Is.EqualTo(temps.couleurDuFondDeLEcran));
+
+            // Pas de geste avant le délai.
+            fin.Avancer(0, true, true);
+            fin.Avancer(reglages.delaiAvantLaRelance * 0.5f, true, true);
+            Assert.That(relance.Relances, Is.EqualTo(0), "le geste repart avant le délai");
+            Assert.That(fin.RelancePossible, Is.False);
+            Assert.That(fin.Bouton.color, Is.EqualTo(temps.couleurDeLaFlecheEteinte));
+            fin.Avancer(reglages.delaiAvantLaRelance, false, false);
+            Assert.That(fin.RelancePossible, Is.True, "le délai passé, le geste n'est pas lu");
+            Assert.That(fin.Bouton.color, Is.EqualTo(temps.couleurDuChoix));
+            Assert.That(relance.Relances, Is.EqualTo(0), "la run repart sans geste");
+
+            fin.Avancer(IMAGE_S, true, true);
+            Assert.That(relance.Relances, Is.EqualTo(1), "un geste ne relance pas la run");
+            Assert.That(fin.Ouvert, Is.False, "l'écran de fin reste ouvert sur la run relancée");
+            Assert.That(fin.Toile.gameObject.activeSelf, Is.False);
+            Assert.That(controle.CombatSuspendu, Is.False, "l'écran de fin garde le combat suspendu");
+            Assert.That(run.Partie, Is.False, "la relance garde la run");
+            Assert.That(run.NumeroDeLaSalle, Is.EqualTo(1));
+            Assert.That(run.Cuivre, Is.EqualTo(0), "la relance ne vide pas la bourse");
+            Assert.That(equipement.Equipement.Portes, Is.Empty, "la relance ne vide pas les cases");
+            Assert.That(combo.Valeur, Is.EqualTo(0));
+            Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet));
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la première salle n'attend pas");
+            Assert.That(salle.Cercle.enabled, Is.True, "la première salle ne montre pas son cercle");
+            Assert.That(porte.Ouverte || secondePorte.Ouverte, Is.False, "une porte reste ouverte");
+            Assert.That(seuil.Pose, Is.False);
+            Assert.That(controle.Tombe, Is.False);
+            Assert.That(controle.PointsDeVie, Is.EqualTo(reglages.pointsDeVie));
+            Assert.That(controle.transform.position, Is.EqualTo(relance.PlaceDeDepart), "le héros n'est pas relevé à sa place");
+            Image(atteint + PAS);
+            Assert.That(bourse.Ecrit, Is.EqualTo("0 cuivre"), "la bourse relancée n'est pas vide");
+            Assert.That(mots.Mots, Is.Empty);
+
+            fin.Avancer(IMAGE_S, true, true);
+            Jouer(atteint + PAS, atteint + 20);
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la run repart seule");
+            Assert.That(relance.Relances, Is.EqualTo(1), "l'écran fermé relance encore");
+
+            EntrerDansLeCercle(Math.Floor(atteint) + 1);
+            Assert.That(run.Departs, Is.EqualTo(2));
+            Assert.That(run.Run.Graine, Is.EqualTo((ulong)horloge.EchantillonsJoues), "la nouvelle run ne part pas sur les échantillons joués à l'entrée");
+            Assert.That(run.Run.Graine, Is.Not.EqualTo(premiere), "la nouvelle run reprend la graine de la première");
+            Assert.That(salle.fichier.name, Is.EqualTo(run.Run.SallesTirees[0][0]), "la nouvelle run ne commence pas par sa première salle");
+        }
+
+        // Rouge d'abord : la durée écrite sur l'écran de fin est celle de l'horloge audio, au temps près, avec une pause de
+        // quarante temps retirée ; la mesure qui garderait la pause s'en écarte de quarante temps, et le test la voit fausse.
+        [Test]
+        public void LaDureeEcriteSurLEcranDeFinEstCelleDeLHorlogePauseRetiree()
+        {
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            double entree = atteint;
+            bool pausee = false;
+            JouerLaRunJusquALaFin(ou =>
+            {
+                if (pausee) return;
+                pausee = true;
+                controle.SuspendreLeCombat(true);
+                Jouer(atteint + PAS, atteint + TEMPS_DE_PAUSE);
+                controle.SuspendreLeCombat(false);
+            });
+            Assert.That(pausee, Is.True);
+            Assert.That(fin.Ouvert, Is.True);
+
+            double joue = (atteint - entree) * DureeDUnTemps;
+            double attendue = joue - TEMPS_DE_PAUSE * DureeDUnTemps;
+            var lue = Regex.Match(fin.Duree.text, @"^Durée : (\d+) min (\d\d) s$");
+            Assert.That(lue.Success, Is.True, "la durée n'est pas écrite « Durée : N min SS s » : " + fin.Duree.text);
+            int ecrite = int.Parse(lue.Groups[1].Value) * 60 + int.Parse(lue.Groups[2].Value);
+            Assert.That(ecrite, Is.EqualTo(fin.SecondesJouees));
+            Assert.That(fin.SecondesJouees, Is.EqualTo((int)Math.Floor(run.Duree)), "l'écran ne dit pas la durée de la run, arrondie vers le bas");
+            Assert.That(ecrite, Is.GreaterThanOrEqualTo(attendue - DureeDUnTemps - 1).And.LessThanOrEqualTo(attendue + DureeDUnTemps),
+                "la durée écrite n'est pas celle de l'horloge, pause retirée : " + ecrite + " s pour " + attendue + " s");
+            Assert.That(joue - ecrite, Is.GreaterThan((TEMPS_DE_PAUSE - 1) * DureeDUnTemps - 1), "la pause est comptée dans la durée écrite");
+        }
+
+        static ButtonControl Bouton(Keyboard clavier, Mouse souris, Gamepad manette, string moyen) =>
+            moyen == "espace" ? clavier.spaceKey : moyen == "entree" ? clavier.enterKey : moyen == "sud" ? manette.buttonSouth : (ButtonControl)souris.leftButton;
+
+        // Une image du jeu, dans l'ordre du jeu : le héros, puis l'écran de fin.
+        void ImageJouee(float dt = IMAGE_S)
+        {
+            controle.JouerUneImage(dt);
+            fin.JouerUneImage(dt);
+        }
+
+        // Rouge d'abord : le bouton sud est aussi le dash, Espace aussi, et le clic est aussi l'attaque. La pression qui
+        // repart ne fait aucun geste du héros, à son image comme aux suivantes tant que le bouton reste tenu ; le héros
+        // relevé, la même pression fait son geste : le test sait voir un geste.
+        [TestCase("sud", true, ActionDuHeros.Dash)]
+        [TestCase("espace", true, ActionDuHeros.Dash)]
+        [TestCase("clic", true, ActionDuHeros.Attaque)]
+        [TestCase("entree", false, ActionDuHeros.Dash)]
+        public void LaPressionQuiRepartNEstPasUnGesteDuHeros(string moyen, bool estAussiUnGeste, ActionDuHeros geste)
+        {
+            var clavier = InputSystem.AddDevice<Keyboard>();
+            var souris = InputSystem.AddDevice<Mouse>();
+            var manette = InputSystem.AddDevice<Gamepad>();
+            var gestes = new List<GesteDuHeros>();
+            controle.UnGesteEstJuge += gestes.Add;
+            controle.Entrees.Activer();
+            fin.Entrees.Activer();
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            FinirLaRunParLeCoeur();
+            Assert.That(fin.Ouvert, Is.True, "l'écran de fin ne s'ouvre pas");
+            ImageJouee(0);
+            ImageJouee(reglages.delaiAvantLaRelance);
+            Assert.That(fin.RelancePossible, Is.True, "le délai passé, le geste n'est pas lu");
+            gestes.Clear();
+
+            var bouton = Bouton(clavier, souris, manette, moyen);
+            Press(bouton);
+            ImageJouee();
+            Assert.That(relance.Relances, Is.EqualTo(1), moyen + " ne relance pas la run");
+            Assert.That(fin.Ouvert, Is.False);
+            Assert.That(gestes, Is.Empty, moyen + " qui repart fait aussi " + (gestes.Count > 0 ? gestes[0].Action.ToString() : ""));
+            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre));
+            for (int i = 0; i < 30; i++)
+            {
+                InputSystem.Update();
+                ImageJouee();
+            }
+            Assert.That(gestes, Is.Empty, moyen + " tenu après la relance fait un geste");
+            Assert.That(relance.Relances, Is.EqualTo(1), moyen + " tenu relance encore");
+            Release(bouton);
+            ImageJouee();
+            Assert.That(gestes, Is.Empty, "relâcher fait un geste");
+
+            if (!estAussiUnGeste) return;
+            Press(bouton);
+            ImageJouee();
+            Assert.That(gestes.Select(g => g.Action), Is.EqualTo(new[] { geste }), moyen + " pressé héros relevé ne fait pas " + geste + " : le test ne prouve rien");
+        }
+
+        // L'écran de fin passe après le héros : la pression qui repart est lue par le héros d'abord.
+        [Test]
+        public void LEcranDeFinPasseApresLeHeros()
+        {
+            int Ordre(Type type) => type.GetCustomAttribute<DefaultExecutionOrder>()?.order ?? 0;
+            Assert.That(Ordre(typeof(EcranDeFin)), Is.GreaterThan(Ordre(typeof(ControleDuHeros))), "l'écran de fin passe avant le héros");
+            Assert.That(Ordre(typeof(EcranDuTemps)), Is.LessThan(Ordre(typeof(ControleDuHeros))));
+        }
+
+        // La pause ouverte par-dessus l'écran de fin lui prend la main : valider ne repart pas, la pression qui la referme
+        // non plus, tant qu'elle reste tenue ; les actions du héros restent coupées quand la pause se referme.
+        [Test]
+        public void LaPauseOuverteParDessusNeRepartPasEtLeHerosResteSansGeste()
+        {
+            var manette = InputSystem.AddDevice<Gamepad>();
+            var gestes = new List<GesteDuHeros>();
+            controle.UnGesteEstJuge += gestes.Add;
+            controle.Entrees.Activer();
+            fin.Entrees.Activer();
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            FinirLaRunParLeCoeur();
+            ImageJouee(0);
+            ImageJouee(reglages.delaiAvantLaRelance);
+            Assert.That(fin.RelancePossible, Is.True);
+
+            // La pause s'ouvre : elle coupe les entrées du héros et garde le combat suspendu.
+            controle.CouperLesEntrees(true);
+            controle.SuspendreLeCombat(true);
+            ImageJouee();
+            Assert.That(fin.RelancePossible, Is.False, "l'écran de fin lit encore sous la pause");
+            Press(manette.buttonSouth);
+            ImageJouee();
+            Assert.That(relance.Relances, Is.EqualTo(0), "valider sous la pause repart");
+
+            // Elle se referme sur la même pression, tenue : rien ne repart, le héros ne fait aucun geste.
+            controle.CouperLesEntrees(false);
+            controle.SuspendreLeCombat(false);
+            for (int i = 0; i < 30; i++)
+            {
+                InputSystem.Update();
+                ImageJouee();
+            }
+            Assert.That(relance.Relances, Is.EqualTo(0), "le bouton tenu après la pause repart");
+            Assert.That(gestes, Is.Empty, "le héros fait un geste sous l'écran de fin");
+            Assert.That(controle.CombatSuspendu, Is.True, "la pause refermée rend le combat sous l'écran de fin");
+            Release(manette.buttonSouth);
+            ImageJouee();
+            Assert.That(fin.RelancePossible, Is.True, "le bouton relâché, l'écran de fin ne lit plus");
+
+            Press(manette.buttonSouth);
+            ImageJouee();
+            Assert.That(relance.Relances, Is.EqualTo(1), "une nouvelle pression ne repart pas");
+            Assert.That(gestes, Is.Empty);
+        }
+
+        // ------------------------------- le bandeau et le panneau sous l'écran de fin
+
+        // Le bandeau et le panneau des commandes, reliés à la run, se taisent quand la run est finie : l'écran de fin a la
+        // parole ; relancée, le bandeau dit de nouveau la première salle et le panneau revient entier.
+        [Test]
+        public void LeBandeauLePanneauEtLesMotsSeTaisentSousLEcranDeFin()
+        {
+            var bandeau = Poser(new GameObject("Bandeau d'essai")).AddComponent<BandeauDeLArene>();
+            bandeau.heros = controle;
+            bandeau.salle = salle;
+            bandeau.run = run;
+            var panneau = Poser(new GameObject("Panneau d'essai")).AddComponent<PanneauDesCommandes>();
+            panneau.heros = controle;
+            panneau.salle = salle;
+            panneau.run = run;
+            panneau.NomDeLaTouche = touche => touche;
+            panneau.Fabriquer();
+
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            Nettoyer();
+            bandeau.Actualiser();
+            panneau.Actualiser();
+            Assert.That(bandeau.Visible, Is.True, "le bandeau se tait avant la fin de la run : le test ne prouve rien");
+            Assert.That(panneau.RappelVisible, Is.True, "le rappel se tait avant la fin de la run : le test ne prouve rien");
+            Assert.That(mots.Mots, Is.Not.Empty, "aucun mot avant la fin de la run : le test ne prouve rien");
+
+            FinirLaRunParLeCoeur();
+            bandeau.Actualiser();
+            panneau.Actualiser();
+            Assert.That(fin.Ouvert, Is.True);
+            Assert.That(bandeau.Visible, Is.False, "le bandeau parle sous l'écran de fin");
+            Assert.That(bandeau.Toile.enabled, Is.False);
+            Assert.That(panneau.Toile.enabled, Is.False, "le panneau des commandes reste allumé sous l'écran de fin");
+            Assert.That(panneau.Visible || panneau.RappelVisible, Is.False);
+            Assert.That(mots.Mots, Is.Empty, "un mot reste sous l'écran de fin");
+
+            fin.Avancer(reglages.delaiAvantLaRelance, false, false);
+            fin.Avancer(IMAGE_S, true, true);
+            Assert.That(run.Partie, Is.False);
+            bandeau.Actualiser();
+            panneau.Actualiser();
+            Assert.That(bandeau.Phrase, Is.EqualTo("Salle 1 sur 12"), "le bandeau ne revient pas après la relance");
+            Assert.That(panneau.Visible, Is.True, "le panneau ne revient pas entier après la relance");
         }
     }
 }

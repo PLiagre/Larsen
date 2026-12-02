@@ -295,6 +295,24 @@ namespace Larsen.Tests
                 Assert.That(bourses[0].horloge, Is.SameAs(Dans<HorlogeDuMorceau>(scene)[0]), "la note de la bourse ne sonne pas sur le morceau de la scène");
                 Assert.That(bourses[0].transform.childCount, Is.EqualTo(0), "la toile de la bourse est posée dans la scène : elle se fabrique en jeu");
 
+                var mots = Dans<MotsDesPortes>(scene);
+                Assert.That(mots, Has.Length.EqualTo(1), "l'arène doit porter un seul jeu de mots des portes");
+                Assert.That(mots[0].reglages, Is.SameAs(reglages), "les mots des portes n'ont pas les réglages de la run livrés");
+                Assert.That(mots[0].run, Is.SameAs(run), "les mots ne disent pas les portes de la run de la scène");
+                Assert.That(mots[0].salle, Is.SameAs(salle), "les mots ne se posent pas sur les portes de la salle de la scène");
+                Assert.That(mots[0].heros, Is.SameAs(Dans<ControleDuHeros>(scene)[0]), "les mots ne suivent pas le héros de la scène");
+                Assert.That(mots[0].vue, Is.SameAs(Dans<CameraDuHeros>(scene)[0].GetComponent<Camera>()), "les mots ne se projettent pas par la caméra qui suit le héros");
+                Assert.That(mots[0].transform.childCount, Is.EqualTo(0), "la toile des mots est posée dans la scène : elle se fabrique en jeu");
+
+                var fins = Dans<EcranDeFin>(scene);
+                Assert.That(fins, Has.Length.EqualTo(1), "l'arène doit porter un seul écran de fin");
+                Assert.That(fins[0].run, Is.SameAs(run), "l'écran de fin ne suit pas la run de la scène");
+                Assert.That(fins[0].heros, Is.SameAs(Dans<ControleDuHeros>(scene)[0]), "l'écran de fin ne suit pas le héros de la scène");
+                Assert.That(fins[0].horloge, Is.SameAs(Dans<HorlogeDuMorceau>(scene)[0]), "l'écran de fin n'a pas les réglages de la pause");
+                Assert.That(fins[0].combo, Is.SameAs(Dans<ComboDuHeros>(scene)[0]), "l'écran de fin ne dit pas le meilleur combo de la scène");
+                Assert.That(fins[0].relance, Is.SameAs(Dans<Relance>(scene)[0]), "l'écran de fin ne repart pas par la relance de la scène");
+                Assert.That(fins[0].transform.childCount, Is.EqualTo(0), "la toile de l'écran de fin est posée dans la scène : elle se fabrique à la fin");
+
                 var noms = run.salles.Select(f => f.name).ToList();
                 var plan = Larsen.Coeur.PlanDeRun.Lire(run.fichier.text, noms);
                 Assert.That(plan.NombreDeSalles, Is.EqualTo(12));
