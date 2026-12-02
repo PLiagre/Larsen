@@ -130,6 +130,20 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-cercle", "a-mot-pres-du-panneau", "b-couplet", "c-refrain", "d-chancelle", "e-pont", "f-final", "g-vaincu" }));
         }
 
+        // Les corps : le héros en pleine frappe, en plein dash puis en garde, puis le contact, le tireur et le lourd à
+        // mi-annonce, puis le boss juste avant sa frappe ; chacun range ce que le précédent a posé, et les ennemis se posent
+        // autour de l'endroit que le premier a noté.
+        [Test]
+        public void LeGroupeCorpsJoueLeHerosPuisLesEnnemisPuisLeBossDansLOrdre()
+        {
+            var noms = Capture.ScenariosDuGroupe("corps").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[]
+            {
+                "a-frappe-du-heros", "b-dash-du-heros", "c-garde-du-heros",
+                "d-contact-a-mi-annonce", "e-tireur-a-mi-annonce", "f-lourd-a-mi-annonce", "g-boss-avant-sa-frappe",
+            }));
+        }
+
         [Test]
         public void UnGroupeInconnuOuVideNAAucunScenario()
         {
