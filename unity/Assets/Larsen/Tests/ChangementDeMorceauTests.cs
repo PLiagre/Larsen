@@ -315,5 +315,188 @@ namespace Larsen.Tests
             Assert.That(horloge.Demarrer(source), Is.True);
             Assert.That(horloge.EchantillonsDeTousLesMorceaux, Is.EqualTo(0), "un nouveau départ repart de zéro");
         }
+
+        // Le changement de morceau dans la scène de la run : un vrai héros, son combo, la salle et la run, sur une horloge
+        // audio posée par le test. Ce qui retenait un temps du morceau des salles l'oublie au changement : le jugement suit
+        // le tempo du boss, le combo garde sa valeur sans devoir d'érosion, une parade d'avant ne renvoie rien, une salle
+        // lancée s'ouvre sur un temps du boss, et la durée de la run traverse le changement sans perte ni ajout.
+        public class DansLaRun : RunEnSceneEnEssai
+        {
+            ReglagesDuMorceauEnSections boss;
+            readonly List<GesteDuHeros> gestes = new List<GesteDuHeros>();
+
+            double TempsDuBoss => 60.0 / boss.tempo;
+
+            public override void Setup()
+            {
+                base.Setup();
+                boss = SectionsEnSceneTests.BossLivre();
+                aDetruire.Add(boss);
+                controle.UnGesteEstJuge += gestes.Add;
+            }
+
+            // Le morceau des salles est à son temps `t` : le boss le remplace là, à cet instant de l'horloge audio, sans
+            // qu'aucun objet ne lise l'horloge avant le changement.
+            void ChangerAuTemps(double t)
+            {
+                source.TempsDsp = horloge.Depart + t * DureeDUnTemps;
+                Assert.That(horloge.ChangerDeMorceau(boss), Is.True, "le morceau du boss ne part pas");
+                Assert.That(horloge.Horloge.Carte.Tempo, Is.EqualTo(150.0));
+            }
+
+            // Pose l'horloge audio au temps `t` du boss, puis joue une image, comme `Image` le fait sur le morceau des salles.
+            void ImageDuBoss(double t)
+            {
+                source.TempsDsp = horloge.Depart + t * TempsDuBoss;
+                combo.Actualiser();
+                salle.Actualiser();
+                run.Actualiser();
+                marchand.Actualiser();
+                cases.Actualiser();
+                bourse.Actualiser();
+                mots.Actualiser(LARGEUR_DE_L_ECRAN, HAUTEUR_DE_L_ECRAN);
+                fin.Avancer(0, false, false);
+            }
+
+            // Presse `action` à l'instant de l'horloge, puis mène le héros jusqu'à ce qu'il soit libre. Rend le geste jugé.
+            GesteDuHeros Presser(ActionDuHeros action)
+            {
+                gestes.Clear();
+                Assert.That(controle.Commander(action), Is.True, action + " ne part pas");
+                Assert.That(gestes, Has.Count.EqualTo(1));
+                for (int pas = 0; pas < 2000 && controle.Automate.Etat != EtatDuHeros.Libre; pas++) controle.Avancer(0.01f);
+                return gestes[0];
+            }
+
+            [Test]
+            public void UnGesteSurUnTempsDuBossEstSurLeTempsEtUnTempsDeLAncienTempoNeLEstPas()
+            {
+                ChangerAuTemps(12);
+
+                // Avant le premier échantillon du boss : rien n'est jugé, et l'attaque garde ses dégâts entiers.
+                source.TempsDsp = horloge.Depart - temps.delaiDuDepart / 2;
+                gestes.Clear();
+                Assert.That(controle.Commander(ActionDuHeros.Attaque), Is.True, "l'attaque ne part pas avant le boss");
+                Assert.That(gestes[0].Juge, Is.False, "un geste est jugé avant le premier échantillon du boss");
+                Assert.That(controle.DegatsDuCoup, Is.EqualTo(controle.DegatsDe(ActionDuHeros.Attaque)), "le geste d'avant le boss perd ou gagne des dégâts");
+                for (int pas = 0; pas < 2000 && controle.Automate.Etat != EtatDuHeros.Libre; pas++) controle.Avancer(0.01f);
+
+                // 1,0 s après le départ du boss : le morceau des salles, à 120 battements par minute, aurait un temps ici ;
+                // le boss n'en a pas, ses temps tombent à 0,8 s et 1,2 s.
+                source.TempsDsp = horloge.Depart + 1.0;
+                Assert.That(1.0 / DureeDUnTemps, Is.EqualTo(Math.Round(1.0 / DureeDUnTemps)), "l'ancien tempo a bien un temps à 1,0 s");
+                var horsDuTemps = Presser(ActionDuHeros.Dash);
+                Assert.That(horsDuTemps.Juge, Is.True);
+                Assert.That(horsDuTemps.SurLeTemps, Is.False, "un geste sur un temps de l'ancien tempo est jugé sur le temps du boss");
+
+                // Sur le temps 5 du boss, à 2,0 s de son départ.
+                ImageDuBoss(5);
+                var surLeTemps = Presser(ActionDuHeros.Dash);
+                Assert.That(surLeTemps.SurLeTemps, Is.True, "un geste sur un temps du boss n'est pas sur le temps");
+                Assert.That(surLeTemps.Jugement.Indice, Is.EqualTo(5));
+            }
+
+            [Test]
+            public void LeComboGardeSaValeurNeDoitAucuneErosionEtLUltimeGardeSaCharge()
+            {
+                GestesJustes(6, 8);
+                Image(13.5);
+                int valeur = combo.Valeur;
+                int charge = controle.Automate.ChargeDeLUltime;
+                Assert.That(valeur, Is.EqualTo(6), "six parades sur le temps du morceau des salles");
+                Assert.That(charge, Is.GreaterThan(0));
+
+                ChangerAuTemps(13.6);
+                // Pendant le délai du départ, le combo n'est pas lu.
+                ImageDuBoss(-0.25);
+                Assert.That(combo.Valeur, Is.EqualTo(valeur));
+
+                for (int t = 0; t <= couches.tempsAvantLErosion; t++)
+                {
+                    ImageDuBoss(t);
+                    Assert.That(combo.Valeur, Is.EqualTo(valeur), "le combo doit une érosion au temps " + t + " du boss");
+                    Assert.That(combo.TempsAvantLErosion, Is.EqualTo(couches.tempsAvantLErosion - t), "le délai de l'érosion ne repart pas entier");
+                }
+                ImageDuBoss(couches.tempsAvantLErosion + 1);
+                Assert.That(combo.Valeur, Is.EqualTo(valeur - couches.erosionParTemps), "le délai fini, le premier pas d'érosion ne tombe pas sur le boss");
+                Assert.That(combo.Meilleur, Is.EqualTo(valeur), "le meilleur du combo est perdu");
+                Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(charge), "l'ultime perd sa charge au changement");
+
+                // Un geste juste sur le boss se compte normalement, et l'ultime se charge.
+                ImageDuBoss(couches.tempsAvantLErosion + 2);
+                Presser(ActionDuHeros.Parade);
+                Assert.That(combo.Valeur, Is.EqualTo(valeur - 2 * couches.erosionParTemps + 1));
+                Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(charge + reglages.chargeParGesteJuste));
+            }
+
+            [Test]
+            public void UneParadeMemoriseeAvantLeChangementNeRenvoieAucunCoupApres()
+            {
+                GestesJustes(1, 8);
+                Image(10);
+                Assert.That(controle.TempsDeLaDerniereParade, Is.EqualTo(8));
+                Assert.That(Defense.Juger(8, controle.TempsDeLaDerniereParade, controle.TempsDuDernierDash, controle.Automate.Bloque, true), Is.EqualTo(IssueDuCoup.Renvoye),
+                    "avant le changement, un coup frappant sur le temps de la parade est renvoyé : la preuve peut échouer");
+
+                ChangerAuTemps(10.2);
+                ImageDuBoss(8);
+                Assert.That(controle.TempsDeLaDerniereParade, Is.EqualTo(-1), "la parade du morceau des salles est encore retenue");
+                Assert.That(controle.TempsDuDernierDash, Is.EqualTo(-1));
+                Assert.That(Defense.Juger(8, controle.TempsDeLaDerniereParade, controle.TempsDuDernierDash, controle.Automate.Bloque, true), Is.EqualTo(IssueDuCoup.Touche),
+                    "un coup du boss sur le temps 8 est renvoyé par une parade pressée sur le temps 8 de l'ancien morceau");
+
+                ImageDuBoss(9);
+                Presser(ActionDuHeros.Parade);
+                Assert.That(controle.TempsDeLaDerniereParade, Is.EqualTo(9), "une parade sur le temps du boss n'est pas retenue");
+            }
+
+            // La run passe une porte au temps 30 du morceau des salles, le boss part à cette image, et la salle suivante est
+            // lancée avant qu'aucun objet ne lise l'horloge : elle s'ouvre sur le temps du boss qui suit sa première lecture,
+            // pas des dizaines de temps plus tard.
+            [Test]
+            public void UneSalleLanceeApresLeChangementSOuvreSurLeTempsSuivantDuBoss()
+            {
+                Jouer(8, 30);
+                Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente));
+
+                ChangerAuTemps(30);
+                salle.Lancer();
+                ImageDuBoss(-0.25);
+                Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la salle s'ouvre avant le premier échantillon du boss");
+                ImageDuBoss(3.5);
+
+                Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat));
+                Assert.That(salle.TempsDOuverture, Is.EqualTo(4), "la salle ne s'ouvre pas sur le temps du boss qui suit sa lecture");
+            }
+
+            // La run part au milieu du temps 8 du morceau des salles ; le boss part au temps 20,6, entre deux images ; la run
+            // est comptée jusqu'au temps 30 du boss. Sa durée égale les échantillons joués par les deux morceaux, à
+            // l'échantillon près, quelle que soit l'image où le changement tombe.
+            [Test]
+            public void LaDureeDeLaRunEgaleLesEchantillonsJouesParLesDeuxMorceaux()
+            {
+                EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+                for (double t = TEMPS_DE_L_ENTREE + 0.75; t <= 20; t += PAS)
+                {
+                    foreach (var ennemi in salle.Ennemis.ToList()) Abattre(ennemi);
+                    Image(t);
+                }
+                Assert.That(run.Partie, Is.True);
+
+                ChangerAuTemps(20.6);
+                for (double t = -0.5; t < 0; t += PAS) ImageDuBoss(t);
+                for (double t = 0; t <= 30; t += PAS)
+                {
+                    foreach (var ennemi in salle.Ennemis.ToList()) Abattre(ennemi);
+                    ImageDuBoss(t);
+                }
+
+                Assert.That(controle.CombatSuspendu, Is.False, "le héros est tombé : la durée ne se compte plus");
+                long salles = (long)Math.Round((20.6 - (TEMPS_DE_L_ENTREE + 0.5)) * DureeDUnTemps * FREQUENCE);
+                long duBoss = (long)Math.Round(30 * TempsDuBoss * FREQUENCE);
+                TestContext.WriteLine("durée de la run " + run.EchantillonsDeLaRun + " échantillons ; attendus " + salles + " + " + duBoss);
+                Assert.That(run.EchantillonsDeLaRun, Is.EqualTo(salles + duBoss).Within(1), "la durée de la run perd ou gagne des échantillons au changement");
+            }
+        }
     }
 }

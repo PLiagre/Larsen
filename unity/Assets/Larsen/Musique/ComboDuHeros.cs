@@ -16,6 +16,9 @@ namespace Larsen
     //   - À la halte de la run (`run`), ses temps ne comptent pas non plus, comme sous la pause : rien ne s'érode, un geste
     //     sur le temps n'y fait pas monter le combo, et l'érosion reprend à la porte, sur le délai qui restait. Le morceau,
     //     lui, continue : les couches demandées et l'aperçu d'un objet se lisent sur l'horloge audio, halte comprise.
+    //   - Quand le morceau change (`NumeroDuMorceau`), ses temps repartent de zéro : à la première lecture qui le voit, les
+    //     temps de combat de l'ancien morceau sont oubliés, le délai de l'érosion repart entier et l'aperçu s'arrête. Le
+    //     combo garde sa valeur et son meilleur.
     //   - Quand les couches que le combo ouvre ne sont plus celles que le plan attend, il les demande au plan du
     //     morceau, qui les fait entendre au début de la mesure suivante.
     //   - Le héros tombé, le morceau retombe à sa première couche, quel que soit le combo : la chute s'entend.
@@ -48,9 +51,11 @@ namespace Larsen
         ControleDuHeros herosBranche;
         EquipementDuHeros equipementBranche;
         ApercuDesCouches apercu;
-        readonly TempsDeCombat temps = new TempsDeCombat();
+        TempsDeCombat temps = new TempsDeCombat();
         // Le dernier temps de combat lu sur l'horloge audio ; -1 avant la première lecture.
         long tempsLu = -1;
+        // Le numéro du morceau vu à la dernière lecture ; -1 avant la première.
+        int morceauLu = -1;
 
         public Combo Combo => combo ?? (combo = Nouveau());
         public int Valeur => Combo.Valeur;
@@ -230,8 +235,29 @@ namespace Larsen
         bool ALaHalte => run != null && run.EnHalte;
 
         // Le temps de combat à l'échantillon joué : le temps du morceau atteint, sans ceux passés combat suspendu ni à la
-        // halte.
-        long Lire() => tempsLu = temps.Lire(horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues), (heros != null && heros.CombatSuspendu) || ALaHalte);
+        // halte. Le morceau a changé depuis la dernière lecture : ses temps sont oubliés d'abord.
+        long Lire()
+        {
+            OublierLAncienMorceau();
+            return tempsLu = temps.Lire(horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues), (heros != null && heros.CombatSuspendu) || ALaHalte);
+        }
+
+        // Quand la lecture voit un autre morceau que la précédente, les temps de l'ancien ne valent plus rien : les temps de
+        // combat repartent de zéro avec ceux du nouveau morceau, le délai de l'érosion repart entier depuis son temps 0, et
+        // l'aperçu en cours s'arrête. La valeur du combo, son meilleur et son plafond ne bougent pas. La première lecture
+        // n'oublie rien.
+        void OublierLAncienMorceau()
+        {
+            int numero = horloge.NumeroDuMorceau;
+            if (numero == morceauLu) return;
+            bool change = morceauLu >= 0;
+            morceauLu = numero;
+            if (!change) return;
+            temps = new TempsDeCombat();
+            tempsLu = -1;
+            combo?.RepartirDe(0);
+            ArreterLApercu();
+        }
 
         // Demande au plan du morceau les couches que le combo ouvre, si le plan en attend d'autres : la première couche si
         // le héros est tombé, le plafond tant que l'aperçu dure, sinon ce que le combo ouvre.

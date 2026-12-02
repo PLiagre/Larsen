@@ -70,7 +70,9 @@ namespace Larsen
 
         readonly List<ControleDeLEnnemi> vivants = new List<ControleDeLEnnemi>();
         readonly List<ControleDeLEnnemi> tombes = new List<ControleDeLEnnemi>();
-        readonly TempsDeCombat temps = new TempsDeCombat();
+        TempsDeCombat temps = new TempsDeCombat();
+        // Le numéro du morceau vu à la dernière lecture ; -1 avant la première.
+        int morceauLu = -1;
         Salle donnees;
         DeroulementDeLaSalle deroulement;
         bool lue;
@@ -223,6 +225,7 @@ namespace Larsen
             if (!Preparer()) return;
             Balayer();
             Decorer();
+            OublierLAncienMorceau();
             if (horloge == null || !horloge.Commence) return;
             bool suspendu = heros.CombatSuspendu;
             long combat = temps.Lire(Math.Max(0, horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues)), suspendu);
@@ -307,6 +310,7 @@ namespace Larsen
         // suivante, sur le temps qui suit celui de cette image. Le cercle ne se montre pas.
         public void Lancer()
         {
+            OublierLAncienMorceau();
             long lu = dernierTempsLu;
             Remettre();
             if (!Preparer()) return;
@@ -314,6 +318,23 @@ namespace Larsen
             else lancementDemande = true;
             MontrerLeCercle();
             Allumer();
+        }
+
+        // Quand le morceau a changé depuis la dernière lecture, ses temps repartent de zéro : les temps de combat et le dernier
+        // temps lu de l'ancien morceau sont oubliés, sans quoi la salle suivante s'ouvrirait des milliers de temps plus tard.
+        // Elle se lit aussi avant le premier échantillon du nouveau morceau, et quand la salle est lancée, pour qu'aucun
+        // temps de l'ancien ne serve. La première lecture n'oublie rien.
+        void OublierLAncienMorceau()
+        {
+            if (horloge == null) return;
+            int numero = horloge.NumeroDuMorceau;
+            if (numero == morceauLu) return;
+            bool change = morceauLu >= 0;
+            morceauLu = numero;
+            if (!change) return;
+            temps = new TempsDeCombat();
+            combatLu = -1;
+            dernierTempsLu = -1;
         }
 
         // Fait de la salle une halte : remise à son départ, sans ennemi ni cercle, nettoyée d'avance, ses `portes` premières
