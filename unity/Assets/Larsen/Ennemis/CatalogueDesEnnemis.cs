@@ -11,6 +11,8 @@ namespace Larsen
     //     des formes simples de ses réglages, son contrôle relié au héros et au morceau, et sa zone du danger, posée à
     //     part au sol, qui part avec lui. Il attend à sa place comme tout ennemi : à qui le pose de l'éveiller.
     //   - Les parties de la silhouette n'ont pas de collision : seul le corps arrête et se touche.
+    //   - Chaque ennemi et le boss portent leurs gestes (`GestesDeLEnnemi`, `GestesDuBoss`) : ils posent l'habit sur
+    //     l'annonce lue à l'horloge audio, sans jamais bouger le corps.
     //   - `Fautes` dit ce qui manque au catalogue : un type sans nom, deux types du même nom, un motif faux, un corps sans
     //     mesure, une silhouette vide, une matière absente, un boss absent ou incomplet.
     //   - Le boss est un type du catalogue, à part des autres (`boss`) : une salle ne le demande jamais, et `Noms` ne le
@@ -115,6 +117,7 @@ namespace Larsen
 
             var controle = objet.AddComponent<ControleDeLEnnemi>();
             controle.reglages = reglages;
+            objet.AddComponent<GestesDeLEnnemi>();
             controle.heros = heros;
             controle.horloge = horloge;
             // Le milieu du corps est à mi-hauteur au-dessus du sol.
@@ -155,6 +158,7 @@ namespace Larsen
 
             var corps = objet.AddComponent<CorpsDuBoss>();
             corps.reglages = reglages;
+            objet.AddComponent<GestesDuBoss>();
             // Le milieu du corps est à mi-hauteur au-dessus du sol.
             corps.Poser(auSol + Vector3.up * (reglages.hauteurDuCorps * MOITIE));
             return corps;

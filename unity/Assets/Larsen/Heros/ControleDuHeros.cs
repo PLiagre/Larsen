@@ -34,6 +34,8 @@ namespace Larsen
     //     charge qu'il faut à l'ultime. Les effets se posent sur l'automate avant chaque pression et chaque pas : un objet
     //     équipé au seuil compte dès le geste suivant. Le hors-temps n'est jamais puni : l'effet s'ajoute pareil sur le
     //     temps et hors du temps. Sans équipement, chaque chiffre est celui de `reglages`.
+    //   - Ses gestes (`GestesDuHeros`) sont posés au démarrage : ils lisent l'automate et posent son habit, sans rien
+    //     changer à ce qu'il fait, ni à son corps.
     // Tous les chiffres viennent de `reglages`, des réglages du temps de `horloge` et du fichier d'objets de `equipement`.
     [RequireComponent(typeof(CharacterController))]
     public sealed class ControleDuHeros : MonoBehaviour
@@ -112,8 +114,22 @@ namespace Larsen
             {
                 Debug.LogError("HÉROS : aucun réglage sur " + name);
                 enabled = false;
+                return;
+            }
+            _ = Gestes;
+        }
+
+        // Les gestes du héros sur son habit, posés au démarrage : ils suivent l'automate et ne le changent pas.
+        public GestesDuHeros Gestes
+        {
+            get
+            {
+                if (gestes == null) gestes = GetComponent<GestesDuHeros>();
+                if (gestes == null) gestes = gameObject.AddComponent<GestesDuHeros>();
+                return gestes;
             }
         }
+        GestesDuHeros gestes;
 
         void OnEnable()
         {

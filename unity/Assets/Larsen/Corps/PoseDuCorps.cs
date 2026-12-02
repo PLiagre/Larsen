@@ -136,43 +136,73 @@ namespace Larsen
         public static float Bosse(float temps, float duree) =>
             duree > 0 && temps > 0 && temps < duree ? Mathf.Sin(Mathf.PI * temps / duree) : 0;
 
-        // La pose du héros dans l'état `etat`, `temps` secondes de jeu après y être entré, telle que son automate la tient :
-        //   - l'attaque, la spéciale et l'ultime montent vers leur plein depuis la pression, en la durée de leur geste, à
-        //     travers leur élan et leur coup ; leur récupération rend le repos en sa durée ;
-        //   - le dash monte en la durée de son geste et redescend de même avant sa fin ;
-        //   - la parade monte en la durée de son geste ; sa récupération rend le repos en sa durée ;
-        //   - libre, le héros est au repos.
-        // Les durées des états sont celles de `heros` ; les amplitudes et les montées, celles de `corps`.
-        public static PoseDuCorps DuHeros(EtatDuHeros etat, float temps, ReglagesDuHeros heros, ReglagesDesCorps corps)
+        // La pose du héros dans l'état `etat`, `temps` secondes de jeu après y être entré : le geste de l'état, à sa part.
+        public static PoseDuCorps DuHeros(EtatDuHeros etat, float temps, ReglagesDuHeros heros, ReglagesDesCorps corps) =>
+            GesteDeLEtat(etat, corps).pleine * PartDuHeros(etat, temps, heros, corps);
+
+        // Le geste que le héros fait dans l'état `etat` : l'attaque, la spéciale, l'ultime, le dash ou la parade, toutes
+        // phases comprises ; aucun quand il est libre.
+        public static GesteDuCorps GesteDeLEtat(EtatDuHeros etat, ReglagesDesCorps corps)
         {
             switch (etat)
             {
                 case EtatDuHeros.Elan:
-                    return Arme(corps.attaque, temps);
                 case EtatDuHeros.Coup:
-                    return Arme(corps.attaque, heros.dureeDeLElan + temps);
                 case EtatDuHeros.Recuperation:
-                    return Arme(corps.attaque, heros.dureeDeLElan + heros.dureeDuCoup) * Reste(temps, heros.dureeDeLaRecuperation);
+                    return corps.attaque;
                 case EtatDuHeros.ElanDeLaSpeciale:
-                    return Arme(corps.speciale, temps);
                 case EtatDuHeros.CoupDeLaSpeciale:
-                    return Arme(corps.speciale, heros.dureeDeLElanDeLaSpeciale + temps);
                 case EtatDuHeros.RecuperationDeLaSpeciale:
-                    return Arme(corps.speciale, heros.dureeDeLElanDeLaSpeciale + heros.dureeDuCoupDeLaSpeciale) * Reste(temps, heros.dureeDeLaRecuperationDeLaSpeciale);
+                    return corps.speciale;
                 case EtatDuHeros.ElanDeLUltime:
-                    return Arme(corps.ultime, temps);
                 case EtatDuHeros.CoupDeLUltime:
-                    return Arme(corps.ultime, heros.dureeDeLElanDeLUltime + temps);
                 case EtatDuHeros.RecuperationDeLUltime:
-                    return Arme(corps.ultime, heros.dureeDeLElanDeLUltime + heros.dureeDuCoupDeLUltime) * Reste(temps, heros.dureeDeLaRecuperationDeLUltime);
+                    return corps.ultime;
                 case EtatDuHeros.Dash:
-                    return corps.dash.pleine * Mathf.Min(Montee(temps, corps.dash.duree), Montee(heros.dureeDuDash - temps, corps.dash.duree));
+                    return corps.dash;
                 case EtatDuHeros.Parade:
-                    return Arme(corps.parade, temps);
                 case EtatDuHeros.RecuperationDeLaParade:
-                    return Arme(corps.parade, heros.dureeDeLaParade) * Reste(temps, heros.dureeDeLaRecuperationDeLaParade);
+                    return corps.parade;
                 default:
-                    return Repos;
+                    return default;
+            }
+        }
+
+        // La part du geste de l'état `etat`, `temps` secondes de jeu après y être entré, telle que l'automate la tient :
+        //   - l'attaque, la spéciale et l'ultime montent vers leur plein depuis la pression, en la durée de leur geste, à
+        //     travers leur élan et leur coup ; leur récupération rend le repos en sa durée ;
+        //   - le dash monte en la durée de son geste et redescend de même avant sa fin ;
+        //   - la parade monte en la durée de son geste ; sa récupération rend le repos en sa durée ;
+        //   - libre, 0.
+        // Les durées des états sont celles de `heros` ; les montées, celles de `corps`.
+        public static float PartDuHeros(EtatDuHeros etat, float temps, ReglagesDuHeros heros, ReglagesDesCorps corps)
+        {
+            float montee = GesteDeLEtat(etat, corps).duree;
+            switch (etat)
+            {
+                case EtatDuHeros.Elan:
+                case EtatDuHeros.ElanDeLaSpeciale:
+                case EtatDuHeros.ElanDeLUltime:
+                case EtatDuHeros.Parade:
+                    return Montee(temps, montee);
+                case EtatDuHeros.Coup:
+                    return Montee(heros.dureeDeLElan + temps, montee);
+                case EtatDuHeros.Recuperation:
+                    return Montee(heros.dureeDeLElan + heros.dureeDuCoup, montee) * Reste(temps, heros.dureeDeLaRecuperation);
+                case EtatDuHeros.CoupDeLaSpeciale:
+                    return Montee(heros.dureeDeLElanDeLaSpeciale + temps, montee);
+                case EtatDuHeros.RecuperationDeLaSpeciale:
+                    return Montee(heros.dureeDeLElanDeLaSpeciale + heros.dureeDuCoupDeLaSpeciale, montee) * Reste(temps, heros.dureeDeLaRecuperationDeLaSpeciale);
+                case EtatDuHeros.CoupDeLUltime:
+                    return Montee(heros.dureeDeLElanDeLUltime + temps, montee);
+                case EtatDuHeros.RecuperationDeLUltime:
+                    return Montee(heros.dureeDeLElanDeLUltime + heros.dureeDuCoupDeLUltime, montee) * Reste(temps, heros.dureeDeLaRecuperationDeLUltime);
+                case EtatDuHeros.Dash:
+                    return Mathf.Min(Montee(temps, montee), Montee(heros.dureeDuDash - temps, montee));
+                case EtatDuHeros.RecuperationDeLaParade:
+                    return Montee(heros.dureeDeLaParade, montee) * Reste(temps, heros.dureeDeLaRecuperationDeLaParade);
+                default:
+                    return 0;
             }
         }
 
