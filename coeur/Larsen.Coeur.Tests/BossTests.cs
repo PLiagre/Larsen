@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -75,6 +76,355 @@ namespace Larsen.Coeur.Tests
             Assert.That(plan.Phases.Single().Coups.Single(), Is.EqualTo(new CoupDuBoss("coup", 0)));
             Assert.That(plan.Renvoi, Is.Zero);
             Assert.That(plan.Etourdissement, Is.Zero);
+        }
+
+        // ------------------------------- le combat, règle par règle, sur des situations posées à la main
+
+        // Trois phases courtes : « a » frappe au temps 1 d'un cycle de 4 ; « b » frappe d'une attaque longue au temps 2
+        // d'un cycle de 8, trop tôt pour que la première annonce tienne dans la phase ; « c », le final, frappe au
+        // temps 0 d'un cycle de 2.
+        private const string TroisPhases =
+            "attaque coup annonce 2\n" +
+            "attaque long annonce 4\n" +
+            "renvoi 40\n" +
+            "etourdissement 2\n" +
+            "phase a vie 100 cycle 4 : coup@1\n" +
+            "phase b vie 50 cycle 8 : long@2\n" +
+            "phase c vie 30 cycle 2 : coup@0\n";
+
+        private static CombatDuBoss Combat(string texte = TroisPhases) => new CombatDuBoss(PlanDuBoss.Lire(texte));
+
+        private static List<EvenementDuBoss> Les(CombatDuBoss combat, SorteDEvenementDuBoss sorte) =>
+            combat.Recit.Evenements.Where(e => e.Sorte == sorte).ToList();
+
+        // Avance temps par temps de `de` à `a` compris, sur la section donnée, commencée à `debut`.
+        private static void Avancer(CombatDuBoss combat, long de, long a, string section, long debut)
+        {
+            for (long t = de; t <= a; t++)
+            {
+                combat.Avancer(t, section, debut);
+            }
+        }
+
+        // Vide la part en cours d'un coup de dix mille points, puis fait entendre la section demandée à la mesure suivante.
+        private static long ViderPuisEntendre(CombatDuBoss combat, long temps)
+        {
+            combat.Blesser(temps, 10000);
+            string? demandee = combat.SectionDemandee;
+            if (demandee == null)
+            {
+                return temps;
+            }
+            long debut = temps + 4 - temps % 4;
+            combat.Avancer(debut, demandee, debut);
+            return debut;
+        }
+
+        [Test]
+        public void AvantQueLaPremiereSectionSEntendeRienNeSePasse()
+        {
+            CombatDuBoss combat = Combat();
+
+            combat.Avancer(10, "b", 8);
+            combat.Blesser(10, 500);
+            combat.Renvoyer(11);
+
+            Assert.That(combat.Phase, Is.EqualTo(-1));
+            Assert.That(combat.Recit.Evenements, Is.Empty, string.Join("\n", combat.Recit.Lignes()));
+            Assert.That(combat.VieRestante, Is.EqualTo(180));
+        }
+
+        [Test]
+        public void LaPhaseEntreAuPremierTempsDeLaMesureOuSaSectionCommence()
+        {
+            CombatDuBoss combat = Combat();
+
+            combat.Avancer(6, "a", 4);
+
+            EvenementDuBoss entree = Les(combat, SorteDEvenementDuBoss.PhaseEntree).Single();
+            Assert.That((entree.Temps, entree.Section, entree.DebutDeLaMesure, entree.Points), Is.EqualTo((4L, "a", 4L, 100)));
+            Assert.That(combat.Phase, Is.Zero);
+            Assert.That(combat.VieDeLaPart, Is.EqualTo(100));
+        }
+
+        [Test]
+        public void ChaqueCoupFrappeSurSonTempsDuCycleEtSAnnonceSesTempsEntiersAvant()
+        {
+            CombatDuBoss combat = Combat();
+
+            Avancer(combat, 4, 40, "a", 4);
+
+            // Le cycle part du temps 4 : le coup frappe aux temps 5, 9, 13… La frappe du temps 5 s'annoncerait au temps
+            // 3, avant la phase : elle ne part pas.
+            Assert.That(Les(combat, SorteDEvenementDuBoss.CoupFrappe).Select(e => e.Temps), Is.EqualTo(Enumerable.Range(0, 8).Select(k => 9L + 4 * k)));
+            Assert.That(Les(combat, SorteDEvenementDuBoss.CoupFrappe).All(e => e.Frappe - e.DebutDeLAnnonce == 2), Is.True);
+            Assert.That(Les(combat, SorteDEvenementDuBoss.CoupAnnonce).Select(e => e.Temps), Is.EqualTo(Enumerable.Range(0, 9).Select(k => 7L + 4 * k)));
+            Assert.That(combat.CoupsAnnonces.Single().Frappe, Is.EqualTo(41), "le coup annoncé au temps 39 attend sa frappe");
+        }
+
+        [Test]
+        public void UneSectionQuiTourneNeRemetPasLeCycleAZero()
+        {
+            CombatDuBoss combat = Combat();
+
+            Avancer(combat, 4, 37, "a", 4);
+            // La section reprend à la mesure du temps 38 : le cycle compte toujours depuis le temps 4.
+            Avancer(combat, 38, 46, "a", 38);
+
+            List<long> frappes = Les(combat, SorteDEvenementDuBoss.CoupFrappe).Select(e => e.Temps).ToList();
+            Assert.That(frappes, Does.Contain(41L).And.Contain(45L));
+            Assert.That(frappes, Does.Not.Contain(39L).And.Not.Contain(43L));
+        }
+
+        [Test]
+        public void LeCombatNeDependPasDeLaCadenceDesAppels()
+        {
+            CombatDuBoss tempsParTemps = Combat();
+            CombatDuBoss parSauts = Combat();
+
+            Avancer(tempsParTemps, 4, 60, "a", 4);
+            for (long t = 4; t <= 60; t += 7)
+            {
+                parSauts.Avancer(t, "a", 4);
+            }
+            parSauts.Avancer(60, "a", 4);
+
+            Assert.That(parSauts.Recit.Lignes(), Is.EqualTo(tempsParTemps.Recit.Lignes()));
+        }
+
+        [Test]
+        public void PlusieursCoupsPeuventEtreAnnoncesEnMemeTemps()
+        {
+            CombatDuBoss combat = Combat(TroisPhases.Replace("phase a vie 100 cycle 4 : coup@1", "phase a vie 100 cycle 8 : coup@4 long@6"));
+
+            Avancer(combat, 0, 3, "a", 0);
+
+            Assert.That(combat.CoupsAnnonces.Select(c => (c.Attaque, c.Frappe)), Is.EquivalentTo(new[] { ("coup", 4L), ("long", 6L) }));
+        }
+
+        [Test]
+        public void AucunCoupNeFrappeMoinsDAnnonceTempsApresUnChangementDePhase()
+        {
+            CombatDuBoss combat = Combat();
+            Avancer(combat, 0, 10, "a", 0);
+
+            long debut = ViderPuisEntendre(combat, 10);
+            Avancer(combat, debut, debut + 30, "b", debut);
+
+            // « b » frappe au temps 2 de son cycle : sa première frappe s'annoncerait 2 temps avant la phase, elle ne
+            // part pas ; la suivante, au temps 10 du cycle, frappe 4 temps après une annonce tenue dans la phase.
+            List<EvenementDuBoss> frappes = Les(combat, SorteDEvenementDuBoss.CoupFrappe).Where(e => e.Phase == 1).ToList();
+            Assert.That(frappes.Select(e => e.Temps - debut), Is.EqualTo(new[] { 10L, 18L, 26L }));
+            Assert.That(frappes.All(e => e.DebutDeLAnnonce >= debut), Is.True);
+        }
+
+        [Test]
+        public void LesDegatsNeMordentQueSurLaPartEntendue()
+        {
+            CombatDuBoss combat = Combat();
+            Avancer(combat, 0, 8, "a", 0);
+
+            combat.Blesser(8, 30);
+            combat.Blesser(8, 10000);
+
+            List<EvenementDuBoss> degats = Les(combat, SorteDEvenementDuBoss.Degats);
+            Assert.That(degats.Select(e => (e.Points, e.Reste)), Is.EqualTo(new[] { (30, 70), (70, 0) }), "un coup de trop ne déborde pas sur la part suivante");
+            Assert.That(combat.VieRestante, Is.EqualTo(80));
+            Assert.That(combat.Chancelle, Is.True);
+        }
+
+        [Test]
+        public void LaPartVideeAbandonneSesCoupsEtDemandeLaSectionSuivanteUneSeuleFois()
+        {
+            CombatDuBoss combat = Combat();
+            Avancer(combat, 0, 8, "a", 0);
+            Assert.That(combat.CoupsAnnonces, Is.Not.Empty, "un coup est annoncé au temps 7, pour le temps 9");
+
+            combat.Blesser(8, 10000);
+            combat.Blesser(8, 10000);
+            combat.Renvoyer(8);
+            Avancer(combat, 9, 30, "a", 0);
+            combat.Blesser(30, 50);
+
+            Assert.That(Les(combat, SorteDEvenementDuBoss.CoupAbandonne).Select(e => e.Frappe), Is.EqualTo(new[] { 9L }));
+            Assert.That(Les(combat, SorteDEvenementDuBoss.SectionDemandee).Select(e => (e.Temps, e.Section)), Is.EqualTo(new[] { (8L, "b") }));
+            Assert.That(Les(combat, SorteDEvenementDuBoss.Degats), Has.Count.EqualTo(1), "rien ne mord tant que la section suivante ne s'entend pas");
+            Assert.That(Les(combat, SorteDEvenementDuBoss.Renvoi), Is.Empty, "le boss qui chancelle ne reçoit pas de renvoi");
+            Assert.That(combat.Recit.Evenements.Where(e => e.Temps > 8 && e.Sorte != SorteDEvenementDuBoss.Degats), Is.Empty, "il ne lance plus rien");
+            Assert.That(combat.SectionDemandee, Is.EqualTo("b"));
+        }
+
+        [Test]
+        public void LeBossReprendQuandLaSectionDemandeeSEntendEtPasAvant()
+        {
+            CombatDuBoss combat = Combat();
+            Avancer(combat, 0, 8, "a", 0);
+            combat.Blesser(8, 10000);
+
+            // « c » n'est pas la section demandée : rien ne change, aucune phase n'est sautée.
+            Avancer(combat, 9, 15, "c", 9);
+            Assert.That(combat.Phase, Is.Zero);
+            Assert.That(combat.Chancelle, Is.True);
+
+            Avancer(combat, 16, 20, "b", 16);
+            Assert.That(combat.Phase, Is.EqualTo(1));
+            Assert.That(combat.Chancelle, Is.False);
+            Assert.That(combat.SectionDemandee, Is.Null);
+            combat.Blesser(20, 12);
+            Assert.That(combat.VieDeLaPart, Is.EqualTo(38));
+        }
+
+        [Test]
+        public void SousDesCoupsDeDixMillePointsLesPhasesPassentDansLOrdreEtLeBossNeTombeQuAuFinal()
+        {
+            CombatDuBoss combat = Combat();
+            combat.Avancer(0, "a", 0);
+            long temps = 1;
+            for (int phase = 0; phase < 3; phase++)
+            {
+                Assert.That(combat.Tombe, Is.False, $"phase {phase}");
+                temps = ViderPuisEntendre(combat, temps) + 1;
+                combat.Avancer(temps, combat.SectionDemandee ?? "a", temps);
+            }
+
+            Assert.That(Les(combat, SorteDEvenementDuBoss.PhaseEntree).Select(e => e.Section), Is.EqualTo(new[] { "a", "b", "c" }));
+            Assert.That(Les(combat, SorteDEvenementDuBoss.SectionDemandee).Select(e => e.Section), Is.EqualTo(new[] { "b", "c" }));
+            Assert.That(Les(combat, SorteDEvenementDuBoss.Tombe).Single().Phase, Is.EqualTo(2));
+            Assert.That(combat.Tombe, Is.True);
+            Assert.That(combat.VieRestante, Is.Zero);
+        }
+
+        [Test]
+        public void AuFinalLaPartVideeLeBossTombeAussitot()
+        {
+            CombatDuBoss combat = Combat("attaque coup annonce 2\nrenvoi 40\netourdissement 2\nphase c vie 30 cycle 2 : coup@0\n");
+            Avancer(combat, 0, 9, "c", 0);
+            Assert.That(combat.CoupsAnnonces, Is.Not.Empty);
+
+            combat.Blesser(9, 31);
+            Avancer(combat, 10, 20, "c", 0);
+            combat.Blesser(20, 5);
+
+            EvenementDuBoss chute = Les(combat, SorteDEvenementDuBoss.Tombe).Single();
+            Assert.That(chute.Temps, Is.EqualTo(9));
+            Assert.That(Les(combat, SorteDEvenementDuBoss.SectionDemandee), Is.Empty, "le final ne demande rien");
+            Assert.That(combat.CoupsAnnonces, Is.Empty);
+            Assert.That(combat.Recit.Evenements.Last(), Is.SameAs(chute), "après la chute, plus rien");
+        }
+
+        [Test]
+        public void SansPartVideeRienNEstDemande()
+        {
+            CombatDuBoss combat = Combat();
+
+            Avancer(combat, 0, 400, "a", 0);
+            combat.Blesser(400, 99);
+            Avancer(combat, 401, 800, "a", 0);
+
+            Assert.That(Les(combat, SorteDEvenementDuBoss.SectionDemandee), Is.Empty);
+            Assert.That(combat.Phase, Is.Zero);
+            Assert.That(combat.VieDeLaPart, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void UnRenvoiRetireSesPointsAbandonneSesCoupsEtLEtourdit()
+        {
+            CombatDuBoss combat = Combat();
+            Avancer(combat, 0, 11, "a", 0);
+            Assert.That(combat.CoupsAnnonces.Single().Frappe, Is.EqualTo(13), "le coup annoncé au temps 11");
+
+            combat.Renvoyer(11);
+            Avancer(combat, 12, 24, "a", 0);
+
+            Assert.That(Les(combat, SorteDEvenementDuBoss.Degats).Single().Points, Is.EqualTo(40));
+            Assert.That(Les(combat, SorteDEvenementDuBoss.CoupAbandonne).Single().Frappe, Is.EqualTo(13));
+            Assert.That(Les(combat, SorteDEvenementDuBoss.Etourdi).Single().FinDeLEtourdissement, Is.EqualTo(13));
+            Assert.That(combat.FinDeLEtourdissement, Is.EqualTo(13));
+            // Étourdi jusqu'au temps 13 : la prochaine annonce commence au temps 15, pour une frappe au temps 17.
+            List<EvenementDuBoss> apres = Les(combat, SorteDEvenementDuBoss.CoupAnnonce).Where(e => e.Temps > 11).ToList();
+            Assert.That(apres.First().Temps, Is.EqualTo(15));
+            Assert.That(Les(combat, SorteDEvenementDuBoss.CoupFrappe).Where(e => e.Temps > 11).All(e => e.Temps >= 13 + 2), Is.True);
+        }
+
+        [Test]
+        public void UnEtourdissementPlusLongRetardeLaProchaineAnnonce()
+        {
+            CombatDuBoss combat = Combat(TroisPhases.Replace("etourdissement 2", "etourdissement 6"));
+            Avancer(combat, 0, 11, "a", 0);
+
+            combat.Renvoyer(11);
+            Avancer(combat, 12, 24, "a", 0);
+
+            // Étourdi jusqu'au temps 17 : l'annonce du temps 15 ne part pas, la suivante au temps 19.
+            Assert.That(Les(combat, SorteDEvenementDuBoss.CoupAnnonce).Where(e => e.Temps > 11).First().Temps, Is.EqualTo(19));
+        }
+
+        [Test]
+        public void UnRenvoiQuiVideLaPartFaitChancelerSansEtourdir()
+        {
+            CombatDuBoss combat = Combat();
+            Avancer(combat, 0, 11, "a", 0);
+            combat.Blesser(11, 70);
+
+            combat.Renvoyer(11);
+
+            Assert.That(Les(combat, SorteDEvenementDuBoss.Degats).Select(e => e.Points), Is.EqualTo(new[] { 70, 30 }));
+            Assert.That(Les(combat, SorteDEvenementDuBoss.Etourdi), Is.Empty);
+            Assert.That(combat.Chancelle, Is.True);
+            Assert.That(combat.SectionDemandee, Is.EqualTo("b"));
+        }
+
+        [Test]
+        public void SuspenduLeBossAbandonneSesCoupsEtLaRepriseAnnonceLaSuivanteEnEntier()
+        {
+            CombatDuBoss combat = Combat();
+            Avancer(combat, 0, 11, "a", 0);
+
+            combat.Suspendre(11);
+            Avancer(combat, 12, 30, "a", 0);
+
+            Assert.That(Les(combat, SorteDEvenementDuBoss.CoupAbandonne).Single().Frappe, Is.EqualTo(13));
+            Assert.That(combat.Recit.Evenements.Where(e => e.Temps > 11), Is.Empty, "suspendu, rien ne s'annonce ni ne frappe");
+
+            combat.Reprendre(29 + 1);
+            Avancer(combat, 31, 40, "a", 0);
+
+            EvenementDuBoss annonce = Les(combat, SorteDEvenementDuBoss.CoupAnnonce).First(e => e.Temps > 11);
+            Assert.That(annonce.Temps, Is.EqualTo(31), "l'annonce commence au plus tôt au temps qui suit la reprise");
+            Assert.That(annonce.Frappe, Is.EqualTo(33));
+        }
+
+        [Test]
+        public void LaRepriseBorneLAnnonceAuTempsQuiLaSuit()
+        {
+            CombatDuBoss combat = Combat();
+            Avancer(combat, 0, 2, "a", 0);
+            combat.Suspendre(2);
+
+            // Reprise au temps 3 : l'annonce du temps 3, pour une frappe au temps 5, ne part pas ; la suivante au temps 7.
+            combat.Reprendre(3);
+            Avancer(combat, 3, 8, "a", 0);
+
+            Assert.That(Les(combat, SorteDEvenementDuBoss.CoupAnnonce).Select(e => e.Temps), Is.EqualTo(new[] { 7L }));
+        }
+
+        [Test]
+        public void UnTempsQuiReculeEstUneErreur()
+        {
+            CombatDuBoss combat = Combat();
+            combat.Avancer(10, "a", 8);
+
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => combat.Avancer(9, "a", 8));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => combat.Blesser(9, 1));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => combat.Avancer(12, "a", 13), "une section qui commence après le temps en cours");
+        }
+
+        [Test]
+        public void UneAttaqueNePorteQueSonNomEtSonAnnonce()
+        {
+            // Le tempo ne punit jamais : une attaque n'a aucun champ qui retirerait son effet à un geste hors du temps.
+            Assert.That(typeof(AttaqueDuBoss).GetProperties().Select(p => p.Name), Is.EquivalentTo(new[] { "Nom", "Annonce", "Ligne" }));
+            Assert.That(typeof(CoupDuBoss).GetProperties().Select(p => p.Name), Is.EquivalentTo(new[] { "Attaque", "Temps" }));
         }
     }
 }
