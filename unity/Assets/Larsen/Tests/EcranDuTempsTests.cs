@@ -18,8 +18,8 @@ namespace Larsen.Tests
     // par pression, par la molette ou par ◄ ►, le calibrage qui règle le décalage sur les tapes lues à l'horloge audio,
     // un calibrage interrompu qui ne change rien, quitter qui demande une seconde validation, un clic qui choisit et
     // valide la ligne sous le pointeur, le pointeur qui bouge sur une ligne et la choisit, la pause ouverte qui coupe les
-    // entrées du héros sans arrêter le morceau et dit le combo gardé avec son délai, la page « Commandes et règles » tirée du panneau des
-    // commandes, et la toile : un voile, un panneau opaque qui couvre tout le texte, une phrase par ligne de réglage et
+    // entrées du héros sans arrêter le morceau et dit le combo gardé avec son délai, la page « Commandes et règles » : les lignes du panneau des
+    // commandes à gauche, les six phrases de règles à droite, et la toile : un voile, un panneau opaque qui couvre tout le texte, une phrase par ligne de réglage et
     // la ligne des touches tirée des liaisons, et les emplacements du butin dits sous la phrase du combat, une rangée
     // chacun. L'horloge audio est posée là où le test la veut et n'avance que quand il la déplace.
     // Les objets sont posés loin de l'arène et détruits après chaque test ; le fichier de préférences vit dans un
@@ -1852,53 +1852,178 @@ namespace Larsen.Tests
             Assert.That(ecran.PageOuverte, Is.True, "un clic sur « Commandes et règles » n'ouvre pas sa page");
         }
 
-        // La page porte chaque ligne et chaque phrase du panneau des commandes, les mêmes textes, dans le même ordre : les
-        // commandes dans une colonne, les règles dans l'autre, puis le retour tiré des liaisons.
+        // La page porte, à gauche, les lignes du panneau des commandes (les mêmes textes, dans le même ordre) et, à droite,
+        // exactement les six phrases de règles, avec leurs rangées : l'anneau, la zone, le hors-temps, la vie, le combo,
+        // l'ultime ; puis le retour tiré des liaisons. Le panneau n'a plus les phrases : la page est seule à les dire.
         [Test]
-        public void LaPagePorteChaqueLigneEtChaquePhraseDuPanneau()
+        public void LaPagePorteLesLignesDuPanneauACaucheEtLesSixPhrasesADroite()
         {
-            var couches = CouchesEnSceneTests.CouchesLivrees();
-            try
+            couchesDuCombo = CouchesEnSceneTests.CouchesLivrees();
+            var couches = couchesDuCombo;
+            horloge.couches = couches;
+            ecran.NomDeLaTouche = touche => touche;
+            OuvrirLaPage();
+
+            var panneau = Poser(new GameObject("Panneau d'essai")).AddComponent<PanneauDesCommandes>();
+            panneau.heros = controle;
+            panneau.NomDeLaTouche = touche => touche;
+            panneau.Fabriquer();
+            Assert.That(panneau.Textes, Is.Not.Empty, "le panneau n'a pas de texte : la comparaison ne prouve rien");
+
+            var attendues = LegendesDesCommandes.Lignes(controle.Entrees, ecran.Entrees, temps, touche => touche);
+            var phrasesAttendues = new (string texte, int rangees)[]
             {
-                horloge.couches = couches;
-                ecran.NomDeLaTouche = touche => touche;
-                OuvrirLaPage();
+                (LegendesDesCommandes.PHRASE_DE_L_ANNEAU, reglages.rangeesDeLaPhraseDeLAnneau),
+                (LegendesDesCommandes.PHRASE_DE_LA_ZONE, reglages.rangeesDeLaPhraseDeLaZone),
+                (LegendesDesCommandes.PHRASE_HORS_DU_TEMPS, reglages.rangeesDeLaPhraseHorsDuTemps),
+                (LegendesDesCommandes.PHRASE_DE_LA_VIE, reglages.rangeesDeLaPhraseDeLaVie),
+                (LegendesDesCommandes.PhraseDuCombo(couches, couches.couchesDisponibles), reglages.rangeesDeLaPhraseDuCombo),
+                (LegendesDesCommandes.PhraseDeLUltime(reglages), reglages.rangeesDeLaPhraseDeLUltime),
+            };
+            Assert.That(phrasesAttendues, Has.Length.EqualTo(6));
+            Assert.That(phrasesAttendues.Select(p => p.rangees), Has.All.GreaterThan(0), "une phrase n'a pas ses rangées réglées : la preuve ne prouve rien");
+            var duPanneau = PanneauDesCommandes.PhrasesDuPanneau(reglages, couches, couches.couchesDisponibles);
+            Assert.That(duPanneau.Select(f => (f.texte, f.rangees)), Is.EqualTo(phrasesAttendues), "les phrases que lit la pause ne sont pas les six attendues, avec leurs rangées");
 
-                var panneau = Poser(new GameObject("Panneau d'essai")).AddComponent<PanneauDesCommandes>();
-                panneau.heros = controle;
-                panneau.NomDeLaTouche = touche => touche;
-                panneau.Fabriquer();
-                Assert.That(panneau.Textes, Is.Not.Empty, "le panneau n'a pas de texte : la comparaison ne prouve rien");
-                Assert.That(ecran.TextesDeLaPage.Select(t => t.text), Is.EqualTo(panneau.Textes.Select(t => t.text)), "la page ne dit pas ce que dit le panneau");
+            Assert.That(ecran.LignesDeLaPage.Select(l => l.verbe), Is.EqualTo(attendues.Select(l => l.verbe)));
+            Assert.That(ecran.PhrasesDeLaPage.Select(f => (f.texte, f.rangees)), Is.EqualTo(phrasesAttendues), "la page ne dit pas les six phrases, dans l'ordre, avec leurs rangées");
+            var textes = ecran.TextesDeLaPage;
+            Assert.That(textes.Count, Is.EqualTo(attendues.Count + phrasesAttendues.Length), "la page n'a pas un texte par ligne et par phrase");
+            var colonneDeGauche = textes.Take(attendues.Count).ToList();
+            var colonneDeDroite = textes.Skip(attendues.Count).ToList();
+            Assert.That(colonneDeGauche.Select(t => t.text), Is.EqualTo(panneau.Textes.Select(t => t.text)), "la colonne de gauche ne dit pas ce que dit le panneau");
+            Assert.That(colonneDeDroite.Select(t => t.text), Is.EqualTo(phrasesAttendues.Select(p => p.texte)), "la colonne de droite ne dit pas les six phrases");
+            for (int i = 0; i < colonneDeDroite.Count; i++)
+                Assert.That(colonneDeDroite[i].rectTransform.sizeDelta.y, Is.EqualTo(phrasesAttendues[i].rangees * temps.hauteurDUneRangeeDeLaPage).Within(JEU_DE_LA_TOILE),
+                    "la phrase " + i + " n'a pas les rangées qu'elle se réserve");
+            Assert.That(colonneDeGauche.First(t => t.text.StartsWith("frapper")).text, Does.Contain("sur le temps"), "la ligne de frapper ne dit pas ce que le temps lui donne");
 
-                var attendues = LegendesDesCommandes.Lignes(controle.Entrees, ecran.Entrees, temps, touche => touche);
-                var phrases = PanneauDesCommandes.PhrasesDuPanneau(reglages, couches, couches.couchesDisponibles);
-                Assert.That(ecran.LignesDeLaPage.Select(l => l.verbe), Is.EqualTo(attendues.Select(l => l.verbe)));
-                Assert.That(ecran.TextesDeLaPage.Count, Is.EqualTo(attendues.Count + phrases.Count));
-                var textes = ecran.TextesDeLaPage.Select(t => t.text).ToList();
-                foreach (var phrase in new[] { LegendesDesCommandes.PHRASE_DE_LA_VIE, LegendesDesCommandes.PhraseDuCombo(couches, couches.couchesDisponibles),LegendesDesCommandes.PhraseDeLUltime(reglages) })
-                    Assert.That(textes, Has.Member(phrase), "la page ne dit pas : " + phrase);
-                Assert.That(textes.First(t => t.StartsWith("frapper")), Does.Contain("sur le temps"), "la ligne de frapper ne dit pas ce que le temps lui donne");
+            // Deux colonnes : les commandes à gauche, les règles à droite, chacune de haut en bas.
+            var gauche = colonneDeGauche.Select(t => t.rectTransform.anchoredPosition).ToList();
+            var droite = colonneDeDroite.Select(t => t.rectTransform.anchoredPosition).ToList();
+            Assert.That(gauche, Is.Not.Empty);
+            Assert.That(droite, Is.Not.Empty);
+            Assert.That(gauche.Select(p => p.x).Distinct().Count(), Is.EqualTo(1), "les commandes ne sont pas en colonne");
+            Assert.That(droite.Select(p => p.x).Distinct().Count(), Is.EqualTo(1), "les règles ne sont pas en colonne");
+            Assert.That(droite[0].x, Is.GreaterThan(gauche[0].x + colonneDeGauche[0].rectTransform.sizeDelta.x - JEU_DE_LA_TOILE), "les deux colonnes se chevauchent");
+            for (int i = 1; i < gauche.Count; i++) Assert.That(gauche[i].y, Is.LessThan(gauche[i - 1].y), "les commandes ne descendent pas");
+            for (int i = 1; i < droite.Count; i++) Assert.That(droite[i].y, Is.LessThan(droite[i - 1].y), "les règles ne descendent pas");
 
-                // Deux colonnes : les commandes à gauche, les règles à droite, chacune de haut en bas.
-                var gauche = ecran.TextesDeLaPage.Take(attendues.Count).Select(t => t.rectTransform.anchoredPosition).ToList();
-                var droite = ecran.TextesDeLaPage.Skip(attendues.Count).Select(t => t.rectTransform.anchoredPosition).ToList();
-                Assert.That(gauche.Select(p => p.x).Distinct().Count(), Is.EqualTo(1), "les commandes ne sont pas en colonne");
-                Assert.That(droite.Select(p => p.x).Distinct().Count(), Is.EqualTo(1), "les règles ne sont pas en colonne");
-                Assert.That(droite[0].x, Is.GreaterThan(gauche[0].x + ecran.TextesDeLaPage[0].rectTransform.sizeDelta.x - JEU_DE_LA_TOILE), "les deux colonnes se chevauchent");
-                for (int i = 1; i < gauche.Count; i++) Assert.That(gauche[i].y, Is.LessThan(gauche[i - 1].y), "les commandes ne descendent pas");
-                for (int i = 1; i < droite.Count; i++) Assert.That(droite[i].y, Is.LessThan(droite[i - 1].y), "les règles ne descendent pas");
+            Assert.That(ecran.TitreDeLaPage.text, Is.EqualTo("Commandes et règles"));
+            var e = ecran.Entrees;
+            foreach (var nom in EntreesDuTemps.Noms(e.Valider, e.Clic, e.Ouvrir, e.Reprendre))
+                Assert.That(ecran.RetourDeLaPage.text, Does.Contain(nom), "la ligne du retour ne nomme pas « " + nom + " »");
+        }
 
-                Assert.That(ecran.TitreDeLaPage.text, Is.EqualTo("Commandes et règles"));
-                var e = ecran.Entrees;
-                foreach (var nom in EntreesDuTemps.Noms(e.Valider, e.Clic, e.Ouvrir, e.Reprendre))
-                    Assert.That(ecran.RetourDeLaPage.text, Does.Contain(nom), "la ligne du retour ne nomme pas « " + nom + " »");
-            }
-            finally
-            {
-                horloge.couches = null;
-                Object.DestroyImmediate(couches);
-            }
+        // La phrase de la vie, celle du combo et celle de l'ultime se lisent sur la page, avec leurs chiffres tirés des réglages.
+        [Test]
+        public void LaPageDitLaVieLeComboEtLUltimeAvecLeursChiffres()
+        {
+            couchesDuCombo = CouchesEnSceneTests.CouchesLivrees();
+            horloge.couches = couchesDuCombo;
+            OuvrirLaPage();
+            var textes = ecran.TextesDeLaPage.Select(t => t.text).ToList();
+            Assert.That(textes, Has.Member(LegendesDesCommandes.PHRASE_DE_LA_VIE), "la page ne dit pas la vie");
+            Assert.That(LegendesDesCommandes.PHRASE_DE_LA_VIE, Does.StartWith("Vie").And.Contain("coup reçu").And.Contain("carré").And.Contain("tombe").And.Contain("relance"));
+            Assert.That(textes, Has.Member(LegendesDesCommandes.PhraseDeLUltime(reglages)), "la page ne dit pas l'ultime");
+            Assert.That(LegendesDesCommandes.PhraseDeLUltime(reglages), Does.Contain("Pleine (" + reglages.chargeMaximaleDeLUltime + ")"));
+            string combo = textes.FirstOrDefault(t => t.StartsWith("Combo"));
+            Assert.That(combo, Is.Not.Null, "la page n'a pas de phrase du combo");
+            Assert.That(combo, Does.Contain("−" + couchesDuCombo.chuteSurUnCoup + " par coup reçu."));
+            Assert.That(combo, Does.Contain("les " + couchesDuCombo.tempsAvantLErosion + " éteints, −" + couchesDuCombo.erosionParTemps + " par temps."));
+            foreach (int seuil in couchesDuCombo.seuils.Skip(1))
+                Assert.That(combo, Does.Contain(seuil.ToString()), "la phrase ne dit pas le seuil " + seuil);
+        }
+
+        // Sans les couches du morceau, le combo n'a pas de règles à dire : la page n'a que cinq phrases, et pas celle du combo.
+        [Test]
+        public void SansCouchesLaPageNePorteQueCinqPhrases()
+        {
+            Assert.That(horloge.couches, Is.Null, "le morceau d'essai a des couches : le test ne prouve rien");
+            OuvrirLaPage();
+            Assert.That(ecran.PhrasesDeLaPage, Has.Count.EqualTo(5), "sans couches, la page ne porte pas cinq phrases");
+            Assert.That(ecran.TextesDeLaPage.Select(t => t.text), Has.None.StartsWith("Combo"));
+            Assert.That(ecran.TextesDeLaPage, Has.Count.EqualTo(ecran.LignesDeLaPage.Count + 5));
+        }
+
+        // La sous-phrase qui cite `seuils` : « À 4 de combo, … » pour un seuil, « À 4 et 10 de combo, … » pour deux.
+        static string PhraseDesSeuils(params int[] seuils) => "À " + string.Join(" et ", seuils) + " de combo, le morceau gagne une couche.";
+
+        // La page refait la phrase du combo à chaque ouverture, d'après le plafond que porte le combo relié : sans objet
+        // deux couches, un rare en ouvre une troisième, l'équipement vidé les referme. La hauteur de la page et la place de
+        // ses textes ne bougent pas : les rangées sont réservées.
+        [Test]
+        public void LaPhraseDuComboDeLaPageSuitLePlafondDeLEquipement()
+        {
+            couchesDuCombo = CouchesEnSceneTests.CouchesLivrees();
+            horloge.couches = couchesDuCombo;
+            var equipement = Poser(new GameObject("Équipement d'essai")).AddComponent<EquipementDuHeros>();
+            equipement.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            Assert.That(equipement.Preparer(), Is.True, "le fichier d'objets du jeu est refusé : " + equipement.Refus);
+            var combo = Poser(new GameObject("Combo d'essai")).AddComponent<ComboDuHeros>();
+            combo.heros = controle;
+            combo.horloge = horloge;
+            combo.reglages = couchesDuCombo;
+            combo.equipement = equipement;
+            combo.Brancher();
+            ecran.combo = combo;
+            Assert.That(combo.Plafond, Is.EqualTo(2), "sans objet, le plafond n'est pas de deux couches : le test ne prouve rien");
+
+            string Phrase() => ecran.TextesDeLaPage.Select(t => t.text).Single(t => t.StartsWith("Combo :"));
+            string un = PhraseDesSeuils(couchesDuCombo.seuils[1]);
+            string deux = PhraseDesSeuils(couchesDuCombo.seuils[1], couchesDuCombo.seuils[2]);
+
+            OuvrirLaPage();
+            float hauteur = ecran.Page.rectTransform.sizeDelta.y;
+            var tailles = ecran.TextesDeLaPage.Select(t => t.rectTransform.sizeDelta).ToList();
+            var positions = ecran.TextesDeLaPage.Select(t => t.rectTransform.anchoredPosition).ToList();
+            Assert.That(Phrase(), Does.Contain(un), "sans objet, la page ne cite pas le seul seuil du plafond");
+            Assert.That(Phrase(), Does.Not.Contain(deux).And.Not.Contain(" et "), "sans objet, la page cite une couche que le plafond n'ouvre pas");
+
+            ecran.FermerLaPage();
+            var rare = equipement.Butin.Objets.First(o => o.Rarete == Rarete.Rare);
+            equipement.Echanger(rare.Emplacement, rare);
+            Assert.That(combo.Plafond, Is.EqualTo(3), "un rare porté n'ouvre pas une troisième couche : le test ne prouve rien");
+            OuvrirLaPage();
+            Assert.That(Phrase(), Does.Contain(deux), "un rare porté, la page ne cite pas deux seuils");
+            Assert.That(Phrase(), Does.Not.Contain(un), "un rare porté, la page garde l'ancien seuil seul");
+            Assert.That(ecran.PhrasesDeLaPage.Select(f => f.texte), Has.Member(Phrase()), "la liste des phrases de la page ne suit pas son texte");
+            Assert.That(ecran.Page.rectTransform.sizeDelta.y, Is.EqualTo(hauteur).Within(JEU_DE_LA_TOILE), "la phrase refaite a changé la hauteur de la page");
+            Assert.That(ecran.TextesDeLaPage.Select(t => t.rectTransform.sizeDelta), Is.EqualTo(tailles), "la phrase refaite a changé la hauteur d'un texte");
+            Assert.That(ecran.TextesDeLaPage.Select(t => t.rectTransform.anchoredPosition), Is.EqualTo(positions), "la phrase refaite a déplacé un texte");
+
+            ecran.FermerLaPage();
+            equipement.Vider();
+            OuvrirLaPage();
+            Assert.That(combo.Plafond, Is.EqualTo(2), "l'équipement vidé, le plafond ne revient pas à deux couches");
+            Assert.That(Phrase(), Does.Contain(un), "l'équipement vidé, la page ne cite plus que le premier seuil");
+            Assert.That(Phrase(), Does.Not.Contain(deux).And.Not.Contain(" et "));
+        }
+
+        // Les phrases de la page dont la boîte garde une rangée entière vide : un blanc où l'on croit qu'une ligne manque.
+        List<string> PhrasesAvecUneRangeeVide()
+        {
+            var r = temps;
+            return ecran.TextesDeLaPage.Skip(ecran.LignesDeLaPage.Count)
+                .Where(t => t.preferredHeight <= t.rectTransform.sizeDelta.y - r.hauteurDUneRangeeDeLaPage)
+                .Select(t => t.text).ToList();
+        }
+
+        // Une phrase qui se réserve une rangée de trop laisse un blanc sur la page : le contrôle le voit. La phrase de
+        // l'anneau, à ses rangées livrées, n'en laisse aucun ; une rangée de plus, si.
+        [Test]
+        public void UnePhraseQuiSeReserveUneRangeeDeTropSurLaPageEstVue()
+        {
+            couchesDuCombo = CouchesEnSceneTests.CouchesLivrees();
+            horloge.couches = couchesDuCombo;
+            OuvrirLaPage();
+            Assert.That(ecran.PhrasesDeLaPage, Has.Count.EqualTo(6));
+            Assert.That(PhrasesAvecUneRangeeVide(), Has.None.EqualTo(LegendesDesCommandes.PHRASE_DE_L_ANNEAU), "la phrase de l'anneau laisse un blanc à ses rangées livrées : la preuve ne prouve rien");
+            ecran.FermerLaPage();
+
+            reglages.rangeesDeLaPhraseDeLAnneau += 1;
+            OuvrirLaPage();
+            Assert.That(PhrasesAvecUneRangeeVide(), Has.Member(LegendesDesCommandes.PHRASE_DE_L_ANNEAU), "une rangée de trop n'est pas vue : la preuve du blanc ne sait pas échouer");
         }
 
         // Une liaison du héros changée change la ligne de la page comme celle du panneau ; une liaison de la pause changée
