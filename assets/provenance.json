@@ -17,6 +17,21 @@
       "prompt": "Modèle 3D stylisé original de l'ennemi de contact de Larsen : pillard cyber-nordique de mêlée des clans de la ferraille, corps compact tendu et penché vers l'avant pour la charge, casque-masque anguleux avancé en mâchoire et groin de fer avec visière cyber glacée, épaulières crantées étroites, avant-bras droit prolongé en lame-griffe brutale de contact à vérin hydraulique, ampli-résonateur dorsal compact à doubles ailerons et petit tambour-cylindre de peau cabossé sanglé à la taille. Matériaux PBR stylisés sombres et froids (fer forgé bleu ardoise, tôle rouillée très terne et désaturée, sangles charbon, acier froid clair sur le tranchant, peau de tambour givrée, optique cyan glacé) strictement hors de la famille de couleur du danger ennemi. Maillage 100 % procédural Blender 5.2 LTS (bpy), hauteur 2,0 m, largeur <= 1,1 m, face avant -Y (+Z Unity), pivot centré XY et pieds à Z = 0, LOD1 50 % et LOD2 25 %."
     },
     {
+      "id": "ennemi-lourd",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/ennemis/lourd/ennemi-lourd.fbx",
+        "unity/Assets/Larsen/Assets/3d/ennemis/lourd/ennemi-lourd.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-02",
+      "prompt": "Modèle 3D procédural Blender (bpy, 100 % original, sans IA générative) de l'ennemi lourd de Larsen : colosse broyeur cyber-nordique massif, bas et très large (hauteur 1,8 m, envergure ~2,36 m, profondeur ~1,8 m, aligné sur ReglagesDuLourd.asset), debout face -Y (+Z Unity) avec pivot aux pieds Z = 0. Bloc-cuirasse trapu en fonte ardoise bleu-gris rivetée intégrant une grille d'enceinte frontale, tête casquée géométrique nordique enfoncée entre des épaulières monumentales équipées de grilles d'amplis rouillées, deux avant-bras surdimensionnés terminés par des gantelets-marteaux pneumatiques à vérins prêts à écraser le sol, et un module dorsal à bobines de résonance bleu acier/turquoise surmonté de deux tuyères sonores évasées. Matériaux PBR Principled BSDF autonomes (fer froid sombre proche d'Ennemi.mat, acier brossé froid, rouille terne fortement désaturée S < 0,35 façon Repere.mat, sangles sombres et faibles accents lumineux froids bleu-turquoise), strictement sans aucune couleur ni émission rouge ou orangé vif afin de laisser sa grande zone de danger au sol (rayon 2,8 m) parfaitement lisible."
+    },
+    {
       "id": "ennemi-tireur",
       "categorie": "3d",
       "fichiers": [
