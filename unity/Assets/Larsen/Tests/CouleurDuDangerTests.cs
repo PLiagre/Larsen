@@ -46,6 +46,7 @@ namespace Larsen.Tests
             ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES,
             RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN,
             PlaceDeLaBarreDuBossTests.CHEMIN_DES_REGLAGES_DU_BOSS,
+            ReglagesDeLAmbianceTests.CHEMIN_DES_REGLAGES,
         };
 
         // Vrai quand `couleur` se lit comme `danger` : teinte voisine (distance circulaire), assez saturée, assez claire.
@@ -122,17 +123,29 @@ namespace Larsen.Tests
             scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<T>(true)).ToArray();
 
         // Les champs publics de type `Color`, ou tableau de `Color` (une couleur par rareté), d'un asset de réglage, lus par
-        // réflexion : un champ ajouté plus tard entre tout seul.
+        // réflexion : un champ ajouté plus tard entre tout seul. Un champ d'une classe sérialisable du jeu (une ambiance) est
+        // lu de même, ses couleurs nommées « <champ> <couleur> ».
         static IEnumerable<(string ou, Color couleur)> CouleursDuReglage(string chemin)
         {
             var reglage = AssetDatabase.LoadMainAssetAtPath(chemin);
             Assert.That(reglage, Is.Not.Null, "le réglage n'est pas à " + chemin);
-            foreach (var champ in reglage.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
+            return CouleursDesChamps(chemin, reglage);
+        }
+
+        static IEnumerable<(string ou, Color couleur)> CouleursDesChamps(string ou, object objet)
+        {
+            foreach (var champ in objet.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
             {
-                if (champ.FieldType == typeof(Color)) yield return (chemin + " " + champ.Name, (Color)champ.GetValue(reglage));
-                if (champ.FieldType != typeof(Color[])) continue;
-                var tableau = (Color[])champ.GetValue(reglage) ?? new Color[0];
-                for (int i = 0; i < tableau.Length; i++) yield return (chemin + " " + champ.Name + "[" + i + "]", tableau[i]);
+                var valeur = champ.GetValue(objet);
+                if (champ.FieldType == typeof(Color)) yield return (ou + " " + champ.Name, (Color)valeur);
+                else if (champ.FieldType == typeof(Color[]))
+                {
+                    var tableau = (Color[])valeur ?? new Color[0];
+                    for (int i = 0; i < tableau.Length; i++) yield return (ou + " " + champ.Name + "[" + i + "]", tableau[i]);
+                }
+                else if (valeur != null && champ.FieldType.IsClass && champ.FieldType.IsSerializable && champ.FieldType.Namespace == typeof(ReglagesDeLAmbiance).Namespace
+                         && !typeof(Object).IsAssignableFrom(champ.FieldType))
+                    foreach (var c in CouleursDesChamps(ou + " " + champ.Name, valeur)) yield return c;
             }
         }
 
@@ -537,6 +550,41 @@ namespace Larsen.Tests
 
             var rouge = lues.Select(l => (l.ou, couleur: new Color(1, 0.2f, 0.1f))).ToList();
             Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "une barre rouge n'est pas vue");
+        }
+
+        // Les couleurs des trois ambiances (lumière, éclairage ambiant, lueur du décor) et les teintes des quatre sections du
+        // boss sont lues dans leurs réglages et entrent dans le parcours de l'écran. L'éclairage ambiant et la lueur du décor
+        // montent avec le battement : ils sont jugés au repos et au plafond du battement. Aucune ne se lit comme le danger ;
+        // une lueur rouille deux fois plus claire, ou une teinte orange, serait vue.
+        [Test]
+        public void LesCouleursDesAmbiancesSontLuesEtNeSontPasDeLaFamilleDuDanger()
+        {
+            string chemin = ReglagesDeLAmbianceTests.CHEMIN_DES_REGLAGES;
+            var reglages = ReglagesDeLAmbianceTests.ReglagesLivres();
+            var lues = CouleursDuReglage(chemin).ToList();
+            var attendues = new List<string>();
+            foreach (var lieu in new[] { "salle", "halte", "boss" })
+                foreach (var couleur in new[] { "couleurDeLaLumiere", "couleurAmbiante", "lueurDuDecor" })
+                    attendues.Add(chemin + " " + lieu + " " + couleur);
+            for (int i = 0; i < reglages.teintesDesSections.Length; i++) attendues.Add(chemin + " teintesDesSections[" + i + "]");
+            Assert.That(reglages.teintesDesSections, Has.Length.EqualTo(AssetDatabase.LoadAssetAtPath<ReglagesDuMorceauEnSections>(SectionsEnSceneTests.CHEMIN_DU_BOSS).sections.Length), "il manque des teintes de section : le contrôle ne prouve rien");
+            Assert.That(lues.Select(l => l.ou), Is.EquivalentTo(attendues), "les couleurs lues ne sont pas celles des ambiances : le contrôle ne prouve rien");
+            Assert.That(CouleursDeLEcran().Select(c => c.ou), Has.Some.EqualTo(chemin + " salle lueurDuDecor"), "le parcours de l'écran ne lit pas les ambiances");
+
+            float sommet = 1 + reglages.amplitudeMaximale;
+            var auSommet = lues.Where(l => l.ou.EndsWith("couleurAmbiante") || l.ou.EndsWith("lueurDuDecor"))
+                .Select(l => (l.ou + " au sommet du battement", couleur: new Color(l.couleur.r * sommet, l.couleur.g * sommet, l.couleur.b * sommet, l.couleur.a))).ToList();
+            Assert.That(auSommet, Has.Count.EqualTo(6));
+            var fautes = Fautes(lues.Concat(auSommet), CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "des couleurs des ambiances se lisent comme le danger :\n" + string.Join("\n", fautes));
+
+            var lueur = reglages.salle.lueurDuDecor;
+            var forgees = new List<(string ou, Color couleur)>
+            {
+                ("lueur rouille deux fois plus claire", new Color(lueur.r * 2, lueur.g * 2, lueur.b * 2)),
+                ("teinte orange", new Color(1, 0.4f, 0.1f)),
+            };
+            Assert.That(Fautes(forgees, CouleurDuDanger()), Has.Count.EqualTo(2), "une lueur rouille claire ou une teinte orange n'est pas vue");
         }
 
         // Les couleurs lues qui ne sont pas parmi `permises` : une faute par couleur, avec son origine ; une seule faute si rien
