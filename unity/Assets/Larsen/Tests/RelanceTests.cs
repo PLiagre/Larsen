@@ -15,24 +15,25 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // La mort et la relance, en scène, loin de l'arène : un héros, un morceau sur une horloge audio posée par le test, un
-    // combo, une salle et sa porte, la relance, la pause et l'écran de mort. Le clavier, la souris et la manette sont
-    // simulés par le paquet Input System.
-    //   - Après une relance, la salle, le héros, le combo et les couches sont à leur état de départ : le relevé pris au
-    //     départ et celui d'après la relance sont égaux, et celui d'avant la mort diffère des deux sur chacun des quatre.
-    //     La salle relancée se rejoue comme la première fois.
-    //   - De la chute au premier geste possible, le joueur validant dès qu'il le peut : cinq secondes au plus. Un délai
-    //     de six secondes dans la donnée dépasse la borne, et la mesure le voit.
+    // combo, ce qu'il porte, une salle et sa porte, une run de deux salles qui jouent le même fichier, la relance, la pause
+    // et l'écran de mort. Le clavier, la souris et la manette sont simulés par le paquet Input System.
+    //   - Après une relance, la run, la salle, le héros, le combo et les couches sont à leur état de départ : le relevé
+    //     pris au départ et celui d'après la relance sont égaux, et celui d'avant la mort diffère des deux sur chacun des
+    //     cinq. La salle relancée se rejoue comme la première fois.
+    //   - De la chute au premier geste possible, le joueur validant dès qu'il le peut : cinq secondes au plus, la relance
+    //     de la run comprise. Un délai de six secondes dans la donnée dépasse la borne, et la mesure le voit.
     //   - L'écran de mort s'ouvre à l'image de la chute, dit ce qui a porté le dernier coup et le meilleur combo, et son
     //     bouton est déjà choisi. Un seul geste relance, une fois, et pas avant le délai. Ce geste ne fait ni dasher ni
     //     frapper le héros relevé. La pause ouverte par-dessus ne relance rien, sa fermeture non plus.
     //   - À la chute, le morceau retombe à sa première couche au début d'une mesure, sans s'arrêter.
-    //   - Franchir la porte de la salle nettoyée la relance.
     // Tous les chiffres viennent des réglages livrés, copiés pour qu'un test puisse en changer un.
     public class RelanceTests : InputTestFixture
     {
         static readonly Vector3 AILLEURS = new Vector3(-600, 0, -600);
         static readonly string[] ENTREES = { "nord-est", "nord-ouest", "sud-est", "sud-ouest" };
         const string SALLE = "vague apres 2 : contact@nord-est tireur@nord-ouest\nvague apres 4 : lourd@sud-est\n";
+        // Une run d'une série de deux salles, `premiere` et `seconde`, qui jouent toutes deux `SALLE`.
+        const string RUN = "serie 2 : premiere seconde\ngain salle 10\ngain cuivre 30\nprix commun 20\nprix rare 45\nprix legendaire 90\n";
         const int FREQUENCE = 48000;
         // Le temps du morceau au milieu duquel le héros entre dans le cercle : la salle s'ouvre au temps suivant.
         const int TEMPS_DE_L_ENTREE = 8;
@@ -67,6 +68,8 @@ namespace Larsen.Tests
         ComboDuHeros combo;
         ControleDeLaSalle salle;
         Porte porte;
+        EquipementDuHeros equipement;
+        ControleDeLaRun run;
         Relance relance;
         EcranDuTemps pause;
         EcranDeMort ecran;
@@ -118,10 +121,24 @@ namespace Larsen.Tests
 
             PoserLaSalle();
 
+            equipement = Poser(new GameObject("Équipement d'essai")).AddComponent<EquipementDuHeros>();
+            equipement.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+
+            run = Poser(new GameObject("Run d'essai")).AddComponent<ControleDeLaRun>();
+            run.fichier = Texte("run", RUN);
+            run.salles = new[] { Texte("premiere", SALLE), Texte("seconde", SALLE) };
+            run.salle = salle;
+            run.heros = controle;
+            run.horloge = horloge;
+            run.equipement = equipement;
+            run.Brancher();
+
             relance = Poser(new GameObject("Relance d'essai")).AddComponent<Relance>();
             relance.heros = controle;
             relance.salle = salle;
             relance.combo = combo;
+            relance.equipement = equipement;
+            relance.run = run;
             relance.Brancher();
 
             pause = Poser(new GameObject("Pause d'essai")).AddComponent<EcranDuTemps>();
@@ -153,6 +170,14 @@ namespace Larsen.Tests
         {
             aDetruire.Add(objet);
             return objet;
+        }
+
+        // Un fichier texte nommé `nom`, détruit avec le reste.
+        TextAsset Texte(string nom, string texte)
+        {
+            var fichier = new TextAsset(texte) { name = nom };
+            aDetruire.Add(fichier);
+            return fichier;
         }
 
         // La salle d'essai : son cercle de départ à l'écart du héros, quatre entrées aux coins, une porte au nord.
@@ -195,13 +220,14 @@ namespace Larsen.Tests
             salle.UneVagueEstPartie += departs.Add;
         }
 
-        // Pose l'horloge audio au temps `t` du morceau (fractions comprises), puis joue une image : le combo, la salle.
+        // Pose l'horloge audio au temps `t` du morceau (fractions comprises), puis joue une image : le combo, la salle, la run.
         void Image(double t)
         {
             atteint = t;
             source.TempsDsp = horloge.Depart + t * DureeDUnTemps;
             combo.Actualiser();
             salle.Actualiser();
+            run.Actualiser();
         }
 
         // Joue la salle d'un quart de temps en quart de temps, du temps `de` au temps `a`.
@@ -244,7 +270,7 @@ namespace Larsen.Tests
             Assert.That(ecran.RelancePossible, Is.True, "le délai passé, le geste n'est pas lu");
         }
 
-        // Ce que valent la salle, le héros, le combo et les couches, chacun en une ligne.
+        // Ce que valent la run, la salle, le héros, le combo et les couches, chacun en une ligne.
         Dictionary<string, string> Releve()
         {
             var plan = horloge.PlanDesCouches;
@@ -252,6 +278,8 @@ namespace Larsen.Tests
             var regard = controle.transform.forward;
             return new Dictionary<string, string>
             {
+                ["run"] = string.Join(" ; ", "partie " + run.Partie, "salle " + run.NumeroDeLaSalle, "bourse " + run.Cuivre,
+                    "porté " + (equipement.Equipement != null ? equipement.Equipement.Portes.Count : -1), "durée " + run.EchantillonsDeLaRun),
                 ["salle"] = string.Join(" ; ", salle.Etat, "vagues parties " + salle.VaguesParties, "vivants " + salle.EnnemisVivants,
                     "ouverte au temps " + salle.TempsDOuverture, "porte ouverte " + porte.Ouverte, "porte pleine " + porte.GetComponent<Collider>().enabled,
                     "porte visible " + porte.GetComponent<Renderer>().enabled, "cercle visible " + (salle.Cercle != null && salle.Cercle.enabled),
@@ -676,32 +704,7 @@ namespace Larsen.Tests
             Assert.That(combo.Valeur, Is.EqualTo(1));
         }
 
-        // ------------------------------- la porte
-
-        [Test]
-        public void FranchirLaPorteDeLaSalleNettoyeeLaRelance()
-        {
-            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
-            Jouer(OUVERTURE, OUVERTURE + 8);
-            foreach (var ennemi in salle.Ennemis.ToList()) Abattre(ennemi);
-            Image(OUVERTURE + 9);
-            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Nettoyee));
-            Assert.That(porte.Ouverte, Is.True);
-            Assert.That(relance.Relances, Is.EqualTo(0));
-
-            controle.Placer(porte.transform.position + Vector3.forward * 1.5f);
-            Image(OUVERTURE + 10);
-            Assert.That(relance.Relances, Is.EqualTo(1), "franchir la porte ne relance pas la salle");
-            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente));
-            Assert.That(porte.Ouverte, Is.False, "la salle relancée garde sa porte ouverte");
-            Assert.That(porte.GetComponent<Collider>().enabled, Is.True);
-            Assert.That(porte.GetComponent<Renderer>().enabled, Is.True);
-            Assert.That(salle.Cercle.enabled, Is.True, "la salle relancée ne montre pas son cercle de départ");
-            Assert.That(controle.transform.position, Is.EqualTo(PlaceDeDepart), "le héros n'est pas ramené à sa place de départ");
-            Image(OUVERTURE + 11);
-            Image(OUVERTURE + 12);
-            Assert.That(relance.Relances, Is.EqualTo(1), "la salle se relance deux fois");
-        }
+        // ------------------------------- la salle remise
 
         // La salle remise en plein combat ne garde ni ennemi, ni zone, ni vague en attente.
         [Test]

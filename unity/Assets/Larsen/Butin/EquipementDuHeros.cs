@@ -9,10 +9,9 @@ namespace Larsen
     //   - `Echanger` pose un objet (ou rien) à son emplacement et rend ce qui s'y trouvait (ou rien) : c'est le geste du
     //     seuil, où l'ancien prend la place du nouveau au sol. Chaque échange qui change l'équipement le signale
     //     (`EstEchange`) : le morceau en fait entendre l'aperçu.
-    //   - `Vider` retire tout et ouvre une nouvelle tentative, dont le premier tirage sera au moins rare ; il le signale
-    //     (`EstVide`), sans aperçu : la mort ne s'annonce pas comme un objet.
-    //   - `Tirer` tire un objet qui n'est pas porté, sur la graine qu'on lui donne (le jeu donne les échantillons joués sur
-    //     l'horloge audio) ; seul le premier tirage d'une tentative a le plancher « au moins rare ».
+    //   - `Vider` retire tout ; il le signale (`EstVide`), sans aperçu : la mort ne s'annonce pas comme un objet.
+    //   - `Adopter` fait de l'équipement d'une run, du même butin, ce que le héros porte : la run tire ses objets et ses
+    //     portes d'après lui, et le seuil y échange. Ce que le héros portait avant est perdu, et le signale comme `Vider`.
     //   - `PlafondDesCouches` dit combien de couches l'équipement rend disponibles, borné au nombre de couches du morceau.
     // Un fichier que le cœur refuse est dit au journal (`BUTIN : …`, avec sa raison et sa ligne) : rien ne se tire, rien
     // ne s'équipe, et le plafond est celui d'un héros qui ne porte rien qu'on puisse lire, le nombre de couches du morceau.
@@ -36,10 +35,6 @@ namespace Larsen
         public Equipement Equipement => Preparer() ? equipement : null;
         // La raison du refus du fichier ; nulle s'il est accepté.
         public string Refus { get; private set; }
-        // Vrai tant que la tentative n'a pas fait son premier tirage.
-        public bool PremierTirage { get; private set; } = true;
-        // Le nombre de tentatives ouvertes par `Vider`.
-        public int Tentatives { get; private set; }
 
         // Lit le fichier une seule fois. Faux s'il manque ou si le cœur le refuse.
         public bool Preparer()
@@ -84,40 +79,29 @@ namespace Larsen
             if (objet != null && objet.Emplacement != emplacement)
                 throw new ArgumentException("l'objet " + objet.Nom + " se porte à l'emplacement « " + objet.Emplacement + " », pas « " + emplacement + " »", nameof(objet));
             var ancien = equipement.Porte(emplacement);
-            if (objet != null)
-            {
-                equipement.Equiper(objet);
-            }
-            else if (ancien != null)
-            {
-                // Le cœur n'a pas de geste pour retirer un objet : l'équipement se refait avec tout le reste.
-                var reste = equipement.Portes;
-                equipement = new Equipement(butin);
-                foreach (var porte in reste)
-                    if (!ReferenceEquals(porte, ancien)) equipement.Equiper(porte);
-            }
+            if (objet != null) equipement.Equiper(objet);
+            else if (ancien != null) equipement.Retirer(emplacement);
             if (!ReferenceEquals(ancien, objet)) EstEchange?.Invoke();
             return ancien;
         }
 
-        // Retire tout ce que le héros porte et ouvre une nouvelle tentative.
+        // Retire tout ce que le héros porte.
         public void Vider()
         {
             if (Preparer()) equipement = new Equipement(butin);
-            PremierTirage = true;
-            Tentatives++;
             EstVide?.Invoke();
         }
 
-        // Tire un objet qui n'est pas porté, sur `graine` ; nul quand rien ne convient, ou sans butin lu. Seul le premier
-        // tirage d'une tentative est au moins rare.
-        public Objet Tirer(ulong graine)
+        // Fait de `adopte`, l'équipement d'une run, ce que le héros porte. Il doit venir du butin lu : un autre est refusé.
+        // Ce que le héros portait avant est perdu, et le signale comme `Vider`.
+        public void Adopter(Equipement adopte)
         {
-            if (!Preparer()) return null;
-            var tirage = new Tirage(butin, graine, PremierTirage);
-            var objet = tirage.Tirer(equipement);
-            PremierTirage = tirage.PremierTirage;
-            return objet;
+            if (adopte == null) throw new ArgumentNullException(nameof(adopte));
+            if (!Preparer()) return;
+            if (!ReferenceEquals(adopte.Butin, butin)) throw new ArgumentException("l'équipement adopté vient d'un autre butin", nameof(adopte));
+            if (ReferenceEquals(adopte, equipement)) return;
+            equipement = adopte;
+            EstVide?.Invoke();
         }
     }
 }
