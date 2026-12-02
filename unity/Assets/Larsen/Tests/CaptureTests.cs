@@ -118,6 +118,15 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-etal", "b-carte", "c-achat", "d-refus" }));
         }
 
+        // Le boss : les deux cercles, puis le couplet, le refrain, le chancellement, le pont, le final et la chute ; chacun reprend le
+        // combat que le précédent a laissé. Le chancellement se joue avant le pont : vider la dernière part fait tomber le boss.
+        [Test]
+        public void LeGroupeBossJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("boss").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-cercle", "b-couplet", "c-refrain", "d-chancelle", "e-pont", "f-final", "g-vaincu" }));
+        }
+
         [Test]
         public void UnGroupeInconnuOuVideNAAucunScenario()
         {
