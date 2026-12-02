@@ -1944,7 +1944,9 @@ attaque, ni un temps, ni une phase.
   cercle de départ de la salle (3,5 ; −3,5), à sa mesure (`rayonDuDepart`,
   `epaisseurDuCercle`, `segmentsDuCercle`, `hauteurDuCercle`) et à sa matière
   froide. Le mot « boss » se tient au-dessus, comme un mot de porte (« Les mots
-  des portes ») : même fond, mêmes tailles, placé hors de l'interface. Le cercle
+  des portes ») : même fond, mêmes tailles, placé hors de l'interface. Il évite
+  aussi le panneau des commandes entier tant que celui-ci se montre, comme le nom
+  du mannequin, et plus seulement son rappel ; sans place, il se cache. Le cercle
   et son mot se voient tant que la run n'est pas partie (sans run lue, tant que la
   salle attend), que le héros est debout et qu'aucun combat n'est engagé.
 - **L'entrée.** Le héros qui entre dans le cercle, à plat, engage le combat :
@@ -1992,8 +1994,13 @@ attaque, ni un temps, ni une phase.
   - **renvoyé** : le cœur retire `renvoi` (40 points) à la part entendue et étourdit
     le boss `etourdissement` temps (2), et le corps s'éclaire ;
   - **traversé, bloqué ou évité** : personne ne perd rien ;
-  - **touché** : le héros perd les dégâts de l'attaque, et retient « le boss »
-    comme dernier coup.
+  - **touché** : le héros perd les dégâts de l'attaque (`degatsDuCoup` : 1 pour
+    la frappe et la salve, 2 pour l'onde), une seule fois, et retient « le boss »
+    comme dernier coup. Chaque zone se résout une fois : deux zones qui couvrent
+    le héros ensemble comptent chacune une fois, jamais plus. Le héros immobile,
+    avec sa vie livrée (5), perd donc un carré à chaque frappe de la première
+    phase, aux temps 15, 19, 23, 27 et 31 du morceau du boss (une frappe tous les
+    4 temps, 1,6 s à 150 battements par minute), et tombe à la cinquième.
   
   Si le combat est suspendu à l'instant de la résolution, le coup est perdu. Aucune
   attaque ne retire son effet à un geste hors du temps.
@@ -2049,7 +2056,14 @@ et sont à revoir manette en main :
   chancellement et de la barre (« Les réglages du boss en scène ») ;
 - **la salve**, qui part du bord du corps (1,8 m devant le boss) ;
 - **le répit**, qui fait tomber le premier coup au temps 15 et non au temps 11 : la
-  frappe du temps 11 aurait demandé une annonce au temps 9, avant la fin du répit.
+  frappe du temps 11 aurait demandé une annonce au temps 9, avant la fin du répit ;
+- **les dégâts** : la frappe et la salve retirent un carré, l'onde deux, comme le
+  lourd parmi les ennemis. Un héros immobile tombe en cinq frappes, 6,4 s après
+  la première ; la phrase de la Vie dit « chaque coup reçu éteint des carrés » ;
+- **le mot « boss » dans une petite fenêtre** : il évite le panneau des commandes
+  entier, prouvé aux quatre tailles d'écran (de 1280 × 720 à 1920 × 1080). Dans
+  une fenêtre plus petite, le panneau prend plus de place et le mot se cache plus
+  souvent, là où il se montrait avant.
 
 Le boss marche droit sur le héros, et glisse le long du mannequin s'il le
 rencontre.
@@ -2086,6 +2100,18 @@ l'échantillon près, le combo, la salle, la run du jeu, le boss livré.
   - seules les zones portent la matière du danger : ni le corps, ni le cercle ;
   - le boss marche à sa vitesse et s'arrête au contact, aux peaux des deux corps
     près.
+- `CoupsDuBossTests`, le héros immobile dans la zone :
+  - avec sa vie livrée, à 48 000 et 44 100 Hz, par tampons de 256, 512 et 1 024,
+    à des images de 7 à 33 ms, et avec une image de 2 s qui couvre une frappe et
+    sa résolution : après chaque coup « touché », la vie baisse exactement des
+    dégâts de son attaque ; le héros compte autant de coups reçus que de coups
+    touchés et ne perd rien d'autre ; les carrés tombent aux frappes que le plan
+    donne après le répit (la fin du répit, la partition de la première phase,
+    les annonces et les dégâts, jamais un chiffre du test), jusqu'à la chute ;
+  - l'onde touchée retire ses dégâts une fois ; au final, deux zones qui couvrent
+    le héros ensemble se résolvent chacune une fois ;
+  - un relevé sans coup touché, un coup compté deux fois, une frappe qui retire
+    deux carrés, un coup reçu en trop et un carré décalé d'un temps sont vus.
 - `PhasesDuBossTests` :
   - une part vidée demande la section suivante une seule fois, quels que soient les
     coups suivants ;
@@ -2128,15 +2154,22 @@ l'échantillon près, le combo, la salle, la run du jeu, le boss livré.
   - le corps est repéré au bord ;
   - le mot « boss » a sa place depuis la place de départ du héros, et ne se voit que
     tant que le cercle se voit ;
+  - le héros promené sur tout le sol de l'arène de départ, la caméra posée comme
+    celle de la scène, aux quatre tailles d'écran (1280 × 720, 1600 × 900,
+    1920 × 1080, 1280 × 800) : le mot « boss » ne coupe jamais le panneau des
+    commandes entier ; la liste d'avant, qui ne portait que le rappel, l'y pose à
+    chaque taille ;
   - l'écran de fin s'ouvre en « Boss vaincu » et passe par la relance.
 - `BandeauDeLAreneTests`, `PanneauDesCommandesTests`, `RelanceTests`,
   `PlaceDesEcransDeLaRunTests`, `CouleurDuDangerTests`, `AreneTests`,
   `IntegrationStudioTests` : chacun dans sa section.
-- `CaptureTests` : le groupe « boss » joue ses sept scénarios dans l'ordre où ils
+- `CaptureTests` : le groupe « boss » joue ses huit scénarios dans l'ordre où ils
   s'enchaînent.
 
-La capture `-larsenScenario boss`, regardée à l'œil : sept photos.
+La capture `-larsenScenario boss`, regardée à l'œil : huit photos.
 - « a-cercle » : les deux cercles et le mot « boss ».
+- « a-mot-pres-du-panneau » : le héros vers la droite de l'arène, le mot « boss »
+  entier à côté du panneau des commandes.
 - « b-couplet » : une frappe à mi-annonce, la barre et le bandeau « Boss ».
 - « c-refrain » : une onde à mi-annonce.
 - « d-chancelle » : le boss penché, sans zone, la part du refrain éteinte.
@@ -2150,6 +2183,12 @@ photographié à la fin du refrain : après le final, le boss tombe.
 ### Ce que le propriétaire essaie manette en main
 
 - Entrer dans le cercle « boss » et le battre.
+- Entrer dans le cercle « boss » et ne plus bouger : à chaque disque qui se
+  remplit puis frappe, un carré s'éteint, un seul ; cinq frappes, quatre temps
+  l'une après l'autre, font tomber le héros. L'écran dit « Tombé », « Au boss »,
+  et le bouton « » Repartir ».
+- Marcher vers la droite de l'arène avant la run : le mot « boss » reste entier à
+  côté du panneau des commandes, ou se cache, sans jamais passer dessous.
 - Sentir chaque phase arriver avec la musique, et savoir, au son et à la zone,
   laquelle de ses attaques vient.
 - Que chaque coup du boss se voie venir assez tôt pour être paré sur le temps,
@@ -2846,8 +2885,12 @@ ouverture :
 - la zone qui se remplit sous l'ennemi annonce son coup, qui tombe quand elle est
   pleine ;
 - hors du temps, rien n'est perdu ;
-- la vie : un coup reçu éteint un carré ; au dernier, le héros tombe : un geste
-  relance la run, la vie pleine ;
+- la vie : chaque coup reçu éteint des carrés (les dégâts de son attaque : 1 pour
+  la plupart des coups, 2 pour le lourd et l'onde du boss) ; au dernier, le héros
+  tombe : un geste relance la run, la vie pleine. La phrase ne dit « un carré »
+  que si tous les dégâts du catalogue et du boss valent 1
+  (`LegendesDesCommandesTests` lit les dégâts livrés et le prouve) ; ces dégâts
+  sont à revoir à la démo ;
 - le combo : +1 par geste sur le temps, −`chuteSurUnCoup` par coup reçu ; sans geste
   juste, les carrés à côté du combo, ceux de la rangée fixe du coin haut gauche,
   s'éteignent, un par temps : les `tempsAvantLErosion` éteints, −`erosionParTemps` par
@@ -3048,7 +3091,9 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     ZQSD avec un AZERTY simulé et WASD avec un QWERTY ; équiper nomme le bouton de
     droite et F, sans rien du temps, et ses touches courtes « B | F » suivent une
     liaison changée ; les phrases de règles (l'anneau, la zone, le hors-temps, la
-    vie) sont écrites, la phrase de la vie dit un carré, le dernier coup et la
+    vie) sont écrites, la phrase de la vie dit que chaque coup éteint des carrés (et
+    jamais « un carré » tant qu'un dégât livré diffère de 1 : le contrôle échoue sur
+    l'ancienne phrase et sur une liste vide), le dernier coup et la
     relance, la phrase du combo dit les chiffres des réglages des couches, change
     avec eux, ne dit que les couches du plafond (borné aux couches disponibles : un
     plafond de 2, de 3 ou de 1 donne un seul seuil, deux, ou aucun) et échoue sans
@@ -3650,9 +3695,11 @@ reste. Il est sobre, dans les tailles et les couleurs de la pause :
   ligne manque si personne ne l'a dit ;
 - « Meilleur combo : 12 », le plus haut que le combo soit monté pendant la
   run ;
-- un seul bouton, déjà choisi : « » Relancer la run » ;
+- un seul bouton, déjà choisi : « » Relancer la run », sauf quand le héros tombe
+  face au boss affronté par son cercle, sans run : il dit alors « » Repartir »,
+  comme l'écran « Boss vaincu ». Le geste et son délai restent les mêmes ;
 - ce qui relance, tiré des liaisons : le bouton du bas, Espace, Entrée, ou un
-  clic.
+  clic (« … : relancer » ; « … : repartir » quand le bouton dit « » Repartir »).
 
 Le bandeau et le panneau des commandes se taisent sous lui.
 
@@ -3765,8 +3812,9 @@ Les tests EditMode `Larsen.Tests` :
     attente.
 - `RelanceTests.FaceAuBoss`, dans l'arène du boss montée loin de l'arène :
   - le héros, à une seule vie, tombe d'un vrai coup du boss : l'écran dit « Au
-    boss » et « Dernier coup reçu : le boss. » ; tombé dans une salle de la run,
-    sans boss, il dit la salle comme avant ;
+    boss » et « Dernier coup reçu : le boss. », son bouton dit « » Repartir »
+    (aucune run partie) et le geste relance quand même ; tombé dans une salle de
+    la run, sans boss, il dit la salle comme avant ;
   - la relance après une mort au boss ramène les deux cercles, le héros à sa
     place la vie pleine, le combo à zéro et le morceau des salles
     (`ReglagesEnSections` nul, `NumeroDuMorceau` augmenté), et
@@ -3778,8 +3826,9 @@ Les tests EditMode `Larsen.Tests` :
   (`DeLaChuteAuBossAuPremierGestePossibleDevantLaPremiereSalleMoinsDeCinqSecondes`) :
   le héros joue les douze salles et les trois haltes, passe la porte du boss et
   tombe d'un vrai coup du boss ; l'écran de mort dit « Au boss » à la place de la
-  salle ; le joueur validant à chaque image, la relance revient au morceau des
-  salles (`ReglagesEnSections` nul, `NumeroDuMorceau` augmenté), clôt la run,
+  salle et garde « » Relancer la run » (la run est partie) ; le joueur validant
+  à chaque image, la relance revient au morceau des salles (`ReglagesEnSections`
+  nul, `NumeroDuMorceau` augmenté), clôt la run,
   ramène la salle 1 en attente avec son cercle, et le temps de la chute au
   premier geste, plus `delaiDuDepart`, reste sous cinq secondes.
 - `RunEnSceneTests` : la porte franchie garde la vie, l'ultime, le combo,
@@ -3804,7 +3853,9 @@ La capture `-larsenScenario mort`, regardée à l'œil : l'écran de mort sur la
 première salle de la run en combat (« Salle 1 sur 12 », le dernier coup, le
 meilleur combo, le bouton « » Relancer la run » allumé, le rappel de la pause
 seul en bas à gauche), puis la run relancée d'un geste : l'arène au départ, le
-bandeau qui dit « Salle 1 sur 12 », le panneau des commandes entier.
+bandeau qui dit « Salle 1 sur 12 », le panneau des commandes entier ; enfin
+(« c-au-boss ») le héros tombé face au boss engagé par son cercle, sans run : « Tombé »,
+« Au boss », et le bouton « » Repartir » allumé.
 
 ### Ce que le propriétaire essaie manette en main
 
@@ -4720,7 +4771,9 @@ La porte de gauche, à l'ouest, est la première que la run propose. Le mot est 
 fond de `largeurDUnMot` × `hauteurDUnMot`,
 centré sur le centre de la porte relevé de `hauteurDesMots` et projeté par la
 caméra ; ramené dans l'écran à `margeDesMots`, et descendu sous chaque rectangle
-de l'interface qu'il toucherait. Sans place, il se cache, et sa porte garde son
+de l'interface qu'il toucherait : ceux des repères au bord, plus le panneau des
+commandes entier tant qu'il se montre (avant la run, quand seul le mot « boss »
+se voit ; replié, il ne laisse que son rappel). Sans place, il se cache, et sa porte garde son
 losange au bord. Les mots se taisent en combat, sous la pause, le héros tombé et
 la run finie. Leur toile ne reçoit aucune entrée, sous la pause et l'écran de
 mort.

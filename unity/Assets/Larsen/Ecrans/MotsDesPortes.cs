@@ -20,13 +20,17 @@ namespace Larsen
     //     recommence, un nombre borné de fois. Faux quand aucune place ne tient : le mot se cache, et la porte garde son
     //     repère au bord de l'écran si elle n'est pas à l'écran. Un point derrière la caméra cache aussi le mot.
     //   - Les rectangles de l'interface sont ceux des repères au bord (`ReperesAuBord.RectanglesDeLInterface`), avec les
-    //     mêmes entrées que la salle leur donne.
+    //     mêmes entrées que la salle leur donne, plus le panneau des commandes entier tant qu'il se montre
+    //     (`PanneauDesCommandes.RectangleALEcran`), comme pour le nom du mannequin. Replié sur son rappel (la run partie, un
+    //     combat), il ne retient que ce rappel, déjà dans la liste. Le panneau se retrouve dans la scène des mots, ou se pose
+    //     par `PanneauDeLaScene` ; sans panneau, il ne retient rien.
     //   - Tout est caché quand aucune run n'est partie ou qu'elle est finie (l'écran de fin a la parole), tant que la salle
     //     n'est pas nettoyée, quand aucune porte n'est ouverte, quand un écran a pris la main (la pause ouverte) et quand
     //     le héros est tombé.
     //   - Un mot de plus, « boss », se tient au-dessus du cercle du boss tant que ce cercle se voit (`CercleOuvert` du boss
     //     relié), le héros debout et aucun écran n'ayant pris la main, run partie ou non. Il est fait comme les mots des
-    //     portes : même fond, mêmes tailles et couleurs, placé par `Placer` hors de l'interface ; faux, il se cache. Il
+    //     portes : même fond, mêmes tailles et couleurs, placé par `Placer` hors de l'interface, panneau des commandes
+    //     entier compris ; sans place, il se cache. Il
     //     n'est ni dans `Mots` ni dans `Places` : `MotDuBoss` et `PlaceDuMotDuBoss` le disent à part. La toile s'allume
     //     pour lui seul.
     //   - La toile ne reçoit aucune entrée : aucun EventSystem, aucune image ne reçoit de rayon. Elle passe sous la pause et
@@ -65,6 +69,15 @@ namespace Larsen
         readonly List<Rect> places = new List<Rect>();
         Image fondDuBoss;
         Text texteDuBoss;
+        PanneauDesCommandes panneau;
+
+        // Le panneau des commandes de la scène des mots ; nul s'il n'y en a pas. Entier, il retient les mots comme le reste
+        // de l'interface.
+        public PanneauDesCommandes PanneauDeLaScene
+        {
+            get => panneau != null ? panneau : (panneau = DeLaScene<PanneauDesCommandes>());
+            set => panneau = value;
+        }
 
         public Canvas Toile => toile != null ? toile.GetComponent<Canvas>() : null;
         // Le mot de chaque porte montrée, dans l'ordre des portes ; vide quand rien n'est montré.
@@ -189,14 +202,26 @@ namespace Larsen
             Montrer();
         }
 
-        // Les rectangles de l'interface que les mots évitent, avec les entrées que la salle leur donne ; sans salle, ceux du
-        // héros seuls.
+        // Les rectangles de l'interface que les mots évitent, avec les entrées que la salle leur donne (sans salle, ceux du
+        // héros seuls), puis le panneau des commandes entier quand il se montre.
         List<Rect> InterfaceDeLEcran(int largeur, int hauteur)
         {
             var horloge = heros.horloge;
-            return ReperesAuBord.RectanglesDeLInterface(heros.reglages, horloge != null ? horloge.couches : null,
+            var liste = ReperesAuBord.RectanglesDeLInterface(heros.reglages, horloge != null ? horloge.couches : null,
                 salle != null ? salle.ReglagesDuButin : null, salle != null ? salle.Emplacements : 0, largeur, hauteur, reglages,
                 salle != null ? salle.BarreDuBoss : null);
+            var p = PanneauDeLaScene;
+            if (p != null && p.Visible) liste.Add(p.RectangleALEcran);
+            return liste;
+        }
+
+        // Le premier composant `T` actif de la scène des mots ; nul s'il n'y en a pas.
+        T DeLaScene<T>() where T : Component
+        {
+            var scene = gameObject.scene;
+            foreach (var candidat in FindObjectsByType<T>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                if (candidat.gameObject.scene == scene) return candidat;
+            return null;
         }
 
         // Cherche la place du mot du boss : au-dessus du centre de son cercle, relevé de `hauteurDesMots`.
