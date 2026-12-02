@@ -38,13 +38,13 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "arene-au-depart", "arene-au-depart-mannequin", "ennemi-a-portee", "salle-en-combat" }));
         }
 
-        // Le nom entier à côté du panneau, puis la trace du coup : le premier scénario du groupe pose le héros avant que le
-        // second ne frappe.
+        // Le nom entier à côté du panneau, puis la trace du coup, puis le nom en combat, le panneau replié : le premier
+        // scénario du groupe pose le héros avant que le second ne frappe, et le troisième remet le nom avant de lancer la salle.
         [Test]
-        public void LeGroupeMannequinMontreLeNomPuisLaTrace()
+        public void LeGroupeMannequinMontreLeNomLaTraceEtLeNomEnCombat()
         {
             var noms = Capture.ScenariosDuGroupe("mannequin").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "a-nom-a-cote-du-panneau", "b-trace-hors-du-temps" }));
+            Assert.That(noms, Is.EqualTo(new[] { "a-nom-a-cote-du-panneau", "b-trace-hors-du-temps", "c-nom-en-combat" }));
         }
 
         // La salle attend, puis le mannequin garde la trace d'un coup, puis elle compte, puis le héros fait passer une entrée
@@ -55,6 +55,15 @@ namespace Larsen.Tests
         {
             var noms = Capture.ScenariosDuGroupe("salle").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
             Assert.That(noms, Is.EqualTo(new[] { "a-depart", "a-mannequin", "b-compte", "b-compte-sous-les-jauges", "c-premiere-vague", "d-deuxieme-vague", "e-nettoyee" }));
+        }
+
+        // Les salles de la run : la dernière vague de la salle 4 de la série qui présente, puis de celle qui mêle, puis de celle
+        // qui presse. Leurs noms doivent se trier dans cet ordre.
+        [Test]
+        public void LeGroupeSallesDeLaRunJoueLesTroisSeriesDansLOrdre()
+        {
+            var noms = Capture.ScenariosDuGroupe("salles-de-la-run").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-serie-1", "b-serie-2", "c-serie-3" }));
         }
 
         // L'écran de mort, puis la salle relancée d'un geste depuis cet écran.
@@ -89,6 +98,35 @@ namespace Larsen.Tests
         {
             var noms = Capture.ScenariosDuGroupe("butin").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
             Assert.That(noms, Is.EqualTo(new[] { "a-seuil", "b-carte", "c-equipe", "d-pause", "e-effets" }));
+        }
+
+        // La run, de salle en salle jusqu'au boss : les deux portes de la première salle, la bourse d'une salle « cuivre », la
+        // halte, la troisième halte et sa porte « boss », le boss engagé, la chute au boss, puis la relance et une run menée
+        // jusqu'à la chute du boss et l'écran de fin ; chacun reprend la run que le précédent a laissée.
+        [Test]
+        public void LeGroupeRunJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("run").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-portes", "b-bourse", "c-halte", "d-halte-du-boss", "e-boss", "f-tombe-au-boss", "g-run-finie" }));
+        }
+
+        // La halte et son marchand : l'étal posé, la carte devant l'objet qu'on va acheter, l'achat, puis le refus d'un objet trop
+        // cher, puis la carte la plus large de l'étal, qui tient dans sa place ; chacun reprend la run, la bourse et l'étal que le
+        // précédent a laissés.
+        [Test]
+        public void LeGroupeHalteJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("halte").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-etal", "b-carte", "c-achat", "d-refus", "e-carte-la-plus-large" }));
+        }
+
+        // Le boss : les deux cercles, puis le couplet, le refrain, le chancellement, le pont, le final et la chute ; chacun reprend le
+        // combat que le précédent a laissé. Le chancellement se joue avant le pont : vider la dernière part fait tomber le boss.
+        [Test]
+        public void LeGroupeBossJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("boss").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-cercle", "b-couplet", "c-refrain", "d-chancelle", "e-pont", "f-final", "g-vaincu" }));
         }
 
         [Test]

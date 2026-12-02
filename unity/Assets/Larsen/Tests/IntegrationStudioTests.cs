@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -6,7 +7,8 @@ namespace Larsen.Tests
 {
     // Prouve l'import automatique Studio : le catalogue relie chaque slot valide et refuse l'inconnu,
     // `HabilleurStudio` remplace les rendus primitifs sans ajouter de collider tout en conservant
-    // l'éclair blanc au coup reçu et la visibilité d'un ennemi qui revient après chute.
+    // l'éclair blanc au coup reçu et la visibilité d'un ennemi qui revient après chute ; le corps du boss s'habille de même,
+    // par son nom au catalogue des ennemis.
     public class IntegrationStudioTests
     {
         [Test]
@@ -132,6 +134,9 @@ namespace Larsen.Tests
             silhouette.name = "Silhouette Capsule";
             silhouette.transform.SetParent(objetEnnemi.transform, false);
             var controle = objetEnnemi.AddComponent<ControleDeLEnnemi>();
+            // L'habillage lit `Touchable`, donc l'automate : l'ennemi a besoin de son réglage.
+            var reglages = EnnemiTests.ReglageLivre();
+            controle.reglages = reglages;
             var modele = GameObject.CreatePrimitive(PrimitiveType.Cube);
             modele.name = "ModeleEnnemiImporte";
 
@@ -152,6 +157,54 @@ namespace Larsen.Tests
             {
                 Object.DestroyImmediate(modele);
                 Object.DestroyImmediate(objetEnnemi);
+                Object.DestroyImmediate(reglages);
+            }
+        }
+
+        // Le boss s'habille par son nom au catalogue des ennemis, « boss » : l'habilleur trouve son corps parmi les cibles,
+        // éteint ses formes simples et pose le modèle, pieds au bas du corps, sans collider ; caché (tombé), le boss cache son
+        // modèle, et remontré, ses formes simples restent éteintes.
+        [Test]
+        public void UnModeleBossHabilleLeCorpsDuBoss()
+        {
+            var catalogueDesEnnemis = TroisEnnemisTests.CatalogueLivre();
+            var boss = catalogueDesEnnemis.FabriquerLeBoss(new Vector3(-600, 0, 600));
+            var modele = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            modele.name = "ModeleBossImporte";
+            var catalogue = ScriptableObject.CreateInstance<CatalogueDesAssetsStudio>();
+            catalogue.modelesEnnemis.Add(new EntreeModeleEnnemi { type = catalogueDesEnnemis.boss.type, modele = modele });
+            var hote = new GameObject("Habilleur d'essai");
+            try
+            {
+                Assert.That(catalogue.ModeleEnnemi("boss"), Is.SameAs(modele), "le catalogue du Studio ne rend pas le modèle « boss »");
+                var habilleur = hote.AddComponent<HabilleurStudio>();
+                habilleur.catalogue = catalogue;
+                habilleur.AppliquerDansLaScene();
+
+                var pose = boss.transform.Find(HabilleurStudio.NOM_MODELE);
+                Assert.That(pose, Is.Not.Null, "le corps du boss n'est pas habillé");
+                Assert.That(pose.GetComponentsInChildren<Collider>(true), Is.Empty, "un collider sur le modèle du boss");
+                Assert.That(pose.localPosition.y, Is.EqualTo(-catalogueDesEnnemis.boss.hauteurDuCorps / 2).Within(1e-4f), "le modèle n'a pas les pieds au bas du corps");
+                var silhouettes = Enumerable.Range(0, boss.transform.childCount).Select(i => boss.transform.GetChild(i)).Where(t => t.name.StartsWith("Silhouette")).ToList();
+                Assert.That(silhouettes, Is.Not.Empty, "le boss n'a pas de formes simples : le test ne prouve rien");
+                Assert.That(silhouettes.All(t => !t.gameObject.activeSelf), Is.True, "une forme simple du boss reste allumée sous le modèle");
+
+                boss.Montrer(false);
+                Assert.That(pose.GetComponentInChildren<Renderer>().enabled, Is.False, "le boss caché montre son modèle");
+                boss.Montrer(true);
+                Assert.That(pose.GetComponentInChildren<Renderer>().enabled, Is.True);
+                Assert.That(silhouettes.All(t => !t.gameObject.activeSelf), Is.True, "remontré, le boss rallume ses formes simples");
+
+                // Habillé une fois : une seconde application ne pose pas un second modèle.
+                habilleur.AppliquerDansLaScene();
+                Assert.That(Enumerable.Range(0, boss.transform.childCount).Count(i => boss.transform.GetChild(i).name == HabilleurStudio.NOM_MODELE), Is.EqualTo(1));
+            }
+            finally
+            {
+                Object.DestroyImmediate(hote);
+                Object.DestroyImmediate(boss.gameObject);
+                Object.DestroyImmediate(modele);
+                Object.DestroyImmediate(catalogue);
             }
         }
 

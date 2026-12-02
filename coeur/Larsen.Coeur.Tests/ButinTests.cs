@@ -207,6 +207,21 @@ namespace Larsen.Coeur.Tests
             Assert.That(equipement.Portes, Is.Empty, "un refus n'équipe rien");
         }
 
+        [Test]
+        public void RetirerVideLEmplacementEtRendCeQuIlPortait()
+        {
+            Butin butin = ButinDEssai();
+            Equipement equipement = Portant(butin, "marteau-ampli", "os-grave");
+
+            Assert.That(equipement.Retirer("arme"), Is.SameAs(Trouve(butin, "marteau-ampli")));
+            Assert.That(equipement.Porte("arme"), Is.Null);
+            Assert.That(equipement.Portes.Select(o => o.Nom), Is.EqualTo(new[] { "os-grave" }), "les autres emplacements gardent leur objet");
+            Assert.That(equipement.PlafondDesCouches(CouchesDuMorceau), Is.EqualTo(butin.CouchesSansObjet + 1), "le plafond ne compte plus le marteau");
+            Assert.That(equipement.Effet(TypeDEffet.Degats), Is.EqualTo(0), "l'effet du marteau ne compte plus");
+            Assert.That(equipement.Retirer("arme"), Is.Null, "un emplacement vide ne rend rien");
+            Assert.Throws<ArgumentException>(() => equipement.Retirer("bouclier"));
+        }
+
         // ------------------------------- le plafond des couches
 
         [Test]

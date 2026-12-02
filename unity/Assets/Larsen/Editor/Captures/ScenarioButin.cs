@@ -8,11 +8,11 @@ using Object = UnityEngine.Object;
 namespace Larsen.Captures
 {
     // Le butin sur le seuil (groupe « butin » : `-larsenScenario butin`), cinq photos dans l'ordre de leur nom ; ce que
-    // l'une pose reste pour la suivante. La salle, le seuil, l'équipement et les écrans sont ceux de la scène : rien n'est
-    // fabriqué à la main, l'objet est celui que la salle nettoyée tire.
-    //   - « a-seuil » : la salle de la scène, lancée depuis son cercle, est nettoyée, chaque ennemi tombant d'un coup qui lui
-    //     retire toute sa vie : la porte est ouverte, et un seul objet attend sur le seuil, devant elle, de la couleur de sa
-    //     rareté. Rien n'était posé avant.
+    // l'une pose reste pour la suivante. La salle, la run, le seuil, l'équipement et les écrans sont ceux de la scène : rien
+    // n'est fabriqué à la main, l'objet est celui que la run donne à sa première salle.
+    //   - « a-seuil » : la première salle de la run, lancée depuis le cercle, est nettoyée, chaque ennemi tombant d'un coup
+    //     qui lui retire toute sa vie : la porte est ouverte, et un seul objet attend sur le seuil, devant le milieu des
+    //     deux portes, de la couleur de sa rareté. Rien n'était posé avant.
     //   - « b-carte » : le héros s'approche, à portée : la carte du coin bas droit dit le nom de l'objet, sa rareté, son
     //     emplacement, ses couches et son effet, « à la place de : rien » et le bouton qui l'équipe.
     //   - « c-equipe » : le héros équipe l'objet, puis monte son combo de gestes pile sur le temps jusqu'au dernier seuil
@@ -58,8 +58,10 @@ namespace Larsen.Captures
             var salle = Retrouver<ControleDeLaSalle>();
             var horloge = Retrouver<HorlogeDuMorceau>();
             var seuil = Retrouver<ButinDuSeuil>();
-            var porte = Retrouver<Porte>();
-            if (seuil.salle != salle || salle.porte != porte || seuil.heros != controle) throw new InvalidOperationException("le seuil ne suit pas la salle, la porte ou le héros de la scène");
+            var porte = salle.porte;
+            var seconde = salle.secondePorte;
+            if (seuil.salle != salle || porte == null || seconde == null || seuil.heros != controle) throw new InvalidOperationException("le seuil ne suit pas la salle ou le héros de la scène, ou la salle n'a pas ses deux portes");
+            if (Retrouver<ControleDeLaRun>().salle != salle) throw new InvalidOperationException("la run ne joue pas la salle de la scène : rien ne se poserait sur le seuil");
             if (seuil.equipement == null || seuil.equipement.Butin == null) throw new InvalidOperationException("le seuil n'a pas d'équipement au butin lu : " + (seuil.equipement != null ? seuil.equipement.Refus : "aucun"));
 
             // La porte franchie ne relance pas la salle sous les photos : la sortie compte ses appels.
@@ -99,9 +101,11 @@ namespace Larsen.Captures
             int formes = seuil.GetComponentsInChildren<MeshRenderer>().Count(r => r.enabled);
             if (formes != 1) throw new InvalidOperationException(formes + " objets se voient sur le seuil au lieu d'un");
 
-            var porteAuSol = new Vector3(porte.transform.position.x, seuil.Seuil.y, porte.transform.position.z);
+            // Le milieu des deux portes, au sol : l'objet attend entre elles.
+            var milieu = (porte.transform.position + seconde.transform.position) / 2;
+            var porteAuSol = new Vector3(milieu.x, seuil.Seuil.y, milieu.z);
             float distance = Vector3.Distance(porteAuSol, seuil.Seuil);
-            if (Mathf.Abs(distance - seuil.reglages.distanceDuSeuil) > 1e-3f) throw new InvalidOperationException("l'objet est à " + distance + " m de la porte au lieu de " + seuil.reglages.distanceDuSeuil);
+            if (Mathf.Abs(distance - seuil.reglages.distanceDuSeuil) > 1e-3f) throw new InvalidOperationException("l'objet est à " + distance + " m du milieu des portes au lieu de " + seuil.reglages.distanceDuSeuil);
             if (Vector3.Dot(porteAuSol - seuil.Seuil, porte.transform.forward) <= 0) throw new InvalidOperationException("l'objet est posé hors de la salle");
 
             camera.transform.position = Vector3.Lerp(seuil.Seuil, porteAuSol, 0.5f) - camera.transform.forward * DISTANCE_DU_SEUIL_M;

@@ -27,7 +27,8 @@ namespace Larsen
     //     trembler la caméra : jamais la couleur du danger. Il annonce chaque coup reçu (`UnCoupEstRecu`). À zéro, il
     //     tombe et l'annonce une seule fois (`EstTombe`). Tombé, il ne marche plus, ses pressions ne font rien, et le
     //     combat autour de lui est suspendu, que la pause soit ouverte ou non. Il retient qui a porté le dernier coup
-    //     reçu, si celui qui frappe le dit. `Relever` le remet à son état de départ, là où on le pose.
+    //     reçu, si celui qui frappe le dit. `Relever` le remet à son état de départ, là où on le pose. `Soigner` lui
+    //     rend tous ses points de vie, et rien d'autre : la run s'en sert à l'entrée d'une halte, le seul soin du jeu.
     //   - Ce qu'il porte (`equipement`) change ses gestes, des effets que le cœur borne : des points au coup de l'attaque,
     //     avant le bonus du temps (la spéciale et l'ultime ne changent pas), des mètres au dash, des crans en moins sur la
     //     charge qu'il faut à l'ultime. Les effets se posent sur l'automate avant chaque pression et chaque pas : un objet
@@ -83,9 +84,15 @@ namespace Larsen
         public bool Tombe => PointsDeVie == 0;
         public bool Eclaire => eclairRestant > 0;
         // Le temps du morceau de la dernière parade et du dernier dash pressés, s'ils étaient sur le temps ; -1 sinon,
-        // ou tant qu'aucun n'est parti.
-        public long TempsDeLaDerniereParade { get; private set; } = -1;
-        public long TempsDuDernierDash { get; private set; } = -1;
+        // tant qu'aucun n'est parti, ou quand le morceau a changé depuis : un temps de l'ancien morceau ne vaut rien sur
+        // le nouveau.
+        public long TempsDeLaDerniereParade => DuMorceauEnCours(tempsDeLaParade, morceauDeLaParade);
+        public long TempsDuDernierDash => DuMorceauEnCours(tempsDuDash, morceauDuDash);
+        long tempsDeLaParade = -1;
+        long tempsDuDash = -1;
+        // Le numéro du morceau sur lequel chacun a été pressé.
+        int morceauDeLaParade;
+        int morceauDuDash;
         // Les entrées du héros, créées à la première demande.
         public EntreesDuHeros Entrees
         {
@@ -173,14 +180,29 @@ namespace Larsen
                 coupSurLeTemps = geste.SurLeTemps;
                 coupJuge = geste.Juge;
             }
-            if (action == ActionDuHeros.Parade) TempsDeLaDerniereParade = temps;
-            if (action == ActionDuHeros.Dash) TempsDuDernierDash = temps;
+            int morceau = NumeroDuMorceau;
+            if (action == ActionDuHeros.Parade)
+            {
+                tempsDeLaParade = temps;
+                morceauDeLaParade = morceau;
+            }
+            if (action == ActionDuHeros.Dash)
+            {
+                tempsDuDash = temps;
+                morceauDuDash = morceau;
+            }
             if (geste.SurLeTemps && action != ActionDuHeros.Ultime) Automate.Charger();
             arret.Lever();
             Orienter();
             UnGesteEstJuge?.Invoke(geste);
             return true;
         }
+
+        // Le numéro du morceau qui joue ; 0 sans morceau.
+        int NumeroDuMorceau => horloge != null ? horloge.NumeroDuMorceau : 0;
+
+        // Un temps retenu sur le morceau `morceau` : lui-même si c'est encore le morceau qui joue, -1 sinon.
+        long DuMorceauEnCours(long temps, int morceau) => morceau == NumeroDuMorceau ? temps : -1;
 
         GesteDuHeros Juger(ActionDuHeros action)
         {
@@ -233,8 +255,8 @@ namespace Larsen
             CoupsPortes = 0;
             CoupsRecus = 0;
             DernierCoupRecu = null;
-            TempsDeLaDerniereParade = -1;
-            TempsDuDernierDash = -1;
+            tempsDeLaParade = -1;
+            tempsDuDash = -1;
             arret.Lever();
             eclairRestant = 0;
             PeindreLEclair();
@@ -243,6 +265,14 @@ namespace Larsen
             Placer(position);
             transform.rotation = rotation;
             PoserLesCorps(false);
+        }
+
+        // Rend au héros tous ses points de vie, sans toucher l'ultime, les compteurs, l'état de ses gestes ni sa place. Le
+        // héros tombé ne se soigne pas : seule la relance le relève.
+        public void Soigner()
+        {
+            if (Tombe) return;
+            pointsPerdus = 0;
         }
 
         // Fait passer `dt` secondes, comme une image du jeu : l'arrêt sur image filtre le temps, l'automate avance,
