@@ -2,6 +2,7 @@
   "id": "ennemi-contact",
   "categorie": "3d",
   "classe": "ennemi",
+  "slot": "ennemi:contact",
   "fournisseur": "blender",
   "hauteur_cible_m": 2.0,
   "budget_triangles": 8000,
