@@ -4159,8 +4159,10 @@ porte les mêmes réglages.
 - la carte écrit l'effet en mots courts (« +4 dégâts », « +0,5 m de dash »,
   « −2 crans d'ultime »), les couches et l'effet d'un objet sur une ligne
   (« +0 couche · +4 dégâts »), le nom et la rareté sur une autre : elle garde
-  ainsi six lignes au plus (sept avec la ligne de prix de l'étal) et ses 172
-  pixels de haut, sans couvrir le héros sur l'écran du Steam Deck ;
+  ainsi six lignes au plus (sept avec la ligne de prix de l'étal) dans ses 300 ×
+  172 pixels (le texte le plus large, 257 pixels, tient dans les 268 de sa
+  place intérieure), sans couvrir le héros ni le disque autour de lui sur
+  l'écran du Steam Deck ;
 - la phrase de l'ultime, à la page des règles de la pause, garde la charge du réglage
   (« Pleine (8) »), même quand un objet en retire ; la jauge, elle, compte ce
   qu'il faut ;
@@ -4188,7 +4190,7 @@ un test garde ce tableau égal à l'asset.
 | rapport du partiel de la note | `rapportDuPartielDeLaNote` | 1,5 × la note |
 | durée de la note | `dureeDeLaNote` | 0,35 s |
 | volume de la note | `volumeDeLaNote` | 0,5 de la pleine échelle |
-| largeur de la carte | `largeurDeLaCarte` | 320 pixels |
+| largeur de la carte | `largeurDeLaCarte` | 300 pixels |
 | hauteur de la carte | `hauteurDeLaCarte` | 172 pixels |
 | marge de la carte, du bord de l'écran | `margeDeLaCarte` | 16 pixels |
 | taille du texte de la carte | `tailleDuTexteDeLaCarte` | 16 points |
