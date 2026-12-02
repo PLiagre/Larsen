@@ -6,7 +6,7 @@ using Object = UnityEngine.Object;
 namespace Larsen
 {
     // Relie automatiquement au lancement du jeu les assets enregistrés dans `CatalogueDesAssetsStudio`
-    // (modèle 3D du héros, modèles d'ennemis par type, banques de sons de combat).
+    // (modèle 3D du héros, modèles d'ennemis par type, le boss sous son nom au catalogue, banques de sons de combat).
     //   - Si le catalogue est absent ou vide, rien n'est créé en scène et le jeu garde ses formes simples.
     //   - Les modèles 3D posés en enfant (`ModeleStudio`) n'ont aucun collider : toute collision et portée
     //     restent portées par le `CharacterController` d'origine.
@@ -114,6 +114,16 @@ namespace Larsen
             var cibles = Cible.Toutes;
             for (int i = 0; i < cibles.Count; i++)
             {
+                if (cibles[i] is CorpsDuBoss boss && boss != null && boss.reglages != null)
+                {
+                    int idDuBoss = boss.GetInstanceID();
+                    if (habilles.Contains(idDuBoss)) continue;
+                    var modeleDuBoss = catalogue.ModeleEnnemi(boss.reglages.type);
+                    if (modeleDuBoss == null) continue;
+                    habilles.Add(idDuBoss);
+                    HabillerBoss(boss, modeleDuBoss);
+                    continue;
+                }
                 if (!(cibles[i] is ControleDeLEnnemi ennemi) || ennemi == null || ennemi.reglages == null) continue;
                 int id = ennemi.GetInstanceID();
                 if (habilles.Contains(id)) continue;
@@ -186,6 +196,29 @@ namespace Larsen
             float hauteur = ennemi.CorpsDeLEnnemi != null ? ennemi.CorpsDeLEnnemi.height : 0;
             var instance = PoserModele(ennemi.transform, modele, -hauteur * MOITIE);
             if (instance != null && !ennemi.Touchable)
+            {
+                foreach (var rendu in instance.GetComponentsInChildren<Renderer>(true))
+                    rendu.enabled = false;
+            }
+            return instance;
+        }
+
+        // Remplace la silhouette primitive du boss par le modèle importé sous son nom au catalogue (« boss »), comme pour un
+        // ennemi : ses parties `Silhouette …` s'éteignent, le modèle a les pieds au bas du corps, et un boss caché (tombé)
+        // garde son modèle caché.
+        public static GameObject HabillerBoss(CorpsDuBoss boss, GameObject modele)
+        {
+            if (boss == null || modele == null) return null;
+            for (int i = 0; i < boss.transform.childCount; i++)
+            {
+                var enfant = boss.transform.GetChild(i);
+                if (enfant.name.StartsWith(PREFIXE_SILHOUETTE))
+                    enfant.gameObject.SetActive(false);
+            }
+
+            float hauteur = boss.CorpsDuControleur != null ? boss.CorpsDuControleur.height : 0;
+            var instance = PoserModele(boss.transform, modele, -hauteur * MOITIE);
+            if (instance != null && !boss.Touchable)
             {
                 foreach (var rendu in instance.GetComponentsInChildren<Renderer>(true))
                     rendu.enabled = false;

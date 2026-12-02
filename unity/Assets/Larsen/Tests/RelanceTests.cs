@@ -627,6 +627,86 @@ namespace Larsen.Tests
                 Assert.That(ecranDeMort.Auteur, Is.EqualTo(boss.Reglages.nomALEcran));
             }
 
+            // Pose la relance reliée au héros, à la salle, au combo, à l'équipement, à la run et, si demandé, au boss ; la
+            // place du héros est notée là où il est.
+            Relance PoserLaRelance(bool avecLeBoss)
+            {
+                var relance = Poser(new GameObject("Relance d'essai")).AddComponent<Relance>();
+                relance.heros = controle;
+                relance.salle = salle;
+                relance.combo = combo;
+                relance.equipement = equipement;
+                relance.run = run;
+                relance.boss = avecLeBoss ? boss : null;
+                relance.Brancher();
+                return relance;
+            }
+
+            // Ce qui ne revient pas à son départ après une relance qui suit une mort au boss : le boss encore là, le morceau
+            // du boss qui joue encore (ou un morceau qui n'a pas changé), un des deux cercles caché, le héros hors de sa
+            // place, tombé ou la vie entamée, le combo non nul.
+            public static List<string> FautesApresLaRelance(ControleDuBoss boss, HorlogeDuMorceau horloge, int numeroAuBoss, ControleDeLaSalle salle,
+                ControleDuHeros heros, ComboDuHeros combo, Vector3 place)
+            {
+                var fautes = new List<string>();
+                if (boss.Combat != null || boss.Corps != null) fautes.Add("le boss est encore dans l'arène");
+                if (horloge.ReglagesEnSections != null) fautes.Add("le morceau du boss joue encore");
+                if (horloge.NumeroDuMorceau <= numeroAuBoss) fautes.Add("le jeu n'est pas revenu au morceau des salles");
+                if (boss.RenduDuCercle == null || !boss.RenduDuCercle.enabled) fautes.Add("le cercle du boss ne se voit pas");
+                if (salle.CercleRetire || salle.Cercle == null || !salle.Cercle.enabled) fautes.Add("le cercle de départ ne se voit pas");
+                var ecart = heros.transform.position - place;
+                ecart.y = 0;
+                if (ecart.magnitude > 1e-3f) fautes.Add("le héros n'est pas à sa place de départ (" + ecart.magnitude + " m)");
+                if (heros.Tombe || heros.PointsDeVie != heros.reglages.pointsDeVie) fautes.Add("le héros n'a pas sa vie pleine");
+                if (combo.Valeur != 0) fautes.Add("le combo vaut " + combo.Valeur);
+                return fautes;
+            }
+
+            // Le héros tombe au boss, puis la relance : les deux cercles, le héros à sa place la vie pleine, le combo à zéro et
+            // le morceau des salles reviennent ; de la chute au premier geste, changement de morceau compris, moins de cinq
+            // secondes.
+            [Test]
+            public void LaRelanceApresUneMortAuBossRameneLesDeuxCerclesLeHerosLeComboEtLeMorceauDesSalles()
+            {
+                Monter();
+                reglages.pointsDeVie = 1;
+                var relance = PoserLaRelance(true);
+                var place = controle.transform.position;
+                Entrer();
+                JouerJusqua(() => controle.Tombe, BORNE_DE_LA_CHUTE_S, "le boss ne fait pas tomber le héros en une minute de jeu");
+                Assert.That(horloge.ReglagesEnSections, Is.SameAs(morceauDuBoss), "le morceau du boss ne joue pas à la chute : le test ne prouve rien");
+                Assert.That(salle.CercleRetire, Is.True, "le cercle de départ n'est pas retiré : le test ne prouve rien");
+                int numero = horloge.NumeroDuMorceau;
+
+                relance.Relancer();
+                Image(ProchaineImage);
+                var fautes = FautesApresLaRelance(boss, horloge, numero, salle, controle, combo, place);
+                Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+                Assert.That(relance.DureeDeLaDerniereRelance, Is.GreaterThanOrEqualTo(0), "la relance n'est pas mesurée");
+                double total = relance.DureeDeLaDerniereRelance + reglages.delaiAvantLaRelance + temps.delaiDuDepart;
+                TestContext.WriteLine("relance " + relance.DureeDeLaDerniereRelance + " s + délai " + reglages.delaiAvantLaRelance + " s + départ du morceau " + temps.delaiDuDepart + " s");
+                Assert.That(total, Is.LessThan(BORNE_DE_LA_RELANCE_S), "de la chute au boss au premier geste, plus de cinq secondes");
+            }
+
+            // La même scène, la relance sans le boss : le boss reste, son morceau joue, son cercle manque, et le contrôle le voit.
+            [Test]
+            public void UneRelanceQuiNeRemetPasLeBossEstVueFautive()
+            {
+                Monter();
+                reglages.pointsDeVie = 1;
+                var relance = PoserLaRelance(false);
+                var place = controle.transform.position;
+                Entrer();
+                JouerJusqua(() => controle.Tombe, BORNE_DE_LA_CHUTE_S, "le boss ne fait pas tomber le héros en une minute de jeu");
+                int numero = horloge.NumeroDuMorceau;
+
+                relance.Relancer();
+                Image(ProchaineImage);
+                var fautes = FautesApresLaRelance(boss, horloge, numero, salle, controle, combo, place);
+                Assert.That(fautes, Has.Some.Contains("morceau du boss"), "le morceau du boss qui joue encore n'est pas vu");
+                Assert.That(fautes, Has.Some.Contains("boss est encore"), "le boss resté dans l'arène n'est pas vu");
+            }
+
             [Test]
             public void UnHerosTombeDansUneSalleDeLaRunSansBossLEcranDitLaSalleCommeAvant()
             {

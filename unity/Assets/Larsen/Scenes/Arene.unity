@@ -212,6 +212,7 @@ MonoBehaviour:
   salle: {fileID: 2100000003}
   run: {fileID: 2400000003}
   combo: {fileID: 1500000003}
+  boss: {fileID: 2900000003}
 --- !u!1 &1800000001
 GameObject:
   m_ObjectHideFlags: 0
@@ -259,6 +260,7 @@ MonoBehaviour:
   heros: {fileID: 1100000006}
   salle: {fileID: 2100000003}
   run: {fileID: 2400000003}
+  boss: {fileID: 2900000003}
 --- !u!1 &1900000001
 GameObject:
   m_ObjectHideFlags: 0
@@ -2032,6 +2034,7 @@ MonoBehaviour:
   equipement: {fileID: 2300000003}
   seuil: {fileID: 2300000004}
   run: {fileID: 2400000003}
+  boss: {fileID: 2900000003}
 --- !u!4 &1974645201
 Transform:
   m_ObjectHideFlags: 0
@@ -2870,6 +2873,7 @@ MonoBehaviour:
   combo: {fileID: 1500000003}
   relance: {fileID: 1974645200}
   run: {fileID: 2400000003}
+  boss: {fileID: 2900000003}
 --- !u!1 &2300000001
 GameObject:
   m_ObjectHideFlags: 0
@@ -3127,6 +3131,7 @@ MonoBehaviour:
   salle: {fileID: 2100000003}
   heros: {fileID: 1100000006}
   vue: {fileID: 866886202}
+  boss: {fileID: 2900000003}
 --- !u!1 &2700000001
 GameObject:
   m_ObjectHideFlags: 0
@@ -3176,6 +3181,7 @@ MonoBehaviour:
   combo: {fileID: 1500000003}
   relance: {fileID: 1974645200}
   run: {fileID: 2400000003}
+  boss: {fileID: 2900000003}
 --- !u!1 &2800000001
 GameObject:
   m_ObjectHideFlags: 0
@@ -3227,6 +3233,168 @@ MonoBehaviour:
   seuil: {fileID: 2300000004}
   salle: {fileID: 2100000003}
   matiere: {fileID: 2100000, guid: 9c93e53c2c724bdd805dc9ce9a8a7a3c, type: 2}
+--- !u!1 &2900000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2900000002}
+  - component: {fileID: 2900000003}
+  m_Layer: 0
+  m_Name: Boss
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2900000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2900000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 2900000012}
+  - {fileID: 2900000022}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2900000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2900000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fec9be0fcd3145078532292f0eb6ea99, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  catalogue: {fileID: 11400000, guid: 8285ae2fd6a54e3c8bfdd5b33bcb0307, type: 2}
+  fichier: {fileID: 4900000, guid: d152ec2430d94ba6841b495c6c5f32f1, type: 3}
+  morceau: {fileID: 11400000, guid: e9bdb2eb62c14440a44225c5f134df4c, type: 2}
+  heros: {fileID: 1100000006}
+  horloge: {fileID: 855870937}
+  salle: {fileID: 2100000003}
+  run: {fileID: 2400000003}
+  cercle: {fileID: 2900000012}
+  arrivee: {fileID: 2900000022}
+--- !u!1 &2900000011
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2900000012}
+  m_Layer: 0
+  m_Name: Cercle du boss
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2900000012
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2900000011}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -3.5, y: 0, z: -3.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2900000002}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2900000021
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2900000022}
+  m_Layer: 0
+  m_Name: "Arriv\xE9e du boss"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2900000022
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2900000021}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 6.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2900000002}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &3000000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3000000002}
+  - component: {fileID: 3000000003}
+  m_Layer: 0
+  m_Name: Barre du boss
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3000000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3000000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3000000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c78cebb86d15445caa0254253674b34a, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  boss: {fileID: 2900000003}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -3257,3 +3425,5 @@ SceneRoots:
   - {fileID: 2600000002}
   - {fileID: 2700000002}
   - {fileID: 2800000002}
+  - {fileID: 2900000002}
+  - {fileID: 3000000002}
