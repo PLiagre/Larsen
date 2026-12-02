@@ -42,6 +42,7 @@ namespace Larsen.Tests
             CouchesEnSceneTests.CHEMIN_DES_COUCHES,
             SalleEnSceneTests.CHEMIN_DES_REGLAGES,
             ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES,
+            RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN,
         };
 
         // Vrai quand `couleur` se lit comme `danger` : teinte voisine (distance circulaire), assez saturée, assez claire.
@@ -435,6 +436,25 @@ namespace Larsen.Tests
             var rouge = new List<(string ou, Color couleur)> { ("rareté", Color.white), ("rareté rouge", new Color(1, 0.2f, 0.1f)) };
             var fautes = Fautes(rouge, CouleurDuDanger());
             Assert.That(fautes, Has.Count.EqualTo(1), "une couleur de rareté rouge n'est pas vue");
+        }
+
+        // Les trois couleurs des réglages de la run en scène (le compteur de la bourse, le texte et le fond des mots des
+        // portes) sont lues, et aucune ne se lit comme le danger ; la même couleur rendue rouge serait vue.
+        [Test]
+        public void LesCouleursDeLaRunEnSceneNeSontPasDeLaFamilleDuDanger()
+        {
+            string chemin = RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN;
+            var lues = CouleursDuReglage(chemin).ToList();
+            Assert.That(lues.Select(l => l.ou), Is.EquivalentTo(new[]
+            {
+                chemin + " couleurDuCompteur", chemin + " couleurDesMots", chemin + " couleurDuFondDesMots",
+            }), "les couleurs lues ne sont pas celles des réglages de la run : le contrôle ne prouve rien");
+            Assert.That(lues.Select(l => l.couleur.a), Is.All.GreaterThan(0f), "une couleur de la run est transparente : elle ne se voit pas, le contrôle ne prouve rien");
+            var fautes = Fautes(lues, CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "des couleurs de la run en scène se lisent comme le danger :\n" + string.Join("\n", fautes));
+
+            var rouge = lues.Select(l => (l.ou, couleur: new Color(1, 0.2f, 0.1f))).ToList();
+            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "un compteur ou des mots rouges ne sont pas vus");
         }
 
         [Test]

@@ -37,6 +37,8 @@ namespace Larsen
         public EquipementDuHeros equipement;
         [Tooltip("le butin du seuil : il pose l'objet que la salle nettoyée donne")]
         public ButinDuSeuil seuil;
+        [Tooltip("les réglages de la run à l'écran : la salle les donne aux repères du bord, qui laissent la place du compteur de la bourse")]
+        public ReglagesDeLaRun reglages;
 
         // La bourse vient de gagner tant de cuivre : la salle est nettoyée à cette image.
         public event Action<int> LaBourseAGagne;
@@ -107,6 +109,7 @@ namespace Larsen
             Debrancher();
             if (salle == null) return;
             salleBranchee = salle;
+            salleBranchee.ReglagesDeLaRun = reglages;
             salleBranchee.AvantDOuvrir = Partir;
             salleBranchee.Sortir = PasserLaPorte;
             salleBranchee.EstNettoyee += Nettoyer;

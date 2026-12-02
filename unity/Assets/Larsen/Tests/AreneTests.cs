@@ -284,6 +284,16 @@ namespace Larsen.Tests
                 Assert.That(Dans<BandeauDeLArene>(scene)[0].run, Is.SameAs(run), "le bandeau ne dit pas la salle de la run de la scène");
                 Assert.That(Dans<PanneauDesCommandes>(scene)[0].run, Is.SameAs(run), "le panneau des commandes ne suit pas le départ de la run de la scène");
                 Assert.That(Dans<EcranDeMort>(scene)[0].run, Is.SameAs(run), "l'écran de mort ne dit pas la salle de la run de la scène");
+                var reglages = AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
+                Assert.That(reglages, Is.Not.Null);
+                Assert.That(run.reglages, Is.SameAs(reglages), "la run n'a pas ses réglages livrés : les repères au bord couvriraient la bourse");
+                var bourses = Dans<BourseDuHeros>(scene);
+                Assert.That(bourses, Has.Length.EqualTo(1), "l'arène doit porter une seule bourse");
+                Assert.That(bourses[0].reglages, Is.SameAs(reglages), "la bourse n'a pas les réglages de la run livrés");
+                Assert.That(bourses[0].run, Is.SameAs(run), "la bourse ne dit pas le cuivre de la run de la scène");
+                Assert.That(bourses[0].cases, Is.SameAs(Dans<EmplacementsDuHeros>(scene)[0]), "la bourse ne se place pas contre les cases de la scène");
+                Assert.That(bourses[0].horloge, Is.SameAs(Dans<HorlogeDuMorceau>(scene)[0]), "la note de la bourse ne sonne pas sur le morceau de la scène");
+                Assert.That(bourses[0].transform.childCount, Is.EqualTo(0), "la toile de la bourse est posée dans la scène : elle se fabrique en jeu");
 
                 var noms = run.salles.Select(f => f.name).ToList();
                 var plan = Larsen.Coeur.PlanDeRun.Lire(run.fichier.text, noms);

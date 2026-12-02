@@ -28,11 +28,16 @@ namespace Larsen.Tests
     //   - Un fichier de run sans salle, ou qui nomme une salle qu'aucun fichier ne porte, est refusé : la run ne part pas.
     //   - Le bandeau relié à la run dit son rang et son état de l'attente à la halte, et le panneau des commandes ne laisse
     //     que le rappel une fois la run partie.
+    //   - Le compteur de la bourse, relié à la run, aux cases et au morceau, dit « 0 cuivre » avant le départ, le cuivre de
+    //     la bourse à l'image où la salle est nettoyée (une note sonne à chaque gain, pas aux images suivantes), et
+    //     « 0 cuivre » après la mort. Il est à droite des cases, à leur hauteur, sans les toucher ; sa toile ne reçoit
+    //     aucune entrée et passe sous la pause et l'écran de mort.
     //   - La durée de la run est celle de l'horloge audio, pauses retirées, au temps près, et s'arrête à la fin.
     public class RunEnSceneTests : InputTestFixture
     {
         public const string CHEMIN_DE_LA_RUN = "Assets/Larsen/Run/RunDuJeu.txt";
         public const string DOSSIER_DES_SALLES = "Assets/Larsen/Salles/Run";
+        public const string CHEMIN_DES_REGLAGES_DE_LA_RUN = "Assets/Larsen/Run/ReglagesDeLaRun.asset";
         static readonly Vector3 AILLEURS = new Vector3(-900, 0, 900);
         static readonly string[] ENTREES = { "nord-est", "nord-ouest", "sud-est", "sud-ouest" };
         const int FREQUENCE = 48000;
@@ -71,6 +76,7 @@ namespace Larsen.Tests
         ReglagesDesCouches couches;
         ReglagesDeLaSalle reglagesDeLaSalle;
         ReglagesDuButin reglagesDuButin;
+        ReglagesDeLaRun reglagesDeLaRun;
         ControleDuHeros controle;
         HorlogeDuMorceau horloge;
         ComboDuHeros combo;
@@ -79,6 +85,8 @@ namespace Larsen.Tests
         Porte porte;
         Porte secondePorte;
         ButinDuSeuil seuil;
+        EmplacementsDuHeros cases;
+        BourseDuHeros bourse;
         Relance relance;
         ControleDeLaRun run;
         SourceAudioPosee source;
@@ -107,6 +115,8 @@ namespace Larsen.Tests
             aDetruire.AddRange(new Object[] { reglages, temps, couches, reglagesDeLaSalle });
             reglagesDuButin = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
             Assert.That(reglagesDuButin, Is.Not.Null);
+            reglagesDeLaRun = AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(CHEMIN_DES_REGLAGES_DE_LA_RUN);
+            Assert.That(reglagesDeLaRun, Is.Not.Null, "les réglages de la run ne sont pas à " + CHEMIN_DES_REGLAGES_DE_LA_RUN);
 
             controle = Poser(new GameObject("Héros d'essai")).AddComponent<ControleDuHeros>();
             controle.reglages = reglages;
@@ -152,7 +162,20 @@ namespace Larsen.Tests
             run.horloge = horloge;
             run.equipement = equipement;
             run.seuil = seuil;
+            run.reglages = reglagesDeLaRun;
             run.Brancher();
+
+            cases = Poser(new GameObject("Cases d'essai")).AddComponent<EmplacementsDuHeros>();
+            cases.equipement = equipement;
+            cases.reglages = reglagesDuButin;
+            cases.combo = combo;
+
+            bourse = Poser(new GameObject("Bourse d'essai")).AddComponent<BourseDuHeros>();
+            bourse.reglages = reglagesDeLaRun;
+            bourse.run = run;
+            bourse.cases = cases;
+            bourse.horloge = horloge;
+            bourse.Brancher();
 
             relance = Poser(new GameObject("Relance d'essai")).AddComponent<Relance>();
             relance.heros = controle;
@@ -234,6 +257,8 @@ namespace Larsen.Tests
             combo.Actualiser();
             salle.Actualiser();
             run.Actualiser();
+            cases.Actualiser();
+            bourse.Actualiser();
         }
 
         // Joue une image tous les quarts de temps, du temps `de` au temps `a`.
@@ -269,11 +294,14 @@ namespace Larsen.Tests
                     abattus++;
                 }
                 int avant = run.Cuivre;
+                int notes = bourse.NotesJouees;
                 Assert.That(seuil.Pose, Is.False, "un objet est posé avant que la salle soit nettoyée");
                 Image(atteint + PAS);
                 if (salle.Etat == EtatDeLaSalle.Nettoyee) return (abattus, run.Cuivre - avant);
                 Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat));
                 Assert.That(run.Cuivre, Is.EqualTo(avant), "la bourse gagne avant que la salle soit nettoyée");
+                Assert.That(bourse.NotesJouees, Is.EqualTo(notes), "une note sonne avant que la salle soit nettoyée");
+                Assert.That(bourse.Ecrit, Is.EqualTo(avant + " cuivre"), "le compteur bouge avant que la salle soit nettoyée");
             }
         }
 
@@ -681,6 +709,133 @@ namespace Larsen.Tests
             Assert.That(run.Run.Graine, Is.Not.EqualTo(premiere), "la run suivante reprend la graine de la morte");
             Assert.That(run.NumeroDeLaSalle, Is.EqualTo(1));
             Assert.That(salle.fichier.name, Is.EqualTo(run.Run.SallesTirees[0][0]), "la run suivante ne commence pas par sa première salle");
+        }
+
+        // ------------------------------- la bourse
+
+        // Rouge d'abord : le compteur dit « 0 cuivre » avant le départ, et rien ne sonne. À l'image où la première salle est
+        // nettoyée, il dit le cuivre de la bourse de la run et une note sonne ; rien de plus aux images suivantes. Une salle
+        // « cuivre » fait sonner une note de plus, et le texte suit. La mort ramène « 0 cuivre », sans note.
+        [Test]
+        public void LeCompteurDitLeCuivreDeLaBourseEtUneNoteSonneAChaqueGain()
+        {
+            Assert.That(bourse.Texte, Is.Not.Null, "le compteur n'est pas fabriqué");
+            Assert.That(bourse.Ecrit, Is.EqualTo("0 cuivre"), "avant le départ, le compteur ne dit pas « 0 cuivre »");
+            Assert.That(bourse.NotesJouees, Is.EqualTo(0));
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            Assert.That(bourse.Ecrit, Is.EqualTo("0 cuivre"), "la run partie, le compteur ne dit plus « 0 cuivre »");
+            Assert.That(bourse.NotesJouees, Is.EqualTo(0), "une note sonne au départ de la run");
+
+            var (_, gain) = Nettoyer();
+            Assert.That(gain, Is.GreaterThan(0), "la première salle ne paie rien : le test ne prouve rien");
+            Assert.That(run.Run.Bourse.Cuivre, Is.EqualTo(run.Cuivre));
+            Assert.That(bourse.Ecrit, Is.EqualTo(run.Run.Bourse.Cuivre + " cuivre"), "à l'image du nettoyage, le compteur ne dit pas le cuivre de la bourse");
+            Assert.That(bourse.NotesJouees, Is.EqualTo(1), "à l'image du nettoyage, une seule note ne sonne pas");
+            int premier = run.Cuivre;
+            Jouer(atteint + PAS, atteint + 8);
+            Assert.That(bourse.Ecrit, Is.EqualTo(premier + " cuivre"), "le compteur bouge aux images suivantes");
+            Assert.That(bourse.NotesJouees, Is.EqualTo(1), "une note sonne encore aux images suivantes");
+
+            // Les salles passées par une porte d'objet jusqu'à ce qu'une porte « cuivre » soit proposée : chacune paie son gain
+            // de salle, une note sonne, et le compteur suit.
+            int nettoyees = 1;
+            while (!run.Run.Portes.Any(p => p.Recompense.HasValue && p.Recompense.Value.Nature == NatureDeRecompense.Cuivre))
+            {
+                Assert.That(nettoyees, Is.LessThan(4), "aucune porte « cuivre » avant la halte : le test ne prouve rien");
+                Franchir(Choisir(run.Run.Portes, 1));
+                Assert.That(run.Run.Etat, Is.EqualTo(EtatDeRun.EnSalle), "la porte d'objet ne mène pas à une salle");
+                var (_, gainDeSalle) = Nettoyer();
+                nettoyees++;
+                Assert.That(gainDeSalle, Is.EqualTo(run.Plan.GainParSalle), "une salle « objet » ne paie pas son gain de salle");
+                Assert.That(bourse.Ecrit, Is.EqualTo(run.Cuivre + " cuivre"), "le compteur ne suit pas la bourse à la salle " + nettoyees);
+                Assert.That(bourse.NotesJouees, Is.EqualTo(nettoyees), "la salle " + nettoyees + " ne fait pas sonner une note");
+            }
+
+            int avant = run.Cuivre;
+            Franchir(Choisir(run.Run.Portes, 0));
+            Assert.That(run.Run.Promesse.Nature, Is.EqualTo(NatureDeRecompense.Cuivre), "la porte prise ne promet pas de cuivre : le test ne prouve rien");
+            Assert.That(bourse.Ecrit, Is.EqualTo(avant + " cuivre"), "passer la porte change le compteur");
+            Assert.That(bourse.NotesJouees, Is.EqualTo(nettoyees), "passer la porte fait sonner une note");
+            var (_, gainDuCuivre) = Nettoyer();
+            Assert.That(gainDuCuivre, Is.EqualTo(run.Plan.GainParSalle + run.Plan.GainDuCuivre), "la salle « cuivre » ne paie pas son cuivre");
+            Assert.That(bourse.Ecrit, Is.EqualTo((avant + gainDuCuivre) + " cuivre"), "la salle « cuivre » ne change pas le compteur");
+            Assert.That(bourse.NotesJouees, Is.EqualTo(nettoyees + 1), "la salle « cuivre » ne fait pas sonner une note de plus");
+            int total = run.Cuivre;
+            Jouer(atteint + PAS, atteint + 8);
+            Assert.That(bourse.NotesJouees, Is.EqualTo(nettoyees + 1), "une note sonne aux images qui suivent la salle « cuivre »");
+            Assert.That(bourse.Ecrit, Is.EqualTo(total + " cuivre"));
+
+            int notes = bourse.NotesJouees;
+            controle.Recevoir(controle.PointsDeVie);
+            relance.Relancer();
+            Image(atteint + PAS);
+            Assert.That(total, Is.GreaterThan(0), "la bourse est vide avant la mort : le test ne prouve rien");
+            Assert.That(run.Cuivre, Is.EqualTo(0));
+            Assert.That(bourse.Ecrit, Is.EqualTo("0 cuivre"), "la mort ne ramène pas « 0 cuivre »");
+            Assert.That(bourse.NotesJouees, Is.EqualTo(notes), "la mort fait sonner une note");
+        }
+
+        // `Brancher` s'abonne une seule fois : appelé deux fois de plus, un gain ne sonne qu'une note.
+        [Test]
+        public void LaBourseNeSonneQuUneNoteParGainMemeBrancheeTroisFois()
+        {
+            bourse.Brancher();
+            bourse.Brancher();
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            var (_, gain) = Nettoyer();
+            Assert.That(gain, Is.GreaterThan(0), "la première salle ne paie rien : le test ne prouve rien");
+            Assert.That(bourse.NotesJouees, Is.EqualTo(1), "la bourse branchée plusieurs fois sonne plusieurs notes pour un gain");
+        }
+
+        static bool RectsPres(Rect a, Rect b) =>
+            Mathf.Abs(a.xMin - b.xMin) < 0.01f && Mathf.Abs(a.yMin - b.yMin) < 0.01f && Mathf.Abs(a.xMax - b.xMax) < 0.01f && Mathf.Abs(a.yMax - b.yMax) < 0.01f;
+
+        // Le compteur est où sa fonction le pose, sur un écran de `hauteur` pixels : à `ecartALaDroiteDesCases` à droite des
+        // cases, à leur hauteur, sans en toucher aucune ; ce que la fonction calcule est ce que la toile fabrique.
+        [Test]
+        public void LeCompteurEstADroiteDesCasesALeurHauteurSansLesToucher()
+        {
+            const float LARGEUR = 1600, HAUTEUR = 900;
+            Assert.That(cases.Cases, Is.Not.Empty, "les cases ne sont pas fabriquées : le test ne prouve rien");
+            var rect = bourse.Texte.rectTransform;
+            Assert.That(rect.anchorMin, Is.EqualTo(rect.anchorMax), "le compteur n'est pas ancré en un seul point");
+            var ancre = new Vector2(rect.anchorMin.x * LARGEUR, rect.anchorMin.y * HAUTEUR);
+            var vu = new Rect(ancre + rect.anchoredPosition - Vector2.Scale(rect.pivot, rect.sizeDelta), rect.sizeDelta);
+            var voulu = BourseDuHeros.Rectangle(reglagesDeLaRun, reglagesDuButin, reglages, couches, Butin.Emplacements.Count, HAUTEUR);
+            Assert.That(RectsPres(vu, voulu), Is.True, "le compteur " + vu + " n'est pas où sa fonction le pose : " + voulu);
+
+            var rangee = EmplacementsDuHeros.Rectangle(reglagesDuButin, reglages, couches, cases.Cases.Count, HAUTEUR);
+            Assert.That(vu.xMin - rangee.xMax, Is.EqualTo(reglagesDeLaRun.ecartALaDroiteDesCases).Within(0.01f), "le compteur n'est pas à l'écart des réglages, à droite des cases");
+            Assert.That(vu.yMax, Is.EqualTo(rangee.yMax).Within(0.01f), "le compteur n'est pas du même haut que les cases");
+            Assert.That(vu.height, Is.EqualTo(rangee.height).Within(0.01f), "le compteur n'a pas la hauteur des cases");
+            Assert.That(vu.width, Is.EqualTo(reglagesDeLaRun.largeurDuCompteur).Within(0.01f));
+            Assert.That(vu.Overlaps(rangee), Is.False, "le compteur touche les cases");
+            foreach (var une in cases.Cases)
+            {
+                var r = une.rectTransform;
+                var coin = new Vector2(r.anchorMin.x * LARGEUR, r.anchorMin.y * HAUTEUR) + r.anchoredPosition - Vector2.Scale(r.pivot, r.sizeDelta);
+                Assert.That(vu.Overlaps(new Rect(coin, r.sizeDelta)), Is.False, "le compteur touche une case");
+            }
+            Assert.That(bourse.Texte.fontSize, Is.EqualTo(reglagesDeLaRun.tailleDuTexteDuCompteur));
+            Assert.That(bourse.Texte.color, Is.EqualTo(reglagesDeLaRun.couleurDuCompteur));
+            Assert.That(bourse.Texte.alignment, Is.EqualTo(TextAnchor.MiddleLeft), "le texte n'est pas aligné à gauche");
+        }
+
+        // La toile du compteur ne reçoit aucune entrée, passe sous la pause et l'écran de mort, et n'est fabriquée qu'une fois.
+        [Test]
+        public void LaToileDeLaBourseNeRecoitAucuneEntreeEtPasseSousLaPauseEtLEcranDeMort()
+        {
+            var toile = bourse.Toile;
+            Assert.That(toile, Is.Not.Null, "le compteur n'a pas de toile");
+            Assert.That(toile.renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
+            Assert.That(toile.sortingOrder, Is.LessThan(EcranDuTemps.ORDRE_DE_LA_TOILE - 1), "la toile passe au-dessus de la pause ou de l'écran de mort");
+            var graphiques = toile.GetComponentsInChildren<UnityEngine.UI.Graphic>(true);
+            Assert.That(graphiques, Is.Not.Empty, "la toile n'a aucun graphique : le contrôle ne prouve rien");
+            Assert.That(graphiques.Where(g => g.raycastTarget), Is.Empty, "un graphique de la toile reçoit les entrées");
+            Assert.That(bourse.GetComponentsInChildren<UnityEngine.UI.GraphicRaycaster>(true), Is.Empty, "la toile pose un GraphicRaycaster");
+            Assert.That(bourse.GetComponentsInChildren<UnityEngine.EventSystems.EventSystem>(true), Is.Empty, "la bourse pose un EventSystem");
+            bourse.Actualiser();
+            Assert.That(bourse.Toile, Is.SameAs(toile), "la toile est refabriquée");
         }
 
         // ------------------------------- la durée

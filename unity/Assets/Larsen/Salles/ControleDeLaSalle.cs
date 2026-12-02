@@ -114,6 +114,9 @@ namespace Larsen
         public ReperesAuBord Reperes { get; private set; }
         // Les réglages du butin du seuil ; nuls sans butin du seuil relié.
         public ReglagesDuButin ReglagesDuButin => seuil != null ? seuil.reglages : null;
+        // Les réglages de la run à l'écran, que la run donne à la salle qu'elle joue : les repères au bord laissent la place
+        // du compteur de la bourse ; nuls sans run reliée. Non sérialisés : la scène ne les porte pas.
+        public ReglagesDeLaRun ReglagesDeLaRun { get; set; }
         // Le nombre d'emplacements de ce que porte le héros ; 0 sans butin du seuil relié, ou si le butin est refusé.
         public int Emplacements
         {

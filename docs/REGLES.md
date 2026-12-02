@@ -3557,6 +3557,27 @@ garde ce tableau égal au fichier. Ils sont à revoir manette en main.
 | prix d'un rare | `prix rare` | 45 cuivre |
 | prix d'un légendaire | `prix legendaire` | 90 cuivre |
 
+### Les réglages de la run en scène
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Run/ReglagesDeLaRun.asset`, et un
+test garde ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| écart entre la dernière case et le compteur de la bourse | `ecartALaDroiteDesCases` | 12 pixels |
+| largeur du compteur de la bourse | `largeurDuCompteur` | 110 pixels |
+| taille du texte du compteur | `tailleDuTexteDuCompteur` | 16 points |
+| note qui sonne quand la bourse gagne | `frequenceDeLaNote` | 659,25 Hz |
+| rapport du partiel de la note | `rapportDuPartielDeLaNote` | 1,5 × la note |
+| durée de la note | `dureeDeLaNote` | 0,3 s |
+| volume de la note | `volumeDeLaNote` | 0,5 de la pleine échelle |
+| taille du texte des mots au-dessus des portes | `tailleDuTexteDesMots` | 20 points |
+| hauteur des mots au-dessus du centre de la porte | `hauteurDesMots` | 2 m |
+| rembourrage d'un mot, dans son fond | `rembourrageDesMots` | 6 pixels |
+
+Les couleurs du compteur et des mots des portes sont froides, jamais celle du
+danger.
+
 ### Ses preuves
 
 ```

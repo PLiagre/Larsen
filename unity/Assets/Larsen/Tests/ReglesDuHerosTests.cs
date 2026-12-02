@@ -12,11 +12,11 @@ using UnityEngine;
 namespace Larsen.Tests
 {
     // Garde les sections « Le héros », « Les ennemis », « Le jugement du temps », « Le combo et les couches » et « Les
-    // salles » de docs/REGLES.md, et la sous-section « Les réglages du seuil » de « Le butin » : chacune a son tableau
-    // des réglages, qui dit champ par champ la valeur de son asset (et « Les légendes de l'arène » redit ceux du
-    // panneau des commandes)
+    // salles » de docs/REGLES.md, et les sous-sections « Les réglages du seuil » de « Le butin » et « Les réglages de la
+    // run en scène » de « La run » : chacune a son tableau des réglages, qui dit champ par champ la valeur de son asset
+    // (et « Les légendes de l'arène » redit ceux du panneau des commandes)
     // (`ReglagesDuHeros`, `ReglagesDeLEnnemi`, `ReglagesDuTemps`, `ReglagesDesCouches`, `ReglagesDeLaSalle`,
-    // `ReglagesDuButin`). Chaque champ chiffré de la
+    // `ReglagesDuButin`, `ReglagesDeLaRun`). Chaque champ chiffré de la
     // classe y a sa ligne, aucune ligne ne parle d'un champ qui n'existe pas, et chaque valeur égale celle de l'asset.
     // Un tableau de nombres (`seuils`) a une ligne par case (`seuils[0]`, `seuils[1]`, …), et un `Vector2` deux
     // lignes (`decalage.x`, `decalage.y`). La lecture du tableau, celle des champs chiffrés et la comparaison sont des
@@ -197,6 +197,51 @@ namespace Larsen.Tests
 
             var fautes = Fautes(tableau, champs);
             Assert.That(fautes, Is.Empty, "le tableau du seuil de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        const string TITRE_DE_LA_RUN = "## La run";
+        const string TITRE_DES_REGLAGES_DE_LA_RUN = "### Les réglages de la run en scène";
+
+        // Le tableau des réglages de la run en scène dit, case par case, la valeur de son asset : chaque champ chiffré de
+        // `ReglagesDeLaRun` y a sa ligne, et aucune ligne ne parle d'un champ qui n'existe pas. La section « La run » porte
+        // aussi le tableau du fichier d'essai du cœur, qui n'est pas un champ de l'asset : seule la sous-section est lue.
+        [Test]
+        public void LeTableauDesReglagesDeLaRunEnSceneEstEgalALAsset()
+        {
+            string chemin = CheminDesRegles;
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = Section(File.ReadAllText(chemin), TITRE_DE_LA_RUN);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DE_LA_RUN + " »");
+            string sousSection = SousSection(section, TITRE_DES_REGLAGES_DE_LA_RUN);
+            Assert.That(sousSection, Is.Not.Null, "la section « La run » n'a pas de sous-section « " + TITRE_DES_REGLAGES_DE_LA_RUN + " »");
+
+            var tableau = Tableau(sousSection);
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans la sous-section « Les réglages de la run en scène » : le contrôle ne prouve rien");
+
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
+            Assert.That(asset, Is.Not.Null, "les réglages de la run ne sont pas à " + RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
+            var champs = ChampsChiffres(asset);
+            Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
+
+            var fautes = Fautes(tableau, champs);
+            Assert.That(fautes, Is.Empty, "le tableau de la run en scène de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        // Aucun champ chiffré de l'asset des réglages de la run n'est à 0 ou négatif (« non réglé »), et les couleurs se
+        // voient.
+        [Test]
+        public void LAssetDesReglagesDeLaRunEstEntierementRegle()
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
+            Assert.That(asset, Is.Not.Null, "les réglages de la run ne sont pas à " + RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
+            var champs = typeof(ReglagesDeLaRun).GetFields(BindingFlags.Public | BindingFlags.Instance)
+                .Where(f => f.FieldType == typeof(float) || f.FieldType == typeof(int)).ToList();
+            Assert.That(champs, Is.Not.Empty, "aucun champ lu : le contrôle ne prouve rien");
+            var nonRegles = champs.Where(f => !(Convert.ToDouble(f.GetValue(asset)) > 0)).Select(f => f.Name).ToList();
+            Assert.That(nonRegles, Is.Empty, "champs à 0 ou négatifs, donc non réglés : " + string.Join(", ", nonRegles));
+            Assert.That(asset.couleurDuCompteur.a, Is.GreaterThan(0f), "le texte du compteur est transparent");
+            Assert.That(asset.couleurDesMots.a, Is.GreaterThan(0f), "le texte des mots est transparent");
+            Assert.That(asset.couleurDuFondDesMots.a, Is.GreaterThan(0f), "le fond des mots est transparent");
         }
 
         const string TITRE_DES_LEGENDES = "## Les légendes de l'arène";
