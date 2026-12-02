@@ -1,0 +1,14 @@
+{
+  "id": "objet-oeil-du-haut-parleur",
+  "categorie": "3d",
+  "classe": "objet",
+  "slot": "objet:oeil-du-haut-parleur",
+  "fournisseur": "blender",
+  "sortie": "unity/Assets/Larsen/Assets/3d/objets/oeil-du-haut-parleur",
+  "hauteur_cible_m": 0.6,
+  "budget_triangles": 3000,
+  "effet_joueur": true,
+  "lods": true,
+  "script_blender": "generer.py",
+  "prompt": "Modèle 3D procédural (Blender 5.2 LTS, 0 €, sans IA générative) du talisman légendaire « Œil du haut-parleur » pour Larsen : relique acoustique sacrée des clans vikings d'un futur en ruine. Membrane conique de haut-parleur nervurée en graphite sombre enchâssée dans un double anneau runique octogonal en fer forgé ardoise patiné de vert-de-gris et gravé de huit glyphes lumineux bleu glacier, maintenu incliné à 36° vers l'avant (-Y) pour une lecture immédiate en caméra 3/4 par trois griffes d'acier sombre articulées, le tout posé sur un socle octogonal lourd à bobine d'induction oxydée et trois câbles tressés à double brin brun terne désaturé et acier. Au centre du cône, un noyau « œil » en verre givré serti de quatre griffes d'iris émet une lueur froide violet-bleu légendaire (#9E7AFF) rehaussée d'un anneau d'iris et d'une pupille runique bleu glacier, sans jamais empiéter sur la couleur rouge-orangé réservée au danger ennemi."
+}
