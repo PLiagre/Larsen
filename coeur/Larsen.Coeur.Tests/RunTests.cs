@@ -1,0 +1,496 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using NUnit.Framework;
+
+namespace Larsen.Coeur.Tests
+{
+    /// <summary>
+    /// La run : sur mille graines, chaque run du fichier d'essai joue ses séries et ses haltes sans jamais deux fois
+    /// la même salle ; deux portes ne promettent jamais la même récompense ; ce qu'une porte promet est toujours
+    /// donné ; la bourse suit les gains, les achats et les reprises. L'épreuve qui le juge voit un récit faussé, et
+    /// n'accepte jamais un échantillon de zéro graine. Les chiffres viennent des fichiers d'essai.
+    /// </summary>
+    public class RunTests
+    {
+        private const int MilleGraines = 1000;
+
+        private static PlanDeRun PlanDEssai() => PlanDeRun.LireFichier(Path.Combine(DossierDuCoeur.Racine(), "runs", "essai.txt"));
+
+        private static Butin ButinDEssai() => Butin.LireFichier(Path.Combine(DossierDuCoeur.Racine(), "objets", "essai.txt"));
+
+        // ------------------------------- les mille graines
+
+        [Test]
+        public void SurMilleGrainesLEpreuveNeTrouveAucuneFaute()
+        {
+            EpreuveDeLaRun epreuve = EpreuveDeLaRun.Jouer(PlanDEssai(), ButinDEssai(), 1, MilleGraines);
+
+            Assert.That(epreuve.Graines, Is.EqualTo(MilleGraines));
+            Assert.That(epreuve.Fautes, Is.Empty, string.Join("\n", epreuve.Fautes.Take(20)));
+            Assert.That(epreuve.Accepte, Is.True);
+        }
+
+        // Les mêmes règles comptées ici, à côté de l'épreuve : une épreuve qui ne dirait rien ne suffit pas à passer.
+        [Test]
+        public void SurMilleGrainesChaqueRunJoueSesSeriesSesHaltesEtTientSesPortes()
+        {
+            PlanDeRun plan = PlanDEssai();
+            Butin butin = ButinDEssai();
+            int portesCuivre = 0, achats = 0, reprises = 0, laisses = 0, objetsPromis = 0;
+
+            for (ulong graine = 1; graine <= MilleGraines; graine++)
+            {
+                RecitDeRun recit = JoueurDeRun.Jouer(plan, butin, graine);
+                string ou = $"graine {graine}";
+
+                Assert.That(recit.Fin, Is.EqualTo(FinDeRun.Finie), ou);
+                Assert.That(recit.Salles, Has.Count.EqualTo(plan.NombreDeSalles), ou);
+                for (int s = 0; s < plan.Series.Count; s++)
+                {
+                    List<SalleJouee> serie = recit.Salles.Where(x => x.Serie == s).ToList();
+                    Assert.That(serie, Has.Count.EqualTo(plan.Series[s].SallesJouees), $"{ou}, série {s + 1}");
+                    Assert.That(serie.Select(x => x.Nom), Is.SubsetOf(plan.Series[s].Salles), $"{ou}, série {s + 1}");
+                }
+                Assert.That(recit.Salles.Select(x => x.Nom).Distinct().Count(), Is.EqualTo(recit.Salles.Count), $"{ou} : une salle revient");
+                Assert.That(recit.Haltes.Select(h => h.ApresSerie), Is.EqualTo(Enumerable.Range(0, plan.Haltes)), ou);
+
+                var promesses = new List<(RecompenseDePorte Promesse, Objet? Donne)>();
+                foreach (SalleJouee salle in recit.Salles)
+                {
+                    bool derniere = salle.Rang == plan.Series[salle.Serie].SallesJouees - 1;
+                    if (!derniere)
+                    {
+                        Assert.That(salle.Portes, Has.Count.EqualTo(2), $"{ou}, {salle.Nom}");
+                        Assert.That(salle.Portes[0].Recompense, Is.Not.EqualTo(salle.Portes[1].Recompense), $"{ou}, {salle.Nom} : deux portes égales");
+                    }
+                    if (salle.Promesse.Nature == NatureDeRecompense.Objet)
+                    {
+                        objetsPromis++;
+                        Assert.That(salle.Donne, Is.Not.Null, $"{ou}, {salle.Nom} : la promesse {salle.Promesse} n'est pas tenue");
+                        Assert.That(salle.Donne!.Emplacement, Is.EqualTo(salle.Promesse.Emplacement), $"{ou}, {salle.Nom}");
+                        Assert.That(salle.EquipementAvant, Does.Not.Contain(salle.Donne), $"{ou}, {salle.Nom} : un objet porté est donné");
+                    }
+                    portesCuivre += salle.Promesse.Nature == NatureDeRecompense.Cuivre ? 1 : 0;
+                    laisses += salle.Donne != null && !salle.Equipe ? 1 : 0;
+                }
+                foreach (HalteJouee halte in recit.Haltes)
+                {
+                    Assert.That(halte.Portes, Has.Count.EqualTo(2), ou);
+                    Assert.That(halte.Portes[0].Recompense, Is.Not.EqualTo(halte.Portes[1].Recompense), $"{ou} : deux portes égales à la halte");
+                    Assert.That(halte.Etal.Select(o => o.Objet.Emplacement), Is.EqualTo(butin.Emplacements), $"{ou} : l'étal n'a pas un objet par emplacement");
+                    achats += halte.Operations.Count(o => o.Nature == NatureDOperation.Achat);
+                    reprises += halte.Operations.Count(o => o.Nature == NatureDOperation.Reprise);
+                }
+            }
+
+            // Un échantillon qui n'exerce pas chaque règle ne prouve rien.
+            Assert.That(objetsPromis, Is.GreaterThan(0), "aucune porte « objet » prise");
+            Assert.That(portesCuivre, Is.GreaterThan(0), "aucune porte « cuivre » prise");
+            Assert.That(achats, Is.GreaterThan(0), "aucun achat");
+            Assert.That(reprises, Is.GreaterThan(0), "aucune reprise");
+            Assert.That(laisses, Is.GreaterThan(0), "aucun objet laissé sur le seuil");
+        }
+
+        // Un butin d'un seul objet par emplacement : l'objet du seuil est le seul de son emplacement, et les portes, les
+        // étals s'épuisent. Une porte qui promettrait son emplacement ne pourrait pas tenir si le héros l'équipe.
+        private static Butin ButinMaigre() => Butin.Lire(ButinTests.TexteMinimal +
+            "objet a : arme rare couches 1\nobjet b : armure rare couches 1\nobjet c : talisman rare couches 1\n");
+
+        [Test]
+        public void AvecUnButinMaigreLesPortesNePromettentQueCeQuEllesPeuventTenir()
+        {
+            PlanDeRun plan = PlanDEssai();
+            Butin butin = ButinMaigre();
+            int portesSeules = 0, etalsIncomplets = 0;
+
+            EpreuveDeLaRun epreuve = EpreuveDeLaRun.Jouer(plan, butin, 1, 300);
+
+            Assert.That(epreuve.Fautes, Is.Empty, string.Join("\n", epreuve.Fautes.Take(20)));
+            for (ulong graine = 1; graine <= 300; graine++)
+            {
+                RecitDeRun recit = JoueurDeRun.Jouer(plan, butin, graine);
+                foreach (SalleJouee salle in recit.Salles)
+                {
+                    if (salle.Donne != null)
+                    {
+                        Assert.That(salle.Portes.Select(p => p.Recompense), Does.Not.Contain((RecompenseDePorte?)RecompenseDePorte.Objet(salle.Donne.Emplacement)),
+                            $"graine {graine}, {salle.Nom} : une porte promet l'emplacement de l'objet du seuil, qui en est le seul");
+                    }
+                    portesSeules += salle.Portes.Count == 1 && salle.Portes[0].Destination == DestinationDePorte.Salle ? 1 : 0;
+                }
+                etalsIncomplets += recit.Haltes.Count(h => h.Etal.Count < butin.Emplacements.Count);
+            }
+            Assert.That(portesSeules, Is.GreaterThan(0), "aucune porte seule vers le cuivre : l'échantillon n'épuise pas le butin");
+            Assert.That(etalsIncomplets, Is.GreaterThan(0), "aucun étal incomplet : l'échantillon n'épuise pas le butin");
+        }
+
+        [Test]
+        public void UnePorteQuiNePeutPasTenirEstVue()
+        {
+            Butin butin = ButinMaigre();
+            RecitDeRun recit = JoueurDeRun.Jouer(PlanDEssai(), butin, 1);
+            Assert.That(EpreuveDeLaRun.Verifier(PlanDEssai(), butin, recit), Is.Empty, "le récit de départ doit être juste");
+            SalleJouee premiere = recit.Salles[0];
+            var portes = new[] { PorteDeRun.VersUneSalle(RecompenseDePorte.Objet(premiere.Donne!.Emplacement)), PorteDeRun.VersUneSalle(RecompenseDePorte.Cuivre) };
+
+            IReadOnlyList<string> fautes = EpreuveDeLaRun.Verifier(PlanDEssai(), butin, AvecLaSalle(recit, 0, Copie(premiere, portes: portes)));
+
+            Assert.That(fautes.Any(f => f.Contains("ne peut pas tenir")), string.Join(" | ", fautes));
+        }
+
+        [Test]
+        public void ZeroGraineNEstJamaisAcceptee()
+        {
+            EpreuveDeLaRun epreuve = EpreuveDeLaRun.Jouer(PlanDEssai(), ButinDEssai(), 1, 0);
+
+            Assert.That(epreuve.Graines, Is.EqualTo(0));
+            Assert.That(epreuve.Accepte, Is.False, "un échantillon vide ne prouve rien");
+            Assert.Throws<ArgumentOutOfRangeException>(() => EpreuveDeLaRun.Jouer(PlanDEssai(), ButinDEssai(), 1, -1));
+        }
+
+        [Test]
+        public void MemeGraineMemeRecit()
+        {
+            PlanDeRun plan = PlanDEssai();
+            Butin butin = ButinDEssai();
+
+            IReadOnlyList<string> premier = JoueurDeRun.Jouer(plan, butin, 7).Lignes();
+            IReadOnlyList<string> second = JoueurDeRun.Jouer(PlanDEssai(), ButinDEssai(), 7).Lignes();
+
+            Assert.That(second, Is.EqualTo(premier));
+            Assert.That(JoueurDeRun.Jouer(plan, butin, 8).Lignes(), Is.Not.EqualTo(premier), "une autre graine raconte la même run");
+        }
+
+        [Test]
+        public void LesSallesDUneSerieSontTireesSansRemiseEtVarientSelonLaGraine()
+        {
+            PlanDeRun plan = PlanDEssai();
+            Butin butin = ButinDEssai();
+            var premieres = new HashSet<string>();
+
+            for (ulong graine = 1; graine <= 200; graine++)
+            {
+                var run = new Run(plan, butin, graine);
+                for (int s = 0; s < plan.Series.Count; s++)
+                {
+                    Assert.That(run.SallesTirees[s], Has.Count.EqualTo(plan.Series[s].SallesJouees));
+                    Assert.That(run.SallesTirees[s].Distinct().Count(), Is.EqualTo(run.SallesTirees[s].Count));
+                }
+                premieres.Add(run.SallesTirees[0][0]);
+            }
+            Assert.That(premieres, Is.EquivalentTo(plan.Series[0].Salles), "chaque salle de la liste ouvre une run sur deux cents graines");
+        }
+
+        // ------------------------------- l'automate
+
+        [Test]
+        public void LaPremiereSalleDonneUnObjetAuMoinsRareEtLaDerniereDUneSerieMeneALaHalte()
+        {
+            PlanDeRun plan = PlanDEssai();
+            var run = new Run(plan, ButinDEssai(), 3);
+
+            Assert.That(run.Etat, Is.EqualTo(EtatDeRun.EnSalle));
+            Assert.That(run.Promesse, Is.EqualTo(RecompenseDePorte.PremierObjet));
+            run.Nettoyer();
+            Assert.That(run.AuSeuil, Is.Not.Null);
+            Assert.That(run.AuSeuil!.Rarete, Is.Not.EqualTo(Rarete.Commun));
+            Assert.That(run.Bourse.Cuivre, Is.EqualTo(plan.GainParSalle));
+
+            for (int rang = 1; rang < plan.Series[0].SallesJouees; rang++)
+            {
+                run.Prendre(0);
+                run.Nettoyer();
+            }
+            Assert.That(run.Portes, Is.EqualTo(new[] { PorteDeRun.VersLaHalte }));
+            run.Prendre(0);
+            Assert.That(run.Etat, Is.EqualTo(EtatDeRun.ALaHalte));
+            Assert.That(run.Etal, Is.Not.Null);
+            Assert.That(run.Portes, Has.Count.EqualTo(2));
+        }
+
+        [Test]
+        public void UnGesteHorsDeSonEtatEstRefuse()
+        {
+            var run = new Run(PlanDEssai(), ButinDEssai(), 1);
+
+            Assert.Throws<InvalidOperationException>(() => run.Prendre(0));
+            Assert.Throws<InvalidOperationException>(() => run.EchangerSurLeSeuil());
+            Assert.Throws<InvalidOperationException>(() => run.Acheter("arme"));
+            run.Nettoyer();
+            Assert.Throws<InvalidOperationException>(() => run.Nettoyer());
+            Assert.Throws<InvalidOperationException>(() => run.Mourir());
+            Assert.Throws<ArgumentOutOfRangeException>(() => run.Prendre(run.Portes.Count));
+        }
+
+        [Test]
+        public void EchangerSurLeSeuilEquipePuisRendLAncien()
+        {
+            var run = new Run(PlanDEssai(), ButinDEssai(), 5);
+            run.Nettoyer();
+            Objet pose = run.AuSeuil!;
+
+            Assert.That(run.EchangerSurLeSeuil(), Is.True);
+            Assert.That(run.Equipement.Porte(pose.Emplacement), Is.SameAs(pose));
+            Assert.That(run.AuSeuil, Is.Null, "l'emplacement était vide : rien ne reste au sol");
+            Assert.That(run.EchangerSurLeSeuil(), Is.True, "reprendre rien");
+            Assert.That(run.Equipement.Porte(pose.Emplacement), Is.Null);
+            Assert.That(run.AuSeuil, Is.SameAs(pose));
+        }
+
+        // ------------------------------- l'épreuve voit un récit faussé
+
+        // Le récit d'une graine, que l'épreuve trouve juste avant qu'un test le fausse.
+        private static RecitDeRun Jouer(ulong graine)
+        {
+            RecitDeRun recit = JoueurDeRun.Jouer(PlanDEssai(), ButinDEssai(), graine);
+            Assert.That(Fautes(recit), Is.Empty, "le récit de départ doit être juste");
+            return recit;
+        }
+
+        private static IReadOnlyList<string> Fautes(RecitDeRun recit) => EpreuveDeLaRun.Verifier(PlanDEssai(), ButinDEssai(), recit);
+
+        private static SalleJouee Copie(SalleJouee s, string? nom = null, Objet? donne = null, bool sansDonne = false, int? cuivreGagne = null,
+            int? bourseApres = null, IReadOnlyList<PorteDeRun>? portes = null) =>
+            new SalleJouee(s.Serie, s.Rang, nom ?? s.Nom, s.Promesse, s.EquipementAvant, sansDonne ? null : donne ?? s.Donne, s.Equipe,
+                cuivreGagne ?? s.CuivreGagne, bourseApres ?? s.BourseApres, portes ?? s.Portes, s.PorteChoisie);
+
+        private static RecitDeRun Avec(RecitDeRun r, IEnumerable<SalleJouee>? salles = null, IEnumerable<HalteJouee>? haltes = null, FinDeRun? fin = null,
+            int? bourseFinale = null) =>
+            new RecitDeRun(r.Graine, (salles ?? r.Salles).ToArray(), (haltes ?? r.Haltes).ToArray(), fin ?? r.Fin, r.SerieDeLaMort, r.SalleDeLaMort,
+                bourseFinale ?? r.BourseFinale, r.EquipementFinal);
+
+        private static RecitDeRun AvecLaSalle(RecitDeRun r, int indice, SalleJouee salle) =>
+            Avec(r, r.Salles.Select((s, i) => i == indice ? salle : s));
+
+        private static void DoitVoir(RecitDeRun faux, string mot)
+        {
+            IReadOnlyList<string> fautes = Fautes(faux);
+            Assert.That(fautes, Is.Not.Empty, "l'épreuve ne voit pas le récit faussé");
+            Assert.That(fautes.Any(f => f.Contains(mot)), $"aucune faute ne dit « {mot} » : {string.Join(" | ", fautes)}");
+        }
+
+        [Test]
+        public void UneSalleRepeteeEstVue()
+        {
+            RecitDeRun recit = Jouer(1);
+
+            DoitVoir(AvecLaSalle(recit, 1, Copie(recit.Salles[1], nom: recit.Salles[0].Nom)), "revient");
+        }
+
+        [Test]
+        public void UneSalleHorsDeSaSerieEstVue()
+        {
+            RecitDeRun recit = Jouer(1);
+
+            DoitVoir(AvecLaSalle(recit, 0, Copie(recit.Salles[0], nom: PlanDEssai().Series[1].Salles[0])), "n'est pas dans la liste");
+        }
+
+        [Test]
+        public void DeuxPortesEgalesSontVues()
+        {
+            RecitDeRun recit = Jouer(1);
+            var egales = new[] { PorteDeRun.VersUneSalle(RecompenseDePorte.Objet("arme")), PorteDeRun.VersUneSalle(RecompenseDePorte.Objet("arme")) };
+            SalleJouee premiere = recit.Salles[0];
+            var fausse = new SalleJouee(premiere.Serie, premiere.Rang, premiere.Nom, premiere.Promesse, premiere.EquipementAvant, premiere.Donne, premiere.Equipe,
+                premiere.CuivreGagne, premiere.BourseApres, egales, 0);
+
+            DoitVoir(AvecLaSalle(recit, 0, fausse), "même récompense");
+        }
+
+        [Test]
+        public void UnePromesseVideEstVue()
+        {
+            for (ulong graine = 1; graine < 50; graine++)
+            {
+                RecitDeRun recit = Jouer(graine);
+                int indice = recit.Salles.ToList().FindIndex(s => s.Promesse.Nature == NatureDeRecompense.Objet);
+                if (indice < 0)
+                {
+                    continue;
+                }
+                DoitVoir(AvecLaSalle(recit, indice, Copie(recit.Salles[indice], sansDonne: true)), "promesse");
+                return;
+            }
+            Assert.Fail("aucune porte « objet » prise sur cinquante graines : le test ne prouve rien");
+        }
+
+        [Test]
+        public void UnObjetDejaPorteDonneEstVu()
+        {
+            for (ulong graine = 1; graine < 50; graine++)
+            {
+                RecitDeRun recit = Jouer(graine);
+                int indice = recit.Salles.ToList().FindIndex(s => s.Donne != null && s.EquipementAvant.Any(o => o.Emplacement == s.Donne.Emplacement));
+                if (indice < 0)
+                {
+                    continue;
+                }
+                SalleJouee salle = recit.Salles[indice];
+                DoitVoir(AvecLaSalle(recit, indice, Copie(salle, donne: salle.EquipementAvant.First(o => o.Emplacement == salle.Donne!.Emplacement))), "déjà porté");
+                return;
+            }
+            Assert.Fail("aucune salle ne donne un objet d'un emplacement déjà occupé sur cinquante graines : le test ne prouve rien");
+        }
+
+        [Test]
+        public void UneHalteManquanteEstVue()
+        {
+            RecitDeRun recit = Jouer(1);
+
+            DoitVoir(Avec(recit, haltes: recit.Haltes.Skip(1)), "halte");
+        }
+
+        [Test]
+        public void UneSerieTropCourteEstVue()
+        {
+            RecitDeRun recit = Jouer(1);
+            int derniereDeLaPremiere = recit.Salles.ToList().FindLastIndex(s => s.Serie == 0);
+
+            DoitVoir(Avec(recit, recit.Salles.Where((s, i) => i != derniereDeLaPremiere)), "série 1");
+        }
+
+        [Test]
+        public void UneDerniereSalleQuiNeMenePasALaHalteEstVue()
+        {
+            RecitDeRun recit = Jouer(1);
+            int indice = recit.Salles.ToList().FindLastIndex(s => s.Serie == 0);
+            var portes = new[] { PorteDeRun.VersUneSalle(RecompenseDePorte.Cuivre), PorteDeRun.VersUneSalle(RecompenseDePorte.Objet("arme")) };
+
+            DoitVoir(AvecLaSalle(recit, indice, Copie(recit.Salles[indice], portes: portes)), "halte");
+        }
+
+        [Test]
+        public void UneBourseQuiNeSuitPasLesGainsEstVue()
+        {
+            RecitDeRun recit = Jouer(1);
+
+            DoitVoir(AvecLaSalle(recit, 2, Copie(recit.Salles[2], bourseApres: recit.Salles[2].BourseApres + 5)), "bourse");
+            DoitVoir(AvecLaSalle(recit, 2, Copie(recit.Salles[2], cuivreGagne: recit.Salles[2].CuivreGagne + 30)), "cuivre");
+        }
+
+        [Test]
+        public void UneBourseSousZeroEstVue()
+        {
+            RecitDeRun recit = Jouer(1);
+
+            DoitVoir(AvecLaSalle(recit, 0, Copie(recit.Salles[0], bourseApres: -1)), "sous zéro");
+        }
+
+        [Test]
+        public void UnAchatQuiNeSuitPasLePrixEstVu()
+        {
+            for (ulong graine = 1; graine < 50; graine++)
+            {
+                RecitDeRun recit = Jouer(graine);
+                int indice = recit.Haltes.ToList().FindIndex(h => h.Operations.Any(o => o.Nature == NatureDOperation.Achat));
+                if (indice < 0)
+                {
+                    continue;
+                }
+                HalteJouee halte = recit.Haltes[indice];
+                OperationDEtal[] operations = halte.Operations.Select((o, i) => i == 0 ? new OperationDEtal(o.Nature, o.Objet, o.Prix - 1) : o).ToArray();
+                var fausse = new HalteJouee(halte.ApresSerie, halte.EquipementEnArrivant, halte.Etal, operations, halte.BourseEnPartant, halte.Portes, halte.PorteChoisie);
+
+                DoitVoir(Avec(recit, haltes: recit.Haltes.Select((h, i) => i == indice ? fausse : h)), "prix");
+                return;
+            }
+            Assert.Fail("aucun achat sur cinquante graines : le test ne prouve rien");
+        }
+
+        [Test]
+        public void UneMortQuiNeVidePasLaBourseEstVue()
+        {
+            var run = new Run(PlanDEssai(), ButinDEssai(), 1);
+            run.Nettoyer();
+            run.Prendre(0);
+            run.Mourir();
+            RecitDeRun mort = run.Recit;
+            Assert.That(Fautes(mort), Is.Empty, "la mort racontée est juste");
+
+            IReadOnlyList<string> fautes = Fautes(Avec(mort, bourseFinale: 10));
+
+            Assert.That(fautes.Any(f => f.Contains("mort")), string.Join(" | ", fautes));
+        }
+
+        [Test]
+        public void UneRunEnCoursNEstPasUneRunJouee()
+        {
+            var run = new Run(PlanDEssai(), ButinDEssai(), 1);
+            run.Nettoyer();
+
+            IReadOnlyList<string> fautes = Fautes(run.Recit);
+
+            Assert.That(fautes.Any(f => f.Contains("en cours")), string.Join(" | ", fautes));
+        }
+
+        // ------------------------------- les règles écrites
+
+        // Le tableau « Les chiffres de la run » de docs/REGLES.md, clé → nombre en tête de la valeur (« 4 salles, tirées
+        // dans une liste de 6 » donne 4) : les lignes dont la deuxième colonne est une clé entre accents graves.
+        private static Dictionary<string, double> TableauDesChiffres(string regles)
+        {
+            List<string> lignes = regles.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+            int section = lignes.FindIndex(l => l.TrimEnd() == "## La run");
+            Assert.That(section, Is.GreaterThanOrEqualTo(0), "docs/REGLES.md n'a pas de section « La run »");
+            int debut = lignes.FindIndex(section, l => l.TrimEnd() == "### Les chiffres de la run");
+            Assert.That(debut, Is.GreaterThan(section), "la section « La run » n'a pas de « Les chiffres de la run »");
+            int fin = lignes.FindIndex(debut + 1, l => l.StartsWith("#"));
+            var tableau = new Dictionary<string, double>();
+            foreach (string ligne in lignes.Skip(debut).Take((fin < 0 ? lignes.Count : fin) - debut))
+            {
+                string[] colonnes = ligne.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
+                if (!ligne.TrimStart().StartsWith("|") || colonnes.Length < 3 || !Regex.IsMatch(colonnes[1], "^`[^`]+`$"))
+                {
+                    continue;
+                }
+                Match nombre = Regex.Match(colonnes[2], @"^[0-9]+([,.][0-9]+)?");
+                Assert.That(nombre.Success, $"la valeur « {colonnes[2]} » de {colonnes[1]} ne commence pas par un nombre");
+                string cle = colonnes[1].Trim('`');
+                Assert.That(tableau.ContainsKey(cle), Is.False, $"{cle} est écrit deux fois dans le tableau");
+                tableau.Add(cle, double.Parse(nombre.Value.Replace(',', '.'), CultureInfo.InvariantCulture));
+            }
+            return tableau;
+        }
+
+        [Test]
+        public void LeTableauDesChiffresDeLaRunEstLeFichierDEssai()
+        {
+            PlanDeRun plan = PlanDEssai();
+            var attendu = new Dictionary<string, double>();
+            for (int i = 0; i < plan.Series.Count; i++)
+            {
+                attendu[PlanDeRun.CleSerie + " " + (i + 1).ToString(CultureInfo.InvariantCulture)] = plan.Series[i].SallesJouees;
+            }
+            attendu[PlanDeRun.CleGain + " " + PlanDeRun.MotSalle] = plan.GainParSalle;
+            attendu[PlanDeRun.CleGain + " " + PlanDeRun.MotCuivre] = plan.GainDuCuivre;
+            foreach (Rarete rarete in new[] { Rarete.Commun, Rarete.Rare, Rarete.Legendaire })
+            {
+                attendu[PlanDeRun.ClePrix + " " + Butin.Nom(rarete)] = plan.Prix(rarete);
+            }
+            string chemin = Path.Combine(DossierDuCoeur.Racine(), "..", "docs", "REGLES.md");
+            Assert.That(File.Exists(chemin), $"docs/REGLES.md est introuvable à {chemin}");
+
+            Dictionary<string, double> tableau = TableauDesChiffres(File.ReadAllText(chemin));
+
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau : le contrôle ne prouve rien");
+            Assert.That(tableau, Is.EquivalentTo(attendu), "le tableau de docs/REGLES.md dit autre chose que coeur/runs/essai.txt");
+        }
+
+        [Test]
+        public void UnTableauDesChiffresQuiDitAutreChoseQueLeFichierEstVu()
+        {
+            const string regles =
+                "## La run\n\n### Les chiffres de la run\n\n| réglage | clé | valeur |\n|---|---|---|\n" +
+                "| salles jouées de la série 1 | `serie 1` | 4 salles, tirées dans une liste de 6 |\n| cuivre par salle nettoyée | `gain salle` | 11 cuivre |\n\n### Ses preuves\n\n| a | `b` | 9 |\n";
+
+            Dictionary<string, double> tableau = TableauDesChiffres(regles);
+
+            Assert.That(tableau, Is.EquivalentTo(new Dictionary<string, double> { ["serie 1"] = 4, ["gain salle"] = 11 }), "le tableau s'arrête à la sous-section suivante");
+            Assert.That(tableau["gain salle"], Is.Not.EqualTo(PlanDEssai().GainParSalle));
+        }
+    }
+}
