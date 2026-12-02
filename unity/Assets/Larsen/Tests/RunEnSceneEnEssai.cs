@@ -335,10 +335,14 @@ namespace Larsen.Tests
             fin.Avancer(0, false, false);
         }
 
-        // Joue une image tous les quarts de temps, du temps `de` au temps `a`.
+        // Joue une image tous les quarts de temps, du temps `de` au temps `a`. Chaque image part de celle d'avant : quand le
+        // morceau change en chemin, les quarts de temps suivants se comptent sur le nouveau.
         protected void Jouer(double de, double a)
         {
-            for (double t = de; t <= a; t += PAS) Image(t);
+            double duree = a - de;
+            if (duree < 0) return;
+            Image(de);
+            for (double joue = PAS; joue <= duree; joue += PAS) Image(atteint + PAS);
         }
 
         // Le héros entre dans le cercle au milieu du temps `temps` : la run part, et sa première salle s'ouvre au temps suivant.
@@ -456,15 +460,16 @@ namespace Larsen.Tests
 
         // Joue la run partie jusqu'à sa fin, une salle ou une halte après l'autre : la salle nettoyée, l'objet équipé, puis
         // `aLaPorte` à l'image où les portes sont ouvertes, avant que le héros en passe une. Le héros passe tour à tour la
-        // porte du cuivre et celle d'un objet. Au bout, il bat le boss.
-        protected void JouerLaRunJusquALaFin(Action<string> aLaPorte)
+        // porte du cuivre et celle d'un objet. Au bout, il bat le boss ; `pendantLeBoss` se fait à chaque image du combat,
+        // avant la chute.
+        protected void JouerLaRunJusquALaFin(Action<string> aLaPorte, Action pendantLeBoss = null)
         {
             int choix = 0;
             while (!run.Finie)
             {
                 if (run.AuBoss)
                 {
-                    BattreLeBoss();
+                    BattreLeBoss(pendantLeBoss);
                     continue;
                 }
                 string ou;
@@ -538,8 +543,8 @@ namespace Larsen.Tests
 
         // Joue le combat du boss que la porte de la run a engagé, une image tous les quarts de temps du morceau du boss : à
         // l'image où chaque phase entre, sa part est vidée d'un coup, avant qu'aucun coup n'ait pu frapper le héros. Le boss
-        // tombé, la run est finie.
-        protected void BattreLeBoss()
+        // tombé, la run est finie. `avantLaChute` se fait à chaque image où il est encore debout. Rend les parts vidées.
+        protected int BattreLeBoss(Action avantLaChute = null)
         {
             Assert.That(run.AuBoss, Is.True, "la run n'est pas au boss");
             Assert.That(boss.Engage, Is.True, "la porte du boss n'engage pas le boss");
@@ -549,11 +554,44 @@ namespace Larsen.Tests
                 Assert.That(images, Is.LessThan(TEMPS_MAX_PAR_SALLE / PAS), "le boss ne tombe pas");
                 Image(atteint + PAS);
                 var combat = boss.Combat;
-                if (boss.Vaincu || combat == null || combat.Phase != videes || combat.Chancelle) continue;
+                if (boss.Vaincu || combat == null) continue;
+                avantLaChute?.Invoke();
+                if (combat.Phase != videes || combat.Chancelle) continue;
                 boss.Corps.Encaisser(reglages, COUP_QUI_VIDE, true);
                 videes++;
             }
+            Assert.That(controle.Tombe, Is.False, "le héros est tombé pendant le combat du boss");
             Assert.That(run.Finie, Is.True, "le boss tombé ne finit pas la run");
+            return videes;
+        }
+
+        // Joue la run partie, chaque salle nettoyée et son objet équipé, chaque porte prise tour à tour vers le cuivre ou un
+        // objet, jusqu'à la halte qui suit la dernière série : sa seule porte mène au boss, et le héros ne l'a pas passée.
+        // `aLaPorte` se fait à chaque porte ouverte, avant que le héros la passe.
+        protected void JouerJusquALaHalteDuBoss(Action<string> aLaPorte = null)
+        {
+            Assert.That(run.Partie, Is.True, "la run n'est pas partie");
+            int choix = 0;
+            for (int passages = 0; ; passages++)
+            {
+                Assert.That(passages, Is.LessThan(run.NombreDeSalles + run.Plan.Haltes), "la run n'arrive pas à la halte du boss");
+                string ou;
+                if (run.Run.Etat == EtatDeRun.EnSalle)
+                {
+                    ou = "salle " + run.NumeroDeLaSalle;
+                    Nettoyer();
+                    if (seuil.AuSol != null) EquiperAuSeuil();
+                }
+                else
+                {
+                    Assert.That(run.EnHalte, Is.True, "la run n'est ni dans une salle ni à la halte");
+                    ou = "halte après la salle " + run.NumeroDeLaSalle;
+                    Jouer(atteint + PAS, atteint + TEMPS_A_LA_HALTE);
+                    if (run.Run.Portes[0].Destination == DestinationDePorte.Boss) return;
+                }
+                aLaPorte?.Invoke(ou);
+                Franchir(Choisir(run.Run.Portes, choix++));
+            }
         }
 
         // Une image du jeu, dans l'ordre du jeu : le héros, puis l'écran de fin.
