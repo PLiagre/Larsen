@@ -39,6 +39,21 @@
       ],
       "recette": "assets/recettes/objet-gilet-de-cuir-brut",
       "outil": "blender"
+    },
+    {
+      "id": "sfx-impact-frappe",
+      "categorie": "son",
+      "slot": "sfx:impact",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-frappe.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-frappe_v2.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-frappe_v3.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-frappe_v4.wav"
+      ],
+      "recette": "assets/recettes/sfx-impact-frappe",
+      "outil": "synthese"
     }
   ]
 }
