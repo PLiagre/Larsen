@@ -1207,6 +1207,25 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   quitter ; le retard réglé à la main, le témoin retardé d'autant, une ligne
   survolée, et la phrase du retard qui dit dans quel sens le régler.
 
+## L'affichage
+
+Le jeu construit se lance en plein écran à la taille de l'écran, synchronisation
+verticale active, 60 images par seconde au plus ; ces chiffres vivent dans
+`unity/Assets/Larsen/Affichage/Resources/ReglagesDeLAffichage.asset`. L'éditeur, la
+capture et les tests ne changent pas l'affichage de la machine.
+
+### Les réglages de l'affichage
+
+Un test garde ce tableau égal à l'asset. Le texte de la valeur commence par le
+nombre de l'asset (pour le mode d'écran, la valeur de `FullScreenMode`).
+
+| réglage | champ | valeur |
+|---|---|---|
+| mode d'écran | `modeDEcran` | 1 (plein écran fenêtré, à la taille de l'écran) |
+| synchronisation verticale | `synchronisationVerticale` | 1 image de l'écran par image du jeu |
+| images par seconde au plus | `imagesParSecondeAuPlus` | 60 images par seconde |
+| taille minimale du texte | `tailleMinimaleDuTexte` | 12 pixels |
+
 ## Les ennemis
 
 Trois types d'ennemis, qui ne se jouent pas pareil : le **contact**, le
