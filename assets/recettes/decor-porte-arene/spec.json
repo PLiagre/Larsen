@@ -1,0 +1,14 @@
+{
+  "id": "decor-porte-arene",
+  "categorie": "3d",
+  "classe": "decor",
+  "slot": "decor:porte-arene",
+  "fournisseur": "blender",
+  "sortie": "unity/Assets/Larsen/Assets/3d/decor-porte-arene",
+  "script_blender": "generer.py",
+  "hauteur_cible_m": 3.2,
+  "budget_triangles": 4000,
+  "effet_joueur": false,
+  "lods": true,
+  "prompt": "Portail monumental 3D stylisé simple pour la porte nord de l'arène de Larsen (largeur 3,0 m, hauteur 3,2 m, profondeur 0,84 m, pivot centré posé au sol Z=0, face avant -Y) : deux pylônes massifs en acier nordique chanfreiné sur socles à contreforts portant des caissons acoustiques double baffle grillagés à membranes coniques et des conduits torsadés en hélice, reliés par un linteau runique biseauté à crête monumentale gravé de cinq runes nordiques-technologiques bleu glacier, encadrant deux vantaux blindés lourds à chevrons forgés en relief et serrure runique centrale. Palette sombre et froide respectant strictement la lisibilité du combat : acier ardoise sombre, acier forgé froid, grilles anthracite mat, patine fer vieilli brun-gris très désaturé et accents lumineux bleu glacier retenus cohérents avec Porte.mat et Anneau.mat, sans aucune teinte rouge ou orangé vif. Modèle procédural 100 % original généré sous Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
+}
