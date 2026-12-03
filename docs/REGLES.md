@@ -4897,6 +4897,45 @@ Le jeu enregistre l'état du joueur (« Le répertoire ») dans le fichier du jo
   les cases et la pause »). À la run suivante, il est connu : sa carte ne le dit
   plus, et un seuil ou une porte peut le donner.
 
+**À revoir à la démo** :
+
+- la rangée des objets gardés fait le tour : la droite depuis le dernier objet
+  revient au premier, la gauche depuis le premier va au dernier ; l'autre lecture
+  s'arrêterait aux bouts ;
+- quitter le jeu en pleine run garde l'objet gardé de la run d'avant : le fichier
+  enregistré à la halte porte les rencontres et le gardé du départ ; seuls la fin
+  notée et ses choix enregistrent un nouvel objet gardé ;
+- seuls les objets hors du départ du butin peuvent dire « nouveau » à l'étal, et
+  c'est eux que le contrôle de largeur de la carte juge avec la marque ;
+- une rencontre faite à une halte n'est plus « nouveau » à une halte suivante de
+  la même run, même si la run ne la compte qu'à partir de la suivante pour ses
+  seuils et ses portes ;
+- la ligne qui dit les touches du choix (« … : changer l'objet gardé ») se montre
+  sous la rangée dès qu'il y a deux objets ; la fiche ne la demandait pas.
+
+### Ce que le propriétaire essaie : l'objet gardé et le répertoire
+
+Dans le build figé, à la manette seule, sans clavier : il joue une run jusqu'à une
+halte au moins ; il y trouve, sur l'étal, un objet dont la carte dit « nouveau ».
+Il tombe ou il gagne ; l'écran montre ses objets, le plus rare entouré, et
+« Répertoire : 10 sur 15 » ; il pousse la croix à droite, valide, et se retrouve
+devant le cercle, l'objet choisi dans sa case, les autres vides, « 0 cuivre ». Il
+ouvre la pause, « Répertoire » : les objets qu'il connaît nommés, les autres en
+cases sombres. Il quitte par la pause, relance le jeu : l'objet est toujours dans
+sa case avant le cercle, et le répertoire dans la pause. Il joue la run suivante
+avec lui ; une porte finit par lui donner l'objet vu à l'étal, qui n'est plus
+« nouveau ».
+
+Il dit si choisir casse l'élan de la relance ; si repartir avec un objet change son
+début de run ; si « nouveau » se remarque sans qu'il le cherche.
+
+Le parcours de la démo : il équipe la lance à bobine puis un gilet ; à la première
+halte, un objet inconnu sur l'étal dit « nouveau » ; il tombe en salle 6 ; l'écran
+montre ses objets, la lance entourée (la plus rare), et « Répertoire : 10 sur
+15 » ; à droite, le gilet est entouré ; il valide : la case de l'armure est pleine,
+les autres vides, « 0 cuivre » ; la pause dit dix objets nommés et cinq cases
+sombres ; quitté et relancé, le jeu lui rend le gilet dans sa case.
+
 ### Le seuil
 
 Ce que le héros porte vit dans `EquipementDuHeros`, qui lit le fichier du jeu
