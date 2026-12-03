@@ -4553,7 +4553,7 @@ emplacement, avec sa rareté, les couches du morceau qu'il rend disponibles et
 au plus un effet plafonné sur un geste. Ce qu'il porte fixe jusqu'où son combo
 peut faire monter le morceau, et change ses gestes. Le code vit dans le cœur, en C# sans Unity
 (`coeur/Larsen.Coeur/Butin.cs`, `GenreDArme.cs`, `Equipement.cs`, `ApercuDesCouches.cs`,
-`Tirage.cs`, `GenerateurAGraine.cs`, `MesureDuTirage.cs`), et tous les chiffres
+`Tirage.cs`, `GenerateurAGraine.cs`, `MesureDuTirage.cs`, `MesureDesArmes.cs`), et tous les chiffres
 dans un fichier d'objets. Le seuil des salles le fait jouer (« Le seuil »,
 `unity/Assets/Larsen/Butin/`) : l'objet que la run donne, posé devant les portes
 de la salle nettoyée, le bouton qui l'équipe, et le morceau qui fait entendre ce qu'il
@@ -4774,6 +4774,37 @@ genre taille : elan 0.08 coup 0.10 recuperation 0.22 portee 1.8 demi-angle 60 de
   fichier du jeu est accepté sans y toucher.
 - Le genre ne change ni le jugement du temps, ni son bonus, ni l'absence de
   malus.
+
+**Le rythme d'un genre** à un tempo est le nombre de croches que tient son coup
+entier (élan + coup + récupération) : le plus petit n tel que la durée ne
+dépasse pas n demi-temps (n × 30 / tempo secondes), **borne comprise**, calculé
+en décimal exact. 1 est la croche, 2 le temps, 4 deux temps. À 150, un demi-temps
+dure 0,20 s : un coup de 0,40 s tient pile deux croches et garde ce rythme, un
+coup de 0,4001 s passe à trois.
+
+**La cadence d'un genre** est le temps entre deux attaques au plus vite :
+élan + coup s'il enchaîne, le coup entier sinon. Ses coups par seconde au plus
+vite valent 1 / la cadence.
+
+**Un genre en domine un autre** s'il est au moins aussi bon sur les quatre
+critères (dégâts par coup, coups par seconde au plus vite, portée, demi-angle)
+et meilleur sur l'un. À égalité sur les quatre, aucun ne domine.
+
+**La mesure des armes** (`MesureDesArmes`) reçoit des genres et des tempos, en
+battements par minute : par défaut **120 et 150**, ceux des salles et du boss.
+Elle refuse une liste de tempos vide, un tempo nul, négatif ou donné deux fois.
+Elle **échoue** :
+
+- si la liste de genres est vide (un relevé vide ne prouve rien) ;
+- si deux genres ont le même rythme à un tempo (la paire est nommée, avec le
+  tempo) ;
+- si le rythme d'un genre change d'un tempo à l'autre ;
+- si un genre en domine un autre (le dominant et le dominé sont nommés).
+
+Elle ne touche pas au temps : le jugement, la fenêtre, le bonus et l'absence de
+malus restent ceux du « Jugement du temps ». Avec le fichier d'essai, l'estoc
+(0,19 s) tient une croche à 120 et à 150, la taille (0,40 s) un temps, la masse
+(0,76 s) deux temps, et aucun genre n'en domine un autre : la mesure passe.
 
 Le fichier d'essai déclare trois genres. Ces chiffres vivent dans
 `coeur/objets/essai.txt`, un test garde ce tableau égal au fichier, et ils sont
