@@ -258,8 +258,8 @@ namespace Larsen.Tests
 
         // La run de la scène : une seule, reliée au fichier de run du jeu, aux douze salles livrées, à la salle, au héros, au
         // morceau, à l'équipement et au seuil ; la relance la clôt ; le combo y lit la halte ; un seul marchand en montre
-        // l'étal ; le bandeau, le panneau des commandes et l'écran de mort
-        // la lisent ; elle engage le boss de la scène. Le cœur accepte le fichier avec ces douze salles et ce boss, et
+        // l'étal ; une seule rangée de pierres des contraintes se dresse devant son cercle ; le bandeau, le panneau des
+        // commandes et l'écran de mort la lisent ; elle engage le boss de la scène. Le cœur accepte le fichier avec ces douze salles et ce boss, et
         // chaque salle avec les types du catalogue et les entrées de la scène.
         [Test]
         public void LaRunEstRelieeAuFichierDuJeuAuxDouzeSallesEtALaScene()
@@ -296,6 +296,18 @@ namespace Larsen.Tests
                 Assert.That(marchand.reglages, Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN)), "le marchand n'a pas les réglages de la run livrés");
                 Assert.That(marchand.matiere, Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Butin.mat")), "les objets de l'étal n'ont pas la matière du butin");
                 Assert.That(marchand.transform.childCount, Is.EqualTo(0), "l'étal est posé dans la scène : il se fabrique en jeu");
+                var lesPierres = Dans<PierresDesContraintes>(scene);
+                Assert.That(lesPierres, Has.Length.EqualTo(1), "l'arène doit porter une seule rangée de pierres des contraintes");
+                var pierres = lesPierres[0];
+                Assert.That(pierres.run, Is.SameAs(run), "les pierres ne suivent pas la run de la scène");
+                Assert.That(pierres.heros, Is.SameAs(run.heros), "les pierres ne lisent pas le bouton du héros de la scène");
+                Assert.That(pierres.seuil, Is.SameAs(run.seuil), "les pierres n'ont pas le rayon du seuil de la scène");
+                Assert.That(pierres.salle, Is.SameAs(salle), "les pierres ne se posent pas au sol de la salle de la scène");
+                Assert.That(pierres.boss, Is.SameAs(run.boss), "les pierres ne se retirent pas quand le boss de la scène est engagé");
+                Assert.That(pierres.horloge, Is.SameAs(run.horloge), "les notes des pierres ne sonnent pas sur le morceau de la scène");
+                Assert.That(pierres.reglages, Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN)), "les pierres n'ont pas les réglages de la run livrés");
+                Assert.That(pierres.matiere, Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Butin.mat")), "les pierres n'ont pas la matière du butin, teinte par pierre");
+                Assert.That(pierres.transform.childCount, Is.EqualTo(0), "les pierres sont posées dans la scène : elles se dressent en jeu");
                 Assert.That(Dans<BandeauDeLArene>(scene)[0].run, Is.SameAs(run), "le bandeau ne dit pas la salle de la run de la scène");
                 Assert.That(Dans<PanneauDesCommandes>(scene)[0].run, Is.SameAs(run), "le panneau des commandes ne suit pas le départ de la run de la scène");
                 Assert.That(Dans<EcranDeMort>(scene)[0].run, Is.SameAs(run), "l'écran de mort ne dit pas la salle de la run de la scène");
@@ -679,6 +691,9 @@ namespace Larsen.Tests
                 Assert.That(cartes[0].seuil, Is.SameAs(seuil));
                 Assert.That(cartes[0].reglages, Is.SameAs(reglages));
                 Assert.That(cartes[0].marchand, Is.SameAs(Dans<MarchandDeLaHalte>(scene)[0]), "la carte du butin n'est pas reliée au marchand de la scène : elle ne se montrerait pas devant l'étal");
+                var pierresDeLaScene = Dans<PierresDesContraintes>(scene);
+                Assert.That(pierresDeLaScene, Has.Length.EqualTo(1), "l'arène doit porter une seule rangée de pierres des contraintes : la carte n'aurait pas de pierre à décrire");
+                Assert.That(cartes[0].pierres, Is.SameAs(pierresDeLaScene[0]), "la carte du butin n'est pas reliée aux pierres des contraintes de la scène : elle ne se montrerait pas devant une pierre");
 
                 Assert.That(seuil.transform.childCount, Is.EqualTo(0), "l'objet du seuil est posé dans la scène : il se pose au nettoyage");
             });

@@ -3,7 +3,8 @@ using UnityEngine;
 namespace Larsen
 {
     // Les chiffres de la run à l'écran : le compteur de la bourse à droite des cases de l'équipement, la note qui sonne
-    // quand la bourse gagne, les mots qui se lisent au-dessus des portes et l'étal de la halte. Aucun n'a de valeur dans le code : ils vivent
+    // quand la bourse gagne, les mots qui se lisent au-dessus des portes, l'étal de la halte et les pierres des contraintes
+    // devant le cercle. Aucun n'a de valeur dans le code : ils vivent
     // dans `ReglagesDeLaRun.asset`, et un champ à 0 veut dire « non réglé ». Ce que gagne la bourse vit dans le fichier de
     // run, lu par le cœur. Les distances sont en mètres, les tailles d'écran en pixels, les tailles de texte en points, la
     // note en hertz.
@@ -59,5 +60,31 @@ namespace Larsen
         public float debordDuPlateau;
         [Tooltip("la couleur du plateau : froide et sombre, jamais celle du danger")]
         public Color couleurDuPlateau;
+
+        [Header("Les pierres des contraintes")]
+        [Tooltip("m : de la place de départ du héros au milieu du rang des pierres, à l'opposé des portes")]
+        public float distanceDesPierres;
+        [Tooltip("m : de centre à centre, entre deux pierres du rang")]
+        public float ecartEntreLesPierres;
+        [Tooltip("m : la largeur d'une pierre, le long du rang")]
+        public float largeurDUnePierre;
+        [Tooltip("m : la hauteur d'une pierre, posée au sol")]
+        public float hauteurDUnePierre;
+        [Tooltip("m : l'épaisseur d'une pierre, en travers du rang")]
+        public float epaisseurDUnePierre;
+        [Tooltip("la couleur d'une pierre laissée : froide et sombre, jamais celle du danger")]
+        public Color couleurDUnePierreEteinte;
+        [Tooltip("la couleur d'une pierre prise : froide et claire, jamais celle du danger")]
+        public Color couleurDUnePierreAllumee;
+        [Tooltip("Hz : la note qui sonne quand une contrainte est prise ; distincte de celles des raretés et de la bourse")]
+        public float frequenceDeLaNotePrise;
+        [Tooltip("Hz : la note qui sonne quand une contrainte est laissée ; distincte des autres")]
+        public float frequenceDeLaNoteLaissee;
+        [Tooltip("× la note : la fréquence du second partiel des notes des pierres")]
+        public float rapportDuPartielDesPierres;
+        [Tooltip("s : la durée d'une note des pierres")]
+        public float dureeDeLaNoteDesPierres;
+        [Tooltip("part de la pleine échelle : le volume d'une note des pierres")]
+        public float volumeDeLaNoteDesPierres;
     }
 }

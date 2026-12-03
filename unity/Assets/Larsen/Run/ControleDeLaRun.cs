@@ -18,27 +18,37 @@ namespace Larsen
     //     run propose.
     //   - La porte franchie fait passer la run : la salle suivante se charge sur place et s'ouvre aussitôt, sans cercle, le
     //     héros posé à sa place de départ ; il garde sa vie, son ultime, son combo, ce qu'il porte et sa bourse. La halte
-    //     est une salle sans ennemi aux portes ouvertes : le héros y entre la vie pleine (le seul soin du jeu), et le combo
+    //     est une salle sans ennemi aux portes ouvertes : le héros y entre la vie pleine (le seul soin du jeu), ou avec les
+    //     points que rend la halte sous la contrainte de soin, et le combo
     //     n'y fond pas (`ComboDuHeros` lit `EnHalte`). L'étal du cœur s'y montre (`MarchandDeLaHalte`) : `EchangerALEtal`
     //     y achète ou y reprend un achat, par le cœur. Après la dernière salle, sans boss, la run est finie.
     //   - Le boss : un fichier de run qui nomme un boss n'est accepté que si la scène relie un boss qui se joue, nommé
     //     comme son fichier de boss ; sinon il est refusé, pour que la run ne mène jamais à une porte que la scène ne sait
     //     pas jouer. Après la dernière série, la halte n'a qu'une porte, vers lui. La franchir pose le héros à sa place
     //     de départ sans rien lui retirer, remet la salle (portes fermées, plus repérées) et engage le boss comme son
-    //     cercle le ferait : le morceau du boss part, au plafond de ce que le héros porte. Le boss tombé, la run est finie.
+    //     cercle le ferait : le morceau du boss part, au plafond de ce que le héros porte, et ses phases sont endurcies du
+    //     facteur de vie des contraintes de la run. Le boss tombé, la run est finie.
+    //   - Les chiffres des contraintes (`Run.Chiffres`) : donnés à la salle et au héros au départ de la run, retirés à sa
+    //     clôture (la relance) et quand le départ échoue. Le boss engagé par son cercle et le mannequin ne les ont jamais.
     //   - `Abandonner` : le héros est tombé, dans une salle ou face au boss, ou la run finie repart. La run est close (sa
     //     bourse et ce qu'il porte se vident, sauf l'objet choisi), et la suivante attendra de nouveau le cercle, sur une
     //     graine neuve.
-    //   - L'état du joueur (`EtatDuJoueur`) : son répertoire et l'objet qu'il garde, lus une fois dans le fichier du
-    //     joueur (`FichierDuJoueur`) à la préparation, et l'objet gardé porté tout de suite, avant le cercle. La run part de
-    //     cet état. À l'entrée d'une halte, les objets de l'étal que la run n'avait jamais vus sont « nouveaux »
-    //     (`EstNouveau`), et le fichier enregistre le répertoire grandi de ces rencontres, avec l'objet gardé du départ :
-    //     quitter en pleine run garde celui d'avant.
+    //   - L'état du joueur (`EtatDuJoueur`) : son répertoire, l'objet qu'il garde, ses victoires et les contraintes qu'il a
+    //     prises, lus une fois dans le fichier du joueur (`FichierDuJoueur`) à la préparation, et l'objet gardé porté tout
+    //     de suite, avant le cercle. La run part de cet état, et sous ses contraintes. Tout ce que le fichier enregistre
+    //     pendant une run ou à sa fin garde les victoires et les contraintes du départ, plus une victoire quand la run est
+    //     finie sur son boss vaincu. À l'entrée d'une halte, les objets de l'étal que la run n'avait jamais vus sont
+    //     « nouveaux » (`EstNouveau`), et le fichier enregistre le répertoire grandi de ces rencontres, avec l'objet gardé
+    //     du départ : quitter en pleine run garde celui d'avant.
+    //   - Les contraintes : `Contraintes` sont celles de la run en cours, ou, hors d'une run, celles que l'état porte pour
+    //     la suivante, toujours dans l'ordre du fichier de run. Une fois le boss vaincu au bout d'une run, et tant que la
+    //     run n'est pas partie, `Basculer` prend ou laisse une contrainte du fichier, et l'état s'enregistre tout de suite.
     //   - La fin d'une run (le héros tombé, ou la run finie) : `ObjetsDeLaFin` sont les objets qu'il porte, dans l'ordre des
     //     emplacements, aucun quand le plan ne laisse rien garder. Le plus rare est choisi d'office, à rareté égale celui du
     //     premier emplacement ; `ChangerLeChoix` fait le tour de la rangée. Le choix s'enregistre quand la fin est notée et
-    //     quand il change : quitter le jeu à cet instant garde l'objet choisi. `Abandonner` le fait garder par le cœur, et
-    //     l'état qui en sort est celui de la run suivante.
+    //     quand il change : quitter le jeu à cet instant garde l'objet choisi. La fin d'une run finie sur son boss se note à
+    //     l'image où il tombe : la victoire est enregistrée avant la relance. `Abandonner` fait garder le choix par le
+    //     cœur, et l'état qui en sort est celui de la run suivante.
     //   - La durée de la run se lit sur l'horloge audio : les échantillons joués de son départ à sa fin, sans ceux passés
     //     combat suspendu (la pause ouverte). Ceux de la halte et du boss comptent : la halte n'est pas une pause.
     public sealed class ControleDeLaRun : MonoBehaviour
@@ -65,6 +75,8 @@ namespace Larsen
         public event Action<int> LaBourseAGagne;
         // Une porte vient d'être passée : la run est dans la salle suivante, à la halte ou finie.
         public event Action UnePorteEstPassee;
+        // La run vient de partir, sa première salle chargée : à cette image.
+        public event Action UneRunEstPartie;
 
         readonly Dictionary<string, TextAsset> fichiersDesSalles = new Dictionary<string, TextAsset>();
         PlanDeRun plan;
@@ -154,6 +166,58 @@ namespace Larsen
         // La fin de la run en cours est notée : le choix est fait et enregistré.
         public bool FinNotee => finNotee;
 
+        // Les contraintes de la run en cours, prises à son départ ; hors d'une run, celles que l'état du joueur porte pour
+        // la suivante. Dans l'ordre du fichier de run ; aucune sans plan lu ni état.
+        public IReadOnlyList<Contrainte> Contraintes
+        {
+            get
+            {
+                if (!Preparer() || etat == null) return Array.Empty<Contrainte>();
+                var noms = run != null ? run.EtatDeDepart.Contraintes : etat.Contraintes;
+                var rangees = new List<Contrainte>();
+                foreach (var contrainte in plan.Contraintes)
+                    if (Contient(noms, contrainte.Nom)) rangees.Add(contrainte);
+                return rangees;
+            }
+        }
+
+        // Le joueur peut prendre ou laisser une contrainte : le plan en déclare, l'état compte au moins une victoire, et la
+        // run n'est pas partie.
+        public bool PeutChoisirDesContraintes => Preparer() && etat != null && etat.Victoires > 0 && run == null && plan.Contraintes.Count > 0;
+
+        // Vrai si la contrainte `nom` est l'une de `Contraintes`.
+        public bool EstPrise(string nom)
+        {
+            foreach (var contrainte in Contraintes)
+                if (contrainte.Nom == nom) return true;
+            return false;
+        }
+
+        // Prend la contrainte `nom` si elle est laissée, la laisse si elle est prise : l'état garde ses contraintes dans
+        // l'ordre du fichier de run et s'enregistre tout de suite. Faux, et rien ne change, quand le joueur ne peut pas
+        // choisir (sans victoire, pendant une run) ou pour un nom que le fichier de run ne déclare pas.
+        public bool Basculer(string nom)
+        {
+            if (!PeutChoisirDesContraintes || nom == null || plan.Trouver(nom) == null) return false;
+            var prises = new List<string>();
+            foreach (var contrainte in plan.Contraintes)
+            {
+                bool prise = Contient(etat.Contraintes, contrainte.Nom);
+                if (contrainte.Nom == nom) prise = !prise;
+                if (prise) prises.Add(contrainte.Nom);
+            }
+            etat = etat.Prendre(prises);
+            Enregistrer();
+            return true;
+        }
+
+        static bool Contient(IReadOnlyList<string> noms, string nom)
+        {
+            foreach (var present in noms)
+                if (present == nom) return true;
+            return false;
+        }
+
         // La run est à sa fin : le héros est tombé, ou elle est finie.
         bool AFin => run != null && (run.Etat == EtatDeRun.Finie || run.Etat == EtatDeRun.Morte || (heros != null && heros.Tombe));
 
@@ -242,6 +306,20 @@ namespace Larsen
                     + (boss != null && boss.Refus != null ? " (" + boss.Refus + ")" : ""), -1);
                 return false;
             }
+            // La première ligne de butin doit payer mieux que le fichier d'objets : la run du cœur le vérifie à son départ,
+            // il se juge ici, pour que le cercle ne lance jamais une run refusée.
+            if (equipement.Butin != null)
+            {
+                try
+                {
+                    lecture.VerifierLeButin(equipement.Butin);
+                }
+                catch (RunRefusee refus)
+                {
+                    Refuser(refus.Message, refus.Ligne);
+                    return false;
+                }
+            }
             plan = lecture;
             LireLeJoueur();
             return true;
@@ -325,20 +403,23 @@ namespace Larsen
             return false;
         }
 
-        // L'état que le fichier enregistre à la fin de la run : le répertoire du départ grandi des rencontres, et l'objet
-        // choisi.
+        // L'état que le fichier enregistre à la fin de la run, avec l'objet choisi.
         void EnregistrerLeChoix()
         {
-            etat = new EtatDuJoueur(run.Butin, RepertoireDeLaRun(), choix != null ? new[] { choix } : Array.Empty<Objet>());
+            etat = EtatDeLaRun(choix != null ? new[] { choix } : Array.Empty<Objet>());
             Enregistrer();
         }
 
-        // Le répertoire du départ de la run, plus ce qu'elle a rencontré.
-        List<Objet> RepertoireDeLaRun()
+        // L'état que le fichier enregistre pendant la run ou à sa fin, le seul endroit qui le construit : le répertoire du
+        // départ grandi des rencontres, les objets `gardes`, les victoires que la run du cœur laisse (celles du départ,
+        // plus une quand elle est finie sur son boss vaincu) et les contraintes du départ.
+        EtatDuJoueur EtatDeLaRun(IEnumerable<Objet> gardes)
         {
             var repertoire = new List<Objet>(run.EtatDeDepart.Repertoire);
             repertoire.AddRange(run.Rencontres);
-            return repertoire;
+            bool close = run.Etat == EtatDeRun.Finie || run.Etat == EtatDeRun.Morte;
+            int victoires = close ? run.EtatSuivant.Victoires : run.EtatDeDepart.Victoires;
+            return new EtatDuJoueur(run.Butin, repertoire, gardes, victoires, run.EtatDeDepart.Contraintes);
         }
 
         void Enregistrer()
@@ -353,7 +434,7 @@ namespace Larsen
         {
             nouveaux.Clear();
             for (int i = dejaRencontres; i < run.Rencontres.Count; i++) nouveaux.Add(run.Rencontres[i]);
-            etat = new EtatDuJoueur(run.Butin, RepertoireDeLaRun(), run.EtatDeDepart.Gardes);
+            etat = EtatDeLaRun(run.EtatDeDepart.Gardes);
             Enregistrer();
         }
 
@@ -395,10 +476,25 @@ namespace Larsen
             EchantillonsDeLaRun = 0;
             dernierEchantillon = horloge.EchantillonsDeTousLesMorceaux;
             Departs++;
-            if (salle.Charger(fichiersDesSalles[run.Salle])) return true;
+            DonnerLesChiffres(run.Chiffres);
+            if (salle.Charger(fichiersDesSalles[run.Salle]))
+            {
+                UneRunEstPartie?.Invoke();
+                return true;
+            }
             run = null;
             dernierEchantillon = -1;
+            DonnerLesChiffres(ChiffresDesContraintes.Aucune);
             return false;
+        }
+
+        // Donne à la salle et au héros les chiffres des contraintes de la run : au départ ceux de la run, à sa clôture
+        // aucun. La salle les prend à son prochain `Charger` ou à sa prochaine remise ; le boss reçoit son facteur de vie à
+        // la porte du boss.
+        void DonnerLesChiffres(ChiffresDesContraintes chiffres)
+        {
+            salle.Contraintes = chiffres;
+            if (heros != null) heros.Contraintes = chiffres;
         }
 
         // La salle est nettoyée : la run paie la bourse, tire l'objet promis et ses portes ; les portes s'ouvrent et
@@ -435,7 +531,7 @@ namespace Larsen
                 case EtatDeRun.ALaHalte:
                     NoterLesRencontres(dejaRencontres);
                     RamenerLeHeros();
-                    if (heros != null) heros.Soigner();
+                    if (heros != null) heros.Soigner(run.Chiffres.SoinDeLaHalte);
                     salle.OuvrirLaHalte(run.Portes.Count);
                     break;
                 case EtatDeRun.AuBoss:
@@ -443,7 +539,7 @@ namespace Larsen
                     RamenerLeHeros();
                     salle.Remettre();
                     salle.RetirerLeCercle();
-                    if (boss == null || !boss.Engager())
+                    if (boss == null || !boss.Engager(run.Chiffres.FacteurDeVie))
                         Debug.LogError("RUN : " + name + " a passé la porte du boss, mais le boss ne s'engage pas");
                     break;
                 case EtatDeRun.Finie:
@@ -474,13 +570,15 @@ namespace Larsen
             Physics.SyncTransforms();
         }
 
-        // Le boss engagé par la run est tombé : la run est finie, sans rien payer, et sa durée s'arrête à cette image. Le
-        // boss engagé par son cercle, sans run, ne finit rien.
+        // Le boss engagé par la run est tombé : la run est finie, sans rien payer, et sa durée s'arrête à cette image. Sa fin
+        // se note à cette image : la victoire est enregistrée avant la relance. Le boss engagé par son cercle, sans run, ne
+        // finit rien et ne compte aucune victoire.
         void VaincreLeBoss()
         {
             if (run == null || run.Etat != EtatDeRun.AuBoss) return;
             Compter();
             run.VaincreLeBoss();
+            NoterLaFin();
         }
 
         // Le héros est tombé, ou la run finie repart : la run est close, sa bourse et ce qu'il porte se vident. Le cœur garde
@@ -499,6 +597,7 @@ namespace Larsen
                 Enregistrer();
             }
             run = null;
+            DonnerLesChiffres(ChiffresDesContraintes.Aucune);
             OublierLaFin();
             EchantillonsDeLaRun = 0;
             dernierEchantillon = -1;

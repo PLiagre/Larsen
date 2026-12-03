@@ -28,7 +28,10 @@ namespace Larsen
     //     tombe et l'annonce une seule fois (`EstTombe`). Tombé, il ne marche plus, ses pressions ne font rien, et le
     //     combat autour de lui est suspendu, que la pause soit ouverte ou non. Il retient qui a porté le dernier coup
     //     reçu, si celui qui frappe le dit. `Relever` le remet à son état de départ, là où on le pose. `Soigner` lui
-    //     rend tous ses points de vie, et rien d'autre : la run s'en sert à l'entrée d'une halte, le seul soin du jeu.
+    //     rend tous ses points de vie, ou les points qu'on lui dit sans dépasser sa vie, et rien d'autre : la run s'en sert
+    //     à l'entrée d'une halte, le seul soin du jeu.
+    //   - Les contraintes de la run (`Contraintes`, que la run donne à son départ et retire à sa clôture) ajoutent leurs
+    //     points à chaque coup reçu qui retire de la vie, jamais à un coup qui ne coûte rien. Sans run, aucun.
     //   - Ce qu'il porte (`equipement`) change ses gestes, des effets que le cœur borne : des points au coup de l'attaque,
     //     avant le bonus du temps (la spéciale et l'ultime ne changent pas), des mètres au dash, des crans en moins sur la
     //     charge qu'il faut à l'ultime. Le genre de l'arme portée change l'attaque : ses durées, sa portée, son demi-angle,
@@ -109,6 +112,14 @@ namespace Larsen
             }
         }
         public bool EntreesCoupees { get; private set; }
+        // Les chiffres des contraintes de la run en cours, que la run pose et retire ; aucun hors d'une run. Non
+        // sérialisés : la scène ne les porte pas.
+        public ChiffresDesContraintes Contraintes
+        {
+            get => contraintes;
+            set => contraintes = value ?? ChiffresDesContraintes.Aucune;
+        }
+        ChiffresDesContraintes contraintes = ChiffresDesContraintes.Aucune;
 
         Camera Vue => vue != null ? vue : Camera.main;
 
@@ -293,12 +304,13 @@ namespace Larsen
             PoserLesCorps(false);
         }
 
-        // Rend au héros tous ses points de vie, sans toucher l'ultime, les compteurs, l'état de ses gestes ni sa place. Le
-        // héros tombé ne se soigne pas : seule la relance le relève.
-        public void Soigner()
+        // Rend au héros tous ses points de vie, ou, avec `points`, ces points-là sans dépasser sa vie, sans toucher l'ultime,
+        // les compteurs, l'état de ses gestes ni sa place. Le héros tombé ne se soigne pas : seule la relance le relève.
+        public void Soigner(int? points = null)
         {
             if (Tombe) return;
-            pointsPerdus = 0;
+            if (points.HasValue && points.Value < 0) throw new ArgumentOutOfRangeException(nameof(points), points.Value, "un soin rend des points positifs ou nuls");
+            pointsPerdus = points.HasValue ? Mathf.Max(0, pointsPerdus - points.Value) : 0;
         }
 
         // Fait passer `dt` secondes, comme une image du jeu : l'arrêt sur image filtre le temps, l'automate avance,
@@ -317,13 +329,14 @@ namespace Larsen
             Frapper();
         }
 
-        // Le héros reçoit un coup de `degats` points : ils se retirent de sa vie, sans descendre sous zéro. Il
-        // s'éclaire en blanc et la caméra tremble. À zéro, il tombe et l'annonce ; tombé, il ne reçoit plus rien.
-        // `auteur` nomme ce qui frappe, pour l'écran de mort.
+        // Le héros reçoit un coup de `degats` points, plus les points des contraintes de la run quand le coup en coûte : ils
+        // se retirent de sa vie, sans descendre sous zéro. Il s'éclaire en blanc et la caméra tremble. À zéro, il tombe et
+        // l'annonce ; tombé, il ne reçoit plus rien. `auteur` nomme ce qui frappe, pour l'écran de mort.
         public void Recevoir(int degats, string auteur = null)
         {
             if (Tombe) return;
             if (degats < 0) throw new ArgumentOutOfRangeException(nameof(degats), degats, "des dégâts reçus sont positifs ou nuls");
+            degats = contraintes.DegatsRecus(degats);
             CoupsRecus++;
             DernierCoupRecu = auteur;
             pointsPerdus = Mathf.Min(reglages.pointsDeVie, pointsPerdus + degats);

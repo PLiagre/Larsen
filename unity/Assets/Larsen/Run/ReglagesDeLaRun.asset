@@ -33,3 +33,15 @@ MonoBehaviour:
   epaisseurDuPlateau: 0.1
   debordDuPlateau: 0.4
   couleurDuPlateau: {r: 0.16, g: 0.22, b: 0.3, a: 1}
+  distanceDesPierres: 2
+  ecartEntreLesPierres: 0.7
+  largeurDUnePierre: 0.35
+  hauteurDUnePierre: 0.9
+  epaisseurDUnePierre: 0.25
+  couleurDUnePierreEteinte: {r: 0.2, g: 0.26, b: 0.34, a: 1}
+  couleurDUnePierreAllumee: {r: 0.55, g: 0.85, b: 1, a: 1}
+  frequenceDeLaNotePrise: 783.99
+  frequenceDeLaNoteLaissee: 392
+  rapportDuPartielDesPierres: 1.5
+  dureeDeLaNoteDesPierres: 0.3
+  volumeDeLaNoteDesPierres: 0.5

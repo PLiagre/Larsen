@@ -684,6 +684,13 @@ de `ReglagesDuHeros.asset`.**
 - Le héros commence avec ses points de vie. Un coup reçu en retire ses dégâts,
   sans descendre sous zéro ; le héros touché s'éclaire en blanc le temps de son
   éclair, et la caméra tremble comme pour un coup porté.
+- **Sous « coups lourds »** (« Les contraintes »), un coup qui retire de la vie
+  en retire un point de plus : sur les 5 points du héros, un coup de contact ou
+  de tireur en coûte 2 au lieu de 1, un coup de lourd 3 au lieu de 2. Un coup
+  paré, renvoyé ou traversé ne coûte toujours rien. La run donne ce chiffre au
+  héros à son départ et le lui retire à sa clôture (`ControleDuHeros.Contraintes`) :
+  hors d'une run, contre le mannequin ou le boss du cercle, un coup coûte ses
+  points.
 - À zéro point de vie, le héros tombe : il l'annonce une seule fois, et ne
   reçoit plus de coup.
 - **La chute se voit.** Tombé, le héros ne marche plus et ses pressions ne font
@@ -694,8 +701,9 @@ de `ReglagesDuHeros.asset`.**
 - **La vie ne remonte que par la relance et par la halte.** Le héros qui entre
   dans la halte d'une run retrouve tous ses points de vie, à l'image de la porte
   (`Soigner`), sans que l'ultime, ses compteurs ou sa place changent ; le héros
-  tombé ne se soigne pas. Rien d'autre ne soigne : aucun autre chemin ne rend un
-  point de vie.
+  tombé ne se soigne pas. Sous « halte sèche », la halte ne rend que 2 points,
+  sans dépasser la vie de départ : un héros à 1 point en a 3. Rien d'autre ne
+  soigne : aucun autre chemin ne rend un point de vie.
 - La jauge de vie, en haut à gauche de l'écran, porte une marque carrée par
   point de vie de départ. Une marque est d'un bleu glacier
   (`couleurDUnPointDeVie`) tant que son point reste, et d'un bleu sombre à demi
@@ -1584,6 +1592,14 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
 - **Tombé.** Ses points de vie à zéro, il ne bouge ni ne frappe. Au dernier temps
   atteint plus `tempsAvantLeRetour`, il revient, la vie pleine. Un coup reçu ne
   coupe pas son annonce.
+- **Endurci.** Un ennemi part avec les points de vie de son réglage. Dans une run
+  qui a pris la contrainte « ennemis endurcis » (« Les contraintes »), la salle
+  l'endurcit à son entrée (`ControleDeLEnnemi.Endurcir`) : sa vie de départ, et
+  celle de son retour, valent celle du réglage fois le facteur, arrondie au point
+  supérieur par le cœur. Sur les données du jeu, au facteur 1,5 : le contact
+  60 → 90 points, le tireur 30 → 45, le lourd 120 → 180. Ses coups, ses temps et
+  ses annonces ne changent pas. Le mannequin et les ennemis hors d'une run ne
+  sont jamais endurcis.
 - **Suspendu.** Tant que la pause est ouverte (`CombatSuspendu` du héros),
   l'ennemi ne marche pas et ne décide aucune attaque. Une attaque annoncée est
   abandonnée : sa zone disparaît et aucun coup ne se résout. La récupération,
@@ -2566,10 +2582,18 @@ attaque, ni un temps, ni une phase.
   `tempsDeLInclinaison` d'un temps (0,5), lus sur l'horloge audio, et la part vidée
   s'éteint sur la barre. La suivante s'allume à l'entrée de sa phase, et le boss se
   redresse. Aucune phase n'est sautée, et il ne tombe qu'au final.
+- **Endurci.** Le boss engagé par la porte de la run sous « ennemis endurcis »
+  (« Les contraintes ») part avec chaque phase endurcie du facteur de la run
+  (`ControleDuBoss.Engager(facteurDeVie)`, `CombatDuBoss`) : 250 / 300 / 200 / 350
+  → 375 / 450 / 300 / 525 points. Le boss engagé par son cercle, sans run, garde
+  toujours la vie du plan. Ses coups, ses temps, ses annonces et son répit ne
+  changent pas.
 - **La barre** (`BarreDuBoss`). Quatre parts côte à côte en bas au milieu de
   l'écran, chacune à la mesure de sa vie :
   - leurs largeurs se partagent `largeurDeLaBarre` moins les écarts ;
-  - la part entendue est allumée et se vide depuis la droite de ce qu'elle perd ;
+  - la part entendue est allumée et se vide depuis la droite de ce qu'elle perd,
+    rapporté à la vie de sa phase au départ du combat (`CombatDuBoss.VieDeLaPhase`) :
+    une phase endurcie part pleine et est à moitié vide à mi-vie ;
   - les autres sont éteintes, dans les couleurs froides des réglages ;
   - la barre ne se voit que pendant le combat ;
   - son rectangle (`BarreDuBoss.Rectangle`) se calcule de ses réglages, et la salle
@@ -4099,6 +4123,15 @@ combat atteint.
   l'ouverture. Mesuré en jouant la salle livrée aux mesures de la scène : son
   premier coup tombe 15,2 temps après l'ouverture (7,6 s à 120 battements par
   minute).
+- **Les contraintes de la run** (`ControleDeLaSalle.Contraintes`, que la run
+  donne avant de charger chaque salle, et retire à sa clôture) : sous « vagues
+  pressées », le délai `apres` de chaque vague sauf la première est pressé par le
+  cœur (×0,5, arrondi au temps supérieur, jamais sous 1) ; la deuxième vague de
+  `serie-3-salle-4` part 6 temps après la première au lieu de 12. `restants` ne
+  change pas, et la première vague garde son délai : le répit tient sur les
+  douze salles, aucun coup sur un héros immobile avant
+  `tempsAvantLePremierCoup` temps. Sous « ennemis endurcis », chaque ennemi entre
+  endurci (« Les ennemis »). Sans run, la salle n'a aucune contrainte.
 
 Le bandeau dit la salle de la run, le compte et la vague où l'on en est, et le
 panneau des commandes laisse l'écran au jeu dès le départ de la run (« Les
@@ -5115,15 +5148,22 @@ Le jeu enregistre l'état du joueur (« Le répertoire ») dans le fichier du jo
   objets de départ, rien de gardé, et le journal le dit (`SAUVEGARDE : …`). Une
   ligne qui nomme un objet que le butin ne connaît plus est ignorée, et le journal
   la nomme ; un objet gardé au-delà de ce que le fichier de run laisse garder
-  reste connu sans être gardé, et le journal le dit. Le reste se juge par le cœur,
-  sans rien corriger en silence.
-- **L'écriture**, à chaque rencontre et à chaque choix : à l'image où la run entre
-  dans une halte (le répertoire du départ grandi des objets que l'étal fait
-  rencontrer, avec l'objet gardé du départ : quitter en pleine run garde celui
-  d'avant), à l'image où la fin de la run est notée (le choix d'office), à chaque
-  changement du choix, et à la relance (l'état de la run suivante). Le dossier se
-  crée s'il manque ; un fichier qui ne s'écrit pas est dit au journal, et le jeu
-  continue.
+  reste connu sans être gardé, et le journal le dit ; **une contrainte que le
+  fichier de run ne déclare plus est ignorée**, et le journal la nomme, comme un
+  objet disparu. Le reste se juge par le cœur, avec le fichier de run, sans rien
+  corriger en silence. **Un fichier d'avant les victoires et les contraintes**
+  (sans ligne `victoires` ni `contrainte`) se lit tel quel : son répertoire et
+  son objet gardé restent, 0 victoire, aucune contrainte.
+- **L'écriture**, à chaque rencontre, à chaque choix et à chaque contrainte : à
+  l'image où la run entre dans une halte (le répertoire du départ grandi des
+  objets que l'étal fait rencontrer, avec l'objet gardé du départ : quitter en
+  pleine run garde celui d'avant), à l'image où la fin de la run est notée (le
+  choix d'office), à chaque changement du choix, à la relance (l'état de la run
+  suivante), et à chaque contrainte prise ou laissée avant le cercle. Tout ce qui
+  s'écrit pendant une run ou à sa fin garde les victoires et les contraintes du
+  départ ; **la victoire s'écrit à l'image où le boss de la run tombe**, avant la
+  relance : quitter le jeu sur l'écran de fin la garde. Le dossier se crée s'il
+  manque ; un fichier qui ne s'écrit pas est dit au journal, et le jeu continue.
 
 ### Le répertoire en scène
 
@@ -5246,7 +5286,8 @@ emplacement est suivi du nom du genre d'arme pour un objet qui en a un
   héros est à portée, et à la halte devant l'objet de l'étal à portée (« L'étal
   en scène »), avec une ligne de prix ; elle se cache sinon, les
   entrées du héros coupées (la pause) et le héros tombé (l'écran de mort). Le
-  seuil passe avant l'étal. Une ligne par rangée, sept au plus :
+  seuil passe avant l'étal, et l'un et l'autre avant les pierres. Elle se montre
+  aussi devant une pierre des contraintes. Une ligne par rangée, sept au plus :
   - objet au sol : son nom et sa rareté (« lance a bobine · rare »),
     « emplacement : arme » (le genre d'arme au bout de cette ligne pour un objet
     qui en a un, « emplacement : arme · estoc », sans ligne de plus), ses
@@ -5267,7 +5308,21 @@ emplacement est suivi du nom du genre d'arme pour un objet qui en a un
     scène »), la première ligne finit par « · nouveau » (« faux a cable · rare ·
     nouveau »), sans ligne de plus ; le mot prend la couleur
     `couleurDeLaMarqueNouveau`, froide. L'ancien objet qu'un achat laisse sur
-    l'étal ne le dit jamais.
+    l'étal ne le dit jamais ;
+  - devant une pierre des contraintes (« Les contraintes en scène »), quand ni le
+    seuil ni l'étal n'ont la parole, quatre lignes : le nom de la contrainte sans
+    ses tirets, son effet chiffré lu dans le fichier de run (virgule décimale),
+    le butin que les contraintes prises donnent, puis les touches du bouton
+    d'équipement tirées de ses liaisons. Devant « coups lourds », sans
+    contrainte prise : « coups lourds », « +1 point par coup reçu », « butin : 0
+    sur 3 », « B | F : prendre ». Le bouton pressé, la carte se refait à l'image
+    suivante, sans se cacher : « butin : 1 sur 3 » et « B | F : laisser ». L'effet
+    s'écrit « vie des ennemis ×1,5 », « +1 point par coup reçu » (« +2 points »
+    au pluriel), « la halte rend 2 points » (« 1 point » au singulier), « délai
+    des vagues ×0,5 ». Le compte du butin est celui des contraintes prises,
+    plafonné au nombre de lignes de butin du plan (trois dans le jeu), lu dans le
+    plan : quatre prises disent « butin : 3 sur 3 ». Les mots viennent de
+    `TextesDesContraintes`.
 - **Les cases** (`EmplacementsDuHeros`) sont une case carrée par emplacement du
   butin, de gauche à droite, sous la rangée du combo : la première à la marge de
   la jauge (`margeDeLaJauge`), `ecartSousLaRangee` sous le bas de la rangée,
@@ -5280,7 +5335,14 @@ emplacement est suivi du nom du genre d'arme pour un objet qui en a un
   sa ligne « Répertoire » ouvre une page : une rangée par emplacement, une case
   par objet du butin, à la couleur de sa rareté et son nom dessous quand le
   joueur le connaît, à la couleur de l'inconnu et sans nom sinon, puis le compte
-  « 10 sur 15 » (« Le jugement du temps »).
+  « 10 sur 15 » (« Le jugement du temps »). Sous les emplacements, une seule
+  rangée dit les contraintes : « Contraintes : coups lourds, halte seche », leurs
+  noms sans tirets dans l'ordre du fichier de run. Ce sont celles que le joueur a
+  prises avant le cercle, puis celles de la run en cours. Sans contrainte, la
+  rangée est absente (son objet éteint, le panneau ne lui réserve aucune place) ;
+  avec elles, elle se réserve une rangée de phrase et tient sur cette seule
+  rangée, même avec les quatre contraintes, aux quatre tailles d'écran. Une pause
+  sans run reliée n'a pas cette rangée.
 
 Carte et cases sont des toiles posées par-dessus le jeu, sous la pause et
 l'écran de mort ; les couleurs sont froides, jamais celle du danger. La carte
@@ -6245,7 +6307,9 @@ place, sans chargement.
   première salle de la série suivante. **La troisième halte**, après la dernière
   série, est une halte comme les autres (la vie pleine, le combo qui ne fond pas,
   l'étal) et n'a qu'une porte, vers le boss. **Le héros y entre la vie pleine** : c'est
-  le seul soin du jeu (« La vie »). **Le combo n'y fond pas** : ses temps ne
+  le seul soin du jeu (« La vie ») ; sous « halte sèche », la halte ne lui rend
+  que 2 points (`run.Chiffres.SoinDeLaHalte`), sans dépasser sa vie de départ.
+  **Le combo n'y fond pas** : ses temps ne
   comptent pas dans l'érosion, comme sous la pause, et l'érosion reprend à la
   porte (« Le combo et les couches »). Aucune vague n'y entre. Le morceau
   continue, et la halte n'est pas une pause : ses temps comptent dans la durée de
@@ -6287,13 +6351,31 @@ place, sans chargement.
   l'écran, son cercle de départ est retiré, et l'étal se retire. Le boss est
   engagé comme par son cercle (`ControleDuBoss.Engager`) : le morceau change pour
   celui du boss, dont le plafond des couches est celui de l'équipement, et le
-  combat est celui du cercle « boss » (« Le boss en scène »). Si le boss ne
-  s'engage pas, la scène le dit au journal (`RUN : …`).
+  combat est celui du cercle « boss » (« Le boss en scène »), ses phases endurcies
+  du facteur de vie de la run sous « ennemis endurcis ». Si le boss ne s'engage
+  pas, la scène le dit au journal (`RUN : …`).
 - **Le cercle « boss »** de l'arène reste, pour affronter le boss sans la run,
   tant que la run n'est pas partie.
 - **La mort** clôt la run (« La mort et la relance »), au boss aussi
   (`Run.Mourir`) : la suivante repart du cercle de la première salle, la bourse
   vide et les cases aussi, sauf celle de l'objet gardé, sur une graine neuve.
+  Elle n'ajoute aucune victoire, et les contraintes prises restent pour la
+  suivante.
+- **Les contraintes de la run.** La run part sous les contraintes que l'état du
+  joueur porte (« Les contraintes ») et les garde jusqu'à sa fin. Ses quatre
+  chiffres (`Run.Chiffres`) sont donnés à la salle et au héros à son départ, et
+  retirés à sa clôture (la relance) comme quand le départ échoue : la salle
+  presse ses vagues et endurcit ses ennemis (« La salle en scène »), le héros
+  perd un point de plus par coup (« La vie »), la halte rend ce que la contrainte
+  dit, et la porte du boss l'engage endurci (« Le boss en scène »). Le boss
+  engagé par son cercle et le mannequin ne les ont jamais ;
+  `ControleDeLaRun.Contraintes` les dit, dans l'ordre du fichier de run, et, hors
+  d'une run, celles que l'état porte pour la suivante. Une fois le boss vaincu au
+  bout d'une run, et tant que la run n'est pas partie
+  (`PeutChoisirDesContraintes`), `Basculer` prend une contrainte du fichier de run
+  ou la laisse : l'état garde ses contraintes dans l'ordre du fichier, et
+  s'enregistre tout de suite. Sans victoire, pendant une run, ou pour un nom que
+  le fichier ne déclare pas, rien ne change.
 - **La fin d'une run** (le héros tombé, ou la run finie) est notée à l'image où
   elle arrive (`ControleDeLaRun.NoterLaFin`) : `ObjetsDeLaFin` sont les objets
   que le héros porte, dans l'ordre des emplacements (aucun quand le fichier de
@@ -6303,8 +6385,10 @@ place, sans chargement.
   le cœur (`Run.Garder`), et l'état qui en sort est celui de la run suivante.
 - **La fin.** La run est finie à la chute du boss que la run a engagé
   (`Run.VaincreLeBoss`) ; sans boss dans le plan, après la dernière porte, comme
-  avant. Le boss vaincu ne donne rien de plus que l'écran de fin, et celui d'un
-  boss engagé par son cercle ne finit aucune run. À la fin, l'écran de fin
+  avant. Le boss vaincu ne donne rien de plus que l'écran de fin et **une
+  victoire**, que l'état du joueur compte à l'image de sa chute : la fin y est
+  notée, et le fichier du joueur l'enregistre avant la relance. Celui d'un boss
+  engagé par son cercle ne finit aucune run et ne compte aucune victoire. À la fin, l'écran de fin
   s'ouvre (« L'écran de fin »), les portes ne se repèrent plus au bord de
   l'écran, le bandeau, le panneau des commandes et les mots des portes se
   taisent.
@@ -6337,6 +6421,72 @@ est à revoir avec le propriétaire : le fichier d'essai du cœur nomme son boss
 | 1 | 4 | `serie-1-salle-1` à `serie-1-salle-4` |
 | 2 | 4 | `serie-2-salle-1` à `serie-2-salle-4` |
 | 3 | 4 | `serie-3-salle-1` à `serie-3-salle-4` |
+
+Il reprend aussi les quatre contraintes et les trois lignes de meilleur butin du
+fichier d'essai (« Les contraintes »), aux mêmes chiffres et dans le même
+ordre : c'est l'ordre où le joueur les trouve devant le cercle. Sa première
+ligne de butin paie mieux que le fichier d'objets du jeu (60 / 30 / 10, comme
+l'essai) : la scène le juge à la préparation de la run, et un fichier qui ne le
+fait pas est refusé (`RUN : …`), pour que le cercle ne lance jamais une run que
+le cœur refuserait. Un test garde ces deux tableaux égaux au fichier, et ses
+contraintes et ses poids égaux à ceux de l'essai.
+
+| ligne | effet | valeur |
+|---|---|---|
+| `contrainte ennemis-endurcis` | `vie-des-ennemis` | 1,5 |
+| `contrainte coups-lourds` | `degats-recus` | 1 |
+| `contrainte halte-seche` | `soin-de-la-halte` | 2 |
+| `contrainte vagues-pressees` | `delai-des-vagues` | 0,5 |
+
+| ligne | commun | rare | légendaire |
+|---|---|---|---|
+| `butin 1` | 45 | 40 | 15 |
+| `butin 2` | 30 | 50 | 20 |
+| `butin 3` | 15 | 60 | 25 |
+
+### Les contraintes en scène
+
+`PierresDesContraintes` (`unity/Assets/Larsen/Run/`) dresse devant le cercle une
+pierre par contrainte du fichier de run du jeu, et le bouton d'équipement les
+prend ou les laisse (« Les contraintes »).
+
+- **Quand.** Les pierres n'existent que si l'état du joueur compte au moins une
+  victoire (`ControleDeLaRun.PeutChoisirDesContraintes`). Elles se dressent tant
+  que la run n'est pas partie et que le boss n'est pas engagé par son cercle,
+  comme le cercle du boss se montre ; elles se retirent à l'image où la run part
+  (`ControleDeLaRun.UneRunEstPartie`) et reviennent à la relance, allumées comme
+  l'état le dit. Tant que le boss n'a jamais été battu au bout d'une run, rien ne
+  change devant le cercle.
+- **Où.** Une pierre par contrainte, dans l'ordre du fichier, de gauche à droite
+  pour qui regarde les portes : en rang, `distanceDesPierres` derrière la place de
+  départ du héros, à l'opposé des portes, à `ecartEntreLesPierres` l'une de
+  l'autre, au sol du cercle de départ (`PierresDesContraintes.Places`). Dans
+  l'arène, elles se tiennent entre le cercle de départ et le cercle du boss, sans
+  couper ni l'un ni l'autre, même à l'œil (une pierre dressée devant un cercle
+  le cacherait par son sommet), ni le mannequin, ni la place de départ, ni l'étal ; le
+  héros à sa place de départ n'en a aucune à portée, il s'en approche.
+- **Comment elles se voient.** Chaque pierre est une forme simple, sans collision
+  ni ombre portée, de `largeurDUnePierre` le long du rang, `hauteurDUnePierre` de
+  haut et `epaisseurDUnePierre` en travers : allumée (`couleurDUnePierreAllumee`)
+  quand sa contrainte est prise, éteinte (`couleurDUnePierreEteinte`) sinon. Ses
+  deux couleurs sont froides, jamais celle du danger. Depuis la place de départ,
+  aux quatre tailles d'écran, chacune se voit en entier, sous aucun écran, sans
+  couvrir le héros.
+- **Le bouton.** La pierre la plus proche du héros, à plat, à `rayonDuButin` au
+  plus (le rayon du seuil), est à portée. Le bouton d'équipement, le même qu'au
+  seuil, pressé à cette image prend sa contrainte, ou la laisse si elle est prise
+  (`ControleDeLaRun.Basculer`) : la pierre s'allume ou s'éteint, une note de
+  synthèse sonne tout de suite (`frequenceDeLaNotePrise` à la prise,
+  `frequenceDeLaNoteLaissee` à l'abandon), et le fichier du joueur l'enregistre.
+  Hors de portée, entrées coupées (la pause), combat suspendu ou héros tombé, il
+  ne fait rien. Ce n'est pas un geste : ni combo, ni ultime. Sans victoire, le
+  bouton pressé là où se tiendrait une pierre ne fait rien.
+- **La run** part avec les contraintes prises et les garde jusqu'à sa fin ; le
+  choix reste d'une run à l'autre, et quand on quitte le jeu (« Le fichier du
+  joueur »).
+- **Ce qu'on en lit à l'écran.** Devant une pierre, la carte dit la contrainte,
+  son effet et le butin qu'elle ajoute ; la pause dit, sur une rangée, les
+  contraintes prises (« La carte, les cases et la pause »).
 
 ### La bourse à l'écran
 
@@ -6466,9 +6616,19 @@ test garde ce tableau égal à l'asset.
 | écart entre deux objets de l'étal, de centre à centre | `ecartEntreLesObjetsDeLEtal` | 3 m |
 | épaisseur du plateau de l'étal | `epaisseurDuPlateau` | 0,1 m |
 | débord du plateau autour des objets | `debordDuPlateau` | 0,4 m |
+| de la place de départ au milieu du rang des pierres, à l'opposé des portes | `distanceDesPierres` | 2 m |
+| écart entre deux pierres, de centre à centre | `ecartEntreLesPierres` | 0,7 m |
+| largeur d'une pierre, le long du rang | `largeurDUnePierre` | 0,35 m |
+| hauteur d'une pierre | `hauteurDUnePierre` | 0,9 m |
+| épaisseur d'une pierre, en travers du rang | `epaisseurDUnePierre` | 0,25 m |
+| note qui sonne quand une contrainte est prise | `frequenceDeLaNotePrise` | 783,99 Hz |
+| note qui sonne quand une contrainte est laissée | `frequenceDeLaNoteLaissee` | 392 Hz |
+| rapport du partiel des notes des pierres | `rapportDuPartielDesPierres` | 1,5 × la note |
+| durée d'une note des pierres | `dureeDeLaNoteDesPierres` | 0,3 s |
+| volume d'une note des pierres | `volumeDeLaNoteDesPierres` | 0,5 de la pleine échelle |
 
-Les couleurs du compteur, des mots des portes et du plateau de l'étal sont
-froides, jamais celle du danger.
+Les couleurs du compteur, des mots des portes, du plateau de l'étal et des
+pierres, éteintes et allumées, sont froides, jamais celle du danger.
 
 ### Ses preuves
 
@@ -6558,8 +6718,10 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   - `LeFichierDeRunDuJeuReprendLesChiffresDEssaiEtNommeLesDouzeSalles` : le
     fichier du jeu est accepté avec les douze fichiers de salle et le boss du jeu,
     reprend les chiffres d'essai (les salles jouées par série, trois haltes, les
-    gains, les prix), nomme chaque salle une fois et le boss par son fichier
-    (`BossDuJeu`) ;
+    gains, les prix, les quatre contraintes et les poids des trois lignes de
+    butin), nomme chaque salle une fois et le boss par son fichier
+    (`BossDuJeu`) ; `LeTableauDesContraintesDuJeuEstEgalAuFichier` garde les
+    tableaux de « Le fichier de run du jeu » égaux au fichier ;
   - `LeFichierDeRunDuJeuEstRefuseSansLeBossQuIlNomme` : sans boss relié, ou avec un
     boss dont le fichier porte un autre nom, le fichier du jeu est refusé et dit au
     journal (`RUN : …`), en nommant le boss qui manque ;
@@ -6709,8 +6871,53 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   bourse, les mots et l'écran de fin la lisent ; un seul marchand, relié à elle,
   au héros, à l'équipement, au seuil, à la salle, aux réglages livrés et à la
   matière du butin, sans rien de posé dans la scène.
+- `ContraintesEnSceneTests`, sur la même scène d'essai, chaque test avec son
+  fichier du joueur dans un dossier temporaire (« Les contraintes en scène ») :
+  - rouge d'abord : la victoire est dans l'état et le fichier à l'image où le boss
+    de la run tombe, avant la relance ; ni la mort (en salle, au boss), ni le boss
+    battu par son cercle n'en ajoutent ;
+  - rouge d'abord : sans victoire, rien ne se prend ; avec une, prendre et laisser
+    s'enregistrent tout de suite, dans l'ordre du fichier de run, et se relisent
+    par une run neuve ; pendant la run, rien ne change ; la run part avec ses
+    contraintes et les poids de leur nombre ; la mort et la halte les gardent ;
+  - une contrainte que le fichier de run ne déclare plus est ignorée et dite au
+    journal ; un fichier d'avant se lit tel quel, son répertoire et son gardé
+    compris ;
+  - rouge d'abord, chaque chiffre avec puis sans sa contrainte, sur les données
+    du jeu : un contact 90 puis 60 points (tireur 45 puis 30, lourd 180 puis
+    120) ; le boss engagé par la run 375 puis 250 en première phase, sa barre
+    pleine puis à moitié vide à mi-vie, et 250 par son cercle même la contrainte
+    prise ; un coup de contact 2 puis 1 point, de lourd 3 puis 2, rien pour un
+    coup qui ne coûte rien ; un héros à 1 point qui entre à la halte en a 3 puis
+    5 ; la deuxième vague de `serie-3-salle-4` part 6 puis 12 temps après la
+    première ;
+  - rouge d'abord, par la manette simulée : sans victoire, aucune pierre et le
+    bouton ne fait rien ; avec une, une pierre par contrainte, dans l'ordre, hors
+    de portée de la place de départ ; le bouton prend puis laisse la contrainte de
+    la pierre à portée, l'allume puis l'éteint, sonne la note de la prise puis de
+    l'abandon, sans combo ni ultime ; les pierres se retirent à l'image du départ
+    et reviennent à la relance, allumées comme avant ;
+  - la carte devant chaque pierre dit ses quatre lignes, puis « butin : 1 sur 3 »
+    et « laisser » dès le bouton ; la pause n'a pas la rangée sans contrainte, et
+    dit « Contraintes : coups lourds, halte seche » avant le cercle puis pendant
+    la run ; la rangée des quatre contraintes tient sur une seule rangée aux
+    quatre tailles d'écran.
+- `SallesDeLaRunTests` : le répit de 12 temps tient sur les douze salles avec la
+  contrainte qui presse les vagues, lue dans le fichier de run du jeu.
+- `PlaceDesEcransDeLaRunTests`, les pierres des contraintes : aux quatre tailles,
+  depuis la place de départ, chaque pierre se voit en entier, sous aucun écran,
+  sans couvrir le héros ni, à l'œil, les deux cercles ; au sol, aucune ne coupe
+  les cercles, le mannequin, la place de départ ni l'étal, ni n'est à portée dès
+  la place de départ ; une pierre posée sur l'un d'eux est vue fautive.
+  `PlaceDeLaCarteEtDesCasesTests` : la carte d'une pierre tient pour le plus long
+  nom et le plus long effet.
+- `ManetteSeuleTests`, `CouleurDuDangerTests`, `AreneTests` : les pierres ont leur
+  geste à la manette (l'action d'équipement même), leurs deux couleurs ne sont
+  pas celle du danger, et l'arène en porte une seule rangée, reliée à la run, au
+  héros, au seuil, à la salle, au boss, au morceau et à la carte.
 - `CaptureTests` : le groupe `run` joue ses quatre scénarios dans l'ordre ; le
-  groupe `halte` joue ses quatre scénarios dans l'ordre.
+  groupe `halte` joue ses quatre scénarios dans l'ordre ; le groupe `contraintes`
+  joue les trois siens dans l'ordre.
 
 La capture `-larsenScenario run`, regardée à l'œil, sept photos sur la run de la
 scène, la graine tirée de l'horloge figée :
@@ -6766,7 +6973,34 @@ sans payer un légendaire :
   devant le héros, la carte qui dit son prix : le bouton est refusé, et ni la
   bourse, ni ce que le héros porte, ni l'étal, ni les notes n'ont changé.
 
+La capture `-larsenScenario contraintes`, regardée à l'œil, trois photos devant
+le cercle, sur un fichier du joueur à elle qui porte une victoire :
+
+- « a-pierres-eteintes » : le héros à sa place de départ, les quatre pierres
+  éteintes, entières, entre le cercle de départ et le cercle du boss, sans les
+  toucher. Elle échoue si les pierres ne sont pas dressées, pas quatre, ou pas
+  éteintes ;
+- « b-pierre-allumee-carte » : le bouton a pris « coups lourds » sur sa pierre,
+  allumée ; la carte dit « coups lourds », « +1 point par coup reçu », « butin :
+  1 sur 3 », « B | F : laisser » ;
+- « c-pause-contraintes » : « halte seche » prise aussi, la pause ouverte dit
+  « Contraintes : coups lourds, halte seche » sur une ligne.
+
 ### Ce que le propriétaire essaie manette en main
+
+**Les contraintes**, dans le build figé, sans geste à connaître : il lance le jeu,
+ne voit rien de neuf devant le cercle, joue une run jusqu'au boss et le bat
+(« Run finie »). Il repart : entre les deux cercles, quatre pierres éteintes. Il
+s'approche de la deuxième, lit sa carte, appuie sur le bouton d'équipement : la
+pierre s'allume, une note sonne, la carte dit « butin : 1 sur 3 ». Il prend aussi
+« halte seche », entre dans le cercle, se fait toucher par un pillard (deux
+points perdus), entre à la halte (deux points rendus), regarde les cases de ses
+seuils, ouvre la pause (« Contraintes : coups lourds, halte seche »). Il tombe,
+retrouve ses pierres allumées, en éteint une, quitte par la pause, relance le
+jeu : le choix est resté. Il dit si chaque contrainte change sa façon de jouer,
+laquelle il ne prendrait jamais et laquelle est donnée, si le meilleur butin se
+remarque sans le chercher, et si passer par les pierres casse l'élan de la
+relance.
 
 Il entre dans le cercle : « Salle 1 sur 12 ». Le dernier ennemi tombé, il lit les
 mots au-dessus des deux portes, prend celle du cuivre et entend la note quand la
@@ -6856,7 +7090,18 @@ emplacement nommé et du cuivre est un choix qu'il a envie de faire.
   inversés, qui ne meurt jamais : ses choix (équiper, reprendre, acheter) ne
   disent rien de ce qu'un joueur ferait ;
 - « cuivre » est un nom de travail, et `BossDuJeu` le nom de travail du boss de
-  la run (le fichier d'essai du cœur nomme le sien `hurleur-de-fonte`).
+  la run (le fichier d'essai du cœur nomme le sien `hurleur-de-fonte`) ;
+- les textes des effets des contraintes (« vie des ennemis ×1,5 », « +1 point
+  par coup reçu », « la halte rend 2 points », « délai des vagues ×0,5 ») et
+  leurs noms, ceux du fichier sans tirets, sans accent (« halte seche ») ;
+- la rangée de la pause dit les contraintes dans l'ordre du fichier, pas dans
+  celui où elles ont été prises ;
+- les deux notes des pierres (783,99 Hz à la prise, 392 Hz à l'abandon) et leur
+  place : en rang derrière la place de départ, entre les deux cercles, serrées
+  (0,7 m) pour n'en couvrir aucun, même à l'œil ; aucune n'est à portée de la
+  place de départ ;
+- la victoire se compte à la chute du boss de la run, avant l'écran de fin ;
+  quitter sur cet écran la garde.
 
 ## Le décor du Studio
 

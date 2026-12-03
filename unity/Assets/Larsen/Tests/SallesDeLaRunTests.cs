@@ -18,7 +18,8 @@ namespace Larsen.Tests
     //   - Les bornes de chaque série sont lues dans les fichiers (`FautesDesBornes`) : le nombre de vagues et d'ennemis,
     //     les types, la première vague au temps de la règle, la dernière au plus tard au temps de la règle.
     //   - Le répit : chaque salle jouée aux mesures de l'arène (`SalleLivreeEnEssai`) laisse un héros immobile sans coup
-    //     pendant `tempsAvantLePremierCoup` temps, lus dans les réglages de la salle.
+    //     pendant `tempsAvantLePremierCoup` temps, lus dans les réglages de la salle, sans contrainte comme sous celle
+    //     qui presse les vagues, lue dans le fichier de run du jeu.
     // Chaque contrôle a son cas qui échoue : une faute posée dans un fichier copié est vue.
     public class SallesDeLaRunTests
     {
@@ -443,14 +444,16 @@ namespace Larsen.Tests
 
         // ------------------------------- le répit, aux mesures de l'arène
 
-        // Joue la salle de fichier `texte` aux mesures de la scène, le héros immobile : dans le cercle dès l'image où il y
-        // entre, puis, avec `auDepart`, posé à sa place de départ dès l'image de l'ouverture. Jusqu'au premier coup résolu
-        // ou `TEMPS_JOUES` temps après l'ouverture.
-        static PremierCoupTests.Releve Jouer(string texte, ReglagesDeLaSalle reglages, bool auDepart)
+        // Joue la salle de fichier `texte` aux mesures de la scène, sous les chiffres de contraintes `chiffres`, le héros
+        // immobile : dans le cercle dès l'image où il y entre, puis, avec `auDepart`, posé à sa place de départ dès l'image
+        // de l'ouverture. Jusqu'au premier coup résolu ou `TEMPS_JOUES` temps après l'ouverture.
+        static PremierCoupTests.Releve Jouer(string texte, ReglagesDeLaSalle reglages, bool auDepart, ChiffresDesContraintes chiffres)
         {
             using (var essai = new SalleLivreeEnEssai(texte, reglages, AILLEURS))
             {
                 var salle = essai.Salle;
+                // La salle se lit à sa première image : ses vagues prennent ces chiffres.
+                salle.Contraintes = chiffres;
                 long ouverture = -1;
                 double premier = -1;
                 string auteur = null;
@@ -494,7 +497,23 @@ namespace Larsen.Tests
         // Rouge d'abord : chaque salle laisse au moins le plancher de la donnée entre l'ouverture et le premier coup, que le
         // héros reste dans le cercle ou soit à sa place de départ.
         [Test]
-        public void ChaqueSalleLaisseLePlancherAvantLePremierCoupSurUnHerosImmobile()
+        public void ChaqueSalleLaisseLePlancherAvantLePremierCoupSurUnHerosImmobile() => LePlancherTientSousLesChiffres(ChiffresDesContraintes.Aucune);
+
+        // Le même répit sous la contrainte qui presse les vagues, telle que le fichier de run du jeu la déclare : chaque
+        // salle laisse encore le plancher entre l'ouverture et le premier coup. Le facteur lu presse vraiment, sinon le
+        // contrôle ne prouve rien.
+        [Test]
+        public void ChaqueSalleLaisseLePlancherAvecLesVaguesPressees()
+        {
+            var plan = PlanDeRun.LireFichier(Path.Combine(Application.dataPath, "Larsen", "Run", "RunDuJeu.txt"));
+            var pressees = plan.Contraintes.Where(c => c.Effet == EffetDeContrainte.DelaiDesVagues).ToList();
+            Assert.That(pressees, Has.Count.EqualTo(1), "le fichier de run du jeu ne déclare pas une contrainte qui presse les vagues");
+            var chiffres = new ChiffresDesContraintes(pressees);
+            Assert.That(chiffres.FacteurDeDelai, Is.LessThan(1m), "la contrainte ne presse pas les vagues : le contrôle ne prouve rien");
+            LePlancherTientSousLesChiffres(chiffres);
+        }
+
+        void LePlancherTientSousLesChiffres(ChiffresDesContraintes chiffres)
         {
             var reglages = PremierCoupTests.ReglagesLivres();
             var fautes = new List<string>();
@@ -502,9 +521,9 @@ namespace Larsen.Tests
             {
                 foreach (bool auDepart in new[] { false, true })
                 {
-                    var releve = Jouer(salle.Value, reglages, auDepart);
+                    var releve = Jouer(salle.Value, reglages, auDepart, chiffres);
                     string lieu = auDepart ? "héros à sa place de départ" : "héros dans le cercle";
-                    TestContext.WriteLine(salle.Key + " (" + lieu + ") : " + releve + " ; plancher " + reglages.tempsAvantLePremierCoup + " temps");
+                    TestContext.WriteLine(salle.Key + " (" + lieu + ", délais ×" + chiffres.FacteurDeDelai + ") : " + releve + " ; plancher " + reglages.tempsAvantLePremierCoup + " temps");
                     fautes.AddRange(PremierCoupTests.Fautes(releve, reglages.tempsAvantLePremierCoup).Select(f => salle.Key + " (" + lieu + ") : " + f));
                 }
             }
@@ -535,7 +554,7 @@ namespace Larsen.Tests
                 int apres = lue.Vagues[0].TempsApres;
                 Assert.That(apres, Is.GreaterThanOrEqualTo(0), salle.Key + " : la première vague n'a pas de délai « apres » lu");
 
-                var livree = Jouer(salle.Value, reglages, false);
+                var livree = Jouer(salle.Value, reglages, false, ChiffresDesContraintes.Aucune);
                 Assert.That(livree.Ecart, Is.GreaterThanOrEqualTo(plancher), salle.Key + " livrée frappe déjà sous le plancher : " + livree);
                 int avance = (int)Math.Floor(livree.Ecart - plancher) + 1;
                 if (avance > apres)
@@ -547,7 +566,7 @@ namespace Larsen.Tests
                 bool sous = false;
                 for (; avance <= apres && !sous; avance++)
                 {
-                    var avancee = Jouer(premiere.Replace(salle.Value, "${1}" + (apres - avance), 1), reglages, false);
+                    var avancee = Jouer(premiere.Replace(salle.Value, "${1}" + (apres - avance), 1), reglages, false, ChiffresDesContraintes.Aucune);
                     TestContext.WriteLine(salle.Key + " livrée : " + livree + " ; avec apres " + (apres - avance) + " : " + avancee);
                     Assert.That(avancee.Ecart, Is.GreaterThanOrEqualTo(0), salle.Key + " avec apres " + (apres - avance) + " : aucun coup résolu, le relevé ne prouve rien");
                     sous = PremierCoupTests.Fautes(avancee, plancher).Count > 0;

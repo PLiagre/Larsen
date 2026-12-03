@@ -15,6 +15,8 @@ namespace Larsen
     //   - Le coup du héros le blesse de ses dégâts, bonus du temps compris, et l'éclaire en blanc le temps de son éclair.
     //   - À zéro, il tombe : son corps disparaît, le coup du héros ne le touche plus, et le héros le traverse. Il revient
     //     à sa place de départ, la vie pleine.
+    //   - Sa vie de départ est celle du réglage ; la salle d'une run qui a pris la contrainte de vie l'endurcit à son
+    //     entrée (`Endurcir`), fois le facteur de la run.
     //   - Au départ, il attend à sa place : il ne marche ni ne frappe tant que le héros n'est pas venu à moins de
     //     `porteeDEveil`, ou qu'un coup ne l'a pas touché. Éveillé, il le reste jusqu'à ce qu'on le repose (`Poser`).
     //   - Tant que le combat de son héros est suspendu (la pause ouverte, le héros tombé), il ne s'éveille pas, ne marche
@@ -51,7 +53,9 @@ namespace Larsen
         Vector3 depart;
         bool departNote;
 
-        public Ennemi Automate => automate ?? (automate = new Ennemi(reglages));
+        public Ennemi Automate => automate ?? (automate = new Ennemi(reglages, FacteurDeVie));
+        // Le facteur sur la vie de départ de son automate, 1 ou plus : celui des contraintes de la run qui le fait entrer.
+        public decimal FacteurDeVie { get; private set; } = 1m;
         public CharacterController CorpsDeLEnnemi => corps != null ? corps : (corps = GetComponent<CharacterController>());
         public bool Eclaire => eclairRestant > 0;
         public int CoupsResolus { get; private set; }
@@ -98,6 +102,16 @@ namespace Larsen
             depart = position;
             departNote = true;
             Montrer(true);
+        }
+
+        // Endurcit l'ennemi frais, posé et pas encore éveillé : sa vie de départ, et celle de son retour, deviennent celle
+        // du réglage fois `facteur` (1 ou plus). Son automate repart neuf, en attente, la vie pleine ; une pose suivante
+        // garde le facteur.
+        public void Endurcir(decimal facteur)
+        {
+            ChiffresDesContraintes.VieEndurcie(0, facteur);
+            FacteurDeVie = facteur;
+            automate = null;
         }
 
         // Fait passer `dt` secondes, comme une image du jeu.

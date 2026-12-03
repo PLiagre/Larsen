@@ -7,15 +7,17 @@ using UnityEngine;
 
 namespace Larsen
 {
-    // Le fichier du joueur : son répertoire et l'objet qu'il garde, le texte que le cœur écrit (`EtatDuJoueur.Ecrire`).
+    // Le fichier du joueur : son répertoire, l'objet qu'il garde, ses victoires et les contraintes qu'il a prises, le texte
+    // que le cœur écrit (`EtatDuJoueur.Ecrire`).
     //   - Dans le jeu construit, il vit à côté des préférences du temps, dans le dossier de données du joueur ; dans
     //     l'éditeur en jeu (la capture comprise), dans le dossier `Temp` du projet, que chaque lancement d'Unity vide : ni
     //     l'éditeur ni la capture ne touchent le fichier du joueur de la machine. Hors du jeu (les tests), il n'y en a pas,
     //     sauf un chemin donné.
     //   - Absent, vide ou abîmé, c'est un départ : le répertoire de départ du butin, rien de gardé, et le journal le dit
     //     (`SAUVEGARDE : …`). Une ligne qui nomme un objet que le butin ne connaît plus est ignorée, et dite ; un objet
-    //     gardé de trop pour la run reste connu sans être gardé, et c'est dit aussi. Le reste se juge par le cœur, qui ne
-    //     corrige rien en silence.
+    //     gardé de trop pour la run reste connu sans être gardé, et c'est dit aussi ; une contrainte que le fichier de run
+    //     ne déclare plus est ignorée, et dite. Le reste se juge par le cœur, avec le fichier de run, sans rien corriger en
+    //     silence. Un fichier écrit avant les victoires et les contraintes se lit tel quel : 0 victoire, aucune contrainte.
     //   - L'écriture crée le dossier ; un fichier qui ne s'écrit pas est dit au journal, et le jeu continue.
     public sealed class FichierDuJoueur
     {
@@ -44,7 +46,8 @@ namespace Larsen
         }
 
         // L'état enregistré pour `butin`, ou le départ du butin si le fichier manque ou ne se lit pas. Une run de `plan`
-        // garde au plus `plan.Garde` objets : les gardés de trop restent connus. `lu` dit si le fichier a été lu.
+        // garde au plus `plan.Garde` objets : les gardés de trop restent connus ; elle ne porte que les contraintes que
+        // `plan` déclare. Sans plan, rien ne se garde et les contraintes ne se jugent pas. `lu` dit si le fichier a été lu.
         public EtatDuJoueur Lire(Butin butin, PlanDeRun plan, out bool lu)
         {
             if (butin == null) throw new ArgumentNullException(nameof(butin));
@@ -67,7 +70,8 @@ namespace Larsen
             }
             try
             {
-                var etat = EtatDuJoueur.Lire(Nettoyer(texte, butin, plan != null ? plan.Garde : 0), butin);
+                string nettoye = Nettoyer(texte, butin, plan);
+                var etat = plan != null ? EtatDuJoueur.Lire(nettoye, butin, plan) : EtatDuJoueur.Lire(nettoye, butin);
                 lu = true;
                 return etat;
             }
@@ -79,11 +83,13 @@ namespace Larsen
             }
         }
 
-        // Le texte sans les lignes qui nomment un objet que le butin ne connaît pas, et avec les gardés au-delà de `garde`
-        // changés en objets connus ; chaque retouche est dite au journal. Une ligne que ce tri ne comprend pas reste telle
-        // quelle : le cœur la refusera, avec sa raison.
-        string Nettoyer(string texte, Butin butin, int garde)
+        // Le texte sans les lignes qui nomment un objet que le butin ne connaît pas ni celles qui nomment une contrainte que
+        // `plan` ne déclare pas, et avec les gardés au-delà de ce que `plan` laisse garder changés en objets connus ; chaque
+        // retouche est dite au journal. Une ligne que ce tri ne comprend pas reste telle quelle : le cœur la refusera, avec
+        // sa raison.
+        string Nettoyer(string texte, Butin butin, PlanDeRun plan)
         {
+            int garde = plan != null ? plan.Garde : 0;
             var lignes = texte.TrimStart('﻿').Split('\n');
             var gardes = 0;
             var nettoye = new StringBuilder();
@@ -94,6 +100,12 @@ namespace Larsen
                 int diese = utile.IndexOf('#');
                 if (diese >= 0) utile = utile.Substring(0, diese);
                 var mots = utile.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+                if (mots.Length == 2 && mots[0] == EtatDuJoueur.CleContrainte && plan != null && plan.Trouver(mots[1]) == null)
+                {
+                    Debug.LogWarning(MARQUE_DU_JOURNAL + "la contrainte « " + mots[1] + " » (ligne " + (i + 1) + " de " + Chemin + ") n'est plus dans le fichier de run : elle est ignorée");
+                    nettoye.Append('\n');
+                    continue;
+                }
                 if (mots.Length == 2 && (mots[0] == EtatDuJoueur.CleConnu || mots[0] == EtatDuJoueur.CleGarde))
                 {
                     if (butin.Trouver(mots[1]) == null)

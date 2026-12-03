@@ -19,8 +19,9 @@ namespace Larsen.Tests
     // ce qu'il porte, une salle à deux portes, le butin du seuil, la relance, le boss du jeu et la run, reliée au fichier de
     // run du jeu, aux douze salles livrées et au boss. Les ennemis sont abattus par le test, chacun à l'image qui suit son
     // entrée ; chaque part du boss est vidée d'un coup à l'image où sa phase entre.
-    //   - Le fichier de run du jeu reprend les chiffres du fichier d'essai du cœur, nomme les douze salles livrées et le
-    //     boss du jeu ; sans boss qui se joue, ou avec un boss d'un autre nom, il est refusé.
+    //   - Le fichier de run du jeu reprend les chiffres du fichier d'essai du cœur, contraintes et lignes de butin
+    //     comprises, nomme les douze salles livrées et le boss du jeu ; sans boss qui se joue, ou avec un boss d'un autre
+    //     nom, il est refusé. Le tableau de ses contraintes et de son butin dans docs/REGLES.md lui est égal.
     //   - Une run jouée traverse les douze salles et les trois haltes dans l'ordre que le cœur tire pour la graine lue à
     //     l'entrée dans le cercle, chaque salle jouant son fichier, puis le boss, puis finit. Une run du cœur, menée à côté
     //     sur la même graine avec les mêmes choix, en donne la référence : mêmes salles, mêmes portes, même objet, même
@@ -60,7 +61,9 @@ namespace Larsen.Tests
         // Le fichier de run du jeu est accepté avec les douze salles livrées et le boss du jeu, en joue trois séries de quatre
         // (douze salles, trois haltes, la dernière avant le boss), nomme chaque salle livrée une fois, chacune dans sa série,
         // nomme le boss par son fichier, et reprend les chiffres du fichier d'essai du cœur : les salles jouées par série,
-        // les gains, les prix et le nombre d'objets gardés (un) ; l'essai a aussi un boss.
+        // les gains, les prix, le nombre d'objets gardés (un), les quatre contraintes (nom, effet, valeur, dans l'ordre) et
+        // les poids des trois lignes de butin ; l'essai a aussi un boss. Sa première ligne de butin paie mieux que le
+        // fichier d'objets du jeu : la run du cœur partirait sinon refusée.
         [Test]
         public void LeFichierDeRunDuJeuReprendLesChiffresDEssaiEtNommeLesDouzeSalles()
         {
@@ -87,6 +90,56 @@ namespace Larsen.Tests
             Assert.That(jeu.Garde, Is.EqualTo(essai.Garde).And.EqualTo(1), "le fichier de run du jeu ne garde pas un objet comme l'essai");
             foreach (Rarete rarete in Enum.GetValues(typeof(Rarete)))
                 Assert.That(jeu.Prix(rarete), Is.EqualTo(essai.Prix(rarete)), "le prix " + Butin.Nom(rarete) + " n'est pas celui de l'essai");
+            Assert.That(jeu.Contraintes.Count, Is.EqualTo(4), "le fichier de run du jeu ne déclare pas quatre contraintes");
+            Assert.That(jeu.Contraintes.Select(DireUneContrainte), Is.EqualTo(essai.Contraintes.Select(DireUneContrainte)),
+                "les contraintes du fichier de run du jeu ne sont pas celles de l'essai, dans le même ordre, aux mêmes effets et aux mêmes valeurs");
+            Assert.That(jeu.LignesDuButin.Count, Is.EqualTo(3), "le fichier de run du jeu n'a pas trois lignes de butin");
+            Assert.That(jeu.LignesDuButin.Select(DireUneLigneDuButin), Is.EqualTo(essai.LignesDuButin.Select(DireUneLigneDuButin)),
+                "les lignes de butin du fichier de run du jeu n'ont pas les poids de l'essai");
+            Assert.That(() => jeu.VerifierLeButin(Butin), Throws.Nothing, "la première ligne de butin ne paie pas mieux que le fichier d'objets du jeu");
+        }
+
+        // Une contrainte en mots : son nom, son effet et sa valeur, écrite avec un point.
+        static string DireUneContrainte(Contrainte c) => c.Nom + " : " + Contrainte.NomDeLEffet(c.Effet) + " " + c.Valeur.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        // Une ligne de butin en mots : son nombre de contraintes et ses trois poids, dans l'ordre des raretés.
+        static string DireUneLigneDuButin(LigneDuButin l) => l.Contraintes + " : " + string.Join(" / ", l.Poids);
+
+        const string TITRE_DE_LA_RUN = "## La run";
+        const string TITRE_DU_FICHIER_DE_RUN_DU_JEU = "### Le fichier de run du jeu";
+
+        // Le tableau des contraintes et celui du meilleur butin, sous « Le fichier de run du jeu » de docs/REGLES.md, disent
+        // exactement le fichier de run du jeu : une ligne `contrainte <nom>` par contrainte, dans son ordre, avec son effet
+        // et sa valeur ; une ligne `butin <n>` par ligne de butin, avec ses trois poids. Une ligne qui manque, de trop ou qui
+        // dit autre chose est vue.
+        [Test]
+        public void LeTableauDesContraintesDuJeuEstEgalAuFichier()
+        {
+            var jeu = run.Plan;
+            Assert.That(jeu, Is.Not.Null, "le fichier de run du jeu est refusé : " + run.Refus);
+            string chemin = Path.Combine(Application.dataPath, "..", "..", "docs", "REGLES.md");
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = ReglesDuHerosTests.Section(File.ReadAllText(chemin), TITRE_DE_LA_RUN);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DE_LA_RUN + " »");
+            string sousSection = ReglesDuHerosTests.SousSection(section, TITRE_DU_FICHIER_DE_RUN_DU_JEU);
+            Assert.That(sousSection, Is.Not.Null, "la section « La run » n'a pas de sous-section « " + TITRE_DU_FICHIER_DE_RUN_DU_JEU + " »");
+
+            var contraintes = new List<string>();
+            var lignesDuButin = new List<string>();
+            foreach (var ligne in sousSection.Split('\n'))
+            {
+                string brute = ligne.Trim();
+                if (!brute.StartsWith("|")) continue;
+                var colonnes = brute.Trim('|').Split('|').Select(c => c.Trim().Trim('`')).ToArray();
+                if (colonnes[0].StartsWith(PlanDeRun.CleContrainte + " ") && colonnes.Length == 3)
+                    contraintes.Add(colonnes[0].Substring(PlanDeRun.CleContrainte.Length + 1) + " : " + colonnes[1].Trim('`') + " " + colonnes[2].Replace(',', '.'));
+                else if (colonnes[0].StartsWith(PlanDeRun.CleButin + " ") && colonnes.Length == 4)
+                    lignesDuButin.Add(colonnes[0].Substring(PlanDeRun.CleButin.Length + 1) + " : " + string.Join(" / ", colonnes.Skip(1)));
+            }
+            Assert.That(contraintes, Is.Not.Empty, "aucune ligne de contrainte dans le tableau : le contrôle ne prouve rien");
+            Assert.That(contraintes, Is.EqualTo(jeu.Contraintes.Select(DireUneContrainte)), "le tableau des contraintes de docs/REGLES.md dit autre chose que le fichier de run du jeu");
+            Assert.That(lignesDuButin, Is.Not.Empty, "aucune ligne de butin dans le tableau : le contrôle ne prouve rien");
+            Assert.That(lignesDuButin, Is.EqualTo(jeu.LignesDuButin.Select(DireUneLigneDuButin)), "le tableau du meilleur butin de docs/REGLES.md dit autre chose que le fichier de run du jeu");
         }
 
         // Le fichier de run du jeu nomme un boss : une run qui ne relie aucun boss, ou un boss dont le fichier porte un autre
