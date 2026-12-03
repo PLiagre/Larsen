@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 
@@ -476,6 +477,55 @@ namespace Larsen.Coeur.Tests
                 }
                 Assert.That(b.BourseFinale, Is.EqualTo(b.Haltes[2].BourseEnPartant), $"{ou} : le boss paie du cuivre");
             }
+        }
+
+        // ------------------------------- le jeu livré ne bouge pas
+
+        // Les clés des lignes que les fichiers d'essai portent en plus du jeu livré : `depart` dans un fichier d'objets (les
+        // objets connus dès la première run) et `garde` dans un fichier de run (les objets que le héros garde à la fin).
+        private const string MotDeDepart = "depart";
+        private const string MotDeGarde = "garde";
+
+        // Le texte d'un fichier sans ses lignes qui s'ouvrent par `mot`.
+        private static string TexteSansLigne(string chemin, string mot) =>
+            string.Join("\n", File.ReadAllLines(chemin)
+                .Where(l => !Regex.IsMatch(l, @"^\s*" + mot + @"(\s|#|$)")));
+
+        [Test]
+        public void LeRecitDUneRunSansDepartNiGardeEstCeluiDAujourdHui()
+        {
+            string coeur = DossierDuCoeur.Racine();
+            string recits = Path.Combine(coeur, "Larsen.Coeur.Tests", "Recits");
+            string dossierDuJeu = Path.Combine(coeur, "..", "unity", "Assets", "Larsen");
+            // Le jeu se lit tel quel ; l'essai perd les lignes que le cœur d'aujourd'hui ne connaît pas.
+            (string paire, string texteDeLaRun, string texteDesObjets)[] paires =
+            {
+                ("jeu", File.ReadAllText(Path.Combine(dossierDuJeu, "Run", "RunDuJeu.txt")), File.ReadAllText(Path.Combine(dossierDuJeu, "Butin", "ObjetsDuJeu.txt"))),
+                ("essai", TexteSansLigne(Path.Combine(coeur, "runs", "essai.txt"), MotDeGarde), TexteSansLigne(Path.Combine(coeur, "objets", "essai.txt"), MotDeDepart)),
+            };
+
+            int compares = 0;
+            foreach ((string paire, string texteDeLaRun, string texteDesObjets) in paires)
+            {
+                PlanDeRun plan = PlanDeRun.Lire(texteDeLaRun);
+                Butin butin = Butin.Lire(texteDesObjets);
+                for (ulong graine = 1; graine <= 5; graine++)
+                {
+                    string ou = $"paire « {paire} », graine {graine}";
+                    string fichier = Path.Combine(recits, $"{paire}-graine-{graine}.txt");
+                    Assert.That(File.Exists(fichier), $"{ou} : le récit épinglé manque ({fichier})");
+                    string[] epingle = File.ReadAllLines(fichier, new UTF8Encoding(false));
+                    IReadOnlyList<string> recit = JoueurDeRun.Jouer(plan, butin, graine).Lignes();
+                    Assert.That(epingle, Is.Not.Empty, $"{ou} : le récit épinglé est vide");
+                    Assert.That(recit.Count, Is.EqualTo(epingle.Length), $"{ou} : le récit n'a plus le même nombre de lignes");
+                    for (int i = 0; i < epingle.Length; i++)
+                    {
+                        Assert.That(recit[i], Is.EqualTo(epingle[i]), $"{ou}, ligne {i + 1}");
+                    }
+                    compares++;
+                }
+            }
+            Assert.That(compares, Is.EqualTo(10), "dix récits compares : deux paires, cinq graines");
         }
 
         // ------------------------------- l'épreuve voit un récit faussé

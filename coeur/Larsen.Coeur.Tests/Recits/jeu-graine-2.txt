@@ -1,0 +1,46 @@
+série 1
+  salle 1 : serie-1-salle-3 ; promesse : objet de tout emplacement, au moins rare ; donné : hache-du-grand-ampli (arme, legendaire), équipé ; +10 cuivre ; bourse 10
+    portes : [1] objet talisman  [2] cuivre  → prise : 2
+  salle 2 : serie-1-salle-4 ; promesse : cuivre ; donné : rien ; +40 cuivre ; bourse 50
+    portes : [1] objet armure  [2] cuivre  → prise : 2
+  salle 3 : serie-1-salle-2 ; promesse : cuivre ; donné : rien ; +40 cuivre ; bourse 90
+    portes : [1] objet armure  [2] objet talisman  → prise : 1
+  salle 4 : serie-1-salle-1 ; promesse : objet armure ; donné : broigne-a-fusibles (armure, rare), équipé ; +10 cuivre ; bourse 100
+    portes : [1] vers la halte  → prise : 1
+halte après la série 1
+  étal : masse-de-ferraille (arme, commun) à 20 ; gilet-de-cuir-brut (armure, commun) à 20 ; amulette-a-diode (talisman, rare) à 45
+  achat : amulette-a-diode (-45 cuivre)
+  bourse en partant : 55
+  portes : [1] objet arme  [2] objet talisman  → prise : 2
+série 2
+  salle 1 : serie-2-salle-2 ; promesse : objet talisman ; donné : perle-de-verre (talisman, commun), équipé ; +10 cuivre ; bourse 65
+    portes : [1] objet talisman  [2] cuivre  → prise : 2
+  salle 2 : serie-2-salle-1 ; promesse : cuivre ; donné : rien ; +40 cuivre ; bourse 105
+    portes : [1] objet arme  [2] objet talisman  → prise : 2
+  salle 3 : serie-2-salle-3 ; promesse : objet talisman ; donné : oeil-du-haut-parleur (talisman, legendaire), laissé ; +10 cuivre ; bourse 115
+    portes : [1] objet talisman  [2] cuivre  → prise : 1
+  salle 4 : serie-2-salle-4 ; promesse : objet talisman ; donné : oeil-du-haut-parleur (talisman, legendaire), laissé ; +10 cuivre ; bourse 125
+    portes : [1] vers la halte  → prise : 1
+halte après la série 2
+  étal : masse-de-ferraille (arme, commun) à 20 ; gilet-de-cuir-brut (armure, commun) à 20 ; oeil-du-haut-parleur (talisman, legendaire) à 90
+  achat : masse-de-ferraille (-20 cuivre)
+  achat : gilet-de-cuir-brut (-20 cuivre)
+  reprise : gilet-de-cuir-brut (+20 cuivre)
+  bourse en partant : 105
+  portes : [1] objet armure  [2] objet talisman  → prise : 2
+série 3
+  salle 1 : serie-3-salle-4 ; promesse : objet talisman ; donné : amulette-a-diode (talisman, rare), laissé ; +10 cuivre ; bourse 115
+    portes : [1] objet talisman  [2] cuivre  → prise : 1
+  salle 2 : serie-3-salle-1 ; promesse : objet talisman ; donné : amulette-a-diode (talisman, rare), équipé ; +10 cuivre ; bourse 125
+    portes : [1] objet armure  [2] objet arme  → prise : 1
+  salle 3 : serie-3-salle-2 ; promesse : objet armure ; donné : gilet-de-cuir-brut (armure, commun), équipé ; +10 cuivre ; bourse 135
+    portes : [1] objet talisman  [2] objet armure  → prise : 2
+  salle 4 : serie-3-salle-3 ; promesse : objet armure ; donné : broigne-a-fusibles (armure, rare), équipé ; +10 cuivre ; bourse 145
+    portes : [1] vers la halte  → prise : 1
+halte après la série 3
+  étal : lance-a-bobine (arme, rare) à 45 ; gilet-de-cuir-brut (armure, commun) à 20 ; oeil-du-haut-parleur (talisman, legendaire) à 90
+  bourse en partant : 145
+  portes : [1] vers le boss  → prise : 1
+boss : BossDuJeu
+boss : vaincu
+fin : la run est finie ; bourse 145 ; porté : masse-de-ferraille, broigne-a-fusibles, amulette-a-diode
