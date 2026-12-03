@@ -21,6 +21,11 @@ plafond degats 5
 plafond dash 1.5
 plafond ultime 3
 
+# Les objets connus dès la première run, que le seuil peut donner : un commun,
+# un rare et un légendaire par emplacement. Les six autres se rencontrent à
+# l'étal.
+depart hache-rouillee marteau-ampli fendoir-hurlant cotte-de-fil cuirasse-a-rivets armure-des-choeurs jeton-de-cuivre corne-de-signal crane-a-lampes
+
 objet hache-rouillee : arme commun couches 0 degats 1
 objet tambour-de-poing : arme commun couches 0 ultime 1
 objet marteau-ampli : arme rare couches 1 degats 3

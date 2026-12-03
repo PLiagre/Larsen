@@ -13,7 +13,10 @@ namespace Larsen.Coeur
     /// emplacement qui en a encore un de libre, quand la bourse passe sous zéro ou ne suit pas les gains, les achats
     /// et les reprises, quand une porte mène au boss ailleurs qu'à la dernière halte, quand une run à boss finit sans
     /// l'avoir passé, quand le récit passe un boss que le plan n'a pas, ou quand le boss paie du cuivre ou un objet.
-    /// Un échantillon de zéro graine n'est jamais accepté.
+    /// Le répertoire du départ borne ce que le seuil donne et ce que les portes promettent : un objet donné hors de lui,
+    /// ou un objet gardé posé sur un seuil ou un étal, est une faute ; les rencontres sont les objets d'étal hors du
+    /// répertoire ; la run part en portant ses gardés, et garde à la fin au plus ce que le plan permet, parmi ce que le
+    /// héros portait. Un échantillon de zéro graine n'est jamais accepté.
     /// </summary>
     public sealed class EpreuveDeLaRun
     {
@@ -85,6 +88,7 @@ namespace Larsen.Coeur
             VerifierLesEtals(plan, butin, recit, fautes);
             VerifierLaBourse(plan, recit, fautes);
             VerifierLeBoss(plan, recit, fautes);
+            VerifierLeRepertoireEtLesGardes(plan, butin, recit, fautes);
             return fautes;
         }
 
@@ -175,6 +179,8 @@ namespace Larsen.Coeur
         // porté, au moins rare pour la première salle.
         private static void VerifierLesPortesEtLesPromesses(PlanDeRun plan, Butin butin, RecitDeRun recit, List<string> fautes)
         {
+            HashSet<string> tirables = Tirables(butin, recit);
+            HashSet<string> gardes = NomsDe(recit.GardesAuDepart);
             RecompenseDePorte? attendue = RecompenseDePorte.PremierObjet;
             for (int k = 0; k < recit.Salles.Count; k++)
             {
@@ -191,6 +197,14 @@ namespace Larsen.Coeur
                     fautes.Add($"{nom} promet {salle.Promesse} : la porte prise promettait {attendue.Value}");
                 }
                 VerifierLaPromesse(nom, salle, fautes);
+                if (salle.Donne != null && gardes.Contains(salle.Donne.Nom))
+                {
+                    fautes.Add($"{nom} pose {salle.Donne.Nom} sur le seuil : c'est un objet gardé, il ne se tire jamais de la run");
+                }
+                else if (salle.Donne != null && !tirables.Contains(salle.Donne.Nom))
+                {
+                    fautes.Add($"{nom} donne {salle.Donne.Nom}, hors du répertoire du départ de la run");
+                }
 
                 bool derniereDeLaSerie = salle.Serie >= 0 && salle.Serie < plan.Series.Count && salle.Rang == plan.Series[salle.Serie].SallesJouees - 1;
                 bool derniereDeLaRun = derniereDeLaSerie && salle.Serie == plan.Series.Count - 1;
@@ -209,7 +223,7 @@ namespace Larsen.Coeur
                     {
                         reserves.Add(salle.Donne);
                     }
-                    VerifierDesPortesVersDesSalles(nom, salle.Portes, butin, salle.EquipementAvant, reserves, fautes);
+                    VerifierDesPortesVersDesSalles(nom, salle.Portes, butin, salle.EquipementAvant, reserves, tirables, fautes);
                 }
                 VerifierLaPorteChoisie(nom, salle.Portes, salle.PorteChoisie, fautes);
                 attendue = PromesseDeLaPorte(salle.Portes, salle.PorteChoisie);
@@ -229,7 +243,7 @@ namespace Larsen.Coeur
                 {
                     reserves.Add(objet.Objet);
                 }
-                VerifierDesPortesVersDesSalles(nom, halte.Portes, butin, halte.EquipementEnArrivant, reserves, fautes);
+                VerifierDesPortesVersDesSalles(nom, halte.Portes, butin, halte.EquipementEnArrivant, reserves, tirables, fautes);
                 VerifierLaPorteChoisie(nom, halte.Portes, halte.PorteChoisie, fautes);
             }
         }
@@ -283,8 +297,10 @@ namespace Larsen.Coeur
         }
 
         // Une porte ne promet que ce qu'elle peut tenir : l'emplacement qu'elle promet a, quand elle est tirée, un objet
-        // ni porté ni réservé, d'une rareté de poids non nul. Une porte seule n'est permise que si aucun n'en a.
-        private static void VerifierDesPortesVersDesSalles(string nom, IReadOnlyList<PorteDeRun> portes, Butin butin, IReadOnlyList<Objet> equipement, IReadOnlyList<Objet> reserves, List<string> fautes)
+        // du répertoire, ni gardé, ni porté, ni réservé, d'une rareté de poids non nul. Une porte seule n'est permise que
+        // si aucun n'en a.
+        private static void VerifierDesPortesVersDesSalles(string nom, IReadOnlyList<PorteDeRun> portes, Butin butin, IReadOnlyList<Objet> equipement, IReadOnlyList<Objet> reserves,
+            HashSet<string> tirables, List<string> fautes)
         {
             if (portes.Count < 1 || portes.Count > 2)
             {
@@ -304,9 +320,9 @@ namespace Larsen.Coeur
                 {
                     fautes.Add($"{nom} ouvre une porte qui promet {recompense} : une porte promet un objet d'un emplacement du butin, ou du cuivre");
                 }
-                else if (recompense.Nature == NatureDeRecompense.Objet && !Tirable(butin, recompense.Emplacement!, equipement, reserves))
+                else if (recompense.Nature == NatureDeRecompense.Objet && !Tirable(butin, recompense.Emplacement!, equipement, reserves, tirables))
                 {
-                    fautes.Add($"{nom} ouvre une porte qui promet {recompense} : l'emplacement n'a plus d'objet ni porté ni réservé, elle ne peut pas tenir");
+                    fautes.Add($"{nom} ouvre une porte qui promet {recompense} : l'emplacement n'a plus d'objet du répertoire ni porté ni réservé, elle ne peut pas tenir");
                 }
             }
             if (portes.Count == 1)
@@ -317,7 +333,7 @@ namespace Larsen.Coeur
                 }
                 foreach (string emplacement in butin.Emplacements)
                 {
-                    if (Tirable(butin, emplacement, equipement, reserves))
+                    if (Tirable(butin, emplacement, equipement, reserves, tirables))
                     {
                         fautes.Add($"{nom} n'ouvre qu'une porte alors que l'emplacement {emplacement} peut encore donner un objet");
                         break;
@@ -339,9 +355,18 @@ namespace Larsen.Coeur
         }
 
         // Un objet par emplacement qui a encore un objet libre en arrivant, aucun pour les autres ; chacun au prix de sa
-        // rareté, et pas déjà porté.
+        // rareté, ni déjà porté ni gardé. L'étal tire dans tout le butin, répertoire ou non, sans les objets gardés.
         private static void VerifierLesEtals(PlanDeRun plan, Butin butin, RecitDeRun recit, List<string> fautes)
         {
+            HashSet<string> gardes = NomsDe(recit.GardesAuDepart);
+            var vendables = new HashSet<string>();
+            foreach (Objet objet in butin.Objets)
+            {
+                if (!gardes.Contains(objet.Nom))
+                {
+                    vendables.Add(objet.Nom);
+                }
+            }
             for (int h = 0; h < recit.Haltes.Count; h++)
             {
                 HalteJouee halte = recit.Haltes[h];
@@ -353,7 +378,7 @@ namespace Larsen.Coeur
                     {
                         nombre += objet.Objet.Emplacement == emplacement ? 1 : 0;
                     }
-                    int attendu = Tirable(butin, emplacement, halte.EquipementEnArrivant, new Objet[0]) ? 1 : 0;
+                    int attendu = Tirable(butin, emplacement, halte.EquipementEnArrivant, new Objet[0], vendables) ? 1 : 0;
                     if (nombre != attendu)
                     {
                         fautes.Add($"{nom} a {nombre.ToString(Invariante)} objet(s) pour l'emplacement {emplacement} : il en faut {attendu.ToString(Invariante)}");
@@ -369,6 +394,10 @@ namespace Larsen.Coeur
                     if (Contient(halte.EquipementEnArrivant, objet.Objet))
                     {
                         fautes.Add($"{nom} vend {objet.Objet.Nom}, déjà porté");
+                    }
+                    if (gardes.Contains(objet.Objet.Nom))
+                    {
+                        fautes.Add($"{nom} vend {objet.Objet.Nom} : c'est un objet gardé, il ne se tire jamais de la run");
                     }
                 }
             }
@@ -543,6 +572,180 @@ namespace Larsen.Coeur
             }
         }
 
+        // Les rencontres sont les objets d'étal hors du répertoire du départ, chacun une fois. La run part en portant ses
+        // gardés, au plus ce que le plan permet ; elle garde à la fin au plus ce que le plan permet, chacun une fois et
+        // parmi ce que le héros portait. Ce qu'il portait à la fin se déduit du récit : ce qu'il portait en quittant la
+        // dernière salle ou la dernière halte jouée, ou ses gardés s'il est tombé avant d'en quitter une ; c'est aussi
+        // ce qu'il garde en main quand la run est finie. Une run en cours ne garde rien.
+        private static void VerifierLeRepertoireEtLesGardes(PlanDeRun plan, Butin butin, RecitDeRun recit, List<string> fautes)
+        {
+            HashSet<string> connus = recit.Repertoire == null ? NomsDe(butin.Objets) : NomsDe(recit.Repertoire);
+            var attendues = new List<string>();
+            foreach (HalteJouee halte in recit.Haltes)
+            {
+                foreach (ObjetDEtal objet in halte.Etal)
+                {
+                    if (!connus.Contains(objet.Objet.Nom) && !attendues.Contains(objet.Objet.Nom))
+                    {
+                        attendues.Add(objet.Objet.Nom);
+                    }
+                }
+            }
+            var rencontres = new List<string>();
+            foreach (Objet objet in recit.Rencontres)
+            {
+                rencontres.Add(objet.Nom);
+            }
+            attendues.Sort(StringComparer.Ordinal);
+            rencontres.Sort(StringComparer.Ordinal);
+            if (string.Join(", ", attendues) != string.Join(", ", rencontres))
+            {
+                fautes.Add($"la run dit avoir rencontré {Lister(rencontres)} : ses étals ont dressé hors du répertoire {Lister(attendues)}");
+            }
+
+            if (recit.GardesAuDepart.Count > plan.Garde)
+            {
+                fautes.Add($"la run part en portant {recit.GardesAuDepart.Count.ToString(Invariante)} objet(s) gardé(s) : le plan n'en laisse garder que {plan.Garde.ToString(Invariante)}");
+            }
+            IReadOnlyList<Objet>? auDepart = recit.Salles.Count > 0 ? recit.Salles[0].EquipementAvant : recit.Fin != FinDeRun.EnCours ? recit.PorteALaFin : null;
+            if (auDepart != null)
+            {
+                HashSet<string> portes = NomsDe(auDepart);
+                foreach (Objet garde in recit.GardesAuDepart)
+                {
+                    if (!portes.Contains(garde.Nom))
+                    {
+                        fautes.Add($"la run ne part pas en portant {garde.Nom}, gardé de la run d'avant");
+                    }
+                }
+            }
+
+            if (recit.Fin == FinDeRun.EnCours && recit.Gardes.Count > 0)
+            {
+                fautes.Add("la run en cours garde déjà des objets : on garde à la fin");
+            }
+            if (recit.Gardes.Count > plan.Garde)
+            {
+                fautes.Add($"la run garde {recit.Gardes.Count.ToString(Invariante)} objet(s) : le plan n'en laisse garder que {plan.Garde.ToString(Invariante)}");
+            }
+            HashSet<string> porteALaFin = NomsDe(recit.PorteALaFin);
+            var vus = new HashSet<string>();
+            foreach (Objet garde in recit.Gardes)
+            {
+                if (!vus.Add(garde.Nom))
+                {
+                    fautes.Add($"la run garde {garde.Nom} deux fois");
+                }
+                if (!porteALaFin.Contains(garde.Nom))
+                {
+                    fautes.Add($"la run garde {garde.Nom}, que le héros ne portait pas à la fin");
+                }
+            }
+            if (recit.Fin != FinDeRun.EnCours)
+            {
+                List<string> deduit = PorteEnQuittantLeDernierLieu(recit);
+                var dit = new List<string>(porteALaFin);
+                deduit.Sort(StringComparer.Ordinal);
+                dit.Sort(StringComparer.Ordinal);
+                if (string.Join(", ", deduit) != string.Join(", ", dit))
+                {
+                    fautes.Add($"la run dit que le héros portait {Lister(dit)} à la fin : ses salles et ses haltes donnent {Lister(deduit)}");
+                }
+            }
+            if (recit.Fin == FinDeRun.Finie)
+            {
+                var final = new List<string>();
+                foreach (Objet objet in recit.EquipementFinal)
+                {
+                    final.Add(objet.Nom);
+                }
+                var porte = new List<string>(porteALaFin);
+                final.Sort(StringComparer.Ordinal);
+                porte.Sort(StringComparer.Ordinal);
+                if (string.Join(", ", final) != string.Join(", ", porte))
+                {
+                    fautes.Add($"la run finie dit que le héros portait {Lister(porte)} à la fin : il finit avec {Lister(final)}");
+                }
+            }
+        }
+
+        // Les noms de ce que le héros porte en quittant le dernier lieu joué du récit. Après une salle : ce qu'il portait
+        // en la nettoyant, l'emplacement de l'objet du seuil changé s'il l'a équipé (le seuil n'échange que cet
+        // emplacement). Après une halte : ce qu'il portait en arrivant, changé par ses achats et ses reprises. Sans lieu
+        // quitté : ses gardés du départ.
+        private static List<string> PorteEnQuittantLeDernierLieu(RecitDeRun recit)
+        {
+            var porte = new Dictionary<string, string>();
+            SalleJouee? salle = recit.Salles.Count > 0 ? recit.Salles[recit.Salles.Count - 1] : null;
+            HalteJouee? halte = recit.Haltes.Count > 0 ? recit.Haltes[recit.Haltes.Count - 1] : null;
+            if (halte != null && (salle == null || halte.ApresSerie >= salle.Serie))
+            {
+                foreach (Objet objet in halte.EquipementEnArrivant)
+                {
+                    porte[objet.Emplacement] = objet.Nom;
+                }
+                var avantLAchat = new Dictionary<string, string?>();
+                foreach (OperationDEtal operation in halte.Operations)
+                {
+                    string emplacement = operation.Objet.Emplacement;
+                    if (operation.Nature == NatureDOperation.Achat)
+                    {
+                        avantLAchat[emplacement] = porte.TryGetValue(emplacement, out string? ancien) ? ancien : null;
+                        porte[emplacement] = operation.Objet.Nom;
+                    }
+                    else if (avantLAchat.TryGetValue(emplacement, out string? ancien) && ancien != null)
+                    {
+                        porte[emplacement] = ancien;
+                    }
+                    else
+                    {
+                        porte.Remove(emplacement);
+                    }
+                }
+            }
+            else if (salle != null)
+            {
+                foreach (Objet objet in salle.EquipementAvant)
+                {
+                    porte[objet.Emplacement] = objet.Nom;
+                }
+                if (salle.Donne != null && salle.Equipe)
+                {
+                    porte[salle.Donne.Emplacement] = salle.Donne.Nom;
+                }
+            }
+            else
+            {
+                foreach (Objet objet in recit.GardesAuDepart)
+                {
+                    porte[objet.Emplacement] = objet.Nom;
+                }
+            }
+            return new List<string>(porte.Values);
+        }
+
+        // Les noms des objets que le seuil et les portes peuvent tirer : le répertoire du départ, ou tout le butin quand le
+        // récit ne le dit pas, sans les objets gardés.
+        private static HashSet<string> Tirables(Butin butin, RecitDeRun recit)
+        {
+            HashSet<string> tirables = recit.Repertoire == null ? NomsDe(butin.Objets) : NomsDe(recit.Repertoire);
+            foreach (Objet garde in recit.GardesAuDepart)
+            {
+                tirables.Remove(garde.Nom);
+            }
+            return tirables;
+        }
+
+        private static HashSet<string> NomsDe(IReadOnlyList<Objet> objets)
+        {
+            var noms = new HashSet<string>();
+            foreach (Objet objet in objets)
+            {
+                noms.Add(objet.Nom);
+            }
+            return noms;
+        }
+
         private static string Lister(List<string> noms) => noms.Count == 0 ? "rien" : string.Join(", ", noms);
 
         // La série la plus avancée que la run a entamée : celle de sa dernière salle, ou celle où le héros est tombé.
@@ -556,13 +759,13 @@ namespace Larsen.Coeur
             return serie;
         }
 
-        // Vrai si l'emplacement a un objet du butin ni porté ni réservé, d'une rareté de poids non nul. Les objets se
-        // comparent par leur nom, unique dans un butin : le récit peut venir d'une autre lecture du même fichier.
-        private static bool Tirable(Butin butin, string emplacement, IReadOnlyList<Objet> equipement, IReadOnlyList<Objet> reserves)
+        // Vrai si l'emplacement a un objet parmi les noms admis, ni porté ni réservé, d'une rareté de poids non nul. Les
+        // objets se comparent par leur nom, unique dans un butin : le récit peut venir d'une autre lecture du même fichier.
+        private static bool Tirable(Butin butin, string emplacement, IReadOnlyList<Objet> equipement, IReadOnlyList<Objet> reserves, HashSet<string> admis)
         {
             foreach (Objet objet in butin.Objets)
             {
-                if (objet.Emplacement == emplacement && butin.Poids(objet.Rarete) > 0 && !NomParmi(equipement, objet.Nom) && !NomParmi(reserves, objet.Nom))
+                if (objet.Emplacement == emplacement && admis.Contains(objet.Nom) && butin.Poids(objet.Rarete) > 0 && !NomParmi(equipement, objet.Nom) && !NomParmi(reserves, objet.Nom))
                 {
                     return true;
                 }

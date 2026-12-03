@@ -17,3 +17,7 @@ prix legendaire 90
 
 # Le boss, après la halte qui suit la dernière série ; il ne paie rien. Son nom est à revoir avec ses phases.
 boss hurleur-de-fonte
+
+# Le héros garde au plus un objet parmi ceux qu'il porte à la fin d'une run ;
+# la run suivante part en le portant.
+garde 1
