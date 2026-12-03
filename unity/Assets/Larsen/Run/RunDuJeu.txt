@@ -21,3 +21,17 @@ garde 1
 
 # Le boss, après la halte qui suit la dernière série, nommé par son fichier (Boss/BossDuJeu.txt) ; il ne paie rien.
 boss BossDuJeu
+
+# Les contraintes que le joueur peut prendre une fois le premier boss vaincu, une par ligne, dans l'ordre où les pierres
+# se dressent : « contrainte <nom> : <effet> <valeur> », un seul effet chiffré parmi quatre. Les facteurs s'écrivent avec
+# un point. Les mêmes chiffres que le fichier d'essai du cœur, à revoir manette en main.
+contrainte ennemis-endurcis : vie-des-ennemis 1.5
+contrainte coups-lourds : degats-recus 1
+contrainte halte-seche : soin-de-la-halte 2
+contrainte vagues-pressees : delai-des-vagues 0.5
+
+# Le meilleur butin : les poids des raretés d'une run selon le nombre de contraintes prises. Sans contrainte, les
+# poids du fichier d'objets (Butin/ObjetsDuJeu.txt) ; la dernière ligne fait plafond.
+butin 1 : commun 45 rare 40 legendaire 15
+butin 2 : commun 30 rare 50 legendaire 20
+butin 3 : commun 15 rare 60 legendaire 25

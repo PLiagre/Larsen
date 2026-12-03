@@ -5115,15 +5115,22 @@ Le jeu enregistre l'état du joueur (« Le répertoire ») dans le fichier du jo
   objets de départ, rien de gardé, et le journal le dit (`SAUVEGARDE : …`). Une
   ligne qui nomme un objet que le butin ne connaît plus est ignorée, et le journal
   la nomme ; un objet gardé au-delà de ce que le fichier de run laisse garder
-  reste connu sans être gardé, et le journal le dit. Le reste se juge par le cœur,
-  sans rien corriger en silence.
-- **L'écriture**, à chaque rencontre et à chaque choix : à l'image où la run entre
-  dans une halte (le répertoire du départ grandi des objets que l'étal fait
-  rencontrer, avec l'objet gardé du départ : quitter en pleine run garde celui
-  d'avant), à l'image où la fin de la run est notée (le choix d'office), à chaque
-  changement du choix, et à la relance (l'état de la run suivante). Le dossier se
-  crée s'il manque ; un fichier qui ne s'écrit pas est dit au journal, et le jeu
-  continue.
+  reste connu sans être gardé, et le journal le dit ; **une contrainte que le
+  fichier de run ne déclare plus est ignorée**, et le journal la nomme, comme un
+  objet disparu. Le reste se juge par le cœur, avec le fichier de run, sans rien
+  corriger en silence. **Un fichier d'avant les victoires et les contraintes**
+  (sans ligne `victoires` ni `contrainte`) se lit tel quel : son répertoire et
+  son objet gardé restent, 0 victoire, aucune contrainte.
+- **L'écriture**, à chaque rencontre, à chaque choix et à chaque contrainte : à
+  l'image où la run entre dans une halte (le répertoire du départ grandi des
+  objets que l'étal fait rencontrer, avec l'objet gardé du départ : quitter en
+  pleine run garde celui d'avant), à l'image où la fin de la run est notée (le
+  choix d'office), à chaque changement du choix, à la relance (l'état de la run
+  suivante), et à chaque contrainte prise ou laissée avant le cercle. Tout ce qui
+  s'écrit pendant une run ou à sa fin garde les victoires et les contraintes du
+  départ ; **la victoire s'écrit à l'image où le boss de la run tombe**, avant la
+  relance : quitter le jeu sur l'écran de fin la garde. Le dossier se crée s'il
+  manque ; un fichier qui ne s'écrit pas est dit au journal, et le jeu continue.
 
 ### Le répertoire en scène
 
@@ -6294,6 +6301,17 @@ place, sans chargement.
 - **La mort** clôt la run (« La mort et la relance »), au boss aussi
   (`Run.Mourir`) : la suivante repart du cercle de la première salle, la bourse
   vide et les cases aussi, sauf celle de l'objet gardé, sur une graine neuve.
+  Elle n'ajoute aucune victoire, et les contraintes prises restent pour la
+  suivante.
+- **Les contraintes de la run.** La run part sous les contraintes que l'état du
+  joueur porte (« Les contraintes ») et les garde jusqu'à sa fin ;
+  `ControleDeLaRun.Contraintes` les dit, dans l'ordre du fichier de run, et, hors
+  d'une run, celles que l'état porte pour la suivante. Une fois le boss vaincu au
+  bout d'une run, et tant que la run n'est pas partie
+  (`PeutChoisirDesContraintes`), `Basculer` prend une contrainte du fichier de run
+  ou la laisse : l'état garde ses contraintes dans l'ordre du fichier, et
+  s'enregistre tout de suite. Sans victoire, pendant une run, ou pour un nom que
+  le fichier ne déclare pas, rien ne change.
 - **La fin d'une run** (le héros tombé, ou la run finie) est notée à l'image où
   elle arrive (`ControleDeLaRun.NoterLaFin`) : `ObjetsDeLaFin` sont les objets
   que le héros porte, dans l'ordre des emplacements (aucun quand le fichier de
@@ -6303,8 +6321,10 @@ place, sans chargement.
   le cœur (`Run.Garder`), et l'état qui en sort est celui de la run suivante.
 - **La fin.** La run est finie à la chute du boss que la run a engagé
   (`Run.VaincreLeBoss`) ; sans boss dans le plan, après la dernière porte, comme
-  avant. Le boss vaincu ne donne rien de plus que l'écran de fin, et celui d'un
-  boss engagé par son cercle ne finit aucune run. À la fin, l'écran de fin
+  avant. Le boss vaincu ne donne rien de plus que l'écran de fin et **une
+  victoire**, que l'état du joueur compte à l'image de sa chute : la fin y est
+  notée, et le fichier du joueur l'enregistre avant la relance. Celui d'un boss
+  engagé par son cercle ne finit aucune run et ne compte aucune victoire. À la fin, l'écran de fin
   s'ouvre (« L'écran de fin »), les portes ne se repèrent plus au bord de
   l'écran, le bandeau, le panneau des commandes et les mots des portes se
   taisent.
@@ -6337,6 +6357,28 @@ est à revoir avec le propriétaire : le fichier d'essai du cœur nomme son boss
 | 1 | 4 | `serie-1-salle-1` à `serie-1-salle-4` |
 | 2 | 4 | `serie-2-salle-1` à `serie-2-salle-4` |
 | 3 | 4 | `serie-3-salle-1` à `serie-3-salle-4` |
+
+Il reprend aussi les quatre contraintes et les trois lignes de meilleur butin du
+fichier d'essai (« Les contraintes »), aux mêmes chiffres et dans le même
+ordre : c'est l'ordre où le joueur les trouve devant le cercle. Sa première
+ligne de butin paie mieux que le fichier d'objets du jeu (60 / 30 / 10, comme
+l'essai) : la scène le juge à la préparation de la run, et un fichier qui ne le
+fait pas est refusé (`RUN : …`), pour que le cercle ne lance jamais une run que
+le cœur refuserait. Un test garde ces deux tableaux égaux au fichier, et ses
+contraintes et ses poids égaux à ceux de l'essai.
+
+| ligne | effet | valeur |
+|---|---|---|
+| `contrainte ennemis-endurcis` | `vie-des-ennemis` | 1,5 |
+| `contrainte coups-lourds` | `degats-recus` | 1 |
+| `contrainte halte-seche` | `soin-de-la-halte` | 2 |
+| `contrainte vagues-pressees` | `delai-des-vagues` | 0,5 |
+
+| ligne | commun | rare | légendaire |
+|---|---|---|---|
+| `butin 1` | 45 | 40 | 15 |
+| `butin 2` | 30 | 50 | 20 |
+| `butin 3` | 15 | 60 | 25 |
 
 ### La bourse à l'écran
 

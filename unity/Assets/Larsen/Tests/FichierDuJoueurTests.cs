@@ -48,7 +48,7 @@ namespace Larsen.Tests
         void EstUnDepart(string ou)
         {
             Assert.That(run.EtatDuJoueur.Repertoire.Select(o => o.Nom), Is.EquivalentTo(Butin.Depart.Select(o => o.Nom)), ou + " : le répertoire n'est pas celui du départ du butin");
-            Assert.That(run.EtatDuJoueur.Repertoire, Has.Count.EqualTo(9), ou + " : le départ du butin n'a pas neuf objets");
+            Assert.That(run.EtatDuJoueur.Repertoire.Count, Is.EqualTo(9), ou + " : le départ du butin n'a pas neuf objets");
             Assert.That(run.EtatDuJoueur.Gardes, Is.Empty, ou + " : un objet est gardé");
             Assert.That(equipement.Equipement.Portes, Is.Empty, ou + " : le héros porte un objet");
             Assert.That(run.FichierDuJoueurLu, Is.False, ou + " : le fichier est dit lu");
