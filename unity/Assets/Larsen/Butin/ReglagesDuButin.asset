@@ -47,3 +47,10 @@ MonoBehaviour:
   hauteurDUneRangeeDuNomGarde: 30
   couleurDuCadreDuChoix: {r: 0.55, g: 0.85, b: 1, a: 1}
   rangeesDesEmplacements: 3
+  coteDUneCaseDuRepertoire: 56
+  largeurDUnePlaceDuRepertoire: 270
+  ecartEntreLesPlacesDuRepertoire: 30
+  ecartSousLaCaseDuRepertoire: 8
+  ecartEntreLesRangeesDuRepertoire: 20
+  rangeesDuNomDuRepertoire: 1
+  couleurDUnObjetInconnu: {r: 0.12, g: 0.15, b: 0.2, a: 1}

@@ -81,5 +81,21 @@ namespace Larsen
         [Header("La pause")]
         [Tooltip("rangées : les rangées de texte réservées aux emplacements dans la pause, une par emplacement")]
         public int rangeesDesEmplacements;
+
+        [Header("Le répertoire, dans la pause")]
+        [Tooltip("unités de la toile (un pixel à la hauteur de référence) : le côté de la case d'un objet sur la page du répertoire")]
+        public float coteDUneCaseDuRepertoire;
+        [Tooltip("unités de la toile : la largeur de la place d'un objet sur la page du répertoire, celle de son nom")]
+        public float largeurDUnePlaceDuRepertoire;
+        [Tooltip("unités de la toile : l'écart entre deux places d'une même rangée")]
+        public float ecartEntreLesPlacesDuRepertoire;
+        [Tooltip("unités de la toile : entre le bas de la case et le haut du nom")]
+        public float ecartSousLaCaseDuRepertoire;
+        [Tooltip("unités de la toile : l'écart entre deux rangées d'emplacements")]
+        public float ecartEntreLesRangeesDuRepertoire;
+        [Tooltip("rangées : les rangées de texte réservées au nom d'un objet, à la hauteur de rangée et à la taille de texte de la page")]
+        public int rangeesDuNomDuRepertoire;
+        [Tooltip("la couleur de la case d'un objet que le joueur ne connaît pas encore : froide, jamais celle du danger")]
+        public Color couleurDUnObjetInconnu;
     }
 }

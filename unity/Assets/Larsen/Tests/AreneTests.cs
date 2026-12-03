@@ -284,6 +284,7 @@ namespace Larsen.Tests
                 Assert.That(run.seuil, Is.SameAs(Dans<ButinDuSeuil>(scene)[0]), "la run ne pose pas ses objets sur le seuil de la scène");
                 Assert.That(Dans<Relance>(scene)[0].run, Is.SameAs(run), "la relance ne clôt pas la run de la scène");
                 Assert.That(Dans<ComboDuHeros>(scene)[0].run, Is.SameAs(run), "le combo ne sait pas quand la run de la scène est à la halte : il y fondrait");
+                Assert.That(Dans<EcranDuTemps>(scene)[0].run, Is.SameAs(run), "la pause ne lit pas le répertoire de la run de la scène : la page Répertoire ne s'ouvrirait pas");
                 var marchands = Dans<MarchandDeLaHalte>(scene);
                 Assert.That(marchands, Has.Length.EqualTo(1), "l'arène doit porter un seul marchand");
                 var marchand = marchands[0];

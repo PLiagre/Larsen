@@ -386,6 +386,7 @@ MonoBehaviour:
   combo: {fileID: 1500000003}
   equipement: {fileID: 2300000003}
   reglagesDuButin: {fileID: 11400000, guid: 930c80a4370d4ef5b7b486ec94de93cb, type: 2}
+  run: {fileID: 2400000003}
 --- !u!4 &693600785
 Transform:
   m_ObjectHideFlags: 0

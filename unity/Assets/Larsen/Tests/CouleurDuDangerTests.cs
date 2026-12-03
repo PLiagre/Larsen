@@ -619,6 +619,29 @@ namespace Larsen.Tests
             Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(1), "un cadre du choix rouge n'est pas vu");
         }
 
+        // La case d'un objet inconnu sur la page du répertoire de la pause est lue dans les réglages du butin, entre dans le
+        // parcours de l'écran, est froide et sombre (ni celle du panneau, ni celle d'une case vide), et ne se lit pas comme le
+        // danger ; la même couleur rendue rouge serait vue.
+        [Test]
+        public void LaCouleurDUnObjetInconnuEstLueEtNEstPasDeLaFamilleDuDanger()
+        {
+            string chemin = ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES;
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(chemin);
+            Assert.That(asset, Is.Not.Null, "les réglages du butin ne sont pas à " + chemin);
+            string ou = chemin + " couleurDUnObjetInconnu";
+            Assert.That(asset.couleurDUnObjetInconnu.a, Is.GreaterThan(0f), "la couleur de l'inconnu est transparente : elle ne se voit pas, le contrôle ne prouve rien");
+            Assert.That(asset.couleurDUnObjetInconnu.b, Is.GreaterThan(asset.couleurDUnObjetInconnu.r), "la couleur de l'inconnu n'est pas froide");
+
+            var vue = CouleursDeLEcran().Where(c => c.ou == ou).ToList();
+            Assert.That(vue, Has.Count.EqualTo(1), "le parcours de l'écran ne lit pas " + ou + " : le contrôle ne prouve rien");
+            Assert.That(vue[0].couleur, Is.EqualTo(asset.couleurDUnObjetInconnu), "le parcours de l'écran lit une autre couleur pour " + ou);
+            var fautes = Fautes(vue, CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "la case d'un objet inconnu se lit comme le danger :\n" + string.Join("\n", fautes));
+
+            var rouge = new List<(string ou, Color couleur)> { (ou, new Color(1, 0.2f, 0.1f)) };
+            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(1), "une case d'objet inconnu rouge n'est pas vue");
+        }
+
         // Les quatre couleurs des réglages de la run en scène (le compteur de la bourse, le texte et le fond des mots des
         // portes, le plateau de l'étal) sont lues, et aucune ne se lit comme le danger ; la même couleur rendue rouge serait
         // vue.

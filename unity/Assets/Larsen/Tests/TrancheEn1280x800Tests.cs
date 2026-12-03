@@ -924,6 +924,7 @@ namespace Larsen.Tests
             pause.combo = combo;
             pause.equipement = equipement;
             pause.reglagesDuButin = reglagesDuButin;
+            pause.run = run;
             pause.Quitter = () => { };
 
             mots.boss = boss;
@@ -1128,22 +1129,33 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void SousLaPauseEtSurSaPageDesCommandesLesTextesSontALaTailleMinimale()
+        public void SousLaPauseEtSurSesPagesLesTextesSontALaTailleMinimale()
         {
             Monter();
+            UtiliserUnFichierDuJoueur(null);
             EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
             pause.Ouvrir();
             Rafraichir();
             Assert.That(pause.Ouvert, Is.True, "la pause ne s'ouvre pas");
             Assert.That(pause.PageOuverte, Is.False);
             Verifier("la pause", pause.Titre, pause.PhraseDuCombat, pause.Emplacements, pause.NomDeLaLigne(LigneDeLEcran.Tolerance), pause.PhraseDeLaLigne(LigneDeLEcran.Tolerance),
-                pause.NomDeLaLigne(LigneDeLEcran.RetardDuSon), pause.NomDeLaLigne(LigneDeLEcran.Quitter), pause.Aide);
+                pause.NomDeLaLigne(LigneDeLEcran.RetardDuSon), pause.NomDeLaLigne(LigneDeLEcran.Repertoire), pause.NomDeLaLigne(LigneDeLEcran.Quitter), pause.Aide);
 
             pause.OuvrirLaPage();
             Rafraichir();
             Assert.That(pause.PageOuverte, Is.True, "la page des commandes ne s'ouvre pas");
             Assert.That(pause.TextesDeLaPage, Is.Not.Empty, "la page n'a aucun texte : la preuve ne prouve rien");
             Verifier("la page des commandes", new[] { pause.TitreDeLaPage, pause.RetourDeLaPage }.Concat(pause.TextesDeLaPage).ToArray());
+
+            // La page du répertoire, aux noms des objets connus : ceux des objets inconnus sont vides, donc non comptés.
+            pause.FermerLaPage();
+            pause.OuvrirLaPageDuRepertoire();
+            Rafraichir();
+            Assert.That(pause.PageDuRepertoireOuverte, Is.True, "la page du répertoire ne s'ouvre pas");
+            var noms = pause.NomsDuRepertoire.Where(n => n.text.Length > 0).ToArray();
+            Assert.That(noms, Is.Not.Empty, "la page n'a aucun nom d'objet connu : la preuve ne prouve rien");
+            Assert.That(noms.Length, Is.LessThan(pause.NomsDuRepertoire.Count), "la page n'a aucun objet inconnu : la preuve ne prouve pas les cases sans nom");
+            Verifier("la page du répertoire", new[] { pause.TitreDuRepertoire, pause.CompteDuRepertoire, pause.RetourDuRepertoire }.Concat(noms).ToArray());
         }
     }
 }

@@ -925,10 +925,10 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   (`ReglagesDuButin`, une par emplacement) : la hauteur du panneau ne dépend pas
   de ce que le héros porte. Il se refait à chaque ouverture. Sans équipement
   relié à la pause, il n'y a ni texte ni rangées.
-- **Cinq lignes** : Reprendre (choisie à l'ouverture, sauf au premier lancement,
+- **Six lignes** : Reprendre (choisie à l'ouverture, sauf au premier lancement,
   qui s'ouvre sur Retard du son : « Le premier lancement », plus bas), Tolérance du geste,
-  Retard du son, Commandes et règles, Quitter le jeu. Monter et descendre font
-  le tour.
+  Retard du son, Commandes et règles, Répertoire, Quitter le jeu. Monter et
+  descendre font le tour.
 - **La page « Commandes et règles ».** Valider sa ligne (ou cliquer dessus)
   ouvre sa page à la place du panneau des lignes : à gauche, chaque ligne du
   panneau des commandes (« Les légendes de l'arène »), tirée des liaisons
@@ -945,6 +945,31 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   (`hauteurDUneRangeeDeLaPage`, celles que les réglages du héros lui réservent) : la hauteur
   de la page se calcule des réglages, et ses textes y tiennent de 1280 × 720 à
   1920 × 1080 et sur le Steam Deck (1280 × 800).
+- **La page « Répertoire ».** Valider sa ligne (ou cliquer dessus) ouvre sa page
+  à la place du panneau des lignes, opaque et centrée comme la page des
+  commandes, de même largeur et de mêmes marges. Elle porte, sous son titre, une
+  rangée par emplacement du butin de la run (`ControleDeLaRun`, reliée à la
+  pause), dans l'ordre du butin : une case par objet de l'emplacement, dans
+  l'ordre du butin, la rangée centrée. Un objet que le joueur connaît (son
+  répertoire : « Le répertoire en scène ») a une case de la couleur de sa
+  rareté (`couleursDesRaretes`) et son nom dessous, celui du fichier d'objets
+  sans ses tirets ; un objet qu'il ne connaît pas a une case de la couleur
+  `couleurDUnObjetInconnu` et pas de nom : la page ne dit ni son nom, ni sa
+  rareté. Dessous, le compte des objets connus sur ceux du butin (« 10 sur
+  15 »), puis comment revenir, tiré des liaisons. La page est refaite à chaque
+  ouverture : un objet que l'étal d'une halte vient de faire rencontrer y est
+  compté dès l'ouverture suivante. Elle se ferme comme la page des commandes :
+  valider, cliquer, Échap, Start ou le bouton est la referment sur sa ligne, la
+  pause restée ouverte ; monter ou descendre dessous ne change pas de ligne ;
+  fermer la pause la referme aussi. Une seule page est ouverte à la fois : en
+  ouvrir une quand l'autre l'est la remplace. Sans run reliée, sans butin lu ou
+  sans réglages du butin, la page ne s'ouvre pas, le panneau des lignes reste et
+  le journal le dit (`PAUSE : …`). Les tailles de la page sont en unités de la
+  toile et viennent de `ReglagesDuButin` (« Les réglages du seuil »), celles de
+  ses textes et sa hauteur de rangée des réglages du temps ; la hauteur de la
+  page se calcule des réglages et des rangées, et elle tient de 1280 × 720 à
+  1920 × 1080 et sur le Steam Deck (1280 × 800), les quinze objets connus et
+  tous leurs noms montrés.
 - **Les entrées, par matériel.**
   - Choisir : flèches haut et bas, Z et S (lues à leur place sur le clavier),
     croix, stick gauche.
@@ -1100,7 +1125,7 @@ revoir manette en main.
 | taille de la ligne des touches | `tailleDeLAide` | 24 points |
 | largeur du panneau | `largeurDuPanneau` | 1200 unités de la toile |
 | marge du panneau | `margeDuPanneau` | 48 unités |
-| écart entre deux lignes | `ecartEntreLesLignes` | 18 unités |
+| écart entre deux lignes | `ecartEntreLesLignes` | 10 unités |
 | largeur d'une flèche ◄ ► | `largeurDesFleches` | 64 unités |
 | hauteur d'une rangée de phrase | `hauteurDUneRangeeDePhrase` | 30 unités |
 | rangées de la phrase de la tolérance | `rangeesDeLaPhraseDeLaTolerance` | 3 rangées |
@@ -1117,6 +1142,11 @@ revoir manette en main.
 | rangées de la ligne du retour | `rangeesDuRetourDeLaPage` | 1 rangée |
 | largeur de référence de la toile | `largeurDeReference` | 1920 pixels |
 | hauteur de référence de la toile | `hauteurDeReference` | 1080 pixels : une unité vaut un pixel à cette hauteur |
+
+**À revoir à la démo** : l'écart entre deux lignes est passé de 18 à 10 unités pour que
+la pause à six lignes tienne dans la toile de 1080 unités ; il resserre aussi les
+lignes de l'écran de mort et de l'écran de fin. L'autre levier serait de retirer
+des rangées réservées aux phrases de la pause.
 
 ### Ses preuves
 
@@ -1172,7 +1202,9 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   - `EntreesDuTempsTests` : les liaisons, Entrée qui valide comme Espace, une
     poussée du stick = une pression, le seuil de la donnée, la molette, la
     description qui suit une liaison changée ;
-  - `EcranDuTempsTests` : les cinq lignes, la tolérance dans ses bornes, la
+  - `EcranDuTempsTests` : les six lignes (« Répertoire » juste avant « Quitter le
+    jeu » et juste après « Commandes et règles », le tour dans les deux sens),
+    la tolérance dans ses bornes, la
     molette et ◄ ►, le clic, le calibrage, quitter et sa confirmation, les
     phrases, la ligne des touches, le panneau opaque qui couvre le texte aux
     deux tailles ; le retard réglé à la main (un cran par pression, borné,
@@ -1217,7 +1249,35 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     flèche, à la souris et à la manette, chaque pression traversant les
     liaisons, la première abandonnant une mesure en cours, le fichier relu au
     bon nombre de crans ; la page « Commandes et règles » ouverte et refermée
-    à chaque matériel ; une liaison retirée fait échouer son matériel ;
+    à chaque matériel (la manette y monte de trois lignes depuis « Reprendre ») ;
+    une liaison retirée fait échouer son matériel ;
+  - `PageDuRepertoireTests`, sur la scène de la run en essai, avec un fichier du
+    joueur à soi (rouge d'abord : sans la sixième ligne, valider « Répertoire »
+    n'ouvre rien) : un fichier qui connaît dix objets (les neuf de départ et
+    `faux-a-cable`) ouvre la page à la place du panneau, en trois rangées de cinq
+    cases dans l'ordre du butin, chaque rangée centrée ; chaque objet connu a la
+    couleur de sa rareté et son nom sous la case, chacun des cinq inconnus la
+    couleur de l'inconnu (qui n'est ni celle d'une case vide, ni celle du panneau,
+    ni d'une rareté) et pas de nom ; le compte dit « 10 sur 15 », le retour nomme
+    les touches des liaisons ; valider, cliquer, reprendre et ouvrir referment la
+    page sur sa ligne, monter ou descendre dessous ne change pas de ligne, fermer
+    la pause referme la page, un clic sur la ligne l'ouvre ; une seule page est
+    ouverte à la fois, dans les deux sens ; partie d'un répertoire qui ne connaît
+    que la hache, la run arrive à la halte et la page rouverte compte les objets
+    que l'étal a dressés, ses cases refaites (aucune ne reste de l'ouverture
+    d'avant) ; sans run, ou sans réglages du butin, la page ne s'ouvre pas et le
+    journal le dit ; au pire (les quinze objets connus, tous les noms montrés), la
+    page tient de 1280 × 720 à 1920 × 1080 et en 1280 × 800, et sa hauteur est
+    celle des réglages ; le contrôle sait échouer : une page sans objet, une page
+    sur une toile trop petite, une page trop étroite pour ses cinq places, une place
+    trop étroite pour son nom (qui revient à la ligne), deux places qui se
+    chevauchent, un compte ou un retour posé sur une rangée sont vus fautifs ; au
+    clavier (Échap, Z, Entrée ; Entrée et Échap referment), à la souris (un clic sur
+    la ligne l'ouvre, un clic sur la page la referme) et à la manette (Start,
+    croix, bouton du bas ; bouton de droite, Start et bouton du bas referment),
+    chaque pression traversant les liaisons ;
+  - `SonDeLInterfaceTests` : choisir « Répertoire » et le valider sonnent une fois
+    chacun, comme les autres lignes ;
   - `PremierLancementTests` (« Le premier lancement ») : sans fichier, la pause
     s'ouvre sur Retard du son, sans choix compté, les entrées du héros coupées et
     le combat suspendu, avec exactement le texte d'une pause ouverte à la main sur
@@ -1322,14 +1382,16 @@ Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
   la mort et la fin tiennent dans l'écran, lignes comprises, et aussi avec la
   rangée des objets gardés au pire (trois objets aux noms les plus longs, chacun
   sur sa ligne, le répertoire et la ligne des touches du choix), et la pause
-  aussi, panneau et page, avec et sans l'équipement. Une carte posée sur la Vie,
+  aussi, panneau (ses six lignes) et page des commandes, avec et sans l'équipement
+  (la page du répertoire a sa preuve dans `PageDuRepertoireTests`). Une carte posée sur la Vie,
   une liste vide, une rangée sur un panneau trop étroit, un cadre hors du choix
   et un nom trop long sont vus.
 - `TrancheEn1280x800TextesTests` : les écrans montés en scène, au départ, en
   combat, au seuil, à la halte, à la halte du boss et dans son combat, à la
   mort et à la fin (le héros portant trois objets : la rangée, ses noms, le
-  répertoire et les touches du choix comptent), dans la pause et sur sa page.
-  Chaque texte actif compte pour
+  répertoire et les touches du choix comptent), dans la pause et sur ses deux
+  pages (les commandes, et le répertoire aux noms de ses objets connus ; le nom
+  d'un objet inconnu est vide, donc non compté). Chaque texte actif compte pour
   sa taille, `fontSize` et chaque `<size=N>`, multipliée par l'échelle de sa
   toile à 800 pixels de haut. Le plus petit vaut au moins
   `tailleMinimaleDuTexte`. Un texte de 11 pixels, un `<size=10>` et une toile
@@ -4931,8 +4993,11 @@ signe typographique U+2212, la virgule est décimale) ou « aucun effet ».
   couleur `couleurDUneCaseVide` ; une case pleine, celle de la rareté de l'objet
   porté (`couleursDesRaretes`). La mort et la relance les vident, sauf celle de
   l'objet gardé, qui revient pleine.
-- **La pause** dit chaque emplacement et ce qu'il porte, une rangée chacun
-  (« Le jugement du temps »).
+- **La pause** dit chaque emplacement et ce qu'il porte, une rangée chacun, et
+  sa ligne « Répertoire » ouvre une page : une rangée par emplacement, une case
+  par objet du butin, à la couleur de sa rareté et son nom dessous quand le
+  joueur le connaît, à la couleur de l'inconnu et sans nom sinon, puis le compte
+  « 10 sur 15 » (« Le jugement du temps »).
 
 Carte et cases sont des toiles posées par-dessus le jeu, sous la pause et
 l'écran de mort ; les couleurs sont froides, jamais celle du danger. La carte
@@ -5036,10 +5101,22 @@ un test garde ce tableau égal à l'asset.
 | rangées de texte réservées au nom d'un objet gardé | `rangeesDuNomGarde` | 2 rangées |
 | hauteur d'une rangée du nom d'un objet gardé | `hauteurDUneRangeeDuNomGarde` | 30 unités de la toile |
 | rangées des emplacements dans la pause | `rangeesDesEmplacements` | 3 rangées |
+| côté de la case d'un objet, sur la page du répertoire de la pause | `coteDUneCaseDuRepertoire` | 56 unités de la toile |
+| largeur de la place d'un objet sur cette page, celle de son nom | `largeurDUnePlaceDuRepertoire` | 270 unités de la toile |
+| écart entre deux places d'une rangée de cette page | `ecartEntreLesPlacesDuRepertoire` | 30 unités de la toile |
+| écart entre le bas de la case et le nom, sur cette page | `ecartSousLaCaseDuRepertoire` | 8 unités de la toile |
+| écart entre deux rangées d'emplacements de cette page | `ecartEntreLesRangeesDuRepertoire` | 20 unités de la toile |
+| rangées de texte réservées au nom d'un objet sur cette page | `rangeesDuNomDuRepertoire` | 1 rangée |
 
 Les couleurs des raretés, de la carte, de la marque « nouveau »
-(`couleurDeLaMarqueNouveau`), des cases et du cadre du choix
-(`couleurDuCadreDuChoix`) sont froides, jamais celle du danger.
+(`couleurDeLaMarqueNouveau`), des cases, du cadre du choix
+(`couleurDuCadreDuChoix`) et de la case d'un objet inconnu
+(`couleurDUnObjetInconnu`, sombre et froide, ni celle du panneau de la pause ni
+celle d'une case vide) sont froides, jamais celle du danger. Les tailles de la
+page du répertoire sont en unités de la toile ; sa hauteur de rangée et la
+taille de ses textes sont celles de la page des commandes (`hauteurDUneRangeeDeLaPage`,
+`tailleDuTexteDeLaPage`, « Les réglages du temps »). Cinq places de 270 avec des
+écarts de 30 tiennent dans la page de 1640 moins ses marges de 40.
 
 ### Ses preuves
 
@@ -5220,9 +5297,15 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 - `ReperesAuBordTests` : les cases sont dans les rectangles de l'interface quand
   les réglages du butin sont donnés, et pas sans eux, sans emplacement ni sans
   couches ; la salle reliée à son butin du seuil repère un point sous elles.
+- `PageDuRepertoireTests` : la page de la ligne « Répertoire » de la pause (« Le
+  jugement du temps ») : dix objets connus sur quinze, trois rangées de cinq cases
+  à la couleur de la rareté avec leur nom, cinq cases à la couleur de l'inconnu sans
+  nom, le compte « 10 sur 15 » qui suit la run à la halte, sa fermeture aux trois
+  matériels, sans run ou sans réglages, et sa tenue à l'écran au pire des noms.
 - `CouleurDuDangerTests` : les couleurs des réglages du butin, un tableau de
-  couleurs lu élément par élément (les couleurs des raretés), et une rareté
-  rouge vue.
+  couleurs lu élément par élément (les couleurs des raretés), une rareté
+  rouge vue, la couleur de la case d'un objet inconnu lue et jamais du danger, et
+  la même couleur rendue rouge vue.
 - `EntreesTests` : équiper est au bouton de droite et à F, et à eux seuls ;
   aucune de ses liaisons ne sert aux cinq actions ni à la marche, et une
   liaison posée sur le dash est vue.
@@ -5231,7 +5314,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 - `ReglesDuHerosTests` : le tableau des réglages du seuil est égal à l'asset.
 - `AreneTests` : l'arène porte un seul équipement, lu du fichier du jeu, et un
   seul seuil, reliés au héros, à la salle et à sa porte, au morceau, au combo, à
-  la relance, à la pause, au panneau, aux cases et à la carte ; l'objet n'est pas
+  la relance, à la pause (dont la run, que sa page « Répertoire » lit), au panneau,
+  aux cases et à la carte ; l'objet n'est pas
   posé dans la scène, il se pose au nettoyage ; les gestes du héros lisent cet
   équipement.
 - `EffetsDuButinTests` (des objets d'essai ajoutés au texte du fichier du jeu,
