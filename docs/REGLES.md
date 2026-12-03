@@ -4419,6 +4419,62 @@ compté depuis l'ouverture. Un test le garde égal aux fichiers.
 Ces chiffres sont un point de départ, à revoir manette en main : la difficulté de
 chaque série, le choix de la salle 4 de la série 1, et le temps de 64.
 
+### Les douze salles des Orgues
+
+`unity/Assets/Larsen/Salles/Orgues/` : les douze salles du second lieu, les
+Orgues, au format de « Le fichier d'une salle », trois séries de quatre, nommées
+par leur série (`orgues-1-1.txt` à `orgues-3-4.txt`). Elles existent en données :
+aucun fichier de run ne les nomme encore, et la scène ne les joue pas. Elles
+présentent le rôdeur et le mortier (« Les ennemis »), puis les mêlent aux types
+de l'arène ; les entrées sont celles de l'arène, et chaque ennemi nomme la sienne.
+
+- **Série 1, elle présente.** 2 vagues, 4 à 6 ennemis. Le rôdeur seul, le mortier
+  seul, les deux, puis les rôdeurs en nombre, sans autre type (salles 1 à 4).
+- **Série 2, elle mêle.** 3 vagues, 6 à 8 ennemis. Chaque salle mêle au moins un
+  type des Orgues à au moins un lourd ou un tireur.
+- **Série 3, elle presse.** 3 ou 4 vagues, 8 à 10 ennemis. Le rôdeur et le
+  mortier y sont ; le plus long délai d'une vague après la première (16 temps)
+  est plus court que le plus court de la série 2 (20 temps).
+- **Chaque vague a `apres`.** La première vague part 8 temps après l'ouverture ;
+  la dernière part au plus tard 64 temps après l'ouverture (38,4 s à 100
+  battements par minute).
+- **La première vague n'entre que par le nord.** Le rôdeur y entre par
+  `nord-ouest`, et jamais un mortier par `sud-est`.
+- **Le répit tient au tempo des Orgues.** À 100 battements par minute, un héros
+  immobile dans le cercle de départ ou à sa place de départ n'est pas touché avant
+  `tempsAvantLePremierCoup` temps (12) après l'ouverture. Le temps y est plus long
+  (0,6 s), et le rôdeur, à 5 m/s, fait 3 m par temps. Depuis `nord-ouest`, à
+  11,4 m de la place de départ, il est à portée 3,1 temps après son entrée au
+  temps 8 et frappe au temps 13 ; à 14,85 m du cercle, il frappe au temps 14.
+  Depuis `nord-est`, à 11,07 m du cercle, il serait à portée dès le temps 11 et
+  frapperait au temps 12, au ras du plancher : il n'y entre donc pas dans une
+  première vague. Le mortier, à portée de 8 m, entre par le nord : depuis
+  `sud-est`, à 4,95 m du cercle, il annoncerait son coup dès son entrée et
+  pourrait frapper dès le temps 11. Depuis le nord, il ne frappe pas avant le temps 14, au
+  premier temps de son motif qui laisse ses trois temps d'annonce.
+
+Le tableau dit, pour chaque salle, ce que le cœur lit dans son fichier : ses
+vagues, ses ennemis, ses types, et le temps où chaque vague part au plus tard,
+compté depuis l'ouverture. Un test le garde égal aux fichiers.
+
+| série | rang | fichier | vagues | ennemis | types | départs au plus tard (temps) |
+|---|---|---|---|---|---|---|
+| 1 | 1 | orgues-1-1.txt | 2 | 4 | rodeur | 8, 32 |
+| 1 | 2 | orgues-1-2.txt | 2 | 4 | mortier | 8, 32 |
+| 1 | 3 | orgues-1-3.txt | 2 | 5 | mortier, rodeur | 8, 32 |
+| 1 | 4 | orgues-1-4.txt | 2 | 6 | rodeur | 8, 28 |
+| 2 | 1 | orgues-2-1.txt | 3 | 6 | lourd, rodeur | 8, 32, 56 |
+| 2 | 2 | orgues-2-2.txt | 3 | 7 | mortier, tireur | 8, 32, 60 |
+| 2 | 3 | orgues-2-3.txt | 3 | 6 | lourd, mortier | 8, 32, 60 |
+| 2 | 4 | orgues-2-4.txt | 3 | 8 | lourd, mortier, rodeur, tireur | 8, 28, 52 |
+| 3 | 1 | orgues-3-1.txt | 3 | 8 | lourd, mortier, rodeur, tireur | 8, 24, 40 |
+| 3 | 2 | orgues-3-2.txt | 4 | 9 | lourd, mortier, rodeur, tireur | 8, 22, 36, 50 |
+| 3 | 3 | orgues-3-3.txt | 3 | 9 | contact, lourd, mortier, rodeur, tireur | 8, 24, 40 |
+| 3 | 4 | orgues-3-4.txt | 4 | 10 | lourd, mortier, rodeur, tireur | 8, 20, 32, 44 |
+
+À revoir manette en main, une fois le lieu joué : tous ces chiffres, la
+difficulté de chaque série, et le choix des entrées de la première vague.
+
 ### Les réglages de la salle
 
 Ces chiffres vivent dans `unity/Assets/Larsen/Salles/ReglagesDeLaSalle.asset` ;
@@ -4555,7 +4611,24 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   temps, puis d'un temps de plus tant qu'il passe, jusqu'à `apres 0`), tombe sous
   ce plancher, salle par salle ; une salle qui n'y tombe jamais est une faute.
   Le tableau des douze salles est égal à ce que le cœur lit dans les fichiers ; un tableau sans ligne, ou une cellule fausse d'un seul
-  chiffre, est vu.
+  chiffre, est vu. Ces contrôles sont ceux d'un dossier de douze salles
+  (`DouzeSalles`), que les salles des Orgues partagent.
+- `SallesDesOrguesTests` juge de même le dossier des douze salles des Orgues :
+  douze fichiers aux noms attendus, chacun accepté par le cœur avec les types
+  du catalogue et les entrées de la scène ; onze fichiers, un fichier mal nommé,
+  un type inconnu, une vague sans `apres` et un ennemi sans entrée sont vus. Les
+  bornes de chaque série sont lues dans les fichiers : vagues et ennemis, les
+  types que chaque série veut (le rôdeur seul, le mortier seul, les deux, les
+  rôdeurs seuls ; un type des Orgues et un lourd ou un tireur ; le rôdeur et le
+  mortier), la première vague à 8 et par le nord, la dernière au plus tard à
+  64, et les délais de la série 3 plus courts que le plus court de la série 2.
+  Chaque borne dépassée dans un fichier copié est vue, et une série 3 aussi lente
+  que la série 2 aussi ; sans série 2, la règle des délais échoue. Le tableau est
+  égal aux fichiers, et une cellule fausse est vue. Le répit se joue au tempo lu
+  dans `MorceauDesOrgues.asset` (100, qui n'est pas celui des salles) : le héros
+  immobile, dans le cercle comme à sa place de départ, n'est touché qu'après
+  `tempsAvantLePremierCoup` temps, et chaque salle, sa première vague avancée
+  au-delà de sa marge, tombe sous ce plancher ; aucune salle n'en est dispensée.
 - `EnnemiTests` : l'ennemi décide son attaque au pas même qui l'amène à sa
   portée, même quand le reste est plus court que le plus petit pas d'un corps.
 - `AreneTests` : la scène ne pose aucun ennemi ; sa salle est reliée à son
