@@ -628,7 +628,7 @@ namespace Larsen.Captures
         }
 
         // Le compteur de la bourse tient à l'écran, à droite des cases de l'équipement, et son texte l'habite.
-        static void VerifierQueLeCompteurSeVoit(Scene s)
+        internal static void VerifierQueLeCompteurSeVoit(Scene s)
         {
             var heros = s.heros.reglages;
             var combo = s.cases.combo.reglages;

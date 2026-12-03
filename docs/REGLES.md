@@ -5340,7 +5340,9 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     le plafond des dégâts relevé à 20 donne 19, que le contrôle voit fautif ;
     sa ligne retirée fait refuser le fichier, et le coup reste 10.
 - `CaptureTests` : le groupe `butin` joue ses cinq scénarios dans l'ordre où ils
-  s'enchaînent.
+  s'enchaînent ; le groupe `repertoire` joue ses quatre scénarios (« a-etal-nouveau »,
+  « b-mort-je-garde », « c-depart-case-pleine », « d-pause-repertoire ») dans
+  l'ordre où ils s'enchaînent.
 
 La capture `-larsenScenario butin`, regardée à l'œil, cinq photos dans
 l'ordre :
@@ -5368,6 +5370,46 @@ l'ordre :
   retire deux crans d'ultime est porté, et la jauge de l'ultime ne montre que 6
   crans. Elle échoue si la carte dit autre chose, si l'une de ces deux lignes
   manque, ou si la jauge n'a pas la charge que l'objet fait demander.
+
+La capture `-larsenScenario repertoire`, regardée à l'œil, quatre photos dans
+l'ordre, sur un fichier du joueur neuf (un dossier temporaire que la dernière
+photo supprime) : le répertoire est celui du départ, les neuf objets de départ.
+La graine de la run est celle de l'entrée dans le cercle sur l'horloge audio
+figée ; avant d'entrer, le scénario l'attend hors du cercle, temps après temps
+(quatre cents au plus), et joue pour chaque candidate la première série avec une
+run du cœur à côté, par les gestes qu'il fera en scène : chaque salle nettoyée,
+l'objet du seuil équipé, la porte du cuivre la première fois qu'elle est
+proposée, puis celle d'un objet, sinon la première, et l'achat de l'objet nouveau
+à la halte. La graine est bonne quand l'étal de la première halte dresse un seul
+objet hors du répertoire du départ, que la bourse le paie et que le héros porte
+au moins deux objets une fois acheté ; le répertoire compte alors « 10 sur 15 ».
+Le scénario échoue, avec le compte des refus, si aucune graine ne convient, et si
+l'étal ou ce que le héros porte diffèrent de ce que le cœur a joué :
+
+- « a-etal-nouveau » : le héros, arrivé à la halte, devant l'objet nouveau de
+  l'étal : la carte dit « nouveau » au bout de sa première ligne, teint de la
+  couleur de la marque, la forme et la carte se voient sans que le héros cache la
+  forme, les deux autres places ne sont pas nouvelles, et le répertoire de la run
+  compte déjà l'objet. Elle échoue sans objet nouveau, sans la marque, ou si la
+  forme ou la carte ne se voient pas ;
+- « b-mort-je-garde » : l'objet nouveau acheté, la porte de la halte passée, le
+  héros tombe d'un coup donné à la main dans la salle suivante. L'écran de mort
+  montre la rangée des objets portés (au moins deux), chacun à la couleur de sa
+  rareté avec son nom, le plus rare entouré (à rareté égale, le premier
+  emplacement) ; droite, et le suivant est entouré, le fichier du joueur le garde.
+  La ligne du répertoire dit « Répertoire : 10 sur 15 ». Le délai de l'écran n'est
+  pas passé : le bouton est éteint, et le choix a déjà changé. L'écran est tenu à
+  l'arrêt pendant la pose, pour que le délai ne passe pas avec le temps réel de la
+  machine ;
+- « c-depart-case-pleine » : le délai passé, le geste valide : le héros est
+  devant son cercle, la salle attend. Seule la case de l'objet choisi est pleine,
+  à la couleur de sa rareté, les deux autres ont celle d'une case vide ; le
+  compteur dit « 0 cuivre » ; les cases et la bourse sont à l'écran ; le fichier
+  du joueur garde l'objet choisi ;
+- « d-pause-repertoire » : la pause ouverte, la ligne « Répertoire » validée : la
+  page du répertoire montre dix objets nommés à la couleur de leur rareté, cinq
+  cases de la couleur de l'inconnu sans nom, le compte « 10 sur 15 », sans faute de
+  mise en page à 1600 × 900 ; la toile de la pause est à l'écran.
 
 ### Ce que le propriétaire essaie au seuil
 

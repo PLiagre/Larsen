@@ -129,6 +129,16 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-etal", "b-carte", "c-achat", "d-refus", "e-carte-la-plus-large" }));
         }
 
+        // Le répertoire et l'objet gardé : l'objet nouveau de l'étal, l'écran de mort et son choix, le départ avec l'objet choisi
+        // dans sa case, puis la page du répertoire de la pause ; chacun reprend la run, le fichier du joueur et les écrans que le
+        // précédent a laissés.
+        [Test]
+        public void LeGroupeRepertoireJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("repertoire").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-etal-nouveau", "b-mort-je-garde", "c-depart-case-pleine", "d-pause-repertoire" }));
+        }
+
         // Le boss : les deux cercles, le mot du boss à côté du panneau des commandes, puis le couplet, le refrain, le chancellement,
         // le pont, le final et la chute ; chacun reprend le combat que le précédent a laissé. Le chancellement se joue avant le
         // pont : vider la dernière part fait tomber le boss.
