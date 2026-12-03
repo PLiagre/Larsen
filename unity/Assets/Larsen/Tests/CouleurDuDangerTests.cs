@@ -587,6 +587,38 @@ namespace Larsen.Tests
             Assert.That(fautes, Has.Count.EqualTo(1), "une couleur de rareté rouge n'est pas vue");
         }
 
+        // Le cadre de l'objet choisi sur l'écran de mort et l'écran de fin, et la marque « nouveau » de la carte, sont lus dans
+        // les réglages du butin, entrent dans le parcours de l'écran, et aucun ne se lit comme le danger ; un cadre rouge serait
+        // vu.
+        [Test]
+        public void LesCouleursDuCadreDuChoixEtDeLaMarqueNouveauSontLuesEtNeSontPasDeLaFamilleDuDanger()
+        {
+            string chemin = ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES;
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(chemin);
+            Assert.That(asset, Is.Not.Null, "les réglages du butin ne sont pas à " + chemin);
+            var attendues = new[]
+            {
+                (ou: chemin + " couleurDuCadreDuChoix", couleur: asset.couleurDuCadreDuChoix),
+                (ou: chemin + " couleurDeLaMarqueNouveau", couleur: asset.couleurDeLaMarqueNouveau),
+            };
+            Assert.That(attendues.Select(a => a.couleur.a), Is.All.GreaterThan(0f), "une couleur du butin est transparente : elle ne se voit pas, le contrôle ne prouve rien");
+
+            var ecran = CouleursDeLEcran();
+            var lues = new List<(string ou, Color couleur)>();
+            foreach (var (ou, couleur) in attendues)
+            {
+                var vue = ecran.Where(c => c.ou == ou).ToList();
+                Assert.That(vue, Has.Count.EqualTo(1), "le parcours de l'écran ne lit pas " + ou + " : le contrôle ne prouve rien");
+                Assert.That(vue[0].couleur, Is.EqualTo(couleur), "le parcours de l'écran lit une autre couleur pour " + ou);
+                lues.AddRange(vue);
+            }
+            var fautes = Fautes(lues, CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "le cadre du choix ou la marque « nouveau » se lit comme le danger :\n" + string.Join("\n", fautes));
+
+            var rouge = new List<(string ou, Color couleur)> { (attendues[0].ou, new Color(1, 0.2f, 0.1f)), (attendues[1].ou, attendues[1].couleur) };
+            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(1), "un cadre du choix rouge n'est pas vu");
+        }
+
         // Les quatre couleurs des réglages de la run en scène (le compteur de la bourse, le texte et le fond des mots des
         // portes, le plateau de l'étal) sont lues, et aucune ne se lit comme le danger ; la même couleur rendue rouge serait
         // vue.

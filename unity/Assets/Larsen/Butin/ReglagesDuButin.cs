@@ -60,6 +60,24 @@ namespace Larsen
         [Tooltip("la couleur d'une case sans objet : froide, jamais celle du danger")]
         public Color couleurDUneCaseVide;
 
+        [Header("L'objet gardé, sur l'écran de mort et l'écran de fin")]
+        [Tooltip("unités de la toile (un pixel à la hauteur de référence) : le côté de la case d'un objet porté")]
+        public float coteDUneCaseGardee;
+        [Tooltip("unités de la toile : la largeur de la place d'un objet porté, celle de son nom")]
+        public float largeurDUnePlaceGardee;
+        [Tooltip("unités de la toile : l'écart entre deux places")]
+        public float ecartEntreLesPlacesGardees;
+        [Tooltip("unités de la toile : l'épaisseur du cadre autour de la case de l'objet choisi")]
+        public float epaisseurDuCadreDuChoix;
+        [Tooltip("unités de la toile : entre le bas du cadre et le haut du nom")]
+        public float ecartSousLaCaseGardee;
+        [Tooltip("rangées : les rangées de texte réservées au nom d'un objet porté")]
+        public int rangeesDuNomGarde;
+        [Tooltip("unités de la toile : la hauteur d'une rangée du nom")]
+        public float hauteurDUneRangeeDuNomGarde;
+        [Tooltip("la couleur du cadre autour de l'objet choisi : froide, jamais celle du danger")]
+        public Color couleurDuCadreDuChoix;
+
         [Header("La pause")]
         [Tooltip("rangées : les rangées de texte réservées aux emplacements dans la pause, une par emplacement")]
         public int rangeesDesEmplacements;

@@ -1264,7 +1264,8 @@ lancement à « Run finie » ou à la chute.
   le héros (marcher, frapper, dasher, parer, la spéciale, l'ultime, équiper),
   le seuil (équiper), l'étal (acheter ou reprendre), la pause (l'ouvrir, la
   reprendre, choisir une ligne, changer un réglage, valider ; quitter, c'est
-  valider sur sa ligne), l'écran de mort et l'écran de fin (relancer). Les
+  valider sur sa ligne), l'écran de mort et l'écran de fin (relancer, et changer
+  l'objet gardé : la croix, le stick gauche, les flèches, Q et D). Les
   gestes se lisent dans les liaisons des entrées telles qu'elles valent, jamais
   dans une liste recopiée (`Gestes` de chaque écran, `Manette`). La souris et
   le clavier doublent la manette : le clic, la molette et le pointeur n'ont pas
@@ -1307,7 +1308,9 @@ Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
   mort et l'écran de fin, sur les entrées réelles de chacun, aucun geste sans
   liaison de manette ; chaque action publique des entrées du héros et de la
   pause, lue par réflexion, appartient à un geste ; le seuil, l'étal, la mort et
-  la fin portent les actions mêmes qu'ils lisent. Les erreurs sont vues : un
+  la fin portent les actions mêmes qu'ils lisent, la mort et la fin deux gestes,
+  relancer (valider, le clic) et changer l'objet gardé (gauche, droite, le stick),
+  chacun avec sa liaison de manette. Les erreurs sont vues : un
   geste au clavier et à la souris seuls, un composite au clavier seul, le bouton
   de manette de l'attaque remplacé par une touche, une action hors de tout
   geste, une liste vide.
@@ -1316,12 +1319,17 @@ Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
   mots des deux portes, la carte de l'objet), celle de la halte (l'étal et sa
   carte) et celle du boss (la barre, le mot de sa porte) : aucun rectangle n'en
   coupe un autre ni ne sort de l'écran, chacun tiré de la fonction de son écran ;
-  la mort et la fin tiennent dans l'écran, lignes comprises, et la pause aussi,
-  panneau et page, avec et sans l'équipement. Une carte posée sur la Vie et une
-  liste vide sont vues.
+  la mort et la fin tiennent dans l'écran, lignes comprises, et aussi avec la
+  rangée des objets gardés au pire (trois objets aux noms les plus longs, chacun
+  sur sa ligne, le répertoire et la ligne des touches du choix), et la pause
+  aussi, panneau et page, avec et sans l'équipement. Une carte posée sur la Vie,
+  une liste vide, une rangée sur un panneau trop étroit, un cadre hors du choix
+  et un nom trop long sont vus.
 - `TrancheEn1280x800TextesTests` : les écrans montés en scène, au départ, en
   combat, au seuil, à la halte, à la halte du boss et dans son combat, à la
-  mort, à la fin, dans la pause et sur sa page. Chaque texte actif compte pour
+  mort et à la fin (le héros portant trois objets : la rangée, ses noms, le
+  répertoire et les touches du choix comptent), dans la pause et sur sa page.
+  Chaque texte actif compte pour
   sa taille, `fontSize` et chaque `<size=N>`, multipliée par l'échelle de sa
   toile à 800 pixels de haut. Le plus petit vaut au moins
   `tailleMinimaleDuTexte`. Un texte de 11 pixels, un `<size=10>` et une toile
@@ -4230,6 +4238,19 @@ reste. Il est sobre, dans les tailles et les couleurs de la pause :
   ligne manque si personne ne l'a dit ;
 - « Meilleur combo : 12 », le plus haut que le combo soit monté pendant la
   run ;
+- la rangée des objets que le héros porte (`RangeeDesObjetsGardes`), quand la
+  run en laisse garder un (« L'objet gardé ») : une place par objet, trois au
+  plus, de gauche à droite dans l'ordre des emplacements, chacune une case de
+  `coteDUneCaseGardee` à la couleur de la rareté de l'objet, son nom dessous sur
+  `rangeesDuNomGarde` rangées ; un cadre de `epaisseurDuCadreDuChoix`, à la
+  couleur `couleurDuCadreDuChoix`, entoure l'objet choisi, dont le nom prend la
+  couleur du choix. La run choisit le plus rare à l'ouverture. Sous elle,
+  « Répertoire : 10 sur 15 » (les objets que le joueur connaît, rencontres de la
+  run comprises, sur ceux du butin), puis, avec deux objets au moins, ce qui
+  change le choix, tiré des liaisons (« croix, ←, Q, →, D ou stick gauche :
+  changer l'objet gardé »). Sans objet porté, avec un fichier de run sans ligne
+  `garde`, ou face au boss affronté par son cercle sans run, ni rangée ni ces
+  lignes : l'écran est celui d'une run sans objet gardé ;
 - un seul bouton, déjà choisi : « » Relancer la run », sauf quand le héros tombe
   face au boss affronté par son cercle, sans run : il dit alors « » Repartir »,
   comme l'écran « Boss vaincu ». Le geste et son délai restent les mêmes ;
@@ -4248,6 +4269,14 @@ tombé, et ne fait aucun geste en se relevant, ni tant que le bouton reste tenu.
 La pause ouverte par-dessus l'écran de mort prend la main : il ne lit rien, et
 attend ensuite que ses boutons soient relâchés, pour que la pression qui ferme
 la pause ne relance pas la run.
+
+**Gauche et droite changent l'objet gardé** : la croix, le stick gauche (au seuil
+du stick des réglages du temps), les flèches, Q et D, lus à leur place sur le
+clavier. Ils agissent dès l'ouverture, sans attendre `delaiAvantLaRelance` :
+seule la validation attend le délai. Le choix fait le tour de la rangée, et la
+run l'enregistre à chaque changement (« Le fichier du joueur ») ; quitter le jeu
+depuis l'écran garde l'objet choisi. Valider relance comme sans rangée, au même
+délai, et la relance ne rend que l'objet choisi. La pause ouverte, rien n'est lu.
 
 **La relance se fait sur place** (`Relance`) : la scène ne se recharge pas, il
 n'y a aucun chargement. Elle remet à leur état de départ :
@@ -4381,7 +4410,14 @@ Les tests EditMode `Larsen.Tests` :
   à chaque image, la relance revient au morceau des salles (`ReglagesEnSections`
   nul, `NumeroDuMorceau` augmenté), clôt la run,
   ramène la salle 1 en attente avec son cercle, et le temps de la chute au
-  premier geste, plus `delaiDuDepart`, reste sous cinq secondes.
+  premier geste, plus `delaiDuDepart`, reste sous cinq secondes, la rangée des
+  objets portés ouverte pendant toute la mesure.
+- `RelanceTests.AvecLaRangeeDesObjetsGardes`, dans la scène de la run du jeu
+  (`garde 1`) : rouge d'abord, le héros tombé en salle avec un commun, un rare et
+  un légendaire, la rangée des trois objets ouverte, le joueur validant à chaque
+  image, la chute au premier geste possible reste sous cinq secondes, ce que la
+  relance a coûté compris, et la relance ne rend que le légendaire ; avec un
+  délai de six secondes dans la donnée, la mesure dépasse la borne.
 - `RunEnSceneTests` : la porte franchie garde la vie, l'ultime, le combo,
   l'équipement et la bourse, sans relance ; la mort ramène la salle 1 en attente,
   la bourse vide et les cases aussi, sauf celle du plus rare des objets portés,
@@ -4403,7 +4439,16 @@ Les tests EditMode `Larsen.Tests` :
   vaut 3 et l'aperçu joue ; à rareté égale, l'objet du premier emplacement est
   choisi ; la run suivante part en adoptant l'objet gardé sans couper son aperçu,
   et sa première salle donne un objet au moins rare qui n'est pas lui ; sans objet
-  porté, rien n'est choisi ni gardé. Sur cinquante runs du cœur jouées au bout,
+  porté, rien n'est choisi ni gardé. L'écran de mort, rouge d'abord, montre les
+  trois objets dans des cases à la couleur de leur rareté, leurs noms, le cadre
+  sur le légendaire, « Répertoire : 9 sur 15 » et la ligne des touches ; la croix
+  à droite, avant le délai et sans relancer, entoure le premier objet (la rangée
+  fait le tour) et le fichier du joueur le garde aussitôt, la croix à gauche
+  revient ; le délai passé, le bouton du bas relance et seul l'objet choisi
+  revient. Sans objet porté, l'écran n'a ni rangée ni ligne, et la croix ne
+  choisit rien ; face au boss affronté par son cercle sans run, ni rangée, et la
+  relance rend l'objet gardé de la run d'avant. L'écran de fin montre la rangée,
+  et sa droite change l'objet gardé. Sur cinquante runs du cœur jouées au bout,
   chacune partie avec un objet de départ gardé, aucun seuil ni aucun étal ne le
   pose ; un échantillon sans seuil échoue, et un gardé qu'un seuil a posé est vu.
 - `ButinSurLeSeuilTests` : la porte franchie mène à la salle suivante et garde
@@ -4414,7 +4459,8 @@ Les tests EditMode `Larsen.Tests` :
   fait tomber.
 - `AreneTests` : l'arène porte une seule relance, reliée au héros, à la salle,
   au combo, à la run et au boss, et un seul écran de mort, relié à eux, à la
-  relance, à la run et au boss.
+  relance, à la run, au boss et aux réglages du butin livrés, comme l'écran de
+  fin.
 
 La capture `-larsenScenario mort`, regardée à l'œil : l'écran de mort sur la
 première salle de la run en combat (« Salle 1 sur 12 », le dernier coup, le
@@ -4982,10 +5028,18 @@ un test garde ce tableau égal à l'asset.
 | côté d'une case | `coteDUneCase` | 22 pixels |
 | écart entre deux cases | `ecartEntreLesCases` | 6 pixels |
 | écart entre la rangée du combo et les cases | `ecartSousLaRangee` | 8 pixels |
+| côté de la case d'un objet gardé, sur l'écran de mort et l'écran de fin | `coteDUneCaseGardee` | 72 unités de la toile |
+| largeur de la place d'un objet gardé, celle de son nom | `largeurDUnePlaceGardee` | 320 unités de la toile |
+| écart entre deux places d'objets gardés | `ecartEntreLesPlacesGardees` | 40 unités de la toile |
+| épaisseur du cadre autour de l'objet choisi | `epaisseurDuCadreDuChoix` | 6 unités de la toile |
+| écart entre le bas du cadre et le nom de l'objet gardé | `ecartSousLaCaseGardee` | 10 unités de la toile |
+| rangées de texte réservées au nom d'un objet gardé | `rangeesDuNomGarde` | 2 rangées |
+| hauteur d'une rangée du nom d'un objet gardé | `hauteurDUneRangeeDuNomGarde` | 30 unités de la toile |
 | rangées des emplacements dans la pause | `rangeesDesEmplacements` | 3 rangées |
 
 Les couleurs des raretés, de la carte, de la marque « nouveau »
-(`couleurDeLaMarqueNouveau`) et des cases sont froides, jamais celle du danger.
+(`couleurDeLaMarqueNouveau`), des cases et du cadre du choix
+(`couleurDuCadreDuChoix`) sont froides, jamais celle du danger.
 
 ### Ses preuves
 
@@ -5673,6 +5727,11 @@ modèle de l'écran de mort, dans les tailles et les couleurs de la pause :
 - un seul bouton, déjà choisi : « » Repartir », et ce qui le presse, tiré des
   liaisons.
 
+En mode run, sous le meilleur combo, la même rangée des objets portés que l'écran
+de mort, avec la ligne du répertoire et celle des touches du choix, et les mêmes
+gestes : gauche et droite changent l'objet gardé dès l'ouverture, et le choix
+s'enregistre. Sans objet porté, ou en mode boss, ni rangée ni ces lignes.
+
 Le geste n'est lu qu'après `delaiAvantLaRelance`, et passe par la relance (« La
 mort et la relance ») : la première salle attend dans son cercle, la bourse vide,
 les cases aussi sauf celle de l'objet gardé. Tant qu'il est ouvert, l'écran suspend le combat du héros et coupe ses
@@ -5693,7 +5752,8 @@ mode boss, lu à l'ouverture :
 
 Il se ferme quand la run n'est plus finie, ou que le boss n'est plus tombé : c'est
 la relance. Sans run finie ni boss tombé, rien ne l'ouvre. Ses lignes, avec ou sans
-celle du boss, tiennent dans son panneau (`PlaceDesEcransDeLaRunTests`), et il
+celle du boss, tiennent dans son panneau, aussi avec la rangée des objets
+portés (`PlaceDesEcransDeLaRunTests`), et il
 s'ouvre à la chute du boss et passe par la relance (`PlaceDeLaBarreDuBossTests`,
 `RunEnSceneTests`).
 
@@ -5974,7 +6034,9 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 - `ReglesDuHerosTests` : le tableau des réglages de la run en scène est égal à
   l'asset, et l'asset est entièrement réglé.
 - `CouleurDuDangerTests` : les couleurs du compteur, des mots, du plateau de
-  l'étal et de l'écran de fin ne sont pas de la famille du danger.
+  l'étal et de l'écran de fin ne sont pas de la famille du danger ; le parcours
+  de l'écran lit le cadre du choix de la rangée (`couleurDuCadreDuChoix`) et la
+  marque « nouveau » (`couleurDeLaMarqueNouveau`), et un cadre rouge est vu.
 - `AreneTests` : l'arène porte une seule run, reliée au fichier du jeu, aux douze
   salles, au boss de la scène (que le fichier de run nomme, par son fichier), à la
   salle, au héros, au morceau, à l'équipement, au seuil et à ses

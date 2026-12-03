@@ -326,6 +326,10 @@ namespace Larsen.Tests
                 Assert.That(fins[0].combo, Is.SameAs(Dans<ComboDuHeros>(scene)[0]), "l'écran de fin ne dit pas le meilleur combo de la scène");
                 Assert.That(fins[0].relance, Is.SameAs(Dans<Relance>(scene)[0]), "l'écran de fin ne repart pas par la relance de la scène");
                 Assert.That(fins[0].transform.childCount, Is.EqualTo(0), "la toile de l'écran de fin est posée dans la scène : elle se fabrique à la fin");
+                var butinLivre = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+                Assert.That(butinLivre, Is.Not.Null, "les réglages du butin ne sont pas à " + ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+                Assert.That(Dans<EcranDeMort>(scene)[0].reglagesDuButin, Is.SameAs(butinLivre), "l'écran de mort n'a pas les réglages du butin livrés : il n'aurait pas de rangée d'objets gardés");
+                Assert.That(fins[0].reglagesDuButin, Is.SameAs(butinLivre), "l'écran de fin n'a pas les réglages du butin livrés : il n'aurait pas de rangée d'objets gardés");
 
                 var bossDeLaScene = Dans<ControleDuBoss>(scene);
                 Assert.That(bossDeLaScene, Has.Length.EqualTo(1), "l'arène doit porter un seul boss");

@@ -101,15 +101,21 @@ namespace Larsen.Tests
             Assert.That(deLaPause, Is.Empty, "des actions de la pause n'ont pas de geste : " + string.Join(", ", deLaPause));
         }
 
-        // Le seuil et l'étal lisent l'action d'équipement du héros, l'écran de mort et celui de fin les actions de valider
-        // et du clic de leurs propres entrées : leurs gestes portent ces actions mêmes, pas des copies.
+        // Le seuil et l'étal lisent l'action d'équipement du héros ; l'écran de mort et celui de fin, les actions de valider
+        // et du clic de leurs propres entrées pour relancer, et celles de gauche, de droite et du stick pour changer l'objet
+        // gardé : leurs gestes portent ces actions mêmes, pas des copies.
         [Test]
         public void LesGestesDesEcransPortentLesActionsQuIlsLisent()
         {
             Assert.That(seuil.Gestes.Single().actions, Is.EqualTo(new[] { heros.Entrees.Equiper }));
             Assert.That(etal.Gestes.Single().actions, Is.EqualTo(new[] { heros.Entrees.Equiper }));
-            Assert.That(mort.Gestes.Single().actions, Is.EqualTo(new[] { mort.Entrees.Valider, mort.Entrees.Clic }));
-            Assert.That(fin.Gestes.Single().actions, Is.EqualTo(new[] { fin.Entrees.Valider, fin.Entrees.Clic }));
+            foreach (var (nom, gestes, entrees) in new[] { ("mort", mort.Gestes, mort.Entrees), ("fin", fin.Gestes, fin.Entrees) })
+            {
+                Assert.That(gestes.Select(g => g.nom), Is.EqualTo(new[] { "relancer", "changer l'objet gardé" }), nom + " : les gestes de l'écran ne sont pas relancer et changer l'objet gardé");
+                Assert.That(gestes[0].actions, Is.EqualTo(new[] { entrees.Valider, entrees.Clic }), nom);
+                Assert.That(gestes[1].actions, Is.EqualTo(new[] { entrees.Gauche, entrees.Droite, entrees.Stick }), nom);
+                Assert.That(Manette.GestesSansManette(new[] { gestes[1] }), Is.Empty, nom + " : changer l'objet gardé ne se fait pas à la manette");
+            }
         }
 
         [Test]

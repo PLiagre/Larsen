@@ -1,7 +1,11 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Larsen.Coeur;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 
 namespace Larsen.Tests
 {
@@ -17,6 +21,62 @@ namespace Larsen.Tests
     public class ObjetGardeTests : RunEnSceneEnEssai
     {
         const int RUNS = 50;
+
+        EcranDeMort mort;
+        Gamepad manette;
+
+        public override void Setup()
+        {
+            base.Setup();
+            manette = InputSystem.AddDevice<Gamepad>();
+            mort = Poser(new GameObject("Écran de mort d'essai")).AddComponent<EcranDeMort>();
+            mort.horloge = horloge;
+            mort.heros = controle;
+            mort.combo = combo;
+            mort.relance = relance;
+            mort.run = run;
+            mort.boss = boss;
+            mort.reglagesDuButin = reglagesDuButin;
+            mort.Entrees.Activer();
+            fin.reglagesDuButin = reglagesDuButin;
+        }
+
+        // Une pression du bouton `bouton` de la manette, lue par l'écran de mort à cette image, puis relâchée à la suivante.
+        void Presser(ButtonControl bouton)
+        {
+            Press(bouton);
+            mort.JouerUneImage(IMAGE_S);
+            Release(bouton);
+            mort.JouerUneImage(IMAGE_S);
+        }
+
+        // Les objets que garde le fichier du joueur à `chemin`, relu par le cœur.
+        IReadOnlyList<Objet> GardesDuFichier(string chemin)
+        {
+            Assert.That(File.Exists(chemin), Is.True, "le fichier du joueur n'est pas écrit : " + chemin);
+            return EtatDuJoueur.Lire(File.ReadAllText(chemin), Butin).Gardes;
+        }
+
+        // La rangée de l'écran montre `noms`, dans cet ordre, chacun dans une case de la couleur de sa rareté et avec son
+        // nom à l'écran, le cadre autour du seul objet `choisi`, et le compte du répertoire de la run.
+        void LaRangeeMontre(RangeeDesObjetsGardes rangee, string[] noms, int choisi, string ou)
+        {
+            Assert.That(rangee, Is.Not.Null, ou + " : l'écran n'a pas de rangée");
+            Assert.That(rangee.Visible, Is.True, ou + " : la rangée ne se voit pas");
+            Assert.That(rangee.Objets.Select(o => o.Nom), Is.EqualTo(noms), ou + " : la rangée ne montre pas les objets portés, dans l'ordre des emplacements");
+            Assert.That(rangee.IndiceDuChoix, Is.EqualTo(choisi), ou + " : le cadre n'est pas sur l'objet choisi");
+            for (int i = 0; i < noms.Length; i++)
+            {
+                var objet = rangee.Objets[i];
+                Assert.That(rangee.Cases[i].color, Is.EqualTo(reglagesDuButin.couleursDesRaretes[(int)objet.Rarete]), ou + " : la case de « " + objet.Nom + " » n'a pas la couleur de sa rareté");
+                Assert.That(rangee.Cadres[i].enabled, Is.EqualTo(i == choisi), ou + " : le cadre de « " + objet.Nom + " »");
+                Assert.That(rangee.Noms[i].text, Is.EqualTo(TextesDuButin.NomALEcran(objet)), ou);
+            }
+            Assert.That(rangee.Repertoire.gameObject.activeSelf, Is.True, ou + " : la ligne du répertoire ne se voit pas");
+            Assert.That(rangee.Repertoire.text, Is.EqualTo(string.Format(RangeeDesObjetsGardes.PHRASE_DU_REPERTOIRE, run.Repertoire.Count, Butin.Objets.Count)),
+                ou + " : la ligne du répertoire ne dit pas le compte de la run");
+            Assert.That(rangee.Touches.gameObject.activeSelf, Is.EqualTo(noms.Length >= 2), ou + " : la ligne des touches du choix");
+        }
 
         Objet Objet(string nom)
         {
@@ -147,6 +207,110 @@ namespace Larsen.Tests
             relance.Relancer();
             SeulLeGardeEstPorte(null, "après la relance sans objet porté");
             Assert.That(run.EtatDuJoueurLu.Gardes, Is.Empty, "un objet est gardé sans objet porté");
+        }
+
+        // ------------------------------- l'écran de mort et l'écran de fin
+
+        // Rouge d'abord : tombé avec un commun, un rare et un légendaire, l'écran de mort montre les trois dans l'ordre des
+        // emplacements et entoure le légendaire. Dès l'ouverture, avant le délai, la croix à droite entoure le suivant (la
+        // rangée fait le tour) sans relancer, et le fichier du joueur le garde aussitôt : quitter à cet instant le garderait.
+        // Le délai passé, le bouton du bas relance, et seul l'objet choisi revient.
+        [Test]
+        public void LEcranDeMortChoisitLePlusRareEtDroitePuisValiderGardeLeSuivant()
+        {
+            string chemin = UtiliserUnFichierDuJoueur(null);
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            Porter("masse-de-ferraille", "broigne-a-fusibles", "oeil-du-haut-parleur");
+            controle.Recevoir(controle.PointsDeVie);
+            Assert.That(controle.Tombe, Is.True);
+            mort.Avancer(0, false, false);
+            Assert.That(mort.Ouvert, Is.True, "l'écran de mort ne s'ouvre pas à la chute");
+            var noms = new[] { "masse-de-ferraille", "broigne-a-fusibles", "oeil-du-haut-parleur" };
+            LaRangeeMontre(mort.Rangee, noms, 2, "à l'ouverture");
+            Assert.That(run.Choix, Is.SameAs(Objet("oeil-du-haut-parleur")), "l'écran ne choisit pas le plus rare");
+            Assert.That(GardesDuFichier(chemin), Is.EqualTo(new[] { run.Choix }), "le choix de l'ouverture ne s'enregistre pas");
+            Assert.That(mort.RelancePossible, Is.False, "le délai est déjà passé : le choix pendant le délai n'est pas éprouvé");
+
+            Presser(manette.dpad.right);
+            Assert.That(relance.Relances, Is.Zero, "la croix relance");
+            Assert.That(mort.RelancePossible, Is.False, "le délai est passé pendant le choix : le choix pendant le délai n'est pas éprouvé");
+            var garde = Objet("masse-de-ferraille");
+            LaRangeeMontre(mort.Rangee, noms, 0, "après la droite");
+            Assert.That(run.Choix, Is.SameAs(garde), "la droite depuis le dernier objet ne revient pas au premier");
+            Assert.That(GardesDuFichier(chemin), Is.EqualTo(new[] { garde }), "quitter depuis l'écran ne garderait pas l'objet choisi");
+            Presser(manette.dpad.left);
+            LaRangeeMontre(mort.Rangee, noms, 2, "après la gauche");
+            Presser(manette.dpad.right);
+            LaRangeeMontre(mort.Rangee, noms, 0, "après la droite, de nouveau");
+
+            mort.Avancer(reglages.delaiAvantLaRelance, false, false);
+            Assert.That(mort.RelancePossible, Is.True, "le délai passé, le geste n'est pas lu");
+            Presser(manette.buttonSouth);
+            Assert.That(relance.Relances, Is.EqualTo(1), "le bouton du bas ne relance pas");
+            Assert.That(mort.Ouvert, Is.False, "l'écran de mort reste ouvert après la relance");
+            SeulLeGardeEstPorte(garde, "après la relance");
+            Assert.That(GardesDuFichier(chemin), Is.EqualTo(new[] { garde }), "le fichier ne garde pas l'objet choisi après la relance");
+        }
+
+        // Sans objet porté, l'écran de mort est celui d'une run sans objet gardé : ni rangée, ni répertoire, ni choix, et la
+        // croix ne change rien.
+        [Test]
+        public void SansObjetPorteLEcranDeMortNAPasDeRangee()
+        {
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            Assert.That(equipement.Equipement.Portes, Is.Empty, "le héros porte déjà un objet : le test ne prouve rien");
+            controle.Recevoir(controle.PointsDeVie);
+            mort.Avancer(0, false, false);
+            Assert.That(mort.Ouvert, Is.True);
+            Assert.That(mort.Rangee, Is.Not.Null, "l'écran n'a pas fabriqué sa rangée : le test ne prouve rien");
+            Assert.That(mort.Rangee.Visible, Is.False, "la rangée se voit sans objet porté");
+            Assert.That(mort.Rangee.Repertoire.gameObject.activeSelf || mort.Rangee.Touches.gameObject.activeSelf, Is.False, "une ligne de la rangée se voit sans objet porté");
+            Presser(manette.dpad.right);
+            Assert.That(run.Choix, Is.Null, "la croix choisit un objet sans objet porté");
+            Assert.That(mort.Rangee.Visible, Is.False);
+        }
+
+        // Face au boss affronté par son cercle, sans run, l'écran de mort n'a pas de rangée, même quand le héros porte l'objet
+        // gardé d'une run d'avant ; la relance le lui rend.
+        [Test]
+        public void AuBossSansRunLEcranDeMortNAPasDeRangee()
+        {
+            UtiliserUnFichierDuJoueur("garde lance-a-bobine\n");
+            var lance = Objet("lance-a-bobine");
+            Assert.That(equipement.Porte(lance.Emplacement), Is.SameAs(lance), "l'objet gardé n'est pas porté avant le cercle : le test ne prouve rien");
+            Assert.That(boss.Engager(), Is.True, "le boss ne s'engage pas par son cercle");
+            Assert.That(run.Partie, Is.False, "une run est partie : le boss n'est pas affronté sans run");
+            controle.Recevoir(controle.PointsDeVie, boss.Reglages.nomALEcran);
+            mort.Avancer(0, false, false);
+            Assert.That(mort.Ouvert, Is.True);
+            Assert.That(mort.RepartSansRun, Is.True, "l'écran ne voit pas le boss affronté sans run");
+            Assert.That(mort.Rangee.Visible, Is.False, "la rangée se voit face au boss affronté sans run");
+            Assert.That(run.ObjetsDeLaFin, Is.Empty);
+            Assert.That(run.Choix, Is.Null);
+            mort.Avancer(reglages.delaiAvantLaRelance, false, false);
+            mort.Avancer(IMAGE_S, true, true);
+            Assert.That(relance.Relances, Is.EqualTo(1), "le geste ne repart pas");
+            SeulLeGardeEstPorte(lance, "après la relance face au boss sans run");
+        }
+
+        // La run finie, l'écran de fin montre la rangée des objets portés, le plus rare entouré ; la droite change le choix
+        // avant le délai, et le geste repart avec seul l'objet choisi.
+        [Test]
+        public void LEcranDeFinMontreLaRangeeEtSaDroiteChangeLObjetGarde()
+        {
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            Porter("lance-a-bobine", "gilet-de-cuir-brut");
+            FinirLaRunParLeCoeur();
+            Assert.That(fin.Ouvert, Is.True, "l'écran de fin ne s'ouvre pas");
+            var noms = new[] { "lance-a-bobine", "gilet-de-cuir-brut" };
+            LaRangeeMontre(fin.Rangee, noms, 0, "à la fin");
+            fin.Avancer(IMAGE_S, false, false, 1);
+            Assert.That(relance.Relances, Is.Zero);
+            LaRangeeMontre(fin.Rangee, noms, 1, "après la droite");
+            fin.Avancer(reglages.delaiAvantLaRelance, false, false);
+            fin.Avancer(IMAGE_S, true, true);
+            Assert.That(relance.Relances, Is.EqualTo(1), "le geste ne repart pas");
+            SeulLeGardeEstPorte(Objet("gilet-de-cuir-brut"), "après la fin");
         }
 
         // Les fautes de runs parties chacune avec son objet gardé : un seuil qui le pose, un étal qui le dresse, une run qui

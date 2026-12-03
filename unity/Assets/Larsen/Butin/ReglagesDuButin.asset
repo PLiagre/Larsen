@@ -38,4 +38,12 @@ MonoBehaviour:
   ecartEntreLesCases: 6
   ecartSousLaRangee: 8
   couleurDUneCaseVide: {r: 0.2, g: 0.26, b: 0.34, a: 0.85}
+  coteDUneCaseGardee: 72
+  largeurDUnePlaceGardee: 320
+  ecartEntreLesPlacesGardees: 40
+  epaisseurDuCadreDuChoix: 6
+  ecartSousLaCaseGardee: 10
+  rangeesDuNomGarde: 2
+  hauteurDUneRangeeDuNomGarde: 30
+  couleurDuCadreDuChoix: {r: 0.55, g: 0.85, b: 1, a: 1}
   rangeesDesEmplacements: 3
