@@ -393,6 +393,59 @@ namespace Larsen.Coeur.Tests
         }
 
         [Test]
+        public void LeFichierDEssaiALieuxJoueFonderieEtOrgues()
+        {
+            PlanDeRun plan = PlanDeRun.LireFichier(Path.Combine(DossierDuCoeur.Racine(), "runs", "essai-lieux.txt"));
+            PlanDeRun essai = PlanDeRun.LireFichier(CheminDeLaRunDEssai);
+
+            Assert.That(plan.ALieux, Is.True, "le fichier déclare ses lieux");
+            Assert.That(plan.Lieux.Select(l => l.Nom), Is.EqualTo(new[] { "fonderie", "orgues" }), "les lieux, dans l'ordre");
+
+            LieuDeRun fonderie = plan.Lieux[0];
+            Assert.That(fonderie.Series, Has.Count.EqualTo(essai.Series.Count), "la fonderie a les séries de l'essai");
+            for (int i = 0; i < essai.Series.Count; i++)
+            {
+                Assert.That(fonderie.Series[i].Salles, Is.EqualTo(essai.Series[i].Salles), $"les salles de la série {i + 1} de la fonderie");
+                Assert.That(fonderie.Series[i].SallesJouees, Is.EqualTo(essai.Series[i].SallesJouees), $"les salles jouées de la série {i + 1} de la fonderie");
+            }
+            Assert.That(fonderie.Boss, Is.EqualTo("hurleur-de-fonte"), "le boss de la fonderie");
+
+            LieuDeRun orgues = plan.Lieux[1];
+            Assert.That(orgues.Series, Has.Count.EqualTo(3), "trois séries aux orgues");
+            foreach (SerieDeRun serie in orgues.Series)
+            {
+                Assert.That(serie.SallesJouees, Is.EqualTo(4), $"les salles jouées de la série de la ligne {serie.Ligne}");
+                Assert.That(serie.Salles, Has.Count.EqualTo(6), $"les salles listées de la série de la ligne {serie.Ligne}");
+            }
+            Assert.That(orgues.Series.SelectMany(s => s.Salles).Intersect(fonderie.Series.SelectMany(s => s.Salles)), Is.Empty,
+                "les orgues n'ont aucune salle de la fonderie");
+            Assert.That(orgues.Boss, Is.EqualTo("sonneur"), "le boss des orgues");
+            Assert.That(orgues.NombreDeSalles, Is.EqualTo(12), "le boss n'est pas une salle");
+            Assert.That(orgues.Haltes, Is.EqualTo(3), "une halte entre deux séries, une avant le boss");
+
+            Assert.That(plan.GainParSalle, Is.EqualTo(essai.GainParSalle), "le gain par salle est celui de l'essai");
+            Assert.That(plan.GainDuCuivre, Is.EqualTo(essai.GainDuCuivre), "le gain du cuivre est celui de l'essai");
+            foreach (Rarete rarete in new[] { Rarete.Commun, Rarete.Rare, Rarete.Legendaire })
+            {
+                Assert.That(plan.Prix(rarete), Is.EqualTo(essai.Prix(rarete)), $"le prix {rarete} est celui de l'essai");
+            }
+            Assert.That(plan.Garde, Is.EqualTo(essai.Garde), "la garde est celle de l'essai");
+            Assert.That(plan.Contraintes, Has.Count.EqualTo(essai.Contraintes.Count), "les contraintes de l'essai");
+            for (int i = 0; i < essai.Contraintes.Count; i++)
+            {
+                Assert.That(plan.Contraintes[i].Nom, Is.EqualTo(essai.Contraintes[i].Nom), $"le nom de la contrainte {i + 1}");
+                Assert.That(plan.Contraintes[i].Effet, Is.EqualTo(essai.Contraintes[i].Effet), $"l'effet de la contrainte {i + 1}");
+                Assert.That(plan.Contraintes[i].Valeur, Is.EqualTo(essai.Contraintes[i].Valeur), $"la valeur de la contrainte {i + 1}");
+            }
+            Assert.That(plan.LignesDuButin, Has.Count.EqualTo(essai.LignesDuButin.Count), "les lignes de butin de l'essai");
+            for (int i = 0; i < essai.LignesDuButin.Count; i++)
+            {
+                Assert.That(plan.LignesDuButin[i].Contraintes, Is.EqualTo(essai.LignesDuButin[i].Contraintes), $"les contraintes de la ligne de butin {i + 1}");
+                Assert.That(plan.LignesDuButin[i].Poids, Is.EqualTo(essai.LignesDuButin[i].Poids), $"les poids de la ligne de butin {i + 1}");
+            }
+        }
+
+        [Test]
         public void LesSallesConnuesSeJugentDansChaqueLieu()
         {
             Assert.That(PlanDeRun.Lire(ValideALieux, new[] { "a", "b", "c", "d", "e", "f" }).Lieux, Has.Count.EqualTo(2));
