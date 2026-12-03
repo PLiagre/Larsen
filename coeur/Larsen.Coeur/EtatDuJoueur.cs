@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 
 namespace Larsen.Coeur
@@ -7,8 +8,9 @@ namespace Larsen.Coeur
     /// <summary>
     /// L'état d'un joueur entre deux runs : son répertoire, les objets que le seuil peut lui donner, et les
     /// objets qu'il garde, que la run suivante part en portant. Les gardés font partie du répertoire, au plus un
-    /// par emplacement. Les deux listes suivent l'ordre des objets du butin, et l'état s'écrit et se relit comme
-    /// un texte, sans rien corriger en silence.
+    /// par emplacement. Les deux listes suivent l'ordre des objets du butin. Il compte aussi les victoires du joueur
+    /// et porte les contraintes qu'il a prises pour sa prochaine run, dans l'ordre où il les a prises. L'état s'écrit
+    /// et se relit comme un texte, sans rien corriger en silence.
     /// </summary>
     /// <remarks>
     /// Le format est écrit dans docs/REGLES.md, section « Le butin », sous-section « Le répertoire ».
@@ -17,9 +19,12 @@ namespace Larsen.Coeur
     {
         public const string CleConnu = "connu";
         public const string CleGarde = "garde";
+        public const string CleVictoires = "victoires";
+        public const string CleContrainte = "contrainte";
 
         private readonly Objet[] _repertoire;
         private readonly Objet[] _gardes;
+        private readonly string[] _contraintes;
 
         public Butin Butin { get; }
 
@@ -29,11 +34,29 @@ namespace Larsen.Coeur
         /// <summary>Les objets gardés, dans l'ordre du butin, au plus un par emplacement, chacun connu.</summary>
         public IReadOnlyList<Objet> Gardes => _gardes;
 
+        /// <summary>Le nombre de runs où le joueur a vaincu le boss, positif ou nul.</summary>
+        public int Victoires { get; }
+
+        /// <summary>Les noms des contraintes prises pour la prochaine run, dans l'ordre donné ; aucune sans victoire.</summary>
+        public IReadOnlyList<string> Contraintes => _contraintes;
+
         /// <summary>
-        /// Un état du butin donné. Ce qui est faux est une faute de l'appelant : un objet nul ou d'un autre butin,
-        /// un répertoire vide, un objet donné deux fois, un gardé hors du répertoire, deux gardés du même emplacement.
+        /// Un état du butin donné, sans victoire ni contrainte. Ce qui est faux est une faute de l'appelant : un objet
+        /// nul ou d'un autre butin, un répertoire vide, un objet donné deux fois, un gardé hors du répertoire, deux
+        /// gardés du même emplacement.
         /// </summary>
         public EtatDuJoueur(Butin butin, IEnumerable<Objet> repertoire, IEnumerable<Objet> gardes)
+            : this(butin, repertoire, gardes, 0, new string[0])
+        {
+        }
+
+        /// <summary>
+        /// Un état du butin donné, avec ses victoires et les contraintes prises. En plus des fautes de l'autre
+        /// constructeur : des victoires négatives, une liste de contraintes nulle, une contrainte nulle, mal écrite
+        /// (un nom s'écrit en lettres, chiffres, tirets et tirets bas) ou donnée deux fois, une contrainte sans
+        /// victoire (on ne prend une contrainte qu'après le premier boss vaincu).
+        /// </summary>
+        public EtatDuJoueur(Butin butin, IEnumerable<Objet> repertoire, IEnumerable<Objet> gardes, int victoires, IEnumerable<string> contraintes)
         {
             Butin = butin ?? throw new ArgumentNullException(nameof(butin));
             if (repertoire == null)
@@ -73,6 +96,37 @@ namespace Larsen.Coeur
             }
             _repertoire = DansLOrdreDuButin(butin, connus);
             _gardes = DansLOrdreDuButin(butin, gardesRecus);
+            if (victoires < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(victoires), victoires, "les victoires sont positives ou nulles");
+            }
+            if (contraintes == null)
+            {
+                throw new ArgumentNullException(nameof(contraintes));
+            }
+            var prises = new List<string>();
+            foreach (string nom in contraintes)
+            {
+                if (nom == null)
+                {
+                    throw new ArgumentNullException(nameof(contraintes), "les contraintes contiennent un nom nul");
+                }
+                if (!EstUnNom(nom))
+                {
+                    throw new ArgumentException($"la contrainte « {nom} » est mal écrite : {RegleDUnNom}", nameof(contraintes));
+                }
+                if (prises.Contains(nom))
+                {
+                    throw new ArgumentException($"la contrainte {nom} est donnée deux fois", nameof(contraintes));
+                }
+                prises.Add(nom);
+            }
+            if (prises.Count > 0 && victoires == 0)
+            {
+                throw new ArgumentException($"la contrainte {prises[0]} est prise sans victoire : {RegleDesVictoires}", nameof(contraintes));
+            }
+            Victoires = victoires;
+            _contraintes = prises.ToArray();
         }
 
         /// <summary>L'état de la première run : le répertoire est le départ du butin, rien n'est gardé.</summary>
@@ -85,12 +139,26 @@ namespace Larsen.Coeur
             return new EtatDuJoueur(butin, butin.Depart, new Objet[0]);
         }
 
+        /// <summary>
+        /// Un état neuf, du même répertoire, des mêmes gardés et des mêmes victoires, qui porte exactement ces
+        /// contraintes ; une liste vide les retire toutes. Les refus sont ceux du constructeur.
+        /// </summary>
+        public EtatDuJoueur Prendre(IEnumerable<string> noms)
+        {
+            if (noms == null)
+            {
+                throw new ArgumentNullException(nameof(noms));
+            }
+            return new EtatDuJoueur(Butin, _repertoire, _gardes, Victoires, noms);
+        }
+
         /// <summary>Vrai si l'objet est dans le répertoire ; la recherche se fait par identité.</summary>
         public bool Connait(Objet objet) => Contient(_repertoire, objet);
 
         /// <summary>
         /// Écrit l'état : une ligne par objet connu, dans l'ordre du butin, <c>garde &lt;nom&gt;</c> pour un objet
-        /// gardé et <c>connu &lt;nom&gt;</c> pour un autre, chacune finie par un saut de ligne.
+        /// gardé et <c>connu &lt;nom&gt;</c> pour un autre ; puis <c>victoires &lt;n&gt;</c> au-dessus de 0 victoire ;
+        /// puis <c>contrainte &lt;nom&gt;</c> par contrainte prise, dans l'ordre. Chaque ligne finit par un saut de ligne.
         /// </summary>
         public string Ecrire()
         {
@@ -99,11 +167,36 @@ namespace Larsen.Coeur
             {
                 texte.Append(Contient(_gardes, objet) ? CleGarde : CleConnu).Append(' ').Append(objet.Nom).Append('\n');
             }
+            if (Victoires > 0)
+            {
+                texte.Append(CleVictoires).Append(' ').Append(Victoires.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            }
+            foreach (string nom in _contraintes)
+            {
+                texte.Append(CleContrainte).Append(' ').Append(nom).Append('\n');
+            }
             return texte.ToString();
         }
 
         /// <summary>Relit un état écrit par <see cref="Ecrire"/> pour ce butin, ou le refuse avec sa raison et sa ligne.</summary>
-        public static EtatDuJoueur Lire(string texte, Butin butin)
+        public static EtatDuJoueur Lire(string texte, Butin butin) => LireLEtat(texte, butin, null);
+
+        /// <summary>
+        /// Relit un état comme <see cref="Lire(string, Butin)"/>, et refuse en plus, avec sa ligne, une contrainte que
+        /// <paramref name="plan"/> ne déclare pas.
+        /// </summary>
+        public static EtatDuJoueur Lire(string texte, Butin butin, PlanDeRun plan)
+        {
+            if (plan == null)
+            {
+                throw new ArgumentNullException(nameof(plan));
+            }
+            return LireLEtat(texte, butin, plan);
+        }
+
+        // Le cœur de la lecture ; il retient la ligne de chaque contrainte pour refuser avec elle, et ne juge les noms
+        // de contrainte contre un plan que s'il est donné.
+        private static EtatDuJoueur LireLEtat(string texte, Butin butin, PlanDeRun? plan)
         {
             if (texte == null)
             {
@@ -118,8 +211,12 @@ namespace Larsen.Coeur
             var lignesDesNoms = new Dictionary<string, int>();
             var gardesParEmplacement = new Objet?[butin.Emplacements.Count];
             var lignesDesGardes = new int[butin.Emplacements.Count];
+            int victoires = 0;
+            int ligneDesVictoires = 0;
+            var contraintes = new List<string>();
+            var lignesDesContraintes = new List<int>();
             bool utile = false;
-            string[] lignes = texte.TrimStart('﻿').Split('\n');
+            string[] lignes = texte.TrimStart('\uFEFF').Split('\n');
             for (int i = 0; i < lignes.Length; i++)
             {
                 int numero = i + 1;
@@ -136,9 +233,27 @@ namespace Larsen.Coeur
                 }
                 utile = true;
                 string cle = mots[0];
-                if (cle != CleConnu && cle != CleGarde)
+                if (cle != CleConnu && cle != CleGarde && cle != CleVictoires && cle != CleContrainte)
                 {
-                    throw new EtatRefuse($"la clé « {cle} » est inconnue : un état n'a que des lignes {CleConnu} et {CleGarde}", numero);
+                    throw new EtatRefuse($"la clé « {cle} » est inconnue : un état n'a que des lignes {CleConnu}, {CleGarde}, {CleVictoires} et {CleContrainte}", numero);
+                }
+                if (cle == CleVictoires)
+                {
+                    if (mots.Length < 2)
+                    {
+                        throw new EtatRefuse($"la ligne {cle} n'a pas de valeur : « {cle} <nombre> »", numero);
+                    }
+                    if (mots.Length > 2)
+                    {
+                        throw new EtatRefuse($"la ligne {cle} donne {mots.Length - 1} valeurs : une seule valeur par ligne", numero);
+                    }
+                    if (ligneDesVictoires > 0)
+                    {
+                        throw new EtatRefuse($"les victoires sont données deux fois, déjà à la ligne {ligneDesVictoires}", numero);
+                    }
+                    victoires = LesVictoires(mots[1], numero);
+                    ligneDesVictoires = numero;
+                    continue;
                 }
                 if (mots.Length < 2)
                 {
@@ -146,9 +261,24 @@ namespace Larsen.Coeur
                 }
                 if (mots.Length > 2)
                 {
-                    throw new EtatRefuse($"la ligne {cle} nomme {mots.Length - 1} objets : un seul nom par ligne", numero);
+                    throw new EtatRefuse($"la ligne {cle} nomme {mots.Length - 1} {(cle == CleContrainte ? "contraintes" : "objets")} : un seul nom par ligne", numero);
                 }
                 string nom = mots[1];
+                if (cle == CleContrainte)
+                {
+                    if (!EstUnNom(nom))
+                    {
+                        throw new EtatRefuse($"la contrainte « {nom} » est mal écrite : {RegleDUnNom}", numero);
+                    }
+                    int dejaVue = contraintes.IndexOf(nom);
+                    if (dejaVue >= 0)
+                    {
+                        throw new EtatRefuse($"la contrainte « {nom} » est nommée deux fois, déjà à la ligne {lignesDesContraintes[dejaVue]}", numero);
+                    }
+                    contraintes.Add(nom);
+                    lignesDesContraintes.Add(numero);
+                    continue;
+                }
                 Objet? objet = butin.Trouver(nom);
                 if (objet == null)
                 {
@@ -176,7 +306,81 @@ namespace Larsen.Coeur
             {
                 throw new EtatRefuse("l'état est vide : ni objet connu ni objet gardé");
             }
-            return new EtatDuJoueur(butin, connus, gardes);
+            if (connus.Count == 0)
+            {
+                throw new EtatRefuse($"aucun objet connu : un état a au moins une ligne {CleConnu} ou {CleGarde}");
+            }
+            if (contraintes.Count > 0 && victoires == 0)
+            {
+                throw new EtatRefuse($"la contrainte « {contraintes[0]} » est prise sans victoire : {RegleDesVictoires}", lignesDesContraintes[0]);
+            }
+            if (plan != null)
+            {
+                for (int i = 0; i < contraintes.Count; i++)
+                {
+                    if (plan.Trouver(contraintes[i]) == null)
+                    {
+                        throw new EtatRefuse($"la contrainte « {contraintes[i]} » n'est pas dans le fichier de run : il ne la déclare pas ({Declarees(plan)})", lignesDesContraintes[i]);
+                    }
+                }
+            }
+            return new EtatDuJoueur(butin, connus, gardes, victoires, contraintes);
+        }
+
+        // Les victoires d'une ligne : un entier écrit en chiffres, que le signe moins rend négatif, donc refusé.
+        private static int LesVictoires(string mot, int numero)
+        {
+            bool negatif = mot.Length > 0 && mot[0] == '-';
+            string chiffres = negatif ? mot.Substring(1) : mot;
+            bool lisible = chiffres.Length > 0;
+            foreach (char c in chiffres)
+            {
+                lisible &= c >= '0' && c <= '9';
+            }
+            if (!lisible)
+            {
+                throw new EtatRefuse($"les victoires « {mot} » sont illisibles : un nombre entier écrit en chiffres, sans signe plus", numero);
+            }
+            if (negatif)
+            {
+                throw new EtatRefuse($"les victoires « {mot} » sont négatives : un nombre positif ou nul", numero);
+            }
+            if (!int.TryParse(chiffres, NumberStyles.None, CultureInfo.InvariantCulture, out int victoires))
+            {
+                throw new EtatRefuse($"les victoires « {mot} » sont illisibles : ce nombre est trop grand", numero);
+            }
+            return victoires;
+        }
+
+        private static string Declarees(PlanDeRun plan)
+        {
+            if (plan.Contraintes.Count == 0)
+            {
+                return "il n'en déclare aucune";
+            }
+            var noms = new List<string>();
+            foreach (Contrainte contrainte in plan.Contraintes)
+            {
+                noms.Add(contrainte.Nom);
+            }
+            return "il déclare " + string.Join(", ", noms);
+        }
+
+        private const string RegleDUnNom = "un nom s'écrit en lettres, chiffres, tirets et tirets bas";
+
+        private const string RegleDesVictoires = "on ne prend une contrainte qu'après le premier boss vaincu";
+
+        // La règle d'un nom du fichier de run : des lettres, des chiffres, des tirets et des tirets bas, au moins un.
+        private static bool EstUnNom(string mot)
+        {
+            foreach (char c in mot)
+            {
+                if (!char.IsLetterOrDigit(c) && c != '-' && c != '_')
+                {
+                    return false;
+                }
+            }
+            return mot.Length > 0;
         }
 
         // Un objet reçu doit exister, venir de ce butin et n'être pas déjà dans la liste en cours.

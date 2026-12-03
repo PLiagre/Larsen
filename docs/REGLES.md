@@ -4998,6 +4998,23 @@ corrigé en silence. Sont refusés : un texte vide ; une clé inconnue, majuscul
 comprise ; une ligne sans nom ou avec deux noms ; un nom que le butin ne connaît
 pas ; un nom donné deux fois ; deux objets gardés du même emplacement.
 
+L'état compte aussi les victoires du joueur et porte les contraintes qu'il a
+prises pour sa prochaine run (« Les contraintes »). Il s'écrit après les objets :
+`victoires <n>`, absente quand le joueur n'a aucune victoire et écrite seulement
+au-dessus de 0 ; puis `contrainte <nom>`, une ligne par contrainte prise, dans
+l'ordre où elles sont prises. Un état écrit avant ces lignes se relit tel quel :
+0 victoire, aucune contrainte, et il se réécrit octet pour octet. Sont refusés,
+avec leur ligne : des victoires sans valeur ou avec deux valeurs ; des victoires
+illisibles (lettres, décimal, signe plus : seuls les chiffres, avec au plus un
+signe moins, se lisent) ; des victoires négatives ; des victoires données deux
+fois ; une contrainte sans nom ou avec deux noms ; une contrainte au nom mal
+écrit (lettres, chiffres, tirets et tirets bas) ; une contrainte donnée deux
+fois ; un texte sans aucun objet connu, même avec des victoires. Une contrainte
+prise sans victoire est refusée à la ligne de la première : on ne prend une
+contrainte qu'après le premier boss vaincu. La lecture ne juge pas les noms de
+contrainte ; donnée avec le fichier de run, elle refuse en plus, avec sa ligne,
+une contrainte que ce fichier ne déclare pas, et dit celles qu'il déclare.
+
 Le fichier d'essai garde ses quinze objets : neuf de départ, un de chaque rareté
 par emplacement, et six à rencontrer.
 
