@@ -4552,8 +4552,8 @@ Le butin pose ce que le héros peut porter : des objets, chacun à son
 emplacement, avec sa rareté, les couches du morceau qu'il rend disponibles et
 au plus un effet plafonné sur un geste. Ce qu'il porte fixe jusqu'où son combo
 peut faire monter le morceau, et change ses gestes. Le code vit dans le cœur, en C# sans Unity
-(`coeur/Larsen.Coeur/Butin.cs`, `Equipement.cs`, `ApercuDesCouches.cs`,
-`Tirage.cs`, `GenerateurAGraine.cs`, `MesureDuTirage.cs`), et tous les chiffres
+(`coeur/Larsen.Coeur/Butin.cs`, `GenreDArme.cs`, `Equipement.cs`, `ApercuDesCouches.cs`,
+`Tirage.cs`, `GenerateurAGraine.cs`, `MesureDuTirage.cs`, `MesureDesArmes.cs`), et tous les chiffres
 dans un fichier d'objets. Le seuil des salles le fait jouer (« Le seuil »,
 `unity/Assets/Larsen/Butin/`) : l'objet que la run donne, posé devant les portes
 de la salle nettoyée, le bouton qui l'équipe, et le morceau qui fait entendre ce qu'il
@@ -4578,7 +4578,8 @@ apercu <mesures>
 poids <rareté> <n>
 plafond <effet> <valeur>
 depart <nom> …
-objet <nom> : <emplacement> <rareté> couches <n> [<effet> <valeur>]
+genre <nom> : <donnée> <valeur> …
+objet <nom> : <emplacement> <rareté> couches <n> [<effet> <valeur>] [genre <nom>]
 ```
 
 | ligne | unité | sens |
@@ -4589,11 +4590,12 @@ objet <nom> : <emplacement> <rareté> couches <n> [<effet> <valeur>]
 | `poids` | un entier ≥ 0, une ligne par rareté | le poids de la rareté au tirage |
 | `plafond` | l'unité de l'effet, ≥ 0, une ligne par effet | le plus que la somme de l'effet sur les objets portés peut valoir |
 | `depart` | des noms, une ligne au plus, facultative | les objets connus dès la première run ; sans la ligne, tout le butin est connu |
-| `objet` | | un objet : son nom, son emplacement, sa rareté, ses couches (un entier ≥ 0), et au plus un effet avec sa valeur (≥ 0) |
+| `genre` | une ligne par genre, facultative | un genre d'arme et les sept données de son attaque (« Les genres d'arme ») |
+| `objet` | | un objet : son nom, son emplacement, sa rareté, ses couches (un entier ≥ 0), au plus un effet avec sa valeur (≥ 0), et au plus un genre, avant ou après l'effet |
 
 Les raretés s'écrivent `commun`, `rare`, `legendaire` ; les effets `degats`,
-`dash`, `ultime`. Un nom (d'objet, d'emplacement) s'écrit en lettres, chiffres,
-tirets et tirets bas.
+`dash`, `ultime`. Un nom (d'objet, d'emplacement, de genre) s'écrit en lettres,
+chiffres, tirets et tirets bas.
 
 Le fichier d'essai, `coeur/objets/essai.txt`, sert aux tests et au relevé :
 trois emplacements (`arme`, `armure`, `talisman`) et quinze objets, sept
@@ -4606,6 +4608,10 @@ rare et un légendaire par emplacement ; les six autres, `tambour-de-poing`,
 `os-grave`, sont à rencontrer. La ligne `depart` se juge une fois les objets
 lus : elle peut les précéder ; la liste lue suit l'ordre des objets du butin,
 pas celui de la ligne.
+
+Il déclare aussi trois genres d'arme, l'estoc, la taille et la masse (« Les
+genres d'arme ») : ses cinq armes en nomment chacune un, et chaque genre est
+porté par au moins un objet de départ.
 
 ### Un fichier refusé
 
@@ -4632,7 +4638,18 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 - `couches-sans-objet` ou `apercu` sous 1, ou qui ne sont pas un entier ;
 - une ligne `depart` donnée deux fois (le refus donne la ligne de la première),
   vide (elle ne nomme aucun objet), qui nomme un objet que le fichier ne porte
-  pas (inconnu), ou qui nomme deux fois le même objet.
+  pas (inconnu), ou qui nomme deux fois le même objet ;
+- un genre déclaré deux fois (le refus donne la ligne de la première) ; une
+  ligne `genre` sans « : », sans nom, au nom mal écrit ou en deux mots ;
+- une donnée de genre inconnue, manquante, donnée deux fois, sans valeur,
+  illisible (une virgule, un signe plus, un point sans chiffre devant, des
+  lettres, un nombre trop grand), nulle ou négative ; un demi-angle au-delà de
+  180 ; un `enchaine` qui n'est ni `oui` ni `non` (majuscule comprise) ;
+- un objet qui nomme un genre que le fichier ne déclare pas, qui nomme deux
+  genres (ou deux fois le même), ou dont le mot `genre` est sans nom ;
+- des objets de deux emplacements qui nomment un genre : le refus tombe sur la
+  ligne du premier objet, dans l'ordre du fichier, dont l'emplacement diffère
+  de celui du premier objet à genre, et donne la ligne de celui-ci.
 
 ### Le fichier du jeu
 
@@ -4723,6 +4740,82 @@ s'ajoutent au coup de l'attaque avant le bonus du temps, les mètres au dash dan
 la même durée, et les crans se retirent de la charge qu'il faut à l'ultime, que
 la jauge compte (« Le héros », « Ce que le héros porte »). Sans équipement
 relié, ou le fichier refusé, rien ne s'ajoute.
+
+### Les genres d'arme
+
+Un genre d'arme dit comment une arme frappe : les sept données de son attaque.
+Le fichier d'objets déclare ses genres, un par ligne, et un objet peut en nommer
+un (`genre <nom>`, avant ou après son effet).
+
+```
+genre taille : elan 0.08 coup 0.10 recuperation 0.22 portee 1.8 demi-angle 60 degats 10 enchaine oui
+```
+
+| donnée | unité | sens |
+|---|---|---|
+| `elan` | secondes de jeu, > 0 | l'élan avant le coup |
+| `coup` | secondes de jeu, > 0 | le coup, pendant lequel il touche |
+| `recuperation` | secondes de jeu, > 0 | la récupération après le coup |
+| `portee` | mètres, > 0 | jusqu'où le coup porte |
+| `demi-angle` | degrés, de 0 exclu à 180 compris | la moitié de l'arc que le coup balaie |
+| `degats` | points, > 0 | ce que vaut un coup |
+| `enchaine` | `oui` ou `non` | oui : une attaque coupe la récupération de la précédente ; non : elle attend sa fin |
+
+- **Les sept données sont obligatoires**, chacune une fois, dans l'ordre qu'on
+  veut. Les nombres se lisent en décimal exact, sans arrondi : élan, coup et
+  récupération font le coup entier, et 0,08 + 0,10 + 0,22 vaut 0,40 tout rond.
+- **Un seul emplacement porte des genres** : le héros n'en porte jamais deux.
+  Un objet de cet emplacement peut n'en nommer aucun. Un genre qu'aucun objet
+  ne nomme reste déclaré, sans emplacement.
+- **L'équipement rend le genre porté** : celui de l'objet porté qui en nomme
+  un, ou aucun (rien porté, une arme sans genre, ou l'arme retirée).
+- **Un fichier sans ligne `genre` se lit comme avant**, objet pour objet et
+  tirage pour tirage : il n'a aucun genre, et aucun objet n'en porte. Le
+  fichier du jeu est accepté sans y toucher.
+- Le genre ne change ni le jugement du temps, ni son bonus, ni l'absence de
+  malus.
+
+**Le rythme d'un genre** à un tempo est le nombre de croches que tient son coup
+entier (élan + coup + récupération) : le plus petit n tel que la durée ne
+dépasse pas n demi-temps (n × 30 / tempo secondes), **borne comprise**, calculé
+en décimal exact. 1 est la croche, 2 le temps, 4 deux temps. À 150, un demi-temps
+dure 0,20 s : un coup de 0,40 s tient pile deux croches et garde ce rythme, un
+coup de 0,4001 s passe à trois.
+
+**La cadence d'un genre** est le temps entre deux attaques au plus vite :
+élan + coup s'il enchaîne, le coup entier sinon. Ses coups par seconde au plus
+vite valent 1 / la cadence.
+
+**Un genre en domine un autre** s'il est au moins aussi bon sur les quatre
+critères (dégâts par coup, coups par seconde au plus vite, portée, demi-angle)
+et meilleur sur l'un. À égalité sur les quatre, aucun ne domine.
+
+**La mesure des armes** (`MesureDesArmes`) reçoit des genres et des tempos, en
+battements par minute : par défaut **120 et 150**, ceux des salles et du boss.
+Elle refuse une liste de tempos vide, un tempo nul, négatif ou donné deux fois.
+Elle **échoue** :
+
+- si la liste de genres est vide (un relevé vide ne prouve rien) ;
+- si deux genres ont le même rythme à un tempo (la paire est nommée, avec le
+  tempo) ;
+- si le rythme d'un genre change d'un tempo à l'autre ;
+- si un genre en domine un autre (le dominant et le dominé sont nommés).
+
+Elle ne touche pas au temps : le jugement, la fenêtre, le bonus et l'absence de
+malus restent ceux du « Jugement du temps ». Avec le fichier d'essai, l'estoc
+(0,19 s) tient une croche à 120 et à 150, la taille (0,40 s) un temps, la masse
+(0,76 s) deux temps, et aucun genre n'en domine un autre : la mesure passe.
+
+Le fichier d'essai déclare trois genres. Ces chiffres vivent dans
+`coeur/objets/essai.txt`, un test garde ce tableau égal au fichier, et ils sont
+**à revoir manette en main**. La taille reprend les chiffres de l'attaque du
+héros d'aujourd'hui.
+
+| genre | élan | coup | récupération | portée | demi-angle | dégâts | enchaîne | portée par |
+|---|---|---|---|---|---|---|---|---|
+| `estoc` | 0,04 s | 0,06 s | 0,09 s | 3 m | 12° | 6 points | oui | `fendoir-hurlant`, `lame-de-cable` |
+| `taille` | 0,08 s | 0,10 s | 0,22 s | 1,8 m | 60° | 10 points | oui | `hache-rouillee` |
+| `masse` | 0,26 s | 0,12 s | 0,38 s | 2,2 m | 80° | 22 points | non | `marteau-ampli`, `tambour-de-poing` |
 
 ### Le tirage
 
@@ -5161,6 +5254,8 @@ taille de ses textes sont celles de la page des commandes (`hauteurDUneRangeeDeL
 
 ```
 dotnet test coeur/Larsen.Coeur.sln --filter Butin
+dotnet test coeur/Larsen.Coeur.sln --filter Genre
+dotnet test coeur/Larsen.Coeur.sln --filter MesureDesArmes
 dotnet test coeur/Larsen.Coeur.sln --filter Tirage
 dotnet test coeur/Larsen.Coeur.sln --filter Apercu
 dotnet test coeur/Larsen.Coeur.sln --filter Combo
@@ -5168,6 +5263,7 @@ dotnet test coeur/Larsen.Coeur.sln --filter Repertoire
 dotnet test coeur/Larsen.Coeur.sln --filter EtatDuJoueur
 dotnet test coeur/Larsen.Coeur.sln --filter ProjetSansUnity
 dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages]]]
+dotnet run --project coeur/Larsen.Coeur.Releve -- armes [objets [tempo …]]
 ```
 
 - `Butin` : la lecture du fichier d'essai et son format (marque d'ordre des
@@ -5178,7 +5274,31 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages
   couches lues, jamais au-delà de 4, la borne éprouvée ; rien, 2 ; un rare, 3 ;
   un rare et un légendaire, 4 et pas 5 ; trois objets dont l'effet `degats` fait
   9 n'en donnent que 5 ; le dash et l'ultime bornés de même ; un équipement
-  vide donne 0 à chaque effet ; le tableau ci-dessus égal au fichier.
+  vide donne 0 à chaque effet ; le tableau ci-dessus égal au fichier ; le
+  fichier d'essai lu sans aucune ligne `genre` ni mot `genre <nom>` donne les
+  mêmes objets, ligne pour ligne, et les mêmes tirages sur les graines 1 à 200.
+- `Genre` : un genre se lit avec ses sept données, dans l'ordre qu'on veut, et
+  les décimales restent exactes (0,08 + 0,10 + 0,22 vaut 0,40 tout rond) ; un
+  objet nomme son genre avant ou après son effet ; le format (marque d'ordre
+  des octets, fins de ligne Windows, commentaires, point décimal sous une langue
+  française) ; un demi-angle de 180 est accepté ; un fichier sans genre n'en a
+  aucun, et aucun emplacement n'en porte ; un genre qu'aucun objet ne nomme reste
+  déclaré, sans emplacement ; l'équipement rend le genre porté, ou aucun (rien
+  porté, un autre emplacement, une arme sans genre) ; le tableau des genres égal
+  au fichier d'essai, un tableau faussé vu, et chaque genre du fichier d'essai
+  porté par un objet de départ. Un genre faux est refusé avec sa raison et sa
+  ligne, un cas par refus de « Un fichier refusé ».
+- `MesureDesArmes` : le rythme de chaque genre du fichier d'essai, à 120 et à
+  150, est jugé contre un calcul par essais (n = 1, 2, … jusqu'à ce que n
+  demi-temps tiennent la durée), et vaut une croche, un temps, deux temps ; une
+  durée pile sur la borne garde son rythme (0,40 s à 150 : deux croches), un
+  dix-millième de plus passe à la suivante ; le calcul tient aussi à des tempos
+  qui ne divisent pas la minute (7, 97, 128,5) ; la cadence suit `enchaine`.
+  Elle échoue, chaque cas dit pourquoi : une masse réglée aussi vite que la
+  taille (la paire est nommée, tempo par tempo), un genre qui en domine un autre
+  (même sur un seul critère, et pas à données égales), un rythme qui change d'un
+  tempo à l'autre (et ne peut pas changer à un seul tempo), une liste de genres
+  vide ; des tempos faux (aucun, nul, négatif, donné deux fois) sont refusés.
 - `Tirage` : la suite de référence de SplitMix64 ; même graine, même suite,
   de nombres et d'objets ; sur 10 000 tirages par graine, pour cinq graines, la
   part de chaque rareté est à 2 points de son poids ; le premier tirage est au
@@ -5220,18 +5340,44 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages
   objet qu'aucun étal n'a dressé, un objet d'étal oublié, des rencontres
   oubliées, une première run hors du départ. Une suite sans objet
   donné échoue, comme une suite de zéro run. Le tableau du répertoire est égal au
-  fichier d'essai, et un tableau faussé est vu.
+  fichier d'essai, et un tableau faussé est vu. Le fichier d'essai lu sans genre
+  joue les mêmes runs, ligne de récit pour ligne, sur 200 graines, et laisse le
+  même répertoire à l'état suivant.
 - `EtatDuJoueur` : un état écrit puis relu est le même (le départ, un état grandi,
   un état avec un objet gardé), aussi relu sur une autre lecture du butin ; le
   format (marque d'ordre des octets, fins de ligne Windows, commentaires, ordre
   libre) ; un cas par refus, avec sa ligne ; les refus du constructeur.
 - `ProjetSansUnity` : ni Unity, ni horloge du système, ni hasard sans graine
   dans le cœur.
-- Le relevé imprime les objets lus, les tirages d'une graine par rareté avec la
-  part de son poids et l'écart, et le plafond de trois équipements pris dans le
-  fichier. Il rend 0 si les parts suivent les poids, 1 sinon ou si le relevé est
+- Le relevé du butin imprime les objets lus, les tirages d'une graine par
+  rareté avec la part de son poids et l'écart, et le plafond de trois
+  équipements pris dans le fichier. Il rend 0 si les parts suivent les poids, 1 sinon ou si le relevé est
   vide, 2 si le fichier est refusé ou un argument illisible. Sur 20 tirages, la
   graine 1 tombe pile sur 60 / 30 / 10 ; la graine 2 en est loin.
+- Le relevé des armes imprime le fichier lu, les tempos mesurés (120 et 150
+  par défaut, ceux des salles et du boss ; chacun de ceux qu'on donne après le
+  fichier, écrit avec un point), puis une ligne par genre, dans l'ordre du
+  fichier : le coup entier, le rythme à chaque tempo, les dégâts, la portée et le
+  demi-angle, avec une virgule décimale quelle que soit la langue de la machine.
+  Sur le fichier d'essai :
+
+  ```
+  estoc : 0,19 s, une croche à 120 et à 150, 6 points, 3 m, 12°
+  taille : 0,40 s, un temps à 120 et à 150, 10 points, 1,8 m, 60°
+  masse : 0,76 s, deux temps à 120 et à 150, 22 points, 2,2 m, 80°
+
+  trois rythmes différents, aucune arme ne domine
+  ```
+
+  Les rythmes et les fautes viennent de `MesureDesArmes` : le relevé ne calcule
+  rien. Il rend 0 si la mesure est acceptée ; 1 si deux armes ont le même
+  rythme, si une arme en domine une autre, si un rythme change d'un tempo à
+  l'autre (chaque faute est dite), ou si le relevé est vide, ce qui est le cas
+  du fichier du jeu, qui n'a aucun genre ; 2 si le fichier est refusé, si un
+  argument est illisible ou si un tempo est donné deux fois. Une masse réglée
+  aussi vite que la taille, dans une copie du fichier, lui fait dire « deux
+  armes au même rythme : taille et masse, un temps à 120 » (et à 150) et rendre
+  1.
 
 Dans Unity, les tests EditMode `Larsen.Tests` :
 

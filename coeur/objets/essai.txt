@@ -1,8 +1,15 @@
-# Les objets d'essai : trois emplacements, quinze objets, les trois raretés.
+# Les objets d'essai : trois emplacements, quinze objets, les trois raretés,
+# trois genres d'arme portés par les armes seulement.
 # Les couches d'un objet sont une donnée de l'objet : ici 0 pour un commun,
 # 1 pour un rare, 2 pour un légendaire.
 
 emplacements arme armure talisman
+
+# Les trois genres d'arme : l'estoc, la taille et la masse. Ces chiffres sont
+# à revoir manette en main ; la taille reprend l'attaque du héros d'aujourd'hui.
+genre estoc : elan 0.04 coup 0.06 recuperation 0.09 portee 3 demi-angle 12 degats 6 enchaine oui
+genre taille : elan 0.08 coup 0.10 recuperation 0.22 portee 1.8 demi-angle 60 degats 10 enchaine oui
+genre masse : elan 0.26 coup 0.12 recuperation 0.38 portee 2.2 demi-angle 80 degats 22 enchaine non
 
 # Les couches que le morceau rend disponibles quand on ne porte rien.
 couches-sans-objet 2
@@ -26,11 +33,11 @@ plafond ultime 3
 # l'étal.
 depart hache-rouillee marteau-ampli fendoir-hurlant cotte-de-fil cuirasse-a-rivets armure-des-choeurs jeton-de-cuivre corne-de-signal crane-a-lampes
 
-objet hache-rouillee : arme commun couches 0 degats 1
-objet tambour-de-poing : arme commun couches 0 ultime 1
-objet marteau-ampli : arme rare couches 1 degats 3
-objet lame-de-cable : arme rare couches 1 dash 1
-objet fendoir-hurlant : arme legendaire couches 2 degats 3
+objet hache-rouillee : arme commun couches 0 degats 1 genre taille
+objet tambour-de-poing : arme commun couches 0 ultime 1 genre masse
+objet marteau-ampli : arme rare couches 1 degats 3 genre masse
+objet lame-de-cable : arme rare couches 1 dash 1 genre estoc
+objet fendoir-hurlant : arme legendaire couches 2 degats 3 genre estoc
 
 objet cotte-de-fil : armure commun couches 0
 objet plastron-de-tole : armure commun couches 0 dash 0.5

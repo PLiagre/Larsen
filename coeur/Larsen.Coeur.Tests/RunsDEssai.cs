@@ -24,6 +24,21 @@ namespace Larsen.Coeur.Tests
         internal static string TexteSans(string chemin, string cle) =>
             string.Join("\n", File.ReadAllLines(chemin).Where(l => !Regex.IsMatch(l, @"^\s*" + cle + @"(\s|#|$)")));
 
+        // Le texte d'un fichier d'objets sans aucun genre : chaque ligne `genre` devient une ligne vide, pour garder les
+        // numéros de ligne, et le couple « genre <nom> » est retiré des lignes d'objet, avant leur commentaire.
+        internal static string TexteSansGenre(string chemin) =>
+            string.Join("\n", File.ReadAllLines(chemin).Select(ligne =>
+            {
+                if (Regex.IsMatch(ligne, @"^\s*genre(\s|#|$)"))
+                {
+                    return "";
+                }
+                int diese = ligne.IndexOf('#');
+                string code = diese < 0 ? ligne : ligne.Substring(0, diese);
+                string commentaire = diese < 0 ? "" : ligne.Substring(diese);
+                return Regex.Replace(code, @"\s+genre\s+\S+", "") + commentaire;
+            }));
+
         /// <summary>Joue jusqu'à sa fin, avec le joueur simulé de graine complémentaire, la run d'un joueur dans cet état.</summary>
         internal static Run Jouer(PlanDeRun plan, Butin butin, ulong graine, EtatDuJoueur etat)
         {
