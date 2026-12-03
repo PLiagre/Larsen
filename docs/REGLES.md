@@ -1858,7 +1858,21 @@ le héros est au repos. Ce que `PoseDuCorps.PartDuHeros` fait, geste par geste :
   donc pleine quand le coup part. Pendant la récupération, elle redescend en
   ligne droite, de la pose où le coup l'a laissée jusqu'au repos, en la durée de
   la récupération.
-  - L'attaque **se fend** : le héros avance et penche en avant.
+  - L'attaque **se fend** : le héros avance et penche en avant. Son geste est
+    celui de l'arme figée à la pression (« Le héros », « L'arme portée change
+    l'attaque ») : le geste `attaque` sans arme ou pour un genre sans geste, le
+    geste qui porte le nom du genre sinon, et ses phases durent ce que dit
+    l'arme.
+  - L'estoc **se fend loin** (`estoc`) : il avance plus loin, à peine penché, en
+    la durée de son élan.
+  - La masse **se dresse puis s'abat** (`masse`, dont la pose pleine est celle
+    qui s'abat : il avance, s'enfonce, penche en avant et s'écrase). Pendant
+    l'élan, la pose monte en ligne droite vers l'**opposé** de ce plein, en la
+    `duree` de son geste : le héros recule, monte, se cambre et s'étire, et
+    l'élan se voit. Pendant le coup, elle passe en ligne droite de là jusqu'au
+    plein, en la durée du coup : il s'abat. Pendant la récupération, elle
+    redescend jusqu'au repos, en la durée de la récupération. Le plein et son
+    opposé tiennent tous deux sous `debordMaximal`.
   - La spéciale **tourne** : il tourne sur lui-même, un peu penché.
   - L'ultime **se dresse** : il monte, se cambre et s'étire.
 - **Le dash** **se couche dans sa course** : le héros avance, penche en avant et
@@ -1945,6 +1959,8 @@ coup reçu, celle de toute la bosse).
 | geste | champ | `avancee` | `elevation` | `inclinaison` | `roulis` | `rotation` | `ecrasement` | `duree` |
 |---|---|---|---|---|---|---|---|---|
 | il se fend | `attaque` | 0,25 m | 0 m | 12 ° | 0 ° | 0 ° | 0,08 | 0,08 s |
+| il se fend loin, à l'estoc | `estoc` | 0,35 m | 0 m | 10 ° | 0 ° | 0 ° | 0,1 | 0,04 s |
+| il s'abat, à la masse (dressé : l'opposé) | `masse` | 0,15 m | -0,05 m | 16 ° | 0 ° | 0 ° | 0,12 | 0,26 s |
 | il se couche dans sa course | `dash` | 0,1 m | 0 m | 20 ° | 0 ° | 0 ° | 0,15 | 0,06 s |
 | il se ramasse derrière sa garde | `parade` | -0,08 m | 0 m | 6 ° | 0 ° | 0 ° | 0,15 | 0,06 s |
 | il tourne | `speciale` | 0 m | 0 m | 8 ° | 0 ° | -120 ° | 0,1 | 0,25 s |
@@ -1994,8 +2010,13 @@ Dans les tests EditMode `Larsen.Tests`, joués par le passage du PC :
   (chaque type du catalogue et le boss ont leurs gestes) et rangés dans
   `Resources` où le jeu les lit ; des réglages incomplets sont dits. La pose
   nulle est le repos. **Chaque geste, à son plein, quitte le repos et tient sous
-  `debordMaximal`.** Les coups du héros montent pendant l'élan, sont pleins au
-  coup et rendent le repos au bout de la récupération ; le dash plonge et
+  `debordMaximal`**, et l'opposé de la masse aussi. Les coups du héros montent
+  pendant l'élan, sont pleins au coup et rendent le repos au bout de la
+  récupération ; l'estoc de même, aux durées de son genre ; la masse est
+  dressée (à l'opposé de son plein) à la fin de son élan, abattue (à son plein)
+  à la fin de son coup, au repos au bout de sa récupération, et chaque arme
+  prend son geste (un genre sans geste prend celui de l'attaque) ; un genre du
+  butin sans geste est une faute ; le dash plonge et
   ressort ; la parade se cale et se relâche ; le coup reçu est une bosse et la
   chute reste. **L'annonce de chaque type et du boss va de 0 au début à son plein
   à l'échantillon même de la frappe, et pas à celui d'avant**, puis se détend
@@ -2018,7 +2039,8 @@ Dans les tests EditMode `Larsen.Tests`, joués par le passage du PC :
   et sans les poses.
 - `GestesSansEffetTests` : le même combat joué deux fois, avec les mêmes
   pressions du héros, sans actualiser les gestes puis en les actualisant, dans
-  une salle du jeu et contre le boss. Les positions, les vies, les coups portés
+  une salle du jeu (sans arme, puis avec la lance à bobine, puis avec la masse
+  de ferraille) et contre le boss. Les positions, les vies, les coups portés
   et reçus, et le récit des issues sont égaux ; le contrôle garde que l'habit a
   vraiment quitté son repos et que des coups se sont résolus.
 - `ReglagesDuHerosTests.LeCodeDuHerosNEcritAucunChiffreDeReglage` couvre le

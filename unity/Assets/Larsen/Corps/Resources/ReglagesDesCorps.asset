@@ -21,6 +21,24 @@ MonoBehaviour:
       rotation: 0
       ecrasement: 0.08
     duree: 0.08
+  estoc:
+    pleine:
+      avancee: 0.35
+      elevation: 0
+      inclinaison: 10
+      roulis: 0
+      rotation: 0
+      ecrasement: 0.1
+    duree: 0.04
+  masse:
+    pleine:
+      avancee: 0.15
+      elevation: -0.05
+      inclinaison: 16
+      roulis: 0
+      rotation: 0
+      ecrasement: 0.12
+    duree: 0.26
   dash:
     pleine:
       avancee: 0.1

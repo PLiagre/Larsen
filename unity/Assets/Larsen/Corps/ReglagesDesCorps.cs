@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Larsen.Coeur;
 using UnityEngine;
 
 namespace Larsen
@@ -44,8 +45,12 @@ namespace Larsen
         public const string NOM_RESSOURCE = "ReglagesDesCorps";
 
         [Header("Le héros")]
-        [Tooltip("il se fend vers l'avant")]
+        [Tooltip("il se fend vers l'avant : l'attaque sans arme, ou d'une arme dont le genre n'a pas de geste")]
         public GesteDuCorps attaque;
+        [Tooltip("il se fend loin : l'attaque d'une arme du genre estoc")]
+        public GesteDuCorps estoc;
+        [Tooltip("il s'abat : l'attaque d'une arme du genre masse ; pendant l'élan, il se dresse vers l'opposé de cette pose")]
+        public GesteDuCorps masse;
         [Tooltip("il se couche dans sa course")]
         public GesteDuCorps dash;
         [Tooltip("il se ramasse derrière sa garde")]
@@ -91,10 +96,39 @@ namespace Larsen
         public PoseDuCorps Borner(PoseDuCorps pose, float hauteur, float rayon) =>
             PoseDuCorps.Borner(pose, hauteur, rayon, debordMaximal, iterationsDeLaBorne);
 
+        // Le nom du geste de la masse : son attaque se dresse pendant l'élan, puis s'abat pendant le coup.
+        public const string MASSE = nameof(masse);
+
+        // Les gestes d'arme, au nom du genre qu'ils jouent.
+        IEnumerable<(string nom, GesteDuCorps geste)> GestesDArme()
+        {
+            yield return (nameof(estoc), estoc);
+            yield return (nameof(masse), masse);
+        }
+
+        // Vrai si le genre `genre` a son geste d'arme.
+        public bool AUnGeste(GenreDArme genre)
+        {
+            if (genre == null) return false;
+            foreach (var (nom, _) in GestesDArme())
+                if (nom == genre.Nom) return true;
+            return false;
+        }
+
+        // Le geste de l'attaque du genre `genre` : celui qui porte son nom ; l'attaque sans arme, ou pour un genre sans geste.
+        public GesteDuCorps GesteDeLAttaque(GenreDArme genre)
+        {
+            if (genre != null)
+                foreach (var (nom, geste) in GestesDArme())
+                    if (nom == genre.Nom) return geste;
+            return attaque;
+        }
+
         // Les gestes du héros, par leur nom.
         public IEnumerable<(string nom, GesteDuCorps geste)> GestesDuHeros()
         {
             yield return (nameof(attaque), attaque);
+            foreach (var arme in GestesDArme()) yield return arme;
             yield return (nameof(dash), dash);
             yield return (nameof(parade), parade);
             yield return (nameof(speciale), speciale);
@@ -104,8 +138,26 @@ namespace Larsen
         }
 
         // Ce qui manque aux réglages ; vide s'ils sont complets. Avec un catalogue, chacun de ses types et son boss doivent
-        // avoir leurs gestes.
-        public List<string> Fautes(CatalogueDesEnnemis catalogue = null)
+        // avoir leurs gestes ; avec un butin, chacun de ses genres d'arme doit avoir le sien.
+        public List<string> Fautes(CatalogueDesEnnemis catalogue = null, Butin butin = null)
+        {
+            var fautes = FautesSansCatalogue();
+            if (butin != null)
+                foreach (var genre in butin.Genres)
+                    if (!AUnGeste(genre)) fautes.Add("le genre « " + genre.Nom + " » n'a pas de geste du héros");
+            if (catalogue == null) return fautes;
+            foreach (var reglages in catalogue.types ?? Array.Empty<ReglagesDeLEnnemi>())
+            {
+                if (reglages == null) continue;
+                if (!Trouver(reglages.type, out var g)) fautes.Add("le type « " + reglages.type + " » n'a pas de gestes");
+                else if (reglages.avanceDuDepart > 0 && EstLeRepos(g.recul)) fautes.Add(reglages.type + " : son tir part sans recul");
+            }
+            if (catalogue.boss != null && boss.type != catalogue.boss.type) fautes.Add("le boss « " + catalogue.boss.type + " » n'a pas de gestes");
+            return fautes;
+        }
+
+        // Ce qui manque aux réglages eux-mêmes : la borne, les gestes du héros, ceux des ennemis et du boss.
+        List<string> FautesSansCatalogue()
         {
             var fautes = new List<string>();
             if (!(debordMaximal > 0)) fautes.Add("le débord maximal n'est pas réglé");
@@ -132,14 +184,8 @@ namespace Larsen
                 if (!(g.tempsDuVacillement > 0)) fautes.Add(g.type + " : son vacillement n'a pas de période");
                 if (!(g.armee.ecrasement < 1) || !(g.recul.ecrasement < 1)) fautes.Add(g.type + " : il s'écrase de toute sa hauteur");
             }
-            if (catalogue == null) return fautes;
-            foreach (var reglages in catalogue.types ?? Array.Empty<ReglagesDeLEnnemi>())
-            {
-                if (reglages == null) continue;
-                if (!Trouver(reglages.type, out var g)) fautes.Add("le type « " + reglages.type + " » n'a pas de gestes");
-                else if (reglages.avanceDuDepart > 0 && EstLeRepos(g.recul)) fautes.Add(reglages.type + " : son tir part sans recul");
-            }
-            if (catalogue.boss != null && boss.type != catalogue.boss.type) fautes.Add("le boss « " + catalogue.boss.type + " » n'a pas de gestes");
+            // L'opposé de la masse est sa pose dressée : il ne doit pas s'écraser de toute sa hauteur non plus.
+            if (!(-masse.pleine.ecrasement < 1)) fautes.Add("le geste « " + nameof(masse) + " » du héros, dressé, s'écrase de toute sa hauteur");
             return fautes;
         }
 

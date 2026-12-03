@@ -136,20 +136,29 @@ namespace Larsen
         public static float Bosse(float temps, float duree) =>
             duree > 0 && temps > 0 && temps < duree ? Mathf.Sin(Mathf.PI * temps / duree) : 0;
 
-        // La pose du héros dans l'état `etat`, `temps` secondes de jeu après y être entré : le geste de l'état, à sa part.
+        // La pose du héros dans l'état `etat`, `temps` secondes de jeu après y être entré, sans arme : le geste de l'état, à
+        // sa part.
         public static PoseDuCorps DuHeros(EtatDuHeros etat, float temps, ReglagesDuHeros heros, ReglagesDesCorps corps) =>
-            GesteDeLEtat(etat, corps).pleine * PartDuHeros(etat, temps, heros, corps);
+            DuHeros(etat, temps, heros, corps, AttaqueDuHeros.De(heros));
 
-        // Le geste que le héros fait dans l'état `etat` : l'attaque, la spéciale, l'ultime, le dash ou la parade, toutes
-        // phases comprises ; aucun quand il est libre.
-        public static GesteDuCorps GesteDeLEtat(EtatDuHeros etat, ReglagesDesCorps corps)
+        // La pose du héros dans l'état `etat`, `temps` secondes de jeu après y être entré, l'attaque en cours étant `attaque`
+        // (son genre choisit le geste, ses durées sont celles des phases) : le geste de l'état, à sa part.
+        public static PoseDuCorps DuHeros(EtatDuHeros etat, float temps, ReglagesDuHeros heros, ReglagesDesCorps corps, AttaqueDuHeros attaque) =>
+            GesteDeLEtat(etat, corps, attaque).pleine * PartDuHeros(etat, temps, heros, corps, attaque);
+
+        // Le geste que le héros fait dans l'état `etat`, sans arme.
+        public static GesteDuCorps GesteDeLEtat(EtatDuHeros etat, ReglagesDesCorps corps) => GesteDeLEtat(etat, corps, default);
+
+        // Le geste que le héros fait dans l'état `etat` : l'attaque (le geste du genre de `attaque`, celui de l'attaque sans
+        // arme sinon), la spéciale, l'ultime, le dash ou la parade, toutes phases comprises ; aucun quand il est libre.
+        public static GesteDuCorps GesteDeLEtat(EtatDuHeros etat, ReglagesDesCorps corps, AttaqueDuHeros attaque)
         {
             switch (etat)
             {
                 case EtatDuHeros.Elan:
                 case EtatDuHeros.Coup:
                 case EtatDuHeros.Recuperation:
-                    return corps.attaque;
+                    return corps.GesteDeLAttaque(attaque.genre);
                 case EtatDuHeros.ElanDeLaSpeciale:
                 case EtatDuHeros.CoupDeLaSpeciale:
                 case EtatDuHeros.RecuperationDeLaSpeciale:
@@ -174,10 +183,18 @@ namespace Larsen
         //   - le dash monte en la durée de son geste et redescend de même avant sa fin ;
         //   - la parade monte en la durée de son geste ; sa récupération rend le repos en sa durée ;
         //   - libre, 0.
-        // Les durées des états sont celles de `heros` ; les montées, celles de `corps`.
-        public static float PartDuHeros(EtatDuHeros etat, float temps, ReglagesDuHeros heros, ReglagesDesCorps corps)
+        // Les durées des états sont celles de `heros` ; les montées, celles de `corps`. Sans arme.
+        public static float PartDuHeros(EtatDuHeros etat, float temps, ReglagesDuHeros heros, ReglagesDesCorps corps) =>
+            PartDuHeros(etat, temps, heros, corps, AttaqueDuHeros.De(heros));
+
+        // La même part, l'attaque en cours étant `attaque` : ses phases durent ce qu'elle dit. La masse se dresse puis
+        // s'abat, sa part allant de 0 à −1 puis de −1 à 1 (`PartDeLaMasse`) ; les autres armes suivent la loi de l'attaque.
+        public static float PartDuHeros(EtatDuHeros etat, float temps, ReglagesDuHeros heros, ReglagesDesCorps corps, AttaqueDuHeros attaque)
         {
-            float montee = GesteDeLEtat(etat, corps).duree;
+            float montee = GesteDeLEtat(etat, corps, attaque).duree;
+            bool masse = attaque.genre != null && attaque.genre.Nom == ReglagesDesCorps.MASSE && corps.AUnGeste(attaque.genre);
+            if (masse && (etat == EtatDuHeros.Elan || etat == EtatDuHeros.Coup || etat == EtatDuHeros.Recuperation))
+                return PartDeLaMasse(etat, temps, attaque, montee);
             switch (etat)
             {
                 case EtatDuHeros.Elan:
@@ -186,9 +203,9 @@ namespace Larsen
                 case EtatDuHeros.Parade:
                     return Montee(temps, montee);
                 case EtatDuHeros.Coup:
-                    return Montee(heros.dureeDeLElan + temps, montee);
+                    return Montee(attaque.elan + temps, montee);
                 case EtatDuHeros.Recuperation:
-                    return Montee(heros.dureeDeLElan + heros.dureeDuCoup, montee) * Reste(temps, heros.dureeDeLaRecuperation);
+                    return Montee(attaque.elan + attaque.coup, montee) * Reste(temps, attaque.recuperation);
                 case EtatDuHeros.CoupDeLaSpeciale:
                     return Montee(heros.dureeDeLElanDeLaSpeciale + temps, montee);
                 case EtatDuHeros.RecuperationDeLaSpeciale:
@@ -203,6 +220,25 @@ namespace Larsen
                     return Montee(heros.dureeDeLaParade, montee) * Reste(temps, heros.dureeDeLaRecuperationDeLaParade);
                 default:
                     return 0;
+            }
+        }
+
+        // La part de la masse, dont la pose pleine est celle qui s'abat :
+        //   - pendant l'élan, elle va de 0 vers −1 en la durée de son geste (`montee`) : le héros se dresse, à l'opposé de la
+        //     pose qui s'abat ;
+        //   - pendant le coup, elle passe en ligne droite de là où l'élan l'a laissée à 1, en la durée du coup : il s'abat ;
+        //   - pendant la récupération, elle rend le repos en la durée de la récupération.
+        static float PartDeLaMasse(EtatDuHeros etat, float temps, AttaqueDuHeros attaque, float montee)
+        {
+            float dresse = -Montee(attaque.elan, montee);
+            switch (etat)
+            {
+                case EtatDuHeros.Elan:
+                    return -Montee(temps, montee);
+                case EtatDuHeros.Coup:
+                    return dresse + (1 - dresse) * Montee(temps, attaque.coup);
+                default:
+                    return Reste(temps, attaque.recuperation);
             }
         }
 
