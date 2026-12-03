@@ -13,6 +13,8 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // Les effets du héros et la jauge de l'ultime.
+    //   - La trace de l'attaque s'ouvre pendant son élan, à la portée et au demi-angle de l'arme portée (sans arme, l'estoc,
+    //     la masse), reste entière pendant son coup et s'éteint après, ou quand le dash coupe le coup.
     //   - L'éventail de la spéciale s'ouvre pendant son élan et reste entier pendant son coup ; l'onde de l'ultime de
     //     même. Ils sont plafonnés : jamais plus grands que `tailleMaximaleDesEffets`, jamais plus opaques que
     //     `opaciteMaximaleDesEffets`, à toutes les images d'un geste et quels que soient la portée et la couleur que la
@@ -71,6 +73,7 @@ namespace Larsen.Tests
             {
                 if (effets.MaillageDeLEventail != null) Object.DestroyImmediate(effets.MaillageDeLEventail);
                 if (effets.MaillageDeLOnde != null) Object.DestroyImmediate(effets.MaillageDeLOnde);
+                if (effets.MaillageDeLaTrace != null) Object.DestroyImmediate(effets.MaillageDeLaTrace);
             }
             foreach (var objet in aDetruire)
                 if (objet != null) Object.DestroyImmediate(objet);
@@ -101,20 +104,148 @@ namespace Larsen.Tests
 
         // ------------------------------- ce que les effets montrent
 
+        // Au repos, rien n'est allumé ; l'attaque n'allume que sa trace ; le dash et la parade n'allument rien.
         [Test]
         public void AuReposAucunEffetNeSeVoit()
         {
             effets.Actualiser();
-            Assert.That(effets.EventailVisible || effets.OndeVisible, Is.False);
-            Assert.That(effets.RenduDeLEventail.enabled || effets.RenduDeLOnde.enabled, Is.False, "un effet du héros est allumé au repos");
+            Assert.That(effets.TraceVisible || effets.EventailVisible || effets.OndeVisible, Is.False);
+            Assert.That(effets.RenduDeLaTrace, Is.Not.Null, "la trace de l'attaque n'est pas fabriquée");
+            Assert.That(effets.RenduDeLaTrace.enabled || effets.RenduDeLEventail.enabled || effets.RenduDeLOnde.enabled, Is.False, "un effet du héros est allumé au repos");
             Assert.That(effets.Opacite, Is.EqualTo(0));
             foreach (var action in new[] { ActionDuHeros.Attaque, ActionDuHeros.Dash, ActionDuHeros.Parade })
             {
                 Assert.That(controle.Commander(action), Is.True);
+                controle.Avancer(PAS);
                 effets.Actualiser();
                 Assert.That(effets.EventailVisible || effets.OndeVisible, Is.False, action + " allume un effet de la spéciale ou de l'ultime");
+                Assert.That(effets.TraceVisible, Is.EqualTo(action == ActionDuHeros.Attaque), action + (action == ActionDuHeros.Attaque ? " n'allume pas sa trace" : " allume la trace de l'attaque"));
+                Assert.That(effets.RenduDeLaTrace.enabled, Is.EqualTo(effets.TraceVisible));
                 for (int i = 0; i < 400 && controle.Automate.Etat != EtatDuHeros.Libre; i++) controle.Avancer(PAS);
             }
+        }
+
+        // ------------------------------- la trace de l'attaque
+
+        // Porte l'objet `nom` du fichier du jeu ; rien quand il est nul.
+        void Porter(string nom)
+        {
+            if (nom == null) return;
+            if (controle.equipement == null)
+            {
+                var porteur = new GameObject("Équipement d'essai");
+                aDetruire.Add(porteur);
+                var equipement = porteur.AddComponent<EquipementDuHeros>();
+                var fichier = new TextAsset(ArmesDuHerosTests.TexteDuJeu());
+                aDetruire.Add(fichier);
+                equipement.fichier = fichier;
+                Assert.That(equipement.Preparer(), Is.True, "le fichier du jeu est refusé : " + equipement.Refus);
+                controle.equipement = equipement;
+            }
+            var objet = controle.equipement.Butin.Trouver(nom);
+            Assert.That(objet, Is.Not.Null, "le fichier du jeu n'a pas « " + nom + " » : le test ne prouve rien");
+            controle.equipement.Echanger(objet.Emplacement, objet);
+        }
+
+        // Joue l'attaque de bout en bout, image par image, et relève à chaque image le rayon de la trace et l'opacité.
+        List<(EtatDuHeros etat, float trace, float opacite)> SuivreLAttaque()
+        {
+            Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True, "l'attaque est refusée");
+            var releve = new List<(EtatDuHeros, float, float)>();
+            for (int i = 0; i < 2000 && controle.Automate.Etat != EtatDuHeros.Libre; i++)
+            {
+                effets.Actualiser();
+                releve.Add((controle.Automate.Etat, effets.RayonDeLaTrace, effets.Opacite));
+                controle.Avancer(PAS);
+            }
+            effets.Actualiser();
+            return releve;
+        }
+
+        // Rouge d'abord : pour chaque arme, la trace grandit pendant l'élan, a la portée et le demi-angle de l'arme pendant
+        // le coup, regarde où le héros frappe et s'éteint après ; à chaque image, elle reste sous la taille et l'opacité
+        // maximales.
+        [TestCase(null)]
+        [TestCase("lance-a-bobine")]
+        [TestCase("masse-de-ferraille")]
+        public void LaTraceDeChaqueArmeSOuvrePendantLElanEtALaPorteeDeLArme(string arme)
+        {
+            Porter(arme);
+            var attaque = controle.Automate.Arme;
+            Assert.That(arme == null ? attaque.genre == null : attaque.genre != null, Is.True, "l'arme portée n'est pas celle voulue : le test ne prouve rien");
+            var releve = SuivreLAttaque();
+            var elan = releve.Where(x => x.etat == EtatDuHeros.Elan).ToList();
+            var coup = releve.Where(x => x.etat == EtatDuHeros.Coup).ToList();
+            var apres = releve.Where(x => x.etat == EtatDuHeros.Recuperation).ToList();
+            Assert.That(elan.Count, Is.GreaterThan(3), "l'élan n'a pas été suivi : le relevé ne prouve rien");
+            Assert.That(coup, Is.Not.Empty);
+            Assert.That(apres, Is.Not.Empty);
+
+            for (int i = 1; i < elan.Count; i++)
+                Assert.That(elan[i].trace, Is.GreaterThan(elan[i - 1].trace), "la trace ne grandit pas pendant l'élan, à l'image " + i);
+            float portee = EffetsDuHeros.RayonDessine(attaque.portee, r);
+            Assert.That(coup.Select(x => x.trace), Has.All.EqualTo(portee).Within(TOLERANCE), "pendant le coup, la trace n'a pas la portée de l'arme");
+            Assert.That(apres.Select(x => x.trace), Has.All.EqualTo(0), "la trace reste pendant la récupération");
+            Assert.That(effets.TraceVisible, Is.False, "la trace reste allumée, le héros redevenu libre");
+            foreach (var image in releve)
+            {
+                Assert.That(image.trace, Is.LessThanOrEqualTo(r.tailleMaximaleDesEffets + TOLERANCE), "la trace dépasse la taille maximale pendant " + image.etat);
+                Assert.That(image.opacite, Is.LessThanOrEqualTo(r.opaciteMaximaleDesEffets + TOLERANCE), "la trace dépasse l'opacité maximale pendant " + image.etat);
+            }
+            Assert.That(releve.Any(x => x.opacite > 0), Is.True, "la trace ne s'est jamais vue : le relevé ne prouve rien");
+
+            // Le maillage : à la portée de l'arme, dans son demi-angle de part et d'autre de z, à plat, de la matière des
+            // effets ; la trace regarde où le héros frappe.
+            var sommets = effets.MaillageDeLaTrace.vertices;
+            Assert.That(sommets.Max(s => s.magnitude), Is.EqualTo(portee).Within(1e-3), "la trace n'a pas la portée de l'arme");
+            Assert.That(sommets.Skip(1).Max(s => Vector3.Angle(Vector3.forward, s)), Is.EqualTo(attaque.demiAngle).Within(0.5f), "la trace n'a pas l'angle de l'arme");
+            foreach (var normale in effets.MaillageDeLaTrace.normals) Assert.That(normale, Is.EqualTo(Vector3.up));
+            Assert.That(effets.RenduDeLaTrace.sharedMaterial, Is.SameAs(matiere));
+        }
+
+        // La trace suit l'arme d'un coup à l'autre : un éventail court sans arme, puis le large éventail de la masse, puis le
+        // trait fin et long de l'estoc ; elle regarde où le héros frappe.
+        [Test]
+        public void LaTraceSuitLArmeDUnCoupALAutre()
+        {
+            var attendus = new List<(string arme, float portee, float angle)>();
+            foreach (var arme in new[] { (string)null, "masse-de-ferraille", "lance-a-bobine" })
+            {
+                Porter(arme);
+                Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.right), Is.True);
+                // L'arme se pose sur l'automate à la pression : l'attaque en cours est celle de l'arme portée.
+                var a = controle.Automate.AttaqueEnCours;
+                Assert.That(a.genre, Is.SameAs(controle.Genre), (arme ?? "sans arme") + " : l'attaque partie n'est pas celle de l'arme portée");
+                controle.Avancer(a.elan + a.coup / 2);
+                effets.Actualiser();
+                Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Coup));
+                Assert.That(effets.TraceVisible, Is.True, (arme ?? "sans arme") + " : la trace ne se voit pas pendant le coup");
+                Assert.That(Vector3.Angle(effets.transform.forward, Vector3.right), Is.LessThan(0.1f), "la trace ne regarde pas où le héros frappe");
+                var sommets = effets.MaillageDeLaTrace.vertices;
+                attendus.Add((arme, sommets.Max(s => s.magnitude), sommets.Skip(1).Max(s => Vector3.Angle(Vector3.forward, s))));
+                Assert.That(attendus[attendus.Count - 1].portee, Is.EqualTo(EffetsDuHeros.RayonDessine(a.portee, r)).Within(1e-3), (arme ?? "sans arme") + " : la trace garde la portée d'une autre arme");
+                Assert.That(attendus[attendus.Count - 1].angle, Is.EqualTo(a.demiAngle).Within(0.5f), (arme ?? "sans arme") + " : la trace garde l'angle d'une autre arme");
+                for (int i = 0; i < 2000 && controle.Automate.Etat != EtatDuHeros.Libre; i++) controle.Avancer(PAS);
+            }
+            Assert.That(attendus.Select(x => x.angle).Distinct().Count(), Is.EqualTo(3), "les trois armes n'ont pas trois traces différentes : le test ne prouve rien");
+        }
+
+        // Un coup coupé par le dash éteint sa trace, à l'image même.
+        [TestCase(null)]
+        [TestCase("masse-de-ferraille")]
+        public void UnCoupCoupeParLeDashEteintSaTrace(string arme)
+        {
+            Porter(arme);
+            var a = controle.Automate.Arme;
+            Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True);
+            controle.Avancer(a.elan / 2);
+            effets.Actualiser();
+            Assert.That(effets.TraceVisible, Is.True, "la trace ne se voit pas pendant l'élan : le test ne prouve rien");
+            Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True, "le dash ne coupe pas l'attaque");
+            effets.Actualiser();
+            Assert.That(effets.TraceVisible, Is.False, "le coup coupé garde sa trace");
+            Assert.That(effets.RenduDeLaTrace.enabled, Is.False, "le coup coupé garde sa trace allumée");
+            Assert.That(effets.RayonDeLaTrace, Is.EqualTo(0));
         }
 
         [Test]

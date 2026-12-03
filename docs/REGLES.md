@@ -650,6 +650,13 @@ de `ReglagesDuHeros.asset`.**
 
 **Les effets du héros sont plafonnés.**
 
+- **La trace du coup** est la part de disque que l'attaque va toucher, devant
+  le héros, à la portée et au demi-angle de l'arme figée à la pression (« L'arme
+  portée change l'attaque ») : un éventail court sans arme (1,8 m, 60°), un trait
+  fin et long à l'estoc (3 m, 12°), un large éventail à la masse (2,2 m, 80°).
+  Elle s'ouvre pendant l'élan, du héros jusqu'à la portée, reste entière pendant
+  le coup, et s'éteint à la récupération ou quand le coup est coupé (le dash, la
+  parade, l'ultime). L'élan de la masse se lit donc aussi au sol.
 - L'éventail de la spéciale est la part de disque qu'elle va toucher : il
   s'ouvre pendant l'élan, du héros jusqu'à la portée, et reste entier pendant
   le coup. L'onde de l'ultime est le bord du disque qu'il va toucher : un
@@ -662,7 +669,7 @@ de `ReglagesDuHeros.asset`.**
   `opaciteMaximaleDesEffets`.
 - **Ils ne masquent jamais une attaque ennemie.** Ils se dessinent à
   `hauteurDesEffets` au-dessus des pieds du héros, plus bas que la zone du
-  danger de chaque type d'ennemi, avec une matière (`Rendu/EffetDuHeros.mat`)
+  danger de chaque type d'ennemi et du boss, avec une matière (`Rendu/EffetDuHeros.mat`)
   dessinée avant celle du danger, dans une couleur froide (`couleurDesEffets`).
 
 **La vie**
@@ -5625,6 +5632,15 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   qui enchaînerait dans le tableau, ou sa ligne retirée, sont vues) ; la masse
   reste plantée pendant sa récupération, même le stick tenu, quand l'estoc rend
   la main au mouvement.
+- `EffetsDuHerosTests` : au repos rien n'est allumé, l'attaque n'allume que sa
+  trace ; pour chaque arme, la trace grandit image par image pendant l'élan, a
+  la portée et le demi-angle de l'arme pendant le coup (son maillage aussi),
+  regarde où le héros frappe, s'éteint à la récupération, et reste à chaque
+  image sous la taille et l'opacité maximales ; d'un coup à l'autre, elle suit
+  l'arme portée ; le dash qui coupe le coup l'éteint à l'image même.
+- `CouleurDuDangerTests` : la trace de chaque arme, pendant le coup, est froide,
+  hors de la famille du danger, sous l'opacité maximale, et plus bas que la zone
+  du danger de chaque type d'ennemi et du boss.
 - `CaptureTests` : le groupe `butin` joue ses cinq scénarios dans l'ordre où ils
   s'enchaînent ; le groupe `repertoire` joue ses quatre scénarios (« a-etal-nouveau »,
   « b-mort-je-garde », « c-depart-case-pleine », « d-pause-repertoire ») dans
