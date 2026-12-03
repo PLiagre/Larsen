@@ -8,12 +8,19 @@ using Object = UnityEngine.Object;
 
 namespace Larsen
 {
-    // La carte de l'objet du seuil et des objets de l'étal de la halte : ce qui est au sol, ce qu'il ferait gagner, ce qu'il
-    // remplacerait, et le bouton qui l'équipe, sur une toile posée par-dessus le jeu, fabriquée par script au premier
-    // `Actualiser` et jamais posée dans la scène. Une carte fixe dans le coin bas droit, sur un fond plein.
+    // La carte de l'objet du seuil, des objets de l'étal de la halte et des pierres des contraintes : ce qui est au sol, ce
+    // qu'il ferait gagner, ce qu'il remplacerait, et le bouton qui l'équipe, ou la contrainte d'une pierre, son effet et le
+    // bouton qui la prend ou la laisse, sur une toile posée par-dessus le jeu, fabriquée par script au premier `Actualiser`
+    // et jamais posée dans la scène. Une carte fixe dans le coin bas droit, sur un fond plein.
     //   - Elle se montre quand une place est posée sur le seuil et que le héros est à portée, ou, à la halte, quand le héros
-    //     est à portée d'une place de l'étal du marchand ; elle se cache sinon, quand les entrées du héros sont coupées (la
-    //     pause, un écran) et quand le héros est tombé (l'écran de mort). Le seuil passe avant l'étal.
+    //     est à portée d'une place de l'étal du marchand, ou, avant le cercle, quand il est à portée d'une pierre dressée ;
+    //     elle se cache sinon, quand les entrées du héros sont coupées (la pause, un écran) et quand le héros est tombé
+    //     (l'écran de mort). Le seuil passe avant l'étal, et l'un et l'autre avant les pierres.
+    //   - Devant une pierre, quatre lignes : le nom de la contrainte sans ses tirets (« coups lourds »), son effet chiffré lu
+    //     dans le fichier de run (« +1 point par coup reçu »), « butin : 0 sur 3 » (les contraintes prises sur les lignes de
+    //     butin du plan, au plus ce nombre) et les touches du bouton d'équipement tirées de ses liaisons, avec « prendre »
+    //     pour une contrainte laissée (« B | F : prendre ») et « laisser » pour une prise. Le texte se refait quand la
+    //     pierre, sa prise ou le nombre de contraintes prises change : prendre la contrainte le met à jour tout de suite.
     //   - Une ligne par rangée, sept au plus. Objet au sol : son nom et sa rareté, « emplacement : … » (le genre d'arme au
     //     bout pour un objet qui en a un, « emplacement : arme · estoc », sans ligne de plus), ses couches et son
     //     effet (« +1 couche · +2 dégâts », « aucun effet » sans effet), « à la place de : … » (ce que porte l'emplacement,
@@ -43,6 +50,8 @@ namespace Larsen
         public ReglagesDuButin reglages;
         [Tooltip("l'étal de la halte : devant un de ses objets, la carte se montre avec son prix ; sans lui, seulement au seuil")]
         public MarchandDeLaHalte marchand;
+        [Tooltip("les pierres des contraintes : devant l'une d'elles, la carte dit la contrainte ; sans elles, jamais")]
+        public PierresDesContraintes pierres;
 
         // Le nom d'une touche de lettre dans la disposition du joueur ; nul : celle du clavier courant.
         public Func<string, string> NomDeLaTouche { get; set; }
@@ -58,10 +67,16 @@ namespace Larsen
         int prixEcrit;
         bool renduEcrit;
         bool nouveauEcrit;
+        // Ce que le texte d'une pierre dit : sa contrainte, si elle est prise et combien le sont ; nul hors d'une pierre.
+        string pierreEcrite;
+        bool priseEcrite;
+        int prisesEcrites;
         // Le texte que la carte dit, sans les balises qui teignent la marque « nouveau ».
         string texte = "";
         // La carte montrée décrit une place de l'étal, non le seuil.
         bool devantLEtal;
+        // La carte montrée décrit une pierre des contraintes.
+        bool devantUnePierre;
 
         public Canvas Toile => toile != null ? toile.GetComponent<Canvas>() : null;
         // Le fond de la carte ; nul avant la fabrication.
@@ -76,6 +91,8 @@ namespace Larsen
         public bool MarqueNouveau => Visible && devantLEtal && nouveauEcrit;
         // La carte se voit et décrit une place de l'étal de la halte.
         public bool DevantLEtal => Visible && devantLEtal;
+        // La carte se voit et décrit la contrainte d'une pierre.
+        public bool DevantUnePierre => Visible && devantUnePierre;
 
         bool Pret => seuil != null && seuil.heros != null && reglages != null;
 
@@ -181,11 +198,38 @@ namespace Larsen
             bool auSeuil = libre && seuil.Pose && seuil.HerosAPortee();
             string place = null;
             if (libre && !auSeuil && marchand != null && marchand.Pose) place = marchand.EmplacementAPortee();
-            bool montrer = auSeuil || place != null;
+            Contrainte pierre = libre && !auSeuil && place == null ? ContrainteAPortee() : null;
+            bool montrer = auSeuil || place != null || pierre != null;
             devantLEtal = place != null;
-            if (montrer) Ecrire(place);
+            devantUnePierre = pierre != null;
+            if (pierre != null) EcrireLaPierre(pierre);
+            else if (montrer) Ecrire(place);
             else ecrit = false;
             Montrer(montrer);
+        }
+
+        // La contrainte de la pierre dressée à portée du héros ; nulle sans pierre à portée.
+        Contrainte ContrainteAPortee()
+        {
+            if (pierres == null || !pierres.Dressees) return null;
+            string nom = pierres.NomAPortee();
+            return nom != null ? pierres.run.Plan.Trouver(nom) : null;
+        }
+
+        // Écrit les quatre lignes de la pierre s'il n'est pas déjà celui de sa contrainte, de sa prise et du nombre de
+        // contraintes prises.
+        void EcrireLaPierre(Contrainte contrainte)
+        {
+            bool prise = pierres.run.EstPrise(contrainte.Nom);
+            int prises = pierres.run.Contraintes.Count;
+            if (ecrit && pierreEcrite == contrainte.Nom && prise == priseEcrite && prises == prisesEcrites) return;
+            texte = string.Join("\n", TextesDesContraintes.Lignes(contrainte, prise, prises, pierres.run.Plan.LignesDuButin.Count, Touches()));
+            affichage.text = texte;
+            ecrit = true;
+            nouveauEcrit = false;
+            pierreEcrite = contrainte.Nom;
+            priseEcrite = prise;
+            prisesEcrites = prises;
         }
 
         void Montrer(bool visible)
@@ -205,11 +249,12 @@ namespace Larsen
             int prix = aLEtal ? marchand.PrixDe(place) : -1;
             bool rendu = aLEtal && marchand.Achete(place);
             bool nouveau = aLEtal && marchand.EstNouveau(place);
-            if (ecrit && ReferenceEquals(auSol, auSolEcrit) && ReferenceEquals(porte, porteEcrit) && emplacement == emplacementEcrit
+            if (ecrit && pierreEcrite == null && ReferenceEquals(auSol, auSolEcrit) && ReferenceEquals(porte, porteEcrit) && emplacement == emplacementEcrit
                 && prix == prixEcrit && rendu == renduEcrit && nouveau == nouveauEcrit) return;
             texte = string.Join("\n", Lignes(auSol, emplacement, porte, Touches(), prix, rendu, nouveau));
             affichage.text = nouveau ? Teinter(texte) : texte;
             ecrit = true;
+            pierreEcrite = null;
             nouveauEcrit = nouveau;
             auSolEcrit = auSol;
             porteEcrit = porte;

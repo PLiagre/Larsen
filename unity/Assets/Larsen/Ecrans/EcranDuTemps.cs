@@ -33,6 +33,11 @@ namespace Larsen
     //     « armure : rien »), une rangée par emplacement, sur les rangées que les réglages du butin lui réservent : la
     //     hauteur du panneau ne dépend pas de ce qu'il dit. Il se refait à chaque ouverture. Sans équipement ni réglages du
     //     butin reliés, il n'y a ni texte ni rangées.
+    //   - Sous les emplacements, une rangée dit les contraintes de `run` (`ControleDeLaRun.Contraintes`) : « Contraintes :
+    //     coups lourds, halte seche », leurs noms sans tirets dans l'ordre du fichier de run, celles que le joueur a prises
+    //     avant le cercle, puis celles de la run en cours. Une seule rangée, réservée comme celle d'une phrase, refaite à
+    //     chaque ouverture. Sans contrainte, son objet est éteint et le panneau ne lui réserve aucune place ; sans `run`
+    //     reliée, il n'y a pas de rangée.
     //   - Monter et descendre font le tour des six lignes. Changer de ligne abandonne la mesure en cours, son
     //     résultat affiché et la confirmation de quitter.
     //   - Valider « Commandes et règles » ouvre sa page à la place du panneau des lignes : chaque ligne du panneau des
@@ -163,6 +168,7 @@ namespace Larsen
         string texte;
         Text phraseDuCombat;
         Text emplacements;
+        Text rangeeDesContraintes;
         bool comboManquantDit;
         Image page;
         Text titreDeLaPage;
@@ -219,6 +225,8 @@ namespace Larsen
         public Text PhraseDuCombat => phraseDuCombat;
         // Le texte des emplacements, sous la phrase du combat ; nul sans équipement ni réglages du butin reliés.
         public Text Emplacements => emplacements;
+        // La rangée des contraintes, sous les emplacements ; nulle sans `run` reliée, éteinte sans contrainte.
+        public Text RangeeDesContraintes => rangeeDesContraintes;
         // Le fond de la page « Commandes et règles » ; nul avant la construction.
         public Image Page => page;
         public Text TitreDeLaPage => titreDeLaPage;
@@ -750,6 +758,12 @@ namespace Larsen
                 emplacements = Ecrire("Emplacements", panneau.transform, r.tailleDesPhrases, r.couleurDesPhrases);
                 Reserver(emplacements.gameObject, reglagesDuButin.rangeesDesEmplacements * r.hauteurDUneRangeeDePhrase);
             }
+            if (run != null)
+            {
+                rangeeDesContraintes = Ecrire("Contraintes", panneau.transform, r.tailleDesPhrases, r.couleurDesPhrases);
+                Reserver(rangeeDesContraintes.gameObject, r.hauteurDUneRangeeDePhrase);
+                rangeeDesContraintes.gameObject.SetActive(false);
+            }
             for (int i = 0; i < NOMS.Length; i++)
             {
                 var ligne = (LigneDeLEcran)i;
@@ -1211,6 +1225,13 @@ namespace Larsen
             string portes = LesEmplacements();
             if (portes.Length > 0) morceaux.Add(portes);
             if (emplacements != null) emplacements.text = portes;
+            string contraintes = run != null ? TextesDesContraintes.RangeeDeLaPause(run.Contraintes) : "";
+            if (contraintes.Length > 0) morceaux.Add(contraintes);
+            if (rangeeDesContraintes != null)
+            {
+                rangeeDesContraintes.text = contraintes;
+                rangeeDesContraintes.gameObject.SetActive(contraintes.Length > 0);
+            }
             for (int i = 0; i < NOMS.Length; i++)
             {
                 var ligne = (LigneDeLEcran)i;

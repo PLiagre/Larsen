@@ -5286,7 +5286,8 @@ emplacement est suivi du nom du genre d'arme pour un objet qui en a un
   héros est à portée, et à la halte devant l'objet de l'étal à portée (« L'étal
   en scène »), avec une ligne de prix ; elle se cache sinon, les
   entrées du héros coupées (la pause) et le héros tombé (l'écran de mort). Le
-  seuil passe avant l'étal. Une ligne par rangée, sept au plus :
+  seuil passe avant l'étal, et l'un et l'autre avant les pierres. Elle se montre
+  aussi devant une pierre des contraintes. Une ligne par rangée, sept au plus :
   - objet au sol : son nom et sa rareté (« lance a bobine · rare »),
     « emplacement : arme » (le genre d'arme au bout de cette ligne pour un objet
     qui en a un, « emplacement : arme · estoc », sans ligne de plus), ses
@@ -5307,7 +5308,21 @@ emplacement est suivi du nom du genre d'arme pour un objet qui en a un
     scène »), la première ligne finit par « · nouveau » (« faux a cable · rare ·
     nouveau »), sans ligne de plus ; le mot prend la couleur
     `couleurDeLaMarqueNouveau`, froide. L'ancien objet qu'un achat laisse sur
-    l'étal ne le dit jamais.
+    l'étal ne le dit jamais ;
+  - devant une pierre des contraintes (« Les contraintes en scène »), quand ni le
+    seuil ni l'étal n'ont la parole, quatre lignes : le nom de la contrainte sans
+    ses tirets, son effet chiffré lu dans le fichier de run (virgule décimale),
+    le butin que les contraintes prises donnent, puis les touches du bouton
+    d'équipement tirées de ses liaisons. Devant « coups lourds », sans
+    contrainte prise : « coups lourds », « +1 point par coup reçu », « butin : 0
+    sur 3 », « B | F : prendre ». Le bouton pressé, la carte se refait à l'image
+    suivante, sans se cacher : « butin : 1 sur 3 » et « B | F : laisser ». L'effet
+    s'écrit « vie des ennemis ×1,5 », « +1 point par coup reçu » (« +2 points »
+    au pluriel), « la halte rend 2 points » (« 1 point » au singulier), « délai
+    des vagues ×0,5 ». Le compte du butin est celui des contraintes prises,
+    plafonné au nombre de lignes de butin du plan (trois dans le jeu), lu dans le
+    plan : quatre prises disent « butin : 3 sur 3 ». Les mots viennent de
+    `TextesDesContraintes`.
 - **Les cases** (`EmplacementsDuHeros`) sont une case carrée par emplacement du
   butin, de gauche à droite, sous la rangée du combo : la première à la marge de
   la jauge (`margeDeLaJauge`), `ecartSousLaRangee` sous le bas de la rangée,
@@ -5320,7 +5335,14 @@ emplacement est suivi du nom du genre d'arme pour un objet qui en a un
   sa ligne « Répertoire » ouvre une page : une rangée par emplacement, une case
   par objet du butin, à la couleur de sa rareté et son nom dessous quand le
   joueur le connaît, à la couleur de l'inconnu et sans nom sinon, puis le compte
-  « 10 sur 15 » (« Le jugement du temps »).
+  « 10 sur 15 » (« Le jugement du temps »). Sous les emplacements, une seule
+  rangée dit les contraintes : « Contraintes : coups lourds, halte seche », leurs
+  noms sans tirets dans l'ordre du fichier de run. Ce sont celles que le joueur a
+  prises avant le cercle, puis celles de la run en cours. Sans contrainte, la
+  rangée est absente (son objet éteint, le panneau ne lui réserve aucune place) ;
+  avec elles, elle se réserve une rangée de phrase et tient sur cette seule
+  rangée, même avec les quatre contraintes, aux quatre tailles d'écran. Une pause
+  sans run reliée n'a pas cette rangée.
 
 Carte et cases sont des toiles posées par-dessus le jeu, sous la pause et
 l'écran de mort ; les couleurs sont froides, jamais celle du danger. La carte
@@ -6461,6 +6483,9 @@ prend ou les laisse (« Les contraintes »).
 - **La run** part avec les contraintes prises et les garde jusqu'à sa fin ; le
   choix reste d'une run à l'autre, et quand on quitte le jeu (« Le fichier du
   joueur »).
+- **Ce qu'on en lit à l'écran.** Devant une pierre, la carte dit la contrainte,
+  son effet et le butin qu'elle ajoute ; la pause dit, sur une rangée, les
+  contraintes prises (« La carte, les cases et la pause »).
 
 ### La bourse à l'écran
 

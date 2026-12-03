@@ -32,6 +32,13 @@ namespace Larsen.Tests
     //     puis laisse la contrainte de la pierre à portée, l'allume puis l'éteint, sonne une note chaque fois et
     //     l'enregistre, sans nourrir ni le combo ni l'ultime ; elles se retirent à l'image du départ et reviennent à la
     //     relance, allumées comme avant.
+    //   - La carte devant une pierre : après une victoire, devant chacune des quatre, elle dit ses quatre lignes (le nom, l'effet
+    //     chiffré, « butin : 0 sur 3 », « B | F : prendre ») ; le bouton les refait tout de suite (« butin : 1 sur 3 », « B | F :
+    //     laisser »), et le compte s'arrête à trois. Hors de portée, sans victoire ou les entrées coupées, elle se cache.
+    //   - La pause dit les contraintes sur une seule rangée sous les emplacements : absente sans contrainte (son objet éteint,
+    //     le panneau de la même hauteur), « Contraintes : coups lourds, halte seche » avec celles prises avant le cercle, puis
+    //     les mêmes quand la run est partie ; avec les quatre, elle tient sur une rangée aux quatre tailles d'écran, et un
+    //     texte trop long est vu.
     //   - Le fichier du joueur : une contrainte que le fichier de run ne déclare plus est ignorée et dite au journal ; un
     //     fichier d'avant les victoires et les contraintes se lit tel quel, son répertoire et son objet gardé compris.
     public class ContraintesEnSceneTests : RunEnSceneEnEssai
@@ -56,6 +63,7 @@ namespace Larsen.Tests
 
         Gamepad manette;
         PierresDesContraintes pierres;
+        CarteDuButin carte;
 
         // La scène d'essai de la run, plus la manette simulée, et les pierres des contraintes reliées comme
         // celles de l'arène.
@@ -75,6 +83,12 @@ namespace Larsen.Tests
             pierres.horloge = horloge;
             pierres.matiere = salle.matiereDuCercle;
             pierres.Brancher();
+            carte = Poser(new GameObject("Carte d'essai")).AddComponent<CarteDuButin>();
+            carte.seuil = seuil;
+            carte.reglages = reglagesDuButin;
+            carte.marchand = marchand;
+            carte.pierres = pierres;
+            carte.NomDeLaTouche = touche => touche.ToUpperInvariant();
         }
 
         public override void TearDown()
@@ -596,6 +610,277 @@ namespace Larsen.Tests
             relance.Relancer();
             ImageDesPierres();
             LesPierresSontAllumeesSelon("après la relance", COUPS_LOURDS);
+        }
+
+        // ------------------------------- la carte devant une pierre
+
+        const string TOUCHES_DE_LA_CARTE = "B | F";
+
+        // Les lignes de la carte à cette image : la carte est actualisée, puis son texte coupé par ligne.
+        string[] LignesDeLaCarte()
+        {
+            carte.Actualiser();
+            return carte.Texte.Split('\n');
+        }
+
+        // Le nom à l'écran et l'effet de chaque contrainte du jeu, écrits ici sans passer par `TextesDesContraintes` : le nom
+        // sans tirets, les chiffres du fichier de run avec la virgule décimale.
+        static readonly (string nom, string ecran, string effet)[] CARTES = {
+            ("ennemis-endurcis", "ennemis endurcis", "vie des ennemis ×1,5"),
+            (COUPS_LOURDS, "coups lourds", "+1 point par coup reçu"),
+            (HALTE_SECHE, "halte seche", "la halte rend 2 points"),
+            ("vagues-pressees", "vagues pressees", "délai des vagues ×0,5"),
+        };
+
+        // Rouge d'abord : avec une victoire, devant chacune des quatre pierres, la carte se montre et dit exactement ses
+        // quatre lignes : le nom sans tirets, l'effet chiffré du fichier de run, « butin : 0 sur 3 » et « B | F : prendre ».
+        // Le héros à sa place de départ n'a aucune pierre à portée : la carte est cachée et ne dit rien.
+        [Test]
+        public void DevantChaquePierreLaCarteDitSesQuatreLignes()
+        {
+            UtiliserUnFichierDuJoueur(Etat(1));
+            Assert.That(run.Plan.LignesDuButin.Count, Is.EqualTo(3),"le fichier de run du jeu n'a pas trois lignes de butin : le test lit autre chose");
+            ImageDesPierres();
+            Assert.That(pierres.Noms, Is.EqualTo(CARTES.Select(c => c.nom).ToArray()), "les pierres ne sont pas les quatre contraintes du jeu : le test ne prouve rien");
+            Assert.That(LignesDeLaCarte(), Is.EqualTo(new[] { "" }));
+            Assert.That(carte.Visible, Is.False, "la carte se voit loin des pierres");
+            Assert.That(carte.DevantUnePierre, Is.False);
+
+            foreach (var (nom, ecran, effet) in CARTES)
+            {
+                AllerALaPierre(nom);
+                var lignes = LignesDeLaCarte();
+                Assert.That(carte.Visible, Is.True, "la carte ne se voit pas devant la pierre « " + nom + " »");
+                Assert.That(carte.DevantUnePierre, Is.True, "la carte devant « " + nom + " » ne dit pas qu'elle décrit une pierre");
+                Assert.That(carte.DevantLEtal, Is.False);
+                Assert.That(lignes, Is.EqualTo(new[] { ecran, effet, "butin : 0 sur 3", TOUCHES_DE_LA_CARTE + " : prendre" }), "la carte devant « " + nom + " » ne dit pas ses quatre lignes");
+            }
+
+            controle.Placer(run.PlaceDeDepart);
+            Physics.SyncTransforms();
+            Assert.That(LignesDeLaCarte(), Is.EqualTo(new[] { "" }), "la carte reste montrée quand le héros s'éloigne des pierres");
+            Assert.That(carte.Visible, Is.False);
+        }
+
+        // Rouge d'abord : sans victoire, aucune pierre n'est dressée : la carte reste cachée là où se tiendrait une pierre.
+        [Test]
+        public void SansVictoireLaCarteNeSeMontrePasOuSeTiendraitUnePierre()
+        {
+            UtiliserUnFichierDuJoueur(Etat(0));
+            ImageDesPierres();
+            Assert.That(pierres.Dressees, Is.False, "les pierres se dressent sans victoire : le test ne prouve rien");
+            var depart = run.PlaceDeDepart;
+            var places = PierresDesContraintes.Places(reglagesDeLaRun, depart, MarchandDeLaHalte.MilieuDesPortes(salle, depart), MarchandDeLaHalte.SolDe(salle), run.Plan.Contraintes.Count);
+            controle.Placer(places[1] + Vector3.up);
+            Physics.SyncTransforms();
+            ImageDesPierres();
+            Assert.That(LignesDeLaCarte(), Is.EqualTo(new[] { "" }));
+            Assert.That(carte.Visible, Is.False, "la carte se voit sans victoire, où se tiendrait une pierre");
+        }
+
+        // Rouge d'abord : devant « coups lourds », le bouton prend la contrainte : la carte, restée montrée, dit « butin : 1 sur 3 »
+        // et « B | F : laisser » à l'image suivante, sans s'être cachée ; la laisser la remet à « 0 sur 3 » et « prendre ». Devant une
+        // autre pierre, la carte compte la contrainte déjà prise ; avec les quatre prises, le compte s'arrête à trois (le plan a trois
+        // lignes de butin).
+        [Test]
+        public void LeBoutonRefaitLaCarteToutDeSuiteEtLeCompteSArreteALaDerniereLigne()
+        {
+            UtiliserUnFichierDuJoueur(Etat(1));
+            ImageDesPierres();
+            AllerALaPierre(COUPS_LOURDS);
+            Assert.That(LignesDeLaCarte().Skip(2), Is.EqualTo(new[] { "butin : 0 sur 3", "B | F : prendre" }));
+
+            Press(manette.buttonEast);
+            ImageDesPierres();
+            Assert.That(run.EstPrise(COUPS_LOURDS), Is.True, "le bouton n'a pas pris la contrainte : le test ne prouve rien");
+            var prise = LignesDeLaCarte();
+            Assert.That(carte.Visible, Is.True, "la carte se cache quand la contrainte est prise");
+            Assert.That(prise, Is.EqualTo(new[] { "coups lourds", "+1 point par coup reçu", "butin : 1 sur 3", "B | F : laisser" }), "la carte ne se refait pas à l'image où la contrainte est prise");
+            Release(manette.buttonEast);
+            ImageDesPierres();
+
+            AllerALaPierre(HALTE_SECHE);
+            Assert.That(LignesDeLaCarte(), Is.EqualTo(new[] { "halte seche", "la halte rend 2 points", "butin : 1 sur 3", "B | F : prendre" }), "la carte d'une autre pierre ne compte pas la contrainte déjà prise");
+
+            foreach (var (nom, _, _) in CARTES)
+            {
+                if (run.EstPrise(nom)) continue;
+                AllerALaPierre(nom);
+                PresserEquiper();
+                Assert.That(run.EstPrise(nom), Is.True, "le bouton n'a pas pris « " + nom + " »");
+            }
+            Assert.That(run.Contraintes, Has.Count.EqualTo(4), "les quatre contraintes ne sont pas prises : le test ne prouve rien");
+            AllerALaPierre(COUPS_LOURDS);
+            Assert.That(LignesDeLaCarte().Skip(2), Is.EqualTo(new[] { "butin : 3 sur 3", "B | F : laisser" }), "le compte dépasse la dernière ligne de butin");
+
+            PresserEquiper();
+            Assert.That(run.EstPrise(COUPS_LOURDS), Is.False);
+            Assert.That(LignesDeLaCarte().Skip(2), Is.EqualTo(new[] { "butin : 3 sur 3", "B | F : prendre" }), "la carte ne redit pas « prendre » après l'abandon, à trois contraintes encore prises");
+        }
+
+        // Rouge d'abord : devant une pierre, la carte se cache dès que les entrées du héros sont coupées (la pause) et revient
+        // quand elles reviennent.
+        [Test]
+        public void LesEntreesCoupeesCachentLaCarteDUnePierre()
+        {
+            UtiliserUnFichierDuJoueur(Etat(1));
+            ImageDesPierres();
+            AllerALaPierre(COUPS_LOURDS);
+            carte.Actualiser();
+            Assert.That(carte.Visible, Is.True, "la carte ne se voit pas devant la pierre : le test ne prouve rien");
+            controle.CouperLesEntrees(true);
+            carte.Actualiser();
+            Assert.That(carte.Visible, Is.False, "la carte reste montrée les entrées coupées");
+            controle.CouperLesEntrees(false);
+            carte.Actualiser();
+            Assert.That(carte.Visible, Is.True, "la carte ne revient pas quand les entrées reviennent");
+        }
+
+        // ------------------------------- la pause
+
+        // Une pause de l'essai, reliée comme celle de l'arène : l'horloge, le héros, le combo, l'équipement, les réglages du
+        // butin et la run.
+        EcranDuTemps PoserLaPause()
+        {
+            var pause = Poser(new GameObject("Pause d'essai")).AddComponent<EcranDuTemps>();
+            pause.horloge = horloge;
+            pause.heros = controle;
+            pause.combo = combo;
+            pause.equipement = equipement;
+            pause.reglagesDuButin = reglagesDuButin;
+            pause.run = run;
+            pause.Quitter = () => { };
+            return pause;
+        }
+
+        const string RANGEE_DES_DEUX = "Contraintes : coups lourds, halte seche";
+        const string RANGEE_DES_QUATRE = "Contraintes : ennemis endurcis, coups lourds, halte seche, vagues pressees";
+
+        // Le nombre de textes de la pause qui sont la rangée des contraintes : montrés, éteints ou non.
+        static int Rangees(EcranDuTemps pause) => pause.Panneau.GetComponentsInChildren<UnityEngine.UI.Text>(true).Count(t => t.name == "Contraintes");
+
+        // Rouge d'abord : sans contrainte, la pause n'a pas de rangée des contraintes (son objet est éteint, « Contraintes » est
+        // absent du texte) et son panneau garde la hauteur qu'il aurait sans elle. Avec « coups lourds » et « halte seche » prises
+        // avant le cercle, elle dit « Contraintes : coups lourds, halte seche », sur une seule rangée sous les emplacements, et le
+        // panneau grandit d'une rangée de phrase et de l'écart qui la sépare. La run partie, la pause dit la même rangée : celle de
+        // la run en cours.
+        [Test]
+        public void LaPauseDitLesContraintesSurUneRangeeEtNeLaMontrePasSansContrainte()
+        {
+            UtiliserUnFichierDuJoueur(Etat(0));
+            var pause = PoserLaPause();
+            pause.Ouvrir();
+            Assert.That(pause.RangeeDesContraintes, Is.Not.Null, "la pause reliée à la run n'a pas de rangée des contraintes");
+            Assert.That(pause.RangeeDesContraintes.gameObject.activeSelf, Is.False, "la rangée des contraintes est allumée sans contrainte");
+            Assert.That(pause.Texte, Does.Not.Contain("Contraintes"), "la pause parle de contraintes sans contrainte");
+            Assert.That(pause.Emplacements, Is.Not.Null, "la pause n'a pas ses emplacements : le test ne prouve rien");
+            float sans = pause.Panneau.rectTransform.rect.height;
+            Assert.That(sans, Is.GreaterThan(0), "le panneau n'a pas de hauteur : le test ne prouve rien");
+            pause.Fermer();
+
+            UtiliserUnFichierDuJoueur(Etat(1, COUPS_LOURDS, HALTE_SECHE));
+            pause.Ouvrir();
+            var rangee = pause.RangeeDesContraintes;
+            Assert.That(rangee.gameObject.activeSelf, Is.True, "la rangée des contraintes est éteinte avec deux contraintes prises");
+            Assert.That(rangee.text, Is.EqualTo(RANGEE_DES_DEUX));
+            Assert.That(pause.Texte, Does.Contain(RANGEE_DES_DEUX), "le texte de la pause ne contient pas la rangée des contraintes");
+            Assert.That(Rangees(pause), Is.EqualTo(1), "la pause n'a pas une seule rangée des contraintes");
+            Assert.That(rangee.transform.GetSiblingIndex(), Is.EqualTo(pause.Emplacements.transform.GetSiblingIndex() + 1), "la rangée des contraintes n'est pas sous les emplacements");
+            Assert.That(pause.Panneau.rectTransform.rect.height, Is.EqualTo(sans + temps.hauteurDUneRangeeDePhrase + temps.ecartEntreLesLignes).Within(0.5f),
+                "le panneau ne grandit pas d'une rangée de phrase et de son écart");
+            pause.Fermer();
+
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            Assert.That(run.Partie, Is.True);
+            Assert.That(Noms(run.Run.Contraintes), Is.EqualTo(new[] { COUPS_LOURDS, HALTE_SECHE }), "la run ne part pas avec les deux contraintes : le test ne prouve rien");
+            pause.Ouvrir();
+            Assert.That(rangee.gameObject.activeSelf, Is.True, "la rangée des contraintes est éteinte pendant la run");
+            Assert.That(rangee.text, Is.EqualTo(RANGEE_DES_DEUX), "la pause ne dit pas les contraintes de la run en cours");
+            Assert.That(Rangees(pause), Is.EqualTo(1));
+        }
+
+        // Une pause sans run reliée n'a pas de rangée : son panneau garde sa hauteur.
+        [Test]
+        public void SansRunLaPauseNAPasDeRangeeDesContraintes()
+        {
+            UtiliserUnFichierDuJoueur(Etat(1, COUPS_LOURDS));
+            var pause = PoserLaPause();
+            pause.run = null;
+            pause.Ouvrir();
+            Assert.That(pause.RangeeDesContraintes, Is.Null, "la pause sans run a une rangée des contraintes");
+            Assert.That(pause.Texte, Does.Not.Contain("Contraintes"));
+            Assert.That(Rangees(pause), Is.EqualTo(0));
+        }
+
+        // Ce que la rangée des contraintes de `pause` fait de faux dans une toile de `toile` unités : elle n'est pas montrée, elle
+        // ne réserve pas une rangée de phrase, son texte tient sur plus d'une rangée ou revient à la ligne, elle sort du panneau, ou
+        // le panneau déborde la toile. Vide quand elle tient sur sa rangée.
+        static List<string> FautesDeLaRangeeDesContraintes(EcranDuTemps pause, ReglagesDuTemps r, Vector2 toile)
+        {
+            var fautes = new List<string>();
+            var rangee = pause.RangeeDesContraintes;
+            if (rangee == null || !rangee.gameObject.activeInHierarchy)
+            {
+                fautes.Add("la rangée des contraintes n'est pas montrée : la preuve ne prouve rien");
+                return fautes;
+            }
+            var cadre = pause.Panneau.rectTransform;
+            UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(cadre);
+            var panneau = cadre.rect;
+            const float JEU = 0.5f;
+            if (panneau.width > toile.x) fautes.Add("le panneau, large de " + panneau.width + ", déborde la toile, large de " + toile.x);
+            if (panneau.height > toile.y) fautes.Add("le panneau, haut de " + panneau.height + ", déborde la toile, haute de " + toile.y);
+            float reservee = r.hauteurDUneRangeeDePhrase;
+            if (Mathf.Abs(rangee.rectTransform.rect.height - reservee) > JEU)
+                fautes.Add("la rangée n'a pas la hauteur d'une rangée de phrase : " + rangee.rectTransform.rect.height + " au lieu de " + reservee);
+            if (rangee.preferredHeight > reservee + JEU) fautes.Add("le texte tient sur plus d'une rangée (" + rangee.preferredHeight + " de haut pour " + reservee + ") : " + rangee.text);
+            if (rangee.preferredWidth > rangee.rectTransform.rect.width) fautes.Add("le texte revient à la ligne (" + rangee.preferredWidth + " de large pour " + rangee.rectTransform.rect.width + ") : " + rangee.text);
+            var coins = new Vector3[4];
+            rangee.rectTransform.GetWorldCorners(coins);
+            foreach (var coin in coins)
+            {
+                var dansLePanneau = (Vector2)cadre.InverseTransformPoint(coin);
+                if (dansLePanneau.x < panneau.xMin - JEU || dansLePanneau.x > panneau.xMax + JEU || dansLePanneau.y < panneau.yMin - JEU || dansLePanneau.y > panneau.yMax + JEU)
+                {
+                    fautes.Add("la rangée sort du panneau " + panneau);
+                    break;
+                }
+            }
+            return fautes;
+        }
+
+        // Rouge d'abord : avec les quatre contraintes prises, la rangée des contraintes dit les quatre noms et tient sur une seule
+        // rangée du panneau, sans retour à la ligne, et le panneau tient dans la toile, aux quatre tailles d'écran. Un texte trop
+        // long sur la même rangée est vu, une rangée absente aussi.
+        [TestCase(1280, 720, TestName = "LaRangeeDesQuatreContraintesTientSurUneRangee_1280x720")]
+        [TestCase(1600, 900, TestName = "LaRangeeDesQuatreContraintesTientSurUneRangee_1600x900")]
+        [TestCase(1920, 1080, TestName = "LaRangeeDesQuatreContraintesTientSurUneRangee_1920x1080")]
+        [TestCase(1280, 800, TestName = "LaRangeeDesQuatreContraintesTientSurUneRangee_1280x800_SteamDeck")]
+        public void LaRangeeDesQuatreContraintesTientSurUneSeuleRangeeDuPanneau(int largeur, int hauteur)
+        {
+            UtiliserUnFichierDuJoueur(Etat(1, CARTES.Select(c => c.nom).ToArray()));
+            Assert.That(run.Contraintes, Has.Count.EqualTo(4), "les quatre contraintes ne sont pas prises : le test ne prouve rien");
+            var pause = PoserLaPause();
+            pause.Ouvrir();
+            var rangee = pause.RangeeDesContraintes;
+            Assert.That(rangee.text, Is.EqualTo(RANGEE_DES_QUATRE), "la rangée ne dit pas les quatre noms : le test ne prouve rien");
+            var toile = new Vector2(largeur * temps.hauteurDeReference / hauteur, temps.hauteurDeReference);
+
+            var fautes = FautesDeLaRangeeDesContraintes(pause, temps, toile);
+            Assert.That(fautes, Is.Empty, "à " + largeur + " × " + hauteur + " :\n" + string.Join("\n", fautes));
+
+            // Rouge : un texte plus long que la rangée revient à la ligne ou passe sur une deuxième rangée.
+            rangee.text = RANGEE_DES_QUATRE + ", " + RANGEE_DES_QUATRE + ", " + RANGEE_DES_QUATRE;
+            var trop = FautesDeLaRangeeDesContraintes(pause, temps, toile);
+            Assert.That(trop.Any(f => f.Contains("revient à la ligne")), Is.True, "un texte trop long n'est pas vu :\n" + string.Join("\n", trop));
+            Assert.That(trop.Any(f => f.Contains("plus d'une rangée")), Is.True, "un texte sur deux rangées n'est pas vu :\n" + string.Join("\n", trop));
+            rangee.text = RANGEE_DES_QUATRE;
+
+            // Rouge : une toile plus étroite que le panneau est vue, et une rangée éteinte n'est pas une preuve.
+            var etroite = FautesDeLaRangeeDesContraintes(pause, temps, new Vector2(1, temps.hauteurDeReference));
+            Assert.That(etroite.Any(f => f.Contains("déborde la toile")), Is.True, "un panneau plus large que la toile n'est pas vu");
+            rangee.gameObject.SetActive(false);
+            Assert.That(FautesDeLaRangeeDesContraintes(pause, temps, toile), Is.Not.Empty, "une rangée éteinte passe : le contrôle ne prouve rien");
         }
 
         // ------------------------------- le fichier du joueur
