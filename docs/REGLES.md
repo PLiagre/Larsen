@@ -1586,9 +1586,11 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
 - **La note.** L'ennemi fait entendre la note de son type (`frequenceDuSon`,
   son partiel, sa durée, son volume) à l'image où sa zone apparaît, et de
   nouveau à celle où son tir part : grave pour le lourd, aiguë pour le tireur,
-  entre les deux pour le rôdeur (330 Hz) et le mortier (110 Hz). Aucune note
-  n'est portée par deux types, ni par un type et une attaque du boss : on sait
-  ainsi lequel attaque sans le regarder.
+  entre les deux pour le rôdeur (392 Hz) et le mortier (110 Hz). Aucune note
+  n'est portée par deux types, ni par un type et une attaque du premier boss ou
+  du sonneur : on sait ainsi lequel attaque sans le regarder. Le rôdeur devait
+  sonner à 330 Hz, que le battant du sonneur porte déjà : il passe à 392 Hz, à
+  revoir à l'oreille une fois les Orgues jouées.
 
   La zone et le trait ne lisent que ce que l'automate de l'ennemi a lu sur
   l'horloge audio : des images qui passent sans que l'horloge bouge ne les
@@ -1633,7 +1635,8 @@ s'évite comme un coup (« La défense »). Aucun type n'a de coup qui retire so
 effet à un geste hors du temps : la parade bloque le lourd comme le contact.
 
 **La silhouette.** Six silhouettes qu'on ne confond pas, même en ombre : les
-cinq types et le boss (« Les réglages du boss en scène »). Elles sont faites
+cinq types et le boss (« Les réglages du boss en scène »), et le sonneur, le
+boss des Orgues, ne se confond avec aucune d'elles. Elles sont faites
 de formes simples que les réglages de chaque type décrivent (`silhouette` : une
 forme, sa place, sa taille, sa rotation), toutes à la matière froide du corps.
 
@@ -1642,8 +1645,9 @@ forme, sa place, sa taille, sa rotation), toutes à la matière froide du corps.
 - Le lourd : un bloc large et bas, une tête, et deux gros bras.
 - Le rôdeur : le plus petit (1,4 m) ; un buste couché vers l'avant, une tête
   basse, et deux longues lames tendues devant, écartées.
-- Le mortier : un socle large et plat, un fût court levé vers le ciel et penché
-  vers l'avant, et une gueule évasée au bout.
+- Le mortier : deux patins écartés reliés par un essieu, un fût court levé vers
+  le ciel et penché vers l'avant, et une gueule évasée au bout. Vu d'en haut, son
+  milieu reste vide : il ne se confond pas avec le sonneur, rond et large.
 - Le boss : deux fois plus large que le lourd, un fût bas, des épaules en
   ellipse, une petite tête en losange et deux poings ronds posés bas.
 
@@ -1713,7 +1717,7 @@ durée et le volume de la note).
 | rayon du trait du tir | `rayonDuTrait` | 0 (sans objet) | 0,45 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
 | rayon du corps | `rayonDuCorps` | 0,5 m | 0,3 m | 0,9 m | 0,4 m | 0,6 m |
 | hauteur du corps | `hauteurDuCorps` | 2 m | 2,6 m | 1,8 m | 1,4 m | 1,6 m |
-| note | `frequenceDuSon` | 220 Hz | 880 Hz | 82 Hz | 330 Hz | 110 Hz |
+| note | `frequenceDuSon` | 220 Hz | 880 Hz | 82 Hz | 392 Hz | 110 Hz |
 | partiel de la note | `rapportDuPartielDuSon` | 2 × la note | 1,5 × la note | 2 × la note | 2 × la note | 2 × la note |
 | durée de la note | `dureeDuSon` | 0,12 s | 0,06 s | 0,3 s | 0,12 s | 0,3 s |
 | volume de la note | `volumeDuSon` | 0,25 | 0,2 | 0,4 | 0,25 | 0,4 |
@@ -1787,9 +1791,11 @@ Les cinq types, dans les tests EditMode `Larsen.Tests` :
   gardé la case de 5 cm et le quadrillage d'avant : les mesures entre les trois
   types n'ont pas bougé. Deux silhouettes se recouvrent de la part de leur
   surface commune dans leur surface réunie. **Aucune des quinze paires des six
-  silhouettes ne dépasse 60 %, sous aucune vue** ; les plus proches, le contact
-  et le lourd vus de côté, et le lourd et le mortier vus d'en haut, sont vers
-  45 %, et le contact et le mortier vers 44 %, de face comme de côté. Celles du
+  silhouettes ne dépasse 60 %, sous aucune vue** ; la plus proche, le contact
+  et le lourd vus de côté, est vers 45 %, puis le lourd et le mortier vus d'en
+  haut et le contact et le mortier vus de côté, vers 43 %. `SonneurTests` compare
+  de même le sonneur à chaque type du catalogue et au premier boss : avec le
+  mortier, vu d'en haut, il reste vers 32 %. Celles du
   boss, bien plus grand, sont plus basses : le test les imprime. Une silhouette
   se recouvre elle-même à 100 %, un tireur aux formes du contact est vu confondu
   avec lui, et un boss aux formes du lourd aussi : le contrôle sait échouer. Le
@@ -2812,6 +2818,149 @@ La capture `-larsenScenario boss`, regardée à l'œil : huit photos.
 Chaque photo échoue si ce qu'elle montre n'est pas vrai. Le chancellement est
 photographié à la fin du refrain : après le final, le boss tombe.
 
+### Le sonneur
+
+Le boss des Orgues, « le sonneur », existe en données ; il n'entre pas encore dans
+l'arène : ni le catalogue des ennemis, ni la scène, ni la run ne le connaissent, il y
+entrera plus tard, avec ses poses. Son fichier de boss est
+`unity/Assets/Larsen/Boss/BossDesOrgues.txt`, au même format que celui du premier
+boss et lu par le même cœur, avec les sections de son morceau et les attaques de ses
+réglages. Ses réglages en scène sont `unity/Assets/Larsen/Boss/ReglagesDuSonneur.asset`,
+du type des réglages du boss ; son morceau est `MorceauDuSonneur.asset` (« Le morceau
+du sonneur »).
+
+Il a quatre phases, une par section de son morceau, et 1 300 points de vie contre
+1 100 pour le premier boss. Ses trois attaques ne sont pas celles du premier boss, et
+elles jouent « dedans, dehors » :
+
+- le **glas** frappe large autour de lui (un disque de 4,5 m centré sur lui, 2 de vie)
+  et oblige à sortir ;
+- le **battant** tombe loin devant lui (un disque de 2,2 m posé 5 m devant, son bord
+  proche à 2,8 m du centre, au-delà du corps de 1,5 m) et ramène au contact, où il ne
+  touche pas ;
+- la **volée** balaie un large couloir (16 m sur 3 m depuis le bord de son corps, trait
+  au contretemps).
+
+Chaque attaque a sa note, qu'aucun ennemi ni le premier boss ne porte : 330, 988 et
+73 Hz, au partiel de cloche. Sa silhouette est haute et étroite, en formes simples :
+une longue robe en cylindre, un buste plus étroit, une tête en cloche avec sa lèvre,
+un battant pendu devant ; on ne la confond ni avec le premier boss ni avec un
+ennemi. Son type au catalogue sera `sonneur`, celui par lequel le Studio l'habillera
+(`ennemi:sonneur`) ; son nom à l'écran, « le sonneur ». Les couleurs de sa barre sont
+froides (sarcelle), jamais celle du danger. Aucune attaque ne retire son effet à un
+geste hors du temps ; tout coup frappe sur un temps entier et s'annonce ses temps
+entiers avant : le battant et la volée deux temps, le glas quatre.
+
+**À revoir manette en main**, une fois le sonneur joué dans l'arène : tous ses
+chiffres ; le jeu « dedans, dehors » du glas et du battant ; le tempo de 125 ; le nom.
+
+Ses preuves :
+
+- `dotnet run --project coeur/Larsen.Coeur.Releve -- boss unity/Assets/Larsen/Boss/BossDesOrgues.txt`
+  sort 0 : les quatre phases entrent aux temps 0, 28, 56 et 80, chaque section est
+  demandée une fois, le boss tombe au temps 106, aucune faute ; le même fichier avec
+  un coup hors de son cycle sort 2.
+- Les tests EditMode `SonneurTests` : le fichier lu avec les sections et les attaques,
+  un glas renommé ou un morceau sans pont refusé à sa ligne ; les réglages sans faute,
+  la forme de chaque attaque ; les notes ; les couleurs ; la silhouette, chacun avec
+  son rouge.
+- `MorceauDuSonneurTests`, et `ReglesDuSonneurTests` pour les trois tableaux
+  ci-dessous.
+
+### Les chiffres du sonneur
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Boss/BossDesOrgues.txt`, et un test
+garde ce tableau égal au fichier.
+
+| réglage | clé | valeur |
+|---|---|---|
+| annonce du battant | `attaque battant` | 2 temps |
+| annonce de la volée | `attaque volee` | 2 temps |
+| annonce du glas | `attaque glas` | 4 temps |
+| points d'un coup renvoyé | `renvoi` | 40 points |
+| étourdissement d'un coup renvoyé | `etourdissement` | 2 temps |
+| vie du couplet | `couplet vie` | 300 points |
+| cycle du couplet | `couplet cycle` | 8 temps |
+| partition du couplet | `couplet coups` | `battant@3 glas@7` |
+| vie du refrain | `refrain vie` | 350 points |
+| cycle du refrain | `refrain cycle` | 8 temps |
+| partition du refrain | `refrain coups` | `battant@1 volee@3 battant@5 glas@7` |
+| vie du pont | `pont vie` | 250 points |
+| cycle du pont | `pont cycle` | 4 temps |
+| partition du pont | `pont coups` | `volee@1 battant@3` |
+| vie du final | `final vie` | 400 points |
+| cycle du final | `final cycle` | 8 temps |
+| partition du final | `final coups` | `battant@1 volee@2 battant@3 glas@5 volee@6 battant@7` |
+
+Les phases se jouent dans l'ordre du tableau : couplet, refrain, pont, final.
+
+### Les réglages du sonneur en scène
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Boss/ReglagesDuSonneur.asset`, et un
+test garde ce tableau égal à l'asset. Un champ à 0 est sans objet pour sa forme : un
+couloir n'a pas de rayon, un disque n'a ni longueur ni largeur, un coup qui ne part
+pas en avance n'a pas de trait ; une avancée de 0 centre la zone sur le boss. Les
+chiffres de l'éclair, des zones et de la barre sont ceux du premier boss ; le trait
+de la volée et le corps sont ceux du sonneur, plus haut et plus étroit.
+
+| réglage | champ | valeur |
+|---|---|---|
+| nom au catalogue | `type` | `sonneur` |
+| nom à l'écran | `nomALEcran` | `le sonneur` |
+| vitesse de marche | `vitesseDeMarche` | 1,6 m/s |
+| nom de la première attaque | `attaques[0].nom` | `battant` |
+| forme du battant | `attaques[0].formeDeLaZone` | `disque` |
+| rayon du battant | `attaques[0].rayonDeLaZone` | 2,2 m |
+| avancée du battant | `attaques[0].avanceeDeLaZone` | 5 m devant le sonneur |
+| longueur du battant | `attaques[0].longueurDeLaZone` | 0 (sans objet) |
+| largeur du battant | `attaques[0].largeurDeLaZone` | 0 (sans objet) |
+| avance du départ du battant | `attaques[0].avanceDuDepart` | 0 (sans objet) |
+| dégâts du battant | `attaques[0].degatsDuCoup` | 1 de vie |
+| note du battant | `attaques[0].frequenceDuSon` | 330 Hz |
+| partiel de la note du battant | `attaques[0].rapportDuPartielDuSon` | 2,76 × la note |
+| durée de la note du battant | `attaques[0].dureeDuSon` | 0,3 s |
+| volume de la note du battant | `attaques[0].volumeDuSon` | 0,3 |
+| nom de la deuxième attaque | `attaques[1].nom` | `volee` |
+| forme de la volée | `attaques[1].formeDeLaZone` | `couloir` |
+| rayon de la volée | `attaques[1].rayonDeLaZone` | 0 (sans objet) |
+| avancée de la volée | `attaques[1].avanceeDeLaZone` | 1,5 m devant le sonneur, le bord de son corps |
+| longueur de la volée | `attaques[1].longueurDeLaZone` | 16 m |
+| largeur de la volée | `attaques[1].largeurDeLaZone` | 3 m |
+| avance du départ de la volée | `attaques[1].avanceDuDepart` | 0,5 d'un temps : le contretemps |
+| dégâts de la volée | `attaques[1].degatsDuCoup` | 1 de vie |
+| note de la volée | `attaques[1].frequenceDuSon` | 988 Hz |
+| partiel de la note de la volée | `attaques[1].rapportDuPartielDuSon` | 2,4 × la note |
+| durée de la note de la volée | `attaques[1].dureeDuSon` | 0,09 s |
+| volume de la note de la volée | `attaques[1].volumeDuSon` | 0,2 |
+| nom de la troisième attaque | `attaques[2].nom` | `glas` |
+| forme du glas | `attaques[2].formeDeLaZone` | `disque` |
+| rayon du glas | `attaques[2].rayonDeLaZone` | 4,5 m |
+| avancée du glas | `attaques[2].avanceeDeLaZone` | 0 : centré sur le sonneur |
+| longueur du glas | `attaques[2].longueurDeLaZone` | 0 (sans objet) |
+| largeur du glas | `attaques[2].largeurDeLaZone` | 0 (sans objet) |
+| avance du départ du glas | `attaques[2].avanceDuDepart` | 0 (sans objet) |
+| dégâts du glas | `attaques[2].degatsDuCoup` | 2 de vie |
+| note du glas | `attaques[2].frequenceDuSon` | 73 Hz |
+| partiel de la note du glas | `attaques[2].rapportDuPartielDuSon` | 2,76 × la note |
+| durée de la note du glas | `attaques[2].dureeDuSon` | 0,9 s |
+| volume de la note du glas | `attaques[2].volumeDuSon` | 0,45 |
+| durée de l'éclair | `dureeDeLEclair` | 0,15 s |
+| inclinaison du chancellement | `inclinaisonDuChancellement` | 18 degrés |
+| temps pour pencher | `tempsDeLInclinaison` | 0,5 d'un temps |
+| hauteur des zones | `hauteurDeLaZone` | 0,03 m |
+| épaisseur du contour des zones | `epaisseurDuContour` | 0,1 m |
+| segments d'une zone | `segmentsDeLaZone` | 72 |
+| rayon du trait de la volée | `rayonDuTrait` | 1,1 m |
+| rayon du corps | `rayonDuCorps` | 1,5 m |
+| hauteur du corps | `hauteurDuCorps` | 4,2 m |
+| largeur de la barre | `largeurDeLaBarre` | 440 pixels |
+| hauteur de la barre | `hauteurDeLaBarre` | 18 pixels |
+| du bas de l'écran à la barre | `margeDeLaBarre` | 24 pixels |
+| écart entre deux parts de la barre | `ecartEntreLesParts` | 6 pixels |
+
+Les notes des trois attaques ne sont ni celles des ennemis (220, 880 et 82 Hz) ni
+celles du premier boss (147, 1175 et 49 Hz).
+
 ### Ce que le propriétaire essaie manette en main
 
 - Entrer dans le cercle « boss » et le battre.
@@ -3481,6 +3630,97 @@ test garde ce tableau égal à l'asset.
 | fondamentale de la mesure 2 des orgues | `sections[0].fondamentales[1]` | 32,703 Hz |
 | fondamentale de la mesure 3 des orgues | `sections[0].fondamentales[2]` | 41,203 Hz |
 | fondamentale de la mesure 4 des orgues | `sections[0].fondamentales[3]` | 30,868 Hz |
+
+### Le morceau du sonneur
+
+Le morceau du sonneur, le boss des Orgues, est de synthèse comme celui du premier
+boss : même format en sections, même cœur (`MorceauEnSections`), son asset
+`MorceauDuSonneur.asset`. Il n'est pas encore demandé par le jeu : il le sera quand
+le sonneur entrera dans l'arène.
+
+- **125 battements par minute**, plus vif que les 120 du morceau des salles : un
+  temps de 0,48 s, une croche de 0,24 s, une mesure de 1,92 s, une section de
+  7,68 s. Un temps y fait un nombre pair d'échantillons, 21 168 à 44 100 par
+  seconde et 23 040 à 48 000.
+- **Quatre sections**, couplet, refrain, pont et final, de quatre mesures de
+  quatre temps, avec les quatre couches et les timbres du morceau du premier boss :
+  leurs durées tiennent à 125.
+- **Chaque section se reconnaît aux tambours seuls.** Deux sections n'ont jamais les
+  mêmes tambours, et aucune n'a ceux d'une section du premier boss.
+- **Ses fondamentales sont en ré mineur.** La somme des volumes vaut 0,92, sous 1.
+
+À revoir manette en main, une fois le sonneur joué dans l'arène : le tempo de 125.
+
+### Les réglages du morceau du sonneur
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Musique/MorceauDuSonneur.asset`,
+et un test garde ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| tempo du morceau | `tempo` | 125 battements par minute |
+| temps d'une mesure | `tempsParMesure` | 4 temps |
+| mesures d'une section | `mesuresParSection` | 4 mesures |
+| graine du bruit de la caisse claire et du charleston | `graineDuBruit` | 7349 |
+| durée de la grosse caisse | `dureeDeLaGrosseCaisse` | 0,18 s |
+| fréquence de départ de la grosse caisse | `frequenceDeDepartDeLaGrosseCaisse` | 150 Hz |
+| fréquence d'arrivée de la grosse caisse | `frequenceDArriveeDeLaGrosseCaisse` | 45 Hz |
+| volume de la grosse caisse | `volumeDeLaGrosseCaisse` | 0,28 |
+| durée de la caisse claire | `dureeDeLaCaisseClaire` | 0,15 s |
+| volume de la caisse claire | `volumeDeLaCaisseClaire` | 0,13 |
+| durée du charleston | `dureeDuCharleston` | 0,04 s |
+| volume du charleston | `volumeDuCharleston` | 0,06 |
+| rapport du chant | `rapportDuChant` | 2 × la fondamentale |
+| durée du chant | `dureeDuChant` | 0,9 s |
+| volume du chant | `volumeDuChant` | 0,07 |
+| rapport de la basse | `rapportDeLaBasse` | 1 × la fondamentale |
+| durée de la basse | `dureeDeLaBasse` | 0,18 s |
+| volume de la basse | `volumeDeLaBasse` | 0,15 |
+| rapport des guitares | `rapportDesGuitares` | 2 × la fondamentale |
+| première note de l'accord | `rapportsDeLAccord[0]` | 1 × la note des guitares |
+| deuxième note de l'accord | `rapportsDeLAccord[1]` | 1,5 × la note des guitares |
+| troisième note de l'accord | `rapportsDeLAccord[2]` | 2 × la note des guitares |
+| durée des guitares | `dureeDesGuitares` | 0,35 s |
+| saturation des guitares | `saturationDesGuitares` | 5 × avant l'écrêtage |
+| volume des guitares | `volumeDesGuitares` | 0,13 |
+| première note des chœurs | `rapportsDesChoeurs[0]` | 4 × la fondamentale |
+| deuxième note des chœurs | `rapportsDesChoeurs[1]` | 4,757 × la fondamentale |
+| troisième note des chœurs | `rapportsDesChoeurs[2]` | 6 × la fondamentale |
+| durée des chœurs | `dureeDesChoeurs` | 1,5 s |
+| volume des chœurs | `volumeDesChoeurs` | 0,1 |
+| nom de la première section | `sections[0].nom` | `couplet` |
+| motif de la grosse caisse du couplet | `sections[0].grosseCaisse` | `x.....x.` |
+| motif de la caisse claire du couplet | `sections[0].caisseClaire` | `....x...` |
+| motif du charleston du couplet | `sections[0].charleston` | `.x.x.x.x` |
+| fondamentale de la mesure 1 du couplet | `sections[0].fondamentales[0]` | 73,416 Hz |
+| fondamentale de la mesure 2 du couplet | `sections[0].fondamentales[1]` | 58,27 Hz |
+| fondamentale de la mesure 3 du couplet | `sections[0].fondamentales[2]` | 65,406 Hz |
+| fondamentale de la mesure 4 du couplet | `sections[0].fondamentales[3]` | 55 Hz |
+| nom de la deuxième section | `sections[1].nom` | `refrain` |
+| motif de la grosse caisse du refrain | `sections[1].grosseCaisse` | `x..x.x..` |
+| motif de la caisse claire du refrain | `sections[1].caisseClaire` | `..x...x.` |
+| motif du charleston du refrain | `sections[1].charleston` | `x.xxx.xx` |
+| fondamentale de la mesure 1 du refrain | `sections[1].fondamentales[0]` | 58,27 Hz |
+| fondamentale de la mesure 2 du refrain | `sections[1].fondamentales[1]` | 65,406 Hz |
+| fondamentale de la mesure 3 du refrain | `sections[1].fondamentales[2]` | 73,416 Hz |
+| fondamentale de la mesure 4 du refrain | `sections[1].fondamentales[3]` | 69,296 Hz |
+| nom de la troisième section | `sections[2].nom` | `pont` |
+| motif de la grosse caisse du pont | `sections[2].grosseCaisse` | `x.x.....` |
+| motif de la caisse claire du pont | `sections[2].caisseClaire` | `.......x` |
+| motif du charleston du pont | `sections[2].charleston` | `x...x...` |
+| fondamentale de la mesure 1 du pont | `sections[2].fondamentales[0]` | 49 Hz |
+| fondamentale de la mesure 2 du pont | `sections[2].fondamentales[1]` | 58,27 Hz |
+| nom de la quatrième section | `sections[3].nom` | `final` |
+| motif de la grosse caisse du final | `sections[3].grosseCaisse` | `xx..x.x.` |
+| motif de la caisse claire du final | `sections[3].caisseClaire` | `..x...xx` |
+| motif du charleston du final | `sections[3].charleston` | `xxxxxxxx` |
+| fondamentale de la mesure 1 du final | `sections[3].fondamentales[0]` | 73,416 Hz |
+| fondamentale de la mesure 2 du final | `sections[3].fondamentales[1]` | 77,782 Hz |
+| fondamentale de la mesure 3 du final | `sections[3].fondamentales[2]` | 73,416 Hz |
+| fondamentale de la mesure 4 du final | `sections[3].fondamentales[3]` | 55 Hz |
+
+Les fondamentales d'une section se reprennent en boucle : le pont, qui en a deux,
+joue la première aux mesures 1 et 3, la seconde aux mesures 2 et 4.
 
 ### Ses preuves
 
@@ -5355,10 +5595,21 @@ contrainte qu'après le premier boss vaincu. La lecture ne juge pas les noms de
 contrainte ; donnée avec le fichier de run, elle refuse en plus, avec sa ligne,
 une contrainte que ce fichier ne déclare pas, et dit celles qu'il déclare.
 
+L'état porte aussi le lieu choisi pour la prochaine run (« Le déroulé »). Il
+s'écrit après les contraintes : `lieu <nom>`, seulement quand un lieu est choisi.
+Sans elle, la run part dans le premier lieu du fichier de run, et un état écrit
+avant cette ligne se relit et se réécrit octet pour octet. **Choisir un lieu ne
+demande aucune victoire.** Sont refusés, avec leur ligne : un lieu sans nom ou
+avec deux noms ; un lieu mal écrit (lettres, chiffres, tirets et tirets bas) ; un
+lieu donné deux fois (le refus donne la ligne de la première). Donné avec le
+fichier de run, l'état refuse en plus un lieu que ce fichier ne déclare pas, et
+dit ceux qu'il déclare.
+
 **L'état que laisse une run** : le boss vaincu ajoute une victoire ; la mort, en
 salle ou au boss, n'en ajoute pas, ni une fin sans boss. Les contraintes prises
-restent dans l'état suivant : le choix tient jusqu'à ce qu'on le change. Une run
-refuse un état qui porte une contrainte que son fichier de run ne déclare pas.
+restent dans l'état suivant : le choix tient jusqu'à ce qu'on le change. **Le lieu
+choisi reste aussi**, à la mort comme à la victoire. Une run refuse un état qui
+porte une contrainte ou un lieu que son fichier de run ne déclare pas.
 
 Le fichier d'essai garde ses quinze objets : neuf de départ, un de chaque rareté
 par emplacement, et six à rencontrer.
@@ -6166,7 +6417,9 @@ un emplacement nommé, ou du cuivre. Le cuivre s'amasse dans une bourse, se
 dépense à l'étal d'une halte, et se perd à la mort. Le code vit dans le cœur,
 en C# sans Unity (`coeur/Larsen.Coeur/PlanDeRun.cs`, `RunRefusee.cs`, `Run.cs`,
 `Bourse.cs`, `Etal.cs`, `RecitDeRun.cs`, `JoueurDeRun.cs`,
-`EpreuveDeLaRun.cs`, `EtatDuJoueur.cs`, `SuiteDeRuns.cs`, `Contrainte.cs`), et tous les chiffres dans un fichier de run. La scène joue
+`EpreuveDeLaRun.cs`, `EtatDuJoueur.cs`, `SuiteDeRuns.cs`, `Contrainte.cs`) et dans
+le relevé (`coeur/Larsen.Coeur.Releve/ReleveDeLaRun.cs`, `ReleveDeLaSuite.cs`), et
+tous les chiffres dans un fichier de run. La scène joue
 ce que le cœur décide (« La run en scène », `unity/Assets/Larsen/Run/`) : elle
 charge les salles, ouvre les portes, pose les objets, montre l'étal et dit la bourse, et ne
 décide ni une salle, ni une porte, ni un objet.
@@ -6183,6 +6436,7 @@ entiers, sauf les facteurs des contraintes, des décimaux écrits avec un point
 font exactement 375.
 
 ```
+lieu <nom>
 serie <salles jouées> : <salle> …
 gain salle <cuivre>
 gain cuivre <cuivre>
@@ -6195,11 +6449,12 @@ butin <contraintes> : commun <poids> rare <poids> legendaire <poids>
 
 | ligne | unité | sens |
 |---|---|---|
+| `lieu` | un nom, une ligne par lieu | ouvre un lieu : les lignes `serie` et `boss` qui suivent sont à lui, jusqu'au `lieu` suivant |
 | `serie` | salles, un entier ≥ 1, au plus le nombre de salles listées ; puis des noms | une série : combien de salles elle joue, tirées sans remise dans sa liste |
 | `gain salle` | cuivre, un entier ≥ 0 | le cuivre gagné par salle nettoyée |
 | `gain cuivre` | cuivre, un entier ≥ 0 | le cuivre gagné en plus derrière une porte « cuivre » |
 | `prix` | cuivre, un entier ≥ 0, une ligne par rareté | le prix à l'étal d'un objet de cette rareté |
-| `boss` | un nom, une fois au plus | le boss que la run affronte après sa dernière série : la dernière série mène à une halte, puis une seule porte, vers lui |
+| `boss` | un nom, une fois au plus par lieu | le boss que la run affronte après sa dernière série : la dernière série mène à une halte, puis une seule porte, vers lui |
 | `garde` | objets, un entier ≥ 0, une ligne au plus | le nombre d'objets que le héros garde, parmi ceux qu'il porte, à la fin d'une run ; sans la ligne, 0 : la mort vide tout |
 | `contrainte` | un nom, puis un effet et sa valeur (« Les contraintes ») | une contrainte que le joueur peut prendre : ce qu'elle durcit, et de combien |
 | `butin` | un nombre de contraintes prises, puis un poids entier ≥ 0 par rareté, dans l'ordre qu'on veut | les poids des raretés d'une run qui a pris ce nombre de contraintes ; la première ligne dit 1, chacune la suivante, et la dernière fait plafond |
@@ -6208,7 +6463,17 @@ butin <contraintes> : commun <poids> rare <poids> legendaire <poids>
 `boss`, la fin suit la dernière série ; avec elle, une halte de plus suit la
 dernière série, puis le boss. Le nom du boss s'écrit comme un nom de salle :
 en lettres, chiffres, tirets et tirets bas. Un nom de salle n'apparaît qu'une
-fois dans tout le fichier : aucune salle ne revient dans une run.
+fois dans tout le fichier : aucune salle ne revient dans une run. Un nom de lieu
+s'écrit de même.
+
+**Les lieux.** Une run se joue dans un lieu. La ligne `lieu <nom>` en ouvre un :
+les lignes `serie` et `boss` qui la suivent sont à ce lieu, jusqu'au `lieu`
+suivant, et chaque lieu a donc ses séries, ses haltes et son boss. **Les gains,
+les prix, `garde`, les contraintes et les lignes `butin` restent communs à tous
+les lieux**, où qu'ils soient écrits dans le fichier. Un lieu joue au moins une
+série, et au plus un boss. **Un fichier sans ligne `lieu` se lit comme avant**,
+run pour run et graine pour graine : un seul lieu, sans nom. Dans un fichier qui
+a des lieux, aucune série ni aucun boss ne vient avant le premier.
 
 Le fichier d'essai, `coeur/runs/essai.txt`, sert aux tests et au relevé :
 trois séries de quatre salles, chacune tirée dans sa liste de six, puis le boss
@@ -6217,6 +6482,13 @@ et douze salles, quatre contraintes et trois lignes de butin ; ses chiffres sont
 dans « Les chiffres de la run ». Un fichier sans ligne `contrainte` ni `butin`
 se lit comme avant, run pour run et graine pour graine.
 
+Le fichier d'essai à lieux, `coeur/runs/essai-lieux.txt`, sert aux tests et au
+relevé des lieux : le lieu `fonderie` reprend à l'identique les trois séries et
+le boss `hurleur-de-fonte` de `essai.txt` ; le lieu `orgues` a trois séries de
+quatre salles tirées dans six, et le boss `sonneur` ; le reste (gains, prix,
+`garde`, contraintes, butin) est recopié de `essai.txt`. `essai.txt` ne change
+pas.
+
 ### Un fichier refusé
 
 Un fichier faux est refusé à la lecture, avec sa raison et sa ligne (-1 quand
@@ -6224,15 +6496,23 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 
 - un fichier introuvable ; un fichier vide (ni série ni réglage) ; un fichier
   sans série ;
-- une clé inconnue, majuscule comprise, ou une ligne sans clé ;
+- une clé inconnue, majuscule comprise (un fichier de run n'a que des lignes
+  `lieu`, `serie`, `gain`, `prix`, `boss`, `garde`, `contrainte` et `butin`), ou
+  une ligne sans clé ;
+- un lieu sans nom ou avec deux noms, mal écrit, nommé deux fois (le refus donne
+  la ligne du premier) ; un lieu sans série (le refus donne la ligne du lieu) ; une
+  série ou un boss avant le premier lieu d'un fichier qui en a (le refus donne la
+  ligne de cette série ou de ce boss) ; deux boss dans un lieu (le refus donne la
+  ligne du premier) ;
 - une série vide (aucune salle après « : »), sans « : », qui ne dit pas combien
   de salles elle joue, avec deux nombres, au nombre illisible (des lettres, un
   décimal), qui joue moins d'une salle, ou qui demande plus de salles qu'elle
   n'en liste ;
-- une salle mal écrite, nommée deux fois (dans une série ou dans deux : le
-  refus donne la ligne de la première) ;
+- une salle mal écrite, nommée deux fois (dans une série ou dans deux, lieux
+  confondus : le refus donne la ligne de la première) ;
 - une salle que le jeu ne connaît pas, quand il donne la liste de ses salles ;
-- un boss donné deux fois (le refus donne la ligne du premier), sans nom ou
+- dans un fichier sans lieu, un boss donné deux fois (le refus donne la ligne du
+  premier) ; un boss sans nom ou
   avec deux noms, mal écrit, ou que le jeu ne connaît pas quand il donne la
   liste de ses boss ;
 - un gain ou un prix manquant, donné deux fois, négatif, illisible (des lettres,
@@ -6265,6 +6545,13 @@ butin.
 
 ### Le déroulé
 
+- **Le lieu.** La run part dans le lieu que l'état du joueur porte (« Le
+  répertoire »), le premier du fichier sans choix. Elle tire ses salles dans les
+  séries de ce lieu seulement, mène au boss de ce lieu, et le dit en tête de son
+  récit (`lieu : <nom>`, seulement quand le lieu a un nom). Le lieu ne change pas
+  en cours de run. Une run refuse un lieu que son fichier ne déclare pas. Dans le
+  premier lieu, le hasard est celui du même fichier sans lieu : la run est, graine
+  pour graine, la même.
 - **Les séries se jouent dans l'ordre du fichier.** Les salles de chaque série
   sont tirées sans remise dans sa liste, au départ de la run.
 - **Une salle nettoyée paie** le gain de la salle, plus le gain du cuivre si sa
@@ -6431,14 +6718,47 @@ montent pas d'une seule par boss vaincu.
   la run (et par le relevé), pas à la lecture du fichier de run, qui ne le
   connaît pas.
 
+### Les lieux
+
+**Le plan dit ses lieux**, dans l'ordre du fichier : pour chacun, son nom, ses
+séries, son boss, ses salles jouées et ses haltes. Un fichier sans ligne `lieu`
+en a un seul, sans nom.
+
+- **Le boss d'un lieu vaincu compte une victoire**, quel que soit le lieu.
+- **Les contraintes prises valent dans tous les lieux** : le choix du lieu ne les
+  change pas, ni le butin qu'elles paient.
+- **Choisir un lieu ne demande aucune victoire** : l'état du joueur porte le lieu
+  de la prochaine run (« Le répertoire »), et la run laisse ce choix tel quel, à
+  la mort comme à la victoire.
+- **L'épreuve de la run juge une run contre son lieu**, et compte en plus comme
+  fautes : une salle ou un boss d'un autre lieu ; une run d'un fichier à lieux qui
+  ne dit pas le sien ; un lieu que le fichier ne déclare pas (ces deux récits sont
+  jugés contre le premier lieu).
+- **Une suite où un lieu déclaré n'a porté aucune run ne prouve rien** et échoue :
+  c'est une faute de l'épreuve de la suite (« Le relevé »).
+
+**À revoir à la démo** :
+
+- les deux lieux sont ouverts d'emblée : aucune victoire n'est demandée pour le
+  second ;
+- une victoire vaut pour tous les lieux : le boss de la fonderie ou celui des
+  orgues compte de même, et les contraintes prises valent dans les deux ;
+- les noms `fonderie`, `orgues` et `sonneur` sont ceux du fichier d'essai, à
+  revoir avec les lieux du jeu ;
+- le joueur simulé change de lieu à chaque run, à tour de rôle dans l'ordre du
+  fichier : c'est un choix de la simulation, le joueur choisira le sien.
+
 ### Le relevé
 
 ```
-dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]
+dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine [lieu]]]]
 ```
 
-Par défaut `runs/essai.txt`, `objets/essai.txt` du dossier `coeur/`, et la
-graine 1. Il fait jouer la run par **un joueur simulé** du cœur (`JoueurDeRun`),
+Par défaut `runs/essai.txt`, `objets/essai.txt` du dossier `coeur/`, la
+graine 1 et le premier lieu du fichier. Le lieu est un nom que le fichier de run
+déclare : un autre nom (ou n'importe lequel, pour un fichier sans lieu) est refusé,
+avec les lieux que le fichier déclare. Pour un fichier à lieux, l'en-tête dit
+`lieu : <nom>` et donne les séries, les haltes et le boss de ce lieu. Il fait jouer la run par **un joueur simulé** du cœur (`JoueurDeRun`),
 sur la graine de la run, ses bits inversés pour que ses choix ne suivent pas le
 hasard de la run : il équipe ce que chaque salle donne (et une fois sur quatre
 reprend l'ancien), prend une porte au hasard, tente à chaque halte d'acheter
@@ -6459,7 +6779,7 @@ lancers de la même graine impriment la même run.
 |---|---|
 | 0 | la run est jouée et l'épreuve ne relève aucune faute |
 | 1 | l'épreuve relève au moins une faute, listée |
-| 2 | un fichier (run ou objets) est refusé, un argument est illisible ou de trop |
+| 2 | un fichier (run ou objets) est refusé, un argument est illisible ou de trop, le lieu n'est pas déclaré par le fichier de run |
 
 ```
 dotnet run --project coeur/Larsen.Coeur.Releve -- suite [run [objets [graine]]]
@@ -6473,6 +6793,11 @@ joueur simulé, qui tombe ici une fois sur huit dans chaque salle et face au bos
 Ses chutes sortent d'un second générateur, consommé seulement quand il tombe :
 jusqu'à sa chute, il fait les choix d'un joueur qui ne tombe pas.
 
+Quand le fichier de run a des lieux, le joueur simulé change de lieu à chaque
+run, à tour de rôle dans l'ordre du fichier : la première run part sans lieu
+choisi, donc dans le premier lieu, la deuxième dans le deuxième, et ainsi de
+suite. Chaque run dit son lieu en tête de son récit.
+
 Pour chaque run, le relevé imprime sa graine, « répertoire : x sur y » et ce que le
 héros porte au départ, « victoires : n ; contraintes : … ; poids : a / b / c »
 (ses victoires au départ, les contraintes qu'elle a prises, « aucune » sans
@@ -6482,7 +6807,8 @@ joueur simulé prend une contrainte de plus après chaque boss vaincu (« Les
 contraintes ») : les runs d'avant la première victoire n'en portent aucune. Il
 finit par les objets connus à la fin, « répertoire complet à la run : k » (la
 première run qui finit en connaissant tout le butin, -1 si aucune), « victoires à
-la fin : n », « runs sous contrainte : k sur 10 », puis les fautes. L'épreuve de la suite
+la fin : n », « runs sous contrainte : k sur 10 » et, pour un fichier à lieux, « runs par lieu :
+fonderie 5, orgues 5 », puis les fautes. L'épreuve de la suite
 compte celles de chaque run, et en plus : une première run qui ne part pas du
 départ du butin, un répertoire qui perd un objet ou en gagne un qu'aucun étal de
 la run d'avant n'a dressé, un objet dressé à un étal inconnu à la run suivante,
@@ -6494,12 +6820,13 @@ run dont les poids ne sont pas ceux de ses contraintes, des victoires qui ne
 montent pas d'une seule par boss vaincu. Quand le fichier de run déclare des
 contraintes, une suite où aucune run n'en a porté ne prouve rien et échoue : c'est
 le cas de la graine 3, dont le joueur simulé ne bat aucun boss avant la dixième
-run. Deux lancers de la même graine impriment la même suite.
+run. De même, une suite où un lieu déclaré n'a porté aucune run échoue. Pour un
+fichier sans lieu, les sorties ne changent pas. Deux lancers de la même graine impriment la même suite.
 
 | code | sens |
 |---|---|
 | 0 | la suite est jouée et l'épreuve ne relève aucune faute |
-| 1 | l'épreuve relève au moins une faute, listée, aucune run n'a été jouée, ou aucune run n'a porté de contrainte alors que le fichier en déclare |
+| 1 | l'épreuve relève au moins une faute, listée, aucune run n'a été jouée, aucune run n'a porté de contrainte alors que le fichier en déclare, ou un lieu déclaré n'a porté aucune run |
 | 2 | un fichier (run ou objets) est refusé, un argument est illisible ou de trop |
 
 ```

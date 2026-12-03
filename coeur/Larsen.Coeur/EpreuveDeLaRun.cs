@@ -20,6 +20,11 @@ namespace Larsen.Coeur
     /// leur nombre : un emplacement n'est tirable que s'il a un objet libre d'une rareté de poids non nul à ces poids. Un
     /// échantillon de zéro graine n'est jamais accepté.
     /// </summary>
+    /// <remarks>
+    /// Une run se juge contre son lieu : ses séries et son boss, avec les réglages communs du plan. Un récit est faux, en
+    /// plus, quand il ne dit pas son lieu alors que le fichier en déclare, quand il se dit dans un lieu que le fichier ne
+    /// déclare pas (il est alors jugé contre le premier lieu), quand il joue une salle ou passe un boss d'un autre lieu.
+    /// </remarks>
     public sealed class EpreuveDeLaRun
     {
         private static readonly CultureInfo Invariante = CultureInfo.InvariantCulture;
@@ -43,7 +48,13 @@ namespace Larsen.Coeur
         /// Joue <paramref name="graines"/> runs, de la graine <paramref name="premiereGraine"/> aux suivantes, chacune
         /// par <see cref="JoueurDeRun.Jouer(PlanDeRun, Butin, ulong)"/>, et juge chaque récit.
         /// </summary>
-        public static EpreuveDeLaRun Jouer(PlanDeRun plan, Butin butin, ulong premiereGraine, int graines)
+        public static EpreuveDeLaRun Jouer(PlanDeRun plan, Butin butin, ulong premiereGraine, int graines) => Jouer(plan, butin, premiereGraine, graines, null);
+
+        /// <summary>
+        /// Joue de même <paramref name="graines"/> runs dans le lieu <paramref name="lieu"/>, chacune partie du départ du
+        /// butin, ce lieu choisi ; <c>null</c> : le premier lieu. Un lieu que le plan ne déclare pas est refusé.
+        /// </summary>
+        public static EpreuveDeLaRun Jouer(PlanDeRun plan, Butin butin, ulong premiereGraine, int graines, string? lieu)
         {
             if (plan == null)
             {
@@ -57,11 +68,16 @@ namespace Larsen.Coeur
             {
                 throw new ArgumentOutOfRangeException(nameof(graines), graines, "un nombre de graines est positif ou nul");
             }
+            if (plan.TrouverLeLieu(lieu) == null)
+            {
+                throw new ArgumentException($"le lieu {lieu} n'est pas déclaré par le plan", nameof(lieu));
+            }
+            EtatDuJoueur depart = EtatDuJoueur.Depart(butin).ChoisirLeLieu(lieu);
             var fautes = new List<string>();
             for (int i = 0; i < graines; i++)
             {
                 ulong graine = unchecked(premiereGraine + (ulong)i);
-                foreach (string faute in Verifier(plan, butin, JoueurDeRun.Jouer(plan, butin, graine)))
+                foreach (string faute in Verifier(plan, butin, JoueurDeRun.Jouer(plan, butin, graine, depart)))
                 {
                     fautes.Add($"graine {graine.ToString(Invariante)} : {faute}");
                 }
@@ -85,14 +101,76 @@ namespace Larsen.Coeur
                 throw new ArgumentNullException(nameof(recit));
             }
             var fautes = new List<string>();
-            VerifierLesSeriesEtLesHaltes(plan, recit, fautes);
-            VerifierLesPortesEtLesPromesses(plan, butin, recit, fautes);
-            VerifierLesEtals(plan, butin, recit, fautes);
-            VerifierLaBourse(plan, recit, fautes);
-            VerifierLeBoss(plan, recit, fautes);
-            VerifierLeRepertoireEtLesGardes(plan, butin, recit, fautes);
-            VerifierLesContraintes(plan, butin, recit, fautes);
+            LieuDeRun lieu = LeLieuDuRecit(plan, recit, fautes);
+            VerifierLesAutresLieux(plan, lieu, recit, fautes);
+            PlanDeRun duLieu = plan.DuLieu(lieu);
+            VerifierLesSeriesEtLesHaltes(duLieu, recit, fautes);
+            VerifierLesPortesEtLesPromesses(duLieu, butin, recit, fautes);
+            VerifierLesEtals(duLieu, butin, recit, fautes);
+            VerifierLaBourse(duLieu, recit, fautes);
+            VerifierLeBoss(duLieu, recit, fautes);
+            VerifierLeRepertoireEtLesGardes(duLieu, butin, recit, fautes);
+            VerifierLesContraintes(duLieu, butin, recit, fautes);
             return fautes;
+        }
+
+        // Le lieu où le récit dit s'être joué. Un récit d'un fichier à lieux qui ne dit pas le sien, ou qui nomme un lieu
+        // que le fichier ne déclare pas, est fautif, et se juge contre le premier lieu.
+        private static LieuDeRun LeLieuDuRecit(PlanDeRun plan, RecitDeRun recit, List<string> fautes)
+        {
+            if (recit.Lieu == null)
+            {
+                if (plan.ALieux)
+                {
+                    fautes.Add($"la run ne dit pas son lieu : le fichier en déclare ({NomsDesLieux(plan)})");
+                }
+                return plan.Lieux[0];
+            }
+            LieuDeRun? lieu = plan.TrouverLeLieu(recit.Lieu);
+            if (lieu == null)
+            {
+                fautes.Add(plan.ALieux
+                    ? $"la run se dit dans le lieu « {recit.Lieu} », que le fichier ne déclare pas ({NomsDesLieux(plan)})"
+                    : $"la run se dit dans le lieu « {recit.Lieu} », alors que le fichier ne déclare aucun lieu");
+                return plan.Lieux[0];
+            }
+            return lieu;
+        }
+
+        // Une salle jouée ou un boss passé qui appartient à un autre lieu que celui de la run.
+        private static void VerifierLesAutresLieux(PlanDeRun plan, LieuDeRun lieu, RecitDeRun recit, List<string> fautes)
+        {
+            foreach (LieuDeRun autre in plan.Lieux)
+            {
+                if (ReferenceEquals(autre, lieu))
+                {
+                    continue;
+                }
+                for (int k = 0; k < recit.Salles.Count; k++)
+                {
+                    foreach (SerieDeRun serie in autre.Series)
+                    {
+                        if (Contient(serie.Salles, recit.Salles[k].Nom))
+                        {
+                            fautes.Add($"la salle {Rang(k)} ({recit.Salles[k].Nom}) est du lieu « {autre.Nom} » : la run se joue dans le lieu « {lieu.Nom} »");
+                        }
+                    }
+                }
+                if (recit.Boss != null && recit.Boss != lieu.Boss && recit.Boss == autre.Boss)
+                {
+                    fautes.Add($"la run passe le boss « {recit.Boss} » du lieu « {autre.Nom} » : la run se joue dans le lieu « {lieu.Nom} »");
+                }
+            }
+        }
+
+        private static string NomsDesLieux(PlanDeRun plan)
+        {
+            var noms = new List<string>();
+            foreach (LieuDeRun lieu in plan.Lieux)
+            {
+                noms.Add(lieu.Nom ?? "sans nom");
+            }
+            return string.Join(", ", noms);
         }
 
         // Les salles dans l'ordre du plan, série par série, chacune prise dans la liste de sa série et jamais deux

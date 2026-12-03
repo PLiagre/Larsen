@@ -13,7 +13,7 @@ namespace Larsen.Coeur.Releve
     /// Usage : dotnet run --project coeur/Larsen.Coeur.Releve -- [carte [fréquence [durée en secondes]]]
     ///         dotnet run --project coeur/Larsen.Coeur.Releve -- salle [salle [carte]]   (le relevé d'une salle : `ReleveDeLaSalle`)
     ///         dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages]]]   (le relevé du butin et de son tirage : `ReleveDuButin`)
-    ///         dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]   (le relevé d'une run jouée de bout en bout : `ReleveDeLaRun`)
+    ///         dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine [lieu]]]]   (le relevé d'une run jouée de bout en bout : `ReleveDeLaRun`)
     ///         dotnet run --project coeur/Larsen.Coeur.Releve -- suite [run [objets [graine]]]   (dix runs de suite, le répertoire et l'objet gardé : `ReleveDeLaSuite`)
     ///         dotnet run --project coeur/Larsen.Coeur.Releve -- boss [boss [temps par mesure]]   (le relevé du boss, son combat joué de bout en bout : `ReleveDuBoss`)
     ///         dotnet run --project coeur/Larsen.Coeur.Releve -- armes [objets [tempo …]]   (le rythme de chaque genre d'arme à chaque tempo : `ReleveDesArmes`)

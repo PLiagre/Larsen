@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Larsen.Coeur;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -122,23 +123,43 @@ namespace Larsen.Tests
             Assert.That(Attaque(rodeur).Touche(Vector2.right * (rodeur.rayonDuCorps + rayonDuHeros), rayonDuHeros), Is.True, "le héros collé au rôdeur n'est pas dans son disque");
         }
 
-        // Une note et un nom à l'écran par type, boss compris : aucun n'est porté par deux.
+        // Une note et un nom à l'écran par type, les deux boss compris (le premier et le sonneur) : aucun n'est porté par deux.
         [Test]
         public void ChaqueNoteEtChaqueNomALEcranNAppartiennentQuAUnType()
         {
             var catalogue = TroisEnnemisTests.CatalogueLivre();
             var types = catalogue.Noms().Select(catalogue.Trouver).ToList();
             Assert.That(catalogue.boss, Is.Not.Null, "le catalogue n'a pas de boss : le contrôle ne prouve rien");
+            var sonneur = AssetDatabase.LoadAssetAtPath<ReglagesDuBoss>(SonneurTests.CHEMIN_DES_REGLAGES);
+            Assert.That(sonneur, Is.Not.Null, "le sonneur n'est pas à " + SonneurTests.CHEMIN_DES_REGLAGES + " : le contrôle ne prouve rien");
             var notes = types.Select(t => (qui: t.type, note: t.frequenceDuSon))
-                .Concat(catalogue.boss.attaques.Select(a => (qui: "boss, " + a.nom, note: a.frequenceDuSon))).ToList();
+                .Concat(catalogue.boss.attaques.Select(a => (qui: "boss, " + a.nom, note: a.frequenceDuSon)))
+                .Concat(sonneur.attaques.Select(a => (qui: "sonneur, " + a.nom, note: a.frequenceDuSon))).ToList();
             Assert.That(notes.Select(n => n.note), Has.All.GreaterThan(0f));
             var doublees = notes.GroupBy(n => n.note).Where(g => g.Count() > 1).Select(g => string.Join(" et ", g.Select(n => n.qui)) + " : " + g.Key + " Hz").ToList();
             Assert.That(doublees, Is.Empty, "deux sources portent la même note :\n" + string.Join("\n", doublees));
-            var noms = types.Select(t => t.nomALEcran).Append(catalogue.boss.nomALEcran).ToList();
+            var noms = types.Select(t => t.nomALEcran).Append(catalogue.boss.nomALEcran).Append(sonneur.nomALEcran).ToList();
             Assert.That(noms, Has.All.Not.Null.And.All.Not.Empty);
             Assert.That(noms.Distinct().Count(), Is.EqualTo(noms.Count), "deux types ont le même nom à l'écran : " + string.Join(", ", noms));
-            Assert.That(Livre(RODEUR).frequenceDuSon, Is.EqualTo(330f));
+            Assert.That(Livre(RODEUR).frequenceDuSon, Is.EqualTo(392f));
             Assert.That(Livre(MORTIER).frequenceDuSon, Is.EqualTo(110f));
+        }
+
+        // Le rouge : un rôdeur qui reprend la note du battant du sonneur est vu.
+        [Test]
+        public void UnRodeurALaNoteDuSonneurEstVu()
+        {
+            var sonneur = AssetDatabase.LoadAssetAtPath<ReglagesDuBoss>(SonneurTests.CHEMIN_DES_REGLAGES);
+            Assert.That(sonneur, Is.Not.Null, "le sonneur n'est pas à " + SonneurTests.CHEMIN_DES_REGLAGES);
+            Assert.That(sonneur.attaques, Is.Not.Empty, "le sonneur n'a aucune attaque : le contrôle ne prouve rien");
+            var catalogue = Object.Instantiate(TroisEnnemisTests.CatalogueLivre());
+            aDetruire.Add(catalogue);
+            var rodeur = TroisEnnemisTests.ReglageLivre(RODEUR);
+            aDetruire.Add(rodeur);
+            rodeur.frequenceDuSon = sonneur.attaques[0].frequenceDuSon;
+            catalogue.types = catalogue.types.Select(t => t != null && t.type == RODEUR ? rodeur : t).ToArray();
+            var fautes = SonneurTests.NotesDejaPrises(sonneur, catalogue, catalogue.boss);
+            Assert.That(fautes, Has.Some.Contains(RODEUR), "un rôdeur à la note du sonneur n'est pas vu");
         }
 
         // La pose armée de chaque type du catalogue, et du boss, quitte le repos et tient sous le débord maximal, sur son

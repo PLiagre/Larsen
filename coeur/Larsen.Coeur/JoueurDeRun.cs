@@ -9,7 +9,8 @@ namespace Larsen.Coeur
     /// bat toujours le boss et ne meurt jamais ; avec une chute d'une chance sur k, il tombe dans chaque salle et face
     /// au boss une fois sur k. Ses choix ne sortent que de son générateur, et ses chutes d'un second, dérivé de sa
     /// graine et consommé seulement quand la chute est donnée : ses choix restent ceux d'un joueur qui ne tombe pas.
-    /// Même graine de run et même graine de joueur, même récit.
+    /// Même graine de run et même graine de joueur, même récit. Il joue la run dans le lieu où elle est partie, celui que
+    /// l'état du départ a choisi, et ne le change pas.
     /// </summary>
     public sealed class JoueurDeRun
     {

@@ -39,6 +39,12 @@ namespace Larsen.Coeur
     /// victoire avant la dernière sont un tirage honnête ; <see cref="RunsSousContrainte"/> le dit, et c'est au relevé de
     /// refuser une suite qui ne prouve rien.
     /// </remarks>
+    /// <remarks>
+    /// Quand le fichier de run nomme ses lieux, le joueur simulé change de lieu à chaque run, à tour de rôle dans l'ordre du
+    /// fichier : la première part de l'état de départ, sans lieu choisi, donc dans le premier lieu ; la run k dans le lieu
+    /// (k - 1) modulo le nombre de lieux. Les victoires et les contraintes suivent l'état d'un lieu à l'autre. Une suite où un
+    /// lieu déclaré n'a porté aucune run ne prouve rien : l'épreuve de la suite le compte comme une faute.
+    /// </remarks>
     public sealed class SuiteDeRuns
     {
         private static readonly CultureInfo Invariante = CultureInfo.InvariantCulture;
@@ -68,6 +74,20 @@ namespace Larsen.Coeur
 
         /// <summary>Les runs qui sont parties avec au moins une contrainte.</summary>
         public int RunsSousContrainte { get; }
+
+        /// <summary>
+        /// Les runs jouées dans le lieu de ce nom ; <c>null</c> compte celles d'un fichier sans lieu, dont les récits ne
+        /// nomment pas le leur.
+        /// </summary>
+        public int RunsDuLieu(string? nom)
+        {
+            int runs = 0;
+            foreach (RunDeLaSuite run in Runs)
+            {
+                runs += run.Recit.Lieu == nom ? 1 : 0;
+            }
+            return runs;
+        }
 
         /// <summary>Les fautes de la suite, chacune précédée de sa run quand une run est en cause.</summary>
         public IReadOnlyList<string> Fautes { get; }
@@ -114,6 +134,10 @@ namespace Larsen.Coeur
             for (int i = 1; i <= runs; i++)
             {
                 ulong graineDeLaRun = graines.Suivant();
+                if (plan.ALieux && i > 1)
+                {
+                    etat = etat.ChoisirLeLieu(plan.Lieux[(i - 1) % plan.Lieux.Count].Nom);
+                }
                 var run = new Run(plan, butin, graineDeLaRun, etat);
                 new JoueurDeRun(~graineDeLaRun, chuteSur).Jouer(run);
                 jouees.Add(new RunDeLaSuite(i, graineDeLaRun, run.Recit));
@@ -243,6 +267,21 @@ namespace Larsen.Coeur
             if (runs.Count > 0 && donnes == 0)
             {
                 fautes.Add("aucun objet n'a été donné de toute la suite : elle ne prouve rien");
+            }
+            if (runs.Count > 0 && plan.ALieux)
+            {
+                foreach (LieuDeRun lieu in plan.Lieux)
+                {
+                    bool porte = false;
+                    foreach (RunDeLaSuite run in runs)
+                    {
+                        porte |= run.Recit.Lieu == lieu.Nom;
+                    }
+                    if (!porte)
+                    {
+                        fautes.Add($"le lieu « {lieu.Nom} » n'a porté aucune run : la suite ne prouve rien");
+                    }
+                }
             }
             return fautes;
         }

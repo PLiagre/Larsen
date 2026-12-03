@@ -11,7 +11,9 @@ namespace Larsen.Coeur.Releve
     /// le joueur simulé du cœur, qui peut tomber ; chaque run part de l'état que la précédente laisse (répertoire des
     /// objets connus, objets gardés). Pour chaque run, le relevé imprime sa graine, son répertoire, ce qu'elle porte au
     /// départ, ses victoires, ses contraintes et ses poids, son récit tel que le cœur l'écrit, ce qu'elle rencontre, sa fin
-    /// et ce qu'elle garde ; puis le bilan de la suite. Quand le fichier de run déclare des contraintes, une suite où aucune
+    /// et ce qu'elle garde ; puis le bilan de la suite. Quand le fichier de run nomme ses lieux, chaque run dit son
+    /// lieu en tête de son récit et le bilan compte les runs par lieu ; une suite où un lieu n'a porté aucune run
+    /// échoue, par l'épreuve de la suite. Quand le fichier de run déclare des contraintes, une suite où aucune
     /// run n'en a porté ne prouve rien et échoue. Deux lancers de la même graine impriment la même suite. Le relevé ne calcule rien : l'en-tête reprend le
     /// plan et le butin, les récits viennent du cœur, et les fautes sont celles de l'épreuve de la suite.
     ///
@@ -96,6 +98,10 @@ namespace Larsen.Coeur.Releve
             sortie.WriteLine($"répertoire complet à la run : {suite.RunDuRepertoireComplet.ToString(Invariante)}");
             sortie.WriteLine($"victoires à la fin : {suite.EtatFinal.Victoires.ToString(Invariante)}");
             sortie.WriteLine($"runs sous contrainte : {suite.RunsSousContrainte.ToString(Invariante)} sur {suite.Runs.Count.ToString(Invariante)}");
+            if (plan.ALieux)
+            {
+                sortie.WriteLine("runs par lieu : " + string.Join(", ", plan.Lieux.Select(l => $"{l.Nom} {suite.RunsDuLieu(l.Nom).ToString(Invariante)}")));
+            }
             sortie.WriteLine();
             bool sansContrainte = plan.Contraintes.Count > 0 && suite.RunsSousContrainte == 0;
             if (suite.Accepte && !sansContrainte)

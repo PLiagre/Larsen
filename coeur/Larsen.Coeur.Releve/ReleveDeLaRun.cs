@@ -11,18 +11,22 @@ namespace Larsen.Coeur.Releve
     /// joueur simulé du cœur sur la graine de la run, puis son récit imprimé tel que le cœur l'écrit (séries, salles,
     /// promesses, ce qui est donné, cuivre, bourse, portes, haltes et leur étal, achats, reprises, la halte d'avant
     /// le boss quand le fichier de run en a un, le boss et son issue, fin). Le joueur simulé bat toujours le boss.
+    /// Quand le fichier de run nomme ses lieux, la run se joue dans celui qu'on choisit, l'en-tête le nomme et ses
+    /// séries, ses haltes et son boss sont ceux de ce lieu.
     /// Deux lancers de la même graine impriment la même run. Le relevé ne calcule rien : l'en-tête reprend le plan,
     /// le récit vient du cœur, et les fautes de la run sont celles de l'épreuve du cœur.
     ///
-    /// Usage : dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]
+    /// Usage : dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine [lieu]]]]
     ///   run      un fichier de run ; par défaut runs/essai.txt du dossier coeur/
     ///   objets   un fichier d'objets ; par défaut objets/essai.txt du dossier coeur/
     ///   graine   un entier sans signe sur 64 bits ; par défaut 1
+    ///   lieu     un lieu du fichier de run ; par défaut le premier
     ///
     /// Codes de sortie :
     ///   0  la run est jouée et l'épreuve ne relève aucune faute
     ///   1  l'épreuve relève au moins une faute (elles sont listées)
-    ///   2  un fichier est refusé, un argument est illisible ou de trop, ou le dossier coeur/ est introuvable
+    ///   2  un fichier est refusé, un argument est illisible ou de trop, le lieu n'est pas déclaré par le fichier de
+    ///      run, ou le dossier coeur/ est introuvable
     /// </summary>
     public static class ReleveDeLaRun
     {
@@ -33,10 +37,11 @@ namespace Larsen.Coeur.Releve
         private const ulong GraineParDefaut = 1;
 
         public const string Usage =
-            "usage : dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]\n" +
+            "usage : dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine [lieu]]]]\n" +
             "  run      fichier de run (par défaut " + RunParDefaut + " du dossier coeur/)\n" +
             "  objets   fichier d'objets (par défaut " + ObjetsParDefaut + " du dossier coeur/)\n" +
-            "  graine   entier sans signe sur 64 bits (par défaut 1)";
+            "  graine   entier sans signe sur 64 bits (par défaut 1)\n" +
+            "  lieu     un lieu du fichier de run (par défaut le premier)";
 
         private static readonly CultureInfo Invariante = CultureInfo.InvariantCulture;
 
@@ -45,9 +50,9 @@ namespace Larsen.Coeur.Releve
         /// <summary>Imprime le relevé de la run que désignent <paramref name="args"/> (sans le mot « run ») ; <paramref name="dossierDuCoeur"/> donne les fichiers par défaut.</summary>
         public static int Executer(IReadOnlyList<string> args, string? dossierDuCoeur, TextWriter sortie, TextWriter erreurs)
         {
-            if (args.Count > 3)
+            if (args.Count > 4)
             {
-                return Refuser(erreurs, $"trop d'arguments : {args.Count} donnés, trois au plus");
+                return Refuser(erreurs, $"trop d'arguments : {args.Count} donnés, quatre au plus");
             }
 
             ulong graine = GraineParDefaut;
@@ -82,10 +87,19 @@ namespace Larsen.Coeur.Releve
                 return 2;
             }
 
-            RecitDeRun recit = JoueurDeRun.Jouer(plan, butin, graine);
+            string? lieu = args.Count > 3 ? args[3] : null;
+            if (lieu != null && plan.TrouverLeLieu(lieu) == null)
+            {
+                string declares = plan.ALieux
+                    ? "le fichier de run déclare " + string.Join(", ", plan.Lieux.Select(l => l.Nom))
+                    : "le fichier de run ne déclare aucun lieu";
+                return Refuser(erreurs, $"lieu inconnu : « {lieu} » ; {declares}");
+            }
+
+            RecitDeRun recit = JoueurDeRun.Jouer(plan, butin, graine, EtatDuJoueur.Depart(butin).ChoisirLeLieu(lieu));
             IReadOnlyList<string> fautes = EpreuveDeLaRun.Verifier(plan, butin, recit);
 
-            ImprimerLEnTete(sortie, cheminDeLaRun, cheminDesObjets, graine, plan);
+            ImprimerLEnTete(sortie, cheminDeLaRun, cheminDesObjets, graine, plan, lieu);
             sortie.WriteLine();
             foreach (string ligne in recit.Lignes())
             {
@@ -112,20 +126,25 @@ namespace Larsen.Coeur.Releve
             return 2;
         }
 
-        private static void ImprimerLEnTete(TextWriter sortie, string cheminDeLaRun, string cheminDesObjets, ulong graine, PlanDeRun plan)
+        private static void ImprimerLEnTete(TextWriter sortie, string cheminDeLaRun, string cheminDesObjets, ulong graine, PlanDeRun plan, string? nomDuLieu)
         {
             sortie.WriteLine($"run : {cheminDeLaRun}");
             sortie.WriteLine($"objets : {cheminDesObjets}");
             sortie.WriteLine($"graine : {graine.ToString(Invariante)}");
-            for (int i = 0; i < plan.Series.Count; i++)
+            LieuDeRun lieu = plan.TrouverLeLieu(nomDuLieu)!;
+            if (plan.ALieux)
             {
-                SerieDeRun serie = plan.Series[i];
+                sortie.WriteLine($"lieu : {lieu.Nom}");
+            }
+            for (int i = 0; i < lieu.Series.Count; i++)
+            {
+                SerieDeRun serie = lieu.Series[i];
                 sortie.WriteLine(
                     $"série {(i + 1).ToString(Invariante)} : {serie.SallesJouees.ToString(Invariante)} salle(s) jouée(s) " +
                     $"sur {serie.Salles.Count.ToString(Invariante)} listée(s)");
             }
-            sortie.WriteLine($"haltes : {plan.Haltes.ToString(Invariante)}");
-            sortie.WriteLine($"boss : {plan.Boss ?? "aucun"}");
+            sortie.WriteLine($"haltes : {lieu.Haltes.ToString(Invariante)}");
+            sortie.WriteLine($"boss : {lieu.Boss ?? "aucun"}");
             sortie.WriteLine($"gain par salle : {plan.GainParSalle.ToString(Invariante)}");
             sortie.WriteLine($"gain du cuivre : {plan.GainDuCuivre.ToString(Invariante)}");
             sortie.WriteLine("prix : " + string.Join(", ", Raretes.Select(r => $"{Butin.Nom(r)} {plan.Prix(r).ToString(Invariante)}")));
