@@ -431,5 +431,60 @@ namespace Larsen.Coeur.Tests
             Assert.That(tableau, Is.EquivalentTo(new Dictionary<string, double> { ["apercu"] = 3, ["plafond dash"] = 1.5 }), "le tableau s'arrête à la sous-section suivante");
             Assert.That(tableau["apercu"], Is.Not.EqualTo(ButinDEssai().MesuresDApercu));
         }
+
+        // Rouge d'abord : le fichier d'essai lu sans une seule de ses lignes ou mots `genre` donne les mêmes objets, un à un,
+        // le même départ, et sur deux cents graines les mêmes tirages, en équipant chaque objet tiré. Un échantillon où
+        // rien n'est tiré ne prouve rien.
+        [Test]
+        public void UnFichierSansGenreDonneLesMemesObjetsEtLesMemesTirages()
+        {
+            Butin avec = ButinDEssai();
+            Butin sans = Butin.Lire(RunsDEssai.TexteSansGenre(CheminDuButinDEssai));
+
+            Assert.That(avec.Genres, Is.Not.Empty, "le fichier d'essai n'a aucun genre : le test ne prouve rien");
+            Assert.That(sans.Genres, Is.Empty);
+            Assert.That(sans.EmplacementDesGenres, Is.Null);
+            Assert.That(sans.Objets.Select(o => o.Genre), Is.All.Null);
+            Assert.That(sans.Objets, Has.Count.EqualTo(avec.Objets.Count));
+            for (int i = 0; i < avec.Objets.Count; i++)
+            {
+                Objet a = avec.Objets[i], s = sans.Objets[i];
+                Assert.That(s.Nom, Is.EqualTo(a.Nom));
+                Assert.That(s.Emplacement, Is.EqualTo(a.Emplacement), a.Nom);
+                Assert.That(s.Rarete, Is.EqualTo(a.Rarete), a.Nom);
+                Assert.That(s.Couches, Is.EqualTo(a.Couches), a.Nom);
+                Assert.That(s.Effet, Is.EqualTo(a.Effet), a.Nom);
+                Assert.That(s.ValeurDEffet, Is.EqualTo(a.ValeurDEffet), a.Nom);
+                Assert.That(s.Ligne, Is.EqualTo(a.Ligne), a.Nom);
+            }
+            Assert.That(sans.Depart.Select(o => o.Nom), Is.EqualTo(avec.Depart.Select(o => o.Nom)));
+
+            int tires = 0;
+            for (ulong graine = 1; graine <= 200; graine++)
+            {
+                var tirageAvec = new Tirage(avec, graine);
+                var tirageSans = new Tirage(sans, graine);
+                var equipementAvec = new Equipement(avec);
+                var equipementSans = new Equipement(sans);
+                for (int i = 0; i < 10; i++)
+                {
+                    Objet? a = tirageAvec.Tirer(equipementAvec);
+                    Objet? s = tirageSans.Tirer(equipementSans);
+                    Assert.That(s?.Nom, Is.EqualTo(a?.Nom), $"graine {graine}, tirage {i}");
+                    Objet? dansLArme = tirageAvec.TirerDansLEmplacement(equipementAvec, "arme");
+                    Assert.That(tirageSans.TirerDansLEmplacement(equipementSans, "arme")?.Nom, Is.EqualTo(dansLArme?.Nom), $"graine {graine}, tirage d'arme {i}");
+                    foreach (Objet? tire in new[] { a, dansLArme })
+                    {
+                        if (tire != null)
+                        {
+                            tires++;
+                            equipementAvec.Equiper(tire);
+                            equipementSans.Equiper(Trouve(sans, tire.Nom));
+                        }
+                    }
+                }
+            }
+            Assert.That(tires, Is.GreaterThan(0), "aucun objet tiré : le test ne prouve rien");
+        }
     }
 }

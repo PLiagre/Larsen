@@ -4609,6 +4609,10 @@ rare et un légendaire par emplacement ; les six autres, `tambour-de-poing`,
 lus : elle peut les précéder ; la liste lue suit l'ordre des objets du butin,
 pas celui de la ligne.
 
+Il déclare aussi trois genres d'arme, l'estoc, la taille et la masse (« Les
+genres d'arme ») : ses cinq armes en nomment chacune un, et chaque genre est
+porté par au moins un objet de départ.
+
 ### Un fichier refusé
 
 Un fichier faux est refusé à la lecture, avec sa raison et sa ligne (-1 quand
@@ -4770,6 +4774,17 @@ genre taille : elan 0.08 coup 0.10 recuperation 0.22 portee 1.8 demi-angle 60 de
   fichier du jeu est accepté sans y toucher.
 - Le genre ne change ni le jugement du temps, ni son bonus, ni l'absence de
   malus.
+
+Le fichier d'essai déclare trois genres. Ces chiffres vivent dans
+`coeur/objets/essai.txt`, un test garde ce tableau égal au fichier, et ils sont
+**à revoir manette en main**. La taille reprend les chiffres de l'attaque du
+héros d'aujourd'hui.
+
+| genre | élan | coup | récupération | portée | demi-angle | dégâts | enchaîne | portée par |
+|---|---|---|---|---|---|---|---|---|
+| `estoc` | 0,04 s | 0,06 s | 0,09 s | 3 m | 12° | 6 points | oui | `fendoir-hurlant`, `lame-de-cable` |
+| `taille` | 0,08 s | 0,10 s | 0,22 s | 1,8 m | 60° | 10 points | oui | `hache-rouillee` |
+| `masse` | 0,26 s | 0,12 s | 0,38 s | 2,2 m | 80° | 22 points | non | `marteau-ampli`, `tambour-de-poing` |
 
 ### Le tirage
 

@@ -320,6 +320,30 @@ namespace Larsen.Coeur.Tests
             Assert.That(differentes, Is.GreaterThan(0), "un autre état redonne toujours la même run");
         }
 
+        // Rouge d'abord : sur deux cents graines, le fichier d'essai lu sans genre fait jouer les mêmes runs, ligne de récit
+        // pour ligne, et laisse le même répertoire à l'état suivant.
+        [Test]
+        public void UnFichierSansGenreJoueLesMemesRunsEtLeMemeRepertoire()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin avec = RunsDEssai.Butin();
+            Butin sans = Butin.Lire(RunsDEssai.TexteSansGenre(RunsDEssai.CheminDesObjets));
+            Assert.That(avec.Genres, Is.Not.Empty, "le fichier d'essai n'a aucun genre : le test ne prouve rien");
+            Assert.That(sans.Genres, Is.Empty);
+            int lignes = 0;
+
+            for (ulong graine = 1; graine <= DeuxCents; graine++)
+            {
+                Run runAvec = RunsDEssai.Jouer(plan, avec, graine, EtatDuJoueur.Depart(avec));
+                Run runSans = RunsDEssai.Jouer(plan, sans, graine, EtatDuJoueur.Depart(sans));
+                IReadOnlyList<string> recit = runAvec.Recit.Lignes();
+                lignes += recit.Count;
+                Assert.That(runSans.Recit.Lignes(), Is.EqualTo(recit), $"graine {graine}");
+                Assert.That(runSans.EtatSuivant.Repertoire.Select(o => o.Nom), Is.EqualTo(runAvec.EtatSuivant.Repertoire.Select(o => o.Nom)), $"graine {graine}");
+            }
+            Assert.That(lignes, Is.GreaterThan(0), "aucune ligne de récit : le test ne prouve rien");
+        }
+
         // ------------------------------- le tirage dans un répertoire
 
         [Test]
