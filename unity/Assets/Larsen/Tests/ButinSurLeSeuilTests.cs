@@ -27,7 +27,7 @@ namespace Larsen.Tests
     //     clavier et la manette sont simulés par le paquet Input System. Aucun objet avant le nettoyage, un seul après, sur
     //     le seuil ; le bouton d'équipement échange à portée et ne fait rien hors de portée ni en fermant la pause ; la
     //     porte garde l'équipement, la mort le vide. La carte du coin bas droit dit l'objet au sol et son effet, ce qu'il remplace
-    //     avec ses couches et son effet, et le bouton, seulement à portée, hors de la pause et le héros debout ; les cases sous le combo portent la couleur de la
+    //     avec ses couches et son effet, le genre d'arme au bout de la ligne d'emplacement, et le bouton, seulement à portée, hors de la pause et le héros debout ; les cases sous le combo portent la couleur de la
     //     rareté de ce que le héros porte, et sont vides après la mort. Leurs textes viennent de `TextesDuButin`.
     public class ButinSurLeSeuilTests : InputTestFixture
     {
@@ -505,6 +505,23 @@ namespace Larsen.Tests
             Assert.That(TextesDuButin.CeQuIlPorte(null), Is.EqualTo("+0 couche · aucun effet"));
             Assert.That(TextesDuButin.NomEtRarete(lance), Is.EqualTo("lance a bobine · rare"));
             Assert.That(TextesDuButin.NomEtRarete(butin.Trouver("hache-du-grand-ampli")), Is.EqualTo("hache du grand ampli · légendaire"));
+
+            // L'emplacement dit le genre d'arme au bout quand l'objet en a un, et seul sinon.
+            var emplacements = new Dictionary<string, string>
+            {
+                { "lance-a-bobine", "arme · estoc" },
+                { "pic-a-ressort", "arme · estoc" },
+                { "masse-de-ferraille", "arme · masse" },
+                { "hache-du-grand-ampli", "arme" },
+                { "faux-a-cable", "arme" },
+                { "gilet-de-cuir-brut", "armure" },
+            };
+            foreach (var attendu in emplacements)
+            {
+                var objet = butin.Trouver(attendu.Key);
+                Assert.That(objet, Is.Not.Null, "le fichier du jeu n'a plus « " + attendu.Key + " » : le test ne prouve rien");
+                Assert.That(TextesDuButin.Emplacement(objet), Is.EqualTo(attendu.Value), "l'emplacement de « " + attendu.Key + " » ne se lit pas comme l'écran le dit");
+            }
         }
 
         // ------------------------------- le morceau
@@ -1239,7 +1256,8 @@ namespace Larsen.Tests
             o != null ? "+" + o.Couches + " couche" + (o.Couches >= 2 ? "s" : "") + " · " + EffetAttendu(o) : "+0 couche · aucun effet";
 
         // Les lignes d'une carte dont l'objet au sol est `auSol` (nul : rien), écrites ici sans passer par les mots du butin :
-        // le nom sans tirets et la rareté en français sur une ligne, l'emplacement, les couches (au pluriel à partir de deux)
+        // le nom sans tirets et la rareté en français sur une ligne, l'emplacement suivi du nom du genre d'arme de l'objet au
+        // sol quand il en a un (« arme · estoc »), les couches (au pluriel à partir de deux)
         // et l'effet (le moins est U+2212, la virgule est décimale) sur une ligne, ce que l'emplacement porte : son nom, puis
         // ses couches et son effet, absents devant un emplacement vide ; les touches. Six lignes au plus.
         static string[] LignesAttendues(Objet auSol, string emplacement, Objet porte)
@@ -1248,7 +1266,7 @@ namespace Larsen.Tests
             var raretes = new Dictionary<Rarete, string> { { Rarete.Commun, "commun" }, { Rarete.Rare, "rare" }, { Rarete.Legendaire, "légendaire" } };
             var lignes = new List<string>();
             lignes.Add(auSol != null ? Nom(auSol) + " · " + raretes[auSol.Rarete] : "rien");
-            lignes.Add("emplacement : " + emplacement);
+            lignes.Add("emplacement : " + emplacement + (auSol != null && auSol.Genre != null ? " · " + auSol.Genre.Nom : ""));
             lignes.Add(CeQuIlPorteAttendu(auSol));
             lignes.Add("à la place de : " + (porte != null ? Nom(porte) : "rien"));
             if (porte != null) lignes.Add(CeQuIlPorteAttendu(porte));
@@ -1445,6 +1463,29 @@ namespace Larsen.Tests
             Assert.That(verifies, Is.GreaterThan(Butin.Objets.Count), "peu de cas vérifiés : le contrôle ne prouve rien");
             Assert.That(avecPrix, Is.GreaterThan(Butin.Objets.Count), "peu de cas vérifiés avec la ligne de prix : le contrôle ne prouve rien");
             Assert.That(nouveaux, Is.GreaterThanOrEqualTo(Butin.Objets.Count - Butin.Depart.Count), "peu de cas vérifiés avec « nouveau » : le contrôle ne prouve rien");
+        }
+
+        // Rouge d'abord : la carte d'une arme à genre dit le genre au bout de sa ligne d'emplacement, « emplacement : arme ·
+        // estoc », sans ligne de plus que celle d'une arme sans genre ; rien au sol dit l'emplacement nu.
+        [Test]
+        public void LaCarteDitLeGenreDeLArmeAuBoutDeLEmplacementSansLigneDePlus()
+        {
+            Butin butin = LireLeFichierDuJeu();
+            var lance = butin.Trouver("lance-a-bobine");
+            var hache = butin.Trouver("hache-du-grand-ampli");
+            Assert.That(lance, Is.Not.Null, "le fichier du jeu n'a plus la lance à bobine : le test ne prouve rien");
+            Assert.That(hache, Is.Not.Null, "le fichier du jeu n'a plus la hache du grand ampli : le test ne prouve rien");
+            Assert.That(lance.Genre, Is.Not.Null, "la lance à bobine n'a plus de genre : le test ne prouve rien");
+            Assert.That(hache.Genre, Is.Null, "la hache du grand ampli a un genre : le test ne prouve rien");
+
+            var avecGenre = CarteDuButin.Lignes(lance, "arme", null, TOUCHES_ATTENDUES);
+            var sansGenre = CarteDuButin.Lignes(hache, "arme", null, TOUCHES_ATTENDUES);
+            Assert.That(avecGenre, Has.Count.EqualTo(sansGenre.Count), "le genre ajoute une ligne à la carte");
+            Assert.That(avecGenre[1], Is.EqualTo("emplacement : arme · estoc"));
+            Assert.That(sansGenre[1], Is.EqualTo("emplacement : arme"), "une arme sans genre dit un genre");
+
+            var rien = CarteDuButin.Lignes(null, "arme", lance, TOUCHES_ATTENDUES);
+            Assert.That(rien[1], Is.EqualTo("emplacement : arme"), "rien au sol dit un genre");
         }
 
         // Sans prix, les lignes sont exactement celles du seuil, comme avec quatre arguments ; avec un prix, une ligne de plus

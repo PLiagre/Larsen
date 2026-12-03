@@ -3,8 +3,8 @@ using Larsen.Coeur;
 
 namespace Larsen
 {
-    // Les mots du butin à l'écran : le nom d'un objet, le nom d'une rareté, les couches et l'effet qu'un objet rend. Ce sont des textes
-    // d'écran, pas des réglages : ils ne changent ni les règles ni les chiffres du butin.
+    // Les mots du butin à l'écran : le nom d'un objet, le nom d'une rareté, l'emplacement et le genre d'arme, les couches et l'effet
+    // qu'un objet rend. Ce sont des textes d'écran, pas des réglages : ils ne changent ni les règles ni les chiffres du butin.
     public static class TextesDuButin
     {
         // Ce que dit l'écran d'un emplacement sans objet, ou du sol quand le héros y a laissé rien.
@@ -37,6 +37,11 @@ namespace Larsen
 
         // Le nom d'un objet tel que le joueur le lit : celui de son fichier, ses tirets remplacés par des espaces.
         public static string NomALEcran(Objet objet) => objet.Nom.Replace(TIRET, ESPACE);
+
+        // L'emplacement d'un objet, suivi du genre d'arme pour un objet qui en a un : « arme · estoc » ; l'emplacement seul sinon :
+        // « arme », « armure ».
+        public static string Emplacement(Objet objet) =>
+            objet.Genre != null ? objet.Emplacement + SEPARATEUR + objet.Genre.Nom : objet.Emplacement;
 
         // Le nom d'une rareté en français, accents compris : le fichier écrit « legendaire », l'écran « légendaire ».
         public static string NomDeLaRarete(Rarete rarete)

@@ -5140,7 +5140,9 @@ viennent de `TextesDuButin` : le nom d'un objet est celui du fichier sans ses
 tirets (« lance a bobine »), sa rareté s'écrit « commun », « rare »,
 « légendaire », ses couches « +0 couche », « +1 couche », « +2 couches », son
 effet « +4 dégâts », « +0,5 m de dash », « −2 crans d'ultime » (le moins est le
-signe typographique U+2212, la virgule est décimale) ou « aucun effet ».
+signe typographique U+2212, la virgule est décimale) ou « aucun effet » ; son
+emplacement est suivi du nom du genre d'arme pour un objet qui en a un
+(« arme · estoc »), et seul sinon (« arme », « armure »).
 
 - **La carte** (`CarteDuButin`) est fixe, dans le coin bas droit, à
   `margeDeLaCarte` des bords, de `largeurDeLaCarte` × `hauteurDeLaCarte`, sur
@@ -5152,7 +5154,9 @@ signe typographique U+2212, la virgule est décimale) ou « aucun effet ».
   entrées du héros coupées (la pause) et le héros tombé (l'écran de mort). Le
   seuil passe avant l'étal. Une ligne par rangée, sept au plus :
   - objet au sol : son nom et sa rareté (« lance a bobine · rare »),
-    « emplacement : arme », ses couches et son effet (« +1 couche · +2 dégâts » ;
+    « emplacement : arme » (le genre d'arme au bout de cette ligne pour un objet
+    qui en a un, « emplacement : arme · estoc », sans ligne de plus), ses
+    couches et son effet (« +1 couche · +2 dégâts » ;
     « +2 couches · aucun effet » pour un légendaire), « à la place de : rien »
     (ou le nom de ce que porte l'emplacement), la ligne de ce que porte
     l'emplacement, ses couches et son effet (« +0 couche · +4 dégâts »), absente
@@ -5473,7 +5477,11 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     (« +4 dégâts », « +0,5 m de dash », « −2 crans d'ultime », « aucun effet »),
     sans point ni trait d'union, la ligne de ce qu'un objet porte (« +0 couche
     · +4 dégâts », « +0 couche · aucun effet » pour rien), et le nom avec la
-    rareté (« lance a bobine · rare ») ;
+    rareté (« lance a bobine · rare ») ; l'emplacement avec le genre d'arme au
+    bout (« arme · estoc » pour la lance à bobine et le pic à ressort, « arme ·
+    masse » pour la masse de ferraille), et seul pour un objet sans genre
+    (« arme » pour la hache du grand ampli et la faux à câble, « armure » pour
+    le gilet de cuir brut) ;
   - la carte, cachée avant le nettoyage, hors de portée et quand le héros
     s'éloigne, se montre à portée et dit exactement ses cinq lignes devant un
     emplacement vide (les couches et l'effet de l'objet au sol, « à la place de :
@@ -5491,6 +5499,9 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     lignes au plus ; sans prix, les lignes sont celles du seuil, et avec un prix
     la ligne de prix est la deuxième ; la carte et chaque case sont où leur
     fonction les pose (marge du bord, écart sous la rangée, écart entre cases) ;
+    la carte d'une arme à genre dit « emplacement : arme · estoc » avec autant de
+    lignes que celle d'une arme sans genre, et rien au sol dit « emplacement :
+    arme » ; le texte avec le mot du genre tient, dans la même preuve de tenue ;
   - les cases, vides de la couleur d'une case vide au départ ; après
     l'équipement, la case de l'emplacement a la couleur de la rareté, les autres
     restent vides ; un commun d'un autre emplacement colore sa case de la
@@ -5537,7 +5548,11 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   cases ne couvrent ni le héros ni le disque autour de lui, ni la Vie, l'Ultime,
   la rangée du combo ou le bandeau, ni l'écran qu'elles dépassent, ni l'une
   l'autre ; une carte posée sur l'Ultime, sur le héros, hors de l'écran ou sur
-  les cases est vue fautive, et un disque sans point échoue.
+  les cases est vue fautive, et un disque sans point échoue. Aux mêmes quatre
+  tailles, le rectangle de la carte est dans l'écran, et le texte de l'arme à
+  genre au nom le plus long, devant l'objet de même emplacement au nom le plus
+  long, avec le mot du genre au bout de sa ligne d'emplacement, tient dans la
+  place intérieure ; un fichier sans objet à genre échoue.
 - `ReperesAuBordTests` : les cases sont dans les rectangles de l'interface quand
   les réglages du butin sont donnés, et pas sans eux, sans emplacement ni sans
   couches ; la salle reliée à son butin du seuil repère un point sous elles.

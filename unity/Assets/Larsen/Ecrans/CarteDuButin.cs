@@ -14,7 +14,8 @@ namespace Larsen
     //   - Elle se montre quand une place est posée sur le seuil et que le héros est à portée, ou, à la halte, quand le héros
     //     est à portée d'une place de l'étal du marchand ; elle se cache sinon, quand les entrées du héros sont coupées (la
     //     pause, un écran) et quand le héros est tombé (l'écran de mort). Le seuil passe avant l'étal.
-    //   - Une ligne par rangée, sept au plus. Objet au sol : son nom et sa rareté, « emplacement : … », ses couches et son
+    //   - Une ligne par rangée, sept au plus. Objet au sol : son nom et sa rareté, « emplacement : … » (le genre d'arme au
+    //     bout pour un objet qui en a un, « emplacement : arme · estoc », sans ligne de plus), ses couches et son
     //     effet (« +1 couche · +2 dégâts », « aucun effet » sans effet), « à la place de : … » (ce que porte l'emplacement,
     //     ou rien), les couches et l'effet de ce que porte l'emplacement (absents devant un emplacement vide), puis les
     //     touches de l'équipement et leur verbe. Rien au sol (le héros y a laissé rien) : « rien », puis les mêmes lignes,
@@ -104,7 +105,9 @@ namespace Larsen
         // posé, nul quand le héros y a laissé rien ; `porte` ce que porte l'emplacement, nul s'il est vide ; `touches` le
         // nom des touches de l'équipement. Le nom et la rareté partagent une ligne, les couches et l'effet une autre ; sans
         // objet au sol, la première dit « rien » et la seconde « +0 couche · aucun effet ». La ligne de ce que porte
-        // l'emplacement (ses couches et son effet) suit « à la place de : » et n'y est pas quand l'emplacement est vide.
+        // l'emplacement (ses couches et son effet) suit « à la place de : » et n'y est pas quand l'emplacement est vide. La ligne
+        // d'emplacement porte le genre d'arme de l'objet au sol au bout (« arme · estoc ») quand il en a un ; sans objet au sol,
+        // elle dit l'emplacement nu.
         // Un `prix` de zéro ou plus ajoute sous la première ligne celui du marchand, « 45 cuivre », ou « rend 45 cuivre »
         // quand `rendu` ; un prix négatif ne l'ajoute pas. Un objet `nouveau` (jamais vu, à l'étal) porte « · nouveau » à la
         // fin de la première ligne, sans ligne de plus.
@@ -113,7 +116,7 @@ namespace Larsen
             var lignes = new List<string>();
             lignes.Add(auSol != null ? TextesDuButin.NomEtRarete(auSol, nouveau) : TextesDuButin.RIEN);
             if (prix >= 0) lignes.Add(string.Format(CultureInfo.InvariantCulture, rendu ? LIGNE_DU_PRIX_RENDU : LIGNE_DU_PRIX, prix));
-            lignes.Add(string.Format(LIGNE_EMPLACEMENT, emplacement));
+            lignes.Add(string.Format(LIGNE_EMPLACEMENT, auSol != null ? TextesDuButin.Emplacement(auSol) : emplacement));
             lignes.Add(TextesDuButin.CeQuIlPorte(auSol));
             lignes.Add(string.Format(LIGNE_A_LA_PLACE, porte != null ? TextesDuButin.NomALEcran(porte) : TextesDuButin.RIEN));
             if (porte != null) lignes.Add(TextesDuButin.CeQuIlPorte(porte));
