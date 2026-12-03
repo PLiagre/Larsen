@@ -32,7 +32,7 @@ namespace Larsen.Tests
 
         static readonly Regex NOMBRE_EN_TETE = new Regex(@"^\s*-?\d+(?:[.,]\d+)?");
 
-        static string CheminDesRegles => Path.Combine(Application.dataPath, "..", "..", "docs", "REGLES.md");
+        public static string CheminDesRegles => Path.Combine(Application.dataPath, "..", "..", "docs", "REGLES.md");
 
         [Test]
         public void LeTableauDesReglagesEstEgalALAsset()
@@ -263,13 +263,38 @@ namespace Larsen.Tests
             Assert.That(asset, Is.Not.Null, "le morceau du boss n'est pas à " + SectionsEnSceneTests.CHEMIN_DU_BOSS);
             Assert.That(asset.sections, Is.Not.Null.And.Not.Empty, "le morceau du boss n'a aucune section : le contrôle ne prouve rien");
 
+            var fautes = FautesDuTableauDUnMorceauEnSections(sousSection, asset);
+            Assert.That(fautes, Is.Empty, "le tableau du morceau du boss de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        // Ce que dit de faux le tableau d'une sous-section « Les réglages d'un morceau en sections » face à son asset : les
+        // nombres (chaque champ chiffré, chaque case d'un tableau, chaque fondamentale de chaque section) et les textes
+        // (le nom et les trois motifs de chaque section), une faute par ligne en désaccord. Un tableau sans ligne, un asset
+        // sans section ou avec une section vide en est aussi une : un contrôle sans rien à comparer ne prouve rien.
+        public static List<string> FautesDuTableauDUnMorceauEnSections(string sousSection, ReglagesDuMorceauEnSections asset)
+        {
+            var fautes = new List<string>();
+            var tableau = Tableau(sousSection ?? "");
+            if (tableau.Count == 0)
+                fautes.Add("aucune ligne de tableau (| réglage | `champ` | valeur |) : le contrôle ne prouve rien");
+            if (asset.sections == null || asset.sections.Length == 0)
+            {
+                fautes.Add("le morceau n'a aucune section : le contrôle ne prouve rien");
+                return fautes;
+            }
+
             var champs = ChampsChiffres(asset);
-            Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
+            if (champs.Count == 0)
+                fautes.Add("aucun champ chiffré lu : le contrôle ne prouve rien");
             var textes = new List<(string champ, string valeur)>();
             for (int i = 0; i < asset.sections.Length; i++)
             {
                 var s = asset.sections[i];
-                Assert.That(s, Is.Not.Null, "la section " + i + " du morceau du boss est vide");
+                if (s == null)
+                {
+                    fautes.Add("la section " + i + " du morceau est vide");
+                    continue;
+                }
                 string prefixe = "sections[" + i + "].";
                 textes.Add((prefixe + "nom", s.nom ?? ""));
                 textes.Add((prefixe + "grosseCaisse", s.grosseCaisse ?? ""));
@@ -282,9 +307,9 @@ namespace Larsen.Tests
 
             // Les lignes de texte sortent du tableau avant la comparaison des nombres : `Fautes` ne connaît que des nombres.
             var nombres = tableau.Where(l => !LIGNE_DE_TEXTE_D_UNE_SECTION.IsMatch(l.Key)).ToDictionary(l => l.Key, l => l.Value);
-            var fautes = Fautes(nombres, champs);
+            fautes.AddRange(Fautes(nombres, champs));
             fautes.AddRange(FautesDesTextes(tableau, textes));
-            Assert.That(fautes, Is.Empty, "le tableau du morceau du boss de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+            return fautes;
         }
 
         // Ce que dit le tableau de faux sur les textes de l'asset : une ligne par texte qui manque ou qui diffère (la valeur

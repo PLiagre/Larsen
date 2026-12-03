@@ -3418,6 +3418,70 @@ et un test garde ce tableau égal à l'asset.
 Les fondamentales d'une section se reprennent en boucle : le pont, qui en a deux,
 joue la première aux mesures 1 et 3, la seconde aux mesures 2 et 4.
 
+### Le morceau des Orgues
+
+Le morceau du second lieu, les Orgues, existe en données : `MorceauDesOrgues.asset`,
+une recette que le cœur fabrique comme celle du boss (`MorceauEnSections`), et
+qu'aucun contrôle ne joue encore.
+
+- **100 battements par minute**, plus lent et plus lourd que le boss : un temps de
+  0,6 s, soit 26 460 échantillons à 44 100 par seconde et 28 800 à 48 000, deux
+  nombres pairs ; une croche de 0,3 s, une mesure de 2,4 s.
+- **Une seule section**, « orgues », de 4 mesures de 4 temps : 9,6 s en boucle.
+- **Ses quatre couches et ses timbres sont ceux du jeu**, plus graves : les
+  tambours, le chant, la basse, les guitares et les chœurs, sur des fondamentales
+  plus basses que celles du boss.
+- **Ses tambours ne sont ni ceux du morceau des salles ni ceux d'une section du
+  boss** : on la reconnaît aux tambours seuls.
+- **La somme des volumes vaut 0,94** : les trois tambours et les quatre instruments
+  ne dépassent pas 1.
+- **À revoir manette en main** : le tempo de 100, qui doit sonner plus lent et plus
+  lourd que celui du boss sans traîner.
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Musique/MorceauDesOrgues.asset`, et un
+test garde ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| tempo du morceau | `tempo` | 100 battements par minute |
+| temps d'une mesure | `tempsParMesure` | 4 temps |
+| mesures d'une section | `mesuresParSection` | 4 mesures |
+| graine du bruit de la caisse claire et du charleston | `graineDuBruit` | 4049 |
+| durée de la grosse caisse | `dureeDeLaGrosseCaisse` | 0,3 s |
+| fréquence de départ de la grosse caisse | `frequenceDeDepartDeLaGrosseCaisse` | 120 Hz |
+| fréquence d'arrivée de la grosse caisse | `frequenceDArriveeDeLaGrosseCaisse` | 38 Hz |
+| volume de la grosse caisse | `volumeDeLaGrosseCaisse` | 0,3 |
+| durée de la caisse claire | `dureeDeLaCaisseClaire` | 0,25 s |
+| volume de la caisse claire | `volumeDeLaCaisseClaire` | 0,12 |
+| durée du charleston | `dureeDuCharleston` | 0,05 s |
+| volume du charleston | `volumeDuCharleston` | 0,05 |
+| rapport du chant | `rapportDuChant` | 2 × la fondamentale |
+| durée du chant | `dureeDuChant` | 1,8 s |
+| volume du chant | `volumeDuChant` | 0,08 |
+| rapport de la basse | `rapportDeLaBasse` | 1 × la fondamentale |
+| durée de la basse | `dureeDeLaBasse` | 0,28 s |
+| volume de la basse | `volumeDeLaBasse` | 0,17 |
+| rapport des guitares | `rapportDesGuitares` | 2 × la fondamentale |
+| première note de l'accord | `rapportsDeLAccord[0]` | 1 × la note des guitares |
+| deuxième note de l'accord | `rapportsDeLAccord[1]` | 1,189 × la note des guitares |
+| troisième note de l'accord | `rapportsDeLAccord[2]` | 1,5 × la note des guitares |
+| durée des guitares | `dureeDesGuitares` | 0,55 s |
+| saturation des guitares | `saturationDesGuitares` | 6 × avant l'écrêtage |
+| volume des guitares | `volumeDesGuitares` | 0,12 |
+| première note des chœurs | `rapportsDesChoeurs[0]` | 4 × la fondamentale |
+| deuxième note des chœurs | `rapportsDesChoeurs[1]` | 4,757 × la fondamentale |
+| troisième note des chœurs | `rapportsDesChoeurs[2]` | 6 × la fondamentale |
+| durée des chœurs | `dureeDesChoeurs` | 2,2 s |
+| volume des chœurs | `volumeDesChoeurs` | 0,1 |
+| nom de la section | `sections[0].nom` | `orgues` |
+| motif de la grosse caisse des orgues | `sections[0].grosseCaisse` | `x.....x.` |
+| motif de la caisse claire des orgues | `sections[0].caisseClaire` | `....x...` |
+| motif du charleston des orgues | `sections[0].charleston` | `x.x.x.x.` |
+| fondamentale de la mesure 1 des orgues | `sections[0].fondamentales[0]` | 36,708 Hz |
+| fondamentale de la mesure 2 des orgues | `sections[0].fondamentales[1]` | 32,703 Hz |
+| fondamentale de la mesure 3 des orgues | `sections[0].fondamentales[2]` | 41,203 Hz |
+| fondamentale de la mesure 4 des orgues | `sections[0].fondamentales[3]` | 30,868 Hz |
+
 ### Ses preuves
 
 - `dotnet test coeur/Larsen.Coeur.sln --filter MorceauEnSections` : à 44 100 et
@@ -3481,7 +3545,17 @@ joue la première aux mesures 1 et 3, la seconde aux mesures 2 et 4.
     la durée de la run égale, à l'échantillon près, les échantillons joués par
     les deux morceaux, le changement tombant entre deux images ;
   - `ReglesDuHerosTests` : le tableau ci-dessus, une ligne par champ, par case
-    et par texte de section.
+    et par texte de section ;
+  - `MorceauDesOrguesTests` : le cœur fabrique la recette des Orgues à 44 100 et à
+    48 000, à 26 460 puis 28 800 échantillons par temps, une section de 4 mesures
+    de 4 temps, et le tempo de l'asset est 100 ; la même recette à 101 battements
+    par minute est refusée à 48 000 ; ses tambours diffèrent de ceux de chaque
+    section du boss, et de ceux du morceau des salles, lus dans le cœur et ramenés
+    à des motifs d'une mesure (chaque motif des salles a au moins une frappe, et
+    des Orgues aux tambours des salles ou du boss ont la même empreinte : le contrôle
+    sait échouer ; la conversion des attaques en motifs est prouvée sur une petite
+    liste faite à la main) ; le tableau « Le morceau des Orgues » est égal à
+    l'asset, ligne par ligne, et lu face à l'asset du boss il donne des fautes.
 - La capture `-larsenScenario changement-de-morceau` : douze gestes pile sur le
   temps du morceau des salles, puis le boss. Une photo, « combo-garde » : au
   premier temps du boss, la rangée fixe dit « Combo 12 · retombe dans », ses
