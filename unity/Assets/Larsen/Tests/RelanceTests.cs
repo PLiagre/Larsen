@@ -766,6 +766,7 @@ namespace Larsen.Tests
                 ecranDeMort.relance = relance;
                 ecranDeMort.run = run;
                 ecranDeMort.boss = boss;
+                ecranDeMort.reglagesDuButin = reglagesDuButin;
             }
 
             [Test]
@@ -794,19 +795,26 @@ namespace Larsen.Tests
                 Assert.That(ecranDeMort.RunPartieALaChute, Is.True, "l'écran ne voit pas la run partie par la porte du boss");
                 Assert.That(ecranDeMort.Bouton.text, Is.EqualTo(EcranDeMort.BOUTON), "au boss de la run, le bouton ne relance plus la run");
                 Assert.That(ecranDeMort.Aide.text, Does.EndWith(": relancer"), "au boss de la run, la ligne des touches ne dit plus « relancer »");
+                Assert.That(ecranDeMort.Rangee.Visible, Is.True, "au boss de la run, la rangée des objets portés ne se voit pas : la mesure ne la compte pas");
 
-                // Le joueur valide à chaque image : l'écran relance dès que son délai le permet.
+                // Le joueur valide à chaque image, la rangée ouverte : l'écran relance dès que son délai le permet.
                 double duree = -1;
+                bool rangeeVue = false;
                 for (int images = 0; images < IMAGES_MAX; )
                 {
                     ecranDeMort.Avancer(images == 0 ? 0 : IMAGE_S, true, true);
                     images++;
-                    if (controle.Tombe) continue;
+                    if (controle.Tombe)
+                    {
+                        rangeeVue |= ecranDeMort.Rangee.Visible;
+                        continue;
+                    }
                     Assert.That(controle.Commander(ActionDuHeros.Parade), Is.True, "le héros relevé ne peut pas faire un geste");
                     duree = (images - 1) * (double)IMAGE_S + relance.DureeDeLaDerniereRelance;
                     break;
                 }
                 Assert.That(duree, Is.GreaterThan(0), "la relance n'a pas eu lieu, ou sa mesure est vide");
+                Assert.That(rangeeVue, Is.True, "la rangée ne s'est pas montrée pendant la mesure : la mesure ne la compte pas");
                 Assert.That(relance.Relances, Is.EqualTo(1));
                 Assert.That(duree, Is.GreaterThanOrEqualTo(reglages.delaiAvantLaRelance - IMAGE_S), "la relance part avant le délai de la donnée");
                 Assert.That(horloge.ReglagesEnSections, Is.Null, "le morceau du boss joue encore devant la première salle");
@@ -819,6 +827,81 @@ namespace Larsen.Tests
                 double total = duree + temps.delaiDuDepart;
                 TestContext.WriteLine("de la chute au premier geste " + duree + " s, + départ du morceau des salles " + temps.delaiDuDepart + " s");
                 Assert.That(total, Is.LessThan(BORNE_DE_LA_RELANCE_S), "de la chute au boss au premier geste devant la première salle, plus de cinq secondes");
+            }
+        }
+
+        // La relance avec la rangée des objets gardés ouverte, sur la scène de la run du jeu, qui garde un objet : le héros
+        // tombe dans la première salle avec un commun, un rare et un légendaire, et le joueur valide à chaque image. De la
+        // chute au premier geste possible, cinq secondes au plus, ce que la relance a coûté compris ; un délai de six
+        // secondes dans la donnée est vu.
+        public class AvecLaRangeeDesObjetsGardes : RunEnSceneEnEssai
+        {
+            EcranDeMort ecranDeMort;
+
+            public override void Setup()
+            {
+                base.Setup();
+                ecranDeMort = Poser(new GameObject("Écran de mort d'essai")).AddComponent<EcranDeMort>();
+                ecranDeMort.horloge = horloge;
+                ecranDeMort.heros = controle;
+                ecranDeMort.combo = combo;
+                ecranDeMort.relance = relance;
+                ecranDeMort.run = run;
+                ecranDeMort.boss = boss;
+                ecranDeMort.reglagesDuButin = reglagesDuButin;
+            }
+
+            // De la chute au premier geste possible, en secondes, la rangée des trois objets ouverte pendant le délai ; -1
+            // si le héros ne se relève pas.
+            double MesurerLaRelance()
+            {
+                EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+                foreach (var nom in new[] { "masse-de-ferraille", "broigne-a-fusibles", "oeil-du-haut-parleur" })
+                {
+                    var objet = Butin.Trouver(nom);
+                    Assert.That(objet, Is.Not.Null, "le fichier d'objets du jeu n'a pas « " + nom + " »");
+                    equipement.Echanger(objet.Emplacement, objet);
+                }
+                controle.Recevoir(controle.PointsDeVie);
+                Assert.That(controle.Tombe, Is.True, "le héros n'est pas tombé : la mesure ne prouve rien");
+                bool rangeeVue = false;
+                for (int images = 0; images < IMAGES_MAX; )
+                {
+                    ecranDeMort.Avancer(images == 0 ? 0 : IMAGE_S, true, true);
+                    images++;
+                    if (controle.Tombe)
+                    {
+                        rangeeVue |= ecranDeMort.Rangee != null && ecranDeMort.Rangee.Visible && ecranDeMort.Rangee.Objets.Count == 3;
+                        continue;
+                    }
+                    Assert.That(rangeeVue, Is.True, "la rangée des trois objets ne s'est pas montrée pendant la mesure : la mesure ne la compte pas");
+                    Assert.That(controle.Commander(ActionDuHeros.Parade), Is.True, "le héros relevé ne peut pas faire un geste");
+                    return (images - 1) * (double)IMAGE_S + relance.DureeDeLaDerniereRelance;
+                }
+                return -1;
+            }
+
+            // Rouge d'abord : la rangée ouverte, de la chute au premier geste possible, cinq secondes au plus ; la relance
+            // rend l'objet choisi, le légendaire, seul.
+            [Test]
+            public void DeLaChuteAuPremierGestePossibleMoinsDeCinqSecondesAvecLaRangeeOuverte()
+            {
+                double duree = MesurerLaRelance();
+                Assert.That(duree, Is.GreaterThan(0), "la relance n'a pas eu lieu, ou sa mesure est vide");
+                Assert.That(duree, Is.LessThanOrEqualTo(BORNE_DE_LA_RELANCE_S), "de la chute au premier geste possible, la rangée ouverte : " + duree + " s");
+                Assert.That(duree, Is.GreaterThanOrEqualTo(reglages.delaiAvantLaRelance - IMAGE_S), "la relance part avant le délai de la donnée");
+                Assert.That(relance.Relances, Is.EqualTo(1));
+                Assert.That(relance.DureeDeLaDerniereRelance, Is.InRange(0, 1), "la relance elle-même prend plus d'une seconde");
+                SeulLeGardeEstPorte(Butin.Trouver("oeil-du-haut-parleur"), "après la relance");
+            }
+
+            // Un délai de six secondes dans la donnée dépasse la borne, la rangée ouverte : la mesure le voit.
+            [Test]
+            public void UnDelaiDeSixSecondesDepasseLaBorneAvecLaRangeeOuverte()
+            {
+                reglages.delaiAvantLaRelance = 6;
+                double duree = MesurerLaRelance();
+                Assert.That(duree, Is.GreaterThan(BORNE_DE_LA_RELANCE_S), "un délai de six secondes n'est pas vu par la mesure, la rangée ouverte");
             }
         }
 

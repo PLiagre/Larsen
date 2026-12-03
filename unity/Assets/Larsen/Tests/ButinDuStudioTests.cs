@@ -150,7 +150,7 @@ namespace Larsen.Tests
         public void ChaqueObjetDuFichierMontreSonModeleSurLeSeuilSurSonSocle()
         {
             var objets = Butin.Objets;
-            Assert.That(objets, Has.Count.EqualTo(9), "le fichier d'objets du jeu n'a pas ses neuf objets");
+            Assert.That(objets, Has.Count.EqualTo(15), "le fichier d'objets du jeu n'a pas ses quinze objets");
             var habilleur = Habilleur(CatalogueDEssai(objets));
             var fautes = Fautes(objets, objet =>
             {

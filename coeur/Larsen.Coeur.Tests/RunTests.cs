@@ -497,7 +497,7 @@ namespace Larsen.Coeur.Tests
             }
         }
 
-        // ------------------------------- le jeu livré ne bouge pas
+        // ------------------------------- le récit sans depart ni garde ne bouge pas
 
         // Le texte d'un fichier sans ses lignes qui s'ouvrent par `mot`.
         private static string TexteSansLigne(string chemin, string mot) =>
@@ -509,11 +509,10 @@ namespace Larsen.Coeur.Tests
         {
             string coeur = DossierDuCoeur.Racine();
             string recits = Path.Combine(coeur, "Larsen.Coeur.Tests", "Recits");
-            string dossierDuJeu = Path.Combine(coeur, "..", "unity", "Assets", "Larsen");
-            // Le jeu se lit tel quel ; l'essai perd les lignes que le cœur d'aujourd'hui ne connaît pas.
+            // Les fichiers du jeu ont leurs lignes `depart` et `garde` : seul l'essai, privé de ces deux lignes, épingle le
+            // récit d'une run qui ne les connaît pas.
             (string paire, string texteDeLaRun, string texteDesObjets)[] paires =
             {
-                ("jeu", File.ReadAllText(Path.Combine(dossierDuJeu, "Run", "RunDuJeu.txt")), File.ReadAllText(Path.Combine(dossierDuJeu, "Butin", "ObjetsDuJeu.txt"))),
                 ("essai", TexteSansLigne(Path.Combine(coeur, "runs", "essai.txt"), PlanDeRun.CleGarde), TexteSansLigne(Path.Combine(coeur, "objets", "essai.txt"), Butin.CleDepart)),
             };
 
@@ -538,7 +537,7 @@ namespace Larsen.Coeur.Tests
                     compares++;
                 }
             }
-            Assert.That(compares, Is.EqualTo(10), "dix récits compares : deux paires, cinq graines");
+            Assert.That(compares, Is.EqualTo(5), "cinq récits comparés : une paire, cinq graines");
         }
 
         // ------------------------------- l'épreuve voit un récit faussé

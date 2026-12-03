@@ -86,6 +86,23 @@ namespace Larsen.Tests
             Assert.That(habilleur.Joues(CLIC), Is.EqualTo(avant + 2), "choisir la ligne déjà choisie a sonné");
         }
 
+        // La ligne « Répertoire » sonne comme les autres : la choisir une fois, la valider une fois, quelle que soit la page
+        // qu'elle ouvre.
+        [Test]
+        public void LaLigneRepertoireSonneAuChoixEtALaValidation()
+        {
+            Preparer(Catalogue(CLIC));
+            int avant = habilleur.Joues(CLIC);
+
+            pause.Choisir(LigneDeLEcran.Repertoire);
+            habilleur.SuivreLInterface();
+            Assert.That(habilleur.Joues(CLIC), Is.EqualTo(avant + 1), "choisir « Répertoire » n'a pas fait sonner une fois");
+
+            pause.Valider();
+            habilleur.SuivreLInterface();
+            Assert.That(habilleur.Joues(CLIC), Is.EqualTo(avant + 2), "valider « Répertoire » n'a pas fait sonner une fois de plus");
+        }
+
         // Rouge d'abord : relancer depuis l'écran de mort sonne une fois, puis depuis l'écran de fin une fois, et chacun a
         // compté une validation.
         [Test]

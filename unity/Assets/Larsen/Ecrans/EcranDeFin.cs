@@ -30,6 +30,11 @@ namespace Larsen
     //   - La pause ouverte par-dessus lui prend la main : il ne lit rien, et attend ensuite que ses boutons soient
     //     relâchés, pour que la pression qui ferme la pause ne relance pas la run.
     //   - Le bandeau et le panneau des commandes se taisent sous lui, et les mots des portes aussi.
+    //   - En mode run, sous ses lignes, la rangée des objets que le héros porte (`RangeeDesObjetsGardes`) : il en garde
+    //     un. La run a noté la fin et choisi le plus rare ; gauche et droite (la croix, le stick gauche, les flèches, Q et
+    //     D) changent le choix dès l'ouverture, sans attendre le délai, et la run l'enregistre. Sans objet porté, avec une
+    //     run qui ne laisse rien garder, et en mode boss, il n'y a pas de rangée. La pause ouverte par-dessus, rien n'est
+    //     lu.
     // Le délai vient des réglages du héros ; les tailles et les couleurs sont celles de la pause, dans les réglages du
     // temps de `horloge`. Ce que le joueur lit des touches se tire des liaisons des entrées.
     [DefaultExecutionOrder(1)]
@@ -54,11 +59,14 @@ namespace Larsen
         public ControleDeLaRun run;
         [Tooltip("le boss : l'écran s'ouvre aussi à sa chute, en « Boss vaincu »")]
         public ControleDuBoss boss;
+        [Tooltip("les réglages du butin : la rangée des objets gardés ; sans eux, l'écran n'a pas de rangée")]
+        public ReglagesDuButin reglagesDuButin;
 
         EntreesDuTemps entrees;
         GameObject toile;
         Image voile, panneau;
         Text titre, salles, ligneDuBoss, duree, meilleur, bouton, aide;
+        RangeeDesObjetsGardes rangee;
         bool attendreLeRelachement;
         // L'écran a suspendu le combat du héros, et le rendra ; il a coupé ses actions, et les rendra.
         bool combatPris, actionsCoupees;
@@ -91,11 +99,19 @@ namespace Larsen
         public Text Meilleur => meilleur;
         public Text Bouton => bouton;
         public Text Aide => aide;
+        // La rangée des objets gardés ; nulle avant la construction, ou sans réglages du butin.
+        public RangeeDesObjetsGardes Rangee => rangee;
         public EntreesDuTemps Entrees => entrees ?? (entrees = new EntreesDuTemps());
-        // Le seul geste de l'écran, pour le contrôle de la manette : relancer, par les actions que `JouerUneImage` lit.
-        public GesteDuJoueur[] Gestes => new[] { new GesteDuJoueur("relancer", Entrees.Valider, Entrees.Clic) };
+        // Les gestes de l'écran, pour le contrôle de la manette : relancer, et changer l'objet gardé, par les actions que
+        // `JouerUneImage` lit.
+        public GesteDuJoueur[] Gestes => new[]
+        {
+            new GesteDuJoueur("relancer", Entrees.Valider, Entrees.Clic),
+            new GesteDuJoueur("changer l'objet gardé", Entrees.Gauche, Entrees.Droite, Entrees.Stick),
+        };
 
         float Delai => heros != null && heros.reglages != null ? Mathf.Max(0, heros.reglages.delaiAvantLaRelance) : 0;
+        float SeuilDuStick => horloge != null && horloge.reglages != null ? horloge.reglages.seuilDuStick : 0;
 
         void OnEnable() => Entrees.Activer();
 
@@ -115,13 +131,16 @@ namespace Larsen
         public void JouerUneImage(float dt)
         {
             var e = Entrees;
-            var image = e.Lire(0);
-            Avancer(dt, image.valider || image.clic, e.Valider.IsPressed() || e.Clic.IsPressed());
+            var image = e.Lire(SeuilDuStick);
+            Avancer(dt, image.valider || image.clic, e.Valider.IsPressed() || e.Clic.IsPressed(), (image.droite ? 1 : 0) - (image.gauche ? 1 : 0));
         }
 
         // Fait passer `dt` secondes. `valide` : le joueur vient de presser un des boutons qui repartent ; `tenu` : l'un
         // d'eux est enfoncé.
-        public void Avancer(float dt, bool valide, bool tenu)
+        public void Avancer(float dt, bool valide, bool tenu) => Avancer(dt, valide, tenu, 0);
+
+        // De même, et `sens` change l'objet gardé : vers la droite s'il est positif, vers la gauche s'il est négatif.
+        public void Avancer(float dt, bool valide, bool tenu, int sens)
         {
             if (heros == null) return;
             if (!Tient())
@@ -140,10 +159,15 @@ namespace Larsen
                 return;
             }
             if (attendreLeRelachement && !tenu) attendreLeRelachement = false;
+            if (sens != 0) ChangerLeChoix(sens);
             bool repartir = valide && RelancePossible;
             Actualiser();
             if (repartir) Relancer();
         }
+
+        // Fait passer le choix de l'objet gardé à l'objet suivant (`sens` positif) ou au précédent, par la run, qui
+        // l'enregistre. Faux en mode boss, sans run ni rangée : rien ne change.
+        public bool ChangerLeChoix(int sens) => !AuBoss && run != null && run.ChangerLeChoix(sens);
 
         bool RunFinie => run != null && run.Finie;
 
@@ -164,6 +188,7 @@ namespace Larsen
             BossVaincuDansLaRun = !AuBoss && run.Run.Recit.Boss != null;
             SecondesJouees = AuBoss ? (int)Math.Floor(boss.DureeDuCombat) : (int)TimeSpan.FromSeconds(Math.Floor(run.Duree)).TotalSeconds;
             MeilleurCombo = combo != null ? combo.Meilleur : 0;
+            if (!AuBoss) run.NoterLaFin();
             combatPris = !heros.CombatSuspendu;
             if (toile != null) toile.SetActive(true);
         }
@@ -256,6 +281,7 @@ namespace Larsen
             ligneDuBoss = Ecrire("Boss vaincu", r.tailleDuTexteDeLEcran, r.couleurDuTexte);
             duree = Ecrire("Durée", r.tailleDuTexteDeLEcran, r.couleurDuTexte);
             meilleur = Ecrire("Meilleur combo", r.tailleDuTexteDeLEcran, r.couleurDuTexte);
+            if (reglagesDuButin != null) rangee = new RangeeDesObjetsGardes(panneau.transform, r, reglagesDuButin);
             bouton = Ecrire("Repartir", r.tailleDuTexteDeLEcran, r.couleurDuChoix);
             bouton.fontStyle = FontStyle.Bold;
             aide = Ecrire("Touches", r.tailleDeLAide, r.couleurDesPhrases);
@@ -279,6 +305,12 @@ namespace Larsen
             bouton.text = BOUTON;
             bouton.color = RelancePossible ? r.couleurDuChoix : r.couleurDeLaFlecheEteinte;
             aide.text = LigneDesTouches();
+            if (rangee != null)
+            {
+                var objets = !AuBoss && run != null ? run.ObjetsDeLaFin : null;
+                if (objets != null && objets.Count > 0) rangee.Montrer(objets, run.Choix, run.Repertoire.Count, run.ObjetsDuButin.Count, EcranDeMort.LigneDuChoix(Entrees));
+                else rangee.Cacher();
+            }
             if (panneau.gameObject.activeInHierarchy) LayoutRebuilder.ForceRebuildLayoutImmediate(panneau.rectTransform);
         }
 

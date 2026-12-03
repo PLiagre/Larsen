@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
 {
-    // La pause : cinq lignes qu'on parcourt en boucle, la tolérance qui ne sort pas de ses bornes et avance d'un cran
+    // La pause : six lignes qu'on parcourt en boucle, la tolérance qui ne sort pas de ses bornes et avance d'un cran
     // par pression, par la molette ou par ◄ ►, le calibrage qui règle le décalage sur les tapes lues à l'horloge audio,
     // un calibrage interrompu qui ne change rien, quitter qui demande une seconde validation, un clic qui choisit et
     // valide la ligne sous le pointeur, le pointeur qui bouge sur une ligne et la choisit, la pause ouverte qui coupe les
@@ -168,10 +168,14 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void MonterEtDescendreFontLeTourDesCinqLignes()
+        public void MonterEtDescendreFontLeTourDesSixLignes()
         {
             ecran.Ouvrir();
-            var attendues = new[] { LigneDeLEcran.Tolerance, LigneDeLEcran.RetardDuSon, LigneDeLEcran.CommandesEtRegles, LigneDeLEcran.Quitter, LigneDeLEcran.Reprendre };
+            var attendues = new[]
+            {
+                LigneDeLEcran.Tolerance, LigneDeLEcran.RetardDuSon, LigneDeLEcran.CommandesEtRegles, LigneDeLEcran.Repertoire, LigneDeLEcran.Quitter, LigneDeLEcran.Reprendre
+            };
+            Assert.That(Enum.GetValues(typeof(LigneDeLEcran)).Length, Is.EqualTo(attendues.Length), "la pause n'a pas six lignes");
             foreach (var attendue in attendues)
             {
                 ecran.Descendre();
@@ -180,7 +184,10 @@ namespace Larsen.Tests
             ecran.Monter();
             Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Quitter), "monter depuis « Reprendre » ne fait pas le tour");
             ecran.Monter();
-            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.CommandesEtRegles), "« Commandes et règles » n'est pas juste avant « Quitter le jeu »");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Repertoire), "« Répertoire » n'est pas juste avant « Quitter le jeu »");
+            Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.Repertoire).text, Does.Contain("Répertoire"));
+            ecran.Monter();
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.CommandesEtRegles), "« Commandes et règles » n'est pas juste avant « Répertoire »");
             Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.CommandesEtRegles).text, Does.Contain("Commandes et règles"));
         }
 
@@ -512,8 +519,8 @@ namespace Larsen.Tests
             ecran.Valider();
             Assert.That(ecran.ConfirmationDeQuitter, Is.True, "valider n'agit pas sur la ligne que le pointeur a choisie");
             ecran.Monter();
-            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.CommandesEtRegles));
-            Assert.That(Designees(), Is.EqualTo(new[] { LigneDeLEcran.CommandesEtRegles }), "le fond du pointeur reste sur la ligne que le clavier a quittée");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Repertoire));
+            Assert.That(Designees(), Is.EqualTo(new[] { LigneDeLEcran.Repertoire }), "le fond du pointeur reste sur la ligne que le clavier a quittée");
 
             Pointer(Centre(ecran.RectDeLaLigne(LigneDeLEcran.Reprendre)));
             ecran.Valider();
@@ -921,7 +928,8 @@ namespace Larsen.Tests
             var rects = new[]
             {
                 ecran.RectDeLaLigne(LigneDeLEcran.Reprendre), ecran.RectDeLaLigne(LigneDeLEcran.Tolerance),
-                ecran.RectDeLaLigne(LigneDeLEcran.RetardDuSon), ecran.RectDeLaLigne(LigneDeLEcran.CommandesEtRegles), ecran.RectDeLaLigne(LigneDeLEcran.Quitter),
+                ecran.RectDeLaLigne(LigneDeLEcran.RetardDuSon), ecran.RectDeLaLigne(LigneDeLEcran.CommandesEtRegles),
+                ecran.RectDeLaLigne(LigneDeLEcran.Repertoire), ecran.RectDeLaLigne(LigneDeLEcran.Quitter),
                 ecran.FlecheGauche, ecran.FlecheDroite,
                 ecran.FlecheGaucheDeLaLigne(LigneDeLEcran.RetardDuSon).rectTransform, ecran.FlecheDroiteDeLaLigne(LigneDeLEcran.RetardDuSon).rectTransform,
             };
@@ -1404,8 +1412,17 @@ namespace Larsen.Tests
             Assert.That(page.rectTransform.anchorMin, Is.EqualTo(new Vector2(0.5f, 0.5f)), "la page n'est pas centrée");
             Assert.That(page.rectTransform.anchorMax, Is.EqualTo(new Vector2(0.5f, 0.5f)), "la page n'est pas centrée");
             Assert.That(page.transform.GetSiblingIndex(), Is.GreaterThan(voile.transform.GetSiblingIndex()), "le voile passe devant la page");
+
+            // La page du répertoire, de même.
+            var repertoire = ecran.PageDuRepertoire;
+            Assert.That(repertoire, Is.Not.Null, "pas de page du répertoire");
+            Assert.That(repertoire.color, Is.EqualTo(temps.couleurDuPanneau));
+            Assert.That(repertoire.rectTransform.anchorMin, Is.EqualTo(new Vector2(0.5f, 0.5f)), "la page du répertoire n'est pas centrée");
+            Assert.That(repertoire.rectTransform.anchorMax, Is.EqualTo(new Vector2(0.5f, 0.5f)), "la page du répertoire n'est pas centrée");
+            Assert.That(repertoire.transform.GetSiblingIndex(), Is.GreaterThan(voile.transform.GetSiblingIndex()), "le voile passe devant la page du répertoire");
             foreach (var texte in ecran.Toile.GetComponentsInChildren<Text>(true))
-                Assert.That(texte.transform.IsChildOf(panneau.transform) || texte.transform.IsChildOf(page.transform), Is.True, texte.name + " n'est posé ni sur le panneau ni sur la page");
+                Assert.That(texte.transform.IsChildOf(panneau.transform) || texte.transform.IsChildOf(page.transform) || texte.transform.IsChildOf(repertoire.transform), Is.True,
+                    texte.name + " n'est posé ni sur le panneau ni sur une page");
         }
 
         [Test]

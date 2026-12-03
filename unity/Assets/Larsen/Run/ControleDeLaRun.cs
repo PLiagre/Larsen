@@ -26,8 +26,19 @@ namespace Larsen
     //     pas jouer. Après la dernière série, la halte n'a qu'une porte, vers lui. La franchir pose le héros à sa place
     //     de départ sans rien lui retirer, remet la salle (portes fermées, plus repérées) et engage le boss comme son
     //     cercle le ferait : le morceau du boss part, au plafond de ce que le héros porte. Le boss tombé, la run est finie.
-    //   - `Abandonner` : le héros est tombé, dans une salle ou face au boss. La run est close (sa bourse et ce qu'il porte
-    //     se vident), et la suivante attendra de nouveau le cercle, sur une graine neuve.
+    //   - `Abandonner` : le héros est tombé, dans une salle ou face au boss, ou la run finie repart. La run est close (sa
+    //     bourse et ce qu'il porte se vident, sauf l'objet choisi), et la suivante attendra de nouveau le cercle, sur une
+    //     graine neuve.
+    //   - L'état du joueur (`EtatDuJoueur`) : son répertoire et l'objet qu'il garde, lus une fois dans le fichier du
+    //     joueur (`FichierDuJoueur`) à la préparation, et l'objet gardé porté tout de suite, avant le cercle. La run part de
+    //     cet état. À l'entrée d'une halte, les objets de l'étal que la run n'avait jamais vus sont « nouveaux »
+    //     (`EstNouveau`), et le fichier enregistre le répertoire grandi de ces rencontres, avec l'objet gardé du départ :
+    //     quitter en pleine run garde celui d'avant.
+    //   - La fin d'une run (le héros tombé, ou la run finie) : `ObjetsDeLaFin` sont les objets qu'il porte, dans l'ordre des
+    //     emplacements, aucun quand le plan ne laisse rien garder. Le plus rare est choisi d'office, à rareté égale celui du
+    //     premier emplacement ; `ChangerLeChoix` fait le tour de la rangée. Le choix s'enregistre quand la fin est notée et
+    //     quand il change : quitter le jeu à cet instant garde l'objet choisi. `Abandonner` le fait garder par le cœur, et
+    //     l'état qui en sort est celui de la run suivante.
     //   - La durée de la run se lit sur l'horloge audio : les échantillons joués de son départ à sa fin, sans ceux passés
     //     combat suspendu (la pause ouverte). Ceux de la halte et du boss comptent : la halte n'est pas une pause.
     public sealed class ControleDeLaRun : MonoBehaviour
@@ -66,6 +77,16 @@ namespace Larsen
         bool placeNotee;
         // Le dernier nombre d'échantillons joués lu pour la durée ; -1 hors d'une run.
         long dernierEchantillon = -1;
+        // L'état du joueur : celui que la prochaine run prendra au départ, ou, pendant une run, ce que le fichier enregistre.
+        EtatDuJoueur etat;
+        FichierDuJoueur fichierDuJoueur;
+        bool cheminDonne;
+        string cheminDuJoueur;
+        // Les objets que l'étal de la halte en cours fait rencontrer pour la première fois.
+        readonly List<Objet> nouveaux = new List<Objet>();
+        // La fin de la run en cours a été notée, et l'objet choisi pour la suivante ; nul : rien.
+        bool finNotee;
+        Objet choix;
 
         // Le plan lu ; nul tant qu'il n'est pas lu, ou s'il est refusé.
         public PlanDeRun Plan => Preparer() ? plan : null;
@@ -103,7 +124,43 @@ namespace Larsen
         // La place de départ du héros, où la porte franchie le pose ; celle de la scène tant qu'elle n'est pas notée.
         public Vector3 PlaceDeDepart => placeNotee || heros == null ? place : heros.transform.position;
 
+        // Le chemin du fichier du joueur : celui du jeu (`FichierDuJoueur.CheminParDefaut`), ou celui qu'un test ou un
+        // scénario donne ; nul : l'état ne s'enregistre nulle part.
+        public string CheminDuJoueur => cheminDonne ? cheminDuJoueur : FichierDuJoueur.CheminParDefaut;
+        // L'état du joueur : son répertoire et ce qu'il garde ; nul tant que la run ne peut pas se jouer.
+        public EtatDuJoueur EtatDuJoueur => Preparer() ? etat : null;
+        // L'état du joueur s'il est déjà lu, sans préparer la run ; nul avant.
+        public EtatDuJoueur EtatDuJoueurLu => etat;
+        // Le fichier du joueur a été lu à la préparation ; faux s'il manquait ou ne se lisait pas.
+        public bool FichierDuJoueurLu { get; private set; }
+        // Les objets connus, dans l'ordre du butin : ceux du départ de la run, plus ceux que ses étals ont fait rencontrer.
+        public IReadOnlyList<Objet> Repertoire => EtatDuJoueur != null ? etat.Repertoire : (IReadOnlyList<Objet>)Array.Empty<Objet>();
+        // Tous les objets du butin, dans son ordre ; aucun sans butin lu.
+        public IReadOnlyList<Objet> ObjetsDuButin => equipement != null && equipement.Butin != null ? equipement.Butin.Objets : (IReadOnlyList<Objet>)Array.Empty<Objet>();
+        // Les objets que le héros porte à la fin de la run (tombé, ou la run finie), dans l'ordre des emplacements, parmi
+        // lesquels il en garde un ; aucun hors d'une fin, sans run, ou quand le plan ne laisse rien garder.
+        public IReadOnlyList<Objet> ObjetsDeLaFin
+        {
+            get
+            {
+                if (run == null || plan == null || plan.Garde < 1) return Array.Empty<Objet>();
+                if (run.Etat == EtatDeRun.Finie || run.Etat == EtatDeRun.Morte) return run.PorteALaFin;
+                if (heros != null && heros.Tombe) return run.Equipement.Portes;
+                return Array.Empty<Objet>();
+            }
+        }
+        // L'objet choisi pour la run suivante ; nul hors d'une fin, ou sans objet porté.
+        public Objet Choix => choix;
+        // La fin de la run en cours est notée : le choix est fait et enregistré.
+        public bool FinNotee => finNotee;
+
+        // La run est à sa fin : le héros est tombé, ou elle est finie.
+        bool AFin => run != null && (run.Etat == EtatDeRun.Finie || run.Etat == EtatDeRun.Morte || (heros != null && heros.Tombe));
+
         void Awake() => Brancher();
+
+        // La scène lancée, la run se prépare : le fichier du joueur est lu, et l'objet gardé porté avant le cercle.
+        void Start() => Preparer();
 
         void OnDestroy() => Debrancher();
 
@@ -186,7 +243,118 @@ namespace Larsen
                 return false;
             }
             plan = lecture;
+            LireLeJoueur();
             return true;
+        }
+
+        // Lit l'état du joueur dans son fichier, et fait porter au héros l'objet qu'il garde. Sans butin lu, il n'y a pas
+        // d'état : la run ne part pas.
+        void LireLeJoueur()
+        {
+            var butin = equipement.Butin;
+            if (butin == null) return;
+            fichierDuJoueur = new FichierDuJoueur(CheminDuJoueur);
+            etat = fichierDuJoueur.Lire(butin, plan, out bool fichierLu);
+            FichierDuJoueurLu = fichierLu;
+            equipement.PorterLesGardes(etat);
+        }
+
+        // Prend le fichier du joueur à `chemin` (nul : nulle part). Avant la préparation, elle le lira ; après, hors d'une
+        // run, l'état est relu et ce que le héros porte devient l'objet que ce fichier garde. Pendant une run, le fichier
+        // ne sert qu'à partir de son prochain enregistrement.
+        public void UtiliserLeFichierDuJoueur(string chemin)
+        {
+            cheminDonne = true;
+            cheminDuJoueur = chemin;
+            if (!lu || plan == null) return;
+            if (run != null)
+            {
+                fichierDuJoueur = new FichierDuJoueur(chemin);
+                return;
+            }
+            if (equipement.Butin == null) return;
+            equipement.Vider();
+            LireLeJoueur();
+        }
+
+        // Vrai si `objet` est sur l'étal de la halte en cours sans que le héros l'ait jamais vu : il rejoint le répertoire
+        // à cette halte.
+        public bool EstNouveau(Objet objet) => objet != null && EnHalte && nouveaux.Exists(o => ReferenceEquals(o, objet));
+
+        // Note la fin de la run, une seule fois : le plus rare des objets portés est choisi, à rareté égale celui du premier
+        // emplacement, et le choix s'enregistre. Rien hors d'une fin.
+        public void NoterLaFin()
+        {
+            if (finNotee || !AFin) return;
+            finNotee = true;
+            choix = null;
+            foreach (var objet in ObjetsDeLaFin)
+                if (choix == null || objet.Rarete > choix.Rarete) choix = objet;
+            EnregistrerLeChoix();
+        }
+
+        // Choisit `objet`, l'un des objets de la fin, et l'enregistre. Faux hors d'une fin, ou pour un objet que le héros ne
+        // porte pas : rien ne change.
+        public bool Choisir(Objet objet)
+        {
+            NoterLaFin();
+            if (!finNotee || objet == null || !Parmi(ObjetsDeLaFin, objet)) return false;
+            if (ReferenceEquals(objet, choix)) return true;
+            choix = objet;
+            EnregistrerLeChoix();
+            return true;
+        }
+
+        // Fait passer le choix à l'objet suivant de la rangée (`sens` positif) ou au précédent, en faisant le tour. Faux
+        // hors d'une fin ou avec moins de deux objets : rien ne change.
+        public bool ChangerLeChoix(int sens)
+        {
+            NoterLaFin();
+            var objets = ObjetsDeLaFin;
+            if (!finNotee || objets.Count < 2 || sens == 0) return false;
+            int i = 0;
+            while (i < objets.Count && !ReferenceEquals(objets[i], choix)) i++;
+            int n = objets.Count;
+            return Choisir(objets[(((i + Math.Sign(sens)) % n) + n) % n]);
+        }
+
+        static bool Parmi(IReadOnlyList<Objet> objets, Objet objet)
+        {
+            foreach (var present in objets)
+                if (ReferenceEquals(present, objet)) return true;
+            return false;
+        }
+
+        // L'état que le fichier enregistre à la fin de la run : le répertoire du départ grandi des rencontres, et l'objet
+        // choisi.
+        void EnregistrerLeChoix()
+        {
+            etat = new EtatDuJoueur(run.Butin, RepertoireDeLaRun(), choix != null ? new[] { choix } : Array.Empty<Objet>());
+            Enregistrer();
+        }
+
+        // Le répertoire du départ de la run, plus ce qu'elle a rencontré.
+        List<Objet> RepertoireDeLaRun()
+        {
+            var repertoire = new List<Objet>(run.EtatDeDepart.Repertoire);
+            repertoire.AddRange(run.Rencontres);
+            return repertoire;
+        }
+
+        void Enregistrer()
+        {
+            if (fichierDuJoueur != null && etat != null) fichierDuJoueur.Enregistrer(etat);
+        }
+
+        // La run vient d'entrer dans une halte : les objets que son étal fait rencontrer pour la première fois (ceux que la
+        // run du cœur a ajoutés à ses rencontres, au-delà de `dejaRencontres`) sont nouveaux, et le fichier enregistre le
+        // répertoire grandi, avec l'objet gardé du départ.
+        void NoterLesRencontres(int dejaRencontres)
+        {
+            nouveaux.Clear();
+            for (int i = dejaRencontres; i < run.Rencontres.Count; i++) nouveaux.Add(run.Rencontres[i]);
+            etat = new EtatDuJoueur(run.Butin, RepertoireDeLaRun(), run.EtatDeDepart.Gardes);
+            Enregistrer();
         }
 
         void Refuser(string raison, int ligne)
@@ -195,8 +363,12 @@ namespace Larsen
             Debug.LogError("RUN : " + name + " ne peut pas se jouer : " + raison + (ligne >= 0 ? " (ligne " + ligne + ")" : ""));
         }
 
-        // Une image : la durée de la run avance des échantillons joués.
-        public void Actualiser() => Compter();
+        // Une image : la durée de la run avance des échantillons joués, et la fin de la run se note à l'image où elle arrive.
+        public void Actualiser()
+        {
+            Compter();
+            if (!finNotee && AFin) NoterLaFin();
+        }
 
         // Ajoute à la durée les échantillons joués depuis la dernière lecture, sauf combat suspendu ; rien hors d'une run
         // en cours. Ils se comptent sur tous les morceaux joués : au changement de morceau, la durée ne perd ni ne gagne
@@ -211,13 +383,14 @@ namespace Larsen
             dernierEchantillon = enCours ? joues : -1;
         }
 
-        // Le héros entre dans le cercle : la run part, sur les échantillons joués, et la salle charge sa première salle.
-        // Faux si elle ne peut pas partir : la salle ne s'ouvre pas.
+        // Le héros entre dans le cercle : la run part, sur les échantillons joués et de l'état du joueur, et la salle charge
+        // sa première salle. Faux si elle ne peut pas partir : la salle ne s'ouvre pas.
         bool Partir()
         {
-            if (!Preparer() || equipement.Butin == null || horloge == null || !horloge.Commence) return false;
+            if (!Preparer() || equipement.Butin == null || etat == null || horloge == null || !horloge.Commence) return false;
             long graine = horloge.EchantillonsDeTousLesMorceaux;
-            run = new Run(plan, equipement.Butin, (ulong)graine);
+            run = new Run(plan, equipement.Butin, (ulong)graine, etat);
+            OublierLaFin();
             equipement.Adopter(run.Equipement);
             EchantillonsDeLaRun = 0;
             dernierEchantillon = horloge.EchantillonsDeTousLesMorceaux;
@@ -251,6 +424,7 @@ namespace Larsen
             if (indice < 0 || indice >= run.Portes.Count) return;
             Compter();
             if (seuil != null) seuil.Retirer();
+            int dejaRencontres = run.Rencontres.Count;
             run.Prendre(indice);
             switch (run.Etat)
             {
@@ -259,6 +433,7 @@ namespace Larsen
                     if (salle.Charger(fichiersDesSalles[run.Salle])) salle.Lancer();
                     break;
                 case EtatDeRun.ALaHalte:
+                    NoterLesRencontres(dejaRencontres);
                     RamenerLeHeros();
                     if (heros != null) heros.Soigner();
                     salle.OuvrirLaHalte(run.Portes.Count);
@@ -308,15 +483,33 @@ namespace Larsen
             run.VaincreLeBoss();
         }
 
-        // Le héros est tombé : la run est close, sa bourse et ce qu'il porte se vident. La suivante attend le cercle.
+        // Le héros est tombé, ou la run finie repart : la run est close, sa bourse et ce qu'il porte se vident. Le cœur garde
+        // l'objet choisi (le plus rare, sans choix), et l'état qui en sort, enregistré, est celui de la run suivante, qui
+        // attend le cercle. Une run qui n'est ni tombée ni finie (relancée à une halte) garde l'état déjà enregistré.
         public void Abandonner()
         {
             if (run == null) return;
             Compter();
             if (run.Etat == EtatDeRun.EnSalle || run.Etat == EtatDeRun.AuBoss) run.Mourir();
+            if (run.Etat == EtatDeRun.Finie || run.Etat == EtatDeRun.Morte)
+            {
+                NoterLaFin();
+                run.Garder(choix != null ? new[] { choix } : Array.Empty<Objet>());
+                etat = run.EtatSuivant;
+                Enregistrer();
+            }
             run = null;
+            OublierLaFin();
             EchantillonsDeLaRun = 0;
             dernierEchantillon = -1;
+        }
+
+        // Plus de fin notée, ni de choix, ni d'objets nouveaux : une run part ou vient d'être close.
+        void OublierLaFin()
+        {
+            finNotee = false;
+            choix = null;
+            nouveaux.Clear();
         }
     }
 }

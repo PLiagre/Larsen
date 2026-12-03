@@ -40,8 +40,9 @@ namespace Larsen.Captures
     //     cadre le héros et le boss.
     //   - « f-tombe-au-boss » : le héros est entamé à la main jusqu'à son dernier point de vie, puis un vrai coup du boss le
     //     fait tomber : l'écran de mort dit « Tombé », « Au boss » à la place de la salle, et le boss pour le dernier coup.
-    //   - « g-run-finie » : le geste de l'écran de mort relance : la première salle attend dans son cercle, les cases et la
-    //     bourse sont vides, le morceau des salles est revenu, le boss est retiré et son cercle se revoit. Une nouvelle run part
+    //   - « g-run-finie » : le geste de l'écran de mort relance : la première salle attend dans son cercle, la bourse est
+    //     vide, les cases aussi sauf celle de l'objet gardé, le morceau des salles est revenu, le boss est retiré et son
+    //     cercle se revoit. Une nouvelle run part
     //     du cercle, joue ses douze salles et ses trois haltes, passe la porte du boss, et chaque part du boss est vidée d'un
     //     coup à l'image où sa phase entre : le boss tombe, et l'écran de fin dit « Run finie », « Salles jouées : 12 »,
     //     « Boss vaincu », la durée de la run et le meilleur combo ; le bandeau, la barre et les mots se taisent. La caméra
@@ -346,6 +347,10 @@ namespace Larsen.Captures
             if (source == null || !s.heros.Tombe || !s.mort.Ouvert) throw new InvalidOperationException("« f-tombe-au-boss » n'a pas laissé le héros tombé : « g-run-finie » se joue après lui");
             int numero = s.horloge.NumeroDuMorceau;
             int departs = s.run.Departs;
+            // L'objet que la relance rend : celui que la run a choisi à la chute, le plus rare de ceux que le héros porte.
+            s.run.NoterLaFin();
+            var garde = s.run.Choix;
+            if (s.run.ObjetsDeLaFin.Count > 0 && garde == null) throw new InvalidOperationException("le héros tombé porte des objets, mais la run n'en a choisi aucun");
 
             // Le geste, pressé à chaque image : l'écran de mort relance dès que son délai le permet.
             for (int i = 0; s.heros.Tombe; i++)
@@ -357,7 +362,9 @@ namespace Larsen.Captures
             s.bourse.Actualiser();
             if (s.run.Partie || s.salle.Etat != EtatDeLaSalle.Attente) throw new InvalidOperationException("la relance ne ramène pas la première salle en attente : " + s.salle.Etat);
             if (s.salle.CercleRetire || s.salle.Cercle == null || !s.salle.Cercle.enabled) throw new InvalidOperationException("la première salle ne montre pas son cercle après la relance");
-            if (s.cases.equipement.Equipement.Portes.Count != 0) throw new InvalidOperationException("la relance ne vide pas les cases");
+            var portesApres = s.cases.equipement.Equipement.Portes;
+            if (portesApres.Count != (garde != null ? 1 : 0) || (garde != null && !ReferenceEquals(portesApres[0], garde)))
+                throw new InvalidOperationException("la relance ne vide pas les cases, sauf celle de l'objet gardé : " + string.Join(", ", portesApres.Select(o => o.Nom)));
             if (s.bourse.Ecrit != "0 cuivre") throw new InvalidOperationException("la relance ne vide pas la bourse : « " + s.bourse.Ecrit + " »");
             if (s.horloge.ReglagesEnSections != null || s.horloge.NumeroDuMorceau != numero + 1) throw new InvalidOperationException("la relance ne revient pas au morceau des salles");
             if (s.boss.Combat != null || s.boss.Corps != null) throw new InvalidOperationException("le boss reste dans l'arène après la relance");
@@ -621,7 +628,7 @@ namespace Larsen.Captures
         }
 
         // Le compteur de la bourse tient à l'écran, à droite des cases de l'équipement, et son texte l'habite.
-        static void VerifierQueLeCompteurSeVoit(Scene s)
+        internal static void VerifierQueLeCompteurSeVoit(Scene s)
         {
             var heros = s.heros.reglages;
             var combo = s.cases.combo.reglages;

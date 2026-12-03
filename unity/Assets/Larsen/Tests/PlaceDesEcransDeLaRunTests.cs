@@ -30,7 +30,8 @@ namespace Larsen.Tests
     //   - `Placer` est prouvée seule, sur de petits rectangles : le centre sur le point, ramené dans l'écran à la marge, descendu
     //     sous l'interface, faux quand rien ne tient.
     //   - L'écran de fin est un écran modal au milieu de l'image, comme celui de la mort : il couvre le héros, on ne lui
-    //     demande pas le contraire. Son panneau tient dans l'écran, et ses lignes tiennent dans son panneau.
+    //     demande pas le contraire. Son panneau tient dans l'écran, et ses lignes tiennent dans son panneau, avec ou sans la
+    //     rangée des objets gardés, que ses réglages du butin lui donnent entre le meilleur combo et le bouton.
     // Les rectangles viennent des fonctions de leurs écrans, sur les réglages livrés.
     public class PlaceDesEcransDeLaRunTests
     {
@@ -676,6 +677,64 @@ namespace Larsen.Tests
                 cadre.sizeDelta = new Vector2(panneau.width / 6, 0);
                 LayoutRebuilder.ForceRebuildLayoutImmediate(cadre);
                 Assert.That(fin.Duree.preferredWidth, Is.GreaterThan(fin.Duree.rectTransform.rect.width), "un panneau étroit ne fait pas revenir la durée à la ligne : le contrôle ne prouve rien");
+            }
+            finally
+            {
+                Object.DestroyImmediate(objet);
+                Object.DestroyImmediate(morceau);
+            }
+        }
+
+        // L'écran de fin avec la rangée des objets gardés, montrée au pire (trois objets aux noms les plus longs, le répertoire
+        // au plus grand, les touches du choix), avec puis sans la ligne « Boss vaincu » : le panneau tient dans l'écran, la
+        // rangée et ses lignes tiennent dans le panneau, et la rangée est sous le meilleur combo et au-dessus du bouton.
+        [TestCase(1280, 720, TestName = "LEcranDeFinAvecLaRangeeTientDansLEcran_1280x720")]
+        [TestCase(1600, 900, TestName = "LEcranDeFinAvecLaRangeeTientDansLEcran_1600x900")]
+        [TestCase(1920, 1080, TestName = "LEcranDeFinAvecLaRangeeTientDansLEcran_1920x1080")]
+        [TestCase(1280, 800, TestName = "LEcranDeFinAvecLaRangeeTientDansLEcran_1280x800_SteamDeck")]
+        public void LEcranDeFinAvecLaRangeeTientDansLEcranEtSesLignesDansLePanneau(int largeur, int hauteur)
+        {
+            var objet = new GameObject("Écran de fin d'essai");
+            var morceau = new GameObject("Morceau d'essai", typeof(AudioSource));
+            try
+            {
+                var horloge = morceau.AddComponent<HorlogeDuMorceau>();
+                horloge.reglages = temps;
+                var fin = objet.AddComponent<EcranDeFin>();
+                fin.horloge = horloge;
+                fin.reglagesDuButin = butin;
+                fin.Construire();
+                Assert.That(fin.Toile, Is.Not.Null, "l'écran de fin n'a pas de toile");
+                fin.Toile.gameObject.SetActive(true);
+                fin.Actualiser();
+                Assert.That(fin.Rangee, Is.Not.Null, "l'écran de fin n'a pas de rangée des objets gardés avec les réglages du butin");
+                fin.Salles.text = string.Format(EcranDeFin.PHRASE_DES_SALLES, 12);
+                fin.Duree.text = string.Format(EcranDeFin.PHRASE_DE_LA_DUREE, 123, 45);
+                fin.Meilleur.text = string.Format(EcranDeFin.PHRASE_DU_COMBO, 999);
+                TrancheEn1280x800Tests.MontrerTroisObjetsAuxNomsLesPlusLongs(fin.Rangee, fin.Entrees);
+
+                var cadre = fin.Panneau.rectTransform;
+                var ecran = new Vector2(largeur * temps.hauteurDeReference / hauteur, temps.hauteurDeReference);
+                var blocs = new[] { fin.Rangee.Bloc };
+                // Le panneau tient dans l'écran, ses textes (sans les noms de la rangée) et son bloc dans le panneau : six textes
+                // d'avant, ou sept avec « Boss vaincu », plus le répertoire et les touches.
+                foreach (bool avecLeBoss in new[] { false, true })
+                {
+                    string quand = "à " + largeur + " × " + hauteur + (avecLeBoss ? ", la run finie sur un boss" : ", la run finie");
+                    fin.LigneDuBoss.gameObject.SetActive(avecLeBoss);
+                    var fautes = TrancheEn1280x800Tests.FautesDuPanneau("l'écran de fin avec la rangée", cadre, TrancheEn1280x800Tests.TextesSansLesNoms(cadre, fin.Rangee), avecLeBoss ? 9 : 8, ecran, blocs);
+                    fautes.AddRange(TrancheEn1280x800Tests.FautesDeLaRangee(fin.Rangee, cadre));
+                    Assert.That(fautes, Is.Empty, "l'écran de fin avec la rangée ne tient pas " + quand + " :\n" + string.Join("\n", fautes));
+                    Assert.That(cadre.rect.height, Is.GreaterThan(0), "le panneau n'a pas de hauteur " + quand);
+                }
+
+                // La rangée est entre le meilleur combo et le bouton : dans la pile, et sur le panneau.
+                var rangee = fin.Rangee.Bloc;
+                Assert.That(rangee.GetSiblingIndex(), Is.GreaterThan(fin.Meilleur.rectTransform.GetSiblingIndex()), "la rangée est avant le meilleur combo");
+                Assert.That(rangee.GetSiblingIndex(), Is.LessThan(fin.Bouton.rectTransform.GetSiblingIndex()), "la rangée est après le bouton");
+                float Milieu(RectTransform r) => cadre.InverseTransformPoint(r.TransformPoint(r.rect.center)).y;
+                Assert.That(Milieu(rangee), Is.LessThan(Milieu(fin.Meilleur.rectTransform)), "la rangée n'est pas sous le meilleur combo");
+                Assert.That(Milieu(rangee), Is.GreaterThan(Milieu(fin.Bouton.rectTransform)), "la rangée n'est pas au-dessus du bouton");
             }
             finally
             {

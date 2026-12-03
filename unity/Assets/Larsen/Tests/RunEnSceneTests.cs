@@ -60,7 +60,7 @@ namespace Larsen.Tests
         // Le fichier de run du jeu est accepté avec les douze salles livrées et le boss du jeu, en joue trois séries de quatre
         // (douze salles, trois haltes, la dernière avant le boss), nomme chaque salle livrée une fois, chacune dans sa série,
         // nomme le boss par son fichier, et reprend les chiffres du fichier d'essai du cœur : les salles jouées par série,
-        // les gains et les prix ; l'essai a aussi un boss.
+        // les gains, les prix et le nombre d'objets gardés (un) ; l'essai a aussi un boss.
         [Test]
         public void LeFichierDeRunDuJeuReprendLesChiffresDEssaiEtNommeLesDouzeSalles()
         {
@@ -84,6 +84,7 @@ namespace Larsen.Tests
             Assert.That(jeu.Series.SelectMany(s => s.Salles), Is.EquivalentTo(NOMS_DES_SALLES), "le fichier de run ne nomme pas chaque salle livrée une fois");
             Assert.That(jeu.GainParSalle, Is.EqualTo(essai.GainParSalle));
             Assert.That(jeu.GainDuCuivre, Is.EqualTo(essai.GainDuCuivre));
+            Assert.That(jeu.Garde, Is.EqualTo(essai.Garde).And.EqualTo(1), "le fichier de run du jeu ne garde pas un objet comme l'essai");
             foreach (Rarete rarete in Enum.GetValues(typeof(Rarete)))
                 Assert.That(jeu.Prix(rarete), Is.EqualTo(essai.Prix(rarete)), "le prix " + Butin.Nom(rarete) + " n'est pas celui de l'essai");
         }
@@ -523,6 +524,7 @@ namespace Larsen.Tests
             Assert.That(boss.Engage, Is.True);
             Assert.That(run.Cuivre, Is.GreaterThan(0), "la bourse est vide : le test ne prouve rien");
             Assert.That(equipement.Equipement.Portes, Is.Not.Empty, "le héros ne porte rien : le test ne prouve rien");
+            var garde = LePlusRare(equipement.Equipement.Portes);
             var coeur = run.Run;
             int numero = horloge.NumeroDuMorceau;
 
@@ -536,8 +538,8 @@ namespace Larsen.Tests
             Assert.That(coeur.Recit.Boss, Is.EqualTo(boss.fichier.name), "le récit de la run ne dit pas le boss affronté");
             Assert.That(run.Partie, Is.False, "la chute au boss ne clôt pas la run");
             Assert.That(run.Cuivre, Is.EqualTo(0), "la chute au boss ne vide pas la bourse");
-            Assert.That(equipement.Equipement.Portes, Is.Empty, "la chute au boss ne vide pas les cases");
-            Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet));
+            Assert.That(coeur.Gardes, Is.EqualTo(new[] { garde }), "la run du cœur ne garde pas le plus rare des objets portés");
+            SeulLeGardeEstPorte(garde, "après la chute au boss");
             Assert.That(boss.Combat, Is.Null, "le boss reste engagé après la relance");
             Assert.That(boss.Corps, Is.Null, "le corps du boss reste dans l'arène après la relance");
             Assert.That(horloge.ReglagesEnSections, Is.Null, "le morceau du boss joue encore après la relance");
@@ -595,7 +597,7 @@ namespace Larsen.Tests
         }
 
         // Rouge d'abord : le héros achète à la halte, passe dans la cinquième salle et y tombe : la mort vide la bourse et les
-        // cases, l'objet acheté compris, et le compteur dit « 0 cuivre ».
+        // cases, l'objet acheté compris, sauf l'objet gardé, le plus rare de ceux qu'il portait ; le compteur dit « 0 cuivre ».
         [Test]
         public void LaMortApresUnAchatVideLaBourseEtLesCases()
         {
@@ -617,6 +619,8 @@ namespace Larsen.Tests
             Assert.That(run.Cuivre, Is.GreaterThan(0), "la bourse est vide : le test ne prouve rien");
             Assert.That(bourse.Ecrit, Is.EqualTo(run.Cuivre + " cuivre"));
             Assert.That(cases.Cases.Any(c => c.color != reglagesDuButin.couleurDUneCaseVide), Is.True, "aucune case n'est colorée : le test ne prouve rien");
+            Assert.That(equipement.Equipement.Portes, Has.Count.GreaterThanOrEqualTo(2), "le héros porte moins de deux objets : la mort n'a rien à vider à côté de l'objet gardé");
+            var garde = LePlusRare(equipement.Equipement.Portes);
 
             controle.Recevoir(controle.PointsDeVie);
             Assert.That(controle.Tombe, Is.True);
@@ -625,10 +629,8 @@ namespace Larsen.Tests
             Assert.That(run.Partie, Is.False, "la mort ne clôt pas la run");
             Assert.That(run.Cuivre, Is.EqualTo(0), "la mort après un achat ne vide pas la bourse");
             Assert.That(bourse.Ecrit, Is.EqualTo("0 cuivre"), "le compteur ne revient pas à zéro après la mort");
-            Assert.That(equipement.Equipement.Portes, Is.Empty, "la mort après un achat ne vide pas l'équipement");
-            Assert.That(equipement.Porte(emplacement), Is.Null, "l'objet acheté survit à la mort");
-            Assert.That(cases.Cases.Select(c => c.color), Is.All.EqualTo(reglagesDuButin.couleurDUneCaseVide), "la mort après un achat ne vide pas les cases");
-            Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet), "le plafond garde l'objet acheté après la mort");
+            SeulLeGardeEstPorte(garde, "après la mort qui suit un achat");
+            if (!ReferenceEquals(objet, garde)) Assert.That(equipement.Porte(emplacement), Is.Not.SameAs(objet), "l'objet acheté, qui n'est pas le plus rare, survit à la mort");
             Assert.That(marchand.Pose, Is.False, "l'étal reste après la mort");
         }
 
@@ -758,8 +760,9 @@ namespace Larsen.Tests
 
         // ------------------------------- la mort
 
-        // La mort ramène à la première salle en attente, cercle visible, cases et bourse vides, le héros relevé à sa place ;
-        // rien ne repart seul, et la run suivante part du cercle sur une graine neuve.
+        // La mort ramène à la première salle en attente, cercle visible, la bourse vide et les cases aussi, sauf celle de
+        // l'objet gardé, le héros relevé à sa place ; rien ne repart seul, et la run suivante part du cercle sur une graine
+        // neuve, en portant l'objet gardé.
         [Test]
         public void LaMortRameneALaPremiereSalleCasesEtBourseVidesSurUneGraineNeuve()
         {
@@ -772,6 +775,7 @@ namespace Larsen.Tests
             Assert.That(run.NumeroDeLaSalle, Is.EqualTo(2));
             Assert.That(run.Cuivre, Is.GreaterThan(0), "la bourse est vide : le test ne prouve rien");
             Assert.That(equipement.Equipement.Portes, Is.Not.Empty, "le héros ne porte rien : le test ne prouve rien");
+            var garde = LePlusRare(equipement.Equipement.Portes);
 
             controle.Recevoir(controle.PointsDeVie);
             Assert.That(controle.Tombe, Is.True);
@@ -779,8 +783,7 @@ namespace Larsen.Tests
             Assert.That(run.Partie, Is.False, "la mort ne clôt pas la run");
             Assert.That(run.NumeroDeLaSalle, Is.EqualTo(1));
             Assert.That(run.Cuivre, Is.EqualTo(0), "la mort ne vide pas la bourse");
-            Assert.That(equipement.Equipement.Portes, Is.Empty, "la mort ne vide pas les cases");
-            Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet));
+            SeulLeGardeEstPorte(garde, "après la mort");
             Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente));
             Assert.That(salle.Cercle.enabled, Is.True, "la première salle ne montre pas son cercle");
             Assert.That(porte.Ouverte || secondePorte.Ouverte, Is.False);
@@ -795,6 +798,9 @@ namespace Larsen.Tests
 
             EntrerDansLeCercle(Math.Floor(atteint) + 1);
             Assert.That(run.Departs, Is.EqualTo(2));
+            Assert.That(run.Run.EtatDeDepart.Gardes, Is.EqualTo(new[] { garde }), "la run suivante ne part pas de l'objet gardé");
+            Assert.That(equipement.Equipement, Is.SameAs(run.Run.Equipement), "le héros ne porte pas l'équipement de la run suivante");
+            Assert.That(equipement.Equipement.Portes, Is.EqualTo(new[] { garde }), "la run suivante ne part pas en portant l'objet gardé");
             Assert.That(run.Run.Graine, Is.EqualTo((ulong)horloge.EchantillonsDeTousLesMorceaux), "la run suivante ne part pas sur les échantillons joués à l'entrée");
             Assert.That(run.Run.Graine, Is.Not.EqualTo(premiere), "la run suivante reprend la graine de la morte");
             Assert.That(run.NumeroDeLaSalle, Is.EqualTo(1));
@@ -1120,6 +1126,8 @@ namespace Larsen.Tests
             Assert.That(fin.RelancePossible, Is.True, "le délai passé, le geste n'est pas lu");
             Assert.That(fin.Bouton.color, Is.EqualTo(temps.couleurDuChoix));
             Assert.That(relance.Relances, Is.EqualTo(0), "la run repart sans geste");
+            Assert.That(equipement.Equipement.Portes, Has.Count.GreaterThanOrEqualTo(2), "le héros finit la run avec moins de deux objets : la relance n'a rien à vider à côté de l'objet gardé");
+            var garde = LePlusRare(equipement.Equipement.Portes);
 
             fin.Avancer(IMAGE_S, true, true);
             Assert.That(relance.Relances, Is.EqualTo(1), "un geste ne relance pas la run");
@@ -1129,9 +1137,8 @@ namespace Larsen.Tests
             Assert.That(run.Partie, Is.False, "la relance garde la run");
             Assert.That(run.NumeroDeLaSalle, Is.EqualTo(1));
             Assert.That(run.Cuivre, Is.EqualTo(0), "la relance ne vide pas la bourse");
-            Assert.That(equipement.Equipement.Portes, Is.Empty, "la relance ne vide pas les cases");
             Assert.That(combo.Valeur, Is.EqualTo(0));
-            Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet));
+            SeulLeGardeEstPorte(garde, "après la relance de l'écran de fin");
             Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la première salle n'attend pas");
             Assert.That(salle.Cercle.enabled, Is.True, "la première salle ne montre pas son cercle");
             Assert.That(porte.Ouverte || secondePorte.Ouverte, Is.False, "une porte reste ouverte");

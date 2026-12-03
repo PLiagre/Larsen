@@ -211,6 +211,9 @@ namespace Larsen
             return etal.Achete(emplacement) ? etal.PrixPaye(emplacement) : etal.Prix(emplacement);
         }
 
+        // Vrai si la place de `emplacement` montre un objet que le joueur n'avait jamais vu avant cette halte.
+        public bool EstNouveau(string emplacement) => APlace(emplacement) && run.EstNouveau(ObjetDe(emplacement));
+
         // Vrai si l'objet de la place de `emplacement` a été acheté et peut être repris.
         public bool Achete(string emplacement) => APlace(emplacement) && etal.Achete(emplacement);
 

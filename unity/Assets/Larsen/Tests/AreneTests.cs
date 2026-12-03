@@ -284,6 +284,7 @@ namespace Larsen.Tests
                 Assert.That(run.seuil, Is.SameAs(Dans<ButinDuSeuil>(scene)[0]), "la run ne pose pas ses objets sur le seuil de la scène");
                 Assert.That(Dans<Relance>(scene)[0].run, Is.SameAs(run), "la relance ne clôt pas la run de la scène");
                 Assert.That(Dans<ComboDuHeros>(scene)[0].run, Is.SameAs(run), "le combo ne sait pas quand la run de la scène est à la halte : il y fondrait");
+                Assert.That(Dans<EcranDuTemps>(scene)[0].run, Is.SameAs(run), "la pause ne lit pas le répertoire de la run de la scène : la page Répertoire ne s'ouvrirait pas");
                 var marchands = Dans<MarchandDeLaHalte>(scene);
                 Assert.That(marchands, Has.Length.EqualTo(1), "l'arène doit porter un seul marchand");
                 var marchand = marchands[0];
@@ -326,6 +327,10 @@ namespace Larsen.Tests
                 Assert.That(fins[0].combo, Is.SameAs(Dans<ComboDuHeros>(scene)[0]), "l'écran de fin ne dit pas le meilleur combo de la scène");
                 Assert.That(fins[0].relance, Is.SameAs(Dans<Relance>(scene)[0]), "l'écran de fin ne repart pas par la relance de la scène");
                 Assert.That(fins[0].transform.childCount, Is.EqualTo(0), "la toile de l'écran de fin est posée dans la scène : elle se fabrique à la fin");
+                var butinLivre = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+                Assert.That(butinLivre, Is.Not.Null, "les réglages du butin ne sont pas à " + ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+                Assert.That(Dans<EcranDeMort>(scene)[0].reglagesDuButin, Is.SameAs(butinLivre), "l'écran de mort n'a pas les réglages du butin livrés : il n'aurait pas de rangée d'objets gardés");
+                Assert.That(fins[0].reglagesDuButin, Is.SameAs(butinLivre), "l'écran de fin n'a pas les réglages du butin livrés : il n'aurait pas de rangée d'objets gardés");
 
                 var bossDeLaScene = Dans<ControleDuBoss>(scene);
                 Assert.That(bossDeLaScene, Has.Length.EqualTo(1), "l'arène doit porter un seul boss");

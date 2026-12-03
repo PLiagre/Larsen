@@ -299,8 +299,10 @@ namespace Larsen.Tests
 
         // Ce que le panneau modal `cadre` fait de faux dans une toile de `toile` unités : un panneau sans taille ou plus
         // grand que la toile, le nombre de textes montrés, un texte vide, qui sort du panneau, plus haut que sa boîte, qui
-        // revient à la ligne, ou qui chevauche son voisin.
-        internal static List<string> FautesDuPanneau(string quoi, RectTransform cadre, IReadOnlyList<Text> textes, int attendus, Vector2 toile)
+        // revient à la ligne, ou qui chevauche son voisin. Un bloc de `blocs` (la rangée des objets gardés) compte comme une
+        // bande de la pile : il tient dans le panneau et ne chevauche aucun texte ; il n'entre ni dans le compte des textes
+        // ni dans les contrôles de texte.
+        internal static List<string> FautesDuPanneau(string quoi, RectTransform cadre, IReadOnlyList<Text> textes, int attendus, Vector2 toile, IEnumerable<RectTransform> blocs = null)
         {
             var fautes = new List<string>();
             LayoutRebuilder.ForceRebuildLayoutImmediate(cadre);
@@ -334,11 +336,178 @@ namespace Larsen.Tests
                     fautes.Add(quoi + " : " + texte.name + " revient à la ligne : " + texte.text);
                 bandes.Add((texte.name, cadre.InverseTransformPoint(coins[1]).y, cadre.InverseTransformPoint(coins[0]).y));
             }
+            foreach (var bloc in blocs ?? Enumerable.Empty<RectTransform>())
+            {
+                bloc.GetWorldCorners(coins);
+                foreach (var coin in coins)
+                {
+                    var dansLePanneau = (Vector2)cadre.InverseTransformPoint(coin);
+                    if (dansLePanneau.x < mesure.xMin - 0.5f || dansLePanneau.x > mesure.xMax + 0.5f || dansLePanneau.y < mesure.yMin - 0.5f || dansLePanneau.y > mesure.yMax + 0.5f)
+                    {
+                        fautes.Add(quoi + " : " + bloc.name + " sort du panneau " + mesure);
+                        break;
+                    }
+                }
+                bandes.Add((bloc.name, cadre.InverseTransformPoint(coins[1]).y, cadre.InverseTransformPoint(coins[0]).y));
+            }
             bandes.Sort((a, b) => b.haut.CompareTo(a.haut));
             for (int i = 1; i < bandes.Count; i++)
                 if (bandes[i].haut > bandes[i - 1].bas + 0.5f)
                     fautes.Add(quoi + " : " + bandes[i].nom + " chevauche " + bandes[i - 1].nom);
             return fautes;
+        }
+
+        // Les quatre coins de `enfant` tiennent dans le rectangle de `repere`, à une demi-unité près.
+        static bool Tient(RectTransform repere, RectTransform enfant, Vector3[] coins)
+        {
+            var mesure = repere.rect;
+            enfant.GetWorldCorners(coins);
+            foreach (var coin in coins)
+            {
+                var dansLeRepere = (Vector2)repere.InverseTransformPoint(coin);
+                if (dansLeRepere.x < mesure.xMin - 0.5f || dansLeRepere.x > mesure.xMax + 0.5f || dansLeRepere.y < mesure.yMin - 0.5f || dansLeRepere.y > mesure.yMax + 0.5f)
+                    return false;
+            }
+            return true;
+        }
+
+        // Ce que la rangée des objets gardés `rangee`, posée dans le panneau `cadre`, fait de faux : une rangée cachée ou sans
+        // objet ou sans choix, un bloc qui sort du panneau, un nom vide, qui revient à la ligne, qui déborde en hauteur ou qui
+        // sort du panneau, deux places qui se chevauchent, une place qui sort du bloc, un cadre allumé ailleurs que sur le
+        // choix ou éteint sur lui.
+        internal static List<string> FautesDeLaRangee(RangeeDesObjetsGardes rangee, RectTransform cadre)
+        {
+            var fautes = new List<string>();
+            if (rangee == null)
+            {
+                fautes.Add("aucune rangée : la preuve ne prouve rien");
+                return fautes;
+            }
+            if (!rangee.Visible || rangee.Objets.Count == 0)
+            {
+                fautes.Add("la rangée n'est pas montrée ou n'a aucun objet : la preuve ne prouve rien");
+                return fautes;
+            }
+            LayoutRebuilder.ForceRebuildLayoutImmediate(cadre);
+            var coins = new Vector3[4];
+            var bloc = rangee.Bloc;
+            if (!Tient(cadre, bloc, coins)) fautes.Add("le bloc de la rangée sort du panneau " + cadre.rect);
+            int choix = rangee.IndiceDuChoix;
+            if (choix < 0) fautes.Add("aucun objet de la rangée n'est choisi : aucun cadre ne l'entoure");
+            var places = rangee.Places;
+            var cadres = rangee.Cadres;
+            var noms = rangee.Noms;
+            var bandes = new List<(string nom, float gauche, float droite)>();
+            for (int i = 0; i < places.Count; i++)
+            {
+                string place = "la place " + i;
+                var nom = noms[i];
+                if (string.IsNullOrEmpty(nom.text)) fautes.Add(place + " : son nom est vide");
+                if (nom.preferredWidth > nom.rectTransform.rect.width) fautes.Add(place + " : son nom revient à la ligne : " + nom.text);
+                if (nom.preferredHeight > nom.rectTransform.rect.height + 0.5f) fautes.Add(place + " : son nom déborde en hauteur : " + nom.text);
+                if (!Tient(cadre, nom.rectTransform, coins)) fautes.Add(place + " : son nom sort du panneau " + cadre.rect + " : " + nom.text);
+                if (!Tient(bloc, places[i], coins)) fautes.Add(place + " sort du bloc de la rangée " + bloc.rect);
+                places[i].GetWorldCorners(coins);
+                bandes.Add((place, bloc.InverseTransformPoint(coins[0]).x, bloc.InverseTransformPoint(coins[2]).x));
+                bool allume = cadres[i].enabled;
+                if (allume && i != choix) fautes.Add(place + " : son cadre est allumé, alors que le choix est ailleurs");
+                if (!allume && i == choix) fautes.Add(place + " : son cadre est éteint, alors que l'objet est choisi");
+            }
+            bandes.Sort((a, b) => a.gauche.CompareTo(b.gauche));
+            for (int i = 1; i < bandes.Count; i++)
+                if (bandes[i].gauche < bandes[i - 1].droite - 0.5f)
+                    fautes.Add(bandes[i].nom + " chevauche " + bandes[i - 1].nom);
+            return fautes;
+        }
+
+        // Les textes montrés du panneau `cadre`, sauf les noms de la rangée `rangee`, qui sont sous son bloc.
+        internal static Text[] TextesSansLesNoms(RectTransform cadre, RangeeDesObjetsGardes rangee) =>
+            cadre.GetComponentsInChildren<Text>(false).Where(t => !t.transform.IsChildOf(rangee.Bloc)).ToArray();
+
+        // Un objet par emplacement du butin, dans l'ordre des emplacements, chacun au nom le plus long, tel que l'écran le dit,
+        // de son emplacement.
+        internal static List<Objet> ObjetsAuxNomsLesPlusLongs(Butin lu)
+        {
+            var objets = new List<Objet>();
+            foreach (var emplacement in lu.Emplacements)
+            {
+                var plusLong = lu.Objets.Where(o => o.Emplacement == emplacement).OrderByDescending(o => TextesDuButin.NomALEcran(o).Length).FirstOrDefault();
+                Assert.That(plusLong, Is.Not.Null, "l'emplacement « " + emplacement + " » n'a aucun objet : la preuve ne prouve rien");
+                objets.Add(plusLong);
+            }
+            return objets;
+        }
+
+        // Montre dans `rangee` les trois objets aux noms les plus longs du fichier d'objets du jeu, le choix sur le deuxième,
+        // le répertoire au plus grand (tous les objets connus), et les touches du choix tirées de `entrees`. Rend les objets.
+        internal static List<Objet> MontrerTroisObjetsAuxNomsLesPlusLongs(RangeeDesObjetsGardes rangee, EntreesDuTemps entrees)
+        {
+            var texte = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            Assert.That(texte, Is.Not.Null, "le fichier d'objets du jeu n'est pas à " + ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            var lu = Butin.Lire(texte.text);
+            var objets = ObjetsAuxNomsLesPlusLongs(lu);
+            Assert.That(objets, Has.Count.EqualTo(3), "le fichier d'objets du jeu n'a pas trois emplacements : la rangée n'est pas éprouvée sur trois objets");
+            Assert.That(rangee, Is.Not.Null, "l'écran n'a pas de rangée des objets gardés : les réglages du butin ne sont pas reliés");
+            rangee.Montrer(objets, objets[1], lu.Objets.Count, lu.Objets.Count, EcranDeMort.LigneDuChoix(entrees));
+            Assert.That(rangee.Visible, Is.True, "la rangée n'est pas montrée");
+            Assert.That(rangee.Objets, Has.Count.EqualTo(3), "la rangée ne montre pas ses trois objets");
+            Assert.That(rangee.IndiceDuChoix, Is.EqualTo(1), "la rangée n'entoure pas l'objet choisi");
+            return objets;
+        }
+
+        // Rouge d'abord : ce que `FautesDeLaRangee` voit sur une rangée montrée juste dans `cadre`. La rangée posée sur un panneau
+        // six fois plus étroit, un cadre allumé sur un objet qui n'est pas le choix, le cadre du choix éteint, un nom vide, un
+        // nom trois fois plus long, une rangée cachée sont tous vus. La rangée est cachée à la fin.
+        static void LaRangeeFautiveEstVue(RangeeDesObjetsGardes rangee, RectTransform cadre)
+        {
+            Assert.That(FautesDeLaRangee(rangee, cadre), Is.Empty, "la rangée juste est vue fautive : le contrôle ne prouve rien");
+            float large = cadre.rect.width;
+            cadre.sizeDelta = new Vector2(large / 6, 0);
+            var etroite = FautesDeLaRangee(rangee, cadre);
+            Assert.That(etroite.Any(f => f.Contains("sort du bloc") || f.Contains("sort du panneau")), Is.True,
+                "la rangée posée sur un panneau six fois plus étroit n'est pas vue hors du panneau :\n" + string.Join("\n", etroite));
+            cadre.sizeDelta = new Vector2(large, 0);
+            Assert.That(FautesDeLaRangee(rangee, cadre), Is.Empty, "la rangée n'est pas revenue à sa place avec le panneau");
+
+            int choix = rangee.IndiceDuChoix;
+            int autre = (choix + 1) % rangee.Objets.Count;
+            rangee.Cadres[autre].enabled = true;
+            Assert.That(FautesDeLaRangee(rangee, cadre).Any(f => f.Contains("allumé")), Is.True, "un cadre allumé sur un objet qui n'est pas le choix passe");
+            rangee.Cadres[autre].enabled = false;
+            rangee.Cadres[choix].enabled = false;
+            Assert.That(FautesDeLaRangee(rangee, cadre).Any(f => f.Contains("éteint")), Is.True, "le cadre du choix éteint passe");
+            rangee.Cadres[choix].enabled = true;
+
+            var nom = rangee.Noms[0];
+            string dit = nom.text;
+            nom.text = "";
+            Assert.That(FautesDeLaRangee(rangee, cadre).Any(f => f.Contains("vide")), Is.True, "un nom vide passe");
+            nom.text = dit + " " + dit + " " + dit;
+            Assert.That(FautesDeLaRangee(rangee, cadre).Any(f => f.Contains("revient à la ligne")), Is.True, "un nom trois fois plus long ne revient pas à la ligne");
+            nom.text = dit;
+            Assert.That(FautesDeLaRangee(rangee, cadre), Is.Empty, "la rangée n'est pas revenue à sa place avec ses noms");
+
+            rangee.Cacher();
+            Assert.That(FautesDeLaRangee(rangee, cadre), Is.Not.Empty, "une rangée cachée passe");
+        }
+
+        // Les contrôles du panneau avec la rangée : le bloc compte comme une bande, un compte de textes faux, un bloc hors du
+        // panneau et deux blocs l'un sur l'autre sont vus.
+        void LePanneauAvecLaRangeeEstJuge(string quoi, RectTransform cadre, RangeeDesObjetsGardes rangee, int attendus)
+        {
+            var textes = TextesSansLesNoms(cadre, rangee);
+            var blocs = new[] { rangee.Bloc };
+            SansFaute(FautesDuPanneau(quoi, cadre, textes, attendus, ToileDeLEcran(), blocs), quoi);
+            SansFaute(FautesDeLaRangee(rangee, cadre), quoi + ", la rangée");
+
+            Assert.That(FautesDuPanneau(quoi, cadre, textes, attendus + 1, ToileDeLEcran(), blocs), Is.Not.Empty, "un compte de textes faux passe");
+            Assert.That(FautesDuPanneau(quoi, cadre, textes, attendus, ToileDeLEcran(), new[] { rangee.Bloc, rangee.Bloc }).Any(f => f.Contains("chevauche")), Is.True,
+                "deux blocs l'un sur l'autre passent : un bloc ne compte pas comme une bande");
+            var dehors = Poser(new GameObject("Bloc hors du panneau", typeof(RectTransform))).GetComponent<RectTransform>();
+            dehors.SetParent(cadre.parent, false);
+            dehors.sizeDelta = new Vector2(cadre.rect.width * 2, 10);
+            Assert.That(FautesDuPanneau(quoi, cadre, textes, attendus, ToileDeLEcran(), new[] { dehors }).Any(f => f.Contains("Bloc hors du panneau sort du panneau")), Is.True,
+                "un bloc plus large que le panneau passe");
         }
 
         Vector2 ToileDeLEcran() => new Vector2(LARGEUR * temps.hauteurDeReference / HAUTEUR, temps.hauteurDeReference);
@@ -417,6 +586,78 @@ namespace Larsen.Tests
             cadre.sizeDelta = new Vector2(large / 6, 0);
             Assert.That(FautesDuPanneau("l'écran de fin étroit", cadre, textes, 7, ToileDeLEcran()).Any(f => f.Contains("revient à la ligne")), Is.True,
                 "un panneau étroit ne fait pas revenir une ligne à la ligne : le contrôle ne prouve rien");
+        }
+
+        // L'écran de mort avec la rangée des objets gardés, montrée au pire : trois objets aux noms les plus longs, le répertoire
+        // au plus grand, la ligne des touches du choix entière. Le panneau, la rangée et ses lignes tiennent ; la rangée est un
+        // bloc de la pile, entre le meilleur combo et le bouton.
+        [Test]
+        public void LePanneauDeLEcranDeMortAvecLaRangeeTientDansLaToileEtSesLignesDansLePanneau()
+        {
+            var noms = TroisEnnemisTests.CatalogueLivre().types.Select(t => t.nomALEcran).Append(reglagesDuBoss.nomALEcran).ToList();
+            var plusLong = noms.OrderByDescending(n => n.Length).First();
+            Assert.That(plusLong, Is.Not.Empty, "aucun nom d'ennemi : la preuve ne prouve rien");
+
+            var objet = Poser(new GameObject("Écran de mort d'essai"));
+            var morceau = Poser(new GameObject("Morceau d'essai", typeof(AudioSource)));
+            var corps = Poser(new GameObject("Héros d'essai"));
+            var horloge = morceau.AddComponent<HorlogeDuMorceau>();
+            horloge.reglages = temps;
+            var heros = corps.AddComponent<ControleDuHeros>();
+            heros.reglages = reglagesDuHeros;
+            heros.Recevoir(reglagesDuHeros.pointsDeVie, plusLong);
+            Assert.That(heros.Tombe, Is.True, "le héros n'est pas tombé : l'écran ne s'ouvre pas");
+            var mort = objet.AddComponent<EcranDeMort>();
+            mort.horloge = horloge;
+            mort.heros = heros;
+            mort.reglagesDuButin = butin;
+            mort.Avancer(0, false, false);
+            Assert.That(mort.Ouvert, Is.True, "l'écran de mort ne s'ouvre pas");
+            Assert.That(mort.Toile.gameObject.activeSelf, Is.True, "la toile de l'écran de mort est éteinte");
+            Assert.That(mort.Rangee, Is.Not.Null, "l'écran de mort n'a pas de rangée des objets gardés avec les réglages du butin");
+
+            mort.Salle.text = string.Format(BandeauDeLArene.PHRASE_DE_LA_SALLE, 12, 12);
+            mort.Salle.gameObject.SetActive(true);
+            mort.Meilleur.text = string.Format(EcranDeMort.PHRASE_DU_COMBO, 999);
+            MontrerTroisObjetsAuxNomsLesPlusLongs(mort.Rangee, mort.Entrees);
+            var cadre = mort.Panneau.rectTransform;
+            Assert.That(mort.Rangee.Bloc.GetSiblingIndex(), Is.GreaterThan(mort.Meilleur.rectTransform.GetSiblingIndex()), "la rangée est avant le meilleur combo");
+            Assert.That(mort.Rangee.Bloc.GetSiblingIndex(), Is.LessThan(mort.Bouton.rectTransform.GetSiblingIndex()), "la rangée est après le bouton");
+
+            // Les six textes d'avant, plus la ligne du répertoire et celle des touches ; les noms sont dans la rangée.
+            LePanneauAvecLaRangeeEstJuge("l'écran de mort avec la rangée", cadre, mort.Rangee, 8);
+            LaRangeeFautiveEstVue(mort.Rangee, cadre);
+        }
+
+        // L'écran de fin avec la rangée des objets gardés, montrée au pire, avec puis sans la ligne « Boss vaincu » : six ou sept
+        // textes d'avant, plus la ligne du répertoire et celle des touches.
+        [Test]
+        public void LePanneauDeLEcranDeFinAvecLaRangeeTientDansLaToileEtSesLignesDansLePanneau()
+        {
+            var objet = Poser(new GameObject("Écran de fin d'essai"));
+            var morceau = Poser(new GameObject("Morceau d'essai", typeof(AudioSource)));
+            var horloge = morceau.AddComponent<HorlogeDuMorceau>();
+            horloge.reglages = temps;
+            var fin = objet.AddComponent<EcranDeFin>();
+            fin.horloge = horloge;
+            fin.reglagesDuButin = butin;
+            fin.Construire();
+            Assert.That(fin.Toile, Is.Not.Null, "l'écran de fin n'a pas de toile");
+            fin.Toile.gameObject.SetActive(true);
+            fin.Actualiser();
+            Assert.That(fin.Rangee, Is.Not.Null, "l'écran de fin n'a pas de rangée des objets gardés avec les réglages du butin");
+            fin.Salles.text = string.Format(EcranDeFin.PHRASE_DES_SALLES, 12);
+            fin.Duree.text = string.Format(EcranDeFin.PHRASE_DE_LA_DUREE, 123, 45);
+            fin.Meilleur.text = string.Format(EcranDeFin.PHRASE_DU_COMBO, 999);
+            MontrerTroisObjetsAuxNomsLesPlusLongs(fin.Rangee, fin.Entrees);
+            var cadre = fin.Panneau.rectTransform;
+            Assert.That(fin.Rangee.Bloc.GetSiblingIndex(), Is.GreaterThan(fin.Meilleur.rectTransform.GetSiblingIndex()), "la rangée est avant le meilleur combo");
+            Assert.That(fin.Rangee.Bloc.GetSiblingIndex(), Is.LessThan(fin.Bouton.rectTransform.GetSiblingIndex()), "la rangée est après le bouton");
+
+            LePanneauAvecLaRangeeEstJuge("la run finie avec la rangée", cadre, fin.Rangee, 8);
+            fin.LigneDuBoss.gameObject.SetActive(true);
+            LePanneauAvecLaRangeeEstJuge("la run finie sur un boss avec la rangée", cadre, fin.Rangee, 9);
+            LaRangeeFautiveEstVue(fin.Rangee, cadre);
         }
 
         // La pause, par les contrôles de `EcranDuTempsTests` : le panneau des lignes, avec ou sans l'équipement relié, puis la
@@ -624,7 +865,9 @@ namespace Larsen.Tests
         float minimale;
 
         // Pose les écrans que la scène de base n'a pas : les jauges, le compteur du combo, le bandeau, le panneau des commandes,
-        // la carte du butin, l'écran de mort et la pause, tous reliés au héros, à la salle, à la run et au boss de l'essai.
+        // la carte du butin, l'écran de mort et la pause, tous reliés au héros, à la salle, à la run et au boss de l'essai ;
+        // l'écran de mort et l'écran de fin de la base reçoivent les réglages du butin, qui leur donnent la rangée des objets
+        // gardés.
         void Monter()
         {
             minimale = TrancheEn1280x800Tests.TailleMinimaleDuTexte();
@@ -672,13 +915,16 @@ namespace Larsen.Tests
             mort.relance = relance;
             mort.run = run;
             mort.boss = boss;
+            mort.reglagesDuButin = reglagesDuButin;
+            fin.reglagesDuButin = reglagesDuButin;
 
-            pause = Poser(new GameObject("Pause d'essai")).AddComponent<EcranDuTemps>();
+            pause =Poser(new GameObject("Pause d'essai")).AddComponent<EcranDuTemps>();
             pause.horloge = horloge;
             pause.heros = controle;
             pause.combo = combo;
             pause.equipement = equipement;
             pause.reglagesDuButin = reglagesDuButin;
+            pause.run = run;
             pause.Quitter = () => { };
 
             mots.boss = boss;
@@ -690,6 +936,31 @@ namespace Larsen.Tests
         {
             vueDuCompteur.transform.position = controle.transform.position + new Vector3(0, 12, -12);
             vueDuCompteur.transform.LookAt(controle.transform);
+        }
+
+        // Le héros porte trois objets, un par emplacement, dont un légendaire : à la fin de la run, la rangée des objets gardés
+        // en montre trois. À faire une fois la run partie, qui adopte l'équipement du héros.
+        void PorterTroisObjets()
+        {
+            var objets = new[] { Butin.Trouver("hache-du-grand-ampli"), Butin.Trouver("broigne-a-fusibles"), Butin.Trouver("perle-de-verre") };
+            foreach (var objet in objets)
+            {
+                Assert.That(objet, Is.Not.Null, "un objet du jeu n'est pas dans le fichier d'objets");
+                equipement.Echanger(objet.Emplacement, objet);
+            }
+            Assert.That(objets.Select(o => o.Emplacement).Distinct().Count(), Is.EqualTo(3), "les trois objets ne sont pas de trois emplacements");
+            Assert.That(objets.Any(o => o.Rarete == Rarete.Legendaire), Is.True, "aucun des trois objets n'est légendaire");
+            Assert.That(equipement.Equipement.Portes, Is.EquivalentTo(objets), "le héros ne porte pas les trois objets");
+        }
+
+        // Les textes de la rangée des objets gardés de l'écran `ecran`, qui doit la montrer avec trois objets : la ligne du
+        // répertoire, celle des touches du choix, puis le nom de chaque objet.
+        static Text[] TextesDeLaRangee(RangeeDesObjetsGardes rangee, string ecran)
+        {
+            Assert.That(rangee, Is.Not.Null, ecran + " n'a pas de rangée des objets gardés : ses réglages du butin ne sont pas reliés");
+            Assert.That(rangee.Visible, Is.True, "la rangée des objets gardés de " + ecran + " n'est pas montrée");
+            Assert.That(rangee.Objets, Has.Count.EqualTo(3), "la rangée des objets gardés de " + ecran + " ne montre pas les trois objets portés");
+            return new[] { rangee.Repertoire, rangee.Touches }.Concat(rangee.Noms).ToArray();
         }
 
         // Une image de chaque écran, sur un écran de 1280 × 800.
@@ -833,43 +1104,58 @@ namespace Larsen.Tests
         public void ALaMortLesTextesSontALaTailleMinimale()
         {
             Monter();
+            UtiliserUnFichierDuJoueur(null);
             EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            PorterTroisObjets();
             var nom = TroisEnnemisTests.CatalogueLivre().types[0].nomALEcran;
             controle.Recevoir(reglages.pointsDeVie, nom);
             Assert.That(controle.Tombe, Is.True, "le héros n'est pas tombé");
             Rafraichir();
             Assert.That(mort.Ouvert, Is.True, "l'écran de mort ne s'ouvre pas");
-            Verifier("la mort", mort.Titre, mort.Salle, mort.Coup, mort.Meilleur, mort.Bouton, mort.Aide);
+            Verifier("la mort", new[] { mort.Titre, mort.Salle, mort.Coup, mort.Meilleur, mort.Bouton, mort.Aide }.Concat(TextesDeLaRangee(mort.Rangee, "l'écran de mort")).ToArray());
         }
 
         [Test]
         public void ALaFinLesTextesSontALaTailleMinimale()
         {
             Monter();
+            UtiliserUnFichierDuJoueur(null);
             EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            PorterTroisObjets();
             FinirLaRunParLeCoeur();
             Rafraichir();
             Assert.That(fin.Ouvert, Is.True, "l'écran de fin ne s'ouvre pas");
-            Verifier("la fin", fin.Titre, fin.Salles, fin.Duree, fin.Meilleur, fin.Bouton, fin.Aide);
+            Verifier("la fin", new[] { fin.Titre, fin.Salles, fin.Duree, fin.Meilleur, fin.Bouton, fin.Aide }.Concat(TextesDeLaRangee(fin.Rangee, "l'écran de fin")).ToArray());
         }
 
         [Test]
-        public void SousLaPauseEtSurSaPageDesCommandesLesTextesSontALaTailleMinimale()
+        public void SousLaPauseEtSurSesPagesLesTextesSontALaTailleMinimale()
         {
             Monter();
+            UtiliserUnFichierDuJoueur(null);
             EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
             pause.Ouvrir();
             Rafraichir();
             Assert.That(pause.Ouvert, Is.True, "la pause ne s'ouvre pas");
             Assert.That(pause.PageOuverte, Is.False);
             Verifier("la pause", pause.Titre, pause.PhraseDuCombat, pause.Emplacements, pause.NomDeLaLigne(LigneDeLEcran.Tolerance), pause.PhraseDeLaLigne(LigneDeLEcran.Tolerance),
-                pause.NomDeLaLigne(LigneDeLEcran.RetardDuSon), pause.NomDeLaLigne(LigneDeLEcran.Quitter), pause.Aide);
+                pause.NomDeLaLigne(LigneDeLEcran.RetardDuSon), pause.NomDeLaLigne(LigneDeLEcran.Repertoire), pause.NomDeLaLigne(LigneDeLEcran.Quitter), pause.Aide);
 
             pause.OuvrirLaPage();
             Rafraichir();
             Assert.That(pause.PageOuverte, Is.True, "la page des commandes ne s'ouvre pas");
             Assert.That(pause.TextesDeLaPage, Is.Not.Empty, "la page n'a aucun texte : la preuve ne prouve rien");
             Verifier("la page des commandes", new[] { pause.TitreDeLaPage, pause.RetourDeLaPage }.Concat(pause.TextesDeLaPage).ToArray());
+
+            // La page du répertoire, aux noms des objets connus : ceux des objets inconnus sont vides, donc non comptés.
+            pause.FermerLaPage();
+            pause.OuvrirLaPageDuRepertoire();
+            Rafraichir();
+            Assert.That(pause.PageDuRepertoireOuverte, Is.True, "la page du répertoire ne s'ouvre pas");
+            var noms = pause.NomsDuRepertoire.Where(n => n.text.Length > 0).ToArray();
+            Assert.That(noms, Is.Not.Empty, "la page n'a aucun nom d'objet connu : la preuve ne prouve rien");
+            Assert.That(noms.Length, Is.LessThan(pause.NomsDuRepertoire.Count), "la page n'a aucun objet inconnu : la preuve ne prouve pas les cases sans nom");
+            Verifier("la page du répertoire", new[] { pause.TitreDuRepertoire, pause.CompteDuRepertoire, pause.RetourDuRepertoire }.Concat(noms).ToArray());
         }
     }
 }
