@@ -225,7 +225,16 @@ namespace Larsen.Coeur.Tests
             yield return Cas("connu os-grave\ngarde hache-rouillee\n# deux gardes\ngarde fendoir-hurlant\n", 4, "arme", "hache-rouillee", "fendoir-hurlant", "ligne 2").SetName("DeuxGardesDuMemeEmplacementSontRefuses");
             yield return Cas("garde os-grave\ngarde marteau-ampli\ngarde lame-de-cable\n", 3, "arme", "marteau-ampli", "lame-de-cable", "ligne 2").SetName("DeuxGardesDuMemeEmplacementApresUnAutreSontRefuses");
 
-            yield return Cas("connu hache-rouillee\nvaleur 2\n", 2, "« valeur »", "inconnue", "connu", "garde", "victoires", "contrainte").SetName("LeMessageDUneCleInconnueNommeLesQuatreCles");
+            yield return Cas("connu hache-rouillee\nvaleur 2\n", 2, "« valeur »", "inconnue", "connu", "garde", "victoires", "contrainte", "lieu").SetName("LeMessageDUneCleInconnueNommeLesCinqCles");
+            yield return Cas("connu hache-rouillee\nLieu orgues\n", 2, "« Lieu »", "inconnue").SetName("UneCleLieuEnMajusculeEstRefusee");
+
+            yield return Cas("connu hache-rouillee\nlieu\n", 2, "lieu", "nom").SetName("UneLigneLieuSansNomEstRefusee");
+            yield return Cas("connu hache-rouillee\nlieu   # rien\n", 2, "lieu", "nom").SetName("UneLigneLieuSansNomAvantUnCommentaireEstRefusee");
+            yield return Cas("connu hache-rouillee\nlieu orgues fonderie\n", 2, "lieu", "2 lieux", "un seul nom").SetName("UneLigneLieuAvecDeuxNomsEstRefusee");
+            yield return Cas("connu hache-rouillee\nlieu orgues!\n", 2, "« orgues! »", "mal écrit").SetName("UnLieuMalEcritEstRefuse");
+            yield return Cas("lieu orgues\nconnu hache-rouillee\n\nlieu fonderie\n", 4, "lieu", "deux fois", "ligne 1").SetName("UnLieuDonneDeuxFoisEstRefuse");
+            yield return Cas("lieu orgues\nconnu hache-rouillee\nlieu orgues\n", 3, "lieu", "deux fois", "ligne 1").SetName("LeMemeLieuDonneDeuxFoisEstRefuse");
+            yield return Cas("lieu orgues\n", -1, "aucun objet connu").SetName("UnLieuSansObjetEstRefuse");
 
             yield return Cas("connu hache-rouillee\nvictoires\n", 2, "victoires", "valeur").SetName("UneLigneVictoiresSansValeurEstRefusee");
             yield return Cas("victoires 1 2\nconnu hache-rouillee\n", 1, "victoires", "une seule valeur").SetName("UneLigneVictoiresAvecDeuxValeursEstRefusee");
@@ -383,10 +392,12 @@ namespace Larsen.Coeur.Tests
             string texte = ancien.Ecrire();
 
             Assert.That(neuf.Ecrire(), Is.EqualTo(texte));
-            Assert.That(texte, Does.Not.Contain("victoires").And.Not.Contain("contrainte"));
+            Assert.That(texte, Does.Not.Contain("victoires").And.Not.Contain("contrainte").And.Not.Contain("lieu"));
             Assert.That(EtatDuJoueur.Lire(texte, butin).Ecrire(), Is.EqualTo(texte), "un état écrit avant se relit tel quel");
             Assert.That(ancien.Victoires, Is.EqualTo(0));
             Assert.That(ancien.Contraintes, Is.Empty);
+            Assert.That(ancien.Lieu, Is.Null);
+            Assert.That(EtatDuJoueur.Lire(texte, butin).Lieu, Is.Null, "un état écrit avant n'a choisi aucun lieu");
             Assert.That(Noms(neuf.Repertoire), Is.EqualTo(Noms(ancien.Repertoire)));
             Assert.That(Noms(neuf.Gardes), Is.EqualTo(Noms(ancien.Gardes)));
         }
@@ -396,6 +407,7 @@ namespace Larsen.Coeur.Tests
         {
             Assert.That(EtatDuJoueur.CleVictoires, Is.EqualTo("victoires"));
             Assert.That(EtatDuJoueur.CleContrainte, Is.EqualTo("contrainte"));
+            Assert.That(EtatDuJoueur.CleLieu, Is.EqualTo("lieu"));
         }
 
         [Test]
@@ -613,7 +625,130 @@ namespace Larsen.Coeur.Tests
             Assert.That(sans.Message, Does.Contain("victoire"));
             Assert.That(sansVictoire.Prendre(new string[0]).Contraintes, Is.Empty, "sans victoire, une liste vide passe");
         }
-    
+
+        // ------------------------------- le lieu choisi
+
+        private static string CheminDeLaRunALieux => Path.Combine(DossierDuCoeur.Racine(), "runs", "essai-lieux.txt");
+
+        [Test]
+        public void LeLieuChoisiSEcritApresLesContraintesEtSeRelitALIdentique()
+        {
+            Butin butin = ButinDEssai();
+            EtatDuJoueur etat = AvecVictoires(butin, 2, "halte-seche").ChoisirLeLieu("orgues");
+
+            string texte = etat.Ecrire();
+            EtatDuJoueur relu = EtatDuJoueur.Lire(texte, butin);
+
+            Assert.That(texte, Is.EqualTo(EtatDuJoueur.Depart(butin).Ecrire() + "victoires 2\ncontrainte halte-seche\nlieu orgues\n"));
+            Assert.That(relu.Lieu, Is.EqualTo("orgues"));
+            Assert.That(relu.Victoires, Is.EqualTo(2));
+            Assert.That(relu.Contraintes, Is.EqualTo(new[] { "halte-seche" }));
+            Assert.That(relu.Ecrire(), Is.EqualTo(texte), "l'état se réécrit à l'identique");
+        }
+
+        [Test]
+        public void UnLieuSansVictoireNiContrainteSEcritSeulApresLesObjets()
+        {
+            Butin butin = ButinDEssai();
+
+            EtatDuJoueur etat = EtatDuJoueur.Depart(butin).ChoisirLeLieu("fonderie");
+
+            Assert.That(etat.Ecrire(), Is.EqualTo(EtatDuJoueur.Depart(butin).Ecrire() + "lieu fonderie\n"), "choisir un lieu ne demande aucune victoire");
+            Assert.That(EtatDuJoueur.Lire("lieu orgues\n# en tête\nconnu hache-rouillee\n", butin).Ecrire(), Is.EqualTo("connu hache-rouillee\nlieu orgues\n"),
+                "la ligne lieu se lit à n'importe quelle place et s'écrit à la fin");
+        }
+
+        [Test]
+        public void ChoisirLeLieuGardeToutLeResteEtNullRetireLeChoix()
+        {
+            Butin butin = ButinDEssai();
+            var connus = new List<Objet>(butin.Depart);
+            connus.AddRange(Trouves(butin, "os-grave"));
+            var etat = new EtatDuJoueur(butin, connus, Trouves(butin, "marteau-ampli"), 3, new[] { "coups-lourds" });
+
+            EtatDuJoueur choisi = etat.ChoisirLeLieu("orgues");
+
+            Assert.That(choisi, Is.Not.SameAs(etat));
+            Assert.That(choisi.Lieu, Is.EqualTo("orgues"));
+            Assert.That(choisi.Victoires, Is.EqualTo(3));
+            Assert.That(choisi.Contraintes, Is.EqualTo(new[] { "coups-lourds" }));
+            Assert.That(Noms(choisi.Repertoire), Is.EqualTo(Noms(etat.Repertoire)));
+            Assert.That(Noms(choisi.Gardes), Is.EqualTo(Noms(etat.Gardes)));
+            Assert.That(etat.Lieu, Is.Null, "l'état d'origine ne change pas");
+            Assert.That(choisi.ChoisirLeLieu(null).Lieu, Is.Null);
+            Assert.That(choisi.ChoisirLeLieu(null).Ecrire(), Is.EqualTo(etat.Ecrire()), "sans lieu, l'état s'écrit comme avant");
+        }
+
+        [Test]
+        public void PrendreGardeLeLieuChoisi()
+        {
+            Butin butin = ButinDEssai();
+            EtatDuJoueur etat = AvecVictoires(butin, 2).ChoisirLeLieu("orgues");
+
+            Assert.That(etat.Prendre(Contraintes).Lieu, Is.EqualTo("orgues"));
+            Assert.That(etat.Prendre(new string[0]).Lieu, Is.EqualTo("orgues"));
+        }
+
+        [Test]
+        public void LeConstructeurRefuseUnLieuMalEcrit()
+        {
+            Butin butin = ButinDEssai();
+
+            Assert.Throws<ArgumentException>(() => new EtatDuJoueur(butin, butin.Depart, new Objet[0], 0, new string[0], ""));
+            Assert.Throws<ArgumentException>(() => new EtatDuJoueur(butin, butin.Depart, new Objet[0], 0, new string[0], "les orgues"));
+            Assert.Throws<ArgumentException>(() => EtatDuJoueur.Depart(butin).ChoisirLeLieu("orgues!"));
+            Assert.That(new EtatDuJoueur(butin, butin.Depart, new Objet[0], 0, new string[0], null).Lieu, Is.Null);
+        }
+
+        [Test]
+        public void LaLectureSansPlanNeJugePasLeLieu()
+        {
+            Butin butin = ButinDEssai();
+
+            Assert.That(EtatDuJoueur.Lire("connu hache-rouillee\nlieu nulle-part\n", butin).Lieu, Is.EqualTo("nulle-part"));
+        }
+
+        [Test]
+        public void LaLectureAvecLePlanAccepteSesLieux()
+        {
+            Butin butin = ButinDEssai();
+            PlanDeRun plan = PlanDeRun.LireFichier(CheminDeLaRunALieux);
+
+            foreach (LieuDeRun lieu in plan.Lieux)
+            {
+                string texte = $"connu hache-rouillee\nlieu {lieu.Nom}\n";
+                EtatDuJoueur etat = EtatDuJoueur.Lire(texte, butin, plan);
+                Assert.That(etat.Lieu, Is.EqualTo(lieu.Nom));
+                Assert.That(etat.Ecrire(), Is.EqualTo(texte));
+            }
+            Assert.That(plan.Lieux, Has.Count.EqualTo(2), "deux lieux lus : le contrôle a porté");
+        }
+
+        [Test]
+        public void LaLectureAvecLePlanRefuseUnLieuQuIlNeDeclarePas()
+        {
+            Butin butin = ButinDEssai();
+            PlanDeRun plan = PlanDeRun.LireFichier(CheminDeLaRunALieux);
+
+            EtatRefuse refus = Assert.Throws<EtatRefuse>(() => EtatDuJoueur.Lire("connu hache-rouillee\n# le lieu\nlieu cathedrale\n", butin, plan))!;
+
+            Assert.That(refus.Ligne, Is.EqualTo(3), refus.Raison);
+            Assert.That(refus.Raison, Does.Contain("« cathedrale »").And.Contain("ne le déclare pas").And.Contain("fonderie").And.Contain("orgues"));
+        }
+
+        [Test]
+        public void LaLectureAvecUnPlanSansLieuRefuseToutLieu()
+        {
+            Butin butin = ButinDEssai();
+            PlanDeRun plan = RunsDEssai.Plan();
+
+            EtatRefuse refus = Assert.Throws<EtatRefuse>(() => EtatDuJoueur.Lire("connu hache-rouillee\nlieu fonderie\n", butin, plan))!;
+
+            Assert.That(refus.Ligne, Is.EqualTo(2), refus.Raison);
+            Assert.That(refus.Raison, Does.Contain("« fonderie »").And.Contain("n'en déclare aucun"));
+            Assert.That(EtatDuJoueur.Lire("connu hache-rouillee\n", butin, plan).Lieu, Is.Null, "sans ligne lieu, l'état se lit avec un plan sans lieu");
+        }
+
         // ------------------------------- l'état que laisse une run
 
         // Le fichier de run d'essai sans sa ligne `boss` : la run finit après sa dernière série.
