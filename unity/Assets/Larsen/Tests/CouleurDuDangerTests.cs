@@ -125,7 +125,7 @@ namespace Larsen.Tests
         // Les champs publics de type `Color`, ou tableau de `Color` (une couleur par rareté), d'un asset de réglage, lus par
         // réflexion : un champ ajouté plus tard entre tout seul. Un champ d'une classe sérialisable du jeu (une ambiance) est
         // lu de même, ses couleurs nommées « <champ> <couleur> ».
-        static IEnumerable<(string ou, Color couleur)> CouleursDuReglage(string chemin)
+        public static IEnumerable<(string ou, Color couleur)> CouleursDuReglage(string chemin)
         {
             var reglage = AssetDatabase.LoadMainAssetAtPath(chemin);
             Assert.That(reglage, Is.Not.Null, "le réglage n'est pas à " + chemin);

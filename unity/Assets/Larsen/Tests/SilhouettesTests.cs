@@ -26,7 +26,7 @@ namespace Larsen.Tests
         static readonly Vector3 AILLEURS = new Vector3(-300, 0, -300);
 
         // Les trois vues : les deux axes du monde que la vue garde, à plat.
-        static readonly (string nom, Vector3 droite, Vector3 haut)[] VUES =
+        public static readonly (string nom, Vector3 droite, Vector3 haut)[] VUES =
         {
             ("de face", Vector3.right, Vector3.up),
             ("de côté", Vector3.forward, Vector3.up),
@@ -72,7 +72,7 @@ namespace Larsen.Tests
 
         // La silhouette d'un corps sous une vue : vrai pour chaque case de la grille que l'une de ses formes couvre. Le
         // milieu de la grille est le milieu de son corps.
-        static bool[,] Silhouette(Component ennemi, Vector3 droite, Vector3 haut)
+        public static bool[,] Silhouette(Component ennemi, Vector3 droite, Vector3 haut)
         {
             var grille = new bool[CASES, CASES];
             var origine = ennemi.transform.position;
@@ -112,7 +112,7 @@ namespace Larsen.Tests
 
         static float Cote(Vector2 p, Vector2 a, Vector2 b) => (p.x - b.x) * (a.y - b.y) - (a.x - b.x) * (p.y - b.y);
 
-        static int Surface(bool[,] grille) => grille.Cast<bool>().Count(c => c);
+        public static int Surface(bool[,] grille) => grille.Cast<bool>().Count(c => c);
 
         // La part de la surface réunie des deux silhouettes qu'elles ont en commun : 1 quand elles sont la même, 0 quand
         // elles ne se touchent pas. Deux silhouettes vides ne prouvent rien : c'est une erreur.
@@ -131,7 +131,7 @@ namespace Larsen.Tests
             return (float)commune / reunie;
         }
 
-        static bool SortDeLaGrille(bool[,] grille)
+        public static bool SortDeLaGrille(bool[,] grille)
         {
             for (int i = 0; i < CASES; i++)
                 if (grille[i, 0] || grille[i, CASES - 1] || grille[0, i] || grille[CASES - 1, i]) return true;
