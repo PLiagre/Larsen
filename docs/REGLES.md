@@ -6462,7 +6462,8 @@ prend ou les laisse (« Les contraintes »).
   départ du héros, à l'opposé des portes, à `ecartEntreLesPierres` l'une de
   l'autre, au sol du cercle de départ (`PierresDesContraintes.Places`). Dans
   l'arène, elles se tiennent entre le cercle de départ et le cercle du boss, sans
-  couper ni l'un ni l'autre, ni le mannequin, ni la place de départ, ni l'étal ; le
+  couper ni l'un ni l'autre, même à l'œil (une pierre dressée devant un cercle
+  le cacherait par son sommet), ni le mannequin, ni la place de départ, ni l'étal ; le
   héros à sa place de départ n'en a aucune à portée, il s'en approche.
 - **Comment elles se voient.** Chaque pierre est une forme simple, sans collision
   ni ombre portée, de `largeurDUnePierre` le long du rang, `hauteurDUnePierre` de
@@ -6616,10 +6617,10 @@ test garde ce tableau égal à l'asset.
 | épaisseur du plateau de l'étal | `epaisseurDuPlateau` | 0,1 m |
 | débord du plateau autour des objets | `debordDuPlateau` | 0,4 m |
 | de la place de départ au milieu du rang des pierres, à l'opposé des portes | `distanceDesPierres` | 2 m |
-| écart entre deux pierres, de centre à centre | `ecartEntreLesPierres` | 1,1 m |
-| largeur d'une pierre, le long du rang | `largeurDUnePierre` | 0,5 m |
-| hauteur d'une pierre | `hauteurDUnePierre` | 1,2 m |
-| épaisseur d'une pierre, en travers du rang | `epaisseurDUnePierre` | 0,3 m |
+| écart entre deux pierres, de centre à centre | `ecartEntreLesPierres` | 0,7 m |
+| largeur d'une pierre, le long du rang | `largeurDUnePierre` | 0,35 m |
+| hauteur d'une pierre | `hauteurDUnePierre` | 0,9 m |
+| épaisseur d'une pierre, en travers du rang | `epaisseurDUnePierre` | 0,25 m |
 | note qui sonne quand une contrainte est prise | `frequenceDeLaNotePrise` | 783,99 Hz |
 | note qui sonne quand une contrainte est laissée | `frequenceDeLaNoteLaissee` | 392 Hz |
 | rapport du partiel des notes des pierres | `rapportDuPartielDesPierres` | 1,5 × la note |

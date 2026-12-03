@@ -28,7 +28,8 @@ namespace Larsen.Tests
     //     couvre pas le héros ; à la place de départ, pas non plus le disque autour de lui. Un objet posé sur la Vie, la
     //     carte, la bourse, le héros ou hors de l'écran est vu fautif.
     //   - Les pierres des contraintes, posées comme elles se posent (`PierresDesContraintes.Places`), le héros à sa place de
-    //     départ : chaque pierre se voit en entier dans l'écran, sous aucun écran (carte comprise), sans couvrir le héros ;
+    //     départ : chaque pierre se voit en entier dans l'écran, sous aucun écran (carte comprise), sans couvrir le héros
+    //     ni, à l'œil, les deux cercles (ses coins suivis le long du regard jusqu'au sol restent hors d'eux) ;
     //     au sol, aucune ne coupe les deux cercles, le mannequin, la place de départ ni l'étal, ni n'est à portée dès la
     //     place de départ. Une pierre posée sur un de ces obstacles est vue fautive.
     //   - `Placer` est prouvée seule, sur de petits rectangles : le centre sur le point, ramené dans l'écran à la marge, descendu
@@ -462,28 +463,57 @@ namespace Larsen.Tests
         // rang, de sa hauteur et de son épaisseur en travers, projetés par la caméra.
         internal Rect RectangleDUnePierre(Camera vue, ControleDeLaSalle salle, Vector3 depart, Vector3 place, int largeur, int hauteur)
         {
-            var (long_, travers) = AxesDUnePierre(salle, depart);
-            var centre = place + Vector3.up * (reglagesDeLaRun.hauteurDUnePierre / 2);
             float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
-            foreach (int sx in new[] { -1, 1 })
-                foreach (int sy in new[] { -1, 1 })
-                    foreach (int sz in new[] { -1, 1 })
-                    {
-                        var coin = centre + long_ * (sx * reglagesDeLaRun.largeurDUnePierre / 2) + Vector3.up * (sy * reglagesDeLaRun.hauteurDUnePierre / 2)
-                            + travers * (sz * reglagesDeLaRun.epaisseurDUnePierre / 2);
-                        Assert.That(vue.worldToCameraMatrix.MultiplyPoint(coin).z, Is.LessThan(-vue.nearClipPlane), "une pierre est derrière la caméra");
-                        var point = PanneauDesCommandes.PointALEcran(vue, largeur, hauteur, coin);
-                        xMin = Mathf.Min(xMin, point.x);
-                        yMin = Mathf.Min(yMin, point.y);
-                        xMax = Mathf.Max(xMax, point.x);
-                        yMax = Mathf.Max(yMax, point.y);
-                    }
+            foreach (var coin in CoinsDUnePierre(AxesDUnePierre(salle, depart), place))
+            {
+                Assert.That(vue.worldToCameraMatrix.MultiplyPoint(coin).z, Is.LessThan(-vue.nearClipPlane), "une pierre est derrière la caméra");
+                var point = PanneauDesCommandes.PointALEcran(vue, largeur, hauteur, coin);
+                xMin = Mathf.Min(xMin, point.x);
+                yMin = Mathf.Min(yMin, point.y);
+                xMax = Mathf.Max(xMax, point.x);
+                yMax = Mathf.Max(yMax, point.y);
+            }
             return Rect.MinMaxRect(xMin, yMin, xMax, yMax);
         }
 
+        // Les huit coins de la forme de la pierre posée sur `place`, debout sur le sol.
+        List<Vector3> CoinsDUnePierre((Vector3 long_, Vector3 travers) axes, Vector3 place)
+        {
+            var centre = place + Vector3.up * (reglagesDeLaRun.hauteurDUnePierre / 2);
+            var coins = new List<Vector3>();
+            foreach (int sx in new[] { -1, 1 })
+                foreach (int sy in new[] { -1, 1 })
+                    foreach (int sz in new[] { -1, 1 })
+                        coins.Add(centre + axes.long_ * (sx * reglagesDeLaRun.largeurDUnePierre / 2) + Vector3.up * (sy * reglagesDeLaRun.hauteurDUnePierre / 2)
+                            + axes.travers * (sz * reglagesDeLaRun.epaisseurDUnePierre / 2));
+            return coins;
+        }
+
+        // Les cercles que la pierre posée sur `place` couvre à l'œil : un coin de sa forme, suivi le long du regard de la
+        // caméra (`regard`) jusqu'au sol de la pierre, tombe dans un cercle, à son rayon ou en deçà. Une pierre dressée devant
+        // un cercle le cache ainsi par son sommet, même quand son pied est dehors. Vide quand elle n'en couvre aucun.
+        List<string> CerclesCouvertsALOeil(string quoi, Vector3 regard, Vector3 place, (Vector3 long_, Vector3 travers) axes, IEnumerable<(string nom, Vector3 centre, float rayon)> cercles)
+        {
+            Assert.That(regard.y, Is.LessThan(0), "la caméra ne regarde pas le sol : la preuve ne prouve rien");
+            var fautes = new List<string>();
+            foreach (var (nom, centre, rayon) in cercles)
+            {
+                float plusPres = float.MaxValue;
+                foreach (var coin in CoinsDUnePierre(axes, place))
+                {
+                    var auSol = coin + regard * ((coin.y - place.y) / -regard.y);
+                    var ecart = auSol - centre;
+                    ecart.y = 0;
+                    plusPres = Mathf.Min(plusPres, ecart.magnitude);
+                }
+                if (plusPres <= rayon) fautes.Add(quoi + " couvre à l'œil " + nom + " : un coin vu au sol à " + plusPres.ToString("0.###") + " m de son centre, son rayon est " + rayon.ToString("0.###") + " m");
+            }
+            return fautes;
+        }
+
         // Le héros à sa place de départ : chaque pierre se voit en entier dans l'écran, sous aucun écran (la Vie, l'Ultime, le
-        // bandeau, la rangée du combo, les cases, la bourse, la carte qui se montre devant une pierre), et ne couvre ni le
-        // héros, ni ses pieds, ni sa tête. Les pierres se tiennent entre les deux cercles, près du héros : son disque de sol
+        // bandeau, la rangée du combo, les cases, la bourse, la carte qui se montre devant une pierre), ne couvre ni le
+        // héros, ni ses pieds, ni sa tête, ni, à l'œil, le cercle de départ ou celui du boss. Les pierres se tiennent entre les deux cercles, près du héros : son disque de sol
         // couvre déjà les cercles, il n'est pas une zone qu'elles évitent.
         [TestCase(1280, 720, TestName = "LesPierresSeVoientEnEntier_1280x720")]
         [TestCase(1600, 900, TestName = "LesPierresSeVoientEnEntier_1600x900")]
@@ -498,15 +528,33 @@ namespace Larsen.Tests
             {
                 var places = PlacesDesPierres(salle, depart, nombre);
                 var zones = ZonesSurLEtal(largeur, hauteur);
+                var boss = CompteurDuComboTests.Premier<ControleDuBoss>(salle.gameObject.scene);
+                var cercles = new List<(string nom, Vector3 centre, float rayon)>
+                {
+                    ("le cercle de départ", salle.depart.position, salle.reglages.rayonDuDepart),
+                    ("le cercle du boss", boss.cercle.position, salle.reglages.rayonDuDepart),
+                };
+                var axes = AxesDUnePierre(salle, depart);
                 var fautes = new List<string>();
                 for (int i = 0; i < places.Count; i++)
                 {
                     var rectangle = RectangleDUnePierre(vue, salle, depart, places[i], largeur, hauteur);
                     Assert.That(rectangle.width, Is.GreaterThan(0), "la pierre " + i + " n'a pas de taille à l'écran : la preuve ne prouve rien");
                     fautes.AddRange(PlaceDeLaCarteEtDesCasesTests.Fautes("la pierre " + i, rectangle, zones, pivot, autour.Take(2).ToList(), largeur, hauteur));
+                    fautes.AddRange(CerclesCouvertsALOeil("la pierre " + i, vue.transform.forward, places[i], axes, cercles));
                     vues++;
                 }
                 Assert.That(fautes, Is.Empty, "à " + largeur + " × " + hauteur + " :\n" + string.Join("\n", fautes));
+
+                // Rouge d'abord : une pierre posée au pied de chaque cercle, dehors au sol, le couvre à l'œil par son sommet.
+                foreach (var (nom, centre, rayon) in cercles)
+                {
+                    var versLeCercle = new Vector3(vue.transform.forward.x, 0, vue.transform.forward.z).normalized;
+                    var devant = centre - versLeCercle * (rayon + reglagesDeLaRun.epaisseurDUnePierre);
+                    devant.y = places[0].y;
+                    var couverts = CerclesCouvertsALOeil("une pierre devant " + nom, vue.transform.forward, devant, axes, cercles);
+                    Assert.That(couverts.Any(f => f.Contains(nom)), Is.True, "une pierre dressée devant " + nom + " ne le couvre pas à l'œil : " + string.Join("\n", couverts));
+                }
             });
             Assert.That(vues, Is.EqualTo(nombre), "toutes les pierres n'ont pas été vues : la preuve ne prouve rien");
         }

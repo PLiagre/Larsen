@@ -148,6 +148,15 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-etal-nouveau", "b-mort-je-garde", "c-depart-case-pleine", "d-pause-repertoire" }));
         }
 
+        // Les contraintes : les quatre pierres éteintes devant le cercle, puis la deuxième allumée avec sa carte, puis la troisième
+        // prise et la pause qui dit les deux ; chacun reprend le fichier du joueur et les pierres que le précédent a laissés.
+        [Test]
+        public void LeGroupeContraintesJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("contraintes").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-pierres-eteintes", "b-pierre-allumee-carte", "c-pause-contraintes" }));
+        }
+
         // Le boss : les deux cercles, le mot du boss à côté du panneau des commandes, puis le couplet, le refrain, le chancellement,
         // le pont, le final et la chute ; chacun reprend le combat que le précédent a laissé. Le chancellement se joue avant le
         // pont : vider la dernière part fait tomber le boss.
