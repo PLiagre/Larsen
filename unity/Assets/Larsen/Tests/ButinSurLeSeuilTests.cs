@@ -17,8 +17,8 @@ namespace Larsen.Tests
     //   - Les données que le jeu livre : le fichier d'objets, lu par le cœur, porte les quinze objets, cinq par
     //     emplacement (deux communs, deux rares, un légendaire), dont neuf de départ, un de chaque rareté par emplacement,
     //     un effet fort sur chaque commun, un effet faible sur chaque rare, aucun sur les légendaires ; le tableau de
-    //     docs/REGLES.md, avec sa colonne « au départ », lui est égal, et l'asset des réglages n'a aucun champ laissé à 0,
-    //     un élément par rareté dans ses tableaux.
+    //     docs/REGLES.md, avec ses colonnes « au départ » et « genre », lui est égal, ainsi que le tableau des deux genres
+    //     d'arme du fichier, et l'asset des réglages n'a aucun champ laissé à 0, un élément par rareté dans ses tableaux.
     //   - Le morceau : un vrai héros, son combo et ce qu'il porte, sur une horloge audio posée par le test, loin de
     //     l'arène. Le plafond des couches suit l'équipement à l'image de l'échange, et l'aperçu du nouveau plafond part au
     //     premier début de mesure après l'échantillon lu plus la marge, puis revient au combo après les mesures d'aperçu.
@@ -143,6 +143,7 @@ namespace Larsen.Tests
             { Rarete.Commun, "commun" }, { Rarete.Rare, "rare" }, { Rarete.Legendaire, "légendaire" },
         };
         const string AUCUN_EFFET = "aucun";
+        const string AUCUN_GENRE = "aucun";
 
         // Le texte de la sous-section « Le fichier du jeu » de docs/REGLES.md.
         static string SousSectionDuFichierDuJeu()
@@ -156,9 +157,29 @@ namespace Larsen.Tests
             return sousSection;
         }
 
-        // Les lignes d'objet d'un texte : celles qui commencent par « | » puis un nom entre backticks.
-        static List<string> LignesDObjets(string texte) =>
-            texte.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith("| `")).ToList();
+        // Les lignes du tableau d'un texte dont l'en-tête commence par la colonne donnée (« objet » ou « genre ») : du
+        // premier « | » après l'en-tête jusqu'à la première ligne qui ne commence pas par « | », sans la ligne « |---| ».
+        // Vide si le texte n'a pas ce tableau.
+        static List<string> LignesDuTableau(string texte, string premiereColonne)
+        {
+            var lignes = texte.Split('\n').Select(l => l.Trim()).ToList();
+            int entete = lignes.FindIndex(l => l.StartsWith("| " + premiereColonne + " |"));
+            var corps = new List<string>();
+            if (entete < 0) return corps;
+            foreach (string ligne in lignes.Skip(entete + 1))
+            {
+                if (!ligne.StartsWith("|")) break;
+                if (ligne.StartsWith("|---")) continue;
+                corps.Add(ligne);
+            }
+            return corps;
+        }
+
+        // Les lignes du tableau des objets d'un texte, celui dont l'en-tête commence par « objet ».
+        static List<string> LignesDObjets(string texte) => LignesDuTableau(texte, "objet");
+
+        // Les lignes du tableau des genres d'arme d'un texte, celui dont l'en-tête commence par « genre ».
+        static List<string> LignesDesGenres(string texte) => LignesDuTableau(texte, "genre");
 
         // L'effet d'un objet du fichier, écrit comme dans le tableau mais avec le point décimal : « `degats` 4 » ou « aucun ».
         static string DireLEffet(Objet objet) =>
@@ -183,10 +204,13 @@ namespace Larsen.Tests
         static bool EstDeDepart(Objet objet, Butin butin) =>
             butin.Depart.Any(o => ReferenceEquals(o, objet) || o.Nom == objet.Nom);
 
-        // Les fautes entre des lignes de tableau « | objet | emplacement | rareté | couches | effet | au départ | » et le
-        // butin : un objet du fichier que le tableau ne dit pas, un objet du tableau que le fichier n'a pas, ou un
-        // emplacement, une rareté, des couches, un effet ou un départ qui diffèrent ; une case de départ qui n'est ni « oui »
-        // ni « non » est une faute. Chaque faute nomme l'objet.
+        // Le genre d'un objet du fichier, écrit comme dans le tableau : « `estoc` », ou « aucun » sans genre.
+        static string DireLeGenre(Objet objet) => objet.Genre != null ? "`" + objet.Genre.Nom + "`" : AUCUN_GENRE;
+
+        // Les fautes entre des lignes de tableau « | objet | emplacement | rareté | couches | effet | au départ | genre | »
+        // et le butin : un objet du fichier que le tableau ne dit pas, un objet du tableau que le fichier n'a pas, ou un
+        // emplacement, une rareté, des couches, un effet, un départ ou un genre qui diffèrent ; une case de départ qui n'est
+        // ni « oui » ni « non » est une faute. Chaque faute nomme l'objet.
         static List<string> FautesDuTableauDesObjets(IEnumerable<string> lignes, Butin butin)
         {
             var fautes = new List<string>();
@@ -195,9 +219,9 @@ namespace Larsen.Tests
             {
                 var colonnes = ligne.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
                 string nom = colonnes[0].Trim('`');
-                if (colonnes.Length != 6)
+                if (colonnes.Length != 7)
                 {
-                    fautes.Add("« " + nom + " » : la ligne n'a pas six colonnes (" + colonnes.Length + ")");
+                    fautes.Add("« " + nom + " » : la ligne n'a pas sept colonnes (" + colonnes.Length + ")");
                     continue;
                 }
                 if (!vus.Add(nom))
@@ -225,10 +249,72 @@ namespace Larsen.Tests
                     fautes.Add("« " + nom + " » : la case « au départ » (« " + colonnes[5] + " ») n'est ni « oui » ni « non »");
                 else if (colonnes[5] != departDuFichier)
                     fautes.Add("« " + nom + " » : au départ « " + colonnes[5] + " » dans le tableau, « " + departDuFichier + " » dans le fichier");
+                if (colonnes[6] != DireLeGenre(objet))
+                    fautes.Add("« " + nom + " » : genre « " + colonnes[6] + " » dans le tableau, « " + DireLeGenre(objet) + " » dans le fichier");
             }
             foreach (Objet objet in butin.Objets)
                 if (!vus.Contains(objet.Nom))
                     fautes.Add("« " + objet.Nom + " » : dans le fichier du jeu, mais le tableau ne le dit pas");
+            return fautes;
+        }
+
+        // Les fautes entre des lignes de tableau « | genre | élan | coup | récupération | portée | demi-angle | dégâts |
+        // enchaîne | » et les genres du butin : un genre du tableau que le fichier n'a pas, un genre du fichier que le
+        // tableau ne dit pas, un genre écrit deux fois, une ligne qui n'a pas huit colonnes, ou une valeur qui diffère
+        // (les nombres se lisent en tête de case, virgule ou point décimal ; « enchaîne » vaut « oui » ou « non »).
+        // Chaque faute nomme le genre.
+        static List<string> FautesDuTableauDesGenres(IEnumerable<string> lignes, Butin butin)
+        {
+            var fautes = new List<string>();
+            var vus = new HashSet<string>();
+            foreach (string ligne in lignes)
+            {
+                var colonnes = ligne.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
+                string nom = colonnes[0].Trim('`');
+                if (colonnes.Length != 8)
+                {
+                    fautes.Add("« " + nom + " » : la ligne n'a pas huit colonnes (" + colonnes.Length + ")");
+                    continue;
+                }
+                if (!vus.Add(nom))
+                {
+                    fautes.Add("« " + nom + " » : écrit deux fois dans le tableau des genres");
+                    continue;
+                }
+                var genre = butin.TrouverGenre(nom);
+                if (genre == null)
+                {
+                    fautes.Add("« " + nom + " » : dans le tableau des genres, mais le fichier du jeu n'a pas ce genre");
+                    continue;
+                }
+                var attendus = new (string champ, decimal valeur)[]
+                {
+                    ("élan", genre.Elan), ("coup", genre.Coup), ("récupération", genre.Recuperation), ("portée", genre.Portee),
+                    ("demi-angle", genre.DemiAngle), ("dégâts", genre.Degats),
+                };
+                for (int i = 0; i < attendus.Length; i++)
+                {
+                    string case_ = colonnes[i + 1];
+                    float lu;
+                    try { lu = ReglesDuHerosTests.Nombre(case_); }
+                    catch (FormatException)
+                    {
+                        fautes.Add("« " + nom + " » : " + attendus[i].champ + " « " + case_ + " » n'est pas un nombre");
+                        continue;
+                    }
+                    if (Math.Abs(lu - (float)attendus[i].valeur) > 1e-4f)
+                        fautes.Add("« " + nom + " » : " + attendus[i].champ + " « " + case_ + " » dans le tableau, "
+                            + attendus[i].valeur.ToString(CultureInfo.InvariantCulture) + " dans le fichier");
+                }
+                string enchaineDuFichier = genre.Enchaine ? OUI : NON;
+                if (colonnes[7] != OUI && colonnes[7] != NON)
+                    fautes.Add("« " + nom + " » : la case « enchaîne » (« " + colonnes[7] + " ») n'est ni « oui » ni « non »");
+                else if (colonnes[7] != enchaineDuFichier)
+                    fautes.Add("« " + nom + " » : enchaîne « " + colonnes[7] + " » dans le tableau, « " + enchaineDuFichier + " » dans le fichier");
+            }
+            foreach (GenreDArme genre in butin.Genres)
+                if (!vus.Contains(genre.Nom))
+                    fautes.Add("« " + genre.Nom + " » : dans le fichier du jeu, mais le tableau des genres ne le dit pas");
             return fautes;
         }
 
@@ -275,7 +361,7 @@ namespace Larsen.Tests
         {
             string texte = SousSectionDuFichierDuJeu();
             string ligne = LigneDe(texte, "aile-de-tole");
-            string change = texte.Replace(ligne, "");
+            string change = texte.Replace(ligne + "\n", "");
             Assert.That(change, Is.Not.EqualTo(texte), "le retrait n'a rien changé : le contrôle ne prouve rien");
 
             var lignes = LignesDObjets(change);
@@ -301,6 +387,54 @@ namespace Larsen.Tests
             var fautes = FautesDuTableauDesObjets(lignes, LireLeFichierDuJeu());
             Assert.That(fautes, Is.Not.Empty, "un départ changé dans le tableau n'est pas vu");
             Assert.That(fautes, Has.Some.Contain("lance-a-bobine"), "la faute ne nomme pas l'objet dont le départ a changé : " + string.Join("\n", fautes));
+        }
+
+        // Rouge d'abord : le même tableau où la lance à bobine passe du genre « `estoc` » à « `masse` » est fautif, et la
+        // faute nomme la lance.
+        [Test]
+        public void UnGenreChangeDansLeTableauEstVuFautif()
+        {
+            string texte = SousSectionDuFichierDuJeu();
+            string ligne = LigneDe(texte, "lance-a-bobine");
+            Assert.That(ligne, Does.Contain("`estoc`"), "la lance à bobine n'a pas le genre « `estoc` » dans le tableau : le contrôle ne prouve rien");
+            string change = texte.Replace(ligne, ligne.Replace("`estoc`", "`masse`"));
+            Assert.That(change, Is.Not.EqualTo(texte), "le remplacement n'a rien changé : le contrôle ne prouve rien");
+
+            var lignes = LignesDObjets(change);
+            Assert.That(lignes, Has.Count.EqualTo(15));
+            var fautes = FautesDuTableauDesObjets(lignes, LireLeFichierDuJeu());
+            Assert.That(fautes, Is.Not.Empty, "un genre changé dans le tableau n'est pas vu");
+            Assert.That(fautes, Has.Some.Contain("lance-a-bobine"), "la faute ne nomme pas l'objet dont le genre a changé : " + string.Join("\n", fautes));
+        }
+
+        // Le tableau des genres de docs/REGLES.md, sous « Le fichier du jeu », dit exactement les genres du fichier du jeu :
+        // deux lignes, aucune faute. Un tableau vide échoue.
+        [Test]
+        public void LeTableauDesGenresDuFichierDuJeuEstEgalAuFichier()
+        {
+            var lignes = LignesDesGenres(SousSectionDuFichierDuJeu());
+            Assert.That(lignes, Has.Count.EqualTo(2), "le tableau des genres de docs/REGLES.md n'a pas deux lignes");
+
+            var fautes = FautesDuTableauDesGenres(lignes, LireLeFichierDuJeu());
+            Assert.That(fautes, Is.Empty, "le tableau des genres de docs/REGLES.md dit autre chose que le fichier :\n" + string.Join("\n", fautes));
+        }
+
+        // Rouge d'abord : le même tableau des genres où les dégâts de la masse passent de 22 à 23 points est fautif, et la
+        // faute nomme la masse.
+        [Test]
+        public void UnChiffreDeGenreChangeDansLeTableauEstVuFautif()
+        {
+            string texte = SousSectionDuFichierDuJeu();
+            string ligne = LignesDesGenres(texte).FirstOrDefault(l => l.StartsWith("| `masse`"));
+            Assert.That(ligne, Is.Not.Null, "le tableau des genres n'a pas de ligne pour « masse » : le contrôle ne prouve rien");
+            string change = texte.Replace(ligne, ligne.Replace("22 points", "23 points"));
+            Assert.That(change, Is.Not.EqualTo(texte), "le remplacement n'a rien changé : la ligne de la masse n'a pas « 22 points », le contrôle ne prouve rien");
+
+            var lignes = LignesDesGenres(change);
+            Assert.That(lignes, Has.Count.EqualTo(2));
+            var fautes = FautesDuTableauDesGenres(lignes, LireLeFichierDuJeu());
+            Assert.That(fautes, Is.Not.Empty, "un chiffre de genre changé dans le tableau n'est pas vu");
+            Assert.That(fautes, Has.Some.Contain("masse"), "la faute ne nomme pas le genre dont un chiffre a changé : " + string.Join("\n", fautes));
         }
 
         [Test]

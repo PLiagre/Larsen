@@ -4702,26 +4702,38 @@ un effet faible (+2 points, +0,5 m ou −1 cran) et 1 couche ; chaque légendair
 rares ; un emplacement ne porte jamais deux fois le même à la même rareté, et
 chaque objet à rencontrer apporte à son emplacement un effet que ses objets de
 départ n'ont pas. Un rare porté fait
-passer le plafond des couches de 2 à 3. Un test garde le tableau égal au
-fichier.
+passer le plafond des couches de 2 à 3. Le fichier déclare aussi deux genres
+d'arme, l'estoc et la masse (voir « Les genres d'arme ») : l'estoc est porté par
+la lance à bobine et le pic à ressort, la masse par la masse de ferraille. La
+hache et la faux n'en nomment aucun : elles frappent avec l'attaque de
+`ReglagesDuHeros.asset` (« Le héros », « L'arme portée change l'attaque »).
+Un test garde le tableau des objets égal au fichier, et un autre le tableau des
+genres.
 
-| objet | emplacement | rareté | couches | effet | au départ |
-|---|---|---|---|---|---|
-| `masse-de-ferraille` | arme | commun | 0 | `degats` 4 | oui |
-| `pic-a-ressort` | arme | commun | 0 | `dash` 1 | non |
-| `lance-a-bobine` | arme | rare | 1 | `degats` 2 | oui |
-| `faux-a-cable` | arme | rare | 1 | `ultime` 1 | non |
-| `hache-du-grand-ampli` | arme | légendaire | 2 | aucun | oui |
-| `gilet-de-cuir-brut` | armure | commun | 0 | `dash` 1 | oui |
-| `cape-de-suie` | armure | commun | 0 | `ultime` 2 | non |
-| `broigne-a-fusibles` | armure | rare | 1 | `dash` 0,5 | oui |
-| `peau-a-clous` | armure | rare | 1 | `degats` 2 | non |
-| `harnois-des-tempetes` | armure | légendaire | 2 | aucun | oui |
-| `perle-de-verre` | talisman | commun | 0 | `ultime` 2 | oui |
-| `croc-de-fonte` | talisman | commun | 0 | `degats` 4 | non |
-| `amulette-a-diode` | talisman | rare | 1 | `ultime` 1 | oui |
-| `aile-de-tole` | talisman | rare | 1 | `dash` 0,5 | non |
-| `oeil-du-haut-parleur` | talisman | légendaire | 2 | aucun | oui |
+| objet | emplacement | rareté | couches | effet | au départ | genre |
+|---|---|---|---|---|---|---|
+| `masse-de-ferraille` | arme | commun | 0 | `degats` 4 | oui | `masse` |
+| `pic-a-ressort` | arme | commun | 0 | `dash` 1 | non | `estoc` |
+| `lance-a-bobine` | arme | rare | 1 | `degats` 2 | oui | `estoc` |
+| `faux-a-cable` | arme | rare | 1 | `ultime` 1 | non | aucun |
+| `hache-du-grand-ampli` | arme | légendaire | 2 | aucun | oui | aucun |
+| `gilet-de-cuir-brut` | armure | commun | 0 | `dash` 1 | oui | aucun |
+| `cape-de-suie` | armure | commun | 0 | `ultime` 2 | non | aucun |
+| `broigne-a-fusibles` | armure | rare | 1 | `dash` 0,5 | oui | aucun |
+| `peau-a-clous` | armure | rare | 1 | `degats` 2 | non | aucun |
+| `harnois-des-tempetes` | armure | légendaire | 2 | aucun | oui | aucun |
+| `perle-de-verre` | talisman | commun | 0 | `ultime` 2 | oui | aucun |
+| `croc-de-fonte` | talisman | commun | 0 | `degats` 4 | non | aucun |
+| `amulette-a-diode` | talisman | rare | 1 | `ultime` 1 | oui | aucun |
+| `aile-de-tole` | talisman | rare | 1 | `dash` 0,5 | non | aucun |
+| `oeil-du-haut-parleur` | talisman | légendaire | 2 | aucun | oui | aucun |
+
+Les deux genres du fichier :
+
+| genre | élan | coup | récupération | portée | demi-angle | dégâts | enchaîne |
+|---|---|---|---|---|---|---|---|
+| `estoc` | 0,04 s | 0,06 s | 0,09 s | 3 m | 12° | 6 points | oui |
+| `masse` | 0,26 s | 0,12 s | 0,38 s | 2,2 m | 80° | 22 points | non |
 
 ### Les emplacements, les raretés, les couches
 
@@ -5433,9 +5445,11 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     par deux communs et deux rares, dont un commun et un rare du départ,
     jamais deux fois dans un emplacement à la même rareté, et chaque objet à
     rencontrer avec un effet que le départ de son emplacement n'a pas ; le
-    tableau du fichier du jeu, avec sa
-    colonne « au départ », égal au fichier, et un effet changé, un objet retiré
-    ou un départ changé dans le tableau vus fautifs ; l'asset du seuil
+    tableau du fichier du jeu, avec ses colonnes « au départ » et « genre »,
+    égal au fichier, et un effet changé, un objet retiré, un départ changé ou
+    un genre changé dans le tableau vus fautifs ; le tableau des deux genres du
+    fichier égal au fichier, et un chiffre faussé dans ce tableau vu fautif ;
+    l'asset du seuil
     entièrement réglé ;
   - sur une salle d'une vague jouée par un vrai héros, horloge posée par le
     test, clavier et manette simulés : aucun objet pendant tout le combat ; à
