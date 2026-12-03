@@ -5084,10 +5084,21 @@ contrainte qu'après le premier boss vaincu. La lecture ne juge pas les noms de
 contrainte ; donnée avec le fichier de run, elle refuse en plus, avec sa ligne,
 une contrainte que ce fichier ne déclare pas, et dit celles qu'il déclare.
 
+L'état porte aussi le lieu choisi pour la prochaine run (« Le déroulé »). Il
+s'écrit après les contraintes : `lieu <nom>`, seulement quand un lieu est choisi.
+Sans elle, la run part dans le premier lieu du fichier de run, et un état écrit
+avant cette ligne se relit et se réécrit octet pour octet. **Choisir un lieu ne
+demande aucune victoire.** Sont refusés, avec leur ligne : un lieu sans nom ou
+avec deux noms ; un lieu mal écrit (lettres, chiffres, tirets et tirets bas) ; un
+lieu donné deux fois (le refus donne la ligne de la première). Donné avec le
+fichier de run, l'état refuse en plus un lieu que ce fichier ne déclare pas, et
+dit ceux qu'il déclare.
+
 **L'état que laisse une run** : le boss vaincu ajoute une victoire ; la mort, en
 salle ou au boss, n'en ajoute pas, ni une fin sans boss. Les contraintes prises
-restent dans l'état suivant : le choix tient jusqu'à ce qu'on le change. Une run
-refuse un état qui porte une contrainte que son fichier de run ne déclare pas.
+restent dans l'état suivant : le choix tient jusqu'à ce qu'on le change. **Le lieu
+choisi reste aussi**, à la mort comme à la victoire. Une run refuse un état qui
+porte une contrainte ou un lieu que son fichier de run ne déclare pas.
 
 Le fichier d'essai garde ses quinze objets : neuf de départ, un de chaque rareté
 par emplacement, et six à rencontrer.
@@ -5895,7 +5906,9 @@ un emplacement nommé, ou du cuivre. Le cuivre s'amasse dans une bourse, se
 dépense à l'étal d'une halte, et se perd à la mort. Le code vit dans le cœur,
 en C# sans Unity (`coeur/Larsen.Coeur/PlanDeRun.cs`, `RunRefusee.cs`, `Run.cs`,
 `Bourse.cs`, `Etal.cs`, `RecitDeRun.cs`, `JoueurDeRun.cs`,
-`EpreuveDeLaRun.cs`, `EtatDuJoueur.cs`, `SuiteDeRuns.cs`, `Contrainte.cs`), et tous les chiffres dans un fichier de run. La scène joue
+`EpreuveDeLaRun.cs`, `EtatDuJoueur.cs`, `SuiteDeRuns.cs`, `Contrainte.cs`) et dans
+le relevé (`coeur/Larsen.Coeur.Releve/ReleveDeLaRun.cs`, `ReleveDeLaSuite.cs`), et
+tous les chiffres dans un fichier de run. La scène joue
 ce que le cœur décide (« La run en scène », `unity/Assets/Larsen/Run/`) : elle
 charge les salles, ouvre les portes, pose les objets, montre l'étal et dit la bourse, et ne
 décide ni une salle, ni une porte, ni un objet.
@@ -5912,6 +5925,7 @@ entiers, sauf les facteurs des contraintes, des décimaux écrits avec un point
 font exactement 375.
 
 ```
+lieu <nom>
 serie <salles jouées> : <salle> …
 gain salle <cuivre>
 gain cuivre <cuivre>
@@ -5924,11 +5938,12 @@ butin <contraintes> : commun <poids> rare <poids> legendaire <poids>
 
 | ligne | unité | sens |
 |---|---|---|
+| `lieu` | un nom, une ligne par lieu | ouvre un lieu : les lignes `serie` et `boss` qui suivent sont à lui, jusqu'au `lieu` suivant |
 | `serie` | salles, un entier ≥ 1, au plus le nombre de salles listées ; puis des noms | une série : combien de salles elle joue, tirées sans remise dans sa liste |
 | `gain salle` | cuivre, un entier ≥ 0 | le cuivre gagné par salle nettoyée |
 | `gain cuivre` | cuivre, un entier ≥ 0 | le cuivre gagné en plus derrière une porte « cuivre » |
 | `prix` | cuivre, un entier ≥ 0, une ligne par rareté | le prix à l'étal d'un objet de cette rareté |
-| `boss` | un nom, une fois au plus | le boss que la run affronte après sa dernière série : la dernière série mène à une halte, puis une seule porte, vers lui |
+| `boss` | un nom, une fois au plus par lieu | le boss que la run affronte après sa dernière série : la dernière série mène à une halte, puis une seule porte, vers lui |
 | `garde` | objets, un entier ≥ 0, une ligne au plus | le nombre d'objets que le héros garde, parmi ceux qu'il porte, à la fin d'une run ; sans la ligne, 0 : la mort vide tout |
 | `contrainte` | un nom, puis un effet et sa valeur (« Les contraintes ») | une contrainte que le joueur peut prendre : ce qu'elle durcit, et de combien |
 | `butin` | un nombre de contraintes prises, puis un poids entier ≥ 0 par rareté, dans l'ordre qu'on veut | les poids des raretés d'une run qui a pris ce nombre de contraintes ; la première ligne dit 1, chacune la suivante, et la dernière fait plafond |
@@ -5937,7 +5952,17 @@ butin <contraintes> : commun <poids> rare <poids> legendaire <poids>
 `boss`, la fin suit la dernière série ; avec elle, une halte de plus suit la
 dernière série, puis le boss. Le nom du boss s'écrit comme un nom de salle :
 en lettres, chiffres, tirets et tirets bas. Un nom de salle n'apparaît qu'une
-fois dans tout le fichier : aucune salle ne revient dans une run.
+fois dans tout le fichier : aucune salle ne revient dans une run. Un nom de lieu
+s'écrit de même.
+
+**Les lieux.** Une run se joue dans un lieu. La ligne `lieu <nom>` en ouvre un :
+les lignes `serie` et `boss` qui la suivent sont à ce lieu, jusqu'au `lieu`
+suivant, et chaque lieu a donc ses séries, ses haltes et son boss. **Les gains,
+les prix, `garde`, les contraintes et les lignes `butin` restent communs à tous
+les lieux**, où qu'ils soient écrits dans le fichier. Un lieu joue au moins une
+série, et au plus un boss. **Un fichier sans ligne `lieu` se lit comme avant**,
+run pour run et graine pour graine : un seul lieu, sans nom. Dans un fichier qui
+a des lieux, aucune série ni aucun boss ne vient avant le premier.
 
 Le fichier d'essai, `coeur/runs/essai.txt`, sert aux tests et au relevé :
 trois séries de quatre salles, chacune tirée dans sa liste de six, puis le boss
@@ -5946,6 +5971,13 @@ et douze salles, quatre contraintes et trois lignes de butin ; ses chiffres sont
 dans « Les chiffres de la run ». Un fichier sans ligne `contrainte` ni `butin`
 se lit comme avant, run pour run et graine pour graine.
 
+Le fichier d'essai à lieux, `coeur/runs/essai-lieux.txt`, sert aux tests et au
+relevé des lieux : le lieu `fonderie` reprend à l'identique les trois séries et
+le boss `hurleur-de-fonte` de `essai.txt` ; le lieu `orgues` a trois séries de
+quatre salles tirées dans six, et le boss `sonneur` ; le reste (gains, prix,
+`garde`, contraintes, butin) est recopié de `essai.txt`. `essai.txt` ne change
+pas.
+
 ### Un fichier refusé
 
 Un fichier faux est refusé à la lecture, avec sa raison et sa ligne (-1 quand
@@ -5953,15 +5985,23 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 
 - un fichier introuvable ; un fichier vide (ni série ni réglage) ; un fichier
   sans série ;
-- une clé inconnue, majuscule comprise, ou une ligne sans clé ;
+- une clé inconnue, majuscule comprise (un fichier de run n'a que des lignes
+  `lieu`, `serie`, `gain`, `prix`, `boss`, `garde`, `contrainte` et `butin`), ou
+  une ligne sans clé ;
+- un lieu sans nom ou avec deux noms, mal écrit, nommé deux fois (le refus donne
+  la ligne du premier) ; un lieu sans série (le refus donne la ligne du lieu) ; une
+  série ou un boss avant le premier lieu d'un fichier qui en a (le refus donne la
+  ligne de cette série ou de ce boss) ; deux boss dans un lieu (le refus donne la
+  ligne du premier) ;
 - une série vide (aucune salle après « : »), sans « : », qui ne dit pas combien
   de salles elle joue, avec deux nombres, au nombre illisible (des lettres, un
   décimal), qui joue moins d'une salle, ou qui demande plus de salles qu'elle
   n'en liste ;
-- une salle mal écrite, nommée deux fois (dans une série ou dans deux : le
-  refus donne la ligne de la première) ;
+- une salle mal écrite, nommée deux fois (dans une série ou dans deux, lieux
+  confondus : le refus donne la ligne de la première) ;
 - une salle que le jeu ne connaît pas, quand il donne la liste de ses salles ;
-- un boss donné deux fois (le refus donne la ligne du premier), sans nom ou
+- dans un fichier sans lieu, un boss donné deux fois (le refus donne la ligne du
+  premier) ; un boss sans nom ou
   avec deux noms, mal écrit, ou que le jeu ne connaît pas quand il donne la
   liste de ses boss ;
 - un gain ou un prix manquant, donné deux fois, négatif, illisible (des lettres,
@@ -5994,6 +6034,13 @@ butin.
 
 ### Le déroulé
 
+- **Le lieu.** La run part dans le lieu que l'état du joueur porte (« Le
+  répertoire »), le premier du fichier sans choix. Elle tire ses salles dans les
+  séries de ce lieu seulement, mène au boss de ce lieu, et le dit en tête de son
+  récit (`lieu : <nom>`, seulement quand le lieu a un nom). Le lieu ne change pas
+  en cours de run. Une run refuse un lieu que son fichier ne déclare pas. Dans le
+  premier lieu, le hasard est celui du même fichier sans lieu : la run est, graine
+  pour graine, la même.
 - **Les séries se jouent dans l'ordre du fichier.** Les salles de chaque série
   sont tirées sans remise dans sa liste, au départ de la run.
 - **Une salle nettoyée paie** le gain de la salle, plus le gain du cuivre si sa
@@ -6160,14 +6207,47 @@ montent pas d'une seule par boss vaincu.
   la run (et par le relevé), pas à la lecture du fichier de run, qui ne le
   connaît pas.
 
+### Les lieux
+
+**Le plan dit ses lieux**, dans l'ordre du fichier : pour chacun, son nom, ses
+séries, son boss, ses salles jouées et ses haltes. Un fichier sans ligne `lieu`
+en a un seul, sans nom.
+
+- **Le boss d'un lieu vaincu compte une victoire**, quel que soit le lieu.
+- **Les contraintes prises valent dans tous les lieux** : le choix du lieu ne les
+  change pas, ni le butin qu'elles paient.
+- **Choisir un lieu ne demande aucune victoire** : l'état du joueur porte le lieu
+  de la prochaine run (« Le répertoire »), et la run laisse ce choix tel quel, à
+  la mort comme à la victoire.
+- **L'épreuve de la run juge une run contre son lieu**, et compte en plus comme
+  fautes : une salle ou un boss d'un autre lieu ; une run d'un fichier à lieux qui
+  ne dit pas le sien ; un lieu que le fichier ne déclare pas (ces deux récits sont
+  jugés contre le premier lieu).
+- **Une suite où un lieu déclaré n'a porté aucune run ne prouve rien** et échoue :
+  c'est une faute de l'épreuve de la suite (« Le relevé »).
+
+**À revoir à la démo** :
+
+- les deux lieux sont ouverts d'emblée : aucune victoire n'est demandée pour le
+  second ;
+- une victoire vaut pour tous les lieux : le boss de la fonderie ou celui des
+  orgues compte de même, et les contraintes prises valent dans les deux ;
+- les noms `fonderie`, `orgues` et `sonneur` sont ceux du fichier d'essai, à
+  revoir avec les lieux du jeu ;
+- le joueur simulé change de lieu à chaque run, à tour de rôle dans l'ordre du
+  fichier : c'est un choix de la simulation, le joueur choisira le sien.
+
 ### Le relevé
 
 ```
-dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]
+dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine [lieu]]]]
 ```
 
-Par défaut `runs/essai.txt`, `objets/essai.txt` du dossier `coeur/`, et la
-graine 1. Il fait jouer la run par **un joueur simulé** du cœur (`JoueurDeRun`),
+Par défaut `runs/essai.txt`, `objets/essai.txt` du dossier `coeur/`, la
+graine 1 et le premier lieu du fichier. Le lieu est un nom que le fichier de run
+déclare : un autre nom (ou n'importe lequel, pour un fichier sans lieu) est refusé,
+avec les lieux que le fichier déclare. Pour un fichier à lieux, l'en-tête dit
+`lieu : <nom>` et donne les séries, les haltes et le boss de ce lieu. Il fait jouer la run par **un joueur simulé** du cœur (`JoueurDeRun`),
 sur la graine de la run, ses bits inversés pour que ses choix ne suivent pas le
 hasard de la run : il équipe ce que chaque salle donne (et une fois sur quatre
 reprend l'ancien), prend une porte au hasard, tente à chaque halte d'acheter
@@ -6188,7 +6268,7 @@ lancers de la même graine impriment la même run.
 |---|---|
 | 0 | la run est jouée et l'épreuve ne relève aucune faute |
 | 1 | l'épreuve relève au moins une faute, listée |
-| 2 | un fichier (run ou objets) est refusé, un argument est illisible ou de trop |
+| 2 | un fichier (run ou objets) est refusé, un argument est illisible ou de trop, le lieu n'est pas déclaré par le fichier de run |
 
 ```
 dotnet run --project coeur/Larsen.Coeur.Releve -- suite [run [objets [graine]]]
@@ -6202,6 +6282,11 @@ joueur simulé, qui tombe ici une fois sur huit dans chaque salle et face au bos
 Ses chutes sortent d'un second générateur, consommé seulement quand il tombe :
 jusqu'à sa chute, il fait les choix d'un joueur qui ne tombe pas.
 
+Quand le fichier de run a des lieux, le joueur simulé change de lieu à chaque
+run, à tour de rôle dans l'ordre du fichier : la première run part sans lieu
+choisi, donc dans le premier lieu, la deuxième dans le deuxième, et ainsi de
+suite. Chaque run dit son lieu en tête de son récit.
+
 Pour chaque run, le relevé imprime sa graine, « répertoire : x sur y » et ce que le
 héros porte au départ, « victoires : n ; contraintes : … ; poids : a / b / c »
 (ses victoires au départ, les contraintes qu'elle a prises, « aucune » sans
@@ -6211,7 +6296,8 @@ joueur simulé prend une contrainte de plus après chaque boss vaincu (« Les
 contraintes ») : les runs d'avant la première victoire n'en portent aucune. Il
 finit par les objets connus à la fin, « répertoire complet à la run : k » (la
 première run qui finit en connaissant tout le butin, -1 si aucune), « victoires à
-la fin : n », « runs sous contrainte : k sur 10 », puis les fautes. L'épreuve de la suite
+la fin : n », « runs sous contrainte : k sur 10 » et, pour un fichier à lieux, « runs par lieu :
+fonderie 5, orgues 5 », puis les fautes. L'épreuve de la suite
 compte celles de chaque run, et en plus : une première run qui ne part pas du
 départ du butin, un répertoire qui perd un objet ou en gagne un qu'aucun étal de
 la run d'avant n'a dressé, un objet dressé à un étal inconnu à la run suivante,
@@ -6223,12 +6309,13 @@ run dont les poids ne sont pas ceux de ses contraintes, des victoires qui ne
 montent pas d'une seule par boss vaincu. Quand le fichier de run déclare des
 contraintes, une suite où aucune run n'en a porté ne prouve rien et échoue : c'est
 le cas de la graine 3, dont le joueur simulé ne bat aucun boss avant la dixième
-run. Deux lancers de la même graine impriment la même suite.
+run. De même, une suite où un lieu déclaré n'a porté aucune run échoue. Pour un
+fichier sans lieu, les sorties ne changent pas. Deux lancers de la même graine impriment la même suite.
 
 | code | sens |
 |---|---|
 | 0 | la suite est jouée et l'épreuve ne relève aucune faute |
-| 1 | l'épreuve relève au moins une faute, listée, aucune run n'a été jouée, ou aucune run n'a porté de contrainte alors que le fichier en déclare |
+| 1 | l'épreuve relève au moins une faute, listée, aucune run n'a été jouée, aucune run n'a porté de contrainte alors que le fichier en déclare, ou un lieu déclaré n'a porté aucune run |
 | 2 | un fichier (run ou objets) est refusé, un argument est illisible ou de trop |
 
 ```
