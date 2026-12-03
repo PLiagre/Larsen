@@ -4948,6 +4948,17 @@ tentative par run, sur la graine de la run ; le premier objet, celui de sa
 première salle, a le plancher « au moins rare », et chaque objet promis par une
 porte est le tirage de son emplacement.
 
+**Les poids de la run.** Une run qui a pris des contraintes tire avec les poids
+de leur nombre (« Les contraintes ») au lieu de ceux du fichier d'objets : tous
+ses tirages, le premier objet, les portes et les étals. Le plancher « au moins
+rare », le tirage d'un emplacement, le répertoire, les réserves, les prix et les
+plafonds des effets ne changent pas : seule la part de chaque rareté bouge. Sous
+trois contraintes, le premier objet est légendaire 25 fois sur 100 au lieu de
+10. Une rareté de poids nul à ces poids ne sort jamais, et un emplacement n'est
+tirable que s'il a un objet libre d'une rareté de poids non nul à ces poids.
+Sans contrainte, ce sont les poids du fichier d'objets, et le tirage ne change
+pas, objet pour objet.
+
 **Le tirage dans un répertoire.** Chaque tirage peut recevoir un répertoire
 (« Le répertoire ») : seuls ses objets sont libres, comme si les autres
 n'existaient pas, y compris pour les parts des raretés. Si l'arme du répertoire
@@ -5014,6 +5025,11 @@ prise sans victoire est refusée à la ligne de la première : on ne prend une
 contrainte qu'après le premier boss vaincu. La lecture ne juge pas les noms de
 contrainte ; donnée avec le fichier de run, elle refuse en plus, avec sa ligne,
 une contrainte que ce fichier ne déclare pas, et dit celles qu'il déclare.
+
+**L'état que laisse une run** : le boss vaincu ajoute une victoire ; la mort, en
+salle ou au boss, n'en ajoute pas, ni une fin sans boss. Les contraintes prises
+restent dans l'état suivant : le choix tient jusqu'à ce qu'on le change. Une run
+refuse un état qui porte une contrainte que son fichier de run ne déclare pas.
 
 Le fichier d'essai garde ses quinze objets : neuf de départ, un de chaque rareté
 par emplacement, et six à rencontrer.
@@ -6025,6 +6041,37 @@ nom et un seul effet chiffré, parmi quatre :
 - **Ce qu'aucune contrainte ne touche** : le jugement du temps, sa fenêtre, son
   bonus, l'absence de malus hors du temps, l'annonce d'un coup ennemi, la
   couleur du danger.
+
+**La run sous contrainte** (`Run.cs`). L'état du joueur porte les contraintes
+prises pour la prochaine run (« Le répertoire ») ; il faut une victoire pour en
+prendre une. La run les prend à son départ, et elles ne changent plus jusqu'à sa
+fin. Elle rend ses quatre chiffres (`Run.Chiffres` : sans contrainte, facteur 1,
+0 point, la vie pleine, facteur 1) et ses poids (`Run.Poids`, « Les poids de la
+run »), que son récit redit avec les victoires du joueur au départ. Une
+contrainte que le fichier de run ne déclare pas est refusée au départ de la run,
+comme une première ligne de butin qui ne paie pas mieux que le fichier d'objets.
+L'épreuve de la run compte comme une faute une contrainte non déclarée ou donnée
+deux fois, des poids qui ne sont pas ceux que le fichier donne pour le nombre de
+contraintes, et une run sous contrainte qui ne dit pas ses poids.
+
+**Dans une suite de runs**, le joueur simulé prend une contrainte de plus après
+chaque boss vaincu, la suivante dans l'ordre du fichier, tant qu'il en reste, et
+n'en rend jamais. L'épreuve de la suite compte en plus : une première run qui part
+avec une victoire ou une contrainte, une contrainte portée avant la première
+victoire, une contrainte perdue d'une run à la suivante, des victoires qui ne
+montent pas d'une seule par boss vaincu.
+
+**À revoir à la démo** :
+
+- le joueur simulé prend les contraintes dans l'ordre du fichier, une par
+  victoire : c'est un choix de la simulation, le joueur choisira les siennes ;
+- un délai `apres 0` reste 0 sous `delai-des-vagues` : une contrainte ne
+  rallonge jamais une attente ;
+- les facteurs s'écrivent avec un point (`1.5`), comme une valeur décimale du
+  fichier d'objets ;
+- la première ligne de butin est jugée contre le fichier d'objets au départ de
+  la run (et par le relevé), pas à la lecture du fichier de run, qui ne le
+  connaît pas.
 
 ### Le relevé
 

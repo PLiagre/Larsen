@@ -111,7 +111,7 @@ namespace Larsen.Coeur
                 {
                     throw new ArgumentNullException(nameof(contraintes), "les contraintes contiennent un nom nul");
                 }
-                if (!EstUnNom(nom))
+                if (!PlanDeRun.EstUnNom(nom))
                 {
                     throw new ArgumentException($"la contrainte « {nom} » est mal écrite : {RegleDUnNom}", nameof(contraintes));
                 }
@@ -266,7 +266,7 @@ namespace Larsen.Coeur
                 string nom = mots[1];
                 if (cle == CleContrainte)
                 {
-                    if (!EstUnNom(nom))
+                    if (!PlanDeRun.EstUnNom(nom))
                     {
                         throw new EtatRefuse($"la contrainte « {nom} » est mal écrite : {RegleDUnNom}", numero);
                     }
@@ -369,19 +369,6 @@ namespace Larsen.Coeur
         private const string RegleDUnNom = "un nom s'écrit en lettres, chiffres, tirets et tirets bas";
 
         private const string RegleDesVictoires = "on ne prend une contrainte qu'après le premier boss vaincu";
-
-        // La règle d'un nom du fichier de run : des lettres, des chiffres, des tirets et des tirets bas, au moins un.
-        private static bool EstUnNom(string mot)
-        {
-            foreach (char c in mot)
-            {
-                if (!char.IsLetterOrDigit(c) && c != '-' && c != '_')
-                {
-                    return false;
-                }
-            }
-            return mot.Length > 0;
-        }
 
         // Un objet reçu doit exister, venir de ce butin et n'être pas déjà dans la liste en cours.
         private static void VerifierUnObjet(Butin butin, Objet objet, List<Objet> deja, string parametre, string liste)

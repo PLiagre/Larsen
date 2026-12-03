@@ -613,5 +613,70 @@ namespace Larsen.Coeur.Tests
             Assert.That(sans.Message, Does.Contain("victoire"));
             Assert.That(sansVictoire.Prendre(new string[0]).Contraintes, Is.Empty, "sans victoire, une liste vide passe");
         }
-    }
+    
+        // ------------------------------- l'état que laisse une run
+
+        // Le fichier de run d'essai sans sa ligne `boss` : la run finit après sa dernière série.
+        private static PlanDeRun PlanSansBoss() => PlanDeRun.Lire(RunsDEssai.TexteSans(RunsDEssai.CheminDeLaRun, PlanDeRun.CleBoss));
+
+        [Test]
+        public void LeBossVaincuAjouteUneVictoireEtLesContraintesPrisesPassentALEtatSuivant()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            int vaincus = 0;
+            for (ulong graine = 1; graine <= 5; graine++)
+            {
+                EtatDuJoueur depart = AvecVictoires(butin, 2, Contraintes);
+                Run run = RunsDEssai.Jouer(plan, butin, graine, depart);
+                Assert.That(run.Recit.BossVaincu, Is.True, $"graine {graine} : le joueur simulé sans chute bat toujours le boss");
+                EtatDuJoueur suivant = run.EtatSuivant;
+                Assert.That(suivant.Victoires, Is.EqualTo(3), $"graine {graine}");
+                Assert.That(suivant.Contraintes, Is.EqualTo(Contraintes), $"graine {graine} : les contraintes prises ne restent pas");
+                vaincus++;
+
+                // Sans victoire au départ, le premier boss vaincu donne la première.
+                Run premiere = RunsDEssai.Jouer(plan, butin, graine, EtatDuJoueur.Depart(butin));
+                Assert.That(premiere.EtatSuivant.Victoires, Is.EqualTo(1), $"graine {graine}");
+                Assert.That(premiere.EtatSuivant.Contraintes, Is.Empty, $"graine {graine}");
+            }
+            Assert.That(vaincus, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void LaMortNAjouteAucuneVictoireNiUneFinSansBoss()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            EtatDuJoueur depart = AvecVictoires(butin, 2, Contraintes);
+
+            var enSalle = new Run(plan, butin, 1, depart);
+            enSalle.Mourir();
+            Assert.That(enSalle.EtatSuivant.Victoires, Is.EqualTo(2), "la mort en salle ajoute une victoire");
+            Assert.That(enSalle.EtatSuivant.Contraintes, Is.EqualTo(Contraintes), "la mort fait perdre les contraintes prises");
+
+            // Au boss : chaque salle nettoyée, la première porte prise, puis le héros tombe face au boss.
+            var auBoss = new Run(plan, butin, 1, depart);
+            while (auBoss.Etat != EtatDeRun.AuBoss)
+            {
+                if (auBoss.Etat == EtatDeRun.EnSalle)
+                {
+                    auBoss.Nettoyer();
+                }
+                else
+                {
+                    auBoss.Prendre(0);
+                }
+            }
+            auBoss.Mourir();
+            Assert.That(auBoss.Recit.BossVaincu, Is.False);
+            Assert.That(auBoss.EtatSuivant.Victoires, Is.EqualTo(2), "la mort au boss ajoute une victoire");
+
+            PlanDeRun sansBoss = PlanSansBoss();
+            Run finie = RunsDEssai.Jouer(sansBoss, butin, 1, depart);
+            Assert.That(finie.Etat, Is.EqualTo(EtatDeRun.Finie));
+            Assert.That(finie.EtatSuivant.Victoires, Is.EqualTo(2), "une fin sans boss ajoute une victoire");
+            Assert.That(finie.EtatSuivant.Contraintes, Is.EqualTo(Contraintes));
+        }
+}
 }

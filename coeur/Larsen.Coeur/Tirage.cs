@@ -4,7 +4,8 @@ using System.Collections.Generic;
 namespace Larsen.Coeur
 {
     /// <summary>
-    /// Le tirage du butin, à graine donnée. Un tirage choisit une rareté selon les poids du fichier d'objets, puis
+    /// Le tirage du butin, à graine donnée. Un tirage choisit une rareté selon les poids du tirage (ceux du fichier
+    /// d'objets, ou ceux qu'une run tient de ses contraintes), puis
     /// un objet de cette rareté qui n'est pas porté, chacun aussi probable ; s'il n'en reste aucun, il prend la
     /// rareté d'en dessous. Le premier tirage d'une tentative est au moins rare : une rareté tirée plus basse
     /// monte à rare, et il ne descend pas sous rare. Quand aucun objet ne convient, il ne rend rien
@@ -17,6 +18,7 @@ namespace Larsen.Coeur
     public sealed class Tirage
     {
         private readonly GenerateurAGraine _generateur;
+        private readonly int[] _poids;
         private readonly long _sommeDesPoids;
 
         public Butin Butin { get; }
@@ -42,15 +44,62 @@ namespace Larsen.Coeur
         /// Un tirage qui puise dans <paramref name="generateur"/>, partagé avec le reste d'une run : tout le hasard
         /// de la run sort d'un seul générateur, dans l'ordre où elle le demande.
         /// </summary>
-        internal Tirage(Butin butin, GenerateurAGraine generateur, bool premierTirage)
+        internal Tirage(Butin butin, GenerateurAGraine generateur, bool premierTirage) : this(butin, generateur, premierTirage, PoidsDuFichier(butin))
+        {
+        }
+
+        /// <summary>
+        /// Un tirage à graine donnée qui tire les raretés selon <paramref name="poids"/>, rangés par <see cref="Rarete"/>,
+        /// au lieu des poids du fichier d'objets : ce sont ceux d'une run qui a pris des contraintes. Avec les poids du
+        /// fichier, il tire objet pour objet comme <see cref="Tirage(Butin, ulong, bool)"/>.
+        /// </summary>
+        public Tirage(Butin butin, ulong graine, bool premierTirage, IReadOnlyList<int> poids) : this(butin, new GenerateurAGraine(graine), premierTirage, poids)
+        {
+        }
+
+        /// <summary>
+        /// Un tirage qui puise dans <paramref name="generateur"/>, partagé avec le reste d'une run, et tire les raretés
+        /// selon <paramref name="poids"/> : trois entiers positifs ou nuls, de somme non nulle.
+        /// </summary>
+        internal Tirage(Butin butin, GenerateurAGraine generateur, bool premierTirage, IReadOnlyList<int> poids)
         {
             Butin = butin ?? throw new ArgumentNullException(nameof(butin));
             PremierTirage = premierTirage;
             _generateur = generateur ?? throw new ArgumentNullException(nameof(generateur));
-            for (int r = 0; r <= (int)Rarete.Legendaire; r++)
+            if (poids == null)
             {
-                _sommeDesPoids += butin.Poids((Rarete)r);
+                throw new ArgumentNullException(nameof(poids));
             }
+            if (poids.Count != (int)Rarete.Legendaire + 1)
+            {
+                throw new ArgumentException($"{poids.Count} poids donnés : un par rareté, trois", nameof(poids));
+            }
+            _poids = new int[poids.Count];
+            for (int r = 0; r < _poids.Length; r++)
+            {
+                if (poids[r] < 0)
+                {
+                    throw new ArgumentException($"le poids {Butin.Nom((Rarete)r)} vaut {poids[r]} : il est positif ou nul", nameof(poids));
+                }
+                _poids[r] = poids[r];
+                _sommeDesPoids += poids[r];
+            }
+            if (_sommeDesPoids == 0)
+            {
+                throw new ArgumentException("les poids sont tous nuls : aucun objet ne pourrait être tiré", nameof(poids));
+            }
+        }
+
+        /// <summary>Le poids de la rareté à ce tirage, positif ou nul.</summary>
+        public int Poids(Rarete rarete) => _poids[(int)rarete];
+
+        private static int[] PoidsDuFichier(Butin butin)
+        {
+            if (butin == null)
+            {
+                throw new ArgumentNullException(nameof(butin));
+            }
+            return new[] { butin.Poids(Rarete.Commun), butin.Poids(Rarete.Rare), butin.Poids(Rarete.Legendaire) };
         }
 
         /// <summary>Une tentative commence : son premier tirage sera au moins rare.</summary>
@@ -126,7 +175,7 @@ namespace Larsen.Coeur
                 {
                     continue;
                 }
-                tire -= Butin.Poids((Rarete)r);
+                tire -= _poids[r];
                 if (tire < 0)
                 {
                     return libres[r][(int)_generateur.Entier(libres[r].Count)];
@@ -181,7 +230,7 @@ namespace Larsen.Coeur
             {
                 if (libres[r].Count > 0)
                 {
-                    somme += Butin.Poids((Rarete)r);
+                    somme += _poids[r];
                 }
             }
             return libres;
@@ -213,7 +262,7 @@ namespace Larsen.Coeur
             long tire = _generateur.Entier(_sommeDesPoids);
             for (int r = 0; r < (int)Rarete.Legendaire; r++)
             {
-                tire -= Butin.Poids((Rarete)r);
+                tire -= _poids[r];
                 if (tire < 0)
                 {
                     return (Rarete)r;

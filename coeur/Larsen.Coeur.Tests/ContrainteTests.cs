@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 
 namespace Larsen.Coeur.Tests
@@ -182,6 +185,236 @@ namespace Larsen.Coeur.Tests
             PlanDeRun b = PlanDeRun.Lire(RunRefuseeTests.Valide + "contrainte b : vie-des-ennemis 2\n");
 
             Assert.Throws<ArgumentException>(() => new ChiffresDesContraintes(new[] { a.Contraintes[0], b.Contraintes[0] }));
+        }
+
+        // ------------------------------- la run sous contrainte
+
+        // L'état d'un joueur qui a vaincu le boss une fois de plus que ses contraintes, et prend les `prises` premières du
+        // fichier ; sans contrainte, l'état de départ.
+        private static EtatDuJoueur Etat(PlanDeRun plan, Butin butin, int prises) =>
+            new EtatDuJoueur(butin, butin.Depart, new Objet[0], prises, plan.Contraintes.Take(prises).Select(c => c.Nom));
+
+        private static readonly int[][] PoidsAttendus = { new[] { 60, 30, 10 }, new[] { 45, 40, 15 }, new[] { 30, 50, 20 }, new[] { 15, 60, 25 }, new[] { 15, 60, 25 } };
+
+        [Test]
+        public void UneRunPrendSesContraintesEtTireAvecLesPoidsDeLeurNombre()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+
+            for (int prises = 0; prises <= 4; prises++)
+            {
+                var run = new Run(plan, butin, 1, Etat(plan, butin, prises));
+                string ou = $"{prises} contrainte(s)";
+                Assert.That(run.Contraintes.Select(c => c.Nom), Is.EqualTo(plan.Contraintes.Take(prises).Select(c => c.Nom)), ou);
+                Assert.That(new[] { run.Poids(Rarete.Commun), run.Poids(Rarete.Rare), run.Poids(Rarete.Legendaire) }, Is.EqualTo(PoidsAttendus[prises]), ou);
+                Assert.That(run.Chiffres.FacteurDeVie, Is.EqualTo(prises >= 1 ? 1.5m : 1m), ou);
+                Assert.That(run.Chiffres.DegatsEnPlus, Is.EqualTo(prises >= 2 ? 1 : 0), ou);
+                Assert.That(run.Chiffres.SoinDeLaHalte, Is.EqualTo(prises >= 3 ? 2 : (int?)null), ou);
+                Assert.That(run.Chiffres.FacteurDeDelai, Is.EqualTo(prises >= 4 ? 0.5m : 1m), ou);
+                Assert.That(run.Recit.Contraintes, Is.EqualTo(run.Contraintes.Select(c => c.Nom)), ou);
+                Assert.That(run.Recit.Poids, Is.EqualTo(PoidsAttendus[prises]), ou);
+                Assert.That(run.Recit.VictoiresAuDepart, Is.EqualTo(prises), ou);
+            }
+        }
+
+        // Le premier objet d'une run est tiré au moins rare : un commun tiré monte à rare, le légendaire garde son poids.
+        // Sur quatre mille graines, sa part de légendaires suit donc le poids légendaire de la run sur leur somme.
+        [Test]
+        public void LePremierObjetSuitLesPoidsDeLaRunSansDescendreSousRare()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            const int Graines = 4000;
+            var parts = new double[5];
+
+            for (int prises = 0; prises <= 4; prises++)
+            {
+                EtatDuJoueur etat = Etat(plan, butin, prises);
+                int legendaires = 0, communs = 0, absents = 0;
+                for (ulong graine = 1; graine <= Graines; graine++)
+                {
+                    var run = new Run(plan, butin, graine, etat);
+                    run.Nettoyer();
+                    Objet? premier = run.AuSeuil;
+                    absents += premier == null ? 1 : 0;
+                    communs += premier?.Rarete == Rarete.Commun ? 1 : 0;
+                    legendaires += premier?.Rarete == Rarete.Legendaire ? 1 : 0;
+                }
+                int[] poids = PoidsAttendus[prises];
+                double attendue = 100.0 * poids[2] / poids.Sum();
+                parts[prises] = 100.0 * legendaires / Graines;
+                string ou = $"{prises} contrainte(s) : {parts[prises]:0.00} % de légendaires, {attendue:0.00} % attendus";
+                Assert.That(absents, Is.EqualTo(0), ou);
+                Assert.That(communs, Is.EqualTo(0), $"{ou} : le plancher « au moins rare » ne tient plus");
+                Assert.That(Math.Abs(parts[prises] - attendue), Is.LessThanOrEqualTo(MesureDuTirage.EcartTolere), ou);
+            }
+            Assert.That(parts[3], Is.GreaterThan(parts[0] + 10), "trois contraintes ne paient pas mieux que zéro");
+        }
+
+        // Un étal tire avec les poids de la run : sous trois contraintes, il dresse plus de légendaires que sans.
+        [Test]
+        public void LesEtalsTirentAvecLesPoidsDeLaRun()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            int Legendaires(int prises) => Enumerable.Range(1, 400)
+                .Select(g => JoueurDeRun.Jouer(plan, butin, (ulong)g, Etat(plan, butin, prises)))
+                .Sum(r => r.Haltes.Sum(h => h.Etal.Count(o => o.Objet.Rarete == Rarete.Legendaire)));
+
+            int sans = Legendaires(0);
+            int sous = Legendaires(3);
+
+            Assert.That(sans, Is.GreaterThan(0), "aucun légendaire à l'étal : le test ne prouve rien");
+            Assert.That(sous, Is.GreaterThan(sans * 3 / 2), $"{sous} légendaires à l'étal sous trois contraintes, {sans} sans");
+        }
+
+        // Le fichier d'essai privé de ses lignes `garde`, et le fichier d'objets de sa ligne `depart` : la paire des cinq
+        // récits épinglés. On y retire aussi, ou non, les lignes `contrainte` et `butin`.
+        private static string TexteSans(string chemin, params string[] cles) =>
+            string.Join("\n", File.ReadAllLines(chemin).Where(l => !cles.Any(cle => Regex.IsMatch(l, @"^\s*" + cle + @"(\s|#|$)"))));
+
+        [Test]
+        public void SansContraintePriseLesRecitsEpinglesNeBougentPas()
+        {
+            string recits = Path.Combine(DossierDuCoeur.Racine(), "Larsen.Coeur.Tests", "Recits");
+            Butin butin = Butin.Lire(TexteSans(RunsDEssai.CheminDesObjets, Butin.CleDepart));
+            PlanDeRun avecContraintes = PlanDeRun.Lire(TexteSans(RunsDEssai.CheminDeLaRun, PlanDeRun.CleGarde));
+            PlanDeRun sansContrainte = PlanDeRun.Lire(TexteSans(RunsDEssai.CheminDeLaRun, PlanDeRun.CleGarde, PlanDeRun.CleContrainte, PlanDeRun.CleButin));
+            Assert.That(avecContraintes.Contraintes, Is.Not.Empty);
+            Assert.That(sansContrainte.Contraintes, Is.Empty);
+            int compares = 0, differents = 0;
+
+            for (ulong graine = 1; graine <= 5; graine++)
+            {
+                string[] epingle = File.ReadAllLines(Path.Combine(recits, $"essai-graine-{graine}.txt"), new UTF8Encoding(false));
+                Assert.That(epingle, Is.Not.Empty);
+                Assert.That(JoueurDeRun.Jouer(sansContrainte, butin, graine).Lignes(), Is.EqualTo(epingle), $"graine {graine}, fichier sans contrainte");
+                Assert.That(JoueurDeRun.Jouer(avecContraintes, butin, graine).Lignes(), Is.EqualTo(epingle), $"graine {graine}, contraintes déclarées non prises");
+                compares += 2;
+                // Les poids d'une contrainte prise changent le tirage : au moins un des cinq récits n'est plus le même.
+                var une = new EtatDuJoueur(butin, butin.Objets, new Objet[0], 1, new[] { avecContraintes.Contraintes[0].Nom });
+                differents += JoueurDeRun.Jouer(avecContraintes, butin, graine, une).Lignes().SequenceEqual(epingle) ? 0 : 1;
+            }
+            Assert.That(compares, Is.EqualTo(10));
+            Assert.That(differents, Is.GreaterThan(0), "une contrainte prise ne change aucun récit : ses poids ne servent pas");
+        }
+
+        [Test]
+        public void UneRunRefuseUneContrainteNonDeclareeEtUnButinQuiNePaiePasMieux()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            var inconnue = new EtatDuJoueur(butin, butin.Depart, new Objet[0], 1, new[] { "ennemis-geants" });
+            Assert.Throws<ArgumentException>(() => new Run(plan, butin, 1, inconnue));
+
+            PlanDeRun moinsBon = PlanDeRun.Lire(RunRefuseeTests.Valide + Contraintes + "butin 1 : commun 70 rare 20 legendaire 10\n");
+            RunRefusee refus = Assert.Throws<RunRefusee>(() => new Run(moinsBon, butin, 1))!;
+            Assert.That(refus.Ligne, Is.EqualTo(12));
+        }
+
+        // ------------------------------- l'épreuve de la run voit des contraintes faussées
+
+        [Test]
+        public void SousContrainteLEpreuveDeLaRunNeTrouveAucuneFaute()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            for (int prises = 1; prises <= 4; prises++)
+            {
+                for (ulong graine = 1; graine <= 150; graine++)
+                {
+                    RecitDeRun recit = JoueurDeRun.Jouer(plan, butin, graine, Etat(plan, butin, prises));
+                    Assert.That(EpreuveDeLaRun.Verifier(plan, butin, recit), Is.Empty, $"{prises} contrainte(s), graine {graine}");
+                }
+            }
+        }
+
+        [Test]
+        public void UneRunAuxPoidsOuAuxContraintesFaussesEstVue()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            RecitDeRun juste = JoueurDeRun.Jouer(plan, butin, 3, Etat(plan, butin, 2));
+            Assert.That(EpreuveDeLaRun.Verifier(plan, butin, juste), Is.Empty, "le récit de départ doit être juste");
+            IReadOnlyList<string> Fautes(RecitDeRun r) => EpreuveDeLaRun.Verifier(plan, butin, r);
+
+            Assert.That(Fautes(RunsDEssai.Copie(juste, poids: new[] { 45, 40, 15 })), Has.Some.Contain("poids").And.Contain("30 / 50 / 20"), "des poids d'une contrainte de moins");
+            Assert.That(Fautes(RunsDEssai.Copie(juste, poids: new[] { 60, 30, 10 })), Has.Some.Contain("poids"), "les poids du fichier d'objets sous deux contraintes");
+            Assert.That(Fautes(RunsDEssai.Copie(juste, contraintes: new[] { "ennemis-endurcis", "ennemis-geants" })), Has.Some.Contain("ennemis-geants").And.Contain("ne déclare pas"));
+            Assert.That(Fautes(RunsDEssai.Copie(juste, contraintes: new[] { "ennemis-endurcis", "ennemis-endurcis" })), Has.Some.Contain("deux fois"));
+            RecitDeRun sansPoids = new RecitDeRun(juste.Graine, juste.Salles, juste.Haltes, juste.Fin, juste.SerieDeLaMort, juste.SalleDeLaMort, juste.BourseFinale,
+                juste.EquipementFinal, juste.Boss, juste.Repertoire, juste.GardesAuDepart, juste.Rencontres, juste.PorteALaFin, juste.Gardes, juste.VictoiresAuDepart,
+                juste.Contraintes, null);
+            Assert.That(Fautes(sansPoids), Has.Some.Contain("ne dit pas ses poids"));
+        }
+
+        // ------------------------------- la suite de runs
+
+        [Test]
+        public void DansUneSuiteLesContraintesViennentApresLaPremiereVictoireEtSuiventDeRunEnRun()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            int sousContrainte = 0, plafonnees = 0;
+
+            for (ulong graine = 1; graine <= 20; graine++)
+            {
+                SuiteDeRuns suite = SuiteDeRuns.Jouer(plan, butin, graine, SuiteDeRuns.RunsParDefaut, SuiteDeRuns.ChuteParDefaut);
+                string ou = $"suite {graine}";
+                Assert.That(suite.Fautes, Is.Empty, $"{ou} :\n{string.Join("\n", suite.Fautes)}");
+                Assert.That(suite.RunsSousContrainte, Is.EqualTo(suite.Runs.Count(r => r.Recit.Contraintes.Count > 0)), ou);
+                int victoires = 0;
+                foreach (RunDeLaSuite run in suite.Runs)
+                {
+                    RecitDeRun recit = run.Recit;
+                    string laRun = $"{ou}, run {run.Numero}";
+                    Assert.That(recit.VictoiresAuDepart, Is.EqualTo(victoires), laRun);
+                    // Le joueur simulé porte une contrainte par victoire, les premières du fichier, au plus toutes.
+                    int prises = Math.Min(victoires, plan.Contraintes.Count);
+                    Assert.That(recit.Contraintes, Is.EqualTo(plan.Contraintes.Take(prises).Select(c => c.Nom)), laRun);
+                    Assert.That(recit.Poids, Is.EqualTo(PoidsAttendus[prises]), laRun);
+                    sousContrainte += prises > 0 ? 1 : 0;
+                    plafonnees += prises > plan.LignesDuButin.Count ? 1 : 0;
+                    victoires += recit.BossVaincu ? 1 : 0;
+                }
+                Assert.That(suite.EtatFinal.Victoires, Is.EqualTo(victoires), ou);
+            }
+            Assert.That(sousContrainte, Is.GreaterThan(0), "aucune run sous contrainte en vingt suites");
+            SuiteDeRuns premiere = SuiteDeRuns.Jouer(plan, butin, 1, SuiteDeRuns.RunsParDefaut, SuiteDeRuns.ChuteParDefaut);
+            Assert.That(premiere.RunsSousContrainte, Is.GreaterThan(0), "la suite de graine 1, celle du relevé, ne porte aucune contrainte");
+            Assert.That(premiere.Runs[0].Recit.Contraintes, Is.Empty);
+        }
+
+        [Test]
+        public void UneSuiteAuxVictoiresOuAuxContraintesFausseesEstVue()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            SuiteDeRuns suite = SuiteDeRuns.Jouer(plan, butin, 1, SuiteDeRuns.RunsParDefaut, SuiteDeRuns.ChuteParDefaut);
+            Assert.That(suite.Fautes, Is.Empty, "la suite de départ doit être juste");
+            List<RunDeLaSuite> runs = suite.Runs.ToList();
+            int k = runs.FindIndex(r => r.Recit.Contraintes.Count > 0);
+            Assert.That(k, Is.GreaterThan(0), "aucune run sous contrainte : le test ne prouve rien");
+            // La dernière run partie sans victoire : la première, ou une autre si le premier boss tombe plus tard.
+            int avantLaVictoire = runs.FindLastIndex(r => r.Recit.VictoiresAuDepart == 0);
+            Assert.That(avantLaVictoire, Is.GreaterThanOrEqualTo(0));
+
+            List<RunDeLaSuite> Avec(int indice, RecitDeRun recit) => runs.Select((r, i) => i == indice ? new RunDeLaSuite(r.Numero, r.Graine, recit) : r).ToList();
+            IReadOnlyList<string> Fautes(List<RunDeLaSuite> l) => SuiteDeRuns.Verifier(plan, butin, l);
+            RecitDeRun premiere = runs[0].Recit;
+            RecitDeRun sous = runs[k].Recit;
+
+            Assert.That(Fautes(Avec(0, RunsDEssai.Copie(premiere, victoiresAuDepart: 1))), Has.Some.Contain("run 1").And.Contain("première run"));
+            Assert.That(Fautes(Avec(avantLaVictoire, RunsDEssai.Copie(runs[avantLaVictoire].Recit, contraintes: new[] { "ennemis-endurcis" }, poids: new[] { 45, 40, 15 }))),
+                Has.Some.Contain("avant la première victoire"));
+            Assert.That(Fautes(Avec(k, RunsDEssai.Copie(sous, victoiresAuDepart: sous.VictoiresAuDepart + 1))), Has.Some.Contain("victoire(s)"));
+            Assert.That(Fautes(Avec(k, RunsDEssai.Copie(sous, poids: new[] { 60, 30, 10 }))), Has.Some.Contain($"run {k + 1}").And.Contain("poids"));
+            int suivante = runs.FindIndex(k + 1, r => r.Recit.Contraintes.Count > 0);
+            Assert.That(suivante, Is.GreaterThan(k), "une seule run sous contrainte : la perte ne s'éprouve pas");
+            RecitDeRun apres = runs[suivante].Recit;
+            Assert.That(Fautes(Avec(suivante, RunsDEssai.Copie(apres, contraintes: new string[0], poids: PoidsAttendus[0]))),
+                Has.Some.Contain("perd la contrainte").And.Contain(plan.Contraintes[0].Nom));
         }
 
         // ------------------------------- les refus

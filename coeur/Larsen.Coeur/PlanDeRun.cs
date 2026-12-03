@@ -670,7 +670,9 @@ namespace Larsen.Coeur
 
         private static string[] Mots(string texte) => texte.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
-        private static bool EstUnNom(string mot)
+        // Un nom du fichier de run (une salle, le boss, une contrainte) : des lettres, des chiffres, des tirets et des
+        // tirets bas, au moins un. L'état du joueur juge les noms de contrainte par la même règle.
+        internal static bool EstUnNom(string mot)
         {
             foreach (char c in mot)
             {

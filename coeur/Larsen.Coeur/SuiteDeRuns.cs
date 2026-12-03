@@ -30,6 +30,15 @@ namespace Larsen.Coeur
     /// gagne un objet qu'aucun étal de la run d'avant n'a dressé, une run qui ne
     /// part pas avec ce que la précédente a gardé, une suite où aucun objet n'a été donné. Même graine, même suite.
     /// </summary>
+    /// <remarks>
+    /// Après chaque boss vaincu, le joueur simulé prend une contrainte de plus, la suivante dans l'ordre du fichier de
+    /// run, tant qu'il en reste ; il n'en rend jamais. L'épreuve de la suite compte en plus : une première run qui part
+    /// avec une victoire ou une contrainte, une contrainte portée avant la première victoire, une contrainte perdue d'une
+    /// run à la suivante, des victoires qui ne montent pas d'une seule par boss vaincu. Les poids de chaque run sont
+    /// jugés par l'épreuve de la run. Une suite où aucune run n'a porté de contrainte n'est pas fautive : dix runs sans
+    /// victoire avant la dernière sont un tirage honnête ; <see cref="RunsSousContrainte"/> le dit, et c'est au relevé de
+    /// refuser une suite qui ne prouve rien.
+    /// </remarks>
     public sealed class SuiteDeRuns
     {
         private static readonly CultureInfo Invariante = CultureInfo.InvariantCulture;
@@ -57,6 +66,9 @@ namespace Larsen.Coeur
         /// <summary>L'état que la dernière run laisse.</summary>
         public EtatDuJoueur EtatFinal { get; }
 
+        /// <summary>Les runs qui sont parties avec au moins une contrainte.</summary>
+        public int RunsSousContrainte { get; }
+
         /// <summary>Les fautes de la suite, chacune précédée de sa run quand une run est en cause.</summary>
         public IReadOnlyList<string> Fautes { get; }
 
@@ -71,6 +83,10 @@ namespace Larsen.Coeur
             Runs = runs;
             EtatFinal = etatFinal;
             RunDuRepertoireComplet = RepertoireComplet(butin, runs);
+            foreach (RunDeLaSuite run in runs)
+            {
+                RunsSousContrainte += run.Recit.Contraintes.Count > 0 ? 1 : 0;
+            }
             Fautes = Verifier(plan, butin, runs);
         }
 
@@ -101,9 +117,25 @@ namespace Larsen.Coeur
                 var run = new Run(plan, butin, graineDeLaRun, etat);
                 new JoueurDeRun(~graineDeLaRun, chuteSur).Jouer(run);
                 jouees.Add(new RunDeLaSuite(i, graineDeLaRun, run.Recit));
-                etat = run.EtatSuivant;
+                etat = ContraintesDuJoueurSimule(plan, run.EtatSuivant);
             }
             return new SuiteDeRuns(plan, butin, graine, jouees, etat);
+        }
+
+        // Le joueur simulé porte une contrainte par victoire, les premières du fichier, au plus toutes celles qu'il déclare.
+        private static EtatDuJoueur ContraintesDuJoueurSimule(PlanDeRun plan, EtatDuJoueur etat)
+        {
+            int voulues = Math.Min(etat.Victoires, plan.Contraintes.Count);
+            if (voulues <= etat.Contraintes.Count)
+            {
+                return etat;
+            }
+            var noms = new List<string>();
+            for (int i = 0; i < voulues; i++)
+            {
+                noms.Add(plan.Contraintes[i].Nom);
+            }
+            return etat.Prendre(noms);
         }
 
         /// <summary>Les fautes de la suite <paramref name="runs"/> contre le plan et le butin ; aucune pour une suite juste.</summary>
@@ -140,15 +172,35 @@ namespace Larsen.Coeur
                     fautes.Add($"{nom} : le récit ne dit pas le répertoire de son départ");
                     continue;
                 }
+                if (recit.Contraintes.Count > 0 && recit.VictoiresAuDepart == 0)
+                {
+                    fautes.Add($"{nom} : elle porte {string.Join(", ", recit.Contraintes)} avant la première victoire");
+                }
                 if (k == 0)
                 {
                     if (!MemesNoms(recit.Repertoire, butin.Depart) || recit.GardesAuDepart.Count > 0)
                     {
                         fautes.Add($"{nom} : la première run ne part pas du départ du butin ({butin.Depart.Count.ToString(Invariante)} objets connus, rien de gardé)");
                     }
+                    if (recit.VictoiresAuDepart != 0 || recit.Contraintes.Count > 0)
+                    {
+                        fautes.Add($"{nom} : la première run part avec {recit.VictoiresAuDepart.ToString(Invariante)} victoire(s) et {recit.Contraintes.Count.ToString(Invariante)} contrainte(s) : elle n'en a aucune");
+                    }
                     continue;
                 }
                 RecitDeRun avant = runs[k - 1].Recit;
+                int victoires = avant.VictoiresAuDepart + (avant.BossVaincu ? 1 : 0);
+                if (recit.VictoiresAuDepart != victoires)
+                {
+                    fautes.Add($"{nom} : elle part avec {recit.VictoiresAuDepart.ToString(Invariante)} victoire(s) ; la run d'avant en avait {avant.VictoiresAuDepart.ToString(Invariante)} et {(avant.BossVaincu ? "a vaincu son boss" : "n'a pas vaincu de boss")}, il en faut {victoires.ToString(Invariante)}");
+                }
+                foreach (string contrainte in avant.Contraintes)
+                {
+                    if (!Contient(recit.Contraintes, contrainte))
+                    {
+                        fautes.Add($"{nom} : elle perd la contrainte {contrainte}, prise à la run d'avant");
+                    }
+                }
                 if (avant.Repertoire == null)
                 {
                     continue;
@@ -227,6 +279,18 @@ namespace Larsen.Coeur
                 noms.Add(objet.Nom);
             }
             return noms;
+        }
+
+        private static bool Contient(IReadOnlyList<string> noms, string nom)
+        {
+            foreach (string present in noms)
+            {
+                if (present == nom)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static bool MemesNoms(IReadOnlyList<Objet> a, IReadOnlyList<Objet> b) => NomsDe(a).SetEquals(NomsDe(b)) && a.Count == b.Count;

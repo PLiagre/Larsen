@@ -16,7 +16,9 @@ namespace Larsen.Coeur
     /// Le répertoire du départ borne ce que le seuil donne et ce que les portes promettent : un objet donné hors de lui,
     /// ou un objet gardé posé sur un seuil ou un étal, est une faute ; les rencontres sont les objets d'étal hors du
     /// répertoire ; la run part en portant ses gardés, et garde à la fin au plus ce que le plan permet, parmi ce que le
-    /// héros portait. Un échantillon de zéro graine n'est jamais accepté.
+    /// héros portait. Les contraintes de la run sont déclarées par le plan, et ses poids sont ceux que le plan donne pour
+    /// leur nombre : un emplacement n'est tirable que s'il a un objet libre d'une rareté de poids non nul à ces poids. Un
+    /// échantillon de zéro graine n'est jamais accepté.
     /// </summary>
     public sealed class EpreuveDeLaRun
     {
@@ -89,6 +91,7 @@ namespace Larsen.Coeur
             VerifierLaBourse(plan, recit, fautes);
             VerifierLeBoss(plan, recit, fautes);
             VerifierLeRepertoireEtLesGardes(plan, butin, recit, fautes);
+            VerifierLesContraintes(plan, butin, recit, fautes);
             return fautes;
         }
 
@@ -181,6 +184,7 @@ namespace Larsen.Coeur
         {
             HashSet<string> tirables = Tirables(butin, recit);
             HashSet<string> gardes = NomsDe(recit.GardesAuDepart);
+            IReadOnlyList<int> poids = PoidsDuRecit(butin, recit);
             RecompenseDePorte? attendue = RecompenseDePorte.PremierObjet;
             for (int k = 0; k < recit.Salles.Count; k++)
             {
@@ -223,7 +227,7 @@ namespace Larsen.Coeur
                     {
                         reserves.Add(salle.Donne);
                     }
-                    VerifierDesPortesVersDesSalles(nom, salle.Portes, butin, salle.EquipementAvant, reserves, tirables, fautes);
+                    VerifierDesPortesVersDesSalles(nom, salle.Portes, butin, poids, salle.EquipementAvant, reserves, tirables, fautes);
                 }
                 VerifierLaPorteChoisie(nom, salle.Portes, salle.PorteChoisie, fautes);
                 attendue = PromesseDeLaPorte(salle.Portes, salle.PorteChoisie);
@@ -243,7 +247,7 @@ namespace Larsen.Coeur
                 {
                     reserves.Add(objet.Objet);
                 }
-                VerifierDesPortesVersDesSalles(nom, halte.Portes, butin, halte.EquipementEnArrivant, reserves, tirables, fautes);
+                VerifierDesPortesVersDesSalles(nom, halte.Portes, butin, poids, halte.EquipementEnArrivant, reserves, tirables, fautes);
                 VerifierLaPorteChoisie(nom, halte.Portes, halte.PorteChoisie, fautes);
             }
         }
@@ -299,7 +303,7 @@ namespace Larsen.Coeur
         // Une porte ne promet que ce qu'elle peut tenir : l'emplacement qu'elle promet a, quand elle est tirée, un objet
         // du répertoire, ni gardé, ni porté, ni réservé, d'une rareté de poids non nul. Une porte seule n'est permise que
         // si aucun n'en a.
-        private static void VerifierDesPortesVersDesSalles(string nom, IReadOnlyList<PorteDeRun> portes, Butin butin, IReadOnlyList<Objet> equipement, IReadOnlyList<Objet> reserves,
+        private static void VerifierDesPortesVersDesSalles(string nom, IReadOnlyList<PorteDeRun> portes, Butin butin, IReadOnlyList<int> poids, IReadOnlyList<Objet> equipement, IReadOnlyList<Objet> reserves,
             HashSet<string> tirables, List<string> fautes)
         {
             if (portes.Count < 1 || portes.Count > 2)
@@ -320,7 +324,7 @@ namespace Larsen.Coeur
                 {
                     fautes.Add($"{nom} ouvre une porte qui promet {recompense} : une porte promet un objet d'un emplacement du butin, ou du cuivre");
                 }
-                else if (recompense.Nature == NatureDeRecompense.Objet && !Tirable(butin, recompense.Emplacement!, equipement, reserves, tirables))
+                else if (recompense.Nature == NatureDeRecompense.Objet && !Tirable(butin, poids, recompense.Emplacement!, equipement, reserves, tirables))
                 {
                     fautes.Add($"{nom} ouvre une porte qui promet {recompense} : l'emplacement n'a plus d'objet du répertoire ni porté ni réservé, elle ne peut pas tenir");
                 }
@@ -333,7 +337,7 @@ namespace Larsen.Coeur
                 }
                 foreach (string emplacement in butin.Emplacements)
                 {
-                    if (Tirable(butin, emplacement, equipement, reserves, tirables))
+                    if (Tirable(butin, poids, emplacement, equipement, reserves, tirables))
                     {
                         fautes.Add($"{nom} n'ouvre qu'une porte alors que l'emplacement {emplacement} peut encore donner un objet");
                         break;
@@ -359,6 +363,7 @@ namespace Larsen.Coeur
         private static void VerifierLesEtals(PlanDeRun plan, Butin butin, RecitDeRun recit, List<string> fautes)
         {
             HashSet<string> gardes = NomsDe(recit.GardesAuDepart);
+            IReadOnlyList<int> poids = PoidsDuRecit(butin, recit);
             var vendables = new HashSet<string>();
             foreach (Objet objet in butin.Objets)
             {
@@ -378,7 +383,7 @@ namespace Larsen.Coeur
                     {
                         nombre += objet.Objet.Emplacement == emplacement ? 1 : 0;
                     }
-                    int attendu = Tirable(butin, emplacement, halte.EquipementEnArrivant, new Objet[0], vendables) ? 1 : 0;
+                    int attendu = Tirable(butin, poids, emplacement, halte.EquipementEnArrivant, new Objet[0], vendables) ? 1 : 0;
                     if (nombre != attendu)
                     {
                         fautes.Add($"{nom} a {nombre.ToString(Invariante)} objet(s) pour l'emplacement {emplacement} : il en faut {attendu.ToString(Invariante)}");
@@ -759,18 +764,59 @@ namespace Larsen.Coeur
             return serie;
         }
 
-        // Vrai si l'emplacement a un objet parmi les noms admis, ni porté ni réservé, d'une rareté de poids non nul. Les
-        // objets se comparent par leur nom, unique dans un butin : le récit peut venir d'une autre lecture du même fichier.
-        private static bool Tirable(Butin butin, string emplacement, IReadOnlyList<Objet> equipement, IReadOnlyList<Objet> reserves, HashSet<string> admis)
+        // Vrai si l'emplacement a un objet parmi les noms admis, ni porté ni réservé, d'une rareté de poids non nul aux
+        // poids de la run. Les objets se comparent par leur nom, unique dans un butin : le récit peut venir d'une autre
+        // lecture du même fichier.
+        private static bool Tirable(Butin butin, IReadOnlyList<int> poids, string emplacement, IReadOnlyList<Objet> equipement, IReadOnlyList<Objet> reserves, HashSet<string> admis)
         {
             foreach (Objet objet in butin.Objets)
             {
-                if (objet.Emplacement == emplacement && admis.Contains(objet.Nom) && butin.Poids(objet.Rarete) > 0 && !NomParmi(equipement, objet.Nom) && !NomParmi(reserves, objet.Nom))
+                if (objet.Emplacement == emplacement && admis.Contains(objet.Nom) && poids[(int)objet.Rarete] > 0 && !NomParmi(equipement, objet.Nom) && !NomParmi(reserves, objet.Nom))
                 {
                     return true;
                 }
             }
             return false;
+        }
+
+        // Les poids des raretés de la run : ceux que dit le récit, ou ceux du fichier d'objets quand il ne les dit pas.
+        private static IReadOnlyList<int> PoidsDuRecit(Butin butin, RecitDeRun recit) =>
+            recit.Poids ?? new[] { butin.Poids(Rarete.Commun), butin.Poids(Rarete.Rare), butin.Poids(Rarete.Legendaire) };
+
+        // Chaque contrainte prise est déclarée par le plan, une seule fois ; la run tire avec les poids que le plan donne
+        // pour leur nombre, et un récit qui ne dit pas ses poids n'a pas de contrainte.
+        private static void VerifierLesContraintes(PlanDeRun plan, Butin butin, RecitDeRun recit, List<string> fautes)
+        {
+            var vues = new HashSet<string>();
+            foreach (string nom in recit.Contraintes)
+            {
+                if (plan.Trouver(nom) == null)
+                {
+                    fautes.Add($"la run porte la contrainte {nom}, que le plan ne déclare pas");
+                }
+                if (!vues.Add(nom))
+                {
+                    fautes.Add($"la run porte la contrainte {nom} deux fois");
+                }
+            }
+            if (recit.Poids == null)
+            {
+                if (recit.Contraintes.Count > 0)
+                {
+                    fautes.Add($"la run porte {recit.Contraintes.Count.ToString(Invariante)} contrainte(s) et ne dit pas ses poids");
+                }
+                return;
+            }
+            IReadOnlyList<int> attendus = plan.PoidsDuButin(recit.Contraintes.Count, butin);
+            bool egaux = recit.Poids.Count == attendus.Count;
+            for (int r = 0; egaux && r < attendus.Count; r++)
+            {
+                egaux = recit.Poids[r] == attendus[r];
+            }
+            if (!egaux)
+            {
+                fautes.Add($"la run tire avec les poids {string.Join(" / ", recit.Poids)} : ses {recit.Contraintes.Count.ToString(Invariante)} contrainte(s) lui donnent {string.Join(" / ", attendus)}");
+            }
         }
 
         private static bool NomParmi(IReadOnlyList<Objet> objets, string nom)

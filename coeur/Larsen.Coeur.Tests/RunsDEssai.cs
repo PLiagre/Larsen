@@ -52,10 +52,11 @@ namespace Larsen.Coeur.Tests
         /// <summary>Le récit <paramref name="r"/>, un ou plusieurs de ses champs changés.</summary>
         internal static RecitDeRun Copie(RecitDeRun r, IEnumerable<SalleJouee>? salles = null, IEnumerable<HalteJouee>? haltes = null,
             IReadOnlyList<Objet>? repertoire = null, IReadOnlyList<Objet>? gardesAuDepart = null, IReadOnlyList<Objet>? rencontres = null,
-            IReadOnlyList<Objet>? porteALaFin = null, IReadOnlyList<Objet>? gardes = null) =>
+            IReadOnlyList<Objet>? porteALaFin = null, IReadOnlyList<Objet>? gardes = null, int? victoiresAuDepart = null, IReadOnlyList<string>? contraintes = null,
+            IReadOnlyList<int>? poids = null) =>
             new RecitDeRun(r.Graine, (salles ?? r.Salles).ToArray(), (haltes ?? r.Haltes).ToArray(), r.Fin, r.SerieDeLaMort, r.SalleDeLaMort, r.BourseFinale,
                 r.EquipementFinal, r.Boss, repertoire ?? r.Repertoire, gardesAuDepart ?? r.GardesAuDepart, rencontres ?? r.Rencontres, porteALaFin ?? r.PorteALaFin,
-                gardes ?? r.Gardes);
+                gardes ?? r.Gardes, victoiresAuDepart ?? r.VictoiresAuDepart, contraintes ?? r.Contraintes, poids ?? r.Poids);
 
         /// <summary>La salle <paramref name="s"/>, ce qu'elle donne ou ses portes changés.</summary>
         internal static SalleJouee CopieDeLaSalle(SalleJouee s, Objet? donne = null, IReadOnlyList<PorteDeRun>? portes = null) =>
