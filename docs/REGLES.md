@@ -6718,8 +6718,10 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   - `LeFichierDeRunDuJeuReprendLesChiffresDEssaiEtNommeLesDouzeSalles` : le
     fichier du jeu est accepté avec les douze fichiers de salle et le boss du jeu,
     reprend les chiffres d'essai (les salles jouées par série, trois haltes, les
-    gains, les prix), nomme chaque salle une fois et le boss par son fichier
-    (`BossDuJeu`) ;
+    gains, les prix, les quatre contraintes et les poids des trois lignes de
+    butin), nomme chaque salle une fois et le boss par son fichier
+    (`BossDuJeu`) ; `LeTableauDesContraintesDuJeuEstEgalAuFichier` garde les
+    tableaux de « Le fichier de run du jeu » égaux au fichier ;
   - `LeFichierDeRunDuJeuEstRefuseSansLeBossQuIlNomme` : sans boss relié, ou avec un
     boss dont le fichier porte un autre nom, le fichier du jeu est refusé et dit au
     journal (`RUN : …`), en nommant le boss qui manque ;
@@ -6869,8 +6871,53 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   bourse, les mots et l'écran de fin la lisent ; un seul marchand, relié à elle,
   au héros, à l'équipement, au seuil, à la salle, aux réglages livrés et à la
   matière du butin, sans rien de posé dans la scène.
+- `ContraintesEnSceneTests`, sur la même scène d'essai, chaque test avec son
+  fichier du joueur dans un dossier temporaire (« Les contraintes en scène ») :
+  - rouge d'abord : la victoire est dans l'état et le fichier à l'image où le boss
+    de la run tombe, avant la relance ; ni la mort (en salle, au boss), ni le boss
+    battu par son cercle n'en ajoutent ;
+  - rouge d'abord : sans victoire, rien ne se prend ; avec une, prendre et laisser
+    s'enregistrent tout de suite, dans l'ordre du fichier de run, et se relisent
+    par une run neuve ; pendant la run, rien ne change ; la run part avec ses
+    contraintes et les poids de leur nombre ; la mort et la halte les gardent ;
+  - une contrainte que le fichier de run ne déclare plus est ignorée et dite au
+    journal ; un fichier d'avant se lit tel quel, son répertoire et son gardé
+    compris ;
+  - rouge d'abord, chaque chiffre avec puis sans sa contrainte, sur les données
+    du jeu : un contact 90 puis 60 points (tireur 45 puis 30, lourd 180 puis
+    120) ; le boss engagé par la run 375 puis 250 en première phase, sa barre
+    pleine puis à moitié vide à mi-vie, et 250 par son cercle même la contrainte
+    prise ; un coup de contact 2 puis 1 point, de lourd 3 puis 2, rien pour un
+    coup qui ne coûte rien ; un héros à 1 point qui entre à la halte en a 3 puis
+    5 ; la deuxième vague de `serie-3-salle-4` part 6 puis 12 temps après la
+    première ;
+  - rouge d'abord, par la manette simulée : sans victoire, aucune pierre et le
+    bouton ne fait rien ; avec une, une pierre par contrainte, dans l'ordre, hors
+    de portée de la place de départ ; le bouton prend puis laisse la contrainte de
+    la pierre à portée, l'allume puis l'éteint, sonne la note de la prise puis de
+    l'abandon, sans combo ni ultime ; les pierres se retirent à l'image du départ
+    et reviennent à la relance, allumées comme avant ;
+  - la carte devant chaque pierre dit ses quatre lignes, puis « butin : 1 sur 3 »
+    et « laisser » dès le bouton ; la pause n'a pas la rangée sans contrainte, et
+    dit « Contraintes : coups lourds, halte seche » avant le cercle puis pendant
+    la run ; la rangée des quatre contraintes tient sur une seule rangée aux
+    quatre tailles d'écran.
+- `SallesDeLaRunTests` : le répit de 12 temps tient sur les douze salles avec la
+  contrainte qui presse les vagues, lue dans le fichier de run du jeu.
+- `PlaceDesEcransDeLaRunTests`, les pierres des contraintes : aux quatre tailles,
+  depuis la place de départ, chaque pierre se voit en entier, sous aucun écran,
+  sans couvrir le héros ni, à l'œil, les deux cercles ; au sol, aucune ne coupe
+  les cercles, le mannequin, la place de départ ni l'étal, ni n'est à portée dès
+  la place de départ ; une pierre posée sur l'un d'eux est vue fautive.
+  `PlaceDeLaCarteEtDesCasesTests` : la carte d'une pierre tient pour le plus long
+  nom et le plus long effet.
+- `ManetteSeuleTests`, `CouleurDuDangerTests`, `AreneTests` : les pierres ont leur
+  geste à la manette (l'action d'équipement même), leurs deux couleurs ne sont
+  pas celle du danger, et l'arène en porte une seule rangée, reliée à la run, au
+  héros, au seuil, à la salle, au boss, au morceau et à la carte.
 - `CaptureTests` : le groupe `run` joue ses quatre scénarios dans l'ordre ; le
-  groupe `halte` joue ses quatre scénarios dans l'ordre.
+  groupe `halte` joue ses quatre scénarios dans l'ordre ; le groupe `contraintes`
+  joue les trois siens dans l'ordre.
 
 La capture `-larsenScenario run`, regardée à l'œil, sept photos sur la run de la
 scène, la graine tirée de l'horloge figée :
@@ -6926,7 +6973,34 @@ sans payer un légendaire :
   devant le héros, la carte qui dit son prix : le bouton est refusé, et ni la
   bourse, ni ce que le héros porte, ni l'étal, ni les notes n'ont changé.
 
+La capture `-larsenScenario contraintes`, regardée à l'œil, trois photos devant
+le cercle, sur un fichier du joueur à elle qui porte une victoire :
+
+- « a-pierres-eteintes » : le héros à sa place de départ, les quatre pierres
+  éteintes, entières, entre le cercle de départ et le cercle du boss, sans les
+  toucher. Elle échoue si les pierres ne sont pas dressées, pas quatre, ou pas
+  éteintes ;
+- « b-pierre-allumee-carte » : le bouton a pris « coups lourds » sur sa pierre,
+  allumée ; la carte dit « coups lourds », « +1 point par coup reçu », « butin :
+  1 sur 3 », « B | F : laisser » ;
+- « c-pause-contraintes » : « halte seche » prise aussi, la pause ouverte dit
+  « Contraintes : coups lourds, halte seche » sur une ligne.
+
 ### Ce que le propriétaire essaie manette en main
+
+**Les contraintes**, dans le build figé, sans geste à connaître : il lance le jeu,
+ne voit rien de neuf devant le cercle, joue une run jusqu'au boss et le bat
+(« Run finie »). Il repart : entre les deux cercles, quatre pierres éteintes. Il
+s'approche de la deuxième, lit sa carte, appuie sur le bouton d'équipement : la
+pierre s'allume, une note sonne, la carte dit « butin : 1 sur 3 ». Il prend aussi
+« halte seche », entre dans le cercle, se fait toucher par un pillard (deux
+points perdus), entre à la halte (deux points rendus), regarde les cases de ses
+seuils, ouvre la pause (« Contraintes : coups lourds, halte seche »). Il tombe,
+retrouve ses pierres allumées, en éteint une, quitte par la pause, relance le
+jeu : le choix est resté. Il dit si chaque contrainte change sa façon de jouer,
+laquelle il ne prendrait jamais et laquelle est donnée, si le meilleur butin se
+remarque sans le chercher, et si passer par les pierres casse l'élan de la
+relance.
 
 Il entre dans le cercle : « Salle 1 sur 12 ». Le dernier ennemi tombé, il lit les
 mots au-dessus des deux portes, prend celle du cuivre et entend la note quand la
@@ -7016,7 +7090,18 @@ emplacement nommé et du cuivre est un choix qu'il a envie de faire.
   inversés, qui ne meurt jamais : ses choix (équiper, reprendre, acheter) ne
   disent rien de ce qu'un joueur ferait ;
 - « cuivre » est un nom de travail, et `BossDuJeu` le nom de travail du boss de
-  la run (le fichier d'essai du cœur nomme le sien `hurleur-de-fonte`).
+  la run (le fichier d'essai du cœur nomme le sien `hurleur-de-fonte`) ;
+- les textes des effets des contraintes (« vie des ennemis ×1,5 », « +1 point
+  par coup reçu », « la halte rend 2 points », « délai des vagues ×0,5 ») et
+  leurs noms, ceux du fichier sans tirets, sans accent (« halte seche ») ;
+- la rangée de la pause dit les contraintes dans l'ordre du fichier, pas dans
+  celui où elles ont été prises ;
+- les deux notes des pierres (783,99 Hz à la prise, 392 Hz à l'abandon) et leur
+  place : en rang derrière la place de départ, entre les deux cercles, serrées
+  (0,7 m) pour n'en couvrir aucun, même à l'œil ; aucune n'est à portée de la
+  place de départ ;
+- la victoire se compte à la chute du boss de la run, avant l'écran de fin ;
+  quitter sur cet écran la garde.
 
 ## Le décor du Studio
 
