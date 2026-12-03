@@ -232,7 +232,7 @@ namespace Larsen.Tests
         const string TITRE_DES_REGLAGES_DU_MORCEAU_DU_BOSS = "### Les réglages du morceau du boss";
 
         // Une ligne de texte d'une section du morceau : `sections[i].nom` ou l'un des trois motifs.
-        static readonly Regex LIGNE_DE_TEXTE_D_UNE_SECTION = new Regex(@"^sections\[\d+\]\.(nom|grosseCaisse|caisseClaire|charleston)$");
+        public static readonly Regex LIGNE_DE_TEXTE_D_UNE_SECTION = new Regex(@"^sections\[\d+\]\.(nom|grosseCaisse|caisseClaire|charleston)$");
 
         // Le tableau des réglages du morceau du boss dit, ligne par ligne, ce que dit son asset : chaque champ chiffré de
         // `ReglagesDuMorceauEnSections` y a sa ligne, chaque case d'un tableau de nombres et chaque fondamentale de chaque
@@ -285,7 +285,7 @@ namespace Larsen.Tests
         static List<string> FautesDesTextes(Dictionary<string, string> tableau, IEnumerable<(string champ, string valeur)> textes) =>
             FautesDesTextes(tableau, textes, LIGNE_DE_TEXTE_D_UNE_SECTION);
 
-        static List<string> FautesDesTextes(Dictionary<string, string> tableau, IEnumerable<(string champ, string valeur)> textes, Regex lignesDeTexte)
+        public static List<string> FautesDesTextes(Dictionary<string, string> tableau, IEnumerable<(string champ, string valeur)> textes, Regex lignesDeTexte)
         {
             var fautes = new List<string>();
             var connus = new HashSet<string>();
@@ -307,7 +307,7 @@ namespace Larsen.Tests
         const string TITRE_DES_REGLAGES_DU_BOSS = "### Les réglages du boss en scène";
 
         // Une ligne de texte des réglages du boss : son type, son nom à l'écran, le nom et la forme de chaque attaque.
-        static readonly Regex LIGNE_DE_TEXTE_DU_BOSS = new Regex(@"^(type|nomALEcran|attaques\[\d+\]\.(nom|formeDeLaZone))$");
+        public static readonly Regex LIGNE_DE_TEXTE_DU_BOSS = new Regex(@"^(type|nomALEcran|attaques\[\d+\]\.(nom|formeDeLaZone))$");
 
         // Les lignes que le tableau du boss doit avoir : chaque champ chiffré de `ReglagesDuBoss`, chaque champ chiffré de
         // chaque attaque (`attaques[0].rayonDeLaZone`…), et les textes (le type, le nom à l'écran, le nom et la forme de

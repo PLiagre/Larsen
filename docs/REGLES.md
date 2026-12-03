@@ -2751,6 +2751,149 @@ La capture `-larsenScenario boss`, regardée à l'œil : huit photos.
 Chaque photo échoue si ce qu'elle montre n'est pas vrai. Le chancellement est
 photographié à la fin du refrain : après le final, le boss tombe.
 
+### Le sonneur
+
+Le boss des Orgues, « le sonneur », existe en données ; il n'entre pas encore dans
+l'arène : ni le catalogue des ennemis, ni la scène, ni la run ne le connaissent, il y
+entrera plus tard, avec ses poses. Son fichier de boss est
+`unity/Assets/Larsen/Boss/BossDesOrgues.txt`, au même format que celui du premier
+boss et lu par le même cœur, avec les sections de son morceau et les attaques de ses
+réglages. Ses réglages en scène sont `unity/Assets/Larsen/Boss/ReglagesDuSonneur.asset`,
+du type des réglages du boss ; son morceau est `MorceauDuSonneur.asset` (« Le morceau
+du sonneur »).
+
+Il a quatre phases, une par section de son morceau, et 1 300 points de vie contre
+1 100 pour le premier boss. Ses trois attaques ne sont pas celles du premier boss, et
+elles jouent « dedans, dehors » :
+
+- le **glas** frappe large autour de lui (un disque de 4,5 m centré sur lui, 2 de vie)
+  et oblige à sortir ;
+- le **battant** tombe loin devant lui (un disque de 2,2 m posé 5 m devant, son bord
+  proche à 2,8 m du centre, au-delà du corps de 1,5 m) et ramène au contact, où il ne
+  touche pas ;
+- la **volée** balaie un large couloir (16 m sur 3 m depuis le bord de son corps, trait
+  au contretemps).
+
+Chaque attaque a sa note, qu'aucun ennemi ni le premier boss ne porte : 330, 988 et
+73 Hz, au partiel de cloche. Sa silhouette est haute et étroite, en formes simples :
+une longue robe en cylindre, un buste plus étroit, une tête en cloche avec sa lèvre,
+un battant pendu devant ; on ne la confond ni avec le premier boss ni avec un
+ennemi. Son type au catalogue sera `sonneur`, celui par lequel le Studio l'habillera
+(`ennemi:sonneur`) ; son nom à l'écran, « le sonneur ». Les couleurs de sa barre sont
+froides (sarcelle), jamais celle du danger. Aucune attaque ne retire son effet à un
+geste hors du temps ; tout coup frappe sur un temps entier et s'annonce ses temps
+entiers avant : le battant et la volée deux temps, le glas quatre.
+
+**À revoir manette en main**, une fois le sonneur joué dans l'arène : tous ses
+chiffres ; le jeu « dedans, dehors » du glas et du battant ; le tempo de 125 ; le nom.
+
+Ses preuves :
+
+- `dotnet run --project coeur/Larsen.Coeur.Releve -- boss unity/Assets/Larsen/Boss/BossDesOrgues.txt`
+  sort 0 : les quatre phases entrent aux temps 0, 28, 56 et 80, chaque section est
+  demandée une fois, le boss tombe au temps 106, aucune faute ; le même fichier avec
+  un coup hors de son cycle sort 2.
+- Les tests EditMode `SonneurTests` : le fichier lu avec les sections et les attaques,
+  un glas renommé ou un morceau sans pont refusé à sa ligne ; les réglages sans faute,
+  la forme de chaque attaque ; les notes ; les couleurs ; la silhouette, chacun avec
+  son rouge.
+- `MorceauDuSonneurTests`, et `ReglesDuSonneurTests` pour les trois tableaux
+  ci-dessous.
+
+### Les chiffres du sonneur
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Boss/BossDesOrgues.txt`, et un test
+garde ce tableau égal au fichier.
+
+| réglage | clé | valeur |
+|---|---|---|
+| annonce du battant | `attaque battant` | 2 temps |
+| annonce de la volée | `attaque volee` | 2 temps |
+| annonce du glas | `attaque glas` | 4 temps |
+| points d'un coup renvoyé | `renvoi` | 40 points |
+| étourdissement d'un coup renvoyé | `etourdissement` | 2 temps |
+| vie du couplet | `couplet vie` | 300 points |
+| cycle du couplet | `couplet cycle` | 8 temps |
+| partition du couplet | `couplet coups` | `battant@3 glas@7` |
+| vie du refrain | `refrain vie` | 350 points |
+| cycle du refrain | `refrain cycle` | 8 temps |
+| partition du refrain | `refrain coups` | `battant@1 volee@3 battant@5 glas@7` |
+| vie du pont | `pont vie` | 250 points |
+| cycle du pont | `pont cycle` | 4 temps |
+| partition du pont | `pont coups` | `volee@1 battant@3` |
+| vie du final | `final vie` | 400 points |
+| cycle du final | `final cycle` | 8 temps |
+| partition du final | `final coups` | `battant@1 volee@2 battant@3 glas@5 volee@6 battant@7` |
+
+Les phases se jouent dans l'ordre du tableau : couplet, refrain, pont, final.
+
+### Les réglages du sonneur en scène
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Boss/ReglagesDuSonneur.asset`, et un
+test garde ce tableau égal à l'asset. Un champ à 0 est sans objet pour sa forme : un
+couloir n'a pas de rayon, un disque n'a ni longueur ni largeur, un coup qui ne part
+pas en avance n'a pas de trait ; une avancée de 0 centre la zone sur le boss. Les
+chiffres de l'éclair, des zones et de la barre sont ceux du premier boss ; le trait
+de la volée et le corps sont ceux du sonneur, plus haut et plus étroit.
+
+| réglage | champ | valeur |
+|---|---|---|
+| nom au catalogue | `type` | `sonneur` |
+| nom à l'écran | `nomALEcran` | `le sonneur` |
+| vitesse de marche | `vitesseDeMarche` | 1,6 m/s |
+| nom de la première attaque | `attaques[0].nom` | `battant` |
+| forme du battant | `attaques[0].formeDeLaZone` | `disque` |
+| rayon du battant | `attaques[0].rayonDeLaZone` | 2,2 m |
+| avancée du battant | `attaques[0].avanceeDeLaZone` | 5 m devant le sonneur |
+| longueur du battant | `attaques[0].longueurDeLaZone` | 0 (sans objet) |
+| largeur du battant | `attaques[0].largeurDeLaZone` | 0 (sans objet) |
+| avance du départ du battant | `attaques[0].avanceDuDepart` | 0 (sans objet) |
+| dégâts du battant | `attaques[0].degatsDuCoup` | 1 de vie |
+| note du battant | `attaques[0].frequenceDuSon` | 330 Hz |
+| partiel de la note du battant | `attaques[0].rapportDuPartielDuSon` | 2,76 × la note |
+| durée de la note du battant | `attaques[0].dureeDuSon` | 0,3 s |
+| volume de la note du battant | `attaques[0].volumeDuSon` | 0,3 |
+| nom de la deuxième attaque | `attaques[1].nom` | `volee` |
+| forme de la volée | `attaques[1].formeDeLaZone` | `couloir` |
+| rayon de la volée | `attaques[1].rayonDeLaZone` | 0 (sans objet) |
+| avancée de la volée | `attaques[1].avanceeDeLaZone` | 1,5 m devant le sonneur, le bord de son corps |
+| longueur de la volée | `attaques[1].longueurDeLaZone` | 16 m |
+| largeur de la volée | `attaques[1].largeurDeLaZone` | 3 m |
+| avance du départ de la volée | `attaques[1].avanceDuDepart` | 0,5 d'un temps : le contretemps |
+| dégâts de la volée | `attaques[1].degatsDuCoup` | 1 de vie |
+| note de la volée | `attaques[1].frequenceDuSon` | 988 Hz |
+| partiel de la note de la volée | `attaques[1].rapportDuPartielDuSon` | 2,4 × la note |
+| durée de la note de la volée | `attaques[1].dureeDuSon` | 0,09 s |
+| volume de la note de la volée | `attaques[1].volumeDuSon` | 0,2 |
+| nom de la troisième attaque | `attaques[2].nom` | `glas` |
+| forme du glas | `attaques[2].formeDeLaZone` | `disque` |
+| rayon du glas | `attaques[2].rayonDeLaZone` | 4,5 m |
+| avancée du glas | `attaques[2].avanceeDeLaZone` | 0 : centré sur le sonneur |
+| longueur du glas | `attaques[2].longueurDeLaZone` | 0 (sans objet) |
+| largeur du glas | `attaques[2].largeurDeLaZone` | 0 (sans objet) |
+| avance du départ du glas | `attaques[2].avanceDuDepart` | 0 (sans objet) |
+| dégâts du glas | `attaques[2].degatsDuCoup` | 2 de vie |
+| note du glas | `attaques[2].frequenceDuSon` | 73 Hz |
+| partiel de la note du glas | `attaques[2].rapportDuPartielDuSon` | 2,76 × la note |
+| durée de la note du glas | `attaques[2].dureeDuSon` | 0,9 s |
+| volume de la note du glas | `attaques[2].volumeDuSon` | 0,45 |
+| durée de l'éclair | `dureeDeLEclair` | 0,15 s |
+| inclinaison du chancellement | `inclinaisonDuChancellement` | 18 degrés |
+| temps pour pencher | `tempsDeLInclinaison` | 0,5 d'un temps |
+| hauteur des zones | `hauteurDeLaZone` | 0,03 m |
+| épaisseur du contour des zones | `epaisseurDuContour` | 0,1 m |
+| segments d'une zone | `segmentsDeLaZone` | 72 |
+| rayon du trait de la volée | `rayonDuTrait` | 1,1 m |
+| rayon du corps | `rayonDuCorps` | 1,5 m |
+| hauteur du corps | `hauteurDuCorps` | 4,2 m |
+| largeur de la barre | `largeurDeLaBarre` | 440 pixels |
+| hauteur de la barre | `hauteurDeLaBarre` | 18 pixels |
+| du bas de l'écran à la barre | `margeDeLaBarre` | 24 pixels |
+| écart entre deux parts de la barre | `ecartEntreLesParts` | 6 pixels |
+
+Les notes des trois attaques ne sont ni celles des ennemis (220, 880 et 82 Hz) ni
+celles du premier boss (147, 1175 et 49 Hz).
+
 ### Ce que le propriétaire essaie manette en main
 
 - Entrer dans le cercle « boss » et le battre.
@@ -3353,6 +3496,97 @@ et un test garde ce tableau égal à l'asset.
 | fondamentale de la mesure 2 du final | `sections[3].fondamentales[1]` | 55 Hz |
 | fondamentale de la mesure 3 du final | `sections[3].fondamentales[2]` | 65,406 Hz |
 | fondamentale de la mesure 4 du final | `sections[3].fondamentales[3]` | 73,416 Hz |
+
+Les fondamentales d'une section se reprennent en boucle : le pont, qui en a deux,
+joue la première aux mesures 1 et 3, la seconde aux mesures 2 et 4.
+
+### Le morceau du sonneur
+
+Le morceau du sonneur, le boss des Orgues, est de synthèse comme celui du premier
+boss : même format en sections, même cœur (`MorceauEnSections`), son asset
+`MorceauDuSonneur.asset`. Il n'est pas encore demandé par le jeu : il le sera quand
+le sonneur entrera dans l'arène.
+
+- **125 battements par minute**, plus vif que les 120 du morceau des salles : un
+  temps de 0,48 s, une croche de 0,24 s, une mesure de 1,92 s, une section de
+  7,68 s. Un temps y fait un nombre pair d'échantillons, 21 168 à 44 100 par
+  seconde et 23 040 à 48 000.
+- **Quatre sections**, couplet, refrain, pont et final, de quatre mesures de
+  quatre temps, avec les quatre couches et les timbres du morceau du premier boss :
+  leurs durées tiennent à 125.
+- **Chaque section se reconnaît aux tambours seuls.** Deux sections n'ont jamais les
+  mêmes tambours, et aucune n'a ceux d'une section du premier boss.
+- **Ses fondamentales sont en ré mineur.** La somme des volumes vaut 0,92, sous 1.
+
+À revoir manette en main, une fois le sonneur joué dans l'arène : le tempo de 125.
+
+### Les réglages du morceau du sonneur
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Musique/MorceauDuSonneur.asset`,
+et un test garde ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| tempo du morceau | `tempo` | 125 battements par minute |
+| temps d'une mesure | `tempsParMesure` | 4 temps |
+| mesures d'une section | `mesuresParSection` | 4 mesures |
+| graine du bruit de la caisse claire et du charleston | `graineDuBruit` | 7349 |
+| durée de la grosse caisse | `dureeDeLaGrosseCaisse` | 0,18 s |
+| fréquence de départ de la grosse caisse | `frequenceDeDepartDeLaGrosseCaisse` | 150 Hz |
+| fréquence d'arrivée de la grosse caisse | `frequenceDArriveeDeLaGrosseCaisse` | 45 Hz |
+| volume de la grosse caisse | `volumeDeLaGrosseCaisse` | 0,28 |
+| durée de la caisse claire | `dureeDeLaCaisseClaire` | 0,15 s |
+| volume de la caisse claire | `volumeDeLaCaisseClaire` | 0,13 |
+| durée du charleston | `dureeDuCharleston` | 0,04 s |
+| volume du charleston | `volumeDuCharleston` | 0,06 |
+| rapport du chant | `rapportDuChant` | 2 × la fondamentale |
+| durée du chant | `dureeDuChant` | 0,9 s |
+| volume du chant | `volumeDuChant` | 0,07 |
+| rapport de la basse | `rapportDeLaBasse` | 1 × la fondamentale |
+| durée de la basse | `dureeDeLaBasse` | 0,18 s |
+| volume de la basse | `volumeDeLaBasse` | 0,15 |
+| rapport des guitares | `rapportDesGuitares` | 2 × la fondamentale |
+| première note de l'accord | `rapportsDeLAccord[0]` | 1 × la note des guitares |
+| deuxième note de l'accord | `rapportsDeLAccord[1]` | 1,5 × la note des guitares |
+| troisième note de l'accord | `rapportsDeLAccord[2]` | 2 × la note des guitares |
+| durée des guitares | `dureeDesGuitares` | 0,35 s |
+| saturation des guitares | `saturationDesGuitares` | 5 × avant l'écrêtage |
+| volume des guitares | `volumeDesGuitares` | 0,13 |
+| première note des chœurs | `rapportsDesChoeurs[0]` | 4 × la fondamentale |
+| deuxième note des chœurs | `rapportsDesChoeurs[1]` | 4,757 × la fondamentale |
+| troisième note des chœurs | `rapportsDesChoeurs[2]` | 6 × la fondamentale |
+| durée des chœurs | `dureeDesChoeurs` | 1,5 s |
+| volume des chœurs | `volumeDesChoeurs` | 0,1 |
+| nom de la première section | `sections[0].nom` | `couplet` |
+| motif de la grosse caisse du couplet | `sections[0].grosseCaisse` | `x.....x.` |
+| motif de la caisse claire du couplet | `sections[0].caisseClaire` | `....x...` |
+| motif du charleston du couplet | `sections[0].charleston` | `.x.x.x.x` |
+| fondamentale de la mesure 1 du couplet | `sections[0].fondamentales[0]` | 73,416 Hz |
+| fondamentale de la mesure 2 du couplet | `sections[0].fondamentales[1]` | 58,27 Hz |
+| fondamentale de la mesure 3 du couplet | `sections[0].fondamentales[2]` | 65,406 Hz |
+| fondamentale de la mesure 4 du couplet | `sections[0].fondamentales[3]` | 55 Hz |
+| nom de la deuxième section | `sections[1].nom` | `refrain` |
+| motif de la grosse caisse du refrain | `sections[1].grosseCaisse` | `x..x.x..` |
+| motif de la caisse claire du refrain | `sections[1].caisseClaire` | `..x...x.` |
+| motif du charleston du refrain | `sections[1].charleston` | `x.xxx.xx` |
+| fondamentale de la mesure 1 du refrain | `sections[1].fondamentales[0]` | 58,27 Hz |
+| fondamentale de la mesure 2 du refrain | `sections[1].fondamentales[1]` | 65,406 Hz |
+| fondamentale de la mesure 3 du refrain | `sections[1].fondamentales[2]` | 73,416 Hz |
+| fondamentale de la mesure 4 du refrain | `sections[1].fondamentales[3]` | 69,296 Hz |
+| nom de la troisième section | `sections[2].nom` | `pont` |
+| motif de la grosse caisse du pont | `sections[2].grosseCaisse` | `x.x.....` |
+| motif de la caisse claire du pont | `sections[2].caisseClaire` | `.......x` |
+| motif du charleston du pont | `sections[2].charleston` | `x...x...` |
+| fondamentale de la mesure 1 du pont | `sections[2].fondamentales[0]` | 49 Hz |
+| fondamentale de la mesure 2 du pont | `sections[2].fondamentales[1]` | 58,27 Hz |
+| nom de la quatrième section | `sections[3].nom` | `final` |
+| motif de la grosse caisse du final | `sections[3].grosseCaisse` | `xx..x.x.` |
+| motif de la caisse claire du final | `sections[3].caisseClaire` | `..x...xx` |
+| motif du charleston du final | `sections[3].charleston` | `xxxxxxxx` |
+| fondamentale de la mesure 1 du final | `sections[3].fondamentales[0]` | 73,416 Hz |
+| fondamentale de la mesure 2 du final | `sections[3].fondamentales[1]` | 77,782 Hz |
+| fondamentale de la mesure 3 du final | `sections[3].fondamentales[2]` | 73,416 Hz |
+| fondamentale de la mesure 4 du final | `sections[3].fondamentales[3]` | 55 Hz |
 
 Les fondamentales d'une section se reprennent en boucle : le pont, qui en a deux,
 joue la première aux mesures 1 et 3, la seconde aux mesures 2 et 4.
