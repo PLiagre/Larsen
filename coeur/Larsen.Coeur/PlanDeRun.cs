@@ -29,10 +29,33 @@ namespace Larsen.Coeur
     }
 
     /// <summary>
+    /// Une ligne du meilleur butin : le nombre de contraintes prises qu'elle paie, compté à partir de 1, les poids des
+    /// raretés qu'elle donne à la run, et la ligne du texte qui la décrit, comptée à partir de 1.
+    /// </summary>
+    public sealed class LigneDuButin
+    {
+        private readonly int[] _poids;
+
+        public int Contraintes { get; }
+
+        /// <summary>Les poids des raretés, rangés par <see cref="Rarete"/> ; positifs ou nuls, de somme non nulle.</summary>
+        public IReadOnlyList<int> Poids => _poids;
+
+        public int Ligne { get; }
+
+        internal LigneDuButin(int contraintes, int[] poids, int ligne)
+        {
+            Contraintes = contraintes;
+            _poids = poids;
+            Ligne = ligne;
+        }
+    }
+
+    /// <summary>
     /// Le plan d'une run, tel que le fichier de run le donne : ses séries dans l'ordre où on les joue (une halte
     /// entre deux séries), puis, facultatifs, une dernière halte et le boss ; le cuivre gagné par salle nettoyée et
     /// derrière une porte « cuivre », le prix de chaque rareté à l'étal et, facultatif, le nombre d'objets que le héros
-    /// garde à la fin d'une run. Un plan lu est valide : tout ce qui le rendrait faux est refusé à la lecture, avec
+    /// garde à la fin d'une run ; facultatives, ses contraintes, et les lignes du meilleur butin qu'elles paient. Un plan lu est valide : tout ce qui le rendrait faux est refusé à la lecture, avec
     /// sa raison et sa ligne.
     /// </summary>
     /// <remarks>
@@ -46,6 +69,8 @@ namespace Larsen.Coeur
         public const string ClePrix = "prix";
         public const string CleBoss = "boss";
         public const string CleGarde = "garde";
+        public const string CleContrainte = "contrainte";
+        public const string CleButin = "butin";
         public const string MotSalle = "salle";
         public const string MotCuivre = "cuivre";
         public const char Separateur = ':';
@@ -55,8 +80,13 @@ namespace Larsen.Coeur
         // Des chiffres, un signe moins facultatif lu pour dire « négatif » plutôt que « illisible ».
         private static readonly Regex Entier = new Regex(@"^-?[0-9]+$", RegexOptions.CultureInvariant);
 
+        // Un facteur : des chiffres, un point et des chiffres facultatifs, un signe moins lu pour dire « hors bornes ».
+        private static readonly Regex Facteur = new Regex(@"^-?[0-9]+(\.[0-9]+)?$", RegexOptions.CultureInvariant);
+
         private readonly SerieDeRun[] _series;
         private readonly int[] _prix;
+        private readonly Contrainte[] _contraintes;
+        private readonly LigneDuButin[] _lignesDuButin;
 
         public IReadOnlyList<SerieDeRun> Series => _series;
 
@@ -81,8 +111,20 @@ namespace Larsen.Coeur
         /// <summary>Le nombre d'objets que le héros garde à la fin d'une run, positif ou nul ; 0 sans ligne <c>garde</c>.</summary>
         public int Garde { get; }
 
-        private PlanDeRun(SerieDeRun[] series, int gainParSalle, int gainDuCuivre, int[] prix, string? boss, int garde)
+        /// <summary>Les contraintes que le joueur peut prendre, dans l'ordre du fichier ; aucune sans ligne <c>contrainte</c>.</summary>
+        public IReadOnlyList<Contrainte> Contraintes => _contraintes;
+
+        /// <summary>
+        /// Les lignes du meilleur butin, la première pour une contrainte prise, puis une de plus par ligne ; la dernière
+        /// fait plafond. Aucune sans ligne <c>butin</c>.
+        /// </summary>
+        public IReadOnlyList<LigneDuButin> LignesDuButin => _lignesDuButin;
+
+        private PlanDeRun(SerieDeRun[] series, int gainParSalle, int gainDuCuivre, int[] prix, string? boss, int garde, Contrainte[] contraintes,
+            LigneDuButin[] lignesDuButin)
         {
+            _contraintes = contraintes;
+            _lignesDuButin = lignesDuButin;
             _series = series;
             Boss = boss;
             GainParSalle = gainParSalle;
@@ -99,6 +141,106 @@ namespace Larsen.Coeur
 
         /// <summary>Le prix à l'étal d'un objet de cette rareté, positif ou nul.</summary>
         public int Prix(Rarete rarete) => _prix[(int)rarete];
+
+        /// <summary>La contrainte de ce nom ; <c>null</c> si le fichier ne la déclare pas.</summary>
+        public Contrainte? Trouver(string nom)
+        {
+            foreach (Contrainte contrainte in _contraintes)
+            {
+                if (contrainte.Nom == nom)
+                {
+                    return contrainte;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Les poids des raretés d'une run qui a pris <paramref name="prises"/> contraintes, rangés par
+        /// <see cref="Rarete"/> : sans contrainte, ceux du fichier d'objets <paramref name="butin"/> ; sinon la ligne de
+        /// ce nombre, ou la dernière au-delà, qui fait plafond. Sans ligne de butin, ceux du fichier d'objets.
+        /// </summary>
+        public IReadOnlyList<int> PoidsDuButin(int prises, Butin butin)
+        {
+            if (butin == null)
+            {
+                throw new ArgumentNullException(nameof(butin));
+            }
+            if (prises < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(prises), prises, "un nombre de contraintes prises est positif ou nul");
+            }
+            if (prises == 0 || _lignesDuButin.Length == 0)
+            {
+                return PoidsDuFichierDObjets(butin);
+            }
+            return _lignesDuButin[Math.Min(prises, _lignesDuButin.Length) - 1].Poids;
+        }
+
+        /// <summary>
+        /// Refuse, avec sa ligne, une première ligne de butin qui n'est pas meilleure que les poids du fichier d'objets
+        /// <paramref name="butin"/> : la lecture du fichier de run ne les connaît pas. Ne fait rien sans ligne de butin.
+        /// </summary>
+        public void VerifierLeButin(Butin butin)
+        {
+            if (butin == null)
+            {
+                throw new ArgumentNullException(nameof(butin));
+            }
+            if (_lignesDuButin.Length == 0)
+            {
+                return;
+            }
+            LigneDuButin premiere = _lignesDuButin[0];
+            int[] fichier = PoidsDuFichierDObjets(butin);
+            string? faute = PasMeilleure(fichier, premiere.Poids);
+            if (faute != null)
+            {
+                throw new RunRefusee($"la ligne {CleButin} 1 n'est pas meilleure que les poids du fichier d'objets ({Lister(fichier)}) : {faute}", premiere.Ligne);
+            }
+        }
+
+        private static int[] PoidsDuFichierDObjets(Butin butin)
+        {
+            var poids = new int[Raretes.Length];
+            foreach (Rarete rarete in Raretes)
+            {
+                poids[(int)rarete] = butin.Poids(rarete);
+            }
+            return poids;
+        }
+
+        // Une ligne est meilleure que celle d'avant quand la part du commun y baisse strictement et que celle du légendaire
+        // ne baisse pas. Les parts se comparent en produits croisés d'entiers, sans arrondi : a/sa < b/sb ⇔ a·sb < b·sa.
+        // Rend la raison du refus, ou null.
+        private static string? PasMeilleure(IReadOnlyList<int> avant, IReadOnlyList<int> apres)
+        {
+            long sommeAvant = Somme(avant);
+            long sommeApres = Somme(apres);
+            int commun = (int)Rarete.Commun;
+            int legendaire = (int)Rarete.Legendaire;
+            if ((long)apres[commun] * sommeAvant >= (long)avant[commun] * sommeApres)
+            {
+                return $"le commun y pèse {apres[commun]} sur {sommeApres}, contre {avant[commun]} sur {sommeAvant} avant : sa part doit baisser";
+            }
+            if ((long)apres[legendaire] * sommeAvant < (long)avant[legendaire] * sommeApres)
+            {
+                return $"le légendaire y pèse {apres[legendaire]} sur {sommeApres}, contre {avant[legendaire]} sur {sommeAvant} avant : sa part ne baisse pas";
+            }
+            return null;
+        }
+
+        private static long Somme(IReadOnlyList<int> poids)
+        {
+            long somme = 0;
+            foreach (int p in poids)
+            {
+                somme += p;
+            }
+            return somme;
+        }
+
+        private static string Lister(IReadOnlyList<int> poids) => $"{poids[0]} / {poids[1]} / {poids[2]}";
 
         /// <summary>Lit un fichier de run, en UTF-8 ; un fichier absent est refusé.</summary>
         public static PlanDeRun LireFichier(string chemin, IReadOnlyCollection<string>? sallesConnues = null, IReadOnlyCollection<string>? bossConnus = null)
@@ -130,6 +272,8 @@ namespace Larsen.Coeur
             var prix = new[] { -1, -1, -1 };
             string? boss = null;
             int garde = 0;
+            var contraintes = new List<Contrainte>();
+            var lignesDuButin = new List<LigneDuButin>();
             bool lu = false;
 
             string[] lignes = texte.TrimStart('﻿').Split('\n');
@@ -229,8 +373,26 @@ namespace Larsen.Coeur
                         garde = LirePositifOuNul(mots[1], CleGarde, numero);
                         break;
                     }
+                    case CleContrainte:
+                        contraintes.Add(LireContrainte(ligne, numero, contraintes));
+                        break;
+                    case CleButin:
+                    {
+                        LigneDuButin lue = LireLigneDuButin(ligne, numero, lignesDuButin.Count + 1);
+                        if (lignesDuButin.Count > 0)
+                        {
+                            LigneDuButin precedente = lignesDuButin[lignesDuButin.Count - 1];
+                            string? faute = PasMeilleure(precedente.Poids, lue.Poids);
+                            if (faute != null)
+                            {
+                                throw new RunRefusee($"la ligne {CleButin} {lue.Contraintes} n'est pas meilleure que la ligne {CleButin} {precedente.Contraintes} ({Lister(precedente.Poids)}) : {faute}", numero);
+                            }
+                        }
+                        lignesDuButin.Add(lue);
+                        break;
+                    }
                     default:
-                        throw new RunRefusee($"la clé « {gauche[0]} » est inconnue : un fichier de run n'a que des lignes {CleSerie}, {CleGain}, {ClePrix}, {CleBoss} et {CleGarde}", numero);
+                        throw new RunRefusee($"la clé « {gauche[0]} » est inconnue : un fichier de run n'a que des lignes {CleSerie}, {CleGain}, {ClePrix}, {CleBoss}, {CleGarde}, {CleContrainte} et {CleButin}", numero);
                 }
             }
 
@@ -257,7 +419,152 @@ namespace Larsen.Coeur
                     throw new RunRefusee($"le réglage {ClePrix} {Butin.Nom(rarete)} manque : chaque rareté a son prix à l'étal");
                 }
             }
-            return new PlanDeRun(series.ToArray(), gainParSalle, gainDuCuivre, prix, boss, garde);
+            if (lignesDuButin.Count > 0 && contraintes.Count == 0)
+            {
+                throw new RunRefusee($"des lignes {CleButin} sans contrainte : le meilleur butin paie des contraintes prises, et le fichier n'en déclare aucune", lignesDuButin[0].Ligne);
+            }
+            return new PlanDeRun(series.ToArray(), gainParSalle, gainDuCuivre, prix, boss, garde, contraintes.ToArray(), lignesDuButin.ToArray());
+        }
+
+        // « contrainte <nom> : <effet> <valeur> » : un nom qui ne revient pas, un seul effet, que nulle autre contrainte ne
+        // porte, et une valeur qui change quelque chose sans sortir de ses bornes.
+        private static Contrainte LireContrainte(string ligne, int numero, List<Contrainte> deja)
+        {
+            const string Forme = "« " + CleContrainte + " <nom> : <effet> <valeur> »";
+            int deuxPoints = ligne.IndexOf(Separateur);
+            if (deuxPoints < 0)
+            {
+                throw new RunRefusee($"la contrainte n'a pas de « {Separateur} » entre son nom et son effet : {Forme}", numero);
+            }
+            string[] gauche = Mots(ligne.Substring(0, deuxPoints));
+            if (gauche.Length != 2)
+            {
+                throw new RunRefusee($"une contrainte a un seul nom avant « {Separateur} » : {Forme}", numero);
+            }
+            string nom = gauche[1];
+            if (!EstUnNom(nom))
+            {
+                throw new RunRefusee($"la contrainte « {nom} » est mal écrite : des lettres, des chiffres, des tirets et des tirets bas", numero);
+            }
+            foreach (Contrainte autre in deja)
+            {
+                if (autre.Nom == nom)
+                {
+                    throw new RunRefusee($"la contrainte « {nom} » est déclarée deux fois, déjà à la ligne {autre.Ligne}", numero);
+                }
+            }
+            string[] droite = Mots(ligne.Substring(deuxPoints + 1));
+            if (droite.Length != 2)
+            {
+                throw new RunRefusee($"la contrainte « {nom} » a un seul effet chiffré : {Forme}", numero);
+            }
+            if (!Contrainte.LireLEffet(droite[0], out EffetDeContrainte effet))
+            {
+                throw new RunRefusee($"l'effet « {droite[0]} » de la contrainte « {nom} » est inconnu : {string.Join(", ", Contrainte.Effets)}", numero);
+            }
+            string dequoi = $"la valeur de la contrainte « {nom} »";
+            decimal valeur = Contrainte.EstUnFacteur(effet) ? LireFacteur(droite[1], dequoi, numero) : LireEntier(droite[1], dequoi, numero);
+            // Une valeur sans effet laisse la run telle quelle ; une valeur hors bornes la rendrait plus facile ou absurde.
+            bool sansEffet;
+            string? bornes;
+            switch (effet)
+            {
+                case EffetDeContrainte.VieDesEnnemis:
+                    sansEffet = valeur == 1m;
+                    bornes = valeur < 1m ? "un facteur plus grand que 1" : null;
+                    break;
+                case EffetDeContrainte.DegatsRecus:
+                    sansEffet = valeur == 0m;
+                    bornes = valeur < 0m ? "des points entiers, au moins 1" : null;
+                    break;
+                case EffetDeContrainte.SoinDeLaHalte:
+                    sansEffet = false;
+                    bornes = valeur < 0m ? "des points entiers, positif ou nul" : null;
+                    break;
+                default:
+                    sansEffet = valeur == 1m;
+                    bornes = valeur <= 0m || valeur > 1m ? "un facteur entre 0 et 1, exclus" : null;
+                    break;
+            }
+            if (sansEffet)
+            {
+                throw new RunRefusee($"la contrainte « {nom} » ne change rien : {Contrainte.NomDeLEffet(effet)} {droite[1]} laisse la run telle quelle", numero);
+            }
+            if (bornes != null)
+            {
+                throw new RunRefusee($"{dequoi} vaut {droite[1]} : {Contrainte.NomDeLEffet(effet)} attend {bornes}", numero);
+            }
+            foreach (Contrainte autre in deja)
+            {
+                if (autre.Effet == effet)
+                {
+                    throw new RunRefusee($"l'effet {Contrainte.NomDeLEffet(effet)} de la contrainte « {nom} » est déjà porté par « {autre.Nom} », ligne {autre.Ligne} : un effet n'a qu'une contrainte", numero);
+                }
+            }
+            return new Contrainte(nom, effet, valeur, numero);
+        }
+
+        // « butin <n> : <rareté> <poids> … » : n est le rang de la ligne parmi les lignes de butin, et chaque rareté a son
+        // poids, une seule fois, dans l'ordre qu'on veut.
+        private static LigneDuButin LireLigneDuButin(string ligne, int numero, int attendu)
+        {
+            const string Forme = "« " + CleButin + " <contraintes> : commun <poids> rare <poids> legendaire <poids> »";
+            int deuxPoints = ligne.IndexOf(Separateur);
+            if (deuxPoints < 0)
+            {
+                throw new RunRefusee($"la ligne {CleButin} n'a pas de « {Separateur} » entre son nombre de contraintes et ses poids : {Forme}", numero);
+            }
+            string[] gauche = Mots(ligne.Substring(0, deuxPoints));
+            if (gauche.Length != 2)
+            {
+                throw new RunRefusee($"la ligne {CleButin} attend un seul nombre avant « {Separateur} », celui des contraintes prises : {Forme}", numero);
+            }
+            int contraintes = LireEntier(gauche[1], $"le nombre de contraintes de la ligne {CleButin}", numero);
+            if (contraintes != attendu)
+            {
+                throw new RunRefusee($"la ligne {CleButin} {contraintes} vient où la ligne {CleButin} {attendu} est attendue : les lignes du butin se suivent depuis 1", numero);
+            }
+            string[] droite = Mots(ligne.Substring(deuxPoints + 1));
+            if (droite.Length % 2 != 0)
+            {
+                throw new RunRefusee($"la ligne {CleButin} {contraintes} donne une rareté et son poids par paire : {Forme}", numero);
+            }
+            var poids = new[] { -1, -1, -1 };
+            for (int i = 0; i < droite.Length; i += 2)
+            {
+                int rarete = IndiceDeLaRarete(droite[i]);
+                if (rarete < 0)
+                {
+                    throw new RunRefusee($"la rareté « {droite[i]} » de la ligne {CleButin} {contraintes} est inconnue : {NomsDesRaretes()}", numero);
+                }
+                if (poids[rarete] >= 0)
+                {
+                    throw new RunRefusee($"la ligne {CleButin} {contraintes} donne le poids {droite[i]} deux fois", numero);
+                }
+                poids[rarete] = LirePositifOuNul(droite[i + 1], $"le poids {droite[i]} de la ligne {CleButin} {contraintes}", numero);
+            }
+            foreach (Rarete rarete in Raretes)
+            {
+                if (poids[(int)rarete] < 0)
+                {
+                    throw new RunRefusee($"le poids {Butin.Nom(rarete)} de la ligne {CleButin} {contraintes} manque : chaque rareté a le sien", numero);
+                }
+            }
+            if (Somme(poids) == 0)
+            {
+                throw new RunRefusee($"les poids de la ligne {CleButin} {contraintes} sont tous nuls : aucun objet ne pourrait être tiré", numero);
+            }
+            return new LigneDuButin(contraintes, poids, numero);
+        }
+
+        // Un facteur décimal écrit avec un point, signe moins compris : le domaine se juge ensuite.
+        private static decimal LireFacteur(string mot, string dequoi, int numero)
+        {
+            if (!Facteur.IsMatch(mot) || !decimal.TryParse(mot, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal valeur))
+            {
+                throw new RunRefusee($"{dequoi} : « {mot} » n'est pas un nombre, écrit avec un point comme 1.5", numero);
+            }
+            return valeur;
         }
 
         // « serie <salles jouées> : <salle> … » ; une salle n'est nommée qu'une fois dans tout le fichier.
@@ -363,7 +670,9 @@ namespace Larsen.Coeur
 
         private static string[] Mots(string texte) => texte.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
-        private static bool EstUnNom(string mot)
+        // Un nom du fichier de run (une salle, le boss, une contrainte) : des lettres, des chiffres, des tirets et des
+        // tirets bas, au moins un. L'état du joueur juge les noms de contrainte par la même règle.
+        internal static bool EstUnNom(string mot)
         {
             foreach (char c in mot)
             {

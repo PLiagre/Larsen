@@ -10,8 +10,9 @@ namespace Larsen.Coeur.Releve
     /// Le relevé d'une suite de runs : un fichier de run et un fichier d'objets lus, puis dix runs jouées de suite par
     /// le joueur simulé du cœur, qui peut tomber ; chaque run part de l'état que la précédente laisse (répertoire des
     /// objets connus, objets gardés). Pour chaque run, le relevé imprime sa graine, son répertoire, ce qu'elle porte au
-    /// départ, son récit tel que le cœur l'écrit, ce qu'elle rencontre, sa fin et ce qu'elle garde ; puis le bilan de la
-    /// suite. Deux lancers de la même graine impriment la même suite. Le relevé ne calcule rien : l'en-tête reprend le
+    /// départ, ses victoires, ses contraintes et ses poids, son récit tel que le cœur l'écrit, ce qu'elle rencontre, sa fin
+    /// et ce qu'elle garde ; puis le bilan de la suite. Quand le fichier de run déclare des contraintes, une suite où aucune
+    /// run n'en a porté ne prouve rien et échoue. Deux lancers de la même graine impriment la même suite. Le relevé ne calcule rien : l'en-tête reprend le
     /// plan et le butin, les récits viennent du cœur, et les fautes sont celles de l'épreuve de la suite.
     ///
     /// Usage : dotnet run --project coeur/Larsen.Coeur.Releve -- suite [run [objets [graine]]]
@@ -21,7 +22,8 @@ namespace Larsen.Coeur.Releve
     ///
     /// Codes de sortie :
     ///   0  la suite est jouée et l'épreuve ne relève aucune faute
-    ///   1  l'épreuve relève au moins une faute (elles sont listées), ou aucune run n'a été jouée
+    ///   1  l'épreuve relève au moins une faute (elles sont listées), aucune run n'a été jouée, ou aucune run n'a porté
+    ///      de contrainte alors que le fichier de run en déclare
     ///   2  un fichier est refusé, un argument est illisible ou de trop, ou le dossier coeur/ est introuvable
     /// </summary>
     public static class ReleveDeLaSuite
@@ -92,11 +94,19 @@ namespace Larsen.Coeur.Releve
 
             sortie.WriteLine($"connus à la fin : {suite.EtatFinal.Repertoire.Count.ToString(Invariante)} sur {butin.Objets.Count.ToString(Invariante)}");
             sortie.WriteLine($"répertoire complet à la run : {suite.RunDuRepertoireComplet.ToString(Invariante)}");
+            sortie.WriteLine($"victoires à la fin : {suite.EtatFinal.Victoires.ToString(Invariante)}");
+            sortie.WriteLine($"runs sous contrainte : {suite.RunsSousContrainte.ToString(Invariante)} sur {suite.Runs.Count.ToString(Invariante)}");
             sortie.WriteLine();
-            if (suite.Accepte)
+            bool sansContrainte = plan.Contraintes.Count > 0 && suite.RunsSousContrainte == 0;
+            if (suite.Accepte && !sansContrainte)
             {
                 sortie.WriteLine("aucune faute");
                 return 0;
+            }
+            if (suite.Accepte)
+            {
+                sortie.WriteLine($"aucune run n'a porté de contrainte, alors que le fichier en déclare {plan.Contraintes.Count.ToString(Invariante)} : la suite ne prouve rien");
+                return 1;
             }
             if (suite.Fautes.Count == 0)
             {
@@ -136,6 +146,9 @@ namespace Larsen.Coeur.Releve
             sortie.WriteLine($"run {run.Numero.ToString(Invariante)} (graine {run.Graine.ToString(Invariante)})");
             // Une seule ligne pour le départ : le récit qui suit redit l'objet gardé quand il y en a un.
             sortie.WriteLine($"  répertoire : {connus.ToString(Invariante)} sur {butin.Objets.Count.ToString(Invariante)} ; porté au départ : {Noms(recit.GardesAuDepart)}");
+            IReadOnlyList<int> poids = recit.Poids ?? new[] { butin.Poids(Rarete.Commun), butin.Poids(Rarete.Rare), butin.Poids(Rarete.Legendaire) };
+            string contraintes = recit.Contraintes.Count == 0 ? "aucune" : string.Join(", ", recit.Contraintes);
+            sortie.WriteLine($"  victoires : {recit.VictoiresAuDepart.ToString(Invariante)} ; contraintes : {contraintes} ; poids : {string.Join(" / ", poids)}");
             foreach (string ligne in recit.Lignes())
             {
                 sortie.WriteLine("  " + ligne);

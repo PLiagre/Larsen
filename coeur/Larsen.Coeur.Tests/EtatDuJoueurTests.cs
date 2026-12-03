@@ -224,6 +224,29 @@ namespace Larsen.Coeur.Tests
 
             yield return Cas("connu os-grave\ngarde hache-rouillee\n# deux gardes\ngarde fendoir-hurlant\n", 4, "arme", "hache-rouillee", "fendoir-hurlant", "ligne 2").SetName("DeuxGardesDuMemeEmplacementSontRefuses");
             yield return Cas("garde os-grave\ngarde marteau-ampli\ngarde lame-de-cable\n", 3, "arme", "marteau-ampli", "lame-de-cable", "ligne 2").SetName("DeuxGardesDuMemeEmplacementApresUnAutreSontRefuses");
+
+            yield return Cas("connu hache-rouillee\nvaleur 2\n", 2, "« valeur »", "inconnue", "connu", "garde", "victoires", "contrainte").SetName("LeMessageDUneCleInconnueNommeLesQuatreCles");
+
+            yield return Cas("connu hache-rouillee\nvictoires\n", 2, "victoires", "valeur").SetName("UneLigneVictoiresSansValeurEstRefusee");
+            yield return Cas("victoires 1 2\nconnu hache-rouillee\n", 1, "victoires", "une seule valeur").SetName("UneLigneVictoiresAvecDeuxValeursEstRefusee");
+            yield return Cas("connu hache-rouillee\nvictoires deux\n", 2, "« deux »", "illisible", "victoires").SetName("DesVictoiresEnLettresSontRefusees");
+            yield return Cas("connu hache-rouillee\nvictoires 1,5\n", 2, "« 1,5 »", "illisible").SetName("DesVictoiresDecimalesSontRefusees");
+            yield return Cas("connu hache-rouillee\nvictoires 1.5\n", 2, "« 1.5 »", "illisible").SetName("DesVictoiresAvecUnPointSontRefusees");
+            yield return Cas("connu hache-rouillee\nvictoires +2\n", 2, "« +2 »", "illisible").SetName("DesVictoiresAvecUnPlusSontRefusees");
+            yield return Cas("connu hache-rouillee\nvictoires 99999999999999999999\n", 2, "illisible").SetName("DesVictoiresTropGrandesSontRefusees");
+            yield return Cas("connu hache-rouillee\nvictoires -1\n", 2, "victoires", "négative").SetName("DesVictoiresNegativesSontRefusees");
+            yield return Cas("connu hache-rouillee\nvictoires -99999999999999999999\n", 2, "négative").SetName("DesVictoiresTresNegativesSontRefusees");
+            yield return Cas("victoires 1\nconnu hache-rouillee\n\nvictoires 2\n", 4, "victoires", "deux fois", "ligne 1").SetName("DesVictoiresDonneesDeuxFoisSontRefusees");
+
+            yield return Cas("connu hache-rouillee\nvictoires 1\ncontrainte\n", 3, "contrainte", "nom").SetName("UneLigneContrainteSansNomEstRefusee");
+            yield return Cas("connu hache-rouillee\nvictoires 1\ncontrainte coups-lourds halte-seche\n", 3, "contrainte", "un seul nom").SetName("UneLigneContrainteAvecDeuxNomsEstRefusee");
+            yield return Cas("connu hache-rouillee\nvictoires 1\ncontrainte coups!lourds\n", 3, "« coups!lourds »", "mal écrite").SetName("UneContrainteMalEcriteEstRefusee");
+            yield return Cas("connu hache-rouillee\nvictoires 2\ncontrainte coups-lourds\ncontrainte halte-seche\ncontrainte coups-lourds\n", 5, "« coups-lourds »", "deux fois", "ligne 3").SetName("UneContrainteDonneeDeuxFoisEstRefusee");
+            yield return Cas("connu hache-rouillee\n\ncontrainte coups-lourds\ncontrainte halte-seche\n", 3, "contrainte", "victoire").SetName("UneContrainteSansVictoireEstRefusee");
+            yield return Cas("connu hache-rouillee\nvictoires 0\ncontrainte coups-lourds\n", 3, "contrainte", "victoire").SetName("UneContrainteAvecZeroVictoireEstRefusee");
+
+            yield return Cas("victoires 2\n", -1, "aucun objet connu").SetName("DesVictoiresSansObjetSontRefusees");
+            yield return Cas("victoires 1\ncontrainte coups-lourds\n", -1, "aucun objet connu").SetName("UneContrainteSansObjetEstRefusee");
         }
 
         [TestCaseSource(nameof(TextesFaux))]
@@ -327,5 +350,333 @@ namespace Larsen.Coeur.Tests
             Assert.That(Noms(etat.Repertoire), Is.EqualTo(Noms(butin.Depart)));
             Assert.That(Noms(etat.Gardes), Is.EqualTo(new[] { "hache-rouillee", "crane-a-lampes" }));
         }
-    }
+
+        // ------------------------------- les victoires et les contraintes
+
+        private static readonly string[] Contraintes = { "coups-lourds", "halte-seche" };
+
+        private static EtatDuJoueur AvecVictoires(Butin butin, int victoires, params string[] contraintes) =>
+            new EtatDuJoueur(butin, butin.Depart, new Objet[0], victoires, contraintes);
+
+        [Test]
+        public void UnEtatDAvantSeRelitTelQuelSansVictoireNiContrainte()
+        {
+            Butin butin = ButinDEssai();
+            const string avant = "connu hache-rouillee\nconnu marteau-ampli\nconnu cotte-de-fil\ngarde os-grave\n";
+
+            EtatDuJoueur relu = EtatDuJoueur.Lire(avant, butin);
+
+            Assert.That(relu.Victoires, Is.EqualTo(0));
+            Assert.That(relu.Contraintes, Is.Empty);
+            Assert.That(relu.Ecrire(), Is.EqualTo(avant));
+        }
+
+        [TestCaseSource(nameof(EtatsAEcrire))]
+        public void UnEtatSansVictoireNiContrainteSEcritCommeAvant(string[] enPlus, string[] gardes)
+        {
+            Butin butin = ButinDEssai();
+            EtatDuJoueur ancien = Etat(butin, enPlus, gardes);
+            var connus = new List<Objet>(butin.Depart);
+            connus.AddRange(Trouves(butin, enPlus));
+            var neuf = new EtatDuJoueur(butin, connus, Trouves(butin, gardes), 0, new string[0]);
+
+            string texte = ancien.Ecrire();
+
+            Assert.That(neuf.Ecrire(), Is.EqualTo(texte));
+            Assert.That(texte, Does.Not.Contain("victoires").And.Not.Contain("contrainte"));
+            Assert.That(EtatDuJoueur.Lire(texte, butin).Ecrire(), Is.EqualTo(texte), "un état écrit avant se relit tel quel");
+            Assert.That(ancien.Victoires, Is.EqualTo(0));
+            Assert.That(ancien.Contraintes, Is.Empty);
+            Assert.That(Noms(neuf.Repertoire), Is.EqualTo(Noms(ancien.Repertoire)));
+            Assert.That(Noms(neuf.Gardes), Is.EqualTo(Noms(ancien.Gardes)));
+        }
+
+        [Test]
+        public void LesClesNeuvesPortentLeurNom()
+        {
+            Assert.That(EtatDuJoueur.CleVictoires, Is.EqualTo("victoires"));
+            Assert.That(EtatDuJoueur.CleContrainte, Is.EqualTo("contrainte"));
+        }
+
+        [Test]
+        public void LesVictoiresEtLesContraintesSEcriventApresLesObjetsDansLOrdre()
+        {
+            Butin butin = ButinDEssai();
+            EtatDuJoueur etat = AvecVictoires(butin, 3, "halte-seche", "coups-lourds");
+
+            string texte = etat.Ecrire();
+
+            string objets = EtatDuJoueur.Depart(butin).Ecrire();
+            Assert.That(texte, Is.EqualTo(objets + "victoires 3\ncontrainte halte-seche\ncontrainte coups-lourds\n"));
+            Assert.That(texte, Does.EndWith("\n"));
+        }
+
+        [Test]
+        public void UneVictoireSansContrainteSEcritSeule()
+        {
+            Butin butin = ButinDEssai();
+
+            string texte = AvecVictoires(butin, 1).Ecrire();
+
+            Assert.That(texte, Is.EqualTo(EtatDuJoueur.Depart(butin).Ecrire() + "victoires 1\n"));
+        }
+
+        [Test]
+        public void LesVictoiresEtLesContraintesSeRelisentEnAllerRetour()
+        {
+            Butin butin = ButinDEssai();
+            EtatDuJoueur etat = Etat(butin, new[] { "os-grave" }, new[] { "marteau-ampli" });
+            EtatDuJoueur avecVictoires = new EtatDuJoueur(butin, etat.Repertoire, etat.Gardes, 4, new[] { "halte-seche", "coups-lourds" });
+
+            string texte = avecVictoires.Ecrire();
+            EtatDuJoueur relu = EtatDuJoueur.Lire(texte, butin);
+
+            Assert.That(relu.Victoires, Is.EqualTo(4));
+            Assert.That(relu.Contraintes, Is.EqualTo(new[] { "halte-seche", "coups-lourds" }));
+            Assert.That(Noms(relu.Repertoire), Is.EqualTo(Noms(avecVictoires.Repertoire)));
+            Assert.That(Noms(relu.Gardes), Is.EqualTo(Noms(avecVictoires.Gardes)));
+            Assert.That(relu.Ecrire(), Is.EqualTo(texte));
+        }
+
+        [Test]
+        public void LOrdreDesLignesNeuvesEstLibreALaLectureEtLaContrainteGardeSonOrdre()
+        {
+            Butin butin = ButinDEssai();
+
+            EtatDuJoueur etat = EtatDuJoueur.Lire("contrainte halte-seche\ncontrainte coups-lourds\nvictoires 2 # deux\nconnu hache-rouillee\n", butin);
+
+            Assert.That(etat.Victoires, Is.EqualTo(2));
+            Assert.That(etat.Contraintes, Is.EqualTo(new[] { "halte-seche", "coups-lourds" }));
+            Assert.That(etat.Ecrire(), Is.EqualTo("connu hache-rouillee\nvictoires 2\ncontrainte halte-seche\ncontrainte coups-lourds\n"));
+        }
+
+        [Test]
+        public void ZeroVictoireLueExplicitementVautZeroEtNeSeReecritPas()
+        {
+            Butin butin = ButinDEssai();
+
+            EtatDuJoueur etat = EtatDuJoueur.Lire("connu hache-rouillee\nvictoires 0\n", butin);
+
+            Assert.That(etat.Victoires, Is.EqualTo(0));
+            Assert.That(etat.Ecrire(), Is.EqualTo("connu hache-rouillee\n"));
+        }
+
+        [Test]
+        public void LaLectureNeJugePasLesNomsDeContrainteContreUnFichierDeRun()
+        {
+            Butin butin = ButinDEssai();
+
+            EtatDuJoueur etat = EtatDuJoueur.Lire("connu hache-rouillee\nvictoires 1\ncontrainte inconnue-du-plan\n", butin);
+
+            Assert.That(etat.Contraintes, Is.EqualTo(new[] { "inconnue-du-plan" }));
+        }
+
+        [Test]
+        public void LaLectureAvecLePlanAccepteLesContraintesQuIlDeclare()
+        {
+            Butin butin = ButinDEssai();
+            PlanDeRun plan = RunsDEssai.Plan();
+            const string texte = "connu hache-rouillee\nvictoires 2\ncontrainte ennemis-endurcis\ncontrainte coups-lourds\ncontrainte halte-seche\ncontrainte vagues-pressees\n";
+
+            EtatDuJoueur etat = EtatDuJoueur.Lire(texte, butin, plan);
+
+            Assert.That(etat.Contraintes, Is.EqualTo(new[] { "ennemis-endurcis", "coups-lourds", "halte-seche", "vagues-pressees" }));
+            Assert.That(etat.Victoires, Is.EqualTo(2));
+            Assert.That(etat.Ecrire(), Is.EqualTo(EtatDuJoueur.Lire(texte, butin).Ecrire()), "le plan ne change pas ce qui est lu");
+        }
+
+        [Test]
+        public void LaLectureAvecLePlanRefuseUneContrainteQuIlNeDeclarePas()
+        {
+            Butin butin = ButinDEssai();
+            PlanDeRun plan = RunsDEssai.Plan();
+
+            EtatRefuse refus = Assert.Throws<EtatRefuse>(() => EtatDuJoueur.Lire("connu hache-rouillee\nvictoires 1\n# la suite\ncontrainte coups-lourds\ncontrainte pluie-de-feu\n", butin, plan))!;
+
+            Assert.That(refus.Ligne, Is.EqualTo(5), refus.Raison);
+            Assert.That(refus.Raison, Does.Contain("« pluie-de-feu »").And.Contain("ne la déclare pas"));
+            foreach (Contrainte declaree in plan.Contraintes)
+            {
+                Assert.That(refus.Raison, Does.Contain(declaree.Nom), "la raison nomme les contraintes que le plan déclare");
+            }
+        }
+
+        [Test]
+        public void LaLectureAvecLePlanGardeLesRefusDeLaLecture()
+        {
+            Butin butin = ButinDEssai();
+            PlanDeRun plan = RunsDEssai.Plan();
+
+            EtatRefuse sansVictoire = Assert.Throws<EtatRefuse>(() => EtatDuJoueur.Lire("connu hache-rouillee\ncontrainte coups-lourds\n", butin, plan))!;
+            EtatRefuse faux = Assert.Throws<EtatRefuse>(() => EtatDuJoueur.Lire("connu hache-rouillee\nvictoires -1\n", butin, plan))!;
+
+            Assert.That(sansVictoire.Ligne, Is.EqualTo(2));
+            Assert.That(faux.Ligne, Is.EqualTo(2));
+            Assert.Throws<ArgumentNullException>(() => EtatDuJoueur.Lire("connu hache-rouillee\n", butin, null!));
+            Assert.Throws<ArgumentNullException>(() => EtatDuJoueur.Lire(null!, butin, plan));
+        }
+
+        [Test]
+        public void LeConstructeurRefuseDesVictoiresNegatives()
+        {
+            Butin butin = ButinDEssai();
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => AvecVictoires(butin, -1));
+        }
+
+        [Test]
+        public void LeConstructeurRefuseUneListeDeContraintesNulle()
+        {
+            Butin butin = ButinDEssai();
+
+            Assert.Throws<ArgumentNullException>(() => new EtatDuJoueur(butin, butin.Depart, new Objet[0], 1, null!));
+        }
+
+        [Test]
+        public void LeConstructeurRefuseUneContrainteNulleOuMalEcriteOuEnDouble()
+        {
+            Butin butin = ButinDEssai();
+
+            Assert.Throws<ArgumentNullException>(() => AvecVictoires(butin, 1, new string[] { null! }));
+            Assert.Throws<ArgumentException>(() => AvecVictoires(butin, 1, ""));
+            Assert.Throws<ArgumentException>(() => AvecVictoires(butin, 1, "coups lourds"));
+            Assert.Throws<ArgumentException>(() => AvecVictoires(butin, 1, "coups!lourds"));
+            ArgumentException doublon = Assert.Throws<ArgumentException>(() => AvecVictoires(butin, 2, "coups-lourds", "halte-seche", "coups-lourds"))!;
+            Assert.That(doublon.Message, Does.Contain("coups-lourds").And.Contain("deux fois"));
+        }
+
+        [Test]
+        public void LeConstructeurRefuseUneContrainteSansVictoire()
+        {
+            Butin butin = ButinDEssai();
+
+            ArgumentException refus = Assert.Throws<ArgumentException>(() => AvecVictoires(butin, 0, "coups-lourds"))!;
+
+            Assert.That(refus.Message, Does.Contain("victoire"));
+        }
+
+        [Test]
+        public void LeConstructeurAccepteDesNomsEnLettresChiffresTiretsEtTiretsBas()
+        {
+            Butin butin = ButinDEssai();
+
+            EtatDuJoueur etat = AvecVictoires(butin, 1, "a", "B_2", "x-9");
+
+            Assert.That(etat.Contraintes, Is.EqualTo(new[] { "a", "B_2", "x-9" }));
+        }
+
+        [Test]
+        public void PrendreGardeRepertoireGardesEtVictoiresEtPorteLesContraintes()
+        {
+            Butin butin = ButinDEssai();
+            var connus = new List<Objet>(butin.Depart);
+            connus.AddRange(Trouves(butin, "os-grave"));
+            var etat = new EtatDuJoueur(butin, connus, Trouves(butin, "marteau-ampli"), 3, new[] { "coups-lourds" });
+
+            EtatDuJoueur pris = etat.Prendre(Contraintes);
+
+            Assert.That(pris, Is.Not.SameAs(etat));
+            Assert.That(pris.Contraintes, Is.EqualTo(Contraintes));
+            Assert.That(pris.Victoires, Is.EqualTo(3));
+            Assert.That(Noms(pris.Repertoire), Is.EqualTo(Noms(etat.Repertoire)));
+            Assert.That(Noms(pris.Gardes), Is.EqualTo(Noms(etat.Gardes)));
+            Assert.That(pris.Butin, Is.SameAs(butin));
+            Assert.That(etat.Contraintes, Is.EqualTo(new[] { "coups-lourds" }), "l'état d'origine ne change pas");
+        }
+
+        [Test]
+        public void PrendreUneListeVideRetireToutesLesContraintes()
+        {
+            Butin butin = ButinDEssai();
+            EtatDuJoueur etat = AvecVictoires(butin, 2, Contraintes);
+
+            EtatDuJoueur pris = etat.Prendre(new string[0]);
+
+            Assert.That(pris.Contraintes, Is.Empty);
+            Assert.That(pris.Victoires, Is.EqualTo(2));
+            Assert.That(pris.Ecrire(), Is.EqualTo(EtatDuJoueur.Depart(butin).Ecrire() + "victoires 2\n"));
+        }
+
+        [Test]
+        public void PrendreRefuseCommeLeConstructeur()
+        {
+            Butin butin = ButinDEssai();
+            EtatDuJoueur avecVictoires = AvecVictoires(butin, 1);
+            EtatDuJoueur sansVictoire = EtatDuJoueur.Depart(butin);
+
+            Assert.Throws<ArgumentNullException>(() => avecVictoires.Prendre(null!));
+            Assert.Throws<ArgumentNullException>(() => avecVictoires.Prendre(new string[] { null! }));
+            Assert.Throws<ArgumentException>(() => avecVictoires.Prendre(new[] { "coups lourds" }));
+            Assert.Throws<ArgumentException>(() => avecVictoires.Prendre(new[] { "" }));
+            Assert.Throws<ArgumentException>(() => avecVictoires.Prendre(new[] { "coups-lourds", "coups-lourds" }));
+            ArgumentException sans = Assert.Throws<ArgumentException>(() => sansVictoire.Prendre(new[] { "coups-lourds" }))!;
+            Assert.That(sans.Message, Does.Contain("victoire"));
+            Assert.That(sansVictoire.Prendre(new string[0]).Contraintes, Is.Empty, "sans victoire, une liste vide passe");
+        }
+    
+        // ------------------------------- l'état que laisse une run
+
+        // Le fichier de run d'essai sans sa ligne `boss` : la run finit après sa dernière série.
+        private static PlanDeRun PlanSansBoss() => PlanDeRun.Lire(RunsDEssai.TexteSans(RunsDEssai.CheminDeLaRun, PlanDeRun.CleBoss));
+
+        [Test]
+        public void LeBossVaincuAjouteUneVictoireEtLesContraintesPrisesPassentALEtatSuivant()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            int vaincus = 0;
+            for (ulong graine = 1; graine <= 5; graine++)
+            {
+                EtatDuJoueur depart = AvecVictoires(butin, 2, Contraintes);
+                Run run = RunsDEssai.Jouer(plan, butin, graine, depart);
+                Assert.That(run.Recit.BossVaincu, Is.True, $"graine {graine} : le joueur simulé sans chute bat toujours le boss");
+                EtatDuJoueur suivant = run.EtatSuivant;
+                Assert.That(suivant.Victoires, Is.EqualTo(3), $"graine {graine}");
+                Assert.That(suivant.Contraintes, Is.EqualTo(Contraintes), $"graine {graine} : les contraintes prises ne restent pas");
+                vaincus++;
+
+                // Sans victoire au départ, le premier boss vaincu donne la première.
+                Run premiere = RunsDEssai.Jouer(plan, butin, graine, EtatDuJoueur.Depart(butin));
+                Assert.That(premiere.EtatSuivant.Victoires, Is.EqualTo(1), $"graine {graine}");
+                Assert.That(premiere.EtatSuivant.Contraintes, Is.Empty, $"graine {graine}");
+            }
+            Assert.That(vaincus, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void LaMortNAjouteAucuneVictoireNiUneFinSansBoss()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            EtatDuJoueur depart = AvecVictoires(butin, 2, Contraintes);
+
+            var enSalle = new Run(plan, butin, 1, depart);
+            enSalle.Mourir();
+            Assert.That(enSalle.EtatSuivant.Victoires, Is.EqualTo(2), "la mort en salle ajoute une victoire");
+            Assert.That(enSalle.EtatSuivant.Contraintes, Is.EqualTo(Contraintes), "la mort fait perdre les contraintes prises");
+
+            // Au boss : chaque salle nettoyée, la première porte prise, puis le héros tombe face au boss.
+            var auBoss = new Run(plan, butin, 1, depart);
+            while (auBoss.Etat != EtatDeRun.AuBoss)
+            {
+                if (auBoss.Etat == EtatDeRun.EnSalle)
+                {
+                    auBoss.Nettoyer();
+                }
+                else
+                {
+                    auBoss.Prendre(0);
+                }
+            }
+            auBoss.Mourir();
+            Assert.That(auBoss.Recit.BossVaincu, Is.False);
+            Assert.That(auBoss.EtatSuivant.Victoires, Is.EqualTo(2), "la mort au boss ajoute une victoire");
+
+            PlanDeRun sansBoss = PlanSansBoss();
+            Run finie = RunsDEssai.Jouer(sansBoss, butin, 1, depart);
+            Assert.That(finie.Etat, Is.EqualTo(EtatDeRun.Finie));
+            Assert.That(finie.EtatSuivant.Victoires, Is.EqualTo(2), "une fin sans boss ajoute une victoire");
+            Assert.That(finie.EtatSuivant.Contraintes, Is.EqualTo(Contraintes));
+        }
+}
 }

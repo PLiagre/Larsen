@@ -32,6 +32,13 @@ namespace Larsen.Coeur
     /// d'après.
     /// </remarks>
     /// <remarks>
+    /// La run prend à son départ les contraintes de l'état, qui ne changent plus jusqu'à sa fin : elles lui donnent ses
+    /// quatre chiffres (<see cref="Chiffres"/>) et les poids des raretés de tous ses tirages, le premier objet, les portes
+    /// et les étals (<see cref="PlanDeRun.PoidsDuButin"/>). Sans contrainte, ce sont les poids du fichier d'objets, et la
+    /// run se joue graine pour graine comme avant. Le boss vaincu ajoute une victoire à l'état suivant ; les contraintes
+    /// prises y restent.
+    /// </remarks>
+    /// <remarks>
     /// Tout le hasard sort d'un seul <see cref="GenerateurAGraine"/>, dans l'ordre où la run le demande : les salles
     /// de chaque série, tirées sans remise au départ, puis les objets, les portes et les étals. Une porte ne promet
     /// que ce qu'elle peut tenir : un emplacement n'est proposé que s'il a un objet ni porté ni réservé (l'objet du
@@ -72,6 +79,10 @@ namespace Larsen.Coeur
         private readonly List<Objet> _rencontres = new List<Objet>();
         private IReadOnlyList<Objet> _porteALaFin = new Objet[0];
         private Objet[] _gardes = new Objet[0];
+
+        // Les contraintes prises au départ et les poids des raretés qu'elles donnent.
+        private readonly Contrainte[] _contraintes;
+        private readonly int[] _poids;
 
         public PlanDeRun Plan { get; }
 
@@ -121,14 +132,25 @@ namespace Larsen.Coeur
         /// <summary>Les objets que le héros garde de cette run, dans l'ordre des emplacements ; rien tant qu'elle n'est pas finie.</summary>
         public IReadOnlyList<Objet> Gardes => _gardes;
 
+        /// <summary>Les contraintes prises au départ, dans l'ordre de l'état du joueur ; elles ne changent plus.</summary>
+        public IReadOnlyList<Contrainte> Contraintes => _contraintes;
+
+        /// <summary>Les quatre chiffres de la run, d'après ses contraintes ; sans contrainte, ils ne changent rien.</summary>
+        public ChiffresDesContraintes Chiffres { get; }
+
+        /// <summary>Le poids de la rareté dans tous les tirages de la run.</summary>
+        public int Poids(Rarete rarete) => _poids[(int)rarete];
+
         /// <summary>La run d'un joueur qui part de rien : le répertoire est le départ du butin, rien n'est gardé.</summary>
         public Run(PlanDeRun plan, Butin butin, ulong graine) : this(plan, butin, graine, EtatDuJoueur.Depart(butin ?? throw new ArgumentNullException(nameof(butin))))
         {
         }
 
         /// <summary>
-        /// La run d'un joueur dans l'état <paramref name="etat"/> : il part en portant ses objets gardés. Un état d'une
-        /// autre lecture du butin, ou qui garde plus d'objets que <see cref="PlanDeRun.Garde"/>, est refusé.
+        /// La run d'un joueur dans l'état <paramref name="etat"/> : il part en portant ses objets gardés, et sous les
+        /// contraintes qu'il a prises. Un état d'une autre lecture du butin, qui garde plus d'objets que
+        /// <see cref="PlanDeRun.Garde"/>, ou qui porte une contrainte que le plan ne déclare pas, est refusé ; une première
+        /// ligne de butin qui n'est pas meilleure que les poids du fichier d'objets aussi (<see cref="PlanDeRun.VerifierLeButin"/>).
         /// </summary>
         public Run(PlanDeRun plan, Butin butin, ulong graine, EtatDuJoueur etat)
         {
@@ -143,6 +165,16 @@ namespace Larsen.Coeur
             {
                 throw new ArgumentException($"l'état garde {etat.Gardes.Count} objet(s) : le plan n'en laisse garder que {plan.Garde}", nameof(etat));
             }
+            plan.VerifierLeButin(butin);
+            var contraintes = new List<Contrainte>();
+            foreach (string nom in etat.Contraintes)
+            {
+                contraintes.Add(plan.Trouver(nom) ?? throw new ArgumentException($"l'état porte la contrainte {nom}, que le plan ne déclare pas", nameof(etat)));
+            }
+            _contraintes = contraintes.ToArray();
+            Chiffres = new ChiffresDesContraintes(_contraintes);
+            var poids = plan.PoidsDuButin(_contraintes.Length, butin);
+            _poids = new[] { poids[0], poids[1], poids[2] };
             Graine = graine;
             Equipement = new Equipement(butin);
             var tirables = new List<Objet>();
@@ -163,7 +195,7 @@ namespace Larsen.Coeur
             _tirables = tirables.ToArray();
             _vendables = vendables.ToArray();
             _hasard = new GenerateurAGraine(graine);
-            _tirage = new Tirage(butin, _hasard, true);
+            _tirage = new Tirage(butin, _hasard, true, _poids);
             _salles = new string[plan.Series.Count][];
             for (int s = 0; s < plan.Series.Count; s++)
             {
@@ -399,7 +431,8 @@ namespace Larsen.Coeur
 
         /// <summary>
         /// L'état du joueur pour la run suivante, la run finie ou morte : le répertoire du départ plus ce qu'elle a
-        /// rencontré, jamais moins, et les objets gardés.
+        /// rencontré, jamais moins, et les objets gardés ; une victoire de plus quand elle a vaincu son boss, aucune à la
+        /// mort ni à une fin sans boss ; les contraintes prises, que le choix garde jusqu'à ce qu'on le change.
         /// </summary>
         public EtatDuJoueur EtatSuivant
         {
@@ -411,7 +444,8 @@ namespace Larsen.Coeur
                 }
                 var repertoire = new List<Objet>(EtatDeDepart.Repertoire);
                 repertoire.AddRange(_rencontres);
-                return new EtatDuJoueur(Butin, repertoire, _gardes);
+                int victoires = EtatDeDepart.Victoires + (Etat == EtatDeRun.Finie && _bossAtteint ? 1 : 0);
+                return new EtatDuJoueur(Butin, repertoire, _gardes, victoires, EtatDeDepart.Contraintes);
             }
         }
 
@@ -422,7 +456,8 @@ namespace Larsen.Coeur
             {
                 FinDeRun fin = Etat == EtatDeRun.Finie ? FinDeRun.Finie : Etat == EtatDeRun.Morte ? FinDeRun.Morte : FinDeRun.EnCours;
                 return new RecitDeRun(Graine, _sallesJouees.ToArray(), _haltes.ToArray(), fin, _serieDeLaMort, _salleDeLaMort, Bourse.Cuivre, Equipement.Portes,
-                    _bossAtteint ? Plan.Boss : null, EtatDeDepart.Repertoire, EtatDeDepart.Gardes, _rencontres.ToArray(), _porteALaFin, _gardes);
+                    _bossAtteint ? Plan.Boss : null, EtatDeDepart.Repertoire, EtatDeDepart.Gardes, _rencontres.ToArray(), _porteALaFin, _gardes,
+                    EtatDeDepart.Victoires, EtatDeDepart.Contraintes, _poids);
             }
         }
 

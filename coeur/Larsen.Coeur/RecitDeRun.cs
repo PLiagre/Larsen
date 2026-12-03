@@ -245,7 +245,8 @@ namespace Larsen.Coeur
     /// Le récit d'une run : sa graine, ses salles nettoyées dans l'ordre, ses haltes, le boss dont la porte a été
     /// passée, comment elle s'est terminée, et ce qui restait au héros (bourse et équipement) à la fin ; puis l'état du
     /// joueur au départ (son répertoire, ce qu'il gardait), ce que la run a rencontré, ce que le héros portait à la fin
-    /// et ce qu'il en garde. <see cref="EpreuveDeLaRun"/> le juge contre le plan.
+    /// et ce qu'il en garde ; enfin les victoires du joueur au départ, les contraintes que la run a prises et les poids
+    /// des raretés qu'elle en tient. <see cref="EpreuveDeLaRun"/> le juge contre le plan.
     /// </summary>
     public sealed class RecitDeRun
     {
@@ -287,11 +288,40 @@ namespace Larsen.Coeur
         /// <summary>Les objets que le héros garde de cette run.</summary>
         public IReadOnlyList<Objet> Gardes { get; }
 
+        /// <summary>Les victoires du joueur au départ de la run.</summary>
+        public int VictoiresAuDepart { get; }
+
+        /// <summary>Les noms des contraintes que la run a prises à son départ, dans l'ordre de l'état du joueur.</summary>
+        public IReadOnlyList<string> Contraintes { get; }
+
+        /// <summary>
+        /// Les poids des raretés de la run, rangés par <see cref="Rarete"/> ; <c>null</c> quand le récit ne les dit pas :
+        /// ce sont alors ceux du fichier d'objets.
+        /// </summary>
+        public IReadOnlyList<int>? Poids { get; }
+
+        /// <summary>Vrai quand la run a vaincu son boss : elle est finie après avoir passé sa porte.</summary>
+        public bool BossVaincu => Fin == FinDeRun.Finie && Boss != null;
+
+        /// <summary>Le récit d'une run sans victoire au départ, sans contrainte, aux poids du fichier d'objets.</summary>
         public RecitDeRun(ulong graine, IReadOnlyList<SalleJouee> salles, IReadOnlyList<HalteJouee> haltes, FinDeRun fin, int serieDeLaMort, string? salleDeLaMort,
             int bourseFinale, IReadOnlyList<Objet> equipementFinal, string? boss = null, IReadOnlyList<Objet>? repertoire = null,
             IReadOnlyList<Objet>? gardesAuDepart = null, IReadOnlyList<Objet>? rencontres = null, IReadOnlyList<Objet>? porteALaFin = null,
             IReadOnlyList<Objet>? gardes = null)
+            : this(graine, salles, haltes, fin, serieDeLaMort, salleDeLaMort, bourseFinale, equipementFinal, boss, repertoire, gardesAuDepart, rencontres, porteALaFin,
+                gardes, 0, new string[0], null)
         {
+        }
+
+        /// <summary>Le récit d'une run, avec les victoires du joueur au départ, les contraintes prises et les poids des raretés.</summary>
+        public RecitDeRun(ulong graine, IReadOnlyList<SalleJouee> salles, IReadOnlyList<HalteJouee> haltes, FinDeRun fin, int serieDeLaMort, string? salleDeLaMort,
+            int bourseFinale, IReadOnlyList<Objet> equipementFinal, string? boss, IReadOnlyList<Objet>? repertoire, IReadOnlyList<Objet>? gardesAuDepart,
+            IReadOnlyList<Objet>? rencontres, IReadOnlyList<Objet>? porteALaFin, IReadOnlyList<Objet>? gardes, int victoiresAuDepart, IReadOnlyList<string> contraintes,
+            IReadOnlyList<int>? poids)
+        {
+            VictoiresAuDepart = victoiresAuDepart;
+            Contraintes = contraintes ?? throw new ArgumentNullException(nameof(contraintes));
+            Poids = poids;
             Graine = graine;
             Salles = salles ?? throw new ArgumentNullException(nameof(salles));
             Haltes = haltes ?? throw new ArgumentNullException(nameof(haltes));

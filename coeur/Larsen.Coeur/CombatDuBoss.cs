@@ -36,6 +36,8 @@ namespace Larsen.Coeur
     ///   - Les dégâts ne mordent que sur la part de la phase entendue, jamais au-delà. La part vidée, ses coups
     ///     annoncés sont abandonnés ; hors du final il chancelle (il ne lance plus rien, ne perd plus rien) et la
     ///     section suivante est demandée une seule fois ; au final, il tombe.
+    ///   - Chaque phase part avec la vie de son plan fois <see cref="FacteurDeVie"/> (1 sans contrainte), arrondie
+    ///     au point supérieur : la vie restante, la part et le récit disent cette vie endurcie.
     ///   - Un renvoi retire <see cref="PlanDuBoss.Renvoi"/> points, abandonne les coups annoncés et l'étourdit
     ///     <see cref="PlanDuBoss.Etourdissement"/> temps.
     ///   - Suspendu (la pause, le héros tombé), il abandonne ses coups annoncés et n'en lance aucun.
@@ -93,14 +95,41 @@ namespace Larsen.Coeur
         /// <summary>Les coups annoncés qui n'ont pas encore frappé, dans l'ordre de leur annonce.</summary>
         public IReadOnlyList<CoupAnnonce> CoupsAnnonces => _annonces;
 
-        public CombatDuBoss(PlanDuBoss plan)
+        /// <summary>Le facteur qui endurcit la vie de chaque phase ; 1 sans contrainte.</summary>
+        public decimal FacteurDeVie { get; }
+
+        // La vie de chaque phase au départ, endurcie par le facteur.
+        private readonly int[] _viesAuDepart;
+
+        public CombatDuBoss(PlanDuBoss plan) : this(plan, 1m)
+        {
+        }
+
+        /// <summary>
+        /// Un combat où chaque phase part avec sa vie fois <paramref name="facteurDeVie"/> (1 ou plus), arrondie au
+        /// point supérieur ; un facteur sous 1 est refusé. Le renvoi, l'étourdissement, les annonces et le cycle
+        /// restent ceux du plan.
+        /// </summary>
+        public CombatDuBoss(PlanDuBoss plan, decimal facteurDeVie)
         {
             Plan = plan ?? throw new ArgumentNullException(nameof(plan));
+            FacteurDeVie = facteurDeVie;
             _vies = new int[plan.Phases.Count];
             for (int i = 0; i < _vies.Length; i++)
             {
-                _vies[i] = plan.Phases[i].Vie;
+                _vies[i] = ChiffresDesContraintes.VieEndurcie(plan.Phases[i].Vie, facteurDeVie);
             }
+            _viesAuDepart = (int[])_vies.Clone();
+        }
+
+        /// <summary>La vie de la phase de rang <paramref name="rang"/> (à partir de 0) au départ du combat, endurcie par le facteur.</summary>
+        public int VieDeLaPhase(int rang)
+        {
+            if (rang < 0 || rang >= _viesAuDepart.Length)
+            {
+                throw new ArgumentOutOfRangeException(nameof(rang), rang, $"le boss a {_viesAuDepart.Length} phases, de 0 à {_viesAuDepart.Length - 1}");
+            }
+            return _viesAuDepart[rang];
         }
 
         /// <summary>

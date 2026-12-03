@@ -2265,6 +2265,17 @@ combat : chaque événement avec son temps.
 7. **Le tempo ne punit jamais** : une attaque n'a qu'un nom et une annonce ;
    aucune ne retire son effet à un geste hors du temps.
 
+**Sous la contrainte `vie-des-ennemis`** (« Les contraintes », section « La
+run »). Le combat prend un facteur de vie, 1 ou plus (`CombatDuBoss`, `Verifier`
+de l'épreuve, `JoueurDuBoss.Jouer`) ; sans lui, il vaut 1 et rien ne change. Un
+facteur sous 1 est refusé. Chaque phase part avec sa vie fois le facteur,
+arrondie au point supérieur : la vie restante, la part et le récit disent cette
+vie endurcie, et `VieDeLaPhase` donne celle de chaque phase au départ. Le boss
+d'essai à 1,5 : 375, 450, 300 et 525 points, 1 650 en tout au lieu de 1 100.
+Le renvoi, l'étourdissement, les annonces et le cycle ne changent pas : un
+renvoi retire toujours `renvoi` points. L'épreuve juge les points d'une phase
+contre la vie endurcie : un récit joué au facteur 1,5 est fautif jugé au facteur 1.
+
 **Ce qui est à revoir à la démo.** La fiche laissait trois lectures ouvertes,
 prises ainsi : le temps du cycle compte depuis 0 ; la borne d'un étourdissement
 part de sa fin ; après une reprise, l'annonce commence au plus tôt au temps qui
@@ -3962,6 +3973,20 @@ temps : c'est le plus tard qu'elle puisse partir. Une vague qui n'a que
 d'essai, les vagues partent au plus tard aux temps 4, 20 et 36 après
 l'ouverture : à 120 battements par minute, 2 s, 10 s et 18 s.
 
+**Sous la contrainte `delai-des-vagues`** (« Les contraintes », section « La
+run »). Le délai `apres` de chaque vague sauf la première est multiplié par le
+facteur, arrondi au temps supérieur, jamais sous 1 ; un délai de 0 reste 0. Le
+déroulement (`DeroulementDeLaSalle`) et le relevé au plus tard
+(`DepartsAuPlusTard`) prennent le facteur ; sans lui, il vaut 1 et rien ne
+change. Un facteur hors de 0 exclu à 1 inclus est refusé dès la construction.
+
+- **La première vague garde son délai** : la contrainte presse l'attente entre
+  les vagues, pas l'entrée dans la salle.
+- **`restants` ne change pas** : une vague qui part sur ses ennemis restants part
+  pareil, avec ou sans facteur.
+- **Dans la salle d'essai à 0,5**, les vagues partent au plus tard aux temps 4,
+  12 et 20 au lieu de 4, 20 et 36.
+
 ### La salle en scène
 
 `ControleDeLaSalle` (`unity/Assets/Larsen/Salles/`) lit le fichier de la salle
@@ -4948,6 +4973,17 @@ tentative par run, sur la graine de la run ; le premier objet, celui de sa
 première salle, a le plancher « au moins rare », et chaque objet promis par une
 porte est le tirage de son emplacement.
 
+**Les poids de la run.** Une run qui a pris des contraintes tire avec les poids
+de leur nombre (« Les contraintes ») au lieu de ceux du fichier d'objets : tous
+ses tirages, le premier objet, les portes et les étals. Le plancher « au moins
+rare », le tirage d'un emplacement, le répertoire, les réserves, les prix et les
+plafonds des effets ne changent pas : seule la part de chaque rareté bouge. Sous
+trois contraintes, le premier objet est légendaire 25 fois sur 100 au lieu de
+10. Une rareté de poids nul à ces poids ne sort jamais, et un emplacement n'est
+tirable que s'il a un objet libre d'une rareté de poids non nul à ces poids.
+Sans contrainte, ce sont les poids du fichier d'objets, et le tirage ne change
+pas, objet pour objet.
+
 **Le tirage dans un répertoire.** Chaque tirage peut recevoir un répertoire
 (« Le répertoire ») : seuls ses objets sont libres, comme si les autres
 n'existaient pas, y compris pour les parts des raretés. Si l'arme du répertoire
@@ -4997,6 +5033,28 @@ ordre libre). Un texte illisible est déclaré avec sa raison et sa ligne, jamai
 corrigé en silence. Sont refusés : un texte vide ; une clé inconnue, majuscule
 comprise ; une ligne sans nom ou avec deux noms ; un nom que le butin ne connaît
 pas ; un nom donné deux fois ; deux objets gardés du même emplacement.
+
+L'état compte aussi les victoires du joueur et porte les contraintes qu'il a
+prises pour sa prochaine run (« Les contraintes »). Il s'écrit après les objets :
+`victoires <n>`, absente quand le joueur n'a aucune victoire et écrite seulement
+au-dessus de 0 ; puis `contrainte <nom>`, une ligne par contrainte prise, dans
+l'ordre où elles sont prises. Un état écrit avant ces lignes se relit tel quel :
+0 victoire, aucune contrainte, et il se réécrit octet pour octet. Sont refusés,
+avec leur ligne : des victoires sans valeur ou avec deux valeurs ; des victoires
+illisibles (lettres, décimal, signe plus : seuls les chiffres, avec au plus un
+signe moins, se lisent) ; des victoires négatives ; des victoires données deux
+fois ; une contrainte sans nom ou avec deux noms ; une contrainte au nom mal
+écrit (lettres, chiffres, tirets et tirets bas) ; une contrainte donnée deux
+fois ; un texte sans aucun objet connu, même avec des victoires. Une contrainte
+prise sans victoire est refusée à la ligne de la première : on ne prend une
+contrainte qu'après le premier boss vaincu. La lecture ne juge pas les noms de
+contrainte ; donnée avec le fichier de run, elle refuse en plus, avec sa ligne,
+une contrainte que ce fichier ne déclare pas, et dit celles qu'il déclare.
+
+**L'état que laisse une run** : le boss vaincu ajoute une victoire ; la mort, en
+salle ou au boss, n'en ajoute pas, ni une fin sans boss. Les contraintes prises
+restent dans l'état suivant : le choix tient jusqu'à ce qu'on le change. Une run
+refuse un état qui porte une contrainte que son fichier de run ne déclare pas.
 
 Le fichier d'essai garde ses quinze objets : neuf de départ, un de chaque rareté
 par emplacement, et six à rencontrer.
@@ -5775,7 +5833,7 @@ un emplacement nommé, ou du cuivre. Le cuivre s'amasse dans une bourse, se
 dépense à l'étal d'une halte, et se perd à la mort. Le code vit dans le cœur,
 en C# sans Unity (`coeur/Larsen.Coeur/PlanDeRun.cs`, `RunRefusee.cs`, `Run.cs`,
 `Bourse.cs`, `Etal.cs`, `RecitDeRun.cs`, `JoueurDeRun.cs`,
-`EpreuveDeLaRun.cs`, `EtatDuJoueur.cs`, `SuiteDeRuns.cs`), et tous les chiffres dans un fichier de run. La scène joue
+`EpreuveDeLaRun.cs`, `EtatDuJoueur.cs`, `SuiteDeRuns.cs`, `Contrainte.cs`), et tous les chiffres dans un fichier de run. La scène joue
 ce que le cœur décide (« La run en scène », `unity/Assets/Larsen/Run/`) : elle
 charge les salles, ouvre les portes, pose les objets, montre l'étal et dit la bourse, et ne
 décide ni une salle, ni une porte, ni un objet.
@@ -5787,7 +5845,9 @@ Windows ou Linux), **une série ou un réglage par ligne**, dans l'ordre qu'on
 veut ; seules les séries gardent l'ordre du fichier, celui où elles se jouent.
 `#` ouvre un commentaire jusqu'à la fin de la ligne. Les lignes vides sont
 ignorées. Les mots s'écrivent en minuscules, sans accent ; les nombres sont des
-entiers.
+entiers, sauf les facteurs des contraintes, des décimaux écrits avec un point
+(`1.5`, jamais `1,5`), calculés sans erreur d'arrondi : 250 points fois 1,5
+font exactement 375.
 
 ```
 serie <salles jouées> : <salle> …
@@ -5796,6 +5856,8 @@ gain cuivre <cuivre>
 prix <rareté> <cuivre>
 boss <nom>
 garde <n>
+contrainte <nom> : <effet> <valeur>
+butin <contraintes> : commun <poids> rare <poids> legendaire <poids>
 ```
 
 | ligne | unité | sens |
@@ -5806,6 +5868,8 @@ garde <n>
 | `prix` | cuivre, un entier ≥ 0, une ligne par rareté | le prix à l'étal d'un objet de cette rareté |
 | `boss` | un nom, une fois au plus | le boss que la run affronte après sa dernière série : la dernière série mène à une halte, puis une seule porte, vers lui |
 | `garde` | objets, un entier ≥ 0, une ligne au plus | le nombre d'objets que le héros garde, parmi ceux qu'il porte, à la fin d'une run ; sans la ligne, 0 : la mort vide tout |
+| `contrainte` | un nom, puis un effet et sa valeur (« Les contraintes ») | une contrainte que le joueur peut prendre : ce qu'elle durcit, et de combien |
+| `butin` | un nombre de contraintes prises, puis un poids entier ≥ 0 par rareté, dans l'ordre qu'on veut | les poids des raretés d'une run qui a pris ce nombre de contraintes ; la première ligne dit 1, chacune la suivante, et la dernière fait plafond |
 
 **La halte n'a pas de ligne** : il y en a une entre deux séries. Sans ligne
 `boss`, la fin suit la dernière série ; avec elle, une halte de plus suit la
@@ -5816,7 +5880,9 @@ fois dans tout le fichier : aucune salle ne revient dans une run.
 Le fichier d'essai, `coeur/runs/essai.txt`, sert aux tests et au relevé :
 trois séries de quatre salles, chacune tirée dans sa liste de six, puis le boss
 `hurleur-de-fonte`, donc trois haltes (deux entre les séries, une avant le boss)
-et douze salles ; ses chiffres sont dans « Les chiffres de la run ».
+et douze salles, quatre contraintes et trois lignes de butin ; ses chiffres sont
+dans « Les chiffres de la run ». Un fichier sans ligne `contrainte` ni `butin`
+se lit comme avant, run pour run et graine pour graine.
 
 ### Un fichier refusé
 
@@ -5841,7 +5907,28 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
   trop ; un gain autre que `salle` et `cuivre` ; le prix d'une rareté inconnue ;
 - une ligne `garde` donnée deux fois (le refus donne la ligne de la première),
   sans valeur ou avec deux valeurs, négative, illisible (des lettres, un
-  décimal, une virgule, un signe plus).
+  décimal, une virgule, un signe plus) ;
+- une contrainte sans « : », sans nom ou avec deux noms, mal écrite, déclarée
+  deux fois (le refus donne la ligne de la première), sans effet, sans valeur
+  ou avec plus d'un effet ; un effet inconnu, majuscule comprise ; une valeur
+  illisible (un facteur écrit avec une virgule ou un signe plus, des points
+  décimaux ou en lettres) ; une valeur sans effet (un facteur 1, 0 point de
+  plus) ou hors de ses bornes ; un effet déjà porté par une autre contrainte (le
+  refus nomme les deux, avec la ligne de la première) ;
+- une ligne `butin` sans « : », sans nombre ou avec deux, illisible ; des
+  lignes de butin qui ne se suivent pas depuis 1 dans l'ordre du fichier (un
+  saut, un doublon, un désordre) ; une rareté inconnue, donnée deux fois ou qui
+  manque, un poids sans rareté, négatif ou illisible, des poids tous nuls ; une
+  ligne qui n'est pas meilleure que la précédente : la part du commun doit y
+  baisser strictement, celle du légendaire ne baisse pas (les parts se
+  comparent en proportion, sans arrondi) ;
+- des lignes `butin` dans un fichier sans contrainte (le refus donne la ligne
+  de la première).
+
+La première ligne de butin doit aussi être meilleure que les poids du fichier
+d'objets, que la lecture du fichier de run ne connaît pas :
+`PlanDeRun.VerifierLeButin` la refuse, avec sa ligne, quand on lui donne le
+butin.
 
 ### Le déroulé
 
@@ -5948,6 +6035,69 @@ il n'en garde aucun.
   la run qui le porte, « gardé pour la run suivante : … » après la fin de celle
   qui le garde, et seulement quand il y en a un.
 
+### Les contraintes
+
+Une fois le premier boss vaincu, le joueur monte la difficulté en prenant des
+contraintes, contre un meilleur butin. Chaque contrainte du fichier de run a un
+nom et un seul effet chiffré, parmi quatre :
+
+| effet | valeur | ce qu'il durcit |
+|---|---|---|
+| `vie-des-ennemis` | un facteur > 1 | la vie des ennemis des salles et de chaque phase du boss, multipliée puis arrondie au point supérieur |
+| `degats-recus` | des points entiers ≥ 1 | ajoutés à chaque coup qui retire de la vie au héros ; un coup paré, renvoyé ou traversé ne coûte toujours rien |
+| `soin-de-la-halte` | des points entiers ≥ 0 | ce que la halte rend, au lieu de la vie pleine |
+| `delai-des-vagues` | un facteur entre 0 et 1, exclus | le délai `apres` de chaque vague sauf la première, multiplié puis arrondi au temps entier supérieur, jamais sous 1 ; `restants` ne change pas |
+
+- **Les arrondis.** Avec 1,5, une phase de 250 points en vaut 375, et un ennemi
+  de 7 points en vaut 11 (10,5 monte). Avec 0,5, un délai de 16 temps devient
+  8, un délai de 5 devient 3 (2,5 monte), un délai de 1 reste 1. Un délai de 0
+  reste 0 : une contrainte ne rallonge jamais une attente.
+- **Sans contrainte**, les quatre chiffres ne changent rien : facteur 1, 0
+  point, la vie pleine, facteur 1. Ils ne se calculent qu'à un endroit,
+  `ChiffresDesContraintes`, et deux contraintes du même effet ne se prennent pas
+  ensemble.
+- **Le meilleur butin.** Une ligne `butin` par nombre de contraintes prises
+  donne les poids des raretés de la run. Sans contrainte, ce sont les poids du
+  fichier d'objets ; au-delà de la dernière ligne, rien ne s'ajoute : c'est le
+  plafond. Avec le fichier d'essai : 60 / 30 / 10 sans contrainte, 45 / 40 / 15
+  à une, 30 / 50 / 20 à deux, 15 / 60 / 25 à trois, et 15 / 60 / 25 encore à
+  quatre. Chaque ligne fait baisser la part du commun et ne baisse jamais celle
+  du légendaire.
+- **Ce qu'aucune contrainte ne touche** : le jugement du temps, sa fenêtre, son
+  bonus, l'absence de malus hors du temps, l'annonce d'un coup ennemi, la
+  couleur du danger.
+
+**La run sous contrainte** (`Run.cs`). L'état du joueur porte les contraintes
+prises pour la prochaine run (« Le répertoire ») ; il faut une victoire pour en
+prendre une. La run les prend à son départ, et elles ne changent plus jusqu'à sa
+fin. Elle rend ses quatre chiffres (`Run.Chiffres` : sans contrainte, facteur 1,
+0 point, la vie pleine, facteur 1) et ses poids (`Run.Poids`, « Les poids de la
+run »), que son récit redit avec les victoires du joueur au départ. Une
+contrainte que le fichier de run ne déclare pas est refusée au départ de la run,
+comme une première ligne de butin qui ne paie pas mieux que le fichier d'objets.
+L'épreuve de la run compte comme une faute une contrainte non déclarée ou donnée
+deux fois, des poids qui ne sont pas ceux que le fichier donne pour le nombre de
+contraintes, et une run sous contrainte qui ne dit pas ses poids.
+
+**Dans une suite de runs**, le joueur simulé prend une contrainte de plus après
+chaque boss vaincu, la suivante dans l'ordre du fichier, tant qu'il en reste, et
+n'en rend jamais. L'épreuve de la suite compte en plus : une première run qui part
+avec une victoire ou une contrainte, une contrainte portée avant la première
+victoire, une contrainte perdue d'une run à la suivante, des victoires qui ne
+montent pas d'une seule par boss vaincu.
+
+**À revoir à la démo** :
+
+- le joueur simulé prend les contraintes dans l'ordre du fichier, une par
+  victoire : c'est un choix de la simulation, le joueur choisira les siennes ;
+- un délai `apres 0` reste 0 sous `delai-des-vagues` : une contrainte ne
+  rallonge jamais une attente ;
+- les facteurs s'écrivent avec un point (`1.5`), comme une valeur décimale du
+  fichier d'objets ;
+- la première ligne de butin est jugée contre le fichier d'objets au départ de
+  la run (et par le relevé), pas à la lecture du fichier de run, qui ne le
+  connaît pas.
+
 ### Le relevé
 
 ```
@@ -5991,22 +6141,68 @@ Ses chutes sortent d'un second générateur, consommé seulement quand il tombe 
 jusqu'à sa chute, il fait les choix d'un joueur qui ne tombe pas.
 
 Pour chaque run, le relevé imprime sa graine, « répertoire : x sur y » et ce que le
-héros porte au départ, le récit tel que le cœur l'écrit (« (nouveau) » à l'étal),
-les objets rencontrés, la fin et l'objet gardé. Il finit par les objets connus à
-la fin, « répertoire complet à la run : k » (la première run qui finit en
-connaissant tout le butin, -1 si aucune), puis les fautes. L'épreuve de la suite
+héros porte au départ, « victoires : n ; contraintes : … ; poids : a / b / c »
+(ses victoires au départ, les contraintes qu'elle a prises, « aucune » sans
+contrainte, et les poids de ses raretés), le récit tel que le cœur l'écrit
+(« (nouveau) » à l'étal), les objets rencontrés, la fin et l'objet gardé. Le
+joueur simulé prend une contrainte de plus après chaque boss vaincu (« Les
+contraintes ») : les runs d'avant la première victoire n'en portent aucune. Il
+finit par les objets connus à la fin, « répertoire complet à la run : k » (la
+première run qui finit en connaissant tout le butin, -1 si aucune), « victoires à
+la fin : n », « runs sous contrainte : k sur 10 », puis les fautes. L'épreuve de la suite
 compte celles de chaque run, et en plus : une première run qui ne part pas du
 départ du butin, un répertoire qui perd un objet ou en gagne un qu'aucun étal de
 la run d'avant n'a dressé, un objet dressé à un étal inconnu à la run suivante,
 une run qui ne part pas avec ce que la précédente a
-gardé, une suite où aucun objet n'a été donné. Deux lancers de la même graine
-impriment la même suite.
+gardé, une suite où aucun objet n'a été donné ; et pour les contraintes : une
+première run qui part avec une victoire ou une contrainte, une contrainte portée
+avant la première victoire, une contrainte perdue d'une run à la suivante, une
+run dont les poids ne sont pas ceux de ses contraintes, des victoires qui ne
+montent pas d'une seule par boss vaincu. Quand le fichier de run déclare des
+contraintes, une suite où aucune run n'en a porté ne prouve rien et échoue : c'est
+le cas de la graine 3, dont le joueur simulé ne bat aucun boss avant la dixième
+run. Deux lancers de la même graine impriment la même suite.
 
 | code | sens |
 |---|---|
 | 0 | la suite est jouée et l'épreuve ne relève aucune faute |
-| 1 | l'épreuve relève au moins une faute, listée, ou aucune run n'a été jouée |
+| 1 | l'épreuve relève au moins une faute, listée, aucune run n'a été jouée, ou aucune run n'a porté de contrainte alors que le fichier en déclare |
 | 2 | un fichier (run ou objets) est refusé, un argument est illisible ou de trop |
+
+```
+dotnet run --project coeur/Larsen.Coeur.Releve -- contraintes [run [objets [salle [boss [graine]]]]]
+```
+
+Le relevé des contraintes lit un fichier de run, un fichier d'objets, une salle
+et un boss (par défaut `runs/essai.txt`, `objets/essai.txt`, `salles/essai.txt`,
+`boss/essai.txt` du dossier `coeur/`, et la graine 1). Il imprime une ligne par
+contrainte, ce qu'elle change, calculé par le cœur. Avec les fichiers d'essai :
+
+```
+ennemis-endurcis : vie des ennemis ×1,5 ; boss 1100 → 1650 points
+coups-lourds : +1 point par coup reçu
+halte-seche : la halte rend 2 points
+vagues-pressees : délais ×0,5 ; salle d'essai, départs au plus tard 4, 20, 36 → 4, 12, 20
+```
+
+Puis le butin, de 0 contrainte au nombre de contraintes déclarées : les poids
+d'une vraie run partie avec ce nombre de contraintes, « (plafond) » au-delà de la
+dernière ligne de butin, et la part de chaque rareté mesurée sur 10 000 tirages
+faits avec ces poids (« Le tirage », sa mesure et sa tolérance de 2 points). Avec
+les fichiers d'essai : 60 / 30 / 10, 45 / 40 / 15, 30 / 50 / 20, 15 / 60 / 25 et
+15 / 60 / 25 (plafond). Il échoue quand une contrainte ne change rien (la vie du
+boss, un coup reçu, le soin de la halte, un départ de la salle), quand la part des
+rares et légendaires ne monte pas strictement de 0 contrainte au plafond, quand
+elle bouge au-delà (jusqu'à une contrainte de plus que celles du fichier), quand
+une part mesurée s'écarte de plus de la tolérance, ou quand le fichier n'a aucune
+contrainte : un relevé vide ne prouve rien. Une première ligne de butin qui ne
+paie pas mieux que le fichier d'objets refuse le fichier de run.
+
+| code | sens |
+|---|---|
+| 0 | chaque contrainte change quelque chose, le butin monte jusqu'au plafond puis ne bouge plus, chaque part mesurée tient |
+| 1 | une de ces mesures échoue (dite), ou le fichier de run ne déclare aucune contrainte |
+| 2 | un fichier (run, objets, salle ou boss) est refusé, avec sa raison et sa ligne ; un argument est illisible ou de trop |
 
 ### La run en scène
 
@@ -6235,8 +6431,16 @@ garde ce tableau égal au fichier. Ils sont à revoir manette en main.
 | prix d'un légendaire | `prix legendaire` | 90 cuivre |
 | boss de la run | `boss` | `hurleur-de-fonte` |
 | objets gardés à la fin d'une run | `garde` | 1 objet |
+| vie des ennemis, contrainte « ennemis endurcis » | `contrainte ennemis-endurcis` | 1,5, effet `vie-des-ennemis` |
+| points en plus par coup reçu, contrainte « coups lourds » | `contrainte coups-lourds` | 1 point, effet `degats-recus` |
+| soin de la halte, contrainte « halte sèche » | `contrainte halte-seche` | 2 points, effet `soin-de-la-halte` |
+| délai des vagues, contrainte « vagues pressées » | `contrainte vagues-pressees` | 0,5, effet `delai-des-vagues` |
+| poids commun / rare / légendaire à une contrainte prise | `butin 1` | 45 / 40 / 15 |
+| poids commun / rare / légendaire à deux contraintes prises | `butin 2` | 30 / 50 / 20 |
+| poids commun / rare / légendaire à trois contraintes prises et au-delà | `butin 3` | 15 / 60 / 25 |
 
-Le nom du boss est à revoir avec ses phases.
+Le nom du boss est à revoir avec ses phases. Sans contrainte prise, les poids
+sont ceux du fichier d'objets : 60 / 30 / 10.
 
 ### Les réglages de la run en scène
 

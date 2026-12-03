@@ -807,10 +807,22 @@ namespace Larsen.Coeur.Tests
         // ------------------------------- les règles écrites
 
         // Le tableau « Les chiffres de la run » de docs/REGLES.md : les lignes dont la deuxième colonne est une clé entre
-        // accents graves. Une valeur qui est exactement un mot entre accents graves est un nom (le boss) ; toute autre
-        // commence par un nombre (« 4 salles, tirées dans une liste de 6 » donne 4). Une clé écrite deux fois est refusée,
-        // qu'elle soit un nom ou un nombre.
-        private static (Dictionary<string, double> Nombres, Dictionary<string, string> Noms) TableauDesChiffres(string regles)
+        // accents graves. Une valeur qui est exactement un mot entre accents graves est un nom (le boss) ; une valeur
+        // « a / b / c » donne les poids d'une ligne de butin ; toute autre commence par un nombre (« 4 salles, tirées dans
+        // une liste de 6 » donne 4), et le premier mot entre accents graves qui la suit, s'il y en a un, est l'effet d'une
+        // contrainte. Une clé écrite deux fois est refusée, quelle que soit sa valeur.
+        private sealed class Tableau
+        {
+            public Dictionary<string, double> Nombres { get; } = new Dictionary<string, double>();
+
+            public Dictionary<string, string> Noms { get; } = new Dictionary<string, string>();
+
+            public Dictionary<string, string> Poids { get; } = new Dictionary<string, string>();
+
+            public Dictionary<string, string> Effets { get; } = new Dictionary<string, string>();
+        }
+
+        private static Tableau TableauDesChiffres(string regles)
         {
             List<string> lignes = regles.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
             int section = lignes.FindIndex(l => l.TrimEnd() == "## La run");
@@ -818,8 +830,7 @@ namespace Larsen.Coeur.Tests
             int debut = lignes.FindIndex(section, l => l.TrimEnd() == "### Les chiffres de la run");
             Assert.That(debut, Is.GreaterThan(section), "la section « La run » n'a pas de « Les chiffres de la run »");
             int fin = lignes.FindIndex(debut + 1, l => l.StartsWith("#"));
-            var nombres = new Dictionary<string, double>();
-            var noms = new Dictionary<string, string>();
+            var tableau = new Tableau();
             foreach (string ligne in lignes.Skip(debut).Take((fin < 0 ? lignes.Count : fin) - debut))
             {
                 string[] colonnes = ligne.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
@@ -828,18 +839,30 @@ namespace Larsen.Coeur.Tests
                     continue;
                 }
                 string cle = colonnes[1].Trim('`');
-                Assert.That(nombres.ContainsKey(cle) || noms.ContainsKey(cle), Is.False, $"{cle} est écrit deux fois dans le tableau");
+                bool deja = tableau.Nombres.ContainsKey(cle) || tableau.Noms.ContainsKey(cle) || tableau.Poids.ContainsKey(cle);
+                Assert.That(deja, Is.False, $"{cle} est écrit deux fois dans le tableau");
                 Match nom = Regex.Match(colonnes[2], "^`([^`]+)`$");
                 if (nom.Success)
                 {
-                    noms.Add(cle, nom.Groups[1].Value);
+                    tableau.Noms.Add(cle, nom.Groups[1].Value);
+                    continue;
+                }
+                Match poids = Regex.Match(colonnes[2], @"^([0-9]+) / ([0-9]+) / ([0-9]+)$");
+                if (poids.Success)
+                {
+                    tableau.Poids.Add(cle, poids.Value);
                     continue;
                 }
                 Match nombre = Regex.Match(colonnes[2], @"^[0-9]+([,.][0-9]+)?");
                 Assert.That(nombre.Success, $"la valeur « {colonnes[2]} » de {colonnes[1]} ne commence pas par un nombre");
-                nombres.Add(cle, double.Parse(nombre.Value.Replace(',', '.'), CultureInfo.InvariantCulture));
+                tableau.Nombres.Add(cle, double.Parse(nombre.Value.Replace(',', '.'), CultureInfo.InvariantCulture));
+                Match effet = Regex.Match(colonnes[2], "`([^`]+)`");
+                if (effet.Success)
+                {
+                    tableau.Effets.Add(cle, effet.Groups[1].Value);
+                }
             }
-            return (nombres, noms);
+            return tableau;
         }
 
         [Test]
@@ -858,6 +881,18 @@ namespace Larsen.Coeur.Tests
                 attendu[PlanDeRun.ClePrix + " " + Butin.Nom(rarete)] = plan.Prix(rarete);
             }
             attendu[PlanDeRun.CleGarde] = plan.Garde;
+            var attenduDesEffets = new Dictionary<string, string>();
+            foreach (Contrainte contrainte in plan.Contraintes)
+            {
+                string cle = PlanDeRun.CleContrainte + " " + contrainte.Nom;
+                attendu[cle] = (double)contrainte.Valeur;
+                attenduDesEffets[cle] = Contrainte.NomDeLEffet(contrainte.Effet);
+            }
+            var attenduDesPoids = new Dictionary<string, string>();
+            foreach (LigneDuButin ligne in plan.LignesDuButin)
+            {
+                attenduDesPoids[PlanDeRun.CleButin + " " + ligne.Contraintes.ToString(CultureInfo.InvariantCulture)] = string.Join(" / ", ligne.Poids);
+            }
             string chemin = Path.Combine(DossierDuCoeur.Racine(), "..", "docs", "REGLES.md");
             Assert.That(File.Exists(chemin), $"docs/REGLES.md est introuvable à {chemin}");
 
@@ -867,11 +902,15 @@ namespace Larsen.Coeur.Tests
                 attenduDesNoms[PlanDeRun.CleBoss] = plan.Boss;
             }
 
-            (Dictionary<string, double> nombres, Dictionary<string, string> noms) = TableauDesChiffres(File.ReadAllText(chemin));
+            Tableau tableau = TableauDesChiffres(File.ReadAllText(chemin));
 
-            Assert.That(nombres.Count + noms.Count, Is.GreaterThan(0), "aucune ligne de tableau : le contrôle ne prouve rien");
-            Assert.That(nombres, Is.EquivalentTo(attendu), "le tableau de docs/REGLES.md dit autre chose que coeur/runs/essai.txt");
-            Assert.That(noms, Is.EquivalentTo(attenduDesNoms), "le tableau de docs/REGLES.md ne nomme pas le boss de coeur/runs/essai.txt");
+            Assert.That(tableau.Nombres.Count + tableau.Noms.Count, Is.GreaterThan(0), "aucune ligne de tableau : le contrôle ne prouve rien");
+            Assert.That(plan.Contraintes, Is.Not.Empty, "le fichier d'essai n'a pas de contrainte : le tableau n'en éprouve aucune");
+            Assert.That(plan.LignesDuButin, Is.Not.Empty, "le fichier d'essai n'a pas de ligne de butin : le tableau n'en éprouve aucune");
+            Assert.That(tableau.Nombres, Is.EquivalentTo(attendu), "le tableau de docs/REGLES.md dit autre chose que coeur/runs/essai.txt");
+            Assert.That(tableau.Noms, Is.EquivalentTo(attenduDesNoms), "le tableau de docs/REGLES.md ne nomme pas le boss de coeur/runs/essai.txt");
+            Assert.That(tableau.Effets, Is.EquivalentTo(attenduDesEffets), "le tableau de docs/REGLES.md ne donne pas l'effet de chaque contrainte de coeur/runs/essai.txt");
+            Assert.That(tableau.Poids, Is.EquivalentTo(attenduDesPoids), "le tableau de docs/REGLES.md ne donne pas les lignes de butin de coeur/runs/essai.txt");
         }
 
         [Test]
@@ -879,14 +918,21 @@ namespace Larsen.Coeur.Tests
         {
             const string regles =
                 "## La run\n\n### Les chiffres de la run\n\n| réglage | clé | valeur |\n|---|---|---|\n" +
-                "| salles jouées de la série 1 | `serie 1` | 4 salles, tirées dans une liste de 6 |\n| cuivre par salle nettoyée | `gain salle` | 11 cuivre |\n| boss de la run | `boss` | `autre-boss` |\n\n### Ses preuves\n\n| a | `b` | 9 |\n";
+                "| salles jouées de la série 1 | `serie 1` | 4 salles, tirées dans une liste de 6 |\n| cuivre par salle nettoyée | `gain salle` | 11 cuivre |\n| boss de la run | `boss` | `autre-boss` |\n" +
+                "| vie des ennemis | `contrainte ennemis-endurcis` | 1,25, effet `degats-recus` |\n| poids à une contrainte | `butin 1` | 50 / 40 / 10 |\n\n### Ses preuves\n\n| a | `b` | 9 |\n";
 
-            (Dictionary<string, double> nombres, Dictionary<string, string> noms) = TableauDesChiffres(regles);
+            Tableau tableau = TableauDesChiffres(regles);
 
-            Assert.That(nombres, Is.EquivalentTo(new Dictionary<string, double> { ["serie 1"] = 4, ["gain salle"] = 11 }), "le tableau s'arrête à la sous-section suivante");
-            Assert.That(nombres["gain salle"], Is.Not.EqualTo(PlanDEssai().GainParSalle));
-            Assert.That(noms, Is.EquivalentTo(new Dictionary<string, string> { ["boss"] = "autre-boss" }), "un nom entre accents graves est lu comme un nom");
-            Assert.That(noms["boss"], Is.Not.EqualTo(PlanDEssai().Boss));
+            Assert.That(tableau.Nombres, Is.EquivalentTo(new Dictionary<string, double> { ["serie 1"] = 4, ["gain salle"] = 11, ["contrainte ennemis-endurcis"] = 1.25 }),
+                "le tableau s'arrête à la sous-section suivante");
+            Assert.That(tableau.Nombres["gain salle"], Is.Not.EqualTo(PlanDEssai().GainParSalle));
+            Assert.That(tableau.Noms, Is.EquivalentTo(new Dictionary<string, string> { ["boss"] = "autre-boss" }), "un nom entre accents graves est lu comme un nom");
+            Assert.That(tableau.Noms["boss"], Is.Not.EqualTo(PlanDEssai().Boss));
+            Contrainte endurcis = PlanDEssai().Trouver("ennemis-endurcis")!;
+            Assert.That(tableau.Nombres["contrainte ennemis-endurcis"], Is.Not.EqualTo((double)endurcis.Valeur));
+            Assert.That(tableau.Effets["contrainte ennemis-endurcis"], Is.Not.EqualTo(Contrainte.NomDeLEffet(endurcis.Effet)));
+            Assert.That(tableau.Poids, Is.EquivalentTo(new Dictionary<string, string> { ["butin 1"] = "50 / 40 / 10" }));
+            Assert.That(tableau.Poids["butin 1"], Is.Not.EqualTo(string.Join(" / ", PlanDEssai().LignesDuButin[0].Poids)));
         }
     
         // ------------------------------- le joueur qui tombe
