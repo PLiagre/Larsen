@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Larsen.Coeur
 {
@@ -109,7 +110,7 @@ namespace Larsen.Coeur
                 VerifierLeTempo(tempos[t]);
                 if (Array.IndexOf(lesTempos, tempos[t], 0, t) >= 0)
                 {
-                    throw new ArgumentException($"le tempo {tempos[t]} est donné deux fois", nameof(tempos));
+                    throw new ArgumentException($"le tempo {Ecrit(tempos[t])} est donné deux fois", nameof(tempos));
                 }
                 lesTempos[t] = tempos[t];
             }
@@ -181,7 +182,7 @@ namespace Larsen.Coeur
             int t = Array.IndexOf(_tempos, tempo);
             if (t < 0)
             {
-                throw new ArgumentException($"le tempo {tempo} n'est pas mesuré", nameof(tempo));
+                throw new ArgumentException($"le tempo {Ecrit(tempo)} n'est pas mesuré", nameof(tempo));
             }
             return _rythmes[g, t];
         }
@@ -194,7 +195,7 @@ namespace Larsen.Coeur
         {
             if (duree <= 0)
             {
-                throw new ArgumentException($"la durée vaut {duree} s : un coup dure plus que 0", nameof(duree));
+                throw new ArgumentException($"la durée vaut {Ecrit(duree)} s : un coup dure plus que 0", nameof(duree));
             }
             VerifierLeTempo(tempo);
             decimal produit;
@@ -208,11 +209,11 @@ namespace Larsen.Coeur
             }
             catch (OverflowException)
             {
-                throw new ArgumentException($"{duree} s à {tempo} battements par minute : le rythme dépasse ce que le calcul tient", nameof(duree));
+                throw new ArgumentException($"{Ecrit(duree)} s à {Ecrit(tempo)} battements par minute : le rythme dépasse ce que le calcul tient", nameof(duree));
             }
             if (estime > int.MaxValue - 1)
             {
-                throw new ArgumentException($"{duree} s à {tempo} battements par minute : le rythme dépasse ce que le calcul tient", nameof(duree));
+                throw new ArgumentException($"{Ecrit(duree)} s à {Ecrit(tempo)} battements par minute : le rythme dépasse ce que le calcul tient", nameof(duree));
             }
             int n = Math.Max(1, (int)estime);
             while (n > 1 && DemiMinute * (n - 1) >= produit)
@@ -226,11 +227,14 @@ namespace Larsen.Coeur
             return n;
         }
 
+        // Un nombre d'un message, écrit avec un point, quelle que soit la langue de la machine.
+        private static string Ecrit(decimal valeur) => valeur.ToString(CultureInfo.InvariantCulture);
+
         private static void VerifierLeTempo(decimal tempo)
         {
             if (tempo <= 0)
             {
-                throw new ArgumentException($"le tempo vaut {tempo} : il vaut plus que 0 battement par minute", nameof(tempo));
+                throw new ArgumentException($"le tempo vaut {Ecrit(tempo)} : il vaut plus que 0 battement par minute", nameof(tempo));
             }
         }
 

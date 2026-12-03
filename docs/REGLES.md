@@ -5254,6 +5254,8 @@ taille de ses textes sont celles de la page des commandes (`hauteurDUneRangeeDeL
 
 ```
 dotnet test coeur/Larsen.Coeur.sln --filter Butin
+dotnet test coeur/Larsen.Coeur.sln --filter Genre
+dotnet test coeur/Larsen.Coeur.sln --filter MesureDesArmes
 dotnet test coeur/Larsen.Coeur.sln --filter Tirage
 dotnet test coeur/Larsen.Coeur.sln --filter Apercu
 dotnet test coeur/Larsen.Coeur.sln --filter Combo
@@ -5261,6 +5263,7 @@ dotnet test coeur/Larsen.Coeur.sln --filter Repertoire
 dotnet test coeur/Larsen.Coeur.sln --filter EtatDuJoueur
 dotnet test coeur/Larsen.Coeur.sln --filter ProjetSansUnity
 dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages]]]
+dotnet run --project coeur/Larsen.Coeur.Releve -- armes [objets [tempo …]]
 ```
 
 - `Butin` : la lecture du fichier d'essai et son format (marque d'ordre des
@@ -5271,7 +5274,31 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages
   couches lues, jamais au-delà de 4, la borne éprouvée ; rien, 2 ; un rare, 3 ;
   un rare et un légendaire, 4 et pas 5 ; trois objets dont l'effet `degats` fait
   9 n'en donnent que 5 ; le dash et l'ultime bornés de même ; un équipement
-  vide donne 0 à chaque effet ; le tableau ci-dessus égal au fichier.
+  vide donne 0 à chaque effet ; le tableau ci-dessus égal au fichier ; le
+  fichier d'essai lu sans aucune ligne `genre` ni mot `genre <nom>` donne les
+  mêmes objets, ligne pour ligne, et les mêmes tirages sur les graines 1 à 200.
+- `Genre` : un genre se lit avec ses sept données, dans l'ordre qu'on veut, et
+  les décimales restent exactes (0,08 + 0,10 + 0,22 vaut 0,40 tout rond) ; un
+  objet nomme son genre avant ou après son effet ; le format (marque d'ordre
+  des octets, fins de ligne Windows, commentaires, point décimal sous une langue
+  française) ; un demi-angle de 180 est accepté ; un fichier sans genre n'en a
+  aucun, et aucun emplacement n'en porte ; un genre qu'aucun objet ne nomme reste
+  déclaré, sans emplacement ; l'équipement rend le genre porté, ou aucun (rien
+  porté, un autre emplacement, une arme sans genre) ; le tableau des genres égal
+  au fichier d'essai, un tableau faussé vu, et chaque genre du fichier d'essai
+  porté par un objet de départ. Un genre faux est refusé avec sa raison et sa
+  ligne, un cas par refus de « Un fichier refusé ».
+- `MesureDesArmes` : le rythme de chaque genre du fichier d'essai, à 120 et à
+  150, est jugé contre un calcul par essais (n = 1, 2, … jusqu'à ce que n
+  demi-temps tiennent la durée), et vaut une croche, un temps, deux temps ; une
+  durée pile sur la borne garde son rythme (0,40 s à 150 : deux croches), un
+  dix-millième de plus passe à la suivante ; le calcul tient aussi à des tempos
+  qui ne divisent pas la minute (7, 97, 128,5) ; la cadence suit `enchaine`.
+  Elle échoue, chaque cas dit pourquoi : une masse réglée aussi vite que la
+  taille (la paire est nommée, tempo par tempo), un genre qui en domine un autre
+  (même sur un seul critère, et pas à données égales), un rythme qui change d'un
+  tempo à l'autre (et ne peut pas changer à un seul tempo), une liste de genres
+  vide ; des tempos faux (aucun, nul, négatif, donné deux fois) sont refusés.
 - `Tirage` : la suite de référence de SplitMix64 ; même graine, même suite,
   de nombres et d'objets ; sur 10 000 tirages par graine, pour cinq graines, la
   part de chaque rareté est à 2 points de son poids ; le premier tirage est au
@@ -5313,18 +5340,44 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages
   objet qu'aucun étal n'a dressé, un objet d'étal oublié, des rencontres
   oubliées, une première run hors du départ. Une suite sans objet
   donné échoue, comme une suite de zéro run. Le tableau du répertoire est égal au
-  fichier d'essai, et un tableau faussé est vu.
+  fichier d'essai, et un tableau faussé est vu. Le fichier d'essai lu sans genre
+  joue les mêmes runs, ligne de récit pour ligne, sur 200 graines, et laisse le
+  même répertoire à l'état suivant.
 - `EtatDuJoueur` : un état écrit puis relu est le même (le départ, un état grandi,
   un état avec un objet gardé), aussi relu sur une autre lecture du butin ; le
   format (marque d'ordre des octets, fins de ligne Windows, commentaires, ordre
   libre) ; un cas par refus, avec sa ligne ; les refus du constructeur.
 - `ProjetSansUnity` : ni Unity, ni horloge du système, ni hasard sans graine
   dans le cœur.
-- Le relevé imprime les objets lus, les tirages d'une graine par rareté avec la
-  part de son poids et l'écart, et le plafond de trois équipements pris dans le
-  fichier. Il rend 0 si les parts suivent les poids, 1 sinon ou si le relevé est
+- Le relevé du butin imprime les objets lus, les tirages d'une graine par
+  rareté avec la part de son poids et l'écart, et le plafond de trois
+  équipements pris dans le fichier. Il rend 0 si les parts suivent les poids, 1 sinon ou si le relevé est
   vide, 2 si le fichier est refusé ou un argument illisible. Sur 20 tirages, la
   graine 1 tombe pile sur 60 / 30 / 10 ; la graine 2 en est loin.
+- Le relevé des armes imprime le fichier lu, les tempos mesurés (120 et 150
+  par défaut, ceux des salles et du boss ; chacun de ceux qu'on donne après le
+  fichier, écrit avec un point), puis une ligne par genre, dans l'ordre du
+  fichier : le coup entier, le rythme à chaque tempo, les dégâts, la portée et le
+  demi-angle, avec une virgule décimale quelle que soit la langue de la machine.
+  Sur le fichier d'essai :
+
+  ```
+  estoc : 0,19 s, une croche à 120 et à 150, 6 points, 3 m, 12°
+  taille : 0,40 s, un temps à 120 et à 150, 10 points, 1,8 m, 60°
+  masse : 0,76 s, deux temps à 120 et à 150, 22 points, 2,2 m, 80°
+
+  trois rythmes différents, aucune arme ne domine
+  ```
+
+  Les rythmes et les fautes viennent de `MesureDesArmes` : le relevé ne calcule
+  rien. Il rend 0 si la mesure est acceptée ; 1 si deux armes ont le même
+  rythme, si une arme en domine une autre, si un rythme change d'un tempo à
+  l'autre (chaque faute est dite), ou si le relevé est vide, ce qui est le cas
+  du fichier du jeu, qui n'a aucun genre ; 2 si le fichier est refusé, si un
+  argument est illisible ou si un tempo est donné deux fois. Une masse réglée
+  aussi vite que la taille, dans une copie du fichier, lui fait dire « deux
+  armes au même rythme : taille et masse, un temps à 120 » (et à 150) et rendre
+  1.
 
 Dans Unity, les tests EditMode `Larsen.Tests` :
 
