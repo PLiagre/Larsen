@@ -6141,22 +6141,68 @@ Ses chutes sortent d'un second générateur, consommé seulement quand il tombe 
 jusqu'à sa chute, il fait les choix d'un joueur qui ne tombe pas.
 
 Pour chaque run, le relevé imprime sa graine, « répertoire : x sur y » et ce que le
-héros porte au départ, le récit tel que le cœur l'écrit (« (nouveau) » à l'étal),
-les objets rencontrés, la fin et l'objet gardé. Il finit par les objets connus à
-la fin, « répertoire complet à la run : k » (la première run qui finit en
-connaissant tout le butin, -1 si aucune), puis les fautes. L'épreuve de la suite
+héros porte au départ, « victoires : n ; contraintes : … ; poids : a / b / c »
+(ses victoires au départ, les contraintes qu'elle a prises, « aucune » sans
+contrainte, et les poids de ses raretés), le récit tel que le cœur l'écrit
+(« (nouveau) » à l'étal), les objets rencontrés, la fin et l'objet gardé. Le
+joueur simulé prend une contrainte de plus après chaque boss vaincu (« Les
+contraintes ») : les runs d'avant la première victoire n'en portent aucune. Il
+finit par les objets connus à la fin, « répertoire complet à la run : k » (la
+première run qui finit en connaissant tout le butin, -1 si aucune), « victoires à
+la fin : n », « runs sous contrainte : k sur 10 », puis les fautes. L'épreuve de la suite
 compte celles de chaque run, et en plus : une première run qui ne part pas du
 départ du butin, un répertoire qui perd un objet ou en gagne un qu'aucun étal de
 la run d'avant n'a dressé, un objet dressé à un étal inconnu à la run suivante,
 une run qui ne part pas avec ce que la précédente a
-gardé, une suite où aucun objet n'a été donné. Deux lancers de la même graine
-impriment la même suite.
+gardé, une suite où aucun objet n'a été donné ; et pour les contraintes : une
+première run qui part avec une victoire ou une contrainte, une contrainte portée
+avant la première victoire, une contrainte perdue d'une run à la suivante, une
+run dont les poids ne sont pas ceux de ses contraintes, des victoires qui ne
+montent pas d'une seule par boss vaincu. Quand le fichier de run déclare des
+contraintes, une suite où aucune run n'en a porté ne prouve rien et échoue : c'est
+le cas de la graine 3, dont le joueur simulé ne bat aucun boss avant la dixième
+run. Deux lancers de la même graine impriment la même suite.
 
 | code | sens |
 |---|---|
 | 0 | la suite est jouée et l'épreuve ne relève aucune faute |
-| 1 | l'épreuve relève au moins une faute, listée, ou aucune run n'a été jouée |
+| 1 | l'épreuve relève au moins une faute, listée, aucune run n'a été jouée, ou aucune run n'a porté de contrainte alors que le fichier en déclare |
 | 2 | un fichier (run ou objets) est refusé, un argument est illisible ou de trop |
+
+```
+dotnet run --project coeur/Larsen.Coeur.Releve -- contraintes [run [objets [salle [boss [graine]]]]]
+```
+
+Le relevé des contraintes lit un fichier de run, un fichier d'objets, une salle
+et un boss (par défaut `runs/essai.txt`, `objets/essai.txt`, `salles/essai.txt`,
+`boss/essai.txt` du dossier `coeur/`, et la graine 1). Il imprime une ligne par
+contrainte, ce qu'elle change, calculé par le cœur. Avec les fichiers d'essai :
+
+```
+ennemis-endurcis : vie des ennemis ×1,5 ; boss 1100 → 1650 points
+coups-lourds : +1 point par coup reçu
+halte-seche : la halte rend 2 points
+vagues-pressees : délais ×0,5 ; salle d'essai, départs au plus tard 4, 20, 36 → 4, 12, 20
+```
+
+Puis le butin, de 0 contrainte au nombre de contraintes déclarées : les poids
+d'une vraie run partie avec ce nombre de contraintes, « (plafond) » au-delà de la
+dernière ligne de butin, et la part de chaque rareté mesurée sur 10 000 tirages
+faits avec ces poids (« Le tirage », sa mesure et sa tolérance de 2 points). Avec
+les fichiers d'essai : 60 / 30 / 10, 45 / 40 / 15, 30 / 50 / 20, 15 / 60 / 25 et
+15 / 60 / 25 (plafond). Il échoue quand une contrainte ne change rien (la vie du
+boss, un coup reçu, le soin de la halte, un départ de la salle), quand la part des
+rares et légendaires ne monte pas strictement de 0 contrainte au plafond, quand
+elle bouge au-delà (jusqu'à une contrainte de plus que celles du fichier), quand
+une part mesurée s'écarte de plus de la tolérance, ou quand le fichier n'a aucune
+contrainte : un relevé vide ne prouve rien. Une première ligne de butin qui ne
+paie pas mieux que le fichier d'objets refuse le fichier de run.
+
+| code | sens |
+|---|---|
+| 0 | chaque contrainte change quelque chose, le butin monte jusqu'au plafond puis ne bouge plus, chaque part mesurée tient |
+| 1 | une de ces mesures échoue (dite), ou le fichier de run ne déclare aucune contrainte |
+| 2 | un fichier (run, objets, salle ou boss) est refusé, avec sa raison et sa ligne ; un argument est illisible ou de trop |
 
 ### La run en scène
 
