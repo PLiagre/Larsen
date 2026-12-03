@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -7,9 +8,10 @@ using NUnit.Framework;
 namespace Larsen.Coeur.Tests
 {
     /// <summary>
-    /// Le répertoire : le tableau « Le répertoire » de docs/REGLES.md dit, pour chaque objet du fichier d'essai, son
-    /// emplacement, sa rareté et s'il est connu dès la première run. Les chiffres viennent du fichier d'essai, jamais
-    /// du code.
+    /// Le répertoire : le seuil ne donne et les portes ne promettent que du répertoire du départ de la run, l'étal tire
+    /// dans tout le butin et ce qu'il dresse est connu à la run suivante ; le répertoire ne perd jamais un objet. Le
+    /// tableau « Le répertoire » de docs/REGLES.md dit, pour chaque objet du fichier d'essai, son emplacement, sa rareté
+    /// et s'il est connu dès la première run. Les chiffres viennent du fichier d'essai, jamais du code.
     /// </summary>
     public class RepertoireTests
     {
@@ -129,6 +131,231 @@ namespace Larsen.Coeur.Tests
             Assert.That(ecarts, Has.Some.Contain("tambour-de-poing").And.Contain("au départ"), "un objet à rencontrer marqué « oui » est vu");
             Assert.That(ecarts, Has.None.Contain("fendoir-hurlant"), "la rareté « légendaire » s'accorde avec `legendaire`");
             Assert.That(ecarts, Has.Some.Contain("marteau-ampli").And.Contain("pas dans le tableau"), "un objet du fichier absent du tableau est vu");
+        }
+    
+        // ------------------------------- la run ne tire que dans son répertoire
+
+        private const int DeuxCents = 200;
+
+        // Vrai si l'emplacement a un objet parmi `tirables`, ni porté ni réservé, d'une rareté de poids non nul.
+        private static bool Tenable(Butin butin, string emplacement, IReadOnlyList<Objet> tirables, IReadOnlyList<Objet> portes, IReadOnlyList<Objet> reserves) =>
+            tirables.Any(o => o.Emplacement == emplacement && butin.Poids(o.Rarete) > 0 && !portes.Contains(o) && !reserves.Contains(o));
+
+        // Rouge d'abord : sur deux cents graines, la première run d'un joueur, puis la suivante partie de l'état qu'elle
+        // laisse (un répertoire grandi, un objet gardé), ne posent sur un seuil que des objets du répertoire de leur
+        // départ, sans les gardés, et chaque porte « objet » promet un emplacement qui en a encore un de libre. Un
+        // échantillon sans objet nouveau à l'étal, sans porte « objet » ou sans objet gardé ne prouve rien.
+        [Test]
+        public void SurDeuxCentsGrainesAucunSeuilNiAucunePorteNeSortDuRepertoireDuDepart()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            Assert.That(butin.Depart, Has.Count.LessThan(butin.Objets.Count), "le fichier d'essai connaît tout au départ : le test ne prouve rien");
+            int donnes = 0, portesObjet = 0, nouveaux = 0, runsAvecUnGarde = 0;
+
+            for (ulong graine = 1; graine <= DeuxCents; graine++)
+            {
+                Run premiere = RunsDEssai.Jouer(plan, butin, graine, EtatDuJoueur.Depart(butin));
+                Run seconde = RunsDEssai.Jouer(plan, butin, graine + 100000, premiere.EtatSuivant);
+                foreach (Run run in new[] { premiere, seconde })
+                {
+                    RecitDeRun recit = run.Recit;
+                    string ou = $"graine {run.Graine}";
+                    List<Objet> tirables = run.EtatDeDepart.Repertoire.Where(o => !run.EtatDeDepart.Gardes.Contains(o)).ToList();
+                    runsAvecUnGarde += run.EtatDeDepart.Gardes.Count > 0 ? 1 : 0;
+                    Assert.That(EpreuveDeLaRun.Verifier(plan, butin, recit), Is.Empty, ou);
+
+                    foreach (SalleJouee salle in recit.Salles)
+                    {
+                        if (salle.Donne != null)
+                        {
+                            donnes++;
+                            Assert.That(tirables, Does.Contain(salle.Donne), $"{ou}, {salle.Nom} : {salle.Donne.Nom} est donné hors du répertoire du départ");
+                        }
+                        IReadOnlyList<Objet> reserves = salle.Donne == null ? new Objet[0] : new[] { salle.Donne };
+                        foreach (PorteDeRun porte in salle.Portes.Where(p => p.Recompense?.Nature == NatureDeRecompense.Objet))
+                        {
+                            portesObjet++;
+                            Assert.That(Tenable(butin, porte.Recompense!.Value.Emplacement!, tirables, salle.EquipementAvant, reserves),
+                                $"{ou}, {salle.Nom} : la porte {porte} promet un emplacement sans objet du répertoire de libre");
+                        }
+                    }
+                    foreach (HalteJouee halte in recit.Haltes)
+                    {
+                        nouveaux += halte.Etal.Count(o => !run.EtatDeDepart.Connait(o.Objet));
+                        IReadOnlyList<Objet> reserves = halte.Etal.Select(o => o.Objet).ToList();
+                        foreach (PorteDeRun porte in halte.Portes.Where(p => p.Recompense?.Nature == NatureDeRecompense.Objet))
+                        {
+                            portesObjet++;
+                            Assert.That(Tenable(butin, porte.Recompense!.Value.Emplacement!, tirables, halte.EquipementEnArrivant, reserves),
+                                $"{ou}, halte après la série {halte.ApresSerie + 1} : la porte {porte} promet un emplacement sans objet du répertoire de libre");
+                        }
+                    }
+                }
+            }
+            Assert.That(donnes, Is.GreaterThan(0), "aucun objet donné");
+            Assert.That(portesObjet, Is.GreaterThan(0), "aucune porte « objet »");
+            Assert.That(nouveaux, Is.GreaterThan(0), "aucun objet nouveau dressé à l'étal : l'étal ne tire pas hors du répertoire");
+            Assert.That(runsAvecUnGarde, Is.GreaterThan(0), "aucune run partie avec un objet gardé");
+        }
+
+        // Une run qui tire dans tout le butin (la même graine, sur le fichier d'objets sans sa ligne `depart`), jugée
+        // contre le répertoire de départ du fichier d'essai : l'épreuve voit sur l'échantillon des objets donnés hors du
+        // répertoire.
+        [Test]
+        public void UnTirageQuiIgnoreLeRepertoireEstVu()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            Butin toutConnu = Butin.Lire(RunsDEssai.TexteSans(RunsDEssai.CheminDesObjets, Butin.CleDepart));
+            int vues = 0;
+
+            for (ulong graine = 1; graine <= DeuxCents; graine++)
+            {
+                RecitDeRun ignore = JoueurDeRun.Jouer(plan, toutConnu, graine);
+                RecitDeRun juge = RunsDEssai.Copie(ignore, repertoire: butin.Depart);
+                vues += EpreuveDeLaRun.Verifier(plan, butin, juge).Any(f => f.Contains("hors du répertoire")) ? 1 : 0;
+            }
+            Assert.That(vues, Is.GreaterThan(0), "sur deux cents graines, l'épreuve ne voit aucun objet donné hors du répertoire");
+        }
+
+        // Un butin dont le répertoire n'a aucune armure : une porte qui promettrait l'armure ne peut pas tenir, et
+        // l'épreuve le voit.
+        [Test]
+        public void UnePorteQuiPrometUnEmplacementHorsDuRepertoireEstVue()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = Butin.Lire(ButinTests.TexteMinimal +
+                "objet a : arme rare couches 1\nobjet b : armure rare couches 1\nobjet c : talisman rare couches 1\nobjet d : arme commun couches 0\nobjet e : talisman commun couches 0\ndepart a c d e\n");
+            RecitDeRun recit = JoueurDeRun.Jouer(plan, butin, 1);
+            Assert.That(EpreuveDeLaRun.Verifier(plan, butin, recit), Is.Empty, "le récit de départ doit être juste");
+            Assert.That(recit.Salles.SelectMany(s => s.Portes).Select(p => p.Recompense), Does.Not.Contain((RecompenseDePorte?)RecompenseDePorte.Objet("armure")));
+            var portes = new[] { PorteDeRun.VersUneSalle(RecompenseDePorte.Objet("armure")), PorteDeRun.VersUneSalle(RecompenseDePorte.Cuivre) };
+            RecitDeRun faux = RunsDEssai.Copie(recit, salles: recit.Salles.Select((s, i) => i == 0 ? RunsDEssai.CopieDeLaSalle(s, portes: portes) : s));
+
+            IReadOnlyList<string> fautes = EpreuveDeLaRun.Verifier(plan, butin, faux);
+
+            Assert.That(fautes.Any(f => f.Contains("armure") && f.Contains("ne peut pas tenir")), string.Join(" | ", fautes));
+        }
+
+        // ------------------------------- l'étal fait connaître, le répertoire ne perd rien
+
+        // Sur cent graines enchaînées, chaque objet dressé à un étal est connu à la run suivante, acheté ou non ; les
+        // rencontres d'une run sont ses objets d'étal hors du répertoire ; le répertoire ne perd jamais un objet.
+        [Test]
+        public void ChaqueObjetDresseAUnEtalEstConnuALaRunSuivanteEtLeRepertoireNeRetrecitJamais()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            EtatDuJoueur etat = EtatDuJoueur.Depart(butin);
+            int rencontres = 0, grandi = 0;
+
+            for (ulong graine = 1; graine <= 100; graine++)
+            {
+                Run run = RunsDEssai.Jouer(plan, butin, graine, etat);
+                EtatDuJoueur suivant = run.EtatSuivant;
+                string ou = $"graine {graine}";
+                List<Objet> dresses = run.Recit.Haltes.SelectMany(h => h.Etal).Select(o => o.Objet).Distinct().ToList();
+
+                Assert.That(suivant.Repertoire, Is.SupersetOf(dresses), $"{ou} : un objet dressé à l'étal n'est pas connu à la run suivante");
+                Assert.That(suivant.Repertoire, Is.SupersetOf(etat.Repertoire), $"{ou} : le répertoire perd un objet");
+                Assert.That(run.Rencontres, Is.EquivalentTo(dresses.Where(o => !etat.Connait(o))), $"{ou} : les rencontres ne sont pas les objets d'étal hors du répertoire");
+                Assert.That(run.Recit.Rencontres, Is.EqualTo(run.Rencontres), ou);
+                rencontres += run.Rencontres.Count;
+                grandi += suivant.Repertoire.Count > etat.Repertoire.Count ? 1 : 0;
+                etat = suivant;
+            }
+            Assert.That(rencontres, Is.GreaterThan(0), "aucune rencontre : l'échantillon ne prouve rien");
+            Assert.That(grandi, Is.GreaterThan(0), "le répertoire n'a jamais grandi");
+            Assert.That(etat.Repertoire, Has.Count.EqualTo(butin.Objets.Count), "cent runs ne rendent pas le répertoire complet");
+        }
+
+        // Ce qu'une run rencontre ne compte que pour les suivantes : elle tire avec le répertoire de son départ.
+        [Test]
+        public void LeRepertoireDUneRunEstCeluiDeSonDepart()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            int apresUneRencontre = 0;
+
+            for (ulong graine = 1; graine <= DeuxCents; graine++)
+            {
+                Run run = RunsDEssai.Jouer(plan, butin, graine, EtatDuJoueur.Depart(butin));
+                Assert.That(run.EtatDeDepart.Repertoire, Is.EqualTo(butin.Depart), $"graine {graine} : le répertoire du départ a bougé pendant la run");
+                RecitDeRun recit = run.Recit;
+                if (recit.Haltes.Count == 0 || recit.Haltes[0].Etal.All(o => run.EtatDeDepart.Connait(o.Objet)))
+                {
+                    continue;
+                }
+                foreach (SalleJouee salle in recit.Salles.Where(s => s.Serie > 0 && s.Donne != null))
+                {
+                    apresUneRencontre++;
+                    Assert.That(butin.Depart, Does.Contain(salle.Donne), $"graine {graine}, {salle.Nom} : un objet rencontré pendant la run est donné par la même run");
+                }
+            }
+            Assert.That(apresUneRencontre, Is.GreaterThan(0), "aucun objet donné après une rencontre : le test ne prouve rien");
+        }
+
+        [Test]
+        public void MemeGraineMemeRepertoireMemeGardeMemesChoixMemeRun()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            EtatDuJoueur etat = RunsDEssai.Jouer(plan, butin, 3, EtatDuJoueur.Depart(butin)).EtatSuivant;
+            Assert.That(etat.Gardes, Is.Not.Empty, "l'état ne garde rien : le test ne prouve rien");
+            int differentes = 0;
+
+            for (ulong graine = 1; graine <= 20; graine++)
+            {
+                IReadOnlyList<string> premier = JoueurDeRun.Jouer(plan, butin, graine, etat).Lignes();
+                Butin autre = RunsDEssai.Butin();
+                EtatDuJoueur relu = EtatDuJoueur.Lire(etat.Ecrire(), autre);
+                Assert.That(JoueurDeRun.Jouer(RunsDEssai.Plan(), autre, graine, relu).Lignes(), Is.EqualTo(premier), $"graine {graine}");
+                differentes += JoueurDeRun.Jouer(plan, butin, graine).Lignes().SequenceEqual(premier) ? 0 : 1;
+            }
+            Assert.That(differentes, Is.GreaterThan(0), "un autre état redonne toujours la même run");
+        }
+
+        // ------------------------------- le tirage dans un répertoire
+
+        [Test]
+        public void LeTirageNeRendQueDesObjetsDuRepertoire()
+        {
+            Butin butin = RunsDEssai.Butin();
+            var equipement = new Equipement(butin);
+            var tirage = new Tirage(butin, 7);
+            for (int i = 0; i < 1000; i++)
+            {
+                Assert.That(butin.Depart, Does.Contain(tirage.Tirer(equipement, butin.Depart)));
+                foreach (string emplacement in butin.Emplacements)
+                {
+                    Assert.That(butin.Depart, Does.Contain(tirage.TirerDansLEmplacement(equipement, emplacement, null, butin.Depart)));
+                }
+            }
+            Objet[] sansArmure = butin.Depart.Where(o => o.Emplacement != "armure").ToArray();
+            Assert.That(tirage.PeutTirerDansLEmplacement(equipement, "armure", null, sansArmure), Is.False, "un emplacement sans objet du répertoire est tirable");
+            Assert.That(tirage.TirerDansLEmplacement(equipement, "armure", null, sansArmure), Is.Null);
+            Assert.That(tirage.PeutTirerDansLEmplacement(equipement, "armure"), Is.True, "sans répertoire, tout le butin compte");
+        }
+
+        // Dans l'arme, le répertoire n'a qu'un commun et un légendaire : seules leurs raretés ont une part, selon leurs
+        // poids lus dans le fichier (60 / 70 et 10 / 70), à deux points près sur dix mille tirages.
+        [Test]
+        public void LesRaretesSansObjetDuRepertoireNOntPasDePart()
+        {
+            Butin butin = RunsDEssai.Butin();
+            Objet[] repertoire = { RunsDEssai.Trouve(butin, "hache-rouillee"), RunsDEssai.Trouve(butin, "fendoir-hurlant") };
+            var tirage = new Tirage(butin, 11);
+            var equipement = new Equipement(butin);
+            var compte = new Dictionary<Rarete, int> { [Rarete.Commun] = 0, [Rarete.Rare] = 0, [Rarete.Legendaire] = 0 };
+            for (int i = 0; i < 10000; i++)
+            {
+                compte[tirage.TirerDansLEmplacement(equipement, "arme", null, repertoire)!.Rarete]++;
+            }
+            double somme = butin.Poids(Rarete.Commun) + butin.Poids(Rarete.Legendaire);
+            Assert.That(compte[Rarete.Rare], Is.EqualTo(0), "un rare hors du répertoire sort");
+            Assert.That(compte[Rarete.Commun] / 10000.0, Is.EqualTo(butin.Poids(Rarete.Commun) / somme).Within(0.02));
+            Assert.That(compte[Rarete.Legendaire] / 10000.0, Is.EqualTo(butin.Poids(Rarete.Legendaire) / somme).Within(0.02));
         }
     }
 }

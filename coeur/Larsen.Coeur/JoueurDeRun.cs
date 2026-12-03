@@ -24,6 +24,9 @@ namespace Larsen.Coeur
         /// </summary>
         public static RecitDeRun Jouer(PlanDeRun plan, Butin butin, ulong graine) => new JoueurDeRun(~graine).Jouer(new Run(plan, butin, graine));
 
+        /// <summary>Joue de même la run de graine <paramref name="graine"/> d'un joueur dans l'état <paramref name="etat"/>.</summary>
+        public static RecitDeRun Jouer(PlanDeRun plan, Butin butin, ulong graine, EtatDuJoueur etat) => new JoueurDeRun(~graine).Jouer(new Run(plan, butin, graine, etat));
+
         /// <summary>Joue <paramref name="run"/> jusqu'à sa fin et rend son récit.</summary>
         public RecitDeRun Jouer(Run run)
         {

@@ -488,8 +488,10 @@ namespace Larsen.Coeur.Tests
         [Test]
         public void UnTirageQuiIgnoreUneRareteEstVu()
         {
-            // Aucun légendaire dans les objets, mais un poids de 10 : le légendaire ne sort jamais, sa part est 0.
-            string sansLegendaire = string.Join("\n", File.ReadAllLines(CheminDuButinDEssai).Where(l => !l.Contains(" legendaire couches")));
+            // Aucun légendaire dans les objets, mais un poids de 10 : le légendaire ne sort jamais, sa part est 0. La ligne
+            // `depart`, qui nomme des légendaires, part avec eux : tout le butin restant est connu.
+            string sansLegendaire = string.Join("\n", File.ReadAllLines(CheminDuButinDEssai)
+                .Where(l => !l.Contains(" legendaire couches") && !l.TrimStart().StartsWith(Butin.CleDepart + " ")));
             Butin butin = Butin.Lire(sansLegendaire);
 
             MesureDuTirage mesure = MesureDuTirage.Mesurer(butin, 1, DixMille);

@@ -46,10 +46,16 @@ namespace Larsen.Coeur.Tests
         }
 
         // Le récit d'une run qui a battu son boss passe, dans cet ordre, sa dernière salle, la halte qui suit la dernière
-        // série, la porte du boss, le boss, sa défaite et la fin.
+        // série, la porte du boss, le boss, sa défaite et la fin ; la ligne de ce que la run garde, quand elle garde un
+        // objet, vient après la fin et la clôt.
         private static void VerifierLOrdreDuBoss(RecitDeRun recit, PlanDeRun plan, string ou)
         {
             List<string> lignes = recit.Lignes().ToList();
+            if (recit.Gardes.Count > 0)
+            {
+                Assert.That(lignes[lignes.Count - 1], Is.EqualTo("gardé pour la run suivante : " + string.Join(", ", recit.Gardes.Select(o => o.Nom))), ou);
+                lignes.RemoveAt(lignes.Count - 1);
+            }
             var ordre = new[]
             {
                 lignes.FindLastIndex(l => l.StartsWith("  salle ")),
@@ -416,6 +422,7 @@ namespace Larsen.Coeur.Tests
             AllerAuBoss(run);
             Assert.That(run.Bourse.Cuivre, Is.GreaterThan(0), "la bourse est vide avant le boss : le test ne prouve rien");
             Assert.That(run.Equipement.Portes, Is.Not.Empty, "le héros ne porte rien avant le boss : le test ne prouve rien");
+            IReadOnlyList<Objet> porteAvant = run.Equipement.Portes;
 
             run.Mourir();
 
@@ -430,7 +437,13 @@ namespace Larsen.Coeur.Tests
             Assert.That(recit.SalleDeLaMort, Is.Null);
             Assert.That(recit.BourseFinale, Is.EqualTo(0));
             Assert.That(recit.EquipementFinal, Is.Empty);
-            Assert.That(recit.Lignes().Last(), Is.EqualTo($"mort face au boss {BossDEssai} ; bourse 0 ; porté : rien"));
+            // Le fichier d'essai garde un objet : le plus rare de ceux que le héros portait quand il est tombé.
+            Assert.That(PlanDEssai().Garde, Is.EqualTo(1));
+            Objet garde = porteAvant.OrderByDescending(o => o.Rarete).First();
+            Assert.That(recit.Gardes, Is.EqualTo(new[] { garde }));
+            IReadOnlyList<string> lignes = recit.Lignes();
+            Assert.That(lignes[lignes.Count - 2], Is.EqualTo($"mort face au boss {BossDEssai} ; bourse 0 ; porté : rien"));
+            Assert.That(lignes[lignes.Count - 1], Is.EqualTo($"gardé pour la run suivante : {garde.Nom}"));
         }
 
         // Le boss ne déplace pas le hasard : pour une même graine, les douze salles et les deux premières haltes sont les
@@ -461,8 +474,13 @@ namespace Larsen.Coeur.Tests
                 Assert.That(b.Haltes, Has.Count.EqualTo(3), ou);
                 Assert.That(b.Salles, Has.Count.EqualTo(a.Salles.Count).And.Count.EqualTo(12), ou);
 
+                // Les deux runs gardent un objet : la ligne qui le dit clôt chaque récit, après la fin.
                 List<string> lignesSans = a.Lignes().ToList();
                 List<string> lignesAvec = b.Lignes().ToList();
+                Assert.That(lignesSans.Last(), Does.StartWith("gardé pour la run suivante : "), ou);
+                Assert.That(lignesAvec.Last(), Does.StartWith("gardé pour la run suivante : "), ou);
+                lignesSans.RemoveAt(lignesSans.Count - 1);
+                lignesAvec.RemoveAt(lignesAvec.Count - 1);
                 int porte = lignesSans.IndexOf(VersLaFin);
                 Assert.That(porte, Is.EqualTo(lignesSans.Count - 2), $"{ou} : la porte de la fin n'est pas la dernière avant la fin");
                 Assert.That(lignesAvec.Take(porte + 1), Is.EqualTo(lignesSans.Take(porte).Append(VersLaHalte)), $"{ou} : le boss change les douze salles");
@@ -543,7 +561,8 @@ namespace Larsen.Coeur.Tests
         private static RecitDeRun Avec(RecitDeRun r, IEnumerable<SalleJouee>? salles = null, IEnumerable<HalteJouee>? haltes = null, FinDeRun? fin = null,
             int? bourseFinale = null, IReadOnlyList<Objet>? equipementFinal = null, string? boss = null, bool sansBoss = false) =>
             new RecitDeRun(r.Graine, (salles ?? r.Salles).ToArray(), (haltes ?? r.Haltes).ToArray(), fin ?? r.Fin, r.SerieDeLaMort, r.SalleDeLaMort,
-                bourseFinale ?? r.BourseFinale, equipementFinal ?? r.EquipementFinal, sansBoss ? null : boss ?? r.Boss);
+                bourseFinale ?? r.BourseFinale, equipementFinal ?? r.EquipementFinal, sansBoss ? null : boss ?? r.Boss, r.Repertoire, r.GardesAuDepart, r.Rencontres,
+                r.PorteALaFin, r.Gardes);
 
         private static RecitDeRun AvecLaSalle(RecitDeRun r, int indice, SalleJouee salle) =>
             Avec(r, r.Salles.Select((s, i) => i == indice ? salle : s));

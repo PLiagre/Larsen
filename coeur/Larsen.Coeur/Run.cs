@@ -24,6 +24,14 @@ namespace Larsen.Coeur
     /// <see cref="Mourir"/>, en salle ou au boss, vide la bourse et l'équipement et clôt la run.
     /// </summary>
     /// <remarks>
+    /// Une run part de l'état d'un joueur (<see cref="EtatDuJoueur"/>) : elle porte dès le départ les objets qu'il
+    /// garde, et son répertoire, figé au départ, borne ce que le seuil donne et ce que les portes promettent ; l'étal
+    /// tire dans tout le butin, et ce qu'il dresse hors du répertoire est rencontré. Un objet gardé ne se tire jamais
+    /// de la run, même reposé sur un seuil. À la fin, la run retient ce que le héros portait et en garde au plus
+    /// <see cref="PlanDeRun.Garde"/> objets (<see cref="Garder"/>) ; <see cref="EtatSuivant"/> donne l'état de la run
+    /// d'après.
+    /// </remarks>
+    /// <remarks>
     /// Tout le hasard sort d'un seul <see cref="GenerateurAGraine"/>, dans l'ordre où la run le demande : les salles
     /// de chaque série, tirées sans remise au départ, puis les objets, les portes et les étals. Une porte ne promet
     /// que ce qu'elle peut tenir : un emplacement n'est proposé que s'il a un objet ni porté ni réservé (l'objet du
@@ -55,6 +63,15 @@ namespace Larsen.Coeur
         private int _serieDeLaMort = -1;
         private string? _salleDeLaMort;
         private bool _bossAtteint;
+
+        // Ce que le seuil et les portes peuvent tirer (le répertoire du départ sans les gardés), ce que l'étal peut
+        // tirer (tout le butin sans les gardés), ce que la run a rencontré, puis à la fin ce que le héros portait et ce
+        // qu'il en garde.
+        private readonly Objet[] _tirables;
+        private readonly Objet[] _vendables;
+        private readonly List<Objet> _rencontres = new List<Objet>();
+        private IReadOnlyList<Objet> _porteALaFin = new Objet[0];
+        private Objet[] _gardes = new Objet[0];
 
         public PlanDeRun Plan { get; }
 
@@ -92,12 +109,59 @@ namespace Larsen.Coeur
         /// <summary>Les salles de chaque série, dans l'ordre où elles se jouent.</summary>
         public IReadOnlyList<IReadOnlyList<string>> SallesTirees => _salles;
 
-        public Run(PlanDeRun plan, Butin butin, ulong graine)
+        /// <summary>L'état du joueur au départ de la run : son répertoire, figé pour toute la run, et ce qu'il garde.</summary>
+        public EtatDuJoueur EtatDeDepart { get; }
+
+        /// <summary>Les objets dressés à un étal hors du répertoire du départ, dans l'ordre où ils l'ont été.</summary>
+        public IReadOnlyList<Objet> Rencontres => _rencontres;
+
+        /// <summary>Ce que le héros portait à la fin de la run, avant que la mort le vide ; rien tant qu'elle n'est pas finie.</summary>
+        public IReadOnlyList<Objet> PorteALaFin => _porteALaFin;
+
+        /// <summary>Les objets que le héros garde de cette run, dans l'ordre des emplacements ; rien tant qu'elle n'est pas finie.</summary>
+        public IReadOnlyList<Objet> Gardes => _gardes;
+
+        /// <summary>La run d'un joueur qui part de rien : le répertoire est le départ du butin, rien n'est gardé.</summary>
+        public Run(PlanDeRun plan, Butin butin, ulong graine) : this(plan, butin, graine, EtatDuJoueur.Depart(butin ?? throw new ArgumentNullException(nameof(butin))))
+        {
+        }
+
+        /// <summary>
+        /// La run d'un joueur dans l'état <paramref name="etat"/> : il part en portant ses objets gardés. Un état d'une
+        /// autre lecture du butin, ou qui garde plus d'objets que <see cref="PlanDeRun.Garde"/>, est refusé.
+        /// </summary>
+        public Run(PlanDeRun plan, Butin butin, ulong graine, EtatDuJoueur etat)
         {
             Plan = plan ?? throw new ArgumentNullException(nameof(plan));
             Butin = butin ?? throw new ArgumentNullException(nameof(butin));
+            EtatDeDepart = etat ?? throw new ArgumentNullException(nameof(etat));
+            if (!ReferenceEquals(etat.Butin, butin))
+            {
+                throw new ArgumentException("l'état du joueur vient d'une autre lecture du butin", nameof(etat));
+            }
+            if (etat.Gardes.Count > plan.Garde)
+            {
+                throw new ArgumentException($"l'état garde {etat.Gardes.Count} objet(s) : le plan n'en laisse garder que {plan.Garde}", nameof(etat));
+            }
             Graine = graine;
             Equipement = new Equipement(butin);
+            var tirables = new List<Objet>();
+            var vendables = new List<Objet>();
+            foreach (Objet objet in butin.Objets)
+            {
+                if (Parmi(etat.Gardes, objet))
+                {
+                    Equipement.Equiper(objet);
+                    continue;
+                }
+                vendables.Add(objet);
+                if (etat.Connait(objet))
+                {
+                    tirables.Add(objet);
+                }
+            }
+            _tirables = tirables.ToArray();
+            _vendables = vendables.ToArray();
             _hasard = new GenerateurAGraine(graine);
             _tirage = new Tirage(butin, _hasard, true);
             _salles = new string[plan.Series.Count][];
@@ -129,10 +193,10 @@ namespace Larsen.Coeur
             switch (Promesse.Nature)
             {
                 case NatureDeRecompense.PremierObjet:
-                    _donne = _tirage.Tirer(Equipement);
+                    _donne = _tirage.Tirer(Equipement, _tirables);
                     break;
                 case NatureDeRecompense.Objet:
-                    _donne = _tirage.TirerDansLEmplacement(Equipement, Promesse.Emplacement!);
+                    _donne = _tirage.TirerDansLEmplacement(Equipement, Promesse.Emplacement!, null, _tirables);
                     break;
                 default:
                     _donne = null;
@@ -242,6 +306,7 @@ namespace Larsen.Coeur
                 case DestinationDePorte.Fin:
                     _portes = new PorteDeRun[0];
                     Etat = EtatDeRun.Finie;
+                    RetenirLaFin();
                     break;
                 case DestinationDePorte.Halte:
                     OuvrirLaHalte();
@@ -273,6 +338,7 @@ namespace Larsen.Coeur
         {
             Exiger(EtatDeRun.AuBoss, "vaincre le boss");
             Etat = EtatDeRun.Finie;
+            RetenirLaFin();
         }
 
         /// <summary>
@@ -285,6 +351,7 @@ namespace Larsen.Coeur
             {
                 throw new InvalidOperationException($"mourir se fait dans l'état {EtatDeRun.EnSalle} ou {EtatDeRun.AuBoss}, pas dans l'état {Etat}");
             }
+            RetenirLaFin();
             Bourse.Vider();
             foreach (string emplacement in Butin.Emplacements)
             {
@@ -298,6 +365,56 @@ namespace Larsen.Coeur
             Etat = EtatDeRun.Morte;
         }
 
+        /// <summary>
+        /// La run finie ou morte, garde <paramref name="choix"/> : au plus <see cref="PlanDeRun.Garde"/> objets
+        /// distincts, parmi ceux que le héros portait à la fin. Un choix vide ne garde rien. Un objet qu'il ne portait
+        /// pas, un objet donné deux fois ou un objet de trop rendent faux et ne changent rien.
+        /// </summary>
+        public bool Garder(IEnumerable<Objet> choix)
+        {
+            if (choix == null)
+            {
+                throw new ArgumentNullException(nameof(choix));
+            }
+            if (Etat != EtatDeRun.Finie && Etat != EtatDeRun.Morte)
+            {
+                throw new InvalidOperationException($"garder un objet se fait à la fin de la run, pas dans l'état {Etat}");
+            }
+            var gardes = new List<Objet>();
+            foreach (Objet objet in choix)
+            {
+                if (objet == null || !Parmi(_porteALaFin, objet) || Parmi(gardes, objet))
+                {
+                    return false;
+                }
+                gardes.Add(objet);
+            }
+            if (gardes.Count > Plan.Garde)
+            {
+                return false;
+            }
+            _gardes = DansLOrdreDuButin(gardes);
+            return true;
+        }
+
+        /// <summary>
+        /// L'état du joueur pour la run suivante, la run finie ou morte : le répertoire du départ plus ce qu'elle a
+        /// rencontré, jamais moins, et les objets gardés.
+        /// </summary>
+        public EtatDuJoueur EtatSuivant
+        {
+            get
+            {
+                if (Etat != EtatDeRun.Finie && Etat != EtatDeRun.Morte)
+                {
+                    throw new InvalidOperationException($"l'état suivant se lit à la fin de la run, pas dans l'état {Etat}");
+                }
+                var repertoire = new List<Objet>(EtatDeDepart.Repertoire);
+                repertoire.AddRange(_rencontres);
+                return new EtatDuJoueur(Butin, repertoire, _gardes);
+            }
+        }
+
         /// <summary>Le récit de la run jusqu'ici.</summary>
         public RecitDeRun Recit
         {
@@ -305,8 +422,53 @@ namespace Larsen.Coeur
             {
                 FinDeRun fin = Etat == EtatDeRun.Finie ? FinDeRun.Finie : Etat == EtatDeRun.Morte ? FinDeRun.Morte : FinDeRun.EnCours;
                 return new RecitDeRun(Graine, _sallesJouees.ToArray(), _haltes.ToArray(), fin, _serieDeLaMort, _salleDeLaMort, Bourse.Cuivre, Equipement.Portes,
-                    _bossAtteint ? Plan.Boss : null);
+                    _bossAtteint ? Plan.Boss : null, EtatDeDepart.Repertoire, EtatDeDepart.Gardes, _rencontres.ToArray(), _porteALaFin, _gardes);
             }
+        }
+
+        // La fin de la run : ce que le héros porte, puis ce qu'il garde sans choix, les plus rares d'abord, et à rareté
+        // égale ceux des premiers emplacements, au plus le nombre du plan.
+        private void RetenirLaFin()
+        {
+            _porteALaFin = Equipement.Portes;
+            var parRarete = new List<Objet>();
+            for (int r = (int)Rarete.Legendaire; r >= (int)Rarete.Commun; r--)
+            {
+                foreach (Objet objet in _porteALaFin)
+                {
+                    if ((int)objet.Rarete == r && parRarete.Count < Plan.Garde)
+                    {
+                        parRarete.Add(objet);
+                    }
+                }
+            }
+            _gardes = DansLOrdreDuButin(parRarete);
+        }
+
+        private Objet[] DansLOrdreDuButin(List<Objet> objets)
+        {
+            var ranges = new List<Objet>();
+            foreach (Objet objet in Butin.Objets)
+            {
+                if (Parmi(objets, objet))
+                {
+                    ranges.Add(objet);
+                }
+            }
+            return ranges.ToArray();
+        }
+
+        // Une recherche par identité : deux butins lus du même fichier ont des objets distincts.
+        private static bool Parmi(IReadOnlyList<Objet> objets, Objet objet)
+        {
+            foreach (Objet present in objets)
+            {
+                if (ReferenceEquals(present, objet))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         // L'étal tire un objet par emplacement qui en a un de libre, puis deux portes sont tirées, ses objets réservés ;
@@ -317,9 +479,16 @@ namespace Larsen.Coeur
             var objets = new List<Objet>();
             foreach (string emplacement in Butin.Emplacements)
             {
-                if (_tirage.PeutTirerDansLEmplacement(Equipement, emplacement, objets))
+                if (_tirage.PeutTirerDansLEmplacement(Equipement, emplacement, objets, _vendables))
                 {
-                    objets.Add(_tirage.TirerDansLEmplacement(Equipement, emplacement, objets)!);
+                    objets.Add(_tirage.TirerDansLEmplacement(Equipement, emplacement, objets, _vendables)!);
+                }
+            }
+            foreach (Objet objet in objets)
+            {
+                if (!EtatDeDepart.Connait(objet) && !Parmi(_rencontres, objet))
+                {
+                    _rencontres.Add(objet);
                 }
             }
             Etal = new Etal(Plan, Butin, objets);
@@ -333,14 +502,14 @@ namespace Larsen.Coeur
             Etat = EtatDeRun.ALaHalte;
         }
 
-        // Deux récompenses différentes, chacune aussi probable, parmi le cuivre et les emplacements qui ont un objet ni
-        // porté ni réservé. Quand il ne reste que le cuivre, une seule porte.
+        // Deux récompenses différentes, chacune aussi probable, parmi le cuivre et les emplacements qui ont un objet du
+        // répertoire, ni gardé, ni porté, ni réservé. Quand il ne reste que le cuivre, une seule porte.
         private IReadOnlyList<PorteDeRun> TirerDesPortes(IReadOnlyCollection<Objet> reserves)
         {
             var possibles = new List<RecompenseDePorte> { RecompenseDePorte.Cuivre };
             foreach (string emplacement in Butin.Emplacements)
             {
-                if (_tirage.PeutTirerDansLEmplacement(Equipement, emplacement, reserves))
+                if (_tirage.PeutTirerDansLEmplacement(Equipement, emplacement, reserves, _tirables))
                 {
                     possibles.Add(RecompenseDePorte.Objet(emplacement));
                 }
