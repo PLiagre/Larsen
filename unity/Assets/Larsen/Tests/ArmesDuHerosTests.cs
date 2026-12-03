@@ -384,6 +384,33 @@ namespace Larsen.Tests
             Assert.That(controle.DegatsDe(ActionDuHeros.Ultime), Is.EqualTo(reglages.degatsDeLUltime), "l'arme change l'ultime");
         }
 
+        // Ce que la démo promet : un coup de masse de ferraille sur le temps retire 39 points au lourd, celui du catalogue livré.
+        [Test]
+        public void UnCoupDeMasseSurLeTempsRetire39PointsAuLourd()
+        {
+            PoserLaScene();
+            Porter("masse-de-ferraille");
+            var catalogue = TroisEnnemisTests.CatalogueLivre();
+            var reglagesDuLourd = catalogue.Trouver("lourd");
+            Assert.That(reglagesDuLourd, Is.Not.Null, "le catalogue n'a pas de lourd : le test ne prouve rien");
+            Assert.That(reglagesDuLourd.pointsDeVie, Is.GreaterThan(MASSE_DE_FERRAILLE_SUR_LE_TEMPS), "le lourd tombe d'un coup de masse : le test ne lirait pas ce qu'il perd");
+            // Le mannequin s'écarte : seul le lourd est devant le héros, au contact et un peu plus.
+            Eloigner(-10);
+            var pieds = controle.transform.position;
+            pieds.y = controle.Corps.bounds.min.y;
+            var lourd = catalogue.Fabriquer("lourd", pieds + Vector3.forward * (controle.Corps.radius + reglagesDuLourd.rayonDuCorps + 0.2f), controle, horloge, Vector3.back);
+            Poser(lourd.gameObject);
+            Poser(lourd.Zone.gameObject);
+            Physics.SyncTransforms();
+
+            PoserLHorloge(TEMPS_VISE, 0);
+            Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True);
+            Assert.That(gestes[gestes.Count - 1].SurLeTemps, Is.True, "le coup pile sur le temps n'est pas jugé sur le temps : le test ne prouve rien");
+            for (int pas = 0; pas < PAS_MAX && lourd.Automate.PointsDeVie == reglagesDuLourd.pointsDeVie; pas++) controle.Avancer(PAS);
+            Assert.That(reglagesDuLourd.pointsDeVie - lourd.Automate.PointsDeVie, Is.EqualTo(MASSE_DE_FERRAILLE_SUR_LE_TEMPS).Within(TOLERANCE),
+                "le coup de masse sur le temps ne retire pas 39 points au lourd");
+        }
+
         // Le plafond de l'effet de dégâts tient sur le coup du genre : la masse de ferraille (+4), la peau à clous (+2) et le
         // croc de fonte (+4) font 22 + 5, pas 22 + 10.
         [Test]

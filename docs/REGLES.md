@@ -528,6 +528,13 @@ la portée, le demi-angle et les dégâts de l'attaque, et dit si elle enchaîne
   n'est pas récompensé à l'estoc ; tous les chiffres. Une attaque coupe le dash :
   une masse, un dash puis une masse pressés très vite peuvent rendre deux coups
   de masse en moins de deux temps.
+- **Ce que le propriétaire essaie manette en main**, dans le build figé (une
+  sensation ne se prouve pas par une commande) : prendre les portes « arme »,
+  nettoyer une salle avec chacune des trois armes, et dire si l'estoc le fait
+  jouer en croches, si la masse se joue un temps sur deux avec un dash ou une
+  parade entre deux coups, si l'élan de la masse se lit sans paraître mou, si
+  changer d'arme sur le seuil change sa salle suivante, et si une arme lui
+  paraît meilleure partout.
 
 **Le dash**
 
@@ -5647,7 +5654,11 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     coup parti, et la pression suivante prend l'arme portée ; sans genre, chaque
     chiffre et chaque phase est celui de l'asset ; avec un genre, chaque chiffre
     est celui du fichier ; un estoc au contretemps part entier, sans bonus ni
-    charge.
+    charge ; un coup de masse de ferraille sur le temps retire 39 points au
+    lourd du catalogue livré.
+- `ComboDuHerosTests` : à la masse, une masse, un dash et une masse sur trois
+  temps de suite partent tous sur le temps et font monter le combo de trois ;
+  la masse pressée sur le temps du dash est refusée sans toucher au combo.
 - `CinqActionsTests` : le tableau des cinq actions (« Le héros ») joué case par
   case pour chaque arme (sans arme, l'estoc, la masse), la ligne de la masse
   comprise, et le tableau de ce document lu et comparé à l'automate (une masse
