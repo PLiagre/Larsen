@@ -4616,12 +4616,49 @@ tentative par run, sur la graine de la run ; le premier objet, celui de sa
 première salle, a le plancher « au moins rare », et chaque objet promis par une
 porte est le tirage de son emplacement.
 
+**Le tirage dans un répertoire.** Chaque tirage peut recevoir un répertoire
+(« Le répertoire ») : seuls ses objets sont libres, comme si les autres
+n'existaient pas, y compris pour les parts des raretés. Si l'arme du répertoire
+n'a qu'un commun et un légendaire, le commun sort à 60 / 70 et le légendaire à
+10 / 70, et aucun rare ne sort. Un emplacement sans objet libre du répertoire
+n'est pas tirable. La run tire **le premier objet et chaque objet promis par une
+porte dans le répertoire de son départ**, sans les objets gardés ; **l'étal tire
+dans tout le butin**, sans les objets gardés, avec les mêmes poids. Sans
+répertoire, ou avec un répertoire qui est tout le butin (un fichier sans ligne
+`depart`, comme celui du jeu), le tirage ne change pas, objet pour objet.
+
 ### Le répertoire
 
-Le répertoire est l'ensemble des objets que le seuil peut donner. Au départ de
-la première run, c'est la ligne `depart` du fichier d'objets ; sans elle, tout
-le butin. Le seuil ne donne que du répertoire, et l'étal fait connaître ce
-qu'il dresse.
+Le répertoire est l'ensemble des objets que le seuil peut donner. Le code vit
+dans le cœur (`coeur/Larsen.Coeur/EtatDuJoueur.cs`, `Run.cs`, `SuiteDeRuns.cs`).
+
+- **Au départ de la première run**, c'est la ligne `depart` du fichier d'objets ;
+  sans elle, tout le butin est connu, et le jeu livré ne change pas.
+- **Le seuil ne donne que du répertoire** : le premier objet de la run (au moins
+  rare) et l'objet promis par une porte se tirent parmi les objets du répertoire
+  ni portés, ni réservés, ni gardés. Une porte ne promet un emplacement que s'il
+  y reste un tel objet.
+- **L'étal tire dans tout le butin**, connu ou non, avec les poids d'aujourd'hui.
+  **Un objet dressé à l'étal est rencontré** : il rejoint le répertoire, acheté
+  ou non. Le récit de la run le dit « (nouveau) » sur la ligne de l'étal.
+- **Le répertoire d'une run est celui de son départ** : ce qu'elle rencontre ne
+  compte que pour les suivantes. La même graine, le même répertoire, le même objet
+  gardé et les mêmes choix redonnent la même run.
+- **Le répertoire ne perd jamais un objet** : celui de la run suivante est celui
+  du départ plus les rencontres.
+
+**L'état d'un joueur** est son répertoire et les objets qu'il garde (« La
+mort »). Le cœur l'écrit et le relit comme un texte UTF-8, une ligne par objet
+connu, dans l'ordre du butin : `connu <nom>`, ou `garde <nom>` pour un objet
+gardé, qui est aussi connu. La lecture suit les conventions des autres fichiers
+(marque d'ordre des octets, fins de ligne Windows, commentaires, lignes vides,
+ordre libre). Un texte illisible est déclaré avec sa raison et sa ligne, jamais
+corrigé en silence. Sont refusés : un texte vide ; une clé inconnue, majuscule
+comprise ; une ligne sans nom ou avec deux noms ; un nom que le butin ne connaît
+pas ; un nom donné deux fois ; deux objets gardés du même emplacement.
+
+Le fichier d'essai garde ses quinze objets : neuf de départ, un de chaque rareté
+par emplacement, et six à rencontrer.
 
 | objet | emplacement | rareté | au départ |
 |---|---|---|---|
@@ -4642,6 +4679,20 @@ qu'il dresse.
 | `crane-a-lampes` | talisman | légendaire | oui |
 
 Un test garde ce tableau égal au fichier d'essai.
+
+**À revoir à la démo** :
+
+- un objet gardé ne se tire jamais de sa run, même quand le héros l'a laissé sur
+  un seuil pour un autre objet : il ne revient ni par une porte ni à un étal
+  avant la run suivante ;
+- sans choix, et quand le fichier laisse garder plus d'un objet, la run garde
+  les plus rares, et à rareté égale ceux des premiers emplacements ;
+- « répertoire complet à la run k » désigne la première run qui finit en
+  connaissant tout le butin, c'est-à-dire avec son répertoire au départ plus ses
+  rencontres ;
+- le joueur simulé de la suite tombe une fois sur huit dans chaque salle et
+  face au boss : assez pour que dix runs comptent des chutes, des victoires et
+  des haltes.
 
 ### Le seuil
 
@@ -4842,6 +4893,8 @@ dotnet test coeur/Larsen.Coeur.sln --filter Butin
 dotnet test coeur/Larsen.Coeur.sln --filter Tirage
 dotnet test coeur/Larsen.Coeur.sln --filter Apercu
 dotnet test coeur/Larsen.Coeur.sln --filter Combo
+dotnet test coeur/Larsen.Coeur.sln --filter Repertoire
+dotnet test coeur/Larsen.Coeur.sln --filter EtatDuJoueur
 dotnet test coeur/Larsen.Coeur.sln --filter ProjetSansUnity
 dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages]]]
 ```
@@ -4874,6 +4927,29 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages
   la vérification échoue ; le héros tombé pendant l'aperçu ramène la première
   couche ; un nouveau changement relance l'aperçu.
 - `Combo` : le plafond qui change (« Le combo et les couches »).
+- `Repertoire` (rouge d'abord) : sur 200 graines, la première run d'un joueur
+  puis la suivante, partie de l'état qu'elle laisse, ne posent sur un seuil que
+  des objets du répertoire de leur départ, sans les gardés, et chaque porte
+  « objet » promet un emplacement qui en a encore un de libre. L'échantillon doit
+  dresser des objets nouveaux à l'étal, prendre des portes « objet » et partir
+  avec un objet gardé. Une run qui tire dans tout le butin, jugée contre le
+  répertoire, est vue, ainsi qu'une porte qui promet un emplacement hors du
+  répertoire. Ce qu'une run rencontre ne lui est pas donné. Chaque objet dressé
+  à un étal est connu à la run suivante, et le répertoire ne rétrécit jamais ;
+  cent runs le rendent complet. Même graine, même répertoire, même gardé, mêmes
+  choix : même run. Le tirage dans un répertoire ne rend que ses objets, et les
+  raretés sans objet du répertoire n'ont pas de part (60 / 70 et 10 / 70 à deux
+  points). Vingt suites de dix runs sont acceptées, et ces règles y sont aussi
+  comptées. L'échantillon compte des chutes, des victoires, des rencontres, des
+  suites complètes et une qui ne l'est pas. Même graine, même suite. Une suite
+  faussée est vue : un répertoire qui perd un objet, un objet d'étal oublié, des
+  rencontres oubliées, une première run hors du départ. Une suite sans objet
+  donné échoue, comme une suite de zéro run. Le tableau du répertoire est égal au
+  fichier d'essai, et un tableau faussé est vu.
+- `EtatDuJoueur` : un état écrit puis relu est le même (le départ, un état grandi,
+  un état avec un objet gardé), aussi relu sur une autre lecture du butin ; le
+  format (marque d'ordre des octets, fins de ligne Windows, commentaires, ordre
+  libre) ; un cas par refus, avec sa ligne ; les refus du constructeur.
 - `ProjetSansUnity` : ni Unity, ni horloge du système, ni hasard sans graine
   dans le cœur.
 - Le relevé imprime les objets lus, les tirages d'une graine par rareté avec la
@@ -5037,7 +5113,7 @@ un emplacement nommé, ou du cuivre. Le cuivre s'amasse dans une bourse, se
 dépense à l'étal d'une halte, et se perd à la mort. Le code vit dans le cœur,
 en C# sans Unity (`coeur/Larsen.Coeur/PlanDeRun.cs`, `RunRefusee.cs`, `Run.cs`,
 `Bourse.cs`, `Etal.cs`, `RecitDeRun.cs`, `JoueurDeRun.cs`,
-`EpreuveDeLaRun.cs`), et tous les chiffres dans un fichier de run. La scène joue
+`EpreuveDeLaRun.cs`, `EtatDuJoueur.cs`, `SuiteDeRuns.cs`), et tous les chiffres dans un fichier de run. La scène joue
 ce que le cœur décide (« La run en scène », `unity/Assets/Larsen/Run/`) : elle
 charge les salles, ouvre les portes, pose les objets, montre l'étal et dit la bourse, et ne
 décide ni une salle, ni une porte, ni un objet.
@@ -5137,15 +5213,16 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
   arriverait au boss sans soin après la série la plus dure.
 - Tout le hasard de la run sort d'un seul générateur à graine du cœur, dans
   l'ordre où elle le demande : les salles, puis les objets, les portes et les
-  étals. La même graine et les mêmes choix redonnent la même run. Le boss ne
+  étals. La même graine, le même répertoire, le même objet gardé et les mêmes
+  choix redonnent la même run. Le boss ne
   déplace pas le hasard : pour une même graine, les salles, les portes et les
   étals jusqu'à la dernière salle sont ceux d'une run sans boss, et l'étal de la
   halte d'avant le boss se tire après.
 
 ### Une porte ne promet que ce qu'elle peut tenir
 
-- **Un emplacement n'est proposé que s'il a un objet ni porté ni réservé**,
-  d'une rareté de poids non nul. Les portes d'une salle sont tirées quand elle
+- **Un emplacement n'est proposé que s'il a un objet du répertoire ni porté, ni
+  réservé, ni gardé**, d'une rareté de poids non nul (« Le répertoire »). Les portes d'une salle sont tirées quand elle
   est nettoyée, l'objet du seuil encore au sol : **il est réservé**. À la halte,
   **les objets de l'étal sont réservés**. Ce que le héros fait ensuite (équiper
   l'objet du seuil, reprendre l'ancien, acheter, reprendre un achat) ne fait que
@@ -5154,8 +5231,9 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
   vide la porte qui le promettait.
 - **Le cuivre est toujours possible.** Quand il ne reste que lui, une seule
   porte, vers le cuivre.
-- **L'objet promis se tire parmi les objets non portés de l'emplacement**, la
-  rareté selon les poids des raretés qui en ont encore un de libre. S'il ne se
+- **L'objet promis se tire parmi les objets du répertoire non portés de
+  l'emplacement**, la rareté selon les poids des raretés qui en ont encore un de
+  libre. S'il ne se
   tire pas, rien n'est posé et le récit le dit : jamais un autre objet. C'est une
   faute de la run, que l'épreuve compte.
 
@@ -5171,6 +5249,9 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 
 ### L'étal
 
+- **L'étal tire dans tout le butin**, répertoire ou non, sans les objets gardés.
+  **Un objet dressé est rencontré**, acheté ou non : il est connu dès la run
+  suivante, pas dans celle-ci (« Le répertoire »).
 - **Un objet par emplacement qui en a encore un de libre**, tiré dans cet
   emplacement (« Le tirage d'un emplacement »), au **prix de sa rareté** : trois
   objets avec le fichier d'essai. Quand le butin s'épuise, l'étal en a moins.
@@ -5187,6 +5268,23 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 **Le héros tombé dans une salle ou face au boss vide sa bourse et son
 équipement, et la run est close** : elle ne se reprend pas. Il ne tombe qu'en
 salle ou au boss : le seuil et la halte n'ont pas de combat.
+
+**L'objet gardé.** À la fin d'une run (la chute en salle ou au boss, le boss
+vaincu, la fin sans boss), le héros garde au plus `garde` objets parmi ceux
+qu'il porte ; le reste et la bourse se perdent. Sans ligne `garde`,
+il n'en garde aucun.
+
+- **Sans choix, c'est le plus rare**, et à rareté égale celui du premier
+  emplacement du fichier.
+- **Garder un objet qu'on ne porte pas, ou plus de `garde`, est refusé** et ne
+  change rien (`Run.Garder`). Un choix vide ne garde rien.
+- **La run suivante part en le portant** : il compte dans le plafond des couches,
+  et ses effets restent sous leurs plafonds. **Il ne se tire jamais de cette
+  run**, ni sur un seuil ni à un étal, même laissé sur un seuil pour un autre
+  objet.
+- Le récit l'écrit : « porté au départ, gardé de la run d'avant : … » en tête de
+  la run qui le porte, « gardé pour la run suivante : … » après la fin de celle
+  qui le garde, et seulement quand il y en a un.
 
 ### Le relevé
 
@@ -5216,6 +5314,35 @@ lancers de la même graine impriment la même run.
 |---|---|
 | 0 | la run est jouée et l'épreuve ne relève aucune faute |
 | 1 | l'épreuve relève au moins une faute, listée |
+| 2 | un fichier (run ou objets) est refusé, un argument est illisible ou de trop |
+
+```
+dotnet run --project coeur/Larsen.Coeur.Releve -- suite [run [objets [graine]]]
+```
+
+Le relevé d'une suite joue dix runs de suite (`SuiteDeRuns`). La première part de
+l'état de départ du butin, et chacune passe à la suivante l'état qu'elle laisse :
+son répertoire grandi de ses rencontres, et l'objet gardé sans choix. Chaque run
+se joue sur une graine tirée de la graine de la suite (par défaut 1), par le
+joueur simulé, qui tombe ici une fois sur huit dans chaque salle et face au boss.
+Ses chutes sortent d'un second générateur, consommé seulement quand il tombe :
+jusqu'à sa chute, il fait les choix d'un joueur qui ne tombe pas.
+
+Pour chaque run, le relevé imprime sa graine, « répertoire : x sur y » et ce que le
+héros porte au départ, le récit tel que le cœur l'écrit (« (nouveau) » à l'étal),
+les objets rencontrés, la fin et l'objet gardé. Il finit par les objets connus à
+la fin, « répertoire complet à la run : k » (la première run qui finit en
+connaissant tout le butin, -1 si aucune), puis les fautes. L'épreuve de la suite
+compte celles de chaque run, et en plus : une première run qui ne part pas du
+départ du butin, un répertoire qui perd un objet, un objet dressé à un étal
+inconnu à la run suivante, une run qui ne part pas avec ce que la précédente a
+gardé, une suite où aucun objet n'a été donné. Deux lancers de la même graine
+impriment la même suite.
+
+| code | sens |
+|---|---|
+| 0 | la suite est jouée et l'épreuve ne relève aucune faute |
+| 1 | l'épreuve relève au moins une faute, listée, ou aucune run n'a été jouée |
 | 2 | un fichier (run ou objets) est refusé, un argument est illisible ou de trop |
 
 ### La run en scène
@@ -5462,8 +5589,10 @@ dotnet test coeur/Larsen.Coeur.sln --filter Run
 dotnet test coeur/Larsen.Coeur.sln --filter Bourse
 dotnet test coeur/Larsen.Coeur.sln --filter RunRefusee
 dotnet test coeur/Larsen.Coeur.sln --filter Tirage
+dotnet test coeur/Larsen.Coeur.sln --filter Garde
 dotnet test coeur/Larsen.Coeur.sln --filter ProjetSansUnity
 dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]
+dotnet run --project coeur/Larsen.Coeur.Releve -- suite [run [objets [graine]]]
 ```
 
 - `Run` : sur 1 000 graines, l'épreuve ne trouve aucune faute dans les runs du
@@ -5485,7 +5614,28 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]
   halte, une bourse qui ne suit pas les gains, une bourse sous zéro, un achat
   qui ne suit pas le prix, une mort qui ne vide pas la bourse, une run en cours.
   Un échantillon de zéro graine n'est jamais accepté. Le tableau ci-dessus égal
-  au fichier.
+  au fichier. Le jeu livré ne bouge pas : le récit d'une run sans `depart` ni
+  `garde` (les fichiers du jeu, et ceux d'essai sans ces deux lignes), pour les
+  graines 1 à 5, est comparé ligne à ligne à celui que le cœur écrivait avant
+  eux, épinglé dans `coeur/Larsen.Coeur.Tests/Recits/`. Sur 300 graines, le
+  joueur qui tombe fait les choix d'un joueur qui ne tombe pas jusqu'à sa chute,
+  et l'échantillon compte des chutes en salle, au boss et des runs menées au bout.
+- `Garde` (rouge d'abord) : sans choix, la run finie garde le plus rare des
+  objets portés, à rareté égale celui du premier emplacement, sur 200 graines
+  dont certaines ont des égalités. Le héros tombé en salle garde le plus rare, et
+  l'équipement et la bourse se vident. Un objet non porté, deux objets, le même
+  deux fois, un objet d'une autre lecture sont refusés et ne changent rien ; un
+  autre objet porté, ou rien, s'acceptent ; on ne garde qu'à la fin. Sur 200
+  graines, la run suivante part en portant l'objet gardé, ne le pose sur aucun
+  seuil ni aucun étal, même quand il a été laissé sur un seuil. Avec un gardé et
+  deux autres objets de 3 points de dégâts (9 bruts), l'effet vaut le plafond de
+  5 ; aucun effet ne dépasse son plafond sur cinquante runs jouées avec un gardé.
+  Un état qui garde trop ou vient d'une autre lecture du butin est refusé. Sans
+  ligne `garde`, la mort vide tout et rien n'est gardé. L'épreuve voit un gardé
+  posé sur un seuil ou un étal, un gardé non porté, en trop, absent au départ, et
+  des rencontres oubliées. Dans vingt suites, chaque run part avec ce que la
+  précédente a gardé, qu'elle ait fini ou soit tombée ; une run qui ne part pas
+  avec son gardé est vue.
 - `Bourse` : la bourse ne descend jamais sous zéro, sur mille opérations tirées
   par graine ; un achat sans assez de cuivre (le prix moins un) est refusé et ne
   change ni la bourse, ni l'équipement, ni l'étal ; reprendre l'ancien rend le
@@ -5504,6 +5654,10 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]
   Le fichier de run du jeu, avec les objets du jeu, se joue sans faute :
   `dotnet run --project coeur/Larsen.Coeur.Releve -- run
   unity/Assets/Larsen/Run/RunDuJeu.txt unity/Assets/Larsen/Butin/ObjetsDuJeu.txt`.
+- Le relevé d'une suite : code 0 sur les fichiers d'essai, et deux lancers de la
+  graine 1 impriment la même suite ; 1 sur un butin sans rare ni légendaire, dont
+  la première salle ne tient pas sa promesse ; 2 sur un fichier refusé ou un
+  argument de trop.
 
 Dans Unity, les tests EditMode `Larsen.Tests` :
 
