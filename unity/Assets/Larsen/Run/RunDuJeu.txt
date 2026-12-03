@@ -16,5 +16,8 @@ prix commun 20
 prix rare 45
 prix legendaire 90
 
+# Le nombre d'objets que le héros garde, parmi ceux qu'il porte, à la fin d'une run.
+garde 1
+
 # Le boss, après la halte qui suit la dernière série, nommé par son fichier (Boss/BossDuJeu.txt) ; il ne paie rien.
 boss BossDuJeu

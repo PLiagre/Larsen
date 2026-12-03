@@ -4499,24 +4499,33 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 le build embarque, au même format que le fichier d'essai. Ses réglages sont
 les mêmes : 2 couches sans objet, 2 mesures d'aperçu, des poids de 60 / 30 /
 10, des plafonds de 5 points de dégâts, 1,5 m de dash et 3 crans d'ultime.
-Trois emplacements, neuf objets. Chaque emplacement a un objet de chaque
-rareté. Chaque commun porte un effet fort (+4 points de dégâts, +1 m de dash
-ou −2 crans d'ultime) et 0 couche ; chaque rare un effet faible (+2 points,
-+0,5 m ou −1 cran) et 1 couche ; chaque légendaire 2 couches et aucun effet.
-Un rare porté fait passer le plafond des couches de 2 à 3. Un test garde le
-tableau égal au fichier.
+Trois emplacements, quinze objets : neuf de départ, que nomme sa ligne
+`depart`, et six à rencontrer. Chaque emplacement a cinq objets : deux
+communs, deux rares et un légendaire. Chaque commun porte un effet fort (+4
+points de dégâts, +1 m de dash ou −2 crans d'ultime) et 0 couche ; chaque rare
+un effet faible (+2 points, +0,5 m ou −1 cran) et 1 couche ; chaque légendaire
+2 couches et aucun effet. Chaque effet est porté par deux communs et deux
+rares, et un emplacement ne porte jamais deux fois le même. Un rare porté fait
+passer le plafond des couches de 2 à 3. Un test garde le tableau égal au
+fichier.
 
-| objet | emplacement | rareté | couches | effet |
-|---|---|---|---|---|
-| `masse-de-ferraille` | arme | commun | 0 | `degats` 4 |
-| `lance-a-bobine` | arme | rare | 1 | `degats` 2 |
-| `hache-du-grand-ampli` | arme | légendaire | 2 | aucun |
-| `gilet-de-cuir-brut` | armure | commun | 0 | `dash` 1 |
-| `broigne-a-fusibles` | armure | rare | 1 | `dash` 0,5 |
-| `harnois-des-tempetes` | armure | légendaire | 2 | aucun |
-| `perle-de-verre` | talisman | commun | 0 | `ultime` 2 |
-| `amulette-a-diode` | talisman | rare | 1 | `ultime` 1 |
-| `oeil-du-haut-parleur` | talisman | légendaire | 2 | aucun |
+| objet | emplacement | rareté | couches | effet | au départ |
+|---|---|---|---|---|---|
+| `masse-de-ferraille` | arme | commun | 0 | `degats` 4 | oui |
+| `pic-a-ressort` | arme | commun | 0 | `dash` 1 | non |
+| `lance-a-bobine` | arme | rare | 1 | `degats` 2 | oui |
+| `faux-a-cable` | arme | rare | 1 | `ultime` 1 | non |
+| `hache-du-grand-ampli` | arme | légendaire | 2 | aucun | oui |
+| `gilet-de-cuir-brut` | armure | commun | 0 | `dash` 1 | oui |
+| `cape-de-suie` | armure | commun | 0 | `ultime` 2 | non |
+| `broigne-a-fusibles` | armure | rare | 1 | `dash` 0,5 | oui |
+| `peau-a-clous` | armure | rare | 1 | `degats` 2 | non |
+| `harnois-des-tempetes` | armure | légendaire | 2 | aucun | oui |
+| `perle-de-verre` | talisman | commun | 0 | `ultime` 2 | oui |
+| `croc-de-fonte` | talisman | commun | 0 | `degats` 4 | non |
+| `amulette-a-diode` | talisman | rare | 1 | `ultime` 1 | oui |
+| `aile-de-tole` | talisman | rare | 1 | `dash` 0,5 | non |
+| `oeil-du-haut-parleur` | talisman | légendaire | 2 | aucun | oui |
 
 ### Les emplacements, les raretés, les couches
 
@@ -4625,7 +4634,7 @@ n'est pas tirable. La run tire **le premier objet et chaque objet promis par une
 porte dans le répertoire de son départ**, sans les objets gardés ; **l'étal tire
 dans tout le butin**, sans les objets gardés, avec les mêmes poids. Sans
 répertoire, ou avec un répertoire qui est tout le butin (un fichier sans ligne
-`depart`, comme celui du jeu), le tirage ne change pas, objet pour objet.
+`depart`), le tirage ne change pas, objet pour objet.
 
 ### Le répertoire
 
@@ -4633,7 +4642,8 @@ Le répertoire est l'ensemble des objets que le seuil peut donner. Le code vit
 dans le cœur (`coeur/Larsen.Coeur/EtatDuJoueur.cs`, `Run.cs`, `SuiteDeRuns.cs`).
 
 - **Au départ de la première run**, c'est la ligne `depart` du fichier d'objets ;
-  sans elle, tout le butin est connu, et le jeu livré ne change pas.
+  sans elle, tout le butin est connu. Le fichier du jeu a sa ligne `depart` :
+  neuf objets de départ, six à rencontrer.
 - **Le seuil ne donne que du répertoire** : le premier objet de la run (au moins
   rare) et l'objet promis par une porte se tirent parmi les objets du répertoire
   ni portés, ni réservés, ni gardés. Une porte ne promet un emplacement que s'il
@@ -4847,8 +4857,6 @@ porte les mêmes réglages.
 - le nom d'un objet à l'écran est celui du fichier, ses tirets remplacés par
   des espaces et sans accent (« lance a bobine ») ; le panneau des commandes
   gagne la ligne « équiper : B (bouton de droite) | F » ;
-- l'arme porte l'effet de dégâts, l'armure celui du dash, le talisman celui de
-  l'ultime : chaque emplacement renforce un seul geste ;
 - un légendaire, qui ouvre deux couches, ne renforce aucun geste, et sa carte
   le dit (« aucun effet ») ;
 - la carte écrit l'effet en mots courts (« +4 dégâts », « +0,5 m de dash »,
@@ -4976,11 +4984,15 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages
 Dans Unity, les tests EditMode `Larsen.Tests` :
 
 - `ButinSurLeSeuilTests` :
-  - le fichier du jeu, accepté par le cœur : 9 objets, un de chaque rareté par
-    emplacement, 0 / 1 / 2 couches ; un effet fort sur chaque commun (+4 points,
-    +1 m, −2 crans), un effet faible sur chaque rare (+2 points, +0,5 m, −1
-    cran), aucun sur les légendaires ; le tableau du fichier du jeu égal au
-    fichier, et un effet changé dans le tableau vu fautif ; l'asset du seuil
+  - le fichier du jeu, accepté par le cœur : 15 objets, dont 9 de départ (un de
+    chaque rareté par emplacement) ; cinq objets par emplacement, deux communs,
+    deux rares et un légendaire, 0 / 1 / 2 couches ; un effet fort sur chaque
+    commun (+4 points, +1 m, −2 crans), un effet faible sur chaque rare (+2
+    points, +0,5 m, −1 cran), aucun sur les légendaires ; chaque effet porté
+    par deux communs et deux rares, dont un commun et un rare du départ, et
+    jamais deux fois dans un emplacement ; le tableau du fichier du jeu, avec sa
+    colonne « au départ », égal au fichier, et un effet changé, un objet retiré
+    ou un départ changé dans le tableau vus fautifs ; l'asset du seuil
     entièrement réglé ;
   - sur une salle d'une vague jouée par un vrai héros, horloge posée par le
     test, clavier et manette simulés : aucun objet pendant tout le combat ; à
@@ -5470,9 +5482,11 @@ de sa série (« Les douze salles de la run ») et les joue toutes, dans l'ordre
 le cœur tire pour la graine. Il a sa ligne `boss BossDuJeu` : le boss est nommé
 par son fichier (`unity/Assets/Larsen/Boss/BossDuJeu.txt`), comme une salle, et la
 run le joue après sa troisième halte. Un test garde le fichier accepté avec les
-douze fichiers de salle et le boss du jeu, et ses chiffres égaux à ceux du
-fichier d'essai. Le nom `BossDuJeu` est à revoir avec le propriétaire : le fichier
-d'essai du cœur nomme son boss `hurleur-de-fonte`.
+douze fichiers de salle et le boss du jeu, et ses chiffres, `garde` compris,
+égaux à ceux du fichier d'essai. Il a sa ligne `garde 1`, comme l'essai : le
+héros garde un objet de ceux qu'il porte à la fin d'une run. Le nom `BossDuJeu`
+est à revoir avec le propriétaire : le fichier d'essai du cœur nomme son boss
+`hurleur-de-fonte`.
 
 | série | salles jouées | salles nommées |
 |---|---|---|
@@ -5630,8 +5644,7 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- suite [run [objets [graine]]]
   halte, une bourse qui ne suit pas les gains, une bourse sous zéro, un achat
   qui ne suit pas le prix, une mort qui ne vide pas la bourse, une run en cours.
   Un échantillon de zéro graine n'est jamais accepté. Le tableau ci-dessus égal
-  au fichier. Le jeu livré ne bouge pas : le récit d'une run sans `depart` ni
-  `garde` (les fichiers du jeu, et ceux d'essai sans ces deux lignes), pour les
+  au fichier. Le récit des fichiers d'essai sans `depart` ni `garde`, pour les
   graines 1 à 5, est comparé ligne à ligne à celui que le cœur écrivait avant
   eux, épinglé dans `coeur/Larsen.Coeur.Tests/Recits/`. Sur 300 graines, le
   joueur qui tombe fait les choix d'un joueur qui ne tombe pas jusqu'à sa chute,

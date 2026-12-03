@@ -14,10 +14,11 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // Le butin sur le seuil.
-    //   - Les données que le jeu livre : le fichier d'objets, lu par le cœur, porte les neuf objets, un de chaque rareté
-    //     par emplacement, un effet fort sur chaque commun, un effet faible sur chaque rare, aucun sur les légendaires ;
-    //     le tableau de docs/REGLES.md lui est égal, et l'asset des réglages n'a aucun champ laissé à 0, un élément par
-    //     rareté dans ses tableaux.
+    //   - Les données que le jeu livre : le fichier d'objets, lu par le cœur, porte les quinze objets, cinq par
+    //     emplacement (deux communs, deux rares, un légendaire), dont neuf de départ, un de chaque rareté par emplacement,
+    //     un effet fort sur chaque commun, un effet faible sur chaque rare, aucun sur les légendaires ; le tableau de
+    //     docs/REGLES.md, avec sa colonne « au départ », lui est égal, et l'asset des réglages n'a aucun champ laissé à 0,
+    //     un élément par rareté dans ses tableaux.
     //   - Le morceau : un vrai héros, son combo et ce qu'il porte, sur une horloge audio posée par le test, loin de
     //     l'arène. Le plafond des couches suit l'équipement à l'image de l'échange, et l'aperçu du nouveau plafond part au
     //     premier début de mesure après l'échantillon lu plus la marge, puis revient au combo après les mesures d'aperçu.
@@ -57,34 +58,37 @@ namespace Larsen.Tests
             { TypeDEffet.Degats, 5 }, { TypeDEffet.Dash, 1.5 }, { TypeDEffet.Ultime, 3 },
         };
 
-        // Les neuf objets du fichier du jeu, un de chaque rareté par emplacement, leurs couches (0 / 1 / 2), un effet fort sur
-        // chaque commun, un effet faible sur chaque rare, aucun sur les légendaires ; chaque effet une fois parmi les
-        // communs, une fois parmi les rares ; les plafonds du fichier.
+        // Les quinze objets du fichier du jeu, dont neuf de départ : cinq par emplacement (deux communs, deux rares, un
+        // légendaire), et un de chaque rareté par emplacement dans le départ ; leurs couches (0 / 1 / 2), un effet fort sur
+        // chaque commun, un effet faible sur chaque rare, aucun sur les légendaires ; chaque effet porté par deux communs et
+        // deux rares, dont un commun et un rare du départ, et jamais deux fois dans un emplacement ; les plafonds du fichier.
         [Test]
-        public void LeFichierDuJeuPorteNeufObjetsEtLeursEffets()
+        public void LeFichierDuJeuPorteQuinzeObjetsNeufDeDepartEtLeursEffets()
         {
             Butin butin = LireLeFichierDuJeu();
             var raretes = Enum.GetValues(typeof(Rarete)).Cast<Rarete>().ToList();
+            var attendusParRarete = new Dictionary<Rarete, int> { { Rarete.Commun, 2 }, { Rarete.Rare, 2 }, { Rarete.Legendaire, 1 } };
 
             Assert.That(butin.Emplacements.Count, Is.EqualTo(3), "le fichier du jeu n'a pas trois emplacements : " + string.Join(", ", butin.Emplacements));
-            Assert.That(butin.Objets.Count, Is.EqualTo(butin.Emplacements.Count * raretes.Count),
-                "il faut un objet de chaque rareté par emplacement : " + string.Join(", ", butin.Objets.Select(o => o.Nom)));
-            Assert.That(butin.Objets.Count, Is.EqualTo(9), "le fichier du jeu n'a pas neuf objets");
+            Assert.That(butin.Objets.Count, Is.EqualTo(15), "le fichier du jeu n'a pas quinze objets : " + string.Join(", ", butin.Objets.Select(o => o.Nom)));
+            Assert.That(butin.Depart.Count, Is.EqualTo(9), "le fichier du jeu n'a pas neuf objets de départ : " + string.Join(", ", butin.Depart.Select(o => o.Nom)));
             Assert.That(butin.CouchesSansObjet, Is.EqualTo(2), "le fichier du jeu ne donne pas deux couches sans objet");
 
-            foreach (Rarete rarete in raretes)
-            {
-                var deCetteRarete = butin.Objets.Where(o => o.Rarete == rarete).ToList();
-                Assert.That(deCetteRarete, Has.Count.EqualTo(butin.Emplacements.Count),
-                    "le fichier du jeu n'a pas un objet « " + Butin.Nom(rarete) + " » par emplacement : " + string.Join(", ", deCetteRarete.Select(o => o.Nom)));
-            }
             foreach (string emplacement in butin.Emplacements)
             {
+                Assert.That(butin.Objets.Count(o => o.Emplacement == emplacement), Is.EqualTo(5),
+                    "l'emplacement « " + emplacement + " » n'a pas cinq objets");
                 foreach (Rarete rarete in raretes)
                 {
                     int combien = butin.Objets.Count(o => o.Emplacement == emplacement && o.Rarete == rarete);
-                    Assert.That(combien, Is.EqualTo(1), "l'emplacement « " + emplacement + " » n'a pas exactement un objet « " + Butin.Nom(rarete) + " »");
+                    Assert.That(combien, Is.EqualTo(attendusParRarete[rarete]),
+                        "l'emplacement « " + emplacement + " » n'a pas exactement " + attendusParRarete[rarete] + " objet(s) « " + Butin.Nom(rarete) + " »");
+                    int auDepart = butin.Depart.Count(o => o.Emplacement == emplacement && o.Rarete == rarete);
+                    Assert.That(auDepart, Is.EqualTo(1),
+                        "l'emplacement « " + emplacement + " » n'a pas exactement un objet « " + Butin.Nom(rarete) + " » de départ");
                 }
+                var effets = butin.Objets.Where(o => o.Emplacement == emplacement && o.Effet != null).Select(o => o.Effet.Value).ToList();
+                Assert.That(effets, Is.Unique, "l'emplacement « " + emplacement + " » porte deux fois le même effet : " + string.Join(", ", effets.Select(e => Butin.Nom(e))));
             }
             foreach (Objet objet in butin.Objets)
             {
@@ -107,8 +111,11 @@ namespace Larsen.Tests
                 foreach (TypeDEffet effet in Enum.GetValues(typeof(TypeDEffet)))
                 {
                     var porteurs = butin.Objets.Where(o => o.Rarete == rarete && o.Effet == effet).Select(o => o.Nom).ToList();
-                    Assert.That(porteurs, Has.Count.EqualTo(1),
-                        "l'effet " + Butin.Nom(effet) + " n'est pas porté par exactement un objet « " + Butin.Nom(rarete) + " » : " + string.Join(", ", porteurs));
+                    Assert.That(porteurs, Has.Count.EqualTo(2),
+                        "l'effet " + Butin.Nom(effet) + " n'est pas porté par exactement deux objets « " + Butin.Nom(rarete) + " » : " + string.Join(", ", porteurs));
+                    var duDepart = butin.Depart.Where(o => o.Rarete == rarete && o.Effet == effet).Select(o => o.Nom).ToList();
+                    Assert.That(duDepart, Has.Count.EqualTo(1),
+                        "l'effet " + Butin.Nom(effet) + " n'est pas porté par exactement un objet « " + Butin.Nom(rarete) + " » du départ : " + string.Join(", ", duDepart));
                 }
             }
 
@@ -160,9 +167,17 @@ namespace Larsen.Tests
             return case_.Substring(0, fin + 1) + " " + nombre.ToString(CultureInfo.InvariantCulture);
         }
 
-        // Les fautes entre des lignes de tableau « | objet | emplacement | rareté | couches | effet | » et le butin : un objet
-        // du fichier que le tableau ne dit pas, un objet du tableau que le fichier n'a pas, ou un emplacement, une rareté,
-        // des couches ou un effet qui diffèrent. Chaque faute nomme l'objet.
+        const string OUI = "oui";
+        const string NON = "non";
+
+        // Vrai si l'objet est dans le départ du butin, cherché par identité ou par nom.
+        static bool EstDeDepart(Objet objet, Butin butin) =>
+            butin.Depart.Any(o => ReferenceEquals(o, objet) || o.Nom == objet.Nom);
+
+        // Les fautes entre des lignes de tableau « | objet | emplacement | rareté | couches | effet | au départ | » et le
+        // butin : un objet du fichier que le tableau ne dit pas, un objet du tableau que le fichier n'a pas, ou un
+        // emplacement, une rareté, des couches, un effet ou un départ qui diffèrent ; une case de départ qui n'est ni « oui »
+        // ni « non » est une faute. Chaque faute nomme l'objet.
         static List<string> FautesDuTableauDesObjets(IEnumerable<string> lignes, Butin butin)
         {
             var fautes = new List<string>();
@@ -171,9 +186,9 @@ namespace Larsen.Tests
             {
                 var colonnes = ligne.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
                 string nom = colonnes[0].Trim('`');
-                if (colonnes.Length != 5)
+                if (colonnes.Length != 6)
                 {
-                    fautes.Add("« " + nom + " » : la ligne n'a pas cinq colonnes (" + colonnes.Length + ")");
+                    fautes.Add("« " + nom + " » : la ligne n'a pas six colonnes (" + colonnes.Length + ")");
                     continue;
                 }
                 if (!vus.Add(nom))
@@ -196,6 +211,11 @@ namespace Larsen.Tests
                 string effetDuTableau = LireLEffetDuTableau(colonnes[4]);
                 if (effetDuTableau != DireLEffet(objet))
                     fautes.Add("« " + nom + " » : effet « " + colonnes[4] + " » dans le tableau, « " + DireLEffet(objet) + " » dans le fichier");
+                string departDuFichier = EstDeDepart(objet, butin) ? OUI : NON;
+                if (colonnes[5] != OUI && colonnes[5] != NON)
+                    fautes.Add("« " + nom + " » : la case « au départ » (« " + colonnes[5] + " ») n'est ni « oui » ni « non »");
+                else if (colonnes[5] != departDuFichier)
+                    fautes.Add("« " + nom + " » : au départ « " + colonnes[5] + " » dans le tableau, « " + departDuFichier + " » dans le fichier");
             }
             foreach (Objet objet in butin.Objets)
                 if (!vus.Contains(objet.Nom))
@@ -203,32 +223,75 @@ namespace Larsen.Tests
             return fautes;
         }
 
-        // Le tableau de docs/REGLES.md, sous « Le fichier du jeu », dit exactement le fichier du jeu : neuf lignes, aucune
+        // Le tableau de docs/REGLES.md, sous « Le fichier du jeu », dit exactement le fichier du jeu : quinze lignes, aucune
         // faute. Un tableau vide échoue.
         [Test]
         public void LeTableauDuFichierDuJeuEstEgalAuFichier()
         {
             var lignes = LignesDObjets(SousSectionDuFichierDuJeu());
-            Assert.That(lignes, Has.Count.EqualTo(9), "le tableau du fichier du jeu de docs/REGLES.md n'a pas neuf lignes d'objet");
+            Assert.That(lignes, Has.Count.EqualTo(15), "le tableau du fichier du jeu de docs/REGLES.md n'a pas quinze lignes d'objet");
 
             var fautes = FautesDuTableauDesObjets(lignes, LireLeFichierDuJeu());
             Assert.That(fautes, Is.Empty, "le tableau du fichier du jeu de docs/REGLES.md dit autre chose que le fichier :\n" + string.Join("\n", fautes));
         }
 
+        // La ligne du tableau d'un objet, celle qui commence par son nom entre backticks ; échoue si le tableau ne l'a pas.
+        static string LigneDe(string texte, string nom)
+        {
+            string ligne = texte.Split('\n').FirstOrDefault(l => l.TrimStart().StartsWith("| `" + nom + "`"));
+            Assert.That(ligne, Is.Not.Null, "le tableau n'a pas de ligne pour « " + nom + " » : le contrôle ne prouve rien");
+            return ligne;
+        }
+
         // Rouge d'abord : le même tableau où l'effet de la masse de ferraille passe de 4 à 3 points est fautif, et la faute
-        // nomme la masse.
+        // nomme la masse. Seule la ligne de la masse change : le croc de fonte porte le même effet.
         [Test]
         public void UnEffetChangeDansLeTableauEstVuFautif()
         {
             string texte = SousSectionDuFichierDuJeu();
-            string change = texte.Replace("`degats` 4", "`degats` 3");
-            Assert.That(change, Is.Not.EqualTo(texte), "le remplacement n'a rien changé : le tableau n'a pas « `degats` 4 », le contrôle ne prouve rien");
+            string ligne = LigneDe(texte, "masse-de-ferraille");
+            string change = texte.Replace(ligne, ligne.Replace("`degats` 4", "`degats` 3"));
+            Assert.That(change, Is.Not.EqualTo(texte), "le remplacement n'a rien changé : la ligne de la masse n'a pas « `degats` 4 », le contrôle ne prouve rien");
 
             var lignes = LignesDObjets(change);
-            Assert.That(lignes, Has.Count.EqualTo(9));
+            Assert.That(lignes, Has.Count.EqualTo(15));
             var fautes = FautesDuTableauDesObjets(lignes, LireLeFichierDuJeu());
             Assert.That(fautes, Is.Not.Empty, "un effet changé dans le tableau n'est pas vu");
             Assert.That(fautes, Has.Some.Contain("masse-de-ferraille"), "la faute ne nomme pas l'objet dont l'effet a changé : " + string.Join("\n", fautes));
+        }
+
+        // Rouge d'abord : le même tableau sans la ligne de l'aile de tôle est fautif, et la faute nomme l'aile.
+        [Test]
+        public void UnObjetRetireDuTableauEstVuFautif()
+        {
+            string texte = SousSectionDuFichierDuJeu();
+            string ligne = LigneDe(texte, "aile-de-tole");
+            string change = texte.Replace(ligne, "");
+            Assert.That(change, Is.Not.EqualTo(texte), "le retrait n'a rien changé : le contrôle ne prouve rien");
+
+            var lignes = LignesDObjets(change);
+            Assert.That(lignes, Has.Count.EqualTo(14));
+            var fautes = FautesDuTableauDesObjets(lignes, LireLeFichierDuJeu());
+            Assert.That(fautes, Is.Not.Empty, "un objet retiré du tableau n'est pas vu");
+            Assert.That(fautes, Has.Some.Contain("aile-de-tole"), "la faute ne nomme pas l'objet retiré : " + string.Join("\n", fautes));
+        }
+
+        // Rouge d'abord : le même tableau où la lance à bobine passe de « oui » à « non » au départ est fautif, et la faute
+        // nomme la lance.
+        [Test]
+        public void UnDepartChangeDansLeTableauEstVuFautif()
+        {
+            string texte = SousSectionDuFichierDuJeu();
+            string ligne = LigneDe(texte, "lance-a-bobine");
+            Assert.That(ligne, Does.Contain("| oui |"), "la lance à bobine n'est pas « oui » au départ dans le tableau : le contrôle ne prouve rien");
+            string change = texte.Replace(ligne, ligne.Replace("| oui |", "| non |"));
+            Assert.That(change, Is.Not.EqualTo(texte), "le remplacement n'a rien changé : le contrôle ne prouve rien");
+
+            var lignes = LignesDObjets(change);
+            Assert.That(lignes, Has.Count.EqualTo(15));
+            var fautes = FautesDuTableauDesObjets(lignes, LireLeFichierDuJeu());
+            Assert.That(fautes, Is.Not.Empty, "un départ changé dans le tableau n'est pas vu");
+            Assert.That(fautes, Has.Some.Contain("lance-a-bobine"), "la faute ne nomme pas l'objet dont le départ a changé : " + string.Join("\n", fautes));
         }
 
         [Test]

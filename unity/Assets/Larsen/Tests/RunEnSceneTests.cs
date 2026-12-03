@@ -60,7 +60,7 @@ namespace Larsen.Tests
         // Le fichier de run du jeu est accepté avec les douze salles livrées et le boss du jeu, en joue trois séries de quatre
         // (douze salles, trois haltes, la dernière avant le boss), nomme chaque salle livrée une fois, chacune dans sa série,
         // nomme le boss par son fichier, et reprend les chiffres du fichier d'essai du cœur : les salles jouées par série,
-        // les gains et les prix ; l'essai a aussi un boss.
+        // les gains, les prix et le nombre d'objets gardés (un) ; l'essai a aussi un boss.
         [Test]
         public void LeFichierDeRunDuJeuReprendLesChiffresDEssaiEtNommeLesDouzeSalles()
         {
@@ -84,6 +84,7 @@ namespace Larsen.Tests
             Assert.That(jeu.Series.SelectMany(s => s.Salles), Is.EquivalentTo(NOMS_DES_SALLES), "le fichier de run ne nomme pas chaque salle livrée une fois");
             Assert.That(jeu.GainParSalle, Is.EqualTo(essai.GainParSalle));
             Assert.That(jeu.GainDuCuivre, Is.EqualTo(essai.GainDuCuivre));
+            Assert.That(jeu.Garde, Is.EqualTo(essai.Garde).And.EqualTo(1), "le fichier de run du jeu ne garde pas un objet comme l'essai");
             foreach (Rarete rarete in Enum.GetValues(typeof(Rarete)))
                 Assert.That(jeu.Prix(rarete), Is.EqualTo(essai.Prix(rarete)), "le prix " + Butin.Nom(rarete) + " n'est pas celui de l'essai");
         }

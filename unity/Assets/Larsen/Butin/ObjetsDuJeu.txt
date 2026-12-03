@@ -1,6 +1,8 @@
 # Les objets du jeu : le fichier que le jeu lit et que le build embarque.
-# Trois emplacements, neuf objets, un de chaque rareté par emplacement. Les
-# couches et l'effet d'un objet sont des données de l'objet : un commun porte
+# Trois emplacements, quinze objets. Neuf sont de départ : un de chaque rareté
+# par emplacement. Six sont à rencontrer : un commun et un rare de plus par
+# emplacement, chacun avec un effet que son emplacement n'avait pas.
+# Les couches et l'effet d'un objet sont des données de l'objet : un commun porte
 # un effet fort et 0 couche, un rare un effet faible et 1 couche, un légendaire
 # 2 couches et aucun effet. Sur le seuil, on choisit entre une couche et un
 # geste renforcé.
@@ -24,14 +26,24 @@ plafond degats 5
 plafond dash 1.5
 plafond ultime 3
 
+# Les objets de départ, ceux du répertoire de la première run : un commun, un
+# rare et un légendaire par emplacement. Les six autres se rencontrent.
+depart masse-de-ferraille lance-a-bobine hache-du-grand-ampli gilet-de-cuir-brut broigne-a-fusibles harnois-des-tempetes perle-de-verre amulette-a-diode oeil-du-haut-parleur
+
 objet masse-de-ferraille : arme commun couches 0 degats 4
+objet pic-a-ressort : arme commun couches 0 dash 1
 objet lance-a-bobine : arme rare couches 1 degats 2
+objet faux-a-cable : arme rare couches 1 ultime 1
 objet hache-du-grand-ampli : arme legendaire couches 2
 
 objet gilet-de-cuir-brut : armure commun couches 0 dash 1
+objet cape-de-suie : armure commun couches 0 ultime 2
 objet broigne-a-fusibles : armure rare couches 1 dash 0.5
+objet peau-a-clous : armure rare couches 1 degats 2
 objet harnois-des-tempetes : armure legendaire couches 2
 
 objet perle-de-verre : talisman commun couches 0 ultime 2
+objet croc-de-fonte : talisman commun couches 0 degats 4
 objet amulette-a-diode : talisman rare couches 1 ultime 1
+objet aile-de-tole : talisman rare couches 1 dash 0.5
 objet oeil-du-haut-parleur : talisman legendaire couches 2
