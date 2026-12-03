@@ -4552,7 +4552,7 @@ Le butin pose ce que le héros peut porter : des objets, chacun à son
 emplacement, avec sa rareté, les couches du morceau qu'il rend disponibles et
 au plus un effet plafonné sur un geste. Ce qu'il porte fixe jusqu'où son combo
 peut faire monter le morceau, et change ses gestes. Le code vit dans le cœur, en C# sans Unity
-(`coeur/Larsen.Coeur/Butin.cs`, `Equipement.cs`, `ApercuDesCouches.cs`,
+(`coeur/Larsen.Coeur/Butin.cs`, `GenreDArme.cs`, `Equipement.cs`, `ApercuDesCouches.cs`,
 `Tirage.cs`, `GenerateurAGraine.cs`, `MesureDuTirage.cs`), et tous les chiffres
 dans un fichier d'objets. Le seuil des salles le fait jouer (« Le seuil »,
 `unity/Assets/Larsen/Butin/`) : l'objet que la run donne, posé devant les portes
@@ -4578,7 +4578,8 @@ apercu <mesures>
 poids <rareté> <n>
 plafond <effet> <valeur>
 depart <nom> …
-objet <nom> : <emplacement> <rareté> couches <n> [<effet> <valeur>]
+genre <nom> : <donnée> <valeur> …
+objet <nom> : <emplacement> <rareté> couches <n> [<effet> <valeur>] [genre <nom>]
 ```
 
 | ligne | unité | sens |
@@ -4589,11 +4590,12 @@ objet <nom> : <emplacement> <rareté> couches <n> [<effet> <valeur>]
 | `poids` | un entier ≥ 0, une ligne par rareté | le poids de la rareté au tirage |
 | `plafond` | l'unité de l'effet, ≥ 0, une ligne par effet | le plus que la somme de l'effet sur les objets portés peut valoir |
 | `depart` | des noms, une ligne au plus, facultative | les objets connus dès la première run ; sans la ligne, tout le butin est connu |
-| `objet` | | un objet : son nom, son emplacement, sa rareté, ses couches (un entier ≥ 0), et au plus un effet avec sa valeur (≥ 0) |
+| `genre` | une ligne par genre, facultative | un genre d'arme et les sept données de son attaque (« Les genres d'arme ») |
+| `objet` | | un objet : son nom, son emplacement, sa rareté, ses couches (un entier ≥ 0), au plus un effet avec sa valeur (≥ 0), et au plus un genre, avant ou après l'effet |
 
 Les raretés s'écrivent `commun`, `rare`, `legendaire` ; les effets `degats`,
-`dash`, `ultime`. Un nom (d'objet, d'emplacement) s'écrit en lettres, chiffres,
-tirets et tirets bas.
+`dash`, `ultime`. Un nom (d'objet, d'emplacement, de genre) s'écrit en lettres,
+chiffres, tirets et tirets bas.
 
 Le fichier d'essai, `coeur/objets/essai.txt`, sert aux tests et au relevé :
 trois emplacements (`arme`, `armure`, `talisman`) et quinze objets, sept
@@ -4632,7 +4634,18 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 - `couches-sans-objet` ou `apercu` sous 1, ou qui ne sont pas un entier ;
 - une ligne `depart` donnée deux fois (le refus donne la ligne de la première),
   vide (elle ne nomme aucun objet), qui nomme un objet que le fichier ne porte
-  pas (inconnu), ou qui nomme deux fois le même objet.
+  pas (inconnu), ou qui nomme deux fois le même objet ;
+- un genre déclaré deux fois (le refus donne la ligne de la première) ; une
+  ligne `genre` sans « : », sans nom, au nom mal écrit ou en deux mots ;
+- une donnée de genre inconnue, manquante, donnée deux fois, sans valeur,
+  illisible (une virgule, un signe plus, un point sans chiffre devant, des
+  lettres, un nombre trop grand), nulle ou négative ; un demi-angle au-delà de
+  180 ; un `enchaine` qui n'est ni `oui` ni `non` (majuscule comprise) ;
+- un objet qui nomme un genre que le fichier ne déclare pas, qui nomme deux
+  genres (ou deux fois le même), ou dont le mot `genre` est sans nom ;
+- des objets de deux emplacements qui nomment un genre : le refus tombe sur la
+  ligne du premier objet, dans l'ordre du fichier, dont l'emplacement diffère
+  de celui du premier objet à genre, et donne la ligne de celui-ci.
 
 ### Le fichier du jeu
 
@@ -4723,6 +4736,40 @@ s'ajoutent au coup de l'attaque avant le bonus du temps, les mètres au dash dan
 la même durée, et les crans se retirent de la charge qu'il faut à l'ultime, que
 la jauge compte (« Le héros », « Ce que le héros porte »). Sans équipement
 relié, ou le fichier refusé, rien ne s'ajoute.
+
+### Les genres d'arme
+
+Un genre d'arme dit comment une arme frappe : les sept données de son attaque.
+Le fichier d'objets déclare ses genres, un par ligne, et un objet peut en nommer
+un (`genre <nom>`, avant ou après son effet).
+
+```
+genre taille : elan 0.08 coup 0.10 recuperation 0.22 portee 1.8 demi-angle 60 degats 10 enchaine oui
+```
+
+| donnée | unité | sens |
+|---|---|---|
+| `elan` | secondes de jeu, > 0 | l'élan avant le coup |
+| `coup` | secondes de jeu, > 0 | le coup, pendant lequel il touche |
+| `recuperation` | secondes de jeu, > 0 | la récupération après le coup |
+| `portee` | mètres, > 0 | jusqu'où le coup porte |
+| `demi-angle` | degrés, de 0 exclu à 180 compris | la moitié de l'arc que le coup balaie |
+| `degats` | points, > 0 | ce que vaut un coup |
+| `enchaine` | `oui` ou `non` | oui : une attaque coupe la récupération de la précédente ; non : elle attend sa fin |
+
+- **Les sept données sont obligatoires**, chacune une fois, dans l'ordre qu'on
+  veut. Les nombres se lisent en décimal exact, sans arrondi : élan, coup et
+  récupération font le coup entier, et 0,08 + 0,10 + 0,22 vaut 0,40 tout rond.
+- **Un seul emplacement porte des genres** : le héros n'en porte jamais deux.
+  Un objet de cet emplacement peut n'en nommer aucun. Un genre qu'aucun objet
+  ne nomme reste déclaré, sans emplacement.
+- **L'équipement rend le genre porté** : celui de l'objet porté qui en nomme
+  un, ou aucun (rien porté, une arme sans genre, ou l'arme retirée).
+- **Un fichier sans ligne `genre` se lit comme avant**, objet pour objet et
+  tirage pour tirage : il n'a aucun genre, et aucun objet n'en porte. Le
+  fichier du jeu est accepté sans y toucher.
+- Le genre ne change ni le jugement du temps, ni son bonus, ni l'absence de
+  malus.
 
 ### Le tirage
 

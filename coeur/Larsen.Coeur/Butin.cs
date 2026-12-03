@@ -47,12 +47,15 @@ namespace Larsen.Coeur
         /// <summary>La valeur de son effet, positive ou nulle ; 0 sans effet. Un nombre entier de crans pour l'ultime.</summary>
         public double ValeurDEffet { get; }
 
+        /// <summary>Le genre d'arme qu'il nomme ; <c>null</c> s'il n'en nomme pas.</summary>
+        public GenreDArme? Genre { get; }
+
         /// <summary>La ligne du texte qui le décrit, comptée à partir de 1.</summary>
         public int Ligne { get; }
 
         internal int IndiceDeLEmplacement { get; }
 
-        internal Objet(string nom, string emplacement, int indiceDeLEmplacement, Rarete rarete, int couches, TypeDEffet? effet, double valeurDEffet, int ligne)
+        internal Objet(string nom, string emplacement, int indiceDeLEmplacement, Rarete rarete, int couches, TypeDEffet? effet, double valeurDEffet, GenreDArme? genre, int ligne)
         {
             Nom = nom;
             Emplacement = emplacement;
@@ -61,6 +64,7 @@ namespace Larsen.Coeur
             Couches = couches;
             Effet = effet;
             ValeurDEffet = valeurDEffet;
+            Genre = genre;
             Ligne = ligne;
         }
 
@@ -69,9 +73,9 @@ namespace Larsen.Coeur
 
     /// <summary>
     /// Le butin : les emplacements, les réglages (couches sans objet, mesures d'aperçu, poids des raretés,
-    /// plafonds des effets), les objets et, facultatif, ceux que la première run connaît déjà, tels que le fichier
-    /// d'objets les donne. Un butin lu est valide : tout ce qui le rendrait faux est refusé à la lecture, avec sa
-    /// raison et sa ligne.
+    /// plafonds des effets), les genres d'arme, les objets et, facultatif, ceux que la première run connaît déjà,
+    /// tels que le fichier d'objets les donne. Un butin lu est valide : tout ce qui le rendrait faux est refusé à
+    /// la lecture, avec sa raison et sa ligne.
     /// </summary>
     /// <remarks>
     /// Le format, un texte UTF-8 d'un réglage ou d'un objet par ligne, est écrit dans docs/REGLES.md, section
@@ -85,12 +89,19 @@ namespace Larsen.Coeur
         public const string ClePoids = "poids";
         public const string ClePlafond = "plafond";
         public const string CleObjet = "objet";
+        public const string CleGenre = "genre";
         public const string CleDepart = "depart";
         public const string MotCouches = "couches";
         public const char Separateur = ':';
 
         private static readonly string[] NomsDesRaretes = { "commun", "rare", "legendaire" };
         private static readonly string[] NomsDesEffets = { "degats", "dash", "ultime" };
+
+        // Les sept données d'un genre d'arme : six nombres plus que 0, puis « enchaine », oui ou non.
+        private const string DonneeDemiAngle = "demi-angle";
+        private const string DonneeEnchaine = "enchaine";
+        private static readonly string[] DonneesDUnGenre = { "elan", "coup", "recuperation", "portee", DonneeDemiAngle, "degats", DonneeEnchaine };
+        private const decimal DemiAngleMaximal = 180m;
 
         // Des chiffres, un signe moins facultatif lu pour dire « négatif » plutôt que « illisible », et pour un
         // décimal un point suivi d'au moins un chiffre.
@@ -102,6 +113,7 @@ namespace Larsen.Coeur
         private readonly double[] _plafonds;
         private readonly Objet[] _objets;
         private readonly Objet[] _depart;
+        private readonly GenreDArme[] _genres;
 
         public IReadOnlyList<string> Emplacements => _emplacements;
 
@@ -113,14 +125,22 @@ namespace Larsen.Coeur
 
         public IReadOnlyList<Objet> Objets => _objets;
 
+        /// <summary>Les genres d'arme que le fichier déclare, dans son ordre ; aucun dans un fichier sans ligne <c>genre</c>.</summary>
+        public IReadOnlyList<GenreDArme> Genres => _genres;
+
+        /// <summary>L'emplacement des objets qui nomment un genre ; <c>null</c> si aucun objet n'en nomme.</summary>
+        public string? EmplacementDesGenres { get; }
+
         /// <summary>
         /// Les objets connus dès la première run, dans l'ordre des objets du butin ; tout le butin sans ligne
         /// <c>depart</c>.
         /// </summary>
         public IReadOnlyList<Objet> Depart => _depart;
 
-        private Butin(string[] emplacements, int couchesSansObjet, int mesuresDApercu, int[] poids, double[] plafonds, Objet[] objets, Objet[] depart)
+        private Butin(string[] emplacements, int couchesSansObjet, int mesuresDApercu, int[] poids, double[] plafonds, GenreDArme[] genres, string? emplacementDesGenres, Objet[] objets, Objet[] depart)
         {
+            _genres = genres;
+            EmplacementDesGenres = emplacementDesGenres;
             _emplacements = emplacements;
             CouchesSansObjet = couchesSansObjet;
             MesuresDApercu = mesuresDApercu;
@@ -144,6 +164,21 @@ namespace Larsen.Coeur
                 if (objet.Nom == nom)
                 {
                     return objet;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Le genre d'arme de ce nom ; <c>null</c> s'il n'est pas déclaré.</summary>
+        public GenreDArme? TrouverGenre(string nom) => TrouverGenre(_genres, nom);
+
+        private static GenreDArme? TrouverGenre(GenreDArme[] genres, string nom)
+        {
+            foreach (GenreDArme genre in genres)
+            {
+                if (genre.Nom == nom)
+                {
+                    return genre;
                 }
             }
             return null;
@@ -175,9 +210,10 @@ namespace Larsen.Coeur
             {
                 throw new ArgumentNullException(nameof(texte));
             }
-            // Les lignes utiles, sans commentaire : les réglages se lisent d'abord, quel que soit leur ordre, pour que
-            // les objets se jugent sur des emplacements connus.
+            // Les lignes utiles, sans commentaire : les réglages et les genres se lisent d'abord, quel que soit leur
+            // ordre, pour que les objets se jugent sur des emplacements et des genres connus.
             var reglages = new List<(int Numero, string[] Mots)>();
+            var lignesDesGenres = new List<(int Numero, string Texte)>();
             var objets = new List<(int Numero, string Texte)>();
             string[] lignes = texte.TrimStart('﻿').Split('\n');
             for (int i = 0; i < lignes.Length; i++)
@@ -201,6 +237,10 @@ namespace Larsen.Coeur
                 if (gauche[0] == CleObjet)
                 {
                     objets.Add((i + 1, ligne));
+                }
+                else if (gauche[0] == CleGenre)
+                {
+                    lignesDesGenres.Add((i + 1, ligne));
                 }
                 else
                 {
@@ -264,7 +304,7 @@ namespace Larsen.Coeur
                         ligneDuDepart = numero;
                         break;
                     default:
-                        throw new ButinRefuse($"la clé « {cle} » est inconnue : un fichier d'objets n'a que des lignes {CleEmplacements}, {CleCouchesSansObjet}, {CleApercu}, {ClePoids}, {ClePlafond}, {CleDepart} et {CleObjet}", numero);
+                        throw new ButinRefuse($"la clé « {cle} » est inconnue : un fichier d'objets n'a que des lignes {CleEmplacements}, {CleCouchesSansObjet}, {CleApercu}, {ClePoids}, {ClePlafond}, {CleDepart}, {CleGenre} et {CleObjet}", numero);
                 }
             }
 
@@ -299,14 +339,43 @@ namespace Larsen.Coeur
                 throw new ButinRefuse("les poids des raretés sont tous nuls : aucun objet ne pourrait être tiré");
             }
 
+            var genres = new List<GenreDArme>();
+            var lignesDesNomsDeGenre = new Dictionary<string, int>();
+            foreach ((int numero, string ligne) in lignesDesGenres)
+            {
+                GenreDArme genre = LireGenre(ligne, numero);
+                if (lignesDesNomsDeGenre.TryGetValue(genre.Nom, out int premiere))
+                {
+                    throw new ButinRefuse($"le genre « {genre.Nom} » est déclaré deux fois, déjà à la ligne {premiere} : chaque genre a le sien", numero);
+                }
+                lignesDesNomsDeGenre.Add(genre.Nom, numero);
+                genres.Add(genre);
+            }
+            GenreDArme[] genresLus = genres.ToArray();
+
+            // Un seul emplacement porte des genres : le héros n'en porte jamais deux.
             var lus = new List<Objet>();
             var lignesDesNoms = new Dictionary<string, int>();
+            Objet? premierAGenre = null;
             foreach ((int numero, string ligne) in objets)
             {
-                Objet objet = LireObjet(ligne, numero, emplacements);
+                Objet objet = LireObjet(ligne, numero, emplacements, genresLus);
                 if (lignesDesNoms.TryGetValue(objet.Nom, out int premiere))
                 {
                     throw new ButinRefuse($"le nom « {objet.Nom} » est donné deux fois, déjà à la ligne {premiere} : chaque objet a le sien", numero);
+                }
+                if (objet.Genre != null)
+                {
+                    if (premierAGenre == null)
+                    {
+                        premierAGenre = objet;
+                    }
+                    else if (objet.Emplacement != premierAGenre.Emplacement)
+                    {
+                        throw new ButinRefuse(
+                            $"l'objet {objet.Nom}, de l'emplacement {objet.Emplacement}, nomme un genre, comme l'objet {premierAGenre.Nom}, de l'emplacement " +
+                            $"{premierAGenre.Emplacement}, à la ligne {premierAGenre.Ligne} : un seul emplacement porte des genres, le héros n'en porte jamais deux", numero);
+                    }
                 }
                 lignesDesNoms.Add(objet.Nom, numero);
                 lus.Add(objet);
@@ -317,7 +386,7 @@ namespace Larsen.Coeur
             }
             Objet[] tous = lus.ToArray();
             Objet[] depart = motsDuDepart == null ? tous : LireDepart(motsDuDepart, ligneDuDepart, tous);
-            return new Butin(emplacements, couchesSansObjet, apercu, poids, plafonds, tous, depart);
+            return new Butin(emplacements, couchesSansObjet, apercu, poids, plafonds, genresLus, premierAGenre?.Emplacement, tous, depart);
         }
 
         // « depart <nom> … » : des objets du fichier, chacun une fois ; le résultat suit l'ordre des objets.
@@ -360,8 +429,84 @@ namespace Larsen.Coeur
             return depart.ToArray();
         }
 
-        // « objet <nom> : <emplacement> <rareté> couches <n> [<effet> <valeur>] ».
-        private static Objet LireObjet(string ligne, int numero, string[] emplacements)
+        // « genre <nom> : <donnée> <valeur> … » : les sept données, chacune une fois, dans l'ordre qu'on veut.
+        private static GenreDArme LireGenre(string ligne, int numero)
+        {
+            int deuxPoints = ligne.IndexOf(Separateur);
+            if (deuxPoints < 0)
+            {
+                throw new ButinRefuse($"la ligne {CleGenre} n'a pas de « {Separateur} » entre le nom du genre et ses données", numero);
+            }
+            string[] gauche = Mots(ligne.Substring(0, deuxPoints));
+            if (gauche.Length != 2)
+            {
+                throw new ButinRefuse(gauche.Length < 2
+                    ? $"le {CleGenre} n'a pas de nom : « {CleGenre} <nom> : … »"
+                    : $"le nom du genre tient en un mot, sans espace : « {string.Join(" ", gauche, 1, gauche.Length - 1)} »", numero);
+            }
+            string nom = gauche[1];
+            if (!EstUnNom(nom))
+            {
+                throw new ButinRefuse($"le nom de genre « {nom} » est mal écrit : des lettres, des chiffres, des tirets et des tirets bas", numero);
+            }
+
+            string[] mots = Mots(ligne.Substring(deuxPoints + 1));
+            var nombres = new decimal[DonneesDUnGenre.Length - 1];
+            var lues = new bool[DonneesDUnGenre.Length];
+            bool enchaine = false;
+            for (int m = 0; m < mots.Length; m += 2)
+            {
+                string donnee = mots[m];
+                int indice = Array.IndexOf(DonneesDUnGenre, donnee);
+                if (indice < 0)
+                {
+                    throw new ButinRefuse($"la donnée « {donnee} » du genre {nom} est inconnue : un genre a {string.Join(", ", DonneesDUnGenre)}", numero);
+                }
+                if (lues[indice])
+                {
+                    throw new ButinRefuse($"la donnée {donnee} du genre {nom} est donnée deux fois", numero);
+                }
+                if (m + 1 >= mots.Length)
+                {
+                    throw new ButinRefuse($"la donnée {donnee} du genre {nom} est sans valeur", numero);
+                }
+                string ecrit = mots[m + 1];
+                if (donnee == DonneeEnchaine)
+                {
+                    if (ecrit != "oui" && ecrit != "non")
+                    {
+                        throw new ButinRefuse($"la donnée {donnee} du genre {nom} vaut « {ecrit} » : elle vaut oui ou non", numero);
+                    }
+                    enchaine = ecrit == "oui";
+                }
+                else
+                {
+                    decimal valeur = LireDecimalExact(ecrit, $"la donnée {donnee} du genre {nom}", numero);
+                    if (valeur <= 0)
+                    {
+                        throw new ButinRefuse($"la donnée {donnee} du genre {nom} vaut {ecrit} : elle vaut plus que 0", numero);
+                    }
+                    if (donnee == DonneeDemiAngle && valeur > DemiAngleMaximal)
+                    {
+                        throw new ButinRefuse($"la donnée {donnee} du genre {nom} vaut {ecrit} : un demi-angle va de 0 exclu à 180 compris", numero);
+                    }
+                    nombres[indice] = valeur;
+                }
+                lues[indice] = true;
+            }
+            for (int d = 0; d < DonneesDUnGenre.Length; d++)
+            {
+                if (!lues[d])
+                {
+                    throw new ButinRefuse($"la donnée {DonneesDUnGenre[d]} du genre {nom} manque : un genre a ses sept données", numero);
+                }
+            }
+            return new GenreDArme(nom, nombres[0], nombres[1], nombres[2], nombres[3], nombres[4], nombres[5], enchaine, numero);
+        }
+
+        // « objet <nom> : <emplacement> <rareté> couches <n> [<effet> <valeur>] [genre <nom>] », le genre avant ou
+        // après l'effet.
+        private static Objet LireObjet(string ligne, int numero, string[] emplacements, GenreDArme[] genres)
         {
             int deuxPoints = ligne.IndexOf(Separateur);
             if (deuxPoints < 0)
@@ -408,8 +553,29 @@ namespace Larsen.Coeur
 
             TypeDEffet? effet = null;
             double valeur = 0;
+            GenreDArme? genre = null;
             for (int m = 4; m < mots.Length; m += 2)
             {
+                if (mots[m] == CleGenre)
+                {
+                    if (m + 1 >= mots.Length)
+                    {
+                        throw new ButinRefuse($"le {CleGenre} de l'objet {nom} est sans nom : « {CleGenre} <nom> »", numero);
+                    }
+                    string nomme = mots[m + 1];
+                    GenreDArme? trouve = TrouverGenre(genres, nomme);
+                    if (trouve == null)
+                    {
+                        string declares = genres.Length == 0 ? "le fichier n'en déclare aucun" : "le fichier déclare " + string.Join(", ", Array.ConvertAll(genres, g => g.Nom));
+                        throw new ButinRefuse($"le genre « {nomme} » de l'objet {nom} est inconnu : {declares}", numero);
+                    }
+                    if (genre != null)
+                    {
+                        throw new ButinRefuse($"l'objet {nom} nomme deux genres ({genre.Nom} et {nomme}) : un objet en nomme au plus un", numero);
+                    }
+                    genre = trouve;
+                    continue;
+                }
                 TypeDEffet lu = LireEffet(mots[m], $"de l'objet {nom}", numero);
                 if (effet != null)
                 {
@@ -428,7 +594,7 @@ namespace Larsen.Coeur
                 VerifierLesCrans(lu, valeur, $"l'effet {mots[m]} de l'objet {nom}", ecrit, numero);
                 effet = lu;
             }
-            return new Objet(nom, mots[0], indice, rarete, couches, effet, valeur, numero);
+            return new Objet(nom, mots[0], indice, rarete, couches, effet, valeur, genre, numero);
         }
 
         private static string[] LireEmplacements(string[] mots, int numero)
@@ -533,6 +699,17 @@ namespace Larsen.Coeur
             if (!Decimal.IsMatch(mot)
                 || !double.TryParse(mot, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double valeur)
                 || double.IsInfinity(valeur))
+            {
+                throw new ButinRefuse($"{dequoi} : « {mot} » n'est pas un nombre, écrit en chiffres avec un point décimal", numero);
+            }
+            return valeur;
+        }
+
+        // Un nombre décimal exact, écrit avec un point : une durée lue garde ses chiffres, sans arrondi binaire.
+        private static decimal LireDecimalExact(string mot, string dequoi, int numero)
+        {
+            if (!Decimal.IsMatch(mot)
+                || !decimal.TryParse(mot, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal valeur))
             {
                 throw new ButinRefuse($"{dequoi} : « {mot} » n'est pas un nombre, écrit en chiffres avec un point décimal", numero);
             }
