@@ -2265,6 +2265,17 @@ combat : chaque événement avec son temps.
 7. **Le tempo ne punit jamais** : une attaque n'a qu'un nom et une annonce ;
    aucune ne retire son effet à un geste hors du temps.
 
+**Sous la contrainte `vie-des-ennemis`** (« Les contraintes », section « La
+run »). Le combat prend un facteur de vie, 1 ou plus (`CombatDuBoss`, `Verifier`
+de l'épreuve, `JoueurDuBoss.Jouer`) ; sans lui, il vaut 1 et rien ne change. Un
+facteur sous 1 est refusé. Chaque phase part avec sa vie fois le facteur,
+arrondie au point supérieur : la vie restante, la part et le récit disent cette
+vie endurcie, et `VieDeLaPhase` donne celle de chaque phase au départ. Le boss
+d'essai à 1,5 : 375, 450, 300 et 525 points, 1 650 en tout au lieu de 1 100.
+Le renvoi, l'étourdissement, les annonces et le cycle ne changent pas : un
+renvoi retire toujours `renvoi` points. L'épreuve juge les points d'une phase
+contre la vie endurcie : un récit joué au facteur 1,5 est fautif jugé au facteur 1.
+
 **Ce qui est à revoir à la démo.** La fiche laissait trois lectures ouvertes,
 prises ainsi : le temps du cycle compte depuis 0 ; la borne d'un étourdissement
 part de sa fin ; après une reprise, l'annonce commence au plus tôt au temps qui
@@ -3961,6 +3972,20 @@ temps : c'est le plus tard qu'elle puisse partir. Une vague qui n'a que
 `restants` ne part alors jamais seule, ni celles qui la suivent. Dans la salle
 d'essai, les vagues partent au plus tard aux temps 4, 20 et 36 après
 l'ouverture : à 120 battements par minute, 2 s, 10 s et 18 s.
+
+**Sous la contrainte `delai-des-vagues`** (« Les contraintes », section « La
+run »). Le délai `apres` de chaque vague sauf la première est multiplié par le
+facteur, arrondi au temps supérieur, jamais sous 1 ; un délai de 0 reste 0. Le
+déroulement (`DeroulementDeLaSalle`) et le relevé au plus tard
+(`DepartsAuPlusTard`) prennent le facteur ; sans lui, il vaut 1 et rien ne
+change. Un facteur hors de 0 exclu à 1 inclus est refusé dès la construction.
+
+- **La première vague garde son délai** : la contrainte presse l'attente entre
+  les vagues, pas l'entrée dans la salle.
+- **`restants` ne change pas** : une vague qui part sur ses ennemis restants part
+  pareil, avec ou sans facteur.
+- **Dans la salle d'essai à 0,5**, les vagues partent au plus tard aux temps 4,
+  12 et 20 au lieu de 4, 20 et 36.
 
 ### La salle en scène
 

@@ -678,6 +678,144 @@ namespace Larsen.Coeur.Tests
             EstVu(new RecitDuBoss(), "vide");
         }
 
+        // ------------------------------- la vie endurcie par une contrainte
+
+        private static readonly int[] ViesEndurcies = { 375, 450, 300, 525 };
+
+        private static CombatDuBoss CombatEndurci(decimal facteur) => new CombatDuBoss(PlanDEssai(), facteur);
+
+        [Test]
+        public void AvecLeFacteurUnEtDemiChaquePhasePartAvecSaVieEndurcie()
+        {
+            CombatDuBoss combat = CombatEndurci(1.5m);
+
+            Assert.That(combat.FacteurDeVie, Is.EqualTo(1.5m));
+            Assert.That(Enumerable.Range(0, 4).Select(combat.VieDeLaPhase), Is.EqualTo(ViesEndurcies));
+            Assert.That(combat.VieRestante, Is.EqualTo(1650));
+            Assert.That(combat.VieDeLaPart, Is.EqualTo(375), "la part de la première phase avant qu'elle s'entende");
+        }
+
+        [Test]
+        public void SansFacteurLaVieDeChaquePhaseEstCelleDuPlan()
+        {
+            foreach (CombatDuBoss combat in new[] { new CombatDuBoss(PlanDEssai()), CombatEndurci(1m) })
+            {
+                Assert.That(combat.FacteurDeVie, Is.EqualTo(1m));
+                Assert.That(Enumerable.Range(0, 4).Select(combat.VieDeLaPhase), Is.EqualTo(new[] { 250, 300, 200, 350 }));
+                Assert.That(combat.VieRestante, Is.EqualTo(1100));
+            }
+        }
+
+        [Test]
+        public void UneVieEndurcieMonteAuPointSuperieur()
+        {
+            // 100 x 1,05 = 105 ; 50 x 1,05 = 52,5 monte à 53 ; 30 x 1,05 = 31,5 monte à 32.
+            var combat = new CombatDuBoss(PlanDuBoss.Lire(TroisPhases), 1.05m);
+
+            Assert.That(Enumerable.Range(0, 3).Select(combat.VieDeLaPhase), Is.EqualTo(new[] { 105, 53, 32 }));
+            Assert.That(combat.VieRestante, Is.EqualTo(190));
+        }
+
+        [Test]
+        public void LaVieDUnePhaseHorsDesBornesEstRefusee()
+        {
+            CombatDuBoss combat = CombatEndurci(1.5m);
+
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => combat.VieDeLaPhase(-1));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => combat.VieDeLaPhase(4));
+        }
+
+        [Test]
+        public void LaVieDeLaPhaseResteCelleDuDepartQuandLeCombatMord()
+        {
+            CombatDuBoss combat = CombatEndurci(1.5m);
+            Avancer(combat, 0, 3, "couplet", 0);
+
+            combat.Blesser(3, 100);
+
+            Assert.That(combat.VieDeLaPhase(0), Is.EqualTo(375), "la vie au départ, non ce qui reste");
+            Assert.That(combat.VieDeLaPart, Is.EqualTo(275));
+            Assert.That(combat.VieRestante, Is.EqualTo(1550));
+        }
+
+        [Test]
+        public void UnFacteurSousUnEstRefuse()
+        {
+            foreach (decimal facteur in new[] { 0.99m, 0.5m, 0m, -1m })
+            {
+                Assert.Throws<System.ArgumentOutOfRangeException>(() => new CombatDuBoss(PlanDEssai(), facteur), $"combat, facteur {facteur}");
+                Assert.Throws<System.ArgumentOutOfRangeException>(() => JoueurDuBoss.Jouer(PlanDEssai(), TempsParMesure, facteur), $"joueur, facteur {facteur}");
+                Assert.Throws<System.ArgumentOutOfRangeException>(() => EpreuveDuBoss.Verifier(PlanDEssai(), Demo(), facteur), $"épreuve, facteur {facteur}");
+            }
+            Assert.Throws<System.ArgumentNullException>(() => new CombatDuBoss(null!, 1.5m));
+        }
+
+        [Test]
+        public void LeCombatEndurciSeJoueDeBoutEnBoutEtChaquePhaseEntreAvecSaVieEndurcie()
+        {
+            PlanDuBoss plan = PlanDEssai();
+
+            RecitDuBoss recit = JoueurDuBoss.Jouer(plan, TempsParMesure, 1.5m);
+
+            List<string> fautes = EpreuveDuBoss.Verifier(plan, recit, 1.5m).ToList();
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes.Take(20)));
+            List<EvenementDuBoss> entrees = recit.Evenements.Where(e => e.Sorte == SorteDEvenementDuBoss.PhaseEntree).ToList();
+            Assert.That(entrees.Select(e => e.Section), Is.EqualTo(Sections));
+            Assert.That(entrees.Select(e => e.Points), Is.EqualTo(ViesEndurcies));
+            Assert.That(recit.Evenements.Last().Sorte, Is.EqualTo(SorteDEvenementDuBoss.Tombe));
+            Assert.That(recit.Evenements.Where(e => e.Sorte == SorteDEvenementDuBoss.Degats).Sum(e => e.Points), Is.EqualTo(1650));
+            for (int p = 0; p < 4; p++)
+            {
+                Assert.That(DeLaPhase(recit, p).Where(e => e.Sorte == SorteDEvenementDuBoss.Degats).Sum(e => e.Points), Is.EqualTo(ViesEndurcies[p]), $"phase {Sections[p]}");
+            }
+        }
+
+        [Test]
+        public void LeRecitEndurciJugeAuFacteurUnEstVuFautifSurLesPointsDUnePhase()
+        {
+            RecitDuBoss recit = JoueurDuBoss.Jouer(PlanDEssai(), TempsParMesure, 1.5m);
+
+            EstVu(recit, "entre avec 375 points, son plan en donne 250");
+            Assert.That(EpreuveDuBoss.Verifier(PlanDEssai(), recit, 1.5m), Is.Empty);
+        }
+
+        [Test]
+        public void LeRecitJusteAuFacteurUnEstVuFautifAuFacteurUnEtDemi()
+        {
+            List<string> fautes = EpreuveDuBoss.Verifier(PlanDEssai(), Demo(), 1.5m).ToList();
+
+            Assert.That(fautes.Any(f => f.Contains("entre avec 250 points, son plan en donne 375")), $"aucune faute sur les points : {string.Join(" | ", fautes)}");
+        }
+
+        [Test]
+        public void LeFacteurUnRedonneExactementLeRecitDAujourdHui()
+        {
+            RecitDuBoss sans = JoueurDuBoss.Jouer(PlanDEssai(), TempsParMesure);
+            RecitDuBoss un = JoueurDuBoss.Jouer(PlanDEssai(), TempsParMesure, 1m);
+
+            Assert.That(un.Lignes(), Is.EqualTo(sans.Lignes()));
+            Assert.That(EpreuveDuBoss.Verifier(PlanDEssai(), sans, 1m), Is.EqualTo(EpreuveDuBoss.Verifier(PlanDEssai(), sans)));
+            Assert.That(EpreuveDuBoss.Verifier(PlanDEssai(), un), Is.Empty);
+        }
+
+        [Test]
+        public void LeRenvoiRetireToujoursSesPointsAvecLeFacteurUnEtDemi()
+        {
+            // Trois phases, la première à 100 points : 150 avec le facteur.
+            var combat = new CombatDuBoss(PlanDuBoss.Lire(TroisPhases), 1.5m);
+            Avancer(combat, 0, 11, "a", 0);
+
+            combat.Renvoyer(11);
+            Avancer(combat, 12, 24, "a", 0);
+
+            EvenementDuBoss degats = Les(combat, SorteDEvenementDuBoss.Degats).Single();
+            Assert.That(Les(combat, SorteDEvenementDuBoss.PhaseEntree).Single().Points, Is.EqualTo(150));
+            Assert.That(degats.Points, Is.EqualTo(40), "le renvoi ne suit pas le facteur");
+            Assert.That(degats.Reste, Is.EqualTo(110));
+            Assert.That(combat.FinDeLEtourdissement, Is.EqualTo(13), "l'étourdissement ne change pas");
+            Assert.That(Les(combat, SorteDEvenementDuBoss.Etourdi).Single().FinDeLEtourdissement, Is.EqualTo(13));
+        }
+
         // ------------------------------- les règles écrites
 
         // Le tableau « Les chiffres du boss » de docs/REGLES.md, clé → valeur : les lignes dont la deuxième colonne est
