@@ -98,7 +98,7 @@ namespace Larsen.Captures
         }
 
         // Ce que la scène porte et que les scénarios lisent.
-        sealed class Scene
+        internal sealed class Scene
         {
             public ControleDuHeros heros;
             public ControleDeLaSalle salle;
@@ -118,7 +118,7 @@ namespace Larsen.Captures
         // ----- les scénarios -----
 
         [ScenarioDeCapture("ambiance", "1-salle-creux")]
-        static IEnumerator SalleAuCreux(Camera camera)
+        internal static IEnumerator SalleAuCreux(Camera camera)
         {
             ScenarioEnnemi.MettreLEnnemiDeCote();
             var mannequin = Object.FindFirstObjectByType<Mannequin>();
@@ -156,7 +156,7 @@ namespace Larsen.Captures
         }
 
         [ScenarioDeCapture("ambiance", "2-salle-sommet")]
-        static IEnumerator SalleAuSommet(Camera camera)
+        internal static IEnumerator SalleAuSommet(Camera camera)
         {
             var s = Retrouver();
             if (source == null || temoin == null) throw new InvalidOperationException("« 1-salle-creux » n'a pas figé l'horloge ni posé le témoin : « 2-salle-sommet » se joue après lui");
@@ -180,7 +180,7 @@ namespace Larsen.Captures
         }
 
         [ScenarioDeCapture("ambiance", "3-halte")]
-        static IEnumerator Halte(Camera camera)
+        internal static IEnumerator Halte(Camera camera)
         {
             var s = Retrouver();
             if (source == null || temoin == null) throw new InvalidOperationException("« 1-salle-creux » n'a pas figé l'horloge ni posé le témoin : « 3-halte » se joue après lui");
@@ -284,7 +284,7 @@ namespace Larsen.Captures
 
         // ----- l'horloge, pas à pas -----
 
-        static double DureeDUnTemps(Scene s) => 60.0 / s.horloge.reglages.tempo;
+        internal static double DureeDUnTemps(Scene s) => 60.0 / s.horloge.reglages.tempo;
 
         // Pose l'horloge au temps `temps` du morceau des salles (fractionnaire : entre deux temps).
         static void PoserAuTemps(Scene s, double temps)
@@ -295,7 +295,16 @@ namespace Larsen.Captures
         static long TempsEnCours(Scene s) => s.horloge.Horloge.TempsEnCours(s.horloge.EchantillonsJoues);
 
         // L'instant du morceau en cours, en secondes depuis son premier échantillon.
-        static double Instant(Scene s) => source.TempsDsp - s.horloge.Depart;
+        internal static double Instant(Scene s) => source.TempsDsp - s.horloge.Depart;
+
+        // Pose l'horloge figée à `instant`, en secondes depuis le premier échantillon du morceau en cours ; elle ne recule
+        // jamais. Elle doit avoir été figée par « 1-salle-creux » ou par un scénario qui le rejoue.
+        internal static void PoserALInstant(Scene s, double instant)
+        {
+            if (source == null) throw new InvalidOperationException("l'horloge n'est pas figée : un scénario qui rejoue « 1-salle-creux » doit passer avant");
+            if (instant < Instant(s) - 1e-9) throw new InvalidOperationException("l'horloge devrait reculer, de " + Instant(s) + " à " + instant + " s");
+            source.TempsDsp = s.horloge.Depart + instant;
+        }
 
         // Un pas de l'horloge : une part de temps du morceau en cours.
         static double Pas(Scene s) => 60.0 / s.horloge.Horloge.Carte.Tempo / PAS_PAR_TEMPS;
@@ -317,7 +326,7 @@ namespace Larsen.Captures
             }
         }
 
-        static IEnumerable Attendre(int images)
+        internal static IEnumerable Attendre(int images)
         {
             for (int i = 0; i < images; i++) yield return null;
         }
@@ -464,7 +473,7 @@ namespace Larsen.Captures
 
         // Le point d'écran de `point` pour la caméra, sur l'écran de la capture : x et y en parts de la largeur et de la hauteur
         // depuis le coin bas gauche, z la distance le long de l'axe de visée (nulle ou négative : derrière la caméra).
-        static Vector3 Ecran(Camera camera, Vector3 point)
+        internal static Vector3 Ecran(Camera camera, Vector3 point)
         {
             var projection = Matrix4x4.Perspective(camera.fieldOfView, (float)Capture.LARGEUR / Capture.HAUTEUR, camera.nearClipPlane, camera.farClipPlane);
             var clip = projection * camera.worldToCameraMatrix * new Vector4(point.x, point.y, point.z, 1);
@@ -472,13 +481,13 @@ namespace Larsen.Captures
             return new Vector3((clip.x / clip.w + 1) / 2, (clip.y / clip.w + 1) / 2, clip.w);
         }
 
-        static bool SeVoit(Camera camera, Vector3 point)
+        internal static bool SeVoit(Camera camera, Vector3 point)
         {
             var e = Ecran(camera, point);
             return e.z > 0 && e.x > MARGE_DE_L_IMAGE && e.x < 1 - MARGE_DE_L_IMAGE && e.y > MARGE_DE_L_IMAGE && e.y < 1 - MARGE_DE_L_IMAGE;
         }
 
-        static void VerifierQueCelaSeVoit(Camera camera, string quoi, Vector3 point)
+        internal static void VerifierQueCelaSeVoit(Camera camera, string quoi, Vector3 point)
         {
             if (SeVoit(camera, point)) return;
             var e = Ecran(camera, point);
@@ -558,7 +567,7 @@ namespace Larsen.Captures
 
         // ----- la scène -----
 
-        static Scene Retrouver() => new Scene
+        internal static Scene Retrouver() => new Scene
         {
             heros = Retrouver<ControleDuHeros>(),
             salle = Retrouver<ControleDeLaSalle>(),

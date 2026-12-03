@@ -1820,6 +1820,23 @@ La capture `-larsenScenario ennemis`, regardée à l'œil : les trois côte à c
 puis chacun pendant son annonce (le disque du contact, le grand disque du
 lourd, le couloir du tireur avec son trait à mi-course).
 
+La capture `-larsenScenario orgues` montre, après la lumière des Orgues
+(« L'ambiance »), les cinq types fabriqués par le catalogue :
+
+- « 4-cinq-silhouettes » : le contact, le tireur et le lourd en rang au fond, qui
+  attendent ; devant eux, le héros, le rôdeur à sa gauche et le mortier à sa
+  droite, posé à sa portée. Le mortier décide d'abord, le rôdeur un temps après
+  le début de son annonce : leurs deux annonces ont le même milieu, et la photo
+  les prend à mi-annonce, les deux zones à moitié remplies, le héros dans les
+  deux.
+- « 5-disque-du-mortier » : le mortier seul, toujours à mi-annonce, son disque
+  posé 7 m devant lui, sur le héros.
+
+Chaque photo échoue si une zone ne se voit pas, n'a pas la couleur du danger ou
+n'est pas à moitié, si le héros n'est pas dedans, si le disque du mortier n'est
+pas à son avancée ou touche son corps, si un ennemi du rang s'est éveillé, si
+une silhouette n'a pas ses formes, ou si un sujet sort de l'image.
+
 `AreneTests` vérifie que la scène ne pose aucun ennemi ni aucune zone du danger :
 ils n'entrent que par les vagues de la salle (« Les salles »). Il vérifie aussi
 qu'elle ne pose ni corps ni zone du boss. Elle porte son contrôle, relié au
@@ -3999,6 +4016,13 @@ pose encore : elle est prête pour le lieu, et ses preuves tournent déjà sur l
   `2-salle-sommet`, `3-halte`, `4-boss-couplet` et `5-boss-refrain`, avec un témoin
   de la zone du danger posé dans chacune. Chacune échoue si l'ambiance lue n'est pas
   celle attendue.
+- La capture `-larsenScenario orgues` rejoue ses trois premières photos sous la
+  lumière des Orgues : `1-lumiere-creux`, `2-lumiere-sommet` et `3-halte`. Le temps
+  de la capture seulement, l'ambiance de l'arène prend `AmbianceDesOrgues.asset` ;
+  la scène enregistrée et le contrôle ne changent pas. Chacune échoue si l'ambiance
+  lue n'est pas celle des Orgues, ou si la lumière n'a pas la couleur des Orgues
+  pour son lieu, son fondu fini. Ses deux dernières photos montrent les ennemis
+  des Orgues (« Les ennemis »).
 
 ### Ce que le propriétaire essaie manette en main
 
