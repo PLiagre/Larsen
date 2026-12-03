@@ -69,8 +69,9 @@ namespace Larsen.Coeur
 
     /// <summary>
     /// Le butin : les emplacements, les réglages (couches sans objet, mesures d'aperçu, poids des raretés,
-    /// plafonds des effets) et les objets, tels que le fichier d'objets les donne. Un butin lu est valide :
-    /// tout ce qui le rendrait faux est refusé à la lecture, avec sa raison et sa ligne.
+    /// plafonds des effets), les objets et, facultatif, ceux que la première run connaît déjà, tels que le fichier
+    /// d'objets les donne. Un butin lu est valide : tout ce qui le rendrait faux est refusé à la lecture, avec sa
+    /// raison et sa ligne.
     /// </summary>
     /// <remarks>
     /// Le format, un texte UTF-8 d'un réglage ou d'un objet par ligne, est écrit dans docs/REGLES.md, section
@@ -84,6 +85,7 @@ namespace Larsen.Coeur
         public const string ClePoids = "poids";
         public const string ClePlafond = "plafond";
         public const string CleObjet = "objet";
+        public const string CleDepart = "depart";
         public const string MotCouches = "couches";
         public const char Separateur = ':';
 
@@ -99,6 +101,7 @@ namespace Larsen.Coeur
         private readonly int[] _poids;
         private readonly double[] _plafonds;
         private readonly Objet[] _objets;
+        private readonly Objet[] _depart;
 
         public IReadOnlyList<string> Emplacements => _emplacements;
 
@@ -110,7 +113,13 @@ namespace Larsen.Coeur
 
         public IReadOnlyList<Objet> Objets => _objets;
 
-        private Butin(string[] emplacements, int couchesSansObjet, int mesuresDApercu, int[] poids, double[] plafonds, Objet[] objets)
+        /// <summary>
+        /// Les objets connus dès la première run, dans l'ordre des objets du butin ; tout le butin sans ligne
+        /// <c>depart</c>.
+        /// </summary>
+        public IReadOnlyList<Objet> Depart => _depart;
+
+        private Butin(string[] emplacements, int couchesSansObjet, int mesuresDApercu, int[] poids, double[] plafonds, Objet[] objets, Objet[] depart)
         {
             _emplacements = emplacements;
             CouchesSansObjet = couchesSansObjet;
@@ -118,6 +127,7 @@ namespace Larsen.Coeur
             _poids = poids;
             _plafonds = plafonds;
             _objets = objets;
+            _depart = depart;
         }
 
         /// <summary>Le poids de la rareté au tirage, positif ou nul ; leur somme n'est jamais nulle.</summary>
@@ -208,6 +218,8 @@ namespace Larsen.Coeur
             var poids = new[] { -1, -1, -1 };
             var plafonds = new[] { -1.0, -1.0, -1.0 };
             var lignesDesReglages = new Dictionary<string, int>();
+            string[]? motsDuDepart = null;
+            int ligneDuDepart = 0;
             foreach ((int numero, string[] mots) in reglages)
             {
                 string cle = mots[0];
@@ -245,8 +257,14 @@ namespace Larsen.Coeur
                         plafonds[(int)effet] = valeur;
                         break;
                     }
+                    case CleDepart:
+                        // Les noms se jugent après les objets, qui peuvent venir après la ligne.
+                        PasDeuxFois(lignesDesReglages, cle, cle, numero);
+                        motsDuDepart = mots;
+                        ligneDuDepart = numero;
+                        break;
                     default:
-                        throw new ButinRefuse($"la clé « {cle} » est inconnue : un fichier d'objets n'a que des lignes {CleEmplacements}, {CleCouchesSansObjet}, {CleApercu}, {ClePoids}, {ClePlafond} et {CleObjet}", numero);
+                        throw new ButinRefuse($"la clé « {cle} » est inconnue : un fichier d'objets n'a que des lignes {CleEmplacements}, {CleCouchesSansObjet}, {CleApercu}, {ClePoids}, {ClePlafond}, {CleDepart} et {CleObjet}", numero);
                 }
             }
 
@@ -297,7 +315,49 @@ namespace Larsen.Coeur
             {
                 throw new ButinRefuse("aucun objet : le butin n'a rien à tirer");
             }
-            return new Butin(emplacements, couchesSansObjet, apercu, poids, plafonds, lus.ToArray());
+            Objet[] tous = lus.ToArray();
+            Objet[] depart = motsDuDepart == null ? tous : LireDepart(motsDuDepart, ligneDuDepart, tous);
+            return new Butin(emplacements, couchesSansObjet, apercu, poids, plafonds, tous, depart);
+        }
+
+        // « depart <nom> … » : des objets du fichier, chacun une fois ; le résultat suit l'ordre des objets.
+        private static Objet[] LireDepart(string[] mots, int numero, Objet[] objets)
+        {
+            if (mots.Length < 2)
+            {
+                throw new ButinRefuse($"la ligne {CleDepart} ne nomme aucun objet", numero);
+            }
+            var nommes = new HashSet<string>();
+            for (int i = 1; i < mots.Length; i++)
+            {
+                string nom = mots[i];
+                bool connu = false;
+                foreach (Objet objet in objets)
+                {
+                    if (objet.Nom == nom)
+                    {
+                        connu = true;
+                        break;
+                    }
+                }
+                if (!connu)
+                {
+                    throw new ButinRefuse($"l'objet « {nom} » de la ligne {CleDepart} est inconnu : le fichier ne le porte pas", numero);
+                }
+                if (!nommes.Add(nom))
+                {
+                    throw new ButinRefuse($"l'objet « {nom} » est nommé deux fois sur la ligne {CleDepart}", numero);
+                }
+            }
+            var depart = new List<Objet>();
+            foreach (Objet objet in objets)
+            {
+                if (nommes.Contains(objet.Nom))
+                {
+                    depart.Add(objet);
+                }
+            }
+            return depart.ToArray();
         }
 
         // « objet <nom> : <emplacement> <rareté> couches <n> [<effet> <valeur>] ».

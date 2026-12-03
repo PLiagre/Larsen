@@ -4436,6 +4436,7 @@ couches-sans-objet <n>
 apercu <mesures>
 poids <rareté> <n>
 plafond <effet> <valeur>
+depart <nom> …
 objet <nom> : <emplacement> <rareté> couches <n> [<effet> <valeur>]
 ```
 
@@ -4446,6 +4447,7 @@ objet <nom> : <emplacement> <rareté> couches <n> [<effet> <valeur>]
 | `apercu` | mesures, un entier ≥ 1 | la durée de l'aperçu des couches après un changement d'équipement |
 | `poids` | un entier ≥ 0, une ligne par rareté | le poids de la rareté au tirage |
 | `plafond` | l'unité de l'effet, ≥ 0, une ligne par effet | le plus que la somme de l'effet sur les objets portés peut valoir |
+| `depart` | des noms, une ligne au plus, facultative | les objets connus dès la première run ; sans la ligne, tout le butin est connu |
 | `objet` | | un objet : son nom, son emplacement, sa rareté, ses couches (un entier ≥ 0), et au plus un effet avec sa valeur (≥ 0) |
 
 Les raretés s'écrivent `commun`, `rare`, `legendaire` ; les effets `degats`,
@@ -4457,7 +4459,12 @@ trois emplacements (`arme`, `armure`, `talisman`) et quinze objets, sept
 communs, cinq rares et trois légendaires, un légendaire par emplacement. Ses
 communs rendent 0 couche, ses rares 1 et ses légendaires 2. Un objet par
 emplacement suffit à dépasser chaque plafond d'effet : 9 points de dégâts, 2 m
-de dash, 4 crans d'ultime.
+de dash, 4 crans d'ultime. Sa ligne `depart` nomme neuf objets, un commun, un
+rare et un légendaire par emplacement ; les six autres, `tambour-de-poing`,
+`lame-de-cable`, `plastron-de-tole`, `dent-de-loup`, `rune-felee` et
+`os-grave`, sont à rencontrer. La ligne `depart` se juge une fois les objets
+lus : elle peut les précéder ; la liste lue suit l'ordre des objets du butin,
+pas celui de la ligne.
 
 ### Un fichier refusé
 
@@ -4481,7 +4488,10 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 - un effet ou un plafond `ultime` qui n'est pas un nombre entier de crans ;
 - un poids négatif ou qui n'est pas un entier ; des poids tous nuls ;
 - un plafond d'effet négatif ou illisible ;
-- `couches-sans-objet` ou `apercu` sous 1, ou qui ne sont pas un entier.
+- `couches-sans-objet` ou `apercu` sous 1, ou qui ne sont pas un entier ;
+- une ligne `depart` donnée deux fois (le refus donne la ligne de la première),
+  vide (elle ne nomme aucun objet), qui nomme un objet que le fichier ne porte
+  pas (inconnu), ou qui nomme deux fois le même objet.
 
 ### Le fichier du jeu
 
@@ -4605,6 +4615,33 @@ reprise d'un achat à l'étal s'en sert, et le seuil quand le héros reprend rie
 tentative par run, sur la graine de la run ; le premier objet, celui de sa
 première salle, a le plancher « au moins rare », et chaque objet promis par une
 porte est le tirage de son emplacement.
+
+### Le répertoire
+
+Le répertoire est l'ensemble des objets que le seuil peut donner. Au départ de
+la première run, c'est la ligne `depart` du fichier d'objets ; sans elle, tout
+le butin. Le seuil ne donne que du répertoire, et l'étal fait connaître ce
+qu'il dresse.
+
+| objet | emplacement | rareté | au départ |
+|---|---|---|---|
+| `hache-rouillee` | arme | commun | oui |
+| `tambour-de-poing` | arme | commun | non |
+| `marteau-ampli` | arme | rare | oui |
+| `lame-de-cable` | arme | rare | non |
+| `fendoir-hurlant` | arme | légendaire | oui |
+| `cotte-de-fil` | armure | commun | oui |
+| `plastron-de-tole` | armure | commun | non |
+| `cuirasse-a-rivets` | armure | rare | oui |
+| `armure-des-choeurs` | armure | légendaire | oui |
+| `jeton-de-cuivre` | talisman | commun | oui |
+| `dent-de-loup` | talisman | commun | non |
+| `rune-felee` | talisman | commun | non |
+| `corne-de-signal` | talisman | rare | oui |
+| `os-grave` | talisman | rare | non |
+| `crane-a-lampes` | talisman | légendaire | oui |
+
+Un test garde ce tableau égal au fichier d'essai.
 
 ### Le seuil
 
@@ -5020,6 +5057,7 @@ gain salle <cuivre>
 gain cuivre <cuivre>
 prix <rareté> <cuivre>
 boss <nom>
+garde <n>
 ```
 
 | ligne | unité | sens |
@@ -5029,6 +5067,7 @@ boss <nom>
 | `gain cuivre` | cuivre, un entier ≥ 0 | le cuivre gagné en plus derrière une porte « cuivre » |
 | `prix` | cuivre, un entier ≥ 0, une ligne par rareté | le prix à l'étal d'un objet de cette rareté |
 | `boss` | un nom, une fois au plus | le boss que la run affronte après sa dernière série : la dernière série mène à une halte, puis une seule porte, vers lui |
+| `garde` | objets, un entier ≥ 0, une ligne au plus | le nombre d'objets que le héros garde, parmi ceux qu'il porte, à la fin d'une run ; sans la ligne, 0 : la mort vide tout |
 
 **La halte n'a pas de ligne** : il y en a une entre deux séries. Sans ligne
 `boss`, la fin suit la dernière série ; avec elle, une halte de plus suit la
@@ -5061,7 +5100,10 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
   liste de ses boss ;
 - un gain ou un prix manquant, donné deux fois, négatif, illisible (des lettres,
   un décimal, une virgule, un signe plus), sans valeur ou avec une valeur de
-  trop ; un gain autre que `salle` et `cuivre` ; le prix d'une rareté inconnue.
+  trop ; un gain autre que `salle` et `cuivre` ; le prix d'une rareté inconnue ;
+- une ligne `garde` donnée deux fois (le refus donne la ligne de la première),
+  sans valeur ou avec deux valeurs, négative, illisible (des lettres, un
+  décimal, une virgule, un signe plus).
 
 ### Le déroulé
 
@@ -5381,6 +5423,7 @@ garde ce tableau égal au fichier. Ils sont à revoir manette en main.
 | prix d'un rare | `prix rare` | 45 cuivre |
 | prix d'un légendaire | `prix legendaire` | 90 cuivre |
 | boss de la run | `boss` | `hurleur-de-fonte` |
+| objets gardés à la fin d'une run | `garde` | 1 objet |
 
 Le nom du boss est à revoir avec ses phases.
 

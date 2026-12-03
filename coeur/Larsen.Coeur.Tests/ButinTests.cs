@@ -54,11 +54,16 @@ namespace Larsen.Coeur.Tests
             Assert.That(butin.Plafond(TypeDEffet.Ultime), Is.EqualTo(3));
             Assert.That(butin.Objets, Has.Count.EqualTo(15));
             Assert.That(butin.Objets.Select(o => o.Nom).Distinct().Count(), Is.EqualTo(15), "deux objets portent le même nom");
+            Assert.That(
+                butin.Depart.Select(o => o.Nom),
+                Is.EqualTo(new[] { "hache-rouillee", "marteau-ampli", "fendoir-hurlant", "cotte-de-fil", "cuirasse-a-rivets", "armure-des-choeurs", "jeton-de-cuivre", "corne-de-signal", "crane-a-lampes" }),
+                "le départ : neuf objets, dans l'ordre du fichier");
             foreach (string emplacement in butin.Emplacements)
             {
                 foreach (Rarete rarete in new[] { Rarete.Commun, Rarete.Rare, Rarete.Legendaire })
                 {
                     Assert.That(butin.Objets.Any(o => o.Emplacement == emplacement && o.Rarete == rarete), $"aucun objet {rarete} pour l'emplacement {emplacement}");
+                    Assert.That(butin.Depart.Count(o => o.Emplacement == emplacement && o.Rarete == rarete), Is.EqualTo(1), $"le départ n'a pas un seul objet {rarete} pour l'emplacement {emplacement}");
                 }
             }
         }
@@ -132,6 +137,15 @@ namespace Larsen.Coeur.Tests
 
             Assert.That(butin.Objets, Has.Count.EqualTo(1));
             Assert.That(butin.CouchesSansObjet, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void SansLigneDepartToutLeButinEstConnuDesLaPremiereRun()
+        {
+            Butin butin = Butin.Lire(TexteMinimal + "objet b : armure rare couches 1\nobjet a : arme commun couches 0\n");
+
+            Assert.That(butin.Depart, Is.Not.Empty);
+            Assert.That(butin.Depart, Is.EqualTo(butin.Objets));
         }
 
         // Le plus petit texte valide sans objet : les tests y ajoutent les leurs.

@@ -31,8 +31,9 @@ namespace Larsen.Coeur
     /// <summary>
     /// Le plan d'une run, tel que le fichier de run le donne : ses séries dans l'ordre où on les joue (une halte
     /// entre deux séries), puis, facultatifs, une dernière halte et le boss ; le cuivre gagné par salle nettoyée et
-    /// derrière une porte « cuivre », et le prix de chaque rareté à l'étal. Un plan lu est valide : tout ce qui le
-    /// rendrait faux est refusé à la lecture, avec sa raison et sa ligne.
+    /// derrière une porte « cuivre », le prix de chaque rareté à l'étal et, facultatif, le nombre d'objets que le héros
+    /// garde à la fin d'une run. Un plan lu est valide : tout ce qui le rendrait faux est refusé à la lecture, avec
+    /// sa raison et sa ligne.
     /// </summary>
     /// <remarks>
     /// Le format, un texte UTF-8 d'une série ou d'un réglage par ligne, est écrit dans docs/REGLES.md, section
@@ -44,6 +45,7 @@ namespace Larsen.Coeur
         public const string CleGain = "gain";
         public const string ClePrix = "prix";
         public const string CleBoss = "boss";
+        public const string CleGarde = "garde";
         public const string MotSalle = "salle";
         public const string MotCuivre = "cuivre";
         public const char Separateur = ':';
@@ -76,13 +78,17 @@ namespace Larsen.Coeur
         /// <summary>Le cuivre gagné en plus derrière une porte « cuivre », positif ou nul.</summary>
         public int GainDuCuivre { get; }
 
-        private PlanDeRun(SerieDeRun[] series, int gainParSalle, int gainDuCuivre, int[] prix, string? boss)
+        /// <summary>Le nombre d'objets que le héros garde à la fin d'une run, positif ou nul ; 0 sans ligne <c>garde</c>.</summary>
+        public int Garde { get; }
+
+        private PlanDeRun(SerieDeRun[] series, int gainParSalle, int gainDuCuivre, int[] prix, string? boss, int garde)
         {
             _series = series;
             Boss = boss;
             GainParSalle = gainParSalle;
             GainDuCuivre = gainDuCuivre;
             _prix = prix;
+            Garde = garde;
             int salles = 0;
             foreach (SerieDeRun serie in series)
             {
@@ -123,6 +129,7 @@ namespace Larsen.Coeur
             int gainDuCuivre = -1;
             var prix = new[] { -1, -1, -1 };
             string? boss = null;
+            int garde = 0;
             bool lu = false;
 
             string[] lignes = texte.TrimStart('﻿').Split('\n');
@@ -211,8 +218,19 @@ namespace Larsen.Coeur
                         boss = mots[1];
                         break;
                     }
+                    case CleGarde:
+                    {
+                        string[] mots = Mots(ligne);
+                        if (mots.Length != 2)
+                        {
+                            throw new RunRefusee($"{CleGarde} attend un seul nombre : « {CleGarde} <n> »", numero);
+                        }
+                        PasDeuxFois(lignesDesReglages, CleGarde, numero);
+                        garde = LirePositifOuNul(mots[1], CleGarde, numero);
+                        break;
+                    }
                     default:
-                        throw new RunRefusee($"la clé « {gauche[0]} » est inconnue : un fichier de run n'a que des lignes {CleSerie}, {CleGain}, {ClePrix} et {CleBoss}", numero);
+                        throw new RunRefusee($"la clé « {gauche[0]} » est inconnue : un fichier de run n'a que des lignes {CleSerie}, {CleGain}, {ClePrix}, {CleBoss} et {CleGarde}", numero);
                 }
             }
 
@@ -239,7 +257,7 @@ namespace Larsen.Coeur
                     throw new RunRefusee($"le réglage {ClePrix} {Butin.Nom(rarete)} manque : chaque rareté a son prix à l'étal");
                 }
             }
-            return new PlanDeRun(series.ToArray(), gainParSalle, gainDuCuivre, prix, boss);
+            return new PlanDeRun(series.ToArray(), gainParSalle, gainDuCuivre, prix, boss, garde);
         }
 
         // « serie <salles jouées> : <salle> … » ; une salle n'est nommée qu'une fois dans tout le fichier.

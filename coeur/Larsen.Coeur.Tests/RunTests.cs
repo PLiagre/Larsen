@@ -481,11 +481,6 @@ namespace Larsen.Coeur.Tests
 
         // ------------------------------- le jeu livré ne bouge pas
 
-        // Les clés des lignes que les fichiers d'essai portent en plus du jeu livré : `depart` dans un fichier d'objets (les
-        // objets connus dès la première run) et `garde` dans un fichier de run (les objets que le héros garde à la fin).
-        private const string MotDeDepart = "depart";
-        private const string MotDeGarde = "garde";
-
         // Le texte d'un fichier sans ses lignes qui s'ouvrent par `mot`.
         private static string TexteSansLigne(string chemin, string mot) =>
             string.Join("\n", File.ReadAllLines(chemin)
@@ -501,7 +496,7 @@ namespace Larsen.Coeur.Tests
             (string paire, string texteDeLaRun, string texteDesObjets)[] paires =
             {
                 ("jeu", File.ReadAllText(Path.Combine(dossierDuJeu, "Run", "RunDuJeu.txt")), File.ReadAllText(Path.Combine(dossierDuJeu, "Butin", "ObjetsDuJeu.txt"))),
-                ("essai", TexteSansLigne(Path.Combine(coeur, "runs", "essai.txt"), MotDeGarde), TexteSansLigne(Path.Combine(coeur, "objets", "essai.txt"), MotDeDepart)),
+                ("essai", TexteSansLigne(Path.Combine(coeur, "runs", "essai.txt"), PlanDeRun.CleGarde), TexteSansLigne(Path.Combine(coeur, "objets", "essai.txt"), Butin.CleDepart)),
             };
 
             int compares = 0;
@@ -844,6 +839,7 @@ namespace Larsen.Coeur.Tests
             {
                 attendu[PlanDeRun.ClePrix + " " + Butin.Nom(rarete)] = plan.Prix(rarete);
             }
+            attendu[PlanDeRun.CleGarde] = plan.Garde;
             string chemin = Path.Combine(DossierDuCoeur.Racine(), "..", "docs", "REGLES.md");
             Assert.That(File.Exists(chemin), $"docs/REGLES.md est introuvable à {chemin}");
 

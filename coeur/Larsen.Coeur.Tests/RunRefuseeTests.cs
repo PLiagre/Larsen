@@ -81,6 +81,7 @@ namespace Larsen.Coeur.Tests
             Assert.That(plan.Prix(Rarete.Commun), Is.EqualTo(20));
             Assert.That(plan.Prix(Rarete.Rare), Is.EqualTo(45));
             Assert.That(plan.Prix(Rarete.Legendaire), Is.EqualTo(90));
+            Assert.That(plan.Garde, Is.EqualTo(1));
         }
 
         [Test]
@@ -101,6 +102,14 @@ namespace Larsen.Coeur.Tests
             Assert.That(plan.Series[0].Salles, Is.EqualTo(new[] { "b", "a" }));
             Assert.That(plan.Series[1].SallesJouees, Is.EqualTo(2), "une série peut jouer toutes ses salles");
             Assert.That(plan.GainParSalle, Is.EqualTo(0), "un gain nul est permis");
+        }
+
+        [Test]
+        public void UneGardeNulleEstAccepteeEtSansLigneElleVautZero()
+        {
+            Assert.That(PlanDeRun.Lire(Valide + "garde 0\n").Garde, Is.EqualTo(0));
+            Assert.That(PlanDeRun.Lire(Valide + "garde 2\n").Garde, Is.EqualTo(2));
+            Assert.That(PlanDeRun.Lire(Valide).Garde, Is.EqualTo(0), "sans ligne garde, la mort vide tout");
         }
 
         [Test]
@@ -252,6 +261,15 @@ namespace Larsen.Coeur.Tests
             yield return Cas(Avec(5, "prix epique 20"), 5, "« epique »", "inconnue").SetName("LePrixDUneRareteInconnueEstRefuse");
             yield return Cas(Avec(5, "prix commun"), 5, "prix", "un seul nombre").SetName("UnPrixSansValeurEstRefuse");
             yield return Cas(Avec(5, "prix commun 20 30"), 5, "prix", "un seul nombre").SetName("UnPrixAvecDeuxValeursEstRefuse");
+
+            // la garde
+            yield return Cas(Valide + "garde\n", 8, "garde", "un seul nombre").SetName("UneGardeSansValeurEstRefusee");
+            yield return Cas(Valide + "garde 1 2\n", 8, "garde", "un seul nombre").SetName("UneGardeAvecDeuxValeursEstRefusee");
+            yield return Cas(Valide + "garde -1\n", 8, "garde", "négatif").SetName("UneGardeNegativeEstRefusee");
+            yield return Cas(Valide + "garde un\n", 8, "garde", "« un »", "entier").SetName("UneGardeEnLettresEstRefusee");
+            yield return Cas(Valide + "garde 1.5\n", 8, "garde", "« 1.5 »", "entier").SetName("UneGardeDecimaleEstRefusee");
+            yield return Cas(Valide + "garde +1\n", 8, "garde", "« +1 »", "entier").SetName("UneGardeAvecUnPlusEstRefusee");
+            yield return Cas(Valide + "garde 1\ngarde 2\n", 9, "garde", "deux fois", "ligne 8").SetName("UneGardeDonneeDeuxFoisEstRefusee");
         }
 
         private static TestCaseData Cas(string texte, int ligne, params string[] mots) => new TestCaseData(texte, ligne, mots);
