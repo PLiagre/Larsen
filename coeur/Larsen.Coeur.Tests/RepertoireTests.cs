@@ -357,5 +357,125 @@ namespace Larsen.Coeur.Tests
             Assert.That(compte[Rarete.Commun] / 10000.0, Is.EqualTo(butin.Poids(Rarete.Commun) / somme).Within(0.02));
             Assert.That(compte[Rarete.Legendaire] / 10000.0, Is.EqualTo(butin.Poids(Rarete.Legendaire) / somme).Within(0.02));
         }
+    
+        // ------------------------------- une suite de runs
+
+        // Vingt suites de dix runs, le joueur simulé tombant comme le relevé le fait tomber : chaque suite est acceptée,
+        // le répertoire d'une run contient celui de la précédente et chaque objet dressé à ses étals, et la run du
+        // répertoire complet est la première qui finit en connaissant tout le butin. L'échantillon doit compter des
+        // chutes, des victoires, des rencontres, une suite complète et une suite qui ne l'est pas.
+        [Test]
+        public void DansUneSuiteChaqueObjetDEtalEstConnuALaSuivanteEtLeRepertoireNeRetrecitJamais()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            int chutes = 0, victoires = 0, rencontres = 0, completes = 0, incompletes = 0;
+
+            for (ulong graine = 1; graine <= 20; graine++)
+            {
+                SuiteDeRuns suite = SuiteDeRuns.Jouer(plan, butin, graine, SuiteDeRuns.RunsParDefaut, SuiteDeRuns.ChuteParDefaut);
+                string ou = $"suite {graine}";
+                Assert.That(suite.Runs, Has.Count.EqualTo(SuiteDeRuns.RunsParDefaut), ou);
+                Assert.That(suite.Fautes, Is.Empty, $"{ou} :\n{string.Join("\n", suite.Fautes)}");
+                Assert.That(suite.Accepte, Is.True, ou);
+                Assert.That(suite.Runs[0].Recit.Repertoire, Is.EqualTo(butin.Depart), $"{ou} : la première run ne part pas du départ");
+
+                int complete = -1;
+                for (int k = 0; k < suite.Runs.Count; k++)
+                {
+                    RecitDeRun recit = suite.Runs[k].Recit;
+                    chutes += recit.Fin == FinDeRun.Morte ? 1 : 0;
+                    victoires += recit.Fin == FinDeRun.Finie ? 1 : 0;
+                    rencontres += recit.Rencontres.Count;
+                    if (complete < 0 && recit.Repertoire!.Union(recit.Rencontres).Distinct().Count() == butin.Objets.Count)
+                    {
+                        complete = k + 1;
+                    }
+                    if (k == 0)
+                    {
+                        continue;
+                    }
+                    RecitDeRun avant = suite.Runs[k - 1].Recit;
+                    Assert.That(recit.Repertoire, Is.SupersetOf(avant.Repertoire!), $"{ou}, run {k + 1} : le répertoire perd un objet");
+                    Assert.That(recit.Repertoire, Is.SupersetOf(avant.Haltes.SelectMany(h => h.Etal).Select(o => o.Objet).Distinct()),
+                        $"{ou}, run {k + 1} : un objet dressé à l'étal de la run d'avant n'est pas connu");
+                }
+                Assert.That(suite.RunDuRepertoireComplet, Is.EqualTo(complete), ou);
+                Assert.That(suite.EtatFinal.Repertoire, Is.SupersetOf(suite.Runs[suite.Runs.Count - 1].Recit.Repertoire!), ou);
+                completes += complete > 0 ? 1 : 0;
+                incompletes += complete < 0 ? 1 : 0;
+            }
+            Assert.That(chutes, Is.GreaterThan(0), "aucune chute");
+            Assert.That(victoires, Is.GreaterThan(0), "aucune victoire");
+            Assert.That(rencontres, Is.GreaterThan(0), "aucune rencontre");
+            Assert.That(completes, Is.GreaterThan(0), "aucune suite ne rend le répertoire complet");
+            Assert.That(incompletes, Is.GreaterThan(0), "toutes les suites rendent le répertoire complet : le -1 n'est jamais éprouvé");
+        }
+
+        [Test]
+        public void MemeGraineMemeSuite()
+        {
+            SuiteDeRuns a = SuiteDeRuns.Jouer(RunsDEssai.Plan(), RunsDEssai.Butin(), 1, SuiteDeRuns.RunsParDefaut, SuiteDeRuns.ChuteParDefaut);
+            SuiteDeRuns b = SuiteDeRuns.Jouer(RunsDEssai.Plan(), RunsDEssai.Butin(), 1, SuiteDeRuns.RunsParDefaut, SuiteDeRuns.ChuteParDefaut);
+            SuiteDeRuns c = SuiteDeRuns.Jouer(RunsDEssai.Plan(), RunsDEssai.Butin(), 2, SuiteDeRuns.RunsParDefaut, SuiteDeRuns.ChuteParDefaut);
+
+            Assert.That(b.Runs.Select(r => r.Graine), Is.EqualTo(a.Runs.Select(r => r.Graine)));
+            Assert.That(b.Runs.SelectMany(r => r.Recit.Lignes()), Is.EqualTo(a.Runs.SelectMany(r => r.Recit.Lignes())));
+            Assert.That(b.RunDuRepertoireComplet, Is.EqualTo(a.RunDuRepertoireComplet));
+            Assert.That(c.Runs.SelectMany(r => r.Recit.Lignes()), Is.Not.EqualTo(a.Runs.SelectMany(r => r.Recit.Lignes())), "une autre graine joue la même suite");
+        }
+
+        // Une suite juste, faussée : un répertoire qui perd un objet, un objet d'étal oublié à la run suivante, des
+        // rencontres oubliées.
+        [Test]
+        public void UneSuiteFausseeEstVue()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            SuiteDeRuns suite = SuiteDeRuns.Jouer(plan, butin, 1, SuiteDeRuns.RunsParDefaut, SuiteDeRuns.ChuteParDefaut);
+            Assert.That(suite.Fautes, Is.Empty, "la suite de départ doit être juste");
+            int k = suite.Runs.ToList().FindIndex(r => r.Recit.Rencontres.Count > 0);
+            Assert.That(k, Is.GreaterThanOrEqualTo(0).And.LessThan(suite.Runs.Count - 1), "aucune run ne rencontre avant la dernière : le test ne prouve rien");
+            RunDeLaSuite avant = suite.Runs[k];
+            RunDeLaSuite apres = suite.Runs[k + 1];
+            Objet perdu = avant.Recit.Repertoire![0];
+            Objet rencontre = avant.Recit.Rencontres[0];
+
+            List<RunDeLaSuite> Avec(int indice, RecitDeRun recit) =>
+                suite.Runs.Select((r, i) => i == indice ? new RunDeLaSuite(r.Numero, r.Graine, recit) : r).ToList();
+            IReadOnlyList<string> Fautes(List<RunDeLaSuite> runs) => SuiteDeRuns.Verifier(plan, butin, runs);
+
+            Assert.That(Fautes(Avec(k + 1, RunsDEssai.Copie(apres.Recit, repertoire: apres.Recit.Repertoire!.Where(o => o != perdu).ToArray()))),
+                Has.Some.Contain("perd").And.Contain(perdu.Nom));
+            Assert.That(Fautes(Avec(k + 1, RunsDEssai.Copie(apres.Recit, repertoire: apres.Recit.Repertoire!.Where(o => o != rencontre).ToArray()))),
+                Has.Some.Contain("dressé à un étal").And.Contain(rencontre.Nom));
+            Assert.That(Fautes(Avec(k, RunsDEssai.Copie(avant.Recit, rencontres: new Objet[0]))), Has.Some.Contain("rencontré"));
+            Assert.That(Fautes(Avec(0, RunsDEssai.Copie(suite.Runs[0].Recit, repertoire: butin.Objets))), Has.Some.Contain("ne part pas du départ"));
+        }
+
+        // Trois runs chaînées, chacune tombée dans sa première salle : aucun objet n'est donné, la suite ne prouve rien.
+        // Une suite de zéro run n'est jamais acceptée.
+        [Test]
+        public void UneSuiteOuAucunObjetNEstDonneEchoue()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            EtatDuJoueur etat = EtatDuJoueur.Depart(butin);
+            var runs = new List<RunDeLaSuite>();
+            for (int i = 1; i <= 3; i++)
+            {
+                var run = new Run(plan, butin, (ulong)i, etat);
+                run.Mourir();
+                runs.Add(new RunDeLaSuite(i, (ulong)i, run.Recit));
+                etat = run.EtatSuivant;
+            }
+
+            IReadOnlyList<string> fautes = SuiteDeRuns.Verifier(plan, butin, runs);
+
+            Assert.That(fautes, Is.EqualTo(new[] { "aucun objet n'a été donné de toute la suite : elle ne prouve rien" }));
+            SuiteDeRuns vide = SuiteDeRuns.Jouer(plan, butin, 1, 0, SuiteDeRuns.ChuteParDefaut);
+            Assert.That(vide.Accepte, Is.False, "une suite de zéro run ne prouve rien");
+            Assert.That(vide.RunDuRepertoireComplet, Is.EqualTo(-1));
+        }
     }
 }

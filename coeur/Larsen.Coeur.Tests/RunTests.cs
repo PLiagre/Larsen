@@ -889,5 +889,38 @@ namespace Larsen.Coeur.Tests
             Assert.That(noms, Is.EquivalentTo(new Dictionary<string, string> { ["boss"] = "autre-boss" }), "un nom entre accents graves est lu comme un nom");
             Assert.That(noms["boss"], Is.Not.EqualTo(PlanDEssai().Boss));
         }
+    
+        // ------------------------------- le joueur qui tombe
+
+        // Le joueur qui tombe fait les mêmes choix qu'un joueur qui ne tombe pas, jusqu'à sa chute : ses salles nettoyées
+        // sont celles du joueur sans chute, ligne pour ligne. L'échantillon doit compter des chutes en salle et au boss,
+        // et des runs menées au bout.
+        [Test]
+        public void UnJoueurQuiTombeFaitLesChoixDUnJoueurQuiNeTombePasJusquASaChute()
+        {
+            PlanDeRun plan = PlanDEssai();
+            Butin butin = ButinDEssai();
+            int enSalle = 0, auBoss = 0, auBout = 0;
+
+            for (ulong graine = 1; graine <= 300; graine++)
+            {
+                RecitDeRun sansChute = new JoueurDeRun(~graine).Jouer(new Run(plan, butin, graine));
+                RecitDeRun avecChute = new JoueurDeRun(~graine, 8).Jouer(new Run(plan, butin, graine));
+                string ou = $"graine {graine}";
+                Assert.That(EpreuveDeLaRun.Verifier(plan, butin, avecChute), Is.Empty, ou);
+                List<string> attendues = new RecitDeRun(sansChute.Graine, sansChute.Salles.Take(avecChute.Salles.Count).ToArray(), sansChute.Haltes.Take(avecChute.Haltes.Count).ToArray(),
+                    FinDeRun.EnCours, -1, null, 0, new Objet[0]).Lignes().ToList();
+                List<string> jouees = new RecitDeRun(avecChute.Graine, avecChute.Salles.ToArray(), avecChute.Haltes.ToArray(), FinDeRun.EnCours, -1, null, 0, new Objet[0]).Lignes().ToList();
+                Assert.That(jouees, Is.EqualTo(attendues), ou);
+                enSalle += avecChute.Fin == FinDeRun.Morte && avecChute.SalleDeLaMort != null ? 1 : 0;
+                auBoss += avecChute.Fin == FinDeRun.Morte && avecChute.SalleDeLaMort == null ? 1 : 0;
+                auBout += avecChute.Fin == FinDeRun.Finie ? 1 : 0;
+            }
+            Assert.That(enSalle, Is.GreaterThan(0), "aucune chute en salle");
+            Assert.That(auBoss, Is.GreaterThan(0), "aucune chute au boss");
+            Assert.That(auBout, Is.GreaterThan(0), "aucune run menée au bout");
+            Assert.Throws<ArgumentOutOfRangeException>(() => new JoueurDeRun(1, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new JoueurDeRun(1, -2));
+        }
     }
 }

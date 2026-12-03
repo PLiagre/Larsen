@@ -302,5 +302,71 @@ namespace Larsen.Coeur.Tests
             Assert.That(recit.Rencontres, Is.Not.Empty, "la run ne rencontre rien : oublier ses rencontres ne se voit pas");
             DoitVoir(plan, butin, RunsDEssai.Copie(recit, rencontres: new Objet[0]), "rencontré");
         }
+    
+        // ------------------------------- une suite de runs
+
+        // Vingt suites de dix runs : chaque run part en portant ce que la précédente a gardé, ne le pose sur aucun seuil
+        // ni aucun étal, et le gardé d'une run tombée est le plus rare de ce que le héros portait. L'échantillon doit
+        // compter des runs parties avec un gardé venu d'une chute et d'une victoire.
+        [Test]
+        public void DansUneSuiteChaqueRunPartAvecCeQueLaPrecedenteAGarde()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            int apresUneChute = 0, apresUneVictoire = 0;
+
+            for (ulong graine = 1; graine <= 20; graine++)
+            {
+                SuiteDeRuns suite = SuiteDeRuns.Jouer(plan, butin, graine, SuiteDeRuns.RunsParDefaut, SuiteDeRuns.ChuteParDefaut);
+                Assert.That(suite.Fautes, Is.Empty, $"suite {graine} :\n{string.Join("\n", suite.Fautes)}");
+                for (int k = 0; k < suite.Runs.Count; k++)
+                {
+                    RecitDeRun recit = suite.Runs[k].Recit;
+                    string ou = $"suite {graine}, run {k + 1}";
+                    Assert.That(recit.Gardes, Has.Count.LessThanOrEqualTo(plan.Garde), ou);
+                    if (recit.PorteALaFin.Count > 0)
+                    {
+                        Assert.That(recit.Gardes, Is.EqualTo(new[] { LePlusRare(recit.PorteALaFin) }), ou);
+                    }
+                    if (k == 0)
+                    {
+                        Assert.That(recit.GardesAuDepart, Is.Empty, ou);
+                        continue;
+                    }
+                    RecitDeRun avant = suite.Runs[k - 1].Recit;
+                    Assert.That(recit.GardesAuDepart, Is.EqualTo(avant.Gardes), $"{ou} : elle ne part pas avec ce que la run d'avant a gardé");
+                    if (recit.Salles.Count > 0)
+                    {
+                        Assert.That(recit.Salles[0].EquipementAvant, Is.SupersetOf(recit.GardesAuDepart), $"{ou} : elle ne part pas en portant le gardé");
+                    }
+                    Assert.That(recit.Salles.Select(s => s.Donne).Intersect(recit.GardesAuDepart), Is.Empty, $"{ou} : un seuil pose le gardé");
+                    Assert.That(recit.Haltes.SelectMany(h => h.Etal).Select(o => o.Objet).Intersect(recit.GardesAuDepart), Is.Empty, $"{ou} : un étal vend le gardé");
+                    if (recit.GardesAuDepart.Count > 0)
+                    {
+                        apresUneChute += avant.Fin == FinDeRun.Morte ? 1 : 0;
+                        apresUneVictoire += avant.Fin == FinDeRun.Finie ? 1 : 0;
+                    }
+                }
+            }
+            Assert.That(apresUneChute, Is.GreaterThan(0), "aucune run partie avec un objet gardé d'une chute");
+            Assert.That(apresUneVictoire, Is.GreaterThan(0), "aucune run partie avec un objet gardé d'une victoire");
+        }
+
+        [Test]
+        public void UneSuiteOuUneRunNePartPasAvecSonGardeEstVue()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            SuiteDeRuns suite = SuiteDeRuns.Jouer(plan, butin, 1, SuiteDeRuns.RunsParDefaut, SuiteDeRuns.ChuteParDefaut);
+            int k = suite.Runs.ToList().FindIndex(r => r.Recit.GardesAuDepart.Count > 0 && r.Recit.Salles.Count == 0);
+            k = k >= 0 ? k : suite.Runs.ToList().FindIndex(r => r.Recit.GardesAuDepart.Count > 0);
+            Assert.That(k, Is.GreaterThan(0), "aucune run ne part avec un objet gardé : le test ne prouve rien");
+            RunDeLaSuite run = suite.Runs[k];
+            var runs = suite.Runs.Select((r, i) => i == k ? new RunDeLaSuite(r.Numero, r.Graine, RunsDEssai.Copie(r.Recit, gardesAuDepart: new Objet[0])) : r).ToList();
+
+            IReadOnlyList<string> fautes = SuiteDeRuns.Verifier(plan, butin, runs);
+
+            Assert.That(fautes, Has.Some.Contain("la run d'avant a gardé").And.Contain(run.Recit.GardesAuDepart[0].Nom));
+        }
     }
 }
