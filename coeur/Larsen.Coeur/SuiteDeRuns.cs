@@ -26,7 +26,8 @@ namespace Larsen.Coeur
     /// chacune garde sans choix et passe à la suivante l'état qu'elle laisse. Chaque run se joue sur une graine tirée
     /// de la graine de la suite, avec le joueur de graine complémentaire. L'épreuve de la suite compte les fautes de
     /// chaque run (<see cref="EpreuveDeLaRun"/>), puis celles de la suite : une première run qui ne part pas du départ
-    /// du butin, un répertoire qui perd un objet, un objet dressé à un étal inconnu à la run suivante, une run qui ne
+    /// du butin, un répertoire qui perd un objet, un objet dressé à un étal inconnu à la run suivante, un répertoire qui
+    /// gagne un objet qu'aucun étal de la run d'avant n'a dressé, une run qui ne
     /// part pas avec ce que la précédente a gardé, une suite où aucun objet n'a été donné. Même graine, même suite.
     /// </summary>
     public sealed class SuiteDeRuns
@@ -160,16 +161,26 @@ namespace Larsen.Coeur
                         fautes.Add($"{nom} : le répertoire perd {objet.Nom}, connu à la run d'avant");
                     }
                 }
+                // Le répertoire d'une run est exactement celui de la précédente plus ce que ses étals ont dressé.
+                HashSet<string> attendus = NomsDe(avant.Repertoire);
                 var dresses = new List<string>();
                 foreach (HalteJouee halte in avant.Haltes)
                 {
                     foreach (ObjetDEtal objet in halte.Etal)
                     {
+                        attendus.Add(objet.Objet.Nom);
                         if (!connus.Contains(objet.Objet.Nom) && !dresses.Contains(objet.Objet.Nom))
                         {
                             dresses.Add(objet.Objet.Nom);
                             fautes.Add($"{nom} : {objet.Objet.Nom}, dressé à un étal de la run d'avant, n'est pas connu");
                         }
+                    }
+                }
+                foreach (Objet objet in recit.Repertoire)
+                {
+                    if (!attendus.Contains(objet.Nom))
+                    {
+                        fautes.Add($"{nom} : le répertoire gagne {objet.Nom}, que la run d'avant ne connaissait pas et n'a dressé à aucun étal");
                     }
                 }
                 if (!MemesNoms(recit.GardesAuDepart, avant.Gardes))

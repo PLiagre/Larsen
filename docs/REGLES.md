@@ -4644,8 +4644,16 @@ dans le cœur (`coeur/Larsen.Coeur/EtatDuJoueur.cs`, `Run.cs`, `SuiteDeRuns.cs`)
 - **Le répertoire d'une run est celui de son départ** : ce qu'elle rencontre ne
   compte que pour les suivantes. La même graine, le même répertoire, le même objet
   gardé et les mêmes choix redonnent la même run.
-- **Le répertoire ne perd jamais un objet** : celui de la run suivante est celui
-  du départ plus les rencontres.
+- **Le répertoire ne perd jamais un objet** : celui de la run suivante est
+  exactement celui du départ plus les rencontres. Un objet rencontré devient
+  donnable par un seuil et par une porte dès la run suivante.
+- **Un répertoire sans objet au moins rare libre** n'est pas refusé à la lecture.
+  Le premier seuil de la run ne pose alors rien, et l'épreuve compte la promesse
+  « au moins rare » non tenue comme une faute de la run. Cela arrive avec une
+  ligne `depart` sans rare ni légendaire, ou dès la deuxième run quand le seul
+  objet rare ou légendaire du répertoire est celui que le héros garde. Le
+  fichier d'essai a six rares et légendaires de départ, deux par emplacement :
+  cela ne lui arrive pas.
 
 **L'état d'un joueur** est son répertoire et les objets qu'il garde (« La
 mort »). Le cœur l'écrit et le relit comme un texte UTF-8, une ligne par objet
@@ -4692,7 +4700,10 @@ Un test garde ce tableau égal au fichier d'essai.
   rencontres ;
 - le joueur simulé de la suite tombe une fois sur huit dans chaque salle et
   face au boss : assez pour que dix runs comptent des chutes, des victoires et
-  des haltes.
+  des haltes ;
+- une ligne `depart` sans objet au moins rare est acceptée, et c'est la run qui
+  compte la faute au premier seuil. L'autre lecture la refuserait à la lecture du
+  fichier. À trancher avant que le fichier du jeu reçoive sa ligne `depart`.
 
 ### Le seuil
 
@@ -4934,16 +4945,20 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages
   dresser des objets nouveaux à l'étal, prendre des portes « objet » et partir
   avec un objet gardé. Une run qui tire dans tout le butin, jugée contre le
   répertoire, est vue, ainsi qu'une porte qui promet un emplacement hors du
-  répertoire. Ce qu'une run rencontre ne lui est pas donné. Chaque objet dressé
+  répertoire. La seconde run pose sur un seuil des objets que la première a
+  rencontrés, sinon le test échoue : un cœur qui tirerait toujours dans le départ
+  du butin y est vu. Ce qu'une run rencontre ne lui est pas donné. Chaque objet dressé
   à un étal est connu à la run suivante, et le répertoire ne rétrécit jamais ;
   cent runs le rendent complet. Même graine, même répertoire, même gardé, mêmes
   choix : même run. Le tirage dans un répertoire ne rend que ses objets, et les
   raretés sans objet du répertoire n'ont pas de part (60 / 70 et 10 / 70 à deux
   points). Vingt suites de dix runs sont acceptées, et ces règles y sont aussi
   comptées. L'échantillon compte des chutes, des victoires, des rencontres, des
+  seuils et des portes qui donnent un objet rencontré à une run d'avant, des
   suites complètes et une qui ne l'est pas. Même graine, même suite. Une suite
-  faussée est vue : un répertoire qui perd un objet, un objet d'étal oublié, des
-  rencontres oubliées, une première run hors du départ. Une suite sans objet
+  faussée est vue : un répertoire qui perd un objet, un répertoire qui gagne un
+  objet qu'aucun étal n'a dressé, un objet d'étal oublié, des rencontres
+  oubliées, une première run hors du départ. Une suite sans objet
   donné échoue, comme une suite de zéro run. Le tableau du répertoire est égal au
   fichier d'essai, et un tableau faussé est vu.
 - `EtatDuJoueur` : un état écrit puis relu est le même (le départ, un état grandi,
@@ -5334,8 +5349,9 @@ les objets rencontrés, la fin et l'objet gardé. Il finit par les objets connus
 la fin, « répertoire complet à la run : k » (la première run qui finit en
 connaissant tout le butin, -1 si aucune), puis les fautes. L'épreuve de la suite
 compte celles de chaque run, et en plus : une première run qui ne part pas du
-départ du butin, un répertoire qui perd un objet, un objet dressé à un étal
-inconnu à la run suivante, une run qui ne part pas avec ce que la précédente a
+départ du butin, un répertoire qui perd un objet ou en gagne un qu'aucun étal de
+la run d'avant n'a dressé, un objet dressé à un étal inconnu à la run suivante,
+une run qui ne part pas avec ce que la précédente a
 gardé, une suite où aucun objet n'a été donné. Deux lancers de la même graine
 impriment la même suite.
 
@@ -5633,7 +5649,9 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- suite [run [objets [graine]]]
   Un état qui garde trop ou vient d'une autre lecture du butin est refusé. Sans
   ligne `garde`, la mort vide tout et rien n'est gardé. L'épreuve voit un gardé
   posé sur un seuil ou un étal, un gardé non porté, en trop, absent au départ, et
-  des rencontres oubliées. Dans vingt suites, chaque run part avec ce que la
+  des rencontres oubliées. Une run tombée qui dit, avec son gardé, que le héros
+  portait un objet qu'aucune salle ni aucune halte ne lui a laissé est vue : ce
+  qu'il portait à la fin se déduit de la dernière salle ou halte quittée. Dans vingt suites, chaque run part avec ce que la
   précédente a gardé, qu'elle ait fini ou soit tombée ; une run qui ne part pas
   avec son gardé est vue.
 - `Bourse` : la bourse ne descend jamais sous zéro, sur mille opérations tirées

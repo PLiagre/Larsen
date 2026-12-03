@@ -574,8 +574,9 @@ namespace Larsen.Coeur
 
         // Les rencontres sont les objets d'étal hors du répertoire du départ, chacun une fois. La run part en portant ses
         // gardés, au plus ce que le plan permet ; elle garde à la fin au plus ce que le plan permet, chacun une fois et
-        // parmi ce que le héros portait, qui est ce qu'il garde en main quand la run est finie. Une run en cours ne garde
-        // rien.
+        // parmi ce que le héros portait. Ce qu'il portait à la fin se déduit du récit : ce qu'il portait en quittant la
+        // dernière salle ou la dernière halte jouée, ou ses gardés s'il est tombé avant d'en quitter une ; c'est aussi
+        // ce qu'il garde en main quand la run est finie. Une run en cours ne garde rien.
         private static void VerifierLeRepertoireEtLesGardes(PlanDeRun plan, Butin butin, RecitDeRun recit, List<string> fautes)
         {
             HashSet<string> connus = recit.Repertoire == null ? NomsDe(butin.Objets) : NomsDe(recit.Repertoire);
@@ -640,6 +641,17 @@ namespace Larsen.Coeur
                     fautes.Add($"la run garde {garde.Nom}, que le héros ne portait pas à la fin");
                 }
             }
+            if (recit.Fin != FinDeRun.EnCours)
+            {
+                List<string> deduit = PorteEnQuittantLeDernierLieu(recit);
+                var dit = new List<string>(porteALaFin);
+                deduit.Sort(StringComparer.Ordinal);
+                dit.Sort(StringComparer.Ordinal);
+                if (string.Join(", ", deduit) != string.Join(", ", dit))
+                {
+                    fautes.Add($"la run dit que le héros portait {Lister(dit)} à la fin : ses salles et ses haltes donnent {Lister(deduit)}");
+                }
+            }
             if (recit.Fin == FinDeRun.Finie)
             {
                 var final = new List<string>();
@@ -655,6 +667,61 @@ namespace Larsen.Coeur
                     fautes.Add($"la run finie dit que le héros portait {Lister(porte)} à la fin : il finit avec {Lister(final)}");
                 }
             }
+        }
+
+        // Les noms de ce que le héros porte en quittant le dernier lieu joué du récit. Après une salle : ce qu'il portait
+        // en la nettoyant, l'emplacement de l'objet du seuil changé s'il l'a équipé (le seuil n'échange que cet
+        // emplacement). Après une halte : ce qu'il portait en arrivant, changé par ses achats et ses reprises. Sans lieu
+        // quitté : ses gardés du départ.
+        private static List<string> PorteEnQuittantLeDernierLieu(RecitDeRun recit)
+        {
+            var porte = new Dictionary<string, string>();
+            SalleJouee? salle = recit.Salles.Count > 0 ? recit.Salles[recit.Salles.Count - 1] : null;
+            HalteJouee? halte = recit.Haltes.Count > 0 ? recit.Haltes[recit.Haltes.Count - 1] : null;
+            if (halte != null && (salle == null || halte.ApresSerie >= salle.Serie))
+            {
+                foreach (Objet objet in halte.EquipementEnArrivant)
+                {
+                    porte[objet.Emplacement] = objet.Nom;
+                }
+                var avantLAchat = new Dictionary<string, string?>();
+                foreach (OperationDEtal operation in halte.Operations)
+                {
+                    string emplacement = operation.Objet.Emplacement;
+                    if (operation.Nature == NatureDOperation.Achat)
+                    {
+                        avantLAchat[emplacement] = porte.TryGetValue(emplacement, out string? ancien) ? ancien : null;
+                        porte[emplacement] = operation.Objet.Nom;
+                    }
+                    else if (avantLAchat.TryGetValue(emplacement, out string? ancien) && ancien != null)
+                    {
+                        porte[emplacement] = ancien;
+                    }
+                    else
+                    {
+                        porte.Remove(emplacement);
+                    }
+                }
+            }
+            else if (salle != null)
+            {
+                foreach (Objet objet in salle.EquipementAvant)
+                {
+                    porte[objet.Emplacement] = objet.Nom;
+                }
+                if (salle.Donne != null && salle.Equipe)
+                {
+                    porte[salle.Donne.Emplacement] = salle.Donne.Nom;
+                }
+            }
+            else
+            {
+                foreach (Objet objet in recit.GardesAuDepart)
+                {
+                    porte[objet.Emplacement] = objet.Nom;
+                }
+            }
+            return new List<string>(porte.Values);
         }
 
         // Les noms des objets que le seuil et les portes peuvent tirer : le répertoire du départ, ou tout le butin quand le

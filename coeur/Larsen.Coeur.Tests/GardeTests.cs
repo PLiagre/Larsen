@@ -288,6 +288,27 @@ namespace Larsen.Coeur.Tests
             DoitVoir(plan, butin, RunsDEssai.Copie(recit, haltes: recit.Haltes.Select((x, i) => i == 0 ? halte : x)), "objet gardé");
         }
 
+        // Une run tombée dont le récit dit, avec l'objet gardé, que le héros portait à la fin un objet qu'aucune salle ni
+        // aucune halte ne lui a laissé : l'épreuve le voit, même quand les deux sont faussés ensemble.
+        [Test]
+        public void UneChuteQuiGardeUnObjetJamaisPorteEstVue()
+        {
+            PlanDeRun plan = RunsDEssai.Plan();
+            Butin butin = RunsDEssai.Butin();
+            var run = new Run(plan, butin, 5);
+            Avancer(run, 6);
+            run.Mourir();
+            RecitDeRun recit = run.Recit;
+            Assert.That(recit.Fin, Is.EqualTo(FinDeRun.Morte));
+            Assert.That(EpreuveDeLaRun.Verifier(plan, butin, recit), Is.Empty, "le récit de départ doit être juste");
+            Objet jamaisPorte = butin.Objets.First(o => !recit.PorteALaFin.Contains(o) && recit.PorteALaFin.All(p => p.Emplacement != o.Emplacement || p.Rarete <= o.Rarete));
+            Objet[] faux = recit.PorteALaFin.Where(o => o.Emplacement != jamaisPorte.Emplacement).Append(jamaisPorte).ToArray();
+
+            IReadOnlyList<string> fautes = EpreuveDeLaRun.Verifier(plan, butin, RunsDEssai.Copie(recit, porteALaFin: faux, gardes: new[] { jamaisPorte }));
+
+            Assert.That(fautes, Has.Some.Contain("ses salles et ses haltes donnent"), string.Join(" | ", fautes));
+        }
+
         [Test]
         public void UnGardeNonPorteEnTropOuAbsentAuDepartEstVu()
         {

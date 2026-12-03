@@ -143,15 +143,17 @@ namespace Larsen.Coeur.Tests
 
         // Rouge d'abord : sur deux cents graines, la première run d'un joueur, puis la suivante partie de l'état qu'elle
         // laisse (un répertoire grandi, un objet gardé), ne posent sur un seuil que des objets du répertoire de leur
-        // départ, sans les gardés, et chaque porte « objet » promet un emplacement qui en a encore un de libre. Un
-        // échantillon sans objet nouveau à l'étal, sans porte « objet » ou sans objet gardé ne prouve rien.
+        // départ, sans les gardés, et chaque porte « objet » promet un emplacement qui en a encore un de libre. La
+        // seconde run pose aussi sur un seuil des objets que la première a rencontrés : sans eux, un cœur qui tirerait
+        // toujours dans le départ du butin passerait. Un échantillon sans objet nouveau à l'étal, sans porte « objet »
+        // ou sans objet gardé ne prouve rien.
         [Test]
         public void SurDeuxCentsGrainesAucunSeuilNiAucunePorteNeSortDuRepertoireDuDepart()
         {
             PlanDeRun plan = RunsDEssai.Plan();
             Butin butin = RunsDEssai.Butin();
             Assert.That(butin.Depart, Has.Count.LessThan(butin.Objets.Count), "le fichier d'essai connaît tout au départ : le test ne prouve rien");
-            int donnes = 0, portesObjet = 0, nouveaux = 0, runsAvecUnGarde = 0;
+            int donnes = 0, portesObjet = 0, nouveaux = 0, runsAvecUnGarde = 0, rencontresDonnees = 0;
 
             for (ulong graine = 1; graine <= DeuxCents; graine++)
             {
@@ -171,6 +173,7 @@ namespace Larsen.Coeur.Tests
                         {
                             donnes++;
                             Assert.That(tirables, Does.Contain(salle.Donne), $"{ou}, {salle.Nom} : {salle.Donne.Nom} est donné hors du répertoire du départ");
+                            rencontresDonnees += run == seconde && !butin.Depart.Contains(salle.Donne) ? 1 : 0;
                         }
                         IReadOnlyList<Objet> reserves = salle.Donne == null ? new Objet[0] : new[] { salle.Donne };
                         foreach (PorteDeRun porte in salle.Portes.Where(p => p.Recompense?.Nature == NatureDeRecompense.Objet))
@@ -197,6 +200,7 @@ namespace Larsen.Coeur.Tests
             Assert.That(portesObjet, Is.GreaterThan(0), "aucune porte « objet »");
             Assert.That(nouveaux, Is.GreaterThan(0), "aucun objet nouveau dressé à l'étal : l'étal ne tire pas hors du répertoire");
             Assert.That(runsAvecUnGarde, Is.GreaterThan(0), "aucune run partie avec un objet gardé");
+            Assert.That(rencontresDonnees, Is.GreaterThan(0), "aucun seuil de la seconde run ne pose un objet rencontré à la première : ce que l'étal fait connaître ne devient jamais donnable");
         }
 
         // Une run qui tire dans tout le butin (la même graine, sur le fichier d'objets sans sa ligne `depart`), jugée
@@ -369,7 +373,7 @@ namespace Larsen.Coeur.Tests
         {
             PlanDeRun plan = RunsDEssai.Plan();
             Butin butin = RunsDEssai.Butin();
-            int chutes = 0, victoires = 0, rencontres = 0, completes = 0, incompletes = 0;
+            int chutes = 0, victoires = 0, rencontres = 0, completes = 0, incompletes = 0, rencontresDonnees = 0, portesDeRencontre = 0;
 
             for (ulong graine = 1; graine <= 20; graine++)
             {
@@ -387,6 +391,9 @@ namespace Larsen.Coeur.Tests
                     chutes += recit.Fin == FinDeRun.Morte ? 1 : 0;
                     victoires += recit.Fin == FinDeRun.Finie ? 1 : 0;
                     rencontres += recit.Rencontres.Count;
+                    // Un objet posé sur un seuil hors du départ du butin n'a pu être connu que par l'étal d'une run d'avant.
+                    rencontresDonnees += recit.Salles.Count(s => s.Donne != null && !butin.Depart.Contains(s.Donne));
+                    portesDeRencontre += recit.Salles.Count(s => s.Promesse.Nature == NatureDeRecompense.Objet && s.Donne != null && !butin.Depart.Contains(s.Donne));
                     if (complete < 0 && recit.Repertoire!.Union(recit.Rencontres).Distinct().Count() == butin.Objets.Count)
                     {
                         complete = k + 1;
@@ -408,6 +415,8 @@ namespace Larsen.Coeur.Tests
             Assert.That(chutes, Is.GreaterThan(0), "aucune chute");
             Assert.That(victoires, Is.GreaterThan(0), "aucune victoire");
             Assert.That(rencontres, Is.GreaterThan(0), "aucune rencontre");
+            Assert.That(rencontresDonnees, Is.GreaterThan(0), "aucun seuil ne pose un objet rencontré à une run d'avant");
+            Assert.That(portesDeRencontre, Is.GreaterThan(0), "aucune porte ne donne un objet rencontré à une run d'avant");
             Assert.That(completes, Is.GreaterThan(0), "aucune suite ne rend le répertoire complet");
             Assert.That(incompletes, Is.GreaterThan(0), "toutes les suites rendent le répertoire complet : le -1 n'est jamais éprouvé");
         }
@@ -426,7 +435,7 @@ namespace Larsen.Coeur.Tests
         }
 
         // Une suite juste, faussée : un répertoire qui perd un objet, un objet d'étal oublié à la run suivante, des
-        // rencontres oubliées.
+        // rencontres oubliées, une première run hors du départ, un répertoire qui gagne un objet jamais dressé.
         [Test]
         public void UneSuiteFausseeEstVue()
         {
@@ -451,6 +460,14 @@ namespace Larsen.Coeur.Tests
                 Has.Some.Contain("dressé à un étal").And.Contain(rencontre.Nom));
             Assert.That(Fautes(Avec(k, RunsDEssai.Copie(avant.Recit, rencontres: new Objet[0]))), Has.Some.Contain("rencontré"));
             Assert.That(Fautes(Avec(0, RunsDEssai.Copie(suite.Runs[0].Recit, repertoire: butin.Objets))), Has.Some.Contain("ne part pas du départ"));
+
+            // Un répertoire qui gagne un objet qu'aucun étal de la run d'avant n'a dressé.
+            int incomplet = suite.Runs.ToList().FindIndex(r => r.Numero > 1 && r.Recit.Repertoire!.Count < butin.Objets.Count);
+            Assert.That(incomplet, Is.GreaterThan(0), "aucune run après la première n'a un répertoire incomplet : le test ne prouve rien");
+            RunDeLaSuite courte = suite.Runs[incomplet];
+            Objet inconnu = butin.Objets.First(o => !courte.Recit.Repertoire!.Contains(o));
+            Assert.That(Fautes(Avec(incomplet, RunsDEssai.Copie(courte.Recit, repertoire: courte.Recit.Repertoire!.Append(inconnu).ToArray()))),
+                Has.Some.Contain("gagne").And.Contain(inconnu.Nom));
         }
 
         // Trois runs chaînées, chacune tombée dans sa première salle : aucun objet n'est donné, la suite ne prouve rien.
