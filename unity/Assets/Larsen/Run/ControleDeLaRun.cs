@@ -75,6 +75,8 @@ namespace Larsen
         public event Action<int> LaBourseAGagne;
         // Une porte vient d'être passée : la run est dans la salle suivante, à la halte ou finie.
         public event Action UnePorteEstPassee;
+        // La run vient de partir, sa première salle chargée : à cette image.
+        public event Action UneRunEstPartie;
 
         readonly Dictionary<string, TextAsset> fichiersDesSalles = new Dictionary<string, TextAsset>();
         PlanDeRun plan;
@@ -475,7 +477,11 @@ namespace Larsen
             dernierEchantillon = horloge.EchantillonsDeTousLesMorceaux;
             Departs++;
             DonnerLesChiffres(run.Chiffres);
-            if (salle.Charger(fichiersDesSalles[run.Salle])) return true;
+            if (salle.Charger(fichiersDesSalles[run.Salle]))
+            {
+                UneRunEstPartie?.Invoke();
+                return true;
+            }
             run = null;
             dernierEchantillon = -1;
             DonnerLesChiffres(ChiffresDesContraintes.Aucune);

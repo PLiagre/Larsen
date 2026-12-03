@@ -7,6 +7,7 @@ using Larsen.Coeur;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.TestTools;
 
 namespace Larsen.Tests
@@ -26,6 +27,11 @@ namespace Larsen.Tests
     //     prise ; un coup de contact (2 puis 1) et de lourd (3 puis 2), rien pour un coup qui ne coûte rien, 1 hors d'une
     //     run ; un héros à 1 point qui entre à la halte (3 puis 5) ; la deuxième vague de `serie-3-salle-4` (6 temps après
     //     la première, puis 12).
+    //   - Les pierres devant le cercle, par la manette simulée : sans victoire, aucune, et le bouton ne fait rien ; avec une
+    //     victoire, une par contrainte, dans l'ordre du fichier, hors de portée de la place de départ ; le bouton prend
+    //     puis laisse la contrainte de la pierre à portée, l'allume puis l'éteint, sonne une note chaque fois et
+    //     l'enregistre, sans nourrir ni le combo ni l'ultime ; elles se retirent à l'image du départ et reviennent à la
+    //     relance, allumées comme avant.
     //   - Le fichier du joueur : une contrainte que le fichier de run ne déclare plus est ignorée et dite au journal ; un
     //     fichier d'avant les victoires et les contraintes se lit tel quel, son répertoire et son objet gardé compris.
     public class ContraintesEnSceneTests : RunEnSceneEnEssai
@@ -47,6 +53,73 @@ namespace Larsen.Tests
         }
 
         static string[] Noms(IEnumerable<Contrainte> contraintes) => contraintes.Select(c => c.Nom).ToArray();
+
+        Gamepad manette;
+        PierresDesContraintes pierres;
+
+        // La scène d'essai de la run, plus la manette simulée, et les pierres des contraintes reliées comme
+        // celles de l'arène.
+        public override void Setup()
+        {
+            base.Setup();
+            manette = InputSystem.AddDevice<Gamepad>();
+            // Hors du jeu lancé, le héros n'active pas ses entrées de lui-même.
+            controle.Entrees.Activer();
+            pierres = Poser(new GameObject("Pierres d'essai")).AddComponent<PierresDesContraintes>();
+            pierres.reglages = reglagesDeLaRun;
+            pierres.run = run;
+            pierres.heros = controle;
+            pierres.seuil = seuil;
+            pierres.salle = salle;
+            pierres.boss = boss;
+            pierres.horloge = horloge;
+            pierres.matiere = salle.matiereDuCercle;
+            pierres.Brancher();
+        }
+
+        public override void TearDown()
+        {
+            controle.Entrees.Dispose();
+            base.TearDown();
+        }
+
+        // Une image jouée par le héros, puis par les pierres, dans l'ordre du jeu.
+        void ImageDesPierres()
+        {
+            controle.JouerUneImage(IMAGE_S);
+            pierres.Actualiser();
+        }
+
+        // Le bouton d'équipement de la manette pressé une image, puis relâché.
+        void PresserEquiper()
+        {
+            Press(manette.buttonEast);
+            ImageDesPierres();
+            Release(manette.buttonEast);
+            ImageDesPierres();
+        }
+
+        // Le héros posé sur la pierre de la contrainte `nom`.
+        void AllerALaPierre(string nom)
+        {
+            controle.Placer(pierres.PositionDe(nom) + Vector3.up);
+            Physics.SyncTransforms();
+            Assert.That(pierres.NomAPortee(), Is.EqualTo(nom), "le héros sur la pierre « " + nom + " » ne l'a pas à portée");
+        }
+
+        // Les pierres se voient chacune, allumées quand leur contrainte est prise, éteintes sinon.
+        void LesPierresSontAllumeesSelon(string ou, params string[] prises)
+        {
+            Assert.That(pierres.Dressees, Is.True, ou + " : les pierres ne sont pas dressées");
+            foreach (var nom in pierres.Noms)
+            {
+                Assert.That(pierres.FormeVisible(nom), Is.True, ou + " : la pierre « " + nom + " » ne se voit pas");
+                var attendue = prises.Contains(nom) ? reglagesDeLaRun.couleurDUnePierreAllumee : reglagesDeLaRun.couleurDUnePierreEteinte;
+                // La couleur relue sur le rendu passe par des flottants : elle se compare au millième.
+                var lue = (Vector4)pierres.CouleurDe(nom);
+                Assert.That(Vector4.Distance(lue, attendue), Is.LessThan(1e-3f), ou + " : la pierre « " + nom + " » devrait être " + (prises.Contains(nom) ? "allumée" : "éteinte") + ", elle est " + lue);
+            }
+        }
 
         Objet Nomme(string nom)
         {
@@ -419,6 +492,110 @@ namespace Larsen.Tests
             }
             Assert.That(departs[1].Cause, Is.EqualTo(CauseDuDepart.Temps), "la deuxième vague n'est pas partie par ses temps : le relevé ne prouve rien");
             Assert.That(departs[1].Temps - departs[0].Temps, Is.EqualTo(ecart), "la deuxième vague de serie-3-salle-4 ne part pas " + ecart + " temps après la première");
+        }
+
+        // ------------------------------- les pierres devant le cercle
+
+        // Rouge d'abord : sans victoire, aucune pierre ne se dresse, et le bouton d'équipement pressé là où se tiendrait une
+        // pierre ne prend rien, ne sonne rien et ne change pas le fichier.
+        [Test]
+        public void SansVictoireAucunePierreEtLeBoutonNeFaitRien()
+        {
+            string chemin = UtiliserUnFichierDuJoueur(Etat(0));
+            string avant = File.ReadAllText(chemin);
+            ImageDesPierres();
+            Assert.That(pierres.Dressees, Is.False, "les pierres se dressent sans victoire");
+            Assert.That(pierres.Noms, Is.Empty);
+            Assert.That(pierres.GetComponentsInChildren<MeshRenderer>(false), Is.Empty, "une pierre se voit sans victoire");
+
+            var depart = run.PlaceDeDepart;
+            var places = PierresDesContraintes.Places(reglagesDeLaRun, depart, MarchandDeLaHalte.MilieuDesPortes(salle, depart), MarchandDeLaHalte.SolDe(salle), run.Plan.Contraintes.Count);
+            Assert.That(places, Has.Count.EqualTo(4), "le fichier de run du jeu ne déclare pas quatre contraintes : le test ne prouve rien");
+            controle.Placer(places[1] + Vector3.up);
+            Physics.SyncTransforms();
+            PresserEquiper();
+            Assert.That(pierres.Basculements, Is.EqualTo(0), "le bouton prend une contrainte sans victoire");
+            Assert.That(pierres.NotesJouees, Is.EqualTo(0), "une note sonne sans victoire");
+            Assert.That(run.Contraintes, Is.Empty);
+            Assert.That(File.ReadAllText(chemin), Is.EqualTo(avant), "le bouton change le fichier sans victoire");
+        }
+
+        // Rouge d'abord : avec une victoire, une pierre se dresse par contrainte du fichier de run, dans son ordre, chacune à
+        // sa place, toutes éteintes ; le héros à sa place de départ n'en a aucune à portée.
+        [Test]
+        public void AvecUneVictoireUnePierreParContrainteDansLOrdreDuFichier()
+        {
+            UtiliserUnFichierDuJoueur(Etat(1));
+            ImageDesPierres();
+            Assert.That(pierres.Noms, Is.EqualTo(Noms(run.Plan.Contraintes)), "les pierres ne sont pas une par contrainte, dans l'ordre du fichier");
+            Assert.That(pierres.Noms, Has.Count.EqualTo(4));
+            LesPierresSontAllumeesSelon("avant le cercle");
+            var depart = run.PlaceDeDepart;
+            var places = PierresDesContraintes.Places(reglagesDeLaRun, depart, MarchandDeLaHalte.MilieuDesPortes(salle, depart), MarchandDeLaHalte.SolDe(salle), 4);
+            for (int i = 0; i < 4; i++)
+                Assert.That(Vector3.Distance(pierres.PositionDe(pierres.Noms[i]), places[i]), Is.LessThan(1e-4f), "la pierre " + i + " n'est pas à sa place");
+            Assert.That(pierres.NomAPortee(), Is.Null, "le héros à sa place de départ a déjà une pierre à portée");
+        }
+
+        // Rouge d'abord : devant la deuxième pierre, le bouton d'équipement prend « coups lourds » : la pierre s'allume, la note
+        // de la prise sonne, le fichier l'enregistre. Pressé encore, il la laisse : la pierre s'éteint, la note de l'abandon
+        // sonne, le fichier ne la porte plus. Ni le combo ni l'ultime ne bougent ; hors de portée, rien.
+        [Test]
+        public void LeBoutonPrendPuisLaisseUneContrainteSurSaPierre()
+        {
+            string chemin = UtiliserUnFichierDuJoueur(Etat(1));
+            ImageDesPierres();
+            Assert.That(pierres.Noms[1], Is.EqualTo(COUPS_LOURDS), "la deuxième pierre n'est pas celle des coups lourds");
+
+            AllerALaPierre(COUPS_LOURDS);
+            PresserEquiper();
+            Assert.That(pierres.Basculements, Is.EqualTo(1), "le bouton ne prend pas la contrainte de la pierre");
+            Assert.That(run.EstPrise(COUPS_LOURDS), Is.True);
+            Assert.That(Relire(chemin).Contraintes, Is.EqualTo(new[] { COUPS_LOURDS }), "la contrainte prise ne s'enregistre pas tout de suite");
+            Assert.That(pierres.NotesJouees, Is.EqualTo(1), "aucune note ne sonne à la prise");
+            Assert.That(pierres.DerniereNotePrise, Is.True, "la note jouée n'est pas celle de la prise");
+            LesPierresSontAllumeesSelon("après la prise", COUPS_LOURDS);
+
+            PresserEquiper();
+            Assert.That(pierres.Basculements, Is.EqualTo(2), "le bouton ne laisse pas la contrainte de la pierre");
+            Assert.That(run.EstPrise(COUPS_LOURDS), Is.False);
+            Assert.That(Relire(chemin).Contraintes, Is.Empty, "la contrainte laissée ne s'enregistre pas tout de suite");
+            Assert.That(pierres.NotesJouees, Is.EqualTo(2), "aucune note ne sonne à l'abandon");
+            Assert.That(pierres.DerniereNotePrise, Is.False, "la note jouée n'est pas celle de l'abandon");
+            LesPierresSontAllumeesSelon("après l'abandon");
+            Assert.That(combo.Valeur, Is.EqualTo(0), "le bouton des pierres nourrit le combo");
+            Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(0), "le bouton des pierres charge l'ultime");
+
+            controle.Placer(run.PlaceDeDepart);
+            Physics.SyncTransforms();
+            Assert.That(pierres.NomAPortee(), Is.Null);
+            PresserEquiper();
+            Assert.That(pierres.Basculements, Is.EqualTo(2), "le bouton hors de portée prend une contrainte");
+            Assert.That(run.Contraintes, Is.Empty);
+        }
+
+        // Rouge d'abord : les pierres se retirent à l'image où la run part, et la run part avec la contrainte prise ; le héros
+        // tombé, la relance les dresse de nouveau, allumées comme avant.
+        [Test]
+        public void LesPierresSeRetirentAuDepartEtReviennentALaRelanceAllumeesCommeAvant()
+        {
+            UtiliserUnFichierDuJoueur(Etat(1, COUPS_LOURDS));
+            ImageDesPierres();
+            LesPierresSontAllumeesSelon("avant le cercle", COUPS_LOURDS);
+
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            Assert.That(run.Partie, Is.True);
+            Assert.That(pierres.Dressees, Is.False, "les pierres ne se retirent pas à l'image où la run part");
+            Assert.That(pierres.GetComponentsInChildren<MeshRenderer>(false), Is.Empty, "une pierre se voit encore pendant la run");
+            Assert.That(Noms(run.Run.Contraintes), Is.EqualTo(new[] { COUPS_LOURDS }), "la run ne part pas avec la contrainte prise");
+            ImageDesPierres();
+            Assert.That(pierres.Dressees, Is.False, "les pierres se dressent pendant la run");
+
+            controle.Recevoir(controle.PointsDeVie);
+            Image(atteint + PAS);
+            relance.Relancer();
+            ImageDesPierres();
+            LesPierresSontAllumeesSelon("après la relance", COUPS_LOURDS);
         }
 
         // ------------------------------- le fichier du joueur

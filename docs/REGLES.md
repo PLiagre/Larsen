@@ -6422,6 +6422,46 @@ contraintes et ses poids égaux à ceux de l'essai.
 | `butin 2` | 30 | 50 | 20 |
 | `butin 3` | 15 | 60 | 25 |
 
+### Les contraintes en scène
+
+`PierresDesContraintes` (`unity/Assets/Larsen/Run/`) dresse devant le cercle une
+pierre par contrainte du fichier de run du jeu, et le bouton d'équipement les
+prend ou les laisse (« Les contraintes »).
+
+- **Quand.** Les pierres n'existent que si l'état du joueur compte au moins une
+  victoire (`ControleDeLaRun.PeutChoisirDesContraintes`). Elles se dressent tant
+  que la run n'est pas partie et que le boss n'est pas engagé par son cercle,
+  comme le cercle du boss se montre ; elles se retirent à l'image où la run part
+  (`ControleDeLaRun.UneRunEstPartie`) et reviennent à la relance, allumées comme
+  l'état le dit. Tant que le boss n'a jamais été battu au bout d'une run, rien ne
+  change devant le cercle.
+- **Où.** Une pierre par contrainte, dans l'ordre du fichier, de gauche à droite
+  pour qui regarde les portes : en rang, `distanceDesPierres` derrière la place de
+  départ du héros, à l'opposé des portes, à `ecartEntreLesPierres` l'une de
+  l'autre, au sol du cercle de départ (`PierresDesContraintes.Places`). Dans
+  l'arène, elles se tiennent entre le cercle de départ et le cercle du boss, sans
+  couper ni l'un ni l'autre, ni le mannequin, ni la place de départ, ni l'étal ; le
+  héros à sa place de départ n'en a aucune à portée, il s'en approche.
+- **Comment elles se voient.** Chaque pierre est une forme simple, sans collision
+  ni ombre portée, de `largeurDUnePierre` le long du rang, `hauteurDUnePierre` de
+  haut et `epaisseurDUnePierre` en travers : allumée (`couleurDUnePierreAllumee`)
+  quand sa contrainte est prise, éteinte (`couleurDUnePierreEteinte`) sinon. Ses
+  deux couleurs sont froides, jamais celle du danger. Depuis la place de départ,
+  aux quatre tailles d'écran, chacune se voit en entier, sous aucun écran, sans
+  couvrir le héros.
+- **Le bouton.** La pierre la plus proche du héros, à plat, à `rayonDuButin` au
+  plus (le rayon du seuil), est à portée. Le bouton d'équipement, le même qu'au
+  seuil, pressé à cette image prend sa contrainte, ou la laisse si elle est prise
+  (`ControleDeLaRun.Basculer`) : la pierre s'allume ou s'éteint, une note de
+  synthèse sonne tout de suite (`frequenceDeLaNotePrise` à la prise,
+  `frequenceDeLaNoteLaissee` à l'abandon), et le fichier du joueur l'enregistre.
+  Hors de portée, entrées coupées (la pause), combat suspendu ou héros tombé, il
+  ne fait rien. Ce n'est pas un geste : ni combo, ni ultime. Sans victoire, le
+  bouton pressé là où se tiendrait une pierre ne fait rien.
+- **La run** part avec les contraintes prises et les garde jusqu'à sa fin ; le
+  choix reste d'une run à l'autre, et quand on quitte le jeu (« Le fichier du
+  joueur »).
+
 ### La bourse à l'écran
 
 `BourseDuHeros` écrit « 40 cuivre » à `ecartALaDroiteDesCases` à droite des cases
@@ -6550,9 +6590,19 @@ test garde ce tableau égal à l'asset.
 | écart entre deux objets de l'étal, de centre à centre | `ecartEntreLesObjetsDeLEtal` | 3 m |
 | épaisseur du plateau de l'étal | `epaisseurDuPlateau` | 0,1 m |
 | débord du plateau autour des objets | `debordDuPlateau` | 0,4 m |
+| de la place de départ au milieu du rang des pierres, à l'opposé des portes | `distanceDesPierres` | 2 m |
+| écart entre deux pierres, de centre à centre | `ecartEntreLesPierres` | 1,1 m |
+| largeur d'une pierre, le long du rang | `largeurDUnePierre` | 0,5 m |
+| hauteur d'une pierre | `hauteurDUnePierre` | 1,2 m |
+| épaisseur d'une pierre, en travers du rang | `epaisseurDUnePierre` | 0,3 m |
+| note qui sonne quand une contrainte est prise | `frequenceDeLaNotePrise` | 783,99 Hz |
+| note qui sonne quand une contrainte est laissée | `frequenceDeLaNoteLaissee` | 392 Hz |
+| rapport du partiel des notes des pierres | `rapportDuPartielDesPierres` | 1,5 × la note |
+| durée d'une note des pierres | `dureeDeLaNoteDesPierres` | 0,3 s |
+| volume d'une note des pierres | `volumeDeLaNoteDesPierres` | 0,5 de la pleine échelle |
 
-Les couleurs du compteur, des mots des portes et du plateau de l'étal sont
-froides, jamais celle du danger.
+Les couleurs du compteur, des mots des portes, du plateau de l'étal et des
+pierres, éteintes et allumées, sont froides, jamais celle du danger.
 
 ### Ses preuves
 

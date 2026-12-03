@@ -27,6 +27,10 @@ namespace Larsen.Tests
     //     puis devant chaque objet : chaque forme projetée se voit dans l'écran, sous aucun écran (carte comprise), et ne
     //     couvre pas le héros ; à la place de départ, pas non plus le disque autour de lui. Un objet posé sur la Vie, la
     //     carte, la bourse, le héros ou hors de l'écran est vu fautif.
+    //   - Les pierres des contraintes, posées comme elles se posent (`PierresDesContraintes.Places`), le héros à sa place de
+    //     départ : chaque pierre se voit en entier dans l'écran, sous aucun écran (carte comprise), sans couvrir le héros ;
+    //     au sol, aucune ne coupe les deux cercles, le mannequin, la place de départ ni l'étal, ni n'est à portée dès la
+    //     place de départ. Une pierre posée sur un de ces obstacles est vue fautive.
     //   - `Placer` est prouvée seule, sur de petits rectangles : le centre sur le point, ramené dans l'écran à la marge, descendu
     //     sous l'interface, faux quand rien ne tient.
     //   - L'écran de fin est un écran modal au milieu de l'image, comme celui de la mort : il couvre le héros, on ne lui
@@ -430,6 +434,155 @@ namespace Larsen.Tests
 
                 var dehors = PlaceDeLaCarteEtDesCasesTests.Fautes("l'objet", new Rect(LARGEUR - livre.width / 2, livre.y, livre.width, livre.height), zones, pivot, autour, LARGEUR, HAUTEUR);
                 Assert.That(dehors.Any(f => f.Contains("sort de l'écran")), Is.True, "un objet qui sort de l'écran n'est pas vu : " + string.Join("\n", dehors));
+            });
+        }
+
+        // ------------------------------- les pierres des contraintes
+
+        // Le nombre de contraintes du fichier de run du jeu : une pierre par contrainte.
+        static int NombreDeContraintes()
+        {
+            var plan = PlanDeRun.LireFichier(System.IO.Path.Combine(Application.dataPath, "Larsen", "Run", "RunDuJeu.txt"));
+            Assert.That(plan.Contraintes.Count, Is.GreaterThan(0), "le fichier de run du jeu ne déclare aucune contrainte : la preuve ne prouve rien");
+            return plan.Contraintes.Count;
+        }
+
+        // Les places des pierres devant le cercle de la scène, posées comme les pierres les posent.
+        internal List<Vector3> PlacesDesPierres(ControleDeLaSalle salle, Vector3 depart, int nombre) =>
+            PierresDesContraintes.Places(reglagesDeLaRun, depart, MarchandDeLaHalte.MilieuDesPortes(salle, depart), MarchandDeLaHalte.SolDe(salle), nombre);
+
+        // Les trois axes d'une pierre : le long du rang, debout, en travers du rang (vers les portes).
+        static (Vector3 long_, Vector3 travers) AxesDUnePierre(ControleDeLaSalle salle, Vector3 depart)
+        {
+            var vers = MarchandDeLaHalte.VersLesPortes(depart, MarchandDeLaHalte.MilieuDesPortes(salle, depart));
+            return (Vector3.Cross(Vector3.up, vers), vers);
+        }
+
+        // Le rectangle d'écran de la pierre posée sur `place` : les huit coins de sa forme, debout, de sa largeur le long du
+        // rang, de sa hauteur et de son épaisseur en travers, projetés par la caméra.
+        internal Rect RectangleDUnePierre(Camera vue, ControleDeLaSalle salle, Vector3 depart, Vector3 place, int largeur, int hauteur)
+        {
+            var (long_, travers) = AxesDUnePierre(salle, depart);
+            var centre = place + Vector3.up * (reglagesDeLaRun.hauteurDUnePierre / 2);
+            float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
+            foreach (int sx in new[] { -1, 1 })
+                foreach (int sy in new[] { -1, 1 })
+                    foreach (int sz in new[] { -1, 1 })
+                    {
+                        var coin = centre + long_ * (sx * reglagesDeLaRun.largeurDUnePierre / 2) + Vector3.up * (sy * reglagesDeLaRun.hauteurDUnePierre / 2)
+                            + travers * (sz * reglagesDeLaRun.epaisseurDUnePierre / 2);
+                        Assert.That(vue.worldToCameraMatrix.MultiplyPoint(coin).z, Is.LessThan(-vue.nearClipPlane), "une pierre est derrière la caméra");
+                        var point = PanneauDesCommandes.PointALEcran(vue, largeur, hauteur, coin);
+                        xMin = Mathf.Min(xMin, point.x);
+                        yMin = Mathf.Min(yMin, point.y);
+                        xMax = Mathf.Max(xMax, point.x);
+                        yMax = Mathf.Max(yMax, point.y);
+                    }
+            return Rect.MinMaxRect(xMin, yMin, xMax, yMax);
+        }
+
+        // Le héros à sa place de départ : chaque pierre se voit en entier dans l'écran, sous aucun écran (la Vie, l'Ultime, le
+        // bandeau, la rangée du combo, les cases, la bourse, la carte qui se montre devant une pierre), et ne couvre ni le
+        // héros, ni ses pieds, ni sa tête. Les pierres se tiennent entre les deux cercles, près du héros : son disque de sol
+        // couvre déjà les cercles, il n'est pas une zone qu'elles évitent.
+        [TestCase(1280, 720, TestName = "LesPierresSeVoientEnEntier_1280x720")]
+        [TestCase(1600, 900, TestName = "LesPierresSeVoientEnEntier_1600x900")]
+        [TestCase(1920, 1080, TestName = "LesPierresSeVoientEnEntier_1920x1080")]
+        [TestCase(1280, 800, TestName = "LesPierresSeVoientEnEntier_1280x800_SteamDeck")]
+        public void LesPierresSeVoientEnEntierDepuisLaPlaceDeDepartSousAucunEcranSansCouvrirLeHeros(int largeur, int hauteur)
+        {
+            int nombre = NombreDeContraintes();
+            Assert.That(reglagesDeLaRun.hauteurDUnePierre, Is.GreaterThan(0), "une pierre n'a pas de hauteur : la preuve ne prouve rien");
+            int vues = 0;
+            SurLaScene(largeur, hauteur, (salle, seuil, depart) => depart, (vue, salle, depart, pivot, autour) =>
+            {
+                var places = PlacesDesPierres(salle, depart, nombre);
+                var zones = ZonesSurLEtal(largeur, hauteur);
+                var fautes = new List<string>();
+                for (int i = 0; i < places.Count; i++)
+                {
+                    var rectangle = RectangleDUnePierre(vue, salle, depart, places[i], largeur, hauteur);
+                    Assert.That(rectangle.width, Is.GreaterThan(0), "la pierre " + i + " n'a pas de taille à l'écran : la preuve ne prouve rien");
+                    fautes.AddRange(PlaceDeLaCarteEtDesCasesTests.Fautes("la pierre " + i, rectangle, zones, pivot, autour.Take(2).ToList(), largeur, hauteur));
+                    vues++;
+                }
+                Assert.That(fautes, Is.Empty, "à " + largeur + " × " + hauteur + " :\n" + string.Join("\n", fautes));
+            });
+            Assert.That(vues, Is.EqualTo(nombre), "toutes les pierres n'ont pas été vues : la preuve ne prouve rien");
+        }
+
+        // Ce qu'une pierre ne coupe jamais au sol, dans la première scène : le cercle de départ et le cercle du boss, à leur
+        // rayon, le mannequin et le héros à sa place de départ, à leur corps, et chaque objet de l'étal avec son plateau.
+        List<(string nom, Vector3 centre, float rayon)> ObstaclesAuSol(ControleDeLaSalle salle, ControleDuHeros heros, ControleDuBoss boss, Mannequin mannequin, Vector3 depart)
+        {
+            var corps = mannequin.GetComponent<Collider>();
+            Assert.That(corps, Is.Not.Null, "le mannequin n'a pas de corps");
+            var etendue = corps.bounds.extents;
+            Assert.That(Mathf.Max(etendue.x, etendue.z), Is.GreaterThan(0), "le corps du mannequin n'a pas de taille : la preuve ne prouve rien");
+            var obstacles = new List<(string nom, Vector3 centre, float rayon)>
+            {
+                ("le cercle de départ", salle.depart.position, salle.reglages.rayonDuDepart),
+                ("le cercle du boss", boss.cercle.position, salle.reglages.rayonDuDepart),
+                ("le mannequin", mannequin.transform.position, Mathf.Max(etendue.x, etendue.z)),
+                ("la place de départ", depart, heros.Corps.radius),
+            };
+            float demiEtal = (butin.tailleDeLObjet / 2 + reglagesDeLaRun.debordDuPlateau) * Mathf.Sqrt(2);
+            var etal = PlacesDeLEtal(salle, depart);
+            for (int i = 0; i < etal.Count; i++) obstacles.Add(("l'objet " + i + " de l'étal", etal[i], demiEtal));
+            return obstacles;
+        }
+
+        // Les obstacles que la forme au sol d'une pierre posée sur `place` coupe : la distance, à plat, du centre de chaque
+        // obstacle au rectangle de la pierre (sa largeur le long du rang, son épaisseur en travers) n'est pas plus grande que
+        // son rayon. Vide quand elle n'en touche aucun.
+        List<string> FautesAuSol(string quoi, Vector3 place, (Vector3 long_, Vector3 travers) axes, IEnumerable<(string nom, Vector3 centre, float rayon)> obstacles)
+        {
+            var fautes = new List<string>();
+            foreach (var (nom, centre, rayon) in obstacles)
+            {
+                var ecart = centre - place;
+                ecart.y = 0;
+                float dx = Mathf.Max(0, Mathf.Abs(Vector3.Dot(ecart, axes.long_)) - reglagesDeLaRun.largeurDUnePierre / 2);
+                float dz = Mathf.Max(0, Mathf.Abs(Vector3.Dot(ecart, axes.travers)) - reglagesDeLaRun.epaisseurDUnePierre / 2);
+                float distance = Mathf.Sqrt(dx * dx + dz * dz);
+                if (distance <= rayon) fautes.Add(quoi + " coupe " + nom + " : " + distance.ToString("0.###") + " m de lui, son rayon est " + rayon.ToString("0.###") + " m");
+            }
+            return fautes;
+        }
+
+        // Rouge d'abord : au sol de la première scène, aucune pierre ne coupe les deux cercles, le mannequin, la place de
+        // départ ni l'étal, et aucune n'est à portée du héros à sa place de départ (il s'en approche pour en prendre une).
+        // Une pierre posée au centre de chacun de ces obstacles est vue fautive.
+        [Test]
+        public void LesPierresAuSolNeCoupentNiLesCerclesNiLeMannequinNiLaPlaceDeDepartNiLEtal()
+        {
+            int nombre = NombreDeContraintes();
+            CompteurDuComboTests.DansLaScene(scene =>
+            {
+                var salle = CompteurDuComboTests.Premier<ControleDeLaSalle>(scene);
+                var heros = CompteurDuComboTests.Premier<ControleDuHeros>(scene);
+                var boss = CompteurDuComboTests.Premier<ControleDuBoss>(scene);
+                var mannequin = CompteurDuComboTests.Premier<Mannequin>(scene);
+                var depart = heros.transform.position;
+                var obstacles = ObstaclesAuSol(salle, heros, boss, mannequin, depart);
+                var axes = AxesDUnePierre(salle, depart);
+                var places = PlacesDesPierres(salle, depart, nombre);
+                Assert.That(places, Has.Count.EqualTo(nombre));
+                var fautes = new List<string>();
+                for (int i = 0; i < places.Count; i++)
+                {
+                    fautes.AddRange(FautesAuSol("la pierre " + i, places[i], axes, obstacles));
+                    var aPlat = places[i] - depart;
+                    aPlat.y = 0;
+                    if (aPlat.magnitude <= butin.rayonDuButin) fautes.Add("la pierre " + i + " est à portée du héros dès sa place de départ (" + aPlat.magnitude.ToString("0.###") + " m)");
+                }
+                Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+
+                foreach (var (nom, centre, _) in obstacles)
+                {
+                    var dessus = FautesAuSol("une pierre", centre, axes, obstacles);
+                    Assert.That(dessus.Any(f => f.Contains(nom)), Is.True, "une pierre posée sur " + nom + " n'est pas vue : " + string.Join("\n", dessus));
+                }
             });
         }
 

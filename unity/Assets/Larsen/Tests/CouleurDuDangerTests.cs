@@ -642,9 +642,9 @@ namespace Larsen.Tests
             Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(1), "une case d'objet inconnu rouge n'est pas vue");
         }
 
-        // Les quatre couleurs des réglages de la run en scène (le compteur de la bourse, le texte et le fond des mots des
-        // portes, le plateau de l'étal) sont lues, et aucune ne se lit comme le danger ; la même couleur rendue rouge serait
-        // vue.
+        // Les six couleurs des réglages de la run en scène (le compteur de la bourse, le texte et le fond des mots des
+        // portes, le plateau de l'étal, les pierres des contraintes éteintes et allumées) sont lues, et aucune ne se lit
+        // comme le danger ; la même couleur rendue rouge serait vue.
         [Test]
         public void LesCouleursDeLaRunEnSceneNeSontPasDeLaFamilleDuDanger()
         {
@@ -653,13 +653,14 @@ namespace Larsen.Tests
             Assert.That(lues.Select(l => l.ou), Is.EquivalentTo(new[]
             {
                 chemin + " couleurDuCompteur", chemin + " couleurDesMots", chemin + " couleurDuFondDesMots", chemin + " couleurDuPlateau",
+                chemin + " couleurDUnePierreEteinte", chemin + " couleurDUnePierreAllumee",
             }), "les couleurs lues ne sont pas celles des réglages de la run : le contrôle ne prouve rien");
             Assert.That(lues.Select(l => l.couleur.a), Is.All.GreaterThan(0f), "une couleur de la run est transparente : elle ne se voit pas, le contrôle ne prouve rien");
             var fautes = Fautes(lues, CouleurDuDanger());
             Assert.That(fautes, Is.Empty, "des couleurs de la run en scène se lisent comme le danger :\n" + string.Join("\n", fautes));
 
             var rouge = lues.Select(l => (l.ou, couleur: new Color(1, 0.2f, 0.1f))).ToList();
-            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "un compteur ou des mots rouges ne sont pas vus");
+            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "un compteur, des mots ou une pierre rouges ne sont pas vus");
         }
 
         // Les trois couleurs de la barre du boss (la part, le fond d'une part, la part éteinte) sont lues dans les réglages du
