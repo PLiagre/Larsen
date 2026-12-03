@@ -49,14 +49,25 @@ namespace Larsen.Coeur.Tests
 
         internal static Objet Trouve(Butin butin, string nom) => butin.Trouver(nom) ?? throw new NUnit.Framework.AssertionException($"le butin n'a pas l'objet {nom}");
 
-        /// <summary>Le récit <paramref name="r"/>, un ou plusieurs de ses champs changés.</summary>
+        /// <summary>
+        /// Le récit <paramref name="r"/>, un ou plusieurs de ses champs changés. Le lieu et le boss se recopient ; <paramref name="lieu"/>
+        /// et <paramref name="boss"/> les changent, et <paramref name="sansLieu"/> retire le lieu.
+        /// </summary>
         internal static RecitDeRun Copie(RecitDeRun r, IEnumerable<SalleJouee>? salles = null, IEnumerable<HalteJouee>? haltes = null,
             IReadOnlyList<Objet>? repertoire = null, IReadOnlyList<Objet>? gardesAuDepart = null, IReadOnlyList<Objet>? rencontres = null,
             IReadOnlyList<Objet>? porteALaFin = null, IReadOnlyList<Objet>? gardes = null, int? victoiresAuDepart = null, IReadOnlyList<string>? contraintes = null,
-            IReadOnlyList<int>? poids = null) =>
+            IReadOnlyList<int>? poids = null, string? lieu = null, bool sansLieu = false, string? boss = null) =>
             new RecitDeRun(r.Graine, (salles ?? r.Salles).ToArray(), (haltes ?? r.Haltes).ToArray(), r.Fin, r.SerieDeLaMort, r.SalleDeLaMort, r.BourseFinale,
-                r.EquipementFinal, r.Boss, repertoire ?? r.Repertoire, gardesAuDepart ?? r.GardesAuDepart, rencontres ?? r.Rencontres, porteALaFin ?? r.PorteALaFin,
-                gardes ?? r.Gardes, victoiresAuDepart ?? r.VictoiresAuDepart, contraintes ?? r.Contraintes, poids ?? r.Poids);
+                r.EquipementFinal, boss ?? r.Boss, repertoire ?? r.Repertoire, gardesAuDepart ?? r.GardesAuDepart, rencontres ?? r.Rencontres, porteALaFin ?? r.PorteALaFin,
+                gardes ?? r.Gardes, victoiresAuDepart ?? r.VictoiresAuDepart, contraintes ?? r.Contraintes, poids ?? r.Poids, sansLieu ? null : lieu ?? r.Lieu);
+
+        /// <summary>La salle <paramref name="s"/>, sous un autre nom.</summary>
+        internal static SalleJouee Renommee(SalleJouee s, string nom) =>
+            new SalleJouee(s.Serie, s.Rang, nom, s.Promesse, s.EquipementAvant, s.Donne, s.Equipe, s.CuivreGagne, s.BourseApres, s.Portes, s.PorteChoisie);
+
+        internal static string CheminDeLaRunALieux => Path.Combine(DossierDuCoeur.Racine(), "runs", "essai-lieux.txt");
+
+        internal static PlanDeRun PlanALieux() => PlanDeRun.LireFichier(CheminDeLaRunALieux);
 
         /// <summary>La salle <paramref name="s"/>, ce qu'elle donne ou ses portes changés.</summary>
         internal static SalleJouee CopieDeLaSalle(SalleJouee s, Objet? donne = null, IReadOnlyList<PorteDeRun>? portes = null) =>

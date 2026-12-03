@@ -246,7 +246,7 @@ namespace Larsen.Coeur
     /// passée, comment elle s'est terminée, et ce qui restait au héros (bourse et équipement) à la fin ; puis l'état du
     /// joueur au départ (son répertoire, ce qu'il gardait), ce que la run a rencontré, ce que le héros portait à la fin
     /// et ce qu'il en garde ; enfin les victoires du joueur au départ, les contraintes que la run a prises et les poids
-    /// des raretés qu'elle en tient. <see cref="EpreuveDeLaRun"/> le juge contre le plan.
+    /// des raretés qu'elle en tient, et le lieu où elle s'est jouée. <see cref="EpreuveDeLaRun"/> le juge contre le plan.
     /// </summary>
     public sealed class RecitDeRun
     {
@@ -300,6 +300,9 @@ namespace Larsen.Coeur
         /// </summary>
         public IReadOnlyList<int>? Poids { get; }
 
+        /// <summary>Le nom du lieu où la run s'est jouée ; <c>null</c> quand le récit ne le dit pas, pour un plan sans lieu.</summary>
+        public string? Lieu { get; }
+
         /// <summary>Vrai quand la run a vaincu son boss : elle est finie après avoir passé sa porte.</summary>
         public bool BossVaincu => Fin == FinDeRun.Finie && Boss != null;
 
@@ -313,12 +316,26 @@ namespace Larsen.Coeur
         {
         }
 
-        /// <summary>Le récit d'une run, avec les victoires du joueur au départ, les contraintes prises et les poids des raretés.</summary>
+        /// <summary>
+        /// Le récit d'une run, avec les victoires du joueur au départ, les contraintes prises et les poids des raretés, sans
+        /// lieu nommé.
+        /// </summary>
         public RecitDeRun(ulong graine, IReadOnlyList<SalleJouee> salles, IReadOnlyList<HalteJouee> haltes, FinDeRun fin, int serieDeLaMort, string? salleDeLaMort,
             int bourseFinale, IReadOnlyList<Objet> equipementFinal, string? boss, IReadOnlyList<Objet>? repertoire, IReadOnlyList<Objet>? gardesAuDepart,
             IReadOnlyList<Objet>? rencontres, IReadOnlyList<Objet>? porteALaFin, IReadOnlyList<Objet>? gardes, int victoiresAuDepart, IReadOnlyList<string> contraintes,
             IReadOnlyList<int>? poids)
+            : this(graine, salles, haltes, fin, serieDeLaMort, salleDeLaMort, bourseFinale, equipementFinal, boss, repertoire, gardesAuDepart, rencontres, porteALaFin,
+                gardes, victoiresAuDepart, contraintes, poids, null)
         {
+        }
+
+        /// <summary>Le récit d'une run, avec en plus le nom du lieu où elle s'est jouée ; <c>null</c> pour un plan sans lieu.</summary>
+        public RecitDeRun(ulong graine, IReadOnlyList<SalleJouee> salles, IReadOnlyList<HalteJouee> haltes, FinDeRun fin, int serieDeLaMort, string? salleDeLaMort,
+            int bourseFinale, IReadOnlyList<Objet> equipementFinal, string? boss, IReadOnlyList<Objet>? repertoire, IReadOnlyList<Objet>? gardesAuDepart,
+            IReadOnlyList<Objet>? rencontres, IReadOnlyList<Objet>? porteALaFin, IReadOnlyList<Objet>? gardes, int victoiresAuDepart, IReadOnlyList<string> contraintes,
+            IReadOnlyList<int>? poids, string? lieu)
+        {
+            Lieu = lieu;
             VictoiresAuDepart = victoiresAuDepart;
             Contraintes = contraintes ?? throw new ArgumentNullException(nameof(contraintes));
             Poids = poids;
@@ -343,12 +360,16 @@ namespace Larsen.Coeur
         /// promesse, ce qu'elle a donné, le cuivre et la bourse, puis ses portes et celle qui a été prise ; chaque
         /// halte avec son étal et ses prix, les achats et les reprises, puis ses portes ; le boss après la dernière
         /// halte, et son issue. Un objet d'étal hors du répertoire du départ est dit « nouveau » ; les objets gardés de la
-        /// run d'avant ouvrent le récit et ceux que la run garde le ferment, seulement quand il y en a. Deux récits égaux
-        /// donnent les mêmes lignes.
+        /// run d'avant ouvrent le récit et ceux que la run garde le ferment, seulement quand il y en a. Le lieu de la run
+        /// ouvre le récit quand il a un nom. Deux récits égaux donnent les mêmes lignes.
         /// </summary>
         public IReadOnlyList<string> Lignes()
         {
             var lignes = new List<string>();
+            if (Lieu != null)
+            {
+                lignes.Add($"lieu : {Lieu}");
+            }
             if (GardesAuDepart.Count > 0)
             {
                 lignes.Add($"porté au départ, gardé de la run d'avant : {Noms(GardesAuDepart)}");

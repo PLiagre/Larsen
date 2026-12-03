@@ -9,8 +9,8 @@ namespace Larsen.Coeur
     /// L'état d'un joueur entre deux runs : son répertoire, les objets que le seuil peut lui donner, et les
     /// objets qu'il garde, que la run suivante part en portant. Les gardés font partie du répertoire, au plus un
     /// par emplacement. Les deux listes suivent l'ordre des objets du butin. Il compte aussi les victoires du joueur
-    /// et porte les contraintes qu'il a prises pour sa prochaine run, dans l'ordre où il les a prises. L'état s'écrit
-    /// et se relit comme un texte, sans rien corriger en silence.
+    /// et porte les contraintes qu'il a prises pour sa prochaine run, dans l'ordre où il les a prises, et le lieu qu'il a
+    /// choisi pour elle. L'état s'écrit et se relit comme un texte, sans rien corriger en silence.
     /// </summary>
     /// <remarks>
     /// Le format est écrit dans docs/REGLES.md, section « Le butin », sous-section « Le répertoire ».
@@ -21,6 +21,7 @@ namespace Larsen.Coeur
         public const string CleGarde = "garde";
         public const string CleVictoires = "victoires";
         public const string CleContrainte = "contrainte";
+        public const string CleLieu = "lieu";
 
         private readonly Objet[] _repertoire;
         private readonly Objet[] _gardes;
@@ -41,6 +42,12 @@ namespace Larsen.Coeur
         public IReadOnlyList<string> Contraintes => _contraintes;
 
         /// <summary>
+        /// Le nom du lieu choisi pour la prochaine run ; <c>null</c> quand aucun n'est choisi : la run part dans le premier
+        /// lieu du fichier de run.
+        /// </summary>
+        public string? Lieu { get; }
+
+        /// <summary>
         /// Un état du butin donné, sans victoire ni contrainte. Ce qui est faux est une faute de l'appelant : un objet
         /// nul ou d'un autre butin, un répertoire vide, un objet donné deux fois, un gardé hors du répertoire, deux
         /// gardés du même emplacement.
@@ -54,10 +61,24 @@ namespace Larsen.Coeur
         /// Un état du butin donné, avec ses victoires et les contraintes prises. En plus des fautes de l'autre
         /// constructeur : des victoires négatives, une liste de contraintes nulle, une contrainte nulle, mal écrite
         /// (un nom s'écrit en lettres, chiffres, tirets et tirets bas) ou donnée deux fois, une contrainte sans
-        /// victoire (on ne prend une contrainte qu'après le premier boss vaincu).
+        /// victoire (on ne prend une contrainte qu'après le premier boss vaincu). Aucun lieu n'est choisi.
         /// </summary>
         public EtatDuJoueur(Butin butin, IEnumerable<Objet> repertoire, IEnumerable<Objet> gardes, int victoires, IEnumerable<string> contraintes)
+            : this(butin, repertoire, gardes, victoires, contraintes, null)
         {
+        }
+
+        /// <summary>
+        /// Un état du butin donné, avec ses victoires, les contraintes prises et le lieu choisi (<c>null</c> : aucun). En plus
+        /// des fautes de l'autre constructeur : un lieu mal écrit (un nom s'écrit en lettres, chiffres, tirets et tirets bas).
+        /// </summary>
+        public EtatDuJoueur(Butin butin, IEnumerable<Objet> repertoire, IEnumerable<Objet> gardes, int victoires, IEnumerable<string> contraintes, string? lieu)
+        {
+            if (lieu != null && !PlanDeRun.EstUnNom(lieu))
+            {
+                throw new ArgumentException($"le lieu « {lieu} » est mal écrit : {RegleDUnNom}", nameof(lieu));
+            }
+            Lieu = lieu;
             Butin = butin ?? throw new ArgumentNullException(nameof(butin));
             if (repertoire == null)
             {
@@ -149,8 +170,15 @@ namespace Larsen.Coeur
             {
                 throw new ArgumentNullException(nameof(noms));
             }
-            return new EtatDuJoueur(Butin, _repertoire, _gardes, Victoires, noms);
+            return new EtatDuJoueur(Butin, _repertoire, _gardes, Victoires, noms, Lieu);
         }
+
+        /// <summary>
+        /// Un état neuf, du même répertoire, des mêmes gardés, des mêmes victoires et des mêmes contraintes, qui a choisi le
+        /// lieu <paramref name="nom"/> pour sa prochaine run ; <c>null</c> retire le choix. Un nom mal écrit est refusé ; la
+        /// run juge s'il est déclaré par son fichier de run.
+        /// </summary>
+        public EtatDuJoueur ChoisirLeLieu(string? nom) => new EtatDuJoueur(Butin, _repertoire, _gardes, Victoires, _contraintes, nom);
 
         /// <summary>Vrai si l'objet est dans le répertoire ; la recherche se fait par identité.</summary>
         public bool Connait(Objet objet) => Contient(_repertoire, objet);
@@ -158,7 +186,8 @@ namespace Larsen.Coeur
         /// <summary>
         /// Écrit l'état : une ligne par objet connu, dans l'ordre du butin, <c>garde &lt;nom&gt;</c> pour un objet
         /// gardé et <c>connu &lt;nom&gt;</c> pour un autre ; puis <c>victoires &lt;n&gt;</c> au-dessus de 0 victoire ;
-        /// puis <c>contrainte &lt;nom&gt;</c> par contrainte prise, dans l'ordre. Chaque ligne finit par un saut de ligne.
+        /// puis <c>contrainte &lt;nom&gt;</c> par contrainte prise, dans l'ordre ; puis <c>lieu &lt;nom&gt;</c> quand un lieu
+        /// est choisi. Chaque ligne finit par un saut de ligne.
         /// </summary>
         public string Ecrire()
         {
@@ -175,6 +204,10 @@ namespace Larsen.Coeur
             {
                 texte.Append(CleContrainte).Append(' ').Append(nom).Append('\n');
             }
+            if (Lieu != null)
+            {
+                texte.Append(CleLieu).Append(' ').Append(Lieu).Append('\n');
+            }
             return texte.ToString();
         }
 
@@ -182,8 +215,8 @@ namespace Larsen.Coeur
         public static EtatDuJoueur Lire(string texte, Butin butin) => LireLEtat(texte, butin, null);
 
         /// <summary>
-        /// Relit un état comme <see cref="Lire(string, Butin)"/>, et refuse en plus, avec sa ligne, une contrainte que
-        /// <paramref name="plan"/> ne déclare pas.
+        /// Relit un état comme <see cref="Lire(string, Butin)"/>, et refuse en plus, avec sa ligne, une contrainte ou un lieu
+        /// que <paramref name="plan"/> ne déclare pas.
         /// </summary>
         public static EtatDuJoueur Lire(string texte, Butin butin, PlanDeRun plan)
         {
@@ -194,8 +227,8 @@ namespace Larsen.Coeur
             return LireLEtat(texte, butin, plan);
         }
 
-        // Le cœur de la lecture ; il retient la ligne de chaque contrainte pour refuser avec elle, et ne juge les noms
-        // de contrainte contre un plan que s'il est donné.
+        // Le cœur de la lecture ; il retient la ligne de chaque contrainte et du lieu pour refuser avec elle, et ne juge les
+        // noms de contrainte et de lieu contre un plan que s'il est donné.
         private static EtatDuJoueur LireLEtat(string texte, Butin butin, PlanDeRun? plan)
         {
             if (texte == null)
@@ -215,6 +248,8 @@ namespace Larsen.Coeur
             int ligneDesVictoires = 0;
             var contraintes = new List<string>();
             var lignesDesContraintes = new List<int>();
+            string? lieu = null;
+            int ligneDuLieu = 0;
             bool utile = false;
             string[] lignes = texte.TrimStart('\uFEFF').Split('\n');
             for (int i = 0; i < lignes.Length; i++)
@@ -233,9 +268,9 @@ namespace Larsen.Coeur
                 }
                 utile = true;
                 string cle = mots[0];
-                if (cle != CleConnu && cle != CleGarde && cle != CleVictoires && cle != CleContrainte)
+                if (cle != CleConnu && cle != CleGarde && cle != CleVictoires && cle != CleContrainte && cle != CleLieu)
                 {
-                    throw new EtatRefuse($"la clé « {cle} » est inconnue : un état n'a que des lignes {CleConnu}, {CleGarde}, {CleVictoires} et {CleContrainte}", numero);
+                    throw new EtatRefuse($"la clé « {cle} » est inconnue : un état n'a que des lignes {CleConnu}, {CleGarde}, {CleVictoires}, {CleContrainte} et {CleLieu}", numero);
                 }
                 if (cle == CleVictoires)
                 {
@@ -261,9 +296,24 @@ namespace Larsen.Coeur
                 }
                 if (mots.Length > 2)
                 {
-                    throw new EtatRefuse($"la ligne {cle} nomme {mots.Length - 1} {(cle == CleContrainte ? "contraintes" : "objets")} : un seul nom par ligne", numero);
+                    string choses = cle == CleContrainte ? "contraintes" : cle == CleLieu ? "lieux" : "objets";
+                    throw new EtatRefuse($"la ligne {cle} nomme {mots.Length - 1} {choses} : un seul nom par ligne", numero);
                 }
                 string nom = mots[1];
+                if (cle == CleLieu)
+                {
+                    if (!PlanDeRun.EstUnNom(nom))
+                    {
+                        throw new EtatRefuse($"le lieu « {nom} » est mal écrit : {RegleDUnNom}", numero);
+                    }
+                    if (ligneDuLieu > 0)
+                    {
+                        throw new EtatRefuse($"le lieu est donné deux fois, déjà à la ligne {ligneDuLieu}", numero);
+                    }
+                    lieu = nom;
+                    ligneDuLieu = numero;
+                    continue;
+                }
                 if (cle == CleContrainte)
                 {
                     if (!PlanDeRun.EstUnNom(nom))
@@ -323,8 +373,26 @@ namespace Larsen.Coeur
                         throw new EtatRefuse($"la contrainte « {contraintes[i]} » n'est pas dans le fichier de run : il ne la déclare pas ({Declarees(plan)})", lignesDesContraintes[i]);
                     }
                 }
+                if (lieu != null && plan.TrouverLeLieu(lieu) == null)
+                {
+                    throw new EtatRefuse($"le lieu « {lieu} » n'est pas dans le fichier de run : il ne le déclare pas ({LieuxDeclares(plan)})", ligneDuLieu);
+                }
             }
-            return new EtatDuJoueur(butin, connus, gardes, victoires, contraintes);
+            return new EtatDuJoueur(butin, connus, gardes, victoires, contraintes, lieu);
+        }
+
+        private static string LieuxDeclares(PlanDeRun plan)
+        {
+            if (!plan.ALieux)
+            {
+                return "il n'en déclare aucun";
+            }
+            var noms = new List<string>();
+            foreach (LieuDeRun lieu in plan.Lieux)
+            {
+                noms.Add(lieu.Nom!);
+            }
+            return "il déclare " + string.Join(", ", noms);
         }
 
         // Les victoires d'une ligne : un entier écrit en chiffres, que le signe moins rend négatif, donc refusé.
