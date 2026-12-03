@@ -331,7 +331,8 @@ namespace Larsen.Tests
             Assert.That(carte.Visible, Is.True, "la carte ne se voit pas devant une place de l'étal");
             Assert.That(carte.DevantLEtal, Is.True, "la carte ne dit pas qu'elle décrit une place de l'étal");
             var lignes = carte.Texte.Split('\n');
-            Assert.That(lignes[0], Is.EqualTo(TextesDuButin.NomEtRarete(objet)), "la première ligne n'est pas le nom et la rareté de l'objet à vendre");
+            Assert.That(lignes[0], Is.EqualTo(TextesDuButin.NomEtRarete(objet, run.EstNouveau(objet))),
+                "la première ligne n'est pas le nom et la rareté de l'objet à vendre, marqué « nouveau » s'il n'avait jamais été vu");
             Assert.That(lignes[1], Is.EqualTo(prix + " cuivre"), "la deuxième ligne n'est pas le prix du fichier");
             Assert.That(lignes, Has.Length.LessThanOrEqualTo(7));
 

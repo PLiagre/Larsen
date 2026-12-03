@@ -33,6 +33,7 @@ MonoBehaviour:
   tailleDuTexteDeLaCarte: 16
   couleurDuFondDeLaCarte: {r: 0.08, g: 0.11, b: 0.16, a: 0.92}
   couleurDuTexteDeLaCarte: {r: 0.86, g: 0.92, b: 1, a: 1}
+  couleurDeLaMarqueNouveau: {r: 0.45, g: 0.95, b: 0.85, a: 1}
   coteDUneCase: 22
   ecartEntreLesCases: 6
   ecartSousLaRangee: 8

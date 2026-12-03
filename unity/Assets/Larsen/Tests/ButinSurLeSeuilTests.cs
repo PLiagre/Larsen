@@ -1262,14 +1262,26 @@ namespace Larsen.Tests
 
             int verifies = 0;
             int avecPrix = 0;
+            int nouveaux = 0;
             void Tient(Objet auSol, string emplacement, Objet porte)
             {
                 string quoi = (auSol != null ? auSol.Nom : "rien") + " devant " + (porte != null ? porte.Nom : "rien");
-                // Sans prix (le seuil), puis avec le plus grand prix du fichier, à vendre et rendu.
-                foreach (var (prix, rendu) in new[] { (-1, false), (pire, false), (pire, true) })
+                // Sans prix (le seuil), puis avec le plus grand prix du fichier, à vendre et rendu ; à vendre et marqué
+                // « nouveau » pour un objet qui n'est pas du départ, le seul que l'étal puisse montrer jamais vu.
+                bool peutEtreNouveau = auSol != null && !Butin.Depart.Contains(auSol);
+                var formes = new List<(int prix, bool rendu, bool nouveau)> { (-1, false, false), (pire, false, false), (pire, true, false) };
+                if (peutEtreNouveau) formes.Add((pire, false, true));
+                foreach (var (prix, rendu, nouveau) in formes)
                 {
-                    texte.text = string.Join("\n", CarteDuButin.Lignes(auSol, emplacement, porte, TOUCHES_ATTENDUES, prix, rendu));
-                    string cas = quoi + (prix >= 0 ? (rendu ? ", prix rendu " : ", prix ") + prix : "");
+                    var lignes = CarteDuButin.Lignes(auSol, emplacement, porte, TOUCHES_ATTENDUES, prix, rendu, nouveau);
+                    Assert.That(lignes, Has.Count.LessThanOrEqualTo(7), quoi + " : la carte a plus de sept lignes");
+                    texte.text = string.Join("\n", lignes);
+                    string cas = quoi + (prix >= 0 ? (rendu ? ", prix rendu " : ", prix ") + prix : "") + (nouveau ? ", nouveau" : "");
+                    if (nouveau)
+                    {
+                        Assert.That(lignes[0], Does.EndWith(TextesDuButin.MARQUE_NOUVEAU), cas + " : la première ligne ne finit pas par « nouveau »");
+                        nouveaux++;
+                    }
                     Assert.That(texte.preferredHeight, Is.LessThanOrEqualTo(hauteur), cas + " : le texte est plus haut que la carte :\n" + texte.text);
                     Assert.That(texte.preferredWidth, Is.LessThanOrEqualTo(largeur), cas + " : le texte est plus large que la carte :\n" + texte.text);
                     verifies++;
@@ -1289,6 +1301,7 @@ namespace Larsen.Tests
                     Tient(null, emplacement, porte);
             Assert.That(verifies, Is.GreaterThan(Butin.Objets.Count), "peu de cas vérifiés : le contrôle ne prouve rien");
             Assert.That(avecPrix, Is.GreaterThan(Butin.Objets.Count), "peu de cas vérifiés avec la ligne de prix : le contrôle ne prouve rien");
+            Assert.That(nouveaux, Is.GreaterThanOrEqualTo(Butin.Objets.Count - Butin.Depart.Count), "peu de cas vérifiés avec « nouveau » : le contrôle ne prouve rien");
         }
 
         // Sans prix, les lignes sont exactement celles du seuil, comme avec quatre arguments ; avec un prix, une ligne de plus

@@ -4253,19 +4253,24 @@ la pause ne relance pas la run.
 n'y a aucun chargement. Elle remet à leur état de départ :
 
 - la run : elle est close (`ControleDeLaRun.Abandonner`, qui appelle
-  `Run.Mourir` : la bourse et ce que le héros porte se vident) ; la suivante
-  attend le cercle de la première salle, et partira sur une graine neuve, les
-  échantillons joués à l'entrée dans le cercle (« La run en scène ») ;
+  `Run.Mourir` : la bourse et ce que le héros porte se vident, puis `Run.Garder`
+  avec l'objet choisi) ; la suivante attend le cercle de la première salle, et
+  partira sur une graine neuve, les échantillons joués à l'entrée dans le cercle,
+  de l'état du joueur que la run close laisse (« La run en scène ») ;
 - la salle : en attente, plus aucun ennemi ni zone, aucune vague partie, les
   portes fermées, le cercle de départ visible ; son fichier n'est pas relu, la
   run chargera sa première salle au cercle ;
 - le héros : à la place où la scène l'a posé, la vie pleine, libre, l'ultime
   vide, aucun coup en cours ;
 - le combo : zéro, son meilleur aussi ;
-- l'équipement : **la mort fait perdre ce que le héros porte**. Ses
-  emplacements sont vides, et son plafond revient aux couches sans objet (2) ;
-  la première salle de la run suivante redonnera un objet au moins rare (« La
-  run ») ;
+- l'équipement : **la mort fait perdre ce que le héros porte, sauf l'objet
+  gardé**. Les emplacements se vident, puis l'objet choisi revient dans sa case
+  (`EquipementDuHeros.PorterLesGardes`), après la remise du combo : le plafond
+  des couches vaut les couches sans objet (2) plus les siennes, et le morceau
+  fait entendre son aperçu, dès son premier échantillon quand la relance revient
+  au morceau des salles. Sans objet porté à la chute, ou avec un fichier de run
+  sans ligne `garde`, rien ne revient et le plafond est 2. La première salle de
+  la run suivante redonnera un objet au moins rare (« La run ») ;
 - la bourse : vide, le compteur à « 0 cuivre » ;
 - le seuil : l'objet qui y restait disparaît ;
 - le boss, remis avant la salle : son corps et ses zones retirés, le morceau des
@@ -4274,7 +4279,8 @@ n'y a aucun chargement. Elle remet à leur état de départ :
 
 **Cinq secondes au plus**, de la chute au premier geste possible, pour un
 joueur qui valide dès que l'écran le lit : le délai avant la relance, plus la
-relance elle-même, clôture de la run comprise, qui se compte en millisecondes.
+relance elle-même, clôture de la run, enregistrement du fichier du joueur et
+objet gardé rendu compris, qui se compte en millisecondes.
 Après une mort au boss s'y ajoute le départ du morceau des salles,
 `delaiDuDepart` (0,2 s) : 0,6 + 0,2 s, et la relance. `Relance` mesure ce que
 chacune a coûté, en temps réel.
@@ -4291,8 +4297,9 @@ repart sur une horloge neuve (« Le changement de morceau ») ; avant son premie
 **Tomber au boss de la run.** Le héros qui tombe face au boss que la run a
 engagé par sa porte clôt la run comme une chute en salle (`Run.Mourir`) : l'écran
 de mort dit « Au boss » à la place du rang de la salle, et la relance vide la
-bourse et les cases, retire le boss, rend le cercle de départ de la première
-salle et revient au morceau des salles. De la chute au premier geste devant la
+bourse et les cases (sauf celle de l'objet gardé), retire le boss, rend le cercle
+de départ de la première salle et revient au morceau des salles. De la chute au
+premier geste devant la
 première salle, il faut moins de cinq secondes, le départ du morceau des salles
 compris.
 
@@ -4304,8 +4311,17 @@ garde tout, et ne relance rien.
 
 **À la chute du boss de la run**, l'écran de fin (« La run en scène ») ramène à
 la première salle par la même relance : la run finie est close sans rien perdre
-de plus, et la suivante part du cercle, cases et bourse vides, sur le morceau des
-salles.
+de plus, et la suivante part du cercle, la bourse vide et les cases aussi, sauf
+celle de l'objet gardé, sur le morceau des salles.
+
+**L'objet gardé.** Le fichier de run du jeu a sa ligne `garde 1` : à la fin d'une
+run (le héros tombé en salle ou au boss, ou la run finie), le héros garde un des
+objets qu'il porte (« La mort », « La run en scène »). La run note la fin à
+l'image où elle arrive : le plus rare est choisi, à rareté égale celui du premier
+emplacement, et le choix s'enregistre dans le fichier du joueur (« Le fichier du
+joueur ») ; il s'enregistre de nouveau à chaque changement, et quitter le jeu à
+cet instant garde l'objet choisi. La relance le fait garder par le cœur, et la run
+suivante part en le portant.
 
 ### Ses preuves
 
@@ -4368,16 +4384,32 @@ Les tests EditMode `Larsen.Tests` :
   premier geste, plus `delaiDuDepart`, reste sous cinq secondes.
 - `RunEnSceneTests` : la porte franchie garde la vie, l'ultime, le combo,
   l'équipement et la bourse, sans relance ; la mort ramène la salle 1 en attente,
-  cases et bourse vides, et la run suivante part sur une graine neuve
-  (« La run en scène ») ; `TomberAuBossVideLaBourseEtLesCasesEtLaRunSuivantePartSurLeMorceauDesSalles` :
+  la bourse vide et les cases aussi, sauf celle du plus rare des objets portés,
+  au plafond de 2 plus ses couches, et la run suivante part sur une graine neuve
+  en le portant (« La run en scène ») ;
+  `TomberAuBossVideLaBourseEtLesCasesEtLaRunSuivantePartSurLeMorceauDesSalles` :
   rouge d'abord, le héros tombé face au boss de la run, la run du cœur meurt (bourse
-  et équipement vidés, le récit dit la mort et le boss affronté), la relance vide
-  la bourse et les cases, retire le boss, rend les deux cercles et revient au
-  morceau des salles, et la run suivante part du cercle de la première salle sur
-  une graine neuve et sur ce morceau.
+  et équipement vidés, le récit dit la mort et le boss affronté) et garde le plus
+  rare des objets portés, la relance vide la bourse et les cases sauf la sienne,
+  retire le boss, rend les deux cercles et revient au morceau des salles, et la
+  run suivante part du cercle de la première salle sur une graine neuve et sur ce
+  morceau.
+- `ObjetGardeTests`, sur la même scène de la run : rouge d'abord, tombé avec un
+  commun, un rare et un légendaire, le héros se voit proposer les trois dans
+  l'ordre des emplacements et la run choisit le légendaire à l'image de la chute,
+  enregistré tout de suite ; le choix fait le tour de la rangée dans les deux
+  sens, refuse un objet non porté, et chaque changement s'enregistre ; après la
+  relance, seule la case du rare choisi est pleine, la bourse est à 0, le plafond
+  vaut 3 et l'aperçu joue ; à rareté égale, l'objet du premier emplacement est
+  choisi ; la run suivante part en adoptant l'objet gardé sans couper son aperçu,
+  et sa première salle donne un objet au moins rare qui n'est pas lui ; sans objet
+  porté, rien n'est choisi ni gardé. Sur cinquante runs du cœur jouées au bout,
+  chacune partie avec un objet de départ gardé, aucun seuil ni aucun étal ne le
+  pose ; un échantillon sans seuil échoue, et un gardé qu'un seuil a posé est vu.
 - `ButinSurLeSeuilTests` : la porte franchie mène à la salle suivante et garde
   l'équipement, son plafond et le combo ; la mort puis la relance le vident, le
-  plafond revient à 2, l'objet laissé disparaît et la run est close.
+  plafond revient à 2, l'objet laissé disparaît et la run est close (sa run
+  d'essai n'a pas de ligne `garde`).
 - `DefenseTests` : le coup d'un ennemi donne son nom à l'écran au héros qu'il
   fait tomber.
 - `AreneTests` : l'arène porte une seule relance, reliée au héros, à la salle,
@@ -4395,15 +4427,16 @@ bandeau qui dit « Salle 1 sur 12 », le panneau des commandes entier ; enfin
 ### Ce que le propriétaire essaie manette en main
 
 Il se laisse tomber en salle 6, lit l'écran, relance, et se retrouve devant le
-cercle de la salle 1, cases et bourse vides ; il recommence trois fois de suite.
+cercle de la salle 1, la bourse vide, les cases aussi sauf celle de l'objet gardé ;
+il recommence trois fois de suite.
 Il dit si 0,6 s avant que le geste soit lu, c'est trop long quand on veut
 repartir, ou trop court pour lire ce qui l'a fait tomber ; si relancer par le
 bouton du dash lui a fait faire un geste en se relevant ; si le morceau qui
 retombe à sa première couche sans s'arrêter lui convient, ou s'il attendait un
 vrai redémarrage ; si l'écran sombre cache trop l'endroit où il est tombé. Il se
 laisse aussi tomber au boss, par son cercle ou au bout de la run, lit « Au boss »,
-relance, et se retrouve devant les deux cercles, le morceau des salles revenu,
-cases et bourse vides.
+relance, et se retrouve devant les deux cercles, le morceau des salles revenu, la
+bourse vide, les cases aussi sauf celle de l'objet gardé.
 
 ## Le butin
 
@@ -4713,15 +4746,58 @@ Un test garde ce tableau égal au fichier d'essai.
   des haltes ;
 - une ligne `depart` sans objet au moins rare est acceptée, et c'est la run qui
   compte la faute au premier seuil. L'autre lecture la refuserait à la lecture du
-  fichier. À trancher avant que le fichier du jeu reçoive sa ligne `depart`.
+  fichier. Le fichier du jeu a trois rares et trois légendaires de départ : sa
+  première run tient toujours la promesse.
+
+### Le fichier du joueur
+
+Le jeu enregistre l'état du joueur (« Le répertoire ») dans le fichier du joueur
+(`FichierDuJoueur`, `unity/Assets/Larsen/Run/`), au format que le cœur écrit.
+
+- **Où.** Dans le jeu construit, `joueur.txt` dans le dossier de données du
+  joueur, à côté de `temps.json` ; dans l'éditeur en jeu (la capture comprise),
+  `joueur.txt` dans le dossier `Temp` du projet, qu'Unity vide à chaque
+  lancement ; hors du jeu (les tests EditMode), nulle part. L'éditeur, la capture
+  et les tests ne touchent donc jamais le fichier du joueur de la machine ; un
+  test ou un scénario donne le sien (`ControleDeLaRun.UtiliserLeFichierDuJoueur`).
+- **La lecture**, une fois, quand la run se prépare (au lancement de la scène) :
+  l'objet gardé est porté tout de suite, avant le cercle, dans sa case, compté
+  dans le plafond des couches, et le morceau fait entendre son aperçu dès son
+  premier échantillon. **Absent, vide ou abîmé**, c'est un départ : les neuf
+  objets de départ, rien de gardé, et le journal le dit (`SAUVEGARDE : …`). Une
+  ligne qui nomme un objet que le butin ne connaît plus est ignorée, et le journal
+  la nomme ; un objet gardé au-delà de ce que le fichier de run laisse garder
+  reste connu sans être gardé, et le journal le dit. Le reste se juge par le cœur,
+  sans rien corriger en silence.
+- **L'écriture**, à chaque rencontre et à chaque choix : à l'image où la run entre
+  dans une halte (le répertoire du départ grandi des objets que l'étal fait
+  rencontrer, avec l'objet gardé du départ : quitter en pleine run garde celui
+  d'avant), à l'image où la fin de la run est notée (le choix d'office), à chaque
+  changement du choix, et à la relance (l'état de la run suivante). Le dossier se
+  crée s'il manque ; un fichier qui ne s'écrit pas est dit au journal, et le jeu
+  continue.
+
+### Le répertoire en scène
+
+- **La run part de l'état du joueur** (`ControleDeLaRun`) : son répertoire borne
+  ce que les seuils donnent et ce que les portes promettent, et elle porte l'objet
+  gardé.
+- **À l'étal, un objet que le joueur n'a jamais vu est « nouveau »** : ni dans le
+  répertoire du départ, ni rencontré à une halte d'avant de la même run. Il rejoint
+  le répertoire à l'image où l'étal est dressé (le compte du répertoire le compte
+  dès cette image), et sa carte le dit au bout de sa première ligne (« La carte,
+  les cases et la pause »). À la run suivante, il est connu : sa carte ne le dit
+  plus, et un seuil ou une porte peut le donner.
 
 ### Le seuil
 
 Ce que le héros porte vit dans `EquipementDuHeros`, qui lit le fichier du jeu
 (un fichier refusé est dit au journal, `BUTIN : …`, et rien ne se tire) ; le
 seuil vit dans `ButinDuSeuil`. Au départ d'une run, `EquipementDuHeros` adopte
-l'équipement de la run (`Adopter`), vide : la run tire ses objets et ses portes
-d'après lui, et le seuil y échange.
+l'équipement de la run (`Adopter`), qui ne porte que l'objet gardé, ou rien : la
+run tire ses objets et ses portes d'après lui, et le seuil y échange. Quand le
+héros portait déjà les mêmes objets (l'objet gardé, rendu avant le cercle),
+l'adoption ne retire rien et ne coupe pas l'aperçu.
 
 - **La salle nettoyée pose un objet sur le seuil**, à l'image où ses portes
   s'ouvrent, et jamais avant : celui que la run donne (`Run.Nettoyer`, « La
@@ -4795,14 +4871,20 @@ signe typographique U+2212, la virgule est décimale) ou « aucun effet ».
   - devant un objet de l'étal de la halte, une ligne de prix s'insère sous la
     première : « 45 cuivre » pour un objet à vendre, « rend 45 cuivre » devant
     ce qu'un achat a laissé (un objet, ou « rien »). Le prix est lu dans le
-    fichier de run ; la carte a sept lignes au plus.
+    fichier de run ; la carte a sept lignes au plus ;
+  - devant un objet de l'étal que le joueur n'a jamais vu (« Le répertoire en
+    scène »), la première ligne finit par « · nouveau » (« faux a cable · rare ·
+    nouveau »), sans ligne de plus ; le mot prend la couleur
+    `couleurDeLaMarqueNouveau`, froide. L'ancien objet qu'un achat laisse sur
+    l'étal ne le dit jamais.
 - **Les cases** (`EmplacementsDuHeros`) sont une case carrée par emplacement du
   butin, de gauche à droite, sous la rangée du combo : la première à la marge de
   la jauge (`margeDeLaJauge`), `ecartSousLaRangee` sous le bas de la rangée,
   chacune de `coteDUneCase` de côté et à `ecartEntreLesCases` de la suivante.
   Elles sont toujours là, comme la rangée du combo. Une case sans objet a la
   couleur `couleurDUneCaseVide` ; une case pleine, celle de la rareté de l'objet
-  porté (`couleursDesRaretes`). La mort et la relance les vident.
+  porté (`couleursDesRaretes`). La mort et la relance les vident, sauf celle de
+  l'objet gardé, qui revient pleine.
 - **La pause** dit chaque emplacement et ce qu'il porte, une rangée chacun
   (« Le jugement du temps »).
 
@@ -4902,8 +4984,8 @@ un test garde ce tableau égal à l'asset.
 | écart entre la rangée du combo et les cases | `ecartSousLaRangee` | 8 pixels |
 | rangées des emplacements dans la pause | `rangeesDesEmplacements` | 3 rangées |
 
-Les couleurs des raretés, de la carte et des cases sont froides, jamais celle
-du danger.
+Les couleurs des raretés, de la carte, de la marque « nouveau »
+(`couleurDeLaMarqueNouveau`) et des cases sont froides, jamais celle du danger.
 
 ### Ses preuves
 
@@ -5029,14 +5111,52 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     ni EventSystem, sous la pause et l'écran de mort, fabriquées une fois ; son
     texte, pour chaque objet du jeu au sol devant chacun du même emplacement,
     devant rien, et pour rien au sol, tient en hauteur et en largeur dans la
-    place intérieure, aussi avec la ligne de prix au pire (« rend 90 cuivre ») ;
-    sans prix, les lignes sont celles du seuil, et avec un prix la ligne de prix
-    est la deuxième ; la carte et chaque case sont où leur fonction les pose
-    (marge du bord, écart sous la rangée, écart entre cases) ;
+    place intérieure, aussi avec la ligne de prix au pire (« rend 90 cuivre »),
+    et, pour chaque objet hors du départ, à vendre et marqué « nouveau », en sept
+    lignes au plus ; sans prix, les lignes sont celles du seuil, et avec un prix
+    la ligne de prix est la deuxième ; la carte et chaque case sont où leur
+    fonction les pose (marge du bord, écart sous la rangée, écart entre cases) ;
   - les cases, vides de la couleur d'une case vide au départ ; après
     l'équipement, la case de l'emplacement a la couleur de la rareté, les autres
     restent vides ; un commun d'un autre emplacement colore sa case de la
-    couleur du commun ; après la mort et la relance, toutes vides.
+    couleur du commun ; après la mort et la relance, toutes vides (sa run d'essai
+    n'a pas de ligne `garde`).
+- `FichierDuJoueurTests`, sur la scène de la run, chaque test avec son fichier du
+  joueur dans un dossier temporaire :
+  - rouge d'abord, partie d'un fichier qui ne connaît que la hache du grand ampli,
+    la run n'écrit rien avant la halte ; à l'image où l'étal est dressé, le
+    fichier vaut l'état du cœur, et relu il connaît la hache et chaque rencontre,
+    sans rien garder ;
+  - à l'image de la chute, le fichier garde le plus rare des objets portés ; le
+    choix changé, il garde le nouveau, tout de suite ; la relance le porte, et le
+    fichier le garde toujours ;
+  - un second lancement (un équipement, une run et des cases neufs sur le même
+    fichier, écrit dans le désordre avec des fins de ligne Windows) retrouve le
+    répertoire dans l'ordre du butin et l'objet gardé porté dans sa case, au
+    plafond de ses couches, avant tout cercle ;
+  - un fichier absent, vide, d'une clé inconnue, d'une ligne sans nom ou d'un
+    objet nommé deux fois est un départ (neuf objets, rien de gardé ni de porté),
+    et le journal le dit (`SAUVEGARDE : …`) ; une ligne qui nomme un objet hors du
+    butin est ignorée et nommée au journal ; un gardé de trop reste connu, dit au
+    journal ; sans chemin, rien ne se lit ni ne s'écrit, et hors du jeu le chemin
+    par défaut n'existe pas.
+- `RepertoireEnSceneTests`, sur la scène de la run :
+  - rouge d'abord, partie d'un fichier qui ne connaît que la hache, la run arrive
+    à sa première halte avec la hache pour seul objet ; chaque place de l'étal
+    montre un objet jamais vu, déjà dans le répertoire, dont la carte finit sa
+    première ligne par « · nouveau », teint de la couleur de la marque, en sept
+    lignes au plus ; acheté, l'objet laisse la hache sur l'étal, que la carte ne
+    dit pas nouvelle ;
+  - rouge d'abord, le héros tombé après cette halte, la run suivante part sur une
+    graine dont l'étal remontre un objet vu à la run d'avant (cherchée par le
+    cœur, entrée après entrée dans le cercle) : cet objet ne dit plus « nouveau »,
+    et chaque place le dit si et seulement si son objet n'était pas connu au
+    départ de la run ;
+  - sur cinquante runs du cœur en suite, chacune partie de l'état que la
+    précédente laisse, aucun seuil ne pose un objet hors du répertoire du départ
+    de sa run, et des seuils posent des objets que seul un étal d'avant a fait
+    rencontrer ; un échantillon sans objet posé échoue, et le même contrôle jugé
+    contre le seul départ du butin voit ces objets.
 - `PlaceDeLaCarteEtDesCasesTests` : à 1280 × 720, 1600 × 900, 1920 × 1080 et
   1280 × 800, avec la caméra et le héros de la première scène, la carte et les
   cases ne couvrent ni le héros ni le disque autour de lui, ni la Vie, l'Ultime,
@@ -5395,7 +5515,9 @@ place, sans chargement.
   le morceau des salles repart après celui du boss : la run suivante part
   toujours sur une graine neuve. La salle charge la
   première salle que le cœur a tirée pour cette graine et s'ouvre sur le temps
-  suivant. Ce que le héros porte est l'équipement de la run, vide.
+  suivant. La run part de l'état du joueur (« Le fichier du joueur ») : ce que
+  le héros porte est l'équipement de la run, qui ne porte que l'objet gardé, ou
+  rien.
 - **Le nettoyage.** À l'image où la salle est nettoyée, la run paie la bourse (le
   gain de la salle, plus celui du cuivre si sa porte promettait du cuivre), tire
   l'objet promis et le pose sur le seuil (« Le seuil »), tire les portes
@@ -5443,6 +5565,10 @@ place, sans chargement.
     nouvel équipement au début de mesure suivant (« L'aperçu »).
   - Le bouton n'est pas un geste : ni combo, ni ultime. Hors de portée, entrées
     coupées (la pause), combat suspendu ou héros tombé, il ne fait rien.
+  - **Un objet jamais vu est « nouveau »** (`ControleDeLaRun.EstNouveau`) : à
+    l'image où la run entre dans la halte, les objets de l'étal que la run du
+    cœur ajoute à ses rencontres le sont, et le fichier du joueur enregistre le
+    répertoire grandi (« Le répertoire en scène »).
 - **La porte du boss** (la seule porte de la troisième halte) fait passer la run
   au boss. Le héros est posé à sa place de départ et **garde tout** : sa vie, la
   charge de son ultime, la valeur de son combo, ce qu'il porte et sa bourse. La
@@ -5455,8 +5581,15 @@ place, sans chargement.
 - **Le cercle « boss »** de l'arène reste, pour affronter le boss sans la run,
   tant que la run n'est pas partie.
 - **La mort** clôt la run (« La mort et la relance »), au boss aussi
-  (`Run.Mourir`) : la suivante repart du cercle de la première salle, cases et
-  bourse vides, sur une graine neuve.
+  (`Run.Mourir`) : la suivante repart du cercle de la première salle, la bourse
+  vide et les cases aussi, sauf celle de l'objet gardé, sur une graine neuve.
+- **La fin d'une run** (le héros tombé, ou la run finie) est notée à l'image où
+  elle arrive (`ControleDeLaRun.NoterLaFin`) : `ObjetsDeLaFin` sont les objets
+  que le héros porte, dans l'ordre des emplacements (aucun quand le fichier de
+  run ne laisse rien garder, ou sans run), le plus rare est choisi, à rareté
+  égale celui du premier emplacement, et `ChangerLeChoix` fait le tour de la
+  rangée ; chaque choix s'enregistre. La relance (`Abandonner`) le fait garder par
+  le cœur (`Run.Garder`), et l'état qui en sort est celui de la run suivante.
 - **La fin.** La run est finie à la chute du boss que la run a engagé
   (`Run.VaincreLeBoss`) ; sans boss dans le plan, après la dernière porte, comme
   avant. Le boss vaincu ne donne rien de plus que l'écran de fin, et celui d'un
@@ -5541,8 +5674,8 @@ modèle de l'écran de mort, dans les tailles et les couleurs de la pause :
   liaisons.
 
 Le geste n'est lu qu'après `delaiAvantLaRelance`, et passe par la relance (« La
-mort et la relance ») : la première salle attend dans son cercle, cases et bourse
-vides. Tant qu'il est ouvert, l'écran suspend le combat du héros et coupe ses
+mort et la relance ») : la première salle attend dans son cercle, la bourse vide,
+les cases aussi sauf celle de l'objet gardé. Tant qu'il est ouvert, l'écran suspend le combat du héros et coupe ses
 actions : le geste qui repart ne le fait ni dasher ni frapper. La pause ouverte
 par-dessus prend la main.
 
@@ -5724,8 +5857,9 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     l'échantillon doit prendre une porte « cuivre », une porte « objet » et la
     seconde porte, et faire au moins un achat ; la run finit sur l'écran de fin ;
   - la porte franchie garde la vie, l'ultime, le combo, l'équipement et la
-    bourse ; la mort ramène la salle 1 en attente, cases et bourse vides, et la
-    run suivante part sur une graine neuve ;
+    bourse ; la mort ramène la salle 1 en attente, la bourse vide et les cases
+    aussi, sauf celle du plus rare des objets portés, et la run suivante part sur
+    une graine neuve en le portant ;
   - rouge d'abord, `LaPorteDuBossGardeLaVieLUltimeLeComboLEquipementEtLaBourseEtChangeDeMorceau` :
     après avoir acheté au dernier étal l'objet qui ouvre le plus de couches, le
     héros passe la porte du boss : il est posé à sa place de départ et garde sa vie,
@@ -5740,8 +5874,9 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     (« La mort et la relance ») ; la run suivante, partie au même temps du morceau
     des salles que la première, a une autre graine ;
   - rouge d'abord : la mort dans la cinquième salle après un achat à la halte
-    vide la bourse et les cases, l'objet acheté compris : « 0 cuivre », cases
-    de la couleur vide, plafond sans objet, et plus d'étal ;
+    vide la bourse et les cases, l'objet acheté compris, sauf l'objet gardé, le
+    plus rare des objets portés : « 0 cuivre », sa case seule pleine, le
+    plafond de 2 plus ses couches, et plus d'étal ;
   - la durée est celle de l'horloge, au temps près, une pause de quarante temps
     retirée (la mesure qui garderait la pause est vue fausse), et ne court plus
     après la fin ; l'écran de fin l'écrit ;
@@ -5764,8 +5899,9 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     pendant le combat ; il dit « Run finie », douze salles, la ligne « Boss
     vaincu » et le meilleur combo, et son geste, par les vraies entrées, repart
     sans faire dasher ni frapper le héros ; sous lui, plus aucune porte n'est
-    repérée ; la relance ramène la première salle en attente, cases et bourse
-    vides, le morceau des salles, et une nouvelle run part sur une graine neuve ;
+    repérée ; la relance ramène la première salle en attente, la bourse vide et
+    les cases aussi, sauf celle du plus rare des objets portés à la fin, le
+    morceau des salles, et une nouvelle run part sur une graine neuve ;
   - `LaDureeEcriteSurLEcranDeFinEstCelleDeLHorlogePauseRetiree` : la durée écrite
     est celle de l'horloge, de l'entrée dans le cercle à la chute du boss, sans le
     délai du départ du morceau du boss et avec une pause retirée ; la mesure qui
@@ -5802,7 +5938,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     et ni le marchand ni la run ne le reprennent ; le récit de la halte garde
     l'achat à son prix ;
   - la carte du butin, cachée à la place de départ, se montre
-    devant une place de l'étal avec le nom et la rareté de l'objet, puis
+    devant une place de l'étal avec le nom et la rareté de l'objet (marqué
+    « nouveau » quand il n'a jamais été vu), puis
     « <prix du fichier> cuivre » ; après l'achat, elle dit l'ancien objet (ou
     « rien ») puis « rend <prix> cuivre » ; cachée entrées coupées, hors de
     portée et après la porte.
@@ -5872,8 +6009,8 @@ scène, la graine tirée de l'horloge figée :
   vie, tombe d'un vrai coup du boss ; l'écran de mort dit « Tombé », « Au boss » et
   le boss pour le dernier coup ;
 - « g-run-finie » : le geste relance (la première salle en attente dans son
-  cercle, cases et bourse vides, le morceau des salles revenu, le cercle du boss
-  revu), puis une nouvelle run joue ses douze salles et ses trois haltes, passe la
+  cercle, la bourse vide, les cases aussi sauf celle de l'objet gardé, le morceau
+  des salles revenu, le cercle du boss revu), puis une nouvelle run joue ses douze salles et ses trois haltes, passe la
   porte du boss, et le boss tombe, chaque part vidée à l'entrée de sa phase :
   l'écran de fin dit « Run finie », « Salles jouées : 12 », « Boss vaincu », la
   durée et le meilleur combo ; le bandeau, la barre et les mots se taisent.

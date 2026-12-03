@@ -22,6 +22,8 @@ namespace Larsen
     //   - Devant l'étal, une ligne de prix s'insère sous la première : « 45 cuivre » devant un objet à vendre, « rend 45
     //     cuivre » devant ce qu'un achat a laissé (un objet, ou « rien »). Le prix est celui que dit le marchand, lu dans le
     //     fichier de run. Au seuil, il n'y a pas de ligne de prix.
+    //   - Devant un objet de l'étal que le joueur n'a jamais vu (`MarchandDeLaHalte.EstNouveau`), la première ligne finit
+    //     par « · nouveau », sans ligne de plus ; le mot prend la couleur `couleurDeLaMarqueNouveau`, froide.
     //   - Le texte se refait quand ce qui est au sol, ce qui est porté, l'emplacement, le prix ou sa forme change, et à
     //     chaque fois que la carte se remontre : une liaison changée s'y lit.
     //   - La carte se pose des réglages du butin : sa taille, sa marge au bord de l'écran, le rembourrage du texte, la taille
@@ -54,6 +56,9 @@ namespace Larsen
         string emplacementEcrit;
         int prixEcrit;
         bool renduEcrit;
+        bool nouveauEcrit;
+        // Le texte que la carte dit, sans les balises qui teignent la marque « nouveau ».
+        string texte = "";
         // La carte montrée décrit une place de l'étal, non le seuil.
         bool devantLEtal;
 
@@ -64,8 +69,10 @@ namespace Larsen
         public Text Affichage => affichage;
         // La carte se voit.
         public bool Visible => fond != null && fond.enabled;
-        // Le texte que la carte dit, une ligne par rangée ; vide quand elle est cachée.
-        public string Texte => Visible ? affichage.text : "";
+        // Le texte que la carte dit, une ligne par rangée, sans balise ; vide quand elle est cachée.
+        public string Texte => Visible ? texte : "";
+        // La carte se voit et marque l'objet décrit comme nouveau.
+        public bool MarqueNouveau => Visible && devantLEtal && nouveauEcrit;
         // La carte se voit et décrit une place de l'étal de la halte.
         public bool DevantLEtal => Visible && devantLEtal;
 
@@ -99,11 +106,12 @@ namespace Larsen
         // objet au sol, la première dit « rien » et la seconde « +0 couche · aucun effet ». La ligne de ce que porte
         // l'emplacement (ses couches et son effet) suit « à la place de : » et n'y est pas quand l'emplacement est vide.
         // Un `prix` de zéro ou plus ajoute sous la première ligne celui du marchand, « 45 cuivre », ou « rend 45 cuivre »
-        // quand `rendu` ; un prix négatif ne l'ajoute pas.
-        public static List<string> Lignes(Objet auSol, string emplacement, Objet porte, string touches, int prix = -1, bool rendu = false)
+        // quand `rendu` ; un prix négatif ne l'ajoute pas. Un objet `nouveau` (jamais vu, à l'étal) porte « · nouveau » à la
+        // fin de la première ligne, sans ligne de plus.
+        public static List<string> Lignes(Objet auSol, string emplacement, Objet porte, string touches, int prix = -1, bool rendu = false, bool nouveau = false)
         {
             var lignes = new List<string>();
-            lignes.Add(auSol != null ? TextesDuButin.NomEtRarete(auSol) : TextesDuButin.RIEN);
+            lignes.Add(auSol != null ? TextesDuButin.NomEtRarete(auSol, nouveau) : TextesDuButin.RIEN);
             if (prix >= 0) lignes.Add(string.Format(CultureInfo.InvariantCulture, rendu ? LIGNE_DU_PRIX_RENDU : LIGNE_DU_PRIX, prix));
             lignes.Add(string.Format(LIGNE_EMPLACEMENT, emplacement));
             lignes.Add(TextesDuButin.CeQuIlPorte(auSol));
@@ -111,6 +119,18 @@ namespace Larsen
             if (porte != null) lignes.Add(TextesDuButin.CeQuIlPorte(porte));
             lignes.Add(string.Format(LIGNE_DES_TOUCHES, touches));
             return lignes;
+        }
+
+        // Le texte à afficher, la marque « nouveau » de sa première ligne teinte de `couleurDeLaMarqueNouveau` par une balise
+        // de couleur, qui ne prend aucune place.
+        string Teinter(string brut)
+        {
+            int fin = brut.IndexOf('\n');
+            string premiere = fin < 0 ? brut : brut.Substring(0, fin);
+            if (!premiere.EndsWith(TextesDuButin.MARQUE_NOUVEAU, StringComparison.Ordinal)) return brut;
+            string teinte = "<color=#" + ColorUtility.ToHtmlStringRGBA(reglages.couleurDeLaMarqueNouveau) + ">" + TextesDuButin.NOUVEAU + "</color>";
+            string marquee = premiere.Substring(0, premiere.Length - TextesDuButin.NOUVEAU.Length) + teinte;
+            return fin < 0 ? marquee : marquee + brut.Substring(fin);
         }
 
         // Fabrique la toile une seule fois : le fond au coin bas droit, et le texte posé dedans, à `margeDeLaCarte` du bord.
@@ -181,10 +201,13 @@ namespace Larsen
             var porte = seuil.equipement != null ? seuil.equipement.Porte(emplacement) : null;
             int prix = aLEtal ? marchand.PrixDe(place) : -1;
             bool rendu = aLEtal && marchand.Achete(place);
+            bool nouveau = aLEtal && marchand.EstNouveau(place);
             if (ecrit && ReferenceEquals(auSol, auSolEcrit) && ReferenceEquals(porte, porteEcrit) && emplacement == emplacementEcrit
-                && prix == prixEcrit && rendu == renduEcrit) return;
-            affichage.text = string.Join("\n", Lignes(auSol, emplacement, porte, Touches(), prix, rendu));
+                && prix == prixEcrit && rendu == renduEcrit && nouveau == nouveauEcrit) return;
+            texte = string.Join("\n", Lignes(auSol, emplacement, porte, Touches(), prix, rendu, nouveau));
+            affichage.text = nouveau ? Teinter(texte) : texte;
             ecrit = true;
+            nouveauEcrit = nouveau;
             auSolEcrit = auSol;
             porteEcrit = porte;
             emplacementEcrit = emplacement;

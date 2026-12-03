@@ -47,6 +47,8 @@ namespace Larsen
         public Color couleurDuFondDeLaCarte;
         [Tooltip("la couleur du texte de la carte : froide, jamais celle du danger")]
         public Color couleurDuTexteDeLaCarte;
+        [Tooltip("la couleur du mot « nouveau » sur la carte d'un objet jamais vu : froide, jamais celle du danger")]
+        public Color couleurDeLaMarqueNouveau;
 
         [Header("Les cases")]
         [Tooltip("px : le côté d'une case de l'équipement")]

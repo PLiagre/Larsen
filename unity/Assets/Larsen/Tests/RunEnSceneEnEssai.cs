@@ -246,7 +246,35 @@ namespace Larsen.Tests
             foreach (var objet in aDetruire)
                 if (objet != null) Object.DestroyImmediate(objet);
             aDetruire.Clear();
+            foreach (var dossier in dossiersDuJoueur)
+                if (Directory.Exists(dossier)) Directory.Delete(dossier, true);
+            dossiersDuJoueur.Clear();
             base.TearDown();
+        }
+
+        readonly List<string> dossiersDuJoueur = new List<string>();
+
+        // Un chemin de fichier du joueur dans un dossier temporaire neuf, supprimé après le test ; le fichier n'existe pas.
+        protected string CheminDUnFichierDuJoueur()
+        {
+            string dossier = Path.Combine(Path.GetTempPath(), "larsen-joueur-" + Guid.NewGuid().ToString("N"));
+            dossiersDuJoueur.Add(dossier);
+            return Path.Combine(dossier, FichierDuJoueur.NOM_DU_FICHIER);
+        }
+
+        // La run lit et enregistre l'état du joueur dans un fichier à elle, qui contient `texte` (nul : aucun fichier) ; rend
+        // son chemin. L'objet que ce fichier garde est porté tout de suite.
+        protected string UtiliserUnFichierDuJoueur(string texte)
+        {
+            string chemin = CheminDUnFichierDuJoueur();
+            if (texte != null)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(chemin));
+                File.WriteAllText(chemin, texte);
+            }
+            run.UtiliserLeFichierDuJoueur(chemin);
+            Assert.That(run.Preparer(), Is.True, "la run ne se prépare pas : " + run.Refus);
+            return chemin;
         }
 
         protected GameObject Poser(GameObject objet)
@@ -594,6 +622,34 @@ namespace Larsen.Tests
                 }
                 aLaPorte?.Invoke(ou);
                 Franchir(Choisir(run.Run.Portes, choix++));
+            }
+        }
+
+        // Le plus rare des objets, à rareté égale celui du premier emplacement : ce que la run garde sans choix ; nul sans
+        // objet. Écrit à part de `ControleDeLaRun.NoterLaFin`.
+        protected static Objet LePlusRare(IEnumerable<Objet> objets)
+        {
+            Objet choisi = null;
+            foreach (var objet in objets)
+                if (choisi == null || (int)objet.Rarete > (int)choisi.Rarete) choisi = objet;
+            return choisi;
+        }
+
+        // Le héros ne porte que `garde` (rien s'il est nul) : sa case a la couleur de sa rareté, les autres celle d'une case
+        // vide, et le plafond des couches vaut les couches sans objet plus les siennes.
+        protected void SeulLeGardeEstPorte(Objet garde, string ou)
+        {
+            var attendus = garde != null ? new[] { garde } : new Objet[0];
+            Assert.That(equipement.Equipement.Portes, Is.EqualTo(attendus), ou + " : le héros ne porte pas seulement l'objet gardé");
+            int plafond = Math.Min(couches.couchesDisponibles, Butin.CouchesSansObjet + (garde != null ? garde.Couches : 0));
+            Assert.That(combo.Plafond, Is.EqualTo(plafond), ou + " : le plafond des couches n'est pas celui de l'objet gardé");
+            cases.Actualiser();
+            Assert.That(cases.Cases, Has.Count.EqualTo(Butin.Emplacements.Count));
+            for (int i = 0; i < Butin.Emplacements.Count; i++)
+            {
+                bool pleine = garde != null && garde.Emplacement == Butin.Emplacements[i];
+                var attendue = pleine ? reglagesDuButin.couleursDesRaretes[(int)garde.Rarete] : reglagesDuButin.couleurDUneCaseVide;
+                Assert.That(cases.Cases[i].color, Is.EqualTo(attendue), ou + " : la case « " + Butin.Emplacements[i] + " » devrait être " + (pleine ? "pleine" : "vide"));
             }
         }
 

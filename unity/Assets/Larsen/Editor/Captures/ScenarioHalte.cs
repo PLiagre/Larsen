@@ -553,17 +553,19 @@ namespace Larsen.Captures
         }
 
         // La carte est montrée devant l'étal et dit, sur sa première ligne, l'objet que la place montre (« rien » sans objet),
-        // sur la deuxième, son prix, « rend … » quand il est acheté ; le texte entier est celui que la carte fabrique.
+        // marqué « nouveau » si le joueur ne l'avait jamais vu ; sur la deuxième, son prix, « rend … » quand il est acheté ;
+        // le texte entier est celui que la carte fabrique.
         static void VerifierLaCarte(Scene s, string emplacement, Objet auSol, int prix, bool rendu)
         {
             if (!s.carte.Visible || !s.carte.DevantLEtal) throw new InvalidOperationException("la carte ne se montre pas devant l'étal, le héros à portée de « " + emplacement + " »");
             string texte = s.carte.Texte;
             var lignes = texte.Split('\n');
-            string premiere = auSol != null ? TextesDuButin.NomEtRarete(auSol) : TextesDuButin.RIEN;
+            bool nouveau = s.marchand.EstNouveau(emplacement);
+            string premiere = auSol != null ? TextesDuButin.NomEtRarete(auSol, nouveau) : TextesDuButin.RIEN;
             string deuxieme = (rendu ? "rend " : "") + prix + " cuivre";
             if (lignes.Length < 2 || lignes[0] != premiere || lignes[1] != deuxieme)
                 throw new InvalidOperationException("la carte dit « " + texte.Replace("\n", " / ") + " » : sa première ligne devrait être « " + premiere + " » et sa deuxième « " + deuxieme + " »");
-            string attendu = string.Join("\n", CarteDuButin.Lignes(auSol, emplacement, s.marchand.equipement.Porte(emplacement), s.carte.Touches(), prix, rendu));
+            string attendu = string.Join("\n", CarteDuButin.Lignes(auSol, emplacement, s.marchand.equipement.Porte(emplacement), s.carte.Touches(), prix, rendu, nouveau));
             if (texte != attendu) throw new InvalidOperationException("la carte dit « " + texte.Replace("\n", " / ") + " » au lieu de « " + attendu.Replace("\n", " / ") + " »");
         }
 

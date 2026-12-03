@@ -13,7 +13,10 @@ namespace Larsen
     //     l'étal de la halte.
     //   - `Vider` retire tout ; il le signale (`EstVide`), sans aperçu : la mort ne s'annonce pas comme un objet.
     //   - `Adopter` fait de l'équipement d'une run, du même butin, ce que le héros porte : la run tire ses objets et ses
-    //     portes d'après lui, et le seuil y échange. Ce que le héros portait avant est perdu, et le signale comme `Vider`.
+    //     portes d'après lui, et le seuil y échange. Ce que le héros portait avant est perdu, et le signale comme `Vider`,
+    //     sauf quand la run porte déjà les mêmes objets (l'objet gardé) : rien n'est alors signalé.
+    //   - `PorterLesGardes` équipe les objets que l'état du joueur garde : la relance et le lancement du jeu les rendent,
+    //     et l'équipement qui change se signale comme un échange, avec son aperçu.
     //   - `PlafondDesCouches` dit combien de couches l'équipement rend disponibles, borné au nombre de couches du morceau.
     // Un fichier que le cœur refuse est dit au journal (`BUTIN : …`, avec sa raison et sa ligne) : rien ne se tire, rien
     // ne s'équipe, et le plafond est celui d'un héros qui ne porte rien qu'on puisse lire, le nombre de couches du morceau.
@@ -99,15 +102,44 @@ namespace Larsen
         }
 
         // Fait de `adopte`, l'équipement d'une run, ce que le héros porte. Il doit venir du butin lu : un autre est refusé.
-        // Ce que le héros portait avant est perdu, et le signale comme `Vider`.
+        // Ce que le héros portait avant est perdu, et le signale comme `Vider` ; quand l'équipement adopté porte les mêmes
+        // objets (la run part avec l'objet gardé que le héros portait déjà), rien n'est perdu ni signalé, et l'aperçu en
+        // cours continue.
         public void Adopter(Equipement adopte)
         {
             if (adopte == null) throw new ArgumentNullException(nameof(adopte));
             if (!Preparer()) return;
             if (!ReferenceEquals(adopte.Butin, butin)) throw new ArgumentException("l'équipement adopté vient d'un autre butin", nameof(adopte));
             if (ReferenceEquals(adopte, equipement)) return;
+            bool memes = MemesObjets(adopte, equipement);
             equipement = adopte;
-            EstVide?.Invoke();
+            if (!memes) EstVide?.Invoke();
+        }
+
+        // Porte les objets que `etat` garde, chacun à son emplacement, en plus de ce que le héros porte : la relance et le
+        // lancement du jeu les rendent avant le cercle. Un état d'un autre butin est refusé. L'équipement qui change se
+        // signale comme un échange : le morceau fait entendre l'aperçu du nouveau plafond.
+        public void PorterLesGardes(EtatDuJoueur etat)
+        {
+            if (etat == null) throw new ArgumentNullException(nameof(etat));
+            if (!Preparer()) return;
+            if (!ReferenceEquals(etat.Butin, butin)) throw new ArgumentException("l'état du joueur vient d'un autre butin", nameof(etat));
+            bool change = false;
+            foreach (var garde in etat.Gardes)
+            {
+                if (ReferenceEquals(equipement.Porte(garde.Emplacement), garde)) continue;
+                equipement.Equiper(garde);
+                change = true;
+            }
+            if (change) EstEchange?.Invoke();
+        }
+
+        // Vrai si les deux équipements portent les mêmes objets, emplacement par emplacement.
+        bool MemesObjets(Equipement a, Equipement b)
+        {
+            foreach (string emplacement in butin.Emplacements)
+                if (!ReferenceEquals(a.Porte(emplacement), b.Porte(emplacement))) return false;
+            return true;
         }
     }
 }

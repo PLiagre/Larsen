@@ -77,5 +77,14 @@ namespace Larsen
 
         // Le nom d'un objet et sa rareté, sur une ligne : « lance a bobine · rare ».
         public static string NomEtRarete(Objet objet) => NomALEcran(objet) + SEPARATEUR + NomDeLaRarete(objet.Rarete);
+
+        // Le mot qui marque un objet que le joueur n'a jamais vu, à l'étal.
+        public const string NOUVEAU = "nouveau";
+
+        // La marque d'un objet nouveau, à la suite de son nom et de sa rareté : « · nouveau ».
+        public const string MARQUE_NOUVEAU = SEPARATEUR + NOUVEAU;
+
+        // Le nom d'un objet, sa rareté et, s'il est nouveau, sa marque, sur une ligne : « faux a cable · rare · nouveau ».
+        public static string NomEtRarete(Objet objet, bool nouveau) => NomEtRarete(objet) + (nouveau ? MARQUE_NOUVEAU : "");
     }
 }
