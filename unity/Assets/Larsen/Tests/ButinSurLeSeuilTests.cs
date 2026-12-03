@@ -61,7 +61,8 @@ namespace Larsen.Tests
         // Les quinze objets du fichier du jeu, dont neuf de départ : cinq par emplacement (deux communs, deux rares, un
         // légendaire), et un de chaque rareté par emplacement dans le départ ; leurs couches (0 / 1 / 2), un effet fort sur
         // chaque commun, un effet faible sur chaque rare, aucun sur les légendaires ; chaque effet porté par deux communs et
-        // deux rares, dont un commun et un rare du départ, et jamais deux fois dans un emplacement ; les plafonds du fichier.
+        // deux rares, dont un commun et un rare du départ, jamais deux fois dans un emplacement à la même rareté, et chaque
+        // objet à rencontrer avec un effet que les objets de départ de son emplacement n'ont pas ; les plafonds du fichier.
         [Test]
         public void LeFichierDuJeuPorteQuinzeObjetsNeufDeDepartEtLeursEffets()
         {
@@ -87,8 +88,16 @@ namespace Larsen.Tests
                     Assert.That(auDepart, Is.EqualTo(1),
                         "l'emplacement « " + emplacement + " » n'a pas exactement un objet « " + Butin.Nom(rarete) + " » de départ");
                 }
-                var effets = butin.Objets.Where(o => o.Emplacement == emplacement && o.Effet != null).Select(o => o.Effet.Value).ToList();
-                Assert.That(effets, Is.Unique, "l'emplacement « " + emplacement + " » porte deux fois le même effet : " + string.Join(", ", effets.Select(e => Butin.Nom(e))));
+                foreach (Rarete rarete in raretes)
+                {
+                    var effets = butin.Objets.Where(o => o.Emplacement == emplacement && o.Rarete == rarete && o.Effet != null).Select(o => o.Effet.Value).ToList();
+                    Assert.That(effets, Is.Unique, "l'emplacement « " + emplacement + " » porte deux fois le même effet en « " + Butin.Nom(rarete) + " » : " + string.Join(", ", effets.Select(e => Butin.Nom(e))));
+                }
+                // Un objet à rencontrer apporte à son emplacement un effet que ses objets de départ n'avaient pas.
+                var effetsDuDepart = butin.Depart.Where(o => o.Emplacement == emplacement && o.Effet != null).Select(o => o.Effet.Value).ToList();
+                foreach (Objet objet in butin.Objets.Where(o => o.Emplacement == emplacement && o.Effet != null && !EstDeDepart(o, butin)))
+                    Assert.That(effetsDuDepart, Has.No.Member(objet.Effet.Value),
+                        "« " + objet.Nom + " », à rencontrer, porte un effet (" + Butin.Nom(objet.Effet.Value) + ") qu'un objet de départ de « " + emplacement + " » a déjà");
             }
             foreach (Objet objet in butin.Objets)
             {

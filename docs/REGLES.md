@@ -499,6 +499,36 @@ mise en attente.
 - Sa direction : la visée de la souris, sinon le stick, sinon le regard du
   héros.
 
+**L'arme portée change l'attaque.** Le genre de l'arme que le héros porte
+(« Le butin », « Les genres d'arme ») donne l'élan, le coup, la récupération,
+la portée, le demi-angle et les dégâts de l'attaque, et dit si elle enchaîne :
+
+- **Sans arme, ou avec une arme qui ne nomme aucun genre** (la hache, la faux),
+  l'attaque garde les chiffres de `ReglagesDuHeros.asset`, sans rien changer :
+  c'est la taille, un coup par temps, qui enchaîne.
+- **L'estoc** (la lance à bobine, le pic à ressort) pique : un coup court,
+  étroit et long, 0,04 + 0,06 + 0,09 s, 3 m, 12° de part et d'autre, 6 points.
+  Il enchaîne : deux coups par temps.
+- **La masse** (la masse de ferraille) écrase : un élan qui se voit, un coup
+  large et lourd, 0,26 + 0,12 + 0,38 s, 2,2 m, 80°, 22 points. Elle
+  **n'enchaîne pas** : pendant sa récupération, ni l'attaque ni la spéciale ne
+  partent, et un mouvement ne l'abrège pas ; le héros y reste planté. Le dash,
+  la parade et l'ultime en sortent, comme de la spéciale. Pressée à chaque
+  temps, une pression sur deux est refusée : un coup tous les deux temps, et
+  entre deux coups la place d'un dash ou d'une parade.
+- **L'attaque se fige à la pression** : ses sept données et l'effet de dégâts
+  porté sont ceux de la pression. Changer d'arme sur le seuil en plein coup ne
+  change pas ce coup ; la pression suivante prend l'arme portée.
+- Le temps ne change pas : le même jugement à la pression, le même bonus, aucun
+  malus hors du temps. Seul le temps récompense : un coup d'estoc pressé sur le
+  contretemps part entier, sans bonus, sans charger l'ultime ni monter le combo.
+- Le dash, la parade, la spéciale et l'ultime ne changent pas avec l'arme.
+- **À revoir à la démo** : l'arme vient du butin, pas d'un choix avant la run ;
+  la spéciale et l'ultime sont les mêmes pour les trois armes ; le contretemps
+  n'est pas récompensé à l'estoc ; tous les chiffres. Une attaque coupe le dash :
+  une masse, un dash puis une masse pressés très vite peuvent rendre deux coups
+  de masse en moins de deux temps.
+
 **Le dash**
 
 - Il part de tout état sauf d'un dash : il est refusé pendant un dash. Il n'y a
@@ -531,14 +561,16 @@ mise en attente.
 
 **Les cinq actions.** L'attaque, le dash, la parade, la spéciale et l'ultime.
 Ce tableau dit, pour chaque état du héros, celles qui partent ; les autres sont
-refusées, ne font rien et ne sont pas mises en attente. `CinqActionsTests` le
-garde, case par case.
+refusées, ne font rien et ne sont pas mises en attente. Il vaut pour les trois
+armes ; seule la récupération de l'attaque change avec elle. `CinqActionsTests`
+le garde, case par case, pour chaque arme.
 
 | état du héros | attaque | spéciale | dash | parade | ultime (chargé) |
 |---|---|---|---|---|---|
 | libre | oui | oui | oui | oui | oui |
 | élan ou coup de l'attaque | non | non | oui, la coupe | oui, la coupe | oui, la coupe |
-| récupération de l'attaque | oui | oui | oui | oui | oui |
+| récupération de l'attaque (taille ou estoc) | oui | oui | oui | oui | oui |
+| récupération de la masse | non | non | oui, la coupe | oui, la coupe | oui, la coupe |
 | dash | oui, le coupe | oui, le coupe | non | non | oui, le coupe |
 | parade, ou sa récupération | non | non | oui, la coupe | non | oui, la coupe |
 | élan ou coup de la spéciale | non | non | oui, la coupe | oui, la coupe | oui, la coupe |
@@ -598,9 +630,11 @@ froides, jamais celle du danger. Sa toile est fabriquée au démarrage.
 calcule de son équipement, chacun borné par son plafond du fichier des objets
 (« Le butin », « Les effets ») :
 
-- `degats` s'ajoute aux dégâts du coup de l'attaque, avant le bonus du temps :
-  avec +3 points, le coup vaut 13 hors du temps et 19,5 sur le temps. La
-  spéciale et l'ultime ne changent pas ;
+- `degats` s'ajoute aux dégâts du coup de l'attaque, ceux de l'arme portée
+  (« L'arme portée change l'attaque »), avant le bonus du temps : avec +3
+  points, le coup sans arme vaut 13 hors du temps et 19,5 sur le temps ; la
+  masse de ferraille vaut 22 + 4 = 26, et 39 sur le temps ; la lance à bobine
+  6 + 2 = 8, et 12 sur le temps. La spéciale et l'ultime ne changent pas ;
 - `dash` s'ajoute à la distance du dash, parcourue dans la même durée : avec
   +1 m, 5,5 m en 0,18 s ;
 - `ultime` retire des crans à la charge qu'il faut : avec −2 crans, l'ultime
@@ -609,8 +643,10 @@ calcule de son équipement, chacun borné par son plafond du fichier des objets
 Les plafonds : +5 points, +1,5 m, −3 crans ; trois objets de +3 points font un
 coup de 15, pas de 19. Le hors-temps n'est jamais puni : un effet s'ajoute
 pareil sur le temps, hors du temps et sans morceau. Un objet équipé compte dès
-le geste suivant. **Sans objet, chaque chiffre du héros est celui de
-`ReglagesDuHeros.asset`.**
+le geste suivant. Le genre de l'arme portée change l'attaque (« L'arme portée
+change l'attaque ») ; masse de ferraille, peau à clous et croc de fonte font un
+coup de 22 + 5, pas de 22 + 10. **Sans objet, chaque chiffre du héros est celui
+de `ReglagesDuHeros.asset`.**
 
 **Les effets du héros sont plafonnés.**
 
@@ -4663,7 +4699,9 @@ communs, deux rares et un légendaire. Chaque commun porte un effet fort (+4
 points de dégâts, +1 m de dash ou −2 crans d'ultime) et 0 couche ; chaque rare
 un effet faible (+2 points, +0,5 m ou −1 cran) et 1 couche ; chaque légendaire
 2 couches et aucun effet. Chaque effet est porté par deux communs et deux
-rares, et un emplacement ne porte jamais deux fois le même. Un rare porté fait
+rares ; un emplacement ne porte jamais deux fois le même à la même rareté, et
+chaque objet à rencontrer apporte à son emplacement un effet que ses objets de
+départ n'ont pas. Un rare porté fait
 passer le plafond des couches de 2 à 3. Un test garde le tableau égal au
 fichier.
 
@@ -4770,8 +4808,11 @@ genre taille : elan 0.08 coup 0.10 recuperation 0.22 portee 1.8 demi-angle 60 de
 - **L'équipement rend le genre porté** : celui de l'objet porté qui en nomme
   un, ou aucun (rien porté, une arme sans genre, ou l'arme retirée).
 - **Un fichier sans ligne `genre` se lit comme avant**, objet pour objet et
-  tirage pour tirage : il n'a aucun genre, et aucun objet n'en porte. Le
-  fichier du jeu est accepté sans y toucher.
+  tirage pour tirage : il n'a aucun genre, et aucun objet n'en porte.
+- **Le fichier du jeu déclare deux genres**, l'estoc et la masse (« Le fichier
+  du jeu ») ; la taille n'y est pas déclarée : une arme sans genre frappe avec
+  l'attaque de `ReglagesDuHeros.asset` (« Le héros », « L'arme portée change
+  l'attaque »).
 - Le genre ne change ni le jugement du temps, ni son bonus, ni l'absence de
   malus.
 
@@ -5372,9 +5413,11 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- armes [objets [tempo …]]
   Les rythmes et les fautes viennent de `MesureDesArmes` : le relevé ne calcule
   rien. Il rend 0 si la mesure est acceptée ; 1 si deux armes ont le même
   rythme, si une arme en domine une autre, si un rythme change d'un tempo à
-  l'autre (chaque faute est dite), ou si le relevé est vide, ce qui est le cas
-  du fichier du jeu, qui n'a aucun genre ; 2 si le fichier est refusé, si un
-  argument est illisible ou si un tempo est donné deux fois. Une masse réglée
+  l'autre (chaque faute est dite), ou si le relevé est vide ; 2 si le fichier
+  est refusé, si un argument est illisible ou si un tempo est donné deux fois.
+  Sur le fichier du jeu, il dit l'estoc (une croche) et la masse (deux temps),
+  « deux rythmes différents, aucune arme ne domine », et rend 0 ; la taille, qui
+  n'y est pas déclarée, est mesurée avec eux par `ArmesDuHerosTests`. Une masse réglée
   aussi vite que la taille, dans une copie du fichier, lui fait dire « deux
   armes au même rythme : taille et masse, un temps à 120 » (et à 150) et rendre
   1.
@@ -5387,8 +5430,10 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     deux rares et un légendaire, 0 / 1 / 2 couches ; un effet fort sur chaque
     commun (+4 points, +1 m, −2 crans), un effet faible sur chaque rare (+2
     points, +0,5 m, −1 cran), aucun sur les légendaires ; chaque effet porté
-    par deux communs et deux rares, dont un commun et un rare du départ, et
-    jamais deux fois dans un emplacement ; le tableau du fichier du jeu, avec sa
+    par deux communs et deux rares, dont un commun et un rare du départ,
+    jamais deux fois dans un emplacement à la même rareté, et chaque objet à
+    rencontrer avec un effet que le départ de son emplacement n'a pas ; le
+    tableau du fichier du jeu, avec sa
     colonne « au départ », égal au fichier, et un effet changé, un objet retiré
     ou un départ changé dans le tableau vus fautifs ; l'asset du seuil
     entièrement réglé ;
@@ -5524,6 +5569,33 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     points font un coup de 15, +2,5 m un dash de 6 m, −5 crans en laissent 5 ;
     le plafond des dégâts relevé à 20 donne 19, que le contrôle voit fautif ;
     sa ligne retirée fait refuser le fichier, et le coup reste 10.
+- `ArmesDuHerosTests` (l'arme portée change l'attaque, « Le héros ») :
+  - rouge d'abord, sur l'automate, aux tempos des salles (120) et du boss
+    (150), sur 8 temps : l'estoc pressé à chaque croche porte 16 coups, la
+    taille pressée à chaque temps 8, la masse pressée à chaque temps 4, une
+    pression sur deux refusée sans rien changer ni rien mettre en attente ; un
+    compte vide est une faute ;
+  - la mesure des armes du cœur, nourrie de l'attaque de
+    `ReglagesDuHeros.asset` (écrite en genre `taille`), des deux genres du
+    fichier du jeu et des tempos de `ReglagesDuTemps.asset` et de
+    `MorceauDuBoss.asset`, trouve une croche, un temps et deux temps aux deux
+    tempos, et aucune arme qui domine ; une masse réglée aussi vite que la
+    taille fait échouer la mesure, la paire nommée à chaque tempo ;
+  - en scène : sans arme, la hache, la faux, le pic, la lance et la masse portent
+    leurs dégâts exacts hors du temps, × 1,5 sur le temps ; 26 et 39 pour la
+    masse de ferraille, 8 et 12 pour la lance à bobine, la trace du mannequin
+    comprise ; masse, peau à clous et croc de fonte font 22 + 5 ; un échange au
+    seuil pendant l'élan ne change ni l'élan, ni la portée, ni les dégâts du
+    coup parti, et la pression suivante prend l'arme portée ; sans genre, chaque
+    chiffre et chaque phase est celui de l'asset ; avec un genre, chaque chiffre
+    est celui du fichier ; un estoc au contretemps part entier, sans bonus ni
+    charge.
+- `CinqActionsTests` : le tableau des cinq actions (« Le héros ») joué case par
+  case pour chaque arme (sans arme, l'estoc, la masse), la ligne de la masse
+  comprise, et le tableau de ce document lu et comparé à l'automate (une masse
+  qui enchaînerait dans le tableau, ou sa ligne retirée, sont vues) ; la masse
+  reste plantée pendant sa récupération, même le stick tenu, quand l'estoc rend
+  la main au mouvement.
 - `CaptureTests` : le groupe `butin` joue ses cinq scénarios dans l'ordre où ils
   s'enchaînent ; le groupe `repertoire` joue ses quatre scénarios (« a-etal-nouveau »,
   « b-mort-je-garde », « c-depart-case-pleine », « d-pause-repertoire ») dans
