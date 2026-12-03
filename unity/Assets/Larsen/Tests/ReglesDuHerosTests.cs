@@ -62,10 +62,12 @@ namespace Larsen.Tests
 
         // Le tableau des réglages des ennemis dit, champ par champ, la valeur de l'asset de chaque type, une colonne par
         // type : chaque champ chiffré de `ReglagesDeLEnnemi` y a sa ligne (un tableau de nombres, une ligne par case), et
-        // aucune ligne ne parle d'un champ qui n'existe pas. Les trois colonnes de valeurs suivent celle du champ.
+        // aucune ligne ne parle d'un champ qui n'existe pas. Les cinq colonnes de valeurs suivent celle du champ.
         [TestCase("contact", 2)]
         [TestCase("tireur", 3)]
         [TestCase("lourd", 4)]
+        [TestCase("rodeur", 5)]
+        [TestCase("mortier", 6)]
         public void LeTableauDesReglagesDesEnnemisEstEgalALAssetDeChaqueType(string type, int colonne)
         {
             string chemin = CheminDesRegles;
@@ -85,14 +87,19 @@ namespace Larsen.Tests
             Assert.That(fautes, Is.Empty, "la colonne « " + type + " » du tableau des ennemis de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
         }
 
-        // Une colonne lue à la place d'une autre est vue : les trois types n'ont pas les mêmes chiffres.
+        // Une colonne lue à la place d'une autre est vue : les types n'ont pas les mêmes chiffres.
         [Test]
         public void UneColonneDuTableauDesEnnemisLuePourUnAutreTypeEstVue()
         {
             string section = Section(File.ReadAllText(CheminDesRegles), TITRE_DES_ENNEMIS);
+            var catalogue = TroisEnnemisTests.CatalogueLivre();
             var colonneDuTireur = Tableau(section, 3);
-            var fautes = Fautes(colonneDuTireur, ChampsChiffres(TroisEnnemisTests.CatalogueLivre().Trouver("lourd")));
+            var fautes = Fautes(colonneDuTireur, ChampsChiffres(catalogue.Trouver("lourd")));
             Assert.That(fautes, Is.Not.Empty, "la colonne du tireur décrit aussi le lourd : le contrôle ne distingue pas les colonnes");
+            var colonneDuRodeur = Tableau(section, 5);
+            Assert.That(Fautes(colonneDuRodeur, ChampsChiffres(catalogue.Trouver("contact"))), Is.Not.Empty, "la colonne du rôdeur décrit aussi le contact : le contrôle ne distingue pas les colonnes");
+            var colonneDuMortier = Tableau(section, 6);
+            Assert.That(Fautes(colonneDuMortier, ChampsChiffres(catalogue.Trouver("lourd"))), Is.Not.Empty, "la colonne du mortier décrit aussi le lourd : le contrôle ne distingue pas les colonnes");
         }
 
         const string TITRE_DU_TEMPS = "## Le jugement du temps";

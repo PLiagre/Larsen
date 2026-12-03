@@ -1485,17 +1485,22 @@ dans l'écran, et les images par seconde de l'affichage de performance.
 
 ## Les ennemis
 
-Trois types d'ennemis, qui ne se jouent pas pareil : le **contact**, le
-**tireur** et le **lourd**. Leur code vit dans `unity/Assets/Larsen/Ennemis/` ;
-c'est le même pour les trois, et seuls leurs réglages les distinguent. Chaque
-type a son asset, et le catalogue (`CatalogueDesEnnemis.asset`) les rassemble :
-une salle demande ses ennemis par leur nom.
+Cinq types d'ennemis, qui ne se jouent pas pareil : le **contact**, le
+**tireur** et le **lourd**, ceux de l'arène, puis le **rôdeur** et le
+**mortier**, ceux des Orgues, le second lieu. Leur code vit dans
+`unity/Assets/Larsen/Ennemis/` ; c'est le même pour les cinq, et seuls leurs
+réglages les distinguent. Chaque type a son asset, et le catalogue
+(`CatalogueDesEnnemis.asset`) les rassemble : une salle demande ses ennemis par
+leur nom. Le rôdeur et le mortier existent en données : aucune salle de la run
+du jeu ne les demande encore.
 
 | type | ce qui le distingue | comment y répondre |
 |---|---|---|
 | contact | il vient au corps à corps ; un disque près de lui ; il peut frapper sur chaque temps | parer, dasher, ou sortir du disque |
 | tireur | il s'arrête loin ; un couloir droit vers le héros ; son tir part sur le contretemps et frappe sur le temps qui suit | faire un pas de côté, ou le parer : sur le temps, le tir lui est renvoyé |
 | lourd | lent, large et solide ; un grand disque, annoncé quatre temps ; il frappe un temps sur deux, et fait deux fois plus mal | sortir du disque, ou parer au bon moment : sa longue annonce laisse le temps de parer trop tôt |
+| rôdeur | petit et vif ; un petit disque près de lui, annoncé un seul temps ; il peut frapper sur chaque temps, mais n'a que peu de vie | parer sur le temps, ou le frapper avant qu'il n'arrive : son annonce, la plus courte du jeu, ne laisse guère le temps de sortir du disque |
+| mortier | lent ; il s'arrête loin et pilonne : son disque tombe sept mètres devant lui, annoncé trois temps, au temps 2 de chaque cycle de quatre | sortir du disque, ou venir au contact : collé à lui, on est à l'abri, et on le fait taire |
 
 **Le temps de leurs coups se lit sur l'horloge audio**, comme le jugement d'un
 geste : chaque attaque s'annonce un nombre entier de temps à l'avance et frappe
@@ -1512,6 +1517,11 @@ période est l'un de ces temps.
   impairs : le lourd et le tireur ne frappent jamais ensemble. Son tir part de
   lui `avanceDuDepart` d'un temps avant de frapper : une moitié, donc **sur le
   contretemps**.
+- Le rôdeur : période 1, temps 0. Il peut frapper sur chaque temps, comme le
+  contact.
+- Le mortier : période 4, temps 2. Il frappe au temps 2 de chaque cycle de
+  quatre (les temps 2, 6, 10…), un temps pair : il peut tomber avec le lourd,
+  jamais avec le tir.
 - Une attaque décidée frappe sur le premier temps de son motif qui laisse à
   l'annonce ses `tempsDAnnonce` temps entiers ; l'annonce commence ce nombre de
   temps avant la frappe.
@@ -1549,9 +1559,12 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   plus bas).
 - **La zone.** Sa forme est celle du type (`formeDeLaZone`), fixée au moment de
   la décision ; elle ne bouge plus ensuite.
-  - *Un disque* (le contact, le lourd), de rayon `rayonDeLaZone`, dont le centre
-    est posé `avanceeDeLaZone` devant l'ennemi, vers le héros. Il touche un
-    corps à moins d'un rayon de zone plus un rayon de corps de son centre.
+  - *Un disque* (le contact, le lourd, le rôdeur, le mortier), de rayon
+    `rayonDeLaZone`, dont le centre est posé `avanceeDeLaZone` devant l'ennemi,
+    vers le héros. Il touche un corps à moins d'un rayon de zone plus un rayon
+    de corps de son centre. Le disque du mortier est posé à 7 m de lui, de 2 m
+    de rayon : il tombe sur un héros à sa portée de déclenchement (8 m), et un
+    héros collé à lui, à moins de 4,5 m, est hors du disque.
   - *Un couloir* (le tireur), qui part `avanceeDeLaZone` devant l'ennemi, vers
     le héros, long de `longueurDeLaZone` et large de `largeurDeLaZone`. Il
     touche un corps qui chevauche son rectangle : un pas de côté en sort.
@@ -1572,8 +1585,10 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   frappe sur son temps.
 - **La note.** L'ennemi fait entendre la note de son type (`frequenceDuSon`,
   son partiel, sa durée, son volume) à l'image où sa zone apparaît, et de
-  nouveau à celle où son tir part : grave pour le lourd, aiguë pour le tireur.
-  On sait ainsi lequel attaque sans le regarder.
+  nouveau à celle où son tir part : grave pour le lourd, aiguë pour le tireur,
+  entre les deux pour le rôdeur (330 Hz) et le mortier (110 Hz). Aucune note
+  n'est portée par deux types, ni par un type et une attaque du boss : on sait
+  ainsi lequel attaque sans le regarder.
 
   La zone et le trait ne lisent que ce que l'automate de l'ennemi a lu sur
   l'horloge audio : des images qui passent sans que l'horloge bouge ne les
@@ -1597,7 +1612,8 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   l'endurcit à son entrée (`ControleDeLEnnemi.Endurcir`) : sa vie de départ, et
   celle de son retour, valent celle du réglage fois le facteur, arrondie au point
   supérieur par le cœur. Sur les données du jeu, au facteur 1,5 : le contact
-  60 → 90 points, le tireur 30 → 45, le lourd 120 → 180. Ses coups, ses temps et
+  60 → 90 points, le tireur 30 → 45, le lourd 120 → 180, le rôdeur 30 → 45, le
+  mortier 40 → 60. Ses coups, ses temps et
   ses annonces ne changent pas. Le mannequin et les ennemis hors d'une run ne
   sont jamais endurcis.
 - **Suspendu.** Tant que la pause est ouverte (`CombatSuspendu` du héros),
@@ -1616,14 +1632,18 @@ se compte en temps ne s'écoule.
 s'évite comme un coup (« La défense »). Aucun type n'a de coup qui retire son
 effet à un geste hors du temps : la parade bloque le lourd comme le contact.
 
-**La silhouette.** Quatre silhouettes qu'on ne confond pas, même en ombre : les
-trois types et le boss (« Les réglages du boss en scène »). Elles sont faites
+**La silhouette.** Six silhouettes qu'on ne confond pas, même en ombre : les
+cinq types et le boss (« Les réglages du boss en scène »). Elles sont faites
 de formes simples que les réglages de chaque type décrivent (`silhouette` : une
 forme, sa place, sa taille, sa rotation), toutes à la matière froide du corps.
 
 - Le contact : une capsule, et un mufle devant.
 - Le tireur : un fût mince et haut, une tête ronde, et un long canon devant.
 - Le lourd : un bloc large et bas, une tête, et deux gros bras.
+- Le rôdeur : le plus petit (1,4 m) ; un buste couché vers l'avant, une tête
+  basse, et deux longues lames tendues devant, écartées.
+- Le mortier : un socle large et plat, un fût court levé vers le ciel et penché
+  vers l'avant, et une gueule évasée au bout.
 - Le boss : deux fois plus large que le lourd, un fût bas, des épaules en
   ellipse, une petite tête en losange et deux poings ronds posés bas.
 
@@ -1634,8 +1654,11 @@ de collision.
 **Le catalogue** (`CatalogueDesEnnemis`) fabrique un ennemi d'un type : son
 corps, sa silhouette, son contrôle relié au héros et au morceau, et sa zone du
 danger, posée à part au sol, qui part avec lui. Chaque type a son nom à
-l'écran (`nomALEcran` : « l'ennemi de contact », « le tireur », « le lourd »),
-que son coup donne au héros qu'il touche : l'écran de mort le dit. Fabriqué, il attend à sa
+l'écran (`nomALEcran` : « l'ennemi de contact », « le tireur », « le lourd »,
+« le rôdeur », « le mortier »), que son coup donne au héros qu'il touche :
+l'écran de mort le dit. Deux types n'ont jamais le même nom. Le Studio habille
+chaque type sous `ennemi:<type>` (`ennemi:rodeur`, `ennemi:mortier` pour ceux
+des Orgues). Fabriqué, il attend à sa
 place comme tout ennemi ; à qui le pose de l'éveiller. Un type inconnu est une
 erreur, et `Fautes` dit ce qui manque à un catalogue incomplet.
 
@@ -1652,47 +1675,59 @@ son corps.
 ### Les réglages des ennemis
 
 Ces chiffres vivent dans `unity/Assets/Larsen/Ennemis/`, un asset par type :
-`ReglagesDeLEnnemi.asset` (le contact), `ReglagesDuTireur.asset` et
-`ReglagesDuLourd.asset`. Un test garde chaque colonne de ce tableau égale à
-son asset. Un champ à 0 est sans objet pour le type : un couloir n'a pas de
-rayon, un disque n'a ni longueur ni largeur, un coup de mêlée ne part pas en
-avance et n'a pas de trait. Ils sont à revoir manette en main.
+`ReglagesDeLEnnemi.asset` (le contact), `ReglagesDuTireur.asset`,
+`ReglagesDuLourd.asset`, `ReglagesDuRodeur.asset` et `ReglagesDuMortier.asset`.
+Un test garde chaque colonne de ce tableau égale à son asset. Un champ à 0 est
+sans objet pour le type : un couloir n'a pas de rayon, un disque n'a ni
+longueur ni largeur, un coup qui n'est pas un tir ne part pas en avance et n'a
+pas de trait. Ils sont à revoir manette en main ; pour le rôdeur et le mortier,
+une fois les Orgues jouées : leur annonce (un temps, 0,6 s à 100 battements par
+minute, la plus courte du jeu, pour le rôdeur), et les champs que leur fiche ne
+donnait pas, repris du contact pour le rôdeur et du lourd pour le mortier
+(l'éveil, l'étourdissement, le retour, l'éclair, la zone au sol, le partiel, la
+durée et le volume de la note).
 
-| réglage | champ | contact | tireur | lourd |
-|---|---|---|---|---|
-| portée d'éveil | `porteeDEveil` | 4 m | 4 m | 4 m |
-| vitesse d'approche | `vitesseDApproche` | 3,5 m/s | 2,5 m/s | 1,8 m/s |
-| portée de déclenchement | `porteeDeDeclenchement` | 2,5 m | 9 m | 3 m |
-| durée de l'annonce | `tempsDAnnonce` | 2 temps | 2 temps | 4 temps |
-| période du motif | `periodeDuMotif` | 1 temps | 2 temps | 2 temps |
-| temps du motif | `tempsDuMotif[0]` | 0 | 1 | 0 |
-| avance du départ du coup | `avanceDuDepart` | 0 (sans objet) | 0,5 d'un temps | 0 (sans objet) |
-| rayon de la zone | `rayonDeLaZone` | 1,6 m | 0 (sans objet) | 2,8 m |
-| avancée de la zone | `avanceeDeLaZone` | 1,2 m | 0,6 m | 1,6 m |
-| longueur de la zone | `longueurDeLaZone` | 0 (sans objet) | 12 m | 0 (sans objet) |
-| largeur de la zone | `largeurDeLaZone` | 0 (sans objet) | 1,2 m | 0 (sans objet) |
-| dégâts du coup | `degatsDuCoup` | 1 de vie | 1 de vie | 2 de vie |
-| récupération | `tempsDeRecuperation` | 2 temps | 2 temps | 4 temps |
-| points de vie | `pointsDeVie` | 60 points | 30 points | 120 points |
-| dégâts d'un coup renvoyé | `degatsDuRenvoi` | 20 points | 20 points | 40 points |
-| étourdissement | `tempsDEtourdissement` | 2 temps | 2 temps | 4 temps |
-| retour après la chute | `tempsAvantLeRetour` | 4 temps | 4 temps | 4 temps |
-| durée de l'éclair | `dureeDeLEclair` | 0,15 s | 0,15 s | 0,15 s |
-| hauteur de la zone | `hauteurDeLaZone` | 0,03 m | 0,03 m | 0,03 m |
-| épaisseur du contour | `epaisseurDuContour` | 0,06 m | 0,06 m | 0,08 m |
-| segments de la zone | `segmentsDeLaZone` | 48 | 24 | 64 |
-| rayon du trait du tir | `rayonDuTrait` | 0 (sans objet) | 0,45 m | 0 (sans objet) |
-| rayon du corps | `rayonDuCorps` | 0,5 m | 0,3 m | 0,9 m |
-| hauteur du corps | `hauteurDuCorps` | 2 m | 2,6 m | 1,8 m |
-| note | `frequenceDuSon` | 220 Hz | 880 Hz | 82 Hz |
-| partiel de la note | `rapportDuPartielDuSon` | 2 × la note | 1,5 × la note | 2 × la note |
-| durée de la note | `dureeDuSon` | 0,12 s | 0,06 s | 0,3 s |
-| volume de la note | `volumeDuSon` | 0,25 | 0,2 | 0,4 |
+| réglage | champ | contact | tireur | lourd | rôdeur | mortier |
+|---|---|---|---|---|---|---|
+| portée d'éveil | `porteeDEveil` | 4 m | 4 m | 4 m | 4 m | 4 m |
+| vitesse d'approche | `vitesseDApproche` | 3,5 m/s | 2,5 m/s | 1,8 m/s | 5 m/s | 2 m/s |
+| portée de déclenchement | `porteeDeDeclenchement` | 2,5 m | 9 m | 3 m | 2 m | 8 m |
+| durée de l'annonce | `tempsDAnnonce` | 2 temps | 2 temps | 4 temps | 1 temps | 3 temps |
+| période du motif | `periodeDuMotif` | 1 temps | 2 temps | 2 temps | 1 temps | 4 temps |
+| temps du motif | `tempsDuMotif[0]` | 0 | 1 | 0 | 0 | 2 |
+| avance du départ du coup | `avanceDuDepart` | 0 (sans objet) | 0,5 d'un temps | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| rayon de la zone | `rayonDeLaZone` | 1,6 m | 0 (sans objet) | 2,8 m | 1,2 m | 2 m |
+| avancée de la zone | `avanceeDeLaZone` | 1,2 m | 0,6 m | 1,6 m | 1 m | 7 m |
+| longueur de la zone | `longueurDeLaZone` | 0 (sans objet) | 12 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| largeur de la zone | `largeurDeLaZone` | 0 (sans objet) | 1,2 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| dégâts du coup | `degatsDuCoup` | 1 de vie | 1 de vie | 2 de vie | 1 de vie | 1 de vie |
+| récupération | `tempsDeRecuperation` | 2 temps | 2 temps | 4 temps | 2 temps | 4 temps |
+| points de vie | `pointsDeVie` | 60 points | 30 points | 120 points | 30 points | 40 points |
+| dégâts d'un coup renvoyé | `degatsDuRenvoi` | 20 points | 20 points | 40 points | 20 points | 20 points |
+| étourdissement | `tempsDEtourdissement` | 2 temps | 2 temps | 4 temps | 2 temps | 4 temps |
+| retour après la chute | `tempsAvantLeRetour` | 4 temps | 4 temps | 4 temps | 4 temps | 4 temps |
+| durée de l'éclair | `dureeDeLEclair` | 0,15 s | 0,15 s | 0,15 s | 0,15 s | 0,15 s |
+| hauteur de la zone | `hauteurDeLaZone` | 0,03 m | 0,03 m | 0,03 m | 0,03 m | 0,03 m |
+| épaisseur du contour | `epaisseurDuContour` | 0,06 m | 0,06 m | 0,08 m | 0,06 m | 0,08 m |
+| segments de la zone | `segmentsDeLaZone` | 48 | 24 | 64 | 48 | 64 |
+| rayon du trait du tir | `rayonDuTrait` | 0 (sans objet) | 0,45 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| rayon du corps | `rayonDuCorps` | 0,5 m | 0,3 m | 0,9 m | 0,4 m | 0,6 m |
+| hauteur du corps | `hauteurDuCorps` | 2 m | 2,6 m | 1,8 m | 1,4 m | 1,6 m |
+| note | `frequenceDuSon` | 220 Hz | 880 Hz | 82 Hz | 330 Hz | 110 Hz |
+| partiel de la note | `rapportDuPartielDuSon` | 2 × la note | 1,5 × la note | 2 × la note | 2 × la note | 2 × la note |
+| durée de la note | `dureeDuSon` | 0,12 s | 0,06 s | 0,3 s | 0,12 s | 0,3 s |
+| volume de la note | `volumeDuSon` | 0,25 | 0,2 | 0,4 | 0,25 | 0,4 |
 
-La forme de la zone (`formeDeLaZone`) est un disque pour le contact et le
-lourd, un couloir pour le tireur. Le temps du motif est le rang du temps dans
-son cycle : 0 pour le contact (tous les temps) et le lourd (les temps pairs),
-1 pour le tireur (les temps impairs).
+La forme de la zone (`formeDeLaZone`) est un disque pour le contact, le lourd,
+le rôdeur et le mortier, un couloir pour le tireur. Le temps du motif est le
+rang du temps dans son cycle : 0 pour le contact et le rôdeur (tous les temps)
+et le lourd (les temps pairs), 1 pour le tireur (les temps impairs), 2 pour le
+mortier (le troisième temps de chaque cycle de quatre).
+
+**Mêlée et distance.** Un ennemi de mêlée frappe autour de lui : sa zone touche
+son propre corps (le contact, le lourd, le rôdeur). Le tireur, dont le couloir
+part devant lui, et le mortier, dont le disque tombe loin devant, frappent à
+distance : collé à eux, on est hors de leur zone.
 
 ### Ses preuves
 
@@ -1720,7 +1755,7 @@ PC :
   reçu l'éveille ; suspendu, il ne s'éveille pas ; revenu de sa chute, il
   n'attend plus.
 
-Les trois types, dans les tests EditMode `Larsen.Tests` :
+Les cinq types, dans les tests EditMode `Larsen.Tests` :
 
 - `TroisEnnemisTests` : sur la même horloge audio simulée, **chaque type
   enchaîne 200 attaques**, aux quatre réglages de l'horloge. Chacune frappe sur
@@ -1732,7 +1767,7 @@ Les trois types, dans les tests EditMode `Larsen.Tests` :
   fautif, comme un tir jugé sans avance ou avec un quart de temps. Un motif
   changé dans la donnée déplace les frappes. Le couloir : ce qu'il touche
   devant le tireur, dans sa largeur, en biais ; le trait de son départ à sa
-  frappe. Le catalogue : ses trois types, ses fautes quand il est incomplet,
+  frappe. Le catalogue : ses cinq types, ses fautes quand il est incomplet,
   un ennemi complet fabriqué pour chaque type (corps, silhouette sans
   collision, contrôle, zone à part), un type inconnu refusé. Chaque asset est
   entièrement réglé, sauf les champs sans objet pour sa zone. Aucun réglage
@@ -1751,15 +1786,29 @@ Les trois types, dans les tests EditMode `Larsen.Tests` :
   d'en haut (l'ombre d'un soleil haut). La grille, assez grande pour le boss, a
   gardé la case de 5 cm et le quadrillage d'avant : les mesures entre les trois
   types n'ont pas bougé. Deux silhouettes se recouvrent de la part de leur
-  surface commune dans leur surface réunie. **Aucune des six paires ne dépasse
-  60 %, sous aucune vue** ; la plus proche des trois types, le contact et le
-  lourd vus de côté, est à 45 %. Celles du boss, bien plus grand, sont plus
-  basses : le test les imprime. Une silhouette se recouvre elle-même à 100 %, un
-  tireur aux formes du contact est vu confondu avec lui, et un boss aux formes du
-  lourd aussi : le contrôle sait échouer. Le corps du boss est deux fois plus
-  large que celui du lourd.
-- `ReglesDuHerosTests` : les trois colonnes du tableau ci-dessus, chacune
-  contre son asset ; une colonne lue pour un autre type est vue.
+  surface commune dans leur surface réunie. **Aucune des quinze paires des six
+  silhouettes ne dépasse 60 %, sous aucune vue** ; les plus proches, le contact
+  et le lourd vus de côté, et le lourd et le mortier vus d'en haut, sont vers
+  45 %, et le contact et le mortier vers 44 %, de face comme de côté. Celles du
+  boss, bien plus grand, sont plus basses : le test les imprime. Une silhouette
+  se recouvre elle-même à 100 %, un tireur aux formes du contact est vu confondu
+  avec lui, et un boss aux formes du lourd aussi : le contrôle sait échouer. Le
+  corps du boss est deux fois plus large que celui du lourd.
+- `EnnemisDesOrguesTests` : le catalogue livré est sans faute avec ses cinq
+  types, et les réglages des corps ont leurs gestes ; le rôdeur peut frapper sur
+  chaque temps, le mortier frappe aux temps 2 et 6 de huit temps lus, et une
+  attaque décidée au départ du morceau frappe au temps 6, annoncée au temps 3 ;
+  l'annonce du rôdeur est plus courte que celle de chaque autre type, et il est
+  le plus vif ; le disque du mortier est posé à son avancée, touche un héros à
+  sa portée de déclenchement, et ne touche pas un héros collé à lui, devant ou
+  au flanc, alors que celui du rôdeur touche un héros collé ; aucune note n'est
+  portée par deux types ou par un type et une attaque du boss, et aucun nom à
+  l'écran par deux types ou par un type et le boss ; la pose armée de chaque
+  type quitte le repos et tient sous `debordMaximal`, son vacillement aussi,
+  dans les deux sens.
+- `ReglesDuHerosTests` : les cinq colonnes du tableau ci-dessus, chacune
+  contre son asset ; une colonne lue pour un autre type est vue (le tireur pour
+  le lourd, le rôdeur pour le contact, le mortier pour le lourd).
 
 La capture `-larsenScenario ennemis`, regardée à l'œil : les trois côte à côte,
 puis chacun pendant son annonce (le disque du contact, le grand disque du
@@ -1772,7 +1821,9 @@ catalogue, au fichier de boss du jeu, au morceau du boss, au héros, au morceau,
 la salle et à la run, ainsi que sa barre, et les écrans et la relance le
 connaissent. Son cercle est le miroir exact du cercle de départ, et le boss arrive
 au nord, dans l'arène, loin du cercle. Le héros part hors des deux cercles, et
-frapper le mannequin n'y fait pas entrer.
+frapper le mannequin n'y fait pas entrer. Aucune entrée ne met un ennemi de
+mêlée (« Mêlée et distance ») à portée de frappe d'un héros resté dans le
+cercle ; le tireur et le mortier, qui frappent à distance, n'y comptent pas.
 
 La capture `-larsenScenario ennemi` (scénario « zone ») fige l'horloge audio à
 mi-annonce et photographie un ennemi de contact, fabriqué par le catalogue à portée
@@ -2006,6 +2057,12 @@ l'étourdi, à son plein.
 | lourd, armé | `lourd.armee` | 0 m | 0,15 m | -18 ° | 0 ° | 0 ° | -0,1 |
 | lourd, recul | `lourd.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
 | lourd, vacillement | `lourd.vacillement` | 0 m | 0 m | 0 ° | 8 ° | 0 ° | 0 |
+| rôdeur, armé : il se ramasse en avant | `rodeur.armee` | 0,2 m | 0 m | 18 ° | 0 ° | 0 ° | 0,15 |
+| rôdeur, recul | `rodeur.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
+| rôdeur, vacillement | `rodeur.vacillement` | 0 m | 0 m | 0 ° | 12 ° | 0 ° | 0 |
+| mortier, armé : il s'écrase et se cabre | `mortier.armee` | -0,1 m | 0 m | -10 ° | 0 ° | 0 ° | 0,12 |
+| mortier, recul | `mortier.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
+| mortier, vacillement | `mortier.vacillement` | 0 m | 0 m | 0 ° | 6 ° | 0 ° | 0 |
 | boss, armé | `boss.armee` | 0 m | 0,2 m | -6 ° | 0 ° | 0 ° | -0,08 |
 | boss, recul | `boss.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
 | boss, vacillement | `boss.vacillement` | 0 m | 0 m | 0 ° | 6 ° | 0 ° | 0 |
@@ -2020,6 +2077,10 @@ Les durées des ennemis et du boss, et la borne.
 | période du vacillement du tireur | `tireur.tempsDuVacillement` | 1 temps |
 | détente du lourd | `lourd.tempsDeDetente` | 1 temps |
 | période du vacillement du lourd | `lourd.tempsDuVacillement` | 1 temps |
+| détente du rôdeur | `rodeur.tempsDeDetente` | 0,5 temps |
+| période du vacillement du rôdeur | `rodeur.tempsDuVacillement` | 1 temps |
+| détente du mortier | `mortier.tempsDeDetente` | 1 temps |
+| période du vacillement du mortier | `mortier.tempsDuVacillement` | 1 temps |
 | détente du boss | `boss.tempsDeDetente` | 1 temps |
 | période du vacillement du boss | `boss.tempsDuVacillement` | 1 temps |
 | plafond du débord | `debordMaximal` | 0,8 m |
@@ -4149,7 +4210,12 @@ est à 2 m devant le milieu des deux portes, dans la salle. Des tests gardent ce
 distances : le héros part hors du cercle ; frapper le mannequin, de l'attaque ou
 de la spéciale, ne fait pas entrer dans le cercle ; aucune entrée ne pose un
 ennemi dans un mur, ni un ennemi de mêlée à portée de frappe d'un héros resté
-dans le cercle.
+dans le cercle. Un ennemi de mêlée est celui dont la zone touche son propre
+corps (« Les ennemis », « Mêlée et distance ») : le contact, le lourd et le
+rôdeur, dont la plus longue portée de déclenchement est celle du lourd, 3 m. Le
+tireur et le mortier frappent à distance : l'entrée `sud-est` est à 3,45 m du
+bord du cercle, sous la portée du mortier (8 m), et ce sont les fichiers de
+salle qui gardent le répit (« Le répit »).
 
 ### La salle du jeu
 
@@ -4180,8 +4246,9 @@ fichier d'une salle », trois séries de quatre, nommés par leur série
 (`serie-1-salle-1.txt` à `serie-3-salle-4.txt`). Ils sont enchaînés par la run
 du jeu (« La run en scène ») : le fichier de run du jeu les nomme par leur
 fichier, et chaque série joue ses quatre salles dans l'ordre que le cœur tire
-pour la graine de la run. Les types sont ceux du catalogue (contact,
-tireur, lourd), les entrées celles de l'arène : chaque ennemi nomme la sienne.
+pour la graine de la run. Les types sont ceux de l'arène, pris au catalogue
+(contact, tireur, lourd), les entrées celles de l'arène : chaque ennemi nomme la
+sienne.
 
 - **Série 1, elle présente.** 2 vagues, 3 à 5 ennemis. Le contact d'abord, le
   tireur puis le lourd, chacun seul dans sa salle (salles 1 à 3) ; la salle 4
