@@ -3672,6 +3672,56 @@ manette en main.
 | amplitude maximale | `amplitudeMaximale` | 0,6 |
 | contraste minimal du danger | `contrasteMinimalDuDanger` | 3 |
 
+### L'ambiance des Orgues
+
+L'ambiance du second lieu existe en données : `unity/Assets/Larsen/Ambiance/AmbianceDesOrgues.asset`,
+du type de celle de l'arène (`ReglagesDeLAmbiance`). Aucun contrôle de la scène ne la
+pose encore : elle est prête pour le lieu, et ses preuves tournent déjà sur l'asset.
+
+- **Vert-de-gris et cuivre pâle.** Les lumières et les quatre teintes de section sont
+  un vert bleuté pâle, comme une patine de cuivre : la halte est plus douce (moins
+  intense, moins saturée), le boss plus dense (plus intense, éclairage ambiant plus
+  sombre), et les quatre teintes se distinguent l'une de l'autre. La lueur du décor
+  est un cuivre pâle, désaturé et sombre ; les éclairages ambiants sont sombres et
+  froids.
+- **Toutes froides, jamais dans la famille du danger**, au repos comme au sommet du
+  battement. Le cuivre a une teinte voisine de celle du danger : il reste sous la
+  saturation 0,4 pour ne jamais s'en approcher, même monté du plafond du battement.
+- **Le battement, le fondu, le plafond et le contraste minimal sont ceux de l'arène** :
+  `dureeDuFondu` 0,8 s, `amplitudeDuBattement` 0,35, `dureeDuBattement` 0,45 temps,
+  `accentDeLaMesure` 0,5, `amplitudeMaximale` 0,6 (l'amplitude accentuée, 0,525, reste
+  sous le plafond) et `contrasteMinimalDuDanger` 3.
+- **Le contraste du danger**, sur le sol et la lumière de l'arène, va de 3,89 (le boss
+  à la teinte du final, au sommet) à 4,25 (le boss à la teinte du pont, au creux) : tous
+  les cas tiennent au-dessus du minimum de 3.
+- À revoir manette en main, une fois le lieu joué : le vert-de-gris, le cuivre et la
+  densité du boss, qui sont des valeurs de départ.
+
+| réglage | champ | valeur |
+|---|---|---|
+| couleur de la lumière de la salle | `salle.couleurDeLaLumiere` | (0,48 ; 0,78 ; 0,7) |
+| intensité de la lumière de la salle | `salle.intensiteDeLaLumiere` | 0,7 |
+| couleur de l'éclairage ambiant de la salle | `salle.couleurAmbiante` | (0,04 ; 0,07 ; 0,07) |
+| lueur du décor de la salle | `salle.lueurDuDecor` | (0,19 ; 0,145 ; 0,12) |
+| couleur de la lumière de la halte | `halte.couleurDeLaLumiere` | (0,6 ; 0,8 ; 0,74) |
+| intensité de la lumière de la halte | `halte.intensiteDeLaLumiere` | 0,55 |
+| couleur de l'éclairage ambiant de la halte | `halte.couleurAmbiante` | (0,07 ; 0,09 ; 0,09) |
+| lueur du décor de la halte | `halte.lueurDuDecor` | (0,17 ; 0,135 ; 0,115) |
+| couleur de la lumière du boss | `boss.couleurDeLaLumiere` | (0,34 ; 0,66 ; 0,6) |
+| intensité de la lumière du boss | `boss.intensiteDeLaLumiere` | 0,85 |
+| couleur de l'éclairage ambiant du boss | `boss.couleurAmbiante` | (0,025 ; 0,05 ; 0,055) |
+| lueur du décor du boss | `boss.lueurDuDecor` | (0,2 ; 0,15 ; 0,12) |
+| teinte de la lumière au couplet | `teintesDesSections[0]` | (0,4 ; 0,72 ; 0,62) |
+| teinte de la lumière au refrain | `teintesDesSections[1]` | (0,3 ; 0,8 ; 0,74) |
+| teinte de la lumière au pont | `teintesDesSections[2]` | (0,45 ; 0,65 ; 0,74) |
+| teinte de la lumière au final | `teintesDesSections[3]` | (0,72 ; 0,88 ; 0,8) |
+| durée du fondu | `dureeDuFondu` | 0,8 s |
+| amplitude du battement | `amplitudeDuBattement` | 0,35 |
+| durée du battement | `dureeDuBattement` | 0,45 temps |
+| accent du premier temps de la mesure | `accentDeLaMesure` | 0,5 |
+| amplitude maximale | `amplitudeMaximale` | 0,6 |
+| contraste minimal du danger | `contrasteMinimalDuDanger` | 3 |
+
 ### Ses preuves
 
 - Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
@@ -3696,8 +3746,15 @@ manette en main.
     la famille du danger ;
   - `ContrasteDuDangerTests` : le contraste de chaque ambiance et de chaque teinte,
     au creux et au sommet ; une ambiance forgée trop proche du danger est refusée ;
-  - `ReglesDeLAmbianceTests` : le tableau ci-dessus, égal à l'asset, une ligne par
-    valeur.
+  - `ReglesDeLAmbianceTests` : le tableau « Les réglages de l'ambiance », égal à
+    l'asset, une ligne par valeur ;
+  - `AmbianceDesOrguesTests` : l'asset des Orgues est entièrement réglé et a ses quatre
+    teintes ; aucune de ses couleurs n'est dans la famille du danger, au repos et au
+    sommet du battement ; le contraste de chaque ambiance et de chaque teinte tient au
+    creux et au sommet, tous les cas étant jugés ; une ambiance forgée trop proche du
+    danger est refusée ; le tableau « L'ambiance des Orgues » est égal à l'asset, une
+    ligne par valeur, et il n'est pas celui de l'arène. `CouleurDuDangerTests`
+    parcourt aussi l'ambiance des Orgues.
 - La capture `-larsenScenario ambiance` : cinq photos, `1-salle-creux`,
   `2-salle-sommet`, `3-halte`, `4-boss-couplet` et `5-boss-refrain`, avec un témoin
   de la zone du danger posé dans chacune. Chacune échoue si l'ambiance lue n'est pas

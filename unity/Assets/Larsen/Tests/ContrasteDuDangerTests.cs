@@ -32,7 +32,7 @@ namespace Larsen.Tests
         const string NOM_DU_SOL = "Sol";
 
         // Ce que le calcul lit de la scène : la matière du sol et le cosinus de l'angle de la lumière principale au sol.
-        struct Scene
+        internal struct Scene
         {
             public Material sol;
             public float cosinus;
@@ -83,7 +83,7 @@ namespace Larsen.Tests
         };
 
         // Chaque cas jugé : le lieu (et la teinte au boss), au creux et au sommet, avec son contraste.
-        static List<(string ou, float contraste)> Cas(ReglagesDeLAmbiance r, Material sol, Material danger, float cosinus)
+        internal static List<(string ou, float contraste)> Cas(ReglagesDeLAmbiance r, Material sol, Material danger, float cosinus)
         {
             var lieux = new List<(string nom, AmbianceEnScene ambiance, Color lumiere)>
             {
@@ -100,7 +100,7 @@ namespace Larsen.Tests
             return cas;
         }
 
-        static List<string> Fautes(ReglagesDeLAmbiance r, Material sol, Material danger, float cosinus)
+        internal static List<string> Fautes(ReglagesDeLAmbiance r, Material sol, Material danger, float cosinus)
         {
             var cas = Cas(r, sol, danger, cosinus);
             if (cas.Count == 0) return new List<string> { "aucun cas jugé : le contrôle ne prouve rien" };
@@ -108,7 +108,7 @@ namespace Larsen.Tests
                 .Select(c => c.ou + " : contraste " + c.contraste.ToString("0.00") + " sous " + r.contrasteMinimalDuDanger).ToList();
         }
 
-        static Material LeDanger()
+        internal static Material LeDanger()
         {
             var danger = AssetDatabase.LoadAssetAtPath<Material>(CHEMIN_DU_DANGER);
             Assert.That(danger, Is.Not.Null, "la matière du danger n'est pas à " + CHEMIN_DU_DANGER);
@@ -119,7 +119,7 @@ namespace Larsen.Tests
         }
 
         // Le sol de la première scène et la lumière que son ambiance fait battre.
-        static Scene LireLaScene()
+        internal static Scene LireLaScene()
         {
             var chemins = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             Assert.That(chemins, Is.Not.Empty, "aucune scène au build");
