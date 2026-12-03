@@ -285,5 +285,181 @@ namespace Larsen.Coeur.Tests
             }
             Assert.That(refus.Ligne, Is.EqualTo(ligne), refus.Raison);
         }
+
+        // ------------------------------- les lieux
+
+        // Un fichier valide à deux lieux : `haut`, deux séries et le boss x ; `bas`, une série et le boss y ; puis les
+        // réglages communs, que suit encore le lieu `bas`.
+        internal const string ValideALieux =
+            "lieu haut\n" +
+            "serie 2 : a b c\n" +
+            "serie 1 : d\n" +
+            "boss x\n" +
+            "lieu bas\n" +
+            "serie 1 : e f\n" +
+            "boss y\n" +
+            "gain salle 10\n" +
+            "gain cuivre 30\n" +
+            "prix commun 20\n" +
+            "prix rare 45\n" +
+            "prix legendaire 90\n";
+
+        // Le fichier à deux lieux, sa ligne `numero` (à partir de 1) remplacée par `texte`.
+        private static string AvecLieux(int numero, string texte)
+        {
+            List<string> lignes = ValideALieux.Split('\n').ToList();
+            lignes[numero - 1] = texte;
+            return string.Join("\n", lignes);
+        }
+
+        [Test]
+        public void LeFichierALieuxSeLitAvecSesLieuxDansLOrdre()
+        {
+            PlanDeRun plan = PlanDeRun.Lire(ValideALieux);
+
+            Assert.That(plan.ALieux, Is.True);
+            Assert.That(plan.Lieux.Select(l => l.Nom), Is.EqualTo(new[] { "haut", "bas" }));
+            LieuDeRun haut = plan.Lieux[0];
+            Assert.That(haut.Ligne, Is.EqualTo(1));
+            Assert.That(haut.Series.Select(s => s.Ligne), Is.EqualTo(new[] { 2, 3 }));
+            Assert.That(haut.Series[0].Salles, Is.EqualTo(new[] { "a", "b", "c" }));
+            Assert.That(haut.Boss, Is.EqualTo("x"));
+            Assert.That(haut.NombreDeSalles, Is.EqualTo(3));
+            Assert.That(haut.Haltes, Is.EqualTo(2), "une halte entre les deux séries, une avant le boss");
+            LieuDeRun bas = plan.Lieux[1];
+            Assert.That(bas.Ligne, Is.EqualTo(5));
+            Assert.That(bas.Series, Has.Count.EqualTo(1));
+            Assert.That(bas.Series[0].Salles, Is.EqualTo(new[] { "e", "f" }));
+            Assert.That(bas.Series[0].SallesJouees, Is.EqualTo(1));
+            Assert.That(bas.Boss, Is.EqualTo("y"));
+            Assert.That(bas.NombreDeSalles, Is.EqualTo(1));
+            Assert.That(bas.Haltes, Is.EqualTo(1), "aucune halte entre séries, une avant le boss");
+            Assert.That(plan.GainParSalle, Is.EqualTo(10), "les réglages qui suivent un lieu restent communs");
+            Assert.That(plan.Prix(Rarete.Legendaire), Is.EqualTo(90));
+        }
+
+        [Test]
+        public void LePlanDitLePremierLieuEtTrouveChaqueLieuParSonNom()
+        {
+            PlanDeRun plan = PlanDeRun.Lire(ValideALieux);
+
+            Assert.That(plan.Series, Is.SameAs(plan.Lieux[0].Series), "les séries du plan sont celles du premier lieu");
+            Assert.That(plan.Boss, Is.EqualTo("x"));
+            Assert.That(plan.Haltes, Is.EqualTo(2));
+            Assert.That(plan.NombreDeSalles, Is.EqualTo(3));
+            Assert.That(plan.TrouverLeLieu(null), Is.SameAs(plan.Lieux[0]), "sans nom, le premier lieu");
+            Assert.That(plan.TrouverLeLieu("bas"), Is.SameAs(plan.Lieux[1]));
+            Assert.That(plan.TrouverLeLieu("ailleurs"), Is.Null);
+            Assert.That(plan.TrouverLeLieu("Bas"), Is.Null, "un nom se compare tel qu'il s'écrit");
+        }
+
+        [Test]
+        public void UnLieuSansBossFinitApresSaDerniereSerie()
+        {
+            PlanDeRun plan = PlanDeRun.Lire(AvecLieux(7, ""));
+
+            Assert.That(plan.Lieux[1].Boss, Is.Null);
+            Assert.That(plan.Lieux[1].Haltes, Is.EqualTo(0));
+            Assert.That(plan.Lieux[0].Boss, Is.EqualTo("x"), "le boss d'un lieu n'est pas celui d'un autre");
+        }
+
+        [Test]
+        public void UnFichierSansLieuAUnSeulLieuSansNomAvecSesSeriesEtSonBoss()
+        {
+            PlanDeRun plan = PlanDeRun.Lire(Valide + "boss grand-ampli\n");
+
+            Assert.That(plan.ALieux, Is.False);
+            Assert.That(plan.Lieux, Has.Count.EqualTo(1));
+            LieuDeRun lieu = plan.Lieux[0];
+            Assert.That(lieu.Nom, Is.Null);
+            Assert.That(lieu.Ligne, Is.EqualTo(-1));
+            Assert.That(lieu.Series.Select(s => s.Ligne), Is.EqualTo(new[] { 1, 2 }));
+            Assert.That(lieu.Boss, Is.EqualTo("grand-ampli"));
+            Assert.That(lieu.NombreDeSalles, Is.EqualTo(3));
+            Assert.That(lieu.Haltes, Is.EqualTo(2));
+            Assert.That(plan.TrouverLeLieu(null), Is.SameAs(lieu));
+            Assert.That(plan.TrouverLeLieu("haut"), Is.Null, "un fichier sans lieu n'en déclare aucun");
+        }
+
+        [Test]
+        public void LeFichierDEssaiSeLitSansLieu()
+        {
+            PlanDeRun plan = PlanDeRun.LireFichier(CheminDeLaRunDEssai);
+
+            Assert.That(plan.ALieux, Is.False);
+            Assert.That(plan.Lieux, Has.Count.EqualTo(1));
+            Assert.That(plan.Lieux[0].Series, Has.Count.EqualTo(3));
+            Assert.That(plan.Lieux[0].Boss, Is.EqualTo("hurleur-de-fonte"));
+        }
+
+        [Test]
+        public void LesSallesConnuesSeJugentDansChaqueLieu()
+        {
+            Assert.That(PlanDeRun.Lire(ValideALieux, new[] { "a", "b", "c", "d", "e", "f" }).Lieux, Has.Count.EqualTo(2));
+            RunRefusee refus = Refus(ValideALieux, new[] { "a", "b", "c", "d", "e" });
+
+            Assert.That(refus.Raison, Does.Contain("« f »").And.Contain("inconnue"));
+            Assert.That(refus.Ligne, Is.EqualTo(6));
+        }
+
+        [Test]
+        public void LesBossConnusSeJugentDansChaqueLieu()
+        {
+            RunRefusee refus = Refus(ValideALieux, null, new[] { "x" });
+
+            Assert.That(refus.Raison, Does.Contain("« y »").And.Contain("inconnu"));
+            Assert.That(refus.Ligne, Is.EqualTo(7));
+        }
+
+        private static IEnumerable<TestCaseData> FichiersALieuxFaux()
+        {
+            // le nom du lieu
+            yield return Cas(AvecLieux(5, "lieu"), 5, "lieu", "un seul nom").SetName("UnLieuSansNomEstRefuse");
+            yield return Cas(AvecLieux(5, "lieu   # rien"), 5, "lieu", "un seul nom").SetName("UnLieuSansNomAvantUnCommentaireEstRefuse");
+            yield return Cas(AvecLieux(5, "lieu bas profond"), 5, "lieu", "un seul nom").SetName("UnLieuAvecDeuxNomsEstRefuse");
+            yield return Cas(AvecLieux(5, "lieu bas+"), 5, "« bas+ »", "mal écrit").SetName("UnLieuMalEcritEstRefuse");
+            yield return Cas(AvecLieux(5, "lieu haut"), 5, "« haut »", "deux fois", "ligne 1").SetName("UnLieuNommeDeuxFoisEstRefuse");
+
+            // un lieu sans série
+            yield return Cas(AvecLieux(6, ""), 5, "« bas »", "aucune série").SetName("LeDernierLieuSansSerieEstRefuse");
+            yield return Cas(AvecLieux(4, "lieu milieu"), 4, "« milieu »", "aucune série").SetName("UnLieuSansSerieEntreDeuxLieuxEstRefuse");
+
+            // avant le premier lieu
+            yield return Cas(AvecLieux(1, "serie 1 : z"), 1, "série", "avant le premier lieu", "ligne 5").SetName("UneSerieAvantLePremierLieuEstRefusee");
+            yield return Cas(AvecLieux(1, "boss z"), 1, "« z »", "avant le premier lieu", "ligne 5").SetName("UnBossAvantLePremierLieuEstRefuse");
+
+            // le boss d'un lieu
+            yield return Cas(AvecLieux(3, "boss w"), 4, "« haut »", "deux boss", "« w »", "ligne 3").SetName("DeuxBossDansUnLieuSontRefuses");
+            yield return Cas(AvecLieux(8, "boss w"), 8, "« bas »", "deux boss", "« y »", "ligne 7").SetName("UnBossApresLesReglagesEstToujoursDuLieu");
+
+            // les salles, lieux confondus
+            yield return Cas(AvecLieux(6, "serie 1 : e a"), 6, "« a »", "deux fois", "ligne 2").SetName("UneSalleNommeeDansDeuxLieuxEstRefusee");
+
+            // la clé
+            yield return Cas(AvecLieux(1, "Lieu haut"), 1, "« Lieu »", "inconnue", "lieu").SetName("UneCleLieuEnMajusculeEstRefuseeEtLeMessageNommeLieu");
+        }
+
+        [TestCaseSource(nameof(FichiersALieuxFaux))]
+        public void UnFichierALieuxFauxEstRefuseAvecSaRaisonEtSaLigne(string texte, int ligne, string[] mots)
+        {
+            RunRefusee refus = Refus(texte);
+
+            foreach (string mot in mots)
+            {
+                Assert.That(refus.Raison, Does.Contain(mot), $"la raison « {refus.Raison} » ne dit pas « {mot} »");
+            }
+            Assert.That(refus.Ligne, Is.EqualTo(ligne), refus.Raison);
+        }
+
+        [Test]
+        public void LeSecondBossDUnFichierSansLieuEstRefuseCommeAvant()
+        {
+            // Le refus d'un second boss attend la fin d'un fichier sans lieu ; il garde sa raison et sa ligne, même quand
+            // une série le suit.
+            RunRefusee refus = Refus("boss a\n" + Valide + "boss b\n");
+
+            Assert.That(refus.Raison, Is.EqualTo("boss est donné deux fois, déjà à la ligne 1"));
+            Assert.That(refus.Ligne, Is.EqualTo(9));
+        }
     }
 }
