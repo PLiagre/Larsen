@@ -222,9 +222,11 @@ namespace Larsen
         }
 
         // Le combat s'engage, par le cercle ou par la porte du boss de la run : le morceau du boss part, le corps est posé à
-        // l'arrivée, le cercle de départ se retire. Faux, et rien ne se fait, si le boss ne se joue pas, si un combat est
-        // déjà là, si le héros est tombé ou si le morceau ne peut pas changer.
-        public bool Engager()
+        // l'arrivée, le cercle de départ se retire. Chaque phase part avec la vie du plan fois `facteurDeVie` (1 ou plus),
+        // arrondie au point supérieur : la run y donne celui de ses contraintes, le cercle n'en donne aucun. Faux, et rien
+        // ne se fait, si le boss ne se joue pas, si un combat est déjà là, si le héros est tombé ou si le morceau ne peut
+        // pas changer.
+        public bool Engager(decimal facteurDeVie = 1m)
         {
             if (!Preparer() || combat != null || heros.Tombe) return false;
             if (!horloge.Joue || !horloge.ChangerDeMorceau(morceau)) return false;
@@ -233,7 +235,7 @@ namespace Larsen
             corps = catalogue.FabriquerLeBoss(Reglages, arrivee.position, versLeHeros, transform);
             regard = corps.transform.rotation;
             corps.UnCoupEstRecu += SurCoupRecu;
-            combat = new CombatDuBoss(plan);
+            combat = new CombatDuBoss(plan, facteurDeVie);
             Vaincu = false;
             repitFini = false;
             dernierTempsDonne = -1;

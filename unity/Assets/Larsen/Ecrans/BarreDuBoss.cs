@@ -17,8 +17,9 @@ namespace Larsen
     //   - Les couleurs sont froides, jamais rouges : le rouge est celui du danger, réservé aux attaques ennemies.
     //   - La toile ne reçoit aucune entrée : aucun EventSystem, aucune image ne reçoit de rayon. Elle passe sous la pause et
     //     l'écran de mort, comme celle des autres écrans.
-    // La place, les tailles et les couleurs viennent des réglages du boss ; les vies des parts, du plan du boss ; ce qui
-    // reste à la part entendue, du combat du cœur. La barre ne lit ni le temps ni l'horloge.
+    // La place, les tailles et les couleurs viennent des réglages du boss ; les largeurs des parts, des vies du plan du
+    // boss ; ce qui reste à la part entendue, du combat du cœur, rapporté à la vie de sa phase au départ du combat (celle du
+    // plan, endurcie quand la run a pris la contrainte de vie). La barre ne lit ni le temps ni l'horloge.
     public sealed class BarreDuBoss : MonoBehaviour
     {
         // Le milieu : de l'écran, d'une barre.
@@ -149,11 +150,13 @@ namespace Larsen
         {
             var reglages = boss.Reglages;
             var combat = boss.Combat;
-            var phases = boss.Plan.Phases;
             for (int i = 0; i < fonds.Count; i++)
             {
                 bool allumee = i == combat.Phase && !combat.Chancelle;
-                float reste = allumee && phases[i].Vie > 0 ? Mathf.Clamp01((float)combat.VieDeLaPart / phases[i].Vie) : 0;
+                // Ce qui reste se mesure à la vie de la phase au départ du combat, endurcie par les contraintes de la run :
+                // une phase endurcie part pleine, et se vide à la mesure de ce qu'elle perd.
+                int vie = allumee ? combat.VieDeLaPhase(i) : 0;
+                float reste = vie > 0 ? Mathf.Clamp01((float)combat.VieDeLaPart / vie) : 0;
                 allumees[i] = allumee;
                 parts[i] = reste;
                 fonds[i].color = allumee ? reglages.couleurDuFondDeLaPart : reglages.couleurDUnePartEteinte;

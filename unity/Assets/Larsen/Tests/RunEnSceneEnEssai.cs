@@ -382,7 +382,8 @@ namespace Larsen.Tests
             Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "le héros dans le cercle ne lance pas la première salle");
         }
 
-        protected void Abattre(ControleDeLEnnemi ennemi) => ennemi.Encaisser(reglages, ennemi.reglages.pointsDeVie);
+        // Un coup qui retire à l'ennemi toute la vie qu'il a, celle du réglage ou celle qu'une contrainte a endurcie.
+        protected void Abattre(ControleDeLEnnemi ennemi) => ennemi.Encaisser(reglages, ennemi.Automate.PointsDeVie);
 
         // Joue la salle en cours image par image, chaque ennemi abattu à l'image qui suit son entrée, jusqu'à l'image qui
         // la nettoie. Rend les ennemis abattus et le cuivre que la bourse a gagné à cette image ; avant elle, la bourse ne

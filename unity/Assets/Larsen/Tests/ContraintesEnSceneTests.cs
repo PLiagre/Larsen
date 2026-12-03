@@ -20,6 +20,12 @@ namespace Larsen.Tests
     //     changement s'enregistre tout de suite, dans l'ordre du fichier de run, et se relit par une run neuve. Pendant la
     //     run, rien ne change ; la run part avec les contraintes prises, ses poids sont ceux de leur nombre, et la mort les
     //     garde pour la suivante.
+    //   - Les quatre chiffres, sur les données du jeu, chaque mesure avec puis sans sa contrainte : les ennemis de la
+    //     première série (contact 90 puis 60, tireur 45 puis 30, lourd 180 puis 120) ; le boss engagé par la run (375 puis
+    //     250 en première phase), sa barre pleine puis à moitié vide à mi-vie, et 250 par son cercle même la contrainte
+    //     prise ; un coup de contact (2 puis 1) et de lourd (3 puis 2), rien pour un coup qui ne coûte rien, 1 hors d'une
+    //     run ; un héros à 1 point qui entre à la halte (3 puis 5) ; la deuxième vague de `serie-3-salle-4` (6 temps après
+    //     la première, puis 12).
     //   - Le fichier du joueur : une contrainte que le fichier de run ne déclare plus est ignorée et dite au journal ; un
     //     fichier d'avant les victoires et les contraintes se lit tel quel, son répertoire et son objet gardé compris.
     public class ContraintesEnSceneTests : RunEnSceneEnEssai
@@ -264,6 +270,155 @@ namespace Larsen.Tests
             Assert.That(neuve.Preparer(), Is.True, "la run neuve ne se prépare pas : " + neuve.Refus);
             Assert.That(neuve.FichierDuJoueurLu, Is.True, "la run neuve ne lit pas le fichier du joueur");
             return neuve;
+        }
+
+        // ------------------------------- les quatre chiffres, avec puis sans leur contrainte
+
+        // Rouge d'abord : la première série jouée, chaque ennemi entre avec la vie de son type, endurcie quand la run a pris
+        // « ennemis endurcis » : un contact a 90 points puis 60 sans elle, un tireur 45 puis 30, un lourd 180 puis 120. La
+        // série 1 présente les trois types : un type jamais vu est un échantillon vide, qui échoue.
+        [TestCase(true, 90, 45, 180, TestName = "LesEnnemisDeLaRunEntrentEndurcis")]
+        [TestCase(false, 60, 30, 120, TestName = "LesEnnemisDeLaRunEntrentSansContrainteALaVieDuReglage")]
+        public void LesEnnemisDUneSalleDeLaRunOntLaVieDeLaContrainte(bool avec, int contact, int tireur, int lourd)
+        {
+            UtiliserUnFichierDuJoueur(avec ? Etat(1, "ennemis-endurcis") : Etat(1));
+            var attendues = new Dictionary<string, int> { ["contact"] = contact, ["tireur"] = tireur, ["lourd"] = lourd };
+            var vues = new Dictionary<string, List<float>>();
+            var suivis = new HashSet<ControleDeLEnnemi>();
+            salle.UneVagueEstPartie += _ =>
+            {
+                foreach (var ennemi in salle.Ennemis)
+                {
+                    if (!suivis.Add(ennemi)) continue;
+                    string type = ennemi.reglages.type;
+                    if (!vues.ContainsKey(type)) vues[type] = new List<float>();
+                    vues[type].Add(ennemi.Automate.PointsDeVie);
+                    Assert.That(ennemi.Automate.VieDeDepart, Is.EqualTo(ennemi.Automate.PointsDeVie), type + " : sa vie de départ, celle de son retour, n'est pas celle de son entrée");
+                }
+            };
+            AllerJusquALaPorteDeLaHalte();
+            foreach (var paire in attendues)
+            {
+                Assert.That(vues.ContainsKey(paire.Key), Is.True, "aucun " + paire.Key + " n'est entré dans la première série : l'échantillon est vide");
+                Assert.That(vues[paire.Key], Has.All.EqualTo((float)paire.Value), "un " + paire.Key + " n'entre pas avec " + paire.Value + " points");
+            }
+        }
+
+        // Rouge d'abord : le boss engagé par la porte de la run a 375 points en première phase sous « ennemis endurcis », 250
+        // sans elle. Sa barre part pleine à l'entrée de la phase, et se vide de moitié quand il perd la moitié de cette vie :
+        // elle se mesure à la vie endurcie, pas à celle du plan.
+        [TestCase(true, 375, TestName = "LeBossDeLaRunEstEndurciEtSaBarreSuitSaVie")]
+        [TestCase(false, 250, TestName = "LeBossDeLaRunSansContrainteALaVieDuPlan")]
+        public void LeBossDeLaRunALaVieDeLaContrainteEtSaBarreLaSuit(bool avec, int vie)
+        {
+            UtiliserUnFichierDuJoueur(avec ? Etat(1, "ennemis-endurcis") : Etat(1));
+            Assert.That(boss.Plan.Phases[0].Vie, Is.EqualTo(250), "la première phase du boss du jeu n'a pas 250 points : le test lit autre chose");
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            JouerJusquALaHalteDuBoss();
+            Franchir(0);
+            Assert.That(run.AuBoss, Is.True, "la porte de la dernière halte ne mène pas au boss");
+            Assert.That(boss.Combat.VieDeLaPhase(0), Is.EqualTo(vie), "la première phase du boss de la run n'a pas " + vie + " points");
+            Assert.That(boss.Combat.VieDeLaPart, Is.EqualTo(vie), "la part du boss de la run ne part pas de " + vie + " points");
+
+            var barre = Poser(new GameObject("Barre du boss d'essai")).AddComponent<BarreDuBoss>();
+            barre.boss = boss;
+            for (int images = 0; boss.Combat.Phase != 0 || boss.Combat.Chancelle; images++)
+            {
+                Assert.That(images, Is.LessThan(TEMPS_MAX_PAR_SALLE / PAS), "la première phase du boss ne s'entend pas");
+                Image(atteint + PAS);
+            }
+            barre.Actualiser();
+            Assert.That(barre.Allumee(0), Is.True, "la part de la première phase n'est pas allumée");
+            Assert.That(barre.Remplissage(0), Is.EqualTo(1f).Within(1e-4), "la part de la première phase ne part pas pleine");
+
+            int moitie = vie / 2;
+            boss.Corps.Encaisser(reglages, moitie, true);
+            Assert.That(boss.Combat.VieDeLaPart, Is.EqualTo(vie - moitie), "le coup du test ne mord pas sur la part : la barre ne prouve rien");
+            barre.Actualiser();
+            Assert.That(barre.Remplissage(0), Is.EqualTo((vie - moitie) / (float)vie).Within(1e-4), "la barre ne se vide pas de moitié à mi-vie de la phase");
+        }
+
+        // Le boss affronté par son cercle, sans run, garde la vie du plan, même quand l'état porte « ennemis endurcis ».
+        [Test]
+        public void LeBossDuCercleGardeLaVieDuPlanMemeAvecLaContraintePrise()
+        {
+            UtiliserUnFichierDuJoueur(Etat(1, "ennemis-endurcis"));
+            Assert.That(run.EstPrise("ennemis-endurcis"), Is.True);
+            controle.Placer(boss.cercle.position + Vector3.up);
+            Physics.SyncTransforms();
+            Image(atteint + PAS);
+            Assert.That(boss.Engage, Is.True, "le héros dans le cercle du boss ne l'engage pas");
+            Assert.That(run.Partie, Is.False);
+            Assert.That(boss.Combat.VieDeLaPhase(0), Is.EqualTo(250), "le boss du cercle prend la contrainte de la run");
+            Assert.That(boss.Combat.VieDeLaPart, Is.EqualTo(250));
+        }
+
+        // Rouge d'abord : sous « coups lourds », un coup de contact retire 2 points au héros au lieu de 1, un coup de lourd 3
+        // au lieu de 2, et un coup qui ne coûte rien (paré, renvoyé, traversé) ne coûte toujours rien. Sans elle, 1 et 2.
+        // Après la relance, hors d'une run, le contact retire de nouveau 1 point.
+        [TestCase(true, 2, 3, TestName = "UnCoupRecuCouteUnPointDePlusSousCoupsLourds")]
+        [TestCase(false, 1, 2, TestName = "UnCoupRecuCouteSesPointsSansContrainte")]
+        public void UnCoupRecuCouteLesPointsDeLaContrainte(bool avec, int parLeContact, int parLeLourd)
+        {
+            var catalogue = TroisEnnemisTests.CatalogueLivre();
+            int contact = catalogue.Trouver("contact").degatsDuCoup;
+            int lourd = catalogue.Trouver("lourd").degatsDuCoup;
+            Assert.That(contact, Is.EqualTo(1), "le coup de contact du jeu ne retire pas 1 point : le test lit autre chose");
+            Assert.That(lourd, Is.EqualTo(2), "le coup de lourd du jeu ne retire pas 2 points : le test lit autre chose");
+            UtiliserUnFichierDuJoueur(avec ? Etat(1, COUPS_LOURDS) : Etat(1));
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+
+            int vie = controle.PointsDeVie;
+            Assert.That(vie, Is.EqualTo(reglages.pointsDeVie).And.EqualTo(5), "le héros n'a pas ses 5 points au départ de la run");
+            controle.Recevoir(contact, "contact");
+            Assert.That(controle.PointsDeVie, Is.EqualTo(vie - parLeContact), "un coup de contact ne retire pas " + parLeContact + " points");
+            controle.Recevoir(0, "contact");
+            Assert.That(controle.PointsDeVie, Is.EqualTo(vie - parLeContact), "un coup qui ne coûte rien retire des points");
+            controle.Recevoir(lourd, "lourd");
+            Assert.That(controle.PointsDeVie, Is.EqualTo(Math.Max(0, vie - parLeContact - parLeLourd)), "un coup de lourd ne retire pas " + parLeLourd + " points");
+
+            Image(atteint + PAS);
+            relance.Relancer();
+            Assert.That(run.Partie, Is.False, "la relance n'a pas clos la run");
+            Assert.That(controle.PointsDeVie, Is.EqualTo(5));
+            controle.Recevoir(contact, "contact");
+            Assert.That(controle.PointsDeVie, Is.EqualTo(4), "hors d'une run, un coup de contact coûte encore le point de la contrainte");
+        }
+
+        // Rouge d'abord : sous « halte sèche », un héros à 1 point qui entre à la halte en a 3 ; sans elle, ses 5.
+        [TestCase(true, 3, TestName = "LaHalteSecheNeRendQueDeuxPoints")]
+        [TestCase(false, 5, TestName = "LaHalteSansContrainteRendLaViePleine")]
+        public void LaHalteRendLesPointsDeLaContrainte(bool avec, int apres)
+        {
+            UtiliserUnFichierDuJoueur(avec ? Etat(1, HALTE_SECHE) : Etat(1));
+            AllerJusquALaPorteDeLaHalte();
+            controle.Recevoir(controle.PointsDeVie - 1);
+            Assert.That(controle.PointsDeVie, Is.EqualTo(1), "le héros n'est pas à 1 point avant la halte");
+            EntrerDansLaHalte();
+            Assert.That(controle.PointsDeVie, Is.EqualTo(apres), "le héros à 1 point n'a pas " + apres + " points à l'entrée de la halte");
+        }
+
+        // Rouge d'abord : sous « vagues pressées », la deuxième vague de `serie-3-salle-4` part par ses temps 6 temps après
+        // la première ; sans elle, 12. La salle de la run joue ce fichier à la place de sa première salle tirée, avec les
+        // chiffres que la run lui a donnés ; aucun ennemi n'est abattu, pour que la vague parte par ses temps.
+        [TestCase(true, 6, TestName = "LaDeuxiemeVagueEstPresseeSousVaguesPressees")]
+        [TestCase(false, 12, TestName = "LaDeuxiemeVagueGardeSonDelaiSansContrainte")]
+        public void LaDeuxiemeVagueEstDueAuDelaiDeLaContrainte(bool avec, int ecart)
+        {
+            UtiliserUnFichierDuJoueur(avec ? Etat(1, "vagues-pressees") : Etat(1));
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            var fichier = run.salles.First(f => f.name == "serie-3-salle-4");
+            Assert.That(salle.Charger(fichier), Is.True, "serie-3-salle-4 est refusée : " + salle.Refus);
+            var departs = new List<DepartDeVague>();
+            salle.UneVagueEstPartie += depart => departs.Add(depart);
+            salle.Lancer();
+            for (int images = 0; departs.Count < 2; images++)
+            {
+                Assert.That(images, Is.LessThan(TEMPS_MAX_PAR_SALLE / PAS), "la deuxième vague de serie-3-salle-4 ne part pas");
+                Image(atteint + PAS);
+            }
+            Assert.That(departs[1].Cause, Is.EqualTo(CauseDuDepart.Temps), "la deuxième vague n'est pas partie par ses temps : le relevé ne prouve rien");
+            Assert.That(departs[1].Temps - departs[0].Temps, Is.EqualTo(ecart), "la deuxième vague de serie-3-salle-4 ne part pas " + ecart + " temps après la première");
         }
 
         // ------------------------------- le fichier du joueur

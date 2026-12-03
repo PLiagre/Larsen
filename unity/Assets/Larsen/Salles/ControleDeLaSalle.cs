@@ -30,6 +30,8 @@ namespace Larsen
     //   - La run la fait jouer salle après salle, sans recharger la scène : `AvantDOuvrir` lui fait charger sa première
     //     salle quand le héros entre dans le cercle ; `Charger` lui fait lire un autre fichier ; `Lancer` l'ouvre sans
     //     cercle, sur le temps qui suit le dernier lu ; `OuvrirLaHalte` en fait une salle sans ennemi aux portes ouvertes.
+    //   - Les contraintes de la run (`Contraintes`) : le délai de chaque vague sauf la première est pressé par leur facteur
+    //     de délai, calculé par le cœur, et chaque ennemi entre endurci de leur facteur de vie. Sans run, rien ne change.
     // Le temps de la salle se compte en temps du morceau, lus sur l'horloge audio, sans ceux passés combat suspendu (la
     // pause ouverte, le héros tombé) : aucune vague n'entre pendant une pause. Sans morceau qui joue, rien ne se lance.
     // Un fichier que le cœur refuse (illisible, un type que le catalogue ne connaît pas, une entrée que la salle n'a
@@ -126,6 +128,15 @@ namespace Larsen
         // Les réglages du boss, que le boss donne à la salle pendant son combat : les repères au bord laissent la place de
         // sa barre ; nuls hors du combat. Non sérialisés : la scène ne les porte pas.
         public ReglagesDuBoss BarreDuBoss { get; set; }
+        // Les chiffres des contraintes de la run qui la fait jouer : le facteur de délai presse ses vagues sauf la première,
+        // le facteur de vie endurcit chaque ennemi à son entrée. Sans run, aucun. La run les donne avant `Charger` : le
+        // déroulement les prend à la lecture et à la remise. Non sérialisés : la scène ne les porte pas.
+        public ChiffresDesContraintes Contraintes
+        {
+            get => contraintes;
+            set => contraintes = value ?? ChiffresDesContraintes.Aucune;
+        }
+        ChiffresDesContraintes contraintes = ChiffresDesContraintes.Aucune;
         // Le nombre d'emplacements de ce que porte le héros ; 0 sans butin du seuil relié, ou si le butin est refusé.
         public int Emplacements
         {
@@ -207,7 +218,7 @@ namespace Larsen
                 Refuser(refus.Message);
                 return false;
             }
-            deroulement = new DeroulementDeLaSalle(donnees);
+            deroulement = new DeroulementDeLaSalle(donnees, contraintes.FacteurDeDelai);
             return true;
         }
 
@@ -286,7 +297,7 @@ namespace Larsen
             }
             vivants.Clear();
             Balayer();
-            if (donnees != null) deroulement = new DeroulementDeLaSalle(donnees);
+            if (donnees != null) deroulement = new DeroulementDeLaSalle(donnees, contraintes.FacteurDeDelai);
             prochaineEntree = 0;
             sortie = false;
             PorteFranchie = -1;
@@ -436,6 +447,7 @@ namespace Larsen
                 var auSol = entree.position + deCote * (rang * reglages.ecartALEntree);
 
                 var ennemi = catalogue.Fabriquer(demande.Type, auSol, heros, horloge, versLeHeros, transform);
+                if (contraintes.FacteurDeVie != 1m) ennemi.Endurcir(contraintes.FacteurDeVie);
                 ennemi.Automate.Eveiller();
                 ennemi.EstTombe += Retirer;
                 vivants.Add(ennemi);

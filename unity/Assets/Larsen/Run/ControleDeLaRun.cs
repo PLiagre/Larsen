@@ -18,14 +18,18 @@ namespace Larsen
     //     run propose.
     //   - La porte franchie fait passer la run : la salle suivante se charge sur place et s'ouvre aussitôt, sans cercle, le
     //     héros posé à sa place de départ ; il garde sa vie, son ultime, son combo, ce qu'il porte et sa bourse. La halte
-    //     est une salle sans ennemi aux portes ouvertes : le héros y entre la vie pleine (le seul soin du jeu), et le combo
+    //     est une salle sans ennemi aux portes ouvertes : le héros y entre la vie pleine (le seul soin du jeu), ou avec les
+    //     points que rend la halte sous la contrainte de soin, et le combo
     //     n'y fond pas (`ComboDuHeros` lit `EnHalte`). L'étal du cœur s'y montre (`MarchandDeLaHalte`) : `EchangerALEtal`
     //     y achète ou y reprend un achat, par le cœur. Après la dernière salle, sans boss, la run est finie.
     //   - Le boss : un fichier de run qui nomme un boss n'est accepté que si la scène relie un boss qui se joue, nommé
     //     comme son fichier de boss ; sinon il est refusé, pour que la run ne mène jamais à une porte que la scène ne sait
     //     pas jouer. Après la dernière série, la halte n'a qu'une porte, vers lui. La franchir pose le héros à sa place
     //     de départ sans rien lui retirer, remet la salle (portes fermées, plus repérées) et engage le boss comme son
-    //     cercle le ferait : le morceau du boss part, au plafond de ce que le héros porte. Le boss tombé, la run est finie.
+    //     cercle le ferait : le morceau du boss part, au plafond de ce que le héros porte, et ses phases sont endurcies du
+    //     facteur de vie des contraintes de la run. Le boss tombé, la run est finie.
+    //   - Les chiffres des contraintes (`Run.Chiffres`) : donnés à la salle et au héros au départ de la run, retirés à sa
+    //     clôture (la relance) et quand le départ échoue. Le boss engagé par son cercle et le mannequin ne les ont jamais.
     //   - `Abandonner` : le héros est tombé, dans une salle ou face au boss, ou la run finie repart. La run est close (sa
     //     bourse et ce qu'il porte se vident, sauf l'objet choisi), et la suivante attendra de nouveau le cercle, sur une
     //     graine neuve.
@@ -470,10 +474,21 @@ namespace Larsen
             EchantillonsDeLaRun = 0;
             dernierEchantillon = horloge.EchantillonsDeTousLesMorceaux;
             Departs++;
+            DonnerLesChiffres(run.Chiffres);
             if (salle.Charger(fichiersDesSalles[run.Salle])) return true;
             run = null;
             dernierEchantillon = -1;
+            DonnerLesChiffres(ChiffresDesContraintes.Aucune);
             return false;
+        }
+
+        // Donne à la salle et au héros les chiffres des contraintes de la run : au départ ceux de la run, à sa clôture
+        // aucun. La salle les prend à son prochain `Charger` ou à sa prochaine remise ; le boss reçoit son facteur de vie à
+        // la porte du boss.
+        void DonnerLesChiffres(ChiffresDesContraintes chiffres)
+        {
+            salle.Contraintes = chiffres;
+            if (heros != null) heros.Contraintes = chiffres;
         }
 
         // La salle est nettoyée : la run paie la bourse, tire l'objet promis et ses portes ; les portes s'ouvrent et
@@ -510,7 +525,7 @@ namespace Larsen
                 case EtatDeRun.ALaHalte:
                     NoterLesRencontres(dejaRencontres);
                     RamenerLeHeros();
-                    if (heros != null) heros.Soigner();
+                    if (heros != null) heros.Soigner(run.Chiffres.SoinDeLaHalte);
                     salle.OuvrirLaHalte(run.Portes.Count);
                     break;
                 case EtatDeRun.AuBoss:
@@ -518,7 +533,7 @@ namespace Larsen
                     RamenerLeHeros();
                     salle.Remettre();
                     salle.RetirerLeCercle();
-                    if (boss == null || !boss.Engager())
+                    if (boss == null || !boss.Engager(run.Chiffres.FacteurDeVie))
                         Debug.LogError("RUN : " + name + " a passé la porte du boss, mais le boss ne s'engage pas");
                     break;
                 case EtatDeRun.Finie:
@@ -576,6 +591,7 @@ namespace Larsen
                 Enregistrer();
             }
             run = null;
+            DonnerLesChiffres(ChiffresDesContraintes.Aucune);
             OublierLaFin();
             EchantillonsDeLaRun = 0;
             dernierEchantillon = -1;

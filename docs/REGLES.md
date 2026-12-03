@@ -684,6 +684,13 @@ de `ReglagesDuHeros.asset`.**
 - Le héros commence avec ses points de vie. Un coup reçu en retire ses dégâts,
   sans descendre sous zéro ; le héros touché s'éclaire en blanc le temps de son
   éclair, et la caméra tremble comme pour un coup porté.
+- **Sous « coups lourds »** (« Les contraintes »), un coup qui retire de la vie
+  en retire un point de plus : sur les 5 points du héros, un coup de contact ou
+  de tireur en coûte 2 au lieu de 1, un coup de lourd 3 au lieu de 2. Un coup
+  paré, renvoyé ou traversé ne coûte toujours rien. La run donne ce chiffre au
+  héros à son départ et le lui retire à sa clôture (`ControleDuHeros.Contraintes`) :
+  hors d'une run, contre le mannequin ou le boss du cercle, un coup coûte ses
+  points.
 - À zéro point de vie, le héros tombe : il l'annonce une seule fois, et ne
   reçoit plus de coup.
 - **La chute se voit.** Tombé, le héros ne marche plus et ses pressions ne font
@@ -694,8 +701,9 @@ de `ReglagesDuHeros.asset`.**
 - **La vie ne remonte que par la relance et par la halte.** Le héros qui entre
   dans la halte d'une run retrouve tous ses points de vie, à l'image de la porte
   (`Soigner`), sans que l'ultime, ses compteurs ou sa place changent ; le héros
-  tombé ne se soigne pas. Rien d'autre ne soigne : aucun autre chemin ne rend un
-  point de vie.
+  tombé ne se soigne pas. Sous « halte sèche », la halte ne rend que 2 points,
+  sans dépasser la vie de départ : un héros à 1 point en a 3. Rien d'autre ne
+  soigne : aucun autre chemin ne rend un point de vie.
 - La jauge de vie, en haut à gauche de l'écran, porte une marque carrée par
   point de vie de départ. Une marque est d'un bleu glacier
   (`couleurDUnPointDeVie`) tant que son point reste, et d'un bleu sombre à demi
@@ -1584,6 +1592,14 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
 - **Tombé.** Ses points de vie à zéro, il ne bouge ni ne frappe. Au dernier temps
   atteint plus `tempsAvantLeRetour`, il revient, la vie pleine. Un coup reçu ne
   coupe pas son annonce.
+- **Endurci.** Un ennemi part avec les points de vie de son réglage. Dans une run
+  qui a pris la contrainte « ennemis endurcis » (« Les contraintes »), la salle
+  l'endurcit à son entrée (`ControleDeLEnnemi.Endurcir`) : sa vie de départ, et
+  celle de son retour, valent celle du réglage fois le facteur, arrondie au point
+  supérieur par le cœur. Sur les données du jeu, au facteur 1,5 : le contact
+  60 → 90 points, le tireur 30 → 45, le lourd 120 → 180. Ses coups, ses temps et
+  ses annonces ne changent pas. Le mannequin et les ennemis hors d'une run ne
+  sont jamais endurcis.
 - **Suspendu.** Tant que la pause est ouverte (`CombatSuspendu` du héros),
   l'ennemi ne marche pas et ne décide aucune attaque. Une attaque annoncée est
   abandonnée : sa zone disparaît et aucun coup ne se résout. La récupération,
@@ -2566,10 +2582,18 @@ attaque, ni un temps, ni une phase.
   `tempsDeLInclinaison` d'un temps (0,5), lus sur l'horloge audio, et la part vidée
   s'éteint sur la barre. La suivante s'allume à l'entrée de sa phase, et le boss se
   redresse. Aucune phase n'est sautée, et il ne tombe qu'au final.
+- **Endurci.** Le boss engagé par la porte de la run sous « ennemis endurcis »
+  (« Les contraintes ») part avec chaque phase endurcie du facteur de la run
+  (`ControleDuBoss.Engager(facteurDeVie)`, `CombatDuBoss`) : 250 / 300 / 200 / 350
+  → 375 / 450 / 300 / 525 points. Le boss engagé par son cercle, sans run, garde
+  toujours la vie du plan. Ses coups, ses temps, ses annonces et son répit ne
+  changent pas.
 - **La barre** (`BarreDuBoss`). Quatre parts côte à côte en bas au milieu de
   l'écran, chacune à la mesure de sa vie :
   - leurs largeurs se partagent `largeurDeLaBarre` moins les écarts ;
-  - la part entendue est allumée et se vide depuis la droite de ce qu'elle perd ;
+  - la part entendue est allumée et se vide depuis la droite de ce qu'elle perd,
+    rapporté à la vie de sa phase au départ du combat (`CombatDuBoss.VieDeLaPhase`) :
+    une phase endurcie part pleine et est à moitié vide à mi-vie ;
   - les autres sont éteintes, dans les couleurs froides des réglages ;
   - la barre ne se voit que pendant le combat ;
   - son rectangle (`BarreDuBoss.Rectangle`) se calcule de ses réglages, et la salle
@@ -4099,6 +4123,15 @@ combat atteint.
   l'ouverture. Mesuré en jouant la salle livrée aux mesures de la scène : son
   premier coup tombe 15,2 temps après l'ouverture (7,6 s à 120 battements par
   minute).
+- **Les contraintes de la run** (`ControleDeLaSalle.Contraintes`, que la run
+  donne avant de charger chaque salle, et retire à sa clôture) : sous « vagues
+  pressées », le délai `apres` de chaque vague sauf la première est pressé par le
+  cœur (×0,5, arrondi au temps supérieur, jamais sous 1) ; la deuxième vague de
+  `serie-3-salle-4` part 6 temps après la première au lieu de 12. `restants` ne
+  change pas, et la première vague garde son délai : le répit tient sur les
+  douze salles, aucun coup sur un héros immobile avant
+  `tempsAvantLePremierCoup` temps. Sous « ennemis endurcis », chaque ennemi entre
+  endurci (« Les ennemis »). Sans run, la salle n'a aucune contrainte.
 
 Le bandeau dit la salle de la run, le compte et la vague où l'on en est, et le
 panneau des commandes laisse l'écran au jeu dès le départ de la run (« Les
@@ -6252,7 +6285,9 @@ place, sans chargement.
   première salle de la série suivante. **La troisième halte**, après la dernière
   série, est une halte comme les autres (la vie pleine, le combo qui ne fond pas,
   l'étal) et n'a qu'une porte, vers le boss. **Le héros y entre la vie pleine** : c'est
-  le seul soin du jeu (« La vie »). **Le combo n'y fond pas** : ses temps ne
+  le seul soin du jeu (« La vie ») ; sous « halte sèche », la halte ne lui rend
+  que 2 points (`run.Chiffres.SoinDeLaHalte`), sans dépasser sa vie de départ.
+  **Le combo n'y fond pas** : ses temps ne
   comptent pas dans l'érosion, comme sous la pause, et l'érosion reprend à la
   porte (« Le combo et les couches »). Aucune vague n'y entre. Le morceau
   continue, et la halte n'est pas une pause : ses temps comptent dans la durée de
@@ -6294,8 +6329,9 @@ place, sans chargement.
   l'écran, son cercle de départ est retiré, et l'étal se retire. Le boss est
   engagé comme par son cercle (`ControleDuBoss.Engager`) : le morceau change pour
   celui du boss, dont le plafond des couches est celui de l'équipement, et le
-  combat est celui du cercle « boss » (« Le boss en scène »). Si le boss ne
-  s'engage pas, la scène le dit au journal (`RUN : …`).
+  combat est celui du cercle « boss » (« Le boss en scène »), ses phases endurcies
+  du facteur de vie de la run sous « ennemis endurcis ». Si le boss ne s'engage
+  pas, la scène le dit au journal (`RUN : …`).
 - **Le cercle « boss »** de l'arène reste, pour affronter le boss sans la run,
   tant que la run n'est pas partie.
 - **La mort** clôt la run (« La mort et la relance »), au boss aussi
@@ -6304,7 +6340,13 @@ place, sans chargement.
   Elle n'ajoute aucune victoire, et les contraintes prises restent pour la
   suivante.
 - **Les contraintes de la run.** La run part sous les contraintes que l'état du
-  joueur porte (« Les contraintes ») et les garde jusqu'à sa fin ;
+  joueur porte (« Les contraintes ») et les garde jusqu'à sa fin. Ses quatre
+  chiffres (`Run.Chiffres`) sont donnés à la salle et au héros à son départ, et
+  retirés à sa clôture (la relance) comme quand le départ échoue : la salle
+  presse ses vagues et endurcit ses ennemis (« La salle en scène »), le héros
+  perd un point de plus par coup (« La vie »), la halte rend ce que la contrainte
+  dit, et la porte du boss l'engage endurci (« Le boss en scène »). Le boss
+  engagé par son cercle et le mannequin ne les ont jamais ;
   `ControleDeLaRun.Contraintes` les dit, dans l'ordre du fichier de run, et, hors
   d'une run, celles que l'état porte pour la suivante. Une fois le boss vaincu au
   bout d'une run, et tant que la run n'est pas partie
