@@ -4737,7 +4737,12 @@ compté depuis l'ouverture. Un test le garde égal aux fichiers.
 | 3 | 4 | orgues-3-4.txt | 4 | 10 | lourd, mortier, rodeur, tireur | 8, 20, 32, 44 |
 
 À revoir manette en main, une fois le lieu joué : tous ces chiffres, la
-difficulté de chaque série, et le choix des entrées de la première vague.
+difficulté de chaque série, et le choix des entrées de la première vague. Deux
+lectures de la règle sont aussi à revoir : la série 2 « mêle » quand chaque
+salle a au moins un type des Orgues et au moins un lourd ou un tireur (le
+contact n'y est pas, il arrive en série 3) ; la série 3 a « des délais plus
+courts » quand son plus long délai après la première vague est sous le plus
+court de la série 2.
 
 ### Les réglages de la salle
 
