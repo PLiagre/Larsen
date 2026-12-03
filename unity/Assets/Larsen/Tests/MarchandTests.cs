@@ -115,7 +115,11 @@ namespace Larsen.Tests
                 Assert.That(Vector3.Distance(forme.transform.position, marchand.PositionDe(emplacement) + Vector3.up * reglagesDuButin.hauteurDeLObjet), Is.LessThan(1e-3), "la forme n'est pas sur sa place");
                 var bloc = new MaterialPropertyBlock();
                 forme.GetComponent<MeshRenderer>().GetPropertyBlock(bloc);
-                Assert.That(bloc.GetColor("_BaseColor"), Is.EqualTo(seuil.CouleurDe(objet.Rarete)), "la forme de « " + emplacement + " » n'a pas la couleur de sa rareté");
+                // La couleur relue du bloc repasse par l'espace de couleur linéaire : elle se compare au millième près, ce
+                // qui sépare toujours deux raretés.
+                var lue = (Vector4)bloc.GetColor("_BaseColor");
+                var attendue = (Vector4)seuil.CouleurDe(objet.Rarete);
+                Assert.That(Vector4.Distance(lue, attendue), Is.LessThan(1e-3f), "la forme de « " + emplacement + " » n'a pas la couleur de sa rareté : " + lue + " au lieu de " + attendue);
             }
             Assert.That(marchand.PlateauVisible, Is.True, "le plateau de l'étal ne se voit pas");
             controle.Placer(depart);

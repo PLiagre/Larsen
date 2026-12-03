@@ -5,7 +5,13 @@ using UnityEngine.Rendering;
 
 namespace Larsen
 {
-    // Les effets des deux grands coups du héros, dessinés à plat sous lui : l'éventail de la spéciale et l'onde de l'ultime.
+    // Les effets des coups du héros, dessinés à plat sous lui : la trace de l'attaque, l'éventail de la spéciale et l'onde
+    // de l'ultime.
+    //   - La trace est la part de disque que l'attaque va toucher, devant le héros, à la portée et au demi-angle de l'arme
+    //     figée à la pression (`AttaqueEnCours`) : un éventail court sans arme, un trait fin et long à l'estoc, un large
+    //     éventail à la masse. Elle s'ouvre pendant l'élan, du héros jusqu'à la portée, reste entière pendant le coup, et
+    //     s'éteint à la récupération ou quand le coup est coupé. Son maillage se refait quand la portée ou le demi-angle
+    //     changent.
     //   - L'éventail est la part de disque que la spéciale va toucher, devant le héros. Il s'ouvre pendant l'élan, du
     //     héros jusqu'à la portée, et reste entier pendant le coup : l'élan se lit.
     //   - L'onde est le bord du disque que l'ultime va toucher, autour du héros : un anneau large de `epaisseurDeLOnde`,
@@ -27,23 +33,32 @@ namespace Larsen
 
         Mesh maillageDeLEventail;
         Mesh maillageDeLOnde;
+        Mesh maillageDeLaTrace;
         MeshRenderer renduDeLEventail;
         MeshRenderer renduDeLOnde;
+        MeshRenderer renduDeLaTrace;
+        // La portée et le demi-angle de l'attaque dont la trace a son maillage.
+        float porteeDeLaTrace;
+        float angleDeLaTrace;
         MaterialPropertyBlock teinte;
         AudioSource voix;
         AudioClip note;
         bool ultimeVu;
 
+        public bool TraceVisible { get; private set; }
         public bool EventailVisible { get; private set; }
         public bool OndeVisible { get; private set; }
-        // Le rayon dessiné de l'éventail et de l'onde, en mètres ; 0 quand ils sont cachés.
+        // Le rayon dessiné de la trace, de l'éventail et de l'onde, en mètres ; 0 quand ils sont cachés.
+        public float RayonDeLaTrace { get; private set; }
         public float RayonDeLEventail { get; private set; }
         public float RayonDeLOnde { get; private set; }
         // L'opacité des effets dessinés ; 0 quand ils sont cachés.
         public float Opacite { get; private set; }
         public int NotesJouees { get; private set; }
+        public MeshRenderer RenduDeLaTrace => renduDeLaTrace;
         public MeshRenderer RenduDeLEventail => renduDeLEventail;
         public MeshRenderer RenduDeLOnde => renduDeLOnde;
+        public Mesh MaillageDeLaTrace => maillageDeLaTrace;
         public Mesh MaillageDeLEventail => maillageDeLEventail;
         public Mesh MaillageDeLOnde => maillageDeLOnde;
 
@@ -62,6 +77,8 @@ namespace Larsen
             maillageDeLEventail = null;
             Detruire(maillageDeLOnde);
             maillageDeLOnde = null;
+            Detruire(maillageDeLaTrace);
+            maillageDeLaTrace = null;
             Detruire(note);
             note = null;
         }
@@ -88,14 +105,24 @@ namespace Larsen
             transform.position = new Vector3(ici.x, heros.Corps.bounds.min.y + r.hauteurDesEffets, ici.z);
             transform.rotation = Quaternion.LookRotation(new Vector3(automate.Regard.x, 0, automate.Regard.y), Vector3.up);
 
+            var attaque = automate.AttaqueEnCours;
+            float trace = Part(automate, EtatDuHeros.Elan, attaque.elan, EtatDuHeros.Coup);
+            if (trace > 0 && !BatirLaTrace(attaque, r)) trace = 0;
             float eventail = Part(automate, EtatDuHeros.ElanDeLaSpeciale, r.dureeDeLElanDeLaSpeciale, EtatDuHeros.CoupDeLaSpeciale);
             float onde = Part(automate, EtatDuHeros.ElanDeLUltime, r.dureeDeLElanDeLUltime, EtatDuHeros.CoupDeLUltime);
+            TraceVisible = trace > 0;
             EventailVisible = eventail > 0;
             OndeVisible = onde > 0;
+            RayonDeLaTrace = trace * RayonDessine(porteeDeLaTrace, r);
             RayonDeLEventail = eventail * RayonDessine(r.porteeDeLaSpeciale, r);
             RayonDeLOnde = onde * RayonDessine(r.rayonDeLUltime, r);
-            Opacite = EventailVisible || OndeVisible ? OpaciteDessinee(r) : 0;
+            Opacite = TraceVisible || EventailVisible || OndeVisible ? OpaciteDessinee(r) : 0;
 
+            if (renduDeLaTrace != null)
+            {
+                renduDeLaTrace.enabled = TraceVisible;
+                renduDeLaTrace.transform.localScale = new Vector3(trace, 1, trace);
+            }
             renduDeLEventail.enabled = EventailVisible;
             renduDeLOnde.enabled = OndeVisible;
             renduDeLEventail.transform.localScale = new Vector3(eventail, 1, eventail);
@@ -122,6 +149,7 @@ namespace Larsen
             var couleur = r.couleurDesEffets;
             couleur.a = Opacite;
             teinte.SetColor(COULEUR, couleur);
+            if (renduDeLaTrace != null) renduDeLaTrace.SetPropertyBlock(teinte);
             renduDeLEventail.SetPropertyBlock(teinte);
             renduDeLOnde.SetPropertyBlock(teinte);
         }
@@ -155,7 +183,8 @@ namespace Larsen
             voix.PlayOneShot(note);
         }
 
-        // Fabrique les deux enfants une seule fois : l'éventail de la spéciale, puis l'onde de l'ultime.
+        // Fabrique les enfants une seule fois : l'éventail de la spéciale, l'onde de l'ultime, puis la trace de l'attaque à
+        // l'arme portée, dont le maillage suit ensuite l'attaque en cours.
         void Preparer()
         {
             if (renduDeLEventail != null && renduDeLOnde != null) return;
@@ -171,6 +200,23 @@ namespace Larsen
             maillageDeLOnde = FabriquerUnAnneau("Onde de l'ultime", r.segmentsDesEffets, onde, onde - r.epaisseurDeLOnde);
             renduDeLEventail = Poser("Éventail", maillageDeLEventail);
             renduDeLOnde = Poser("Onde", maillageDeLOnde);
+            BatirLaTrace(heros.Automate.Arme, r);
+        }
+
+        // Donne à la trace le maillage de l'attaque `attaque` : la part de disque de sa portée, bornée par le plafond, et de
+        // son demi-angle, refaite seulement quand l'une ou l'autre change. Faux si l'attaque n'a ni portée ni angle à
+        // dessiner : la trace reste éteinte.
+        bool BatirLaTrace(AttaqueDuHeros attaque, ReglagesDuHeros r)
+        {
+            if (!(attaque.portee > 0) || !(attaque.demiAngle > 0) || r.segmentsDesEffets <= 0) return false;
+            if (renduDeLaTrace != null && attaque.portee == porteeDeLaTrace && attaque.demiAngle == angleDeLaTrace) return true;
+            Detruire(maillageDeLaTrace);
+            maillageDeLaTrace = FabriquerUnSecteur("Trace de l'attaque", r.segmentsDesEffets, RayonDessine(attaque.portee, r), Mathf.Min(attaque.demiAngle, DEMI_TOUR));
+            if (renduDeLaTrace == null) renduDeLaTrace = Poser("Trace", maillageDeLaTrace);
+            else renduDeLaTrace.GetComponent<MeshFilter>().sharedMesh = maillageDeLaTrace;
+            porteeDeLaTrace = attaque.portee;
+            angleDeLaTrace = attaque.demiAngle;
+            return true;
         }
 
         // Un demi-tour, en degrés : le demi-angle d'un disque entier.

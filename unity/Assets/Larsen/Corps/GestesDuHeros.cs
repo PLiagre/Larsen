@@ -5,7 +5,8 @@ namespace Larsen
     // Les gestes du héros, sur son habit : il lit son automate et pose l'habit à chaque image, après que l'image a joué.
     //   - L'état de l'automate et le temps passé dedans donnent le geste et sa part (`PoseDuCorps.DuHeros`) : ils sont en
     //     secondes de jeu, et l'arrêt sur image les fige, donc la pose aussi. L'action part toujours à la pression : la pose
-    //     suit l'automate, elle ne retarde rien et ne change rien à ce qu'il fait.
+    //     suit l'automate, elle ne retarde rien et ne change rien à ce qu'il fait. L'attaque prend le geste de l'arme figée à
+    //     sa pression (`AttaqueEnCours`) : l'estoc se fend loin, la masse se dresse pendant l'élan puis s'abat.
     //   - Le coup reçu (le compte des coups reçus qui monte) ajoute son recul, et la chute remplace tout geste tant que le
     //     héros est tombé. Leur temps est en secondes de jeu et ne passe pas pendant l'arrêt sur image. La relance (les
     //     compteurs remis à zéro, le héros relevé) rend le repos.
@@ -30,7 +31,8 @@ namespace Larsen
         public HabitDuCorps Habit => habit ?? (habit = Heros != null ? HabitDuCorps.DuHeros(transform, Heros.Corps, Heros.eclat) : null);
         // La pose posée à la dernière image, bornée.
         public PoseDuCorps Pose => Habit != null ? Habit.Pose : PoseDuCorps.Repos;
-        // La part du geste en cours : celui de l'état, ou la chute ; 0 au repos.
+        // La part du geste en cours : celui de l'état, ou la chute ; 0 au repos, 1 au plein ou, pour la masse dressée, à
+        // l'opposé du plein.
         public float Part { get; private set; }
         // Le plus grand déplacement de l'enveloppe de l'habit depuis son repos.
         public float Ecart => Habit != null ? PoseDuCorps.Ecart(Pose, Habit.Hauteur, Habit.Rayon) : 0;
@@ -71,8 +73,9 @@ namespace Larsen
             else
             {
                 var automate = h.Automate;
-                Part = PoseDuCorps.PartDuHeros(automate.Etat, automate.TempsDansLEtat, h.reglages, corps);
-                pose = PoseDuCorps.DuHeros(automate.Etat, automate.TempsDansLEtat, h.reglages, corps);
+                var attaque = automate.AttaqueEnCours;
+                Part = Mathf.Abs(PoseDuCorps.PartDuHeros(automate.Etat, automate.TempsDansLEtat, h.reglages, corps, attaque));
+                pose = PoseDuCorps.DuHeros(automate.Etat, automate.TempsDansLEtat, h.reglages, corps, attaque);
                 if (depuisLeCoupRecu >= 0) pose += PoseDuCorps.CoupRecu(depuisLeCoupRecu, corps);
             }
             Habit.Poser(pose, corps);

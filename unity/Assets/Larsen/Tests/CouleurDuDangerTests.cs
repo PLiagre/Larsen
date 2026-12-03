@@ -790,6 +790,77 @@ namespace Larsen.Tests
             }
         }
 
+        // La trace du coup de chaque arme (sans arme, l'estoc, la masse), dessinée pendant le coup, est d'une couleur froide,
+        // hors de la famille du danger, pas plus opaque que le plafond, et plus bas que la zone du danger de chaque type
+        // d'ennemi et du boss : elle ne masque jamais une attaque ennemie.
+        [TestCase(null)]
+        [TestCase("lance-a-bobine")]
+        [TestCase("masse-de-ferraille")]
+        public void LaTraceDuCoupEstFroideEtPasseSousLaZoneDuDangerDeChaqueEnnemiEtDuBoss(string arme)
+        {
+            var reglages = HerosTests.ReglageLivre();
+            var poses = new List<Object> { reglages };
+            try
+            {
+                var heros = new GameObject("Héros d'essai");
+                poses.Add(heros);
+                var controle = heros.AddComponent<ControleDuHeros>();
+                controle.reglages = reglages;
+                controle.Placer(new Vector3(300, 1, -300));
+                Physics.SyncTransforms();
+                if (arme != null)
+                {
+                    var porteur = new GameObject("Équipement d'essai");
+                    poses.Add(porteur);
+                    var equipement = porteur.AddComponent<EquipementDuHeros>();
+                    var fichier = new TextAsset(ArmesDuHerosTests.TexteDuJeu());
+                    poses.Add(fichier);
+                    equipement.fichier = fichier;
+                    var objet = equipement.Butin.Trouver(arme);
+                    Assert.That(objet, Is.Not.Null.And.Property("Genre").Not.Null, "« " + arme + " » n'est pas une arme à genre du fichier du jeu : le test ne prouve rien");
+                    equipement.Echanger(objet.Emplacement, objet);
+                    controle.equipement = equipement;
+                }
+                var plan = new GameObject("Effets d'essai");
+                poses.Add(plan);
+                var effets = plan.AddComponent<EffetsDuHeros>();
+                effets.heros = controle;
+                effets.matiere = AssetDatabase.LoadAssetAtPath<Material>(EffetsDuHerosTests.CHEMIN_DE_LA_MATIERE);
+                Assert.That(effets.matiere, Is.Not.Null, "la matière des effets du héros n'est pas à " + EffetsDuHerosTests.CHEMIN_DE_LA_MATIERE);
+
+                var a = controle.Automate.Arme;
+                Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True);
+                controle.Avancer(a.elan + a.coup / 2);
+                effets.Actualiser();
+                poses.Add(effets.MaillageDeLEventail);
+                poses.Add(effets.MaillageDeLOnde);
+                poses.Add(effets.MaillageDeLaTrace);
+                Assert.That(effets.TraceVisible, Is.True, "la trace ne se voit pas pendant le coup : le test ne prouve rien");
+
+                var bloc = new MaterialPropertyBlock();
+                effets.RenduDeLaTrace.GetPropertyBlock(bloc);
+                var couleur = bloc.GetColor("_BaseColor");
+                Assert.That(DansLaFamilleDuDanger(couleur, CouleurDuDanger()), Is.False, "la trace " + Texte(couleur) + " est de la famille du danger");
+                Assert.That(couleur.b, Is.GreaterThan(couleur.r), "la trace " + Texte(couleur) + " n'est pas froide");
+                Assert.That(couleur.a, Is.LessThanOrEqualTo(reglages.opaciteMaximaleDesEffets + 1e-4f), "la trace est plus opaque que le plafond");
+                Assert.That(effets.RenduDeLaTrace.sharedMaterial, Is.Not.SameAs(LeDanger()), "la trace porte la matière du danger");
+
+                float hauteur = effets.RenduDeLaTrace.transform.position.y - controle.Corps.bounds.min.y;
+                Assert.That(hauteur, Is.GreaterThan(0), "la trace se confond avec le sol");
+                var catalogue = TroisEnnemisTests.CatalogueLivre();
+                Assert.That(catalogue.types, Is.Not.Empty, "aucun type d'ennemi : le test ne prouve rien");
+                foreach (var type in catalogue.types)
+                    Assert.That(hauteur, Is.LessThan(type.hauteurDeLaZone), "la trace se dessine au-dessus de la zone du " + type.type);
+                Assert.That(catalogue.boss, Is.Not.Null, "le catalogue n'a pas de boss : le test ne prouve rien");
+                Assert.That(hauteur, Is.LessThan(catalogue.boss.hauteurDeLaZone), "la trace se dessine au-dessus de la zone du boss");
+            }
+            finally
+            {
+                foreach (var objet in poses)
+                    if (objet != null) Object.DestroyImmediate(objet);
+            }
+        }
+
         [Test]
         public void LaMatiereDuDangerEstElleMemeDeLaFamille()
         {

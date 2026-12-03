@@ -499,6 +499,43 @@ mise en attente.
 - Sa direction : la visée de la souris, sinon le stick, sinon le regard du
   héros.
 
+**L'arme portée change l'attaque.** Le genre de l'arme que le héros porte
+(« Le butin », « Les genres d'arme ») donne l'élan, le coup, la récupération,
+la portée, le demi-angle et les dégâts de l'attaque, et dit si elle enchaîne :
+
+- **Sans arme, ou avec une arme qui ne nomme aucun genre** (la hache, la faux),
+  l'attaque garde les chiffres de `ReglagesDuHeros.asset`, sans rien changer :
+  c'est la taille, un coup par temps, qui enchaîne.
+- **L'estoc** (la lance à bobine, le pic à ressort) pique : un coup court,
+  étroit et long, 0,04 + 0,06 + 0,09 s, 3 m, 12° de part et d'autre, 6 points.
+  Il enchaîne : deux coups par temps.
+- **La masse** (la masse de ferraille) écrase : un élan qui se voit, un coup
+  large et lourd, 0,26 + 0,12 + 0,38 s, 2,2 m, 80°, 22 points. Elle
+  **n'enchaîne pas** : pendant sa récupération, ni l'attaque ni la spéciale ne
+  partent, et un mouvement ne l'abrège pas ; le héros y reste planté. Le dash,
+  la parade et l'ultime en sortent, comme de la spéciale. Pressée à chaque
+  temps, une pression sur deux est refusée : un coup tous les deux temps, et
+  entre deux coups la place d'un dash ou d'une parade.
+- **L'attaque se fige à la pression** : ses sept données et l'effet de dégâts
+  porté sont ceux de la pression. Changer d'arme sur le seuil en plein coup ne
+  change pas ce coup ; la pression suivante prend l'arme portée.
+- Le temps ne change pas : le même jugement à la pression, le même bonus, aucun
+  malus hors du temps. Seul le temps récompense : un coup d'estoc pressé sur le
+  contretemps part entier, sans bonus, sans charger l'ultime ni monter le combo.
+- Le dash, la parade, la spéciale et l'ultime ne changent pas avec l'arme.
+- **À revoir à la démo** : l'arme vient du butin, pas d'un choix avant la run ;
+  la spéciale et l'ultime sont les mêmes pour les trois armes ; le contretemps
+  n'est pas récompensé à l'estoc ; tous les chiffres. Une attaque coupe le dash :
+  une masse, un dash puis une masse pressés très vite peuvent rendre deux coups
+  de masse en moins de deux temps.
+- **Ce que le propriétaire essaie manette en main**, dans le build figé (une
+  sensation ne se prouve pas par une commande) : prendre les portes « arme »,
+  nettoyer une salle avec chacune des trois armes, et dire si l'estoc le fait
+  jouer en croches, si la masse se joue un temps sur deux avec un dash ou une
+  parade entre deux coups, si l'élan de la masse se lit sans paraître mou, si
+  changer d'arme sur le seuil change sa salle suivante, et si une arme lui
+  paraît meilleure partout.
+
 **Le dash**
 
 - Il part de tout état sauf d'un dash : il est refusé pendant un dash. Il n'y a
@@ -531,14 +568,16 @@ mise en attente.
 
 **Les cinq actions.** L'attaque, le dash, la parade, la spéciale et l'ultime.
 Ce tableau dit, pour chaque état du héros, celles qui partent ; les autres sont
-refusées, ne font rien et ne sont pas mises en attente. `CinqActionsTests` le
-garde, case par case.
+refusées, ne font rien et ne sont pas mises en attente. Il vaut pour les trois
+armes ; seule la récupération de l'attaque change avec elle. `CinqActionsTests`
+le garde, case par case, pour chaque arme.
 
 | état du héros | attaque | spéciale | dash | parade | ultime (chargé) |
 |---|---|---|---|---|---|
 | libre | oui | oui | oui | oui | oui |
 | élan ou coup de l'attaque | non | non | oui, la coupe | oui, la coupe | oui, la coupe |
-| récupération de l'attaque | oui | oui | oui | oui | oui |
+| récupération de l'attaque (taille ou estoc) | oui | oui | oui | oui | oui |
+| récupération de la masse | non | non | oui, la coupe | oui, la coupe | oui, la coupe |
 | dash | oui, le coupe | oui, le coupe | non | non | oui, le coupe |
 | parade, ou sa récupération | non | non | oui, la coupe | non | oui, la coupe |
 | élan ou coup de la spéciale | non | non | oui, la coupe | oui, la coupe | oui, la coupe |
@@ -598,9 +637,11 @@ froides, jamais celle du danger. Sa toile est fabriquée au démarrage.
 calcule de son équipement, chacun borné par son plafond du fichier des objets
 (« Le butin », « Les effets ») :
 
-- `degats` s'ajoute aux dégâts du coup de l'attaque, avant le bonus du temps :
-  avec +3 points, le coup vaut 13 hors du temps et 19,5 sur le temps. La
-  spéciale et l'ultime ne changent pas ;
+- `degats` s'ajoute aux dégâts du coup de l'attaque, ceux de l'arme portée
+  (« L'arme portée change l'attaque »), avant le bonus du temps : avec +3
+  points, le coup sans arme vaut 13 hors du temps et 19,5 sur le temps ; la
+  masse de ferraille vaut 22 + 4 = 26, et 39 sur le temps ; la lance à bobine
+  6 + 2 = 8, et 12 sur le temps. La spéciale et l'ultime ne changent pas ;
 - `dash` s'ajoute à la distance du dash, parcourue dans la même durée : avec
   +1 m, 5,5 m en 0,18 s ;
 - `ultime` retire des crans à la charge qu'il faut : avec −2 crans, l'ultime
@@ -609,11 +650,20 @@ calcule de son équipement, chacun borné par son plafond du fichier des objets
 Les plafonds : +5 points, +1,5 m, −3 crans ; trois objets de +3 points font un
 coup de 15, pas de 19. Le hors-temps n'est jamais puni : un effet s'ajoute
 pareil sur le temps, hors du temps et sans morceau. Un objet équipé compte dès
-le geste suivant. **Sans objet, chaque chiffre du héros est celui de
-`ReglagesDuHeros.asset`.**
+le geste suivant. Le genre de l'arme portée change l'attaque (« L'arme portée
+change l'attaque ») ; masse de ferraille, peau à clous et croc de fonte font un
+coup de 22 + 5, pas de 22 + 10. **Sans objet, chaque chiffre du héros est celui
+de `ReglagesDuHeros.asset`.**
 
 **Les effets du héros sont plafonnés.**
 
+- **La trace du coup** est la part de disque que l'attaque va toucher, devant
+  le héros, à la portée et au demi-angle de l'arme figée à la pression (« L'arme
+  portée change l'attaque ») : un éventail court sans arme (1,8 m, 60°), un trait
+  fin et long à l'estoc (3 m, 12°), un large éventail à la masse (2,2 m, 80°).
+  Elle s'ouvre pendant l'élan, du héros jusqu'à la portée, reste entière pendant
+  le coup, et s'éteint à la récupération ou quand le coup est coupé (le dash, la
+  parade, l'ultime). L'élan de la masse se lit donc aussi au sol.
 - L'éventail de la spéciale est la part de disque qu'elle va toucher : il
   s'ouvre pendant l'élan, du héros jusqu'à la portée, et reste entier pendant
   le coup. L'onde de l'ultime est le bord du disque qu'il va toucher : un
@@ -626,7 +676,7 @@ le geste suivant. **Sans objet, chaque chiffre du héros est celui de
   `opaciteMaximaleDesEffets`.
 - **Ils ne masquent jamais une attaque ennemie.** Ils se dessinent à
   `hauteurDesEffets` au-dessus des pieds du héros, plus bas que la zone du
-  danger de chaque type d'ennemi, avec une matière (`Rendu/EffetDuHeros.mat`)
+  danger de chaque type d'ennemi et du boss, avec une matière (`Rendu/EffetDuHeros.mat`)
   dessinée avant celle du danger, dans une couleur froide (`couleurDesEffets`).
 
 **La vie**
@@ -1815,7 +1865,21 @@ le héros est au repos. Ce que `PoseDuCorps.PartDuHeros` fait, geste par geste :
   donc pleine quand le coup part. Pendant la récupération, elle redescend en
   ligne droite, de la pose où le coup l'a laissée jusqu'au repos, en la durée de
   la récupération.
-  - L'attaque **se fend** : le héros avance et penche en avant.
+  - L'attaque **se fend** : le héros avance et penche en avant. Son geste est
+    celui de l'arme figée à la pression (« Le héros », « L'arme portée change
+    l'attaque ») : le geste `attaque` sans arme ou pour un genre sans geste, le
+    geste qui porte le nom du genre sinon, et ses phases durent ce que dit
+    l'arme.
+  - L'estoc **se fend loin** (`estoc`) : il avance plus loin, à peine penché, en
+    la durée de son élan.
+  - La masse **se dresse puis s'abat** (`masse`, dont la pose pleine est celle
+    qui s'abat : il avance, s'enfonce, penche en avant et s'écrase). Pendant
+    l'élan, la pose monte en ligne droite vers l'**opposé** de ce plein, en la
+    `duree` de son geste : le héros recule, monte, se cambre et s'étire, et
+    l'élan se voit. Pendant le coup, elle passe en ligne droite de là jusqu'au
+    plein, en la durée du coup : il s'abat. Pendant la récupération, elle
+    redescend jusqu'au repos, en la durée de la récupération. Le plein et son
+    opposé tiennent tous deux sous `debordMaximal`.
   - La spéciale **tourne** : il tourne sur lui-même, un peu penché.
   - L'ultime **se dresse** : il monte, se cambre et s'étire.
 - **Le dash** **se couche dans sa course** : le héros avance, penche en avant et
@@ -1902,6 +1966,8 @@ coup reçu, celle de toute la bosse).
 | geste | champ | `avancee` | `elevation` | `inclinaison` | `roulis` | `rotation` | `ecrasement` | `duree` |
 |---|---|---|---|---|---|---|---|---|
 | il se fend | `attaque` | 0,25 m | 0 m | 12 ° | 0 ° | 0 ° | 0,08 | 0,08 s |
+| il se fend loin, à l'estoc | `estoc` | 0,35 m | 0 m | 10 ° | 0 ° | 0 ° | 0,1 | 0,04 s |
+| il s'abat, à la masse (dressé : l'opposé) | `masse` | 0,15 m | -0,05 m | 16 ° | 0 ° | 0 ° | 0,12 | 0,26 s |
 | il se couche dans sa course | `dash` | 0,1 m | 0 m | 20 ° | 0 ° | 0 ° | 0,15 | 0,06 s |
 | il se ramasse derrière sa garde | `parade` | -0,08 m | 0 m | 6 ° | 0 ° | 0 ° | 0,15 | 0,06 s |
 | il tourne | `speciale` | 0 m | 0 m | 8 ° | 0 ° | -120 ° | 0,1 | 0,25 s |
@@ -1951,8 +2017,13 @@ Dans les tests EditMode `Larsen.Tests`, joués par le passage du PC :
   (chaque type du catalogue et le boss ont leurs gestes) et rangés dans
   `Resources` où le jeu les lit ; des réglages incomplets sont dits. La pose
   nulle est le repos. **Chaque geste, à son plein, quitte le repos et tient sous
-  `debordMaximal`.** Les coups du héros montent pendant l'élan, sont pleins au
-  coup et rendent le repos au bout de la récupération ; le dash plonge et
+  `debordMaximal`**, et l'opposé de la masse aussi. Les coups du héros montent
+  pendant l'élan, sont pleins au coup et rendent le repos au bout de la
+  récupération ; l'estoc de même, aux durées de son genre ; la masse est
+  dressée (à l'opposé de son plein) à la fin de son élan, abattue (à son plein)
+  à la fin de son coup, au repos au bout de sa récupération, et chaque arme
+  prend son geste (un genre sans geste prend celui de l'attaque) ; un genre du
+  butin sans geste est une faute ; le dash plonge et
   ressort ; la parade se cale et se relâche ; le coup reçu est une bosse et la
   chute reste. **L'annonce de chaque type et du boss va de 0 au début à son plein
   à l'échantillon même de la frappe, et pas à celui d'avant**, puis se détend
@@ -1975,7 +2046,8 @@ Dans les tests EditMode `Larsen.Tests`, joués par le passage du PC :
   et sans les poses.
 - `GestesSansEffetTests` : le même combat joué deux fois, avec les mêmes
   pressions du héros, sans actualiser les gestes puis en les actualisant, dans
-  une salle du jeu et contre le boss. Les positions, les vies, les coups portés
+  une salle du jeu (sans arme, puis avec la lance à bobine, puis avec la masse
+  de ferraille) et contre le boss. Les positions, les vies, les coups portés
   et reçus, et le récit des issues sont égaux ; le contrôle garde que l'habit a
   vraiment quitté son repos et que des coups se sont résolus.
 - `ReglagesDuHerosTests.LeCodeDuHerosNEcritAucunChiffreDeReglage` couvre le
@@ -4663,27 +4735,41 @@ communs, deux rares et un légendaire. Chaque commun porte un effet fort (+4
 points de dégâts, +1 m de dash ou −2 crans d'ultime) et 0 couche ; chaque rare
 un effet faible (+2 points, +0,5 m ou −1 cran) et 1 couche ; chaque légendaire
 2 couches et aucun effet. Chaque effet est porté par deux communs et deux
-rares, et un emplacement ne porte jamais deux fois le même. Un rare porté fait
-passer le plafond des couches de 2 à 3. Un test garde le tableau égal au
-fichier.
+rares ; un emplacement ne porte jamais deux fois le même à la même rareté, et
+chaque objet à rencontrer apporte à son emplacement un effet que ses objets de
+départ n'ont pas. Un rare porté fait
+passer le plafond des couches de 2 à 3. Le fichier déclare aussi deux genres
+d'arme, l'estoc et la masse (voir « Les genres d'arme ») : l'estoc est porté par
+la lance à bobine et le pic à ressort, la masse par la masse de ferraille. La
+hache et la faux n'en nomment aucun : elles frappent avec l'attaque de
+`ReglagesDuHeros.asset` (« Le héros », « L'arme portée change l'attaque »).
+Un test garde le tableau des objets égal au fichier, et un autre le tableau des
+genres.
 
-| objet | emplacement | rareté | couches | effet | au départ |
-|---|---|---|---|---|---|
-| `masse-de-ferraille` | arme | commun | 0 | `degats` 4 | oui |
-| `pic-a-ressort` | arme | commun | 0 | `dash` 1 | non |
-| `lance-a-bobine` | arme | rare | 1 | `degats` 2 | oui |
-| `faux-a-cable` | arme | rare | 1 | `ultime` 1 | non |
-| `hache-du-grand-ampli` | arme | légendaire | 2 | aucun | oui |
-| `gilet-de-cuir-brut` | armure | commun | 0 | `dash` 1 | oui |
-| `cape-de-suie` | armure | commun | 0 | `ultime` 2 | non |
-| `broigne-a-fusibles` | armure | rare | 1 | `dash` 0,5 | oui |
-| `peau-a-clous` | armure | rare | 1 | `degats` 2 | non |
-| `harnois-des-tempetes` | armure | légendaire | 2 | aucun | oui |
-| `perle-de-verre` | talisman | commun | 0 | `ultime` 2 | oui |
-| `croc-de-fonte` | talisman | commun | 0 | `degats` 4 | non |
-| `amulette-a-diode` | talisman | rare | 1 | `ultime` 1 | oui |
-| `aile-de-tole` | talisman | rare | 1 | `dash` 0,5 | non |
-| `oeil-du-haut-parleur` | talisman | légendaire | 2 | aucun | oui |
+| objet | emplacement | rareté | couches | effet | au départ | genre |
+|---|---|---|---|---|---|---|
+| `masse-de-ferraille` | arme | commun | 0 | `degats` 4 | oui | `masse` |
+| `pic-a-ressort` | arme | commun | 0 | `dash` 1 | non | `estoc` |
+| `lance-a-bobine` | arme | rare | 1 | `degats` 2 | oui | `estoc` |
+| `faux-a-cable` | arme | rare | 1 | `ultime` 1 | non | aucun |
+| `hache-du-grand-ampli` | arme | légendaire | 2 | aucun | oui | aucun |
+| `gilet-de-cuir-brut` | armure | commun | 0 | `dash` 1 | oui | aucun |
+| `cape-de-suie` | armure | commun | 0 | `ultime` 2 | non | aucun |
+| `broigne-a-fusibles` | armure | rare | 1 | `dash` 0,5 | oui | aucun |
+| `peau-a-clous` | armure | rare | 1 | `degats` 2 | non | aucun |
+| `harnois-des-tempetes` | armure | légendaire | 2 | aucun | oui | aucun |
+| `perle-de-verre` | talisman | commun | 0 | `ultime` 2 | oui | aucun |
+| `croc-de-fonte` | talisman | commun | 0 | `degats` 4 | non | aucun |
+| `amulette-a-diode` | talisman | rare | 1 | `ultime` 1 | oui | aucun |
+| `aile-de-tole` | talisman | rare | 1 | `dash` 0,5 | non | aucun |
+| `oeil-du-haut-parleur` | talisman | légendaire | 2 | aucun | oui | aucun |
+
+Les deux genres du fichier :
+
+| genre | élan | coup | récupération | portée | demi-angle | dégâts | enchaîne |
+|---|---|---|---|---|---|---|---|
+| `estoc` | 0,04 s | 0,06 s | 0,09 s | 3 m | 12° | 6 points | oui |
+| `masse` | 0,26 s | 0,12 s | 0,38 s | 2,2 m | 80° | 22 points | non |
 
 ### Les emplacements, les raretés, les couches
 
@@ -4770,8 +4856,11 @@ genre taille : elan 0.08 coup 0.10 recuperation 0.22 portee 1.8 demi-angle 60 de
 - **L'équipement rend le genre porté** : celui de l'objet porté qui en nomme
   un, ou aucun (rien porté, une arme sans genre, ou l'arme retirée).
 - **Un fichier sans ligne `genre` se lit comme avant**, objet pour objet et
-  tirage pour tirage : il n'a aucun genre, et aucun objet n'en porte. Le
-  fichier du jeu est accepté sans y toucher.
+  tirage pour tirage : il n'a aucun genre, et aucun objet n'en porte.
+- **Le fichier du jeu déclare deux genres**, l'estoc et la masse (« Le fichier
+  du jeu ») ; la taille n'y est pas déclarée : une arme sans genre frappe avec
+  l'attaque de `ReglagesDuHeros.asset` (« Le héros », « L'arme portée change
+  l'attaque »).
 - Le genre ne change ni le jugement du temps, ni son bonus, ni l'absence de
   malus.
 
@@ -5087,7 +5176,9 @@ viennent de `TextesDuButin` : le nom d'un objet est celui du fichier sans ses
 tirets (« lance a bobine »), sa rareté s'écrit « commun », « rare »,
 « légendaire », ses couches « +0 couche », « +1 couche », « +2 couches », son
 effet « +4 dégâts », « +0,5 m de dash », « −2 crans d'ultime » (le moins est le
-signe typographique U+2212, la virgule est décimale) ou « aucun effet ».
+signe typographique U+2212, la virgule est décimale) ou « aucun effet » ; son
+emplacement est suivi du nom du genre d'arme pour un objet qui en a un
+(« arme · estoc »), et seul sinon (« arme », « armure »).
 
 - **La carte** (`CarteDuButin`) est fixe, dans le coin bas droit, à
   `margeDeLaCarte` des bords, de `largeurDeLaCarte` × `hauteurDeLaCarte`, sur
@@ -5099,7 +5190,9 @@ signe typographique U+2212, la virgule est décimale) ou « aucun effet ».
   entrées du héros coupées (la pause) et le héros tombé (l'écran de mort). Le
   seuil passe avant l'étal. Une ligne par rangée, sept au plus :
   - objet au sol : son nom et sa rareté (« lance a bobine · rare »),
-    « emplacement : arme », ses couches et son effet (« +1 couche · +2 dégâts » ;
+    « emplacement : arme » (le genre d'arme au bout de cette ligne pour un objet
+    qui en a un, « emplacement : arme · estoc », sans ligne de plus), ses
+    couches et son effet (« +1 couche · +2 dégâts » ;
     « +2 couches · aucun effet » pour un légendaire), « à la place de : rien »
     (ou le nom de ce que porte l'emplacement), la ligne de ce que porte
     l'emplacement, ses couches et son effet (« +0 couche · +4 dégâts »), absente
@@ -5372,9 +5465,11 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- armes [objets [tempo …]]
   Les rythmes et les fautes viennent de `MesureDesArmes` : le relevé ne calcule
   rien. Il rend 0 si la mesure est acceptée ; 1 si deux armes ont le même
   rythme, si une arme en domine une autre, si un rythme change d'un tempo à
-  l'autre (chaque faute est dite), ou si le relevé est vide, ce qui est le cas
-  du fichier du jeu, qui n'a aucun genre ; 2 si le fichier est refusé, si un
-  argument est illisible ou si un tempo est donné deux fois. Une masse réglée
+  l'autre (chaque faute est dite), ou si le relevé est vide ; 2 si le fichier
+  est refusé, si un argument est illisible ou si un tempo est donné deux fois.
+  Sur le fichier du jeu, il dit l'estoc (une croche) et la masse (deux temps),
+  « deux rythmes différents, aucune arme ne domine », et rend 0 ; la taille, qui
+  n'y est pas déclarée, est mesurée avec eux par `ArmesDuHerosTests`. Une masse réglée
   aussi vite que la taille, dans une copie du fichier, lui fait dire « deux
   armes au même rythme : taille et masse, un temps à 120 » (et à 150) et rendre
   1.
@@ -5387,10 +5482,14 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     deux rares et un légendaire, 0 / 1 / 2 couches ; un effet fort sur chaque
     commun (+4 points, +1 m, −2 crans), un effet faible sur chaque rare (+2
     points, +0,5 m, −1 cran), aucun sur les légendaires ; chaque effet porté
-    par deux communs et deux rares, dont un commun et un rare du départ, et
-    jamais deux fois dans un emplacement ; le tableau du fichier du jeu, avec sa
-    colonne « au départ », égal au fichier, et un effet changé, un objet retiré
-    ou un départ changé dans le tableau vus fautifs ; l'asset du seuil
+    par deux communs et deux rares, dont un commun et un rare du départ,
+    jamais deux fois dans un emplacement à la même rareté, et chaque objet à
+    rencontrer avec un effet que le départ de son emplacement n'a pas ; le
+    tableau du fichier du jeu, avec ses colonnes « au départ » et « genre »,
+    égal au fichier, et un effet changé, un objet retiré, un départ changé ou
+    un genre changé dans le tableau vus fautifs ; le tableau des deux genres du
+    fichier égal au fichier, et un chiffre faussé dans ce tableau vu fautif ;
+    l'asset du seuil
     entièrement réglé ;
   - sur une salle d'une vague jouée par un vrai héros, horloge posée par le
     test, clavier et manette simulés : aucun objet pendant tout le combat ; à
@@ -5414,7 +5513,11 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     (« +4 dégâts », « +0,5 m de dash », « −2 crans d'ultime », « aucun effet »),
     sans point ni trait d'union, la ligne de ce qu'un objet porte (« +0 couche
     · +4 dégâts », « +0 couche · aucun effet » pour rien), et le nom avec la
-    rareté (« lance a bobine · rare ») ;
+    rareté (« lance a bobine · rare ») ; l'emplacement avec le genre d'arme au
+    bout (« arme · estoc » pour la lance à bobine et le pic à ressort, « arme ·
+    masse » pour la masse de ferraille), et seul pour un objet sans genre
+    (« arme » pour la hache du grand ampli et la faux à câble, « armure » pour
+    le gilet de cuir brut) ;
   - la carte, cachée avant le nettoyage, hors de portée et quand le héros
     s'éloigne, se montre à portée et dit exactement ses cinq lignes devant un
     emplacement vide (les couches et l'effet de l'objet au sol, « à la place de :
@@ -5432,6 +5535,9 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     lignes au plus ; sans prix, les lignes sont celles du seuil, et avec un prix
     la ligne de prix est la deuxième ; la carte et chaque case sont où leur
     fonction les pose (marge du bord, écart sous la rangée, écart entre cases) ;
+    la carte d'une arme à genre dit « emplacement : arme · estoc » avec autant de
+    lignes que celle d'une arme sans genre, et rien au sol dit « emplacement :
+    arme » ; le texte avec le mot du genre tient, dans la même preuve de tenue ;
   - les cases, vides de la couleur d'une case vide au départ ; après
     l'équipement, la case de l'emplacement a la couleur de la rareté, les autres
     restent vides ; un commun d'un autre emplacement colore sa case de la
@@ -5478,7 +5584,11 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   cases ne couvrent ni le héros ni le disque autour de lui, ni la Vie, l'Ultime,
   la rangée du combo ou le bandeau, ni l'écran qu'elles dépassent, ni l'une
   l'autre ; une carte posée sur l'Ultime, sur le héros, hors de l'écran ou sur
-  les cases est vue fautive, et un disque sans point échoue.
+  les cases est vue fautive, et un disque sans point échoue. Aux mêmes quatre
+  tailles, le rectangle de la carte est dans l'écran, et le texte de l'arme à
+  genre au nom le plus long, devant l'objet de même emplacement au nom le plus
+  long, avec le mot du genre au bout de sa ligne d'emplacement, tient dans la
+  place intérieure ; un fichier sans objet à genre échoue.
 - `ReperesAuBordTests` : les cases sont dans les rectangles de l'interface quand
   les réglages du butin sont donnés, et pas sans eux, sans emplacement ni sans
   couches ; la salle reliée à son butin du seuil repère un point sous elles.
@@ -5524,6 +5634,46 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     points font un coup de 15, +2,5 m un dash de 6 m, −5 crans en laissent 5 ;
     le plafond des dégâts relevé à 20 donne 19, que le contrôle voit fautif ;
     sa ligne retirée fait refuser le fichier, et le coup reste 10.
+- `ArmesDuHerosTests` (l'arme portée change l'attaque, « Le héros ») :
+  - rouge d'abord, sur l'automate, aux tempos des salles (120) et du boss
+    (150), sur 8 temps : l'estoc pressé à chaque croche porte 16 coups, la
+    taille pressée à chaque temps 8, la masse pressée à chaque temps 4, une
+    pression sur deux refusée sans rien changer ni rien mettre en attente ; un
+    compte vide est une faute ;
+  - la mesure des armes du cœur, nourrie de l'attaque de
+    `ReglagesDuHeros.asset` (écrite en genre `taille`), des deux genres du
+    fichier du jeu et des tempos de `ReglagesDuTemps.asset` et de
+    `MorceauDuBoss.asset`, trouve une croche, un temps et deux temps aux deux
+    tempos, et aucune arme qui domine ; une masse réglée aussi vite que la
+    taille fait échouer la mesure, la paire nommée à chaque tempo ;
+  - en scène : sans arme, la hache, la faux, le pic, la lance et la masse portent
+    leurs dégâts exacts hors du temps, × 1,5 sur le temps ; 26 et 39 pour la
+    masse de ferraille, 8 et 12 pour la lance à bobine, la trace du mannequin
+    comprise ; masse, peau à clous et croc de fonte font 22 + 5 ; un échange au
+    seuil pendant l'élan ne change ni l'élan, ni la portée, ni les dégâts du
+    coup parti, et la pression suivante prend l'arme portée ; sans genre, chaque
+    chiffre et chaque phase est celui de l'asset ; avec un genre, chaque chiffre
+    est celui du fichier ; un estoc au contretemps part entier, sans bonus ni
+    charge ; un coup de masse de ferraille sur le temps retire 39 points au
+    lourd du catalogue livré.
+- `ComboDuHerosTests` : à la masse, une masse, un dash et une masse sur trois
+  temps de suite partent tous sur le temps et font monter le combo de trois ;
+  la masse pressée sur le temps du dash est refusée sans toucher au combo.
+- `CinqActionsTests` : le tableau des cinq actions (« Le héros ») joué case par
+  case pour chaque arme (sans arme, l'estoc, la masse), la ligne de la masse
+  comprise, et le tableau de ce document lu et comparé à l'automate (une masse
+  qui enchaînerait dans le tableau, ou sa ligne retirée, sont vues) ; la masse
+  reste plantée pendant sa récupération, même le stick tenu, quand l'estoc rend
+  la main au mouvement.
+- `EffetsDuHerosTests` : au repos rien n'est allumé, l'attaque n'allume que sa
+  trace ; pour chaque arme, la trace grandit image par image pendant l'élan, a
+  la portée et le demi-angle de l'arme pendant le coup (son maillage aussi),
+  regarde où le héros frappe, s'éteint à la récupération, et reste à chaque
+  image sous la taille et l'opacité maximales ; d'un coup à l'autre, elle suit
+  l'arme portée ; le dash qui coupe le coup l'éteint à l'image même.
+- `CouleurDuDangerTests` : la trace de chaque arme, pendant le coup, est froide,
+  hors de la famille du danger, sous l'opacité maximale, et plus bas que la zone
+  du danger de chaque type d'ennemi et du boss.
 - `CaptureTests` : le groupe `butin` joue ses cinq scénarios dans l'ordre où ils
   s'enchaînent ; le groupe `repertoire` joue ses quatre scénarios (« a-etal-nouveau »,
   « b-mort-je-garde », « c-depart-case-pleine », « d-pause-repertoire ») dans

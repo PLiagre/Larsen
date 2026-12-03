@@ -9,7 +9,7 @@ namespace Larsen.Tests
     // Les poses des corps ne changent rien au combat. Le même combat se joue deux fois, avec les mêmes pressions du héros
     // aux mêmes images : une fois sans jamais actualiser les gestes, une fois en actualisant, à chaque image et après que
     // l'image a joué, les gestes du héros, de chaque ennemi vivant et du boss. Deux combats sont joués ainsi : une salle
-    // du jeu, sur son harnais, et le boss du jeu, sur le sien. À chaque image on relève la position du héros, de chaque
+    // du jeu, sur son harnais (sans arme, à l'estoc et à la masse), et le boss du jeu, sur le sien. À chaque image on relève la position du héros, de chaque
     // ennemi et du boss, la vie du héros, des ennemis et la part du boss, les coups portés et reçus du héros et les coups
     // résolus des ennemis et du boss ; on relève aussi le récit, la suite ordonnée des issues des coups. Tout est égal
     // d'un combat à l'autre : les positions à l'arrondi près des flottants, le reste exactement.
@@ -42,6 +42,7 @@ namespace Larsen.Tests
             public readonly List<string> Recit = new List<string>();
             public float EcartDuHeros, EcartDUnEnnemi, EcartDuBoss;
             public int GestesLances;
+            public int AttaquesLancees;
         }
 
         // Le héros du harnais est un objet nu : il prend, comme dans l'arène, le maillage d'une capsule, que son habit copie.
@@ -88,11 +89,13 @@ namespace Larsen.Tests
         const int TEMPS_JOUES = 40;
         const int PREMIERE_IMAGE_DES_GESTES = 32;
 
-        static Releve JouerLaSalle(bool avecLesPoses)
+        // `arme` est le nom de l'objet du fichier du jeu que le héros porte ; nul : sans arme.
+        static Releve JouerLaSalle(bool avecLesPoses, string arme = null)
         {
             var releve = new Releve();
             var reglagesDeLaSalle = Object.Instantiate(PremierCoupTests.ReglagesLivres());
             var corps = PosesDuCorpsTests.CorpsLivres();
+            var aDetruire = new List<Object>();
             try
             {
                 using (var essai = new SalleLivreeEnEssai(PremierCoupTests.TexteLivre(), reglagesDeLaSalle, AILLEURS))
@@ -101,6 +104,20 @@ namespace Larsen.Tests
                     var heros = essai.Heros;
                     heros.reglages.pointsDeVie = VIE_DU_HEROS;
                     DonnerUneCapsuleAuHeros(heros);
+                    if (arme != null)
+                    {
+                        var porteur = new GameObject("Équipement d'essai");
+                        aDetruire.Add(porteur);
+                        var equipement = porteur.AddComponent<EquipementDuHeros>();
+                        var fichier = new TextAsset(ArmesDuHerosTests.TexteDuJeu());
+                        aDetruire.Add(fichier);
+                        equipement.fichier = fichier;
+                        var objet = equipement.Butin.Trouver(arme);
+                        Assert.That(objet, Is.Not.Null.And.Property("Genre").Not.Null, "« " + arme + " » n'est pas une arme à genre du fichier du jeu : le combat ne prouve rien");
+                        equipement.Echanger(objet.Emplacement, objet);
+                        heros.equipement = equipement;
+                        Assert.That(heros.Genre, Is.SameAs(objet.Genre), "le héros ne porte pas l'arme : le combat ne prouve rien");
+                    }
                     GestesDuHeros gestesDuHeros = null;
                     if (avecLesPoses)
                     {
@@ -130,7 +147,14 @@ namespace Larsen.Tests
                     {
                         int depuis = image - PREMIERE_IMAGE_DES_GESTES;
                         if (depuis >= 0 && depuis % IMAGES_ENTRE_DEUX_GESTES == 0)
-                            if (heros.Commander(GESTES[depuis / IMAGES_ENTRE_DEUX_GESTES % GESTES.Length])) releve.GestesLances++;
+                        {
+                            var geste = GESTES[depuis / IMAGES_ENTRE_DEUX_GESTES % GESTES.Length];
+                            if (heros.Commander(geste))
+                            {
+                                releve.GestesLances++;
+                                if (geste == ActionDuHeros.Attaque) releve.AttaquesLancees++;
+                            }
+                        }
                         essai.Image(TEMPS_DE_L_ENTREE + (double)image / SalleLivreeEnEssai.IMAGES_PAR_TEMPS);
                         heros.Avancer(dt);
                         if (avecLesPoses)
@@ -166,20 +190,27 @@ namespace Larsen.Tests
             finally
             {
                 Object.DestroyImmediate(reglagesDeLaSalle);
+                foreach (var objet in aDetruire)
+                    if (objet != null) Object.DestroyImmediate(objet);
             }
             return releve;
         }
 
-        [Test]
-        public void LesPosesNeChangentRienAuCombatDUneSalle()
+        // Le même combat sans arme, avec la lance à bobine (l'estoc) et avec la masse de ferraille (la masse) : leurs poses
+        // ne changent rien non plus.
+        [TestCase(null)]
+        [TestCase("lance-a-bobine")]
+        [TestCase("masse-de-ferraille")]
+        public void LesPosesNeChangentRienAuCombatDUneSalle(string arme)
         {
-            var sans = JouerLaSalle(false);
-            var avec = JouerLaSalle(true);
-            TestContext.WriteLine("salle : " + avec.Images.Count + " images, " + avec.Recit.Count + " coups résolus, " + avec.GestesLances
+            var sans = JouerLaSalle(false, arme);
+            var avec = JouerLaSalle(true, arme);
+            TestContext.WriteLine("salle" + (arme != null ? " avec " + arme : "") + " : " + avec.Images.Count + " images, " + avec.Recit.Count + " coups résolus, " + avec.GestesLances
                 + " gestes du héros ; écart du héros " + avec.EcartDuHeros + " m, d'un ennemi " + avec.EcartDUnEnnemi + " m");
             Assert.That(avec.Recit, Is.Not.Empty, "aucun coup résolu : le combat ne prouve rien");
             Assert.That(sans.Recit, Is.Not.Empty, "aucun coup résolu sans les poses : le combat ne prouve rien");
             Assert.That(avec.GestesLances, Is.GreaterThanOrEqualTo(GESTES.Length), "le héros n'a pas fait ses gestes : le combat ne prouve rien");
+            Assert.That(avec.AttaquesLancees, Is.GreaterThan(0), "le héros n'a pas attaqué : la pose de l'arme n'est pas jouée");
             Assert.That(avec.EcartDuHeros, Is.GreaterThan(ECARTE_M), "l'habit du héros n'a pas bougé : la comparaison ne prouve rien");
             Assert.That(avec.EcartDUnEnnemi, Is.GreaterThan(ECARTE_M), "l'habit d'aucun ennemi n'a bougé : la comparaison ne prouve rien");
             Egaux(sans, avec);

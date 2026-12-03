@@ -134,6 +134,8 @@ namespace Larsen.Tests
                 Assert.That(PoseDuCorps.Debord(geste.pleine, HAUTEUR_DU_HEROS, RAYON_DU_HEROS), Is.LessThanOrEqualTo(corps.debordMaximal), nom + " déborde : la borne le rognerait");
                 gestes++;
             }
+            // La masse joue aussi l'opposé de son plein : le héros dressé pendant l'élan.
+            Assert.That(PoseDuCorps.Debord(corps.masse.pleine * -1, HAUTEUR_DU_HEROS, RAYON_DU_HEROS), Is.LessThanOrEqualTo(corps.debordMaximal), "la masse dressée déborde : la borne la rognerait");
             var catalogue = TroisEnnemisTests.CatalogueLivre();
             foreach (var paire in CorpsDuCatalogue())
             {
@@ -176,6 +178,82 @@ namespace Larsen.Tests
                 EstAuRepos(PoseDuCorps.DuHeros(recuperation, dureeDeLaRecuperation, heros, corps), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, nom + " au bout de sa récupération");
             }
             EstAuRepos(PoseDuCorps.DuHeros(EtatDuHeros.Libre, 1, heros, corps), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, "le héros libre");
+        }
+
+        // L'estoc suit la loi de l'attaque, aux durées de son genre : sa pose monte pendant l'élan, est pleine au coup, et
+        // revient au repos au bout de la récupération. C'est le geste `estoc`, pas celui de l'attaque sans arme.
+        [Test]
+        public void LEstocSeFendLoinMonteTientPuisRevient()
+        {
+            var heros = HerosTests.ReglageLivre();
+            aDetruire.Add(heros);
+            var corps = CorpsLivres();
+            var a = AttaqueDuHeros.De(ArmesDuHerosTests.GenreDuJeu("estoc"));
+            var geste = corps.estoc;
+            Assert.That(PoseDuCorps.GesteDeLEtat(EtatDuHeros.Elan, corps, a), Is.EqualTo(geste), "l'estoc ne prend pas son geste");
+            Assert.That(geste.pleine.avancee, Is.GreaterThan(corps.attaque.pleine.avancee), "l'estoc ne se fend pas plus loin que l'attaque sans arme");
+            SEcarte(PoseDuCorps.DuHeros(EtatDuHeros.Elan, a.elan / 2, heros, corps, a), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, "l'estoc à mi-élan");
+            float auCoup = PoseDuCorps.Montee(a.elan, geste.duree);
+            Assert.That(auCoup, Is.EqualTo(1).Within(1e-4f), "l'estoc n'est pas plein quand son coup part : sa montée dure plus que son élan");
+            EstLaMeme(PoseDuCorps.DuHeros(EtatDuHeros.Coup, a.coup / 2, heros, corps, a), geste.pleine, "l'estoc n'est pas plein pendant son coup");
+            EstLaMeme(PoseDuCorps.DuHeros(EtatDuHeros.Recuperation, 0, heros, corps, a), geste.pleine, "la récupération de l'estoc ne part pas de son coup");
+            SEcarte(PoseDuCorps.DuHeros(EtatDuHeros.Recuperation, a.recuperation / 2, heros, corps, a), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, "l'estoc à mi-récupération");
+            EstAuRepos(PoseDuCorps.DuHeros(EtatDuHeros.Recuperation, a.recuperation, heros, corps, a), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, "l'estoc au bout de sa récupération");
+            // Sa récupération dure la sienne, pas celle du réglage : à la fin de la récupération sans arme, il est déjà au repos.
+            Assert.That(a.recuperation, Is.LessThan(heros.dureeDeLaRecuperation), "l'estoc récupère aussi longtemps que l'attaque sans arme : le contrôle ne prouve rien");
+        }
+
+        // La masse se dresse puis s'abat : à la fin de son élan, l'opposé de son plein (il recule, monte, se cambre et s'étire) ;
+        // pendant son coup, il passe de là au plein (il s'abat) ; au bout de sa récupération, le repos.
+        [Test]
+        public void LaMasseSeDresseALaFinDeSonElanPuisSAbatPendantSonCoup()
+        {
+            var heros = HerosTests.ReglageLivre();
+            aDetruire.Add(heros);
+            var corps = CorpsLivres();
+            var a = AttaqueDuHeros.De(ArmesDuHerosTests.GenreDuJeu("masse"));
+            var geste = corps.masse;
+            Assert.That(PoseDuCorps.GesteDeLEtat(EtatDuHeros.Coup, corps, a), Is.EqualTo(geste), "la masse ne prend pas son geste");
+
+            var dresse = PoseDuCorps.DuHeros(EtatDuHeros.Elan, a.elan, heros, corps, a);
+            var debutDuCoup = PoseDuCorps.DuHeros(EtatDuHeros.Coup, 0, heros, corps, a);
+            var abattu = PoseDuCorps.DuHeros(EtatDuHeros.Recuperation, 0, heros, corps, a);
+            float partDressee = PoseDuCorps.Montee(a.elan, geste.duree);
+            Assert.That(partDressee, Is.EqualTo(1).Within(1e-4f), "la masse n'est pas dressée à la fin de son élan : sa montée dure plus que son élan");
+            EstLaMeme(dresse, geste.pleine * -1, "la masse n'est pas à l'opposé de son plein à la fin de son élan");
+            EstLaMeme(debutDuCoup, dresse, "le coup de la masse ne part pas de sa pose dressée");
+            Assert.That(dresse.elevation, Is.GreaterThan(0), "la masse dressée ne monte pas");
+            Assert.That(dresse.inclinaison, Is.LessThan(0), "la masse dressée ne se cambre pas en arrière");
+            Assert.That(dresse.ecrasement, Is.LessThan(0), "la masse dressée ne s'étire pas");
+            SEcarte(dresse, HAUTEUR_DU_HEROS, RAYON_DU_HEROS, "la masse dressée");
+            SEcarte(PoseDuCorps.DuHeros(EtatDuHeros.Elan, a.elan / 2, heros, corps, a), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, "la masse à mi-élan");
+
+            EstLaMeme(abattu, geste.pleine, "la masse n'est pas abattue à la fin de son coup");
+            Assert.That(abattu.inclinaison, Is.GreaterThan(0), "la masse abattue ne penche pas en avant");
+            EstAuRepos(PoseDuCorps.DuHeros(EtatDuHeros.Coup, a.coup / 2, heros, corps, a), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, "la masse à mi-coup, entre dressé et abattu");
+            SEcarte(PoseDuCorps.DuHeros(EtatDuHeros.Recuperation, a.recuperation / 2, heros, corps, a), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, "la masse à mi-récupération");
+            EstAuRepos(PoseDuCorps.DuHeros(EtatDuHeros.Recuperation, a.recuperation, heros, corps, a), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, "la masse au bout de sa récupération");
+
+            // Dressée comme abattue, elle passe la borne sans être rognée.
+            foreach (var (quoi, pose) in new[] { ("dressée", dresse), ("abattue", abattu) })
+                EstLaMeme(corps.Borner(pose, HAUTEUR_DU_HEROS, RAYON_DU_HEROS), pose, "la masse " + quoi + " est rognée par la borne");
+        }
+
+        // Un genre sans geste prend celui de l'attaque sans arme, et les réglages le disent en faute devant un butin qui le
+        // déclare ; le fichier du jeu n'a aucun genre sans geste.
+        [Test]
+        public void UnGenreSansGesteJoueLAttaqueEtEstUneFaute()
+        {
+            var corps = CorpsLivres();
+            var catalogue = TroisEnnemisTests.CatalogueLivre();
+            Assert.That(corps.Fautes(catalogue, Butin.Lire(ArmesDuHerosTests.TexteDuJeu())), Is.Empty, "un genre du fichier du jeu n'a pas de geste");
+            var butin = Butin.Lire(ArmesDuHerosTests.TexteDuJeu() + "\ngenre taille : elan 0.08 coup 0.1 recuperation 0.22 portee 1.8 demi-angle 60 degats 10 enchaine oui\n");
+            var taille = butin.TrouverGenre("taille");
+            Assert.That(taille, Is.Not.Null, "le genre d'essai n'est pas lu : le test ne prouve rien");
+            Assert.That(corps.AUnGeste(taille), Is.False);
+            Assert.That(corps.GesteDeLAttaque(taille), Is.EqualTo(corps.attaque), "un genre sans geste ne prend pas celui de l'attaque");
+            Assert.That(corps.GesteDeLAttaque(null), Is.EqualTo(corps.attaque), "sans arme, l'attaque ne prend pas son geste");
+            Assert.That(corps.Fautes(catalogue, butin), Has.Some.Contains("« taille »"), "un genre sans geste n'est pas vu");
         }
 
         [Test]
