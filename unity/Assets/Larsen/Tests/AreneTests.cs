@@ -396,6 +396,12 @@ namespace Larsen.Tests
             });
         }
 
+        // Un ennemi de mêlée frappe autour de lui : sa zone touche son propre corps. Le tireur, dont le couloir part devant
+        // lui, et le mortier, dont le disque tombe loin devant, frappent à distance : collé à eux, on est à l'abri.
+        static bool DeMelee(ReglagesDeLEnnemi t) => t.formeDeLaZone == FormeDeLaZone.Disque
+            ? t.avanceeDeLaZone - t.rayonDeLaZone < t.rayonDuCorps
+            : t.avanceeDeLaZone < t.rayonDuCorps;
+
         // Un ennemi entre dans l'arène, hors des murs, et jamais à portée de frappe d'un héros resté dans le cercle : aucun
         // coup de mêlée ne s'annonce à l'image où une vague entre.
         [Test]
@@ -409,8 +415,10 @@ namespace Larsen.Tests
                 var types = catalogue.Noms().Select(catalogue.Trouver).ToList();
                 Assert.That(types, Is.Not.Empty, "le catalogue est vide : le contrôle ne prouve rien");
                 float corpsLePlusLarge = types.Max(t => t.rayonDuCorps);
-                // Les ennemis de mêlée : ceux dont le coup ne part pas en trait.
-                float porteeDeMelee = types.Where(t => !(t.avanceDuDepart > 0)).Max(t => t.porteeDeDeclenchement);
+                var deMelee = types.Where(DeMelee).ToList();
+                Assert.That(deMelee, Is.Not.Empty, "aucun ennemi de mêlée au catalogue : le contrôle ne prouve rien");
+                Assert.That(types.Where(t => !DeMelee(t)).Select(t => t.type), Is.EquivalentTo(new[] { "tireur", "mortier" }), "les ennemis qui frappent à distance ne sont plus le tireur et le mortier");
+                float porteeDeMelee = deMelee.Max(t => t.porteeDeDeclenchement);
                 var bords = scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Transform>(true)).Where(t => t.name.StartsWith("Bord ")).ToList();
                 Assert.That(bords.Count, Is.GreaterThanOrEqualTo(4), "l'arène n'a pas ses bords : le contrôle ne prouve rien");
                 float demiCote = bords.Max(b => Mathf.Max(Mathf.Abs(b.position.x), Mathf.Abs(b.position.z))) - bords.Min(b => Mathf.Min(b.lossyScale.x, b.lossyScale.z)) / 2;

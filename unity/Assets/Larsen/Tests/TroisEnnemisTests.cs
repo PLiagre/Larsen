@@ -9,8 +9,8 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
 {
-    // Les trois types d'ennemis : le contact, le tireur et le lourd. Chacun a son asset de réglages, et le catalogue les
-    // rassemble.
+    // Les types d'ennemis du catalogue : le contact, le tireur et le lourd, puis le rôdeur et le mortier. Chacun a son asset
+    // de réglages, et le catalogue les rassemble.
     //   - Le motif : sur une horloge audio simulée (tampons de 256 ou 512 échantillons, 48 000 ou 44 100 Hz, images de 7 à
     //     33 ms), chaque type enchaîne 200 attaques. Chacune frappe sur un temps de son motif, son annonce dure ses temps
     //     entiers, et le tir du tireur part sur le contretemps. Un motif vide ne lance aucune attaque : son relevé est
@@ -24,7 +24,10 @@ namespace Larsen.Tests
         public const string CHEMIN_DU_CATALOGUE = "Assets/Larsen/Ennemis/CatalogueDesEnnemis.asset";
         public const string CHEMIN_DU_TIREUR = "Assets/Larsen/Ennemis/ReglagesDuTireur.asset";
         public const string CHEMIN_DU_LOURD = "Assets/Larsen/Ennemis/ReglagesDuLourd.asset";
-        public static readonly string[] TYPES = { "contact", "tireur", "lourd" };
+        public const string CHEMIN_DU_RODEUR = "Assets/Larsen/Ennemis/ReglagesDuRodeur.asset";
+        public const string CHEMIN_DU_MORTIER = "Assets/Larsen/Ennemis/ReglagesDuMortier.asset";
+        // Les types du catalogue livré, dans son ordre.
+        public static readonly string[] TYPES = { "contact", "tireur", "lourd", "rodeur", "mortier" };
 
         const int ATTAQUES = 200;
         const int IMAGES_MAX = 2000000;
@@ -383,7 +386,7 @@ namespace Larsen.Tests
         // ------------------------------- le catalogue
 
         [Test]
-        public void LeCatalogueLivreConnaitLesTroisTypesEtNAucuneFaute()
+        public void LeCatalogueLivreConnaitSesCinqTypesEtNAucuneFaute()
         {
             var catalogue = CatalogueLivre();
             Assert.That(catalogue.Noms(), Is.EqualTo(TYPES));
@@ -391,6 +394,8 @@ namespace Larsen.Tests
             Assert.That(catalogue.Trouver("contact"), Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(EnnemiTests.CHEMIN_DU_REGLAGE)));
             Assert.That(catalogue.Trouver("tireur"), Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(CHEMIN_DU_TIREUR)));
             Assert.That(catalogue.Trouver("lourd"), Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(CHEMIN_DU_LOURD)));
+            Assert.That(catalogue.Trouver("rodeur"), Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(CHEMIN_DU_RODEUR)));
+            Assert.That(catalogue.Trouver("mortier"), Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(CHEMIN_DU_MORTIER)));
             Assert.That(catalogue.Trouver("dragon"), Is.Null);
             Assert.That(catalogue.matiereDuCorps, Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Ennemi.mat")));
             Assert.That(catalogue.matiereDuDanger, Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Danger.mat")));
@@ -432,7 +437,7 @@ namespace Larsen.Tests
         public static readonly string[] ATTAQUES_DU_BOSS = { "frappe", "salve", "onde" };
 
         [Test]
-        public void LeCatalogueLivrePorteLeBossAPartDesTroisTypes()
+        public void LeCatalogueLivrePorteLeBossAPartDeSesTypes()
         {
             var catalogue = CatalogueLivre();
             Assert.That(catalogue.boss, Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDuBoss>(CHEMIN_DU_BOSS)), "le catalogue ne porte pas le boss livré");
@@ -564,6 +569,8 @@ namespace Larsen.Tests
         [TestCase("contact")]
         [TestCase("tireur")]
         [TestCase("lourd")]
+        [TestCase("rodeur")]
+        [TestCase("mortier")]
         public void LeCatalogueFabriqueUnEnnemiCompletDeChaqueType(string type)
         {
             var catalogue = CatalogueLivre();
@@ -621,6 +628,8 @@ namespace Larsen.Tests
         [TestCase("contact")]
         [TestCase("tireur")]
         [TestCase("lourd")]
+        [TestCase("rodeur")]
+        [TestCase("mortier")]
         public void ChaqueTypeEstEntierementRegle(string type)
         {
             var asset = CatalogueLivre().Trouver(type);

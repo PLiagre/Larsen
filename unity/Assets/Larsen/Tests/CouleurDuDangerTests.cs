@@ -47,6 +47,7 @@ namespace Larsen.Tests
             RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN,
             PlaceDeLaBarreDuBossTests.CHEMIN_DES_REGLAGES_DU_BOSS,
             ReglagesDeLAmbianceTests.CHEMIN_DES_REGLAGES,
+            AmbianceDesOrguesTests.CHEMIN,
         };
 
         // Vrai quand `couleur` se lit comme `danger` : teinte voisine (distance circulaire), assez saturée, assez claire.

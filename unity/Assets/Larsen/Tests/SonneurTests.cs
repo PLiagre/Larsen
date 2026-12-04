@@ -294,8 +294,8 @@ namespace Larsen.Tests
             return enveloppe;
         }
 
-        // Le sonneur ne recouvre au-delà du seuil aucun des trois types ni le premier boss, sous aucune des trois vues, et
-        // sa silhouette tient dans la grille.
+        // Le sonneur ne recouvre au-delà du seuil aucun des types du catalogue ni le premier boss, sous aucune des trois vues,
+        // et sa silhouette tient dans la grille.
         [Test]
         public void LaSilhouetteDuSonneurNeSeConfondAvecAucuneAutre()
         {
@@ -317,7 +317,7 @@ namespace Larsen.Tests
                         "vues " + vue + ", les silhouettes du sonneur et du " + autre.Key + " se recouvrent à " + part.ToString("P0", CultureInfo.InvariantCulture) + " : on les confond");
                 }
             }
-            Assert.That(releve, Has.Count.EqualTo(SilhouettesTests.VUES.Length * 4), "toutes les paires n'ont pas été comparées sous toutes les vues");
+            Assert.That(releve, Has.Count.EqualTo(SilhouettesTests.VUES.Length * (TroisEnnemisTests.TYPES.Length + 1)), "toutes les paires n'ont pas été comparées sous toutes les vues");
             TestContext.WriteLine(string.Join("\n", releve));
         }
 

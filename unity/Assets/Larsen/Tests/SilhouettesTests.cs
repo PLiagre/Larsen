@@ -8,7 +8,7 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
 {
-    // Quatre silhouettes qu'on ne confond pas, même en ombre : les trois types d'ennemis et le boss. Chacun est fabriqué
+    // Six silhouettes qu'on ne confond pas, même en ombre : les cinq types d'ennemis et le boss. Chacun est fabriqué
     // par le catalogue, puis sa silhouette est dessinée en noir et blanc sur une grille, vue de face, de côté et d'en haut
     // (l'ombre d'un soleil haut) : chaque triangle de ses formes est projeté à plat et rempli. Deux silhouettes se
     // recouvrent de la part de leur surface commune dans leur surface réunie. Aucune paire ne se recouvre au-delà du
@@ -23,6 +23,9 @@ namespace Larsen.Tests
         const int CASES = 144;
         const float DEMI_ETENDUE_M = 3.6f;
         const string BOSS = "boss";
+        // Les silhouettes comparées : les cinq types du catalogue et le boss ; et leurs paires.
+        const int SILHOUETTES = 6;
+        const int PAIRES = SILHOUETTES * (SILHOUETTES - 1) / 2;
         static readonly Vector3 AILLEURS = new Vector3(-300, 0, -300);
 
         // Les trois vues : les deux axes du monde que la vue garde, à plat.
@@ -60,8 +63,8 @@ namespace Larsen.Tests
             return boss;
         }
 
-        // Les quatre silhouettes du catalogue livré, par nom : les trois types, puis le boss.
-        Dictionary<string, Component> LesQuatre()
+        // Les silhouettes du catalogue livré, par nom : ses types, puis le boss.
+        Dictionary<string, Component> LesSilhouettesDuCatalogue()
         {
             var catalogue = TroisEnnemisTests.CatalogueLivre();
             Assert.That(catalogue.boss, Is.Not.Null, "le catalogue livré n'a pas de boss");
@@ -139,11 +142,11 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void AucuneDesQuatreSilhouettesNeRecouvreUneAutreAuDelaDuSeuil()
+        public void AucuneDesSixSilhouettesNeRecouvreUneAutreAuDelaDuSeuil()
         {
-            var ennemis = LesQuatre();
+            var ennemis = LesSilhouettesDuCatalogue();
             var noms = ennemis.Keys.ToArray();
-            Assert.That(noms, Has.Length.EqualTo(4), "les quatre silhouettes ne sont pas toutes fabriquées");
+            Assert.That(noms, Has.Length.EqualTo(SILHOUETTES), "les six silhouettes ne sont pas toutes fabriquées");
             var releve = new List<string>();
             foreach (var (nom, droite, haut) in VUES)
             {
@@ -165,7 +168,7 @@ namespace Larsen.Tests
                     }
                 }
             }
-            Assert.That(releve, Has.Count.EqualTo(VUES.Length * 6), "toutes les paires n'ont pas été comparées sous toutes les vues");
+            Assert.That(releve, Has.Count.EqualTo(VUES.Length * PAIRES), "toutes les paires n'ont pas été comparées sous toutes les vues");
             TestContext.WriteLine(string.Join("\n", releve));
         }
 
