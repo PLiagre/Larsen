@@ -56,7 +56,10 @@ namespace Larsen
     //     il est refusé (`RUN : …`). La run part dans le lieu que l'état du joueur porte, le premier sans choix (`Lieu`), et
     //     le cœur ne tire que les salles de ce lieu. Tant que la run n'est pas partie et qu'aucun boss n'est engagé,
     //     `ChangerDeLieu` passe au lieu suivant du fichier, à tour de rôle : l'état s'enregistre tout de suite, et
-    //     `LeLieuAChange` le dit. Le cercle du boss ne s'ouvre que si le lieu choisi a un boss (`BossDuLieuSeJoue`).
+    //     `LeLieuAChange` le dit. Le cercle du boss ne s'ouvre que si le lieu choisi a un boss (`BossDuLieuSeJoue`). Le
+    //     morceau prend celui du lieu (`HorlogeDuMorceau.ChoisirLeMorceauDuLieu`) dès que l'état du joueur est lu, avant
+    //     qu'aucun morceau n'ait fait entendre un échantillon au lancement, puis à chaque changement de lieu ;
+    //     l'ambiance de l'arène suit sa place (`PlaceDuLieuLue`).
     public sealed class ControleDeLaRun : MonoBehaviour
     {
         [Tooltip("le fichier de run du jeu (docs/REGLES.md, « La run »)")]
@@ -167,6 +170,9 @@ namespace Larsen
             }
         }
 
+        // La place du lieu choisi, sans préparer la run : nulle tant que le plan n'est pas lu.
+        public LieuEnScene PlaceDuLieuLue => lu && plan != null ? PlaceDuLieu : null;
+
         // Le lieu choisi a un boss, que la scène joue : un fichier qui nomme un boss n'est accepté qu'avec lui.
         public bool BossDuLieuSeJoue => LieuChoisi != null && LieuChoisi.Boss != null;
 
@@ -181,8 +187,19 @@ namespace Larsen
             if (!PeutChangerDeLieu) return false;
             etat = etat.ChoisirLeLieu(LieuSuivant);
             Enregistrer();
+            AccorderLeMorceau();
             LeLieuAChange?.Invoke();
             return true;
+        }
+
+        // Donne au morceau celui du lieu choisi (aucun : le morceau des salles), sauf pendant le combat du boss, dont le
+        // morceau joue jusqu'à sa remise, qui revient au morceau du lieu. Un fichier de run sans lieu laisse le morceau tel
+        // qu'il est.
+        void AccorderLeMorceau()
+        {
+            var place = PlaceDuLieu;
+            if (horloge == null || place == null || (boss != null && boss.Combat != null)) return;
+            horloge.ChoisirLeMorceauDuLieu(place.morceau);
         }
 
         // La place du lieu `nom` dans la scène ; nulle s'il n'en a pas.
@@ -434,6 +451,7 @@ namespace Larsen
             etat = fichierDuJoueur.Lire(butin, plan, out bool fichierLu);
             FichierDuJoueurLu = fichierLu;
             equipement.PorterLesGardes(etat);
+            AccorderLeMorceau();
         }
 
         // Prend le fichier du joueur à `chemin` (nul : nulle part). Avant la préparation, elle le lira ; après, hors d'une

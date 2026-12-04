@@ -8,14 +8,14 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Captures
 {
-    // Les Orgues, le second lieu, montrés sans que le jeu les joue (groupe « orgues » : `-larsenScenario orgues`), cinq
-    // photos dans l'ordre de leur nom ; ce que l'une laisse dans la scène, la suivante le reprend. Le temps de la capture,
-    // l'ambiance de l'arène prend les réglages des Orgues (`AmbianceDesOrgues.asset`) : la scène enregistrée, l'asset et le
-    // contrôle ne changent pas. Les ennemis sont fabriqués par le catalogue du jeu.
+    // Les Orgues, le second lieu (groupe « orgues » : `-larsenScenario orgues`), cinq photos dans l'ordre de leur nom ; ce
+    // que l'une laisse dans la scène, la suivante le reprend. La run passe aux Orgues (`ControleDeLaRun.ChangerDeLieu`) :
+    // le morceau des Orgues joue, et l'ambiance de l'arène prend leurs réglages (`AmbianceDesOrgues.asset`), posés tout de
+    // suite. Les ennemis sont fabriqués par le catalogue du jeu.
     //   - « 1-lumiere-creux », « 2-lumiere-sommet », « 3-halte » : les trois premières photos de l'ambiance (« ScenarioAmbiance »),
-    //     rejouées sous la lumière des Orgues : la salle au creux du battement, puis au premier temps d'une mesure, avec le
-    //     témoin de la zone du danger, puis la halte. Chacune échoue si l'ambiance n'est pas celle des Orgues, ou si la
-    //     lumière n'a pas la couleur des Orgues pour son lieu.
+    //     rejouées aux Orgues : la salle au creux du battement, puis au premier temps d'une mesure, avec le témoin de la zone
+    //     du danger, puis la halte. Chacune échoue si la run n'est pas aux Orgues, si leur morceau ne joue pas, si
+    //     l'ambiance n'est pas la leur, ou si la lumière n'a pas la couleur des Orgues pour son lieu.
     //   - « 4-cinq-silhouettes » : la relance rend la salle ; le contact, le tireur et le lourd en rang au fond, qui attendent ;
     //     devant eux, le héros, le rôdeur à sa gauche et le mortier à sa droite, posé à sa portée. Le rôdeur et le mortier
     //     sont pris au même instant à mi-annonce : leurs zones sont à moitié remplies, et le héros est dans les deux.
@@ -27,6 +27,7 @@ namespace Larsen.Captures
     static class ScenarioOrgues
     {
         const string CHEMIN_DE_L_AMBIANCE = "Assets/Larsen/Ambiance/AmbianceDesOrgues.asset";
+        const string LIEU = "orgues";
         const string RODEUR = "rodeur";
         const string MORTIER = "mortier";
         static readonly string[] RANG = { "contact", "tireur", "lourd" };
@@ -66,9 +67,9 @@ namespace Larsen.Captures
             if (orgues == null) throw new InvalidOperationException("l'ambiance des Orgues n'est pas à " + CHEMIN_DE_L_AMBIANCE);
             var fautes = orgues.Fautes();
             if (fautes.Count > 0) throw new InvalidOperationException("l'ambiance des Orgues est incomplète : " + string.Join(" ; ", fautes));
-            if (s.ambiance.reglages == orgues) throw new InvalidOperationException("la scène porte déjà l'ambiance des Orgues : elle devait garder celle de l'arène");
-            // Le temps de la capture seulement : la scène enregistrée garde l'ambiance de l'arène.
-            s.ambiance.reglages = orgues;
+            if (s.ambiance.reglages == orgues) throw new InvalidOperationException("la scène porte déjà l'ambiance des Orgues : elle devait partir de celle de la fonderie");
+            // Les Orgues choisies par la run, comme la borne le fait : leur morceau et leur ambiance, posée tout de suite.
+            if (!s.run.ChangerDeLieu() || s.run.Lieu != LIEU) throw new InvalidOperationException("la run ne passe pas aux Orgues : elle est au lieu « " + s.run.Lieu + " »");
             s.ambiance.Remettre();
             var pas = ScenarioAmbiance.SalleAuCreux(camera);
             while (pas.MoveNext()) yield return pas.Current;
@@ -202,6 +203,9 @@ namespace Larsen.Captures
         static void VerifierLesOrgues(ScenarioAmbiance.Scene s, AmbianceDeLArene.Lieu lieu)
         {
             if (orgues == null || s.ambiance.reglages != orgues) throw new InvalidOperationException("l'ambiance lue n'est pas celle des Orgues");
+            if (s.run.Lieu != LIEU) throw new InvalidOperationException("la run n'est pas aux Orgues : elle est au lieu « " + s.run.Lieu + " »");
+            var morceau = s.run.PlaceDuLieu != null ? s.run.PlaceDuLieu.morceau : null;
+            if (morceau == null || s.horloge.ReglagesEnSections != morceau) throw new InvalidOperationException("le morceau qui joue n'est pas celui des Orgues");
             if (s.ambiance.LieuEnCours != lieu) throw new InvalidOperationException("l'ambiance est celle du lieu « " + s.ambiance.LieuEnCours + " » au lieu de « " + lieu + " »");
             if (s.ambiance.PartDuFondu != 1f) throw new InvalidOperationException("le fondu vers la lumière des Orgues n'est pas fini : " + s.ambiance.PartDuFondu);
             var attendue = (lieu == AmbianceDeLArene.Lieu.Halte ? orgues.halte : orgues.salle).couleurDeLaLumiere;

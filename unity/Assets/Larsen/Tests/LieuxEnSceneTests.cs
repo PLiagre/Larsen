@@ -27,6 +27,12 @@ namespace Larsen.Tests
     //     au journal (`SAUVEGARDE : …`) : la run part de la fonderie.
     //   - Aux Orgues, sans boss, le cercle du boss est caché et le héros qui s'y tient n'engage rien ; revenu à la fonderie,
     //     il l'engage.
+    //   - Le temps du lieu : les Orgues choisies, leur morceau remplace celui des salles par le changement de morceau (rien
+    //     de jugé avant son premier échantillon, le combo gardé), et l'horloge lit 100 battements par minute ; une vague
+    //     des Orgues entre sur le temps de sa donnée, compté sur ce morceau. Leur ambiance arrive en fondu, sa part étant le
+    //     temps audio passé sur sa durée. Au lancement, le fichier du joueur aux Orgues, leur morceau est le premier et leur
+    //     ambiance est là sans fondu. Tombé aux Orgues, la relance rend leur morceau et leur ambiance en moins de cinq
+    //     secondes.
     public class LieuxEnSceneTests : RunEnSceneEnEssai
     {
         // Les graines sur lesquelles la fonderie se compare au fichier d'avant les lieux.
@@ -323,7 +329,256 @@ namespace Larsen.Tests
             Assert.That(boss.Engage, Is.True, "revenu à la fonderie, le héros dans le cercle n'engage pas le boss");
         }
 
+        // ------------------------------- le morceau du lieu
+
+        // Les Orgues choisies, leur morceau remplace celui des salles par le changement de morceau : il part sur une horloge
+        // neuve, aucun geste n'est jugé avant son premier échantillon, le combo garde sa valeur, et l'horloge lit 100
+        // battements par minute, un temps tous les 0,6 s. Revenu à la fonderie, le morceau des salles revient, à 120.
+        [Test]
+        public void ChoisirLesOrguesFaitJouerLeurMorceauA100BattementsParMinute()
+        {
+            UtiliserUnFichierDuJoueur(null);
+            long premier = (long)Math.Ceiling(atteint) + 1;
+            GestesJustes(GESTES, premier);
+            Image(premier + GESTES - 0.5);
+            int valeur = combo.Valeur;
+            Assert.That(valeur, Is.GreaterThan(0), "le combo n'est pas monté : le test ne prouve rien");
+            int numero = horloge.NumeroDuMorceau;
+
+            Assert.That(run.ChangerDeLieu(), Is.True);
+            var desOrgues = run.PlaceDuLieu.morceau;
+            Assert.That(desOrgues, Is.Not.Null.And.SameAs(run.lieux[1].morceau), "les Orgues n'ont pas leur morceau");
+            Assert.That(horloge.MorceauDuLieu, Is.SameAs(desOrgues));
+            Assert.That(horloge.ReglagesEnSections, Is.SameAs(desOrgues), "le morceau des Orgues ne remplace pas celui des salles");
+            Assert.That(horloge.NumeroDuMorceau, Is.EqualTo(numero + 1), "le morceau ne change pas par le changement de morceau");
+            Assert.That(horloge.Juger(out _), Is.False, "un geste est jugé avant le premier échantillon du morceau des Orgues");
+            Image(atteint + PAS);
+            Assert.That(combo.Valeur, Is.EqualTo(valeur), "le combo ne garde pas sa valeur au changement de lieu");
+
+            Jouer(atteint + PAS, atteint + 2);
+            Assert.That(horloge.Commence, Is.True, "le morceau des Orgues ne commence pas");
+            Assert.That(horloge.Horloge.Carte.Tempo, Is.EqualTo(100.0), "l'horloge ne lit pas 100 battements par minute aux Orgues");
+            Assert.That(DureeDUnTempsEnCours, Is.EqualTo(0.6).Within(1e-9));
+            LesTempsTombentA(100);
+
+            Assert.That(run.ChangerDeLieu(), Is.True);
+            Assert.That(horloge.ReglagesEnSections, Is.Null, "revenu à la fonderie, le morceau des salles ne revient pas");
+            Jouer(atteint + PAS, atteint + 2);
+            Assert.That(horloge.Horloge.Carte.Tempo, Is.EqualTo((double)temps.tempo));
+            LesTempsTombentA(temps.tempo);
+        }
+
+        // Une vague des Orgues entre sur le temps que sa donnée dit, compté sur le morceau des Orgues : `apres` temps après
+        // l'ouverture, à l'instant de l'horloge audio de ce temps à 0,6 s le temps, à une image près ; compté à 120
+        // battements par minute, elle serait loin de là.
+        [Test]
+        public void UneVagueDesOrguesEntreSurLeTempsDeSaDonneeCompteSurLeurMorceau()
+        {
+            UtiliserUnFichierDuJoueur(null);
+            Assert.That(run.ChangerDeLieu(), Is.True);
+            var departs = new List<(DepartDeVague depart, double instant)>();
+            salle.UneVagueEstPartie += d => departs.Add((d, source.TempsDsp));
+            EntrerDansLeCercle(atteint + 1);
+            Assert.That(salle.fichier.name, Does.StartWith("orgues-"), "la première salle n'est pas des Orgues");
+            Assert.That(horloge.ReglagesEnSections, Is.SameAs(run.lieux[1].morceau), "le morceau des Orgues ne joue pas dans leur salle");
+
+            double fin = atteint + TEMPS_MAX_PAR_SALLE;
+            while (departs.Count == 0)
+            {
+                Assert.That(atteint, Is.LessThan(fin), "aucune vague n'entre");
+                Image(atteint + PAS);
+            }
+            var (depart, instant) = departs[0];
+            int apres = salle.Donnees.Vagues[0].TempsApres;
+            Assert.That(depart.Indice, Is.EqualTo(0));
+            Assert.That(depart.Temps, Is.EqualTo(salle.TempsDOuverture + apres), "la première vague n'entre pas « apres » temps après l'ouverture");
+            double duree = 60.0 / horloge.ReglagesEnSections.tempo;
+            Assert.That(duree, Is.EqualTo(0.6).Within(1e-9));
+            double instantDuTemps = horloge.Depart + (depart.Temps + salle.TempsSuspendus) * duree;
+            Assert.That(instant, Is.InRange(instantDuTemps - 1e-9, instantDuTemps + PAS * duree + 1e-9), "la vague n'entre pas sur son temps du morceau des Orgues");
+            double a120 = horloge.Depart + (depart.Temps + salle.TempsSuspendus) * 60.0 / temps.tempo;
+            Assert.That(Math.Abs(instant - a120), Is.GreaterThan(PAS * duree), "comptée à 120, la vague entrerait aussi là : le test ne prouve rien");
+        }
+
+        // L'ambiance de l'arène, reliée à la run : à la fonderie, celle de l'arène ; les Orgues choisies, la leur arrive par
+        // le fondu, depuis ce qui se voyait. À chaque image, la part du fondu est le temps audio passé depuis le choix sur
+        // `dureeDuFondu`, et la lumière est le mélange des deux à cette part ; au bout, c'est la lumière des Orgues.
+        [Test]
+        public void LaLumiereDesOrguesArriveEnFonduSurLHorlogeAudio()
+        {
+            UtiliserUnFichierDuJoueur(null);
+            var ambianteDeLaScene = RenderSettings.ambientLight;
+            try
+            {
+                var ambiance = AmbianceDeLAreneTests.PoserLAmbiance(aDetruire, AILLEURS, horloge, run, boss, relance);
+                ambiance.Actualiser();
+                var fonderie = run.lieux[0].ambiance;
+                var orgues = run.lieux[1].ambiance;
+                Assert.That(ambiance.reglages, Is.SameAs(fonderie), "à la fonderie, l'ambiance n'est pas celle de son lieu");
+                Assert.That(ambiance.PartDuFondu, Is.EqualTo(1f));
+                MemeCouleur(ambiance.CouleurDeLaLumiere, fonderie.salle.couleurDeLaLumiere, "la lumière de la fonderie");
+                Assert.That(Proche(fonderie.salle.couleurDeLaLumiere, orgues.salle.couleurDeLaLumiere), Is.False, "les deux lumières sont égales : le test ne prouve rien");
+
+                Assert.That(run.ChangerDeLieu(), Is.True);
+                double debut = source.TempsDsp;
+                ambiance.Actualiser();
+                Assert.That(ambiance.reglages, Is.SameAs(orgues), "l'ambiance des Orgues ne remplace pas celle de la fonderie");
+                Assert.That(ambiance.PartDuFondu, Is.EqualTo(0f), "le fondu ne part pas du choix");
+                MemeCouleur(ambiance.CouleurDeLaLumiere, fonderie.salle.couleurDeLaLumiere, "au choix, la lumière part de celle de la fonderie");
+
+                float duree = orgues.dureeDuFondu;
+                Assert.That(duree, Is.GreaterThan(0f));
+                int milieu = 0;
+                while (ambiance.PartDuFondu < 1)
+                {
+                    Assert.That(source.TempsDsp - debut, Is.LessThan(duree + 0.5), "le fondu ne finit pas en sa durée");
+                    Image(atteint + PAS);
+                    ambiance.Actualiser();
+                    double voulue = Math.Min(1, (source.TempsDsp - debut) / duree);
+                    Assert.That(ambiance.PartDuFondu, Is.EqualTo(voulue).Within(1e-4), "la part du fondu ne suit pas l'horloge audio");
+                    MemeCouleur(ambiance.CouleurDeLaLumiere, Color.Lerp(fonderie.salle.couleurDeLaLumiere, orgues.salle.couleurDeLaLumiere, ambiance.PartDuFondu), "la lumière au milieu du fondu");
+                    if (ambiance.PartDuFondu > 0 && ambiance.PartDuFondu < 1) milieu++;
+                }
+                Assert.That(milieu, Is.GreaterThan(1), "aucune image au milieu du fondu : il ne prouve rien");
+                MemeCouleur(ambiance.CouleurDeLaLumiere, orgues.salle.couleurDeLaLumiere, "au bout du fondu, la lumière des Orgues");
+                MemeCouleur(ambiance.lumiere.color, orgues.salle.couleurDeLaLumiere, "la lumière de la scène au bout du fondu");
+            }
+            finally
+            {
+                RenderSettings.ambientLight = ambianteDeLaScene;
+            }
+        }
+
+        // Au lancement du jeu, le fichier du joueur aux Orgues : le premier morceau est le leur, qu'il soit choisi avant le
+        // départ du morceau ou juste après, avant son premier échantillon, sans changement de morceau ; et l'ambiance est la
+        // leur dès sa première lecture, sans fondu.
+        [TestCase(true, TestName = "AuLancementLesOrguesSontLaDesLaPremiereNoteRunLueAvantLeMorceau")]
+        [TestCase(false, TestName = "AuLancementLesOrguesSontLaDesLaPremiereNoteMorceauPartiAvantLaRun")]
+        public void AuLancementLesOrguesSontLaDesLaPremiereNote(bool runLueAvant)
+        {
+            string chemin = UtiliserUnFichierDuJoueur(null);
+            Assert.That(run.ChangerDeLieu(), Is.True);
+            Assert.That(LignesDuLieu(chemin), Is.EqualTo(new[] { "lieu " + ORGUES }));
+
+            // Le jeu lancé : un morceau neuf, pas encore parti, et une run neuve sur le même fichier du joueur.
+            var morceau = Poser(new GameObject("Morceau du lancement", typeof(AudioSource))).AddComponent<HorlogeDuMorceau>();
+            morceau.reglages = temps;
+            morceau.couches = couches;
+            morceau.UtiliserLesPreferences(new PreferencesDuTemps(temps, null));
+            morceau.FabriqueDesSorties = (c, audio) => new SortieMuette();
+            var sortie = new SourceAudioPosee { TempsDsp = 3 };
+            var lancee = Poser(new GameObject("Run du lancement")).AddComponent<ControleDeLaRun>();
+            lancee.fichier = run.fichier;
+            lancee.salles = run.salles;
+            lancee.lieux = run.lieux;
+            lancee.salle = salle;
+            lancee.heros = controle;
+            lancee.horloge = morceau;
+            lancee.equipement = equipement;
+            lancee.seuil = seuil;
+            lancee.reglages = reglagesDeLaRun;
+            lancee.boss = boss;
+            lancee.UtiliserLeFichierDuJoueur(chemin);
+
+            if (runLueAvant)
+            {
+                Assert.That(lancee.Preparer(), Is.True, "la run du lancement ne se prépare pas : " + lancee.Refus);
+                Assert.That(morceau.Joue, Is.False);
+                Assert.That(morceau.Demarrer(sortie), Is.True);
+            }
+            else
+            {
+                Assert.That(morceau.Demarrer(sortie), Is.True);
+                Assert.That(morceau.ReglagesEnSections, Is.Null, "le morceau part déjà aux Orgues : le test ne prouve rien");
+                Assert.That(lancee.Preparer(), Is.True, "la run du lancement ne se prépare pas : " + lancee.Refus);
+            }
+            Assert.That(lancee.Lieu, Is.EqualTo(ORGUES), "la run du lancement n'est pas aux Orgues");
+            Assert.That(morceau.ReglagesEnSections, Is.SameAs(run.lieux[1].morceau), "au lancement, le morceau des Orgues ne joue pas");
+            Assert.That(morceau.NumeroDuMorceau, Is.EqualTo(0), "au lancement, le morceau des Orgues arrive par un changement de morceau");
+            Assert.That(morceau.EchantillonsDeTousLesMorceaux, Is.EqualTo(0), "un autre morceau s'est fait entendre avant celui des Orgues");
+            Assert.That(morceau.Clip.name, Does.StartWith(run.lieux[1].morceau.sections[0].nom), "le premier clip programmé n'est pas celui des Orgues");
+
+            var ambianteDeLaScene = RenderSettings.ambientLight;
+            try
+            {
+                var ambiance = AmbianceDeLAreneTests.PoserLAmbiance(aDetruire, AILLEURS, morceau, lancee, boss, null);
+                Assert.That(ambiance.reglages, Is.Not.SameAs(run.lieux[1].ambiance), "l'ambiance d'essai est déjà celle des Orgues : le test ne prouve rien");
+                ambiance.Actualiser();
+                Assert.That(ambiance.reglages, Is.SameAs(run.lieux[1].ambiance), "au lancement, l'ambiance n'est pas celle des Orgues");
+                Assert.That(ambiance.PartDuFondu, Is.EqualTo(1f), "au lancement, l'ambiance des Orgues arrive en fondu");
+                MemeCouleur(ambiance.CouleurDeLaLumiere, run.lieux[1].ambiance.salle.couleurDeLaLumiere, "la lumière au lancement");
+            }
+            finally
+            {
+                RenderSettings.ambientLight = ambianteDeLaScene;
+            }
+        }
+
+        // Tombé aux Orgues, le héros est relancé aux Orgues : leur morceau continue sans changer, leur ambiance est celle de
+        // leur salle tout de suite, le cercle de départ attend et celui du boss reste caché ; et de la chute au premier geste
+        // (la relance, plus `delaiAvantLaRelance`, plus `delaiDuDepart`), moins de cinq secondes. La run suivante part aux
+        // Orgues.
+        [Test]
+        public void TombeAuxOrguesLaRelanceRendLeurMorceauEtLeurAmbiance()
+        {
+            UtiliserUnFichierDuJoueur(null);
+            var ambianteDeLaScene = RenderSettings.ambientLight;
+            try
+            {
+                var ambiance = AmbianceDeLAreneTests.PoserLAmbiance(aDetruire, AILLEURS, horloge, run, boss, relance);
+                Assert.That(run.ChangerDeLieu(), Is.True);
+                ambiance.Actualiser();
+                EntrerDansLeCercle(atteint + 1);
+                Jouer(atteint + PAS, atteint + 4);
+                var desOrgues = run.lieux[1].morceau;
+                Assert.That(horloge.ReglagesEnSections, Is.SameAs(desOrgues), "le morceau des Orgues ne joue pas dans leur salle : le test ne prouve rien");
+                int numero = horloge.NumeroDuMorceau;
+
+                controle.Recevoir(controle.PointsDeVie);
+                Assert.That(controle.Tombe, Is.True);
+                relance.Relancer();
+                Assert.That(run.Partie, Is.False, "la chute ne clôt pas la run");
+                Assert.That(run.Lieu, Is.EqualTo(ORGUES), "la relance ne reste pas aux Orgues");
+                Assert.That(horloge.ReglagesEnSections, Is.SameAs(desOrgues), "la relance ne rend pas le morceau des Orgues");
+                Assert.That(horloge.NumeroDuMorceau, Is.EqualTo(numero), "la relance change de morceau aux Orgues");
+                Assert.That(ambiance.reglages, Is.SameAs(run.lieux[1].ambiance), "la relance ne rend pas l'ambiance des Orgues");
+                Assert.That(ambiance.LieuEnCours, Is.EqualTo(AmbianceDeLArene.Lieu.Salle));
+                Assert.That(ambiance.PartDuFondu, Is.EqualTo(1f), "la relance rend l'ambiance en fondu");
+                MemeCouleur(ambiance.CouleurDeLaLumiere, run.lieux[1].ambiance.salle.couleurDeLaLumiere, "la lumière après la relance");
+                Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente));
+                Assert.That(salle.Cercle.enabled, Is.True, "la première salle ne montre pas son cercle");
+                Assert.That(boss.CercleOuvert, Is.False, "le cercle du boss se montre aux Orgues après la relance");
+                Assert.That(relance.DureeDeLaDerniereRelance, Is.GreaterThanOrEqualTo(0), "la relance n'est pas mesurée");
+                double total = relance.DureeDeLaDerniereRelance + reglages.delaiAvantLaRelance + temps.delaiDuDepart;
+                TestContext.WriteLine("relance " + relance.DureeDeLaDerniereRelance + " s + délai " + reglages.delaiAvantLaRelance + " s + départ du morceau " + temps.delaiDuDepart + " s");
+                Assert.That(total, Is.LessThan(5.0), "de la chute aux Orgues au premier geste, plus de cinq secondes");
+
+                Image(atteint + PAS);
+                EntrerDansLeCercle(atteint + 1);
+                Assert.That(run.Run.Lieu.Nom, Is.EqualTo(ORGUES), "la run suivante ne part pas aux Orgues");
+            }
+            finally
+            {
+                RenderSettings.ambientLight = ambianteDeLaScene;
+            }
+        }
+
         // ------------------------------- les outils
+
+        static bool Proche(Color a, Color b) => Mathf.Abs(a.r - b.r) < 1e-4f && Mathf.Abs(a.g - b.g) < 1e-4f && Mathf.Abs(a.b - b.b) < 1e-4f;
+
+        static void MemeCouleur(Color lue, Color voulue, string quoi) => Assert.That(Proche(lue, voulue), Is.True, quoi + " : " + lue + " au lieu de " + voulue);
+
+        // Les temps du morceau qui joue tombent tous les `60 ÷ tempo` secondes : juste après le temps k, l'horloge dit k.
+        void LesTempsTombentA(double tempo)
+        {
+            int frequence = horloge.Horloge.Frequence;
+            for (int k = 1; k <= 8; k++)
+            {
+                long juste = (long)Math.Ceiling(k * 60.0 / tempo * frequence) + 1;
+                Assert.That(horloge.Horloge.TempsEnCours(juste), Is.EqualTo(k), "le temps " + k + " ne tombe pas à " + (k * 60.0 / tempo) + " s");
+            }
+        }
 
         // Les lignes `lieu` du fichier du joueur à `chemin`.
         static string[] LignesDuLieu(string chemin) =>

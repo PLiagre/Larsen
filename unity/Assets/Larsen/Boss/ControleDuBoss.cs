@@ -35,7 +35,7 @@ namespace Larsen
     //     hors de l'écran.
     //   - Tombé, ses zones s'effacent et son corps disparaît. La durée du combat se compte en échantillons du morceau du
     //     boss, sans ceux passés combat suspendu.
-    //   - `Remettre` retire le corps et les zones et revient au morceau des salles ; le cercle du boss se revoit selon la
+    //   - `Remettre` retire le corps et les zones et revient au morceau du lieu ; le cercle du boss se revoit selon la
     //     règle. La salle rend son cercle de départ à sa propre remise.
     // Un fichier de boss que le cœur refuse est dit au journal (`BOSS : …`), et le cercle ne se montre jamais. Tous les
     // chiffres viennent des réglages du boss, du plan, et des réglages de la salle.
@@ -487,7 +487,7 @@ namespace Larsen
             if (corps != null) salle.NePlusReperer(corps.transform);
         }
 
-        // Retire le corps et les zones et revient au morceau des salles, si c'est le boss qui l'avait quitté. Le cercle du boss
+        // Retire le corps et les zones et revient au morceau du lieu, si c'est le boss qui l'avait quitté. Le cercle du boss
         // se revoit selon la règle.
         public void Remettre()
         {
@@ -504,7 +504,7 @@ namespace Larsen
             Vaincu = false;
             numeroDuMorceau = -1;
             Inclinaison = 0;
-            if (engageAuMorceau) horloge.RevenirAuMorceauDesSalles();
+            if (engageAuMorceau) horloge.RevenirAuMorceauDuLieu();
             MontrerLeCercle();
         }
 

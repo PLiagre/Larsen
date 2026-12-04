@@ -284,7 +284,7 @@ namespace Larsen.Captures
 
         // ----- l'horloge, pas à pas -----
 
-        internal static double DureeDUnTemps(Scene s) => 60.0 / s.horloge.reglages.tempo;
+        internal static double DureeDUnTemps(Scene s) => 60.0 / s.horloge.Horloge.Carte.Tempo;
 
         // Pose l'horloge au temps `temps` du morceau des salles (fractionnaire : entre deux temps).
         static void PoserAuTemps(Scene s, double temps)
