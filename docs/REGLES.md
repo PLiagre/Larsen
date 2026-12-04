@@ -7278,8 +7278,13 @@ si la lumière laisse les zones lisibles.
 - `RunEnSceneTests` : le fichier de run du jeu est égal à `essai-lieux.txt`, ses
   deux tableaux « contrainte » et « butin » égaux au fichier.
 
-La capture `-larsenScenario lieux`, regardée à l'œil : la borne dressée devant le
-cercle, sa carte, et le lieu choisi.
+La capture `-larsenScenario lieux`, regardée à l'œil : « 1-borne », le héros devant
+la borne à la fonderie, sa carte « orgues » et ses touches ; « 2-arene-orgues »,
+l'arène après le choix, le fondu fini sous la lumière des Orgues ; « 3-combat », la
+première série des Orgues, un rôdeur et un mortier à mi-annonce, leurs zones du
+danger les mieux vues ; « 4-halte », la halte des Orgues et son étal. Chaque photo
+échoue si le lieu lu n'est pas celui attendu, si la lumière n'est pas celle des
+Orgues ou si un sujet sort de l'image.
 
 ### La bourse à l'écran
 
