@@ -3,8 +3,8 @@ using UnityEngine;
 namespace Larsen
 {
     // Les chiffres de la run à l'écran : le compteur de la bourse à droite des cases de l'équipement, la note qui sonne
-    // quand la bourse gagne, les mots qui se lisent au-dessus des portes, l'étal de la halte et les pierres des contraintes
-    // devant le cercle. Aucun n'a de valeur dans le code : ils vivent
+    // quand la bourse gagne, les mots qui se lisent au-dessus des portes, l'étal de la halte, les pierres des contraintes
+    // devant le cercle et la borne des lieux. Aucun n'a de valeur dans le code : ils vivent
     // dans `ReglagesDeLaRun.asset`, et un champ à 0 veut dire « non réglé ». Ce que gagne la bourse vit dans le fichier de
     // run, lu par le cœur. Les distances sont en mètres, les tailles d'écran en pixels, les tailles de texte en points, la
     // note en hertz.
@@ -86,5 +86,31 @@ namespace Larsen
         public float dureeDeLaNoteDesPierres;
         [Tooltip("part de la pleine échelle : le volume d'une note des pierres")]
         public float volumeDeLaNoteDesPierres;
+
+        [Header("La borne des lieux")]
+        [Tooltip("m : de la place de départ du héros à la borne, vers les portes")]
+        public float distanceDeLaBorne;
+        [Tooltip("m : de la place de départ du héros à la borne, à droite pour qui regarde les portes")]
+        public float decalageDeLaBorne;
+        [Tooltip("m : la largeur du fût de la borne, de chaque côté")]
+        public float largeurDeLaBorne;
+        [Tooltip("m : la hauteur du fût de la borne, posé au sol")]
+        public float hauteurDeLaBorne;
+        [Tooltip("m : la largeur de la tête de la borne, de chaque côté, posée sur le fût")]
+        public float largeurDeLaTete;
+        [Tooltip("m : la hauteur de la tête de la borne")]
+        public float hauteurDeLaTete;
+        [Tooltip("la couleur du fût de la borne : froide et sombre, jamais celle du danger")]
+        public Color couleurDeLaBorne;
+        [Tooltip("la couleur de la tête de la borne : froide et claire, jamais celle du danger")]
+        public Color couleurDeLaTete;
+        [Tooltip("Hz : la note qui sonne quand le lieu change ; distincte des autres notes")]
+        public float frequenceDeLaNoteDeLaBorne;
+        [Tooltip("× la note : la fréquence du second partiel de la note de la borne")]
+        public float rapportDuPartielDeLaBorne;
+        [Tooltip("s : la durée de la note de la borne")]
+        public float dureeDeLaNoteDeLaBorne;
+        [Tooltip("part de la pleine échelle : le volume de la note de la borne")]
+        public float volumeDeLaNoteDeLaBorne;
     }
 }

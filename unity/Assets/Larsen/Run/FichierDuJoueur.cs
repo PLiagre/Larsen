@@ -7,17 +7,18 @@ using UnityEngine;
 
 namespace Larsen
 {
-    // Le fichier du joueur : son répertoire, l'objet qu'il garde, ses victoires et les contraintes qu'il a prises, le texte
-    // que le cœur écrit (`EtatDuJoueur.Ecrire`).
+    // Le fichier du joueur : son répertoire, l'objet qu'il garde, ses victoires, les contraintes qu'il a prises et le lieu
+    // qu'il a choisi, le texte que le cœur écrit (`EtatDuJoueur.Ecrire`).
     //   - Dans le jeu construit, il vit à côté des préférences du temps, dans le dossier de données du joueur ; dans
     //     l'éditeur en jeu (la capture comprise), dans le dossier `Temp` du projet, que chaque lancement d'Unity vide : ni
     //     l'éditeur ni la capture ne touchent le fichier du joueur de la machine. Hors du jeu (les tests), il n'y en a pas,
     //     sauf un chemin donné.
     //   - Absent, vide ou abîmé, c'est un départ : le répertoire de départ du butin, rien de gardé, et le journal le dit
     //     (`SAUVEGARDE : …`). Une ligne qui nomme un objet que le butin ne connaît plus est ignorée, et dite ; un objet
-    //     gardé de trop pour la run reste connu sans être gardé, et c'est dit aussi ; une contrainte que le fichier de run
-    //     ne déclare plus est ignorée, et dite. Le reste se juge par le cœur, avec le fichier de run, sans rien corriger en
-    //     silence. Un fichier écrit avant les victoires et les contraintes se lit tel quel : 0 victoire, aucune contrainte.
+    //     gardé de trop pour la run reste connu sans être gardé, et c'est dit aussi ; une contrainte ou un lieu que le
+    //     fichier de run ne déclare plus est ignoré, et dit : sans lieu, c'est le premier. Le reste se juge par le cœur,
+    //     avec le fichier de run, sans rien corriger en silence. Un fichier écrit avant les victoires, les contraintes et les
+    //     lieux se lit tel quel : 0 victoire, aucune contrainte, le premier lieu.
     //   - L'écriture crée le dossier ; un fichier qui ne s'écrit pas est dit au journal, et le jeu continue.
     public sealed class FichierDuJoueur
     {
@@ -83,8 +84,8 @@ namespace Larsen
             }
         }
 
-        // Le texte sans les lignes qui nomment un objet que le butin ne connaît pas ni celles qui nomment une contrainte que
-        // `plan` ne déclare pas, et avec les gardés au-delà de ce que `plan` laisse garder changés en objets connus ; chaque
+        // Le texte sans les lignes qui nomment un objet que le butin ne connaît pas ni celles qui nomment une contrainte ou un
+        // lieu que `plan` ne déclare pas, et avec les gardés au-delà de ce que `plan` laisse garder changés en objets connus ; chaque
         // retouche est dite au journal. Une ligne que ce tri ne comprend pas reste telle quelle : le cœur la refusera, avec
         // sa raison.
         string Nettoyer(string texte, Butin butin, PlanDeRun plan)
@@ -103,6 +104,12 @@ namespace Larsen
                 if (mots.Length == 2 && mots[0] == EtatDuJoueur.CleContrainte && plan != null && plan.Trouver(mots[1]) == null)
                 {
                     Debug.LogWarning(MARQUE_DU_JOURNAL + "la contrainte « " + mots[1] + " » (ligne " + (i + 1) + " de " + Chemin + ") n'est plus dans le fichier de run : elle est ignorée");
+                    nettoye.Append('\n');
+                    continue;
+                }
+                if (mots.Length == 2 && mots[0] == EtatDuJoueur.CleLieu && plan != null && plan.TrouverLeLieu(mots[1]) == null)
+                {
+                    Debug.LogWarning(MARQUE_DU_JOURNAL + "le lieu « " + mots[1] + " » (ligne " + (i + 1) + " de " + Chemin + ") n'est plus dans le fichier de run : il est ignoré, la run part du premier lieu");
                     nettoye.Append('\n');
                     continue;
                 }

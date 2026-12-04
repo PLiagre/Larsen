@@ -82,14 +82,14 @@ namespace Larsen.Captures
         const float TOLERANCE_DU_BATTEMENT = 1e-4f;
         const float TOLERANCE_DE_LA_TEINTE = 1e-3f;
 
-        sealed class SourceAudioFigee : ISourceAudio
+        internal sealed class SourceAudioFigee : ISourceAudio
         {
             public double TempsDsp { get; set; }
             public int Frequence => FREQUENCE;
         }
 
         // Une sortie qui ne joue rien : l'horloge figée ne se recale sur aucune source, au passage au morceau du boss non plus.
-        sealed class SortieMuette : ISortieDuMorceau
+        internal sealed class SortieMuette : ISortieDuMorceau
         {
             public long Position => 0;
             public bool Joue => false;
@@ -109,8 +109,8 @@ namespace Larsen.Captures
             public Relance relance;
         }
 
-        static SourceAudioFigee source;
-        static float hauteurDuHeros;
+        internal static SourceAudioFigee source;
+        internal static float hauteurDuHeros;
         // Le témoin de la zone du danger, et le rayon de son disque.
         static GameObject temoin;
         static float rayonDuTemoin;
@@ -284,7 +284,7 @@ namespace Larsen.Captures
 
         // ----- l'horloge, pas à pas -----
 
-        internal static double DureeDUnTemps(Scene s) => 60.0 / s.horloge.reglages.tempo;
+        internal static double DureeDUnTemps(Scene s) => 60.0 / s.horloge.Horloge.Carte.Tempo;
 
         // Pose l'horloge au temps `temps` du morceau des salles (fractionnaire : entre deux temps).
         static void PoserAuTemps(Scene s, double temps)
@@ -361,7 +361,7 @@ namespace Larsen.Captures
 
         // Nettoie la salle en cours : à chaque image, tous les ennemis vivants tombent, puis l'horloge avance d'un temps ; la
         // coroutine s'arrête à l'image où la salle est nettoyée.
-        static IEnumerable NettoyerLaSalle(Scene s)
+        internal static IEnumerable NettoyerLaSalle(Scene s)
         {
             string nom = s.run.Run.Salle + " (salle " + s.run.NumeroDeLaSalle + ")";
             if (s.run.Run.Etat != EtatDeRun.EnSalle || s.salle.Etat != EtatDeLaSalle.Combat) throw new InvalidOperationException("la salle " + nom + " n'est pas en combat : " + s.salle.Etat);
@@ -382,7 +382,7 @@ namespace Larsen.Captures
         }
 
         // L'indice de la porte vers la halte quand la run la propose, sinon de la première porte.
-        static int IndiceDeLaPorte(Scene s)
+        internal static int IndiceDeLaPorte(Scene s)
         {
             var portes = s.run.Run.Portes;
             if (portes.Count == 0) throw new InvalidOperationException("la run ne propose aucune porte : " + DirePortes(s));
@@ -393,7 +393,7 @@ namespace Larsen.Captures
 
         // Fait franchir la porte `i` : le héros est posé au-delà d'elle, le long de son axe z, puis une image passe. Après
         // elle, la run n'est plus dans l'état où elle était.
-        static IEnumerable PasserLaPorte(Scene s, int i)
+        internal static IEnumerable PasserLaPorte(Scene s, int i)
         {
             var run = s.run.Run;
             var avant = run.Etat;
@@ -412,7 +412,7 @@ namespace Larsen.Captures
             if (s.run.Run != run || run.Etat == avant) throw new InvalidOperationException("le héros posé au-delà de la porte « " + MotsDesPortes.Mot(porte) + " » ne la franchit pas");
         }
 
-        static string DirePortes(Scene s) => "portes de la run : [" + string.Join(", ", s.run.Run.Portes.Select(MotsDesPortes.Mot)) + "], état " + s.run.Run.Etat;
+        internal static string DirePortes(Scene s) => "portes de la run : [" + string.Join(", ", s.run.Run.Portes.Select(MotsDesPortes.Mot)) + "], état " + s.run.Run.Etat;
 
         // ----- ce que le scénario lit -----
 
@@ -463,7 +463,7 @@ namespace Larsen.Captures
             camera.transform.SetPositionAndRotation(cible + regard * new Vector3(0f, 0f, -DISTANCE_M), regard);
         }
 
-        static Renderer RenduDuSol()
+        internal static Renderer RenduDuSol()
         {
             var objet = GameObject.Find("Sol");
             var rendu = objet != null ? objet.GetComponent<Renderer>() : null;

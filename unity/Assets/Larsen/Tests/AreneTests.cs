@@ -256,19 +256,22 @@ namespace Larsen.Tests
             });
         }
 
-        // La run de la scène : une seule, reliée au fichier de run du jeu, aux douze salles livrées, à la salle, au héros, au
-        // morceau, à l'équipement et au seuil ; la relance la clôt ; le combo y lit la halte ; un seul marchand en montre
-        // l'étal ; une seule rangée de pierres des contraintes se dresse devant son cercle ; le bandeau, le panneau des
-        // commandes et l'écran de mort la lisent ; elle engage le boss de la scène. Le cœur accepte le fichier avec ces douze salles et ce boss, et
-        // chaque salle avec les types du catalogue et les entrées de la scène.
+        // La run de la scène : une seule, reliée au fichier de run du jeu, aux vingt-quatre salles livrées des deux lieux, à
+        // la place de chaque lieu (la fonderie sur le morceau des salles et l'ambiance de l'arène, les Orgues sur leur
+        // morceau et leur ambiance), à la salle, au héros, au morceau, à l'équipement et au seuil ; la relance la clôt ; le
+        // combo y lit la halte ; un seul marchand en montre l'étal ; une seule rangée de pierres des contraintes et une seule
+        // borne des lieux se dressent devant son cercle ; le bandeau, le panneau des commandes et l'écran de mort la lisent ; elle engage le boss de la
+        // scène. Le cœur accepte le fichier avec ces vingt-quatre salles et ce boss, douze salles par lieu, et chaque salle
+        // avec les types du catalogue et les entrées de la scène.
         [Test]
-        public void LaRunEstRelieeAuFichierDuJeuAuxDouzeSallesEtALaScene()
+        public void LaRunEstRelieeAuFichierDuJeuAuxSallesDesDeuxLieuxEtALaScene()
         {
             var fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(RunEnSceneTests.CHEMIN_DE_LA_RUN);
             var catalogue = AssetDatabase.LoadAssetAtPath<CatalogueDesEnnemis>(CHEMIN_DU_CATALOGUE);
             var livrees = RunEnSceneTests.SallesLivrees();
+            var lieuxLivres = RunEnSceneTests.LieuxLivres();
             Assert.That(fichier, Is.Not.Null);
-            Assert.That(livrees, Has.Length.EqualTo(12));
+            Assert.That(livrees, Has.Length.EqualTo(24));
             DansLaScene(scene =>
             {
                 var runs = Dans<ControleDeLaRun>(scene);
@@ -276,7 +279,15 @@ namespace Larsen.Tests
                 var run = runs[0];
                 var salle = Dans<ControleDeLaSalle>(scene)[0];
                 Assert.That(run.fichier, Is.SameAs(fichier), "la run ne lit pas le fichier de run du jeu");
-                Assert.That(run.salles, Is.EquivalentTo(livrees), "la run n'a pas les douze salles livrées");
+                Assert.That(run.salles, Is.EquivalentTo(livrees), "la run n'a pas les vingt-quatre salles livrées");
+                Assert.That(run.lieux, Is.Not.Null.And.Length.EqualTo(lieuxLivres.Length), "la run n'a pas une place par lieu du jeu");
+                for (int l = 0; l < lieuxLivres.Length; l++)
+                {
+                    Assert.That(run.lieux[l].nom, Is.EqualTo(lieuxLivres[l].nom), "la place " + (l + 1) + " de la run n'est pas celle du lieu attendu");
+                    Assert.That(run.lieux[l].morceau, Is.SameAs(lieuxLivres[l].morceau), "le lieu " + lieuxLivres[l].nom + " n'a pas son morceau");
+                    Assert.That(run.lieux[l].ambiance, Is.SameAs(lieuxLivres[l].ambiance), "le lieu " + lieuxLivres[l].nom + " n'a pas son ambiance");
+                }
+                Assert.That(run.lieux[0].ambiance, Is.SameAs(Dans<AmbianceDeLArene>(scene)[0].reglages), "la fonderie n'a pas l'ambiance que l'arène porte au lancement");
                 Assert.That(run.salle, Is.SameAs(salle), "la run ne joue pas la salle de la scène");
                 Assert.That(run.heros, Is.SameAs(Dans<ControleDuHeros>(scene)[0]), "la run ne pose pas le héros de la scène");
                 Assert.That(run.horloge, Is.SameAs(Dans<HorlogeDuMorceau>(scene)[0]), "la run ne lit pas sa graine sur le morceau de la scène");
@@ -308,6 +319,18 @@ namespace Larsen.Tests
                 Assert.That(pierres.reglages, Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN)), "les pierres n'ont pas les réglages de la run livrés");
                 Assert.That(pierres.matiere, Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Butin.mat")), "les pierres n'ont pas la matière du butin, teinte par pierre");
                 Assert.That(pierres.transform.childCount, Is.EqualTo(0), "les pierres sont posées dans la scène : elles se dressent en jeu");
+                var bornes = Dans<BorneDesLieux>(scene);
+                Assert.That(bornes, Has.Length.EqualTo(1), "l'arène doit porter une seule borne des lieux");
+                var borne = bornes[0];
+                Assert.That(borne.run, Is.SameAs(run), "la borne ne change pas le lieu de la run de la scène");
+                Assert.That(borne.heros, Is.SameAs(run.heros), "la borne ne lit pas le bouton du héros de la scène");
+                Assert.That(borne.seuil, Is.SameAs(run.seuil), "la borne n'a pas le rayon du seuil de la scène");
+                Assert.That(borne.salle, Is.SameAs(salle), "la borne ne se pose pas au sol de la salle de la scène");
+                Assert.That(borne.boss, Is.SameAs(run.boss), "la borne ne se retire pas quand le boss de la scène est engagé");
+                Assert.That(borne.horloge, Is.SameAs(run.horloge), "la note de la borne ne sonne pas sur le morceau de la scène");
+                Assert.That(borne.reglages, Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN)), "la borne n'a pas les réglages de la run livrés");
+                Assert.That(borne.matiere, Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Butin.mat")), "la borne n'a pas la matière du butin, teinte par forme");
+                Assert.That(borne.transform.childCount, Is.EqualTo(0), "la borne est posée dans la scène : elle se dresse en jeu");
                 Assert.That(Dans<BandeauDeLArene>(scene)[0].run, Is.SameAs(run), "le bandeau ne dit pas la salle de la run de la scène");
                 Assert.That(Dans<PanneauDesCommandes>(scene)[0].run, Is.SameAs(run), "le panneau des commandes ne suit pas le départ de la run de la scène");
                 Assert.That(Dans<EcranDeMort>(scene)[0].run, Is.SameAs(run), "l'écran de mort ne dit pas la salle de la run de la scène");
@@ -350,8 +373,9 @@ namespace Larsen.Tests
                 Assert.That(run.boss.fichier, Is.Not.Null, "le boss de la scène n'a pas de fichier de boss");
                 var noms = run.salles.Select(f => f.name).ToList();
                 var plan = Larsen.Coeur.PlanDeRun.Lire(run.fichier.text, noms, new[] { run.boss.fichier.name });
-                Assert.That(plan.NombreDeSalles, Is.EqualTo(12));
-                Assert.That(plan.Boss, Is.EqualTo(run.boss.fichier.name), "le fichier de run du jeu ne nomme pas le boss de la scène");
+                Assert.That(plan.Lieux.Select(l => l.Nom), Is.EqualTo(lieuxLivres.Select(l => l.nom)), "les lieux du fichier de run ne sont pas ceux que la scène relie");
+                Assert.That(plan.Lieux.Select(l => l.NombreDeSalles), Has.All.EqualTo(12), "un lieu ne joue pas douze salles");
+                Assert.That(plan.Boss, Is.EqualTo(run.boss.fichier.name), "le fichier de run du jeu ne nomme pas le boss de la scène à la fonderie");
                 var entrees = salle.entrees.Select(e => e.name).ToList();
                 foreach (var fichierDeSalle in run.salles)
                     Assert.DoesNotThrow(() => Larsen.Coeur.Salle.Lire(fichierDeSalle.text, catalogue.Noms(), entrees), "le cœur refuse " + fichierDeSalle.name + " avec le catalogue et les entrées de la scène");
@@ -702,6 +726,9 @@ namespace Larsen.Tests
                 var pierresDeLaScene = Dans<PierresDesContraintes>(scene);
                 Assert.That(pierresDeLaScene, Has.Length.EqualTo(1), "l'arène doit porter une seule rangée de pierres des contraintes : la carte n'aurait pas de pierre à décrire");
                 Assert.That(cartes[0].pierres, Is.SameAs(pierresDeLaScene[0]), "la carte du butin n'est pas reliée aux pierres des contraintes de la scène : elle ne se montrerait pas devant une pierre");
+                var bornesDeLaScene = Dans<BorneDesLieux>(scene);
+                Assert.That(bornesDeLaScene, Has.Length.EqualTo(1), "l'arène doit porter une seule borne des lieux : la carte n'aurait pas de borne à décrire");
+                Assert.That(cartes[0].borne, Is.SameAs(bornesDeLaScene[0]), "la carte du butin n'est pas reliée à la borne des lieux de la scène : elle ne se montrerait pas devant la borne");
 
                 Assert.That(seuil.transform.childCount, Is.EqualTo(0), "l'objet du seuil est posé dans la scène : il se pose au nettoyage");
             });

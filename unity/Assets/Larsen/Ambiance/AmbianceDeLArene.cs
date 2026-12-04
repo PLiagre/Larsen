@@ -13,6 +13,10 @@ namespace Larsen
     //   - Le battement (`BattementDeLAmbiance`) fait monter l'intensité de la lumière, l'éclairage ambiant et la lueur du
     //     décor de sa part, au-dessus de l'ambiance au repos.
     //   - La relance rend l'ambiance de la salle tout de suite, sans fondu.
+    //   - Le lieu de la run : quand la run lit un fichier à lieux, les réglages sont ceux de la place du lieu choisi
+    //     (`ControleDeLaRun.PlaceDuLieuLue`). À la première lecture, ils sont posés sans fondu ; quand le lieu change, la
+    //     nouvelle ambiance arrive par le même fondu, depuis ce qui se voyait. La relance rend la salle du lieu choisi. Sans
+    //     place du lieu, les réglages de la scène restent.
     // Il ne touche que la lumière, l'éclairage ambiant de la scène (`RenderSettings.ambientLight`, la scène l'éclairant en
     // couleur unie) et l'émission des rendus du décor, par un bloc de propriétés : ni collision, ni sol, ni distance, ni
     // matière partagée. Tous les chiffres viennent de `reglages`.
@@ -95,9 +99,10 @@ namespace Larsen
             relanceBranchee = null;
         }
 
-        // La relance : l'ambiance de la salle, tout de suite.
+        // La relance : l'ambiance de la salle du lieu choisi, tout de suite.
         public void Remettre()
         {
+            PrendreLeLieu();
             if (reglages == null || reglages.salle == null) return;
             lieuVise = Lieu.Salle;
             sectionVisee = -1;
@@ -115,6 +120,7 @@ namespace Larsen
         // Lit le lieu, la section entendue et le battement sur l'horloge audio, fait avancer le fondu et applique.
         public void Actualiser()
         {
+            bool ambianceChangee = PrendreLeLieu();
             if (reglages == null || reglages.salle == null || reglages.halte == null || reglages.boss == null) return;
             var lieu = LieuDuJeu();
             int section = lieu == Lieu.Boss ? SectionEntendue() : -1;
@@ -130,7 +136,7 @@ namespace Larsen
                 debutDuFondu = double.NegativeInfinity;
                 pose = true;
             }
-            else if (lieu != lieuVise || section != sectionVisee)
+            else if (ambianceChangee || lieu != lieuVise || section != sectionVisee)
             {
                 lieuVise = lieu;
                 sectionVisee = section;
@@ -145,6 +151,16 @@ namespace Larsen
             PartDuFondu = ecoule >= reglages.dureeDuFondu || !(reglages.dureeDuFondu > 0) ? 1 : ecoule <= 0 ? 0 : (float)(ecoule / reglages.dureeDuFondu);
             vu = Melange(depart, cible, PartDuFondu);
             Appliquer();
+        }
+
+        // Prend les réglages de la place du lieu que la run a choisi, s'ils ne sont pas déjà ceux-là. Vrai s'ils ont changé ;
+        // faux sans run, sans plan lu, ou pour un fichier de run sans lieu : les réglages restent.
+        bool PrendreLeLieu()
+        {
+            var place = run != null ? run.PlaceDuLieuLue : null;
+            if (place == null || place.ambiance == null || place.ambiance == reglages) return false;
+            reglages = place.ambiance;
+            return true;
         }
 
         Lieu LieuDuJeu()

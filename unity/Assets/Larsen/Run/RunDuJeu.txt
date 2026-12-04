@@ -1,11 +1,22 @@
-# La run du jeu : trois séries de quatre salles, les douze salles de Salles/Run/, chacune nommée par son fichier, puis le boss.
+# La run du jeu, en deux lieux : la fonderie, puis les orgues. Chaque lieu a trois séries de quatre salles, chacune
+# nommée par son fichier : celles de Salles/Run/ pour la fonderie, celles de Salles/Orgues/ pour les orgues. Les séries
+# et le boss suivent la ligne « lieu » de leur lieu ; le reste du fichier est commun aux deux lieux.
 # Une série joue ses quatre salles dans l'ordre que le cœur tire pour la graine de la run.
-# Une halte sépare deux séries, une autre suit la dernière, avant le boss. Elles n'ont pas de ligne.
+# Une halte sépare deux séries ; avec un boss, une autre suit la dernière, avant lui. Elles n'ont pas de ligne.
 # « serie <salles jouées> : <salle> … », une ligne par série, dans l'ordre où on les joue.
 
+lieu fonderie
 serie 4 : serie-1-salle-1 serie-1-salle-2 serie-1-salle-3 serie-1-salle-4
 serie 4 : serie-2-salle-1 serie-2-salle-2 serie-2-salle-3 serie-2-salle-4
 serie 4 : serie-3-salle-1 serie-3-salle-2 serie-3-salle-3 serie-3-salle-4
+# Le boss, après la halte qui suit la dernière série, nommé par son fichier (Boss/BossDuJeu.txt) ; il ne paie rien.
+boss BossDuJeu
+
+# Les orgues n'ont pas encore de boss : la run y finit après sa douzième salle.
+lieu orgues
+serie 4 : orgues-1-1 orgues-1-2 orgues-1-3 orgues-1-4
+serie 4 : orgues-2-1 orgues-2-2 orgues-2-3 orgues-2-4
+serie 4 : orgues-3-1 orgues-3-2 orgues-3-3 orgues-3-4
 
 # Le cuivre gagné : par salle nettoyée, et en plus derrière une porte « cuivre ».
 gain salle 10
@@ -18,9 +29,6 @@ prix legendaire 90
 
 # Le nombre d'objets que le héros garde, parmi ceux qu'il porte, à la fin d'une run.
 garde 1
-
-# Le boss, après la halte qui suit la dernière série, nommé par son fichier (Boss/BossDuJeu.txt) ; il ne paie rien.
-boss BossDuJeu
 
 # Les contraintes que le joueur peut prendre une fois le premier boss vaincu, une par ligne, dans l'ordre où les pierres
 # se dressent : « contrainte <nom> : <effet> <valeur> », un seul effet chiffré parmi quatre. Les facteurs s'écrivent avec

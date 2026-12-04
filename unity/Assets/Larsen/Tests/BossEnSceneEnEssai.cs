@@ -149,6 +149,7 @@ namespace Larsen.Tests
             run = Poser(new GameObject("Run d'essai")).AddComponent<ControleDeLaRun>();
             run.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(RunEnSceneEnEssai.CHEMIN_DE_LA_RUN);
             run.salles = RunEnSceneEnEssai.SallesLivrees();
+            run.lieux = RunEnSceneEnEssai.LieuxLivres();
             run.salle = salle;
             run.heros = controle;
             run.horloge = horloge;

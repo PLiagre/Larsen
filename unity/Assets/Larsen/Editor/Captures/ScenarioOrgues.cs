@@ -8,14 +8,14 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Captures
 {
-    // Les Orgues, le second lieu, montrés sans que le jeu les joue (groupe « orgues » : `-larsenScenario orgues`), cinq
-    // photos dans l'ordre de leur nom ; ce que l'une laisse dans la scène, la suivante le reprend. Le temps de la capture,
-    // l'ambiance de l'arène prend les réglages des Orgues (`AmbianceDesOrgues.asset`) : la scène enregistrée, l'asset et le
-    // contrôle ne changent pas. Les ennemis sont fabriqués par le catalogue du jeu.
+    // Les Orgues, le second lieu (groupe « orgues » : `-larsenScenario orgues`), cinq photos dans l'ordre de leur nom ; ce
+    // que l'une laisse dans la scène, la suivante le reprend. La run passe aux Orgues (`ControleDeLaRun.ChangerDeLieu`) :
+    // le morceau des Orgues joue, et l'ambiance de l'arène prend leurs réglages (`AmbianceDesOrgues.asset`), posés tout de
+    // suite. Les ennemis sont fabriqués par le catalogue du jeu.
     //   - « 1-lumiere-creux », « 2-lumiere-sommet », « 3-halte » : les trois premières photos de l'ambiance (« ScenarioAmbiance »),
-    //     rejouées sous la lumière des Orgues : la salle au creux du battement, puis au premier temps d'une mesure, avec le
-    //     témoin de la zone du danger, puis la halte. Chacune échoue si l'ambiance n'est pas celle des Orgues, ou si la
-    //     lumière n'a pas la couleur des Orgues pour son lieu.
+    //     rejouées aux Orgues : la salle au creux du battement, puis au premier temps d'une mesure, avec le témoin de la zone
+    //     du danger, puis la halte. Chacune échoue si la run n'est pas aux Orgues, si leur morceau ne joue pas, si
+    //     l'ambiance n'est pas la leur, ou si la lumière n'a pas la couleur des Orgues pour son lieu.
     //   - « 4-cinq-silhouettes » : la relance rend la salle ; le contact, le tireur et le lourd en rang au fond, qui attendent ;
     //     devant eux, le héros, le rôdeur à sa gauche et le mortier à sa droite, posé à sa portée. Le rôdeur et le mortier
     //     sont pris au même instant à mi-annonce : leurs zones sont à moitié remplies, et le héros est dans les deux.
@@ -26,16 +26,17 @@ namespace Larsen.Captures
     // frappe pendant la pose.
     static class ScenarioOrgues
     {
-        const string CHEMIN_DE_L_AMBIANCE = "Assets/Larsen/Ambiance/AmbianceDesOrgues.asset";
-        const string RODEUR = "rodeur";
-        const string MORTIER = "mortier";
+        internal const string CHEMIN_DE_L_AMBIANCE = "Assets/Larsen/Ambiance/AmbianceDesOrgues.asset";
+        const string LIEU = "orgues";
+        internal const string RODEUR = "rodeur";
+        internal const string MORTIER = "mortier";
         static readonly string[] RANG = { "contact", "tireur", "lourd" };
-        const int IMAGES_DE_POSE = 6;
+        internal const int IMAGES_DE_POSE = 6;
         // Les temps laissés devant l'instant en cours avant que le mortier décide : le temps de poser les ennemis.
-        const int TEMPS_D_AVANCE = 2;
+        internal const int TEMPS_D_AVANCE = 2;
         // Le mortier se pose à cette part de sa portée de déclenchement, le rôdeur aussi : ils décident sans approcher.
-        const float PART_DE_LA_PORTEE = 0.95f;
-        const float PART_DE_LA_PORTEE_DU_RODEUR = 0.8f;
+        internal const float PART_DE_LA_PORTEE = 0.95f;
+        internal const float PART_DE_LA_PORTEE_DU_RODEUR = 0.8f;
         // Le rang du fond : sa distance au héros, vers le nord, et l'écart entre deux ennemis ; assez loin pour qu'aucun ne
         // s'éveille.
         const float FOND_DU_RANG_M = 6f;
@@ -51,7 +52,7 @@ namespace Larsen.Captures
         const float TOLERANCE = 0.01f;
         const float TOLERANCE_DE_LA_COULEUR = 1e-3f;
 
-        static ReglagesDeLAmbiance orgues;
+        internal static ReglagesDeLAmbiance orgues;
         static readonly List<ControleDeLEnnemi> fabriques = new List<ControleDeLEnnemi>();
         static ControleDeLEnnemi mortier;
         static ControleDeLEnnemi rodeur;
@@ -66,9 +67,9 @@ namespace Larsen.Captures
             if (orgues == null) throw new InvalidOperationException("l'ambiance des Orgues n'est pas à " + CHEMIN_DE_L_AMBIANCE);
             var fautes = orgues.Fautes();
             if (fautes.Count > 0) throw new InvalidOperationException("l'ambiance des Orgues est incomplète : " + string.Join(" ; ", fautes));
-            if (s.ambiance.reglages == orgues) throw new InvalidOperationException("la scène porte déjà l'ambiance des Orgues : elle devait garder celle de l'arène");
-            // Le temps de la capture seulement : la scène enregistrée garde l'ambiance de l'arène.
-            s.ambiance.reglages = orgues;
+            if (s.ambiance.reglages == orgues) throw new InvalidOperationException("la scène porte déjà l'ambiance des Orgues : elle devait partir de celle de la fonderie");
+            // Les Orgues choisies par la run, comme la borne le fait : leur morceau et leur ambiance, posée tout de suite.
+            if (!s.run.ChangerDeLieu() || s.run.Lieu != LIEU) throw new InvalidOperationException("la run ne passe pas aux Orgues : elle est au lieu « " + s.run.Lieu + " »");
             s.ambiance.Remettre();
             var pas = ScenarioAmbiance.SalleAuCreux(camera);
             while (pas.MoveNext()) yield return pas.Current;
@@ -199,9 +200,12 @@ namespace Larsen.Captures
         // ----- ce que les photos vérifient -----
 
         // L'ambiance lue est celle des Orgues, dans le lieu attendu, son fondu fini : la lumière a la couleur de ce lieu.
-        static void VerifierLesOrgues(ScenarioAmbiance.Scene s, AmbianceDeLArene.Lieu lieu)
+        internal static void VerifierLesOrgues(ScenarioAmbiance.Scene s, AmbianceDeLArene.Lieu lieu)
         {
             if (orgues == null || s.ambiance.reglages != orgues) throw new InvalidOperationException("l'ambiance lue n'est pas celle des Orgues");
+            if (s.run.Lieu != LIEU) throw new InvalidOperationException("la run n'est pas aux Orgues : elle est au lieu « " + s.run.Lieu + " »");
+            var morceau = s.run.PlaceDuLieu != null ? s.run.PlaceDuLieu.morceau : null;
+            if (morceau == null || s.horloge.ReglagesEnSections != morceau) throw new InvalidOperationException("le morceau qui joue n'est pas celui des Orgues");
             if (s.ambiance.LieuEnCours != lieu) throw new InvalidOperationException("l'ambiance est celle du lieu « " + s.ambiance.LieuEnCours + " » au lieu de « " + lieu + " »");
             if (s.ambiance.PartDuFondu != 1f) throw new InvalidOperationException("le fondu vers la lumière des Orgues n'est pas fini : " + s.ambiance.PartDuFondu);
             var attendue = (lieu == AmbianceDeLArene.Lieu.Halte ? orgues.halte : orgues.salle).couleurDeLaLumiere;
@@ -211,7 +215,7 @@ namespace Larsen.Captures
         }
 
         // L'ennemi annonce son coup, sur un temps de son motif ; rend son attaque.
-        static AttaqueDeLEnnemi AttaqueAnnoncee(ControleDeLEnnemi ennemi)
+        internal static AttaqueDeLEnnemi AttaqueAnnoncee(ControleDeLEnnemi ennemi)
         {
             if (ennemi.Automate.Etat != EtatDeLEnnemi.Annonce) throw new InvalidOperationException("le " + ennemi.reglages.type + " n'annonce pas son coup : " + ennemi.Automate.Etat);
             var attaque = ennemi.Automate.Attaque;
@@ -222,7 +226,7 @@ namespace Larsen.Captures
         }
 
         // La zone de l'ennemi se voit, à la couleur du danger, remplie à moitié ; le héros est dedans ; aucun coup n'a frappé.
-        static void VerifierLAnnonce(ScenarioAmbiance.Scene s, ControleDeLEnnemi ennemi, CatalogueDesEnnemis catalogue)
+        internal static void VerifierLAnnonce(ScenarioAmbiance.Scene s, ControleDeLEnnemi ennemi, CatalogueDesEnnemis catalogue)
         {
             var r = ennemi.reglages;
             var attaque = AttaqueAnnoncee(ennemi);
@@ -250,7 +254,7 @@ namespace Larsen.Captures
         }
 
         // La silhouette a toutes ses formes, ou le modèle du Studio.
-        static void VerifierLaSilhouette(ControleDeLEnnemi ennemi)
+        internal static void VerifierLaSilhouette(ControleDeLEnnemi ennemi)
         {
             bool modeleStudio = ennemi.transform.Find(HabilleurStudio.NOM_MODELE) != null;
             int rendusActifs = ennemi.GetComponentsInChildren<Renderer>().Length;
@@ -271,11 +275,11 @@ namespace Larsen.Captures
             }
         }
 
-        static IEnumerable<(string quoi, Vector3 point)> PointsDuHeros(ScenarioAmbiance.Scene s) =>
+        internal static IEnumerable<(string quoi, Vector3 point)> PointsDuHeros(ScenarioAmbiance.Scene s) =>
             ScenarioBoss.PointsDUnCorps(s.heros.transform, s.heros.Corps).Select(p => ("le héros", p));
 
         // L'ennemi, debout, et les quatre bords de sa zone au sol.
-        static IEnumerable<(string quoi, Vector3 point)> PointsDeLAnnonce(ControleDeLEnnemi ennemi)
+        internal static IEnumerable<(string quoi, Vector3 point)> PointsDeLAnnonce(ControleDeLEnnemi ennemi)
         {
             var r = ennemi.reglages;
             var bas = ennemi.transform.position - Vector3.up * (r.hauteurDuCorps / 2);
@@ -287,9 +291,9 @@ namespace Larsen.Captures
                 yield return ("le bord de la zone du " + r.type, auSol + cote * r.rayonDeLaZone);
         }
 
-        // La caméra, inclinée de trois quarts vers le nord, vise le milieu des points et recule jusqu'à ce que chacun se voie,
-        // à droite du panneau des commandes.
-        static void Cadrer(Camera camera, List<(string quoi, Vector3 point)> points)
+        // La caméra, inclinée de trois quarts vers le nord, vise le milieu des points et recule, depuis `distanceMin`, jusqu'à ce
+        // que chacun se voie, à droite du panneau des commandes.
+        internal static void Cadrer(Camera camera, List<(string quoi, Vector3 point)> points, float distanceMin = DISTANCE_MIN_M)
         {
             if (points.Count == 0) throw new InvalidOperationException("rien à cadrer");
             var min = points[0].point;
@@ -300,14 +304,14 @@ namespace Larsen.Captures
                 max = Vector3.Max(max, p);
             }
             var regard = Quaternion.Euler(INCLINAISON, 0f, 0f);
-            for (float distance = DISTANCE_MIN_M; distance <= DISTANCE_MAX_M; distance += PAS_DE_DISTANCE_M)
+            for (float distance = distanceMin; distance <= DISTANCE_MAX_M; distance += PAS_DE_DISTANCE_M)
             {
                 // La cible est décalée vers la gauche : les sujets passent à droite du panneau.
                 var cible = (min + max) / 2f + Vector3.left * (distance * GAUCHE_LIBRE / 2f);
                 camera.transform.SetPositionAndRotation(cible + regard * new Vector3(0f, 0f, -distance), regard);
                 if (points.All(p => ScenarioAmbiance.SeVoit(camera, p.point) && ScenarioAmbiance.Ecran(camera, p.point).x > GAUCHE_LIBRE)) return;
             }
-            throw new InvalidOperationException("aucune distance de " + DISTANCE_MIN_M + " à " + DISTANCE_MAX_M + " m ne montre tous les sujets à droite du panneau");
+            throw new InvalidOperationException("aucune distance de " + distanceMin + " à " + DISTANCE_MAX_M + " m ne montre tous les sujets à droite du panneau");
         }
     }
 }

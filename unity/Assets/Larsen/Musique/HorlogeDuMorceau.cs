@@ -28,6 +28,10 @@ namespace Larsen
     // l'oublier. Les échantillons joués par les morceaux quittés, comptés à l'instant du changement, s'ajoutent à ceux du
     // morceau en cours (`EchantillonsDeTousLesMorceaux`) : une durée comptée de part et d'autre ne perd ni ne gagne rien.
     // Le nouveau plan des couches part sur les couches voulues de l'ancien.
+    // Le morceau du lieu (`MorceauDuLieu`) : celui que le lieu choisi fait jouer hors du boss, un morceau en sections, ou
+    // aucun pour le morceau des salles. `ChoisirLeMorceauDuLieu` le prend : avant le départ, `Demarrer` le joue dès la
+    // première note ; tant qu'aucun morceau n'a fait entendre un échantillon, le morceau repart dessus ; ensuite, il y
+    // passe par le changement de morceau. `RevenirAuMorceauDuLieu` y revient après le boss.
     // Le morceau en sections joue une source par section et par couche, seize pour quatre sections : la source de cet
     // objet joue les percussions de la première section, et chaque autre a un objet enfant nommé « <section> <piste> »,
     // fabriqué au premier départ et repris aux suivants. Toutes partent par le même `PlayScheduled(depart)` et ne
@@ -65,6 +69,10 @@ namespace Larsen
         public ReglagesDuMorceauEnSections ReglagesEnSections { get; private set; }
         // Le morceau en sections qui joue ; nul quand c'est le morceau des salles.
         public MorceauEnSections MorceauEnSections { get; private set; }
+        // Le morceau du lieu choisi, en sections ; nul : le morceau des salles.
+        public ReglagesDuMorceauEnSections MorceauDuLieu { get; private set; }
+        // Le morceau qui joue est celui du lieu.
+        public bool JoueLeMorceauDuLieu => lecture != null && ReglagesEnSections == MorceauDuLieu;
         // Le clip des tambours, celui de la source de cet objet.
         public AudioClip Clip => clips.Count > 0 ? clips[0] : null;
         public IReadOnlyList<AudioClip> Clips => clips;
@@ -155,8 +163,10 @@ namespace Larsen
             foreach (var sortie in sorties) sortie.Arreter();
         }
 
-        // Fabrique le morceau des salles à la fréquence de `source` et le programme `delaiDuDepart` secondes plus loin sur
-        // son horloge. Vrai si le morceau part. Le compte des morceaux quittés repart de zéro.
+        // Fabrique le morceau du lieu (celui des salles sans morceau du lieu) à la fréquence de `source` et le programme
+        // `delaiDuDepart` secondes plus loin sur son horloge, sur les couches d'un combo nul. Vrai si le morceau part. Un
+        // morceau du lieu refusé, ou sans les réglages des couches, est dit, et le morceau des salles part à sa place. Le
+        // compte des morceaux quittés repart de zéro.
         public bool Demarrer(ISourceAudio source)
         {
             if (reglages == null)
@@ -172,7 +182,53 @@ namespace Larsen
             Arreter();
             Source = source;
             echantillonsDesMorceauxQuittes = 0;
-            PartirSurLesSalles(-1);
+            if (MorceauDuLieu == null || !PartirSurLeMorceauDuLieu()) PartirSurLesSalles(-1);
+            return true;
+        }
+
+        // Le lieu choisi fait jouer `morceau`, en sections, ou aucun : le morceau des salles. Sans morceau qui joue, il est
+        // retenu pour le départ. Tant qu'aucun morceau n'a fait entendre un échantillon, le morceau repart dessus, sans
+        // changement de morceau. Ensuite, s'il ne joue pas déjà, le morceau change pour lui (`ChangerDeMorceau`,
+        // `RevenirAuMorceauDesSalles`) : il part `delaiDuDepart` plus loin sur une horloge neuve. Faux si ce changement est
+        // refusé : le morceau en cours continue.
+        public bool ChoisirLeMorceauDuLieu(ReglagesDuMorceauEnSections morceau)
+        {
+            MorceauDuLieu = morceau;
+            if (lecture == null || Source == null || JoueLeMorceauDuLieu) return true;
+            if (NumeroDuMorceau == 0 && echantillonsDesMorceauxQuittes == 0 && !lecture.Commence) return Demarrer(Source);
+            return morceau != null ? ChangerDeMorceau(morceau) : RevenirAuMorceauDesSalles();
+        }
+
+        // Revient au morceau du lieu après un autre (celui du boss), comme `ChoisirLeMorceauDuLieu` y passe. Faux, et rien
+        // ne change, quand il joue déjà, quand aucun morceau ne joue, ou quand le changement est refusé.
+        public bool RevenirAuMorceauDuLieu()
+        {
+            if (lecture == null || Source == null || JoueLeMorceauDuLieu) return false;
+            return MorceauDuLieu != null ? ChangerDeMorceau(MorceauDuLieu) : RevenirAuMorceauDesSalles();
+        }
+
+        // Fait partir le morceau du lieu, sur sa première section et les couches d'un combo nul. Faux, et c'est dit, sans les
+        // réglages des couches ou si le cœur le refuse : rien n'est parti.
+        bool PartirSurLeMorceauDuLieu()
+        {
+            if (couches == null)
+            {
+                Debug.LogError("MORCEAU : " + MorceauDuLieu.name + " demande les réglages des couches sur " + name + " ; le morceau des salles part à sa place");
+                return false;
+            }
+            MorceauEnSections fabrique;
+            int couchesDeDepart;
+            try
+            {
+                fabrique = MorceauEnSections.Fabriquer(MorceauDuLieu.Recette(), Source.Frequence);
+                couchesDeDepart = couches.CouchesAuDepart();
+            }
+            catch (ArgumentException e)
+            {
+                Debug.LogError("MORCEAU : " + MorceauDuLieu.name + " est refusé (" + e.Message + ") ; le morceau des salles part à sa place");
+                return false;
+            }
+            PartirEnSections(MorceauDuLieu, fabrique, couchesDeDepart);
             return true;
         }
 

@@ -157,6 +157,15 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-pierres-eteintes", "b-pierre-allumee-carte", "c-pause-contraintes" }));
         }
 
+        // Les lieux : la borne et sa carte à la fonderie, puis l'arène sous la lumière des Orgues, puis leur première série en
+        // combat, puis leur halte ; chacun reprend la run, la borne et l'horloge figée que le précédent a laissées.
+        [Test]
+        public void LeGroupeLieuxJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("lieux").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "1-borne", "2-arene-orgues", "3-combat", "4-halte" }));
+        }
+
         // Le boss : les deux cercles, le mot du boss à côté du panneau des commandes, puis le couplet, le refrain, le chancellement,
         // le pont, le final et la chute ; chacun reprend le combat que le précédent a laissé. Le chancellement se joue avant le
         // pont : vider la dernière part fait tomber le boss.

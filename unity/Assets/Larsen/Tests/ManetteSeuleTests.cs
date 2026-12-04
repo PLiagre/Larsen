@@ -9,18 +9,19 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // Le jeu se joue à la manette seule : chaque geste de chaque écran (le héros, le seuil, l'étal, les pierres des
-    // contraintes, la pause, l'écran de mort, l'écran de fin) a une liaison de manette, lue dans les liaisons des entrées réelles de l'écran telles qu'elles
+    // contraintes, la borne des lieux, la pause, l'écran de mort, l'écran de fin) a une liaison de manette, lue dans les liaisons des entrées réelles de l'écran telles qu'elles
     // valent. Chaque action publique des entrées du héros et de la pause, lue par réflexion, appartient à un geste. Les
     // écrans qui lisent les entrées d'un autre disent les actions mêmes qu'ils lisent. Un geste au clavier seul, une
     // liaison de manette remplacée par une touche, une action hors de tout geste et une liste vide sont vus.
     public class ManetteSeuleTests
     {
-        static readonly string[] ECRANS = { "héros", "seuil", "étal", "pierres", "pause", "mort", "fin" };
+        static readonly string[] ECRANS = { "héros", "seuil", "étal", "pierres", "borne", "pause", "mort", "fin" };
 
         ControleDuHeros heros;
         ButinDuSeuil seuil;
         MarchandDeLaHalte etal;
         PierresDesContraintes pierres;
+        BorneDesLieux borne;
         EcranDuTemps pause;
         EcranDeMort mort;
         EcranDeFin fin;
@@ -52,6 +53,8 @@ namespace Larsen.Tests
             etal.heros = heros;
             pierres = Poser<PierresDesContraintes>("Pierres d'essai");
             pierres.heros = heros;
+            borne = Poser<BorneDesLieux>("Borne d'essai");
+            borne.heros = heros;
             pause = Poser<EcranDuTemps>("Pause d'essai");
             mort = Poser<EcranDeMort>("Écran de mort d'essai");
             fin = Poser<EcranDeFin>("Écran de fin d'essai");
@@ -79,6 +82,7 @@ namespace Larsen.Tests
                 case "seuil": return seuil.Gestes;
                 case "étal": return etal.Gestes;
                 case "pierres": return pierres.Gestes;
+                case "borne": return borne.Gestes;
                 case "pause": return pause.Entrees.Gestes;
                 case "mort": return mort.Gestes;
                 case "fin": return fin.Gestes;
@@ -105,7 +109,7 @@ namespace Larsen.Tests
             Assert.That(deLaPause, Is.Empty, "des actions de la pause n'ont pas de geste : " + string.Join(", ", deLaPause));
         }
 
-        // Le seuil, l'étal et les pierres des contraintes lisent l'action d'équipement du héros ; l'écran de mort et celui de
+        // Le seuil, l'étal, les pierres des contraintes et la borne des lieux lisent l'action d'équipement du héros ; l'écran de mort et celui de
         // fin, les actions de valider et du clic de leurs propres entrées pour relancer, et celles de gauche, de droite et du
         // stick pour changer l'objet gardé : leurs gestes portent ces actions mêmes, pas des copies.
         [Test]
@@ -114,6 +118,7 @@ namespace Larsen.Tests
             Assert.That(seuil.Gestes.Single().actions, Is.EqualTo(new[] { heros.Entrees.Equiper }));
             Assert.That(etal.Gestes.Single().actions, Is.EqualTo(new[] { heros.Entrees.Equiper }));
             Assert.That(pierres.Gestes.Single().actions, Is.EqualTo(new[] { heros.Entrees.Equiper }), "les pierres ne lisent pas le bouton d'équipement du héros");
+            Assert.That(borne.Gestes.Single().actions, Is.EqualTo(new[] { heros.Entrees.Equiper }), "la borne ne lit pas le bouton d'équipement du héros");
             foreach (var (nom, gestes, entrees) in new[] { ("mort", mort.Gestes, mort.Entrees), ("fin", fin.Gestes, fin.Entrees) })
             {
                 Assert.That(gestes.Select(g => g.nom), Is.EqualTo(new[] { "relancer", "changer l'objet gardé" }), nom + " : les gestes de l'écran ne sont pas relancer et changer l'objet gardé");

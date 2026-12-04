@@ -2973,6 +2973,7 @@ MonoBehaviour:
   reglages: {fileID: 11400000, guid: 930c80a4370d4ef5b7b486ec94de93cb, type: 2}
   marchand: {fileID: 2800000003}
   pierres: {fileID: 3100000003}
+  borne: {fileID: 3200000003}
 --- !u!1 &2400000001
 GameObject:
   m_ObjectHideFlags: 0
@@ -3031,6 +3032,18 @@ MonoBehaviour:
   - {fileID: 4900000, guid: 7e1a773c9273102c2bf18636ac3d505f, type: 3}
   - {fileID: 4900000, guid: f037e635bbce8627168dde9ba6a51761, type: 3}
   - {fileID: 4900000, guid: 96c92e2db47e0e3b192fc5e2c8fd50ff, type: 3}
+  - {fileID: 4900000, guid: 35170af13ccb438abeec016f1271b983, type: 3}
+  - {fileID: 4900000, guid: 28a44d260b1041b7a0af11ed4cd1f9be, type: 3}
+  - {fileID: 4900000, guid: 7fa9c129158d4989b6b0fbe7a2ee0284, type: 3}
+  - {fileID: 4900000, guid: 88080738c5974873a071246c15300118, type: 3}
+  - {fileID: 4900000, guid: ce8c2af1ac8d44949e00be6fd5505546, type: 3}
+  - {fileID: 4900000, guid: 62d192ca82154a8fa39bf4cdc74948f5, type: 3}
+  - {fileID: 4900000, guid: 56d599f46d514b869bd0a94693be68de, type: 3}
+  - {fileID: 4900000, guid: df328b4ca047481c8a87b4507bca960c, type: 3}
+  - {fileID: 4900000, guid: 8c42b1b6fb424b179d08147d382b4211, type: 3}
+  - {fileID: 4900000, guid: 6d270efbbfb94912a2c5670bd56e7890, type: 3}
+  - {fileID: 4900000, guid: 23a58612ade5484898527503764c15d6, type: 3}
+  - {fileID: 4900000, guid: 1e99d25aa22a4acfafd8edc605dfd8d3, type: 3}
   salle: {fileID: 2100000003}
   heros: {fileID: 1100000006}
   horloge: {fileID: 855870937}
@@ -3038,6 +3051,13 @@ MonoBehaviour:
   seuil: {fileID: 2300000004}
   reglages: {fileID: 11400000, guid: 4e8d2b17c6a94350b1f7a3d92c5e08f6, type: 2}
   boss: {fileID: 2900000003}
+  lieux:
+  - nom: fonderie
+    morceau: {fileID: 0}
+    ambiance: {fileID: 11400000, guid: c3508d582f294d058df0eda2ff62030c, type: 2}
+  - nom: orgues
+    morceau: {fileID: 11400000, guid: 29eaa5a43e8241da832aa49d8d7e991e, type: 2}
+    ambiance: {fileID: 11400000, guid: 2ef7109737bb49a48fbd3161087e232a, type: 2}
 --- !u!1 &2500000001
 GameObject:
   m_ObjectHideFlags: 0
@@ -3509,6 +3529,58 @@ MonoBehaviour:
   boss: {fileID: 2900000003}
   horloge: {fileID: 855870937}
   matiere: {fileID: 2100000, guid: 9c93e53c2c724bdd805dc9ce9a8a7a3c, type: 2}
+--- !u!1 &3200000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3200000002}
+  - component: {fileID: 3200000003}
+  m_Layer: 0
+  m_Name: Borne des lieux
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3200000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3200000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3200000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3200000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7ff760551320486f941c781651ea0348, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  reglages: {fileID: 11400000, guid: 4e8d2b17c6a94350b1f7a3d92c5e08f6, type: 2}
+  run: {fileID: 2400000003}
+  heros: {fileID: 1100000006}
+  seuil: {fileID: 2300000004}
+  salle: {fileID: 2100000003}
+  boss: {fileID: 2900000003}
+  horloge: {fileID: 855870937}
+  matiere: {fileID: 2100000, guid: 9c93e53c2c724bdd805dc9ce9a8a7a3c, type: 2}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -3543,3 +3615,4 @@ SceneRoots:
   - {fileID: 2900000002}
   - {fileID: 3000000002}
   - {fileID: 3100000002}
+  - {fileID: 3200000002}

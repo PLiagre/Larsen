@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
 using SourceAudioSimulee = Larsen.Tests.HorlogeDuMorceauTests.SourceAudioSimulee;
@@ -12,8 +13,9 @@ namespace Larsen.Tests
     // cadence fixe (30, 60 et 144 par seconde), sur le morceau des salles puis sur celui du boss. Le temps vrai se calcule
     // en décimal depuis le tempo de chaque morceau, sans passer par la carte que le battement lit : le sommet relevé tombe
     // sur chaque temps à une image près, rien ne bat avant le premier échantillon d'un morceau, et le battement ne dépasse
-    // jamais son plafond. Le contrôle des sommets sait échouer : sur un relevé vide, sur un battement en retard de deux
-    // images, et sur le morceau du boss jugé au tempo des salles.
+    // jamais son plafond. Le morceau des Orgues, choisi comme morceau du lieu après celui des salles, bat de même à son
+    // tempo. Le contrôle des sommets sait échouer : sur un relevé vide, sur un battement en retard de deux images, et sur
+    // le morceau du boss ou celui des Orgues jugés au tempo des salles.
     public class BattementDeLAmbianceTests
     {
         const int FREQUENCE = 48000;
@@ -27,6 +29,7 @@ namespace Larsen.Tests
         ReglagesDuTemps temps;
         ReglagesDesCouches couches;
         ReglagesDuMorceauEnSections boss;
+        ReglagesDuMorceauEnSections orgues;
         ReglagesDeLAmbiance ambiance;
         SourceAudioSimulee source;
 
@@ -66,6 +69,7 @@ namespace Larsen.Tests
             if (temps != null) Object.DestroyImmediate(temps);
             if (couches != null) Object.DestroyImmediate(couches);
             if (boss != null) Object.DestroyImmediate(boss);
+            if (orgues != null) Object.DestroyImmediate(orgues);
             if (ambiance != null) Object.DestroyImmediate(ambiance);
         }
 
@@ -178,6 +182,34 @@ namespace Larsen.Tests
 
             var (auTempoDesSalles, _) = Sommets(duBoss, _ => temps.tempo, FREQUENCE);
             Assert.That(auTempoDesSalles, Is.Not.Empty, "le boss battrait aussi au tempo des salles : le relevé ne distingue rien");
+        }
+
+        // Le lieu des Orgues choisi après le morceau des salles : la lumière bat à leur tempo dès leur premier temps, chaque
+        // sommet sur un temps à une image près ; jugés au tempo des salles, ces sommets ne tombent plus sur les temps.
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(144)]
+        public void LeBattementSuitLeMorceauDesOrguesChoisiDesSonPremierTemps(int imagesParSeconde)
+        {
+            var horloge = PoserLeMorceau();
+            orgues = Object.Instantiate(AssetDatabase.LoadAssetAtPath<ReglagesDuMorceauEnSections>(MorceauDesOrguesTests.CHEMIN));
+            Assert.That(orgues.tempo, Is.Not.EqualTo(temps.tempo), "les deux tempos sont égaux : le test ne prouve rien");
+            var releve = Jouer(horloge, imagesParSeconde, SECONDES_PAR_MORCEAU);
+            Assert.That(horloge.ChoisirLeMorceauDuLieu(orgues), Is.True, "le morceau des Orgues ne part pas");
+            Assert.That(horloge.ReglagesEnSections, Is.SameAs(orgues));
+            releve.AddRange(Jouer(horloge, imagesParSeconde, SECONDES_PAR_MORCEAU));
+
+            var (fautes, vus) = Sommets(releve, numero => numero == 0 ? temps.tempo : orgues.tempo, FREQUENCE);
+            Assert.That(fautes, Is.Empty, "à " + imagesParSeconde + " images par seconde :\n" + string.Join("\n", fautes));
+            Assert.That(vus.Keys, Is.EquivalentTo(new[] { 0, 1 }), "les deux morceaux ne sont pas relevés");
+            Assert.That(vus.Values, Is.All.GreaterThanOrEqualTo(TEMPS_MIN_PAR_MORCEAU), "trop peu de temps relevés pour prouver quelque chose");
+
+            var desOrgues = releve.Where(im => im.Morceau == 1).ToList();
+            var premiere = desOrgues.First(im => im.Commence);
+            Assert.That(premiere.Temps, Is.EqualTo(0), "la première image des Orgues n'est pas sur leur premier temps");
+            Assert.That(premiere.Amplitude, Is.GreaterThan(0), "le premier temps des Orgues ne bat pas");
+            var (auTempoDesSalles, _) = Sommets(desOrgues, _ => temps.tempo, FREQUENCE);
+            Assert.That(auTempoDesSalles, Is.Not.Empty, "les Orgues battraient aussi au tempo des salles : le relevé ne distingue rien");
         }
 
         // ------------------------------- avant le premier échantillon

@@ -128,6 +128,7 @@ namespace Larsen.Tests
             var runNeuve = Poser(new GameObject("Run du second lancement")).AddComponent<ControleDeLaRun>();
             runNeuve.fichier = run.fichier;
             runNeuve.salles = run.salles;
+            runNeuve.lieux = run.lieux;
             runNeuve.salle = salle;
             runNeuve.heros = controle;
             runNeuve.horloge = horloge;
