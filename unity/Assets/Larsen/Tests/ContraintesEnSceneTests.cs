@@ -346,6 +346,7 @@ namespace Larsen.Tests
             var neuve = Poser(new GameObject("Run neuve")).AddComponent<ControleDeLaRun>();
             neuve.fichier = run.fichier;
             neuve.salles = run.salles;
+            neuve.lieux = run.lieux;
             neuve.salle = salle;
             neuve.heros = controle;
             neuve.horloge = horloge;

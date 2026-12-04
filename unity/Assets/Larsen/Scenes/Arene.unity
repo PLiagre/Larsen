@@ -3031,6 +3031,18 @@ MonoBehaviour:
   - {fileID: 4900000, guid: 7e1a773c9273102c2bf18636ac3d505f, type: 3}
   - {fileID: 4900000, guid: f037e635bbce8627168dde9ba6a51761, type: 3}
   - {fileID: 4900000, guid: 96c92e2db47e0e3b192fc5e2c8fd50ff, type: 3}
+  - {fileID: 4900000, guid: 35170af13ccb438abeec016f1271b983, type: 3}
+  - {fileID: 4900000, guid: 28a44d260b1041b7a0af11ed4cd1f9be, type: 3}
+  - {fileID: 4900000, guid: 7fa9c129158d4989b6b0fbe7a2ee0284, type: 3}
+  - {fileID: 4900000, guid: 88080738c5974873a071246c15300118, type: 3}
+  - {fileID: 4900000, guid: ce8c2af1ac8d44949e00be6fd5505546, type: 3}
+  - {fileID: 4900000, guid: 62d192ca82154a8fa39bf4cdc74948f5, type: 3}
+  - {fileID: 4900000, guid: 56d599f46d514b869bd0a94693be68de, type: 3}
+  - {fileID: 4900000, guid: df328b4ca047481c8a87b4507bca960c, type: 3}
+  - {fileID: 4900000, guid: 8c42b1b6fb424b179d08147d382b4211, type: 3}
+  - {fileID: 4900000, guid: 6d270efbbfb94912a2c5670bd56e7890, type: 3}
+  - {fileID: 4900000, guid: 23a58612ade5484898527503764c15d6, type: 3}
+  - {fileID: 4900000, guid: 1e99d25aa22a4acfafd8edc605dfd8d3, type: 3}
   salle: {fileID: 2100000003}
   heros: {fileID: 1100000006}
   horloge: {fileID: 855870937}
@@ -3038,6 +3050,13 @@ MonoBehaviour:
   seuil: {fileID: 2300000004}
   reglages: {fileID: 11400000, guid: 4e8d2b17c6a94350b1f7a3d92c5e08f6, type: 2}
   boss: {fileID: 2900000003}
+  lieux:
+  - nom: fonderie
+    morceau: {fileID: 0}
+    ambiance: {fileID: 11400000, guid: c3508d582f294d058df0eda2ff62030c, type: 2}
+  - nom: orgues
+    morceau: {fileID: 11400000, guid: 29eaa5a43e8241da832aa49d8d7e991e, type: 2}
+    ambiance: {fileID: 11400000, guid: 2ef7109737bb49a48fbd3161087e232a, type: 2}
 --- !u!1 &2500000001
 GameObject:
   m_ObjectHideFlags: 0

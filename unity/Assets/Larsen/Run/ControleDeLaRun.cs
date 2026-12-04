@@ -51,6 +51,12 @@ namespace Larsen
     //     cœur, et l'état qui en sort est celui de la run suivante.
     //   - La durée de la run se lit sur l'horloge audio : les échantillons joués de son départ à sa fin, sans ceux passés
     //     combat suspendu (la pause ouverte). Ceux de la halte et du boss comptent : la halte n'est pas une pause.
+    //   - Les lieux : un fichier de run qui en déclare n'est accepté que si chacun a sa place dans la scène (`lieux`, nommé
+    //     comme dans le fichier, avec son ambiance, et son morceau en sections ou aucun pour le morceau des salles) ; sinon
+    //     il est refusé (`RUN : …`). La run part dans le lieu que l'état du joueur porte, le premier sans choix (`Lieu`), et
+    //     le cœur ne tire que les salles de ce lieu. Tant que la run n'est pas partie et qu'aucun boss n'est engagé,
+    //     `ChangerDeLieu` passe au lieu suivant du fichier, à tour de rôle : l'état s'enregistre tout de suite, et
+    //     `LeLieuAChange` le dit. Le cercle du boss ne s'ouvre que si le lieu choisi a un boss (`BossDuLieuSeJoue`).
     public sealed class ControleDeLaRun : MonoBehaviour
     {
         [Tooltip("le fichier de run du jeu (docs/REGLES.md, « La run »)")]
@@ -70,6 +76,8 @@ namespace Larsen
         public ReglagesDeLaRun reglages;
         [Tooltip("le boss de la scène : la run qui en nomme un l'engage après sa dernière halte ; sans lui, elle est refusée")]
         public ControleDuBoss boss;
+        [Tooltip("les lieux du fichier de run, chacun nommé comme dans le fichier, avec son morceau et son ambiance")]
+        public LieuEnScene[] lieux;
 
         // La bourse vient de gagner tant de cuivre : la salle est nettoyée à cette image.
         public event Action<int> LaBourseAGagne;
@@ -77,6 +85,8 @@ namespace Larsen
         public event Action UnePorteEstPassee;
         // La run vient de partir, sa première salle chargée : à cette image.
         public event Action UneRunEstPartie;
+        // Le lieu de la prochaine run vient de changer : à cette image.
+        public event Action LeLieuAChange;
 
         readonly Dictionary<string, TextAsset> fichiersDesSalles = new Dictionary<string, TextAsset>();
         PlanDeRun plan;
@@ -115,8 +125,74 @@ namespace Larsen
         public int Departs { get; private set; }
         // Le cuivre de la bourse ; 0 hors d'une run.
         public int Cuivre => run != null ? run.Bourse.Cuivre : 0;
-        // Les salles que joue toute la run ; 0 sans plan lu.
-        public int NombreDeSalles => Preparer() ? plan.NombreDeSalles : 0;
+        // Les salles que joue toute la run, dans son lieu ; 0 sans plan lu.
+        public int NombreDeSalles => LieuChoisi != null ? LieuChoisi.NombreDeSalles : 0;
+
+        // Le lieu de la run en cours ; hors d'une run, celui de la suivante : celui que l'état du joueur porte, ou le premier
+        // du fichier. Nul sans plan lu.
+        public LieuDeRun LieuChoisi
+        {
+            get
+            {
+                if (!Preparer()) return null;
+                if (run != null) return run.Lieu;
+                return plan.TrouverLeLieu(etat != null ? etat.Lieu : null) ?? plan.Lieux[0];
+            }
+        }
+
+        // Le nom du lieu choisi ; nul sans plan lu, ou pour un fichier de run sans lieu.
+        public string Lieu => LieuChoisi?.Nom;
+
+        // Le nom du lieu qui suit le lieu choisi dans le fichier, à tour de rôle : celui où `ChangerDeLieu` mène. Nul sans
+        // plan lu, ou quand le fichier a moins de deux lieux.
+        public string LieuSuivant
+        {
+            get
+            {
+                var choisi = LieuChoisi;
+                if (choisi == null || plan.Lieux.Count < 2) return null;
+                int i = 0;
+                while (i < plan.Lieux.Count && !ReferenceEquals(plan.Lieux[i], choisi)) i++;
+                return plan.Lieux[(i + 1) % plan.Lieux.Count].Nom;
+            }
+        }
+
+        // La place du lieu choisi dans la scène : son morceau et son ambiance ; nulle pour un fichier de run sans lieu.
+        public LieuEnScene PlaceDuLieu
+        {
+            get
+            {
+                var choisi = LieuChoisi;
+                return choisi != null && choisi.Nom != null ? TrouverEnScene(choisi.Nom) : null;
+            }
+        }
+
+        // Le lieu choisi a un boss, que la scène joue : un fichier qui nomme un boss n'est accepté qu'avec lui.
+        public bool BossDuLieuSeJoue => LieuChoisi != null && LieuChoisi.Boss != null;
+
+        // Le joueur peut changer de lieu : le fichier en déclare au moins deux, l'état est lu, la run n'est pas partie, et
+        // aucun boss n'est engagé, vaincu compris, jusqu'à sa remise.
+        public bool PeutChangerDeLieu => Preparer() && etat != null && run == null && plan.Lieux.Count > 1 && (boss == null || boss.Combat == null);
+
+        // Passe au lieu suivant du fichier, à tour de rôle : l'état le porte et s'enregistre tout de suite, et
+        // `LeLieuAChange` le dit. Faux, et rien ne change, quand le joueur ne peut pas changer de lieu.
+        public bool ChangerDeLieu()
+        {
+            if (!PeutChangerDeLieu) return false;
+            etat = etat.ChoisirLeLieu(LieuSuivant);
+            Enregistrer();
+            LeLieuAChange?.Invoke();
+            return true;
+        }
+
+        // La place du lieu `nom` dans la scène ; nulle s'il n'en a pas.
+        LieuEnScene TrouverEnScene(string nom)
+        {
+            foreach (var lieu in lieux ?? Array.Empty<LieuEnScene>())
+                if (lieu != null && lieu.nom == nom) return lieu;
+            return null;
+        }
+
         // Le rang de la salle en cours dans toute la run, à partir de 1 ; à la halte, celui de la salle qu'elle suit ; 1
         // avant le départ.
         public int NumeroDeLaSalle
@@ -320,9 +396,32 @@ namespace Larsen
                     return false;
                 }
             }
+            string sansPlace = LieuSansPlace(lecture);
+            if (sansPlace != null)
+            {
+                Refuser(sansPlace, -1);
+                return false;
+            }
             plan = lecture;
             LireLeJoueur();
             return true;
+        }
+
+        // La raison pour laquelle un lieu de `lecture` ne peut pas se jouer dans la scène : deux places du même nom, ou un
+        // lieu sans place ou sans ambiance. Nulle quand chacun a la sienne, et pour un fichier sans lieu.
+        string LieuSansPlace(PlanDeRun lecture)
+        {
+            if (!lecture.ALieux) return null;
+            var noms = new HashSet<string>();
+            foreach (var place in lieux ?? Array.Empty<LieuEnScene>())
+                if (place != null && !noms.Add(place.nom)) return "deux lieux de la scène se nomment « " + place.nom + " »";
+            foreach (var lieu in lecture.Lieux)
+            {
+                var place = TrouverEnScene(lieu.Nom);
+                if (place == null) return "le lieu « " + lieu.Nom + " » n'a pas de place dans la scène : ni morceau ni ambiance";
+                if (place.ambiance == null) return "le lieu « " + lieu.Nom + " » n'a pas d'ambiance dans la scène";
+            }
+            return null;
         }
 
         // Lit l'état du joueur dans son fichier, et fait porter au héros l'objet qu'il garde. Sans butin lu, il n'y a pas
@@ -338,8 +437,8 @@ namespace Larsen
         }
 
         // Prend le fichier du joueur à `chemin` (nul : nulle part). Avant la préparation, elle le lira ; après, hors d'une
-        // run, l'état est relu et ce que le héros porte devient l'objet que ce fichier garde. Pendant une run, le fichier
-        // ne sert qu'à partir de son prochain enregistrement.
+        // run, l'état est relu, ce que le héros porte devient l'objet que ce fichier garde, et `LeLieuAChange` le dit si son
+        // lieu n'est pas celui d'avant. Pendant une run, le fichier ne sert qu'à partir de son prochain enregistrement.
         public void UtiliserLeFichierDuJoueur(string chemin)
         {
             cheminDonne = true;
@@ -351,8 +450,10 @@ namespace Larsen
                 return;
             }
             if (equipement.Butin == null) return;
+            string avant = Lieu;
             equipement.Vider();
             LireLeJoueur();
+            if (Lieu != avant) LeLieuAChange?.Invoke();
         }
 
         // Vrai si `objet` est sur l'étal de la halte en cours sans que le héros l'ait jamais vu : il rejoint le répertoire
@@ -412,14 +513,14 @@ namespace Larsen
 
         // L'état que le fichier enregistre pendant la run ou à sa fin, le seul endroit qui le construit : le répertoire du
         // départ grandi des rencontres, les objets `gardes`, les victoires que la run du cœur laisse (celles du départ,
-        // plus une quand elle est finie sur son boss vaincu) et les contraintes du départ.
+        // plus une quand elle est finie sur son boss vaincu), les contraintes et le lieu du départ.
         EtatDuJoueur EtatDeLaRun(IEnumerable<Objet> gardes)
         {
             var repertoire = new List<Objet>(run.EtatDeDepart.Repertoire);
             repertoire.AddRange(run.Rencontres);
             bool close = run.Etat == EtatDeRun.Finie || run.Etat == EtatDeRun.Morte;
             int victoires = close ? run.EtatSuivant.Victoires : run.EtatDeDepart.Victoires;
-            return new EtatDuJoueur(run.Butin, repertoire, gardes, victoires, run.EtatDeDepart.Contraintes);
+            return new EtatDuJoueur(run.Butin, repertoire, gardes, victoires, run.EtatDeDepart.Contraintes, run.EtatDeDepart.Lieu);
         }
 
         void Enregistrer()
@@ -610,5 +711,18 @@ namespace Larsen
             choix = null;
             nouveaux.Clear();
         }
+    }
+
+    // La place d'un lieu du fichier de run dans la scène : son nom, tel que le fichier l'écrit, le morceau qui s'y joue et
+    // son ambiance.
+    [Serializable]
+    public sealed class LieuEnScene
+    {
+        [Tooltip("le nom du lieu, tel que le fichier de run l'écrit")]
+        public string nom;
+        [Tooltip("le morceau du lieu, en sections ; aucun : le morceau des salles")]
+        public ReglagesDuMorceauEnSections morceau;
+        [Tooltip("l'ambiance du lieu : sa salle, sa halte et son boss")]
+        public ReglagesDeLAmbiance ambiance;
     }
 }

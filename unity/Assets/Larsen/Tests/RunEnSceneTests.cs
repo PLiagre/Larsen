@@ -17,11 +17,13 @@ namespace Larsen.Tests
 {
     // La run en scène, loin de l'arène : un vrai héros, son morceau sur une horloge audio posée par le test, son combo et
     // ce qu'il porte, une salle à deux portes, le butin du seuil, la relance, le boss du jeu et la run, reliée au fichier de
-    // run du jeu, aux douze salles livrées et au boss. Les ennemis sont abattus par le test, chacun à l'image qui suit son
-    // entrée ; chaque part du boss est vidée d'un coup à l'image où sa phase entre.
-    //   - Le fichier de run du jeu reprend les chiffres du fichier d'essai du cœur, contraintes et lignes de butin
-    //     comprises, nomme les douze salles livrées et le boss du jeu ; sans boss qui se joue, ou avec un boss d'un autre
-    //     nom, il est refusé. Le tableau de ses contraintes et de son butin dans docs/REGLES.md lui est égal.
+    // run du jeu, aux vingt-quatre salles livrées, à ses deux lieux et au boss. Les ennemis sont abattus par le test, chacun à
+    // l'image qui suit son entrée ; chaque part du boss est vidée d'un coup à l'image où sa phase entre. La run se joue à la
+    // fonderie, le premier lieu.
+    //   - Le fichier de run du jeu reprend les lieux et les chiffres du fichier d'essai à lieux du cœur, contraintes et
+    //     lignes de butin comprises, nomme les vingt-quatre salles livrées et le boss du jeu à la fonderie ; les Orgues n'ont
+    //     pas encore de boss. Sans boss qui se joue, ou avec un boss d'un autre nom, il est refusé. Le tableau de ses
+    //     contraintes et de son butin dans docs/REGLES.md lui est égal.
     //   - Une run jouée traverse les douze salles et les trois haltes dans l'ordre que le cœur tire pour la graine lue à
     //     l'entrée dans le cercle, chaque salle jouant son fichier, puis le boss, puis finit. Une run du cœur, menée à côté
     //     sur la même graine avec les mêmes choix, en donne la référence : mêmes salles, mêmes portes, même objet, même
@@ -58,33 +60,46 @@ namespace Larsen.Tests
 
         // ------------------------------- le fichier du jeu
 
-        // Le fichier de run du jeu est accepté avec les douze salles livrées et le boss du jeu, en joue trois séries de quatre
-        // (douze salles, trois haltes, la dernière avant le boss), nomme chaque salle livrée une fois, chacune dans sa série,
-        // nomme le boss par son fichier, et reprend les chiffres du fichier d'essai du cœur : les salles jouées par série,
-        // les gains, les prix, le nombre d'objets gardés (un), les quatre contraintes (nom, effet, valeur, dans l'ordre) et
-        // les poids des trois lignes de butin ; l'essai a aussi un boss. Sa première ligne de butin paie mieux que le
-        // fichier d'objets du jeu : la run du cœur partirait sinon refusée.
+        // Le fichier de run du jeu est accepté avec les vingt-quatre salles livrées et le boss du jeu, et suit le fichier
+        // d'essai à lieux du cœur, `essai-lieux.txt` : les deux mêmes lieux, dans le même ordre, chacun en trois séries qui
+        // jouent autant de salles que celles de l'essai. La fonderie nomme les douze salles de `Salles/Run/`, chacune dans sa
+        // série, et le boss du jeu par son fichier : douze salles, trois haltes, la dernière avant le boss, comme le lieu
+        // d'essai. Les Orgues nomment les douze salles de `Salles/Orgues/`, chacune dans sa série, et n'ont pas encore de
+        // boss : douze salles, deux haltes. Le reste vient de l'essai : les gains, les prix, le nombre d'objets gardés (un),
+        // les quatre contraintes (nom, effet, valeur, dans l'ordre) et les poids des trois lignes de butin. Sa première ligne
+        // de butin paie mieux que le fichier d'objets du jeu : la run du cœur partirait sinon refusée.
         [Test]
-        public void LeFichierDeRunDuJeuReprendLesChiffresDEssaiEtNommeLesDouzeSalles()
+        public void LeFichierDeRunDuJeuReprendLesChiffresDEssaiEtNommeSesDeuxLieux()
         {
-            Assert.That(run.salles.Select(f => f.name), Is.EqualTo(NOMS_DES_SALLES), "les salles livrées ne sont pas les douze attendues");
+            Assert.That(run.salles.Select(f => f.name), Is.EqualTo(NOMS_DES_SALLES.Concat(NOMS_DES_SALLES_DES_ORGUES)), "les salles livrées ne sont pas les vingt-quatre attendues");
             var jeu = run.Plan;
             Assert.That(jeu, Is.Not.Null, "le fichier de run du jeu est refusé : " + run.Refus);
-            var essai = PlanDeRun.LireFichier(Path.Combine(Application.dataPath, "..", "..", "coeur", "runs", "essai.txt"));
+            var essai = PlanDeRun.LireFichier(Path.Combine(Application.dataPath, "..", "..", "coeur", "runs", "essai-lieux.txt"));
 
-            Assert.That(jeu.Series.Count, Is.EqualTo(essai.Series.Count).And.EqualTo(3));
-            for (int s = 0; s < jeu.Series.Count; s++)
+            Assert.That(jeu.Lieux.Select(l => l.Nom), Is.EqualTo(new[] { FONDERIE, ORGUES }), "le fichier de run du jeu n'a pas ses deux lieux, la fonderie puis les orgues");
+            Assert.That(jeu.Lieux.Select(l => l.Nom), Is.EqualTo(essai.Lieux.Select(l => l.Nom)), "les lieux du jeu ne sont pas ceux de l'essai");
+            var prefixes = new[] { "serie-{0}-", "orgues-{0}-" };
+            var nomme = new[] { NOMS_DES_SALLES, NOMS_DES_SALLES_DES_ORGUES };
+            for (int l = 0; l < jeu.Lieux.Count; l++)
             {
-                Assert.That(jeu.Series[s].SallesJouees, Is.EqualTo(essai.Series[s].SallesJouees), "la série " + (s + 1) + " ne joue pas autant de salles que l'essai");
-                Assert.That(jeu.Series[s].Salles, Has.All.StartsWith("serie-" + (s + 1) + "-"), "la série " + (s + 1) + " nomme une salle d'une autre série");
+                var lieu = jeu.Lieux[l];
+                var lieuDEssai = essai.Lieux[l];
+                Assert.That(lieu.Series.Count, Is.EqualTo(lieuDEssai.Series.Count).And.EqualTo(3), "le lieu " + lieu.Nom + " n'a pas trois séries");
+                for (int s = 0; s < lieu.Series.Count; s++)
+                {
+                    Assert.That(lieu.Series[s].SallesJouees, Is.EqualTo(lieuDEssai.Series[s].SallesJouees), "la série " + (s + 1) + " du lieu " + lieu.Nom + " ne joue pas autant de salles que l'essai");
+                    Assert.That(lieu.Series[s].Salles, Has.All.StartsWith(string.Format(prefixes[l], s + 1)), "la série " + (s + 1) + " du lieu " + lieu.Nom + " nomme une salle d'une autre série");
+                }
+                Assert.That(lieu.NombreDeSalles, Is.EqualTo(12), "le lieu " + lieu.Nom + " ne joue pas douze salles");
+                Assert.That(lieu.Series.SelectMany(s => s.Salles), Is.EquivalentTo(nomme[l]), "le lieu " + lieu.Nom + " ne nomme pas chacune de ses salles livrées une fois");
             }
-            Assert.That(jeu.NombreDeSalles, Is.EqualTo(12));
-            Assert.That(jeu.Haltes, Is.EqualTo(3), "le fichier de run du jeu n'a pas trois haltes, la dernière avant le boss");
+            var fonderie = jeu.Lieux[0];
             Assert.That(boss.fichier.name, Is.EqualTo("BossDuJeu"));
-            Assert.That(jeu.Boss, Is.EqualTo(boss.fichier.name), "le fichier de run du jeu ne nomme pas le boss du jeu par son fichier");
-            Assert.That(essai.Boss, Is.Not.Null, "le fichier d'essai n'a pas de boss : le jeu n'a pas à en avoir");
-            Assert.That(jeu.Haltes, Is.EqualTo(essai.Haltes));
-            Assert.That(jeu.Series.SelectMany(s => s.Salles), Is.EquivalentTo(NOMS_DES_SALLES), "le fichier de run ne nomme pas chaque salle livrée une fois");
+            Assert.That(fonderie.Boss, Is.EqualTo(boss.fichier.name), "la fonderie ne nomme pas le boss du jeu par son fichier");
+            Assert.That(essai.Lieux[0].Boss, Is.Not.Null, "la fonderie d'essai n'a pas de boss : le jeu n'a pas à en avoir");
+            Assert.That(fonderie.Haltes, Is.EqualTo(3).And.EqualTo(essai.Lieux[0].Haltes), "la fonderie n'a pas trois haltes, la dernière avant le boss");
+            Assert.That(jeu.Lieux[1].Boss, Is.Null, "les Orgues ont un boss : il n'est pas encore en scène");
+            Assert.That(jeu.Lieux[1].Haltes, Is.EqualTo(2), "les Orgues, sans boss, n'ont pas deux haltes");
             Assert.That(jeu.GainParSalle, Is.EqualTo(essai.GainParSalle));
             Assert.That(jeu.GainDuCuivre, Is.EqualTo(essai.GainDuCuivre));
             Assert.That(jeu.Garde, Is.EqualTo(essai.Garde).And.EqualTo(1), "le fichier de run du jeu ne garde pas un objet comme l'essai");
@@ -152,6 +167,7 @@ namespace Larsen.Tests
             var seule = Poser(new GameObject("Run sans son boss")).AddComponent<ControleDeLaRun>();
             seule.fichier = run.fichier;
             seule.salles = run.salles;
+            seule.lieux = run.lieux;
             seule.salle = salle;
             seule.heros = controle;
             seule.horloge = horloge;
@@ -199,6 +215,7 @@ namespace Larsen.Tests
             var neuve = Poser(new GameObject("Run d'essai sur un autre fichier")).AddComponent<ControleDeLaRun>();
             neuve.fichier = fichier;
             neuve.salles = run.salles;
+            neuve.lieux = run.lieux;
             neuve.salle = salle;
             neuve.heros = controle;
             neuve.horloge = horloge;

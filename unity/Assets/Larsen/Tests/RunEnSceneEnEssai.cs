@@ -14,12 +14,16 @@ namespace Larsen.Tests
     // La scène de la run montée loin de l'arène : un vrai héros, son morceau sur une horloge audio posée par le test, son
     // combo, ce qu'il porte, une salle à deux portes, le seuil, le marchand, la relance, la bourse, les mots, l'écran de
     // fin, et la run
-    // reliée au fichier de run du jeu et aux douze salles livrées. Les essais y jouent leurs gestes ; les ennemis sont
+    // reliée au fichier de run du jeu, aux vingt-quatre salles livrées et à ses deux lieux. Les essais y jouent leurs gestes ; les ennemis sont
     // abattus par le test, chacun à l'image qui suit son entrée.
     public abstract class RunEnSceneEnEssai : InputTestFixture
     {
         public const string CHEMIN_DE_LA_RUN = "Assets/Larsen/Run/RunDuJeu.txt";
         public const string DOSSIER_DES_SALLES = "Assets/Larsen/Salles/Run";
+        public const string DOSSIER_DES_SALLES_DES_ORGUES = "Assets/Larsen/Salles/Orgues";
+        public const string CHEMIN_DE_L_AMBIANCE = "Assets/Larsen/Ambiance/ReglagesDeLAmbiance.asset";
+        public const string FONDERIE = "fonderie";
+        public const string ORGUES = "orgues";
         public const string CHEMIN_DES_REGLAGES_DE_LA_RUN = "Assets/Larsen/Run/ReglagesDeLaRun.asset";
         protected static readonly Vector3 AILLEURS = new Vector3(-900, 0, 900);
         protected static readonly string[] ENTREES = { "nord-est", "nord-ouest", "sud-est", "sud-ouest" };
@@ -42,7 +46,9 @@ namespace Larsen.Tests
         protected const float IMAGE_S = 1f / 60f;
         // Des points qui vident n'importe quelle part du boss d'un seul coup.
         protected const float COUP_QUI_VIDE = 100000;
+        // Les douze salles de la fonderie, puis les douze des Orgues, dans l'ordre de leur nom.
         protected static readonly string[] NOMS_DES_SALLES = Enumerable.Range(1, 3).SelectMany(s => Enumerable.Range(1, 4).Select(r => "serie-" + s + "-salle-" + r)).ToArray();
+        protected static readonly string[] NOMS_DES_SALLES_DES_ORGUES = Enumerable.Range(1, 3).SelectMany(s => Enumerable.Range(1, 4).Select(r => "orgues-" + s + "-" + r)).ToArray();
 
         protected sealed class SourceAudioPosee : ISourceAudio
         {
@@ -96,13 +102,34 @@ namespace Larsen.Tests
         protected double DureeDUnTempsEnCours => horloge.ReglagesEnSections != null ? 60.0 / horloge.ReglagesEnSections.tempo : DureeDUnTemps;
         protected Butin Butin => equipement.Butin;
 
-        // Les douze fichiers de salle livrés, dans l'ordre de leur nom.
-        public static TextAsset[] SallesLivrees()
+        // Les vingt-quatre fichiers de salle livrés : les douze de la fonderie, puis les douze des Orgues, chaque dossier dans
+        // l'ordre de leur nom.
+        public static TextAsset[] SallesLivrees() => SallesDuDossier(DOSSIER_DES_SALLES).Concat(SallesDuDossier(DOSSIER_DES_SALLES_DES_ORGUES)).ToArray();
+
+        // Les fichiers de salle d'un dossier du projet (`Assets/…`), dans l'ordre de leur nom.
+        public static TextAsset[] SallesDuDossier(string dossierDuProjet)
         {
-            var dossier = Path.Combine(Application.dataPath, "Larsen", "Salles", "Run");
-            Assert.That(Directory.Exists(dossier), Is.True, "le dossier des salles de la run est introuvable : " + dossier);
+            var dossier = Path.Combine(Application.dataPath, "..", dossierDuProjet);
+            Assert.That(Directory.Exists(dossier), Is.True, "le dossier des salles est introuvable : " + dossier);
             return Directory.GetFiles(dossier, "*.txt").OrderBy(f => f, StringComparer.Ordinal)
-                .Select(f => AssetDatabase.LoadAssetAtPath<TextAsset>(DOSSIER_DES_SALLES + "/" + Path.GetFileName(f))).ToArray();
+                .Select(f => AssetDatabase.LoadAssetAtPath<TextAsset>(dossierDuProjet + "/" + Path.GetFileName(f))).ToArray();
+        }
+
+        // Les deux lieux du jeu, comme l'arène les relie : la fonderie sur le morceau des salles et l'ambiance de l'arène,
+        // les Orgues sur leur morceau et leur ambiance.
+        public static LieuEnScene[] LieuxLivres()
+        {
+            var ambiance = AssetDatabase.LoadAssetAtPath<ReglagesDeLAmbiance>(CHEMIN_DE_L_AMBIANCE);
+            var morceauDesOrgues = AssetDatabase.LoadAssetAtPath<ReglagesDuMorceauEnSections>(MorceauDesOrguesTests.CHEMIN);
+            var ambianceDesOrgues = AssetDatabase.LoadAssetAtPath<ReglagesDeLAmbiance>(AmbianceDesOrguesTests.CHEMIN);
+            Assert.That(ambiance, Is.Not.Null, "l'ambiance de l'arène n'est pas à " + CHEMIN_DE_L_AMBIANCE);
+            Assert.That(morceauDesOrgues, Is.Not.Null, "le morceau des Orgues n'est pas à " + MorceauDesOrguesTests.CHEMIN);
+            Assert.That(ambianceDesOrgues, Is.Not.Null, "l'ambiance des Orgues n'est pas à " + AmbianceDesOrguesTests.CHEMIN);
+            return new[]
+            {
+                new LieuEnScene { nom = FONDERIE, morceau = null, ambiance = ambiance },
+                new LieuEnScene { nom = ORGUES, morceau = morceauDesOrgues, ambiance = ambianceDesOrgues },
+            };
         }
 
         public override void Setup()
@@ -157,6 +184,7 @@ namespace Larsen.Tests
             run.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(CHEMIN_DE_LA_RUN);
             Assert.That(run.fichier, Is.Not.Null, "le fichier de run du jeu n'est pas à " + CHEMIN_DE_LA_RUN);
             run.salles = SallesLivrees();
+            run.lieux = LieuxLivres();
             run.salle = salle;
             run.heros = controle;
             run.horloge = horloge;

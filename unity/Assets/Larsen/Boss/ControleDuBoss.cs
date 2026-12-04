@@ -10,8 +10,9 @@ namespace Larsen
     // Le boss en scène : il joue ce que le cœur décide (`CombatDuBoss`, sur le plan du fichier de boss) et ne décide ni
     // une attaque, ni un temps, ni une phase.
     //   - Le cercle du boss, dessiné au sol à la mesure et à la matière froide du cercle de départ de la salle, se voit
-    //     tant que la run n'est pas partie (sans run lue : tant que la salle attend). Y entrer change de morceau (celui du
-    //     boss), pose le corps du boss au point d'arrivée, tourné vers le héros, et retire le cercle de départ de la salle.
+    //     tant que la run n'est pas partie et que son lieu choisi a un boss (sans run lue : tant que la salle attend). Y
+    //     entrer change de morceau (celui du boss), pose le corps du boss au point d'arrivée, tourné vers le héros, et
+    //     retire le cercle de départ de la salle.
     //     La porte du boss de la run l'engage de même (`Engager`), le cercle caché.
     //   - Chaque lecture (`Synchroniser`) donne au cœur le temps de l'horloge audio, la section que le morceau fait
     //     entendre et le premier temps de la mesure où elle a commencé. Elle passe avant tout appel au cœur, le coup du héros
@@ -51,7 +52,7 @@ namespace Larsen
         public HorlogeDuMorceau horloge;
         [Tooltip("la salle de l'arène : son cercle de départ donne la mesure du cercle du boss, et le boss le retire")]
         public ControleDeLaSalle salle;
-        [Tooltip("la run : le cercle du boss ne se voit que tant qu'elle n'est pas partie")]
+        [Tooltip("la run : le cercle du boss ne se voit que tant qu'elle n'est pas partie, et que son lieu choisi a un boss")]
         public ControleDeLaRun run;
         [Tooltip("le centre du cercle du boss, au sol")]
         public Transform cercle;
@@ -122,15 +123,15 @@ namespace Larsen
             }
         }
 
-        // Le cercle peut se voir et s'ouvrir : aucun combat, la run pas partie (sans run lue, la salle en attente), le héros
-        // debout.
+        // Le cercle peut se voir et s'ouvrir : aucun combat, la run pas partie et son lieu choisi a un boss (sans run lue, la
+        // salle en attente), le héros debout.
         public bool CercleOuvert
         {
             get
             {
                 if (!Preparer() || combat != null || heros.Tombe) return false;
                 bool avecRun = run != null && run.Plan != null;
-                return avecRun ? !run.Partie : salle.Etat == EtatDeLaSalle.Attente;
+                return avecRun ? !run.Partie && run.BossDuLieuSeJoue : salle.Etat == EtatDeLaSalle.Attente;
             }
         }
 
