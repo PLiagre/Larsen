@@ -2694,10 +2694,11 @@ attaque, ni un temps, ni une phase.
     combat : les échantillons du morceau du boss joués depuis l'entrée, sans ceux
     passés combat suspendu, jusqu'à la chute.
 - **La relance** (« Repartir », ou la relance après une mort). Elle remet le boss
-  avant la salle : son corps et ses zones sont retirés, le morceau des salles
-  revient, et son cercle se revoit. La salle rend alors son cercle de départ. Les
-  deux cercles et le morceau des salles sont là en moins de cinq secondes,
-  changement de morceau compris.
+  avant la salle : son corps et ses zones sont retirés, le morceau du lieu choisi
+  revient (celui des salles à la fonderie), et son cercle se revoit si le lieu a
+  un boss. La salle rend alors son cercle de départ. Les deux cercles et le
+  morceau du lieu sont là en moins de cinq secondes, changement de morceau
+  compris.
 - **L'habillage.** Le Studio habille le boss par son nom au catalogue, « boss »
   (`HabilleurStudio`), comme un ennemi : ses formes simples s'éteignent sous le
   modèle. Aujourd'hui `assets/catalogue.json` est vide, et il reste fait de formes
@@ -2995,7 +2996,7 @@ celles du premier boss (147, 1175 et 49 Hz).
 - Que le passage d'une section à l'autre se sente comme un palier du combat, et
   que le chancellement laisse respirer sans ennuyer.
 - Que 1 100 points se vident en un combat qui tient dans le morceau sans traîner.
-- Tomber, et se retrouver devant les deux cercles, le morceau des salles revenu,
+- Tomber, et se retrouver devant les deux cercles, le morceau du lieu revenu,
   en moins de cinq secondes.
 
 ## Le combo et les couches
@@ -3401,8 +3402,9 @@ Le morceau que joue le boss : de synthèse, en quatre sections de quatre mesures
 150 battements par minute. Le jeu sait passer du morceau des salles à celui du
 boss et en revenir sans perdre le temps. C'est le boss qui le demande : le héros
 qui entre dans son cercle fait passer au morceau du boss, chaque part vidée
-demande la section suivante, et la relance ramène le morceau des salles (« Le boss
-en scène »).
+demande la section suivante, et la relance ramène le morceau du lieu choisi,
+celui des salles quand le lieu n'a pas le sien (« Le boss en scène », « Les
+lieux en scène »).
 
 ### Le morceau en sections
 
@@ -3506,12 +3508,24 @@ en scène »).
   changement garde les temps de ses vagues sur l'ancien morceau, qui ne valent
   rien sur le nouveau ; un coup d'ennemi en cours garde aussi le temps de sa
   frappe sur l'ancien morceau. En jeu, le changement ne se fait qu'à l'entrée
-  dans le cercle du boss, la salle en attente et sans ennemi, et le retour qu'à la
-  relance, après la remise du boss (« Le boss en scène ») : aucune vague ni aucun
-  coup en cours ne traverse le changement.
+  dans le cercle du boss et au choix du lieu (« Les lieux en scène »), la salle en
+  attente et sans ennemi, et le retour qu'à la relance, après la remise du boss
+  (« Le boss en scène ») : aucune vague ni aucun coup en cours ne traverse le
+  changement.
 - **Le retour au morceau des salles** le fait repartir `delaiDuDepart` plus loin,
   sur une horloge neuve : la relance après le boss, qui le demande, compte ce délai
   dans ses cinq secondes (« La mort et la relance »).
+- **Le morceau du lieu.** Le lieu choisi fait jouer son morceau, en sections, ou
+  celui des salles quand il n'en a pas (`ChoisirLeMorceauDuLieu`). Au lancement, le
+  morceau du lieu est le premier programmé : choisi après le départ du morceau
+  mais avant son premier échantillon, le morceau repart dessus, sans changement de
+  morceau. Une fois qu'un morceau a fait entendre un échantillon, le choix passe
+  par le changement de morceau : le nouveau part `delaiDuDepart` plus loin, sur
+  une horloge neuve, le combo gardé, rien de jugé avant son premier échantillon.
+  **Après le boss, le morceau revient à celui du lieu**
+  (`RevenirAuMorceauDuLieu`), et non plus toujours à celui des salles. Pendant le
+  combat du boss, le morceau du boss n'est pas touché. Un fichier de run sans
+  lieu laisse le morceau tel quel.
 
 ### Les réglages du morceau du boss
 
@@ -3588,7 +3602,7 @@ joue la première aux mesures 1 et 3, la seconde aux mesures 2 et 4.
 
 Le morceau du second lieu, les Orgues, existe en données : `MorceauDesOrgues.asset`,
 une recette que le cœur fabrique comme celle du boss (`MorceauEnSections`), et
-qu'aucun contrôle ne joue encore.
+que joue le lieu des Orgues, dès qu'il est choisi (« Les lieux en scène »).
 
 - **100 battements par minute**, plus lent et plus lourd que le boss : un temps de
   0,6 s, soit 26 460 échantillons à 44 100 par seconde et 28 800 à 48 000, deux
@@ -3843,6 +3857,12 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   la porte de la run, puis vaincu, jusqu'à la remise) ; sinon la halte quand la
   run y est ; sinon la salle. Un boss vaincu garde donc son ambiance jusqu'à la
   relance : à revoir à la démo.
+- **Ces trois ambiances sont celles du lieu choisi.** Quand la run lit un fichier à
+  lieux, les réglages sont ceux de la place du lieu choisi (« Les lieux en
+  scène ») : ceux de l'arène à la fonderie, ceux des Orgues aux Orgues. À la
+  première lecture, ils sont posés sans fondu ; quand le lieu change, la nouvelle
+  ambiance arrive par le fondu, depuis ce qui se voyait. Un fichier de run sans
+  lieu laisse les réglages de la scène.
 - **Au boss, la couleur de la lumière est la teinte de la section que le morceau
   fait entendre** (couplet, refrain, pont, final), lue sur le plan des sections à
   l'échantillon joué, jamais la section seulement demandée ; la première avant le
@@ -3850,7 +3870,8 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
 - **Le passage d'un lieu ou d'une teinte à l'autre est un fondu** : couleurs et
   intensité passent en `dureeDuFondu`, compté sur l'horloge audio, jamais sur les
   images. Un fondu interrompu repart de ce qui se voyait.
-- **La relance rend l'ambiance de la salle tout de suite**, sans fondu.
+- **La relance rend l'ambiance de la salle du lieu choisi tout de suite**, sans
+  fondu.
 - **Toutes les couleurs sont froides ou rouille**, jamais dans la famille de la
   couleur du danger, au repos comme au sommet du battement.
 
@@ -3863,12 +3884,14 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
 - **Le premier temps de la mesure porte `accentDeLaMesure` en plus** : l'amplitude y
   vaut `amplitudeDuBattement` × (1 + `accentDeLaMesure`). Les temps se comptent
   depuis le premier du morceau qui joue, avec les temps par mesure de ce morceau :
-  ceux des couches pour le morceau des salles, ceux du morceau en sections au boss.
+  ceux des couches pour le morceau des salles, ceux du morceau en sections au boss
+  et aux Orgues.
 - **Il fait monter de sa part** l'intensité de la lumière, l'éclairage ambiant et
   la lueur du décor : ×(1 + battement).
 - **Rien ne bat sans morceau**, ni avant le premier échantillon d'un morceau.
 - **Il ne garde rien d'une image à l'autre** : il suit le changement de morceau dès
-  le premier temps du nouveau, à son tempo (120 puis 150 battements par minute).
+  le premier temps du nouveau, à son tempo (120 puis 150 battements par minute, ou
+  100 aux Orgues).
 
 ### Le plafond
 
@@ -3932,8 +3955,10 @@ manette en main.
 ### L'ambiance des Orgues
 
 L'ambiance du second lieu existe en données : `unity/Assets/Larsen/Ambiance/AmbianceDesOrgues.asset`,
-du type de celle de l'arène (`ReglagesDeLAmbiance`). Aucun contrôle de la scène ne la
-pose encore : elle est prête pour le lieu, et ses preuves tournent déjà sur l'asset.
+du type de celle de l'arène (`ReglagesDeLAmbiance`). Le lieu des Orgues la pose dès
+qu'il est choisi, en fondu (`dureeDuFondu`, compté sur l'horloge audio) depuis ce
+qui se voyait, et sans fondu au lancement quand c'est le lieu enregistré (« Les
+lieux en scène »).
 
 - **Vert-de-gris et cuivre pâle.** Les lumières et les quatre teintes de section sont
   un vert bleuté pâle, comme une patine de cuivre : la halte est plus douce (moins
@@ -3990,7 +4015,8 @@ pose encore : elle est prête pour le lieu, et ses preuves tournent déjà sur l
     simulée, le sommet tombe sur chaque temps à une image près, le temps vrai
     calculé en décimal depuis le tempo ; rien ne bat avant le premier échantillon ;
     le battement suit le boss dès son premier temps, et jugé au tempo des salles il
-    ne tomberait plus ; un relevé sans aucun temps échoue, et un battement en retard
+    ne tomberait plus ; aux Orgues choisis, il suit leur morceau dès son premier
+    temps, à 100 battements par minute ; un relevé sans aucun temps échoue, et un battement en retard
     de deux images est vu ; l'amplitude ne dépasse jamais le plafond sur une
     minute, et un plafond abaissé est atteint sans être dépassé ;
   - `AmbianceDeLAreneTests` : la salle en combat, la halte à la halte, le boss dès
@@ -5029,20 +5055,22 @@ n'y a aucun chargement. Elle remet à leur état de départ :
   (`EquipementDuHeros.PorterLesGardes`), après la remise du combo : le plafond
   des couches vaut les couches sans objet (2) plus les siennes, et le morceau
   fait entendre son aperçu, dès son premier échantillon quand la relance revient
-  au morceau des salles. Sans objet porté à la chute, ou avec un fichier de run
+  au morceau du lieu. Sans objet porté à la chute, ou avec un fichier de run
   sans ligne `garde`, rien ne revient et le plafond est 2. La première salle de
   la run suivante redonnera un objet au moins rare (« La run ») ;
 - la bourse : vide, le compteur à « 0 cuivre » ;
 - le seuil : l'objet qui y restait disparaît ;
-- le boss, remis avant la salle : son corps et ses zones retirés, le morceau des
-  salles revenu s'il avait été quitté, son cercle de nouveau visible ; la salle
-  remise rend son cercle de départ (« Le boss en scène »).
+- le boss, remis avant la salle : son corps et ses zones retirés, le morceau du
+  lieu choisi revenu s'il avait été quitté, son cercle de nouveau visible quand
+  le lieu a un boss ; la salle remise rend son cercle de départ (« Le boss en
+  scène », « Les lieux en scène »). Le lieu choisi reste, et avec lui son
+  morceau et son ambiance.
 
 **Cinq secondes au plus**, de la chute au premier geste possible, pour un
 joueur qui valide dès que l'écran le lit : le délai avant la relance, plus la
 relance elle-même, clôture de la run, enregistrement du fichier du joueur et
 objet gardé rendu compris, qui se compte en millisecondes.
-Après une mort au boss s'y ajoute le départ du morceau des salles,
+Après une mort au boss s'y ajoute le départ du morceau du lieu,
 `delaiDuDepart` (0,2 s) : 0,6 + 0,2 s, et la relance. `Relance` mesure ce que
 chacune a coûté, en temps réel.
 
@@ -5051,17 +5079,17 @@ quel que soit le combo, au début de la mesure qui suit : la mort s'entend. La
 relance ne le fait pas repartir de son début : il faudrait un silence jusqu'à
 la mesure suivante, pendant lequel aucun geste ne pourrait être jugé. Le
 premier geste du héros relevé se juge sur la même horloge. **Au boss, c'est
-autre chose** : la relance quitte le morceau du boss pour celui des salles, qui
-repart sur une horloge neuve (« Le changement de morceau ») ; avant son premier
+autre chose** : la relance quitte le morceau du boss pour celui du lieu choisi
+(celui des salles à la fonderie), qui repart sur une horloge neuve (« Le changement de morceau ») ; avant son premier
 échantillon, aucun geste n'est jugé, et chacun garde son effet.
 
 **Tomber au boss de la run.** Le héros qui tombe face au boss que la run a
 engagé par sa porte clôt la run comme une chute en salle (`Run.Mourir`) : l'écran
 de mort dit « Au boss » à la place du rang de la salle, et la relance vide la
 bourse et les cases (sauf celle de l'objet gardé), retire le boss, rend le cercle
-de départ de la première salle et revient au morceau des salles. De la chute au
+de départ de la première salle et revient au morceau du lieu choisi. De la chute au
 premier geste devant la
-première salle, il faut moins de cinq secondes, le départ du morceau des salles
+première salle, il faut moins de cinq secondes, le départ du morceau du lieu
 compris.
 
 **La porte franchie n'est pas une relance** : elle mène à la salle suivante de
@@ -5073,7 +5101,7 @@ garde tout, et ne relance rien.
 **À la chute du boss de la run**, l'écran de fin (« La run en scène ») ramène à
 la première salle par la même relance : la run finie est close sans rien perdre
 de plus, et la suivante part du cercle, la bourse vide et les cases aussi, sauf
-celle de l'objet gardé, sur le morceau des salles.
+celle de l'objet gardé, sur le morceau du lieu choisi.
 
 **L'objet gardé.** Le fichier de run du jeu a sa ligne `garde 1` : à la fin d'une
 run (le héros tombé en salle ou au boss, ou la run finie), le héros garde un des
@@ -5212,8 +5240,8 @@ repartir, ou trop court pour lire ce qui l'a fait tomber ; si relancer par le
 bouton du dash lui a fait faire un geste en se relevant ; si le morceau qui
 retombe à sa première couche sans s'arrêter lui convient, ou s'il attendait un
 vrai redémarrage ; si l'écran sombre cache trop l'endroit où il est tombé. Il se
-laisse aussi tomber au boss, par son cercle ou au bout de la run, lit « Au boss »,
-relance, et se retrouve devant les deux cercles, le morceau des salles revenu, la
+laisse aussi tomber au boss de la fonderie, par son cercle ou au bout de la run, lit « Au boss »,
+relance, et se retrouve devant les deux cercles, le morceau du lieu revenu, la
 bourse vide, les cases aussi sauf celle de l'objet gardé.
 
 ## Le butin
@@ -5701,18 +5729,23 @@ Le jeu enregistre l'état du joueur (« Le répertoire ») dans le fichier du jo
   la nomme ; un objet gardé au-delà de ce que le fichier de run laisse garder
   reste connu sans être gardé, et le journal le dit ; **une contrainte que le
   fichier de run ne déclare plus est ignorée**, et le journal la nomme, comme un
-  objet disparu. Le reste se juge par le cœur, avec le fichier de run, sans rien
+  objet disparu. **La ligne `lieu <nom>` dit le lieu choisi** : absente ou abîmée,
+  c'est le premier lieu du fichier de run ; **un lieu que le fichier de run ne
+  déclare plus est ignoré**, et le journal le nomme (`SAUVEGARDE : …`), comme une
+  contrainte disparue : la run part du premier lieu, et le reste du fichier se lit.
+  Le reste se juge par le cœur, avec le fichier de run, sans rien
   corriger en silence. **Un fichier d'avant les victoires et les contraintes**
   (sans ligne `victoires` ni `contrainte`) se lit tel quel : son répertoire et
-  son objet gardé restent, 0 victoire, aucune contrainte.
+  son objet gardé restent, 0 victoire, aucune contrainte, le premier lieu.
 - **L'écriture**, à chaque rencontre, à chaque choix et à chaque contrainte : à
   l'image où la run entre dans une halte (le répertoire du départ grandi des
   objets que l'étal fait rencontrer, avec l'objet gardé du départ : quitter en
   pleine run garde celui d'avant), à l'image où la fin de la run est notée (le
   choix d'office), à chaque changement du choix, à la relance (l'état de la run
-  suivante), et à chaque contrainte prise ou laissée avant le cercle. Tout ce qui
-  s'écrit pendant une run ou à sa fin garde les victoires et les contraintes du
-  départ ; **la victoire s'écrit à l'image où le boss de la run tombe**, avant la
+  suivante), à chaque contrainte prise ou laissée avant le cercle, et à chaque
+  changement de lieu à la borne (« Les lieux en scène »). Tout ce qui
+  s'écrit pendant une run ou à sa fin garde les victoires, les contraintes et le
+  lieu du départ ; **la victoire s'écrit à l'image où le boss de la run tombe**, avant la
   relance : quitter le jeu sur l'écran de fin la garde. Le dossier se crée s'il
   manque ; un fichier qui ne s'écrit pas est dit au journal, et le jeu continue.
 
@@ -6908,11 +6941,22 @@ place, sans chargement.
   scène relie un boss qui se joue, nommé comme son fichier de boss** ; sinon il
   est refusé de même (`RUN : …`, en nommant le boss), pour que la run ne mène
   jamais à une porte que la scène ne sait pas jouer.
+- **Le lieu.** `ControleDeLaRun.lieux` donne à chaque lieu du fichier sa place dans
+  la scène : son nom, son morceau en sections (aucun : le morceau des salles) et
+  son ambiance. Un fichier à lieux dont un lieu n'a pas de place, ou pas
+  d'ambiance, ou dont deux places portent le même nom, est refusé (`RUN : …`),
+  comme une salle qu'aucun fichier ne porte, qui reste refusée lieux confondus.
+  La run part dans le lieu que l'état du joueur porte, le premier sans choix, et
+  le cœur ne tire que les salles de ce lieu. Partie à la fonderie, elle est, graine
+  pour graine, la run d'avant les lieux. Le bandeau dit « Salle n sur 12 » sur le
+  lieu choisi. La relance garde le lieu : la run suivante part dans le même, et
+  le cercle « boss » se revoit seulement si ce lieu a un boss. Le choix du lieu, sa borne, son morceau et sa lumière sont dans
+  « Les lieux en scène ».
 - **Le départ.** La première salle attend dans son cercle, comme une salle seule.
   À l'image où le héros y entre, la run part : **sa graine est le nombre
   d'échantillons joués à cet instant sur l'horloge audio**, par tous les
   morceaux depuis son départ. Ce compte ne revient jamais en arrière, même quand
-  le morceau des salles repart après celui du boss : la run suivante part
+  le morceau du lieu repart après celui du boss : la run suivante part
   toujours sur une graine neuve. La salle charge la
   première salle que le cœur a tirée pour cette graine et s'ouvre sur le temps
   suivant. La run part de l'état du joueur (« Le fichier du joueur ») : ce que
@@ -6922,7 +6966,7 @@ place, sans chargement.
   gain de la salle, plus celui du cuivre si sa porte promettait du cuivre), tire
   l'objet promis et le pose sur le seuil (« Le seuil »), tire les portes
   suivantes et les ouvre : deux, une seule vers la halte après la dernière salle
-  d'une série, la douzième comprise (sans boss dans le plan, une seule vers la fin
+  d'une série, la douzième comprise (sans boss dans le lieu, une seule vers la fin
   après elle), une seule vers le cuivre quand il ne reste que lui.
 - **La porte franchie** fait passer la run par cette porte : l'objet laissé sur
   le seuil disparaît, le héros est posé à sa place de départ, et la salle
@@ -6982,7 +7026,8 @@ place, sans chargement.
   du facteur de vie de la run sous « ennemis endurcis ». Si le boss ne s'engage
   pas, la scène le dit au journal (`RUN : …`).
 - **Le cercle « boss »** de l'arène reste, pour affronter le boss sans la run,
-  tant que la run n'est pas partie.
+  tant que la run n'est pas partie, **si le lieu choisi a un boss**
+  (`ControleDuBoss.CercleOuvert`) : aux Orgues, il est caché et n'engage rien.
 - **La mort** clôt la run (« La mort et la relance »), au boss aussi
   (`Run.Mourir`) : la suivante repart du cercle de la première salle, la bourse
   vide et les cases aussi, sauf celle de l'objet gardé, sur une graine neuve.
@@ -7011,8 +7056,9 @@ place, sans chargement.
   rangée ; chaque choix s'enregistre. La relance (`Abandonner`) le fait garder par
   le cœur (`Run.Garder`), et l'état qui en sort est celui de la run suivante.
 - **La fin.** La run est finie à la chute du boss que la run a engagé
-  (`Run.VaincreLeBoss`) ; sans boss dans le plan, après la dernière porte, comme
-  avant. Le boss vaincu ne donne rien de plus que l'écran de fin et **une
+  (`Run.VaincreLeBoss`) ; sans boss dans le lieu (les Orgues), après la dernière
+  porte, comme avant : l'écran « Run finie » sans « Boss vaincu », et aucune
+  victoire. Le boss vaincu ne donne rien de plus que l'écran de fin et **une
   victoire**, que l'état du joueur compte à l'image de sa chute : la fin y est
   notée, et le fichier du joueur l'enregistre avant la relance. Celui d'un boss
   engagé par son cercle ne finit aucune run et ne compte aucune victoire. À la fin, l'écran de fin
@@ -7030,24 +7076,41 @@ place, sans chargement.
 ### Le fichier de run du jeu
 
 `unity/Assets/Larsen/Run/RunDuJeu.txt`, que le build embarque, au format du
-fichier d'essai, dont il reprend les chiffres : trois séries de quatre salles,
-trois haltes, 10 cuivre par salle nettoyée, 30 de plus derrière une porte
-« cuivre », et les prix 20, 45 et 90. Chaque série nomme les quatre salles livrées
-de sa série (« Les douze salles de la run ») et les joue toutes, dans l'ordre que
-le cœur tire pour la graine. Il a sa ligne `boss BossDuJeu` : le boss est nommé
-par son fichier (`unity/Assets/Larsen/Boss/BossDuJeu.txt`), comme une salle, et la
-run le joue après sa troisième halte. Un test garde le fichier accepté avec les
-douze fichiers de salle et le boss du jeu, et ses chiffres, `garde` compris,
-égaux à ceux du fichier d'essai. Il a sa ligne `garde 1`, comme l'essai : le
-héros garde un objet de ceux qu'il porte à la fin d'une run. Le nom `BossDuJeu`
-est à revoir avec le propriétaire : le fichier d'essai du cœur nomme son boss
-`hurleur-de-fonte`.
+fichier d'essai à lieux, dont il reprend les chiffres : deux lieux, la fonderie
+puis les orgues, chacun de trois séries de quatre salles, 10 cuivre par salle
+nettoyée, 30 de plus derrière une porte « cuivre », et les prix 20, 45 et 90.
+**Les gains, les prix, `garde 1`, les contraintes et les lignes de butin sont
+communs aux deux lieux** : le héros garde un objet de ceux qu'il porte à la fin
+d'une run, où qu'elle ait été jouée. Chaque série nomme les quatre salles livrées
+de sa série (« Les douze salles de la run », « Les douze salles des Orgues ») et
+les joue toutes, dans l'ordre que le cœur tire pour la graine.
 
-| série | salles jouées | salles nommées |
-|---|---|---|
-| 1 | 4 | `serie-1-salle-1` à `serie-1-salle-4` |
-| 2 | 4 | `serie-2-salle-1` à `serie-2-salle-4` |
-| 3 | 4 | `serie-3-salle-1` à `serie-3-salle-4` |
+- **`lieu fonderie`** reprend les trois séries de `Salles/Run/` et la ligne
+  `boss BossDuJeu`, inchangées : le boss est nommé par son fichier
+  (`unity/Assets/Larsen/Boss/BossDuJeu.txt`), comme une salle, et la run le joue
+  après sa troisième halte. Trois haltes.
+- **`lieu orgues`** a trois séries de quatre, `orgues-1-1` à `orgues-3-4`, les douze
+  salles de `Salles/Orgues/`, **sans boss** : la run aux Orgues finit après la
+  douzième salle, par la porte « fin » et l'écran « Run finie », sans « Boss
+  vaincu » et sans victoire. Deux haltes.
+
+Un test garde le fichier accepté avec les vingt-quatre fichiers de salle et le boss
+du jeu, et le compare à `coeur/runs/essai-lieux.txt` : les deux mêmes lieux, dans le
+même ordre, chaque série jouant autant de salles que celle de l'essai ; la
+fonderie a le boss du jeu et trois haltes, comme le lieu d'essai ; les Orgues n'ont
+pas encore de boss (l'essai en a un, le sonneur), donc deux haltes ; le reste,
+gains, prix, `garde`, contraintes et poids du butin, est égal à l'essai. Le nom
+`BossDuJeu` est à revoir avec le propriétaire : le fichier d'essai du cœur nomme
+son boss `hurleur-de-fonte`.
+
+| lieu | série | salles jouées | salles nommées |
+|---|---|---|---|
+| `fonderie` | 1 | 4 | `serie-1-salle-1` à `serie-1-salle-4` |
+| `fonderie` | 2 | 4 | `serie-2-salle-1` à `serie-2-salle-4` |
+| `fonderie` | 3 | 4 | `serie-3-salle-1` à `serie-3-salle-4` |
+| `orgues` | 1 | 4 | `orgues-1-1` à `orgues-1-4` |
+| `orgues` | 2 | 4 | `orgues-2-1` à `orgues-2-4` |
+| `orgues` | 3 | 4 | `orgues-3-1` à `orgues-3-4` |
 
 Il reprend aussi les quatre contraintes et les trois lignes de meilleur butin du
 fichier d'essai (« Les contraintes »), aux mêmes chiffres et dans le même
@@ -7115,6 +7178,109 @@ prend ou les laisse (« Les contraintes »).
   son effet et le butin qu'elle ajoute ; la pause dit, sur une rangée, les
   contraintes prises (« La carte, les cases et la pause »).
 
+### Les lieux en scène
+
+`BorneDesLieux` (`unity/Assets/Larsen/Run/`) dresse devant le cercle une borne qui
+mène au lieu suivant du fichier de run, et le bouton d'équipement y change de lieu
+(« Le fichier de run du jeu », « La run en scène »). Le lieu choisi s'entend et se
+voit tout de suite : son morceau, son ambiance, ses salles. Les Orgues sont le
+second lieu, à 100 battements par minute.
+
+- **Quand.** La borne se dresse tant que le joueur peut changer de lieu
+  (`ControleDeLaRun.PeutChangerDeLieu`) : le fichier de run a au moins deux lieux,
+  la run n'est pas partie, aucun boss n'est engagé, vaincu compris jusqu'à sa
+  remise. Elle se dresse avec ou sans victoire. Elle se retire à l'image où la run
+  part ou où le boss s'engage, et revient à la relance.
+- **Où.** À `distanceDeLaBorne` devant la place de départ du héros, vers les
+  portes, et `decalageDeLaBorne` à droite pour qui regarde les portes, au sol du
+  cercle de départ (`BorneDesLieux.Place`).
+- **Comment elle se voit.** Un fût (`largeurDeLaBorne`, `hauteurDeLaBorne`) coiffé
+  d'une tête (`largeurDeLaTete`, `hauteurDeLaTete`), sans collision ni ombre
+  portée, dans deux couleurs froides, jamais celle du danger. Depuis la place de
+  départ, aux quatre tailles d'écran, elle se voit en entier, sous aucun écran,
+  sans couper ni couvrir à l'œil les deux cercles, sans couper les pierres, le
+  mannequin ni l'étal. Le héros à sa place de départ ne l'a pas à portée, et
+  aucune pierre n'est à moins de deux fois `rayonDuButin` d'elle : un même appui ne
+  change pas de lieu et ne prend pas une contrainte à la fois.
+- **Le bouton.** Le héros à plat à `rayonDuButin` au plus de la borne l'a à portée.
+  Le bouton d'équipement, le même qu'au seuil, pressé à cette image passe au lieu
+  suivant, à tour de rôle dans l'ordre du fichier (`ControleDeLaRun.ChangerDeLieu`) :
+  une note de synthèse sonne tout de suite (`frequenceDeLaNoteDeLaBorne`), et le
+  fichier du joueur enregistre le lieu (« Le fichier du joueur »). Hors de portée,
+  sous la pause, combat suspendu ou héros tombé, il ne fait rien. Ce n'est pas un
+  geste : ni combo, ni ultime.
+- **Ce qu'on en lit à l'écran.** La carte, devant la borne, a deux lignes : le lieu
+  où elle mène (« orgues ») et les touches (« B | F : changer de lieu »). Le seuil,
+  l'étal et les pierres passent devant elle.
+- **Le temps du lieu.** Le lieu choisi remplace le morceau par le changement de
+  morceau (« Le changement de morceau ») : `delaiDuDepart` plus loin, sur une
+  horloge neuve, le combo gardé, rien de jugé avant son premier échantillon. **Aux
+  Orgues, tout ce qui se compte en temps** (vagues, annonces, répit, battement,
+  anneau, érosion du combo) **se lit sur leur morceau**, à 100 battements par
+  minute. Après le boss, le morceau revient à celui du lieu
+  (`RevenirAuMorceauDuLieu`) ; pendant le combat du boss, il n'est pas touché. Au
+  lancement, le lieu enregistré est là dès la première note : son morceau est le
+  premier programmé. Un fichier de run sans lieu laisse le morceau tel quel.
+- **La lumière du lieu.** L'ambiance du lieu choisi arrive en fondu, `dureeDuFondu`
+  compté sur l'horloge audio, depuis ce qui se voyait (« L'ambiance »). Au
+  lancement, elle est posée sans fondu.
+- **La relance** rend le morceau et l'ambiance du lieu choisi, en moins de cinq
+  secondes, changement de morceau compris (la relance, `delaiAvantLaRelance` et
+  `delaiDuDepart`), et garde le lieu.
+- **Les pierres des contraintes ne changent pas** : ce qui est pris vaut dans les
+  deux lieux (« Les contraintes en scène »).
+
+**Ce que le propriétaire essaie manette en main.** Il change de lieu à la borne,
+frappe le mannequin au nouveau tempo, entre dans le cercle et joue la première
+série des Orgues. Il dit si le tempo plus lent se sent dès le mannequin ; si
+l'annonce d'un temps du rôdeur se lit ; si le mortier pousse à venir au contact ;
+si la lumière laisse les zones lisibles.
+
+**À revoir à la démo** :
+
+- les deux lieux sont ouverts d'emblée : fermer les Orgues derrière le premier
+  boss serait une règle de plus ;
+- on choisit le lieu par une borne plutôt que par un cercle de plus ;
+- les noms « fonderie » et « orgues » ;
+- la place de la borne : à droite du héros, devant lui.
+
+**Ses preuves.** Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
+
+- `LieuxEnSceneTests` : changer de lieu passe au suivant à tour de rôle et
+  l'enregistre ; le lieu ne change ni la run partie, ni le boss engagé ; partie aux
+  Orgues, la run ne charge que leurs salles et finit sans boss ; partie à la
+  fonderie, elle est, graine pour graine, celle d'avant les lieux ; un lieu qui ne
+  peut pas se jouer est refusé et le cercle ne lance rien ; le fichier du joueur
+  relu rend le lieu choisi, et un lieu inconnu est ignoré et dit au journal ; aux
+  Orgues, le cercle du boss est caché et n'engage rien ; choisir les Orgues fait
+  jouer leur morceau à 100 battements par minute ; une vague des Orgues entre sur le
+  temps de sa donnée, compté sur leur morceau ; leur lumière arrive en fondu sur
+  l'horloge audio ; au lancement, les Orgues sont là dès la première note, que la
+  run soit lue avant ou non ; tombé aux Orgues, la relance rend leur morceau et leur
+  ambiance ;
+- `BorneDesLieuxTests` : la borne se dresse à sa place sans victoire, hors de portée
+  du départ ; à portée, le bouton change de lieu, fait sonner sa note et
+  l'enregistre ; il ne fait rien dans les autres cas ; la borne se retire boss
+  engagé ou run partie et revient à la relance ; devant elle, la carte dit le lieu
+  où elle mène et le change avec le bouton ; les entrées coupées la cachent ; la run
+  partie, elle ne dit plus rien où se tenait la borne ;
+- `MorceauDuLieuTests` : choisi avant le départ, le morceau du lieu part dès la
+  première note ; choisi avant le premier échantillon, le morceau repart dessus ;
+  choisi en cours, le morceau change et ses temps sont les siens ; après le boss, il
+  revient à celui du lieu ; sans les couches, le morceau des salles part à la place
+  du lieu ;
+- `PlaceDesEcransDeLaRunTests` : la borne se voit en entier aux quatre tailles
+  d'écran, sous aucun écran, sans couper ni couvrir les cercles, les pierres, le
+  mannequin, la place de départ ni l'étal ; sa carte tient dans la carte au plus
+  long nom de lieu ;
+- `BattementDeLAmbianceTests` : aux Orgues choisis, le battement suit leur morceau
+  dès son premier temps ;
+- `RunEnSceneTests` : le fichier de run du jeu est égal à `essai-lieux.txt`, ses
+  deux tableaux « contrainte » et « butin » égaux au fichier.
+
+La capture `-larsenScenario lieux`, regardée à l'œil : la borne dressée devant le
+cercle, sa carte, et le lieu choisi.
+
 ### La bourse à l'écran
 
 `BourseDuHeros` écrit « 40 cuivre » à `ecartALaDroiteDesCases` à droite des cases
@@ -7131,7 +7297,7 @@ l'interface.
 
 `MotsDesPortes` écrit, au-dessus de chaque porte ouverte que la run propose, son
 mot : « arme », « armure » ou « talisman » pour l'objet d'un emplacement,
-« cuivre », « halte », « boss » (vers le boss), « fin » (sans boss dans le plan).
+« cuivre », « halte », « boss » (vers le boss), « fin » (sans boss dans le lieu).
 La porte de gauche, à l'ouest, est la première que la run propose. Le mot est un
 fond de `largeurDUnMot` × `hauteurDUnMot`,
 centré sur le centre de la porte relevé de `hauteurDesMots` et projeté par la
@@ -7146,7 +7312,7 @@ mort.
 ### L'écran de fin
 
 `EcranDeFin` s'ouvre à l'image où la run est finie : la chute du boss que la run a
-engagé, et non une porte (sans boss dans le plan, la dernière porte). Il est sur le
+engagé, et non une porte (sans boss dans le lieu, la dernière porte). Il est sur le
 modèle de l'écran de mort, dans les tailles et les couleurs de la pause :
 
 - « Run finie » ;
@@ -7182,7 +7348,7 @@ mode boss, lu à l'ouverture :
   passés combat suspendu, en secondes entières arrondies vers le bas ;
 - « Meilleur combo : 37 » ;
 - le même bouton, « » Repartir », au même délai, par la même relance : le boss
-  remis, la salle en attente, les deux cercles, le morceau des salles.
+  remis, la salle en attente, les deux cercles, le morceau du lieu.
 
 Il se ferme quand la run n'est plus finie, ou que le boss n'est plus tombé : c'est
 la relance. Sans run finie ni boss tombé, rien ne l'ouvre. Ses lignes, avec ou sans
