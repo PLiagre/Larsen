@@ -515,7 +515,8 @@ namespace Larsen.Tests
         }
 
         // Tombé aux Orgues, le héros est relancé aux Orgues : leur morceau continue sans changer, leur ambiance est celle de
-        // leur salle tout de suite, le cercle de départ attend et celui du boss reste caché ; et de la chute au premier geste
+        // leur salle tout de suite, le cercle de départ attend et celui du boss reste caché, la borne est dressée et mène à
+        // la fonderie ; et de la chute au premier geste
         // (la relance, plus `delaiAvantLaRelance`, plus `delaiDuDepart`), moins de cinq secondes. La run suivante part aux
         // Orgues.
         [Test]
@@ -548,6 +549,17 @@ namespace Larsen.Tests
                 Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente));
                 Assert.That(salle.Cercle.enabled, Is.True, "la première salle ne montre pas son cercle");
                 Assert.That(boss.CercleOuvert, Is.False, "le cercle du boss se montre aux Orgues après la relance");
+                var borne = Poser(new GameObject("Borne d'essai")).AddComponent<BorneDesLieux>();
+                borne.reglages = reglagesDeLaRun;
+                borne.run = run;
+                borne.heros = controle;
+                borne.seuil = seuil;
+                borne.salle = salle;
+                borne.boss = boss;
+                borne.horloge = horloge;
+                borne.Actualiser();
+                Assert.That(borne.Dressee, Is.True, "la borne n'est pas dressée après la relance aux Orgues");
+                Assert.That(run.LieuSuivant, Is.EqualTo(FONDERIE), "la borne ne mène pas à la fonderie depuis les Orgues");
                 Assert.That(relance.DureeDeLaDerniereRelance, Is.GreaterThanOrEqualTo(0), "la relance n'est pas mesurée");
                 double total = relance.DureeDeLaDerniereRelance + reglages.delaiAvantLaRelance + temps.delaiDuDepart;
                 TestContext.WriteLine("relance " + relance.DureeDeLaDerniereRelance + " s + délai " + reglages.delaiAvantLaRelance + " s + départ du morceau " + temps.delaiDuDepart + " s");

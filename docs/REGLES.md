@@ -7253,9 +7253,20 @@ test garde ce tableau égal à l'asset.
 | rapport du partiel des notes des pierres | `rapportDuPartielDesPierres` | 1,5 × la note |
 | durée d'une note des pierres | `dureeDeLaNoteDesPierres` | 0,3 s |
 | volume d'une note des pierres | `volumeDeLaNoteDesPierres` | 0,5 de la pleine échelle |
+| de la place de départ à la borne des lieux, vers les portes | `distanceDeLaBorne` | 2 m |
+| de la place de départ à la borne des lieux, à droite pour qui regarde les portes | `decalageDeLaBorne` | 2,5 m |
+| largeur du fût de la borne, de chaque côté | `largeurDeLaBorne` | 0,45 m |
+| hauteur du fût de la borne | `hauteurDeLaBorne` | 1,3 m |
+| largeur de la tête de la borne, de chaque côté | `largeurDeLaTete` | 0,7 m |
+| hauteur de la tête de la borne | `hauteurDeLaTete` | 0,2 m |
+| note qui sonne quand le lieu change | `frequenceDeLaNoteDeLaBorne` | 523,25 Hz |
+| rapport du partiel de la note de la borne | `rapportDuPartielDeLaBorne` | 1,5 × la note |
+| durée de la note de la borne | `dureeDeLaNoteDeLaBorne` | 0,3 s |
+| volume de la note de la borne | `volumeDeLaNoteDeLaBorne` | 0,5 de la pleine échelle |
 
-Les couleurs du compteur, des mots des portes, du plateau de l'étal et des
-pierres, éteintes et allumées, sont froides, jamais celle du danger.
+Les couleurs du compteur, des mots des portes, du plateau de l'étal, des
+pierres, éteintes et allumées, et de la borne des lieux, son fût et sa tête,
+sont froides, jamais celle du danger.
 
 ### Ses preuves
 
