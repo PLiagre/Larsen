@@ -8,14 +8,19 @@ using Object = UnityEngine.Object;
 
 namespace Larsen
 {
-    // La carte de l'objet du seuil, des objets de l'étal de la halte et des pierres des contraintes : ce qui est au sol, ce
-    // qu'il ferait gagner, ce qu'il remplacerait, et le bouton qui l'équipe, ou la contrainte d'une pierre, son effet et le
-    // bouton qui la prend ou la laisse, sur une toile posée par-dessus le jeu, fabriquée par script au premier `Actualiser`
-    // et jamais posée dans la scène. Une carte fixe dans le coin bas droit, sur un fond plein.
+    // La carte de l'objet du seuil, des objets de l'étal de la halte, des pierres des contraintes et de la borne des lieux :
+    // ce qui est au sol, ce qu'il ferait gagner, ce qu'il remplacerait, et le bouton qui l'équipe, ou la contrainte d'une
+    // pierre, son effet et le bouton qui la prend ou la laisse, ou le lieu où la borne mène et le bouton qui y va, sur une
+    // toile posée par-dessus le jeu, fabriquée par script au premier `Actualiser` et jamais posée dans la scène. Une carte
+    // fixe dans le coin bas droit, sur un fond plein.
     //   - Elle se montre quand une place est posée sur le seuil et que le héros est à portée, ou, à la halte, quand le héros
-    //     est à portée d'une place de l'étal du marchand, ou, avant le cercle, quand il est à portée d'une pierre dressée ;
-    //     elle se cache sinon, quand les entrées du héros sont coupées (la pause, un écran) et quand le héros est tombé
-    //     (l'écran de mort). Le seuil passe avant l'étal, et l'un et l'autre avant les pierres.
+    //     est à portée d'une place de l'étal du marchand, ou, avant le cercle, quand il est à portée d'une pierre dressée ou
+    //     de la borne dressée ; elle se cache sinon, quand les entrées du héros sont coupées (la pause, un écran) et quand
+    //     le héros est tombé (l'écran de mort). Le seuil passe avant l'étal, l'un et l'autre avant les pierres, et les
+    //     pierres avant la borne.
+    //   - Devant la borne, deux lignes : le nom du lieu où elle mène, tel que le fichier de run l'écrit (« orgues »), puis
+    //     les touches du bouton d'équipement suivies de « changer de lieu » (« B | F : changer de lieu »). Le texte se
+    //     refait quand le lieu où la borne mène change : changer de lieu le met à jour tout de suite.
     //   - Devant une pierre, quatre lignes : le nom de la contrainte sans ses tirets (« coups lourds »), son effet chiffré lu
     //     dans le fichier de run (« +1 point par coup reçu »), « butin : 0 sur 3 » (les contraintes prises sur les lignes de
     //     butin du plan, au plus ce nombre) et les touches du bouton d'équipement tirées de ses liaisons, avec « prendre »
@@ -45,6 +50,7 @@ namespace Larsen
         const string LIGNE_DES_TOUCHES = "{0} : équiper";
         const string LIGNE_DU_PRIX = "{0} cuivre";
         const string LIGNE_DU_PRIX_RENDU = "rend {0} cuivre";
+        const string LIGNE_DES_TOUCHES_DE_LA_BORNE = "{0} : changer de lieu";
 
         public ButinDuSeuil seuil;
         public ReglagesDuButin reglages;
@@ -52,6 +58,8 @@ namespace Larsen
         public MarchandDeLaHalte marchand;
         [Tooltip("les pierres des contraintes : devant l'une d'elles, la carte dit la contrainte ; sans elles, jamais")]
         public PierresDesContraintes pierres;
+        [Tooltip("la borne des lieux : devant elle, la carte dit le lieu où elle mène ; sans elle, jamais")]
+        public BorneDesLieux borne;
 
         // Le nom d'une touche de lettre dans la disposition du joueur ; nul : celle du clavier courant.
         public Func<string, string> NomDeLaTouche { get; set; }
@@ -77,6 +85,10 @@ namespace Larsen
         bool devantLEtal;
         // La carte montrée décrit une pierre des contraintes.
         bool devantUnePierre;
+        // Ce que le texte de la borne dit : le lieu où elle mène ; nul hors de la borne.
+        string lieuEcrit;
+        // La carte montrée décrit la borne des lieux.
+        bool devantLaBorne;
 
         public Canvas Toile => toile != null ? toile.GetComponent<Canvas>() : null;
         // Le fond de la carte ; nul avant la fabrication.
@@ -93,6 +105,8 @@ namespace Larsen
         public bool DevantLEtal => Visible && devantLEtal;
         // La carte se voit et décrit la contrainte d'une pierre.
         public bool DevantUnePierre => Visible && devantUnePierre;
+        // La carte se voit et décrit le lieu où mène la borne.
+        public bool DevantLaBorne => Visible && devantLaBorne;
 
         bool Pret => seuil != null && seuil.heros != null && reglages != null;
 
@@ -199,13 +213,31 @@ namespace Larsen
             string place = null;
             if (libre && !auSeuil && marchand != null && marchand.Pose) place = marchand.EmplacementAPortee();
             Contrainte pierre = libre && !auSeuil && place == null ? ContrainteAPortee() : null;
-            bool montrer = auSeuil || place != null || pierre != null;
+            string lieu = libre && !auSeuil && place == null && pierre == null ? LieuDeLaBorne() : null;
+            bool montrer = auSeuil || place != null || pierre != null || lieu != null;
             devantLEtal = place != null;
             devantUnePierre = pierre != null;
+            devantLaBorne = lieu != null;
             if (pierre != null) EcrireLaPierre(pierre);
+            else if (lieu != null) EcrireLaBorne(lieu);
             else if (montrer) Ecrire(place);
             else ecrit = false;
             Montrer(montrer);
+        }
+
+        // Le nom du lieu où mène la borne dressée à portée du héros ; nul sans borne à portée, ou sans lieu où elle mène.
+        string LieuDeLaBorne() => borne != null && borne.Dressee && borne.APortee() ? borne.run.LieuSuivant : null;
+
+        // Écrit les deux lignes de la borne s'il n'est pas déjà celui du lieu où elle mène.
+        void EcrireLaBorne(string lieu)
+        {
+            if (ecrit && lieuEcrit == lieu) return;
+            texte = lieu + "\n" + string.Format(LIGNE_DES_TOUCHES_DE_LA_BORNE, Touches());
+            affichage.text = texte;
+            ecrit = true;
+            nouveauEcrit = false;
+            pierreEcrite = null;
+            lieuEcrit = lieu;
         }
 
         // La contrainte de la pierre dressée à portée du héros ; nulle sans pierre à portée.
@@ -228,6 +260,7 @@ namespace Larsen
             ecrit = true;
             nouveauEcrit = false;
             pierreEcrite = contrainte.Nom;
+            lieuEcrit = null;
             priseEcrite = prise;
             prisesEcrites = prises;
         }
@@ -249,12 +282,13 @@ namespace Larsen
             int prix = aLEtal ? marchand.PrixDe(place) : -1;
             bool rendu = aLEtal && marchand.Achete(place);
             bool nouveau = aLEtal && marchand.EstNouveau(place);
-            if (ecrit && pierreEcrite == null && ReferenceEquals(auSol, auSolEcrit) && ReferenceEquals(porte, porteEcrit) && emplacement == emplacementEcrit
+            if (ecrit && pierreEcrite == null && lieuEcrit == null && ReferenceEquals(auSol, auSolEcrit) && ReferenceEquals(porte, porteEcrit) && emplacement == emplacementEcrit
                 && prix == prixEcrit && rendu == renduEcrit && nouveau == nouveauEcrit) return;
             texte = string.Join("\n", Lignes(auSol, emplacement, porte, Touches(), prix, rendu, nouveau));
             affichage.text = nouveau ? Teinter(texte) : texte;
             ecrit = true;
             pierreEcrite = null;
+            lieuEcrit = null;
             nouveauEcrit = nouveau;
             auSolEcrit = auSol;
             porteEcrit = porte;

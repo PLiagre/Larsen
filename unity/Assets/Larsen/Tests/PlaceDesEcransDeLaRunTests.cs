@@ -30,8 +30,14 @@ namespace Larsen.Tests
     //   - Les pierres des contraintes, posées comme elles se posent (`PierresDesContraintes.Places`), le héros à sa place de
     //     départ : chaque pierre se voit en entier dans l'écran, sous aucun écran (carte comprise), sans couvrir le héros
     //     ni, à l'œil, les deux cercles (ses coins suivis le long du regard jusqu'au sol restent hors d'eux) ;
-    //     au sol, aucune ne coupe les deux cercles, le mannequin, la place de départ ni l'étal, ni n'est à portée dès la
-    //     place de départ. Une pierre posée sur un de ces obstacles est vue fautive.
+    //     au sol, aucune ne coupe les deux cercles, le mannequin, la place de départ, l'étal ni la borne des lieux, ni n'est à
+    //     portée dès la place de départ. Une pierre posée sur un de ces obstacles est vue fautive.
+    //   - La borne des lieux, posée comme elle se pose (`BorneDesLieux.Place`), le héros à sa place de départ : sa forme entière
+    //     (fût et tête, huit coins) se voit en entier dans l'écran, sous aucun écran (carte comprise), sans couvrir le héros
+    //     ni, à l'œil, les deux cercles ; au sol, son carré ne coupe ni les deux cercles, ni le mannequin, ni la place de
+    //     départ, ni l'étal, ni aucune pierre, elle n'est pas à portée dès la place de départ et aucune pierre n'est à portée en
+    //     même temps qu'elle (à plus de deux fois `rayonDuButin`). Une borne posée sur un de ces obstacles, au pied d'un cercle
+    //     ou contre une pierre est vue fautive. Sa carte, au plus long nom de lieu du fichier de run, tient dans sa place.
     //   - `Placer` est prouvée seule, sur de petits rectangles : le centre sur le point, ramené dans l'écran à la marge, descendu
     //     sous l'interface, faux quand rien ne tient.
     //   - L'écran de fin est un écran modal au milieu de l'image, comme celui de la mort : il couvre le héros, on ne lui
@@ -477,7 +483,7 @@ namespace Larsen.Tests
         }
 
         // Les huit coins de la forme de la pierre posée sur `place`, debout sur le sol.
-        List<Vector3> CoinsDUnePierre((Vector3 long_, Vector3 travers) axes, Vector3 place)
+        IReadOnlyList<Vector3> CoinsDUnePierre((Vector3 long_, Vector3 travers) axes, Vector3 place)
         {
             var centre = place + Vector3.up * (reglagesDeLaRun.hauteurDUnePierre / 2);
             var coins = new List<Vector3>();
@@ -492,14 +498,20 @@ namespace Larsen.Tests
         // Les cercles que la pierre posée sur `place` couvre à l'œil : un coin de sa forme, suivi le long du regard de la
         // caméra (`regard`) jusqu'au sol de la pierre, tombe dans un cercle, à son rayon ou en deçà. Une pierre dressée devant
         // un cercle le cache ainsi par son sommet, même quand son pied est dehors. Vide quand elle n'en couvre aucun.
-        List<string> CerclesCouvertsALOeil(string quoi, Vector3 regard, Vector3 place, (Vector3 long_, Vector3 travers) axes, IEnumerable<(string nom, Vector3 centre, float rayon)> cercles)
+        List<string> CerclesCouvertsALOeil(string quoi, Vector3 regard, Vector3 place, (Vector3 long_, Vector3 travers) axes, IEnumerable<(string nom, Vector3 centre, float rayon)> cercles) =>
+            CerclesCouvertsALOeil(quoi, regard, place, CoinsDUnePierre(axes, place), cercles);
+
+        // Les cercles que la forme posée sur `place`, dont `coins` sont les huit coins, couvre à l'œil : un coin, suivi le long
+        // du regard jusqu'au sol de `place`, tombe dans un cercle, à son rayon ou en deçà. Vide quand elle n'en couvre aucun.
+        List<string> CerclesCouvertsALOeil(string quoi, Vector3 regard, Vector3 place, IReadOnlyList<Vector3> coins, IEnumerable<(string nom, Vector3 centre, float rayon)> cercles)
         {
             Assert.That(regard.y, Is.LessThan(0), "la caméra ne regarde pas le sol : la preuve ne prouve rien");
+            Assert.That(coins, Has.Count.EqualTo(8), "la forme n'a pas ses huit coins : la preuve ne prouve rien");
             var fautes = new List<string>();
             foreach (var (nom, centre, rayon) in cercles)
             {
                 float plusPres = float.MaxValue;
-                foreach (var coin in CoinsDUnePierre(axes, place))
+                foreach (var coin in coins)
                 {
                     var auSol = coin + regard * ((coin.y - place.y) / -regard.y);
                     var ecart = auSol - centre;
@@ -560,8 +572,9 @@ namespace Larsen.Tests
         }
 
         // Ce qu'une pierre ne coupe jamais au sol, dans la première scène : le cercle de départ et le cercle du boss, à leur
-        // rayon, le mannequin et le héros à sa place de départ, à leur corps, et chaque objet de l'étal avec son plateau.
-        List<(string nom, Vector3 centre, float rayon)> ObstaclesAuSol(ControleDeLaSalle salle, ControleDuHeros heros, ControleDuBoss boss, Mannequin mannequin, Vector3 depart)
+        // rayon, le mannequin et le héros à sa place de départ, à leur corps, et chaque objet de l'étal avec son plateau. Avec
+        // `avecLaBorne`, la borne des lieux aussi : son carré au sol, à son rayon circonscrit.
+        List<(string nom, Vector3 centre, float rayon)> ObstaclesAuSol(ControleDeLaSalle salle, ControleDuHeros heros, ControleDuBoss boss, Mannequin mannequin, Vector3 depart, bool avecLaBorne = false)
         {
             var corps = mannequin.GetComponent<Collider>();
             Assert.That(corps, Is.Not.Null, "le mannequin n'a pas de corps");
@@ -577,21 +590,27 @@ namespace Larsen.Tests
             float demiEtal = (butin.tailleDeLObjet / 2 + reglagesDeLaRun.debordDuPlateau) * Mathf.Sqrt(2);
             var etal = PlacesDeLEtal(salle, depart);
             for (int i = 0; i < etal.Count; i++) obstacles.Add(("l'objet " + i + " de l'étal", etal[i], demiEtal));
+            if (avecLaBorne) obstacles.Add(("la borne", PlaceDeLaBorne(salle, depart), DemiCoteDeLaBorne * Mathf.Sqrt(2)));
             return obstacles;
         }
 
         // Les obstacles que la forme au sol d'une pierre posée sur `place` coupe : la distance, à plat, du centre de chaque
         // obstacle au rectangle de la pierre (sa largeur le long du rang, son épaisseur en travers) n'est pas plus grande que
         // son rayon. Vide quand elle n'en touche aucun.
-        List<string> FautesAuSol(string quoi, Vector3 place, (Vector3 long_, Vector3 travers) axes, IEnumerable<(string nom, Vector3 centre, float rayon)> obstacles)
+        List<string> FautesAuSol(string quoi, Vector3 place, (Vector3 long_, Vector3 travers) axes, IEnumerable<(string nom, Vector3 centre, float rayon)> obstacles) =>
+            FautesAuSolDUneEmprise(quoi, place, axes, reglagesDeLaRun.largeurDUnePierre / 2, reglagesDeLaRun.epaisseurDUnePierre / 2, obstacles);
+
+        // Les obstacles que le rectangle au sol posé sur `place`, de demi-côtés `demiLong` le long du rang et `demiTravers` en
+        // travers, coupe : la distance, à plat, du centre de chaque obstacle à ce rectangle n'est pas plus grande que son rayon.
+        List<string> FautesAuSolDUneEmprise(string quoi, Vector3 place, (Vector3 long_, Vector3 travers) axes, float demiLong, float demiTravers, IEnumerable<(string nom, Vector3 centre, float rayon)> obstacles)
         {
             var fautes = new List<string>();
             foreach (var (nom, centre, rayon) in obstacles)
             {
                 var ecart = centre - place;
                 ecart.y = 0;
-                float dx = Mathf.Max(0, Mathf.Abs(Vector3.Dot(ecart, axes.long_)) - reglagesDeLaRun.largeurDUnePierre / 2);
-                float dz = Mathf.Max(0, Mathf.Abs(Vector3.Dot(ecart, axes.travers)) - reglagesDeLaRun.epaisseurDUnePierre / 2);
+                float dx = Mathf.Max(0, Mathf.Abs(Vector3.Dot(ecart, axes.long_)) - demiLong);
+                float dz = Mathf.Max(0, Mathf.Abs(Vector3.Dot(ecart, axes.travers)) - demiTravers);
                 float distance = Mathf.Sqrt(dx * dx + dz * dz);
                 if (distance <= rayon) fautes.Add(quoi + " coupe " + nom + " : " + distance.ToString("0.###") + " m de lui, son rayon est " + rayon.ToString("0.###") + " m");
             }
@@ -599,8 +618,8 @@ namespace Larsen.Tests
         }
 
         // Rouge d'abord : au sol de la première scène, aucune pierre ne coupe les deux cercles, le mannequin, la place de
-        // départ ni l'étal, et aucune n'est à portée du héros à sa place de départ (il s'en approche pour en prendre une).
-        // Une pierre posée au centre de chacun de ces obstacles est vue fautive.
+        // départ, l'étal ni la borne des lieux, et aucune n'est à portée du héros à sa place de départ (il s'en approche pour
+        // en prendre une). Une pierre posée au centre de chacun de ces obstacles est vue fautive.
         [Test]
         public void LesPierresAuSolNeCoupentNiLesCerclesNiLeMannequinNiLaPlaceDeDepartNiLEtal()
         {
@@ -612,7 +631,7 @@ namespace Larsen.Tests
                 var boss = CompteurDuComboTests.Premier<ControleDuBoss>(scene);
                 var mannequin = CompteurDuComboTests.Premier<Mannequin>(scene);
                 var depart = heros.transform.position;
-                var obstacles = ObstaclesAuSol(salle, heros, boss, mannequin, depart);
+                var obstacles = ObstaclesAuSol(salle, heros, boss, mannequin, depart, true);
                 var axes = AxesDUnePierre(salle, depart);
                 var places = PlacesDesPierres(salle, depart, nombre);
                 Assert.That(places, Has.Count.EqualTo(nombre));
@@ -632,6 +651,206 @@ namespace Larsen.Tests
                     Assert.That(dessus.Any(f => f.Contains(nom)), Is.True, "une pierre posée sur " + nom + " n'est pas vue : " + string.Join("\n", dessus));
                 }
             });
+        }
+
+        // ------------------------------- la borne des lieux
+
+        // Le point du sol de la borne dans la première scène, posé comme la borne se pose.
+        Vector3 PlaceDeLaBorne(ControleDeLaSalle salle, Vector3 depart) =>
+            BorneDesLieux.Place(reglagesDeLaRun, depart, MarchandDeLaHalte.MilieuDesPortes(salle, depart), MarchandDeLaHalte.SolDe(salle));
+
+        // La moitié du côté de la plus large des deux formes de la borne (la tête, ou le fût s'il était plus large) : son
+        // emprise au sol est un carré de ce demi-côté, tourné vers les portes.
+        float DemiCoteDeLaBorne => Mathf.Max(reglagesDeLaRun.largeurDeLaBorne, reglagesDeLaRun.largeurDeLaTete) / 2;
+
+        // Les huit coins de la forme entière de la borne posée sur `place` : une boîte debout sur le sol, de la largeur de sa
+        // plus large forme, du fût et de la tête ensemble en hauteur, tournée vers les portes comme elle.
+        IReadOnlyList<Vector3> CoinsDeLaBorne((Vector3 long_, Vector3 travers) axes, Vector3 place)
+        {
+            float haut = reglagesDeLaRun.hauteurDeLaBorne + reglagesDeLaRun.hauteurDeLaTete;
+            var coins = new List<Vector3>();
+            foreach (int sx in new[] { -1, 1 })
+                foreach (float sy in new[] { 0f, 1f })
+                    foreach (int sz in new[] { -1, 1 })
+                        coins.Add(place + axes.long_ * (sx * DemiCoteDeLaBorne) + Vector3.up * (sy * haut) + axes.travers * (sz * DemiCoteDeLaBorne));
+            return coins;
+        }
+
+        // Le rectangle d'écran de la borne posée sur `place` : ses huit coins, projetés par la caméra.
+        Rect RectangleDeLaBorne(Camera vue, (Vector3 long_, Vector3 travers) axes, Vector3 place, int largeur, int hauteur)
+        {
+            float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
+            foreach (var coin in CoinsDeLaBorne(axes, place))
+            {
+                Assert.That(vue.worldToCameraMatrix.MultiplyPoint(coin).z, Is.LessThan(-vue.nearClipPlane), "la borne est derrière la caméra");
+                var point = PanneauDesCommandes.PointALEcran(vue, largeur, hauteur, coin);
+                xMin = Mathf.Min(xMin, point.x);
+                yMin = Mathf.Min(yMin, point.y);
+                xMax = Mathf.Max(xMax, point.x);
+                yMax = Mathf.Max(yMax, point.y);
+            }
+            return Rect.MinMaxRect(xMin, yMin, xMax, yMax);
+        }
+
+        // Le héros à sa place de départ : la borne se voit en entier dans l'écran, sous aucun écran (la Vie, l'Ultime, le
+        // bandeau, la rangée du combo, les cases, la bourse, la carte qui se montre devant elle), ne couvre ni le héros, ni
+        // ses pieds, ni sa tête, ni, à l'œil, le cercle de départ ou celui du boss. Rouge d'abord : une borne posée au pied de
+        // chaque cercle le couvre à l'œil par son sommet, et c'est vu.
+        [TestCase(1280, 720, TestName = "LaBorneSeVoitEnEntier_1280x720")]
+        [TestCase(1600, 900, TestName = "LaBorneSeVoitEnEntier_1600x900")]
+        [TestCase(1920, 1080, TestName = "LaBorneSeVoitEnEntier_1920x1080")]
+        [TestCase(1280, 800, TestName = "LaBorneSeVoitEnEntier_1280x800_SteamDeck")]
+        public void LaBorneSeVoitEnEntierDepuisLaPlaceDeDepartSousAucunEcran(int largeur, int hauteur)
+        {
+            Assert.That(reglagesDeLaRun.hauteurDeLaBorne, Is.GreaterThan(0), "la borne n'a pas de hauteur : la preuve ne prouve rien");
+            Assert.That(reglagesDeLaRun.largeurDeLaTete, Is.GreaterThan(0), "la tête de la borne n'a pas de largeur : la preuve ne prouve rien");
+            int vues = 0;
+            SurLaScene(largeur, hauteur, (salle, seuil, depart) => depart, (vue, salle, depart, pivot, autour) =>
+            {
+                var place = PlaceDeLaBorne(salle, depart);
+                var zones = ZonesSurLEtal(largeur, hauteur);
+                var boss = CompteurDuComboTests.Premier<ControleDuBoss>(salle.gameObject.scene);
+                var cercles = new List<(string nom, Vector3 centre, float rayon)>
+                {
+                    ("le cercle de départ", salle.depart.position, salle.reglages.rayonDuDepart),
+                    ("le cercle du boss", boss.cercle.position, salle.reglages.rayonDuDepart),
+                };
+                var axes = AxesDUnePierre(salle, depart);
+                var rectangle = RectangleDeLaBorne(vue, axes, place, largeur, hauteur);
+                Assert.That(rectangle.width, Is.GreaterThan(0), "la borne n'a pas de taille à l'écran : la preuve ne prouve rien");
+                Assert.That(rectangle.height, Is.GreaterThan(0), "la borne n'a pas de hauteur à l'écran : la preuve ne prouve rien");
+                var fautes = PlaceDeLaCarteEtDesCasesTests.Fautes("la borne", rectangle, zones, pivot, autour.Take(2).ToList(), largeur, hauteur);
+                fautes.AddRange(CerclesCouvertsALOeil("la borne", vue.transform.forward, place, CoinsDeLaBorne(axes, place), cercles));
+                vues++;
+                Assert.That(fautes, Is.Empty, "à " + largeur + " × " + hauteur + " :\n" + string.Join("\n", fautes));
+
+                // Rouge d'abord : une borne posée au pied de chaque cercle, dehors au sol, le couvre à l'œil par son sommet. Le
+                // sommet, suivi le long du regard, tombe plus loin au sol de `decalage` ; la borne est posée à la moitié de ce
+                // décalage plus sa demi-largeur du bord du cercle : son pied est dehors, son sommet vu dedans.
+                var regard = vue.transform.forward;
+                var aPlat = new Vector3(regard.x, 0, regard.z);
+                float decalage = (reglagesDeLaRun.hauteurDeLaBorne + reglagesDeLaRun.hauteurDeLaTete) * aPlat.magnitude / -regard.y;
+                foreach (var (nom, centre, rayon) in cercles)
+                {
+                    var devant = centre - aPlat.normalized * (rayon + decalage / 2 + 2 * DemiCoteDeLaBorne);
+                    devant.y = place.y;
+                    var couverts = CerclesCouvertsALOeil("une borne devant " + nom, regard, devant, CoinsDeLaBorne(axes, devant), cercles);
+                    Assert.That(couverts.Any(f => f.Contains(nom)), Is.True, "une borne dressée devant " + nom + " ne le couvre pas à l'œil : " + string.Join("\n", couverts));
+                }
+            });
+            Assert.That(vues, Is.EqualTo(1), "la borne n'a pas été vue : la preuve ne prouve rien");
+        }
+
+        // Les pierres que la borne posée sur `place` coupe au sol : son carré et le rectangle de la pierre se recouvrent, ou se
+        // touchent, dans les axes du rang. Vide quand elle n'en touche aucune.
+        List<string> PierresCoupeesParLaBorne(string quoi, Vector3 place, (Vector3 long_, Vector3 travers) axes, IReadOnlyList<Vector3> pierres)
+        {
+            var fautes = new List<string>();
+            for (int i = 0; i < pierres.Count; i++)
+            {
+                var ecart = pierres[i] - place;
+                ecart.y = 0;
+                float dx = Mathf.Abs(Vector3.Dot(ecart, axes.long_));
+                float dz = Mathf.Abs(Vector3.Dot(ecart, axes.travers));
+                if (dx <= DemiCoteDeLaBorne + reglagesDeLaRun.largeurDUnePierre / 2 && dz <= DemiCoteDeLaBorne + reglagesDeLaRun.epaisseurDUnePierre / 2)
+                    fautes.Add(quoi + " coupe la pierre " + i + " : " + dx.ToString("0.###") + " m le long du rang, " + dz.ToString("0.###") + " m en travers");
+            }
+            return fautes;
+        }
+
+        // Ce qui laisse deux appuis du même bouton changer de lieu et prendre une contrainte : la borne posée sur `place` est à
+        // portée du héros à sa place de départ, ou une pierre est à moins de deux fois `rayonDuButin` d'elle (un héros pourrait
+        // les avoir à portée ensemble). Vide quand le bouton n'a jamais qu'un effet.
+        List<string> FautesDePorteeDeLaBorne(string quoi, Vector3 place, Vector3 depart, IReadOnlyList<Vector3> pierres)
+        {
+            var fautes = new List<string>();
+            var duDepart = place - depart;
+            duDepart.y = 0;
+            if (duDepart.magnitude <= butin.rayonDuButin) fautes.Add(quoi + " est à portée du héros dès sa place de départ (" + duDepart.magnitude.ToString("0.###") + " m)");
+            for (int i = 0; i < pierres.Count; i++)
+            {
+                var ecart = pierres[i] - place;
+                ecart.y = 0;
+                if (ecart.magnitude <= 2 * butin.rayonDuButin)
+                    fautes.Add(quoi + " est à " + ecart.magnitude.ToString("0.###") + " m de la pierre " + i + " : un même appui peut changer de lieu et prendre une contrainte");
+            }
+            return fautes;
+        }
+
+        // Rouge d'abord : au sol de la première scène, la borne ne coupe ni les deux cercles, ni le mannequin, ni la place de
+        // départ, ni l'étal, ni aucune pierre ; elle n'est pas à portée du héros à sa place de départ, et aucune pierre n'est à
+        // portée en même temps qu'elle. Une borne posée au centre de chacun de ces obstacles, ou sur une pierre, est vue
+        // fautive, comme une borne posée sur la place de départ ou contre une pierre pour la portée.
+        [Test]
+        public void LaBorneAuSolNeCoupeNiLesCerclesNiLesPierresNiLeMannequinNiLaPlaceDeDepartNiLEtal()
+        {
+            int nombre = NombreDeContraintes();
+            Assert.That(butin.rayonDuButin, Is.GreaterThan(0), "le butin n'a pas de rayon : la preuve ne prouve rien");
+            CompteurDuComboTests.DansLaScene(scene =>
+            {
+                var salle = CompteurDuComboTests.Premier<ControleDeLaSalle>(scene);
+                var heros = CompteurDuComboTests.Premier<ControleDuHeros>(scene);
+                var boss = CompteurDuComboTests.Premier<ControleDuBoss>(scene);
+                var mannequin = CompteurDuComboTests.Premier<Mannequin>(scene);
+                var depart = heros.transform.position;
+                var obstacles = ObstaclesAuSol(salle, heros, boss, mannequin, depart);
+                var axes = AxesDUnePierre(salle, depart);
+                var pierres = PlacesDesPierres(salle, depart, nombre);
+                Assert.That(pierres, Has.Count.EqualTo(nombre));
+                var place = PlaceDeLaBorne(salle, depart);
+                var fautes = FautesAuSolDUneEmprise("la borne", place, axes, DemiCoteDeLaBorne, DemiCoteDeLaBorne, obstacles);
+                fautes.AddRange(PierresCoupeesParLaBorne("la borne", place, axes, pierres));
+                fautes.AddRange(FautesDePorteeDeLaBorne("la borne", place, depart, pierres));
+                Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+
+                foreach (var (nom, centre, _) in obstacles)
+                {
+                    var dessus = FautesAuSolDUneEmprise("une borne", centre, axes, DemiCoteDeLaBorne, DemiCoteDeLaBorne, obstacles);
+                    Assert.That(dessus.Any(f => f.Contains(nom)), Is.True, "une borne posée sur " + nom + " n'est pas vue : " + string.Join("\n", dessus));
+                }
+                for (int i = 0; i < pierres.Count; i++)
+                {
+                    Assert.That(PierresCoupeesParLaBorne("une borne", pierres[i], axes, pierres).Any(f => f.Contains("la pierre " + i)), Is.True, "une borne posée sur la pierre " + i + " n'est pas vue");
+                    Assert.That(FautesDePorteeDeLaBorne("une borne", pierres[i], depart, pierres).Any(f => f.Contains("la pierre " + i)), Is.True, "une borne posée sur la pierre " + i + " n'est pas vue à portée d'elle");
+                }
+                Assert.That(FautesDePorteeDeLaBorne("une borne", depart, depart, pierres).Any(f => f.Contains("place de départ")), Is.True, "une borne posée sur la place de départ n'est pas vue à portée du héros");
+            });
+        }
+
+        // La carte de la borne tient dans sa place, aux quatre tailles d'écran : son rectangle est dans l'écran, et ses deux
+        // lignes (le plus long nom de lieu du fichier de run du jeu, puis les touches et « changer de lieu ») tiennent chacune sur
+        // une ligne et ensemble dans la hauteur. Chaque lieu du fichier tient aussi.
+        [TestCase(1280, 720, TestName = "LaCarteDeLaBorneTientDansLaCarte_1280x720")]
+        [TestCase(1600, 900, TestName = "LaCarteDeLaBorneTientDansLaCarte_1600x900")]
+        [TestCase(1920, 1080, TestName = "LaCarteDeLaBorneTientDansLaCarte_1920x1080")]
+        [TestCase(1280, 800, TestName = "LaCarteDeLaBorneTientDansLaCarte_1280x800_SteamDeck")]
+        public void LaCarteDeLaBorneTientDansLaCarteAuPlusLongNomDeLieu(int largeur, int hauteur)
+        {
+            const string TOUCHES = "B | F";
+            var rectangle = CarteDuButin.Rectangle(butin, largeur, hauteur);
+            Assert.That(rectangle.xMin, Is.GreaterThanOrEqualTo(0), "la carte sort de l'écran à gauche");
+            Assert.That(rectangle.yMin, Is.GreaterThanOrEqualTo(0), "la carte sort de l'écran en bas");
+            Assert.That(rectangle.xMax, Is.LessThanOrEqualTo(largeur), "la carte sort de l'écran à droite");
+            Assert.That(rectangle.yMax, Is.LessThanOrEqualTo(hauteur), "la carte sort de l'écran en haut");
+
+            var plan = PlanDeRun.LireFichier(System.IO.Path.Combine(Application.dataPath, "Larsen", "Run", "RunDuJeu.txt"));
+            Assert.That(plan.Lieux.Count, Is.GreaterThan(1), "le fichier de run du jeu a moins de deux lieux : la borne n'a pas de lieu où mener");
+            Assert.That(plan.Lieux.All(l => !string.IsNullOrEmpty(l.Nom)), Is.True, "un lieu du fichier de run n'a pas de nom : le test ne prouve rien");
+            var plusLong = plan.Lieux.OrderByDescending(l => l.Nom.Length).First();
+            var pire = new List<string> { plusLong.Nom, TOUCHES + " : changer de lieu" };
+            var fautes = PlaceDeLaCarteEtDesCasesTests.FautesDeLaCarteDUnePierre(butin, pire);
+            Assert.That(fautes, Is.Empty, "à " + largeur + " × " + hauteur + ", au plus long nom de lieu « " + plusLong.Nom + " » :\n" + string.Join("\n", fautes));
+            foreach (var lieu in plan.Lieux)
+            {
+                var lignes = new List<string> { lieu.Nom, TOUCHES + " : changer de lieu" };
+                var fautesDuLieu = PlaceDeLaCarteEtDesCasesTests.FautesDeLaCarteDUnePierre(butin, lignes);
+                Assert.That(fautesDuLieu, Is.Empty, "le lieu « " + lieu.Nom + " » :\n" + string.Join("\n", fautesDuLieu));
+            }
+
+            // Rouge d'abord : un nom de lieu trop long pour la place est vu, et une carte sans ligne échoue.
+            var trop = new List<string> { string.Join(" ", Enumerable.Repeat(plusLong.Nom, 12)), TOUCHES + " : changer de lieu" };
+            Assert.That(PlaceDeLaCarteEtDesCasesTests.FautesDeLaCarteDUnePierre(butin, trop), Is.Not.Empty, "un nom de lieu trop long passe : le contrôle ne prouve rien");
+            Assert.That(PlaceDeLaCarteEtDesCasesTests.FautesDeLaCarteDUnePierre(butin, new List<string>()), Is.Not.Empty, "une carte sans ligne passe : le contrôle ne prouve rien");
         }
 
         // ------------------------------- `Placer`, seule

@@ -726,6 +726,9 @@ namespace Larsen.Tests
                 var pierresDeLaScene = Dans<PierresDesContraintes>(scene);
                 Assert.That(pierresDeLaScene, Has.Length.EqualTo(1), "l'arène doit porter une seule rangée de pierres des contraintes : la carte n'aurait pas de pierre à décrire");
                 Assert.That(cartes[0].pierres, Is.SameAs(pierresDeLaScene[0]), "la carte du butin n'est pas reliée aux pierres des contraintes de la scène : elle ne se montrerait pas devant une pierre");
+                var bornesDeLaScene = Dans<BorneDesLieux>(scene);
+                Assert.That(bornesDeLaScene, Has.Length.EqualTo(1), "l'arène doit porter une seule borne des lieux : la carte n'aurait pas de borne à décrire");
+                Assert.That(cartes[0].borne, Is.SameAs(bornesDeLaScene[0]), "la carte du butin n'est pas reliée à la borne des lieux de la scène : elle ne se montrerait pas devant la borne");
 
                 Assert.That(seuil.transform.childCount, Is.EqualTo(0), "l'objet du seuil est posé dans la scène : il se pose au nettoyage");
             });

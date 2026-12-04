@@ -2973,6 +2973,7 @@ MonoBehaviour:
   reglages: {fileID: 11400000, guid: 930c80a4370d4ef5b7b486ec94de93cb, type: 2}
   marchand: {fileID: 2800000003}
   pierres: {fileID: 3100000003}
+  borne: {fileID: 3200000003}
 --- !u!1 &2400000001
 GameObject:
   m_ObjectHideFlags: 0

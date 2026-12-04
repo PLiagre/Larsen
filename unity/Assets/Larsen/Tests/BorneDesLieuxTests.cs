@@ -17,10 +17,15 @@ namespace Larsen.Tests
     //     lieu, ni note, ni fichier.
     //   - Le boss engagé ou la run partie, elle se retire, et le bouton pressé à sa place ne fait rien ; la relance la dresse
     //     de nouveau.
+    //   - La carte du butin, reliée à la borne comme celle de l'arène : loin de la borne, elle est cachée et ne dit rien ; sur
+    //     la borne, elle dit exactement deux lignes, le lieu où la borne mène puis les touches réelles du bouton, et la ligne
+    //     passe de « orgues » à « fonderie » dès que le bouton a changé de lieu ; les entrées coupées la cachent, et la run
+    //     partie, elle ne dit rien là où se tenait la borne.
     public class BorneDesLieuxTests : RunEnSceneEnEssai
     {
         Gamepad manette;
         BorneDesLieux borne;
+        CarteDuButin carte;
 
         public override void Setup()
         {
@@ -37,6 +42,12 @@ namespace Larsen.Tests
             borne.boss = boss;
             borne.horloge = horloge;
             borne.matiere = salle.matiereDuCercle;
+            carte = Poser(new GameObject("Carte d'essai")).AddComponent<CarteDuButin>();
+            carte.seuil = seuil;
+            carte.reglages = reglagesDuButin;
+            carte.marchand = marchand;
+            carte.borne = borne;
+            carte.NomDeLaTouche = touche => touche.ToUpperInvariant();
         }
 
         public override void TearDown()
@@ -225,6 +236,95 @@ namespace Larsen.Tests
             AllerALaBorne();
             PresserEquiper();
             Assert.That(run.Lieu, Is.EqualTo(ORGUES), "après la relance, la borne ne change pas de lieu");
+        }
+
+        // ------------------------------- la carte devant la borne
+
+        // Les touches du bouton d'équipement que la carte dit, comme dans ses autres preuves : « B | F ».
+        const string TOUCHES_DE_LA_CARTE = "B | F";
+
+        // Les lignes de la carte à cette image : la carte est actualisée, puis son texte coupé par ligne.
+        string[] LignesDeLaCarte()
+        {
+            carte.Actualiser();
+            return carte.Texte.Split('\n');
+        }
+
+        // Rouge d'abord : loin de la borne, la carte est cachée et ne dit rien. Sur la borne, elle se voit, dit qu'elle décrit la
+        // borne et dit exactement deux lignes : le lieu où la borne mène (« orgues » depuis la fonderie) et « B | F : changer de
+        // lieu ». Le bouton pressé change de lieu : la carte, restée montrée, dit « fonderie » à l'image suivante ; pressé encore,
+        // elle redit « orgues ».
+        [Test]
+        public void DevantLaBorneLaCarteDitLeLieuOuElleMeneEtLeChangeAvecLeBouton()
+        {
+            UtiliserUnFichierDuJoueur(null);
+            ImageDeLaBorne();
+            Assert.That(borne.Dressee, Is.True, "la borne n'est pas dressée : le test ne prouve rien");
+            Assert.That(run.Lieu, Is.EqualTo(FONDERIE), "la run ne commence pas à la fonderie : le test lit autre chose");
+            controle.Placer(run.PlaceDeDepart);
+            Physics.SyncTransforms();
+            Assert.That(LignesDeLaCarte(), Is.EqualTo(new[] { "" }), "la carte dit quelque chose loin de la borne");
+            Assert.That(carte.Visible, Is.False, "la carte se voit loin de la borne");
+            Assert.That(carte.DevantLaBorne, Is.False);
+
+            AllerALaBorne();
+            Assert.That(LignesDeLaCarte(), Is.EqualTo(new[] { ORGUES, TOUCHES_DE_LA_CARTE + " : changer de lieu" }), "la carte devant la borne ne dit pas ses deux lignes");
+            Assert.That(carte.Visible, Is.True, "la carte ne se voit pas sur la borne");
+            Assert.That(carte.DevantLaBorne, Is.True, "la carte sur la borne ne dit pas qu'elle décrit la borne");
+            Assert.That(carte.DevantUnePierre, Is.False);
+            Assert.That(carte.DevantLEtal, Is.False);
+
+            PresserEquiper();
+            Assert.That(run.Lieu, Is.EqualTo(ORGUES), "le bouton n'a pas changé de lieu : le test ne prouve rien");
+            Assert.That(LignesDeLaCarte(), Is.EqualTo(new[] { FONDERIE, TOUCHES_DE_LA_CARTE + " : changer de lieu" }), "la carte ne se refait pas au lieu changé");
+            Assert.That(carte.Visible, Is.True, "la carte se cache quand le lieu change");
+
+            PresserEquiper();
+            Assert.That(LignesDeLaCarte(), Is.EqualTo(new[] { ORGUES, TOUCHES_DE_LA_CARTE + " : changer de lieu" }), "la carte ne redit pas « orgues » au tour revenu");
+
+            controle.Placer(run.PlaceDeDepart);
+            Physics.SyncTransforms();
+            Assert.That(LignesDeLaCarte(), Is.EqualTo(new[] { "" }), "la carte reste montrée quand le héros s'éloigne de la borne");
+            Assert.That(carte.Visible, Is.False);
+        }
+
+        // Rouge d'abord : sur la borne, la carte se cache dès que les entrées du héros sont coupées (la pause) et revient quand
+        // elles reviennent.
+        [Test]
+        public void LesEntreesCoupeesCachentLaCarteDeLaBorne()
+        {
+            UtiliserUnFichierDuJoueur(null);
+            ImageDeLaBorne();
+            AllerALaBorne();
+            carte.Actualiser();
+            Assert.That(carte.Visible, Is.True, "la carte ne se voit pas sur la borne : le test ne prouve rien");
+            controle.CouperLesEntrees(true);
+            carte.Actualiser();
+            Assert.That(carte.Visible, Is.False, "la carte reste montrée les entrées coupées");
+            controle.CouperLesEntrees(false);
+            carte.Actualiser();
+            Assert.That(carte.Visible, Is.True, "la carte ne revient pas quand les entrées reviennent");
+        }
+
+        // Rouge d'abord : la run partie, la borne retirée, la carte ne dit rien là où elle se tenait.
+        [Test]
+        public void LaRunPartieLaCarteNeDitRienOuSeTenaitLaBorne()
+        {
+            UtiliserUnFichierDuJoueur(null);
+            ImageDeLaBorne();
+            var place = borne.Position;
+            AllerALaBorne();
+            carte.Actualiser();
+            Assert.That(carte.Visible, Is.True, "la carte ne se voit pas sur la borne : le test ne prouve rien");
+
+            EntrerDansLeCercle(atteint + 1);
+            Assert.That(run.Partie, Is.True, "la run n'est pas partie : le test ne prouve rien");
+            ImageDeLaBorne();
+            Assert.That(borne.Dressee, Is.False, "la borne reste dressée la run partie : le test ne prouve rien");
+            controle.Placer(place + Vector3.up);
+            Physics.SyncTransforms();
+            Assert.That(LignesDeLaCarte(), Is.EqualTo(new[] { "" }), "la carte dit quelque chose là où se tenait la borne, la run partie");
+            Assert.That(carte.Visible, Is.False, "la carte se voit là où se tenait la borne, la run partie");
         }
     }
 }
