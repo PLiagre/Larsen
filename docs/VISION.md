@@ -1,7 +1,8 @@
-# Larsen — la vision
+# Les Refusés — la vision
 
-« Larsen » est un nom de travail, choisi quand le jeu était d'abord musical.
-Ce document dit ce que le jeu doit devenir. Il a été tiré de deux interviews
+« Les Refusés » est le nom de travail du jeu : ceux que les morts ne veulent
+pas. Le dépôt, le code, les builds et la chaîne gardent leur premier nom,
+« Larsen ». Ce document dit ce que le jeu doit devenir. Il a été tiré de deux interviews
 du propriétaire : le 28 novembre 2026, puis le 5 décembre 2026, après qu'il a
 joué le jeu entier et dit que c'est bien ce qu'il veut. La seconde a déplacé
 le centre du jeu : là où elles se contredisent, elle remplace la première.
@@ -136,16 +137,36 @@ Quatre sources de build, voulues toutes les quatre :
 ## L'univers
 
 Une **dark fantasy nordique** : les mythes du nord, sans futur ni machines.
-Des clans, des dieux morts, des bêtes, la glace et la braise.
+Des clans, des dieux morts, la glace et la braise. Le ton est **épique et
+sincère** : démesuré, premier degré, sans parodie.
 
-Le héros est **un personnage nommé** : un nom, un caractère, une quête et
-des répliques. On s'y attache, et son histoire avance à chaque run.
+- **Le monde.** Les dieux sont morts. Plus personne ne garde la halle des
+  morts : ses portes sont closes pour tous, et les guerriers tombés errent
+  sans pouvoir y entrer. Ce sont eux, les Refusés.
+- **Le héros : Brandr.** Son nom veut dire à la fois « lame » et « tison ».
+  C'est un guerrier tombé au combat, qui a trouvé les portes fermées. Résolu,
+  il parle peu, et chaque phrase pèse. Son histoire avance à chaque run.
+- **Ce qu'il cherche.** Remonter jusqu'à la halle et la rouvrir, pour lui et
+  pour les siens.
+- **Ce qui le relève.** Les morts le refusent : chaque fois qu'il tombe, il
+  est renvoyé. La mort et la relance sont son histoire même.
+- **Le lieu de la tranche : un champ de tertres.** Des tombes de guerriers
+  sous la neige, des pierres dressées, des feux funéraires encore rouges. La
+  braise sur la neige donne la palette.
+- **Les ennemis : des guerriers morts**, les tombés qui errent. Un pillard
+  décharné vient au contact, un archer de tertre tire de loin, un
+  porte-bouclier massif est le lourd. Trois silhouettes humaines, distinctes
+  d'un coup d'œil.
+- **Le boss : un roi de tertre.** Un ancien chef de guerre qui règne sur les
+  morts du lieu et ne laisse passer personne. Grand, en armes : un duel.
+- **La halte : une veilleuse de feu.** Une vivante, qui entretient les feux
+  funéraires pour que les tombés ne se perdent pas. C'est la seule voix
+  chaude du jeu, et le lien avec le monde des vivants ; on achète auprès
+  d'elle.
 
-Le ton est **épique et sincère** : démesuré, premier degré, sans parodie.
-
-Le nom du héros, sa quête, ce qui le relève après chaque mort, les lieux et
-leurs boss ne sont pas encore décidés : ce sont les premières questions
-ouvertes.
+Rien ne se reprend des sagas mot pour mot : ni un dieu nommé, ni une halle
+nommée, ni une créature d'un autre jeu. Les noms qui manquent encore sont
+dans les questions ouvertes.
 
 ## La direction artistique
 
@@ -156,8 +177,10 @@ ouvertes.
   la neige et l'acier, relevés par la braise et l'or des coups.
 - **Les modèles 3D viennent de Meshy**, en formule payante : des personnages
   à squelette, sur lesquels se jouent de vraies animations.
-- La lisibilité : une couleur réservée au danger, distincte des accents
-  chauds du joueur ; des zones au sol ; des silhouettes distinctes ; des
+- **Le danger est vert spectral** : une lueur froide de feu follet, la
+  couleur des morts. Elle tranche sur la neige bleue comme sur la braise, et
+  ne sert qu'aux attaques ennemies. La braise et l'or sont au héros.
+- La lisibilité : cette couleur réservée au danger ; des zones au sol ; des silhouettes distinctes ; des
   effets du joueur qui ne masquent jamais une attaque.
 - L'accessibilité : une fenêtre du temps réglable, un calibrage du décalage
   audio, et tout signal du temps lisible sans le son.
@@ -190,10 +213,10 @@ Ce qu'on finit avant d'ajouter quoi que ce soit.
 
 | dans la tranche | ce qu'on y met |
 |---|---|
-| lieu | 1, ses douze salles en séries et ses haltes |
-| boss | 1, avec son morceau en phases |
+| lieu | 1 : le champ de tertres, ses douze salles en séries et ses haltes |
+| boss | 1 : le roi de tertre, avec son morceau en phases |
 | arme | 1 : celle qui tranche |
-| ennemis | 3 types (contact, distance, lourd) |
+| ennemis | 3 guerriers morts : le pillard (contact), l'archer de tertre (distance), le porte-bouclier (lourd) |
 | builds | les objets existants, leurs effets rendus visibles sur les gestes |
 | musique | 1 morceau de lieu en couches par intensité, 1 morceau de boss |
 | boucle | la mort, la relance en cinq secondes, l'objet gardé, le marchand |
@@ -218,31 +241,33 @@ gelés, le hub et les dialogues, la sortie.
 | builds | quatre sources : objets à affixes, armes très différentes, pouvoirs choisis en run, arbre permanent ; les objets seuls dans la tranche ; le butin ne touche plus la musique | 5 décembre |
 | boucle | 20 à 30 minutes ; portes à récompense ; séries puis halte ; une monnaie ; butin au vol ; butin perdu sauf l'objet gardé ; relance en cinq secondes, répertoire | 28 novembre |
 | musique | folk nordique et metal ; des couches pilotées par l'intensité du combat ; un morceau par boss ; générée avec Suno par le propriétaire | 5 décembre |
-| univers | dark fantasy nordique ; un héros nommé ; épique et sincère | 5 décembre |
-| direction artistique | rendu stylisé à contours ; palette froide à accents chauds ; modèles 3D de Meshy | 5 décembre |
+| univers | dark fantasy nordique ; épique et sincère ; les dieux sont morts et la halle des morts est close | 5 décembre |
+| univers | le héros est Brandr, un guerrier tombé que les morts refusent, résolu, de peu de mots ; il veut rouvrir la halle | 5 décembre |
+| univers | la tranche : un champ de tertres, trois guerriers morts, un roi de tertre pour boss, une veilleuse de feu à la halte | 5 décembre |
+| nom | « Les Refusés », nom de travail du jeu | 5 décembre |
+| direction artistique | rendu stylisé à contours ; palette froide à accents chauds ; le danger en vert spectral ; modèles 3D de Meshy | 5 décembre |
 | direction artistique | une couleur réservée au danger, zones au sol, silhouettes distinctes, effets du joueur atténués ; deux aides d'accessibilité | 28 novembre |
 | cadre | Unity 6 ; PC à la manette ; solo ; d'abord pour le propriétaire ; abonnements Meshy et Suno, autres achats au cas par cas | 5 décembre |
 | chaîne | la chaîne avance sans attendre le propriétaire ; une étape est tenue sur son « oui » manette en main, appuyé par des mesures ; il joue deux ou trois fois par semaine | 28 novembre, redit le 5 décembre |
 
 ## Questions ouvertes
 
-1. Le héros : son nom, son caractère, ce qu'il cherche, et ce qui le relève
-   après chaque mort.
-2. Le lieu de la tranche et son boss dans le nouvel univers : ce qu'ils
-   sont, comment ils s'appellent. Le cap propose de rhabiller le premier
-   lieu et son boss, les plus éprouvés ; c'est à confirmer.
-3. Les trois ennemis dans le nouvel univers : des guerriers, des bêtes, des
-   morts ?
-4. Le nom du jeu : « Larsen » est un mot du son, et le jeu n'est plus
-   d'abord musical.
-5. Qui fait tourner Meshy : le propriétaire, à la main, d'après des
+1. Les noms qui manquent : celui du roi de tertre, celui de la veilleuse de
+   feu, celui du champ de tertres, et celui que ce monde donne à la halle
+   des morts.
+2. Ce qui a tué les dieux, et ce que Brandr trouve derrière les portes :
+   la fin de l'histoire.
+3. Qui fait tourner Meshy : le propriétaire, à la main, d'après des
    consignes écrites, comme pour la musique ; ou la chaîne, par l'interface
    de programmation de Meshy, qui se paie en crédits.
-6. Le combo : il comptait les gestes sur le temps et remplissait les
+4. Le combo : il comptait les gestes sur le temps et remplissait les
    couches. Maintenant que l'intensité du combat pilote la musique, que
    compte-t-il, et le montre-t-on encore ?
-7. Le Steam Deck et la démo Steam : ils ne sont plus un critère d'étape
+5. Le Steam Deck et la démo Steam : ils ne sont plus un critère d'étape
    tant que la sortie n'est pas décidée. À redire le jour où elle l'est.
-8. La ou les langues du jeu.
-9. Le plafond chiffré de l'arbre permanent, et ce qui ramène le joueur au
+6. La ou les langues du jeu.
+7. Le plafond chiffré de l'arbre permanent, et ce qui ramène le joueur au
    hub s'il peut relancer en cinq secondes.
+8. Renommer le dépôt, le code et les builds de « Larsen » en « Les
+   Refusés » : cela touche la chaîne et les machines, et n'apporte rien au
+   jeu avant une sortie.

@@ -170,8 +170,8 @@ CTO prend le choix réversible et le note.
 
 | quoi | ce que c'est | ce qui l'attend |
 |---|---|---|
-| **la bible de l'univers** | le héros (son nom, son caractère, sa quête), le lieu de la tranche, son boss, les trois ennemis : les questions ouvertes 1 à 3 de la vision | les consignes des modèles ; le héros se modèle en premier, sur une description provisoire si elle manque |
-| **la planche de style** | une même scène du jeu rendue avec le rendu à contours et la palette froide à accents chauds, sur deux ou trois modèles d'essai de Meshy ; elle fixe aussi la couleur du danger | l'habillage de tout ce qui suit |
+| **les consignes des modèles** | l'univers est décidé (vision, « L'univers ») : Brandr, les trois guerriers morts, le roi de tertre, la veilleuse de feu, le champ de tertres. Il reste à écrire, pour chacun, la consigne de son modèle : sa silhouette, ses matières, sa pose | les modèles de Meshy ; Brandr d'abord |
+| **la planche de style** | une même scène du jeu rendue avec le rendu à contours, la palette froide à accents chauds et le vert spectral du danger, sur deux ou trois modèles d'essai de Meshy | l'habillage de tout ce qui suit |
 | **les consignes de musique** | pour chaque morceau : le genre, le tempo, la structure, les couches à sortir. Le morceau du lieu d'abord, celui du boss ensuite | l'étape 3, puis l'étape 5 : le propriétaire génère pendant les étapes 1 et 2 |
 
 ### L'étape 1 — le héros en main
@@ -203,8 +203,9 @@ frapper le mannequin jusqu'à ne plus y penser.
 
 ### L'étape 2 — des ennemis à la hauteur
 
-Les trois ennemis (contact, distance, lourd) reçoivent leur corps du nouvel
-univers et leurs animations. Leur attaque s'annonce sur leur corps, en plus
+Les trois guerriers morts reçoivent leur corps et leurs animations : le
+pillard décharné (contact), l'archer de tertre (distance), le porte-bouclier
+(lourd). Leur attaque s'annonce sur leur corps, en plus
 de la zone au sol. Ils encaissent : un recul, une projection sur un coup
 fort, une chute. La salle de vagues se joue à ce niveau.
 
@@ -224,16 +225,17 @@ entendre la musique monter quand ça chauffe, sans y avoir pensé.
 
 ### L'étape 4 — le lieu
 
-Le premier lieu est rhabillé dans la dark fantasy nordique : la glace et la
-braise, la lumière froide, les accents chauds. Ses douze salles, ses portes,
+Le premier lieu devient le champ de tertres : des tombes sous la neige, des
+pierres dressées, des feux funéraires, une lumière froide et la braise pour
+seule chaleur. La veilleuse de feu tient la halte. Ses douze salles, ses portes,
 sa halte et son marchand reçoivent leur décor, leurs effets et leurs
-transitions. La lisibilité se vérifie salle par salle : la couleur du danger
-ne sert qu'aux attaques ennemies.
+transitions. La lisibilité se vérifie salle par salle : le vert spectral du
+danger ne sert qu'aux attaques ennemies.
 
 ### L'étape 5 — le boss
 
-Le boss du premier lieu reçoit son corps, ses animations, son entrée et sa
-chute. Ses phases suivent toujours son morceau, qui est maintenant un vrai
+Le boss du premier lieu devient le roi de tertre : il reçoit son corps, ses
+animations, son entrée et sa chute. Ses phases suivent toujours son morceau, qui est maintenant un vrai
 morceau.
 
 ### L'étape 6 — le build se voit
@@ -246,8 +248,9 @@ remplace.
 
 ### L'étape 7 — la run d'un trait
 
-L'équilibrage de la run entière, son rythme, ses temps morts. Le héros a
-son nom et ses premières répliques ; la run a un début et une fin. La
+L'équilibrage de la run entière, son rythme, ses temps morts. Brandr a
+ses premières répliques, peu nombreuses ; la run a un début, devant les
+portes closes, et une fin. La
 tranche est tenue quand le propriétaire la relance par plaisir.
 
 ## Après la tranche

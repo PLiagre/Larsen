@@ -55,7 +55,7 @@ Jour 7 sur une feuille de route de 46 à 77 jours.
 *Temps visé :* 1 à 2 semaines
 
 - ⏳ **Un jeu resserré sur sa tranche** (Finition) — Un seul lieu, un seul boss et l'arme qui tranche restent en jeu ; le reste est mis de côté sans être perdu.
-- ⏳ **Le héros définitif et son rendu à contours** (Direction artistique) — Le héros a son vrai corps, dessiné en aplats et en contours marqués, dans une palette froide relevée d'accents chauds.
+- ⏳ **Le héros définitif et son rendu à contours** (Direction artistique) — Brandr, le guerrier que les morts refusent, a son vrai corps, dessiné en aplats et en contours marqués, dans une palette froide relevée de braise et d'or.
 - ⏳ **De vraies animations pour chaque geste** (Combat) — Le repos, la course, les coups, la spéciale, l'ultime, le dash, la parade, le coup reçu et la chute ont chacun leur animation.
 - ⏳ **Le héros obéit toujours** (Combat) — Le dash et la parade coupent n'importe quelle attaque, tout de suite ; une animation ne retarde jamais une action.
 - ⏳ **Des impacts qui claquent** (Combat) — L'arrêt sur image, la secousse, les éclats et le son de chaque coup sont réglés un par un.
@@ -66,7 +66,7 @@ Jour 7 sur une feuille de route de 46 à 77 jours.
 
 *Temps visé :* 5 à 7 jours
 
-- ⏳ **Trois ennemis du nouvel univers** (Direction artistique) — L'ennemi de contact, le tireur et le lourd ont leur corps définitif, reconnaissable d'un coup d'œil.
+- ⏳ **Trois ennemis du nouvel univers** (Direction artistique) — Trois guerriers morts ont leur corps définitif, reconnaissable d'un coup d'œil : le pillard décharné, l'archer de tertre et le porte-bouclier.
 - ⏳ **Des attaques qui se lisent sur le corps** (Combat) — Chaque ennemi annonce son attaque par son geste, en plus de la zone au sol.
 - ⏳ **Des ennemis qui encaissent** (Combat) — Un ennemi touché recule, vole sur un coup fort, et tombe pour de bon.
 
@@ -87,9 +87,9 @@ Jour 7 sur une feuille de route de 46 à 77 jours.
 
 *Temps visé :* 1 à 2 semaines
 
-- ⏳ **Un lieu de dark fantasy nordique** (Direction artistique) — La glace et la braise, une lumière froide, des accents chauds : les douze salles ont leur décor.
-- ⏳ **Des portes, une halte et un marchand habillés** (Direction artistique) — Les passages entre les salles et la halte ont leur décor, leurs effets et leurs transitions.
-- ⏳ **Un combat toujours lisible** (Confort et lisibilité) — Dans chaque salle, la couleur du danger ne sert qu'aux attaques ennemies et rien ne les masque.
+- ⏳ **Un lieu de dark fantasy nordique** (Direction artistique) — Le champ de tertres : des tombes sous la neige, des pierres dressées, des feux funéraires. Les douze salles ont leur décor.
+- ⏳ **Des portes, une halte et un marchand habillés** (Direction artistique) — Les passages entre les salles ont leur décor et leurs transitions ; la veilleuse de feu tient la halte.
+- ⏳ **Un combat toujours lisible** (Confort et lisibilité) — Dans chaque salle, le vert spectral du danger ne sert qu'aux attaques ennemies et rien ne les masque.
 
 ### Étape 5 — Le boss (À venir)
 
@@ -97,7 +97,7 @@ Jour 7 sur une feuille de route de 46 à 77 jours.
 
 *Temps visé :* 5 à 7 jours
 
-- ⏳ **Le boss définitif** (Boss) — Le boss a son corps et ses animations, à la hauteur du héros.
+- ⏳ **Le boss définitif** (Boss) — Le roi de tertre a son corps et ses animations, à la hauteur du héros.
 - ⏳ **Le vrai morceau du boss** (Musique) — Les phases du combat suivent les sections d'un vrai morceau.
 - ⏳ **Une entrée et une chute mises en scène** (Boss) — Le boss arrive et tombe avec le poids qu'il mérite.
 
@@ -117,7 +117,7 @@ Jour 7 sur une feuille de route de 46 à 77 jours.
 *Temps visé :* 5 à 7 jours
 
 - ⏳ **Une run équilibrée** (Progression) — La difficulté, le rythme et les récompenses sont réglés du premier coup au boss.
-- ⏳ **Un héros qui a un nom et une voix** (Univers) — Le héros a son nom, sa quête et ses premières répliques ; la run a un début et une fin.
+- ⏳ **Un héros qui a un nom et une voix** (Univers) — Brandr a ses premières répliques ; la run commence devant les portes closes et a une fin.
 
 ### Après la démo jouable
 
