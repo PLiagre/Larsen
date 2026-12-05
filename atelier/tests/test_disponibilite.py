@@ -132,10 +132,11 @@ def test_le_depot_est_celui_d_atelier_toml_et_la_variable_celle_du_pilote():
 
 
 def test_les_interrupteurs_sont_les_variables_que_lisent_le_pilote_et_le_studio():
-    from atelier.github import VARIABLE_CHAINE, VARIABLE_PC
+    from atelier.github import VARIABLE_CHAINE, VARIABLE_PC, VARIABLE_TESTEUR
     from atelier.studio import VARIABLE_STUDIO
 
-    assert [nom for nom, _, _ in disponibilite.INTERRUPTEURS] == [VARIABLE_CHAINE, VARIABLE_STUDIO, VARIABLE_PC]
+    assert [nom for nom, _, _ in disponibilite.INTERRUPTEURS] == [VARIABLE_CHAINE, VARIABLE_STUDIO,
+                                                                   VARIABLE_TESTEUR, VARIABLE_PC]
 
 
 @pytest.mark.parametrize("valeurs, attendu", [
@@ -147,6 +148,13 @@ def test_les_interrupteurs_sont_les_variables_que_lisent_le_pilote_et_le_studio(
 ])
 def test_le_bouton_global_met_tout_en_pause_tant_qu_une_chaine_tourne(valeurs, attendu):
     assert disponibilite.geste_global(valeurs) == attendu
+
+
+def test_le_bouton_global_ne_rallume_jamais_le_testeur():
+    valeurs = {nom: "non" for nom, _, _ in disponibilite.INTERRUPTEURS}
+    globales = disponibilite.du_bouton_global(valeurs)
+    assert "TESTEUR_ACTIF" not in globales and set(globales) == set(valeurs) - {"TESTEUR_ACTIF"}
+    assert disponibilite.geste_global(globales) == "oui"
 
 
 def test_un_depot_sans_toml_retombe_sur_le_depot_par_defaut(tmp_path):

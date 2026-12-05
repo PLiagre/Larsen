@@ -104,7 +104,8 @@ ne lit jamais le code.
 - **Les pauses** : trois variables d'Actions du dépôt, où seul « non »
   arrête. `CHAINE_ACTIVE` met toute la chaîne principale en pause (un tour
   du pilote ne fait plus rien ; un agent déjà parti finit le sien),
-  `STUDIO_ACTIF` la chaîne secondaire, `PC_ACTIF` le PC. Elles se basculent
+  `STUDIO_ACTIF` la chaîne secondaire, `TESTEUR_ACTIF` le testeur (la note
+  de démo part sans son passage), `PC_ACTIF` le PC. Elles se basculent
   dans GitHub, ou par la fenêtre `pc\Disponibilite.cmd`, qui a aussi un
   bouton « tout mettre en pause ».
 - **L'écran du PC** : le testeur passe par `testeur-pc.yml`, qui démarre la
