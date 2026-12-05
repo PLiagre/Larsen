@@ -2854,7 +2854,7 @@ l'échantillon près, le combo, la salle, la run du jeu, le boss livré.
   `PlaceDesEcransDeLaRunTests`, `CouleurDuDangerTests`, `AreneTests`,
   `IntegrationStudioTests` : chacun dans sa section.
 - `CaptureTests` : le groupe « boss » joue ses huit scénarios dans l'ordre où ils
-  s'enchaînent.
+  s'enchaînent, et le groupe « sonneur » ses six.
 
 La capture `-larsenScenario boss`, regardée à l'œil : huit photos.
 - « a-cercle » : les deux cercles et le mot « boss ».
@@ -2871,6 +2871,31 @@ Chaque photo échoue si ce qu'elle montre n'est pas vrai. Le mannequin n'est jam
 caché à la main : il est sur les deux premières photos, et dès « b-couplet », chaque
 photo échoue s'il se voit, ou son nom. Le chancellement est
 photographié à la fin du refrain : après le final, le boss tombe.
+
+La capture `-larsenScenario sonneur`, regardée à l'œil : six photos, jouées dans la
+scène du jeu, les Orgues choisies par la run, le sonneur engagé par le cercle « boss ».
+Le fichier du joueur y est un fichier neuf, hors du dépôt, que la dernière photo
+supprime : aucune sauvegarde n'est écrite ni lue.
+- « a-cercle » : sous la lumière des Orgues, le cercle « boss » et son mot, le héros à
+  sa place de départ ; le mannequin est encore là.
+- « b-battant » : le sonneur face au héros, un battant à mi-annonce (un disque de 2,2 m
+  posé 5 m devant lui, sur le héros), la barre et le bandeau « Boss ».
+- « c-glas » : un glas à mi-annonce, un grand disque centré sur le sonneur.
+- « d-volee » : le refrain, une volée et son trait, la lumière à la teinte du refrain.
+- « e-chancelle » : le sonneur penché, sans zone, la part du refrain éteinte.
+- « f-vaincu » : « Boss vaincu », la durée du combat et le meilleur combo.
+
+Chaque photo échoue si ce qu'elle montre n'est pas vrai. « a-cercle » échoue si le boss
+choisi n'est pas celui des Orgues (`BossDesOrgues`), si l'ambiance ou la lumière n'est
+pas celle des Orgues ou son fondu pas fini, ou si le héros, le cercle ou le mot sort de
+l'image. Dès « b-battant », chaque photo échoue si le mannequin se voit, ou son nom, si
+le boss engagé n'est pas le sonneur, ou si le sonneur, le héros ou le centre de la zone
+sort de l'image. Chaque zone photographiée (battant, glas, volée) échoue si elle n'a pas
+la forme de ses réglages : sa forme, son rayon ou sa longueur et sa largeur, son centre
+à son avancée devant le sonneur vers le héros (le glas est centré sur lui), son trait.
+« d-volee » échoue si la lumière n'a pas la teinte du refrain, son fondu fini. Le
+chancellement est photographié à la fin du refrain, comme pour le premier boss.
+`CaptureTests` garde l'ordre du groupe « sonneur ».
 
 ### Le sonneur
 

@@ -176,6 +176,16 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-cercle", "a-mot-pres-du-panneau", "b-couplet", "c-refrain", "d-chancelle", "e-pont", "f-final", "g-vaincu" }));
         }
 
+        // Le sonneur : le cercle « boss » sous la lumière des Orgues, puis le battant, le glas, la volée, le chancellement et la
+        // chute ; chacun reprend le combat que le précédent a laissé. Le chancellement se joue avant la chute : vider la dernière
+        // part fait tomber le sonneur.
+        [Test]
+        public void LeGroupeSonneurJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("sonneur").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-cercle", "b-battant", "c-glas", "d-volee", "e-chancelle", "f-vaincu" }));
+        }
+
         // Les corps : le héros en pleine frappe, en plein dash puis en garde, puis le contact, le tireur et le lourd à
         // mi-annonce, puis le boss juste avant sa frappe ; chacun range ce que le précédent a posé, et les ennemis se posent
         // autour de l'endroit que le premier a noté.

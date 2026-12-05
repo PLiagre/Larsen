@@ -38,29 +38,31 @@ namespace Larsen.Captures
     // main, par petits pas d'un huitième de temps, une image chacun, et rend au héros toute sa vie après chaque pas. Le boss ne
     // marche pas (sa marche est en secondes de jeu) : il reste à son arrivée. La caméra suit le héros à l'écart où le scénario
     // la pose : elle est centrée sur ce que chaque photo montre (le boss, le héros, les zones).
+    // Les outils de l'horloge, du cadrage et des vérifications sont partagés (`internal`) avec le groupe « sonneur », qui joue
+    // le même combat aux Orgues ; ils ne codent rien de propre au premier boss, sauf `VerifierLaZone`, privé.
     static class ScenarioBoss
     {
         const int FREQUENCE = 48000;
         // Le morceau des salles a commencé quand le scénario le pose à cet instant (en secondes) après son départ.
         const double INSTANT_DU_MORCEAU_DES_SALLES_S = 0.5;
         // Les images laissées aux objets de la scène pour se mettre à jour après une pose.
-        const int IMAGES_DE_POSE = 6;
-        const int IMAGES_POUR_ENTRER = 8;
+        internal const int IMAGES_DE_POSE = 6;
+        internal const int IMAGES_POUR_ENTRER = 8;
         // Le pas de l'horloge : une part de temps.
         const int PAS_PAR_TEMPS = 8;
         // Le plus de pas qu'une attente peut durer avant que le scénario la dise bloquée.
-        const int PAS_MAX = 400;
+        internal const int PAS_MAX = 400;
         // Un coup du héros qui vide n'importe quelle part d'un seul coup.
         const float COUP_QUI_VIDE = 100000f;
         // Le héros se tient à cette distance du boss, au sud de son arrivée.
-        const float DISTANCE_DU_HEROS_M = 5f;
+        internal const float DISTANCE_DU_HEROS_M = 5f;
         // L'horloge avance de ce temps dans le chancellement, sans atteindre la section suivante.
         const double AVANCE_DU_CHANCELLEMENT_S = 0.3;
-        const float TOLERANCE_DE_L_ANGLE = 0.5f;
-        const float TOLERANCE_DE_LA_PART = 0.05f;
-        const float MILIEU_DE_L_ANNONCE = 0.5f;
+        internal const float TOLERANCE_DE_L_ANGLE = 0.5f;
+        internal const float TOLERANCE_DE_LA_PART = 0.05f;
+        internal const float MILIEU_DE_L_ANNONCE = 0.5f;
         // Ce qu'un couloir compte pour le cadrage : sa longueur, au plus ; le reste sort de l'image.
-        const float LONGUEUR_CADREE_M = 9f;
+        internal const float LONGUEUR_CADREE_M = 9f;
         // Les tours que le cadrage se donne pour centrer ses points ; la perspective demande plus d'un tour.
         const int TOURS_DE_CADRAGE = 5;
         // Les marges d'un sujet dans l'image, en parts de sa taille : le bas laisse la place de la barre du boss.
@@ -72,14 +74,14 @@ namespace Larsen.Captures
         const float PAS_DE_LA_RECHERCHE_M = 0.5f;
         const float MARGE_DES_CERCLES_M = 0.5f;
 
-        sealed class SourceAudioFigee : ISourceAudio
+        internal sealed class SourceAudioFigee : ISourceAudio
         {
             public double TempsDsp { get; set; }
             public int Frequence => FREQUENCE;
         }
 
         // Une sortie qui ne joue rien : l'horloge figée ne se recale sur aucune source, au passage au morceau du boss non plus.
-        sealed class SortieMuette : ISortieDuMorceau
+        internal sealed class SortieMuette : ISortieDuMorceau
         {
             public long Position => 0;
             public bool Joue => false;
@@ -88,7 +90,7 @@ namespace Larsen.Captures
         }
 
         // Ce que la scène porte et que les scénarios lisent.
-        sealed class Scene
+        internal sealed class Scene
         {
             public ControleDuHeros heros;
             public ControleDeLaSalle salle;
@@ -103,8 +105,8 @@ namespace Larsen.Captures
             public EcranDeMort mort;
         }
 
-        static SourceAudioFigee source;
-        static float hauteurDuHeros;
+        internal static SourceAudioFigee source;
+        internal static float hauteurDuHeros;
         // L'écart de la caméra au héros et la rotation de la caméra dans la scène, avant que le premier scénario la cadre.
         static Vector3 ecartDOrigine;
         static Quaternion rotationDOrigine;
@@ -113,7 +115,7 @@ namespace Larsen.Captures
         static Vector3 placeDAvant, positionDeLaCameraDAvant;
         static Quaternion rotationDeLaCameraDAvant;
         // La zone que le dernier scénario a trouvée à mi-annonce.
-        static ZoneDuBoss zone;
+        internal static ZoneDuBoss zone;
 
         // ----- les scénarios -----
 
@@ -389,22 +391,22 @@ namespace Larsen.Captures
         // ----- l'horloge, pas à pas -----
 
         // L'instant du morceau en cours, en secondes depuis son premier échantillon.
-        static double Instant(Scene s) => source.TempsDsp - s.horloge.Depart;
+        internal static double Instant(Scene s) => source.TempsDsp - s.horloge.Depart;
 
         // Un pas de l'horloge : une part de temps du morceau en cours.
-        static double Pas(Scene s) => 60.0 / s.horloge.Horloge.Carte.Tempo / PAS_PAR_TEMPS;
+        internal static double Pas(Scene s) => 60.0 / s.horloge.Horloge.Carte.Tempo / PAS_PAR_TEMPS;
 
-        static long TempsEnCours(Scene s) => s.horloge.Horloge.TempsEnCours(s.horloge.EchantillonsJoues);
+        internal static long TempsEnCours(Scene s) => s.horloge.Horloge.TempsEnCours(s.horloge.EchantillonsJoues);
 
         // Pose l'horloge à `instant` du morceau en cours.
-        static void Poser(Scene s, double instant)
+        internal static void Poser(Scene s, double instant)
         {
             source.TempsDsp = s.horloge.Depart + instant;
         }
 
         // Avance l'horloge jusqu'à `jusqua` par pas d'une part de temps, une image chacun : le héros est soigné après chaque pas,
         // et le scénario échoue s'il est tombé. L'horloge ne recule jamais.
-        static IEnumerable Avancer(Scene s, double jusqua)
+        internal static IEnumerable Avancer(Scene s, double jusqua)
         {
             double instant = Instant(s);
             if (jusqua < instant - 1e-9) throw new InvalidOperationException("l'horloge devrait reculer, de " + instant + " à " + jusqua + " s");
@@ -424,13 +426,13 @@ namespace Larsen.Captures
             s.heros.Soigner();
         }
 
-        static IEnumerable Attendre(int images)
+        internal static IEnumerable Attendre(int images)
         {
             for (int i = 0; i < images; i++) yield return null;
         }
 
         // Avance jusqu'à l'entrée de la première phase du combat.
-        static IEnumerable AttendreLaPremierePhase(Scene s)
+        internal static IEnumerable AttendreLaPremierePhase(Scene s)
         {
             for (int pas = 0; s.boss.Combat == null || s.boss.Combat.Phase < 0; pas++)
             {
@@ -440,10 +442,10 @@ namespace Larsen.Captures
         }
 
         // Un coup du héros qui vide la part entendue.
-        static void ViderLaPart(Scene s) => s.boss.Corps.Encaisser(s.heros.reglages, COUP_QUI_VIDE, true);
+        internal static void ViderLaPart(Scene s) => s.boss.Corps.Encaisser(s.heros.reglages, COUP_QUI_VIDE, true);
 
         // Vide la part entendue, puis mène l'horloge jusqu'à la section suivante.
-        static IEnumerable ViderLaPartEtAllerALaSection(Scene s, int phase)
+        internal static IEnumerable ViderLaPartEtAllerALaSection(Scene s, int phase)
         {
             ViderLaPart(s);
             if (!s.boss.Combat.Chancelle) throw new InvalidOperationException("la part vidée ne fait pas chanceler le boss");
@@ -452,7 +454,7 @@ namespace Larsen.Captures
 
         // Mène l'horloge au premier échantillon de la section demandée (le dernier changement du plan des sections), puis laisse
         // quelques images au boss pour entrer dans sa phase.
-        static IEnumerable VersLaSectionSuivante(Scene s, int phase)
+        internal static IEnumerable VersLaSectionSuivante(Scene s, int phase)
         {
             var changements = s.horloge.PlanDesSections.Changements;
             if (changements.Count == 0 || changements[changements.Count - 1].Section != phase)
@@ -465,7 +467,7 @@ namespace Larsen.Captures
 
         // Avance par pas jusqu'à ce que le boss ait posé la zone de l'attaque `nom`, puis pose l'horloge au milieu de son
         // annonce ; pour un tir (`entreLeDepartEtLaFrappe`), entre le départ de son trait et sa frappe.
-        static IEnumerable TrouverLaMiAnnonce(Scene s, string nom, bool entreLeDepartEtLaFrappe)
+        internal static IEnumerable TrouverLaMiAnnonce(Scene s, string nom, bool entreLeDepartEtLaFrappe)
         {
             zone = null;
             for (int pas = 0; zone == null; pas++)
@@ -523,7 +525,7 @@ namespace Larsen.Captures
         }
 
         // La barre se voit, et sa part `phase` seule est allumée.
-        static void VerifierLaBarre(Scene s, int phase)
+        internal static void VerifierLaBarre(Scene s, int phase)
         {
             s.barre.Actualiser();
             if (!s.barre.Visible) throw new InvalidOperationException("la barre du boss ne se voit pas");
@@ -535,7 +537,7 @@ namespace Larsen.Captures
 
         // Le mannequin de la scène est retiré par l'entrée du boss, avec le nom au-dessus de lui : ni son corps ni sa toile ne
         // se voient sur une photo du combat. Une scène sans mannequin ne prouve rien.
-        static void VerifierQueLeMannequinEstRetire()
+        internal static void VerifierQueLeMannequinEstRetire()
         {
             var mannequin = UnityEngine.Object.FindFirstObjectByType<Mannequin>(FindObjectsInactive.Include);
             if (mannequin == null) throw new InvalidOperationException("la scène n'a pas de mannequin : la photo ne prouve pas qu'il se retire");
@@ -546,7 +548,7 @@ namespace Larsen.Captures
                 throw new InvalidOperationException("le nom du mannequin se voit pendant le combat du boss : « " + mannequin.Ecrit + " »");
         }
 
-        static void VerifierLeBandeau(Scene s)
+        internal static void VerifierLeBandeau(Scene s)
         {
             s.bandeau.Actualiser();
             if (s.bandeau.Phrase != BandeauDeLArene.PHRASE_DU_BOSS)
@@ -554,7 +556,7 @@ namespace Larsen.Captures
             if (!s.bandeau.Visible) throw new InvalidOperationException("le bandeau ne se voit pas");
         }
 
-        static void VerifierLeCablage(Scene s)
+        internal static void VerifierLeCablage(Scene s)
         {
             var boss = s.boss;
             if (boss.heros != s.heros || boss.horloge != s.horloge || boss.salle != s.salle) throw new InvalidOperationException("le boss ne suit pas le héros, le morceau et la salle de la scène");
@@ -690,7 +692,7 @@ namespace Larsen.Captures
         }
 
         // Un sujet de la photo est dans l'image, hors du bas que la barre du boss prend.
-        static void VerifierQueCelaSeVoit(Camera camera, string quoi, Vector3 point)
+        internal static void VerifierQueCelaSeVoit(Camera camera, string quoi, Vector3 point)
         {
             var e = Ecran(camera, point);
             if (!DansLeCadre(e))
@@ -701,7 +703,7 @@ namespace Larsen.Captures
         static bool DansLeCadre(Vector3 e) => !(e.x < MARGE_DES_COTES || e.x > 1 - MARGE_DES_COTES || e.y < MARGE_DU_BAS || e.y > 1 - MARGE_DU_HAUT);
 
         // Le point est devant la caméra et dans le cadre d'un sujet.
-        static bool SeVoitDansLImage(Camera camera, Vector3 point)
+        internal static bool SeVoitDansLImage(Camera camera, Vector3 point)
         {
             // La caméra regarde vers ses z négatifs.
             return camera.worldToCameraMatrix.MultiplyPoint(point).z < -camera.nearClipPlane && DansLeCadre(Ecran(camera, point));
@@ -716,10 +718,10 @@ namespace Larsen.Captures
             yield return centre + Vector3.up * controleur.height / 2;
         }
 
-        static List<Vector3> PointsDuHeros(Scene s) => PointsDUnCorps(s.heros.transform, s.heros.Corps).ToList();
+        internal static List<Vector3> PointsDuHeros(Scene s) => PointsDUnCorps(s.heros.transform, s.heros.Corps).ToList();
 
         // Le boss et le héros : de quoi voir leurs deux corps, et la distance qui les sépare.
-        static List<Vector3> PointsDuBossEtDuHeros(Scene s)
+        internal static List<Vector3> PointsDuBossEtDuHeros(Scene s)
         {
             if (s.boss.Corps == null) throw new InvalidOperationException("le boss n'a pas de corps à cadrer");
             var points = PointsDuHeros(s);
@@ -728,7 +730,7 @@ namespace Larsen.Captures
         }
 
         // Le centre et quatre points du bord d'un disque posé au sol.
-        static IEnumerable<Vector3> PointsDUnCercle(Vector3 centre, float rayon)
+        internal static IEnumerable<Vector3> PointsDUnCercle(Vector3 centre, float rayon)
         {
             yield return centre;
             yield return centre + Vector3.right * rayon;
@@ -739,7 +741,7 @@ namespace Larsen.Captures
 
         // Les points au sol d'une zone : le centre et le bord d'un disque ; le départ d'un couloir, ses côtés et son bout, que
         // la longueur cadrée borne.
-        static List<Vector3> PointsDeLaZone(Scene s, ZoneDuBoss z)
+        internal static List<Vector3> PointsDeLaZone(Scene s, ZoneDuBoss z)
         {
             var a = z.Attaque;
             float sol = s.boss.arrivee.position.y;
@@ -759,7 +761,7 @@ namespace Larsen.Captures
             return points;
         }
 
-        static Scene Retrouver() => new Scene
+        internal static Scene Retrouver() => new Scene
         {
             heros = Retrouver<ControleDuHeros>(),
             salle = Retrouver<ControleDeLaSalle>(),
@@ -774,7 +776,7 @@ namespace Larsen.Captures
             mort = Retrouver<EcranDeMort>(),
         };
 
-        static T Retrouver<T>() where T : UnityEngine.Object
+        internal static T Retrouver<T>() where T : UnityEngine.Object
         {
             var trouve = UnityEngine.Object.FindFirstObjectByType<T>();
             if (trouve == null) throw new InvalidOperationException("la scène n'a pas de " + typeof(T).Name);
