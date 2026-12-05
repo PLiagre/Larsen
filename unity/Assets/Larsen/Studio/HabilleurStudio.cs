@@ -125,13 +125,14 @@ namespace Larsen
             return sansEmploi;
         }
 
-        // Les types d'ennemis d'un catalogue des ennemis, le boss compris ; aucun sans catalogue.
+        // Les types d'ennemis d'un catalogue des ennemis, tous ses boss compris ; aucun sans catalogue.
         public static List<string> TypesDEnnemis(CatalogueDesEnnemis catalogueDesEnnemis)
         {
             var types = new List<string>();
             if (catalogueDesEnnemis == null) return types;
             types.AddRange(catalogueDesEnnemis.Noms());
-            if (catalogueDesEnnemis.boss != null && !string.IsNullOrEmpty(catalogueDesEnnemis.boss.type)) types.Add(catalogueDesEnnemis.boss.type);
+            foreach (var boss in catalogueDesEnnemis.TousLesBoss())
+                if (!string.IsNullOrEmpty(boss.type)) types.Add(boss.type);
             return types;
         }
 

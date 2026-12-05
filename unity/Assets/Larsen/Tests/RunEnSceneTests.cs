@@ -21,9 +21,9 @@ namespace Larsen.Tests
     // l'image qui suit son entrée ; chaque part du boss est vidée d'un coup à l'image où sa phase entre. La run se joue à la
     // fonderie, le premier lieu.
     //   - Le fichier de run du jeu reprend les lieux et les chiffres du fichier d'essai à lieux du cœur, contraintes et
-    //     lignes de butin comprises, nomme les vingt-quatre salles livrées et le boss du jeu à la fonderie ; les Orgues n'ont
-    //     pas encore de boss. Sans boss qui se joue, ou avec un boss d'un autre nom, il est refusé. Le tableau de ses
-    //     contraintes et de son butin dans docs/REGLES.md lui est égal.
+    //     lignes de butin comprises, nomme les vingt-quatre salles livrées, le premier boss à la fonderie et le sonneur aux
+    //     Orgues. Sans boss qui se joue, avec un boss d'un autre nom, ou avec un lieu dont le boss n'est pas relié, il est
+    //     refusé. Le tableau de ses contraintes et de son butin dans docs/REGLES.md lui est égal.
     //   - Une run jouée traverse les douze salles et les trois haltes dans l'ordre que le cœur tire pour la graine lue à
     //     l'entrée dans le cercle, chaque salle jouant son fichier, puis le boss, puis finit. Une run du cœur, menée à côté
     //     sur la même graine avec les mêmes choix, en donne la référence : mêmes salles, mêmes portes, même objet, même
@@ -64,8 +64,8 @@ namespace Larsen.Tests
         // d'essai à lieux du cœur, `essai-lieux.txt` : les deux mêmes lieux, dans le même ordre, chacun en trois séries qui
         // jouent autant de salles que celles de l'essai. La fonderie nomme les douze salles de `Salles/Run/`, chacune dans sa
         // série, et le boss du jeu par son fichier : douze salles, trois haltes, la dernière avant le boss, comme le lieu
-        // d'essai. Les Orgues nomment les douze salles de `Salles/Orgues/`, chacune dans sa série, et n'ont pas encore de
-        // boss : douze salles, deux haltes. Le reste vient de l'essai : les gains, les prix, le nombre d'objets gardés (un),
+        // d'essai. Les Orgues nomment les douze salles de `Salles/Orgues/`, chacune dans sa série, et le sonneur par son
+        // fichier : douze salles, trois haltes, la dernière avant lui, comme le lieu d'essai. Le reste vient de l'essai : les gains, les prix, le nombre d'objets gardés (un),
         // les quatre contraintes (nom, effet, valeur, dans l'ordre) et les poids des trois lignes de butin. Sa première ligne
         // de butin paie mieux que le fichier d'objets du jeu : la run du cœur partirait sinon refusée.
         [Test]
@@ -98,8 +98,10 @@ namespace Larsen.Tests
             Assert.That(fonderie.Boss, Is.EqualTo(boss.fichier.name), "la fonderie ne nomme pas le boss du jeu par son fichier");
             Assert.That(essai.Lieux[0].Boss, Is.Not.Null, "la fonderie d'essai n'a pas de boss : le jeu n'a pas à en avoir");
             Assert.That(fonderie.Haltes, Is.EqualTo(3).And.EqualTo(essai.Lieux[0].Haltes), "la fonderie n'a pas trois haltes, la dernière avant le boss");
-            Assert.That(jeu.Lieux[1].Boss, Is.Null, "les Orgues ont un boss : il n'est pas encore en scène");
-            Assert.That(jeu.Lieux[1].Haltes, Is.EqualTo(2), "les Orgues, sans boss, n'ont pas deux haltes");
+            Assert.That(SonneurTests.NOM_DU_FICHIER, Is.EqualTo(Path.GetFileNameWithoutExtension(SonneurTests.CHEMIN_DU_FICHIER)));
+            Assert.That(jeu.Lieux[1].Boss, Is.EqualTo(SonneurTests.NOM_DU_FICHIER), "les Orgues ne nomment pas le sonneur par son fichier");
+            Assert.That(essai.Lieux[1].Boss, Is.Not.Null, "les Orgues d'essai n'ont pas de boss : le jeu n'a pas à en avoir");
+            Assert.That(jeu.Lieux[1].Haltes, Is.EqualTo(3).And.EqualTo(essai.Lieux[1].Haltes), "les Orgues n'ont pas trois haltes, la dernière avant le sonneur");
             Assert.That(jeu.GainParSalle, Is.EqualTo(essai.GainParSalle));
             Assert.That(jeu.GainDuCuivre, Is.EqualTo(essai.GainDuCuivre));
             Assert.That(jeu.Garde, Is.EqualTo(essai.Garde).And.EqualTo(1), "le fichier de run du jeu ne garde pas un objet comme l'essai");
@@ -157,12 +159,50 @@ namespace Larsen.Tests
             Assert.That(lignesDuButin, Is.EqualTo(jeu.LignesDuButin.Select(DireUneLigneDuButin)), "le tableau du meilleur butin de docs/REGLES.md dit autre chose que le fichier de run du jeu");
         }
 
-        // Le fichier de run du jeu nomme un boss : une run qui ne relie aucun boss, ou un boss dont le fichier porte un autre
-        // nom, le refuse et le dit au journal, en nommant le boss qui manque : elle ne mènera jamais à une porte que la scène
-        // ne sait pas jouer.
+        // Le fichier de run du jeu nomme un boss par lieu : une run qui ne relie aucun boss, ou un premier boss dont le
+        // fichier porte un autre nom, le refuse et le dit au journal, en nommant le boss qui manque : elle ne mènera jamais à
+        // une porte que la scène ne sait pas jouer.
         [TestCase(false, TestName = "LeFichierDeRunDuJeuEstRefuseSansBossRelie")]
         [TestCase(true, TestName = "LeFichierDeRunDuJeuEstRefuseAvecUnBossDUnAutreNom")]
         public void LeFichierDeRunDuJeuEstRefuseSansLeBossQuIlNomme(bool bossDUnAutreNom)
+        {
+            var seule = RunSansSonBoss();
+            if (bossDUnAutreNom)
+            {
+                // Le premier boss sous un fichier d'un autre nom : il se joue, mais n'est pas celui que la run nomme.
+                var autre = new TextAsset(boss.fichier.text) { name = "autre-boss" };
+                aDetruire.Add(autre);
+                seule.boss = BossSur(autre, boss.autresBoss);
+                Assert.That(seule.boss.Preparer(), Is.True, "le boss d'un autre nom ne se joue pas : le test ne prouve rien");
+            }
+            LogAssert.Expect(LogType.Error, new Regex("^RUN : .*boss"));
+            Assert.That(seule.Plan, Is.Null, "le fichier de run du jeu est accepté sans le boss qu'il nomme");
+            Assert.That(seule.Refus, Does.Contain("BossDuJeu"), "le refus ne dit pas quel boss manque");
+        }
+
+        // Rouge d'abord : la scène relie le premier boss mais pas le sonneur. Le premier boss se joue, et la fonderie est
+        // jouable ; les Orgues mènent à un boss que la scène ne relie pas : le fichier de run est refusé, au journal
+        // (`RUN : …`), en nommant le lieu et son boss, et le héros dans le cercle ne lance rien. Le même fichier avec le
+        // sonneur relié est accepté.
+        [Test]
+        public void UnLieuDontLeBossNEstPasRelieEstRefuse()
+        {
+            var seule = RunSansSonBoss();
+            seule.boss = BossSur(boss.fichier, null);
+            Assert.That(seule.boss.Preparer(), Is.True, "le premier boss ne se joue pas : le test ne prouve rien");
+            Assert.That(seule.boss.SeJoue(SonneurTests.NOM_DU_FICHIER), Is.False, "le sonneur se joue sans être relié");
+            LogAssert.Expect(LogType.Error, new Regex("^RUN : .*« " + ORGUES + " ».*« " + SonneurTests.NOM_DU_FICHIER + " »"));
+            Assert.That(seule.Plan, Is.Null, "le fichier de run du jeu est accepté sans le boss des Orgues");
+            Assert.That(seule.Refus, Does.Contain(ORGUES).And.Contain(SonneurTests.NOM_DU_FICHIER), "le refus ne dit ni le lieu ni son boss");
+
+            var reliee = RunSansSonBoss();
+            reliee.boss = BossSur(boss.fichier, boss.autresBoss);
+            Assert.That(reliee.Plan, Is.Not.Null, "le fichier de run du jeu est refusé avec ses deux boss : " + reliee.Refus);
+        }
+
+        // Une run neuve sur le fichier de run du jeu, reliée à la scène de l'essai, sans boss : à qui l'essaie de lui en
+        // donner un. Elle ne prend la main ni sur la salle ni sur le cercle du boss.
+        ControleDeLaRun RunSansSonBoss()
         {
             var seule = Poser(new GameObject("Run sans son boss")).AddComponent<ControleDeLaRun>();
             seule.fichier = run.fichier;
@@ -172,18 +212,24 @@ namespace Larsen.Tests
             seule.heros = controle;
             seule.horloge = horloge;
             seule.equipement = equipement;
-            if (bossDUnAutreNom)
-            {
-                // Le boss du jeu, déjà lu, sous un fichier d'un autre nom : il se joue, mais n'est pas celui que la run nomme.
-                var autre = new TextAsset(boss.fichier.text) { name = "autre-boss" };
-                aDetruire.Add(autre);
-                Assert.That(boss.Preparer(), Is.True);
-                boss.fichier = autre;
-                seule.boss = boss;
-            }
-            LogAssert.Expect(LogType.Error, new Regex("^RUN : .*boss"));
-            Assert.That(seule.Plan, Is.Null, "le fichier de run du jeu est accepté sans le boss qu'il nomme");
-            Assert.That(seule.Refus, Does.Contain("BossDuJeu"), "le refus ne dit pas quel boss manque");
+            return seule;
+        }
+
+        // Un contrôle du boss neuf, relié comme celui de l'essai, dont le premier boss est lu dans `premier` et les autres
+        // lieux reliés par `autres` ; il n'est relié à aucune run.
+        ControleDuBoss BossSur(TextAsset premier, BossDUnLieu[] autres)
+        {
+            var neuf = Poser(new GameObject("Boss d'essai sur d'autres fichiers")).AddComponent<ControleDuBoss>();
+            neuf.catalogue = boss.catalogue;
+            neuf.fichier = premier;
+            neuf.morceau = boss.morceau;
+            neuf.autresBoss = autres;
+            neuf.heros = controle;
+            neuf.horloge = horloge;
+            neuf.salle = salle;
+            neuf.cercle = boss.cercle;
+            neuf.arrivee = boss.arrivee;
+            return neuf;
         }
 
         // Un fichier sans série, ou qui nomme une salle qu'aucun fichier ne porte, est refusé et dit au journal : le héros

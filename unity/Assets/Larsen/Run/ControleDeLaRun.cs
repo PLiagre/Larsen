@@ -22,12 +22,12 @@ namespace Larsen
     //     points que rend la halte sous la contrainte de soin, et le combo
     //     n'y fond pas (`ComboDuHeros` lit `EnHalte`). L'étal du cœur s'y montre (`MarchandDeLaHalte`) : `EchangerALEtal`
     //     y achète ou y reprend un achat, par le cœur. Après la dernière salle, sans boss, la run est finie.
-    //   - Le boss : un fichier de run qui nomme un boss n'est accepté que si la scène relie un boss qui se joue, nommé
-    //     comme son fichier de boss ; sinon il est refusé, pour que la run ne mène jamais à une porte que la scène ne sait
-    //     pas jouer. Après la dernière série, la halte n'a qu'une porte, vers lui. La franchir pose le héros à sa place
-    //     de départ sans rien lui retirer, remet la salle (portes fermées, plus repérées) et engage le boss comme son
-    //     cercle le ferait : le morceau du boss part, au plafond de ce que le héros porte, et ses phases sont endurcies du
-    //     facteur de vie des contraintes de la run. Le boss tombé, la run est finie.
+    //   - Le boss : un lieu qui nomme un boss n'est accepté que si la scène relie un boss qui se joue, nommé comme son
+    //     fichier de boss ; sinon le fichier de run est refusé, pour que la run ne mène jamais à une porte que la scène ne
+    //     sait pas jouer. Après la dernière série, la halte n'a qu'une porte, vers le boss du lieu. La franchir pose le
+    //     héros à sa place de départ sans rien lui retirer, remet la salle (portes fermées, plus repérées) et engage ce
+    //     boss comme son cercle le ferait : son morceau part, au plafond de ce que le héros porte, et ses phases sont
+    //     endurcies du facteur de vie des contraintes de la run. Le boss tombé, la run est finie.
     //   - Les chiffres des contraintes (`Run.Chiffres`) : donnés à la salle et au héros au départ de la run, retirés à sa
     //     clôture (la relance) et quand le départ échoue. Le boss engagé par son cercle et le mannequin ne les ont jamais.
     //   - `Abandonner` : le héros est tombé, dans une salle ou face au boss, ou la run finie repart. La run est close (sa
@@ -173,7 +173,7 @@ namespace Larsen
         // La place du lieu choisi, sans préparer la run : nulle tant que le plan n'est pas lu.
         public LieuEnScene PlaceDuLieuLue => lu && plan != null ? PlaceDuLieu : null;
 
-        // Le lieu choisi a un boss, que la scène joue : un fichier qui nomme un boss n'est accepté qu'avec lui.
+        // Le lieu choisi a un boss, que la scène joue : un lieu qui nomme un boss n'est accepté qu'avec lui.
         public bool BossDuLieuSeJoue => LieuChoisi != null && LieuChoisi.Boss != null;
 
         // Le joueur peut changer de lieu : le fichier en déclare au moins deux, l'état est lu, la run n'est pas partie, et
@@ -360,8 +360,8 @@ namespace Larsen
             salleBranchee = null;
         }
 
-        // Lit le fichier de run une seule fois, avec les noms des fichiers de salle et celui du boss relié s'il se joue.
-        // Faux s'il ne peut pas se jouer.
+        // Lit le fichier de run une seule fois, avec les noms des fichiers de salle ; chaque lieu qui nomme un boss n'est
+        // accepté que si la scène relie un boss qui se joue sous ce nom. Faux s'il ne peut pas se jouer.
         public bool Preparer()
         {
             if (lu) return plan != null;
@@ -381,22 +381,22 @@ namespace Larsen
                 }
                 fichiersDesSalles.Add(fichierDeSalle.name, fichierDeSalle);
             }
-            bool bossJouable = boss != null && boss.fichier != null && boss.Preparer();
             PlanDeRun lecture;
             try
             {
-                // Sans boss qui se joue, le nom du boss n'est pas jugé ici : le refus qui suit dit pourquoi.
-                lecture = PlanDeRun.Lire(fichier.text, fichiersDesSalles.Keys, bossJouable ? new[] { boss.fichier.name } : null);
+                // Les noms des boss ne sont pas jugés à la lecture : chaque lieu est jugé ensuite, contre les boss de la scène.
+                lecture = PlanDeRun.Lire(fichier.text, fichiersDesSalles.Keys);
             }
             catch (RunRefusee refus)
             {
                 Refuser(refus.Message, refus.Ligne);
                 return false;
             }
-            if (lecture.Boss != null && !bossJouable)
+            foreach (var lieu in lecture.Lieux)
             {
-                Refuser("la run mène au boss « " + lecture.Boss + " », mais la scène ne relie aucun boss qui se joue"
-                    + (boss != null && boss.Refus != null ? " (" + boss.Refus + ")" : ""), -1);
+                if (lieu.Boss == null || (boss != null && boss.SeJoue(lieu.Boss))) continue;
+                Refuser((lieu.Nom != null ? "le lieu « " + lieu.Nom + " » mène" : "la run mène") + " au boss « " + lieu.Boss + " », mais "
+                    + (boss != null ? boss.PourquoiIlNeSeJouePas(lieu.Boss) : "la scène ne relie aucun boss"), -1);
                 return false;
             }
             // La première ligne de butin doit payer mieux que le fichier d'objets : la run du cœur le vérifie à son départ,

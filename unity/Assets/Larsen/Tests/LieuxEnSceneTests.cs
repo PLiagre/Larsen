@@ -16,23 +16,25 @@ namespace Larsen.Tests
     //   - Le lieu choisi est celui que l'état du joueur porte, la fonderie sans choix. `ChangerDeLieu` passe au suivant, à
     //     tour de rôle, l'enregistre tout de suite et le dit (`LeLieuAChange`) ; la run partie ou le boss engagé, rien ne
     //     change.
-    //   - Partie aux Orgues, la run ne charge sur ses douze salles que des fichiers des Orgues, passe ses deux haltes, et
-    //     finit après la douzième par la seule porte « fin » : l'écran de fin s'ouvre sans « Boss vaincu », et la run ne
-    //     compte aucune victoire. Relancée, elle repart aux Orgues.
+    //   - Partie aux Orgues, la run ne charge sur ses douze salles que des fichiers des Orgues et passe ses deux haltes ; la
+    //     troisième n'a qu'une porte, vers le boss. La franchir engage le sonneur et son morceau ; sa chute finit la run,
+    //     l'écran de fin dit « Boss vaincu », et le fichier du joueur enregistre la victoire avant la relance. Relancée,
+    //     elle repart aux Orgues.
     //   - Partie à la fonderie, elle joue, graine pour graine, les mêmes salles, les mêmes portes, les mêmes objets et le
-    //     même boss que le fichier de run du jeu sans ses lieux, tel qu'il était avant eux.
+    //     même boss que le fichier de run du jeu sans ses lieux, tel qu'il était avant eux ; sa porte du boss engage
+    //     toujours le premier boss et son morceau.
     //   - Rouge d'abord : un lieu qui nomme une salle qu'aucun fichier ne porte, ou qui n'a pas de place dans la scène, est
     //     refusé (`RUN : …`), et le héros dans le cercle ne lance rien.
     //   - Le fichier du joueur relu rend le lieu choisi ; un lieu que le fichier de run ne déclare pas y est ignoré et dit
     //     au journal (`SAUVEGARDE : …`) : la run part de la fonderie.
-    //   - Aux Orgues, sans boss, le cercle du boss est caché et le héros qui s'y tient n'engage rien ; revenu à la fonderie,
-    //     il l'engage.
+    //   - Le cercle du boss engage le boss du lieu choisi : le premier boss et son morceau à la fonderie, le sonneur et le
+    //     sien aux Orgues. Le sonneur vaincu par son cercle ne finit aucune run et ne compte aucune victoire.
     //   - Le temps du lieu : les Orgues choisies, leur morceau remplace celui des salles par le changement de morceau (rien
     //     de jugé avant son premier échantillon, le combo gardé), et l'horloge lit 100 battements par minute ; une vague
     //     des Orgues entre sur le temps de sa donnée, compté sur ce morceau. Leur ambiance arrive en fondu, sa part étant le
     //     temps audio passé sur sa durée. Au lancement, le fichier du joueur aux Orgues, leur morceau est le premier et leur
-    //     ambiance est là sans fondu. Tombé aux Orgues, la relance rend leur morceau et leur ambiance en moins de cinq
-    //     secondes.
+    //     ambiance est là sans fondu. Tombé aux Orgues, dans une salle ou face au sonneur, la relance rend leur morceau et
+    //     leur ambiance, les deux cercles et la borne en moins de cinq secondes, changement de morceau compris.
     public class LieuxEnSceneTests : RunEnSceneEnEssai
     {
         // Les graines sur lesquelles la fonderie se compare au fichier d'avant les lieux.
@@ -61,11 +63,13 @@ namespace Larsen.Tests
             Assert.That(File.Exists(chemin), Is.True, "le changement de lieu n'est pas enregistré");
             Assert.That(LignesDuLieu(chemin), Is.EqualTo(new[] { "lieu " + ORGUES }), "le fichier du joueur n'écrit pas le lieu choisi");
             Assert.That(run.LieuSuivant, Is.EqualTo(FONDERIE), "après le dernier lieu, le suivant n'est pas le premier");
-            Assert.That(run.BossDuLieuSeJoue, Is.False, "les Orgues ont un boss qui se joue");
+            Assert.That(run.BossDuLieuSeJoue, Is.True, "le boss des Orgues ne se joue pas");
+            Assert.That(boss.Fichier.name, Is.EqualTo(SonneurTests.NOM_DU_FICHIER), "aux Orgues, le boss choisi n'est pas le sonneur");
             Assert.That(run.NombreDeSalles, Is.EqualTo(12));
 
             Assert.That(run.ChangerDeLieu(), Is.True);
             Assert.That(run.Lieu, Is.EqualTo(FONDERIE), "le tour des lieux ne revient pas au premier");
+            Assert.That(boss.Fichier, Is.SameAs(boss.fichier), "revenu à la fonderie, le boss choisi n'est pas le premier");
             Assert.That(changements, Is.EqualTo(2));
             Assert.That(LignesDuLieu(chemin), Is.EqualTo(new[] { "lieu " + FONDERIE }));
         }
@@ -109,29 +113,32 @@ namespace Larsen.Tests
 
         // ------------------------------- la run aux Orgues
 
-        // Partie aux Orgues, la run joue ses douze salles, chacune chargée d'un fichier des Orgues, une seule fois, dans
-        // l'ordre que le cœur a tiré ; aucune porte ne mène au boss, et la douzième n'a qu'une porte, vers la fin. La porte
-        // passée, la run est finie : l'écran de fin dit « Run finie » et douze salles, sans « Boss vaincu », et l'état ne
-        // compte aucune victoire. Le geste de l'écran de fin relance aux Orgues : le cercle du boss reste caché, et la run
-        // suivante part aux Orgues.
+        // Rouge d'abord : partie aux Orgues, la run joue ses douze salles, chacune chargée d'un fichier des Orgues, une seule
+        // fois, dans l'ordre que le cœur a tiré, et ses deux premières haltes ; aucune porte ne mène au boss avant la
+        // troisième halte, qui n'a qu'une porte, vers lui. La franchir engage le sonneur (son fichier, ses réglages, son
+        // corps) et fait partir son morceau par le changement de morceau. Ses quatre parts vidées, il tombe : la run est
+        // finie, l'écran de fin dit « Run finie », douze salles et « Boss vaincu », et le fichier du joueur, relu à cette
+        // image, avant toute relance, compte la victoire et garde les Orgues. Le geste de l'écran de fin relance aux Orgues :
+        // leur morceau revient, le cercle du boss y mène au sonneur, et la run suivante part aux Orgues.
         [Test]
-        public void PartieAuxOrguesLaRunNeChargeQueLesSallesDesOrguesEtFinitSansBoss()
+        public void PartieAuxOrguesLaRunJoueLeursSallesPuisLeSonneurEtSaChuteCompteUneVictoire()
         {
-            UtiliserUnFichierDuJoueur(null);
+            string chemin = UtiliserUnFichierDuJoueur(null);
             Assert.That(run.ChangerDeLieu(), Is.True);
             Assert.That(run.Lieu, Is.EqualTo(ORGUES));
+            Assert.That(run.EtatDuJoueur.Victoires, Is.EqualTo(0), "le joueur part avec une victoire : le test ne prouve rien");
             EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
             Assert.That(run.Run.Lieu.Nom, Is.EqualTo(ORGUES), "la run ne part pas aux Orgues");
-            Assert.That(run.Run.Lieu.Boss, Is.Null);
+            Assert.That(run.Run.Lieu.Boss, Is.EqualTo(SonneurTests.NOM_DU_FICHIER), "la run des Orgues ne mène pas au sonneur");
 
             var chargees = new List<string>();
-            var dernieresPortes = new List<PorteDeRun>();
-            JouerLaRunJusquALaFin(ou =>
+            int haltes = 0;
+            JouerJusquALaHalteDuBoss(ou =>
             {
-                Assert.That(run.Run.Portes.Any(p => p.Destination == DestinationDePorte.Boss), Is.False, "une porte mène au boss aux Orgues, " + ou);
-                if (run.Run.Etat != EtatDeRun.SurLeSeuil) return;
-                chargees.Add(salle.fichier.name);
-                dernieresPortes = run.Run.Portes.ToList();
+                Assert.That(run.Run.Portes.Any(p => p.Destination == DestinationDePorte.Boss), Is.False, "une porte mène au boss avant la troisième halte, " + ou);
+                Assert.That(run.Run.Portes.Any(p => p.Destination == DestinationDePorte.Fin), Is.False, "une porte mène à la fin sans passer par le sonneur, " + ou);
+                if (run.Run.Etat == EtatDeRun.SurLeSeuil) chargees.Add(salle.fichier.name);
+                else haltes++;
             });
 
             Assert.That(chargees, Has.Count.EqualTo(12), "la run aux Orgues ne joue pas douze salles");
@@ -139,28 +146,69 @@ namespace Larsen.Tests
             Assert.That(chargees, Is.Unique, "une salle des Orgues revient dans la run");
             Assert.That(chargees, Is.SubsetOf(NOMS_DES_SALLES_DES_ORGUES));
             Assert.That(chargees, Is.EqualTo(run.Run.SallesTirees.SelectMany(s => s)), "les salles jouées ne sont pas celles que le cœur a tirées");
-            Assert.That(dernieresPortes, Is.EqualTo(new[] { PorteDeRun.VersLaFin }), "la douzième salle des Orgues n'a pas pour seule porte celle de la fin");
+            Assert.That(haltes, Is.EqualTo(2), "la run aux Orgues ne passe pas deux haltes avant celle du boss");
+            Assert.That(run.EnHalte && run.NumeroDeLaSalle == 12, Is.True, "la run n'est pas à la halte qui suit la douzième salle");
+            Assert.That(run.Run.Portes, Is.EqualTo(new[] { PorteDeRun.VersLeBoss }), "la troisième halte des Orgues n'a pas pour seule porte celle du boss");
+            Assert.That(boss.Combat, Is.Null, "un boss est engagé avant la porte");
 
-            Image(atteint + PAS);
-            Assert.That(run.Finie, Is.True, "la run aux Orgues n'est pas finie après sa douzième salle");
-            Assert.That(boss.Combat, Is.Null, "un boss est engagé aux Orgues");
-            Assert.That(fin.Ouvert, Is.True, "l'écran de fin ne s'ouvre pas à la fin de la run aux Orgues");
+            var sonneur = boss.catalogue.TrouverLeBoss(boss.autresBoss[0].type);
+            Assert.That(sonneur, Is.Not.Null.And.Not.SameAs(boss.catalogue.boss), "le catalogue n'a pas le sonneur : le test ne prouve rien");
+            int numero = horloge.NumeroDuMorceau;
+            Franchir(0);
+            Assert.That(run.AuBoss, Is.True, "la porte du boss ne mène pas au boss");
+            Assert.That(boss.Engage, Is.True, "la porte du boss des Orgues n'engage aucun boss");
+            Assert.That(boss.Fichier.name, Is.EqualTo(SonneurTests.NOM_DU_FICHIER), "la porte des Orgues n'engage pas le sonneur");
+            Assert.That(boss.Reglages, Is.SameAs(sonneur), "le boss engagé n'a pas les réglages du sonneur");
+            Assert.That(boss.Corps.reglages, Is.SameAs(sonneur), "le corps posé n'est pas celui du sonneur");
+            Assert.That(horloge.ReglagesEnSections, Is.SameAs(morceauDuSonneur), "la porte des Orgues ne fait pas partir le morceau du sonneur");
+            Assert.That(horloge.NumeroDuMorceau, Is.EqualTo(numero + 1), "le morceau du sonneur n'arrive pas par le changement de morceau");
+
+            int videes = BattreLeBoss();
+            Assert.That(videes, Is.EqualTo(boss.Plan.Phases.Count).And.EqualTo(4), "le sonneur ne tombe pas après ses quatre parts");
+            Assert.That(run.Run.Recit.Boss, Is.EqualTo(SonneurTests.NOM_DU_FICHIER), "le récit de la run ne dit pas le sonneur");
+            Assert.That(fin.Ouvert, Is.True, "la chute du sonneur n'ouvre pas l'écran de fin");
+            Assert.That(fin.AuBoss, Is.False, "l'écran de fin de la run s'ouvre comme celui du boss seul");
             Assert.That(fin.Titre.text, Is.EqualTo("Run finie"));
             Assert.That(fin.Salles.text, Is.EqualTo("Salles jouées : 12"));
-            Assert.That(fin.BossVaincuDansLaRun, Is.False, "l'écran de fin dit un boss vaincu aux Orgues");
-            Assert.That(fin.LigneDuBoss.gameObject.activeSelf, Is.False, "la ligne « Boss vaincu » se voit à la fin d'une run sans boss");
-            Assert.That(run.EtatDuJoueurLu.Victoires, Is.EqualTo(0), "la run aux Orgues, sans boss, compte une victoire");
-            Assert.That(run.EtatDuJoueurLu.Lieu, Is.EqualTo(ORGUES), "la fin de la run oublie le lieu choisi");
+            Assert.That(fin.BossVaincuDansLaRun, Is.True, "l'écran de fin ne dit pas le sonneur vaincu");
+            Assert.That(fin.LigneDuBoss.gameObject.activeSelf, Is.True, "la ligne « Boss vaincu » ne se voit pas");
+            Assert.That(relance.Relances, Is.EqualTo(0), "la relance a déjà eu lieu : le fichier ne se lirait pas avant elle");
+            var enregistre = new FichierDuJoueur(chemin).Lire(Butin, run.Plan, out bool lu);
+            Assert.That(lu, Is.True, "le fichier du joueur ne se relit pas à la chute du sonneur");
+            Assert.That(enregistre.Victoires, Is.EqualTo(1), "le fichier du joueur n'enregistre pas la victoire sur le sonneur avant la relance");
+            Assert.That(enregistre.Lieu, Is.EqualTo(ORGUES), "la fin de la run oublie le lieu choisi");
 
             fin.Avancer(reglages.delaiAvantLaRelance, false, false);
             fin.Avancer(IMAGE_S, true, true);
             Assert.That(relance.Relances, Is.EqualTo(1), "le geste de l'écran de fin ne relance pas");
             Assert.That(run.Partie, Is.False);
             Assert.That(run.Lieu, Is.EqualTo(ORGUES), "la relance ne repart pas aux Orgues");
-            Assert.That(boss.CercleOuvert, Is.False, "le cercle du boss se montre aux Orgues après la relance");
+            Assert.That(boss.Combat, Is.Null, "la relance ne remet pas le sonneur");
+            Assert.That(horloge.ReglagesEnSections, Is.SameAs(run.lieux[1].morceau), "après le sonneur, le morceau des Orgues ne revient pas");
+            Assert.That(run.EtatDuJoueur.Victoires, Is.EqualTo(1), "la run suivante perd la victoire sur le sonneur");
+            Assert.That(boss.CercleOuvert, Is.True, "le cercle du boss ne se montre pas aux Orgues après la relance");
+            Assert.That(boss.Fichier.name, Is.EqualTo(SonneurTests.NOM_DU_FICHIER), "après la relance, le cercle des Orgues ne mène pas au sonneur");
+            Image(atteint + PAS);
             EntrerDansLeCercle(atteint + 1);
             Assert.That(run.Run.Lieu.Nom, Is.EqualTo(ORGUES), "la run suivante ne part pas aux Orgues");
             Assert.That(salle.fichier.name, Does.StartWith("orgues-"));
+        }
+
+        // La porte du boss de la run à la fonderie engage toujours le premier boss, ses réglages et son morceau.
+        [Test]
+        public void PartieALaFonderieLaPorteDuBossEngageToujoursLePremierBoss()
+        {
+            UtiliserUnFichierDuJoueur(null);
+            Assert.That(run.Lieu, Is.EqualTo(FONDERIE));
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            JouerJusquALaHalteDuBoss();
+            Assert.That(run.Run.Portes, Is.EqualTo(new[] { PorteDeRun.VersLeBoss }), "la troisième halte de la fonderie n'a pas pour seule porte celle du boss");
+            Franchir(0);
+            Assert.That(boss.Engage, Is.True, "la porte de la fonderie n'engage aucun boss");
+            Assert.That(boss.Fichier, Is.SameAs(boss.fichier), "la porte de la fonderie n'engage pas le premier boss");
+            Assert.That(boss.Reglages, Is.SameAs(boss.catalogue.boss), "le boss engagé n'a pas les réglages du premier boss");
+            Assert.That(boss.Corps.reglages, Is.SameAs(boss.catalogue.boss));
+            Assert.That(horloge.ReglagesEnSections, Is.SameAs(morceauDuBoss), "la porte de la fonderie ne fait pas partir le morceau du premier boss");
         }
 
         // ------------------------------- la run à la fonderie
@@ -278,7 +326,8 @@ namespace Larsen.Tests
             Assert.That(run.Repertoire, Is.EqualTo(repertoire), "le choix du lieu change le répertoire");
             Assert.That(run.EtatDuJoueur.Victoires, Is.EqualTo(0));
             Assert.That(run.EtatDuJoueur.Contraintes, Is.Empty);
-            Assert.That(boss.CercleOuvert, Is.False, "relue aux Orgues, la run montre le cercle du boss");
+            Assert.That(boss.CercleOuvert, Is.True, "relue aux Orgues, la run ne montre pas le cercle du boss");
+            Assert.That(boss.Fichier.name, Is.EqualTo(SonneurTests.NOM_DU_FICHIER), "relue aux Orgues, le cercle ne mène pas au sonneur");
         }
 
         // Un fichier du joueur dont le lieu n'est plus dans le fichier de run se lit sans lui : la ligne est ignorée et dite
@@ -304,29 +353,81 @@ namespace Larsen.Tests
 
         // ------------------------------- le cercle du boss
 
-        // Rouge d'abord : aux Orgues, sans boss, le cercle du boss est caché et le héros qui s'y tient n'engage rien, et le
-        // morceau des salles continue ; revenu à la fonderie, le même héros, à la même place, l'engage à l'image suivante.
+        // Rouge d'abord : le cercle du boss engage le boss du lieu choisi. À la fonderie, le héros dans le cercle engage le
+        // premier boss, ses réglages et son morceau ; remis, puis les Orgues choisies, le cercle se montre et le même héros,
+        // à la même place, engage le sonneur, ses réglages, son corps et son morceau. Ses quatre parts vidées, le sonneur
+        // tombe : l'écran de fin s'ouvre en « Boss vaincu », comme pour le boss seul, aucune run ne part ni ne finit, et ni
+        // l'état ni le fichier du joueur ne comptent de victoire.
         [Test]
-        public void AuxOrguesLeCercleDuBossEstCacheEtNEngageRien()
+        public void LeCercleDuBossEngageLeBossDuLieuChoisiEtSaChuteNeCompteAucuneVictoire()
         {
-            UtiliserUnFichierDuJoueur(null);
+            string chemin = UtiliserUnFichierDuJoueur(null);
             Image(atteint + PAS);
             Assert.That(boss.CercleOuvert, Is.True, "à la fonderie, le cercle du boss n'est pas ouvert : le test ne prouve rien");
             Assert.That(boss.RenduDuCercle, Is.Not.Null, "le cercle du boss n'est pas posé");
             Assert.That(boss.RenduDuCercle.enabled, Is.True);
 
-            Assert.That(run.ChangerDeLieu(), Is.True);
             controle.Placer(boss.cercle.position + Vector3.up);
             Physics.SyncTransforms();
-            Jouer(atteint + PAS, atteint + 8);
-            Assert.That(boss.CercleOuvert, Is.False, "aux Orgues, le cercle du boss est ouvert");
-            Assert.That(boss.RenduDuCercle.enabled, Is.False, "aux Orgues, le cercle du boss se voit");
-            Assert.That(boss.Combat, Is.Null, "aux Orgues, le héros dans le cercle engage le boss");
-            Assert.That(horloge.ReglagesEnSections, Is.Not.SameAs(morceauDuBoss), "aux Orgues, le morceau du boss part");
-
-            Assert.That(run.ChangerDeLieu(), Is.True);
             Image(atteint + PAS);
-            Assert.That(boss.Engage, Is.True, "revenu à la fonderie, le héros dans le cercle n'engage pas le boss");
+            Assert.That(boss.Engage, Is.True, "à la fonderie, le héros dans le cercle n'engage pas le boss");
+            Assert.That(boss.Fichier, Is.SameAs(boss.fichier), "à la fonderie, le cercle n'engage pas le premier boss");
+            Assert.That(boss.Reglages, Is.SameAs(boss.catalogue.boss));
+            Assert.That(boss.Corps.reglages, Is.SameAs(boss.catalogue.boss));
+            Assert.That(horloge.ReglagesEnSections, Is.SameAs(morceauDuBoss), "à la fonderie, le cercle ne fait pas partir le morceau du premier boss");
+
+            relance.Relancer();
+            Assert.That(boss.Combat, Is.Null, "la relance ne remet pas le premier boss");
+            Assert.That(run.ChangerDeLieu(), Is.True, "le lieu ne change pas après la remise du boss");
+            var sonneur = boss.catalogue.TrouverLeBoss(boss.autresBoss[0].type);
+            Assert.That(sonneur, Is.Not.Null.And.Not.SameAs(boss.catalogue.boss), "le catalogue n'a pas le sonneur : le test ne prouve rien");
+            Image(atteint + PAS);
+            Assert.That(boss.CercleOuvert, Is.True, "aux Orgues, le cercle du boss n'est pas ouvert");
+            Assert.That(boss.RenduDuCercle.enabled, Is.True, "aux Orgues, le cercle du boss ne se voit pas");
+            Assert.That(boss.Fichier.name, Is.EqualTo(SonneurTests.NOM_DU_FICHIER), "aux Orgues, le cercle ne mène pas au sonneur");
+            Assert.That(boss.Reglages, Is.SameAs(sonneur));
+
+            controle.Placer(boss.cercle.position + Vector3.up);
+            Physics.SyncTransforms();
+            int numero = horloge.NumeroDuMorceau;
+            Image(atteint + PAS);
+            Assert.That(boss.Engage, Is.True, "aux Orgues, le héros dans le cercle n'engage pas le sonneur");
+            Assert.That(run.Partie, Is.False, "le cercle du boss lance une run");
+            Assert.That(boss.Fichier.name, Is.EqualTo(SonneurTests.NOM_DU_FICHIER), "aux Orgues, le cercle n'engage pas le sonneur");
+            Assert.That(boss.Corps.reglages, Is.SameAs(sonneur), "le corps posé n'est pas celui du sonneur");
+            Assert.That(horloge.ReglagesEnSections, Is.SameAs(morceauDuSonneur), "aux Orgues, le cercle ne fait pas partir le morceau du sonneur");
+            Assert.That(horloge.NumeroDuMorceau, Is.EqualTo(numero + 1), "le morceau du sonneur n'arrive pas par le changement de morceau");
+            Assert.That(boss.Combat.VieDeLaPhase(0), Is.EqualTo(boss.Plan.Phases[0].Vie), "engagé par son cercle, le sonneur n'a pas la vie de son plan");
+
+            int videes = ViderLeBossDuCercle();
+            Assert.That(videes, Is.EqualTo(boss.Plan.Phases.Count).And.EqualTo(4), "le sonneur ne tombe pas après ses quatre parts");
+            Assert.That(fin.Ouvert, Is.True, "la chute du sonneur n'ouvre pas l'écran de fin");
+            Assert.That(fin.AuBoss, Is.True, "engagé par son cercle, la chute du sonneur n'ouvre pas l'écran du boss seul");
+            Assert.That(run.Partie, Is.False, "la chute du sonneur, engagé par son cercle, laisse une run partie");
+            Assert.That(run.EtatDuJoueur.Victoires, Is.EqualTo(0), "le sonneur vaincu par son cercle compte une victoire");
+            var enregistre = new FichierDuJoueur(chemin).Lire(Butin, run.Plan, out bool lu);
+            Assert.That(lu, Is.True, "le choix des Orgues ne s'est pas enregistré : le test ne prouve rien");
+            Assert.That(enregistre.Victoires, Is.EqualTo(0), "le fichier du joueur enregistre une victoire pour le sonneur vaincu par son cercle");
+        }
+
+        // Vide chaque part du boss engagé par son cercle à l'image où sa phase entre, une image tous les quarts de temps de
+        // son morceau, jusqu'à sa chute, le héros soigné à chaque image. Rend les parts vidées.
+        int ViderLeBossDuCercle()
+        {
+            int videes = 0;
+            for (int images = 0; !boss.Vaincu; images++)
+            {
+                Assert.That(images, Is.LessThan(TEMPS_MAX_PAR_SALLE / PAS), "le boss ne tombe pas");
+                Image(atteint + PAS);
+                controle.Soigner();
+                var combat = boss.Combat;
+                if (boss.Vaincu || combat == null || combat.Phase != videes || combat.Chancelle) continue;
+                boss.Corps.Encaisser(reglages, COUP_QUI_VIDE, true);
+                videes++;
+            }
+            Image(atteint);
+            Assert.That(controle.Tombe, Is.False, "le héros est tombé pendant le combat du boss");
+            return videes;
         }
 
         // ------------------------------- le morceau du lieu
@@ -515,8 +616,8 @@ namespace Larsen.Tests
         }
 
         // Tombé aux Orgues, le héros est relancé aux Orgues : leur morceau continue sans changer, leur ambiance est celle de
-        // leur salle tout de suite, le cercle de départ attend et celui du boss reste caché, la borne est dressée et mène à
-        // la fonderie ; et de la chute au premier geste
+        // leur salle tout de suite, le cercle de départ attend et celui du boss, qui y mène au sonneur, se montre, la borne
+        // est dressée et mène à la fonderie ; et de la chute au premier geste
         // (la relance, plus `delaiAvantLaRelance`, plus `delaiDuDepart`), moins de cinq secondes. La run suivante part aux
         // Orgues.
         [Test]
@@ -548,7 +649,7 @@ namespace Larsen.Tests
                 MemeCouleur(ambiance.CouleurDeLaLumiere, run.lieux[1].ambiance.salle.couleurDeLaLumiere, "la lumière après la relance");
                 Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente));
                 Assert.That(salle.Cercle.enabled, Is.True, "la première salle ne montre pas son cercle");
-                Assert.That(boss.CercleOuvert, Is.False, "le cercle du boss se montre aux Orgues après la relance");
+                Assert.That(boss.CercleOuvert, Is.True, "le cercle du boss ne se montre pas aux Orgues après la relance");
                 var borne = Poser(new GameObject("Borne d'essai")).AddComponent<BorneDesLieux>();
                 borne.reglages = reglagesDeLaRun;
                 borne.run = run;
@@ -568,6 +669,72 @@ namespace Larsen.Tests
                 Image(atteint + PAS);
                 EntrerDansLeCercle(atteint + 1);
                 Assert.That(run.Run.Lieu.Nom, Is.EqualTo(ORGUES), "la run suivante ne part pas aux Orgues");
+            }
+            finally
+            {
+                RenderSettings.ambientLight = ambianteDeLaScene;
+            }
+        }
+
+        // Tombé face au sonneur, engagé par son cercle aux Orgues, le héros retient « le sonneur » comme dernier coup ; la
+        // relance remet le sonneur et rend aux Orgues leur morceau, par un changement de morceau, et l'ambiance de leur
+        // salle tout de suite ; le cercle de départ attend, celui du boss se revoit et mène au sonneur, la borne est dressée.
+        // De la chute au premier geste (la relance mesurée, changement de morceau compris, plus `delaiAvantLaRelance`, plus
+        // `delaiDuDepart`), moins de cinq secondes.
+        [Test]
+        public void TombeFaceAuSonneurLaRelanceRendLeMorceauEtLAmbianceDesOrgues()
+        {
+            UtiliserUnFichierDuJoueur(null);
+            var ambianteDeLaScene = RenderSettings.ambientLight;
+            try
+            {
+                var ambiance = AmbianceDeLAreneTests.PoserLAmbiance(aDetruire, AILLEURS, horloge, run, boss, relance);
+                Assert.That(run.ChangerDeLieu(), Is.True);
+                ambiance.Actualiser();
+                controle.Placer(boss.cercle.position + Vector3.up);
+                Physics.SyncTransforms();
+                Image(atteint + PAS);
+                Assert.That(boss.Engage, Is.True, "aux Orgues, le héros dans le cercle n'engage pas le sonneur : le test ne prouve rien");
+                Assert.That(boss.Fichier.name, Is.EqualTo(SonneurTests.NOM_DU_FICHIER));
+                Jouer(atteint + PAS, atteint + 4);
+                ambiance.Actualiser();
+                Assert.That(horloge.ReglagesEnSections, Is.SameAs(morceauDuSonneur), "le morceau du sonneur ne joue pas : le test ne prouve rien");
+                Assert.That(ambiance.LieuEnCours, Is.EqualTo(AmbianceDeLArene.Lieu.Boss), "l'ambiance n'est pas celle du boss face au sonneur");
+                Assert.That(ambiance.reglages, Is.SameAs(run.lieux[1].ambiance), "face au sonneur, l'ambiance n'est pas celle des Orgues");
+                int numero = horloge.NumeroDuMorceau;
+
+                controle.Recevoir(controle.PointsDeVie, boss.Reglages.nomALEcran);
+                Assert.That(controle.Tombe, Is.True);
+                Assert.That(controle.DernierCoupRecu, Is.EqualTo("le sonneur"), "le héros ne retient pas le sonneur pour dernier coup");
+                relance.Relancer();
+                Assert.That(boss.Combat, Is.Null, "la relance ne remet pas le sonneur");
+                Assert.That(run.Lieu, Is.EqualTo(ORGUES), "la relance ne reste pas aux Orgues");
+                Assert.That(horloge.ReglagesEnSections, Is.SameAs(run.lieux[1].morceau), "la relance ne rend pas le morceau des Orgues");
+                Assert.That(horloge.NumeroDuMorceau, Is.EqualTo(numero + 1), "le morceau des Orgues ne revient pas par le changement de morceau");
+                ambiance.Actualiser();
+                Assert.That(ambiance.reglages, Is.SameAs(run.lieux[1].ambiance), "la relance ne rend pas l'ambiance des Orgues");
+                Assert.That(ambiance.LieuEnCours, Is.EqualTo(AmbianceDeLArene.Lieu.Salle));
+                Assert.That(ambiance.PartDuFondu, Is.EqualTo(1f), "la relance rend l'ambiance en fondu");
+                MemeCouleur(ambiance.CouleurDeLaLumiere, run.lieux[1].ambiance.salle.couleurDeLaLumiere, "la lumière après la relance");
+                Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente));
+                Assert.That(salle.Cercle.enabled, Is.True, "le cercle de départ ne se revoit pas");
+                Assert.That(boss.CercleOuvert, Is.True, "le cercle du boss ne se revoit pas aux Orgues");
+                Assert.That(boss.RenduDuCercle.enabled, Is.True, "le cercle du boss ne se voit pas aux Orgues");
+                Assert.That(boss.Fichier.name, Is.EqualTo(SonneurTests.NOM_DU_FICHIER), "après la relance, le cercle ne mène pas au sonneur");
+                var borne = Poser(new GameObject("Borne d'essai")).AddComponent<BorneDesLieux>();
+                borne.reglages = reglagesDeLaRun;
+                borne.run = run;
+                borne.heros = controle;
+                borne.seuil = seuil;
+                borne.salle = salle;
+                borne.boss = boss;
+                borne.horloge = horloge;
+                borne.Actualiser();
+                Assert.That(borne.Dressee, Is.True, "la borne n'est pas dressée après la relance face au sonneur");
+                Assert.That(relance.DureeDeLaDerniereRelance, Is.GreaterThanOrEqualTo(0), "la relance n'est pas mesurée");
+                double total = relance.DureeDeLaDerniereRelance + reglages.delaiAvantLaRelance + temps.delaiDuDepart;
+                TestContext.WriteLine("relance " + relance.DureeDeLaDerniereRelance + " s + délai " + reglages.delaiAvantLaRelance + " s + départ du morceau " + temps.delaiDuDepart + " s");
+                Assert.That(total, Is.LessThan(5.0), "de la chute face au sonneur au premier geste, plus de cinq secondes");
             }
             finally
             {

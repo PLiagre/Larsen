@@ -15,9 +15,10 @@ namespace Larsen
     //     l'annonce lue à l'horloge audio, sans jamais bouger le corps.
     //   - `Fautes` dit ce qui manque au catalogue : un type sans nom, deux types du même nom, un motif faux, un corps sans
     //     mesure, une silhouette vide, une matière absente, un boss absent ou incomplet.
-    //   - Le boss est un type du catalogue, à part des autres (`boss`) : une salle ne le demande jamais, et `Noms` ne le
-    //     dit pas. `FabriquerLeBoss` pose son corps et sa silhouette, à la matière du corps ; le contrôle du boss fait le
-    //     reste.
+    //   - Les boss sont des types du catalogue, à part des autres : le premier (`boss`), puis un par lieu de plus
+    //     (`autresBoss`). Une salle ne les demande jamais, et `Noms` ne les dit pas. Aucun type n'est porté deux fois, ni
+    //     par un ennemi, ni par un autre boss. `FabriquerLeBoss` pose le corps et la silhouette d'un boss, à la matière du
+    //     corps ; le contrôle du boss fait le reste.
     [CreateAssetMenu(menuName = "Larsen/Catalogue des ennemis", fileName = "CatalogueDesEnnemis")]
     public sealed class CatalogueDesEnnemis : ScriptableObject
     {
@@ -25,6 +26,8 @@ namespace Larsen
         public ReglagesDeLEnnemi[] types;
         [Tooltip("les réglages du boss : un type à part, qu'aucune salle ne demande")]
         public ReglagesDuBoss boss;
+        [Tooltip("les réglages des boss des autres lieux, un par lieu : des types à part, qu'aucune salle ne demande")]
+        public ReglagesDuBoss[] autresBoss;
         [Tooltip("la matière du corps de tous les ennemis : froide, jamais celle du danger")]
         public Material matiereDuCorps;
         [Tooltip("la matière du danger : la seule couleur des attaques ennemies")]
@@ -47,6 +50,25 @@ namespace Larsen
             return null;
         }
 
+        // Tous les boss du catalogue : le premier, puis ceux des autres lieux, dans l'ordre ; les absents sont sautés.
+        public List<ReglagesDuBoss> TousLesBoss()
+        {
+            var tous = new List<ReglagesDuBoss>();
+            if (boss != null) tous.Add(boss);
+            foreach (var autre in autresBoss ?? Array.Empty<ReglagesDuBoss>())
+                if (autre != null) tous.Add(autre);
+            return tous;
+        }
+
+        // Les réglages du boss de type `type` ; nuls si le catalogue n'en a pas.
+        public ReglagesDuBoss TrouverLeBoss(string type)
+        {
+            if (string.IsNullOrEmpty(type)) return null;
+            foreach (var b in TousLesBoss())
+                if (b.type == type) return b;
+            return null;
+        }
+
         // Ce qui manque au catalogue pour fabriquer chacun de ses types ; vide s'il est complet.
         public List<string> Fautes()
         {
@@ -54,10 +76,15 @@ namespace Larsen
             if (matiereDuCorps == null) fautes.Add("la matière du corps manque");
             if (matiereDuDanger == null) fautes.Add("la matière du danger manque");
             if (boss == null) fautes.Add("le boss manque");
-            else
+            var autres = autresBoss ?? Array.Empty<ReglagesDuBoss>();
+            for (int i = 0; i < autres.Length; i++)
+                if (autres[i] == null) fautes.Add("le boss d'un autre lieu de rang " + i + " n'a pas de réglages");
+            var typesDesBoss = new HashSet<string>();
+            foreach (var b in TousLesBoss())
             {
-                fautes.AddRange(boss.Fautes());
-                if (types != null && Array.Exists(types, r => r != null && r.type == boss.type)) fautes.Add("le boss porte le nom du type « " + boss.type + " »");
+                foreach (var faute in b.Fautes()) fautes.Add((b == boss ? "" : b.type + " : ") + faute);
+                if (types != null && Array.Exists(types, r => r != null && r.type == b.type)) fautes.Add("le boss porte le nom du type « " + b.type + " »");
+                if (!string.IsNullOrEmpty(b.type) && !typesDesBoss.Add(b.type)) fautes.Add("deux boss s'appellent « " + b.type + " »");
             }
             if (types == null || types.Length == 0)
             {

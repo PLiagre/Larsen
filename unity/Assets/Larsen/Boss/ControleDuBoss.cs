@@ -9,6 +9,11 @@ namespace Larsen
 {
     // Le boss en scène : il joue ce que le cœur décide (`CombatDuBoss`, sur le plan du fichier de boss) et ne décide ni
     // une attaque, ni un temps, ni une phase.
+    //   - Un boss par lieu : le premier (`fichier`, `morceau`, le boss du catalogue), puis ceux des autres lieux
+    //     (`autresBoss` : chacun son fichier, son morceau et son type parmi les autres boss du catalogue). Chacun a son
+    //     plan, lu une fois avec les sections de son morceau et ses attaques. Le boss choisi est celui que nomme le lieu
+    //     choisi de la run, par le nom de son fichier ; le premier sans run lue, ou pour un lieu qui n'en nomme aucun.
+    //     Engagé, il le reste jusqu'à la remise : ses réglages, son plan, son morceau et son répit sont ceux qu'on lit.
     //   - Le cercle du boss, dessiné au sol à la mesure et à la matière froide du cercle de départ de la salle, se voit
     //     tant que la run n'est pas partie et que son lieu choisi a un boss (sans run lue : tant que la salle attend). Y
     //     entrer change de morceau (celui du boss), pose le corps du boss au point d'arrivée, tourné vers le héros, et
@@ -37,17 +42,20 @@ namespace Larsen
     //     boss, sans ceux passés combat suspendu.
     //   - `Remettre` retire le corps et les zones et revient au morceau du lieu ; le cercle du boss se revoit selon la
     //     règle. La salle rend son cercle de départ à sa propre remise.
-    // Un fichier de boss que le cœur refuse est dit au journal (`BOSS : …`), et le cercle ne se montre jamais. Tous les
-    // chiffres viennent des réglages du boss, du plan, et des réglages de la salle.
+    // Un premier boss que le cœur refuse est dit au journal (`BOSS : …`), et le cercle ne se montre jamais ; un boss d'un
+    // autre lieu refusé est dit de même, et la run qui le nomme est refusée. Tous les chiffres viennent des réglages du
+    // boss, de son plan, et des réglages de la salle.
     [DefaultExecutionOrder(1)]
     public sealed class ControleDuBoss : MonoBehaviour
     {
         [Tooltip("le catalogue des ennemis : il porte le boss, sa matière du corps et celle du danger")]
         public CatalogueDesEnnemis catalogue;
-        [Tooltip("le fichier de boss du jeu (docs/REGLES.md, « Le boss »)")]
+        [Tooltip("le fichier du premier boss du jeu (docs/REGLES.md, « Le boss »)")]
         public TextAsset fichier;
-        [Tooltip("le morceau du boss, en sections")]
+        [Tooltip("le morceau du premier boss, en sections")]
         public ReglagesDuMorceauEnSections morceau;
+        [Tooltip("les boss des autres lieux : chacun son fichier, son morceau et son type au catalogue")]
+        public BossDUnLieu[] autresBoss;
         public ControleDuHeros heros;
         public HorlogeDuMorceau horloge;
         [Tooltip("la salle de l'arène : son cercle de départ donne la mesure du cercle du boss, et le boss le retire")]
@@ -66,8 +74,22 @@ namespace Larsen
         // Le boss vient de tomber.
         public event Action EstVaincu;
 
-        PlanDuBoss plan;
+        // Un boss que la scène relie : son fichier, son morceau, ses réglages, et son plan, ou la raison de son refus.
+        sealed class BossEnScene
+        {
+            public TextAsset fichier;
+            public ReglagesDuMorceauEnSections morceau;
+            public ReglagesDuBoss reglages;
+            public PlanDuBoss plan;
+            public string refus;
+        }
+
+        // Les boss que la scène relie : le premier, puis ceux des autres lieux, dans l'ordre.
+        readonly List<BossEnScene> lesBoss = new List<BossEnScene>();
         bool lu;
+        bool premierSeJoue;
+        // Le boss du combat, de l'entrée à la remise.
+        BossEnScene engage;
         CombatDuBoss combat;
         CorpsDuBoss corps;
         readonly List<ZoneDuBoss> zones = new List<ZoneDuBoss>();
@@ -86,11 +108,59 @@ namespace Larsen
         AudioSource voix;
         readonly Dictionary<string, AudioClip> notes = new Dictionary<string, AudioClip>();
 
-        public ReglagesDuBoss Reglages => catalogue != null ? catalogue.boss : null;
-        // Le plan lu ; nul tant qu'il n'est pas lu, ou s'il est refusé.
-        public PlanDuBoss Plan => Preparer() ? plan : null;
-        // La raison du refus ; nulle si tout est là.
+        // Les réglages du boss engagé, sinon du boss choisi ; ceux du premier boss du catalogue tant que rien n'est lu : les
+        // lire ne prépare rien.
+        public ReglagesDuBoss Reglages
+        {
+            get
+            {
+                var choisi = lu ? Choisi : null;
+                if (choisi != null) return choisi.reglages;
+                return catalogue != null ? catalogue.boss : null;
+            }
+        }
+        // Le plan du boss engagé, sinon du boss choisi ; nul si le premier boss ne se joue pas.
+        public PlanDuBoss Plan => Choisi?.plan;
+        // Le morceau et le fichier du boss engagé, sinon du boss choisi ; nuls si le premier boss ne se joue pas.
+        public ReglagesDuMorceauEnSections Morceau => Choisi?.morceau;
+        public TextAsset Fichier => Choisi?.fichier;
+        // La raison du refus du premier boss ; nulle s'il se joue.
         public string Refus { get; private set; }
+
+        // Le boss engagé ; hors du combat, celui que nomme le lieu choisi de la run, par le nom de son fichier, et le premier
+        // sans run lue ou pour un lieu qui n'en nomme aucun qui se joue. Nul si le premier boss ne se joue pas.
+        BossEnScene Choisi
+        {
+            get
+            {
+                if (!Preparer()) return null;
+                if (engage != null) return engage;
+                string nom = run != null && run.Plan != null && run.LieuChoisi != null ? run.LieuChoisi.Boss : null;
+                return (nom != null ? QuiSeJoue(nom) : null) ?? lesBoss[0];
+            }
+        }
+
+        // Le boss relié dont le fichier porte le nom `nom` et qui se joue ; nul sinon.
+        BossEnScene QuiSeJoue(string nom)
+        {
+            foreach (var b in lesBoss)
+                if (b.plan != null && b.fichier != null && b.fichier.name == nom) return b;
+            return null;
+        }
+
+        // Vrai si la scène relie un boss qui se joue dont le fichier porte le nom `nom`.
+        public bool SeJoue(string nom) => Preparer() && QuiSeJoue(nom) != null;
+
+        // Pourquoi le boss nommé `nom` (le nom de son fichier) ne se joue pas ; nul s'il se joue.
+        public string PourquoiIlNeSeJouePas(string nom)
+        {
+            if (SeJoue(nom)) return null;
+            if (!premierSeJoue) return "le premier boss ne se joue pas (" + Refus + ")";
+            foreach (var b in lesBoss)
+                if (b.fichier != null && b.fichier.name == nom) return "il ne se joue pas (" + b.refus + ")";
+            return "la scène ne relie aucun boss de ce nom";
+        }
+
         // Le combat du cœur ; nul tant que le héros n'est pas entré dans le cercle, et après la remise.
         public CombatDuBoss Combat => combat;
         public CorpsDuBoss Corps => corps;
@@ -116,7 +186,8 @@ namespace Larsen
         {
             get
             {
-                if (!Preparer()) return 0;
+                var plan = Plan;
+                if (plan == null) return 0;
                 int plusCourte = int.MaxValue;
                 foreach (var attaque in plan.Attaques) plusCourte = Math.Min(plusCourte, attaque.Annonce);
                 return Math.Max(0, salle.reglages.tempsAvantLePremierCoup - 1 - plusCourte);
@@ -147,10 +218,12 @@ namespace Larsen
             Actualiser(Time.deltaTime);
         }
 
-        // Lit le fichier de boss une seule fois, avec les sections du morceau et les attaques que le boss sait dessiner.
+        // Lit une seule fois le fichier de chaque boss relié, avec les sections de son morceau et les attaques qu'il sait
+        // dessiner. Vrai si le premier se joue ; un boss d'un autre lieu refusé est dit au journal sans rien retirer au
+        // premier.
         public bool Preparer()
         {
-            if (lu) return plan != null;
+            if (lu) return premierSeJoue;
             lu = true;
             if (catalogue == null || catalogue.boss == null || fichier == null || morceau == null || heros == null || horloge == null
                 || salle == null || salle.reglages == null || cercle == null || arrivee == null)
@@ -158,25 +231,56 @@ namespace Larsen
                 Refuser("il manque le catalogue et son boss, le fichier, le morceau, le héros, l'horloge, la salle et ses réglages, le cercle ou l'arrivée");
                 return false;
             }
-            var fautes = catalogue.boss.Fautes();
-            if (fautes.Count > 0)
+            var premier = Lire(fichier, morceau, catalogue.boss);
+            if (premier.plan == null)
             {
-                Refuser(string.Join(" ; ", fautes));
+                Refuser(premier.refus);
                 return false;
             }
+            lesBoss.Add(premier);
+            var autres = autresBoss ?? Array.Empty<BossDUnLieu>();
+            for (int i = 0; i < autres.Length; i++)
+            {
+                var autre = autres[i];
+                BossEnScene relie;
+                if (autre == null || autre.fichier == null || autre.morceau == null || string.IsNullOrEmpty(autre.type))
+                    relie = new BossEnScene { fichier = autre != null ? autre.fichier : null, refus = "il lui manque le fichier, le morceau ou le type" };
+                else if (catalogue.TrouverLeBoss(autre.type) == null || catalogue.TrouverLeBoss(autre.type) == catalogue.boss)
+                    relie = new BossEnScene { fichier = autre.fichier, refus = "le catalogue n'a pas d'autre boss de type « " + autre.type + " »" };
+                else if (lesBoss.Exists(b => b.fichier != null && b.fichier.name == autre.fichier.name))
+                    relie = new BossEnScene { fichier = autre.fichier, refus = "un autre boss relié a déjà un fichier nommé « " + autre.fichier.name + " »" };
+                else
+                    relie = Lire(autre.fichier, autre.morceau, catalogue.TrouverLeBoss(autre.type));
+                if (relie.plan == null)
+                    Debug.LogError("BOSS : " + name + " ne peut pas jouer le boss d'un autre lieu de rang " + i + " : " + relie.refus);
+                lesBoss.Add(relie);
+            }
+            premierSeJoue = true;
+            return true;
+        }
+
+        // Le boss de `fichierDuBoss`, de son morceau et de ses réglages : son plan lu par le cœur, ou la raison du refus.
+        static BossEnScene Lire(TextAsset fichierDuBoss, ReglagesDuMorceauEnSections morceauDuBoss, ReglagesDuBoss reglages)
+        {
+            var lecture = new BossEnScene { fichier = fichierDuBoss, morceau = morceauDuBoss, reglages = reglages };
+            var fautes = reglages.Fautes();
+            if (fautes.Count > 0)
+            {
+                lecture.refus = string.Join(" ; ", fautes);
+                return lecture;
+            }
             var sections = new List<string>();
-            foreach (var section in morceau.sections ?? Array.Empty<ReglagesDuMorceauEnSections.Section>())
+            foreach (var section in morceauDuBoss.sections ?? Array.Empty<ReglagesDuMorceauEnSections.Section>())
                 if (section != null) sections.Add(section.nom);
             try
             {
-                plan = PlanDuBoss.Lire(fichier.text, sections, catalogue.boss.NomsDesAttaques());
+                lecture.plan = PlanDuBoss.Lire(fichierDuBoss.text, sections, reglages.NomsDesAttaques());
             }
             catch (BossRefuse refus)
             {
-                Refuser(refus.Message);
-                return false;
+                lecture.refus = refus.Message;
             }
-            return true;
+            return lecture;
         }
 
         void Refuser(string raison)
@@ -222,21 +326,23 @@ namespace Larsen
             return ecart.magnitude <= salle.reglages.rayonDuDepart;
         }
 
-        // Le combat s'engage, par le cercle ou par la porte du boss de la run : le morceau du boss part, le corps est posé à
-        // l'arrivée, le cercle de départ se retire. Chaque phase part avec la vie du plan fois `facteurDeVie` (1 ou plus),
-        // arrondie au point supérieur : la run y donne celui de ses contraintes, le cercle n'en donne aucun. Faux, et rien
-        // ne se fait, si le boss ne se joue pas, si un combat est déjà là, si le héros est tombé ou si le morceau ne peut
-        // pas changer.
+        // Le combat s'engage avec le boss choisi, par le cercle ou par la porte du boss de la run : son morceau part, son
+        // corps est posé à l'arrivée, le cercle de départ se retire. Chaque phase part avec la vie de son plan fois
+        // `facteurDeVie` (1 ou plus), arrondie au point supérieur : la run y donne celui de ses contraintes, le cercle n'en
+        // donne aucun. Faux, et rien ne se fait, si le boss ne se joue pas, si un combat est déjà là, si le héros est tombé
+        // ou si le morceau ne peut pas changer.
         public bool Engager(decimal facteurDeVie = 1m)
         {
-            if (!Preparer() || combat != null || heros.Tombe) return false;
-            if (!horloge.Joue || !horloge.ChangerDeMorceau(morceau)) return false;
+            var choisi = Choisi;
+            if (choisi == null || combat != null || heros.Tombe) return false;
+            if (!horloge.Joue || !horloge.ChangerDeMorceau(choisi.morceau)) return false;
+            engage = choisi;
             numeroDuMorceau = horloge.NumeroDuMorceau;
             var versLeHeros = heros.transform.position - arrivee.position;
             corps = catalogue.FabriquerLeBoss(Reglages, arrivee.position, versLeHeros, transform);
             regard = corps.transform.rotation;
             corps.UnCoupEstRecu += SurCoupRecu;
-            combat = new CombatDuBoss(plan, facteurDeVie);
+            combat = new CombatDuBoss(engage.plan, facteurDeVie);
             Vaincu = false;
             repitFini = false;
             dernierTempsDonne = -1;
@@ -487,8 +593,8 @@ namespace Larsen
             if (corps != null) salle.NePlusReperer(corps.transform);
         }
 
-        // Retire le corps et les zones et revient au morceau du lieu, si c'est le boss qui l'avait quitté. Le cercle du boss
-        // se revoit selon la règle.
+        // Retire le corps et les zones et revient au morceau du lieu, si c'est le boss qui l'avait quitté. Plus aucun boss
+        // n'est engagé : le choisi redevient celui du lieu, et le cercle du boss se revoit selon la règle.
         public void Remettre()
         {
             EffacerLesZones();
@@ -499,8 +605,9 @@ namespace Larsen
                 Detruire(corps.gameObject);
                 corps = null;
             }
-            bool engageAuMorceau = combat != null && horloge != null && horloge.ReglagesEnSections == morceau;
+            bool engageAuMorceau = combat != null && engage != null && horloge != null && horloge.ReglagesEnSections == engage.morceau;
             combat = null;
+            engage = null;
             Vaincu = false;
             numeroDuMorceau = -1;
             Inclinaison = 0;
@@ -528,13 +635,15 @@ namespace Larsen
         {
             SonsJoues++;
             if (!Application.isPlaying || horloge == null || horloge.Horloge == null || !(forme.dureeDuSon > 0)) return;
-            if (!notes.TryGetValue(forme.nom, out var note) || note == null)
+            // Une note par attaque de chaque boss : deux boss peuvent nommer une attaque de la même façon.
+            string cle = (Reglages != null ? Reglages.type : "") + "/" + forme.nom;
+            if (!notes.TryGetValue(cle, out var note) || note == null)
             {
                 int frequence = horloge.Horloge.Frequence;
                 var donnees = SonDeReussite.Fabriquer(forme.RecetteDuSon(), frequence);
-                note = AudioClip.Create("Note du boss " + forme.nom, donnees.Length, 1, frequence, false);
+                note = AudioClip.Create("Note du boss " + cle, donnees.Length, 1, frequence, false);
                 note.SetData(donnees, 0);
-                notes[forme.nom] = note;
+                notes[cle] = note;
             }
             if (voix == null)
             {
@@ -585,5 +694,18 @@ namespace Larsen
             if (Application.isPlaying) Destroy(objet);
             else DestroyImmediate(objet);
         }
+    }
+
+    // Le boss d'un autre lieu que le premier : son fichier de boss, que la run nomme par son nom ; son morceau, en
+    // sections ; son type parmi les autres boss du catalogue des ennemis.
+    [Serializable]
+    public sealed class BossDUnLieu
+    {
+        [Tooltip("le fichier de boss de ce lieu : le fichier de run le nomme par son nom")]
+        public TextAsset fichier;
+        [Tooltip("son morceau, en sections")]
+        public ReglagesDuMorceauEnSections morceau;
+        [Tooltip("son type parmi les autres boss du catalogue des ennemis")]
+        public string type;
     }
 }
