@@ -50,6 +50,11 @@ namespace Larsen.Captures
         const float PART_DU_RAYON = 0.65f;
         // La borne et le héros se voient de près : la caméra recule depuis cette distance.
         const float DISTANCE_MIN_DE_LA_BORNE_M = 7f;
+        // L'arène se voit de plus loin : la caméra recule depuis cette distance, pas à pas, jusqu'à la plus grande, pour que la
+        // carte ne cache aucun sujet.
+        const float DISTANCE_MIN_DE_L_ARENE_M = 14f;
+        const float DISTANCE_MAX_DE_L_ARENE_M = 46f;
+        const float PAS_DE_RECUL_M = 1f;
         const float TOLERANCE_DE_LA_COULEUR = 1e-3f;
         const float TOLERANCE_DU_DISQUE = 0.01f;
 
@@ -165,7 +170,7 @@ namespace Larsen.Captures
                 .Concat(PointsDUnCercle("le cercle de départ", s.salle.depart.position, rayon))
                 .Concat(PointsDUnCercle("le cercle du boss", s.boss.cercle.position, rayon))
                 .ToList();
-            ScenarioOrgues.Cadrer(camera, points);
+            CadrerHorsDeLaCarte(camera, carte, points);
             foreach (var image in ScenarioAmbiance.Attendre(ScenarioOrgues.IMAGES_DE_POSE)) yield return null;
             carte.Actualiser();
 
@@ -354,6 +359,24 @@ namespace Larsen.Captures
         }
 
         // Aucun sujet de la photo ne passe sous la carte, quand elle se voit.
+        // Cadre les points comme `ScenarioOrgues.Cadrer`, en reculant depuis des distances de plus en plus grandes jusqu'à ce
+        // que la place de la carte n'en cache aucun : la carte se montre au coin de l'image, par-dessus l'arène.
+        static void CadrerHorsDeLaCarte(Camera camera, CarteDuButin carte, List<(string quoi, Vector3 point)> points)
+        {
+            var r = CarteDuButin.Rectangle(carte.reglages, Capture.LARGEUR, Capture.HAUTEUR);
+            for (float distance = DISTANCE_MIN_DE_L_ARENE_M; distance <= DISTANCE_MAX_DE_L_ARENE_M; distance += PAS_DE_RECUL_M)
+            {
+                ScenarioOrgues.Cadrer(camera, points, distance);
+                bool cache = points.Any(p =>
+                {
+                    var e = ScenarioAmbiance.Ecran(camera, p.point);
+                    return r.Contains(new Vector2(e.x * Capture.LARGEUR, e.y * Capture.HAUTEUR));
+                });
+                if (!cache) return;
+            }
+            throw new InvalidOperationException("aucune distance de " + DISTANCE_MIN_DE_L_ARENE_M + " à " + DISTANCE_MAX_DE_L_ARENE_M + " m ne montre l'arène sans que la carte en cache un sujet");
+        }
+
         static void VerifierQueLaCarteNeCachePas(Camera camera, CarteDuButin carte, IEnumerable<(string quoi, Vector3 point)> points)
         {
             if (!carte.Visible) return;

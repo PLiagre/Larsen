@@ -98,7 +98,7 @@ namespace Larsen.Tests
         {
             UtiliserUnFichierDuJoueur(null);
             var borne = PoserLaBorne();
-            Assert.That(run.Plan.Lieux, Has.Count.EqualTo(1), "le fichier de run du jeu n'a pas un seul lieu");
+            Assert.That(run.Plan.Lieux.Count, Is.EqualTo(1), "le fichier de run du jeu n'a pas un seul lieu");
             Assert.That(run.Plan.Lieux[0].Nom, Is.EqualTo(FONDERIE));
             EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
             Assert.That(run.Run.Lieu.Nom, Is.EqualTo(FONDERIE), "la run ne part pas à la fonderie");
@@ -375,7 +375,7 @@ namespace Larsen.Tests
             Assert.That(run.UtiliserLeFichierDeRun(complet), Is.False, "le fichier de run change pendant une run");
             Assert.That(run.fichier, Is.SameAs(jeu));
             Assert.That(run.Partie, Is.True, "la run s'arrête quand on essaie de changer son fichier");
-            Assert.That(run.Plan.Lieux, Has.Count.EqualTo(1));
+            Assert.That(run.Plan.Lieux.Count, Is.EqualTo(1));
             controle.Recevoir(controle.PointsDeVie);
             relance.Relancer();
             Assert.That(run.Partie, Is.False, "la relance ne clôt pas la run : le test ne prouve rien");

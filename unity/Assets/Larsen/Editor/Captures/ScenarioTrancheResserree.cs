@@ -88,7 +88,11 @@ namespace Larsen.Captures
                 s.horloge.FabriqueDesSorties = (rang, audio) => new ScenarioAmbiance.SortieMuette();
                 s.horloge.UtiliserLesPreferences(new PreferencesDuTemps(s.horloge.reglages, null));
                 if (!s.horloge.Demarrer(ScenarioAmbiance.source)) throw new InvalidOperationException("le morceau ne part pas");
+                // L'horloge passe un temps après le premier échantillon du morceau : il a commencé, et le cercle peut lancer
+                // la run.
+                ScenarioAmbiance.source.TempsDsp = s.horloge.Depart + ScenarioAmbiance.DureeDUnTemps(s);
                 for (int i = 0; i < IMAGES_DE_POSE; i++) yield return null;
+                if (!s.horloge.Commence) throw new InvalidOperationException("le morceau n'a pas commencé sur l'horloge figée");
                 borne.Actualiser();
                 pierres.Actualiser();
                 LaBorneNeSeDressePas(s, borne);
@@ -112,8 +116,8 @@ namespace Larsen.Captures
                 var points = ScenarioOrgues.PointsDuHeros(s).ToList();
                 var piedDuMannequin = mannequin.transform.position;
                 points.Add(("le mannequin", piedDuMannequin));
-                points.Add(("le cercle de départ", s.salle.depart.position));
-                points.Add(("le cercle du boss", s.boss.cercle.position));
+                points.AddRange(BordsDuRendu("le cercle de départ", s.salle.Cercle));
+                points.AddRange(BordsDuRendu("le cercle du boss", s.boss.RenduDuCercle));
                 foreach (var nom in pierres.Noms) points.Add(("la pierre « " + nom + " »", pierres.PositionDe(nom)));
                 ScenarioOrgues.Cadrer(camera, points);
                 for (int i = 0; i < IMAGES_DE_POSE; i++) yield return null;
@@ -218,6 +222,18 @@ namespace Larsen.Captures
             {
                 Nettoyer();
             }
+        }
+
+        // Le centre et les quatre bords au sol d'un rendu posé à plat (un cercle) : la vue le montre entier.
+        static IEnumerable<(string quoi, Vector3 point)> BordsDuRendu(string quoi, Renderer rendu)
+        {
+            if (rendu == null || !rendu.enabled) throw new InvalidOperationException(quoi + " n'a pas de rendu allumé");
+            var b = rendu.bounds;
+            yield return (quoi, b.center);
+            yield return ("le bord est du " + quoi, b.center + Vector3.right * b.extents.x);
+            yield return ("le bord ouest du " + quoi, b.center + Vector3.left * b.extents.x);
+            yield return ("le bord nord du " + quoi, b.center + Vector3.forward * b.extents.z);
+            yield return ("le bord sud du " + quoi, b.center + Vector3.back * b.extents.z);
         }
 
         // La borne des lieux ne se dresse pas et ne le voudrait pas : le joueur ne peut pas changer de lieu.
