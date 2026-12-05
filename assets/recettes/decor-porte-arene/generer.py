@@ -1,15 +1,18 @@
 """Générateur procédural Blender 5.2 LTS de la porte de tertre de l'arène.
 
 Construit une barrière de tertre basse et large en dark fantasy nordique
-(largeur 3,00 m, hauteur 1,00 m, profondeur 0,48 m, face avant -Y, pivot centré
-posé au sol Z = 0) pour remplir intégralement un passage de 3,0 × 1,0 × 0,5 m :
+(largeur 3,00 m, hauteur 1,00 m, profondeur 0,48 m, face ornée +Y, côté salle,
+pivot centré posé au sol Z = 0) pour remplir intégralement un passage de
+3,0 × 1,0 × 0,5 m :
 - un seuil taillé en pierre froide biseautée ;
 - deux montants trapus en pierre dressée gris-bleu froid coiffés de biseaux
-  givrés et cerclés de fer forgé ;
-- une lourde traverse en pierre à clef centrale gravée de trois runes inventées
-  en bleu glacier retenu (avec marque sommitale lisible en vue de trois quarts) ;
+  givrés et cerclés de fer forgé (rivets côté salle +Y) ;
+- une lourde traverse en pierre à clef centrale gravée sur ses deux faces (+Y
+  côté salle et -Y côté arrière) de trois runes inventées en bleu glacier
+  retenu, avec marque sommitale lisible en vue de trois quarts ;
 - deux vantaux lourds en bois sombre très désaturé à planches verticales
-  chanfreinées, ferrés de pentures, gonds et écusson de serrure en fer froid.
+  chanfreinées, ferrés côté salle (+Y) de pentures, gonds et écusson de serrure
+  au sceau fendu en fer froid, et contreventés côté arrière (-Y).
 
 Toutes les matières sont des Principled BSDF autonomes (converties en URP Lit par
 `IntegrationStudio`) sans vert (réservé au danger spectral) ni rouge ou orangé vif.
@@ -365,10 +368,10 @@ def construire_cadre(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
             0.62,
             MAT_FER,
         )
-        # Gros rivets forgés sur la face avant (-Y) des deux cerclages.
+        # Gros rivets forgés sur la face ornée (+Y, côté salle) des deux cerclages.
         for z_rivet in (0.285, 0.585):
             for dx_r in (-0.11, 0.11):
-                ajouter_boite(bm, px + dx_r, -0.226, z_rivet, 0.044, 0.026, 0.042, MAT_FER)
+                ajouter_boite(bm, px + dx_r, 0.226, z_rivet, 0.044, 0.026, 0.042, MAT_FER)
 
         # Tailloir et coiffe taillée en pierre givrée culminant exactement à HAUTEUR_TOTALE (1,00 m).
         ajouter_prisme_z(
@@ -430,49 +433,45 @@ def construire_cadre(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
     )
 
     # Marque runique sommitale sur la clef (lisible depuis la caméra plongeante à trois quarts).
-    ajouter_boite(bm, 0.0, -0.02, 0.970, 0.34, 0.16, 0.020, MAT_PIERRE_OMBRE)
+    ajouter_boite(bm, 0.0, 0.02, 0.970, 0.34, 0.16, 0.020, MAT_PIERRE_OMBRE)
     for p0, p1 in (
-        ((-0.120, -0.065), (0.000, 0.025)),
-        ((0.000, 0.025), (0.120, -0.065)),
-        ((-0.055, -0.068), (0.055, -0.068)),
+        ((-0.120, 0.065), (0.000, -0.025)),
+        ((0.000, -0.025), (0.120, 0.065)),
+        ((-0.055, 0.068), (0.055, 0.068)),
     ):
         ajouter_barre_xy(bm, p0, p1, 0.028, 0.976, 0.996, MAT_RUNE)
 
-    # 5. Bandeau runique avant (-Y) creusé dans la traverse et trois runes inventées bleu glacier.
-    ajouter_boite(bm, 0.0, -0.211, 0.889, 1.64, 0.030, 0.030, MAT_PIERRE_GIVREE)
-    ajouter_boite(bm, 0.0, -0.211, 0.741, 1.64, 0.030, 0.030, MAT_PIERRE_GIVREE)
-    ajouter_boite(bm, 0.0, -0.202, 0.814, 1.56, 0.020, 0.124, MAT_PIERRE_OMBRE)
-
-    # Trois grandes runes gravées originales (relief 26 mm devant le fond sombre, épaisseur 26 mm).
-    y_rune_av, y_rune_ar = -0.238, -0.208
+    # 5. Bandeau runique creusé sur les deux faces de la traverse (+Y côté salle et -Y côté arrière).
     ep_rune = 0.026
+    for face_y in (1.0, -1.0):
+        ajouter_boite(bm, 0.0, face_y * 0.211, 0.889, 1.64, 0.030, 0.030, MAT_PIERRE_GIVREE)
+        ajouter_boite(bm, 0.0, face_y * 0.211, 0.741, 1.64, 0.030, 0.030, MAT_PIERRE_GIVREE)
+        ajouter_boite(bm, 0.0, face_y * 0.202, 0.814, 1.56, 0.020, 0.124, MAT_PIERRE_OMBRE)
 
-    # Rune centrale : sceau fendu du tertre (cornes convergentes et losange ouvert).
-    for p0, p1 in (
-        ((-0.125, 0.862), (-0.035, 0.816)),
-        ((0.125, 0.862), (0.035, 0.816)),
-        ((-0.035, 0.816), (-0.110, 0.768)),
-        ((0.035, 0.816), (0.110, 0.768)),
-        ((-0.048, 0.842), (0.000, 0.866)),
-        ((0.000, 0.866), (0.048, 0.842)),
-        ((0.000, 0.766), (0.000, 0.806)),
-    ):
-        ajouter_barre_xz(bm, p0, p1, ep_rune, y_rune_av, y_rune_ar, MAT_RUNE)
+        # Trois grandes runes gravées originales (relief 26 mm devant le fond sombre, épaisseur 26 mm).
+        y_rune_0, y_rune_1 = (0.208, 0.238) if face_y > 0.0 else (-0.238, -0.208)
 
-    # Deux runes latérales symétriques : crochets angulaires tournés vers la clef centrale.
-    for signe in (-1.0, 1.0):
+        # Rune centrale : sceau fendu du tertre (cornes convergentes et losange ouvert).
         for p0, p1 in (
-            ((signe * 0.565, 0.768), (signe * 0.515, 0.858)),
-            ((signe * 0.515, 0.858), (signe * 0.405, 0.840)),
-            ((signe * 0.405, 0.840), (signe * 0.450, 0.788)),
-            ((signe * 0.560, 0.770), (signe * 0.400, 0.770)),
+            ((-0.125, 0.862), (-0.035, 0.816)),
+            ((0.125, 0.862), (0.035, 0.816)),
+            ((-0.035, 0.816), (-0.110, 0.768)),
+            ((0.035, 0.816), (0.110, 0.768)),
+            ((-0.048, 0.842), (0.000, 0.866)),
+            ((0.000, 0.866), (0.048, 0.842)),
+            ((0.000, 0.766), (0.000, 0.806)),
         ):
-            ajouter_barre_xz(bm, p0, p1, ep_rune, y_rune_av, y_rune_ar, MAT_RUNE)
+            ajouter_barre_xz(bm, p0, p1, ep_rune, y_rune_0, y_rune_1, MAT_RUNE)
 
-    # Finition structurelle arrière (+Y) de la traverse.
-    ajouter_boite(bm, 0.0, 0.202, 0.814, 1.56, 0.024, 0.124, MAT_PIERRE_OMBRE)
-    for x_nerv in (-0.42, 0.42):
-        ajouter_boite(bm, x_nerv, 0.214, 0.814, 0.09, 0.030, 0.18, MAT_FER)
+        # Deux runes latérales symétriques : crochets angulaires tournés vers la clef centrale.
+        for signe in (-1.0, 1.0):
+            for p0, p1 in (
+                ((signe * 0.565, 0.768), (signe * 0.515, 0.858)),
+                ((signe * 0.515, 0.858), (signe * 0.405, 0.840)),
+                ((signe * 0.405, 0.840), (signe * 0.450, 0.788)),
+                ((signe * 0.560, 0.770), (signe * 0.400, 0.770)),
+            ):
+                ajouter_barre_xz(bm, p0, p1, ep_rune, y_rune_0, y_rune_1, MAT_RUNE)
 
     mesh = bpy.data.meshes.new("PorteArene_Cadre")
     bm.to_mesh(mesh)
@@ -518,7 +517,7 @@ def construire_vantail(
     ajouter_boite(bm, signe * 0.935, 0.0, cz_vantail, 0.060, 0.296, hauteur_vantail - 0.01, MAT_FER)
     ajouter_boite(bm, signe * 0.048, 0.0, cz_vantail, 0.060, 0.296, hauteur_vantail - 0.01, MAT_FER)
 
-    # 4. Deux grosses pentures horizontales en fer froid forgé à pointe biseautée (face avant -Y).
+    # 4. Deux grosses pentures horizontales en fer froid forgé à pointe biseautée (face ornée +Y, côté salle).
     hz = 0.048
     for z_s in (0.210, 0.580):
         if signe > 0.0:
@@ -537,17 +536,17 @@ def construire_vantail(
                 (-0.190, z_s + hz),
                 (-0.960, z_s + hz),
             ]
-        ajouter_prisme_y(bm, poly_ferrure, -0.168, -0.120, MAT_FER)
+        ajouter_prisme_y(bm, poly_ferrure, 0.120, 0.168, MAT_FER)
 
-        # Trois gros rivets forgés par penture (relief 20 mm devant la penture).
+        # Trois gros rivets forgés par penture (relief 21 mm devant la penture côté +Y).
         for x_riv in (0.29, 0.55, 0.80):
-            ajouter_boite(bm, signe * x_riv, -0.178, z_s, 0.044, 0.022, 0.044, MAT_FER)
+            ajouter_boite(bm, signe * x_riv, 0.178, z_s, 0.044, 0.022, 0.044, MAT_FER)
 
         # Gros gond hexagonal massif sur le chant externe reliant le vantail au montant de pierre.
         ajouter_cylindre_z(
             bm,
             signe * 0.940,
-            -0.172,
+            0.172,
             z_s - 0.065,
             z_s + 0.065,
             rayon=0.044,
@@ -556,7 +555,7 @@ def construire_vantail(
             smooth=False,
         )
 
-    # 5. Demi-écusson central en fer froid forgé et demi-rune fendue bleu glacier.
+    # 5. Demi-écusson central en fer froid forgé et demi-rune fendue bleu glacier (face ornée +Y, côté salle).
     if signe > 0.0:
         poly_serrure = [
             (0.018, 0.268),
@@ -575,33 +574,33 @@ def construire_vantail(
             (-0.225, 0.450),
             (-0.225, 0.340),
         ]
-    ajouter_prisme_y(bm, poly_serrure, -0.194, -0.120, MAT_FER)
-    ajouter_boite(bm, signe * 0.105, -0.194, 0.395, 0.145, 0.028, 0.196, MAT_PIERRE_OMBRE)
+    ajouter_prisme_y(bm, poly_serrure, 0.120, 0.194, MAT_FER)
+    ajouter_boite(bm, signe * 0.105, 0.194, 0.395, 0.145, 0.028, 0.196, MAT_PIERRE_OMBRE)
 
-    # Sceau runique gravé fendu (relief 24 mm devant le fond sombre, reste dans Y >= -0.240).
+    # Sceau runique gravé fendu (relief 24 mm devant le fond sombre, reste dans Y <= +0.240).
     for p0, p1 in (
         ((signe * 0.036, 0.468), (signe * 0.146, 0.395)),
         ((signe * 0.036, 0.322), (signe * 0.146, 0.395)),
         ((signe * 0.046, 0.358), (signe * 0.046, 0.432)),
     ):
-        ajouter_barre_xz(bm, p0, p1, 0.028, -0.232, -0.204, MAT_RUNE)
+        ajouter_barre_xz(bm, p0, p1, 0.028, 0.204, 0.232, MAT_RUNE)
 
-    # 6. Ferrures et écharpe de renfort sur la face arrière (+Y) du vantail.
+    # 6. Ferrures et écharpe de renfort sur la face arrière (-Y) du vantail.
     for z_ar in (0.210, 0.580):
-        ajouter_boite(bm, cx, 0.146, z_ar, 0.86, 0.044, 0.092, MAT_FER)
+        ajouter_boite(bm, cx, -0.146, z_ar, 0.86, 0.044, 0.092, MAT_FER)
     ajouter_barre_xz(
         bm,
         (signe * 0.14, 0.23),
         (signe * 0.84, 0.56),
         0.072,
-        0.120,
-        0.154,
+        -0.154,
+        -0.120,
         MAT_FER,
     )
 
     # Battement d'étanchéité central masquant toute fente entre les deux vantaux fermés.
     if avec_battement_central:
-        ajouter_boite(bm, 0.0, 0.02, cz_vantail, 0.08, 0.15, hauteur_vantail - 0.01, MAT_PIERRE_OMBRE)
+        ajouter_boite(bm, 0.0, -0.02, cz_vantail, 0.08, 0.15, hauteur_vantail - 0.01, MAT_PIERRE_OMBRE)
 
     mesh = bpy.data.meshes.new(nom)
     bm.to_mesh(mesh)
