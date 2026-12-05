@@ -95,6 +95,21 @@
       ],
       "recette": "assets/recettes/sfx-parade",
       "outil": "synthese"
+    },
+    {
+      "id": "sfx-ui-clic",
+      "categorie": "son",
+      "slot": "sfx:ui_clic",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/interface/sfx-ui-clic.wav",
+        "unity/Assets/Larsen/Assets/son/interface/sfx-ui-clic_v2.wav",
+        "unity/Assets/Larsen/Assets/son/interface/sfx-ui-clic_v3.wav",
+        "unity/Assets/Larsen/Assets/son/interface/sfx-ui-clic_v4.wav"
+      ],
+      "recette": "assets/recettes/sfx-ui-clic",
+      "outil": "synthese"
     }
   ]
 }
