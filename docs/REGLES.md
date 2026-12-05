@@ -742,6 +742,13 @@ ne juge le coup, la trace n'en dit rien de plus (« 1 coup · dernier : 10 »). 
 relance remet les compteurs à zéro et réécrit le nom. Le texte est fabriqué au
 démarrage du jeu, jamais dans la scène en édition.
 
+**Face à un boss, le mannequin se retire.** À l'image où un boss est engagé, par
+son cercle ou par la porte de la run, à la fonderie comme aux Orgues, le mannequin
+s'éteint avec son nom (`Mannequin.Retirer`) : il ne se voit plus, ne se touche
+plus et ne bloque plus. La remise du boss, donc la relance, le rallume et réécrit
+son nom (`Mannequin.Rendre`) ; un mannequin éteint par ailleurs au moment du
+retrait reste éteint. En salle, il reste où il est.
+
 Le texte se pose au plus près de son point (à `hauteurDuTexteDuMannequin` au-dessus
 du mannequin), dans l'écran et hors des rectangles de l'interface qui se montrent :
 le panneau des commandes entier quand il est affiché, son seul rappel de la pause
@@ -2089,6 +2096,9 @@ l'étourdi, à son plein.
 | boss, armé | `boss.armee` | 0 m | 0,2 m | -6 ° | 0 ° | 0 ° | -0,08 |
 | boss, recul | `boss.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
 | boss, vacillement | `boss.vacillement` | 0 m | 0 m | 0 ° | 6 ° | 0 ° | 0 |
+| sonneur, armé | `sonneur.armee` | 0 m | 0,15 m | -6 ° | 0 ° | 0 ° | -0,06 |
+| sonneur, recul | `sonneur.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
+| sonneur, vacillement | `sonneur.vacillement` | 0 m | 0 m | 0 ° | 5 ° | 0 ° | 0 |
 
 Les durées des ennemis et du boss, et la borne.
 
@@ -2106,6 +2116,8 @@ Les durées des ennemis et du boss, et la borne.
 | période du vacillement du mortier | `mortier.tempsDuVacillement` | 1 temps |
 | détente du boss | `boss.tempsDeDetente` | 1 temps |
 | période du vacillement du boss | `boss.tempsDuVacillement` | 1 temps |
+| détente du sonneur | `sonneur.tempsDeDetente` | 1 temps |
+| période du vacillement du sonneur | `sonneur.tempsDuVacillement` | 1 temps |
 | plafond du débord | `debordMaximal` | 0,8 m |
 | dichotomies de la borne | `iterationsDeLaBorne` | 24 |
 
@@ -2418,7 +2430,8 @@ les sections du morceau du boss et les attaques que le boss sait dessiner.
 
 Le boss est un type du catalogue des ennemis (`CatalogueDesEnnemis.boss`), à
 part des trois autres : aucune salle ne le demande, et la liste des types
-qu'une salle peut nommer ne le contient pas. Son nom au catalogue est « boss »,
+qu'une salle peut nommer ne le contient pas. Les boss des autres lieux le sont de
+même (`CatalogueDesEnnemis.autresBoss` : le sonneur). Son nom au catalogue est « boss »,
 celui par lequel le Studio l'habillera ; son nom à l'écran, « le boss ». Le
 catalogue fabrique son corps : un cylindre de `rayonDuCorps` et de
 `hauteurDuCorps` (deux fois le rayon du lourd), et sa silhouette, faite de
@@ -2587,6 +2600,18 @@ ni Unity ni l'horloge du système.
 décide (`CombatDuBoss`, sur le plan du fichier de boss du jeu). Il ne décide ni une
 attaque, ni un temps, ni une phase.
 
+- **Un boss par lieu.** La scène relie le premier boss (`fichier`, `morceau`, le
+  boss du catalogue, de type `boss`) et le boss de chaque autre lieu (`autresBoss` :
+  son fichier, son morceau, son type parmi les autres boss du catalogue,
+  `CatalogueDesEnnemis.autresBoss`). Aujourd'hui, le sonneur des Orgues
+  (`BossDesOrgues.txt`, `MorceauDuSonneur.asset`, type `sonneur`). Le boss joué est
+  celui que nomme le lieu choisi de la run, par le nom de son fichier ; le premier
+  sans run lue. Une fois engagé, il le reste jusqu'à la remise : son fichier, ses
+  réglages, son plan, son morceau, sa barre, ses notes et son nom à l'écran sont ceux
+  qu'on lit. Le cercle « boss » engage celui du lieu choisi ; la porte de la run,
+  celui du lieu de la run. Le catalogue ne porte jamais deux fois un type, ni entre
+  deux boss, ni entre un boss et un ennemi.
+
 - **Le cercle du boss.** Un second cercle au sol, en (−3,5 ; −3,5) : le miroir du
   cercle de départ de la salle (3,5 ; −3,5), à sa mesure (`rayonDuDepart`,
   `epaisseurDuCercle`, `segmentsDuCercle`, `hauteurDuCercle`) et à sa matière
@@ -2596,19 +2621,24 @@ attaque, ni un temps, ni une phase.
   du mannequin, et plus seulement son rappel ; sans place, il se cache. Le cercle
   et son mot se voient tant que la run n'est pas partie (sans run lue, tant que la
   salle attend), que le héros est debout et qu'aucun combat n'est engagé.
-- **L'entrée.** Le héros qui entre dans le cercle, à plat, engage le combat :
-  - le morceau du boss remplace celui des salles (« Le changement de morceau ») ;
+- **L'entrée.** Le héros qui entre dans le cercle, à plat, engage le combat avec le
+  boss du lieu choisi :
+  - le morceau de ce boss remplace celui du lieu (« Le changement de morceau ») ;
   - le corps du boss est posé à son arrivée, au nord, en (0 ; 6,5), tourné vers
     le héros ;
   - le cercle de départ de la salle est retiré : il ne se voit plus et n'ouvre
-    plus la salle, jusqu'à la remise de la salle.
+    plus la salle, jusqu'à la remise de la salle ;
+  - le mannequin se retire avec son nom (« Le héros ») ; la remise du boss le rend.
+  La porte du boss de la run fait de même.
   
   Si le morceau ne peut pas changer, rien ne se passe. Sans run, le héros ne porte
   rien : le morceau du boss n'ouvre que les deux couches d'un héros sans objet.
-- **Le plan.** `unity/Assets/Larsen/Boss/BossDuJeu.txt` est lu une fois par le
-  cœur, avec les sections du morceau du boss et les attaques que le boss sait
-  dessiner. Un fichier refusé est dit au journal (`BOSS : …`), et le cercle ne se
-  montre jamais.
+- **Le plan.** Le fichier de chaque boss relié (`unity/Assets/Larsen/Boss/BossDuJeu.txt`,
+  `BossDesOrgues.txt`) est lu une fois par le cœur, avec les sections de son morceau
+  et les attaques que ses réglages savent dessiner. Le premier refusé est dit au
+  journal (`BOSS : …`), et le cercle ne se montre jamais ; le boss d'un autre lieu
+  refusé est dit de même, et le fichier de run qui le nomme est refusé
+  (`RUN : …`, « La run en scène »).
 - **La lecture du temps.** À chaque image, et avant tout appel au cœur (le coup
   du héros, le renvoi compris), la scène donne au cœur trois choses lues sur
   l'horloge audio : le temps en cours, la section que le morceau fait entendre (le
@@ -2669,8 +2699,9 @@ attaque, ni un temps, ni une phase.
 - **Endurci.** Le boss engagé par la porte de la run sous « ennemis endurcis »
   (« Les contraintes ») part avec chaque phase endurcie du facteur de la run
   (`ControleDuBoss.Engager(facteurDeVie)`, `CombatDuBoss`) : 250 / 300 / 200 / 350
-  → 375 / 450 / 300 / 525 points. Le boss engagé par son cercle, sans run, garde
-  toujours la vie du plan. Ses coups, ses temps, ses annonces et son répit ne
+  → 375 / 450 / 300 / 525 points pour le premier boss, 300 / 350 / 250 / 400 →
+  450 / 525 / 375 / 600 pour le sonneur. Le boss engagé par son cercle, sans run,
+  garde toujours la vie du plan. Ses coups, ses temps, ses annonces et son répit ne
   changent pas.
 - **La barre** (`BarreDuBoss`). Quatre parts côte à côte en bas au milieu de
   l'écran, chacune à la mesure de sa vie :
@@ -2695,13 +2726,13 @@ attaque, ni un temps, ni une phase.
     passés combat suspendu, jusqu'à la chute.
 - **La relance** (« Repartir », ou la relance après une mort). Elle remet le boss
   avant la salle : son corps et ses zones sont retirés, le morceau du lieu choisi
-  revient (celui des salles à la fonderie), et son cercle se revoit si le lieu a
-  un boss. La salle rend alors son cercle de départ. Les deux cercles et le
+  revient (celui des salles à la fonderie, celui des Orgues aux Orgues), plus aucun
+  boss n'est engagé, et son cercle se revoit, vers le boss du lieu. La salle rend alors son cercle de départ. Les deux cercles et le
   morceau du lieu sont là en moins de cinq secondes, changement de morceau
   compris.
-- **L'habillage.** Le Studio habille le boss par son nom au catalogue, « boss »
-  (`HabilleurStudio`), comme un ennemi : ses formes simples s'éteignent sous le
-  modèle. Aujourd'hui `assets/catalogue.json` est vide, et il reste fait de formes
+- **L'habillage.** Le Studio habille chaque boss par son nom au catalogue
+  (`HabilleurStudio`), comme un ennemi : le premier sous `ennemi:boss`, le sonneur
+  sous `ennemi:sonneur` ; ses formes simples s'éteignent sous le modèle. Aujourd'hui `assets/catalogue.json` est vide, et il reste fait de formes
   simples.
 
 **À revoir à la démo.** Plusieurs choix ont été pris pour que le combat se joue,
@@ -2720,9 +2751,6 @@ et sont à revoir manette en main :
   entier, prouvé aux quatre tailles d'écran (de 1280 × 720 à 1920 × 1080). Dans
   une fenêtre plus petite, le panneau prend plus de place et le mot se cache plus
   souvent, là où il se montrait avant.
-
-Le boss marche droit sur le héros, et glisse le long du mannequin s'il le
-rencontre.
 
 ### Les preuves du boss en scène
 
@@ -2816,11 +2844,17 @@ l'échantillon près, le combo, la salle, la run du jeu, le boss livré.
     commandes entier ; la liste d'avant, qui ne portait que le rappel, l'y pose à
     chaque taille ;
   - l'écran de fin s'ouvre en « Boss vaincu » et passe par la relance.
+- `MannequinFaceAuBossTests`, dans la scène de la run avec un mannequin relié au
+  boss : il est là avant le combat ; à l'instant où le boss entre, par le cercle
+  comme par la porte, à la fonderie comme aux Orgues, il ne se voit plus, ne se
+  touche plus, et son nom non plus ; la relance le rend, son nom réécrit ; en
+  salle, il reste. Rouge d'abord : un boss sans mannequin relié le laisse avec son
+  nom, et le contrôle le voit.
 - `BandeauDeLAreneTests`, `PanneauDesCommandesTests`, `RelanceTests`,
   `PlaceDesEcransDeLaRunTests`, `CouleurDuDangerTests`, `AreneTests`,
   `IntegrationStudioTests` : chacun dans sa section.
 - `CaptureTests` : le groupe « boss » joue ses huit scénarios dans l'ordre où ils
-  s'enchaînent.
+  s'enchaînent, et le groupe « sonneur » ses six.
 
 La capture `-larsenScenario boss`, regardée à l'œil : huit photos.
 - « a-cercle » : les deux cercles et le mot « boss ».
@@ -2833,14 +2867,43 @@ La capture `-larsenScenario boss`, regardée à l'œil : huit photos.
 - « f-final » : deux zones ensemble.
 - « g-vaincu » : « Boss vaincu », la durée du combat et le meilleur combo.
 
-Chaque photo échoue si ce qu'elle montre n'est pas vrai. Le chancellement est
+Chaque photo échoue si ce qu'elle montre n'est pas vrai. Le mannequin n'est jamais
+caché à la main : il est sur les deux premières photos, et dès « b-couplet », chaque
+photo échoue s'il se voit, ou son nom. Le chancellement est
 photographié à la fin du refrain : après le final, le boss tombe.
+
+La capture `-larsenScenario sonneur`, regardée à l'œil : six photos, jouées dans la
+scène du jeu, les Orgues choisies par la run, le sonneur engagé par le cercle « boss ».
+Le fichier du joueur y est un fichier neuf, hors du dépôt, que la dernière photo
+supprime : aucune sauvegarde n'est écrite ni lue.
+- « a-cercle » : sous la lumière des Orgues, le cercle « boss » et son mot, le héros à
+  sa place de départ ; le mannequin est encore là.
+- « b-battant » : le sonneur face au héros, un battant à mi-annonce (un disque de 2,2 m
+  posé 5 m devant lui, sur le héros), la barre et le bandeau « Boss ».
+- « c-glas » : un glas à mi-annonce, un grand disque centré sur le sonneur.
+- « d-volee » : le refrain, une volée et son trait, la lumière à la teinte du refrain.
+- « e-chancelle » : le sonneur penché, sans zone, la part du refrain éteinte.
+- « f-vaincu » : « Boss vaincu », la durée du combat et le meilleur combo.
+
+Chaque photo échoue si ce qu'elle montre n'est pas vrai. « a-cercle » échoue si le boss
+choisi n'est pas celui des Orgues (`BossDesOrgues`), si l'ambiance ou la lumière n'est
+pas celle des Orgues ou son fondu pas fini, ou si le héros, le cercle ou le mot sort de
+l'image. Dès « b-battant », chaque photo échoue si le mannequin se voit, ou son nom, si
+le boss engagé n'est pas le sonneur, ou si le sonneur, le héros ou le centre de la zone
+sort de l'image. Chaque zone photographiée (battant, glas, volée) échoue si elle n'a pas
+la forme de ses réglages : sa forme, son rayon ou sa longueur et sa largeur, son centre
+à son avancée devant le sonneur vers le héros (le glas est centré sur lui), son trait.
+« d-volee » échoue si la lumière n'a pas la teinte du refrain, son fondu fini. Le
+chancellement est photographié à la fin du refrain, comme pour le premier boss.
+`CaptureTests` garde l'ordre du groupe « sonneur ».
 
 ### Le sonneur
 
-Le boss des Orgues, « le sonneur », existe en données ; il n'entre pas encore dans
-l'arène : ni le catalogue des ennemis, ni la scène, ni la run ne le connaissent, il y
-entrera plus tard, avec ses poses. Son fichier de boss est
+Le boss des Orgues, « le sonneur », est au bout de leur run et derrière le cercle
+« boss » quand les Orgues sont choisies : le catalogue des ennemis le porte parmi ses
+autres boss, la scène le relie au contrôle du boss, et le fichier de run du jeu le
+nomme aux Orgues (« Le boss en scène », « Le fichier de run du jeu »). Son combat
+est celui du cœur, sans règle nouvelle. Son fichier de boss est
 `unity/Assets/Larsen/Boss/BossDesOrgues.txt`, au même format que celui du premier
 boss et lu par le même cœur, avec les sections de son morceau et les attaques de ses
 réglages. Ses réglages en scène sont `unity/Assets/Larsen/Boss/ReglagesDuSonneur.asset`,
@@ -2869,8 +2932,21 @@ froides (sarcelle), jamais celle du danger. Aucune attaque ne retire son effet �
 geste hors du temps ; tout coup frappe sur un temps entier et s'annonce ses temps
 entiers avant : le battant et la volée deux temps, le glas quatre.
 
-**À revoir manette en main**, une fois le sonneur joué dans l'arène : tous ses
-chiffres ; le jeu « dedans, dehors » du glas et du battant ; le tempo de 125 ; le nom.
+**À revoir manette en main**, maintenant que le sonneur se joue dans l'arène : tous
+ses chiffres ; le jeu « dedans, dehors » du glas et du battant ; le tempo de 125 ; le
+nom ; ses poses (« Les réglages des corps »), des valeurs de départ.
+
+**À revoir à la démo** : le mannequin, qui reste dans les salles de la run et ne se
+retire que face au boss ; la run des Orgues, plus longue en secondes que celle de la
+fonderie puisque leur temps est plus long.
+
+**Ce que le propriétaire essaie manette en main.** À la borne, il choisit les Orgues,
+entre dans le cercle « boss » et affronte le sonneur : le mannequin et son nom
+disparaissent, rien ne le frappe avant douze temps. Puis, d'un trait, il entre dans le
+cercle de la run, joue les douze salles et leurs haltes, passe la porte « boss » et
+bat le sonneur au bout. Il dit si le tempo plus lent change sa façon de frapper, si
+les phases s'entendent, si le glas et le battant le font bouger dedans puis dehors, et
+si la run paraît trop longue à ce tempo.
 
 Ses preuves :
 
@@ -2884,6 +2960,24 @@ Ses preuves :
   son rouge.
 - `MorceauDuSonneurTests`, et `ReglesDuSonneurTests` pour les trois tableaux
   ci-dessous.
+- `SonneurEnSceneTests`, le sonneur joué en scène aux Orgues, son combat celui du
+  cœur sans règle nouvelle. Chaque contrôle a son rouge :
+  - son plan est accepté avec les sections de son morceau et les attaques de ses
+    réglages ;
+  - un héros immobile n'est frappé qu'à la première frappe que le plan permet après
+    le répit, tirée de `FinDuRepit`, de la partition du couplet et des annonces,
+    jamais avant 12 temps ; un répit de trois temps dans la donnée frappe trop tôt,
+    et le contrôle le voit ;
+  - chaque zone (battant, volée et son trait, glas centré sur lui) a la forme de ses
+    réglages ;
+  - les quatre phases passent dans l'ordre, chaque section suivante demandée une
+    seule fois, et il ne tombe qu'au final ;
+  - engagé par la porte sous « ennemis endurcis », chaque part vaut sa vie fois le
+    facteur de la run, et la barre suit ces vies ;
+  - le coup reçu retient « le sonneur », et l'écran de mort dit « Au boss » ;
+  - l'ambiance est celle du boss des Orgues, à la teinte de la section entendue.
+- `AmbianceDesOrguesTests` : une teinte par section du morceau du sonneur, le
+  compte lu dans son asset.
 
 ### Les chiffres du sonneur
 
@@ -6937,10 +7031,11 @@ place, sans chargement.
   que le fichier de run nomme. Un fichier refusé (sans série, une salle qu'aucun
   fichier ne porte, deux fichiers du même nom) est dit au journal (`RUN : …`, avec
   sa raison et sa ligne) : la run ne part jamais, la salle ne s'ouvre pas, et le
-  bandeau ne promet rien. **Un fichier qui nomme un boss n'est accepté que si la
-  scène relie un boss qui se joue, nommé comme son fichier de boss** ; sinon il
-  est refusé de même (`RUN : …`, en nommant le boss), pour que la run ne mène
-  jamais à une porte que la scène ne sait pas jouer.
+  bandeau ne promet rien. **Un lieu qui nomme un boss n'est accepté que si la
+  scène relie un boss qui se joue, nommé comme son fichier de boss** (« Le boss en
+  scène ») ; sinon le fichier est refusé de même (`RUN : …`, en nommant le lieu et
+  son boss), pour que la run ne mène jamais à une porte que la scène ne sait pas
+  jouer.
 - **Le lieu.** `ControleDeLaRun.lieux` donne à chaque lieu du fichier sa place dans
   la scène : son nom, son morceau en sections (aucun : le morceau des salles) et
   son ambiance. Un fichier à lieux dont un lieu n'a pas de place, ou pas
@@ -6950,7 +7045,7 @@ place, sans chargement.
   le cœur ne tire que les salles de ce lieu. Partie à la fonderie, elle est, graine
   pour graine, la run d'avant les lieux. Le bandeau dit « Salle n sur 12 » sur le
   lieu choisi. La relance garde le lieu : la run suivante part dans le même, et
-  le cercle « boss » se revoit seulement si ce lieu a un boss. Le choix du lieu, sa borne, son morceau et sa lumière sont dans
+  le cercle « boss » se revoit, vers le boss de ce lieu. Le choix du lieu, sa borne, son morceau et sa lumière sont dans
   « Les lieux en scène ».
 - **Le départ.** La première salle attend dans son cercle, comme une salle seule.
   À l'image où le héros y entre, la run part : **sa graine est le nombre
@@ -6966,7 +7061,7 @@ place, sans chargement.
   gain de la salle, plus celui du cuivre si sa porte promettait du cuivre), tire
   l'objet promis et le pose sur le seuil (« Le seuil »), tire les portes
   suivantes et les ouvre : deux, une seule vers la halte après la dernière salle
-  d'une série, la douzième comprise (sans boss dans le lieu, une seule vers la fin
+  d'une série, la douzième comprise (pour un lieu sans boss, une seule vers la fin
   après elle), une seule vers le cuivre quand il ne reste que lui.
 - **La porte franchie** fait passer la run par cette porte : l'objet laissé sur
   le seuil disparaît, le héros est posé à sa place de départ, et la salle
@@ -7019,15 +7114,17 @@ place, sans chargement.
   au boss. Le héros est posé à sa place de départ et **garde tout** : sa vie, la
   charge de son ultime, la valeur de son combo, ce qu'il porte et sa bourse. La
   salle est remise : ses portes se ferment et ne sont plus repérées au bord de
-  l'écran, son cercle de départ est retiré, et l'étal se retire. Le boss est
-  engagé comme par son cercle (`ControleDuBoss.Engager`) : le morceau change pour
-  celui du boss, dont le plafond des couches est celui de l'équipement, et le
-  combat est celui du cercle « boss » (« Le boss en scène »), ses phases endurcies
-  du facteur de vie de la run sous « ennemis endurcis ». Si le boss ne s'engage
-  pas, la scène le dit au journal (`RUN : …`).
-- **Le cercle « boss »** de l'arène reste, pour affronter le boss sans la run,
-  tant que la run n'est pas partie, **si le lieu choisi a un boss**
-  (`ControleDuBoss.CercleOuvert`) : aux Orgues, il est caché et n'engage rien.
+  l'écran, son cercle de départ est retiré, et l'étal se retire. **Le boss du lieu
+  de la run** est engagé comme par son cercle (`ControleDuBoss.Engager`) : le
+  premier boss à la fonderie, le sonneur aux Orgues. Le morceau change pour le sien,
+  dont le plafond des couches est celui de l'équipement, et le combat est celui du
+  cercle « boss » (« Le boss en scène »), ses phases endurcies du facteur de vie de
+  la run sous « ennemis endurcis ». Si le boss ne s'engage pas, la scène le dit au
+  journal (`RUN : …`).
+- **Le cercle « boss »** de l'arène reste, pour affronter sans la run le boss du
+  lieu choisi, tant que la run n'est pas partie, **si ce lieu a un boss**
+  (`ControleDuBoss.CercleOuvert`) : le premier boss à la fonderie, le sonneur aux
+  Orgues.
 - **La mort** clôt la run (« La mort et la relance »), au boss aussi
   (`Run.Mourir`) : la suivante repart du cercle de la première salle, la bourse
   vide et les cases aussi, sauf celle de l'objet gardé, sur une graine neuve.
@@ -7056,8 +7153,8 @@ place, sans chargement.
   rangée ; chaque choix s'enregistre. La relance (`Abandonner`) le fait garder par
   le cœur (`Run.Garder`), et l'état qui en sort est celui de la run suivante.
 - **La fin.** La run est finie à la chute du boss que la run a engagé
-  (`Run.VaincreLeBoss`) ; sans boss dans le lieu (les Orgues), après la dernière
-  porte, comme avant : l'écran « Run finie » sans « Boss vaincu », et aucune
+  (`Run.VaincreLeBoss`), le premier boss comme le sonneur ; pour un lieu sans boss,
+  après la dernière porte : l'écran « Run finie » sans « Boss vaincu », et aucune
   victoire. Le boss vaincu ne donne rien de plus que l'écran de fin et **une
   victoire**, que l'état du joueur compte à l'image de sa chute : la fin y est
   notée, et le fichier du joueur l'enregistre avant la relance. Celui d'un boss
@@ -7090,18 +7187,18 @@ les joue toutes, dans l'ordre que le cœur tire pour la graine.
   (`unity/Assets/Larsen/Boss/BossDuJeu.txt`), comme une salle, et la run le joue
   après sa troisième halte. Trois haltes.
 - **`lieu orgues`** a trois séries de quatre, `orgues-1-1` à `orgues-3-4`, les douze
-  salles de `Salles/Orgues/`, **sans boss** : la run aux Orgues finit après la
-  douzième salle, par la porte « fin » et l'écran « Run finie », sans « Boss
-  vaincu » et sans victoire. Deux haltes.
+  salles de `Salles/Orgues/`, et la ligne **`boss BossDesOrgues`** : le sonneur,
+  nommé par son fichier (`unity/Assets/Larsen/Boss/BossDesOrgues.txt`). Comme à la
+  fonderie, une halte de plus suit la dernière série, avec une seule porte, vers
+  lui ; il ne paie rien. Trois haltes.
 
-Un test garde le fichier accepté avec les vingt-quatre fichiers de salle et le boss
-du jeu, et le compare à `coeur/runs/essai-lieux.txt` : les deux mêmes lieux, dans le
-même ordre, chaque série jouant autant de salles que celle de l'essai ; la
-fonderie a le boss du jeu et trois haltes, comme le lieu d'essai ; les Orgues n'ont
-pas encore de boss (l'essai en a un, le sonneur), donc deux haltes ; le reste,
-gains, prix, `garde`, contraintes et poids du butin, est égal à l'essai. Le nom
-`BossDuJeu` est à revoir avec le propriétaire : le fichier d'essai du cœur nomme
-son boss `hurleur-de-fonte`.
+Un test garde le fichier accepté avec les vingt-quatre fichiers de salle et les deux
+boss de la scène, et le compare à `coeur/runs/essai-lieux.txt` : les deux mêmes
+lieux, dans le même ordre, chaque série jouant autant de salles que celle de
+l'essai ; chaque lieu a son boss et trois haltes, comme le lieu d'essai ; le reste,
+gains, prix, `garde`, contraintes et poids du butin, est égal à l'essai. Les noms
+`BossDuJeu` et `BossDesOrgues` sont à revoir avec le propriétaire : le fichier
+d'essai du cœur nomme ses boss `hurleur-de-fonte` et `sonneur`.
 
 | lieu | série | salles jouées | salles nommées |
 |---|---|---|---|
@@ -7224,9 +7321,13 @@ second lieu, à 100 battements par minute.
 - **La lumière du lieu.** L'ambiance du lieu choisi arrive en fondu, `dureeDuFondu`
   compté sur l'horloge audio, depuis ce qui se voyait (« L'ambiance »). Au
   lancement, elle est posée sans fondu.
+- **Le boss du lieu.** Le cercle « boss » et la porte du boss de la run engagent le
+  boss du lieu choisi : le premier boss à la fonderie, le sonneur aux Orgues, chacun
+  avec son morceau (« Le boss en scène »).
 - **La relance** rend le morceau et l'ambiance du lieu choisi, en moins de cinq
   secondes, changement de morceau compris (la relance, `delaiAvantLaRelance` et
-  `delaiDuDepart`), et garde le lieu.
+  `delaiDuDepart`), et garde le lieu, après une chute dans une salle comme face au
+  sonneur.
 - **Les pierres des contraintes ne changent pas** : ce qui est pris vaut dans les
   deux lieux (« Les contraintes en scène »).
 
@@ -7248,16 +7349,21 @@ si la lumière laisse les zones lisibles.
 
 - `LieuxEnSceneTests` : changer de lieu passe au suivant à tour de rôle et
   l'enregistre ; le lieu ne change ni la run partie, ni le boss engagé ; partie aux
-  Orgues, la run ne charge que leurs salles et finit sans boss ; partie à la
-  fonderie, elle est, graine pour graine, celle d'avant les lieux ; un lieu qui ne
-  peut pas se jouer est refusé et le cercle ne lance rien ; le fichier du joueur
-  relu rend le lieu choisi, et un lieu inconnu est ignoré et dit au journal ; aux
-  Orgues, le cercle du boss est caché et n'engage rien ; choisir les Orgues fait
-  jouer leur morceau à 100 battements par minute ; une vague des Orgues entre sur le
-  temps de sa donnée, compté sur leur morceau ; leur lumière arrive en fondu sur
-  l'horloge audio ; au lancement, les Orgues sont là dès la première note, que la
-  run soit lue avant ou non ; tombé aux Orgues, la relance rend leur morceau et leur
-  ambiance ;
+  Orgues, la run ne charge que leurs salles, sa troisième halte n'a qu'une porte,
+  vers le boss, la franchir engage le sonneur et son morceau, et sa chute finit la
+  run et compte une victoire, que le fichier du joueur enregistre avant la relance ;
+  partie à la fonderie, elle est, graine pour graine, celle d'avant les lieux, et sa
+  porte du boss engage toujours le premier boss ; un lieu qui ne peut pas se jouer
+  est refusé et le cercle ne lance rien ; le fichier du joueur relu rend le lieu
+  choisi, et un lieu inconnu est ignoré et dit au journal ; le cercle du boss engage
+  le premier boss à la fonderie et le sonneur aux Orgues, et le sonneur vaincu par
+  son cercle ne compte aucune victoire ; choisir les Orgues fait jouer leur morceau
+  à 100 battements par minute ; une vague des Orgues entre sur le temps de sa
+  donnée, compté sur leur morceau ; leur lumière arrive en fondu sur l'horloge
+  audio ; au lancement, les Orgues sont là dès la première note, que la run soit lue
+  avant ou non ; tombé aux Orgues, dans une salle ou face au sonneur, la relance
+  rend leur morceau et leur ambiance, les deux cercles et la borne en moins de cinq
+  secondes mesurées ;
 - `BorneDesLieuxTests` : la borne se dresse à sa place sans victoire, hors de portée
   du départ ; à portée, le bouton change de lieu, fait sonner sa note et
   l'enregistre ; il ne fait rien dans les autres cas ; la borne se retire boss
@@ -7276,7 +7382,8 @@ si la lumière laisse les zones lisibles.
 - `BattementDeLAmbianceTests` : aux Orgues choisis, le battement suit leur morceau
   dès son premier temps ;
 - `RunEnSceneTests` : le fichier de run du jeu est égal à `essai-lieux.txt`, ses
-  deux tableaux « contrainte » et « butin » égaux au fichier.
+  deux tableaux « contrainte » et « butin » égaux au fichier ; rouge d'abord, un
+  lieu qui nomme un boss que la scène ne relie pas est refusé (`RUN : …`).
 
 La capture `-larsenScenario lieux`, regardée à l'œil : « 1-borne », le héros devant
 la borne à la fonderie, sa carte « orgues » et ses touches ; « 2-arene-orgues »,
@@ -7528,12 +7635,15 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     fichier du jeu est accepté avec les douze fichiers de salle et le boss du jeu,
     reprend les chiffres d'essai (les salles jouées par série, trois haltes, les
     gains, les prix, les quatre contraintes et les poids des trois lignes de
-    butin), nomme chaque salle une fois et le boss par son fichier
-    (`BossDuJeu`) ; `LeTableauDesContraintesDuJeuEstEgalAuFichier` garde les
+    butin), nomme chaque salle une fois et chaque boss par son fichier
+    (`BossDuJeu` à la fonderie, `BossDesOrgues` aux Orgues) ; `LeTableauDesContraintesDuJeuEstEgalAuFichier` garde les
     tableaux de « Le fichier de run du jeu » égaux au fichier ;
   - `LeFichierDeRunDuJeuEstRefuseSansLeBossQuIlNomme` : sans boss relié, ou avec un
-    boss dont le fichier porte un autre nom, le fichier du jeu est refusé et dit au
-    journal (`RUN : …`), en nommant le boss qui manque ;
+    premier boss dont le fichier porte un autre nom, le fichier du jeu est refusé et
+    dit au journal (`RUN : …`), en nommant le boss qui manque ;
+    `UnLieuDontLeBossNEstPasRelieEstRefuse` : la scène sans le sonneur, les Orgues
+    sont refusées en nommant le lieu et `BossDesOrgues`, et le même fichier avec le
+    sonneur relié est accepté ;
   - un fichier sans salle, ou qui nomme une salle qu'aucun fichier ne porte, est
     refusé, et la run ne part pas ;
   - rouge d'abord, `LaRunDuJeuTraverseSesDouzeSallesSesTroisHaltesLeBossPuisFinit` :

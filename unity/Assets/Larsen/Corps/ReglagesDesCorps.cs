@@ -16,13 +16,13 @@ namespace Larsen
         public float duree;
     }
 
-    // Les gestes d'un type d'ennemi, ou du boss, nommé comme au catalogue : la pose armée de son annonce, pleine à la
+    // Les gestes d'un type d'ennemi, ou d'un boss, nommé comme au catalogue : la pose armée de son annonce, pleine à la
     // frappe ; le recul de son tir, s'il tire ; sa détente après la frappe ; le vacillement de l'étourdi. Ses durées se
     // comptent en temps du morceau, lus sur l'horloge audio.
     [Serializable]
     public struct GestesDUnEnnemi
     {
-        [Tooltip("le nom du type au catalogue des ennemis : contact, tireur, lourd, ou celui du boss")]
+        [Tooltip("le nom du type au catalogue des ennemis : contact, tireur, lourd, ou celui d'un boss")]
         public string type;
         [Tooltip("la pose de l'annonce : de rien au début de l'annonce à son plein à la frappe")]
         public PoseDuCorps armee;
@@ -64,11 +64,13 @@ namespace Larsen
         [Tooltip("il s'effondre, tombé")]
         public GesteDuCorps chute;
 
-        [Header("Les ennemis et le boss")]
+        [Header("Les ennemis et les boss")]
         [Tooltip("les gestes de chaque type du catalogue, par son nom")]
         public GestesDUnEnnemi[] ennemis;
         [Tooltip("les gestes du boss, sous son nom au catalogue")]
         public GestesDUnEnnemi boss;
+        [Tooltip("les gestes des boss des autres lieux, chacun sous son nom au catalogue")]
+        public GestesDUnEnnemi[] autresBoss;
 
         [Header("La borne")]
         [Tooltip("m : aucune pose ne fait sortir l'enveloppe de l'habit de son corps de plus que cela")]
@@ -79,10 +81,17 @@ namespace Larsen
         // Les réglages que le jeu lit ; nuls s'ils ne sont pas rangés dans `Resources`.
         public static ReglagesDesCorps Livres() => Resources.Load<ReglagesDesCorps>(NOM_RESSOURCE);
 
-        // Les gestes du type `type`, ou du boss s'il porte ce nom ; faux si aucun n'est réglé.
+        // Les gestes du type `type`, ou d'un boss (un des autres lieux, puis le premier) s'il porte ce nom ; faux si aucun
+        // n'est réglé.
         public bool Trouver(string type, out GestesDUnEnnemi gestes)
         {
             foreach (var g in ennemis ?? Array.Empty<GestesDUnEnnemi>())
+                if (!string.IsNullOrEmpty(type) && g.type == type)
+                {
+                    gestes = g;
+                    return true;
+                }
+            foreach (var g in autresBoss ?? Array.Empty<GestesDUnEnnemi>())
                 if (!string.IsNullOrEmpty(type) && g.type == type)
                 {
                     gestes = g;
@@ -137,8 +146,8 @@ namespace Larsen
             yield return (nameof(chute), chute);
         }
 
-        // Ce qui manque aux réglages ; vide s'ils sont complets. Avec un catalogue, chacun de ses types et son boss doivent
-        // avoir leurs gestes ; avec un butin, chacun de ses genres d'arme doit avoir le sien.
+        // Ce qui manque aux réglages ; vide s'ils sont complets. Avec un catalogue, chacun de ses types et chacun de ses boss
+        // doivent avoir leurs gestes ; avec un butin, chacun de ses genres d'arme doit avoir le sien.
         public List<string> Fautes(CatalogueDesEnnemis catalogue = null, Butin butin = null)
         {
             var fautes = FautesSansCatalogue();
@@ -153,10 +162,12 @@ namespace Larsen
                 else if (reglages.avanceDuDepart > 0 && EstLeRepos(g.recul)) fautes.Add(reglages.type + " : son tir part sans recul");
             }
             if (catalogue.boss != null && boss.type != catalogue.boss.type) fautes.Add("le boss « " + catalogue.boss.type + " » n'a pas de gestes");
+            foreach (var autre in catalogue.autresBoss ?? Array.Empty<ReglagesDuBoss>())
+                if (autre != null && !Trouver(autre.type, out _)) fautes.Add("le boss « " + autre.type + " » n'a pas de gestes");
             return fautes;
         }
 
-        // Ce qui manque aux réglages eux-mêmes : la borne, les gestes du héros, ceux des ennemis et du boss.
+        // Ce qui manque aux réglages eux-mêmes : la borne, les gestes du héros, ceux des ennemis et des boss.
         List<string> FautesSansCatalogue()
         {
             var fautes = new List<string>();
@@ -170,6 +181,7 @@ namespace Larsen
             }
             var vus = new HashSet<string>();
             var tous = new List<GestesDUnEnnemi>(ennemis ?? Array.Empty<GestesDUnEnnemi>()) { boss };
+            tous.AddRange(autresBoss ?? Array.Empty<GestesDUnEnnemi>());
             foreach (var g in tous)
             {
                 if (string.IsNullOrEmpty(g.type))

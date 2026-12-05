@@ -12,11 +12,12 @@ serie 4 : serie-3-salle-1 serie-3-salle-2 serie-3-salle-3 serie-3-salle-4
 # Le boss, après la halte qui suit la dernière série, nommé par son fichier (Boss/BossDuJeu.txt) ; il ne paie rien.
 boss BossDuJeu
 
-# Les orgues n'ont pas encore de boss : la run y finit après sa douzième salle.
 lieu orgues
 serie 4 : orgues-1-1 orgues-1-2 orgues-1-3 orgues-1-4
 serie 4 : orgues-2-1 orgues-2-2 orgues-2-3 orgues-2-4
 serie 4 : orgues-3-1 orgues-3-2 orgues-3-3 orgues-3-4
+# Le sonneur, après la halte qui suit la dernière série, nommé par son fichier (Boss/BossDesOrgues.txt) ; il ne paie rien.
+boss BossDesOrgues
 
 # Le cuivre gagné : par salle nettoyée, et en plus derrière une porte « cuivre ».
 gain salle 10

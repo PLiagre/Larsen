@@ -12,7 +12,7 @@ namespace Larsen.Tests
     // Les poses des corps, sans scène ni image : ce que l'habit fait de chaque geste, lu sur l'automate du héros ou sur
     // l'annonce d'un ennemi à l'horloge audio, et la borne qui l'empêche de déborder de son corps.
     //   - La pose nulle est le repos ; chaque geste livré, à son plein, s'en écarte, et tient sous le débord maximal.
-    //   - L'annonce de chaque type du catalogue et du boss va de 0 au début à son plein à l'échantillon même de la frappe,
+    //   - L'annonce de chaque type du catalogue et de chaque boss va de 0 au début à son plein à l'échantillon même de la frappe,
     //     puis se détend ; le recul du tireur part à l'échantillon du départ de son tir. Le relevé compte ses annonces : un
     //     relevé vide échoue.
     //   - Une pose démesurée déborde (le rouge), et la borne la ramène sous le plafond sans la réduire au repos.
@@ -72,7 +72,7 @@ namespace Larsen.Tests
         static void SEcarte(PoseDuCorps pose, float hauteur, float rayon, string quoi) =>
             Assert.That(PoseDuCorps.Ecart(pose, hauteur, rayon), Is.GreaterThan(ECARTE_M), quoi + " : l'habit ne quitte pas son repos");
 
-        // Les corps des types du catalogue livré et du boss, par nom : leur hauteur et leur rayon.
+        // Les corps des types du catalogue livré et de ses boss, par nom : leur hauteur et leur rayon.
         static Dictionary<string, (float hauteur, float rayon)> CorpsDuCatalogue()
         {
             var catalogue = TroisEnnemisTests.CatalogueLivre();
@@ -81,7 +81,7 @@ namespace Larsen.Tests
                 var r = catalogue.Trouver(t);
                 return (r.hauteurDuCorps, r.rayonDuCorps);
             });
-            corps.Add(catalogue.boss.type, (catalogue.boss.hauteurDuCorps, catalogue.boss.rayonDuCorps));
+            foreach (var b in catalogue.TousLesBoss()) corps.Add(b.type, (b.hauteurDuCorps, b.rayonDuCorps));
             return corps;
         }
 
@@ -151,7 +151,8 @@ namespace Larsen.Tests
                     Assert.That(PoseDuCorps.Debord(pose, h, r), Is.LessThanOrEqualTo(corps.debordMaximal), paire.Key + " " + quoi + " déborde : la borne le rognerait");
                 gestes++;
             }
-            Assert.That(gestes, Is.EqualTo(corps.GestesDuHeros().Count() + TroisEnnemisTests.TYPES.Length + 1), "des gestes manquent au relevé");
+            Assert.That(catalogue.autresBoss, Is.Not.Null.And.Not.Empty, "aucun boss d'un autre lieu au catalogue : le contrôle ne prouve rien");
+            Assert.That(gestes, Is.EqualTo(corps.GestesDuHeros().Count() + TroisEnnemisTests.TYPES.Length + catalogue.TousLesBoss().Count), "des gestes manquent au relevé");
         }
 
         // L'attaque, la spéciale et l'ultime : la pose monte pendant l'élan, est pleine au coup, et revient au repos au bout
@@ -297,7 +298,7 @@ namespace Larsen.Tests
             return s;
         }
 
-        // Les annonces du relevé : une par type du catalogue, décidée au milieu d'un temps, et une du boss, posée comme le
+        // Les annonces du relevé : une par type du catalogue, décidée au milieu d'un temps, et une par boss, posée comme le
         // combat du boss la pose.
         static List<(string type, AttaqueDeLEnnemi attaque)> Annonces(Horloge h, IEnumerable<string> types)
         {
@@ -306,7 +307,7 @@ namespace Larsen.Tests
             long decision = Echantillon(h, h.Carte.InstantDuTemps(0) + TEMPS_DE_LA_DECISION * 60 / TEMPO);
             foreach (var type in types)
             {
-                if (type == catalogue.boss.type)
+                if (catalogue.TrouverLeBoss(type) != null)
                 {
                     Assert.That(AttaqueDeLEnnemi.Poser(h, 10, 14, 0, 0, FormeDeLaZone.Disque, Vector2.zero, Vector2.up, 1, 0, 0, out var duBoss), Is.True);
                     annonces.Add((type, duBoss));
@@ -318,7 +319,7 @@ namespace Larsen.Tests
             return annonces;
         }
 
-        static IEnumerable<string> TousLesTypes() => TroisEnnemisTests.TYPES.Concat(new[] { TroisEnnemisTests.CatalogueLivre().boss.type });
+        static IEnumerable<string> TousLesTypes() => TroisEnnemisTests.TYPES.Concat(TroisEnnemisTests.CatalogueLivre().TousLesBoss().Select(b => b.type));
 
         // Juge le relevé : à mi-annonce, la pose s'écarte du repos ; à l'échantillon de la frappe, elle est pleine, et pas
         // à celui d'avant ; elle se détend ensuite jusqu'au repos. Un relevé vide échoue.
@@ -405,13 +406,18 @@ namespace Larsen.Tests
         [Test]
         public void LeVacillementVaEtVientSurSaPeriode()
         {
-            var vacillement = Gestes(CorpsLivres(), TroisEnnemisTests.CatalogueLivre().boss.type).vacillement;
             const double PERIODE = 0.5;
-            EstLaMeme(PoseDuCorps.Vaciller(vacillement, 0, PERIODE), PoseDuCorps.Repos, "l'étourdi vacille avant d'être étourdi");
-            EstLaMeme(PoseDuCorps.Vaciller(vacillement, PERIODE / 4, PERIODE), vacillement, "le vacillement n'est pas plein au quart de sa période");
-            EstLaMeme(PoseDuCorps.Vaciller(vacillement, PERIODE / 2, PERIODE), PoseDuCorps.Repos, "le vacillement ne repasse pas par le repos");
-            EstLaMeme(PoseDuCorps.Vaciller(vacillement, PERIODE * 3 / 4, PERIODE), vacillement * -1, "le vacillement ne va pas de l'autre côté");
-            EstLaMeme(PoseDuCorps.Vaciller(vacillement, PERIODE / 4, 0), PoseDuCorps.Repos, "un vacillement sans période bouge");
+            var boss = TroisEnnemisTests.CatalogueLivre().TousLesBoss();
+            Assert.That(boss, Is.Not.Empty, "le catalogue n'a aucun boss : le contrôle ne prouve rien");
+            foreach (var b in boss)
+            {
+                var vacillement = Gestes(CorpsLivres(), b.type).vacillement;
+                EstLaMeme(PoseDuCorps.Vaciller(vacillement, 0, PERIODE), PoseDuCorps.Repos, b.type + " : l'étourdi vacille avant d'être étourdi");
+                EstLaMeme(PoseDuCorps.Vaciller(vacillement, PERIODE / 4, PERIODE), vacillement, b.type + " : le vacillement n'est pas plein au quart de sa période");
+                EstLaMeme(PoseDuCorps.Vaciller(vacillement, PERIODE / 2, PERIODE), PoseDuCorps.Repos, b.type + " : le vacillement ne repasse pas par le repos");
+                EstLaMeme(PoseDuCorps.Vaciller(vacillement, PERIODE * 3 / 4, PERIODE), vacillement * -1, b.type + " : le vacillement ne va pas de l'autre côté");
+                EstLaMeme(PoseDuCorps.Vaciller(vacillement, PERIODE / 4, 0), PoseDuCorps.Repos, b.type + " : un vacillement sans période bouge");
+            }
         }
 
         [Test]

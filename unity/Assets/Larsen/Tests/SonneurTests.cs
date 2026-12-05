@@ -21,6 +21,8 @@ namespace Larsen.Tests
     {
         public const string CHEMIN_DU_FICHIER = "Assets/Larsen/Boss/BossDesOrgues.txt";
         public const string CHEMIN_DES_REGLAGES = "Assets/Larsen/Boss/ReglagesDuSonneur.asset";
+        // Le nom par lequel le fichier de run nomme le sonneur : celui de son fichier de boss.
+        public const string NOM_DU_FICHIER = "BossDesOrgues";
         public static readonly string[] ATTAQUES = { "battant", "volee", "glas" };
         static readonly Vector3 AILLEURS = new Vector3(-400, 0, 400);
 

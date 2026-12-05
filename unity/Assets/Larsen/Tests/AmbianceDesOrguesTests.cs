@@ -20,7 +20,16 @@ namespace Larsen.Tests
 
         const string TITRE_DE_LA_SECTION = "## L'ambiance";
         const string TITRE_DES_ORGUES = "### L'ambiance des Orgues";
-        const int TEINTES = 4;
+
+        // Une teinte par section du morceau du sonneur : le compte se lit dans l'asset du morceau, jamais dans le test. Un
+        // morceau sans section ne prouve rien : le contrôle échoue.
+        static int TeintesAttendues()
+        {
+            var morceau = AssetDatabase.LoadAssetAtPath<ReglagesDuMorceauEnSections>(MorceauDuSonneurTests.CHEMIN_DU_MORCEAU);
+            Assert.That(morceau, Is.Not.Null, "le morceau du sonneur n'est pas à " + MorceauDuSonneurTests.CHEMIN_DU_MORCEAU);
+            Assert.That(morceau.sections, Is.Not.Null.And.Not.Empty, "le morceau du sonneur n'a aucune section : le contrôle ne prouve rien");
+            return morceau.sections.Length;
+        }
 
         static ReglagesDeLAmbiance Livree()
         {
@@ -59,7 +68,7 @@ namespace Larsen.Tests
             var reglages = Livree();
             var fautes = reglages.Fautes();
             Assert.That(fautes, Is.Empty, "l'ambiance des Orgues a des fautes :\n" + string.Join("\n", fautes));
-            Assert.That(reglages.teintesDesSections, Has.Length.EqualTo(TEINTES), "l'ambiance des Orgues n'a pas une teinte par section du boss");
+            Assert.That(reglages.teintesDesSections, Has.Length.EqualTo(TeintesAttendues()), "l'ambiance des Orgues n'a pas une teinte par section du morceau du sonneur");
         }
 
         // Aucune couleur ne se lit comme le danger, au repos et au sommet du battement ; un cuivre vif et une lumière orange le
@@ -69,7 +78,7 @@ namespace Larsen.Tests
         {
             var reglages = Livree();
             var lues = Couleurs(reglages);
-            Assert.That(lues, Has.Count.EqualTo(3 * 3 + TEINTES), "le parcours ne lit pas toutes les couleurs de l'asset : il ne prouve rien");
+            Assert.That(lues, Has.Count.EqualTo(3 * 3 + TeintesAttendues()), "le parcours ne lit pas toutes les couleurs de l'asset : il ne prouve rien");
             Assert.That(lues.Select(c => c.couleur.a), Is.All.GreaterThan(0f), "une couleur des Orgues est transparente : le contrôle ne prouve rien");
             var auSommet = AuSommet(lues, reglages.amplitudeMaximale);
             Assert.That(auSommet, Has.Count.EqualTo(6), "le sommet du battement ne juge pas les six couleurs qui montent avec lui");

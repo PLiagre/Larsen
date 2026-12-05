@@ -93,8 +93,10 @@ namespace Larsen.Tests
             Assert.That(positifs, Has.Member("iterationsDeLaBorne"));
             Assert.That(positifs.Count(c => c.EndsWith(".duree")), Is.EqualTo(corps.GestesDuHeros().Count()), "la durée d'un geste du héros n'est pas relevée");
             Assert.That(corps.ennemis, Is.Not.Null.And.Not.Empty, "aucun type n'a de gestes : le contrôle ne prouve rien");
-            Assert.That(positifs.Count(c => c.EndsWith(".tempsDeDetente")), Is.EqualTo(corps.ennemis.Length + 1), "la détente d'un type n'est pas relevée");
-            Assert.That(positifs.Count(c => c.EndsWith(".tempsDuVacillement")), Is.EqualTo(corps.ennemis.Length + 1), "la période d'un vacillement n'est pas relevée");
+            Assert.That(corps.autresBoss, Is.Not.Null.And.Not.Empty, "aucun boss d'un autre lieu n'a de gestes : le contrôle ne prouve rien");
+            int types = corps.ennemis.Length + 1 + corps.autresBoss.Length;
+            Assert.That(positifs.Count(c => c.EndsWith(".tempsDeDetente")), Is.EqualTo(types), "la détente d'un type n'est pas relevée");
+            Assert.That(positifs.Count(c => c.EndsWith(".tempsDuVacillement")), Is.EqualTo(types), "la période d'un vacillement n'est pas relevée");
 
             var nonRegles = NonRegles(lignes);
             Assert.That(nonRegles, Is.Empty, "champs à 0 ou négatifs, donc non réglés : " + string.Join(", ", nonRegles));

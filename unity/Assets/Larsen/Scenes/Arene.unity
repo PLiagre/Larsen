@@ -3307,12 +3307,17 @@ MonoBehaviour:
   catalogue: {fileID: 11400000, guid: 8285ae2fd6a54e3c8bfdd5b33bcb0307, type: 2}
   fichier: {fileID: 4900000, guid: d152ec2430d94ba6841b495c6c5f32f1, type: 3}
   morceau: {fileID: 11400000, guid: e9bdb2eb62c14440a44225c5f134df4c, type: 2}
+  autresBoss:
+  - fichier: {fileID: 4900000, guid: d189c6af24984c60a7f8d278c7b0169d, type: 3}
+    morceau: {fileID: 11400000, guid: 4d2b7beb13d74e098a708d8449d742c1, type: 2}
+    type: sonneur
   heros: {fileID: 1100000006}
   horloge: {fileID: 855870937}
   salle: {fileID: 2100000003}
   run: {fileID: 2400000003}
   cercle: {fileID: 2900000012}
   arrivee: {fileID: 2900000022}
+  mannequin: {fileID: 1200000006}
 --- !u!1 &2900000011
 GameObject:
   m_ObjectHideFlags: 0

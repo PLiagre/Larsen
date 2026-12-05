@@ -87,6 +87,7 @@ namespace Larsen.Tests
         protected MotsDesPortes mots;
         protected EcranDeFin fin;
         protected ReglagesDuMorceauEnSections morceauDuBoss;
+        protected ReglagesDuMorceauEnSections morceauDuSonneur;
         protected ControleDuBoss boss;
         protected Camera vue;
         protected SourceAudioPosee source;
@@ -130,6 +131,17 @@ namespace Larsen.Tests
                 new LieuEnScene { nom = FONDERIE, morceau = null, ambiance = ambiance },
                 new LieuEnScene { nom = ORGUES, morceau = morceauDesOrgues, ambiance = ambianceDesOrgues },
             };
+        }
+
+        // Les boss des autres lieux, comme l'arène les relie : le sonneur des Orgues, son fichier de boss, `morceau` pour son
+        // morceau (une copie du morceau livré) et son type au catalogue.
+        public static BossDUnLieu[] AutresBossLivres(ReglagesDuMorceauEnSections morceau)
+        {
+            var fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(SonneurTests.CHEMIN_DU_FICHIER);
+            var reglages = AssetDatabase.LoadAssetAtPath<ReglagesDuBoss>(SonneurTests.CHEMIN_DES_REGLAGES);
+            Assert.That(fichier, Is.Not.Null, "le fichier du sonneur n'est pas à " + SonneurTests.CHEMIN_DU_FICHIER);
+            Assert.That(reglages, Is.Not.Null, "les réglages du sonneur ne sont pas à " + SonneurTests.CHEMIN_DES_REGLAGES);
+            return new[] { new BossDUnLieu { fichier = fichier, morceau = morceau, type = reglages.type } };
         }
 
         public override void Setup()
@@ -192,14 +204,17 @@ namespace Larsen.Tests
             run.seuil = seuil;
             run.reglages = reglagesDeLaRun;
 
-            // Le boss du jeu, que la run engage après sa dernière halte : son cercle et son arrivée posés dans la salle d'essai,
-            // à l'écart du cercle de départ et des portes.
+            // Les boss du jeu, que la run engage après la dernière halte de leur lieu : le premier à la fonderie, le sonneur
+            // aux Orgues. Leur cercle et leur arrivée posés dans la salle d'essai, à l'écart du cercle de départ et des portes.
             morceauDuBoss = SectionsEnSceneTests.BossLivre();
+            morceauDuSonneur = MorceauDuSonneurTests.SonneurLivre();
             aDetruire.Add(morceauDuBoss);
+            aDetruire.Add(morceauDuSonneur);
             boss = Poser(new GameObject("Boss d'essai")).AddComponent<ControleDuBoss>();
             boss.catalogue = TroisEnnemisTests.CatalogueLivre();
             boss.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(TroisEnnemisTests.CHEMIN_DU_FICHIER_DU_BOSS);
             boss.morceau = morceauDuBoss;
+            boss.autresBoss = AutresBossLivres(morceauDuSonneur);
             boss.heros = controle;
             boss.horloge = horloge;
             boss.salle = salle;
@@ -207,6 +222,7 @@ namespace Larsen.Tests
             boss.cercle = Enfant(salle.transform, "Cercle du boss", new Vector3(-3.5f, 0, -3.5f));
             boss.arrivee = Enfant(salle.transform, "Arrivée du boss", new Vector3(0, 0, 6.5f));
             Assert.That(boss.Preparer(), Is.True, "le boss du jeu ne se prépare pas : " + boss.Refus);
+            Assert.That(boss.SeJoue(SonneurTests.NOM_DU_FICHIER), Is.True, "le sonneur ne se joue pas : " + boss.PourquoiIlNeSeJouePas(SonneurTests.NOM_DU_FICHIER));
             run.boss = boss;
             run.Brancher();
             combo.run = run;

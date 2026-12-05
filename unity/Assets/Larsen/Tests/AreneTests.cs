@@ -371,11 +371,17 @@ namespace Larsen.Tests
                 Assert.That(bossDeLaScene, Has.Length.EqualTo(1), "l'arène doit porter un seul boss");
                 Assert.That(run.boss, Is.SameAs(bossDeLaScene[0]), "la run n'engage pas le boss de la scène : sa dernière halte mènerait à une porte que la scène ne sait pas jouer");
                 Assert.That(run.boss.fichier, Is.Not.Null, "le boss de la scène n'a pas de fichier de boss");
+                Assert.That(run.boss.autresBoss, Is.Not.Null.And.Not.Empty, "le boss de la scène ne relie pas le sonneur");
+                var nomsDesBoss = new[] { run.boss.fichier }.Concat(run.boss.autresBoss.Select(b => b.fichier)).Select(f => f.name).ToList();
                 var noms = run.salles.Select(f => f.name).ToList();
-                var plan = Larsen.Coeur.PlanDeRun.Lire(run.fichier.text, noms, new[] { run.boss.fichier.name });
+                var plan = Larsen.Coeur.PlanDeRun.Lire(run.fichier.text, noms, nomsDesBoss);
                 Assert.That(plan.Lieux.Select(l => l.Nom), Is.EqualTo(lieuxLivres.Select(l => l.nom)), "les lieux du fichier de run ne sont pas ceux que la scène relie");
                 Assert.That(plan.Lieux.Select(l => l.NombreDeSalles), Has.All.EqualTo(12), "un lieu ne joue pas douze salles");
                 Assert.That(plan.Boss, Is.EqualTo(run.boss.fichier.name), "le fichier de run du jeu ne nomme pas le boss de la scène à la fonderie");
+                Assert.That(plan.Lieux[1].Boss, Is.EqualTo(SonneurTests.NOM_DU_FICHIER), "le fichier de run du jeu ne nomme pas le sonneur aux Orgues");
+                Assert.That(run.boss.Preparer(), Is.True, "le boss de la scène ne se prépare pas : " + run.boss.Refus);
+                foreach (var lieu in plan.Lieux)
+                    Assert.That(run.boss.SeJoue(lieu.Boss), Is.True, "le boss du lieu " + lieu.Nom + " ne se joue pas : " + run.boss.PourquoiIlNeSeJouePas(lieu.Boss));
                 var entrees = salle.entrees.Select(e => e.name).ToList();
                 foreach (var fichierDeSalle in run.salles)
                     Assert.DoesNotThrow(() => Larsen.Coeur.Salle.Lire(fichierDeSalle.text, catalogue.Noms(), entrees), "le cœur refuse " + fichierDeSalle.name + " avec le catalogue et les entrées de la scène");
@@ -476,6 +482,13 @@ namespace Larsen.Tests
                 Assert.That(boss.catalogue, Is.SameAs(AssetDatabase.LoadAssetAtPath<CatalogueDesEnnemis>(CHEMIN_DU_CATALOGUE)), "le boss n'est pas relié au catalogue livré");
                 Assert.That(boss.fichier, Is.SameAs(AssetDatabase.LoadAssetAtPath<TextAsset>(TroisEnnemisTests.CHEMIN_DU_FICHIER_DU_BOSS)), "le boss n'est pas relié au fichier de boss du jeu");
                 Assert.That(boss.morceau, Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDuMorceauEnSections>(SectionsEnSceneTests.CHEMIN_DU_BOSS)), "le boss n'est pas relié au morceau du boss");
+                Assert.That(boss.mannequin, Is.Not.Null.And.SameAs(Dans<Mannequin>(scene)[0]), "le boss n'est pas relié au mannequin de la scène : il resterait dans l'arène pendant le combat");
+                Assert.That(boss.autresBoss, Has.Length.EqualTo(1), "le boss ne relie pas un seul autre boss, le sonneur des Orgues");
+                var sonneur = boss.autresBoss[0];
+                Assert.That(sonneur.fichier, Is.SameAs(AssetDatabase.LoadAssetAtPath<TextAsset>(SonneurTests.CHEMIN_DU_FICHIER)), "le sonneur n'est pas relié à son fichier de boss");
+                Assert.That(sonneur.morceau, Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDuMorceauEnSections>(MorceauDuSonneurTests.CHEMIN_DU_MORCEAU)), "le sonneur n'est pas relié à son morceau");
+                Assert.That(sonneur.type, Is.EqualTo(AssetDatabase.LoadAssetAtPath<ReglagesDuBoss>(SonneurTests.CHEMIN_DES_REGLAGES).type), "le sonneur n'est pas relié à son type au catalogue");
+                Assert.That(boss.catalogue.TrouverLeBoss(sonneur.type), Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDuBoss>(SonneurTests.CHEMIN_DES_REGLAGES)), "le catalogue n'a pas le sonneur parmi ses boss");
                 Assert.That(boss.heros, Is.SameAs(Dans<ControleDuHeros>(scene)[0]));
                 Assert.That(boss.horloge, Is.SameAs(Dans<HorlogeDuMorceau>(scene)[0]));
                 Assert.That(boss.salle, Is.SameAs(Dans<ControleDeLaSalle>(scene)[0]));

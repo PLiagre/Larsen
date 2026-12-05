@@ -11,7 +11,8 @@ namespace Larsen.Tests
 {
     // L'arène du boss montée loin de l'arène : un vrai héros à grande vie, son morceau sur une horloge audio qui avance par
     // tampons entiers (ou qui se pose à l'échantillon près), son combo et ce qu'il porte, la salle et son cercle de départ, la
-    // run du jeu reliée au boss, et le boss relié au catalogue livré, au fichier de boss du jeu et au morceau du boss. Une image joue,
+    // run du jeu reliée au boss, et le boss relié au catalogue livré, au fichier de boss du jeu et au morceau du boss, et au
+    // sonneur pour les Orgues (son fichier, une copie de son morceau, son type). Une image joue,
     // dans l'ordre du jeu : le morceau, le héros, le combo, la salle, la run, puis le boss.
     public abstract class BossEnSceneEnEssai
     {
@@ -79,6 +80,7 @@ namespace Larsen.Tests
         protected ReglagesDesCouches couches;
         protected ReglagesDeLaSalle reglagesDeLaSalle;
         protected ReglagesDuMorceauEnSections morceauDuBoss;
+        protected ReglagesDuMorceauEnSections morceauDuSonneur;
         protected ControleDuHeros controle;
         protected HorlogeDuMorceau horloge;
         protected EquipementDuHeros equipement;
@@ -106,7 +108,8 @@ namespace Larsen.Tests
             couches = CouchesEnSceneTests.CouchesLivrees();
             reglagesDeLaSalle = SalleEnSceneTests.ReglagesLivres();
             morceauDuBoss = SectionsEnSceneTests.BossLivre();
-            aDetruire.AddRange(new Object[] { reglages, temps, couches, reglagesDeLaSalle, morceauDuBoss });
+            morceauDuSonneur = MorceauDuSonneurTests.SonneurLivre();
+            aDetruire.AddRange(new Object[] { reglages, temps, couches, reglagesDeLaSalle, morceauDuBoss, morceauDuSonneur });
 
             controle = Poser(new GameObject("Héros d'essai")).AddComponent<ControleDuHeros>();
             controle.reglages = reglages;
@@ -161,6 +164,7 @@ namespace Larsen.Tests
             boss.catalogue = TroisEnnemisTests.CatalogueLivre();
             boss.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(CHEMIN_DU_FICHIER_DU_BOSS);
             boss.morceau = morceauDuBoss;
+            boss.autresBoss = RunEnSceneEnEssai.AutresBossLivres(morceauDuSonneur);
             boss.heros = controle;
             boss.horloge = horloge;
             boss.salle = salle;

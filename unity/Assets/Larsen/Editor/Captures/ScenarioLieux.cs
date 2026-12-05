@@ -21,7 +21,7 @@ namespace Larsen.Captures
     //   - « 2-arene-orgues » : le lieu change par la borne, puis le fondu se finit sur l'horloge audio, un temps par image. La
     //     run est aux Orgues, leur morceau joue, l'ambiance est la leur, son fondu est fini, et la lumière a la couleur de leur
     //     salle ; la carte dit que la borne mène maintenant à la fonderie. La caméra montre l'arène : la borne, le cercle de
-    //     départ, la place du cercle du boss (fermé aux Orgues, qui n'ont pas de boss) et le héros.
+    //     départ, le cercle du boss (qui y mène au sonneur) et le héros.
     //   - « 3-combat » : le héros entre dans le cercle, la run part aux Orgues et charge une de leurs salles (« orgues-1-… ») ;
     //     le héros revient à sa place de départ. Un rôdeur et un mortier sont pris au même instant à mi-annonce, comme dans la
     //     photo « 4-cinq-silhouettes » du groupe « orgues » : leurs zones sont à moitié remplies, et le héros est dans les deux.

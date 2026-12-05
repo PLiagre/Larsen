@@ -26,6 +26,9 @@ namespace Larsen.Tests
             return livre;
         }
 
+        // Une copie du morceau du sonneur livré : une scène d'essai qui la joue ne touche pas à l'asset.
+        public static ReglagesDuMorceauEnSections SonneurLivre() => Object.Instantiate(Livre());
+
         // Le morceau du premier boss livré, lu tel quel.
         static ReglagesDuMorceauEnSections PremierBossLivre()
         {
