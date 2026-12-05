@@ -11,7 +11,7 @@ namespace Larsen.Tests
 {
     // L'arène du boss montée loin de l'arène : un vrai héros à grande vie, son morceau sur une horloge audio qui avance par
     // tampons entiers (ou qui se pose à l'échantillon près), son combo et ce qu'il porte, la salle et son cercle de départ, la
-    // run du jeu reliée au boss, et le boss relié au catalogue livré, au fichier de boss du jeu et au morceau du boss, et au
+    // run du jeu reliée au boss (ou le fichier complet, à deux lieux, pour un test du code gelé), et le boss relié au catalogue livré, au fichier de boss du jeu et au morceau du boss, et au
     // sonneur pour les Orgues (son fichier, une copie de son morceau, son type). Une image joue,
     // dans l'ordre du jeu : le morceau, le héros, le combo, la salle, la run, puis le boss.
     public abstract class BossEnSceneEnEssai
@@ -99,6 +99,8 @@ namespace Larsen.Tests
         protected double Instant => horloge.Horloge.Instant(horloge.EchantillonsJoues);
         protected long Temps => horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues);
         protected double PlusGrandeImage => IMAGES_S.Max();
+        // Le fichier de run que la run d'essai lit : celui du jeu, ou le fichier complet pour un test du code gelé.
+        protected virtual string CheminDuFichierDeRun => RunEnSceneEnEssai.CHEMIN_DE_LA_RUN;
 
         protected void Monter(int frequence = 48000, int tampon = 256)
         {
@@ -150,7 +152,8 @@ namespace Larsen.Tests
             salle.Sortir = () => { };
 
             run = Poser(new GameObject("Run d'essai")).AddComponent<ControleDeLaRun>();
-            run.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(RunEnSceneEnEssai.CHEMIN_DE_LA_RUN);
+            run.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(CheminDuFichierDeRun);
+            Assert.That(run.fichier, Is.Not.Null, "le fichier de run n'est pas à " + CheminDuFichierDeRun);
             run.salles = RunEnSceneEnEssai.SallesLivrees();
             run.lieux = RunEnSceneEnEssai.LieuxLivres();
             run.salle = salle;

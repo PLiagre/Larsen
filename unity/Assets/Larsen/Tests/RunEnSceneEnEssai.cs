@@ -14,11 +14,15 @@ namespace Larsen.Tests
     // La scène de la run montée loin de l'arène : un vrai héros, son morceau sur une horloge audio posée par le test, son
     // combo, ce qu'il porte, une salle à deux portes, le seuil, le marchand, la relance, la bourse, les mots, l'écran de
     // fin, et la run
-    // reliée au fichier de run du jeu, aux vingt-quatre salles livrées et à ses deux lieux. Les essais y jouent leurs gestes ; les ennemis sont
+    // reliée au fichier de run du jeu (ou au fichier complet, à deux lieux, pour un test du code gelé), aux vingt-quatre salles
+    // livrées et aux places des deux lieux. Les essais y jouent leurs gestes ; les ennemis sont
     // abattus par le test, chacun à l'image qui suit son entrée.
     public abstract class RunEnSceneEnEssai : InputTestFixture
     {
         public const string CHEMIN_DE_LA_RUN = "Assets/Larsen/Run/RunDuJeu.txt";
+        // Le fichier de run à deux lieux, la fonderie puis les orgues, gardé hors du build : les tests du code gelé (les
+        // lieux, la borne, le sonneur) se jouent sur lui.
+        public const string CHEMIN_DE_LA_RUN_COMPLETE = "Assets/Larsen/Run/RunDesDeuxLieux.txt";
         public const string DOSSIER_DES_SALLES = "Assets/Larsen/Salles/Run";
         public const string DOSSIER_DES_SALLES_DES_ORGUES = "Assets/Larsen/Salles/Orgues";
         public const string CHEMIN_DE_L_AMBIANCE = "Assets/Larsen/Ambiance/ReglagesDeLAmbiance.asset";
@@ -102,6 +106,8 @@ namespace Larsen.Tests
         // La durée d'un temps du morceau qui joue : celui des salles, ou celui du boss.
         protected double DureeDUnTempsEnCours => horloge.ReglagesEnSections != null ? 60.0 / horloge.ReglagesEnSections.tempo : DureeDUnTemps;
         protected Butin Butin => equipement.Butin;
+        // Le fichier de run que la run d'essai lit : celui du jeu, ou le fichier complet pour un test du code gelé.
+        protected virtual string CheminDuFichierDeRun => CHEMIN_DE_LA_RUN;
 
         // Les vingt-quatre fichiers de salle livrés : les douze de la fonderie, puis les douze des Orgues, chaque dossier dans
         // l'ordre de leur nom.
@@ -193,8 +199,8 @@ namespace Larsen.Tests
             salle.seuil = seuil;
 
             run = Poser(new GameObject("Run d'essai")).AddComponent<ControleDeLaRun>();
-            run.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(CHEMIN_DE_LA_RUN);
-            Assert.That(run.fichier, Is.Not.Null, "le fichier de run du jeu n'est pas à " + CHEMIN_DE_LA_RUN);
+            run.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(CheminDuFichierDeRun);
+            Assert.That(run.fichier, Is.Not.Null, "le fichier de run n'est pas à " + CheminDuFichierDeRun);
             run.salles = SallesLivrees();
             run.lieux = LieuxLivres();
             run.salle = salle;

@@ -100,8 +100,8 @@ namespace Larsen.Tests
 
             var nonRegles = NonRegles(lignes);
             Assert.That(nonRegles, Is.Empty, "champs à 0 ou négatifs, donc non réglés : " + string.Join(", ", nonRegles));
-            Assert.That(corps.Fautes(TroisEnnemisTests.CatalogueLivre(), Larsen.Coeur.Butin.Lire(ArmesDuHerosTests.TexteDuJeu())), Is.Empty,
-                "les réglages des corps ont une faute devant le catalogue et le fichier d'objets du jeu");
+            Assert.That(corps.Fautes(TroisEnnemisTests.CatalogueLivre(), Larsen.Coeur.Butin.Lire(ArmesDuHerosTests.TexteAGenres())), Is.Empty,
+                "les réglages des corps ont une faute devant le catalogue et le fichier d'objets à genres");
 
             // Dans une pose, 0 se règle : l'asset livré en porte, et le contrôle ne les prend pas pour des oublis.
             Assert.That(lignes.Any(l => CHAMPS_DE_POSE.Contains(Dernier(l.champ)) && l.valeur == 0), Is.True, "aucune pose n'a de champ à 0 : le contrôle ne prouve rien");

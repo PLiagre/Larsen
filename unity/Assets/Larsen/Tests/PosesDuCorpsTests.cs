@@ -182,14 +182,15 @@ namespace Larsen.Tests
         }
 
         // L'estoc suit la loi de l'attaque, aux durées de son genre : sa pose monte pendant l'élan, est pleine au coup, et
-        // revient au repos au bout de la récupération. C'est le geste `estoc`, pas celui de l'attaque sans arme.
+        // revient au repos au bout de la récupération. C'est le geste `estoc`, pas celui de l'attaque sans arme. L'estoc
+        // est gelé hors du build : son genre se lit dans le fichier d'objets à genres gardé (`ObjetsAGenres.txt`).
         [Test]
         public void LEstocSeFendLoinMonteTientPuisRevient()
         {
             var heros = HerosTests.ReglageLivre();
             aDetruire.Add(heros);
             var corps = CorpsLivres();
-            var a = AttaqueDuHeros.De(ArmesDuHerosTests.GenreDuJeu("estoc"));
+            var a = AttaqueDuHeros.De(ArmesDuHerosTests.GenreGarde("estoc"));
             var geste = corps.estoc;
             Assert.That(PoseDuCorps.GesteDeLEtat(EtatDuHeros.Elan, corps, a), Is.EqualTo(geste), "l'estoc ne prend pas son geste");
             Assert.That(geste.pleine.avancee, Is.GreaterThan(corps.attaque.pleine.avancee), "l'estoc ne se fend pas plus loin que l'attaque sans arme");
@@ -205,14 +206,15 @@ namespace Larsen.Tests
         }
 
         // La masse se dresse puis s'abat : à la fin de son élan, l'opposé de son plein (il recule, monte, se cambre et s'étire) ;
-        // pendant son coup, il passe de là au plein (il s'abat) ; au bout de sa récupération, le repos.
+        // pendant son coup, il passe de là au plein (il s'abat) ; au bout de sa récupération, le repos. La masse est gelée
+        // hors du build : son genre se lit dans le fichier d'objets à genres gardé (`ObjetsAGenres.txt`).
         [Test]
         public void LaMasseSeDresseALaFinDeSonElanPuisSAbatPendantSonCoup()
         {
             var heros = HerosTests.ReglageLivre();
             aDetruire.Add(heros);
             var corps = CorpsLivres();
-            var a = AttaqueDuHeros.De(ArmesDuHerosTests.GenreDuJeu("masse"));
+            var a = AttaqueDuHeros.De(ArmesDuHerosTests.GenreGarde("masse"));
             var geste = corps.masse;
             Assert.That(PoseDuCorps.GesteDeLEtat(EtatDuHeros.Coup, corps, a), Is.EqualTo(geste), "la masse ne prend pas son geste");
 
@@ -241,14 +243,14 @@ namespace Larsen.Tests
         }
 
         // Un genre sans geste prend celui de l'attaque sans arme, et les réglages le disent en faute devant un butin qui le
-        // déclare ; le fichier du jeu n'a aucun genre sans geste.
+        // déclare ; le fichier d'objets à genres gardé n'a aucun genre sans geste.
         [Test]
         public void UnGenreSansGesteJoueLAttaqueEtEstUneFaute()
         {
             var corps = CorpsLivres();
             var catalogue = TroisEnnemisTests.CatalogueLivre();
-            Assert.That(corps.Fautes(catalogue, Butin.Lire(ArmesDuHerosTests.TexteDuJeu())), Is.Empty, "un genre du fichier du jeu n'a pas de geste");
-            var butin = Butin.Lire(ArmesDuHerosTests.TexteDuJeu() + "\ngenre taille : elan 0.08 coup 0.1 recuperation 0.22 portee 1.8 demi-angle 60 degats 10 enchaine oui\n");
+            Assert.That(corps.Fautes(catalogue, Butin.Lire(ArmesDuHerosTests.TexteAGenres())), Is.Empty, "un genre du fichier d'objets à genres n'a pas de geste");
+            var butin = Butin.Lire(ArmesDuHerosTests.TexteAGenres() + "\ngenre taille : elan 0.08 coup 0.1 recuperation 0.22 portee 1.8 demi-angle 60 degats 10 enchaine oui\n");
             var taille = butin.TrouverGenre("taille");
             Assert.That(taille, Is.Not.Null, "le genre d'essai n'est pas lu : le test ne prouve rien");
             Assert.That(corps.AUnGeste(taille), Is.False);

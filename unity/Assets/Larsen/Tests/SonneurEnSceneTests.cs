@@ -24,8 +24,12 @@ namespace Larsen.Tests
     //   - Le héros tombé sous un coup du sonneur retient « le sonneur » ; l'écran de mort dit « Au boss » et le nomme.
     //   - L'ambiance prend celle des Orgues, et sa teinte suit la section entendue.
     // Chaque contrôle qui peut passer à vide a son garde, et chaque contrôle écrit en fonction pure a son cas rouge.
+    // Les Orgues et le sonneur sont gelés hors du build : ces tests jugent leur code sur le fichier de run complet gardé
+    // (`RunDesDeuxLieux.txt`).
     public class SonneurEnSceneTests : BossEnSceneEnEssai
     {
+        protected override string CheminDuFichierDeRun => RunEnSceneEnEssai.CHEMIN_DE_LA_RUN_COMPLETE;
+
         const string BATTANT = "battant";
         const string VOLEE = "volee";
         const string GLAS = "glas";
@@ -642,9 +646,11 @@ namespace Larsen.Tests
         // ------------------------------- le sonneur endurci par la porte de la run
 
         // La porte de la dernière halte des Orgues engage le sonneur avec la contrainte « ennemis endurcis » de la run : sur
-        // la scène d'essai de la run, comme pour le premier boss.
+        // la scène d'essai de la run, comme pour le premier boss, sur le fichier de run complet.
         public class Endurci : RunEnSceneEnEssai
         {
+            protected override string CheminDuFichierDeRun => CHEMIN_DE_LA_RUN_COMPLETE;
+
             const string ENDURCIS = "ennemis-endurcis";
 
             // L'état écrit d'un joueur qui connaît le départ du butin, n'a rien gardé, compte `victoires` et a pris `prises`.
