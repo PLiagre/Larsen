@@ -1,108 +1,134 @@
 # Larsen — Suivi d'avancement
 
-> **Objectif** : Une démo jouable complète : un biome, une douzaine de salles en séries, deux haltes, un boss avec son morceau en phases, du butin qui transforme la musique, jouable à la manette sur PC et Steam Deck.
-> **Mise à jour** : 30/11/2026 (Jour 2 depuis le lancement le 29/11/2026)
+> **Objectif** : Une tranche du jeu finie comme un jeu vendu : un lieu, un boss et une arme, avec un combat nerveux et fluide, de vraies animations, une vraie musique et une direction artistique à contours. On n'ajoute plus rien au jeu avant qu'elle soit tenue.
+> **Mise à jour** : 05/12/2026 (Jour 7 depuis le lancement le 29/11/2026)
 
 ## En un coup d'œil
 
-- **Fonctionnalités jouables** : 12 sur 22 (55 % de la démo jouable)
-- **Étapes validées manette en main** : 0 sur 6 (2 déjà jouables et en attente de ton essai)
-- **Rythme par rapport à la feuille de route** : En avance d'environ 12 à 19 jours
+- **Fonctionnalités jouables** : 11 sur 33 (33 % de la démo jouable)
+- **Étapes validées manette en main** : 1 sur 8
+- **Rythme par rapport à la feuille de route** : Dans les temps
 - **Choix pris par le CTO à revoir en jouant** : 14
 
 ## Avancement de la feuille de route dans le temps
 
-Jour 2 — **12 fonctionnalités jouables sur 22** (55 %) · **En avance d'environ 12 à 19 jours**
+Jour 7 — **11 fonctionnalités jouables sur 33** (33 %) · **Dans les temps**
 
-Ce qui est déjà jouable correspondait à 2 à 3 semaines sur la feuille de route, réalisé en 2 jours. 2 étapes jouables attendent encore ton essai manette en main pour être validées.
+Jour 7 sur une feuille de route de 46 à 77 jours.
 
 | Étape | Avancement | Temps visé | Temps réel | Rythme | État |
 |---|---|---|---|---|---|
-| 0. Le temps tient | ██████████ 8/8 | 1 à 2 semaines | 1 jour | En avance (6 j gagnés) | Jouable — attend ton essai |
-| 1. Une salle qui se joue | ██████████ 4/4 | 1 semaine | 1 jour | En avance (6 j gagnés) | Jouable — attend ton essai |
-| 2. Le butin s'entend | ░░░░░░░░░░ 0/3 | 1 à 2 semaines | — | — | À venir |
-| 3. Une run | ░░░░░░░░░░ 0/3 | 1 à 2 semaines | — | — | À venir |
-| 4. Le boss | ░░░░░░░░░░ 0/2 | 1 semaine | — | — | À venir |
-| 5. La tranche | ░░░░░░░░░░ 0/2 | 1 à 2 semaines | — | — | À venir |
-| **Total démo jouable** | **█████░░░░░ 12/22** | **6 à 10 semaines** | **Jour 2** | **Reste estimé : 4 à 7 semaines** | **0/6 validées** |
+| 0. Le jeu entier en ébauche | ██████████ 11/11 | 5 à 7 jours | 5 jours | Dans les temps | Validée |
+| 1. Le héros en main | ░░░░░░░░░░ 0/5 | 1 à 2 semaines | — | — | À venir |
+| 2. Des ennemis à la hauteur | ░░░░░░░░░░ 0/3 | 5 à 7 jours | — | — | À venir |
+| 3. Le son du combat | ░░░░░░░░░░ 0/4 | 5 à 7 jours | — | — | À venir |
+| 4. Le lieu | ░░░░░░░░░░ 0/3 | 1 à 2 semaines | — | — | À venir |
+| 5. Le boss | ░░░░░░░░░░ 0/3 | 5 à 7 jours | — | — | À venir |
+| 6. Le build se voit | ░░░░░░░░░░ 0/2 | 1 à 2 semaines | — | — | À venir |
+| 7. La run d'un trait | ░░░░░░░░░░ 0/2 | 5 à 7 jours | — | — | À venir |
+| **Total démo jouable** | **███░░░░░░░ 11/33** | **46 à 77 jours** | **Jour 7** | **Reste estimé : 41 à 70 jours** | **1/8 validées** |
 
 ## Détail des fonctionnalités par étape
 
-### Étape 0 — Le temps tient (Jouable — attend ton essai)
+### Étape 0 — Le jeu entier en ébauche (Validée)
 
-*Objectif joueur :* Jouer trois minutes dans une arène et sentir chaque geste juste : frapper, dasher, parer sur le temps, entendre le morceau monter et retomber.
+*Objectif joueur :* Jouer une run complète, du premier coup au boss, en formes simples et en sons d'essai, et dire si c'est le jeu voulu.
 
-*Temps visé :* 1 à 2 semaines · *Démarrée le 29/11/2026* · *Jouable depuis le 29/11/2026*
+*Temps visé :* 5 à 7 jours · *Démarrée le 29/11/2026* · *Jouable depuis le 03/12/2026* · *Validée le 04/12/2026*
 
-- 🎮 **Cadence musicale exacte** (Musique et rythme) — Le jeu suit exactement le tempo du morceau sans jamais dériver, afin de juger chaque action sur la musique. *(depuis le 29/11/2026)*
-- 🎮 **Déplacement, attaque et dash dans l'arène** (Combat) — Le héros se déplace, frappe et dashe immédiatement à la manette comme au clavier-souris, avec arrêt sur image et secousse à l'impact. *(depuis le 29/11/2026)*
-- 🎮 **Préparation automatique des morceaux** (Musique et rythme) — Un morceau déposé est analysé et découpé en quatre couches musicales calées sur le tempo, avec refus automatique si le rythme flotte. *(depuis le 29/11/2026)*
-- 🎮 **Gestes récompensés sur le temps et anneau au sol** (Musique et rythme) — Frapper sur le temps inflige plus de dégâts, fait éclater l'anneau sous le héros et joue un son de réussite ; agir hors du temps n'est jamais puni. *(depuis le 29/11/2026)*
-- 🎮 **Premier ennemi qui frappe en mesure** (Combat) — Un ennemi de contact annonce son coup au sol en rouge et frappe sur le temps ; la parade sur le temps renvoie le coup et le dash le traverse sans dégât. *(depuis le 29/11/2026)*
-- 🎮 **Combo et musique qui monte en couches** (Musique et rythme) — Enchaîner des gestes justes fait monter le combo et ajoute progressivement les couches du morceau (tambours, basse, guitares, chœurs) ; un coup reçu fait retomber la musique. *(depuis le 29/11/2026)*
-- 🎮 **Pause, réglage du rythme et sortie propre du jeu** (Confort et lisibilité) — Mettre le jeu en pause suspend le combat et fige le combo, permet d'ajuster la tolérance du geste et le retard du son (à l'oreille ou à la main), et de quitter le jeu proprement. *(depuis le 29/11/2026)*
-- 🎮 **Commandes, légendes et entraînement sans pression** (Confort et lisibilité) — Dès l'ouverture, le jeu affiche les commandes manette et clavier-souris, explique la Vie, le combo et les signaux visuels, et laisse s'entraîner sur le mannequin avant d'engager le combat. *(depuis le 29/11/2026)*
+- ✅ **Le combat dans une arène** (Combat) — Frapper, dasher, parer, lancer la spéciale et l'ultime, avec un petit bonus pour le geste placé sur le temps. *(depuis le 30/11/2026)*
+- ✅ **Trois ennemis et des vagues** (Combat) — Un ennemi de contact, un tireur et un lourd arrivent par vagues dans une salle fermée. *(depuis le 30/11/2026)*
+- ✅ **Mourir et relancer en cinq secondes** (Confort et lisibilité) — Un écran dit ce qui a frappé, et un seul bouton relance. *(depuis le 30/11/2026)*
+- ✅ **Le butin équipé au vol** (Butin) — Des objets de trois raretés, comparés et équipés d'un bouton sur le seuil d'une porte. *(depuis le 01/12/2026)*
+- ✅ **Une run de vingt minutes** (Progression) — Douze salles en séries, des portes à récompense, une halte et son marchand. *(depuis le 01/12/2026)*
+- ✅ **Le boss et son morceau** (Boss) — Un boss dont les phases suivent les sections de son morceau. *(depuis le 02/12/2026)*
+- ✅ **Un premier habillage** (Finition) — Les corps jouent leurs gestes, l'arène a son ambiance, le jeu se lance et se règle. *(depuis le 02/12/2026)*
+- ✅ **Ce qu'une run laisse** (Progression) — Un objet gardé d'une run à l'autre, et un répertoire qui grandit. *(depuis le 03/12/2026)*
+- ✅ **Trois armes, trois rythmes** (Combat) — Une arme qui tranche, une qui pique, une qui écrase. *(depuis le 03/12/2026)*
+- ✅ **Plus dur, meilleur butin** (Progression) — Des contraintes choisies avant la run, contre un meilleur butin. *(depuis le 03/12/2026)*
+- 🎮 **Un second lieu, les Orgues** (Progression) — Un autre lieu, sa lumière, ses bêtes et son boss. Mis de côté pendant la finition. *(depuis le 04/12/2026)*
 
-### Étape 1 — Une salle qui se joue (Jouable — attend ton essai)
+### Étape 1 — Le héros en main (À venir)
 
-*Objectif joueur :* Nettoyer une salle à vagues avec trois ennemis différents et ses cinq actions, puis relancer après une mort en moins de cinq secondes.
-
-*Temps visé :* 1 semaine · *Démarrée le 29/11/2026* · *Jouable depuis le 30/11/2026*
-
-- 🎮 **Trois types d'ennemis reconnaissables** (Combat) — Ennemi de contact, tireur à distance (tir renvoyable à la parade) et ennemi lourd lent et puissant, chacun avec sa silhouette, sa zone au sol et son propre rythme. *(depuis le 29/11/2026)*
-- 🎮 **Cinq actions du héros : ajout de la spéciale et de l'ultime** (Combat) — Attaque spéciale plus large et attaque ultime chargée uniquement par les gestes sur le temps, lisibles sans jamais masquer les attaques ennemies. *(depuis le 29/11/2026)*
-- 🎮 **Enchaînement de vagues dans une salle fermée** (Combat) — Le combat démarre quand tu entres dans le cercle de départ ; trois vagues variées s'enchaînent sans temps mort et la porte s'ouvre une fois la salle nettoyée. *(depuis le 29/11/2026)*
-- 🎮 **Écran de mort et relance en moins de cinq secondes** (Confort et lisibilité) — À la chute, un écran affiche le coup fatal et ton meilleur combo ; un seul bouton relance la salle instantanément sans coupure de la musique. *(depuis le 30/11/2026)*
-
-### Étape 2 — Le butin s'entend (À venir)
-
-*Objectif joueur :* Entendre le morceau changer en équipant un objet rare, au vol, sur le seuil d'une porte.
+*Objectif joueur :* Jouer cinq minutes contre le mannequin et un ennemi avec le héros définitif, ses animations et ses impacts, sans plus rien à redire sur la main.
 
 *Temps visé :* 1 à 2 semaines
 
-- ⏳ **Objets de trois raretés qui transforment la musique** (Butin) — Chaque objet équipé influe sur le nombre de couches musicales accessibles et sur ta façon de jouer, avec trois niveaux de rareté.
-- ⏳ **Équipement au vol sur le seuil des portes** (Butin) — Comparer en un coup d'œil un objet trouvé et l'équiper ou le laisser d'un seul bouton avant de passer la porte suivante.
-- ⏳ **Premier vrai morceau viking électro joué en partie** (Musique et rythme) — Jouer en arène sur un véritable morceau viking électro découpé en quatre couches à la place des sons d'essai.
+- ⏳ **Un jeu resserré sur sa tranche** (Finition) — Un seul lieu, un seul boss et l'arme qui tranche restent en jeu ; le reste est mis de côté sans être perdu.
+- ⏳ **Le héros définitif et son rendu à contours** (Direction artistique) — Le héros a son vrai corps, dessiné en aplats et en contours marqués, dans une palette froide relevée d'accents chauds.
+- ⏳ **De vraies animations pour chaque geste** (Combat) — Le repos, la course, les coups, la spéciale, l'ultime, le dash, la parade, le coup reçu et la chute ont chacun leur animation.
+- ⏳ **Le héros obéit toujours** (Combat) — Le dash et la parade coupent n'importe quelle attaque, tout de suite ; une animation ne retarde jamais une action.
+- ⏳ **Des impacts qui claquent** (Combat) — L'arrêt sur image, la secousse, les éclats et le son de chaque coup sont réglés un par un.
 
-### Étape 3 — Une run (À venir)
+### Étape 2 — Des ennemis à la hauteur (À venir)
 
-*Objectif joueur :* Enchaîner séries de salles, haltes, choix de portes et marchand pendant vingt minutes.
+*Objectif joueur :* Nettoyer une salle de vagues où chaque ennemi a son corps, ses annonces, ses réactions aux coups et sa chute.
+
+*Temps visé :* 5 à 7 jours
+
+- ⏳ **Trois ennemis du nouvel univers** (Direction artistique) — L'ennemi de contact, le tireur et le lourd ont leur corps définitif, reconnaissable d'un coup d'œil.
+- ⏳ **Des attaques qui se lisent sur le corps** (Combat) — Chaque ennemi annonce son attaque par son geste, en plus de la zone au sol.
+- ⏳ **Des ennemis qui encaissent** (Combat) — Un ennemi touché recule, vole sur un coup fort, et tombe pour de bon.
+
+### Étape 3 — Le son du combat (À venir)
+
+*Objectif joueur :* Jouer cette salle sur le vrai morceau du lieu, qui monte et retombe avec le combat, et sur des sons d'impact définitifs.
+
+*Temps visé :* 5 à 7 jours
+
+- ⏳ **Le vrai morceau du lieu** (Musique) — Un morceau folk nordique et metal remplace les sons d'essai.
+- ⏳ **Une musique qui suit l'intensité** (Musique) — La batterie, les guitares et les chœurs entrent quand le combat chauffe et retombent quand il se calme ; l'équipement ne change plus la musique.
+- ⏳ **Le temps en bonus discret** (Combat) — Le geste placé sur le temps se voit et s'entend seulement quand il réussit ; plus de repère permanent sous le héros.
+- ⏳ **Des sons de combat définitifs** (Musique) — Les coups, le dash, la parade et le coup reçu ont leur son, qui passe au-dessus de la musique.
+
+### Étape 4 — Le lieu (À venir)
+
+*Objectif joueur :* Traverser les douze salles, les portes et la halte dans leur décor, leur lumière et leurs effets définitifs.
 
 *Temps visé :* 1 à 2 semaines
 
-- ⏳ **Séries de salles et choix de portes à récompense** (Progression) — Choisir la salle suivante d'après la récompense annoncée sur chaque porte, en enchaînant des séries de trois ou quatre salles tendues.
-- ⏳ **Haltes de respiration et marchand** (Progression) — Souffler entre deux séries de salles et dépenser sa monnaie auprès du marchand pour acheter ou améliorer son équipement.
-- ⏳ **Parcours complet d'un biome d'environ vingt minutes** (Progression) — Traverser une douzaine de salles et deux haltes jusqu'au boss, avec une vraie montée en puissance sur toute la tentative.
+- ⏳ **Un lieu de dark fantasy nordique** (Direction artistique) — La glace et la braise, une lumière froide, des accents chauds : les douze salles ont leur décor.
+- ⏳ **Des portes, une halte et un marchand habillés** (Direction artistique) — Les passages entre les salles et la halte ont leur décor, leurs effets et leurs transitions.
+- ⏳ **Un combat toujours lisible** (Confort et lisibilité) — Dans chaque salle, la couleur du danger ne sert qu'aux attaques ennemies et rien ne les masque.
 
-### Étape 4 — Le boss (À venir)
+### Étape 5 — Le boss (À venir)
 
-*Objectif joueur :* Battre un boss dont les phases de combat suivent son propre morceau.
+*Objectif joueur :* Battre le boss définitif : son corps, ses animations, ses phases sur son morceau, son entrée et sa chute.
 
-*Temps visé :* 1 semaine
+*Temps visé :* 5 à 7 jours
 
-- ⏳ **Affrontement de boss synchronisé sur son morceau** (Boss) — Un boss unique dont les phases et les attaques suivent le couplet, le refrain, le pont et le final de sa propre musique.
-- ⏳ **Écran de victoire et bilan de tentative** (Boss) — Vaincre le boss clôt la partie avec un récapitulatif clair de la tentative avant de repartir.
+- ⏳ **Le boss définitif** (Boss) — Le boss a son corps et ses animations, à la hauteur du héros.
+- ⏳ **Le vrai morceau du boss** (Musique) — Les phases du combat suivent les sections d'un vrai morceau.
+- ⏳ **Une entrée et une chute mises en scène** (Boss) — Le boss arrive et tombe avec le poids qu'il mérite.
 
-### Étape 5 — La tranche (À venir)
+### Étape 6 — Le build se voit (À venir)
 
-*Objectif joueur :* Jouer toute la démo habillée, calibrée et fluide sur PC et Steam Deck.
+*Objectif joueur :* Monter un build d'objets dont chaque effet se voit sur les gestes, à travers des écrans définitifs.
 
 *Temps visé :* 1 à 2 semaines
 
-- ⏳ **Habillage visuel sombre viking électro** (Finition) — Décors, éclairages qui pulsent doucement au tempo, ambiance rouille et froid du nord avec une touche électro, tout en gardant le combat parfaitement lisible.
-- ⏳ **Confort final et jouabilité Steam Deck** (Finition) — Équilibrage complet, lisibilité sans le son, ergonomie manette impeccable et fluidité vérifiée sur PC comme sur Steam Deck pour la démo Steam.
+- ⏳ **Des objets dont l'effet se voit** (Butin) — Chaque objet montre ce qu'il fait sur les gestes du héros : un effet, une trace, un son.
+- ⏳ **Des écrans définitifs** (Finition) — Le butin, le marchand, la pause, la mort et l'objet gardé ont leur forme finale.
+
+### Étape 7 — La run d'un trait (À venir)
+
+*Objectif joueur :* Jouer trois runs de suite sans rien trouver à redire.
+
+*Temps visé :* 5 à 7 jours
+
+- ⏳ **Une run équilibrée** (Progression) — La difficulté, le rythme et les récompenses sont réglés du premier coup au boss.
+- ⏳ **Un héros qui a un nom et une voix** (Univers) — Le héros a son nom, sa quête et ses premières répliques ; la run a un début et une fin.
 
 ### Après la démo jouable
 
 Fonctionnalités prévues une fois la démo jouable validée, dans un ordre à choisir ensemble :
 
-- ⏳ Arbre de talents de tentative (dépensé aux haltes)
-- ⏳ Objet conservé d'une tentative à l'autre et répertoire d'objets découverts
-- ⏳ Arbre de talents permanent plafonné et défis de maîtrise
-- ⏳ Hub vivant avec personnages et dialogues qui évoluent après chaque retour
-- ⏳ Nouvelles armes aux rythmes différents (armes 2 à 4)
-- ⏳ Contraintes de difficulté choisies par le joueur contre un meilleur butin
-- ⏳ Autres biomes et leurs morceaux dédiés
+- ⏳ Pouvoirs choisis en run, qui transforment une action
+- ⏳ Arbre de talents permanent, plafonné
+- ⏳ Retour des deux armes mises de côté
+- ⏳ Retour du second lieu et de son boss, rhabillés
+- ⏳ Hub, dialogues et histoire du héros
+- ⏳ Sortie : démo Steam, Steam Deck, langues
 
 ## Évolution jour par jour
 
