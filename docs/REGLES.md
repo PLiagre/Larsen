@@ -2347,6 +2347,79 @@ et un test garde ce tableau égal à l'asset.
 | marge du saut de pose | `margeDuSautDePose` | 1,5 fois la référence |
 | cadence de la mesure | `imagesParSecondeDeLaMesure` | 60 images par seconde |
 
+### La cadence des modèles
+
+Le seuil de la finition (« L'affichage, la manette et l'écran du Deck »,
+`imagesParSecondeAuMoins` et `partDesImagesTenues`) se mesure avec autant de
+corps à squelette que la run peut en mettre à l'écran :
+
+```powershell
+& $unity -batchmode -projectPath unity -executeMethod Larsen.MesureDeLaCadence.Mesurer -larsenReleve $releve -logFile $journal
+```
+
+- **Le nombre de corps** se lit dans les douze fichiers de
+  `unity/Assets/Larsen/Salles/Run/` : pour chaque salle, le plus grand nombre
+  d'ennemis en vie ensemble, plus le héros. Une vague qui part par ses temps
+  (`apres`) peut partir tous les ennemis d'avant encore en vie : elle s'y
+  ajoute. Une vague qui ne part que par `restants` part quand il en reste au
+  plus ce nombre. Aujourd'hui, chaque vague de la run a `apres` : la salle la
+  plus chargée en met 9, et la mesure pose 10 corps.
+- **La scène.** La première scène du build s'ouvre en jeu, sans
+  synchronisation verticale ni plafond d'images. Les témoins (« Le témoin »)
+  sont posés en lignes devant le point que regarde la caméra du jeu, tous dans
+  son champ, à contours. Chacun est mené à chaque image par son lecteur, à
+  l'instant lu sur l'horloge audio, et chacun à un autre moment de sa marche.
+  La caméra du jeu rend dans une image de 1600 × 900.
+- **Le jugement.** Après 2 s de chauffe, la durée de chaque image est relevée
+  pendant 10 s. Au moins `partDesImagesTenues` des images doivent durer au plus
+  1 / `imagesParSecondeAuMoins` seconde. Un échantillon vide échoue, comme une
+  horloge audio qui n'a pas avancé de la moitié de la mesure (les témoins
+  n'étaient pas animés), ou un témoin hors du champ.
+- **Le relevé** dit le nombre de corps, la durée, les images, la part tenue, le
+  seuil et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est
+  pas, 2 si elle n'a pas pu commencer. `-larsenAffichage <chemin d'un asset>`
+  la fait juger sur d'autres réglages de l'affichage : avec un seuil de
+  10 000 images par seconde, elle échoue.
+
+La mesure est prise dans l'éditeur, qui coûte plus que le jeu construit : un
+seuil tenu dans l'éditeur l'est dans le build. C'est à revoir sur le Deck,
+l'affichage de performance ouvert.
+
+### Ses preuves
+
+- Les tests EditMode `Larsen.Tests` :
+  - `ModelesTests` : le chemin d'import, et le contrôle d'un dossier.
+    `heros-guerrier.fbx` est refusé, « aucun squelette ». Un squelette privé
+    d'un os exigé est refusé et l'os est nommé. Une copie du témoin sans
+    provenance est refusée. Le témoin est accepté. Tout dossier de `Modeles/`
+    passe, et aucune scène du build ne dépend de `Modeles/` ;
+  - `RenduAContoursTests` : le tableau du rendu, la couleur du danger,
+    l'éclair blanc. La photo d'une sphère en deux tons et un contour, qu'un
+    rendu Lit ou un contour d'épaisseur nulle ne tiennent pas. Chaque rendu d'un
+    modèle accepté porte la matière à contours ;
+  - `AnimationDuModeleTests` : deux instants, deux poses. La même pose à 30, 60
+    et 144 images par seconde. Le saut de la boucle du témoin sous sa marge, et
+    une boucle tronquée vue ;
+  - `CadenceDesModelesTests` : le nombre de corps lu dans les salles, et le
+    jugement des durées d'images.
+- Le relevé du contrôle (`Larsen.ControleDesModeles.Controler`) et celui de la
+  mesure (`Larsen.MesureDeLaCadence.Mesurer`), avec les réglages livrés puis
+  avec un seuil de 10 000.
+- La capture `-larsenScenario modele`, regardée à l'œil :
+  - le témoin à côté du mannequin, vu par la caméra du jeu, à deux instants de
+    sa marche : deux poses différentes, le même contour ;
+  - de près : deux tons, une ombre franche, un contour net ;
+  - éclairé en blanc, comme les autres corps touchés ;
+  - à côté d'une zone du danger, qui reste ce qui se voit le mieux.
+
+### Ce que le propriétaire regarde
+
+Rien ne change encore dans le build : ce chemin se regarde sur les photos du
+groupe « modele ». Que le contour se lise à la distance de la caméra du jeu
+sans épaissir la silhouette. Que la zone du danger reste ce qui se voit le
+mieux à côté d'un corps à contours. Les chiffres du rendu sont un point de
+départ, à revoir avec la planche de style.
+
 ## La défense
 
 **Quand.** Le coup de l'ennemi se résout à la fin de la fenêtre du joueur sur le
