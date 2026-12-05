@@ -782,6 +782,29 @@ hauteur enregistrée).
 | le coup renvoyé (`impactDuCoupRenvoye`) | 0,1 s | 0,2 m en 0,2 s | 0,9 m, 0,16 s, sur l'ennemi | `parade`, volume 1, hauteur 1,2 |
 | le coup reçu (`impactDuCoupRecu`) | aucun | 0,25 m en 0,25 s | aucun : l'éclair blanc | `coup_recu`, volume 1, hauteur 1 |
 
+La banque `coup_recu` est vide aujourd'hui : le coup reçu reste muet, et le
+journal le dit une fois (« STUDIO : banque de sons vide, le coup reste
+muet : coup_recu »).
+
+**Ce que le propriétaire essaie manette en main**, d'un trait, dans le build
+figé, cinq minutes (une sensation ne se prouve pas par une commande) :
+
+- courir en cercle et lâcher le stick : le héros s'arrête net ;
+- enchaîner les coups, puis dasher au milieu de chacun : l'attaque, la
+  spéciale et l'ultime, à leur élan comme à leur coup ;
+- parer en plein élan d'un coup ;
+- charger l'ultime sur le temps, le lancer, et en sortir d'un dash au milieu
+  de son élan : le héros part tout de suite, l'onde s'éteint, l'ultime est
+  dépensé ;
+- frapper le mannequin jusqu'à ne plus y penser : l'attaque claque court, la
+  spéciale pèse, l'ultime secoue tout ;
+- entrer dans le cercle et nettoyer la première salle en bloquant, en
+  renvoyant et en encaissant : le coup bloqué, le coup renvoyé et le coup
+  reçu ne se confondent ni à l'œil ni à l'oreille.
+
+Il dit ce qui claque trop, pas assez, ou freine : chaque chiffre du tableau
+des impacts se retouche en mode direct dans la journée.
+
 **Le mannequin** encaisse sans riposter. Au-dessus de lui est écrit son nom
 (« Mannequin : frappez-le pour essayer vos gestes ») avant le premier coup et
 après la relance. Au premier coup, ce nom devient le nombre de coups reçus, ce
