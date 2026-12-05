@@ -1,0 +1,46 @@
+série 1
+  salle 1 : atelier-rouille ; promesse : objet de tout emplacement, au moins rare ; donné : cuirasse-a-rivets (armure, rare), équipé ; +10 cuivre ; bourse 10
+    portes : [1] cuivre  [2] objet talisman  → prise : 2
+  salle 2 : quai-des-amplis ; promesse : objet talisman ; donné : rune-felee (talisman, commun), équipé ; +10 cuivre ; bourse 20
+    portes : [1] objet armure  [2] cuivre  → prise : 2
+  salle 3 : cour-des-pylones ; promesse : cuivre ; donné : rien ; +40 cuivre ; bourse 60
+    portes : [1] objet armure  [2] cuivre  → prise : 2
+  salle 4 : forge-froide ; promesse : cuivre ; donné : rien ; +40 cuivre ; bourse 100
+    portes : [1] vers la halte  → prise : 1
+halte après la série 1
+  étal : marteau-ampli (arme, rare) à 45 ; armure-des-choeurs (armure, legendaire) à 90 ; dent-de-loup (talisman, commun) à 20
+  achat : marteau-ampli (-45 cuivre)
+  bourse en partant : 55
+  portes : [1] objet talisman  [2] objet armure  → prise : 1
+série 2
+  salle 1 : crypte-a-bobines ; promesse : objet talisman ; donné : jeton-de-cuivre (talisman, commun), équipé ; +10 cuivre ; bourse 65
+    portes : [1] objet arme  [2] objet talisman  → prise : 1
+  salle 2 : pont-de-ferraille ; promesse : objet arme ; donné : lame-de-cable (arme, rare), équipé ; +10 cuivre ; bourse 75
+    portes : [1] objet arme  [2] cuivre  → prise : 1
+  salle 3 : marche-gele ; promesse : objet arme ; donné : marteau-ampli (arme, rare), équipé ; +10 cuivre ; bourse 85
+    portes : [1] objet armure  [2] cuivre  → prise : 1
+  salle 4 : salle-des-fusibles ; promesse : objet armure ; donné : cotte-de-fil (armure, commun), équipé ; +10 cuivre ; bourse 95
+    portes : [1] vers la halte  → prise : 1
+halte après la série 2
+  étal : hache-rouillee (arme, commun) à 20 ; plastron-de-tole (armure, commun) à 20 ; dent-de-loup (talisman, commun) à 20
+  achat : dent-de-loup (-20 cuivre)
+  bourse en partant : 75
+  portes : [1] cuivre  [2] objet talisman  → prise : 2
+série 3
+  salle 1 : autel-des-baffles ; promesse : objet talisman ; donné : corne-de-signal (talisman, rare), équipé ; +10 cuivre ; bourse 85
+    portes : [1] objet talisman  [2] objet arme  → prise : 2
+  salle 2 : fosse-aux-echos ; promesse : objet arme ; donné : hache-rouillee (arme, commun), équipé ; +10 cuivre ; bourse 95
+    portes : [1] objet armure  [2] objet talisman  → prise : 2
+  salle 3 : chambre-d-ecoute ; promesse : objet talisman ; donné : rune-felee (talisman, commun), équipé ; +10 cuivre ; bourse 105
+    portes : [1] cuivre  [2] objet talisman  → prise : 2
+  salle 4 : gouffre-des-basses ; promesse : objet talisman ; donné : jeton-de-cuivre (talisman, commun), laissé ; +10 cuivre ; bourse 115
+    portes : [1] vers la halte  → prise : 1
+halte après la série 3
+  étal : tambour-de-poing (arme, commun) à 20 ; cuirasse-a-rivets (armure, rare) à 45 ; crane-a-lampes (talisman, legendaire) à 90
+  achat : tambour-de-poing (-20 cuivre)
+  achat : cuirasse-a-rivets (-45 cuivre)
+  bourse en partant : 50
+  portes : [1] vers le boss  → prise : 1
+boss : hurleur-de-fonte
+boss : vaincu
+fin : la run est finie ; bourse 50 ; porté : tambour-de-poing, cuirasse-a-rivets, rune-felee

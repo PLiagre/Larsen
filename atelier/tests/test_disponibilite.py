@@ -58,34 +58,34 @@ def test_seule_une_priorite_normale_ou_plus_haute_se_rabaisse():
 
 @pytest.mark.parametrize("sortie", [
     # Windows en anglais, puis en français : seuls les libellés changent.
-    "SERVICE_NAME: actions.runner.PLiagre-Forge.pc-larsen\nDISPLAY_NAME: GitHub Actions Runner (PLiagre-Forge.pc-larsen)\n"
+    "SERVICE_NAME: actions.runner.PLiagre-Larsen.pc-larsen\nDISPLAY_NAME: GitHub Actions Runner (PLiagre-Larsen.pc-larsen)\n"
     "        TYPE               : 10  WIN32_OWN_PROCESS\n        STATE              : 4  RUNNING\n",
-    "NOM_SERVICE: actions.runner.PLiagre-Forge.pc-larsen\nNOM_AFFICHAGE: GitHub Actions Runner (PLiagre-Forge.pc-larsen)\n"
+    "NOM_SERVICE: actions.runner.PLiagre-Larsen.pc-larsen\nNOM_AFFICHAGE: GitHub Actions Runner (PLiagre-Larsen.pc-larsen)\n"
     "        TYPE               : 10  WIN32_OWN_PROCESS\n        ÉTAT               : 4  RUNNING\n",
 ])
 def test_le_service_du_runner_se_lit_dans_n_importe_quelle_langue(sortie):
-    assert disponibilite.noms_des_services(sortie) == ["actions.runner.PLiagre-Forge.pc-larsen"]
+    assert disponibilite.noms_des_services(sortie, "PLiagre/Larsen") == ["actions.runner.PLiagre-Larsen.pc-larsen"]
     assert disponibilite.etat_du_service(sortie) == "RUNNING"
 
 
 def test_un_service_absent_ou_sans_etat_n_invente_rien():
-    assert disponibilite.noms_des_services("SERVICE_NAME: Spooler\n") == []
+    assert disponibilite.noms_des_services("SERVICE_NAME: Spooler\n", "PLiagre/Larsen") == []
     assert disponibilite.etat_du_service("rien ici") is None
     assert disponibilite.etat_du_service("STATE : 1  STOPPED") == "STOPPED"
 
 
-PREMIER, SECOND = "actions.runner.PLiagre-Forge.pc-larsen", "actions.runner.PLiagre-Forge.pc-larsen-2"
+PREMIER, SECOND = "actions.runner.PLiagre-Larsen.pc-larsen", "actions.runner.PLiagre-Larsen.pc-larsen-2"
 
 
 def test_les_deux_runners_du_pc_se_lisent_chacun_une_fois():
     """Le PC a deux services : n'en lire qu'un laisserait l'autre prendre les
     travaux quand on croit avoir tout arrêté."""
-    sortie = (f"SERVICE_NAME: {SECOND}\nDISPLAY_NAME: GitHub Actions Runner (PLiagre-Forge.pc-larsen-2)\n"
+    sortie = (f"SERVICE_NAME: {SECOND}\nDISPLAY_NAME: GitHub Actions Runner (PLiagre-Larsen.pc-larsen-2)\n"
               "        STATE              : 4  RUNNING\n\n"
               "SERVICE_NAME: Spooler\n        STATE              : 4  RUNNING\n\n"
-              f"SERVICE_NAME: {PREMIER}\nDISPLAY_NAME: GitHub Actions Runner (PLiagre-Forge.pc-larsen)\n"
+              f"SERVICE_NAME: {PREMIER}\nDISPLAY_NAME: GitHub Actions Runner (PLiagre-Larsen.pc-larsen)\n"
               "        STATE              : 1  STOPPED\n")
-    assert disponibilite.noms_des_services(sortie) == [PREMIER, SECOND]
+    assert disponibilite.noms_des_services(sortie, "PLiagre/Larsen") == [PREMIER, SECOND]
     assert [disponibilite.nom_court(nom) for nom in (PREMIER, SECOND)] == ["pc-larsen", "pc-larsen-2"]
 
 
@@ -131,6 +131,32 @@ def test_le_depot_est_celui_d_atelier_toml_et_la_variable_celle_du_pilote():
     assert disponibilite.VARIABLE == VARIABLE_PC
 
 
+def test_les_interrupteurs_sont_les_variables_que_lisent_le_pilote_et_le_studio():
+    from atelier.github import VARIABLE_CHAINE, VARIABLE_PC, VARIABLE_TESTEUR
+    from atelier.studio import VARIABLE_STUDIO
+
+    assert [nom for nom, _, _ in disponibilite.INTERRUPTEURS] == [VARIABLE_CHAINE, VARIABLE_STUDIO,
+                                                                   VARIABLE_TESTEUR, VARIABLE_PC]
+
+
+@pytest.mark.parametrize("valeurs, attendu", [
+    ({"A": "oui", "B": "oui"}, "non"),
+    ({"A": "non", "B": "oui"}, "non"),      # une seule qui tourne : tout se met en pause
+    ({"A": "non", "B": None}, "non"),       # une illisible ne compte pas pour en pause
+    ({"A": "non", "B": "non"}, "oui"),      # tout est en pause : tout reprend
+    ({}, "non"),
+])
+def test_le_bouton_global_met_tout_en_pause_tant_qu_une_chaine_tourne(valeurs, attendu):
+    assert disponibilite.geste_global(valeurs) == attendu
+
+
+def test_le_bouton_global_ne_rallume_jamais_le_testeur():
+    valeurs = {nom: "non" for nom, _, _ in disponibilite.INTERRUPTEURS}
+    globales = disponibilite.du_bouton_global(valeurs)
+    assert "TESTEUR_ACTIF" not in globales and set(globales) == set(valeurs) - {"TESTEUR_ACTIF"}
+    assert disponibilite.geste_global(globales) == "oui"
+
+
 def test_un_depot_sans_toml_retombe_sur_le_depot_par_defaut(tmp_path):
     assert disponibilite.depot_du_projet(tmp_path) == disponibilite.DEPOT_PAR_DEFAUT
 
@@ -146,3 +172,12 @@ def test_le_lanceur_nomme_un_fichier_qui_existe_et_les_workflows_lisent_la_meme_
     for nom in ("build-nuit.yml", "unity.yml"):
         texte = (RACINE / ".github" / "workflows" / nom).read_text(encoding="utf-8")
         assert f"vars.{VARIABLE_PC} != 'non' || github.event_name == 'workflow_dispatch'" in texte, nom
+
+
+def test_les_runners_d_un_autre_projet_du_pc_ne_se_lisent_pas():
+    """Un autre dépôt peut avoir ses runners en service sur le même PC : le
+    bouton les arrêterait en croyant arrêter ceux de la chaîne."""
+    sortie = ("SERVICE_NAME: actions.runner.PLiagre-Forge.pc-forge\n        STATE              : 4  RUNNING\n\n"
+              f"SERVICE_NAME: {PREMIER}\n        STATE              : 4  RUNNING\n")
+    assert disponibilite.noms_des_services(sortie, "PLiagre/Larsen") == [PREMIER]
+    assert disponibilite.noms_des_services(sortie, "PLiagre/Autre") == []

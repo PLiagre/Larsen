@@ -457,6 +457,31 @@ namespace Larsen.Coeur.Tests
             Assert.That(mesure.Accepte, Is.True);
         }
 
+        // Les poids d'une run sous trois contraintes, 15 / 60 / 25 : la mesure tire avec eux et les prend pour référence.
+        [Test]
+        public void LaMesureAvecLesPoidsDUneRunSuitCesPoids()
+        {
+            Butin butin = ButinDEssai();
+            var poids = new[] { 15, 60, 25 };
+
+            MesureDuTirage sous = MesureDuTirage.Mesurer(butin, poids, 1, 10000);
+            MesureDuTirage sans = MesureDuTirage.Mesurer(butin, 1, 10000);
+
+            Assert.That(sous.PartAttendue(Rarete.Commun), Is.EqualTo(15).Within(1e-9));
+            Assert.That(sous.PartAttendue(Rarete.Legendaire), Is.EqualTo(25).Within(1e-9));
+            Assert.That(sous.Accepte, Is.True, $"écart maximal {sous.EcartMax:0.00} points");
+            Assert.That(sous.Part(Rarete.Legendaire), Is.GreaterThan(sans.Part(Rarete.Legendaire) + 10), "les poids de la run ne servent pas au tirage");
+            // Les poids du fichier redonnent la mesure d'aujourd'hui, tirage pour tirage.
+            MesureDuTirage memes = MesureDuTirage.Mesurer(butin, new[] { butin.Poids(Rarete.Commun), butin.Poids(Rarete.Rare), butin.Poids(Rarete.Legendaire) }, 1, 10000);
+            foreach (Rarete rarete in new[] { Rarete.Commun, Rarete.Rare, Rarete.Legendaire })
+            {
+                Assert.That(memes.Compte(rarete), Is.EqualTo(sans.Compte(rarete)), Butin.Nom(rarete));
+            }
+            Assert.That(MesureDuTirage.Mesurer(butin, poids, 1, 0).Accepte, Is.False, "un relevé vide ne prouve rien");
+            Assert.Throws<ArgumentException>(() => MesureDuTirage.Mesurer(butin, new[] { 0, 0, 0 }, 1, 10));
+            Assert.Throws<ArgumentException>(() => MesureDuTirage.Mesurer(butin, new[] { 50, 50 }, 1, 10));
+        }
+
         [Test]
         public void UnReleveVideEchoue()
         {
@@ -488,8 +513,10 @@ namespace Larsen.Coeur.Tests
         [Test]
         public void UnTirageQuiIgnoreUneRareteEstVu()
         {
-            // Aucun légendaire dans les objets, mais un poids de 10 : le légendaire ne sort jamais, sa part est 0.
-            string sansLegendaire = string.Join("\n", File.ReadAllLines(CheminDuButinDEssai).Where(l => !l.Contains(" legendaire couches")));
+            // Aucun légendaire dans les objets, mais un poids de 10 : le légendaire ne sort jamais, sa part est 0. La ligne
+            // `depart`, qui nomme des légendaires, part avec eux : tout le butin restant est connu.
+            string sansLegendaire = string.Join("\n", File.ReadAllLines(CheminDuButinDEssai)
+                .Where(l => !l.Contains(" legendaire couches") && !l.TrimStart().StartsWith(Butin.CleDepart + " ")));
             Butin butin = Butin.Lire(sansLegendaire);
 
             MesureDuTirage mesure = MesureDuTirage.Mesurer(butin, 1, DixMille);

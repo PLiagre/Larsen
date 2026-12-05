@@ -18,8 +18,9 @@ namespace Larsen.Captures
     // catalogue, héros, morceau, cercle, entrées, matières, porte) lit le fichier de la série. Le héros entre dans le cercle ;
     // l'horloge audio est figée et le temps du jeu arrêté : les vagues se lisent sur l'horloge audio seule, qui avance
     // d'un coup jusqu'au départ de chaque vague, et tout ce qui est entré avant la dernière vague tombe avant que l'horloge
-    // avance encore. Personne ne marche, aucun coup ne frappe. La photo montre l'arène entière, de loin : ses quatre entrées
-    // et les ennemis de la dernière vague, chacun à l'entrée que le fichier lui donne.
+    // avance encore. Le bandeau et le panneau des commandes ne suivent que la copie, sans la run : ils la disent seule.
+    // Personne ne marche, aucun coup ne frappe. La photo montre l'arène entière, de loin : ses quatre entrées et les
+    // ennemis de la dernière vague, chacun à l'entrée que le fichier lui donne.
     static class ScenarioSallesDeLaRun
     {
         const string DOSSIER = "Assets/Larsen/Salles/Run/";
@@ -45,6 +46,8 @@ namespace Larsen.Captures
         static SourceAudioFigee source;
         static ControleDeLaSalle origine;
         static ControleDeLaSalle copie;
+        // La place où la scène a posé le héros, notée à la première photo.
+        static Vector3 placeDuHeros;
 
         [ScenarioDeCapture("salles-de-la-run", "a-serie-1")]
         static IEnumerator SerieQuiPresente(Camera camera) => DerniereVague(camera, 1);
@@ -73,7 +76,11 @@ namespace Larsen.Captures
                 if (!horloge.Demarrer(source)) throw new InvalidOperationException("le morceau ne part pas");
                 horloge.Taire();
                 origine = Retrouver<ControleDeLaSalle>();
+                placeDuHeros = controle.transform.position;
             }
+            // Le héros quitte le cercle de la photo d'avant : la salle copiée attend qu'il y entre.
+            controle.Placer(placeDuHeros);
+            Physics.SyncTransforms();
             double duree = 60.0 / horloge.reglages.tempo;
 
             // Ce que la photo d'avant a posé s'en va : la salle copiée, avec ses ennemis, et leurs zones.
@@ -94,7 +101,9 @@ namespace Larsen.Captures
             copie = salle;
             salle.gameObject.SetActive(true);
             bandeau.salle = salle;
+            bandeau.run = null;
             panneau.salle = salle;
+            panneau.run = null;
             yield return null;
             yield return null;
 
@@ -114,12 +123,14 @@ namespace Larsen.Captures
 
             // L'horloge avance d'un coup jusqu'au départ de la vague due par ses temps ; ce qui est entré avant la dernière
             // vague tombe avant qu'elle avance encore, pour que la photo ne montre que la dernière.
-            for (int tour = 0; tour < vagues + 2 && salle.VaguesParties < vagues; tour++)
+            for (int tour = 0; tour < vagues + vagues + 2 && salle.VaguesParties < vagues; tour++)
             {
                 foreach (var ennemi in salle.Ennemis.ToList()) ennemi.Encaisser(controle.reglages, ennemi.reglages.pointsDeVie);
                 yield return null;
                 yield return null;
                 if (salle.VaguesParties >= vagues) break;
+                // Une vague vient d'entrer par les ennemis restants : elle tombe au tour suivant, avant que l'horloge avance.
+                if (salle.EnnemisVivants > 0) continue;
                 long reste = salle.TempsAvantLaProchaineVague;
                 if (reste < 0) throw new InvalidOperationException("la vague " + (salle.VaguesParties + 1) + " de " + chemin + " n'attend que des ennemis tombés : elle ne part pas seule");
                 temps = Math.Floor((source.TempsDsp - horloge.Depart) / duree) + reste;
@@ -148,7 +159,7 @@ namespace Larsen.Captures
             if (salle.porte.Ouverte) throw new InvalidOperationException("la porte est ouverte alors que des ennemis vivent");
             if (controle.PointsDeVie != controle.reglages.pointsDeVie) throw new InvalidOperationException("le héros a perdu de la vie pendant la pose");
             bandeau.Actualiser();
-            string attendue = string.Format(BandeauDeLArene.PHRASE_DE_LA_VAGUE, vagues, vagues);
+            string attendue = ScenarioSalle.PhraseDuBandeau(null, string.Format(BandeauDeLArene.PHRASE_DE_LA_VAGUE, vagues, vagues));
             if (bandeau.Phrase != attendue) throw new InvalidOperationException("le bandeau ne dit pas « " + attendue + " » : « " + bandeau.Phrase + " »");
         }
 
