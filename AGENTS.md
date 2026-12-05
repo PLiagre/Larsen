@@ -1,9 +1,11 @@
 # AGENTS.md — les règles, en une page
 
-Larsen (nom de travail) est un action roguelite musical vu de trois quarts :
-un combat nerveux calé sur le tempo, des runs courtes, et un butin qui
-change ce qu'on joue et ce qu'on entend
-([docs/VISION.md](docs/VISION.md)). On avance par **étapes comptées en
+Larsen (nom de travail) est un action roguelite nerveux de dark fantasy
+nordique, vu de trois quarts : un combat fluide et intense, une direction
+artistique à contours, des builds qui changent la façon de jouer, sur une
+musique qui pousse sans être le sujet
+([docs/VISION.md](docs/VISION.md)). Le jeu ne grossit plus : on finit une
+tranche avant d'y ajouter quoi que ce soit. On avance par **étapes comptées en
 jours, jugées manette en main** par le propriétaire. La chaîne ne
 l'attend pas pour avancer : la suite s'ouvre seule, et ce qu'il écrit passe
 devant ([CAP.md](CAP.md)). Tout s'écrit en **français

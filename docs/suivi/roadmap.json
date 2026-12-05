@@ -1,123 +1,103 @@
 {
   "projet": "Larsen",
-  "objectif": "Une démo jouable complète : un biome, une douzaine de salles en séries, deux haltes, un boss avec son morceau en phases, du butin qui transforme la musique, jouable à la manette sur PC et Steam Deck.",
+  "objectif": "Une tranche du jeu finie comme un jeu vendu : un lieu, un boss et une arme, avec un combat nerveux et fluide, de vraies animations, une vraie musique et une direction artistique à contours. On n'ajoute plus rien au jeu avant qu'elle soit tenue.",
   "debut_projet": "2026-11-29",
   "choix_cto_depuis": "2026-11-30T00:00:00Z",
   "etapes": [
     {
       "numero": 0,
-      "titre": "Le temps tient",
-      "promesse": "Jouer trois minutes dans une arène et sentir chaque geste juste : frapper, dasher, parer sur le temps, entendre le morceau monter et retomber.",
-      "duree_min_jours": 7,
-      "duree_max_jours": 14,
-      "statut": "a_valider",
+      "titre": "Le jeu entier en ébauche",
+      "promesse": "Jouer une run complète, du premier coup au boss, en formes simples et en sons d'essai, et dire si c'est le jeu voulu.",
+      "duree_min_jours": 5,
+      "duree_max_jours": 7,
+      "statut": "valide",
       "debut": "2026-11-29",
-      "jouable_le": "2026-11-29",
-      "valide_le": null,
+      "jouable_le": "2026-12-03",
+      "valide_le": "2026-12-04",
       "fonctionnalites": [
         {
-          "titre": "Cadence musicale exacte",
-          "theme": "Musique et rythme",
-          "description": "Le jeu suit exactement le tempo du morceau sans jamais dériver, afin de juger chaque action sur la musique.",
-          "statut": "jouable",
-          "date": "2026-11-29"
-        },
-        {
-          "titre": "Déplacement, attaque et dash dans l'arène",
+          "titre": "Le combat dans une arène",
           "theme": "Combat",
-          "description": "Le héros se déplace, frappe et dashe immédiatement à la manette comme au clavier-souris, avec arrêt sur image et secousse à l'impact.",
-          "statut": "jouable",
-          "date": "2026-11-29"
+          "description": "Frapper, dasher, parer, lancer la spéciale et l'ultime, avec un petit bonus pour le geste placé sur le temps.",
+          "statut": "valide",
+          "date": "2026-11-30"
         },
         {
-          "titre": "Préparation automatique des morceaux",
-          "theme": "Musique et rythme",
-          "description": "Un morceau déposé est analysé et découpé en quatre couches musicales calées sur le tempo, avec refus automatique si le rythme flotte.",
-          "statut": "jouable",
-          "date": "2026-11-29"
-        },
-        {
-          "titre": "Gestes récompensés sur le temps et anneau au sol",
-          "theme": "Musique et rythme",
-          "description": "Frapper sur le temps inflige plus de dégâts, fait éclater l'anneau sous le héros et joue un son de réussite ; agir hors du temps n'est jamais puni.",
-          "statut": "jouable",
-          "date": "2026-11-29"
-        },
-        {
-          "titre": "Premier ennemi qui frappe en mesure",
+          "titre": "Trois ennemis et des vagues",
           "theme": "Combat",
-          "description": "Un ennemi de contact annonce son coup au sol en rouge et frappe sur le temps ; la parade sur le temps renvoie le coup et le dash le traverse sans dégât.",
-          "statut": "jouable",
-          "date": "2026-11-29"
+          "description": "Un ennemi de contact, un tireur et un lourd arrivent par vagues dans une salle fermée.",
+          "statut": "valide",
+          "date": "2026-11-30"
         },
         {
-          "titre": "Combo et musique qui monte en couches",
-          "theme": "Musique et rythme",
-          "description": "Enchaîner des gestes justes fait monter le combo et ajoute progressivement les couches du morceau (tambours, basse, guitares, chœurs) ; un coup reçu fait retomber la musique.",
-          "statut": "jouable",
-          "date": "2026-11-29"
-        },
-        {
-          "titre": "Pause, réglage du rythme et sortie propre du jeu",
+          "titre": "Mourir et relancer en cinq secondes",
           "theme": "Confort et lisibilité",
-          "description": "Mettre le jeu en pause suspend le combat et fige le combo, permet d'ajuster la tolérance du geste et le retard du son (à l'oreille ou à la main), et de quitter le jeu proprement.",
-          "statut": "jouable",
-          "date": "2026-11-29"
+          "description": "Un écran dit ce qui a frappé, et un seul bouton relance.",
+          "statut": "valide",
+          "date": "2026-11-30"
         },
         {
-          "titre": "Commandes, légendes et entraînement sans pression",
-          "theme": "Confort et lisibilité",
-          "description": "Dès l'ouverture, le jeu affiche les commandes manette et clavier-souris, explique la Vie, le combo et les signaux visuels, et laisse s'entraîner sur le mannequin avant d'engager le combat.",
+          "titre": "Le butin équipé au vol",
+          "theme": "Butin",
+          "description": "Des objets de trois raretés, comparés et équipés d'un bouton sur le seuil d'une porte.",
+          "statut": "valide",
+          "date": "2026-12-01"
+        },
+        {
+          "titre": "Une run de vingt minutes",
+          "theme": "Progression",
+          "description": "Douze salles en séries, des portes à récompense, une halte et son marchand.",
+          "statut": "valide",
+          "date": "2026-12-01"
+        },
+        {
+          "titre": "Le boss et son morceau",
+          "theme": "Boss",
+          "description": "Un boss dont les phases suivent les sections de son morceau.",
+          "statut": "valide",
+          "date": "2026-12-02"
+        },
+        {
+          "titre": "Un premier habillage",
+          "theme": "Finition",
+          "description": "Les corps jouent leurs gestes, l'arène a son ambiance, le jeu se lance et se règle.",
+          "statut": "valide",
+          "date": "2026-12-02"
+        },
+        {
+          "titre": "Ce qu'une run laisse",
+          "theme": "Progression",
+          "description": "Un objet gardé d'une run à l'autre, et un répertoire qui grandit.",
+          "statut": "valide",
+          "date": "2026-12-03"
+        },
+        {
+          "titre": "Trois armes, trois rythmes",
+          "theme": "Combat",
+          "description": "Une arme qui tranche, une qui pique, une qui écrase.",
+          "statut": "valide",
+          "date": "2026-12-03"
+        },
+        {
+          "titre": "Plus dur, meilleur butin",
+          "theme": "Progression",
+          "description": "Des contraintes choisies avant la run, contre un meilleur butin.",
+          "statut": "valide",
+          "date": "2026-12-03"
+        },
+        {
+          "titre": "Un second lieu, les Orgues",
+          "theme": "Progression",
+          "description": "Un autre lieu, sa lumière, ses bêtes et son boss. Mis de côté pendant la finition.",
           "statut": "jouable",
-          "date": "2026-11-29"
+          "date": "2026-12-04"
         }
       ]
     },
     {
       "numero": 1,
-      "titre": "Une salle qui se joue",
-      "promesse": "Nettoyer une salle à vagues avec trois ennemis différents et ses cinq actions, puis relancer après une mort en moins de cinq secondes.",
-      "duree_min_jours": 7,
-      "duree_max_jours": 7,
-      "statut": "a_valider",
-      "debut": "2026-11-29",
-      "jouable_le": "2026-11-30",
-      "valide_le": null,
-      "fonctionnalites": [
-        {
-          "titre": "Trois types d'ennemis reconnaissables",
-          "theme": "Combat",
-          "description": "Ennemi de contact, tireur à distance (tir renvoyable à la parade) et ennemi lourd lent et puissant, chacun avec sa silhouette, sa zone au sol et son propre rythme.",
-          "statut": "jouable",
-          "date": "2026-11-29"
-        },
-        {
-          "titre": "Cinq actions du héros : ajout de la spéciale et de l'ultime",
-          "theme": "Combat",
-          "description": "Attaque spéciale plus large et attaque ultime chargée uniquement par les gestes sur le temps, lisibles sans jamais masquer les attaques ennemies.",
-          "statut": "jouable",
-          "date": "2026-11-29"
-        },
-        {
-          "titre": "Enchaînement de vagues dans une salle fermée",
-          "theme": "Combat",
-          "description": "Le combat démarre quand tu entres dans le cercle de départ ; trois vagues variées s'enchaînent sans temps mort et la porte s'ouvre une fois la salle nettoyée.",
-          "statut": "jouable",
-          "date": "2026-11-29"
-        },
-        {
-          "titre": "Écran de mort et relance en moins de cinq secondes",
-          "theme": "Confort et lisibilité",
-          "description": "À la chute, un écran affiche le coup fatal et ton meilleur combo ; un seul bouton relance la salle instantanément sans coupure de la musique.",
-          "statut": "jouable",
-          "date": "2026-11-30"
-        }
-      ]
-    },
-    {
-      "numero": 2,
-      "titre": "Le butin s'entend",
-      "promesse": "Entendre le morceau changer en équipant un objet rare, au vol, sur le seuil d'une porte.",
+      "titre": "Le héros en main",
+      "promesse": "Jouer cinq minutes contre le mannequin et un ennemi avec le héros définitif, ses animations et ses impacts, sans plus rien à redire sur la main.",
       "duree_min_jours": 7,
       "duree_max_jours": 14,
       "statut": "a_venir",
@@ -126,23 +106,71 @@
       "valide_le": null,
       "fonctionnalites": [
         {
-          "titre": "Objets de trois raretés qui transforment la musique",
-          "theme": "Butin",
-          "description": "Chaque objet équipé influe sur le nombre de couches musicales accessibles et sur ta façon de jouer, avec trois niveaux de rareté.",
+          "titre": "Un jeu resserré sur sa tranche",
+          "theme": "Finition",
+          "description": "Un seul lieu, un seul boss et l'arme qui tranche restent en jeu ; le reste est mis de côté sans être perdu.",
           "statut": "a_faire",
           "date": null
         },
         {
-          "titre": "Équipement au vol sur le seuil des portes",
-          "theme": "Butin",
-          "description": "Comparer en un coup d'œil un objet trouvé et l'équiper ou le laisser d'un seul bouton avant de passer la porte suivante.",
+          "titre": "Le héros définitif et son rendu à contours",
+          "theme": "Direction artistique",
+          "description": "Le héros a son vrai corps, dessiné en aplats et en contours marqués, dans une palette froide relevée d'accents chauds.",
           "statut": "a_faire",
           "date": null
         },
         {
-          "titre": "Premier vrai morceau viking électro joué en partie",
-          "theme": "Musique et rythme",
-          "description": "Jouer en arène sur un véritable morceau viking électro découpé en quatre couches à la place des sons d'essai.",
+          "titre": "De vraies animations pour chaque geste",
+          "theme": "Combat",
+          "description": "Le repos, la course, les coups, la spéciale, l'ultime, le dash, la parade, le coup reçu et la chute ont chacun leur animation.",
+          "statut": "a_faire",
+          "date": null
+        },
+        {
+          "titre": "Le héros obéit toujours",
+          "theme": "Combat",
+          "description": "Le dash et la parade coupent n'importe quelle attaque, tout de suite ; une animation ne retarde jamais une action.",
+          "statut": "a_faire",
+          "date": null
+        },
+        {
+          "titre": "Des impacts qui claquent",
+          "theme": "Combat",
+          "description": "L'arrêt sur image, la secousse, les éclats et le son de chaque coup sont réglés un par un.",
+          "statut": "a_faire",
+          "date": null
+        }
+      ]
+    },
+    {
+      "numero": 2,
+      "titre": "Des ennemis à la hauteur",
+      "promesse": "Nettoyer une salle de vagues où chaque ennemi a son corps, ses annonces, ses réactions aux coups et sa chute.",
+      "duree_min_jours": 5,
+      "duree_max_jours": 7,
+      "statut": "a_venir",
+      "debut": null,
+      "jouable_le": null,
+      "valide_le": null,
+      "fonctionnalites": [
+        {
+          "titre": "Trois ennemis du nouvel univers",
+          "theme": "Direction artistique",
+          "description": "L'ennemi de contact, le tireur et le lourd ont leur corps définitif, reconnaissable d'un coup d'œil.",
+          "statut": "a_faire",
+          "date": null
+        },
+        {
+          "titre": "Des attaques qui se lisent sur le corps",
+          "theme": "Combat",
+          "description": "Chaque ennemi annonce son attaque par son geste, en plus de la zone au sol.",
+          "statut": "a_faire",
+          "date": null
+        },
+        {
+          "titre": "Des ennemis qui encaissent",
+          "theme": "Combat",
+          "description": "Un ennemi touché recule, vole sur un coup fort, et tombe pour de bon.",
           "statut": "a_faire",
           "date": null
         }
@@ -150,43 +178,9 @@
     },
     {
       "numero": 3,
-      "titre": "Une run",
-      "promesse": "Enchaîner séries de salles, haltes, choix de portes et marchand pendant vingt minutes.",
-      "duree_min_jours": 7,
-      "duree_max_jours": 14,
-      "statut": "a_venir",
-      "debut": null,
-      "jouable_le": null,
-      "valide_le": null,
-      "fonctionnalites": [
-        {
-          "titre": "Séries de salles et choix de portes à récompense",
-          "theme": "Progression",
-          "description": "Choisir la salle suivante d'après la récompense annoncée sur chaque porte, en enchaînant des séries de trois ou quatre salles tendues.",
-          "statut": "a_faire",
-          "date": null
-        },
-        {
-          "titre": "Haltes de respiration et marchand",
-          "theme": "Progression",
-          "description": "Souffler entre deux séries de salles et dépenser sa monnaie auprès du marchand pour acheter ou améliorer son équipement.",
-          "statut": "a_faire",
-          "date": null
-        },
-        {
-          "titre": "Parcours complet d'un biome d'environ vingt minutes",
-          "theme": "Progression",
-          "description": "Traverser une douzaine de salles et deux haltes jusqu'au boss, avec une vraie montée en puissance sur toute la tentative.",
-          "statut": "a_faire",
-          "date": null
-        }
-      ]
-    },
-    {
-      "numero": 4,
-      "titre": "Le boss",
-      "promesse": "Battre un boss dont les phases de combat suivent son propre morceau.",
-      "duree_min_jours": 7,
+      "titre": "Le son du combat",
+      "promesse": "Jouer cette salle sur le vrai morceau du lieu, qui monte et retombe avec le combat, et sur des sons d'impact définitifs.",
+      "duree_min_jours": 5,
       "duree_max_jours": 7,
       "statut": "a_venir",
       "debut": null,
@@ -194,25 +188,39 @@
       "valide_le": null,
       "fonctionnalites": [
         {
-          "titre": "Affrontement de boss synchronisé sur son morceau",
-          "theme": "Boss",
-          "description": "Un boss unique dont les phases et les attaques suivent le couplet, le refrain, le pont et le final de sa propre musique.",
+          "titre": "Le vrai morceau du lieu",
+          "theme": "Musique",
+          "description": "Un morceau folk nordique et metal remplace les sons d'essai.",
           "statut": "a_faire",
           "date": null
         },
         {
-          "titre": "Écran de victoire et bilan de tentative",
-          "theme": "Boss",
-          "description": "Vaincre le boss clôt la partie avec un récapitulatif clair de la tentative avant de repartir.",
+          "titre": "Une musique qui suit l'intensité",
+          "theme": "Musique",
+          "description": "La batterie, les guitares et les chœurs entrent quand le combat chauffe et retombent quand il se calme ; l'équipement ne change plus la musique.",
+          "statut": "a_faire",
+          "date": null
+        },
+        {
+          "titre": "Le temps en bonus discret",
+          "theme": "Combat",
+          "description": "Le geste placé sur le temps se voit et s'entend seulement quand il réussit ; plus de repère permanent sous le héros.",
+          "statut": "a_faire",
+          "date": null
+        },
+        {
+          "titre": "Des sons de combat définitifs",
+          "theme": "Musique",
+          "description": "Les coups, le dash, la parade et le coup reçu ont leur son, qui passe au-dessus de la musique.",
           "statut": "a_faire",
           "date": null
         }
       ]
     },
     {
-      "numero": 5,
-      "titre": "La tranche",
-      "promesse": "Jouer toute la démo habillée, calibrée et fluide sur PC et Steam Deck.",
+      "numero": 4,
+      "titre": "Le lieu",
+      "promesse": "Traverser les douze salles, les portes et la halte dans leur décor, leur lumière et leurs effets définitifs.",
       "duree_min_jours": 7,
       "duree_max_jours": 14,
       "statut": "a_venir",
@@ -221,16 +229,111 @@
       "valide_le": null,
       "fonctionnalites": [
         {
-          "titre": "Habillage visuel sombre viking électro",
-          "theme": "Finition",
-          "description": "Décors, éclairages qui pulsent doucement au tempo, ambiance rouille et froid du nord avec une touche électro, tout en gardant le combat parfaitement lisible.",
+          "titre": "Un lieu de dark fantasy nordique",
+          "theme": "Direction artistique",
+          "description": "La glace et la braise, une lumière froide, des accents chauds : les douze salles ont leur décor.",
           "statut": "a_faire",
           "date": null
         },
         {
-          "titre": "Confort final et jouabilité Steam Deck",
+          "titre": "Des portes, une halte et un marchand habillés",
+          "theme": "Direction artistique",
+          "description": "Les passages entre les salles et la halte ont leur décor, leurs effets et leurs transitions.",
+          "statut": "a_faire",
+          "date": null
+        },
+        {
+          "titre": "Un combat toujours lisible",
+          "theme": "Confort et lisibilité",
+          "description": "Dans chaque salle, la couleur du danger ne sert qu'aux attaques ennemies et rien ne les masque.",
+          "statut": "a_faire",
+          "date": null
+        }
+      ]
+    },
+    {
+      "numero": 5,
+      "titre": "Le boss",
+      "promesse": "Battre le boss définitif : son corps, ses animations, ses phases sur son morceau, son entrée et sa chute.",
+      "duree_min_jours": 5,
+      "duree_max_jours": 7,
+      "statut": "a_venir",
+      "debut": null,
+      "jouable_le": null,
+      "valide_le": null,
+      "fonctionnalites": [
+        {
+          "titre": "Le boss définitif",
+          "theme": "Boss",
+          "description": "Le boss a son corps et ses animations, à la hauteur du héros.",
+          "statut": "a_faire",
+          "date": null
+        },
+        {
+          "titre": "Le vrai morceau du boss",
+          "theme": "Musique",
+          "description": "Les phases du combat suivent les sections d'un vrai morceau.",
+          "statut": "a_faire",
+          "date": null
+        },
+        {
+          "titre": "Une entrée et une chute mises en scène",
+          "theme": "Boss",
+          "description": "Le boss arrive et tombe avec le poids qu'il mérite.",
+          "statut": "a_faire",
+          "date": null
+        }
+      ]
+    },
+    {
+      "numero": 6,
+      "titre": "Le build se voit",
+      "promesse": "Monter un build d'objets dont chaque effet se voit sur les gestes, à travers des écrans définitifs.",
+      "duree_min_jours": 7,
+      "duree_max_jours": 14,
+      "statut": "a_venir",
+      "debut": null,
+      "jouable_le": null,
+      "valide_le": null,
+      "fonctionnalites": [
+        {
+          "titre": "Des objets dont l'effet se voit",
+          "theme": "Butin",
+          "description": "Chaque objet montre ce qu'il fait sur les gestes du héros : un effet, une trace, un son.",
+          "statut": "a_faire",
+          "date": null
+        },
+        {
+          "titre": "Des écrans définitifs",
           "theme": "Finition",
-          "description": "Équilibrage complet, lisibilité sans le son, ergonomie manette impeccable et fluidité vérifiée sur PC comme sur Steam Deck pour la démo Steam.",
+          "description": "Le butin, le marchand, la pause, la mort et l'objet gardé ont leur forme finale.",
+          "statut": "a_faire",
+          "date": null
+        }
+      ]
+    },
+    {
+      "numero": 7,
+      "titre": "La run d'un trait",
+      "promesse": "Jouer trois runs de suite sans rien trouver à redire.",
+      "duree_min_jours": 5,
+      "duree_max_jours": 7,
+      "statut": "a_venir",
+      "debut": null,
+      "jouable_le": null,
+      "valide_le": null,
+      "fonctionnalites": [
+        {
+          "titre": "Une run équilibrée",
+          "theme": "Progression",
+          "description": "La difficulté, le rythme et les récompenses sont réglés du premier coup au boss.",
+          "statut": "a_faire",
+          "date": null
+        },
+        {
+          "titre": "Un héros qui a un nom et une voix",
+          "theme": "Univers",
+          "description": "Le héros a son nom, sa quête et ses premières répliques ; la run a un début et une fin.",
           "statut": "a_faire",
           "date": null
         }
@@ -238,13 +341,12 @@
     }
   ],
   "apres_tranche": [
-    "Arbre de talents de tentative (dépensé aux haltes)",
-    "Objet conservé d'une tentative à l'autre et répertoire d'objets découverts",
-    "Arbre de talents permanent plafonné et défis de maîtrise",
-    "Hub vivant avec personnages et dialogues qui évoluent après chaque retour",
-    "Nouvelles armes aux rythmes différents (armes 2 à 4)",
-    "Contraintes de difficulté choisies par le joueur contre un meilleur butin",
-    "Autres biomes et leurs morceaux dédiés"
+    "Pouvoirs choisis en run, qui transforment une action",
+    "Arbre de talents permanent, plafonné",
+    "Retour des deux armes mises de côté",
+    "Retour du second lieu et de son boss, rhabillés",
+    "Hub, dialogues et histoire du héros",
+    "Sortie : démo Steam, Steam Deck, langues"
   ],
   "choix_cto": [
     {
