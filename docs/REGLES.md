@@ -1398,7 +1398,11 @@ lancement à « Run finie » ou à la chute.
   images par seconde sur l'écran à 60 Hz du Deck, 90 sur un écran à 90 Hz. Le
   plafond ne vaut que synchronisation coupée. C'est à revoir sur le Deck,
   l'affichage de performance ouvert. L'éditeur, la capture et les tests ne
-  changent pas l'affichage de la machine.
+  changent pas l'affichage de la machine. Le seuil de la finition est d'au
+  moins `imagesParSecondeAuMoins` (60) images par seconde, tenu par
+  `partDesImagesTenues` (99 sur 100) des images, mesuré en jeu sans
+  synchronisation verticale ni plafond ; il ne règle rien, il juge la commande
+  de mesure de la cadence.
 - **La manette seule.** Chaque geste de chaque écran a une liaison de manette :
   le héros (marcher, frapper, dasher, parer, la spéciale, l'ultime, équiper),
   le seuil (équiper), l'étal (acheter ou reprendre), la pause (l'ouvrir, la
@@ -1423,7 +1427,8 @@ lancement à « Run finie » ou à la chute.
 ### Les réglages de l'affichage
 
 Un test garde ce tableau égal à l'asset. Le texte de la valeur commence par le
-nombre de l'asset (pour le mode d'écran, la valeur de `FullScreenMode`).
+nombre de l'asset (pour le mode d'écran, la valeur de `FullScreenMode` ; un
+nombre décimal s'écrit avec une virgule).
 
 | réglage | champ | valeur |
 |---|---|---|
@@ -1431,6 +1436,8 @@ nombre de l'asset (pour le mode d'écran, la valeur de `FullScreenMode`).
 | synchronisation verticale | `synchronisationVerticale` | 1 image de l'écran par image du jeu |
 | images par seconde au plus | `imagesParSecondeAuPlus` | 60 images par seconde |
 | taille minimale du texte | `tailleMinimaleDuTexte` | 12 pixels |
+| images par seconde au moins, seuil de la finition | `imagesParSecondeAuMoins` | 60 images par seconde |
+| part des images tenues au seuil | `partDesImagesTenues` | 0,99 (99 images sur 100) |
 
 ### Ses preuves
 
@@ -2212,6 +2219,225 @@ Une sensation ne se prouve pas par une commande :
   penchant.
 - Que l'habit ne cache jamais une zone ni ne déborde de son corps au point de
   tromper la portée d'un coup.
+
+## Les modèles
+
+Le chemin par lequel un personnage à squelette entre dans le jeu : Brandr
+d'abord, puis chaque guerrier mort. Aucun corps du build ne passe encore par
+lui. Le héros, les ennemis et le boss gardent leur habit et leurs poses
+(« Les corps »).
+
+### Le dépôt
+
+Un personnage est un dossier `unity/Assets/Larsen/Modeles/<nom>/` :
+
+- son corps, `<nom>.fbx`, avec son squelette ;
+- une animation par fichier, `<nom>@<geste>.fbx` (le geste en minuscules,
+  chiffres, tirets et tirets bas) ;
+- un fichier de provenance, `provenance.txt`, une ligne `clé : valeur` par
+  chose dite (`#` ouvre un commentaire) : `outil` (l'outil qui l'a créé),
+  `formule` (la formule sous laquelle il a été créé) et `date` (AAAA-MM-JJ).
+
+Un dossier sans provenance, ou dont la provenance ne dit pas l'outil, la
+formule ou la date, est refusé : les droits d'un modèle tiennent à la formule
+payante sous laquelle il a été créé. Un dossier sans son corps est refusé,
+comme un fichier FBX qui ne suit pas `<nom>@<geste>.fbx`.
+
+L'import (`ImportDesModeles`) ne touche que les fichiers posés directement dans
+le dossier d'un personnage. Les modèles du Studio et le héros actuel gardent
+leur import.
+
+### Le squelette
+
+Tout fichier du dossier est importé avec un squelette humanoïde, son avatar
+tiré de son propre squelette, sans caméra ni lumière. Un modèle est refusé, avec
+son nom et sa raison :
+
+- **aucun squelette** : ni rendu pesé sur des os, ni os dans ce que son import
+  décrit. Rien d'autre n'est alors jugé ;
+- **un os exigé manque** : chaque os qu'Unity exige d'un humanoïde
+  (`HumanTrait.RequiredBone`) que l'avatar ne relie pas à un os du modèle est
+  nommé (« il manque les os exigés d'un humanoïde : LeftLowerLeg ») ;
+- **un avatar qui n'est pas un humanoïde valide**, ou pas d'avatar du tout ;
+- **un corps sans rendu pesé** sur son squelette ;
+- **un rendu qui ne porte pas la matière à contours**, nommé avec sa matière.
+
+Le modèle actuel du héros (`unity/Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx`,
+fait par script, sans os) est le cas rouge : passé par le contrôle d'un corps,
+il est refusé, « heros-guerrier : refusé, aucun squelette ».
+
+Le relevé se lit sur le PC :
+
+```powershell
+& $unity -batchmode -projectPath unity -executeMethod Larsen.ControleDesModeles.Controler -larsenReleve $releve -logFile $journal
+```
+
+Il écrit une ligne par dossier de `Modeles/` (« temoin : accepté »), puis celle
+du héros actuel, et sort 0 quand tous les dossiers sont acceptés, 1 sinon (ou
+sans aucun dossier), 2 s'il n'a pas pu écrire le relevé.
+
+### Le témoin
+
+Aucun modèle de Meshy n'est encore dans le dépôt. Le chemin se prouve sur un
+corps témoin, `Modeles/temoin/`, fabriqué par script avec Blender sur le PC :
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup --python unity\Assets\Larsen\Modeles\temoin\recette.py
+```
+
+La recette (`recette.py`) fabrique un squelette humanoïde en T aux noms d'os de
+Mixamo, un corps lissé fait de volumes simples (chacun pesé à un seul os), une
+matière « Temoin » d'un bleu d'acier, et une marche sur place d'une seconde dont
+la dernière clé est la première. Elle écrit `temoin.fbx` (le corps et son
+squelette) et `temoin@marche.fbx` (le squelette et la marche), sans os de bout.
+Sa provenance dit Blender, aucune formule (un logiciel libre) et sa date.
+
+Le témoin n'entre jamais dans une scène du build : un test vérifie qu'aucune
+d'elles ne dépend d'un fichier de `Modeles/`.
+
+### Le rendu à contours
+
+Tout modèle passé par ce chemin reçoit le même rendu, le shader
+`Larsen/AContours` (`unity/Assets/Larsen/Rendu/AContours.shader`) :
+
+- **Deux tons en aplat.** Le ton du modèle (`_BaseColor` × sa texture) se peint
+  tel quel là où la lumière principale arrive, et multiplié par `partDeLOmbre`
+  là où elle n'arrive pas. La lumière se lit en demi-Lambert (N·L ramené entre 0
+  et 1), multipliée par l'ombre portée de la lumière principale, et passe à
+  l'ombre sous `seuilDeLOmbre`. Rien d'autre ne nuance le ton : ni la couleur de
+  la lumière, ni l'éclairage ambiant, ni un reflet.
+- **Une ombre franche.** Entre la lumière et l'ombre, il n'y a pas de dégradé :
+  une seule frontière.
+- **Un contour.** La coque du modèle, retournée et poussée le long de ses
+  normales de `epaisseurDuContour` mètres, est peinte de `couleurDuContour`.
+  0,03 m fait environ deux pixels à la caméra du jeu en 1600 × 900.
+- **Ni les tons ni le contour ne prennent la couleur du danger.**
+- **L'éclair blanc du coup reçu se peint** : il passe par `_BaseColor`, comme
+  sur les autres corps.
+
+Les chiffres sont communs à tout modèle et vivent dans
+`unity/Assets/Larsen/Rendu/Resources/ReglagesDuRendu.asset`. `RenduAContours`
+les pose en variables globales du shader : dans le jeu avant la première scène,
+et dans l'éditeur après chaque rechargement du code. Ce sont des chiffres de
+départ, à revoir avec la planche de style. Un test garde ce tableau égal à
+l'asset : un nombre s'écrit à la française, une couleur `(r ; g ; b)`, opaque.
+
+| réglage | champ | valeur |
+|---|---|---|
+| épaisseur du contour | `epaisseurDuContour` | 0,03 m |
+| seuil de l'ombre | `seuilDeLOmbre` | 0,5 |
+| part du ton que garde l'ombre | `partDeLOmbre` | 0,55 |
+| couleur du contour, sombre et froide | `couleurDuContour` | (0,08 ; 0,1 ; 0,16) |
+
+### L'animation
+
+Un modèle joue une animation par son lecteur (`LecteurDuModele`), qui ne lit
+aucune horloge : ni le temps des images, ni l'horloge du système, ni celle de
+l'audio. On lui donne l'instant, en secondes depuis le début de l'animation,
+et il pose le squelette à cet instant. Une boucle se lit modulo sa durée ; une
+animation qui ne boucle pas s'arrête à sa première et à sa dernière image. La
+racine ne bouge pas : l'animation pose le corps, elle ne le déplace pas.
+
+Le même instant donne donc la même pose à 30, 60 et 144 images par seconde.
+L'horloge audio, l'arrêt sur image et l'automate du héros pourront mener le
+lecteur sans qu'il retarde rien : c'est celui qui le mène qui choisit l'instant.
+
+### Le saut de pose
+
+Une boucle ne saute pas quand elle repart. L'animation est lue à
+`imagesParSecondeDeLaMesure` images par seconde, de son début jusqu'avant sa
+fin. Pour chaque image, on relève la rotation locale de chaque os humain, et
+l'écart entre deux images est le plus grand angle dont un os a tourné. La
+référence est le plus grand écart entre deux images voisines de l'animation ;
+le saut est l'écart entre sa dernière image et sa première. Une boucle est
+refusée :
+
+- si son saut dépasse `margeDuSautDePose` fois sa référence : la référence
+  vient de l'animation elle-même, une animation vive a droit à un saut plus
+  grand ;
+- si sa référence est nulle : une animation immobile ne prouve rien ;
+- si la suite a moins de deux images.
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Modeles/ReglagesDesModeles.asset`,
+et un test garde ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| marge du saut de pose | `margeDuSautDePose` | 1,5 fois la référence |
+| cadence de la mesure | `imagesParSecondeDeLaMesure` | 60 images par seconde |
+
+### La cadence des modèles
+
+Le seuil de la finition (« L'affichage, la manette et l'écran du Deck »,
+`imagesParSecondeAuMoins` et `partDesImagesTenues`) se mesure avec autant de
+corps à squelette que la run peut en mettre à l'écran :
+
+```powershell
+& $unity -batchmode -projectPath unity -executeMethod Larsen.MesureDeLaCadence.Mesurer -larsenReleve $releve -logFile $journal
+```
+
+- **Le nombre de corps** se lit dans les douze fichiers de
+  `unity/Assets/Larsen/Salles/Run/` : pour chaque salle, le plus grand nombre
+  d'ennemis en vie ensemble, plus le héros. Une vague qui part par ses temps
+  (`apres`) peut partir tous les ennemis d'avant encore en vie : elle s'y
+  ajoute. Une vague qui ne part que par `restants` part quand il en reste au
+  plus ce nombre. Aujourd'hui, chaque vague de la run a `apres` : la salle la
+  plus chargée en met 9, et la mesure pose 10 corps.
+- **La scène.** La première scène du build s'ouvre en jeu, sans
+  synchronisation verticale ni plafond d'images. Les témoins (« Le témoin »)
+  sont posés en lignes devant le point que regarde la caméra du jeu, tous dans
+  son champ, à contours. Chacun est mené à chaque image par son lecteur, à
+  l'instant lu sur l'horloge audio, et chacun à un autre moment de sa marche.
+  La caméra du jeu rend dans une image de 1600 × 900.
+- **Le jugement.** Après 2 s de chauffe, la durée de chaque image est relevée
+  pendant 10 s. Au moins `partDesImagesTenues` des images doivent durer au plus
+  1 / `imagesParSecondeAuMoins` seconde. Un échantillon vide échoue, comme une
+  horloge audio qui n'a pas avancé de la moitié de la mesure (les témoins
+  n'étaient pas animés), ou un témoin hors du champ.
+- **Le relevé** dit le nombre de corps, la durée, les images, la part tenue, le
+  seuil et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est
+  pas, 2 si elle n'a pas pu commencer. `-larsenAffichage <chemin d'un asset>`
+  la fait juger sur d'autres réglages de l'affichage : avec un seuil de
+  10 000 images par seconde, elle échoue.
+
+La mesure est prise dans l'éditeur, qui coûte plus que le jeu construit : un
+seuil tenu dans l'éditeur l'est dans le build. C'est à revoir sur le Deck,
+l'affichage de performance ouvert.
+
+### Ses preuves
+
+- Les tests EditMode `Larsen.Tests` :
+  - `ModelesTests` : le chemin d'import, et le contrôle d'un dossier.
+    `heros-guerrier.fbx` est refusé, « aucun squelette ». Un squelette privé
+    d'un os exigé est refusé et l'os est nommé. Une copie du témoin sans
+    provenance est refusée. Le témoin est accepté. Tout dossier de `Modeles/`
+    passe, et aucune scène du build ne dépend de `Modeles/` ;
+  - `RenduAContoursTests` : le tableau du rendu, la couleur du danger,
+    l'éclair blanc. La photo d'une sphère en deux tons et un contour, qu'un
+    rendu Lit ou un contour d'épaisseur nulle ne tiennent pas. Chaque rendu d'un
+    modèle accepté porte la matière à contours ;
+  - `AnimationDuModeleTests` : deux instants, deux poses. La même pose à 30, 60
+    et 144 images par seconde. Le saut de la boucle du témoin sous sa marge, et
+    une boucle tronquée vue ;
+  - `CadenceDesModelesTests` : le nombre de corps lu dans les salles, et le
+    jugement des durées d'images.
+- Le relevé du contrôle (`Larsen.ControleDesModeles.Controler`) et celui de la
+  mesure (`Larsen.MesureDeLaCadence.Mesurer`), avec les réglages livrés puis
+  avec un seuil de 10 000.
+- La capture `-larsenScenario modele`, regardée à l'œil :
+  - le témoin à côté du mannequin, vu par la caméra du jeu, à deux instants de
+    sa marche : deux poses différentes, le même contour ;
+  - de près : deux tons, une ombre franche, un contour net ;
+  - éclairé en blanc, comme les autres corps touchés ;
+  - à côté d'une zone du danger, qui reste ce qui se voit le mieux.
+
+### Ce que le propriétaire regarde
+
+Rien ne change encore dans le build : ce chemin se regarde sur les photos du
+groupe « modele ». Que le contour se lise à la distance de la caméra du jeu
+sans épaissir la silhouette. Que la zone du danger reste ce qui se voit le
+mieux à côté d'un corps à contours. Les chiffres du rendu sont un point de
+départ, à revoir avec la planche de style.
 
 ## La défense
 

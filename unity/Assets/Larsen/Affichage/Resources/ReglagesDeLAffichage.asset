@@ -16,3 +16,5 @@ MonoBehaviour:
   synchronisationVerticale: 1
   imagesParSecondeAuPlus: 60
   tailleMinimaleDuTexte: 12
+  imagesParSecondeAuMoins: 60
+  partDesImagesTenues: 0.99
