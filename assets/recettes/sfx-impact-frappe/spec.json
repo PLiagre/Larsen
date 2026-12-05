@@ -1,0 +1,54 @@
+{
+  "id": "sfx-impact-frappe",
+  "categorie": "son",
+  "slot": "sfx:impact",
+  "fournisseur": "synthese",
+  "sortie": "unity/Assets/Larsen/Assets/son/combat",
+  "variations": 4,
+  "duree_s": 0.24,
+  "prompt": "Banque de 4 variations de SFX d'impact de frappe mêlée (mono WAV PCM 16 bits, 48 kHz, 0,24 s) pour Larsen : timbre percussif court, dense et viscéral mêlant peau de tambour de guerre tendue (balayage sub-grave 165 → 44 Hz, déclin 165 ms) et choc de fer froid industriel sur armure (corps métallique triangle 410 → 290 Hz, résonance d'acier courte et mate par partiel inharmonique 715 → 560 Hz sans queue traînante, et double transitoire granuleux passe-bas à 2 400 Hz et 4 200 Hz). Conçu pour percer au-dessus du mix viking électro 4 couches tout en restant clairement distinct de la note cristalline de geste juste (1 320 Hz, SonDeReussite) et des annonces ennemies (82 Hz, 220 Hz, 880 Hz). Synthèse procédurale déterministe 100 % locale à 0 €, sans IA générative.",
+  "recette_audio": {
+    "duree_s": 0.24,
+    "graine": 108,
+    "couches": [
+      {
+        "forme": "sine",
+        "freq_debut": 165.0,
+        "freq_fin": 44.0,
+        "gain": 0.85,
+        "attaque_ms": 1.5,
+        "declin_ms": 165.0
+      },
+      {
+        "forme": "triangle",
+        "freq_debut": 410.0,
+        "freq_fin": 290.0,
+        "gain": 0.36,
+        "attaque_ms": 1.0,
+        "declin_ms": 88.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 715.0,
+        "freq_fin": 560.0,
+        "gain": 0.2,
+        "attaque_ms": 0.8,
+        "declin_ms": 52.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 2400.0,
+        "gain": 0.58,
+        "attaque_ms": 1.0,
+        "declin_ms": 64.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 4200.0,
+        "gain": 0.22,
+        "attaque_ms": 0.5,
+        "declin_ms": 24.0
+      }
+    ]
+  }
+}

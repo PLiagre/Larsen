@@ -828,6 +828,24 @@ def test_un_testeur_qui_ne_peut_pas_jouer_ne_retient_pas_la_note(projet, gh, dep
     assert _marques(gh)[-1]["etat"] == palier.DEMO and _envois_au_pc(gh) == []
 
 
+def test_un_testeur_en_pause_n_est_pas_envoye_et_la_note_part_sans_lui(projet, gh, depot, tmp_path):
+    _vide(gh)
+    gh.variables_["TESTEUR_ACTIF"] = "non"
+    corps = palier.demo_si_videe(piloter(projet, gh, depot, Agents(NOTE), tmp_path))
+    assert _envois_au_pc(gh) == ["build-nuit.yml"], "le build se fige, le testeur ne part pas"
+    assert "Le testeur n'a pas pu le jouer (le testeur est en pause)" in corps
+    assert _marques(gh)[-1]["etat"] == palier.DEMO
+
+
+def test_un_testeur_mis_en_pause_pendant_son_passage_ne_retient_plus_la_note(projet, gh, depot, tmp_path):
+    _vide(gh)
+    _testeur(gh, lots.ENVOYE)
+    gh.variables_["TESTEUR_ACTIF"] = "non"
+    corps = palier.demo_si_videe(piloter(projet, gh, depot, Agents(NOTE), tmp_path))
+    assert "le testeur est en pause" in corps and _envois_au_pc(gh) == []
+    assert _marques(gh)[-1]["etat"] == palier.DEMO
+
+
 def test_un_build_rate_part_en_note_sans_testeur(projet, gh, depot, tmp_path, monkeypatch):
     monkeypatch.setattr(palier, "dormir", lambda secondes: None)
     _vide(gh)

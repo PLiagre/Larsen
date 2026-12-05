@@ -21,9 +21,9 @@ namespace Larsen.Coeur.Tests
         // Un combat joué temps par temps : la salle s'ouvre au temps `ouverture`, et `tombes` dit combien
         // d'ennemis sont tombés quand le morceau atteint chaque temps (le total depuis l'ouverture). Rend
         // le temps de départ de chaque vague, dans l'ordre où elles partent.
-        private static List<DepartDeVague> Jouer(Salle salle, long ouverture, long dernierTemps, Func<long, int> tombes)
+        private static List<DepartDeVague> Jouer(Salle salle, long ouverture, long dernierTemps, Func<long, int> tombes, decimal facteurDeDelai = 1m)
         {
-            var deroulement = new DeroulementDeLaSalle(salle);
+            var deroulement = new DeroulementDeLaSalle(salle, facteurDeDelai);
             deroulement.Ouvrir(ouverture);
             var departs = new List<DepartDeVague>();
             int entres = 0;
@@ -428,6 +428,112 @@ namespace Larsen.Coeur.Tests
             Salle salle = Salle.Lire("vague apres 2 : contact contact\nvague restants 1 : tireur\nvague apres 8 : lourd\n");
 
             Assert.That(salle.DepartsAuPlusTard(), Is.EqualTo(new long[] { 2, -1, -1 }));
+        }
+
+        // ------------------------------- le délai pressé par une contrainte
+
+        private static readonly decimal[] FacteursRefuses = { 0m, -0.5m, 1.01m, 2m };
+
+        [Test]
+        public void AvecLeFacteurUnDemiLaSalleDEssaiPartAuPlusTardAQuatreDouzeEtVingtTemps()
+        {
+            Salle salle = SalleDEssai();
+
+            Assert.That(salle.DepartsAuPlusTard(0.5m), Is.EqualTo(new long[] { 4, 12, 20 }));
+            Assert.That(salle.DepartsAuPlusTard(), Is.EqualTo(new long[] { 4, 20, 36 }), "sans facteur : le délai plein");
+
+            List<DepartDeVague> departs = Jouer(salle, 0, 40, _ => 0, 0.5m);
+            Assert.That(Fautes(departs, new long[] { 4, 12, 20 }), Is.Empty);
+            Assert.That(departs.Select(d => d.Cause), Is.All.EqualTo(CauseDuDepart.Temps));
+            Assert.That(Fautes(Jouer(salle, 0, 40, _ => 0), new long[] { 4, 20, 36 }), Is.Empty, "sans facteur : le déroulement d'aujourd'hui");
+        }
+
+        [Test]
+        public void LeDeroulementPresseGardeLeTempsDuAvantLEcheanceEtLeProchainDepart()
+        {
+            var deroulement = new DeroulementDeLaSalle(SalleDEssai(), 0.5m);
+            Assert.That(deroulement.FacteurDeDelai, Is.EqualTo(0.5m));
+            Assert.That(deroulement.TempsDuProchainDepart, Is.EqualTo(-1), "fermée");
+            deroulement.Ouvrir(10);
+            Assert.That(deroulement.TempsDuProchainDepart, Is.EqualTo(14), "la première vague garde son délai");
+
+            deroulement.Avancer(14, 2);
+            Assert.That(deroulement.TempsDuProchainDepart, Is.EqualTo(22), "8 temps, non 16, après le départ du temps 14");
+            Assert.That(deroulement.Avancer(21, 2), Is.Empty);
+            Assert.That(deroulement.Avancer(22, 2).Select(d => d.Temps), Is.EqualTo(new long[] { 22 }));
+            Assert.That(deroulement.TempsDuProchainDepart, Is.EqualTo(30));
+        }
+
+        [Test]
+        public void SansFacteurLeFacteurDeDelaiVautUn()
+        {
+            Assert.That(new DeroulementDeLaSalle(SalleDEssai()).FacteurDeDelai, Is.EqualTo(1m));
+            Assert.That(new DeroulementDeLaSalle(SalleDEssai(), 1m).FacteurDeDelai, Is.EqualTo(1m));
+        }
+
+        [Test]
+        public void LaPremiereVagueNeBougePasSousLeFacteur()
+        {
+            Salle salle = Salle.Lire("vague apres 5 : contact\nvague apres 8 : tireur\n");
+
+            Assert.That(salle.DepartsAuPlusTard(0.5m), Is.EqualTo(new long[] { 5, 9 }));
+            Assert.That(Fautes(Jouer(salle, 0, 20, _ => 0, 0.5m), new long[] { 5, 9 }), Is.Empty);
+            Assert.That(Fautes(Jouer(salle, 7, 30, _ => 0, 0.1m), new long[] { 12, 13 }), Is.Empty, "ouverte au temps 7, avec un facteur très bas");
+        }
+
+        [Test]
+        public void UnDelaiImpairMonteAuTempsSuperieurEtUnDelaiDeUnResteUn()
+        {
+            Assert.That(Salle.Lire("vague apres 2 : contact\nvague apres 5 : contact\n").DepartsAuPlusTard(0.5m), Is.EqualTo(new long[] { 2, 5 }));
+            Assert.That(Salle.Lire("vague apres 2 : contact\nvague apres 1 : contact\n").DepartsAuPlusTard(0.5m), Is.EqualTo(new long[] { 2, 3 }));
+            Assert.That(Salle.Lire("vague apres 2 : contact\nvague apres 0 : contact\n").DepartsAuPlusTard(0.5m), Is.EqualTo(new long[] { 2, 2 }), "un délai de 0 reste 0");
+
+            var deroulement = new DeroulementDeLaSalle(Salle.Lire("vague apres 2 : contact\nvague apres 5 : contact\n"), 0.5m);
+            deroulement.Ouvrir(0);
+            deroulement.Avancer(2, 1);
+            Assert.That(deroulement.TempsDuProchainDepart, Is.EqualTo(5), "2 temps et demi montent à 3");
+            Assert.That(deroulement.Avancer(4, 1), Is.Empty);
+            Assert.That(deroulement.Avancer(5, 1).Select(d => d.Temps), Is.EqualTo(new long[] { 5 }));
+        }
+
+        [Test]
+        public void LesEnnemisRestantsNeChangentPasSousLeFacteur()
+        {
+            Salle salle = Salle.Lire("vague apres 4 : contact contact\nvague apres 100 restants 1 : tireur\nvague restants 0 : lourd\n");
+
+            // Un ennemi tombe au temps 6, deux de plus au temps 7 : la deuxième vague part au temps 6, la troisième au temps 7.
+            Func<long, int> tombes = t => t >= 7 ? 3 : t >= 6 ? 1 : 0;
+            foreach (decimal facteur in new[] { 1m, 0.5m, 0.1m })
+            {
+                List<DepartDeVague> departs = Jouer(salle, 0, 30, tombes, facteur);
+
+                Assert.That(Fautes(departs, new long[] { 4, 6, 7 }), Is.Empty, $"facteur {facteur}");
+                Assert.That(departs.Select(d => d.Cause), Is.EqualTo(new[] { CauseDuDepart.Temps, CauseDuDepart.EnnemisRestants, CauseDuDepart.EnnemisRestants }), $"facteur {facteur}");
+            }
+            Assert.That(salle.DepartsAuPlusTard(0.5m), Is.EqualTo(new long[] { 4, 54, -1 }), "sans ennemi tombé, la troisième ne part pas");
+        }
+
+        [Test]
+        public void UnFacteurHorsDeZeroExcluUnInclusEstRefuseParLeConstructeurEtParLeReleve()
+        {
+            foreach (decimal facteur in FacteursRefuses)
+            {
+                Assert.Throws<ArgumentOutOfRangeException>(() => new DeroulementDeLaSalle(SalleDEssai(), facteur), $"constructeur, facteur {facteur}");
+                Assert.Throws<ArgumentOutOfRangeException>(() => SalleDEssai().DepartsAuPlusTard(facteur), $"relevé, facteur {facteur}");
+            }
+            Assert.Throws<ArgumentNullException>(() => new DeroulementDeLaSalle(null!, 0.5m));
+        }
+
+        [Test]
+        public void LeFacteurUnRedonneExactementLeDeroulementDAujourdHui()
+        {
+            Salle salle = SalleDEssai();
+            Func<long, int> tombes = t => t >= 9 ? 1 : 0;
+
+            Assert.That(salle.DepartsAuPlusTard(1m), Is.EqualTo(salle.DepartsAuPlusTard()));
+            Assert.That(Jouer(salle, 3, 60, tombes, 1m).Select(d => (d.Indice, d.Temps, d.Cause)),
+                Is.EqualTo(Jouer(salle, 3, 60, tombes).Select(d => (d.Indice, d.Temps, d.Cause))));
+            Assert.That(new DeroulementDeLaSalle(salle).Salle, Is.SameAs(salle));
         }
     }
 }
