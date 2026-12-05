@@ -33,13 +33,20 @@ namespace Larsen.Tests
     {
         public const string CHEMIN_DES_REGLAGES = "Assets/Larsen/Butin/ReglagesDuButin.asset";
         public const string CHEMIN_DES_OBJETS = "Assets/Larsen/Butin/ObjetsDuJeu.txt";
+        // Le fichier d'objets à genres (l'estoc et la masse), gardé hors du build : les tests du code gelé des genres se
+        // jouent sur lui.
+        public const string CHEMIN_DES_OBJETS_A_GENRES = "Assets/Larsen/Butin/ObjetsAGenres.txt";
 
-        static Butin LireLeFichierDuJeu()
+        static Butin LireLeFichierDuJeu() => LireLeFichier(CHEMIN_DES_OBJETS, "le fichier d'objets du jeu");
+
+        static Butin LireLeFichierAGenres() => LireLeFichier(CHEMIN_DES_OBJETS_A_GENRES, "le fichier d'objets à genres");
+
+        static Butin LireLeFichier(string chemin, string quoi)
         {
-            var texte = AssetDatabase.LoadAssetAtPath<TextAsset>(CHEMIN_DES_OBJETS);
-            Assert.That(texte, Is.Not.Null, "le fichier d'objets du jeu n'est pas à " + CHEMIN_DES_OBJETS);
+            var texte = AssetDatabase.LoadAssetAtPath<TextAsset>(chemin);
+            Assert.That(texte, Is.Not.Null, quoi + " n'est pas à " + chemin);
             Butin butin = null;
-            Assert.DoesNotThrow(() => butin = Butin.Lire(texte.text), "le cœur refuse le fichier d'objets du jeu");
+            Assert.DoesNotThrow(() => butin = Butin.Lire(texte.text), "le cœur refuse " + quoi);
             return butin;
         }
 
@@ -389,15 +396,15 @@ namespace Larsen.Tests
             Assert.That(fautes, Has.Some.Contain("lance-a-bobine"), "la faute ne nomme pas l'objet dont le départ a changé : " + string.Join("\n", fautes));
         }
 
-        // Rouge d'abord : le même tableau où la lance à bobine passe du genre « `estoc` » à « `masse` » est fautif, et la
-        // faute nomme la lance.
+        // Rouge d'abord : le même tableau où la lance à bobine passe de « aucun » genre à « `estoc` » est fautif, et la faute
+        // nomme la lance : le fichier du jeu ne déclare plus de genre.
         [Test]
         public void UnGenreChangeDansLeTableauEstVuFautif()
         {
             string texte = SousSectionDuFichierDuJeu();
             string ligne = LigneDe(texte, "lance-a-bobine");
-            Assert.That(ligne, Does.Contain("`estoc`"), "la lance à bobine n'a pas le genre « `estoc` » dans le tableau : le contrôle ne prouve rien");
-            string change = texte.Replace(ligne, ligne.Replace("`estoc`", "`masse`"));
+            Assert.That(ligne.TrimEnd(), Does.EndWith("| aucun |"), "la lance à bobine n'a pas « aucun » genre dans le tableau : le contrôle ne prouve rien");
+            string change = texte.Replace(ligne, ligne.TrimEnd().Substring(0, ligne.TrimEnd().Length - "aucun |".Length) + "`estoc` |");
             Assert.That(change, Is.Not.EqualTo(texte), "le remplacement n'a rien changé : le contrôle ne prouve rien");
 
             var lignes = LignesDObjets(change);
@@ -407,16 +414,18 @@ namespace Larsen.Tests
             Assert.That(fautes, Has.Some.Contain("lance-a-bobine"), "la faute ne nomme pas l'objet dont le genre a changé : " + string.Join("\n", fautes));
         }
 
-        // Le tableau des genres de docs/REGLES.md, sous « Le fichier du jeu », dit exactement les genres du fichier du jeu :
-        // deux lignes, aucune faute. Un tableau vide échoue.
+        // Le tableau des genres de docs/REGLES.md, sous « Le fichier du jeu », dit exactement les genres du fichier d'objets à
+        // genres, gardé hors du build : deux lignes, aucune faute. Un tableau vide échoue. Le fichier du jeu n'en déclare
+        // aucun.
         [Test]
-        public void LeTableauDesGenresDuFichierDuJeuEstEgalAuFichier()
+        public void LeTableauDesGenresEstEgalAuFichierAGenres()
         {
             var lignes = LignesDesGenres(SousSectionDuFichierDuJeu());
             Assert.That(lignes, Has.Count.EqualTo(2), "le tableau des genres de docs/REGLES.md n'a pas deux lignes");
 
-            var fautes = FautesDuTableauDesGenres(lignes, LireLeFichierDuJeu());
-            Assert.That(fautes, Is.Empty, "le tableau des genres de docs/REGLES.md dit autre chose que le fichier :\n" + string.Join("\n", fautes));
+            var fautes = FautesDuTableauDesGenres(lignes, LireLeFichierAGenres());
+            Assert.That(fautes, Is.Empty, "le tableau des genres de docs/REGLES.md dit autre chose que le fichier à genres :\n" + string.Join("\n", fautes));
+            Assert.That(LireLeFichierDuJeu().Genres, Is.Empty, "le fichier d'objets du jeu déclare des genres");
         }
 
         // Rouge d'abord : le même tableau des genres où les dégâts de la masse passent de 22 à 23 points est fautif, et la
@@ -432,7 +441,7 @@ namespace Larsen.Tests
 
             var lignes = LignesDesGenres(change);
             Assert.That(lignes, Has.Count.EqualTo(2));
-            var fautes = FautesDuTableauDesGenres(lignes, LireLeFichierDuJeu());
+            var fautes = FautesDuTableauDesGenres(lignes, LireLeFichierAGenres());
             Assert.That(fautes, Is.Not.Empty, "un chiffre de genre changé dans le tableau n'est pas vu");
             Assert.That(fautes, Has.Some.Contain("masse"), "la faute ne nomme pas le genre dont un chiffre a changé : " + string.Join("\n", fautes));
         }
@@ -505,8 +514,14 @@ namespace Larsen.Tests
             Assert.That(TextesDuButin.CeQuIlPorte(null), Is.EqualTo("+0 couche · aucun effet"));
             Assert.That(TextesDuButin.NomEtRarete(lance), Is.EqualTo("lance a bobine · rare"));
             Assert.That(TextesDuButin.NomEtRarete(butin.Trouver("hache-du-grand-ampli")), Is.EqualTo("hache du grand ampli · légendaire"));
+        }
 
-            // L'emplacement dit le genre d'arme au bout quand l'objet en a un, et seul sinon.
+        // L'emplacement dit le genre d'arme au bout quand l'objet en a un, et seul sinon. Les genres sont gelés hors du
+        // build : le mot se juge sur le fichier d'objets à genres gardé.
+        [Test]
+        public void LEmplacementDitLeGenreDeLArmeAuBout()
+        {
+            Butin butin = LireLeFichierAGenres();
             var emplacements = new Dictionary<string, string>
             {
                 { "lance-a-bobine", "arme · estoc" },
@@ -519,7 +534,7 @@ namespace Larsen.Tests
             foreach (var attendu in emplacements)
             {
                 var objet = butin.Trouver(attendu.Key);
-                Assert.That(objet, Is.Not.Null, "le fichier du jeu n'a plus « " + attendu.Key + " » : le test ne prouve rien");
+                Assert.That(objet, Is.Not.Null, "le fichier d'objets à genres n'a plus « " + attendu.Key + " » : le test ne prouve rien");
                 Assert.That(TextesDuButin.Emplacement(objet), Is.EqualTo(attendu.Value), "l'emplacement de « " + attendu.Key + " » ne se lit pas comme l'écran le dit");
             }
         }
@@ -1466,15 +1481,16 @@ namespace Larsen.Tests
         }
 
         // Rouge d'abord : la carte d'une arme à genre dit le genre au bout de sa ligne d'emplacement, « emplacement : arme ·
-        // estoc », sans ligne de plus que celle d'une arme sans genre ; rien au sol dit l'emplacement nu.
+        // estoc », sans ligne de plus que celle d'une arme sans genre ; rien au sol dit l'emplacement nu. Les genres sont
+        // gelés hors du build : la carte se juge sur le fichier d'objets à genres gardé.
         [Test]
         public void LaCarteDitLeGenreDeLArmeAuBoutDeLEmplacementSansLigneDePlus()
         {
-            Butin butin = LireLeFichierDuJeu();
+            Butin butin = LireLeFichierAGenres();
             var lance = butin.Trouver("lance-a-bobine");
             var hache = butin.Trouver("hache-du-grand-ampli");
-            Assert.That(lance, Is.Not.Null, "le fichier du jeu n'a plus la lance à bobine : le test ne prouve rien");
-            Assert.That(hache, Is.Not.Null, "le fichier du jeu n'a plus la hache du grand ampli : le test ne prouve rien");
+            Assert.That(lance, Is.Not.Null, "le fichier d'objets à genres n'a plus la lance à bobine : le test ne prouve rien");
+            Assert.That(hache, Is.Not.Null, "le fichier d'objets à genres n'a plus la hache du grand ampli : le test ne prouve rien");
             Assert.That(lance.Genre, Is.Not.Null, "la lance à bobine n'a plus de genre : le test ne prouve rien");
             Assert.That(hache.Genre, Is.Null, "la hache du grand ampli a un genre : le test ne prouve rien");
 

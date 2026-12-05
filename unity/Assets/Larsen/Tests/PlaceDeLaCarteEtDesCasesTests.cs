@@ -98,6 +98,7 @@ namespace Larsen.Tests
         // Les touches de l'équipement que la carte dit, comme dans ses autres preuves : « B | F ».
         const string TOUCHES_DE_LA_CARTE = "B | F";
 
+        // Les genres sont gelés hors du build : la carte se juge sur le fichier d'objets à genres gardé (`ObjetsAGenres.txt`).
         // La carte tient dans sa place avec le mot du genre : son rectangle est dans l'écran, et le texte de l'arme à genre au
         // nom le plus long, devant l'objet de même emplacement au nom le plus long, avec le plus grand prix rendu de l'étal
         // (sept lignes), tient dans la place intérieure (la taille
@@ -114,11 +115,11 @@ namespace Larsen.Tests
             Assert.That(rectangle.xMax, Is.LessThanOrEqualTo(largeur), "la carte sort de l'écran à droite");
             Assert.That(rectangle.yMax, Is.LessThanOrEqualTo(hauteur), "la carte sort de l'écran en haut");
 
-            var texteDuJeu = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
-            Assert.That(texteDuJeu, Is.Not.Null, "le fichier d'objets du jeu n'est pas à " + ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
-            var objets = Butin.Lire(texteDuJeu.text).Objets;
+            var texteAGenres = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS_A_GENRES);
+            Assert.That(texteAGenres, Is.Not.Null, "le fichier d'objets à genres n'est pas à " + ButinSurLeSeuilTests.CHEMIN_DES_OBJETS_A_GENRES);
+            var objets = Butin.Lire(texteAGenres.text).Objets;
             var arme = objets.Where(o => o.Genre != null).OrderByDescending(o => o.Nom.Length).FirstOrDefault();
-            Assert.That(arme, Is.Not.Null, "le fichier du jeu n'a aucun objet à genre : le test ne prouve rien");
+            Assert.That(arme, Is.Not.Null, "le fichier d'objets à genres n'a aucun objet à genre : le test ne prouve rien");
             var porte = objets.Where(o => o.Emplacement == arme.Emplacement && !ReferenceEquals(o, arme)).OrderByDescending(o => o.Nom.Length).FirstOrDefault();
             Assert.That(porte, Is.Not.Null, "l'arme à genre n'a aucun objet de même emplacement : le test ne prouve rien");
 

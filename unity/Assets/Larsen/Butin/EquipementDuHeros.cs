@@ -18,6 +18,9 @@ namespace Larsen
     //   - `PorterLesGardes` équipe les objets que l'état du joueur garde : la relance et le lancement du jeu les rendent,
     //     et l'équipement qui change se signale comme un échange, avec son aperçu.
     //   - `PlafondDesCouches` dit combien de couches l'équipement rend disponibles, borné au nombre de couches du morceau.
+    //   - `UtiliserLeFichierDObjets` prend un autre fichier d'objets, quand `PeutChangerDeFichier` le permet (la run du jeu
+    //     le refuse pendant une run) : il est relu, ce que le héros portait est vidé, et `LeButinAChange` le dit, pour que la
+    //     run relise l'état du joueur sur ce butin et refasse porter l'objet gardé.
     // Un fichier que le cœur refuse est dit au journal (`BUTIN : …`, avec sa raison et sa ligne) : rien ne se tire, rien
     // ne s'équipe, et le plafond est celui d'un héros qui ne porte rien qu'on puisse lire, le nombre de couches du morceau.
     public sealed class EquipementDuHeros : MonoBehaviour
@@ -29,6 +32,11 @@ namespace Larsen
         public event Action EstEchange;
         // L'équipement vient d'être vidé : une nouvelle tentative commence.
         public event Action EstVide;
+        // Le butin vient d'être relu d'un autre fichier, et l'équipement vidé.
+        public event Action LeButinAChange;
+
+        // Dit si le fichier d'objets peut changer à cet instant : la run du jeu le refuse pendant une run. Nul : toujours.
+        public Func<bool> PeutChangerDeFichier;
 
         Butin butin;
         Equipement equipement;
@@ -62,6 +70,23 @@ namespace Larsen
             }
             equipement = new Equipement(butin);
             return true;
+        }
+
+        // Prend `autre` pour fichier des objets : il est relu par le cœur, ce que le héros portait est vidé et le signale
+        // (`EstVide`), puis `LeButinAChange` le dit. Faux, et rien ne change, quand `PeutChangerDeFichier` le refuse ; faux
+        // aussi quand le cœur refuse le nouveau fichier, dit au journal : rien ne se tire ni ne s'équipe plus.
+        public bool UtiliserLeFichierDObjets(TextAsset autre)
+        {
+            if (PeutChangerDeFichier != null && !PeutChangerDeFichier()) return false;
+            fichier = autre;
+            lu = false;
+            butin = null;
+            equipement = null;
+            Refus = null;
+            bool pret = Preparer();
+            EstVide?.Invoke();
+            LeButinAChange?.Invoke();
+            return pret;
         }
 
         void Refuser(string raison, int ligne)

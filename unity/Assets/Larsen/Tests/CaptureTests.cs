@@ -109,6 +109,15 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-taille", "b-estoc", "c-masse-dressee", "d-masse", "e-carte-estoc" }));
         }
 
+        // La tranche resserrée : la salle de départ sans borne, puis l'arme d'une porte « arme » équipée et son coup ; le second
+        // reprend le fichier du joueur et l'horloge figée que le premier a posés.
+        [Test]
+        public void LeGroupeTrancheResserreeMontreLeDepartPuisLaPorteArme()
+        {
+            var noms = Capture.ScenariosDuGroupe("tranche-resserree").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-depart", "b-seuil-arme" }));
+        }
+
         // La run, de salle en salle jusqu'au boss : les deux portes de la première salle, la bourse d'une salle « cuivre », la
         // halte, la troisième halte et sa porte « boss », le boss engagé, la chute au boss, puis la relance et une run menée
         // jusqu'à la chute du boss et l'écran de fin ; chacun reprend la run que le précédent a laissée.

@@ -260,9 +260,11 @@ namespace Larsen.Tests
         // la place de chaque lieu (la fonderie sur le morceau des salles et l'ambiance de l'arène, les Orgues sur leur
         // morceau et leur ambiance), à la salle, au héros, au morceau, à l'équipement et au seuil ; la relance la clôt ; le
         // combo y lit la halte ; un seul marchand en montre l'étal ; une seule rangée de pierres des contraintes et une seule
-        // borne des lieux se dressent devant son cercle ; le bandeau, le panneau des commandes et l'écran de mort la lisent ; elle engage le boss de la
-        // scène. Le cœur accepte le fichier avec ces vingt-quatre salles et ce boss, douze salles par lieu, et chaque salle
-        // avec les types du catalogue et les entrées de la scène.
+        // borne des lieux sont reliées devant son cercle ; le bandeau, le panneau des commandes et l'écran de mort la lisent ;
+        // elle engage le boss de la scène. Le cœur accepte le fichier du jeu avec ces salles et ce boss : un seul lieu, la
+        // fonderie, et ses douze salles, si bien que la borne ne se dresse pas. Le fichier complet, gardé hors du build, se
+        // joue encore sur la scène : ses deux lieux y ont leur place, et chacun son boss. Chaque salle est acceptée avec les
+        // types du catalogue et les entrées de la scène.
         [Test]
         public void LaRunEstRelieeAuFichierDuJeuAuxSallesDesDeuxLieuxEtALaScene()
         {
@@ -375,12 +377,19 @@ namespace Larsen.Tests
                 var nomsDesBoss = new[] { run.boss.fichier }.Concat(run.boss.autresBoss.Select(b => b.fichier)).Select(f => f.name).ToList();
                 var noms = run.salles.Select(f => f.name).ToList();
                 var plan = Larsen.Coeur.PlanDeRun.Lire(run.fichier.text, noms, nomsDesBoss);
-                Assert.That(plan.Lieux.Select(l => l.Nom), Is.EqualTo(lieuxLivres.Select(l => l.nom)), "les lieux du fichier de run ne sont pas ceux que la scène relie");
+                Assert.That(plan.Lieux.Select(l => l.Nom), Is.EqualTo(new[] { RunEnSceneEnEssai.FONDERIE }), "le fichier de run du jeu n'a pas pour seul lieu la fonderie : la borne se dresserait");
+                Assert.That(lieuxLivres.Select(l => l.nom), Has.Member(RunEnSceneEnEssai.FONDERIE), "la fonderie n'a pas de place dans la scène");
                 Assert.That(plan.Lieux.Select(l => l.NombreDeSalles), Has.All.EqualTo(12), "un lieu ne joue pas douze salles");
                 Assert.That(plan.Boss, Is.EqualTo(run.boss.fichier.name), "le fichier de run du jeu ne nomme pas le boss de la scène à la fonderie");
-                Assert.That(plan.Lieux[1].Boss, Is.EqualTo(SonneurTests.NOM_DU_FICHIER), "le fichier de run du jeu ne nomme pas le sonneur aux Orgues");
+                // Le fichier complet, gardé hors du build, se joue encore sur la scène : ses deux lieux ont leur place, et le
+                // sonneur, toujours relié, est le boss des Orgues.
+                var fichierComplet = AssetDatabase.LoadAssetAtPath<TextAsset>(RunEnSceneEnEssai.CHEMIN_DE_LA_RUN_COMPLETE);
+                Assert.That(fichierComplet, Is.Not.Null, "le fichier de run complet n'est pas à " + RunEnSceneEnEssai.CHEMIN_DE_LA_RUN_COMPLETE);
+                var complet = Larsen.Coeur.PlanDeRun.Lire(fichierComplet.text, noms, nomsDesBoss);
+                Assert.That(complet.Lieux.Select(l => l.Nom), Is.EqualTo(lieuxLivres.Select(l => l.nom)), "les lieux du fichier complet ne sont pas ceux que la scène relie");
+                Assert.That(complet.Lieux[1].Boss, Is.EqualTo(SonneurTests.NOM_DU_FICHIER), "le fichier complet ne nomme pas le sonneur aux Orgues");
                 Assert.That(run.boss.Preparer(), Is.True, "le boss de la scène ne se prépare pas : " + run.boss.Refus);
-                foreach (var lieu in plan.Lieux)
+                foreach (var lieu in complet.Lieux)
                     Assert.That(run.boss.SeJoue(lieu.Boss), Is.True, "le boss du lieu " + lieu.Nom + " ne se joue pas : " + run.boss.PourquoiIlNeSeJouePas(lieu.Boss));
                 var entrees = salle.entrees.Select(e => e.name).ToList();
                 foreach (var fichierDeSalle in run.salles)

@@ -10,7 +10,8 @@ namespace Larsen.Captures
     // L'arme portée change l'attaque (groupe « armes » : `-larsenScenario armes`), cinq photos dans l'ordre de leur nom ; ce
     // que l'une pose reste pour la suivante. Le héros, le mannequin, les effets et l'équipement sont ceux de la scène : le
     // héros frappe d'un vrai coup, hors du temps, le mannequin droit devant lui, et la caméra, rapprochée, garde la rotation
-    // de la scène : le sol et la trace du coup se voient.
+    // de la scène : le sol et la trace du coup se voient. L'estoc et la masse sont gelés hors du build : « a-taille » reprend
+    // d'abord le fichier d'objets à genres et le fichier de run complet (« FichiersComplets »).
     //   - « a-taille » : rien n'est porté à l'emplacement de l'arme. Au milieu du coup, la trace est l'éventail court des
     //     réglages du héros, à sa portée.
     //   - « b-estoc » : la lance à bobine est portée, le mannequin à 2,8 m de centre à centre. Au milieu du coup, la trace est
@@ -70,6 +71,7 @@ namespace Larsen.Captures
         static IEnumerator Taille(Camera camera)
         {
             ScenarioEnnemi.MettreLEnnemiDeCote();
+            FichiersComplets.Reprendre();
             var controle = Retrouver<ControleDuHeros>();
             var mannequin = Retrouver<Mannequin>();
             var effets = Retrouver<EffetsDuHeros>();
@@ -387,7 +389,7 @@ namespace Larsen.Captures
             return equipement;
         }
 
-        // L'objet du fichier du jeu, qui doit nommer le genre `genre`.
+        // L'objet du fichier d'objets repris, qui doit nommer le genre `genre`.
         static Objet Arme(EquipementDuHeros equipement, string nom, string genre)
         {
             var objet = equipement.Butin.Trouver(nom);

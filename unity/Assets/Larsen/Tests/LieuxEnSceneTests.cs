@@ -12,7 +12,8 @@ using UnityEngine.TestTools;
 namespace Larsen.Tests
 {
     // Les lieux de la run en scène, loin de l'arène : la scène de la run (« RunEnSceneEnEssai »), reliée au fichier de run
-    // du jeu, à ses vingt-quatre salles et à ses deux lieux, la fonderie puis les Orgues.
+    // complet, à ses vingt-quatre salles et à ses deux lieux, la fonderie puis les Orgues. Le choix du lieu est gelé hors du
+    // build : ces tests jugent son code sur le fichier complet gardé (`RunDesDeuxLieux.txt`).
     //   - Le lieu choisi est celui que l'état du joueur porte, la fonderie sans choix. `ChangerDeLieu` passe au suivant, à
     //     tour de rôle, l'enregistre tout de suite et le dit (`LeLieuAChange`) ; la run partie ou le boss engagé, rien ne
     //     change.
@@ -37,6 +38,8 @@ namespace Larsen.Tests
     //     leur ambiance, les deux cercles et la borne en moins de cinq secondes, changement de morceau compris.
     public class LieuxEnSceneTests : RunEnSceneEnEssai
     {
+        protected override string CheminDuFichierDeRun => CHEMIN_DE_LA_RUN_COMPLETE;
+
         // Les graines sur lesquelles la fonderie se compare au fichier d'avant les lieux.
         static readonly ulong[] GRAINES = { 1, 2, 3, 7, 42, 384000, 1234567, 987654321 };
 

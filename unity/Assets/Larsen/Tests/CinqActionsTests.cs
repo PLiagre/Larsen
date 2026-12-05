@@ -15,7 +15,8 @@ namespace Larsen.Tests
     //   - En scène, sur une horloge audio posée par le test : la spéciale et l'ultime partent à la pression, touchent
     //     plus large et plus loin, portent le même bonus sur le temps ; la charge monte d'un cran par geste sur le temps
     //     et ne bouge pas sur un geste hors du temps.
-    // Tous les chiffres viennent des réglages livrés.
+    // Tous les chiffres viennent des réglages livrés. L'estoc et la masse sont gelés hors du build : leurs genres se lisent
+    // dans le fichier d'objets à genres gardé (`ObjetsAGenres.txt`).
     public class CinqActionsTests
     {
         static readonly Vector3 AILLEURS = new Vector3(300, 0, 300);
@@ -56,7 +57,7 @@ namespace Larsen.Tests
         const string MASSE = "masse";
         static readonly string[] ARMES = { TAILLE, ESTOC, MASSE };
 
-        static Larsen.Coeur.GenreDArme GenreDe(string arme) => arme == TAILLE ? null : ArmesDuHerosTests.GenreDuJeu(arme);
+        static Larsen.Coeur.GenreDArme GenreDe(string arme) => arme == TAILLE ? null : ArmesDuHerosTests.GenreGarde(arme);
 
         // Un héros qui porte `arme`, l'ultime chargé à plein.
         Heros Charge(string arme = TAILLE)

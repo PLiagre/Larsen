@@ -9,12 +9,9 @@
 
 emplacements arme armure talisman
 
-# Les genres d'arme : comment une arme frappe. Une arme qui n'en nomme aucun
-# frappe comme le héros sans arme, avec les chiffres de son réglage : la
-# taille, un coup par temps. L'estoc pique deux fois par temps, la masse
-# écrase un temps sur deux. Ces chiffres sont à revoir manette en main.
-genre estoc : elan 0.04 coup 0.06 recuperation 0.09 portee 3 demi-angle 12 degats 6 enchaine oui
-genre masse : elan 0.26 coup 0.12 recuperation 0.38 portee 2.2 demi-angle 80 degats 22 enchaine non
+# Aucun genre d'arme : chaque arme frappe comme le héros sans arme, avec les
+# chiffres de son réglage. Les genres (l'estoc, la masse) sont gardés hors du
+# build, dans ObjetsAGenres.txt.
 
 # Les couches que le morceau rend disponibles quand on ne porte rien.
 couches-sans-objet 2
@@ -37,9 +34,9 @@ plafond ultime 3
 # rare et un légendaire par emplacement. Les six autres se rencontrent.
 depart masse-de-ferraille lance-a-bobine hache-du-grand-ampli gilet-de-cuir-brut broigne-a-fusibles harnois-des-tempetes perle-de-verre amulette-a-diode oeil-du-haut-parleur
 
-objet masse-de-ferraille : arme commun couches 0 degats 4 genre masse
-objet pic-a-ressort : arme commun couches 0 dash 1 genre estoc
-objet lance-a-bobine : arme rare couches 1 degats 2 genre estoc
+objet masse-de-ferraille : arme commun couches 0 degats 4
+objet pic-a-ressort : arme commun couches 0 dash 1
+objet lance-a-bobine : arme rare couches 1 degats 2
 objet faux-a-cable : arme rare couches 1 ultime 1
 objet hache-du-grand-ampli : arme legendaire couches 2
 

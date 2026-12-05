@@ -818,8 +818,9 @@ namespace Larsen.Tests
         }
 
         // La carte de la borne tient dans sa place, aux quatre tailles d'écran : son rectangle est dans l'écran, et ses deux
-        // lignes (le plus long nom de lieu du fichier de run du jeu, puis les touches et « changer de lieu ») tiennent chacune sur
-        // une ligne et ensemble dans la hauteur. Chaque lieu du fichier tient aussi.
+        // lignes (le plus long nom de lieu du fichier de run complet, puis les touches et « changer de lieu ») tiennent chacune
+        // sur une ligne et ensemble dans la hauteur. Chaque lieu du fichier tient aussi. La borne est gelée hors du build : sa
+        // carte se juge sur le fichier de run complet gardé (`RunDesDeuxLieux.txt`).
         [TestCase(1280, 720, TestName = "LaCarteDeLaBorneTientDansLaCarte_1280x720")]
         [TestCase(1600, 900, TestName = "LaCarteDeLaBorneTientDansLaCarte_1600x900")]
         [TestCase(1920, 1080, TestName = "LaCarteDeLaBorneTientDansLaCarte_1920x1080")]
@@ -833,8 +834,8 @@ namespace Larsen.Tests
             Assert.That(rectangle.xMax, Is.LessThanOrEqualTo(largeur), "la carte sort de l'écran à droite");
             Assert.That(rectangle.yMax, Is.LessThanOrEqualTo(hauteur), "la carte sort de l'écran en haut");
 
-            var plan = PlanDeRun.LireFichier(System.IO.Path.Combine(Application.dataPath, "Larsen", "Run", "RunDuJeu.txt"));
-            Assert.That(plan.Lieux.Count, Is.GreaterThan(1), "le fichier de run du jeu a moins de deux lieux : la borne n'a pas de lieu où mener");
+            var plan = PlanDeRun.LireFichier(System.IO.Path.Combine(Application.dataPath, "Larsen", "Run", "RunDesDeuxLieux.txt"));
+            Assert.That(plan.Lieux.Count, Is.GreaterThan(1), "le fichier de run complet a moins de deux lieux : la borne n'a pas de lieu où mener");
             Assert.That(plan.Lieux.All(l => !string.IsNullOrEmpty(l.Nom)), Is.True, "un lieu du fichier de run n'a pas de nom : le test ne prouve rien");
             var plusLong = plan.Lieux.OrderByDescending(l => l.Nom.Length).First();
             var pire = new List<string> { plusLong.Nom, TOUCHES + " : changer de lieu" };

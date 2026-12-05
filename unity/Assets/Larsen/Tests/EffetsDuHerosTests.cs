@@ -14,7 +14,8 @@ namespace Larsen.Tests
 {
     // Les effets du héros et la jauge de l'ultime.
     //   - La trace de l'attaque s'ouvre pendant son élan, à la portée et au demi-angle de l'arme portée (sans arme, l'estoc,
-    //     la masse), reste entière pendant son coup et s'éteint après, ou quand le dash coupe le coup.
+    //     la masse), reste entière pendant son coup et s'éteint après, ou quand le dash coupe le coup. L'estoc et la masse
+    //     sont gelés hors du build : leurs armes se prennent dans le fichier d'objets à genres gardé (`ObjetsAGenres.txt`).
     //   - L'éventail de la spéciale s'ouvre pendant son élan et reste entier pendant son coup ; l'onde de l'ultime de
     //     même. Ils sont plafonnés : jamais plus grands que `tailleMaximaleDesEffets`, jamais plus opaques que
     //     `opaciteMaximaleDesEffets`, à toutes les images d'un geste et quels que soient la portée et la couleur que la
@@ -127,7 +128,7 @@ namespace Larsen.Tests
 
         // ------------------------------- la trace de l'attaque
 
-        // Porte l'objet `nom` du fichier du jeu ; rien quand il est nul.
+        // Porte l'objet `nom` du fichier d'objets à genres ; rien quand il est nul.
         void Porter(string nom)
         {
             if (nom == null) return;
@@ -136,14 +137,14 @@ namespace Larsen.Tests
                 var porteur = new GameObject("Équipement d'essai");
                 aDetruire.Add(porteur);
                 var equipement = porteur.AddComponent<EquipementDuHeros>();
-                var fichier = new TextAsset(ArmesDuHerosTests.TexteDuJeu());
+                var fichier = new TextAsset(ArmesDuHerosTests.TexteAGenres());
                 aDetruire.Add(fichier);
                 equipement.fichier = fichier;
-                Assert.That(equipement.Preparer(), Is.True, "le fichier du jeu est refusé : " + equipement.Refus);
+                Assert.That(equipement.Preparer(), Is.True, "le fichier d'objets à genres est refusé : " + equipement.Refus);
                 controle.equipement = equipement;
             }
             var objet = controle.equipement.Butin.Trouver(nom);
-            Assert.That(objet, Is.Not.Null, "le fichier du jeu n'a pas « " + nom + " » : le test ne prouve rien");
+            Assert.That(objet, Is.Not.Null, "le fichier d'objets à genres n'a pas « " + nom + " » : le test ne prouve rien");
             controle.equipement.Echanger(objet.Emplacement, objet);
         }
 
