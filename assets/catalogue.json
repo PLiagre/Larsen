@@ -67,6 +67,21 @@
       "outil": "blender"
     },
     {
+      "id": "sfx-dash",
+      "categorie": "son",
+      "slot": "sfx:dash",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash_v2.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash_v3.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash_v4.wav"
+      ],
+      "recette": "assets/recettes/sfx-dash",
+      "outil": "synthese"
+    },
+    {
       "id": "sfx-impact-frappe",
       "categorie": "son",
       "slot": "sfx:impact",
