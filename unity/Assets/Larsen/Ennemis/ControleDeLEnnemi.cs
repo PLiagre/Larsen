@@ -10,7 +10,8 @@ namespace Larsen
     //   - Le coup se résout à la fin de la fenêtre du joueur sur le temps de la frappe : le temps de la frappe, plus le
     //     décalage calibré et la demi-fenêtre du joueur (jamais avant le temps).
     //   - Touché, le héros perd les dégâts du coup ; renvoyé, l'ennemi perd les dégâts du renvoi et reste étourdi ;
-    //     bloqué, évité ou traversé, personne ne perd rien.
+    //     bloqué, évité ou traversé, personne ne perd rien. Bloqué ou renvoyé, le coup s'annonce au héros
+    //     (`ControleDuHeros.Defendre`), qui en rend l'impact.
     //   - Il fait entendre sa note quand son annonce commence, et quand son tir part : chaque type a la sienne.
     //   - Le coup du héros le blesse de ses dégâts, bonus du temps compris, et l'éclaire en blanc le temps de son éclair.
     //   - À zéro, il tombe : son corps disparaît, le coup du héros ne le touche plus, et le héros le traverse. Il revient
@@ -196,6 +197,7 @@ namespace Larsen
                 Blesser(reglages.degatsDuRenvoi, h, echantillons);
                 Automate.Etourdir(h, echantillons);
             }
+            heros.Defendre(issue, this);
             CoupsResolus++;
             DerniereIssue = issue;
             UnCoupEstResolu?.Invoke(issue);

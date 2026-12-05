@@ -2,8 +2,9 @@ using UnityEngine;
 
 namespace Larsen
 {
-    // Les chiffres du héros : ses durées, ses distances et la force du retour de ses coups. Aucun n'a de valeur
-    // dans le code : ils vivent dans `ReglagesDuHeros.asset`, et un champ à 0 veut dire « non réglé ».
+    // Les chiffres du héros : ses durées, ses distances, et la ligne d'impact de chaque coup qu'il porte, bloque, renvoie
+    // ou reçoit, sous ses plafonds. Aucun n'a de valeur dans le code : ils vivent dans `ReglagesDuHeros.asset`, et un
+    // champ à 0 veut dire « non réglé ».
     // Les durées sont en secondes de jeu, les distances en mètres, les angles en degrés, les dégâts et la vie en points.
     [CreateAssetMenu(menuName = "Larsen/Réglages du héros", fileName = "ReglagesDuHeros")]
     public sealed class ReglagesDuHeros : ScriptableObject
@@ -98,19 +99,25 @@ namespace Larsen
         [Tooltip("s : le héros tombé, l'écran de mort ne lit le geste qui relance la run qu'après ce délai")]
         public float delaiAvantLaRelance;
 
-        [Header("Retour d'un coup porté")]
-        [Tooltip("s : l'image s'arrête")]
-        public float dureeDeLArretSurImage;
-        [Tooltip("m : le plus grand écart de la caméra")]
-        public float amplitudeDuTremblement;
-        [Tooltip("s : le tremblement s'éteint")]
-        public float dureeDuTremblement;
-        [Tooltip("tours par seconde")]
+        [Header("Les impacts")]
+        [Tooltip("s : aucun coup n'arrête l'image plus longtemps ; une ligne réglée au-delà est ramenée ici")]
+        public float arretSurImageMaximal;
+        [Tooltip("m : aucune secousse n'écarte la caméra plus loin ; une ligne réglée au-delà est ramenée ici")]
+        public float amplitudeMaximaleDuTremblement;
+        [Tooltip("tours par seconde, pour toutes les secousses")]
         public float frequenceDuTremblement;
-        [Tooltip("m : la taille de l'éclat d'impact")]
-        public float tailleDeLEclat;
-        [Tooltip("s")]
-        public float dureeDeLEclat;
+        [Tooltip("le coup de l'attaque qui touche")]
+        public ImpactDUnCoup impactDeLAttaque;
+        [Tooltip("le coup de la spéciale qui touche")]
+        public ImpactDUnCoup impactDeLaSpeciale;
+        [Tooltip("le coup de l'ultime qui touche")]
+        public ImpactDUnCoup impactDeLUltime;
+        [Tooltip("un coup ennemi que la parade bloque, hors du temps")]
+        public ImpactDUnCoup impactDuCoupBloque;
+        [Tooltip("un coup ennemi que la parade renvoie, sur le temps")]
+        public ImpactDUnCoup impactDuCoupRenvoye;
+        [Tooltip("un coup ennemi que le héros reçoit")]
+        public ImpactDUnCoup impactDuCoupRecu;
         [Tooltip("s : le mannequin touché s'éclaire")]
         public float dureeDeLEclairDuMannequin;
 
@@ -201,5 +208,19 @@ namespace Larsen
         public float hauteurDUneRangeeDuBandeau;
         [Tooltip("rangées de texte que le bandeau se réserve")]
         public int rangeesDuBandeau;
+
+        // La ligne d'impact du coup `coup`.
+        public ImpactDUnCoup ImpactDe(CoupRendu coup)
+        {
+            switch (coup)
+            {
+                case CoupRendu.Attaque: return impactDeLAttaque;
+                case CoupRendu.Speciale: return impactDeLaSpeciale;
+                case CoupRendu.Ultime: return impactDeLUltime;
+                case CoupRendu.Bloque: return impactDuCoupBloque;
+                case CoupRendu.Renvoye: return impactDuCoupRenvoye;
+                default: return impactDuCoupRecu;
+            }
+        }
     }
 }

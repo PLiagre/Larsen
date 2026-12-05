@@ -1,0 +1,50 @@
+using System;
+using UnityEngine;
+
+namespace Larsen
+{
+    // Les coups qui rendent un impact au héros : les trois qu'il porte, et ceux qu'il bloque, renvoie ou reçoit.
+    public enum CoupRendu { Attaque, Speciale, Ultime, Bloque, Renvoye, Recu }
+
+    // Où l'éclat d'un impact se pose : au bord de la cible que le coup du héros touche, au bord du héros du côté de
+    // l'ennemi, au bord de l'ennemi du côté du héros ; ou nulle part, une valeur réglée comme une autre.
+    public enum PlaceDeLEclat { SurLaCible, SurLeHeros, SurLEnnemi, Aucun }
+
+    // La ligne d'impact d'un coup : son arrêt sur image, sa secousse, son éclat et son son. « Aucun arrêt » et « aucun
+    // éclat » se déclarent (`sansArret`, `PlaceDeLEclat.Aucun`) : un chiffre à 0 veut toujours dire « non réglé ». Les
+    // plafonds de l'arrêt, de la secousse et de l'éclat sont ceux des réglages du héros, qui bornent la ligne à l'usage.
+    [Serializable]
+    public struct ImpactDUnCoup
+    {
+        [Tooltip("vrai : ce coup n'arrête pas l'image ; une valeur réglée, pas un oubli")]
+        public bool sansArret;
+        [Tooltip("s : l'image s'arrête ; jamais plus que l'arrêt maximal des réglages")]
+        public float arret;
+        [Tooltip("m : le plus grand écart de la caméra ; jamais plus que l'amplitude maximale des réglages")]
+        public float amplitudeDeLaSecousse;
+        [Tooltip("s : la secousse s'éteint")]
+        public float dureeDeLaSecousse;
+        [Tooltip("où l'éclat se pose ; Aucun : ce coup n'allume pas d'éclat")]
+        public PlaceDeLEclat eclat;
+        [Tooltip("m : la taille de l'éclat ; jamais plus que la taille maximale des effets")]
+        public float tailleDeLEclat;
+        [Tooltip("s")]
+        public float dureeDeLEclat;
+        [Tooltip("la banque de sons du Studio dont une variation part à l'image du coup")]
+        public string banque;
+        [Tooltip("part de la pleine échelle")]
+        public float volume;
+        [Tooltip("1 : la hauteur enregistrée ; plus bas, plus grave")]
+        public float hauteur;
+
+        public bool AUnEclat => eclat != PlaceDeLEclat.Aucun;
+
+        // Vrai si chaque chiffre que la ligne sert est réglé : l'arrêt sauf s'il est déclaré absent, la secousse, l'éclat
+        // sauf s'il est déclaré absent, la banque, le volume et la hauteur.
+        public bool EstReglee =>
+            (sansArret || arret > 0)
+            && amplitudeDeLaSecousse > 0 && dureeDeLaSecousse > 0
+            && (!AUnEclat || (tailleDeLEclat > 0 && dureeDeLEclat > 0))
+            && !string.IsNullOrEmpty(banque) && volume > 0 && hauteur > 0;
+    }
+}
