@@ -31,6 +31,16 @@ namespace Larsen.Coeur.Tests
         }
 
         [Test]
+        public void UneLigneDepartAvantLesObjetsQuElleNommeEstAcceptee()
+        {
+            string texte = "depart b a\n" + ButinTests.TexteMinimal + "objet a : arme commun couches 0\nobjet b : armure rare couches 1\n";
+
+            Butin butin = Butin.Lire(texte);
+
+            Assert.That(butin.Depart.Select(o => o.Nom), Is.EqualTo(new[] { "a", "b" }), "le départ suit l'ordre des objets, pas celui de la ligne");
+        }
+
+        [Test]
         public void UnFichierAbsentEstRefuse()
         {
             string chemin = Path.Combine(DossierDuCoeur.Racine(), "objets", "ce-fichier-n-existe-pas.txt");
@@ -75,6 +85,12 @@ namespace Larsen.Coeur.Tests
             yield return Cas(Valide + "tempo 120\n", 11, "« tempo »", "inconnue").SetName("UneCleInconnueEstRefusee");
             yield return Cas(Avec(1, "Emplacements arme armure talisman"), 1, "« Emplacements »", "inconnue").SetName("UneCleEnMajusculeEstRefusee");
             yield return Cas(Avec(10, ": arme commun couches 0"), 10, "clé").SetName("UneLigneSansCleEstRefusee");
+
+            // la ligne depart
+            yield return Cas(Valide + "depart a\ndepart a\n", 12, "depart", "deux fois", "ligne 11").SetName("UneLigneDepartDonneeDeuxFoisEstRefusee");
+            yield return Cas(Valide + "depart\n", 11, "depart", "aucun objet").SetName("UneLigneDepartVideEstRefusee");
+            yield return Cas(Valide + "depart a b\n", 11, "« b »", "inconnu").SetName("UnNomDepartInconnuEstRefuse");
+            yield return Cas(Valide + "depart a a\n", 11, "« a »", "deux fois").SetName("UnNomDepartDonneDeuxFoisEstRefuse");
 
             // les réglages manquants ou donnés deux fois
             yield return Cas(Avec(1, ""), -1, "emplacements", "manque").SetName("SansEmplacementsLeFichierEstRefuse");

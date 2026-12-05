@@ -612,5 +612,78 @@ namespace Larsen.Coeur.Tests
         {
             Assert.Throws<ArgumentNullException>(() => new Combo(null!));
         }
+
+        // ------------------------------- un morceau neuf
+
+        // Le combo monté sur un morceau, au temps 4000 de sa carte : le morceau change, et le nouveau repart du temps 0.
+        // La valeur et le plafond restent ; le délai de l'érosion repart entier, et les temps lus sur le nouveau morceau,
+        // tous plus petits que l'ancienne référence, n'érodent que ce que le délai doit depuis le temps 0.
+        [Test]
+        public void RepartirDUnMorceauNeufGardeLaValeurEtRendLeDelaiEntier()
+        {
+            var combo = new Combo(Regles(plafond: 2));
+            for (int k = 0; k < 12; k++)
+            {
+                combo.GesteJuste(3990 + k, 3990 + k);
+            }
+            combo.Avancer(4003);
+            Assert.That(combo.TempsAvantLErosionRestants(4003), Is.EqualTo(Delai - 2), "deux temps sont déjà passés sur l'ancien morceau");
+
+            combo.RepartirDe(0);
+
+            Assert.That(combo.Valeur, Is.EqualTo(12), "le combo vaut ce qu'il valait");
+            Assert.That(combo.Plafond, Is.EqualTo(2));
+            Assert.That(combo.TempsAvantLErosionRestants(0), Is.EqualTo(Delai), "le délai repart entier");
+            for (long t = 0; t <= Delai; t++)
+            {
+                combo.Avancer(t);
+                Assert.That(combo.Valeur, Is.EqualTo(12), $"au temps {t} du nouveau morceau, le délai n'est pas fini");
+                Assert.That(combo.TempsAvantLErosionRestants(t), Is.EqualTo(Delai - t));
+            }
+            combo.Avancer(Delai + 1);
+            Assert.That(combo.Valeur, Is.EqualTo(12 - Pas), "le premier temps érodé du nouveau morceau retire un pas, pas des milliers");
+        }
+
+        // Sans repartir, les temps du nouveau morceau, plus petits que l'ancienne référence, n'éroderaient rien avant de
+        // la repasser : des milliers de temps sans geste juste ne coûteraient rien. La preuve d'au-dessus peut échouer.
+        [Test]
+        public void SansRepartirLesTempsDuNouveauMorceauNErodentRien()
+        {
+            var combo = new Combo(Regles(plafond: 2));
+            for (int k = 0; k < 12; k++)
+            {
+                combo.GesteJuste(3990 + k, 3990 + k);
+            }
+
+            combo.Avancer(Delai + 1);
+            combo.Avancer(1000);
+
+            Assert.That(combo.Valeur, Is.EqualTo(12), "sans RepartirDe, le combo ne s'érode pas sur le nouveau morceau");
+        }
+
+        [Test]
+        public void RepartirSansGesteJusteNeChangeRien()
+        {
+            var combo = new Combo(Regles());
+            combo.RepartirDe(0);
+            combo.Avancer(1000);
+
+            Assert.That(combo.Valeur, Is.EqualTo(0));
+            Assert.That(combo.TempsAvantLErosionRestants(1000), Is.EqualTo(0), "rien ne s'érode avant le premier geste juste");
+        }
+
+        // Un geste juste sur le nouveau morceau après le changement se compte normalement, depuis son temps.
+        [Test]
+        public void UnGesteJusteApresLeChangementSeCompteDepuisSonTemps()
+        {
+            var combo = Monte(6);
+            combo.RepartirDe(0);
+            combo.GesteJuste(3, 3);
+
+            Assert.That(combo.Valeur, Is.EqualTo(7));
+            Assert.That(combo.TempsAvantLErosionRestants(3), Is.EqualTo(Delai));
+            combo.Avancer(3 + Delai + 2);
+            Assert.That(combo.Valeur, Is.EqualTo(7 - 2 * Pas));
+        }
     }
 }

@@ -27,12 +27,20 @@ namespace Larsen
     //     trembler la caméra : jamais la couleur du danger. Il annonce chaque coup reçu (`UnCoupEstRecu`). À zéro, il
     //     tombe et l'annonce une seule fois (`EstTombe`). Tombé, il ne marche plus, ses pressions ne font rien, et le
     //     combat autour de lui est suspendu, que la pause soit ouverte ou non. Il retient qui a porté le dernier coup
-    //     reçu, si celui qui frappe le dit. `Relever` le remet à son état de départ, là où on le pose.
+    //     reçu, si celui qui frappe le dit. `Relever` le remet à son état de départ, là où on le pose. `Soigner` lui
+    //     rend tous ses points de vie, ou les points qu'on lui dit sans dépasser sa vie, et rien d'autre : la run s'en sert
+    //     à l'entrée d'une halte, le seul soin du jeu.
+    //   - Les contraintes de la run (`Contraintes`, que la run donne à son départ et retire à sa clôture) ajoutent leurs
+    //     points à chaque coup reçu qui retire de la vie, jamais à un coup qui ne coûte rien. Sans run, aucun.
     //   - Ce qu'il porte (`equipement`) change ses gestes, des effets que le cœur borne : des points au coup de l'attaque,
     //     avant le bonus du temps (la spéciale et l'ultime ne changent pas), des mètres au dash, des crans en moins sur la
-    //     charge qu'il faut à l'ultime. Les effets se posent sur l'automate avant chaque pression et chaque pas : un objet
-    //     équipé au seuil compte dès le geste suivant. Le hors-temps n'est jamais puni : l'effet s'ajoute pareil sur le
-    //     temps et hors du temps. Sans équipement, chaque chiffre est celui de `reglages`.
+    //     charge qu'il faut à l'ultime. Le genre de l'arme portée change l'attaque : ses durées, sa portée, son demi-angle,
+    //     ses dégâts, et si elle enchaîne. Les effets et le genre se posent sur l'automate avant chaque pression et chaque
+    //     pas : un objet équipé au seuil compte dès le geste suivant, et l'attaque déjà partie garde ce qui était porté à
+    //     sa pression. Le hors-temps n'est jamais puni : l'effet s'ajoute pareil sur le temps et hors du temps. Sans
+    //     équipement, ou sans genre porté, chaque chiffre est celui de `reglages`.
+    //   - Ses gestes (`GestesDuHeros`) sont posés au démarrage : ils lisent l'automate et posent son habit, sans rien
+    //     changer à ce qu'il fait, ni à son corps.
     // Tous les chiffres viennent de `reglages`, des réglages du temps de `horloge` et du fichier d'objets de `equipement`.
     [RequireComponent(typeof(CharacterController))]
     public sealed class ControleDuHeros : MonoBehaviour
@@ -69,9 +77,11 @@ namespace Larsen
         readonly ArretSurImage arret = new ArretSurImage();
         float eclatRestant;
 
-        public Heros Automate => automate ?? (automate = new Heros(reglages) { Effets = Effets });
+        public Heros Automate => automate ?? (automate = new Heros(reglages) { Effets = Effets, Genre = Genre });
         // Ce que l'équipement porté ajoute aux gestes, borné par le cœur ; aucun effet sans équipement ou sans butin lu.
         public EffetsDuButin Effets => EffetsDuButin.De(equipement);
+        // Le genre de l'arme portée ; nul sans équipement, sans butin lu, ou sans arme qui en nomme un.
+        public GenreDArme Genre => equipement != null && equipement.Equipement != null ? equipement.Equipement.Genre : null;
         public ArretSurImage Arret => arret;
         public Tremblement Tremblement { get; } = new Tremblement();
         public CharacterController Corps => corps != null ? corps : (corps = GetComponent<CharacterController>());
@@ -83,9 +93,15 @@ namespace Larsen
         public bool Tombe => PointsDeVie == 0;
         public bool Eclaire => eclairRestant > 0;
         // Le temps du morceau de la dernière parade et du dernier dash pressés, s'ils étaient sur le temps ; -1 sinon,
-        // ou tant qu'aucun n'est parti.
-        public long TempsDeLaDerniereParade { get; private set; } = -1;
-        public long TempsDuDernierDash { get; private set; } = -1;
+        // tant qu'aucun n'est parti, ou quand le morceau a changé depuis : un temps de l'ancien morceau ne vaut rien sur
+        // le nouveau.
+        public long TempsDeLaDerniereParade => DuMorceauEnCours(tempsDeLaParade, morceauDeLaParade);
+        public long TempsDuDernierDash => DuMorceauEnCours(tempsDuDash, morceauDuDash);
+        long tempsDeLaParade = -1;
+        long tempsDuDash = -1;
+        // Le numéro du morceau sur lequel chacun a été pressé.
+        int morceauDeLaParade;
+        int morceauDuDash;
         // Les entrées du héros, créées à la première demande.
         public EntreesDuHeros Entrees
         {
@@ -96,6 +112,14 @@ namespace Larsen
             }
         }
         public bool EntreesCoupees { get; private set; }
+        // Les chiffres des contraintes de la run en cours, que la run pose et retire ; aucun hors d'une run. Non
+        // sérialisés : la scène ne les porte pas.
+        public ChiffresDesContraintes Contraintes
+        {
+            get => contraintes;
+            set => contraintes = value ?? ChiffresDesContraintes.Aucune;
+        }
+        ChiffresDesContraintes contraintes = ChiffresDesContraintes.Aucune;
 
         Camera Vue => vue != null ? vue : Camera.main;
 
@@ -105,8 +129,22 @@ namespace Larsen
             {
                 Debug.LogError("HÉROS : aucun réglage sur " + name);
                 enabled = false;
+                return;
+            }
+            _ = Gestes;
+        }
+
+        // Les gestes du héros sur son habit, posés au démarrage : ils suivent l'automate et ne le changent pas.
+        public GestesDuHeros Gestes
+        {
+            get
+            {
+                if (gestes == null) gestes = GetComponent<GestesDuHeros>();
+                if (gestes == null) gestes = gameObject.AddComponent<GestesDuHeros>();
+                return gestes;
             }
         }
+        GestesDuHeros gestes;
 
         void OnEnable()
         {
@@ -173,8 +211,17 @@ namespace Larsen
                 coupSurLeTemps = geste.SurLeTemps;
                 coupJuge = geste.Juge;
             }
-            if (action == ActionDuHeros.Parade) TempsDeLaDerniereParade = temps;
-            if (action == ActionDuHeros.Dash) TempsDuDernierDash = temps;
+            int morceau = NumeroDuMorceau;
+            if (action == ActionDuHeros.Parade)
+            {
+                tempsDeLaParade = temps;
+                morceauDeLaParade = morceau;
+            }
+            if (action == ActionDuHeros.Dash)
+            {
+                tempsDuDash = temps;
+                morceauDuDash = morceau;
+            }
             if (geste.SurLeTemps && action != ActionDuHeros.Ultime) Automate.Charger();
             arret.Lever();
             Orienter();
@@ -182,14 +229,24 @@ namespace Larsen
             return true;
         }
 
+        // Le numéro du morceau qui joue ; 0 sans morceau.
+        int NumeroDuMorceau => horloge != null ? horloge.NumeroDuMorceau : 0;
+
+        // Un temps retenu sur le morceau `morceau` : lui-même si c'est encore le morceau qui joue, -1 sinon.
+        long DuMorceauEnCours(long temps, int morceau) => morceau == NumeroDuMorceau ? temps : -1;
+
         GesteDuHeros Juger(ActionDuHeros action)
         {
             if (horloge == null || !horloge.Juger(out var jugement)) return new GesteDuHeros(action, false, default);
             return new GesteDuHeros(action, true, jugement);
         }
 
-        // L'automate reçoit les effets de ce que le héros porte à cet instant.
-        void PoserLesEffets() => Automate.Effets = Effets;
+        // L'automate reçoit les effets et le genre de ce que le héros porte à cet instant.
+        void PoserLesEffets()
+        {
+            Automate.Effets = Effets;
+            Automate.Genre = Genre;
+        }
 
         // Les dégâts du coup en cours (celui de l'attaque hors d'une fenêtre de coup) : ceux de l'attaque, de la spéciale
         // ou de l'ultime. Le bonus des réglages du temps s'ajoute si sa pression était sur le temps, et rien ne se retire
@@ -204,12 +261,14 @@ namespace Larsen
             }
         }
 
-        // Les dégâts d'un coup hors bonus du temps : ceux du réglage, plus l'effet de dégâts porté pour l'attaque seule.
+        // Les dégâts d'un coup hors bonus du temps : ceux du réglage pour la spéciale et l'ultime ; pour l'attaque, ceux de
+        // l'arme plus l'effet de dégâts porté, figés à sa pression pendant l'attaque.
         public float DegatsDe(ActionDuHeros coup)
         {
             if (coup == ActionDuHeros.Speciale) return reglages.degatsDeLaSpeciale;
             if (coup == ActionDuHeros.Ultime) return reglages.degatsDeLUltime;
-            return reglages.degatsDuCoup + Effets.degats;
+            PoserLesEffets();
+            return Automate.DegatsDeLAttaque;
         }
 
         // Pose le héros à `position`, sans le faire marcher jusque-là.
@@ -233,8 +292,8 @@ namespace Larsen
             CoupsPortes = 0;
             CoupsRecus = 0;
             DernierCoupRecu = null;
-            TempsDeLaDerniereParade = -1;
-            TempsDuDernierDash = -1;
+            tempsDeLaParade = -1;
+            tempsDuDash = -1;
             arret.Lever();
             eclairRestant = 0;
             PeindreLEclair();
@@ -243,6 +302,15 @@ namespace Larsen
             Placer(position);
             transform.rotation = rotation;
             PoserLesCorps(false);
+        }
+
+        // Rend au héros tous ses points de vie, ou, avec `points`, ces points-là sans dépasser sa vie, sans toucher l'ultime,
+        // les compteurs, l'état de ses gestes ni sa place. Le héros tombé ne se soigne pas : seule la relance le relève.
+        public void Soigner(int? points = null)
+        {
+            if (Tombe) return;
+            if (points.HasValue && points.Value < 0) throw new ArgumentOutOfRangeException(nameof(points), points.Value, "un soin rend des points positifs ou nuls");
+            pointsPerdus = points.HasValue ? Mathf.Max(0, pointsPerdus - points.Value) : 0;
         }
 
         // Fait passer `dt` secondes, comme une image du jeu : l'arrêt sur image filtre le temps, l'automate avance,
@@ -261,13 +329,14 @@ namespace Larsen
             Frapper();
         }
 
-        // Le héros reçoit un coup de `degats` points : ils se retirent de sa vie, sans descendre sous zéro. Il
-        // s'éclaire en blanc et la caméra tremble. À zéro, il tombe et l'annonce ; tombé, il ne reçoit plus rien.
-        // `auteur` nomme ce qui frappe, pour l'écran de mort.
+        // Le héros reçoit un coup de `degats` points, plus les points des contraintes de la run quand le coup en coûte : ils
+        // se retirent de sa vie, sans descendre sous zéro. Il s'éclaire en blanc et la caméra tremble. À zéro, il tombe et
+        // l'annonce ; tombé, il ne reçoit plus rien. `auteur` nomme ce qui frappe, pour l'écran de mort.
         public void Recevoir(int degats, string auteur = null)
         {
             if (Tombe) return;
             if (degats < 0) throw new ArgumentOutOfRangeException(nameof(degats), degats, "des dégâts reçus sont positifs ou nuls");
+            degats = contraintes.DegatsRecus(degats);
             CoupsRecus++;
             DernierCoupRecu = auteur;
             pointsPerdus = Mathf.Min(reglages.pointsDeVie, pointsPerdus + degats);
@@ -324,8 +393,8 @@ namespace Larsen
             }
         }
 
-        // Vrai si le coup `coup`, porté depuis `ici`, atteint `cible` : la part de disque de l'attaque ou de la spéciale
-        // devant le héros, ou le disque entier de l'ultime autour de lui.
+        // Vrai si le coup `coup`, porté depuis `ici`, atteint `cible` : la part de disque de l'attaque (celle de l'arme figée
+        // à sa pression) ou de la spéciale devant le héros, ou le disque entier de l'ultime autour de lui.
         bool Atteint(ActionDuHeros coup, Vector3 ici, Cible cible)
         {
             var ou = cible.transform.position;
@@ -333,7 +402,8 @@ namespace Larsen
                 return Vector2.Distance(new Vector2(ici.x, ici.z), new Vector2(ou.x, ou.z)) <= reglages.rayonDeLUltime + cible.Rayon;
             if (coup == ActionDuHeros.Speciale)
                 return Frappe.Touche(ici, Automate.Regard, ou, cible.Rayon, reglages.porteeDeLaSpeciale, reglages.demiAngleDeLaSpeciale);
-            return Frappe.Touche(ici, Automate.Regard, ou, cible.Rayon, reglages.porteeDuCoup, reglages.demiAngleDuCoup);
+            var attaque = Automate.AttaqueEnCours;
+            return Frappe.Touche(ici, Automate.Regard, ou, cible.Rayon, attaque.portee, attaque.demiAngle);
         }
 
         void Impact(Cible cible)

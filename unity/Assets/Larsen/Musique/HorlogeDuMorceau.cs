@@ -21,6 +21,23 @@ namespace Larsen
     // déplacée ensuite. Une couche se ferme par son gain (`GainDeLaCouche`), qui suit le plan des couches : le
     // départ du plan se transmet à chaque gain quand le morceau part et quand l'horloge se recale. Des couches
     // refusées sont dites, et le morceau joue ses tambours seuls, comme sans couches.
+    // Le changement de morceau : `ChangerDeMorceau` quitte le morceau qui joue pour un morceau en sections (celui du
+    // boss), `RevenirAuMorceauDesSalles` revient au morceau des salles. Le morceau quitté se tait, le nouveau part
+    // `delaiDuDepart` plus loin sur une horloge neuve, dont les temps repartent de zéro : avant son premier échantillon,
+    // rien n'est jugé. `NumeroDuMorceau` augmente à chaque changement, et ce qui retient un temps du morceau le lit pour
+    // l'oublier. Les échantillons joués par les morceaux quittés, comptés à l'instant du changement, s'ajoutent à ceux du
+    // morceau en cours (`EchantillonsDeTousLesMorceaux`) : une durée comptée de part et d'autre ne perd ni ne gagne rien.
+    // Le nouveau plan des couches part sur les couches voulues de l'ancien.
+    // Le morceau du lieu (`MorceauDuLieu`) : celui que le lieu choisi fait jouer hors du boss, un morceau en sections, ou
+    // aucun pour le morceau des salles. `ChoisirLeMorceauDuLieu` le prend : avant le départ, `Demarrer` le joue dès la
+    // première note ; tant qu'aucun morceau n'a fait entendre un échantillon, le morceau repart dessus ; ensuite, il y
+    // passe par le changement de morceau. `RevenirAuMorceauDuLieu` y revient après le boss.
+    // Le morceau en sections joue une source par section et par couche, seize pour quatre sections : la source de cet
+    // objet joue les percussions de la première section, et chaque autre a un objet enfant nommé « <section> <piste> »,
+    // fabriqué au premier départ et repris aux suivants. Toutes partent par le même `PlayScheduled(depart)` et ne
+    // s'arrêtent jamais : une section se tait par son gain, comme une couche. Une source s'entend quand sa couche est
+    // ouverte et que sa section est celle du plan des sections (`DemanderLaSection`). Les clips ont tous la longueur
+    // d'une section, celle sur laquelle l'horloge se recale.
     [RequireComponent(typeof(AudioSource))]
     public sealed class HorlogeDuMorceau : MonoBehaviour
     {
@@ -34,29 +51,53 @@ namespace Larsen
         readonly List<ISortieDuMorceau> sorties = new List<ISortieDuMorceau>();
         readonly List<GainDeLaCouche> gains = new List<GainDeLaCouche>();
         CouchesDuMorceau plan;
+        SectionsDuMorceau planDesSections;
+        // Les échantillons joués par les morceaux quittés depuis le dernier départ, chacun compté à l'instant où il a été
+        // quitté.
+        long echantillonsDesMorceauxQuittes;
 
         public bool Joue => lecture != null;
         // Le morceau joue et son premier échantillon est passé.
         public bool Commence => lecture != null && lecture.Commence;
         public ISourceAudio Source { get; private set; }
+        // Le morceau des salles ; nul quand un morceau en sections joue.
         public MorceauDeSynthese Morceau { get; private set; }
-        // Les quatre pistes du morceau en couches ; null quand il joue ses tambours seuls.
+        // Les quatre pistes du morceau des salles en couches ; null quand il joue ses tambours seuls, ou quand un morceau
+        // en sections joue.
         public PistesDuMorceau Pistes { get; private set; }
+        // Les réglages du morceau en sections qui joue ; nuls quand c'est le morceau des salles.
+        public ReglagesDuMorceauEnSections ReglagesEnSections { get; private set; }
+        // Le morceau en sections qui joue ; nul quand c'est le morceau des salles.
+        public MorceauEnSections MorceauEnSections { get; private set; }
+        // Le morceau du lieu choisi, en sections ; nul : le morceau des salles.
+        public ReglagesDuMorceauEnSections MorceauDuLieu { get; private set; }
+        // Le morceau qui joue est celui du lieu.
+        public bool JoueLeMorceauDuLieu => lecture != null && ReglagesEnSections == MorceauDuLieu;
         // Le clip des tambours, celui de la source de cet objet.
         public AudioClip Clip => clips.Count > 0 ? clips[0] : null;
         public IReadOnlyList<AudioClip> Clips => clips;
+        // Les sorties du morceau qui joue : une par couche, ou une par section et par couche (rang : section × couches +
+        // couche) dans un morceau en sections.
         public IReadOnlyList<ISortieDuMorceau> Sorties => sorties;
         public IReadOnlyList<GainDeLaCouche> Gains => gains;
         // Le plan des couches ; null quand le morceau joue ses tambours seuls.
         public CouchesDuMorceau PlanDesCouches => plan;
+        // Le plan des sections ; null hors d'un morceau en sections.
+        public SectionsDuMorceau PlanDesSections => planDesSections;
         public Horloge Horloge => lecture?.Horloge;
         public JugeDuTemps Juge => lecture?.Juge;
         // Les échantillons joués depuis le premier du morceau ; zéro tant qu'il n'est pas parti.
         public long EchantillonsJoues => lecture != null ? lecture.EchantillonsJoues : 0;
+        // Les échantillons joués par tous les morceaux depuis le dernier départ : ceux des morceaux quittés, plus ceux du
+        // morceau en cours.
+        public long EchantillonsDeTousLesMorceaux => echantillonsDesMorceauxQuittes + EchantillonsJoues;
+        // Le nombre de changements de morceau depuis la création : un temps retenu sous un autre numéro est celui d'un
+        // morceau quitté. Un départ (`Demarrer`) ne le change pas.
+        public int NumeroDuMorceau { get; private set; }
         // L'instant de l'horloge audio où le premier échantillon du morceau joue ; -1 tant qu'il n'est pas programmé.
         public double Depart => lecture != null ? lecture.Depart : -1;
 
-        // Ce qui fabrique la sortie de chaque couche, d'après son numéro et sa source ; une source d'Unity par défaut. Un
+        // Ce qui fabrique la sortie de chaque source, d'après son rang et sa source ; une source d'Unity par défaut. Un
         // test la remplace par une sortie simulée.
         public Func<int, AudioSource, ISortieDuMorceau> FabriqueDesSorties;
 
@@ -122,8 +163,10 @@ namespace Larsen
             foreach (var sortie in sorties) sortie.Arreter();
         }
 
-        // Fabrique le morceau à la fréquence de `source` et le programme `delaiDuDepart` secondes plus loin sur son
-        // horloge. Vrai si le morceau part.
+        // Fabrique le morceau du lieu (celui des salles sans morceau du lieu) à la fréquence de `source` et le programme
+        // `delaiDuDepart` secondes plus loin sur son horloge, sur les couches d'un combo nul. Vrai si le morceau part. Un
+        // morceau du lieu refusé, ou sans les réglages des couches, est dit, et le morceau des salles part à sa place. Le
+        // compte des morceaux quittés repart de zéro.
         public bool Demarrer(ISourceAudio source)
         {
             if (reglages == null)
@@ -131,38 +174,187 @@ namespace Larsen
                 Debug.LogError("MORCEAU : aucun réglage du temps sur " + name);
                 return false;
             }
-            int frequence = source.Frequence;
-            if (frequence <= 0)
+            if (source.Frequence <= 0)
             {
                 Debug.LogError("MORCEAU : la sortie audio n'a pas de fréquence ; le morceau ne part pas");
                 return false;
             }
             Arreter();
             Source = source;
-            Morceau = MorceauDeSynthese.Fabriquer(reglages.Recette(), frequence);
-            double depart = source.TempsDsp + reglages.delaiDuDepart;
-            lecture = new LectureDuMorceau(source, Morceau.Carte, depart);
-            PreparerLesCouches(source, frequence);
-
-            var pistes = Pistes != null ? Pistes.Couches : new[] { Morceau.Echantillons };
-            for (int c = 0; c < pistes.Count; c++)
-            {
-                var clip = AudioClip.Create(c == 0 ? "Morceau de synthèse" : "Couche " + PistesDuMorceau.Noms[c], pistes[c].Length, 1, frequence, false);
-                clip.SetData(pistes[c], 0);
-                clips.Add(clip);
-                var audio = SourceDeLaCouche(c);
-                audios.Add(audio);
-                sorties.Add(FabriqueDesSorties != null ? FabriqueDesSorties(c, audio) : new SortieAudio(audio));
-            }
-            BrancherLesGains();
-            // Toutes les couches partent ensemble, au même instant de l'horloge audio.
-            for (int c = 0; c < sorties.Count; c++) sorties[c].Programmer(clips[c], depart);
+            echantillonsDesMorceauxQuittes = 0;
+            if (MorceauDuLieu == null || !PartirSurLeMorceauDuLieu()) PartirSurLesSalles(-1);
             return true;
         }
 
-        // Fabrique les pistes et le plan des couches, si le morceau en a ; des couches refusées le laissent à ses
-        // tambours seuls.
-        void PreparerLesCouches(ISourceAudio source, int frequence)
+        // Le lieu choisi fait jouer `morceau`, en sections, ou aucun : le morceau des salles. Sans morceau qui joue, il est
+        // retenu pour le départ. Tant qu'aucun morceau n'a fait entendre un échantillon, le morceau repart dessus, sans
+        // changement de morceau. Ensuite, s'il ne joue pas déjà, le morceau change pour lui (`ChangerDeMorceau`,
+        // `RevenirAuMorceauDesSalles`) : il part `delaiDuDepart` plus loin sur une horloge neuve. Faux si ce changement est
+        // refusé : le morceau en cours continue.
+        public bool ChoisirLeMorceauDuLieu(ReglagesDuMorceauEnSections morceau)
+        {
+            MorceauDuLieu = morceau;
+            if (lecture == null || Source == null || JoueLeMorceauDuLieu) return true;
+            if (NumeroDuMorceau == 0 && echantillonsDesMorceauxQuittes == 0 && !lecture.Commence) return Demarrer(Source);
+            return morceau != null ? ChangerDeMorceau(morceau) : RevenirAuMorceauDesSalles();
+        }
+
+        // Revient au morceau du lieu après un autre (celui du boss), comme `ChoisirLeMorceauDuLieu` y passe. Faux, et rien
+        // ne change, quand il joue déjà, quand aucun morceau ne joue, ou quand le changement est refusé.
+        public bool RevenirAuMorceauDuLieu()
+        {
+            if (lecture == null || Source == null || JoueLeMorceauDuLieu) return false;
+            return MorceauDuLieu != null ? ChangerDeMorceau(MorceauDuLieu) : RevenirAuMorceauDesSalles();
+        }
+
+        // Fait partir le morceau du lieu, sur sa première section et les couches d'un combo nul. Faux, et c'est dit, sans les
+        // réglages des couches ou si le cœur le refuse : rien n'est parti.
+        bool PartirSurLeMorceauDuLieu()
+        {
+            if (couches == null)
+            {
+                Debug.LogError("MORCEAU : " + MorceauDuLieu.name + " demande les réglages des couches sur " + name + " ; le morceau des salles part à sa place");
+                return false;
+            }
+            MorceauEnSections fabrique;
+            int couchesDeDepart;
+            try
+            {
+                fabrique = MorceauEnSections.Fabriquer(MorceauDuLieu.Recette(), Source.Frequence);
+                couchesDeDepart = couches.CouchesAuDepart();
+            }
+            catch (ArgumentException e)
+            {
+                Debug.LogError("MORCEAU : " + MorceauDuLieu.name + " est refusé (" + e.Message + ") ; le morceau des salles part à sa place");
+                return false;
+            }
+            PartirEnSections(MorceauDuLieu, fabrique, couchesDeDepart);
+            return true;
+        }
+
+        // Quitte le morceau qui joue pour le morceau en sections `morceau`, fabriqué à la fréquence de la sortie, qui part
+        // `delaiDuDepart` secondes plus loin sur une horloge neuve, sur sa première section et sur les couches voulues du
+        // morceau quitté. Faux, et le morceau en cours continue, si aucun morceau ne joue, si les réglages des couches
+        // manquent (leur marge et leur rampe servent aux sections), ou si le cœur refuse le morceau.
+        public bool ChangerDeMorceau(ReglagesDuMorceauEnSections morceau)
+        {
+            if (lecture == null || Source == null)
+            {
+                Debug.LogError("MORCEAU : aucun morceau ne joue sur " + name + " ; il n'y a rien à changer");
+                return false;
+            }
+            if (morceau == null)
+            {
+                Debug.LogError("MORCEAU : aucun morceau en sections demandé sur " + name);
+                return false;
+            }
+            if (couches == null)
+            {
+                Debug.LogError("MORCEAU : " + morceau.name + " demande les réglages des couches sur " + name + " ; le morceau en cours continue");
+                return false;
+            }
+            MorceauEnSections fabrique;
+            int couchesDeDepart;
+            try
+            {
+                fabrique = MorceauEnSections.Fabriquer(morceau.Recette(), Source.Frequence);
+                couchesDeDepart = plan != null ? plan.CouchesVoulues : couches.CouchesAuDepart();
+            }
+            catch (ArgumentException e)
+            {
+                Debug.LogError("MORCEAU : " + morceau.name + " est refusé (" + e.Message + ") ; le morceau en cours continue");
+                return false;
+            }
+            Quitter();
+            PartirEnSections(morceau, fabrique, couchesDeDepart);
+            NumeroDuMorceau++;
+            return true;
+        }
+
+        // Quitte le morceau en sections pour revenir au morceau des salles, qui repart `delaiDuDepart` secondes plus loin sur
+        // une horloge neuve, sur les couches voulues du morceau quitté. Faux, et rien ne change, quand c'est déjà le morceau
+        // des salles qui joue, ou quand aucun ne joue.
+        public bool RevenirAuMorceauDesSalles()
+        {
+            if (lecture == null || Source == null || ReglagesEnSections == null) return false;
+            int couchesDeDepart = plan != null ? plan.CouchesVoulues : -1;
+            Quitter();
+            PartirSurLesSalles(couchesDeDepart);
+            NumeroDuMorceau++;
+            return true;
+        }
+
+        // Le jeu, qui lit l'horloge recalée, demande la section `section` du morceau en sections : elle s'entendra au
+        // premier début de mesure strictement après l'échantillon lu plus la marge. Rend cet échantillon, ou -1 si rien
+        // n'est programmé (elle s'entend déjà, ou aucun morceau en sections ne joue).
+        public long DemanderLaSection(int section)
+        {
+            if (planDesSections == null) return -1;
+            Actualiser();
+            return planDesSections.Vouloir(section, EchantillonsJoues);
+        }
+
+        // Le morceau qui joue est quitté : ses échantillons joués comptent pour la suite, puis il se tait.
+        void Quitter()
+        {
+            echantillonsDesMorceauxQuittes += EchantillonsJoues;
+            Arreter();
+        }
+
+        // Le morceau des salles part, sur `couchesDeDepart` couches (-1 : celles d'un combo nul).
+        void PartirSurLesSalles(int couchesDeDepart)
+        {
+            int frequence = Source.Frequence;
+            Morceau = MorceauDeSynthese.Fabriquer(reglages.Recette(), frequence);
+            double depart = Source.TempsDsp + reglages.delaiDuDepart;
+            lecture = new LectureDuMorceau(Source, Morceau.Carte, depart);
+            PreparerLesCouches(frequence, couchesDeDepart);
+
+            var pistes = Pistes != null ? Pistes.Couches : new[] { Morceau.Echantillons };
+            Programmer(pistes, c => c == 0 ? "Morceau de synthèse" : "Couche " + PistesDuMorceau.Noms[c], c => "Couche " + PistesDuMorceau.Noms[c], depart);
+        }
+
+        // Le morceau en sections part, sur sa première section et sur `couchesDeDepart` couches.
+        void PartirEnSections(ReglagesDuMorceauEnSections reglagesDuMorceau, MorceauEnSections morceau, int couchesDeDepart)
+        {
+            ReglagesEnSections = reglagesDuMorceau;
+            MorceauEnSections = morceau;
+            Morceau = null;
+            Pistes = null;
+            double depart = Source.TempsDsp + reglages.delaiDuDepart;
+            lecture = new LectureDuMorceau(Source, morceau.Carte, depart);
+            int nombre = PistesDuMorceau.Noms.Count;
+            plan = new CouchesDuMorceau(lecture.Horloge, morceau.TempsParMesure, nombre, Math.Min(couchesDeDepart, nombre), Marge(), Rampe());
+            planDesSections = new SectionsDuMorceau(lecture.Horloge, morceau.TempsParMesure, morceau.Sections.Count, 0, Marge(), Rampe());
+
+            var pistes = new List<float[]>();
+            foreach (var section in morceau.Sections) pistes.AddRange(section.Pistes.Couches);
+            string Nom(int i) => morceau.Sections[i / nombre].Nom + " " + PistesDuMorceau.Noms[i % nombre];
+            Programmer(pistes, Nom, Nom, depart);
+        }
+
+        // Fait un clip par piste, la source de chacune (celle de cet objet pour la première, un enfant nommé pour les
+        // autres) et sa sortie, branche les gains, puis programme toutes les sorties au même instant `depart`.
+        void Programmer(IReadOnlyList<float[]> pistes, Func<int, string> nomDuClip, Func<int, string> nomDeLaSource, double depart)
+        {
+            int frequence = Source.Frequence;
+            for (int i = 0; i < pistes.Count; i++)
+            {
+                var clip = AudioClip.Create(nomDuClip(i), pistes[i].Length, 1, frequence, false);
+                clip.SetData(pistes[i], 0);
+                clips.Add(clip);
+                var audio = SourceNommee(i == 0 ? null : nomDeLaSource(i));
+                audios.Add(audio);
+                sorties.Add(FabriqueDesSorties != null ? FabriqueDesSorties(i, audio) : new SortieAudio(audio));
+            }
+            BrancherLesGains();
+            // Toutes les sources partent ensemble, au même instant de l'horloge audio.
+            for (int i = 0; i < sorties.Count; i++) sorties[i].Programmer(clips[i], depart);
+        }
+
+        // Fabrique les pistes et le plan des couches du morceau des salles, si le morceau en a ; des couches refusées le
+        // laissent à ses tambours seuls.
+        void PreparerLesCouches(int frequence, int couchesDeDepart)
         {
             Pistes = null;
             plan = null;
@@ -170,10 +362,9 @@ namespace Larsen
             try
             {
                 var pistes = CouchesDeSynthese.Fabriquer(couches.Recette(reglages.Recette()), frequence);
-                int tampon = source is ITamponDeMixage t ? t.Tampon : SourceAudioDuJeu.TamponDeLaSortie();
-                long marge = (long)couches.tamponsDAvance * tampon;
-                long rampe = (long)Math.Round(couches.rampeDesCouches * frequence);
-                plan = new CouchesDuMorceau(lecture.Horloge, couches.tempsParMesure, pistes.Couches.Count, couches.CouchesAuDepart(), marge, rampe);
+                int nombre = pistes.Couches.Count;
+                int depart = couchesDeDepart >= 0 ? Math.Min(couchesDeDepart, nombre) : couches.CouchesAuDepart();
+                plan = new CouchesDuMorceau(lecture.Horloge, couches.tempsParMesure, nombre, depart, Marge(), Rampe());
                 Pistes = pistes;
             }
             catch (ArgumentException e)
@@ -183,13 +374,22 @@ namespace Larsen
             }
         }
 
-        // La source de la couche `c` : celle de cet objet pour les tambours, celle d'un objet enfant pour les autres,
-        // fabriqué au premier départ et repris aux suivants.
-        AudioSource SourceDeLaCouche(int c)
+        // Ce que le fil audio a pu mixer au-delà de l'échantillon lu, en échantillons : `tamponsDAvance` tampons de mixage.
+        long Marge()
+        {
+            int tampon = Source is ITamponDeMixage t ? t.Tampon : SourceAudioDuJeu.TamponDeLaSortie();
+            return (long)couches.tamponsDAvance * tampon;
+        }
+
+        // Le passage d'un gain à l'autre, en échantillons.
+        long Rampe() => (long)Math.Round(couches.rampeDesCouches * Source.Frequence);
+
+        // La source de cet objet sans nom, celle de l'objet enfant `nom` sinon, fabriqué au premier départ et repris aux
+        // suivants.
+        AudioSource SourceNommee(string nom)
         {
             var principale = GetComponent<AudioSource>();
-            if (c == 0) return principale;
-            string nom = "Couche " + PistesDuMorceau.Noms[c];
+            if (nom == null) return principale;
             var enfant = transform.Find(nom);
             if (enfant == null)
             {
@@ -203,8 +403,9 @@ namespace Larsen
             return audio;
         }
 
-        // Transmet le plan et le départ au gain de chaque source ; sans plan, les gains se débranchent et laissent
-        // passer le son.
+        // Transmet les plans et le départ au gain de chaque source ; sans plan des couches, les gains se débranchent et
+        // laissent passer le son. Dans un morceau en sections, la source de rang i joue la couche i % couches de la
+        // section i / couches.
         void BrancherLesGains()
         {
             if (plan == null)
@@ -220,7 +421,12 @@ namespace Larsen
                     gains.Add(gain != null ? gain : audio.gameObject.AddComponent<GainDeLaCouche>());
                 }
             }
-            for (int c = 0; c < gains.Count; c++) gains[c].Brancher(plan, c, lecture.Depart);
+            int nombre = plan.NombreDeCouches;
+            for (int i = 0; i < gains.Count; i++)
+            {
+                if (planDesSections != null) gains[i].Brancher(plan, i % nombre, planDesSections, i / nombre, lecture.Depart);
+                else gains[i].Brancher(plan, i, lecture.Depart);
+            }
         }
 
         void Arreter()
@@ -242,7 +448,10 @@ namespace Larsen
             clips.Clear();
             lecture = null;
             plan = null;
+            planDesSections = null;
             Pistes = null;
+            ReglagesEnSections = null;
+            MorceauEnSections = null;
         }
 
         void OnDestroy() => Arreter();

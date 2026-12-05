@@ -1,0 +1,64 @@
+{
+  "triangles": 6608,
+  "sommets": 3742,
+  "maillages": 1,
+  "dimensions_m": [
+    2.411,
+    1.7798,
+    1.8
+  ],
+  "pivot_z_min_m": 0.0,
+  "uv_present": true,
+  "materiaux": [
+    {
+      "nom": "Lourd_AcierFroid",
+      "couleur_rgb": [
+        0.44,
+        0.5,
+        0.57
+      ]
+    },
+    {
+      "nom": "Lourd_BobineCyan",
+      "couleur_rgb": [
+        0.24,
+        0.56,
+        0.68
+      ]
+    },
+    {
+      "nom": "Lourd_FonteArdoise",
+      "couleur_rgb": [
+        0.22,
+        0.27,
+        0.36
+      ]
+    },
+    {
+      "nom": "Lourd_GrilleAmpli",
+      "couleur_rgb": [
+        0.17,
+        0.2,
+        0.24
+      ]
+    },
+    {
+      "nom": "Lourd_RouilleTerne",
+      "couleur_rgb": [
+        0.36,
+        0.29,
+        0.255
+      ]
+    },
+    {
+      "nom": "Lourd_SangleSombre",
+      "couleur_rgb": [
+        0.11,
+        0.13,
+        0.16
+      ]
+    }
+  ],
+  "os": 0,
+  "animations": []
+}
