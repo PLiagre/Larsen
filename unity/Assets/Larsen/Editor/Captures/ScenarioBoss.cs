@@ -32,6 +32,8 @@ namespace Larsen.Captures
     //   - « g-vaincu » : la part du final est vidée : le boss est tombé et son corps a disparu, l'écran de fin dit « Boss vaincu »
     //     sur son panneau, avec la durée du combat et le meilleur combo, sans la ligne des salles ; le bandeau, la barre, le
     //     mot et le panneau des commandes se taisent.
+    // Le mannequin est dans la scène sur les deux premières photos ; dès « b-couplet », chaque photo échoue s'il se voit, ou
+    // le nom au-dessus de lui : l'entrée du boss les a retirés, et rien ne les cache à la main.
     // L'horloge audio est figée sur une sortie muette et le temps du jeu arrêté : le scénario pose l'instant du morceau à la
     // main, par petits pas d'un huitième de temps, une image chacun, et rend au héros toute sa vie après chaque pas. Le boss ne
     // marche pas (sa marche est en secondes de jeu) : il reste à son arrivée. La caméra suit le héros à l'écart où le scénario
@@ -119,10 +121,7 @@ namespace Larsen.Captures
         static IEnumerator Cercle(Camera camera)
         {
             ScenarioEnnemi.MettreLEnnemiDeCote();
-            // Le héros se tient à `DISTANCE_DU_HEROS_M` au sud de l'arrivée du boss, là où la scène pose le mannequin : il le
-            // cacherait sur les photos.
-            var mannequin = UnityEngine.Object.FindFirstObjectByType<Mannequin>();
-            if (mannequin != null) mannequin.gameObject.SetActive(false);
+            // Le mannequin reste dans la scène : c'est l'entrée du boss qui le retire, avec son nom.
             var s = Retrouver();
             VerifierLeCablage(s);
             if (!s.run.Preparer()) throw new InvalidOperationException("la run ne peut pas se jouer : " + s.run.Refus);
@@ -247,6 +246,7 @@ namespace Larsen.Captures
             VerifierLaZone(s, camera, 0, false);
             VerifierLaBarre(s, 0);
             VerifierLeBandeau(s);
+            VerifierQueLeMannequinEstRetire();
             VerifierQueCelaSeVoit(camera, "le boss", s.boss.Corps.transform.position);
             VerifierQueCelaSeVoit(camera, "le héros", s.heros.transform.position);
         }
@@ -265,6 +265,7 @@ namespace Larsen.Captures
             VerifierLaZone(s, camera, 1, false);
             VerifierLaBarre(s, 1);
             VerifierLeBandeau(s);
+            VerifierQueLeMannequinEstRetire();
             VerifierQueCelaSeVoit(camera, "le boss", s.boss.Corps.transform.position);
             VerifierQueCelaSeVoit(camera, "le héros", s.heros.transform.position);
         }
@@ -301,6 +302,7 @@ namespace Larsen.Captures
             if (s.barre.Allumee(1)) throw new InvalidOperationException("la part du refrain est encore allumée pendant le chancellement");
             if (!s.barre.Visible) throw new InvalidOperationException("la barre du boss ne se voit pas pendant le chancellement");
             VerifierLeBandeau(s);
+            VerifierQueLeMannequinEstRetire();
             Cadrer(camera, PointsDuBossEtDuHeros(s));
             foreach (var image in Attendre(IMAGES_DE_POSE)) yield return null;
             VerifierQueCelaSeVoit(camera, "le boss", s.boss.Corps.transform.position);
@@ -323,6 +325,7 @@ namespace Larsen.Captures
             VerifierLaZone(s, camera, 2, true);
             VerifierLaBarre(s, 2);
             VerifierLeBandeau(s);
+            VerifierQueLeMannequinEstRetire();
             VerifierQueCelaSeVoit(camera, "le boss", s.boss.Corps.transform.position);
             VerifierQueCelaSeVoit(camera, "le héros", s.heros.transform.position);
         }
@@ -345,6 +348,7 @@ namespace Larsen.Captures
             foreach (var z in visibles) VerifierQueCelaSeVoit(camera, "la zone « " + z.Nom + " »", new Vector3(z.Attaque.Centre.x, s.boss.arrivee.position.y, z.Attaque.Centre.y));
             VerifierLaBarre(s, 3);
             VerifierLeBandeau(s);
+            VerifierQueLeMannequinEstRetire();
             VerifierQueCelaSeVoit(camera, "le boss", s.boss.Corps.transform.position);
             VerifierQueCelaSeVoit(camera, "le héros", s.heros.transform.position);
         }
@@ -379,6 +383,7 @@ namespace Larsen.Captures
             if (s.barre.Visible) throw new InvalidOperationException("la barre du boss se voit sous l'écran de fin");
             if (s.panneau.Visible || s.panneau.RappelVisible) throw new InvalidOperationException("le panneau des commandes se voit sous l'écran de fin");
             if (s.mots.MotDuBoss.Length != 0) throw new InvalidOperationException("le mot du boss se voit sous l'écran de fin");
+            VerifierQueLeMannequinEstRetire();
         }
 
         // ----- l'horloge, pas à pas -----
@@ -528,6 +533,19 @@ namespace Larsen.Captures
             if (s.barre.Remplissage(phase) <= 0) throw new InvalidOperationException("la part allumée de la barre est vide");
         }
 
+        // Le mannequin de la scène est retiré par l'entrée du boss, avec le nom au-dessus de lui : ni son corps ni sa toile ne
+        // se voient sur une photo du combat. Une scène sans mannequin ne prouve rien.
+        static void VerifierQueLeMannequinEstRetire()
+        {
+            var mannequin = UnityEngine.Object.FindFirstObjectByType<Mannequin>(FindObjectsInactive.Include);
+            if (mannequin == null) throw new InvalidOperationException("la scène n'a pas de mannequin : la photo ne prouve pas qu'il se retire");
+            if (!mannequin.Retire) throw new InvalidOperationException("le boss engagé n'a pas retiré le mannequin");
+            if (mannequin.gameObject.activeInHierarchy) throw new InvalidOperationException("le mannequin se voit pendant le combat du boss");
+            var toile = mannequin.Toile;
+            if (toile != null && toile.enabled && toile.gameObject.activeInHierarchy)
+                throw new InvalidOperationException("le nom du mannequin se voit pendant le combat du boss : « " + mannequin.Ecrit + " »");
+        }
+
         static void VerifierLeBandeau(Scene s)
         {
             s.bandeau.Actualiser();
@@ -596,8 +614,8 @@ namespace Larsen.Captures
             float interdit = s.salle.reglages.rayonDuDepart + rayon + MARGE_DES_CERCLES_M;
             var cercleDuBoss = s.boss.cercle.position;
             var pointDuMot = cercleDuBoss + Vector3.up * s.mots.reglages.hauteurDesMots;
-            // Le nom du mannequin reste affiché sur sa toile, mannequin caché compris : le mot ne se pose pas dessus, pour que
-            // la photo ne montre que le mot et le panneau.
+            // Avant le combat, le nom du mannequin est affiché sur sa toile : le mot ne se pose pas dessus, pour que la photo
+            // montre le mot et le panneau sans les mêler à lui.
             var mannequin = UnityEngine.Object.FindFirstObjectByType<Mannequin>(FindObjectsInactive.Include);
             Rect? texteDuMannequin = mannequin != null && mannequin.Toile != null && mannequin.Toile.enabled ? mannequin.RectangleDuTexte : null;
 

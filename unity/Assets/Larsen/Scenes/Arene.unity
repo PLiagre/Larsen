@@ -3317,6 +3317,7 @@ MonoBehaviour:
   run: {fileID: 2400000003}
   cercle: {fileID: 2900000012}
   arrivee: {fileID: 2900000022}
+  mannequin: {fileID: 1200000006}
 --- !u!1 &2900000011
 GameObject:
   m_ObjectHideFlags: 0

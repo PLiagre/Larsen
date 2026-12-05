@@ -17,7 +17,7 @@ namespace Larsen
     //   - Le cercle du boss, dessiné au sol à la mesure et à la matière froide du cercle de départ de la salle, se voit
     //     tant que la run n'est pas partie et que son lieu choisi a un boss (sans run lue : tant que la salle attend). Y
     //     entrer change de morceau (celui du boss), pose le corps du boss au point d'arrivée, tourné vers le héros, et
-    //     retire le cercle de départ de la salle.
+    //     retire le cercle de départ de la salle ; le mannequin relié se retire avec son nom.
     //     La porte du boss de la run l'engage de même (`Engager`), le cercle caché.
     //   - Chaque lecture (`Synchroniser`) donne au cœur le temps de l'horloge audio, la section que le morceau fait
     //     entendre et le premier temps de la mesure où elle a commencé. Elle passe avant tout appel au cœur, le coup du héros
@@ -41,7 +41,7 @@ namespace Larsen
     //   - Tombé, ses zones s'effacent et son corps disparaît. La durée du combat se compte en échantillons du morceau du
     //     boss, sans ceux passés combat suspendu.
     //   - `Remettre` retire le corps et les zones et revient au morceau du lieu ; le cercle du boss se revoit selon la
-    //     règle. La salle rend son cercle de départ à sa propre remise.
+    //     règle, et le mannequin revient. La salle rend son cercle de départ à sa propre remise.
     // Un premier boss que le cœur refuse est dit au journal (`BOSS : …`), et le cercle ne se montre jamais ; un boss d'un
     // autre lieu refusé est dit de même, et la run qui le nomme est refusée. Tous les chiffres viennent des réglages du
     // boss, de son plan, et des réglages de la salle.
@@ -66,6 +66,8 @@ namespace Larsen
         public Transform cercle;
         [Tooltip("là où le boss arrive, au sol")]
         public Transform arrivee;
+        [Tooltip("le mannequin de l'arène : il se retire avec son nom à l'entrée du boss, et revient à la remise")]
+        public Mannequin mannequin;
 
         // Le héros vient d'entrer dans le cercle : le boss est posé.
         public event Action EstEntre;
@@ -355,6 +357,7 @@ namespace Larsen
             salle.RetirerLeCercle();
             salle.BarreDuBoss = Reglages;
             salle.Reperer(corps.transform);
+            if (mannequin != null) mannequin.Retirer();
             Entrees++;
             EstEntre?.Invoke();
             return true;
@@ -612,6 +615,7 @@ namespace Larsen
             numeroDuMorceau = -1;
             Inclinaison = 0;
             if (engageAuMorceau) horloge.RevenirAuMorceauDuLieu();
+            if (mannequin != null) mannequin.Rendre();
             MontrerLeCercle();
         }
 

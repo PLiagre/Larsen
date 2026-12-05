@@ -482,6 +482,7 @@ namespace Larsen.Tests
                 Assert.That(boss.catalogue, Is.SameAs(AssetDatabase.LoadAssetAtPath<CatalogueDesEnnemis>(CHEMIN_DU_CATALOGUE)), "le boss n'est pas relié au catalogue livré");
                 Assert.That(boss.fichier, Is.SameAs(AssetDatabase.LoadAssetAtPath<TextAsset>(TroisEnnemisTests.CHEMIN_DU_FICHIER_DU_BOSS)), "le boss n'est pas relié au fichier de boss du jeu");
                 Assert.That(boss.morceau, Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDuMorceauEnSections>(SectionsEnSceneTests.CHEMIN_DU_BOSS)), "le boss n'est pas relié au morceau du boss");
+                Assert.That(boss.mannequin, Is.Not.Null.And.SameAs(Dans<Mannequin>(scene)[0]), "le boss n'est pas relié au mannequin de la scène : il resterait dans l'arène pendant le combat");
                 Assert.That(boss.autresBoss, Has.Length.EqualTo(1), "le boss ne relie pas un seul autre boss, le sonneur des Orgues");
                 var sonneur = boss.autresBoss[0];
                 Assert.That(sonneur.fichier, Is.SameAs(AssetDatabase.LoadAssetAtPath<TextAsset>(SonneurTests.CHEMIN_DU_FICHIER)), "le sonneur n'est pas relié à son fichier de boss");

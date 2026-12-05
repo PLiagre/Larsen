@@ -29,6 +29,9 @@ namespace Larsen
     //     rectangle de l'interface.
     //   - Sa toile est posée dans la scène du mannequin, jamais sous lui : confiée à une caméra pour une photo, une toile
     //     hérite de l'échelle de son parent, et le texte ne serait plus où il est calculé.
+    //   - Face au boss, il se retire (`Retirer`) : son objet s'éteint (il ne se voit plus, ne se touche plus, ne bloque
+    //     plus) et la toile de son nom aussi, qui n'est pas son enfant. `Rendre` le rallume et réécrit son nom, comme la
+    //     relance ; un mannequin déjà éteint par ailleurs au moment du retrait n'est pas rallumé.
     // Taille, hauteur et couleur viennent des réglages du héros posés sur le mannequin ; sans eux, la toile n'est
     // fabriquée qu'au premier coup, avec le réglage du héros qui frappe.
     // Après la caméra du héros, qui suit dans son LateUpdate à l'ordre par défaut.
@@ -58,8 +61,13 @@ namespace Larsen
         EmplacementsDuHeros emplacements;
         CarteDuButin carte;
         readonly List<Rect> interfaceDeLEcran = new List<Rect>();
+        // Retiré face au boss, et s'il était allumé au moment du retrait.
+        bool retire;
+        bool allumeAuRetrait;
 
         public int CoupsRecus { get; private set; }
+        // Vrai entre `Retirer` et `Rendre` : le boss est dans l'arène.
+        public bool Retire => retire;
         // Les dégâts reçus, en tout et au dernier coup : le mannequin ne meurt pas, il les compte.
         public float DegatsRecus { get; private set; }
         public float DerniersDegats { get; private set; }
@@ -151,6 +159,29 @@ namespace Larsen
             if (reglages != null) Fabriquer(reglages);
             Ecrire(Trace(0, 0, null));
             Placer();
+        }
+
+        // Le boss entre : le mannequin s'éteint, et la toile de son nom avec lui. Il note s'il était allumé, pour que `Rendre`
+        // ne rallume pas un mannequin éteint par ailleurs. Rien s'il est déjà retiré.
+        public void Retirer()
+        {
+            if (retire) return;
+            retire = true;
+            allumeAuRetrait = gameObject.activeSelf;
+            if (toile != null) toile.SetActive(false);
+            gameObject.SetActive(false);
+        }
+
+        // Le boss est remis : le mannequin se rallume s'il l'était au retrait, sa toile aussi, et son nom est réécrit, les
+        // compteurs à zéro. Rien s'il n'est pas retiré.
+        public void Rendre()
+        {
+            if (!retire) return;
+            retire = false;
+            if (!allumeAuRetrait) return;
+            gameObject.SetActive(true);
+            if (toile != null) toile.SetActive(true);
+            Remettre();
         }
 
         // S'abonne à la relance de la même scène que le mannequin, une seule fois ; se désabonne de celle d'avant.

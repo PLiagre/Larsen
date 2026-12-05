@@ -742,6 +742,13 @@ ne juge le coup, la trace n'en dit rien de plus (« 1 coup · dernier : 10 »). 
 relance remet les compteurs à zéro et réécrit le nom. Le texte est fabriqué au
 démarrage du jeu, jamais dans la scène en édition.
 
+**Face à un boss, le mannequin se retire.** À l'image où un boss est engagé, par
+son cercle ou par la porte de la run, à la fonderie comme aux Orgues, le mannequin
+s'éteint avec son nom (`Mannequin.Retirer`) : il ne se voit plus, ne se touche
+plus et ne bloque plus. La remise du boss, donc la relance, le rallume et réécrit
+son nom (`Mannequin.Rendre`) ; un mannequin éteint par ailleurs au moment du
+retrait reste éteint. En salle, il reste où il est.
+
 Le texte se pose au plus près de son point (à `hauteurDuTexteDuMannequin` au-dessus
 du mannequin), dans l'écran et hors des rectangles de l'interface qui se montrent :
 le panneau des commandes entier quand il est affiché, son seul rappel de la pause
@@ -2620,7 +2627,9 @@ attaque, ni un temps, ni une phase.
   - le corps du boss est posé à son arrivée, au nord, en (0 ; 6,5), tourné vers
     le héros ;
   - le cercle de départ de la salle est retiré : il ne se voit plus et n'ouvre
-    plus la salle, jusqu'à la remise de la salle.
+    plus la salle, jusqu'à la remise de la salle ;
+  - le mannequin se retire avec son nom (« Le héros ») ; la remise du boss le rend.
+  La porte du boss de la run fait de même.
   
   Si le morceau ne peut pas changer, rien ne se passe. Sans run, le héros ne porte
   rien : le morceau du boss n'ouvre que les deux couches d'un héros sans objet.
@@ -2743,9 +2752,6 @@ et sont à revoir manette en main :
   une fenêtre plus petite, le panneau prend plus de place et le mot se cache plus
   souvent, là où il se montrait avant.
 
-Le boss marche droit sur le héros, et glisse le long du mannequin s'il le
-rencontre.
-
 ### Les preuves du boss en scène
 
 Les tests EditMode `Larsen.Tests`, joués par le passage du PC. Ils se jouent dans
@@ -2838,6 +2844,12 @@ l'échantillon près, le combo, la salle, la run du jeu, le boss livré.
     commandes entier ; la liste d'avant, qui ne portait que le rappel, l'y pose à
     chaque taille ;
   - l'écran de fin s'ouvre en « Boss vaincu » et passe par la relance.
+- `MannequinFaceAuBossTests`, dans la scène de la run avec un mannequin relié au
+  boss : il est là avant le combat ; à l'instant où le boss entre, par le cercle
+  comme par la porte, à la fonderie comme aux Orgues, il ne se voit plus, ne se
+  touche plus, et son nom non plus ; la relance le rend, son nom réécrit ; en
+  salle, il reste. Rouge d'abord : un boss sans mannequin relié le laisse avec son
+  nom, et le contrôle le voit.
 - `BandeauDeLAreneTests`, `PanneauDesCommandesTests`, `RelanceTests`,
   `PlaceDesEcransDeLaRunTests`, `CouleurDuDangerTests`, `AreneTests`,
   `IntegrationStudioTests` : chacun dans sa section.
@@ -2855,7 +2867,9 @@ La capture `-larsenScenario boss`, regardée à l'œil : huit photos.
 - « f-final » : deux zones ensemble.
 - « g-vaincu » : « Boss vaincu », la durée du combat et le meilleur combo.
 
-Chaque photo échoue si ce qu'elle montre n'est pas vrai. Le chancellement est
+Chaque photo échoue si ce qu'elle montre n'est pas vrai. Le mannequin n'est jamais
+caché à la main : il est sur les deux premières photos, et dès « b-couplet », chaque
+photo échoue s'il se voit, ou son nom. Le chancellement est
 photographié à la fin du refrain : après le final, le boss tombe.
 
 ### Le sonneur
