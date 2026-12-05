@@ -1,0 +1,64 @@
+{
+  "triangles": 3420,
+  "sommets": 2036,
+  "maillages": 3,
+  "dimensions_m": [
+    3.0,
+    0.84,
+    3.2
+  ],
+  "pivot_z_min_m": 0.0,
+  "uv_present": true,
+  "materiaux": [
+    {
+      "nom": "AcierArdoise",
+      "couleur_rgb": [
+        0.2,
+        0.25,
+        0.33
+      ]
+    },
+    {
+      "nom": "AcierForgeClair",
+      "couleur_rgb": [
+        0.33,
+        0.41,
+        0.51
+      ]
+    },
+    {
+      "nom": "CablageTorsade",
+      "couleur_rgb": [
+        0.13,
+        0.16,
+        0.2
+      ]
+    },
+    {
+      "nom": "FerVieilliPatine",
+      "couleur_rgb": [
+        0.18,
+        0.155,
+        0.14
+      ]
+    },
+    {
+      "nom": "GrilleAnthracite",
+      "couleur_rgb": [
+        0.09,
+        0.1,
+        0.12
+      ]
+    },
+    {
+      "nom": "RunesBleuGlacier",
+      "couleur_rgb": [
+        0.42,
+        0.78,
+        0.98
+      ]
+    }
+  ],
+  "os": 0,
+  "animations": []
+}
