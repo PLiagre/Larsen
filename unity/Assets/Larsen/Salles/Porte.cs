@@ -12,7 +12,12 @@ namespace Larsen
 
         public bool Ouverte { get; private set; }
 
-        // Ouvre la porte : son corps et son rendu s'éteignent. Déjà ouverte, rien ne change.
+        // Vrai quand un modèle posé sous la porte la montre à la place de son pan de mur : fermée, son propre rendu reste
+        // éteint et seuls ceux de ses enfants reviennent. Son corps ne change pas.
+        public bool FormeSimpleCachee { get; set; }
+
+        // Ouvre la porte : son corps et tous ses rendus, ceux de ses enfants compris, s'éteignent. Déjà ouverte, rien ne
+        // change.
         public void Ouvrir()
         {
             Ouverte = true;
@@ -20,12 +25,14 @@ namespace Larsen
             foreach (var rendu in GetComponentsInChildren<Renderer>(true)) rendu.enabled = false;
         }
 
-        // Referme la porte : son corps et son rendu reviennent. Déjà fermée, rien ne change.
+        // Referme la porte : son corps et ses rendus reviennent, sauf son propre rendu quand sa forme simple est cachée.
+        // Déjà fermée, rien ne change.
         public void Fermer()
         {
             Ouverte = false;
             foreach (var corps in GetComponents<Collider>()) corps.enabled = true;
-            foreach (var rendu in GetComponentsInChildren<Renderer>(true)) rendu.enabled = true;
+            foreach (var rendu in GetComponentsInChildren<Renderer>(true))
+                rendu.enabled = !(FormeSimpleCachee && rendu.gameObject == gameObject);
         }
 
         // Vrai si la porte est ouverte et que `position` est passée au-delà de sa face extérieure, dans sa largeur.

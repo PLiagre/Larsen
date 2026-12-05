@@ -151,7 +151,7 @@ namespace Larsen
 
         // Un rectangle plat dans le plan XZ, normales vers le haut, de x = −`demiLargeur` à +`demiLargeur` et de z = 0 à
         // `longueur` : son origine est le départ du couloir.
-        static Mesh FabriquerLeRectangle(float demiLargeur, float longueur)
+        internal static Mesh FabriquerLeRectangle(float demiLargeur, float longueur)
         {
             var sommets = new List<Vector3>();
             var normales = new List<Vector3>();
@@ -161,7 +161,7 @@ namespace Larsen
         }
 
         // Le cadre du couloir : quatre bandes de `epaisseur` de large, à l'intérieur de son rectangle.
-        static Mesh FabriquerLeCadre(float demiLargeur, float longueur, float epaisseur)
+        internal static Mesh FabriquerLeCadre(float demiLargeur, float longueur, float epaisseur)
         {
             var sommets = new List<Vector3>();
             var normales = new List<Vector3>();
@@ -210,7 +210,7 @@ namespace Larsen
 
         // Un anneau plat dans le plan XZ, normales vers le haut : deux sommets par segment (le bord extérieur et le
         // bord intérieur), deux triangles par pan, dans le sens des aiguilles d'une montre vu d'en haut.
-        static Mesh FabriquerLeContour(int segments, float exterieur, float interieur)
+        internal static Mesh FabriquerLeContour(int segments, float exterieur, float interieur)
         {
             var sommets = new List<Vector3>();
             var normales = new List<Vector3>();
@@ -240,7 +240,7 @@ namespace Larsen
 
         // Un disque plat dans le plan XZ, normales vers le haut : le centre (sommet 0) et un sommet par segment, un
         // triangle par pan, dans le sens des aiguilles d'une montre vu d'en haut.
-        static Mesh FabriquerLeRemplissage(int segments, float rayon)
+        internal static Mesh FabriquerLeRemplissage(int segments, float rayon)
         {
             var sommets = new List<Vector3> { Vector3.zero };
             var normales = new List<Vector3> { Vector3.up };

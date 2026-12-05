@@ -10,11 +10,12 @@ Chaque zone a ses règles et ses pièges, chargés quand on y travaille :
 ## Où en est le dépôt
 
 Le dépôt porte la vision, la feuille de route, la chaîne de Forge copiée
-puis adaptée, et un projet Unity vide : une arène nue, la capture et le
-build que la chaîne appelle, leurs tests. La chaîne est branchée et mène
-l'étape 0 : le code du jeu arrive par ses lots. Ce qui est posé sur le VPS
-et sur le PC, et ce qui reste au propriétaire, est dans [CAP.md](CAP.md),
-section « La mise en place ».
+puis adaptée, et le jeu entier en ébauche : le combat, le butin, la run, deux
+lieux et leurs boss, trois armes, en formes simples et en sons de synthèse.
+La chaîne mène maintenant la finition d'une tranche, sans rien ajouter au
+jeu : [CAP.md](CAP.md), sections « Rien de neuf avant la tranche tenue » et
+« La finition ». Ce qui est posé sur le VPS et sur le PC, et ce qui reste au
+propriétaire, est dans sa section « La mise en place ».
 
 ## Tester
 

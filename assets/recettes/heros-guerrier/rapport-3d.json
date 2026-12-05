@@ -1,0 +1,56 @@
+{
+  "triangles": 6448,
+  "sommets": 3596,
+  "maillages": 1,
+  "dimensions_m": [
+    1.1361,
+    0.7395,
+    2.0
+  ],
+  "pivot_z_min_m": 0.0,
+  "uv_present": true,
+  "materiaux": [
+    {
+      "nom": "Heros_AcierNordique",
+      "couleur_rgb": [
+        0.52,
+        0.64,
+        0.74
+      ]
+    },
+    {
+      "nom": "Heros_AcierSombre",
+      "couleur_rgb": [
+        0.24,
+        0.29,
+        0.35
+      ]
+    },
+    {
+      "nom": "Heros_FerOxyde",
+      "couleur_rgb": [
+        0.34,
+        0.3,
+        0.28
+      ]
+    },
+    {
+      "nom": "Heros_TissuNordique",
+      "couleur_rgb": [
+        0.14,
+        0.18,
+        0.24
+      ]
+    },
+    {
+      "nom": "Heros_VeineGlacier",
+      "couleur_rgb": [
+        0.45,
+        0.85,
+        1.0
+      ]
+    }
+  ],
+  "os": 0,
+  "animations": []
+}

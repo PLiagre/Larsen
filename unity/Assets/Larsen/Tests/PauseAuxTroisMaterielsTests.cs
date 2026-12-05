@@ -452,6 +452,7 @@ namespace Larsen.Tests
             materiel = "manette";
             Ouvrir("Start", manette.startButton);
             Presser("croix haut", manette.dpad.up, () => SurLaLigne(LigneDeLEcran.Quitter), "ne monte pas à « Quitter le jeu »");
+            Presser("croix haut", manette.dpad.up, () => SurLaLigne(LigneDeLEcran.Repertoire), "ne monte pas à « Répertoire »");
             Presser("croix haut", manette.dpad.up, () => SurLaLigne(LigneDeLEcran.CommandesEtRegles), "ne monte pas à « Commandes et règles »");
             Presser("bouton du bas", manette.buttonSouth, PageOuverte, "n'ouvre pas la page des commandes");
             Presser("bouton de droite", manette.buttonEast, PageRefermee, "ne referme pas la page, ou ferme la pause");

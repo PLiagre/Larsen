@@ -863,3 +863,81 @@ def test_validation_cto_puis_proprietaire_et_blocage_apres_echecs(tmp_path):
     assert "fusion_auto" not in gh.noms_des_gestes()
 
 
+
+
+def test_un_asset_bloque_passe_au_cto_qui_relance_fait_attendre_ou_abandonne(projet_studio, tmp_path):
+    """Un asset arrêté n'appelle jamais le propriétaire : le CTO le relance avec
+    une consigne (Neon reprend, compte de corrections remis à zéro, base fusionnée),
+    le fait attendre (regardé de nouveau après `ATTENTE_CTO`), ou l'abandonne."""
+    gh = FauxGitHub()
+    depot = FauxDepot(tmp_path / "depot")
+    depot.gh = gh
+    gh.ajouter_issue(50, "Masse de ferraille", etiquettes=("asset", "bloque", "3d", "pc"),
+                     corps="Identifiant : `masse`")
+    gh.issues_[50]["comments"].append({"body": "Neon a arrêté : test Unity rouge sur master.\n"
+                                       + studio.marque_studio(etat=studio.BLOQUE, raison="test Unity rouge",
+                                                              session="conv-masse"),
+                                       "author": {"login": "moi"}})
+    marques_pr = [studio.marque_studio(etat=studio.ECHEC_CONTROLE, recette="assets/recettes/masse",
+                                       fautes=["Unity EditMode en échec"], session="conv-masse")] * 3
+    gh.ajouter_pr(400, "asset/50-masse-de-ferraille", commentaires=marques_pr)
+
+    horloge = [MAINTENANT]
+    agents = AgentsMixtes(
+        {"sortie": {"decision": "attendre", "consigne": "", "pourquoi": "le test est rouge sur master"}},
+        {"sortie": {"decision": "relancer", "consigne": "Rejoue la recette : le test est réparé sur master.",
+                    "pourquoi": "réparé"}},
+        {"conversation_id": "conv-masse",
+         "sortie": {"etat": "pret_execution", "dossier_recette": "assets/recettes/masse",
+                    "resume": "Recette rejouée.", "execution_pc": True}},
+    )
+    ps = studio.PiloteStudio(projet_studio, gh, depot, journal=tmp_path / "studio.jsonl",
+                             executeur_agents=agents, maintenant=lambda: horloge[0], seul=50)
+
+    # Le CTO fait attendre : l'asset reste bloqué, sans mention du propriétaire.
+    ps.tour()
+    assert agents.appels[0]["outil"] == "claude" and agents.appels[0]["lecture_seule"]
+    assert "test Unity rouge" in agents.appels[0]["consigne"]
+    assert "bloque" in gh.etiquettes(50)
+    assert "@moi" not in gh.dits(50)
+    ps.tour()
+    assert len(agents.appels) == 1, "une attente décidée n'est pas redemandée avant son terme"
+
+    # L'attente échue, le CTO relance : Neon reprend sa session avec la consigne, base fusionnée,
+    # et les trois échecs d'avant ne le rebloquent pas.
+    horloge[0] = MAINTENANT + studio.PiloteStudio.ATTENTE_CTO
+    ps.tour()
+    assert "en-cours" in gh.etiquettes(50) and "bloque" not in gh.etiquettes(50)
+    ps.tour()
+    neon = agents.appels[2]
+    assert neon["outil"] == "antigravity" and neon["conversation"] == "conv-masse"
+    assert "le test est réparé sur master" in neon["consigne"]
+    assert ("fusionner_base",) in depot.gestes
+    assert ("lancer_workflow", "asset-pc.yml",
+            {"issue": "50", "chantier": "asset-pc", "recette": "assets/recettes/masse"}) in gh.gestes
+
+    # Un abandon ferme l'issue et sa PR.
+    gh.ajouter_issue(51, "Vieux décor", etiquettes=("asset", "bloque", "3d", "pc"))
+    gh.ajouter_pr(401, "asset/51-vieux-decor")
+    ps2 = studio.PiloteStudio(projet_studio, gh, depot, journal=tmp_path / "studio2.jsonl",
+                              executeur_agents=AgentsMixtes({"sortie": {"decision": "abandonner", "consigne": "",
+                                                                        "pourquoi": "hors vision"}}),
+                              maintenant=lambda: MAINTENANT, seul=51)
+    ps2.tour()
+    assert gh.issue(51)["state"] == "CLOSED"
+    assert ("fermer_pr", 401) in [g[:2] for g in gh.gestes]
+
+
+def test_un_asset_bloque_occupe_sa_place_dans_le_plafond_de_l_audit(projet_studio, tmp_path):
+    gh = FauxGitHub()
+    depot = FauxDepot(tmp_path / "depot")
+    depot.gh = gh
+    for n in (60, 61, 62):
+        gh.ajouter_issue(n, f"Asset {n}", etiquettes=("asset", "bloque", "son", "pc"))
+        gh.issues_[n]["comments"].append({"body": studio.marque_studio(
+            etat=studio.DECISION_CTO, decision="attendre", quand=MAINTENANT.isoformat()), "author": {"login": "moi"}})
+    agents = AgentsAgy()
+    ps = studio.PiloteStudio(projet_studio, gh, depot, journal=tmp_path / "studio.jsonl",
+                             executeur_agents=agents, maintenant=lambda: MAINTENANT)
+    ps.tour()
+    assert not agents.appels, "trois assets bloqués remplissent le plafond : pas d'audit"

@@ -1,0 +1,8 @@
+# Série 2, salle 3 : le tireur et le lourd mêlés. Six ennemis en trois vagues.
+# Une vague part « apres » tant de temps du morceau depuis la précédente (depuis
+# l'ouverture de la salle pour la première), ou dès qu'il reste au plus « restants »
+# ennemis : la première des deux. La première vague n'entre que par le nord : les
+# entrées du sud, plus proches du cercle de départ, servent aux vagues suivantes.
+vague apres 8 : tireur@nord-ouest lourd@nord-est
+vague apres 24 restants 1 : lourd@sud-est tireur@sud-ouest
+vague apres 28 restants 1 : lourd@nord-est tireur@nord-ouest

@@ -59,7 +59,9 @@ namespace Larsen.Tests
         }
 
         // La salle au texte `texte`, jugée avec `reglages`, posée aux mesures de la première scène décalées de `ailleurs`.
-        public SalleLivreeEnEssai(string texte, ReglagesDeLaSalle reglages, Vector3 ailleurs)
+        // Avec un `tempo` positif, le morceau des salles joue à ce tempo (sa copie des réglages du temps le prend) : une salle
+        // d'un autre lieu se juge au tempo de son morceau. Sans lui, le tempo est celui des réglages livrés.
+        public SalleLivreeEnEssai(string texte, ReglagesDeLaSalle reglages, Vector3 ailleurs, double tempo = 0)
         {
             Vector3 depart = default;
             Vector3 departDuHeros = default;
@@ -116,6 +118,7 @@ namespace Larsen.Tests
 
             var reglagesDuHeros = Poser(HerosTests.ReglageLivre());
             var temps = Poser(HorlogeDuMorceauTests.ReglagesLivres());
+            if (tempo > 0) temps.tempo = (float)tempo;
             var couches = Poser(CouchesEnSceneTests.CouchesLivrees());
             DureeDUnTemps = 60.0 / temps.tempo;
 
