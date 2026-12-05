@@ -187,6 +187,9 @@ l'environnement via `py -m atelier studio-veille`.
 - **Mettre en pause la chaîne secondaire seule** : dans GitHub → Settings →
   Variables → Actions, poser `STUDIO_ACTIF = non` (ou `actif = false` dans
   `[studio]` d'`atelier.toml`). La chaîne de code continue normalement.
+- **Tout mettre en pause** : la fenêtre `pc\Disponibilite.cmd` bascule
+  `CHAINE_ACTIVE`, `STUDIO_ACTIF` et `PC_ACTIF`, une par une ou toutes
+  ensemble.
 - **Lancer un audit ou un asset précis à la main** :
   ```bash
   python3 -m atelier studio --auditer

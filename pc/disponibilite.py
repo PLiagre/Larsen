@@ -1,4 +1,4 @@
-"""La disponibilité du PC pour la chaîne, en une fenêtre.
+"""Les pauses des chaînes et la disponibilité du PC, en une fenêtre.
 
     py pc\\disponibilite.py        (ou pc\\Disponibilite.cmd)
 
@@ -7,11 +7,16 @@ Unity, Blender), les services des runners du PC (`pc-larsen`, `pc-larsen-2`) et
 s'ils ont un travail en cours.
 
 Ce qu'elle fait :
-- l'interrupteur de la chaîne : la variable d'Actions `PC_ACTIF` du dépôt,
-  que le pilote du VPS et les workflows du PC lisent (docs/WORKFLOW.md). Sur
-  « non », aucun lot `pc` ne part, ni le build de nuit, ni Unity sur une
-  poussée. La même variable se bascule dans GitHub (Settings → Secrets and
-  variables → Actions → Variables), du téléphone aussi ;
+- trois interrupteurs, trois variables d'Actions du dépôt que le VPS lit à
+  chaque tour (docs/WORKFLOW.md) ; seul « non » met en pause :
+  - `CHAINE_ACTIVE` : la chaîne principale. Le pilote ne fait plus rien, ni
+    lot neuf ni pas d'un lot en cours ; un agent déjà parti finit le sien ;
+  - `STUDIO_ACTIF` : la chaîne secondaire des assets (docs/STUDIO.md) ;
+  - `PC_ACTIF` : le PC. Aucun lot ni asset `pc` ne part, ni le build de
+    nuit, ni Unity sur une poussée ; le VPS continue ;
+  et un bouton qui met tout en pause, ou reprend tout. Les mêmes variables se
+  basculent dans GitHub (Settings → Secrets and variables → Actions →
+  Variables), du téléphone aussi ;
 - le mode discret : Python, Unity et Blender passent en priorité basse, que
   la charge vienne de la chaîne ou de tests lancés à la main : le PC reste
   fluide, le travail va seulement moins vite quand on s'en sert ;
@@ -36,6 +41,14 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parents[1]
 VARIABLE = "PC_ACTIF"
+# Les interrupteurs, dans l'ordre de la fenêtre : (variable, nom, ce que fait
+# la pause). Les noms des variables sont ceux que lisent atelier/github.py et
+# atelier/studio.py.
+INTERRUPTEURS = (
+    ("CHAINE_ACTIVE", "La chaîne", "aucun lot n'avance, ni neuf ni en cours"),
+    ("STUDIO_ACTIF", "Le studio", "aucun asset n'avance"),
+    (VARIABLE, "Le PC", "aucun lot pc, ni build de nuit, ni Unity sur poussée"),
+)
 DEPOT_PAR_DEFAUT = "PLiagre/Larsen"
 RUNNER = re.compile(r"actions\.runner\.[\w.\-]+")
 ETATS = ("RUNNING", "STOPPED", "START_PENDING", "STOP_PENDING", "PAUSED", "PAUSE_PENDING", "CONTINUE_PENDING")
@@ -94,11 +107,14 @@ def a_baisser(classe: int) -> bool:
     return classe in (NORMAL, ABOVE_NORMAL, HIGH)
 
 
-def noms_des_services(sortie_sc: str) -> list[str]:
-    """Les services des runners dans la liste de `sc query state= all`, une
-    fois chacun, triés. Cherchés par leur nom, qui ne se traduit pas : les
-    libellés de `sc` le sont."""
-    return sorted(set(RUNNER.findall(sortie_sc)))
+def noms_des_services(sortie_sc: str, depot: str) -> list[str]:
+    """Les services des runners du dépôt dans la liste de `sc query state= all`,
+    une fois chacun, triés. Cherchés par leur nom, qui ne se traduit pas : les
+    libellés de `sc` le sont. Le nom porte le dépôt (`actions.runner.<compte>-
+    <dépôt>.<runner>`) : les runners d'un autre projet du même PC ne se
+    montrent ni ne s'arrêtent ici."""
+    prefixe = f"actions.runner.{depot.replace('/', '-')}."
+    return sorted({nom for nom in RUNNER.findall(sortie_sc) if nom.startswith(prefixe)})
 
 
 def nom_court(service: str) -> str:
@@ -130,6 +146,12 @@ def etat_du_service(sortie_sc: str) -> str | None:
         if re.search(rf"\b{etat}\b", sortie_sc):
             return etat
     return None
+
+
+def geste_global(valeurs: dict[str, str | None]) -> str:
+    """Ce que pose le bouton de toutes les pauses : « non » partout tant qu'un
+    interrupteur n'est pas en pause (illisible compris), sinon « oui » partout."""
+    return "oui" if valeurs and all(v == "non" for v in valeurs.values()) else "non"
 
 
 def depot_du_projet(racine: Path = RACINE) -> str:
@@ -194,7 +216,7 @@ def rabaisser(pid: int) -> bool:
         noyau.CloseHandle(poignee)
 
 
-def releve(discret: bool) -> dict:
+def releve(discret: bool, depot: str) -> dict:
     """Un instantané : ce qui tourne, les services des runners avec l'état
     de chacun, et — en mode discret — ce qu'on vient de rabaisser."""
     _, liste, _ = _lancer(["tasklist", "/FO", "CSV", "/NH"], 15)
@@ -203,21 +225,30 @@ def releve(discret: bool) -> dict:
     if discret:
         moi = os.getpid()
         rabaisses = sum(rabaisser(pid) for pids in familles.values() for pid in pids if pid != moi)
-    noms = noms_des_services(_lancer(["sc", "query", "state=", "all"], 15)[1])
+    noms = noms_des_services(_lancer(["sc", "query", "state=", "all"], 15)[1], depot)
     services = {nom: etat_du_service(_lancer(["sc", "query", nom], 15)[1]) for nom in noms}
     return {"familles": {k: len(v) for k, v in familles.items()}, "travail": en_travail,
             "services": services, "rabaisses": rabaisses}
 
 
-def variable_de_la_chaine(depot: str) -> str | None:
-    code, sortie, erreur = _lancer(["gh", "api", f"repos/{depot}/actions/variables/{VARIABLE}", "--jq", ".value"])
+def lire_la_variable(depot: str, nom: str) -> str | None:
+    code, sortie, erreur = _lancer(["gh", "api", f"repos/{depot}/actions/variables/{nom}", "--jq", ".value"])
     return valeur_de_la_variable(code, sortie, erreur)
 
 
-def poser_la_variable(depot: str, valeur: str) -> str | None:
+def lire_les_interrupteurs(depot: str) -> dict[str, str | None]:
+    return {nom: lire_la_variable(depot, nom) for nom, _, _ in INTERRUPTEURS}
+
+
+def poser_la_variable(depot: str, nom: str, valeur: str) -> str | None:
     """Rien si c'est fait, sinon pourquoi."""
-    code, _, erreur = _lancer(["gh", "variable", "set", VARIABLE, "--body", valeur, "-R", depot])
+    code, _, erreur = _lancer(["gh", "variable", "set", nom, "--body", valeur, "-R", depot])
     return None if code == 0 else (erreur.strip() or "gh a échoué")[:300]
+
+
+def poser_les_variables(depot: str, valeurs: dict[str, str]) -> dict[str, str | None]:
+    """Chaque variable posée : pour chacune, rien si c'est fait, sinon pourquoi."""
+    return {nom: poser_la_variable(depot, nom, valeur) for nom, valeur in valeurs.items()}
 
 
 def commander_les_services(verbe: str, noms: list[str]) -> str | None:
@@ -241,13 +272,13 @@ def fenetre() -> int:
 
     depot = depot_du_projet()
     racine = tk.Tk()
-    racine.title("Larsen — disponibilité du PC")
+    racine.title("Larsen — les chaînes et le PC")
     racine.resizable(False, False)
     cadre = ttk.Frame(racine, padding=14)
     cadre.grid()
 
     recus: "queue.Queue[tuple[str, object]]" = queue.Queue()
-    etat = {"services": {}, "travail": False, "variable": None,
+    etat = {"services": {}, "travail": False, "variables": {nom: None for nom, _, _ in INTERRUPTEURS},
             "mesure": False, "variable_en_cours": False}
     discret = tk.BooleanVar(value=False)
 
@@ -264,27 +295,37 @@ def fenetre() -> int:
     texte_charge.grid(row=0, column=2, sticky="w", padx=(8, 0))
     v_lourds = ligne(1, "Ce qui tourne")
     v_runner = ligne(2, "Les runners")
-    v_chaine = ligne(3, "La chaîne")
     v_message = ttk.Label(cadre, text="", foreground="#a33", wraplength=480, justify="left")
 
+    # Un interrupteur par ligne : son état, et le bouton qui le bascule.
+    lignes_pause: dict[str, tuple[ttk.Label, ttk.Button]] = {}
+    for rang, (nom, titre, _) in enumerate(INTERRUPTEURS, start=3):
+        ttk.Label(cadre, text=titre, font=("Segoe UI", 9, "bold")).grid(row=rang, column=0, sticky="nw", pady=(8, 0))
+        texte = ttk.Label(cadre, text="…", wraplength=330, justify="left")
+        texte.grid(row=rang, column=1, sticky="w", padx=(12, 0), pady=(8, 0))
+        bouton = ttk.Button(cadre, text="…", width=10)
+        bouton.grid(row=rang, column=2, sticky="e", padx=(8, 0), pady=(8, 0))
+        lignes_pause[nom] = (texte, bouton)
+    rang = 3 + len(INTERRUPTEURS)
+
     boutons = ttk.Frame(cadre)
-    boutons.grid(row=4, column=0, columnspan=3, sticky="w", pady=(12, 0))
-    b_chaine = ttk.Button(boutons, text="…")
-    b_chaine.grid(row=0, column=0, padx=(0, 8))
+    boutons.grid(row=rang, column=0, columnspan=3, sticky="w", pady=(12, 0))
+    b_tout = ttk.Button(boutons, text="…")
+    b_tout.grid(row=0, column=0, padx=(0, 8))
     b_service = ttk.Button(boutons, text="…")
     b_service.grid(row=0, column=1, padx=(0, 8))
     ttk.Checkbutton(cadre, text="Mode discret : Python, Unity et Blender en priorité basse "
                                 "(le jeu lancé par Jouer.cmd s'en ressent)",
-                    variable=discret).grid(row=5, column=0, columnspan=3, sticky="w", pady=(10, 0))
+                    variable=discret).grid(row=rang + 1, column=0, columnspan=3, sticky="w", pady=(10, 0))
     liens = ttk.Frame(cadre)
-    liens.grid(row=6, column=0, columnspan=3, sticky="w", pady=(10, 0))
+    liens.grid(row=rang + 2, column=0, columnspan=3, sticky="w", pady=(10, 0))
     ttk.Button(liens, text="Runners sur GitHub",
                command=lambda: webbrowser.open(f"https://github.com/{depot}/settings/actions/runners")
                ).grid(row=0, column=0, padx=(0, 8))
     ttk.Button(liens, text="Variables sur GitHub",
                command=lambda: webbrowser.open(f"https://github.com/{depot}/settings/variables/actions")
                ).grid(row=0, column=1)
-    v_message.grid(row=7, column=0, columnspan=3, sticky="w", pady=(8, 0))
+    v_message.grid(row=rang + 3, column=0, columnspan=3, sticky="w", pady=(8, 0))
 
     def dire(texte: str) -> None:
         v_message.config(text=texte)
@@ -303,19 +344,34 @@ def fenetre() -> int:
         if etat["mesure"]:
             return
         etat["mesure"] = True
-        en_fil("releve", lambda: releve(discret.get()))
+        en_fil("releve", lambda: releve(discret.get(), depot))
 
     def lire_variable() -> None:
         if etat["variable_en_cours"]:
             return
         etat["variable_en_cours"] = True
-        en_fil("variable", lambda: variable_de_la_chaine(depot))
+        en_fil("variable", lambda: lire_les_interrupteurs(depot))
 
-    def basculer_la_chaine() -> None:
-        voulu = "oui" if etat["variable"] == "non" else "non"
-        b_chaine.state(["disabled"])
-        dire(f"{VARIABLE} → {voulu}…")
-        en_fil("pose", lambda: (voulu, poser_la_variable(depot, voulu)))
+    def tous_les_boutons(actifs: bool) -> None:
+        for _, bouton in lignes_pause.values():
+            bouton.state(["!disabled"] if actifs else ["disabled"])
+        b_tout.state(["!disabled"] if actifs else ["disabled"])
+
+    def poser(valeurs: dict[str, str]) -> None:
+        tous_les_boutons(False)
+        dire(" · ".join(f"{nom} → {v}" for nom, v in valeurs.items()) + "…")
+        en_fil("pose", lambda: (valeurs, poser_les_variables(depot, valeurs)))
+
+    def basculer(nom: str) -> None:
+        poser({nom: "oui" if etat["variables"][nom] == "non" else "non"})
+
+    def basculer_tout() -> None:
+        voulu = geste_global(etat["variables"])
+        poser({nom: voulu for nom, _, _ in INTERRUPTEURS})
+
+    for nom, (_, bouton) in lignes_pause.items():
+        bouton.config(command=lambda nom=nom: basculer(nom))
+    b_tout.config(command=basculer_tout)
 
     def basculer_le_service() -> None:
         verbe, noms = a_commander(etat["services"])
@@ -327,22 +383,25 @@ def fenetre() -> int:
             return
         dire(commander_les_services(verbe, noms) or "")
 
-    b_chaine.config(command=basculer_la_chaine)
     b_service.config(command=basculer_le_service)
 
     # --- ce qui revient
-    def afficher_variable() -> None:
-        v, b = etat["variable"], b_chaine
-        b.state(["!disabled"])
-        if v == "non":
-            v_chaine.config(text="en pause : aucun lot pc, ni build de nuit, ni Unity sur poussée")
-            b.config(text="Reprendre la chaîne sur ce PC")
-        elif v == "oui":
-            v_chaine.config(text=f"le PC travaille pour la chaîne ({VARIABLE} = oui)")
-            b.config(text="Mettre la chaîne en pause")
-        else:
-            v_chaine.config(text="état illisible (gh absent, ou pas connecté à GitHub ?)")
-            b.config(text="Mettre la chaîne en pause")
+    def afficher_variables() -> None:
+        tous_les_boutons(True)
+        for nom, _, pause in INTERRUPTEURS:
+            v = etat["variables"][nom]
+            texte, bouton = lignes_pause[nom]
+            if v == "non":
+                texte.config(text=f"en pause ({nom} = non) : {pause}", foreground="#a33")
+                bouton.config(text="Reprendre")
+            elif v == "oui":
+                texte.config(text="tourne", foreground="#262")
+                bouton.config(text="Pause")
+            else:
+                texte.config(text=f"{nom} illisible (gh absent, ou pas connecté à GitHub ?)", foreground="")
+                bouton.config(text="Pause")
+        b_tout.config(text="Tout reprendre" if geste_global(etat["variables"]) == "oui"
+                      else "Tout mettre en pause")
 
     def afficher_releve(r: dict) -> None:
         services = r["services"]
@@ -350,7 +409,7 @@ def fenetre() -> int:
         lourds = r["familles"]
         v_lourds.config(text=" · ".join(f"{nom} : {n}" for nom, n in sorted(lourds.items())) or "rien de lourd")
         if not services:
-            v_runner.config(text="aucun service de runner sur ce PC")
+            v_runner.config(text=f"aucun service de runner de {depot} sur ce PC")
             b_service.config(text="Runner introuvable")
             b_service.state(["disabled"])
         else:
@@ -382,22 +441,21 @@ def fenetre() -> int:
                     afficher_releve(contenu)  # type: ignore[arg-type]
                 elif nom == "variable":
                     etat["variable_en_cours"] = False
-                    etat["variable"] = contenu
-                    afficher_variable()
+                    etat["variables"] = contenu
+                    afficher_variables()
                 elif nom == "erreur":
                     quoi, pourquoi = contenu  # type: ignore[misc]
                     etat["mesure"] = etat["variable_en_cours"] = False
-                    b_chaine.state(["!disabled"])
+                    tous_les_boutons(True)
                     dire(f"{quoi} : {pourquoi}")
                 elif nom == "pose":
-                    voulu, erreur = contenu  # type: ignore[misc]
-                    if erreur:
-                        dire(f"la variable n'a pas changé : {erreur}")
-                        b_chaine.state(["!disabled"])
-                    else:
-                        dire("")
-                        etat["variable"] = voulu
-                        afficher_variable()
+                    voulus, erreurs = contenu  # type: ignore[misc]
+                    for variable, voulu in voulus.items():
+                        if not erreurs[variable]:
+                            etat["variables"][variable] = voulu
+                    ratees = [f"{variable} : {e}" for variable, e in erreurs.items() if e]
+                    dire("pas changé — " + " · ".join(ratees) if ratees else "")
+                    afficher_variables()
         except queue.Empty:
             pass
         racine.after(300, courrier)
