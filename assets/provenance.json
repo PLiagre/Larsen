@@ -109,6 +109,23 @@
       "ia_generative": false,
       "date": "2026-12-02",
       "prompt": "SFX de parade défensive (4 variations, WAV 48 kHz mono PCM 16 bits, 0,39 s) pour Larsen : choc métallique sec et tendu d'acier nordique (bouclier et lame qui verrouillent la garde) à attaque quasi instantanée (1 à 1,5 ms), soutenu par un impact bas-médium compact (365 à 295 Hz), trois partiels inharmoniques d'acier tendu (640 à 612 Hz, 1 630 à 1 575 Hz, 2 515 à 2 435 Hz), une brève résonance électro-industrielle froide (dent de scie atténuée 1 115 à 1 075 Hz) et un court frottement bruité filtré passe-bas à 4 600 Hz. Spectres volontairement écartés du carillon de geste juste (1 320 / 1 980 Hz), de l'ultime (110 / 165 Hz) et des annonces ennemies (82 / 220 / 880 Hz), indépendant du mix musical 4 couches viking électro. Synthèse procédurale locale Python (0 €, sans IA générative)."
+    },
+    {
+      "id": "sfx-ultime",
+      "categorie": "son",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/combat/sfx-ultime.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-ultime_v2.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-ultime_v3.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-ultime_v4.wav"
+      ],
+      "outil": "synthese",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-05",
+      "prompt": "SFX de déclenchement de l'ultime de Larsen : onde de choc circulaire viking-électro (rayon 6 m) à la croisée d'un cor de guerre grave saturé et d'un claquement d'ampli à lampes. Attaque percussive franche au départ de l'élan (claquement d'ampli filtré à 3 200 Hz et frappe de tambour de guerre 145 Hz vers 42 Hz), suivie d'une chute de basse darksynth associant sinus grave (110 Hz vers 52 Hz, ancré sur frequenceDeLUltime) et dents de scie saturées légèrement désaccordées (111,5 Hz vers 52,5 Hz), d'une quinte harmonique métallique (triangle et léger mordant carré 165 Hz vers 110 Hz) et d'un souffle grave filtré à 1 200 Hz évoquant la propagation de l'onde au sol. Puissant, épique et lisible sans noyer la pulsation des quatre couches musicales, synthétisé procéduralement à 0 € en 4 variations mono 48 kHz PCM 16 bits."
     }
   ]
 }

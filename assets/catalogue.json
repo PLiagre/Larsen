@@ -95,6 +95,21 @@
       ],
       "recette": "assets/recettes/sfx-parade",
       "outil": "synthese"
+    },
+    {
+      "id": "sfx-ultime",
+      "categorie": "son",
+      "slot": "sfx:ultime",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/combat/sfx-ultime.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-ultime_v2.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-ultime_v3.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-ultime_v4.wav"
+      ],
+      "recette": "assets/recettes/sfx-ultime",
+      "outil": "synthese"
     }
   ]
 }
