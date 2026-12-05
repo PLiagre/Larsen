@@ -17,8 +17,18 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: BoisSombreTertre
+    second: {fileID: 2100000, guid: 33d5fbc773dee214caaae0de3023f9e7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: CablageTorsade
     second: {fileID: 2100000, guid: 082fe98bca158e6449cefbe93149282d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FerFroidForge
+    second: {fileID: 2100000, guid: 237b3b3d7ea63f14aa7a4c0348fde05c, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -29,6 +39,21 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: GrilleAnthracite
     second: {fileID: 2100000, guid: b7cb11b7e56a07b4eb4f094e9c352f2f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PierreGivree
+    second: {fileID: 2100000, guid: 317d43236d8deef488d857c0aa723360, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PierreOmbre
+    second: {fileID: 2100000, guid: c5d144cf83162ed47a087cb0d8f7620e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PierreTertre
+    second: {fileID: 2100000, guid: 754024fe17dbc7b4b889a19e9a9ce11d, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
