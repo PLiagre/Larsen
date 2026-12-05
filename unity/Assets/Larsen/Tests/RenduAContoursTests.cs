@@ -244,6 +244,81 @@ namespace Larsen.Tests
             Assert.That(new[] { lue.r, lue.g, lue.b }, Is.EqualTo(new[] { voulue.r, voulue.g, voulue.b }).Within(1e-4), "couleur du contour");
         }
 
+        // ---- Les modèles acceptés ----
+
+        // Chaque fichier FBX des dossiers de `Modeles/` que le contrôle accepte.
+        static List<string> FichiersDesModelesAcceptes()
+        {
+            var dossiers = ControleDesModeles.DossiersDeModeles().Where(d => ControleDesModeles.ControlerLeDossier(d).Accepte).ToList();
+            Assert.That(dossiers, Is.Not.Empty, "aucun modèle accepté : le contrôle ne prouve rien");
+            return dossiers.SelectMany(d => Directory.GetFiles(d, "*.fbx").Select(f => f.Replace('\\', '/'))).ToList();
+        }
+
+        [Test]
+        public void ChaqueRenduDUnModeleAcceptePorteLaMatiereAContours()
+        {
+            int rendus = 0;
+            foreach (var fichier in FichiersDesModelesAcceptes())
+            {
+                var modele = AssetDatabase.LoadAssetAtPath<GameObject>(fichier);
+                Assert.That(modele, Is.Not.Null, fichier + " ne se charge pas");
+                foreach (var rendu in modele.GetComponentsInChildren<Renderer>(true))
+                {
+                    rendus++;
+                    foreach (var matiere in rendu.sharedMaterials)
+                        Assert.That(matiere != null ? matiere.shader.name : "aucune", Is.EqualTo(RenduAContours.NOM_DU_SHADER), fichier + " : " + rendu.name);
+                }
+                Assert.That(ControleDesModeles.FautesDuRendu(modele), Is.Empty, fichier);
+            }
+            Assert.That(rendus, Is.GreaterThan(0), "aucun rendu dans les modèles acceptés : le contrôle ne prouve rien");
+        }
+
+        [Test]
+        public void UnRenduALaMatiereLitEstVu()
+        {
+            var corps = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(ModelesTests.CORPS_DU_TEMOIN));
+            var lit = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            try
+            {
+                Assert.That(ControleDesModeles.FautesDuRendu(corps), Is.Empty, "le corps du témoin est refusé tel quel");
+                var rendu = corps.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                rendu.sharedMaterials = rendu.sharedMaterials.Select(_ => lit).ToArray();
+                var fautes = ControleDesModeles.FautesDuRendu(corps);
+                Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+                Assert.That(fautes[0], Does.Contain(rendu.name));
+
+                rendu.sharedMaterials = new Material[] { null };
+                Assert.That(ControleDesModeles.FautesDuRendu(corps), Has.Count.EqualTo(1), "une case de matière vide passe");
+            }
+            finally
+            {
+                Object.DestroyImmediate(corps);
+                Object.DestroyImmediate(lit);
+            }
+        }
+
+        [Test]
+        public void LesTonsDesModelesAcceptesEtLeurOmbreNeSontPasDansLaFamilleDuDanger()
+        {
+            float part = ReglagesLivres().partDeLOmbre;
+            var tons = new List<(string ou, Color couleur)>();
+            foreach (var fichier in FichiersDesModelesAcceptes())
+                foreach (var rendu in AssetDatabase.LoadAssetAtPath<GameObject>(fichier).GetComponentsInChildren<Renderer>(true))
+                    foreach (var matiere in rendu.sharedMaterials.Where(m => m != null))
+                    {
+                        var ton = matiere.GetColor(COULEUR);
+                        tons.Add((fichier + " " + matiere.name, ton));
+                        tons.Add((fichier + " " + matiere.name + " à l'ombre", Fois(ton, part)));
+                    }
+            Assert.That(tons, Is.Not.Empty, "aucun ton lu dans les modèles acceptés : le contrôle ne prouve rien");
+            var danger = CouleurDuDangerTests.CouleurDuDanger();
+            var fautes = CouleurDuDangerTests.Fautes(tons, danger);
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+
+            var orange = tons.Select(t => (t.ou, couleur: danger)).ToList();
+            Assert.That(CouleurDuDangerTests.Fautes(orange, danger), Has.Count.EqualTo(tons.Count), "un modèle peint du danger n'est pas vu");
+        }
+
         // ---- La photo ----
 
         // Ce que la photo montre : ses pixels, en linéaire, et le fond sur lequel ils se lisent.

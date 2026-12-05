@@ -14,7 +14,7 @@ namespace Larsen.Tests
         public const string DOSSIER_DU_TEMOIN = ImportDesModeles.DOSSIER + "/temoin";
         public const string CORPS_DU_TEMOIN = DOSSIER_DU_TEMOIN + "/temoin.fbx";
         public const string MARCHE_DU_TEMOIN = DOSSIER_DU_TEMOIN + "/temoin@marche.fbx";
-        public const string HEROS_ACTUEL = "Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx";
+        public const string HEROS_ACTUEL = ControleDesModeles.HEROS_ACTUEL;
         // La marche dure une seconde, à une image près de la cadence de la recette.
         const float DUREE_DE_LA_MARCHE_S = 1f;
         const float TOLERANCE_DE_DUREE_S = 1f / 30f;
@@ -88,6 +88,138 @@ namespace Larsen.Tests
         public void LeCheminNePrendQueLesFichiersDuDossierDUnPersonnage(string chemin, bool pris)
         {
             Assert.That(ImportDesModeles.EstUnModele(chemin), Is.EqualTo(pris), chemin);
+        }
+
+        // ---- Le contrôle d'un dossier ----
+
+        const string PROVENANCE_ENTIERE = "# un commentaire\noutil : Blender 5.2\nformule : aucune, logiciel libre\ndate : 2026-12-05\n";
+
+        [Test]
+        public void LeHerosActuelEstRefuseSansSquelette()
+        {
+            var verdict = ControleDesModeles.ControlerLeCorps(HEROS_ACTUEL);
+            Assert.That(verdict.Accepte, Is.False, "le héros actuel, sans os, passe le contrôle : " + verdict.Ligne);
+            Assert.That(verdict.Ligne, Is.EqualTo("heros-guerrier : refusé, aucun squelette"));
+        }
+
+        [Test]
+        public void UnSqueletteSansUnOsExigeEstRefuseEtLOsEstNomme()
+        {
+            var corps = AssetDatabase.LoadAssetAtPath<GameObject>(CORPS_DU_TEMOIN);
+            var importeur = (ModelImporter)AssetImporter.GetAtPath(CORPS_DU_TEMOIN);
+            var description = importeur.humanDescription;
+            Assert.That(ControleDesModeles.FautesDuSquelette(corps, description, AvatarDe(CORPS_DU_TEMOIN)), Is.Empty, "le squelette entier du témoin est refusé");
+
+            var avant = description.human.Length;
+            description.human = description.human.Where(h => h.humanName != "LeftLowerLeg").ToArray();
+            Assert.That(description.human.Length, Is.EqualTo(avant - 1), "le témoin ne relie pas LeftLowerLeg : l'essai ne prouve rien");
+            var fautes = ControleDesModeles.FautesDuSquelette(corps, description, AvatarDe(CORPS_DU_TEMOIN));
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain("LeftLowerLeg"));
+
+            description.human = description.human.Where(h => h.humanName != "Head" && h.humanName != "RightHand").ToArray();
+            fautes = ControleDesModeles.FautesDuSquelette(corps, description, AvatarDe(CORPS_DU_TEMOIN));
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            foreach (var os in new[] { "LeftLowerLeg", "Head", "RightHand" })
+                Assert.That(fautes[0], Does.Contain(os));
+        }
+
+        [Test]
+        public void UnOsRelieQuiNExistePasDansLeModeleEstVu()
+        {
+            var corps = AssetDatabase.LoadAssetAtPath<GameObject>(CORPS_DU_TEMOIN);
+            var description = ((ModelImporter)AssetImporter.GetAtPath(CORPS_DU_TEMOIN)).humanDescription;
+            description.human = description.human.Select(h => h.humanName == "Hips" ? new HumanBone { humanName = h.humanName, boneName = "OsQuiNExistePas", limit = h.limit } : h).ToArray();
+            var fautes = ControleDesModeles.FautesDuSquelette(corps, description, AvatarDe(CORPS_DU_TEMOIN));
+            Assert.That(fautes, Has.Some.Contains("Hips"), string.Join("\n", fautes));
+        }
+
+        [Test]
+        public void UnAvatarAbsentEstRefuse()
+        {
+            var corps = AssetDatabase.LoadAssetAtPath<GameObject>(CORPS_DU_TEMOIN);
+            var description = ((ModelImporter)AssetImporter.GetAtPath(CORPS_DU_TEMOIN)).humanDescription;
+            Assert.That(ControleDesModeles.FautesDuSquelette(corps, description, null), Has.Some.Contains("avatar"));
+        }
+
+        [Test]
+        public void LaProvenanceDoitDireLOutilLaFormuleEtLaDate()
+        {
+            Assert.That(ControleDesModeles.FautesDeLaProvenance(PROVENANCE_ENTIERE), Is.Empty);
+            Assert.That(ControleDesModeles.FautesDeLaProvenance(null), Has.Count.EqualTo(1).And.Some.Contains("provenance.txt"));
+            Assert.That(ControleDesModeles.FautesDeLaProvenance(""), Has.Count.EqualTo(3));
+            foreach (var cle in new[] { "outil", "formule", "date" })
+            {
+                string sans = string.Join("\n", PROVENANCE_ENTIERE.Split('\n').Where(l => !l.StartsWith(cle)));
+                var fautes = ControleDesModeles.FautesDeLaProvenance(sans);
+                Assert.That(fautes, Has.Count.EqualTo(1), cle + " : " + string.Join("\n", fautes));
+                Assert.That(fautes[0], Does.Contain(cle));
+
+                string vide = PROVENANCE_ENTIERE.Replace(cle + " : ", cle + " :   \n# ");
+                Assert.That(ControleDesModeles.FautesDeLaProvenance(vide), Has.Count.EqualTo(1), cle + " écrit sans valeur passe");
+            }
+            Assert.That(ControleDesModeles.FautesDeLaProvenance(PROVENANCE_ENTIERE.Replace("2026-12-05", "décembre")), Has.Some.Contains("date"), "une date illisible passe");
+        }
+
+        [Test]
+        public void LesFichiersDuDossierSuiventLeNomDuPersonnage()
+        {
+            Assert.That(ControleDesModeles.FautesDesFichiers("brandr", new[] { "brandr.fbx", "brandr@coup.fbx", "brandr@course-lente.FBX" }), Is.Empty);
+            Assert.That(ControleDesModeles.FautesDesFichiers("brandr", new[] { "brandr@coup.fbx" }), Has.Count.EqualTo(1).And.Some.Contains("brandr.fbx"));
+            var fautes = ControleDesModeles.FautesDesFichiers("brandr", new[] { "brandr.fbx", "coup.fbx", "brandr_course.fbx", "brandr@.fbx" });
+            Assert.That(fautes, Has.Count.EqualTo(3), string.Join("\n", fautes));
+            Assert.That(ControleDesModeles.FautesDesFichiers("brandr", new string[0]), Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void LeTemoinEstAccepte()
+        {
+            var verdict = ControleDesModeles.ControlerLeDossier(DOSSIER_DU_TEMOIN);
+            Assert.That(verdict.Ligne, Is.EqualTo("temoin : accepté"));
+        }
+
+        [Test]
+        public void UneCopieDuTemoinSansProvenanceEstRefusee()
+        {
+            const string NOM = "essai-sans-provenance";
+            string dossier = ImportDesModeles.DOSSIER + "/" + NOM;
+            Assert.That(AssetDatabase.IsValidFolder(dossier), Is.False, dossier + " existe déjà : un essai précédent l'a laissé");
+            try
+            {
+                AssetDatabase.CreateFolder(ImportDesModeles.DOSSIER, NOM);
+                Assert.That(AssetDatabase.CopyAsset(CORPS_DU_TEMOIN, dossier + "/" + NOM + ".fbx"), Is.True);
+                Assert.That(AssetDatabase.CopyAsset(MARCHE_DU_TEMOIN, dossier + "/" + NOM + "@marche.fbx"), Is.True);
+                var verdict = ControleDesModeles.ControlerLeDossier(dossier);
+                Assert.That(verdict.Accepte, Is.False, "un dossier sans provenance passe : " + verdict.Ligne);
+                Assert.That(verdict.raisons, Has.Count.EqualTo(1), verdict.Ligne);
+                Assert.That(verdict.raisons[0], Does.Contain("provenance.txt"));
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(dossier);
+            }
+            Assert.That(AssetDatabase.IsValidFolder(dossier), Is.False, dossier + " n'a pas été supprimé");
+        }
+
+        [Test]
+        public void ToutDossierDeModelesPasseLeControle()
+        {
+            var dossiers = ControleDesModeles.DossiersDeModeles();
+            Assert.That(dossiers, Is.Not.Empty, "aucun dossier contrôlé dans " + ImportDesModeles.DOSSIER + " : le contrôle ne prouve rien");
+            Assert.That(dossiers, Does.Contain(DOSSIER_DU_TEMOIN));
+            var refuses = dossiers.Select(ControleDesModeles.ControlerLeDossier).Where(v => !v.Accepte).Select(v => v.Ligne).ToList();
+            Assert.That(refuses, Is.Empty, string.Join("\n", refuses));
+        }
+
+        [Test]
+        public void AucuneSceneDuBuildNeDependDesModeles()
+        {
+            var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToList();
+            Assert.That(scenes, Is.Not.Empty, "aucune scène au build : le contrôle ne prouve rien");
+            var dependances = scenes.SelectMany(s => AssetDatabase.GetDependencies(s, true)).ToList();
+            Assert.That(dependances, Is.Not.Empty);
+            var versLesModeles = dependances.Where(d => d.StartsWith(ImportDesModeles.DOSSIER + "/")).Distinct().ToList();
+            Assert.That(versLesModeles, Is.Empty, "une scène du build dépend du chemin des modèles :\n" + string.Join("\n", versLesModeles));
         }
 
         [Test]

@@ -2201,6 +2201,74 @@ d'abord, puis chaque guerrier mort. Aucun corps du build ne passe encore par
 lui. Le héros, les ennemis et le boss gardent leur habit et leurs poses
 (« Les corps »).
 
+### Le dépôt
+
+Un personnage est un dossier `unity/Assets/Larsen/Modeles/<nom>/` :
+
+- son corps, `<nom>.fbx`, avec son squelette ;
+- une animation par fichier, `<nom>@<geste>.fbx` (le geste en minuscules,
+  chiffres, tirets et tirets bas) ;
+- un fichier de provenance, `provenance.txt`, une ligne `clé : valeur` par
+  chose dite (`#` ouvre un commentaire) : `outil` (l'outil qui l'a créé),
+  `formule` (la formule sous laquelle il a été créé) et `date` (AAAA-MM-JJ).
+
+Un dossier sans provenance, ou dont la provenance ne dit pas l'outil, la
+formule ou la date, est refusé : les droits d'un modèle tiennent à la formule
+payante sous laquelle il a été créé. Un dossier sans son corps est refusé,
+comme un fichier FBX qui ne suit pas `<nom>@<geste>.fbx`.
+
+L'import (`ImportDesModeles`) ne touche que les fichiers posés directement dans
+le dossier d'un personnage. Les modèles du Studio et le héros actuel gardent
+leur import.
+
+### Le squelette
+
+Tout fichier du dossier est importé avec un squelette humanoïde, son avatar
+tiré de son propre squelette, sans caméra ni lumière. Un modèle est refusé, avec
+son nom et sa raison :
+
+- **aucun squelette** : ni rendu pesé sur des os, ni os dans ce que son import
+  décrit. Rien d'autre n'est alors jugé ;
+- **un os exigé manque** : chaque os qu'Unity exige d'un humanoïde
+  (`HumanTrait.RequiredBone`) que l'avatar ne relie pas à un os du modèle est
+  nommé (« il manque les os exigés d'un humanoïde : LeftLowerLeg ») ;
+- **un avatar qui n'est pas un humanoïde valide**, ou pas d'avatar du tout ;
+- **un corps sans rendu pesé** sur son squelette ;
+- **un rendu qui ne porte pas la matière à contours**, nommé avec sa matière.
+
+Le modèle actuel du héros (`unity/Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx`,
+fait par script, sans os) est le cas rouge : passé par le contrôle d'un corps,
+il est refusé, « heros-guerrier : refusé, aucun squelette ».
+
+Le relevé se lit sur le PC :
+
+```powershell
+& $unity -batchmode -projectPath unity -executeMethod Larsen.ControleDesModeles.Controler -larsenReleve $releve -logFile $journal
+```
+
+Il écrit une ligne par dossier de `Modeles/` (« temoin : accepté »), puis celle
+du héros actuel, et sort 0 quand tous les dossiers sont acceptés, 1 sinon (ou
+sans aucun dossier), 2 s'il n'a pas pu écrire le relevé.
+
+### Le témoin
+
+Aucun modèle de Meshy n'est encore dans le dépôt. Le chemin se prouve sur un
+corps témoin, `Modeles/temoin/`, fabriqué par script avec Blender sur le PC :
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup --python unity\Assets\Larsen\Modeles\temoin\recette.py
+```
+
+La recette (`recette.py`) fabrique un squelette humanoïde en T aux noms d'os de
+Mixamo, un corps lissé fait de volumes simples (chacun pesé à un seul os), une
+matière « Temoin » d'un bleu d'acier, et une marche sur place d'une seconde dont
+la dernière clé est la première. Elle écrit `temoin.fbx` (le corps et son
+squelette) et `temoin@marche.fbx` (le squelette et la marche), sans os de bout.
+Sa provenance dit Blender, aucune formule (un logiciel libre) et sa date.
+
+Le témoin n'entre jamais dans une scène du build : un test vérifie qu'aucune
+d'elles ne dépend d'un fichier de `Modeles/`.
+
 ### Le rendu à contours
 
 Tout modèle passé par ce chemin reçoit le même rendu, le shader
