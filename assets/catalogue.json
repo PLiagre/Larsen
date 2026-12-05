@@ -67,6 +67,21 @@
       "outil": "blender"
     },
     {
+      "id": "sfx-coup-recu",
+      "categorie": "son",
+      "slot": "sfx:coup_recu",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu.wav",
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu_v2.wav",
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu_v3.wav",
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu_v4.wav"
+      ],
+      "recette": "assets/recettes/sfx-coup-recu",
+      "outil": "synthese"
+    },
+    {
       "id": "sfx-impact-frappe",
       "categorie": "son",
       "slot": "sfx:impact",

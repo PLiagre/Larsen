@@ -33,6 +33,12 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 3dd159584c8a8254b966a4d937730a35, type: 3}
     - {fileID: 8300000, guid: 2c7835eba019ebb41874f990bfc0206e, type: 3}
     - {fileID: 8300000, guid: e61a813fd99e1fa479b0f8823dcd78c3, type: 3}
+  - cle: coup_recu
+    clips:
+    - {fileID: 8300000, guid: f5833ce93d25b7143b70b8955ad598bc, type: 3}
+    - {fileID: 8300000, guid: f762ae621188e5743ba68a1871897d30, type: 3}
+    - {fileID: 8300000, guid: f5d64a68bfa013a409e9ab5fee8f1fd2, type: 3}
+    - {fileID: 8300000, guid: a464269cee4a41f4ca6f0ea75ebfc36e, type: 3}
   objets:
   - cle: objet:gilet-de-cuir-brut
     modele: {fileID: 919132149155446097, guid: 36340e640d8399e44960fb46b0d55839, type: 3}
