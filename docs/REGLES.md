@@ -551,8 +551,9 @@ gardé hors du build (`ObjetsAGenres.txt`), sur lequel ses tests se jouent :
 
 - Il part de tout état sauf d'un dash : il est refusé pendant un dash. Il n'y a
   pas de recharge.
-- Il coupe l'attaque à toutes ses phases, et l'attaque coupée ne touche plus
-  personne. Il coupe aussi la parade et sa récupération.
+- Il coupe toute attaque à toutes ses phases : l'attaque, la spéciale et
+  l'ultime, élan et coup compris. Le coup coupé ne touche plus personne. Il
+  coupe aussi la parade et sa récupération.
 - Sa direction se fige à la pression : le stick, sinon le regard.
 - Il parcourt sa distance en sa durée : `distanceDuDash` plus l'effet de dash
   porté (« Ce que le héros porte »), figée à la pression, dans la même
@@ -562,8 +563,9 @@ gardé hors du build (`ObjetsAGenres.txt`), sur lequel ses tests se jouent :
 
 **La parade**
 
-- Elle part quand le héros est libre, ou pendant l'attaque, qu'elle coupe à
-  toutes ses phases : l'attaque coupée ne touche plus personne.
+- Elle part quand le héros est libre, ou pendant toute attaque, qu'elle coupe à
+  toutes ses phases : l'attaque, la spéciale et l'ultime, élan et coup compris.
+  Le coup coupé ne touche plus personne.
 - Elle est refusée pendant un dash, pendant la parade et pendant sa
   récupération.
 - Le héros reste planté et bloque pendant la durée de la parade. Vient ensuite
@@ -593,7 +595,7 @@ le garde, case par case, pour chaque arme.
 | parade, ou sa récupération | non | non | oui, la coupe | non | oui, la coupe |
 | élan ou coup de la spéciale | non | non | oui, la coupe | oui, la coupe | oui, la coupe |
 | récupération de la spéciale | oui | non | oui | oui | oui |
-| élan ou coup de l'ultime | non | non | non | non | non |
+| élan ou coup de l'ultime | non | non | oui, le coupe | oui, le coupe | non |
 | récupération de l'ultime | oui | oui | oui | oui | non : il s'est vidé |
 
 Un coup coupé ne touche plus personne.
@@ -624,8 +626,13 @@ Un coup coupé ne touche plus personne.
   dépasse ce qu'il faut (7 crans quand un objet en fait demander 6) rend
   l'ultime prêt ; un objet retiré ne baisse pas la charge, l'ultime attend
   seulement qu'elle atteigne ce qu'il faut de nouveau.
-- Il part de tout état, et coupe ce qu'il interrompt ; pendant son élan et son
-  coup, rien ne part et rien ne le coupe. Un mouvement abrège sa récupération.
+- Il part de tout état, et coupe ce qu'il interrompt. Pendant son élan et son
+  coup, ni l'attaque, ni la spéciale, ni un second ultime ne partent : seuls le
+  dash et la parade le coupent, à l'image de leur pression. L'ultime coupé ne
+  touche plus personne, son onde s'éteint à cette image, et sa charge ne
+  revient pas : il s'est vidé en partant. Le geste qui le coupe charge comme
+  tout geste : un cran s'il est sur le temps. Un mouvement abrège sa
+  récupération.
 - Il touche pendant son coup, chaque cible une fois, tout autour du héros,
   jusqu'à `rayonDeLUltime`.
 - Sa note sonne quand il part (`frequenceDeLUltime`, son partiel, sa durée, son

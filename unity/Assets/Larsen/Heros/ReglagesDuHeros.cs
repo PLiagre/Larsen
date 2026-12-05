@@ -45,7 +45,7 @@ namespace Larsen
         public int chargeMaximaleDeLUltime;
         [Tooltip("crans que chaque geste sur le temps ajoute à la charge ; un geste hors du temps n'ajoute rien")]
         public int chargeParGesteJuste;
-        [Tooltip("s : de la pression au coup ; rien ne part et rien ne le coupe")]
+        [Tooltip("s : de la pression au coup ; le dash et la parade le coupent, rien d'autre ne part")]
         public float dureeDeLElanDeLUltime;
         [Tooltip("s : la fenêtre où l'ultime touche")]
         public float dureeDuCoupDeLUltime;
