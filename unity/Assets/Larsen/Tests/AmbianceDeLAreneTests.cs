@@ -48,7 +48,7 @@ namespace Larsen.Tests
             return ambiance;
         }
 
-        static bool Proche(Color a, Color b) =>
+        internal static bool Proche(Color a, Color b) =>
             Mathf.Abs(a.r - b.r) < TOLERANCE && Mathf.Abs(a.g - b.g) < TOLERANCE && Mathf.Abs(a.b - b.b) < TOLERANCE;
 
         static void MemeCouleur(Color lue, Color voulue, string quoi) =>

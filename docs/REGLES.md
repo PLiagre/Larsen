@@ -2922,6 +2922,24 @@ Ses preuves :
   son rouge.
 - `MorceauDuSonneurTests`, et `ReglesDuSonneurTests` pour les trois tableaux
   ci-dessous.
+- `SonneurEnSceneTests`, le sonneur joué en scène aux Orgues, son combat celui du
+  cœur sans règle nouvelle. Chaque contrôle a son rouge :
+  - son plan est accepté avec les sections de son morceau et les attaques de ses
+    réglages ;
+  - un héros immobile n'est frappé qu'à la première frappe que le plan permet après
+    le répit, tirée de `FinDuRepit`, de la partition du couplet et des annonces,
+    jamais avant 12 temps ; un répit de trois temps dans la donnée frappe trop tôt,
+    et le contrôle le voit ;
+  - chaque zone (battant, volée et son trait, glas centré sur lui) a la forme de ses
+    réglages ;
+  - les quatre phases passent dans l'ordre, chaque section suivante demandée une
+    seule fois, et il ne tombe qu'au final ;
+  - engagé par la porte sous « ennemis endurcis », chaque part vaut sa vie fois le
+    facteur de la run, et la barre suit ces vies ;
+  - le coup reçu retient « le sonneur », et l'écran de mort dit « Au boss » ;
+  - l'ambiance est celle du boss des Orgues, à la teinte de la section entendue.
+- `AmbianceDesOrguesTests` : une teinte par section du morceau du sonneur, le
+  compte lu dans son asset.
 
 ### Les chiffres du sonneur
 
