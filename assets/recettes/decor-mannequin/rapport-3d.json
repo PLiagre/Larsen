@@ -1,0 +1,72 @@
+{
+  "triangles": 3084,
+  "sommets": 1764,
+  "maillages": 6,
+  "dimensions_m": [
+    0.9032,
+    0.8,
+    1.85
+  ],
+  "pivot_z_min_m": 0.0,
+  "uv_present": true,
+  "materiaux": [
+    {
+      "nom": "Mat_AcierBrosse",
+      "couleur_rgb": [
+        0.175,
+        0.21,
+        0.255
+      ]
+    },
+    {
+      "nom": "Mat_AcierNoir",
+      "couleur_rgb": [
+        0.03,
+        0.038,
+        0.05
+      ]
+    },
+    {
+      "nom": "Mat_AcierSombre",
+      "couleur_rgb": [
+        0.085,
+        0.105,
+        0.135
+      ]
+    },
+    {
+      "nom": "Mat_BoisTambourFroid",
+      "couleur_rgb": [
+        0.135,
+        0.118,
+        0.102
+      ]
+    },
+    {
+      "nom": "Mat_PeauTambourFroide",
+      "couleur_rgb": [
+        0.265,
+        0.252,
+        0.228
+      ]
+    },
+    {
+      "nom": "Mat_RouilleSombre",
+      "couleur_rgb": [
+        0.115,
+        0.088,
+        0.08
+      ]
+    },
+    {
+      "nom": "Mat_RuneGlacier",
+      "couleur_rgb": [
+        0.24,
+        0.62,
+        0.88
+      ]
+    }
+  ],
+  "os": 0,
+  "animations": []
+}

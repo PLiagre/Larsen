@@ -42,3 +42,5 @@ MonoBehaviour:
   objets:
   - cle: objet:gilet-de-cuir-brut
     modele: {fileID: 919132149155446097, guid: 36340e640d8399e44960fb46b0d55839, type: 3}
+  - cle: decor:mannequin
+    modele: {fileID: 919132149155446097, guid: 43f2f2a6142fb084aa884fd51bca3e62, type: 3}
