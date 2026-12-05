@@ -99,6 +99,26 @@ namespace Larsen
             return true;
         }
 
+        // Pose une attaque dont le temps du début et celui de la frappe sont déjà décidés (par le combat du boss, que le cœur
+        // mène) : son annonce commence au temps `debut`, elle frappe au temps `frappe`, et part `avanceDuDepart` du temps
+        // qui précède la frappe avant elle (0 : elle part en frappant ; une moitié : le contretemps). Sa zone a la forme,
+        // le centre (le départ d'un couloir), la direction (de longueur 1), le rayon, la longueur et la largeur donnés.
+        // Faux si la frappe ne suit pas le début, ou si la carte n'a pas ces temps.
+        public static bool Poser(Horloge horloge, long debut, long frappe, float avanceDuDepart, double retardDeResolution,
+            FormeDeLaZone forme, Vector2 centre, Vector2 direction, float rayon, float longueur, float largeur, out AttaqueDeLEnnemi attaque)
+        {
+            if (horloge == null) throw new ArgumentNullException(nameof(horloge));
+            attaque = default;
+            var carte = horloge.Carte;
+            if (debut < 0 || frappe <= debut) return false;
+            if (carte.NombreDeTemps >= 0 && frappe >= carte.NombreDeTemps) return false;
+            double instantDeLaFrappe = carte.InstantDuTemps(frappe);
+            double avance = Mathf.Clamp01(avanceDuDepart) * (instantDeLaFrappe - carte.InstantDuTemps(frappe - 1));
+            attaque = new AttaqueDeLEnnemi(debut, frappe, carte.InstantDuTemps(debut), instantDeLaFrappe, instantDeLaFrappe - avance, Math.Max(0, retardDeResolution),
+                forme, centre, rayon, direction, longueur, largeur * DEMI);
+            return true;
+        }
+
         // La moitié : d'une largeur à la demi-largeur.
         static readonly float DEMI = new Rect(0, 0, 1, 1).center.x;
 

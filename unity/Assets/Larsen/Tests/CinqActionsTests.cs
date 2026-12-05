@@ -8,13 +8,15 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // Les cinq actions du héros : l'attaque, le dash, la parade, la spéciale et l'ultime.
-    //   - L'automate, sans scène : pour chaque état et chaque action, si elle part ou si elle est refusée, tel que le
-    //     tableau de docs/REGLES.md le dit ; ce que chacune interrompt, ce qui l'interrompt ; les phases et les durées de
-    //     la spéciale et de l'ultime ; la charge de l'ultime, plafonnée, qui se vide à l'usage.
+    //   - L'automate, sans scène : pour chaque arme (sans arme, l'estoc, la masse), chaque état et chaque action, si elle
+    //     part ou si elle est refusée, tel que le tableau de docs/REGLES.md le dit, case par case, la ligne de la masse
+    //     comprise ; ce que chacune interrompt, ce qui l'interrompt ; la masse plantée pendant sa récupération ; les phases
+    //     et les durées de la spéciale et de l'ultime ; la charge de l'ultime, plafonnée, qui se vide à l'usage.
     //   - En scène, sur une horloge audio posée par le test : la spéciale et l'ultime partent à la pression, touchent
     //     plus large et plus loin, portent le même bonus sur le temps ; la charge monte d'un cran par geste sur le temps
     //     et ne bouge pas sur un geste hors du temps.
-    // Tous les chiffres viennent des réglages livrés.
+    // Tous les chiffres viennent des réglages livrés. L'estoc et la masse sont gelés hors du build : leurs genres se lisent
+    // dans le fichier d'objets à genres gardé (`ObjetsAGenres.txt`).
     public class CinqActionsTests
     {
         static readonly Vector3 AILLEURS = new Vector3(300, 0, 300);
@@ -49,20 +51,28 @@ namespace Larsen.Tests
 
         // ------------------------------- l'automate : d'où part chaque action
 
-        // Un héros dont l'ultime est chargé à plein.
-        Heros Charge()
+        // Les armes jouées : sans arme (la taille, l'attaque des réglages), et les deux genres du fichier du jeu.
+        const string TAILLE = "taille";
+        const string ESTOC = "estoc";
+        const string MASSE = "masse";
+        static readonly string[] ARMES = { TAILLE, ESTOC, MASSE };
+
+        static Larsen.Coeur.GenreDArme GenreDe(string arme) => arme == TAILLE ? null : ArmesDuHerosTests.GenreGarde(arme);
+
+        // Un héros qui porte `arme`, l'ultime chargé à plein.
+        Heros Charge(string arme = TAILLE)
         {
-            var h = new Heros(r);
+            var h = new Heros(r) { Genre = GenreDe(arme) };
             for (int i = 0; i < r.chargeMaximaleDeLUltime; i++) h.Charger();
             Assert.That(h.UltimePret, Is.True, "l'ultime n'est pas prêt après " + r.chargeMaximaleDeLUltime + " crans");
             return h;
         }
 
-        // Mène un héros, l'ultime chargé, jusqu'au milieu de l'état voulu. L'ultime reste chargé, sauf dans les états de
-        // l'ultime lui-même, où il vient de se vider.
-        Heros Dans(EtatDuHeros etat)
+        // Mène un héros qui porte `arme`, l'ultime chargé, jusqu'au milieu de l'état voulu. L'ultime reste chargé, sauf dans
+        // les états de l'ultime lui-même, où il vient de se vider.
+        Heros Dans(EtatDuHeros etat, string arme = TAILLE)
         {
-            var h = Charge();
+            var h = Charge(arme);
             switch (etat)
             {
                 case EtatDuHeros.Libre:
@@ -70,10 +80,11 @@ namespace Larsen.Tests
                 case EtatDuHeros.Elan:
                 case EtatDuHeros.Coup:
                 case EtatDuHeros.Recuperation:
+                    var a = h.Arme;
                     Assert.That(h.Presser(ActionDuHeros.Attaque), Is.True);
-                    h.Avancer(etat == EtatDuHeros.Elan ? r.dureeDeLElan / 2
-                        : etat == EtatDuHeros.Coup ? r.dureeDeLElan + r.dureeDuCoup / 2
-                        : r.dureeDeLElan + r.dureeDuCoup + r.dureeDeLaRecuperation / 2);
+                    h.Avancer(etat == EtatDuHeros.Elan ? a.elan / 2
+                        : etat == EtatDuHeros.Coup ? a.elan + a.coup / 2
+                        : a.elan + a.coup + a.recuperation / 2);
                     break;
                 case EtatDuHeros.Dash:
                     Assert.That(h.Presser(ActionDuHeros.Dash), Is.True);
@@ -122,11 +133,20 @@ namespace Larsen.Tests
             { EtatDuHeros.RecuperationDeLUltime, new[] { ActionDuHeros.Attaque, ActionDuHeros.Speciale, ActionDuHeros.Dash, ActionDuHeros.Parade } },
         };
 
-        static IEnumerable<TestCaseData> ChaqueEtatEtChaqueAction()
+        // La ligne de la masse : sa récupération ne se coupe ni par une attaque ni par une spéciale ; le dash, la parade et
+        // l'ultime en sortent.
+        static readonly ActionDuHeros[] CE_QUI_PART_DE_LA_RECUPERATION_DE_LA_MASSE = { ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Ultime };
+
+        // Ce qui part de l'état `etat` pour le héros qui porte `arme`.
+        static ActionDuHeros[] CeQuiPart(EtatDuHeros etat, string arme) =>
+            arme == MASSE && etat == EtatDuHeros.Recuperation ? CE_QUI_PART_DE_LA_RECUPERATION_DE_LA_MASSE : CE_QUI_PART[etat];
+
+        static IEnumerable<TestCaseData> ChaqueArmeChaqueEtatEtChaqueAction()
         {
-            foreach (EtatDuHeros etat in Enum.GetValues(typeof(EtatDuHeros)))
-                foreach (ActionDuHeros action in Enum.GetValues(typeof(ActionDuHeros)))
-                    yield return new TestCaseData(etat, action).SetName("Depuis" + etat + "_" + action);
+            foreach (string arme in ARMES)
+                foreach (EtatDuHeros etat in Enum.GetValues(typeof(EtatDuHeros)))
+                    foreach (ActionDuHeros action in Enum.GetValues(typeof(ActionDuHeros)))
+                        yield return new TestCaseData(arme, etat, action).SetName("Avec" + arme + "_Depuis" + etat + "_" + action);
         }
 
         [Test]
@@ -138,15 +158,15 @@ namespace Larsen.Tests
             Assert.That(Enum.GetValues(typeof(ActionDuHeros)).Length, Is.EqualTo(5), "le héros n'a pas cinq actions");
         }
 
-        [TestCaseSource(nameof(ChaqueEtatEtChaqueAction))]
-        public void UneActionPartOuEstRefuseeCommeLeTableauLeDit(EtatDuHeros etat, ActionDuHeros action)
+        [TestCaseSource(nameof(ChaqueArmeChaqueEtatEtChaqueAction))]
+        public void UneActionPartOuEstRefuseeCommeLeTableauLeDit(string arme, EtatDuHeros etat, ActionDuHeros action)
         {
-            var h = Dans(etat);
+            var h = Dans(etat, arme);
             float temps = h.TempsDansLEtat;
             int attaques = h.NumeroDAttaque;
-            bool attendu = CE_QUI_PART[etat].Contains(action);
+            bool attendu = CeQuiPart(etat, arme).Contains(action);
 
-            Assert.That(h.Presser(action), Is.EqualTo(attendu), action + " depuis " + etat + (attendu ? " devrait partir" : " devrait être refusée"));
+            Assert.That(h.Presser(action), Is.EqualTo(attendu), action + " depuis " + etat + " avec " + arme + (attendu ? " devrait partir" : " devrait être refusée"));
             if (attendu)
             {
                 Assert.That(h.Etat, Is.Not.EqualTo(etat).Or.EqualTo(PremierEtat(action)), "l'action acceptée ne change pas l'état");
@@ -171,6 +191,165 @@ namespace Larsen.Tests
                 case ActionDuHeros.Parade: return EtatDuHeros.Parade;
                 default: return EtatDuHeros.ElanDeLUltime;
             }
+        }
+
+        // ------------------------------- le tableau de docs/REGLES.md
+
+        const string ETAT_DU_HEROS = "état du héros";
+        const string RECUPERATION_QUI_ENCHAINE = "récupération de l'attaque (taille ou estoc)";
+        const string RECUPERATION_DE_LA_MASSE = "récupération de la masse";
+
+        // Les lignes du tableau des cinq actions : le libellé de chaque ligne, les états qu'elle dit et les armes pour
+        // lesquelles elle vaut.
+        static readonly (string ligne, EtatDuHeros[] etats, string[] armes)[] LIGNES_DU_TABLEAU =
+        {
+            ("libre", new[] { EtatDuHeros.Libre }, ARMES),
+            ("élan ou coup de l'attaque", new[] { EtatDuHeros.Elan, EtatDuHeros.Coup }, ARMES),
+            (RECUPERATION_QUI_ENCHAINE, new[] { EtatDuHeros.Recuperation }, new[] { TAILLE, ESTOC }),
+            (RECUPERATION_DE_LA_MASSE, new[] { EtatDuHeros.Recuperation }, new[] { MASSE }),
+            ("dash", new[] { EtatDuHeros.Dash }, ARMES),
+            ("parade, ou sa récupération", new[] { EtatDuHeros.Parade, EtatDuHeros.RecuperationDeLaParade }, ARMES),
+            ("élan ou coup de la spéciale", new[] { EtatDuHeros.ElanDeLaSpeciale, EtatDuHeros.CoupDeLaSpeciale }, ARMES),
+            ("récupération de la spéciale", new[] { EtatDuHeros.RecuperationDeLaSpeciale }, ARMES),
+            ("élan ou coup de l'ultime", new[] { EtatDuHeros.ElanDeLUltime, EtatDuHeros.CoupDeLUltime }, ARMES),
+            ("récupération de l'ultime", new[] { EtatDuHeros.RecuperationDeLUltime }, ARMES),
+        };
+
+        // Les colonnes du tableau, dans l'ordre : attaque, spéciale, dash, parade, ultime.
+        static readonly ActionDuHeros[] COLONNES = { ActionDuHeros.Attaque, ActionDuHeros.Speciale, ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Ultime };
+
+        // Le tableau des cinq actions de la section « Le héros » : libellé de la ligne → ses cinq cases.
+        static Dictionary<string, string[]> TableauDesCinqActions(string section)
+        {
+            var tableau = new Dictionary<string, string[]>();
+            bool dedans = false;
+            foreach (var brute in section.Split('\n'))
+            {
+                string ligne = brute.Trim();
+                if (!ligne.StartsWith("|"))
+                {
+                    if (dedans) break;
+                    continue;
+                }
+                var colonnes = ligne.Trim('|').Split('|').Select(c => c.Trim()).ToArray();
+                if (colonnes[0] == ETAT_DU_HEROS)
+                {
+                    dedans = true;
+                    continue;
+                }
+                if (!dedans || colonnes[0].StartsWith("---")) continue;
+                tableau[colonnes[0]] = colonnes.Skip(1).ToArray();
+            }
+            return tableau;
+        }
+
+        // Les fautes entre le tableau lu et ce que l'automate doit faire : une ligne qui manque, une ligne en trop, une case
+        // qui manque, ou une case qui dit « oui » où l'action est refusée (ou l'inverse), pour chaque arme et chaque état
+        // de la ligne. Une case qui commence par « oui » dit que l'action part.
+        static List<string> FautesDuTableau(Dictionary<string, string[]> tableau)
+        {
+            var fautes = new List<string>();
+            foreach (var (libelle, etats, armes) in LIGNES_DU_TABLEAU)
+            {
+                if (!tableau.TryGetValue(libelle, out var cases))
+                {
+                    fautes.Add("la ligne « " + libelle + " » manque");
+                    continue;
+                }
+                if (cases.Length != COLONNES.Length)
+                {
+                    fautes.Add("la ligne « " + libelle + " » n'a pas " + COLONNES.Length + " cases");
+                    continue;
+                }
+                for (int c = 0; c < COLONNES.Length; c++)
+                {
+                    bool dit = cases[c].StartsWith("oui");
+                    foreach (string arme in armes)
+                        foreach (var etat in etats)
+                            if (CeQuiPart(etat, arme).Contains(COLONNES[c]) != dit)
+                                fautes.Add("« " + libelle + " », " + COLONNES[c] + " avec " + arme + " : le tableau dit « " + cases[c] + " »");
+                }
+            }
+            foreach (var libelle in tableau.Keys)
+                if (!LIGNES_DU_TABLEAU.Any(l => l.ligne == libelle)) fautes.Add("la ligne « " + libelle + " » n'est pas un état connu");
+            return fautes;
+        }
+
+        static string SectionDuHeros()
+        {
+            string chemin = System.IO.Path.Combine(Application.dataPath, "..", "..", "docs", "REGLES.md");
+            Assert.That(System.IO.File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = ReglesDuHerosTests.Section(System.IO.File.ReadAllText(chemin));
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « Le héros »");
+            return section;
+        }
+
+        // Chaque arme et chaque état du héros sont dits par une ligne du tableau, et une seule.
+        [Test]
+        public void LesLignesDuTableauCouvrentChaqueArmeEtChaqueEtat()
+        {
+            foreach (string arme in ARMES)
+                foreach (EtatDuHeros etat in Enum.GetValues(typeof(EtatDuHeros)))
+                    Assert.That(LIGNES_DU_TABLEAU.Count(l => l.armes.Contains(arme) && l.etats.Contains(etat)), Is.EqualTo(1),
+                        "l'état " + etat + " avec " + arme + " n'est pas dit par exactement une ligne du tableau");
+        }
+
+        // Le tableau des cinq actions de docs/REGLES.md dit, case par case et pour chaque arme, ce que l'automate fait.
+        [Test]
+        public void LeTableauDeReglesEstCeluiDeLAutomate()
+        {
+            var tableau = TableauDesCinqActions(SectionDuHeros());
+            Assert.That(tableau, Has.Count.EqualTo(LIGNES_DU_TABLEAU.Length), "le tableau des cinq actions n'a pas ses lignes : " + string.Join(" / ", tableau.Keys));
+            var fautes = FautesDuTableau(tableau);
+            Assert.That(fautes, Is.Empty, "le tableau des cinq actions de docs/REGLES.md dit autre chose que l'automate :\n" + string.Join("\n", fautes));
+        }
+
+        // Rouge d'abord : la ligne de la masse qui laisserait partir l'attaque est vue, et la faute la nomme ; sans elle,
+        // la ligne manque.
+        [Test]
+        public void UnTableauFausseEstVu()
+        {
+            var tableau = TableauDesCinqActions(SectionDuHeros());
+            Assert.That(tableau.ContainsKey(RECUPERATION_DE_LA_MASSE), Is.True, "le tableau n'a pas la ligne de la masse : le contrôle ne prouve rien");
+            var faux = new Dictionary<string, string[]>(tableau);
+            faux[RECUPERATION_DE_LA_MASSE] = new[] { "oui" }.Concat(tableau[RECUPERATION_DE_LA_MASSE].Skip(1)).ToArray();
+            Assert.That(FautesDuTableau(faux), Has.Some.Contain(RECUPERATION_DE_LA_MASSE), "la masse qui enchaîne dans le tableau n'est pas vue");
+            faux.Remove(RECUPERATION_DE_LA_MASSE);
+            Assert.That(FautesDuTableau(faux), Has.Some.Contain("manque"), "un tableau sans la ligne de la masse n'est pas vu");
+        }
+
+        // ------------------------------- la masse plantée
+
+        // Pendant la récupération de la masse, le héros reste planté : un mouvement ne l'abrège pas, il ne marche pas, et
+        // elle dure ce que le genre dit. À l'estoc, comme sans arme, un mouvement la rend aussitôt.
+        [Test]
+        public void LaMasseRestePlanteePendantSaRecuperation()
+        {
+            var h = new Heros(r) { Genre = GenreDe(MASSE) };
+            var a = h.Arme;
+            Assert.That(a.enchaine, Is.False, "la masse du fichier du jeu enchaîne : le test ne prouve rien");
+            Assert.That(h.Presser(ActionDuHeros.Attaque), Is.True);
+            h.Avancer(a.elan + a.coup + a.recuperation / 10);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Recuperation));
+            h.Diriger(Vector2.right);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Recuperation), "un mouvement abrège la récupération de la masse");
+            Assert.That(h.Avancer(a.recuperation * 0.8f), Is.EqualTo(Vector2.zero), "le héros marche pendant la récupération de la masse");
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Recuperation), "la récupération de la masse ne dure pas ce que dit le genre");
+            h.Avancer(a.recuperation * 0.2f);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Libre), "la récupération de la masse dure plus que ce que dit le genre");
+            Assert.That(h.Avancer(0.1f), Is.Not.EqualTo(Vector2.zero), "le héros libre ne marche pas");
+
+            // Une masse lancée en marchant reste plantée au bout de son coup.
+            Assert.That(h.Presser(ActionDuHeros.Attaque), Is.True);
+            h.Avancer(a.elan + a.coup + a.recuperation / 10);
+            Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Recuperation), "le mouvement tenu rend la main au bout du coup de la masse");
+
+            var estoc = new Heros(r) { Genre = GenreDe(ESTOC) };
+            Assert.That(estoc.Presser(ActionDuHeros.Attaque), Is.True);
+            estoc.Avancer(estoc.AttaqueEnCours.elan + estoc.AttaqueEnCours.coup + estoc.AttaqueEnCours.recuperation / 10);
+            Assert.That(estoc.Etat, Is.EqualTo(EtatDuHeros.Recuperation));
+            estoc.Diriger(Vector2.right);
+            Assert.That(estoc.Etat, Is.EqualTo(EtatDuHeros.Libre), "un mouvement n'abrège pas la récupération de l'estoc");
         }
 
         // ------------------------------- ce qui est coupé ne touche plus personne

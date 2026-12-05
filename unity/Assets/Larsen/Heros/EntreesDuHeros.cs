@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -74,6 +75,18 @@ namespace Larsen
             Equiper.AddBinding("<Gamepad>/buttonEast");
             Equiper.AddBinding("<Keyboard>/f");
         }
+
+        // Chaque geste du héros et les actions qui le font, pour le contrôle de la manette : chaque action publique y est.
+        public IReadOnlyList<GesteDuJoueur> Gestes => new[]
+        {
+            new GesteDuJoueur("marcher", Marche),
+            new GesteDuJoueur("attaquer", Attaque),
+            new GesteDuJoueur("dasher", Dash),
+            new GesteDuJoueur("parer", Parade),
+            new GesteDuJoueur("la spéciale", Speciale),
+            new GesteDuJoueur("l'ultime", Ultime),
+            new GesteDuJoueur("équiper l'objet du seuil ou acheter à l'étal", Equiper),
+        };
 
         public void Activer()
         {

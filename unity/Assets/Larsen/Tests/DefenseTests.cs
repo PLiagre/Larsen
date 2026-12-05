@@ -461,5 +461,152 @@ namespace Larsen.Tests
         {
             Assert.That(Defense.Juger(10, parade, dash, bloque, dedans), Is.EqualTo(attendue));
         }
+
+        [Test]
+        public void LeBossPasseApresLeHerosAChaqueImage()
+        {
+            int Ordre(Type type) => type.GetCustomAttribute<DefaultExecutionOrder>()?.order ?? 0;
+            Assert.That(Ordre(typeof(ControleDuBoss)), Is.GreaterThan(Ordre(typeof(ControleDuHeros))),
+                "le boss résoudrait son coup avant que la pression de l'image soit jugée");
+        }
+
+        // La même défense face aux trois attaques du boss, dans l'arène du boss montée loin de l'arène. Le boss annonce
+        // l'attaque ; le héros est posé dans sa zone, puis un joueur scripté pare ou dashe à un écart connu du premier
+        // échantillon du temps de sa frappe, sur une horloge audio posée à l'échantillon près, par images de 4 ms. La parade
+        // sur le temps renvoie le coup (le boss perd le renvoi du fichier et reste étourdi le temps du fichier), la parade hors
+        // du temps le bloque, le dash sur le temps le traverse sans que le corps sorte de la zone.
+        public class FaceAuBoss : BossEnSceneEnEssai
+        {
+            // La phase où chaque attaque se joue : la frappe dès le couplet, la salve et l'onde au refrain.
+            static int PhaseDe(string nom) => nom == "frappe" ? 0 : 1;
+
+            long Ms(double ms) => (long)Math.Round(ms / 1000 * Frequence);
+
+            // Ce que la résolution de l'attaque a vu : son issue, la vie du héros juste avant l'image et juste après, et
+            // l'éclair du boss.
+            IssueDuCoup issue;
+            int resolutions;
+            int vieAvantLImage, vieALaResolution;
+            bool bossEclaire;
+            ZoneDuBoss zone;
+            // L'attaque de la zone, gardée pour après sa résolution, quand la zone n'est plus.
+            AttaqueDeLEnnemi attaque;
+            // Ce qui reste de la part juste avant la défense.
+            int vieDeLaPart;
+
+            // Un point de la zone, loin du corps du boss : le centre d'une frappe, le milieu d'un couloir, et pour un disque
+            // centré sur le boss, à trois cinquièmes de son rayon vers le héros.
+            static Vector2 PointDans(ZoneDuBoss z)
+            {
+                var a = z.Attaque;
+                if (a.Forme == FormeDeLaZone.Couloir) return a.Centre + a.Direction * (a.Longueur / 2);
+                return z.Forme.avanceeDeLaZone > 0 ? a.Centre : a.Centre + a.Direction * (a.Rayon * 0.6f);
+            }
+
+            bool Dedans()
+            {
+                var ou = controle.transform.position;
+                return attaque.Touche(new Vector2(ou.x, ou.z), controle.Corps.radius);
+            }
+
+            // Joue jusqu'à l'annonce de `nom`, pose le héros dans sa zone (puis fait `apresLaPose`), et joue image par image
+            // jusqu'à sa résolution ; `action` est pressée à `ecartEnTemps` temps du premier échantillon du temps de sa
+            // frappe (une part du temps qui la précède, mesurée en échantillons sur l'horloge audio : -0,5 pour le
+            // demi-temps d'avant). Rend l'issue, qui doit être la seule.
+            IssueDuCoup Jouer(string nom, ActionDuHeros? action, double ecartEnTemps, Action apresLaPose = null)
+            {
+                // NUnit garde une seule instance de la classe pour tous ses cas : ce que la résolution a vu repart de zéro.
+                issue = default;
+                resolutions = 0;
+                vieAvantLImage = vieALaResolution = 0;
+                bossEclaire = false;
+                Monter();
+                Entrer();
+                AttendreLaPremierePhase();
+                while (Combat.Phase < PhaseDe(nom)) PasserALaPhaseSuivante();
+                JouerJusqua(() => Zone(nom) != null && Zone(nom).Visible, 30, "le boss n'annonce aucune " + nom);
+                zone = Zone(nom);
+                attaque = zone.Attaque;
+                var point = PointDans(zone);
+                controle.Placer(new Vector3(point.x, controle.transform.position.y, point.y));
+                Physics.SyncTransforms();
+                Assert.That(Dedans(), Is.True, "le héros n'est pas dans la zone : le test ne prouve rien");
+                apresLaPose?.Invoke();
+                vieDeLaPart = Combat.VieDeLaPart;
+
+                boss.UnCoupEstResolu += (n, i) =>
+                {
+                    if (n != nom) return;
+                    resolutions++;
+                    issue = i;
+                    vieALaResolution = controle.PointsDeVie;
+                    bossEclaire = boss.Corps.Eclaire;
+                };
+                long frappe = PremierEchantillonDuTemps(attaque.Frappe);
+                long ecart = (long)Math.Round(ecartEnTemps * (frappe - PremierEchantillonDuTemps(attaque.Frappe - 1)));
+                long presse = frappe + ecart;
+                long fin = frappe + Ms(300) + Math.Max(0, ecart);
+                long pas = Ms(PAS_PRECIS_S * 1000);
+                var poses = new SortedSet<long>();
+                for (long e = Echantillons + pas; e <= fin; e += pas) poses.Add(e);
+                poses.Add(presse);
+                long precedente = Echantillons;
+                foreach (long e in poses)
+                {
+                    if (resolutions > 0) break;
+                    double dt = (double)(e - precedente) / Frequence;
+                    precedente = e;
+                    vieAvantLImage = controle.PointsDeVie;
+                    ImagePosee(e, dt, () =>
+                    {
+                        if (!action.HasValue || e != presse) return;
+                        controle.Automate.Diriger(Vector2.left);
+                        Assert.That(controle.Commander(action.Value), Is.True, action + " est refusé");
+                        controle.Automate.Diriger(Vector2.zero);
+                    });
+                }
+                Assert.That(resolutions, Is.EqualTo(1), "la " + nom + " ne s'est pas résolue une fois");
+                return issue;
+            }
+
+            [TestCase("frappe")]
+            [TestCase("salve")]
+            [TestCase("onde")]
+            public void LaParadeSurLeTempsRenvoieLAttaqueAuBoss(string nom)
+            {
+                Assert.That(Jouer(nom, ActionDuHeros.Parade, 0), Is.EqualTo(IssueDuCoup.Renvoye), "la parade sur le temps ne renvoie pas la " + nom);
+                Assert.That(Plan.Renvoi, Is.EqualTo(40));
+                Assert.That(Plan.Etourdissement, Is.EqualTo(2));
+                Assert.That(Combat.VieDeLaPart, Is.EqualTo(vieDeLaPart - Plan.Renvoi), "le boss ne perd pas le renvoi du fichier");
+                Assert.That(Combat.FinDeLEtourdissement, Is.EqualTo(attaque.Frappe + Plan.Etourdissement), "le renvoi n'étourdit pas le boss le temps du fichier");
+                Assert.That(vieALaResolution, Is.EqualTo(vieAvantLImage), "le héros perd des points sur un renvoi");
+                Assert.That(bossEclaire, Is.True, "le boss renvoyé ne s'éclaire pas");
+            }
+
+            [TestCase("frappe")]
+            [TestCase("salve")]
+            [TestCase("onde")]
+            public void LaParadeHorsDuTempsBloqueLAttaque(string nom)
+            {
+                // Au demi-temps du morceau du boss, avant la frappe : hors de la fenêtre, la parade tient encore à la résolution.
+                Assert.That(Jouer(nom, ActionDuHeros.Parade, -0.5), Is.EqualTo(IssueDuCoup.Bloque), "la parade hors du temps ne bloque pas la " + nom);
+                Assert.That(vieALaResolution, Is.EqualTo(vieAvantLImage), "le héros perd des points sur un coup bloqué");
+                Assert.That(Combat.VieDeLaPart, Is.EqualTo(vieDeLaPart), "un coup bloqué blesse le boss");
+                Assert.That(Combat.FinDeLEtourdissement, Is.LessThan(attaque.Frappe), "une parade hors du temps étourdit le boss");
+            }
+
+            [TestCase("frappe")]
+            [TestCase("salve")]
+            [TestCase("onde")]
+            public void LeDashSurLeTempsTraverseLAttaque(string nom)
+            {
+                // Le dash court laisse le corps du héros dans la zone.
+                Assert.That(Jouer(nom, ActionDuHeros.Dash, 0, () => reglages.distanceDuDash = controle.Corps.radius / 4), Is.EqualTo(IssueDuCoup.Traverse),
+                    "le dash sur le temps ne traverse pas la " + nom);
+                Assert.That(Dedans(), Is.True, "le dash court a fait sortir le héros : c'est la zone, pas le temps, qui l'a protégé");
+                Assert.That(vieALaResolution, Is.EqualTo(vieAvantLImage), "le héros perd des points en traversant");
+                Assert.That(Combat.VieDeLaPart, Is.EqualTo(vieDeLaPart), "un coup traversé blesse le boss");
+            }
+        }
     }
 }
