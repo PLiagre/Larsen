@@ -2089,6 +2089,9 @@ l'étourdi, à son plein.
 | boss, armé | `boss.armee` | 0 m | 0,2 m | -6 ° | 0 ° | 0 ° | -0,08 |
 | boss, recul | `boss.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
 | boss, vacillement | `boss.vacillement` | 0 m | 0 m | 0 ° | 6 ° | 0 ° | 0 |
+| sonneur, armé | `sonneur.armee` | 0 m | 0,15 m | -6 ° | 0 ° | 0 ° | -0,06 |
+| sonneur, recul | `sonneur.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
+| sonneur, vacillement | `sonneur.vacillement` | 0 m | 0 m | 0 ° | 5 ° | 0 ° | 0 |
 
 Les durées des ennemis et du boss, et la borne.
 
@@ -2106,6 +2109,8 @@ Les durées des ennemis et du boss, et la borne.
 | période du vacillement du mortier | `mortier.tempsDuVacillement` | 1 temps |
 | détente du boss | `boss.tempsDeDetente` | 1 temps |
 | période du vacillement du boss | `boss.tempsDuVacillement` | 1 temps |
+| détente du sonneur | `sonneur.tempsDeDetente` | 1 temps |
+| période du vacillement du sonneur | `sonneur.tempsDuVacillement` | 1 temps |
 | plafond du débord | `debordMaximal` | 0,8 m |
 | dichotomies de la borne | `iterationsDeLaBorne` | 24 |
 

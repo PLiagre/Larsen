@@ -239,5 +239,30 @@ MonoBehaviour:
       rotation: 0
       ecrasement: 0
     tempsDuVacillement: 1
+  autresBoss:
+  - type: sonneur
+    armee:
+      avancee: 0
+      elevation: 0.15
+      inclinaison: -6
+      roulis: 0
+      rotation: 0
+      ecrasement: -0.06
+    recul:
+      avancee: 0
+      elevation: 0
+      inclinaison: 0
+      roulis: 0
+      rotation: 0
+      ecrasement: 0
+    tempsDeDetente: 1
+    vacillement:
+      avancee: 0
+      elevation: 0
+      inclinaison: 0
+      roulis: 5
+      rotation: 0
+      ecrasement: 0
+    tempsDuVacillement: 1
   debordMaximal: 0.8
   iterationsDeLaBorne: 24

@@ -162,7 +162,7 @@ namespace Larsen.Tests
             Assert.That(fautes, Has.Some.Contains(RODEUR), "un rôdeur à la note du sonneur n'est pas vu");
         }
 
-        // La pose armée de chaque type du catalogue, et du boss, quitte le repos et tient sous le débord maximal, sur son
+        // La pose armée de chaque type du catalogue, et de chaque boss, quitte le repos et tient sous le débord maximal, sur son
         // propre corps ; le vacillement aussi, dans les deux sens.
         [Test]
         public void LaPoseArmeeDeChaqueTypeTientSousLeDebordMaximal()
@@ -183,6 +183,18 @@ namespace Larsen.Tests
                 vus.Add(nom);
             }
             Assert.That(vus, Is.SupersetOf(new[] { RODEUR, MORTIER }), "les poses des Orgues ne sont pas jugées");
+
+            // Chaque boss des autres lieux, sur son propre corps : sa pose armée quitte le repos, et ni elle ni son vacillement
+            // ne dépassent le plafond.
+            Assert.That(catalogue.autresBoss, Is.Not.Null.And.Not.Empty, "aucun boss d'un autre lieu : le contrôle ne prouve rien");
+            foreach (var b in catalogue.autresBoss)
+            {
+                Assert.That(corps.Trouver(b.type, out var g), Is.True, b.type + " n'a pas de gestes");
+                Assert.That(PoseDuCorps.Ecart(g.armee, b.hauteurDuCorps, b.rayonDuCorps), Is.GreaterThan(GestesDesEnnemisTests.ECARTE_M), b.type + " armé ne quitte pas le repos");
+                Assert.That(PoseDuCorps.Debord(g.armee, b.hauteurDuCorps, b.rayonDuCorps), Is.LessThanOrEqualTo(corps.debordMaximal), b.type + " armé déborde au-delà du plafond");
+                Assert.That(PoseDuCorps.Debord(g.vacillement, b.hauteurDuCorps, b.rayonDuCorps), Is.LessThanOrEqualTo(corps.debordMaximal), b.type + " qui vacille déborde");
+                Assert.That(PoseDuCorps.Debord(g.vacillement * -1, b.hauteurDuCorps, b.rayonDuCorps), Is.LessThanOrEqualTo(corps.debordMaximal), b.type + " qui vacille de l'autre côté déborde");
+            }
         }
     }
 }
