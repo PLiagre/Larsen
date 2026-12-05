@@ -115,7 +115,7 @@
         {
           "titre": "Le héros définitif et son rendu à contours",
           "theme": "Direction artistique",
-          "description": "Le héros a son vrai corps, dessiné en aplats et en contours marqués, dans une palette froide relevée d'accents chauds.",
+          "description": "Brandr, le guerrier que les morts refusent, a son vrai corps, dessiné en aplats et en contours marqués, dans une palette froide relevée de braise et d'or.",
           "statut": "a_faire",
           "date": null
         },
@@ -156,7 +156,7 @@
         {
           "titre": "Trois ennemis du nouvel univers",
           "theme": "Direction artistique",
-          "description": "L'ennemi de contact, le tireur et le lourd ont leur corps définitif, reconnaissable d'un coup d'œil.",
+          "description": "Trois guerriers morts ont leur corps définitif, reconnaissable d'un coup d'œil : le pillard décharné, l'archer de tertre et le porte-bouclier.",
           "statut": "a_faire",
           "date": null
         },
@@ -231,21 +231,21 @@
         {
           "titre": "Un lieu de dark fantasy nordique",
           "theme": "Direction artistique",
-          "description": "La glace et la braise, une lumière froide, des accents chauds : les douze salles ont leur décor.",
+          "description": "Le champ de tertres : des tombes sous la neige, des pierres dressées, des feux funéraires. Les douze salles ont leur décor.",
           "statut": "a_faire",
           "date": null
         },
         {
           "titre": "Des portes, une halte et un marchand habillés",
           "theme": "Direction artistique",
-          "description": "Les passages entre les salles et la halte ont leur décor, leurs effets et leurs transitions.",
+          "description": "Les passages entre les salles ont leur décor et leurs transitions ; la veilleuse de feu tient la halte.",
           "statut": "a_faire",
           "date": null
         },
         {
           "titre": "Un combat toujours lisible",
           "theme": "Confort et lisibilité",
-          "description": "Dans chaque salle, la couleur du danger ne sert qu'aux attaques ennemies et rien ne les masque.",
+          "description": "Dans chaque salle, le vert spectral du danger ne sert qu'aux attaques ennemies et rien ne les masque.",
           "statut": "a_faire",
           "date": null
         }
@@ -265,7 +265,7 @@
         {
           "titre": "Le boss définitif",
           "theme": "Boss",
-          "description": "Le boss a son corps et ses animations, à la hauteur du héros.",
+          "description": "Le roi de tertre a son corps et ses animations, à la hauteur du héros.",
           "statut": "a_faire",
           "date": null
         },
@@ -333,7 +333,7 @@
         {
           "titre": "Un héros qui a un nom et une voix",
           "theme": "Univers",
-          "description": "Le héros a son nom, sa quête et ses premières répliques ; la run a un début et une fin.",
+          "description": "Brandr a ses premières répliques ; la run commence devant les portes closes et a une fin.",
           "statut": "a_faire",
           "date": null
         }

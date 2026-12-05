@@ -1,6 +1,7 @@
 # AGENTS.md — les règles, en une page
 
-Larsen (nom de travail) est un action roguelite nerveux de dark fantasy
+Les Refusés (nom de travail du jeu ; le dépôt, le code et les builds
+gardent « Larsen ») est un action roguelite nerveux de dark fantasy
 nordique, vu de trois quarts : un combat fluide et intense, une direction
 artistique à contours, des builds qui changent la façon de jouer, sur une
 musique qui pousse sans être le sujet
