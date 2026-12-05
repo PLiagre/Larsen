@@ -30,6 +30,9 @@ VARIABLE_PC = "PC_ACTIF"
 # agent déjà parti finit le sien. La chaîne secondaire a la sienne,
 # `STUDIO_ACTIF` (atelier/studio.py).
 VARIABLE_CHAINE = "CHAINE_ACTIVE"
+# Et pour le testeur seul : sur « non », le build figé d'une étape n'est plus
+# envoyé au testeur, et la note de démo part sans son passage.
+VARIABLE_TESTEUR = "TESTEUR_ACTIF"
 
 Executeur = Callable[[list[str], str | None], tuple[int, str, str]]
 
@@ -208,6 +211,11 @@ class GitHub:
         """La chaîne principale tourne-t-elle ? Oui, sauf si `CHAINE_ACTIVE`
         vaut « non », lue comme `PC_ACTIF`."""
         return self.interrupteur(VARIABLE_CHAINE)
+
+    def testeur_actif(self) -> bool:
+        """Le testeur joue-t-il le build d'une étape ? Oui, sauf si
+        `TESTEUR_ACTIF` vaut « non »."""
+        return self.interrupteur(VARIABLE_TESTEUR)
 
     def interrupteur(self, nom: str) -> bool:
         """Une variable d'Actions qui met en pause : seul « non » arrête, et une

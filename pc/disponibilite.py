@@ -7,14 +7,17 @@ Unity, Blender), les services des runners du PC (`pc-larsen`, `pc-larsen-2`) et
 s'ils ont un travail en cours.
 
 Ce qu'elle fait :
-- trois interrupteurs, trois variables d'Actions du dépôt que le VPS lit à
+- quatre interrupteurs, quatre variables d'Actions du dépôt que le VPS lit à
   chaque tour (docs/WORKFLOW.md) ; seul « non » met en pause :
   - `CHAINE_ACTIVE` : la chaîne principale. Le pilote ne fait plus rien, ni
     lot neuf ni pas d'un lot en cours ; un agent déjà parti finit le sien ;
   - `STUDIO_ACTIF` : la chaîne secondaire des assets (docs/STUDIO.md) ;
+  - `TESTEUR_ACTIF` : le testeur. Le build figé d'une étape ne lui est plus
+    envoyé, et la note de démo part sans son passage ;
   - `PC_ACTIF` : le PC. Aucun lot ni asset `pc` ne part, ni le build de
     nuit, ni Unity sur une poussée ; le VPS continue ;
-  et un bouton qui met tout en pause, ou reprend tout. Les mêmes variables se
+  et un bouton qui met tout en pause, ou reprend tout, sauf le testeur :
+  lui ne se rallume qu'à la main, par son propre bouton. Les mêmes variables se
   basculent dans GitHub (Settings → Secrets and variables → Actions →
   Variables), du téléphone aussi ;
 - le mode discret : Python, Unity et Blender passent en priorité basse, que
@@ -47,8 +50,15 @@ VARIABLE = "PC_ACTIF"
 INTERRUPTEURS = (
     ("CHAINE_ACTIVE", "La chaîne", "aucun lot n'avance, ni neuf ni en cours"),
     ("STUDIO_ACTIF", "Le studio", "aucun asset n'avance"),
+    ("TESTEUR_ACTIF", "Le testeur", "le build d'une étape part en démo sans qu'il le joue"),
     (VARIABLE, "Le PC", "aucun lot pc, ni build de nuit, ni Unity sur poussée"),
 )
+# Ce que le bouton « tout » ne touche pas : le testeur ne repart que sur demande.
+HORS_DU_BOUTON_GLOBAL = {"TESTEUR_ACTIF"}
+
+
+def du_bouton_global(valeurs: dict[str, str | None]) -> dict[str, str | None]:
+    return {nom: v for nom, v in valeurs.items() if nom not in HORS_DU_BOUTON_GLOBAL}
 DEPOT_PAR_DEFAUT = "PLiagre/Larsen"
 RUNNER = re.compile(r"actions\.runner\.[\w.\-]+")
 ETATS = ("RUNNING", "STOPPED", "START_PENDING", "STOP_PENDING", "PAUSED", "PAUSE_PENDING", "CONTINUE_PENDING")
@@ -366,8 +376,9 @@ def fenetre() -> int:
         poser({nom: "oui" if etat["variables"][nom] == "non" else "non"})
 
     def basculer_tout() -> None:
-        voulu = geste_global(etat["variables"])
-        poser({nom: voulu for nom, _, _ in INTERRUPTEURS})
+        globales = du_bouton_global(etat["variables"])
+        voulu = geste_global(globales)
+        poser({nom: voulu for nom in globales})
 
     for nom, (_, bouton) in lignes_pause.items():
         bouton.config(command=lambda nom=nom: basculer(nom))
@@ -400,7 +411,7 @@ def fenetre() -> int:
             else:
                 texte.config(text=f"{nom} illisible (gh absent, ou pas connecté à GitHub ?)", foreground="")
                 bouton.config(text="Pause")
-        b_tout.config(text="Tout reprendre" if geste_global(etat["variables"]) == "oui"
+        b_tout.config(text="Tout reprendre" if geste_global(du_bouton_global(etat["variables"])) == "oui"
                       else "Tout mettre en pause")
 
     def afficher_releve(r: dict) -> None:
