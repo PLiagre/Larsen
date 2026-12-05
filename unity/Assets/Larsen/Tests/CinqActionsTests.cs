@@ -117,7 +117,7 @@ namespace Larsen.Tests
         // Le tableau de « Le héros » : pour chaque état, les actions qui partent. L'ultime n'y est compté que chargé à
         // plein ; dans les états de l'ultime, il vient de se vider et ne peut pas repartir. Le dash et la parade coupent
         // toute attaque, l'élan et le coup de l'ultime compris.
-        static readonly Dictionary<EtatDuHeros, ActionDuHeros[]> CE_QUI_PART = new Dictionary<EtatDuHeros, ActionDuHeros[]>
+        internal static readonly Dictionary<EtatDuHeros, ActionDuHeros[]> CE_QUI_PART =new Dictionary<EtatDuHeros, ActionDuHeros[]>
         {
             { EtatDuHeros.Libre, new[] { ActionDuHeros.Attaque, ActionDuHeros.Speciale, ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Ultime } },
             { EtatDuHeros.Elan, new[] { ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Ultime } },
@@ -182,7 +182,7 @@ namespace Larsen.Tests
             }
         }
 
-        static EtatDuHeros PremierEtat(ActionDuHeros action)
+        internal static EtatDuHeros PremierEtat(ActionDuHeros action)
         {
             switch (action)
             {
