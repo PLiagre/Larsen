@@ -2932,8 +2932,21 @@ froides (sarcelle), jamais celle du danger. Aucune attaque ne retire son effet �
 geste hors du temps ; tout coup frappe sur un temps entier et s'annonce ses temps
 entiers avant : le battant et la volée deux temps, le glas quatre.
 
-**À revoir manette en main**, une fois le sonneur joué dans l'arène : tous ses
-chiffres ; le jeu « dedans, dehors » du glas et du battant ; le tempo de 125 ; le nom.
+**À revoir manette en main**, maintenant que le sonneur se joue dans l'arène : tous
+ses chiffres ; le jeu « dedans, dehors » du glas et du battant ; le tempo de 125 ; le
+nom ; ses poses (« Les réglages des corps »), des valeurs de départ.
+
+**À revoir à la démo** : le mannequin, qui reste dans les salles de la run et ne se
+retire que face au boss ; la run des Orgues, plus longue en secondes que celle de la
+fonderie puisque leur temps est plus long.
+
+**Ce que le propriétaire essaie manette en main.** À la borne, il choisit les Orgues,
+entre dans le cercle « boss » et affronte le sonneur : le mannequin et son nom
+disparaissent, rien ne le frappe avant douze temps. Puis, d'un trait, il entre dans le
+cercle de la run, joue les douze salles et leurs haltes, passe la porte « boss » et
+bat le sonneur au bout. Il dit si le tempo plus lent change sa façon de frapper, si
+les phases s'entendent, si le glas et le battant le font bouger dedans puis dehors, et
+si la run paraît trop longue à ce tempo.
 
 Ses preuves :
 
