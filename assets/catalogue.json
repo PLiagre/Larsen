@@ -2,6 +2,19 @@
   "version": 1,
   "assets": [
     {
+      "id": "decor-porte-arene",
+      "categorie": "3d",
+      "slot": "decor:porte-arene",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decor-porte-arene/decor-porte-arene.fbx",
+        "unity/Assets/Larsen/Assets/3d/decor-porte-arene/decor-porte-arene.blend"
+      ],
+      "recette": "assets/recettes/decor-porte-arene",
+      "outil": "blender"
+    },
+    {
       "id": "ennemi-contact",
       "categorie": "3d",
       "slot": "ennemi:contact",

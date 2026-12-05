@@ -2,6 +2,21 @@
   "version": 1,
   "assets": [
     {
+      "id": "decor-porte-arene",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decor-porte-arene/decor-porte-arene.fbx",
+        "unity/Assets/Larsen/Assets/3d/decor-porte-arene/decor-porte-arene.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-05",
+      "prompt": "Porte de tertre 3D stylisée basse et large pour les passages nord de l'arène de Larsen (largeur 3,0 m, hauteur 1,0 m, profondeur 0,48 m, pivot centré posé au sol Z=0, face ornée +Y, côté salle) : barrière massive de dark fantasy nordique aux formes franches lisibles en vue de trois quarts, composée d'un seuil taillé, de deux montants trapus en pierre dressée gris-bleu froid coiffés de biseaux givrés et cerclés de fer forgé, d'une lourde traverse en pierre à clef centrale gravée sur ses deux faces de trois runes inventées originales en bleu glacier retenu (avec marque runique sommitale), et de deux vantaux lourds en bois sombre très désaturé à planches verticales chanfreinées, ferrés côté salle (+Y) de pentures, gonds et écusson de serrure centrale en fer froid forgé portant un sceau runique fendu, et renforcés côté arrière (-Y) d'écharpes en fer froid. Palette sombre et froide fidèle au champ de tertres, sans vert (réservé au danger spectral) ni rouge ou orangé vif. Modèle procédural 100 % original généré sous Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
+    },
+    {
       "id": "ennemi-contact",
       "categorie": "3d",
       "fichiers": [
