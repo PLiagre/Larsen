@@ -8,7 +8,8 @@ using UnityEngine.Rendering;
 namespace Larsen.Tests
 {
     // La borne des lieux, dans la scène d'essai de la run (« RunEnSceneEnEssai ») avec une manette simulée : la borne
-    // reliée comme celle de l'arène, au fichier de run du jeu et à ses deux lieux.
+    // reliée comme celle de l'arène, au fichier de run complet et à ses deux lieux. La borne est gelée hors du build : ces
+    // tests jugent son code sur le fichier complet gardé (`RunDesDeuxLieux.txt`).
     //   - Elle se dresse devant le cercle sans victoire, à sa place (`BorneDesLieux.Place`), en deux formes simples sans
     //     collision ni ombre portée, de ses deux couleurs ; le héros à sa place de départ ne l'a pas à portée.
     //   - À portée, le bouton d'équipement de la manette passe au lieu suivant, à tour de rôle : sa note sonne, le fichier
@@ -26,6 +27,8 @@ namespace Larsen.Tests
         Gamepad manette;
         BorneDesLieux borne;
         CarteDuButin carte;
+
+        protected override string CheminDuFichierDeRun => CHEMIN_DE_LA_RUN_COMPLETE;
 
         public override void Setup()
         {

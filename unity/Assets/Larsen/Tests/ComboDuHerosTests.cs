@@ -124,14 +124,15 @@ namespace Larsen.Tests
 
         // La masse se joue un temps sur deux, avec la place d'un dash entre deux coups : masse sur un temps, dash sur le
         // suivant (il coupe la récupération de la masse), masse sur le troisième. Les trois gestes partent sur le temps et le
-        // combo monte de trois ; la masse pressée sur le temps du dash est refusée, sans rien changer au combo.
+        // combo monte de trois ; la masse pressée sur le temps du dash est refusée, sans rien changer au combo. La masse est
+        // gelée hors du build : elle se prend dans le fichier d'objets à genres gardé (`ObjetsAGenres.txt`).
         [Test]
         public void EntreDeuxCoupsDeMasseUnDashSurLeTempsFaitMonterLeCombo()
         {
             Poser();
             var porteur = Poser(new GameObject("Équipement d'essai"));
             var equipement = porteur.AddComponent<EquipementDuHeros>();
-            var fichier = new TextAsset(ArmesDuHerosTests.TexteDuJeu());
+            var fichier = new TextAsset(ArmesDuHerosTests.TexteAGenres());
             equipement.fichier = fichier;
             try
             {

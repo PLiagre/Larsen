@@ -17,13 +17,15 @@ namespace Larsen.Tests
 {
     // La run en scène, loin de l'arène : un vrai héros, son morceau sur une horloge audio posée par le test, son combo et
     // ce qu'il porte, une salle à deux portes, le butin du seuil, la relance, le boss du jeu et la run, reliée au fichier de
-    // run du jeu, aux vingt-quatre salles livrées, à ses deux lieux et au boss. Les ennemis sont abattus par le test, chacun à
-    // l'image qui suit son entrée ; chaque part du boss est vidée d'un coup à l'image où sa phase entre. La run se joue à la
-    // fonderie, le premier lieu.
-    //   - Le fichier de run du jeu reprend les lieux et les chiffres du fichier d'essai à lieux du cœur, contraintes et
-    //     lignes de butin comprises, nomme les vingt-quatre salles livrées, le premier boss à la fonderie et le sonneur aux
-    //     Orgues. Sans boss qui se joue, avec un boss d'un autre nom, ou avec un lieu dont le boss n'est pas relié, il est
-    //     refusé. Le tableau de ses contraintes et de son butin dans docs/REGLES.md lui est égal.
+    // run du jeu, aux vingt-quatre salles livrées, aux places des deux lieux et au boss. Les ennemis sont abattus par le
+    // test, chacun à l'image qui suit son entrée ; chaque part du boss est vidée d'un coup à l'image où sa phase entre. La
+    // run se joue à la fonderie, le seul lieu du fichier du jeu.
+    //   - Le fichier de run complet, gardé hors du build, reprend les lieux et les chiffres du fichier d'essai à lieux du
+    //     cœur, contraintes et lignes de butin comprises, nomme les vingt-quatre salles livrées, le premier boss à la
+    //     fonderie et le sonneur aux Orgues. Le fichier de run du jeu n'en garde que la fonderie, ses séries et son boss,
+    //     avec les mêmes chiffres. Sans boss qui se joue, avec un boss d'un autre nom, ou (sur le fichier complet) avec un
+    //     lieu dont le boss n'est pas relié, le fichier est refusé. Le tableau de ses contraintes et de son butin dans
+    //     docs/REGLES.md lui est égal.
     //   - Une run jouée traverse les douze salles et les trois haltes dans l'ordre que le cœur tire pour la graine lue à
     //     l'entrée dans le cercle, chaque salle jouant son fichier, puis le boss, puis finit. Une run du cœur, menée à côté
     //     sur la même graine avec les mêmes choix, en donne la référence : mêmes salles, mêmes portes, même objet, même
@@ -60,24 +62,29 @@ namespace Larsen.Tests
 
         // ------------------------------- le fichier du jeu
 
-        // Le fichier de run du jeu est accepté avec les vingt-quatre salles livrées et le boss du jeu, et suit le fichier
-        // d'essai à lieux du cœur, `essai-lieux.txt` : les deux mêmes lieux, dans le même ordre, chacun en trois séries qui
-        // jouent autant de salles que celles de l'essai. La fonderie nomme les douze salles de `Salles/Run/`, chacune dans sa
-        // série, et le boss du jeu par son fichier : douze salles, trois haltes, la dernière avant le boss, comme le lieu
-        // d'essai. Les Orgues nomment les douze salles de `Salles/Orgues/`, chacune dans sa série, et le sonneur par son
-        // fichier : douze salles, trois haltes, la dernière avant lui, comme le lieu d'essai. Le reste vient de l'essai : les gains, les prix, le nombre d'objets gardés (un),
-        // les quatre contraintes (nom, effet, valeur, dans l'ordre) et les poids des trois lignes de butin. Sa première ligne
-        // de butin paie mieux que le fichier d'objets du jeu : la run du cœur partirait sinon refusée.
+        // Le fichier de run complet, gardé hors du build pour les tests du code gelé des lieux, est accepté sur la scène avec
+        // les vingt-quatre salles livrées et ses deux boss reliés, et suit le fichier d'essai à lieux du cœur,
+        // `essai-lieux.txt` : les deux mêmes lieux, dans le même ordre, chacun en trois séries qui jouent autant de salles que
+        // celles de l'essai. La fonderie nomme les douze salles de `Salles/Run/`, chacune dans sa série, et le boss du jeu par
+        // son fichier : douze salles, trois haltes, la dernière avant le boss, comme le lieu d'essai. Les Orgues nomment les
+        // douze salles de `Salles/Orgues/`, chacune dans sa série, et le sonneur par son fichier : douze salles, trois haltes,
+        // la dernière avant lui, comme le lieu d'essai. Le reste vient de l'essai : les gains, les prix, le nombre d'objets
+        // gardés (un), les quatre contraintes (nom, effet, valeur, dans l'ordre) et les poids des trois lignes de butin. Sa
+        // première ligne de butin paie mieux que le fichier d'objets du jeu : la run du cœur partirait sinon refusée.
         [Test]
-        public void LeFichierDeRunDuJeuReprendLesChiffresDEssaiEtNommeSesDeuxLieux()
+        public void LeFichierDeRunCompletReprendLesChiffresDEssaiEtNommeSesDeuxLieux()
         {
             Assert.That(run.salles.Select(f => f.name), Is.EqualTo(NOMS_DES_SALLES.Concat(NOMS_DES_SALLES_DES_ORGUES)), "les salles livrées ne sont pas les vingt-quatre attendues");
-            var jeu = run.Plan;
-            Assert.That(jeu, Is.Not.Null, "le fichier de run du jeu est refusé : " + run.Refus);
+            var surLeComplet = RunSansSonBoss(FichierComplet());
+            surLeComplet.boss = boss;
+            // Aucun fichier du joueur : la run ne lit pas celui de la machine.
+            surLeComplet.UtiliserLeFichierDuJoueur(null);
+            var jeu = surLeComplet.Plan;
+            Assert.That(jeu, Is.Not.Null, "le fichier de run complet est refusé : " + surLeComplet.Refus);
             var essai = PlanDeRun.LireFichier(Path.Combine(Application.dataPath, "..", "..", "coeur", "runs", "essai-lieux.txt"));
 
-            Assert.That(jeu.Lieux.Select(l => l.Nom), Is.EqualTo(new[] { FONDERIE, ORGUES }), "le fichier de run du jeu n'a pas ses deux lieux, la fonderie puis les orgues");
-            Assert.That(jeu.Lieux.Select(l => l.Nom), Is.EqualTo(essai.Lieux.Select(l => l.Nom)), "les lieux du jeu ne sont pas ceux de l'essai");
+            Assert.That(jeu.Lieux.Select(l => l.Nom), Is.EqualTo(new[] { FONDERIE, ORGUES }), "le fichier de run complet n'a pas ses deux lieux, la fonderie puis les orgues");
+            Assert.That(jeu.Lieux.Select(l => l.Nom), Is.EqualTo(essai.Lieux.Select(l => l.Nom)), "les lieux du fichier complet ne sont pas ceux de l'essai");
             var prefixes = new[] { "serie-{0}-", "orgues-{0}-" };
             var nomme = new[] { NOMS_DES_SALLES, NOMS_DES_SALLES_DES_ORGUES };
             for (int l = 0; l < jeu.Lieux.Count; l++)
@@ -102,18 +109,68 @@ namespace Larsen.Tests
             Assert.That(jeu.Lieux[1].Boss, Is.EqualTo(SonneurTests.NOM_DU_FICHIER), "les Orgues ne nomment pas le sonneur par son fichier");
             Assert.That(essai.Lieux[1].Boss, Is.Not.Null, "les Orgues d'essai n'ont pas de boss : le jeu n'a pas à en avoir");
             Assert.That(jeu.Lieux[1].Haltes, Is.EqualTo(3).And.EqualTo(essai.Lieux[1].Haltes), "les Orgues n'ont pas trois haltes, la dernière avant le sonneur");
-            Assert.That(jeu.GainParSalle, Is.EqualTo(essai.GainParSalle));
-            Assert.That(jeu.GainDuCuivre, Is.EqualTo(essai.GainDuCuivre));
-            Assert.That(jeu.Garde, Is.EqualTo(essai.Garde).And.EqualTo(1), "le fichier de run du jeu ne garde pas un objet comme l'essai");
-            foreach (Rarete rarete in Enum.GetValues(typeof(Rarete)))
-                Assert.That(jeu.Prix(rarete), Is.EqualTo(essai.Prix(rarete)), "le prix " + Butin.Nom(rarete) + " n'est pas celui de l'essai");
-            Assert.That(jeu.Contraintes.Count, Is.EqualTo(4), "le fichier de run du jeu ne déclare pas quatre contraintes");
-            Assert.That(jeu.Contraintes.Select(DireUneContrainte), Is.EqualTo(essai.Contraintes.Select(DireUneContrainte)),
-                "les contraintes du fichier de run du jeu ne sont pas celles de l'essai, dans le même ordre, aux mêmes effets et aux mêmes valeurs");
-            Assert.That(jeu.LignesDuButin.Count, Is.EqualTo(3), "le fichier de run du jeu n'a pas trois lignes de butin");
-            Assert.That(jeu.LignesDuButin.Select(DireUneLigneDuButin), Is.EqualTo(essai.LignesDuButin.Select(DireUneLigneDuButin)),
-                "les lignes de butin du fichier de run du jeu n'ont pas les poids de l'essai");
+            LesChiffresSontCeuxDe(jeu, essai, "de l'essai");
             Assert.That(() => jeu.VerifierLeButin(Butin), Throws.Nothing, "la première ligne de butin ne paie pas mieux que le fichier d'objets du jeu");
+        }
+
+        // Le fichier de run du jeu, celui que le build embarque, n'a qu'un lieu : la fonderie du fichier complet, ses trois
+        // séries (les mêmes salles, dans le même ordre, autant de salles jouées) et son boss, le boss du jeu nommé par son
+        // fichier, après sa troisième halte. Avec un seul lieu, la borne ne se dresse pas. Le reste est celui du fichier
+        // complet, donc de l'essai : les gains, les prix, la garde, les quatre contraintes et les trois lignes de butin. Sa
+        // première ligne de butin paie mieux que le fichier d'objets du jeu.
+        [Test]
+        public void LeFichierDeRunDuJeuNAQueLaFonderieDuFichierComplet()
+        {
+            var jeu = run.Plan;
+            Assert.That(jeu, Is.Not.Null, "le fichier de run du jeu est refusé : " + run.Refus);
+            var surLeComplet = RunSansSonBoss(FichierComplet());
+            surLeComplet.boss = boss;
+            // Aucun fichier du joueur : la run ne lit pas celui de la machine.
+            surLeComplet.UtiliserLeFichierDuJoueur(null);
+            var complet = surLeComplet.Plan;
+            Assert.That(complet, Is.Not.Null, "le fichier de run complet est refusé : " + surLeComplet.Refus);
+
+            Assert.That(jeu.Lieux.Select(l => l.Nom), Is.EqualTo(new[] { FONDERIE }), "le fichier de run du jeu n'a pas pour seul lieu la fonderie");
+            var fonderie = jeu.Lieux[0];
+            var reference = complet.Lieux[0];
+            Assert.That(reference.Nom, Is.EqualTo(FONDERIE), "le premier lieu du fichier complet n'est pas la fonderie : la comparaison ne prouve rien");
+            Assert.That(fonderie.Series.Count, Is.EqualTo(reference.Series.Count).And.EqualTo(3), "la fonderie n'a pas les trois séries du fichier complet");
+            for (int s = 0; s < fonderie.Series.Count; s++)
+            {
+                Assert.That(fonderie.Series[s].SallesJouees, Is.EqualTo(reference.Series[s].SallesJouees), "la série " + (s + 1) + " ne joue pas autant de salles que celle du fichier complet");
+                Assert.That(fonderie.Series[s].Salles, Is.EqualTo(reference.Series[s].Salles), "la série " + (s + 1) + " ne nomme pas les salles du fichier complet, dans son ordre");
+            }
+            Assert.That(fonderie.NombreDeSalles, Is.EqualTo(12), "la fonderie ne joue pas douze salles");
+            Assert.That(fonderie.Series.SelectMany(s => s.Salles), Is.EquivalentTo(NOMS_DES_SALLES), "la fonderie ne nomme pas chacune de ses salles livrées une fois");
+            Assert.That(fonderie.Boss, Is.EqualTo(boss.fichier.name).And.EqualTo(reference.Boss), "la fonderie ne nomme pas le boss du jeu par son fichier");
+            Assert.That(fonderie.Haltes, Is.EqualTo(3).And.EqualTo(reference.Haltes), "la fonderie n'a pas trois haltes, la dernière avant le boss");
+            LesChiffresSontCeuxDe(jeu, complet, "du fichier complet");
+            Assert.That(() => jeu.VerifierLeButin(Butin), Throws.Nothing, "la première ligne de butin ne paie pas mieux que le fichier d'objets du jeu");
+        }
+
+        // Les chiffres communs à tous les lieux de `plan` sont ceux de `reference` : les gains, la garde (un objet), les prix,
+        // les quatre contraintes (nom, effet, valeur, dans l'ordre) et les poids des trois lignes de butin.
+        static void LesChiffresSontCeuxDe(PlanDeRun plan, PlanDeRun reference, string de)
+        {
+            Assert.That(plan.GainParSalle, Is.EqualTo(reference.GainParSalle), "le gain par salle n'est pas celui " + de);
+            Assert.That(plan.GainDuCuivre, Is.EqualTo(reference.GainDuCuivre), "le gain du cuivre n'est pas celui " + de);
+            Assert.That(plan.Garde, Is.EqualTo(reference.Garde).And.EqualTo(1), "le fichier ne garde pas un objet comme celui " + de);
+            foreach (Rarete rarete in Enum.GetValues(typeof(Rarete)))
+                Assert.That(plan.Prix(rarete), Is.EqualTo(reference.Prix(rarete)), "le prix " + Butin.Nom(rarete) + " n'est pas celui " + de);
+            Assert.That(plan.Contraintes.Count, Is.EqualTo(4), "le fichier ne déclare pas quatre contraintes");
+            Assert.That(plan.Contraintes.Select(DireUneContrainte), Is.EqualTo(reference.Contraintes.Select(DireUneContrainte)),
+                "les contraintes ne sont pas celles " + de + ", dans le même ordre, aux mêmes effets et aux mêmes valeurs");
+            Assert.That(plan.LignesDuButin.Count, Is.EqualTo(3), "le fichier n'a pas trois lignes de butin");
+            Assert.That(plan.LignesDuButin.Select(DireUneLigneDuButin), Is.EqualTo(reference.LignesDuButin.Select(DireUneLigneDuButin)),
+                "les lignes de butin n'ont pas les poids de celui " + de);
+        }
+
+        // Le fichier de run complet, à deux lieux, gardé hors du build.
+        static TextAsset FichierComplet()
+        {
+            var fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(CHEMIN_DE_LA_RUN_COMPLETE);
+            Assert.That(fichier, Is.Not.Null, "le fichier de run complet n'est pas à " + CHEMIN_DE_LA_RUN_COMPLETE);
+            return fichier;
         }
 
         // Une contrainte en mots : son nom, son effet et sa valeur, écrite avec un point.
@@ -183,29 +240,29 @@ namespace Larsen.Tests
         // Rouge d'abord : la scène relie le premier boss mais pas le sonneur. Le premier boss se joue, et la fonderie est
         // jouable ; les Orgues mènent à un boss que la scène ne relie pas : le fichier de run est refusé, au journal
         // (`RUN : …`), en nommant le lieu et son boss, et le héros dans le cercle ne lance rien. Le même fichier avec le
-        // sonneur relié est accepté.
+        // sonneur relié est accepté. Les Orgues sont gelées hors du build : le refus se juge sur le fichier complet gardé.
         [Test]
         public void UnLieuDontLeBossNEstPasRelieEstRefuse()
         {
-            var seule = RunSansSonBoss();
+            var seule = RunSansSonBoss(FichierComplet());
             seule.boss = BossSur(boss.fichier, null);
             Assert.That(seule.boss.Preparer(), Is.True, "le premier boss ne se joue pas : le test ne prouve rien");
             Assert.That(seule.boss.SeJoue(SonneurTests.NOM_DU_FICHIER), Is.False, "le sonneur se joue sans être relié");
             LogAssert.Expect(LogType.Error, new Regex("^RUN : .*« " + ORGUES + " ».*« " + SonneurTests.NOM_DU_FICHIER + " »"));
-            Assert.That(seule.Plan, Is.Null, "le fichier de run du jeu est accepté sans le boss des Orgues");
+            Assert.That(seule.Plan, Is.Null, "le fichier de run complet est accepté sans le boss des Orgues");
             Assert.That(seule.Refus, Does.Contain(ORGUES).And.Contain(SonneurTests.NOM_DU_FICHIER), "le refus ne dit ni le lieu ni son boss");
 
-            var reliee = RunSansSonBoss();
+            var reliee = RunSansSonBoss(FichierComplet());
             reliee.boss = BossSur(boss.fichier, boss.autresBoss);
-            Assert.That(reliee.Plan, Is.Not.Null, "le fichier de run du jeu est refusé avec ses deux boss : " + reliee.Refus);
+            Assert.That(reliee.Plan, Is.Not.Null, "le fichier de run complet est refusé avec ses deux boss : " + reliee.Refus);
         }
 
-        // Une run neuve sur le fichier de run du jeu, reliée à la scène de l'essai, sans boss : à qui l'essaie de lui en
-        // donner un. Elle ne prend la main ni sur la salle ni sur le cercle du boss.
-        ControleDeLaRun RunSansSonBoss()
+        // Une run neuve sur `fichier` (le fichier de run du jeu quand il est nul), reliée à la scène de l'essai, sans boss : à
+        // qui l'essaie de lui en donner un. Elle ne prend la main ni sur la salle ni sur le cercle du boss.
+        ControleDeLaRun RunSansSonBoss(TextAsset fichier = null)
         {
             var seule = Poser(new GameObject("Run sans son boss")).AddComponent<ControleDeLaRun>();
-            seule.fichier = run.fichier;
+            seule.fichier = fichier != null ? fichier : run.fichier;
             seule.salles = run.salles;
             seule.lieux = run.lieux;
             seule.salle = salle;

@@ -68,7 +68,9 @@ namespace Larsen.Captures
             var fautes = orgues.Fautes();
             if (fautes.Count > 0) throw new InvalidOperationException("l'ambiance des Orgues est incomplète : " + string.Join(" ; ", fautes));
             if (s.ambiance.reglages == orgues) throw new InvalidOperationException("la scène porte déjà l'ambiance des Orgues : elle devait partir de celle de la fonderie");
-            // Les Orgues choisies par la run, comme la borne le fait : leur morceau et leur ambiance, posée tout de suite.
+            // Les Orgues sont gelées hors du build : le fichier de run complet est repris, puis les Orgues choisies par la run,
+            // comme la borne le fait : leur morceau et leur ambiance, posée tout de suite.
+            FichiersComplets.Reprendre();
             if (!s.run.ChangerDeLieu() || s.run.Lieu != LIEU) throw new InvalidOperationException("la run ne passe pas aux Orgues : elle est au lieu « " + s.run.Lieu + " »");
             s.ambiance.Remettre();
             var pas = ScenarioAmbiance.SalleAuCreux(camera);

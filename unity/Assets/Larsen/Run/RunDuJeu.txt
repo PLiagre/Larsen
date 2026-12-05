@@ -1,6 +1,6 @@
-# La run du jeu, en deux lieux : la fonderie, puis les orgues. Chaque lieu a trois séries de quatre salles, chacune
-# nommée par son fichier : celles de Salles/Run/ pour la fonderie, celles de Salles/Orgues/ pour les orgues. Les séries
-# et le boss suivent la ligne « lieu » de leur lieu ; le reste du fichier est commun aux deux lieux.
+# La run du jeu, en un seul lieu : la fonderie. Ses trois séries de quatre salles sont nommées par leur fichier, celles
+# de Salles/Run/. Le fichier complet, à deux lieux, est gardé hors du build (RunDesDeuxLieux.txt) : avec un seul lieu,
+# la borne des lieux ne se dresse pas.
 # Une série joue ses quatre salles dans l'ordre que le cœur tire pour la graine de la run.
 # Une halte sépare deux séries ; avec un boss, une autre suit la dernière, avant lui. Elles n'ont pas de ligne.
 # « serie <salles jouées> : <salle> … », une ligne par série, dans l'ordre où on les joue.
@@ -11,13 +11,6 @@ serie 4 : serie-2-salle-1 serie-2-salle-2 serie-2-salle-3 serie-2-salle-4
 serie 4 : serie-3-salle-1 serie-3-salle-2 serie-3-salle-3 serie-3-salle-4
 # Le boss, après la halte qui suit la dernière série, nommé par son fichier (Boss/BossDuJeu.txt) ; il ne paie rien.
 boss BossDuJeu
-
-lieu orgues
-serie 4 : orgues-1-1 orgues-1-2 orgues-1-3 orgues-1-4
-serie 4 : orgues-2-1 orgues-2-2 orgues-2-3 orgues-2-4
-serie 4 : orgues-3-1 orgues-3-2 orgues-3-3 orgues-3-4
-# Le sonneur, après la halte qui suit la dernière série, nommé par son fichier (Boss/BossDesOrgues.txt) ; il ne paie rien.
-boss BossDesOrgues
 
 # Le cuivre gagné : par salle nettoyée, et en plus derrière une porte « cuivre ».
 gain salle 10

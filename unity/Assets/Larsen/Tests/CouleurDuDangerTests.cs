@@ -794,7 +794,8 @@ namespace Larsen.Tests
 
         // La trace du coup de chaque arme (sans arme, l'estoc, la masse), dessinée pendant le coup, est d'une couleur froide,
         // hors de la famille du danger, pas plus opaque que le plafond, et plus bas que la zone du danger de chaque type
-        // d'ennemi et du boss : elle ne masque jamais une attaque ennemie.
+        // d'ennemi et du boss : elle ne masque jamais une attaque ennemie. L'estoc et la masse sont gelés hors du build : leurs
+        // armes se prennent dans le fichier d'objets à genres gardé (`ObjetsAGenres.txt`).
         [TestCase(null)]
         [TestCase("lance-a-bobine")]
         [TestCase("masse-de-ferraille")]
@@ -815,11 +816,11 @@ namespace Larsen.Tests
                     var porteur = new GameObject("Équipement d'essai");
                     poses.Add(porteur);
                     var equipement = porteur.AddComponent<EquipementDuHeros>();
-                    var fichier = new TextAsset(ArmesDuHerosTests.TexteDuJeu());
+                    var fichier = new TextAsset(ArmesDuHerosTests.TexteAGenres());
                     poses.Add(fichier);
                     equipement.fichier = fichier;
                     var objet = equipement.Butin.Trouver(arme);
-                    Assert.That(objet, Is.Not.Null.And.Property("Genre").Not.Null, "« " + arme + " » n'est pas une arme à genre du fichier du jeu : le test ne prouve rien");
+                    Assert.That(objet, Is.Not.Null.And.Property("Genre").Not.Null, "« " + arme + " » n'est pas une arme à genre du fichier d'objets à genres : le test ne prouve rien");
                     equipement.Echanger(objet.Emplacement, objet);
                     controle.equipement = equipement;
                 }

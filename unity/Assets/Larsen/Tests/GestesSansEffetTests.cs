@@ -109,11 +109,11 @@ namespace Larsen.Tests
                         var porteur = new GameObject("Équipement d'essai");
                         aDetruire.Add(porteur);
                         var equipement = porteur.AddComponent<EquipementDuHeros>();
-                        var fichier = new TextAsset(ArmesDuHerosTests.TexteDuJeu());
+                        var fichier = new TextAsset(ArmesDuHerosTests.TexteAGenres());
                         aDetruire.Add(fichier);
                         equipement.fichier = fichier;
                         var objet = equipement.Butin.Trouver(arme);
-                        Assert.That(objet, Is.Not.Null.And.Property("Genre").Not.Null, "« " + arme + " » n'est pas une arme à genre du fichier du jeu : le combat ne prouve rien");
+                        Assert.That(objet, Is.Not.Null.And.Property("Genre").Not.Null, "« " + arme + " » n'est pas une arme à genre du fichier d'objets à genres : le combat ne prouve rien");
                         equipement.Echanger(objet.Emplacement, objet);
                         heros.equipement = equipement;
                         Assert.That(heros.Genre, Is.SameAs(objet.Genre), "le héros ne porte pas l'arme : le combat ne prouve rien");
@@ -197,7 +197,8 @@ namespace Larsen.Tests
         }
 
         // Le même combat sans arme, avec la lance à bobine (l'estoc) et avec la masse de ferraille (la masse) : leurs poses
-        // ne changent rien non plus.
+        // ne changent rien non plus. L'estoc et la masse sont gelés hors du build : leurs armes se prennent dans le fichier
+        // d'objets à genres gardé (`ObjetsAGenres.txt`).
         [TestCase(null)]
         [TestCase("lance-a-bobine")]
         [TestCase("masse-de-ferraille")]

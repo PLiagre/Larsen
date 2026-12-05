@@ -501,11 +501,20 @@ mise en attente.
 
 **L'arme portée change l'attaque.** Le genre de l'arme que le héros porte
 (« Le butin », « Les genres d'arme ») donne l'élan, le coup, la récupération,
-la portée, le demi-angle et les dégâts de l'attaque, et dit si elle enchaîne :
+la portée, le demi-angle et les dégâts de l'attaque, et dit si elle enchaîne.
+**Cette règle est gelée hors du build** : elle reste dans le code, avec ses
+tests, mais le fichier d'objets du jeu ne déclare aucun genre et aucun objet n'en
+nomme. Dans le jeu, les cinq armes frappent donc comme le héros sans arme, avec
+l'attaque de `ReglagesDuHeros.asset` : un élan de 0,08 s, un coup de 0,10 s, une
+récupération de 0,22 s, 1,8 m de portée, 60° de part et d'autre, 10 points, et
+elle enchaîne. Les genres ci-dessous sont ceux du fichier d'objets à genres,
+gardé hors du build (`ObjetsAGenres.txt`), sur lequel ses tests se jouent :
 
-- **Sans arme, ou avec une arme qui ne nomme aucun genre** (la hache, la faux),
-  l'attaque garde les chiffres de `ReglagesDuHeros.asset`, sans rien changer :
-  c'est la taille, un coup par temps, qui enchaîne.
+- **Sans arme, ou avec une arme qui ne nomme aucun genre** (dans le jeu, les
+  cinq : la masse de ferraille, le pic à ressort, la lance à bobine, la faux à
+  câble et la hache du grand ampli), l'attaque garde les chiffres de
+  `ReglagesDuHeros.asset`, sans rien changer : c'est la taille, un coup par
+  temps, qui enchaîne.
 - **L'estoc** (la lance à bobine, le pic à ressort) pique : un coup court,
   étroit et long, 0,04 + 0,06 + 0,09 s, 3 m, 12° de part et d'autre, 6 points.
   Il enchaîne : deux coups par temps.
@@ -524,17 +533,19 @@ la portée, le demi-angle et les dégâts de l'attaque, et dit si elle enchaîne
   contretemps part entier, sans bonus, sans charger l'ultime ni monter le combo.
 - Le dash, la parade, la spéciale et l'ultime ne changent pas avec l'arme.
 - **À revoir à la démo** : l'arme vient du butin, pas d'un choix avant la run ;
-  la spéciale et l'ultime sont les mêmes pour les trois armes ; le contretemps
+  la spéciale et l'ultime sont les mêmes pour toutes les armes ; le contretemps
   n'est pas récompensé à l'estoc ; tous les chiffres. Une attaque coupe le dash :
   une masse, un dash puis une masse pressés très vite peuvent rendre deux coups
-  de masse en moins de deux temps.
+  de masse en moins de deux temps. Ces trois points ne se jouent que sur le
+  fichier à genres : le jeu n'a ni estoc ni masse.
 - **Ce que le propriétaire essaie manette en main**, dans le build figé (une
   sensation ne se prouve pas par une commande) : prendre les portes « arme »,
-  nettoyer une salle avec chacune des trois armes, et dire si l'estoc le fait
-  jouer en croches, si la masse se joue un temps sur deux avec un dash ou une
-  parade entre deux coups, si l'élan de la masse se lit sans paraître mou, si
-  changer d'arme sur le seuil change sa salle suivante, et si une arme lui
-  paraît meilleure partout.
+  nettoyer une salle avec chacune des armes, et dire si l'attaque est la même
+  quelle que soit l'arme, un éventail court, un coup par temps, et si l'effet
+  de l'arme (les dégâts, le dash, l'ultime) se sent sans que l'attaque change.
+  Les genres (l'estoc en croches, la masse un temps sur deux) ne se jouent pas
+  dans ce build ; le scénario de capture « armes » les montre, relié au fichier
+  à genres.
 
 **Le dash**
 
@@ -639,9 +650,11 @@ calcule de son équipement, chacun borné par son plafond du fichier des objets
 
 - `degats` s'ajoute aux dégâts du coup de l'attaque, ceux de l'arme portée
   (« L'arme portée change l'attaque »), avant le bonus du temps : avec +3
-  points, le coup sans arme vaut 13 hors du temps et 19,5 sur le temps ; la
-  masse de ferraille vaut 22 + 4 = 26, et 39 sur le temps ; la lance à bobine
-  6 + 2 = 8, et 12 sur le temps. La spéciale et l'ultime ne changent pas ;
+  points, le coup sans arme vaut 13 hors du temps et 19,5 sur le temps ; dans le
+  jeu, la masse de ferraille, qui ne nomme aucun genre, vaut 10 + 4 = 14 ; avec
+  le fichier à genres, elle vaut 22 + 4 = 26, et 39 sur le temps, et la lance à
+  bobine 6 + 2 = 8, et 12 sur le temps. La spéciale et l'ultime ne changent
+  pas ;
 - `dash` s'ajoute à la distance du dash, parcourue dans la même durée : avec
   +1 m, 5,5 m en 0,18 s ;
 - `ultime` retire des crans à la charge qu'il faut : avec −2 crans, l'ultime
@@ -651,16 +664,17 @@ Les plafonds : +5 points, +1,5 m, −3 crans ; trois objets de +3 points font un
 coup de 15, pas de 19. Le hors-temps n'est jamais puni : un effet s'ajoute
 pareil sur le temps, hors du temps et sans morceau. Un objet équipé compte dès
 le geste suivant. Le genre de l'arme portée change l'attaque (« L'arme portée
-change l'attaque ») ; masse de ferraille, peau à clous et croc de fonte font un
-coup de 22 + 5, pas de 22 + 10. **Sans objet, chaque chiffre du héros est celui
-de `ReglagesDuHeros.asset`.**
+change l'attaque ») ; avec le fichier à genres, masse de ferraille, peau à clous
+et croc de fonte font un coup de 22 + 5, pas de 22 + 10. **Sans objet, chaque
+chiffre du héros est celui de `ReglagesDuHeros.asset`.**
 
 **Les effets du héros sont plafonnés.**
 
 - **La trace du coup** est la part de disque que l'attaque va toucher, devant
   le héros, à la portée et au demi-angle de l'arme figée à la pression (« L'arme
-  portée change l'attaque ») : un éventail court sans arme (1,8 m, 60°), un trait
-  fin et long à l'estoc (3 m, 12°), un large éventail à la masse (2,2 m, 80°).
+  portée change l'attaque ») : un éventail court sans arme et avec chacune des
+  cinq armes du jeu (1,8 m, 60°) ; avec le fichier à genres, un trait fin et
+  long à l'estoc (3 m, 12°), un large éventail à la masse (2,2 m, 80°).
   Elle s'ouvre pendant l'élan, du héros jusqu'à la portée, reste entière pendant
   le coup, et s'éteint à la récupération ou quand le coup est coupé (le dash, la
   parade, l'ultime). L'élan de la masse se lit donc aussi au sol.
@@ -1966,7 +1980,9 @@ le héros est au repos. Ce que `PoseDuCorps.PartDuHeros` fait, geste par geste :
     celui de l'arme figée à la pression (« Le héros », « L'arme portée change
     l'attaque ») : le geste `attaque` sans arme ou pour un genre sans geste, le
     geste qui porte le nom du genre sinon, et ses phases durent ce que dit
-    l'arme.
+    l'arme. Dans le jeu, aucune arme ne nomme de genre : chacune prend le geste
+    `attaque`. Les deux gestes de genre qui suivent sont gelés hors du build,
+    avec les genres (« Les genres d'arme »).
   - L'estoc **se fend loin** (`estoc`) : il avance plus loin, à peine penché, en
     la durée de son élan.
   - La masse **se dresse puis s'abat** (`masse`, dont la pose pleine est celle
@@ -2131,7 +2147,8 @@ Dans les tests EditMode `Larsen.Tests`, joués par le passage du PC :
   nulle est le repos. **Chaque geste, à son plein, quitte le repos et tient sous
   `debordMaximal`**, et l'opposé de la masse aussi. Les coups du héros montent
   pendant l'élan, sont pleins au coup et rendent le repos au bout de la
-  récupération ; l'estoc de même, aux durées de son genre ; la masse est
+  récupération ; sur le fichier à genres (`ObjetsAGenres.txt`), l'estoc de même,
+  aux durées de son genre ; la masse est
   dressée (à l'opposé de son plein) à la fin de son élan, abattue (à son plein)
   à la fin de son coup, au repos au bout de sa récupération, et chaque arme
   prend son geste (un genre sans geste prend celui de l'attaque) ; un genre du
@@ -2159,7 +2176,8 @@ Dans les tests EditMode `Larsen.Tests`, joués par le passage du PC :
 - `GestesSansEffetTests` : le même combat joué deux fois, avec les mêmes
   pressions du héros, sans actualiser les gestes puis en les actualisant, dans
   une salle du jeu (sans arme, puis avec la lance à bobine, puis avec la masse
-  de ferraille) et contre le boss. Les positions, les vies, les coups portés
+  de ferraille, ces deux armes portant leur genre sur le fichier à genres) et
+  contre le boss. Les positions, les vies, les coups portés
   et reçus, et le récit des issues sont égaux ; le contrôle garde que l'habit a
   vraiment quitté son repos et que des coups se sont résolus.
 - `ReglagesDuHerosTests.LeCodeDuHerosNEcritAucunChiffreDeReglage` couvre le
@@ -2172,7 +2190,8 @@ Dans les tests EditMode `Larsen.Tests`, joués par le passage du PC :
   `tempsDuVacillement`) ; dans une pose, 0 est une valeur réglée. Le contrôle sait
   échouer : il voit une valeur changée dans le tableau, une valeur changée dans
   l'asset, une ligne ou une case en moins, une ligne en trop, un tableau mal
-  formé.
+  formé. Les gestes de genre sont jugés devant le fichier d'objets à genres
+  (`ObjetsAGenres.txt`), gardé hors du build.
 
 ### Ce que le propriétaire essaie manette en main
 
@@ -2604,7 +2623,8 @@ attaque, ni un temps, ni une phase.
   boss du catalogue, de type `boss`) et le boss de chaque autre lieu (`autresBoss` :
   son fichier, son morceau, son type parmi les autres boss du catalogue,
   `CatalogueDesEnnemis.autresBoss`). Aujourd'hui, le sonneur des Orgues
-  (`BossDesOrgues.txt`, `MorceauDuSonneur.asset`, type `sonneur`). Le boss joué est
+  (`BossDesOrgues.txt`, `MorceauDuSonneur.asset`, type `sonneur`), relié à la
+  scène mais que le fichier de run du jeu ne nomme pas. Le boss joué est
   celui que nomme le lieu choisi de la run, par le nom de son fichier ; le premier
   sans run lue. Une fois engagé, il le reste jusqu'à la remise : son fichier, ses
   réglages, son plan, son morceau, sa barre, ses notes et son nom à l'écran sont ceux
@@ -2844,7 +2864,8 @@ l'échantillon près, le combo, la salle, la run du jeu, le boss livré.
     commandes entier ; la liste d'avant, qui ne portait que le rappel, l'y pose à
     chaque taille ;
   - l'écran de fin s'ouvre en « Boss vaincu » et passe par la relance.
-- `MannequinFaceAuBossTests`, dans la scène de la run avec un mannequin relié au
+- `MannequinFaceAuBossTests`, dans la scène de la run (sur le fichier de run
+  complet, dont la fonderie est celle du jeu) avec un mannequin relié au
   boss : il est là avant le combat ; à l'instant où le boss entre, par le cercle
   comme par la porte, à la fonderie comme aux Orgues, il ne se voit plus, ne se
   touche plus, et son nom non plus ; la relance le rend, son nom réécrit ; en
@@ -2901,9 +2922,11 @@ chancellement est photographié à la fin du refrain, comme pour le premier boss
 
 Le boss des Orgues, « le sonneur », est au bout de leur run et derrière le cercle
 « boss » quand les Orgues sont choisies : le catalogue des ennemis le porte parmi ses
-autres boss, la scène le relie au contrôle du boss, et le fichier de run du jeu le
-nomme aux Orgues (« Le boss en scène », « Le fichier de run du jeu »). Son combat
-est celui du cœur, sans règle nouvelle. Son fichier de boss est
+autres boss, la scène le relie au contrôle du boss, et le fichier de run complet,
+gardé hors du build, le nomme aux Orgues (« Le boss en scène », « Le fichier de run
+du jeu »). Le fichier de run du jeu n'a que la fonderie : dans le build, le sonneur
+ne se joue pas, et son code reste, avec ses tests, joués sur le fichier complet.
+Son combat est celui du cœur, sans règle nouvelle. Son fichier de boss est
 `unity/Assets/Larsen/Boss/BossDesOrgues.txt`, au même format que celui du premier
 boss et lu par le même cœur, avec les sections de son morceau et les attaques de ses
 réglages. Ses réglages en scène sont `unity/Assets/Larsen/Boss/ReglagesDuSonneur.asset`,
@@ -2960,7 +2983,8 @@ Ses preuves :
   son rouge.
 - `MorceauDuSonneurTests`, et `ReglesDuSonneurTests` pour les trois tableaux
   ci-dessous.
-- `SonneurEnSceneTests`, le sonneur joué en scène aux Orgues, son combat celui du
+- `SonneurEnSceneTests` (avec sa variante `Endurci`), le sonneur joué en scène aux
+  Orgues, sur le fichier de run complet gardé hors du build, son combat celui du
   cœur sans règle nouvelle. Chaque contrôle a son rouge :
   - son plan est accepté avec les sections de son morceau et les attaques de ses
     réglages ;
@@ -4808,7 +4832,8 @@ chaque série, le choix de la salle 4 de la série 1, et le temps de 64.
 `unity/Assets/Larsen/Salles/Orgues/` : les douze salles du second lieu, les
 Orgues, au format de « Le fichier d'une salle », trois séries de quatre, nommées
 par leur série (`orgues-1-1.txt` à `orgues-3-4.txt`). Elles existent en données :
-aucun fichier de run ne les nomme encore, et la scène ne les joue pas. Elles
+le fichier de run complet, gardé hors du build, les nomme, mais le fichier de run
+du jeu non, et le build ne les joue pas. Elles
 présentent le rôdeur et le mortier (« Les ennemis »), puis les mêlent aux types
 de l'arène ; les entrées sont celles de l'arène, et chaque ennemi nomme la sienne.
 
@@ -5458,19 +5483,24 @@ un effet faible (+2 points, +0,5 m ou −1 cran) et 1 couche ; chaque légendair
 rares ; un emplacement ne porte jamais deux fois le même à la même rareté, et
 chaque objet à rencontrer apporte à son emplacement un effet que ses objets de
 départ n'ont pas. Un rare porté fait
-passer le plafond des couches de 2 à 3. Le fichier déclare aussi deux genres
-d'arme, l'estoc et la masse (voir « Les genres d'arme ») : l'estoc est porté par
-la lance à bobine et le pic à ressort, la masse par la masse de ferraille. La
-hache et la faux n'en nomment aucun : elles frappent avec l'attaque de
+passer le plafond des couches de 2 à 3. Le fichier ne déclare aucun genre
+d'arme, et aucun objet n'en nomme : les cinq armes frappent avec l'attaque de
 `ReglagesDuHeros.asset` (« Le héros », « L'arme portée change l'attaque »).
-Un test garde le tableau des objets égal au fichier, et un autre le tableau des
-genres.
+Un test garde le tableau des objets égal au fichier.
+
+Le fichier d'objets à genres, `unity/Assets/Larsen/Butin/ObjetsAGenres.txt`,
+est gardé hors du build : les mêmes quinze objets, le même départ, les mêmes
+poids et les mêmes plafonds, et donc le même tirage, objet pour objet, plus deux
+genres d'arme, l'estoc et la masse (voir « Les genres d'arme ») : l'estoc y est
+porté par la lance à bobine et le pic à ressort, la masse par la masse de
+ferraille. Les tests de l'estoc et de la masse se jouent sur lui, et un test
+garde le tableau des genres égal à ce fichier.
 
 | objet | emplacement | rareté | couches | effet | au départ | genre |
 |---|---|---|---|---|---|---|
-| `masse-de-ferraille` | arme | commun | 0 | `degats` 4 | oui | `masse` |
-| `pic-a-ressort` | arme | commun | 0 | `dash` 1 | non | `estoc` |
-| `lance-a-bobine` | arme | rare | 1 | `degats` 2 | oui | `estoc` |
+| `masse-de-ferraille` | arme | commun | 0 | `degats` 4 | oui | aucun |
+| `pic-a-ressort` | arme | commun | 0 | `dash` 1 | non | aucun |
+| `lance-a-bobine` | arme | rare | 1 | `degats` 2 | oui | aucun |
 | `faux-a-cable` | arme | rare | 1 | `ultime` 1 | non | aucun |
 | `hache-du-grand-ampli` | arme | légendaire | 2 | aucun | oui | aucun |
 | `gilet-de-cuir-brut` | armure | commun | 0 | `dash` 1 | oui | aucun |
@@ -5484,7 +5514,7 @@ genres.
 | `aile-de-tole` | talisman | rare | 1 | `dash` 0,5 | non | aucun |
 | `oeil-du-haut-parleur` | talisman | légendaire | 2 | aucun | oui | aucun |
 
-Les deux genres du fichier :
+Les deux genres du fichier d'objets à genres :
 
 | genre | élan | coup | récupération | portée | demi-angle | dégâts | enchaîne |
 |---|---|---|---|---|---|---|---|
@@ -5551,7 +5581,11 @@ relié, ou le fichier refusé, rien ne s'ajoute.
 
 Un genre d'arme dit comment une arme frappe : les sept données de son attaque.
 Le fichier d'objets déclare ses genres, un par ligne, et un objet peut en nommer
-un (`genre <nom>`, avant ou après son effet).
+un (`genre <nom>`, avant ou après son effet). **Les genres sont gelés hors du
+build** : le code, le format et la mesure ci-dessous restent, avec leurs tests,
+mais le fichier d'objets du jeu n'en déclare aucun. Les genres de l'estoc et de la
+masse vivent dans le fichier d'objets à genres, `ObjetsAGenres.txt` (« Le fichier
+du jeu »), que le jeu ne lit pas.
 
 ```
 genre taille : elan 0.08 coup 0.10 recuperation 0.22 portee 1.8 demi-angle 60 degats 10 enchaine oui
@@ -5577,10 +5611,11 @@ genre taille : elan 0.08 coup 0.10 recuperation 0.22 portee 1.8 demi-angle 60 de
   un, ou aucun (rien porté, une arme sans genre, ou l'arme retirée).
 - **Un fichier sans ligne `genre` se lit comme avant**, objet pour objet et
   tirage pour tirage : il n'a aucun genre, et aucun objet n'en porte.
-- **Le fichier du jeu déclare deux genres**, l'estoc et la masse (« Le fichier
-  du jeu ») ; la taille n'y est pas déclarée : une arme sans genre frappe avec
-  l'attaque de `ReglagesDuHeros.asset` (« Le héros », « L'arme portée change
-  l'attaque »).
+- **Le fichier du jeu ne déclare aucun genre**, et aucun de ses objets n'en
+  nomme : les cinq armes frappent avec l'attaque de `ReglagesDuHeros.asset`
+  (« Le héros », « L'arme portée change l'attaque »). Le fichier à genres
+  déclare deux genres, l'estoc et la masse (« Le fichier du jeu ») ; la taille
+  n'y est pas déclarée non plus, une arme sans genre frappe comme elle.
 - Le genre ne change ni le jugement du temps, ni son bonus, ni l'absence de
   malus.
 
@@ -5827,6 +5862,11 @@ Le jeu enregistre l'état du joueur (« Le répertoire ») dans le fichier du jo
   c'est le premier lieu du fichier de run ; **un lieu que le fichier de run ne
   déclare plus est ignoré**, et le journal le nomme (`SAUVEGARDE : …`), comme une
   contrainte disparue : la run part du premier lieu, et le reste du fichier se lit.
+  Le fichier de run du jeu ne nommant plus que la fonderie, un joueur qui avait
+  choisi les Orgues (`lieu orgues`) a sa ligne ignorée et dite au journal
+  (`SAUVEGARDE : … il est ignoré, la run part du premier lieu`) : il repart à la
+  fonderie dès la première note, avec son objet gardé, et son répertoire, ses
+  victoires et ses contraintes se relisent tels quels.
   Le reste se juge par le cœur, avec le fichier de run, sans rien
   corriger en silence. **Un fichier d'avant les victoires et les contraintes**
   (sans ligne `victoires` ni `contrainte`) se lit tel quel : son répertoire et
@@ -6265,9 +6305,11 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- armes [objets [tempo …]]
   rythme, si une arme en domine une autre, si un rythme change d'un tempo à
   l'autre (chaque faute est dite), ou si le relevé est vide ; 2 si le fichier
   est refusé, si un argument est illisible ou si un tempo est donné deux fois.
-  Sur le fichier du jeu, il dit l'estoc (une croche) et la masse (deux temps),
-  « deux rythmes différents, aucune arme ne domine », et rend 0 ; la taille, qui
-  n'y est pas déclarée, est mesurée avec eux par `ArmesDuHerosTests`. Une masse réglée
+  Sur le fichier à genres (`ObjetsAGenres.txt`), il dit l'estoc (une croche) et
+  la masse (deux temps), « deux rythmes différents, aucune arme ne domine », et
+  rend 0 ; la taille, qui n'y est pas déclarée, est mesurée avec eux par
+  `ArmesDuHerosTests`. Sur le fichier du jeu, qui ne déclare aucun genre, le
+  relevé est vide et rend 1. Une masse réglée
   aussi vite que la taille, dans une copie du fichier, lui fait dire « deux
   armes au même rythme : taille et masse, un temps à 120 » (et à 150) et rendre
   1.
@@ -6283,10 +6325,13 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     par deux communs et deux rares, dont un commun et un rare du départ,
     jamais deux fois dans un emplacement à la même rareté, et chaque objet à
     rencontrer avec un effet que le départ de son emplacement n'a pas ; le
-    tableau du fichier du jeu, avec ses colonnes « au départ » et « genre »,
-    égal au fichier, et un effet changé, un objet retiré, un départ changé ou
-    un genre changé dans le tableau vus fautifs ; le tableau des deux genres du
-    fichier égal au fichier, et un chiffre faussé dans ce tableau vu fautif ;
+    tableau du fichier du jeu, avec ses colonnes « au départ » et « genre »
+    (aucun genre : la colonne dit « aucun » partout), égal au fichier, et un
+    effet changé, un objet retiré, un départ changé ou un genre donné à la lance
+    à bobine dans le tableau vus fautifs ;
+    `LeTableauDesGenresEstEgalAuFichierAGenres` : le tableau des deux genres égal
+    au fichier à genres, un chiffre faussé dans ce tableau vu fautif, et le
+    fichier du jeu sans aucun genre ;
     l'asset du seuil
     entièrement réglé ;
   - sur une salle d'une vague jouée par un vrai héros, horloge posée par le
@@ -6311,8 +6356,9 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     (« +4 dégâts », « +0,5 m de dash », « −2 crans d'ultime », « aucun effet »),
     sans point ni trait d'union, la ligne de ce qu'un objet porte (« +0 couche
     · +4 dégâts », « +0 couche · aucun effet » pour rien), et le nom avec la
-    rareté (« lance a bobine · rare ») ; l'emplacement avec le genre d'arme au
-    bout (« arme · estoc » pour la lance à bobine et le pic à ressort, « arme ·
+    rareté (« lance a bobine · rare ») ; `LEmplacementDitLeGenreDeLArmeAuBout`,
+    sur le fichier à genres : l'emplacement avec le genre d'arme au bout
+    (« arme · estoc » pour la lance à bobine et le pic à ressort, « arme ·
     masse » pour la masse de ferraille), et seul pour un objet sans genre
     (« arme » pour la hache du grand ampli et la faux à câble, « armure » pour
     le gilet de cuir brut) ;
@@ -6333,8 +6379,9 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     lignes au plus ; sans prix, les lignes sont celles du seuil, et avec un prix
     la ligne de prix est la deuxième ; la carte et chaque case sont où leur
     fonction les pose (marge du bord, écart sous la rangée, écart entre cases) ;
-    la carte d'une arme à genre dit « emplacement : arme · estoc » avec autant de
-    lignes que celle d'une arme sans genre, et rien au sol dit « emplacement :
+    la carte d'une arme à genre, jugée sur le fichier à genres, dit
+    « emplacement : arme · estoc » avec autant de lignes que celle d'une arme
+    sans genre, et rien au sol dit « emplacement :
     arme » ; le texte avec le mot du genre tient, dans la même preuve de tenue ;
   - les cases, vides de la couleur d'une case vide au départ ; après
     l'équipement, la case de l'emplacement a la couleur de la rareté, les autres
@@ -6379,14 +6426,15 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     contre le seul départ du butin voit ces objets.
 - `PlaceDeLaCarteEtDesCasesTests` : à 1280 × 720, 1600 × 900, 1920 × 1080 et
   1280 × 800, avec la caméra et le héros de la première scène, la carte et les
-  cases ne couvrent ni le héros ni le disque autour de lui, ni la Vie, l'Ultime,
+  cases (sur le fichier du jeu) ne couvrent ni le héros ni le disque autour de lui, ni la Vie, l'Ultime,
   la rangée du combo ou le bandeau, ni l'écran qu'elles dépassent, ni l'une
   l'autre ; une carte posée sur l'Ultime, sur le héros, hors de l'écran ou sur
   les cases est vue fautive, et un disque sans point échoue. Aux mêmes quatre
   tailles, le rectangle de la carte est dans l'écran, et le texte de l'arme à
   genre au nom le plus long, devant l'objet de même emplacement au nom le plus
   long, avec le mot du genre au bout de sa ligne d'emplacement, tient dans la
-  place intérieure ; un fichier sans objet à genre échoue.
+  place intérieure ; ce texte se juge sur le fichier à genres (`ObjetsAGenres.txt`),
+  gardé hors du build, et un fichier sans objet à genre échoue.
 - `ReperesAuBordTests` : les cases sont dans les rectangles de l'interface quand
   les réglages du butin sont donnés, et pas sans eux, sans emplacement ni sans
   couches ; la salle reliée à son butin du seuil repère un point sous elles.
@@ -6432,7 +6480,10 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     points font un coup de 15, +2,5 m un dash de 6 m, −5 crans en laissent 5 ;
     le plafond des dégâts relevé à 20 donne 19, que le contrôle voit fautif ;
     sa ligne retirée fait refuser le fichier, et le coup reste 10.
-- `ArmesDuHerosTests` (l'arme portée change l'attaque, « Le héros ») :
+- `ArmesDuHerosTests` (l'arme portée change l'attaque, « Le héros ») ; la règle
+  est gelée hors du build, et ces tests, comme ceux qui suivent jusqu'à
+  `CouleurDuDangerTests`, prennent leurs armes dans le fichier d'objets à genres,
+  `ObjetsAGenres.txt`, que le jeu ne lit pas :
   - rouge d'abord, sur l'automate, aux tempos des salles (120) et du boss
     (150), sur 8 temps : l'estoc pressé à chaque croche porte 16 coups, la
     taille pressée à chaque temps 8, la masse pressée à chaque temps 4, une
@@ -6440,7 +6491,7 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     compte vide est une faute ;
   - la mesure des armes du cœur, nourrie de l'attaque de
     `ReglagesDuHeros.asset` (écrite en genre `taille`), des deux genres du
-    fichier du jeu et des tempos de `ReglagesDuTemps.asset` et de
+    fichier à genres et des tempos de `ReglagesDuTemps.asset` et de
     `MorceauDuBoss.asset`, trouve une croche, un temps et deux temps aux deux
     tempos, et aucune arme qui domine ; une masse réglée aussi vite que la
     taille fait échouer la mesure, la paire nommée à chaque tempo ;
@@ -6454,22 +6505,24 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     est celui du fichier ; un estoc au contretemps part entier, sans bonus ni
     charge ; un coup de masse de ferraille sur le temps retire 39 points au
     lourd du catalogue livré.
-- `ComboDuHerosTests` : à la masse, une masse, un dash et une masse sur trois
+- `ComboDuHerosTests` (sur le fichier à genres) : à la masse, une masse, un dash et une masse sur trois
   temps de suite partent tous sur le temps et font monter le combo de trois ;
   la masse pressée sur le temps du dash est refusée sans toucher au combo.
-- `CinqActionsTests` : le tableau des cinq actions (« Le héros ») joué case par
-  case pour chaque arme (sans arme, l'estoc, la masse), la ligne de la masse
+- `CinqActionsTests` (les genres lus dans le fichier à genres) : le tableau des
+  cinq actions (« Le héros ») joué case par case pour chaque arme (sans arme,
+  l'estoc, la masse), la ligne de la masse
   comprise, et le tableau de ce document lu et comparé à l'automate (une masse
   qui enchaînerait dans le tableau, ou sa ligne retirée, sont vues) ; la masse
   reste plantée pendant sa récupération, même le stick tenu, quand l'estoc rend
   la main au mouvement.
-- `EffetsDuHerosTests` : au repos rien n'est allumé, l'attaque n'allume que sa
-  trace ; pour chaque arme, la trace grandit image par image pendant l'élan, a
+- `EffetsDuHerosTests` (armes prises dans le fichier à genres) : au repos rien
+  n'est allumé, l'attaque n'allume que sa trace ; pour chaque arme, la trace grandit image par image pendant l'élan, a
   la portée et le demi-angle de l'arme pendant le coup (son maillage aussi),
   regarde où le héros frappe, s'éteint à la récupération, et reste à chaque
   image sous la taille et l'opacité maximales ; d'un coup à l'autre, elle suit
   l'arme portée ; le dash qui coupe le coup l'éteint à l'image même.
-- `CouleurDuDangerTests` : la trace de chaque arme, pendant le coup, est froide,
+- `CouleurDuDangerTests` (armes prises dans le fichier à genres) : la trace de
+  chaque arme, pendant le coup, est froide,
   hors de la famille du danger, sous l'opacité maximale, et plus bas que la zone
   du danger de chaque type d'ennemi et du boss.
 - `CaptureTests` : le groupe `butin` joue ses cinq scénarios dans l'ordre où ils
@@ -6878,7 +6931,9 @@ montent pas d'une seule par boss vaincu.
 
 **Le plan dit ses lieux**, dans l'ordre du fichier : pour chacun, son nom, ses
 séries, son boss, ses salles jouées et ses haltes. Un fichier sans ligne `lieu`
-en a un seul, sans nom.
+en a un seul, sans nom. Le fichier de run du jeu ne nomme que la fonderie ; la
+règle des lieux est jouée sur le fichier complet, à deux lieux, gardé hors du
+build (« Le fichier de run du jeu »).
 
 - **Le boss d'un lieu vaincu compte une victoire**, quel que soit le lieu.
 - **Les contraintes prises valent dans tous les lieux** : le choix du lieu ne les
@@ -7045,8 +7100,11 @@ place, sans chargement.
   le cœur ne tire que les salles de ce lieu. Partie à la fonderie, elle est, graine
   pour graine, la run d'avant les lieux. Le bandeau dit « Salle n sur 12 » sur le
   lieu choisi. La relance garde le lieu : la run suivante part dans le même, et
-  le cercle « boss » se revoit, vers le boss de ce lieu. Le choix du lieu, sa borne, son morceau et sa lumière sont dans
-  « Les lieux en scène ».
+  le cercle « boss » se revoit, vers le boss de ce lieu. Le fichier du jeu n'a
+  qu'un lieu, la fonderie : la run du build part toujours à la fonderie, et la
+  borne ne se dresse jamais. Le choix du lieu, sa borne, son morceau et sa
+  lumière, et le changement de fichier de run hors d'une run
+  (`ControleDeLaRun.UtiliserLeFichierDeRun`), sont dans « Les lieux en scène ».
 - **Le départ.** La première salle attend dans son cercle, comme une salle seule.
   À l'image où le héros y entre, la run part : **sa graine est le nombre
   d'échantillons joués à cet instant sur l'horloge audio**, par tous les
@@ -7116,7 +7174,8 @@ place, sans chargement.
   salle est remise : ses portes se ferment et ne sont plus repérées au bord de
   l'écran, son cercle de départ est retiré, et l'étal se retire. **Le boss du lieu
   de la run** est engagé comme par son cercle (`ControleDuBoss.Engager`) : le
-  premier boss à la fonderie, le sonneur aux Orgues. Le morceau change pour le sien,
+  premier boss à la fonderie, le sonneur aux Orgues (que le fichier de run complet
+  seul nomme). Le morceau change pour le sien,
   dont le plafond des couches est celui de l'équipement, et le combat est celui du
   cercle « boss » (« Le boss en scène »), ses phases endurcies du facteur de vie de
   la run sous « ennemis endurcis ». Si le boss ne s'engage pas, la scène le dit au
@@ -7173,32 +7232,47 @@ place, sans chargement.
 ### Le fichier de run du jeu
 
 `unity/Assets/Larsen/Run/RunDuJeu.txt`, que le build embarque, au format du
-fichier d'essai à lieux, dont il reprend les chiffres : deux lieux, la fonderie
-puis les orgues, chacun de trois séries de quatre salles, 10 cuivre par salle
-nettoyée, 30 de plus derrière une porte « cuivre », et les prix 20, 45 et 90.
-**Les gains, les prix, `garde 1`, les contraintes et les lignes de butin sont
-communs aux deux lieux** : le héros garde un objet de ceux qu'il porte à la fin
-d'une run, où qu'elle ait été jouée. Chaque série nomme les quatre salles livrées
-de sa série (« Les douze salles de la run », « Les douze salles des Orgues ») et
-les joue toutes, dans l'ordre que le cœur tire pour la graine.
+fichier d'essai à lieux, dont il reprend les chiffres : **un seul lieu, la
+fonderie**, de trois séries de quatre salles, 10 cuivre par salle nettoyée, 30
+de plus derrière une porte « cuivre », et les prix 20, 45 et 90. Le héros garde
+un objet de ceux qu'il porte à la fin d'une run (`garde 1`). Chaque série nomme
+les quatre salles livrées de sa série (« Les douze salles de la run ») et les
+joue toutes, dans l'ordre que le cœur tire pour la graine.
 
-- **`lieu fonderie`** reprend les trois séries de `Salles/Run/` et la ligne
-  `boss BossDuJeu`, inchangées : le boss est nommé par son fichier
+- **`lieu fonderie`** a les trois séries de `Salles/Run/` et la ligne
+  `boss BossDuJeu` : le boss est nommé par son fichier
   (`unity/Assets/Larsen/Boss/BossDuJeu.txt`), comme une salle, et la run le joue
   après sa troisième halte. Trois haltes.
-- **`lieu orgues`** a trois séries de quatre, `orgues-1-1` à `orgues-3-4`, les douze
-  salles de `Salles/Orgues/`, et la ligne **`boss BossDesOrgues`** : le sonneur,
-  nommé par son fichier (`unity/Assets/Larsen/Boss/BossDesOrgues.txt`). Comme à la
-  fonderie, une halte de plus suit la dernière série, avec une seule porte, vers
-  lui ; il ne paie rien. Trois haltes.
+- **Le fichier complet**, à deux lieux, est gardé hors du build, sous
+  `unity/Assets/Larsen/Run/RunDesDeuxLieux.txt` : aucune scène ne le référence, et
+  il est égal à `coeur/runs/essai-lieux.txt`. Il a la fonderie, comme ci-dessus,
+  puis **`lieu orgues`**, trois séries de quatre, `orgues-1-1` à `orgues-3-4`, les
+  douze salles de `Salles/Orgues/`, et la ligne **`boss BossDesOrgues`** : le
+  sonneur, nommé par son fichier (`unity/Assets/Larsen/Boss/BossDesOrgues.txt`).
+  Comme à la fonderie, une halte de plus suit la dernière série, avec une seule
+  porte, vers lui ; il ne paie rien. Trois haltes. Les gains, les prix, `garde 1`,
+  les contraintes et les lignes de butin y sont communs aux deux lieux. Les tests
+  des lieux, de la borne et du sonneur se jouent sur lui.
 
-Un test garde le fichier accepté avec les vingt-quatre fichiers de salle et les deux
-boss de la scène, et le compare à `coeur/runs/essai-lieux.txt` : les deux mêmes
+Avec un seul lieu, la borne des lieux ne se dresse jamais dans le build (« Les
+lieux en scène »). La run de la fonderie est, graine pour graine, celle d'avant :
+les mêmes salles, les mêmes objets sur les seuils, les mêmes étals, les mêmes
+portes et le même boss.
+
+Un test garde le fichier du jeu accepté avec les douze salles de la fonderie et le
+premier boss de la scène, et le compare à la fonderie du fichier complet : mêmes
+séries, mêmes salles dans le même ordre, même boss, trois haltes, et mêmes
+chiffres (gains, prix, `garde`, contraintes et poids du butin). Un autre garde le
+fichier complet accepté avec les vingt-quatre fichiers de salle et les deux boss
+de la scène, et le compare à `coeur/runs/essai-lieux.txt` : les deux mêmes
 lieux, dans le même ordre, chaque série jouant autant de salles que celle de
 l'essai ; chaque lieu a son boss et trois haltes, comme le lieu d'essai ; le reste,
 gains, prix, `garde`, contraintes et poids du butin, est égal à l'essai. Les noms
 `BossDuJeu` et `BossDesOrgues` sont à revoir avec le propriétaire : le fichier
 d'essai du cœur nomme ses boss `hurleur-de-fonte` et `sonneur`.
+
+Les séries du tableau suivant sont celles du fichier complet : le fichier du jeu
+n'a que les trois lignes de la fonderie.
 
 | lieu | série | salles jouées | salles nommées |
 |---|---|---|---|
@@ -7283,11 +7357,19 @@ mène au lieu suivant du fichier de run, et le bouton d'équipement y change de 
 voit tout de suite : son morceau, son ambiance, ses salles. Les Orgues sont le
 second lieu, à 100 battements par minute.
 
+**Les lieux sont gelés hors du build.** Le fichier de run du jeu n'a qu'un lieu,
+la fonderie : dans le build, la borne ne se dresse jamais, ni sa carte, et le
+joueur ne change jamais de lieu. Le code des lieux, de la borne, des Orgues et du
+sonneur reste, avec ses tests, joués sur le fichier complet gardé hors du build,
+`RunDesDeuxLieux.txt` (« Le fichier de run du jeu »). Ce qui suit dit ce que ce
+code fait quand le fichier de run a deux lieux.
+
 - **Quand.** La borne se dresse tant que le joueur peut changer de lieu
-  (`ControleDeLaRun.PeutChangerDeLieu`) : le fichier de run a au moins deux lieux,
-  la run n'est pas partie, aucun boss n'est engagé, vaincu compris jusqu'à sa
-  remise. Elle se dresse avec ou sans victoire. Elle se retire à l'image où la run
-  part ou où le boss s'engage, et revient à la relance.
+  (`ControleDeLaRun.PeutChangerDeLieu`) : le fichier de run a au moins deux lieux
+  (le fichier du jeu n'en a qu'un : elle ne se dresse alors ni au départ, ni à la
+  relance, ni après le boss), la run n'est pas partie, aucun boss n'est engagé,
+  vaincu compris jusqu'à sa remise. Elle se dresse avec ou sans victoire. Elle se
+  retire à l'image où la run part ou où le boss s'engage, et revient à la relance.
 - **Où.** À `distanceDeLaBorne` devant la place de départ du héros, vers les
   portes, et `decalageDeLaBorne` à droite pour qui regarde les portes, au sol du
   cercle de départ (`BorneDesLieux.Place`).
@@ -7330,12 +7412,24 @@ second lieu, à 100 battements par minute.
   sonneur.
 - **Les pierres des contraintes ne changent pas** : ce qui est pris vaut dans les
   deux lieux (« Les contraintes en scène »).
+- **Changer de fichier hors d'une run.** Pour les captures et les essais du code
+  gelé, `ControleDeLaRun.UtiliserLeFichierDeRun(TextAsset)` prend un autre fichier
+  de run, et `EquipementDuHeros.UtiliserLeFichierDObjets(TextAsset)` un autre
+  fichier d'objets. L'un et l'autre sont refusés pendant une run (ils rendent
+  faux, et rien ne change) ; hors d'une run, la run se relit comme au lancement :
+  le plan, l'état du joueur dans son fichier, l'objet gardé porté et le morceau du
+  lieu, et `LeLieuAChange` le dit quand le lieu n'est plus celui d'avant. Un
+  fichier refusé est dit au journal, et la run ne part plus. Un lieu que le
+  fichier pris ne nomme pas est ignoré, comme dans « Le fichier du joueur ».
 
-**Ce que le propriétaire essaie manette en main.** Il change de lieu à la borne,
-frappe le mannequin au nouveau tempo, entre dans le cercle et joue la première
-série des Orgues. Il dit si le tempo plus lent se sent dès le mannequin ; si
-l'annonce d'un temps du rôdeur se lit ; si le mortier pousse à venir au contact ;
-si la lumière laisse les zones lisibles.
+**Ce que le propriétaire essaie manette en main.** Dans le build, la borne ne se
+dresse pas : le départ n'a ni borne ni carte de lieu, et la run se joue à la
+fonderie. Les Orgues, la borne et le sonneur ne se montrent que par les captures
+gelées, qui reprennent les fichiers complets : changer de lieu à la borne, frapper
+le mannequin au nouveau tempo, entrer dans le cercle et jouer la première série
+des Orgues, avec la question de savoir si le tempo plus lent se sent dès le
+mannequin, si l'annonce d'un temps du rôdeur se lit, si le mortier pousse à venir
+au contact et si la lumière laisse les zones lisibles.
 
 **À revoir à la démo** :
 
@@ -7347,7 +7441,7 @@ si la lumière laisse les zones lisibles.
 
 **Ses preuves.** Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
 
-- `LieuxEnSceneTests` : changer de lieu passe au suivant à tour de rôle et
+- `LieuxEnSceneTests`, sur le fichier de run complet : changer de lieu passe au suivant à tour de rôle et
   l'enregistre ; le lieu ne change ni la run partie, ni le boss engagé ; partie aux
   Orgues, la run ne charge que leurs salles, sa troisième halte n'a qu'une porte,
   vers le boss, la franchir engage le sonneur et son morceau, et sa chute finit la
@@ -7364,7 +7458,7 @@ si la lumière laisse les zones lisibles.
   avant ou non ; tombé aux Orgues, dans une salle ou face au sonneur, la relance
   rend leur morceau et leur ambiance, les deux cercles et la borne en moins de cinq
   secondes mesurées ;
-- `BorneDesLieuxTests` : la borne se dresse à sa place sans victoire, hors de portée
+- `BorneDesLieuxTests`, sur le fichier de run complet : la borne se dresse à sa place sans victoire, hors de portée
   du départ ; à portée, le bouton change de lieu, fait sonner sa note et
   l'enregistre ; il ne fait rien dans les autres cas ; la borne se retire boss
   engagé ou run partie et revient à la relance ; devant elle, la carte dit le lieu
@@ -7375,15 +7469,27 @@ si la lumière laisse les zones lisibles.
   choisi en cours, le morceau change et ses temps sont les siens ; après le boss, il
   revient à celui du lieu ; sans les couches, le morceau des salles part à la place
   du lieu ;
-- `PlaceDesEcransDeLaRunTests` : la borne se voit en entier aux quatre tailles
-  d'écran, sous aucun écran, sans couper ni couvrir les cercles, les pierres, le
+- `PlaceDesEcransDeLaRunTests` : la borne, lue sur `RunDesDeuxLieux.txt`, se voit
+  en entier aux quatre tailles d'écran, sous aucun écran, sans couper ni couvrir les cercles, les pierres, le
   mannequin, la place de départ ni l'étal ; sa carte tient dans la carte au plus
   long nom de lieu ;
 - `BattementDeLAmbianceTests` : aux Orgues choisis, le battement suit leur morceau
   dès son premier temps ;
-- `RunEnSceneTests` : le fichier de run du jeu est égal à `essai-lieux.txt`, ses
-  deux tableaux « contrainte » et « butin » égaux au fichier ; rouge d'abord, un
-  lieu qui nomme un boss que la scène ne relie pas est refusé (`RUN : …`).
+- `RunEnSceneTests` :
+  `LeFichierDeRunCompletReprendLesChiffresDEssaiEtNommeSesDeuxLieux`, le fichier
+  complet égal à `essai-lieux.txt` ;
+  `LeFichierDeRunDuJeuNAQueLaFonderieDuFichierComplet`, le fichier du jeu égal à la
+  fonderie du fichier complet, mêmes séries, même boss, mêmes chiffres ;
+  `LeTableauDesContraintesDuJeuEstEgalAuFichier`, les deux tableaux « contrainte »
+  et « butin » égaux au fichier du jeu ; rouge d'abord,
+  `UnLieuDontLeBossNEstPasRelieEstRefuse`, joué sur le fichier complet : un lieu
+  qui nomme un boss que la scène ne relie pas est refusé (`RUN : …`).
+- `TrancheDuJeuTests` : la borne ne se dresse pas dans le build (« Ses preuves »
+  de « La run en scène »).
+
+Les captures de ce code, `lieux`, `orgues` et `sonneur`, sont gelées : elles
+reprennent les fichiers complets (`UtiliserLeFichierDeRun`,
+`UtiliserLeFichierDObjets`) et se lisent comme avant.
 
 La capture `-larsenScenario lieux`, regardée à l'œil : « 1-borne », le héros devant
 la borne à la fonderie, sa carte « orgues » et ses touches ; « 2-arene-orgues »,
@@ -7631,19 +7737,24 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   jeu, une salle à deux portes, le seuil, la relance, la bourse, les mots et
   l'écran de fin ; les ennemis abattus par le test, et chaque part du boss vidée
   d'un coup à l'image où sa phase entre :
-  - `LeFichierDeRunDuJeuReprendLesChiffresDEssaiEtNommeLesDouzeSalles` : le
-    fichier du jeu est accepté avec les douze fichiers de salle et le boss du jeu,
-    reprend les chiffres d'essai (les salles jouées par série, trois haltes, les
-    gains, les prix, les quatre contraintes et les poids des trois lignes de
-    butin), nomme chaque salle une fois et chaque boss par son fichier
-    (`BossDuJeu` à la fonderie, `BossDesOrgues` aux Orgues) ; `LeTableauDesContraintesDuJeuEstEgalAuFichier` garde les
-    tableaux de « Le fichier de run du jeu » égaux au fichier ;
+  - `LeFichierDeRunCompletReprendLesChiffresDEssaiEtNommeSesDeuxLieux` : le
+    fichier complet (`RunDesDeuxLieux.txt`, gardé hors du build) est accepté avec
+    les vingt-quatre fichiers de salle et les deux boss, égal à `essai-lieux.txt`
+    (les salles jouées par série, trois haltes par lieu, les gains, les prix, les
+    quatre contraintes et les poids des trois lignes de butin), nomme chaque salle
+    une fois et chaque boss par son fichier (`BossDuJeu` à la fonderie,
+    `BossDesOrgues` aux Orgues) ;
+  - `LeFichierDeRunDuJeuNAQueLaFonderieDuFichierComplet` : le fichier du jeu n'a
+    pour seul lieu que la fonderie du fichier complet : mêmes séries, mêmes
+    salles dans le même ordre, même boss, trois haltes, mêmes chiffres ;
+    `LeTableauDesContraintesDuJeuEstEgalAuFichier` garde les
+    tableaux de « Le fichier de run du jeu » égaux au fichier du jeu ;
   - `LeFichierDeRunDuJeuEstRefuseSansLeBossQuIlNomme` : sans boss relié, ou avec un
     premier boss dont le fichier porte un autre nom, le fichier du jeu est refusé et
     dit au journal (`RUN : …`), en nommant le boss qui manque ;
-    `UnLieuDontLeBossNEstPasRelieEstRefuse` : la scène sans le sonneur, les Orgues
-    sont refusées en nommant le lieu et `BossDesOrgues`, et le même fichier avec le
-    sonneur relié est accepté ;
+    `UnLieuDontLeBossNEstPasRelieEstRefuse`, joué sur le fichier complet : la scène
+    sans le sonneur, les Orgues sont refusées en nommant le lieu et
+    `BossDesOrgues`, et le même fichier avec le sonneur relié est accepté ;
   - un fichier sans salle, ou qui nomme une salle qu'aucun fichier ne porte, est
     refusé, et la run ne part pas ;
   - rouge d'abord, `LaRunDuJeuTraverseSesDouzeSallesSesTroisHaltesLeBossPuisFinit` :
@@ -7712,6 +7823,51 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     est celle de l'horloge, de l'entrée dans le cercle à la chute du boss, sans le
     délai du départ du morceau du boss et avec une pause retirée ; la mesure qui
     garderait la pause est vue fausse.
+- `TrancheDuJeuTests`, sur la même scène d'essai, reliée aux fichiers du jeu et
+  comparée aux fichiers complets gardés hors du build (`RunDesDeuxLieux.txt`,
+  `ObjetsAGenres.txt`) ; chaque contrôle a son rouge, qui le fait échouer sur les
+  fichiers complets :
+  - `LaBorneNeSeDresseNiAuDepartNiALaRelance` : la borne des lieux ne se dresse pas
+    au départ, ni à la relance après une chute dans la première salle ; l'état du
+    joueur est lu et la run n'est pas partie, pour que le refus ne vienne pas d'un
+    état absent ; le joueur ne peut pas changer de lieu, et la run est à la
+    fonderie ;
+  - `LaRunJoueLaFonderiePuisLePremierBossEtLaBorneNeSeDressePasApresLui` : la run
+    n'a qu'un lieu, charge ses douze salles de la fonderie, chacune une fois, dans
+    l'ordre que le cœur a tiré ; sa troisième halte n'a que la porte du boss, qui
+    engage le premier boss, ses réglages et son morceau ; sa chute finit la run et
+    compte une victoire, et la borne ne se dresse pas à la relance ;
+  - `LaRunDuJeuEstLaFonderieDuFichierCompletGrainePourGraine` : sur huit graines, la
+    run du jeu et la fonderie du fichier complet (avec le butin à genres), menées
+    avec les mêmes choix jusqu'au boss vaincu, ont les mêmes salles, les mêmes
+    objets sur les seuils, les mêmes étals, les mêmes portes et le même boss ; le
+    fichier complet a ses deux lieux, et la run passe par le boss et par des
+    étals ;
+  - `LeFichierDObjetsDuJeuTireLesMemesObjetsQueLeFichierAGenres` : mêmes emplacements,
+    objets, raretés, couches, effets, départ, poids et plafonds, puis 1 000
+    tirages par emplacement identiques, objet pour objet ;
+    `UnEchantillonVideOuUnPoidsChangeEstVu` : aucun tirage échoue, et un poids
+    changé fait tirer d'autres objets, que la comparaison voit ;
+  - `ChaqueArmePorteeDonneLAttaqueDuReglage` : le fichier du jeu n'a aucun genre, et
+    chacune des cinq armes, portée, donne à l'attaque qui part les chiffres lus
+    dans `ReglagesDuHeros.asset` (élan, coup, récupération, portée, demi-angle,
+    dégâts), sans genre, et elle enchaîne ;
+  - `UnFichierDuJoueurAuxOrguesSeReliALaFonderieAvecSonObjetGarde` : au lancement,
+    un fichier du joueur qui avait choisi les Orgues et gardé la lance à bobine
+    voit son lieu ignoré et dit au journal ; la run part à la fonderie, le morceau
+    des salles joue dès la première note, sans changement de morceau, l'arme gardée
+    est portée sans genre, et le répertoire, les victoires et les contraintes sont
+    relus tels quels ;
+  - `LeFichierDeRunChangeHorsDUneRunEtLaRunSeRelit` et
+    `LeFichierDObjetsChangeHorsDUneRunEtLObjetGardeEstPorte` : pendant une run,
+    ni l'un ni l'autre ne change ; hors d'une run, la run se relit sur le fichier
+    complet (les deux lieux, le lieu du fichier du joueur, son morceau, la borne
+    possible, l'objet gardé porté, le changement dit une fois), puis revient au
+    fichier du jeu et ignore de nouveau les Orgues ; le butin à genres relu rend
+    la lance à bobine avec son genre ;
+  - `LesFichiersCompletsNeSontPasDansLeBuild` : aucune scène du build ne dépend des
+    fichiers complets, alors qu'elles dépendent des deux fichiers du jeu ; ni l'un
+    ni l'autre n'est dans un dossier `Resources`.
 - `HalteTests`, sur la même scène d'essai, la première série jouée jusqu'à la
   porte de la halte, puis trente-deux temps d'horloge à la halte :
   - rouge d'abord : touché dans la dernière salle de la série, le héros entre
@@ -7783,13 +7939,16 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   l'étal et de l'écran de fin ne sont pas de la famille du danger ; le parcours
   de l'écran lit le cadre du choix de la rangée (`couleurDuCadreDuChoix`) et la
   marque « nouveau » (`couleurDeLaMarqueNouveau`), et un cadre rouge est vu.
-- `AreneTests` : l'arène porte une seule run, reliée au fichier du jeu, aux douze
+- `AreneTests` : l'arène porte une seule run, reliée au fichier du jeu, qui n'a
+  qu'un lieu, la fonderie (la borne ne s'y dresserait pas), aux douze
   salles, au boss de la scène (que le fichier de run nomme, par son fichier), à la
   salle, au héros, au morceau, à l'équipement, au seuil et à ses
   réglages ; la relance, le combo, le bandeau, le panneau, l'écran de mort, la
   bourse, les mots et l'écran de fin la lisent ; un seul marchand, relié à elle,
   au héros, à l'équipement, au seuil, à la salle, aux réglages livrés et à la
-  matière du butin, sans rien de posé dans la scène.
+  matière du butin, sans rien de posé dans la scène. Le fichier de run complet se
+  joue encore sur la scène : ses deux lieux y ont leur place, et le sonneur,
+  toujours relié, est le boss des Orgues.
 - `ContraintesEnSceneTests`, sur la même scène d'essai, chaque test avec son
   fichier du joueur dans un dossier temporaire (« Les contraintes en scène ») :
   - rouge d'abord : la victoire est dans l'état et le fichier à l'image où le boss
@@ -7836,7 +7995,14 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   héros, au seuil, à la salle, au boss, au morceau et à la carte.
 - `CaptureTests` : le groupe `run` joue ses quatre scénarios dans l'ordre ; le
   groupe `halte` joue ses quatre scénarios dans l'ordre ; le groupe `contraintes`
-  joue les trois siens dans l'ordre.
+  joue les trois siens dans l'ordre ; le groupe `tranche-resserree` joue
+  « a-depart » puis « b-seuil-arme ». Les scénarios des groupes gelés (`lieux`,
+  `orgues`, `sonneur`, `armes`) reprennent les fichiers complets en changeant de
+  fichier hors d'une run (« Les lieux en scène »).
+
+La capture `-larsenScenario tranche-resserree`, regardée à l'œil : la salle de
+départ sans borne, puis l'arme d'une porte « arme » équipée, qui frappe en éventail
+court, comme le héros sans arme.
 
 La capture `-larsenScenario run`, regardée à l'œil, sept photos sur la run de la
 scène, la graine tirée de l'horloge figée :

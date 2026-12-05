@@ -6,7 +6,8 @@ using UnityEngine;
 namespace Larsen.Tests
 {
     // Le mannequin face au boss, dans la scène d'essai de la run (« RunEnSceneEnEssai ») où un mannequin est posé, comme
-    // dans l'arène, et relié au boss.
+    // dans l'arène, et relié au boss. Ses cas aux Orgues ont besoin de deux lieux : la scène lit le fichier de run complet
+    // gardé (`RunDesDeuxLieux.txt`), dont la fonderie est celle du jeu.
     //   - Avant le combat, il se voit, et le nom au-dessus de lui aussi.
     //   - À l'image où le boss est engagé, par son cercle comme par la porte de la run, à la fonderie comme aux Orgues, il
     //     se retire avec son nom : à l'instant même où le boss entre (`ControleDuBoss.EstEntre`), il ne se voit plus, ne se
@@ -17,6 +18,8 @@ namespace Larsen.Tests
     public class MannequinFaceAuBossTests : RunEnSceneEnEssai
     {
         Mannequin mannequin;
+
+        protected override string CheminDuFichierDeRun => CHEMIN_DE_LA_RUN_COMPLETE;
 
         public override void Setup()
         {

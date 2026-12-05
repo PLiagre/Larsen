@@ -14,15 +14,17 @@ namespace Larsen.Tests
     //   - Sur l'automate, sans scène : à chaque tempo du jeu (celui des salles, celui du boss), sur 8 temps, l'estoc pressé
     //     à chaque croche porte 16 coups, la taille pressée à chaque temps 8, la masse pressée à chaque temps 4 (une
     //     pression sur deux refusée, sans rien mettre en attente). Un compte vide est une faute.
-    //   - La mesure des armes du cœur, nourrie de l'attaque des réglages livrés (la taille), des genres du fichier du jeu et
-    //     des tempos des salles et du boss, trouve trois rythmes (croche, temps, deux temps) et aucune arme qui domine ; une
+    //   - La mesure des armes du cœur, nourrie de l'attaque des réglages livrés (la taille), des genres du fichier d'objets
+    //     à genres et des tempos des salles et du boss, trouve trois rythmes (croche, temps, deux temps) et aucune arme qui domine ; une
     //     masse faussée aussi rapide que la taille est vue.
     //   - En scène, sur une horloge audio posée par le test : chaque arme porte ses dégâts exacts hors du temps, × (1 +
     //     bonus) sur le temps ; l'effet de dégâts s'ajoute sous son plafond ; un échange au seuil pendant un coup ne change
     //     pas ce coup ; sans arme, ou avec une arme sans genre, chaque chiffre est celui des réglages ; un estoc pressé au
     //     contretemps part entier, sans bonus et sans charge.
-    // Les chiffres viennent des réglages livrés et du fichier d'objets du jeu ; ceux de la fiche (26 et 39 pour la masse de
-    // ferraille, 8 et 12 pour la lance à bobine) sont écrits ici pour que la donnée ne puisse pas dériver sans être vue.
+    // L'estoc et la masse sont gelés hors du build : ces tests jugent leur code sur le fichier d'objets à genres gardé
+    // (`ObjetsAGenres.txt`). Les chiffres viennent des réglages livrés et de ce fichier ; ceux de la fiche (26 et 39 pour la
+    // masse de ferraille, 8 et 12 pour la lance à bobine) sont écrits ici pour que la donnée ne puisse pas dériver sans être
+    // vue.
     public class ArmesDuHerosTests
     {
         public const string CHEMIN_DU_MORCEAU_DU_BOSS = "Assets/Larsen/Musique/MorceauDuBoss.asset";
@@ -45,18 +47,19 @@ namespace Larsen.Tests
         const float LANCE_A_BOBINE_HORS_DU_TEMPS = 8;
         const float LANCE_A_BOBINE_SUR_LE_TEMPS = 12;
 
-        public static string TexteDuJeu()
+        // Le texte du fichier d'objets à genres, gardé hors du build : celui sur lequel l'estoc et la masse se jugent.
+        public static string TexteAGenres()
         {
-            var fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
-            Assert.That(fichier, Is.Not.Null, "le fichier d'objets du jeu n'est pas à " + ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            var fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS_A_GENRES);
+            Assert.That(fichier, Is.Not.Null, "le fichier d'objets à genres n'est pas à " + ButinSurLeSeuilTests.CHEMIN_DES_OBJETS_A_GENRES);
             return fichier.text;
         }
 
-        // Le genre `nom` du fichier du jeu ; échoue s'il n'y est pas.
-        public static GenreDArme GenreDuJeu(string nom)
+        // Le genre `nom` du fichier d'objets à genres ; échoue s'il n'y est pas.
+        public static GenreDArme GenreGarde(string nom)
         {
-            var genre = Butin.Lire(TexteDuJeu()).Genres.FirstOrDefault(g => g.Nom == nom);
-            Assert.That(genre, Is.Not.Null, "le fichier du jeu ne déclare pas le genre « " + nom + " » : le test ne prouve rien");
+            var genre = Butin.Lire(TexteAGenres()).Genres.FirstOrDefault(g => g.Nom == nom);
+            Assert.That(genre, Is.Not.Null, "le fichier d'objets à genres ne déclare pas le genre « " + nom + " » : le test ne prouve rien");
             return genre;
         }
 
@@ -135,7 +138,7 @@ namespace Larsen.Tests
             var r = HerosTests.ReglageLivre();
             try
             {
-                var h = new Heros(r) { Genre = arme == TAILLE ? null : GenreDuJeu(arme) };
+                var h = new Heros(r) { Genre = arme == TAILLE ? null : GenreGarde(arme) };
                 var (coups, refusees) = Jouer(h, Tempo(morceau), pressionsParTemps);
                 string faute = FauteDuCompte(coups, coupsAttendus);
                 Assert.That(faute, Is.Null, arme + " pressée " + pressionsParTemps + " fois par temps à " + Tempo(morceau) + " : " + faute);
@@ -166,7 +169,7 @@ namespace Larsen.Tests
             "genre " + nom + " : elan " + Ecrit(elan) + " coup " + Ecrit(coup) + " recuperation " + Ecrit(recuperation) + " portee " + Ecrit(portee)
             + " demi-angle " + Ecrit(demiAngle) + " degats " + Ecrit(degats) + " enchaine " + (enchaine ? "oui" : "non");
 
-        // Le fichier du jeu, plus la taille : l'attaque des réglages livrés, écrite en genre.
+        // Le fichier d'objets à genres, plus la taille : l'attaque des réglages livrés, écrite en genre.
         static string AvecLaTaille(string texte, ReglagesDuHeros r) =>
             texte + "\n" + LigneDuGenre(TAILLE, r.dureeDeLElan, r.dureeDuCoup, r.dureeDeLaRecuperation, r.porteeDuCoup, r.demiAngleDuCoup, r.degatsDuCoup, true) + "\n";
 
@@ -179,7 +182,7 @@ namespace Larsen.Tests
             var r = HerosTests.ReglageLivre();
             try
             {
-                var mesure = Mesurer(AvecLaTaille(TexteDuJeu(), r));
+                var mesure = Mesurer(AvecLaTaille(TexteAGenres(), r));
                 Assert.That(mesure.Genres.Select(g => g.Nom), Is.EquivalentTo(new[] { ESTOC, TAILLE, MASSE }), "la mesure n'a pas les trois armes");
                 Assert.That(mesure.MemesRythmes, Is.Empty, "deux armes ont le même rythme");
                 Assert.That(mesure.RythmesChangeants, Is.Empty, "le rythme d'une arme change d'un tempo à l'autre");
@@ -203,12 +206,12 @@ namespace Larsen.Tests
             var r = HerosTests.ReglageLivre();
             try
             {
-                var masse = GenreDuJeu(MASSE);
+                var masse = GenreGarde(MASSE);
                 string faussee = LigneDuGenre(MASSE, r.dureeDeLElan, r.dureeDuCoup, r.dureeDeLaRecuperation,
                     (float)masse.Portee, (float)masse.DemiAngle, (float)masse.Degats, masse.Enchaine);
                 var motif = new Regex("^genre " + MASSE + " :[^\r\n]*", RegexOptions.Multiline);
-                string texte = TexteDuJeu();
-                Assert.That(motif.IsMatch(texte), Is.True, "le fichier du jeu n'a pas de ligne « genre masse » : le test ne prouve rien");
+                string texte = TexteAGenres();
+                Assert.That(motif.IsMatch(texte), Is.True, "le fichier d'objets à genres n'a pas de ligne « genre masse » : le test ne prouve rien");
                 var mesure = Mesurer(AvecLaTaille(motif.Replace(texte, faussee), r));
                 Assert.That(mesure.Accepte, Is.False, "une masse aussi rapide que la taille passe la mesure");
                 var paires = mesure.MemesRythmes.Select(m => new[] { m.Premier.Nom, m.Second.Nom }.OrderBy(n => n).Aggregate((a, b) => a + "+" + b)).ToList();
@@ -272,10 +275,10 @@ namespace Larsen.Tests
             controle.horloge = horloge;
 
             var porteur = Poser(new GameObject("Équipement d'essai")).AddComponent<EquipementDuHeros>();
-            porteur.fichier = Poser(new TextAsset(TexteDuJeu()));
+            porteur.fichier = Poser(new TextAsset(TexteAGenres()));
             equipement = porteur;
             controle.equipement = equipement;
-            Assert.That(equipement.Preparer(), Is.True, "le fichier du jeu est refusé : " + equipement.Refus);
+            Assert.That(equipement.Preparer(), Is.True, "le fichier d'objets à genres est refusé : " + equipement.Refus);
         }
 
         [TearDown]
@@ -301,11 +304,11 @@ namespace Larsen.Tests
             Physics.SyncTransforms();
         }
 
-        // Porte l'objet `nom` du fichier du jeu.
+        // Porte l'objet `nom` du fichier d'objets à genres.
         Objet Porter(string nom)
         {
             var objet = equipement.Butin.Trouver(nom);
-            Assert.That(objet, Is.Not.Null, "le fichier du jeu n'a pas « " + nom + " » : le test ne prouve rien");
+            Assert.That(objet, Is.Not.Null, "le fichier d'objets à genres n'a pas « " + nom + " » : le test ne prouve rien");
             equipement.Echanger(objet.Emplacement, objet);
             return objet;
         }
@@ -496,7 +499,7 @@ namespace Larsen.Tests
             Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Libre));
         }
 
-        // Avec un genre, chaque chiffre de l'attaque est celui du fichier du jeu.
+        // Avec un genre, chaque chiffre de l'attaque est celui du fichier d'objets à genres.
         [TestCase("lance-a-bobine", ESTOC)]
         [TestCase("pic-a-ressort", ESTOC)]
         [TestCase("masse-de-ferraille", MASSE)]
