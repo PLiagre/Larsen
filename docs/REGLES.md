@@ -2194,6 +2194,47 @@ Une sensation ne se prouve pas par une commande :
 - Que l'habit ne cache jamais une zone ni ne déborde de son corps au point de
   tromper la portée d'un coup.
 
+## Les modèles
+
+Le chemin par lequel un personnage à squelette entre dans le jeu : Brandr
+d'abord, puis chaque guerrier mort. Aucun corps du build ne passe encore par
+lui. Le héros, les ennemis et le boss gardent leur habit et leurs poses
+(« Les corps »).
+
+### Le rendu à contours
+
+Tout modèle passé par ce chemin reçoit le même rendu, le shader
+`Larsen/AContours` (`unity/Assets/Larsen/Rendu/AContours.shader`) :
+
+- **Deux tons en aplat.** Le ton du modèle (`_BaseColor` × sa texture) se peint
+  tel quel là où la lumière principale arrive, et multiplié par `partDeLOmbre`
+  là où elle n'arrive pas. La lumière se lit en demi-Lambert (N·L ramené entre 0
+  et 1), multipliée par l'ombre portée de la lumière principale, et passe à
+  l'ombre sous `seuilDeLOmbre`. Rien d'autre ne nuance le ton : ni la couleur de
+  la lumière, ni l'éclairage ambiant, ni un reflet.
+- **Une ombre franche.** Entre la lumière et l'ombre, il n'y a pas de dégradé :
+  une seule frontière.
+- **Un contour.** La coque du modèle, retournée et poussée le long de ses
+  normales de `epaisseurDuContour` mètres, est peinte de `couleurDuContour`.
+  0,03 m fait environ deux pixels à la caméra du jeu en 1600 × 900.
+- **Ni les tons ni le contour ne prennent la couleur du danger.**
+- **L'éclair blanc du coup reçu se peint** : il passe par `_BaseColor`, comme
+  sur les autres corps.
+
+Les chiffres sont communs à tout modèle et vivent dans
+`unity/Assets/Larsen/Rendu/Resources/ReglagesDuRendu.asset`. `RenduAContours`
+les pose en variables globales du shader : dans le jeu avant la première scène,
+et dans l'éditeur après chaque rechargement du code. Ce sont des chiffres de
+départ, à revoir avec la planche de style. Un test garde ce tableau égal à
+l'asset : un nombre s'écrit à la française, une couleur `(r ; g ; b)`, opaque.
+
+| réglage | champ | valeur |
+|---|---|---|
+| épaisseur du contour | `epaisseurDuContour` | 0,03 m |
+| seuil de l'ombre | `seuilDeLOmbre` | 0,5 |
+| part du ton que garde l'ombre | `partDeLOmbre` | 0,55 |
+| couleur du contour, sombre et froide | `couleurDuContour` | (0,08 ; 0,1 ; 0,16) |
+
 ## La défense
 
 **Quand.** Le coup de l'ennemi se résout à la fin de la fenêtre du joueur sur le
