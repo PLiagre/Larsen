@@ -60,6 +60,10 @@ namespace Larsen
     //     morceau prend celui du lieu (`HorlogeDuMorceau.ChoisirLeMorceauDuLieu`) dès que l'état du joueur est lu, avant
     //     qu'aucun morceau n'ait fait entendre un échantillon au lancement, puis à chaque changement de lieu ;
     //     l'ambiance de l'arène suit sa place (`PlaceDuLieuLue`).
+    //   - Les fichiers changés : hors d'une run, `UtiliserLeFichierDeRun` prend un autre fichier de run, et l'équipement un
+    //     autre fichier d'objets (`EquipementDuHeros.UtiliserLeFichierDObjets`, que la run refuse pendant une run). La run se
+    //     relit alors sur eux, comme au lancement : le plan, l'état du joueur dans son fichier, l'objet gardé porté et le
+    //     morceau du lieu ; `LeLieuAChange` le dit quand le lieu n'est plus celui d'avant.
     public sealed class ControleDeLaRun : MonoBehaviour
     {
         [Tooltip("le fichier de run du jeu (docs/REGLES.md, « La run »)")]
@@ -97,6 +101,7 @@ namespace Larsen
         Run run;
         ControleDeLaSalle salleBranchee;
         ControleDuBoss bossBranche;
+        EquipementDuHeros equipementBranche;
         Vector3 place;
         Quaternion regard;
         bool placeNotee;
@@ -339,6 +344,12 @@ namespace Larsen
                 bossBranche = boss;
                 bossBranche.EstVaincu += VaincreLeBoss;
             }
+            if (equipement != null)
+            {
+                equipementBranche = equipement;
+                equipementBranche.PeutChangerDeFichier = HorsDUneRun;
+                equipementBranche.LeButinAChange += RelireSurLeButin;
+            }
             if (salle == null) return;
             salleBranchee = salle;
             salleBranchee.ReglagesDeLaRun = reglages;
@@ -353,6 +364,12 @@ namespace Larsen
             {
                 bossBranche.EstVaincu -= VaincreLeBoss;
                 bossBranche = null;
+            }
+            if (equipementBranche != null)
+            {
+                equipementBranche.LeButinAChange -= RelireSurLeButin;
+                if (equipementBranche.PeutChangerDeFichier == (Func<bool>)HorsDUneRun) equipementBranche.PeutChangerDeFichier = null;
+                equipementBranche = null;
             }
             if (salleBranchee == null) return;
             salleBranchee.EstNettoyee -= Nettoyer;
@@ -472,6 +489,44 @@ namespace Larsen
             equipement.Vider();
             LireLeJoueur();
             if (Lieu != avant) LeLieuAChange?.Invoke();
+        }
+
+        // Prend `autre` pour fichier de run, hors d'une run : la run se relit sur lui, avec les salles, les lieux et le boss de
+        // la scène, puis relit l'état du joueur et fait porter l'objet gardé. Faux, et rien ne change, pendant une run ; faux
+        // aussi quand le nouveau fichier est refusé (dit au journal) : la run ne part plus.
+        public bool UtiliserLeFichierDeRun(TextAsset autre)
+        {
+            if (run != null) return false;
+            string avant = lu && plan != null ? Lieu : null;
+            fichier = autre;
+            return Relire(avant);
+        }
+
+        // Le fichier d'objets ne change que hors d'une run.
+        bool HorsDUneRun() => run == null;
+
+        // L'équipement vient de relire son butin d'un autre fichier : la run, déjà préparée, se relit sur lui.
+        void RelireSurLeButin()
+        {
+            if (!lu) return;
+            Relire(plan != null ? Lieu : null);
+        }
+
+        // Oublie le plan et l'état du joueur, vide ce que le héros porte, puis se prépare de nouveau, comme au lancement ;
+        // `LeLieuAChange` le dit quand le lieu n'est plus `avant`. Faux si la run ne peut plus se jouer.
+        bool Relire(string avant)
+        {
+            lu = false;
+            plan = null;
+            etat = null;
+            fichierDuJoueur = null;
+            FichierDuJoueurLu = false;
+            Refus = null;
+            fichiersDesSalles.Clear();
+            if (equipement != null) equipement.Vider();
+            bool pret = Preparer();
+            if (Lieu != avant) LeLieuAChange?.Invoke();
+            return pret;
         }
 
         // Vrai si `objet` est sur l'étal de la halte en cours sans que le héros l'ait jamais vu : il rejoint le répertoire

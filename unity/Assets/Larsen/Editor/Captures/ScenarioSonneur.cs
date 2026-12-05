@@ -102,6 +102,8 @@ namespace Larsen.Captures
             ScenarioOrgues.orgues = orgues;
             if (sa.ambiance.reglages == orgues) throw new InvalidOperationException("la scène porte déjà l'ambiance des Orgues : elle devait partir de celle de la fonderie");
 
+            // Les Orgues et le sonneur sont gelés hors du build : le fichier de run complet est repris.
+            FichiersComplets.Reprendre();
             // Le fichier du joueur est neuf, loin de toute sauvegarde : il n'existe pas, la run part à la fonderie et le
             // changement de lieu, qui s'enregistre, s'écrit dans ce dossier.
             dossierDuJoueur = Path.Combine(Path.GetTempPath(), "larsen-sonneur-" + Guid.NewGuid().ToString("N"));

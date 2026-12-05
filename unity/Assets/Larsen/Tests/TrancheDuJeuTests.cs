@@ -26,6 +26,8 @@ namespace Larsen.Tests
     //   - Un fichier du joueur qui avait choisi les Orgues et gardé une arme à genre se relit au lancement : le lieu est ignoré
     //     et dit au journal, la run part à la fonderie et le morceau des salles joue dès la première note, l'arme gardée est
     //     portée, sans genre, et le répertoire, les victoires et les contraintes se relisent tels quels.
+    //   - Hors d'une run, le fichier de run et le fichier d'objets changent, pour les scénarios du code gelé : la run se relit
+    //     sur eux, l'état du joueur aussi, et l'objet gardé est porté de nouveau. Pendant une run, rien ne change.
     //   - Les fichiers complets restent hors du build : les scènes du build dépendent des fichiers du jeu, jamais d'eux.
     // Rouge d'abord : sur les fichiers complets, la borne se dresse, une arme porte un genre, le lieu n'est pas ignoré, et
     // ces tests le voient.
@@ -344,6 +346,100 @@ namespace Larsen.Tests
             Assert.That(lu.Gardes.Select(o => o.Nom), Is.EqualTo(new[] { LANCE }), "l'objet gardé n'est pas relu tel quel");
             Assert.That(lu.Victoires, Is.EqualTo(2), "les victoires ne sont pas relues telles quelles");
             Assert.That(lu.Contraintes, Is.EqualTo(new[] { COUPS_LOURDS }), "les contraintes ne sont pas relues telles quelles");
+        }
+
+        // ------------------------------- les fichiers changés hors d'une run
+
+        // Le fichier de run ne change pas pendant une run. Hors d'une run, il change : la run se relit sur le fichier complet,
+        // et le fichier du joueur, relu, rend les Orgues qu'il avait choisies, leur morceau, la borne possible et l'objet gardé
+        // porté, et le dit une fois ; revenue au fichier du jeu, la run ignore de nouveau les Orgues, au journal, et repart à
+        // la fonderie.
+        [Test]
+        public void LeFichierDeRunChangeHorsDUneRunEtLaRunSeRelit()
+        {
+            const string SANS_LIEU = "garde " + LANCE + "\nvictoires 1\n";
+            string chemin = CheminDUnFichierDuJoueur();
+            Directory.CreateDirectory(Path.GetDirectoryName(chemin));
+            File.WriteAllText(chemin, SANS_LIEU + "lieu " + ORGUES + "\n");
+            var jeu = run.fichier;
+            var complet = AssetDatabase.LoadAssetAtPath<TextAsset>(CHEMIN_DE_LA_RUN_COMPLETE);
+            Assert.That(complet, Is.Not.Null, "le fichier de run complet n'est pas à " + CHEMIN_DE_LA_RUN_COMPLETE);
+            var lieuIgnore = new Regex("^" + Regex.Escape(FichierDuJoueur.MARQUE_DU_JOURNAL) + "le lieu « " + ORGUES + " » .*ignoré");
+            LogAssert.Expect(LogType.Warning, lieuIgnore);
+            run.UtiliserLeFichierDuJoueur(chemin);
+            Assert.That(run.Preparer(), Is.True, "la run ne se prépare pas : " + run.Refus);
+            Assert.That(run.Lieu, Is.EqualTo(FONDERIE));
+
+            // Pendant une run, le fichier ne change pas.
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            Assert.That(run.UtiliserLeFichierDeRun(complet), Is.False, "le fichier de run change pendant une run");
+            Assert.That(run.fichier, Is.SameAs(jeu));
+            Assert.That(run.Partie, Is.True, "la run s'arrête quand on essaie de changer son fichier");
+            Assert.That(run.Plan.Lieux, Has.Count.EqualTo(1));
+            controle.Recevoir(controle.PointsDeVie);
+            relance.Relancer();
+            Assert.That(run.Partie, Is.False, "la relance ne clôt pas la run : le test ne prouve rien");
+            // La run close a enregistré son état sans le lieu ignoré : le fichier du joueur le reprend.
+            File.WriteAllText(chemin, SANS_LIEU + "lieu " + ORGUES + "\n");
+
+            int changements = 0;
+            run.LeLieuAChange += () => changements++;
+            Assert.That(run.UtiliserLeFichierDeRun(complet), Is.True, "le fichier de run complet est refusé : " + run.Refus);
+            Assert.That(run.fichier, Is.SameAs(complet));
+            Assert.That(run.Plan.Lieux.Select(l => l.Nom), Is.EqualTo(new[] { FONDERIE, ORGUES }), "la run ne s'est pas relue sur le fichier complet");
+            Assert.That(run.FichierDuJoueurLu, Is.True, "le fichier du joueur n'est pas relu");
+            Assert.That(run.Lieu, Is.EqualTo(ORGUES), "le lieu du fichier du joueur n'est pas rendu");
+            Assert.That(changements, Is.EqualTo(1), "le changement de lieu n'est pas dit une fois");
+            Assert.That(run.PeutChangerDeLieu, Is.True, "sur le fichier complet, le joueur ne peut pas changer de lieu");
+            Assert.That(horloge.ReglagesEnSections, Is.SameAs(run.lieux[1].morceau), "le morceau des Orgues ne joue pas");
+            Assert.That(equipement.Equipement.Portes, Is.EqualTo(new[] { Butin.Trouver(LANCE) }), "l'objet gardé n'est pas porté");
+            Assert.That(run.EtatDuJoueur.Victoires, Is.EqualTo(1));
+
+            LogAssert.Expect(LogType.Warning, lieuIgnore);
+            Assert.That(run.UtiliserLeFichierDeRun(jeu), Is.True, "le fichier de run du jeu est refusé : " + run.Refus);
+            Assert.That(run.Lieu, Is.EqualTo(FONDERIE), "revenue au fichier du jeu, la run n'est pas à la fonderie");
+            Assert.That(changements, Is.EqualTo(2));
+            Assert.That(run.PeutChangerDeLieu, Is.False);
+            Assert.That(horloge.ReglagesEnSections, Is.Null, "revenue au fichier du jeu, le morceau des salles ne joue pas");
+            Assert.That(equipement.Equipement.Portes, Is.EqualTo(new[] { Butin.Trouver(LANCE) }), "l'objet gardé n'est plus porté");
+        }
+
+        // Le fichier d'objets change hors d'une run : l'équipement relit le butin à genres, le dit, et la run relit le fichier
+        // du joueur sur lui : l'objet gardé, la lance, est porté de nouveau, avec son genre, et l'état est celui de ce butin.
+        // Pendant une run, il ne change pas.
+        [Test]
+        public void LeFichierDObjetsChangeHorsDUneRunEtLObjetGardeEstPorte()
+        {
+            UtiliserUnFichierDuJoueur("garde " + LANCE + "\n");
+            controle.equipement = equipement;
+            var avant = equipement.Butin;
+            Assert.That(equipement.Equipement.Portes, Is.EqualTo(new[] { avant.Trouver(LANCE) }), "la lance gardée n'est pas portée : le test ne prouve rien");
+            int changes = 0, vides = 0;
+            equipement.LeButinAChange += () => changes++;
+            equipement.EstVide += () => vides++;
+            var aGenres = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS_A_GENRES);
+            Assert.That(aGenres, Is.Not.Null, "le fichier d'objets à genres n'est pas à " + ButinSurLeSeuilTests.CHEMIN_DES_OBJETS_A_GENRES);
+
+            Assert.That(equipement.UtiliserLeFichierDObjets(aGenres), Is.True, "le fichier d'objets à genres est refusé : " + equipement.Refus);
+            Assert.That(equipement.fichier, Is.SameAs(aGenres));
+            Assert.That(equipement.Butin, Is.Not.SameAs(avant), "le butin n'est pas relu");
+            Assert.That(equipement.Butin.Genres.Select(g => g.Nom), Is.EquivalentTo(new[] { "estoc", "masse" }), "le butin relu n'a pas les genres du fichier");
+            Assert.That(changes, Is.EqualTo(1), "le changement de butin n'est pas dit une fois");
+            Assert.That(vides, Is.GreaterThan(0), "l'équipement vidé ne le dit pas");
+            var lance = equipement.Butin.Trouver(LANCE);
+            Assert.That(lance.Genre, Is.Not.Null.And.Property("Nom").EqualTo("estoc"), "la lance du fichier à genres n'est pas un estoc : le test ne prouve rien");
+            Assert.That(equipement.Equipement.Portes, Is.EqualTo(new[] { lance }), "l'objet gardé n'est pas porté de nouveau, sur le nouveau butin");
+            Assert.That(run.EtatDuJoueur.Butin, Is.SameAs(equipement.Butin), "l'état du joueur n'est pas relu sur le nouveau butin");
+            Assert.That(controle.Genre, Is.SameAs(lance.Genre), "la lance portée ne donne pas son genre au héros");
+
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            var pendant = equipement.Butin;
+            var duJeu = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
+            Assert.That(equipement.UtiliserLeFichierDObjets(duJeu), Is.False, "le fichier d'objets change pendant une run");
+            Assert.That(equipement.fichier, Is.SameAs(aGenres));
+            Assert.That(equipement.Butin, Is.SameAs(pendant), "le butin change pendant une run");
+            Assert.That(changes, Is.EqualTo(1));
+            Assert.That(run.Partie, Is.True);
         }
 
         // ------------------------------- le build

@@ -13,7 +13,8 @@ namespace Larsen.Captures
     // ce que l'une laisse dans la scène, la suivante le reprend. La scène, la run, la borne, la carte du butin, l'ambiance, le
     // morceau, la salle et le marchand sont ceux du jeu : le lieu change par `BorneDesLieux.Changer`, le chemin du bouton
     // d'équipement, et les ennemis sont fabriqués par le catalogue du jeu. Le fichier du joueur est celui du lancement : la
-    // run part à la fonderie.
+    // run part à la fonderie. Les lieux et la borne sont gelés hors du build : « 1-borne » reprend d'abord le fichier de run
+    // complet et le fichier d'objets à genres (« FichiersComplets »).
     //   - « 1-borne » : à la fonderie, le héros est posé à côté de la borne des lieux, qu'il a à portée, hors du cercle de
     //     départ. La carte du butin se voit et dit exactement deux lignes : « orgues », puis les touches du bouton d'équipement
     //     suivies de « : changer de lieu ». La caméra montre la borne entière, le héros et la carte, sans que le héros cache la
@@ -73,6 +74,7 @@ namespace Larsen.Captures
             if (carte.borne != borne) throw new InvalidOperationException("la carte du butin ne lit pas la borne des lieux de la scène");
             if (!s.run.Preparer()) throw new InvalidOperationException("la run ne peut pas se jouer : " + s.run.Refus);
             if (s.run.Partie || s.salle.Etat != EtatDeLaSalle.Attente) throw new InvalidOperationException("la run est déjà partie : « 1-borne » se joue depuis le départ de la scène");
+            FichiersComplets.Reprendre();
             VerifierLeLieu(s, FONDERIE);
             if (s.run.LieuSuivant != ORGUES) throw new InvalidOperationException("la borne ne mène pas aux Orgues depuis la fonderie : elle mène à « " + s.run.LieuSuivant + " »");
             var place = s.run.PlaceDuLieu;
