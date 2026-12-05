@@ -77,6 +77,23 @@
       "prompt": "Armure commune légère et fonctionnelle « Gilet de cuir brut » (+0 couche musicale, +1 m de dash) pour Larsen : gilet-brigandine nordique sans manches en pans de cuir brut tanné sombre ardoise/brun très désaturé et mat à coutures épaisses apparentes et tassettes évasées à fente frontale en V, renforcé aux épaules par deux demi-spallières asymétriques en tôle d'acier froide (double lame articulée sur l'épaule d'attaque, garde courte biseautée sur l'épaule d'arme) et fermé sur le torse par trois sangles sombres croisées à boucles ouvertes en acier clair. Liseré gris-bleu glacier assorti à la rareté commune (ReglagesDuButin), sans aucun composant lumineux ni couleur danger. Monté sur un trépied minimal en fer forgé froid (hauteur 0,65 m, base posée à Z = 0, face avant -Y). Génération 100 % procédurale sous Blender 5.2 LTS (bpy), droits commerciaux propres, sans IA générative."
     },
     {
+      "id": "sfx-geste-juste",
+      "categorie": "son",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/geste-juste/sfx-geste-juste.wav",
+        "unity/Assets/Larsen/Assets/son/geste-juste/sfx-geste-juste_v2.wav",
+        "unity/Assets/Larsen/Assets/son/geste-juste/sfx-geste-juste_v3.wav",
+        "unity/Assets/Larsen/Assets/son/geste-juste/sfx-geste-juste_v4.wav"
+      ],
+      "outil": "synthese",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-05",
+      "prompt": "Étincelle métallique et runique cristalline, froide et lumineuse, marquant la réussite d'un geste sur le temps dans Larsen (action roguelite musical viking-électro). Transitoire bref d'acier accordé suivi d'un halo harmonique pur en La/Mi (La5 880 Hz, Mi6 1318,5 Hz, La6 1760 Hz, éclat Mi7 2637 Hz et fin grain d'acier filtré à 5000 Hz) pour s'unir sans dissonance à la fondamentale 55 Hz du morceau et au signal 1320 Hz de l'anneau du temps. Court (0,18 s, calé sur l'éclat de l'anneau), aéré et non agressif sur une série de gestes justes consécutifs ; 4 variations mono 48 kHz PCM 16 bits par synthèse procédurale locale sans IA."
+    },
+    {
       "id": "sfx-impact-frappe",
       "categorie": "son",
       "fichiers": [
