@@ -15,8 +15,9 @@ namespace Larsen.Tests
     // Garde l'affichage du jeu : l'asset livré se charge par `Resources` et par `AssetDatabase` avec des chiffres
     // valides, `Appliquer` règle la synchronisation verticale et le plafond d'images, des réglages nuls ne changent rien
     // et le journal le dit, chaque niveau de qualité du projet porte la synchronisation de l'asset, et le tableau
-    // « Les réglages de l'affichage » de docs/REGLES.md est égal à l'asset. La lecture de `QualitySettings.asset` et la
-    // comparaison du tableau sont des fonctions pures, prouvées sur des textes abîmés.
+    // « Les réglages de l'affichage » de docs/REGLES.md est égal à l'asset, entiers, modes d'écran et décimaux compris
+    // (ces derniers à une tolérance près). Les chiffres du seuil de cadence de la finition sont valides. La lecture de
+    // `QualitySettings.asset` et la comparaison du tableau sont des fonctions pures, prouvées sur des textes abîmés.
     public class AffichageTests
     {
         const string CHEMIN_DE_L_ASSET = "Assets/Larsen/Affichage/Resources/ReglagesDeLAffichage.asset";
@@ -63,6 +64,8 @@ namespace Larsen.Tests
             Assert.That(r.synchronisationVerticale, Is.GreaterThanOrEqualTo(1), "synchronisationVerticale");
             Assert.That(r.imagesParSecondeAuPlus, Is.GreaterThan(0), "imagesParSecondeAuPlus");
             Assert.That(r.tailleMinimaleDuTexte, Is.GreaterThan(0), "tailleMinimaleDuTexte");
+            Assert.That(r.imagesParSecondeAuMoins, Is.GreaterThan(0), "imagesParSecondeAuMoins");
+            Assert.That(r.partDesImagesTenues, Is.GreaterThan(0f).And.LessThanOrEqualTo(1f), "partDesImagesTenues");
             Assert.That(Enum.IsDefined(typeof(FullScreenMode), r.modeDEcran), Is.True, "modeDEcran");
             Assert.That(r.modeDEcran, Is.EqualTo(FullScreenMode.FullScreenWindow), "le jeu construit se lance en plein écran fenêtré");
         }
@@ -177,23 +180,28 @@ namespace Larsen.Tests
             Assert.That(FautesDesNiveaux("QualitySettings:\n  m_CurrentQuality: 5\n", 1), Is.Not.Empty);
         }
 
-        // Les champs publics de l'asset, dans l'ordre de la classe : leur nom et leur valeur entière (un mode d'écran se
-        // lit par sa valeur). Un champ d'un autre type lève une exception qui le nomme : aucun champ ne reste sans ligne.
-        public static List<(string champ, int valeur)> ChampsDeLAffichage(object asset)
+        // L'écart toléré entre le nombre du tableau et celui de l'asset : un décimal écrit en texte n'est pas exactement
+        // le `float` de l'asset, mais deux nombres plus éloignés que cela sont deux nombres différents.
+        const float TOLERANCE_DU_TABLEAU = 1e-6f;
+
+        // Les champs publics de l'asset, dans l'ordre de la classe : leur nom et leur valeur (un entier ou un mode d'écran
+        // se lit par sa valeur entière, un décimal tel quel). Un champ d'un autre type lève une exception qui le nomme :
+        // aucun champ ne reste sans ligne.
+        public static List<(string champ, float valeur)> ChampsDeLAffichage(object asset)
         {
-            var champs = new List<(string champ, int valeur)>();
+            var champs = new List<(string champ, float valeur)>();
             foreach (var f in asset.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
             {
-                if (f.FieldType != typeof(int) && !f.FieldType.IsEnum)
+                if (f.FieldType != typeof(int) && f.FieldType != typeof(float) && !f.FieldType.IsEnum)
                     throw new NotSupportedException("le champ « " + f.Name + " » est de type " + f.FieldType.Name + " : la lecture du tableau ne sait pas le dire");
-                champs.Add((f.Name, Convert.ToInt32(f.GetValue(asset))));
+                champs.Add((f.Name, f.FieldType == typeof(float) ? (float)f.GetValue(asset) : Convert.ToInt32(f.GetValue(asset))));
             }
             return champs;
         }
 
-        // Ce que dit le tableau de faux face à l'asset : une ligne par champ en faute (sans ligne, d'une autre valeur, sans
-        // nombre en tête), et une par ligne dont l'asset n'a pas le champ.
-        public static List<string> Fautes(Dictionary<string, string> tableau, IEnumerable<(string champ, int valeur)> asset)
+        // Ce que dit le tableau de faux face à l'asset : une ligne par champ en faute (sans ligne, d'une autre valeur à la
+        // tolérance près, sans nombre en tête), et une par ligne dont l'asset n'a pas le champ.
+        public static List<string> Fautes(Dictionary<string, string> tableau, IEnumerable<(string champ, float valeur)> asset)
         {
             var fautes = new List<string>();
             var connus = new HashSet<string>();
@@ -215,7 +223,7 @@ namespace Larsen.Tests
                     fautes.Add(champ + " : « " + texte + " » ne commence pas par un nombre ; l'asset dit " + valeur);
                     continue;
                 }
-                if (ecrit != valeur)
+                if (Mathf.Abs(ecrit - valeur) > TOLERANCE_DU_TABLEAU)
                     fautes.Add(champ + " : le tableau dit " + ecrit + ", l'asset dit " + valeur);
             }
             foreach (var champ in tableau.Keys.Where(c => !connus.Contains(c)))
@@ -240,7 +248,7 @@ namespace Larsen.Tests
             var tableau = ReglesDuHerosTests.Tableau(TexteDesReglages());
             Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau (| réglage | `champ` | valeur |) dans la sous-section « Les réglages de l'affichage » : le contrôle ne prouve rien");
             var champs = ChampsDeLAffichage(ReglagesLivres());
-            Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "modeDEcran", "synchronisationVerticale", "imagesParSecondeAuPlus", "tailleMinimaleDuTexte" }));
+            Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "modeDEcran", "synchronisationVerticale", "imagesParSecondeAuPlus", "tailleMinimaleDuTexte", "imagesParSecondeAuMoins", "partDesImagesTenues" }));
 
             var fautes = Fautes(tableau, champs);
             Assert.That(fautes, Is.Empty, "le tableau de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
@@ -264,6 +272,12 @@ namespace Larsen.Tests
             Assert.That(fautesAutre, Has.Count.EqualTo(1), string.Join("\n", fautesAutre));
             Assert.That(fautesAutre[0], Does.StartWith("tailleMinimaleDuTexte :"));
 
+            string decimale = string.Join("\n", texte.Split('\n').Select(l => l.Contains("`partDesImagesTenues`") ? "| part des images tenues au seuil | `partDesImagesTenues` | 0,98 |" : l));
+            Assert.That(decimale, Is.Not.EqualTo(texte), "la ligne de `partDesImagesTenues` n'est pas dans le tableau : l'essai ne prouve rien");
+            var fautesDecimale = Fautes(ReglesDuHerosTests.Tableau(decimale), champs);
+            Assert.That(fautesDecimale, Has.Count.EqualTo(1), string.Join("\n", fautesDecimale));
+            Assert.That(fautesDecimale[0], Does.StartWith("partDesImagesTenues :"));
+
             var enTrop = Fautes(ReglesDuHerosTests.Tableau(texte + "\n| un champ de trop | `inconnu` | 1 |\n"), champs);
             Assert.That(enTrop, Has.Count.EqualTo(1), string.Join("\n", enTrop));
             Assert.That(enTrop[0], Does.StartWith("inconnu :"));
@@ -280,8 +294,9 @@ namespace Larsen.Tests
             {
                 faux.modeDEcran = FullScreenMode.Windowed;
                 faux.synchronisationVerticale += 1;
+                faux.partDesImagesTenues = 0.95f;
                 var fautes = Fautes(tableau, ChampsDeLAffichage(faux));
-                Assert.That(fautes.Select(f => f.Substring(0, f.IndexOf(' '))), Is.EquivalentTo(new[] { "modeDEcran", "synchronisationVerticale" }), string.Join("\n", fautes));
+                Assert.That(fautes.Select(f => f.Substring(0, f.IndexOf(' '))), Is.EquivalentTo(new[] { "modeDEcran", "synchronisationVerticale", "partDesImagesTenues" }), string.Join("\n", fautes));
             }
             finally
             {

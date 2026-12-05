@@ -1384,7 +1384,11 @@ lancement à « Run finie » ou à la chute.
   images par seconde sur l'écran à 60 Hz du Deck, 90 sur un écran à 90 Hz. Le
   plafond ne vaut que synchronisation coupée. C'est à revoir sur le Deck,
   l'affichage de performance ouvert. L'éditeur, la capture et les tests ne
-  changent pas l'affichage de la machine.
+  changent pas l'affichage de la machine. Le seuil de la finition est d'au
+  moins `imagesParSecondeAuMoins` (60) images par seconde, tenu par
+  `partDesImagesTenues` (99 sur 100) des images, mesuré en jeu sans
+  synchronisation verticale ni plafond ; il ne règle rien, il juge la commande
+  de mesure de la cadence.
 - **La manette seule.** Chaque geste de chaque écran a une liaison de manette :
   le héros (marcher, frapper, dasher, parer, la spéciale, l'ultime, équiper),
   le seuil (équiper), l'étal (acheter ou reprendre), la pause (l'ouvrir, la
@@ -1409,7 +1413,8 @@ lancement à « Run finie » ou à la chute.
 ### Les réglages de l'affichage
 
 Un test garde ce tableau égal à l'asset. Le texte de la valeur commence par le
-nombre de l'asset (pour le mode d'écran, la valeur de `FullScreenMode`).
+nombre de l'asset (pour le mode d'écran, la valeur de `FullScreenMode` ; un
+nombre décimal s'écrit avec une virgule).
 
 | réglage | champ | valeur |
 |---|---|---|
@@ -1417,6 +1422,8 @@ nombre de l'asset (pour le mode d'écran, la valeur de `FullScreenMode`).
 | synchronisation verticale | `synchronisationVerticale` | 1 image de l'écran par image du jeu |
 | images par seconde au plus | `imagesParSecondeAuPlus` | 60 images par seconde |
 | taille minimale du texte | `tailleMinimaleDuTexte` | 12 pixels |
+| images par seconde au moins, seuil de la finition | `imagesParSecondeAuMoins` | 60 images par seconde |
+| part des images tenues au seuil | `partDesImagesTenues` | 0,99 (99 images sur 100) |
 
 ### Ses preuves
 
