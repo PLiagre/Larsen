@@ -1,0 +1,9 @@
+# Série 2, salle 3 : le mortier et le lourd mêlés. Six ennemis en trois vagues.
+# Une vague part « apres » tant de temps du morceau depuis la précédente (depuis
+# l'ouverture de la salle pour la première), ou dès qu'il reste au plus « restants »
+# ennemis : la première des deux. La première vague n'entre que par le nord : le
+# rôdeur par le nord-ouest, d'où il ne frappe pas avant le répit, et jamais un
+# mortier par le sud-est, qui le mettrait à portée du cercle de départ.
+vague apres 8 : mortier@nord-ouest lourd@nord-est
+vague apres 24 restants 1 : lourd@sud-est mortier@sud-ouest
+vague apres 28 restants 1 : mortier@nord-est lourd@nord-ouest

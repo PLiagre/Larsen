@@ -381,6 +381,143 @@ namespace Larsen.Tests
             Assert.That(LegendesDesCommandes.PHRASE_DE_LA_VIE, Does.Contain("carré").And.Contain("tombe"));
         }
 
+        [Test]
+        public void LaPhraseDeLaVieDitQuUnCoupEteintDesCarresEtCeQuiArriveAuDernier()
+        {
+            Assert.That(LegendesDesCommandes.PHRASE_DE_LA_VIE, Does.StartWith("Vie").And.Contain("coup reçu").And.Contain("carrés").And.Contain("tombe").And.Contain("relance")
+                .And.Not.Contain("un carré"));
+        }
+
+        // Les fautes de la phrase de la vie au regard des dégâts de chaque coup : elle ne dit « un carré » que si tous les
+        // coups en éteignent un seul. Sans aucun dégât lu, la preuve ne prouve rien.
+        public static List<string> FautesDeLaPhraseDeLaVie(string phrase, IReadOnlyCollection<int> degats)
+        {
+            var fautes = new List<string>();
+            if (degats == null || degats.Count == 0)
+            {
+                fautes.Add("aucun dégât lu : la preuve ne prouve rien");
+                return fautes;
+            }
+            if (phrase.Contains("un carré") && degats.Any(d => d != 1))
+                fautes.Add("la phrase dit « un carré » alors que les dégâts sont " + string.Join(", ", degats));
+            return fautes;
+        }
+
+        // Les dégâts d'un coup de chaque type d'ennemi du catalogue livré, puis de chaque attaque du boss.
+        static List<int> DegatsLivres()
+        {
+            var catalogue = TroisEnnemisTests.CatalogueLivre();
+            var degats = new List<int>();
+            foreach (var type in catalogue.types) degats.Add(type.degatsDuCoup);
+            foreach (var attaque in catalogue.boss.attaques) degats.Add(attaque.degatsDuCoup);
+            return degats;
+        }
+
+        [Test]
+        public void LaPhraseDeLaVieDitJusteLesDegatsLivres()
+        {
+            var degats = DegatsLivres();
+            Assert.That(degats.Any(d => d != 1), Is.True, "tous les dégâts livrés valent 1 : la preuve ne prouve rien");
+            Assert.That(FautesDeLaPhraseDeLaVie(LegendesDesCommandes.PHRASE_DE_LA_VIE, degats), Is.Empty,
+                "la phrase de la vie ne dit pas les dégâts livrés (" + string.Join(", ", degats) + ")");
+        }
+
+        [Test]
+        public void LeControleDeLaPhraseDeLaVieSaitEchouer()
+        {
+            const string ancienne = "Vie : un coup reçu éteint un carré. Au dernier, le héros tombe : un geste relance la run, la vie pleine.";
+            Assert.That(FautesDeLaPhraseDeLaVie(ancienne, DegatsLivres()), Is.Not.Empty, "l'ancienne phrase passe avec les dégâts livrés : le contrôle ne sait pas échouer");
+            Assert.That(FautesDeLaPhraseDeLaVie(LegendesDesCommandes.PHRASE_DE_LA_VIE, new List<int>()), Is.Not.Empty, "une liste vide passe : le contrôle ne sait pas échouer");
+            Assert.That(FautesDeLaPhraseDeLaVie(LegendesDesCommandes.PHRASE_DE_LA_VIE, null), Is.Not.Empty, "une liste nulle passe : le contrôle ne sait pas échouer");
+            Assert.That(FautesDeLaPhraseDeLaVie(ancienne, new List<int> { 1, 1, 1 }), Is.Empty, "avec des dégâts tous à 1, « un carré » est vu fautif à tort");
+        }
+
+        // La sous-phrase qui cite `seuils` : « À 4 de combo, … » pour un seuil, « À 4 et 10 de combo, … » pour deux.
+        static string PhraseDesSeuils(params int[] seuils) => "À " + string.Join(" et ", seuils) + " de combo, le morceau gagne une couche.";
+
+        [Test]
+        public void LaPhraseDuComboDitLesChiffresDesReglagesDesCouches()
+        {
+            var couches = CouchesEnSceneTests.CouchesLivrees();
+            try
+            {
+                string combo = LegendesDesCommandes.PhraseDuCombo(couches, couches.couchesDisponibles);
+                Assert.That(combo, Does.StartWith("Combo"));
+                Assert.That(combo, Does.Contain("+1 par geste sur le temps"), "la phrase ne dit pas ce qui fait monter le combo");
+                Assert.That(combo, Does.Contain("−" + couches.chuteSurUnCoup + " par coup reçu."), "la phrase ne dit pas ce qu'un coup reçu retire");
+                Assert.That(combo, Does.Contain("Sans geste juste, les carrés à côté du combo s'éteignent, un par temps"), "la phrase ne nomme pas les carrés du combo");
+                Assert.That(combo, Does.Contain("les " + couches.tempsAvantLErosion + " éteints, −" + couches.erosionParTemps + " par temps."),
+                    "la phrase ne dit pas le nombre de carrés et l'érosion");
+                Assert.That(combo, Does.Contain("le morceau gagne une couche"), "la phrase ne dit pas que le combo fait monter le morceau");
+                Assert.That(couches.seuils.Skip(1), Is.Not.Empty, "les couches livrées n'ont aucun seuil : la preuve ne prouve rien");
+                foreach (int seuil in couches.seuils.Skip(1))
+                    Assert.That(combo, Does.Contain(seuil.ToString()), "la phrase ne dit pas le seuil " + seuil);
+            }
+            finally
+            {
+                Object.DestroyImmediate(couches);
+            }
+        }
+
+        [Test]
+        public void UnChiffreDuComboChangeDansLaDonneeChangeLaPhrase()
+        {
+            var couches = CouchesEnSceneTests.CouchesLivrees();
+            try
+            {
+                string avant = LegendesDesCommandes.PhraseDuCombo(couches, couches.couchesDisponibles);
+                couches.chuteSurUnCoup += 3;
+                couches.tempsAvantLErosion += 2;
+                couches.erosionParTemps += 2;
+                couches.seuils[1] += 1;
+                string apres = LegendesDesCommandes.PhraseDuCombo(couches, couches.couchesDisponibles);
+                Assert.That(apres, Is.Not.EqualTo(avant));
+                Assert.That(apres, Does.Contain("−" + couches.chuteSurUnCoup + " par coup reçu."));
+                Assert.That(apres, Does.Contain("les " + couches.tempsAvantLErosion + " éteints, −" + couches.erosionParTemps + " par temps."));
+                Assert.That(apres, Does.Contain("À " + couches.seuils[1] + ","), "le premier seuil dit n'est pas celui de la donnée");
+            }
+            finally
+            {
+                Object.DestroyImmediate(couches);
+            }
+        }
+
+        [Test]
+        public void LaPhraseDuComboNeDitQueLesCouchesDuPlafond()
+        {
+            var couches = CouchesEnSceneTests.CouchesLivrees();
+            try
+            {
+                Assert.That(couches.couchesDisponibles, Is.EqualTo(4), "les réglages livrés n'ont pas quatre couches disponibles");
+                string phrase = LegendesDesCommandes.PhraseDuCombo(couches, 2);
+                Assert.That(phrase, Does.Contain(PhraseDesSeuils(couches.seuils[1])));
+                Assert.That(phrase, Does.Not.Contain(" et "), "la phrase annonce une couche que le plafond n'ouvre pas");
+                Assert.That(LegendesDesCommandes.PhraseDuCombo(couches, 3), Does.Contain(PhraseDesSeuils(couches.seuils[1], couches.seuils[2])), "un plafond de trois couches ne cite pas deux seuils");
+
+                // Un plafond plus haut que les couches disponibles est borné par elles.
+                couches.couchesDisponibles = 2;
+                couches.comboMaximal = couches.seuils[1] + couches.chuteSurUnCoup;
+                phrase = LegendesDesCommandes.PhraseDuCombo(couches, 3);
+                Assert.That(phrase, Does.Contain(PhraseDesSeuils(couches.seuils[1])));
+                Assert.That(phrase, Does.Not.Contain(" et "), "la phrase annonce une couche que les couches disponibles n'ont pas");
+
+                // Sans couche à gagner, la phrase ne parle pas du morceau.
+                Assert.That(LegendesDesCommandes.PhraseDuCombo(couches, 1), Does.Not.Contain("couche"), "avec un plafond d'une couche, la phrase parle encore du morceau");
+                couches.couchesDisponibles = 1;
+                Assert.That(LegendesDesCommandes.PhraseDuCombo(couches, 3), Does.Not.Contain("couche"), "avec une couche disponible, la phrase parle encore du morceau");
+            }
+            finally
+            {
+                Object.DestroyImmediate(couches);
+            }
+        }
+
+        [Test]
+        public void SansLesReglagesDesCouchesLaPhraseDuComboEchoue()
+        {
+            Assert.That(() => LegendesDesCommandes.PhraseDuCombo(null, 2), Throws.InvalidOperationException.With.Message.Contains("couches"));
+        }
+
         // ------------------------------- la disposition du joueur
 
         [Test]

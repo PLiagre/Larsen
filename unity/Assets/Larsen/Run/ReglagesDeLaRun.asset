@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c3a91e5b2d84f60a8e1d5c04b9f2e37, type: 3}
+  m_Name: ReglagesDeLaRun
+  m_EditorClassIdentifier:
+  ecartALaDroiteDesCases: 12
+  largeurDuCompteur: 110
+  tailleDuTexteDuCompteur: 16
+  couleurDuCompteur: {r: 0.85, g: 0.93, b: 1, a: 1}
+  frequenceDeLaNote: 659.25
+  rapportDuPartielDeLaNote: 1.5
+  dureeDeLaNote: 0.3
+  volumeDeLaNote: 0.5
+  tailleDuTexteDesMots: 20
+  hauteurDesMots: 3.5
+  rembourrageDesMots: 6
+  largeurDUnMot: 120
+  hauteurDUnMot: 34
+  margeDesMots: 8
+  couleurDesMots: {r: 0.85, g: 0.93, b: 1, a: 1}
+  couleurDuFondDesMots: {r: 0.09, g: 0.12, b: 0.18, a: 1}
+  distanceDeLEtal: 6
+  ecartEntreLesObjetsDeLEtal: 3
+  epaisseurDuPlateau: 0.1
+  debordDuPlateau: 0.4
+  couleurDuPlateau: {r: 0.16, g: 0.22, b: 0.3, a: 1}
+  distanceDesPierres: 2
+  ecartEntreLesPierres: 0.7
+  largeurDUnePierre: 0.35
+  hauteurDUnePierre: 0.9
+  epaisseurDUnePierre: 0.25
+  couleurDUnePierreEteinte: {r: 0.2, g: 0.26, b: 0.34, a: 1}
+  couleurDUnePierreAllumee: {r: 0.55, g: 0.85, b: 1, a: 1}
+  frequenceDeLaNotePrise: 783.99
+  frequenceDeLaNoteLaissee: 392
+  rapportDuPartielDesPierres: 1.5
+  dureeDeLaNoteDesPierres: 0.3
+  volumeDeLaNoteDesPierres: 0.5
+  distanceDeLaBorne: 2
+  decalageDeLaBorne: 2.5
+  largeurDeLaBorne: 0.45
+  hauteurDeLaBorne: 1.3
+  largeurDeLaTete: 0.7
+  hauteurDeLaTete: 0.2
+  couleurDeLaBorne: {r: 0.16, g: 0.28, b: 0.3, a: 1}
+  couleurDeLaTete: {r: 0.5, g: 0.85, b: 0.78, a: 1}
+  frequenceDeLaNoteDeLaBorne: 523.25
+  rapportDuPartielDeLaBorne: 1.5
+  dureeDeLaNoteDeLaBorne: 0.3
+  volumeDeLaNoteDeLaBorne: 0.5

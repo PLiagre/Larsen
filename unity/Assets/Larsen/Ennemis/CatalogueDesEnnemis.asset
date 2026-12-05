@@ -16,5 +16,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: c44724d2b4c046719d4499034ef91110, type: 2}
   - {fileID: 11400000, guid: 3ccc65a9f69c41468112a830357b4570, type: 2}
   - {fileID: 11400000, guid: fc993ff74292462eac82c6cf0c069567, type: 2}
+  - {fileID: 11400000, guid: 3073ae59f1f1416ba4aa13138bc2f044, type: 2}
+  - {fileID: 11400000, guid: c15f18a65e5348a2aeb84371237a9df6, type: 2}
+  boss: {fileID: 11400000, guid: d63ff05ed5084c62a0a634463045864e, type: 2}
+  autresBoss:
+  - {fileID: 11400000, guid: f145e677b44c4520b5cdd3e62570dbab, type: 2}
   matiereDuCorps: {fileID: 2100000, guid: 3f7b737652464f82a4464b2895be0382, type: 2}
   matiereDuDanger: {fileID: 2100000, guid: 179ef06a4c6441a583a5e90066308792, type: 2}

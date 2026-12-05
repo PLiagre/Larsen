@@ -7,12 +7,52 @@ est. Il se change en mode direct. L'étape en cours vit sur GitHub : son issue
 ses lots. Pour la chaîne, une étape se mène comme un palier : son issue
 s'appelle « Palier n ».
 
-## Le pari
+## Le cap
 
-Le jeu repose sur une hypothèse que personne n'a encore jouée : **un combat
-nerveux calé sur le tempo, sans jamais punir le hors-temps, est agréable
-manette en main**. Tout le reste (butin, run, boss) n'a de sens que si elle
-tient. L'étape 0 ne sert qu'à le savoir, vite et pour presque rien.
+Le premier pari est tenu : le propriétaire a joué le jeu entier le 4 décembre
+2026 et dit que c'est ce qu'il veut. **On arrête de faire grossir le jeu.**
+Le nouveau pari : **une tranche du jeu (un lieu, un boss, une arme) peut
+atteindre la finition d'un jeu vendu**, en commençant par le combat, ses
+animations et sa musique. La sensation de référence est Hades.
+
+Le centre du jeu a bougé en même temps : le gameplay nerveux et fluide,
+l'intensité des combats, la direction artistique, la progression et les
+builds. La musique sert le combat et l'ambiance ; elle n'est plus le sujet.
+
+## Rien de neuf avant la tranche tenue
+
+Jusqu'à ce que le propriétaire dise la tranche tenue, **aucun palier n'ajoute
+un système, un lieu, une arme, un ennemi ou un objet**. Un lot remplace,
+règle, habille ou retire ; il n'étend pas. Si une fiche ne peut s'écrire
+qu'en ajoutant quelque chose au jeu, elle sort de l'étape et rejoint « Après
+la tranche ».
+
+Trois changements de règle sont voulus par la vision et entrent dans la
+finition, chacun avec ses tests mis à jour dans la même PR :
+
+- le butin n'ouvre plus de couche de musique : l'intensité du combat seule
+  les pilote ;
+- le signal du temps n'apparaît qu'à la réussite : l'anneau permanent sort
+  de l'écran, un réglage peut l'afficher ;
+- le dash et la parade coupent n'importe quelle animation d'attaque.
+
+## La barre
+
+Une étape de finition se juge deux fois.
+
+**Ce qui se mesure se prouve**, par une commande qui peut échouer :
+
+- une action part dans l'image où le bouton est pressé ;
+- le dash et la parade coupent une attaque dans l'image où ils sont pressés ;
+- deux animations s'enchaînent sans saut de pose ;
+- la cadence d'images tient en plein combat, à un seuil que la première
+  étape fixe dans une donnée ;
+- la musique ne dérive pas, et une couche entre et sort sur le temps.
+
+**Ce qui se sent ne se prouve pas ainsi** : la fiche dit ce que le
+propriétaire essaie manette en main, et l'étape n'est tenue que quand il n'a
+plus rien à redire. Une étape tenue ne redescend pas : ce qui s'ajoute
+ensuite arrive à son niveau, ou n'entre pas.
 
 ## Le rythme
 
@@ -22,22 +62,19 @@ tient. L'étape 0 ne sert qu'à le savoir, vite et pour presque rien.
 2. **Une étape est tenue quand le propriétaire l'a jouée manette en main et
    le dit.** Dès qu'une étape n'a plus de lot ouvert, le PC en fige un
    build ; le CTO pose sa note de démo et propose la suite, qui s'ouvre
-   au tour suivant **sans attendre le propriétaire**. Il joue quand il veut :
-   ce qu'il écrit passe devant et fait reproposer la suite. Après deux
-   « non tenue » de suite du testeur, le CTO tranche et passe à l'étape
-   suivante en y emportant les défauts. La chaîne avance, et le propriétaire
-   valide en jouant : avancer n'est pas tenir.
-3. **Ce qui se mesure se prouve.** Un écart au temps, une dérive, une durée
-   de relance : une commande qui peut échouer. Ce qui se sent ne se prouve
-   pas ainsi, et la fiche le dit.
-4. **Tout part en parallèle**, sauf ce qui dépend vraiment d'un autre lot.
+   au tour suivant **sans attendre le propriétaire**. Il joue un build deux
+   ou trois fois par semaine : ce qu'il écrit passe devant et fait
+   reproposer la suite. Après deux « non tenue » de suite du testeur, le CTO
+   tranche et passe à l'étape suivante en y emportant les défauts. La chaîne
+   avance, et le propriétaire valide en jouant : avancer n'est pas tenir.
+3. **Tout part en parallèle**, sauf ce qui dépend vraiment d'un autre lot.
    Le VPS mène deux lots à la fois, le PC deux lots Unity, chacun dans son
    chantier. Deux lots menés ensemble ne touchent ni la même scène, ni le
    même prefab, ni les mêmes données.
-5. **Les retouches senties en jouant se font en mode direct, dans la
-   journée** : une durée, une force, une fenêtre. Un système complet reste un
-   lot de la chaîne.
-6. **Le propriétaire garde le dernier mot**, et les questions ouvertes de la
+4. **Les retouches senties en jouant se font en mode direct, dans la
+   journée** : une durée, une force, une fenêtre, le calage d'une animation.
+   C'est le premier outil de la finition.
+5. **Le propriétaire garde le dernier mot**, et les questions ouvertes de la
    vision restent les siennes.
 
 ## Ce qui borne la vitesse
@@ -47,20 +84,21 @@ tient. L'étape 0 ne sert qu'à le savoir, vite et pour presque rien.
 | **le jugement du propriétaire** | la chaîne ne l'attend pas pour avancer ; une étape n'est tenue que quand il l'a jouée et le dit |
 | **l'abonnement** | mesuré sur Forge : un lot prend 35 à 50 % d'une fenêtre de cinq heures, et la semaine porte une vingtaine de lots |
 | **le PC** | Unity ne tourne que là, PC allumé ; ses deux runners mènent deux lots ensemble |
-| **la musique** | la chaîne n'en génère pas : le propriétaire produit les morceaux et les dépose |
-| **le budget** | aucun pour l'instant : le prototype se fait en formes simples et en sons de synthèse ; un achat ou une formule payante se décide quand il est jugé |
+| **la musique** | la chaîne n'en génère pas : le propriétaire produit les morceaux avec Suno, d'après des consignes écrites, et les dépose. Suno compte les téléchargements par mois (20 en formule Pro, 60 en Premier) : un morceau en couches en prend plusieurs |
+| **les modèles 3D** | ils viennent de Meshy, qui se paie en crédits ; qui le fait tourner est une question ouverte de la vision |
+| **le budget** | les abonnements Meshy et Suno ; tout autre achat est proposé au cas par cas, avec son prix et ce qu'il débloque |
 
 ## La mise en place
 
-Tout ce qui précédait le premier lot, fait en mode direct. La chaîne mène
-l'étape 0 depuis le 29 novembre 2026.
+Tout ce qui précédait le premier lot, fait en mode direct. La chaîne a mené
+les paliers 0 à 12 du 29 novembre au 4 décembre 2026.
 
 **Fait.** Le dépôt privé ; la chaîne de Forge copiée puis adaptée, avec ses
 tests ; `atelier.toml` ; les règles, la vision, cette feuille de route ; le
 gabarit d'une fiche ; la CI (`tests.yml`, `security.yml`) ; les workflows du
 PC que le pilote appelle (`lot-pc.yml`, `sonde-pc.yml`, `testeur-pc.yml`,
 `build-nuit.yml`) et `unity.yml` ; le projet Unity 6 dans `unity/`, avec sa
-capture et son build ; l'étape 0 sur GitHub, l'étape 1 préparée.
+capture et son build.
 
 Sur les machines :
 
@@ -72,96 +110,158 @@ Sur les machines :
 | le PC | deux runners (`pc-larsen`, `pc-larsen-2`), lancés dans la session ouverte par deux tâches planifiées | `pc\Installer_Runners.cmd` |
 | le PC | `dotnet` 10 (le SDK 10.0.404, à côté du SDK 8) : un lot `pc` qui touche `coeur/` y joue les tests du cœur | `winget install Microsoft.DotNet.SDK.10`, dans un terminal administrateur |
 | le PC | la tâche planifiée du testeur, `LarsenTesteur` | `pc\Installer_Testeur.cmd` |
+| le PC | la fenêtre des pauses : la chaîne, le studio, le PC, et « tout mettre en pause / tout reprendre » | `pc\Disponibilite.cmd` |
 | le dépôt | la chaîne secondaire d'assets (`studio`, Neon `xhigh`, Blender 5.2, synthèse 48 kHz, `asset-pc.yml`, provenance Steam) | [docs/STUDIO.md](docs/STUDIO.md) |
 
-**Reste.** Rien de cela ne retient un lot.
+**Reste.**
 
 | quoi | pourquoi | à qui |
 |---|---|---|
+| l'abonnement Meshy | les modèles à squelette de la finition en viennent ; la formule payante donne la licence d'usage commercial | propriétaire |
+| l'abonnement Suno | les morceaux en viennent ; seuls les morceaux créés et téléchargés pendant l'abonnement portent les droits d'usage commercial | propriétaire |
+| le Studio tourné vers la finition | il fabrique ses modèles par script, dans l'ancien univers : ses modèles 3D laissent la place à ceux de Meshy, et il garde les sons d'impact. Ses demandes d'assets ouvertes datent de l'ancien univers | mode direct |
+| la reprise des chaînes | elles sont en pause depuis le 5 décembre 2026 (`CHAINE_ACTIVE`, `STUDIO_ACTIF`, `PC_ACTIF` à « non ») : elles repartent de `pc\Disponibilite.cmd` quand le propriétaire le veut | propriétaire |
 | la protection de master (`tests` et `gitleaks` exigés) | GitHub la refuse à un dépôt privé sans formule payante : c'est une dépense. Sans elle, le pilote ne fusionne toujours qu'après la CI verte et la relecture, mais rien n'empêche une fusion à la main avant le vert | propriétaire |
 | les runners du PC en service | ils tournent sans mot de passe, donc seulement session ouverte : un PC redémarré sans ouvrir la session ne prend aucun lot. Les passer en service demande le mot de passe Windows du compte | propriétaire, s'il le veut |
-| l'outil du testeur (`jouer_le_build.ps1`) essayé sur un build de Larsen | il lance le jeu seul, mais n'a encore joué aucun build : il prend l'écran, et ne s'essaie que le propriétaire loin du clavier | mode direct, avec l'accord du propriétaire |
-| l'activation unique du Studio sur le VPS et le PC | lancer `bash atelier/crons/installer_studio.sh` puis connecter `agy` (Google AI Pro) sur le VPS, et lancer `pc\Installer_Studio.cmd` (Blender LTS + audio) sur le PC | propriétaire |
 
-## Les étapes
+## Ce qui est fait
 
-Les jours sont des jours de chaîne, PC allumé. Les lots de l'étape en cours
-font foi sur GitHub ; ceux de la suivante sont préparés dans
-[docs/etapes/](docs/etapes/).
+Douze paliers en six jours ont posé un jeu entier, en formes simples et en
+sons de synthèse. Le propriétaire l'a joué le 4 décembre 2026 : c'est ce
+qu'il veut, et c'est la matière de la finition.
+
+| paliers | ce qui se joue |
+|---|---|
+| 0 à 4 | le combat dans une arène : frapper, dasher, parer, la spéciale et l'ultime ; trois ennemis ; les vagues ; la mort et la relance ; la pause et les réglages |
+| 5 | le butin : des objets de trois raretés, équipés au vol sur le seuil |
+| 6 | une run de vingt minutes : douze salles, les portes à récompense, la halte et son marchand |
+| 7 | le boss, ses phases sur son morceau |
+| 8 | un premier habillage : les corps jouent leurs gestes, l'arène a son ambiance, le lancement et les réglages du son |
+| 9 | ce qu'une run laisse : l'objet gardé, le répertoire |
+| 10 | trois armes, trois rythmes |
+| 11 | les contraintes : plus dur, meilleur butin |
+| 12 | un second lieu, les Orgues, et son boss. Son dernier lot (#175) est en cours |
+
+Ce qui manque à ce jeu n'est pas du contenu. Aucun personnage n'a de
+squelette : les gestes sont des poses du corps entier. Aucun vrai morceau
+n'est en jeu. Le décor et les écrans sont des ébauches.
+
+## La finition
+
+Sept étapes. Les jours sont des jours de chaîne, PC allumé. Les lots de
+l'étape en cours font foi sur GitHub. Le prochain palier que le CTO propose
+est l'étape 1.
 
 | étape | titre | fini quand le propriétaire a… | durée visée |
 |---|---|---|---|
-| 0 | Le temps tient | joué trois minutes dans une arène et senti chaque geste juste : frapper, dasher, parer sur le temps, entendre le morceau monter et retomber | 1 à 2 semaines |
-| 1 | Une salle qui se joue | nettoyé une salle à vagues avec trois ennemis et ses cinq actions, puis relancé après une mort en moins de cinq secondes | 1 semaine |
-| 2 | Le butin s'entend | entendu le morceau changer en équipant un objet rare, au vol, sur le seuil d'une porte | 1 à 2 semaines |
-| 3 | Une run | enchaîné séries, haltes, portes et marchand pendant vingt minutes | 1 à 2 semaines |
-| 4 | Le boss | battu un boss dont les phases suivent son morceau | 1 semaine |
-| 5 | La tranche | joué le tout habillé, calibré, sur Steam Deck | 1 à 2 semaines |
+| 1 | Le héros en main | joué cinq minutes contre le mannequin et un ennemi avec le héros définitif, ses animations et ses impacts, sans plus rien à redire sur la main | 1 à 2 semaines |
+| 2 | Des ennemis à la hauteur | nettoyé une salle de vagues où chaque ennemi a son corps, ses annonces, ses réactions aux coups et sa chute | 1 semaine |
+| 3 | Le son du combat | joué cette salle sur le vrai morceau du lieu, qui monte et retombe avec le combat, et sur des sons d'impact définitifs | 1 semaine |
+| 4 | Le lieu | traversé les douze salles, les portes et la halte dans leur décor, leur lumière et leurs effets définitifs | 1 à 2 semaines |
+| 5 | Le boss | battu le boss définitif : son corps, ses animations, ses phases sur son morceau, son entrée et sa chute | 1 semaine |
+| 6 | Le build se voit | monté un build d'objets dont chaque effet se voit sur les gestes, à travers des écrans définitifs | 1 à 2 semaines |
+| 7 | La run d'un trait | joué trois runs de suite sans rien trouver à redire | 1 semaine |
 
-### Où on en est, au 30 novembre 2026
+### Ce qui se prépare à côté, sans retenir un lot
 
-Le testeur a jugé l'étape 0 non tenue sur le build `palier-1` (issue #24) : le
-combat partait pendant qu'il lisait. Le propriétaire a choisi d'avancer sans
-attendre d'avoir jugé le combat manette en main. Les corrections, puis toute
-l'étape 1, ont été faites **en mode direct**, hors de la chaîne, les 29 et 30
-novembre :
+Trois choses se font en mode direct avec le propriétaire, pendant que
+l'étape 1 avance. Aucune n'arrête la chaîne : tant qu'une réponse manque, le
+CTO prend le choix réversible et le note.
 
-| quoi | PR |
-|---|---|
-| les trois défauts du testeur et les défauts mineurs du palier 1 : l'ennemi attend, l'écran dit le combo et la Vie, le retard du son se règle à la main | [#27](https://github.com/PLiagre/Larsen/pull/27) |
-| étape 1 — une salle se décrit en données | [#28](https://github.com/PLiagre/Larsen/pull/28) |
-| étape 1 — trois ennemis, trois silhouettes | [#29](https://github.com/PLiagre/Larsen/pull/29) |
-| étape 1 — la spéciale et l'ultime | [#30](https://github.com/PLiagre/Larsen/pull/30) |
-| étape 1 — les vagues s'enchaînent | [#31](https://github.com/PLiagre/Larsen/pull/31) |
-| étape 1 — mourir et relancer en cinq secondes | [#32](https://github.com/PLiagre/Larsen/pull/32) |
+| quoi | ce que c'est | ce qui l'attend |
+|---|---|---|
+| **les consignes des modèles** | l'univers est décidé (vision, « L'univers ») : Brandr, les trois guerriers morts, le roi de tertre, la veilleuse de feu, le champ de tertres. Il reste à écrire, pour chacun, la consigne de son modèle : sa silhouette, ses matières, sa pose | les modèles de Meshy ; Brandr d'abord |
+| **la planche de style** | une même scène du jeu rendue avec le rendu à contours, la palette froide à accents chauds et le vert spectral du danger, sur deux ou trois modèles d'essai de Meshy | l'habillage de tout ce qui suit |
+| **les consignes de musique** | pour chaque morceau : le genre, le tempo, la structure, les couches à sortir. Le morceau du lieu d'abord, celui du boss ensuite | l'étape 3, puis l'étape 5 : le propriétaire génère pendant les étapes 1 et 2 |
 
-Deux builds figés sur le PC, chacun avec son `Jouer.cmd` :
-`D:\Larsen\builds\corrections-palier-1` (l'arène corrigée, avant l'étape 1) et
-`D:\Larsen\builds\etape-1` (la salle).
+### L'étape 1 — le héros en main
 
-**Ce que la chaîne ne refait pas.**
+La finition commence par ce que la main touche à chaque seconde. On ne
+passe pas aux ennemis tant que le héros seul n'est pas un plaisir à bouger.
 
-- La correction que le CTO propose sur l'issue #24 (« L'arène attend et
-  explique ») est livrée par [#27](https://github.com/PLiagre/Larsen/pull/27). Un « oui » sur cette issue ouvrirait des lots
-  déjà faits : le propriétaire y écrit plutôt ce qu'il a joué, et le CTO refait
-  sa proposition d'après lui.
-- Les cinq fiches de [docs/etapes/etape-1.json](docs/etapes/etape-1.json) sont
-  livrées. Elles ne s'ouvrent pas en lots : le fichier reste comme la trace de
-  ce qui a été livré, chaque fiche corrigée de ce que le code est devenu.
-- La suite à proposer est l'étape 2, dont les fiches ne sont pas préparées.
+- **Le périmètre se gèle** : le choix du lieu disparaît du build, les Orgues,
+  leur boss et les deux armes gelées en sortent ; leur code et leurs tests
+  restent.
+- **Le chemin d'un modèle** : un personnage de Meshy, avec son squelette,
+  entre dans Unity, reçoit le rendu à contours et joue une animation. La
+  preuve échoue si le modèle n'a pas de squelette humanoïde.
+- **Le héros définitif** : son modèle, et ses animations : le repos, la
+  course, les coups de l'arme qui tranche, la spéciale, l'ultime, le dash,
+  la parade, le coup reçu, la chute.
+- **Le héros obéit** : le dash et la parade coupent toute attaque ; une
+  animation ne retarde jamais une action.
+- **Les impacts** : l'arrêt sur image, la secousse, les éclats et les sons de
+  chaque coup, réglés un par un.
 
-**Ce qui n'est pas tenu.** Ni l'étape 0 ni l'étape 1 n'est tenue au sens de ce
-fichier : personne ne les a jouées manette en main, et aucun build n'a été joué
-dans une fenêtre depuis les corrections. Le propriétaire n'a pas encore jugé le
-combat ; il n'a jamais essayé la parade. Le pari reste ouvert, et c'est lui qui
-le tranche en jouant `builds\etape-1`.
+Si la bibliothèque d'animations de Meshy ne tient pas la barre, le CTO le
+dit dès cette étape et propose un achat au propriétaire, avec son prix : un
+pack d'animations de combat se rejoue sur tout squelette humanoïde.
 
-### L'étape 0 — le temps tient
+*Ce que le propriétaire essaie* : courir en cercle et s'arrêter net ;
+enchaîner les coups puis dasher au milieu de chacun ; parer en plein élan ;
+frapper le mannequin jusqu'à ne plus y penser.
 
-Six lots. Le cœur (l'horloge du morceau) et la découpe d'un morceau généré
-se font sur le VPS ; le héros, le geste sur le temps, l'ennemi et les
-couches, sur le PC. Elle se joue sur des sons de synthèse et des formes
-simples : rien ne s'achète avant qu'elle soit jugée.
+### L'étape 2 — des ennemis à la hauteur
 
-Si elle n'est pas tenue, on ne passe pas à l'étape 1 : on corrige, ou on
-revoit le pari avec le propriétaire.
+Les trois guerriers morts reçoivent leur corps et leurs animations : le
+pillard décharné (contact), l'archer de tertre (distance), le porte-bouclier
+(lourd). Leur attaque s'annonce sur leur corps, en plus
+de la zone au sol. Ils encaissent : un recul, une projection sur un coup
+fort, une chute. La salle de vagues se joue à ce niveau.
 
-### L'étape 1 — une salle qui se joue
+*Ce que le propriétaire essaie* : lire chaque attaque sans regarder le sol ;
+sentir la différence entre toucher l'ennemi de contact et toucher le lourd.
 
-Cinq fiches, faites en mode direct. Le joueur lit les commandes sans être
-frappé, lance la salle en entrant dans un cercle au sol, affronte trois vagues
-qui mêlent l'ennemi de contact, le tireur et le lourd, avec ses cinq actions
-(frapper, dasher, parer, la spéciale, l'ultime), et la porte s'ouvre quand le
-dernier tombe. Tombé, un écran de mort lui dit ce qui l'a frappé et son
-meilleur combo ; un geste relance la salle sur place, sans chargement. Ses
-règles sont dans [docs/REGLES.md](docs/REGLES.md), sections « Les salles »,
-« Les ennemis », « Le héros » et « La mort et la relance », chacune avec ce que
-le propriétaire essaie manette en main.
+### L'étape 3 — le son du combat
 
-### Après la tranche
+Le vrai morceau du lieu remplace les sons d'essai. Ses couches entrent et
+sortent avec l'intensité du combat, sur le temps ; le butin ne les touche
+plus. Le signal du temps n'apparaît qu'à la réussite. Les sons d'impact, de
+dash, de parade et de coup reçu sont définitifs, et le mixage laisse passer
+les coups au-dessus de la musique.
+
+*Ce que le propriétaire essaie* : jouer une salle les yeux sur le combat et
+entendre la musique monter quand ça chauffe, sans y avoir pensé.
+
+### L'étape 4 — le lieu
+
+Le premier lieu devient le champ de tertres : des tombes sous la neige, des
+pierres dressées, des feux funéraires, une lumière froide et la braise pour
+seule chaleur. La veilleuse de feu tient la halte. Ses douze salles, ses portes,
+sa halte et son marchand reçoivent leur décor, leurs effets et leurs
+transitions. La lisibilité se vérifie salle par salle : le vert spectral du
+danger ne sert qu'aux attaques ennemies.
+
+### L'étape 5 — le boss
+
+Le boss du premier lieu devient le roi de tertre : il reçoit son corps, ses
+animations, son entrée et sa chute. Ses phases suivent toujours son morceau, qui est maintenant un vrai
+morceau.
+
+### L'étape 6 — le build se voit
+
+Chaque objet de la tranche montre ce qu'il fait sur les gestes du héros : un
+effet, une trace, un son. Les écrans du butin, du marchand, de la pause, de
+la mort et de l'objet gardé reçoivent leur forme définitive. Aucun objet ne
+s'ajoute ; un objet dont l'effet ne peut pas se voir se retire ou se
+remplace.
+
+### L'étape 7 — la run d'un trait
+
+L'équilibrage de la run entière, son rythme, ses temps morts. Brandr a
+ses premières répliques, peu nombreuses ; la run a un début, devant les
+portes closes, et une fin. La
+tranche est tenue quand le propriétaire la relance par plaisir.
+
+## Après la tranche
 
 Ce que la vision décide et que la tranche laisse de côté revient par ses
 propres étapes, dans un ordre à fixer avec le propriétaire quand la tranche
-est jouée : l'arbre de run, l'objet gardé et le répertoire, l'arbre
-permanent et les défis, le hub vivant et les dialogues, les armes 2 à 4, les
-contraintes de difficulté, les autres biomes.
+est tenue, chacune au niveau de finition de la tranche :
+
+- les pouvoirs choisis en run ;
+- l'arbre permanent ;
+- le retour des deux armes gelées ;
+- le retour du second lieu et de son boss, rhabillés ;
+- le hub, les dialogues et l'histoire du héros ;
+- la sortie : la démo Steam, le Steam Deck, les langues.

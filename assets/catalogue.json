@@ -1,4 +1,115 @@
 {
   "version": 1,
-  "assets": []
+  "assets": [
+    {
+      "id": "ennemi-contact",
+      "categorie": "3d",
+      "slot": "ennemi:contact",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/ennemis/ennemi-contact.fbx",
+        "unity/Assets/Larsen/Assets/3d/ennemis/ennemi-contact.blend"
+      ],
+      "recette": "assets/recettes/ennemi-contact",
+      "outil": "blender"
+    },
+    {
+      "id": "ennemi-lourd",
+      "categorie": "3d",
+      "slot": "ennemi:lourd",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/ennemis/lourd/ennemi-lourd.fbx",
+        "unity/Assets/Larsen/Assets/3d/ennemis/lourd/ennemi-lourd.blend"
+      ],
+      "recette": "assets/recettes/ennemi-lourd",
+      "outil": "blender"
+    },
+    {
+      "id": "ennemi-tireur",
+      "categorie": "3d",
+      "slot": "ennemi:tireur",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/ennemis/tireur/ennemi-tireur.fbx",
+        "unity/Assets/Larsen/Assets/3d/ennemis/tireur/ennemi-tireur.blend"
+      ],
+      "recette": "assets/recettes/ennemi-tireur",
+      "outil": "blender"
+    },
+    {
+      "id": "heros-guerrier",
+      "categorie": "3d",
+      "slot": "heros",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx",
+        "unity/Assets/Larsen/Assets/3d/heros/heros-guerrier.blend"
+      ],
+      "recette": "assets/recettes/heros-guerrier",
+      "outil": "blender"
+    },
+    {
+      "id": "objet-gilet-de-cuir-brut",
+      "categorie": "3d",
+      "slot": "objet:gilet-de-cuir-brut",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/objet-gilet-de-cuir-brut/objet-gilet-de-cuir-brut.fbx",
+        "unity/Assets/Larsen/Assets/3d/objet-gilet-de-cuir-brut/objet-gilet-de-cuir-brut.blend"
+      ],
+      "recette": "assets/recettes/objet-gilet-de-cuir-brut",
+      "outil": "blender"
+    },
+    {
+      "id": "sfx-dash",
+      "categorie": "son",
+      "slot": "sfx:dash",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash_v2.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash_v3.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash_v4.wav"
+      ],
+      "recette": "assets/recettes/sfx-dash",
+      "outil": "synthese"
+    },
+    {
+      "id": "sfx-impact-frappe",
+      "categorie": "son",
+      "slot": "sfx:impact",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-frappe.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-frappe_v2.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-frappe_v3.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-frappe_v4.wav"
+      ],
+      "recette": "assets/recettes/sfx-impact-frappe",
+      "outil": "synthese"
+    },
+    {
+      "id": "sfx-parade",
+      "categorie": "son",
+      "slot": "sfx:parade",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/combat/sfx-parade.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-parade_v2.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-parade_v3.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-parade_v4.wav"
+      ],
+      "recette": "assets/recettes/sfx-parade",
+      "outil": "synthese"
+    }
+  ]
 }

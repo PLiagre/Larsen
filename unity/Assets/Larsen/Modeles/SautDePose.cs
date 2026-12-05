@@ -1,0 +1,72 @@
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+
+namespace Larsen
+{
+    // Le saut de pose d'une boucle, sur une suite de poses lues à cadence fixe de son début jusqu'avant sa fin. Une pose
+    // est la rotation locale de chaque os humain du modèle ; l'écart entre deux poses est le plus grand angle, en degrés,
+    // dont un os a tourné de l'une à l'autre.
+    //   - La référence est le plus grand écart entre deux poses voisines : elle vient de l'animation elle-même.
+    //   - Le saut est l'écart entre la dernière pose et la première : ce que la boucle fait en repartant.
+    // La suite est refusée si elle a moins de deux poses ou des poses sans os, si sa référence est nulle (une animation
+    // immobile ne prouve rien), ou si son saut dépasse la marge fois sa référence.
+    public static class SautDePose
+    {
+        public sealed class Mesure
+        {
+            public float reference;
+            public float saut;
+            public List<string> fautes = new List<string>();
+        }
+
+        // La rotation locale de chaque os humain que l'animateur relie, dans l'ordre de `HumanBodyBones`.
+        public static Quaternion[] LirePose(Animator animateur)
+        {
+            var pose = new List<Quaternion>();
+            if (animateur == null || !animateur.isHuman) return pose.ToArray();
+            for (var os = HumanBodyBones.Hips; os < HumanBodyBones.LastBone; os++)
+            {
+                var transform = animateur.GetBoneTransform(os);
+                if (transform != null) pose.Add(transform.localRotation);
+            }
+            return pose.ToArray();
+        }
+
+        // Le plus grand angle, en degrés, dont un os a tourné de `a` à `b`.
+        public static float Ecart(Quaternion[] a, Quaternion[] b)
+        {
+            float plus = 0;
+            int n = Mathf.Min(a.Length, b.Length);
+            for (int i = 0; i < n; i++) plus = Mathf.Max(plus, Quaternion.Angle(a[i], b[i]));
+            return plus;
+        }
+
+        public static Mesure Mesurer(IReadOnlyList<Quaternion[]> poses, float marge)
+        {
+            var mesure = new Mesure();
+            if (poses == null || poses.Count < 2)
+            {
+                mesure.fautes.Add("la suite a moins de deux poses : le saut ne se mesure pas");
+                return mesure;
+            }
+            int os = poses[0].Length;
+            for (int i = 0; i < poses.Count; i++)
+                if (poses[i].Length == 0 || poses[i].Length != os)
+                {
+                    mesure.fautes.Add("la pose " + i + " a " + poses[i].Length + " os, la première " + os + " : le saut ne se mesure pas");
+                    return mesure;
+                }
+            for (int i = 1; i < poses.Count; i++) mesure.reference = Mathf.Max(mesure.reference, Ecart(poses[i - 1], poses[i]));
+            mesure.saut = Ecart(poses[poses.Count - 1], poses[0]);
+            if (mesure.reference <= 0)
+                mesure.fautes.Add("l'animation est immobile : aucun os ne tourne d'une pose à la suivante, le saut ne prouve rien");
+            else if (mesure.saut > marge * mesure.reference)
+                mesure.fautes.Add("le saut de la dernière pose à la première est de " + Degres(mesure.saut) + ", plus de " + Degres(marge * mesure.reference)
+                    + " (" + marge.ToString(CultureInfo.InvariantCulture) + " fois la référence, " + Degres(mesure.reference) + ")");
+            return mesure;
+        }
+
+        static string Degres(float angle) => angle.ToString("0.##", CultureInfo.InvariantCulture) + "°";
+    }
+}

@@ -1,0 +1,46 @@
+série 1
+  salle 1 : cour-des-pylones ; promesse : objet de tout emplacement, au moins rare ; donné : fendoir-hurlant (arme, legendaire), équipé ; +10 cuivre ; bourse 10
+    portes : [1] objet talisman  [2] cuivre  → prise : 2
+  salle 2 : halle-aux-tambours ; promesse : cuivre ; donné : rien ; +40 cuivre ; bourse 50
+    portes : [1] objet armure  [2] cuivre  → prise : 2
+  salle 3 : atelier-rouille ; promesse : cuivre ; donné : rien ; +40 cuivre ; bourse 90
+    portes : [1] objet armure  [2] objet talisman  → prise : 1
+  salle 4 : puits-de-cables ; promesse : objet armure ; donné : cuirasse-a-rivets (armure, rare), équipé ; +10 cuivre ; bourse 100
+    portes : [1] vers la halte  → prise : 1
+halte après la série 1
+  étal : hache-rouillee (arme, commun) à 20 ; cotte-de-fil (armure, commun) à 20 ; corne-de-signal (talisman, rare) à 45
+  achat : corne-de-signal (-45 cuivre)
+  bourse en partant : 55
+  portes : [1] objet arme  [2] objet talisman  → prise : 2
+série 2
+  salle 1 : tour-de-relais ; promesse : objet talisman ; donné : dent-de-loup (talisman, commun), équipé ; +10 cuivre ; bourse 65
+    portes : [1] objet talisman  [2] cuivre  → prise : 2
+  salle 2 : nef-des-hurleurs ; promesse : cuivre ; donné : rien ; +40 cuivre ; bourse 105
+    portes : [1] objet arme  [2] objet talisman  → prise : 2
+  salle 3 : pont-de-ferraille ; promesse : objet talisman ; donné : rune-felee (talisman, commun), laissé ; +10 cuivre ; bourse 115
+    portes : [1] objet talisman  [2] cuivre  → prise : 1
+  salle 4 : marche-gele ; promesse : objet talisman ; donné : corne-de-signal (talisman, rare), laissé ; +10 cuivre ; bourse 125
+    portes : [1] vers la halte  → prise : 1
+halte après la série 2
+  étal : tambour-de-poing (arme, commun) à 20 ; cotte-de-fil (armure, commun) à 20 ; jeton-de-cuivre (talisman, commun) à 20
+  achat : tambour-de-poing (-20 cuivre)
+  achat : cotte-de-fil (-20 cuivre)
+  reprise : cotte-de-fil (+20 cuivre)
+  bourse en partant : 105
+  portes : [1] objet armure  [2] objet talisman  → prise : 2
+série 3
+  salle 1 : chambre-d-ecoute ; promesse : objet talisman ; donné : rune-felee (talisman, commun), laissé ; +10 cuivre ; bourse 115
+    portes : [1] objet talisman  [2] cuivre  → prise : 1
+  salle 2 : autel-des-baffles ; promesse : objet talisman ; donné : os-grave (talisman, rare), équipé ; +10 cuivre ; bourse 125
+    portes : [1] objet armure  [2] objet arme  → prise : 1
+  salle 3 : fosse-aux-echos ; promesse : objet armure ; donné : cotte-de-fil (armure, commun), équipé ; +10 cuivre ; bourse 135
+    portes : [1] objet talisman  [2] objet armure  → prise : 2
+  salle 4 : gouffre-des-basses ; promesse : objet armure ; donné : cuirasse-a-rivets (armure, rare), équipé ; +10 cuivre ; bourse 145
+    portes : [1] vers la halte  → prise : 1
+halte après la série 3
+  étal : hache-rouillee (arme, commun) à 20 ; plastron-de-tole (armure, commun) à 20 ; dent-de-loup (talisman, commun) à 20
+  bourse en partant : 145
+  portes : [1] vers le boss  → prise : 1
+boss : hurleur-de-fonte
+boss : vaincu
+fin : la run est finie ; bourse 145 ; porté : tambour-de-poing, cuirasse-a-rivets, os-grave

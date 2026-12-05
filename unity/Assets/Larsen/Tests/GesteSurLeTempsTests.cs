@@ -357,6 +357,20 @@ namespace Larsen.Tests
             var p = PreferencesDuTemps.Lire(temps, Chemin);
             Assert.That(p.DemiFenetreMs, Is.EqualTo(temps.demiFenetreDeDepart));
             Assert.That(p.DecalageMs, Is.EqualTo(temps.decalageDeDepart));
+            Assert.That(p.FichierLu, Is.False, "sans fichier, un fichier est dit lu");
+        }
+
+        // Le premier lancement s'ouvre sur la pause tant qu'aucun fichier n'est lu : seul un fichier trouvé et lu le dit.
+        [Test]
+        public void SeulUnFichierTrouveEtLuEstDitLu()
+        {
+            Assert.That(PreferencesDuTemps.Lire(temps, null).FichierLu, Is.False, "sans chemin, un fichier est dit lu");
+            Assert.That(new PreferencesDuTemps(temps, Chemin).FichierLu, Is.False, "des préférences de départ sont dites lues");
+
+            var p = new PreferencesDuTemps(temps, Chemin);
+            p.Enregistrer();
+            Assert.That(p.FichierLu, Is.False, "enregistrer n'est pas lire");
+            Assert.That(PreferencesDuTemps.Lire(temps, Chemin).FichierLu, Is.True, "le fichier enregistré n'est pas dit lu");
         }
 
         [Test]
@@ -414,6 +428,7 @@ namespace Larsen.Tests
             var p = PreferencesDuTemps.Lire(temps, Chemin);
             Assert.That(p.DemiFenetreMs, Is.EqualTo(temps.demiFenetreDeDepart));
             Assert.That(p.DecalageMs, Is.EqualTo(temps.decalageDeDepart));
+            Assert.That(p.FichierLu, Is.False, "un fichier abîmé est dit lu");
         }
 
         [Test]
