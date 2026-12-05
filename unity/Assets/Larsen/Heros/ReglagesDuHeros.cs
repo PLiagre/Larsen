@@ -95,7 +95,7 @@ namespace Larsen
         public int pointsDeVie;
         [Tooltip("s : le héros touché s'éclaire en blanc")]
         public float dureeDeLEclairDuHeros;
-        [Tooltip("s : le héros tombé, l'écran de mort ne lit le geste qui relance la salle qu'après ce délai")]
+        [Tooltip("s : le héros tombé, l'écran de mort ne lit le geste qui relance la run qu'après ce délai")]
         public float delaiAvantLaRelance;
 
         [Header("Retour d'un coup porté")]

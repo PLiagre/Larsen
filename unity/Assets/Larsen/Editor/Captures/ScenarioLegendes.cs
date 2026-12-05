@@ -10,13 +10,12 @@ namespace Larsen.Captures
     // jeu, à sa distance de jeu : c'est ce que le joueur voit, et le rapport du panneau au héros et à la zone est le sien.
     // Les trois se jouent dans l'ordre de leur nom ; ce que l'un pose reste pour le suivant.
     //   - « arene-au-depart » : l'arène au départ. La salle attend, sans ennemi ; son cercle de départ se voit, le
-    //     bandeau dit qu'y entrer la lance, que les ennemis entrent par les disques allumés, et ce que montre le losange
-    //     au bord ; le mannequin porte son nom. Le panneau des commandes dit ses lignes et ses six
-    //     phrases, le mot « Vie » précède les marques. Le nombre flottant du combo et son mot sont cachés, mais la rangée
+    //     bandeau dit « Salle 1 sur 12 », la run n'étant pas partie ; le mannequin porte son nom. Le panneau des commandes ne dit que ses lignes de commandes et s'arrête
+    //     sous les trois cases de l'équipement, qui se voient sous le combo ; le mot « Vie » précède les marques. Le nombre flottant du combo et son mot sont cachés, mais la rangée
     //     fixe sous la jauge de l'ultime se voit : « Combo 0 », aucune marque allumée, la prochaine couche.
     //   - « ennemi-a-portee » : la salle vient d'être lancée, sa première vague n'est pas encore entrée ; un ennemi de
     //     contact, fabriqué à portée du héros, s'éveille, sa zone à moitié pleine, le combo monté. Le bandeau annonce la
-    //     première vague, le panneau des commandes a laissé l'écran au combat, le cercle a disparu. Le compteur dit son
+    //     première vague de la salle 1, la run étant partie, le panneau des commandes a laissé l'écran au combat, le cercle a disparu. Le compteur dit son
     //     nombre et son mot, et la rangée fixe dit « Combo n » avec des marques allumées. L'horloge audio est figée à
     //     mi-annonce : la zone, qui ne lit que l'horloge audio, reste à moitié quelle que soit la cadence de la capture,
     //     et le coup ne frappe pas.
@@ -38,8 +37,6 @@ namespace Larsen.Captures
         // retiré quand la photo se prend.
         const int GESTES = 6;
         const int POINTS_DU_CERCLE = 32;
-        // L'anneau, la zone, le hors-temps, la vie, le combo, l'ultime.
-        const int ATTENDUES_AU_PANNEAU = 6;
 
         // Une horloge audio arrêtée là où le scénario la pose.
         sealed class SourceAudioFigee : ISourceAudio
@@ -84,9 +81,10 @@ namespace Larsen.Captures
             if (salle.Cercle == null || !salle.Cercle.enabled) throw new InvalidOperationException("le cercle de départ ne se voit pas alors que la salle attend");
             if (controle.PointsDeVie != controle.reglages.pointsDeVie) throw new InvalidOperationException("le héros a perdu de la vie pendant la lecture");
             if (!panneau.Visible) throw new InvalidOperationException("le panneau des commandes ne se montre pas alors que la salle attend");
-            if (panneau.Phrases.Count != ATTENDUES_AU_PANNEAU) throw new InvalidOperationException("le panneau a " + panneau.Phrases.Count + " phrases au lieu de " + ATTENDUES_AU_PANNEAU);
             bandeau.Actualiser();
-            if (bandeau.Phrase != BandeauDeLArene.PHRASE_DE_L_ATTENTE) throw new InvalidOperationException("le bandeau ne dit pas comment lancer la salle : « " + bandeau.Phrase + " »");
+            if (bandeau.run != Retrouver<ControleDeLaRun>()) throw new InvalidOperationException("le bandeau ne dit pas la run de la scène");
+            string attente = ScenarioSalle.PhraseDuBandeau(bandeau.run, "");
+            if (bandeau.Phrase != attente) throw new InvalidOperationException("le bandeau ne dit pas « " + attente + " » : « " + bandeau.Phrase + " »");
             var mannequin = Retrouver<Mannequin>();
             if (mannequin.Ecrit != Mannequin.NOM || mannequin.Toile == null || !mannequin.Toile.enabled)
                 throw new InvalidOperationException("le mannequin ne porte pas son nom au départ : « " + mannequin.Ecrit + " »");
@@ -188,7 +186,7 @@ namespace Larsen.Captures
 
             var bandeau = Retrouver<BandeauDeLArene>();
             bandeau.Actualiser();
-            var compte = string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, salle.TempsAvantLaProchaineVague);
+            var compte = ScenarioSalle.PhraseDuBandeau(bandeau.run, string.Format(BandeauDeLArene.PHRASE_DU_COMPTE, salle.TempsAvantLaProchaineVague));
             if (bandeau.Phrase != compte) throw new InvalidOperationException("la salle lancée, le bandeau dit : « " + bandeau.Phrase + " » au lieu de « " + compte + " »");
         }
 
@@ -251,7 +249,7 @@ namespace Larsen.Captures
         }
 
         // Le panneau est fabriqué, a une ligne pour chaque action (les légendes, relues des liaisons du héros) et un texte
-        // non vide par ligne et par phrase.
+        // non vide par ligne, et aucun autre.
         static void VerifierLePanneau(PanneauDesCommandes panneau, ControleDuHeros controle)
         {
             if (panneau.Toile == null) throw new InvalidOperationException("le panneau des commandes n'est pas fabriqué");
@@ -261,7 +259,8 @@ namespace Larsen.Captures
                 if (panneau.Lignes.Count != attendues.Count)
                     throw new InvalidOperationException("le panneau a " + panneau.Lignes.Count + " lignes au lieu de " + attendues.Count);
             }
-            if (panneau.Textes.Count <= panneau.Lignes.Count) throw new InvalidOperationException("le panneau n'a aucune phrase");
+            if (panneau.Textes.Count != panneau.Lignes.Count)
+                throw new InvalidOperationException("le panneau a " + panneau.Textes.Count + " textes pour " + panneau.Lignes.Count + " lignes");
             foreach (var texte in panneau.Textes)
                 if (string.IsNullOrWhiteSpace(texte.text)) throw new InvalidOperationException("un texte du panneau est vide : " + texte.name);
         }

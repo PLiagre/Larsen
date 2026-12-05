@@ -56,15 +56,43 @@ namespace Larsen.Coeur
             return ancien;
         }
 
+        /// <summary>Vide l'emplacement <paramref name="emplacement"/> et rend ce qu'il portait, <c>null</c> s'il était vide. Un emplacement inconnu est refusé.</summary>
+        public Objet? Retirer(string emplacement)
+        {
+            int indice = IndiceConnu(emplacement);
+            Objet? ancien = _portes[indice];
+            _portes[indice] = null;
+            return ancien;
+        }
+
         /// <summary>L'objet porté à l'emplacement <paramref name="emplacement"/> ; <c>null</c> s'il est vide. Un emplacement inconnu est refusé.</summary>
-        public Objet? Porte(string emplacement)
+        public Objet? Porte(string emplacement) => _portes[IndiceConnu(emplacement)];
+
+        private int IndiceConnu(string emplacement)
         {
             int indice = Butin.IndiceDeLEmplacement(emplacement);
             if (indice < 0)
             {
                 throw new ArgumentException($"l'emplacement « {emplacement} » est inconnu : le butin nomme {string.Join(", ", Butin.Emplacements)}", nameof(emplacement));
             }
-            return _portes[indice];
+            return indice;
+        }
+
+        /// <summary>Le genre d'arme de l'objet porté qui en nomme un ; <c>null</c> si aucun objet porté n'en nomme.</summary>
+        public GenreDArme? Genre
+        {
+            get
+            {
+                // Le butin ne laisse qu'un emplacement porter des genres : un objet porté au plus en nomme un.
+                foreach (Objet? objet in _portes)
+                {
+                    if (objet?.Genre != null)
+                    {
+                        return objet.Genre;
+                    }
+                }
+                return null;
+            }
         }
 
         /// <summary>Vrai si <paramref name="objet"/> est porté.</summary>

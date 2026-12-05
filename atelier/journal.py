@@ -365,6 +365,8 @@ def releve(gh: GitHub, projet: Projet, maintenant: datetime, *, heures: int = 24
         r.pour_toi.append(vide)
     r.testeur, du_proprietaire = du_testeur(gh, depuis)
     r.pour_toi += du_proprietaire
+    if not gh.chaine_active():
+        r.pour_toi.append("La chaîne est en pause : le travail sur le jeu attend sa reprise")
     if not gh.pc_actif():
         r.pour_toi.append("L'ordinateur dédié au jeu est en pause : les nouveautés visuelles et de combat attendent sa reprise")
 

@@ -1,0 +1,7 @@
+# Série 1, salle 1 : le contact, seul. Trois ennemis en deux vagues.
+# Une vague part « apres » tant de temps du morceau depuis la précédente (depuis
+# l'ouverture de la salle pour la première), ou dès qu'il reste au plus « restants »
+# ennemis : la première des deux. La première vague n'entre que par le nord : les
+# entrées du sud, plus proches du cercle de départ, servent aux vagues suivantes.
+vague apres 8 : contact@nord-est contact@nord-ouest
+vague apres 24 restants 0 : contact@sud-est

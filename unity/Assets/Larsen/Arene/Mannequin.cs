@@ -17,17 +17,21 @@ namespace Larsen
     // édition, la scène ne reçoit aucune toile. Le texte suit le mannequin à l'écran, au plus près du point situé à
     // `hauteurDuTexteDuMannequin` au-dessus de son milieu, jamais hors de l'écran ni sous un rectangle de l'interface
     // (`RectanglesDeLInterface` : les deux jauges, la rangée du combo, les cases de l'équipement, le bandeau, le rappel
-    // de la pause, plus le panneau des commandes et la carte du butin quand elle se montre), chacun calculé par la
-    // fonction de son écran. Sa toile passe sous celle de la pause et ne reçoit
+    // de la pause, plus le panneau des commandes entier quand il se montre et la carte du butin quand elle se montre),
+    // chacun calculé par la fonction de son écran. Le panneau replié, pendant le combat de la salle, ne laisse que son
+    // rappel : le texte reste alors près du mannequin, là où le panneau entier se trouvait. Sa toile passe sous celle de la pause et ne reçoit
     // aucune entrée. La relance de la salle remet les compteurs à zéro et réécrit le nom.
     //   - `AuPlusPres` dit où va un rectangle de la taille du texte : au point voulu s'il y tient, sinon à la position la
     //     plus proche, dans l'écran, qui ne coupe aucun rectangle (un côté peut toucher un rectangle, jamais le couper).
     //     Quand aucune ne convient, elle rend la plus proche dans l'écran et le dit (`libre` faux).
     //   - Le héros et le panneau se retrouvent dans la scène du mannequin, ou se posent par `HerosDeLaScene` et
-    //     `PanneauDeLaScene`. Sans panneau fabriqué, son rectangle est vide : il ne retient rien. Sans héros, aucun
+    //     `PanneauDeLaScene`. Sans panneau fabriqué, ou panneau caché, il ne retient rien. Sans héros, aucun
     //     rectangle de l'interface.
     //   - Sa toile est posée dans la scène du mannequin, jamais sous lui : confiée à une caméra pour une photo, une toile
     //     hérite de l'échelle de son parent, et le texte ne serait plus où il est calculé.
+    //   - Face au boss, il se retire (`Retirer`) : son objet s'éteint (il ne se voit plus, ne se touche plus, ne bloque
+    //     plus) et la toile de son nom aussi, qui n'est pas son enfant. `Rendre` le rallume et réécrit son nom, comme la
+    //     relance ; un mannequin déjà éteint par ailleurs au moment du retrait n'est pas rallumé.
     // Taille, hauteur et couleur viennent des réglages du héros posés sur le mannequin ; sans eux, la toile n'est
     // fabriquée qu'au premier coup, avec le réglage du héros qui frappe.
     // Après la caméra du héros, qui suit dans son LateUpdate à l'ordre par défaut.
@@ -57,8 +61,13 @@ namespace Larsen
         EmplacementsDuHeros emplacements;
         CarteDuButin carte;
         readonly List<Rect> interfaceDeLEcran = new List<Rect>();
+        // Retiré face au boss, et s'il était allumé au moment du retrait.
+        bool retire;
+        bool allumeAuRetrait;
 
         public int CoupsRecus { get; private set; }
+        // Vrai entre `Retirer` et `Rendre` : le boss est dans l'arène.
+        public bool Retire => retire;
         // Les dégâts reçus, en tout et au dernier coup : le mannequin ne meurt pas, il les compte.
         public float DegatsRecus { get; private set; }
         public float DerniersDegats { get; private set; }
@@ -152,6 +161,29 @@ namespace Larsen
             Placer();
         }
 
+        // Le boss entre : le mannequin s'éteint, et la toile de son nom avec lui. Il note s'il était allumé, pour que `Rendre`
+        // ne rallume pas un mannequin éteint par ailleurs. Rien s'il est déjà retiré.
+        public void Retirer()
+        {
+            if (retire) return;
+            retire = true;
+            allumeAuRetrait = gameObject.activeSelf;
+            if (toile != null) toile.SetActive(false);
+            gameObject.SetActive(false);
+        }
+
+        // Le boss est remis : le mannequin se rallume s'il l'était au retrait, sa toile aussi, et son nom est réécrit, les
+        // compteurs à zéro. Rien s'il n'est pas retiré.
+        public void Rendre()
+        {
+            if (!retire) return;
+            retire = false;
+            if (!allumeAuRetrait) return;
+            gameObject.SetActive(true);
+            if (toile != null) toile.SetActive(true);
+            Remettre();
+        }
+
         // S'abonne à la relance de la même scène que le mannequin, une seule fois ; se désabonne de celle d'avant.
         public void Brancher()
         {
@@ -197,10 +229,13 @@ namespace Larsen
             texte = null;
         }
 
-        void Update()
+        void Update() => Avancer(Time.deltaTime);
+
+        // Fait passer `secondes` sur l'éclair : à sa fin, les rendus reprennent leur couleur.
+        public void Avancer(float secondes)
         {
             if (eclair <= 0) return;
-            eclair -= Time.deltaTime;
+            eclair -= secondes;
             Peindre();
         }
 
@@ -344,7 +379,8 @@ namespace Larsen
         }
 
         // Les rectangles de l'interface du héros de la scène sur un écran de `largeur` × `hauteur` pixels, de la fonction de
-        // chaque écran, puis le panneau des commandes tel qu'il est posé.
+        // chaque écran (le rappel de la pause y est toujours), puis le panneau des commandes entier quand il se montre : replié,
+        // il ne retient plus rien.
         void RemplirLInterface(int largeur, int hauteur)
         {
             interfaceDeLEcran.Clear();
@@ -355,7 +391,7 @@ namespace Larsen
             interfaceDeLEcran.AddRange(ReperesAuBord.RectanglesDeLInterface(h.reglages, horloge != null ? horloge.couches : null,
                 cases != null ? cases.reglages : null, cases != null ? cases.Nombre : 0, largeur, hauteur));
             var p = PanneauDeLaScene;
-            if (p != null) interfaceDeLEcran.Add(p.RectangleALEcran);
+            if (p != null && p.Visible) interfaceDeLEcran.Add(p.RectangleALEcran);
             var carte = CarteDeLaScene;
             if (carte != null && carte.Visible && carte.reglages != null) interfaceDeLEcran.Add(CarteDuButin.Rectangle(carte.reglages, largeur, hauteur));
         }
@@ -373,21 +409,17 @@ namespace Larsen
             return null;
         }
 
+        // Peint en blanc chacun de ses rendus, ceux de ses enfants compris (le modèle du Studio qui l'habille), le temps de
+        // l'éclair ; hors de l'éclair, chacun reprend sa couleur.
         void Peindre()
         {
-            var rendu = GetComponentInChildren<Renderer>();
-            if (rendu == null) return;
-            if (!Eclaire)
-            {
-                rendu.SetPropertyBlock(null);
-                return;
-            }
-            if (eclaire == null)
+            if (Eclaire && eclaire == null)
             {
                 eclaire = new MaterialPropertyBlock();
                 eclaire.SetColor(COULEUR, Color.white);
             }
-            rendu.SetPropertyBlock(eclaire);
+            foreach (var rendu in GetComponentsInChildren<Renderer>())
+                rendu.SetPropertyBlock(Eclaire ? eclaire : null);
         }
 
         static void Detruire(Object objet)
