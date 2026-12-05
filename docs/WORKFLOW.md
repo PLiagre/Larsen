@@ -101,6 +101,12 @@ ne lit jamais le code.
   `pc-larsen-2`). Chaque passage est envoyé par `workflow_dispatch`
   (`lot-pc.yml`) et répond toujours sur la PR. `PC_ACTIF = non` met le PC en
   pause.
+- **Les pauses** : trois variables d'Actions du dépôt, où seul « non »
+  arrête. `CHAINE_ACTIVE` met toute la chaîne principale en pause (un tour
+  du pilote ne fait plus rien ; un agent déjà parti finit le sien),
+  `STUDIO_ACTIF` la chaîne secondaire, `PC_ACTIF` le PC. Elles se basculent
+  dans GitHub, ou par la fenêtre `pc\Disponibilite.cmd`, qui a aussi un
+  bouton « tout mettre en pause ».
 - **L'écran du PC** : le testeur passe par `testeur-pc.yml`, qui démarre la
   tâche planifiée « LarsenTesteur » dans la session ouverte du propriétaire.
   Il ne lance rien tant que celui-ci est au clavier.
