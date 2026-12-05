@@ -2303,6 +2303,43 @@ l'asset : un nombre s'écrit à la française, une couleur `(r ; g ; b)`, opaque
 | part du ton que garde l'ombre | `partDeLOmbre` | 0,55 |
 | couleur du contour, sombre et froide | `couleurDuContour` | (0,08 ; 0,1 ; 0,16) |
 
+### L'animation
+
+Un modèle joue une animation par son lecteur (`LecteurDuModele`), qui ne lit
+aucune horloge : ni le temps des images, ni l'horloge du système, ni celle de
+l'audio. On lui donne l'instant, en secondes depuis le début de l'animation,
+et il pose le squelette à cet instant. Une boucle se lit modulo sa durée ; une
+animation qui ne boucle pas s'arrête à sa première et à sa dernière image. La
+racine ne bouge pas : l'animation pose le corps, elle ne le déplace pas.
+
+Le même instant donne donc la même pose à 30, 60 et 144 images par seconde.
+L'horloge audio, l'arrêt sur image et l'automate du héros pourront mener le
+lecteur sans qu'il retarde rien : c'est celui qui le mène qui choisit l'instant.
+
+### Le saut de pose
+
+Une boucle ne saute pas quand elle repart. L'animation est lue à
+`imagesParSecondeDeLaMesure` images par seconde, de son début jusqu'avant sa
+fin. Pour chaque image, on relève la rotation locale de chaque os humain, et
+l'écart entre deux images est le plus grand angle dont un os a tourné. La
+référence est le plus grand écart entre deux images voisines de l'animation ;
+le saut est l'écart entre sa dernière image et sa première. Une boucle est
+refusée :
+
+- si son saut dépasse `margeDuSautDePose` fois sa référence : la référence
+  vient de l'animation elle-même, une animation vive a droit à un saut plus
+  grand ;
+- si sa référence est nulle : une animation immobile ne prouve rien ;
+- si la suite a moins de deux images.
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Modeles/ReglagesDesModeles.asset`,
+et un test garde ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| marge du saut de pose | `margeDuSautDePose` | 1,5 fois la référence |
+| cadence de la mesure | `imagesParSecondeDeLaMesure` | 60 images par seconde |
+
 ## La défense
 
 **Quand.** Le coup de l'ennemi se résout à la fin de la fenêtre du joueur sur le

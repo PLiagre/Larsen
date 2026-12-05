@@ -1,0 +1,259 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Larsen.Tests
+{
+    // Garde le lecteur d'un modèle et le saut de pose de ses boucles, sur le témoin et sa marche :
+    //   - à deux instants, des os ont tourné ; une suite de poses toutes égales est refusée ;
+    //   - le même instant donne la même pose, que le lecteur y arrive par des pas de 1/30, 1/60 ou 1/144 s ; une boucle se
+    //     lit modulo sa durée ; le lecteur ne lit aucune horloge (son texte ne nomme ni le temps des images, ni l'horloge
+    //     du système, ni celle de l'audio) ;
+    //   - le saut de la boucle tient sous sa marge, et la même boucle coupée à 60 % de sa durée est vue ;
+    //   - le tableau « Le saut de pose » de docs/REGLES.md est égal à `ReglagesDesModeles.asset`.
+    public class AnimationDuModeleTests
+    {
+        public const string CHEMIN_DES_REGLAGES = "Assets/Larsen/Modeles/ReglagesDesModeles.asset";
+        const string CHEMIN_DU_LECTEUR = "Assets/Larsen/Modeles/LecteurDuModele.cs";
+        const string TITRE_DE_LA_SECTION = "## Les modèles";
+        const string TITRE_DU_SAUT = "### Le saut de pose";
+
+        // L'écart, en degrés, au-delà duquel un os a tourné entre deux instants.
+        const float ECART_VISIBLE_DEG = 5f;
+        // L'écart toléré entre deux poses du même instant, par composante de quaternion.
+        const float MEME_POSE = 1e-4f;
+        // L'instant où les trois cadences se retrouvent : un nombre entier d'images à 30, 60 et 144 images par seconde.
+        const double INSTANT_COMMUN_S = 0.5;
+        static readonly int[] CADENCES = { 30, 60, 144 };
+        // La part de la boucle que garde une boucle tronquée.
+        const double PART_TRONQUEE = 0.6;
+
+        GameObject corps;
+        LecteurDuModele lecteur;
+
+        static ReglagesDesModeles ReglagesLivres()
+        {
+            var reglages = AssetDatabase.LoadAssetAtPath<ReglagesDesModeles>(CHEMIN_DES_REGLAGES);
+            Assert.That(reglages, Is.Not.Null, "les réglages des modèles ne sont pas à " + CHEMIN_DES_REGLAGES);
+            return reglages;
+        }
+
+        public static AnimationClip MarcheDuTemoin()
+        {
+            var clip = AssetDatabase.LoadAllAssetsAtPath(ModelesTests.MARCHE_DU_TEMOIN).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+            Assert.That(clip, Is.Not.Null, "la marche du témoin n'a pas d'animation");
+            return clip;
+        }
+
+        [SetUp]
+        public void PoserLeTemoin()
+        {
+            var modele = AssetDatabase.LoadAssetAtPath<GameObject>(ModelesTests.CORPS_DU_TEMOIN);
+            Assert.That(modele, Is.Not.Null, ModelesTests.CORPS_DU_TEMOIN + " ne se charge pas");
+            corps = Object.Instantiate(modele);
+            var animateur = corps.GetComponent<Animator>();
+            Assert.That(animateur, Is.Not.Null, "le corps du témoin n'a pas d'Animator");
+            lecteur = new LecteurDuModele(animateur, MarcheDuTemoin(), true);
+        }
+
+        [TearDown]
+        public void RetirerLeTemoin()
+        {
+            lecteur?.Dispose();
+            if (corps != null) Object.DestroyImmediate(corps);
+        }
+
+        Quaternion[] PoseA(double instant)
+        {
+            lecteur.Poser(instant);
+            return SautDePose.LirePose(corps.GetComponent<Animator>());
+        }
+
+        static float PlusGrandEcartDeComposante(Quaternion[] a, Quaternion[] b)
+        {
+            Assert.That(a.Length, Is.EqualTo(b.Length));
+            float plus = 0;
+            for (int i = 0; i < a.Length; i++)
+            {
+                // q et -q sont la même rotation.
+                float signe = Quaternion.Dot(a[i], b[i]) < 0 ? -1 : 1;
+                for (int k = 0; k < 4; k++) plus = Mathf.Max(plus, Mathf.Abs(a[i][k] - signe * b[i][k]));
+            }
+            return plus;
+        }
+
+        // Les poses de l'animation lue à `cadence` images par seconde, de son début jusqu'avant `fin`.
+        List<Quaternion[]> PosesJusquA(double fin, int cadence)
+        {
+            var poses = new List<Quaternion[]>();
+            for (int k = 0; k / (double)cadence < fin - 1e-9; k++)
+                poses.Add(PoseA(k / (double)cadence));
+            return poses;
+        }
+
+        [Test]
+        public void ADeuxInstantsDesOsOntTourne()
+        {
+            var debut = PoseA(0);
+            var quart = PoseA(lecteur.Duree / 4);
+            Assert.That(debut, Is.Not.Empty, "aucun os humain lu sur le témoin");
+            float ecart = SautDePose.Ecart(debut, quart);
+            Assert.That(ecart, Is.GreaterThan(ECART_VISIBLE_DEG), "entre le début et le quart de la marche, aucun os n'a tourné de plus de " + ECART_VISIBLE_DEG + "° (" + ecart + "°)");
+        }
+
+        [Test]
+        public void UneSuiteImmobileOuVideEstRefusee()
+        {
+            var pose = PoseA(0);
+            var immobile = SautDePose.Mesurer(new List<Quaternion[]> { pose, pose, pose }, ReglagesLivres().margeDuSautDePose);
+            Assert.That(immobile.fautes, Has.Count.EqualTo(1).And.Some.Contains("immobile"), string.Join("\n", immobile.fautes));
+            Assert.That(SautDePose.Mesurer(new List<Quaternion[]>(), 1.5f).fautes, Has.Count.EqualTo(1));
+            Assert.That(SautDePose.Mesurer(new List<Quaternion[]> { pose }, 1.5f).fautes, Has.Count.EqualTo(1));
+            Assert.That(SautDePose.Mesurer(new List<Quaternion[]> { new Quaternion[0], new Quaternion[0] }, 1.5f).fautes, Is.Not.Empty, "des poses sans os passent");
+        }
+
+        [Test]
+        public void LeMemeInstantDonneLaMemePoseATouteCadence()
+        {
+            var poses = new List<Quaternion[]>();
+            foreach (int cadence in CADENCES)
+            {
+                int images = (int)Math.Round(INSTANT_COMMUN_S * cadence);
+                Assert.That(images / (double)cadence, Is.EqualTo(INSTANT_COMMUN_S).Within(1e-12), "l'instant commun n'est pas un nombre entier d'images à " + cadence);
+                // Le lecteur repart de zéro et avance image par image jusqu'à l'instant commun.
+                PoseA(0);
+                Quaternion[] pose = null;
+                for (int k = 1; k <= images; k++) pose = PoseA(k / (double)cadence);
+                poses.Add(pose);
+            }
+            for (int i = 1; i < poses.Count; i++)
+                Assert.That(PlusGrandEcartDeComposante(poses[0], poses[i]), Is.LessThanOrEqualTo(MEME_POSE), "à " + CADENCES[i] + " images par seconde, la pose diffère de celle à " + CADENCES[0]);
+
+            // Le contrôle voit une image d'écart : sans quoi il ne prouverait rien.
+            Assert.That(PlusGrandEcartDeComposante(PoseA(INSTANT_COMMUN_S), PoseA(INSTANT_COMMUN_S + 1.0 / 60)), Is.GreaterThan(MEME_POSE));
+        }
+
+        [Test]
+        public void UneBoucleSeLitModuloSaDuree()
+        {
+            double duree = lecteur.Duree;
+            Assert.That(duree, Is.GreaterThan(0));
+            var quart = PoseA(duree / 4);
+            Assert.That(PlusGrandEcartDeComposante(quart, PoseA(duree + duree / 4)), Is.LessThanOrEqualTo(MEME_POSE), "un tour plus tard");
+            Assert.That(PlusGrandEcartDeComposante(quart, PoseA(3 * duree + duree / 4)), Is.LessThanOrEqualTo(MEME_POSE), "trois tours plus tard");
+            Assert.That(PlusGrandEcartDeComposante(quart, PoseA(duree / 4 - duree)), Is.LessThanOrEqualTo(MEME_POSE), "un tour plus tôt");
+        }
+
+        [Test]
+        public void UneAnimationQuiNeBouclePasSArreteASesBouts()
+        {
+            using (var simple = new LecteurDuModele(corps.GetComponent<Animator>(), MarcheDuTemoin(), false))
+            {
+                simple.Poser(simple.Duree * 0.9);
+                var presqueFin = SautDePose.LirePose(corps.GetComponent<Animator>());
+                simple.Poser(simple.Duree);
+                var fin = SautDePose.LirePose(corps.GetComponent<Animator>());
+                simple.Poser(simple.Duree * 3.5);
+                Assert.That(PlusGrandEcartDeComposante(fin, SautDePose.LirePose(corps.GetComponent<Animator>())), Is.LessThanOrEqualTo(MEME_POSE), "après sa fin, l'animation repart");
+                Assert.That(SautDePose.Ecart(presqueFin, fin), Is.GreaterThan(0), "la fin et le presque-fin sont la même pose : l'essai ne prouve rien");
+                simple.Poser(-1);
+                var avant = SautDePose.LirePose(corps.GetComponent<Animator>());
+                simple.Poser(0);
+                Assert.That(PlusGrandEcartDeComposante(avant, SautDePose.LirePose(corps.GetComponent<Animator>())), Is.LessThanOrEqualTo(MEME_POSE), "avant son début, l'animation n'est pas à sa première image");
+            }
+        }
+
+        [Test]
+        public void UnLecteurDetruitNePosePlus()
+        {
+            lecteur.Dispose();
+            Assert.Throws<ObjectDisposedException>(() => lecteur.Poser(0));
+            lecteur.Dispose();
+            lecteur = null;
+        }
+
+        [Test]
+        public void LeLecteurNeLitAucuneHorloge()
+        {
+            string chemin = Path.Combine(Application.dataPath, "..", CHEMIN_DU_LECTEUR);
+            Assert.That(File.Exists(chemin), Is.True, CHEMIN_DU_LECTEUR + " est introuvable");
+            // Le code seul : les commentaires peuvent nommer ce que le lecteur ne lit pas.
+            string code = string.Join("\n", File.ReadAllLines(chemin).Select(l => Regex.Replace(l, "//.*$", "")));
+            foreach (var horloge in new[] { "Time.", "DateTime", "Stopwatch", "dspTime", "realtimeSinceStartup", "timeAsDouble", "Environment.TickCount" })
+                Assert.That(code, Does.Not.Contain(horloge), "le lecteur lit une horloge : « " + horloge + " »");
+            Assert.That(code, Does.Contain("Poser(double instant)"), "le lecteur n'a plus de Poser(double instant) : le contrôle ne lit pas le bon texte");
+        }
+
+        [Test]
+        public void LeSautDeLaBoucleDuTemoinTientSousSaMarge()
+        {
+            var reglages = ReglagesLivres();
+            var poses = PosesJusquA(lecteur.Duree, reglages.imagesParSecondeDeLaMesure);
+            var mesure = SautDePose.Mesurer(poses, reglages.margeDuSautDePose);
+            TestContext.Out.WriteLine("la marche du témoin : " + poses.Count + " images, saut " + mesure.saut + "°, référence " + mesure.reference + "°, marge " + reglages.margeDuSautDePose);
+            Assert.That(mesure.reference, Is.GreaterThan(0), "la marche du témoin est immobile");
+            Assert.That(mesure.fautes, Is.Empty, string.Join("\n", mesure.fautes) + " (" + poses.Count + " images)");
+        }
+
+        [Test]
+        public void UneBoucleTronqueeEstVue()
+        {
+            var reglages = ReglagesLivres();
+            var poses = PosesJusquA(lecteur.Duree * PART_TRONQUEE, reglages.imagesParSecondeDeLaMesure);
+            var mesure = SautDePose.Mesurer(poses, reglages.margeDuSautDePose);
+            Assert.That(mesure.fautes, Has.Count.EqualTo(1), "la marche coupée à " + PART_TRONQUEE * 100 + " % passe : saut " + mesure.saut + "°, référence " + mesure.reference + "°");
+            Assert.That(mesure.fautes[0], Does.StartWith("le saut"));
+        }
+
+        [Test]
+        public void LesChiffresLivresSontValides()
+        {
+            var fautes = ReglagesLivres().Fautes();
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+            var faux = Object.Instantiate(ReglagesLivres());
+            try
+            {
+                faux.margeDuSautDePose = 0.9f;
+                faux.imagesParSecondeDeLaMesure = 0;
+                Assert.That(faux.Fautes(), Has.Count.EqualTo(2), string.Join("\n", faux.Fautes()));
+            }
+            finally
+            {
+                Object.DestroyImmediate(faux);
+            }
+        }
+
+        static string TexteDuSaut()
+        {
+            string chemin = Path.Combine(Application.dataPath, "..", "..", "docs", "REGLES.md");
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = ReglesDuHerosTests.Section(File.ReadAllText(chemin), TITRE_DE_LA_SECTION);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DE_LA_SECTION + " »");
+            string sousSection = ReglesDuHerosTests.SousSection(section, TITRE_DU_SAUT);
+            Assert.That(sousSection, Is.Not.Null, "la section « " + TITRE_DE_LA_SECTION + " » n'a pas de sous-section « " + TITRE_DU_SAUT + " »");
+            return sousSection;
+        }
+
+        [Test]
+        public void LeTableauDuSautDePoseEstEgalALAsset()
+        {
+            var tableau = ReglesDuHerosTests.Tableau(TexteDuSaut());
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans « Le saut de pose » : le contrôle ne prouve rien");
+            var champs = ReglesDeLAmbianceTests.ChampsDeLAmbiance(ReglagesLivres());
+            Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "margeDuSautDePose", "imagesParSecondeDeLaMesure" }));
+            var fautes = ReglesDeLAmbianceTests.Fautes(tableau, champs);
+            Assert.That(fautes, Is.Empty, "le tableau de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+
+            string autre = string.Join("\n", TexteDuSaut().Split('\n').Select(l => l.StartsWith("|") && l.Contains("`margeDuSautDePose`") ? "| marge | `margeDuSautDePose` | 2 |" : l));
+            var fautesAutre = ReglesDeLAmbianceTests.Fautes(ReglesDuHerosTests.Tableau(autre), champs);
+            Assert.That(fautesAutre, Has.Count.EqualTo(1), string.Join("\n", fautesAutre));
+            Assert.That(fautesAutre[0], Does.StartWith("margeDuSautDePose :"));
+        }
+    }
+}
