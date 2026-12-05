@@ -421,6 +421,10 @@ def _heures(marque_: dict, maintenant: datetime) -> float | None:
         return None
 
 
+# Ce que la note de démo dit quand `TESTEUR_ACTIF = non`.
+TESTEUR_EN_PAUSE = "le testeur est en pause"
+
+
 def suite_du_testeur(siennes: list[dict], maintenant: datetime) -> tuple[str, str]:
     """Ce que le pilote fait d'un testeur déjà envoyé, d'après ses marques sur
     l'issue de l'étape : `attendre` (il joue, ou vient de dire qu'il attend le
@@ -525,12 +529,20 @@ def demo_si_videe(pilote, *, publication: bool = True) -> str:
     if any(m.get("etat") == DEMO for m in lots.marques(commentaires)):
         return "RIEN — la note de démo de l'étape est déjà posée"
     siennes = testeur_mod.marques_du_testeur(commentaires)
+    testeur_actif = pilote.gh.testeur_actif()
     if not siennes:
         etat_du_build, construit, en_tete = figer_le_build(pilote, issue, numero, publication)
+        if etat_du_build == "construit" and not testeur_actif:
+            return _noter(pilote, issue, numero, ouvertes, fermes, construit, en_tete, publication,
+                          sans_testeur=TESTEUR_EN_PAUSE)
         if etat_du_build == "construit":
             return envoyer_le_testeur(pilote, issue, numero)
         # Sans build, il n'y a rien à jouer : la note part, et dit pourquoi.
         return _noter(pilote, issue, numero, ouvertes, fermes, construit, en_tete, publication)
+    if not testeur_actif and siennes[-1].get("etat") != testeur_mod.JOUE:
+        # Mis en pause pendant son passage : la note ne l'attend plus.
+        return _noter(pilote, issue, numero, ouvertes, fermes, "construit", "", publication,
+                      sans_testeur=TESTEUR_EN_PAUSE)
     quoi, raison = suite_du_testeur(siennes, pilote.maintenant())
     if quoi == "attendre":
         return f"RIEN — le testeur {raison}"
