@@ -396,15 +396,15 @@ namespace Larsen.Tests
             Assert.That(fautes, Has.Some.Contain("lance-a-bobine"), "la faute ne nomme pas l'objet dont le départ a changé : " + string.Join("\n", fautes));
         }
 
-        // Rouge d'abord : le même tableau où la lance à bobine passe du genre « `estoc` » à « `masse` » est fautif, et la
-        // faute nomme la lance.
+        // Rouge d'abord : le même tableau où la lance à bobine passe de « aucun » genre à « `estoc` » est fautif, et la faute
+        // nomme la lance : le fichier du jeu ne déclare plus de genre.
         [Test]
         public void UnGenreChangeDansLeTableauEstVuFautif()
         {
             string texte = SousSectionDuFichierDuJeu();
             string ligne = LigneDe(texte, "lance-a-bobine");
-            Assert.That(ligne, Does.Contain("`estoc`"), "la lance à bobine n'a pas le genre « `estoc` » dans le tableau : le contrôle ne prouve rien");
-            string change = texte.Replace(ligne, ligne.Replace("`estoc`", "`masse`"));
+            Assert.That(ligne.TrimEnd(), Does.EndWith("| aucun |"), "la lance à bobine n'a pas « aucun » genre dans le tableau : le contrôle ne prouve rien");
+            string change = texte.Replace(ligne, ligne.TrimEnd().Substring(0, ligne.TrimEnd().Length - "aucun |".Length) + "`estoc` |");
             Assert.That(change, Is.Not.EqualTo(texte), "le remplacement n'a rien changé : le contrôle ne prouve rien");
 
             var lignes = LignesDObjets(change);
@@ -414,16 +414,18 @@ namespace Larsen.Tests
             Assert.That(fautes, Has.Some.Contain("lance-a-bobine"), "la faute ne nomme pas l'objet dont le genre a changé : " + string.Join("\n", fautes));
         }
 
-        // Le tableau des genres de docs/REGLES.md, sous « Le fichier du jeu », dit exactement les genres du fichier du jeu :
-        // deux lignes, aucune faute. Un tableau vide échoue.
+        // Le tableau des genres de docs/REGLES.md, sous « Le fichier du jeu », dit exactement les genres du fichier d'objets à
+        // genres, gardé hors du build : deux lignes, aucune faute. Un tableau vide échoue. Le fichier du jeu n'en déclare
+        // aucun.
         [Test]
-        public void LeTableauDesGenresDuFichierDuJeuEstEgalAuFichier()
+        public void LeTableauDesGenresEstEgalAuFichierAGenres()
         {
             var lignes = LignesDesGenres(SousSectionDuFichierDuJeu());
             Assert.That(lignes, Has.Count.EqualTo(2), "le tableau des genres de docs/REGLES.md n'a pas deux lignes");
 
-            var fautes = FautesDuTableauDesGenres(lignes, LireLeFichierDuJeu());
-            Assert.That(fautes, Is.Empty, "le tableau des genres de docs/REGLES.md dit autre chose que le fichier :\n" + string.Join("\n", fautes));
+            var fautes = FautesDuTableauDesGenres(lignes, LireLeFichierAGenres());
+            Assert.That(fautes, Is.Empty, "le tableau des genres de docs/REGLES.md dit autre chose que le fichier à genres :\n" + string.Join("\n", fautes));
+            Assert.That(LireLeFichierDuJeu().Genres, Is.Empty, "le fichier d'objets du jeu déclare des genres");
         }
 
         // Rouge d'abord : le même tableau des genres où les dégâts de la masse passent de 22 à 23 points est fautif, et la
@@ -439,7 +441,7 @@ namespace Larsen.Tests
 
             var lignes = LignesDesGenres(change);
             Assert.That(lignes, Has.Count.EqualTo(2));
-            var fautes = FautesDuTableauDesGenres(lignes, LireLeFichierDuJeu());
+            var fautes = FautesDuTableauDesGenres(lignes, LireLeFichierAGenres());
             Assert.That(fautes, Is.Not.Empty, "un chiffre de genre changé dans le tableau n'est pas vu");
             Assert.That(fautes, Has.Some.Contain("masse"), "la faute ne nomme pas le genre dont un chiffre a changé : " + string.Join("\n", fautes));
         }

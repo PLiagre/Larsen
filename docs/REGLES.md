@@ -5458,19 +5458,24 @@ un effet faible (+2 points, +0,5 m ou −1 cran) et 1 couche ; chaque légendair
 rares ; un emplacement ne porte jamais deux fois le même à la même rareté, et
 chaque objet à rencontrer apporte à son emplacement un effet que ses objets de
 départ n'ont pas. Un rare porté fait
-passer le plafond des couches de 2 à 3. Le fichier déclare aussi deux genres
-d'arme, l'estoc et la masse (voir « Les genres d'arme ») : l'estoc est porté par
-la lance à bobine et le pic à ressort, la masse par la masse de ferraille. La
-hache et la faux n'en nomment aucun : elles frappent avec l'attaque de
+passer le plafond des couches de 2 à 3. Le fichier ne déclare aucun genre
+d'arme, et aucun objet n'en nomme : les cinq armes frappent avec l'attaque de
 `ReglagesDuHeros.asset` (« Le héros », « L'arme portée change l'attaque »).
-Un test garde le tableau des objets égal au fichier, et un autre le tableau des
-genres.
+Un test garde le tableau des objets égal au fichier.
+
+Le fichier d'objets à genres, `unity/Assets/Larsen/Butin/ObjetsAGenres.txt`,
+est gardé hors du build : les mêmes quinze objets, le même départ, les mêmes
+poids et les mêmes plafonds, et donc le même tirage, objet pour objet, plus deux
+genres d'arme, l'estoc et la masse (voir « Les genres d'arme ») : l'estoc y est
+porté par la lance à bobine et le pic à ressort, la masse par la masse de
+ferraille. Les tests de l'estoc et de la masse se jouent sur lui, et un test
+garde le tableau des genres égal à ce fichier.
 
 | objet | emplacement | rareté | couches | effet | au départ | genre |
 |---|---|---|---|---|---|---|
-| `masse-de-ferraille` | arme | commun | 0 | `degats` 4 | oui | `masse` |
-| `pic-a-ressort` | arme | commun | 0 | `dash` 1 | non | `estoc` |
-| `lance-a-bobine` | arme | rare | 1 | `degats` 2 | oui | `estoc` |
+| `masse-de-ferraille` | arme | commun | 0 | `degats` 4 | oui | aucun |
+| `pic-a-ressort` | arme | commun | 0 | `dash` 1 | non | aucun |
+| `lance-a-bobine` | arme | rare | 1 | `degats` 2 | oui | aucun |
 | `faux-a-cable` | arme | rare | 1 | `ultime` 1 | non | aucun |
 | `hache-du-grand-ampli` | arme | légendaire | 2 | aucun | oui | aucun |
 | `gilet-de-cuir-brut` | armure | commun | 0 | `dash` 1 | oui | aucun |
@@ -5484,7 +5489,7 @@ genres.
 | `aile-de-tole` | talisman | rare | 1 | `dash` 0,5 | non | aucun |
 | `oeil-du-haut-parleur` | talisman | légendaire | 2 | aucun | oui | aucun |
 
-Les deux genres du fichier :
+Les deux genres du fichier d'objets à genres :
 
 | genre | élan | coup | récupération | portée | demi-angle | dégâts | enchaîne |
 |---|---|---|---|---|---|---|---|

@@ -26,6 +26,7 @@ namespace Larsen.Tests
     //   - Un fichier du joueur qui avait choisi les Orgues et gardé une arme à genre se relit au lancement : le lieu est ignoré
     //     et dit au journal, la run part à la fonderie et le morceau des salles joue dès la première note, l'arme gardée est
     //     portée, sans genre, et le répertoire, les victoires et les contraintes se relisent tels quels.
+    //   - Les fichiers complets restent hors du build : les scènes du build dépendent des fichiers du jeu, jamais d'eux.
     // Rouge d'abord : sur les fichiers complets, la borne se dresse, une arme porte un genre, le lieu n'est pas ignoré, et
     // ces tests le voient.
     public class TrancheDuJeuTests : RunEnSceneEnEssai
@@ -343,6 +344,25 @@ namespace Larsen.Tests
             Assert.That(lu.Gardes.Select(o => o.Nom), Is.EqualTo(new[] { LANCE }), "l'objet gardé n'est pas relu tel quel");
             Assert.That(lu.Victoires, Is.EqualTo(2), "les victoires ne sont pas relues telles quelles");
             Assert.That(lu.Contraintes, Is.EqualTo(new[] { COUPS_LOURDS }), "les contraintes ne sont pas relues telles quelles");
+        }
+
+        // ------------------------------- le build
+
+        // Les fichiers complets restent hors du build : aucune scène du build n'en dépend, de près ou de loin, alors qu'elles
+        // dépendent des deux fichiers du jeu. Une liste de scènes vide, ou des dépendances sans les fichiers du jeu, échouent :
+        // le contrôle ne prouverait rien.
+        [Test]
+        public void LesFichiersCompletsNeSontPasDansLeBuild()
+        {
+            var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToList();
+            Assert.That(scenes, Has.Member("Assets/Larsen/Scenes/Arene.unity"), "l'arène n'est pas une scène du build : le contrôle ne prouve rien");
+            var dependances = AssetDatabase.GetDependencies(scenes.ToArray(), true);
+            Assert.That(dependances, Has.Member(CHEMIN_DE_LA_RUN), "le build ne dépend pas du fichier de run du jeu : le contrôle ne prouve rien");
+            Assert.That(dependances, Has.Member(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS), "le build ne dépend pas du fichier d'objets du jeu : le contrôle ne prouve rien");
+            Assert.That(dependances, Has.No.Member(CHEMIN_DE_LA_RUN_COMPLETE), "le fichier de run complet entre dans le build");
+            Assert.That(dependances, Has.No.Member(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS_A_GENRES), "le fichier d'objets à genres entre dans le build");
+            Assert.That(CHEMIN_DE_LA_RUN_COMPLETE, Does.Not.Contain("/Resources/"), "le fichier de run complet est dans un dossier Resources : le build l'embarquerait");
+            Assert.That(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS_A_GENRES, Does.Not.Contain("/Resources/"), "le fichier d'objets à genres est dans un dossier Resources : le build l'embarquerait");
         }
 
         // ------------------------------- les outils
