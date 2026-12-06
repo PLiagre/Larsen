@@ -15,6 +15,19 @@
       "outil": "blender"
     },
     {
+      "id": "arme-lance-a-bobine",
+      "categorie": "3d",
+      "slot": "arme:lance-a-bobine",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/armes/lance-a-bobine/arme-lance-a-bobine.fbx",
+        "unity/Assets/Larsen/Assets/3d/armes/lance-a-bobine/arme-lance-a-bobine.blend"
+      ],
+      "recette": "assets/recettes/arme-lance-a-bobine",
+      "outil": "blender"
+    },
+    {
       "id": "decor-etal-marchand",
       "categorie": "3d",
       "slot": "decor:etal-marchand",
