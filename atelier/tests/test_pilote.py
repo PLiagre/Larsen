@@ -622,6 +622,21 @@ def test_un_pc_en_pause_ne_recoit_rien(projet, gh, depot, tmp_path):
     assert not [g for g in gh.gestes if g[0] == "lancer_workflow"]
 
 
+def test_une_chaine_en_pause_ne_fait_rien_et_reprend_sur_oui(projet, gh, depot, tmp_path):
+    gh.variables_["CHAINE_ACTIVE"] = "non"
+    gh.ajouter_issue(10, "La caserne", ("lot", "pret", "ville", "pc"), corps=FICHE)
+    gh.ajouter_issue(11, "Lever une armée", corps=FICHE)
+    agents = Agents(PLAN)
+    pilote = piloter(projet, gh, depot, agents, tmp_path)
+    assert pilote.tour() == ["RIEN — chaîne en pause (CHAINE_ACTIVE = non)"]
+    assert not agents.appels and not gh.gestes
+    assert "pret" in gh.etiquettes(10) and "pret" in gh.etiquettes(11)
+    # Une valeur autre que « non » laisse tourner : la pause se pose, elle ne s'invente pas.
+    gh.variables_["CHAINE_ACTIVE"] = "oui"
+    pilote.tour()
+    assert gh.gestes, "la reprise fait repartir le pilote"
+
+
 def test_une_machine_ne_prend_pas_plus_que_sa_capacite(projet, gh, depot, tmp_path):
     for numero in (10, 11, 12):
         gh.ajouter_issue(numero, f"Lot {numero}", corps=FICHE)

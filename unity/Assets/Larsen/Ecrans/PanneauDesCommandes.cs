@@ -15,14 +15,15 @@ namespace Larsen
     //     EventSystem, ni lanceur de rayons, ni élément qui se laisse viser.
     //   - Sa toile passe sous celle de la pause, sous celles de la jauge et du compteur. Tant qu'un écran a pris la main
     //     (la pause ouverte coupe les entrées du héros), le panneau est caché : la pause ne le coupe pas en plein mot.
-    //   - Une fois la run partie, le panneau se cache (son fond et tous ses textes) : le joueur l'a lu avant de partir, et
+    //   - Une fois la run partie, ou pendant le combat du boss relié, le panneau se cache (son fond et tous ses textes) : le joueur l'a lu avant de partir, et
     //     rien ne couvre plus le sol où les zones du danger se dessinent. Il ne reste qu'un rappel : un petit fond plein
     //     dans le coin bas gauche, avec une ligne qui dit comment ouvrir la pause, la manette et le clavier tirés de la
     //     ligne `Ouvrir` des légendes. Le rappel a la marge, la largeur, la taille de texte et les couleurs du panneau, et
     //     une seule rangée de hauteur ; il n'est pas dans `Textes`. Il reste, salle nettoyée et à la halte comprises, jusqu'à
     //     la mort du héros : la run n'est plus partie, le panneau revient entier et le rappel se cache. Sans run reliée, le
     //     panneau se cache pendant le combat de sa salle et revient salle nettoyée. Tant qu'un écran a pris la main, tout est
-    //     caché : la pause ouverte, et l'écran de fin, qu'une run reliée et finie ouvre.
+    //     caché : la pause ouverte, l'écran de fin, qu'une run reliée et finie ouvre, et l'écran de la défaite du boss, que
+    //     le boss relié tombé ouvre ; le boss remis, le panneau revient entier.
     //   - Chaque texte a une hauteur fixe : les rangées de sa ligne (deux quand le temps lui donne quelque chose, une sinon)
     //     fois la hauteur d'une rangée. Le rectangle du panneau se calcule de ces réglages et du nombre de lignes, jamais de
     //     l'écran ni du texte mesuré.
@@ -49,6 +50,8 @@ namespace Larsen
         public ControleDeLaSalle salle;
         [Tooltip("la run du héros : le panneau se cache dès qu'elle est partie et ne laisse que le rappel de la pause, jusqu'à sa fin")]
         public ControleDeLaRun run;
+        [Tooltip("le boss : son combat engagé compte comme une run partie, et le boss tombé a son écran")]
+        public ControleDuBoss boss;
 
         // Ce que dit le rappel avant les boutons de la pause.
         public const string RAPPEL = "Pause, commandes et règles : ";
@@ -149,8 +152,10 @@ namespace Larsen
             var canvas = Toile;
             if (canvas == null || heros == null) return;
             bool partie = run != null ? run.Partie : salle != null && salle.EnCombat;
-            // La run finie a son écran : il couvre le panneau comme une pause ouverte.
-            var (toileAllumee, panneauMontre, rappelMontre) = CeQuiSeVoit(heros.EntreesCoupees || (run != null && run.Finie), partie);
+            // Le combat du boss compte comme une run partie.
+            if (boss != null && boss.Engage) partie = true;
+            // La run finie et le boss tombé ont leur écran : il couvre le panneau comme une pause ouverte.
+            var (toileAllumee, panneauMontre, rappelMontre) = CeQuiSeVoit(heros.EntreesCoupees || (run != null && run.Finie) || (boss != null && boss.Vaincu), partie);
             canvas.enabled = toileAllumee;
             if (fond != null) fond.enabled = panneauMontre;
             foreach (var texte in textes) texte.enabled = panneauMontre;

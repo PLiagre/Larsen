@@ -13,7 +13,10 @@ de code et reliée au CTO (Fable) pour la validation finale :
   automatique Unity (`CatalogueDesAssetsStudio.asset`) et captures réelles en jeu ;
 - validation finale par le CTO (Fable, lecture seule) sur les aperçus Blender +
   captures Unity en jeu + provenance Steam, puis fusion automatique (ou passage
-  en `en-attente-validation` si `validation_proprietaire = true`).
+  en `en-attente-validation` si `validation_proprietaire = true`) ;
+- un asset arrêté (`bloque`) passe au CTO, jamais au propriétaire : il le
+  relance avec une consigne, l'abandonne, ou le fait attendre que le code du
+  jeu avance.
 """
 
 from __future__ import annotations
@@ -51,6 +54,7 @@ PRET_VALIDATION = "pret_validation"
 ECHEC_CONTROLE = "echec_controle"
 RETOUCHE_DEMANDEE = "retouche_demandee"
 BLOQUE = "bloque"
+DECISION_CTO = "decision_cto"
 
 _MARQUE = re.compile(r"<!-- studio (\{.*?\}) -->", re.S)
 _VALIDATION_OUI = re.compile(
@@ -183,7 +187,35 @@ def dernier_slot(marques: list[dict], demande: DemandeAsset) -> str:
 
 
 def nombre_corrections(marques: list[dict]) -> int:
-    return sum(1 for m in marques if m.get("etat") in (ECHEC_CONTROLE, RETOUCHE_CTO))
+    """Les corrections refusées depuis la dernière relance du CTO : une relance
+    rend à Neon son compte entier."""
+    compte = 0
+    for m in reversed(marques):
+        if m.get("relance"):
+            break
+        if m.get("etat") in (ECHEC_CONTROLE, RETOUCHE_CTO):
+            compte += 1
+    return compte
+
+
+def blocage_a_decider(marques_issue: list[dict], maintenant: datetime, attente: timedelta) -> bool:
+    """Vrai si le CTO doit regarder l'asset bloqué : aucune décision depuis le
+    dernier blocage, ou une attente qu'il a fixée et qui est échue. Les blocages
+    s'inscrivent sur l'issue ; un blocage plus ancien, inscrit sur la PR seule,
+    se lit comme un blocage sans décision."""
+    for m in reversed(marques_issue):
+        if m.get("etat") == BLOQUE:
+            return True
+        if m.get("etat") == DECISION_CTO:
+            if m.get("decision") != "attendre":
+                return False
+            quand = _date_iso(m.get("quand"))
+            return quand is None or maintenant - quand >= attente
+    return True
+
+
+def relances_du_cto(marques_issue: list[dict]) -> int:
+    return sum(1 for m in marques_issue if m.get("etat") == DECISION_CTO and m.get("decision") == "relancer")
 
 
 def _date_iso(texte: str | None) -> datetime | None:
@@ -234,6 +266,8 @@ class PiloteStudio:
 
     DELAI_RENVOI_ATTENTE = timedelta(minutes=15)
     DELAI_SILENCE_PC = timedelta(hours=12)
+    # Le temps qu'un asset que le CTO fait attendre reste sans nouveau regard.
+    ATTENTE_CTO = timedelta(hours=6)
 
     def __init__(self, projet: Projet, gh: GitHub, depot: Depot, *, journal: Path,
                  executeur_agents: agents_mod.Executeur = agents_mod.executer,
@@ -334,13 +368,28 @@ class PiloteStudio:
             finally:
                 self.verrous.lacher(verrou)
 
-        # 2. Prendre une demande `pret` si capacité disponible.
+        # 2. Le CTO décide d'un asset bloqué (un appel par tour au plus).
+        for demande in sorted(ouvertes, key=lambda d: d.numero):
+            if demande.etat != BLOQUE or agent_parti:
+                continue
+            verrou = f"asset-{demande.numero}"
+            if not self.verrous.prendre(verrou):
+                continue
+            try:
+                agent_parti = self._debloquer(demande)
+            except (GitHubErreur, DepotErreur) as e:
+                self.noter(demande.numero, "erreur", str(e))
+            finally:
+                self.verrous.lacher(verrou)
+
+        # 3. Prendre une demande `pret` si capacité disponible.
         if not agent_parti:
             agent_parti = self._prendre_suivante(ouvertes)
 
-        # 3. Audit autonome du projet par Neon si la file a de la place.
+        # 4. Audit autonome du projet par Neon si la file a de la place. Un asset
+        # bloqué occupe sa place : sinon chaque blocage en ferait ouvrir un autre.
         if not agent_parti and (self.seul is None):
-            actives = [d for d in ouvertes if d.etat in ("pret", "en-cours", "en-attente-validation")]
+            actives = [d for d in ouvertes if d.etat in ("pret", "en-cours", "en-attente-validation", BLOQUE)]
             places_libres = self.studio.en_attente_max - len(actives)
             if (places_libres > 0 or self.forcer_audit) and self.verrous.prendre("studio-audit"):
                 try:
@@ -471,18 +520,17 @@ class PiloteStudio:
         if est_retouche and etat_precedent in (ECHEC_CONTROLE, RETOUCHE_CTO) and nombre_corrections(liste) > self.studio.corrections_max:
             self.gh.etiqueter(demande.numero, ajouter=("bloque",), retirer=("en-cours",))
             cause = "les contrôles automatiques ou le CTO ont refusé"
-            msg = (f"@{self.projet.proprietaire} Cet asset reste bloqué : {cause} la production après "
-                   f"{self.studio.corrections_max} corrections. Intervention requise.\n"
-                   + marque_studio(etat=BLOQUE, session=derniere_session(liste)))
-            if pr:
-                self.gh.commenter_pr(pr["number"], msg)
-            else:
-                self.gh.commenter_issue(demande.numero, msg)
+            raison = f"{cause} la production après {self.studio.corrections_max} corrections"
+            self.gh.commenter_issue(
+                demande.numero,
+                f"Cet asset est arrêté : {raison}. Le CTO décide de la suite au prochain tour.\n"
+                + marque_studio(etat=BLOQUE, raison=raison, session=derniere_session(liste)))
             self.noter(demande.numero, "bloque", "trop de corrections refusées")
             return False
 
         self.depot.fetch()
         chemin = self.depot.preparer(f"asset-{demande.numero}", branche)
+        self._reprendre_la_base(demande, chemin)
         dossier_recette = dernier_dossier_recette(liste, demande, self.studio.dossier_assets)
         session = derniere_session(liste)
 
@@ -541,8 +589,9 @@ class PiloteStudio:
             raison = sortie.get("raison") or sortie.get("resume") or "raison non précisée"
             self.gh.commenter_issue(
                 demande.numero,
-                f"@{self.projet.proprietaire} Neon a arrêté la préparation (`{etat_sortie}`) : {raison}\n"
-                + marque_studio(etat=BLOQUE, session=res.session),
+                f"Neon a arrêté la préparation (`{etat_sortie}`) : {raison}\n\n"
+                "Le CTO décide de la suite au prochain tour.\n"
+                + marque_studio(etat=BLOQUE, raison=str(raison)[:1500], session=res.session),
             )
             self.noter(demande.numero, "bloque", raison[:160])
             return True
@@ -620,10 +669,12 @@ class PiloteStudio:
         echecs_cto = [m for m in liste if m.get("etat") == ECHEC_CTO and m.get("sha") == tete]
         if len(echecs_cto) >= 2:
             self.gh.etiqueter(demande.numero, ajouter=("bloque",), retirer=("en-cours",))
-            self.gh.commenter_pr(
-                numero_pr,
-                f"@{self.projet.proprietaire} La validation CTO a échoué deux fois sur la révision `{tete[:7]}`.\n"
-                + marque_studio(etat=BLOQUE, sha=tete, recette=dossier_recette, session=session),
+            self.gh.commenter_issue(
+                demande.numero,
+                f"La validation CTO a échoué deux fois sur la révision `{tete[:7]}` (PR #{numero_pr}). "
+                "Le CTO décide de la suite au prochain tour.\n"
+                + marque_studio(etat=BLOQUE, raison="validation CTO sans verdict deux fois", sha=tete,
+                                recette=dossier_recette, session=session),
             )
             self.noter(demande.numero, "bloque", "validation CTO en échec deux fois")
             return False
@@ -747,6 +798,117 @@ class PiloteStudio:
             ),
         )
         self.noter(demande.numero, "retouche-cto", f"{len(fautes_cto)} point(s) bloquant(s)", agent=str(res.agent))
+        return True
+
+    def _reprendre_la_base(self, demande: DemandeAsset, chemin: Path) -> None:
+        """Fusionne la base dans la branche de l'asset avant que Neon y travaille :
+        le PC joue les tests Unity de la branche, et une réparation entrée sur la
+        base doit les atteindre. Un conflit annule la fusion et se note."""
+        conflits = self.depot.fusionner_base(chemin)
+        if conflits:
+            self.depot.git_code("merge", "--abort", cwd=chemin)
+            self.noter(demande.numero, "base-non-fusionnee", ", ".join(conflits)[:160])
+
+    def _debloquer(self, demande: DemandeAsset) -> bool:
+        """Le CTO (Fable, lecture seule) lit l'asset arrêté et décide : le relancer
+        avec une consigne pour Neon, l'abandonner, ou le faire attendre que le code
+        du jeu avance. Rien n'attend le propriétaire. Rend vrai si un agent est parti."""
+        issue = self.gh.issue(demande.numero)
+        marques_issue = marques_studio(issue.get("comments") or [])
+        if not blocage_a_decider(marques_issue, self.maintenant(), self.ATTENTE_CTO):
+            return False
+        branche = demande.branche(self.studio.prefixe_branche)
+        resume_pr = self.gh.pr_de_branche(branche)
+        pr = self.gh.pr(resume_pr["number"]) if resume_pr and resume_pr.get("state") == "OPEN" else None
+        liste = marques_studio((pr or {}).get("comments") or []) or marques_issue
+        dossier_recette = dernier_dossier_recette(liste, demande, self.studio.dossier_assets)
+        blocage = next((m for m in reversed(marques_issue) if m.get("etat") == BLOQUE), {})
+        relances = relances_du_cto(marques_issue)
+
+        def dits(commentaires: list[dict], n: int) -> str:
+            return "\n\n".join(sans_marque_studio(c.get("body") or "")[:2500] for c in commentaires[-n:])
+
+        self.depot.fetch()
+        chemin = self.depot.preparer(f"asset-{demande.numero}", branche)
+        consigne = studio_consignes.debloquer_asset_cto(
+            self.projet,
+            numero=demande.numero,
+            titre=demande.titre,
+            corps_issue=demande.corps,
+            raison=str(blocage.get("raison") or ""),
+            issue=dits(issue.get("comments") or [], 6),
+            pr=dits((pr or {}).get("comments") or [], 8),
+            dossier_recette=dossier_recette,
+            relances=relances,
+            relances_max=self.projet.deblocages_max,
+        )
+        res = self._invoquer_cto(
+            agents_mod.Appel(role=CTO, consigne=consigne, lecture_seule=True,
+                             schema=studio_consignes.SCHEMA_DEBLOCAGE_CTO_STUDIO),
+            chemin,
+            cible=demande.numero,
+        )
+        if res.attente:
+            self.noter(demande.numero, "attente-cto", res.raison, agent=str(res.agent))
+            return False
+        quand = self.maintenant().isoformat(timespec="seconds")
+        heures = int(self.ATTENTE_CTO.total_seconds() // 3600)
+        sortie = res.sortie if res.reussi and isinstance(res.sortie, dict) else {}
+        decision = sortie.get("decision")
+        consigne_cto = str(sortie.get("consigne") or "").strip()
+        pourquoi = str(sortie.get("pourquoi") or "").strip()
+        if decision == "relancer" and (not consigne_cto or relances >= self.projet.deblocages_max):
+            # Une relance sans consigne, ou de trop, ne peut pas être suivie : l'asset attend.
+            decision = "attendre"
+        if decision not in ("relancer", "abandonner", "attendre"):
+            raison = ("coupé par son délai" if res.coupe else f"code {res.code}" if not res.reussi
+                      else "décision illisible")
+            self.gh.commenter_issue(
+                demande.numero,
+                f"🤖 **CTO** ({res.agent or '—'}) : pas de décision sur l'asset bloqué ({raison}). "
+                f"Il le regarde de nouveau dans {heures} h.\n"
+                + marque_studio(etat=DECISION_CTO, decision="attendre", echec=True, quand=quand),
+            )
+            self.noter(demande.numero, "echec-cto", raison, agent=str(res.agent or ""))
+            return True
+
+        suite = f"\n\nPourquoi : {pourquoi}" if pourquoi else ""
+        if decision == "relancer":
+            self.gh.commenter_issue(
+                demande.numero,
+                f"🤖 **CTO** ({res.agent}) relance l'asset ({relances + 1}/{self.projet.deblocages_max}).\n\n"
+                f"**Consigne pour Neon** : {consigne_cto}{suite}\n"
+                + marque_studio(etat=DECISION_CTO, decision="relancer", quand=quand),
+            )
+            # La relance part comme une retouche : Neon reprend sa session avec la consigne du CTO.
+            relance = marque_studio(etat=RETOUCHE_DEMANDEE, retour=consigne_cto[:1500], relance=True,
+                                    recette=dossier_recette, session=derniere_session(liste), quand=quand)
+            texte = f"Relance du CTO : Neon reprend la recette avec sa consigne.\n{relance}"
+            if pr is not None:
+                self.gh.commenter_pr(pr["number"], texte)
+            else:
+                self.gh.commenter_issue(demande.numero, texte)
+            self.gh.etiqueter(demande.numero, ajouter=("en-cours",), retirer=(BLOQUE,))
+            self.noter(demande.numero, "relance-cto", consigne_cto[:160], agent=str(res.agent))
+        elif decision == "abandonner":
+            self.gh.commenter_issue(
+                demande.numero,
+                f"🤖 **CTO** ({res.agent}) abandonne cet asset.{suite}\n"
+                + marque_studio(etat=DECISION_CTO, decision="abandonner", quand=quand),
+            )
+            if pr is not None:
+                self.gh.fermer_pr(pr["number"], f"Fermée par le pilote : le CTO a abandonné l'asset #{demande.numero}.")
+            self.gh.fermer_issue(demande.numero, None, abandon=True)
+            self.depot.retirer(f"asset-{demande.numero}")
+            self.noter(demande.numero, "abandon-cto", pourquoi[:160], agent=str(res.agent))
+        else:
+            self.gh.commenter_issue(
+                demande.numero,
+                f"🤖 **CTO** ({res.agent}) fait attendre cet asset : la cause n'est pas dans sa recette. "
+                f"Il le regarde de nouveau dans {heures} h.{suite}\n"
+                + marque_studio(etat=DECISION_CTO, decision="attendre", quand=quand),
+            )
+            self.noter(demande.numero, "attente-decidee-cto", pourquoi[:160], agent=str(res.agent))
         return True
 
     def _envoyer_au_pc(self, demande: DemandeAsset, pr: dict | None, dossier_recette: str, *,

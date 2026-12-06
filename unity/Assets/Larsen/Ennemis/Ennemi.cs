@@ -42,7 +42,8 @@ namespace Larsen
     //   - Étourdi (`Etourdir`, quand son coup lui est renvoyé) : son attaque est perdue, il reste planté
     //     `tempsDEtourdissement` temps après le dernier temps atteint.
     //   - Tombé (`Encaisser` jusqu'à zéro) : il ne bouge ni ne frappe ; `tempsAvantLeRetour` temps après le dernier temps
-    //     atteint, il revient, la vie pleine.
+    //     atteint, il revient, la vie pleine : sa vie de départ, celle du réglage, endurcie quand la run a pris la
+    //     contrainte de vie.
     //   - Suspendu (la pause ouverte) : il ne marche pas, ne décide rien, et abandonne l'attaque annoncée sans frapper.
     // Sans horloge, rien de ce qui se compte en temps ne s'écoule. Tous les chiffres viennent du réglage.
     public sealed class Ennemi
@@ -67,10 +68,23 @@ namespace Larsen
         public bool TirParti { get; private set; }
         public float PartDuTir { get; private set; }
 
-        public Ennemi(ReglagesDeLEnnemi reglage)
+        // La vie avec laquelle il part et revient après sa chute : celle du réglage, ou, endurcie par une contrainte de la
+        // run, celle du réglage fois le facteur, arrondie au point supérieur.
+        public float VieDeDepart { get; }
+
+        public Ennemi(ReglagesDeLEnnemi reglage) : this(reglage, 1m)
+        {
+        }
+
+        // Un ennemi dont la vie de départ est celle du réglage fois `facteurDeVie` (1 ou plus, le facteur de vie des
+        // contraintes de la run), arrondie au point supérieur par le cœur ; à 1, celle du réglage, telle quelle.
+        public Ennemi(ReglagesDeLEnnemi reglage, decimal facteurDeVie)
         {
             this.reglage = reglage;
-            PointsDeVie = reglage.pointsDeVie;
+            VieDeDepart = facteurDeVie == 1m
+                ? reglage.pointsDeVie
+                : ChiffresDesContraintes.VieEndurcie((int)System.Math.Ceiling(reglage.pointsDeVie), facteurDeVie);
+            PointsDeVie = VieDeDepart;
         }
 
         // Le tire de son attente : il approche dès le pas suivant. Déjà éveillé, rien ne change.
@@ -138,7 +152,7 @@ namespace Larsen
                 case EtatDeLEnnemi.Tombe:
                     if (instant >= finDeLEtat)
                     {
-                        PointsDeVie = reglage.pointsDeVie;
+                        PointsDeVie = VieDeDepart;
                         Etat = EtatDeLEnnemi.Approche;
                         revenu = true;
                     }

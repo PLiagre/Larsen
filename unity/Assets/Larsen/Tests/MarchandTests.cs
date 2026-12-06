@@ -115,7 +115,11 @@ namespace Larsen.Tests
                 Assert.That(Vector3.Distance(forme.transform.position, marchand.PositionDe(emplacement) + Vector3.up * reglagesDuButin.hauteurDeLObjet), Is.LessThan(1e-3), "la forme n'est pas sur sa place");
                 var bloc = new MaterialPropertyBlock();
                 forme.GetComponent<MeshRenderer>().GetPropertyBlock(bloc);
-                Assert.That(bloc.GetColor("_BaseColor"), Is.EqualTo(seuil.CouleurDe(objet.Rarete)), "la forme de « " + emplacement + " » n'a pas la couleur de sa rareté");
+                // La couleur relue du bloc repasse par l'espace de couleur linéaire : elle se compare au millième près, ce
+                // qui sépare toujours deux raretés.
+                var lue = (Vector4)bloc.GetColor("_BaseColor");
+                var attendue = (Vector4)seuil.CouleurDe(objet.Rarete);
+                Assert.That(Vector4.Distance(lue, attendue), Is.LessThan(1e-3f), "la forme de « " + emplacement + " » n'a pas la couleur de sa rareté : " + lue + " au lieu de " + attendue);
             }
             Assert.That(marchand.PlateauVisible, Is.True, "le plateau de l'étal ne se voit pas");
             controle.Placer(depart);
@@ -331,7 +335,8 @@ namespace Larsen.Tests
             Assert.That(carte.Visible, Is.True, "la carte ne se voit pas devant une place de l'étal");
             Assert.That(carte.DevantLEtal, Is.True, "la carte ne dit pas qu'elle décrit une place de l'étal");
             var lignes = carte.Texte.Split('\n');
-            Assert.That(lignes[0], Is.EqualTo(TextesDuButin.NomEtRarete(objet)), "la première ligne n'est pas le nom et la rareté de l'objet à vendre");
+            Assert.That(lignes[0], Is.EqualTo(TextesDuButin.NomEtRarete(objet, run.EstNouveau(objet))),
+                "la première ligne n'est pas le nom et la rareté de l'objet à vendre, marqué « nouveau » s'il n'avait jamais été vu");
             Assert.That(lignes[1], Is.EqualTo(prix + " cuivre"), "la deuxième ligne n'est pas le prix du fichier");
             Assert.That(lignes, Has.Length.LessThanOrEqualTo(7));
 

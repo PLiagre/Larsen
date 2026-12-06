@@ -76,7 +76,10 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   `workflow_dispatch` (`lot-pc.yml`) ; le runner répond toujours sur la PR,
   par un compte rendu ou une attente, et une attente est renvoyée au bout
   d'un quart d'heure. La variable `PC_ACTIF = non` le met en pause sans que
-  ce soit une panne.
+  ce soit une panne ; `CHAINE_ACTIVE = non` met tout le pilote en pause
+  (« RIEN — chaîne en pause »), `STUDIO_ACTIF = non` le studio, `TESTEUR_ACTIF = non` le testeur (la
+  démo part sans lui). La fenêtre
+  `pc\Disponibilite.cmd` les bascule.
 - **Le PC mène `[machines] pc` lots Unity à la fois, un par chantier**
   (`.atelier/chantiers/pc`, `pc-2`…). Le pilote nomme le chantier à l'envoi
   (la marque `envoye` le porte) et le lot le garde. Un chantier ne porte

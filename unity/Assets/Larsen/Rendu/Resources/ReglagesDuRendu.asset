@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13008e3dcc424191af0d7927e60462d3, type: 3}
+  m_Name: ReglagesDuRendu
+  m_EditorClassIdentifier:
+  epaisseurDuContour: 0.03
+  seuilDeLOmbre: 0.5
+  partDeLOmbre: 0.55
+  couleurDuContour: {r: 0.08, g: 0.1, b: 0.16, a: 1}
