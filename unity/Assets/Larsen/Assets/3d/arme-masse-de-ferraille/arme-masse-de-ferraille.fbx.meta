@@ -32,6 +32,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: MDF_CuirAnthracite
+    second: {fileID: 2100000, guid: 4fdf91098b43ada4a9ff81a083274a40, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: MDF_RouilleSombre
     second: {fileID: 2100000, guid: 44c9c26f2a2d8364aa686bf035f2afd2, type: 2}
   materials:
