@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Amulette_AcierGivreClair
+    second: {fileID: 2100000, guid: ca24db50acb19f142bd1f9c519877e70, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Amulette_CristalDiodeRare
     second: {fileID: 2100000, guid: ff7a36ec032e62a40b7f19467c2afd2b, type: 2}
   - first:

@@ -19,6 +19,14 @@
       ]
     },
     {
+      "nom": "Amulette_AcierGivreClair",
+      "couleur_rgb": [
+        0.5,
+        0.568,
+        0.66
+      ]
+    },
+    {
       "nom": "Amulette_CristalDiodeRare",
       "couleur_rgb": [
         0.3,
@@ -40,14 +48,6 @@
         0.065,
         0.075,
         0.095
-      ]
-    },
-    {
-      "nom": "Amulette_PatineVertDeGris",
-      "couleur_rgb": [
-        0.15,
-        0.28,
-        0.26
       ]
     }
   ],
