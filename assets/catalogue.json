@@ -2,6 +2,19 @@
   "version": 1,
   "assets": [
     {
+      "id": "arme-hache-du-grand-ampli",
+      "categorie": "3d",
+      "slot": "arme:hache-du-grand-ampli",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/armes/hache-du-grand-ampli/arme-hache-du-grand-ampli.fbx",
+        "unity/Assets/Larsen/Assets/3d/armes/hache-du-grand-ampli/arme-hache-du-grand-ampli.blend"
+      ],
+      "recette": "assets/recettes/arme-hache-du-grand-ampli",
+      "outil": "blender"
+    },
+    {
       "id": "decor-porte-arene",
       "categorie": "3d",
       "slot": "decor:porte-arene",
