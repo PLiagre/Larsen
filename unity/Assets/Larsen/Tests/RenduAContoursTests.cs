@@ -1,0 +1,572 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace Larsen.Tests
+{
+    // Garde le rendu à contours : l'asset livré se charge par `Resources` avec des chiffres valides, le tableau « Le rendu à
+    // contours » de docs/REGLES.md lui est égal case par case, le contour n'est pas dans la famille du danger, et
+    // `RenduAContours.Appliquer` pose ses chiffres en variables globales.
+    // Le rendu lui-même se juge sur une photo : une sphère à la matière à contours, éclairée de côté, rendue par une caméra
+    // dans une texture. Ses pixels sont le ton, l'ombre ou le contour, chacun présent ; le contour disparaît à une épaisseur
+    // nulle ; l'éclair blanc par `_BaseColor` fait monter la clarté du corps. Chaque jugement est une fonction pure, prouvée
+    // aussi sur un rendu qui n'en tient pas la promesse (le shader d'erreur d'URP, qui ignore `_BaseColor`).
+    public class RenduAContoursTests
+    {
+        public const string CHEMIN_DES_REGLAGES = "Assets/Larsen/Rendu/Resources/ReglagesDuRendu.asset";
+        const string TITRE_DE_LA_SECTION = "## Les modèles";
+        const string TITRE_DU_RENDU = "### Le rendu à contours";
+        const string SHADER_QUI_IGNORE_LA_COULEUR = "Hidden/Universal Render Pipeline/FallbackError";
+
+        // La photo : une couche que rien d'autre n'occupe, loin de la scène ouverte, sur un fond qu'aucun ton ne touche.
+        const int COUCHE = 31;
+        const int COTE_PX = 256;
+        static readonly Vector3 LIEU = new Vector3(4000f, 4000f, 4000f);
+        const float DISTANCE_M = 3f;
+        const float CHAMP_DEG = 30f;
+        static readonly Color FOND = new Color(0f, 1f, 0f, 1f);
+        // Le ton de la sphère : froid, loin du fond et du contour.
+        static readonly Color TON = new Color(0.3f, 0.45f, 0.7f, 1f);
+
+        // L'écart toléré entre un pixel et la couleur qu'il doit avoir, par composante, en linéaire sur 8 bits.
+        const float TOLERANCE_DU_PIXEL = 0.025f;
+        // Les parts des pixels du corps : presque tous sont l'une des trois couleurs, et chacune se voit.
+        const float PART_RECONNUE_MIN = 0.95f;
+        const float PART_DU_TON_MIN = 0.1f;
+        const float PART_DE_L_OMBRE_MIN = 0.1f;
+        const float PART_DU_CONTOUR_MIN = 0.02f;
+        // À une épaisseur nulle, le contour ne garde au plus que cette part de ce qu'il couvre à l'épaisseur livrée.
+        const float PART_DU_CONTOUR_SANS_EPAISSEUR_MAX = 0.2f;
+        // Le corps couvre au moins cette part de la photo, sans quoi rien n'a été rendu.
+        const float PART_DU_CORPS_MIN = 0.1f;
+        // De combien l'éclair doit faire monter la clarté moyenne du corps.
+        const float MONTEE_DE_L_ECLAIR_MIN = 0.1f;
+
+        static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
+
+        Light soleilDAvant;
+
+        [SetUp]
+        public void RetenirLaScene() => soleilDAvant = RenderSettings.sun;
+
+        [TearDown]
+        public void RendreLesReglagesLivres()
+        {
+            RenderSettings.sun = soleilDAvant;
+            Assert.That(RenduAContours.Appliquer(ReglagesLivres()), Is.True);
+        }
+
+        static ReglagesDuRendu ReglagesLivres()
+        {
+            var reglages = AssetDatabase.LoadAssetAtPath<ReglagesDuRendu>(CHEMIN_DES_REGLAGES);
+            Assert.That(reglages, Is.Not.Null, "les réglages du rendu ne sont pas à " + CHEMIN_DES_REGLAGES);
+            return reglages;
+        }
+
+        static void SurUneCopie(Action<ReglagesDuRendu> faire)
+        {
+            var copie = Object.Instantiate(ReglagesLivres());
+            try
+            {
+                faire(copie);
+            }
+            finally
+            {
+                Object.DestroyImmediate(copie);
+            }
+        }
+
+        [Test]
+        public void LAssetLivreSeChargeParResourcesEtParAssetDatabase()
+        {
+            var parResources = Resources.Load<ReglagesDuRendu>(RenduAContours.CHEMIN_DANS_RESOURCES);
+            Assert.That(parResources, Is.Not.Null, "Resources ne trouve rien à « " + RenduAContours.CHEMIN_DANS_RESOURCES + " » : le jeu ne poserait aucun réglage");
+            Assert.That(AssetDatabase.GetAssetPath(parResources), Is.EqualTo(CHEMIN_DES_REGLAGES));
+            Assert.That(Shader.Find(RenduAContours.NOM_DU_SHADER), Is.Not.Null, "le shader « " + RenduAContours.NOM_DU_SHADER + " » est introuvable");
+        }
+
+        [Test]
+        public void LesChiffresLivresSontValides()
+        {
+            var fautes = ReglagesLivres().Fautes();
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+        }
+
+        [Test]
+        public void ChaqueChiffreFauxEstVuEtNomme()
+        {
+            SurUneCopie(c =>
+            {
+                c.epaisseurDuContour = 0;
+                c.seuilDeLOmbre = 1;
+                c.partDeLOmbre = 0;
+                c.couleurDuContour = new Color(0.1f, 0.1f, 0.2f, 0.5f);
+                var fautes = c.Fautes();
+                Assert.That(fautes.Select(f => f.Substring(0, f.IndexOf(' '))), Is.EquivalentTo(new[] { "epaisseurDuContour", "seuilDeLOmbre", "partDeLOmbre", "couleurDuContour" }), string.Join("\n", fautes));
+            });
+            SurUneCopie(c =>
+            {
+                c.seuilDeLOmbre = 0;
+                c.partDeLOmbre = 1;
+                Assert.That(c.Fautes(), Has.Count.EqualTo(2), string.Join("\n", c.Fautes()));
+            });
+        }
+
+        // Le tableau du rendu, lu dans docs/REGLES.md : le texte de la sous-section, qui échoue si elle manque.
+        static string TexteDuRendu()
+        {
+            string chemin = Path.Combine(Application.dataPath, "..", "..", "docs", "REGLES.md");
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = ReglesDuHerosTests.Section(File.ReadAllText(chemin), TITRE_DE_LA_SECTION);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DE_LA_SECTION + " »");
+            string sousSection = ReglesDuHerosTests.SousSection(section, TITRE_DU_RENDU);
+            Assert.That(sousSection, Is.Not.Null, "la section « " + TITRE_DE_LA_SECTION + " » n'a pas de sous-section « " + TITRE_DU_RENDU + " »");
+            return sousSection;
+        }
+
+        [Test]
+        public void LeTableauDuRenduEstEgalALAsset()
+        {
+            var tableau = ReglesDuHerosTests.Tableau(TexteDuRendu());
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau (| réglage | `champ` | valeur |) dans « Le rendu à contours » : le contrôle ne prouve rien");
+            var champs = ReglesDeLAmbianceTests.ChampsDeLAmbiance(ReglagesLivres());
+            Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "epaisseurDuContour", "seuilDeLOmbre", "partDeLOmbre", "couleurDuContour" }));
+
+            var fautes = ReglesDeLAmbianceTests.Fautes(tableau, champs);
+            Assert.That(fautes, Is.Empty, "le tableau de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        [Test]
+        public void UneLigneRetireeEtUneValeurChangeeDuTableauSontVues()
+        {
+            string texte = TexteDuRendu();
+            var champs = ReglesDeLAmbianceTests.ChampsDeLAmbiance(ReglagesLivres());
+
+            string sans = string.Join("\n", texte.Split('\n').Where(l => !(l.StartsWith("|") && l.Contains("`partDeLOmbre`"))));
+            Assert.That(sans, Is.Not.EqualTo(texte), "la ligne de `partDeLOmbre` n'est pas dans le tableau : l'essai ne prouve rien");
+            var fautesSans = ReglesDeLAmbianceTests.Fautes(ReglesDuHerosTests.Tableau(sans), champs);
+            Assert.That(fautesSans, Has.Count.EqualTo(1), string.Join("\n", fautesSans));
+            Assert.That(fautesSans[0], Does.StartWith("partDeLOmbre :"));
+
+            string autre = string.Join("\n", texte.Split('\n').Select(l => l.StartsWith("|") && l.Contains("`epaisseurDuContour`") ? "| épaisseur du contour | `epaisseurDuContour` | 0,05 m |" : l));
+            Assert.That(autre, Is.Not.EqualTo(texte), "la ligne de `epaisseurDuContour` n'est pas dans le tableau : l'essai ne prouve rien");
+            var fautesAutre = ReglesDeLAmbianceTests.Fautes(ReglesDuHerosTests.Tableau(autre), champs);
+            Assert.That(fautesAutre, Has.Count.EqualTo(1), string.Join("\n", fautesAutre));
+            Assert.That(fautesAutre[0], Does.StartWith("epaisseurDuContour :"));
+
+            string couleur = string.Join("\n", texte.Split('\n').Select(l => l.StartsWith("|") && l.Contains("`couleurDuContour`") ? "| couleur du contour | `couleurDuContour` | (0,08 ; 0,1 ; 0,3) |" : l));
+            var fautesCouleur = ReglesDeLAmbianceTests.Fautes(ReglesDuHerosTests.Tableau(couleur), champs);
+            Assert.That(fautesCouleur, Has.Count.EqualTo(1), string.Join("\n", fautesCouleur));
+            Assert.That(fautesCouleur[0], Does.StartWith("couleurDuContour :"));
+        }
+
+        [Test]
+        public void UnAssetDontUneValeurChangeEstVu()
+        {
+            var tableau = ReglesDuHerosTests.Tableau(TexteDuRendu());
+            SurUneCopie(c =>
+            {
+                c.seuilDeLOmbre += 0.1f;
+                c.couleurDuContour = new Color(0.2f, c.couleurDuContour.g, c.couleurDuContour.b, 1f);
+                var fautes = ReglesDeLAmbianceTests.Fautes(tableau, ReglesDeLAmbianceTests.ChampsDeLAmbiance(c));
+                Assert.That(fautes.Select(f => f.Substring(0, f.IndexOf(' '))), Is.EquivalentTo(new[] { "seuilDeLOmbre", "couleurDuContour" }), string.Join("\n", fautes));
+            });
+        }
+
+        [Test]
+        public void LeContourNEstPasDansLaFamilleDuDanger()
+        {
+            var danger = CouleurDuDangerTests.CouleurDuDanger();
+            var couleurs = CouleurDuDangerTests.CouleursDuReglage(CHEMIN_DES_REGLAGES).ToList();
+            Assert.That(couleurs.Select(c => c.ou), Has.Some.Contains("couleurDuContour"), "la couleur du contour n'est pas lue : le contrôle ne prouve rien");
+            var fautes = CouleurDuDangerTests.Fautes(couleurs, danger);
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+
+            // L'ombre garde la teinte du ton qu'elle assombrit : la couleur du danger, assombrie de la part livrée, s'y lit encore.
+            var ombreDuDanger = new Color(danger.r * ReglagesLivres().partDeLOmbre, danger.g * ReglagesLivres().partDeLOmbre, danger.b * ReglagesLivres().partDeLOmbre, 1f);
+            Assert.That(CouleurDuDangerTests.DansLaFamilleDuDanger(ombreDuDanger, danger), Is.True, "l'ombre d'un ton du danger ne s'y lit plus : le contrôle des tons ne verrait rien");
+        }
+
+        [Test]
+        public void UnContourOrangeEstVu()
+        {
+            var danger = CouleurDuDangerTests.CouleurDuDanger();
+            SurUneCopie(c =>
+            {
+                c.couleurDuContour = new Color(0.95f, 0.4f, 0.1f, 1f);
+                var fautes = CouleurDuDangerTests.Fautes(new[] { ("couleurDuContour", c.couleurDuContour) }, danger);
+                Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            });
+        }
+
+        [Test]
+        public void AppliquerPoseLesChiffresEnVariablesGlobales()
+        {
+            Assert.That(RenduAContours.Appliquer(ReglagesLivres()), Is.True);
+            DesGlobalesEgalesA(ReglagesLivres());
+
+            SurUneCopie(c =>
+            {
+                c.epaisseurDuContour = 0.07f;
+                c.seuilDeLOmbre = 0.3f;
+                c.partDeLOmbre = 0.2f;
+                c.couleurDuContour = new Color(0.2f, 0.3f, 0.4f, 1f);
+                Assert.That(RenduAContours.Appliquer(c), Is.True);
+                DesGlobalesEgalesA(c);
+            });
+        }
+
+        [Test]
+        public void DesReglagesNulsNeChangentRienEtLeJournalLeDit()
+        {
+            Assert.That(RenduAContours.Appliquer(ReglagesLivres()), Is.True);
+            LogAssert.Expect(LogType.Error, new Regex("RENDU"));
+            Assert.That(RenduAContours.Appliquer(null), Is.False);
+            DesGlobalesEgalesA(ReglagesLivres());
+        }
+
+        static void DesGlobalesEgalesA(ReglagesDuRendu r)
+        {
+            Assert.That(Shader.GetGlobalFloat(RenduAContours.EPAISSEUR_DU_CONTOUR), Is.EqualTo(r.epaisseurDuContour).Within(1e-6), "épaisseur du contour");
+            Assert.That(Shader.GetGlobalFloat(RenduAContours.SEUIL_DE_L_OMBRE), Is.EqualTo(r.seuilDeLOmbre).Within(1e-6), "seuil de l'ombre");
+            Assert.That(Shader.GetGlobalFloat(RenduAContours.PART_DE_L_OMBRE), Is.EqualTo(r.partDeLOmbre).Within(1e-6), "part de l'ombre");
+            var lue = Shader.GetGlobalColor(RenduAContours.COULEUR_DU_CONTOUR);
+            var voulue = QualitySettings.activeColorSpace == ColorSpace.Linear ? r.couleurDuContour.linear : r.couleurDuContour;
+            Assert.That(new[] { lue.r, lue.g, lue.b }, Is.EqualTo(new[] { voulue.r, voulue.g, voulue.b }).Within(1e-4), "couleur du contour");
+        }
+
+        // ---- Les modèles acceptés ----
+
+        // Chaque fichier FBX des dossiers de `Modeles/` que le contrôle accepte.
+        static List<string> FichiersDesModelesAcceptes()
+        {
+            var dossiers = ControleDesModeles.DossiersDeModeles().Where(d => ControleDesModeles.ControlerLeDossier(d).Accepte).ToList();
+            Assert.That(dossiers, Is.Not.Empty, "aucun modèle accepté : le contrôle ne prouve rien");
+            return dossiers.SelectMany(d => Directory.GetFiles(d, "*.fbx").Select(f => f.Replace('\\', '/'))).ToList();
+        }
+
+        [Test]
+        public void ChaqueRenduDUnModeleAcceptePorteLaMatiereAContours()
+        {
+            int rendus = 0;
+            foreach (var fichier in FichiersDesModelesAcceptes())
+            {
+                var modele = AssetDatabase.LoadAssetAtPath<GameObject>(fichier);
+                Assert.That(modele, Is.Not.Null, fichier + " ne se charge pas");
+                foreach (var rendu in modele.GetComponentsInChildren<Renderer>(true))
+                {
+                    rendus++;
+                    foreach (var matiere in rendu.sharedMaterials)
+                        Assert.That(matiere != null ? matiere.shader.name : "aucune", Is.EqualTo(RenduAContours.NOM_DU_SHADER), fichier + " : " + rendu.name);
+                }
+                Assert.That(ControleDesModeles.FautesDuRendu(modele), Is.Empty, fichier);
+            }
+            Assert.That(rendus, Is.GreaterThan(0), "aucun rendu dans les modèles acceptés : le contrôle ne prouve rien");
+        }
+
+        [Test]
+        public void UnRenduALaMatiereLitEstVu()
+        {
+            var corps = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(ModelesTests.CORPS_DU_TEMOIN));
+            var lit = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            try
+            {
+                Assert.That(ControleDesModeles.FautesDuRendu(corps), Is.Empty, "le corps du témoin est refusé tel quel");
+                var rendu = corps.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                rendu.sharedMaterials = rendu.sharedMaterials.Select(_ => lit).ToArray();
+                var fautes = ControleDesModeles.FautesDuRendu(corps);
+                Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+                Assert.That(fautes[0], Does.Contain(rendu.name));
+
+                rendu.sharedMaterials = new Material[] { null };
+                Assert.That(ControleDesModeles.FautesDuRendu(corps), Has.Count.EqualTo(1), "une case de matière vide passe");
+            }
+            finally
+            {
+                Object.DestroyImmediate(corps);
+                Object.DestroyImmediate(lit);
+            }
+        }
+
+        [Test]
+        public void LesTonsDesModelesAcceptesEtLeurOmbreNeSontPasDansLaFamilleDuDanger()
+        {
+            float part = ReglagesLivres().partDeLOmbre;
+            var tons = new List<(string ou, Color couleur)>();
+            foreach (var fichier in FichiersDesModelesAcceptes())
+                foreach (var rendu in AssetDatabase.LoadAssetAtPath<GameObject>(fichier).GetComponentsInChildren<Renderer>(true))
+                    foreach (var matiere in rendu.sharedMaterials.Where(m => m != null))
+                    {
+                        var ton = matiere.GetColor(COULEUR);
+                        tons.Add((fichier + " " + matiere.name, ton));
+                        tons.Add((fichier + " " + matiere.name + " à l'ombre", Fois(ton, part)));
+                    }
+            Assert.That(tons, Is.Not.Empty, "aucun ton lu dans les modèles acceptés : le contrôle ne prouve rien");
+            var danger = CouleurDuDangerTests.CouleurDuDanger();
+            var fautes = CouleurDuDangerTests.Fautes(tons, danger);
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+
+            var orange = tons.Select(t => (t.ou, couleur: danger)).ToList();
+            Assert.That(CouleurDuDangerTests.Fautes(orange, danger), Has.Count.EqualTo(tons.Count), "un modèle peint du danger n'est pas vu");
+        }
+
+        // ---- La photo ----
+
+        // Ce que la photo montre : ses pixels, en linéaire, et le fond sur lequel ils se lisent.
+        public sealed class Photo
+        {
+            public Color[] pixels;
+            public Color fond;
+            public IEnumerable<Color> Corps => pixels.Where(p => !Proche(p, fond));
+        }
+
+        static bool Proche(Color a, Color b) =>
+            Mathf.Abs(a.r - b.r) <= TOLERANCE_DU_PIXEL && Mathf.Abs(a.g - b.g) <= TOLERANCE_DU_PIXEL && Mathf.Abs(a.b - b.b) <= TOLERANCE_DU_PIXEL;
+
+        static float Clarte(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+
+        static Color Fois(Color c, float part) => new Color(c.r * part, c.g * part, c.b * part, 1f);
+
+        // Rend une sphère de `matiere`, éclairée de côté par une lumière principale qui porte des ombres, avec `bloc` sur son
+        // rendu s'il est donné et les réglages `reglages` posés. Tout ce qui est posé est détruit avant de rendre la main.
+        static Photo Photographier(Material matiere, MaterialPropertyBlock bloc, ReglagesDuRendu reglages)
+        {
+            Assert.That(RenduAContours.Appliquer(reglages), Is.True);
+            var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            var lumiere = new GameObject("Lumière de l'essai du rendu", typeof(Light));
+            var objetCamera = new GameObject("Caméra de l'essai du rendu", typeof(Camera));
+            var cible = new RenderTexture(COTE_PX, COTE_PX, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var image = new Texture2D(COTE_PX, COTE_PX, TextureFormat.RGBA32, false, true);
+            var actifDAvant = RenderTexture.active;
+            try
+            {
+                sphere.layer = COUCHE;
+                sphere.transform.position = LIEU;
+                var rendu = sphere.GetComponent<MeshRenderer>();
+                rendu.sharedMaterial = matiere;
+                rendu.shadowCastingMode = ShadowCastingMode.On;
+                rendu.receiveShadows = true;
+                rendu.SetPropertyBlock(bloc);
+
+                // La lumière va de la gauche vers la droite de la photo : la moitié gauche de la sphère est éclairée.
+                var l = lumiere.GetComponent<Light>();
+                l.type = LightType.Directional;
+                l.shadows = LightShadows.Hard;
+                l.intensity = 1f;
+                l.color = Color.white;
+                lumiere.transform.rotation = Quaternion.LookRotation(Vector3.right + Vector3.forward * 0.2f);
+                RenderSettings.sun = l;
+
+                var camera = objetCamera.GetComponent<Camera>();
+                camera.cullingMask = 1 << COUCHE;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = FOND;
+                camera.fieldOfView = CHAMP_DEG;
+                camera.nearClipPlane = 0.1f;
+                camera.farClipPlane = 20f;
+                camera.allowMSAA = false;
+                camera.allowHDR = false;
+                objetCamera.transform.SetPositionAndRotation(LIEU - Vector3.forward * DISTANCE_M, Quaternion.identity);
+
+                RenderPipeline.SubmitRenderRequest(camera, new UniversalRenderPipeline.SingleCameraRequest { destination = cible });
+                RenderTexture.active = cible;
+                image.ReadPixels(new Rect(0, 0, COTE_PX, COTE_PX), 0, 0);
+                image.Apply();
+                return new Photo { pixels = image.GetPixels(), fond = FOND };
+            }
+            finally
+            {
+                RenderTexture.active = actifDAvant;
+                Object.DestroyImmediate(image);
+                cible.Release();
+                Object.DestroyImmediate(cible);
+                Object.DestroyImmediate(objetCamera);
+                Object.DestroyImmediate(lumiere);
+                Object.DestroyImmediate(sphere);
+            }
+        }
+
+        static Material MatiereAContours(Color ton)
+        {
+            var shader = Shader.Find(RenduAContours.NOM_DU_SHADER);
+            Assert.That(shader, Is.Not.Null, "le shader « " + RenduAContours.NOM_DU_SHADER + " » est introuvable");
+            Assert.That(shader.isSupported, Is.True, "le shader « " + RenduAContours.NOM_DU_SHADER + " » ne se compile pas sur cette machine");
+            var matiere = new Material(shader);
+            matiere.SetColor(COULEUR, ton);
+            return matiere;
+        }
+
+        static MaterialPropertyBlock EclairBlanc()
+        {
+            var bloc = new MaterialPropertyBlock();
+            bloc.SetColor(COULEUR, Color.white);
+            return bloc;
+        }
+
+        // Le compte des pixels du corps : ceux du ton, de l'ombre, du contour, et le total.
+        public static (int ton, int ombre, int contour, int corps) Compter(Photo photo, Color ton, float partDeLOmbre, Color contour)
+        {
+            Color tonLineaire = ton.linear, ombre = Fois(ton.linear, partDeLOmbre), contourLineaire = contour.linear;
+            int nTon = 0, nOmbre = 0, nContour = 0, nCorps = 0;
+            foreach (var p in photo.Corps)
+            {
+                nCorps++;
+                if (Proche(p, tonLineaire)) nTon++;
+                else if (Proche(p, ombre)) nOmbre++;
+                else if (Proche(p, contourLineaire)) nContour++;
+            }
+            return (nTon, nOmbre, nContour, nCorps);
+        }
+
+        // Les couleurs du corps qui ne sont ni le ton, ni l'ombre, ni le contour, les plus nombreuses d'abord : ce qu'un
+        // échec montre.
+        static string Inconnues(Photo photo, Color ton, float partDeLOmbre, Color contour)
+        {
+            Color tonLineaire = ton.linear, ombre = Fois(ton.linear, partDeLOmbre), contourLineaire = contour.linear;
+            var inconnues = photo.Corps
+                .Where(p => !Proche(p, tonLineaire) && !Proche(p, ombre) && !Proche(p, contourLineaire))
+                .GroupBy(p => (Mathf.RoundToInt(p.r * 255), Mathf.RoundToInt(p.g * 255), Mathf.RoundToInt(p.b * 255)))
+                .OrderByDescending(g => g.Count())
+                .Take(5)
+                .Select(g => g.Key + " × " + g.Count());
+            return "attendus (sur 255) : ton " + Octets(tonLineaire) + ", ombre " + Octets(ombre) + ", contour " + Octets(contourLineaire)
+                + " ; autres : " + string.Join(", ", inconnues);
+        }
+
+        static string Octets(Color c) => (Mathf.RoundToInt(c.r * 255), Mathf.RoundToInt(c.g * 255), Mathf.RoundToInt(c.b * 255)).ToString();
+
+        // Ce que la photo dit de faux face à la promesse des deux tons et du contour ; vide si elle la tient.
+        public static List<string> FautesDesDeuxTons((int ton, int ombre, int contour, int corps) compte, int pixels)
+        {
+            var fautes = new List<string>();
+            if (compte.corps < PART_DU_CORPS_MIN * pixels)
+            {
+                fautes.Add("le corps couvre " + compte.corps + " pixels sur " + pixels + " : rien n'a été rendu, la photo ne prouve rien");
+                return fautes;
+            }
+            float corps = compte.corps;
+            float reconnus = (compte.ton + compte.ombre + compte.contour) / corps;
+            if (reconnus < PART_RECONNUE_MIN) fautes.Add("seuls " + (reconnus * 100).ToString("0.#") + " % des pixels du corps sont le ton, l'ombre ou le contour : le rendu nuance");
+            if (compte.ton / corps < PART_DU_TON_MIN) fautes.Add("le ton couvre " + (compte.ton / corps * 100).ToString("0.#") + " % du corps");
+            if (compte.ombre / corps < PART_DE_L_OMBRE_MIN) fautes.Add("l'ombre couvre " + (compte.ombre / corps * 100).ToString("0.#") + " % du corps");
+            if (compte.contour / corps < PART_DU_CONTOUR_MIN) fautes.Add("le contour couvre " + (compte.contour / corps * 100).ToString("0.#") + " % du corps");
+            return fautes;
+        }
+
+        // Ce que l'éclair dit de faux : il doit faire monter la clarté moyenne du corps, et le corps doit avoir été rendu.
+        public static List<string> FautesDeLEclair(Photo avant, Photo apres)
+        {
+            var fautes = new List<string>();
+            var corpsAvant = avant.Corps.ToList();
+            var corpsApres = apres.Corps.ToList();
+            if (corpsAvant.Count < PART_DU_CORPS_MIN * avant.pixels.Length || corpsApres.Count < PART_DU_CORPS_MIN * apres.pixels.Length)
+            {
+                fautes.Add("le corps n'est pas rendu : la photo ne prouve rien");
+                return fautes;
+            }
+            float montee = corpsApres.Average(Clarte) - corpsAvant.Average(Clarte);
+            if (montee < MONTEE_DE_L_ECLAIR_MIN)
+                fautes.Add("l'éclair fait monter la clarté du corps de " + montee.ToString("0.###") + ", il faut au moins " + MONTEE_DE_L_ECLAIR_MIN);
+            return fautes;
+        }
+
+        [Test]
+        public void LeModeleSePeintEnDeuxTonsEtUnContour()
+        {
+            var reglages = ReglagesLivres();
+            var matiere = MatiereAContours(TON);
+            try
+            {
+                var photo = Photographier(matiere, null, reglages);
+                var compte = Compter(photo, TON, reglages.partDeLOmbre, reglages.couleurDuContour);
+                var fautes = FautesDesDeuxTons(compte, photo.pixels.Length);
+                Assert.That(fautes, Is.Empty, string.Join("\n", fautes) + "\n(ton " + compte.ton + ", ombre " + compte.ombre + ", contour " + compte.contour + ", corps " + compte.corps + ")\n"
+                    + Inconnues(photo, TON, reglages.partDeLOmbre, reglages.couleurDuContour));
+            }
+            finally
+            {
+                Object.DestroyImmediate(matiere);
+            }
+        }
+
+        [Test]
+        public void UnRenduQuiNuanceOuSansContourEstVu()
+        {
+            var reglages = ReglagesLivres();
+            var matiere = MatiereAContours(TON);
+            var lisse = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            try
+            {
+                lisse.SetColor(COULEUR, TON);
+                var photoLisse = Photographier(lisse, null, reglages);
+                Assert.That(FautesDesDeuxTons(Compter(photoLisse, TON, reglages.partDeLOmbre, reglages.couleurDuContour), photoLisse.pixels.Length), Is.Not.Empty, "un rendu Lit passe pour un rendu à contours");
+
+                SurUneCopie(sansContour =>
+                {
+                    sansContour.epaisseurDuContour = 0;
+                    var photo = Photographier(matiere, null, sansContour);
+                    var compte = Compter(photo, TON, reglages.partDeLOmbre, reglages.couleurDuContour);
+                    Assert.That(FautesDesDeuxTons(compte, photo.pixels.Length), Has.Some.StartWith("le contour couvre"), "un contour d'épaisseur nulle passe");
+
+                    var livre = Compter(Photographier(matiere, null, reglages), TON, reglages.partDeLOmbre, reglages.couleurDuContour);
+                    Assert.That(compte.contour, Is.LessThanOrEqualTo(PART_DU_CONTOUR_SANS_EPAISSEUR_MAX * livre.contour), "le contour ne suit pas son épaisseur : " + compte.contour + " pixels à 0 m, " + livre.contour + " à l'épaisseur livrée");
+                });
+
+                Assert.That(FautesDesDeuxTons((0, 0, 0, 10), COTE_PX * COTE_PX), Has.Some.Contains("rien n'a été rendu"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(matiere);
+                Object.DestroyImmediate(lisse);
+            }
+        }
+
+        [Test]
+        public void LEclairBlancSePeint()
+        {
+            var reglages = ReglagesLivres();
+            var matiere = MatiereAContours(TON);
+            try
+            {
+                var avant = Photographier(matiere, null, reglages);
+                var apres = Photographier(matiere, EclairBlanc(), reglages);
+                var fautes = FautesDeLEclair(avant, apres);
+                Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+            }
+            finally
+            {
+                Object.DestroyImmediate(matiere);
+            }
+        }
+
+        [Test]
+        public void UnShaderQuiIgnoreLaCouleurNeSEclairePas()
+        {
+            var shader = Shader.Find(SHADER_QUI_IGNORE_LA_COULEUR);
+            Assert.That(shader, Is.Not.Null, "le shader « " + SHADER_QUI_IGNORE_LA_COULEUR + " » est introuvable : l'essai ne prouve rien");
+            var matiere = new Material(shader);
+            try
+            {
+                var avant = Photographier(matiere, null, ReglagesLivres());
+                var apres = Photographier(matiere, EclairBlanc(), ReglagesLivres());
+                Assert.That(avant.Corps.Count(), Is.GreaterThan(PART_DU_CORPS_MIN * avant.pixels.Length), "le shader d'erreur n'est pas rendu : l'essai ne prouve rien");
+                Assert.That(FautesDeLEclair(avant, apres), Has.Some.StartWith("l'éclair fait monter"), "un shader qui ignore _BaseColor passe pour éclairé");
+            }
+            finally
+            {
+                Object.DestroyImmediate(matiere);
+            }
+            var vide = new Photo { pixels = Enumerable.Repeat(FOND, 16).ToArray(), fond = FOND };
+            Assert.That(FautesDeLEclair(vide, vide), Has.Some.Contains("ne prouve rien"));
+        }
+    }
+}

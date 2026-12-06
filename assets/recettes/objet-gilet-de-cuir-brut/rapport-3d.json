@@ -1,0 +1,72 @@
+{
+  "triangles": 2406,
+  "sommets": 1321,
+  "maillages": 5,
+  "dimensions_m": [
+    0.5318,
+    0.3421,
+    0.65
+  ],
+  "pivot_z_min_m": 0.0,
+  "uv_present": true,
+  "materiaux": [
+    {
+      "nom": "Mat_AcierClairBoucles",
+      "couleur_rgb": [
+        0.46,
+        0.51,
+        0.565
+      ]
+    },
+    {
+      "nom": "Mat_CoutureCuirClair",
+      "couleur_rgb": [
+        0.22,
+        0.2,
+        0.18
+      ]
+    },
+    {
+      "nom": "Mat_CuirBrutArdoise",
+      "couleur_rgb": [
+        0.115,
+        0.098,
+        0.086
+      ]
+    },
+    {
+      "nom": "Mat_CuirSombreSangles",
+      "couleur_rgb": [
+        0.048,
+        0.05,
+        0.056
+      ]
+    },
+    {
+      "nom": "Mat_FerForgeFroid",
+      "couleur_rgb": [
+        0.115,
+        0.132,
+        0.155
+      ]
+    },
+    {
+      "nom": "Mat_LisereCommunGlacier",
+      "couleur_rgb": [
+        0.485,
+        0.612,
+        0.755
+      ]
+    },
+    {
+      "nom": "Mat_ToleAcierFroid",
+      "couleur_rgb": [
+        0.24,
+        0.278,
+        0.325
+      ]
+    }
+  ],
+  "os": 0,
+  "animations": []
+}

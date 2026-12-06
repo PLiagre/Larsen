@@ -93,7 +93,7 @@ namespace Larsen.Captures
             if (salle.Cercle == null || !salle.Cercle.enabled) throw new InvalidOperationException("le cercle de départ ne se voit pas");
             foreach (var entree in salle.entrees)
                 if (entree.GetComponentsInChildren<Renderer>().Length != 1) throw new InvalidOperationException("l'entrée " + entree.name + " n'a pas son repère");
-            if (porte.Ouverte || !porte.GetComponent<Renderer>().enabled) throw new InvalidOperationException("la porte n'est pas fermée au départ");
+            if (porte.Ouverte || !SeVoitFermee(porte)) throw new InvalidOperationException("la porte n'est pas fermée au départ");
             var mannequin = Retrouver<Mannequin>();
             if (mannequin.Ecrit != Mannequin.NOM || mannequin.Toile == null || !mannequin.Toile.enabled)
                 throw new InvalidOperationException("le mannequin ne porte pas son nom au départ : « " + mannequin.Ecrit + " »");
@@ -383,7 +383,7 @@ namespace Larsen.Captures
 
             if (salle.Etat != EtatDeLaSalle.Nettoyee) throw new InvalidOperationException("tous les ennemis tombés, la salle n'est pas nettoyée : " + salle.Etat);
             if (salle.VaguesParties != salle.NombreDeVagues) throw new InvalidOperationException("la salle est nettoyée sans que toutes ses vagues soient parties");
-            if (!porte.Ouverte || porte.GetComponent<Renderer>().enabled || porte.GetComponent<Collider>().enabled) throw new InvalidOperationException("la porte ne s'est pas ouverte");
+            if (!porte.Ouverte || porte.GetComponentsInChildren<Renderer>(true).Any(r => r.enabled) || porte.GetComponent<Collider>().enabled) throw new InvalidOperationException("la porte ne s'est pas ouverte : un rendu de la porte, son modèle compris, est allumé, ou son corps l'est");
             camera.transform.position = -camera.transform.forward * DISTANCE_DE_L_ARENE_M;
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
@@ -515,6 +515,16 @@ namespace Larsen.Captures
             bool surUnCote = (Mathf.Abs(p.x - r.xMin) < TOLERANCE_PX || Mathf.Abs(p.x - r.xMax) < TOLERANCE_PX) && p.y >= r.yMin - TOLERANCE_PX && p.y <= r.yMax + TOLERANCE_PX;
             bool surLeHautOuLeBas = (Mathf.Abs(p.y - r.yMin) < TOLERANCE_PX || Mathf.Abs(p.y - r.yMax) < TOLERANCE_PX) && p.x >= r.xMin - TOLERANCE_PX && p.x <= r.xMax + TOLERANCE_PX;
             return surUnCote || surLeHautOuLeBas;
+        }
+
+        // Fermée, la porte se voit par son rendu propre, ou, quand un modèle la montre à la place de son pan de mur
+        // (`FormeSimpleCachee`), par un rendu allumé sous ce modèle.
+        static bool SeVoitFermee(Porte porte)
+        {
+            if (porte.TryGetComponent<Renderer>(out var propre) && propre.enabled) return true;
+            if (!porte.FormeSimpleCachee) return false;
+            var modele = porte.transform.Find(HabilleurStudio.NOM_MODELE);
+            return modele != null && modele.GetComponentsInChildren<Renderer>().Any(r => r.enabled);
         }
 
         static T Retrouver<T>() where T : Object

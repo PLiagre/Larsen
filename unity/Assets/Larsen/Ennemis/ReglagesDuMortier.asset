@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc32514910b4445584df523624a9f9d9, type: 3}
+  m_Name: ReglagesDuMortier
+  m_EditorClassIdentifier:
+  type: mortier
+  nomALEcran: le mortier
+  porteeDEveil: 4
+  vitesseDApproche: 2
+  porteeDeDeclenchement: 8
+  tempsDAnnonce: 3
+  periodeDuMotif: 4
+  tempsDuMotif:
+  - 2
+  avanceDuDepart: 0
+  formeDeLaZone: 0
+  rayonDeLaZone: 2
+  avanceeDeLaZone: 7
+  longueurDeLaZone: 0
+  largeurDeLaZone: 0
+  degatsDuCoup: 1
+  tempsDeRecuperation: 4
+  pointsDeVie: 40
+  degatsDuRenvoi: 20
+  tempsDEtourdissement: 4
+  tempsAvantLeRetour: 4
+  dureeDeLEclair: 0.15
+  hauteurDeLaZone: 0.03
+  epaisseurDuContour: 0.08
+  segmentsDeLaZone: 64
+  rayonDuTrait: 0
+  rayonDuCorps: 0.6
+  hauteurDuCorps: 1.6
+  silhouette:
+  - forme: 3
+    position: {x: -0.85, y: -0.55, z: 0}
+    taille: {x: 0.45, y: 0.5, z: 1.5}
+    rotation: {x: 0, y: 0, z: 0}
+  - forme: 3
+    position: {x: 0.85, y: -0.55, z: 0}
+    taille: {x: 0.45, y: 0.5, z: 1.5}
+    rotation: {x: 0, y: 0, z: 0}
+  - forme: 3
+    position: {x: 0, y: -0.55, z: 0}
+    taille: {x: 1.3, y: 0.3, z: 0.4}
+    rotation: {x: 0, y: 0, z: 0}
+  - forme: 2
+    position: {x: 0, y: 0.2, z: 0.2}
+    taille: {x: 0.4, y: 0.55, z: 0.4}
+    rotation: {x: 25, y: 0, z: 0}
+  - forme: 2
+    position: {x: 0, y: 0.7, z: 0.43}
+    taille: {x: 0.7, y: 0.06, z: 0.7}
+    rotation: {x: 25, y: 0, z: 0}
+  frequenceDuSon: 110
+  rapportDuPartielDuSon: 2
+  dureeDuSon: 0.3
+  volumeDuSon: 0.4

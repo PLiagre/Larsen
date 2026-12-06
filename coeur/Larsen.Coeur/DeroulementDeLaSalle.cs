@@ -40,6 +40,9 @@ namespace Larsen.Coeur
     /// <item>La salle s'ouvre sur un temps (<see cref="Ouvrir"/>) ; avant, rien ne part.</item>
     /// <item>Une vague part la première des deux fois où ses temps sont passés depuis le départ de la
     /// précédente (depuis l'ouverture pour la première), ou où il reste assez peu d'ennemis.</item>
+    /// <item>Sous la contrainte du délai des vagues, les temps de chaque vague sauf la première sont
+    /// multipliés par <see cref="FacteurDeDelai"/> et arrondis au temps supérieur (jamais sous 1, 0 reste 0) ;
+    /// la première garde les siens, et le seuil d'ennemis restants ne change pas. Sans facteur, il vaut 1.</item>
     /// <item>Partie par ses temps, elle garde le temps où elle devait partir, même lue en retard : le
     /// délai de la suivante se compte depuis lui. Partie par les ennemis restants, elle part au temps lu.</item>
     /// <item>Les ennemis d'une vague qui part comptent aussitôt parmi les restants.</item>
@@ -82,14 +85,31 @@ namespace Larsen.Coeur
                 return -1;
             }
             Vague vague = _salle.Vagues[VaguesParties];
-            return vague.TempsApres >= 0 ? ReferenceDeLaProchaine() + vague.TempsApres : -1;
+            return vague.TempsApres >= 0 ? ReferenceDeLaProchaine() + DelaiDeLaProchaine(vague) : -1;
         }
+
+        // Le délai de la vague : plein pour la première, pressé par le facteur pour les autres.
+        private int DelaiDeLaProchaine(Vague vague) => VaguesParties == 0 ? vague.TempsApres : ChiffresDesContraintes.DelaiPresse(vague.TempsApres, FacteurDeDelai);
 
         private long ReferenceDeLaProchaine() => VaguesParties == 0 ? TempsDOuverture : TempsDuDernierDepart;
 
-        public DeroulementDeLaSalle(Salle salle)
+        /// <summary>Le facteur qui presse le délai de chaque vague sauf la première ; 1 sans contrainte.</summary>
+        public decimal FacteurDeDelai { get; }
+
+        public DeroulementDeLaSalle(Salle salle) : this(salle, 1m)
+        {
+        }
+
+        /// <summary>
+        /// Une salle dont chaque vague sauf la première attend son délai fois <paramref name="facteurDeDelai"/>
+        /// (plus grand que 0, au plus 1), arrondi au temps supérieur ; un facteur hors de ces bornes est refusé.
+        /// </summary>
+        public DeroulementDeLaSalle(Salle salle, decimal facteurDeDelai)
         {
             _salle = salle ?? throw new ArgumentNullException(nameof(salle));
+            // Le calcul lève lui-même sur un facteur hors de ]0, 1] : le refus vient du constructeur, pas du premier temps lu.
+            ChiffresDesContraintes.DelaiPresse(0, facteurDeDelai);
+            FacteurDeDelai = facteurDeDelai;
         }
 
         /// <summary>Ouvre la salle au temps <paramref name="temps"/> : les temps de la première vague se comptent depuis lui. Une salle ne s'ouvre qu'une fois.</summary>

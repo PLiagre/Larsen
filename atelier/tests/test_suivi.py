@@ -116,7 +116,7 @@ def test_nettoyer_titre_et_texte_retire_les_marques_de_chaine():
 def test_la_vraie_feuille_de_route_du_depot_est_valide_et_sans_jargon():
     roadmap = suivi.charger_roadmap(RACINE / suivi.FICHIER_ROADMAP)
     assert roadmap.projet == "Larsen"
-    assert [e.numero for e in roadmap.etapes] == [0, 1, 2, 3, 4, 5]
+    assert [e.numero for e in roadmap.etapes] == [0, 1, 2, 3, 4, 5, 6, 7]
     assert len(roadmap.choix_cto) >= 10
     assert roadmap.historique
     suivi_md = (RACINE / suivi.FICHIER_SUIVI).read_text(encoding="utf-8")

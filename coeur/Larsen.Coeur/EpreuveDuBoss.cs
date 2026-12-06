@@ -6,7 +6,7 @@ namespace Larsen.Coeur
 {
     /// <summary>
     /// L'épreuve du boss : un récit de combat jugé contre le plan, qui seul donne la référence (les phases et leur
-    /// ordre, leur vie, leur cycle, leur partition, l'annonce de chaque attaque). Un récit est faux quand une frappe
+    /// ordre, leur vie (endurcie par le facteur de vie d'une contrainte), leur cycle, leur partition, l'annonce de chaque attaque). Un récit est faux quand une frappe
     /// tombe hors de la partition de sa phase ; quand une annonce n'a pas ses temps entiers ; quand un coup frappe sans
     /// avoir été annoncé ; quand un coup frappe moins de son annonce après l'entrée de sa phase, la fin d'un
     /// étourdissement ou une reprise ; quand une annonce commence pendant que le boss est suspendu, chancelle ou est
@@ -20,7 +20,14 @@ namespace Larsen.Coeur
         private static readonly CultureInfo Invariante = CultureInfo.InvariantCulture;
 
         /// <summary>Les fautes du récit <paramref name="recit"/> contre le plan ; aucune pour un récit juste.</summary>
-        public static IReadOnlyList<string> Verifier(PlanDuBoss plan, RecitDuBoss recit)
+        public static IReadOnlyList<string> Verifier(PlanDuBoss plan, RecitDuBoss recit) => Verifier(plan, recit, 1m);
+
+        /// <summary>
+        /// Les fautes du récit <paramref name="recit"/> d'un combat dont chaque phase part avec la vie de son plan fois
+        /// <paramref name="facteurDeVie"/> (1 ou plus), arrondie au point supérieur : cette vie endurcie est la référence
+        /// des points d'une phase.
+        /// </summary>
+        public static IReadOnlyList<string> Verifier(PlanDuBoss plan, RecitDuBoss recit, decimal facteurDeVie)
         {
             if (plan == null)
             {
@@ -30,6 +37,8 @@ namespace Larsen.Coeur
             {
                 throw new ArgumentNullException(nameof(recit));
             }
+            // Le calcul lève lui-même sur un facteur sous 1.
+            ChiffresDesContraintes.VieEndurcie(0, facteurDeVie);
             var fautes = new List<string>();
             if (recit.Evenements.Count == 0)
             {
@@ -87,9 +96,10 @@ namespace Larsen.Coeur
                             fautes.Add($"{temps} : la phase {e.Section} entre sans que la section ait été demandée");
                         }
                         int rang = Math.Min(Math.Max(e.Phase, 0), plan.Phases.Count - 1);
-                        if (e.Points != plan.Phases[rang].Vie)
+                        int vieDeLaPhase = ChiffresDesContraintes.VieEndurcie(plan.Phases[rang].Vie, facteurDeVie);
+                        if (e.Points != vieDeLaPhase)
                         {
-                            fautes.Add($"{temps} : la phase {e.Section} entre avec {e.Points} points, son plan en donne {plan.Phases[rang].Vie}");
+                            fautes.Add($"{temps} : la phase {e.Section} entre avec {e.Points} points, son plan en donne {vieDeLaPhase}");
                         }
                         if (e.DebutDeLaMesure > e.Temps)
                         {
@@ -97,7 +107,7 @@ namespace Larsen.Coeur
                         }
                         phase = rang;
                         debutDuCycle = e.DebutDeLaMesure;
-                        part = plan.Phases[rang].Vie;
+                        part = vieDeLaPhase;
                         frappesDeLaPhase = 0;
                         chancelle = false;
                         demandes = 0;

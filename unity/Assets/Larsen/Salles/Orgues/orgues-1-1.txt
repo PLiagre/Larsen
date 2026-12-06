@@ -1,0 +1,8 @@
+# Série 1, salle 1 : le rôdeur, seul. Quatre ennemis en deux vagues.
+# Une vague part « apres » tant de temps du morceau depuis la précédente (depuis
+# l'ouverture de la salle pour la première), ou dès qu'il reste au plus « restants »
+# ennemis : la première des deux. La première vague n'entre que par le nord : le
+# rôdeur par le nord-ouest, d'où il ne frappe pas avant le répit, et jamais un
+# mortier par le sud-est, qui le mettrait à portée du cercle de départ.
+vague apres 8 : rodeur@nord-ouest rodeur@nord-ouest
+vague apres 24 restants 0 : rodeur@sud-est rodeur@sud-ouest

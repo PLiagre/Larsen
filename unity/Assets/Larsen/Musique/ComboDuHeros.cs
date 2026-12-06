@@ -31,7 +31,9 @@ namespace Larsen
     //     change à l'image où l'équipement change, sans toucher la valeur du combo ni son érosion, et la remise le garde.
     //   - L'équipement échangé fait entendre son aperçu (`ApercuDesCouches`) : toutes les couches du nouveau plafond
     //     pendant les mesures d'aperçu du butin, à partir du début de mesure suivant, puis ce que le combo ouvre.
-    //     L'équipement vidé et la remise arrêtent l'aperçu en cours : il ne rouvre pas un plafond perdu.
+    //     L'équipement vidé et la remise arrêtent l'aperçu en cours : il ne rouvre pas un plafond perdu. Un équipement qui
+    //     change avant le premier échantillon du morceau (l'objet gardé porté au lancement, ou à la relance qui revient au
+    //     morceau des salles) fait entendre son aperçu dès que le morceau a commencé, depuis l'échantillon alors lu.
     // Les règles du combo viennent de `reglages`, le même asset que les couches du morceau.
     public sealed class ComboDuHeros : MonoBehaviour
     {
@@ -56,6 +58,8 @@ namespace Larsen
         long tempsLu = -1;
         // Le numéro du morceau vu à la dernière lecture ; -1 avant la première.
         int morceauLu = -1;
+        // L'équipement a changé avant le premier échantillon du morceau : son aperçu part dès que le morceau a commencé.
+        bool apercuEnAttente;
 
         public Combo Combo => combo ?? (combo = Nouveau());
         public int Valeur => Combo.Valeur;
@@ -126,7 +130,20 @@ namespace Larsen
         {
             if (horloge != null) horloge.Actualiser();
             AppliquerLePlafond();
-            if (horloge == null || !horloge.Commence) return;
+            if (horloge == null) return;
+            if (!horloge.Commence)
+            {
+                apercuEnAttente = true;
+                return;
+            }
+            apercuEnAttente = false;
+            OublierLAncienMorceau();
+            LancerLApercu();
+        }
+
+        // Donne au plan l'aperçu du plafond porté, depuis l'échantillon lu ; sans aperçu possible, les couches du combo.
+        void LancerLApercu()
+        {
             var plan = horloge.PlanDesCouches;
             var suivi = ApercuDu(plan);
             if (suivi == null)
@@ -144,6 +161,7 @@ namespace Larsen
         {
             AppliquerLePlafond();
             ArreterLApercu();
+            apercuEnAttente = false;
             Demander();
         }
 
@@ -218,6 +236,12 @@ namespace Larsen
             if (!horloge.Commence) return;
             meilleur = Meilleur;
             Combo.Avancer(Lire());
+            if (apercuEnAttente)
+            {
+                apercuEnAttente = false;
+                LancerLApercu();
+                return;
+            }
             Demander();
         }
 
@@ -228,6 +252,7 @@ namespace Larsen
             combo = null;
             meilleur = 0;
             ArreterLApercu();
+            apercuEnAttente = false;
             Demander();
         }
 

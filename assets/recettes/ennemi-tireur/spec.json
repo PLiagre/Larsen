@@ -1,0 +1,14 @@
+{
+  "id": "ennemi-tireur",
+  "categorie": "3d",
+  "classe": "ennemi",
+  "slot": "ennemi:tireur",
+  "fournisseur": "blender",
+  "hauteur_cible_m": 2.6,
+  "budget_triangles": 8000,
+  "effet_joueur": false,
+  "lods": false,
+  "script_blender": "generer.py",
+  "sortie": "unity/Assets/Larsen/Assets/3d/ennemis/tireur",
+  "prompt": "Modèle 3D procédural Blender 5.2 LTS (0 €, sans IA générative) de l'ennemi tireur de Larsen : vigie cyber-nordique élancée et longiligne (hauteur 2,60 m, emprise au sol étroite ~0,68 m de large pour rayonDuCorps = 0,30 m) immédiatement lisible à longue portée (9 m) en vue isométrique trois quarts. Torse-fût étroit et haut en acier ardoise sombre et fer bleu-nuit dans l'esprit d'Ennemi.mat, jambes blindées et basques segmentées, collerette haute, épaulières à écailles et manteau court de tôles rivetées en rouille terne très désaturée façon Repere.mat (saturation < 0,30, strictement hors de la famille du danger), ampli-émetteur de guerre dorsal à tubes cryogéniques froids et antennes en diapason, tête sphérique façon casque-optique scandinave à cimier et lentille froide cyan-glacier, et long canon électro-runique droit pointé vers l'avant (~1,55 m) à rails d'acier clair, quatre bobines condensatrices froides cyan-glacier et bouche en diapason. Identité 100 % originale, sans aucune teinte rouge ou orangé vif."
+}

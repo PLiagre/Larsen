@@ -322,25 +322,22 @@ namespace Larsen.Tests
         // lancée s'ouvre sur un temps du boss, et la durée de la run traverse le changement sans perte ni ajout.
         public class DansLaRun : RunEnSceneEnEssai
         {
-            ReglagesDuMorceauEnSections boss;
             readonly List<GesteDuHeros> gestes = new List<GesteDuHeros>();
 
-            double TempsDuBoss => 60.0 / boss.tempo;
+            double TempsDuBoss => 60.0 / morceauDuBoss.tempo;
 
             public override void Setup()
             {
                 base.Setup();
-                boss = SectionsEnSceneTests.BossLivre();
-                aDetruire.Add(boss);
                 controle.UnGesteEstJuge += gestes.Add;
             }
 
-            // Le morceau des salles est à son temps `t` : le boss le remplace là, à cet instant de l'horloge audio, sans
-            // qu'aucun objet ne lise l'horloge avant le changement.
+            // Le morceau des salles est à son temps `t` : le morceau du boss le remplace là, à cet instant de l'horloge audio,
+            // sans qu'aucun objet ne lise l'horloge avant le changement.
             void ChangerAuTemps(double t)
             {
                 source.TempsDsp = horloge.Depart + t * DureeDUnTemps;
-                Assert.That(horloge.ChangerDeMorceau(boss), Is.True, "le morceau du boss ne part pas");
+                Assert.That(horloge.ChangerDeMorceau(morceauDuBoss), Is.True, "le morceau du boss ne part pas");
                 Assert.That(horloge.Horloge.Carte.Tempo, Is.EqualTo(150.0));
             }
 

@@ -499,6 +499,54 @@ mise en attente.
 - Sa direction : la visée de la souris, sinon le stick, sinon le regard du
   héros.
 
+**L'arme portée change l'attaque.** Le genre de l'arme que le héros porte
+(« Le butin », « Les genres d'arme ») donne l'élan, le coup, la récupération,
+la portée, le demi-angle et les dégâts de l'attaque, et dit si elle enchaîne.
+**Cette règle est gelée hors du build** : elle reste dans le code, avec ses
+tests, mais le fichier d'objets du jeu ne déclare aucun genre et aucun objet n'en
+nomme. Dans le jeu, les cinq armes frappent donc comme le héros sans arme, avec
+l'attaque de `ReglagesDuHeros.asset` : un élan de 0,08 s, un coup de 0,10 s, une
+récupération de 0,22 s, 1,8 m de portée, 60° de part et d'autre, 10 points, et
+elle enchaîne. Les genres ci-dessous sont ceux du fichier d'objets à genres,
+gardé hors du build (`ObjetsAGenres.txt`), sur lequel ses tests se jouent :
+
+- **Sans arme, ou avec une arme qui ne nomme aucun genre** (dans le jeu, les
+  cinq : la masse de ferraille, le pic à ressort, la lance à bobine, la faux à
+  câble et la hache du grand ampli), l'attaque garde les chiffres de
+  `ReglagesDuHeros.asset`, sans rien changer : c'est la taille, un coup par
+  temps, qui enchaîne.
+- **L'estoc** (la lance à bobine, le pic à ressort) pique : un coup court,
+  étroit et long, 0,04 + 0,06 + 0,09 s, 3 m, 12° de part et d'autre, 6 points.
+  Il enchaîne : deux coups par temps.
+- **La masse** (la masse de ferraille) écrase : un élan qui se voit, un coup
+  large et lourd, 0,26 + 0,12 + 0,38 s, 2,2 m, 80°, 22 points. Elle
+  **n'enchaîne pas** : pendant sa récupération, ni l'attaque ni la spéciale ne
+  partent, et un mouvement ne l'abrège pas ; le héros y reste planté. Le dash,
+  la parade et l'ultime en sortent, comme de la spéciale. Pressée à chaque
+  temps, une pression sur deux est refusée : un coup tous les deux temps, et
+  entre deux coups la place d'un dash ou d'une parade.
+- **L'attaque se fige à la pression** : ses sept données et l'effet de dégâts
+  porté sont ceux de la pression. Changer d'arme sur le seuil en plein coup ne
+  change pas ce coup ; la pression suivante prend l'arme portée.
+- Le temps ne change pas : le même jugement à la pression, le même bonus, aucun
+  malus hors du temps. Seul le temps récompense : un coup d'estoc pressé sur le
+  contretemps part entier, sans bonus, sans charger l'ultime ni monter le combo.
+- Le dash, la parade, la spéciale et l'ultime ne changent pas avec l'arme.
+- **À revoir à la démo** : l'arme vient du butin, pas d'un choix avant la run ;
+  la spéciale et l'ultime sont les mêmes pour toutes les armes ; le contretemps
+  n'est pas récompensé à l'estoc ; tous les chiffres. Une attaque coupe le dash :
+  une masse, un dash puis une masse pressés très vite peuvent rendre deux coups
+  de masse en moins de deux temps. Ces trois points ne se jouent que sur le
+  fichier à genres : le jeu n'a ni estoc ni masse.
+- **Ce que le propriétaire essaie manette en main**, dans le build figé (une
+  sensation ne se prouve pas par une commande) : prendre les portes « arme »,
+  nettoyer une salle avec chacune des armes, et dire si l'attaque est la même
+  quelle que soit l'arme, un éventail court, un coup par temps, et si l'effet
+  de l'arme (les dégâts, le dash, l'ultime) se sent sans que l'attaque change.
+  Les genres (l'estoc en croches, la masse un temps sur deux) ne se jouent pas
+  dans ce build ; le scénario de capture « armes » les montre, relié au fichier
+  à genres.
+
 **Le dash**
 
 - Il part de tout état sauf d'un dash : il est refusé pendant un dash. Il n'y a
@@ -531,14 +579,16 @@ mise en attente.
 
 **Les cinq actions.** L'attaque, le dash, la parade, la spéciale et l'ultime.
 Ce tableau dit, pour chaque état du héros, celles qui partent ; les autres sont
-refusées, ne font rien et ne sont pas mises en attente. `CinqActionsTests` le
-garde, case par case.
+refusées, ne font rien et ne sont pas mises en attente. Il vaut pour les trois
+armes ; seule la récupération de l'attaque change avec elle. `CinqActionsTests`
+le garde, case par case, pour chaque arme.
 
 | état du héros | attaque | spéciale | dash | parade | ultime (chargé) |
 |---|---|---|---|---|---|
 | libre | oui | oui | oui | oui | oui |
 | élan ou coup de l'attaque | non | non | oui, la coupe | oui, la coupe | oui, la coupe |
-| récupération de l'attaque | oui | oui | oui | oui | oui |
+| récupération de l'attaque (taille ou estoc) | oui | oui | oui | oui | oui |
+| récupération de la masse | non | non | oui, la coupe | oui, la coupe | oui, la coupe |
 | dash | oui, le coupe | oui, le coupe | non | non | oui, le coupe |
 | parade, ou sa récupération | non | non | oui, la coupe | non | oui, la coupe |
 | élan ou coup de la spéciale | non | non | oui, la coupe | oui, la coupe | oui, la coupe |
@@ -598,9 +648,13 @@ froides, jamais celle du danger. Sa toile est fabriquée au démarrage.
 calcule de son équipement, chacun borné par son plafond du fichier des objets
 (« Le butin », « Les effets ») :
 
-- `degats` s'ajoute aux dégâts du coup de l'attaque, avant le bonus du temps :
-  avec +3 points, le coup vaut 13 hors du temps et 19,5 sur le temps. La
-  spéciale et l'ultime ne changent pas ;
+- `degats` s'ajoute aux dégâts du coup de l'attaque, ceux de l'arme portée
+  (« L'arme portée change l'attaque »), avant le bonus du temps : avec +3
+  points, le coup sans arme vaut 13 hors du temps et 19,5 sur le temps ; dans le
+  jeu, la masse de ferraille, qui ne nomme aucun genre, vaut 10 + 4 = 14 ; avec
+  le fichier à genres, elle vaut 22 + 4 = 26, et 39 sur le temps, et la lance à
+  bobine 6 + 2 = 8, et 12 sur le temps. La spéciale et l'ultime ne changent
+  pas ;
 - `dash` s'ajoute à la distance du dash, parcourue dans la même durée : avec
   +1 m, 5,5 m en 0,18 s ;
 - `ultime` retire des crans à la charge qu'il faut : avec −2 crans, l'ultime
@@ -609,11 +663,21 @@ calcule de son équipement, chacun borné par son plafond du fichier des objets
 Les plafonds : +5 points, +1,5 m, −3 crans ; trois objets de +3 points font un
 coup de 15, pas de 19. Le hors-temps n'est jamais puni : un effet s'ajoute
 pareil sur le temps, hors du temps et sans morceau. Un objet équipé compte dès
-le geste suivant. **Sans objet, chaque chiffre du héros est celui de
-`ReglagesDuHeros.asset`.**
+le geste suivant. Le genre de l'arme portée change l'attaque (« L'arme portée
+change l'attaque ») ; avec le fichier à genres, masse de ferraille, peau à clous
+et croc de fonte font un coup de 22 + 5, pas de 22 + 10. **Sans objet, chaque
+chiffre du héros est celui de `ReglagesDuHeros.asset`.**
 
 **Les effets du héros sont plafonnés.**
 
+- **La trace du coup** est la part de disque que l'attaque va toucher, devant
+  le héros, à la portée et au demi-angle de l'arme figée à la pression (« L'arme
+  portée change l'attaque ») : un éventail court sans arme et avec chacune des
+  cinq armes du jeu (1,8 m, 60°) ; avec le fichier à genres, un trait fin et
+  long à l'estoc (3 m, 12°), un large éventail à la masse (2,2 m, 80°).
+  Elle s'ouvre pendant l'élan, du héros jusqu'à la portée, reste entière pendant
+  le coup, et s'éteint à la récupération ou quand le coup est coupé (le dash, la
+  parade, l'ultime). L'élan de la masse se lit donc aussi au sol.
 - L'éventail de la spéciale est la part de disque qu'elle va toucher : il
   s'ouvre pendant l'élan, du héros jusqu'à la portée, et reste entier pendant
   le coup. L'onde de l'ultime est le bord du disque qu'il va toucher : un
@@ -626,7 +690,7 @@ le geste suivant. **Sans objet, chaque chiffre du héros est celui de
   `opaciteMaximaleDesEffets`.
 - **Ils ne masquent jamais une attaque ennemie.** Ils se dessinent à
   `hauteurDesEffets` au-dessus des pieds du héros, plus bas que la zone du
-  danger de chaque type d'ennemi, avec une matière (`Rendu/EffetDuHeros.mat`)
+  danger de chaque type d'ennemi et du boss, avec une matière (`Rendu/EffetDuHeros.mat`)
   dessinée avant celle du danger, dans une couleur froide (`couleurDesEffets`).
 
 **La vie**
@@ -634,6 +698,13 @@ le geste suivant. **Sans objet, chaque chiffre du héros est celui de
 - Le héros commence avec ses points de vie. Un coup reçu en retire ses dégâts,
   sans descendre sous zéro ; le héros touché s'éclaire en blanc le temps de son
   éclair, et la caméra tremble comme pour un coup porté.
+- **Sous « coups lourds »** (« Les contraintes »), un coup qui retire de la vie
+  en retire un point de plus : sur les 5 points du héros, un coup de contact ou
+  de tireur en coûte 2 au lieu de 1, un coup de lourd 3 au lieu de 2. Un coup
+  paré, renvoyé ou traversé ne coûte toujours rien. La run donne ce chiffre au
+  héros à son départ et le lui retire à sa clôture (`ControleDuHeros.Contraintes`) :
+  hors d'une run, contre le mannequin ou le boss du cercle, un coup coûte ses
+  points.
 - À zéro point de vie, le héros tombe : il l'annonce une seule fois, et ne
   reçoit plus de coup.
 - **La chute se voit.** Tombé, le héros ne marche plus et ses pressions ne font
@@ -644,8 +715,9 @@ le geste suivant. **Sans objet, chaque chiffre du héros est celui de
 - **La vie ne remonte que par la relance et par la halte.** Le héros qui entre
   dans la halte d'une run retrouve tous ses points de vie, à l'image de la porte
   (`Soigner`), sans que l'ultime, ses compteurs ou sa place changent ; le héros
-  tombé ne se soigne pas. Rien d'autre ne soigne : aucun autre chemin ne rend un
-  point de vie.
+  tombé ne se soigne pas. Sous « halte sèche », la halte ne rend que 2 points,
+  sans dépasser la vie de départ : un héros à 1 point en a 3. Rien d'autre ne
+  soigne : aucun autre chemin ne rend un point de vie.
 - La jauge de vie, en haut à gauche de l'écran, porte une marque carrée par
   point de vie de départ. Une marque est d'un bleu glacier
   (`couleurDUnPointDeVie`) tant que son point reste, et d'un bleu sombre à demi
@@ -683,6 +755,13 @@ hors du temps », « 2 coups · dernier : 15, sur le temps ») ; quand aucun mor
 ne juge le coup, la trace n'en dit rien de plus (« 1 coup · dernier : 10 »). La
 relance remet les compteurs à zéro et réécrit le nom. Le texte est fabriqué au
 démarrage du jeu, jamais dans la scène en édition.
+
+**Face à un boss, le mannequin se retire.** À l'image où un boss est engagé, par
+son cercle ou par la porte de la run, à la fonderie comme aux Orgues, le mannequin
+s'éteint avec son nom (`Mannequin.Retirer`) : il ne se voit plus, ne se touche
+plus et ne bloque plus. La remise du boss, donc la relance, le rallume et réécrit
+son nom (`Mannequin.Rendre`) ; un mannequin éteint par ailleurs au moment du
+retrait reste éteint. En salle, il reste où il est.
 
 Le texte se pose au plus près de son point (à `hauteurDuTexteDuMannequin` au-dessus
 du mannequin), dans l'écran et hors des rectangles de l'interface qui se montrent :
@@ -925,9 +1004,10 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   (`ReglagesDuButin`, une par emplacement) : la hauteur du panneau ne dépend pas
   de ce que le héros porte. Il se refait à chaque ouverture. Sans équipement
   relié à la pause, il n'y a ni texte ni rangées.
-- **Cinq lignes** : Reprendre (choisie à l'ouverture), Tolérance du geste,
-  Retard du son, Commandes et règles, Quitter le jeu. Monter et descendre font
-  le tour.
+- **Six lignes** : Reprendre (choisie à l'ouverture, sauf au premier lancement,
+  qui s'ouvre sur Retard du son : « Le premier lancement », plus bas), Tolérance du geste,
+  Retard du son, Commandes et règles, Répertoire, Quitter le jeu. Monter et
+  descendre font le tour.
 - **La page « Commandes et règles ».** Valider sa ligne (ou cliquer dessus)
   ouvre sa page à la place du panneau des lignes : à gauche, chaque ligne du
   panneau des commandes (« Les légendes de l'arène »), tirée des liaisons
@@ -944,6 +1024,31 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   (`hauteurDUneRangeeDeLaPage`, celles que les réglages du héros lui réservent) : la hauteur
   de la page se calcule des réglages, et ses textes y tiennent de 1280 × 720 à
   1920 × 1080 et sur le Steam Deck (1280 × 800).
+- **La page « Répertoire ».** Valider sa ligne (ou cliquer dessus) ouvre sa page
+  à la place du panneau des lignes, opaque et centrée comme la page des
+  commandes, de même largeur et de mêmes marges. Elle porte, sous son titre, une
+  rangée par emplacement du butin de la run (`ControleDeLaRun`, reliée à la
+  pause), dans l'ordre du butin : une case par objet de l'emplacement, dans
+  l'ordre du butin, la rangée centrée. Un objet que le joueur connaît (son
+  répertoire : « Le répertoire en scène ») a une case de la couleur de sa
+  rareté (`couleursDesRaretes`) et son nom dessous, celui du fichier d'objets
+  sans ses tirets ; un objet qu'il ne connaît pas a une case de la couleur
+  `couleurDUnObjetInconnu` et pas de nom : la page ne dit ni son nom, ni sa
+  rareté. Dessous, le compte des objets connus sur ceux du butin (« 10 sur
+  15 »), puis comment revenir, tiré des liaisons. La page est refaite à chaque
+  ouverture : un objet que l'étal d'une halte vient de faire rencontrer y est
+  compté dès l'ouverture suivante. Elle se ferme comme la page des commandes :
+  valider, cliquer, Échap, Start ou le bouton est la referment sur sa ligne, la
+  pause restée ouverte ; monter ou descendre dessous ne change pas de ligne ;
+  fermer la pause la referme aussi. Une seule page est ouverte à la fois : en
+  ouvrir une quand l'autre l'est la remplace. Sans run reliée, sans butin lu ou
+  sans réglages du butin, la page ne s'ouvre pas, le panneau des lignes reste et
+  le journal le dit (`PAUSE : …`). Les tailles de la page sont en unités de la
+  toile et viennent de `ReglagesDuButin` (« Les réglages du seuil »), celles de
+  ses textes et sa hauteur de rangée des réglages du temps ; la hauteur de la
+  page se calcule des réglages et des rangées, et elle tient de 1280 × 720 à
+  1920 × 1080 et sur le Steam Deck (1280 × 800), les quinze objets connus et
+  tous leurs noms montrés.
 - **Les entrées, par matériel.**
   - Choisir : flèches haut et bas, Z et S (lues à leur place sur le clavier),
     croix, stick gauche.
@@ -1025,6 +1130,29 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   joueur (`Application.persistentDataPath`). Un fichier abîmé rend les valeurs
   de départ ; une valeur hors des bornes y est ramenée.
 
+### Le premier lancement
+
+La première fois que le jeu se lance sur une machine, il s'ouvre sur le réglage
+du retard du son, puis ne le montre plus : le réglage reste dans la pause.
+
+- **Sans `temps.json` lisible, la pause s'ouvre à la première image**, sur sa
+  ligne Retard du son. C'est la même pause, avec le même texte : rien n'est
+  ajouté à l'écran. Elle coupe les entrées du héros et suspend le combat, comme
+  toute pause. Un fichier abîmé (vide, illisible) compte comme un fichier absent.
+- **Reprendre l'enregistre.** Reprendre cette pause (Start, Échap, le bouton
+  est, ou valider « Reprendre »), mesure faite ou non, enregistre les valeurs en
+  cours : le fichier existe, et le jeu ne s'ouvre plus jamais sur la pause. Une
+  mesure finie s'enregistre déjà d'elle-même ; une mesure interrompue par la
+  reprise ne change rien, et ce sont les valeurs d'avant elle qui s'enregistrent.
+- **Quitter n'enregistre rien.** Quitter le jeu depuis cette pause, ou le fermer
+  autrement, laisse la machine sans fichier : le lancement suivant rouvre la pause.
+- **Seul le jeu construit s'ouvre ainsi.** L'éditeur, la capture et les tests
+  partagent le fichier du joueur de la machine : ce qu'ils montrent n'en dépend
+  pas. La capture et les tests appellent eux-mêmes l'ouverture du premier
+  lancement (`EcranDuTemps.OuvrirAuLancement`) sur un fichier à eux.
+- Ouverte à la main, la pause n'enregistre rien en se refermant : seuls les
+  réglages changés s'enregistrent, chacun quand il change.
+
 ### Les réglages du temps
 
 Ces chiffres vivent dans `unity/Assets/Larsen/Musique/ReglagesDuTemps.asset`,
@@ -1076,7 +1204,7 @@ revoir manette en main.
 | taille de la ligne des touches | `tailleDeLAide` | 24 points |
 | largeur du panneau | `largeurDuPanneau` | 1200 unités de la toile |
 | marge du panneau | `margeDuPanneau` | 48 unités |
-| écart entre deux lignes | `ecartEntreLesLignes` | 18 unités |
+| écart entre deux lignes | `ecartEntreLesLignes` | 10 unités |
 | largeur d'une flèche ◄ ► | `largeurDesFleches` | 64 unités |
 | hauteur d'une rangée de phrase | `hauteurDUneRangeeDePhrase` | 30 unités |
 | rangées de la phrase de la tolérance | `rangeesDeLaPhraseDeLaTolerance` | 3 rangées |
@@ -1093,6 +1221,11 @@ revoir manette en main.
 | rangées de la ligne du retour | `rangeesDuRetourDeLaPage` | 1 rangée |
 | largeur de référence de la toile | `largeurDeReference` | 1920 pixels |
 | hauteur de référence de la toile | `hauteurDeReference` | 1080 pixels : une unité vaut un pixel à cette hauteur |
+
+**À revoir à la démo** : l'écart entre deux lignes est passé de 18 à 10 unités pour que
+la pause à six lignes tienne dans la toile de 1080 unités ; il resserre aussi les
+lignes de l'écran de mort et de l'écran de fin. L'autre levier serait de retirer
+des rangées réservées aux phrases de la pause.
 
 ### Ses preuves
 
@@ -1148,7 +1281,9 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   - `EntreesDuTempsTests` : les liaisons, Entrée qui valide comme Espace, une
     poussée du stick = une pression, le seuil de la donnée, la molette, la
     description qui suit une liaison changée ;
-  - `EcranDuTempsTests` : les cinq lignes, la tolérance dans ses bornes, la
+  - `EcranDuTempsTests` : les six lignes (« Répertoire » juste avant « Quitter le
+    jeu » et juste après « Commandes et règles », le tour dans les deux sens),
+    la tolérance dans ses bornes, la
     molette et ◄ ►, le clic, le calibrage, quitter et sa confirmation, les
     phrases, la ligne des touches, le panneau opaque qui couvre le texte aux
     deux tailles ; le retard réglé à la main (un cran par pression, borné,
@@ -1193,7 +1328,48 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     flèche, à la souris et à la manette, chaque pression traversant les
     liaisons, la première abandonnant une mesure en cours, le fichier relu au
     bon nombre de crans ; la page « Commandes et règles » ouverte et refermée
-    à chaque matériel ; une liaison retirée fait échouer son matériel.
+    à chaque matériel (la manette y monte de trois lignes depuis « Reprendre ») ;
+    une liaison retirée fait échouer son matériel ;
+  - `PageDuRepertoireTests`, sur la scène de la run en essai, avec un fichier du
+    joueur à soi (rouge d'abord : sans la sixième ligne, valider « Répertoire »
+    n'ouvre rien) : un fichier qui connaît dix objets (les neuf de départ et
+    `faux-a-cable`) ouvre la page à la place du panneau, en trois rangées de cinq
+    cases dans l'ordre du butin, chaque rangée centrée ; chaque objet connu a la
+    couleur de sa rareté et son nom sous la case, chacun des cinq inconnus la
+    couleur de l'inconnu (qui n'est ni celle d'une case vide, ni celle du panneau,
+    ni d'une rareté) et pas de nom ; le compte dit « 10 sur 15 », le retour nomme
+    les touches des liaisons ; valider, cliquer, reprendre et ouvrir referment la
+    page sur sa ligne, monter ou descendre dessous ne change pas de ligne, fermer
+    la pause referme la page, un clic sur la ligne l'ouvre ; une seule page est
+    ouverte à la fois, dans les deux sens ; partie d'un répertoire qui ne connaît
+    que la hache, la run arrive à la halte et la page rouverte compte les objets
+    que l'étal a dressés, ses cases refaites (aucune ne reste de l'ouverture
+    d'avant) ; sans run, ou sans réglages du butin, la page ne s'ouvre pas et le
+    journal le dit ; au pire (les quinze objets connus, tous les noms montrés), la
+    page tient de 1280 × 720 à 1920 × 1080 et en 1280 × 800, et sa hauteur est
+    celle des réglages ; le contrôle sait échouer : une page sans objet, une page
+    sur une toile trop petite, une page trop étroite pour ses cinq places, une place
+    trop étroite pour son nom (qui revient à la ligne), deux places qui se
+    chevauchent, un compte ou un retour posé sur une rangée sont vus fautifs ; au
+    clavier (Échap, Z, Entrée ; Entrée et Échap referment), à la souris (un clic sur
+    la ligne l'ouvre, un clic sur la page la referme) et à la manette (Start,
+    croix, bouton du bas ; bouton de droite, Start et bouton du bas referment),
+    chaque pression traversant les liaisons ;
+  - `SonDeLInterfaceTests` : choisir « Répertoire » et le valider sonnent une fois
+    chacun, comme les autres lignes ;
+  - `PremierLancementTests` (« Le premier lancement ») : sans fichier, la pause
+    s'ouvre sur Retard du son, sans choix compté, les entrées du héros coupées et
+    le combat suspendu, avec exactement le texte d'une pause ouverte à la main sur
+    la même ligne, et rien n'est encore écrit ; la reprendre par le bouton est, par
+    Start ou en validant « Reprendre » écrit les valeurs en cours, relues ensuite
+    comme un fichier lu, et le lancement suivant reste fermé ; avec un fichier, le
+    jeu s'ouvre sur l'arène ; un fichier abîmé rouvre la pause une fois (le journal
+    le dit), puis il est réécrit ; une mesure réussie puis reprise garde le
+    décalage mesuré, une mesure interrompue par la reprise enregistre les valeurs
+    de départ ; quitter, puis la fermeture qui suit, n'écrit rien ; une pause
+    ouverte à la main et reprise n'écrit rien. `PreferencesDuTempsTests` : seul un
+    fichier trouvé et lu est dit lu, jamais un fichier absent, abîmé, ou juste
+    enregistré.
 - La capture `-larsenScenario geste-sur-le-temps` photographie l'anneau éclaté
   sous le héros qui frappe pile sur un temps, puis la pause, calibrage en
   cours.
@@ -1207,19 +1383,152 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   quitter ; le retard réglé à la main, le témoin retardé d'autant, une ligne
   survolée, et la phrase du retard qui dit dans quel sens le régler.
 
+## L'affichage, la manette et l'écran du Deck
+
+Le jeu se joue d'un trait sur le Steam Deck, à la manette seule, du premier
+lancement à « Run finie » ou à la chute.
+
+- **L'affichage.** Le jeu construit se lance en plein écran à la taille de
+  l'écran, synchronisation verticale active, 60 images par seconde au plus ;
+  ces chiffres vivent dans
+  `unity/Assets/Larsen/Affichage/Resources/ReglagesDeLAffichage.asset`, appliqués
+  avant la première scène (`AffichageDuJeu`). Tous les niveaux de qualité du
+  projet ont la synchronisation de la donnée. La synchronisation verticale
+  active, le moteur ne lit plus le plafond : le jeu suit alors l'écran, 60
+  images par seconde sur l'écran à 60 Hz du Deck, 90 sur un écran à 90 Hz. Le
+  plafond ne vaut que synchronisation coupée. C'est à revoir sur le Deck,
+  l'affichage de performance ouvert. L'éditeur, la capture et les tests ne
+  changent pas l'affichage de la machine. Le seuil de la finition est d'au
+  moins `imagesParSecondeAuMoins` (60) images par seconde, tenu par
+  `partDesImagesTenues` (99 sur 100) des images, mesuré en jeu sans
+  synchronisation verticale ni plafond ; il ne règle rien, il juge la commande
+  de mesure de la cadence.
+- **La manette seule.** Chaque geste de chaque écran a une liaison de manette :
+  le héros (marcher, frapper, dasher, parer, la spéciale, l'ultime, équiper),
+  le seuil (équiper), l'étal (acheter ou reprendre), la pause (l'ouvrir, la
+  reprendre, choisir une ligne, changer un réglage, valider ; quitter, c'est
+  valider sur sa ligne), l'écran de mort et l'écran de fin (relancer, et changer
+  l'objet gardé : la croix, le stick gauche, les flèches, Q et D). Les
+  gestes se lisent dans les liaisons des entrées telles qu'elles valent, jamais
+  dans une liste recopiée (`Gestes` de chaque écran, `Manette`). La souris et
+  le clavier doublent la manette : le clic, la molette et le pointeur n'ont pas
+  de manette, mais chacun double un geste qui en a une.
+- **L'écran du Deck.** Tout tient en 1280 × 800 avec l'habillage, à chaque état
+  de la run. Au départ, en combat, au seuil, à la halte et au boss, aucun
+  rectangle de l'interface affichée n'en coupe un autre ni ne sort de l'écran.
+  La mort, la fin et la pause sont des écrans posés sur un voile : ils couvrent
+  l'interface du dessous, et leur panneau et leurs lignes tiennent à l'écran.
+  Aucun texte n'est plus petit que `tailleMinimaleDuTexte` (12 pixels). Le plus
+  petit d'aujourd'hui fait 14 pixels : le panneau des commandes et les mots du
+  combo.
+- **Le build.** Le build reste celui de Windows, joué sur le Deck par Proton.
+  C'est à revoir à la démo, avec l'ouverture sur la pause.
+
+### Les réglages de l'affichage
+
+Un test garde ce tableau égal à l'asset. Le texte de la valeur commence par le
+nombre de l'asset (pour le mode d'écran, la valeur de `FullScreenMode` ; un
+nombre décimal s'écrit avec une virgule).
+
+| réglage | champ | valeur |
+|---|---|---|
+| mode d'écran | `modeDEcran` | 1 (plein écran fenêtré, à la taille de l'écran) |
+| synchronisation verticale | `synchronisationVerticale` | 1 image de l'écran par image du jeu |
+| images par seconde au plus | `imagesParSecondeAuPlus` | 60 images par seconde |
+| taille minimale du texte | `tailleMinimaleDuTexte` | 12 pixels |
+| images par seconde au moins, seuil de la finition | `imagesParSecondeAuMoins` | 60 images par seconde |
+| part des images tenues au seuil | `partDesImagesTenues` | 0,99 (99 images sur 100) |
+
+### Ses preuves
+
+Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
+
+- `AffichageTests` : la donnée se charge par `Resources`, à ses chiffres
+  valides ; `AffichageDuJeu.Appliquer` règle la synchronisation verticale et
+  le plafond d'images de l'asset livré, puis ceux d'un asset aux chiffres
+  changés ; des réglages absents ne changent rien, et le journal le dit ; chaque
+  niveau de `QualitySettings.asset` porte la synchronisation de la donnée (un
+  niveau changé, un fichier sans niveau sont vus) ; ce tableau est égal à
+  l'asset (une ligne retirée, une valeur changée, une ligne en trop sont vues).
+- `ManetteSeuleTests` : pour le héros, le seuil, l'étal, la pause, l'écran de
+  mort et l'écran de fin, sur les entrées réelles de chacun, aucun geste sans
+  liaison de manette ; chaque action publique des entrées du héros et de la
+  pause, lue par réflexion, appartient à un geste ; le seuil, l'étal, la mort et
+  la fin portent les actions mêmes qu'ils lisent, la mort et la fin deux gestes,
+  relancer (valider, le clic) et changer l'objet gardé (gauche, droite, le stick),
+  chacun avec sa liaison de manette. Les erreurs sont vues : un
+  geste au clavier et à la souris seuls, un composite au clavier seul, le bouton
+  de manette de l'attaque remplacé par une touche, une action hors de tout
+  geste, une liste vide.
+- `TrancheEn1280x800Tests` : en 1280 × 800, l'interface du départ (le panneau
+  des commandes entier), celle du combat (son rappel replié), celle du seuil (les
+  mots des deux portes, la carte de l'objet), celle de la halte (l'étal et sa
+  carte) et celle du boss (la barre, le mot de sa porte) : aucun rectangle n'en
+  coupe un autre ni ne sort de l'écran, chacun tiré de la fonction de son écran ;
+  la mort et la fin tiennent dans l'écran, lignes comprises, et aussi avec la
+  rangée des objets gardés au pire (trois objets aux noms les plus longs, chacun
+  sur sa ligne, le répertoire et la ligne des touches du choix), et la pause
+  aussi, panneau (ses six lignes) et page des commandes, avec et sans l'équipement
+  (la page du répertoire a sa preuve dans `PageDuRepertoireTests`). Une carte posée sur la Vie,
+  une liste vide, une rangée sur un panneau trop étroit, un cadre hors du choix
+  et un nom trop long sont vus.
+- `TrancheEn1280x800TextesTests` : les écrans montés en scène, au départ, en
+  combat, au seuil, à la halte, à la halte du boss et dans son combat, à la
+  mort et à la fin (le héros portant trois objets : la rangée, ses noms, le
+  répertoire et les touches du choix comptent), dans la pause et sur ses deux
+  pages (les commandes, et le répertoire aux noms de ses objets connus ; le nom
+  d'un objet inconnu est vide, donc non compté). Chaque texte actif compte pour
+  sa taille, `fontSize` et chaque `<size=N>`, multipliée par l'échelle de sa
+  toile à 800 pixels de haut. Le plus petit vaut au moins
+  `tailleMinimaleDuTexte`. Un texte de 11 pixels, un `<size=10>` et une toile
+  qui suit la hauteur sont vus ; aucun texte ramassé échoue.
+
+La capture `-larsenScenario tranche`, regardée à l'œil, montre la run habillée
+d'un bout à l'autre :
+
+- le premier lancement, la pause sur Retard du son ;
+- après la reprise, l'arène et ses deux cercles, le second lancement fermé ;
+- une salle en combat, un ennemi en pleine annonce ;
+- le seuil, son objet et sa carte ;
+- la halte et son étal ;
+- le boss et sa barre ;
+- l'écran de fin, « Run finie ».
+
+### Ce que le propriétaire essaie manette en main
+
+La preuve de l'étape, que seul le propriétaire donne. Sur le Steam Deck, il
+efface `temps.json` s'il existe (le dossier de données du jeu, sous Proton), et
+lance le build :
+
+- la pause s'ouvre sur « Retard du son » : il valide, tape huit fois sur les
+  tambours, lit la valeur, et reprend ;
+- il joue d'un trait, manette seule, sans clavier ni geste à connaître :
+  l'arène, ses deux cercles, les douze salles, les trois haltes, la porte
+  « boss », le boss, jusqu'à « Run finie » ou à sa chute ;
+- il quitte par la pause, puis relance : le jeu s'ouvre droit sur l'arène, son
+  réglage gardé.
+
+Il dit si c'est habillé, calibré, et si ça tient sur le Deck : tout lisible
+dans l'écran, et les images par seconde de l'affichage de performance.
+
 ## Les ennemis
 
-Trois types d'ennemis, qui ne se jouent pas pareil : le **contact**, le
-**tireur** et le **lourd**. Leur code vit dans `unity/Assets/Larsen/Ennemis/` ;
-c'est le même pour les trois, et seuls leurs réglages les distinguent. Chaque
-type a son asset, et le catalogue (`CatalogueDesEnnemis.asset`) les rassemble :
-une salle demande ses ennemis par leur nom.
+Cinq types d'ennemis, qui ne se jouent pas pareil : le **contact**, le
+**tireur** et le **lourd**, ceux de l'arène, puis le **rôdeur** et le
+**mortier**, ceux des Orgues, le second lieu. Leur code vit dans
+`unity/Assets/Larsen/Ennemis/` ; c'est le même pour les cinq, et seuls leurs
+réglages les distinguent. Chaque type a son asset, et le catalogue
+(`CatalogueDesEnnemis.asset`) les rassemble : une salle demande ses ennemis par
+leur nom. Le rôdeur et le mortier existent en données : aucune salle de la run
+du jeu ne les demande encore.
 
 | type | ce qui le distingue | comment y répondre |
 |---|---|---|
 | contact | il vient au corps à corps ; un disque près de lui ; il peut frapper sur chaque temps | parer, dasher, ou sortir du disque |
 | tireur | il s'arrête loin ; un couloir droit vers le héros ; son tir part sur le contretemps et frappe sur le temps qui suit | faire un pas de côté, ou le parer : sur le temps, le tir lui est renvoyé |
 | lourd | lent, large et solide ; un grand disque, annoncé quatre temps ; il frappe un temps sur deux, et fait deux fois plus mal | sortir du disque, ou parer au bon moment : sa longue annonce laisse le temps de parer trop tôt |
+| rôdeur | petit et vif ; un petit disque près de lui, annoncé un seul temps ; il peut frapper sur chaque temps, mais n'a que peu de vie | parer sur le temps, ou le frapper avant qu'il n'arrive : son annonce, la plus courte du jeu, ne laisse guère le temps de sortir du disque |
+| mortier | lent ; il s'arrête loin et pilonne : son disque tombe sept mètres devant lui, annoncé trois temps, au temps 2 de chaque cycle de quatre | sortir du disque, ou venir au contact : collé à lui, on est à l'abri, et on le fait taire |
 
 **Le temps de leurs coups se lit sur l'horloge audio**, comme le jugement d'un
 geste : chaque attaque s'annonce un nombre entier de temps à l'avance et frappe
@@ -1236,6 +1545,11 @@ période est l'un de ces temps.
   impairs : le lourd et le tireur ne frappent jamais ensemble. Son tir part de
   lui `avanceDuDepart` d'un temps avant de frapper : une moitié, donc **sur le
   contretemps**.
+- Le rôdeur : période 1, temps 0. Il peut frapper sur chaque temps, comme le
+  contact.
+- Le mortier : période 4, temps 2. Il frappe au temps 2 de chaque cycle de
+  quatre (les temps 2, 6, 10…), un temps pair : il peut tomber avec le lourd,
+  jamais avec le tir.
 - Une attaque décidée frappe sur le premier temps de son motif qui laisse à
   l'annonce ses `tempsDAnnonce` temps entiers ; l'annonce commence ce nombre de
   temps avant la frappe.
@@ -1273,9 +1587,12 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   plus bas).
 - **La zone.** Sa forme est celle du type (`formeDeLaZone`), fixée au moment de
   la décision ; elle ne bouge plus ensuite.
-  - *Un disque* (le contact, le lourd), de rayon `rayonDeLaZone`, dont le centre
-    est posé `avanceeDeLaZone` devant l'ennemi, vers le héros. Il touche un
-    corps à moins d'un rayon de zone plus un rayon de corps de son centre.
+  - *Un disque* (le contact, le lourd, le rôdeur, le mortier), de rayon
+    `rayonDeLaZone`, dont le centre est posé `avanceeDeLaZone` devant l'ennemi,
+    vers le héros. Il touche un corps à moins d'un rayon de zone plus un rayon
+    de corps de son centre. Le disque du mortier est posé à 7 m de lui, de 2 m
+    de rayon : il tombe sur un héros à sa portée de déclenchement (8 m), et un
+    héros collé à lui, à moins de 4,5 m, est hors du disque.
   - *Un couloir* (le tireur), qui part `avanceeDeLaZone` devant l'ennemi, vers
     le héros, long de `longueurDeLaZone` et large de `largeurDeLaZone`. Il
     touche un corps qui chevauche son rectangle : un pas de côté en sort.
@@ -1296,8 +1613,12 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   frappe sur son temps.
 - **La note.** L'ennemi fait entendre la note de son type (`frequenceDuSon`,
   son partiel, sa durée, son volume) à l'image où sa zone apparaît, et de
-  nouveau à celle où son tir part : grave pour le lourd, aiguë pour le tireur.
-  On sait ainsi lequel attaque sans le regarder.
+  nouveau à celle où son tir part : grave pour le lourd, aiguë pour le tireur,
+  entre les deux pour le rôdeur (392 Hz) et le mortier (110 Hz). Aucune note
+  n'est portée par deux types, ni par un type et une attaque du premier boss ou
+  du sonneur : on sait ainsi lequel attaque sans le regarder. Le rôdeur devait
+  sonner à 330 Hz, que le battant du sonneur porte déjà : il passe à 392 Hz, à
+  revoir à l'oreille une fois les Orgues jouées.
 
   La zone et le trait ne lisent que ce que l'automate de l'ennemi a lu sur
   l'horloge audio : des images qui passent sans que l'horloge bouge ne les
@@ -1316,6 +1637,15 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
 - **Tombé.** Ses points de vie à zéro, il ne bouge ni ne frappe. Au dernier temps
   atteint plus `tempsAvantLeRetour`, il revient, la vie pleine. Un coup reçu ne
   coupe pas son annonce.
+- **Endurci.** Un ennemi part avec les points de vie de son réglage. Dans une run
+  qui a pris la contrainte « ennemis endurcis » (« Les contraintes »), la salle
+  l'endurcit à son entrée (`ControleDeLEnnemi.Endurcir`) : sa vie de départ, et
+  celle de son retour, valent celle du réglage fois le facteur, arrondie au point
+  supérieur par le cœur. Sur les données du jeu, au facteur 1,5 : le contact
+  60 → 90 points, le tireur 30 → 45, le lourd 120 → 180, le rôdeur 30 → 45, le
+  mortier 40 → 60. Ses coups, ses temps et
+  ses annonces ne changent pas. Le mannequin et les ennemis hors d'une run ne
+  sont jamais endurcis.
 - **Suspendu.** Tant que la pause est ouverte (`CombatSuspendu` du héros),
   l'ennemi ne marche pas et ne décide aucune attaque. Une attaque annoncée est
   abandonnée : sa zone disparaît et aucun coup ne se résout. La récupération,
@@ -1332,14 +1662,22 @@ se compte en temps ne s'écoule.
 s'évite comme un coup (« La défense »). Aucun type n'a de coup qui retire son
 effet à un geste hors du temps : la parade bloque le lourd comme le contact.
 
-**La silhouette.** Trois silhouettes qu'on ne confond pas, même en ombre,
-faites de formes simples que les réglages de chaque type décrivent
-(`silhouette` : une forme, sa place, sa taille, sa rotation), toutes à la
-matière froide du corps.
+**La silhouette.** Six silhouettes qu'on ne confond pas, même en ombre : les
+cinq types et le boss (« Les réglages du boss en scène »), et le sonneur, le
+boss des Orgues, ne se confond avec aucune d'elles. Elles sont faites
+de formes simples que les réglages de chaque type décrivent (`silhouette` : une
+forme, sa place, sa taille, sa rotation), toutes à la matière froide du corps.
 
 - Le contact : une capsule, et un mufle devant.
 - Le tireur : un fût mince et haut, une tête ronde, et un long canon devant.
 - Le lourd : un bloc large et bas, une tête, et deux gros bras.
+- Le rôdeur : le plus petit (1,4 m) ; un buste couché vers l'avant, une tête
+  basse, et deux longues lames tendues devant, écartées.
+- Le mortier : deux patins écartés reliés par un essieu, un fût court levé vers
+  le ciel et penché vers l'avant, et une gueule évasée au bout. Vu d'en haut, son
+  milieu reste vide : il ne se confond pas avec le sonneur, rond et large.
+- Le boss : deux fois plus large que le lourd, un fût bas, des épaules en
+  ellipse, une petite tête en losange et deux poings ronds posés bas.
 
 Le corps qui arrête et qui se touche est à part : un cylindre de
 `rayonDuCorps` et de `hauteurDuCorps`. Les formes de la silhouette n'ont pas
@@ -1348,8 +1686,11 @@ de collision.
 **Le catalogue** (`CatalogueDesEnnemis`) fabrique un ennemi d'un type : son
 corps, sa silhouette, son contrôle relié au héros et au morceau, et sa zone du
 danger, posée à part au sol, qui part avec lui. Chaque type a son nom à
-l'écran (`nomALEcran` : « l'ennemi de contact », « le tireur », « le lourd »),
-que son coup donne au héros qu'il touche : l'écran de mort le dit. Fabriqué, il attend à sa
+l'écran (`nomALEcran` : « l'ennemi de contact », « le tireur », « le lourd »,
+« le rôdeur », « le mortier »), que son coup donne au héros qu'il touche :
+l'écran de mort le dit. Deux types n'ont jamais le même nom. Le Studio habille
+chaque type sous `ennemi:<type>` (`ennemi:rodeur`, `ennemi:mortier` pour ceux
+des Orgues). Fabriqué, il attend à sa
 place comme tout ennemi ; à qui le pose de l'éveiller. Un type inconnu est une
 erreur, et `Fautes` dit ce qui manque à un catalogue incomplet.
 
@@ -1359,52 +1700,66 @@ vagues de la salle (« Les salles »), fabriqués par le catalogue à leur entr�
 approche et au moment où il décide son attaque, puis garde ce regard pendant
 l'annonce. Sa zone est un objet à part, posé au sol, qui part avec lui. Tombé
 dans une salle, il n'y revient pas : la salle le retire. L'arène porte aussi la
-relance, l'écran de mort et la jauge de vie.
+relance, l'écran de mort et la jauge de vie. Le boss n'y entre que par son
+cercle (« Le boss en scène ») : la scène porte son contrôle et sa barre, jamais
+son corps.
 
 ### Les réglages des ennemis
 
 Ces chiffres vivent dans `unity/Assets/Larsen/Ennemis/`, un asset par type :
-`ReglagesDeLEnnemi.asset` (le contact), `ReglagesDuTireur.asset` et
-`ReglagesDuLourd.asset`. Un test garde chaque colonne de ce tableau égale à
-son asset. Un champ à 0 est sans objet pour le type : un couloir n'a pas de
-rayon, un disque n'a ni longueur ni largeur, un coup de mêlée ne part pas en
-avance et n'a pas de trait. Ils sont à revoir manette en main.
+`ReglagesDeLEnnemi.asset` (le contact), `ReglagesDuTireur.asset`,
+`ReglagesDuLourd.asset`, `ReglagesDuRodeur.asset` et `ReglagesDuMortier.asset`.
+Un test garde chaque colonne de ce tableau égale à son asset. Un champ à 0 est
+sans objet pour le type : un couloir n'a pas de rayon, un disque n'a ni
+longueur ni largeur, un coup qui n'est pas un tir ne part pas en avance et n'a
+pas de trait. Ils sont à revoir manette en main ; pour le rôdeur et le mortier,
+une fois les Orgues jouées : leur annonce (un temps, 0,6 s à 100 battements par
+minute, la plus courte du jeu, pour le rôdeur), et les champs que leur fiche ne
+donnait pas, repris du contact pour le rôdeur et du lourd pour le mortier
+(l'éveil, l'étourdissement, le retour, l'éclair, la zone au sol, le partiel, la
+durée et le volume de la note).
 
-| réglage | champ | contact | tireur | lourd |
-|---|---|---|---|---|
-| portée d'éveil | `porteeDEveil` | 4 m | 4 m | 4 m |
-| vitesse d'approche | `vitesseDApproche` | 3,5 m/s | 2,5 m/s | 1,8 m/s |
-| portée de déclenchement | `porteeDeDeclenchement` | 2,5 m | 9 m | 3 m |
-| durée de l'annonce | `tempsDAnnonce` | 2 temps | 2 temps | 4 temps |
-| période du motif | `periodeDuMotif` | 1 temps | 2 temps | 2 temps |
-| temps du motif | `tempsDuMotif[0]` | 0 | 1 | 0 |
-| avance du départ du coup | `avanceDuDepart` | 0 (sans objet) | 0,5 d'un temps | 0 (sans objet) |
-| rayon de la zone | `rayonDeLaZone` | 1,6 m | 0 (sans objet) | 2,8 m |
-| avancée de la zone | `avanceeDeLaZone` | 1,2 m | 0,6 m | 1,6 m |
-| longueur de la zone | `longueurDeLaZone` | 0 (sans objet) | 12 m | 0 (sans objet) |
-| largeur de la zone | `largeurDeLaZone` | 0 (sans objet) | 1,2 m | 0 (sans objet) |
-| dégâts du coup | `degatsDuCoup` | 1 de vie | 1 de vie | 2 de vie |
-| récupération | `tempsDeRecuperation` | 2 temps | 2 temps | 4 temps |
-| points de vie | `pointsDeVie` | 60 points | 30 points | 120 points |
-| dégâts d'un coup renvoyé | `degatsDuRenvoi` | 20 points | 20 points | 40 points |
-| étourdissement | `tempsDEtourdissement` | 2 temps | 2 temps | 4 temps |
-| retour après la chute | `tempsAvantLeRetour` | 4 temps | 4 temps | 4 temps |
-| durée de l'éclair | `dureeDeLEclair` | 0,15 s | 0,15 s | 0,15 s |
-| hauteur de la zone | `hauteurDeLaZone` | 0,03 m | 0,03 m | 0,03 m |
-| épaisseur du contour | `epaisseurDuContour` | 0,06 m | 0,06 m | 0,08 m |
-| segments de la zone | `segmentsDeLaZone` | 48 | 24 | 64 |
-| rayon du trait du tir | `rayonDuTrait` | 0 (sans objet) | 0,45 m | 0 (sans objet) |
-| rayon du corps | `rayonDuCorps` | 0,5 m | 0,3 m | 0,9 m |
-| hauteur du corps | `hauteurDuCorps` | 2 m | 2,6 m | 1,8 m |
-| note | `frequenceDuSon` | 220 Hz | 880 Hz | 82 Hz |
-| partiel de la note | `rapportDuPartielDuSon` | 2 × la note | 1,5 × la note | 2 × la note |
-| durée de la note | `dureeDuSon` | 0,12 s | 0,06 s | 0,3 s |
-| volume de la note | `volumeDuSon` | 0,25 | 0,2 | 0,4 |
+| réglage | champ | contact | tireur | lourd | rôdeur | mortier |
+|---|---|---|---|---|---|---|
+| portée d'éveil | `porteeDEveil` | 4 m | 4 m | 4 m | 4 m | 4 m |
+| vitesse d'approche | `vitesseDApproche` | 3,5 m/s | 2,5 m/s | 1,8 m/s | 5 m/s | 2 m/s |
+| portée de déclenchement | `porteeDeDeclenchement` | 2,5 m | 9 m | 3 m | 2 m | 8 m |
+| durée de l'annonce | `tempsDAnnonce` | 2 temps | 2 temps | 4 temps | 1 temps | 3 temps |
+| période du motif | `periodeDuMotif` | 1 temps | 2 temps | 2 temps | 1 temps | 4 temps |
+| temps du motif | `tempsDuMotif[0]` | 0 | 1 | 0 | 0 | 2 |
+| avance du départ du coup | `avanceDuDepart` | 0 (sans objet) | 0,5 d'un temps | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| rayon de la zone | `rayonDeLaZone` | 1,6 m | 0 (sans objet) | 2,8 m | 1,2 m | 2 m |
+| avancée de la zone | `avanceeDeLaZone` | 1,2 m | 0,6 m | 1,6 m | 1 m | 7 m |
+| longueur de la zone | `longueurDeLaZone` | 0 (sans objet) | 12 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| largeur de la zone | `largeurDeLaZone` | 0 (sans objet) | 1,2 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| dégâts du coup | `degatsDuCoup` | 1 de vie | 1 de vie | 2 de vie | 1 de vie | 1 de vie |
+| récupération | `tempsDeRecuperation` | 2 temps | 2 temps | 4 temps | 2 temps | 4 temps |
+| points de vie | `pointsDeVie` | 60 points | 30 points | 120 points | 30 points | 40 points |
+| dégâts d'un coup renvoyé | `degatsDuRenvoi` | 20 points | 20 points | 40 points | 20 points | 20 points |
+| étourdissement | `tempsDEtourdissement` | 2 temps | 2 temps | 4 temps | 2 temps | 4 temps |
+| retour après la chute | `tempsAvantLeRetour` | 4 temps | 4 temps | 4 temps | 4 temps | 4 temps |
+| durée de l'éclair | `dureeDeLEclair` | 0,15 s | 0,15 s | 0,15 s | 0,15 s | 0,15 s |
+| hauteur de la zone | `hauteurDeLaZone` | 0,03 m | 0,03 m | 0,03 m | 0,03 m | 0,03 m |
+| épaisseur du contour | `epaisseurDuContour` | 0,06 m | 0,06 m | 0,08 m | 0,06 m | 0,08 m |
+| segments de la zone | `segmentsDeLaZone` | 48 | 24 | 64 | 48 | 64 |
+| rayon du trait du tir | `rayonDuTrait` | 0 (sans objet) | 0,45 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| rayon du corps | `rayonDuCorps` | 0,5 m | 0,3 m | 0,9 m | 0,4 m | 0,6 m |
+| hauteur du corps | `hauteurDuCorps` | 2 m | 2,6 m | 1,8 m | 1,4 m | 1,6 m |
+| note | `frequenceDuSon` | 220 Hz | 880 Hz | 82 Hz | 392 Hz | 110 Hz |
+| partiel de la note | `rapportDuPartielDuSon` | 2 × la note | 1,5 × la note | 2 × la note | 2 × la note | 2 × la note |
+| durée de la note | `dureeDuSon` | 0,12 s | 0,06 s | 0,3 s | 0,12 s | 0,3 s |
+| volume de la note | `volumeDuSon` | 0,25 | 0,2 | 0,4 | 0,25 | 0,4 |
 
-La forme de la zone (`formeDeLaZone`) est un disque pour le contact et le
-lourd, un couloir pour le tireur. Le temps du motif est le rang du temps dans
-son cycle : 0 pour le contact (tous les temps) et le lourd (les temps pairs),
-1 pour le tireur (les temps impairs).
+La forme de la zone (`formeDeLaZone`) est un disque pour le contact, le lourd,
+le rôdeur et le mortier, un couloir pour le tireur. Le temps du motif est le
+rang du temps dans son cycle : 0 pour le contact et le rôdeur (tous les temps)
+et le lourd (les temps pairs), 1 pour le tireur (les temps impairs), 2 pour le
+mortier (le troisième temps de chaque cycle de quatre).
+
+**Mêlée et distance.** Un ennemi de mêlée frappe autour de lui : sa zone touche
+son propre corps (le contact, le lourd, le rôdeur). Le tireur, dont le couloir
+part devant lui, et le mortier, dont le disque tombe loin devant, frappent à
+distance : collé à eux, on est hors de leur zone.
 
 ### Ses preuves
 
@@ -1432,7 +1787,7 @@ PC :
   reçu l'éveille ; suspendu, il ne s'éveille pas ; revenu de sa chute, il
   n'attend plus.
 
-Les trois types, dans les tests EditMode `Larsen.Tests` :
+Les cinq types, dans les tests EditMode `Larsen.Tests` :
 
 - `TroisEnnemisTests` : sur la même horloge audio simulée, **chaque type
   enchaîne 200 attaques**, aux quatre réglages de l'horloge. Chacune frappe sur
@@ -1444,7 +1799,7 @@ Les trois types, dans les tests EditMode `Larsen.Tests` :
   fautif, comme un tir jugé sans avance ou avec un quart de temps. Un motif
   changé dans la donnée déplace les frappes. Le couloir : ce qu'il touche
   devant le tireur, dans sa largeur, en biais ; le trait de son départ à sa
-  frappe. Le catalogue : ses trois types, ses fautes quand il est incomplet,
+  frappe. Le catalogue : ses cinq types, ses fautes quand il est incomplet,
   un ennemi complet fabriqué pour chaque type (corps, silhouette sans
   collision, contrôle, zone à part), un type inconnu refusé. Chaque asset est
   entièrement réglé, sauf les champs sans objet pour sa zone. Aucun réglage
@@ -1458,22 +1813,68 @@ Les trois types, dans les tests EditMode `Larsen.Tests` :
   et se renvoie sur le temps comme tout coup ; chaque type fait entendre sa
   note à son annonce, le tireur une seconde fois à son tir ; la zone d'un
   ennemi fabriqué part avec lui.
-- `SilhouettesTests` : chaque type est fabriqué, et sa silhouette dessinée sur
-  une grille de 96 × 96 cases, vue de face, de côté et d'en haut (l'ombre d'un
-  soleil haut). Deux silhouettes se recouvrent de la part de leur surface
-  commune dans leur surface réunie. **Aucune paire ne dépasse 60 %, sous aucune
-  vue** ; la plus proche, le contact et le lourd vus de côté, est à 45 %. Une
-  silhouette se recouvre elle-même à 100 %, et un tireur aux formes du contact
-  est vu confondu avec lui : le contrôle sait échouer.
-- `ReglesDuHerosTests` : les trois colonnes du tableau ci-dessus, chacune
-  contre son asset ; une colonne lue pour un autre type est vue.
+- `SilhouettesTests` : chaque type et le boss sont fabriqués, et leur silhouette
+  est dessinée sur une grille de 144 × 144 cases de 5 cm, vue de face, de côté et
+  d'en haut (l'ombre d'un soleil haut). La grille, assez grande pour le boss, a
+  gardé la case de 5 cm et le quadrillage d'avant : les mesures entre les trois
+  types n'ont pas bougé. Deux silhouettes se recouvrent de la part de leur
+  surface commune dans leur surface réunie. **Aucune des quinze paires des six
+  silhouettes ne dépasse 60 %, sous aucune vue** ; la plus proche, le contact
+  et le lourd vus de côté, est vers 45 %, puis le lourd et le mortier vus d'en
+  haut et le contact et le mortier vus de côté, vers 43 %. `SonneurTests` compare
+  de même le sonneur à chaque type du catalogue et au premier boss : avec le
+  mortier, vu d'en haut, il reste vers 32 %. Celles du
+  boss, bien plus grand, sont plus basses : le test les imprime. Une silhouette
+  se recouvre elle-même à 100 %, un tireur aux formes du contact est vu confondu
+  avec lui, et un boss aux formes du lourd aussi : le contrôle sait échouer. Le
+  corps du boss est deux fois plus large que celui du lourd.
+- `EnnemisDesOrguesTests` : le catalogue livré est sans faute avec ses cinq
+  types, et les réglages des corps ont leurs gestes ; le rôdeur peut frapper sur
+  chaque temps, le mortier frappe aux temps 2 et 6 de huit temps lus, et une
+  attaque décidée au départ du morceau frappe au temps 6, annoncée au temps 3 ;
+  l'annonce du rôdeur est plus courte que celle de chaque autre type, et il est
+  le plus vif ; le disque du mortier est posé à son avancée, touche un héros à
+  sa portée de déclenchement, et ne touche pas un héros collé à lui, devant ou
+  au flanc, alors que celui du rôdeur touche un héros collé ; aucune note n'est
+  portée par deux types ou par un type et une attaque du boss, et aucun nom à
+  l'écran par deux types ou par un type et le boss ; la pose armée de chaque
+  type quitte le repos et tient sous `debordMaximal`, son vacillement aussi,
+  dans les deux sens.
+- `ReglesDuHerosTests` : les cinq colonnes du tableau ci-dessus, chacune
+  contre son asset ; une colonne lue pour un autre type est vue (le tireur pour
+  le lourd, le rôdeur pour le contact, le mortier pour le lourd).
 
 La capture `-larsenScenario ennemis`, regardée à l'œil : les trois côte à côte,
 puis chacun pendant son annonce (le disque du contact, le grand disque du
 lourd, le couloir du tireur avec son trait à mi-course).
 
+La capture `-larsenScenario orgues` montre, après la lumière des Orgues
+(« L'ambiance »), les cinq types fabriqués par le catalogue :
+
+- « 4-cinq-silhouettes » : le contact, le tireur et le lourd en rang au fond, qui
+  attendent ; devant eux, le héros, le rôdeur à sa gauche et le mortier à sa
+  droite, posé à sa portée. Le mortier décide d'abord, le rôdeur un temps après
+  le début de son annonce : leurs deux annonces ont le même milieu, et la photo
+  les prend à mi-annonce, les deux zones à moitié remplies, le héros dans les
+  deux.
+- « 5-disque-du-mortier » : le mortier seul, toujours à mi-annonce, son disque
+  posé 7 m devant lui, sur le héros.
+
+Chaque photo échoue si une zone ne se voit pas, n'a pas la couleur du danger ou
+n'est pas à moitié, si le héros n'est pas dedans, si le disque du mortier n'est
+pas à son avancée ou touche son corps, si un ennemi du rang s'est éveillé, si
+une silhouette n'a pas ses formes, ou si un sujet sort de l'image.
+
 `AreneTests` vérifie que la scène ne pose aucun ennemi ni aucune zone du danger :
-ils n'entrent que par les vagues de la salle (« Les salles »).
+ils n'entrent que par les vagues de la salle (« Les salles »). Il vérifie aussi
+qu'elle ne pose ni corps ni zone du boss. Elle porte son contrôle, relié au
+catalogue, au fichier de boss du jeu, au morceau du boss, au héros, au morceau, à
+la salle et à la run, ainsi que sa barre, et les écrans et la relance le
+connaissent. Son cercle est le miroir exact du cercle de départ, et le boss arrive
+au nord, dans l'arène, loin du cercle. Le héros part hors des deux cercles, et
+frapper le mannequin n'y fait pas entrer. Aucune entrée ne met un ennemi de
+mêlée (« Mêlée et distance ») à portée de frappe d'un héros resté dans le
+cercle ; le tireur et le mortier, qui frappent à distance, n'y comptent pas.
 
 La capture `-larsenScenario ennemi` (scénario « zone ») fige l'horloge audio à
 mi-annonce et photographie un ennemi de contact, fabriqué par le catalogue à portée
@@ -1512,10 +1913,13 @@ attaques ennemies ».
   `Danger.mat` (leur couleur, et leur émission quand elle est active) ; chaque
   champ de couleur des réglages ; et, dans l'arène, ses rendus, ses lumières, le
   fond de ses caméras, ses éléments d'interface et son ambiance. Il lit aussi la
-  jauge de vie fabriquée, pleine et entamée.
+  jauge de vie fabriquée, pleine et entamée. Les réglages du boss en font partie ;
+  la barre du boss fabriquée, pleine et entamée, est jugée par la même fonction
+  dans `PlaceDeLaBarreDuBossTests`.
 - **Il échoue** si une seule de ces couleurs est de la famille, ou s'il en a lu
   moins de dix. Il échoue aussi si un objet de l'arène porte `Danger.mat` sans
-  être la zone d'un ennemi.
+  être la zone d'un ennemi ou celle d'un coup du boss. Le corps et le cercle du
+  boss ne la portent pas (`BossEnSceneTests`).
 - **Il sait échouer** : une palette où un effet du joueur est rouge donne une
   faute, une palette froide n'en donne aucune, une palette vide échoue.
 - Il a trouvé les bords de l'arène dans la famille, en brun-rouille vif. Ils sont
@@ -1527,6 +1931,513 @@ temps de la frappe, puis cachée après le coup. Cent images sans que l'horloge
 audio bouge ne la changent pas. Ses maillages ont les rayons des réglages (un
 rayon doublé les double), leurs normales vont vers le haut, et ils ne sont
 fabriqués qu'une fois.
+
+## Les corps
+
+Le héros, les ennemis et le boss jouent leurs gestes sur leur corps : on lit ce
+qu'ils font sans regarder le sol. Le code vit dans
+`unity/Assets/Larsen/Corps/`, et tout y est une pose du corps entier.
+
+**Ce qui bouge est l'habit, jamais le corps qui touche.**
+
+- L'habit est le modèle du Studio (`ModeleStudio`) s'il est là, sinon les formes
+  simples du corps : les enfants de la racine dont le nom commence par
+  `Silhouette`. Il se relit quand le modèle apparaît, change ou part, et ce qu'il
+  quitte retrouve sa place de repos.
+- Le `CharacterController`, les portées, les zones et les distances ne bougent
+  pas : une pose ne déplace ni ne tourne la racine du corps, seuls les enfants
+  de l'habit changent de place.
+- Aucun modèle n'a de squelette. Une pose est donc un mouvement du corps entier
+  autour de ses pieds (le bas du `CharacterController`), en six champs :
+  - `avancee` (m) : l'habit avance devant le corps, ou recule si c'est négatif ;
+  - `elevation` (m) : il monte, ou s'enfonce ;
+  - `inclinaison` (°) : il penche en avant, ou en arrière ;
+  - `roulis` (°) : il roule sur le côté ;
+  - `rotation` (°) : il tourne sur lui-même, autour de l'axe du corps ;
+  - `ecrasement` (part de la hauteur) : il s'écrase, ou s'étire s'il est négatif,
+    à volume gardé : la hauteur se multiplie par 1 moins l'écrasement, la
+    largeur par sa racine inverse.
+
+  Chaque partie de l'habit est écrasée, penchée, roulée et tournée autour des
+  pieds, puis déplacée. La pose nulle est le repos. Sans réglages des corps,
+  l'habit reste au repos.
+- Les gestes posent l'habit le jeu lancé, à chaque image, après que l'image a
+  joué.
+
+**L'habit du héros en formes simples.** La capsule du héros est sur sa racine
+même, avec son `CharacterController`. Au premier passage, elle est copiée en un
+enfant, « Silhouette du héros » : sa visière passe dessous, l'éclat d'impact
+n'en est pas, et le rendu de la racine s'éteint. Cette silhouette se cache sous
+le modèle du Studio. La hiérarchie des ennemis et du boss ne change pas : leurs
+formes simples sont déjà des enfants de leur racine.
+
+**Le héros lit son automate.** L'état du héros et le temps passé dedans, en
+secondes de jeu, donnent son geste et sa part : l'arrêt sur image les fige, donc
+la pose aussi. **Une action part toujours quand le bouton est pressé** : la pose
+suit l'automate, elle ne retarde rien et ne change rien à ce qu'il fait. Libre,
+le héros est au repos. Ce que `PoseDuCorps.PartDuHeros` fait, geste par geste :
+
+- **L'attaque, la spéciale et l'ultime.** À la pression, la pose monte en ligne
+  droite vers son plein, en la `duree` de son geste, à travers l'élan puis le
+  coup : aux réglages livrés, cette durée est celle de l'élan, et la pose est
+  donc pleine quand le coup part. Pendant la récupération, elle redescend en
+  ligne droite, de la pose où le coup l'a laissée jusqu'au repos, en la durée de
+  la récupération.
+  - L'attaque **se fend** : le héros avance et penche en avant. Son geste est
+    celui de l'arme figée à la pression (« Le héros », « L'arme portée change
+    l'attaque ») : le geste `attaque` sans arme ou pour un genre sans geste, le
+    geste qui porte le nom du genre sinon, et ses phases durent ce que dit
+    l'arme. Dans le jeu, aucune arme ne nomme de genre : chacune prend le geste
+    `attaque`. Les deux gestes de genre qui suivent sont gelés hors du build,
+    avec les genres (« Les genres d'arme »).
+  - L'estoc **se fend loin** (`estoc`) : il avance plus loin, à peine penché, en
+    la durée de son élan.
+  - La masse **se dresse puis s'abat** (`masse`, dont la pose pleine est celle
+    qui s'abat : il avance, s'enfonce, penche en avant et s'écrase). Pendant
+    l'élan, la pose monte en ligne droite vers l'**opposé** de ce plein, en la
+    `duree` de son geste : le héros recule, monte, se cambre et s'étire, et
+    l'élan se voit. Pendant le coup, elle passe en ligne droite de là jusqu'au
+    plein, en la durée du coup : il s'abat. Pendant la récupération, elle
+    redescend jusqu'au repos, en la durée de la récupération. Le plein et son
+    opposé tiennent tous deux sous `debordMaximal`.
+  - La spéciale **tourne** : il tourne sur lui-même, un peu penché.
+  - L'ultime **se dresse** : il monte, se cambre et s'étire.
+- **Le dash** **se couche dans sa course** : le héros avance, penche en avant et
+  s'écrase. La pose monte en la `duree` de son geste depuis le départ du dash et
+  redescend de même avant sa fin ; un dash plus court que deux fois cette durée
+  n'atteint pas son plein.
+- **La parade** **se ramasse derrière sa garde** : le héros recule un peu,
+  penche et s'écrase. La pose monte en la `duree` de son geste à la pression et
+  y reste tant que la parade bloque ; pendant la récupération de la parade, elle
+  redescend en ligne droite jusqu'au repos.
+- **Un geste coupé par un autre** laisse la place à la pose du nouvel état, qui
+  monte depuis le repos.
+- **Le coup reçu** **fait reculer** le héros : il recule et se renverse en
+  arrière. C'est une bosse de la `duree` de son geste, de 0 au coup à son plein
+  à mi-chemin, puis de nouveau 0 ; elle s'ajoute à la pose du geste en cours. Son
+  temps est en secondes de jeu et ne passe pas pendant l'arrêt sur image.
+- **La chute** **effondre** le héros : il penche et s'écrase. La pose monte en la
+  `duree` de son geste depuis la chute, remplace toute autre pose et le coup
+  reçu, et **reste pleine jusqu'à la relance**. La relance (le héros relevé, ses
+  compteurs remis à zéro) rend le repos.
+
+**Les ennemis et le boss lisent leur annonce sur l'horloge audio**, jamais sur
+les images.
+
+- La pose armée de leur type (`armee`) va de 0 au début de l'annonce à son plein
+  à l'échantillon de la frappe, en ligne droite, comme la zone se remplit
+  (`PartRemplie`).
+- Le tireur **recule en entier dès que son tir part**, sur le contretemps : son
+  `recul` s'ajoute à la pose armée à l'échantillon du départ du tir, pas avant.
+  Les autres types n'ont pas de recul.
+- Après la frappe, la pose, recul compris, se détend jusqu'au repos en
+  `tempsDeDetente` temps, comptés depuis le temps de la frappe sur la carte des
+  temps.
+- Un ennemi n'a de pose que pendant son annonce, sa récupération et son
+  étourdissement. Attente, approche, chute, ou sans morceau qui joue : il est au
+  repos.
+- Le boss suit le plus avancé de ses coups annoncés, d'après ses zones : sa
+  pose est celle de ce coup, détente comprise. Un coup abandonné avant sa frappe
+  (part vidée, renvoi, suspension) rend le repos. Hors du combat et vaincu, il
+  est au repos.
+- **Étourdi**, l'ennemi ou le boss **vacille** : la pose `vacillement` va et
+  vient en `tempsDuVacillement` temps, de 0 au début de l'étourdissement à son
+  plein au quart de la période, à son opposé aux trois quarts. Le boss étourdi
+  est celui dont la fin de l'étourdissement est devant le temps en cours.
+- L'inclinaison du boss qui chancelle (18°, `inclinaisonDuChancellement`) s'y
+  ajoute sans changer : elle est posée sur la racine du corps, la pose sur
+  l'habit.
+- Des images qui passent sans que l'horloge bouge ne changent pas la pose.
+
+**Le débord et son plafond.** Le débord d'une pose est la plus grande distance
+dont elle fait sortir du cylindre du corps (son rayon, du sol à sa hauteur) un
+point de son enveloppe : à côté, sous le sol ou au-dessus de la tête. L'enveloppe,
+ce sont les pieds, la taille et la tête, chacun au centre et aux quatre points
+de son cercle. Tourner sur soi ne déborde donc pas.
+
+- **Aucune pose ne déborde de plus que `debordMaximal`.** Toute pose passe par
+  la borne avant de poser l'habit. Une pose qui dépasse est ramenée vers le
+  repos par `iterationsDeLaBorne` dichotomies sur sa part, et garde sa forme en
+  plus petit ; une pose qui tient n'est pas touchée.
+- Les gestes livrés tiennent tous sous le plafond : la borne ne les rogne pas.
+
+**La lisibilité et le tempo.**
+
+- **Aucune pose ne prend la couleur du danger.** Les matières ne changent pas :
+  seules les places changent.
+- **Aucune pose ne couvre une zone.** L'habit reste à son corps, sous le plafond
+  du débord, et les zones, posées à part au sol, ne bougent pas.
+- **Aucune pose ne retire son effet à un geste hors du temps.** La pose ne change
+  rien à ce que le geste fait, ni à ce que l'ennemi ou le boss font : le combat
+  est le même avec et sans elle.
+
+### Les réglages des corps
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Corps/Resources/ReglagesDesCorps.asset`.
+Ils sont à revoir manette en main, et un test garde ces tableaux égaux à
+l'asset : chaque valeur a sa case, et chaque champ de l'asset a la sienne. Les
+unités : mètres, degrés, part de la hauteur pour `ecrasement` (négatif, il
+étire), secondes de jeu pour la durée d'un geste du héros, temps du morceau pour
+la détente et le vacillement des ennemis et du boss.
+
+Les gestes du héros : la pose à son plein, et la durée de sa montée (pour le
+coup reçu, celle de toute la bosse).
+
+| geste | champ | `avancee` | `elevation` | `inclinaison` | `roulis` | `rotation` | `ecrasement` | `duree` |
+|---|---|---|---|---|---|---|---|---|
+| il se fend | `attaque` | 0,25 m | 0 m | 12 ° | 0 ° | 0 ° | 0,08 | 0,08 s |
+| il se fend loin, à l'estoc | `estoc` | 0,35 m | 0 m | 10 ° | 0 ° | 0 ° | 0,1 | 0,04 s |
+| il s'abat, à la masse (dressé : l'opposé) | `masse` | 0,15 m | -0,05 m | 16 ° | 0 ° | 0 ° | 0,12 | 0,26 s |
+| il se couche dans sa course | `dash` | 0,1 m | 0 m | 20 ° | 0 ° | 0 ° | 0,15 | 0,06 s |
+| il se ramasse derrière sa garde | `parade` | -0,08 m | 0 m | 6 ° | 0 ° | 0 ° | 0,15 | 0,06 s |
+| il tourne | `speciale` | 0 m | 0 m | 8 ° | 0 ° | -120 ° | 0,1 | 0,25 s |
+| il se dresse | `ultime` | 0 m | 0,15 m | -8 ° | 0 ° | 0 ° | -0,15 | 0,2 s |
+| il recule, touché | `coupRecu` | -0,25 m | 0 m | -12 ° | 0 ° | 0 ° | 0 | 0,2 s |
+| il s'effondre, tombé | `chute` | 0 m | 0 m | 25 ° | 0 ° | 0 ° | 0,45 | 0,4 s |
+
+Les poses des ennemis et du boss, par type : la pose armée, pleine à la frappe ;
+le recul du tir (sans objet, donc à 0, pour qui ne tire pas) ; le vacillement de
+l'étourdi, à son plein.
+
+| pose | champ | `avancee` | `elevation` | `inclinaison` | `roulis` | `rotation` | `ecrasement` |
+|---|---|---|---|---|---|---|---|
+| contact, armé | `contact.armee` | 0,3 m | 0 m | 12 ° | 0 ° | 0 ° | 0,1 |
+| contact, recul | `contact.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
+| contact, vacillement | `contact.vacillement` | 0 m | 0 m | 0 ° | 10 ° | 0 ° | 0 |
+| tireur, armé | `tireur.armee` | 0 m | 0 m | 6 ° | 0 ° | 0 ° | 0,12 |
+| tireur, recul | `tireur.recul` | -0,3 m | 0 m | -10 ° | 0 ° | 0 ° | 0 |
+| tireur, vacillement | `tireur.vacillement` | 0 m | 0 m | 0 ° | 10 ° | 0 ° | 0 |
+| lourd, armé | `lourd.armee` | 0 m | 0,15 m | -18 ° | 0 ° | 0 ° | -0,1 |
+| lourd, recul | `lourd.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
+| lourd, vacillement | `lourd.vacillement` | 0 m | 0 m | 0 ° | 8 ° | 0 ° | 0 |
+| rôdeur, armé : il se ramasse en avant | `rodeur.armee` | 0,2 m | 0 m | 18 ° | 0 ° | 0 ° | 0,15 |
+| rôdeur, recul | `rodeur.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
+| rôdeur, vacillement | `rodeur.vacillement` | 0 m | 0 m | 0 ° | 12 ° | 0 ° | 0 |
+| mortier, armé : il s'écrase et se cabre | `mortier.armee` | -0,1 m | 0 m | -10 ° | 0 ° | 0 ° | 0,12 |
+| mortier, recul | `mortier.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
+| mortier, vacillement | `mortier.vacillement` | 0 m | 0 m | 0 ° | 6 ° | 0 ° | 0 |
+| boss, armé | `boss.armee` | 0 m | 0,2 m | -6 ° | 0 ° | 0 ° | -0,08 |
+| boss, recul | `boss.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
+| boss, vacillement | `boss.vacillement` | 0 m | 0 m | 0 ° | 6 ° | 0 ° | 0 |
+| sonneur, armé | `sonneur.armee` | 0 m | 0,15 m | -6 ° | 0 ° | 0 ° | -0,06 |
+| sonneur, recul | `sonneur.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
+| sonneur, vacillement | `sonneur.vacillement` | 0 m | 0 m | 0 ° | 5 ° | 0 ° | 0 |
+
+Les durées des ennemis et du boss, et la borne.
+
+| réglage | champ | valeur |
+|---|---|---|
+| détente du contact | `contact.tempsDeDetente` | 0,5 temps |
+| période du vacillement du contact | `contact.tempsDuVacillement` | 1 temps |
+| détente du tireur | `tireur.tempsDeDetente` | 0,5 temps |
+| période du vacillement du tireur | `tireur.tempsDuVacillement` | 1 temps |
+| détente du lourd | `lourd.tempsDeDetente` | 1 temps |
+| période du vacillement du lourd | `lourd.tempsDuVacillement` | 1 temps |
+| détente du rôdeur | `rodeur.tempsDeDetente` | 0,5 temps |
+| période du vacillement du rôdeur | `rodeur.tempsDuVacillement` | 1 temps |
+| détente du mortier | `mortier.tempsDeDetente` | 1 temps |
+| période du vacillement du mortier | `mortier.tempsDuVacillement` | 1 temps |
+| détente du boss | `boss.tempsDeDetente` | 1 temps |
+| période du vacillement du boss | `boss.tempsDuVacillement` | 1 temps |
+| détente du sonneur | `sonneur.tempsDeDetente` | 1 temps |
+| période du vacillement du sonneur | `sonneur.tempsDuVacillement` | 1 temps |
+| plafond du débord | `debordMaximal` | 0,8 m |
+| dichotomies de la borne | `iterationsDeLaBorne` | 24 |
+
+### Ses preuves
+
+Dans les tests EditMode `Larsen.Tests`, joués par le passage du PC :
+
+- `PosesDuCorpsTests`, sans scène ni image. Les réglages livrés sont complets
+  (chaque type du catalogue et le boss ont leurs gestes) et rangés dans
+  `Resources` où le jeu les lit ; des réglages incomplets sont dits. La pose
+  nulle est le repos. **Chaque geste, à son plein, quitte le repos et tient sous
+  `debordMaximal`**, et l'opposé de la masse aussi. Les coups du héros montent
+  pendant l'élan, sont pleins au coup et rendent le repos au bout de la
+  récupération ; sur le fichier à genres (`ObjetsAGenres.txt`), l'estoc de même,
+  aux durées de son genre ; la masse est
+  dressée (à l'opposé de son plein) à la fin de son élan, abattue (à son plein)
+  à la fin de son coup, au repos au bout de sa récupération, et chaque arme
+  prend son geste (un genre sans geste prend celui de l'attaque) ; un genre du
+  butin sans geste est une faute ; le dash plonge et
+  ressort ; la parade se cale et se relâche ; le coup reçu est une bosse et la
+  chute reste. **L'annonce de chaque type et du boss va de 0 au début à son plein
+  à l'échantillon même de la frappe, et pas à celui d'avant**, puis se détend
+  jusqu'au repos ; le recul du tireur part à l'échantillon du départ de son tir.
+  **Le relevé compte ses annonces : un relevé vide échoue.** Une pose démesurée
+  déborde sans la borne, et la borne la ramène sous le plafond sans la réduire au
+  repos ni changer sa forme. Le vacillement va et vient sur sa période.
+- `GestesDuHerosTests`, avec les formes simples puis avec le modèle : chacune des
+  cinq actions, le coup reçu et la chute quittent le repos, l'habit qu'on voit
+  bouge, et le repos revient ; la chute dure jusqu'à la relance ; l'arrêt sur
+  image fige la pose ; un geste démesuré ne déborde pas au-delà du plafond ; la
+  pose ne déplace jamais le corps.
+- `GestesDesEnnemisTests`, à 30, 60 et 144 images par seconde, avec les formes
+  simples puis avec un modèle : à mi-annonce la pose est à la moitié et l'habit
+  bouge ; à la première image qui a joué l'échantillon de la frappe, elle est
+  pleine à une image près. L'ennemi qui n'attaque pas donne un relevé vide, qui
+  échoue, et un relevé plein une image trop tard est vu. L'étourdi vacille sans
+  déborder. Pour le boss (`DuBoss`) : sa pose est pleine à la frappe, il vacille
+  étourdi, et son chancellement penche pareil, la racine tournant pareil, avec
+  et sans les poses.
+- `GestesSansEffetTests` : le même combat joué deux fois, avec les mêmes
+  pressions du héros, sans actualiser les gestes puis en les actualisant, dans
+  une salle du jeu (sans arme, puis avec la lance à bobine, puis avec la masse
+  de ferraille, ces deux armes portant leur genre sur le fichier à genres) et
+  contre le boss. Les positions, les vies, les coups portés
+  et reçus, et le récit des issues sont égaux ; le contrôle garde que l'habit a
+  vraiment quitté son repos et que des coups se sont résolus.
+- `ReglagesDuHerosTests.LeCodeDuHerosNEcritAucunChiffreDeReglage` couvre le
+  dossier `Corps` : aucun chiffre de réglage n'est écrit dans son code.
+- `ReglagesDesCorpsTests` : **les tableaux ci-dessus sont égaux à l'asset**, case
+  par case. Un champ de l'asset sans ligne ni colonne, une ligne qui parle d'un
+  champ qui n'existe pas, une valeur qui diffère et un tableau lu vide échouent.
+  **Aucun champ qui doit être positif n'est à 0** (`debordMaximal`,
+  `iterationsDeLaBorne`, chaque `duree`, chaque `tempsDeDetente` et chaque
+  `tempsDuVacillement`) ; dans une pose, 0 est une valeur réglée. Le contrôle sait
+  échouer : il voit une valeur changée dans le tableau, une valeur changée dans
+  l'asset, une ligne ou une case en moins, une ligne en trop, un tableau mal
+  formé. Les gestes de genre sont jugés devant le fichier d'objets à genres
+  (`ObjetsAGenres.txt`), gardé hors du build.
+
+### Ce que le propriétaire essaie manette en main
+
+Une sensation ne se prouve pas par une commande :
+
+- Sur le mannequin, ses cinq gestes : l'attaque se fend, le dash se couche, la
+  parade se ramasse derrière sa garde, la spéciale tourne, l'ultime se dresse.
+  Qu'on lise chacun sur le corps du héros, sans que la pose retarde ou gêne le
+  geste.
+- Le coup du lourd lu sur son corps, sans regarder le sol : qu'on le voie se
+  dresser pendant ses quatre temps, et qu'on sache à son corps quand il va
+  frapper.
+- Le tireur qui se ramasse, puis recule d'un coup quand son tir part sur le
+  contretemps.
+- Un coup reçu qui fait reculer le héros, et la chute qui l'effondre jusqu'à la
+  relance.
+- L'ennemi et le boss étourdis qui vacillent, et le boss qui chancelle en
+  penchant.
+- Que l'habit ne cache jamais une zone ni ne déborde de son corps au point de
+  tromper la portée d'un coup.
+
+## Les modèles
+
+Le chemin par lequel un personnage à squelette entre dans le jeu : Brandr
+d'abord, puis chaque guerrier mort. Aucun corps du build ne passe encore par
+lui. Le héros, les ennemis et le boss gardent leur habit et leurs poses
+(« Les corps »).
+
+### Le dépôt
+
+Un personnage est un dossier `unity/Assets/Larsen/Modeles/<nom>/` :
+
+- son corps, `<nom>.fbx`, avec son squelette ;
+- une animation par fichier, `<nom>@<geste>.fbx` (le geste en minuscules,
+  chiffres, tirets et tirets bas) ;
+- un fichier de provenance, `provenance.txt`, une ligne `clé : valeur` par
+  chose dite (`#` ouvre un commentaire) : `outil` (l'outil qui l'a créé),
+  `formule` (la formule sous laquelle il a été créé) et `date` (AAAA-MM-JJ).
+
+Un dossier sans provenance, ou dont la provenance ne dit pas l'outil, la
+formule ou la date, est refusé : les droits d'un modèle tiennent à la formule
+payante sous laquelle il a été créé. Un dossier sans son corps est refusé,
+comme un fichier FBX qui ne suit pas `<nom>@<geste>.fbx`.
+
+L'import (`ImportDesModeles`) ne touche que les fichiers posés directement dans
+le dossier d'un personnage. Les modèles du Studio et le héros actuel gardent
+leur import.
+
+### Le squelette
+
+Tout fichier du dossier est importé avec un squelette humanoïde, son avatar
+tiré de son propre squelette, sans caméra ni lumière. Un modèle est refusé, avec
+son nom et sa raison :
+
+- **aucun squelette** : ni rendu pesé sur des os, ni os dans ce que son import
+  décrit. Rien d'autre n'est alors jugé ;
+- **un os exigé manque** : chaque os qu'Unity exige d'un humanoïde
+  (`HumanTrait.RequiredBone`) que l'avatar ne relie pas à un os du modèle est
+  nommé (« il manque les os exigés d'un humanoïde : LeftLowerLeg ») ;
+- **un avatar qui n'est pas un humanoïde valide**, ou pas d'avatar du tout ;
+- **un corps sans rendu pesé** sur son squelette ;
+- **un rendu qui ne porte pas la matière à contours**, nommé avec sa matière.
+
+Le modèle actuel du héros (`unity/Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx`,
+fait par script, sans os) est le cas rouge : passé par le contrôle d'un corps,
+il est refusé, « heros-guerrier : refusé, aucun squelette ».
+
+Le relevé se lit sur le PC :
+
+```powershell
+& $unity -batchmode -projectPath unity -executeMethod Larsen.ControleDesModeles.Controler -larsenReleve $releve -logFile $journal
+```
+
+Il écrit une ligne par dossier de `Modeles/` (« temoin : accepté »), puis celle
+du héros actuel, et sort 0 quand tous les dossiers sont acceptés, 1 sinon (ou
+sans aucun dossier), 2 s'il n'a pas pu écrire le relevé.
+
+### Le témoin
+
+Aucun modèle de Meshy n'est encore dans le dépôt. Le chemin se prouve sur un
+corps témoin, `Modeles/temoin/`, fabriqué par script avec Blender sur le PC :
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup --python unity\Assets\Larsen\Modeles\temoin\recette.py
+```
+
+La recette (`recette.py`) fabrique un squelette humanoïde en T aux noms d'os de
+Mixamo, un corps lissé fait de volumes simples (chacun pesé à un seul os), une
+matière « Temoin » d'un bleu d'acier, et une marche sur place d'une seconde dont
+la dernière clé est la première. Elle écrit `temoin.fbx` (le corps et son
+squelette) et `temoin@marche.fbx` (le squelette et la marche), sans os de bout.
+Sa provenance dit Blender, aucune formule (un logiciel libre) et sa date.
+
+Le témoin n'entre jamais dans une scène du build : un test vérifie qu'aucune
+d'elles ne dépend d'un fichier de `Modeles/`.
+
+### Le rendu à contours
+
+Tout modèle passé par ce chemin reçoit le même rendu, le shader
+`Larsen/AContours` (`unity/Assets/Larsen/Rendu/AContours.shader`) :
+
+- **Deux tons en aplat.** Le ton du modèle (`_BaseColor` × sa texture) se peint
+  tel quel là où la lumière principale arrive, et multiplié par `partDeLOmbre`
+  là où elle n'arrive pas. La lumière se lit en demi-Lambert (N·L ramené entre 0
+  et 1), multipliée par l'ombre portée de la lumière principale, et passe à
+  l'ombre sous `seuilDeLOmbre`. Rien d'autre ne nuance le ton : ni la couleur de
+  la lumière, ni l'éclairage ambiant, ni un reflet.
+- **Une ombre franche.** Entre la lumière et l'ombre, il n'y a pas de dégradé :
+  une seule frontière.
+- **Un contour.** La coque du modèle, retournée et poussée le long de ses
+  normales de `epaisseurDuContour` mètres, est peinte de `couleurDuContour`.
+  0,03 m fait environ deux pixels à la caméra du jeu en 1600 × 900.
+- **Ni les tons ni le contour ne prennent la couleur du danger.**
+- **L'éclair blanc du coup reçu se peint** : il passe par `_BaseColor`, comme
+  sur les autres corps.
+
+Les chiffres sont communs à tout modèle et vivent dans
+`unity/Assets/Larsen/Rendu/Resources/ReglagesDuRendu.asset`. `RenduAContours`
+les pose en variables globales du shader : dans le jeu avant la première scène,
+et dans l'éditeur après chaque rechargement du code. Ce sont des chiffres de
+départ, à revoir avec la planche de style. Un test garde ce tableau égal à
+l'asset : un nombre s'écrit à la française, une couleur `(r ; g ; b)`, opaque.
+
+| réglage | champ | valeur |
+|---|---|---|
+| épaisseur du contour | `epaisseurDuContour` | 0,03 m |
+| seuil de l'ombre | `seuilDeLOmbre` | 0,5 |
+| part du ton que garde l'ombre | `partDeLOmbre` | 0,55 |
+| couleur du contour, sombre et froide | `couleurDuContour` | (0,08 ; 0,1 ; 0,16) |
+
+### L'animation
+
+Un modèle joue une animation par son lecteur (`LecteurDuModele`), qui ne lit
+aucune horloge : ni le temps des images, ni l'horloge du système, ni celle de
+l'audio. On lui donne l'instant, en secondes depuis le début de l'animation,
+et il pose le squelette à cet instant. Une boucle se lit modulo sa durée ; une
+animation qui ne boucle pas s'arrête à sa première et à sa dernière image. La
+racine ne bouge pas : l'animation pose le corps, elle ne le déplace pas.
+
+Le même instant donne donc la même pose à 30, 60 et 144 images par seconde.
+L'horloge audio, l'arrêt sur image et l'automate du héros pourront mener le
+lecteur sans qu'il retarde rien : c'est celui qui le mène qui choisit l'instant.
+
+### Le saut de pose
+
+Une boucle ne saute pas quand elle repart. L'animation est lue à
+`imagesParSecondeDeLaMesure` images par seconde, de son début jusqu'avant sa
+fin. Pour chaque image, on relève la rotation locale de chaque os humain, et
+l'écart entre deux images est le plus grand angle dont un os a tourné. La
+référence est le plus grand écart entre deux images voisines de l'animation ;
+le saut est l'écart entre sa dernière image et sa première. Une boucle est
+refusée :
+
+- si son saut dépasse `margeDuSautDePose` fois sa référence : la référence
+  vient de l'animation elle-même, une animation vive a droit à un saut plus
+  grand ;
+- si sa référence est nulle : une animation immobile ne prouve rien ;
+- si la suite a moins de deux images.
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Modeles/ReglagesDesModeles.asset`,
+et un test garde ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| marge du saut de pose | `margeDuSautDePose` | 1,5 fois la référence |
+| cadence de la mesure | `imagesParSecondeDeLaMesure` | 60 images par seconde |
+
+### La cadence des modèles
+
+Le seuil de la finition (« L'affichage, la manette et l'écran du Deck »,
+`imagesParSecondeAuMoins` et `partDesImagesTenues`) se mesure avec autant de
+corps à squelette que la run peut en mettre à l'écran :
+
+```powershell
+& $unity -batchmode -projectPath unity -executeMethod Larsen.MesureDeLaCadence.Mesurer -larsenReleve $releve -logFile $journal
+```
+
+- **Le nombre de corps** se lit dans les douze fichiers de
+  `unity/Assets/Larsen/Salles/Run/` : pour chaque salle, le plus grand nombre
+  d'ennemis en vie ensemble, plus le héros. Une vague qui part par ses temps
+  (`apres`) peut partir tous les ennemis d'avant encore en vie : elle s'y
+  ajoute. Une vague qui ne part que par `restants` part quand il en reste au
+  plus ce nombre. Aujourd'hui, chaque vague de la run a `apres` : la salle la
+  plus chargée en met 9, et la mesure pose 10 corps.
+- **La scène.** La première scène du build s'ouvre en jeu, sans
+  synchronisation verticale ni plafond d'images. Les témoins (« Le témoin »)
+  sont posés en lignes devant le point que regarde la caméra du jeu, tous dans
+  son champ, à contours. Chacun est mené à chaque image par son lecteur, à
+  l'instant lu sur l'horloge audio, et chacun à un autre moment de sa marche.
+  La caméra du jeu rend dans une image de 1600 × 900.
+- **Le jugement.** Après 2 s de chauffe, la durée de chaque image est relevée
+  pendant 10 s. Au moins `partDesImagesTenues` des images doivent durer au plus
+  1 / `imagesParSecondeAuMoins` seconde. Un échantillon vide échoue, comme une
+  horloge audio qui n'a pas avancé de la moitié de la mesure (les témoins
+  n'étaient pas animés), ou un témoin hors du champ.
+- **Le relevé** dit le nombre de corps, la durée, les images, la part tenue, le
+  seuil et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est
+  pas, 2 si elle n'a pas pu commencer. `-larsenAffichage <chemin d'un asset>`
+  la fait juger sur d'autres réglages de l'affichage : avec un seuil de
+  10 000 images par seconde, elle échoue.
+
+La mesure est prise dans l'éditeur, qui coûte plus que le jeu construit : un
+seuil tenu dans l'éditeur l'est dans le build. C'est à revoir sur le Deck,
+l'affichage de performance ouvert.
+
+### Ses preuves
+
+- Les tests EditMode `Larsen.Tests` :
+  - `ModelesTests` : le chemin d'import, et le contrôle d'un dossier.
+    `heros-guerrier.fbx` est refusé, « aucun squelette ». Un squelette privé
+    d'un os exigé est refusé et l'os est nommé. Une copie du témoin sans
+    provenance est refusée. Le témoin est accepté. Tout dossier de `Modeles/`
+    passe, et aucune scène du build ne dépend de `Modeles/` ;
+  - `RenduAContoursTests` : le tableau du rendu, la couleur du danger,
+    l'éclair blanc. La photo d'une sphère en deux tons et un contour, qu'un
+    rendu Lit ou un contour d'épaisseur nulle ne tiennent pas. Chaque rendu d'un
+    modèle accepté porte la matière à contours ;
+  - `AnimationDuModeleTests` : deux instants, deux poses. La même pose à 30, 60
+    et 144 images par seconde. Le saut de la boucle du témoin sous sa marge, et
+    une boucle tronquée vue ;
+  - `CadenceDesModelesTests` : le nombre de corps lu dans les salles, et le
+    jugement des durées d'images.
+- Le relevé du contrôle (`Larsen.ControleDesModeles.Controler`) et celui de la
+  mesure (`Larsen.MesureDeLaCadence.Mesurer`), avec les réglages livrés puis
+  avec un seuil de 10 000.
+- La capture `-larsenScenario modele`, regardée à l'œil :
+  - le témoin à côté du mannequin, vu par la caméra du jeu, à deux instants de
+    sa marche : deux poses différentes, le même contour ;
+  - de près : deux tons, une ombre franche, un contour net ;
+  - éclairé en blanc, comme les autres corps touchés ;
+  - à côté d'une zone du danger, qui reste ce qui se voit le mieux.
+
+### Ce que le propriétaire regarde
+
+Rien ne change encore dans le build : ce chemin se regarde sur les photos du
+groupe « modele ». Que le contour se lise à la distance de la caméra du jeu
+sans épaissir la silhouette. Que la zone du danger reste ce qui se voit le
+mieux à côté d'un corps à contours. Les chiffres du rendu sont un point de
+départ, à revoir avec la planche de style.
 
 ## La défense
 
@@ -1603,10 +2514,11 @@ vider une part fait passer le morceau à la section suivante, et le boss à la
 phase suivante. Le code vit dans le cœur, en C# sans Unity
 (`coeur/Larsen.Coeur/PlanDuBoss.cs`, `BossRefuse.cs`, `CombatDuBoss.cs`,
 `RecitDuBoss.cs`, `JoueurDuBoss.cs`, `EpreuveDuBoss.cs`), et tous les chiffres
-dans un fichier de boss. Rien ne se joue encore en scène : l'arène du boss, son
-corps, ses zones et la forme de ses attaques viennent avec la fiche « J'affronte
-le boss dans l'arène », et son morceau avec la fiche « Le morceau du boss, en
-quatre sections ».
+dans un fichier de boss. Il se joue dans l'arène, par un second cercle (« Le boss
+en scène ») : la scène joue ce que le cœur décide, sur son morceau en sections
+(« Le morceau du boss »), et la forme de ses attaques vit dans ses réglages
+(« Les réglages du boss en scène »). La run du jeu y mène : sa troisième halte n'a
+qu'une porte, vers lui (« La run en scène »).
 
 ### Le fichier de boss
 
@@ -1710,6 +2622,17 @@ combat : chaque événement avec son temps.
 7. **Le tempo ne punit jamais** : une attaque n'a qu'un nom et une annonce ;
    aucune ne retire son effet à un geste hors du temps.
 
+**Sous la contrainte `vie-des-ennemis`** (« Les contraintes », section « La
+run »). Le combat prend un facteur de vie, 1 ou plus (`CombatDuBoss`, `Verifier`
+de l'épreuve, `JoueurDuBoss.Jouer`) ; sans lui, il vaut 1 et rien ne change. Un
+facteur sous 1 est refusé. Chaque phase part avec sa vie fois le facteur,
+arrondie au point supérieur : la vie restante, la part et le récit disent cette
+vie endurcie, et `VieDeLaPhase` donne celle de chaque phase au départ. Le boss
+d'essai à 1,5 : 375, 450, 300 et 525 points, 1 650 en tout au lieu de 1 100.
+Le renvoi, l'étourdissement, les annonces et le cycle ne changent pas : un
+renvoi retire toujours `renvoi` points. L'épreuve juge les points d'une phase
+contre la vie endurcie : un récit joué au facteur 1,5 est fautif jugé au facteur 1.
+
 **Ce qui est à revoir à la démo.** La fiche laissait trois lectures ouvertes,
 prises ainsi : le temps du cycle compte depuis 0 ; la borne d'un étourdissement
 part de sa fin ; après une reprise, l'annonce commence au plus tôt au temps qui
@@ -1743,6 +2666,92 @@ points en tout, contre 10 à 15 par coup du héros.
 | partition du final | `final coups` | `frappe@1 salve@2 frappe@3 onde@5 salve@6 frappe@7` |
 
 Les phases se jouent dans l'ordre du tableau : couplet, refrain, pont, final.
+
+Le jeu lit son propre fichier, `unity/Assets/Larsen/Boss/BossDuJeu.txt`, que le
+build embarque : un test le garde égal au fichier d'essai, lu par le cœur avec
+les sections du morceau du boss et les attaques que le boss sait dessiner.
+
+### Les réglages du boss en scène
+
+Le boss est un type du catalogue des ennemis (`CatalogueDesEnnemis.boss`), à
+part des trois autres : aucune salle ne le demande, et la liste des types
+qu'une salle peut nommer ne le contient pas. Les boss des autres lieux le sont de
+même (`CatalogueDesEnnemis.autresBoss` : le sonneur). Son nom au catalogue est « boss »,
+celui par lequel le Studio l'habillera ; son nom à l'écran, « le boss ». Le
+catalogue fabrique son corps : un cylindre de `rayonDuCorps` et de
+`hauteurDuCorps` (deux fois le rayon du lourd), et sa silhouette, faite de
+formes simples à la matière froide du corps, sans collision : un large fût
+bas, des épaules en ellipse plus larges que lui, une petite tête en losange,
+et deux poings ronds posés bas, de part et d'autre. Ce qui frappe sur les
+temps (les phases, les coups, l'annonce, le renvoi, l'étourdissement) vit dans
+le fichier de boss ; la forme de chaque attaque, sous son nom, vit ici.
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Boss/ReglagesDuBoss.asset`, et un
+test garde ce tableau égal à l'asset. Un champ à 0 est sans objet pour sa forme :
+un couloir n'a pas de rayon, un disque n'a ni longueur ni largeur, un coup qui
+ne part pas en avance n'a pas de trait ; une avancée de 0 centre la zone sur le
+boss. Les rayons des disques sont ceux de la fiche, « un disque de 2,6 m » et
+« un disque de 5 m » lus comme des rayons, comme le `rayonDeLaZone` des
+ennemis : c'est à revoir à la démo, avec tous ces chiffres, manette en main.
+
+| réglage | champ | valeur |
+|---|---|---|
+| nom au catalogue | `type` | `boss` |
+| nom à l'écran | `nomALEcran` | `le boss` |
+| vitesse de marche | `vitesseDeMarche` | 2 m/s |
+| nom de la première attaque | `attaques[0].nom` | `frappe` |
+| forme de la frappe | `attaques[0].formeDeLaZone` | `disque` |
+| rayon de la frappe | `attaques[0].rayonDeLaZone` | 2,6 m |
+| avancée de la frappe | `attaques[0].avanceeDeLaZone` | 2,4 m devant le boss |
+| longueur de la frappe | `attaques[0].longueurDeLaZone` | 0 (sans objet) |
+| largeur de la frappe | `attaques[0].largeurDeLaZone` | 0 (sans objet) |
+| avance du départ de la frappe | `attaques[0].avanceDuDepart` | 0 (sans objet) |
+| dégâts de la frappe | `attaques[0].degatsDuCoup` | 1 de vie |
+| note de la frappe | `attaques[0].frequenceDuSon` | 147 Hz |
+| partiel de la note de la frappe | `attaques[0].rapportDuPartielDuSon` | 2 × la note |
+| durée de la note de la frappe | `attaques[0].dureeDuSon` | 0,18 s |
+| volume de la note de la frappe | `attaques[0].volumeDuSon` | 0,35 |
+| nom de la deuxième attaque | `attaques[1].nom` | `salve` |
+| forme de la salve | `attaques[1].formeDeLaZone` | `couloir` |
+| rayon de la salve | `attaques[1].rayonDeLaZone` | 0 (sans objet) |
+| avancée de la salve | `attaques[1].avanceeDeLaZone` | 1,8 m devant le boss, le bord de son corps |
+| longueur de la salve | `attaques[1].longueurDeLaZone` | 14 m |
+| largeur de la salve | `attaques[1].largeurDeLaZone` | 1,6 m |
+| avance du départ de la salve | `attaques[1].avanceDuDepart` | 0,5 d'un temps : le contretemps |
+| dégâts de la salve | `attaques[1].degatsDuCoup` | 1 de vie |
+| note de la salve | `attaques[1].frequenceDuSon` | 1175 Hz |
+| partiel de la note de la salve | `attaques[1].rapportDuPartielDuSon` | 1,5 × la note |
+| durée de la note de la salve | `attaques[1].dureeDuSon` | 0,07 s |
+| volume de la note de la salve | `attaques[1].volumeDuSon` | 0,2 |
+| nom de la troisième attaque | `attaques[2].nom` | `onde` |
+| forme de l'onde | `attaques[2].formeDeLaZone` | `disque` |
+| rayon de l'onde | `attaques[2].rayonDeLaZone` | 5 m |
+| avancée de l'onde | `attaques[2].avanceeDeLaZone` | 0 : centrée sur le boss |
+| longueur de l'onde | `attaques[2].longueurDeLaZone` | 0 (sans objet) |
+| largeur de l'onde | `attaques[2].largeurDeLaZone` | 0 (sans objet) |
+| avance du départ de l'onde | `attaques[2].avanceDuDepart` | 0 (sans objet) |
+| dégâts de l'onde | `attaques[2].degatsDuCoup` | 2 de vie |
+| note de l'onde | `attaques[2].frequenceDuSon` | 49 Hz |
+| partiel de la note de l'onde | `attaques[2].rapportDuPartielDuSon` | 3 × la note |
+| durée de la note de l'onde | `attaques[2].dureeDuSon` | 0,5 s |
+| volume de la note de l'onde | `attaques[2].volumeDuSon` | 0,45 |
+| durée de l'éclair | `dureeDeLEclair` | 0,15 s |
+| inclinaison du chancellement | `inclinaisonDuChancellement` | 18 degrés |
+| temps pour pencher | `tempsDeLInclinaison` | 0,5 d'un temps |
+| hauteur des zones | `hauteurDeLaZone` | 0,03 m |
+| épaisseur du contour des zones | `epaisseurDuContour` | 0,1 m |
+| segments d'une zone | `segmentsDeLaZone` | 72 |
+| rayon du trait de la salve | `rayonDuTrait` | 0,6 m |
+| rayon du corps | `rayonDuCorps` | 1,8 m |
+| hauteur du corps | `hauteurDuCorps` | 3,6 m |
+| largeur de la barre | `largeurDeLaBarre` | 440 pixels |
+| hauteur de la barre | `hauteurDeLaBarre` | 18 pixels |
+| du bas de l'écran à la barre | `margeDeLaBarre` | 24 pixels |
+| écart entre deux parts de la barre | `ecartEntreLesParts` | 6 pixels |
+
+Les notes des trois attaques ne sont pas celles des ennemis (220, 880 et 82 Hz) :
+une frappe grave et courte, une salve aiguë et sèche, une onde très grave et
+longue. Les couleurs de la barre sont froides, jamais celle du danger.
 
 ### Le relevé
 
@@ -1830,14 +2839,509 @@ valide faussé d'une seule ligne ; le même fichier non faussé se lit.
 `ProjetSansUnityTests` : chaque fichier du boss a son `.meta`, et le cœur ne lit
 ni Unity ni l'horloge du système.
 
+### Le boss en scène
+
+`ControleDuBoss` (`unity/Assets/Larsen/Boss/`) joue dans l'arène ce que le cœur
+décide (`CombatDuBoss`, sur le plan du fichier de boss du jeu). Il ne décide ni une
+attaque, ni un temps, ni une phase.
+
+- **Un boss par lieu.** La scène relie le premier boss (`fichier`, `morceau`, le
+  boss du catalogue, de type `boss`) et le boss de chaque autre lieu (`autresBoss` :
+  son fichier, son morceau, son type parmi les autres boss du catalogue,
+  `CatalogueDesEnnemis.autresBoss`). Aujourd'hui, le sonneur des Orgues
+  (`BossDesOrgues.txt`, `MorceauDuSonneur.asset`, type `sonneur`), relié à la
+  scène mais que le fichier de run du jeu ne nomme pas. Le boss joué est
+  celui que nomme le lieu choisi de la run, par le nom de son fichier ; le premier
+  sans run lue. Une fois engagé, il le reste jusqu'à la remise : son fichier, ses
+  réglages, son plan, son morceau, sa barre, ses notes et son nom à l'écran sont ceux
+  qu'on lit. Le cercle « boss » engage celui du lieu choisi ; la porte de la run,
+  celui du lieu de la run. Le catalogue ne porte jamais deux fois un type, ni entre
+  deux boss, ni entre un boss et un ennemi.
+
+- **Le cercle du boss.** Un second cercle au sol, en (−3,5 ; −3,5) : le miroir du
+  cercle de départ de la salle (3,5 ; −3,5), à sa mesure (`rayonDuDepart`,
+  `epaisseurDuCercle`, `segmentsDuCercle`, `hauteurDuCercle`) et à sa matière
+  froide. Le mot « boss » se tient au-dessus, comme un mot de porte (« Les mots
+  des portes ») : même fond, mêmes tailles, placé hors de l'interface. Il évite
+  aussi le panneau des commandes entier tant que celui-ci se montre, comme le nom
+  du mannequin, et plus seulement son rappel ; sans place, il se cache. Le cercle
+  et son mot se voient tant que la run n'est pas partie (sans run lue, tant que la
+  salle attend), que le héros est debout et qu'aucun combat n'est engagé.
+- **L'entrée.** Le héros qui entre dans le cercle, à plat, engage le combat avec le
+  boss du lieu choisi :
+  - le morceau de ce boss remplace celui du lieu (« Le changement de morceau ») ;
+  - le corps du boss est posé à son arrivée, au nord, en (0 ; 6,5), tourné vers
+    le héros ;
+  - le cercle de départ de la salle est retiré : il ne se voit plus et n'ouvre
+    plus la salle, jusqu'à la remise de la salle ;
+  - le mannequin se retire avec son nom (« Le héros ») ; la remise du boss le rend.
+  La porte du boss de la run fait de même.
+  
+  Si le morceau ne peut pas changer, rien ne se passe. Sans run, le héros ne porte
+  rien : le morceau du boss n'ouvre que les deux couches d'un héros sans objet.
+- **Le plan.** Le fichier de chaque boss relié (`unity/Assets/Larsen/Boss/BossDuJeu.txt`,
+  `BossDesOrgues.txt`) est lu une fois par le cœur, avec les sections de son morceau
+  et les attaques que ses réglages savent dessiner. Le premier refusé est dit au
+  journal (`BOSS : …`), et le cercle ne se montre jamais ; le boss d'un autre lieu
+  refusé est dit de même, et le fichier de run qui le nomme est refusé
+  (`RUN : …`, « La run en scène »).
+- **La lecture du temps.** À chaque image, et avant tout appel au cœur (le coup
+  du héros, le renvoi compris), la scène donne au cœur trois choses lues sur
+  l'horloge audio : le temps en cours, la section que le morceau fait entendre (le
+  dernier changement du plan des sections déjà entendu), et le premier temps de la
+  mesure où elle a commencé. Le cœur voit donc la nouvelle section avant de traiter
+  le temps où elle s'entend. Un coup du héros porté à l'image même du changement
+  mord sur la part de la nouvelle phase.
+- **Le répit.** Le cœur est suspendu dès sa première lecture. Il reprend au temps
+  `tempsAvantLePremierCoup` − 1 − la plus courte annonce du plan, soit 12 − 1 − 2 =
+  9 : la première annonce commence au plus tôt au temps 10, et aucun coup ne frappe
+  avant le temps 12, la borne des salles (« Les réglages de la salle »). Ce chiffre
+  se tire des réglages de la salle et du plan, jamais du code. Avec le fichier du
+  jeu, le premier coup est la frappe du temps 15. La pause et le héros tombé
+  suspendent aussi le cœur, et le rendent à la reprise.
+- **Les zones.** Chaque coup que le cœur annonce a sa zone (`ZoneDuBoss`), à la
+  matière du danger, posée à la première image qui voit l'annonce.
+  - La frappe et la salve visent alors le héros (du boss vers lui) ; l'onde,
+    d'avancée nulle, est centrée sur le boss. Plus rien ne bouge ensuite.
+  - Sa forme est celle de l'attaque dans les réglages : un disque qui se remplit
+    depuis son centre, ou un couloir qui se remplit depuis le boss. Elle se voit
+    dès l'instant du début de l'annonce et est pleine à la frappe.
+  - Le trait de la salve part du boss sur le contretemps (`avanceDuDepart` 0,5) et
+    court le long du couloir jusqu'à la frappe.
+  - Sa note sonne quand elle apparaît, et de nouveau quand le trait part.
+  - Plusieurs zones se voient ensemble quand les annonces se chevauchent.
+  - Un coup que le cœur abandonne (part vidée, renvoi, suspension) efface sa zone.
+- **La défense.** Elle est la même que face aux ennemis (« La défense »). Un coup
+  frappé se résout à sa frappe plus le retard de résolution des ennemis (le
+  décalage calibré et la demi-fenêtre), par `Defense.Juger` :
+  - **renvoyé** : le cœur retire `renvoi` (40 points) à la part entendue et étourdit
+    le boss `etourdissement` temps (2), et le corps s'éclaire ;
+  - **traversé, bloqué ou évité** : personne ne perd rien ;
+  - **touché** : le héros perd les dégâts de l'attaque (`degatsDuCoup` : 1 pour
+    la frappe et la salve, 2 pour l'onde), une seule fois, et retient « le boss »
+    comme dernier coup. Chaque zone se résout une fois : deux zones qui couvrent
+    le héros ensemble comptent chacune une fois, jamais plus. Le héros immobile,
+    avec sa vie livrée (5), perd donc un carré à chaque frappe de la première
+    phase, aux temps 15, 19, 23, 27 et 31 du morceau du boss (une frappe tous les
+    4 temps, 1,6 s à 150 battements par minute), et tombe à la cinquième.
+  
+  Si le combat est suspendu à l'instant de la résolution, le coup est perdu. Aucune
+  attaque ne retire son effet à un geste hors du temps.
+- **La marche.** Le boss marche droit sur le héros à `vitesseDeMarche` (2 m/s), en
+  secondes de jeu, jusqu'au contact des deux corps. Il marche tant qu'aucune
+  attaque n'est annoncée ou en attente de sa résolution, qu'il n'est ni étourdi ni
+  chancelant, et que le combat n'est pas suspendu. Son corps ne traverse pas les
+  bords. Au pont, ses salves s'annoncent sans trou : la partition `salve@1
+  salve@3`, sur un cycle de 4 et une annonce de 2, fait commencer chaque annonce à
+  la frappe de la précédente. Il ne marche donc plus, et tire.
+- **Les phases.** La part vidée, la section suivante est demandée au morceau une
+  seule fois (« Le plan des sections »). Elle s'entend au premier début de mesure
+  après la lecture plus la marge, et la phase entre à cet échantillon même.
+  Pendant ce temps, le boss **chancelle**, et cela se voit sans le son : ses zones
+  s'effacent, son corps penche de `inclinaisonDuChancellement` (18°) en
+  `tempsDeLInclinaison` d'un temps (0,5), lus sur l'horloge audio, et la part vidée
+  s'éteint sur la barre. La suivante s'allume à l'entrée de sa phase, et le boss se
+  redresse. Aucune phase n'est sautée, et il ne tombe qu'au final.
+- **Endurci.** Le boss engagé par la porte de la run sous « ennemis endurcis »
+  (« Les contraintes ») part avec chaque phase endurcie du facteur de la run
+  (`ControleDuBoss.Engager(facteurDeVie)`, `CombatDuBoss`) : 250 / 300 / 200 / 350
+  → 375 / 450 / 300 / 525 points pour le premier boss, 300 / 350 / 250 / 400 →
+  450 / 525 / 375 / 600 pour le sonneur. Le boss engagé par son cercle, sans run,
+  garde toujours la vie du plan. Ses coups, ses temps, ses annonces et son répit ne
+  changent pas.
+- **La barre** (`BarreDuBoss`). Quatre parts côte à côte en bas au milieu de
+  l'écran, chacune à la mesure de sa vie :
+  - leurs largeurs se partagent `largeurDeLaBarre` moins les écarts ;
+  - la part entendue est allumée et se vide depuis la droite de ce qu'elle perd,
+    rapporté à la vie de sa phase au départ du combat (`CombatDuBoss.VieDeLaPhase`) :
+    une phase endurcie part pleine et est à moitié vide à mi-vie ;
+  - les autres sont éteintes, dans les couleurs froides des réglages ;
+  - la barre ne se voit que pendant le combat ;
+  - son rectangle (`BarreDuBoss.Rectangle`) se calcule de ses réglages, et la salle
+    le déclare aux repères au bord et aux mots pendant le combat ;
+  - le boss hors de l'écran a son repère au bord.
+- **Les écrans pendant le combat.** Le bandeau dit « Boss » seul, et le panneau
+  des commandes ne laisse que son rappel, comme pendant une run (« Les légendes
+  de l'arène »). Le héros tombé, l'écran de mort dit « Au boss » à la place de la
+  salle (« La mort et la relance »).
+- **La chute.** La dernière part vidée, le boss tombe :
+  - ses zones s'effacent, son corps disparaît et ne se touche plus ;
+  - la barre, le bandeau et le panneau se taisent ;
+  - l'écran de fin s'ouvre en « Boss vaincu » (« L'écran de fin »), sur la durée du
+    combat : les échantillons du morceau du boss joués depuis l'entrée, sans ceux
+    passés combat suspendu, jusqu'à la chute.
+- **La relance** (« Repartir », ou la relance après une mort). Elle remet le boss
+  avant la salle : son corps et ses zones sont retirés, le morceau du lieu choisi
+  revient (celui des salles à la fonderie, celui des Orgues aux Orgues), plus aucun
+  boss n'est engagé, et son cercle se revoit, vers le boss du lieu. La salle rend alors son cercle de départ. Les deux cercles et le
+  morceau du lieu sont là en moins de cinq secondes, changement de morceau
+  compris.
+- **L'habillage.** Le Studio habille chaque boss par son nom au catalogue
+  (`HabilleurStudio`), comme un ennemi : le premier sous `ennemi:boss`, le sonneur
+  sous `ennemi:sonneur` ; ses formes simples s'éteignent sous le modèle. Aujourd'hui `assets/catalogue.json` est vide, et il reste fait de formes
+  simples.
+
+**À revoir à la démo.** Plusieurs choix ont été pris pour que le combat se joue,
+et sont à revoir manette en main :
+- **les disques lus comme des rayons** : « un disque de 2,6 m » et « un disque de
+  5 m » sont pris comme des rayons, comme le `rayonDeLaZone` des ennemis ;
+- **tous les chiffres** du corps, des zones, des notes, de la marche, du
+  chancellement et de la barre (« Les réglages du boss en scène ») ;
+- **la salve**, qui part du bord du corps (1,8 m devant le boss) ;
+- **le répit**, qui fait tomber le premier coup au temps 15 et non au temps 11 : la
+  frappe du temps 11 aurait demandé une annonce au temps 9, avant la fin du répit ;
+- **les dégâts** : la frappe et la salve retirent un carré, l'onde deux, comme le
+  lourd parmi les ennemis. Un héros immobile tombe en cinq frappes, 6,4 s après
+  la première ; la phrase de la Vie dit « chaque coup reçu éteint des carrés » ;
+- **le mot « boss » dans une petite fenêtre** : il évite le panneau des commandes
+  entier, prouvé aux quatre tailles d'écran (de 1280 × 720 à 1920 × 1080). Dans
+  une fenêtre plus petite, le panneau prend plus de place et le mot se cache plus
+  souvent, là où il se montrait avant.
+
+### Les preuves du boss en scène
+
+Les tests EditMode `Larsen.Tests`, joués par le passage du PC. Ils se jouent dans
+l'arène du boss montée loin de l'arène (`BossEnSceneEnEssai`) : un vrai héros, le
+morceau sur une horloge audio qui avance par tampons entiers ou se pose à
+l'échantillon près, le combo, la salle, la run du jeu, le boss livré.
+
+- `BossEnSceneTests` :
+  - **deux cents attaques dans chaque phase**, à 48 000 Hz par tampons de 256 et à
+    44 100 Hz par tampons de 512, lues à des images irrégulières de 7 à 33 ms. On
+    atteint chaque phase en vidant d'un coup la part d'avant. Chaque attaque frappe
+    sur un temps de la partition de sa phase, compté depuis la mesure où sa section
+    a commencé, et s'annonce ses temps entiers. Sa zone apparaît au plus une image
+    et un tampon après le début de l'annonce, jamais avant, et elle est pleine à la
+    frappe. Chaque phase joue chacune de ses attaques, et l'épreuve du cœur ne
+    trouve aucune faute dans le récit ;
+  - un relevé vide, une frappe décalée d'un temps, une annonce raccourcie, une zone
+    vue trop tôt ou trop tard, une zone vide à la frappe sont vus ;
+  - **le répit** : aucun coup avant le temps 12, et le premier tombe dans le cycle
+    qui suit ; la même scène avec un répit de trois temps dans la donnée frappe trop
+    tôt, et le contrôle le voit ;
+  - la frappe et la salve visent le héros au début de l'annonce, puis ne bougent
+    plus quand il bouge, et le trait de la salve sonne ; l'onde est centrée sur le
+    boss ;
+  - le cercle du boss se voit au rayon et à la matière du cercle de départ. Y entrer
+    le cache, change de morceau et retire le cercle de départ, qui n'ouvre plus la
+    salle ni ne lance la run, jusqu'à la remise de la salle. La run partie cache le
+    cercle du boss, qui ne lance plus rien ;
+  - sans run, deux couches au plus ;
+  - seules les zones portent la matière du danger : ni le corps, ni le cercle ;
+  - le boss marche à sa vitesse et s'arrête au contact, aux peaux des deux corps
+    près.
+- `CoupsDuBossTests`, le héros immobile dans la zone :
+  - avec sa vie livrée, à 48 000 et 44 100 Hz, par tampons de 256, 512 et 1 024,
+    à des images de 7 à 33 ms, et avec une image de 2 s qui couvre une frappe et
+    sa résolution : après chaque coup « touché », la vie baisse exactement des
+    dégâts de son attaque ; le héros compte autant de coups reçus que de coups
+    touchés et ne perd rien d'autre ; les carrés tombent aux frappes que le plan
+    donne après le répit (la fin du répit, la partition de la première phase,
+    les annonces et les dégâts, jamais un chiffre du test), jusqu'à la chute ;
+  - l'onde touchée retire ses dégâts une fois ; au final, deux zones qui couvrent
+    le héros ensemble se résolvent chacune une fois ;
+  - un relevé sans coup touché, un coup compté deux fois, une frappe qui retire
+    deux carrés, un coup reçu en trop et un carré décalé d'un temps sont vus.
+- `PhasesDuBossTests` :
+  - une part vidée demande la section suivante une seule fois, quels que soient les
+    coups suivants ;
+  - la phase change à la première image dont l'échantillon atteint le changement du
+    plan des sections, et jamais avant. Le premier échantillon de la mesure
+    d'entrée lui est égal, à 0 échantillon d'écart, pour chaque phase, à trois
+    réglages de l'horloge ;
+  - un coup du héros porté à l'image du changement, avant celle du boss, mord sur
+    la nouvelle part ;
+  - sous des coups qui vident chaque part, aucune phase n'est sautée et le boss ne
+    tombe qu'au final ;
+  - un combat joué, pause comprise, se raconte sans faute pour l'épreuve du cœur. La
+    pause efface les zones et ne compte pas dans la durée. Le chancellement efface
+    les zones et penche le corps de son angle. Tombé, le boss disparaît, et la durée
+    s'arrête ;
+  - la remise retire le boss et revient au morceau des salles.
+- `DefenseTests.FaceAuBoss` : sur une horloge posée à l'échantillon près, pour la
+  frappe, la salve et l'onde, le héros posé dans la zone :
+  - la parade sur le temps renvoie : le boss perd 40 points, est étourdi jusqu'à la
+    frappe plus 2 temps, et s'éclaire ;
+  - la parade au demi-temps bloque, sans blesser ni étourdir ;
+  - un dash court sur le temps traverse sans faire sortir le corps de la zone.
+  
+  Le boss passe après le héros à chaque image.
+- `SilhouettesTests`, `TroisEnnemisTests`, `ReglesDuHerosTests` (« Les réglages du
+  boss en scène »).
+- `PlaceDeLaBarreDuBossTests` :
+  - à 1280 × 720 et à 1600 × 900, la barre ne coupe aucun rectangle de l'interface
+    et ne sort pas de l'écran. Une barre posée sur la Vie, hors de l'écran, ou jugée
+    contre une liste vide est vue fautive ;
+  - avec le boss, la liste des rectangles de l'interface est celle d'avant plus la
+    barre ;
+  - en combat, la barre :
+    - est cachée avant l'entrée ;
+    - a ses parts à la mesure des vies du plan ;
+    - n'allume que la part entendue et la vide des coups ;
+    - éteint la part au chancellement et allume la suivante à l'entrée de sa phase ;
+    - se cache à la chute et à la remise ;
+    - ses couleurs, pleine et entamée, ne sont pas de la famille du danger ;
+  - le corps est repéré au bord ;
+  - le mot « boss » a sa place depuis la place de départ du héros, et ne se voit que
+    tant que le cercle se voit ;
+  - le héros promené sur tout le sol de l'arène de départ, la caméra posée comme
+    celle de la scène, aux quatre tailles d'écran (1280 × 720, 1600 × 900,
+    1920 × 1080, 1280 × 800) : le mot « boss » ne coupe jamais le panneau des
+    commandes entier ; la liste d'avant, qui ne portait que le rappel, l'y pose à
+    chaque taille ;
+  - l'écran de fin s'ouvre en « Boss vaincu » et passe par la relance.
+- `MannequinFaceAuBossTests`, dans la scène de la run (sur le fichier de run
+  complet, dont la fonderie est celle du jeu) avec un mannequin relié au
+  boss : il est là avant le combat ; à l'instant où le boss entre, par le cercle
+  comme par la porte, à la fonderie comme aux Orgues, il ne se voit plus, ne se
+  touche plus, et son nom non plus ; la relance le rend, son nom réécrit ; en
+  salle, il reste. Rouge d'abord : un boss sans mannequin relié le laisse avec son
+  nom, et le contrôle le voit.
+- `BandeauDeLAreneTests`, `PanneauDesCommandesTests`, `RelanceTests`,
+  `PlaceDesEcransDeLaRunTests`, `CouleurDuDangerTests`, `AreneTests`,
+  `IntegrationStudioTests` : chacun dans sa section.
+- `CaptureTests` : le groupe « boss » joue ses huit scénarios dans l'ordre où ils
+  s'enchaînent, et le groupe « sonneur » ses six.
+
+La capture `-larsenScenario boss`, regardée à l'œil : huit photos.
+- « a-cercle » : les deux cercles et le mot « boss ».
+- « a-mot-pres-du-panneau » : le héros vers la droite de l'arène, le mot « boss »
+  entier à côté du panneau des commandes.
+- « b-couplet » : une frappe à mi-annonce, la barre et le bandeau « Boss ».
+- « c-refrain » : une onde à mi-annonce.
+- « d-chancelle » : le boss penché, sans zone, la part du refrain éteinte.
+- « e-pont » : une salve et son trait.
+- « f-final » : deux zones ensemble.
+- « g-vaincu » : « Boss vaincu », la durée du combat et le meilleur combo.
+
+Chaque photo échoue si ce qu'elle montre n'est pas vrai. Le mannequin n'est jamais
+caché à la main : il est sur les deux premières photos, et dès « b-couplet », chaque
+photo échoue s'il se voit, ou son nom. Le chancellement est
+photographié à la fin du refrain : après le final, le boss tombe.
+
+La capture `-larsenScenario sonneur`, regardée à l'œil : six photos, jouées dans la
+scène du jeu, les Orgues choisies par la run, le sonneur engagé par le cercle « boss ».
+Le fichier du joueur y est un fichier neuf, hors du dépôt, que la dernière photo
+supprime : aucune sauvegarde n'est écrite ni lue.
+- « a-cercle » : sous la lumière des Orgues, le cercle « boss » et son mot, le héros à
+  sa place de départ ; le mannequin est encore là.
+- « b-battant » : le sonneur face au héros, un battant à mi-annonce (un disque de 2,2 m
+  posé 5 m devant lui, sur le héros), la barre et le bandeau « Boss ».
+- « c-glas » : un glas à mi-annonce, un grand disque centré sur le sonneur.
+- « d-volee » : le refrain, une volée et son trait, la lumière à la teinte du refrain.
+- « e-chancelle » : le sonneur penché, sans zone, la part du refrain éteinte.
+- « f-vaincu » : « Boss vaincu », la durée du combat et le meilleur combo.
+
+Chaque photo échoue si ce qu'elle montre n'est pas vrai. « a-cercle » échoue si le boss
+choisi n'est pas celui des Orgues (`BossDesOrgues`), si l'ambiance ou la lumière n'est
+pas celle des Orgues ou son fondu pas fini, ou si le héros, le cercle ou le mot sort de
+l'image. Dès « b-battant », chaque photo échoue si le mannequin se voit, ou son nom, si
+le boss engagé n'est pas le sonneur, ou si le sonneur, le héros ou le centre de la zone
+sort de l'image. Chaque zone photographiée (battant, glas, volée) échoue si elle n'a pas
+la forme de ses réglages : sa forme, son rayon ou sa longueur et sa largeur, son centre
+à son avancée devant le sonneur vers le héros (le glas est centré sur lui), son trait.
+« d-volee » échoue si la lumière n'a pas la teinte du refrain, son fondu fini. Le
+chancellement est photographié à la fin du refrain, comme pour le premier boss.
+`CaptureTests` garde l'ordre du groupe « sonneur ».
+
+### Le sonneur
+
+Le boss des Orgues, « le sonneur », est au bout de leur run et derrière le cercle
+« boss » quand les Orgues sont choisies : le catalogue des ennemis le porte parmi ses
+autres boss, la scène le relie au contrôle du boss, et le fichier de run complet,
+gardé hors du build, le nomme aux Orgues (« Le boss en scène », « Le fichier de run
+du jeu »). Le fichier de run du jeu n'a que la fonderie : dans le build, le sonneur
+ne se joue pas, et son code reste, avec ses tests, joués sur le fichier complet.
+Son combat est celui du cœur, sans règle nouvelle. Son fichier de boss est
+`unity/Assets/Larsen/Boss/BossDesOrgues.txt`, au même format que celui du premier
+boss et lu par le même cœur, avec les sections de son morceau et les attaques de ses
+réglages. Ses réglages en scène sont `unity/Assets/Larsen/Boss/ReglagesDuSonneur.asset`,
+du type des réglages du boss ; son morceau est `MorceauDuSonneur.asset` (« Le morceau
+du sonneur »).
+
+Il a quatre phases, une par section de son morceau, et 1 300 points de vie contre
+1 100 pour le premier boss. Ses trois attaques ne sont pas celles du premier boss, et
+elles jouent « dedans, dehors » :
+
+- le **glas** frappe large autour de lui (un disque de 4,5 m centré sur lui, 2 de vie)
+  et oblige à sortir ;
+- le **battant** tombe loin devant lui (un disque de 2,2 m posé 5 m devant, son bord
+  proche à 2,8 m du centre, au-delà du corps de 1,5 m) et ramène au contact, où il ne
+  touche pas ;
+- la **volée** balaie un large couloir (16 m sur 3 m depuis le bord de son corps, trait
+  au contretemps).
+
+Chaque attaque a sa note, qu'aucun ennemi ni le premier boss ne porte : 330, 988 et
+73 Hz, au partiel de cloche. Sa silhouette est haute et étroite, en formes simples :
+une longue robe en cylindre, un buste plus étroit, une tête en cloche avec sa lèvre,
+un battant pendu devant ; on ne la confond ni avec le premier boss ni avec un
+ennemi. Son type au catalogue sera `sonneur`, celui par lequel le Studio l'habillera
+(`ennemi:sonneur`) ; son nom à l'écran, « le sonneur ». Les couleurs de sa barre sont
+froides (sarcelle), jamais celle du danger. Aucune attaque ne retire son effet à un
+geste hors du temps ; tout coup frappe sur un temps entier et s'annonce ses temps
+entiers avant : le battant et la volée deux temps, le glas quatre.
+
+**À revoir manette en main**, maintenant que le sonneur se joue dans l'arène : tous
+ses chiffres ; le jeu « dedans, dehors » du glas et du battant ; le tempo de 125 ; le
+nom ; ses poses (« Les réglages des corps »), des valeurs de départ.
+
+**À revoir à la démo** : le mannequin, qui reste dans les salles de la run et ne se
+retire que face au boss ; la run des Orgues, plus longue en secondes que celle de la
+fonderie puisque leur temps est plus long.
+
+**Ce que le propriétaire essaie manette en main.** À la borne, il choisit les Orgues,
+entre dans le cercle « boss » et affronte le sonneur : le mannequin et son nom
+disparaissent, rien ne le frappe avant douze temps. Puis, d'un trait, il entre dans le
+cercle de la run, joue les douze salles et leurs haltes, passe la porte « boss » et
+bat le sonneur au bout. Il dit si le tempo plus lent change sa façon de frapper, si
+les phases s'entendent, si le glas et le battant le font bouger dedans puis dehors, et
+si la run paraît trop longue à ce tempo.
+
+Ses preuves :
+
+- `dotnet run --project coeur/Larsen.Coeur.Releve -- boss unity/Assets/Larsen/Boss/BossDesOrgues.txt`
+  sort 0 : les quatre phases entrent aux temps 0, 28, 56 et 80, chaque section est
+  demandée une fois, le boss tombe au temps 106, aucune faute ; le même fichier avec
+  un coup hors de son cycle sort 2.
+- Les tests EditMode `SonneurTests` : le fichier lu avec les sections et les attaques,
+  un glas renommé ou un morceau sans pont refusé à sa ligne ; les réglages sans faute,
+  la forme de chaque attaque ; les notes ; les couleurs ; la silhouette, chacun avec
+  son rouge.
+- `MorceauDuSonneurTests`, et `ReglesDuSonneurTests` pour les trois tableaux
+  ci-dessous.
+- `SonneurEnSceneTests` (avec sa variante `Endurci`), le sonneur joué en scène aux
+  Orgues, sur le fichier de run complet gardé hors du build, son combat celui du
+  cœur sans règle nouvelle. Chaque contrôle a son rouge :
+  - son plan est accepté avec les sections de son morceau et les attaques de ses
+    réglages ;
+  - un héros immobile n'est frappé qu'à la première frappe que le plan permet après
+    le répit, tirée de `FinDuRepit`, de la partition du couplet et des annonces,
+    jamais avant 12 temps ; un répit de trois temps dans la donnée frappe trop tôt,
+    et le contrôle le voit ;
+  - chaque zone (battant, volée et son trait, glas centré sur lui) a la forme de ses
+    réglages ;
+  - les quatre phases passent dans l'ordre, chaque section suivante demandée une
+    seule fois, et il ne tombe qu'au final ;
+  - engagé par la porte sous « ennemis endurcis », chaque part vaut sa vie fois le
+    facteur de la run, et la barre suit ces vies ;
+  - le coup reçu retient « le sonneur », et l'écran de mort dit « Au boss » ;
+  - l'ambiance est celle du boss des Orgues, à la teinte de la section entendue.
+- `AmbianceDesOrguesTests` : une teinte par section du morceau du sonneur, le
+  compte lu dans son asset.
+
+### Les chiffres du sonneur
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Boss/BossDesOrgues.txt`, et un test
+garde ce tableau égal au fichier.
+
+| réglage | clé | valeur |
+|---|---|---|
+| annonce du battant | `attaque battant` | 2 temps |
+| annonce de la volée | `attaque volee` | 2 temps |
+| annonce du glas | `attaque glas` | 4 temps |
+| points d'un coup renvoyé | `renvoi` | 40 points |
+| étourdissement d'un coup renvoyé | `etourdissement` | 2 temps |
+| vie du couplet | `couplet vie` | 300 points |
+| cycle du couplet | `couplet cycle` | 8 temps |
+| partition du couplet | `couplet coups` | `battant@3 glas@7` |
+| vie du refrain | `refrain vie` | 350 points |
+| cycle du refrain | `refrain cycle` | 8 temps |
+| partition du refrain | `refrain coups` | `battant@1 volee@3 battant@5 glas@7` |
+| vie du pont | `pont vie` | 250 points |
+| cycle du pont | `pont cycle` | 4 temps |
+| partition du pont | `pont coups` | `volee@1 battant@3` |
+| vie du final | `final vie` | 400 points |
+| cycle du final | `final cycle` | 8 temps |
+| partition du final | `final coups` | `battant@1 volee@2 battant@3 glas@5 volee@6 battant@7` |
+
+Les phases se jouent dans l'ordre du tableau : couplet, refrain, pont, final.
+
+### Les réglages du sonneur en scène
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Boss/ReglagesDuSonneur.asset`, et un
+test garde ce tableau égal à l'asset. Un champ à 0 est sans objet pour sa forme : un
+couloir n'a pas de rayon, un disque n'a ni longueur ni largeur, un coup qui ne part
+pas en avance n'a pas de trait ; une avancée de 0 centre la zone sur le boss. Les
+chiffres de l'éclair, des zones et de la barre sont ceux du premier boss ; le trait
+de la volée et le corps sont ceux du sonneur, plus haut et plus étroit.
+
+| réglage | champ | valeur |
+|---|---|---|
+| nom au catalogue | `type` | `sonneur` |
+| nom à l'écran | `nomALEcran` | `le sonneur` |
+| vitesse de marche | `vitesseDeMarche` | 1,6 m/s |
+| nom de la première attaque | `attaques[0].nom` | `battant` |
+| forme du battant | `attaques[0].formeDeLaZone` | `disque` |
+| rayon du battant | `attaques[0].rayonDeLaZone` | 2,2 m |
+| avancée du battant | `attaques[0].avanceeDeLaZone` | 5 m devant le sonneur |
+| longueur du battant | `attaques[0].longueurDeLaZone` | 0 (sans objet) |
+| largeur du battant | `attaques[0].largeurDeLaZone` | 0 (sans objet) |
+| avance du départ du battant | `attaques[0].avanceDuDepart` | 0 (sans objet) |
+| dégâts du battant | `attaques[0].degatsDuCoup` | 1 de vie |
+| note du battant | `attaques[0].frequenceDuSon` | 330 Hz |
+| partiel de la note du battant | `attaques[0].rapportDuPartielDuSon` | 2,76 × la note |
+| durée de la note du battant | `attaques[0].dureeDuSon` | 0,3 s |
+| volume de la note du battant | `attaques[0].volumeDuSon` | 0,3 |
+| nom de la deuxième attaque | `attaques[1].nom` | `volee` |
+| forme de la volée | `attaques[1].formeDeLaZone` | `couloir` |
+| rayon de la volée | `attaques[1].rayonDeLaZone` | 0 (sans objet) |
+| avancée de la volée | `attaques[1].avanceeDeLaZone` | 1,5 m devant le sonneur, le bord de son corps |
+| longueur de la volée | `attaques[1].longueurDeLaZone` | 16 m |
+| largeur de la volée | `attaques[1].largeurDeLaZone` | 3 m |
+| avance du départ de la volée | `attaques[1].avanceDuDepart` | 0,5 d'un temps : le contretemps |
+| dégâts de la volée | `attaques[1].degatsDuCoup` | 1 de vie |
+| note de la volée | `attaques[1].frequenceDuSon` | 988 Hz |
+| partiel de la note de la volée | `attaques[1].rapportDuPartielDuSon` | 2,4 × la note |
+| durée de la note de la volée | `attaques[1].dureeDuSon` | 0,09 s |
+| volume de la note de la volée | `attaques[1].volumeDuSon` | 0,2 |
+| nom de la troisième attaque | `attaques[2].nom` | `glas` |
+| forme du glas | `attaques[2].formeDeLaZone` | `disque` |
+| rayon du glas | `attaques[2].rayonDeLaZone` | 4,5 m |
+| avancée du glas | `attaques[2].avanceeDeLaZone` | 0 : centré sur le sonneur |
+| longueur du glas | `attaques[2].longueurDeLaZone` | 0 (sans objet) |
+| largeur du glas | `attaques[2].largeurDeLaZone` | 0 (sans objet) |
+| avance du départ du glas | `attaques[2].avanceDuDepart` | 0 (sans objet) |
+| dégâts du glas | `attaques[2].degatsDuCoup` | 2 de vie |
+| note du glas | `attaques[2].frequenceDuSon` | 73 Hz |
+| partiel de la note du glas | `attaques[2].rapportDuPartielDuSon` | 2,76 × la note |
+| durée de la note du glas | `attaques[2].dureeDuSon` | 0,9 s |
+| volume de la note du glas | `attaques[2].volumeDuSon` | 0,45 |
+| durée de l'éclair | `dureeDeLEclair` | 0,15 s |
+| inclinaison du chancellement | `inclinaisonDuChancellement` | 18 degrés |
+| temps pour pencher | `tempsDeLInclinaison` | 0,5 d'un temps |
+| hauteur des zones | `hauteurDeLaZone` | 0,03 m |
+| épaisseur du contour des zones | `epaisseurDuContour` | 0,1 m |
+| segments d'une zone | `segmentsDeLaZone` | 72 |
+| rayon du trait de la volée | `rayonDuTrait` | 1,1 m |
+| rayon du corps | `rayonDuCorps` | 1,5 m |
+| hauteur du corps | `hauteurDuCorps` | 4,2 m |
+| largeur de la barre | `largeurDeLaBarre` | 440 pixels |
+| hauteur de la barre | `hauteurDeLaBarre` | 18 pixels |
+| du bas de l'écran à la barre | `margeDeLaBarre` | 24 pixels |
+| écart entre deux parts de la barre | `ecartEntreLesParts` | 6 pixels |
+
+Les notes des trois attaques ne sont ni celles des ennemis (220, 880 et 82 Hz) ni
+celles du premier boss (147, 1175 et 49 Hz).
+
 ### Ce que le propriétaire essaie manette en main
 
-Avec la fiche « J'affronte le boss dans l'arène » : que chaque coup du boss se
-voit venir assez tôt pour être paré sur le temps, qu'une onde de quatre temps se
-distingue d'une frappe de deux, que le passage d'une section à l'autre se sent
-comme un palier du combat, que le chancellement laisse respirer sans ennuyer,
-et que 1 100 points se vident en un combat qui tient dans le morceau sans
-traîner.
+- Entrer dans le cercle « boss » et le battre.
+- Entrer dans le cercle « boss » et ne plus bouger : à chaque disque qui se
+  remplit puis frappe, un carré s'éteint, un seul ; cinq frappes, quatre temps
+  l'une après l'autre, font tomber le héros. L'écran dit « Tombé », « Au boss »,
+  et le bouton « » Repartir ».
+- Marcher vers la droite de l'arène avant la run : le mot « boss » reste entier à
+  côté du panneau des commandes, ou se cache, sans jamais passer dessous.
+- Sentir chaque phase arriver avec la musique, et savoir, au son et à la zone,
+  laquelle de ses attaques vient.
+- Que chaque coup du boss se voie venir assez tôt pour être paré sur le temps,
+  qu'une onde de quatre temps se distingue d'une frappe de deux, et que la salve
+  se lise à son trait.
+- Que le passage d'une section à l'autre se sente comme un palier du combat, et
+  que le chancellement laisse respirer sans ennuyer.
+- Que 1 100 points se vident en un combat qui tient dans le morceau sans traîner.
+- Tomber, et se retrouver devant les deux cercles, le morceau du lieu revenu,
+  en moins de cinq secondes.
 
 ## Le combo et les couches
 
@@ -2240,8 +3744,11 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
 
 Le morceau que joue le boss : de synthèse, en quatre sections de quatre mesures, à
 150 battements par minute. Le jeu sait passer du morceau des salles à celui du
-boss et en revenir sans perdre le temps ; rien ne le demande encore en jeu : c'est
-le boss qui changera de morceau et demandera ses sections.
+boss et en revenir sans perdre le temps. C'est le boss qui le demande : le héros
+qui entre dans son cercle fait passer au morceau du boss, chaque part vidée
+demande la section suivante, et la relance ramène le morceau du lieu choisi,
+celui des salles quand le lieu n'a pas le sien (« Le boss en scène », « Les
+lieux en scène »).
 
 ### Le morceau en sections
 
@@ -2344,8 +3851,25 @@ le boss qui changera de morceau et demandera ses sections.
 - **Limites connues, à revoir** : une salle en plein combat au moment du
   changement garde les temps de ses vagues sur l'ancien morceau, qui ne valent
   rien sur le nouveau ; un coup d'ennemi en cours garde aussi le temps de sa
-  frappe sur l'ancien morceau. Le changement de morceau se fera quand la salle du
-  boss s'ouvre, et elle s'ouvrira sur le nouveau.
+  frappe sur l'ancien morceau. En jeu, le changement ne se fait qu'à l'entrée
+  dans le cercle du boss et au choix du lieu (« Les lieux en scène »), la salle en
+  attente et sans ennemi, et le retour qu'à la relance, après la remise du boss
+  (« Le boss en scène ») : aucune vague ni aucun coup en cours ne traverse le
+  changement.
+- **Le retour au morceau des salles** le fait repartir `delaiDuDepart` plus loin,
+  sur une horloge neuve : la relance après le boss, qui le demande, compte ce délai
+  dans ses cinq secondes (« La mort et la relance »).
+- **Le morceau du lieu.** Le lieu choisi fait jouer son morceau, en sections, ou
+  celui des salles quand il n'en a pas (`ChoisirLeMorceauDuLieu`). Au lancement, le
+  morceau du lieu est le premier programmé : choisi après le départ du morceau
+  mais avant son premier échantillon, le morceau repart dessus, sans changement de
+  morceau. Une fois qu'un morceau a fait entendre un échantillon, le choix passe
+  par le changement de morceau : le nouveau part `delaiDuDepart` plus loin, sur
+  une horloge neuve, le combo gardé, rien de jugé avant son premier échantillon.
+  **Après le boss, le morceau revient à celui du lieu**
+  (`RevenirAuMorceauDuLieu`), et non plus toujours à celui des salles. Pendant le
+  combat du boss, le morceau du boss n'est pas touché. Un fichier de run sans
+  lieu laisse le morceau tel quel.
 
 ### Les réglages du morceau du boss
 
@@ -2418,6 +3942,161 @@ et un test garde ce tableau égal à l'asset.
 Les fondamentales d'une section se reprennent en boucle : le pont, qui en a deux,
 joue la première aux mesures 1 et 3, la seconde aux mesures 2 et 4.
 
+### Le morceau des Orgues
+
+Le morceau du second lieu, les Orgues, existe en données : `MorceauDesOrgues.asset`,
+une recette que le cœur fabrique comme celle du boss (`MorceauEnSections`), et
+que joue le lieu des Orgues, dès qu'il est choisi (« Les lieux en scène »).
+
+- **100 battements par minute**, plus lent et plus lourd que le boss : un temps de
+  0,6 s, soit 26 460 échantillons à 44 100 par seconde et 28 800 à 48 000, deux
+  nombres pairs ; une croche de 0,3 s, une mesure de 2,4 s.
+- **Une seule section**, « orgues », de 4 mesures de 4 temps : 9,6 s en boucle.
+- **Ses quatre couches et ses timbres sont ceux du jeu**, plus graves : les
+  tambours, le chant, la basse, les guitares et les chœurs, sur des fondamentales
+  plus basses que celles du boss.
+- **Ses tambours ne sont ni ceux du morceau des salles ni ceux d'une section du
+  boss** : on la reconnaît aux tambours seuls.
+- **La somme des volumes vaut 0,94** : les trois tambours et les quatre instruments
+  ne dépassent pas 1.
+- **À revoir manette en main** : le tempo de 100, qui doit sonner plus lent et plus
+  lourd que celui du boss sans traîner.
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Musique/MorceauDesOrgues.asset`, et un
+test garde ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| tempo du morceau | `tempo` | 100 battements par minute |
+| temps d'une mesure | `tempsParMesure` | 4 temps |
+| mesures d'une section | `mesuresParSection` | 4 mesures |
+| graine du bruit de la caisse claire et du charleston | `graineDuBruit` | 4049 |
+| durée de la grosse caisse | `dureeDeLaGrosseCaisse` | 0,3 s |
+| fréquence de départ de la grosse caisse | `frequenceDeDepartDeLaGrosseCaisse` | 120 Hz |
+| fréquence d'arrivée de la grosse caisse | `frequenceDArriveeDeLaGrosseCaisse` | 38 Hz |
+| volume de la grosse caisse | `volumeDeLaGrosseCaisse` | 0,3 |
+| durée de la caisse claire | `dureeDeLaCaisseClaire` | 0,25 s |
+| volume de la caisse claire | `volumeDeLaCaisseClaire` | 0,12 |
+| durée du charleston | `dureeDuCharleston` | 0,05 s |
+| volume du charleston | `volumeDuCharleston` | 0,05 |
+| rapport du chant | `rapportDuChant` | 2 × la fondamentale |
+| durée du chant | `dureeDuChant` | 1,8 s |
+| volume du chant | `volumeDuChant` | 0,08 |
+| rapport de la basse | `rapportDeLaBasse` | 1 × la fondamentale |
+| durée de la basse | `dureeDeLaBasse` | 0,28 s |
+| volume de la basse | `volumeDeLaBasse` | 0,17 |
+| rapport des guitares | `rapportDesGuitares` | 2 × la fondamentale |
+| première note de l'accord | `rapportsDeLAccord[0]` | 1 × la note des guitares |
+| deuxième note de l'accord | `rapportsDeLAccord[1]` | 1,189 × la note des guitares |
+| troisième note de l'accord | `rapportsDeLAccord[2]` | 1,5 × la note des guitares |
+| durée des guitares | `dureeDesGuitares` | 0,55 s |
+| saturation des guitares | `saturationDesGuitares` | 6 × avant l'écrêtage |
+| volume des guitares | `volumeDesGuitares` | 0,12 |
+| première note des chœurs | `rapportsDesChoeurs[0]` | 4 × la fondamentale |
+| deuxième note des chœurs | `rapportsDesChoeurs[1]` | 4,757 × la fondamentale |
+| troisième note des chœurs | `rapportsDesChoeurs[2]` | 6 × la fondamentale |
+| durée des chœurs | `dureeDesChoeurs` | 2,2 s |
+| volume des chœurs | `volumeDesChoeurs` | 0,1 |
+| nom de la section | `sections[0].nom` | `orgues` |
+| motif de la grosse caisse des orgues | `sections[0].grosseCaisse` | `x.....x.` |
+| motif de la caisse claire des orgues | `sections[0].caisseClaire` | `....x...` |
+| motif du charleston des orgues | `sections[0].charleston` | `x.x.x.x.` |
+| fondamentale de la mesure 1 des orgues | `sections[0].fondamentales[0]` | 36,708 Hz |
+| fondamentale de la mesure 2 des orgues | `sections[0].fondamentales[1]` | 32,703 Hz |
+| fondamentale de la mesure 3 des orgues | `sections[0].fondamentales[2]` | 41,203 Hz |
+| fondamentale de la mesure 4 des orgues | `sections[0].fondamentales[3]` | 30,868 Hz |
+
+### Le morceau du sonneur
+
+Le morceau du sonneur, le boss des Orgues, est de synthèse comme celui du premier
+boss : même format en sections, même cœur (`MorceauEnSections`), son asset
+`MorceauDuSonneur.asset`. Il n'est pas encore demandé par le jeu : il le sera quand
+le sonneur entrera dans l'arène.
+
+- **125 battements par minute**, plus vif que les 120 du morceau des salles : un
+  temps de 0,48 s, une croche de 0,24 s, une mesure de 1,92 s, une section de
+  7,68 s. Un temps y fait un nombre pair d'échantillons, 21 168 à 44 100 par
+  seconde et 23 040 à 48 000.
+- **Quatre sections**, couplet, refrain, pont et final, de quatre mesures de
+  quatre temps, avec les quatre couches et les timbres du morceau du premier boss :
+  leurs durées tiennent à 125.
+- **Chaque section se reconnaît aux tambours seuls.** Deux sections n'ont jamais les
+  mêmes tambours, et aucune n'a ceux d'une section du premier boss.
+- **Ses fondamentales sont en ré mineur.** La somme des volumes vaut 0,92, sous 1.
+
+À revoir manette en main, une fois le sonneur joué dans l'arène : le tempo de 125.
+
+### Les réglages du morceau du sonneur
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Musique/MorceauDuSonneur.asset`,
+et un test garde ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| tempo du morceau | `tempo` | 125 battements par minute |
+| temps d'une mesure | `tempsParMesure` | 4 temps |
+| mesures d'une section | `mesuresParSection` | 4 mesures |
+| graine du bruit de la caisse claire et du charleston | `graineDuBruit` | 7349 |
+| durée de la grosse caisse | `dureeDeLaGrosseCaisse` | 0,18 s |
+| fréquence de départ de la grosse caisse | `frequenceDeDepartDeLaGrosseCaisse` | 150 Hz |
+| fréquence d'arrivée de la grosse caisse | `frequenceDArriveeDeLaGrosseCaisse` | 45 Hz |
+| volume de la grosse caisse | `volumeDeLaGrosseCaisse` | 0,28 |
+| durée de la caisse claire | `dureeDeLaCaisseClaire` | 0,15 s |
+| volume de la caisse claire | `volumeDeLaCaisseClaire` | 0,13 |
+| durée du charleston | `dureeDuCharleston` | 0,04 s |
+| volume du charleston | `volumeDuCharleston` | 0,06 |
+| rapport du chant | `rapportDuChant` | 2 × la fondamentale |
+| durée du chant | `dureeDuChant` | 0,9 s |
+| volume du chant | `volumeDuChant` | 0,07 |
+| rapport de la basse | `rapportDeLaBasse` | 1 × la fondamentale |
+| durée de la basse | `dureeDeLaBasse` | 0,18 s |
+| volume de la basse | `volumeDeLaBasse` | 0,15 |
+| rapport des guitares | `rapportDesGuitares` | 2 × la fondamentale |
+| première note de l'accord | `rapportsDeLAccord[0]` | 1 × la note des guitares |
+| deuxième note de l'accord | `rapportsDeLAccord[1]` | 1,5 × la note des guitares |
+| troisième note de l'accord | `rapportsDeLAccord[2]` | 2 × la note des guitares |
+| durée des guitares | `dureeDesGuitares` | 0,35 s |
+| saturation des guitares | `saturationDesGuitares` | 5 × avant l'écrêtage |
+| volume des guitares | `volumeDesGuitares` | 0,13 |
+| première note des chœurs | `rapportsDesChoeurs[0]` | 4 × la fondamentale |
+| deuxième note des chœurs | `rapportsDesChoeurs[1]` | 4,757 × la fondamentale |
+| troisième note des chœurs | `rapportsDesChoeurs[2]` | 6 × la fondamentale |
+| durée des chœurs | `dureeDesChoeurs` | 1,5 s |
+| volume des chœurs | `volumeDesChoeurs` | 0,1 |
+| nom de la première section | `sections[0].nom` | `couplet` |
+| motif de la grosse caisse du couplet | `sections[0].grosseCaisse` | `x.....x.` |
+| motif de la caisse claire du couplet | `sections[0].caisseClaire` | `....x...` |
+| motif du charleston du couplet | `sections[0].charleston` | `.x.x.x.x` |
+| fondamentale de la mesure 1 du couplet | `sections[0].fondamentales[0]` | 73,416 Hz |
+| fondamentale de la mesure 2 du couplet | `sections[0].fondamentales[1]` | 58,27 Hz |
+| fondamentale de la mesure 3 du couplet | `sections[0].fondamentales[2]` | 65,406 Hz |
+| fondamentale de la mesure 4 du couplet | `sections[0].fondamentales[3]` | 55 Hz |
+| nom de la deuxième section | `sections[1].nom` | `refrain` |
+| motif de la grosse caisse du refrain | `sections[1].grosseCaisse` | `x..x.x..` |
+| motif de la caisse claire du refrain | `sections[1].caisseClaire` | `..x...x.` |
+| motif du charleston du refrain | `sections[1].charleston` | `x.xxx.xx` |
+| fondamentale de la mesure 1 du refrain | `sections[1].fondamentales[0]` | 58,27 Hz |
+| fondamentale de la mesure 2 du refrain | `sections[1].fondamentales[1]` | 65,406 Hz |
+| fondamentale de la mesure 3 du refrain | `sections[1].fondamentales[2]` | 73,416 Hz |
+| fondamentale de la mesure 4 du refrain | `sections[1].fondamentales[3]` | 69,296 Hz |
+| nom de la troisième section | `sections[2].nom` | `pont` |
+| motif de la grosse caisse du pont | `sections[2].grosseCaisse` | `x.x.....` |
+| motif de la caisse claire du pont | `sections[2].caisseClaire` | `.......x` |
+| motif du charleston du pont | `sections[2].charleston` | `x...x...` |
+| fondamentale de la mesure 1 du pont | `sections[2].fondamentales[0]` | 49 Hz |
+| fondamentale de la mesure 2 du pont | `sections[2].fondamentales[1]` | 58,27 Hz |
+| nom de la quatrième section | `sections[3].nom` | `final` |
+| motif de la grosse caisse du final | `sections[3].grosseCaisse` | `xx..x.x.` |
+| motif de la caisse claire du final | `sections[3].caisseClaire` | `..x...xx` |
+| motif du charleston du final | `sections[3].charleston` | `xxxxxxxx` |
+| fondamentale de la mesure 1 du final | `sections[3].fondamentales[0]` | 73,416 Hz |
+| fondamentale de la mesure 2 du final | `sections[3].fondamentales[1]` | 77,782 Hz |
+| fondamentale de la mesure 3 du final | `sections[3].fondamentales[2]` | 73,416 Hz |
+| fondamentale de la mesure 4 du final | `sections[3].fondamentales[3]` | 55 Hz |
+
+Les fondamentales d'une section se reprennent en boucle : le pont, qui en a deux,
+joue la première aux mesures 1 et 3, la seconde aux mesures 2 et 4.
+
 ### Ses preuves
 
 - `dotnet test coeur/Larsen.Coeur.sln --filter MorceauEnSections` : à 44 100 et
@@ -2481,7 +4160,17 @@ joue la première aux mesures 1 et 3, la seconde aux mesures 2 et 4.
     la durée de la run égale, à l'échantillon près, les échantillons joués par
     les deux morceaux, le changement tombant entre deux images ;
   - `ReglesDuHerosTests` : le tableau ci-dessus, une ligne par champ, par case
-    et par texte de section.
+    et par texte de section ;
+  - `MorceauDesOrguesTests` : le cœur fabrique la recette des Orgues à 44 100 et à
+    48 000, à 26 460 puis 28 800 échantillons par temps, une section de 4 mesures
+    de 4 temps, et le tempo de l'asset est 100 ; la même recette à 101 battements
+    par minute est refusée à 48 000 ; ses tambours diffèrent de ceux de chaque
+    section du boss, et de ceux du morceau des salles, lus dans le cœur et ramenés
+    à des motifs d'une mesure (chaque motif des salles a au moins une frappe, et
+    des Orgues aux tambours des salles ou du boss ont la même empreinte : le contrôle
+    sait échouer ; la conversion des attaques en motifs est prouvée sur une petite
+    liste faite à la main) ; le tableau « Le morceau des Orgues » est égal à
+    l'asset, ligne par ligne, et lu face à l'asset du boss il donne des fautes.
 - La capture `-larsenScenario changement-de-morceau` : douze gestes pile sur le
   temps du morceau des salles, puis le boss. Une photo, « combo-garde » : au
   premier temps du boss, la rangée fixe dit « Combo 12 · retombe dans », ses
@@ -2491,10 +4180,227 @@ joue la première aux mesures 1 et 3, la seconde aux mesures 2 et 4.
 
 ### Ce que le propriétaire essaie manette en main
 
-Avec la fiche « J'affronte le boss dans l'arène », qui fera entendre le morceau :
-le passage d'une section à l'autre s'entend net, sans claquement ni trou ; les
+En jouant le boss dans l'arène (« Le boss en scène ») : le passage d'une section
+à l'autre s'entend net, sans claquement ni trou ; les
 quatre sections ne se confondent pas, même aux tambours seuls ; le combo et
 l'ultime traversent le changement de morceau sans rien perdre.
+
+## L'ambiance
+
+L'arène est sombre, bleu froid et rouille. La lumière et la lueur du décor battent
+doucement avec le morceau, plus fort sur le premier temps de la mesure : on peut
+suivre le temps sans le son, par la lumière (« tout signal du temps existe aussi
+sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
+
+### Les trois ambiances
+
+- **Trois ambiances** : la salle, la halte et le boss. Chacune a la couleur et
+  l'intensité de la lumière principale, la couleur de l'éclairage ambiant (uni) et
+  la lueur des matières du décor (les six bords de l'arène, `Rendu/Decor.mat`).
+- **Le lieu** : le boss tant que son combat est là (engagé par son cercle ou par
+  la porte de la run, puis vaincu, jusqu'à la remise) ; sinon la halte quand la
+  run y est ; sinon la salle. Un boss vaincu garde donc son ambiance jusqu'à la
+  relance : à revoir à la démo.
+- **Ces trois ambiances sont celles du lieu choisi.** Quand la run lit un fichier à
+  lieux, les réglages sont ceux de la place du lieu choisi (« Les lieux en
+  scène ») : ceux de l'arène à la fonderie, ceux des Orgues aux Orgues. À la
+  première lecture, ils sont posés sans fondu ; quand le lieu change, la nouvelle
+  ambiance arrive par le fondu, depuis ce qui se voyait. Un fichier de run sans
+  lieu laisse les réglages de la scène.
+- **Au boss, la couleur de la lumière est la teinte de la section que le morceau
+  fait entendre** (couplet, refrain, pont, final), lue sur le plan des sections à
+  l'échantillon joué, jamais la section seulement demandée ; la première avant le
+  premier échantillon.
+- **Le passage d'un lieu ou d'une teinte à l'autre est un fondu** : couleurs et
+  intensité passent en `dureeDuFondu`, compté sur l'horloge audio, jamais sur les
+  images. Un fondu interrompu repart de ce qui se voyait.
+- **La relance rend l'ambiance de la salle du lieu choisi tout de suite**, sans
+  fondu.
+- **Toutes les couleurs sont froides ou rouille**, jamais dans la famille de la
+  couleur du danger, au repos comme au sommet du battement.
+
+### Le battement
+
+- **Il se lit sur l'horloge audio**, à l'échantillon joué, sans le décalage calibré
+  du joueur : comme l'anneau, il bat sur ce que le morceau joue.
+- **Il a la forme du battement de l'anneau** : sommet pile sur le temps, retour au
+  repos en `dureeDuBattement` d'un temps (une part du temps, en carré décroissant).
+- **Le premier temps de la mesure porte `accentDeLaMesure` en plus** : l'amplitude y
+  vaut `amplitudeDuBattement` × (1 + `accentDeLaMesure`). Les temps se comptent
+  depuis le premier du morceau qui joue, avec les temps par mesure de ce morceau :
+  ceux des couches pour le morceau des salles, ceux du morceau en sections au boss
+  et aux Orgues.
+- **Il fait monter de sa part** l'intensité de la lumière, l'éclairage ambiant et
+  la lueur du décor : ×(1 + battement).
+- **Rien ne bat sans morceau**, ni avant le premier échantillon d'un morceau.
+- **Il ne garde rien d'une image à l'autre** : il suit le changement de morceau dès
+  le premier temps du nouveau, à son tempo (120 puis 150 battements par minute, ou
+  100 aux Orgues).
+
+### Le plafond
+
+- **L'amplitude lue ne dépasse jamais `amplitudeMaximale`**, premier temps de la
+  mesure compris. L'asset est refusé si l'amplitude accentuée la dépasse.
+- Aucun bonus n'est sans plafond (règle 4).
+
+### La lisibilité du danger
+
+- **Dans chaque ambiance et chaque teinte de section, au creux comme au sommet du
+  battement, le rapport de contraste entre la zone du danger et le sol éclairé reste
+  au moins `contrasteMinimalDuDanger`.**
+- Le rapport est celui des luminances relatives (WCAG) : (la plus claire + 0,05) ÷
+  (la plus sombre + 0,05).
+- **Le sol** (`Rendu/Sol.mat`, rouille sombre, Lit opaque) vaut sa couleur fois
+  l'éclairage ambiant plus la lumière (couleur × intensité × cosinus de son angle au
+  sol, lu sur la lumière de la scène).
+- **La zone** (`Rendu/Danger.mat`, Unlit transparente, inchangée) vaut sa couleur
+  posée à son alpha sur ce sol : la lumière ne change pas la zone, elle change le
+  sol. Le reflet spéculaire est négligé.
+- Aujourd'hui, le rapport va de 3,86 (le boss au final, au sommet) à 4,31.
+
+### Ce que l'ambiance ne change pas
+
+- **Aucune règle du jeu** : ni collision, ni sol, ni distance, ni matière partagée
+  (la lueur du décor passe par un bloc de propriétés).
+- Elle ne touche que la lumière principale, l'éclairage ambiant et l'émission des
+  rendus du décor.
+
+### Les réglages de l'ambiance
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Ambiance/ReglagesDeLAmbiance.asset`,
+et un test garde ce tableau égal à l'asset. Ce sont des valeurs de départ, à revoir
+manette en main.
+
+| réglage | champ | valeur |
+|---|---|---|
+| couleur de la lumière de la salle | `salle.couleurDeLaLumiere` | (0,62 ; 0,76 ; 0,95) |
+| intensité de la lumière de la salle | `salle.intensiteDeLaLumiere` | 0,7 |
+| couleur de l'éclairage ambiant de la salle | `salle.couleurAmbiante` | (0,05 ; 0,07 ; 0,11) |
+| lueur du décor de la salle | `salle.lueurDuDecor` | (0,14 ; 0,06 ; 0,025) |
+| couleur de la lumière de la halte | `halte.couleurDeLaLumiere` | (0,62 ; 0,85 ; 0,86) |
+| intensité de la lumière de la halte | `halte.intensiteDeLaLumiere` | 0,55 |
+| couleur de l'éclairage ambiant de la halte | `halte.couleurAmbiante` | (0,09 ; 0,09 ; 0,11) |
+| lueur du décor de la halte | `halte.lueurDuDecor` | (0,11 ; 0,055 ; 0,035) |
+| couleur de la lumière du boss | `boss.couleurDeLaLumiere` | (0,5 ; 0,45 ; 0,95) |
+| intensité de la lumière du boss | `boss.intensiteDeLaLumiere` | 0,85 |
+| couleur de l'éclairage ambiant du boss | `boss.couleurAmbiante` | (0,03 ; 0,04 ; 0,08) |
+| lueur du décor du boss | `boss.lueurDuDecor` | (0,13 ; 0,055 ; 0,025) |
+| teinte de la lumière au couplet | `teintesDesSections[0]` | (0,35 ; 0,55 ; 0,9) |
+| teinte de la lumière au refrain | `teintesDesSections[1]` | (0,2 ; 0,9 ; 1) |
+| teinte de la lumière au pont | `teintesDesSections[2]` | (0,5 ; 0,4 ; 0,85) |
+| teinte de la lumière au final | `teintesDesSections[3]` | (0,78 ; 0,88 ; 1) |
+| durée du fondu | `dureeDuFondu` | 0,8 s |
+| amplitude du battement | `amplitudeDuBattement` | 0,35 |
+| durée du battement | `dureeDuBattement` | 0,45 temps |
+| accent du premier temps de la mesure | `accentDeLaMesure` | 0,5 |
+| amplitude maximale | `amplitudeMaximale` | 0,6 |
+| contraste minimal du danger | `contrasteMinimalDuDanger` | 3 |
+
+### L'ambiance des Orgues
+
+L'ambiance du second lieu existe en données : `unity/Assets/Larsen/Ambiance/AmbianceDesOrgues.asset`,
+du type de celle de l'arène (`ReglagesDeLAmbiance`). Le lieu des Orgues la pose dès
+qu'il est choisi, en fondu (`dureeDuFondu`, compté sur l'horloge audio) depuis ce
+qui se voyait, et sans fondu au lancement quand c'est le lieu enregistré (« Les
+lieux en scène »).
+
+- **Vert-de-gris et cuivre pâle.** Les lumières et les quatre teintes de section sont
+  un vert bleuté pâle, comme une patine de cuivre : la halte est plus douce (moins
+  intense, moins saturée), le boss plus dense (plus intense, éclairage ambiant plus
+  sombre), et les quatre teintes se distinguent l'une de l'autre. La lueur du décor
+  est un cuivre pâle, désaturé et sombre ; les éclairages ambiants sont sombres et
+  froids.
+- **Toutes froides, jamais dans la famille du danger**, au repos comme au sommet du
+  battement. Le cuivre a une teinte voisine de celle du danger : il reste sous la
+  saturation 0,4 pour ne jamais s'en approcher, même monté du plafond du battement.
+- **Le battement, le fondu, le plafond et le contraste minimal sont ceux de l'arène** :
+  `dureeDuFondu` 0,8 s, `amplitudeDuBattement` 0,35, `dureeDuBattement` 0,45 temps,
+  `accentDeLaMesure` 0,5, `amplitudeMaximale` 0,6 (l'amplitude accentuée, 0,525, reste
+  sous le plafond) et `contrasteMinimalDuDanger` 3.
+- **Le contraste du danger**, sur le sol et la lumière de l'arène, va de 3,89 (le boss
+  à la teinte du final, au sommet) à 4,25 (le boss à la teinte du pont, au creux) : tous
+  les cas tiennent au-dessus du minimum de 3.
+- À revoir manette en main, une fois le lieu joué : le vert-de-gris, le cuivre et la
+  densité du boss, qui sont des valeurs de départ.
+
+| réglage | champ | valeur |
+|---|---|---|
+| couleur de la lumière de la salle | `salle.couleurDeLaLumiere` | (0,48 ; 0,78 ; 0,7) |
+| intensité de la lumière de la salle | `salle.intensiteDeLaLumiere` | 0,7 |
+| couleur de l'éclairage ambiant de la salle | `salle.couleurAmbiante` | (0,04 ; 0,07 ; 0,07) |
+| lueur du décor de la salle | `salle.lueurDuDecor` | (0,19 ; 0,145 ; 0,12) |
+| couleur de la lumière de la halte | `halte.couleurDeLaLumiere` | (0,6 ; 0,8 ; 0,74) |
+| intensité de la lumière de la halte | `halte.intensiteDeLaLumiere` | 0,55 |
+| couleur de l'éclairage ambiant de la halte | `halte.couleurAmbiante` | (0,07 ; 0,09 ; 0,09) |
+| lueur du décor de la halte | `halte.lueurDuDecor` | (0,17 ; 0,135 ; 0,115) |
+| couleur de la lumière du boss | `boss.couleurDeLaLumiere` | (0,34 ; 0,66 ; 0,6) |
+| intensité de la lumière du boss | `boss.intensiteDeLaLumiere` | 0,85 |
+| couleur de l'éclairage ambiant du boss | `boss.couleurAmbiante` | (0,025 ; 0,05 ; 0,055) |
+| lueur du décor du boss | `boss.lueurDuDecor` | (0,2 ; 0,15 ; 0,12) |
+| teinte de la lumière au couplet | `teintesDesSections[0]` | (0,4 ; 0,72 ; 0,62) |
+| teinte de la lumière au refrain | `teintesDesSections[1]` | (0,3 ; 0,8 ; 0,74) |
+| teinte de la lumière au pont | `teintesDesSections[2]` | (0,45 ; 0,65 ; 0,74) |
+| teinte de la lumière au final | `teintesDesSections[3]` | (0,72 ; 0,88 ; 0,8) |
+| durée du fondu | `dureeDuFondu` | 0,8 s |
+| amplitude du battement | `amplitudeDuBattement` | 0,35 |
+| durée du battement | `dureeDuBattement` | 0,45 temps |
+| accent du premier temps de la mesure | `accentDeLaMesure` | 0,5 |
+| amplitude maximale | `amplitudeMaximale` | 0,6 |
+| contraste minimal du danger | `contrasteMinimalDuDanger` | 3 |
+
+### Ses preuves
+
+- Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
+  - `ReglagesDeLAmbianceTests` : l'asset livré est entièrement réglé ; il a une
+    teinte par section du morceau du boss ; l'amplitude accentuée est sous le
+    plafond ; chaque faute est refusée par une phrase qui nomme son champ ; aucune
+    couleur n'est dans la famille du danger ;
+  - `BattementDeLAmbianceTests` : à 30, 60 et 144 images par seconde sur l'horloge
+    simulée, le sommet tombe sur chaque temps à une image près, le temps vrai
+    calculé en décimal depuis le tempo ; rien ne bat avant le premier échantillon ;
+    le battement suit le boss dès son premier temps, et jugé au tempo des salles il
+    ne tomberait plus ; aux Orgues choisis, il suit leur morceau dès son premier
+    temps, à 100 battements par minute ; un relevé sans aucun temps échoue, et un battement en retard
+    de deux images est vu ; l'amplitude ne dépasse jamais le plafond sur une
+    minute, et un plafond abaissé est atteint sans être dépassé ;
+  - `AmbianceDeLAreneTests` : la salle en combat, la halte à la halte, le boss dès
+    l'entrée par le cercle ou par la porte ; la teinte de la section entendue, et
+    pas celle de la section demandée ; la part du fondu égale au temps audio passé
+    sur sa durée ; la relance rend la salle, et ni collision ni place ne bouge ; la
+    scène pose l'ambiance reliée au jeu, déjà au repos de la salle ;
+  - `CouleurDuDangerTests` : les couleurs des trois ambiances et des teintes
+    entrent dans le parcours de l'écran, au repos et au sommet, et aucune n'est dans
+    la famille du danger ;
+  - `ContrasteDuDangerTests` : le contraste de chaque ambiance et de chaque teinte,
+    au creux et au sommet ; une ambiance forgée trop proche du danger est refusée ;
+  - `ReglesDeLAmbianceTests` : le tableau « Les réglages de l'ambiance », égal à
+    l'asset, une ligne par valeur ;
+  - `AmbianceDesOrguesTests` : l'asset des Orgues est entièrement réglé et a ses quatre
+    teintes ; aucune de ses couleurs n'est dans la famille du danger, au repos et au
+    sommet du battement ; le contraste de chaque ambiance et de chaque teinte tient au
+    creux et au sommet, tous les cas étant jugés ; une ambiance forgée trop proche du
+    danger est refusée ; le tableau « L'ambiance des Orgues » est égal à l'asset, une
+    ligne par valeur, et il n'est pas celui de l'arène. `CouleurDuDangerTests`
+    parcourt aussi l'ambiance des Orgues.
+- La capture `-larsenScenario ambiance` : cinq photos, `1-salle-creux`,
+  `2-salle-sommet`, `3-halte`, `4-boss-couplet` et `5-boss-refrain`, avec un témoin
+  de la zone du danger posé dans chacune. Chacune échoue si l'ambiance lue n'est pas
+  celle attendue.
+- La capture `-larsenScenario orgues` rejoue ses trois premières photos sous la
+  lumière des Orgues : `1-lumiere-creux`, `2-lumiere-sommet` et `3-halte`. Le temps
+  de la capture seulement, l'ambiance de l'arène prend `AmbianceDesOrgues.asset` ;
+  la scène enregistrée et le contrôle ne changent pas. Chacune échoue si l'ambiance
+  lue n'est pas celle des Orgues, ou si la lumière n'a pas la couleur des Orgues
+  pour son lieu, son fondu fini. Ses deux dernières photos montrent les ennemis
+  des Orgues (« Les ennemis »).
+
+### Ce que le propriétaire essaie manette en main
+
+Couper le son et suivre le temps du pied à la lumière, dans une salle et au boss.
+Dire si l'arène a l'ambiance voulue : sombre, froide, rouille. Voir la halte se
+poser d'un regard. Au boss, voir la teinte changer quand le refrain éclate. Vérifier
+que le battement reste doux et que les zones du danger se voient toujours le mieux.
+Ces sensations ne se prouvent pas par une commande.
 
 ## Les légendes de l'arène
 
@@ -2517,8 +4423,12 @@ ouverture :
 - la zone qui se remplit sous l'ennemi annonce son coup, qui tombe quand elle est
   pleine ;
 - hors du temps, rien n'est perdu ;
-- la vie : un coup reçu éteint un carré ; au dernier, le héros tombe : un geste
-  relance la run, la vie pleine ;
+- la vie : chaque coup reçu éteint des carrés (les dégâts de son attaque : 1 pour
+  la plupart des coups, 2 pour le lourd et l'onde du boss) ; au dernier, le héros
+  tombe : un geste relance la run, la vie pleine. La phrase ne dit « un carré »
+  que si tous les dégâts du catalogue et du boss valent 1
+  (`LegendesDesCommandesTests` lit les dégâts livrés et le prouve) ; ces dégâts
+  sont à revoir à la démo ;
 - le combo : +1 par geste sur le temps, −`chuteSurUnCoup` par coup reçu ; sans geste
   juste, les carrés à côté du combo, ceux de la rangée fixe du coin haut gauche,
   s'éteignent, un par temps : les `tempsAvantLErosion` éteints, −`erosionParTemps` par
@@ -2559,6 +4469,9 @@ une rangée de hauteur, la taille et les couleurs du texte), sans aucun réglage
 nouveau, et il reste hors du disque de sol comme le panneau. Un panneau sans run
 reliée (une scène d'essai qui joue une salle seule) garde la règle de la salle :
 il se replie sur son rappel pendant le combat et revient entier salle nettoyée.
+**Le combat du boss compte comme une run partie** : le panneau se replie sur son
+rappel dès l'entrée dans le cercle du boss, et revient entier à la relance. Le
+boss tombé, l'écran « Boss vaincu » a la parole : tout est caché.
 
 **Ce que le bandeau affiche.** Où l'on en est, sans phrase de règle : les règles
 se disent à la pause. Une phrase courte sur un fond plein, dans le coin haut droit
@@ -2576,9 +4489,12 @@ de l'écran, qui commence par une majuscule :
   - à la halte, un seul mot : « Halte » ;
 - sans run reliée, l'état de la salle seul (« Vague 1 dans 8 temps », « Vague 2
   sur 3 », « Nettoyée »), et rien tant que la salle attend ;
+- pendant le combat du boss, un seul mot : « Boss », quel que soit l'état de la
+  salle ;
 - sans salle, avec une salle ou une run que le cœur refuse, tant qu'un écran a
-  pris la main, quand le héros est tombé (l'écran de mort le dit) et la run finie
-  (l'écran de fin le dit), il est caché.
+  pris la main, quand le héros est tombé (l'écran de mort le dit), la run finie
+  (l'écran de fin le dit) et le boss tombé (l'écran « Boss vaincu » le dit), il est
+  caché.
 
 Le milieu de l'écran reste libre : c'est là que le combat se joue. Le bandeau a
 le fond et la couleur de texte du panneau, ne reçoit aucune entrée, passe sous
@@ -2713,7 +4629,9 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     ZQSD avec un AZERTY simulé et WASD avec un QWERTY ; équiper nomme le bouton de
     droite et F, sans rien du temps, et ses touches courtes « B | F » suivent une
     liaison changée ; les phrases de règles (l'anneau, la zone, le hors-temps, la
-    vie) sont écrites, la phrase de la vie dit un carré, le dernier coup et la
+    vie) sont écrites, la phrase de la vie dit que chaque coup éteint des carrés (et
+    jamais « un carré » tant qu'un dégât livré diffère de 1 : le contrôle échoue sur
+    l'ancienne phrase et sur une liste vide), le dernier coup et la
     relance, la phrase du combo dit les chiffres des réglages des couches, change
     avec eux, ne dit que les couches du plafond (borné aux couches disponibles : un
     plafond de 2, de 3 ou de 1 donne un seul seuil, deux, ou aucun) et échoue sans
@@ -2759,6 +4677,12 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
   - `PanneauDesCommandesTests` : avec une run, le panneau entier avant le départ, le
     rappel seul une fois la run partie (en combat, salle nettoyée, après la pause),
     tout caché sous la pause et la run finie, entier après la mort et la relance ;
+    face au boss (`FaceAuBoss`), le panneau entier avant l'entrée, le rappel seul
+    pendant le combat sans que la run parte, tout caché le boss tombé, entier
+    après la remise ;
+  - `BandeauDeLAreneTests` face au boss : « Boss » seul pendant le combat, quel que
+    soit l'état de la salle (la phrase tient dans le bandeau) ; caché sous la pause
+    et le boss tombé ; après la remise, la phrase d'avant l'entrée ;
   - `SalleEnSceneTests` : sans run, le bandeau suit la salle de l'attente à la porte
     ouverte, et pendant le combat le panneau ne laisse que le rappel de la pause
     (fond et textes éteints, rappel allumé), puis revient entier la salle nettoyée ;
@@ -2899,6 +4823,20 @@ temps : c'est le plus tard qu'elle puisse partir. Une vague qui n'a que
 d'essai, les vagues partent au plus tard aux temps 4, 20 et 36 après
 l'ouverture : à 120 battements par minute, 2 s, 10 s et 18 s.
 
+**Sous la contrainte `delai-des-vagues`** (« Les contraintes », section « La
+run »). Le délai `apres` de chaque vague sauf la première est multiplié par le
+facteur, arrondi au temps supérieur, jamais sous 1 ; un délai de 0 reste 0. Le
+déroulement (`DeroulementDeLaSalle`) et le relevé au plus tard
+(`DepartsAuPlusTard`) prennent le facteur ; sans lui, il vaut 1 et rien ne
+change. Un facteur hors de 0 exclu à 1 inclus est refusé dès la construction.
+
+- **La première vague garde son délai** : la contrainte presse l'attente entre
+  les vagues, pas l'entrée dans la salle.
+- **`restants` ne change pas** : une vague qui part sur ses ennemis restants part
+  pareil, avec ou sans facteur.
+- **Dans la salle d'essai à 0,5**, les vagues partent au plus tard aux temps 4,
+  12 et 20 au lieu de 4, 20 et 36.
+
 ### La salle en scène
 
 `ControleDeLaSalle` (`unity/Assets/Larsen/Salles/`) lit le fichier de la salle
@@ -2980,7 +4918,10 @@ combat atteint.
   fonction de son écran (`JaugeDeVie.Rectangle`, `JaugeDeLUltime.Rectangle`,
   `CompteurDuCombo.RectangleDeLaRangee`, `EmplacementsDuHeros.Rectangle`,
   `BourseDuHeros.Rectangle`, `BandeauDeLArene.Rectangle`,
-  `PanneauDesCommandes.RectangleDuRappel`), jamais d'un chiffre recopié. Les
+  `PanneauDesCommandes.RectangleDuRappel`), jamais d'un chiffre recopié ;
+  pendant le combat du boss, sa barre aussi (`BarreDuBoss.Rectangle`, que le boss
+  donne à la salle par `ControleDeLaSalle.BarreDuBoss`), et le boss hors de
+  l'écran a son repère, comme un ennemi, jusqu'à sa chute. Les
   cases n'y sont que si la salle est reliée à son butin du seuil
   (`ControleDeLaSalle.seuil` : ses réglages et le nombre d'emplacements de son
   équipement) ; sans lui, ou sans les couches du morceau, la salle ne leur
@@ -3008,6 +4949,15 @@ combat atteint.
   l'ouverture. Mesuré en jouant la salle livrée aux mesures de la scène : son
   premier coup tombe 15,2 temps après l'ouverture (7,6 s à 120 battements par
   minute).
+- **Les contraintes de la run** (`ControleDeLaSalle.Contraintes`, que la run
+  donne avant de charger chaque salle, et retire à sa clôture) : sous « vagues
+  pressées », le délai `apres` de chaque vague sauf la première est pressé par le
+  cœur (×0,5, arrondi au temps supérieur, jamais sous 1) ; la deuxième vague de
+  `serie-3-salle-4` part 6 temps après la première au lieu de 12. `restants` ne
+  change pas, et la première vague garde son délai : le répit tient sur les
+  douze salles, aucun coup sur un héros immobile avant
+  `tempsAvantLePremierCoup` temps. Sous « ennemis endurcis », chaque ennemi entre
+  endurci (« Les ennemis »). Sans run, la salle n'a aucune contrainte.
 
 Le bandeau dit la salle de la run, le compte et la vague où l'on en est, et le
 panneau des commandes laisse l'écran au jeu dès le départ de la run (« Les
@@ -3025,7 +4975,12 @@ est à 2 m devant le milieu des deux portes, dans la salle. Des tests gardent ce
 distances : le héros part hors du cercle ; frapper le mannequin, de l'attaque ou
 de la spéciale, ne fait pas entrer dans le cercle ; aucune entrée ne pose un
 ennemi dans un mur, ni un ennemi de mêlée à portée de frappe d'un héros resté
-dans le cercle.
+dans le cercle. Un ennemi de mêlée est celui dont la zone touche son propre
+corps (« Les ennemis », « Mêlée et distance ») : le contact, le lourd et le
+rôdeur, dont la plus longue portée de déclenchement est celle du lourd, 3 m. Le
+tireur et le mortier frappent à distance : l'entrée `sud-est` est à 3,45 m du
+bord du cercle, sous la portée du mortier (8 m), et ce sont les fichiers de
+salle qui gardent le répit (« Le répit »).
 
 ### La salle du jeu
 
@@ -3056,8 +5011,9 @@ fichier d'une salle », trois séries de quatre, nommés par leur série
 (`serie-1-salle-1.txt` à `serie-3-salle-4.txt`). Ils sont enchaînés par la run
 du jeu (« La run en scène ») : le fichier de run du jeu les nomme par leur
 fichier, et chaque série joue ses quatre salles dans l'ordre que le cœur tire
-pour la graine de la run. Les types sont ceux du catalogue (contact,
-tireur, lourd), les entrées celles de l'arène : chaque ennemi nomme la sienne.
+pour la graine de la run. Les types sont ceux de l'arène, pris au catalogue
+(contact, tireur, lourd), les entrées celles de l'arène : chaque ennemi nomme la
+sienne.
 
 - **Série 1, elle présente.** 2 vagues, 3 à 5 ennemis. Le contact d'abord, le
   tireur puis le lourd, chacun seul dans sa salle (salles 1 à 3) ; la salle 4
@@ -3096,6 +5052,68 @@ compté depuis l'ouverture. Un test le garde égal aux fichiers.
 
 Ces chiffres sont un point de départ, à revoir manette en main : la difficulté de
 chaque série, le choix de la salle 4 de la série 1, et le temps de 64.
+
+### Les douze salles des Orgues
+
+`unity/Assets/Larsen/Salles/Orgues/` : les douze salles du second lieu, les
+Orgues, au format de « Le fichier d'une salle », trois séries de quatre, nommées
+par leur série (`orgues-1-1.txt` à `orgues-3-4.txt`). Elles existent en données :
+le fichier de run complet, gardé hors du build, les nomme, mais le fichier de run
+du jeu non, et le build ne les joue pas. Elles
+présentent le rôdeur et le mortier (« Les ennemis »), puis les mêlent aux types
+de l'arène ; les entrées sont celles de l'arène, et chaque ennemi nomme la sienne.
+
+- **Série 1, elle présente.** 2 vagues, 4 à 6 ennemis. Le rôdeur seul, le mortier
+  seul, les deux, puis les rôdeurs en nombre, sans autre type (salles 1 à 4).
+- **Série 2, elle mêle.** 3 vagues, 6 à 8 ennemis. Chaque salle mêle au moins un
+  type des Orgues à au moins un lourd ou un tireur.
+- **Série 3, elle presse.** 3 ou 4 vagues, 8 à 10 ennemis. Le rôdeur et le
+  mortier y sont ; le plus long délai d'une vague après la première (16 temps)
+  est plus court que le plus court de la série 2 (20 temps).
+- **Chaque vague a `apres`.** La première vague part 8 temps après l'ouverture ;
+  la dernière part au plus tard 64 temps après l'ouverture (38,4 s à 100
+  battements par minute).
+- **La première vague n'entre que par le nord.** Le rôdeur y entre par
+  `nord-ouest`, et jamais un mortier par `sud-est`.
+- **Le répit tient au tempo des Orgues.** À 100 battements par minute, un héros
+  immobile dans le cercle de départ ou à sa place de départ n'est pas touché avant
+  `tempsAvantLePremierCoup` temps (12) après l'ouverture. Le temps y est plus long
+  (0,6 s), et le rôdeur, à 5 m/s, fait 3 m par temps. Depuis `nord-ouest`, à
+  11,4 m de la place de départ, il est à portée 3,1 temps après son entrée au
+  temps 8 et frappe au temps 13 ; à 14,85 m du cercle, il frappe au temps 14.
+  Depuis `nord-est`, à 11,07 m du cercle, il serait à portée dès le temps 11 et
+  frapperait au temps 12, au ras du plancher : il n'y entre donc pas dans une
+  première vague. Le mortier, à portée de 8 m, entre par le nord : depuis
+  `sud-est`, à 4,95 m du cercle, il annoncerait son coup dès son entrée et
+  pourrait frapper dès le temps 11. Depuis le nord, il ne frappe pas avant le temps 14, au
+  premier temps de son motif qui laisse ses trois temps d'annonce.
+
+Le tableau dit, pour chaque salle, ce que le cœur lit dans son fichier : ses
+vagues, ses ennemis, ses types, et le temps où chaque vague part au plus tard,
+compté depuis l'ouverture. Un test le garde égal aux fichiers.
+
+| série | rang | fichier | vagues | ennemis | types | départs au plus tard (temps) |
+|---|---|---|---|---|---|---|
+| 1 | 1 | orgues-1-1.txt | 2 | 4 | rodeur | 8, 32 |
+| 1 | 2 | orgues-1-2.txt | 2 | 4 | mortier | 8, 32 |
+| 1 | 3 | orgues-1-3.txt | 2 | 5 | mortier, rodeur | 8, 32 |
+| 1 | 4 | orgues-1-4.txt | 2 | 6 | rodeur | 8, 28 |
+| 2 | 1 | orgues-2-1.txt | 3 | 6 | lourd, rodeur | 8, 32, 56 |
+| 2 | 2 | orgues-2-2.txt | 3 | 7 | mortier, tireur | 8, 32, 60 |
+| 2 | 3 | orgues-2-3.txt | 3 | 6 | lourd, mortier | 8, 32, 60 |
+| 2 | 4 | orgues-2-4.txt | 3 | 8 | lourd, mortier, rodeur, tireur | 8, 28, 52 |
+| 3 | 1 | orgues-3-1.txt | 3 | 8 | lourd, mortier, rodeur, tireur | 8, 24, 40 |
+| 3 | 2 | orgues-3-2.txt | 4 | 9 | lourd, mortier, rodeur, tireur | 8, 22, 36, 50 |
+| 3 | 3 | orgues-3-3.txt | 3 | 9 | contact, lourd, mortier, rodeur, tireur | 8, 24, 40 |
+| 3 | 4 | orgues-3-4.txt | 4 | 10 | lourd, mortier, rodeur, tireur | 8, 20, 32, 44 |
+
+À revoir manette en main, une fois le lieu joué : tous ces chiffres, la
+difficulté de chaque série, et le choix des entrées de la première vague. Deux
+lectures de la règle sont aussi à revoir : la série 2 « mêle » quand chaque
+salle a au moins un type des Orgues et au moins un lourd ou un tireur (le
+contact n'y est pas, il arrive en série 3) ; la série 3 a « des délais plus
+courts » quand son plus long délai après la première vague est sous le plus
+court de la série 2.
 
 ### Les réglages de la salle
 
@@ -3228,10 +5246,29 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   série sont lues dans les fichiers (vagues, ennemis, types, première vague à 8,
   dernière au plus tard à 64) et chaque borne dépassée est vue. Aux mesures de
   l'arène, le héros immobile dans le cercle comme à sa place de départ n'est
-  touché qu'après `tempsAvantLePremierCoup` temps ; le même fichier avec `apres 4`
-  tombe sous ce plancher. Le tableau des douze salles est égal à ce que le cœur
-  lit dans les fichiers ; un tableau sans ligne, ou une cellule fausse d'un seul
-  chiffre, est vu.
+  touché qu'après `tempsAvantLePremierCoup` temps ; le même fichier, sa première
+  vague avancée juste au-delà de la marge mesurée (de floor(écart − plancher) + 1
+  temps, puis d'un temps de plus tant qu'il passe, jusqu'à `apres 0`), tombe sous
+  ce plancher, salle par salle ; une salle qui n'y tombe jamais est une faute.
+  Le tableau des douze salles est égal à ce que le cœur lit dans les fichiers ; un tableau sans ligne, ou une cellule fausse d'un seul
+  chiffre, est vu. Ces contrôles sont ceux d'un dossier de douze salles
+  (`DouzeSalles`), que les salles des Orgues partagent.
+- `SallesDesOrguesTests` juge de même le dossier des douze salles des Orgues :
+  douze fichiers aux noms attendus, chacun accepté par le cœur avec les types
+  du catalogue et les entrées de la scène ; onze fichiers, un fichier mal nommé,
+  un type inconnu, une vague sans `apres` et un ennemi sans entrée sont vus. Les
+  bornes de chaque série sont lues dans les fichiers : vagues et ennemis, les
+  types que chaque série veut (le rôdeur seul, le mortier seul, les deux, les
+  rôdeurs seuls ; un type des Orgues et un lourd ou un tireur ; le rôdeur et le
+  mortier), la première vague à 8 et par le nord, la dernière au plus tard à
+  64, et les délais de la série 3 plus courts que le plus court de la série 2.
+  Chaque borne dépassée dans un fichier copié est vue, et une série 3 aussi lente
+  que la série 2 aussi ; sans série 2, la règle des délais échoue. Le tableau est
+  égal aux fichiers, et une cellule fausse est vue. Le répit se joue au tempo lu
+  dans `MorceauDesOrgues.asset` (100, qui n'est pas celui des salles) : le héros
+  immobile, dans le cercle comme à sa place de départ, n'est touché qu'après
+  `tempsAvantLePremierCoup` temps, et chaque salle, sa première vague avancée
+  au-delà de sa marge, tombe sous ce plancher ; aucune salle n'en est dispensée.
 - `EnnemiTests` : l'ennemi décide son attaque au pas même qui l'amène à sa
   portée, même quand le reste est plus court que le plus petit pas d'un corps.
 - `AreneTests` : la scène ne pose aucun ennemi ; sa salle est reliée à son
@@ -3297,14 +5334,31 @@ reste. Il est sobre, dans les tailles et les couleurs de la pause :
 
 - « Tombé » ;
 - « Salle 6 sur 12 », la salle de la run où le héros est tombé, lue à
-  l'ouverture ; la ligne manque sans run reliée ;
+  l'ouverture ; la ligne manque sans run reliée. Tombé pendant le combat du boss,
+  elle dit « Au boss », run ou non ;
 - « Dernier coup reçu : le tireur. », le nom à l'écran de l'ennemi qui a porté
-  le coup fatal (« Les ennemis ») ; la ligne manque si personne ne l'a dit ;
+  le coup fatal (« Les ennemis ») ; « Dernier coup reçu : le boss. » au boss ; la
+  ligne manque si personne ne l'a dit ;
 - « Meilleur combo : 12 », le plus haut que le combo soit monté pendant la
   run ;
-- un seul bouton, déjà choisi : « » Relancer la run » ;
+- la rangée des objets que le héros porte (`RangeeDesObjetsGardes`), quand la
+  run en laisse garder un (« L'objet gardé ») : une place par objet, trois au
+  plus, de gauche à droite dans l'ordre des emplacements, chacune une case de
+  `coteDUneCaseGardee` à la couleur de la rareté de l'objet, son nom dessous sur
+  `rangeesDuNomGarde` rangées ; un cadre de `epaisseurDuCadreDuChoix`, à la
+  couleur `couleurDuCadreDuChoix`, entoure l'objet choisi, dont le nom prend la
+  couleur du choix. La run choisit le plus rare à l'ouverture. Sous elle,
+  « Répertoire : 10 sur 15 » (les objets que le joueur connaît, rencontres de la
+  run comprises, sur ceux du butin), puis, avec deux objets au moins, ce qui
+  change le choix, tiré des liaisons (« croix, ←, Q, →, D ou stick gauche :
+  changer l'objet gardé »). Sans objet porté, avec un fichier de run sans ligne
+  `garde`, ou face au boss affronté par son cercle sans run, ni rangée ni ces
+  lignes : l'écran est celui d'une run sans objet gardé ;
+- un seul bouton, déjà choisi : « » Relancer la run », sauf quand le héros tombe
+  face au boss affronté par son cercle, sans run : il dit alors « » Repartir »,
+  comme l'écran « Boss vaincu ». Le geste et son délai restent les mêmes ;
 - ce qui relance, tiré des liaisons : le bouton du bas, Espace, Entrée, ou un
-  clic.
+  clic (« … : relancer » ; « … : repartir » quand le bouton dit « » Repartir »).
 
 Le bandeau et le panneau des commandes se taisent sous lui.
 
@@ -3319,45 +5373,89 @@ La pause ouverte par-dessus l'écran de mort prend la main : il ne lit rien, et
 attend ensuite que ses boutons soient relâchés, pour que la pression qui ferme
 la pause ne relance pas la run.
 
+**Gauche et droite changent l'objet gardé** : la croix, le stick gauche (au seuil
+du stick des réglages du temps), les flèches, Q et D, lus à leur place sur le
+clavier. Ils agissent dès l'ouverture, sans attendre `delaiAvantLaRelance` :
+seule la validation attend le délai. Le choix fait le tour de la rangée, et la
+run l'enregistre à chaque changement (« Le fichier du joueur ») ; quitter le jeu
+depuis l'écran garde l'objet choisi. Valider relance comme sans rangée, au même
+délai, et la relance ne rend que l'objet choisi. La pause ouverte, rien n'est lu.
+
 **La relance se fait sur place** (`Relance`) : la scène ne se recharge pas, il
 n'y a aucun chargement. Elle remet à leur état de départ :
 
 - la run : elle est close (`ControleDeLaRun.Abandonner`, qui appelle
-  `Run.Mourir` : la bourse et ce que le héros porte se vident) ; la suivante
-  attend le cercle de la première salle, et partira sur une graine neuve, les
-  échantillons joués à l'entrée dans le cercle (« La run en scène ») ;
+  `Run.Mourir` : la bourse et ce que le héros porte se vident, puis `Run.Garder`
+  avec l'objet choisi) ; la suivante attend le cercle de la première salle, et
+  partira sur une graine neuve, les échantillons joués à l'entrée dans le cercle,
+  de l'état du joueur que la run close laisse (« La run en scène ») ;
 - la salle : en attente, plus aucun ennemi ni zone, aucune vague partie, les
   portes fermées, le cercle de départ visible ; son fichier n'est pas relu, la
   run chargera sa première salle au cercle ;
 - le héros : à la place où la scène l'a posé, la vie pleine, libre, l'ultime
   vide, aucun coup en cours ;
 - le combo : zéro, son meilleur aussi ;
-- l'équipement : **la mort fait perdre ce que le héros porte**. Ses
-  emplacements sont vides, et son plafond revient aux couches sans objet (2) ;
-  la première salle de la run suivante redonnera un objet au moins rare (« La
-  run ») ;
+- l'équipement : **la mort fait perdre ce que le héros porte, sauf l'objet
+  gardé**. Les emplacements se vident, puis l'objet choisi revient dans sa case
+  (`EquipementDuHeros.PorterLesGardes`), après la remise du combo : le plafond
+  des couches vaut les couches sans objet (2) plus les siennes, et le morceau
+  fait entendre son aperçu, dès son premier échantillon quand la relance revient
+  au morceau du lieu. Sans objet porté à la chute, ou avec un fichier de run
+  sans ligne `garde`, rien ne revient et le plafond est 2. La première salle de
+  la run suivante redonnera un objet au moins rare (« La run ») ;
 - la bourse : vide, le compteur à « 0 cuivre » ;
-- le seuil : l'objet qui y restait disparaît.
+- le seuil : l'objet qui y restait disparaît ;
+- le boss, remis avant la salle : son corps et ses zones retirés, le morceau du
+  lieu choisi revenu s'il avait été quitté, son cercle de nouveau visible quand
+  le lieu a un boss ; la salle remise rend son cercle de départ (« Le boss en
+  scène », « Les lieux en scène »). Le lieu choisi reste, et avec lui son
+  morceau et son ambiance.
 
 **Cinq secondes au plus**, de la chute au premier geste possible, pour un
 joueur qui valide dès que l'écran le lit : le délai avant la relance, plus la
-relance elle-même, clôture de la run comprise, qui se compte en millisecondes.
-`Relance` mesure ce que chacune a coûté, en temps réel.
+relance elle-même, clôture de la run, enregistrement du fichier du joueur et
+objet gardé rendu compris, qui se compte en millisecondes.
+Après une mort au boss s'y ajoute le départ du morceau du lieu,
+`delaiDuDepart` (0,2 s) : 0,6 + 0,2 s, et la relance. `Relance` mesure ce que
+chacune a coûté, en temps réel.
 
 **Le morceau ne s'arrête pas.** À la chute, il retombe à sa première couche,
 quel que soit le combo, au début de la mesure qui suit : la mort s'entend. La
 relance ne le fait pas repartir de son début : il faudrait un silence jusqu'à
 la mesure suivante, pendant lequel aucun geste ne pourrait être jugé. Le
-premier geste du héros relevé se juge sur la même horloge.
+premier geste du héros relevé se juge sur la même horloge. **Au boss, c'est
+autre chose** : la relance quitte le morceau du boss pour celui du lieu choisi
+(celui des salles à la fonderie), qui repart sur une horloge neuve (« Le changement de morceau ») ; avant son premier
+échantillon, aucun geste n'est jugé, et chacun garde son effet.
+
+**Tomber au boss de la run.** Le héros qui tombe face au boss que la run a
+engagé par sa porte clôt la run comme une chute en salle (`Run.Mourir`) : l'écran
+de mort dit « Au boss » à la place du rang de la salle, et la relance vide la
+bourse et les cases (sauf celle de l'objet gardé), retire le boss, rend le cercle
+de départ de la première salle et revient au morceau du lieu choisi. De la chute au
+premier geste devant la
+première salle, il faut moins de cinq secondes, le départ du morceau du lieu
+compris.
 
 **La porte franchie n'est pas une relance** : elle mène à la salle suivante de
 la run, sur place (« La run en scène »), et **le héros garde tout** : sa vie, la
 charge de son ultime, son combo, ce qu'il porte et sa bourse. Seul l'objet
-laissé sur le seuil disparaît.
+laissé sur le seuil disparaît. La porte du boss ne fait pas autrement : elle
+garde tout, et ne relance rien.
 
-**Après la dernière salle**, l'écran de fin (« La run en scène ») ramène à la
-première salle par la même relance : la run finie est close sans rien perdre de
-plus, et la suivante part du cercle, cases et bourse vides.
+**À la chute du boss de la run**, l'écran de fin (« La run en scène ») ramène à
+la première salle par la même relance : la run finie est close sans rien perdre
+de plus, et la suivante part du cercle, la bourse vide et les cases aussi, sauf
+celle de l'objet gardé, sur le morceau du lieu choisi.
+
+**L'objet gardé.** Le fichier de run du jeu a sa ligne `garde 1` : à la fin d'une
+run (le héros tombé en salle ou au boss, ou la run finie), le héros garde un des
+objets qu'il porte (« La mort », « La run en scène »). La run note la fin à
+l'image où elle arrive : le plus rare est choisi, à rareté égale celui du premier
+emplacement, et le choix s'enregistre dans le fichier du joueur (« Le fichier du
+joueur ») ; il s'enregistre de nouveau à chaque changement, et quitter le jeu à
+cet instant garde l'objet choisi. La relance le fait garder par le cœur, et la run
+suivante part en le portant.
 
 ### Ses preuves
 
@@ -3397,34 +5495,99 @@ Les tests EditMode `Larsen.Tests` :
     est jugé sur le temps ;
   - une salle remise en plein combat ne garde ni ennemi, ni zone, ni vague en
     attente.
+- `RelanceTests.FaceAuBoss`, dans l'arène du boss montée loin de l'arène :
+  - le héros, à une seule vie, tombe d'un vrai coup du boss : l'écran dit « Au
+    boss » et « Dernier coup reçu : le boss. », son bouton dit « » Repartir »
+    (aucune run partie) et le geste relance quand même ; tombé dans une salle de
+    la run, sans boss, il dit la salle comme avant ;
+  - la relance après une mort au boss ramène les deux cercles, le héros à sa
+    place la vie pleine, le combo à zéro et le morceau des salles
+    (`ReglagesEnSections` nul, `NumeroDuMorceau` augmenté), et
+    `DureeDeLaDerniereRelance` + `delaiAvantLaRelance` + `delaiDuDepart` reste sous
+    5 s ;
+  - la même scène avec une relance qui ne connaît pas le boss est vue fautive : le
+    boss reste, son morceau joue.
+- `RelanceTests.AuBossDeLaRun`, dans la scène de la run montée loin de l'arène
+  (`DeLaChuteAuBossAuPremierGestePossibleDevantLaPremiereSalleMoinsDeCinqSecondes`) :
+  le héros joue les douze salles et les trois haltes, passe la porte du boss et
+  tombe d'un vrai coup du boss ; l'écran de mort dit « Au boss » à la place de la
+  salle et garde « » Relancer la run » (la run est partie) ; le joueur validant
+  à chaque image, la relance revient au morceau des salles (`ReglagesEnSections`
+  nul, `NumeroDuMorceau` augmenté), clôt la run,
+  ramène la salle 1 en attente avec son cercle, et le temps de la chute au
+  premier geste, plus `delaiDuDepart`, reste sous cinq secondes, la rangée des
+  objets portés ouverte pendant toute la mesure.
+- `RelanceTests.AvecLaRangeeDesObjetsGardes`, dans la scène de la run du jeu
+  (`garde 1`) : rouge d'abord, le héros tombé en salle avec un commun, un rare et
+  un légendaire, la rangée des trois objets ouverte, le joueur validant à chaque
+  image, la chute au premier geste possible reste sous cinq secondes, ce que la
+  relance a coûté compris, et la relance ne rend que le légendaire ; avec un
+  délai de six secondes dans la donnée, la mesure dépasse la borne.
 - `RunEnSceneTests` : la porte franchie garde la vie, l'ultime, le combo,
   l'équipement et la bourse, sans relance ; la mort ramène la salle 1 en attente,
-  cases et bourse vides, et la run suivante part sur une graine neuve
-  (« La run en scène »).
+  la bourse vide et les cases aussi, sauf celle du plus rare des objets portés,
+  au plafond de 2 plus ses couches, et la run suivante part sur une graine neuve
+  en le portant (« La run en scène ») ;
+  `TomberAuBossVideLaBourseEtLesCasesEtLaRunSuivantePartSurLeMorceauDesSalles` :
+  rouge d'abord, le héros tombé face au boss de la run, la run du cœur meurt (bourse
+  et équipement vidés, le récit dit la mort et le boss affronté) et garde le plus
+  rare des objets portés, la relance vide la bourse et les cases sauf la sienne,
+  retire le boss, rend les deux cercles et revient au morceau des salles, et la
+  run suivante part du cercle de la première salle sur une graine neuve et sur ce
+  morceau.
+- `ObjetGardeTests`, sur la même scène de la run : rouge d'abord, tombé avec un
+  commun, un rare et un légendaire, le héros se voit proposer les trois dans
+  l'ordre des emplacements et la run choisit le légendaire à l'image de la chute,
+  enregistré tout de suite ; le choix fait le tour de la rangée dans les deux
+  sens, refuse un objet non porté, et chaque changement s'enregistre ; après la
+  relance, seule la case du rare choisi est pleine, la bourse est à 0, le plafond
+  vaut 3 et l'aperçu joue ; à rareté égale, l'objet du premier emplacement est
+  choisi ; la run suivante part en adoptant l'objet gardé sans couper son aperçu,
+  et sa première salle donne un objet au moins rare qui n'est pas lui ; sans objet
+  porté, rien n'est choisi ni gardé. L'écran de mort, rouge d'abord, montre les
+  trois objets dans des cases à la couleur de leur rareté, leurs noms, le cadre
+  sur le légendaire, « Répertoire : 9 sur 15 » et la ligne des touches ; la croix
+  à droite, avant le délai et sans relancer, entoure le premier objet (la rangée
+  fait le tour) et le fichier du joueur le garde aussitôt, la croix à gauche
+  revient ; le délai passé, le bouton du bas relance et seul l'objet choisi
+  revient. Sans objet porté, l'écran n'a ni rangée ni ligne, et la croix ne
+  choisit rien ; face au boss affronté par son cercle sans run, ni rangée, et la
+  relance rend l'objet gardé de la run d'avant. L'écran de fin montre la rangée,
+  et sa droite change l'objet gardé. Sur cinquante runs du cœur jouées au bout,
+  chacune partie avec un objet de départ gardé, aucun seuil ni aucun étal ne le
+  pose ; un échantillon sans seuil échoue, et un gardé qu'un seuil a posé est vu.
 - `ButinSurLeSeuilTests` : la porte franchie mène à la salle suivante et garde
   l'équipement, son plafond et le combo ; la mort puis la relance le vident, le
-  plafond revient à 2, l'objet laissé disparaît et la run est close.
+  plafond revient à 2, l'objet laissé disparaît et la run est close (sa run
+  d'essai n'a pas de ligne `garde`).
 - `DefenseTests` : le coup d'un ennemi donne son nom à l'écran au héros qu'il
   fait tomber.
 - `AreneTests` : l'arène porte une seule relance, reliée au héros, à la salle,
-  au combo et à la run, et un seul écran de mort, relié à eux, à la relance et à
-  la run.
+  au combo, à la run et au boss, et un seul écran de mort, relié à eux, à la
+  relance, à la run, au boss et aux réglages du butin livrés, comme l'écran de
+  fin.
 
 La capture `-larsenScenario mort`, regardée à l'œil : l'écran de mort sur la
 première salle de la run en combat (« Salle 1 sur 12 », le dernier coup, le
 meilleur combo, le bouton « » Relancer la run » allumé, le rappel de la pause
 seul en bas à gauche), puis la run relancée d'un geste : l'arène au départ, le
-bandeau qui dit « Salle 1 sur 12 », le panneau des commandes entier.
+bandeau qui dit « Salle 1 sur 12 », le panneau des commandes entier ; enfin
+(« c-au-boss ») le héros tombé face au boss engagé par son cercle, sans run : « Tombé »,
+« Au boss », et le bouton « » Repartir » allumé.
 
 ### Ce que le propriétaire essaie manette en main
 
 Il se laisse tomber en salle 6, lit l'écran, relance, et se retrouve devant le
-cercle de la salle 1, cases et bourse vides ; il recommence trois fois de suite.
+cercle de la salle 1, la bourse vide, les cases aussi sauf celle de l'objet gardé ;
+il recommence trois fois de suite.
 Il dit si 0,6 s avant que le geste soit lu, c'est trop long quand on veut
 repartir, ou trop court pour lire ce qui l'a fait tomber ; si relancer par le
 bouton du dash lui a fait faire un geste en se relevant ; si le morceau qui
 retombe à sa première couche sans s'arrêter lui convient, ou s'il attendait un
-vrai redémarrage ; si l'écran sombre cache trop l'endroit où il est tombé.
+vrai redémarrage ; si l'écran sombre cache trop l'endroit où il est tombé. Il se
+laisse aussi tomber au boss de la fonderie, par son cercle ou au bout de la run, lit « Au boss »,
+relance, et se retrouve devant les deux cercles, le morceau du lieu revenu, la
+bourse vide, les cases aussi sauf celle de l'objet gardé.
 
 ## Le butin
 
@@ -3432,8 +5595,8 @@ Le butin pose ce que le héros peut porter : des objets, chacun à son
 emplacement, avec sa rareté, les couches du morceau qu'il rend disponibles et
 au plus un effet plafonné sur un geste. Ce qu'il porte fixe jusqu'où son combo
 peut faire monter le morceau, et change ses gestes. Le code vit dans le cœur, en C# sans Unity
-(`coeur/Larsen.Coeur/Butin.cs`, `Equipement.cs`, `ApercuDesCouches.cs`,
-`Tirage.cs`, `GenerateurAGraine.cs`, `MesureDuTirage.cs`), et tous les chiffres
+(`coeur/Larsen.Coeur/Butin.cs`, `GenreDArme.cs`, `Equipement.cs`, `ApercuDesCouches.cs`,
+`Tirage.cs`, `GenerateurAGraine.cs`, `MesureDuTirage.cs`, `MesureDesArmes.cs`), et tous les chiffres
 dans un fichier d'objets. Le seuil des salles le fait jouer (« Le seuil »,
 `unity/Assets/Larsen/Butin/`) : l'objet que la run donne, posé devant les portes
 de la salle nettoyée, le bouton qui l'équipe, et le morceau qui fait entendre ce qu'il
@@ -3457,7 +5620,9 @@ couches-sans-objet <n>
 apercu <mesures>
 poids <rareté> <n>
 plafond <effet> <valeur>
-objet <nom> : <emplacement> <rareté> couches <n> [<effet> <valeur>]
+depart <nom> …
+genre <nom> : <donnée> <valeur> …
+objet <nom> : <emplacement> <rareté> couches <n> [<effet> <valeur>] [genre <nom>]
 ```
 
 | ligne | unité | sens |
@@ -3467,18 +5632,29 @@ objet <nom> : <emplacement> <rareté> couches <n> [<effet> <valeur>]
 | `apercu` | mesures, un entier ≥ 1 | la durée de l'aperçu des couches après un changement d'équipement |
 | `poids` | un entier ≥ 0, une ligne par rareté | le poids de la rareté au tirage |
 | `plafond` | l'unité de l'effet, ≥ 0, une ligne par effet | le plus que la somme de l'effet sur les objets portés peut valoir |
-| `objet` | | un objet : son nom, son emplacement, sa rareté, ses couches (un entier ≥ 0), et au plus un effet avec sa valeur (≥ 0) |
+| `depart` | des noms, une ligne au plus, facultative | les objets connus dès la première run ; sans la ligne, tout le butin est connu |
+| `genre` | une ligne par genre, facultative | un genre d'arme et les sept données de son attaque (« Les genres d'arme ») |
+| `objet` | | un objet : son nom, son emplacement, sa rareté, ses couches (un entier ≥ 0), au plus un effet avec sa valeur (≥ 0), et au plus un genre, avant ou après l'effet |
 
 Les raretés s'écrivent `commun`, `rare`, `legendaire` ; les effets `degats`,
-`dash`, `ultime`. Un nom (d'objet, d'emplacement) s'écrit en lettres, chiffres,
-tirets et tirets bas.
+`dash`, `ultime`. Un nom (d'objet, d'emplacement, de genre) s'écrit en lettres,
+chiffres, tirets et tirets bas.
 
 Le fichier d'essai, `coeur/objets/essai.txt`, sert aux tests et au relevé :
 trois emplacements (`arme`, `armure`, `talisman`) et quinze objets, sept
 communs, cinq rares et trois légendaires, un légendaire par emplacement. Ses
 communs rendent 0 couche, ses rares 1 et ses légendaires 2. Un objet par
 emplacement suffit à dépasser chaque plafond d'effet : 9 points de dégâts, 2 m
-de dash, 4 crans d'ultime.
+de dash, 4 crans d'ultime. Sa ligne `depart` nomme neuf objets, un commun, un
+rare et un légendaire par emplacement ; les six autres, `tambour-de-poing`,
+`lame-de-cable`, `plastron-de-tole`, `dent-de-loup`, `rune-felee` et
+`os-grave`, sont à rencontrer. La ligne `depart` se juge une fois les objets
+lus : elle peut les précéder ; la liste lue suit l'ordre des objets du butin,
+pas celui de la ligne.
+
+Il déclare aussi trois genres d'arme, l'estoc, la taille et la masse (« Les
+genres d'arme ») : ses cinq armes en nomment chacune un, et chaque genre est
+porté par au moins un objet de départ.
 
 ### Un fichier refusé
 
@@ -3502,7 +5678,21 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 - un effet ou un plafond `ultime` qui n'est pas un nombre entier de crans ;
 - un poids négatif ou qui n'est pas un entier ; des poids tous nuls ;
 - un plafond d'effet négatif ou illisible ;
-- `couches-sans-objet` ou `apercu` sous 1, ou qui ne sont pas un entier.
+- `couches-sans-objet` ou `apercu` sous 1, ou qui ne sont pas un entier ;
+- une ligne `depart` donnée deux fois (le refus donne la ligne de la première),
+  vide (elle ne nomme aucun objet), qui nomme un objet que le fichier ne porte
+  pas (inconnu), ou qui nomme deux fois le même objet ;
+- un genre déclaré deux fois (le refus donne la ligne de la première) ; une
+  ligne `genre` sans « : », sans nom, au nom mal écrit ou en deux mots ;
+- une donnée de genre inconnue, manquante, donnée deux fois, sans valeur,
+  illisible (une virgule, un signe plus, un point sans chiffre devant, des
+  lettres, un nombre trop grand), nulle ou négative ; un demi-angle au-delà de
+  180 ; un `enchaine` qui n'est ni `oui` ni `non` (majuscule comprise) ;
+- un objet qui nomme un genre que le fichier ne déclare pas, qui nomme deux
+  genres (ou deux fois le même), ou dont le mot `genre` est sans nom ;
+- des objets de deux emplacements qui nomment un genre : le refus tombe sur la
+  ligne du premier objet, dans l'ordre du fichier, dont l'emplacement diffère
+  de celui du premier objet à genre, et donne la ligne de celui-ci.
 
 ### Le fichier du jeu
 
@@ -3510,24 +5700,52 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 le build embarque, au même format que le fichier d'essai. Ses réglages sont
 les mêmes : 2 couches sans objet, 2 mesures d'aperçu, des poids de 60 / 30 /
 10, des plafonds de 5 points de dégâts, 1,5 m de dash et 3 crans d'ultime.
-Trois emplacements, neuf objets. Chaque emplacement a un objet de chaque
-rareté. Chaque commun porte un effet fort (+4 points de dégâts, +1 m de dash
-ou −2 crans d'ultime) et 0 couche ; chaque rare un effet faible (+2 points,
-+0,5 m ou −1 cran) et 1 couche ; chaque légendaire 2 couches et aucun effet.
-Un rare porté fait passer le plafond des couches de 2 à 3. Un test garde le
-tableau égal au fichier.
+Trois emplacements, quinze objets : neuf de départ, que nomme sa ligne
+`depart`, et six à rencontrer. Chaque emplacement a cinq objets : deux
+communs, deux rares et un légendaire. Chaque commun porte un effet fort (+4
+points de dégâts, +1 m de dash ou −2 crans d'ultime) et 0 couche ; chaque rare
+un effet faible (+2 points, +0,5 m ou −1 cran) et 1 couche ; chaque légendaire
+2 couches et aucun effet. Chaque effet est porté par deux communs et deux
+rares ; un emplacement ne porte jamais deux fois le même à la même rareté, et
+chaque objet à rencontrer apporte à son emplacement un effet que ses objets de
+départ n'ont pas. Un rare porté fait
+passer le plafond des couches de 2 à 3. Le fichier ne déclare aucun genre
+d'arme, et aucun objet n'en nomme : les cinq armes frappent avec l'attaque de
+`ReglagesDuHeros.asset` (« Le héros », « L'arme portée change l'attaque »).
+Un test garde le tableau des objets égal au fichier.
 
-| objet | emplacement | rareté | couches | effet |
-|---|---|---|---|---|
-| `masse-de-ferraille` | arme | commun | 0 | `degats` 4 |
-| `lance-a-bobine` | arme | rare | 1 | `degats` 2 |
-| `hache-du-grand-ampli` | arme | légendaire | 2 | aucun |
-| `gilet-de-cuir-brut` | armure | commun | 0 | `dash` 1 |
-| `broigne-a-fusibles` | armure | rare | 1 | `dash` 0,5 |
-| `harnois-des-tempetes` | armure | légendaire | 2 | aucun |
-| `perle-de-verre` | talisman | commun | 0 | `ultime` 2 |
-| `amulette-a-diode` | talisman | rare | 1 | `ultime` 1 |
-| `oeil-du-haut-parleur` | talisman | légendaire | 2 | aucun |
+Le fichier d'objets à genres, `unity/Assets/Larsen/Butin/ObjetsAGenres.txt`,
+est gardé hors du build : les mêmes quinze objets, le même départ, les mêmes
+poids et les mêmes plafonds, et donc le même tirage, objet pour objet, plus deux
+genres d'arme, l'estoc et la masse (voir « Les genres d'arme ») : l'estoc y est
+porté par la lance à bobine et le pic à ressort, la masse par la masse de
+ferraille. Les tests de l'estoc et de la masse se jouent sur lui, et un test
+garde le tableau des genres égal à ce fichier.
+
+| objet | emplacement | rareté | couches | effet | au départ | genre |
+|---|---|---|---|---|---|---|
+| `masse-de-ferraille` | arme | commun | 0 | `degats` 4 | oui | aucun |
+| `pic-a-ressort` | arme | commun | 0 | `dash` 1 | non | aucun |
+| `lance-a-bobine` | arme | rare | 1 | `degats` 2 | oui | aucun |
+| `faux-a-cable` | arme | rare | 1 | `ultime` 1 | non | aucun |
+| `hache-du-grand-ampli` | arme | légendaire | 2 | aucun | oui | aucun |
+| `gilet-de-cuir-brut` | armure | commun | 0 | `dash` 1 | oui | aucun |
+| `cape-de-suie` | armure | commun | 0 | `ultime` 2 | non | aucun |
+| `broigne-a-fusibles` | armure | rare | 1 | `dash` 0,5 | oui | aucun |
+| `peau-a-clous` | armure | rare | 1 | `degats` 2 | non | aucun |
+| `harnois-des-tempetes` | armure | légendaire | 2 | aucun | oui | aucun |
+| `perle-de-verre` | talisman | commun | 0 | `ultime` 2 | oui | aucun |
+| `croc-de-fonte` | talisman | commun | 0 | `degats` 4 | non | aucun |
+| `amulette-a-diode` | talisman | rare | 1 | `ultime` 1 | oui | aucun |
+| `aile-de-tole` | talisman | rare | 1 | `dash` 0,5 | non | aucun |
+| `oeil-du-haut-parleur` | talisman | légendaire | 2 | aucun | oui | aucun |
+
+Les deux genres du fichier d'objets à genres :
+
+| genre | élan | coup | récupération | portée | demi-angle | dégâts | enchaîne |
+|---|---|---|---|---|---|---|---|
+| `estoc` | 0,04 s | 0,06 s | 0,09 s | 3 m | 12° | 6 points | oui |
+| `masse` | 0,26 s | 0,12 s | 0,38 s | 2,2 m | 80° | 22 points | non |
 
 ### Les emplacements, les raretés, les couches
 
@@ -3585,6 +5803,90 @@ la même durée, et les crans se retirent de la charge qu'il faut à l'ultime, q
 la jauge compte (« Le héros », « Ce que le héros porte »). Sans équipement
 relié, ou le fichier refusé, rien ne s'ajoute.
 
+### Les genres d'arme
+
+Un genre d'arme dit comment une arme frappe : les sept données de son attaque.
+Le fichier d'objets déclare ses genres, un par ligne, et un objet peut en nommer
+un (`genre <nom>`, avant ou après son effet). **Les genres sont gelés hors du
+build** : le code, le format et la mesure ci-dessous restent, avec leurs tests,
+mais le fichier d'objets du jeu n'en déclare aucun. Les genres de l'estoc et de la
+masse vivent dans le fichier d'objets à genres, `ObjetsAGenres.txt` (« Le fichier
+du jeu »), que le jeu ne lit pas.
+
+```
+genre taille : elan 0.08 coup 0.10 recuperation 0.22 portee 1.8 demi-angle 60 degats 10 enchaine oui
+```
+
+| donnée | unité | sens |
+|---|---|---|
+| `elan` | secondes de jeu, > 0 | l'élan avant le coup |
+| `coup` | secondes de jeu, > 0 | le coup, pendant lequel il touche |
+| `recuperation` | secondes de jeu, > 0 | la récupération après le coup |
+| `portee` | mètres, > 0 | jusqu'où le coup porte |
+| `demi-angle` | degrés, de 0 exclu à 180 compris | la moitié de l'arc que le coup balaie |
+| `degats` | points, > 0 | ce que vaut un coup |
+| `enchaine` | `oui` ou `non` | oui : une attaque coupe la récupération de la précédente ; non : elle attend sa fin |
+
+- **Les sept données sont obligatoires**, chacune une fois, dans l'ordre qu'on
+  veut. Les nombres se lisent en décimal exact, sans arrondi : élan, coup et
+  récupération font le coup entier, et 0,08 + 0,10 + 0,22 vaut 0,40 tout rond.
+- **Un seul emplacement porte des genres** : le héros n'en porte jamais deux.
+  Un objet de cet emplacement peut n'en nommer aucun. Un genre qu'aucun objet
+  ne nomme reste déclaré, sans emplacement.
+- **L'équipement rend le genre porté** : celui de l'objet porté qui en nomme
+  un, ou aucun (rien porté, une arme sans genre, ou l'arme retirée).
+- **Un fichier sans ligne `genre` se lit comme avant**, objet pour objet et
+  tirage pour tirage : il n'a aucun genre, et aucun objet n'en porte.
+- **Le fichier du jeu ne déclare aucun genre**, et aucun de ses objets n'en
+  nomme : les cinq armes frappent avec l'attaque de `ReglagesDuHeros.asset`
+  (« Le héros », « L'arme portée change l'attaque »). Le fichier à genres
+  déclare deux genres, l'estoc et la masse (« Le fichier du jeu ») ; la taille
+  n'y est pas déclarée non plus, une arme sans genre frappe comme elle.
+- Le genre ne change ni le jugement du temps, ni son bonus, ni l'absence de
+  malus.
+
+**Le rythme d'un genre** à un tempo est le nombre de croches que tient son coup
+entier (élan + coup + récupération) : le plus petit n tel que la durée ne
+dépasse pas n demi-temps (n × 30 / tempo secondes), **borne comprise**, calculé
+en décimal exact. 1 est la croche, 2 le temps, 4 deux temps. À 150, un demi-temps
+dure 0,20 s : un coup de 0,40 s tient pile deux croches et garde ce rythme, un
+coup de 0,4001 s passe à trois.
+
+**La cadence d'un genre** est le temps entre deux attaques au plus vite :
+élan + coup s'il enchaîne, le coup entier sinon. Ses coups par seconde au plus
+vite valent 1 / la cadence.
+
+**Un genre en domine un autre** s'il est au moins aussi bon sur les quatre
+critères (dégâts par coup, coups par seconde au plus vite, portée, demi-angle)
+et meilleur sur l'un. À égalité sur les quatre, aucun ne domine.
+
+**La mesure des armes** (`MesureDesArmes`) reçoit des genres et des tempos, en
+battements par minute : par défaut **120 et 150**, ceux des salles et du boss.
+Elle refuse une liste de tempos vide, un tempo nul, négatif ou donné deux fois.
+Elle **échoue** :
+
+- si la liste de genres est vide (un relevé vide ne prouve rien) ;
+- si deux genres ont le même rythme à un tempo (la paire est nommée, avec le
+  tempo) ;
+- si le rythme d'un genre change d'un tempo à l'autre ;
+- si un genre en domine un autre (le dominant et le dominé sont nommés).
+
+Elle ne touche pas au temps : le jugement, la fenêtre, le bonus et l'absence de
+malus restent ceux du « Jugement du temps ». Avec le fichier d'essai, l'estoc
+(0,19 s) tient une croche à 120 et à 150, la taille (0,40 s) un temps, la masse
+(0,76 s) deux temps, et aucun genre n'en domine un autre : la mesure passe.
+
+Le fichier d'essai déclare trois genres. Ces chiffres vivent dans
+`coeur/objets/essai.txt`, un test garde ce tableau égal au fichier, et ils sont
+**à revoir manette en main**. La taille reprend les chiffres de l'attaque du
+héros d'aujourd'hui.
+
+| genre | élan | coup | récupération | portée | demi-angle | dégâts | enchaîne | portée par |
+|---|---|---|---|---|---|---|---|---|
+| `estoc` | 0,04 s | 0,06 s | 0,09 s | 3 m | 12° | 6 points | oui | `fendoir-hurlant`, `lame-de-cable` |
+| `taille` | 0,08 s | 0,10 s | 0,22 s | 1,8 m | 60° | 10 points | oui | `hache-rouillee` |
+| `masse` | 0,26 s | 0,12 s | 0,38 s | 2,2 m | 80° | 22 points | non | `marteau-ampli`, `tambour-de-poing` |
+
 ### Le tirage
 
 - **Une rareté selon ses poids**, des entiers : chaque rareté sort en
@@ -3627,13 +5929,246 @@ tentative par run, sur la graine de la run ; le premier objet, celui de sa
 première salle, a le plancher « au moins rare », et chaque objet promis par une
 porte est le tirage de son emplacement.
 
+**Les poids de la run.** Une run qui a pris des contraintes tire avec les poids
+de leur nombre (« Les contraintes ») au lieu de ceux du fichier d'objets : tous
+ses tirages, le premier objet, les portes et les étals. Le plancher « au moins
+rare », le tirage d'un emplacement, le répertoire, les réserves, les prix et les
+plafonds des effets ne changent pas : seule la part de chaque rareté bouge. Sous
+trois contraintes, le premier objet est légendaire 25 fois sur 100 au lieu de
+10. Une rareté de poids nul à ces poids ne sort jamais, et un emplacement n'est
+tirable que s'il a un objet libre d'une rareté de poids non nul à ces poids.
+Sans contrainte, ce sont les poids du fichier d'objets, et le tirage ne change
+pas, objet pour objet.
+
+**Le tirage dans un répertoire.** Chaque tirage peut recevoir un répertoire
+(« Le répertoire ») : seuls ses objets sont libres, comme si les autres
+n'existaient pas, y compris pour les parts des raretés. Si l'arme du répertoire
+n'a qu'un commun et un légendaire, le commun sort à 60 / 70 et le légendaire à
+10 / 70, et aucun rare ne sort. Un emplacement sans objet libre du répertoire
+n'est pas tirable. La run tire **le premier objet et chaque objet promis par une
+porte dans le répertoire de son départ**, sans les objets gardés ; **l'étal tire
+dans tout le butin**, sans les objets gardés, avec les mêmes poids. Sans
+répertoire, ou avec un répertoire qui est tout le butin (un fichier sans ligne
+`depart`), le tirage ne change pas, objet pour objet.
+
+### Le répertoire
+
+Le répertoire est l'ensemble des objets que le seuil peut donner. Le code vit
+dans le cœur (`coeur/Larsen.Coeur/EtatDuJoueur.cs`, `Run.cs`, `SuiteDeRuns.cs`).
+
+- **Au départ de la première run**, c'est la ligne `depart` du fichier d'objets ;
+  sans elle, tout le butin est connu. Le fichier du jeu a sa ligne `depart` :
+  neuf objets de départ, six à rencontrer.
+- **Le seuil ne donne que du répertoire** : le premier objet de la run (au moins
+  rare) et l'objet promis par une porte se tirent parmi les objets du répertoire
+  ni portés, ni réservés, ni gardés. Une porte ne promet un emplacement que s'il
+  y reste un tel objet.
+- **L'étal tire dans tout le butin**, connu ou non, avec les poids d'aujourd'hui.
+  **Un objet dressé à l'étal est rencontré** : il rejoint le répertoire, acheté
+  ou non. Le récit de la run le dit « (nouveau) » sur la ligne de l'étal.
+- **Le répertoire d'une run est celui de son départ** : ce qu'elle rencontre ne
+  compte que pour les suivantes. La même graine, le même répertoire, le même objet
+  gardé et les mêmes choix redonnent la même run.
+- **Le répertoire ne perd jamais un objet** : celui de la run suivante est
+  exactement celui du départ plus les rencontres. Un objet rencontré devient
+  donnable par un seuil et par une porte dès la run suivante.
+- **Un répertoire sans objet au moins rare libre** n'est pas refusé à la lecture.
+  Le premier seuil de la run ne pose alors rien, et l'épreuve compte la promesse
+  « au moins rare » non tenue comme une faute de la run. Cela arrive avec une
+  ligne `depart` sans rare ni légendaire, ou dès la deuxième run quand le seul
+  objet rare ou légendaire du répertoire est celui que le héros garde. Le
+  fichier d'essai a six rares et légendaires de départ, deux par emplacement :
+  cela ne lui arrive pas.
+
+**L'état d'un joueur** est son répertoire et les objets qu'il garde (« La
+mort »). Le cœur l'écrit et le relit comme un texte UTF-8, une ligne par objet
+connu, dans l'ordre du butin : `connu <nom>`, ou `garde <nom>` pour un objet
+gardé, qui est aussi connu. La lecture suit les conventions des autres fichiers
+(marque d'ordre des octets, fins de ligne Windows, commentaires, lignes vides,
+ordre libre). Un texte illisible est déclaré avec sa raison et sa ligne, jamais
+corrigé en silence. Sont refusés : un texte vide ; une clé inconnue, majuscule
+comprise ; une ligne sans nom ou avec deux noms ; un nom que le butin ne connaît
+pas ; un nom donné deux fois ; deux objets gardés du même emplacement.
+
+L'état compte aussi les victoires du joueur et porte les contraintes qu'il a
+prises pour sa prochaine run (« Les contraintes »). Il s'écrit après les objets :
+`victoires <n>`, absente quand le joueur n'a aucune victoire et écrite seulement
+au-dessus de 0 ; puis `contrainte <nom>`, une ligne par contrainte prise, dans
+l'ordre où elles sont prises. Un état écrit avant ces lignes se relit tel quel :
+0 victoire, aucune contrainte, et il se réécrit octet pour octet. Sont refusés,
+avec leur ligne : des victoires sans valeur ou avec deux valeurs ; des victoires
+illisibles (lettres, décimal, signe plus : seuls les chiffres, avec au plus un
+signe moins, se lisent) ; des victoires négatives ; des victoires données deux
+fois ; une contrainte sans nom ou avec deux noms ; une contrainte au nom mal
+écrit (lettres, chiffres, tirets et tirets bas) ; une contrainte donnée deux
+fois ; un texte sans aucun objet connu, même avec des victoires. Une contrainte
+prise sans victoire est refusée à la ligne de la première : on ne prend une
+contrainte qu'après le premier boss vaincu. La lecture ne juge pas les noms de
+contrainte ; donnée avec le fichier de run, elle refuse en plus, avec sa ligne,
+une contrainte que ce fichier ne déclare pas, et dit celles qu'il déclare.
+
+L'état porte aussi le lieu choisi pour la prochaine run (« Le déroulé »). Il
+s'écrit après les contraintes : `lieu <nom>`, seulement quand un lieu est choisi.
+Sans elle, la run part dans le premier lieu du fichier de run, et un état écrit
+avant cette ligne se relit et se réécrit octet pour octet. **Choisir un lieu ne
+demande aucune victoire.** Sont refusés, avec leur ligne : un lieu sans nom ou
+avec deux noms ; un lieu mal écrit (lettres, chiffres, tirets et tirets bas) ; un
+lieu donné deux fois (le refus donne la ligne de la première). Donné avec le
+fichier de run, l'état refuse en plus un lieu que ce fichier ne déclare pas, et
+dit ceux qu'il déclare.
+
+**L'état que laisse une run** : le boss vaincu ajoute une victoire ; la mort, en
+salle ou au boss, n'en ajoute pas, ni une fin sans boss. Les contraintes prises
+restent dans l'état suivant : le choix tient jusqu'à ce qu'on le change. **Le lieu
+choisi reste aussi**, à la mort comme à la victoire. Une run refuse un état qui
+porte une contrainte ou un lieu que son fichier de run ne déclare pas.
+
+Le fichier d'essai garde ses quinze objets : neuf de départ, un de chaque rareté
+par emplacement, et six à rencontrer.
+
+| objet | emplacement | rareté | au départ |
+|---|---|---|---|
+| `hache-rouillee` | arme | commun | oui |
+| `tambour-de-poing` | arme | commun | non |
+| `marteau-ampli` | arme | rare | oui |
+| `lame-de-cable` | arme | rare | non |
+| `fendoir-hurlant` | arme | légendaire | oui |
+| `cotte-de-fil` | armure | commun | oui |
+| `plastron-de-tole` | armure | commun | non |
+| `cuirasse-a-rivets` | armure | rare | oui |
+| `armure-des-choeurs` | armure | légendaire | oui |
+| `jeton-de-cuivre` | talisman | commun | oui |
+| `dent-de-loup` | talisman | commun | non |
+| `rune-felee` | talisman | commun | non |
+| `corne-de-signal` | talisman | rare | oui |
+| `os-grave` | talisman | rare | non |
+| `crane-a-lampes` | talisman | légendaire | oui |
+
+Un test garde ce tableau égal au fichier d'essai.
+
+**À revoir à la démo** :
+
+- un objet gardé ne se tire jamais de sa run, même quand le héros l'a laissé sur
+  un seuil pour un autre objet : il ne revient ni par une porte ni à un étal
+  avant la run suivante ;
+- sans choix, et quand le fichier laisse garder plus d'un objet, la run garde
+  les plus rares, et à rareté égale ceux des premiers emplacements ;
+- « répertoire complet à la run k » désigne la première run qui finit en
+  connaissant tout le butin, c'est-à-dire avec son répertoire au départ plus ses
+  rencontres ;
+- le joueur simulé de la suite tombe une fois sur huit dans chaque salle et
+  face au boss : assez pour que dix runs comptent des chutes, des victoires et
+  des haltes ;
+- une ligne `depart` sans objet au moins rare est acceptée, et c'est la run qui
+  compte la faute au premier seuil. L'autre lecture la refuserait à la lecture du
+  fichier. Le fichier du jeu a trois rares et trois légendaires de départ : sa
+  première run tient toujours la promesse.
+
+### Le fichier du joueur
+
+Le jeu enregistre l'état du joueur (« Le répertoire ») dans le fichier du joueur
+(`FichierDuJoueur`, `unity/Assets/Larsen/Run/`), au format que le cœur écrit.
+
+- **Où.** Dans le jeu construit, `joueur.txt` dans le dossier de données du
+  joueur, à côté de `temps.json` ; dans l'éditeur en jeu (la capture comprise),
+  `joueur.txt` dans le dossier `Temp` du projet, qu'Unity vide à chaque
+  lancement ; hors du jeu (les tests EditMode), nulle part. L'éditeur, la capture
+  et les tests ne touchent donc jamais le fichier du joueur de la machine ; un
+  test ou un scénario donne le sien (`ControleDeLaRun.UtiliserLeFichierDuJoueur`).
+- **La lecture**, une fois, quand la run se prépare (au lancement de la scène) :
+  l'objet gardé est porté tout de suite, avant le cercle, dans sa case, compté
+  dans le plafond des couches, et le morceau fait entendre son aperçu dès son
+  premier échantillon. **Absent, vide ou abîmé**, c'est un départ : les neuf
+  objets de départ, rien de gardé, et le journal le dit (`SAUVEGARDE : …`). Une
+  ligne qui nomme un objet que le butin ne connaît plus est ignorée, et le journal
+  la nomme ; un objet gardé au-delà de ce que le fichier de run laisse garder
+  reste connu sans être gardé, et le journal le dit ; **une contrainte que le
+  fichier de run ne déclare plus est ignorée**, et le journal la nomme, comme un
+  objet disparu. **La ligne `lieu <nom>` dit le lieu choisi** : absente ou abîmée,
+  c'est le premier lieu du fichier de run ; **un lieu que le fichier de run ne
+  déclare plus est ignoré**, et le journal le nomme (`SAUVEGARDE : …`), comme une
+  contrainte disparue : la run part du premier lieu, et le reste du fichier se lit.
+  Le fichier de run du jeu ne nommant plus que la fonderie, un joueur qui avait
+  choisi les Orgues (`lieu orgues`) a sa ligne ignorée et dite au journal
+  (`SAUVEGARDE : … il est ignoré, la run part du premier lieu`) : il repart à la
+  fonderie dès la première note, avec son objet gardé, et son répertoire, ses
+  victoires et ses contraintes se relisent tels quels.
+  Le reste se juge par le cœur, avec le fichier de run, sans rien
+  corriger en silence. **Un fichier d'avant les victoires et les contraintes**
+  (sans ligne `victoires` ni `contrainte`) se lit tel quel : son répertoire et
+  son objet gardé restent, 0 victoire, aucune contrainte, le premier lieu.
+- **L'écriture**, à chaque rencontre, à chaque choix et à chaque contrainte : à
+  l'image où la run entre dans une halte (le répertoire du départ grandi des
+  objets que l'étal fait rencontrer, avec l'objet gardé du départ : quitter en
+  pleine run garde celui d'avant), à l'image où la fin de la run est notée (le
+  choix d'office), à chaque changement du choix, à la relance (l'état de la run
+  suivante), à chaque contrainte prise ou laissée avant le cercle, et à chaque
+  changement de lieu à la borne (« Les lieux en scène »). Tout ce qui
+  s'écrit pendant une run ou à sa fin garde les victoires, les contraintes et le
+  lieu du départ ; **la victoire s'écrit à l'image où le boss de la run tombe**, avant la
+  relance : quitter le jeu sur l'écran de fin la garde. Le dossier se crée s'il
+  manque ; un fichier qui ne s'écrit pas est dit au journal, et le jeu continue.
+
+### Le répertoire en scène
+
+- **La run part de l'état du joueur** (`ControleDeLaRun`) : son répertoire borne
+  ce que les seuils donnent et ce que les portes promettent, et elle porte l'objet
+  gardé.
+- **À l'étal, un objet que le joueur n'a jamais vu est « nouveau »** : ni dans le
+  répertoire du départ, ni rencontré à une halte d'avant de la même run. Il rejoint
+  le répertoire à l'image où l'étal est dressé (le compte du répertoire le compte
+  dès cette image), et sa carte le dit au bout de sa première ligne (« La carte,
+  les cases et la pause »). À la run suivante, il est connu : sa carte ne le dit
+  plus, et un seuil ou une porte peut le donner.
+
+**À revoir à la démo** :
+
+- la rangée des objets gardés fait le tour : la droite depuis le dernier objet
+  revient au premier, la gauche depuis le premier va au dernier ; l'autre lecture
+  s'arrêterait aux bouts ;
+- quitter le jeu en pleine run garde l'objet gardé de la run d'avant : le fichier
+  enregistré à la halte porte les rencontres et le gardé du départ ; seuls la fin
+  notée et ses choix enregistrent un nouvel objet gardé ;
+- seuls les objets hors du départ du butin peuvent dire « nouveau » à l'étal, et
+  c'est eux que le contrôle de largeur de la carte juge avec la marque ;
+- une rencontre faite à une halte n'est plus « nouveau » à une halte suivante de
+  la même run, même si la run ne la compte qu'à partir de la suivante pour ses
+  seuils et ses portes ;
+- la ligne qui dit les touches du choix (« … : changer l'objet gardé ») se montre
+  sous la rangée dès qu'il y a deux objets ; la fiche ne la demandait pas.
+
+### Ce que le propriétaire essaie : l'objet gardé et le répertoire
+
+Dans le build figé, à la manette seule, sans clavier : il joue une run jusqu'à une
+halte au moins ; il y trouve, sur l'étal, un objet dont la carte dit « nouveau ».
+Il tombe ou il gagne ; l'écran montre ses objets, le plus rare entouré, et
+« Répertoire : 10 sur 15 » ; il pousse la croix à droite, valide, et se retrouve
+devant le cercle, l'objet choisi dans sa case, les autres vides, « 0 cuivre ». Il
+ouvre la pause, « Répertoire » : les objets qu'il connaît nommés, les autres en
+cases sombres. Il quitte par la pause, relance le jeu : l'objet est toujours dans
+sa case avant le cercle, et le répertoire dans la pause. Il joue la run suivante
+avec lui ; une porte finit par lui donner l'objet vu à l'étal, qui n'est plus
+« nouveau ».
+
+Il dit si choisir casse l'élan de la relance ; si repartir avec un objet change son
+début de run ; si « nouveau » se remarque sans qu'il le cherche.
+
+Le parcours de la démo : il équipe la lance à bobine puis un gilet ; à la première
+halte, un objet inconnu sur l'étal dit « nouveau » ; il tombe en salle 6 ; l'écran
+montre ses objets, la lance entourée (la plus rare), et « Répertoire : 10 sur
+15 » ; à droite, le gilet est entouré ; il valide : la case de l'armure est pleine,
+les autres vides, « 0 cuivre » ; la pause dit dix objets nommés et cinq cases
+sombres ; quitté et relancé, le jeu lui rend le gilet dans sa case.
+
 ### Le seuil
 
 Ce que le héros porte vit dans `EquipementDuHeros`, qui lit le fichier du jeu
 (un fichier refusé est dit au journal, `BUTIN : …`, et rien ne se tire) ; le
 seuil vit dans `ButinDuSeuil`. Au départ d'une run, `EquipementDuHeros` adopte
-l'équipement de la run (`Adopter`), vide : la run tire ses objets et ses portes
-d'après lui, et le seuil y échange.
+l'équipement de la run (`Adopter`), qui ne porte que l'objet gardé, ou rien : la
+run tire ses objets et ses portes d'après lui, et le seuil y échange. Quand le
+héros portait déjà les mêmes objets (l'objet gardé, rendu avant le cercle),
+l'adoption ne retire rien et ne coupe pas l'aperçu.
 
 - **La salle nettoyée pose un objet sur le seuil**, à l'image où ses portes
   s'ouvrent, et jamais avant : celui que la run donne (`Run.Nettoyer`, « La
@@ -3641,9 +6176,17 @@ d'après lui, et le seuil y échange.
   salle. Le seuil ne tire rien lui-même. Une salle « cuivre », ou une promesse
   qui ne se tire pas, ne pose rien.
 - Il est posé au sol, à `distanceDuSeuil` (2 m) devant le milieu des deux portes
-  (devant la porte, quand la salle n'en a qu'une), dans la salle,
-  sous une forme simple (un cube de `tailleDeLObjet`, son centre à
-  `hauteurDeLObjet` du sol) de la couleur de sa rareté. Hors de l'écran ou sous
+  (devant la porte, quand la salle n'en a qu'une), dans la salle.
+  **L'objet montre le modèle que le Studio lui a fait**, rangé au catalogue
+  sous `objet:<son nom>`, ou à défaut `arme:<son nom>` : le modèle garde ses
+  proportions, ramené pour que sa plus grande dimension vaille `tailleDeLObjet`,
+  le centre de ses bornes à `hauteurDeLObjet` du sol, posé sur un socle plat
+  (`coteDuSocle` de côté, `epaisseurDuSocle` d'épaisseur, « Le décor du
+  Studio ») teint de la couleur de sa rareté : la rareté se lit toujours. Sans
+  modèle, il garde sa forme simple (un cube de `tailleDeLObjet`, son centre à
+  `hauteurDeLObjet` du sol) de la couleur de sa rareté. Ni le modèle ni le
+  socle n'ont de collision. Quand l'objet au sol change (l'échange), sa forme
+  change avec lui. Hors de l'écran ou sous
   l'interface, un losange au bord pointe vers lui (« La salle en scène », les
   repères au bord de l'écran).
 - **Le bouton d'équipement** est le bouton de droite de la manette (B) et F au
@@ -3675,7 +6218,9 @@ viennent de `TextesDuButin` : le nom d'un objet est celui du fichier sans ses
 tirets (« lance a bobine »), sa rareté s'écrit « commun », « rare »,
 « légendaire », ses couches « +0 couche », « +1 couche », « +2 couches », son
 effet « +4 dégâts », « +0,5 m de dash », « −2 crans d'ultime » (le moins est le
-signe typographique U+2212, la virgule est décimale) ou « aucun effet ».
+signe typographique U+2212, la virgule est décimale) ou « aucun effet » ; son
+emplacement est suivi du nom du genre d'arme pour un objet qui en a un
+(« arme · estoc »), et seul sinon (« arme », « armure »).
 
 - **La carte** (`CarteDuButin`) est fixe, dans le coin bas droit, à
   `margeDeLaCarte` des bords, de `largeurDeLaCarte` × `hauteurDeLaCarte`, sur
@@ -3685,9 +6230,12 @@ signe typographique U+2212, la virgule est décimale) ou « aucun effet ».
   héros est à portée, et à la halte devant l'objet de l'étal à portée (« L'étal
   en scène »), avec une ligne de prix ; elle se cache sinon, les
   entrées du héros coupées (la pause) et le héros tombé (l'écran de mort). Le
-  seuil passe avant l'étal. Une ligne par rangée, sept au plus :
+  seuil passe avant l'étal, et l'un et l'autre avant les pierres. Elle se montre
+  aussi devant une pierre des contraintes. Une ligne par rangée, sept au plus :
   - objet au sol : son nom et sa rareté (« lance a bobine · rare »),
-    « emplacement : arme », ses couches et son effet (« +1 couche · +2 dégâts » ;
+    « emplacement : arme » (le genre d'arme au bout de cette ligne pour un objet
+    qui en a un, « emplacement : arme · estoc », sans ligne de plus), ses
+    couches et son effet (« +1 couche · +2 dégâts » ;
     « +2 couches · aucun effet » pour un légendaire), « à la place de : rien »
     (ou le nom de ce que porte l'emplacement), la ligne de ce que porte
     l'emplacement, ses couches et son effet (« +0 couche · +4 dégâts »), absente
@@ -3699,16 +6247,46 @@ signe typographique U+2212, la virgule est décimale) ou « aucun effet ».
   - devant un objet de l'étal de la halte, une ligne de prix s'insère sous la
     première : « 45 cuivre » pour un objet à vendre, « rend 45 cuivre » devant
     ce qu'un achat a laissé (un objet, ou « rien »). Le prix est lu dans le
-    fichier de run ; la carte a sept lignes au plus.
+    fichier de run ; la carte a sept lignes au plus ;
+  - devant un objet de l'étal que le joueur n'a jamais vu (« Le répertoire en
+    scène »), la première ligne finit par « · nouveau » (« faux a cable · rare ·
+    nouveau »), sans ligne de plus ; le mot prend la couleur
+    `couleurDeLaMarqueNouveau`, froide. L'ancien objet qu'un achat laisse sur
+    l'étal ne le dit jamais ;
+  - devant une pierre des contraintes (« Les contraintes en scène »), quand ni le
+    seuil ni l'étal n'ont la parole, quatre lignes : le nom de la contrainte sans
+    ses tirets, son effet chiffré lu dans le fichier de run (virgule décimale),
+    le butin que les contraintes prises donnent, puis les touches du bouton
+    d'équipement tirées de ses liaisons. Devant « coups lourds », sans
+    contrainte prise : « coups lourds », « +1 point par coup reçu », « butin : 0
+    sur 3 », « B | F : prendre ». Le bouton pressé, la carte se refait à l'image
+    suivante, sans se cacher : « butin : 1 sur 3 » et « B | F : laisser ». L'effet
+    s'écrit « vie des ennemis ×1,5 », « +1 point par coup reçu » (« +2 points »
+    au pluriel), « la halte rend 2 points » (« 1 point » au singulier), « délai
+    des vagues ×0,5 ». Le compte du butin est celui des contraintes prises,
+    plafonné au nombre de lignes de butin du plan (trois dans le jeu), lu dans le
+    plan : quatre prises disent « butin : 3 sur 3 ». Les mots viennent de
+    `TextesDesContraintes`.
 - **Les cases** (`EmplacementsDuHeros`) sont une case carrée par emplacement du
   butin, de gauche à droite, sous la rangée du combo : la première à la marge de
   la jauge (`margeDeLaJauge`), `ecartSousLaRangee` sous le bas de la rangée,
   chacune de `coteDUneCase` de côté et à `ecartEntreLesCases` de la suivante.
   Elles sont toujours là, comme la rangée du combo. Une case sans objet a la
   couleur `couleurDUneCaseVide` ; une case pleine, celle de la rareté de l'objet
-  porté (`couleursDesRaretes`). La mort et la relance les vident.
-- **La pause** dit chaque emplacement et ce qu'il porte, une rangée chacun
-  (« Le jugement du temps »).
+  porté (`couleursDesRaretes`). La mort et la relance les vident, sauf celle de
+  l'objet gardé, qui revient pleine.
+- **La pause** dit chaque emplacement et ce qu'il porte, une rangée chacun, et
+  sa ligne « Répertoire » ouvre une page : une rangée par emplacement, une case
+  par objet du butin, à la couleur de sa rareté et son nom dessous quand le
+  joueur le connaît, à la couleur de l'inconnu et sans nom sinon, puis le compte
+  « 10 sur 15 » (« Le jugement du temps »). Sous les emplacements, une seule
+  rangée dit les contraintes : « Contraintes : coups lourds, halte seche », leurs
+  noms sans tirets dans l'ordre du fichier de run. Ce sont celles que le joueur a
+  prises avant le cercle, puis celles de la run en cours. Sans contrainte, la
+  rangée est absente (son objet éteint, le panneau ne lui réserve aucune place) ;
+  avec elles, elle se réserve une rangée de phrase et tient sur cette seule
+  rangée, même avec les quatre contraintes, aux quatre tailles d'écran. Une pause
+  sans run reliée n'a pas cette rangée.
 
 Carte et cases sont des toiles posées par-dessus le jeu, sous la pause et
 l'écran de mort ; les couleurs sont froides, jamais celle du danger. La carte
@@ -3761,15 +6339,15 @@ porte les mêmes réglages.
 - le nom d'un objet à l'écran est celui du fichier, ses tirets remplacés par
   des espaces et sans accent (« lance a bobine ») ; le panneau des commandes
   gagne la ligne « équiper : B (bouton de droite) | F » ;
-- l'arme porte l'effet de dégâts, l'armure celui du dash, le talisman celui de
-  l'ultime : chaque emplacement renforce un seul geste ;
 - un légendaire, qui ouvre deux couches, ne renforce aucun geste, et sa carte
   le dit (« aucun effet ») ;
 - la carte écrit l'effet en mots courts (« +4 dégâts », « +0,5 m de dash »,
   « −2 crans d'ultime »), les couches et l'effet d'un objet sur une ligne
   (« +0 couche · +4 dégâts »), le nom et la rareté sur une autre : elle garde
-  ainsi six lignes au plus (sept avec la ligne de prix de l'étal) et ses 172
-  pixels de haut, sans couvrir le héros sur l'écran du Steam Deck ;
+  ainsi six lignes au plus (sept avec la ligne de prix de l'étal) dans ses 300 ×
+  172 pixels (le texte le plus large, 257 pixels, tient dans les 268 de sa
+  place intérieure), sans couvrir le héros ni le disque autour de lui sur
+  l'écran du Steam Deck ;
 - la phrase de l'ultime, à la page des règles de la pause, garde la charge du réglage
   (« Pleine (8) »), même quand un objet en retire ; la jauge, elle, compte ce
   qu'il faut ;
@@ -3797,27 +6375,52 @@ un test garde ce tableau égal à l'asset.
 | rapport du partiel de la note | `rapportDuPartielDeLaNote` | 1,5 × la note |
 | durée de la note | `dureeDeLaNote` | 0,35 s |
 | volume de la note | `volumeDeLaNote` | 0,5 de la pleine échelle |
-| largeur de la carte | `largeurDeLaCarte` | 320 pixels |
+| largeur de la carte | `largeurDeLaCarte` | 300 pixels |
 | hauteur de la carte | `hauteurDeLaCarte` | 172 pixels |
 | marge de la carte, du bord de l'écran | `margeDeLaCarte` | 16 pixels |
 | taille du texte de la carte | `tailleDuTexteDeLaCarte` | 16 points |
 | côté d'une case | `coteDUneCase` | 22 pixels |
 | écart entre deux cases | `ecartEntreLesCases` | 6 pixels |
 | écart entre la rangée du combo et les cases | `ecartSousLaRangee` | 8 pixels |
+| côté de la case d'un objet gardé, sur l'écran de mort et l'écran de fin | `coteDUneCaseGardee` | 72 unités de la toile |
+| largeur de la place d'un objet gardé, celle de son nom | `largeurDUnePlaceGardee` | 320 unités de la toile |
+| écart entre deux places d'objets gardés | `ecartEntreLesPlacesGardees` | 40 unités de la toile |
+| épaisseur du cadre autour de l'objet choisi | `epaisseurDuCadreDuChoix` | 6 unités de la toile |
+| écart entre le bas du cadre et le nom de l'objet gardé | `ecartSousLaCaseGardee` | 10 unités de la toile |
+| rangées de texte réservées au nom d'un objet gardé | `rangeesDuNomGarde` | 2 rangées |
+| hauteur d'une rangée du nom d'un objet gardé | `hauteurDUneRangeeDuNomGarde` | 30 unités de la toile |
 | rangées des emplacements dans la pause | `rangeesDesEmplacements` | 3 rangées |
+| côté de la case d'un objet, sur la page du répertoire de la pause | `coteDUneCaseDuRepertoire` | 56 unités de la toile |
+| largeur de la place d'un objet sur cette page, celle de son nom | `largeurDUnePlaceDuRepertoire` | 270 unités de la toile |
+| écart entre deux places d'une rangée de cette page | `ecartEntreLesPlacesDuRepertoire` | 30 unités de la toile |
+| écart entre le bas de la case et le nom, sur cette page | `ecartSousLaCaseDuRepertoire` | 8 unités de la toile |
+| écart entre deux rangées d'emplacements de cette page | `ecartEntreLesRangeesDuRepertoire` | 20 unités de la toile |
+| rangées de texte réservées au nom d'un objet sur cette page | `rangeesDuNomDuRepertoire` | 1 rangée |
 
-Les couleurs des raretés, de la carte et des cases sont froides, jamais celle
-du danger.
+Les couleurs des raretés, de la carte, de la marque « nouveau »
+(`couleurDeLaMarqueNouveau`), des cases, du cadre du choix
+(`couleurDuCadreDuChoix`) et de la case d'un objet inconnu
+(`couleurDUnObjetInconnu`, sombre et froide, ni celle du panneau de la pause ni
+celle d'une case vide) sont froides, jamais celle du danger. Les tailles de la
+page du répertoire sont en unités de la toile ; sa hauteur de rangée et la
+taille de ses textes sont celles de la page des commandes (`hauteurDUneRangeeDeLaPage`,
+`tailleDuTexteDeLaPage`, « Les réglages du temps »). Cinq places de 270 avec des
+écarts de 30 tiennent dans la page de 1640 moins ses marges de 40.
 
 ### Ses preuves
 
 ```
 dotnet test coeur/Larsen.Coeur.sln --filter Butin
+dotnet test coeur/Larsen.Coeur.sln --filter Genre
+dotnet test coeur/Larsen.Coeur.sln --filter MesureDesArmes
 dotnet test coeur/Larsen.Coeur.sln --filter Tirage
 dotnet test coeur/Larsen.Coeur.sln --filter Apercu
 dotnet test coeur/Larsen.Coeur.sln --filter Combo
+dotnet test coeur/Larsen.Coeur.sln --filter Repertoire
+dotnet test coeur/Larsen.Coeur.sln --filter EtatDuJoueur
 dotnet test coeur/Larsen.Coeur.sln --filter ProjetSansUnity
 dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages]]]
+dotnet run --project coeur/Larsen.Coeur.Releve -- armes [objets [tempo …]]
 ```
 
 - `Butin` : la lecture du fichier d'essai et son format (marque d'ordre des
@@ -3828,7 +6431,31 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages
   couches lues, jamais au-delà de 4, la borne éprouvée ; rien, 2 ; un rare, 3 ;
   un rare et un légendaire, 4 et pas 5 ; trois objets dont l'effet `degats` fait
   9 n'en donnent que 5 ; le dash et l'ultime bornés de même ; un équipement
-  vide donne 0 à chaque effet ; le tableau ci-dessus égal au fichier.
+  vide donne 0 à chaque effet ; le tableau ci-dessus égal au fichier ; le
+  fichier d'essai lu sans aucune ligne `genre` ni mot `genre <nom>` donne les
+  mêmes objets, ligne pour ligne, et les mêmes tirages sur les graines 1 à 200.
+- `Genre` : un genre se lit avec ses sept données, dans l'ordre qu'on veut, et
+  les décimales restent exactes (0,08 + 0,10 + 0,22 vaut 0,40 tout rond) ; un
+  objet nomme son genre avant ou après son effet ; le format (marque d'ordre
+  des octets, fins de ligne Windows, commentaires, point décimal sous une langue
+  française) ; un demi-angle de 180 est accepté ; un fichier sans genre n'en a
+  aucun, et aucun emplacement n'en porte ; un genre qu'aucun objet ne nomme reste
+  déclaré, sans emplacement ; l'équipement rend le genre porté, ou aucun (rien
+  porté, un autre emplacement, une arme sans genre) ; le tableau des genres égal
+  au fichier d'essai, un tableau faussé vu, et chaque genre du fichier d'essai
+  porté par un objet de départ. Un genre faux est refusé avec sa raison et sa
+  ligne, un cas par refus de « Un fichier refusé ».
+- `MesureDesArmes` : le rythme de chaque genre du fichier d'essai, à 120 et à
+  150, est jugé contre un calcul par essais (n = 1, 2, … jusqu'à ce que n
+  demi-temps tiennent la durée), et vaut une croche, un temps, deux temps ; une
+  durée pile sur la borne garde son rythme (0,40 s à 150 : deux croches), un
+  dix-millième de plus passe à la suivante ; le calcul tient aussi à des tempos
+  qui ne divisent pas la minute (7, 97, 128,5) ; la cadence suit `enchaine`.
+  Elle échoue, chaque cas dit pourquoi : une masse réglée aussi vite que la
+  taille (la paire est nommée, tempo par tempo), un genre qui en domine un autre
+  (même sur un seul critère, et pas à données égales), un rythme qui change d'un
+  tempo à l'autre (et ne peut pas changer à un seul tempo), une liste de genres
+  vide ; des tempos faux (aucun, nul, négatif, donné deux fois) sont refusés.
 - `Tirage` : la suite de référence de SplitMix64 ; même graine, même suite,
   de nombres et d'objets ; sur 10 000 tirages par graine, pour cinq graines, la
   part de chaque rareté est à 2 points de son poids ; le premier tirage est au
@@ -3848,22 +6475,90 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- butin [objets [graine [tirages
   la vérification échoue ; le héros tombé pendant l'aperçu ramène la première
   couche ; un nouveau changement relance l'aperçu.
 - `Combo` : le plafond qui change (« Le combo et les couches »).
+- `Repertoire` (rouge d'abord) : sur 200 graines, la première run d'un joueur
+  puis la suivante, partie de l'état qu'elle laisse, ne posent sur un seuil que
+  des objets du répertoire de leur départ, sans les gardés, et chaque porte
+  « objet » promet un emplacement qui en a encore un de libre. L'échantillon doit
+  dresser des objets nouveaux à l'étal, prendre des portes « objet » et partir
+  avec un objet gardé. Une run qui tire dans tout le butin, jugée contre le
+  répertoire, est vue, ainsi qu'une porte qui promet un emplacement hors du
+  répertoire. La seconde run pose sur un seuil des objets que la première a
+  rencontrés, sinon le test échoue : un cœur qui tirerait toujours dans le départ
+  du butin y est vu. Ce qu'une run rencontre ne lui est pas donné. Chaque objet dressé
+  à un étal est connu à la run suivante, et le répertoire ne rétrécit jamais ;
+  cent runs le rendent complet. Même graine, même répertoire, même gardé, mêmes
+  choix : même run. Le tirage dans un répertoire ne rend que ses objets, et les
+  raretés sans objet du répertoire n'ont pas de part (60 / 70 et 10 / 70 à deux
+  points). Vingt suites de dix runs sont acceptées, et ces règles y sont aussi
+  comptées. L'échantillon compte des chutes, des victoires, des rencontres, des
+  seuils et des portes qui donnent un objet rencontré à une run d'avant, des
+  suites complètes et une qui ne l'est pas. Même graine, même suite. Une suite
+  faussée est vue : un répertoire qui perd un objet, un répertoire qui gagne un
+  objet qu'aucun étal n'a dressé, un objet d'étal oublié, des rencontres
+  oubliées, une première run hors du départ. Une suite sans objet
+  donné échoue, comme une suite de zéro run. Le tableau du répertoire est égal au
+  fichier d'essai, et un tableau faussé est vu. Le fichier d'essai lu sans genre
+  joue les mêmes runs, ligne de récit pour ligne, sur 200 graines, et laisse le
+  même répertoire à l'état suivant.
+- `EtatDuJoueur` : un état écrit puis relu est le même (le départ, un état grandi,
+  un état avec un objet gardé), aussi relu sur une autre lecture du butin ; le
+  format (marque d'ordre des octets, fins de ligne Windows, commentaires, ordre
+  libre) ; un cas par refus, avec sa ligne ; les refus du constructeur.
 - `ProjetSansUnity` : ni Unity, ni horloge du système, ni hasard sans graine
   dans le cœur.
-- Le relevé imprime les objets lus, les tirages d'une graine par rareté avec la
-  part de son poids et l'écart, et le plafond de trois équipements pris dans le
-  fichier. Il rend 0 si les parts suivent les poids, 1 sinon ou si le relevé est
+- Le relevé du butin imprime les objets lus, les tirages d'une graine par
+  rareté avec la part de son poids et l'écart, et le plafond de trois
+  équipements pris dans le fichier. Il rend 0 si les parts suivent les poids, 1 sinon ou si le relevé est
   vide, 2 si le fichier est refusé ou un argument illisible. Sur 20 tirages, la
   graine 1 tombe pile sur 60 / 30 / 10 ; la graine 2 en est loin.
+- Le relevé des armes imprime le fichier lu, les tempos mesurés (120 et 150
+  par défaut, ceux des salles et du boss ; chacun de ceux qu'on donne après le
+  fichier, écrit avec un point), puis une ligne par genre, dans l'ordre du
+  fichier : le coup entier, le rythme à chaque tempo, les dégâts, la portée et le
+  demi-angle, avec une virgule décimale quelle que soit la langue de la machine.
+  Sur le fichier d'essai :
+
+  ```
+  estoc : 0,19 s, une croche à 120 et à 150, 6 points, 3 m, 12°
+  taille : 0,40 s, un temps à 120 et à 150, 10 points, 1,8 m, 60°
+  masse : 0,76 s, deux temps à 120 et à 150, 22 points, 2,2 m, 80°
+
+  trois rythmes différents, aucune arme ne domine
+  ```
+
+  Les rythmes et les fautes viennent de `MesureDesArmes` : le relevé ne calcule
+  rien. Il rend 0 si la mesure est acceptée ; 1 si deux armes ont le même
+  rythme, si une arme en domine une autre, si un rythme change d'un tempo à
+  l'autre (chaque faute est dite), ou si le relevé est vide ; 2 si le fichier
+  est refusé, si un argument est illisible ou si un tempo est donné deux fois.
+  Sur le fichier à genres (`ObjetsAGenres.txt`), il dit l'estoc (une croche) et
+  la masse (deux temps), « deux rythmes différents, aucune arme ne domine », et
+  rend 0 ; la taille, qui n'y est pas déclarée, est mesurée avec eux par
+  `ArmesDuHerosTests`. Sur le fichier du jeu, qui ne déclare aucun genre, le
+  relevé est vide et rend 1. Une masse réglée
+  aussi vite que la taille, dans une copie du fichier, lui fait dire « deux
+  armes au même rythme : taille et masse, un temps à 120 » (et à 150) et rendre
+  1.
 
 Dans Unity, les tests EditMode `Larsen.Tests` :
 
 - `ButinSurLeSeuilTests` :
-  - le fichier du jeu, accepté par le cœur : 9 objets, un de chaque rareté par
-    emplacement, 0 / 1 / 2 couches ; un effet fort sur chaque commun (+4 points,
-    +1 m, −2 crans), un effet faible sur chaque rare (+2 points, +0,5 m, −1
-    cran), aucun sur les légendaires ; le tableau du fichier du jeu égal au
-    fichier, et un effet changé dans le tableau vu fautif ; l'asset du seuil
+  - le fichier du jeu, accepté par le cœur : 15 objets, dont 9 de départ (un de
+    chaque rareté par emplacement) ; cinq objets par emplacement, deux communs,
+    deux rares et un légendaire, 0 / 1 / 2 couches ; un effet fort sur chaque
+    commun (+4 points, +1 m, −2 crans), un effet faible sur chaque rare (+2
+    points, +0,5 m, −1 cran), aucun sur les légendaires ; chaque effet porté
+    par deux communs et deux rares, dont un commun et un rare du départ,
+    jamais deux fois dans un emplacement à la même rareté, et chaque objet à
+    rencontrer avec un effet que le départ de son emplacement n'a pas ; le
+    tableau du fichier du jeu, avec ses colonnes « au départ » et « genre »
+    (aucun genre : la colonne dit « aucun » partout), égal au fichier, et un
+    effet changé, un objet retiré, un départ changé ou un genre donné à la lance
+    à bobine dans le tableau vus fautifs ;
+    `LeTableauDesGenresEstEgalAuFichierAGenres` : le tableau des deux genres égal
+    au fichier à genres, un chiffre faussé dans ce tableau vu fautif, et le
+    fichier du jeu sans aucun genre ;
+    l'asset du seuil
     entièrement réglé ;
   - sur une salle d'une vague jouée par un vrai héros, horloge posée par le
     test, clavier et manette simulés : aucun objet pendant tout le combat ; à
@@ -3887,7 +6582,12 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     (« +4 dégâts », « +0,5 m de dash », « −2 crans d'ultime », « aucun effet »),
     sans point ni trait d'union, la ligne de ce qu'un objet porte (« +0 couche
     · +4 dégâts », « +0 couche · aucun effet » pour rien), et le nom avec la
-    rareté (« lance a bobine · rare ») ;
+    rareté (« lance a bobine · rare ») ; `LEmplacementDitLeGenreDeLArmeAuBout`,
+    sur le fichier à genres : l'emplacement avec le genre d'arme au bout
+    (« arme · estoc » pour la lance à bobine et le pic à ressort, « arme ·
+    masse » pour la masse de ferraille), et seul pour un objet sans genre
+    (« arme » pour la hache du grand ampli et la faux à câble, « armure » pour
+    le gilet de cuir brut) ;
   - la carte, cachée avant le nettoyage, hors de portée et quand le héros
     s'éloigne, se montre à portée et dit exactement ses cinq lignes devant un
     emplacement vide (les couches et l'effet de l'objet au sol, « à la place de :
@@ -3900,26 +6600,79 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     ni EventSystem, sous la pause et l'écran de mort, fabriquées une fois ; son
     texte, pour chaque objet du jeu au sol devant chacun du même emplacement,
     devant rien, et pour rien au sol, tient en hauteur et en largeur dans la
-    place intérieure, aussi avec la ligne de prix au pire (« rend 90 cuivre ») ;
-    sans prix, les lignes sont celles du seuil, et avec un prix la ligne de prix
-    est la deuxième ; la carte et chaque case sont où leur fonction les pose
-    (marge du bord, écart sous la rangée, écart entre cases) ;
+    place intérieure, aussi avec la ligne de prix au pire (« rend 90 cuivre »),
+    et, pour chaque objet hors du départ, à vendre et marqué « nouveau », en sept
+    lignes au plus ; sans prix, les lignes sont celles du seuil, et avec un prix
+    la ligne de prix est la deuxième ; la carte et chaque case sont où leur
+    fonction les pose (marge du bord, écart sous la rangée, écart entre cases) ;
+    la carte d'une arme à genre, jugée sur le fichier à genres, dit
+    « emplacement : arme · estoc » avec autant de lignes que celle d'une arme
+    sans genre, et rien au sol dit « emplacement :
+    arme » ; le texte avec le mot du genre tient, dans la même preuve de tenue ;
   - les cases, vides de la couleur d'une case vide au départ ; après
     l'équipement, la case de l'emplacement a la couleur de la rareté, les autres
     restent vides ; un commun d'un autre emplacement colore sa case de la
-    couleur du commun ; après la mort et la relance, toutes vides.
+    couleur du commun ; après la mort et la relance, toutes vides (sa run d'essai
+    n'a pas de ligne `garde`).
+- `FichierDuJoueurTests`, sur la scène de la run, chaque test avec son fichier du
+  joueur dans un dossier temporaire :
+  - rouge d'abord, partie d'un fichier qui ne connaît que la hache du grand ampli,
+    la run n'écrit rien avant la halte ; à l'image où l'étal est dressé, le
+    fichier vaut l'état du cœur, et relu il connaît la hache et chaque rencontre,
+    sans rien garder ;
+  - à l'image de la chute, le fichier garde le plus rare des objets portés ; le
+    choix changé, il garde le nouveau, tout de suite ; la relance le porte, et le
+    fichier le garde toujours ;
+  - un second lancement (un équipement, une run et des cases neufs sur le même
+    fichier, écrit dans le désordre avec des fins de ligne Windows) retrouve le
+    répertoire dans l'ordre du butin et l'objet gardé porté dans sa case, au
+    plafond de ses couches, avant tout cercle ;
+  - un fichier absent, vide, d'une clé inconnue, d'une ligne sans nom ou d'un
+    objet nommé deux fois est un départ (neuf objets, rien de gardé ni de porté),
+    et le journal le dit (`SAUVEGARDE : …`) ; une ligne qui nomme un objet hors du
+    butin est ignorée et nommée au journal ; un gardé de trop reste connu, dit au
+    journal ; sans chemin, rien ne se lit ni ne s'écrit, et hors du jeu le chemin
+    par défaut n'existe pas.
+- `RepertoireEnSceneTests`, sur la scène de la run :
+  - rouge d'abord, partie d'un fichier qui ne connaît que la hache, la run arrive
+    à sa première halte avec la hache pour seul objet ; chaque place de l'étal
+    montre un objet jamais vu, déjà dans le répertoire, dont la carte finit sa
+    première ligne par « · nouveau », teint de la couleur de la marque, en sept
+    lignes au plus ; acheté, l'objet laisse la hache sur l'étal, que la carte ne
+    dit pas nouvelle ;
+  - rouge d'abord, le héros tombé après cette halte, la run suivante part sur une
+    graine dont l'étal remontre un objet vu à la run d'avant (cherchée par le
+    cœur, entrée après entrée dans le cercle) : cet objet ne dit plus « nouveau »,
+    et chaque place le dit si et seulement si son objet n'était pas connu au
+    départ de la run ;
+  - sur cinquante runs du cœur en suite, chacune partie de l'état que la
+    précédente laisse, aucun seuil ne pose un objet hors du répertoire du départ
+    de sa run, et des seuils posent des objets que seul un étal d'avant a fait
+    rencontrer ; un échantillon sans objet posé échoue, et le même contrôle jugé
+    contre le seul départ du butin voit ces objets.
 - `PlaceDeLaCarteEtDesCasesTests` : à 1280 × 720, 1600 × 900, 1920 × 1080 et
   1280 × 800, avec la caméra et le héros de la première scène, la carte et les
-  cases ne couvrent ni le héros ni le disque autour de lui, ni la Vie, l'Ultime,
+  cases (sur le fichier du jeu) ne couvrent ni le héros ni le disque autour de lui, ni la Vie, l'Ultime,
   la rangée du combo ou le bandeau, ni l'écran qu'elles dépassent, ni l'une
   l'autre ; une carte posée sur l'Ultime, sur le héros, hors de l'écran ou sur
-  les cases est vue fautive, et un disque sans point échoue.
+  les cases est vue fautive, et un disque sans point échoue. Aux mêmes quatre
+  tailles, le rectangle de la carte est dans l'écran, et le texte de l'arme à
+  genre au nom le plus long, devant l'objet de même emplacement au nom le plus
+  long, avec le mot du genre au bout de sa ligne d'emplacement, tient dans la
+  place intérieure ; ce texte se juge sur le fichier à genres (`ObjetsAGenres.txt`),
+  gardé hors du build, et un fichier sans objet à genre échoue.
 - `ReperesAuBordTests` : les cases sont dans les rectangles de l'interface quand
   les réglages du butin sont donnés, et pas sans eux, sans emplacement ni sans
   couches ; la salle reliée à son butin du seuil repère un point sous elles.
+- `PageDuRepertoireTests` : la page de la ligne « Répertoire » de la pause (« Le
+  jugement du temps ») : dix objets connus sur quinze, trois rangées de cinq cases
+  à la couleur de la rareté avec leur nom, cinq cases à la couleur de l'inconnu sans
+  nom, le compte « 10 sur 15 » qui suit la run à la halte, sa fermeture aux trois
+  matériels, sans run ou sans réglages, et sa tenue à l'écran au pire des noms.
 - `CouleurDuDangerTests` : les couleurs des réglages du butin, un tableau de
-  couleurs lu élément par élément (les couleurs des raretés), et une rareté
-  rouge vue.
+  couleurs lu élément par élément (les couleurs des raretés), une rareté
+  rouge vue, la couleur de la case d'un objet inconnu lue et jamais du danger, et
+  la même couleur rendue rouge vue.
 - `EntreesTests` : équiper est au bouton de droite et à F, et à eux seuls ;
   aucune de ses liaisons ne sert aux cinq actions ni à la marche, et une
   liaison posée sur le dash est vue.
@@ -3928,7 +6681,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 - `ReglesDuHerosTests` : le tableau des réglages du seuil est égal à l'asset.
 - `AreneTests` : l'arène porte un seul équipement, lu du fichier du jeu, et un
   seul seuil, reliés au héros, à la salle et à sa porte, au morceau, au combo, à
-  la relance, à la pause, au panneau, aux cases et à la carte ; l'objet n'est pas
+  la relance, à la pause (dont la run, que sa page « Répertoire » lit), au panneau,
+  aux cases et à la carte ; l'objet n'est pas
   posé dans la scène, il se pose au nettoyage ; les gestes du héros lisent cet
   équipement.
 - `EffetsDuButinTests` (des objets d'essai ajoutés au texte du fichier du jeu,
@@ -3952,8 +6706,55 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     points font un coup de 15, +2,5 m un dash de 6 m, −5 crans en laissent 5 ;
     le plafond des dégâts relevé à 20 donne 19, que le contrôle voit fautif ;
     sa ligne retirée fait refuser le fichier, et le coup reste 10.
+- `ArmesDuHerosTests` (l'arme portée change l'attaque, « Le héros ») ; la règle
+  est gelée hors du build, et ces tests, comme ceux qui suivent jusqu'à
+  `CouleurDuDangerTests`, prennent leurs armes dans le fichier d'objets à genres,
+  `ObjetsAGenres.txt`, que le jeu ne lit pas :
+  - rouge d'abord, sur l'automate, aux tempos des salles (120) et du boss
+    (150), sur 8 temps : l'estoc pressé à chaque croche porte 16 coups, la
+    taille pressée à chaque temps 8, la masse pressée à chaque temps 4, une
+    pression sur deux refusée sans rien changer ni rien mettre en attente ; un
+    compte vide est une faute ;
+  - la mesure des armes du cœur, nourrie de l'attaque de
+    `ReglagesDuHeros.asset` (écrite en genre `taille`), des deux genres du
+    fichier à genres et des tempos de `ReglagesDuTemps.asset` et de
+    `MorceauDuBoss.asset`, trouve une croche, un temps et deux temps aux deux
+    tempos, et aucune arme qui domine ; une masse réglée aussi vite que la
+    taille fait échouer la mesure, la paire nommée à chaque tempo ;
+  - en scène : sans arme, la hache, la faux, le pic, la lance et la masse portent
+    leurs dégâts exacts hors du temps, × 1,5 sur le temps ; 26 et 39 pour la
+    masse de ferraille, 8 et 12 pour la lance à bobine, la trace du mannequin
+    comprise ; masse, peau à clous et croc de fonte font 22 + 5 ; un échange au
+    seuil pendant l'élan ne change ni l'élan, ni la portée, ni les dégâts du
+    coup parti, et la pression suivante prend l'arme portée ; sans genre, chaque
+    chiffre et chaque phase est celui de l'asset ; avec un genre, chaque chiffre
+    est celui du fichier ; un estoc au contretemps part entier, sans bonus ni
+    charge ; un coup de masse de ferraille sur le temps retire 39 points au
+    lourd du catalogue livré.
+- `ComboDuHerosTests` (sur le fichier à genres) : à la masse, une masse, un dash et une masse sur trois
+  temps de suite partent tous sur le temps et font monter le combo de trois ;
+  la masse pressée sur le temps du dash est refusée sans toucher au combo.
+- `CinqActionsTests` (les genres lus dans le fichier à genres) : le tableau des
+  cinq actions (« Le héros ») joué case par case pour chaque arme (sans arme,
+  l'estoc, la masse), la ligne de la masse
+  comprise, et le tableau de ce document lu et comparé à l'automate (une masse
+  qui enchaînerait dans le tableau, ou sa ligne retirée, sont vues) ; la masse
+  reste plantée pendant sa récupération, même le stick tenu, quand l'estoc rend
+  la main au mouvement.
+- `EffetsDuHerosTests` (armes prises dans le fichier à genres) : au repos rien
+  n'est allumé, l'attaque n'allume que sa trace ; pour chaque arme, la trace grandit image par image pendant l'élan, a
+  la portée et le demi-angle de l'arme pendant le coup (son maillage aussi),
+  regarde où le héros frappe, s'éteint à la récupération, et reste à chaque
+  image sous la taille et l'opacité maximales ; d'un coup à l'autre, elle suit
+  l'arme portée ; le dash qui coupe le coup l'éteint à l'image même.
+- `CouleurDuDangerTests` (armes prises dans le fichier à genres) : la trace de
+  chaque arme, pendant le coup, est froide,
+  hors de la famille du danger, sous l'opacité maximale, et plus bas que la zone
+  du danger de chaque type d'ennemi et du boss.
 - `CaptureTests` : le groupe `butin` joue ses cinq scénarios dans l'ordre où ils
-  s'enchaînent.
+  s'enchaînent ; le groupe `repertoire` joue ses quatre scénarios (« a-etal-nouveau »,
+  « b-mort-je-garde », « c-depart-case-pleine », « d-pause-repertoire ») dans
+  l'ordre où ils s'enchaînent.
 
 La capture `-larsenScenario butin`, regardée à l'œil, cinq photos dans
 l'ordre :
@@ -3981,6 +6782,46 @@ l'ordre :
   retire deux crans d'ultime est porté, et la jauge de l'ultime ne montre que 6
   crans. Elle échoue si la carte dit autre chose, si l'une de ces deux lignes
   manque, ou si la jauge n'a pas la charge que l'objet fait demander.
+
+La capture `-larsenScenario repertoire`, regardée à l'œil, quatre photos dans
+l'ordre, sur un fichier du joueur neuf (un dossier temporaire que la dernière
+photo supprime) : le répertoire est celui du départ, les neuf objets de départ.
+La graine de la run est celle de l'entrée dans le cercle sur l'horloge audio
+figée ; avant d'entrer, le scénario l'attend hors du cercle, temps après temps
+(quatre cents au plus), et joue pour chaque candidate la première série avec une
+run du cœur à côté, par les gestes qu'il fera en scène : chaque salle nettoyée,
+l'objet du seuil équipé, la porte du cuivre la première fois qu'elle est
+proposée, puis celle d'un objet, sinon la première, et l'achat de l'objet nouveau
+à la halte. La graine est bonne quand l'étal de la première halte dresse un seul
+objet hors du répertoire du départ, que la bourse le paie et que le héros porte
+au moins deux objets une fois acheté ; le répertoire compte alors « 10 sur 15 ».
+Le scénario échoue, avec le compte des refus, si aucune graine ne convient, et si
+l'étal ou ce que le héros porte diffèrent de ce que le cœur a joué :
+
+- « a-etal-nouveau » : le héros, arrivé à la halte, devant l'objet nouveau de
+  l'étal : la carte dit « nouveau » au bout de sa première ligne, teint de la
+  couleur de la marque, la forme et la carte se voient sans que le héros cache la
+  forme, les deux autres places ne sont pas nouvelles, et le répertoire de la run
+  compte déjà l'objet. Elle échoue sans objet nouveau, sans la marque, ou si la
+  forme ou la carte ne se voient pas ;
+- « b-mort-je-garde » : l'objet nouveau acheté, la porte de la halte passée, le
+  héros tombe d'un coup donné à la main dans la salle suivante. L'écran de mort
+  montre la rangée des objets portés (au moins deux), chacun à la couleur de sa
+  rareté avec son nom, le plus rare entouré (à rareté égale, le premier
+  emplacement) ; droite, et le suivant est entouré, le fichier du joueur le garde.
+  La ligne du répertoire dit « Répertoire : 10 sur 15 ». Le délai de l'écran n'est
+  pas passé : le bouton est éteint, et le choix a déjà changé. L'écran est tenu à
+  l'arrêt pendant la pose, pour que le délai ne passe pas avec le temps réel de la
+  machine ;
+- « c-depart-case-pleine » : le délai passé, le geste valide : le héros est
+  devant son cercle, la salle attend. Seule la case de l'objet choisi est pleine,
+  à la couleur de sa rareté, les deux autres ont celle d'une case vide ; le
+  compteur dit « 0 cuivre » ; les cases et la bourse sont à l'écran ; le fichier
+  du joueur garde l'objet choisi ;
+- « d-pause-repertoire » : la pause ouverte, la ligne « Répertoire » validée : la
+  page du répertoire montre dix objets nommés à la couleur de leur rareté, cinq
+  cases de la couleur de l'inconnu sans nom, le compte « 10 sur 15 », sans faute de
+  mise en page à 1600 × 900 ; la toile de la pause est à l'écran.
 
 ### Ce que le propriétaire essaie au seuil
 
@@ -4011,7 +6852,9 @@ un emplacement nommé, ou du cuivre. Le cuivre s'amasse dans une bourse, se
 dépense à l'étal d'une halte, et se perd à la mort. Le code vit dans le cœur,
 en C# sans Unity (`coeur/Larsen.Coeur/PlanDeRun.cs`, `RunRefusee.cs`, `Run.cs`,
 `Bourse.cs`, `Etal.cs`, `RecitDeRun.cs`, `JoueurDeRun.cs`,
-`EpreuveDeLaRun.cs`), et tous les chiffres dans un fichier de run. La scène joue
+`EpreuveDeLaRun.cs`, `EtatDuJoueur.cs`, `SuiteDeRuns.cs`, `Contrainte.cs`) et dans
+le relevé (`coeur/Larsen.Coeur.Releve/ReleveDeLaRun.cs`, `ReleveDeLaSuite.cs`), et
+tous les chiffres dans un fichier de run. La scène joue
 ce que le cœur décide (« La run en scène », `unity/Assets/Larsen/Run/`) : elle
 charge les salles, ouvre les portes, pose les objets, montre l'étal et dit la bourse, et ne
 décide ni une salle, ni une porte, ni un objet.
@@ -4023,34 +6866,63 @@ Windows ou Linux), **une série ou un réglage par ligne**, dans l'ordre qu'on
 veut ; seules les séries gardent l'ordre du fichier, celui où elles se jouent.
 `#` ouvre un commentaire jusqu'à la fin de la ligne. Les lignes vides sont
 ignorées. Les mots s'écrivent en minuscules, sans accent ; les nombres sont des
-entiers.
+entiers, sauf les facteurs des contraintes, des décimaux écrits avec un point
+(`1.5`, jamais `1,5`), calculés sans erreur d'arrondi : 250 points fois 1,5
+font exactement 375.
 
 ```
+lieu <nom>
 serie <salles jouées> : <salle> …
 gain salle <cuivre>
 gain cuivre <cuivre>
 prix <rareté> <cuivre>
 boss <nom>
+garde <n>
+contrainte <nom> : <effet> <valeur>
+butin <contraintes> : commun <poids> rare <poids> legendaire <poids>
 ```
 
 | ligne | unité | sens |
 |---|---|---|
+| `lieu` | un nom, une ligne par lieu | ouvre un lieu : les lignes `serie` et `boss` qui suivent sont à lui, jusqu'au `lieu` suivant |
 | `serie` | salles, un entier ≥ 1, au plus le nombre de salles listées ; puis des noms | une série : combien de salles elle joue, tirées sans remise dans sa liste |
 | `gain salle` | cuivre, un entier ≥ 0 | le cuivre gagné par salle nettoyée |
 | `gain cuivre` | cuivre, un entier ≥ 0 | le cuivre gagné en plus derrière une porte « cuivre » |
 | `prix` | cuivre, un entier ≥ 0, une ligne par rareté | le prix à l'étal d'un objet de cette rareté |
-| `boss` | un nom, une fois au plus | le boss que la run affronte après sa dernière série : la dernière série mène à une halte, puis une seule porte, vers lui |
+| `boss` | un nom, une fois au plus par lieu | le boss que la run affronte après sa dernière série : la dernière série mène à une halte, puis une seule porte, vers lui |
+| `garde` | objets, un entier ≥ 0, une ligne au plus | le nombre d'objets que le héros garde, parmi ceux qu'il porte, à la fin d'une run ; sans la ligne, 0 : la mort vide tout |
+| `contrainte` | un nom, puis un effet et sa valeur (« Les contraintes ») | une contrainte que le joueur peut prendre : ce qu'elle durcit, et de combien |
+| `butin` | un nombre de contraintes prises, puis un poids entier ≥ 0 par rareté, dans l'ordre qu'on veut | les poids des raretés d'une run qui a pris ce nombre de contraintes ; la première ligne dit 1, chacune la suivante, et la dernière fait plafond |
 
 **La halte n'a pas de ligne** : il y en a une entre deux séries. Sans ligne
 `boss`, la fin suit la dernière série ; avec elle, une halte de plus suit la
 dernière série, puis le boss. Le nom du boss s'écrit comme un nom de salle :
 en lettres, chiffres, tirets et tirets bas. Un nom de salle n'apparaît qu'une
-fois dans tout le fichier : aucune salle ne revient dans une run.
+fois dans tout le fichier : aucune salle ne revient dans une run. Un nom de lieu
+s'écrit de même.
+
+**Les lieux.** Une run se joue dans un lieu. La ligne `lieu <nom>` en ouvre un :
+les lignes `serie` et `boss` qui la suivent sont à ce lieu, jusqu'au `lieu`
+suivant, et chaque lieu a donc ses séries, ses haltes et son boss. **Les gains,
+les prix, `garde`, les contraintes et les lignes `butin` restent communs à tous
+les lieux**, où qu'ils soient écrits dans le fichier. Un lieu joue au moins une
+série, et au plus un boss. **Un fichier sans ligne `lieu` se lit comme avant**,
+run pour run et graine pour graine : un seul lieu, sans nom. Dans un fichier qui
+a des lieux, aucune série ni aucun boss ne vient avant le premier.
 
 Le fichier d'essai, `coeur/runs/essai.txt`, sert aux tests et au relevé :
 trois séries de quatre salles, chacune tirée dans sa liste de six, puis le boss
 `hurleur-de-fonte`, donc trois haltes (deux entre les séries, une avant le boss)
-et douze salles ; ses chiffres sont dans « Les chiffres de la run ».
+et douze salles, quatre contraintes et trois lignes de butin ; ses chiffres sont
+dans « Les chiffres de la run ». Un fichier sans ligne `contrainte` ni `butin`
+se lit comme avant, run pour run et graine pour graine.
+
+Le fichier d'essai à lieux, `coeur/runs/essai-lieux.txt`, sert aux tests et au
+relevé des lieux : le lieu `fonderie` reprend à l'identique les trois séries et
+le boss `hurleur-de-fonte` de `essai.txt` ; le lieu `orgues` a trois séries de
+quatre salles tirées dans six, et le boss `sonneur` ; le reste (gains, prix,
+`garde`, contraintes, butin) est recopié de `essai.txt`. `essai.txt` ne change
+pas.
 
 ### Un fichier refusé
 
@@ -4059,23 +6931,62 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 
 - un fichier introuvable ; un fichier vide (ni série ni réglage) ; un fichier
   sans série ;
-- une clé inconnue, majuscule comprise, ou une ligne sans clé ;
+- une clé inconnue, majuscule comprise (un fichier de run n'a que des lignes
+  `lieu`, `serie`, `gain`, `prix`, `boss`, `garde`, `contrainte` et `butin`), ou
+  une ligne sans clé ;
+- un lieu sans nom ou avec deux noms, mal écrit, nommé deux fois (le refus donne
+  la ligne du premier) ; un lieu sans série (le refus donne la ligne du lieu) ; une
+  série ou un boss avant le premier lieu d'un fichier qui en a (le refus donne la
+  ligne de cette série ou de ce boss) ; deux boss dans un lieu (le refus donne la
+  ligne du premier) ;
 - une série vide (aucune salle après « : »), sans « : », qui ne dit pas combien
   de salles elle joue, avec deux nombres, au nombre illisible (des lettres, un
   décimal), qui joue moins d'une salle, ou qui demande plus de salles qu'elle
   n'en liste ;
-- une salle mal écrite, nommée deux fois (dans une série ou dans deux : le
-  refus donne la ligne de la première) ;
+- une salle mal écrite, nommée deux fois (dans une série ou dans deux, lieux
+  confondus : le refus donne la ligne de la première) ;
 - une salle que le jeu ne connaît pas, quand il donne la liste de ses salles ;
-- un boss donné deux fois (le refus donne la ligne du premier), sans nom ou
+- dans un fichier sans lieu, un boss donné deux fois (le refus donne la ligne du
+  premier) ; un boss sans nom ou
   avec deux noms, mal écrit, ou que le jeu ne connaît pas quand il donne la
   liste de ses boss ;
 - un gain ou un prix manquant, donné deux fois, négatif, illisible (des lettres,
   un décimal, une virgule, un signe plus), sans valeur ou avec une valeur de
-  trop ; un gain autre que `salle` et `cuivre` ; le prix d'une rareté inconnue.
+  trop ; un gain autre que `salle` et `cuivre` ; le prix d'une rareté inconnue ;
+- une ligne `garde` donnée deux fois (le refus donne la ligne de la première),
+  sans valeur ou avec deux valeurs, négative, illisible (des lettres, un
+  décimal, une virgule, un signe plus) ;
+- une contrainte sans « : », sans nom ou avec deux noms, mal écrite, déclarée
+  deux fois (le refus donne la ligne de la première), sans effet, sans valeur
+  ou avec plus d'un effet ; un effet inconnu, majuscule comprise ; une valeur
+  illisible (un facteur écrit avec une virgule ou un signe plus, des points
+  décimaux ou en lettres) ; une valeur sans effet (un facteur 1, 0 point de
+  plus) ou hors de ses bornes ; un effet déjà porté par une autre contrainte (le
+  refus nomme les deux, avec la ligne de la première) ;
+- une ligne `butin` sans « : », sans nombre ou avec deux, illisible ; des
+  lignes de butin qui ne se suivent pas depuis 1 dans l'ordre du fichier (un
+  saut, un doublon, un désordre) ; une rareté inconnue, donnée deux fois ou qui
+  manque, un poids sans rareté, négatif ou illisible, des poids tous nuls ; une
+  ligne qui n'est pas meilleure que la précédente : la part du commun doit y
+  baisser strictement, celle du légendaire ne baisse pas (les parts se
+  comparent en proportion, sans arrondi) ;
+- des lignes `butin` dans un fichier sans contrainte (le refus donne la ligne
+  de la première).
+
+La première ligne de butin doit aussi être meilleure que les poids du fichier
+d'objets, que la lecture du fichier de run ne connaît pas :
+`PlanDeRun.VerifierLeButin` la refuse, avec sa ligne, quand on lui donne le
+butin.
 
 ### Le déroulé
 
+- **Le lieu.** La run part dans le lieu que l'état du joueur porte (« Le
+  répertoire »), le premier du fichier sans choix. Elle tire ses salles dans les
+  séries de ce lieu seulement, mène au boss de ce lieu, et le dit en tête de son
+  récit (`lieu : <nom>`, seulement quand le lieu a un nom). Le lieu ne change pas
+  en cours de run. Une run refuse un lieu que son fichier ne déclare pas. Dans le
+  premier lieu, le hasard est celui du même fichier sans lieu : la run est, graine
+  pour graine, la même.
 - **Les séries se jouent dans l'ordre du fichier.** Les salles de chaque série
   sont tirées sans remise dans sa liste, au départ de la run.
 - **Une salle nettoyée paie** le gain de la salle, plus le gain du cuivre si sa
@@ -4106,15 +7017,16 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
   arriverait au boss sans soin après la série la plus dure.
 - Tout le hasard de la run sort d'un seul générateur à graine du cœur, dans
   l'ordre où elle le demande : les salles, puis les objets, les portes et les
-  étals. La même graine et les mêmes choix redonnent la même run. Le boss ne
+  étals. La même graine, le même répertoire, le même objet gardé et les mêmes
+  choix redonnent la même run. Le boss ne
   déplace pas le hasard : pour une même graine, les salles, les portes et les
   étals jusqu'à la dernière salle sont ceux d'une run sans boss, et l'étal de la
   halte d'avant le boss se tire après.
 
 ### Une porte ne promet que ce qu'elle peut tenir
 
-- **Un emplacement n'est proposé que s'il a un objet ni porté ni réservé**,
-  d'une rareté de poids non nul. Les portes d'une salle sont tirées quand elle
+- **Un emplacement n'est proposé que s'il a un objet du répertoire ni porté, ni
+  réservé, ni gardé**, d'une rareté de poids non nul (« Le répertoire »). Les portes d'une salle sont tirées quand elle
   est nettoyée, l'objet du seuil encore au sol : **il est réservé**. À la halte,
   **les objets de l'étal sont réservés**. Ce que le héros fait ensuite (équiper
   l'objet du seuil, reprendre l'ancien, acheter, reprendre un achat) ne fait que
@@ -4123,8 +7035,9 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
   vide la porte qui le promettait.
 - **Le cuivre est toujours possible.** Quand il ne reste que lui, une seule
   porte, vers le cuivre.
-- **L'objet promis se tire parmi les objets non portés de l'emplacement**, la
-  rareté selon les poids des raretés qui en ont encore un de libre. S'il ne se
+- **L'objet promis se tire parmi les objets du répertoire non portés de
+  l'emplacement**, la rareté selon les poids des raretés qui en ont encore un de
+  libre. S'il ne se
   tire pas, rien n'est posé et le récit le dit : jamais un autre objet. C'est une
   faute de la run, que l'épreuve compte.
 
@@ -4140,6 +7053,9 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 
 ### L'étal
 
+- **L'étal tire dans tout le butin**, répertoire ou non, sans les objets gardés.
+  **Un objet dressé est rencontré**, acheté ou non : il est connu dès la run
+  suivante, pas dans celle-ci (« Le répertoire »).
 - **Un objet par emplacement qui en a encore un de libre**, tiré dans cet
   emplacement (« Le tirage d'un emplacement »), au **prix de sa rareté** : trois
   objets avec le fichier d'essai. Quand le butin s'épuise, l'étal en a moins.
@@ -4157,14 +7073,129 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 équipement, et la run est close** : elle ne se reprend pas. Il ne tombe qu'en
 salle ou au boss : le seuil et la halte n'ont pas de combat.
 
+**L'objet gardé.** À la fin d'une run (la chute en salle ou au boss, le boss
+vaincu, la fin sans boss), le héros garde au plus `garde` objets parmi ceux
+qu'il porte ; le reste et la bourse se perdent. Sans ligne `garde`,
+il n'en garde aucun.
+
+- **Sans choix, c'est le plus rare**, et à rareté égale celui du premier
+  emplacement du fichier.
+- **Garder un objet qu'on ne porte pas, ou plus de `garde`, est refusé** et ne
+  change rien (`Run.Garder`). Un choix vide ne garde rien.
+- **La run suivante part en le portant** : il compte dans le plafond des couches,
+  et ses effets restent sous leurs plafonds. **Il ne se tire jamais de cette
+  run**, ni sur un seuil ni à un étal, même laissé sur un seuil pour un autre
+  objet.
+- Le récit l'écrit : « porté au départ, gardé de la run d'avant : … » en tête de
+  la run qui le porte, « gardé pour la run suivante : … » après la fin de celle
+  qui le garde, et seulement quand il y en a un.
+
+### Les contraintes
+
+Une fois le premier boss vaincu, le joueur monte la difficulté en prenant des
+contraintes, contre un meilleur butin. Chaque contrainte du fichier de run a un
+nom et un seul effet chiffré, parmi quatre :
+
+| effet | valeur | ce qu'il durcit |
+|---|---|---|
+| `vie-des-ennemis` | un facteur > 1 | la vie des ennemis des salles et de chaque phase du boss, multipliée puis arrondie au point supérieur |
+| `degats-recus` | des points entiers ≥ 1 | ajoutés à chaque coup qui retire de la vie au héros ; un coup paré, renvoyé ou traversé ne coûte toujours rien |
+| `soin-de-la-halte` | des points entiers ≥ 0 | ce que la halte rend, au lieu de la vie pleine |
+| `delai-des-vagues` | un facteur entre 0 et 1, exclus | le délai `apres` de chaque vague sauf la première, multiplié puis arrondi au temps entier supérieur, jamais sous 1 ; `restants` ne change pas |
+
+- **Les arrondis.** Avec 1,5, une phase de 250 points en vaut 375, et un ennemi
+  de 7 points en vaut 11 (10,5 monte). Avec 0,5, un délai de 16 temps devient
+  8, un délai de 5 devient 3 (2,5 monte), un délai de 1 reste 1. Un délai de 0
+  reste 0 : une contrainte ne rallonge jamais une attente.
+- **Sans contrainte**, les quatre chiffres ne changent rien : facteur 1, 0
+  point, la vie pleine, facteur 1. Ils ne se calculent qu'à un endroit,
+  `ChiffresDesContraintes`, et deux contraintes du même effet ne se prennent pas
+  ensemble.
+- **Le meilleur butin.** Une ligne `butin` par nombre de contraintes prises
+  donne les poids des raretés de la run. Sans contrainte, ce sont les poids du
+  fichier d'objets ; au-delà de la dernière ligne, rien ne s'ajoute : c'est le
+  plafond. Avec le fichier d'essai : 60 / 30 / 10 sans contrainte, 45 / 40 / 15
+  à une, 30 / 50 / 20 à deux, 15 / 60 / 25 à trois, et 15 / 60 / 25 encore à
+  quatre. Chaque ligne fait baisser la part du commun et ne baisse jamais celle
+  du légendaire.
+- **Ce qu'aucune contrainte ne touche** : le jugement du temps, sa fenêtre, son
+  bonus, l'absence de malus hors du temps, l'annonce d'un coup ennemi, la
+  couleur du danger.
+
+**La run sous contrainte** (`Run.cs`). L'état du joueur porte les contraintes
+prises pour la prochaine run (« Le répertoire ») ; il faut une victoire pour en
+prendre une. La run les prend à son départ, et elles ne changent plus jusqu'à sa
+fin. Elle rend ses quatre chiffres (`Run.Chiffres` : sans contrainte, facteur 1,
+0 point, la vie pleine, facteur 1) et ses poids (`Run.Poids`, « Les poids de la
+run »), que son récit redit avec les victoires du joueur au départ. Une
+contrainte que le fichier de run ne déclare pas est refusée au départ de la run,
+comme une première ligne de butin qui ne paie pas mieux que le fichier d'objets.
+L'épreuve de la run compte comme une faute une contrainte non déclarée ou donnée
+deux fois, des poids qui ne sont pas ceux que le fichier donne pour le nombre de
+contraintes, et une run sous contrainte qui ne dit pas ses poids.
+
+**Dans une suite de runs**, le joueur simulé prend une contrainte de plus après
+chaque boss vaincu, la suivante dans l'ordre du fichier, tant qu'il en reste, et
+n'en rend jamais. L'épreuve de la suite compte en plus : une première run qui part
+avec une victoire ou une contrainte, une contrainte portée avant la première
+victoire, une contrainte perdue d'une run à la suivante, des victoires qui ne
+montent pas d'une seule par boss vaincu.
+
+**À revoir à la démo** :
+
+- le joueur simulé prend les contraintes dans l'ordre du fichier, une par
+  victoire : c'est un choix de la simulation, le joueur choisira les siennes ;
+- un délai `apres 0` reste 0 sous `delai-des-vagues` : une contrainte ne
+  rallonge jamais une attente ;
+- les facteurs s'écrivent avec un point (`1.5`), comme une valeur décimale du
+  fichier d'objets ;
+- la première ligne de butin est jugée contre le fichier d'objets au départ de
+  la run (et par le relevé), pas à la lecture du fichier de run, qui ne le
+  connaît pas.
+
+### Les lieux
+
+**Le plan dit ses lieux**, dans l'ordre du fichier : pour chacun, son nom, ses
+séries, son boss, ses salles jouées et ses haltes. Un fichier sans ligne `lieu`
+en a un seul, sans nom. Le fichier de run du jeu ne nomme que la fonderie ; la
+règle des lieux est jouée sur le fichier complet, à deux lieux, gardé hors du
+build (« Le fichier de run du jeu »).
+
+- **Le boss d'un lieu vaincu compte une victoire**, quel que soit le lieu.
+- **Les contraintes prises valent dans tous les lieux** : le choix du lieu ne les
+  change pas, ni le butin qu'elles paient.
+- **Choisir un lieu ne demande aucune victoire** : l'état du joueur porte le lieu
+  de la prochaine run (« Le répertoire »), et la run laisse ce choix tel quel, à
+  la mort comme à la victoire.
+- **L'épreuve de la run juge une run contre son lieu**, et compte en plus comme
+  fautes : une salle ou un boss d'un autre lieu ; une run d'un fichier à lieux qui
+  ne dit pas le sien ; un lieu que le fichier ne déclare pas (ces deux récits sont
+  jugés contre le premier lieu).
+- **Une suite où un lieu déclaré n'a porté aucune run ne prouve rien** et échoue :
+  c'est une faute de l'épreuve de la suite (« Le relevé »).
+
+**À revoir à la démo** :
+
+- les deux lieux sont ouverts d'emblée : aucune victoire n'est demandée pour le
+  second ;
+- une victoire vaut pour tous les lieux : le boss de la fonderie ou celui des
+  orgues compte de même, et les contraintes prises valent dans les deux ;
+- les noms `fonderie`, `orgues` et `sonneur` sont ceux du fichier d'essai, à
+  revoir avec les lieux du jeu ;
+- le joueur simulé change de lieu à chaque run, à tour de rôle dans l'ordre du
+  fichier : c'est un choix de la simulation, le joueur choisira le sien.
+
 ### Le relevé
 
 ```
-dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]
+dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine [lieu]]]]
 ```
 
-Par défaut `runs/essai.txt`, `objets/essai.txt` du dossier `coeur/`, et la
-graine 1. Il fait jouer la run par **un joueur simulé** du cœur (`JoueurDeRun`),
+Par défaut `runs/essai.txt`, `objets/essai.txt` du dossier `coeur/`, la
+graine 1 et le premier lieu du fichier. Le lieu est un nom que le fichier de run
+déclare : un autre nom (ou n'importe lequel, pour un fichier sans lieu) est refusé,
+avec les lieux que le fichier déclare. Pour un fichier à lieux, l'en-tête dit
+`lieu : <nom>` et donne les séries, les haltes et le boss de ce lieu. Il fait jouer la run par **un joueur simulé** du cœur (`JoueurDeRun`),
 sur la graine de la run, ses bits inversés pour que ses choix ne suivent pas le
 hasard de la run : il équipe ce que chaque salle donne (et une fois sur quatre
 reprend l'ancien), prend une porte au hasard, tente à chaque halte d'acheter
@@ -4185,7 +7216,90 @@ lancers de la même graine impriment la même run.
 |---|---|
 | 0 | la run est jouée et l'épreuve ne relève aucune faute |
 | 1 | l'épreuve relève au moins une faute, listée |
+| 2 | un fichier (run ou objets) est refusé, un argument est illisible ou de trop, le lieu n'est pas déclaré par le fichier de run |
+
+```
+dotnet run --project coeur/Larsen.Coeur.Releve -- suite [run [objets [graine]]]
+```
+
+Le relevé d'une suite joue dix runs de suite (`SuiteDeRuns`). La première part de
+l'état de départ du butin, et chacune passe à la suivante l'état qu'elle laisse :
+son répertoire grandi de ses rencontres, et l'objet gardé sans choix. Chaque run
+se joue sur une graine tirée de la graine de la suite (par défaut 1), par le
+joueur simulé, qui tombe ici une fois sur huit dans chaque salle et face au boss.
+Ses chutes sortent d'un second générateur, consommé seulement quand il tombe :
+jusqu'à sa chute, il fait les choix d'un joueur qui ne tombe pas.
+
+Quand le fichier de run a des lieux, le joueur simulé change de lieu à chaque
+run, à tour de rôle dans l'ordre du fichier : la première run part sans lieu
+choisi, donc dans le premier lieu, la deuxième dans le deuxième, et ainsi de
+suite. Chaque run dit son lieu en tête de son récit.
+
+Pour chaque run, le relevé imprime sa graine, « répertoire : x sur y » et ce que le
+héros porte au départ, « victoires : n ; contraintes : … ; poids : a / b / c »
+(ses victoires au départ, les contraintes qu'elle a prises, « aucune » sans
+contrainte, et les poids de ses raretés), le récit tel que le cœur l'écrit
+(« (nouveau) » à l'étal), les objets rencontrés, la fin et l'objet gardé. Le
+joueur simulé prend une contrainte de plus après chaque boss vaincu (« Les
+contraintes ») : les runs d'avant la première victoire n'en portent aucune. Il
+finit par les objets connus à la fin, « répertoire complet à la run : k » (la
+première run qui finit en connaissant tout le butin, -1 si aucune), « victoires à
+la fin : n », « runs sous contrainte : k sur 10 » et, pour un fichier à lieux, « runs par lieu :
+fonderie 5, orgues 5 », puis les fautes. L'épreuve de la suite
+compte celles de chaque run, et en plus : une première run qui ne part pas du
+départ du butin, un répertoire qui perd un objet ou en gagne un qu'aucun étal de
+la run d'avant n'a dressé, un objet dressé à un étal inconnu à la run suivante,
+une run qui ne part pas avec ce que la précédente a
+gardé, une suite où aucun objet n'a été donné ; et pour les contraintes : une
+première run qui part avec une victoire ou une contrainte, une contrainte portée
+avant la première victoire, une contrainte perdue d'une run à la suivante, une
+run dont les poids ne sont pas ceux de ses contraintes, des victoires qui ne
+montent pas d'une seule par boss vaincu. Quand le fichier de run déclare des
+contraintes, une suite où aucune run n'en a porté ne prouve rien et échoue : c'est
+le cas de la graine 3, dont le joueur simulé ne bat aucun boss avant la dixième
+run. De même, une suite où un lieu déclaré n'a porté aucune run échoue. Pour un
+fichier sans lieu, les sorties ne changent pas. Deux lancers de la même graine impriment la même suite.
+
+| code | sens |
+|---|---|
+| 0 | la suite est jouée et l'épreuve ne relève aucune faute |
+| 1 | l'épreuve relève au moins une faute, listée, aucune run n'a été jouée, aucune run n'a porté de contrainte alors que le fichier en déclare, ou un lieu déclaré n'a porté aucune run |
 | 2 | un fichier (run ou objets) est refusé, un argument est illisible ou de trop |
+
+```
+dotnet run --project coeur/Larsen.Coeur.Releve -- contraintes [run [objets [salle [boss [graine]]]]]
+```
+
+Le relevé des contraintes lit un fichier de run, un fichier d'objets, une salle
+et un boss (par défaut `runs/essai.txt`, `objets/essai.txt`, `salles/essai.txt`,
+`boss/essai.txt` du dossier `coeur/`, et la graine 1). Il imprime une ligne par
+contrainte, ce qu'elle change, calculé par le cœur. Avec les fichiers d'essai :
+
+```
+ennemis-endurcis : vie des ennemis ×1,5 ; boss 1100 → 1650 points
+coups-lourds : +1 point par coup reçu
+halte-seche : la halte rend 2 points
+vagues-pressees : délais ×0,5 ; salle d'essai, départs au plus tard 4, 20, 36 → 4, 12, 20
+```
+
+Puis le butin, de 0 contrainte au nombre de contraintes déclarées : les poids
+d'une vraie run partie avec ce nombre de contraintes, « (plafond) » au-delà de la
+dernière ligne de butin, et la part de chaque rareté mesurée sur 10 000 tirages
+faits avec ces poids (« Le tirage », sa mesure et sa tolérance de 2 points). Avec
+les fichiers d'essai : 60 / 30 / 10, 45 / 40 / 15, 30 / 50 / 20, 15 / 60 / 25 et
+15 / 60 / 25 (plafond). Il échoue quand une contrainte ne change rien (la vie du
+boss, un coup reçu, le soin de la halte, un départ de la salle), quand la part des
+rares et légendaires ne monte pas strictement de 0 contrainte au plafond, quand
+elle bouge au-delà (jusqu'à une contrainte de plus que celles du fichier), quand
+une part mesurée s'écarte de plus de la tolérance, ou quand le fichier n'a aucune
+contrainte : un relevé vide ne prouve rien. Une première ligne de butin qui ne
+paie pas mieux que le fichier d'objets refuse le fichier de run.
+
+| code | sens |
+|---|---|
+| 0 | chaque contrainte change quelque chose, le butin monte jusqu'au plafond puis ne bouge plus, chaque part mesurée tient |
+| 1 | une de ces mesures échoue (dite), ou le fichier de run ne déclare aucune contrainte |
+| 2 | un fichier (run, objets, salle ou boss) est refusé, avec sa raison et sa ligne ; un argument est illisible ou de trop |
 
 ### La run en scène
 
@@ -4198,18 +7312,41 @@ place, sans chargement.
   que le fichier de run nomme. Un fichier refusé (sans série, une salle qu'aucun
   fichier ne porte, deux fichiers du même nom) est dit au journal (`RUN : …`, avec
   sa raison et sa ligne) : la run ne part jamais, la salle ne s'ouvre pas, et le
-  bandeau ne promet rien.
+  bandeau ne promet rien. **Un lieu qui nomme un boss n'est accepté que si la
+  scène relie un boss qui se joue, nommé comme son fichier de boss** (« Le boss en
+  scène ») ; sinon le fichier est refusé de même (`RUN : …`, en nommant le lieu et
+  son boss), pour que la run ne mène jamais à une porte que la scène ne sait pas
+  jouer.
+- **Le lieu.** `ControleDeLaRun.lieux` donne à chaque lieu du fichier sa place dans
+  la scène : son nom, son morceau en sections (aucun : le morceau des salles) et
+  son ambiance. Un fichier à lieux dont un lieu n'a pas de place, ou pas
+  d'ambiance, ou dont deux places portent le même nom, est refusé (`RUN : …`),
+  comme une salle qu'aucun fichier ne porte, qui reste refusée lieux confondus.
+  La run part dans le lieu que l'état du joueur porte, le premier sans choix, et
+  le cœur ne tire que les salles de ce lieu. Partie à la fonderie, elle est, graine
+  pour graine, la run d'avant les lieux. Le bandeau dit « Salle n sur 12 » sur le
+  lieu choisi. La relance garde le lieu : la run suivante part dans le même, et
+  le cercle « boss » se revoit, vers le boss de ce lieu. Le fichier du jeu n'a
+  qu'un lieu, la fonderie : la run du build part toujours à la fonderie, et la
+  borne ne se dresse jamais. Le choix du lieu, sa borne, son morceau et sa
+  lumière, et le changement de fichier de run hors d'une run
+  (`ControleDeLaRun.UtiliserLeFichierDeRun`), sont dans « Les lieux en scène ».
 - **Le départ.** La première salle attend dans son cercle, comme une salle seule.
   À l'image où le héros y entre, la run part : **sa graine est le nombre
-  d'échantillons joués à cet instant sur l'horloge audio**. La salle charge la
+  d'échantillons joués à cet instant sur l'horloge audio**, par tous les
+  morceaux depuis son départ. Ce compte ne revient jamais en arrière, même quand
+  le morceau du lieu repart après celui du boss : la run suivante part
+  toujours sur une graine neuve. La salle charge la
   première salle que le cœur a tirée pour cette graine et s'ouvre sur le temps
-  suivant. Ce que le héros porte est l'équipement de la run, vide.
+  suivant. La run part de l'état du joueur (« Le fichier du joueur ») : ce que
+  le héros porte est l'équipement de la run, qui ne porte que l'objet gardé, ou
+  rien.
 - **Le nettoyage.** À l'image où la salle est nettoyée, la run paie la bourse (le
   gain de la salle, plus celui du cuivre si sa porte promettait du cuivre), tire
   l'objet promis et le pose sur le seuil (« Le seuil »), tire les portes
   suivantes et les ouvre : deux, une seule vers la halte après la dernière salle
-  d'une série, une seule vers la fin après la douzième, une seule vers le cuivre
-  quand il ne reste que lui.
+  d'une série, la douzième comprise (pour un lieu sans boss, une seule vers la fin
+  après elle), une seule vers le cuivre quand il ne reste que lui.
 - **La porte franchie** fait passer la run par cette porte : l'objet laissé sur
   le seuil disparaît, le héros est posé à sa place de départ, et la salle
   suivante se charge et s'ouvre aussitôt, sans cercle, sur le temps qui suit. **Le
@@ -4217,8 +7354,12 @@ place, sans chargement.
   et sa bourse.
 - **La halte** est une salle sans ennemi aux portes ouvertes : la salle remise à
   son départ, sans cercle, le héros à sa place de départ, et deux portes vers la
-  première salle de la série suivante. **Le héros y entre la vie pleine** : c'est
-  le seul soin du jeu (« La vie »). **Le combo n'y fond pas** : ses temps ne
+  première salle de la série suivante. **La troisième halte**, après la dernière
+  série, est une halte comme les autres (la vie pleine, le combo qui ne fond pas,
+  l'étal) et n'a qu'une porte, vers le boss. **Le héros y entre la vie pleine** : c'est
+  le seul soin du jeu (« La vie ») ; sous « halte sèche », la halte ne lui rend
+  que 2 points (`run.Chiffres.SoinDeLaHalte`), sans dépasser sa vie de départ.
+  **Le combo n'y fond pas** : ses temps ne
   comptent pas dans l'érosion, comme sous la pause, et l'érosion reprend à la
   porte (« Le combo et les couches »). Aucune vague n'y entre. Le morceau
   continue, et la halte n'est pas une pause : ses temps comptent dans la durée de
@@ -4229,9 +7370,11 @@ place, sans chargement.
   halte, une place par objet de l'étal, dans l'ordre des emplacements, de gauche
   à droite : en rang, `distanceDeLEtal` devant la place de départ du héros, du
   côté des portes, à `ecartEntreLesObjetsDeLEtal` l'une de l'autre, sur un
-  plateau froid posé au sol (`couleurDuPlateau`). Chaque objet est la forme du
-  seuil, teinte de la couleur de sa rareté. Une place achetée montre l'ancien
-  objet que le héros y a laissé, et rien s'il ne portait rien. La porte passée
+  plateau froid posé au sol (`couleurDuPlateau`). Chaque objet est montré comme
+  sur le seuil : son modèle du Studio sur son socle teint de sa rareté, ou la
+  forme simple teinte de sa rareté s'il n'a pas de modèle. Une place achetée
+  montre l'ancien objet que le héros y a laissé, avec son modèle s'il en a un,
+  et rien s'il ne portait rien. La porte passée
   (ou la relance), l'étal se retire.
   - **La place la plus proche du héros**, à plat, à `rayonDuButin` au plus, est
     à portée. **Le bouton d'équipement** y achète l'objet à vendre, au prix de
@@ -4247,36 +7390,340 @@ place, sans chargement.
     nouvel équipement au début de mesure suivant (« L'aperçu »).
   - Le bouton n'est pas un geste : ni combo, ni ultime. Hors de portée, entrées
     coupées (la pause), combat suspendu ou héros tombé, il ne fait rien.
-- **La mort** clôt la run (« La mort et la relance ») : la suivante repart du
-  cercle de la première salle, cases et bourse vides, sur une graine neuve.
-- **La fin.** Après la dernière porte, la run est finie : l'écran de fin s'ouvre
-  (« L'écran de fin »), les portes ne se repèrent plus au bord de l'écran, le
-  bandeau, le panneau des commandes et les mots des portes se taisent.
+  - **Un objet jamais vu est « nouveau »** (`ControleDeLaRun.EstNouveau`) : à
+    l'image où la run entre dans la halte, les objets de l'étal que la run du
+    cœur ajoute à ses rencontres le sont, et le fichier du joueur enregistre le
+    répertoire grandi (« Le répertoire en scène »).
+- **La porte du boss** (la seule porte de la troisième halte) fait passer la run
+  au boss. Le héros est posé à sa place de départ et **garde tout** : sa vie, la
+  charge de son ultime, la valeur de son combo, ce qu'il porte et sa bourse. La
+  salle est remise : ses portes se ferment et ne sont plus repérées au bord de
+  l'écran, son cercle de départ est retiré, et l'étal se retire. **Le boss du lieu
+  de la run** est engagé comme par son cercle (`ControleDuBoss.Engager`) : le
+  premier boss à la fonderie, le sonneur aux Orgues (que le fichier de run complet
+  seul nomme). Le morceau change pour le sien,
+  dont le plafond des couches est celui de l'équipement, et le combat est celui du
+  cercle « boss » (« Le boss en scène »), ses phases endurcies du facteur de vie de
+  la run sous « ennemis endurcis ». Si le boss ne s'engage pas, la scène le dit au
+  journal (`RUN : …`).
+- **Le cercle « boss »** de l'arène reste, pour affronter sans la run le boss du
+  lieu choisi, tant que la run n'est pas partie, **si ce lieu a un boss**
+  (`ControleDuBoss.CercleOuvert`) : le premier boss à la fonderie, le sonneur aux
+  Orgues.
+- **La mort** clôt la run (« La mort et la relance »), au boss aussi
+  (`Run.Mourir`) : la suivante repart du cercle de la première salle, la bourse
+  vide et les cases aussi, sauf celle de l'objet gardé, sur une graine neuve.
+  Elle n'ajoute aucune victoire, et les contraintes prises restent pour la
+  suivante.
+- **Les contraintes de la run.** La run part sous les contraintes que l'état du
+  joueur porte (« Les contraintes ») et les garde jusqu'à sa fin. Ses quatre
+  chiffres (`Run.Chiffres`) sont donnés à la salle et au héros à son départ, et
+  retirés à sa clôture (la relance) comme quand le départ échoue : la salle
+  presse ses vagues et endurcit ses ennemis (« La salle en scène »), le héros
+  perd un point de plus par coup (« La vie »), la halte rend ce que la contrainte
+  dit, et la porte du boss l'engage endurci (« Le boss en scène »). Le boss
+  engagé par son cercle et le mannequin ne les ont jamais ;
+  `ControleDeLaRun.Contraintes` les dit, dans l'ordre du fichier de run, et, hors
+  d'une run, celles que l'état porte pour la suivante. Une fois le boss vaincu au
+  bout d'une run, et tant que la run n'est pas partie
+  (`PeutChoisirDesContraintes`), `Basculer` prend une contrainte du fichier de run
+  ou la laisse : l'état garde ses contraintes dans l'ordre du fichier, et
+  s'enregistre tout de suite. Sans victoire, pendant une run, ou pour un nom que
+  le fichier ne déclare pas, rien ne change.
+- **La fin d'une run** (le héros tombé, ou la run finie) est notée à l'image où
+  elle arrive (`ControleDeLaRun.NoterLaFin`) : `ObjetsDeLaFin` sont les objets
+  que le héros porte, dans l'ordre des emplacements (aucun quand le fichier de
+  run ne laisse rien garder, ou sans run), le plus rare est choisi, à rareté
+  égale celui du premier emplacement, et `ChangerLeChoix` fait le tour de la
+  rangée ; chaque choix s'enregistre. La relance (`Abandonner`) le fait garder par
+  le cœur (`Run.Garder`), et l'état qui en sort est celui de la run suivante.
+- **La fin.** La run est finie à la chute du boss que la run a engagé
+  (`Run.VaincreLeBoss`), le premier boss comme le sonneur ; pour un lieu sans boss,
+  après la dernière porte : l'écran « Run finie » sans « Boss vaincu », et aucune
+  victoire. Le boss vaincu ne donne rien de plus que l'écran de fin et **une
+  victoire**, que l'état du joueur compte à l'image de sa chute : la fin y est
+  notée, et le fichier du joueur l'enregistre avant la relance. Celui d'un boss
+  engagé par son cercle ne finit aucune run et ne compte aucune victoire. À la fin, l'écran de fin
+  s'ouvre (« L'écran de fin »), les portes ne se repèrent plus au bord de
+  l'écran, le bandeau, le panneau des commandes et les mots des portes se
+  taisent.
 - **La durée** de la run se lit sur l'horloge audio : les échantillons joués de
-  son départ à sa dernière porte, sans ceux passés combat suspendu (la pause
-  ouverte). Elle ne court plus après la fin. Elle se compte sur tous les morceaux
-  joués (`EchantillonsDeTousLesMorceaux`) : au changement de morceau (« Le morceau
-  du boss »), elle ne perd ni ne gagne rien, et le délai du départ du nouveau
-  morceau, où rien ne joue, n'y entre pas.
+  son départ à sa fin, sans ceux passés combat suspendu (la pause ouverte). Elle
+  compte la troisième halte et le combat du boss, jusqu'à sa chute, et ne court
+  plus après la fin. Elle se compte sur tous les morceaux joués
+  (`EchantillonsDeTousLesMorceaux`) : au changement de morceau (« Le morceau du
+  boss »), elle ne perd ni ne gagne rien, et le délai du départ du morceau du
+  boss, où rien ne joue, n'y entre pas.
 
 ### Le fichier de run du jeu
 
 `unity/Assets/Larsen/Run/RunDuJeu.txt`, que le build embarque, au format du
-fichier d'essai, dont il reprend les chiffres : trois séries de quatre salles,
-deux haltes, 10 cuivre par salle nettoyée, 30 de plus derrière une porte
-« cuivre », et les prix 20, 45 et 90. Chaque série nomme les quatre salles livrées
-de sa série (« Les douze salles de la run ») et les joue toutes, dans l'ordre que
-le cœur tire pour la graine. Il n'a pas encore de ligne `boss` : il la recevra
-quand la scène saura jouer le boss, pour que le build ne mène jamais à une porte
-qu'elle ne sait pas jouer. Sa run finit donc après sa troisième série, avec deux
-haltes. Un test garde le fichier accepté avec les douze fichiers de salle, et
-ses chiffres égaux à ceux du fichier d'essai.
+fichier d'essai à lieux, dont il reprend les chiffres : **un seul lieu, la
+fonderie**, de trois séries de quatre salles, 10 cuivre par salle nettoyée, 30
+de plus derrière une porte « cuivre », et les prix 20, 45 et 90. Le héros garde
+un objet de ceux qu'il porte à la fin d'une run (`garde 1`). Chaque série nomme
+les quatre salles livrées de sa série (« Les douze salles de la run ») et les
+joue toutes, dans l'ordre que le cœur tire pour la graine.
 
-| série | salles jouées | salles nommées |
+- **`lieu fonderie`** a les trois séries de `Salles/Run/` et la ligne
+  `boss BossDuJeu` : le boss est nommé par son fichier
+  (`unity/Assets/Larsen/Boss/BossDuJeu.txt`), comme une salle, et la run le joue
+  après sa troisième halte. Trois haltes.
+- **Le fichier complet**, à deux lieux, est gardé hors du build, sous
+  `unity/Assets/Larsen/Run/RunDesDeuxLieux.txt` : aucune scène ne le référence, et
+  il est égal à `coeur/runs/essai-lieux.txt`. Il a la fonderie, comme ci-dessus,
+  puis **`lieu orgues`**, trois séries de quatre, `orgues-1-1` à `orgues-3-4`, les
+  douze salles de `Salles/Orgues/`, et la ligne **`boss BossDesOrgues`** : le
+  sonneur, nommé par son fichier (`unity/Assets/Larsen/Boss/BossDesOrgues.txt`).
+  Comme à la fonderie, une halte de plus suit la dernière série, avec une seule
+  porte, vers lui ; il ne paie rien. Trois haltes. Les gains, les prix, `garde 1`,
+  les contraintes et les lignes de butin y sont communs aux deux lieux. Les tests
+  des lieux, de la borne et du sonneur se jouent sur lui.
+
+Avec un seul lieu, la borne des lieux ne se dresse jamais dans le build (« Les
+lieux en scène »). La run de la fonderie est, graine pour graine, celle d'avant :
+les mêmes salles, les mêmes objets sur les seuils, les mêmes étals, les mêmes
+portes et le même boss.
+
+Un test garde le fichier du jeu accepté avec les douze salles de la fonderie et le
+premier boss de la scène, et le compare à la fonderie du fichier complet : mêmes
+séries, mêmes salles dans le même ordre, même boss, trois haltes, et mêmes
+chiffres (gains, prix, `garde`, contraintes et poids du butin). Un autre garde le
+fichier complet accepté avec les vingt-quatre fichiers de salle et les deux boss
+de la scène, et le compare à `coeur/runs/essai-lieux.txt` : les deux mêmes
+lieux, dans le même ordre, chaque série jouant autant de salles que celle de
+l'essai ; chaque lieu a son boss et trois haltes, comme le lieu d'essai ; le reste,
+gains, prix, `garde`, contraintes et poids du butin, est égal à l'essai. Les noms
+`BossDuJeu` et `BossDesOrgues` sont à revoir avec le propriétaire : le fichier
+d'essai du cœur nomme ses boss `hurleur-de-fonte` et `sonneur`.
+
+Les séries du tableau suivant sont celles du fichier complet : le fichier du jeu
+n'a que les trois lignes de la fonderie.
+
+| lieu | série | salles jouées | salles nommées |
+|---|---|---|---|
+| `fonderie` | 1 | 4 | `serie-1-salle-1` à `serie-1-salle-4` |
+| `fonderie` | 2 | 4 | `serie-2-salle-1` à `serie-2-salle-4` |
+| `fonderie` | 3 | 4 | `serie-3-salle-1` à `serie-3-salle-4` |
+| `orgues` | 1 | 4 | `orgues-1-1` à `orgues-1-4` |
+| `orgues` | 2 | 4 | `orgues-2-1` à `orgues-2-4` |
+| `orgues` | 3 | 4 | `orgues-3-1` à `orgues-3-4` |
+
+Il reprend aussi les quatre contraintes et les trois lignes de meilleur butin du
+fichier d'essai (« Les contraintes »), aux mêmes chiffres et dans le même
+ordre : c'est l'ordre où le joueur les trouve devant le cercle. Sa première
+ligne de butin paie mieux que le fichier d'objets du jeu (60 / 30 / 10, comme
+l'essai) : la scène le juge à la préparation de la run, et un fichier qui ne le
+fait pas est refusé (`RUN : …`), pour que le cercle ne lance jamais une run que
+le cœur refuserait. Un test garde ces deux tableaux égaux au fichier, et ses
+contraintes et ses poids égaux à ceux de l'essai.
+
+| ligne | effet | valeur |
 |---|---|---|
-| 1 | 4 | `serie-1-salle-1` à `serie-1-salle-4` |
-| 2 | 4 | `serie-2-salle-1` à `serie-2-salle-4` |
-| 3 | 4 | `serie-3-salle-1` à `serie-3-salle-4` |
+| `contrainte ennemis-endurcis` | `vie-des-ennemis` | 1,5 |
+| `contrainte coups-lourds` | `degats-recus` | 1 |
+| `contrainte halte-seche` | `soin-de-la-halte` | 2 |
+| `contrainte vagues-pressees` | `delai-des-vagues` | 0,5 |
+
+| ligne | commun | rare | légendaire |
+|---|---|---|---|
+| `butin 1` | 45 | 40 | 15 |
+| `butin 2` | 30 | 50 | 20 |
+| `butin 3` | 15 | 60 | 25 |
+
+### Les contraintes en scène
+
+`PierresDesContraintes` (`unity/Assets/Larsen/Run/`) dresse devant le cercle une
+pierre par contrainte du fichier de run du jeu, et le bouton d'équipement les
+prend ou les laisse (« Les contraintes »).
+
+- **Quand.** Les pierres n'existent que si l'état du joueur compte au moins une
+  victoire (`ControleDeLaRun.PeutChoisirDesContraintes`). Elles se dressent tant
+  que la run n'est pas partie et que le boss n'est pas engagé par son cercle,
+  comme le cercle du boss se montre ; elles se retirent à l'image où la run part
+  (`ControleDeLaRun.UneRunEstPartie`) et reviennent à la relance, allumées comme
+  l'état le dit. Tant que le boss n'a jamais été battu au bout d'une run, rien ne
+  change devant le cercle.
+- **Où.** Une pierre par contrainte, dans l'ordre du fichier, de gauche à droite
+  pour qui regarde les portes : en rang, `distanceDesPierres` derrière la place de
+  départ du héros, à l'opposé des portes, à `ecartEntreLesPierres` l'une de
+  l'autre, au sol du cercle de départ (`PierresDesContraintes.Places`). Dans
+  l'arène, elles se tiennent entre le cercle de départ et le cercle du boss, sans
+  couper ni l'un ni l'autre, même à l'œil (une pierre dressée devant un cercle
+  le cacherait par son sommet), ni le mannequin, ni la place de départ, ni l'étal ; le
+  héros à sa place de départ n'en a aucune à portée, il s'en approche.
+- **Comment elles se voient.** Chaque pierre est une forme simple, sans collision
+  ni ombre portée, de `largeurDUnePierre` le long du rang, `hauteurDUnePierre` de
+  haut et `epaisseurDUnePierre` en travers : allumée (`couleurDUnePierreAllumee`)
+  quand sa contrainte est prise, éteinte (`couleurDUnePierreEteinte`) sinon. Ses
+  deux couleurs sont froides, jamais celle du danger. Depuis la place de départ,
+  aux quatre tailles d'écran, chacune se voit en entier, sous aucun écran, sans
+  couvrir le héros.
+- **Le bouton.** La pierre la plus proche du héros, à plat, à `rayonDuButin` au
+  plus (le rayon du seuil), est à portée. Le bouton d'équipement, le même qu'au
+  seuil, pressé à cette image prend sa contrainte, ou la laisse si elle est prise
+  (`ControleDeLaRun.Basculer`) : la pierre s'allume ou s'éteint, une note de
+  synthèse sonne tout de suite (`frequenceDeLaNotePrise` à la prise,
+  `frequenceDeLaNoteLaissee` à l'abandon), et le fichier du joueur l'enregistre.
+  Hors de portée, entrées coupées (la pause), combat suspendu ou héros tombé, il
+  ne fait rien. Ce n'est pas un geste : ni combo, ni ultime. Sans victoire, le
+  bouton pressé là où se tiendrait une pierre ne fait rien.
+- **La run** part avec les contraintes prises et les garde jusqu'à sa fin ; le
+  choix reste d'une run à l'autre, et quand on quitte le jeu (« Le fichier du
+  joueur »).
+- **Ce qu'on en lit à l'écran.** Devant une pierre, la carte dit la contrainte,
+  son effet et le butin qu'elle ajoute ; la pause dit, sur une rangée, les
+  contraintes prises (« La carte, les cases et la pause »).
+
+### Les lieux en scène
+
+`BorneDesLieux` (`unity/Assets/Larsen/Run/`) dresse devant le cercle une borne qui
+mène au lieu suivant du fichier de run, et le bouton d'équipement y change de lieu
+(« Le fichier de run du jeu », « La run en scène »). Le lieu choisi s'entend et se
+voit tout de suite : son morceau, son ambiance, ses salles. Les Orgues sont le
+second lieu, à 100 battements par minute.
+
+**Les lieux sont gelés hors du build.** Le fichier de run du jeu n'a qu'un lieu,
+la fonderie : dans le build, la borne ne se dresse jamais, ni sa carte, et le
+joueur ne change jamais de lieu. Le code des lieux, de la borne, des Orgues et du
+sonneur reste, avec ses tests, joués sur le fichier complet gardé hors du build,
+`RunDesDeuxLieux.txt` (« Le fichier de run du jeu »). Ce qui suit dit ce que ce
+code fait quand le fichier de run a deux lieux.
+
+- **Quand.** La borne se dresse tant que le joueur peut changer de lieu
+  (`ControleDeLaRun.PeutChangerDeLieu`) : le fichier de run a au moins deux lieux
+  (le fichier du jeu n'en a qu'un : elle ne se dresse alors ni au départ, ni à la
+  relance, ni après le boss), la run n'est pas partie, aucun boss n'est engagé,
+  vaincu compris jusqu'à sa remise. Elle se dresse avec ou sans victoire. Elle se
+  retire à l'image où la run part ou où le boss s'engage, et revient à la relance.
+- **Où.** À `distanceDeLaBorne` devant la place de départ du héros, vers les
+  portes, et `decalageDeLaBorne` à droite pour qui regarde les portes, au sol du
+  cercle de départ (`BorneDesLieux.Place`).
+- **Comment elle se voit.** Un fût (`largeurDeLaBorne`, `hauteurDeLaBorne`) coiffé
+  d'une tête (`largeurDeLaTete`, `hauteurDeLaTete`), sans collision ni ombre
+  portée, dans deux couleurs froides, jamais celle du danger. Depuis la place de
+  départ, aux quatre tailles d'écran, elle se voit en entier, sous aucun écran,
+  sans couper ni couvrir à l'œil les deux cercles, sans couper les pierres, le
+  mannequin ni l'étal. Le héros à sa place de départ ne l'a pas à portée, et
+  aucune pierre n'est à moins de deux fois `rayonDuButin` d'elle : un même appui ne
+  change pas de lieu et ne prend pas une contrainte à la fois.
+- **Le bouton.** Le héros à plat à `rayonDuButin` au plus de la borne l'a à portée.
+  Le bouton d'équipement, le même qu'au seuil, pressé à cette image passe au lieu
+  suivant, à tour de rôle dans l'ordre du fichier (`ControleDeLaRun.ChangerDeLieu`) :
+  une note de synthèse sonne tout de suite (`frequenceDeLaNoteDeLaBorne`), et le
+  fichier du joueur enregistre le lieu (« Le fichier du joueur »). Hors de portée,
+  sous la pause, combat suspendu ou héros tombé, il ne fait rien. Ce n'est pas un
+  geste : ni combo, ni ultime.
+- **Ce qu'on en lit à l'écran.** La carte, devant la borne, a deux lignes : le lieu
+  où elle mène (« orgues ») et les touches (« B | F : changer de lieu »). Le seuil,
+  l'étal et les pierres passent devant elle.
+- **Le temps du lieu.** Le lieu choisi remplace le morceau par le changement de
+  morceau (« Le changement de morceau ») : `delaiDuDepart` plus loin, sur une
+  horloge neuve, le combo gardé, rien de jugé avant son premier échantillon. **Aux
+  Orgues, tout ce qui se compte en temps** (vagues, annonces, répit, battement,
+  anneau, érosion du combo) **se lit sur leur morceau**, à 100 battements par
+  minute. Après le boss, le morceau revient à celui du lieu
+  (`RevenirAuMorceauDuLieu`) ; pendant le combat du boss, il n'est pas touché. Au
+  lancement, le lieu enregistré est là dès la première note : son morceau est le
+  premier programmé. Un fichier de run sans lieu laisse le morceau tel quel.
+- **La lumière du lieu.** L'ambiance du lieu choisi arrive en fondu, `dureeDuFondu`
+  compté sur l'horloge audio, depuis ce qui se voyait (« L'ambiance »). Au
+  lancement, elle est posée sans fondu.
+- **Le boss du lieu.** Le cercle « boss » et la porte du boss de la run engagent le
+  boss du lieu choisi : le premier boss à la fonderie, le sonneur aux Orgues, chacun
+  avec son morceau (« Le boss en scène »).
+- **La relance** rend le morceau et l'ambiance du lieu choisi, en moins de cinq
+  secondes, changement de morceau compris (la relance, `delaiAvantLaRelance` et
+  `delaiDuDepart`), et garde le lieu, après une chute dans une salle comme face au
+  sonneur.
+- **Les pierres des contraintes ne changent pas** : ce qui est pris vaut dans les
+  deux lieux (« Les contraintes en scène »).
+- **Changer de fichier hors d'une run.** Pour les captures et les essais du code
+  gelé, `ControleDeLaRun.UtiliserLeFichierDeRun(TextAsset)` prend un autre fichier
+  de run, et `EquipementDuHeros.UtiliserLeFichierDObjets(TextAsset)` un autre
+  fichier d'objets. L'un et l'autre sont refusés pendant une run (ils rendent
+  faux, et rien ne change) ; hors d'une run, la run se relit comme au lancement :
+  le plan, l'état du joueur dans son fichier, l'objet gardé porté et le morceau du
+  lieu, et `LeLieuAChange` le dit quand le lieu n'est plus celui d'avant. Un
+  fichier refusé est dit au journal, et la run ne part plus. Un lieu que le
+  fichier pris ne nomme pas est ignoré, comme dans « Le fichier du joueur ».
+
+**Ce que le propriétaire essaie manette en main.** Dans le build, la borne ne se
+dresse pas : le départ n'a ni borne ni carte de lieu, et la run se joue à la
+fonderie. Les Orgues, la borne et le sonneur ne se montrent que par les captures
+gelées, qui reprennent les fichiers complets : changer de lieu à la borne, frapper
+le mannequin au nouveau tempo, entrer dans le cercle et jouer la première série
+des Orgues, avec la question de savoir si le tempo plus lent se sent dès le
+mannequin, si l'annonce d'un temps du rôdeur se lit, si le mortier pousse à venir
+au contact et si la lumière laisse les zones lisibles.
+
+**À revoir à la démo** :
+
+- les deux lieux sont ouverts d'emblée : fermer les Orgues derrière le premier
+  boss serait une règle de plus ;
+- on choisit le lieu par une borne plutôt que par un cercle de plus ;
+- les noms « fonderie » et « orgues » ;
+- la place de la borne : à droite du héros, devant lui.
+
+**Ses preuves.** Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
+
+- `LieuxEnSceneTests`, sur le fichier de run complet : changer de lieu passe au suivant à tour de rôle et
+  l'enregistre ; le lieu ne change ni la run partie, ni le boss engagé ; partie aux
+  Orgues, la run ne charge que leurs salles, sa troisième halte n'a qu'une porte,
+  vers le boss, la franchir engage le sonneur et son morceau, et sa chute finit la
+  run et compte une victoire, que le fichier du joueur enregistre avant la relance ;
+  partie à la fonderie, elle est, graine pour graine, celle d'avant les lieux, et sa
+  porte du boss engage toujours le premier boss ; un lieu qui ne peut pas se jouer
+  est refusé et le cercle ne lance rien ; le fichier du joueur relu rend le lieu
+  choisi, et un lieu inconnu est ignoré et dit au journal ; le cercle du boss engage
+  le premier boss à la fonderie et le sonneur aux Orgues, et le sonneur vaincu par
+  son cercle ne compte aucune victoire ; choisir les Orgues fait jouer leur morceau
+  à 100 battements par minute ; une vague des Orgues entre sur le temps de sa
+  donnée, compté sur leur morceau ; leur lumière arrive en fondu sur l'horloge
+  audio ; au lancement, les Orgues sont là dès la première note, que la run soit lue
+  avant ou non ; tombé aux Orgues, dans une salle ou face au sonneur, la relance
+  rend leur morceau et leur ambiance, les deux cercles et la borne en moins de cinq
+  secondes mesurées ;
+- `BorneDesLieuxTests`, sur le fichier de run complet : la borne se dresse à sa place sans victoire, hors de portée
+  du départ ; à portée, le bouton change de lieu, fait sonner sa note et
+  l'enregistre ; il ne fait rien dans les autres cas ; la borne se retire boss
+  engagé ou run partie et revient à la relance ; devant elle, la carte dit le lieu
+  où elle mène et le change avec le bouton ; les entrées coupées la cachent ; la run
+  partie, elle ne dit plus rien où se tenait la borne ;
+- `MorceauDuLieuTests` : choisi avant le départ, le morceau du lieu part dès la
+  première note ; choisi avant le premier échantillon, le morceau repart dessus ;
+  choisi en cours, le morceau change et ses temps sont les siens ; après le boss, il
+  revient à celui du lieu ; sans les couches, le morceau des salles part à la place
+  du lieu ;
+- `PlaceDesEcransDeLaRunTests` : la borne, lue sur `RunDesDeuxLieux.txt`, se voit
+  en entier aux quatre tailles d'écran, sous aucun écran, sans couper ni couvrir les cercles, les pierres, le
+  mannequin, la place de départ ni l'étal ; sa carte tient dans la carte au plus
+  long nom de lieu ;
+- `BattementDeLAmbianceTests` : aux Orgues choisis, le battement suit leur morceau
+  dès son premier temps ;
+- `RunEnSceneTests` :
+  `LeFichierDeRunCompletReprendLesChiffresDEssaiEtNommeSesDeuxLieux`, le fichier
+  complet égal à `essai-lieux.txt` ;
+  `LeFichierDeRunDuJeuNAQueLaFonderieDuFichierComplet`, le fichier du jeu égal à la
+  fonderie du fichier complet, mêmes séries, même boss, mêmes chiffres ;
+  `LeTableauDesContraintesDuJeuEstEgalAuFichier`, les deux tableaux « contrainte »
+  et « butin » égaux au fichier du jeu ; rouge d'abord,
+  `UnLieuDontLeBossNEstPasRelieEstRefuse`, joué sur le fichier complet : un lieu
+  qui nomme un boss que la scène ne relie pas est refusé (`RUN : …`).
+- `TrancheDuJeuTests` : la borne ne se dresse pas dans le build (« Ses preuves »
+  de « La run en scène »).
+
+Les captures de ce code, `lieux`, `orgues` et `sonneur`, sont gelées : elles
+reprennent les fichiers complets (`UtiliserLeFichierDeRun`,
+`UtiliserLeFichierDObjets`) et se lisent comme avant.
+
+La capture `-larsenScenario lieux`, regardée à l'œil : « 1-borne », le héros devant
+la borne à la fonderie, sa carte « orgues » et ses touches ; « 2-arene-orgues »,
+l'arène après le choix, le fondu fini sous la lumière des Orgues ; « 3-combat », la
+première série des Orgues, un rôdeur et un mortier à mi-annonce, leurs zones du
+danger les mieux vues ; « 4-halte », la halte des Orgues et son étal. Chaque photo
+échoue si le lieu lu n'est pas celui attendu, si la lumière n'est pas celle des
+Orgues ou si un sujet sort de l'image.
 
 ### La bourse à l'écran
 
@@ -4294,34 +7741,65 @@ l'interface.
 
 `MotsDesPortes` écrit, au-dessus de chaque porte ouverte que la run propose, son
 mot : « arme », « armure » ou « talisman » pour l'objet d'un emplacement,
-« cuivre », « halte », « fin ». La porte de gauche, à l'ouest, est la première
-que la run propose. Le mot est un fond de `largeurDUnMot` × `hauteurDUnMot`,
+« cuivre », « halte », « boss » (vers le boss), « fin » (sans boss dans le lieu).
+La porte de gauche, à l'ouest, est la première que la run propose. Le mot est un
+fond de `largeurDUnMot` × `hauteurDUnMot`,
 centré sur le centre de la porte relevé de `hauteurDesMots` et projeté par la
 caméra ; ramené dans l'écran à `margeDesMots`, et descendu sous chaque rectangle
-de l'interface qu'il toucherait. Sans place, il se cache, et sa porte garde son
+de l'interface qu'il toucherait : ceux des repères au bord, plus le panneau des
+commandes entier tant qu'il se montre (avant la run, quand seul le mot « boss »
+se voit ; replié, il ne laisse que son rappel). Sans place, il se cache, et sa porte garde son
 losange au bord. Les mots se taisent en combat, sous la pause, le héros tombé et
 la run finie. Leur toile ne reçoit aucune entrée, sous la pause et l'écran de
 mort.
 
 ### L'écran de fin
 
-`EcranDeFin` s'ouvre à l'image de la dernière porte, sur le modèle de l'écran de
-mort, dans les tailles et les couleurs de la pause :
+`EcranDeFin` s'ouvre à l'image où la run est finie : la chute du boss que la run a
+engagé, et non une porte (sans boss dans le lieu, la dernière porte). Il est sur le
+modèle de l'écran de mort, dans les tailles et les couleurs de la pause :
 
 - « Run finie » ;
 - « Salles jouées : 12 », les salles du récit de la run ;
-- « Durée : 7 min 05 s », la durée de la run (« La run en scène »), en secondes
-  entières arrondies vers le bas ;
+- « Boss vaincu », quand la run s'est finie sur un boss (le récit de la run le
+  nomme, lu à l'ouverture) ; la ligne est cachée dans une run sans boss et en mode
+  boss seul ;
+- « Durée : 7 min 05 s », la durée de la run (« La run en scène »), de l'entrée
+  dans le cercle à la chute du boss, en secondes entières arrondies vers le bas ;
 - « Meilleur combo : 37 », le plus haut que le combo soit monté de toute la run :
   la porte ne le remet plus à zéro ;
 - un seul bouton, déjà choisi : « » Repartir », et ce qui le presse, tiré des
   liaisons.
 
+En mode run, sous le meilleur combo, la même rangée des objets portés que l'écran
+de mort, avec la ligne du répertoire et celle des touches du choix, et les mêmes
+gestes : gauche et droite changent l'objet gardé dès l'ouverture, et le choix
+s'enregistre. Sans objet porté, ou en mode boss, ni rangée ni ces lignes.
+
 Le geste n'est lu qu'après `delaiAvantLaRelance`, et passe par la relance (« La
-mort et la relance ») : la première salle attend dans son cercle, cases et bourse
-vides. Tant qu'il est ouvert, l'écran suspend le combat du héros et coupe ses
+mort et la relance ») : la première salle attend dans son cercle, la bourse vide,
+les cases aussi sauf celle de l'objet gardé. Tant qu'il est ouvert, l'écran suspend le combat du héros et coupe ses
 actions : le geste qui repart ne le fait ni dasher ni frapper. La pause ouverte
 par-dessus prend la main.
+
+**« Boss vaincu ».** Le même écran s'ouvre aussi à l'image où le boss tombe
+(« Le boss en scène ») quand le héros l'a affronté par son cercle, sans run : le
+mode boss, lu à l'ouverture :
+- « Boss vaincu » ;
+- pas de ligne des salles ;
+- « Durée : 2 min 41 s », la durée du combat, lue sur l'horloge audio : les
+  échantillons du morceau du boss joués depuis l'entrée dans le cercle, sans ceux
+  passés combat suspendu, en secondes entières arrondies vers le bas ;
+- « Meilleur combo : 37 » ;
+- le même bouton, « » Repartir », au même délai, par la même relance : le boss
+  remis, la salle en attente, les deux cercles, le morceau du lieu.
+
+Il se ferme quand la run n'est plus finie, ou que le boss n'est plus tombé : c'est
+la relance. Sans run finie ni boss tombé, rien ne l'ouvre. Ses lignes, avec ou sans
+celle du boss, tiennent dans son panneau, aussi avec la rangée des objets
+portés (`PlaceDesEcransDeLaRunTests`), et il
+s'ouvre à la chute du boss et passe par la relance (`PlaceDeLaBarreDuBossTests`,
+`RunEnSceneTests`).
 
 ### Les chiffres de la run
 
@@ -4339,8 +7817,17 @@ garde ce tableau égal au fichier. Ils sont à revoir manette en main.
 | prix d'un rare | `prix rare` | 45 cuivre |
 | prix d'un légendaire | `prix legendaire` | 90 cuivre |
 | boss de la run | `boss` | `hurleur-de-fonte` |
+| objets gardés à la fin d'une run | `garde` | 1 objet |
+| vie des ennemis, contrainte « ennemis endurcis » | `contrainte ennemis-endurcis` | 1,5, effet `vie-des-ennemis` |
+| points en plus par coup reçu, contrainte « coups lourds » | `contrainte coups-lourds` | 1 point, effet `degats-recus` |
+| soin de la halte, contrainte « halte sèche » | `contrainte halte-seche` | 2 points, effet `soin-de-la-halte` |
+| délai des vagues, contrainte « vagues pressées » | `contrainte vagues-pressees` | 0,5, effet `delai-des-vagues` |
+| poids commun / rare / légendaire à une contrainte prise | `butin 1` | 45 / 40 / 15 |
+| poids commun / rare / légendaire à deux contraintes prises | `butin 2` | 30 / 50 / 20 |
+| poids commun / rare / légendaire à trois contraintes prises et au-delà | `butin 3` | 15 / 60 / 25 |
 
-Le nom du boss est à revoir avec ses phases.
+Le nom du boss est à revoir avec ses phases. Sans contrainte prise, les poids
+sont ceux du fichier d'objets : 60 / 30 / 10.
 
 ### Les réglages de la run en scène
 
@@ -4366,9 +7853,30 @@ test garde ce tableau égal à l'asset.
 | écart entre deux objets de l'étal, de centre à centre | `ecartEntreLesObjetsDeLEtal` | 3 m |
 | épaisseur du plateau de l'étal | `epaisseurDuPlateau` | 0,1 m |
 | débord du plateau autour des objets | `debordDuPlateau` | 0,4 m |
+| de la place de départ au milieu du rang des pierres, à l'opposé des portes | `distanceDesPierres` | 2 m |
+| écart entre deux pierres, de centre à centre | `ecartEntreLesPierres` | 0,7 m |
+| largeur d'une pierre, le long du rang | `largeurDUnePierre` | 0,35 m |
+| hauteur d'une pierre | `hauteurDUnePierre` | 0,9 m |
+| épaisseur d'une pierre, en travers du rang | `epaisseurDUnePierre` | 0,25 m |
+| note qui sonne quand une contrainte est prise | `frequenceDeLaNotePrise` | 783,99 Hz |
+| note qui sonne quand une contrainte est laissée | `frequenceDeLaNoteLaissee` | 392 Hz |
+| rapport du partiel des notes des pierres | `rapportDuPartielDesPierres` | 1,5 × la note |
+| durée d'une note des pierres | `dureeDeLaNoteDesPierres` | 0,3 s |
+| volume d'une note des pierres | `volumeDeLaNoteDesPierres` | 0,5 de la pleine échelle |
+| de la place de départ à la borne des lieux, vers les portes | `distanceDeLaBorne` | 2 m |
+| de la place de départ à la borne des lieux, à droite pour qui regarde les portes | `decalageDeLaBorne` | 2,5 m |
+| largeur du fût de la borne, de chaque côté | `largeurDeLaBorne` | 0,45 m |
+| hauteur du fût de la borne | `hauteurDeLaBorne` | 1,3 m |
+| largeur de la tête de la borne, de chaque côté | `largeurDeLaTete` | 0,7 m |
+| hauteur de la tête de la borne | `hauteurDeLaTete` | 0,2 m |
+| note qui sonne quand le lieu change | `frequenceDeLaNoteDeLaBorne` | 523,25 Hz |
+| rapport du partiel de la note de la borne | `rapportDuPartielDeLaBorne` | 1,5 × la note |
+| durée de la note de la borne | `dureeDeLaNoteDeLaBorne` | 0,3 s |
+| volume de la note de la borne | `volumeDeLaNoteDeLaBorne` | 0,5 de la pleine échelle |
 
-Les couleurs du compteur, des mots des portes et du plateau de l'étal sont
-froides, jamais celle du danger.
+Les couleurs du compteur, des mots des portes, du plateau de l'étal, des
+pierres, éteintes et allumées, et de la borne des lieux, son fût et sa tête,
+sont froides, jamais celle du danger.
 
 ### Ses preuves
 
@@ -4377,15 +7885,18 @@ dotnet test coeur/Larsen.Coeur.sln --filter Run
 dotnet test coeur/Larsen.Coeur.sln --filter Bourse
 dotnet test coeur/Larsen.Coeur.sln --filter RunRefusee
 dotnet test coeur/Larsen.Coeur.sln --filter Tirage
+dotnet test coeur/Larsen.Coeur.sln --filter Garde
 dotnet test coeur/Larsen.Coeur.sln --filter ProjetSansUnity
 dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]
+dotnet run --project coeur/Larsen.Coeur.Releve -- suite [run [objets [graine]]]
 ```
 
 - `Run` : sur 1 000 graines, l'épreuve ne trouve aucune faute dans les runs du
   fichier d'essai ; les mêmes règles sont aussi comptées à côté d'elle : trois
-  séries de quatre salles prises dans leurs listes, deux haltes, jamais deux
+  séries de quatre salles prises dans leurs listes, trois haltes dont la dernière
+  n'ouvre que la porte du boss, jamais deux
   fois la même salle, deux portes différentes après chaque salle qui n'est pas
-  la dernière de sa série et à chaque halte, chaque objet promis donné, de
+  la dernière de sa série et à chaque halte d'entre deux séries, chaque objet promis donné, de
   l'emplacement promis, pas déjà porté, un objet par emplacement à chaque étal ;
   l'échantillon a pris des portes « objet » et « cuivre », fait des achats, des
   reprises et laissé des objets sur le seuil, sinon il échoue. Même graine, même
@@ -4399,7 +7910,29 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]
   halte, une bourse qui ne suit pas les gains, une bourse sous zéro, un achat
   qui ne suit pas le prix, une mort qui ne vide pas la bourse, une run en cours.
   Un échantillon de zéro graine n'est jamais accepté. Le tableau ci-dessus égal
-  au fichier.
+  au fichier. Le récit des fichiers d'essai sans `depart` ni `garde`, pour les
+  graines 1 à 5, est comparé ligne à ligne à celui que le cœur écrivait avant
+  eux, épinglé dans `coeur/Larsen.Coeur.Tests/Recits/`. Sur 300 graines, le
+  joueur qui tombe fait les choix d'un joueur qui ne tombe pas jusqu'à sa chute,
+  et l'échantillon compte des chutes en salle, au boss et des runs menées au bout.
+- `Garde` (rouge d'abord) : sans choix, la run finie garde le plus rare des
+  objets portés, à rareté égale celui du premier emplacement, sur 200 graines
+  dont certaines ont des égalités. Le héros tombé en salle garde le plus rare, et
+  l'équipement et la bourse se vident. Un objet non porté, deux objets, le même
+  deux fois, un objet d'une autre lecture sont refusés et ne changent rien ; un
+  autre objet porté, ou rien, s'acceptent ; on ne garde qu'à la fin. Sur 200
+  graines, la run suivante part en portant l'objet gardé, ne le pose sur aucun
+  seuil ni aucun étal, même quand il a été laissé sur un seuil. Avec un gardé et
+  deux autres objets de 3 points de dégâts (9 bruts), l'effet vaut le plafond de
+  5 ; aucun effet ne dépasse son plafond sur cinquante runs jouées avec un gardé.
+  Un état qui garde trop ou vient d'une autre lecture du butin est refusé. Sans
+  ligne `garde`, la mort vide tout et rien n'est gardé. L'épreuve voit un gardé
+  posé sur un seuil ou un étal, un gardé non porté, en trop, absent au départ, et
+  des rencontres oubliées. Une run tombée qui dit, avec son gardé, que le héros
+  portait un objet qu'aucune salle ni aucune halte ne lui a laissé est vue : ce
+  qu'il portait à la fin se déduit de la dernière salle ou halte quittée. Dans vingt suites, chaque run part avec ce que la
+  précédente a gardé, qu'elle ait fini ou soit tombée ; une run qui ne part pas
+  avec son gardé est vue.
 - `Bourse` : la bourse ne descend jamais sous zéro, sur mille opérations tirées
   par graine ; un achat sans assez de cuivre (le prix moins un) est refusé et ne
   change ni la bourse, ni l'équipement, ni l'étal ; reprendre l'ancien rend le
@@ -4418,19 +7951,43 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- run [run [objets [graine]]]
   Le fichier de run du jeu, avec les objets du jeu, se joue sans faute :
   `dotnet run --project coeur/Larsen.Coeur.Releve -- run
   unity/Assets/Larsen/Run/RunDuJeu.txt unity/Assets/Larsen/Butin/ObjetsDuJeu.txt`.
+- Le relevé d'une suite : code 0 sur les fichiers d'essai, et deux lancers de la
+  graine 1 impriment la même suite ; 1 sur un butin sans rare ni légendaire, dont
+  la première salle ne tient pas sa promesse ; 2 sur un fichier refusé ou un
+  argument de trop.
 
 Dans Unity, les tests EditMode `Larsen.Tests` :
 
 - `RunEnSceneTests`, une run jouée loin de l'arène, sur une horloge audio posée
-  par le test, le fichier de run du jeu et les douze salles livrées, une salle à
-  deux portes, le seuil, la relance, la bourse, les mots et l'écran de fin ; les
-  ennemis abattus par le test :
-  - le fichier du jeu reprend les chiffres d'essai et nomme les douze salles ; un
-    fichier sans salle, ou qui nomme une salle qu'aucun fichier ne porte, est
+  par le test, le fichier de run du jeu, les douze salles livrées et le boss du
+  jeu, une salle à deux portes, le seuil, la relance, la bourse, les mots et
+  l'écran de fin ; les ennemis abattus par le test, et chaque part du boss vidée
+  d'un coup à l'image où sa phase entre :
+  - `LeFichierDeRunCompletReprendLesChiffresDEssaiEtNommeSesDeuxLieux` : le
+    fichier complet (`RunDesDeuxLieux.txt`, gardé hors du build) est accepté avec
+    les vingt-quatre fichiers de salle et les deux boss, égal à `essai-lieux.txt`
+    (les salles jouées par série, trois haltes par lieu, les gains, les prix, les
+    quatre contraintes et les poids des trois lignes de butin), nomme chaque salle
+    une fois et chaque boss par son fichier (`BossDuJeu` à la fonderie,
+    `BossDesOrgues` aux Orgues) ;
+  - `LeFichierDeRunDuJeuNAQueLaFonderieDuFichierComplet` : le fichier du jeu n'a
+    pour seul lieu que la fonderie du fichier complet : mêmes séries, mêmes
+    salles dans le même ordre, même boss, trois haltes, mêmes chiffres ;
+    `LeTableauDesContraintesDuJeuEstEgalAuFichier` garde les
+    tableaux de « Le fichier de run du jeu » égaux au fichier du jeu ;
+  - `LeFichierDeRunDuJeuEstRefuseSansLeBossQuIlNomme` : sans boss relié, ou avec un
+    premier boss dont le fichier porte un autre nom, le fichier du jeu est refusé et
+    dit au journal (`RUN : …`), en nommant le boss qui manque ;
+    `UnLieuDontLeBossNEstPasRelieEstRefuse`, joué sur le fichier complet : la scène
+    sans le sonneur, les Orgues sont refusées en nommant le lieu et
+    `BossDesOrgues`, et le même fichier avec le sonneur relié est accepté ;
+  - un fichier sans salle, ou qui nomme une salle qu'aucun fichier ne porte, est
     refusé, et la run ne part pas ;
-  - rouge d'abord : une run entière traverse ses douze salles et ses deux haltes
+  - rouge d'abord, `LaRunDuJeuTraverseSesDouzeSallesSesTroisHaltesLeBossPuisFinit` :
+    une run entière traverse ses douze salles et ses trois haltes
     dans l'ordre que le cœur tire pour la graine lue à l'entrée dans le cercle,
-    chaque salle jouant les ennemis de son fichier, et finit ; une run du cœur
+    chaque salle jouant les ennemis de son fichier, puis le boss, et finit à sa
+    chute ; seule la troisième halte a la porte « boss », et rien qu'elle ; une run du cœur
     menée à côté sur la même graine, avec les mêmes choix, donne les mêmes
     salles, les mêmes portes, le même objet, la même bourse et le même récit ;
     deux portes ne promettent jamais la même chose ; la salle nettoyée donne ce
@@ -4443,23 +8000,100 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     l'échantillon doit prendre une porte « cuivre », une porte « objet » et la
     seconde porte, et faire au moins un achat ; la run finit sur l'écran de fin ;
   - la porte franchie garde la vie, l'ultime, le combo, l'équipement et la
-    bourse ; la mort ramène la salle 1 en attente, cases et bourse vides, et la
-    run suivante part sur une graine neuve ;
+    bourse ; la mort ramène la salle 1 en attente, la bourse vide et les cases
+    aussi, sauf celle du plus rare des objets portés, et la run suivante part sur
+    une graine neuve en le portant ;
+  - rouge d'abord, `LaPorteDuBossGardeLaVieLUltimeLeComboLEquipementEtLaBourseEtChangeDeMorceau` :
+    après avoir acheté au dernier étal l'objet qui ouvre le plus de couches, le
+    héros passe la porte du boss : il est posé à sa place de départ et garde sa vie,
+    l'ultime, la valeur du combo, son équipement et sa bourse, sans relance ; le
+    morceau change pour celui du boss et le plafond des couches reste celui de
+    l'équipement, avant comme pendant le combat ; la salle est remise (en attente,
+    portes fermées et plus repérées au bord de l'écran, cercle de départ retiré),
+    l'étal et les mots se retirent, le cercle du boss ne se voit pas, le boss est
+    engagé et repéré, et le bandeau dit « Halte » puis « Boss » ;
+  - rouge d'abord, `TomberAuBossVideLaBourseEtLesCasesEtLaRunSuivantePartSurLeMorceauDesSalles` :
+    la chute au boss clôt la run et la relance revient au morceau des salles
+    (« La mort et la relance ») ; la run suivante, partie au même temps du morceau
+    des salles que la première, a une autre graine ;
   - rouge d'abord : la mort dans la cinquième salle après un achat à la halte
-    vide la bourse et les cases, l'objet acheté compris : « 0 cuivre », cases
-    de la couleur vide, plafond sans objet, et plus d'étal ;
+    vide la bourse et les cases, l'objet acheté compris, sauf l'objet gardé, le
+    plus rare des objets portés : « 0 cuivre », sa case seule pleine, le
+    plafond de 2 plus ses couches, et plus d'étal ;
   - la durée est celle de l'horloge, au temps près, une pause de quarante temps
     retirée (la mesure qui garderait la pause est vue fausse), et ne court plus
     après la fin ; l'écran de fin l'écrit ;
+  - rouge d'abord, `LaDureeDeLaRunEgaleLesEchantillonsJouesPausesRetireesDePartEtDAutreDuChangementDeMorceau` :
+    la durée de la run égale, à l'échantillon près, les échantillons joués moins
+    ceux passés combat suspendu, de part et d'autre du changement de morceau : une
+    pause de quarante temps dans la première salle, une autre face au boss, et
+    entre les deux le délai du départ du morceau du boss, où rien ne joue ; une
+    mesure qui garderait ce délai, ou l'une des pauses, est vue fausse ;
   - le bandeau dit chaque phrase de la run, halte comprise ; le panneau ne garde
     que son rappel dès le départ ; le compteur de la bourse monte avec une note à
     chaque gain et revient à zéro à la mort ; les mots disent, à chaque salle
-    nettoyée et à chaque halte, le mot de chaque porte proposée, « halte » et
-    « fin » compris, et se taisent en combat, sous la pause, à la chute et à la
-    fin ;
-  - l'écran de fin s'ouvre à la dernière porte et pas avant, dit douze salles et
-    le meilleur combo, et son geste, par les vraies entrées, repart sans faire
-    dasher ni frapper le héros ; sous lui, plus aucune porte n'est repérée.
+    nettoyée et à chaque halte, le mot de chaque porte proposée, « halte » compris,
+    et « boss » seul à la troisième halte, jamais « fin »
+    (`LesMotsDisentExactementLaPromesseDeChaquePorteALaSalleNettoyeeEtALaHalte`, qui
+    passe par douze salles et trois haltes), et se taisent en combat, sous la
+    pause, à la chute et à la fin ;
+  - `LEcranDeFinSOuvreALaChuteDuBossEtSonGesteRameneLaPremiereSalleEnAttente` :
+    l'écran de fin s'ouvre à la chute du boss, et ni avant, ni à une porte, ni
+    pendant le combat ; il dit « Run finie », douze salles, la ligne « Boss
+    vaincu » et le meilleur combo, et son geste, par les vraies entrées, repart
+    sans faire dasher ni frapper le héros ; sous lui, plus aucune porte n'est
+    repérée ; la relance ramène la première salle en attente, la bourse vide et
+    les cases aussi, sauf celle du plus rare des objets portés à la fin, le
+    morceau des salles, et une nouvelle run part sur une graine neuve ;
+  - `LaDureeEcriteSurLEcranDeFinEstCelleDeLHorlogePauseRetiree` : la durée écrite
+    est celle de l'horloge, de l'entrée dans le cercle à la chute du boss, sans le
+    délai du départ du morceau du boss et avec une pause retirée ; la mesure qui
+    garderait la pause est vue fausse.
+- `TrancheDuJeuTests`, sur la même scène d'essai, reliée aux fichiers du jeu et
+  comparée aux fichiers complets gardés hors du build (`RunDesDeuxLieux.txt`,
+  `ObjetsAGenres.txt`) ; chaque contrôle a son rouge, qui le fait échouer sur les
+  fichiers complets :
+  - `LaBorneNeSeDresseNiAuDepartNiALaRelance` : la borne des lieux ne se dresse pas
+    au départ, ni à la relance après une chute dans la première salle ; l'état du
+    joueur est lu et la run n'est pas partie, pour que le refus ne vienne pas d'un
+    état absent ; le joueur ne peut pas changer de lieu, et la run est à la
+    fonderie ;
+  - `LaRunJoueLaFonderiePuisLePremierBossEtLaBorneNeSeDressePasApresLui` : la run
+    n'a qu'un lieu, charge ses douze salles de la fonderie, chacune une fois, dans
+    l'ordre que le cœur a tiré ; sa troisième halte n'a que la porte du boss, qui
+    engage le premier boss, ses réglages et son morceau ; sa chute finit la run et
+    compte une victoire, et la borne ne se dresse pas à la relance ;
+  - `LaRunDuJeuEstLaFonderieDuFichierCompletGrainePourGraine` : sur huit graines, la
+    run du jeu et la fonderie du fichier complet (avec le butin à genres), menées
+    avec les mêmes choix jusqu'au boss vaincu, ont les mêmes salles, les mêmes
+    objets sur les seuils, les mêmes étals, les mêmes portes et le même boss ; le
+    fichier complet a ses deux lieux, et la run passe par le boss et par des
+    étals ;
+  - `LeFichierDObjetsDuJeuTireLesMemesObjetsQueLeFichierAGenres` : mêmes emplacements,
+    objets, raretés, couches, effets, départ, poids et plafonds, puis 1 000
+    tirages par emplacement identiques, objet pour objet ;
+    `UnEchantillonVideOuUnPoidsChangeEstVu` : aucun tirage échoue, et un poids
+    changé fait tirer d'autres objets, que la comparaison voit ;
+  - `ChaqueArmePorteeDonneLAttaqueDuReglage` : le fichier du jeu n'a aucun genre, et
+    chacune des cinq armes, portée, donne à l'attaque qui part les chiffres lus
+    dans `ReglagesDuHeros.asset` (élan, coup, récupération, portée, demi-angle,
+    dégâts), sans genre, et elle enchaîne ;
+  - `UnFichierDuJoueurAuxOrguesSeReliALaFonderieAvecSonObjetGarde` : au lancement,
+    un fichier du joueur qui avait choisi les Orgues et gardé la lance à bobine
+    voit son lieu ignoré et dit au journal ; la run part à la fonderie, le morceau
+    des salles joue dès la première note, sans changement de morceau, l'arme gardée
+    est portée sans genre, et le répertoire, les victoires et les contraintes sont
+    relus tels quels ;
+  - `LeFichierDeRunChangeHorsDUneRunEtLaRunSeRelit` et
+    `LeFichierDObjetsChangeHorsDUneRunEtLObjetGardeEstPorte` : pendant une run,
+    ni l'un ni l'autre ne change ; hors d'une run, la run se relit sur le fichier
+    complet (les deux lieux, le lieu du fichier du joueur, son morceau, la borne
+    possible, l'objet gardé porté, le changement dit une fois), puis revient au
+    fichier du jeu et ignore de nouveau les Orgues ; le butin à genres relu rend
+    la lance à bobine avec son genre ;
+  - `LesFichiersCompletsNeSontPasDansLeBuild` : aucune scène du build ne dépend des
+    fichiers complets, alors qu'elles dépendent des deux fichiers du jeu ; ni l'un
+    ni l'autre n'est dans un dossier `Resources`.
 - `HalteTests`, sur la même scène d'essai, la première série jouée jusqu'à la
   porte de la halte, puis trente-deux temps d'horloge à la halte :
   - rouge d'abord : touché dans la dernière salle de la série, le héros entre
@@ -4492,7 +8126,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     et ni le marchand ni la run ne le reprennent ; le récit de la halte garde
     l'achat à son prix ;
   - la carte du butin, cachée à la place de départ, se montre
-    devant une place de l'étal avec le nom et la rareté de l'objet, puis
+    devant une place de l'étal avec le nom et la rareté de l'objet (marqué
+    « nouveau » quand il n'a jamais été vu), puis
     « <prix du fichier> cuivre » ; après l'achat, elle dit l'ancien objet (ou
     « rien ») puis « rend <prix> cuivre » ; cachée entrées coupées, hors de
     portée et après la porte.
@@ -4506,7 +8141,14 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   départ, les mots des deux portes ne couvrent ni le héros ni le disque autour de
   lui, ni la Vie, l'Ultime, la rangée du combo, les cases, la bourse ou le
   bandeau, ni l'un l'autre, et ne sortent pas de l'écran ; un mot sur la Vie est
-  vu fautif. L'écran de fin tient dans l'écran, et ses lignes dans son panneau.
+  vu fautif. Le mot de la porte du boss, seule porte de la troisième halte,
+  trouve sa place (`LeMotDeLaPorteDuBossALaTroisiemeHalteALaPlaceEtNeCoupeAucunRectangleDeLInterface`),
+  et `ChaquePorteDeLaRunADeuxMotsQuiLaDisent` garde « boss » pour la porte vers
+  le boss. La barre du boss ne coupe aucun rectangle de l'interface de la run, la
+  bourse et les cases comprises. L'écran de fin tient dans l'écran, et ses lignes
+  dans son panneau : celles de la run, celles de la run finie sur un boss avec la
+  ligne « Boss vaincu » de plus (le panneau grandit), puis celles du mode boss,
+  sans la ligne des salles.
   L'étal de la halte, posé comme le marchand le pose, le héros à sa place de
   départ puis devant chaque objet, à portée : chaque forme projetée se voit dans
   l'écran, sous aucun écran (la Vie, l'Ultime, le bandeau, la rangée du combo,
@@ -4520,17 +8162,75 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 - `ReglesDuHerosTests` : le tableau des réglages de la run en scène est égal à
   l'asset, et l'asset est entièrement réglé.
 - `CouleurDuDangerTests` : les couleurs du compteur, des mots, du plateau de
-  l'étal et de l'écran de fin ne sont pas de la famille du danger.
-- `AreneTests` : l'arène porte une seule run, reliée au fichier du jeu, aux douze
-  salles, à la salle, au héros, au morceau, à l'équipement, au seuil et à ses
+  l'étal et de l'écran de fin ne sont pas de la famille du danger ; le parcours
+  de l'écran lit le cadre du choix de la rangée (`couleurDuCadreDuChoix`) et la
+  marque « nouveau » (`couleurDeLaMarqueNouveau`), et un cadre rouge est vu.
+- `AreneTests` : l'arène porte une seule run, reliée au fichier du jeu, qui n'a
+  qu'un lieu, la fonderie (la borne ne s'y dresserait pas), aux douze
+  salles, au boss de la scène (que le fichier de run nomme, par son fichier), à la
+  salle, au héros, au morceau, à l'équipement, au seuil et à ses
   réglages ; la relance, le combo, le bandeau, le panneau, l'écran de mort, la
   bourse, les mots et l'écran de fin la lisent ; un seul marchand, relié à elle,
   au héros, à l'équipement, au seuil, à la salle, aux réglages livrés et à la
-  matière du butin, sans rien de posé dans la scène.
+  matière du butin, sans rien de posé dans la scène. Le fichier de run complet se
+  joue encore sur la scène : ses deux lieux y ont leur place, et le sonneur,
+  toujours relié, est le boss des Orgues.
+- `ContraintesEnSceneTests`, sur la même scène d'essai, chaque test avec son
+  fichier du joueur dans un dossier temporaire (« Les contraintes en scène ») :
+  - rouge d'abord : la victoire est dans l'état et le fichier à l'image où le boss
+    de la run tombe, avant la relance ; ni la mort (en salle, au boss), ni le boss
+    battu par son cercle n'en ajoutent ;
+  - rouge d'abord : sans victoire, rien ne se prend ; avec une, prendre et laisser
+    s'enregistrent tout de suite, dans l'ordre du fichier de run, et se relisent
+    par une run neuve ; pendant la run, rien ne change ; la run part avec ses
+    contraintes et les poids de leur nombre ; la mort et la halte les gardent ;
+  - une contrainte que le fichier de run ne déclare plus est ignorée et dite au
+    journal ; un fichier d'avant se lit tel quel, son répertoire et son gardé
+    compris ;
+  - rouge d'abord, chaque chiffre avec puis sans sa contrainte, sur les données
+    du jeu : un contact 90 puis 60 points (tireur 45 puis 30, lourd 180 puis
+    120) ; le boss engagé par la run 375 puis 250 en première phase, sa barre
+    pleine puis à moitié vide à mi-vie, et 250 par son cercle même la contrainte
+    prise ; un coup de contact 2 puis 1 point, de lourd 3 puis 2, rien pour un
+    coup qui ne coûte rien ; un héros à 1 point qui entre à la halte en a 3 puis
+    5 ; la deuxième vague de `serie-3-salle-4` part 6 puis 12 temps après la
+    première ;
+  - rouge d'abord, par la manette simulée : sans victoire, aucune pierre et le
+    bouton ne fait rien ; avec une, une pierre par contrainte, dans l'ordre, hors
+    de portée de la place de départ ; le bouton prend puis laisse la contrainte de
+    la pierre à portée, l'allume puis l'éteint, sonne la note de la prise puis de
+    l'abandon, sans combo ni ultime ; les pierres se retirent à l'image du départ
+    et reviennent à la relance, allumées comme avant ;
+  - la carte devant chaque pierre dit ses quatre lignes, puis « butin : 1 sur 3 »
+    et « laisser » dès le bouton ; la pause n'a pas la rangée sans contrainte, et
+    dit « Contraintes : coups lourds, halte seche » avant le cercle puis pendant
+    la run ; la rangée des quatre contraintes tient sur une seule rangée aux
+    quatre tailles d'écran.
+- `SallesDeLaRunTests` : le répit de 12 temps tient sur les douze salles avec la
+  contrainte qui presse les vagues, lue dans le fichier de run du jeu.
+- `PlaceDesEcransDeLaRunTests`, les pierres des contraintes : aux quatre tailles,
+  depuis la place de départ, chaque pierre se voit en entier, sous aucun écran,
+  sans couvrir le héros ni, à l'œil, les deux cercles ; au sol, aucune ne coupe
+  les cercles, le mannequin, la place de départ ni l'étal, ni n'est à portée dès
+  la place de départ ; une pierre posée sur l'un d'eux est vue fautive.
+  `PlaceDeLaCarteEtDesCasesTests` : la carte d'une pierre tient pour le plus long
+  nom et le plus long effet.
+- `ManetteSeuleTests`, `CouleurDuDangerTests`, `AreneTests` : les pierres ont leur
+  geste à la manette (l'action d'équipement même), leurs deux couleurs ne sont
+  pas celle du danger, et l'arène en porte une seule rangée, reliée à la run, au
+  héros, au seuil, à la salle, au boss, au morceau et à la carte.
 - `CaptureTests` : le groupe `run` joue ses quatre scénarios dans l'ordre ; le
-  groupe `halte` joue ses quatre scénarios dans l'ordre.
+  groupe `halte` joue ses quatre scénarios dans l'ordre ; le groupe `contraintes`
+  joue les trois siens dans l'ordre ; le groupe `tranche-resserree` joue
+  « a-depart » puis « b-seuil-arme ». Les scénarios des groupes gelés (`lieux`,
+  `orgues`, `sonneur`, `armes`) reprennent les fichiers complets en changeant de
+  fichier hors d'une run (« Les lieux en scène »).
 
-La capture `-larsenScenario run`, regardée à l'œil, quatre photos sur la run de la
+La capture `-larsenScenario tranche-resserree`, regardée à l'œil : la salle de
+départ sans borne, puis l'arme d'une porte « arme » équipée, qui frappe en éventail
+court, comme le héros sans arme.
+
+La capture `-larsenScenario run`, regardée à l'œil, sept photos sur la run de la
 scène, la graine tirée de l'horloge figée :
 
 - « a-portes » : la première salle nettoyée, l'objet au moins rare entre les deux
@@ -4543,8 +8243,22 @@ scène, la graine tirée de l'horloge figée :
   note a sonné ;
 - « c-halte » : la halte, sans ennemi, ses deux portes ouvertes et leurs mots,
   le bandeau qui dit « Halte », aucun objet sur le seuil, l'étal du marchand posé ;
-- « d-fin » : l'écran de fin, « Run finie », « Salles jouées : 12 », la durée et le
-  meilleur combo ; le bandeau et les mots se taisent.
+- « d-halte-du-boss » : la troisième halte, le héros à sa place de départ, la vie
+  pleine, l'étal posé, une seule porte ouverte et son mot « boss », le bandeau qui
+  dit « Halte » ; aucune porte « boss » ne s'est ouverte avant elle ;
+- « e-boss » : la porte du boss passée, le héros a gardé sa vie, sa bourse et ce
+  qu'il porte, les portes sont fermées, le morceau du boss joue ; le boss posé face
+  au héros, sa première phase entrée, le bandeau qui dit « Boss », la barre en
+  quatre parts, la première seule allumée ;
+- « f-tombe-au-boss » : le héros, entamé à la main jusqu'à son dernier point de
+  vie, tombe d'un vrai coup du boss ; l'écran de mort dit « Tombé », « Au boss » et
+  le boss pour le dernier coup ;
+- « g-run-finie » : le geste relance (la première salle en attente dans son
+  cercle, la bourse vide, les cases aussi sauf celle de l'objet gardé, le morceau
+  des salles revenu, le cercle du boss revu), puis une nouvelle run joue ses douze salles et ses trois haltes, passe la
+  porte du boss, et le boss tombe, chaque part vidée à l'entrée de sa phase :
+  l'écran de fin dit « Run finie », « Salles jouées : 12 », « Boss vaincu », la
+  durée et le meilleur combo ; le bandeau, la barre et les mots se taisent.
 
 La capture `-larsenScenario halte`, regardée à l'œil, quatre photos sur la halte
 et son marchand : le héros nettoie la première série, équipe l'objet de chaque
@@ -4570,7 +8284,34 @@ sans payer un légendaire :
   devant le héros, la carte qui dit son prix : le bouton est refusé, et ni la
   bourse, ni ce que le héros porte, ni l'étal, ni les notes n'ont changé.
 
+La capture `-larsenScenario contraintes`, regardée à l'œil, trois photos devant
+le cercle, sur un fichier du joueur à elle qui porte une victoire :
+
+- « a-pierres-eteintes » : le héros à sa place de départ, les quatre pierres
+  éteintes, entières, entre le cercle de départ et le cercle du boss, sans les
+  toucher. Elle échoue si les pierres ne sont pas dressées, pas quatre, ou pas
+  éteintes ;
+- « b-pierre-allumee-carte » : le bouton a pris « coups lourds » sur sa pierre,
+  allumée ; la carte dit « coups lourds », « +1 point par coup reçu », « butin :
+  1 sur 3 », « B | F : laisser » ;
+- « c-pause-contraintes » : « halte seche » prise aussi, la pause ouverte dit
+  « Contraintes : coups lourds, halte seche » sur une ligne.
+
 ### Ce que le propriétaire essaie manette en main
+
+**Les contraintes**, dans le build figé, sans geste à connaître : il lance le jeu,
+ne voit rien de neuf devant le cercle, joue une run jusqu'au boss et le bat
+(« Run finie »). Il repart : entre les deux cercles, quatre pierres éteintes. Il
+s'approche de la deuxième, lit sa carte, appuie sur le bouton d'équipement : la
+pierre s'allume, une note sonne, la carte dit « butin : 1 sur 3 ». Il prend aussi
+« halte seche », entre dans le cercle, se fait toucher par un pillard (deux
+points perdus), entre à la halte (deux points rendus), regarde les cases de ses
+seuils, ouvre la pause (« Contraintes : coups lourds, halte seche »). Il tombe,
+retrouve ses pierres allumées, en éteint une, quitte par la pause, relance le
+jeu : le choix est resté. Il dit si chaque contrainte change sa façon de jouer,
+laquelle il ne prendrait jamais et laquelle est donnée, si le meilleur butin se
+remarque sans le chercher, et si passer par les pierres casse l'élan de la
+relance.
 
 Il entre dans le cercle : « Salle 1 sur 12 ». Le dernier ennemi tombé, il lit les
 mots au-dessus des deux portes, prend celle du cuivre et entend la note quand la
@@ -4594,8 +8335,13 @@ attendait un signe ; si un combo qui ne fond pas mais ne monte pas non plus à l
 halte lui paraît juste. Il joue ensuite vingt minutes d'affilée, séries, portes,
 haltes et marchand, et lit la durée de sa run sur l'écran de fin.
 
+**Le critère de l'étape :** il lance le build, enchaîne les douze salles et les
+trois haltes, passe la porte du boss à la troisième halte, et bat le boss d'un
+trait ; ou, sans la run, il l'affronte par le cercle « boss ». Il dit si les
+phases du boss suivent son morceau.
+
 Il lance aussi le relevé d'une graine, puis d'une autre, et dit si douze salles
-et deux haltes font une run de la bonne longueur ; si le cuivre gagné (10 par
+et trois haltes font une run de la bonne longueur ; si le cuivre gagné (10 par
 salle, 40 derrière une porte « cuivre ») laisse un vrai choix à l'étal entre un
 commun à 20, un rare à 45 et un légendaire à 90 ; si choisir entre un objet d'un
 emplacement nommé et du cuivre est un choix qu'il a envie de faire.
@@ -4615,7 +8361,7 @@ emplacement nommé et du cuivre est un choix qu'il a envie de faire.
 - le panneau des commandes ne revient entier qu'après une mort, plus à chaque
   salle nettoyée ;
 - la porte de gauche est la première que la run propose ; une porte seule (vers
-  la halte, la fin ou le cuivre) est toujours celle de gauche ;
+  la halte, le boss, la fin ou le cuivre) est toujours celle de gauche ;
 - les mots sont à 3,5 m au-dessus du centre des portes : à 2 m, au seuil, le mot
   de la porte ouest couvrait le disque autour du héros ;
 - à la halte, un geste sur le temps ne fait pas monter le combo, puisque les
@@ -4644,13 +8390,158 @@ emplacement nommé et du cuivre est un choix qu'il a envie de faire.
   salle des séries suivantes reçoit ce que la porte de la halte promettait ;
 - le tirage d'un emplacement compte comme un tirage de la tentative : le
   plancher « au moins rare » ne revient pas après lui ;
-- la halte n'a pas de ligne dans le fichier : une entre deux séries ;
+- la halte n'a pas de ligne dans le fichier : une entre deux séries, et une de
+  plus avant le boss quand le fichier en nomme un ;
 - l'étal n'a un objet que pour un emplacement qui en a encore un de libre : il
   en a moins de trois quand le butin s'épuise ;
 - un achat ne se reprend que tant que la halte dure ;
-- la mort clôt la run, et le héros ne tombe qu'en salle ; dans la scène, la run
-  suivante part du cercle sur une graine neuve ;
+- la mort clôt la run, et le héros ne tombe qu'en salle ou au boss ; dans la
+  scène, la run suivante part du cercle sur une graine neuve ;
 - le relevé fait jouer un joueur simulé, sur la graine de la run aux bits
   inversés, qui ne meurt jamais : ses choix (équiper, reprendre, acheter) ne
   disent rien de ce qu'un joueur ferait ;
-- « cuivre » est un nom de travail.
+- « cuivre » est un nom de travail, et `BossDuJeu` le nom de travail du boss de
+  la run (le fichier d'essai du cœur nomme le sien `hurleur-de-fonte`) ;
+- les textes des effets des contraintes (« vie des ennemis ×1,5 », « +1 point
+  par coup reçu », « la halte rend 2 points », « délai des vagues ×0,5 ») et
+  leurs noms, ceux du fichier sans tirets, sans accent (« halte seche ») ;
+- la rangée de la pause dit les contraintes dans l'ordre du fichier, pas dans
+  celui où elles ont été prises ;
+- les deux notes des pierres (783,99 Hz à la prise, 392 Hz à l'abandon) et leur
+  place : en rang derrière la place de départ, entre les deux cercles, serrées
+  (0,7 m) pour n'en couvrir aucun, même à l'œil ; aucune n'est à portée de la
+  place de départ ;
+- la victoire se compte à la chute du boss de la run, avant l'écran de fin ;
+  quitter sur cet écran la garde.
+
+## Le décor du Studio
+
+Ce que le Studio modèle (les objets du butin, les portes, l'étal, le mannequin,
+les piliers) se pose au lancement par `HabilleurStudio`
+(`unity/Assets/Larsen/Studio/`), sans collision et sans changer une règle : le
+décor est une peau, il ne bouge rien au jeu. Ce qui n'a pas encore son modèle
+garde sa forme simple. Les chiffres vivent dans
+`unity/Assets/Larsen/Studio/Resources/ReglagesDuDecor.asset`.
+
+Le butin du seuil et de l'étal est dit dans « Le seuil » et « L'étal en
+scène ». Le décor se lit au catalogue sous quatre clés ; chaque modèle est
+posé une fois, ramené pour tenir dans la boîte de sa cible en gardant ses
+proportions, et posé au bas de cette boîte :
+
+- **`decor:porte-arene`** habille les deux portes de la salle, dans la boîte de
+  leur pan de mur. Fermée, la porte montre le modèle et son pan reste éteint ;
+  ouverte, elle ne montre rien, comme aujourd'hui.
+- **`decor:etal-marchand`** habille le plateau de l'étal, dans son emprise, sa
+  hauteur bornée au bas des objets posés dessus (`hauteurDeLObjet` moins la
+  moitié de `tailleDeLObjet`, 0,25 m) : il ne cache jamais un objet. Le plateau
+  s'éteint, le modèle se retire avec lui, et un étal d'un autre nombre de
+  places le fait reposer à sa nouvelle taille.
+- **`decor:mannequin`** habille le mannequin, dans les bornes de sa forme simple,
+  qui s'éteint. Il garde son nom au-dessus de lui, et son éclair blanc au coup
+  reçu peint le modèle.
+- **`decor:pilier-ampli`** pose un pilier à chaque place de `placesDesPiliers`,
+  sur le sol de la salle, dans une boîte de `coteDUnPilier` de côté et
+  `hauteurDUnPilier` de haut. Les places sont hors du sol jouable et de ses
+  bords, au nord et à l'est, du côté opposé à la caméra, qui regarde l'arène
+  depuis son coin sud-ouest : un pilier ne cache jamais le combat.
+
+**Le décor ne change jamais le jeu** : aucun modèle n'a de collision, et les
+portes, l'étal et le mannequin gardent leur corps d'origine. Une porte fermée
+arrête le héros par son corps, qu'elle montre son pan ou son modèle.
+
+**Le son de l'interface.** Choisir une autre ligne de la pause ou en valider
+une, relancer depuis l'écran de mort ou l'écran de fin fait sonner `sfx:ui_clic`
+(une variation du catalogue, tour à tour) à l'image du geste, s'il est au
+catalogue ; sinon l'interface reste muette, comme aujourd'hui. Il ne change rien
+à ce que l'écran fait.
+
+**Une clé sans emploi se dit.** Au lancement, chaque clé du catalogue que rien
+ne lit est écrite au journal (`STUDIO : clé sans emploi <clé>`). Une clé est lue
+quand c'est un type du catalogue des ennemis, boss compris (`ennemi:<type>`), un
+son que le jeu joue (`sfx:impact`, `sfx:parade`, `sfx:dash`,
+`sfx:geste_juste`, `sfx:ultime`, `sfx:coup_recu`, `sfx:ui_clic`), un objet du
+fichier d'objets (`objet:<nom>` ou `arme:<nom>`), ou l'une des quatre clés du
+décor. Un test garde le catalogue livré sans clé sans emploi : un asset livré
+n'attend pas en silence.
+
+### Les réglages du décor
+
+Ces chiffres vivent dans
+`unity/Assets/Larsen/Studio/Resources/ReglagesDuDecor.asset`, et un test garde
+ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| côté du socle sous un objet du butin | `coteDuSocle` | 0,7 m |
+| épaisseur du socle | `epaisseurDuSocle` | 0,08 m |
+| premier pilier, x du sol | `placesDesPiliers[0].x` | -6 m |
+| premier pilier, z du sol | `placesDesPiliers[0].y` | 12 m |
+| deuxième pilier, x du sol | `placesDesPiliers[1].x` | 6 m |
+| deuxième pilier, z du sol | `placesDesPiliers[1].y` | 12 m |
+| troisième pilier, x du sol | `placesDesPiliers[2].x` | 12 m |
+| troisième pilier, z du sol | `placesDesPiliers[2].y` | 6 m |
+| quatrième pilier, x du sol | `placesDesPiliers[3].x` | 12 m |
+| quatrième pilier, z du sol | `placesDesPiliers[3].y` | -6 m |
+| côté de la boîte d'un pilier | `coteDUnPilier` | 1,2 m |
+| hauteur d'un pilier | `hauteurDUnPilier` | 4 m |
+
+Les deux premiers piliers sont au-delà du mur nord, de part et d'autre des
+portes et loin d'elles ; les deux autres au-delà du mur est. Tous sont du côté
+opposé à la caméra, hors du sol jouable.
+
+### Ses preuves
+
+- `ButinDuStudioTests` (`unity/Assets/Larsen/Tests/`), sur la scène d'essai de
+  la run, avec des modèles d'essai non cubiques :
+  - rouge d'abord : chaque objet du fichier d'objets du jeu, rangé sous
+    `objet:<nom>` ou `arme:<nom>`, se pose sur le seuil, sa plus grande
+    dimension égale à `tailleDeLObjet`, son centre à `hauteurDeLObjet`, sur un
+    socle de `coteDuSocle` × `epaisseurDuSocle` teint de sa rareté. Il n'a
+    aucune collision, et le cube est éteint. Une liste d'objets vide est une
+    faute, et un modèle déréglé est vu ;
+  - sans modèle, la forme simple reste, teinte de sa rareté ;
+  - l'échange au seuil montre le modèle de l'objet rendu, ou sa forme simple ;
+    la relance ne laisse rien de visible ;
+  - à la halte, chaque place de l'étal montre le modèle de son objet ou sa
+    forme simple ; l'achat montre le modèle de l'objet laissé ; la porte passée
+    ne laisse rien de visible.
+- `DecorDuStudioTests`, sur la première scène du build :
+  - les portes et le mannequin prennent leur modèle dans la boîte de leur forme
+    simple, sans une collision de plus ni de moins ;
+  - la porte ouverte n'a aucun rendu allumé, et refermée, elle montre son
+    modèle ;
+  - le mannequin touché a son modèle blanc, puis l'éclair passé reprend sa
+    couleur ;
+  - chaque pilier est hors du sol et de ses bords lus dans la scène, et plus
+    loin de la caméra que le centre du sol ; un pilier posé sur le sol ou du
+    côté de la caméra est vu. Sans modèle, rien ne change.
+- `EtalDuStudioTests` : le modèle de l'étal tient dans l'emprise du plateau,
+  sous le bas des objets ; il suit la taille du plateau et se retire avec lui.
+- `SonDeLInterfaceTests` : choisir une autre ligne puis valider sonne deux
+  fois, et rechoisir la même ligne ne sonne pas. Chaque relance des écrans de
+  mort et de fin sonne une fois. Sans `sfx:ui_clic`, rien ne sonne.
+- `IntegrationStudioTests` : chaque clé du catalogue livré a un emploi, et le
+  catalogue en a au moins une ; des clés inventées sont rendues sans emploi,
+  et la phrase se lit au journal.
+- `ReglagesDuDecorTests` : le tableau ci-dessus est égal à l'asset, et une
+  valeur fausse, une ligne retirée ou une taille à 0 est vue.
+- `CouleurDuDangerTests` : le socle de chaque rareté et les matières des
+  modèles d'objets, d'armes et de décor du catalogue livré ne prennent jamais
+  la couleur du danger ; un socle rouge est vu.
+- La capture `-larsenScenario studio-butin`, regardée à l'œil :
+  - « a-seuil » : le gilet de cuir brut sur le seuil, devant les portes, sur
+    son socle gris de commun ;
+  - « b-etal » : le gilet sur l'étal, après l'achat d'une armure, à côté d'un
+    objet sans modèle resté un cube teint.
+
+### Ce que le propriétaire essaie manette en main
+
+Il nettoie une salle et regarde ce qui l'attend sur le seuil. Quand c'est le
+gilet de cuir brut, il voit un gilet à sangles de fer sur un socle gris ; les
+objets que le Studio n'a pas encore modelés restent des cubes teints. Il
+l'équipe, et la note sonne comme avant. À la halte, il regarde l'étal : les
+objets qui ont leur modèle le montrent. Il dit si la rareté se lit encore d'un
+coup d'œil sur le socle, si l'objet se reconnaît à sa taille, et si les
+portes, le mannequin et les piliers livrés gênent la lecture du combat. Il
+dit aussi si le clic de l'interface s'entend sans gêner le morceau, une fois
+le son livré.
