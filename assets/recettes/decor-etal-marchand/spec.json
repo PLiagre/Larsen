@@ -1,0 +1,14 @@
+{
+  "id": "decor-etal-marchand",
+  "categorie": "3d",
+  "classe": "decor",
+  "slot": "decor:etal-marchand",
+  "fournisseur": "blender",
+  "hauteur_cible_m": 0.2,
+  "budget_triangles": 4000,
+  "effet_joueur": false,
+  "lods": false,
+  "script_blender": "generer.py",
+  "sortie": "unity/Assets/Larsen/Assets/3d/decors/etal-marchand",
+  "prompt": "Étal de halte de dark fantasy nordique (champ de tertres des Refusés, halte de la veilleuse de feu, sans futur ni aucune machine) : banc bas massif en madriers de bois sombre très désaturé et dalles de pierre de tertre gris-bleu taillée (7,30 m en X, 1,30 m en Y, 0,20 m en Z, plateau principal de 0,10 m), posé au sol sur quatre longrines en basalte sombre (pivot centré à Z = 0, face avant orientée -Y). Extrémités renforcées de bornes en pierre de tertre à biseaux givrés, d'équerres d'angle et de ferrures en fer forgé froid rivetées d'acier givré. Façade avant (-Y) inclinée en frise de tertre composée d'une marche de pierre et de cinq panneaux de pierre taillée encadrés de ferrures forgées, gravés de runes géométriques nordiques inventées en bleu glacier retenu (teinte entre 200° et 230°, V ≤ 0,65). Trois socles ronds surélevés en pierre de tertre taillée alignés à X = -3,0 m, 0,0 m et +3,0 m (Y = 0,0 m, hauteur ≤ 0,165 m sous les objets posés à 0,5 m), chacun cerclé d'une frette et de quatre agrafes rivetées en fer forgé froid, couronné d'un biseau givré et gravé aux points cardinaux de runes géométriques bleu glacier retenu, sans anneau ni ligne lumineuse entre eux ; bordure arrière en pierre de tertre cramponnée de fer forgé. Palette froide de champ de tertres (basalte sombre, pierre gris-bleu, pierre givrée, bois sombre très désaturé, fer forgé froid, acier givré et runes bleu glacier), strictement sans vert ni rouge ou orangé vif. Modèle procédural 100 % original généré sous Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
+}
