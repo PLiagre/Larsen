@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEditor;
@@ -16,7 +17,8 @@ namespace Larsen.Tests
     //     lit modulo sa durée ; le lecteur ne lit aucune horloge (son texte ne nomme ni le temps des images, ni l'horloge
     //     du système, ni celle de l'audio) ;
     //   - le saut de la boucle tient sous sa marge, et la même boucle coupée à 60 % de sa durée est vue ;
-    //   - le tableau « Le saut de pose » de docs/REGLES.md est égal à `ReglagesDesModeles.asset`.
+    //   - le tableau « Le saut de pose » de docs/REGLES.md est égal à `ReglagesDesModeles.asset` ;
+    //   - les réglages livrés sont valides et nomment le dossier du héros.
     public class AnimationDuModeleTests
     {
         public const string CHEMIN_DES_REGLAGES = "Assets/Larsen/Modeles/ReglagesDesModeles.asset";
@@ -42,6 +44,22 @@ namespace Larsen.Tests
             var reglages = AssetDatabase.LoadAssetAtPath<ReglagesDesModeles>(CHEMIN_DES_REGLAGES);
             Assert.That(reglages, Is.Not.Null, "les réglages des modèles ne sont pas à " + CHEMIN_DES_REGLAGES);
             return reglages;
+        }
+
+        // Les chiffres de l'asset, un par champ entier ou réel, dans le type de `ChampsDeLAmbiance`. Un champ texte est
+        // laissé de côté (c'est le nom d'un dossier, pas une ligne du tableau) ; tout autre type lève une exception qui
+        // nomme le champ : un nouveau champ chiffré ne reste jamais sans ligne au tableau.
+        static List<(string champ, float[] valeur, float alpha)> ChampsChiffres(ReglagesDesModeles reglages)
+        {
+            var champs = new List<(string champ, float[] valeur, float alpha)>();
+            foreach (var f in reglages.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (f.FieldType == typeof(string)) continue;
+                if (f.FieldType != typeof(int) && f.FieldType != typeof(float))
+                    throw new NotSupportedException("le champ « " + f.Name + " » de type " + f.FieldType.Name + " n'est ni un texte ni un chiffre");
+                champs.Add((f.Name, new[] { Convert.ToSingle(f.GetValue(reglages)) }, 1f));
+            }
+            return champs;
         }
 
         public static AnimationClip MarcheDuTemoin()
@@ -216,12 +234,15 @@ namespace Larsen.Tests
         {
             var fautes = ReglagesLivres().Fautes();
             Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+            Assert.That(ReglagesLivres().heros, Is.EqualTo("heros-essai"));
             var faux = Object.Instantiate(ReglagesLivres());
             try
             {
                 faux.margeDuSautDePose = 0.9f;
                 faux.imagesParSecondeDeLaMesure = 0;
-                Assert.That(faux.Fautes(), Has.Count.EqualTo(2), string.Join("\n", faux.Fautes()));
+                faux.heros = "  ";
+                Assert.That(faux.Fautes(), Has.Count.EqualTo(3), string.Join("\n", faux.Fautes()));
+                Assert.That(faux.Fautes(), Has.Some.StartsWith("heros :"));
             }
             finally
             {
@@ -245,7 +266,7 @@ namespace Larsen.Tests
         {
             var tableau = ReglesDuHerosTests.Tableau(TexteDuSaut());
             Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans « Le saut de pose » : le contrôle ne prouve rien");
-            var champs = ReglesDeLAmbianceTests.ChampsDeLAmbiance(ReglagesLivres());
+            var champs = ChampsChiffres(ReglagesLivres());
             Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "margeDuSautDePose", "imagesParSecondeDeLaMesure" }));
             var fautes = ReglesDeLAmbianceTests.Fautes(tableau, champs);
             Assert.That(fautes, Is.Empty, "le tableau de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
