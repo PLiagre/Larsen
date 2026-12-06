@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -23,13 +24,17 @@ namespace Larsen.Tests
     //   - chaque geste donne deux poses différentes à deux instants ; une animation immobile qui ne boucle pas est refusée ;
     //   - `repos` et `course` bouclent sous leur marge, et chacune coupée à 60 % est vue ;
     //   - pour chaque coup, la pose au début du coup n'est pas celle du début de l'animation ;
-    //   - chaque geste se joue comme il est écrit : la chute finit au sol, le tour de la spéciale fait un tour entier.
+    //   - chaque geste se joue comme il est écrit : la chute finit au sol, le tour de la spéciale fait un tour entier ;
+    //   - le tableau « Les gestes d'un héros » de docs/REGLES.md est égal au calage livré.
     public class AnimationDuModeleTests
     {
         public const string CHEMIN_DES_REGLAGES = "Assets/Larsen/Modeles/ReglagesDesModeles.asset";
         const string CHEMIN_DU_LECTEUR = "Assets/Larsen/Modeles/LecteurDuModele.cs";
         const string TITRE_DE_LA_SECTION = "## Les modèles";
         const string TITRE_DU_SAUT = "### Le saut de pose";
+        const string TITRE_DES_GESTES = "### Les gestes d'un héros";
+        // La case du tableau des gestes où le calage ne dit rien.
+        const string VIDE_DU_TABLEAU = "—";
 
         // L'écart, en degrés, au-delà duquel un os a tourné entre deux instants.
         const float ECART_VISIBLE_DEG = 5f;
@@ -433,6 +438,108 @@ namespace Larsen.Tests
             var fautesAutre = ReglesDeLAmbianceTests.Fautes(ReglesDuHerosTests.Tableau(autre), champs);
             Assert.That(fautesAutre, Has.Count.EqualTo(1), string.Join("\n", fautesAutre));
             Assert.That(fautesAutre[0], Does.StartWith("margeDuSautDePose :"));
+        }
+
+        static string TexteDesGestes()
+        {
+            string chemin = Path.Combine(Application.dataPath, "..", "..", "docs", "REGLES.md");
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = ReglesDuHerosTests.Section(File.ReadAllText(chemin), TITRE_DE_LA_SECTION);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DE_LA_SECTION + " »");
+            string sousSection = ReglesDuHerosTests.SousSection(section, TITRE_DES_GESTES);
+            Assert.That(sousSection, Is.Not.Null, "la section « " + TITRE_DE_LA_SECTION + " » n'a pas de sous-section « " + TITRE_DES_GESTES + " »");
+            return sousSection;
+        }
+
+        // Le nombre en tête de `texte` (« 3,5 m » donne 3,5) égale `attendu` à 1e-4 près ; un texte sans nombre en tête ne
+        // l'égale pas.
+        static bool EgalAuNombreEnTete(string texte, float attendu)
+        {
+            try
+            {
+                return Math.Abs(ReglesDuHerosTests.Nombre(texte) - attendu) <= 1e-4f;
+            }
+            catch (FormatException)
+            {
+                return false;
+            }
+        }
+
+        // Une colonne de nombre du tableau du calage : « — » veut dire que le calage ne dit rien (`dit` faux) ; sinon le
+        // nombre en tête du texte égale `valeur`. `texte` nul veut dire que la ligne n'a pas cette colonne.
+        static void FauteDeLaColonne(List<string> fautes, string geste, string colonne, string texte, bool dit, float valeur)
+        {
+            string calage = dit ? valeur.ToString(CultureInfo.InvariantCulture) : "rien";
+            if (texte == null) fautes.Add(geste + " : la colonne « " + colonne + " » manque");
+            else if (texte == VIDE_DU_TABLEAU)
+            {
+                if (dit) fautes.Add(geste + " : la colonne « " + colonne + " » est vide, le calage dit " + calage);
+            }
+            else if (!dit) fautes.Add(geste + " : la colonne « " + colonne + " » dit « " + texte + " », le calage ne dit rien");
+            else if (!EgalAuNombreEnTete(texte, valeur)) fautes.Add(geste + " : la colonne « " + colonne + " » dit « " + texte + " », le calage dit " + calage);
+        }
+
+        // Chaque écart entre le tableau de la sous-section « Les gestes d'un héros » et le calage lu : une faute par écart,
+        // commençant par le geste. Un tableau sans aucune ligne est une faute : il ne prouverait rien.
+        public static List<string> FautesDuTableauDuCalage(string sousSection, ControleDesModeles.Calage calage)
+        {
+            var boucles = ReglesDuHerosTests.Tableau(sousSection, 2);
+            if (boucles.Count == 0)
+                return new List<string> { "aucune ligne de tableau dans « Les gestes d'un héros » : le contrôle ne prouve rien" };
+            var cycles = ReglesDuHerosTests.Tableau(sousSection, 3);
+            var debuts = ReglesDuHerosTests.Tableau(sousSection, 4);
+            var fins = ReglesDuHerosTests.Tableau(sousSection, 5);
+            string Lire(Dictionary<string, string> colonne, string geste) => colonne.TryGetValue(geste, out var texte) ? texte : null;
+
+            var fautes = new List<string>();
+            foreach (var g in calage.gestes.Values)
+            {
+                string nom = g.geste;
+                if (!boucles.TryGetValue(nom, out string boucle))
+                {
+                    fautes.Add(nom + " : le calage le dit, le tableau n'a pas sa ligne");
+                    continue;
+                }
+                if (boucle != "oui" && boucle != "non")
+                    fautes.Add(nom + " : la colonne « boucle » dit « " + boucle + " », ni « oui » ni « non »");
+                else if ((boucle == "oui") != g.boucle)
+                    fautes.Add(nom + " : la colonne « boucle » dit « " + boucle + " », le calage dit « " + (g.boucle ? "boucle" : "une fois") + " »");
+                FauteDeLaColonne(fautes, nom, "cycle", Lire(cycles, nom), g.cycle >= 0, g.cycle);
+                FauteDeLaColonne(fautes, nom, "début", Lire(debuts, nom), g.repere != null, g.debut);
+                FauteDeLaColonne(fautes, nom, "fin", Lire(fins, nom), g.repere != null, g.fin);
+            }
+            foreach (var nom in boucles.Keys)
+                if (!calage.gestes.ContainsKey(nom))
+                    fautes.Add(nom + " : le tableau a sa ligne, le calage ne le dit pas");
+            return fautes;
+        }
+
+        [Test]
+        public void LeTableauDuCalageEstEgalAuFichier()
+        {
+            var calage = ControleDesModeles.LireLeCalage(ModelesTests.TexteDuCalage());
+            Assert.That(calage.fautes, Is.Empty, "le calage livré est mal formé :\n" + string.Join("\n", calage.fautes));
+            string texte = TexteDesGestes();
+            var fautes = FautesDuTableauDuCalage(texte, calage);
+            Assert.That(fautes, Is.Empty, "le tableau de docs/REGLES.md dit autre chose que calage.txt :\n" + string.Join("\n", fautes));
+
+            // Un chiffre changé dans une case : une seule faute, qui nomme le geste.
+            string autre = string.Join("\n", texte.Split('\n').Select(l => l.StartsWith("|") && l.Contains("`attaque`") ? "| attaque | `attaque` | non | — | 0,08 s | 0,2 s |" : l));
+            Assert.That(autre, Is.Not.EqualTo(texte), "le texte n'a pas changé : l'essai ne prouve rien");
+            var fautesAutre = FautesDuTableauDuCalage(autre, calage);
+            Assert.That(fautesAutre, Has.Count.EqualTo(1), string.Join("\n", fautesAutre));
+            Assert.That(fautesAutre[0], Does.StartWith("attaque :"));
+
+            // Une ligne retirée : une seule faute, qui nomme le geste.
+            string sans = string.Join("\n", texte.Split('\n').Where(l => !(l.StartsWith("|") && l.Contains("`parade`"))));
+            Assert.That(sans, Is.Not.EqualTo(texte), "le texte n'a pas changé : l'essai ne prouve rien");
+            var fautesSans = FautesDuTableauDuCalage(sans, calage);
+            Assert.That(fautesSans, Has.Count.EqualTo(1), string.Join("\n", fautesSans));
+            Assert.That(fautesSans[0], Does.StartWith("parade :"));
+
+            var fautesVide = FautesDuTableauDuCalage("", calage);
+            Assert.That(fautesVide, Has.Count.EqualTo(1), string.Join("\n", fautesVide));
+            Assert.That(fautesVide[0], Does.Contain("aucune ligne"));
         }
     }
 }
