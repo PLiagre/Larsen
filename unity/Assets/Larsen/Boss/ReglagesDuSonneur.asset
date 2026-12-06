@@ -1,0 +1,95 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c14ac792ae7a489089c4953e990502f2, type: 3}
+  m_Name: ReglagesDuSonneur
+  m_EditorClassIdentifier:
+  type: sonneur
+  nomALEcran: le sonneur
+  vitesseDeMarche: 1.6
+  attaques:
+  - nom: battant
+    formeDeLaZone: 0
+    rayonDeLaZone: 2.2
+    avanceeDeLaZone: 5
+    longueurDeLaZone: 0
+    largeurDeLaZone: 0
+    avanceDuDepart: 0
+    degatsDuCoup: 1
+    frequenceDuSon: 330
+    rapportDuPartielDuSon: 2.76
+    dureeDuSon: 0.3
+    volumeDuSon: 0.3
+  - nom: volee
+    formeDeLaZone: 1
+    rayonDeLaZone: 0
+    avanceeDeLaZone: 1.5
+    longueurDeLaZone: 16
+    largeurDeLaZone: 3
+    avanceDuDepart: 0.5
+    degatsDuCoup: 1
+    frequenceDuSon: 988
+    rapportDuPartielDuSon: 2.4
+    dureeDuSon: 0.09
+    volumeDuSon: 0.2
+  - nom: glas
+    formeDeLaZone: 0
+    rayonDeLaZone: 4.5
+    avanceeDeLaZone: 0
+    longueurDeLaZone: 0
+    largeurDeLaZone: 0
+    avanceDuDepart: 0
+    degatsDuCoup: 2
+    frequenceDuSon: 73
+    rapportDuPartielDuSon: 2.76
+    dureeDuSon: 0.9
+    volumeDuSon: 0.45
+  dureeDeLEclair: 0.15
+  inclinaisonDuChancellement: 18
+  tempsDeLInclinaison: 0.5
+  hauteurDeLaZone: 0.03
+  epaisseurDuContour: 0.1
+  segmentsDeLaZone: 72
+  rayonDuTrait: 1.1
+  rayonDuCorps: 1.5
+  hauteurDuCorps: 4.2
+  silhouette:
+  - forme: 2
+    position: {x: 0, y: -0.9, z: 0}
+    taille: {x: 1.6, y: 1.2, z: 1.6}
+    rotation: {x: 0, y: 0, z: 0}
+  - forme: 2
+    position: {x: 0, y: 0.75, z: 0}
+    taille: {x: 1.1, y: 0.45, z: 1.1}
+    rotation: {x: 0, y: 0, z: 0}
+  - forme: 2
+    position: {x: 0, y: 1.3, z: 0}
+    taille: {x: 1.6, y: 0.1, z: 1.6}
+    rotation: {x: 0, y: 0, z: 0}
+  - forme: 0
+    position: {x: 0, y: 1.95, z: 0}
+    taille: {x: 1.3, y: 1.5, z: 1.3}
+    rotation: {x: 0, y: 0, z: 0}
+  - forme: 2
+    position: {x: 0, y: 0.5, z: 1}
+    taille: {x: 0.12, y: 0.45, z: 0.12}
+    rotation: {x: 0, y: 0, z: 0}
+  - forme: 0
+    position: {x: 0, y: -0.05, z: 1}
+    taille: {x: 0.55, y: 0.55, z: 0.55}
+    rotation: {x: 0, y: 0, z: 0}
+  largeurDeLaBarre: 440
+  hauteurDeLaBarre: 18
+  margeDeLaBarre: 24
+  ecartEntreLesParts: 6
+  couleurDeLaPart: {r: 0.55, g: 0.9, b: 0.84, a: 1}
+  couleurDuFondDeLaPart: {r: 0.1, g: 0.18, b: 0.18, a: 0.85}
+  couleurDUnePartEteinte: {r: 0.28, g: 0.36, b: 0.36, a: 0.6}

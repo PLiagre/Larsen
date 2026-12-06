@@ -9,8 +9,8 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
 {
-    // Les trois types d'ennemis : le contact, le tireur et le lourd. Chacun a son asset de réglages, et le catalogue les
-    // rassemble.
+    // Les types d'ennemis du catalogue : le contact, le tireur et le lourd, puis le rôdeur et le mortier. Chacun a son asset
+    // de réglages, et le catalogue les rassemble.
     //   - Le motif : sur une horloge audio simulée (tampons de 256 ou 512 échantillons, 48 000 ou 44 100 Hz, images de 7 à
     //     33 ms), chaque type enchaîne 200 attaques. Chacune frappe sur un temps de son motif, son annonce dure ses temps
     //     entiers, et le tir du tireur part sur le contretemps. Un motif vide ne lance aucune attaque : son relevé est
@@ -24,7 +24,10 @@ namespace Larsen.Tests
         public const string CHEMIN_DU_CATALOGUE = "Assets/Larsen/Ennemis/CatalogueDesEnnemis.asset";
         public const string CHEMIN_DU_TIREUR = "Assets/Larsen/Ennemis/ReglagesDuTireur.asset";
         public const string CHEMIN_DU_LOURD = "Assets/Larsen/Ennemis/ReglagesDuLourd.asset";
-        public static readonly string[] TYPES = { "contact", "tireur", "lourd" };
+        public const string CHEMIN_DU_RODEUR = "Assets/Larsen/Ennemis/ReglagesDuRodeur.asset";
+        public const string CHEMIN_DU_MORTIER = "Assets/Larsen/Ennemis/ReglagesDuMortier.asset";
+        // Les types du catalogue livré, dans son ordre.
+        public static readonly string[] TYPES = { "contact", "tireur", "lourd", "rodeur", "mortier" };
 
         const int ATTAQUES = 200;
         const int IMAGES_MAX = 2000000;
@@ -383,7 +386,7 @@ namespace Larsen.Tests
         // ------------------------------- le catalogue
 
         [Test]
-        public void LeCatalogueLivreConnaitLesTroisTypesEtNAucuneFaute()
+        public void LeCatalogueLivreConnaitSesCinqTypesEtNAucuneFaute()
         {
             var catalogue = CatalogueLivre();
             Assert.That(catalogue.Noms(), Is.EqualTo(TYPES));
@@ -391,6 +394,8 @@ namespace Larsen.Tests
             Assert.That(catalogue.Trouver("contact"), Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(EnnemiTests.CHEMIN_DU_REGLAGE)));
             Assert.That(catalogue.Trouver("tireur"), Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(CHEMIN_DU_TIREUR)));
             Assert.That(catalogue.Trouver("lourd"), Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(CHEMIN_DU_LOURD)));
+            Assert.That(catalogue.Trouver("rodeur"), Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(CHEMIN_DU_RODEUR)));
+            Assert.That(catalogue.Trouver("mortier"), Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(CHEMIN_DU_MORTIER)));
             Assert.That(catalogue.Trouver("dragon"), Is.Null);
             Assert.That(catalogue.matiereDuCorps, Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Ennemi.mat")));
             Assert.That(catalogue.matiereDuDanger, Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Danger.mat")));
@@ -425,6 +430,122 @@ namespace Larsen.Tests
             Assert.That(catalogue.Fautes(), Has.Some.Contains("aucun type"));
         }
 
+        // ------------------------------- le boss du catalogue
+
+        public const string CHEMIN_DU_BOSS = "Assets/Larsen/Boss/ReglagesDuBoss.asset";
+        public const string CHEMIN_DU_FICHIER_DU_BOSS = "Assets/Larsen/Boss/BossDuJeu.txt";
+        public static readonly string[] ATTAQUES_DU_BOSS = { "frappe", "salve", "onde" };
+
+        [Test]
+        public void LeCatalogueLivrePorteLeBossAPartDeSesTypes()
+        {
+            var catalogue = CatalogueLivre();
+            Assert.That(catalogue.boss, Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDuBoss>(CHEMIN_DU_BOSS)), "le catalogue ne porte pas le boss livré");
+            Assert.That(catalogue.boss.type, Is.EqualTo("boss"));
+            Assert.That(catalogue.boss.nomALEcran, Is.EqualTo("le boss"));
+            Assert.That(catalogue.boss.Fautes(), Is.Empty, string.Join("\n", catalogue.boss.Fautes()));
+            Assert.That(catalogue.Noms(), Is.EqualTo(TYPES), "le boss est parmi les types qu'une salle peut demander");
+            Assert.That(catalogue.Trouver("boss"), Is.Null, "une salle trouverait le boss");
+            Assert.That(catalogue.boss.NomsDesAttaques(), Is.EqualTo(ATTAQUES_DU_BOSS), "le boss ne dessine pas les trois attaques de son fichier");
+        }
+
+        [Test]
+        public void UnCatalogueSansBossOuAuBossIncompletLeDit()
+        {
+            var catalogue = Object.Instantiate(CatalogueLivre());
+            aDetruire.Add(catalogue);
+            catalogue.boss = null;
+            Assert.That(catalogue.Fautes(), Has.Some.Contains("le boss manque"));
+            Assert.That(() => catalogue.FabriquerLeBoss(AILLEURS), Throws.InvalidOperationException);
+
+            var incomplet = Object.Instantiate(CatalogueLivre().boss);
+            aDetruire.Add(incomplet);
+            incomplet.rayonDuCorps = 0;
+            incomplet.silhouette = new PartieDeSilhouette[0];
+            var attaques = (AttaqueDuBossEnScene[])incomplet.attaques.Clone();
+            attaques[0].rayonDeLaZone = 0;
+            attaques[1].longueurDeLaZone = 0;
+            attaques[2].nom = attaques[0].nom;
+            incomplet.attaques = attaques;
+            catalogue.boss = incomplet;
+            var fautes = string.Join("\n", catalogue.Fautes());
+            Assert.That(fautes, Does.Contain("le corps du boss n'a pas de mesures"));
+            Assert.That(fautes, Does.Contain("la silhouette du boss est vide"));
+            Assert.That(fautes, Does.Contain("frappe du boss : sa zone en disque n'a pas de rayon"));
+            Assert.That(fautes, Does.Contain("salve du boss : sa zone en couloir n'a pas de longueur ou de largeur"));
+            Assert.That(fautes, Does.Contain("deux attaques du boss s'appellent « frappe »"));
+
+            var homonyme = Object.Instantiate(CatalogueLivre().boss);
+            aDetruire.Add(homonyme);
+            homonyme.type = "lourd";
+            catalogue.boss = homonyme;
+            Assert.That(catalogue.Fautes(), Has.Some.Contains("le boss porte le nom du type « lourd »"));
+        }
+
+        // Le corps du boss : un CharacterController à ses mesures, sa silhouette à la matière du corps et sans collision,
+        // sa cible au registre, et le coup du héros passé à qui l'écoute ; caché, il ne se touche plus.
+        [Test]
+        public void LeCatalogueFabriqueLeCorpsDuBoss()
+        {
+            var catalogue = CatalogueLivre();
+            var boss = catalogue.FabriquerLeBoss(AILLEURS, Vector3.back);
+            aDetruire.Add(boss.gameObject);
+            var r = catalogue.boss;
+            var corps = boss.GetComponent<CharacterController>();
+            Assert.That(corps, Is.Not.Null);
+            Assert.That(corps.radius, Is.EqualTo(r.rayonDuCorps));
+            Assert.That(corps.height, Is.EqualTo(r.hauteurDuCorps));
+            Assert.That(boss.transform.position.y, Is.EqualTo(AILLEURS.y + r.hauteurDuCorps / 2).Within(1e-4f), "le milieu du corps n'est pas à mi-hauteur");
+            Assert.That(Vector3.Angle(boss.transform.forward, Vector3.back), Is.LessThan(1e-3f), "le boss ne regarde pas où on le tourne");
+
+            var parties = boss.GetComponentsInChildren<MeshRenderer>(true);
+            Assert.That(parties, Has.Length.EqualTo(r.silhouette.Length), "la silhouette n'a pas toutes ses formes");
+            foreach (var partie in parties)
+            {
+                Assert.That(partie.name, Does.StartWith("Silhouette"), "une forme ne se nomme pas comme une silhouette : le Studio ne saurait pas l'éteindre");
+                Assert.That(partie.sharedMaterial, Is.SameAs(catalogue.matiereDuCorps), "une forme n'a pas la matière froide du corps");
+                Assert.That(partie.GetComponent<Collider>() == null || !partie.GetComponent<Collider>().enabled, Is.True, "une forme a une collision");
+            }
+
+            Assert.That(Cible.Toutes, Does.Contain(boss), "le corps du boss n'est pas une cible");
+            float recu = -1;
+            boss.UnCoupEstRecu += d => recu = d;
+            boss.Encaisser(null, 12.5f, true);
+            Assert.That(recu, Is.EqualTo(12.5f), "le coup du héros n'est pas passé au contrôle du boss");
+            Assert.That(boss.Eclaire, Is.True, "le boss touché ne s'éclaire pas");
+
+            boss.Montrer(false);
+            recu = -1;
+            Assert.That(boss.Touchable, Is.False);
+            Assert.That(corps.enabled, Is.False, "caché, le corps arrête encore");
+            boss.Encaisser(null, 12.5f, true);
+            Assert.That(recu, Is.EqualTo(-1f), "caché, le boss reçoit encore des coups");
+        }
+
+        // Le fichier de boss du jeu se lit par le cœur avec les sections du morceau du boss et les attaques que le boss sait
+        // dessiner, et dit ce que dit le fichier d'essai du cœur : ses attaques, son renvoi, son étourdissement, ses phases.
+        [Test]
+        public void LeFichierDuBossDuJeuSeLitEtEgaleLeFichierDEssai()
+        {
+            var fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(CHEMIN_DU_FICHIER_DU_BOSS);
+            Assert.That(fichier, Is.Not.Null, "le fichier de boss du jeu n'est pas à " + CHEMIN_DU_FICHIER_DU_BOSS);
+            var morceau = AssetDatabase.LoadAssetAtPath<ReglagesDuMorceauEnSections>(SectionsEnSceneTests.CHEMIN_DU_BOSS);
+            Assert.That(morceau, Is.Not.Null, "le morceau du boss n'est pas à " + SectionsEnSceneTests.CHEMIN_DU_BOSS);
+            var sections = morceau.sections.Select(s => s.nom).ToList();
+            var jeu = PlanDuBoss.Lire(fichier.text, sections, CatalogueLivre().boss.NomsDesAttaques());
+
+            string essai = System.IO.Path.Combine(Application.dataPath, "..", "..", "coeur", "boss", "essai.txt");
+            var reference = PlanDuBoss.LireFichier(essai);
+            Assert.That(jeu.Attaques.Select(a => (a.Nom, a.Annonce)), Is.EqualTo(reference.Attaques.Select(a => (a.Nom, a.Annonce))));
+            Assert.That(jeu.Renvoi, Is.EqualTo(reference.Renvoi));
+            Assert.That(jeu.Etourdissement, Is.EqualTo(reference.Etourdissement));
+            Assert.That(jeu.Phases.Select(p => p.Section + " " + p.Vie + " " + p.Cycle + " " + string.Join(" ", p.Coups)),
+                Is.EqualTo(reference.Phases.Select(p => p.Section + " " + p.Vie + " " + p.Cycle + " " + string.Join(" ", p.Coups))));
+            Assert.That(jeu.Phases.Select(p => p.Section), Is.EqualTo(sections), "les phases ne suivent pas les sections du morceau, dans leur ordre");
+            Assert.That(() => PlanDuBoss.Lire(fichier.text, sections, new[] { "frappe", "onde" }), Throws.TypeOf<BossRefuse>(),
+                "un boss qui ne sait pas dessiner la salve accepte quand même le fichier");
+        }
+
         // Un héros d'essai et un morceau posés loin de l'arène, pour fabriquer des ennemis qui les visent.
         (ControleDuHeros heros, HorlogeDuMorceau horloge) PoserLeHerosEtLeMorceau()
         {
@@ -448,6 +569,8 @@ namespace Larsen.Tests
         [TestCase("contact")]
         [TestCase("tireur")]
         [TestCase("lourd")]
+        [TestCase("rodeur")]
+        [TestCase("mortier")]
         public void LeCatalogueFabriqueUnEnnemiCompletDeChaqueType(string type)
         {
             var catalogue = CatalogueLivre();
@@ -505,6 +628,8 @@ namespace Larsen.Tests
         [TestCase("contact")]
         [TestCase("tireur")]
         [TestCase("lourd")]
+        [TestCase("rodeur")]
+        [TestCase("mortier")]
         public void ChaqueTypeEstEntierementRegle(string type)
         {
             var asset = CatalogueLivre().Trouver(type);

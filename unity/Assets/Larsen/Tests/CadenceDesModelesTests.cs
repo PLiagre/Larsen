@@ -1,0 +1,117 @@
+using System.Collections.Generic;
+using System.Linq;
+using Larsen.Coeur;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+namespace Larsen.Tests
+{
+    // Garde ce que juge la mesure de la cadence (`MesureDeLaCadence`), en fonctions pures :
+    //   - le nombre de corps se lit dans les douze fichiers de salle de la run : le plus grand nombre d'ennemis qu'une
+    //     salle peut avoir en vie ensemble, plus le héros. Aucune salle de la run n'a de vague qui ne parte que par
+    //     `restants` : la plus chargée met donc tous ses ennemis en vie ensemble, ce que le test dérive des fichiers ;
+    //   - une vague qui ne part que par `restants` est bornée par ce nombre ;
+    //   - le jugement des durées d'images : un échantillon vide, un seuil de 10 000 images par seconde et une part tenue
+    //     sous le seuil échouent ; des images tenues passent.
+    public class CadenceDesModelesTests
+    {
+        const int SALLES_DE_LA_RUN = 12;
+
+        static ReglagesDeLAffichage ReglagesLivres()
+        {
+            var reglages = AssetDatabase.LoadAssetAtPath<ReglagesDeLAffichage>(MesureDeLaCadence.REGLAGES_LIVRES);
+            Assert.That(reglages, Is.Not.Null, "les réglages de l'affichage ne sont pas à " + MesureDeLaCadence.REGLAGES_LIVRES);
+            return reglages;
+        }
+
+        [Test]
+        public void LesDouzeSallesDeLaRunDonnentLeNombreDeCorps()
+        {
+            var salles = MesureDeLaCadence.SallesDeLaRun();
+            Assert.That(salles, Has.Count.EqualTo(SALLES_DE_LA_RUN), "la run n'a pas douze salles dans " + MesureDeLaCadence.DOSSIER_DES_SALLES);
+            // Chaque vague de la run part par ses temps (docs/REGLES.md, « Les douze salles de la run ») : tous les ennemis
+            // d'une salle peuvent être en vie ensemble.
+            Assert.That(salles.SelectMany(s => s.Vagues).All(v => v.TempsApres >= 0), Is.True, "une vague de la run ne part que par restants : le compte attendu ne se dérive plus ainsi");
+            int attendu = salles.Max(s => s.NombreDEnnemis) + 1;
+            Assert.That(attendu, Is.GreaterThan(1), "aucun ennemi dans la run : le contrôle ne prouve rien");
+            Assert.That(MesureDeLaCadence.CorpsDeLaRun(), Is.EqualTo(attendu));
+            TestContext.Out.WriteLine("corps de la mesure : " + attendu);
+        }
+
+        [Test]
+        public void UneVagueQuiNePartQueParRestantsEstBornee()
+        {
+            // 5 ennemis, puis 3 quand il en reste au plus 1 : jamais plus de 4 ensemble.
+            var bornee = Salle.Lire("vague apres 4 : contact contact contact contact contact\nvague restants 1 : lourd lourd tireur\n");
+            Assert.That(MesureDeLaCadence.EnnemisEnVieEnsemble(bornee), Is.EqualTo(5));
+            var montee = Salle.Lire("vague apres 4 : contact contact\nvague restants 1 : lourd lourd tireur\n");
+            Assert.That(MesureDeLaCadence.EnnemisEnVieEnsemble(montee), Is.EqualTo(4));
+            // Avec ses temps en plus, elle peut partir sur tous les vivants.
+            var parSesTemps = Salle.Lire("vague apres 4 : contact contact\nvague apres 8 restants 1 : lourd lourd tireur\n");
+            Assert.That(MesureDeLaCadence.EnnemisEnVieEnsemble(parSesTemps), Is.EqualTo(5));
+            // Une vague à restants 0 sur une première vague de 3 : 3, puis 2 seuls.
+            var vide = Salle.Lire("vague apres 2 : contact contact contact\nvague restants 0 : lourd tireur\n");
+            Assert.That(MesureDeLaCadence.EnnemisEnVieEnsemble(vide), Is.EqualTo(3));
+            Assert.That(MesureDeLaCadence.EnnemisDeLaSalleLaPlusChargee(new[] { bornee, montee, vide }), Is.EqualTo(5));
+            Assert.That(MesureDeLaCadence.EnnemisDeLaSalleLaPlusChargee(new Salle[0]), Is.EqualTo(-1));
+        }
+
+        static List<double> Images(int nombre, double duree) => Enumerable.Repeat(duree, nombre).ToList();
+
+        [Test]
+        public void DesImagesTenuesPassent()
+        {
+            var r = ReglagesLivres();
+            Assert.That(r.imagesParSecondeAuMoins, Is.EqualTo(60));
+            var jugement = MesureDeLaCadence.Juger(Images(1000, 1.0 / 120), r.imagesParSecondeAuMoins, r.partDesImagesTenues);
+            Assert.That(jugement.fautes, Is.Empty, string.Join("\n", jugement.fautes));
+            Assert.That(jugement.part, Is.EqualTo(1));
+
+            // Une image de 1/60 s tient 60 images par seconde : la borne est comprise.
+            Assert.That(MesureDeLaCadence.Juger(Images(10, 1.0 / 60), 60, 0.99f).Tenu, Is.True);
+        }
+
+        [Test]
+        public void UnEchantillonVideEchoue()
+        {
+            var r = ReglagesLivres();
+            Assert.That(MesureDeLaCadence.Juger(new List<double>(), r.imagesParSecondeAuMoins, r.partDesImagesTenues).fautes, Has.Some.Contains("aucune image"));
+            Assert.That(MesureDeLaCadence.Juger(null, r.imagesParSecondeAuMoins, r.partDesImagesTenues).Tenu, Is.False);
+            Assert.That(MesureDeLaCadence.Juger(Images(10, 0.001), 0, r.partDesImagesTenues).Tenu, Is.False, "un seuil de 0 passe");
+        }
+
+        [Test]
+        public void UnSeuilDeDixMilleImagesParSecondeEchoue()
+        {
+            var faux = Object.Instantiate(ReglagesLivres());
+            try
+            {
+                faux.imagesParSecondeAuMoins = 10000;
+                // Des images à 1000 par seconde, bien au-dessus de 60, ne tiennent pas 10 000.
+                var jugement = MesureDeLaCadence.Juger(Images(1000, 0.001), faux.imagesParSecondeAuMoins, faux.partDesImagesTenues);
+                Assert.That(jugement.Tenu, Is.False);
+                Assert.That(jugement.part, Is.EqualTo(0));
+            }
+            finally
+            {
+                Object.DestroyImmediate(faux);
+            }
+        }
+
+        [Test]
+        public void UnePartTenueSousLeSeuilEchoue()
+        {
+            var r = ReglagesLivres();
+            // 98 images tenues sur 100, quand il en faut 99.
+            var durees = Images(98, 1.0 / 90).Concat(Images(2, 1.0 / 30)).ToList();
+            var jugement = MesureDeLaCadence.Juger(durees, r.imagesParSecondeAuMoins, r.partDesImagesTenues);
+            Assert.That(jugement.Tenu, Is.False, "98 images sur 100 passent un seuil de " + r.partDesImagesTenues);
+            Assert.That(jugement.tenues, Is.EqualTo(98));
+            Assert.That(jugement.fautes, Has.Count.EqualTo(1).And.Some.Contains("98 %"));
+
+            var tenu = Images(99, 1.0 / 90).Concat(Images(1, 1.0 / 30)).ToList();
+            Assert.That(MesureDeLaCadence.Juger(tenu, r.imagesParSecondeAuMoins, r.partDesImagesTenues).Tenu, Is.True, "99 images sur 100 ne passent pas");
+        }
+    }
+}

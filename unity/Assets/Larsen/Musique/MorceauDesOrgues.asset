@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2d077bea922b484e9e919314d2a176c3, type: 3}
+  m_Name: MorceauDesOrgues
+  m_EditorClassIdentifier:
+  tempo: 100
+  tempsParMesure: 4
+  mesuresParSection: 4
+  graineDuBruit: 4049
+  dureeDeLaGrosseCaisse: 0.3
+  frequenceDeDepartDeLaGrosseCaisse: 120
+  frequenceDArriveeDeLaGrosseCaisse: 38
+  volumeDeLaGrosseCaisse: 0.3
+  dureeDeLaCaisseClaire: 0.25
+  volumeDeLaCaisseClaire: 0.12
+  dureeDuCharleston: 0.05
+  volumeDuCharleston: 0.05
+  rapportDuChant: 2
+  dureeDuChant: 1.8
+  volumeDuChant: 0.08
+  rapportDeLaBasse: 1
+  dureeDeLaBasse: 0.28
+  volumeDeLaBasse: 0.17
+  rapportDesGuitares: 2
+  rapportsDeLAccord:
+  - 1
+  - 1.189
+  - 1.5
+  dureeDesGuitares: 0.55
+  saturationDesGuitares: 6
+  volumeDesGuitares: 0.12
+  rapportsDesChoeurs:
+  - 4
+  - 4.757
+  - 6
+  dureeDesChoeurs: 2.2
+  volumeDesChoeurs: 0.1
+  sections:
+  - nom: orgues
+    grosseCaisse: x.....x.
+    caisseClaire: '....x...'
+    charleston: x.x.x.x.
+    fondamentales:
+    - 36.708
+    - 32.703
+    - 41.203
+    - 30.868

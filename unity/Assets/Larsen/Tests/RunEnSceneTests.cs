@@ -16,17 +16,28 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // La run en scène, loin de l'arène : un vrai héros, son morceau sur une horloge audio posée par le test, son combo et
-    // ce qu'il porte, une salle à deux portes, le butin du seuil, la relance et la run, reliée au fichier de run du jeu et
-    // aux douze salles livrées. Les ennemis sont abattus par le test, chacun à l'image qui suit son entrée.
-    //   - Le fichier de run du jeu reprend les chiffres du fichier d'essai du cœur et nomme les douze salles livrées.
-    //   - Une run jouée traverse les douze salles et les deux haltes dans l'ordre que le cœur tire pour la graine lue à
-    //     l'entrée dans le cercle, chaque salle jouant son fichier, puis finit. Une run du cœur, menée à côté sur la même
-    //     graine avec les mêmes choix, en donne la référence : mêmes salles, mêmes portes, même objet, même bourse, même
-    //     récit. Les deux portes promettent deux récompenses différentes, et la salle nettoyée donne ce que promettait la
-    //     porte prise : l'objet de l'emplacement, ou le cuivre en plus, à l'image du nettoyage.
+    // ce qu'il porte, une salle à deux portes, le butin du seuil, la relance, le boss du jeu et la run, reliée au fichier de
+    // run du jeu, aux vingt-quatre salles livrées, aux places des deux lieux et au boss. Les ennemis sont abattus par le
+    // test, chacun à l'image qui suit son entrée ; chaque part du boss est vidée d'un coup à l'image où sa phase entre. La
+    // run se joue à la fonderie, le seul lieu du fichier du jeu.
+    //   - Le fichier de run complet, gardé hors du build, reprend les lieux et les chiffres du fichier d'essai à lieux du
+    //     cœur, contraintes et lignes de butin comprises, nomme les vingt-quatre salles livrées, le premier boss à la
+    //     fonderie et le sonneur aux Orgues. Le fichier de run du jeu n'en garde que la fonderie, ses séries et son boss,
+    //     avec les mêmes chiffres. Sans boss qui se joue, avec un boss d'un autre nom, ou (sur le fichier complet) avec un
+    //     lieu dont le boss n'est pas relié, le fichier est refusé. Le tableau de ses contraintes et de son butin dans
+    //     docs/REGLES.md lui est égal.
+    //   - Une run jouée traverse les douze salles et les trois haltes dans l'ordre que le cœur tire pour la graine lue à
+    //     l'entrée dans le cercle, chaque salle jouant son fichier, puis le boss, puis finit. Une run du cœur, menée à côté
+    //     sur la même graine avec les mêmes choix, en donne la référence : mêmes salles, mêmes portes, même objet, même
+    //     bourse, même récit. Les deux portes promettent deux récompenses différentes, et la salle nettoyée donne ce que
+    //     promettait la porte prise : l'objet de l'emplacement, ou le cuivre en plus, à l'image du nettoyage. À chaque
+    //     halte, le héros entre la vie pleine et achète à l'étal, le moins cher d'abord, tant que sa bourse le permet, et la
+    //     run du cœur fait les mêmes achats. Seule la troisième halte a la porte « boss », et elle n'a qu'elle.
     //   - La porte franchie garde la vie, l'ultime, le combo, l'équipement et la bourse, et ouvre la salle suivante sur le
-    //     temps qui suit, sans cercle. La mort ramène à la première salle en attente, cases et bourse vides, et la run
-    //     suivante part sur une graine neuve.
+    //     temps qui suit, sans cercle. La porte du boss les garde aussi, change de morceau et engage le boss, le plafond
+    //     des couches restant celui de l'équipement. La mort ramène à la première salle en attente, cases et bourse vides,
+    //     et la run suivante part sur une graine neuve ; après un achat à la halte, elle vide aussi l'objet acheté ; au
+    //     boss, la run du cœur meurt et la suivante repart sur le morceau des salles.
     //   - Un fichier de run sans salle, ou qui nomme une salle qu'aucun fichier ne porte, est refusé : la run ne part pas.
     //   - Le bandeau relié à la run dit son rang et son état de l'attente à la halte, et le panneau des commandes ne laisse
     //     que le rappel une fois la run partie.
@@ -34,452 +45,248 @@ namespace Larsen.Tests
     //     la bourse à l'image où la salle est nettoyée (une note sonne à chaque gain, pas aux images suivantes), et
     //     « 0 cuivre » après la mort. Il est à droite des cases, à leur hauteur, sans les toucher ; sa toile ne reçoit
     //     aucune entrée et passe sous la pause et l'écran de mort.
-    //   - La durée de la run est celle de l'horloge audio, pauses retirées, au temps près, et s'arrête à la fin.
+    //   - La durée de la run est celle de l'horloge audio, pauses retirées, au temps près, et s'arrête à la fin ; de part et
+    //     d'autre du changement de morceau, elle égale les échantillons joués moins ceux passés combat suspendu, à
+    //     l'échantillon près.
     //   - Les mots des portes, reliés à la run, à la salle et à une caméra posée au-dessus de la salle, disent à chaque
     //     salle nettoyée et à chaque halte exactement le mot de chaque porte proposée (« cuivre », le nom d'un emplacement,
-    //     « halte » après la quatrième salle, « fin » après la douzième) ; ils se taisent en combat, la pause ouverte, le
-    //     héros tombé, la caméra tournée ailleurs, la run finie et après la mort.
-    //   - L'écran de fin s'ouvre à la dernière porte et pas avant, dit les douze salles, la durée de l'horloge (pause
+    //     « halte » après la quatrième, la huitième et la douzième salle, « boss » à la troisième halte) ; ils se taisent en
+    //     combat, la pause ouverte, le héros tombé, la caméra tournée ailleurs, la run finie et après la mort.
+    //   - L'écran de fin s'ouvre à la chute du boss et pas avant, dit les douze salles, la durée de l'horloge (pause
     //     retirée) et le meilleur combo ; son geste, après le délai, ramène la première salle en attente, les cases et la
-    //     bourse vides, puis une nouvelle run part sur une graine neuve. Ce geste, par les vraies entrées, ne fait ni dasher
-    //     ni frapper le héros. Le bandeau et le panneau des commandes se taisent sous lui.
-    public class RunEnSceneTests : InputTestFixture
+    //     bourse vides et le morceau des salles, puis une nouvelle run part sur une graine neuve. Ce geste, par les vraies
+    //     entrées, ne fait ni dasher ni frapper le héros. Le bandeau et le panneau des commandes se taisent sous lui.
+    public class RunEnSceneTests : RunEnSceneEnEssai
     {
-        public const string CHEMIN_DE_LA_RUN = "Assets/Larsen/Run/RunDuJeu.txt";
-        public const string DOSSIER_DES_SALLES = "Assets/Larsen/Salles/Run";
-        public const string CHEMIN_DES_REGLAGES_DE_LA_RUN = "Assets/Larsen/Run/ReglagesDeLaRun.asset";
-        static readonly Vector3 AILLEURS = new Vector3(-900, 0, 900);
-        static readonly string[] ENTREES = { "nord-est", "nord-ouest", "sud-est", "sud-ouest" };
-        const int FREQUENCE = 48000;
-        // Le temps du morceau au milieu duquel le héros entre dans le cercle : la première salle s'ouvre au temps suivant.
-        const int TEMPS_DE_L_ENTREE = 8;
-        // Une image tous les quarts de temps.
-        const double PAS = 0.25;
-        // Le plus de temps qu'une salle peut durer avant que le test la dise bloquée : ses vagues partent au plus tard au
-        // temps 64 après son ouverture.
-        const int TEMPS_MAX_PAR_SALLE = 200;
-        // Les temps qu'une pause dure, et ceux qu'on reste dans une halte.
-        const int TEMPS_DE_PAUSE = 40;
-        const int TEMPS_A_LA_HALTE = 2;
-        // Les gestes justes qui font monter le combo et charger l'ultime avant de passer une porte.
-        const int GESTES = 3;
-        const string HALTE = "halte";
-        // La taille de l'écran sur lequel les mots se placent.
-        const int LARGEUR_DE_L_ECRAN = 1600, HAUTEUR_DE_L_ECRAN = 900;
-        const float IMAGE_S = 1f / 60f;
-        static readonly string[] NOMS_DES_SALLES = Enumerable.Range(1, 3).SelectMany(s => Enumerable.Range(1, 4).Select(r => "serie-" + s + "-salle-" + r)).ToArray();
-
-        sealed class SourceAudioPosee : ISourceAudio
-        {
-            public double TempsDsp { get; set; }
-            public int Frequence => FREQUENCE;
-        }
-
-        // Une source qui ne joue rien : l'horloge ne se recale pas sur elle.
-        sealed class SortieMuette : ISortieDuMorceau
-        {
-            public long Position => 0;
-            public bool Joue => false;
-            public void Programmer(AudioClip clip, double depart) { }
-            public void Arreter() { }
-        }
-
-        ReglagesDuHeros reglages;
-        ReglagesDuTemps temps;
-        ReglagesDesCouches couches;
-        ReglagesDeLaSalle reglagesDeLaSalle;
-        ReglagesDuButin reglagesDuButin;
-        ReglagesDeLaRun reglagesDeLaRun;
-        ControleDuHeros controle;
-        HorlogeDuMorceau horloge;
-        ComboDuHeros combo;
-        EquipementDuHeros equipement;
-        ControleDeLaSalle salle;
-        Porte porte;
-        Porte secondePorte;
-        ButinDuSeuil seuil;
-        EmplacementsDuHeros cases;
-        BourseDuHeros bourse;
-        Relance relance;
-        ControleDeLaRun run;
-        MotsDesPortes mots;
-        EcranDeFin fin;
-        Camera vue;
-        SourceAudioPosee source;
-        double atteint;
-        readonly List<Object> aDetruire = new List<Object>();
-
-        double DureeDUnTemps => 60.0 / temps.tempo;
-        Butin Butin => equipement.Butin;
-
-        // Les douze fichiers de salle livrés, dans l'ordre de leur nom.
-        public static TextAsset[] SallesLivrees()
-        {
-            var dossier = Path.Combine(Application.dataPath, "Larsen", "Salles", "Run");
-            Assert.That(Directory.Exists(dossier), Is.True, "le dossier des salles de la run est introuvable : " + dossier);
-            return Directory.GetFiles(dossier, "*.txt").OrderBy(f => f, StringComparer.Ordinal)
-                .Select(f => AssetDatabase.LoadAssetAtPath<TextAsset>(DOSSIER_DES_SALLES + "/" + Path.GetFileName(f))).ToArray();
-        }
-
-        public override void Setup()
-        {
-            base.Setup();
-            reglages = HerosTests.ReglageLivre();
-            temps = HorlogeDuMorceauTests.ReglagesLivres();
-            couches = CouchesEnSceneTests.CouchesLivrees();
-            reglagesDeLaSalle = SalleEnSceneTests.ReglagesLivres();
-            aDetruire.AddRange(new Object[] { reglages, temps, couches, reglagesDeLaSalle });
-            reglagesDuButin = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
-            Assert.That(reglagesDuButin, Is.Not.Null);
-            reglagesDeLaRun = AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(CHEMIN_DES_REGLAGES_DE_LA_RUN);
-            Assert.That(reglagesDeLaRun, Is.Not.Null, "les réglages de la run ne sont pas à " + CHEMIN_DES_REGLAGES_DE_LA_RUN);
-
-            controle = Poser(new GameObject("Héros d'essai")).AddComponent<ControleDuHeros>();
-            controle.reglages = reglages;
-            controle.Placer(AILLEURS + Vector3.up);
-
-            horloge = Poser(new GameObject("Morceau d'essai", typeof(AudioSource))).AddComponent<HorlogeDuMorceau>();
-            horloge.reglages = temps;
-            horloge.couches = couches;
-            horloge.UtiliserLesPreferences(new PreferencesDuTemps(temps, null));
-            horloge.FabriqueDesSorties = (c, audio) => new SortieMuette();
-            source = new SourceAudioPosee { TempsDsp = 10 };
-            Assert.That(horloge.Demarrer(source), Is.True);
-            controle.horloge = horloge;
-
-            equipement = Poser(new GameObject("Équipement d'essai")).AddComponent<EquipementDuHeros>();
-            equipement.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
-            Assert.That(equipement.Preparer(), Is.True, "le fichier d'objets du jeu est refusé : " + equipement.Refus);
-
-            combo = Poser(new GameObject("Combo d'essai")).AddComponent<ComboDuHeros>();
-            combo.heros = controle;
-            combo.horloge = horloge;
-            combo.reglages = couches;
-            combo.equipement = equipement;
-            combo.Brancher();
-
-            PoserLaSalle();
-
-            seuil = Poser(new GameObject("Seuil d'essai")).AddComponent<ButinDuSeuil>();
-            seuil.reglages = reglagesDuButin;
-            seuil.equipement = equipement;
-            seuil.salle = salle;
-            seuil.heros = controle;
-            seuil.horloge = horloge;
-            seuil.matiere = salle.matiereDuCercle;
-            salle.seuil = seuil;
-
-            run = Poser(new GameObject("Run d'essai")).AddComponent<ControleDeLaRun>();
-            run.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(CHEMIN_DE_LA_RUN);
-            Assert.That(run.fichier, Is.Not.Null, "le fichier de run du jeu n'est pas à " + CHEMIN_DE_LA_RUN);
-            run.salles = SallesLivrees();
-            run.salle = salle;
-            run.heros = controle;
-            run.horloge = horloge;
-            run.equipement = equipement;
-            run.seuil = seuil;
-            run.reglages = reglagesDeLaRun;
-            run.Brancher();
-
-            cases = Poser(new GameObject("Cases d'essai")).AddComponent<EmplacementsDuHeros>();
-            cases.equipement = equipement;
-            cases.reglages = reglagesDuButin;
-            cases.combo = combo;
-
-            bourse = Poser(new GameObject("Bourse d'essai")).AddComponent<BourseDuHeros>();
-            bourse.reglages = reglagesDeLaRun;
-            bourse.run = run;
-            bourse.cases = cases;
-            bourse.horloge = horloge;
-            bourse.Brancher();
-
-            relance = Poser(new GameObject("Relance d'essai")).AddComponent<Relance>();
-            relance.heros = controle;
-            relance.salle = salle;
-            relance.combo = combo;
-            relance.equipement = equipement;
-            relance.seuil = seuil;
-            relance.run = run;
-            relance.Brancher();
-
-            // La caméra des mots : au-dessus de la salle d'essai, tournée vers ses portes.
-            vue = Poser(new GameObject("Caméra d'essai")).AddComponent<Camera>();
-            vue.transform.position = AILLEURS + new Vector3(0, 12, 2);
-            vue.transform.LookAt(AILLEURS + new Vector3(0, 0.5f, 10));
-
-            mots = Poser(new GameObject("Mots d'essai")).AddComponent<MotsDesPortes>();
-            mots.reglages = reglagesDeLaRun;
-            mots.run = run;
-            mots.salle = salle;
-            mots.heros = controle;
-            mots.vue = vue;
-
-            fin = Poser(new GameObject("Écran de fin d'essai")).AddComponent<EcranDeFin>();
-            fin.horloge = horloge;
-            fin.heros = controle;
-            fin.combo = combo;
-            fin.relance = relance;
-            fin.run = run;
-
-            Physics.SyncTransforms();
-            Image(TEMPS_DE_L_ENTREE - 1);
-        }
-
-        public override void TearDown()
-        {
-            foreach (var objet in aDetruire)
-                if (objet != null) Object.DestroyImmediate(objet);
-            aDetruire.Clear();
-            base.TearDown();
-        }
-
-        GameObject Poser(GameObject objet)
-        {
-            aDetruire.Add(objet);
-            return objet;
-        }
-
-        // La salle d'essai : son cercle de départ à l'écart du héros, quatre entrées aux coins, deux portes au nord, de part
-        // et d'autre du milieu.
-        void PoserLaSalle()
-        {
-            var objet = Poser(new GameObject("Salle d'essai"));
-            objet.transform.position = AILLEURS;
-            salle = objet.AddComponent<ControleDeLaSalle>();
-            salle.reglages = reglagesDeLaSalle;
-            salle.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Larsen/Salles/SalleDuJeu.txt");
-            salle.catalogue = TroisEnnemisTests.CatalogueLivre();
-            salle.heros = controle;
-            salle.horloge = horloge;
-            salle.matiereDuCercle = AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Anneau.mat");
-            salle.matiereDesEntrees = AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Repere.mat");
-
-            var depart = new GameObject("Départ");
-            depart.transform.SetParent(objet.transform, false);
-            depart.transform.localPosition = new Vector3(3.5f, 0, -3.5f);
-            salle.depart = depart.transform;
-
-            var coins = new[] { new Vector3(7, 0, 7), new Vector3(-7, 0, 7), new Vector3(7, 0, -7), new Vector3(-7, 0, -7) };
-            salle.entrees = new Transform[ENTREES.Length];
-            for (int i = 0; i < ENTREES.Length; i++)
-            {
-                var entree = new GameObject(ENTREES[i]);
-                entree.transform.SetParent(objet.transform, false);
-                entree.transform.localPosition = coins[i];
-                salle.entrees[i] = entree.transform;
-            }
-
-            porte = PoserUnePorte("Porte d'essai", -2.5f);
-            secondePorte = PoserUnePorte("Seconde porte d'essai", 2.5f);
-            salle.porte = porte;
-            salle.secondePorte = secondePorte;
-        }
-
-        Porte PoserUnePorte(string nom, float x)
-        {
-            var battant = Poser(GameObject.CreatePrimitive(PrimitiveType.Cube));
-            battant.name = nom;
-            battant.transform.position = AILLEURS + new Vector3(x, 0.5f, 10);
-            battant.transform.localScale = new Vector3(3, 1, 0.5f);
-            return battant.AddComponent<Porte>();
-        }
-
-        // Pose l'horloge audio au temps `t` du morceau, puis joue une image : le combo, la salle, la run.
-        void Image(double t)
-        {
-            atteint = t;
-            source.TempsDsp = horloge.Depart + t * DureeDUnTemps;
-            combo.Actualiser();
-            salle.Actualiser();
-            run.Actualiser();
-            cases.Actualiser();
-            bourse.Actualiser();
-            mots.Actualiser(LARGEUR_DE_L_ECRAN, HAUTEUR_DE_L_ECRAN);
-            fin.Avancer(0, false, false);
-        }
-
-        // Joue une image tous les quarts de temps, du temps `de` au temps `a`.
-        void Jouer(double de, double a)
-        {
-            for (double t = de; t <= a; t += PAS) Image(t);
-        }
-
-        // Le héros entre dans le cercle au milieu du temps `temps` : la run part, et sa première salle s'ouvre au temps suivant.
-        void EntrerDansLeCercle(double temps)
-        {
-            controle.Placer(salle.depart.position + Vector3.up);
-            Physics.SyncTransforms();
-            Image(temps + 0.5);
-            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "le héros dans le cercle ne lance pas la première salle");
-        }
-
-        void Abattre(ControleDeLEnnemi ennemi) => ennemi.Encaisser(reglages, ennemi.reglages.pointsDeVie);
-
-        // Joue la salle en cours image par image, chaque ennemi abattu à l'image qui suit son entrée, jusqu'à l'image qui
-        // la nettoie. Rend les ennemis abattus et le cuivre que la bourse a gagné à cette image ; avant elle, la bourse ne
-        // bouge pas.
-        (int abattus, int gain) Nettoyer()
-        {
-            int abattus = 0;
-            double fin = atteint + TEMPS_MAX_PAR_SALLE;
-            while (true)
-            {
-                Assert.That(atteint, Is.LessThan(fin), "la salle " + salle.fichier.name + " ne se nettoie pas");
-                foreach (var ennemi in salle.Ennemis.ToList())
-                {
-                    Abattre(ennemi);
-                    abattus++;
-                }
-                int avant = run.Cuivre;
-                int notes = bourse.NotesJouees;
-                Assert.That(seuil.Pose, Is.False, "un objet est posé avant que la salle soit nettoyée");
-                Image(atteint + PAS);
-                if (salle.Etat == EtatDeLaSalle.Nettoyee) return (abattus, run.Cuivre - avant);
-                Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat));
-                Assert.That(run.Cuivre, Is.EqualTo(avant), "la bourse gagne avant que la salle soit nettoyée");
-                Assert.That(bourse.NotesJouees, Is.EqualTo(notes), "une note sonne avant que la salle soit nettoyée");
-                Assert.That(bourse.Ecrit, Is.EqualTo(avant + " cuivre"), "le compteur bouge avant que la salle soit nettoyée");
-            }
-        }
-
-        // Le héros va sur le seuil et équipe l'objet posé.
-        void EquiperAuSeuil()
-        {
-            controle.Placer(seuil.Seuil + Vector3.up);
-            Physics.SyncTransforms();
-            Assert.That(seuil.Equiper(), Is.True, "le héros sur le seuil n'équipe pas l'objet");
-        }
-
-        // Le héros passe la porte `indice` (0 la première, 1 la seconde), à l'image suivante.
-        void Franchir(int indice)
-        {
-            var cible = indice == 0 ? porte : secondePorte;
-            Assert.That(cible.Ouverte, Is.True, "la porte " + indice + " est fermée : le héros ne peut pas la passer");
-            controle.Placer(cible.transform.position + Vector3.forward * 1.5f);
-            Physics.SyncTransforms();
-            Image(atteint + PAS);
-        }
-
-        // `n` parades pressées chacune pile sur un temps, à partir du temps `premier` : le héros ne quitte pas sa place.
-        void GestesJustes(int n, long premier)
-        {
-            for (int i = 0; i < n; i++)
-            {
-                Image(premier + i);
-                Assert.That(controle.Commander(ActionDuHeros.Parade), Is.True, "la parade ne part pas");
-                for (int pas = 0; pas < 2000 && controle.Automate.Etat != EtatDuHeros.Libre; pas++) controle.Avancer(0.01f);
-                Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre), "le héros ne redevient pas libre");
-            }
-        }
-
-        // Le temps de combat sur lequel la salle lancée à l'image `t` doit s'ouvrir : celui qui suit le temps de `t`.
-        long OuvertureApres(double t) => (long)Math.Floor(t) + 1 - salle.TempsSuspendus;
-
-        // Les ennemis que le cœur lit dans le fichier de la salle `nom`.
-        int EnnemisDuFichier(string nom)
-        {
-            var fichier = run.salles.First(f => f.name == nom);
-            return Salle.Lire(fichier.text).Vagues.Sum(v => v.Ennemis.Count());
-        }
-
-        // Les portes de la salle : celles que la run propose, ouvertes une à une, et deux portes ne promettent jamais la
-        // même chose.
-        void LesPortesSontCellesDe(Run reference, string ou)
-        {
-            Assert.That(run.Run.Portes.Select(p => p.ToString()), Is.EqualTo(reference.Portes.Select(p => p.ToString())), "les portes ne sont pas celles du cœur, " + ou);
-            Assert.That(porte.Ouverte, Is.EqualTo(reference.Portes.Count >= 1), "la première porte, " + ou);
-            Assert.That(secondePorte.Ouverte, Is.EqualTo(reference.Portes.Count >= 2), "la seconde porte ne suit pas le nombre de portes proposées, " + ou);
-            // Une transformée sans enfant se compare à une autre comme une collection vide : on cherche celle-là, et pas une autre.
-            Assert.That(salle.PointsAReperer.Contains(porte.transform), Is.True, "la porte ouverte n'est pas repérée au bord de l'écran, " + ou);
-            Assert.That(salle.PointsAReperer.Contains(secondePorte.transform), Is.EqualTo(reference.Portes.Count >= 2), "la seconde porte n'est pas repérée quand elle est ouverte, " + ou);
-            if (reference.Portes.Count == 2)
-                Assert.That(reference.Portes[0].ToString(), Is.Not.EqualTo(reference.Portes[1].ToString()), "deux portes promettent la même récompense, " + ou);
-        }
-
-        // La porte que le test prend : tour à tour celle du cuivre et celle d'un objet, quand la run les propose ; sinon la
-        // dernière, pour passer aussi par la seconde porte.
-        static int Choisir(IReadOnlyList<PorteDeRun> portes, int choix)
-        {
-            var voulue = choix % 2 == 0 ? NatureDeRecompense.Cuivre : NatureDeRecompense.Objet;
-            for (int i = 0; i < portes.Count; i++)
-                if (portes[i].Recompense.HasValue && portes[i].Recompense.Value.Nature == voulue) return i;
-            return portes.Count - 1;
-        }
-
-        // Le mot que dit une porte de la run, écrit à part de `MotsDesPortes.Mot` : « halte », « fin », « cuivre », ou le nom
-        // de l'emplacement de l'objet promis.
-        static string MotAttendu(PorteDeRun porte)
-        {
-            if (porte.Destination == DestinationDePorte.Halte) return "halte";
-            if (porte.Destination == DestinationDePorte.Fin) return "fin";
-            var promesse = porte.Recompense.Value;
-            return promesse.Nature == NatureDeRecompense.Cuivre ? "cuivre" : promesse.Emplacement;
-        }
-
-        // Joue la run partie jusqu'à sa fin, une salle ou une halte après l'autre : la salle nettoyée, l'objet équipé, puis
-        // `aLaPorte` à l'image où les portes sont ouvertes, avant que le héros en passe une. Le héros passe tour à tour la
-        // porte du cuivre et celle d'un objet.
-        void JouerLaRunJusquALaFin(Action<string> aLaPorte)
-        {
-            int choix = 0;
-            while (!run.Finie)
-            {
-                string ou;
-                if (run.Run.Etat == EtatDeRun.EnSalle)
-                {
-                    ou = "salle " + run.NumeroDeLaSalle;
-                    Assert.That(mots.Mots, Is.Empty, "un mot se montre pendant le combat, " + ou);
-                    Nettoyer();
-                    if (seuil.AuSol != null) EquiperAuSeuil();
-                }
-                else
-                {
-                    ou = "halte après la salle " + run.NumeroDeLaSalle;
-                    Jouer(atteint + PAS, atteint + TEMPS_A_LA_HALTE);
-                }
-                aLaPorte(ou);
-                Franchir(Choisir(run.Run.Portes, choix++));
-            }
-        }
-
-        // Mène la run du cœur jusqu'à sa fin sans jouer ses salles : chaque salle nettoyée, la dernière porte prise ; puis une
-        // image.
-        void FinirLaRunParLeCoeur()
-        {
-            while (run.Run.Etat != EtatDeRun.Finie)
-            {
-                if (run.Run.Etat == EtatDeRun.EnSalle) run.Run.Nettoyer();
-                run.Run.Prendre(run.Run.Portes.Count - 1);
-            }
-            Image(atteint + PAS);
-        }
+        const string BOSS = "boss";
 
         // ------------------------------- le fichier du jeu
 
-        // Le fichier de run du jeu est accepté avec les douze salles livrées, en joue trois séries de quatre (douze salles,
-        // deux haltes), nomme chaque salle livrée une fois, chacune dans sa série, et reprend les chiffres du fichier
-        // d'essai du cœur : les salles jouées par série, les gains et les prix.
+        // Le fichier de run complet, gardé hors du build pour les tests du code gelé des lieux, est accepté sur la scène avec
+        // les vingt-quatre salles livrées et ses deux boss reliés, et suit le fichier d'essai à lieux du cœur,
+        // `essai-lieux.txt` : les deux mêmes lieux, dans le même ordre, chacun en trois séries qui jouent autant de salles que
+        // celles de l'essai. La fonderie nomme les douze salles de `Salles/Run/`, chacune dans sa série, et le boss du jeu par
+        // son fichier : douze salles, trois haltes, la dernière avant le boss, comme le lieu d'essai. Les Orgues nomment les
+        // douze salles de `Salles/Orgues/`, chacune dans sa série, et le sonneur par son fichier : douze salles, trois haltes,
+        // la dernière avant lui, comme le lieu d'essai. Le reste vient de l'essai : les gains, les prix, le nombre d'objets
+        // gardés (un), les quatre contraintes (nom, effet, valeur, dans l'ordre) et les poids des trois lignes de butin. Sa
+        // première ligne de butin paie mieux que le fichier d'objets du jeu : la run du cœur partirait sinon refusée.
         [Test]
-        public void LeFichierDeRunDuJeuReprendLesChiffresDEssaiEtNommeLesDouzeSalles()
+        public void LeFichierDeRunCompletReprendLesChiffresDEssaiEtNommeSesDeuxLieux()
         {
-            Assert.That(run.salles.Select(f => f.name), Is.EqualTo(NOMS_DES_SALLES), "les salles livrées ne sont pas les douze attendues");
+            Assert.That(run.salles.Select(f => f.name), Is.EqualTo(NOMS_DES_SALLES.Concat(NOMS_DES_SALLES_DES_ORGUES)), "les salles livrées ne sont pas les vingt-quatre attendues");
+            var surLeComplet = RunSansSonBoss(FichierComplet());
+            surLeComplet.boss = boss;
+            // Aucun fichier du joueur : la run ne lit pas celui de la machine.
+            surLeComplet.UtiliserLeFichierDuJoueur(null);
+            var jeu = surLeComplet.Plan;
+            Assert.That(jeu, Is.Not.Null, "le fichier de run complet est refusé : " + surLeComplet.Refus);
+            var essai = PlanDeRun.LireFichier(Path.Combine(Application.dataPath, "..", "..", "coeur", "runs", "essai-lieux.txt"));
+
+            Assert.That(jeu.Lieux.Select(l => l.Nom), Is.EqualTo(new[] { FONDERIE, ORGUES }), "le fichier de run complet n'a pas ses deux lieux, la fonderie puis les orgues");
+            Assert.That(jeu.Lieux.Select(l => l.Nom), Is.EqualTo(essai.Lieux.Select(l => l.Nom)), "les lieux du fichier complet ne sont pas ceux de l'essai");
+            var prefixes = new[] { "serie-{0}-", "orgues-{0}-" };
+            var nomme = new[] { NOMS_DES_SALLES, NOMS_DES_SALLES_DES_ORGUES };
+            for (int l = 0; l < jeu.Lieux.Count; l++)
+            {
+                var lieu = jeu.Lieux[l];
+                var lieuDEssai = essai.Lieux[l];
+                Assert.That(lieu.Series.Count, Is.EqualTo(lieuDEssai.Series.Count).And.EqualTo(3), "le lieu " + lieu.Nom + " n'a pas trois séries");
+                for (int s = 0; s < lieu.Series.Count; s++)
+                {
+                    Assert.That(lieu.Series[s].SallesJouees, Is.EqualTo(lieuDEssai.Series[s].SallesJouees), "la série " + (s + 1) + " du lieu " + lieu.Nom + " ne joue pas autant de salles que l'essai");
+                    Assert.That(lieu.Series[s].Salles, Has.All.StartsWith(string.Format(prefixes[l], s + 1)), "la série " + (s + 1) + " du lieu " + lieu.Nom + " nomme une salle d'une autre série");
+                }
+                Assert.That(lieu.NombreDeSalles, Is.EqualTo(12), "le lieu " + lieu.Nom + " ne joue pas douze salles");
+                Assert.That(lieu.Series.SelectMany(s => s.Salles), Is.EquivalentTo(nomme[l]), "le lieu " + lieu.Nom + " ne nomme pas chacune de ses salles livrées une fois");
+            }
+            var fonderie = jeu.Lieux[0];
+            Assert.That(boss.fichier.name, Is.EqualTo("BossDuJeu"));
+            Assert.That(fonderie.Boss, Is.EqualTo(boss.fichier.name), "la fonderie ne nomme pas le boss du jeu par son fichier");
+            Assert.That(essai.Lieux[0].Boss, Is.Not.Null, "la fonderie d'essai n'a pas de boss : le jeu n'a pas à en avoir");
+            Assert.That(fonderie.Haltes, Is.EqualTo(3).And.EqualTo(essai.Lieux[0].Haltes), "la fonderie n'a pas trois haltes, la dernière avant le boss");
+            Assert.That(SonneurTests.NOM_DU_FICHIER, Is.EqualTo(Path.GetFileNameWithoutExtension(SonneurTests.CHEMIN_DU_FICHIER)));
+            Assert.That(jeu.Lieux[1].Boss, Is.EqualTo(SonneurTests.NOM_DU_FICHIER), "les Orgues ne nomment pas le sonneur par son fichier");
+            Assert.That(essai.Lieux[1].Boss, Is.Not.Null, "les Orgues d'essai n'ont pas de boss : le jeu n'a pas à en avoir");
+            Assert.That(jeu.Lieux[1].Haltes, Is.EqualTo(3).And.EqualTo(essai.Lieux[1].Haltes), "les Orgues n'ont pas trois haltes, la dernière avant le sonneur");
+            LesChiffresSontCeuxDe(jeu, essai, "de l'essai");
+            Assert.That(() => jeu.VerifierLeButin(Butin), Throws.Nothing, "la première ligne de butin ne paie pas mieux que le fichier d'objets du jeu");
+        }
+
+        // Le fichier de run du jeu, celui que le build embarque, n'a qu'un lieu : la fonderie du fichier complet, ses trois
+        // séries (les mêmes salles, dans le même ordre, autant de salles jouées) et son boss, le boss du jeu nommé par son
+        // fichier, après sa troisième halte. Avec un seul lieu, la borne ne se dresse pas. Le reste est celui du fichier
+        // complet, donc de l'essai : les gains, les prix, la garde, les quatre contraintes et les trois lignes de butin. Sa
+        // première ligne de butin paie mieux que le fichier d'objets du jeu.
+        [Test]
+        public void LeFichierDeRunDuJeuNAQueLaFonderieDuFichierComplet()
+        {
             var jeu = run.Plan;
             Assert.That(jeu, Is.Not.Null, "le fichier de run du jeu est refusé : " + run.Refus);
-            var essai = PlanDeRun.LireFichier(Path.Combine(Application.dataPath, "..", "..", "coeur", "runs", "essai.txt"));
+            var surLeComplet = RunSansSonBoss(FichierComplet());
+            surLeComplet.boss = boss;
+            // Aucun fichier du joueur : la run ne lit pas celui de la machine.
+            surLeComplet.UtiliserLeFichierDuJoueur(null);
+            var complet = surLeComplet.Plan;
+            Assert.That(complet, Is.Not.Null, "le fichier de run complet est refusé : " + surLeComplet.Refus);
 
-            Assert.That(jeu.Series.Count, Is.EqualTo(essai.Series.Count).And.EqualTo(3));
-            for (int s = 0; s < jeu.Series.Count; s++)
+            Assert.That(jeu.Lieux.Select(l => l.Nom), Is.EqualTo(new[] { FONDERIE }), "le fichier de run du jeu n'a pas pour seul lieu la fonderie");
+            var fonderie = jeu.Lieux[0];
+            var reference = complet.Lieux[0];
+            Assert.That(reference.Nom, Is.EqualTo(FONDERIE), "le premier lieu du fichier complet n'est pas la fonderie : la comparaison ne prouve rien");
+            Assert.That(fonderie.Series.Count, Is.EqualTo(reference.Series.Count).And.EqualTo(3), "la fonderie n'a pas les trois séries du fichier complet");
+            for (int s = 0; s < fonderie.Series.Count; s++)
             {
-                Assert.That(jeu.Series[s].SallesJouees, Is.EqualTo(essai.Series[s].SallesJouees), "la série " + (s + 1) + " ne joue pas autant de salles que l'essai");
-                Assert.That(jeu.Series[s].Salles, Has.All.StartsWith("serie-" + (s + 1) + "-"), "la série " + (s + 1) + " nomme une salle d'une autre série");
+                Assert.That(fonderie.Series[s].SallesJouees, Is.EqualTo(reference.Series[s].SallesJouees), "la série " + (s + 1) + " ne joue pas autant de salles que celle du fichier complet");
+                Assert.That(fonderie.Series[s].Salles, Is.EqualTo(reference.Series[s].Salles), "la série " + (s + 1) + " ne nomme pas les salles du fichier complet, dans son ordre");
             }
-            Assert.That(jeu.NombreDeSalles, Is.EqualTo(12));
-            Assert.That(jeu.Haltes, Is.EqualTo(2));
-            Assert.That(jeu.Series.SelectMany(s => s.Salles), Is.EquivalentTo(NOMS_DES_SALLES), "le fichier de run ne nomme pas chaque salle livrée une fois");
-            Assert.That(jeu.GainParSalle, Is.EqualTo(essai.GainParSalle));
-            Assert.That(jeu.GainDuCuivre, Is.EqualTo(essai.GainDuCuivre));
+            Assert.That(fonderie.NombreDeSalles, Is.EqualTo(12), "la fonderie ne joue pas douze salles");
+            Assert.That(fonderie.Series.SelectMany(s => s.Salles), Is.EquivalentTo(NOMS_DES_SALLES), "la fonderie ne nomme pas chacune de ses salles livrées une fois");
+            Assert.That(fonderie.Boss, Is.EqualTo(boss.fichier.name).And.EqualTo(reference.Boss), "la fonderie ne nomme pas le boss du jeu par son fichier");
+            Assert.That(fonderie.Haltes, Is.EqualTo(3).And.EqualTo(reference.Haltes), "la fonderie n'a pas trois haltes, la dernière avant le boss");
+            LesChiffresSontCeuxDe(jeu, complet, "du fichier complet");
+            Assert.That(() => jeu.VerifierLeButin(Butin), Throws.Nothing, "la première ligne de butin ne paie pas mieux que le fichier d'objets du jeu");
+        }
+
+        // Les chiffres communs à tous les lieux de `plan` sont ceux de `reference` : les gains, la garde (un objet), les prix,
+        // les quatre contraintes (nom, effet, valeur, dans l'ordre) et les poids des trois lignes de butin.
+        static void LesChiffresSontCeuxDe(PlanDeRun plan, PlanDeRun reference, string de)
+        {
+            Assert.That(plan.GainParSalle, Is.EqualTo(reference.GainParSalle), "le gain par salle n'est pas celui " + de);
+            Assert.That(plan.GainDuCuivre, Is.EqualTo(reference.GainDuCuivre), "le gain du cuivre n'est pas celui " + de);
+            Assert.That(plan.Garde, Is.EqualTo(reference.Garde).And.EqualTo(1), "le fichier ne garde pas un objet comme celui " + de);
             foreach (Rarete rarete in Enum.GetValues(typeof(Rarete)))
-                Assert.That(jeu.Prix(rarete), Is.EqualTo(essai.Prix(rarete)), "le prix " + Butin.Nom(rarete) + " n'est pas celui de l'essai");
+                Assert.That(plan.Prix(rarete), Is.EqualTo(reference.Prix(rarete)), "le prix " + Butin.Nom(rarete) + " n'est pas celui " + de);
+            Assert.That(plan.Contraintes.Count, Is.EqualTo(4), "le fichier ne déclare pas quatre contraintes");
+            Assert.That(plan.Contraintes.Select(DireUneContrainte), Is.EqualTo(reference.Contraintes.Select(DireUneContrainte)),
+                "les contraintes ne sont pas celles " + de + ", dans le même ordre, aux mêmes effets et aux mêmes valeurs");
+            Assert.That(plan.LignesDuButin.Count, Is.EqualTo(3), "le fichier n'a pas trois lignes de butin");
+            Assert.That(plan.LignesDuButin.Select(DireUneLigneDuButin), Is.EqualTo(reference.LignesDuButin.Select(DireUneLigneDuButin)),
+                "les lignes de butin n'ont pas les poids de celui " + de);
+        }
+
+        // Le fichier de run complet, à deux lieux, gardé hors du build.
+        static TextAsset FichierComplet()
+        {
+            var fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(CHEMIN_DE_LA_RUN_COMPLETE);
+            Assert.That(fichier, Is.Not.Null, "le fichier de run complet n'est pas à " + CHEMIN_DE_LA_RUN_COMPLETE);
+            return fichier;
+        }
+
+        // Une contrainte en mots : son nom, son effet et sa valeur, écrite avec un point.
+        static string DireUneContrainte(Contrainte c) => c.Nom + " : " + Contrainte.NomDeLEffet(c.Effet) + " " + c.Valeur.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        // Une ligne de butin en mots : son nombre de contraintes et ses trois poids, dans l'ordre des raretés.
+        static string DireUneLigneDuButin(LigneDuButin l) => l.Contraintes + " : " + string.Join(" / ", l.Poids);
+
+        const string TITRE_DE_LA_RUN = "## La run";
+        const string TITRE_DU_FICHIER_DE_RUN_DU_JEU = "### Le fichier de run du jeu";
+
+        // Le tableau des contraintes et celui du meilleur butin, sous « Le fichier de run du jeu » de docs/REGLES.md, disent
+        // exactement le fichier de run du jeu : une ligne `contrainte <nom>` par contrainte, dans son ordre, avec son effet
+        // et sa valeur ; une ligne `butin <n>` par ligne de butin, avec ses trois poids. Une ligne qui manque, de trop ou qui
+        // dit autre chose est vue.
+        [Test]
+        public void LeTableauDesContraintesDuJeuEstEgalAuFichier()
+        {
+            var jeu = run.Plan;
+            Assert.That(jeu, Is.Not.Null, "le fichier de run du jeu est refusé : " + run.Refus);
+            string chemin = Path.Combine(Application.dataPath, "..", "..", "docs", "REGLES.md");
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = ReglesDuHerosTests.Section(File.ReadAllText(chemin), TITRE_DE_LA_RUN);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DE_LA_RUN + " »");
+            string sousSection = ReglesDuHerosTests.SousSection(section, TITRE_DU_FICHIER_DE_RUN_DU_JEU);
+            Assert.That(sousSection, Is.Not.Null, "la section « La run » n'a pas de sous-section « " + TITRE_DU_FICHIER_DE_RUN_DU_JEU + " »");
+
+            var contraintes = new List<string>();
+            var lignesDuButin = new List<string>();
+            foreach (var ligne in sousSection.Split('\n'))
+            {
+                string brute = ligne.Trim();
+                if (!brute.StartsWith("|")) continue;
+                var colonnes = brute.Trim('|').Split('|').Select(c => c.Trim().Trim('`')).ToArray();
+                if (colonnes[0].StartsWith(PlanDeRun.CleContrainte + " ") && colonnes.Length == 3)
+                    contraintes.Add(colonnes[0].Substring(PlanDeRun.CleContrainte.Length + 1) + " : " + colonnes[1].Trim('`') + " " + colonnes[2].Replace(',', '.'));
+                else if (colonnes[0].StartsWith(PlanDeRun.CleButin + " ") && colonnes.Length == 4)
+                    lignesDuButin.Add(colonnes[0].Substring(PlanDeRun.CleButin.Length + 1) + " : " + string.Join(" / ", colonnes.Skip(1)));
+            }
+            Assert.That(contraintes, Is.Not.Empty, "aucune ligne de contrainte dans le tableau : le contrôle ne prouve rien");
+            Assert.That(contraintes, Is.EqualTo(jeu.Contraintes.Select(DireUneContrainte)), "le tableau des contraintes de docs/REGLES.md dit autre chose que le fichier de run du jeu");
+            Assert.That(lignesDuButin, Is.Not.Empty, "aucune ligne de butin dans le tableau : le contrôle ne prouve rien");
+            Assert.That(lignesDuButin, Is.EqualTo(jeu.LignesDuButin.Select(DireUneLigneDuButin)), "le tableau du meilleur butin de docs/REGLES.md dit autre chose que le fichier de run du jeu");
+        }
+
+        // Le fichier de run du jeu nomme un boss par lieu : une run qui ne relie aucun boss, ou un premier boss dont le
+        // fichier porte un autre nom, le refuse et le dit au journal, en nommant le boss qui manque : elle ne mènera jamais à
+        // une porte que la scène ne sait pas jouer.
+        [TestCase(false, TestName = "LeFichierDeRunDuJeuEstRefuseSansBossRelie")]
+        [TestCase(true, TestName = "LeFichierDeRunDuJeuEstRefuseAvecUnBossDUnAutreNom")]
+        public void LeFichierDeRunDuJeuEstRefuseSansLeBossQuIlNomme(bool bossDUnAutreNom)
+        {
+            var seule = RunSansSonBoss();
+            if (bossDUnAutreNom)
+            {
+                // Le premier boss sous un fichier d'un autre nom : il se joue, mais n'est pas celui que la run nomme.
+                var autre = new TextAsset(boss.fichier.text) { name = "autre-boss" };
+                aDetruire.Add(autre);
+                seule.boss = BossSur(autre, boss.autresBoss);
+                Assert.That(seule.boss.Preparer(), Is.True, "le boss d'un autre nom ne se joue pas : le test ne prouve rien");
+            }
+            LogAssert.Expect(LogType.Error, new Regex("^RUN : .*boss"));
+            Assert.That(seule.Plan, Is.Null, "le fichier de run du jeu est accepté sans le boss qu'il nomme");
+            Assert.That(seule.Refus, Does.Contain("BossDuJeu"), "le refus ne dit pas quel boss manque");
+        }
+
+        // Rouge d'abord : la scène relie le premier boss mais pas le sonneur. Le premier boss se joue, et la fonderie est
+        // jouable ; les Orgues mènent à un boss que la scène ne relie pas : le fichier de run est refusé, au journal
+        // (`RUN : …`), en nommant le lieu et son boss, et le héros dans le cercle ne lance rien. Le même fichier avec le
+        // sonneur relié est accepté. Les Orgues sont gelées hors du build : le refus se juge sur le fichier complet gardé.
+        [Test]
+        public void UnLieuDontLeBossNEstPasRelieEstRefuse()
+        {
+            var seule = RunSansSonBoss(FichierComplet());
+            seule.boss = BossSur(boss.fichier, null);
+            Assert.That(seule.boss.Preparer(), Is.True, "le premier boss ne se joue pas : le test ne prouve rien");
+            Assert.That(seule.boss.SeJoue(SonneurTests.NOM_DU_FICHIER), Is.False, "le sonneur se joue sans être relié");
+            LogAssert.Expect(LogType.Error, new Regex("^RUN : .*« " + ORGUES + " ».*« " + SonneurTests.NOM_DU_FICHIER + " »"));
+            Assert.That(seule.Plan, Is.Null, "le fichier de run complet est accepté sans le boss des Orgues");
+            Assert.That(seule.Refus, Does.Contain(ORGUES).And.Contain(SonneurTests.NOM_DU_FICHIER), "le refus ne dit ni le lieu ni son boss");
+
+            var reliee = RunSansSonBoss(FichierComplet());
+            reliee.boss = BossSur(boss.fichier, boss.autresBoss);
+            Assert.That(reliee.Plan, Is.Not.Null, "le fichier de run complet est refusé avec ses deux boss : " + reliee.Refus);
+        }
+
+        // Une run neuve sur `fichier` (le fichier de run du jeu quand il est nul), reliée à la scène de l'essai, sans boss : à
+        // qui l'essaie de lui en donner un. Elle ne prend la main ni sur la salle ni sur le cercle du boss.
+        ControleDeLaRun RunSansSonBoss(TextAsset fichier = null)
+        {
+            var seule = Poser(new GameObject("Run sans son boss")).AddComponent<ControleDeLaRun>();
+            seule.fichier = fichier != null ? fichier : run.fichier;
+            seule.salles = run.salles;
+            seule.lieux = run.lieux;
+            seule.salle = salle;
+            seule.heros = controle;
+            seule.horloge = horloge;
+            seule.equipement = equipement;
+            return seule;
+        }
+
+        // Un contrôle du boss neuf, relié comme celui de l'essai, dont le premier boss est lu dans `premier` et les autres
+        // lieux reliés par `autres` ; il n'est relié à aucune run.
+        ControleDuBoss BossSur(TextAsset premier, BossDUnLieu[] autres)
+        {
+            var neuf = Poser(new GameObject("Boss d'essai sur d'autres fichiers")).AddComponent<ControleDuBoss>();
+            neuf.catalogue = boss.catalogue;
+            neuf.fichier = premier;
+            neuf.morceau = boss.morceau;
+            neuf.autresBoss = autres;
+            neuf.heros = controle;
+            neuf.horloge = horloge;
+            neuf.salle = salle;
+            neuf.cercle = boss.cercle;
+            neuf.arrivee = boss.arrivee;
+            return neuf;
         }
 
         // Un fichier sans série, ou qui nomme une salle qu'aucun fichier ne porte, est refusé et dit au journal : le héros
@@ -490,7 +297,9 @@ namespace Larsen.Tests
         {
             var faux = new TextAsset(texte);
             aDetruire.Add(faux);
-            run.fichier = faux;
+            // Une run lit son fichier une seule fois, et celle de l'essai a lu le sien dès la première image (le cercle du
+            // boss demande son plan) : une run neuve, reliée comme elle à la scène, lit le fichier faux.
+            run = RunSur(faux);
             LogAssert.Expect(LogType.Error, new Regex("^RUN : "));
             controle.Placer(salle.depart.position + Vector3.up);
             Physics.SyncTransforms();
@@ -502,19 +311,43 @@ namespace Larsen.Tests
             Assert.That(salle.EnnemisVivants, Is.EqualTo(0));
         }
 
+        // Une run sur `fichier`, reliée à la salle, au héros, au morceau, à l'équipement, au seuil et au boss de l'essai, qui
+        // prend la main sur la salle et sur le cercle du boss à la place de la run de l'essai.
+        ControleDeLaRun RunSur(TextAsset fichier)
+        {
+            var neuve = Poser(new GameObject("Run d'essai sur un autre fichier")).AddComponent<ControleDeLaRun>();
+            neuve.fichier = fichier;
+            neuve.salles = run.salles;
+            neuve.lieux = run.lieux;
+            neuve.salle = salle;
+            neuve.heros = controle;
+            neuve.horloge = horloge;
+            neuve.equipement = equipement;
+            neuve.seuil = seuil;
+            neuve.reglages = reglagesDeLaRun;
+            neuve.boss = boss;
+            boss.run = neuve;
+            neuve.Brancher();
+            return neuve;
+        }
+
         // ------------------------------- la run entière
 
-        // Rouge d'abord : la run jouée traverse ses douze salles et ses deux haltes dans l'ordre que le cœur tire pour la
-        // graine lue à l'entrée dans le cercle, chaque salle jouant les ennemis de son fichier, et finit. Chaque salle
-        // nettoyée donne ce que promettait la porte prise, ses portes sont celles du cœur, et le récit est le sien.
+        // Rouge d'abord : la run jouée traverse ses douze salles et ses trois haltes dans l'ordre que le cœur tire pour la
+        // graine lue à l'entrée dans le cercle, chaque salle jouant les ennemis de son fichier, puis le boss, et finit à sa
+        // chute. Chaque salle nettoyée donne ce que promettait la porte prise, ses portes sont celles du cœur, et le récit
+        // est le sien. Le héros, entamé avant chaque halte, y entre la vie pleine, et achète à chaque étal, au dernier aussi.
+        // Seule la troisième halte a la porte « boss », et rien qu'elle ; elle engage le boss, dont les quatre parts sont
+        // vidées, et l'écran de fin ne s'ouvre qu'à sa chute.
         [Test]
-        public void LaRunDuJeuTraverseSesDouzeSallesEtSesDeuxHaltesDansLOrdreDuCoeurPuisFinit()
+        public void LaRunDuJeuTraverseSesDouzeSallesSesTroisHaltesLeBossPuisFinit()
         {
             Assert.That(run.Plan, Is.Not.Null, "le fichier de run du jeu est refusé : " + run.Refus);
             Assert.That(run.Partie, Is.False, "la run part avant que le héros entre dans le cercle");
             EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
             double entree = atteint;
-            ulong graine = (ulong)horloge.EchantillonsJoues;
+            double instantDeLEntree = source.TempsDsp;
+            ulong graine = (ulong)horloge.EchantillonsDeTousLesMorceaux;
             Assert.That(run.Partie, Is.True);
             Assert.That(run.Run.Graine, Is.EqualTo(graine), "la graine n'est pas le nombre d'échantillons joués à l'entrée dans le cercle");
             Assert.That(salle.TempsDOuverture, Is.EqualTo(OuvertureApres(entree)), "la première salle ne s'ouvre pas sur le temps qui suit l'entrée");
@@ -523,17 +356,35 @@ namespace Larsen.Tests
             var attendues = new List<string>();
             for (int s = 0; s < reference.SallesTirees.Count; s++)
             {
-                if (s > 0) attendues.Add(HALTE);
                 attendues.AddRange(reference.SallesTirees[s]);
+                attendues.Add(HALTE);
             }
-            Assert.That(attendues.Count(n => n != HALTE), Is.EqualTo(12));
-            Assert.That(attendues.Count(n => n == HALTE), Is.EqualTo(2));
+            attendues.Add(BOSS);
+            Assert.That(attendues.Count(n => n != HALTE && n != BOSS), Is.EqualTo(12));
+            Assert.That(attendues.Count(n => n == HALTE), Is.EqualTo(3));
 
             var jouees = new List<string>();
             int choix = 0;
             bool cuivrePris = false, objetPris = false, secondePrise = false;
+            int achats = 0, achatsAuDernierEtal = 0, partsVidees = 0;
             while (reference.Etat != EtatDeRun.Finie)
             {
+                if (reference.Etat == EtatDeRun.AuBoss)
+                {
+                    Assert.That(run.AuBoss, Is.True, "la porte du boss ne mène pas la run au boss");
+                    Assert.That(boss.Engage, Is.True, "la porte du boss n'engage pas le boss");
+                    Assert.That(salle.EnHalte, Is.False, "la salle reste une halte face au boss");
+                    Assert.That(salle.EnnemisVivants, Is.EqualTo(0), "un ennemi entre face au boss");
+                    Assert.That(porte.Ouverte || secondePorte.Ouverte, Is.False, "une porte reste ouverte face au boss");
+                    jouees.Add(BOSS);
+                    partsVidees = BattreLeBoss(() =>
+                    {
+                        Assert.That(run.Finie, Is.False, "la run finit avant la chute du boss");
+                        Assert.That(fin.Ouvert, Is.False, "l'écran de fin s'ouvre avant la chute du boss");
+                    });
+                    reference.VaincreLeBoss();
+                    break;
+                }
                 string ou;
                 if (reference.Etat == EtatDeRun.EnSalle)
                 {
@@ -590,8 +441,38 @@ namespace Larsen.Tests
                     }
                     Assert.That(salle.Cercle.enabled, Is.False, "la halte montre le cercle de départ");
                     Assert.That(seuil.Pose, Is.False, "un objet est posé dans la halte");
+                    Assert.That(controle.PointsDeVie, Is.EqualTo(reglages.pointsDeVie), "le héros n'entre pas la vie pleine dans la halte, " + ou);
+                    bool dernier = reference.Serie == reference.SallesTirees.Count - 1;
+                    if (dernier)
+                    {
+                        // Le dernier étal se paie avec le cuivre de la dernière série. Si l'échantillon n'en a pas assez pour
+                        // l'objet le moins cher, la même somme entre dans les deux bourses : l'achat se prouve quand même.
+                        var etal = reference.Etal;
+                        var prix = etal.Butin.Emplacements.Where(e => etal.AVendre(e) != null).Select(e => etal.Prix(e)).ToList();
+                        Assert.That(prix, Is.Not.Empty, "le dernier étal est vide : le test ne prouve rien");
+                        int manque = prix.Min() - run.Cuivre;
+                        if (manque > 0)
+                        {
+                            run.Run.Bourse.Ajouter(manque);
+                            reference.Bourse.Ajouter(manque);
+                        }
+                    }
+                    int faits = AcheterALEtal(reference, ou);
+                    achats += faits;
+                    if (dernier) achatsAuDernierEtal = faits;
                 }
                 LesPortesSontCellesDe(reference, ou);
+                bool troisiemeHalte = reference.Etat == EtatDeRun.ALaHalte && reference.Serie == reference.SallesTirees.Count - 1;
+                Assert.That(reference.Portes.Any(p => p.Destination == DestinationDePorte.Boss), Is.EqualTo(troisiemeHalte),
+                    "la porte « boss » s'ouvre ailleurs qu'à la troisième halte, ou pas à elle, " + ou);
+                if (troisiemeHalte) Assert.That(reference.Portes, Is.EqualTo(new[] { PorteDeRun.VersLeBoss }), "la troisième halte ouvre une autre porte que celle du boss");
+                Assert.That(reference.Portes.Any(p => p.Destination == DestinationDePorte.Fin), Is.False, "une porte mène à la fin sans passer par le boss, " + ou);
+                // Le héros est entamé avant d'entrer dans une halte : c'est elle qui doit lui rendre sa vie.
+                if (reference.Portes.Any(p => p.Destination == DestinationDePorte.Halte))
+                {
+                    controle.Recevoir(1);
+                    Assert.That(controle.PointsDeVie, Is.LessThan(reglages.pointsDeVie), "le héros n'est pas entamé avant la halte : le test ne prouve rien");
+                }
 
                 int indice = Choisir(reference.Portes, choix++);
                 var prise = reference.Portes[indice].Recompense;
@@ -603,7 +484,7 @@ namespace Larsen.Tests
                 secondePrise |= indice == 1;
                 Franchir(indice);
                 reference.Prendre(indice);
-                if (reference.Etat == EtatDeRun.Finie) break;
+                Assert.That(run.Finie, Is.False, "la run finit à une porte, avant le boss, après " + ou);
                 Assert.That(controle.transform.position, Is.EqualTo(run.PlaceDeDepart), "la porte franchie ne pose pas le héros à sa place de départ, après " + ou);
                 if (reference.Etat == EtatDeRun.EnSalle)
                 {
@@ -613,19 +494,317 @@ namespace Larsen.Tests
                 }
             }
 
-            Assert.That(run.Finie, Is.True, "la dernière porte ne finit pas la run");
-            Assert.That(salle.PointsAReperer, Is.Empty, "sous l'écran de fin, une porte ouverte est encore repérée au bord de l'écran");
-            Assert.That(jouees, Is.EqualTo(attendues), "la run ne traverse pas les salles et les haltes dans l'ordre du cœur");
+            Assert.That(run.Finie, Is.True, "la chute du boss ne finit pas la run");
+            Assert.That(partsVidees, Is.EqualTo(boss.Plan.Phases.Count).And.EqualTo(4), "le boss ne tombe pas après ses quatre parts");
+            Assert.That(salle.PointsAReperer, Is.Empty, "sous l'écran de fin, une porte ou le boss est encore repéré au bord de l'écran");
+            Assert.That(jouees, Is.EqualTo(attendues), "la run ne traverse pas les salles, les haltes et le boss dans l'ordre du cœur");
+            Assert.That(run.Run.Recit.Boss, Is.EqualTo(boss.fichier.name), "le récit de la run ne dit pas le boss affronté");
             Assert.That(run.Run.Recit.Lignes(), Is.EqualTo(reference.Recit.Lignes()), "le récit de la run n'est pas celui du cœur");
             Assert.That(cuivrePris && objetPris && secondePrise, Is.True,
                 "l'échantillon n'a pas pris une porte « cuivre », une porte « objet » et la seconde porte : il ne prouve rien");
+            Assert.That(achats, Is.GreaterThan(0), "l'échantillon n'a rien acheté à l'étal : il ne prouve rien");
+            Assert.That(achatsAuDernierEtal, Is.GreaterThan(0), "rien n'est acheté au dernier étal, avant le boss");
+            Assert.That(run.Run.Recit.Haltes.Count, Is.EqualTo(3), "le récit de la run ne garde pas ses trois haltes");
+            Assert.That(run.Run.Recit.Haltes.Sum(h => h.Operations.Count(o => o.Nature == NatureDOperation.Achat)), Is.EqualTo(achats), "le récit de la run ne garde pas les achats faits à l'étal");
+            Assert.That(fin.Ouvert, Is.True, "la chute du boss n'ouvre pas l'écran de fin");
+            Assert.That(fin.AuBoss, Is.False, "l'écran de fin de la run s'ouvre comme celui du boss seul");
             Assert.That(run.Departs, Is.EqualTo(1));
 
-            // La durée s'arrête à la fin : celle de l'horloge, de l'entrée dans le cercle à la dernière porte.
+            // La durée s'arrête à la chute du boss : celle de l'horloge audio, de l'entrée dans le cercle à la chute, sans le
+            // délai du départ du morceau du boss, où rien ne joue.
             double duree = run.Duree;
-            Assert.That(duree, Is.EqualTo((atteint - entree) * DureeDUnTemps).Within(DureeDUnTemps), "la durée de la run n'est pas celle de l'horloge audio");
+            double attendue = source.TempsDsp - instantDeLEntree - temps.delaiDuDepart;
+            Assert.That(duree, Is.EqualTo(attendue).Within(DureeDUnTemps), "la durée de la run n'est pas celle de l'horloge audio");
             Jouer(atteint + PAS, atteint + 8);
             Assert.That(run.Duree, Is.EqualTo(duree), "la durée de la run court encore après sa fin");
+        }
+
+        // ------------------------------- le boss au bout de la run
+
+        // Rouge d'abord : à la porte du boss, le héros garde sa vie, la charge de son ultime, la valeur de son combo, ce qu'il
+        // porte (dont l'objet qui ouvre le plus de couches, acheté au dernier étal) et sa bourse, et il est posé à sa place
+        // de départ. Le morceau change pour celui du boss, le plafond des couches
+        // reste celui de l'équipement, la salle ferme ses portes et garde son cercle retiré, l'étal se retire, le boss est
+        // engagé, et le bandeau dit « Halte », puis « Boss ». Jusqu'à la première phase, rien de ce que le héros porte ne
+        // bouge.
+        [Test]
+        public void LaPorteDuBossGardeLaVieLUltimeLeComboLEquipementEtLaBourseEtChangeDeMorceau()
+        {
+            var bandeau = Poser(new GameObject("Bandeau d'essai")).AddComponent<BandeauDeLArene>();
+            bandeau.heros = controle;
+            bandeau.salle = salle;
+            bandeau.run = run;
+            bandeau.boss = boss;
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            JouerJusquALaHalteDuBoss(ou =>
+            {
+                // Sur le seuil de la douzième salle, le combo monte et l'ultime se charge : la halte ne les fait pas fondre. Le
+                // combo monte plus haut que ce qu'un coup lui retire : le héros sera entamé à la halte, et il en restera.
+                if (run.EnHalte || run.NumeroDeLaSalle != run.NombreDeSalles) return;
+                int gestes = couches.chuteSurUnCoup + GESTES;
+                long premier = (long)Math.Ceiling(atteint) + 1;
+                GestesJustes(gestes, premier);
+                Image(premier + gestes - 0.5);
+            });
+            bandeau.Actualiser();
+            Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_HALTE), "à la troisième halte, le bandeau ne dit pas « Halte »");
+            Assert.That(run.Run.Portes, Is.EqualTo(new[] { PorteDeRun.VersLeBoss }), "la troisième halte n'a pas pour seule porte celle du boss");
+            Assert.That(marchand.Pose, Is.True, "le dernier étal ne se montre pas");
+            // Le héros achète à ce dernier étal l'objet qui ouvre le plus de couches, la bourse complétée s'il le faut pour
+            // qu'il lui reste du cuivre : ce qu'il porte doit ouvrir des couches au-delà de celles sans objet.
+            string ouvrant = marchand.Emplacements.OrderByDescending(e => marchand.ObjetDe(e).Couches).First();
+            int prix = marchand.PrixDe(ouvrant);
+            if (run.Cuivre <= prix) run.Run.Bourse.Ajouter(prix + 1 - run.Cuivre);
+            AllerA(ouvrant);
+            Assert.That(marchand.Echanger(), Is.True, "l'achat au dernier étal n'a pas lieu : le test ne prouve rien");
+            Image(atteint + PAS);
+            controle.Recevoir(1);
+
+            int vie = controle.PointsDeVie;
+            int ultime = controle.Automate.ChargeDeLUltime;
+            int valeur = combo.Valeur;
+            int plafond = combo.Plafond;
+            int cuivre = run.Cuivre;
+            var porteAvant = equipement.Equipement.Portes.ToList();
+            int numero = horloge.NumeroDuMorceau;
+            Assert.That(vie, Is.LessThan(reglages.pointsDeVie), "le héros a toute sa vie : le test ne prouve rien");
+            Assert.That(ultime, Is.GreaterThan(0), "l'ultime est vide : le test ne prouve rien");
+            Assert.That(valeur, Is.GreaterThan(0), "le combo est nul : le test ne prouve rien");
+            Assert.That(cuivre, Is.GreaterThan(0), "la bourse est vide : le test ne prouve rien");
+            Assert.That(porteAvant, Is.Not.Empty, "le héros ne porte rien : le test ne prouve rien");
+            Assert.That(plafond, Is.GreaterThan(Butin.CouchesSansObjet), "ce que le héros porte n'ouvre aucune couche : le test ne prouve rien");
+            Assert.That(horloge.ReglagesEnSections, Is.Null, "le morceau du boss joue avant sa porte");
+
+            Franchir(0);
+            Assert.That(run.AuBoss, Is.True, "la porte du boss ne mène pas la run au boss");
+            Assert.That(boss.Engage, Is.True, "la porte du boss n'engage pas le boss");
+            Assert.That(boss.Entrees, Is.EqualTo(1));
+            Assert.That(horloge.NumeroDuMorceau, Is.EqualTo(numero + 1), "le morceau ne change pas à la porte du boss");
+            Assert.That(horloge.ReglagesEnSections, Is.SameAs(morceauDuBoss), "le morceau qui part n'est pas celui du boss");
+            Assert.That(controle.transform.position, Is.EqualTo(run.PlaceDeDepart), "la porte du boss ne pose pas le héros à sa place de départ");
+            Assert.That(controle.PointsDeVie, Is.EqualTo(vie), "la porte du boss change la vie");
+            Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(ultime), "la porte du boss vide l'ultime");
+            Assert.That(combo.Valeur, Is.EqualTo(valeur), "la porte du boss change le combo");
+            Assert.That(combo.Plafond, Is.EqualTo(plafond), "la porte du boss change le plafond des couches");
+            Assert.That(combo.Plafond, Is.EqualTo(Math.Min(equipement.PlafondDesCouches(couches.couchesDisponibles), couches.couchesDisponibles)),
+                "le plafond des couches du morceau du boss n'est pas celui de l'équipement");
+            Assert.That(equipement.Equipement.Portes, Is.EqualTo(porteAvant), "la porte du boss fait perdre l'équipement");
+            Assert.That(run.Cuivre, Is.EqualTo(cuivre), "la porte du boss change la bourse");
+            Assert.That(relance.Relances, Is.EqualTo(0), "la porte du boss relance");
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la salle n'est pas remise face au boss");
+            Assert.That(salle.EnHalte, Is.False, "la salle reste une halte face au boss");
+            Assert.That(salle.CercleRetire, Is.True, "le cercle de départ n'est pas retiré face au boss");
+            Assert.That(salle.Cercle.enabled, Is.False, "le cercle de départ se voit face au boss");
+            Assert.That(porte.Ouverte || secondePorte.Ouverte, Is.False, "une porte reste ouverte face au boss");
+            Assert.That(salle.PointsAReperer.Contains(porte.transform) || salle.PointsAReperer.Contains(secondePorte.transform), Is.False,
+                "une porte est encore repérée au bord de l'écran face au boss");
+            Assert.That(salle.PointsAReperer.Contains(boss.Corps.transform), Is.True, "le boss n'est pas repéré au bord de l'écran");
+            Assert.That(boss.RenduDuCercle == null || !boss.RenduDuCercle.enabled, Is.True, "le cercle du boss se voit pendant la run");
+            Assert.That(marchand.Pose, Is.False, "l'étal reste face au boss");
+            Assert.That(mots.Mots, Is.Empty, "un mot de porte se montre face au boss");
+            bandeau.Actualiser();
+            Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DU_BOSS), "face au boss de la run, le bandeau ne dit pas « Boss »");
+
+            for (int images = 0; boss.Combat.Phase < 0; images++)
+            {
+                Assert.That(images, Is.LessThan(TEMPS_MAX_PAR_SALLE / PAS), "le boss n'entre pas dans sa première phase");
+                Image(atteint + PAS);
+            }
+            Assert.That(combo.Plafond, Is.EqualTo(plafond), "le plafond des couches change pendant le combat du boss");
+            Assert.That(equipement.Equipement.Portes, Is.EqualTo(porteAvant));
+            Assert.That(run.Cuivre, Is.EqualTo(cuivre));
+            Assert.That(controle.PointsDeVie, Is.EqualTo(vie));
+            Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(ultime));
+        }
+
+        // Rouge d'abord : la durée de la run égale, à l'échantillon près, les échantillons joués moins ceux passés combat
+        // suspendu, de part et d'autre du changement de morceau : une pause de quarante temps dans la première salle, une autre
+        // face au boss, et entre les deux le délai du départ du morceau du boss, où rien ne joue. Les échantillons attendus se
+        // comptent à part du jeu, sur les instants de l'horloge audio. Une mesure qui garderait ce délai, ou l'une des pauses,
+        // s'en écarte de plus d'un échantillon.
+        [Test]
+        public void LaDureeDeLaRunEgaleLesEchantillonsJouesPausesRetireesDePartEtDAutreDuChangementDeMorceau()
+        {
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            double departDesSalles = horloge.Depart;
+            double instantDuDepart = source.TempsDsp;
+            Jouer(atteint + PAS, atteint + 4);
+            var (debutDeLaPause, finDeLaPause) = Suspendre();
+            JouerJusquALaHalteDuBoss();
+            Franchir(0);
+            Assert.That(run.AuBoss, Is.True, "la porte du boss ne mène pas la run au boss : le test ne prouve rien");
+            Assert.That(horloge.ReglagesEnSections, Is.SameAs(morceauDuBoss));
+            double instantDuChangement = source.TempsDsp;
+            double departDuBoss = horloge.Depart;
+            Assert.That(departDuBoss - instantDuChangement, Is.EqualTo(temps.delaiDuDepart).Within(1e-9), "le morceau du boss ne part pas délai du départ plus loin");
+
+            // Face au boss, avant qu'il puisse frapper : deux temps de son morceau, la pause, puis un temps.
+            for (int images = 0; !horloge.Commence || horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues) < 2; images++)
+            {
+                Assert.That(images, Is.LessThan(100), "le morceau du boss ne commence pas");
+                Image(atteint + PAS);
+            }
+            var (debutDeLaPauseAuBoss, finDeLaPauseAuBoss) = Suspendre();
+            Jouer(atteint + PAS, atteint + 1);
+            Assert.That(controle.Tombe, Is.False, "le héros est tombé : la durée ne se compte plus");
+            Assert.That(run.AuBoss, Is.True);
+            double instantDeLaFin = source.TempsDsp;
+
+            long salles = Joues(instantDuChangement, departDesSalles) - Joues(instantDuDepart, departDesSalles);
+            long pauseDesSalles = Joues(finDeLaPause, departDesSalles) - Joues(debutDeLaPause, departDesSalles);
+            long duBoss = Joues(instantDeLaFin, departDuBoss);
+            long pauseDuBoss = Joues(finDeLaPauseAuBoss, departDuBoss) - Joues(debutDeLaPauseAuBoss, departDuBoss);
+            long attendus = salles - pauseDesSalles + duBoss - pauseDuBoss;
+            TestContext.WriteLine("durée de la run " + run.EchantillonsDeLaRun + " échantillons ; attendus " + salles + " - " + pauseDesSalles + " + " + duBoss + " - " + pauseDuBoss);
+            Assert.That(pauseDesSalles, Is.GreaterThan(0), "la pause des salles est vide : le test ne prouve rien");
+            Assert.That(pauseDuBoss, Is.GreaterThan(0), "la pause face au boss est vide : le test ne prouve rien");
+            Assert.That(duBoss - pauseDuBoss, Is.GreaterThan(0), "le morceau du boss n'a rien joué hors de la pause : le test ne prouve rien");
+            Assert.That(run.EchantillonsDeLaRun, Is.EqualTo(attendus).Within(1), "la durée de la run n'égale pas les échantillons joués, pauses retirées");
+
+            long delai = (long)Math.Round(temps.delaiDuDepart * FREQUENCE);
+            Assert.That(Math.Abs(run.EchantillonsDeLaRun - (attendus + delai)), Is.GreaterThan(1), "une mesure qui garderait le délai du départ du morceau du boss ne s'en distingue pas");
+            Assert.That(Math.Abs(run.EchantillonsDeLaRun - (attendus + pauseDesSalles)), Is.GreaterThan(1), "une mesure qui garderait la pause des salles ne s'en distingue pas");
+            Assert.That(Math.Abs(run.EchantillonsDeLaRun - (attendus + pauseDuBoss)), Is.GreaterThan(1), "une mesure qui garderait la pause face au boss ne s'en distingue pas");
+        }
+
+        // Le combat suspendu (la pause ouverte) pendant quarante temps du morceau qui joue, puis repris. Rend l'instant de
+        // l'horloge audio de la dernière image jouée avant la suspension, et celui de la dernière image jouée suspendue.
+        (double debut, double fin) Suspendre()
+        {
+            double debut = source.TempsDsp;
+            controle.SuspendreLeCombat(true);
+            Jouer(atteint + PAS, atteint + TEMPS_DE_PAUSE);
+            double fin = source.TempsDsp;
+            controle.SuspendreLeCombat(false);
+            return (debut, fin);
+        }
+
+        // Les échantillons qu'un morceau parti à l'instant `depart` de l'horloge audio a joués à l'instant `instant`.
+        static long Joues(double instant, double depart) => Math.Max(0, (long)Math.Round((instant - depart) * FREQUENCE));
+
+        // Rouge d'abord : le héros tombé face au boss, la run du cœur meurt (sa bourse et son équipement vidés, son récit le
+        // dit) ; la relance vide la bourse et les cases, retire le boss, revient au morceau des salles et rend les deux cercles.
+        // La run suivante part du cercle de la première salle, sur le morceau des salles.
+        [Test]
+        public void TomberAuBossVideLaBourseEtLesCasesEtLaRunSuivantePartSurLeMorceauDesSalles()
+        {
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            ulong premiere = run.Run.Graine;
+            JouerJusquALaHalteDuBoss();
+            Franchir(0);
+            Assert.That(run.AuBoss, Is.True, "la porte du boss ne mène pas la run au boss : le test ne prouve rien");
+            Jouer(atteint + PAS, atteint + 4);
+            Assert.That(boss.Engage, Is.True);
+            Assert.That(run.Cuivre, Is.GreaterThan(0), "la bourse est vide : le test ne prouve rien");
+            Assert.That(equipement.Equipement.Portes, Is.Not.Empty, "le héros ne porte rien : le test ne prouve rien");
+            var garde = LePlusRare(equipement.Equipement.Portes);
+            var coeur = run.Run;
+            int numero = horloge.NumeroDuMorceau;
+
+            controle.Recevoir(controle.PointsDeVie);
+            Assert.That(controle.Tombe, Is.True);
+            relance.Relancer();
+            Assert.That(coeur.Etat, Is.EqualTo(EtatDeRun.Morte), "la run du cœur ne meurt pas au boss");
+            Assert.That(coeur.Bourse.Cuivre, Is.EqualTo(0), "la run du cœur garde sa bourse après la chute au boss");
+            Assert.That(coeur.Equipement.Portes, Is.Empty, "la run du cœur garde son équipement après la chute au boss");
+            Assert.That(coeur.Recit.Fin, Is.EqualTo(FinDeRun.Morte), "le récit de la run ne dit pas la mort au boss");
+            Assert.That(coeur.Recit.Boss, Is.EqualTo(boss.fichier.name), "le récit de la run ne dit pas le boss affronté");
+            Assert.That(run.Partie, Is.False, "la chute au boss ne clôt pas la run");
+            Assert.That(run.Cuivre, Is.EqualTo(0), "la chute au boss ne vide pas la bourse");
+            Assert.That(coeur.Gardes, Is.EqualTo(new[] { garde }), "la run du cœur ne garde pas le plus rare des objets portés");
+            SeulLeGardeEstPorte(garde, "après la chute au boss");
+            Assert.That(boss.Combat, Is.Null, "le boss reste engagé après la relance");
+            Assert.That(boss.Corps, Is.Null, "le corps du boss reste dans l'arène après la relance");
+            Assert.That(horloge.ReglagesEnSections, Is.Null, "le morceau du boss joue encore après la relance");
+            Assert.That(horloge.NumeroDuMorceau, Is.EqualTo(numero + 1), "la relance ne revient pas au morceau des salles");
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente));
+            Assert.That(salle.CercleRetire, Is.False, "le cercle de départ reste retiré après la relance");
+            Assert.That(salle.Cercle.enabled, Is.True, "la première salle ne montre pas son cercle");
+            Assert.That(controle.Tombe, Is.False);
+            Assert.That(controle.PointsDeVie, Is.EqualTo(reglages.pointsDeVie));
+            Image(atteint + PAS);
+            Assert.That(bourse.Ecrit, Is.EqualTo("0 cuivre"), "le compteur ne revient pas à zéro après la chute au boss");
+            Assert.That(boss.RenduDuCercle != null && boss.RenduDuCercle.enabled, Is.True, "le cercle du boss ne se revoit pas après la relance");
+
+            Jouer(atteint + PAS, atteint + 8);
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la run repart seule après la chute au boss");
+            Assert.That(run.Partie, Is.False);
+            EntrerDansLeCercle(Math.Floor(atteint) + 1);
+            Assert.That(run.Departs, Is.EqualTo(2));
+            Assert.That(run.Run.Graine, Is.Not.EqualTo(premiere), "la run suivante reprend la graine de la morte");
+            Assert.That(run.NumeroDeLaSalle, Is.EqualTo(1));
+            Assert.That(salle.fichier.name, Is.EqualTo(run.Run.SallesTirees[0][0]), "la run suivante ne commence pas par sa première salle");
+            Assert.That(horloge.ReglagesEnSections, Is.Null, "la run suivante ne part pas sur le morceau des salles");
+            Assert.That(boss.Engage, Is.False);
+        }
+
+        // À la halte, le héros va devant chaque objet de l'étal, le moins cher d'abord, et fait le geste du bouton
+        // d'équipement (`Echanger`, comme `EquiperAuSeuil` au seuil ; le vrai bouton est prouvé par `MarchandTests`) ; la
+        // run du cœur menée à côté fait le même achat. L'achat a lieu si et seulement si la bourse couvre le prix du fichier,
+        // et la bourse, l'équipement et l'étal restent ceux du cœur. Rend le nombre d'achats faits.
+        int AcheterALEtal(Run reference, string ou)
+        {
+            var etal = reference.Etal;
+            var attendus = etal.Butin.Emplacements.Where(e => etal.AVendre(e) != null).ToList();
+            Assert.That(marchand.Pose, Is.True, "l'étal ne se montre pas, " + ou);
+            Assert.That(marchand.Emplacements, Is.EqualTo(attendus), "l'étal ne montre pas les objets du cœur, " + ou);
+            int achats = 0;
+            foreach (var emplacement in attendus.OrderBy(e => etal.Prix(e)).ToList())
+            {
+                var objet = etal.AVendre(emplacement);
+                int prix = etal.Prix(emplacement);
+                Assert.That(prix, Is.EqualTo(run.Plan.Prix(objet.Rarete)), "le prix de l'étal n'est pas celui du fichier, " + ou);
+                Assert.That(marchand.ObjetDe(emplacement), Is.SameAs(objet), "la place de « " + emplacement + " » ne montre pas l'objet du cœur, " + ou);
+                bool peut = run.Cuivre >= prix;
+                AllerA(emplacement);
+                Assert.That(marchand.Echanger(), Is.EqualTo(peut), (peut ? "l'achat n'a pas lieu alors que la bourse le permet, " : "l'achat a lieu sans assez de cuivre, ") + ou);
+                Assert.That(reference.Acheter(emplacement), Is.EqualTo(peut), "la run du cœur ne fait pas le même achat, " + ou);
+                Assert.That(run.Cuivre, Is.EqualTo(reference.Bourse.Cuivre), "la bourse n'est pas celle du cœur après l'étal, " + ou);
+                Assert.That(equipement.Equipement.Portes, Is.EqualTo(reference.Equipement.Portes), "l'équipement n'est pas celui du cœur après l'étal, " + ou);
+                if (!peut) continue;
+                Assert.That(equipement.Porte(emplacement), Is.SameAs(objet), "l'objet acheté n'est pas équipé, " + ou);
+                achats++;
+            }
+            Image(atteint + PAS);
+            return achats;
+        }
+
+        // Rouge d'abord : le héros achète à la halte, passe dans la cinquième salle et y tombe : la mort vide la bourse et les
+        // cases, l'objet acheté compris, sauf l'objet gardé, le plus rare de ceux qu'il portait ; le compteur dit « 0 cuivre ».
+        [Test]
+        public void LaMortApresUnAchatVideLaBourseEtLesCases()
+        {
+            AllerJusquALaPorteDeLaHalte();
+            EntrerDansLaHalte();
+            Image(atteint + PAS);
+            string emplacement = marchand.Emplacements.OrderBy(e => marchand.PrixDe(e)).First();
+            var objet = run.Run.Etal.AVendre(emplacement);
+            int prix = marchand.PrixDe(emplacement);
+            // La bourse couvre le prix et garde du cuivre après l'achat : la mort a quelque chose à vider.
+            if (run.Cuivre <= prix) run.Run.Bourse.Ajouter(prix + 1 - run.Cuivre);
+            AllerA(emplacement);
+            Assert.That(marchand.Echanger(), Is.True, "l'achat n'a pas lieu : le test ne prouve rien");
+            Franchir(0);
+            Image(atteint + PAS);
+            Assert.That(run.NumeroDeLaSalle, Is.EqualTo(5), "la porte de la halte ne mène pas à la cinquième salle");
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat));
+            Assert.That(equipement.Porte(emplacement), Is.SameAs(objet), "l'objet acheté n'est plus porté dans la salle suivante : le test ne prouve rien");
+            Assert.That(run.Cuivre, Is.GreaterThan(0), "la bourse est vide : le test ne prouve rien");
+            Assert.That(bourse.Ecrit, Is.EqualTo(run.Cuivre + " cuivre"));
+            Assert.That(cases.Cases.Any(c => c.color != reglagesDuButin.couleurDUneCaseVide), Is.True, "aucune case n'est colorée : le test ne prouve rien");
+            Assert.That(equipement.Equipement.Portes, Has.Count.GreaterThanOrEqualTo(2), "le héros porte moins de deux objets : la mort n'a rien à vider à côté de l'objet gardé");
+            var garde = LePlusRare(equipement.Equipement.Portes);
+
+            controle.Recevoir(controle.PointsDeVie);
+            Assert.That(controle.Tombe, Is.True);
+            relance.Relancer();
+            Image(atteint + PAS);
+            Assert.That(run.Partie, Is.False, "la mort ne clôt pas la run");
+            Assert.That(run.Cuivre, Is.EqualTo(0), "la mort après un achat ne vide pas la bourse");
+            Assert.That(bourse.Ecrit, Is.EqualTo("0 cuivre"), "le compteur ne revient pas à zéro après la mort");
+            SeulLeGardeEstPorte(garde, "après la mort qui suit un achat");
+            if (!ReferenceEquals(objet, garde)) Assert.That(equipement.Porte(emplacement), Is.Not.SameAs(objet), "l'objet acheté, qui n'est pas le plus rare, survit à la mort");
+            Assert.That(marchand.Pose, Is.False, "l'étal reste après la mort");
         }
 
         // ------------------------------- la porte
@@ -754,8 +933,9 @@ namespace Larsen.Tests
 
         // ------------------------------- la mort
 
-        // La mort ramène à la première salle en attente, cercle visible, cases et bourse vides, le héros relevé à sa place ;
-        // rien ne repart seul, et la run suivante part du cercle sur une graine neuve.
+        // La mort ramène à la première salle en attente, cercle visible, la bourse vide et les cases aussi, sauf celle de
+        // l'objet gardé, le héros relevé à sa place ; rien ne repart seul, et la run suivante part du cercle sur une graine
+        // neuve, en portant l'objet gardé.
         [Test]
         public void LaMortRameneALaPremiereSalleCasesEtBourseVidesSurUneGraineNeuve()
         {
@@ -768,6 +948,7 @@ namespace Larsen.Tests
             Assert.That(run.NumeroDeLaSalle, Is.EqualTo(2));
             Assert.That(run.Cuivre, Is.GreaterThan(0), "la bourse est vide : le test ne prouve rien");
             Assert.That(equipement.Equipement.Portes, Is.Not.Empty, "le héros ne porte rien : le test ne prouve rien");
+            var garde = LePlusRare(equipement.Equipement.Portes);
 
             controle.Recevoir(controle.PointsDeVie);
             Assert.That(controle.Tombe, Is.True);
@@ -775,8 +956,7 @@ namespace Larsen.Tests
             Assert.That(run.Partie, Is.False, "la mort ne clôt pas la run");
             Assert.That(run.NumeroDeLaSalle, Is.EqualTo(1));
             Assert.That(run.Cuivre, Is.EqualTo(0), "la mort ne vide pas la bourse");
-            Assert.That(equipement.Equipement.Portes, Is.Empty, "la mort ne vide pas les cases");
-            Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet));
+            SeulLeGardeEstPorte(garde, "après la mort");
             Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente));
             Assert.That(salle.Cercle.enabled, Is.True, "la première salle ne montre pas son cercle");
             Assert.That(porte.Ouverte || secondePorte.Ouverte, Is.False);
@@ -791,7 +971,10 @@ namespace Larsen.Tests
 
             EntrerDansLeCercle(Math.Floor(atteint) + 1);
             Assert.That(run.Departs, Is.EqualTo(2));
-            Assert.That(run.Run.Graine, Is.EqualTo((ulong)horloge.EchantillonsJoues), "la run suivante ne part pas sur les échantillons joués à l'entrée");
+            Assert.That(run.Run.EtatDeDepart.Gardes, Is.EqualTo(new[] { garde }), "la run suivante ne part pas de l'objet gardé");
+            Assert.That(equipement.Equipement, Is.SameAs(run.Run.Equipement), "le héros ne porte pas l'équipement de la run suivante");
+            Assert.That(equipement.Equipement.Portes, Is.EqualTo(new[] { garde }), "la run suivante ne part pas en portant l'objet gardé");
+            Assert.That(run.Run.Graine, Is.EqualTo((ulong)horloge.EchantillonsDeTousLesMorceaux), "la run suivante ne part pas sur les échantillons joués à l'entrée");
             Assert.That(run.Run.Graine, Is.Not.EqualTo(premiere), "la run suivante reprend la graine de la morte");
             Assert.That(run.NumeroDeLaSalle, Is.EqualTo(1));
             Assert.That(salle.fichier.name, Is.EqualTo(run.Run.SallesTirees[0][0]), "la run suivante ne commence pas par sa première salle");
@@ -948,8 +1131,9 @@ namespace Larsen.Tests
         // ------------------------------- les mots des portes
 
         // Rouge d'abord : à chaque salle nettoyée et à chaque halte de la run entière, les mots sont exactement ceux des
-        // portes que la run propose, dans l'ordre des portes (« halte » après la quatrième salle, « fin » après la douzième),
-        // chacun sur une place qui tient à l'écran ; l'échantillon voit du cuivre, un emplacement, la halte et la fin.
+        // portes que la run propose, dans l'ordre des portes (« halte » après la quatrième, la huitième et la douzième salle,
+        // « boss » seul à la troisième halte, jamais « fin »), chacun sur une place qui tient à l'écran ; l'échantillon voit
+        // du cuivre, un emplacement, la halte et le boss.
         [Test]
         public void LesMotsDisentExactementLaPromesseDeChaquePorteALaSalleNettoyeeEtALaHalte()
         {
@@ -957,7 +1141,7 @@ namespace Larsen.Tests
             EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
             Assert.That(mots.Mots, Is.Empty, "un mot se montre au départ de la run");
             var vus = new HashSet<string>();
-            bool haltes = false, fins = false;
+            bool haltes = false, versLeBoss = false;
             int passages = 0;
             JouerLaRunJusquALaFin(ou =>
             {
@@ -978,18 +1162,19 @@ namespace Larsen.Tests
                 if (portes.Any(p => p.Destination == DestinationDePorte.Halte))
                 {
                     haltes = true;
-                    Assert.That(run.NumeroDeLaSalle, Is.EqualTo(4).Or.EqualTo(8), "une porte vers la halte ailleurs qu'après la quatrième salle d'une série, " + ou);
+                    Assert.That(run.NumeroDeLaSalle, Is.EqualTo(4).Or.EqualTo(8).Or.EqualTo(12), "une porte vers la halte ailleurs qu'après la quatrième salle d'une série, " + ou);
                     Assert.That(mots.Mots, Does.Contain("halte"), ou);
                 }
-                if (portes.Any(p => p.Destination == DestinationDePorte.Fin))
+                if (portes.Any(p => p.Destination == DestinationDePorte.Boss))
                 {
-                    fins = true;
-                    Assert.That(run.NumeroDeLaSalle, Is.EqualTo(12), "une porte vers la fin ailleurs qu'après la douzième salle, " + ou);
-                    Assert.That(mots.Mots, Does.Contain("fin"), ou);
+                    versLeBoss = true;
+                    Assert.That(run.EnHalte && run.NumeroDeLaSalle == 12, Is.True, "une porte vers le boss ailleurs qu'à la halte d'après la douzième salle, " + ou);
+                    Assert.That(mots.Mots, Is.EqualTo(new[] { "boss" }), "la troisième halte ne dit pas « boss », seul, " + ou);
                 }
+                Assert.That(mots.Mots, Has.No.Member("fin"), "une porte dit « fin » : la run ne finit qu'au boss, " + ou);
             });
-            Assert.That(passages, Is.EqualTo(14), "la run ne passe pas par douze salles et deux haltes");
-            Assert.That(haltes && fins, Is.True, "l'échantillon n'a vu ni la porte de la halte ni celle de la fin : il ne prouve rien");
+            Assert.That(passages, Is.EqualTo(15), "la run ne passe pas par douze salles et trois haltes");
+            Assert.That(haltes && versLeBoss, Is.True, "l'échantillon n'a vu ni la porte de la halte ni celle du boss : il ne prouve rien");
             Assert.That(vus, Does.Contain("cuivre"), "l'échantillon n'a pas vu de porte « cuivre »");
             Assert.That(vus.Any(m => m == "arme" || m == "armure" || m == "talisman"), Is.True, "l'échantillon n'a vu aucun nom d'emplacement");
             Assert.That(mots.Mots, Is.Empty, "un mot reste montré une fois la run finie");
@@ -1058,31 +1243,42 @@ namespace Larsen.Tests
 
         // ------------------------------- l'écran de fin
 
-        // L'écran de fin s'ouvre à l'image de la dernière porte et pas avant, dit douze salles et le meilleur combo, et son
-        // geste, après le délai, ramène la première salle en attente, les cases et la bourse vides ; une nouvelle run part
-        // ensuite du cercle sur une graine neuve.
+        // L'écran de fin s'ouvre à l'image où le boss tombe et pas avant, ni à une porte ni pendant le combat ; il dit « Run
+        // finie », douze salles et le meilleur combo, et son geste, après le délai, ramène la première salle en attente, les
+        // cases et la bourse vides et le morceau des salles ; une nouvelle run part ensuite du cercle sur une graine neuve.
         [Test]
-        public void LEcranDeFinSOuvreALaDernierePorteEtSonGesteRameneLaPremiereSalleEnAttente()
+        public void LEcranDeFinSOuvreALaChuteDuBossEtSonGesteRameneLaPremiereSalleEnAttente()
         {
             EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
             ulong premiere = run.Run.Graine;
             bool combote = false;
+            int imagesDuCombat = 0;
             JouerLaRunJusquALaFin(ou =>
             {
-                Assert.That(fin.Ouvert, Is.False, "l'écran de fin s'ouvre avant la dernière porte, " + ou);
-                Assert.That(fin.Toile == null || !fin.Toile.gameObject.activeSelf, Is.True, "la toile de l'écran de fin se voit avant la dernière porte, " + ou);
+                Assert.That(fin.Ouvert, Is.False, "l'écran de fin s'ouvre avant la chute du boss, " + ou);
+                Assert.That(fin.Toile == null || !fin.Toile.gameObject.activeSelf, Is.True, "la toile de l'écran de fin se voit avant la chute du boss, " + ou);
                 if (combote) return;
                 combote = true;
                 long premier = (long)Math.Ceiling(atteint) + 1;
                 GestesJustes(GESTES, premier);
                 Image(premier + GESTES - 0.5);
+            }, () =>
+            {
+                imagesDuCombat++;
+                Assert.That(fin.Ouvert, Is.False, "l'écran de fin s'ouvre pendant le combat du boss");
             });
+            Assert.That(imagesDuCombat, Is.GreaterThan(0), "le combat du boss n'a duré aucune image : le test ne prouve rien");
             Assert.That(run.Finie, Is.True);
-            Assert.That(fin.Ouvert, Is.True, "l'écran de fin ne s'ouvre pas à la dernière porte");
+            Assert.That(boss.Vaincu, Is.True);
+            Assert.That(fin.Ouvert, Is.True, "l'écran de fin ne s'ouvre pas à la chute du boss");
+            Assert.That(fin.AuBoss, Is.False, "l'écran de fin de la run s'ouvre comme celui du boss seul");
             Assert.That(fin.Toile.gameObject.activeSelf, Is.True);
             Assert.That(fin.Titre.text, Is.EqualTo("Run finie"));
             Assert.That(run.Run.Recit.Salles.Count, Is.EqualTo(12), "le récit de la run n'a pas douze salles");
             Assert.That(fin.Salles.text, Is.EqualTo("Salles jouées : 12"));
+            Assert.That(fin.BossVaincuDansLaRun, Is.True, "l'écran de fin ne lit pas le boss du récit de la run");
+            Assert.That(fin.LigneDuBoss.text, Is.EqualTo("Boss vaincu"));
+            Assert.That(fin.LigneDuBoss.gameObject.activeSelf, Is.True, "la ligne « Boss vaincu » ne se voit pas à la fin d'une run à boss");
             Assert.That(combo.Meilleur, Is.GreaterThan(0), "le combo n'est jamais monté : le test ne prouve rien");
             Assert.That(fin.MeilleurCombo, Is.EqualTo(combo.Meilleur));
             Assert.That(fin.Meilleur.text, Is.EqualTo("Meilleur combo : " + combo.Meilleur), "l'écran de fin ne dit pas le meilleur combo de la run");
@@ -1103,6 +1299,8 @@ namespace Larsen.Tests
             Assert.That(fin.RelancePossible, Is.True, "le délai passé, le geste n'est pas lu");
             Assert.That(fin.Bouton.color, Is.EqualTo(temps.couleurDuChoix));
             Assert.That(relance.Relances, Is.EqualTo(0), "la run repart sans geste");
+            Assert.That(equipement.Equipement.Portes, Has.Count.GreaterThanOrEqualTo(2), "le héros finit la run avec moins de deux objets : la relance n'a rien à vider à côté de l'objet gardé");
+            var garde = LePlusRare(equipement.Equipement.Portes);
 
             fin.Avancer(IMAGE_S, true, true);
             Assert.That(relance.Relances, Is.EqualTo(1), "un geste ne relance pas la run");
@@ -1112,9 +1310,8 @@ namespace Larsen.Tests
             Assert.That(run.Partie, Is.False, "la relance garde la run");
             Assert.That(run.NumeroDeLaSalle, Is.EqualTo(1));
             Assert.That(run.Cuivre, Is.EqualTo(0), "la relance ne vide pas la bourse");
-            Assert.That(equipement.Equipement.Portes, Is.Empty, "la relance ne vide pas les cases");
             Assert.That(combo.Valeur, Is.EqualTo(0));
-            Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet));
+            SeulLeGardeEstPorte(garde, "après la relance de l'écran de fin");
             Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente), "la première salle n'attend pas");
             Assert.That(salle.Cercle.enabled, Is.True, "la première salle ne montre pas son cercle");
             Assert.That(porte.Ouverte || secondePorte.Ouverte, Is.False, "une porte reste ouverte");
@@ -1122,6 +1319,8 @@ namespace Larsen.Tests
             Assert.That(controle.Tombe, Is.False);
             Assert.That(controle.PointsDeVie, Is.EqualTo(reglages.pointsDeVie));
             Assert.That(controle.transform.position, Is.EqualTo(relance.PlaceDeDepart), "le héros n'est pas relevé à sa place");
+            Assert.That(boss.Vaincu || boss.Corps != null, Is.False, "le boss reste dans l'arène après la relance");
+            Assert.That(horloge.ReglagesEnSections, Is.Null, "la relance ne revient pas au morceau des salles");
             Image(atteint + PAS);
             Assert.That(bourse.Ecrit, Is.EqualTo("0 cuivre"), "la bourse relancée n'est pas vide");
             Assert.That(mots.Mots, Is.Empty);
@@ -1133,18 +1332,21 @@ namespace Larsen.Tests
 
             EntrerDansLeCercle(Math.Floor(atteint) + 1);
             Assert.That(run.Departs, Is.EqualTo(2));
-            Assert.That(run.Run.Graine, Is.EqualTo((ulong)horloge.EchantillonsJoues), "la nouvelle run ne part pas sur les échantillons joués à l'entrée");
+            // Le morceau du boss a joué entre les deux runs : la graine compte ses échantillons avec ceux des salles.
+            Assert.That(horloge.EchantillonsDeTousLesMorceaux, Is.GreaterThan(horloge.EchantillonsJoues), "aucun autre morceau n'a joué avant la nouvelle run : le cas ne prouve rien");
+            Assert.That(run.Run.Graine, Is.EqualTo((ulong)horloge.EchantillonsDeTousLesMorceaux), "la nouvelle run ne part pas sur les échantillons joués à l'entrée, tous morceaux comptés");
             Assert.That(run.Run.Graine, Is.Not.EqualTo(premiere), "la nouvelle run reprend la graine de la première");
             Assert.That(salle.fichier.name, Is.EqualTo(run.Run.SallesTirees[0][0]), "la nouvelle run ne commence pas par sa première salle");
         }
 
-        // Rouge d'abord : la durée écrite sur l'écran de fin est celle de l'horloge audio, au temps près, avec une pause de
-        // quarante temps retirée ; la mesure qui garderait la pause s'en écarte de quarante temps, et le test la voit fausse.
+        // Rouge d'abord : la durée écrite sur l'écran de fin est celle de l'horloge audio, au temps près, de l'entrée dans le
+        // cercle à la chute du boss, sans le délai du départ du morceau du boss et avec une pause de quarante temps retirée ;
+        // la mesure qui garderait la pause s'en écarte de quarante temps, et le test la voit fausse.
         [Test]
         public void LaDureeEcriteSurLEcranDeFinEstCelleDeLHorlogePauseRetiree()
         {
             EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
-            double entree = atteint;
+            double instantDeLEntree = source.TempsDsp;
             bool pausee = false;
             JouerLaRunJusquALaFin(ou =>
             {
@@ -1156,8 +1358,9 @@ namespace Larsen.Tests
             });
             Assert.That(pausee, Is.True);
             Assert.That(fin.Ouvert, Is.True);
+            Assert.That(boss.Vaincu, Is.True, "la run n'a pas fini au boss : le test ne prouve rien");
 
-            double joue = (atteint - entree) * DureeDUnTemps;
+            double joue = source.TempsDsp - instantDeLEntree - temps.delaiDuDepart;
             double attendue = joue - TEMPS_DE_PAUSE * DureeDUnTemps;
             var lue = Regex.Match(fin.Duree.text, @"^Durée : (\d+) min (\d\d) s$");
             Assert.That(lue.Success, Is.True, "la durée n'est pas écrite « Durée : N min SS s » : " + fin.Duree.text);
@@ -1171,13 +1374,6 @@ namespace Larsen.Tests
 
         static ButtonControl Bouton(Keyboard clavier, Mouse souris, Gamepad manette, string moyen) =>
             moyen == "espace" ? clavier.spaceKey : moyen == "entree" ? clavier.enterKey : moyen == "sud" ? manette.buttonSouth : (ButtonControl)souris.leftButton;
-
-        // Une image du jeu, dans l'ordre du jeu : le héros, puis l'écran de fin.
-        void ImageJouee(float dt = IMAGE_S)
-        {
-            controle.JouerUneImage(dt);
-            fin.JouerUneImage(dt);
-        }
 
         // Rouge d'abord : le bouton sud est aussi le dash, Espace aussi, et le clic est aussi l'attaque. La pression qui
         // repart ne fait aucun geste du héros, à son image comme aux suivantes tant que le bouton reste tenu ; le héros

@@ -1,0 +1,14 @@
+{
+  "id": "ennemi-lourd",
+  "categorie": "3d",
+  "classe": "ennemi",
+  "slot": "ennemi:lourd",
+  "fournisseur": "blender",
+  "script_blender": "generer.py",
+  "sortie": "unity/Assets/Larsen/Assets/3d/ennemis/lourd",
+  "hauteur_cible_m": 1.8,
+  "budget_triangles": 8000,
+  "effet_joueur": false,
+  "lods": false,
+  "prompt": "Modèle 3D procédural Blender (bpy, 100 % original, sans IA générative) de l'ennemi lourd de Larsen : colosse broyeur cyber-nordique massif, bas et très large (hauteur 1,8 m, envergure ~2,36 m, profondeur ~1,8 m, aligné sur ReglagesDuLourd.asset), debout face -Y (+Z Unity) avec pivot aux pieds Z = 0. Bloc-cuirasse trapu en fonte ardoise bleu-gris rivetée intégrant une grille d'enceinte frontale, tête casquée géométrique nordique enfoncée entre des épaulières monumentales équipées de grilles d'amplis rouillées, deux avant-bras surdimensionnés terminés par des gantelets-marteaux pneumatiques à vérins prêts à écraser le sol, et un module dorsal à bobines de résonance bleu acier/turquoise surmonté de deux tuyères sonores évasées. Matériaux PBR Principled BSDF autonomes (fer froid sombre proche d'Ennemi.mat, acier brossé froid, rouille terne fortement désaturée S < 0,35 façon Repere.mat, sangles sombres et faibles accents lumineux froids bleu-turquoise), strictement sans aucune couleur ni émission rouge ou orangé vif afin de laisser sa grande zone de danger au sol (rayon 2,8 m) parfaitement lisible."
+}

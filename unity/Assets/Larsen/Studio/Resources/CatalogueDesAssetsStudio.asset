@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b2e9a4c1f5d48e3a901c2d3e4f50617, type: 3}
+  m_Name: CatalogueDesAssetsStudio
+  m_EditorClassIdentifier: 
+  modeleHeros: {fileID: 919132149155446097, guid: 2b8ec91c26ca5df498b117b62ccca16e, type: 3}
+  modelesEnnemis:
+  - type: contact
+    modele: {fileID: 919132149155446097, guid: 34142c1cea879e142a445cec32a54bbe, type: 3}
+  - type: tireur
+    modele: {fileID: 919132149155446097, guid: 3868c7009c3a38345a35b3d0bf4f1ab6, type: 3}
+  - type: lourd
+    modele: {fileID: 919132149155446097, guid: d7a4d586eb8aa6542ab84143eb58557e, type: 3}
+  sons:
+  - cle: impact
+    clips:
+    - {fileID: 8300000, guid: 806eb515e0c441b4b8a025ffd355e86e, type: 3}
+    - {fileID: 8300000, guid: dba030078aa3a8a4aac136cd195ae197, type: 3}
+    - {fileID: 8300000, guid: 191a3258617bff14c8f81d053ae48a85, type: 3}
+    - {fileID: 8300000, guid: b846e69e59d162d4591133ce82f8bb9c, type: 3}
+  - cle: parade
+    clips:
+    - {fileID: 8300000, guid: c969a218b83ac094587d01cbd6674a33, type: 3}
+    - {fileID: 8300000, guid: 3dd159584c8a8254b966a4d937730a35, type: 3}
+    - {fileID: 8300000, guid: 2c7835eba019ebb41874f990bfc0206e, type: 3}
+    - {fileID: 8300000, guid: e61a813fd99e1fa479b0f8823dcd78c3, type: 3}
+  - cle: dash
+    clips:
+    - {fileID: 8300000, guid: 512c02aebdc2a274faa1aec690fe1b47, type: 3}
+    - {fileID: 8300000, guid: 3779b597b0db2b349badc5a0a539c973, type: 3}
+    - {fileID: 8300000, guid: 916f32d2eb5131744988137ef2575b3b, type: 3}
+    - {fileID: 8300000, guid: 73d98332c322f914b99afe317ffd1f64, type: 3}
+  objets:
+  - cle: objet:gilet-de-cuir-brut
+    modele: {fileID: 919132149155446097, guid: 36340e640d8399e44960fb46b0d55839, type: 3}
+  - cle: decor:porte-arene
+    modele: {fileID: 919132149155446097, guid: 366047c691d7bed47bbc5976217df35d, type: 3}
+  - cle: arme:hache-du-grand-ampli
+    modele: {fileID: 919132149155446097, guid: c8d436598aae6ca448dd54769284a928, type: 3}
+  - cle: objet:harnois-des-tempetes
+    modele: {fileID: 919132149155446097, guid: 768460e89c678334eb5206c0abab01d6, type: 3}

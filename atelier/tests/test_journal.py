@@ -310,6 +310,13 @@ def test_le_pc_en_pause_est_dit_sans_terme_technique(projet, gh):
     assert suivi.jargon_detecte(r.texte) == []
 
 
+def test_la_chaine_en_pause_est_dite_sans_terme_technique(projet, gh):
+    gh.variables_["CHAINE_ACTIVE"] = "non"
+    r = journal.releve(gh, projet, MATIN)
+    assert len(r.pour_toi) == 1 and "chaîne est en pause" in r.pour_toi[0]
+    assert suivi.jargon_detecte(r.texte) == []
+
+
 def test_une_etape_prete_a_jouer_est_dite_au_proprietaire_sans_jargon(projet, gh):
     gh.ajouter_issue(10, "Lever une armée", ("lot", "livre", "monde"), corps=FICHE, etat="CLOSED")
     gh.ajouter_issue(11, "Les frontières", ("lot", "livre", "interface"), corps=FICHE, etat="CLOSED")

@@ -19,7 +19,8 @@ namespace Larsen.Tests
     // fois, sous celle de la pause, sans entrée. Il dit le rang de la salle dans la run et son état (le compte, la vague, sa
     // fin), « Halte » à la halte, sans phrase de règle ; sans run, l'état seul, et rien tant que la salle attend. Il se cache
     // sans salle, tant qu'un écran a pris la main, quand le héros est tombé (l'écran de mort le dit) et quand la run reliée est
-    // finie (l'écran de fin le dit). Son rectangle se calcule de ses
+    // finie (l'écran de fin le dit). Pendant le combat du boss, il ne dit que « Boss » ; le boss tombé, il se cache.
+    // Son rectangle se calcule de ses
     // réglages, son texte y tient, et sa géométrie se prouve avec la caméra de la scène : à plusieurs résolutions, il ne
     // couvre ni le héros, ni le disque de sol autour de lui, ni la jauge de vie, ni le cercle de départ de la salle. La
     // salle du montage n'a pas de morceau : elle attend. Le bandeau qui la suit de vague en vague se prouve avec elle,
@@ -156,6 +157,30 @@ namespace Larsen.Tests
                     }
             Assert.That(BandeauDeLArene.PhraseAMontrer(false, true, null, 0, 0, 0, 3, 12, false), Is.EqualTo(""));
             Assert.That(BandeauDeLArene.PhraseAMontrer(false, false, null, 0, 0, 0, 3, 12, false), Is.EqualTo(""), "sans salle, le bandeau dit le rang de la run");
+        }
+
+        // Pendant le combat du boss, le bandeau ne dit que « Boss », quel que soit l'état de la salle, même sans salle ; un
+        // écran ouvert ou le héros tombé le cachent toujours ; sans le paramètre, les phrases d'avant ne changent pas.
+        [Test]
+        public void PendantLeCombatDuBossLeBandeauNeDitQueBossEtLesPhrasesDAvantNeChangentPas()
+        {
+            Assert.That(BandeauDeLArene.PHRASE_DU_BOSS, Is.EqualTo("Boss"));
+            foreach (EtatDeLaSalle etat in Enum.GetValues(typeof(EtatDeLaSalle)))
+                foreach (bool halte in new[] { false, true })
+                    foreach (int salles in new[] { 0, 12 })
+                    {
+                        string quand = " (salle " + etat + ", halte " + halte + ", " + salles + " salles)";
+                        Assert.That(BandeauDeLArene.PhraseAMontrer(false, false, etat, 2, 3, 8, 3, salles, halte, auBoss: true), Is.EqualTo("Boss"), "le combat du boss ne se dit pas" + quand);
+                        Assert.That(BandeauDeLArene.PhraseAMontrer(true, false, etat, 2, 3, 8, 3, salles, halte, auBoss: true), Is.EqualTo(""), "un écran ouvert ne cache pas le boss" + quand);
+                        Assert.That(BandeauDeLArene.PhraseAMontrer(false, true, etat, 2, 3, 8, 3, salles, halte, auBoss: true), Is.EqualTo(""), "le héros tombé, le bandeau dit encore le boss" + quand);
+                        Assert.That(BandeauDeLArene.PhraseAMontrer(false, false, etat, 2, 3, 8, 3, salles, halte, auBoss: false),
+                            Is.EqualTo(BandeauDeLArene.PhraseAMontrer(false, false, etat, 2, 3, 8, 3, salles, halte)), "le paramètre à faux change la phrase" + quand);
+                    }
+            Assert.That(BandeauDeLArene.PhraseAMontrer(false, false, null, 0, 0, 0, 0, 0, false, auBoss: true), Is.EqualTo("Boss"), "sans salle, le boss ne se dit pas");
+            Assert.That(BandeauDeLArene.PhraseAMontrer(false, false, null, 0, 0, 0, 0, 0, false, auBoss: false), Is.EqualTo(""));
+            Assert.That(BandeauDeLArene.PhraseAMontrer(true, true, null, 0, 0, 0, 0, 0, false, auBoss: true), Is.EqualTo(""));
+            Assert.That(DansLaRun(EtatDeLaSalle.Combat), Is.EqualTo("Salle 3 sur 12 · vague 1 dans 8 temps"));
+            Assert.That(DansLaRun(EtatDeLaSalle.Nettoyee, 4, 0, 8, true), Is.EqualTo("Halte"));
         }
 
         // La salle du montage n'a pas de morceau : elle attend, et sans run le bandeau n'a rien à dire.
@@ -309,6 +334,7 @@ namespace Larsen.Tests
         [TestCase("Halte")]
         [TestCase("Vague 3 sur 4")]
         [TestCase("Nettoyée")]
+        [TestCase("Boss")]
         public void ChaquePhraseTientDansLeBandeau(string phrase) => VerifierQuePhraseTient(phrase);
 
         // Le compte, le plus long : la dernière salle et deux chiffres de temps, pour chaque nombre de temps de 0 à 99.
@@ -558,6 +584,125 @@ namespace Larsen.Tests
         {
             fichier.name = nom;
             return fichier;
+        }
+
+        // ------------------------------- le combat du boss
+
+        // Le bandeau relié au héros, à la salle, à la run et au boss d'essai, dans l'arène du boss montée loin de l'arène :
+        // « Boss » pendant le combat, caché sous la pause et le boss tombé, et redit ce qu'il disait une fois le boss remis.
+        public class FaceAuBoss : BossEnSceneEnEssai
+        {
+            BandeauDeLArene bandeauDuBoss;
+
+            // Monte l'arène et pose le bandeau : son `Awake` le désactive sans héros ni réglages, donc l'objet est éteint le temps
+            // de remplir ses champs.
+            void Preparer()
+            {
+                Monter();
+                var objet = Poser(new GameObject("Bandeau d'essai"));
+                objet.SetActive(false);
+                bandeauDuBoss = objet.AddComponent<BandeauDeLArene>();
+                bandeauDuBoss.heros = controle;
+                bandeauDuBoss.salle = salle;
+                bandeauDuBoss.run = run;
+                bandeauDuBoss.boss = boss;
+                objet.SetActive(true);
+                bandeauDuBoss.Actualiser();
+            }
+
+            // Une image du jeu, puis celle du bandeau.
+            void ImageEtBandeau()
+            {
+                Image(ProchaineImage);
+                bandeauDuBoss.Actualiser();
+            }
+
+            void VerifierCache(string quand)
+            {
+                Assert.That(bandeauDuBoss.Visible, Is.False, "le bandeau se voit " + quand);
+                Assert.That(bandeauDuBoss.Phrase, Is.EqualTo(""), "le bandeau parle " + quand);
+                Assert.That(bandeauDuBoss.Toile.enabled, Is.False, "le fond du bandeau reste à l'écran " + quand);
+            }
+
+            // Vide la part en cours ; joue jusqu'à la phase suivante, ou jusqu'à la chute si c'était le final.
+            void PasserALaPhaseSuivanteOuTomber()
+            {
+                int phase = Combat.Phase;
+                ViderLaPart();
+                JouerJusqua(() => boss.Vaincu || Combat.Phase > phase, 10, "la phase " + (phase + 1) + " n'arrive pas, et le boss ne tombe pas");
+            }
+
+            [Test]
+            public void AvantLEntreeLeBandeauNeDitPasBoss()
+            {
+                Preparer();
+                Assert.That(boss.Engage, Is.False, "le boss est engagé avant l'entrée : le test ne prouve rien");
+                Assert.That(bandeauDuBoss.Phrase, Is.Not.EqualTo(BandeauDeLArene.PHRASE_DU_BOSS), "le bandeau dit « Boss » avant le combat");
+            }
+
+            [Test]
+            public void PendantLeCombatLeBandeauDitBossEtSeVoit()
+            {
+                Preparer();
+                Entrer();
+                ImageEtBandeau();
+                Assert.That(boss.Engage, Is.True, "le boss n'est pas engagé : le test ne prouve rien");
+                Assert.That(bandeauDuBoss.Phrase, Is.EqualTo("Boss"));
+                Assert.That(bandeauDuBoss.Texte.text, Is.EqualTo("Boss"));
+                Assert.That(bandeauDuBoss.Visible, Is.True);
+                Assert.That(bandeauDuBoss.Toile.enabled, Is.True);
+                AttendreLaPremierePhase();
+                bandeauDuBoss.Actualiser();
+                Assert.That(bandeauDuBoss.Phrase, Is.EqualTo("Boss"), "le bandeau ne dit plus « Boss » en pleine phase");
+            }
+
+            [Test]
+            public void LaPauseOuverteCacheLeBandeauDuBossEtLeRend()
+            {
+                Preparer();
+                Entrer();
+                ImageEtBandeau();
+                Assert.That(bandeauDuBoss.Phrase, Is.EqualTo("Boss"), "le bandeau ne dit pas « Boss » avant la pause : le test ne prouve rien");
+                controle.CouperLesEntrees(true);
+                bandeauDuBoss.Actualiser();
+                VerifierCache("sous la pause");
+                controle.CouperLesEntrees(false);
+                bandeauDuBoss.Actualiser();
+                Assert.That(bandeauDuBoss.Phrase, Is.EqualTo("Boss"), "la pause refermée, le bandeau ne dit plus « Boss »");
+            }
+
+            [Test]
+            public void LeBossTombeLeBandeauSeCache()
+            {
+                Preparer();
+                Entrer();
+                AttendreLaPremierePhase();
+                bandeauDuBoss.Actualiser();
+                Assert.That(bandeauDuBoss.Phrase, Is.EqualTo("Boss"), "le bandeau ne dit pas « Boss » avant la chute : le test ne prouve rien");
+                while (!boss.Vaincu)
+                {
+                    PasserALaPhaseSuivanteOuTomber();
+                    bandeauDuBoss.Actualiser();
+                }
+                VerifierCache("le boss tombé : l'écran de sa défaite a la parole");
+            }
+
+            [Test]
+            public void ApresLaRemiseLeBandeauRedisCeQuIlDisaitAvantLEntree()
+            {
+                Preparer();
+                string avant = bandeauDuBoss.Phrase;
+                Entrer();
+                AttendreLaPremierePhase();
+                bandeauDuBoss.Actualiser();
+                Assert.That(bandeauDuBoss.Phrase, Is.EqualTo("Boss"), "le bandeau ne dit pas « Boss » pendant le combat : le test ne prouve rien");
+                boss.Remettre();
+                salle.Remettre();
+                ImageEtBandeau();
+                Assert.That(boss.Engage, Is.False);
+                Assert.That(bandeauDuBoss.Phrase, Is.EqualTo(avant), "après la remise, le bandeau ne dit pas ce qu'il disait avant l'entrée");
+                Assert.That(bandeauDuBoss.Visible, Is.EqualTo(avant.Length > 0));
+            }
         }
     }
 }

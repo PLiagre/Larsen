@@ -11,13 +11,23 @@ namespace Larsen
     //     des formes simples de ses réglages, son contrôle relié au héros et au morceau, et sa zone du danger, posée à
     //     part au sol, qui part avec lui. Il attend à sa place comme tout ennemi : à qui le pose de l'éveiller.
     //   - Les parties de la silhouette n'ont pas de collision : seul le corps arrête et se touche.
+    //   - Chaque ennemi et le boss portent leurs gestes (`GestesDeLEnnemi`, `GestesDuBoss`) : ils posent l'habit sur
+    //     l'annonce lue à l'horloge audio, sans jamais bouger le corps.
     //   - `Fautes` dit ce qui manque au catalogue : un type sans nom, deux types du même nom, un motif faux, un corps sans
-    //     mesure, une silhouette vide, une matière absente.
+    //     mesure, une silhouette vide, une matière absente, un boss absent ou incomplet.
+    //   - Les boss sont des types du catalogue, à part des autres : le premier (`boss`), puis un par lieu de plus
+    //     (`autresBoss`). Une salle ne les demande jamais, et `Noms` ne les dit pas. Aucun type n'est porté deux fois, ni
+    //     par un ennemi, ni par un autre boss. `FabriquerLeBoss` pose le corps et la silhouette d'un boss, à la matière du
+    //     corps ; le contrôle du boss fait le reste.
     [CreateAssetMenu(menuName = "Larsen/Catalogue des ennemis", fileName = "CatalogueDesEnnemis")]
     public sealed class CatalogueDesEnnemis : ScriptableObject
     {
         [Tooltip("les réglages de chaque type d'ennemi, dans l'ordre où le jeu les présente")]
         public ReglagesDeLEnnemi[] types;
+        [Tooltip("les réglages du boss : un type à part, qu'aucune salle ne demande")]
+        public ReglagesDuBoss boss;
+        [Tooltip("les réglages des boss des autres lieux, un par lieu : des types à part, qu'aucune salle ne demande")]
+        public ReglagesDuBoss[] autresBoss;
         [Tooltip("la matière du corps de tous les ennemis : froide, jamais celle du danger")]
         public Material matiereDuCorps;
         [Tooltip("la matière du danger : la seule couleur des attaques ennemies")]
@@ -40,12 +50,42 @@ namespace Larsen
             return null;
         }
 
+        // Tous les boss du catalogue : le premier, puis ceux des autres lieux, dans l'ordre ; les absents sont sautés.
+        public List<ReglagesDuBoss> TousLesBoss()
+        {
+            var tous = new List<ReglagesDuBoss>();
+            if (boss != null) tous.Add(boss);
+            foreach (var autre in autresBoss ?? Array.Empty<ReglagesDuBoss>())
+                if (autre != null) tous.Add(autre);
+            return tous;
+        }
+
+        // Les réglages du boss de type `type` ; nuls si le catalogue n'en a pas.
+        public ReglagesDuBoss TrouverLeBoss(string type)
+        {
+            if (string.IsNullOrEmpty(type)) return null;
+            foreach (var b in TousLesBoss())
+                if (b.type == type) return b;
+            return null;
+        }
+
         // Ce qui manque au catalogue pour fabriquer chacun de ses types ; vide s'il est complet.
         public List<string> Fautes()
         {
             var fautes = new List<string>();
             if (matiereDuCorps == null) fautes.Add("la matière du corps manque");
             if (matiereDuDanger == null) fautes.Add("la matière du danger manque");
+            if (boss == null) fautes.Add("le boss manque");
+            var autres = autresBoss ?? Array.Empty<ReglagesDuBoss>();
+            for (int i = 0; i < autres.Length; i++)
+                if (autres[i] == null) fautes.Add("le boss d'un autre lieu de rang " + i + " n'a pas de réglages");
+            var typesDesBoss = new HashSet<string>();
+            foreach (var b in TousLesBoss())
+            {
+                foreach (var faute in b.Fautes()) fautes.Add((b == boss ? "" : b.type + " : ") + faute);
+                if (types != null && Array.Exists(types, r => r != null && r.type == b.type)) fautes.Add("le boss porte le nom du type « " + b.type + " »");
+                if (!string.IsNullOrEmpty(b.type) && !typesDesBoss.Add(b.type)) fautes.Add("deux boss s'appellent « " + b.type + " »");
+            }
             if (types == null || types.Length == 0)
             {
                 fautes.Add("le catalogue n'a aucun type d'ennemi");
@@ -104,6 +144,7 @@ namespace Larsen
 
             var controle = objet.AddComponent<ControleDeLEnnemi>();
             controle.reglages = reglages;
+            objet.AddComponent<GestesDeLEnnemi>();
             controle.heros = heros;
             controle.horloge = horloge;
             // Le milieu du corps est à mi-hauteur au-dessus du sol.
@@ -121,6 +162,40 @@ namespace Larsen
             plan.SetActive(true);
             controle.Zone = zone;
             return controle;
+        }
+
+        // Fabrique le corps du boss de réglages `reglages`, les pieds en `auSol`, tourné vers `regard` (dans le plan du sol ;
+        // devant lui si nul) : un CharacterController à ses mesures, et sa silhouette faite des formes simples de ses
+        // réglages, à la matière du corps, sans collision. Il ne marche ni ne frappe : le contrôle du boss le mène.
+        public CorpsDuBoss FabriquerLeBoss(ReglagesDuBoss reglages, Vector3 auSol, Vector3 regard = default, Transform parent = null)
+        {
+            if (reglages == null) throw new ArgumentNullException(nameof(reglages));
+            var objet = new GameObject("Boss " + reglages.type);
+            objet.transform.SetParent(parent, false);
+            regard.y = 0;
+            if (regard != Vector3.zero) objet.transform.rotation = Quaternion.LookRotation(regard, Vector3.up);
+
+            var controleur = objet.AddComponent<CharacterController>();
+            controleur.radius = reglages.rayonDuCorps;
+            controleur.height = reglages.hauteurDuCorps;
+            controleur.center = Vector3.zero;
+
+            foreach (var partie in reglages.silhouette ?? Array.Empty<PartieDeSilhouette>())
+                PoserUnePartie(objet.transform, partie);
+
+            var corps = objet.AddComponent<CorpsDuBoss>();
+            corps.reglages = reglages;
+            objet.AddComponent<GestesDuBoss>();
+            // Le milieu du corps est à mi-hauteur au-dessus du sol.
+            corps.Poser(auSol + Vector3.up * (reglages.hauteurDuCorps * MOITIE));
+            return corps;
+        }
+
+        // Le boss du catalogue, fabriqué ; un catalogue sans boss est une erreur.
+        public CorpsDuBoss FabriquerLeBoss(Vector3 auSol, Vector3 regard = default, Transform parent = null)
+        {
+            if (boss == null) throw new InvalidOperationException("CATALOGUE DES ENNEMIS : le catalogue n'a pas de boss");
+            return FabriquerLeBoss(boss, auSol, regard, parent);
         }
 
         // La moitié : d'une hauteur à sa mi-hauteur.
