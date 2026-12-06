@@ -3,7 +3,47 @@ guid: 43f2f2a6142fb084aa884fd51bca3e62
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_AcierBrosse
+    second: {fileID: 2100000, guid: 84a5651b050f4da4fb465b548a04da40, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_AcierNoir
+    second: {fileID: 2100000, guid: 8c31cb3d9a20210458699938c6426b90, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_AcierSombre
+    second: {fileID: 2100000, guid: dce9c5515cb288a42a9195a79b610531, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_BoisTambourFroid
+    second: {fileID: 2100000, guid: b25ccc63eee3adf4ebcb7d8a2634d40c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_CuirSombre
+    second: {fileID: 2100000, guid: b765108f040abe440a9410d0ba4c2d54, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PeauTambourFroide
+    second: {fileID: 2100000, guid: b6f1aee6bfca9cc4595cddde22ee36ed, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_RouilleSombre
+    second: {fileID: 2100000, guid: 0c97a1cbbab2f0f47a532a2f2aeed854, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_RuneGlacier
+    second: {fileID: 2100000, guid: 6c8ea23358e82964bb82c2648ca875cb, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0
