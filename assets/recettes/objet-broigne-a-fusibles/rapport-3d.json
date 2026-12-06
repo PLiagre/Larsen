@@ -1,0 +1,72 @@
+{
+  "triangles": 2762,
+  "sommets": 1669,
+  "maillages": 6,
+  "dimensions_m": [
+    0.6234,
+    0.4101,
+    0.8
+  ],
+  "pivot_z_min_m": 0.0,
+  "uv_present": true,
+  "materiaux": [
+    {
+      "nom": "Broigne_AcierBrillant",
+      "couleur_rgb": [
+        0.58,
+        0.66,
+        0.74
+      ]
+    },
+    {
+      "nom": "Broigne_AcierFroid",
+      "couleur_rgb": [
+        0.42,
+        0.47,
+        0.54
+      ]
+    },
+    {
+      "nom": "Broigne_CuirCharbon",
+      "couleur_rgb": [
+        0.13,
+        0.145,
+        0.17
+      ]
+    },
+    {
+      "nom": "Broigne_CuirSangle",
+      "couleur_rgb": [
+        0.085,
+        0.095,
+        0.115
+      ]
+    },
+    {
+      "nom": "Broigne_FerForgeSombre",
+      "couleur_rgb": [
+        0.21,
+        0.24,
+        0.28
+      ]
+    },
+    {
+      "nom": "Broigne_FusibleCryoBleu",
+      "couleur_rgb": [
+        0.3,
+        0.62,
+        1.0
+      ]
+    },
+    {
+      "nom": "Broigne_PatineRouilleSombre",
+      "couleur_rgb": [
+        0.24,
+        0.195,
+        0.17
+      ]
+    }
+  ],
+  "os": 0,
+  "animations": []
+}

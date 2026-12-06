@@ -119,6 +119,19 @@
       "outil": "blender"
     },
     {
+      "id": "objet-broigne-a-fusibles",
+      "categorie": "3d",
+      "slot": "objet:broigne-a-fusibles",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/objets/broigne-a-fusibles/objet-broigne-a-fusibles.fbx",
+        "unity/Assets/Larsen/Assets/3d/objets/broigne-a-fusibles/objet-broigne-a-fusibles.blend"
+      ],
+      "recette": "assets/recettes/objet-broigne-a-fusibles",
+      "outil": "blender"
+    },
+    {
       "id": "objet-gilet-de-cuir-brut",
       "categorie": "3d",
       "slot": "objet:gilet-de-cuir-brut",
