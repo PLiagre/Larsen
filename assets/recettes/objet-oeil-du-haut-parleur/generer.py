@@ -1,45 +1,82 @@
-"""Génération procédurale Blender 5.2 LTS du talisman légendaire « Œil du haut-parleur ».
+"""Génération procédurale Blender 5.2 LTS du talisman légendaire nordique (« Œil »).
 
-Relique acoustique viking-cyberpunk construite entièrement par bmesh en une seule
-géométrie multi-matériaux étanche (sous le budget strict de 3 000 triangles) :
-- socle octogonal lourd riveté, bobine d'induction vert-de-gris et trois câbles tressés ;
-- trois griffes d'acier sombre maintenant le résonateur incliné à 36° vers -Y ;
-- double anneau runique octogonal en fer forgé ardoise et vert-de-gris avec huit glyphes ;
-- membrane conique nervurée et noyau « œil » en verre givré violet-bleu légendaire (#9E7AFF)
-  à iris bleu glacier.
+Relique funéraire de dark fantasy nordique (« Les Refusés », champ de tertres — sans
+aucun élément futuriste ni machine) construite entièrement par bmesh en un unique
+maillage multi-matériaux étanche sous le budget strict de 3 000 triangles (~2 382 tris) :
+- socle dressé en pierre de tertre taillée posé sur Z = 0, cerclé de deux frettes de fer
+  forgé, ancré par quatre patins rivetés et prolongé par un berceau dorsal forgé ;
+- deux lanières de cuir anthracite à boucles d'acier givré et une chaînette pendante
+  à cinq maillons de fer forgé entrelacés ;
+- trois griffes forgées à arête dorsale maintenant le double anneau incliné à 36° vers -Y ;
+- double anneau runique octogonal en fer forgé froid et acier givré gravé de huit runes
+  nordiques géométriques inventées en bleu glacier ;
+- coupe octogonale forgée à huit nervures rayonnantes et dos d'umbo nordique portant
+  un noyau « œil » en verre givré violet légendaire (#9E7AFF) à iris bleu glacier.
 
-Contrainte de lisibilité : toutes les couleurs (base et émission, en linéaire comme en sRGB)
-restent strictement hors de la plage HSV réservée au danger ennemi.
+Contrainte de lisibilité : toutes les couleurs (base, émission et aperçu Workbench,
+en espace linéaire comme en sRGB) restent strictement hors du rouge/orangé vif et du
+vert spectral réservés au danger ennemi.
 """
 
 from __future__ import annotations
 
+import colorsys
 import math
-import bpy
+
 import bmesh
+import bpy
 from mathutils import Matrix, Vector
 
 
-# Repère local du résonateur incliné de 36° vers le haut et l'avant (-Y) pour lecture 3/4.
+# Repère local de la relique inclinée de 36° vers le haut et l'avant (-Y) pour lecture 3/4.
 INCLINAISON_RAD = math.radians(36.0)
 CENTRE_RELIQUE = Vector((0.0, -0.010, 0.368))
 EX = Vector((1.0, 0.0, 0.0))
 EY = Vector((0.0, math.sin(INCLINAISON_RAD), math.cos(INCLINAISON_RAD)))
 EZ = Vector((0.0, -math.cos(INCLINAISON_RAD), math.sin(INCLINAISON_RAD)))
 
-# Indices de matériaux dans l'objet unique OeilDuHautParleur.
-MAT_FER = 0
-MAT_ACIER = 1
-MAT_VERTDEGRIS = 2
-MAT_BRUN = 3
-MAT_MEMBRANE = 4
-MAT_OEIL = 5
-MAT_RUNES = 6
+# Indices de matériaux dans l'objet unique OeilDuTalisman.
+MAT_ACIER_CLAIR = 0
+MAT_FER = 1
+MAT_PIERRE = 2
+MAT_CUIR = 3
+MAT_OEIL = 4
+MAT_RUNES = 5
 
 
 def vers_monde(point: Vector | tuple[float, float, float]) -> Vector:
-    """Transforme un point du repère local du haut-parleur vers le repère monde (mètres)."""
+    """Transforme un point du repère local de la relique vers le repère monde (mètres)."""
     return CENTRE_RELIQUE + EX * point[0] + EY * point[1] + EZ * point[2]
+
+
+def _lineaire_vers_srgb(composante: float) -> float:
+    c = min(max(float(composante), 0.0), 1.0)
+    if c <= 0.0031308:
+        return 12.92 * c
+    return 1.055 * (c ** (1.0 / 2.4)) - 0.055
+
+
+def _verifier_couleur_palette(nom: str, rgb_lin: tuple[float, float, float]) -> None:
+    """Refuse toute teinte dans le rouge/orangé vif ou le vert spectral (linéaire et sRGB)."""
+    for espace, rgb in (
+        ("linéaire", rgb_lin),
+        ("sRGB", tuple(_lineaire_vers_srgb(c) for c in rgb_lin)),
+    ):
+        r, g, b = (min(max(float(c), 0.0), 1.0) for c in rgb)
+        h, s, v = colorsys.rgb_to_hsv(r, g, b)
+        teinte = h * 360.0
+        dans_rouge_orange = teinte >= 345.0 or teinte <= 47.0
+        dans_vert = 70.0 <= teinte <= 190.0
+        if dans_rouge_orange and s >= 0.45 and v >= 0.25:
+            raise ValueError(
+                f"matériau `{nom}` ({espace}) empiète sur le danger rouge/orangé : "
+                f"H={teinte:.1f}°, S={s:.3f}, V={v:.3f}"
+            )
+        if dans_vert and s >= 0.20 and v >= 0.15:
+            raise ValueError(
+                f"matériau `{nom}` ({espace}) empiète sur le danger vert spectral : "
+                f"H={teinte:.1f}°, S={s:.3f}, V={v:.3f}"
+            )
 
 
 def creer_materiau(
@@ -53,105 +90,115 @@ def creer_materiau(
     emission_strength: float = 0.0,
 ) -> bpy.types.Material:
     """Crée un matériau Principled BSDF convertible en URP/Lit et lisible en Workbench."""
-    mat = bpy.data.materials.new(name=nom)
-    if not mat.use_nodes:
-        mat.use_nodes = True
-    nt = mat.node_tree
-    bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
-    if bsdf is None:
-        nt.nodes.clear()
-        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-        sortie = nt.nodes.new("ShaderNodeOutputMaterial")
-        nt.links.new(bsdf.outputs["BSDF"], sortie.inputs["Surface"])
-
-    bsdf.inputs["Base Color"].default_value = (base_rgb[0], base_rgb[1], base_rgb[2], 1.0)
-    bsdf.inputs["Metallic"].default_value = metallic
-    bsdf.inputs["Roughness"].default_value = roughness
-
-    cle_em = "Emission Color" if "Emission Color" in bsdf.inputs else (
-        "Emission" if "Emission" in bsdf.inputs else None
-    )
+    _verifier_couleur_palette(nom, base_rgb)
     if emission_rgb is not None and emission_strength > 0.0:
-        if cle_em is not None:
-            bsdf.inputs[cle_em].default_value = (emission_rgb[0], emission_rgb[1], emission_rgb[2], 1.0)
-        if "Emission Strength" in bsdf.inputs:
-            bsdf.inputs["Emission Strength"].default_value = emission_strength
-    else:
-        if cle_em is not None:
-            bsdf.inputs[cle_em].default_value = (0.0, 0.0, 0.0, 1.0)
-        if "Emission Strength" in bsdf.inputs:
-            bsdf.inputs["Emission Strength"].default_value = 0.0
+        _verifier_couleur_palette(f"{nom} (émission)", emission_rgb)
+    if vp_rgb is not None:
+        _verifier_couleur_palette(f"{nom} (workbench)", vp_rgb)
+
+    mat = bpy.data.materials.new(name=nom)
+    if mat.node_tree is None:
+        try:
+            mat.use_nodes = True
+        except Exception:
+            pass
+
+    nt = mat.node_tree
+    if nt is not None:
+        bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if bsdf is None:
+            nt.nodes.clear()
+            bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+            sortie = nt.nodes.new("ShaderNodeOutputMaterial")
+            nt.links.new(bsdf.outputs["BSDF"], sortie.inputs["Surface"])
+
+        bsdf.inputs["Base Color"].default_value = (base_rgb[0], base_rgb[1], base_rgb[2], 1.0)
+        bsdf.inputs["Metallic"].default_value = float(metallic)
+        bsdf.inputs["Roughness"].default_value = float(roughness)
+
+        cle_em = (
+            "Emission Color"
+            if "Emission Color" in bsdf.inputs
+            else ("Emission" if "Emission" in bsdf.inputs else None)
+        )
+        if emission_rgb is not None and emission_strength > 0.0:
+            if cle_em is not None:
+                bsdf.inputs[cle_em].default_value = (
+                    emission_rgb[0],
+                    emission_rgb[1],
+                    emission_rgb[2],
+                    1.0,
+                )
+            if "Emission Strength" in bsdf.inputs:
+                bsdf.inputs["Emission Strength"].default_value = float(emission_strength)
+        else:
+            if cle_em is not None:
+                bsdf.inputs[cle_em].default_value = (0.0, 0.0, 0.0, 1.0)
+            if "Emission Strength" in bsdf.inputs:
+                bsdf.inputs["Emission Strength"].default_value = 0.0
 
     # Couleur viewport utilisée par le rendu aperçu Workbench.
     vc = vp_rgb if vp_rgb is not None else base_rgb
     mat.diffuse_color = (vc[0], vc[1], vc[2], 1.0)
-    mat.metallic = metallic
-    mat.roughness = roughness
+    mat.metallic = float(metallic)
+    mat.roughness = float(roughness)
     return mat
 
 
 def creer_palette() -> list[bpy.types.Material]:
-    """Palette froide nordique/cyberpunk sans aucune couleur dans la famille du danger."""
+    """Palette froide du champ de tertres : acier givré, fer froid, pierre, cuir, glacier et violet."""
     return [
-        # 0 : Fer forgé ardoise (anneaux octogonaux, socle, ailettes arrière) — H ≈ 216°.
+        # 0 : Acier givré clair (nervures rayonnantes, biseaux, ponts, boucles, griffes d'iris) — H ≈ 214°, S ≈ 0,24.
         creer_materiau(
-            "OeilHP_FerForgeArdoise",
-            (0.095, 0.115, 0.145),
-            metallic=0.85,
-            roughness=0.52,
-            vp_rgb=(0.18, 0.22, 0.27),
+            "Mat_Talisman_AcierGivreClair",
+            (0.500, 0.568, 0.660),
+            metallic=0.82,
+            roughness=0.27,
+            vp_rgb=(0.600, 0.672, 0.765),
         ),
-        # 1 : Acier sombre forgé (griffes, pot magnétique, serrage) — H ≈ 216°.
+        # 1 : Fer forgé froid (anneaux octogonaux, griffes, frettes, chaînette, dos bombé) — H ≈ 217°, S ≈ 0,29.
         creer_materiau(
-            "OeilHP_AcierSombre",
-            (0.055, 0.068, 0.088),
-            metallic=0.90,
-            roughness=0.38,
-            vp_rgb=(0.11, 0.13, 0.17),
+            "Mat_Talisman_FerForgeFroid",
+            (0.215, 0.250, 0.305),
+            metallic=0.70,
+            roughness=0.46,
+            vp_rgb=(0.275, 0.315, 0.380),
         ),
-        # 2 : Vert-de-gris patiné (gorge runique, spires de bobine) — H ≈ 170°.
+        # 2 : Pierre de tertre sombre taillée (socle monolithique, gorge runique, fond de coupe) — H ≈ 217°, S ≈ 0,27.
         creer_materiau(
-            "OeilHP_VertDeGris",
-            (0.115, 0.235, 0.215),
-            metallic=0.45,
-            roughness=0.62,
-            vp_rgb=(0.20, 0.38, 0.35),
-        ),
-        # 3 : Brun terne oxydé très désaturé (S ≤ 0,28 et V ≤ 0,16 en linéaire, S ≤ 0,14 en sRGB).
-        creer_materiau(
-            "OeilHP_BrunOxyde",
-            (0.155, 0.128, 0.112),
-            metallic=0.30,
-            roughness=0.78,
-            vp_rgb=(0.27, 0.22, 0.19),
-        ),
-        # 4 : Membrane acoustique graphite sombre — H ≈ 220°.
-        creer_materiau(
-            "OeilHP_MembraneAcoustique",
-            (0.072, 0.084, 0.108),
-            metallic=0.12,
-            roughness=0.72,
-            vp_rgb=(0.13, 0.15, 0.19),
-        ),
-        # 5 : Noyau œil en verre givré violet-bleu légendaire (#9E7AFF) — H ≈ 250°.
-        creer_materiau(
-            "OeilHP_OeilVerreLegendaire",
-            (0.42, 0.33, 0.96),
+            "Mat_Talisman_PierreTertre",
+            (0.140, 0.160, 0.192),
             metallic=0.05,
-            roughness=0.20,
-            vp_rgb=(0.62, 0.48, 1.00),
-            emission_rgb=(0.48, 0.36, 1.00),
-            emission_strength=2.2,
+            roughness=0.88,
+            vp_rgb=(0.200, 0.228, 0.272),
         ),
-        # 6 : Glyphes runiques, iris et anneau énergétique bleu glacier — H ≈ 200°.
+        # 3 : Cuir anthracite froid (lanières latérales sanglées et paupières d'iris) — H ≈ 219°, S ≈ 0,28.
         creer_materiau(
-            "OeilHP_RunesGlacier",
-            (0.24, 0.72, 0.96),
+            "Mat_Talisman_CuirAnthracite",
+            (0.088, 0.100, 0.122),
+            metallic=0.04,
+            roughness=0.82,
+            vp_rgb=(0.125, 0.142, 0.172),
+        ),
+        # 4 : Noyau œil en pierre/verre givré violet légendaire (#9E7AFF) retenu — H ≈ 251°.
+        creer_materiau(
+            "Mat_Talisman_OeilLegendaire",
+            (0.360, 0.235, 0.900),
+            metallic=0.08,
+            roughness=0.20,
+            vp_rgb=(0.580, 0.450, 0.980),
+            emission_rgb=(0.380, 0.245, 0.940),
+            emission_strength=1.45,
+        ),
+        # 5 : Runes nordiques inventées, anneau d'iris et pupille en bleu glacier froid — H ≈ 203°.
+        creer_materiau(
+            "Mat_Talisman_RunesGlacier",
+            (0.360, 0.740, 0.980),
             metallic=0.10,
-            roughness=0.22,
-            vp_rgb=(0.52, 0.88, 1.00),
-            emission_rgb=(0.26, 0.76, 1.00),
-            emission_strength=1.9,
+            roughness=0.24,
+            vp_rgb=(0.440, 0.820, 1.000),
+            emission_rgb=(0.380, 0.780, 1.000),
+            emission_strength=1.35,
         ),
     ]
 
@@ -207,8 +254,10 @@ def ajouter_revolution(
         if transform is not None:
             pt = transform(pt)
         vc = bm.verts.new(pt)
-        mb = mat_cap_bas if mat_cap_bas is not None else (
-            mat_idx[0] if isinstance(mat_idx, (list, tuple)) else mat_idx
+        mb = (
+            mat_cap_bas
+            if mat_cap_bas is not None
+            else (mat_idx[0] if isinstance(mat_idx, (list, tuple)) else mat_idx)
         )
         sb = smooth[0] if isinstance(smooth, (list, tuple)) else smooth
         for j in range(segments):
@@ -221,8 +270,10 @@ def ajouter_revolution(
         if transform is not None:
             pt = transform(pt)
         vc = bm.verts.new(pt)
-        mt = mat_cap_haut if mat_cap_haut is not None else (
-            mat_idx[-1] if isinstance(mat_idx, (list, tuple)) else mat_idx
+        mt = (
+            mat_cap_haut
+            if mat_cap_haut is not None
+            else (mat_idx[-1] if isinstance(mat_idx, (list, tuple)) else mat_idx)
         )
         st = smooth[-1] if isinstance(smooth, (list, tuple)) else smooth
         for j in range(segments):
@@ -241,7 +292,7 @@ def ajouter_boite(
     smooth: bool = False,
     transform=None,
 ) -> None:
-    """Ajoute un bloc biseauté/tronqué fermé à 6 quads (12 triangles)."""
+    """Ajoute un bloc biseauté fermé à 6 quads (12 triangles)."""
     hx, hy, hz = taille_xyz[0] * 0.5, taille_xyz[1] * 0.5, taille_xyz[2] * 0.5
     tx, ty = effilement_haut
     coins_loc = (
@@ -289,7 +340,7 @@ def ajouter_nervure_tri(
     smooth: bool = False,
     transform=None,
 ) -> None:
-    """Ajoute une nervure fermée à section triangulaire (8 triangles)."""
+    """Ajoute une nervure forgée fermée à section triangulaire (8 triangles)."""
     axe = (p_fin - p_debut).normalized()
     haut = (dir_haut - axe * dir_haut.dot(axe)).normalized()
     cote = axe.cross(haut).normalized()
@@ -351,7 +402,7 @@ def repere_transport_parallele(
     points: list[Vector],
     normale_initiale: Vector | None = None,
 ) -> list[tuple[Vector, Vector, Vector]]:
-    """Calcule des repères (tangente, normale, binormale) sans basculement le long d'une courbe."""
+    """Calcule des repères (tangente, normale, binormale) sans torsion le long d'une courbe."""
     n_pts = len(points)
     tangentes: list[Vector] = []
     for i in range(n_pts):
@@ -402,9 +453,9 @@ def ajouter_tube_profile(
     profil_nb: list[tuple[float, float]] | None = None,
     normale_initiale: Vector | None = None,
     prolongement_pointe: float = 0.0,
-    smooth: bool = True,
-) -> None:
-    """Extrude un tube ou une griffe étanche le long d'une polyligne 3D."""
+    smooth: bool = False,
+) -> list[tuple[Vector, Vector, Vector]]:
+    """Extrude une griffe, une lanière ou une tige étanche le long d'une polyligne 3D."""
     reperes = repere_transport_parallele(points, normale_initiale=normale_initiale)
     if profil_nb is None:
         profil_nb = [
@@ -436,6 +487,7 @@ def ajouter_tube_profile(
     for j in range(nb):
         jn = (j + 1) % nb
         ajouter_face(bm, (v_fin, anneaux[-1][j], anneaux[-1][jn]), mat_idx, smooth)
+    return reperes
 
 
 def bezier_cubique(
@@ -455,174 +507,220 @@ def bezier_cubique(
     return pts
 
 
-def ajouter_cable_tresse(
+def ajouter_maillon_chaine(
     bm: bmesh.types.BMesh,
-    p0: Vector,
-    p1: Vector,
-    p2: Vector,
-    p3: Vector,
+    centre: Vector,
+    axe_u: Vector,
+    axe_v: Vector,
     *,
-    segments: int = 8,
-    tours: float = 1.0,
-    rayon_helice: float = 0.0085,
-    rayon_brin: float = 0.0085,
-    mat_a: int = MAT_BRUN,
-    mat_b: int = MAT_ACIER,
+    rayon_long: float = 0.028,
+    rayon_court: float = 0.017,
+    rayon_fil: float = 0.006,
+    mat_idx: int = MAT_FER,
+    segments_boucle: int = 6,
 ) -> None:
-    """Construit un câble tressé à deux brins hélicoïdaux et ses deux colliers de raccord."""
-    axe = bezier_cubique(p0, p1, p2, p3, segments)
-    reperes = repere_transport_parallele(axe)
+    """Construit un maillon de chaîne forgé étanche (tore polygonal allongé, 48 triangles)."""
+    u = axe_u.normalized()
+    v = (axe_v - u * axe_v.dot(u)).normalized()
+    w = u.cross(v).normalized()
 
-    brin_a: list[Vector] = []
-    brin_b: list[Vector] = []
-    for i, (pt, (_, n, b)) in enumerate(zip(axe, reperes)):
-        u = i / segments
-        theta = tours * 2.0 * math.pi * u
-        # Les deux brins se resserrent légèrement dans les colliers d'entrée/sortie.
-        ecart = rayon_helice * (0.45 + 0.55 * math.sin(math.pi * u))
-        decal = (n * math.cos(theta) + b * math.sin(theta)) * ecart
-        brin_a.append(pt + decal)
-        brin_b.append(pt - decal)
+    anneaux = []
+    for k in range(segments_boucle):
+        ang = (2.0 * math.pi * k) / segments_boucle
+        ca, sa = math.cos(ang), math.sin(ang)
+        p_boucle = centre + u * (rayon_long * ca) + v * (rayon_court * sa)
+        rad = (u * (ca / rayon_long) + v * (sa / rayon_court)).normalized()
+        anneau = []
+        for j in range(4):
+            phi = (math.pi * 0.5) * j
+            pt = p_boucle + (rad * math.cos(phi) + w * math.sin(phi)) * rayon_fil
+            anneau.append(bm.verts.new(pt))
+        anneaux.append(anneau)
 
-    rayons = [rayon_brin] * len(axe)
-    ajouter_tube_profile(bm, brin_a, rayons, mat_a, cotes=4, smooth=True)
-    ajouter_tube_profile(bm, brin_b, rayons, mat_b, cotes=4, smooth=True)
-
-    # Deux presse-étoupes forgés carrés aux extrémités du câble.
-    for pt, (t, n, b) in ((axe[0], reperes[0]), (axe[-1], reperes[-1])):
-        rot = Matrix((n, b, t)).transposed()
-        ajouter_boite(bm, pt, (0.032, 0.032, 0.022), MAT_ACIER, rot=rot, effilement_haut=(0.86, 0.86))
+    for k in range(segments_boucle):
+        a0 = anneaux[k]
+        a1 = anneaux[(k + 1) % segments_boucle]
+        for j in range(4):
+            jn = (j + 1) % 4
+            ajouter_face(bm, (a0[j], a0[jn], a1[jn], a1[j]), mat_idx, False)
 
 
-def construire_socle_et_bobine(bm: bmesh.types.BMesh) -> None:
-    """Construit le socle octogonal lourd riveté, la bobine vert-de-gris et le berceau."""
+def construire_socle_pierre_forgee(bm: bmesh.types.BMesh) -> None:
+    """Construit le socle dressé en pierre de tertre taillée, ses frettes et son berceau forgé."""
     phase_oct = math.pi / 8.0
 
-    # Plinthe octogonale lourde posée exactement sur Z = 0.
-    profil_plinthe = [
-        (0.196, 0.000),
-        (0.196, 0.028),
-        (0.180, 0.044),
-        (0.156, 0.056),
-        (0.144, 0.070),
+    # Monolithe octogonal taillé en pierre de tertre posé exactement sur Z = 0,
+    # avec épaulement net dégageant la frette basse et gorge runique bleu glacier au centre.
+    profil_pierre = [
+        (0.194, 0.000),
+        (0.188, 0.036),
+        (0.146, 0.062),
+        (0.112, 0.066),
+        (0.104, 0.106),
+        (0.098, 0.110),
+        (0.098, 0.122),
+        (0.104, 0.126),
+        (0.102, 0.166),
+        (0.088, 0.172),
+    ]
+    mats_pierre = [
+        MAT_PIERRE,
+        MAT_PIERRE,
+        MAT_PIERRE,
+        MAT_PIERRE,
+        MAT_PIERRE,
+        MAT_RUNES,
+        MAT_PIERRE,
+        MAT_PIERRE,
+        MAT_PIERRE,
     ]
     ajouter_revolution(
         bm,
-        profil_plinthe,
+        profil_pierre,
         segments=8,
-        mat_idx=[MAT_FER, MAT_ACIER, MAT_FER, MAT_FER],
+        mat_idx=mats_pierre,
         phase=phase_oct,
         smooth=False,
-        mat_cap_bas=MAT_ACIER,
+        mat_cap_bas=MAT_PIERRE,
         mat_cap_haut=MAT_FER,
     )
 
-    # Quatre patins d'ancrage massifs et leurs rivets carrés oxydés.
+    # Deux frettes octogonales massives en fer forgé froid cerclant le fût de pierre.
+    for z_bas, z_haut, r_in, r_out in (
+        (0.072, 0.092, 0.102, 0.128),
+        (0.138, 0.158, 0.098, 0.124),
+    ):
+        profil_frette = [
+            (r_out, z_bas),
+            (r_out, z_haut),
+            (r_in, z_haut + 0.004),
+            (r_in, z_bas - 0.004),
+        ]
+        ajouter_revolution(
+            bm,
+            profil_frette,
+            segments=8,
+            mat_idx=[MAT_FER, MAT_ACIER_CLAIR, MAT_FER, MAT_FER],
+            phase=phase_oct,
+            fermer_profil=True,
+            smooth=False,
+        )
+
+    # Quatre patins d'ancrage en fer forgé rivetés d'acier clair maintenant la pierre au sol.
     for k in range(4):
         ang = math.radians(45.0 + k * 90.0)
         rot_z = Matrix.Rotation(ang, 3, "Z")
-        centre_patin = Vector((0.178 * math.cos(ang), 0.178 * math.sin(ang), 0.022))
+        centre_patin = Vector((0.176 * math.cos(ang), 0.176 * math.sin(ang), 0.023))
         ajouter_boite(
             bm,
             centre_patin,
-            (0.074, 0.056, 0.044),
-            MAT_ACIER,
+            (0.076, 0.056, 0.046),
+            MAT_FER,
             rot=rot_z,
             effilement_haut=(0.82, 0.78),
         )
-        centre_rivet = Vector((0.194 * math.cos(ang), 0.194 * math.sin(ang), 0.048))
+        centre_rivet = Vector((0.194 * math.cos(ang), 0.194 * math.sin(ang), 0.050))
         ajouter_boite(
             bm,
             centre_rivet,
             (0.018, 0.018, 0.012),
-            MAT_BRUN,
+            MAT_ACIER_CLAIR,
             rot=rot_z,
-            effilement_haut=(0.80, 0.80),
+            effilement_haut=(0.78, 0.78),
         )
 
-    # Flasques octogonaux inférieur et supérieur de la bobine.
-    ajouter_revolution(
-        bm,
-        [(0.128, 0.068), (0.128, 0.080), (0.114, 0.086)],
-        segments=8,
-        mat_idx=MAT_ACIER,
-        phase=phase_oct,
-        smooth=False,
-    )
-    ajouter_revolution(
-        bm,
-        [(0.112, 0.142), (0.124, 0.148), (0.124, 0.160)],
-        segments=8,
-        mat_idx=MAT_ACIER,
-        phase=phase_oct,
-        smooth=False,
-    )
-
-    # Bobine acoustique centrale : deux enroulements vert-de-gris et une gorge bleu glacier.
-    profil_bobine = [
-        (0.092, 0.082),
-        (0.108, 0.092),
-        (0.106, 0.106),
-        (0.094, 0.111),
-        (0.094, 0.119),
-        (0.106, 0.124),
-        (0.108, 0.138),
-        (0.092, 0.146),
+    # Berceau dorsal forgé reliant solidement le haut du fût de pierre au dos bombé de la coupe.
+    pts_berceau = [
+        Vector((0.0, 0.000, 0.160)),
+        Vector((0.0, -0.004, 0.196)),
+        Vector((0.0, -0.010, 0.228)),
+        vers_monde((0.0, -0.082, -0.058)),
     ]
-    mats_bobine = [
-        MAT_BRUN,
-        MAT_VERTDEGRIS,
-        MAT_BRUN,
-        MAT_RUNES,
-        MAT_BRUN,
-        MAT_VERTDEGRIS,
-        MAT_BRUN,
-    ]
-    ajouter_revolution(
+    rayons_berceau = [0.068, 0.056, 0.048, 0.044]
+    ajouter_tube_profile(
         bm,
-        profil_bobine,
-        segments=10,
-        mat_idx=mats_bobine,
-        smooth=True,
-        mat_cap_bas=MAT_ACIER,
-        mat_cap_haut=MAT_ACIER,
-    )
-
-    # Col de berceau reliant le haut de la bobine au dessous du pot magnétique incliné.
-    ajouter_revolution(
-        bm,
-        [(0.082, 0.156), (0.068, 0.205), (0.060, 0.242)],
-        segments=8,
-        mat_idx=MAT_FER,
-        phase=phase_oct,
+        pts_berceau,
+        rayons_berceau,
+        MAT_FER,
+        cotes=6,
+        normale_initiale=Vector((1.0, 0.0, 0.0)),
         smooth=False,
     )
 
 
-def construire_cables_tresses(bm: bmesh.types.BMesh) -> None:
-    """Ajoute trois câbles tressés reliant le socle au pot acoustique arrière."""
-    # Câbles latéraux gauche et droit bien lisibles de 3/4.
+def construire_lanieres_et_chainette(bm: bmesh.types.BMesh) -> None:
+    """Ajoute deux lanières de cuir anthracite à boucles d'acier et une chaînette de fer forgé."""
+    profil_laniere = [
+        (0.36, 1.00),
+        (-0.36, 1.00),
+        (-0.36, -1.00),
+        (0.36, -1.00),
+    ]
+
+    # Deux lanières de cuir sombre sanglant le socle de pierre aux flancs arrière de l'anneau.
     for sx in (-1.0, 1.0):
-        p0 = Vector((sx * 0.144, 0.015, 0.052))
-        p1 = Vector((sx * 0.218, -0.005, 0.100))
-        p2 = Vector((sx * 0.184, 0.078, 0.218))
-        p3 = vers_monde((sx * 0.090, -0.014, -0.090))
-        ajouter_cable_tresse(bm, p0, p1, p2, p3, mat_a=MAT_BRUN, mat_b=MAT_ACIER)
+        p0 = Vector((sx * 0.130, 0.022, 0.064))
+        p1 = Vector((sx * 0.172, 0.024, 0.140))
+        p2 = Vector((sx * 0.194, 0.018, 0.230))
+        p3 = vers_monde((sx * 0.205, -0.035, -0.036))
+        axe = bezier_cubique(p0, p1, p2, p3, segments=6)
+        rayons = [0.015] * len(axe)
+        reperes = ajouter_tube_profile(
+            bm,
+            axe,
+            rayons,
+            MAT_CUIR,
+            profil_nb=profil_laniere,
+            normale_initiale=Vector((sx, 0.0, 0.0)),
+            smooth=False,
+        )
 
-    # Câble frontal tressé bouclant devant la bobine vers le berceau.
-    ajouter_cable_tresse(
-        bm,
-        Vector((0.0, -0.148, 0.048)),
-        Vector((0.0, -0.194, 0.096)),
-        Vector((0.0, -0.132, 0.162)),
-        Vector((0.0, -0.042, 0.218)),
-        mat_a=MAT_BRUN,
-        mat_b=MAT_VERTDEGRIS,
-    )
+        # Boucle forgée ouverte en acier givré clair à mi-course de la lanière.
+        pt_b, (t_b, n_b, b_b) = axe[3], reperes[3]
+        rot_b = Matrix((n_b, b_b, t_b)).transposed()
+        ajouter_boite(bm, pt_b + t_b * 0.016, (0.016, 0.040, 0.008), MAT_ACIER_CLAIR, rot=rot_b)
+        ajouter_boite(bm, pt_b - t_b * 0.016, (0.016, 0.040, 0.008), MAT_ACIER_CLAIR, rot=rot_b)
+        ajouter_boite(bm, pt_b + n_b * 0.007, (0.007, 0.010, 0.038), MAT_ACIER_CLAIR, rot=rot_b)
+
+        # Deux cavaliers forgés d'attache aux extrémités de la sangle.
+        for pt_e, (t_e, n_e, b_e) in ((axe[0], reperes[0]), (axe[-1], reperes[-1])):
+            rot_e = Matrix((n_e, b_e, t_e)).transposed()
+            ajouter_boite(bm, pt_e, (0.020, 0.038, 0.022), MAT_FER, rot=rot_e)
+
+    # Chaînette pendante en cinq maillons de fer forgé sous le bord avant de l'anneau.
+    piton_g = vers_monde((-0.105, -0.210, -0.008))
+    piton_d = vers_monde((0.105, -0.210, -0.008))
+    for piton in (piton_g, piton_d):
+        ajouter_boite(bm, piton, (0.018, 0.024, 0.024), MAT_ACIER_CLAIR, effilement_haut=(0.82, 0.82))
+
+    ctrl_g = Vector((-0.056, -0.146, 0.142))
+    ctrl_d = Vector((0.056, -0.146, 0.142))
+    echantillons = bezier_cubique(piton_g, ctrl_g, ctrl_d, piton_d, segments=12)
+    indices_maillons = (2, 4, 6, 8, 10)
+    for idx_m, idx_pt in enumerate(indices_maillons):
+        centre_m = echantillons[idx_pt]
+        tang = (echantillons[idx_pt + 1] - echantillons[idx_pt - 1]).normalized()
+        # Maillons alternés à 90° pour s'entrelacer régulièrement le long de la courbe.
+        if idx_m % 2 == 0:
+            axe_v = Vector((0.0, 0.30, 1.0))
+            mat_m = MAT_ACIER_CLAIR if idx_m == 2 else MAT_FER
+        else:
+            axe_v = Vector((0.0, -1.0, 0.30))
+            mat_m = MAT_FER
+        ajouter_maillon_chaine(
+            bm,
+            centre_m,
+            tang,
+            axe_v,
+            rayon_long=0.027,
+            rayon_court=0.016,
+            rayon_fil=0.0055,
+            mat_idx=mat_m,
+        )
 
 
 def construire_trois_griffes(bm: bmesh.types.BMesh) -> None:
-    """Sculpte trois griffes d'acier sombre à arête dorsale maintenant l'anneau incliné."""
+    """Sculpte trois griffes forgées à arête dorsale maintenant le double anneau incliné."""
     # Section forgée à 5 sommets : arête dorsale vive vers +N et face interne plate vers -N.
     profil_griffe = [
         (1.25, 0.00),
@@ -647,15 +745,20 @@ def construire_trois_griffes(bm: bmesh.types.BMesh) -> None:
         bm,
         pts_dos,
         rayons_dos,
-        MAT_ACIER,
+        MAT_FER,
         profil_nb=profil_griffe,
         normale_initiale=Vector((0.0, 1.0, 0.0)),
         prolongement_pointe=0.014,
         smooth=False,
     )
-    # Gousset forgé et axe oxydé au coude de la griffe dorsale.
-    ajouter_boite(bm, pts_dos[2] + Vector((0.0, 0.008, 0.0)), (0.044, 0.050, 0.056), MAT_FER)
-    ajouter_boite(bm, pts_dos[2], (0.062, 0.016, 0.016), MAT_BRUN)
+    # Gousset en acier givré clair et axe forgé au coude de la griffe dorsale.
+    ajouter_boite(
+        bm,
+        pts_dos[2] + Vector((0.0, 0.008, 0.0)),
+        (0.044, 0.050, 0.056),
+        MAT_ACIER_CLAIR,
+    )
+    ajouter_boite(bm, pts_dos[2], (0.062, 0.016, 0.016), MAT_CUIR)
 
     # Deux griffes latérales avant mordant les flancs bas de l'anneau octogonal.
     for sx in (-1.0, 1.0):
@@ -673,7 +776,7 @@ def construire_trois_griffes(bm: bmesh.types.BMesh) -> None:
             bm,
             pts_lat,
             rayons_lat,
-            MAT_ACIER,
+            MAT_FER,
             profil_nb=profil_griffe,
             normale_initiale=Vector((sx, -0.35, 0.0)),
             prolongement_pointe=0.016,
@@ -684,23 +787,23 @@ def construire_trois_griffes(bm: bmesh.types.BMesh) -> None:
             bm,
             pts_lat[2] + Vector((sx * 0.006, 0.0, 0.0)),
             (0.046, 0.042, 0.052),
-            MAT_FER,
+            MAT_ACIER_CLAIR,
             rot=rot_coude,
         )
         ajouter_boite(
             bm,
             pts_lat[2],
             (0.016, 0.058, 0.016),
-            MAT_BRUN,
+            MAT_CUIR,
             rot=rot_coude,
         )
 
 
 def construire_double_anneau_runique(bm: bmesh.types.BMesh) -> None:
-    """Construit le double anneau octogonal en fer forgé, sa gorge vert-de-gris et ses runes."""
+    """Construit le double anneau octogonal en fer forgé, sa gorge sombre et ses huit runes."""
     phase_oct = math.pi / 8.0
 
-    # Anneau octogonal externe massif biseauté (section fermée CCW dans le plan (r, z)).
+    # Anneau octogonal externe massif biseauté en fer forgé et chanfreins en acier givré clair.
     profil_ext = [
         (0.246, -0.050),
         (0.254, 0.016),
@@ -713,14 +816,14 @@ def construire_double_anneau_runique(bm: bmesh.types.BMesh) -> None:
         bm,
         profil_ext,
         segments=8,
-        mat_idx=[MAT_FER, MAT_FER, MAT_FER, MAT_ACIER, MAT_FER, MAT_ACIER],
+        mat_idx=[MAT_FER, MAT_ACIER_CLAIR, MAT_FER, MAT_ACIER_CLAIR, MAT_FER, MAT_FER],
         phase=phase_oct,
         transform=vers_monde,
         fermer_profil=True,
         smooth=False,
     )
 
-    # Gorge intermédiaire oxydée vert-de-gris reliant les deux anneaux octogonaux.
+    # Gorge intermédiaire sombre en pierre de tertre reliant les deux anneaux octogonaux.
     profil_gorge = [
         (0.208, -0.032),
         (0.208, 0.010),
@@ -731,34 +834,34 @@ def construire_double_anneau_runique(bm: bmesh.types.BMesh) -> None:
         bm,
         profil_gorge,
         segments=8,
-        mat_idx=MAT_VERTDEGRIS,
+        mat_idx=MAT_PIERRE,
         phase=phase_oct,
         transform=vers_monde,
         fermer_profil=True,
         smooth=False,
     )
 
-    # Anneau octogonal interne rehaussé qui sertit la membrane du haut-parleur.
-    profil_int_6 = [
-        (0.178, -0.044),
+    # Anneau octogonal interne rehaussé en acier givré clair encadrant la coupe forgée.
+    profil_int = [
+        (0.178, -0.042),
         (0.180, 0.022),
         (0.170, 0.036),
         (0.152, 0.036),
         (0.146, 0.018),
-        (0.148, -0.044),
+        (0.148, -0.042),
     ]
     ajouter_revolution(
         bm,
-        profil_int_6,
+        profil_int,
         segments=8,
-        mat_idx=[MAT_FER, MAT_FER, MAT_FER, MAT_VERTDEGRIS, MAT_ACIER, MAT_ACIER],
+        mat_idx=[MAT_FER, MAT_ACIER_CLAIR, MAT_ACIER_CLAIR, MAT_ACIER_CLAIR, MAT_FER, MAT_FER],
         phase=phase_oct,
         transform=vers_monde,
         fermer_profil=True,
         smooth=False,
     )
 
-    # Huit ponts de serrage forgés aux angles de l'octogone (silhouette crénelée marquée).
+    # Huit ponts de serrage forgés en acier givré clair aux angles de l'octogone.
     for k in range(8):
         ang = phase_oct + k * (math.pi / 4.0)
         rot_z = Matrix.Rotation(ang, 3, "Z")
@@ -767,24 +870,38 @@ def construire_double_anneau_runique(bm: bmesh.types.BMesh) -> None:
             bm,
             centre_pont,
             (0.088, 0.028, 0.082),
-            MAT_ACIER,
+            MAT_ACIER_CLAIR,
             rot=rot_z,
             effilement_haut=(0.88, 0.78),
             transform=vers_monde,
         )
 
-    # Huit glyphes runiques acoustiques originaux en relief lumineux bleu glacier sur la face avant.
+    # Huit runes nordiques géométriques inventées en relief bleu glacier sur la face avant.
     apotheme_milieu = 0.227 * math.cos(math.pi / 8.0)
     z_rune = 0.0345
     motifs_runes = (
-        # Cardinaux gauche/droite : diapason runique à trois barres.
-        ((-0.010, 0.000, 0.006, 0.026, 0.0), (0.006, 0.011, 0.005, 0.022, 0.55), (0.006, -0.011, 0.005, 0.022, -0.55)),
-        # Diagonales hautes : chevron d'onde à deux barres.
-        ((0.000, -0.009, 0.0055, 0.026, 0.45), (0.000, 0.009, 0.0055, 0.026, -0.45)),
-        # Sommet/bas : pic acoustique à trois barres.
-        ((0.000, 0.000, 0.006, 0.024, 0.0), (-0.008, -0.012, 0.005, 0.022, -0.55), (-0.008, 0.012, 0.005, 0.022, 0.55)),
-        # Diagonales basses : rune fourchue à deux barres.
-        ((-0.004, 0.000, 0.0055, 0.028, 0.0), (0.005, 0.008, 0.0055, 0.022, 0.65)),
+        # Cardinaux gauche/droite : glyphe fourchu à trois traits.
+        (
+            (-0.010, 0.000, 0.006, 0.026, 0.0),
+            (0.006, 0.011, 0.005, 0.022, 0.55),
+            (0.006, -0.011, 0.005, 0.022, -0.55),
+        ),
+        # Diagonales hautes : chevron nordique à deux traits.
+        (
+            (0.000, -0.009, 0.0055, 0.026, 0.45),
+            (0.000, 0.009, 0.0055, 0.026, -0.45),
+        ),
+        # Sommet/bas : pointe runique à trois traits.
+        (
+            (0.000, 0.000, 0.006, 0.024, 0.0),
+            (-0.008, -0.012, 0.005, 0.022, -0.55),
+            (-0.008, 0.012, 0.005, 0.022, 0.55),
+        ),
+        # Diagonales basses : rune brisée à deux traits.
+        (
+            (-0.004, 0.000, 0.0055, 0.028, 0.0),
+            (0.005, 0.008, 0.0055, 0.022, 0.65),
+        ),
     )
     for k in range(8):
         phi = k * (math.pi / 4.0)
@@ -805,116 +922,136 @@ def construire_double_anneau_runique(bm: bmesh.types.BMesh) -> None:
                 transform=vers_monde,
             )
 
-    # Couronne viking jumelée au sommet encadrant la griffe dorsale, plus deux oreilles latérales.
+    # Couronne nordique jumelée au sommet encadrant la griffe dorsale, et ergots latéraux forgés.
     for sx in (-1.0, 1.0):
         rot_corne = Matrix.Rotation(sx * math.radians(-16.0), 3, "Z")
         ajouter_boite(
             bm,
             Vector((sx * 0.058, 0.250, 0.004)),
             (0.024, 0.048, 0.036),
-            MAT_FER,
+            MAT_ACIER_CLAIR,
             rot=rot_corne,
             effilement_haut=(0.65, 0.65),
             transform=vers_monde,
         )
-        # Languettes acoustiques latérales brisant la silhouette octogonale.
         ajouter_boite(
             bm,
             Vector((sx * 0.252, 0.0, -0.004)),
             (0.042, 0.032, 0.040),
-            MAT_VERTDEGRIS,
+            MAT_ACIER_CLAIR,
             effilement_haut=(0.70, 0.72),
             transform=vers_monde,
         )
-    # Plaque de crête centrale en vert-de-gris sous la couronne.
+    # Plaque de crête centrale forgée sous la couronne.
     ajouter_boite(
         bm,
         Vector((0.0, 0.244, -0.018)),
         (0.082, 0.026, 0.024),
-        MAT_VERTDEGRIS,
+        MAT_FER,
         effilement_haut=(0.85, 0.85),
         transform=vers_monde,
     )
 
 
-def construire_membrane_conique(bm: bmesh.types.BMesh) -> None:
-    """Construit la membrane conique nervurée étanche, sa suspension et ses huit nervures."""
-    # Coque conique fermée (section CCW) : bourrelet de suspension brun oxydé, cône nervuré
-    # graphite sombre et paroi arrière étanche évitant tout trou sous culling Unity.
-    profil_cone = [
+def construire_coupe_forgee(bm: bmesh.types.BMesh) -> None:
+    """Construit la coupe octogonale forgée à nervures rayonnantes et son dos d'umbo nordique."""
+    phase_oct = math.pi / 8.0
+
+    # Disque-coupe octogonal facetté fermé à l'arrière en bossette bombée d'umbo nordique.
+    profil_coupe = [
+        (0.044, -0.090),
+        (0.098, -0.072),
+        (0.148, -0.036),
         (0.150, 0.014),
-        (0.142, 0.024),
-        (0.132, 0.012),
-        (0.108, -0.013),
-        (0.088, -0.031),
-        (0.056, -0.058),
-        (0.058, -0.072),
-        (0.150, -0.012),
+        (0.130, 0.004),
+        (0.104, -0.008),
+        (0.064, -0.024),
     ]
-    mats_cone = [
-        MAT_BRUN,
-        MAT_BRUN,
-        MAT_MEMBRANE,
-        MAT_MEMBRANE,
-        MAT_MEMBRANE,
-        MAT_ACIER,
-        MAT_ACIER,
-        MAT_ACIER,
+    mats_coupe = [
+        MAT_ACIER_CLAIR,
+        MAT_FER,
+        MAT_FER,
+        MAT_FER,
+        MAT_ACIER_CLAIR,
+        MAT_PIERRE,
     ]
     ajouter_revolution(
         bm,
-        profil_cone,
-        segments=12,
-        mat_idx=mats_cone,
+        profil_coupe,
+        segments=8,
+        mat_idx=mats_coupe,
+        phase=phase_oct,
         transform=vers_monde,
-        fermer_profil=True,
-        smooth=True,
+        smooth=False,
+        z_cap_bas=-0.098,
+        z_cap_haut=-0.028,
+        mat_cap_bas=MAT_ACIER_CLAIR,
+        mat_cap_haut=MAT_PIERRE,
     )
 
-    # Huit nervures radiales d'acier courant sur le cône jusqu'au bord du bourrelet de suspension.
-    phase_oct = math.pi / 8.0
+    # Huit nervures forgées rayonnantes en acier givré clair de l'œil aux angles de l'anneau.
     for k in range(8):
         ang = phase_oct + k * (math.pi / 4.0)
         ca, sa = math.cos(ang), math.sin(ang)
-        p_deb = Vector((0.062 * ca, 0.062 * sa, -0.055))
-        p_fin = Vector((0.134 * ca, 0.134 * sa, 0.011))
+        p_deb = Vector((0.068 * ca, 0.068 * sa, -0.022))
+        p_fin = Vector((0.146 * ca, 0.146 * sa, 0.012))
         ajouter_nervure_tri(
             bm,
             p_deb,
             p_fin,
             Vector((0.0, 0.0, 1.0)),
-            demi_largeur=0.0055,
-            hauteur=0.009,
-            mat_idx=MAT_ACIER,
+            demi_largeur=0.0075,
+            hauteur=0.012,
+            mat_idx=MAT_ACIER_CLAIR,
+            transform=vers_monde,
+        )
+
+    # Quatre nervures dorsales en croix renforçant la bossette arrière façon bouclier nordique.
+    for k in range(4):
+        ang = k * (math.pi * 0.5)
+        ca, sa = math.cos(ang), math.sin(ang)
+        p_deb = Vector((0.040 * ca, 0.040 * sa, -0.094))
+        p_fin = Vector((0.125 * ca, 0.125 * sa, -0.058))
+        ajouter_nervure_tri(
+            bm,
+            p_deb,
+            p_fin,
+            Vector((0.0, 0.0, -1.0)),
+            demi_largeur=0.008,
+            hauteur=0.013,
+            mat_idx=MAT_ACIER_CLAIR,
             transform=vers_monde,
         )
 
 
 def construire_noyau_oeil(bm: bmesh.types.BMesh) -> None:
-    """Construit l'œil central en verre givré violet-bleu (#9E7AFF), son iris et ses griffes."""
-    # Sertissure mécanique de l'œil au fond du cône.
+    """Construit l'œil central en pierre/verre givré violet légendaire (#9E7AFF) et son iris."""
+    phase_oct = math.pi / 8.0
+
+    # Sertissure octogonale forgée portant le cabochon au centre de la coupe.
     profil_sertissure = [
-        (0.068, -0.058),
-        (0.068, -0.022),
-        (0.054, -0.012),
-        (0.050, -0.056),
+        (0.080, -0.026),
+        (0.078, 0.004),
+        (0.064, 0.012),
+        (0.058, -0.024),
     ]
     ajouter_revolution(
         bm,
         profil_sertissure,
-        segments=12,
-        mat_idx=[MAT_ACIER, MAT_VERTDEGRIS, MAT_ACIER, MAT_ACIER],
+        segments=8,
+        mat_idx=[MAT_FER, MAT_ACIER_CLAIR, MAT_ACIER_CLAIR, MAT_FER],
+        phase=phase_oct,
         transform=vers_monde,
         fermer_profil=True,
         smooth=False,
     )
 
-    # Dôme de l'œil en verre givré émettant la lueur froide violet-bleu légendaire.
+    # Dôme saillant de l'œil en pierre/verre givré violet légendaire retenu.
     profil_dome = [
-        (0.054, -0.048),
-        (0.050, -0.016),
-        (0.036, 0.006),
-        (0.018, 0.018),
+        (0.063, -0.018),
+        (0.058, 0.006),
+        (0.042, 0.026),
+        (0.021, 0.038),
     ]
     ajouter_revolution(
         bm,
@@ -925,15 +1062,15 @@ def construire_noyau_oeil(bm: bmesh.types.BMesh) -> None:
         smooth=True,
         cap_bas=True,
         cap_haut=True,
-        z_cap_bas=-0.052,
-        z_cap_haut=0.023,
+        z_cap_bas=-0.024,
+        z_cap_haut=0.043,
     )
 
-    # Anneau d'iris bleu glacier ceignant l'épaulement du verre givré.
+    # Anneau d'iris bleu glacier ceignant l'épaulement de l'œil givré.
     profil_iris = [
-        (0.042, -0.004),
-        (0.038, 0.010),
-        (0.032, 0.002),
+        (0.049, 0.016),
+        (0.044, 0.030),
+        (0.037, 0.022),
     ]
     ajouter_revolution(
         bm,
@@ -945,11 +1082,11 @@ def construire_noyau_oeil(bm: bmesh.types.BMesh) -> None:
         smooth=True,
     )
 
-    # Pupille runique verticale lumineuse et deux paupières d'acier sombre.
+    # Pupille runique verticale lumineuse et deux paupières forgées sombres.
     ajouter_bipyramide(
         bm,
-        Vector((0.0, 0.0, 0.021)),
-        (0.009, 0.024, 0.010),
+        Vector((0.0, 0.0, 0.041)),
+        (0.011, 0.028, 0.011),
         MAT_RUNES,
         smooth=False,
         transform=vers_monde,
@@ -958,65 +1095,26 @@ def construire_noyau_oeil(bm: bmesh.types.BMesh) -> None:
         rot_paup = Matrix.Rotation(sx * math.radians(12.0), 3, "Y")
         ajouter_boite(
             bm,
-            Vector((sx * 0.016, 0.0, 0.018)),
-            (0.006, 0.032, 0.009),
-            MAT_ACIER,
+            Vector((sx * 0.018, 0.0, 0.038)),
+            (0.006, 0.034, 0.010),
+            MAT_CUIR,
             rot=rot_paup,
             effilement_haut=(0.65, 0.72),
             transform=vers_monde,
         )
 
-    # Quatre petites griffes d'iris en acier sombre mordant la bordure du verre givré.
+    # Quatre griffes d'iris en acier givré clair sertissant le bord du cabochon.
     for k in range(4):
         ang = math.radians(45.0 + k * 90.0)
         rot_gr = Matrix.Rotation(ang, 3, "Z") @ Matrix.Rotation(math.radians(32.0), 3, "Y")
-        centre_gr = Vector((0.052 * math.cos(ang), 0.052 * math.sin(ang), -0.008))
+        centre_gr = Vector((0.062 * math.cos(ang), 0.062 * math.sin(ang), 0.014))
         ajouter_boite(
             bm,
             centre_gr,
-            (0.024, 0.012, 0.014),
-            MAT_ACIER,
+            (0.028, 0.013, 0.015),
+            MAT_ACIER_CLAIR,
             rot=rot_gr,
             effilement_haut=(0.55, 0.65),
-            transform=vers_monde,
-        )
-
-
-def construire_pot_magnetique_arriere(bm: bmesh.types.BMesh) -> None:
-    """Construit le pot magnétique octogonal arrière et ses quatre ailettes de refroidissement."""
-    phase_oct = math.pi / 8.0
-    profil_pot = [
-        (0.094, -0.148),
-        (0.112, -0.132),
-        (0.112, -0.104),
-        (0.134, -0.088),
-        (0.142, -0.044),
-    ]
-    ajouter_revolution(
-        bm,
-        profil_pot,
-        segments=8,
-        mat_idx=[MAT_ACIER, MAT_VERTDEGRIS, MAT_ACIER, MAT_ACIER],
-        phase=phase_oct,
-        transform=vers_monde,
-        smooth=False,
-        z_cap_bas=-0.156,
-        mat_cap_bas=MAT_FER,
-        mat_cap_haut=MAT_ACIER,
-    )
-
-    # Quatre ailettes de dissipation forgées autour du pot magnétique.
-    for k in range(4):
-        ang = math.radians(45.0 + k * 90.0)
-        rot_z = Matrix.Rotation(ang, 3, "Z")
-        centre_ail = Vector((0.128 * math.cos(ang), 0.128 * math.sin(ang), -0.092))
-        ajouter_boite(
-            bm,
-            centre_ail,
-            (0.036, 0.016, 0.072),
-            MAT_FER,
-            rot=rot_z,
-            effilement_haut=(0.78, 0.85),
             transform=vers_monde,
         )
 
@@ -1040,27 +1138,26 @@ def configurer_apercu_workbench() -> None:
 
 
 def generer() -> bpy.types.Object:
-    """Assemble la relique complète dans un unique maillage multi-matériaux prêt pour le pipeline."""
+    """Assemble le talisman complet dans un unique maillage multi-matériaux prêt pour le pipeline."""
     bm = bmesh.new()
 
-    construire_socle_et_bobine(bm)
-    construire_cables_tresses(bm)
+    construire_socle_pierre_forgee(bm)
+    construire_lanieres_et_chainette(bm)
     construire_trois_griffes(bm)
     construire_double_anneau_runique(bm)
-    construire_membrane_conique(bm)
+    construire_coupe_forgee(bm)
     construire_noyau_oeil(bm)
-    construire_pot_magnetique_arriere(bm)
 
     # Nettoyage minimal sans fusionner les îlots voisins et orientation sortante des normales.
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 
-    maillage = bpy.data.meshes.new("OeilDuHautParleurMesh")
+    maillage = bpy.data.meshes.new("OeilDuTalismanMesh")
     bm.to_mesh(maillage)
     bm.free()
     maillage.update()
 
-    objet = bpy.data.objects.new("OeilDuHautParleur", maillage)
+    objet = bpy.data.objects.new("OeilDuTalisman", maillage)
     bpy.context.scene.collection.objects.link(objet)
 
     for mat in creer_palette():
