@@ -1,15 +1,18 @@
-"""Génération procédurale Blender 5.2 LTS de l'arme légendaire « Hache du grand ampli ».
+"""Génération procédurale Blender 5.2 LTS de la grande hache de guerre nordique légendaire.
 
 Exécuté sans écran par `outils/assets/blender_pipeline.py` :
+- Univers dark fantasy nordique (« Les Refusés ») : hache à deux mains entièrement
+  forgée (douille massive à biseaux francs, grand fer barbu asymétrique en +X,
+  contre-lame ailée en -X, pointe sommitale forgée, manche en frêne sombre gainé de
+  lanières de cuir, cerclé de bagues et d'attelles de fer, pommeau de fer forgé).
 - Échelle métrique exacte (1 unité = 1 m) : hauteur 1,55 m (Z ∈ [0 ; 1,55]),
-  largeur de tête 0,70 m (X ∈ [-0,35 ; +0,35]), épaisseur 0,26 m (Y ∈ [-0,13 ; +0,13]).
-- Pommeau-connecteur jack industriel posé sur Z = 0, manche centré sur l'axe Z,
-  face principale (haut-parleur blindé) orientée -Y, grand tranchant barbu vers +X.
-- Maillage fermé stylisé (~2 750 triangles, budget classe `arme` ≤ 3 500 triangles),
+  largeur de tête 0,70 m (X ∈ [-0,325 ; +0,375]), épaisseur 0,20 m (Y ∈ [-0,098 ; +0,098]).
+- Pommeau de fer forgé posé sur Z = 0, face principale orientée -Y.
+- Maillage fermé stylisé (~2 400 triangles, budget classe `arme` ≤ 3 500 triangles),
   sans collider ni caméra ni lumière.
-- Matériaux Principled BSDF autonomes (convertis en URP Lit par IntegrationStudio)
-  strictement hors de la couleur du danger ennemi (teintes froides 198°–256°, fer
-  anthracite désaturé S < 0,30, accents légendaires #9E7AFF et bleu glacier).
+- Matériaux Principled BSDF autonomes (convertis en URP Lit par `IntegrationStudio`) :
+  acier givré, fer forgé froid, frêne sombre, cuir sombre, runes bleu glacier et
+  accent violet légendaire retenu — sans vert ni rouge/orangé vif.
 """
 
 from __future__ import annotations
@@ -76,76 +79,76 @@ def creer_materiau(
 
 
 def creer_palette() -> tuple[list[bpy.types.Material], dict[str, int]]:
-    """Construit la palette sombre nordique/cyberpunk sans aucune nuance rouge/orangée."""
+    """Palette froide de dark fantasy nordique : aucun vert, aucun rouge ni orangé vif."""
     defs = [
-        # Acier givré froid : tranchants biseautés, cœur du manche, bagues et broche jack (H ~ 216°).
+        # Acier givré froid : tranchants biseautés, pointe sommitale, rivets et arêtes (H ~ 214°).
         (
             "acier",
             creer_materiau(
-                "Mat_HacheAmpli_AcierGivre",
-                base_rgb=(0.165, 0.215, 0.295),
-                metallic=0.85,
-                roughness=0.30,
-                workbench_rgb=(0.38, 0.46, 0.56),
+                "Mat_Hache_AcierGivre",
+                base_rgb=(0.460, 0.530, 0.620),
+                metallic=0.78,
+                roughness=0.28,
+                workbench_rgb=(0.540, 0.610, 0.700),
             ),
         ),
-        # Fer oxydé anthracite très désaturé (S linéaire 0,20, S sRGB 0,10, H ~ 220°).
+        # Fer forgé froid : joues massives, douille biseautée, bagues, attelles et pommeau (H ~ 217°, S < 0,30).
         (
             "fer",
             creer_materiau(
-                "Mat_HacheAmpli_FerOxyde",
-                base_rgb=(0.048, 0.052, 0.060),
-                metallic=0.72,
-                roughness=0.56,
-                workbench_rgb=(0.14, 0.15, 0.175),
+                "Mat_Hache_FerForge",
+                base_rgb=(0.220, 0.250, 0.300),
+                metallic=0.68,
+                roughness=0.46,
+                workbench_rgb=(0.260, 0.300, 0.360),
             ),
         ),
-        # Cuir sombre nordique et gaine tressée anthracite froid (S linéaire 0,22, S sRGB 0,12, H ~ 214°).
+        # Frêne sombre vieilli du manche : neutre très désaturé (S linéaire 0,11, S sRGB 0,05).
+        (
+            "bois",
+            creer_materiau(
+                "Mat_Hache_BoisDeFrene",
+                base_rgb=(0.175, 0.165, 0.155),
+                metallic=0.00,
+                roughness=0.84,
+                workbench_rgb=(0.240, 0.220, 0.200),
+            ),
+        ),
+        # Cuir sombre nordique des lanières de prise (froid désaturé, H ~ 220°).
         (
             "cuir",
             creer_materiau(
-                "Mat_HacheAmpli_CuirSombre",
-                base_rgb=(0.024, 0.027, 0.031),
-                metallic=0.05,
+                "Mat_Hache_CuirSombre",
+                base_rgb=(0.095, 0.105, 0.125),
+                metallic=0.04,
                 roughness=0.82,
-                workbench_rgb=(0.08, 0.09, 0.11),
+                workbench_rgb=(0.130, 0.145, 0.170),
             ),
         ),
-        # Grille acoustique et chambre du haut-parleur graphite bleuté (H ~ 218°).
-        (
-            "grille",
-            creer_materiau(
-                "Mat_HacheAmpli_GrilleAcoustique",
-                base_rgb=(0.026, 0.031, 0.040),
-                metallic=0.65,
-                roughness=0.45,
-                workbench_rgb=(0.10, 0.12, 0.15),
-            ),
-        ),
-        # Émissif violet-indigo légendaire #9E7AFF (écho direct à couleursDesRaretes[2], H ~ 251°).
-        (
-            "legendaire",
-            creer_materiau(
-                "Mat_HacheAmpli_EmissifLegendaire",
-                base_rgb=(0.342, 0.196, 1.000),
-                metallic=0.10,
-                roughness=0.22,
-                emission_rgb=(0.342, 0.196, 1.000),
-                emission_strength=1.60,
-                workbench_rgb=(0.62, 0.48, 1.00),
-            ),
-        ),
-        # Émissif bleu glacier : liserés de gorge, bagues de cathodes et circuits runiques (H ~ 205°).
+        # Runes gravées et liserés de gorge en bleu glacier froid (H ~ 203°, hors vert et hors danger).
         (
             "glacier",
             creer_materiau(
-                "Mat_HacheAmpli_EmissifGlacier",
-                base_rgb=(0.120, 0.635, 1.000),
-                metallic=0.15,
-                roughness=0.25,
-                emission_rgb=(0.120, 0.635, 1.000),
-                emission_strength=1.35,
-                workbench_rgb=(0.34, 0.80, 1.00),
+                "Mat_Hache_RunesGlacier",
+                base_rgb=(0.360, 0.740, 0.980),
+                metallic=0.10,
+                roughness=0.24,
+                emission_rgb=(0.380, 0.780, 1.000),
+                emission_strength=1.25,
+                workbench_rgb=(0.420, 0.800, 1.000),
+            ),
+        ),
+        # Accent violet légendaire retenu pour le sceau de douille et les pierres runiques (H ~ 252°).
+        (
+            "legendaire",
+            creer_materiau(
+                "Mat_Hache_AccentLegendaire",
+                base_rgb=(0.342, 0.210, 0.880),
+                metallic=0.12,
+                roughness=0.24,
+                emission_rgb=(0.342, 0.210, 0.880),
+                emission_strength=1.15,
+                workbench_rgb=(0.560, 0.420, 0.940),
             ),
         ),
     ]
@@ -190,7 +193,6 @@ def anneau_polygone_xy(
         ang = decalage_angle + 2.0 * math.pi * k / segments
         lx = rx * math.cos(ang) * facteur
         ly = ry * math.sin(ang) * facteur
-        # Légère inclinaison optionnelle autour de Y pour les lanières obliques.
         wx = cx + lx * cos_r
         wz = z - lx * sin_r
         pts.append(Vector((wx, cy + ly, wz)))
@@ -275,158 +277,83 @@ def ajouter_boite(
     ajouter_loft_ferme(dest, [pts[:4], pts[4:]], mat_idx, smooth_cotes=False)
 
 
-def ajouter_anneau_cadre_xz(
+def ajouter_losange_xz(
     dest: bmesh.types.BMesh,
     centre_xz: tuple[float, float],
-    y_min: float,
-    y_max: float,
-    rx_in: float,
-    rz_in: float,
-    rx_out: float,
-    rz_out: float,
+    rx: float,
+    rz: float,
+    y0: float,
+    y1: float,
     mat_idx: int,
-    *,
-    mat_face_ext: int | None = None,
-    face_ext_y_min: bool = True,
 ) -> None:
-    """Construit un cadre octogonal creux étanche (biseau d'enceinte, anneau lumineux, châssis)."""
-    src = bmesh.new()
-    v_if = [src.verts.new(p) for p in anneau_octogone_xz(y_min, rx_in, rz_in, centre_xz)]
-    v_of = [src.verts.new(p) for p in anneau_octogone_xz(y_min, rx_out, rz_out, centre_xz)]
-    v_ob = [src.verts.new(p) for p in anneau_octogone_xz(y_max, rx_out, rz_out, centre_xz)]
-    v_ib = [src.verts.new(p) for p in anneau_octogone_xz(y_max, rx_in, rz_in, centre_xz)]
-
-    mat_f = mat_face_ext if (mat_face_ext is not None and face_ext_y_min) else mat_idx
-    mat_b = mat_face_ext if (mat_face_ext is not None and not face_ext_y_min) else mat_idx
-
-    for k in range(8):
-        kn = (k + 1) % 8
-        for quad, m in (
-            ((v_if[k], v_of[k], v_of[kn], v_if[kn]), mat_f),
-            ((v_of[k], v_ob[k], v_ob[kn], v_of[kn]), mat_idx),
-            ((v_ob[k], v_ib[k], v_ib[kn], v_ob[kn]), mat_b),
-            ((v_ib[k], v_if[k], v_if[kn], v_ib[kn]), mat_idx),
-        ):
-            f = src.faces.new(quad)
-            f.material_index = m
-            f.smooth = False
-
-    fusionner_solide(dest, src)
+    """Construit une pierre ou marque runique en losange facetté extrudée entre y0 et y1."""
+    cx, cz = centre_xz
+    y_min, y_max = (y0, y1) if y0 < y1 else (y1, y0)
+    r0 = [
+        Vector((cx, y_min, cz - rz)),
+        Vector((cx + rx, y_min, cz)),
+        Vector((cx, y_min, cz + rz)),
+        Vector((cx - rx, y_min, cz)),
+    ]
+    r1 = [
+        Vector((cx, y_max, cz - rz)),
+        Vector((cx + rx, y_max, cz)),
+        Vector((cx, y_max, cz + rz)),
+        Vector((cx - rx, y_max, cz)),
+    ]
+    ajouter_loft_ferme(dest, [r0, r1], mat_idx)
 
 
-def ajouter_cone_creux_xz(
+def ajouter_trait_plan_xz(
     dest: bmesh.types.BMesh,
-    centre_xz: tuple[float, float],
-    y_bouche: float,
-    y_fond: float,
-    rx_bouche: float,
-    rz_bouche: float,
-    rx_fond: float,
-    rz_fond: float,
-    rx_ext: float,
-    rz_ext: float,
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    largeur: float,
+    y0: float,
+    y1: float,
     mat_idx: int,
 ) -> None:
-    """Construit une membrane conique creuse en retrait (solide fermé sans bouchon frontal)."""
-    src = bmesh.new()
-    y_milieu = 0.5 * (y_bouche + y_fond)
-    rx_milieu = 0.5 * (rx_bouche + rx_fond)
-    rz_milieu = 0.5 * (rz_bouche + rz_fond)
-
-    v_fond = [src.verts.new(p) for p in anneau_octogone_xz(y_fond, rx_fond, rz_fond, centre_xz)]
-    v_mil = [src.verts.new(p) for p in anneau_octogone_xz(y_milieu, rx_milieu, rz_milieu, centre_xz)]
-    v_bouche = [src.verts.new(p) for p in anneau_octogone_xz(y_bouche, rx_bouche, rz_bouche, centre_xz)]
-    v_bord = [src.verts.new(p) for p in anneau_octogone_xz(y_bouche, rx_ext, rz_ext, centre_xz)]
-    v_dos = [src.verts.new(p) for p in anneau_octogone_xz(y_fond + 0.006, rx_ext, rz_ext, centre_xz)]
-
-    for r0, r1 in ((v_fond, v_mil), (v_mil, v_bouche), (v_bouche, v_bord), (v_bord, v_dos)):
-        for k in range(8):
-            kn = (k + 1) % 8
-            f = src.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
-            f.material_index = mat_idx
-            f.smooth = False
-
-    f_fond = src.faces.new(list(reversed(v_fond)))
-    f_fond.material_index = mat_idx
-    f_fond.smooth = False
-
-    f_dos = src.faces.new(v_dos)
-    f_dos.material_index = mat_idx
-    f_dos.smooth = False
-
-    fusionner_solide(dest, src)
-
-
-def ajouter_tube_courbe(
-    dest: bmesh.types.BMesh,
-    points: list[tuple[float, float, float]],
-    rayon: float,
-    segments: int,
-    mat_idx: int,
-    *,
-    smooth: bool = True,
-) -> None:
-    """Extrude un tube fermé le long d'une polyligne 3D par transport parallèle sans torsion."""
-    if len(points) < 2:
+    """Extrude un trait runique géométrique en relief dans le plan XZ entre y0 et y1."""
+    dx = p1[0] - p0[0]
+    dz = p1[1] - p0[1]
+    longueur = math.hypot(dx, dz)
+    if longueur < 1e-5:
         return
-    pts = [Vector(p) for p in points]
-    tangentes: list[Vector] = []
-    for i in range(len(pts)):
-        if i == 0:
-            t = pts[1] - pts[0]
-        elif i == len(pts) - 1:
-            t = pts[-1] - pts[-2]
-        else:
-            t = (pts[i + 1] - pts[i]).normalized() + (pts[i] - pts[i - 1]).normalized()
-        if t.length < 1e-6:
-            t = Vector((0.0, 0.0, 1.0))
-        tangentes.append(t.normalized())
-
-    ref = Vector((0.0, 1.0, 0.0)) if abs(tangentes[0].y) < 0.9 else Vector((1.0, 0.0, 0.0))
-    norm = tangentes[0].cross(ref).normalized()
-    binorm = tangentes[0].cross(norm).normalized()
-
-    anneaux: list[list[Vector]] = []
-    for i, p in enumerate(pts):
-        if i > 0:
-            rot = tangentes[i - 1].rotation_difference(tangentes[i])
-            norm = (rot @ norm).normalized()
-            norm = (norm - tangentes[i] * norm.dot(tangentes[i])).normalized()
-            binorm = tangentes[i].cross(norm).normalized()
-        anneau = []
-        for s in range(segments):
-            ang = (math.pi / segments) + 2.0 * math.pi * s / segments
-            anneau.append(p + (norm * math.cos(ang) + binorm * math.sin(ang)) * rayon)
-        anneaux.append(anneau)
-
-    ajouter_loft_ferme(dest, anneaux, mat_idx, smooth_cotes=smooth)
+    px = (-dz / longueur) * (largeur * 0.5)
+    pz = (dx / longueur) * (largeur * 0.5)
+    y_min, y_max = (y0, y1) if y0 < y1 else (y1, y0)
+    coins = [
+        (p0[0] - px, p0[1] - pz),
+        (p1[0] - px, p1[1] - pz),
+        (p1[0] + px, p1[1] + pz),
+        (p0[0] + px, p0[1] + pz),
+    ]
+    r0 = [Vector((cx, y_min, cz)) for cx, cz in coins]
+    r1 = [Vector((cx, y_max, cz)) for cx, cz in coins]
+    ajouter_loft_ferme(dest, [r0, r1], mat_idx)
 
 
 # --------------------------------------------------- zones anatomiques de la hache
-def construire_pommeau_jack(bm: bmesh.types.BMesh, idx: dict[str, int]) -> None:
-    """Pommeau en connecteur jack industriel lourd posé exactement sur Z = 0,000."""
-    # Profil vertical : pointe conique jack, gorge, bague émissive légendaire, corps octogonal, collerette.
+def construire_pommeau_forge(bm: bmesh.types.BMesh, idx: dict[str, int]) -> None:
+    """Lourd pommeau nordique en fer forgé biseauté, posé exactement sur Z = 0,000."""
+    # Profil vertical : pointe de talon forgée, corps octogonal biseauté, collerette rivetée.
     profil = [
-        (0.000, 0.009, 0.009),
-        (0.030, 0.023, 0.023),
-        (0.044, 0.016, 0.016),
-        (0.062, 0.022, 0.022),
-        (0.072, 0.036, 0.034),
-        (0.132, 0.050, 0.046),
-        (0.146, 0.048, 0.044),
-        (0.162, 0.044, 0.040),
-        (0.205, 0.031, 0.027),
+        (0.000, 0.008, 0.008),
+        (0.032, 0.030, 0.026),
+        (0.068, 0.056, 0.044),
+        (0.104, 0.052, 0.040),
+        (0.132, 0.032, 0.027),
+        (0.160, 0.040, 0.034),
+        (0.185, 0.031, 0.026),
     ]
     anneaux = [anneau_polygone_xy(z, rx, ry, 8) for z, rx, ry in profil]
     bandes = [
-        idx["acier"],       # pointe conique jack
-        idx["acier"],       # gorge d'accroche jack
-        idx["legendaire"],  # bague isolante émissive violet-indigo
-        idx["fer"],         # épaulement du corps de prise
-        idx["fer"],         # corps octogonal massif
-        idx["glacier"],     # liseré d'alimentation bleu glacier
-        idx["fer"],         # bague serre-câble
-        idx["fer"],         # transition vers le manche
+        idx["acier"],  # pointe biseautée du talon
+        idx["fer"],    # panse inférieure forgée
+        idx["acier"],  # chanfrein supérieur en acier givré
+        idx["fer"],    # gorge du pommeau
+        idx["fer"],    # bague de sertissage inférieure
+        idx["acier"],  # collerette chanfreinée vers le manche
     ]
     ajouter_loft_ferme(
         bm,
@@ -437,302 +364,256 @@ def construire_pommeau_jack(bm: bmesh.types.BMesh, idx: dict[str, int]) -> None:
         mat_cap_haut=idx["fer"],
     )
 
-    # Quatre ergots de verrouillage industriels en acier givré autour du corps du jack.
-    for ang_deg in (0.0, 90.0, 180.0, 270.0):
-        ang = math.radians(ang_deg)
-        r = 0.048 if ang_deg in (0.0, 180.0) else 0.044
-        ajouter_boite(
-            bm,
-            (math.cos(ang) * r, math.sin(ang) * r, 0.104),
-            (0.014, 0.014, 0.054),
-            idx["acier"],
-            rot_euler=(0.0, 0.0, ang),
-            echelle_haut=(0.85, 0.85),
-        )
-
-    # Deux passe-câbles latéraux d'où partent les câbles tressés.
+    # Deux ailettes latérales forgées donnant du poids à la silhouette du pommeau.
     for sx in (-1.0, 1.0):
         ajouter_boite(
             bm,
-            (sx * 0.041, -sx * 0.008, 0.175),
-            (0.022, 0.022, 0.028),
+            (sx * 0.052, 0.0, 0.078),
+            (0.020, 0.028, 0.052),
             idx["fer"],
-            rot_euler=(0.0, sx * math.radians(16.0), 0.0),
+            rot_euler=(0.0, -sx * math.radians(14.0), 0.0),
+            echelle_haut=(0.70, 0.78),
+        )
+
+    # Pierre runique légendaire sertie sur les faces avant (-Y) et arrière (+Y) du pommeau.
+    for sy in (-1.0, 1.0):
+        y_base = sy * 0.038
+        y_cadre = sy * 0.048
+        y_pierre = sy * 0.052
+        ajouter_losange_xz(bm, (0.0, 0.076), 0.022, 0.030, y_base, y_cadre, idx["acier"])
+        ajouter_losange_xz(bm, (0.0, 0.076), 0.014, 0.020, y_cadre - sy * 0.002, y_pierre, idx["legendaire"])
+
+    # Quatre rivets forgés fixant la collerette sur le manche en bois.
+    for ang_deg in (45.0, 135.0, 225.0, 315.0):
+        ang = math.radians(ang_deg)
+        ajouter_boite(
+            bm,
+            (math.cos(ang) * 0.038, math.sin(ang) * 0.032, 0.148),
+            (0.010, 0.010, 0.012),
+            idx["acier"],
+            rot_euler=(0.0, 0.0, ang),
         )
 
 
-def construire_manche_et_cables(bm: bmesh.types.BMesh, idx: dict[str, int]) -> None:
-    """Long manche octogonal en acier givré, lanières sombres, bague centrale et câbles tressés."""
-    # Âme octogonale en acier brossé (Z = 0,195 à Z = 1,015, ancrée dans le châssis d'ampli).
+def construire_manche_forge(bm: bmesh.types.BMesh, idx: dict[str, int]) -> None:
+    """Manche octogonal en frêne sombre gainé de lanières de cuir, cerclé de fer et d'attelles."""
+    # 1. Âme octogonale en frêne sombre vieilli (Z = 0,175 à Z = 1,075, engagée dans la douille).
     profil_manche = [
-        (0.195, 0.026, 0.022),
-        (0.450, 0.028, 0.024),
-        (0.680, 0.030, 0.025),
+        (0.175, 0.026, 0.022),
+        (0.420, 0.028, 0.024),
+        (0.660, 0.030, 0.025),
         (0.890, 0.033, 0.028),
-        (1.015, 0.036, 0.030),
+        (1.075, 0.037, 0.030),
     ]
     ajouter_loft_ferme(
         bm,
         [anneau_polygone_xy(z, rx, ry, 8) for z, rx, ry in profil_manche],
-        idx["acier"],
+        idx["bois"],
     )
 
-    # Bague de séparation médiane entre les deux prises de main (avec liseré bleu glacier).
+    # 2. Lourd cerclage médian en fer forgé séparant les deux prises de main (avec rivets).
     profil_bague = [
-        (0.545, 0.033, 0.028),
-        (0.562, 0.042, 0.035),
-        (0.580, 0.042, 0.035),
-        (0.594, 0.043, 0.036),
-        (0.618, 0.034, 0.029),
+        (0.540, 0.034, 0.029),
+        (0.556, 0.043, 0.036),
+        (0.580, 0.044, 0.037),
+        (0.604, 0.043, 0.036),
+        (0.620, 0.035, 0.030),
     ]
     ajouter_loft_ferme(
         bm,
         [anneau_polygone_xy(z, rx, ry, 8) for z, rx, ry in profil_bague],
         idx["fer"],
-        mat_par_bande=[idx["fer"], idx["acier"], idx["glacier"], idx["fer"]],
+        mat_par_bande=[idx["acier"], idx["fer"], idx["fer"], idx["acier"]],
     )
+    for ang_deg in (0.0, 90.0, 180.0, 270.0):
+        ang = math.radians(ang_deg)
+        ajouter_boite(
+            bm,
+            (math.cos(ang) * 0.044, math.sin(ang) * 0.037, 0.580),
+            (0.011, 0.011, 0.014),
+            idx["acier"],
+            rot_euler=(0.0, 0.0, ang),
+        )
 
-    # Lanières de cuir sombre nordique (4 bandes prise basse + 3 bandes prise haute, inclinées en alternance).
+    # 3. Quatre bagues de fer forgé enserrant les extrémités des deux gaines de cuir.
+    for z_b, rx_b, ry_b in (
+        (0.205, 0.035, 0.030),
+        (0.525, 0.037, 0.032),
+        (0.635, 0.038, 0.032),
+        (0.888, 0.041, 0.035),
+    ):
+        anneaux_b = [
+            anneau_polygone_xy(z_b - 0.011, rx_b, ry_b, 8),
+            anneau_polygone_xy(z_b + 0.011, rx_b, ry_b, 8),
+        ]
+        ajouter_loft_ferme(bm, anneaux_b, idx["fer"])
+
+    # 4. Lanières de cuir sombre enroulées en double prise (5 bandes basses + 4 bandes hautes).
     prises = [
-        (0.260, 0.033, 0.028, +0.12),
-        (0.326, 0.034, 0.029, -0.12),
-        (0.392, 0.035, 0.029, +0.12),
-        (0.458, 0.035, 0.030, -0.12),
-        (0.668, 0.036, 0.031, +0.12),
-        (0.736, 0.037, 0.031, -0.12),
-        (0.804, 0.038, 0.032, +0.12),
+        (0.248, 0.033, 0.028, +0.13),
+        (0.306, 0.034, 0.029, -0.13),
+        (0.364, 0.034, 0.029, +0.13),
+        (0.422, 0.035, 0.030, -0.13),
+        (0.480, 0.035, 0.030, +0.13),
+        (0.674, 0.036, 0.031, -0.13),
+        (0.732, 0.037, 0.031, +0.13),
+        (0.790, 0.038, 0.032, -0.13),
+        (0.848, 0.039, 0.033, +0.13),
     ]
     for zc, rx, ry, inclinaison in prises:
-        h = 0.026
+        h = 0.023
         anneaux = [
             anneau_polygone_xy(zc - h, rx, ry, 8, rot_y=inclinaison),
             anneau_polygone_xy(zc + h, rx, ry, 8, rot_y=inclinaison),
         ]
         ajouter_loft_ferme(bm, anneaux, idx["cuir"])
 
-    # Collerette blindée de gorge reliant le manche au châssis de l'amplificateur.
+    # 5. Collerette forgée de gorge évasée vers la douille massive.
     profil_gorge = [
-        (0.875, 0.036, 0.031),
-        (0.915, 0.052, 0.044),
-        (0.935, 0.055, 0.046),
-        (0.985, 0.078, 0.056),
-        (1.022, 0.086, 0.054),
+        (0.900, 0.039, 0.033),
+        (0.935, 0.050, 0.042),
+        (0.975, 0.064, 0.050),
+        (1.015, 0.076, 0.056),
     ]
     ajouter_loft_ferme(
         bm,
         [anneau_polygone_xy(z, rx, ry, 8) for z, rx, ry in profil_gorge],
         idx["fer"],
-        mat_par_bande=[idx["fer"], idx["glacier"], idx["fer"], idx["acier"]],
+        mat_par_bande=[idx["acier"], idx["fer"], idx["fer"]],
     )
 
-    # Deux câbles tressés renforcés remontant en douce hélice du pommeau jack vers l'ampli.
-    chemin_droite = [
-        (+0.038, -0.008, 0.178),
-        (+0.045, -0.017, 0.315),
-        (+0.042, +0.014, 0.455),
-        (+0.045, +0.018, 0.585),
-        (+0.046, -0.016, 0.735),
-        (+0.054, -0.020, 0.885),
-        (+0.070, -0.016, 1.025),
-    ]
-    chemin_gauche = [(-x, -y, z) for (x, y, z) in chemin_droite]
-    ajouter_tube_courbe(bm, chemin_droite, rayon=0.0105, segments=6, mat_idx=idx["cuir"], smooth=True)
-    ajouter_tube_courbe(bm, chemin_gauche, rayon=0.0105, segments=6, mat_idx=idx["cuir"], smooth=True)
-
-    # Trois colliers métalliques serrant ensemble le manche et les câbles tressés.
-    for z_col, rx_col, ry_col in (
-        (0.360, 0.058, 0.038),
-        (0.585, 0.060, 0.039),
-        (0.840, 0.066, 0.041),
-    ):
-        anneaux = [
-            anneau_polygone_xy(z_col - 0.011, rx_col, ry_col, 8),
-            anneau_polygone_xy(z_col + 0.011, rx_col, ry_col, 8),
+    # 6. Deux longues attelles de renfort en fer forgé rivetées sur les faces -Y et +Y de la gorge.
+    for sy in (-1.0, 1.0):
+        # Profil en 3 sections épousant l'évasement du manche vers la douille.
+        stations_attelle = [
+            (0.780, 0.011, 0.028, 0.041),
+            (0.905, 0.013, 0.033, 0.047),
+            (1.028, 0.015, 0.046, 0.061),
         ]
-        ajouter_loft_ferme(bm, anneaux, idx["acier"])
+        anneaux_att = []
+        for z_a, hx_a, y_int, y_ext in stations_attelle:
+            anneaux_att.append(
+                [
+                    Vector((-hx_a, sy * y_int, z_a)),
+                    Vector((+hx_a, sy * y_int, z_a)),
+                    Vector((+hx_a * 0.85, sy * y_ext, z_a)),
+                    Vector((-hx_a * 0.85, sy * y_ext, z_a)),
+                ]
+            )
+        ajouter_loft_ferme(bm, anneaux_att, idx["fer"])
+
+        # Trois rivets forgés par attelle.
+        for z_r, y_r in ((0.818, 0.044), (0.885, 0.048), (0.960, 0.056)):
+            ajouter_boite(bm, (0.0, sy * y_r, z_r), (0.014, 0.010, 0.014), idx["acier"])
 
 
-def construire_coeur_ampli(bm: bmesh.types.BMesh, idx: dict[str, int]) -> None:
-    """Cœur d'amplificateur blindé : haut-parleur (-Y), 3 lampes froides (+Y), ailettes de dissipation."""
-    centre_xz = (0.0, 1.210)
-
-    # 1. Noyau central massif en fer oxydé (Y ∈ [-0,052 ; +0,052]) qui ancre les deux lames.
-    anneaux_noyau = [
-        anneau_octogone_xz(-0.052, 0.145, 0.215, centre_xz),
-        anneau_octogone_xz(+0.052, 0.145, 0.215, centre_xz),
+def construire_douille_forgee(bm: bmesh.types.BMesh, idx: dict[str, int]) -> None:
+    """Douille massive forgée à biseaux francs, écusson runique et pointe sommitale (Z = 1,550)."""
+    # 1. Corps massif de la douille forgée (X ∈ [-0,114 ; +0,114], Y ∈ [-0,078 ; +0,078], Z ∈ [0,995 ; 1,430]).
+    profil_douille = [
+        (0.995, 0.076, 0.056),
+        (1.070, 0.104, 0.072),
+        (1.210, 0.114, 0.078),
+        (1.350, 0.104, 0.072),
+        (1.430, 0.076, 0.058),
     ]
     ajouter_loft_ferme(
         bm,
-        anneaux_noyau,
+        [anneau_polygone_xy(z, rx, ry, 8) for z, rx, ry in profil_douille],
         idx["fer"],
-        mat_cap_bas=idx["grille"],
-        mat_cap_haut=idx["grille"],
+        mat_par_bande=[idx["acier"], idx["fer"], idx["fer"], idx["acier"]],
+        mat_cap_haut=idx["fer"],
     )
 
-    # 2. Carénages octogonaux creux formant les cavités avant (-Y) et arrière (+Y).
-    ajouter_anneau_cadre_xz(
-        bm, centre_xz, -0.112, -0.046, 0.104, 0.146, 0.146, 0.215, idx["fer"]
-    )
-    ajouter_anneau_cadre_xz(
-        bm, centre_xz, +0.046, +0.110, 0.104, 0.146, 0.146, 0.215, idx["fer"]
-    )
-
-    # 3. Quatre renforts d'angle verticaux en acier givré sur les flancs du châssis.
+    # 2. Quatre nervures d'angle verticales en acier givré sur les biseaux de la douille.
     for sx in (-1.0, 1.0):
         for sy in (-1.0, 1.0):
             ajouter_boite(
                 bm,
-                (sx * 0.136, sy * 0.088, 1.210),
-                (0.022, 0.036, 0.175),
+                (sx * 0.078, sy * 0.054, 1.210),
+                (0.024, 0.024, 0.230),
                 idx["acier"],
+                rot_euler=(0.0, 0.0, sx * sy * math.radians(-34.0)),
+                echelle_haut=(0.88, 0.88),
             )
 
-    # 4. Face avant (-Y) : haut-parleur blindé en retrait, membrane, anneau & dôme légendaires #9E7AFF.
-    # Cadre biseauté acier givré.
-    ajouter_anneau_cadre_xz(
-        bm, centre_xz, -0.123, -0.106, 0.098, 0.132, 0.132, 0.184, idx["acier"]
-    )
-    # Membrane conique creuse du haut-parleur en retrait (Y = -0,102 vers fond Y = -0,054).
-    ajouter_cone_creux_xz(
-        bm,
-        centre_xz,
-        y_bouche=-0.102,
-        y_fond=-0.054,
-        rx_bouche=0.092,
-        rz_bouche=0.120,
-        rx_fond=0.038,
-        rz_fond=0.048,
-        rx_ext=0.106,
-        rz_ext=0.142,
-        mat_idx=idx["grille"],
-    )
+    # 3. Deux brides forgées supérieure et inférieure enserrant les talons des deux lames, avec rivets.
+    for z_br, rx_br, ry_br in ((1.052, 0.110, 0.076), (1.368, 0.110, 0.076)):
+        anneaux_br = [
+            anneau_polygone_xy(z_br - 0.018, rx_br, ry_br, 8),
+            anneau_polygone_xy(z_br + 0.018, rx_br, ry_br, 8),
+        ]
+        ajouter_loft_ferme(bm, anneaux_br, idx["fer"])
+        for sx in (-1.0, 1.0):
+            for sy in (-1.0, 1.0):
+                ajouter_boite(
+                    bm,
+                    (sx * 0.064, sy * 0.079, z_br),
+                    (0.016, 0.012, 0.016),
+                    idx["acier"],
+                )
 
-    # Anneau lumineux périphérique violet-indigo légendaire (#9E7AFF).
-    ajouter_anneau_cadre_xz(
-        bm, centre_xz, -0.113, -0.098, 0.085, 0.112, 0.101, 0.134, idx["legendaire"]
-    )
-
-    # Dôme acoustique central lumineux (#9E7AFF) coiffé d'une pointe nordique en acier givré.
-    anneaux_dome = [
-        anneau_octogone_xz(-0.115, 0.005, 0.006, centre_xz),
-        anneau_octogone_xz(-0.094, 0.024, 0.030, centre_xz),
-        anneau_octogone_xz(-0.078, 0.042, 0.052, centre_xz),
-        anneau_octogone_xz(-0.050, 0.046, 0.056, centre_xz),
-    ]
-    ajouter_loft_ferme(
-        bm,
-        anneaux_dome,
-        idx["legendaire"],
-        mat_par_bande=[idx["acier"], idx["legendaire"], idx["legendaire"]],
-        mat_cap_bas=idx["acier"],
-    )
-
-    # Grille acoustique blindée en avant du haut-parleur (bord extérieur à Y = -0,130 exact).
-    for z_bar in (1.112, 1.174, 1.246, 1.308):
-        ajouter_boite(bm, (0.0, -0.124, z_bar), (0.214, 0.012, 0.014), idx["fer"])
-    for sx in (-1.0, 1.0):
-        ajouter_boite(bm, (sx * 0.062, -0.121, 1.210), (0.012, 0.010, 0.228), idx["acier"])
-
-    # 5. Face arrière (+Y) : baie à trois lampes froides sur platine de socles et sous arceaux.
-    ajouter_anneau_cadre_xz(
-        bm, centre_xz, +0.104, +0.119, 0.098, 0.132, 0.132, 0.184, idx["acier"]
-    )
-    # Platine de socles en acier givré ancrant les trois lampes froides au châssis.
-    ajouter_boite(bm, (0.0, +0.078, 1.100), (0.172, 0.060, 0.036), idx["acier"])
-
-    # Trois lampes froides verticales (grande lampe de puissance centrale + deux préamplis latéraux).
-    lampes = [
-        (0.000, 1.106, 1.318, 0.023),
-        (-0.056, 1.112, 1.288, 0.018),
-        (+0.056, 1.112, 1.288, 0.018),
-    ]
-    for lx, z_bas, z_haut, r in lampes:
-        h = z_haut - z_bas
-        anneaux_lampe = [
-            anneau_polygone_xy(z_bas, r * 1.12, r * 1.12, 8, centre_xy=(lx, +0.084)),
-            anneau_polygone_xy(z_bas + h * 0.16, r * 1.08, r * 1.08, 8, centre_xy=(lx, +0.084)),
-            anneau_polygone_xy(z_bas + h * 0.26, r * 0.98, r * 0.98, 8, centre_xy=(lx, +0.084)),
-            anneau_polygone_xy(z_haut - h * 0.14, r * 0.96, r * 0.96, 8, centre_xy=(lx, +0.084)),
-            anneau_polygone_xy(z_haut, r * 0.48, r * 0.48, 8, centre_xy=(lx, +0.084)),
+    # 4. Écusson runique forgé sur les deux faces de la douille (face principale -Y et face +Y).
+    centre_xz = (0.0, 1.210)
+    for sy in (-1.0, 1.0):
+        anneaux_ecusson = [
+            anneau_octogone_xz(sy * 0.066, 0.070, 0.110, centre_xz),
+            anneau_octogone_xz(sy * 0.086, 0.064, 0.100, centre_xz),
+            anneau_octogone_xz(sy * 0.092, 0.050, 0.080, centre_xz),
         ]
         ajouter_loft_ferme(
             bm,
-            anneaux_lampe,
-            idx["legendaire"],
-            mat_par_bande=[idx["acier"], idx["glacier"], idx["legendaire"], idx["legendaire"]],
-            mat_cap_bas=idx["acier"],
-            mat_cap_haut=idx["legendaire"],
-            smooth_cotes=True,
+            anneaux_ecusson,
+            idx["fer"],
+            mat_par_bande=[idx["fer"], idx["acier"]],
+            mat_cap_haut=idx["fer"],
         )
 
-    # Deux arceaux de protection blindés au-dessus des lampes (crête arrière à Y = +0,130 exact).
-    for z_arc in (1.158, 1.262):
-        arc_pts = [
-            (-0.118, +0.104, z_arc),
-            (-0.072, +0.1235, z_arc),
-            (+0.072, +0.1235, z_arc),
-            (+0.118, +0.104, z_arc),
-        ]
-        # Section carrée (4 pans à 45°) : 0,1235 + 0,0092 * cos(45°) = +0,1300 exact.
-        ajouter_tube_courbe(bm, arc_pts, rayon=0.0092, segments=4, mat_idx=idx["fer"], smooth=False)
+        # Sceau runique gravé en relief (Y max = ±0,098) : chevrons bleu glacier et pierre violette retenue.
+        y_in = sy * 0.089
+        y_out = sy * 0.097
+        for p0, p1 in (
+            ((-0.036, 1.262), (0.000, 1.228)),
+            ((+0.036, 1.262), (0.000, 1.228)),
+            ((-0.036, 1.158), (0.000, 1.192)),
+            ((+0.036, 1.158), (0.000, 1.192)),
+        ):
+            ajouter_trait_plan_xz(bm, p0, p1, 0.011, y_in, y_out, idx["glacier"])
+        ajouter_losange_xz(bm, centre_xz, 0.020, 0.028, sy * 0.089, sy * 0.098, idx["legendaire"])
 
-    # 6. Couronne d'ailettes de dissipateur thermique au sommet (pointe exacte à Z = 1,550).
-    # Crête centrale en acier givré (Z = 1,410 à Z = 1,550).
-    ajouter_boite(
+    # 5. Couronne forgée et pointe sommitale en losange d'acier givré (culminant à Z = 1,550 exact).
+    profil_col_haut = [
+        (1.422, 0.064, 0.048),
+        (1.440, 0.050, 0.038),
+        (1.450, 0.046, 0.035),
+        (1.460, 0.036, 0.028),
+    ]
+    ajouter_loft_ferme(
         bm,
-        (0.0, 0.0, 1.480),
-        (0.026, 0.112, 0.140),
+        [anneau_polygone_xy(z, rx, ry, 8) for z, rx, ry in profil_col_haut],
+        idx["fer"],
+        mat_par_bande=[idx["fer"], idx["glacier"], idx["acier"]],
+    )
+    # Pointe d'estoc forgée à quatre pans francs (arêtes alignées sur ±X et ±Y, sommet Z = 1,5500).
+    profil_pointe = [
+        (1.452, 0.030, 0.022),
+        (1.496, 0.022, 0.016),
+        (1.550, 0.004, 0.004),
+    ]
+    ajouter_loft_ferme(
+        bm,
+        [anneau_polygone_xy(z, rx, ry, 4, decalage_angle=0.0) for z, rx, ry in profil_pointe],
         idx["acier"],
-        echelle_haut=(0.35, 0.36),
     )
-    # Noyau condensateur lumineux logé entre les ailettes de la couronne.
-    ajouter_boite(
-        bm,
-        (0.0, 0.0, 1.448),
-        (0.068, 0.076, 0.068),
-        idx["legendaire"],
-        echelle_haut=(0.72, 0.72),
-    )
-    # Deux paires d'ailettes de dissipateur thermique en éventail.
+    # Deux courts éperons d'épaule forgés encadrant la pointe sommitale.
     for sx in (-1.0, 1.0):
         ajouter_boite(
             bm,
-            (sx * 0.040, 0.0, 1.464),
-            (0.014, 0.118, 0.116),
+            (sx * 0.058, 0.0, 1.448),
+            (0.020, 0.044, 0.068),
             idx["fer"],
-            rot_euler=(0.0, sx * math.radians(8.0), 0.0),
-            echelle_haut=(0.65, 0.72),
-        )
-        ajouter_boite(
-            bm,
-            (sx * 0.070, 0.0, 1.434),
-            (0.014, 0.106, 0.102),
-            idx["fer"],
-            rot_euler=(0.0, sx * math.radians(17.0), 0.0),
-            echelle_haut=(0.65, 0.72),
-        )
-        # Liseré bleu glacier le long de l'épaulement thermique.
-        ajouter_boite(
-            bm,
-            (sx * 0.054, 0.0, 1.445),
-            (0.008, 0.092, 0.054),
-            idx["glacier"],
-            rot_euler=(0.0, sx * math.radians(12.0), 0.0),
-        )
-        # Ailettes de refroidissement d'épaule inférieure + verrou d'épaule supérieure.
-        ajouter_boite(
-            bm,
-            (sx * 0.092, 0.0, 1.025),
-            (0.016, 0.112, 0.076),
-            idx["fer"],
-            rot_euler=(0.0, -sx * math.radians(30.0), 0.0),
-        )
-        ajouter_boite(
-            bm,
-            (sx * 0.112, 0.0, 1.368),
-            (0.022, 0.118, 0.044),
-            idx["acier"],
-            rot_euler=(0.0, sx * math.radians(32.0), 0.0),
+            rot_euler=(0.0, sx * math.radians(20.0), 0.0),
+            echelle_haut=(0.35, 0.48),
         )
 
 
@@ -771,7 +652,7 @@ def ajouter_lame_sculptee(
             ((a[2], a[3], b[3], b[2]), mat_tranchant),  # fil du tranchant
             ((a[3], a[4], b[4], b[3]), mat_tranchant),  # biseau tranchant arrière
             ((a[4], a[5], b[5], b[4]), mat_corps),      # joue arrière (+Y)
-            ((a[5], a[0], b[0], b[5]), mat_corps),      # talon ancré dans l'ampli
+            ((a[5], a[0], b[0], b[5]), mat_corps),      # talon ancré dans la douille
         )
         for quad, m in bandes:
             f = src.faces.new(quad)
@@ -845,7 +726,7 @@ def ajouter_trait_sur_joue(
     saillie: float = 0.0055,
     ancrage: float = 0.0050,
 ) -> None:
-    """Pose un trait géométrique en relief sur les deux joues (-Y et +Y) en épousant la pente."""
+    """Pose un trait runique en relief sur les deux joues (-Y et +Y) en épousant la pente."""
     dx = p1[0] - p0[0]
     dz = p1[1] - p0[1]
     longueur = math.hypot(dx, dz)
@@ -868,6 +749,32 @@ def ajouter_trait_sur_joue(
         ajouter_loft_ferme(dest, [anneau_int, anneau_ext], mat_idx)
 
 
+def ajouter_losange_sur_joue(
+    dest: bmesh.types.BMesh,
+    centre: tuple[float, float],
+    rx: float,
+    rz: float,
+    stations: list[tuple[float, float, float, float, float, float, float, float, float]],
+    mat_idx: int,
+    *,
+    saillie: float = 0.0065,
+    ancrage: float = 0.0050,
+) -> None:
+    """Pose un losange runique en relief sur les deux joues (-Y et +Y) en épousant la pente."""
+    cx, cz = centre
+    coins_xz = [
+        (cx, cz - rz),
+        (cx + rx, cz),
+        (cx, cz + rz),
+        (cx - rx, cz),
+    ]
+    eps = [epaisseur_joue(x, z, stations) for x, z in coins_xz]
+    for sy in (-1.0, 1.0):
+        anneau_int = [Vector((x, sy * max(0.002, e - ancrage), z)) for (x, z), e in zip(coins_xz, eps)]
+        anneau_ext = [Vector((x, sy * (e + saillie), z)) for (x, z), e in zip(coins_xz, eps)]
+        ajouter_loft_ferme(dest, [anneau_int, anneau_ext], mat_idx)
+
+
 def ajouter_liseret_gorge(
     dest: bmesh.types.BMesh,
     stations: list[tuple[float, float, float, float, float, float, float, float, float]],
@@ -876,9 +783,9 @@ def ajouter_liseret_gorge(
     mat_idx: int,
     *,
     fraction_x: float = 0.80,
-    largeur: float = 0.011,
+    largeur: float = 0.010,
 ) -> None:
-    """Construit un rail émissif continu en relief longeant le biseau sur les deux faces de la lame."""
+    """Construit un fin liseré de gorge gravé en relief longeant le biseau sur les deux faces."""
     points_centre: list[tuple[float, float, float]] = []
     for st in stations[debut : fin + 1]:
         x = st[0] + (st[3] - st[0]) * fraction_x
@@ -892,7 +799,7 @@ def ajouter_liseret_gorge(
         anneaux: list[list[Vector]] = []
         for x, z, ep in points_centre:
             y_in = sy * max(0.002, ep - 0.004)
-            y_out = sy * (ep + 0.005)
+            y_out = sy * (ep + 0.0045)
             anneaux.append(
                 [
                     Vector((x - signe_x * demi_l, y_in, z)),
@@ -905,85 +812,90 @@ def ajouter_liseret_gorge(
 
 
 def construire_lames_et_runes(bm: bmesh.types.BMesh, idx: dict[str, int]) -> None:
-    """Double fer massif asymétrique, liserés bleu glacier, runes originales et bobine de résonance."""
-    # Lame principale (+X) : grand tranchant barbu nordique (X max = +0,350, Z ∈ [0,865 ; 1,515]).
+    """Double fer forgé asymétrique (grand fer barbu +X, contre-lame ailée -X) et runes inventées."""
+    # Lame principale (+X) : grand fer barbu nordique (X max = +0,375, Z ∈ [0,865 ; 1,515]).
     lame_droite = [
         # (x_in, z_in, ep_in,   x_sh, z_sh, ep_sh,   x_ed, z_ed, ep_ed)
-        (0.054, 1.410, 0.036, 0.252, 1.478, 0.018, 0.334, 1.515, 0.0035),
-        (0.080, 1.370, 0.042, 0.268, 1.425, 0.021, 0.342, 1.452, 0.0035),
-        (0.106, 1.325, 0.045, 0.278, 1.360, 0.022, 0.348, 1.376, 0.0035),
-        (0.118, 1.272, 0.046, 0.282, 1.288, 0.023, 0.350, 1.298, 0.0035),
-        (0.118, 1.210, 0.046, 0.282, 1.212, 0.023, 0.350, 1.212, 0.0035),
-        (0.118, 1.148, 0.045, 0.278, 1.135, 0.022, 0.346, 1.125, 0.0035),
-        (0.116, 1.095, 0.042, 0.268, 1.062, 0.021, 0.338, 1.045, 0.0035),
-        (0.094, 1.055, 0.038, 0.256, 0.998, 0.019, 0.326, 0.972, 0.0035),
-        (0.118, 1.015, 0.032, 0.244, 0.946, 0.017, 0.312, 0.916, 0.0035),
-        (0.165, 0.972, 0.025, 0.242, 0.914, 0.014, 0.296, 0.880, 0.0035),
-        (0.218, 0.940, 0.018, 0.250, 0.892, 0.011, 0.278, 0.865, 0.0035),
+        (0.052, 1.405, 0.036, 0.268, 1.478, 0.018, 0.355, 1.515, 0.0035),
+        (0.070, 1.365, 0.042, 0.285, 1.425, 0.021, 0.365, 1.452, 0.0035),
+        (0.084, 1.320, 0.045, 0.295, 1.360, 0.022, 0.372, 1.376, 0.0035),
+        (0.086, 1.270, 0.046, 0.300, 1.288, 0.023, 0.375, 1.298, 0.0035),
+        (0.086, 1.210, 0.046, 0.300, 1.212, 0.023, 0.375, 1.212, 0.0035),
+        (0.086, 1.148, 0.045, 0.295, 1.135, 0.022, 0.370, 1.125, 0.0035),
+        (0.084, 1.095, 0.042, 0.285, 1.062, 0.021, 0.360, 1.045, 0.0035),
+        (0.072, 1.055, 0.038, 0.272, 0.998, 0.019, 0.346, 0.972, 0.0035),
+        (0.116, 1.015, 0.032, 0.258, 0.946, 0.017, 0.330, 0.916, 0.0035),
+        (0.172, 0.972, 0.025, 0.256, 0.914, 0.014, 0.312, 0.880, 0.0035),
+        (0.232, 0.940, 0.018, 0.264, 0.892, 0.011, 0.292, 0.865, 0.0035),
     ]
     ajouter_lame_sculptee(bm, lame_droite, idx["fer"], idx["acier"])
-    ajouter_liseret_gorge(bm, lame_droite, 1, 8, idx["glacier"], fraction_x=0.82, largeur=0.011)
+    ajouter_liseret_gorge(bm, lame_droite, 1, 8, idx["glacier"], fraction_x=0.84, largeur=0.010)
 
-    # Contre-lame (-X) : lame crantée cyber-nordique avec échancrure acoustique centrale (X min = -0,350).
+    # Contre-lame (-X) : lame nordique ailée plus courte et nerveuse (X min = -0,325, Z ∈ [1,005 ; 1,455]).
     lame_gauche = [
-        (-0.054, 1.410, 0.036, -0.244, 1.460, 0.018, -0.330, 1.488, 0.0035),
-        (-0.080, 1.370, 0.042, -0.270, 1.404, 0.021, -0.348, 1.415, 0.0035),
-        (-0.106, 1.325, 0.045, -0.272, 1.344, 0.022, -0.344, 1.348, 0.0035),
-        (-0.118, 1.284, 0.046, -0.254, 1.290, 0.022, -0.312, 1.292, 0.0035),
-        (-0.118, 1.245, 0.046, -0.212, 1.245, 0.022, -0.256, 1.245, 0.0035),
-        (-0.118, 1.198, 0.046, -0.212, 1.198, 0.022, -0.256, 1.198, 0.0035),
-        (-0.116, 1.152, 0.045, -0.256, 1.148, 0.022, -0.322, 1.146, 0.0035),
-        (-0.114, 1.105, 0.042, -0.278, 1.094, 0.021, -0.350, 1.084, 0.0035),
-        (-0.094, 1.055, 0.038, -0.254, 1.036, 0.019, -0.324, 1.020, 0.0035),
-        (-0.072, 1.015, 0.032, -0.216, 0.992, 0.016, -0.272, 0.978, 0.0035),
-        (-0.106, 0.985, 0.026, -0.178, 0.964, 0.014, -0.214, 0.955, 0.0035),
+        (-0.055, 1.398, 0.035, -0.232, 1.430, 0.018, -0.305, 1.455, 0.0035),
+        (-0.074, 1.352, 0.041, -0.244, 1.378, 0.020, -0.316, 1.392, 0.0035),
+        (-0.084, 1.300, 0.044, -0.250, 1.318, 0.022, -0.322, 1.324, 0.0035),
+        (-0.086, 1.242, 0.046, -0.254, 1.252, 0.022, -0.325, 1.254, 0.0035),
+        (-0.086, 1.186, 0.046, -0.252, 1.190, 0.022, -0.323, 1.188, 0.0035),
+        (-0.084, 1.132, 0.043, -0.246, 1.132, 0.021, -0.314, 1.124, 0.0035),
+        (-0.074, 1.084, 0.039, -0.236, 1.078, 0.019, -0.298, 1.066, 0.0035),
+        (-0.070, 1.044, 0.034, -0.220, 1.036, 0.016, -0.278, 1.022, 0.0035),
+        (-0.095, 1.018, 0.026, -0.198, 1.012, 0.014, -0.246, 1.005, 0.0035),
     ]
     ajouter_lame_sculptee(bm, lame_gauche, idx["fer"], idx["acier"])
-    ajouter_liseret_gorge(bm, lame_gauche, 1, 3, idx["glacier"], fraction_x=0.80, largeur=0.010)
-    ajouter_liseret_gorge(bm, lame_gauche, 6, 9, idx["glacier"], fraction_x=0.80, largeur=0.010)
+    ajouter_liseret_gorge(bm, lame_gauche, 1, 7, idx["glacier"], fraction_x=0.84, largeur=0.009)
 
-    # Bobine de résonance lumineuse (#9E7AFF) logée dans l'échancrure acoustique de la contre-lame (-X).
-    anneaux_bobine = [
-        anneau_polygone_xy(1.142, 0.016, 0.016, 8, centre_xy=(-0.276, 0.0)),
-        anneau_polygone_xy(1.298, 0.016, 0.016, 8, centre_xy=(-0.276, 0.0)),
-    ]
-    ajouter_loft_ferme(bm, anneaux_bobine, idx["legendaire"], smooth_cotes=True)
-    for z_sp in (1.186, 1.254):
-        anneaux_spire = [
-            anneau_polygone_xy(z_sp - 0.009, 0.025, 0.025, 8, centre_xy=(-0.276, 0.0)),
-            anneau_polygone_xy(z_sp + 0.009, 0.025, 0.025, 8, centre_xy=(-0.276, 0.0)),
-        ]
-        ajouter_loft_ferme(bm, anneaux_spire, idx["acier"])
-
-    # Runes nordiques originales (motif d'onde résonante) gravées en relief sur les joues de la lame droite (+X).
+    # Runes nordiques inventées gravées en relief sur les joues du grand fer barbu (+X).
     traits_droite = [
-        ((0.200, 1.078), (0.200, 1.345), 0.011, idx["legendaire"]),  # hampe runique verticale
-        ((0.200, 1.242), (0.240, 1.306), 0.010, idx["legendaire"]),  # branche supérieure droite
-        ((0.200, 1.292), (0.166, 1.236), 0.010, idx["legendaire"]),  # branche supérieure gauche
-        ((0.200, 1.178), (0.240, 1.114), 0.010, idx["legendaire"]),  # branche inférieure droite
-        ((0.200, 1.132), (0.166, 1.186), 0.010, idx["legendaire"]),  # branche inférieure gauche
-        ((0.168, 1.352), (0.232, 1.352), 0.012, idx["acier"]),       # barrette de bobine haute
-        ((0.168, 1.070), (0.232, 1.070), 0.012, idx["acier"]),       # barrette de bobine basse
+        ((0.198, 1.076), (0.198, 1.348), 0.011, idx["glacier"]),  # hampe runique verticale
+        ((0.198, 1.244), (0.242, 1.308), 0.010, idx["glacier"]),  # branche supérieure droite
+        ((0.198, 1.294), (0.158, 1.238), 0.010, idx["glacier"]),  # branche supérieure gauche
+        ((0.198, 1.176), (0.242, 1.112), 0.010, idx["glacier"]),  # branche inférieure droite
+        ((0.198, 1.130), (0.158, 1.184), 0.010, idx["glacier"]),  # branche inférieure gauche
+        ((0.162, 1.356), (0.234, 1.356), 0.012, idx["acier"]),    # barre forgée haute
+        ((0.162, 1.068), (0.234, 1.068), 0.012, idx["acier"]),    # barre forgée basse
     ]
     for p0, p1, larg, m in traits_droite:
         ajouter_trait_sur_joue(bm, p0, p1, larg, lame_droite, m)
+    ajouter_losange_sur_joue(bm, (0.198, 1.210), 0.018, 0.026, lame_droite, idx["legendaire"])
 
-    # Runes harmoniques originales gravées sur les joues de la contre-lame (-X), reliées à la bobine.
+    # Runes nordiques inventées gravées sur les joues de la contre-lame (-X).
     traits_gauche = [
-        ((-0.174, 1.118), (-0.174, 1.326), 0.010, idx["glacier"]),     # conducteur vertical harmonique
-        ((-0.164, 1.278), (-0.226, 1.348), 0.010, idx["legendaire"]),  # branche runique haute
-        ((-0.164, 1.164), (-0.226, 1.094), 0.010, idx["legendaire"]),  # branche runique basse
-        ((-0.156, 1.222), (-0.205, 1.222), 0.014, idx["acier"]),       # pont inductif sur joue
+        ((-0.172, 1.118), (-0.172, 1.328), 0.010, idx["glacier"]),  # hampe runique verticale
+        ((-0.172, 1.258), (-0.212, 1.312), 0.010, idx["glacier"]),  # chevron supérieur externe
+        ((-0.172, 1.188), (-0.212, 1.134), 0.010, idx["glacier"]),  # chevron inférieur externe
+        ((-0.172, 1.224), (-0.136, 1.274), 0.010, idx["glacier"]),  # contrefort interne
     ]
     for p0, p1, larg, m in traits_gauche:
         ajouter_trait_sur_joue(bm, p0, p1, larg, lame_gauche, m)
-    # Broche de liaison 3D traversant le fond de l'échancrure vers la bobine de résonance.
-    ajouter_boite(bm, (-0.242, 0.0, 1.222), (0.064, 0.022, 0.022), idx["acier"])
+    ajouter_losange_sur_joue(bm, (-0.172, 1.224), 0.015, 0.022, lame_gauche, idx["legendaire"])
+
+
+def configurer_apercu_workbench() -> None:
+    """Règle l'ombrage Workbench pour faire ressortir acier, fer forgé, cuir, biseaux et runes."""
+    shading = getattr(getattr(bpy.context.scene, "display", None), "shading", None)
+    if shading is None:
+        return
+    reglages = (
+        ("light", "STUDIO"),
+        ("color_type", "MATERIAL"),
+        ("show_cavity", True),
+        ("cavity_type", "BOTH"),
+        ("cavity_ridge_factor", 0.75),
+        ("cavity_valley_factor", 0.90),
+        ("show_shadows", True),
+    )
+    for attr, valeur in reglages:
+        try:
+            setattr(shading, attr, valeur)
+        except (AttributeError, TypeError, ValueError):
+            pass
 
 
 # ----------------------------------------------------------- assemblage principal
 def construire_hache() -> bpy.types.Object:
-    """Assemble la Hache du grand ampli dans un maillage propre, étanche et prêt pour Unity 6."""
+    """Assemble la hache de guerre nordique forgée dans un maillage étanche prêt pour Unity 6."""
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
     scene.unit_settings.scale_length = 1.0
@@ -991,12 +903,12 @@ def construire_hache() -> bpy.types.Object:
     mats, idx = creer_palette()
     bm = bmesh.new()
 
-    construire_pommeau_jack(bm, idx)
-    construire_manche_et_cables(bm, idx)
-    construire_coeur_ampli(bm, idx)
+    construire_pommeau_forge(bm, idx)
+    construire_manche_forge(bm, idx)
+    construire_douille_forgee(bm, idx)
     construire_lames_et_runes(bm, idx)
 
-    mesh = bpy.data.meshes.new("HacheDuGrandAmpli_Mesh")
+    mesh = bpy.data.meshes.new("HacheGuerreNordique_Mesh")
     bm.to_mesh(mesh)
     bm.free()
 
@@ -1004,9 +916,10 @@ def construire_hache() -> bpy.types.Object:
         mesh.materials.append(mat)
     mesh.update()
 
-    obj = bpy.data.objects.new("HacheDuGrandAmpli", mesh)
+    obj = bpy.data.objects.new("HacheGuerreNordique", mesh)
     scene.collection.objects.link(obj)
     bpy.context.view_layer.objects.active = obj
+    configurer_apercu_workbench()
     return obj
 
 
