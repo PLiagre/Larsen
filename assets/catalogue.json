@@ -41,6 +41,19 @@
       "outil": "blender"
     },
     {
+      "id": "arme-masse-de-ferraille",
+      "categorie": "3d",
+      "slot": "arme:masse-de-ferraille",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/arme-masse-de-ferraille/arme-masse-de-ferraille.fbx",
+        "unity/Assets/Larsen/Assets/3d/arme-masse-de-ferraille/arme-masse-de-ferraille.blend"
+      ],
+      "recette": "assets/recettes/arme-masse-de-ferraille",
+      "outil": "blender"
+    },
+    {
       "id": "decor-etal-marchand",
       "categorie": "3d",
       "slot": "decor:etal-marchand",
