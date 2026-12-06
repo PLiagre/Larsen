@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Etal_AcierGivre
+    second: {fileID: 2100000, guid: 948849708d708884cbd28fddd93bc3ff, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Etal_AcierNordiqueClair
     second: {fileID: 2100000, guid: 748623c29f7a321479401eb8af2fe077, type: 2}
   - first:
@@ -14,6 +19,21 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Etal_AcierSombrePlateau
     second: {fileID: 2100000, guid: 06bee6ed3ba166c49b35bfebd2da8975, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Etal_BasalteSocle
+    second: {fileID: 2100000, guid: 64a9231cb16869643a6d6cff41ee3663, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Etal_BoisSombreTertre
+    second: {fileID: 2100000, guid: faa90f432afea2a4b83da88794795a84, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Etal_FerForgeFroid
+    second: {fileID: 2100000, guid: a4de7884569a41949bed14e5aa3b2b7b, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -32,8 +52,23 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Etal_PierreGivree
+    second: {fileID: 2100000, guid: 9d99c2f20afba004bbbdedf0def6a3fb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Etal_PierreTertre
+    second: {fileID: 2100000, guid: 0148166b663402e47be0a57eb0076b25, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Etal_RuneCyanEmissif
     second: {fileID: 2100000, guid: b86fa16f66e44d14c9a1fa72640f176e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Etal_RunesGlacier
+    second: {fileID: 2100000, guid: 8d2684355d40586439488442da5a9042, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

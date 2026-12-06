@@ -1,6 +1,6 @@
 {
-  "triangles": 3480,
-  "sommets": 2088,
+  "triangles": 3344,
+  "sommets": 2076,
   "maillages": 1,
   "dimensions_m": [
     7.3,
@@ -11,51 +11,59 @@
   "uv_present": true,
   "materiaux": [
     {
-      "nom": "Etal_AcierNordiqueClair",
+      "nom": "Etal_AcierGivre",
       "couleur_rgb": [
-        0.34,
-        0.43,
-        0.52
+        0.46,
+        0.54,
+        0.64
       ]
     },
     {
-      "nom": "Etal_AcierSombrePlateau",
+      "nom": "Etal_BasalteSocle",
       "couleur_rgb": [
-        0.14,
+        0.15,
+        0.19,
+        0.24
+      ]
+    },
+    {
+      "nom": "Etal_BoisSombreTertre",
+      "couleur_rgb": [
         0.2,
-        0.28
+        0.185,
+        0.17
       ]
     },
     {
-      "nom": "Etal_FerForgeSombre",
+      "nom": "Etal_FerForgeFroid",
       "couleur_rgb": [
-        0.075,
-        0.095,
-        0.125
+        0.22,
+        0.27,
+        0.35
       ]
     },
     {
-      "nom": "Etal_GrilleAmpli",
+      "nom": "Etal_PierreGivree",
       "couleur_rgb": [
-        0.045,
-        0.055,
-        0.07
+        0.47,
+        0.55,
+        0.64
       ]
     },
     {
-      "nom": "Etal_PatineRouille",
+      "nom": "Etal_PierreTertre",
       "couleur_rgb": [
-        0.21,
-        0.17,
-        0.15
+        0.3,
+        0.36,
+        0.44
       ]
     },
     {
-      "nom": "Etal_RuneCyanEmissif",
+      "nom": "Etal_RunesGlacier",
       "couleur_rgb": [
-        0.18,
-        0.78,
-        0.94
+        0.31,
+        0.51,
+        0.64
       ]
     }
   ],
