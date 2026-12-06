@@ -1,0 +1,64 @@
+{
+  "triangles": 2588,
+  "sommets": 1536,
+  "maillages": 1,
+  "dimensions_m": [
+    0.7843,
+    0.4153,
+    0.65
+  ],
+  "pivot_z_min_m": 0.0,
+  "uv_present": true,
+  "materiaux": [
+    {
+      "nom": "AcierArdoise",
+      "couleur_rgb": [
+        0.095,
+        0.125,
+        0.17
+      ]
+    },
+    {
+      "nom": "AcierBrosseClair",
+      "couleur_rgb": [
+        0.26,
+        0.31,
+        0.39
+      ]
+    },
+    {
+      "nom": "CuirBrutSombre",
+      "couleur_rgb": [
+        0.032,
+        0.028,
+        0.026
+      ]
+    },
+    {
+      "nom": "EmissionBleuGlacier",
+      "couleur_rgb": [
+        0.14,
+        0.58,
+        0.96
+      ]
+    },
+    {
+      "nom": "EmissionLegendaireViolet",
+      "couleur_rgb": [
+        0.35,
+        0.2,
+        0.98
+      ]
+    },
+    {
+      "nom": "FerPatine",
+      "couleur_rgb": [
+        0.055,
+        0.048,
+        0.044
+      ]
+    }
+  ],
+  "os": 0,
+  "animations": []
+}
