@@ -58,17 +58,55 @@ namespace Larsen.Tests
             return avatar;
         }
 
-        [TestCase(CORPS_DU_TEMOIN)]
-        [TestCase(MARCHE_DU_TEMOIN)]
-        public void ChaqueFichierDuTemoinEstImporteEnHumanoideValide(string chemin)
+        // Le corps tire son avatar de son propre squelette ; une animation reprend celui du corps de son dossier : tirée
+        // d'un fichier sans maillage, l'avatar ne s'accorde pas à celui du corps, et la main rejouée sur le corps tourne de
+        // travers.
+        [TestCase(CORPS_DU_TEMOIN, null)]
+        [TestCase(MARCHE_DU_TEMOIN, CORPS_DU_TEMOIN)]
+        [TestCase(CORPS_DU_HEROS, null)]
+        [TestCase(DOSSIER_DU_HEROS + "/" + NOM_DU_HEROS + "@parade.fbx", CORPS_DU_HEROS)]
+        [TestCase(DOSSIER_DU_HEROS + "/" + NOM_DU_HEROS + "@coup-recu.fbx", CORPS_DU_HEROS)]
+        public void ChaqueFichierEstImporteEnHumanoideValideEtUneAnimationPorteLAvatarDeSonCorps(string chemin, string corps)
         {
             var importeur = (ModelImporter)AssetImporter.GetAtPath(chemin);
+            Assert.That(importeur, Is.Not.Null, chemin + " est introuvable");
             Assert.That(importeur.animationType, Is.EqualTo(ModelImporterAnimationType.Human), chemin);
-            Assert.That(importeur.avatarSetup, Is.EqualTo(ModelImporterAvatarSetup.CreateFromThisModel), chemin);
             Assert.That(importeur.importCameras || importeur.importLights, Is.False, chemin + " importe une caméra ou une lumière");
-            var avatar = AvatarDe(chemin);
+            Assert.That(ImportDesModeles.CorpsDe(chemin), Is.EqualTo(corps), chemin);
+            Avatar avatar;
+            if (corps == null)
+            {
+                Assert.That(importeur.avatarSetup, Is.EqualTo(ModelImporterAvatarSetup.CreateFromThisModel), chemin);
+                avatar = AvatarDe(chemin);
+            }
+            else
+            {
+                Assert.That(importeur.avatarSetup, Is.EqualTo(ModelImporterAvatarSetup.CopyFromOther), chemin);
+                avatar = importeur.sourceAvatar;
+                Assert.That(avatar, Is.SameAs(AvatarDe(corps)), chemin + " ne porte pas l'avatar de " + corps);
+            }
             Assert.That(avatar.isValid, Is.True, chemin + " : l'avatar n'est pas valide");
             Assert.That(avatar.isHuman, Is.True, chemin + " : l'avatar n'est pas humanoïde");
+        }
+
+        [Test]
+        public void UneAnimationQuiNePortePasLAvatarDeSonCorpsEstRefusee()
+        {
+            var duTemoin = AvatarDe(CORPS_DU_TEMOIN);
+            var duHeros = AvatarDe(CORPS_DU_HEROS);
+            Assert.That(duTemoin, Is.Not.SameAs(duHeros), "les deux corps ont le même avatar : l'essai ne prouve rien");
+            Assert.That(ControleDesModeles.FautesDeLAvatarDUneAnimation(duHeros, duHeros, NOM_DU_HEROS), Is.Empty);
+            var fautes = ControleDesModeles.FautesDeLAvatarDUneAnimation(duTemoin, duHeros, NOM_DU_HEROS);
+            Assert.That(fautes, Is.EqualTo(new[] { "son avatar n'est pas celui du corps (" + NOM_DU_HEROS + ".fbx)" }));
+            Assert.That(ControleDesModeles.FautesDeLAvatarDUneAnimation(null, duHeros, NOM_DU_HEROS), Has.Count.EqualTo(1), "une animation sans avatar passe");
+        }
+
+        [TestCase("Assets/Larsen/Modeles/brandr/brandr@coup.fbx", "Assets/Larsen/Modeles/brandr/brandr.fbx")]
+        [TestCase("Assets/Larsen/Modeles/brandr/brandr.fbx", null)]
+        [TestCase("Assets/Larsen/Modeles/heros-essai/heros-essai@coup-recu.FBX", "Assets/Larsen/Modeles/heros-essai/heros-essai.FBX")]
+        public void LeCorpsDUneAnimationEstCeluiDeSonNom(string chemin, string corps)
+        {
+            Assert.That(ImportDesModeles.CorpsDe(chemin), Is.EqualTo(corps));
         }
 
         [Test]

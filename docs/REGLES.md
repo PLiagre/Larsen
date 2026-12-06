@@ -2304,9 +2304,13 @@ leur import.
 
 ### Le squelette
 
-Tout fichier du dossier est importé avec un squelette humanoïde, son avatar
-tiré de son propre squelette, sans caméra ni lumière. Un modèle est refusé, avec
-son nom et sa raison :
+Tout fichier du dossier est importé avec un squelette humanoïde, sans caméra ni
+lumière. Le corps tire son avatar de son propre squelette ; chaque animation
+reprend l'avatar du corps de son dossier (`ImportDesModeles`). Un fichier qui
+n'a que le squelette en tirerait un avatar qui ne s'accorde pas à celui du
+corps : rejouée sur le corps, l'animation tournerait la main de travers sur son
+avant-bras, et la lame qu'elle tient ne pointerait plus où l'animation la met.
+Un modèle est refusé, avec son nom et sa raison :
 
 - **aucun squelette** : ni rendu pesé sur des os, ni os dans ce que son import
   décrit. Rien d'autre n'est alors jugé ;
@@ -2314,6 +2318,8 @@ son nom et sa raison :
   (`HumanTrait.RequiredBone`) que l'avatar ne relie pas à un os du modèle est
   nommé (« il manque les os exigés d'un humanoïde : LeftLowerLeg ») ;
 - **un avatar qui n'est pas un humanoïde valide**, ou pas d'avatar du tout ;
+- **une animation qui ne porte pas l'avatar de son corps** (« son avatar n'est
+  pas celui du corps (heros-essai.fbx) ») ;
 - **un corps sans rendu pesé** sur son squelette ;
 - **un rendu qui ne porte pas la matière à contours**, nommé avec sa matière.
 

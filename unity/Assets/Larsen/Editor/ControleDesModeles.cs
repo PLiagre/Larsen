@@ -16,6 +16,7 @@ namespace Larsen
     //   - sans son corps `<nom>.fbx`, ou si un autre fichier FBX ne suit pas `<nom>@<geste>.fbx` ;
     //   - si un fichier n'a aucun squelette (ni rendu pesé sur des os, ni os dans sa description), s'il lui manque un os
     //     qu'Unity exige d'un humanoïde (chaque os manquant est nommé), ou si son avatar n'est pas un humanoïde valide ;
+    //   - si une animation ne porte pas l'avatar de son corps ;
     //   - si un rendu ne porte pas la matière à contours.
     // Le dossier que `ReglagesDesModeles.heros` nomme porte en plus les gestes d'un héros ; il est refusé :
     //   - s'il lui manque un des neuf gestes (`GESTES_DU_HEROS`), chacun nommé ;
@@ -305,6 +306,14 @@ namespace Larsen
             return fautes;
         }
 
+        // Ce que l'avatar d'une animation a de faux : il doit être celui du corps `<nom>.fbx`, sans quoi l'animation rejouée
+        // sur le corps ne pose pas ce qu'elle a été écrite pour poser.
+        public static List<string> FautesDeLAvatarDUneAnimation(Avatar avatarDeLAnimation, Avatar avatarDuCorps, string nom)
+        {
+            if (avatarDuCorps == null || avatarDeLAnimation == avatarDuCorps) return new List<string>();
+            return new List<string> { "son avatar n'est pas celui du corps (" + nom + ".fbx)" };
+        }
+
         // Chaque rendu du modèle qui ne porte pas la matière à contours, nommé avec sa matière.
         public static List<string> FautesDuRendu(GameObject modele)
         {
@@ -329,8 +338,11 @@ namespace Larsen
             var modele = AssetDatabase.LoadAssetAtPath<GameObject>(chemin);
             if (modele == null) return new List<string> { "ne se charge pas" };
             var importeur = AssetImporter.GetAtPath(chemin) as ModelImporter;
-            var description = importeur != null ? importeur.humanDescription : new HumanDescription();
-            var avatar = AssetDatabase.LoadAllAssetsAtPath(chemin).OfType<Avatar>().FirstOrDefault();
+            // Une animation qui reprend l'avatar de son corps se juge sur cet avatar et ce qu'il relie.
+            var avatar = ImportDesModeles.AvatarDe(chemin);
+            var description = importeur == null ? new HumanDescription()
+                : importeur.avatarSetup == ModelImporterAvatarSetup.CopyFromOther && avatar != null ? avatar.humanDescription
+                : importeur.humanDescription;
             var fautes = FautesDuSquelette(modele, description, avatar);
             if (fautes.Contains(AUCUN_SQUELETTE)) return fautes;
             if (estLeCorps && !modele.GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(r => r.bones.Length > 0))
@@ -373,6 +385,9 @@ namespace Larsen
                 bool estLeCorps = string.Equals(fichier, nom + ".fbx", StringComparison.OrdinalIgnoreCase);
                 foreach (var faute in FautesDuFichier(dossier + "/" + fichier, estLeCorps))
                     verdict.raisons.Add(fichier + " : " + faute);
+                if (!estLeCorps && fichiers.Any(f => string.Equals(f, nom + ".fbx", StringComparison.OrdinalIgnoreCase)))
+                    foreach (var faute in FautesDeLAvatarDUneAnimation(ImportDesModeles.AvatarDe(dossier + "/" + fichier), ImportDesModeles.AvatarDe(dossier + "/" + nom + ".fbx"), nom))
+                        verdict.raisons.Add(fichier + " : " + faute);
             }
             if (porteLesGestesDuHeros) verdict.raisons.AddRange(FautesDesGestesDuHeros(dossier, nom, fichiers));
             return verdict;

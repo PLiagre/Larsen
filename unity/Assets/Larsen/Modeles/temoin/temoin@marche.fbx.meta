@@ -80,7 +80,7 @@ ModelImporter:
     keepQuads: 0
     weldVertices: 1
     bakeAxisConversion: 0
-    preserveHierarchy: 0
+    preserveHierarchy: 1
     skinWeightsMode: 0
     maxBonesPerVertex: 4
     minBoneWeight: 0.001
@@ -261,22 +261,6 @@ ModelImporter:
         value: {x: 0, y: 0, z: 0}
         length: 0
         modified: 0
-    - boneName: LeftToeBase
-      humanName: LeftToes
-      limit:
-        min: {x: 0, y: 0, z: 0}
-        max: {x: 0, y: 0, z: 0}
-        value: {x: 0, y: 0, z: 0}
-        length: 0
-        modified: 0
-    - boneName: RightToeBase
-      humanName: RightToes
-      limit:
-        min: {x: 0, y: 0, z: 0}
-        max: {x: 0, y: 0, z: 0}
-        value: {x: 0, y: 0, z: 0}
-        length: 0
-        modified: 0
     - boneName: Spine2
       humanName: UpperChest
       limit:
@@ -286,15 +270,20 @@ ModelImporter:
         length: 0
         modified: 0
     skeleton:
-    - name: temoin@marche(Clone)
+    - name: temoin(Clone)
       parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: temoin
+      parentName: temoin(Clone)
       position: {x: -0, y: 0, z: 0}
       rotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
       scale: {x: 1, y: 1, z: 1}
     - name: Hips
-      parentName: temoin@marche(Clone)
+      parentName: temoin
       position: {x: -0, y: 0, z: 0.95}
-      rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+      rotation: {x: 0.7071068, y: 0, z: -0, w: 0.7071067}
       scale: {x: 1, y: 1, z: 1}
     - name: Spine
       parentName: Hips
@@ -324,47 +313,47 @@ ModelImporter:
     - name: LeftShoulder
       parentName: Spine2
       position: {x: -0.04, y: 0.110000014, z: 0}
-      rotation: {x: -0.5, y: 0.5, z: 0.5, w: 0.5}
+      rotation: {x: 0.5, y: -0.49999997, z: -0.5, w: -0.5}
       scale: {x: 1, y: 0.99999994, z: 1}
     - name: LeftArm
       parentName: LeftShoulder
       position: {x: -0, y: 0.13, z: 0.00000011920929}
-      rotation: {x: -0.013089478, y: -0, z: -0, w: 0.9999144}
+      rotation: {x: 0, y: -0.000000021855694, z: -0, w: 1}
       scale: {x: 1, y: 1, z: 1}
     - name: LeftForeArm
       parentName: LeftArm
-      position: {x: 1.0587912e-22, y: 0.26999986, z: -0.000000014901161}
-      rotation: {x: 0.009418588, y: 0.0012399338, z: 0.036852065, w: 0.9992756}
-      scale: {x: 0.99999994, y: 0.99999994, z: 0.99999994}
+      position: {x: 4.2351647e-22, y: 0.27, z: 0.00000011920929}
+      rotation: {x: 0, y: 1.776357e-15, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
     - name: LeftHand
       parentName: LeftForeArm
-      position: {x: 0.000000007450581, y: 0.25000003, z: -0.000000029802322}
-      rotation: {x: 1.5265567e-16, y: 5.655199e-16, z: 4.586171e-39, w: 1}
-      scale: {x: 0.99999994, y: 0.99999994, z: 0.9999999}
+      position: {x: -5.04871e-29, y: 0.25000003, z: 0.00000011920929}
+      rotation: {x: 0, y: -2.1175826e-22, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
     - name: RightShoulder
       parentName: Spine2
       position: {x: 0.04, y: 0.110000014, z: 0}
-      rotation: {x: -0.5, y: -0.5, z: -0.5, w: 0.5}
+      rotation: {x: 0.5, y: 0.49999997, z: 0.5, w: -0.5}
       scale: {x: 1, y: 0.99999994, z: 1}
     - name: RightArm
       parentName: RightShoulder
       position: {x: -0, y: 0.13, z: 0.00000011920929}
-      rotation: {x: -0.013089478, y: -0, z: -0, w: 0.9999144}
+      rotation: {x: 0, y: 0.000000021855694, z: -0, w: 1}
       scale: {x: 1, y: 1, z: 1}
     - name: RightForeArm
       parentName: RightArm
-      position: {x: -1.0587912e-22, y: 0.26999986, z: -0.000000014901161}
-      rotation: {x: 0.009418588, y: -0.0012399338, z: -0.036852065, w: 0.9992756}
-      scale: {x: 0.99999994, y: 0.99999994, z: 0.99999994}
+      position: {x: -4.2351647e-22, y: 0.27, z: 0.00000011920929}
+      rotation: {x: 0, y: -1.776357e-15, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
     - name: RightHand
       parentName: RightForeArm
-      position: {x: -0.000000007450581, y: 0.25000003, z: -0.000000029802322}
-      rotation: {x: 1.5265567e-16, y: -5.655199e-16, z: -4.586171e-39, w: 1}
-      scale: {x: 0.99999994, y: 0.99999994, z: 0.9999999}
+      position: {x: 5.04871e-29, y: 0.25000003, z: 0.00000011920929}
+      rotation: {x: 0, y: 2.1175826e-22, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
     - name: LeftUpLeg
       parentName: Hips
       position: {x: -0.1, y: -0.01999998, z: 0}
-      rotation: {x: 1, y: -2.6765506e-24, z: 0.00000004371139, w: 6.123234e-17}
+      rotation: {x: 1, y: 1.9106855e-15, z: 0.00000004371139, w: -0.00000004371139}
       scale: {x: 1, y: 1, z: 1}
     - name: LeftLeg
       parentName: LeftUpLeg
@@ -379,12 +368,12 @@ ModelImporter:
     - name: LeftToeBase
       parentName: LeftFoot
       position: {x: -0, y: 0.13416408, z: 0.0000000018626451}
-      rotation: {x: -0.000000011568065, y: 0.973249, z: -0.22975294, w: -0.00000013408724}
+      rotation: {x: 0.0000000016795244, y: 0.973249, z: -0.22975294, w: -0.000000077969545}
       scale: {x: 1, y: 0.9999997, z: 1}
     - name: RightUpLeg
       parentName: Hips
       position: {x: 0.1, y: -0.01999998, z: 0}
-      rotation: {x: 1, y: -2.6765506e-24, z: 0.00000004371139, w: 6.123234e-17}
+      rotation: {x: 1, y: 1.9106855e-15, z: 0.00000004371139, w: -0.00000004371139}
       scale: {x: 1, y: 1, z: 1}
     - name: RightLeg
       parentName: RightUpLeg
@@ -399,8 +388,13 @@ ModelImporter:
     - name: RightToeBase
       parentName: RightFoot
       position: {x: -0, y: 0.13416408, z: 0.0000000018626451}
-      rotation: {x: -0.000000011568065, y: 0.973249, z: -0.22975294, w: -0.00000013408724}
+      rotation: {x: 0.0000000016795244, y: 0.973249, z: -0.22975294, w: -0.000000077969545}
       scale: {x: 1, y: 0.9999997, z: 1}
+    - name: temoin_corps
+      parentName: temoin(Clone)
+      position: {x: -0, y: 0.98, z: 0}
+      rotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+      scale: {x: 1, y: 1, z: 1}
     armTwist: 0.5
     foreArmTwist: 0.5
     upperLegTwist: 0.5
@@ -413,11 +407,11 @@ ModelImporter:
     hasTranslationDoF: 0
     hasExtraRoot: 0
     skeletonHasParents: 1
-  lastHumanDescriptionAvatarSource: {instanceID: 0}
+  lastHumanDescriptionAvatarSource: {fileID: 9000000, guid: a9c3fe39499604d4baffd0993a744ded, type: 3}
   autoGenerateAvatarMappingIfUnspecified: 1
   animationType: 3
   humanoidOversampling: 1
-  avatarSetup: 1
+  avatarSetup: 2
   addHumanoidExtraRootOnlyWhenUsingAvatar: 1
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
