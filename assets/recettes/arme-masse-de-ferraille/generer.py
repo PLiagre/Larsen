@@ -1,22 +1,26 @@
 """Générateur procédural Blender 5.2 LTS de l'arme commune « Masse de ferraille ».
 
-Construit une masse nordique courte et trapue (hauteur 0,75 m, orientée -Y face
-avant, posée sur Z = 0 sur un petit socle octogonal d'appui) :
-- socle octogonal forgé avec pattes de stabilité et douille de maintien ;
-- pommeau lourd, manche court en bois charbonné cerclé d'acier et enroulé de
-  câble tressé gris sombre ;
-- tête octogonale massive composée d'un noyau forgé, d'un vieux culot de
-  transformateur écrasé (tôles empilées, douilles latérales et couronne
-  nervurée), de plaques de ferraille rivetées, d'écrous hexagonaux massifs et
-  de colliers métalliques boulonnés prolongés par quatre attelles.
+Univers dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni
+aucune machine) : masse nordique courte et trapue (hauteur 0,75 m, orientée -Y
+face avant, posée sur Z = 0 sur un petit socle octogonal d'appui) assemblée de
+fers de récupération forgés (lames brisées, fers et clous reforgés) :
+- socle octogonal forgé avec pattes de stabilité, douille de maintien et rivets ;
+- pommeau lourd, manche court octogonal en bois charbonné cerclé de frettes de
+  fer rivetées et gainé de lanières de cuir anthracite enroulées en biais ;
+- tête octogonale massive bâtie autour d'un noyau et d'une calotte sommitale de
+  fer forgé martelé, blindée de plaques de fer forgé biseautées et rivetées
+  avec éclats de fer oxydé, hérissée de pointes forgées pyramidales et de gros
+  clous forgés à tête carrée, et cerclée de deux frettes de fer forgé rivetées
+  prolongées par quatre attelles.
 
 Contraintes respectées :
 - 100 % procédural (`bpy`/`bmesh`), aucun opérateur dépendant d'un écran ;
-- budget inférieur à 3 500 triangles (cible ~2 500 triangles, sans décimation) ;
-- aucune émission lumineuse (arme commune à 0 couche musicale) ;
-- matériaux Principled BSDF autonomes (et couleurs Workbench synchronisées)
-  strictement hors plage couleur du danger ennemi (HSV [345°, 25°] et famille
-  de teintes de `Danger.mat`).
+- budget inférieur à 3 500 triangles (cible ~2 274 triangles, sans décimation) ;
+- aucune émission lumineuse (arme commune) ;
+- matériaux Principled BSDF autonomes (et couleurs Workbench synchronisées),
+  palette froide de champ de tertres strictement sans aucun vert (réservé au
+  danger spectral) ni rouge ou orangé vif (`blender_pipeline` et
+  `CouleurDuDangerTests`).
 """
 
 from __future__ import annotations
@@ -25,28 +29,28 @@ import math
 
 import bmesh
 import bpy
-from mathutils import Euler, Matrix, Vector
+from mathutils import Matrix, Vector
 
 
-# Palette PBR sombre et froide (valeurs linéaires Blender, synchronisées pour
-# Workbench et URP Lit). Les teintes chaudes (rouille, bois) restent fortement
-# désaturées (S <= 0,35) et sombres (V <= 0,15) afin de rester strictement hors
-# de la plage danger dans Blender comme dans `CouleurDuDangerTests`.
+# Palette PBR froide de champ de tertres (valeurs linéaires Blender,
+# synchronisées pour Workbench et URP Lit). Les teintes d'oxyde et de bois
+# charbonné restent fortement désaturées (S <= 0,34) et sombres (V <= 0,15),
+# sans aucun vert ni rouge ou orangé vif.
 PALETTE = (
     # (nom, base_color_rgb, metallic, roughness)
-    ("MDF_AcierFerraille", (0.24, 0.27, 0.31), 0.85, 0.48),
-    ("MDF_AcierClairGivre", (0.48, 0.56, 0.65), 0.90, 0.30),
-    ("MDF_RouilleSombre", (0.145, 0.112, 0.095), 0.55, 0.78),
-    ("MDF_BoisCharbonne", (0.068, 0.058, 0.050), 0.02, 0.86),
-    ("MDF_CableTresse", (0.13, 0.15, 0.18), 0.38, 0.62),
-    ("MDF_AcierFonce", (0.10, 0.12, 0.15), 0.82, 0.56),
+    ("MDF_AcierFerraille", (0.26, 0.30, 0.35), 0.82, 0.46),
+    ("MDF_AcierClairGivre", (0.52, 0.60, 0.70), 0.88, 0.28),
+    ("MDF_RouilleSombre", (0.15, 0.118, 0.100), 0.52, 0.78),
+    ("MDF_BoisCharbonne", (0.11, 0.098, 0.088), 0.02, 0.86),
+    ("MDF_CuirAnthracite", (0.105, 0.118, 0.140), 0.04, 0.82),
+    ("MDF_AcierFonce", (0.12, 0.145, 0.180), 0.78, 0.54),
 )
 
 MAT_ACIER = 0
 MAT_GIVRE = 1
 MAT_ROUILLE = 2
 MAT_BOIS = 3
-MAT_CABLE = 4
+MAT_CUIR = 4
 MAT_FONCE = 5
 
 
@@ -210,6 +214,10 @@ def rectangle_ccw(
     return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 
 
+def losange_ccw(rayon: float) -> list[tuple[float, float]]:
+    return [(0.0, -rayon), (rayon, 0.0), (0.0, rayon), (-rayon, 0.0)]
+
+
 def plaque_octogonale_ccw(
     demi_l: float, demi_h: float, biseau_h: float
 ) -> list[tuple[float, float]]:
@@ -244,127 +252,113 @@ def ajouter_rivet(
     ajouter_prisme_trapezoidal(bm, sections, mat_idx, matrice=matrice)
 
 
-def ajouter_ecrou_hex(
+def ajouter_pointe_forgee(
     bm: bmesh.types.BMesh,
     matrice: Matrix,
-    rayon: float,
-    epaisseur: float,
-    mat_ecrou: int,
-    *,
-    avec_boulon: bool = False,
-    mat_boulon: int = MAT_FONCE,
-    chanfreine: bool = True,
+    rayon_base: float,
+    hauteur: float,
+    mat_col: int,
+    mat_pointe: int,
 ) -> None:
-    """Construit un écrou hexagonal massif (avec axe de boulon central optionnel)."""
-    if chanfreine:
-        profil = [
-            (rayon * 0.88, 0.0),
-            (rayon, epaisseur * 0.18),
-            (rayon, epaisseur * 0.78),
-            (rayon * 0.84, epaisseur),
-        ]
-        bandes = [mat_ecrou, mat_ecrou, MAT_GIVRE if mat_ecrou == MAT_ACIER else mat_ecrou]
-    else:
-        profil = [
-            (rayon, 0.0),
-            (rayon, epaisseur * 0.78),
-            (rayon * 0.82, epaisseur),
-        ]
-        bandes = [mat_ecrou, mat_ecrou]
-
-    ajouter_revolution(
-        bm,
-        profil,
-        6,
-        mat_ecrou,
-        matrice=matrice,
-        angle_offset=math.pi / 6.0,
-        mat_par_bande=bandes,
-        mat_haut=mat_boulon if not avec_boulon else mat_ecrou,
+    """Construit une pointe de guerre forgée pyramidale à embase carrée en losange."""
+    coupes = (
+        (losange_ccw(rayon_base), 0.0),
+        (losange_ccw(rayon_base * 0.94), hauteur * 0.18),
+        (losange_ccw(rayon_base * 0.72), hauteur * 0.30),
     )
-
-    if avec_boulon:
-        r_axe = rayon * 0.50
-        profil_axe = [
-            (r_axe, epaisseur * 0.65),
-            (r_axe * 0.88, epaisseur + 0.007),
-        ]
-        ajouter_revolution(
-            bm,
-            profil_axe,
-            6,
-            mat_boulon,
-            matrice=matrice,
-            angle_offset=0.0,
-        )
-
-
-def ajouter_cable_helice(
-    bm: bmesh.types.BMesh,
-    z_debut: float,
-    z_fin: float,
-    r_debut: float,
-    r_fin: float,
-    tours: float,
-    r_fil: float,
-    mat_idx: int,
-    *,
-    pas_par_tour: int = 8,
-    angle_debut: float = 0.0,
-) -> None:
-    """Enroule un câble tressé gris sombre à section losange autour du manche."""
-    n_segs = max(4, int(round(tours * pas_par_tour)))
-    cotes = 4
-    dtheta_dt = tours * 2.0 * math.pi
-    dz_dt = z_fin - z_debut
-    dr_dt = r_fin - r_debut
-
     anneaux: list[list[bmesh.types.BMVert]] = []
-    for i in range(n_segs + 1):
-        t = i / n_segs
-        theta = angle_debut + t * dtheta_dt
-        ct = math.cos(theta)
-        st = math.sin(theta)
-        z = z_debut + t * dz_dt
-        r = r_debut + t * dr_dt + 0.0009 * math.sin(theta * 3.0)
-        centre = Vector((r * ct, r * st, z))
-
-        tangente = Vector(
-            (
-                dr_dt * ct - r * st * dtheta_dt,
-                dr_dt * st + r * ct * dtheta_dt,
-                dz_dt,
-            )
-        ).normalized()
-        radial = Vector((ct, st, 0.0))
-        binorm = tangente.cross(radial).normalized()
-        normale = binorm.cross(tangente).normalized()
-
-        # Légère modulation de rayon pour évoquer les torons du câble tressé.
-        r_local = r_fil * (1.0 + 0.12 * math.sin(theta * 4.0))
-        anneau = []
-        for k in range(cotes):
-            phi = (math.pi * 0.25) + k * (2.0 * math.pi / cotes)
-            decal = (normale * math.cos(phi) + binorm * math.sin(phi)) * r_local
-            anneau.append(bm.verts.new(centre + decal))
+    for pts_2d, z_loc in coupes:
+        anneau = [bm.verts.new(matrice @ Vector((x, y, z_loc))) for x, y in pts_2d]
         anneaux.append(anneau)
 
-    for i in range(n_segs):
-        a0 = anneaux[i]
-        a1 = anneaux[i + 1]
-        for k in range(cotes):
-            k_suiv = (k + 1) % cotes
+    mats_bandes = (MAT_FONCE if mat_col == MAT_ACIER else mat_col, mat_col)
+    for i in range(2):
+        a0, a1 = anneaux[i], anneaux[i + 1]
+        for k in range(4):
+            k_suiv = (k + 1) % 4
             f = bm.faces.new((a0[k], a0[k_suiv], a1[k_suiv], a1[k]))
-            f.material_index = mat_idx
+            f.material_index = mats_bandes[i]
             f.smooth = False
 
-    f_debut = bm.faces.new(tuple(reversed(anneaux[0])))
-    f_debut.material_index = mat_idx
-    f_debut.smooth = False
+    v_sommet = bm.verts.new(matrice @ Vector((0.0, 0.0, hauteur)))
+    a_haut = anneaux[-1]
+    for k in range(4):
+        k_suiv = (k + 1) % 4
+        f = bm.faces.new((a_haut[k], a_haut[k_suiv], v_sommet))
+        f.material_index = mat_pointe
+        f.smooth = False
 
-    f_fin = bm.faces.new(tuple(anneaux[-1]))
-    f_fin.material_index = mat_idx
-    f_fin.smooth = False
+    f_bas = bm.faces.new(tuple(reversed(anneaux[0])))
+    f_bas.material_index = mat_col
+    f_bas.smooth = False
+
+
+def ajouter_gros_clou_forge(
+    bm: bmesh.types.BMesh,
+    matrice: Matrix,
+    rayon_tete: float,
+    hauteur_tete: float,
+    mat_col: int,
+    mat_tete: int,
+) -> None:
+    """Construit un gros clou forgé nordique à tête carrée martelée en pointe de diamant."""
+    r0 = rayon_tete * 0.52
+    r1 = rayon_tete
+    r2 = rayon_tete * 0.88
+    coupes = (
+        (rectangle_ccw(-r0, r0, -r0, r0), 0.0),
+        (rectangle_ccw(-r1, r1, -r1, r1), hauteur_tete * 0.32),
+        (rectangle_ccw(-r2, r2, -r2, r2), hauteur_tete * 0.70),
+    )
+    anneaux: list[list[bmesh.types.BMVert]] = []
+    for pts_2d, z_loc in coupes:
+        anneau = [bm.verts.new(matrice @ Vector((x, y, z_loc))) for x, y in pts_2d]
+        anneaux.append(anneau)
+
+    mats_bandes = (mat_col, mat_tete)
+    for i in range(2):
+        a0, a1 = anneaux[i], anneaux[i + 1]
+        for k in range(4):
+            k_suiv = (k + 1) % 4
+            f = bm.faces.new((a0[k], a0[k_suiv], a1[k_suiv], a1[k]))
+            f.material_index = mats_bandes[i]
+            f.smooth = False
+
+    v_sommet = bm.verts.new(matrice @ Vector((0.0, 0.0, hauteur_tete)))
+    a_haut = anneaux[-1]
+    for k in range(4):
+        k_suiv = (k + 1) % 4
+        f = bm.faces.new((a_haut[k], a_haut[k_suiv], v_sommet))
+        f.material_index = mat_tete
+        f.smooth = False
+
+    f_bas = bm.faces.new(tuple(reversed(anneaux[0])))
+    f_bas.material_index = mat_col
+    f_bas.smooth = False
+
+
+def ajouter_lanieres_cuir(
+    bm: bmesh.types.BMesh,
+    bandes: list[tuple[float, float, float]],
+    demi_hauteur: float,
+    mat_idx: int,
+) -> None:
+    """Enroule des lanières plates de cuir anthracite en biais alterné sur le manche."""
+    for idx_b, (z_centre, rayon, inclinaison_deg) in enumerate(bandes):
+        az_biais = math.radians(22.5 if (idx_b % 2 == 0) else -22.5)
+        mat_b = (
+            Matrix.Translation((0.0, 0.0, z_centre))
+            @ Matrix.Rotation(az_biais, 4, "Z")
+            @ Matrix.Rotation(math.radians(inclinaison_deg), 4, "Y")
+        )
+        ajouter_revolution(
+            bm,
+            [(rayon, -demi_hauteur), (rayon, demi_hauteur)],
+            8,
+            mat_idx,
+            matrice=mat_b,
+            angle_offset=math.pi / 8.0,
+        )
 
 
 def construire_base_appui(bm: bmesh.types.BMesh) -> None:
@@ -427,8 +421,8 @@ def construire_base_appui(bm: bmesh.types.BMesh) -> None:
 
 
 def construire_manche(bm: bmesh.types.BMesh) -> None:
-    """Construit le pommeau, le manche court en bois noirci, les cerclages et le câble."""
-    # Pommeau contrepoids octogonal en acier patiné et arête givrée.
+    """Construit le pommeau, le manche court en bois noirci, ses frettes et ses lanières de cuir."""
+    # Pommeau contrepoids octogonal en fer forgé patiné et arête givrée.
     ajouter_revolution(
         bm,
         [
@@ -459,7 +453,7 @@ def construire_manche(bm: bmesh.types.BMesh) -> None:
         angle_offset=math.pi / 8.0,
     )
 
-    # Cerclage d'acier inférieur du manche.
+    # Frette inférieure en fer forgé du manche.
     ajouter_revolution(
         bm,
         [
@@ -474,7 +468,7 @@ def construire_manche(bm: bmesh.types.BMesh) -> None:
         mat_par_bande=[MAT_FONCE, MAT_ACIER, MAT_GIVRE],
     )
 
-    # Cerclage d'acier médian avec quatre rivets.
+    # Frette médiane rivetée du manche.
     ajouter_revolution(
         bm,
         [
@@ -493,33 +487,26 @@ def construire_manche(bm: bmesh.types.BMesh) -> None:
         mat_r = matrice_radiale(az, 0.2655, r_base=0.034)
         ajouter_rivet(bm, mat_r, 0.0055, 0.0065, MAT_GIVRE)
 
-    # Câble tressé gris sombre enroulé sur les deux zones de prise.
-    ajouter_cable_helice(
-        bm,
-        z_debut=0.132,
-        z_fin=0.248,
-        r_debut=0.031,
-        r_fin=0.0325,
-        tours=4.5,
-        r_fil=0.0082,
-        mat_idx=MAT_CABLE,
-        pas_par_tour=8,
-        angle_debut=0.0,
-    )
-    ajouter_cable_helice(
-        bm,
-        z_debut=0.284,
-        z_fin=0.362,
-        r_debut=0.033,
-        r_fin=0.0355,
-        tours=2.75,
-        r_fil=0.0082,
-        mat_idx=MAT_CABLE,
-        pas_par_tour=8,
-        angle_debut=math.pi * 0.5,
-    )
+    # Lanières plates de cuir anthracite enroulées en biais alterné sur les deux prises.
+    lanieres_bas = [
+        (0.141, 0.0320, 10.5),
+        (0.160, 0.0330, -10.5),
+        (0.179, 0.0322, 10.5),
+        (0.198, 0.0334, -10.5),
+        (0.217, 0.0328, 10.5),
+        (0.236, 0.0340, -10.5),
+    ]
+    ajouter_lanieres_cuir(bm, lanieres_bas, demi_hauteur=0.0105, mat_idx=MAT_CUIR)
 
-    # Virole conique renforcée sous la tête.
+    lanieres_haut = [
+        (0.294, 0.0348, -9.5),
+        (0.313, 0.0360, 9.5),
+        (0.332, 0.0358, -9.5),
+        (0.351, 0.0372, 9.5),
+    ]
+    ajouter_lanieres_cuir(bm, lanieres_haut, demi_hauteur=0.0105, mat_idx=MAT_CUIR)
+
+    # Virole conique forgée sous la tête.
     ajouter_revolution(
         bm,
         [
@@ -534,7 +521,7 @@ def construire_manche(bm: bmesh.types.BMesh) -> None:
         mat_par_bande=[MAT_FONCE, MAT_ACIER, MAT_GIVRE],
     )
 
-    # Quatre attelles métalliques (langets) solidarisant le manche et la tête.
+    # Quatre attelles métalliques forgées (langets) solidarisant le manche et la tête.
     for k in range(4):
         az = math.radians(k * 90.0)
         rot = Matrix.Rotation(az, 4, "Z")
@@ -557,120 +544,62 @@ def construire_manche(bm: bmesh.types.BMesh) -> None:
 
 
 def construire_tete_ferraille(bm: bmesh.types.BMesh) -> None:
-    """Construit la tête octogonale lourde : noyau, culot de transformateur écrasé,
-    plaques de ferraille rivetées, colliers de ligature et écrous massifs."""
-    # 1. Noyau octogonal sombre formant les creux entre les plaques.
+    """Construit la tête octogonale lourde entièrement forgée : noyau et calotte
+    martelés, plaques de fer rivetées, pointes pyramidales, gros clous carrés
+    et frettes de fer forgé rivetées."""
+    # 1. Noyau octogonal de fer noirci martelé formant les creux entre les plaques.
     ajouter_revolution(
         bm,
         [
             (0.068, 0.436),
-            (0.088, 0.462),
-            (0.098, 0.565),
-            (0.086, 0.668),
-            (0.068, 0.692),
+            (0.090, 0.462),
+            (0.100, 0.565),
+            (0.088, 0.666),
+            (0.072, 0.690),
         ],
         8,
         MAT_FONCE,
         angle_offset=math.pi / 8.0,
     )
 
-    # 2. Tôles empilées du vieux culot de transformateur écrasé, légèrement tordues.
-    # Elles restent sous les plaques cardinales (0,086 m) mais affleurent en
-    # diagonale (0,111 m) pour signer la récupération mécanique.
-    reglages_toles = (
-        (0.502, -3.5, 2.5, MAT_ROUILLE),
-        (0.532, 3.0, -3.0, MAT_FONCE),
-        (0.562, -4.5, 3.5, MAT_ROUILLE),
-        (0.592, 3.5, -2.0, MAT_ACIER),
-        (0.622, -2.5, 3.0, MAT_ROUILLE),
-    )
-    a_tole = 0.086
-    c_tole = 0.070
-    contour_tole = [
-        (-c_tole, -a_tole),
-        (c_tole, -a_tole),
-        (a_tole, -c_tole),
-        (a_tole, c_tole),
-        (c_tole, a_tole),
-        (-c_tole, a_tole),
-        (-a_tole, c_tole),
-        (-a_tole, -c_tole),
-    ]
-    for z_t, rx_deg, ry_deg, mat_t in reglages_toles:
-        mat_t_m = (
-            Matrix.Translation((0.0, 0.0, z_t))
-            @ Euler((math.radians(rx_deg), math.radians(ry_deg), 0.0), "XYZ").to_matrix().to_4x4()
-        )
-        ajouter_prisme_trapezoidal(
-            bm,
-            [(contour_tole, -0.006), (contour_tole, 0.006)],
-            mat_t,
-            matrice=mat_t_m,
-        )
-
-    # 3. Culot de transformateur écrasé martelé sur le sommet (Z ~ 0,680 à 0,750 m).
-    mat_couronne = (
-        Matrix.Translation((0.0, 0.0, 0.680))
-        @ Euler((math.radians(-3.2), math.radians(3.8), math.radians(14.0)), "XYZ").to_matrix().to_4x4()
-    )
+    # 2. Calotte sommitale en fer forgé martelé (Z = 0,676 à 0,714 m), rivetée
+    # sur la frette haute et coiffée d'une grosse pointe pyramidale (sommet à Z = 0,750 m).
     ajouter_revolution(
         bm,
         [
-            (0.068, 0.000),
-            (0.072, 0.010),
-            (0.056, 0.016),
-            (0.063, 0.028),
-            (0.046, 0.036),
-            (0.042, 0.050),
-            (0.025, 0.061),
+            (0.080, 0.676),
+            (0.076, 0.690),
+            (0.058, 0.705),
+            (0.034, 0.714),
         ],
         8,
-        MAT_ROUILLE,
-        matrice=mat_couronne,
+        MAT_ACIER,
         angle_offset=math.pi / 8.0,
-        mat_par_bande=[
-            MAT_FONCE,
-            MAT_ROUILLE,
-            MAT_ACIER,
-            MAT_ROUILLE,
-            MAT_ACIER,
-            MAT_GIVRE,
-        ],
+        mat_par_bande=[MAT_ROUILLE, MAT_ACIER, MAT_GIVRE],
         mat_haut=MAT_GIVRE,
     )
-    # Clou / boulon de frappe terminal au sommet du culot.
-    ajouter_ecrou_hex(
+    for k in range(4):
+        az_dom = math.radians(45.0 + k * 90.0)
+        mat_r_dom = matrice_radiale(
+            az_dom,
+            0.695,
+            r_base=0.060,
+            inclinaison_x=math.radians(-50.0),
+        )
+        ajouter_rivet(bm, mat_r_dom, 0.0058, 0.008, MAT_GIVRE)
+
+    # Pointe forgée pyramidale sommitale culminant exactement à Z = 0,750 m.
+    ajouter_pointe_forgee(
         bm,
-        mat_couronne @ Matrix.Translation((0.0, 0.0, 0.056)),
-        rayon=0.018,
-        epaisseur=0.013,
-        mat_ecrou=MAT_GIVRE,
-        mat_boulon=MAT_GIVRE,
-        chanfreine=False,
+        Matrix.Translation((0.0, 0.0, 0.708)),
+        rayon_base=0.025,
+        hauteur=0.042,
+        mat_col=MAT_ACIER,
+        mat_pointe=MAT_GIVRE,
     )
 
-    # 4. Deux borniers / douilles écrasées latérales symétriques en diagonale (-45°, +135°).
-    for idx_b, az_deg in enumerate((-45.0, 135.0)):
-        incl = math.radians(8.5 if idx_b == 0 else -7.5)
-        mat_b = matrice_radiale(math.radians(az_deg), 0.538, r_base=0.092, inclinaison_x=incl)
-        ajouter_revolution(
-            bm,
-            [
-                (0.022, 0.000),
-                (0.022, 0.016),
-                (0.015, 0.021),
-                (0.018, 0.035),
-                (0.012, 0.041),
-            ],
-            6,
-            MAT_ROUILLE,
-            matrice=mat_b,
-            mat_par_bande=[MAT_ROUILLE, MAT_FONCE, MAT_ACIER, MAT_GIVRE],
-            mat_haut=MAT_FONCE,
-        )
-
-    # 5. Quatre plaques de ferraille principales biseautées et rivetées (-Y, +X, +Y, -X).
-    # Légers décalages de roulis pour un aspect forgé et riveté à la main.
+    # 3. Quatre plaques de fer forgé principales biseautées et rivetées (-Y, +X, +Y, -X).
+    # Légers décalages de roulis pour évoquer des fers de récupération reforgés à la main.
     roulis_plaques = (1.8, -2.2, 1.5, -1.9)
     for k in range(4):
         az = math.radians(-90.0 + k * 90.0)
@@ -694,26 +623,24 @@ def construire_tete_ferraille(bm: bmesh.types.BMesh) -> None:
             mat_haut=MAT_GIVRE,
         )
 
-        # Quatre gros rivets forgés aux angles de chaque plaque principale.
+        # Quatre gros rivets forgés carrés aux angles de chaque plaque principale.
         for sx in (-1.0, 1.0):
             for sy in (-1.0, 1.0):
                 mat_r = mat_p @ Matrix.Translation((sx * 0.022, sy * 0.064, 0.038))
                 ajouter_rivet(bm, mat_r, 0.0062, 0.016, MAT_GIVRE)
 
-        # Gros écrou hexagonal d'impact boulonné au centre de chaque plaque.
-        mat_ecrou = mat_p @ Matrix.Translation((0.0, 0.0, 0.038))
-        ajouter_ecrou_hex(
+        # Grosse pointe forgée pyramidale plantée au centre de chaque plaque de frappe.
+        mat_pointe = mat_p @ Matrix.Translation((0.0, 0.0, 0.038))
+        ajouter_pointe_forgee(
             bm,
-            mat_ecrou,
-            rayon=0.029,
-            epaisseur=0.028,
-            mat_ecrou=MAT_GIVRE,
-            avec_boulon=True,
-            mat_boulon=MAT_FONCE,
-            chanfreine=True,
+            mat_pointe,
+            rayon_base=0.028,
+            hauteur=0.044,
+            mat_col=MAT_ACIER,
+            mat_pointe=MAT_GIVRE,
         )
 
-    # 6. Deux rustines de ferraille rouillée maintenues par les rivets avant/arrière.
+    # 4. Deux éclats de fer oxydé (lames brisées reforgées) rivetés sur les plaques avant/arrière.
     for az_deg, dx, dy, rot_deg in ((-90.0, 0.015, -0.056, 10.0), (90.0, -0.015, 0.056, -11.0)):
         mat_patch = (
             matrice_radiale(math.radians(az_deg), 0.565, r_base=0.122)
@@ -730,8 +657,8 @@ def construire_tete_ferraille(bm: bmesh.types.BMesh) -> None:
             matrice=mat_patch,
         )
 
-    # 7. Quatre plaques d'angle diagonales (alternant acier patiné et rouille sombre)
-    # et quatre écrous d'impact diagonaux en couronne haute.
+    # 5. Quatre plaques d'angle diagonales en fer forgé/oxydé, armées d'une pointe
+    # pyramidale en couronne haute et d'un gros clou forgé à tête carrée en partie basse.
     for k in range(4):
         az = math.radians(45.0 + k * 90.0)
         mat_diag = MAT_ROUILLE if (k % 2 == 0) else MAT_ACIER
@@ -750,26 +677,40 @@ def construire_tete_ferraille(bm: bmesh.types.BMesh) -> None:
             mat_haut=MAT_ACIER if mat_diag == MAT_ROUILLE else MAT_GIVRE,
         )
 
-        # Écrou hexagonal d'impact incliné vers le haut sur chaque angle supérieur.
-        mat_ec_diag = matrice_radiale(
+        # Pointe forgée pyramidale d'angle inclinée vers le haut en couronne haute.
+        mat_pt_diag = matrice_radiale(
             az,
-            0.618,
-            r_base=0.098,
+            0.616,
+            r_base=0.102,
             inclinaison_x=math.radians(-18.0),
         )
-        ajouter_ecrou_hex(
+        ajouter_pointe_forgee(
             bm,
-            mat_ec_diag,
-            rayon=0.021,
-            epaisseur=0.032,
-            mat_ecrou=MAT_ACIER,
-            avec_boulon=False,
-            mat_boulon=MAT_FONCE,
-            chanfreine=False,
+            mat_pt_diag,
+            rayon_base=0.020,
+            hauteur=0.036,
+            mat_col=MAT_ACIER,
+            mat_pointe=MAT_GIVRE,
         )
 
-    # 8. Deux colliers métalliques lourds ligaturant le bas et le haut de la tête.
-    # Collier inférieur (serre les plaques et reçoit les quatre attelles).
+        # Gros clou forgé à tête carrée martelée sur la moitié basse de chaque flanc diagonal.
+        mat_clou = matrice_radiale(
+            az,
+            0.524,
+            r_base=0.104,
+            inclinaison_x=math.radians(6.0),
+        )
+        ajouter_gros_clou_forge(
+            bm,
+            mat_clou,
+            rayon_tete=0.015,
+            hauteur_tete=0.024,
+            mat_col=MAT_FONCE,
+            mat_tete=MAT_GIVRE if (k % 2 == 0) else MAT_ACIER,
+        )
+
+    # 6. Deux lourdes frettes octogonales de fer forgé rivetées ligaturant la tête.
+    # Frette inférieure (enserre les plaques et reçoit les quatre attelles).
     ajouter_revolution(
         bm,
         [
@@ -783,7 +724,7 @@ def construire_tete_ferraille(bm: bmesh.types.BMesh) -> None:
         angle_offset=math.pi / 8.0,
         mat_par_bande=[MAT_FONCE, MAT_ACIER, MAT_GIVRE],
     )
-    # Collier supérieur (serre le sommet des plaques autour du culot).
+    # Frette supérieure (enserre le haut des plaques sous la calotte martelée).
     ajouter_revolution(
         bm,
         [
@@ -798,32 +739,32 @@ def construire_tete_ferraille(bm: bmesh.types.BMesh) -> None:
         mat_par_bande=[MAT_FONCE, MAT_ROUILLE, MAT_GIVRE],
     )
 
-    # Pattes de serrage boulonnées et écrous de tension sur les deux colliers.
-    for z_col, az_paire in ((0.456, (-45.0, 135.0)), (0.669, (45.0, -135.0))):
-        for az_deg in az_paire:
+    # Agrafes de recouvrement forgées et rivets carrés sur les deux frettes.
+    for z_frette, az_agrafes, az_rivets in (
+        (0.456, (-45.0, 135.0), (45.0, -135.0)),
+        (0.669, (45.0, -135.0), (-45.0, 135.0)),
+    ):
+        for az_deg in az_agrafes:
             az = math.radians(az_deg)
-            mat_patte = matrice_radiale(az, z_col, r_base=0.108)
+            mat_agrafe = matrice_radiale(az, z_frette, r_base=0.108)
             ajouter_prisme_trapezoidal(
                 bm,
                 [
-                    (rectangle_ccw(-0.016, 0.016, -0.013, 0.013), 0.000),
-                    (rectangle_ccw(-0.014, 0.014, -0.011, 0.011), 0.022),
+                    (rectangle_ccw(-0.020, 0.020, -0.013, 0.013), 0.000),
+                    (rectangle_ccw(-0.018, 0.018, -0.011, 0.011), 0.013),
                 ],
                 MAT_ACIER,
-                matrice=mat_patte,
-                mat_haut=MAT_GIVRE,
+                matrice=mat_agrafe,
+                mat_haut=MAT_ACIER,
             )
-            if z_col < 0.50:
-                mat_vis = mat_patte @ Matrix.Translation((0.0, 0.0, 0.016))
-                ajouter_ecrou_hex(
-                    bm,
-                    mat_vis,
-                    rayon=0.012,
-                    epaisseur=0.014,
-                    mat_ecrou=MAT_GIVRE,
-                    mat_boulon=MAT_FONCE,
-                    chanfreine=False,
-                )
+            for sx in (-1.0, 1.0):
+                mat_r_ag = mat_agrafe @ Matrix.Translation((sx * 0.010, 0.0, 0.011))
+                ajouter_rivet(bm, mat_r_ag, 0.0048, 0.008, MAT_GIVRE)
+
+        for az_deg in az_rivets:
+            az = math.radians(az_deg)
+            mat_r_fr = matrice_radiale(az, z_frette, r_base=0.107)
+            ajouter_rivet(bm, mat_r_fr, 0.0058, 0.013, MAT_GIVRE)
 
 
 def configurer_apercu_workbench() -> None:
