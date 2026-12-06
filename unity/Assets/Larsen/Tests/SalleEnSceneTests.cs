@@ -954,8 +954,11 @@ namespace Larsen.Tests
             Assert.That(nonRegles, Is.Empty, "champs à 0 ou négatifs, donc non réglés : " + string.Join(", ", nonRegles));
         }
 
+        // Les trois ennemis que la salle du jeu mêle : ceux de l'arène, pas ceux des Orgues.
+        static readonly string[] TYPES_DE_LA_SALLE_DU_JEU = { "contact", "tireur", "lourd" };
+
         // La salle du jeu se lit avec les types du catalogue et les quatre entrées : trois ou quatre vagues, qui mêlent les
-        // trois ennemis, et dont chacune après la première entre avant que la précédente soit finie.
+        // trois ennemis de l'arène, et dont chacune après la première entre avant que la précédente soit finie.
         [Test]
         public void LaSalleDuJeuEstAccepteeEtMeleLesTroisEnnemis()
         {
@@ -964,7 +967,7 @@ namespace Larsen.Tests
             var donnees = Salle.Lire(fichier.text, TroisEnnemisTests.CatalogueLivre().Noms(), ENTREES);
             Assert.That(donnees.Vagues.Count, Is.InRange(3, 4), "la salle du jeu n'a pas trois ou quatre vagues");
             var types = donnees.Vagues.SelectMany(v => v.Ennemis).Select(e => e.Type).Distinct().ToList();
-            Assert.That(types, Is.EquivalentTo(TroisEnnemisTests.TYPES), "la salle du jeu ne mêle pas les trois ennemis");
+            Assert.That(types, Is.EquivalentTo(TYPES_DE_LA_SALLE_DU_JEU), "la salle du jeu ne mêle pas les trois ennemis de l'arène");
             Assert.That(donnees.Vagues[0].TempsApres, Is.GreaterThan(0), "la première vague entre à l'ouverture, sans laisser un temps au joueur");
             for (int i = 1; i < donnees.Vagues.Count; i++)
             {

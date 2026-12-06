@@ -25,6 +25,14 @@ AGREGATS = {"tests": "tests"}
 # propriétaire la bascule dans GitHub (Settings → Secrets and variables →
 # Actions → Variables) ou par la fenêtre `pc\Disponibilite.cmd`.
 VARIABLE_PC = "PC_ACTIF"
+# La même chose pour toute la chaîne principale : sur « non », un tour du
+# pilote ne fait rien (ni lot neuf, ni pas d'un lot en cours, ni palier) ; un
+# agent déjà parti finit le sien. La chaîne secondaire a la sienne,
+# `STUDIO_ACTIF` (atelier/studio.py).
+VARIABLE_CHAINE = "CHAINE_ACTIVE"
+# Et pour le testeur seul : sur « non », le build figé d'une étape n'est plus
+# envoyé au testeur, et la note de démo part sans son passage.
+VARIABLE_TESTEUR = "TESTEUR_ACTIF"
 
 Executeur = Callable[[list[str], str | None], tuple[int, str, str]]
 
@@ -197,8 +205,23 @@ class GitHub:
         « non ». Une variable illisible (jeton sans droit de lecture, GitHub
         qui ne répond pas) ne met jamais le PC en pause : la pause se pose,
         elle ne s'invente pas."""
+        return self.interrupteur(VARIABLE_PC)
+
+    def chaine_active(self) -> bool:
+        """La chaîne principale tourne-t-elle ? Oui, sauf si `CHAINE_ACTIVE`
+        vaut « non », lue comme `PC_ACTIF`."""
+        return self.interrupteur(VARIABLE_CHAINE)
+
+    def testeur_actif(self) -> bool:
+        """Le testeur joue-t-il le build d'une étape ? Oui, sauf si
+        `TESTEUR_ACTIF` vaut « non »."""
+        return self.interrupteur(VARIABLE_TESTEUR)
+
+    def interrupteur(self, nom: str) -> bool:
+        """Une variable d'Actions qui met en pause : seul « non » arrête, et une
+        variable illisible laisse travailler."""
         try:
-            valeur = self.variable(VARIABLE_PC)
+            valeur = self.variable(nom)
         except GitHubErreur:
             return True
         return (valeur or "").strip().lower() != "non"

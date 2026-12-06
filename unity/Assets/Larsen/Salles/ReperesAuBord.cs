@@ -24,13 +24,14 @@ namespace Larsen
         }
     }
 
-    // Les repères au bord de l'écran : pour chaque ennemi en vie et chaque entrée allumée de la salle que l'écran ne montre
-    // pas, un losange collé au bord, du côté où il est, la pointe tournée vers lui. Rien pour ce qui se voit. Ils se
+    // Les repères au bord de l'écran : pour chaque ennemi en vie, chaque entrée allumée de la salle et le boss pendant son
+    // combat que l'écran ne montre pas, un losange collé au bord, du côté où il est, la pointe tournée vers lui. Rien pour
+    // ce qui se voit, ni pour une cible que le coup du héros ne peut pas toucher (un ennemi tombé, le boss tombé). Ils se
     // taisent quand un écran a pris la main (la pause ouverte) et quand le héros est tombé.
     //   - Un point se voit s'il tombe à l'écran hors des rectangles de l'interface (`RectanglesDeLInterface` : les deux
     //     jauges, la rangée du combo, les cases de l'équipement, le compteur de la bourse, le bandeau, le rappel de la
-    //     pause), chacun calculé de ses réglages par la fonction de son écran. Un point caché sous l'un d'eux se repère
-    //     comme un point hors de l'écran.
+    //     pause, et la barre du boss tant que la salle la porte), chacun calculé de ses réglages par la fonction de son
+    //     écran. Un point caché sous l'un d'eux se repère comme un point hors de l'écran.
     //   - Le repère se pose sur la droite qui va du milieu de l'écran vers le point, au premier bord rencontré : celui
     //     de l'écran ou celui d'un rectangle de l'interface, à la marge plus la moitié de sa taille. Il ne couvre donc
     //     jamais l'interface, et sa pointe va vers le point.
@@ -42,7 +43,8 @@ namespace Larsen
     //     du côté où il est. L'écran est jugé à la taille qu'on lui donne, avec l'objectif de la caméra.
     // Taille, largeur, marge et couleur viennent des réglages de la salle ; les rectangles de l'interface, des réglages
     // du héros de la salle et des couches de son morceau ; les cases de l'équipement, des réglages et des emplacements du
-    // butin du seuil de la salle ; le compteur de la bourse, des réglages de la run que la salle porte.
+    // butin du seuil de la salle ; le compteur de la bourse, des réglages de la run que la salle porte ; la barre du boss,
+    // des réglages du boss que la salle porte pendant son combat.
     // Après la caméra du héros, qui suit dans son LateUpdate à l'ordre par défaut.
     [DefaultExecutionOrder(1)]
     public sealed class ReperesAuBord : MonoBehaviour
@@ -103,8 +105,8 @@ namespace Larsen
                 foreach (var cible in salle.PointsAReperer)
                 {
                     if (cible == null) continue;
-                    var ennemi = cible.GetComponent<ControleDeLEnnemi>();
-                    if (ennemi != null && !ennemi.Touchable) continue;
+                    var touchable = cible.GetComponent<Cible>();
+                    if (touchable != null && !touchable.Touchable) continue;
                     points.Add(cible.position);
                 }
             }
@@ -121,7 +123,7 @@ namespace Larsen
             {
                 var heros = salle != null ? salle.heros : null;
                 var horloge = heros != null ? heros.horloge : null;
-                Remplir(rectangles, heros != null ? heros.reglages : null, horloge != null ? horloge.couches : null, salle.ReglagesDuButin, salle.Emplacements, largeur, hauteur, salle.ReglagesDeLaRun);
+                Remplir(rectangles, heros != null ? heros.reglages : null, horloge != null ? horloge.couches : null, salle.ReglagesDuButin, salle.Emplacements, largeur, hauteur, salle.ReglagesDeLaRun, salle.BarreDuBoss);
                 foreach (var point in aMontrer)
                 {
                     var place = Placer(camera, largeur, hauteur, point, reglages.tailleDUnRepereAuBord, reglages.margeDesReperesAuBord, rectangles);
@@ -168,20 +170,21 @@ namespace Larsen
 
         // Les rectangles de l'interface sur un écran de `largeur` × `hauteur` pixels, en pixels d'écran depuis le coin bas
         // gauche : la jauge de vie, la jauge de l'ultime, la rangée du combo, les cases de l'équipement sous elle, le
-        // compteur de la bourse à leur droite, le bandeau et le rappel de la pause, chacun de la fonction de son écran. Sans
-        // couches, le compteur du combo ne pose pas sa rangée : elle n'y est pas, et les cases, placées sous elle, non plus.
-        // Sans réglages du butin ou sans emplacement, les cases n'y sont pas ; sans elles, ou sans réglages de la run, le
-        // compteur de la bourse non plus. Sans réglages du héros, aucun.
+        // compteur de la bourse à leur droite, le bandeau et le rappel de la pause, chacun de la fonction de son écran, puis,
+        // pendant le combat du boss (`boss` non nul), sa barre. Sans couches, le compteur du combo ne pose pas sa rangée :
+        // elle n'y est pas, et les cases, placées sous elle, non plus. Sans réglages du butin ou sans emplacement, les cases
+        // n'y sont pas ; sans elles, ou sans réglages de la run, le compteur de la bourse non plus. Sans `boss`, la barre n'y
+        // est pas. Sans réglages du héros, aucun.
         public static List<Rect> RectanglesDeLInterface(ReglagesDuHeros heros, ReglagesDesCouches couches, ReglagesDuButin butin, int emplacements, int largeur, int hauteur,
-            ReglagesDeLaRun run = null)
+            ReglagesDeLaRun run = null, ReglagesDuBoss boss = null)
         {
             var liste = new List<Rect>();
-            Remplir(liste, heros, couches, butin, emplacements, largeur, hauteur, run);
+            Remplir(liste, heros, couches, butin, emplacements, largeur, hauteur, run, boss);
             return liste;
         }
 
         static void Remplir(List<Rect> liste, ReglagesDuHeros heros, ReglagesDesCouches couches, ReglagesDuButin butin, int emplacements, int largeur, int hauteur,
-            ReglagesDeLaRun run)
+            ReglagesDeLaRun run, ReglagesDuBoss boss = null)
         {
             liste.Clear();
             if (heros == null) return;
@@ -195,6 +198,7 @@ namespace Larsen
             }
             liste.Add(BandeauDeLArene.Rectangle(heros, largeur, hauteur));
             liste.Add(PanneauDesCommandes.RectangleDuRappel(heros));
+            if (boss != null) liste.Add(BarreDuBoss.Rectangle(boss, largeur, hauteur));
         }
 
         // Où va le repère de `point` sur un écran de `largeur` × `hauteur` pixels vu par `camera` : rien s'il tient à

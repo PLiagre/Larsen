@@ -157,7 +157,8 @@ namespace Larsen.Coeur
             {
                 long temps = k * parTemps;
                 attaques.Add(new Attaque(Instrument.GrosseCaisse, temps));
-                GrosseCaisse(son, temps, recette, frequence);
+                GrosseCaisse(son, temps, recette.DureeDeLaGrosseCaisse, recette.FrequenceDeDepartDeLaGrosseCaisse,
+                    recette.FrequenceDArriveeDeLaGrosseCaisse, recette.VolumeDeLaGrosseCaisse, frequence);
                 if (k % 2 == 1)
                 {
                     attaques.Add(new Attaque(Instrument.CaisseClaire, temps));
@@ -186,24 +187,24 @@ namespace Larsen.Coeur
             return reste * reste;
         }
 
-        // Une sinusoïde dont la fréquence glisse du départ vers l'arrivée, à l'allure de l'enveloppe.
-        private static void GrosseCaisse(double[] son, long debut, RecetteDuMorceau recette, int frequence)
+        // Une sinusoïde dont la fréquence glisse du départ vers l'arrivée, à l'allure de l'enveloppe. Ce qui dépasse la
+        // fin du son reprend à son début.
+        internal static void GrosseCaisse(double[] son, long debut, double duree, double depart, double arrivee, double volume, int frequence)
         {
-            long longueur = Longueur(recette.DureeDeLaGrosseCaisse, frequence);
+            long longueur = Longueur(duree, frequence);
             double phase = 0;
             for (long n = 0; n < longueur; n++)
             {
                 double enveloppe = Enveloppe(n, longueur);
-                son[(debut + n) % son.Length] += recette.VolumeDeLaGrosseCaisse * enveloppe * Math.Sin(phase);
-                double f = recette.FrequenceDArriveeDeLaGrosseCaisse
-                    + (recette.FrequenceDeDepartDeLaGrosseCaisse - recette.FrequenceDArriveeDeLaGrosseCaisse) * enveloppe;
+                son[(debut + n) % son.Length] += volume * enveloppe * Math.Sin(phase);
+                double f = arrivee + (depart - arrivee) * enveloppe;
                 phase += 2.0 * Math.PI * f / frequence;
             }
         }
 
         // Un coup de bruit. Le charleston en garde l'aigu : la demi-différence de deux tirages successifs,
-        // qui reste entre -1 et 1.
-        private static void Bruite(double[] son, long debut, double duree, double volume, int frequence, Bruit bruit, bool aigu)
+        // qui reste entre -1 et 1. Ce qui dépasse la fin du son reprend à son début.
+        internal static void Bruite(double[] son, long debut, double duree, double volume, int frequence, Bruit bruit, bool aigu)
         {
             long longueur = Longueur(duree, frequence);
             double avant = bruit.Tirer();
@@ -241,7 +242,7 @@ namespace Larsen.Coeur
         }
 
         // Un bruit blanc déterministe (xorshift sur 32 bits), entre -1 et 1.
-        private sealed class Bruit
+        internal sealed class Bruit
         {
             private uint _etat;
 

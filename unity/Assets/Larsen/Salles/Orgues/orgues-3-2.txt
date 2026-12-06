@@ -1,0 +1,10 @@
+# Série 3, salle 2 : tout le lieu, qui presse. Neuf ennemis en quatre vagues.
+# Une vague part « apres » tant de temps du morceau depuis la précédente (depuis
+# l'ouverture de la salle pour la première), ou dès qu'il reste au plus « restants »
+# ennemis : la première des deux. La première vague n'entre que par le nord : le
+# rôdeur par le nord-ouest, d'où il ne frappe pas avant le répit, et jamais un
+# mortier par le sud-est, qui le mettrait à portée du cercle de départ.
+vague apres 8 : rodeur@nord-ouest mortier@nord-est
+vague apres 14 restants 1 : rodeur@sud-est tireur@sud-ouest
+vague apres 14 restants 1 : lourd@nord-est mortier@sud-est
+vague apres 14 restants 2 : rodeur@nord-ouest rodeur@sud-ouest tireur@nord-est

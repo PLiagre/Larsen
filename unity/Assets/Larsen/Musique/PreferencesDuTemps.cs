@@ -25,6 +25,9 @@ namespace Larsen
         public string Chemin { get; }
         public float DemiFenetreMs { get; private set; }
         public float DecalageMs { get; private set; }
+        // Vrai quand `Lire` a trouvé le fichier et l'a lu ; faux sans chemin, sans fichier, ou quand il est vide ou abîmé :
+        // un fichier qui ne se lit pas compte comme un fichier absent.
+        public bool FichierLu { get; private set; }
 
         public static string CheminDuJoueur => Path.Combine(Application.persistentDataPath, NOM_DU_FICHIER);
 
@@ -37,7 +40,8 @@ namespace Larsen
             ReglerLeDecalage(reglages.decalageDeDepart);
         }
 
-        // Les préférences enregistrées à `chemin`, ou celles de départ si le fichier manque ou ne se lit pas.
+        // Les préférences enregistrées à `chemin`, ou celles de départ si le fichier manque ou ne se lit pas ; `FichierLu` dit
+        // lequel des deux.
         public static PreferencesDuTemps Lire(ReglagesDuTemps reglages, string chemin)
         {
             var preferences = new PreferencesDuTemps(reglages, chemin);
@@ -48,6 +52,7 @@ namespace Larsen
                 if (lu == null) throw new FormatException("le fichier est vide");
                 preferences.ReglerLaFenetre(lu.demiFenetre);
                 preferences.ReglerLeDecalage(lu.decalage);
+                preferences.FichierLu = true;
             }
             catch (Exception e)
             {

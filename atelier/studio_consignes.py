@@ -293,3 +293,46 @@ Verdict :
 - Rends **`CORRIGER`** uniquement pour un constat **`bloquant`** (shader rose, mauvaise couleur de danger, silhouette illisible ou cassée, mauvais slot, intégration ratée, provenance manquante). Chaque constat bloquant doit dire précisément à Neon quoi corriger dans `{dossier_recette}/`.
 
 Écris en français clair et rends uniquement l'objet JSON conforme au schéma. {_FRONTIERE}"""
+
+
+SCHEMA_DEBLOCAGE_CTO_STUDIO = _objet({
+    "decision": {"type": "string", "enum": ["relancer", "abandonner", "attendre"]},
+    "consigne": _chaine("si relancer : ce que Neon doit faire, précis et faisable dans sa recette"),
+    "pourquoi": _chaine("ce que tu as vérifié et la raison de ta décision"),
+}, ("decision", "consigne", "pourquoi"))
+
+
+def debloquer_asset_cto(projet: Projet, *, numero: int, titre: str, corps_issue: str, raison: str,
+                        issue: str, pr: str, dossier_recette: str, relances: int, relances_max: int) -> str:
+    """Consigne donnée au CTO (Fable, lecture seule) devant un asset arrêté : il
+    décide seul de la suite, le propriétaire n'est jamais attendu."""
+    deja = (f"\nTu as déjà relancé cet asset {relances} fois sur {relances_max}"
+            + (" : ne le relance plus." if relances >= relances_max else " : relance encore seulement pour une cause nouvelle.")
+            if relances else "")
+    return f"""Tu es le CTO de {projet.nom}. Tu es en lecture seule : tu ne modifies aucun fichier. Rien n'attend le propriétaire : c'est toi qui décides.
+
+La chaîne secondaire (Studio, dirigée par Neon) a arrêté l'asset #{numero} « {titre} » (recette `{dossier_recette}`). Raison donnée : {raison.strip()[:3000] or "(non précisée : lis les commentaires)"}{deja}
+
+Fiche de la demande d'asset :
+-----
+{corps_issue.strip()[:4000] or "(vide)"}
+-----
+
+Derniers commentaires de l'issue :
+-----
+{issue.strip()[:6000] or "(aucun)"}
+-----
+
+Derniers commentaires de la PR :
+-----
+{pr.strip()[:8000] or "(aucune PR)"}
+-----
+
+Vérifie dans le dépôt ce qu'on t'affirme : la branche de l'asset est extraite ici, et `origin/{projet.branche_base}` porte le code le plus récent (`git log`, `git show` en lecture). Puis décide :
+- **`relancer`** si Neon peut aboutir : sa recette est à corriger, ou la cause hors de sa recette (un test, le code du jeu) est réparée sur `{projet.branche_base}` — la branche de l'asset reprend la base avant chaque passage. Ta `consigne` dit à Neon précisément quoi faire.
+- **`attendre`** si la cause est hors de la recette et pas encore réparée sur `{projet.branche_base}` (un test rouge, un défaut du code du jeu) : la chaîne principale doit la corriger. Dis dans `pourquoi` quel défaut, où. Tu regarderas l'asset de nouveau plus tard.
+- **`abandonner`** si l'asset ne sert plus le jeu, contredit `docs/VISION.md`, ou ne peut pas aboutir : l'issue et sa PR sont fermées.
+
+Neon ne touche jamais au code C# ni aux tests Unity ({_interdits_texte(projet)}) : ne lui demande pas de le faire.
+
+Écris en français clair et rends uniquement l'objet JSON conforme au schéma. {_FRONTIERE}"""

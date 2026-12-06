@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc32514910b4445584df523624a9f9d9, type: 3}
+  m_Name: ReglagesDuRodeur
+  m_EditorClassIdentifier:
+  type: rodeur
+  nomALEcran: "le r\xF4deur"
+  porteeDEveil: 4
+  vitesseDApproche: 5
+  porteeDeDeclenchement: 2
+  tempsDAnnonce: 1
+  periodeDuMotif: 1
+  tempsDuMotif:
+  - 0
+  avanceDuDepart: 0
+  formeDeLaZone: 0
+  rayonDeLaZone: 1.2
+  avanceeDeLaZone: 1
+  longueurDeLaZone: 0
+  largeurDeLaZone: 0
+  degatsDuCoup: 1
+  tempsDeRecuperation: 2
+  pointsDeVie: 30
+  degatsDuRenvoi: 20
+  tempsDEtourdissement: 2
+  tempsAvantLeRetour: 4
+  dureeDeLEclair: 0.15
+  hauteurDeLaZone: 0.03
+  epaisseurDuContour: 0.06
+  segmentsDeLaZone: 48
+  rayonDuTrait: 0
+  rayonDuCorps: 0.4
+  hauteurDuCorps: 1.4
+  silhouette:
+  - forme: 1
+    position: {x: 0, y: -0.15, z: 0.15}
+    taille: {x: 0.55, y: 0.55, z: 0.55}
+    rotation: {x: 65, y: 0, z: 0}
+  - forme: 0
+    position: {x: 0, y: 0.52, z: 0.45}
+    taille: {x: 0.4, y: 0.4, z: 0.4}
+    rotation: {x: 0, y: 0, z: 0}
+  - forme: 3
+    position: {x: -0.5, y: -0.2, z: 1}
+    taille: {x: 0.08, y: 0.1, z: 1.2}
+    rotation: {x: 0, y: -15, z: 0}
+  - forme: 3
+    position: {x: 0.5, y: -0.2, z: 1}
+    taille: {x: 0.08, y: 0.1, z: 1.2}
+    rotation: {x: 0, y: 15, z: 0}
+  frequenceDuSon: 392
+  rapportDuPartielDuSon: 2
+  dureeDuSon: 0.12
+  volumeDuSon: 0.25

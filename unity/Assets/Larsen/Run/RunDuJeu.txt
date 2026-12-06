@@ -1,11 +1,16 @@
-# La run du jeu : trois séries de quatre salles, les douze salles de Salles/Run/, chacune nommée par son fichier.
+# La run du jeu, en un seul lieu : la fonderie. Ses trois séries de quatre salles sont nommées par leur fichier, celles
+# de Salles/Run/. Le fichier complet, à deux lieux, est gardé hors du build (RunDesDeuxLieux.txt) : avec un seul lieu,
+# la borne des lieux ne se dresse pas.
 # Une série joue ses quatre salles dans l'ordre que le cœur tire pour la graine de la run.
-# Une halte sépare deux séries ; la fin suit la dernière. Elles n'ont pas de ligne.
+# Une halte sépare deux séries ; avec un boss, une autre suit la dernière, avant lui. Elles n'ont pas de ligne.
 # « serie <salles jouées> : <salle> … », une ligne par série, dans l'ordre où on les joue.
 
+lieu fonderie
 serie 4 : serie-1-salle-1 serie-1-salle-2 serie-1-salle-3 serie-1-salle-4
 serie 4 : serie-2-salle-1 serie-2-salle-2 serie-2-salle-3 serie-2-salle-4
 serie 4 : serie-3-salle-1 serie-3-salle-2 serie-3-salle-3 serie-3-salle-4
+# Le boss, après la halte qui suit la dernière série, nommé par son fichier (Boss/BossDuJeu.txt) ; il ne paie rien.
+boss BossDuJeu
 
 # Le cuivre gagné : par salle nettoyée, et en plus derrière une porte « cuivre ».
 gain salle 10
@@ -15,3 +20,20 @@ gain cuivre 30
 prix commun 20
 prix rare 45
 prix legendaire 90
+
+# Le nombre d'objets que le héros garde, parmi ceux qu'il porte, à la fin d'une run.
+garde 1
+
+# Les contraintes que le joueur peut prendre une fois le premier boss vaincu, une par ligne, dans l'ordre où les pierres
+# se dressent : « contrainte <nom> : <effet> <valeur> », un seul effet chiffré parmi quatre. Les facteurs s'écrivent avec
+# un point. Les mêmes chiffres que le fichier d'essai du cœur, à revoir manette en main.
+contrainte ennemis-endurcis : vie-des-ennemis 1.5
+contrainte coups-lourds : degats-recus 1
+contrainte halte-seche : soin-de-la-halte 2
+contrainte vagues-pressees : delai-des-vagues 0.5
+
+# Le meilleur butin : les poids des raretés d'une run selon le nombre de contraintes prises. Sans contrainte, les
+# poids du fichier d'objets (Butin/ObjetsDuJeu.txt) ; la dernière ligne fait plafond.
+butin 1 : commun 45 rare 40 legendaire 15
+butin 2 : commun 30 rare 50 legendaire 20
+butin 3 : commun 15 rare 60 legendaire 25
