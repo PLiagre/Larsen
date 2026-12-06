@@ -34,6 +34,36 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_HacheAmpli_GrilleAcoustique
     second: {fileID: 2100000, guid: fd689f7d6b447fa42aebf0a0b041ff22, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hache_AccentLegendaire
+    second: {fileID: 2100000, guid: 63e68f2c33854c2478e666bde28ba380, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hache_AcierGivre
+    second: {fileID: 2100000, guid: 38b8ac70706a61e4284aa110a553d6e5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hache_BoisDeFrene
+    second: {fileID: 2100000, guid: a774679673fe7bd4aa5b15b98c4d197c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hache_CuirSombre
+    second: {fileID: 2100000, guid: 35def7675d7faec409969e26cb613ebb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hache_FerForge
+    second: {fileID: 2100000, guid: 0f5a70d577564d14581199a66b8cbacf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hache_RunesGlacier
+    second: {fileID: 2100000, guid: db6a78aebc1acc74a908d53a4369f8d5, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0
