@@ -34,6 +34,41 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: FerPatine
     second: {fileID: 2100000, guid: 3536921d8fe1c9844a88a562daac68b4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Harnois_AccentLegendaire
+    second: {fileID: 2100000, guid: d2f1cfdba613dbf4a94e9aabb34450be, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Harnois_AcierGivre
+    second: {fileID: 2100000, guid: 3ecbb2d6929214240942c6659b9fe530, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Harnois_AcierGivreClair
+    second: {fileID: 2100000, guid: c47a3a5c1b29f7740bb54ee0ebd172fd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Harnois_CuirSombre
+    second: {fileID: 2100000, guid: 255b797e7c59b98449042116d8ea9d0e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Harnois_FerForgeFroid
+    second: {fileID: 2100000, guid: 4db001270b8344242abbb2291bb13c90, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Harnois_FourrureNordique
+    second: {fileID: 2100000, guid: 16f1a08e2aef7174ea57871b22d86b04, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Harnois_RunesGlacier
+    second: {fileID: 2100000, guid: 2e1cec141633dc64aa325fa21abc9707, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

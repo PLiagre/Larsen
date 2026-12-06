@@ -1,61 +1,69 @@
 {
-  "triangles": 2588,
-  "sommets": 1536,
+  "triangles": 2380,
+  "sommets": 1320,
   "maillages": 1,
   "dimensions_m": [
-    0.7843,
-    0.4153,
+    0.69,
+    0.3806,
     0.65
   ],
   "pivot_z_min_m": 0.0,
   "uv_present": true,
   "materiaux": [
     {
-      "nom": "AcierArdoise",
+      "nom": "Mat_Harnois_AccentLegendaire",
+      "couleur_rgb": [
+        0.342,
+        0.21,
+        0.88
+      ]
+    },
+    {
+      "nom": "Mat_Harnois_AcierGivre",
+      "couleur_rgb": [
+        0.36,
+        0.425,
+        0.515
+      ]
+    },
+    {
+      "nom": "Mat_Harnois_AcierGivreClair",
+      "couleur_rgb": [
+        0.54,
+        0.61,
+        0.7
+      ]
+    },
+    {
+      "nom": "Mat_Harnois_CuirSombre",
       "couleur_rgb": [
         0.095,
-        0.125,
-        0.17
+        0.108,
+        0.13
       ]
     },
     {
-      "nom": "AcierBrosseClair",
+      "nom": "Mat_Harnois_FerForgeFroid",
       "couleur_rgb": [
-        0.26,
-        0.31,
-        0.39
+        0.215,
+        0.25,
+        0.305
       ]
     },
     {
-      "nom": "CuirBrutSombre",
+      "nom": "Mat_Harnois_FourrureNordique",
       "couleur_rgb": [
-        0.032,
-        0.028,
-        0.026
+        0.275,
+        0.305,
+        0.35
       ]
     },
     {
-      "nom": "EmissionBleuGlacier",
+      "nom": "Mat_Harnois_RunesGlacier",
       "couleur_rgb": [
-        0.14,
-        0.58,
-        0.96
-      ]
-    },
-    {
-      "nom": "EmissionLegendaireViolet",
-      "couleur_rgb": [
-        0.35,
-        0.2,
+        0.36,
+        0.74,
         0.98
-      ]
-    },
-    {
-      "nom": "FerPatine",
-      "couleur_rgb": [
-        0.055,
-        0.048,
-        0.044
       ]
     }
   ],
