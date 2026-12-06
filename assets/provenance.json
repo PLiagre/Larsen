@@ -107,6 +107,21 @@
       "prompt": "Armure commune légère et fonctionnelle « Gilet de cuir brut » (+0 couche musicale, +1 m de dash) pour Larsen : gilet-brigandine nordique sans manches en pans de cuir brut tanné sombre ardoise/brun très désaturé et mat à coutures épaisses apparentes et tassettes évasées à fente frontale en V, renforcé aux épaules par deux demi-spallières asymétriques en tôle d'acier froide (double lame articulée sur l'épaule d'attaque, garde courte biseautée sur l'épaule d'arme) et fermé sur le torse par trois sangles sombres croisées à boucles ouvertes en acier clair. Liseré gris-bleu glacier assorti à la rareté commune (ReglagesDuButin), sans aucun composant lumineux ni couleur danger. Monté sur un trépied minimal en fer forgé froid (hauteur 0,65 m, base posée à Z = 0, face avant -Y). Génération 100 % procédurale sous Blender 5.2 LTS (bpy), droits commerciaux propres, sans IA générative."
     },
     {
+      "id": "objet-harnois-des-tempetes",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/objets/harnois-des-tempetes/objet-harnois-des-tempetes.fbx",
+        "unity/Assets/Larsen/Assets/3d/objets/harnois-des-tempetes/objet-harnois-des-tempetes.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-06",
+      "prompt": "Armure légendaire de dark fantasy nordique « Harnois des tempêtes » pour un guerrier tombé du champ de tertres (hauteur 0,65 m, pivot centré posé au sol Z = 0, face avant orientée -Y) aux formes franches et stylisées, immédiatement lisible comme une cuirasse d'armure en vue de trois quarts. Plastron forgé dominant à plaques anguleuses en acier givré froid et arêtes en acier clair biseauté, creusé d'une encolure ouverte bien lisible vue de dessus et d'emmanchures dégagées doublées de cuir sombre, surmonté d'un gorgerin haut forgé et d'un col de fourrure nordique givrée. Braconnière à deux lames forgées, ceinture de cuir sombre à boucle ouverte en acier clair et quatre tassettes évasées à fente avant en V reposant au sol Z = 0. Deux épaulières asymétriques nettement détachées du torse et plus compactes que le plastron : côté gauche (-X) à double lame forgée courbée et crête sommitale de fer forgé culminant à 0,65 m ; côté droit (+X) plus nerveux en trois lames forgées étagées, sangles de cuir sombre à boucles en acier clair et rivets forgés. Médaillon sternal octogonal forgé gravé de runes nordiques géométriques inventées en bleu glacier avec une pierre runique centrale violet légendaire (#9E7AFF) retenue, rappelée par deux nervures pectorales et une arête dorsale forgée à harnais de cuir croisé. Palette froide de champ de tertres (acier givré clair, fer forgé froid, fourrure gris-bleu givrée, cuir anthracite froid, runes bleu glacier et accent violet légendaire retenu), sans aucun vert ni rouge ou orangé vif. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
+    },
+    {
       "id": "sfx-dash",
       "categorie": "son",
       "fichiers": [

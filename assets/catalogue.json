@@ -93,6 +93,19 @@
       "outil": "blender"
     },
     {
+      "id": "objet-harnois-des-tempetes",
+      "categorie": "3d",
+      "slot": "objet:harnois-des-tempetes",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/objets/harnois-des-tempetes/objet-harnois-des-tempetes.fbx",
+        "unity/Assets/Larsen/Assets/3d/objets/harnois-des-tempetes/objet-harnois-des-tempetes.blend"
+      ],
+      "recette": "assets/recettes/objet-harnois-des-tempetes",
+      "outil": "blender"
+    },
+    {
       "id": "sfx-dash",
       "categorie": "son",
       "slot": "sfx:dash",
