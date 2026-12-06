@@ -16,7 +16,7 @@ champ de tertres — sans aucun élément futuriste ni machine) :
 
 Contraintes techniques respectées :
 - face avant -Y, pivot centré au sol Z = 0, hauteur native 0,65 m ;
-- budget strict <= 3 000 triangles (classe `objet`, ~2 380 triangles avant LODs) ;
+- budget strict <= 3 000 triangles (classe `objet`, maillage unique ~2 588 triangles) ;
 - matières Principled BSDF autonomes (converties en URP Lit par `IntegrationStudio`),
   palette froide de champ de tertres bien détachée du sol sombre, sans vert spectral
   ni rouge/orangé vif (vérifié en linéaire et en sRGB).
@@ -514,114 +514,115 @@ def _construire_plastron_creux(bm: bmesh.types.BMesh, idx: dict[str, int]) -> No
     fer = idx["fer"]
     cuir = idx["cuir"]
 
-    # 1. Anneau inférieur fermé du torse (taille et bas des côtes, Z = 0,148 à 0,342).
+    # 1. Noyau interne de taille et bas des côtes (Z = 0,150 à 0,340), nettement en retrait
+    #    sous le plastron, la braconnière et la ceinture pour éviter toute percée de facettes.
     ext_bas, int_bas = [], []
-    n_tour = 12
-    for z in (0.148, 0.238, 0.342):
+    n_tour = 16
+    for z in (0.150, 0.245, 0.340):
         re, ri = [], []
         for k in range(n_tour):
             th = 2.0 * math.pi * k / n_tour
-            re.append(point_torse(z, th, 0.016))
+            re.append(point_torse(z, th, 0.012))
             ri.append(point_torse(z, th, 0.000))
         ext_bas.append(re)
         int_bas.append(ri)
-    ajouter_coque_epaisse(bm, ext_bas, int_bas, acier, cuir, clair, ferme_u=True)
+    ajouter_coque_epaisse(bm, ext_bas, int_bas, fer, cuir, fer, ferme_u=True)
 
-    # 2. Plastron supérieur avant échancré aux emmanchures et à l'encolure (Z = 0,332 à 0,532).
+    # 2. Plastron supérieur avant échancré aux emmanchures et à l'encolure (Z = 0,278 à 0,530).
     niveaux_av = (
         # (z_base, demi_angle_deg, creux_encolure_centre)
-        (0.332, 82.0, 0.000),
-        (0.410, 64.0, 0.000),
-        (0.478, 56.0, 0.010),
+        (0.278, 82.0, 0.000),
+        (0.375, 70.0, 0.000),
+        (0.468, 56.0, 0.008),
         (0.530, 58.0, 0.030),
     )
     ext_av, int_av = [], []
     for z_b, demi_deg, creux in niveaux_av:
         re, ri = [], []
-        for deg in _lin(-demi_deg, +demi_deg, 7):
+        for deg in _lin(-demi_deg, +demi_deg, 9):
             th = math.radians(deg)
             u_centre = max(0.0, 1.0 - abs(deg) / max(1.0, demi_deg))
             z_cur = z_b - creux * (u_centre ** 1.6)
-            re.append(point_torse(z_cur, th, 0.019))
-            ri.append(point_torse(z_cur, th, 0.000))
+            re.append(point_torse(z_cur, th, 0.022))
+            ri.append(point_torse(z_cur, th, 0.006))
         ext_av.append(re)
         int_av.append(ri)
     ajouter_coque_epaisse(bm, ext_av, int_av, acier, cuir, clair, ferme_u=False)
 
-    # 3. Dorsale supérieure échancrée aux emmanchures (Z = 0,332 à 0,542).
+    # 3. Dorsale supérieure échancrée aux emmanchures (Z = 0,278 à 0,542).
     niveaux_ar = (
-        (0.332, 98.0, 262.0),
-        (0.415, 118.0, 242.0),
-        (0.485, 120.0, 240.0),
+        (0.278, 98.0, 262.0),
+        (0.375, 112.0, 248.0),
+        (0.475, 120.0, 240.0),
         (0.542, 118.0, 242.0),
     )
     ext_ar, int_ar = [], []
     for z_b, a0, a1 in niveaux_ar:
         re, ri = [], []
-        for deg in _lin(a0, a1, 7):
+        for deg in _lin(a0, a1, 9):
             th = math.radians(deg)
-            re.append(point_torse(z_b, th, 0.017))
-            ri.append(point_torse(z_b, th, 0.000))
+            re.append(point_torse(z_b, th, 0.021))
+            ri.append(point_torse(z_b, th, 0.006))
         ext_ar.append(re)
         int_ar.append(ri)
     ajouter_coque_epaisse(bm, ext_ar, int_ar, acier, cuir, clair, ferme_u=False)
 
-    # 4. Deux bretelles forgées d'épaule reliant plastron avant et dorsale au-dessus des emmanchures.
-    #    Ancrées directement dans la coque avant/arrière, elles laissent l'encolure totalement ouverte.
+    # 4. Deux bretelles forgées d'épaule reliant le bord supérieur du plastron avant et de la dorsale.
+    #    Logées dans l'épaisseur du rebord haut (sans traverser la face avant) et laissant l'encolure ouverte.
     for sx in (-1.0, 1.0):
         txs = _lin(0.0, 1.0, 3)
         ext_b: list[list[Vector]] = []
         int_b: list[list[Vector]] = []
 
-        # Ancrage avant sur la clavicule du plastron.
+        # Ancrage dans l'épaisseur du rebord supérieur du plastron avant.
         re_av, ri_av = [], []
         for tx in txs:
-            th_av = sx * math.radians(36.0 + 20.0 * tx)
-            re_av.append(point_torse(0.492, th_av, 0.020))
-            ri_av.append(point_torse(0.492, th_av, 0.003))
+            th_av = sx * math.radians(42.0 + 13.0 * tx)
+            re_av.append(point_torse(0.520, th_av, 0.015))
+            ri_av.append(point_torse(0.520, th_av, 0.007))
         ext_b.append(re_av)
         int_b.append(ri_av)
 
         # Voûte supérieure d'épaule (avant-haut et arrière-haut).
-        for y_c, z_c, ny_c in ((-0.032, 0.556, -0.16), (+0.030, 0.560, +0.16)):
+        for y_c, z_c, ny_c in ((-0.024, 0.556, -0.16), (+0.024, 0.558, +0.16)):
             re, ri = [], []
             for tx in txs:
-                xv = sx * (0.100 + 0.060 * tx)
+                xv = sx * (0.100 + 0.056 * tx)
                 yv = y_c * (1.0 - 0.25 * tx)
                 zv = z_c - 0.014 * tx
                 n_u = Vector((sx * 0.14 * tx, ny_c, 0.98)).normalized()
                 p_e = Vector((xv, yv, zv))
                 re.append(p_e)
-                ri.append(p_e - n_u * 0.017)
+                ri.append(p_e - n_u * 0.014)
             ext_b.append(re)
             int_b.append(ri)
 
-        # Ancrage arrière dans le haut de la dorsale.
+        # Ancrage dans l'épaisseur du rebord supérieur de la dorsale.
         re_ar, ri_ar = [], []
         for tx in txs:
-            th_ar = sx * math.radians(144.0 - 22.0 * tx)
-            re_ar.append(point_torse(0.500, th_ar, 0.018))
-            ri_ar.append(point_torse(0.500, th_ar, 0.002))
+            th_ar = sx * math.radians(138.0 - 15.0 * tx)
+            re_ar.append(point_torse(0.530, th_ar, 0.015))
+            ri_ar.append(point_torse(0.530, th_ar, 0.007))
         ext_b.append(re_ar)
         int_b.append(ri_ar)
 
-        ajouter_coque_epaisse(bm, ext_b, int_b, fer, cuir, clair, ferme_u=False)
+        ajouter_coque_epaisse(bm, ext_b, int_b, fer, cuir, fer, ferme_u=False)
 
-    # 5. Carène sternale forgée en acier clair sur l'axe avant du plastron (sous et sur la poitrine).
-    p_sternum_bas = point_torse(0.228, 0.0, 0.022)
-    p_sternum_mid = point_torse(0.300, 0.0, 0.023)
+    # 5. Carène sternale forgée en acier clair sur l'axe avant du plastron.
+    p_sternum_bas = point_torse(0.282, 0.0, 0.026)
+    p_sternum_mid = point_torse(0.312, 0.0, 0.026)
     ajouter_barre_3d(bm, p_sternum_bas, p_sternum_mid, Vector((0.0, -1.0, 0.0)), 0.018, 0.012, clair)
 
     # 6. Deux nervures pectorales forgées en V avec fin liseré runique bleu glacier.
     for sx in (-1.0, 1.0):
-        p_in = point_torse(0.372, sx * math.radians(24.0), 0.023)
-        p_out = point_torse(0.454, sx * math.radians(52.0), 0.023)
+        p_in = point_torse(0.372, sx * math.radians(24.0), 0.026)
+        p_out = point_torse(0.454, sx * math.radians(52.0), 0.026)
         n_moy = (normale_torse(0.372, sx * math.radians(24.0)) + normale_torse(0.454, sx * math.radians(52.0))).normalized()
         ajouter_barre_3d(bm, p_in, p_out, n_moy, 0.018, 0.010, clair)
         ajouter_barre_3d(
             bm,
-            point_torse(0.354, sx * math.radians(26.0), 0.022),
-            point_torse(0.432, sx * math.radians(52.0), 0.022),
+            point_torse(0.354, sx * math.radians(26.0), 0.025),
+            point_torse(0.432, sx * math.radians(52.0), 0.025),
             n_moy,
             0.008,
             0.008,
@@ -631,25 +632,25 @@ def _construire_plastron_creux(bm: bmesh.types.BMesh, idx: dict[str, int]) -> No
     # 7. Arête dorsale forgée + deux nervures d'omoplate + harnais arrière croisé en cuir sombre.
     ajouter_barre_3d(
         bm,
-        point_torse(0.210, math.pi, 0.021),
-        point_torse(0.515, math.pi, 0.021),
+        point_torse(0.284, math.pi, 0.026),
+        point_torse(0.520, math.pi, 0.026),
         Vector((0.0, 1.0, 0.0)),
         0.020,
         0.014,
         clair,
     )
     for sx in (-1.0, 1.0):
-        p_d0 = point_torse(0.345, math.pi + sx * math.radians(16.0), 0.021)
-        p_d1 = point_torse(0.468, math.pi + sx * math.radians(46.0), 0.021)
+        p_d0 = point_torse(0.345, math.pi + sx * math.radians(16.0), 0.025)
+        p_d1 = point_torse(0.468, math.pi + sx * math.radians(46.0), 0.025)
         n_d = normale_torse(0.405, math.pi + sx * math.radians(30.0))
         ajouter_barre_3d(bm, p_d0, p_d1, n_d, 0.016, 0.010, clair)
-        # Harnais dorsal croisé en cuir sombre.
-        p_s0 = point_torse(0.485, math.pi + sx * math.radians(48.0), 0.024)
-        p_s1 = point_torse(0.190, math.pi - sx * math.radians(38.0), 0.024)
+        # Harnais dorsal croisé en cuir sombre ancré du haut du dos à la ceinture.
+        p_s0 = point_torse(0.488, math.pi + sx * math.radians(48.0), 0.030)
+        p_s1 = point_torse(0.175, math.pi - sx * math.radians(38.0), 0.032)
         ajouter_barre_3d(bm, p_s0, p_s1, Vector((0.0, 1.0, 0.0)), 0.026, 0.010, cuir)
     ajouter_boucle_ouverte(
         bm,
-        point_torse(0.335, math.pi, 0.027),
+        point_torse(0.355, math.pi, 0.034),
         Vector((1.0, 0.0, 0.0)),
         Vector((0.0, 1.0, 0.0)),
         0.046,
@@ -667,11 +668,11 @@ def _construire_gorgerin_et_fourrure(bm: bmesh.types.BMesh, idx: dict[str, int])
     cuir = idx["cuir"]
     fourrure = idx["fourrure"]
 
-    # 1. Gorgerin forgé enveloppant l'encolure ouverte (ovale propre de 18,4 × 16,4 cm),
-    #    plus bas devant et relevé derrière jusqu'à Z = 0,612 m, totalement creux vu de dessus.
+    # 1. Gorgerin forgé enveloppant l'encolure ouverte (ovale propre de 17,6 × 15,6 cm),
+    #    partant franchement à l'intérieur de l'encolure et s'évasant jusqu'à Z = 0,614 m.
     def _point_col(z_cur: float, th: float, decal_r: float) -> Vector:
-        rx = 0.094 + decal_r
-        ry = 0.084 + decal_r
+        rx = 0.088 + decal_r
+        ry = 0.078 + decal_r
         return Vector((rx * math.sin(th), -ry * math.cos(th), z_cur))
 
     angles_col = _lin(24.0, 336.0, 9)
@@ -681,11 +682,11 @@ def _construire_gorgerin_et_fourrure(bm: bmesh.types.BMesh, idx: dict[str, int])
         for deg in angles_col:
             th = math.radians(deg)
             arriere = 0.5 * (1.0 - math.cos(th))
-            z_bas = 0.506 + 0.022 * arriere
-            z_haut = 0.546 + 0.066 * arriere
+            z_bas = 0.516 + 0.018 * arriere
+            z_haut = 0.554 + 0.060 * arriere
             z_cur = z_bas + (z_haut - z_bas) * niv
-            evase = 0.016 * niv
-            re.append(_point_col(z_cur, th, 0.016 + evase))
+            evase = 0.018 * niv
+            re.append(_point_col(z_cur, th, 0.014 + evase))
             ri.append(_point_col(z_cur, th, 0.000 + evase))
         ext_col.append(re)
         int_col.append(ri)
@@ -697,15 +698,15 @@ def _construire_gorgerin_et_fourrure(bm: bmesh.types.BMesh, idx: dict[str, int])
     for i, deg in enumerate(meches_deg):
         th = math.radians(deg)
         arriere = 0.5 * (1.0 - math.cos(th))
-        z_haut = 0.538 + 0.036 * arriere
+        z_haut = 0.544 + 0.034 * arriere
         long_m = 0.072 + 0.030 * arriere + (0.008 if i % 2 == 0 else -0.004)
         larg_m = 0.044 + 0.010 * arriere
 
-        p_anc = _point_col(z_haut, th, 0.024)
+        p_anc = _point_col(z_haut, th, 0.022)
         n_horiz = Vector((math.sin(th), -math.cos(th), 0.0)).normalized()
         tang = Vector((-n_horiz.y, n_horiz.x, 0.0)).normalized()
         # La mèche retombe naturellement vers le bas et l'extérieur sur les épaules et le haut du dos.
-        dir_chute = (n_horiz * 0.58 + Vector((0.0, 0.0, -0.81))).normalized()
+        dir_chute = (n_horiz * 0.68 + Vector((0.0, 0.0, -0.73))).normalized()
         n_surf = tang.cross(dir_chute).normalized()
         if n_surf.dot(n_horiz) < 0.0:
             n_surf = -n_surf
@@ -744,38 +745,39 @@ def _construire_braconniere_ceinture_tassettes(bm: bmesh.types.BMesh, idx: dict[
     cuir = idx["cuir"]
     legendaire = idx["legendaire"]
 
-    n_tour = 12
-    # 1. Braconnière à deux lames forgées superposées autour de la taille (Z = 0,145 à 0,248).
-    for z_bas, z_haut, decal, mat_lame in (
-        (0.194, 0.248, 0.022, acier),
-        (0.142, 0.200, 0.025, fer),
+    n_tour = 16
+    # 1. Braconnière à deux lames forgées superposées autour de la taille (Z = 0,156 à 0,268),
+    #    étagées en rayon sans croisement ni chevauchement avec les tassettes.
+    for z_bas, z_haut, decal, pointe_amp, mat_lame in (
+        (0.212, 0.268, 0.025, 0.014, acier),
+        (0.168, 0.218, 0.028, 0.012, fer),
     ):
         ext_l, int_l = [], []
         for z_niv in (z_bas, z_haut):
             re, ri = [], []
             for k in range(n_tour):
                 th = 2.0 * math.pi * k / n_tour
-                pointe_v = 0.018 * (max(0.0, math.cos(th)) ** 2.5)
+                pointe_v = pointe_amp * (max(0.0, math.cos(th)) ** 2.5)
                 z_cur = z_niv - pointe_v
                 re.append(point_torse(z_cur, th, decal))
-                ri.append(point_torse(z_cur, th, decal - 0.014))
+                ri.append(point_torse(z_cur, th, decal - 0.013))
             ext_l.append(re)
             int_l.append(ri)
         ajouter_coque_epaisse(bm, ext_l, int_l, mat_lame, cuir, clair, ferme_u=True)
 
-    # 2. Ceinture de cuir sombre massif (Z = 0,144 à 0,188) + boucle ouverte en acier clair.
+    # 2. Ceinture de cuir sombre massif (Z = 0,140 à 0,186) nettement en saillie (+8 mm) + boucle ouverte.
     ext_c, int_c = [], []
-    for z_niv in (0.144, 0.188):
+    for z_niv in (0.140, 0.186):
         re, ri = [], []
         for k in range(n_tour):
             th = 2.0 * math.pi * k / n_tour
-            re.append(point_torse(z_niv, th, 0.032))
-            ri.append(point_torse(z_niv, th, 0.018))
+            re.append(point_torse(z_niv, th, 0.036))
+            ri.append(point_torse(z_niv, th, 0.020))
         ext_c.append(re)
         int_c.append(ri)
     ajouter_coque_epaisse(bm, ext_c, int_c, cuir, cuir, cuir, ferme_u=True)
 
-    centre_boucle = point_torse(0.166, 0.0, 0.036)
+    centre_boucle = point_torse(0.163, 0.0, 0.041)
     ajouter_boucle_ouverte(
         bm,
         centre_boucle,
@@ -814,13 +816,13 @@ def _construire_braconniere_ceinture_tassettes(bm: bmesh.types.BMesh, idx: dict[
     for a0, a1, mat_t in tassettes:
         angs = _lin(a0, a1, 4)
         ext_t, int_t = [], []
-        for niv, z_niv in ((0.0, 0.000), (0.5, 0.078), (1.0, 0.156)):
+        for niv, z_niv in ((0.0, 0.000), (0.5, 0.076), (1.0, 0.152)):
             re, ri = [], []
             for deg in angs:
                 th = math.radians(deg)
-                decal = 0.026 * (1.0 - niv) + 0.022 * niv
+                decal = 0.026 * (1.0 - niv) + 0.021 * niv
                 pe = point_torse(z_niv, th, decal)
-                pi = point_torse(z_niv, th, decal - 0.016)
+                pi = point_torse(z_niv, th, decal - 0.015)
                 if z_niv == 0.000:
                     pe.z = 0.000
                     pi.z = 0.000
@@ -837,7 +839,7 @@ def _construire_braconniere_ceinture_tassettes(bm: bmesh.types.BMesh, idx: dict[
             for deg in angs:
                 th = math.radians(deg)
                 pe = point_torse(z_niv, th, 0.030)
-                pi = point_torse(z_niv, th, 0.010)
+                pi = point_torse(z_niv, th, 0.007)
                 if z_niv == 0.000:
                     pe.z = 0.000
                     pi.z = 0.000
@@ -857,7 +859,7 @@ def _construire_medaillon_runique(bm: bmesh.types.BMesh, idx: dict[str, int]) ->
     legendaire = idx["legendaire"]
 
     z_c = 0.378
-    centre = point_torse(z_c, 0.0, 0.019)
+    centre = point_torse(z_c, 0.0, 0.022)
     norm = normale_torse(z_c, 0.0).normalized()
     droite = Vector((1.0, 0.0, 0.0))
     haut = droite.cross(norm).normalized()
@@ -875,11 +877,11 @@ def _construire_medaillon_runique(bm: bmesh.types.BMesh, idx: dict[str, int]) ->
             pts.append(_pt(rx * math.cos(ang) * facteur, rz * math.sin(ang) * facteur, d))
         return pts
 
-    # 1. Cadre octogonal forgé en acier givré clair (base ancrée à -0,016 dans le galbe du plastron).
+    # 1. Cadre octogonal forgé en acier givré clair (base ancrée à -0,013 dans la paroi du plastron).
     ajouter_loft_ferme(
         bm,
         [
-            _octogone(0.064, 0.076, -0.016),
+            _octogone(0.064, 0.076, -0.013),
             _octogone(0.060, 0.072, +0.008),
             _octogone(0.052, 0.062, +0.014),
         ],
@@ -1028,7 +1030,7 @@ def _construire_epauliere_gauche_crete(bm: bmesh.types.BMesh, idx: dict[str, int
 
     # 5. Sangles de cuir sombre avant/arrière et boucle en acier clair arrimant l'épaulière au plastron.
     p_s_av0, _ = _point_epaule(courbe_sup, 1, -0.94, -1.0)
-    p_s_av1 = point_torse(0.456, math.radians(-44.0), 0.023)
+    p_s_av1 = point_torse(0.456, math.radians(-44.0), 0.026)
     ajouter_barre_3d(bm, p_s_av0, p_s_av1, Vector((-0.3, -0.9, 0.2)), 0.026, 0.011, cuir, depassement=0.008)
     ajouter_boucle_ouverte(
         bm,
@@ -1042,7 +1044,7 @@ def _construire_epauliere_gauche_crete(bm: bmesh.types.BMesh, idx: dict[str, int
         clair,
     )
     p_s_ar0, _ = _point_epaule(courbe_sup, 1, +0.94, -1.0)
-    p_s_ar1 = point_torse(0.468, math.radians(-136.0), 0.022)
+    p_s_ar1 = point_torse(0.468, math.radians(-136.0), 0.025)
     ajouter_barre_3d(bm, p_s_ar0, p_s_ar1, Vector((-0.3, +0.9, 0.2)), 0.024, 0.010, cuir, depassement=0.008)
 
 
@@ -1114,7 +1116,7 @@ def _construire_epauliere_droite_lames(bm: bmesh.types.BMesh, idx: dict[str, int
 
     # 6. Sangles de cuir sombre avant/arrière et boucle ouverte en acier clair reliant au plastron.
     p_s1_a, _ = _point_epaule(courbe_1, 1, -0.94, +1.0)
-    p_s1_b = point_torse(0.456, math.radians(+44.0), 0.023)
+    p_s1_b = point_torse(0.456, math.radians(+44.0), 0.026)
     ajouter_barre_3d(bm, p_s1_a, p_s1_b, Vector((0.3, -0.9, 0.2)), 0.026, 0.011, cuir, depassement=0.008)
     ajouter_boucle_ouverte(
         bm,
@@ -1128,7 +1130,7 @@ def _construire_epauliere_droite_lames(bm: bmesh.types.BMesh, idx: dict[str, int
         clair,
     )
     p_s2_a, _ = _point_epaule(courbe_1, 1, +0.94, +1.0)
-    p_s2_b = point_torse(0.468, math.radians(+136.0), 0.022)
+    p_s2_b = point_torse(0.468, math.radians(+136.0), 0.025)
     ajouter_barre_3d(bm, p_s2_a, p_s2_b, Vector((0.3, +0.9, 0.2)), 0.024, 0.010, cuir, depassement=0.008)
 
 
@@ -1176,7 +1178,7 @@ def construire_harnois() -> bpy.types.Object:
     bm.free()
     mesh.update()
 
-    # Contrôle local du budget de triangles avant normalisation et LODs.
+    # Contrôle local du budget de triangles avant normalisation.
     mesh.calc_loop_triangles()
     nb_tris = len(mesh.loop_triangles)
     if nb_tris <= 0 or nb_tris > BUDGET_TRIANGLES_MAX:
