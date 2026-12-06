@@ -12,6 +12,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_AcierGivre
+    second: {fileID: 2100000, guid: 5ba470c0fbb87854f990a3fa1fdcfe1d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_BasalteSocle
+    second: {fileID: 2100000, guid: 77a4e6901f150e246a110f2fe94ad33a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_BasalteSombre
     second: {fileID: 2100000, guid: 8cc7b408936854f428b77194d03a2820, type: 2}
   - first:
@@ -19,6 +29,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_BoisTambour
     second: {fileID: 2100000, guid: b00d65447e81c824db22b08a88401b86, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_BoisTertre
+    second: {fileID: 2100000, guid: e4fd27cdb92397548bda4f08db38d01b, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -32,13 +47,43 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_CuirSombre
+    second: {fileID: 2100000, guid: 602ae2e66f4603e4cbbede29c42661d6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_FerForgeFroid
+    second: {fileID: 2100000, guid: 93d5f02967f6a694393b7344af07dc32, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_FerPatineRouille
     second: {fileID: 2100000, guid: cf9e5de15eadeb748a3ee63352a443d3, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_NeigeGivre
+    second: {fileID: 2100000, guid: 86e57f10203f98a489870a7d3ac3086c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_PeauTambour
     second: {fileID: 2100000, guid: 884ccd53e55525b4080b2d8572f7d22b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PierreGivree
+    second: {fileID: 2100000, guid: 446fc371b0018a54e87cd424de198f96, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PierreTertre
+    second: {fileID: 2100000, guid: aa9c980ea2fa60448b7cf726c275ebf1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_RunesGlacier
+    second: {fileID: 2100000, guid: b54fab2d28708b04d9bb7e252162b3a8, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
