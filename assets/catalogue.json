@@ -15,6 +15,19 @@
       "outil": "blender"
     },
     {
+      "id": "decor-pilier-ampli",
+      "categorie": "3d",
+      "slot": "decor:pilier-ampli",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/pilier-ampli/decor-pilier-ampli.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/pilier-ampli/decor-pilier-ampli.blend"
+      ],
+      "recette": "assets/recettes/decor-pilier-ampli",
+      "outil": "blender"
+    },
+    {
       "id": "decor-porte-arene",
       "categorie": "3d",
       "slot": "decor:porte-arene",
