@@ -1,16 +1,22 @@
-"""Générateur procédural Blender 5.2 LTS du mannequin d'entraînement de Larsen.
+"""Générateur procédural Blender 5.2 LTS du mannequin d'entraînement nordique.
 
-Construit un totem d'entraînement blindé à tambour de guerre, baffles nordiques
-grillagés et heaume géométrique cabossé sans cornes :
+Construit un poteau d'entraînement de guerriers du nord en dark fantasy nordique
+(bois équarri, cuir sanglé, peau tendue et fer forgé riveté) :
 - 100 % procédural (`bpy` / `bmesh`), compatible mode `--background` ;
+- socle octogonal lourd boulonné (0,80 m × 0,80 m), pieu central en fer sombre
+  à bague de cuir sanglé, torse-cible en fût de tambour de guerre cerclé de fer
+  et blindé de tôles rivetées avec coussin de frappe frontal (-Y) en peau claire,
+  traverse de bois sanglée de cuir portant deux petits boucliers ronds cerclés
+  de fer avec umbos forgés, et heaume nordique géométrique sans cornes, cabossé
+  et gravé de runes peintes mates ;
 - échelle métrique exacte : hauteur 1,85 m (Z ∈ [0 ; 1,85]), emprise au sol
   octogonale 0,80 m × 0,80 m, face avant orientée -Y, aucun collider ;
-- budget maîtrisé (~3 080 triangles, cible 1 800–3 200, plafond classe `decor`
+- budget maîtrisé (~3 116 triangles, cible 1 800–3 200, plafond classe `decor`
   4 000) ;
-- palette strictement froide et sombre (acier gris-bleuté, bois/peau froid,
-  rouille très sombre désaturée, accents émissifs bleu glacier doux) vérifiée
-  contre la garde couleur du danger (plage HSV `reglages.toml` et contrôle
-  strict `CouleurDuDangerTests` en linéaire et en sRGB).
+- palette dark fantasy nordique contrastée pour rester lisible sur le sol sombre
+  de l'arène Unity URP, vérifiée contre la garde couleur du danger (plage HSV
+  `reglages.toml`, contrôle strict `CouleurDuDangerTests` et vert spectral),
+  entièrement mate et forgée sans émission.
 """
 
 from __future__ import annotations
@@ -34,10 +40,10 @@ def _lin_vers_srgb(c: float) -> float:
 
 
 def _verifier_couleur_hors_danger(nom: str, rgb: tuple[float, float, float]) -> None:
-    """Vérifie qu'une couleur RGB ne tombe jamais dans la famille du danger
-    (ni en espace linéaire, ni après encodage sRGB lors de l'import Unity)."""
+    """Vérifie qu'une couleur RGB ne tombe ni dans la plage danger actuelle
+    (orange-rouge) ni dans le vert spectral réservé au danger par `VISION.md`."""
     variantes = (
-        ("linéaire", rgb),
+        ("direct", rgb),
         ("sRGB", tuple(_lin_vers_srgb(c) for c in rgb)),
     )
     for espace, (r, g, b) in variantes:
@@ -51,64 +57,60 @@ def _verifier_couleur_hors_danger(nom: str, rgb: tuple[float, float, float]) -> 
         ecart = min(ecart, 1.0 - ecart)
         if ecart <= 0.08 and s >= 0.45 and v >= 0.25:
             raise ValueError(f"{nom} ({espace}) viole CouleurDuDangerTests : HSV=({deg:.1f}°, {s:.2f}, {v:.2f})")
+        # Garde préventive vert spectral (`docs/VISION.md` : [85°, 165°]).
+        if 85.0 <= deg <= 165.0 and s >= 0.40 and v >= 0.25:
+            raise ValueError(f"{nom} ({espace}) empiète sur le vert spectral du danger : HSV=({deg:.1f}°, {s:.2f}, {v:.2f})")
 
 
 # ----------------------------------------------------------- matériaux PBR
-# Définition des 7 matériaux Principled BSDF autonomes (sans texture externe).
-# Chaque couleur est choisie dans une palette froide et sombre cohérente avec
-# la direction artistique viking électro en ruine.
+# 8 matériaux Principled BSDF autonomes (sans texture externe, sans émission).
+# Les valeurs d'albédo et de métallique modéré assurent une lecture franche du
+# tambour, de la peau cible, des boucliers et du heaume sur le sol sombre URP.
 SPECS_MATERIAUX = {
     "AcierSombre": {
-        "base": (0.085, 0.105, 0.135),
-        "metallic": 0.82,
-        "roughness": 0.48,
-        "emission": (0.0, 0.0, 0.0),
-        "emission_force": 0.0,
+        "base": (0.260, 0.300, 0.360),
+        "metallic": 0.48,
+        "roughness": 0.54,
     },
     "AcierBrosse": {
-        "base": (0.175, 0.210, 0.255),
-        "metallic": 0.88,
-        "roughness": 0.36,
-        "emission": (0.0, 0.0, 0.0),
-        "emission_force": 0.0,
+        "base": (0.520, 0.570, 0.640),
+        "metallic": 0.55,
+        "roughness": 0.38,
     },
     "AcierNoir": {
-        "base": (0.030, 0.038, 0.050),
-        "metallic": 0.65,
-        "roughness": 0.62,
-        "emission": (0.0, 0.0, 0.0),
-        "emission_force": 0.0,
+        "base": (0.170, 0.190, 0.230),
+        "metallic": 0.35,
+        "roughness": 0.66,
     },
     "BoisTambourFroid": {
-        "base": (0.135, 0.118, 0.102),
-        "metallic": 0.05,
-        "roughness": 0.82,
-        "emission": (0.0, 0.0, 0.0),
-        "emission_force": 0.0,
+        # Bois nordique vieilli lisible (S = 0,341 < 0,45 en direct et 0,174 en sRGB).
+        "base": (0.440, 0.360, 0.290),
+        "metallic": 0.00,
+        "roughness": 0.84,
     },
     "PeauTambourFroide": {
-        "base": (0.265, 0.252, 0.228),
+        # Peau de tambour parchemin clair pour détacher la cible au premier coup d'œil.
+        "base": (0.760, 0.710, 0.620),
         "metallic": 0.00,
         "roughness": 0.78,
-        "emission": (0.0, 0.0, 0.0),
-        "emission_force": 0.0,
+    },
+    "CuirSombre": {
+        # Cuir épais sanglé (S = 0,357 < 0,45 en direct et 0,184 en sRGB).
+        "base": (0.280, 0.220, 0.180),
+        "metallic": 0.02,
+        "roughness": 0.76,
     },
     "RouilleSombre": {
-        # Patine de rouille très sombre et désaturée : S = 0.304 < 0.35 et
-        # V = 0.115 < 0.24 en linéaire ; S = 0.152 << 0.45 en sRGB.
-        "base": (0.115, 0.088, 0.080),
-        "metallic": 0.35,
-        "roughness": 0.78,
-        "emission": (0.0, 0.0, 0.0),
-        "emission_force": 0.0,
+        # Patine oxydée très sombre et désaturée : S = 0,292 < 0,35 et V = 0,240 < 0,25.
+        "base": (0.240, 0.190, 0.170),
+        "metallic": 0.20,
+        "roughness": 0.80,
     },
     "RuneGlacier": {
-        "base": (0.240, 0.620, 0.880),
-        "metallic": 0.10,
-        "roughness": 0.28,
-        "emission": (0.240, 0.620, 0.880),
-        "emission_force": 1.40,
-        "viewport": (0.360, 0.780, 0.980),
+        # Pigment minéral bleu givre mat pour les gravures runiques peintes (zéro émission).
+        "base": (0.520, 0.720, 0.820),
+        "metallic": 0.00,
+        "roughness": 0.72,
     },
 }
 
@@ -117,15 +119,12 @@ IDX_MAT = {nom: idx for idx, nom in enumerate(NOMS_MATERIAUX)}
 
 
 def creer_materiaux() -> list[bpy.types.Material]:
-    """Crée les matériaux Principled BSDF et vérifie chaque couleur hors danger."""
+    """Crée les matériaux Principled BSDF mats/forgés et vérifie chaque couleur hors danger."""
     crees: list[bpy.types.Material] = []
     for nom in NOMS_MATERIAUX:
         cfg = SPECS_MATERIAUX[nom]
         base = cfg["base"]
-        em = cfg["emission"]
         _verifier_couleur_hors_danger(f"Mat_{nom} BaseColor", base)
-        if cfg["emission_force"] > 0.0:
-            _verifier_couleur_hors_danger(f"Mat_{nom} Emission", em)
 
         mat = bpy.data.materials.new(name=f"Mat_{nom}")
         if not mat.use_nodes:
@@ -142,14 +141,13 @@ def creer_materiaux() -> list[bpy.types.Material]:
         bsdf.inputs["Metallic"].default_value = cfg["metallic"]
         bsdf.inputs["Roughness"].default_value = cfg["roughness"]
         if "Emission Color" in bsdf.inputs:
-            bsdf.inputs["Emission Color"].default_value = (em[0], em[1], em[2], 1.0)
+            bsdf.inputs["Emission Color"].default_value = (0.0, 0.0, 0.0, 1.0)
         if "Emission Strength" in bsdf.inputs:
-            bsdf.inputs["Emission Strength"].default_value = cfg["emission_force"]
+            bsdf.inputs["Emission Strength"].default_value = 0.0
 
         # Renseigne aussi les attributs Viewport utilisés par BLENDER_WORKBENCH
-        # afin que l'aperçu 3/4 rende exactement la palette choisie.
-        vp = cfg.get("viewport", base)
-        mat.diffuse_color = (vp[0], vp[1], vp[2], 1.0)
+        # afin que l'aperçu 3/4 rende fidèlement les contrastes de la palette.
+        mat.diffuse_color = (base[0], base[1], base[2], 1.0)
         mat.metallic = cfg["metallic"]
         mat.roughness = cfg["roughness"]
         crees.append(mat)
@@ -316,7 +314,7 @@ def ajouter_boite_octogonale(
     euler: tuple[float, float, float] = (0.0, 0.0, 0.0),
     matrice: Matrix | None = None,
 ) -> None:
-    """Caisson industriel à 4 coins verticaux chanfreinés (28 triangles)."""
+    """Poutre ou bloc équarri à 4 arêtes longitudinales chanfreinées (28 triangles)."""
     hx, hy, hz = taille[0] * 0.5, taille[1] * 0.5, taille[2] * 0.5
     c = min(chanfrein, hx * 0.45, hy * 0.45)
     m = _matrice_tr(centre, euler)
@@ -401,47 +399,6 @@ def ajouter_bande_arche(
         f.smooth = False
 
 
-def ajouter_tube(
-    bm: bmesh.types.BMesh,
-    points: list[tuple[float, float, float]],
-    rayon: float,
-    segments: int,
-    mat_idx: int,
-    *,
-    smooth: bool = True,
-) -> None:
-    """Câble blindé tubulaire étanche balayé par transport parallèle."""
-    pts = [Vector(p) for p in points]
-    n = len(pts)
-    tangentes: list[Vector] = []
-    for i in range(n):
-        if i == 0:
-            t = pts[1] - pts[0]
-        elif i == n - 1:
-            t = pts[-1] - pts[-2]
-        else:
-            t = (pts[i + 1] - pts[i]).normalized() + (pts[i] - pts[i - 1]).normalized()
-        tangentes.append(t.normalized())
-
-    ref = Vector((1.0, 0.0, 0.0)) if abs(tangentes[0].z) > 0.9 else Vector((0.0, 0.0, 1.0))
-    u = ref.cross(tangentes[0]).normalized()
-    v = tangentes[0].cross(u).normalized()
-
-    anneaux: list[list[Vector]] = []
-    for i, (p, t) in enumerate(zip(pts, tangentes)):
-        if i > 0:
-            u_proj = u - t * u.dot(t)
-            if u_proj.length > 1e-6:
-                u = u_proj.normalized()
-            v = t.cross(u).normalized()
-        ring: list[Vector] = []
-        for s in range(segments):
-            ang = (2.0 * math.pi * s) / segments
-            ring.append(p + (u * math.cos(ang) + v * math.sin(ang)) * rayon)
-        anneaux.append(ring)
-    _ajouter_loft(bm, anneaux, mat_idx, cap_bas=True, cap_haut=True, smooth_sides=smooth)
-
-
 def finaliser_objet(nom: str, bm: bmesh.types.BMesh, materiaux: list[bpy.types.Material]) -> bpy.types.Object:
     """Recalcule les normales, compacte les slots matériaux et lie l'objet à la scène."""
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -467,16 +424,16 @@ def finaliser_objet(nom: str, bm: bmesh.types.BMesh, materiaux: list[bpy.types.M
     return objet
 
 
-# ------------------------------------ construction des 6 parties du totem
+# ------------------------------------ construction des 6 parties du poteau
 def construire_socle(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
-    """Socle octogonal lourd boulonné (0,80 m × 0,80 m, Z ∈ [0,000 ; 0,295 m])."""
+    """Socle octogonal lourd boulonné (0,80 m × 0,80 m, Z ∈ [0,000 ; 0,265 m])."""
     bm = bmesh.new()
     m_sombre = IDX_MAT["AcierSombre"]
     m_brosse = IDX_MAT["AcierBrosse"]
     m_rouille = IDX_MAT["RouilleSombre"]
 
     # Octogone à pans alignés sur ±X et ±Y : apothème 0,400 m -> emprise exacte 0,80 m × 0,80 m.
-    r_plat = 0.400 / math.cos(math.pi / 8.0)  # 0,43295 m
+    r_plat = 0.400 / math.cos(math.pi / 8.0)
     rot_oct = math.pi / 8.0
 
     # Dalle octogonale principale chanfreinée (Z = 0,000 à 0,108 m).
@@ -516,7 +473,7 @@ def construire_socle(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
         rot_z=rot_oct,
     )
 
-    # Collier de soudure oxydé à la jonction du pieu (patine rouille sombre).
+    # Collier forgé oxydé à la jonction du pieu (patine rouille sombre).
     ajouter_anneau_creux(
         bm,
         z0=0.225,
@@ -571,7 +528,7 @@ def construire_socle(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
             euler=(0.0, 0.0, ang),
         )
 
-    # 2 plaques d'usure patinées (rouille sombre) rivetées sur les pans avant-droit et arrière-gauche.
+    # 2 plaques d'usure patinées rivetées sur les pans avant-droit et arrière-gauche.
     for sx, sy, rz in ((0.285, -0.145, -0.35), (-0.285, 0.145, -0.35)):
         ajouter_boite(
             bm,
@@ -585,12 +542,12 @@ def construire_socle(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
 
 
 def construire_pieu(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
-    """Pieu central en acier sombre, bride de renfort et collerette émissive bleu glacier."""
+    """Pieu central en fer sombre, bride forgée et bague de cou en cuir sanglé et fer."""
     bm = bmesh.new()
     m_sombre = IDX_MAT["AcierSombre"]
     m_brosse = IDX_MAT["AcierBrosse"]
     m_noir = IDX_MAT["AcierNoir"]
-    m_rune = IDX_MAT["RuneGlacier"]
+    m_cuir = IDX_MAT["CuirSombre"]
 
     # Fût inférieur visible entre le socle et le tambour (espace négatif de silhouette).
     ajouter_revolution(
@@ -629,7 +586,7 @@ def construire_pieu(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
         smooth_sides=True,
     )
 
-    # Collerette de serrage du cou (Z = 1,325 à 1,408 m) coupée par un fin anneau bleu glacier.
+    # Collerette de cou en fer forgé et cuir sanglé épais.
     ajouter_revolution(
         bm,
         [
@@ -642,18 +599,18 @@ def construire_pieu(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
     ajouter_anneau_creux(
         bm,
         z0=1.354,
-        z1=1.380,
-        r_in=0.072,
+        z1=1.384,
+        r_in=0.068,
         r_out=0.112,
-        segments=10,
-        mat_idx=m_rune,
-        smooth_sides=True,
+        segments=8,
+        mat_idx=m_cuir,
+        smooth_sides=False,
     )
     ajouter_revolution(
         bm,
         [
-            (1.378, 0.104, 0.104),
-            (1.412, 0.092, 0.092),
+            (1.382, 0.104, 0.104),
+            (1.415, 0.092, 0.092),
         ],
         segments=10,
         mat_idx=m_sombre,
@@ -663,15 +620,15 @@ def construire_pieu(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
 
 
 def construire_tambour(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
-    """Torse-cible : fût de tambour de guerre cerclé de fer et coussin-cible frontal (-Y)."""
+    """Torse-cible : fût de tambour de guerre en bois cerclé de fer et coussin-cible frontal (-Y)."""
     bm = bmesh.new()
     m_bois = IDX_MAT["BoisTambourFroid"]
     m_peau = IDX_MAT["PeauTambourFroide"]
     m_brosse = IDX_MAT["AcierBrosse"]
     m_sombre = IDX_MAT["AcierSombre"]
-    m_rune = IDX_MAT["RuneGlacier"]
+    m_peint = IDX_MAT["RuneGlacier"]
 
-    # Fût bombé en douves de bois froid (12 pans, Z = 0,635 à 1,328 m).
+    # Fût bombé en douves de bois nordique (12 pans, Z = 0,635 à 1,328 m).
     ajouter_revolution(
         bm,
         [
@@ -686,7 +643,7 @@ def construire_tambour(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
         smooth_sides=True,
     )
 
-    # Peau tendue froide au sommet du tambour (Z = 1,322 à 1,340 m).
+    # Peau tendue claire au sommet du tambour (Z = 1,322 à 1,340 m).
     ajouter_revolution(
         bm,
         [
@@ -708,10 +665,10 @@ def construire_tambour(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
 
     # Coussin-cible frontal orienté -Y (centré à Z = 0,985 m) :
     # local +Z tourné de +90° autour de X pointe exactement vers -Y.
-    # Ancré profondément dans le fût et dégagé devant le cerclage médian (y = -0,284 m).
+    # Ancré dans le fût et dégagé devant le cerclage médian (y = -0,284 m).
     m_cible = Matrix.Translation((0.0, -0.278, 0.985)) @ Matrix.Rotation(math.pi * 0.5, 4, "X")
 
-    # Cadre circulaire blindé du coussin de frappe.
+    # Cadre circulaire forgé du coussin de frappe.
     ajouter_anneau_creux(
         bm,
         z0=-0.055,
@@ -723,7 +680,7 @@ def construire_tambour(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
         matrice=m_cible,
     )
 
-    # Peau de tambour cible froide tendue et encastrée dans le cadre.
+    # Peau de tambour cible parchemin clair tendue et encastrée dans le cadre.
     ajouter_revolution(
         bm,
         [
@@ -735,7 +692,7 @@ def construire_tambour(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
         matrice=m_cible,
     )
 
-    # Anneau cible intérieur en acier sombre.
+    # Anneau cible intérieur en fer sombre.
     ajouter_anneau_creux(
         bm,
         z0=0.016,
@@ -747,12 +704,12 @@ def construire_tambour(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
         matrice=m_cible,
     )
 
-    # Glyphe cible runique bleu glacier (losange central + 4 barres radiales orthogonales).
+    # Glyphe cible runique peint en bleu givre mat (losange central + 4 traits radiaux).
     ajouter_boite(
         bm,
         centre=(0.0, 0.0, 0.025),
-        taille=(0.046, 0.046, 0.012),
-        mat_idx=m_rune,
+        taille=(0.048, 0.048, 0.010),
+        mat_idx=m_peint,
         euler=(0.0, 0.0, math.pi * 0.25),
         matrice=m_cible,
     )
@@ -761,8 +718,8 @@ def construire_tambour(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
         ajouter_boite(
             bm,
             centre=(0.114 * math.cos(ang), 0.114 * math.sin(ang), 0.025),
-            taille=(0.036, 0.014, 0.012),
-            mat_idx=m_rune,
+            taille=(0.038, 0.016, 0.010),
+            mat_idx=m_peint,
             euler=(0.0, 0.0, ang),
             matrice=m_cible,
         )
@@ -783,7 +740,7 @@ def construire_tambour(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
 
 
 def construire_blindage(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
-    """Tôles blindées rivetées et patines de rouille sombre rapportées sur le tambour."""
+    """Tôles blindées rivetées et patines oxydées rapportées sur le tambour."""
     bm = bmesh.new()
     m_sombre = IDX_MAT["AcierSombre"]
     m_brosse = IDX_MAT["AcierBrosse"]
@@ -867,147 +824,148 @@ def construire_blindage(materiaux: list[bpy.types.Material]) -> bpy.types.Object
     return finaliser_objet("Totem_Blindage", bm, materiaux)
 
 
-def construire_baffles(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
-    """Deux baffles nordiques grillagés flanquant le tambour + supports et câbles blindés."""
+def construire_boucliers(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
+    """Traverse de bois nordique sanglée de cuir portant deux petits boucliers ronds cerclés de fer."""
     bm = bmesh.new()
-    m_sombre = IDX_MAT["AcierSombre"]
+    m_bois = IDX_MAT["BoisTambourFroid"]
+    m_cuir = IDX_MAT["CuirSombre"]
     m_brosse = IDX_MAT["AcierBrosse"]
+    m_sombre = IDX_MAT["AcierSombre"]
     m_noir = IDX_MAT["AcierNoir"]
-    m_rouille = IDX_MAT["RouilleSombre"]
-    m_rune = IDX_MAT["RuneGlacier"]
+    m_peint = IDX_MAT["RuneGlacier"]
 
-    # Chaque baffle est posé sur un bras métallique latéral et orienté vers -Y
-    # avec une légère ouverture de 8° qui épouse la courbure du tambour.
+    # Poutre horizontale équarrie traversant le haut du tambour (X ∈ [-0,340 ; +0,340], Y = +0,015, Z = 1,055 m).
+    m_traverse = Matrix.Translation((0.0, 0.015, 1.055)) @ Matrix.Rotation(math.pi * 0.5, 4, "Y")
+    ajouter_boite_octogonale(
+        bm,
+        centre=(0.0, 0.0, 0.0),
+        taille=(0.080, 0.076, 0.680),
+        chanfrein=0.014,
+        mat_idx=m_bois,
+        matrice=m_traverse,
+    )
+
+    # Deux contrefiches en bois, ligatures de cuir et petits boucliers ronds de garde
+    # orientés vers l'avant-extérieur (42° de part et d'autre de -Y).
     for signe in (-1.0, 1.0):
-        # Bras de fixation horizontal + jambe de force diagonale vers le tambour.
+        # Contrefiche diagonale en bois soutenant la traverse contre le flanc du tambour.
         ajouter_boite(
             bm,
-            centre=(signe * 0.290, -0.010, 1.080),
-            taille=(0.115, 0.068, 0.054),
+            centre=(signe * 0.270, 0.015, 0.970),
+            taille=(0.140, 0.050, 0.044),
+            mat_idx=m_bois,
+            euler=(0.0, -signe * 0.56, 0.0),
+        )
+
+        # Ligature épaisse en cuir sanglé à la sortie du fût et frette de fer en bout de poutre.
+        ajouter_boite(
+            bm,
+            centre=(signe * 0.276, 0.015, 1.055),
+            taille=(0.038, 0.092, 0.096),
+            mat_idx=m_cuir,
+        )
+        ajouter_boite(
+            bm,
+            centre=(signe * 0.335, 0.015, 1.055),
+            taille=(0.026, 0.088, 0.092),
             mat_idx=m_brosse,
         )
+
+        # Repère du bouclier rond : local +Z pointe vers l'avant-extérieur (signe * 42° autour de -Y),
+        # local +Y pointe vers le haut (+Z monde). La traverse reste strictement derrière le bouclier.
+        m_bouclier = (
+            _matrice_tr((signe * 0.355, -0.058, 1.055), (0.0, 0.0, signe * math.radians(42.0)))
+            @ Matrix.Rotation(math.pi * 0.5, 4, "X")
+        )
+
+        # Patte de sanglage arrière en cuir reliant solidement le bouclier à la poutre de bois.
         ajouter_boite(
             bm,
-            centre=(signe * 0.288, -0.010, 0.945),
-            taille=(0.118, 0.044, 0.036),
-            mat_idx=m_sombre,
-            euler=(0.0, -signe * 0.48, 0.0),
+            centre=(0.0, 0.0, -0.036),
+            taille=(0.058, 0.072, 0.072),
+            mat_idx=m_cuir,
+            matrice=m_bouclier,
         )
 
-        rot_baffle = signe * math.radians(8.0)
-        m_baffle = _matrice_tr((signe * 0.365, -0.012, 1.072), (0.0, 0.0, rot_baffle))
-
-        # Caisson chanfreiné principal (0,132 L × 0,184 P × 0,340 H).
-        ajouter_boite_octogonale(
+        # Disque de planches de bois nordique (10 pans, diamètre 0,256 m).
+        ajouter_revolution(
             bm,
-            centre=(0.0, 0.0, 0.0),
-            taille=(0.132, 0.184, 0.340),
-            chanfrein=0.020,
-            mat_idx=m_sombre,
-            matrice=m_baffle,
+            [
+                (-0.011, 0.128, 0.128),
+                (0.011, 0.126, 0.126),
+            ],
+            segments=10,
+            mat_idx=m_bois,
+            matrice=m_bouclier,
         )
 
-        # Pare-chocs métalliques haut et bas du baffle encadrant la façade grillagée.
-        for sz in (-0.162, 0.162):
-            ajouter_boite(
-                bm,
-                centre=(0.0, -0.006, sz),
-                taille=(0.144, 0.208, 0.030),
-                mat_idx=m_brosse,
-                matrice=m_baffle,
-            )
-
-        # Panneau latéral extérieur patiné (rouille sombre).
-        ajouter_boite(
-            bm,
-            centre=(signe * 0.068, 0.008, -0.008),
-            taille=(0.012, 0.124, 0.235),
-            mat_idx=m_rouille,
-            matrice=m_baffle,
-        )
-
-        # Fond acoustique sombre, couronne de haut-parleur et dôme central en avant du caisson (-Y).
-        ajouter_boite(
-            bm,
-            centre=(0.0, -0.093, -0.018),
-            taille=(0.108, 0.006, 0.172),
-            mat_idx=m_noir,
-            matrice=m_baffle,
-        )
-        m_hp = m_baffle @ Matrix.Translation((0.0, -0.094, -0.018)) @ Matrix.Rotation(math.pi * 0.5, 4, "X")
+        # Cerclage périphérique en fer forgé (diamètre extérieur 0,268 m).
         ajouter_anneau_creux(
             bm,
-            z0=0.000,
-            z1=0.009,
-            r_in=0.042,
-            r_out=0.053,
+            z0=-0.015,
+            z1=0.016,
+            r_in=0.114,
+            r_out=0.134,
+            segments=10,
+            mat_idx=m_brosse,
+            matrice=m_bouclier,
+        )
+
+        # Collerette sombre et umbo central bombé en fer forgé.
+        ajouter_revolution(
+            bm,
+            [
+                (0.008, 0.052, 0.052),
+                (0.018, 0.048, 0.048),
+            ],
             segments=8,
-            mat_idx=m_sombre,
-            matrice=m_hp,
+            mat_idx=m_noir,
+            matrice=m_bouclier,
         )
         ajouter_revolution(
             bm,
             [
-                (0.000, 0.024, 0.024),
-                (0.007, 0.012, 0.012),
+                (0.015, 0.042, 0.042),
+                (0.032, 0.034, 0.034),
+                (0.044, 0.014, 0.014),
             ],
             segments=8,
-            mat_idx=m_sombre,
-            matrice=m_hp,
+            mat_idx=m_brosse,
+            matrice=m_bouclier,
         )
 
-        # Grille de protection en acier brossé dégagée devant le haut-parleur (3 barreaux + 1 montant).
-        for gz in (-0.075, -0.018, 0.039):
+        # Deux bandes de peinture de guerre nordique bleu givre mat de part et d'autre de l'umbo.
+        for dy in (-0.074, 0.074):
             ajouter_boite(
                 bm,
-                centre=(0.0, -0.107, gz),
-                taille=(0.122, 0.008, 0.014),
-                mat_idx=m_brosse,
-                matrice=m_baffle,
+                centre=(0.0, dy, 0.013),
+                taille=(0.094, 0.020, 0.006),
+                mat_idx=m_peint,
+                matrice=m_bouclier,
             )
-        ajouter_boite(
-            bm,
-            centre=(0.0, -0.110, -0.018),
-            taille=(0.015, 0.008, 0.176),
-            mat_idx=m_brosse,
-            matrice=m_baffle,
-        )
 
-        # Témoin lumineux bleu glacier doux en haut de la façade du baffle.
-        ajouter_boite(
-            bm,
-            centre=(0.0, -0.096, 0.118),
-            taille=(0.078, 0.012, 0.018),
-            mat_idx=m_rune,
-            matrice=m_baffle,
-        )
+        # 4 rivets en fer sombre sur le cerclage du bouclier.
+        for k in range(4):
+            ang = k * (math.pi * 0.5)
+            ajouter_boite(
+                bm,
+                centre=(0.124 * math.cos(ang), 0.124 * math.sin(ang), 0.018),
+                taille=(0.016, 0.016, 0.010),
+                mat_idx=m_sombre,
+                euler=(0.0, 0.0, ang),
+                matrice=m_bouclier,
+            )
 
-        # Câble audio blindé reliant l'arrière du baffle au dos du tambour.
-        ajouter_tube(
-            bm,
-            points=[
-                (signe * 0.345, 0.076, 1.005),
-                (signe * 0.318, 0.165, 0.955),
-                (signe * 0.252, 0.238, 0.905),
-                (signe * 0.165, 0.275, 0.915),
-                (signe * 0.065, 0.268, 0.945),
-            ],
-            rayon=0.016,
-            segments=5,
-            mat_idx=m_noir,
-            smooth=True,
-        )
-
-    return finaliser_objet("Totem_Baffles", bm, materiaux)
+    return finaliser_objet("Totem_Boucliers", bm, materiaux)
 
 
 def construire_heaume(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
-    """Heaume nordique géométrique cabossé sans cornes et gravures runiques (sommet Z = 1,850 m)."""
+    """Heaume nordique géométrique cabossé sans cornes et gravures runiques peintes (sommet Z = 1,850 m)."""
     bm = bmesh.new()
     m_brosse = IDX_MAT["AcierBrosse"]
     m_sombre = IDX_MAT["AcierSombre"]
     m_rouille = IDX_MAT["RouilleSombre"]
-    m_rune = IDX_MAT["RuneGlacier"]
+    m_peint = IDX_MAT["RuneGlacier"]
 
     # Calotte géométrique facettée (10 pans) à intérieur fermé sombre et bosses asymétriques.
     # À rot_z = 0, le pan frontal (entre 252° et 288°) est strictement plat face à -Y.
@@ -1139,12 +1097,12 @@ def construire_heaume(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
             @ mat_plan_yz
         )
         ajouter_extrusion_2d(bm, profil_joue, epaisseur=0.018, mat_idx=m_sombre, matrice=m_joue)
-        # Rune verticale bleu glacier incrustée sur la face externe du protège-joue.
+        # Gravure runique verticale peinte en bleu givre mat sur le protège-joue.
         ajouter_boite(
             bm,
             centre=(-0.012, 0.002, signe * 0.011),
             taille=(0.010, 0.044, 0.008),
-            mat_idx=m_rune,
+            mat_idx=m_peint,
             matrice=m_joue,
         )
 
@@ -1160,26 +1118,26 @@ def construire_heaume(materiaux: list[bpy.types.Material]) -> bpy.types.Object:
             matrice=m_rustine,
         )
 
-    # Gravures runiques géométriques originales en relief bleu glacier doux
+    # Gravures runiques géométriques originales peintes en bleu givre mat
     # sur le bandeau frontal (au-dessus du nasal) et le long de l'arête nasale.
-    ajouter_boite(bm, centre=(0.0, -0.175, 1.574), taille=(0.010, 0.010, 0.036), mat_idx=m_rune)
+    ajouter_boite(bm, centre=(0.0, -0.175, 1.574), taille=(0.010, 0.010, 0.036), mat_idx=m_peint)
     for signe in (-1.0, 1.0):
         ajouter_boite(
             bm,
             centre=(signe * 0.014, -0.175, 1.579),
             taille=(0.009, 0.010, 0.024),
-            mat_idx=m_rune,
+            mat_idx=m_peint,
             euler=(0.0, -signe * 0.62, 0.0),
         )
-    ajouter_boite(bm, centre=(0.0, -0.011, 0.0), taille=(0.008, 0.008, 0.064), mat_idx=m_rune, matrice=m_nasal)
+    ajouter_boite(bm, centre=(0.0, -0.011, 0.0), taille=(0.008, 0.008, 0.064), mat_idx=m_peint, matrice=m_nasal)
 
-    # Runes latérales posées à plat sur les facettes avant-gauche (234°) et avant-droite (306°) du bandeau.
+    # Runes latérales peintes à plat sur les facettes avant-gauche (234°) et avant-droite (306°) du bandeau.
     for signe in (-1.0, 1.0):
         ajouter_boite(
             bm,
             centre=(signe * 0.092, -0.141, 1.568),
             taille=(0.010, 0.010, 0.036),
-            mat_idx=m_rune,
+            mat_idx=m_peint,
             euler=(0.0, 0.0, signe * 0.679),
         )
 
@@ -1225,7 +1183,7 @@ def construire() -> None:
         construire_pieu(materiaux),
         construire_tambour(materiaux),
         construire_blindage(materiaux),
-        construire_baffles(materiaux),
+        construire_boucliers(materiaux),
         construire_heaume(materiaux),
     ]
     _configurer_apercu_workbench()
