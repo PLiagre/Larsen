@@ -2,6 +2,21 @@
   "version": 1,
   "assets": [
     {
+      "id": "amulette-a-diode",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/amulette-a-diode/amulette-a-diode.fbx",
+        "unity/Assets/Larsen/Assets/3d/amulette-a-diode/amulette-a-diode.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-06",
+      "prompt": "Talisman rare de dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni aucune machine), hauteur 0,60 m, emprise ~0,55 × 0,55 × 0,60 m, pivot centré posé au sol Z = 0, face avant orientée -Y, aux formes franches et stylisées, compact et plus sobre que le talisman légendaire, immédiatement lisible au sol ou sur l'étal en vue de trois quarts. Socle-présentoir octogonal à gradins en fer forgé bleu-anthracite, boulonné de huit têtes hexagonales en acier froid, renforcé de quatre contreforts diagonaux et rehaussé d'une couronne supérieure en acier patiné, surmonté d'un berceau forgé incliné à 38° présentant le médaillon vers la caméra. Épais médaillon hexagonal chanfreiné en fer forgé sombre, serti d'une lunette intérieure en acier froid, d'une couronne de six runes géométriques nordiques inventées en relief et de cinq crampons d'angle en acier froid, coiffé d'une chape à axe d'acier givré clair et d'un anneau de suspension forgé facetté que traverse une courte lanière sombre repliée en arc sur le socle à embouts d'acier. Au cœur de la chambre hexagonale creusée : un cristal runique facetté bleu glacier rare (RGB 0,30 / 0,62 / 1,00) à émission froide maîtrisée, serti par deux griffes d'acier givré clair, entouré d'une couronne de dix rayons forgés en acier froid et accompagné aux trois angles de trois pierres triangulaires bleu glacier serties dans des logements d'acier givré clair. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen ; palette froide de champ de tertres (fer forgé bleu-anthracite, acier froid patiné, acier givré clair, cuir sombre ardoise et cristal bleu glacier rare, toutes teintes entre 200° et 230°), strictement sans aucun vert (réservé au danger spectral) ni rouge ou orangé vif."
+    },
+    {
       "id": "arme-hache-du-grand-ampli",
       "categorie": "3d",
       "fichiers": [

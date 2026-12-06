@@ -58,3 +58,5 @@ MonoBehaviour:
     modele: {fileID: 919132149155446097, guid: 7f9093bc6350e86409e547d78af36f85, type: 3}
   - cle: objet:broigne-a-fusibles
     modele: {fileID: 919132149155446097, guid: 91e653417eb626949bd38e960c48e4e1, type: 3}
+  - cle: objet:amulette-a-diode
+    modele: {fileID: 919132149155446097, guid: 550468c3dd4e39e4396f564d96c74221, type: 3}
