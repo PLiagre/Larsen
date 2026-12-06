@@ -1,14 +1,21 @@
-"""Générateur procédural Blender 5.2 LTS pour l'étal du marchand de la halte.
+"""Générateur procédural Blender 5.2 LTS pour l'étal de halte de champ de tertres.
 
-Construit un banc bas d'amplificateurs de récupération et de fer nordique forgé
-calé sur `ReglagesDeLaRun.asset` et `ReglagesDuButin.asset` :
+Construit un banc bas de dark fantasy nordique (sans futur ni aucune machine) pour
+la halte de la veilleuse de feu, calé sur `ReglagesDeLaRun.asset` et
+`ReglagesDuButin.asset` :
 - emprise exacte : 7,30 m en X ([-3,65 ; +3,65]), 1,30 m en Y ([-0,65 ; +0,65]),
   hauteur totale 0,20 m en Z ([0,00 ; 0,20] <= 0,22 m), plateau principal de 0,10 m ;
-- trois socles acoustiques circulaires alignés à X = -3,00 m, 0,00 m, +3,00 m et Y = 0,00 m ;
-- face avant tournée vers -Y (grilles de baffles et caissons double haut-parleur inclinés) ;
-- pivot au sol centré à Z = 0,00 m, budget strictement inférieur à 4 000 triangles ;
-- matériaux Principled BSDF autonomes (acier froid bleuté, fer forgé, patine rouille
-  désaturée S < 0,35 et V < 0,25, émissif cyan glacier) hors plage HSV danger.
+- structure en madriers de bois sombre très désaturé et dalles de pierre de tertre
+  gris-bleu posés sur quatre longrines en basalte au sol (pivot centré à Z = 0,00 m) ;
+- équerres d'angle, ferrures transversales et renforts d'extrémités en fer forgé
+  froid rivetés d'acier givré ;
+- façade avant (-Y) inclinée à cinq panneaux de pierre de tertre gravés de runes
+  géométriques nordiques inventées en bleu glacier retenu ;
+- trois socles en pierre taillée cerclés de fer forgé et gravés de runes bleu glacier
+  retenu (teinte entre 200° et 230°, V <= 0,65), alignés exactement à
+  X = -3,00 m, 0,00 m, +3,00 m et Y = 0,00 m, sans anneau ni ligne lumineuse entre eux ;
+- palette froide de champ de tertres strictement sans vert ni rouge ou orangé vif,
+  budget inférieur à 4 000 triangles, matériaux Principled BSDF autonomes.
 """
 
 from __future__ import annotations
@@ -28,35 +35,37 @@ HAUTEUR_TOTALE = 0.20
 # Positions exactes des trois emplacements d'objets (`ecartEntreLesObjetsDeLEtal = 3,0 m`).
 CENTRES_SOCLES_X = (-3.0, 0.0, 3.0)
 
-# Géométrie de la tranche avant inclinée (-Y) pour les baffles encastrés.
-FACADE_Y_BAS = -0.635
-FACADE_Z_BAS = 0.026
-FACADE_Y_HAUT = -0.475
-FACADE_Z_HAUT = EPAISSEUR_PLATEAU
-FACADE_DY = FACADE_Y_HAUT - FACADE_Y_BAS
-FACADE_DZ = FACADE_Z_HAUT - FACADE_Z_BAS
-FACADE_LONGUEUR = math.hypot(FACADE_DY, FACADE_DZ)
-FACADE_ANGLE_X = math.atan2(FACADE_DZ, FACADE_DY)
-FACADE_MID_Y = 0.5 * (FACADE_Y_BAS + FACADE_Y_HAUT)
-FACADE_MID_Z = 0.5 * (FACADE_Z_BAS + FACADE_Z_HAUT)
-FACADE_TANGENTE = Vector((0.0, FACADE_DY / FACADE_LONGUEUR, FACADE_DZ / FACADE_LONGUEUR))
-FACADE_NORMALE = Vector((0.0, -FACADE_DZ / FACADE_LONGUEUR, FACADE_DY / FACADE_LONGUEUR))
+# Géométrie de la frise avant inclinée (-Y) portant les panneaux runiques gravés.
+FRISE_Y_BAS = -0.632
+FRISE_Z_BAS = 0.032
+FRISE_Y_HAUT = -0.495
+FRISE_Z_HAUT = EPAISSEUR_PLATEAU
+FRISE_DY = FRISE_Y_HAUT - FRISE_Y_BAS
+FRISE_DZ = FRISE_Z_HAUT - FRISE_Z_BAS
+FRISE_LONGUEUR = math.hypot(FRISE_DY, FRISE_DZ)
+FRISE_ANGLE_X = math.atan2(FRISE_DZ, FRISE_DY)
+FRISE_MID_Y = 0.5 * (FRISE_Y_BAS + FRISE_Y_HAUT)
+FRISE_MID_Z = 0.5 * (FRISE_Z_BAS + FRISE_Z_HAUT)
+FRISE_TANGENTE = Vector((0.0, FRISE_DY / FRISE_LONGUEUR, FRISE_DZ / FRISE_LONGUEUR))
+FRISE_NORMALE = Vector((0.0, -FRISE_DZ / FRISE_LONGUEUR, FRISE_DY / FRISE_LONGUEUR))
 
 # Indices des matériaux dans `EtalMarchand`.
-MAT_ACIER_PLATEAU = 0
-MAT_FER_FORGE = 1
-MAT_PATINE_ROUILLE = 2
-MAT_GRILLE_AMPLI = 3
-MAT_ACIER_CLAIR = 4
-MAT_RUNE_CYAN = 5
+MAT_BASALTE = 0
+MAT_PIERRE_TERTRE = 1
+MAT_PIERRE_GIVREE = 2
+MAT_BOIS_TERTRE = 3
+MAT_FER_FORGE = 4
+MAT_ACIER_GIVRE = 5
+MAT_RUNES_GLACIER = 6
 
 
 def creer_materiau(
     nom: str,
     base_rgb: tuple[float, float, float],
     *,
-    metallic: float = 0.5,
-    roughness: float = 0.5,
+    workbench_rgb: tuple[float, float, float] | None = None,
+    metallic: float = 0.0,
+    roughness: float = 0.8,
     emission_rgb: tuple[float, float, float] | None = None,
     emission_strength: float = 0.0,
 ) -> bpy.types.Material:
@@ -82,67 +91,80 @@ def creer_materiau(
             bsdf.inputs["Emission Color"].default_value = (*emission_rgb, 1.0)
         if "Emission Strength" in bsdf.inputs:
             bsdf.inputs["Emission Strength"].default_value = emission_strength
-        couleur_apercu = emission_rgb
     else:
         if "Emission Color" in bsdf.inputs:
             bsdf.inputs["Emission Color"].default_value = (0.0, 0.0, 0.0, 1.0)
         if "Emission Strength" in bsdf.inputs:
             bsdf.inputs["Emission Strength"].default_value = 0.0
-        couleur_apercu = base_rgb
 
-    # Synchronise la couleur d'affichage Workbench pour les aperçus 3/4.
-    mat.diffuse_color = (*couleur_apercu, 1.0)
+    # Synchronise la teinte d'affichage Workbench pour des aperçus 3/4 fidèles.
+    wb = workbench_rgb if workbench_rgb is not None else base_rgb
+    mat.diffuse_color = (*wb, 1.0)
     mat.metallic = metallic
     mat.roughness = roughness
     return mat
 
 
 def creer_palette() -> list[bpy.types.Material]:
-    """Construit la palette sombre nordique / cyberpunk, garantie hors plage danger."""
+    """Construit la palette froide de champ de tertres, sans vert ni rouge/orangé vif."""
     return [
-        # Acier sombre bleuté du plateau, en écho à ReglagesDeLaRun.couleurDuPlateau.
+        # Basalte sombre des longrines au sol, joints et creux de gravure (H = 213°).
         creer_materiau(
-            "Etal_AcierSombrePlateau",
-            (0.14, 0.20, 0.28),
-            metallic=0.65,
-            roughness=0.46,
+            "Etal_BasalteSocle",
+            (0.15, 0.19, 0.24),
+            workbench_rgb=(0.20, 0.25, 0.32),
+            metallic=0.04,
+            roughness=0.90,
         ),
-        # Fer nordique forgé sombre : châssis, patins, couronnes et renforts.
+        # Pierre de tertre gris-bleu taillée : dalles, socles et panneaux gravés (H = 214°).
         creer_materiau(
-            "Etal_FerForgeSombre",
-            (0.075, 0.095, 0.125),
-            metallic=0.80,
-            roughness=0.58,
-        ),
-        # Patine rouille très désaturée (S = 0,286 < 0,35 et V = 0,21 < 0,25).
-        creer_materiau(
-            "Etal_PatineRouille",
-            (0.21, 0.17, 0.15),
-            metallic=0.45,
-            roughness=0.78,
-        ),
-        # Cavités acoustiques sombres, membranes et gaines blindées.
-        creer_materiau(
-            "Etal_GrilleAmpli",
-            (0.045, 0.055, 0.070),
-            metallic=0.30,
+            "Etal_PierreTertre",
+            (0.30, 0.36, 0.44),
+            workbench_rgb=(0.37, 0.44, 0.53),
+            metallic=0.04,
             roughness=0.85,
         ),
-        # Acier brossé froid : rivets, nervures runiques, ailettes, grilles et boutons.
+        # Biseaux et arêtes de pierre givrée captant la lumière en vue 3/4 (H = 212°).
         creer_materiau(
-            "Etal_AcierNordiqueClair",
-            (0.34, 0.43, 0.52),
-            metallic=0.85,
-            roughness=0.34,
+            "Etal_PierreGivree",
+            (0.47, 0.55, 0.64),
+            workbench_rgb=(0.55, 0.63, 0.73),
+            metallic=0.04,
+            roughness=0.72,
         ),
-        # Liseré émissif bleu glacier / cyan froid (teinte ~192°, opposé au danger).
+        # Madriers de bois sombre très désaturé (S = 0,15 < 0,35 et V = 0,20 < 0,25).
         creer_materiau(
-            "Etal_RuneCyanEmissif",
-            (0.18, 0.78, 0.94),
-            metallic=0.10,
-            roughness=0.22,
-            emission_rgb=(0.24, 0.86, 1.00),
-            emission_strength=1.8,
+            "Etal_BoisSombreTertre",
+            (0.20, 0.185, 0.17),
+            workbench_rgb=(0.26, 0.235, 0.21),
+            metallic=0.00,
+            roughness=0.86,
+        ),
+        # Fer forgé froid sombre : équerres d'angle, cerclages, agrafes et ferrures (H = 217°).
+        creer_materiau(
+            "Etal_FerForgeFroid",
+            (0.22, 0.27, 0.35),
+            workbench_rgb=(0.27, 0.33, 0.42),
+            metallic=0.72,
+            roughness=0.42,
+        ),
+        # Acier givré martelé : têtes de rivets carrés et clous forgés (H = 213°).
+        creer_materiau(
+            "Etal_AcierGivre",
+            (0.46, 0.54, 0.64),
+            workbench_rgb=(0.55, 0.63, 0.74),
+            metallic=0.80,
+            roughness=0.28,
+        ),
+        # Runes gravées bleu glacier retenu : teinte 204° (dans [200° ; 230°]) et V = 0,64 <= 0,65.
+        creer_materiau(
+            "Etal_RunesGlacier",
+            (0.31, 0.51, 0.64),
+            workbench_rgb=(0.38, 0.56, 0.65),
+            metallic=0.06,
+            roughness=0.30,
+            emission_rgb=(0.25, 0.44, 0.58),
+            emission_strength=0.65,
         ),
     ]
 
@@ -189,16 +211,14 @@ def ajouter_boite(
     _creer_face(bm, [v100, v110, v111, v101], mat_idx)
 
 
-def ajouter_boite_orientee(
+def ajouter_boite_matrice(
     bm: bmesh.types.BMesh,
     mat_idx: int,
-    centre: Vector,
+    mat: Matrix,
     taille: tuple[float, float, float],
-    rot_xyz: tuple[float, float, float] = (0.0, 0.0, 0.0),
 ) -> None:
-    """Ajoute un pavé fermé orienté par rotation XYZ autour de son centre."""
+    """Ajoute un pavé fermé transformé par une matrice 4x4 rigide."""
     hx, hy, hz = taille[0] * 0.5, taille[1] * 0.5, taille[2] * 0.5
-    mat = Matrix.Translation(centre) @ Euler(rot_xyz, "XYZ").to_matrix().to_4x4()
     coins = [
         Vector((-hx, -hy, -hz)),
         Vector((hx, -hy, -hz)),
@@ -218,50 +238,76 @@ def ajouter_boite_orientee(
     _creer_face(bm, [v[1], v[2], v[6], v[5]], mat_idx)
 
 
+def ajouter_boite_orientee(
+    bm: bmesh.types.BMesh,
+    mat_idx: int,
+    centre: Vector,
+    taille: tuple[float, float, float],
+    rot_xyz: tuple[float, float, float] = (0.0, 0.0, 0.0),
+) -> None:
+    """Ajoute un pavé fermé orienté par rotation XYZ autour de son centre."""
+    mat = Matrix.Translation(centre) @ Euler(rot_xyz, "XYZ").to_matrix().to_4x4()
+    ajouter_boite_matrice(bm, mat_idx, mat, taille)
+
+
 def ajouter_prisme_yz(
     bm: bmesh.types.BMesh,
     mat_idx: int,
     profil_yz: list[tuple[float, float]],
     x0: float,
     x1: float,
-    *,
-    chanfrein_x: float = 0.0,
-    echelle_bout: float = 1.0,
 ) -> None:
-    """Extrude un profil convexe (Y, Z) le long de X, avec chanfrein optionnel aux bouts."""
+    """Extrude un profil convexe (Y, Z) le long de X avec normales sortantes."""
     pts = list(profil_yz)
     if _aire_signee_2d(pts) < 0.0:
         pts.reverse()
-    cy = sum(p[0] for p in pts) / len(pts)
-    cz = sum(p[1] for p in pts) / len(pts)
 
-    if chanfrein_x > 0.0 and echelle_bout < 1.0 and (x1 - x0) > 2.0 * chanfrein_x:
-        stations = [
-            (x0, echelle_bout),
-            (x0 + chanfrein_x, 1.0),
-            (x1 - chanfrein_x, 1.0),
-            (x1, echelle_bout),
-        ]
-    else:
-        stations = [(x0, 1.0), (x1, 1.0)]
-
-    anneaux: list[list[bmesh.types.BMVert]] = []
-    for x, ech in stations:
-        anneau = [
-            bm.verts.new((x, cy + (y - cy) * ech, cz + (z - cz) * ech))
-            for y, z in pts
-        ]
-        anneaux.append(anneau)
-
+    gauche = [bm.verts.new((x0, y, z)) for y, z in pts]
+    droite = [bm.verts.new((x1, y, z)) for y, z in pts]
     n = len(pts)
-    for k in range(len(anneaux) - 1):
-        a, b = anneaux[k], anneaux[k + 1]
-        for i in range(n):
-            j = (i + 1) % n
-            _creer_face(bm, [a[i], a[j], b[j], b[i]], mat_idx)
+    for i in range(n):
+        j = (i + 1) % n
+        _creer_face(bm, [gauche[i], gauche[j], droite[j], droite[i]], mat_idx)
+    _creer_face(bm, list(reversed(gauche)), mat_idx)
+    _creer_face(bm, droite, mat_idx)
 
-    _creer_face(bm, list(reversed(anneaux[0])), mat_idx)
-    _creer_face(bm, list(anneaux[-1]), mat_idx)
+
+def ajouter_dalle_chanfreinee_xy(
+    bm: bmesh.types.BMesh,
+    mat_idx: int,
+    cx: float,
+    cy: float,
+    sx: float,
+    sy: float,
+    z0: float,
+    z1: float,
+    *,
+    chanfrein: float = 0.06,
+    retrait_haut: float = 0.018,
+) -> None:
+    """Construit une dalle octogonale biseautée en pierre taillée entre z0 et z1."""
+    def _anneau(hx: float, hy: float, b: float, z: float) -> list[bmesh.types.BMVert]:
+        pts = [
+            (cx - hx + b, cy - hy),
+            (cx + hx - b, cy - hy),
+            (cx + hx, cy - hy + b),
+            (cx + hx, cy + hy - b),
+            (cx + hx - b, cy + hy),
+            (cx - hx + b, cy + hy),
+            (cx - hx, cy + hy - b),
+            (cx - hx, cy - hy + b),
+        ]
+        return [bm.verts.new((x, y, z)) for x, y in pts]
+
+    hx0, hy0 = sx * 0.5, sy * 0.5
+    hx1, hy1 = max(0.02, hx0 - retrait_haut), max(0.02, hy0 - retrait_haut)
+    bas = _anneau(hx0, hy0, chanfrein, z0)
+    haut = _anneau(hx1, hy1, max(0.015, chanfrein - retrait_haut * 0.5), z1)
+    for i in range(8):
+        j = (i + 1) % 8
+        _creer_face(bm, [bas[i], bas[j], haut[j], haut[i]], mat_idx)
+    _creer_face(bm, list(reversed(bas)), mat_idx)
+    _creer_face(bm, haut, mat_idx)
 
 
 def ajouter_rivet_forge(
@@ -271,9 +317,9 @@ def ajouter_rivet_forge(
     cy: float,
     z_base: float,
     *,
-    demi_base: float = 0.022,
-    demi_haut: float = 0.013,
-    hauteur: float = 0.012,
+    demi_base: float = 0.020,
+    demi_haut: float = 0.012,
+    hauteur: float = 0.010,
 ) -> None:
     """Ajoute un rivet forgé à tête carrée chanfreinée, lisible en vue 3/4."""
     z_haut = z_base + hauteur
@@ -306,7 +352,7 @@ def ajouter_anneau_circulaire(
     r_int_bas: float,
     r_int_haut: float,
     *,
-    segments: int = 16,
+    segments: int = 12,
 ) -> None:
     """Ajoute une couronne circulaire fermée et chanfreinée centrée en (cx, cy)."""
     ext_bas: list[bmesh.types.BMVert] = []
@@ -342,7 +388,7 @@ def ajouter_cylindre(
     *,
     segments: int = 12,
 ) -> None:
-    """Ajoute un cylindre ou cône tronqué fermé vertical le long de Z."""
+    """Ajoute un tambour polygonal fermé vertical le long de Z."""
     bas: list[bmesh.types.BMVert] = []
     haut: list[bmesh.types.BMVert] = []
     for i in range(segments):
@@ -358,386 +404,413 @@ def ajouter_cylindre(
     _creer_face(bm, haut, mat_idx)
 
 
-def ajouter_tube_x(
+def point_sur_frise(x: float, u_pente: float, h_normal: float) -> Vector:
+    """Convertit des coordonnées locales (x, le long de la pente, hors plan) sur la face avant -Y."""
+    base = Vector((x, FRISE_MID_Y, FRISE_MID_Z))
+    return base + FRISE_TANGENTE * u_pente + FRISE_NORMALE * h_normal
+
+
+def ajouter_trait_frise(
     bm: bmesh.types.BMesh,
     mat_idx: int,
-    x0: float,
-    x1: float,
-    cy: float,
-    cz: float,
-    rayon: float,
+    x_a: float,
+    u_a: float,
+    x_b: float,
+    u_b: float,
+    h_centre: float,
     *,
-    segments: int = 6,
+    largeur: float = 0.016,
+    epaisseur: float = 0.008,
 ) -> None:
-    """Ajoute un conduit blindé polygonal fermé orienté le long de X."""
-    profil = [
-        (cy + rayon * math.cos(2.0 * math.pi * i / segments),
-         cz + rayon * math.sin(2.0 * math.pi * i / segments))
-        for i in range(segments)
-    ]
-    ajouter_prisme_yz(bm, mat_idx, profil, x0, x1)
-
-
-def point_sur_facade(x: float, u_pente: float, h_normal: float) -> Vector:
-    """Convertit des coordonnées locales (x, le long de la pente, hors plan) sur la face avant -Y."""
-    base = Vector((x, FACADE_MID_Y, FACADE_MID_Z))
-    return base + FACADE_TANGENTE * u_pente + FACADE_NORMALE * h_normal
-
-
-def ajouter_haut_parleur_facade(
-    bm: bmesh.types.BMesh,
-    x_centre: float,
-    u_centre: float,
-    h_base: float,
-    *,
-    rayon: float = 0.060,
-    segments: int = 8,
-) -> None:
-    """Construit un haut-parleur de récupération fermé (couronne, cône et dôme) sur la face -Y."""
-    origine = point_sur_facade(x_centre, u_centre, h_base)
-    mat = Matrix.Translation(origine) @ Euler((FACADE_ANGLE_X, 0.0, 0.0), "XYZ").to_matrix().to_4x4()
-
-    # Profil de révolution (rayon, hauteur locale +Z vers l'extérieur de la façade).
-    etages = [
-        (rayon, -0.003),
-        (rayon, 0.011),
-        (rayon * 0.80, 0.013),
-        (rayon * 0.34, 0.002),
-        (rayon * 0.28, 0.010),
-    ]
-    anneaux: list[list[bmesh.types.BMVert]] = []
-    for r_etage, h_etage in etages:
-        anneau = []
-        for i in range(segments):
-            a = (2.0 * math.pi * i) / segments
-            p = Vector((r_etage * math.cos(a), r_etage * math.sin(a), h_etage))
-            anneau.append(bm.verts.new(mat @ p))
-        anneaux.append(anneau)
-
-    sommet_dome = bm.verts.new(mat @ Vector((0.0, 0.0, 0.014)))
-
-    mats_bandes = [
-        MAT_FER_FORGE,
-        MAT_ACIER_CLAIR,
-        MAT_GRILLE_AMPLI,
-        MAT_ACIER_PLATEAU,
-    ]
-    for idx_bande, mat_bande in enumerate(mats_bandes):
-        a, b = anneaux[idx_bande], anneaux[idx_bande + 1]
-        for i in range(segments):
-            j = (i + 1) % segments
-            _creer_face(bm, [a[i], a[j], b[j], b[i]], mat_bande)
-
-    # Dôme central métallique et fermeture arrière du solide.
-    dernier = anneaux[-1]
-    for i in range(segments):
-        j = (i + 1) % segments
-        _creer_face(bm, [dernier[i], dernier[j], sommet_dome], MAT_ACIER_CLAIR)
-    _creer_face(bm, list(reversed(anneaux[0])), MAT_GRILLE_AMPLI)
-
-
-def construire_chassis_et_plateau(bm: bmesh.types.BMesh) -> None:
-    """Pose les quatre patins au sol (Z = 0), le soubassement et le plateau chanfreiné de 0,10 m."""
-    # Quatre patins en fer forgé garantissant un appui franc au sol (Z_min = 0,000 m).
-    profil_patin = [
-        (-0.590, 0.000),
-        (0.590, 0.000),
-        (0.620, 0.024),
-        (-0.620, 0.024),
-    ]
-    for cx, demi_l in ((-3.36, 0.13), (-1.50, 0.11), (1.50, 0.11), (3.36, 0.13)):
-        ajouter_prisme_yz(bm, MAT_FER_FORGE, profil_patin, cx - demi_l, cx + demi_l)
-
-    # Soubassement rentré qui ferme visuellement le dessous du banc.
-    ajouter_boite(bm, MAT_GRILLE_AMPLI, -3.46, 3.46, -0.54, 0.54, 0.006, 0.022)
-
-    # Plateau principal chanfreiné en acier sombre bleuté (épaisseur 0,10 m).
-    profil_plateau = [
-        (-0.635, 0.016),
-        (0.575, 0.016),
-        (0.620, 0.032),
-        (0.620, 0.084),
-        (0.545, EPAISSEUR_PLATEAU),
-        (-0.475, EPAISSEUR_PLATEAU),
-        (-0.635, 0.026),
-    ]
-    ajouter_prisme_yz(
-        bm,
-        MAT_ACIER_PLATEAU,
-        profil_plateau,
-        -3.52,
-        3.52,
-        chanfrein_x=0.025,
-        echelle_bout=0.95,
+    """Grave un trait rectiligne en relief dans le plan incliné de la frise avant (-Y)."""
+    xm = 0.5 * (x_a + x_b)
+    um = 0.5 * (u_a + u_b)
+    longueur = math.hypot(x_b - x_a, u_b - u_a)
+    if longueur < 1e-4:
+        return
+    theta = math.atan2(u_b - u_a, x_b - x_a)
+    mat = (
+        Matrix.Translation(point_sur_frise(xm, um, h_centre))
+        @ Euler((FRISE_ANGLE_X, 0.0, 0.0), "XYZ").to_matrix().to_4x4()
+        @ Matrix.Rotation(theta, 4, "Z")
     )
-
-    # Quatre nervures transversales séparant les trois baies de socles et les deux caissons d'amplis.
-    for cx in (-2.41, -0.59, 0.59, 2.41):
-        ajouter_boite(bm, MAT_FER_FORGE, cx - 0.055, cx + 0.055, -0.475, 0.555, 0.095, 0.112)
-        ajouter_boite(bm, MAT_ACIER_CLAIR, cx - 0.018, cx + 0.018, -0.465, -0.055, 0.111, 0.118)
-        ajouter_boite(bm, MAT_ACIER_CLAIR, cx - 0.018, cx + 0.018, 0.055, 0.535, 0.111, 0.118)
-        ajouter_rivet_forge(bm, MAT_ACIER_CLAIR, cx, 0.45, 0.117, demi_base=0.020, demi_haut=0.012, hauteur=0.010)
+    ajouter_boite_matrice(bm, mat_idx, mat, (longueur, largeur, epaisseur))
 
 
-def construire_equerres_extremites(bm: bmesh.types.BMesh) -> None:
-    """Pose les équerres rivetées patinées aux extrémités X = ±3,65 m et les butées hautes Z = 0,20 m."""
-    profil_flanc = [
-        (-0.636, 0.012),
-        (0.600, 0.012),
-        (0.640, 0.030),
-        (0.640, 0.132),
-        (0.545, 0.142),
-        (-0.465, 0.142),
-        (-0.636, 0.044),
+def ajouter_rune_frise(
+    bm: bmesh.types.BMesh,
+    mat_idx: int,
+    cx: float,
+    u_centre: float,
+    h_centre: float,
+    variante: int,
+) -> None:
+    """Grave une rune géométrique nordique inventée à trois traits sur la frise avant."""
+    v = variante % 3
+    if v == 0:
+        # Hampe verticale flanquée de deux rameaux obliques asymétriques.
+        traits = (
+            ((0.0, -0.042), (0.0, 0.042)),
+            ((0.0, 0.004), (0.038, 0.036)),
+            ((0.0, -0.010), (-0.036, 0.022)),
+        )
+    elif v == 1:
+        # Double montant incliné relié par un linteau oblique (motif de porte de tertre).
+        traits = (
+            ((-0.026, -0.040), (-0.014, 0.040)),
+            ((0.026, -0.040), (0.014, 0.040)),
+            ((-0.032, 0.012), (0.032, 0.026)),
+        )
+    else:
+        # Hampe dressée croisée de deux éperons opposés (motif de givre).
+        traits = (
+            ((0.0, -0.042), (0.0, 0.042)),
+            ((0.0, -0.030), (0.038, 0.002)),
+            ((0.0, 0.032), (-0.036, 0.000)),
+        )
+    for (xa, ua), (xb, ub) in traits:
+        ajouter_trait_frise(
+            bm, mat_idx,
+            cx + xa, u_centre + ua,
+            cx + xb, u_centre + ub,
+            h_centre,
+            largeur=0.016,
+            epaisseur=0.008,
+        )
+
+
+def construire_longrines_et_plateau(bm: bmesh.types.BMesh) -> None:
+    """Pose les quatre longrines en basalte (Z = 0), les madriers sombres, les dalles et les ferrures."""
+    # Quatre longrines en basalte taillé garantissant un appui franc au sol (Z_min = 0,000 m).
+    profil_longrine = [
+        (-0.625, 0.000),
+        (0.625, 0.000),
+        (0.595, 0.032),
+        (-0.595, 0.032),
     ]
-    profil_butee = [
-        (-0.440, 0.138),
-        (0.470, 0.138),
-        (0.415, 0.189),
-        (-0.385, 0.189),
+    for cx, demi_l in ((-3.32, 0.14), (-1.50, 0.12), (1.50, 0.12), (3.32, 0.14)):
+        ajouter_prisme_yz(bm, MAT_BASALTE, profil_longrine, cx - demi_l, cx + demi_l)
+
+    # Soubassement rentré en basalte fermant l'ombre sous le banc.
+    ajouter_boite(bm, MAT_BASALTE, -3.46, 3.46, -0.55, 0.55, 0.008, 0.028)
+
+    # Lit sombre continu sous les joints des madriers de bois.
+    ajouter_boite(bm, MAT_BASALTE, -3.50, 3.50, -0.52, 0.53, 0.022, 0.088)
+
+    # Quatre madriers longitudinaux en bois sombre très désaturé à arêtes chanfreinées (épaisseur 0,10 m).
+    madriers_y = (
+        (-0.500, -0.265),
+        (-0.252, -0.008),
+        (0.008, 0.252),
+        (0.265, 0.525),
+    )
+    for y0, y1 in madriers_y:
+        profil_madrier = [
+            (y0, 0.024),
+            (y1, 0.024),
+            (y1, 0.090),
+            (y1 - 0.012, EPAISSEUR_PLATEAU),
+            (y0 + 0.012, EPAISSEUR_PLATEAU),
+            (y0, 0.090),
+        ]
+        ajouter_prisme_yz(bm, MAT_BOIS_TERTRE, profil_madrier, -3.52, 3.52)
+
+    # Deux dalles de pierre de tertre gris-bleu encastrées sur le plateau entre les socles (X = ±1,50 m).
+    for cx in (-1.50, 1.50):
+        ajouter_dalle_chanfreinee_xy(
+            bm, MAT_PIERRE_TERTRE, cx, 0.01,
+            sx=1.48, sy=0.72, z0=0.098, z1=0.114,
+            chanfrein=0.065, retrait_haut=0.020,
+        )
+        ajouter_dalle_chanfreinee_xy(
+            bm, MAT_PIERRE_GIVREE, cx, 0.01,
+            sx=1.22, sy=0.52, z0=0.112, z1=0.119,
+            chanfrein=0.050, retrait_haut=0.014,
+        )
+
+    # Quatre ferrures transversales en fer forgé froid maintenant les madriers, rivetées d'acier givré.
+    for cx in (-2.41, -0.59, 0.59, 2.41):
+        ajouter_boite(bm, MAT_FER_FORGE, cx - 0.055, cx + 0.055, -0.515, 0.545, 0.096, 0.114)
+        for ry in (-0.38, 0.00, 0.38):
+            ajouter_rivet_forge(
+                bm, MAT_ACIER_GIVRE, cx, ry, 0.113,
+                demi_base=0.020, demi_haut=0.012, hauteur=0.010,
+            )
+
+
+def construire_bornes_et_equerres_extremites(bm: bmesh.types.BMesh) -> None:
+    """Pose les bornes en pierre taillée, les équerres rivetées (X = ±3,65 m) et les rebords hauts (Z = 0,20 m)."""
+    profil_borne = [
+        (-0.625, 0.012),
+        (0.600, 0.012),
+        (0.630, 0.032),
+        (0.630, 0.132),
+        (0.540, 0.144),
+        (-0.480, 0.144),
+        (-0.625, 0.044),
+    ]
+    profil_rebord_pierre = [
+        (-0.430, 0.140),
+        (0.455, 0.140),
+        (0.405, 0.184),
+        (-0.380, 0.184),
+    ]
+    profil_cap_givre = [
+        (-0.395, 0.180),
+        (0.418, 0.180),
+        (0.380, 0.191),
+        (-0.355, 0.191),
     ]
     profil_equerre_avant = [
-        (-0.644, 0.012),
-        (-0.430, 0.012),
-        (-0.430, 0.132),
-        (-0.472, 0.132),
-        (-0.644, 0.052),
+        (-0.642, 0.012),
+        (-0.435, 0.012),
+        (-0.435, 0.136),
+        (-0.482, 0.136),
+        (-0.642, 0.052),
     ]
     profil_equerre_arriere = [
         (0.435, 0.014),
-        (0.644, 0.014),
-        (0.644, 0.136),
+        (0.642, 0.014),
+        (0.642, 0.136),
         (0.545, 0.148),
         (0.435, 0.148),
     ]
 
     for signe in (-1.0, 1.0):
-        # Sabot d'extrémité en patine rouille sombre (face extérieure à ±3,625 m).
-        x0, x1 = (signe * 3.625, signe * 3.475) if signe < 0 else (signe * 3.475, signe * 3.625)
-        ajouter_prisme_yz(bm, MAT_PATINE_ROUILLE, profil_flanc, x0, x1)
+        # Borne de bout en pierre de tertre gris-bleu taillée.
+        x0, x1 = sorted((signe * 3.475, signe * 3.628))
+        ajouter_prisme_yz(bm, MAT_PIERRE_TERTRE, profil_borne, x0, x1)
 
-        # Butée supérieure chanfreinée en fer forgé (sommet à Z = 0,189 m, rivets jusqu'à Z = 0,200 m).
-        bx0, bx1 = (signe * 3.610, signe * 3.490) if signe < 0 else (signe * 3.490, signe * 3.610)
-        ajouter_prisme_yz(bm, MAT_FER_FORGE, profil_butee, bx0, bx1)
+        # Rebord haut en pierre taillée coiffé d'un biseau givré.
+        rx0, rx1 = sorted((signe * 3.490, signe * 3.612))
+        ajouter_prisme_yz(bm, MAT_PIERRE_TERTRE, profil_rebord_pierre, rx0, rx1)
+        cx0, cx1 = sorted((signe * 3.500, signe * 3.602))
+        ajouter_prisme_yz(bm, MAT_PIERRE_GIVREE, profil_cap_givre, cx0, cx1)
 
-        # Équerres d'angle chanfreinées avant et arrière débordant proprement du flanc.
-        gx0, gx1 = (signe * 3.635, signe * 3.385) if signe < 0 else (signe * 3.385, signe * 3.635)
-        ajouter_prisme_yz(bm, MAT_PATINE_ROUILLE, profil_equerre_avant, gx0, gx1)
-        ajouter_prisme_yz(bm, MAT_PATINE_ROUILLE, profil_equerre_arriere, gx0, gx1)
+        # Trois frettes en fer forgé froid cerclant le rebord haut, rivetées jusqu'à Z_max = 0,200 m.
+        fx0, fx1 = sorted((signe * 3.484, signe * 3.618))
+        for ry in (-0.30, 0.00, 0.30):
+            ajouter_boite(bm, MAT_FER_FORGE, fx0, fx1, ry - 0.032, ry + 0.032, 0.140, 0.194)
+            ajouter_rivet_forge(
+                bm, MAT_ACIER_GIVRE, signe * 3.551, ry, 0.190,
+                demi_base=0.022, demi_haut=0.013, hauteur=HAUTEUR_TOTALE - 0.190,
+            )
 
-        # Poignée de transport forgée débordant à l'extérieur, calant exactement X = ±3,650 m.
-        hx_att0, hx_att1 = (signe * 3.646, signe * 3.615) if signe < 0 else (signe * 3.615, signe * 3.646)
-        hx_bar0, hx_bar1 = (signe * DEMI_LARGEUR_X, signe * 3.628) if signe < 0 else (signe * 3.628, signe * DEMI_LARGEUR_X)
-        ajouter_boite(bm, MAT_FER_FORGE, hx_att0, hx_att1, -0.250, -0.195, 0.052, 0.096)
-        ajouter_boite(bm, MAT_FER_FORGE, hx_att0, hx_att1, 0.195, 0.250, 0.052, 0.096)
-        ajouter_boite(bm, MAT_ACIER_CLAIR, hx_bar0, hx_bar1, -0.220, 0.220, 0.062, 0.086)
+        # Équerres d'angle en fer forgé froid enveloppant les coins avant et arrière.
+        gx0, gx1 = sorted((signe * 3.385, signe * 3.642))
+        ajouter_prisme_yz(bm, MAT_FER_FORGE, profil_equerre_avant, gx0, gx1)
+        ajouter_prisme_yz(bm, MAT_FER_FORGE, profil_equerre_arriere, gx0, gx1)
 
-        # Six gros rivets carrés forgés saillants : trois au sommet (Z_max = 0,200 m) et trois sur les équerres.
-        rx_bord = signe * 3.550
-        for ry in (-0.31, 0.00, 0.31):
-            ajouter_rivet_forge(bm, MAT_ACIER_CLAIR, rx_bord, ry, 0.188,
-                                demi_base=0.022, demi_haut=0.013, hauteur=HAUTEUR_TOTALE - 0.188)
+        # Ferrure d'extrémité en fer forgé froid calant exactement X = ±3,650 m (sans poignée).
+        ex0, ex1 = sorted((signe * 3.624, signe * DEMI_LARGEUR_X))
+        ajouter_boite(bm, MAT_FER_FORGE, ex0, ex1, -0.395, 0.395, 0.032, 0.136)
+
+        # Trois rivets forgés sur les équerres d'angle.
         rx_angle = signe * 3.435
-        ajouter_rivet_forge(bm, MAT_ACIER_CLAIR, rx_angle, -0.452, 0.131,
-                            demi_base=0.018, demi_haut=0.011, hauteur=0.011)
-        ajouter_rivet_forge(bm, MAT_ACIER_CLAIR, rx_angle, 0.465, 0.147,
-                            demi_base=0.018, demi_haut=0.011, hauteur=0.011)
-        ajouter_rivet_forge(bm, MAT_ACIER_CLAIR, rx_angle, 0.525, 0.147,
-                            demi_base=0.018, demi_haut=0.011, hauteur=0.011)
+        ajouter_rivet_forge(bm, MAT_ACIER_GIVRE, rx_angle, -0.460, 0.135, demi_base=0.018, demi_haut=0.011, hauteur=0.010)
+        ajouter_rivet_forge(bm, MAT_ACIER_GIVRE, rx_angle, 0.465, 0.147, demi_base=0.018, demi_haut=0.011, hauteur=0.010)
+        ajouter_rivet_forge(bm, MAT_ACIER_GIVRE, rx_angle, 0.525, 0.147, demi_base=0.018, demi_haut=0.011, hauteur=0.010)
 
 
-def construire_facade_amplis(bm: bmesh.types.BMesh) -> None:
-    """Construit le pare-chocs avant (-Y = -0,65 m), trois grilles de baffles et deux caissons double HP."""
-    # Pare-chocs inférieur continu calant exactement Y_min = -0,650 m.
-    ajouter_boite(bm, MAT_FER_FORGE, -3.475, 3.475, -DEMI_PROFONDEUR_Y, -0.620, 0.014, 0.032)
+def construire_frise_runique_avant(bm: bmesh.types.BMesh) -> None:
+    """Construit la marche avant (-Y = -0,65 m) et les cinq panneaux de pierre gravés de runes inventées."""
+    # Marche inférieure continue en pierre de tertre calant exactement Y_min = -0,650 m.
+    profil_marche = [
+        (-DEMI_PROFONDEUR_Y, 0.014),
+        (-0.585, 0.014),
+        (-0.585, 0.036),
+        (-0.635, 0.036),
+        (-DEMI_PROFONDEUR_Y, 0.026),
+    ]
+    ajouter_prisme_yz(bm, MAT_PIERRE_TERTRE, profil_marche, -3.475, 3.475)
 
-    rot_facade = (FACADE_ANGLE_X, 0.0, 0.0)
+    # Tablier incliné continu en bois sombre portant la frise avant (-Y).
+    profil_tablier = [
+        (-0.632, 0.024),
+        (-0.485, 0.024),
+        (-0.485, EPAISSEUR_PLATEAU),
+        (FRISE_Y_HAUT, FRISE_Z_HAUT),
+        (FRISE_Y_BAS, FRISE_Z_BAS),
+    ]
+    ajouter_prisme_yz(bm, MAT_BOIS_TERTRE, profil_tablier, -3.475, 3.475)
 
-    # 1. Trois grilles de baffles encastrées directement devant les trois socles (-3,0 ; 0,0 ; +3,0).
-    baies_socles = ((-2.99, 0.80), (0.00, 0.90), (2.99, 0.80))
-    for cx, largeur in baies_socles:
-        # Fond sombre acoustique de la cavité (face avant à h = +0,004 m).
+    rot_frise = (FRISE_ANGLE_X, 0.0, 0.0)
+
+    # 1. Trois panneaux de pierre gravés alignés devant les trois socles (-3,0 ; 0,0 ; +3,0).
+    panneaux_socles = ((-2.99, 0.80, 0), (0.00, 0.90, 1), (2.99, 0.80, 2))
+    for cx, largeur, variante in panneaux_socles:
+        # Fond creusé en basalte sombre (face avant à h = +0,006 m).
         ajouter_boite_orientee(
-            bm, MAT_GRILLE_AMPLI, point_sur_facade(cx, 0.0, 0.000),
-            (largeur - 0.03, 0.132, 0.008), rot_facade,
+            bm, MAT_BASALTE, point_sur_frise(cx, 0.0, 0.002),
+            (largeur - 0.036, 0.118, 0.008), rot_frise,
         )
-        # Cadre en fer forgé (haut, bas, gauche, droite, face avant à h = +0,018 m).
+        # Encadrement taillé en pierre de tertre (haut, bas, gauche, droite).
         ajouter_boite_orientee(
-            bm, MAT_FER_FORGE, point_sur_facade(cx, 0.068, 0.009),
-            (largeur, 0.018, 0.018), rot_facade,
+            bm, MAT_PIERRE_TERTRE, point_sur_frise(cx, 0.060, 0.009),
+            (largeur, 0.020, 0.018), rot_frise,
         )
         ajouter_boite_orientee(
-            bm, MAT_FER_FORGE, point_sur_facade(cx, -0.068, 0.009),
-            (largeur, 0.018, 0.018), rot_facade,
+            bm, MAT_PIERRE_TERTRE, point_sur_frise(cx, -0.060, 0.009),
+            (largeur, 0.020, 0.018), rot_frise,
         )
         for sx in (-1.0, 1.0):
             ajouter_boite_orientee(
-                bm, MAT_FER_FORGE, point_sur_facade(cx + sx * (largeur * 0.5 - 0.012), 0.0, 0.009),
-                (0.024, 0.124, 0.018), rot_facade,
+                bm, MAT_PIERRE_TERTRE, point_sur_frise(cx + sx * (largeur * 0.5 - 0.014), 0.0, 0.009),
+                (0.028, 0.112, 0.018), rot_frise,
             )
-        # Deux lames de grille métalliques horizontales inclinées.
-        for u_lame in (-0.022, 0.022):
+            # Deux agrafes verticales en fer forgé froid bridant le panneau de pierre.
             ajouter_boite_orientee(
-                bm, MAT_ACIER_CLAIR, point_sur_facade(cx, u_lame, 0.011),
-                (largeur - 0.044, 0.015, 0.008), rot_facade,
+                bm, MAT_FER_FORGE, point_sur_frise(cx + sx * (largeur * 0.34), 0.0, 0.011),
+                (0.024, 0.136, 0.018), rot_frise,
             )
-        # Deux barres de garde verticales patinées protégeant le baffle.
-        for sx in (-1.0, 1.0):
+            # Deux colonnettes gravées en pierre givrée encadrant la rune centrale.
             ajouter_boite_orientee(
-                bm, MAT_PATINE_ROUILLE, point_sur_facade(cx + sx * (largeur * 0.24), 0.0, 0.017),
-                (0.022, 0.138, 0.006), rot_facade,
+                bm, MAT_PIERRE_GIVREE, point_sur_frise(cx + sx * 0.145, 0.0, 0.009),
+                (0.018, 0.076, 0.008), rot_frise,
             )
-        # Fin témoin lumineux cyan froid sur la lèvre supérieure du baffle.
-        ajouter_boite_orientee(
-            bm, MAT_RUNE_CYAN, point_sur_facade(cx, 0.056, 0.019),
-            (largeur * 0.42, 0.008, 0.006), rot_facade,
-        )
+        # Rune géométrique inventée gravée au centre en bleu glacier retenu.
+        ajouter_rune_frise(bm, MAT_RUNES_GLACIER, cx, 0.0, 0.009, variante)
 
-    # 2. Deux caissons d'amplificateurs double haut-parleur dans les baies intermédiaires (X = ±1,50 m).
-    for signe in (-1.0, 1.0):
+    # 2. Deux longs panneaux de pierre gravés dans les baies intermédiaires (X = ±1,50 m).
+    for idx_baie, signe in enumerate((-1.0, 1.0)):
         cx = signe * 1.50
-        largeur = 1.56
+        largeur = 1.48
 
-        # Cavité acoustique sombre (face avant à h = +0,004 m) et encadrement patiné rouille.
         ajouter_boite_orientee(
-            bm, MAT_GRILLE_AMPLI, point_sur_facade(cx, 0.0, 0.000),
-            (largeur - 0.04, 0.136, 0.008), rot_facade,
+            bm, MAT_BASALTE, point_sur_frise(cx, 0.0, 0.002),
+            (largeur - 0.040, 0.120, 0.008), rot_frise,
         )
         ajouter_boite_orientee(
-            bm, MAT_PATINE_ROUILLE, point_sur_facade(cx, 0.070, 0.009),
-            (largeur, 0.020, 0.018), rot_facade,
+            bm, MAT_PIERRE_TERTRE, point_sur_frise(cx, 0.061, 0.009),
+            (largeur, 0.020, 0.018), rot_frise,
         )
         ajouter_boite_orientee(
-            bm, MAT_PATINE_ROUILLE, point_sur_facade(cx, -0.070, 0.009),
-            (largeur, 0.020, 0.018), rot_facade,
+            bm, MAT_PIERRE_TERTRE, point_sur_frise(cx, -0.061, 0.009),
+            (largeur, 0.020, 0.018), rot_frise,
         )
         for sx in (-1.0, 1.0):
             ajouter_boite_orientee(
-                bm, MAT_PATINE_ROUILLE, point_sur_facade(cx + sx * (largeur * 0.5 - 0.014), 0.0, 0.009),
-                (0.028, 0.126, 0.018), rot_facade,
+                bm, MAT_PIERRE_TERTRE, point_sur_frise(cx + sx * (largeur * 0.5 - 0.014), 0.0, 0.009),
+                (0.028, 0.114, 0.018), rot_frise,
             )
-
-        # Paire de haut-parleurs 3D encastrés (cônes + dômes métalliques, devant la cavité).
-        for dx_hp in (-0.36, 0.36):
-            ajouter_haut_parleur_facade(bm, cx + dx_hp, 0.0, 0.004, rayon=0.056, segments=8)
-
-        # Deux barres horizontales de grille en acier clair devant les membranes.
-        for u_grille in (-0.026, 0.026):
-            ajouter_boite_orientee(
-                bm, MAT_ACIER_CLAIR, point_sur_facade(cx, u_grille, 0.022),
-                (largeur - 0.052, 0.010, 0.005), rot_facade,
-            )
-
-        # Bandeau préampli de récupération sur le rebord supérieur du plateau (potentiomètres + VU cyan).
-        ajouter_boite(bm, MAT_GRILLE_AMPLI, cx - 0.62, cx + 0.62, -0.445, -0.315, 0.098, 0.118)
-        for i_pot in range(3):
-            px = cx + signe * (0.44 - i_pot * 0.17)
-            ajouter_cylindre(bm, MAT_ACIER_CLAIR, px, -0.380, 0.117, 0.144, 0.036, 0.031, segments=6)
-
-        vu_int = cx - signe * 0.08
-        vu_ext = cx - signe * 0.52
-        vx0, vx1 = (min(vu_int, vu_ext), max(vu_int, vu_ext))
-        ajouter_boite(bm, MAT_RUNE_CYAN, vx0, vx1, -0.402, -0.358, 0.116, 0.126)
+        # Bande médiane en fer forgé froid séparant les deux runes gravées du panneau.
+        ajouter_boite_orientee(
+            bm, MAT_FER_FORGE, point_sur_frise(cx, 0.0, 0.011),
+            (0.032, 0.138, 0.018), rot_frise,
+        )
+        # Deux runes gravées bien espacées dans la pierre sombre.
+        ajouter_rune_frise(bm, MAT_RUNES_GLACIER, cx - 0.36, 0.0, 0.009, idx_baie)
+        ajouter_rune_frise(bm, MAT_RUNES_GLACIER, cx + 0.36, 0.0, 0.009, idx_baie + 2)
 
 
-def construire_socles_runiques(bm: bmesh.types.BMesh) -> None:
-    """Construit les trois socles acoustiques surélevés centrés à X = -3,0 m, 0,0 m, +3,0 m."""
+def construire_socles_pierre(bm: bmesh.types.BMesh) -> None:
+    """Construit trois socles en pierre taillée cerclés de fer forgé à X = -3,0 m, 0,0 m, +3,0 m."""
     for cx in CENTRES_SOCLES_X:
-        # Couronne extérieure chanfreinée en fer nordique forgé (diamètre 0,88 m).
-        ajouter_anneau_circulaire(
-            bm, MAT_FER_FORGE, cx, 0.0,
-            z0=0.098, z1=0.132,
-            r_ext_bas=0.440, r_ext_haut=0.404,
-            r_int_bas=0.366, r_int_haut=0.366,
-            segments=16,
-        )
-        # Fin liseré circulaire émissif bleu glacier / cyan froid.
-        ajouter_anneau_circulaire(
-            bm, MAT_RUNE_CYAN, cx, 0.0,
-            z0=0.126, z1=0.144,
-            r_ext_bas=0.369, r_ext_haut=0.364,
-            r_int_bas=0.322, r_int_haut=0.326,
-            segments=16,
-        )
-        # Plateau acoustique intérieur en acier sombre bleuté.
+        # Tambour taillé en pierre de tertre gris-bleu (diamètre 0,87 m, 12 pans francs).
         ajouter_cylindre(
-            bm, MAT_ACIER_PLATEAU, cx, 0.0,
-            z0=0.098, z1=0.136,
-            r_bas=0.328, r_haut=0.320,
+            bm, MAT_PIERRE_TERTRE, cx, 0.0,
+            z0=0.098, z1=0.144,
+            r_bas=0.436, r_haut=0.402,
             segments=12,
         )
-        # Disque central acoustique sombre et noyau métallique brossé.
+        # Frette circulaire en fer forgé froid cerclant le pourtour du tambour de pierre.
+        ajouter_anneau_circulaire(
+            bm, MAT_FER_FORGE, cx, 0.0,
+            z0=0.104, z1=0.130,
+            r_ext_bas=0.448, r_ext_haut=0.436,
+            r_int_bas=0.410, r_int_haut=0.406,
+            segments=12,
+        )
+        # Rebord supérieur taillé en pierre givrée (sans aucun anneau lumineux).
+        ajouter_anneau_circulaire(
+            bm, MAT_PIERRE_GIVREE, cx, 0.0,
+            z0=0.140, z1=0.148,
+            r_ext_bas=0.402, r_ext_haut=0.394,
+            r_int_bas=0.285, r_int_haut=0.292,
+            segments=12,
+        )
+        # Assise octogonale rentrée en basalte sombre et médaillon central en pierre de tertre.
         ajouter_cylindre(
-            bm, MAT_GRILLE_AMPLI, cx, 0.0,
-            z0=0.134, z1=0.142,
-            r_bas=0.145, r_haut=0.135,
+            bm, MAT_BASALTE, cx, 0.0,
+            z0=0.136, z1=0.143,
+            r_bas=0.295, r_haut=0.292,
             segments=8,
         )
         ajouter_cylindre(
-            bm, MAT_ACIER_CLAIR, cx, 0.0,
-            z0=0.140, z1=0.154,
-            r_bas=0.068, r_haut=0.048,
+            bm, MAT_PIERRE_TERTRE, cx, 0.0,
+            z0=0.142, z1=0.152,
+            r_bas=0.140, r_haut=0.115,
             segments=8,
+        )
+        ajouter_rivet_forge(
+            bm, MAT_FER_FORGE, cx, 0.0, 0.150,
+            demi_base=0.044, demi_haut=0.026, hauteur=0.008,
         )
 
-        # Quatre griffes radiales forgées à 45°, 135°, 225° et 315° verrouillant la couronne.
+        # Quatre agrafes en fer forgé froid à 45°, 135°, 225° et 315° avec rivets d'acier givré.
         for k in range(4):
             angle = math.radians(45.0 + 90.0 * k)
-            r_griffe = 0.388
-            centre_g = Vector((cx + r_griffe * math.cos(angle), r_griffe * math.sin(angle), 0.144))
-            ajouter_boite_orientee(bm, MAT_ACIER_CLAIR, centre_g, (0.124, 0.064, 0.032), (0.0, 0.0, angle))
+            ca, sa = math.cos(angle), math.sin(angle)
+            centre_a = Vector((cx + 0.406 * ca, 0.406 * sa, 0.130))
+            ajouter_boite_orientee(bm, MAT_FER_FORGE, centre_a, (0.112, 0.060, 0.052), (0.0, 0.0, angle))
+            ajouter_rivet_forge(
+                bm, MAT_ACIER_GIVRE, cx + 0.392 * ca, 0.392 * sa, 0.155,
+                demi_base=0.018, demi_haut=0.011, hauteur=0.010,
+            )
 
-        # Quatre motifs runiques géométriques originaux (chevrons acoustiques) aux points cardinaux.
+        # Quatre runes géométriques inventées gravées en bleu glacier retenu aux points cardinaux.
         for k in range(4):
             angle = math.radians(90.0 * k)
             dir_rad = Vector((math.cos(angle), math.sin(angle), 0.0))
             dir_tan = Vector((-math.sin(angle), math.cos(angle), 0.0))
-            ancre = Vector((cx, 0.0, 0.143)) + dir_rad * 0.232
+            ancre = Vector((cx, 0.0, 0.1475)) + dir_rad * 0.250
+            # Chevrons gravés sur les quatre axes cardinaux.
             for cote in (-1.0, 1.0):
-                pos_branche = ancre + dir_tan * (cote * 0.026)
-                rot_branche = angle + cote * math.radians(32.0)
+                pos_b = ancre + dir_tan * (cote * 0.028)
+                rot_b = angle + cote * math.radians(32.0)
                 ajouter_boite_orientee(
-                    bm, MAT_ACIER_CLAIR, pos_branche,
-                    (0.098, 0.020, 0.014), (0.0, 0.0, rot_branche),
+                    bm, MAT_RUNES_GLACIER, pos_b,
+                    (0.105, 0.018, 0.011), (0.0, 0.0, rot_b),
+                )
+            # Hampe radiale supplémentaire sur les axes avant/arrière (-Y / +Y).
+            if k in (1, 3):
+                pos_h = Vector((cx, 0.0, 0.1475)) + dir_rad * 0.265
+                ajouter_boite_orientee(
+                    bm, MAT_RUNES_GLACIER, pos_h,
+                    (0.145, 0.016, 0.011), (0.0, 0.0, angle),
                 )
 
 
-def construire_bus_et_dorsale_arriere(bm: bmesh.types.BMesh) -> None:
-    """Relie les trois socles par un bus cyan et des câbles blindés, puis pose la dorsale arrière (+Y = +0,65 m)."""
-    # Bus signal cyan et câbles blindés venant s'ancrer dans la couronne extérieure (r ∈ [0,366 ; 0,440]) de chaque socle.
-    for signe in (-1.0, 1.0):
-        # Bus central à Y = 0,00 m (ancrage à r = 0,40 m).
-        bx0, bx1 = sorted((signe * 2.60, signe * 0.40))
-        ajouter_boite(bm, MAT_FER_FORGE, bx0, bx1, -0.044, 0.044, 0.098, 0.114)
-        ajouter_boite(bm, MAT_RUNE_CYAN, bx0, bx1, -0.018, 0.018, 0.112, 0.120)
-
-        # Câble blindé intérieur à Y = 0,205 m (ancrage à dx = 0,35 m -> r = 0,406 m).
-        c1_x0, c1_x1 = sorted((signe * 2.65, signe * 0.35))
-        ajouter_tube_x(bm, MAT_GRILLE_AMPLI, c1_x0, c1_x1, 0.205, 0.120, 0.023, segments=6)
-
-        # Câble blindé arrière à Y = 0,335 m (ancrage à dx = 0,24 m -> r = 0,412 m).
-        c2_x0, c2_x1 = sorted((signe * 2.76, signe * 0.24))
-        ajouter_tube_x(bm, MAT_GRILLE_AMPLI, c2_x0, c2_x1, 0.335, 0.120, 0.023, segments=6)
-
-        xm = signe * 1.50
-        for dx in (-0.36, 0.36):
-            ajouter_boite(bm, MAT_PATINE_ROUILLE, xm + dx - 0.036, xm + dx + 0.036, 0.148, 0.392, 0.100, 0.146)
-
-    # Dorsale arrière en fer forgé calant exactement Y_max = +0,650 m (symétrie parfaite avec -0,650 m).
-    profil_dorsale = [
-        (0.555, 0.018),
-        (0.640, 0.018),
-        (DEMI_PROFONDEUR_Y, 0.034),
+def construire_bordure_arriere(bm: bmesh.types.BMesh) -> None:
+    """Pose la bordure arrière en pierre de tertre (+Y = +0,65 m) et ses six crampons forgés."""
+    # Bordure arrière en pierre de tertre calant exactement Y_max = +0,650 m (symétrie avec -0,650 m).
+    profil_bordure = [
+        (0.525, 0.016),
+        (0.640, 0.016),
+        (DEMI_PROFONDEUR_Y, 0.032),
         (DEMI_PROFONDEUR_Y, 0.116),
         (0.625, 0.134),
-        (0.555, 0.134),
+        (0.525, 0.134),
     ]
-    ajouter_prisme_yz(bm, MAT_FER_FORGE, profil_dorsale, -3.475, 3.475)
+    ajouter_prisme_yz(bm, MAT_PIERRE_TERTRE, profil_bordure, -3.475, 3.475)
 
-    # Trois groupes de trois ailettes de refroidissement d'amplificateur à l'arrière des socles.
+    # Arête supérieure en pierre givrée longeant la bordure arrière.
+    profil_liseret = [
+        (0.538, 0.132),
+        (0.620, 0.132),
+        (0.606, 0.140),
+        (0.550, 0.140),
+    ]
+    ajouter_prisme_yz(bm, MAT_PIERRE_GIVREE, profil_liseret, -3.465, 3.465)
+
+    # Six crampons en fer forgé froid liant la bordure de pierre aux madriers arrière.
     for cx in CENTRES_SOCLES_X:
-        for dx in (-0.22, 0.0, 0.22):
-            ajouter_boite(bm, MAT_ACIER_CLAIR, cx + dx - 0.020, cx + dx + 0.020, 0.578, 0.646, 0.036, 0.148)
+        for dx in (-0.24, 0.24):
+            ajouter_boite(bm, MAT_FER_FORGE, cx + dx - 0.026, cx + dx + 0.026, 0.480, 0.646, 0.098, 0.146)
+            ajouter_rivet_forge(
+                bm, MAT_ACIER_GIVRE, cx + dx, 0.565, 0.145,
+                demi_base=0.018, demi_haut=0.011, hauteur=0.010,
+            )
 
 
 def configurer_apercu_workbench(scene: bpy.types.Scene) -> None:
@@ -754,16 +827,16 @@ def configurer_apercu_workbench(scene: bpy.types.Scene) -> None:
 
 
 def construire() -> bpy.types.Object:
-    """Assemble le maillage complet de l'étal du marchand dans la scène Blender active."""
+    """Assemble le maillage complet de l'étal de halte dans la scène Blender active."""
     scene = bpy.context.scene
     materiaux = creer_palette()
 
     bm = bmesh.new()
-    construire_chassis_et_plateau(bm)
-    construire_equerres_extremites(bm)
-    construire_facade_amplis(bm)
-    construire_socles_runiques(bm)
-    construire_bus_et_dorsale_arriere(bm)
+    construire_longrines_et_plateau(bm)
+    construire_bornes_et_equerres_extremites(bm)
+    construire_frise_runique_avant(bm)
+    construire_socles_pierre(bm)
+    construire_bordure_arriere(bm)
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 
