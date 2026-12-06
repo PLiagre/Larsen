@@ -27,6 +27,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_CuirSombre
+    second: {fileID: 2100000, guid: b765108f040abe440a9410d0ba4c2d54, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_PeauTambourFroide
     second: {fileID: 2100000, guid: b6f1aee6bfca9cc4595cddde22ee36ed, type: 2}
   - first:
