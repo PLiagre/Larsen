@@ -8,17 +8,23 @@ using Object = UnityEngine.Object;
 
 namespace Larsen
 {
-    // Les cinq lignes de la pause, de haut en bas.
-    public enum LigneDeLEcran { Reprendre, Tolerance, RetardDuSon, CommandesEtRegles, Quitter }
+    // Les six lignes de la pause, de haut en bas.
+    public enum LigneDeLEcran { Reprendre, Tolerance, RetardDuSon, CommandesEtRegles, Repertoire, Quitter }
 
     // La pause : reprendre, régler la tolérance du geste, régler ou mesurer le retard du son, relire les commandes et
-    // les règles, quitter le jeu. Sur une toile posée par-dessus toutes les autres et fabriquée par script, à la
+    // les règles, relire le répertoire, quitter le jeu. Sur une toile posée par-dessus toutes les autres et fabriquée par script, à la
     // première demande.
     //   - Elle s'ouvre et se ferme par ses entrées (`EntreesDuTemps`). Ouverte, elle coupe les entrées du héros, qui
     //     s'arrête, et suspend le combat autour de lui (`SuspendreLeCombat`) : aucun ennemi ne marche ni ne frappe. Elle
     //     ne touche ni à la musique, ni à `Time.timeScale`, ni à l'anneau : le morceau continue et l'anneau bat. Elle
     //     s'ouvre sur « Reprendre ». Elle passe avant le héros à chaque image : la pression qui la ferme est lue alors
     //     que les entrées du héros sont encore coupées, et ne le fait ni dasher ni frapper.
+    //   - Le premier lancement (`OuvrirAuLancement`) : quand les préférences de l'horloge n'ont pas lu de fichier (aucun,
+    //     ou abîmé), la pause s'ouvre sur « Retard du son », la même pause, sans texte de plus. La reprendre, mesure faite
+    //     ou non, enregistre les valeurs en cours : le fichier existe, et le lancement suivant ne s'ouvre plus sur elle.
+    //     Quitter le jeu, ou une pause détruite avec la scène, n'enregistre rien. Seul le jeu construit l'appelle à son
+    //     démarrage : l'éditeur, la capture et les tests partagent le fichier du joueur de la machine, et n'en
+    //     dépendent pas.
     //   - Sous le titre, une phrase dit que le combat est suspendu, ce que vaut le combo de `combo`, qui ne bouge pas
     //     tant qu'elle est ouverte, et ce qu'il risque à la reprise : dans combien de temps il commence à retomber, ou de
     //     combien il retombe par temps s'il retombe déjà ; à combo nul, le nombre seul. Sans combo relié, la phrase ne dit
@@ -27,7 +33,12 @@ namespace Larsen
     //     « armure : rien »), une rangée par emplacement, sur les rangées que les réglages du butin lui réservent : la
     //     hauteur du panneau ne dépend pas de ce qu'il dit. Il se refait à chaque ouverture. Sans équipement ni réglages du
     //     butin reliés, il n'y a ni texte ni rangées.
-    //   - Monter et descendre font le tour des cinq lignes. Changer de ligne abandonne la mesure en cours, son
+    //   - Sous les emplacements, une rangée dit les contraintes de `run` (`ControleDeLaRun.Contraintes`) : « Contraintes :
+    //     coups lourds, halte seche », leurs noms sans tirets dans l'ordre du fichier de run, celles que le joueur a prises
+    //     avant le cercle, puis celles de la run en cours. Une seule rangée, réservée comme celle d'une phrase, refaite à
+    //     chaque ouverture. Sans contrainte, son objet est éteint et le panneau ne lui réserve aucune place ; sans `run`
+    //     reliée, il n'y a pas de rangée.
+    //   - Monter et descendre font le tour des six lignes. Changer de ligne abandonne la mesure en cours, son
     //     résultat affiché et la confirmation de quitter.
     //   - Valider « Commandes et règles » ouvre sa page à la place du panneau des lignes : chaque ligne du panneau des
     //     commandes (`LegendesDesCommandes`, tirée des liaisons réelles) dans une colonne, les six phrases de règles (l'anneau,
@@ -36,6 +47,14 @@ namespace Larsen
     //     se refont à chaque ouverture : une liaison changée s'y lit. Valider, cliquer, reprendre ou ouvrir la referment
     //     sur sa ligne ; fermer la pause la referme aussi. Chaque texte se réserve ses rangées, et `FautesDeLaPage` liste
     //     ce qui ne tient pas à une taille d'écran donnée.
+    //   - Valider « Répertoire » ouvre, de même, la page du répertoire, opaque et centrée comme l'autre : son titre, une
+    //     rangée par emplacement du butin de `run`, dans l'ordre, avec une case par objet de l'emplacement, centrées. Un
+    //     objet connu de `run.Repertoire` a la couleur de sa rareté et son nom dessous ; un objet inconnu, la couleur de
+    //     l'inconnu et pas de nom. Puis le compte (« 10 sur 15 »), et la ligne du retour, tirée des liaisons. Elle se
+    //     refait à chaque ouverture et se ferme comme l'autre, et une seule page est ouverte à la fois. Sans `run`, sans
+    //     butin lu ou sans réglages du butin, elle ne s'ouvre pas, et le journal le dit. Chaque place se réserve sa
+    //     largeur et ses rangées de nom, et `FautesDeLaPageDuRepertoire` liste ce qui ne tient pas à une taille d'écran
+    //     donnée.
     //   - La tolérance (la demi-fenêtre du jugement) et le retard du son (le décalage du matériel) changent d'un cran
     //     par gauche ou droite sur leur ligne, et par un clic sur leurs ◄ ►, qui choisit aussi leur ligne. La molette
     //     change le retard quand sa ligne est choisie, la tolérance sinon, dont elle choisit la ligne. Toujours dans les
@@ -74,6 +93,9 @@ namespace Larsen
         // Le milieu d'un rectangle, en part de sa taille : là où le panneau s'ancre et pivote.
         static readonly Vector2 MILIEU = new Rect(0, 0, 1, 1).center;
 
+        // Le jeu laissé à la mesure des boîtes : une demi-unité de la toile.
+        static readonly float JEU = MILIEU.x;
+
         // La toile de la pause passe au-dessus de toutes les autres : c'est le plus grand ordre qu'une toile accepte.
         public const int ORDRE_DE_LA_TOILE = short.MaxValue;
 
@@ -90,7 +112,9 @@ namespace Larsen
         const string GAUCHE = "◄";
         const string DROITE = "►";
         const string FORMAT_DU_RETARD = "{0:+0;-0;0} ms";
-        static readonly string[] NOMS = { "Reprendre", "Tolérance du geste", "Retard du son", TITRE_DE_LA_PAGE, "Quitter le jeu" };
+        public const string TITRE_DU_REPERTOIRE = "Répertoire";
+        const string COMPTE_DU_REPERTOIRE = "{0} sur {1}";
+        static readonly string[] NOMS = { "Reprendre", "Tolérance du geste", "Retard du son", TITRE_DE_LA_PAGE, TITRE_DU_REPERTOIRE, "Quitter le jeu" };
         const string PHRASE_DE_LA_TOLERANCE =
             "Plus elle est large, plus le geste juste est facile à trouver ; plus elle est étroite, plus il demande de précision.";
         const string NOM_DE_LA_TOLERANCE = "{0:0} ms avant ou après le temps";
@@ -119,6 +143,8 @@ namespace Larsen
         public EquipementDuHeros equipement;
         [Tooltip("les réglages du butin : les rangées que la pause réserve aux emplacements")]
         public ReglagesDuButin reglagesDuButin;
+        [Tooltip("la run : la page Répertoire lit son répertoire ; sans elle, la page ne s'ouvre pas")]
+        public ControleDeLaRun run;
 
         // Ce que la seconde validation de « Quitter le jeu » déclenche ; par défaut, fermer le jeu. Un test y met la
         // sienne.
@@ -142,6 +168,7 @@ namespace Larsen
         string texte;
         Text phraseDuCombat;
         Text emplacements;
+        Text rangeeDesContraintes;
         bool comboManquantDit;
         Image page;
         Text titreDeLaPage;
@@ -149,14 +176,31 @@ namespace Larsen
         readonly List<Text> textesDeLaPage = new List<Text>();
         readonly List<LigneDeCommande> lignesDeLaPage = new List<LigneDeCommande>();
         readonly List<PhraseDuPanneau> phrasesDeLaPage = new List<PhraseDuPanneau>();
+        Image pageDuRepertoire;
+        Text titreDuRepertoire;
+        Text compteDuRepertoire;
+        Text retourDuRepertoire;
+        // Ce que la page du répertoire montre à sa dernière ouverture, dans l'ordre du butin : l'objet, sa case et son nom.
+        readonly List<Objet> objetsDuRepertoire = new List<Objet>();
+        readonly List<Image> casesDuRepertoire = new List<Image>();
+        readonly List<Text> nomsDuRepertoire = new List<Text>();
+        // Les objets de chaque rangée de la page du répertoire, un nombre par emplacement du butin ; sert à la mise en page.
+        readonly List<int> placesParRangee = new List<int>();
         // La dernière position connue du pointeur : il ne choisit une ligne que quand il bouge.
         Vector2 dernierPointeur;
         bool pointeurConnu;
 
         public bool Ouvert { get; private set; }
+        // La pause a été ouverte par le premier lancement et n'a pas encore été reprise : la reprendre enregistre les
+        // préférences.
+        public bool OuverteAuLancement { get; private set; }
         // La page « Commandes et règles » est ouverte, à la place du panneau des lignes.
         public bool PageOuverte { get; private set; }
+        // La page du répertoire est ouverte, à la place du panneau des lignes ; jamais avec l'autre page.
+        public bool PageDuRepertoireOuverte { get; private set; }
         public LigneDeLEcran Ligne { get; private set; }
+        // Les choix de ligne et les validations faits depuis le début ; le Studio la suit pour faire sonner l'interface.
+        public int Choix { get; private set; }
         public bool CalibrageEnCours { get; private set; }
         // La dernière mesure finie a été refusée, ses appuis trop dispersés ; elle se recommence par une validation.
         public bool CalibrageRefuse { get; private set; }
@@ -181,6 +225,8 @@ namespace Larsen
         public Text PhraseDuCombat => phraseDuCombat;
         // Le texte des emplacements, sous la phrase du combat ; nul sans équipement ni réglages du butin reliés.
         public Text Emplacements => emplacements;
+        // La rangée des contraintes, sous les emplacements ; nulle sans `run` reliée, éteinte sans contrainte.
+        public Text RangeeDesContraintes => rangeeDesContraintes;
         // Le fond de la page « Commandes et règles » ; nul avant la construction.
         public Image Page => page;
         public Text TitreDeLaPage => titreDeLaPage;
@@ -189,6 +235,17 @@ namespace Larsen
         public IReadOnlyList<Text> TextesDeLaPage => textesDeLaPage;
         public IReadOnlyList<LigneDeCommande> LignesDeLaPage => lignesDeLaPage;
         public IReadOnlyList<PhraseDuPanneau> PhrasesDeLaPage => phrasesDeLaPage;
+        // Le fond de la page du répertoire ; nul avant la construction.
+        public Image PageDuRepertoire => pageDuRepertoire;
+        public Text TitreDuRepertoire => titreDuRepertoire;
+        // Le compte des objets connus sur ceux du butin : « 10 sur 15 ».
+        public Text CompteDuRepertoire => compteDuRepertoire;
+        public Text RetourDuRepertoire => retourDuRepertoire;
+        // Les objets que la page montre à sa dernière ouverture, dans l'ordre du butin (emplacement par emplacement), connus
+        // ou non ; leurs cases et leurs noms vont avec, un de chaque par objet (le nom d'un objet inconnu est vide).
+        public IReadOnlyList<Objet> ObjetsDuRepertoire => objetsDuRepertoire;
+        public IReadOnlyList<Image> CasesDuRepertoire => casesDuRepertoire;
+        public IReadOnlyList<Text> NomsDuRepertoire => nomsDuRepertoire;
         // Le nom d'une touche de lettre dans la disposition du joueur, pour la page ; nul : celle du clavier courant.
         public Func<string, string> NomDeLaTouche { get; set; }
         public Image Temoin => temoin;
@@ -230,14 +287,23 @@ namespace Larsen
 
         void OnEnable() => Entrees.Activer();
 
+        // Le jeu construit s'ouvre sur la pause tant que la machine n'a pas de fichier de préférences lisible.
+        void Start()
+        {
+            if (!Application.isEditor) OuvrirAuLancement();
+        }
+
+        // Une pause éteinte ou détruite se ferme sans être reprise : elle n'enregistre rien.
         void OnDisable()
         {
             entrees?.Couper();
+            OuverteAuLancement = false;
             Fermer();
         }
 
         void OnDestroy()
         {
+            OuverteAuLancement = false;
             Fermer();
             entrees?.Dispose();
             entrees = null;
@@ -266,9 +332,9 @@ namespace Larsen
                 dernierPointeur = image.survol;
                 pointeurConnu = true;
             }
-            if (PageOuverte)
+            if (UnePageEstOuverte)
             {
-                if (image.ouvrir || image.reprendre || image.valider || image.clic) FermerLaPage();
+                if (image.ouvrir || image.reprendre || image.valider || image.clic) FermerLaPageOuverte();
                 return;
             }
             if (image.ouvrir)
@@ -292,12 +358,15 @@ namespace Larsen
             if (image.clic) Cliquer(image.pointeur);
         }
 
-        public void Ouvrir()
+        public void Ouvrir() => Ouvrir(LigneDeLEcran.Reprendre);
+
+        // Ouvre la pause sur `ligne`, sans compter de choix.
+        public void Ouvrir(LigneDeLEcran ligne)
         {
             Construire();
             Annuler();
             OublierLaMesure();
-            Ligne = LigneDeLEcran.Reprendre;
+            Ligne = ligne;
             LigneSurvolee = null;
             MontrerLaPage(false);
             Ouvert = true;
@@ -310,10 +379,28 @@ namespace Larsen
             Actualiser();
         }
 
+        // Le premier lancement : sans fichier de préférences lu, la pause s'ouvre sur « Retard du son » et retient qu'elle
+        // enregistrera à la reprise. Avec un fichier lu, rien ne change. Vrai si la pause s'est ouverte.
+        public bool OuvrirAuLancement()
+        {
+            var preferences = Preferences();
+            if (preferences == null || preferences.FichierLu) return false;
+            Ouvrir(LigneDeLEcran.RetardDuSon);
+            OuverteAuLancement = Ouvert;
+            return Ouvert;
+        }
+
+        // Ferme la pause. Ouverte par le premier lancement, elle enregistre les valeurs en cours, mesure faite ou non.
         public void Fermer()
         {
             if (!Ouvert) return;
             Ouvert = false;
+            if (OuverteAuLancement)
+            {
+                OuverteAuLancement = false;
+                var preferences = Preferences();
+                if (preferences != null) Enregistrer(preferences);
+            }
             Annuler();
             LigneSurvolee = null;
             MontrerLaPage(false);
@@ -342,6 +429,7 @@ namespace Larsen
         public void Choisir(LigneDeLEcran ligne)
         {
             if (ligne == Ligne) return;
+            Choix++;
             Annuler();
             OublierLaMesure();
             Ligne = ligne;
@@ -381,12 +469,13 @@ namespace Larsen
             Actualiser();
         }
 
-        // Ce que la validation fait sur la ligne choisie ; la page ouverte, elle la referme.
+        // Ce que la validation fait sur la ligne choisie ; une page ouverte, elle la referme.
         public void Valider()
         {
-            if (PageOuverte)
+            Choix++;
+            if (UnePageEstOuverte)
             {
-                FermerLaPage();
+                FermerLaPageOuverte();
                 return;
             }
             switch (Ligne)
@@ -400,6 +489,9 @@ namespace Larsen
                 case LigneDeLEcran.CommandesEtRegles:
                     OuvrirLaPage();
                     break;
+                case LigneDeLEcran.Repertoire:
+                    OuvrirLaPageDuRepertoire();
+                    break;
                 case LigneDeLEcran.Quitter:
                     if (!ConfirmationDeQuitter)
                     {
@@ -408,6 +500,8 @@ namespace Larsen
                         break;
                     }
                     ConfirmationDeQuitter = false;
+                    // Quitter n'est pas reprendre : la pause du premier lancement n'enregistre rien en fermant le jeu.
+                    OuverteAuLancement = false;
                     Actualiser();
                     Quitter?.Invoke();
                     break;
@@ -418,7 +512,7 @@ namespace Larsen
         // elle est choisie et validée. Ailleurs, rien.
         public void Cliquer(Vector2 point)
         {
-            if (!Ouvert || toile == null || PageOuverte) return;
+            if (!Ouvert || toile == null || UnePageEstOuverte) return;
             var camera = CameraDeLaToile();
             for (int i = 0; i < lignes.Length; i++)
             {
@@ -443,7 +537,7 @@ namespace Larsen
         // une mesure, il ne choisit pas une autre ligne : la mesure ne se perd pas parce qu'il passe dessus.
         public void Survoler(Vector2 point)
         {
-            if (!Ouvert || toile == null || PageOuverte) return;
+            if (!Ouvert || toile == null || UnePageEstOuverte) return;
             var survolee = LigneSous(point, CameraDeLaToile());
             bool choisir = survolee.HasValue && survolee.Value != Ligne && !CalibrageEnCours;
             if (survolee == LigneSurvolee && !choisir) return;
@@ -476,11 +570,53 @@ namespace Larsen
             Actualiser();
         }
 
-        void MontrerLaPage(bool ouverte)
+        // Ouvre la page du répertoire à la place du panneau des lignes : ses cases, ses noms et son compte refaits du
+        // répertoire de la run d'aujourd'hui. Sans run, sans butin lu ou sans réglages du butin, la page n'a rien à dire :
+        // elle ne s'ouvre pas, et le journal le dit.
+        public void OuvrirLaPageDuRepertoire()
         {
-            PageOuverte = ouverte;
-            if (page != null) page.gameObject.SetActive(ouverte);
-            if (panneau != null) panneau.gameObject.SetActive(!ouverte);
+            if (!Ouvert || pageDuRepertoire == null) return;
+            string manque = null;
+            if (run == null) manque = "sans run";
+            else if (reglagesDuButin == null) manque = "sans réglages du butin";
+            else if (run.equipement == null || run.equipement.Butin == null) manque = "sans butin lu";
+            if (manque != null)
+            {
+                Debug.LogError("PAUSE : " + manque + ", la page du répertoire n'a rien à dire, sur " + name);
+                return;
+            }
+            RemplirLaPageDuRepertoire(run.equipement.Butin);
+            MontrerLesPages(false, true);
+            Actualiser();
+        }
+
+        // Referme la page du répertoire : le panneau des lignes revient, sur « Répertoire ».
+        public void FermerLaPageDuRepertoire()
+        {
+            if (!PageDuRepertoireOuverte) return;
+            MontrerLesPages(false, false);
+            Actualiser();
+        }
+
+        bool UnePageEstOuverte => PageOuverte || PageDuRepertoireOuverte;
+
+        // Referme la page qui est ouverte, quelle qu'elle soit.
+        void FermerLaPageOuverte()
+        {
+            FermerLaPage();
+            FermerLaPageDuRepertoire();
+        }
+
+        void MontrerLaPage(bool ouverte) => MontrerLesPages(ouverte, false);
+
+        // Une seule page à la fois : le panneau des lignes ne revient que quand aucune n'est ouverte.
+        void MontrerLesPages(bool commandes, bool repertoire)
+        {
+            PageOuverte = commandes;
+            PageDuRepertoireOuverte = repertoire;
+            if (page != null) page.gameObject.SetActive(commandes);
+            if (pageDuRepertoire != null) pageDuRepertoire.gameObject.SetActive(repertoire);
+            if (panneau != null) panneau.gameObject.SetActive(!commandes && !repertoire);
         }
 
         LigneDeLEcran? LigneSous(Vector2 point, Camera camera)
@@ -573,7 +709,7 @@ namespace Larsen
 
         // Fabrique la toile une seule fois, éteinte tant que la pause est fermée. Aucun EventSystem : la pause lit ses
         // propres entrées. Le voile couvre l'écran ; le panneau, centré, prend la largeur des réglages et la hauteur de
-        // ce qu'il empile : le titre, les quatre lignes (un nom, et pour une ligne de réglage ses flèches et sa phrase,
+        // ce qu'il empile : le titre, les six lignes (un nom, et pour une ligne de réglage ses flèches et sa phrase,
         // aux rangées réservées ; le témoin du temps sur celle du retard), la ligne des touches.
         public void Construire()
         {
@@ -622,6 +758,12 @@ namespace Larsen
                 emplacements = Ecrire("Emplacements", panneau.transform, r.tailleDesPhrases, r.couleurDesPhrases);
                 Reserver(emplacements.gameObject, reglagesDuButin.rangeesDesEmplacements * r.hauteurDUneRangeeDePhrase);
             }
+            if (run != null)
+            {
+                rangeeDesContraintes = Ecrire("Contraintes", panneau.transform, r.tailleDesPhrases, r.couleurDesPhrases);
+                Reserver(rangeeDesContraintes.gameObject, r.hauteurDUneRangeeDePhrase);
+                rangeeDesContraintes.gameObject.SetActive(false);
+            }
             for (int i = 0; i < NOMS.Length; i++)
             {
                 var ligne = (LigneDeLEcran)i;
@@ -648,13 +790,28 @@ namespace Larsen
             page.color = r.couleurDuPanneau;
             var cadreDeLaPage = page.rectTransform;
             cadreDeLaPage.anchorMin = cadreDeLaPage.anchorMax = cadreDeLaPage.pivot = MILIEU;
-            titreDeLaPage = EcrireDansLaPage("Titre de la page", r.margeDeLaPage, r.margeDeLaPage, LargeurInterieure(r), r.hauteurDuTitreDeLaPage, r.tailleDuTitre, r.couleurDuTexte);
+            titreDeLaPage = EcrireDansLaPage(page, "Titre de la page", r.margeDeLaPage, r.margeDeLaPage, LargeurInterieure(r), r.hauteurDuTitreDeLaPage, r.tailleDuTitre, r.couleurDuTexte);
             titreDeLaPage.fontStyle = FontStyle.Bold;
             titreDeLaPage.alignment = TextAnchor.MiddleCenter;
             titreDeLaPage.text = TITRE_DE_LA_PAGE;
-            retourDeLaPage = EcrireDansLaPage("Retour", r.margeDeLaPage, 0, LargeurInterieure(r), r.rangeesDuRetourDeLaPage * r.hauteurDUneRangeeDeLaPage, r.tailleDeLAide, r.couleurDesPhrases);
+            retourDeLaPage = EcrireDansLaPage(page, "Retour", r.margeDeLaPage, 0, LargeurInterieure(r), r.rangeesDuRetourDeLaPage * r.hauteurDUneRangeeDeLaPage, r.tailleDeLAide, r.couleurDesPhrases);
             retourDeLaPage.alignment = TextAnchor.MiddleCenter;
-            MontrerLaPage(PageOuverte);
+
+            // La page du répertoire, opaque et centrée de même, éteinte tant qu'elle n'est pas ouverte. Son titre, son compte
+            // et sa ligne du retour restent ; ses places se refont à chaque ouverture.
+            pageDuRepertoire = Poser<Image>("Page du répertoire", toile.transform);
+            pageDuRepertoire.color = r.couleurDuPanneau;
+            var cadreDuRepertoire = pageDuRepertoire.rectTransform;
+            cadreDuRepertoire.anchorMin = cadreDuRepertoire.anchorMax = cadreDuRepertoire.pivot = MILIEU;
+            titreDuRepertoire = EcrireDansLaPage(pageDuRepertoire, "Titre du répertoire", r.margeDeLaPage, r.margeDeLaPage, LargeurInterieure(r), r.hauteurDuTitreDeLaPage, r.tailleDuTitre, r.couleurDuTexte);
+            titreDuRepertoire.fontStyle = FontStyle.Bold;
+            titreDuRepertoire.alignment = TextAnchor.MiddleCenter;
+            titreDuRepertoire.text = TITRE_DU_REPERTOIRE;
+            compteDuRepertoire = EcrireDansLaPage(pageDuRepertoire, "Compte du répertoire", r.margeDeLaPage, 0, LargeurInterieure(r), r.hauteurDUneRangeeDeLaPage, r.tailleDuTexteDeLaPage, r.couleurDuTexte);
+            compteDuRepertoire.alignment = TextAnchor.MiddleCenter;
+            retourDuRepertoire = EcrireDansLaPage(pageDuRepertoire, "Retour du répertoire", r.margeDeLaPage, 0, LargeurInterieure(r), r.rangeesDuRetourDeLaPage * r.hauteurDUneRangeeDeLaPage, r.tailleDeLAide, r.couleurDesPhrases);
+            retourDuRepertoire.alignment = TextAnchor.MiddleCenter;
+            MontrerLesPages(PageOuverte, PageDuRepertoireOuverte);
 
             toile.SetActive(Ouvert);
             Actualiser();
@@ -728,23 +885,161 @@ namespace Larsen
         // texte suivant de sa colonne.
         float EcrireUnTexteDeLaPage(string nom, string contenu, int rangees, float gauche, float haut, float largeur, Color couleur, ReglagesDuTemps r)
         {
-            var texte = EcrireDansLaPage(nom, gauche, haut, largeur, rangees * r.hauteurDUneRangeeDeLaPage, r.tailleDuTexteDeLaPage, couleur);
+            var texte = EcrireDansLaPage(page, nom, gauche, haut, largeur, rangees * r.hauteurDUneRangeeDeLaPage, r.tailleDuTexteDeLaPage, couleur);
             texte.text = contenu;
             textesDeLaPage.Add(texte);
             return haut + rangees * r.hauteurDUneRangeeDeLaPage + r.ecartEntreLesTextesDeLaPage;
         }
 
-        // Un texte de la page, aligné en haut à gauche, son coin haut gauche à `gauche` du bord gauche de la page et `haut`
-        // sous son bord haut, de `largeur` × `hauteur` unités.
-        Text EcrireDansLaPage(string nom, float gauche, float haut, float largeur, float hauteur, int taille, Color couleur)
+        // Un texte de `fond` (une page), aligné en haut à gauche, son coin haut gauche à `gauche` du bord gauche de la page et
+        // `haut` sous son bord haut, de `largeur` × `hauteur` unités.
+        Text EcrireDansLaPage(Image fond, string nom, float gauche, float haut, float largeur, float hauteur, int taille, Color couleur)
         {
-            var texte = Ecrire(nom, page.transform, taille, couleur);
+            var texte = Ecrire(nom, fond.transform, taille, couleur);
             texte.alignment = TextAnchor.UpperLeft;
             var rect = texte.rectTransform;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
             rect.sizeDelta = new Vector2(largeur, hauteur);
             rect.anchoredPosition = new Vector2(gauche, -haut);
             return texte;
+        }
+
+        // La hauteur d'une rangée de la page du répertoire, en unités de la toile : la case, l'écart sous elle, puis les rangées
+        // du nom.
+        static float HauteurDUneRangeeDuRepertoire(ReglagesDuTemps r, ReglagesDuButin b) =>
+            b.coteDUneCaseDuRepertoire + b.ecartSousLaCaseDuRepertoire + b.rangeesDuNomDuRepertoire * r.hauteurDUneRangeeDeLaPage;
+
+        // La hauteur de la page du répertoire pour `rangees` emplacements : ses marges, son titre, les rangées, le compte et la
+        // ligne du retour, chacun à l'écart des réglages. Elle se calcule des réglages et des rangées, jamais du texte mesuré.
+        public static float HauteurDeLaPageDuRepertoire(ReglagesDuTemps r, ReglagesDuButin b, int rangees)
+        {
+            float places = rangees <= 0 ? 0 : rangees * HauteurDUneRangeeDuRepertoire(r, b) + (rangees - 1) * b.ecartEntreLesRangeesDuRepertoire;
+            return r.margeDeLaPage + r.hauteurDuTitreDeLaPage + r.ecartEntreLesTextesDeLaPage + places
+                + r.ecartEntreLesTextesDeLaPage + r.hauteurDUneRangeeDeLaPage
+                + r.ecartEntreLesTextesDeLaPage + r.rangeesDuRetourDeLaPage * r.hauteurDUneRangeeDeLaPage + r.margeDeLaPage;
+        }
+
+        // Refait la page du répertoire : une rangée par emplacement du butin, de haut en bas sous le titre, une case par objet
+        // de l'emplacement, la rangée centrée. Un objet du répertoire de la run a la couleur de sa rareté et son nom dessous ;
+        // un autre, la couleur de l'inconnu et un nom vide. Puis le compte, et la ligne du retour en bas.
+        void RemplirLaPageDuRepertoire(Butin butin)
+        {
+            var r = horloge.reglages;
+            var b = reglagesDuButin;
+            foreach (var ancienne in casesDuRepertoire) Retirer(ancienne);
+            foreach (var ancien in nomsDuRepertoire) Retirer(ancien);
+            casesDuRepertoire.Clear();
+            nomsDuRepertoire.Clear();
+            objetsDuRepertoire.Clear();
+            var connus = new HashSet<string>(run.Repertoire.Select(objet => objet.Nom));
+
+            var rangees = butin.Emplacements.Select(emplacement => butin.Objets.Where(objet => objet.Emplacement == emplacement).ToList()).ToList();
+            float hauteurDeRangee = HauteurDUneRangeeDuRepertoire(r, b);
+            float debut = r.margeDeLaPage + r.hauteurDuTitreDeLaPage + r.ecartEntreLesTextesDeLaPage;
+            float haut = debut;
+            int nombreConnus = 0;
+            foreach (var rangee in rangees)
+            {
+                float largeurDeLaRangee = rangee.Count * b.largeurDUnePlaceDuRepertoire + Mathf.Max(0, rangee.Count - 1) * b.ecartEntreLesPlacesDuRepertoire;
+                float gauche = (r.largeurDeLaPage - largeurDeLaRangee) * MILIEU.x;
+                foreach (var objet in rangee)
+                {
+                    bool connu = connus.Contains(objet.Nom);
+                    if (connu) nombreConnus++;
+                    var carre = Poser<Image>("Case " + objet.Nom, pageDuRepertoire.transform);
+                    carre.raycastTarget = false;
+                    carre.color = connu ? CouleurDeLaRarete(b, objet.Rarete) : b.couleurDUnObjetInconnu;
+                    var cadre = carre.rectTransform;
+                    cadre.anchorMin = cadre.anchorMax = cadre.pivot = new Vector2(0, 1);
+                    cadre.sizeDelta = new Vector2(b.coteDUneCaseDuRepertoire, b.coteDUneCaseDuRepertoire);
+                    cadre.anchoredPosition = new Vector2(gauche + (b.largeurDUnePlaceDuRepertoire - b.coteDUneCaseDuRepertoire) * MILIEU.x, -haut);
+                    var nom = EcrireDansLaPage(pageDuRepertoire, "Nom " + objet.Nom, gauche, haut + b.coteDUneCaseDuRepertoire + b.ecartSousLaCaseDuRepertoire,
+                        b.largeurDUnePlaceDuRepertoire, b.rangeesDuNomDuRepertoire * r.hauteurDUneRangeeDeLaPage, r.tailleDuTexteDeLaPage, r.couleurDesPhrases);
+                    nom.alignment = TextAnchor.UpperCenter;
+                    nom.text = connu ? TextesDuButin.NomALEcran(objet) : "";
+                    objetsDuRepertoire.Add(objet);
+                    casesDuRepertoire.Add(carre);
+                    nomsDuRepertoire.Add(nom);
+                    gauche += b.largeurDUnePlaceDuRepertoire + b.ecartEntreLesPlacesDuRepertoire;
+                }
+                haut += hauteurDeRangee + b.ecartEntreLesRangeesDuRepertoire;
+            }
+
+            // `haut` a compté un écart de trop sous la dernière rangée.
+            float finDesRangees = rangees.Count == 0 ? debut : haut - b.ecartEntreLesRangeesDuRepertoire;
+            float hautDuCompte = finDesRangees + r.ecartEntreLesTextesDeLaPage;
+            float hautDuRetour = hautDuCompte + r.hauteurDUneRangeeDeLaPage + r.ecartEntreLesTextesDeLaPage;
+            compteDuRepertoire.text = string.Format(COMPTE_DU_REPERTOIRE, nombreConnus, objetsDuRepertoire.Count);
+            compteDuRepertoire.rectTransform.anchoredPosition = new Vector2(r.margeDeLaPage, -hautDuCompte);
+            var e = Entrees;
+            retourDuRepertoire.text = RETOUR + EntreesDuTemps.Decrire(e.Valider, e.Clic, e.Ouvrir, e.Reprendre);
+            retourDuRepertoire.rectTransform.anchoredPosition = new Vector2(r.margeDeLaPage, -hautDuRetour);
+            pageDuRepertoire.rectTransform.sizeDelta = new Vector2(r.largeurDeLaPage, HauteurDeLaPageDuRepertoire(r, b, rangees.Count));
+        }
+
+        // La couleur de la rareté d'un objet ; celle d'une case vide si les réglages n'en donnent pas.
+        static Color CouleurDeLaRarete(ReglagesDuButin b, Rarete rarete)
+        {
+            var couleurs = b.couleursDesRaretes;
+            int i = (int)rarete;
+            return couleurs != null && i < couleurs.Length ? couleurs[i] : b.couleurDUneCaseVide;
+        }
+
+        static void Retirer(Component composant)
+        {
+            if (composant == null) return;
+            composant.gameObject.SetActive(false);
+            Detruire(composant.gameObject);
+        }
+
+        // La boîte d'un élément posé depuis le coin haut gauche de sa page : son coin, puis sa taille.
+        static Rect BoiteDeLaPage(RectTransform rect) =>
+            new Rect(rect.anchoredPosition.x, -rect.anchoredPosition.y, rect.sizeDelta.x, rect.sizeDelta.y);
+
+        // Ce qui ne tient pas sur la page du répertoire, sur un écran de `largeur` × `hauteur` pixels (la toile est celle de
+        // `FautesDeLaPage`). La page doit être remplie.
+        public List<string> FautesDeLaPageDuRepertoire(int largeur, int hauteur)
+        {
+            var r = horloge.reglages;
+            var toileALEcran = new Vector2(largeur * r.hauteurDeReference / hauteur, r.hauteurDeReference);
+            var textes = new List<(string nom, float voulue, Rect boite)>();
+            var blocs = new List<(string nom, Rect boite)>();
+            foreach (var texte in new[] { titreDuRepertoire, compteDuRepertoire, retourDuRepertoire }.Concat(nomsDuRepertoire))
+            {
+                if (texte == null) continue;
+                string nom = texte.text.Length > 0 ? texte.text : texte.name;
+                var boite = BoiteDeLaPage(texte.rectTransform);
+                textes.Add((nom, texte.preferredHeight, boite));
+                if (!nomsDuRepertoire.Contains(texte)) blocs.Add((nom, boite));
+            }
+            // Une place est sa case et son nom, d'un seul tenant.
+            for (int i = 0; i < casesDuRepertoire.Count && i < nomsDuRepertoire.Count; i++)
+            {
+                var carre = BoiteDeLaPage(casesDuRepertoire[i].rectTransform);
+                var nom = BoiteDeLaPage(nomsDuRepertoire[i].rectTransform);
+                blocs.Add(("la place de " + TextesDuButin.NomALEcran(objetsDuRepertoire[i]), Rect.MinMaxRect(
+                    Mathf.Min(carre.xMin, nom.xMin), Mathf.Min(carre.yMin, nom.yMin), Mathf.Max(carre.xMax, nom.xMax), Mathf.Max(carre.yMax, nom.yMax))));
+            }
+            var taille = pageDuRepertoire != null ? pageDuRepertoire.rectTransform.sizeDelta : Vector2.zero;
+            return FautesDuRepertoire(taille, toileALEcran, objetsDuRepertoire.Count, textes, blocs);
+        }
+
+        // Les fautes de mise en page du répertoire : celles de toute page, puis un bloc (le titre, une place, le compte, le
+        // retour) qui sort de la page ou en recouvre un autre. Une page sans objet ne prouve rien : c'est une faute.
+        public static List<string> FautesDuRepertoire(Vector2 page, Vector2 toile, int objets, IEnumerable<(string nom, float voulue, Rect boite)> textes,
+            IReadOnlyList<(string nom, Rect boite)> blocs)
+        {
+            var fautes = new List<string>();
+            if (objets == 0) fautes.Add("la page n'a aucun objet : le contrôle ne prouve rien");
+            fautes.AddRange(FautesDeMiseEnPage(page, toile, textes));
+            for (int i = 0; i < blocs.Count; i++)
+            {
+                if (HorsDeLaPage(blocs[i].boite, page)) fautes.Add("« " + blocs[i].nom + " » sort de la page : " + blocs[i].boite + " dans " + page);
+                for (int j = i + 1; j < blocs.Count; j++)
+                    if (SeChevauchent(blocs[i].boite, blocs[j].boite))
+                        fautes.Add("« " + blocs[i].nom + " » et « " + blocs[j].nom + " » se chevauchent : " + blocs[i].boite + " et " + blocs[j].boite);
+            }
+            return fautes;
         }
 
         // Ce qui ne tient pas sur la page, sur un écran de `largeur` × `hauteur` pixels : la toile y mesure la largeur de
@@ -769,20 +1064,34 @@ namespace Larsen
         // unités de la toile. Une page sans commandes ni règles ne prouve rien : c'est une faute.
         public static List<string> Fautes(Vector2 page, Vector2 toile, int textesRemplis, IEnumerable<(string nom, float voulue, Rect boite)> textes)
         {
-            // Le jeu laissé à la mesure des boîtes : une demi-unité de la toile.
-            float JEU = MILIEU.x;
             var fautes = new List<string>();
             if (textesRemplis == 0) fautes.Add("la page n'a ni commande ni règle : le contrôle ne prouve rien");
+            fautes.AddRange(FautesDeMiseEnPage(page, toile, textes));
+            return fautes;
+        }
+
+        // Ce qui ne tient pas à la toile ou à la page, pour toute page : sa taille contre celle de la toile, chaque texte contre
+        // la boîte qu'il se réserve et contre la page.
+        static List<string> FautesDeMiseEnPage(Vector2 page, Vector2 toile, IEnumerable<(string nom, float voulue, Rect boite)> textes)
+        {
+            var fautes = new List<string>();
             if (page.x > toile.x) fautes.Add("la page, large de " + page.x + ", dépasse la toile, large de " + toile.x);
             if (page.y > toile.y) fautes.Add("la page, haute de " + page.y + ", dépasse la toile, haute de " + toile.y);
             foreach (var (nom, voulue, boite) in textes)
             {
                 if (voulue > boite.height + JEU) fautes.Add("« " + nom + " » déborde : il lui faut " + voulue + " unités de haut, il en a " + boite.height);
-                if (boite.xMin < -JEU || boite.yMin < -JEU || boite.xMax > page.x + JEU || boite.yMax > page.y + JEU)
-                    fautes.Add("« " + nom + " » sort de la page : " + boite + " dans " + page);
+                if (HorsDeLaPage(boite, page)) fautes.Add("« " + nom + " » sort de la page : " + boite + " dans " + page);
             }
             return fautes;
         }
+
+        // Vrai si `boite`, mesurée depuis le coin haut gauche de la page, dépasse un de ses bords de plus que le jeu.
+        static bool HorsDeLaPage(Rect boite, Vector2 page) =>
+            boite.xMin < -JEU || boite.yMin < -JEU || boite.xMax > page.x + JEU || boite.yMax > page.y + JEU;
+
+        // Vrai si `a` et `b` se recouvrent, dans les deux sens, de plus que le jeu.
+        static bool SeChevauchent(Rect a, Rect b) =>
+            a.xMin < b.xMax - JEU && b.xMin < a.xMax - JEU && a.yMin < b.yMax - JEU && b.yMin < a.yMax - JEU;
 
         static T Poser<T>(string nom, Transform parent) where T : Component
         {
@@ -916,6 +1225,13 @@ namespace Larsen
             string portes = LesEmplacements();
             if (portes.Length > 0) morceaux.Add(portes);
             if (emplacements != null) emplacements.text = portes;
+            string contraintes = run != null ? TextesDesContraintes.RangeeDeLaPause(run.Contraintes) : "";
+            if (contraintes.Length > 0) morceaux.Add(contraintes);
+            if (rangeeDesContraintes != null)
+            {
+                rangeeDesContraintes.text = contraintes;
+                rangeeDesContraintes.gameObject.SetActive(contraintes.Length > 0);
+            }
             for (int i = 0; i < NOMS.Length; i++)
             {
                 var ligne = (LigneDeLEcran)i;

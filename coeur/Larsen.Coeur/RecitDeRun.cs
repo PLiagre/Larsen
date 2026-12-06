@@ -243,7 +243,10 @@ namespace Larsen.Coeur
 
     /// <summary>
     /// Le récit d'une run : sa graine, ses salles nettoyées dans l'ordre, ses haltes, le boss dont la porte a été
-    /// passée, comment elle s'est terminée, et ce qui restait au héros (bourse et équipement) à la fin. <see cref="EpreuveDeLaRun"/> le juge contre le plan.
+    /// passée, comment elle s'est terminée, et ce qui restait au héros (bourse et équipement) à la fin ; puis l'état du
+    /// joueur au départ (son répertoire, ce qu'il gardait), ce que la run a rencontré, ce que le héros portait à la fin
+    /// et ce qu'il en garde ; enfin les victoires du joueur au départ, les contraintes que la run a prises et les poids
+    /// des raretés qu'elle en tient, et le lieu où elle s'est jouée. <see cref="EpreuveDeLaRun"/> le juge contre le plan.
     /// </summary>
     public sealed class RecitDeRun
     {
@@ -270,9 +273,72 @@ namespace Larsen.Coeur
         /// <summary>Le boss dont la porte a été passée ; <c>null</c> tant que la run n'est pas allée au boss.</summary>
         public string? Boss { get; }
 
+        /// <summary>Le répertoire au départ de la run ; <c>null</c> quand le récit ne le dit pas : tout le butin est alors connu.</summary>
+        public IReadOnlyList<Objet>? Repertoire { get; }
+
+        /// <summary>Les objets gardés de la run d'avant, que le héros porte au départ.</summary>
+        public IReadOnlyList<Objet> GardesAuDepart { get; }
+
+        /// <summary>Les objets dressés à un étal hors du répertoire du départ.</summary>
+        public IReadOnlyList<Objet> Rencontres { get; }
+
+        /// <summary>Ce que le héros portait à la fin, avant que la mort le vide ; rien pour une run en cours.</summary>
+        public IReadOnlyList<Objet> PorteALaFin { get; }
+
+        /// <summary>Les objets que le héros garde de cette run.</summary>
+        public IReadOnlyList<Objet> Gardes { get; }
+
+        /// <summary>Les victoires du joueur au départ de la run.</summary>
+        public int VictoiresAuDepart { get; }
+
+        /// <summary>Les noms des contraintes que la run a prises à son départ, dans l'ordre de l'état du joueur.</summary>
+        public IReadOnlyList<string> Contraintes { get; }
+
+        /// <summary>
+        /// Les poids des raretés de la run, rangés par <see cref="Rarete"/> ; <c>null</c> quand le récit ne les dit pas :
+        /// ce sont alors ceux du fichier d'objets.
+        /// </summary>
+        public IReadOnlyList<int>? Poids { get; }
+
+        /// <summary>Le nom du lieu où la run s'est jouée ; <c>null</c> quand le récit ne le dit pas, pour un plan sans lieu.</summary>
+        public string? Lieu { get; }
+
+        /// <summary>Vrai quand la run a vaincu son boss : elle est finie après avoir passé sa porte.</summary>
+        public bool BossVaincu => Fin == FinDeRun.Finie && Boss != null;
+
+        /// <summary>Le récit d'une run sans victoire au départ, sans contrainte, aux poids du fichier d'objets.</summary>
         public RecitDeRun(ulong graine, IReadOnlyList<SalleJouee> salles, IReadOnlyList<HalteJouee> haltes, FinDeRun fin, int serieDeLaMort, string? salleDeLaMort,
-            int bourseFinale, IReadOnlyList<Objet> equipementFinal, string? boss = null)
+            int bourseFinale, IReadOnlyList<Objet> equipementFinal, string? boss = null, IReadOnlyList<Objet>? repertoire = null,
+            IReadOnlyList<Objet>? gardesAuDepart = null, IReadOnlyList<Objet>? rencontres = null, IReadOnlyList<Objet>? porteALaFin = null,
+            IReadOnlyList<Objet>? gardes = null)
+            : this(graine, salles, haltes, fin, serieDeLaMort, salleDeLaMort, bourseFinale, equipementFinal, boss, repertoire, gardesAuDepart, rencontres, porteALaFin,
+                gardes, 0, new string[0], null)
         {
+        }
+
+        /// <summary>
+        /// Le récit d'une run, avec les victoires du joueur au départ, les contraintes prises et les poids des raretés, sans
+        /// lieu nommé.
+        /// </summary>
+        public RecitDeRun(ulong graine, IReadOnlyList<SalleJouee> salles, IReadOnlyList<HalteJouee> haltes, FinDeRun fin, int serieDeLaMort, string? salleDeLaMort,
+            int bourseFinale, IReadOnlyList<Objet> equipementFinal, string? boss, IReadOnlyList<Objet>? repertoire, IReadOnlyList<Objet>? gardesAuDepart,
+            IReadOnlyList<Objet>? rencontres, IReadOnlyList<Objet>? porteALaFin, IReadOnlyList<Objet>? gardes, int victoiresAuDepart, IReadOnlyList<string> contraintes,
+            IReadOnlyList<int>? poids)
+            : this(graine, salles, haltes, fin, serieDeLaMort, salleDeLaMort, bourseFinale, equipementFinal, boss, repertoire, gardesAuDepart, rencontres, porteALaFin,
+                gardes, victoiresAuDepart, contraintes, poids, null)
+        {
+        }
+
+        /// <summary>Le récit d'une run, avec en plus le nom du lieu où elle s'est jouée ; <c>null</c> pour un plan sans lieu.</summary>
+        public RecitDeRun(ulong graine, IReadOnlyList<SalleJouee> salles, IReadOnlyList<HalteJouee> haltes, FinDeRun fin, int serieDeLaMort, string? salleDeLaMort,
+            int bourseFinale, IReadOnlyList<Objet> equipementFinal, string? boss, IReadOnlyList<Objet>? repertoire, IReadOnlyList<Objet>? gardesAuDepart,
+            IReadOnlyList<Objet>? rencontres, IReadOnlyList<Objet>? porteALaFin, IReadOnlyList<Objet>? gardes, int victoiresAuDepart, IReadOnlyList<string> contraintes,
+            IReadOnlyList<int>? poids, string? lieu)
+        {
+            Lieu = lieu;
+            VictoiresAuDepart = victoiresAuDepart;
+            Contraintes = contraintes ?? throw new ArgumentNullException(nameof(contraintes));
+            Poids = poids;
             Graine = graine;
             Salles = salles ?? throw new ArgumentNullException(nameof(salles));
             Haltes = haltes ?? throw new ArgumentNullException(nameof(haltes));
@@ -282,17 +348,32 @@ namespace Larsen.Coeur
             BourseFinale = bourseFinale;
             EquipementFinal = equipementFinal ?? throw new ArgumentNullException(nameof(equipementFinal));
             Boss = boss;
+            Repertoire = repertoire;
+            GardesAuDepart = gardesAuDepart ?? new Objet[0];
+            Rencontres = rencontres ?? new Objet[0];
+            PorteALaFin = porteALaFin ?? new Objet[0];
+            Gardes = gardes ?? new Objet[0];
         }
 
         /// <summary>
         /// Le récit en lignes de texte, dans l'ordre où la run s'est jouée : série par série, chaque salle avec sa
         /// promesse, ce qu'elle a donné, le cuivre et la bourse, puis ses portes et celle qui a été prise ; chaque
         /// halte avec son étal et ses prix, les achats et les reprises, puis ses portes ; le boss après la dernière
-        /// halte, et son issue. Deux récits égaux donnent les mêmes lignes.
+        /// halte, et son issue. Un objet d'étal hors du répertoire du départ est dit « nouveau » ; les objets gardés de la
+        /// run d'avant ouvrent le récit et ceux que la run garde le ferment, seulement quand il y en a. Le lieu de la run
+        /// ouvre le récit quand il a un nom. Deux récits égaux donnent les mêmes lignes.
         /// </summary>
         public IReadOnlyList<string> Lignes()
         {
             var lignes = new List<string>();
+            if (Lieu != null)
+            {
+                lignes.Add($"lieu : {Lieu}");
+            }
+            if (GardesAuDepart.Count > 0)
+            {
+                lignes.Add($"porté au départ, gardé de la run d'avant : {Noms(GardesAuDepart)}");
+            }
             int halte = 0;
             int serie = -1;
             foreach (SalleJouee salle in Salles)
@@ -303,7 +384,7 @@ namespace Larsen.Coeur
                     {
                         while (halte < Haltes.Count && Haltes[halte].ApresSerie < salle.Serie)
                         {
-                            AjouterLaHalte(lignes, Haltes[halte++]);
+                            AjouterLaHalte(lignes, Haltes[halte++], Repertoire);
                         }
                     }
                     serie = salle.Serie;
@@ -313,7 +394,7 @@ namespace Larsen.Coeur
             }
             while (halte < Haltes.Count)
             {
-                AjouterLaHalte(lignes, Haltes[halte++]);
+                AjouterLaHalte(lignes, Haltes[halte++], Repertoire);
             }
             if (Boss != null)
             {
@@ -338,6 +419,10 @@ namespace Larsen.Coeur
                     lignes.Add(Boss != null ? "la run est au boss" : "la run est en cours");
                     break;
             }
+            if (Gardes.Count > 0)
+            {
+                lignes.Add($"gardé pour la run suivante : {Noms(Gardes)}");
+            }
             return lignes;
         }
 
@@ -350,13 +435,14 @@ namespace Larsen.Coeur
             lignes.Add("    portes : " + Portes(salle.Portes, salle.PorteChoisie));
         }
 
-        private static void AjouterLaHalte(List<string> lignes, HalteJouee halte)
+        private static void AjouterLaHalte(List<string> lignes, HalteJouee halte, IReadOnlyList<Objet>? repertoire)
         {
             lignes.Add($"halte après la série {(halte.ApresSerie + 1).ToString(Invariante)}");
             var etal = new List<string>();
             foreach (ObjetDEtal objet in halte.Etal)
             {
-                etal.Add($"{Decrire(objet.Objet)} à {objet.Prix.ToString(Invariante)}");
+                string nouveau = repertoire != null && !NomParmi(repertoire, objet.Objet.Nom) ? " (nouveau)" : "";
+                etal.Add($"{Decrire(objet.Objet)} à {objet.Prix.ToString(Invariante)}{nouveau}");
             }
             lignes.Add("  étal : " + (etal.Count == 0 ? "rien" : string.Join(" ; ", etal)));
             foreach (OperationDEtal operation in halte.Operations)
@@ -377,6 +463,18 @@ namespace Larsen.Coeur
                 textes.Add($"[{(i + 1).ToString(Invariante)}] {portes[i]}");
             }
             return string.Join("  ", textes) + $"  → prise : {(choisie + 1).ToString(Invariante)}";
+        }
+
+        private static bool NomParmi(IReadOnlyList<Objet> objets, string nom)
+        {
+            foreach (Objet objet in objets)
+            {
+                if (objet.Nom == nom)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static string Decrire(Objet objet) => $"{objet.Nom} ({objet.Emplacement}, {Butin.Nom(objet.Rarete)})";

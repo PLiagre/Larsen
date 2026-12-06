@@ -53,7 +53,7 @@ namespace Larsen
         public const string PHRASE_DE_L_ANNEAU = "L'anneau sous le héros bat sur le temps.";
         public const string PHRASE_DE_LA_ZONE = "La zone qui se remplit sous l'ennemi annonce son coup : il tombe quand elle est pleine.";
         public const string PHRASE_HORS_DU_TEMPS = "Hors du temps, rien n'est perdu : le geste part quand même.";
-        public const string PHRASE_DE_LA_VIE = "Vie : un coup reçu éteint un carré. Au dernier, le héros tombe : un geste relance la run, la vie pleine.";
+        public const string PHRASE_DE_LA_VIE = "Vie : chaque coup reçu éteint des carrés. Au dernier, le héros tombe : un geste relance la run, la vie pleine.";
         const string PHRASE_DU_COMBO = "Combo : +1 par geste sur le temps, −{0} par coup reçu. Sans geste juste, les carrés à côté du combo s'éteignent, un par temps ; les {1} éteints, −{2} par temps.";
         const string PHRASE_DES_COUCHES = " À {0} de combo, le morceau gagne une couche.";
         const string PHRASE_DE_L_ULTIME = "Ultime : chaque geste sur le temps ajoute {0} à sa jauge. Pleine ({1}), il peut partir, et elle se vide.";

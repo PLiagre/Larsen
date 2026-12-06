@@ -98,7 +98,9 @@ namespace Larsen.Captures
             if (!porte.Ouverte) throw new InvalidOperationException("la salle nettoyée garde sa porte fermée");
             if (!seuil.Pose || seuil.AuSol == null || !seuil.FormeVisible) throw new InvalidOperationException("la salle nettoyée ne pose aucun objet sur le seuil");
             if (seuil.AuSol.Rarete == Rarete.Commun) throw new InvalidOperationException("le premier objet de la tentative est commun : " + seuil.AuSol.Nom);
-            int formes = seuil.GetComponentsInChildren<MeshRenderer>().Count(r => r.enabled);
+            // Une forme montrée est un enfant actif du seuil : habillée, elle porte son modèle et son socle, qui ne comptent pas
+            // pour d'autres objets.
+            int formes = seuil.transform.Cast<Transform>().Count(t => t.gameObject.activeSelf);
             if (formes != 1) throw new InvalidOperationException(formes + " objets se voient sur le seuil au lieu d'un");
 
             // Le milieu des deux portes, au sol : l'objet attend entre elles.

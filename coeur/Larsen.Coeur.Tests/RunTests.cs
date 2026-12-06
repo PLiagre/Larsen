@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 
@@ -45,10 +46,16 @@ namespace Larsen.Coeur.Tests
         }
 
         // Le récit d'une run qui a battu son boss passe, dans cet ordre, sa dernière salle, la halte qui suit la dernière
-        // série, la porte du boss, le boss, sa défaite et la fin.
+        // série, la porte du boss, le boss, sa défaite et la fin ; la ligne de ce que la run garde, quand elle garde un
+        // objet, vient après la fin et la clôt.
         private static void VerifierLOrdreDuBoss(RecitDeRun recit, PlanDeRun plan, string ou)
         {
             List<string> lignes = recit.Lignes().ToList();
+            if (recit.Gardes.Count > 0)
+            {
+                Assert.That(lignes[lignes.Count - 1], Is.EqualTo("gardé pour la run suivante : " + string.Join(", ", recit.Gardes.Select(o => o.Nom))), ou);
+                lignes.RemoveAt(lignes.Count - 1);
+            }
             var ordre = new[]
             {
                 lignes.FindLastIndex(l => l.StartsWith("  salle ")),
@@ -415,6 +422,7 @@ namespace Larsen.Coeur.Tests
             AllerAuBoss(run);
             Assert.That(run.Bourse.Cuivre, Is.GreaterThan(0), "la bourse est vide avant le boss : le test ne prouve rien");
             Assert.That(run.Equipement.Portes, Is.Not.Empty, "le héros ne porte rien avant le boss : le test ne prouve rien");
+            IReadOnlyList<Objet> porteAvant = run.Equipement.Portes;
 
             run.Mourir();
 
@@ -429,7 +437,13 @@ namespace Larsen.Coeur.Tests
             Assert.That(recit.SalleDeLaMort, Is.Null);
             Assert.That(recit.BourseFinale, Is.EqualTo(0));
             Assert.That(recit.EquipementFinal, Is.Empty);
-            Assert.That(recit.Lignes().Last(), Is.EqualTo($"mort face au boss {BossDEssai} ; bourse 0 ; porté : rien"));
+            // Le fichier d'essai garde un objet : le plus rare de ceux que le héros portait quand il est tombé.
+            Assert.That(PlanDEssai().Garde, Is.EqualTo(1));
+            Objet garde = porteAvant.OrderByDescending(o => o.Rarete).First();
+            Assert.That(recit.Gardes, Is.EqualTo(new[] { garde }));
+            IReadOnlyList<string> lignes = recit.Lignes();
+            Assert.That(lignes[lignes.Count - 2], Is.EqualTo($"mort face au boss {BossDEssai} ; bourse 0 ; porté : rien"));
+            Assert.That(lignes[lignes.Count - 1], Is.EqualTo($"gardé pour la run suivante : {garde.Nom}"));
         }
 
         // Le boss ne déplace pas le hasard : pour une même graine, les douze salles et les deux premières haltes sont les
@@ -460,8 +474,13 @@ namespace Larsen.Coeur.Tests
                 Assert.That(b.Haltes, Has.Count.EqualTo(3), ou);
                 Assert.That(b.Salles, Has.Count.EqualTo(a.Salles.Count).And.Count.EqualTo(12), ou);
 
+                // Les deux runs gardent un objet : la ligne qui le dit clôt chaque récit, après la fin.
                 List<string> lignesSans = a.Lignes().ToList();
                 List<string> lignesAvec = b.Lignes().ToList();
+                Assert.That(lignesSans.Last(), Does.StartWith("gardé pour la run suivante : "), ou);
+                Assert.That(lignesAvec.Last(), Does.StartWith("gardé pour la run suivante : "), ou);
+                lignesSans.RemoveAt(lignesSans.Count - 1);
+                lignesAvec.RemoveAt(lignesAvec.Count - 1);
                 int porte = lignesSans.IndexOf(VersLaFin);
                 Assert.That(porte, Is.EqualTo(lignesSans.Count - 2), $"{ou} : la porte de la fin n'est pas la dernière avant la fin");
                 Assert.That(lignesAvec.Take(porte + 1), Is.EqualTo(lignesSans.Take(porte).Append(VersLaHalte)), $"{ou} : le boss change les douze salles");
@@ -476,6 +495,49 @@ namespace Larsen.Coeur.Tests
                 }
                 Assert.That(b.BourseFinale, Is.EqualTo(b.Haltes[2].BourseEnPartant), $"{ou} : le boss paie du cuivre");
             }
+        }
+
+        // ------------------------------- le récit sans depart ni garde ne bouge pas
+
+        // Le texte d'un fichier sans ses lignes qui s'ouvrent par `mot`.
+        private static string TexteSansLigne(string chemin, string mot) =>
+            string.Join("\n", File.ReadAllLines(chemin)
+                .Where(l => !Regex.IsMatch(l, @"^\s*" + mot + @"(\s|#|$)")));
+
+        [Test]
+        public void LeRecitDUneRunSansDepartNiGardeEstCeluiDAujourdHui()
+        {
+            string coeur = DossierDuCoeur.Racine();
+            string recits = Path.Combine(coeur, "Larsen.Coeur.Tests", "Recits");
+            // Les fichiers du jeu ont leurs lignes `depart` et `garde` : seul l'essai, privé de ces deux lignes, épingle le
+            // récit d'une run qui ne les connaît pas.
+            (string paire, string texteDeLaRun, string texteDesObjets)[] paires =
+            {
+                ("essai", TexteSansLigne(Path.Combine(coeur, "runs", "essai.txt"), PlanDeRun.CleGarde), TexteSansLigne(Path.Combine(coeur, "objets", "essai.txt"), Butin.CleDepart)),
+            };
+
+            int compares = 0;
+            foreach ((string paire, string texteDeLaRun, string texteDesObjets) in paires)
+            {
+                PlanDeRun plan = PlanDeRun.Lire(texteDeLaRun);
+                Butin butin = Butin.Lire(texteDesObjets);
+                for (ulong graine = 1; graine <= 5; graine++)
+                {
+                    string ou = $"paire « {paire} », graine {graine}";
+                    string fichier = Path.Combine(recits, $"{paire}-graine-{graine}.txt");
+                    Assert.That(File.Exists(fichier), $"{ou} : le récit épinglé manque ({fichier})");
+                    string[] epingle = File.ReadAllLines(fichier, new UTF8Encoding(false));
+                    IReadOnlyList<string> recit = JoueurDeRun.Jouer(plan, butin, graine).Lignes();
+                    Assert.That(epingle, Is.Not.Empty, $"{ou} : le récit épinglé est vide");
+                    Assert.That(recit.Count, Is.EqualTo(epingle.Length), $"{ou} : le récit n'a plus le même nombre de lignes");
+                    for (int i = 0; i < epingle.Length; i++)
+                    {
+                        Assert.That(recit[i], Is.EqualTo(epingle[i]), $"{ou}, ligne {i + 1}");
+                    }
+                    compares++;
+                }
+            }
+            Assert.That(compares, Is.EqualTo(5), "cinq récits comparés : une paire, cinq graines");
         }
 
         // ------------------------------- l'épreuve voit un récit faussé
@@ -498,7 +560,8 @@ namespace Larsen.Coeur.Tests
         private static RecitDeRun Avec(RecitDeRun r, IEnumerable<SalleJouee>? salles = null, IEnumerable<HalteJouee>? haltes = null, FinDeRun? fin = null,
             int? bourseFinale = null, IReadOnlyList<Objet>? equipementFinal = null, string? boss = null, bool sansBoss = false) =>
             new RecitDeRun(r.Graine, (salles ?? r.Salles).ToArray(), (haltes ?? r.Haltes).ToArray(), fin ?? r.Fin, r.SerieDeLaMort, r.SalleDeLaMort,
-                bourseFinale ?? r.BourseFinale, equipementFinal ?? r.EquipementFinal, sansBoss ? null : boss ?? r.Boss);
+                bourseFinale ?? r.BourseFinale, equipementFinal ?? r.EquipementFinal, sansBoss ? null : boss ?? r.Boss, r.Repertoire, r.GardesAuDepart, r.Rencontres,
+                r.PorteALaFin, r.Gardes);
 
         private static RecitDeRun AvecLaSalle(RecitDeRun r, int indice, SalleJouee salle) =>
             Avec(r, r.Salles.Select((s, i) => i == indice ? salle : s));
@@ -744,10 +807,22 @@ namespace Larsen.Coeur.Tests
         // ------------------------------- les règles écrites
 
         // Le tableau « Les chiffres de la run » de docs/REGLES.md : les lignes dont la deuxième colonne est une clé entre
-        // accents graves. Une valeur qui est exactement un mot entre accents graves est un nom (le boss) ; toute autre
-        // commence par un nombre (« 4 salles, tirées dans une liste de 6 » donne 4). Une clé écrite deux fois est refusée,
-        // qu'elle soit un nom ou un nombre.
-        private static (Dictionary<string, double> Nombres, Dictionary<string, string> Noms) TableauDesChiffres(string regles)
+        // accents graves. Une valeur qui est exactement un mot entre accents graves est un nom (le boss) ; une valeur
+        // « a / b / c » donne les poids d'une ligne de butin ; toute autre commence par un nombre (« 4 salles, tirées dans
+        // une liste de 6 » donne 4), et le premier mot entre accents graves qui la suit, s'il y en a un, est l'effet d'une
+        // contrainte. Une clé écrite deux fois est refusée, quelle que soit sa valeur.
+        private sealed class Tableau
+        {
+            public Dictionary<string, double> Nombres { get; } = new Dictionary<string, double>();
+
+            public Dictionary<string, string> Noms { get; } = new Dictionary<string, string>();
+
+            public Dictionary<string, string> Poids { get; } = new Dictionary<string, string>();
+
+            public Dictionary<string, string> Effets { get; } = new Dictionary<string, string>();
+        }
+
+        private static Tableau TableauDesChiffres(string regles)
         {
             List<string> lignes = regles.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
             int section = lignes.FindIndex(l => l.TrimEnd() == "## La run");
@@ -755,8 +830,7 @@ namespace Larsen.Coeur.Tests
             int debut = lignes.FindIndex(section, l => l.TrimEnd() == "### Les chiffres de la run");
             Assert.That(debut, Is.GreaterThan(section), "la section « La run » n'a pas de « Les chiffres de la run »");
             int fin = lignes.FindIndex(debut + 1, l => l.StartsWith("#"));
-            var nombres = new Dictionary<string, double>();
-            var noms = new Dictionary<string, string>();
+            var tableau = new Tableau();
             foreach (string ligne in lignes.Skip(debut).Take((fin < 0 ? lignes.Count : fin) - debut))
             {
                 string[] colonnes = ligne.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
@@ -765,18 +839,30 @@ namespace Larsen.Coeur.Tests
                     continue;
                 }
                 string cle = colonnes[1].Trim('`');
-                Assert.That(nombres.ContainsKey(cle) || noms.ContainsKey(cle), Is.False, $"{cle} est écrit deux fois dans le tableau");
+                bool deja = tableau.Nombres.ContainsKey(cle) || tableau.Noms.ContainsKey(cle) || tableau.Poids.ContainsKey(cle);
+                Assert.That(deja, Is.False, $"{cle} est écrit deux fois dans le tableau");
                 Match nom = Regex.Match(colonnes[2], "^`([^`]+)`$");
                 if (nom.Success)
                 {
-                    noms.Add(cle, nom.Groups[1].Value);
+                    tableau.Noms.Add(cle, nom.Groups[1].Value);
+                    continue;
+                }
+                Match poids = Regex.Match(colonnes[2], @"^([0-9]+) / ([0-9]+) / ([0-9]+)$");
+                if (poids.Success)
+                {
+                    tableau.Poids.Add(cle, poids.Value);
                     continue;
                 }
                 Match nombre = Regex.Match(colonnes[2], @"^[0-9]+([,.][0-9]+)?");
                 Assert.That(nombre.Success, $"la valeur « {colonnes[2]} » de {colonnes[1]} ne commence pas par un nombre");
-                nombres.Add(cle, double.Parse(nombre.Value.Replace(',', '.'), CultureInfo.InvariantCulture));
+                tableau.Nombres.Add(cle, double.Parse(nombre.Value.Replace(',', '.'), CultureInfo.InvariantCulture));
+                Match effet = Regex.Match(colonnes[2], "`([^`]+)`");
+                if (effet.Success)
+                {
+                    tableau.Effets.Add(cle, effet.Groups[1].Value);
+                }
             }
-            return (nombres, noms);
+            return tableau;
         }
 
         [Test]
@@ -794,6 +880,19 @@ namespace Larsen.Coeur.Tests
             {
                 attendu[PlanDeRun.ClePrix + " " + Butin.Nom(rarete)] = plan.Prix(rarete);
             }
+            attendu[PlanDeRun.CleGarde] = plan.Garde;
+            var attenduDesEffets = new Dictionary<string, string>();
+            foreach (Contrainte contrainte in plan.Contraintes)
+            {
+                string cle = PlanDeRun.CleContrainte + " " + contrainte.Nom;
+                attendu[cle] = (double)contrainte.Valeur;
+                attenduDesEffets[cle] = Contrainte.NomDeLEffet(contrainte.Effet);
+            }
+            var attenduDesPoids = new Dictionary<string, string>();
+            foreach (LigneDuButin ligne in plan.LignesDuButin)
+            {
+                attenduDesPoids[PlanDeRun.CleButin + " " + ligne.Contraintes.ToString(CultureInfo.InvariantCulture)] = string.Join(" / ", ligne.Poids);
+            }
             string chemin = Path.Combine(DossierDuCoeur.Racine(), "..", "docs", "REGLES.md");
             Assert.That(File.Exists(chemin), $"docs/REGLES.md est introuvable à {chemin}");
 
@@ -803,11 +902,15 @@ namespace Larsen.Coeur.Tests
                 attenduDesNoms[PlanDeRun.CleBoss] = plan.Boss;
             }
 
-            (Dictionary<string, double> nombres, Dictionary<string, string> noms) = TableauDesChiffres(File.ReadAllText(chemin));
+            Tableau tableau = TableauDesChiffres(File.ReadAllText(chemin));
 
-            Assert.That(nombres.Count + noms.Count, Is.GreaterThan(0), "aucune ligne de tableau : le contrôle ne prouve rien");
-            Assert.That(nombres, Is.EquivalentTo(attendu), "le tableau de docs/REGLES.md dit autre chose que coeur/runs/essai.txt");
-            Assert.That(noms, Is.EquivalentTo(attenduDesNoms), "le tableau de docs/REGLES.md ne nomme pas le boss de coeur/runs/essai.txt");
+            Assert.That(tableau.Nombres.Count + tableau.Noms.Count, Is.GreaterThan(0), "aucune ligne de tableau : le contrôle ne prouve rien");
+            Assert.That(plan.Contraintes, Is.Not.Empty, "le fichier d'essai n'a pas de contrainte : le tableau n'en éprouve aucune");
+            Assert.That(plan.LignesDuButin, Is.Not.Empty, "le fichier d'essai n'a pas de ligne de butin : le tableau n'en éprouve aucune");
+            Assert.That(tableau.Nombres, Is.EquivalentTo(attendu), "le tableau de docs/REGLES.md dit autre chose que coeur/runs/essai.txt");
+            Assert.That(tableau.Noms, Is.EquivalentTo(attenduDesNoms), "le tableau de docs/REGLES.md ne nomme pas le boss de coeur/runs/essai.txt");
+            Assert.That(tableau.Effets, Is.EquivalentTo(attenduDesEffets), "le tableau de docs/REGLES.md ne donne pas l'effet de chaque contrainte de coeur/runs/essai.txt");
+            Assert.That(tableau.Poids, Is.EquivalentTo(attenduDesPoids), "le tableau de docs/REGLES.md ne donne pas les lignes de butin de coeur/runs/essai.txt");
         }
 
         [Test]
@@ -815,14 +918,54 @@ namespace Larsen.Coeur.Tests
         {
             const string regles =
                 "## La run\n\n### Les chiffres de la run\n\n| réglage | clé | valeur |\n|---|---|---|\n" +
-                "| salles jouées de la série 1 | `serie 1` | 4 salles, tirées dans une liste de 6 |\n| cuivre par salle nettoyée | `gain salle` | 11 cuivre |\n| boss de la run | `boss` | `autre-boss` |\n\n### Ses preuves\n\n| a | `b` | 9 |\n";
+                "| salles jouées de la série 1 | `serie 1` | 4 salles, tirées dans une liste de 6 |\n| cuivre par salle nettoyée | `gain salle` | 11 cuivre |\n| boss de la run | `boss` | `autre-boss` |\n" +
+                "| vie des ennemis | `contrainte ennemis-endurcis` | 1,25, effet `degats-recus` |\n| poids à une contrainte | `butin 1` | 50 / 40 / 10 |\n\n### Ses preuves\n\n| a | `b` | 9 |\n";
 
-            (Dictionary<string, double> nombres, Dictionary<string, string> noms) = TableauDesChiffres(regles);
+            Tableau tableau = TableauDesChiffres(regles);
 
-            Assert.That(nombres, Is.EquivalentTo(new Dictionary<string, double> { ["serie 1"] = 4, ["gain salle"] = 11 }), "le tableau s'arrête à la sous-section suivante");
-            Assert.That(nombres["gain salle"], Is.Not.EqualTo(PlanDEssai().GainParSalle));
-            Assert.That(noms, Is.EquivalentTo(new Dictionary<string, string> { ["boss"] = "autre-boss" }), "un nom entre accents graves est lu comme un nom");
-            Assert.That(noms["boss"], Is.Not.EqualTo(PlanDEssai().Boss));
+            Assert.That(tableau.Nombres, Is.EquivalentTo(new Dictionary<string, double> { ["serie 1"] = 4, ["gain salle"] = 11, ["contrainte ennemis-endurcis"] = 1.25 }),
+                "le tableau s'arrête à la sous-section suivante");
+            Assert.That(tableau.Nombres["gain salle"], Is.Not.EqualTo(PlanDEssai().GainParSalle));
+            Assert.That(tableau.Noms, Is.EquivalentTo(new Dictionary<string, string> { ["boss"] = "autre-boss" }), "un nom entre accents graves est lu comme un nom");
+            Assert.That(tableau.Noms["boss"], Is.Not.EqualTo(PlanDEssai().Boss));
+            Contrainte endurcis = PlanDEssai().Trouver("ennemis-endurcis")!;
+            Assert.That(tableau.Nombres["contrainte ennemis-endurcis"], Is.Not.EqualTo((double)endurcis.Valeur));
+            Assert.That(tableau.Effets["contrainte ennemis-endurcis"], Is.Not.EqualTo(Contrainte.NomDeLEffet(endurcis.Effet)));
+            Assert.That(tableau.Poids, Is.EquivalentTo(new Dictionary<string, string> { ["butin 1"] = "50 / 40 / 10" }));
+            Assert.That(tableau.Poids["butin 1"], Is.Not.EqualTo(string.Join(" / ", PlanDEssai().LignesDuButin[0].Poids)));
+        }
+    
+        // ------------------------------- le joueur qui tombe
+
+        // Le joueur qui tombe fait les mêmes choix qu'un joueur qui ne tombe pas, jusqu'à sa chute : ses salles nettoyées
+        // sont celles du joueur sans chute, ligne pour ligne. L'échantillon doit compter des chutes en salle et au boss,
+        // et des runs menées au bout.
+        [Test]
+        public void UnJoueurQuiTombeFaitLesChoixDUnJoueurQuiNeTombePasJusquASaChute()
+        {
+            PlanDeRun plan = PlanDEssai();
+            Butin butin = ButinDEssai();
+            int enSalle = 0, auBoss = 0, auBout = 0;
+
+            for (ulong graine = 1; graine <= 300; graine++)
+            {
+                RecitDeRun sansChute = new JoueurDeRun(~graine).Jouer(new Run(plan, butin, graine));
+                RecitDeRun avecChute = new JoueurDeRun(~graine, 8).Jouer(new Run(plan, butin, graine));
+                string ou = $"graine {graine}";
+                Assert.That(EpreuveDeLaRun.Verifier(plan, butin, avecChute), Is.Empty, ou);
+                List<string> attendues = new RecitDeRun(sansChute.Graine, sansChute.Salles.Take(avecChute.Salles.Count).ToArray(), sansChute.Haltes.Take(avecChute.Haltes.Count).ToArray(),
+                    FinDeRun.EnCours, -1, null, 0, new Objet[0]).Lignes().ToList();
+                List<string> jouees = new RecitDeRun(avecChute.Graine, avecChute.Salles.ToArray(), avecChute.Haltes.ToArray(), FinDeRun.EnCours, -1, null, 0, new Objet[0]).Lignes().ToList();
+                Assert.That(jouees, Is.EqualTo(attendues), ou);
+                enSalle += avecChute.Fin == FinDeRun.Morte && avecChute.SalleDeLaMort != null ? 1 : 0;
+                auBoss += avecChute.Fin == FinDeRun.Morte && avecChute.SalleDeLaMort == null ? 1 : 0;
+                auBout += avecChute.Fin == FinDeRun.Finie ? 1 : 0;
+            }
+            Assert.That(enSalle, Is.GreaterThan(0), "aucune chute en salle");
+            Assert.That(auBoss, Is.GreaterThan(0), "aucune chute au boss");
+            Assert.That(auBout, Is.GreaterThan(0), "aucune run menée au bout");
+            Assert.Throws<ArgumentOutOfRangeException>(() => new JoueurDeRun(1, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new JoueurDeRun(1, -2));
         }
     }
 }

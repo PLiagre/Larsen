@@ -34,7 +34,10 @@ namespace Larsen.Coeur
         private const long TempsAuPlus = 10_000_000;
 
         /// <summary>Le combat de démonstration : le joueur blesse de <see cref="DegatsParTemps"/> points à chaque temps.</summary>
-        public static RecitDuBoss Jouer(PlanDuBoss plan, int tempsParMesure) => Mener(plan, tempsParMesure, 0, DegatsParTemps);
+        public static RecitDuBoss Jouer(PlanDuBoss plan, int tempsParMesure) => Jouer(plan, tempsParMesure, 1m);
+
+        /// <summary>Le même combat contre un boss dont chaque phase part avec sa vie fois <paramref name="facteurDeVie"/> (1 ou plus).</summary>
+        public static RecitDuBoss Jouer(PlanDuBoss plan, int tempsParMesure, decimal facteurDeVie) => Mener(plan, tempsParMesure, 0, DegatsParTemps, facteurDeVie);
 
         /// <summary>
         /// Le combat de longue haleine : dans chaque phase, le joueur ne blesse pas pendant <paramref name="cycles"/> cycles
@@ -47,10 +50,10 @@ namespace Larsen.Coeur
             {
                 throw new ArgumentOutOfRangeException(nameof(cycles), cycles, "un nombre de cycles est positif ou nul");
             }
-            return Mener(plan, tempsParMesure, cycles, coup);
+            return Mener(plan, tempsParMesure, cycles, coup, 1m);
         }
 
-        private static RecitDuBoss Mener(PlanDuBoss plan, int tempsParMesure, int cyclesSansBlesser, int coup)
+        private static RecitDuBoss Mener(PlanDuBoss plan, int tempsParMesure, int cyclesSansBlesser, int coup, decimal facteurDeVie)
         {
             if (plan == null)
             {
@@ -65,7 +68,7 @@ namespace Larsen.Coeur
                 throw new ArgumentOutOfRangeException(nameof(coup), coup, "le joueur blesse d'au moins un point");
             }
 
-            var combat = new CombatDuBoss(plan);
+            var combat = new CombatDuBoss(plan, facteurDeVie);
             int section = 0;
             long debutDeLaSection = 0;
             long changement = -1;

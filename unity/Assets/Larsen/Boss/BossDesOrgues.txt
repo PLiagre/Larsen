@@ -1,0 +1,20 @@
+# Le boss des Orgues, le sonneur : quatre phases, une par section de son morceau (MorceauDuSonneur.asset), et trois
+# attaques, battant, volée et glas ; leur forme vit dans ReglagesDuSonneur.asset, sous le même nom. Ses chiffres sont
+# à revoir manette en main ; docs/REGLES.md, « Le boss », les redit.
+
+# « attaque <nom> annonce <temps> » : les temps entiers dont l'attaque s'annonce avant de frapper. Leur forme vit dans
+# les réglages du boss, sous le même nom.
+attaque battant annonce 2
+attaque volee annonce 2
+attaque glas annonce 4
+
+# Un coup renvoyé retire ces points au boss, et l'étourdit tant de temps.
+renvoi 40
+etourdissement 2
+
+# « phase <section> vie <points> cycle <temps> : <attaque>@<temps du cycle> … », dans l'ordre où elles se
+# jouent ; la dernière est le final. Le temps 0 du cycle est le premier temps de la mesure où la section commence.
+phase couplet vie 300 cycle 8 : battant@3 glas@7
+phase refrain vie 350 cycle 8 : battant@1 volee@3 battant@5 glas@7
+phase pont vie 250 cycle 4 : volee@1 battant@3
+phase final vie 400 cycle 8 : battant@1 volee@2 battant@3 glas@5 volee@6 battant@7

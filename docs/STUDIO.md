@@ -45,7 +45,10 @@ intégré avant fusion :
    - lance les contrôles déterministes (`python -m outils.assets.verifier`) :
      budget triangles, échelle en mètres, pivot au sol (`Z = 0`), dépliage
      UV, **garde couleur danger ennemi**, audio 48 kHz sans saturation ni
-     clics, dérive tempo ≤ 15 ms, licence commerciale et provenance Steam ;
+     clics, dérive tempo ≤ 15 ms, licence commerciale et provenance Steam.
+     Sans le contenu Git LFS (le checkout de la CI), un WAV n'est qu'un
+     pointeur : il est déclaré « NON VÉRIFIÉ », sans faute, et c'est ici, sur
+     le PC, qu'il est mesuré ; un pointeur mal formé reste une faute ;
    - lance `Larsen.IntegrationStudio.Integrer` (Unity batchmode) qui génère
      les `.meta`, **convertit automatiquement les matières FBX en
      `Universal Render Pipeline/Lit`** (aucun shader rose, et toutes les
@@ -75,8 +78,17 @@ intégré avant fusion :
    `echec_controle` PC, un `retouche_cto` du CTO ou un commentaire du
    propriétaire sur la PR, Neon **reprend sa même conversation**
    (`agy --conversation <id>`) pour corriger la recette (jusqu'à
-   `corrections_max`, sinon l'asset passe en `bloque` pour le propriétaire). La
-   parole du propriétaire sur une PR passe toujours devant.
+   `corrections_max`, sinon l'asset passe en `bloque`). La parole du
+   propriétaire sur une PR passe toujours devant, mais rien ne l'attend.
+6. **Un asset bloqué passe au CTO** — quand Neon s'arrête, que les
+   corrections sont épuisées ou que la validation échoue deux fois, le CTO
+   (Fable, lecture seule) décide au tour suivant : `relancer` avec une
+   consigne pour Neon (au plus `deblocages_max` fois, le compte de corrections
+   repart de zéro), `attendre` que le code du jeu soit réparé (il regarde de
+   nouveau six heures plus tard), ou `abandonner` (issue et PR fermées). Avant
+   chaque passage, la branche de l'asset reprend `master` : une réparation du
+   jeu atteint les tests Unity que le PC joue. Un asset bloqué occupe sa place
+   dans `en_attente_max`, pour que l'audit n'en ouvre pas d'autres.
 
 ---
 
@@ -175,6 +187,9 @@ l'environnement via `py -m atelier studio-veille`.
 - **Mettre en pause la chaîne secondaire seule** : dans GitHub → Settings →
   Variables → Actions, poser `STUDIO_ACTIF = non` (ou `actif = false` dans
   `[studio]` d'`atelier.toml`). La chaîne de code continue normalement.
+- **Tout mettre en pause** : la fenêtre `pc\Disponibilite.cmd` bascule
+  `CHAINE_ACTIVE`, `STUDIO_ACTIF` et `PC_ACTIF`, une par une ou toutes
+  ensemble.
 - **Lancer un audit ou un asset précis à la main** :
   ```bash
   python3 -m atelier studio --auditer
