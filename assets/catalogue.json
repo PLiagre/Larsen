@@ -106,6 +106,19 @@
       "outil": "blender"
     },
     {
+      "id": "objet-oeil-du-haut-parleur",
+      "categorie": "3d",
+      "slot": "objet:oeil-du-haut-parleur",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/objets/oeil-du-haut-parleur/objet-oeil-du-haut-parleur.fbx",
+        "unity/Assets/Larsen/Assets/3d/objets/oeil-du-haut-parleur/objet-oeil-du-haut-parleur.blend"
+      ],
+      "recette": "assets/recettes/objet-oeil-du-haut-parleur",
+      "outil": "blender"
+    },
+    {
       "id": "sfx-dash",
       "categorie": "son",
       "slot": "sfx:dash",
