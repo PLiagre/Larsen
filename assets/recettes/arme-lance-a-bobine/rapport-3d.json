@@ -1,0 +1,72 @@
+{
+  "triangles": 3238,
+  "sommets": 1791,
+  "maillages": 7,
+  "dimensions_m": [
+    0.349,
+    0.1983,
+    1.15
+  ],
+  "pivot_z_min_m": 0.0,
+  "uv_present": true,
+  "materiaux": [
+    {
+      "nom": "LanceBobine_AcierFroid",
+      "couleur_rgb": [
+        0.34,
+        0.4,
+        0.47
+      ]
+    },
+    {
+      "nom": "LanceBobine_BobinePatinee",
+      "couleur_rgb": [
+        0.34,
+        0.29,
+        0.23
+      ]
+    },
+    {
+      "nom": "LanceBobine_CuirLaniere",
+      "couleur_rgb": [
+        0.15,
+        0.13,
+        0.12
+      ]
+    },
+    {
+      "nom": "LanceBobine_FerSombre",
+      "couleur_rgb": [
+        0.13,
+        0.16,
+        0.2
+      ]
+    },
+    {
+      "nom": "LanceBobine_IsolantArdoise",
+      "couleur_rgb": [
+        0.17,
+        0.22,
+        0.29
+      ]
+    },
+    {
+      "nom": "LanceBobine_LueurElectrique",
+      "couleur_rgb": [
+        0.3,
+        0.62,
+        1.0
+      ]
+    },
+    {
+      "nom": "LanceBobine_TranchantClair",
+      "couleur_rgb": [
+        0.58,
+        0.65,
+        0.74
+      ]
+    }
+  ],
+  "os": 0,
+  "animations": []
+}
