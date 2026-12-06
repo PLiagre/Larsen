@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Larsen.Coeur;
 using UnityEngine;
 
 namespace Larsen
@@ -21,6 +22,11 @@ namespace Larsen
     //     dash (qu'elle coupe) : élan, coup, récupération, puis Libre. Le héros reste planté pendant l'élan et le coup ;
     //     il ne touche que pendant le coup, chaque cible une fois par attaque. Elle est refusée pendant l'élan et le
     //     coup d'une attaque, d'une spéciale ou d'un ultime, pendant la parade et sa récupération.
+    //   - L'attaque est celle de l'arme portée (`Genre`, `Arme`) : les durées, la portée, le demi-angle et les dégâts de
+    //     son genre, ou ceux du réglage sans genre. Elle se fige à sa pression (`AttaqueEnCours`) : changer d'arme en plein
+    //     coup ne change pas ce coup. Une attaque qui n'enchaîne pas (la masse) garde le héros planté pendant sa
+    //     récupération : ni l'attaque ni la spéciale ne la coupent, un mouvement ne l'abrège pas ; le dash, la parade et
+    //     l'ultime en sortent.
     //   - La spéciale, plus lente et plus large, part de Libre, de la récupération de l'attaque ou de l'ultime, ou du dash
     //     (qu'elle coupe) : son élan, son coup, sa récupération, puis Libre. Le héros reste planté pendant les trois.
     //     Elle est refusée là où l'attaque l'est, et pendant sa propre récupération : elle ne s'enchaîne pas sur
@@ -36,14 +42,15 @@ namespace Larsen
     //   - L'ultime ne part que chargé à plein (`UltimePret`), et se vide en partant. Il part alors de tout état, et
     //     coupe ce qu'il interrompt, sauf d'un ultime : pendant son élan et son coup, rien ne part et rien ne le coupe.
     //     Son coup touche tout ce qui est dans son rayon, chaque cible une fois.
-    //   - Un mouvement pendant la récupération de l'attaque ou de l'ultime rend la main aussitôt ; pas pendant celle de
-    //     la spéciale.
+    //   - Un mouvement pendant la récupération de l'attaque (si elle enchaîne) ou de l'ultime rend la main aussitôt ; pas
+    //     pendant celle de la spéciale.
     // La charge de l'ultime monte d'un cran par appel de `Charger` (un geste sur le temps), sans dépasser la charge qu'il
     // faut (`ChargeQuIlFaut`).
     // Les effets de l'équipement (`Effets`, déjà bornés par le cœur) s'ajoutent aux réglages : la distance du dash, figée
     // à sa pression et parcourue dans la même durée ; des crans en moins sur la charge qu'il faut à l'ultime, qui ne
     // descend jamais sous un cran. Changer d'effets ne retire rien à une charge déjà acquise : une charge qui atteint ce
-    // qu'il faut rend l'ultime prêt. Sans effet, chaque chiffre est celui du réglage.
+    // qu'il faut rend l'ultime prêt. L'effet de dégâts s'ajoute à ceux de l'attaque, figé à sa pression comme elle. Sans
+    // effet et sans genre, chaque chiffre est celui du réglage.
     // Le temps qui dépasse une phase passe à la suivante : un long pas ne fait durer aucune phase. Toutes les
     // durées et la charge viennent du réglage.
     public sealed class Heros
@@ -54,9 +61,22 @@ namespace Larsen
         Vector2 directionDuDash;
         // La distance du dash en cours, figée à sa pression : le réglage plus l'effet porté alors.
         float distanceDuDashEnCours;
+        // L'attaque en cours et l'effet de dégâts porté, figés à sa pression.
+        AttaqueDuHeros attaqueEnCours;
+        float degatsAjoutesEnCours;
 
         // Ce que l'équipement ajoute aux gestes ; aucun effet tant que personne n'en pose.
         public EffetsDuButin Effets { get; set; } = EffetsDuButin.Aucun;
+        // Le genre de l'arme portée ; nul sans arme, ou avec une arme sans genre, tant que personne n'en pose.
+        public GenreDArme Genre { get; set; }
+        // L'attaque d'une pression maintenant : celle du genre porté, celle du réglage sans genre.
+        public AttaqueDuHeros Arme => AttaqueDuHeros.De(reglage, Genre);
+        // L'attaque en cours, figée à sa pression, pendant son élan, son coup et sa récupération ; hors d'une attaque,
+        // celle d'une pression maintenant.
+        public AttaqueDuHeros AttaqueEnCours => EnAttaque ? attaqueEnCours : Arme;
+        // Les dégâts du coup de l'attaque, hors bonus du temps : ceux de l'attaque plus l'effet de dégâts porté, figés à la
+        // pression pendant l'attaque ; hors d'une attaque, ceux d'une pression maintenant.
+        public float DegatsDeLAttaque => EnAttaque ? attaqueEnCours.degats + degatsAjoutesEnCours : Arme.degats + Effets.degats;
         // La distance d'un dash pressé maintenant : le réglage plus l'effet porté.
         public float DistanceDuDash => reglage.distanceDuDash + Effets.dash;
         // La charge qu'il faut à l'ultime : le réglage moins les crans de l'effet porté, jamais sous un cran ; 0 si le réglage
@@ -116,12 +136,14 @@ namespace Larsen
             switch (action)
             {
                 case ActionDuHeros.Attaque:
-                    if (EnCoup || EnParade) return false;
+                    if (EnCoup || EnParade || EnRecuperationPlantee) return false;
                     Viser(visee);
+                    attaqueEnCours = Arme;
+                    degatsAjoutesEnCours = Effets.degats;
                     Frapper(EtatDuHeros.Elan);
                     return true;
                 case ActionDuHeros.Speciale:
-                    if (EnCoup || EnParade || Etat == EtatDuHeros.RecuperationDeLaSpeciale) return false;
+                    if (EnCoup || EnParade || EnRecuperationPlantee || Etat == EtatDuHeros.RecuperationDeLaSpeciale) return false;
                     Viser(visee);
                     Frapper(EtatDuHeros.ElanDeLaSpeciale);
                     return true;
@@ -159,13 +181,13 @@ namespace Larsen
                         dt = 0;
                         break;
                     case EtatDuHeros.Elan:
-                        dt = Ecouler(dt, reglage.dureeDeLElan, EtatDuHeros.Coup);
+                        dt = Ecouler(dt, attaqueEnCours.elan, EtatDuHeros.Coup);
                         break;
                     case EtatDuHeros.Coup:
-                        dt = Ecouler(dt, reglage.dureeDuCoup, EtatDuHeros.Recuperation);
+                        dt = Ecouler(dt, attaqueEnCours.coup, EtatDuHeros.Recuperation);
                         break;
                     case EtatDuHeros.Recuperation:
-                        dt = Ecouler(dt, reglage.dureeDeLaRecuperation, EtatDuHeros.Libre);
+                        dt = Ecouler(dt, attaqueEnCours.recuperation, EtatDuHeros.Libre);
                         break;
                     case EtatDuHeros.Dash:
                         float pas = Mathf.Min(dt, reglage.dureeDuDash - TempsDansLEtat);
@@ -220,8 +242,14 @@ namespace Larsen
         bool EnCoup => Etat == EtatDuHeros.Elan || Etat == EtatDuHeros.Coup
             || Etat == EtatDuHeros.ElanDeLaSpeciale || Etat == EtatDuHeros.CoupDeLaSpeciale || EnUltime;
 
-        // Les récupérations qu'un mouvement abrège : celle de l'attaque et celle de l'ultime.
-        bool RendLaMainAuMouvement => Etat == EtatDuHeros.Recuperation || Etat == EtatDuHeros.RecuperationDeLUltime;
+        // L'élan, le coup ou la récupération de l'attaque : l'attaque figée à sa pression y joue.
+        bool EnAttaque => Etat == EtatDuHeros.Elan || Etat == EtatDuHeros.Coup || Etat == EtatDuHeros.Recuperation;
+
+        // La récupération d'une attaque qui n'enchaîne pas : ni attaque ni spéciale n'en part, aucun mouvement ne l'abrège.
+        bool EnRecuperationPlantee => Etat == EtatDuHeros.Recuperation && !attaqueEnCours.enchaine;
+
+        // Les récupérations qu'un mouvement abrège : celle d'une attaque qui enchaîne et celle de l'ultime.
+        bool RendLaMainAuMouvement => (Etat == EtatDuHeros.Recuperation && attaqueEnCours.enchaine) || Etat == EtatDuHeros.RecuperationDeLUltime;
 
         void Viser(Vector2 visee)
         {
@@ -252,7 +280,7 @@ namespace Larsen
 
         void Entrer(EtatDuHeros etat)
         {
-            if ((etat == EtatDuHeros.Recuperation || etat == EtatDuHeros.RecuperationDeLUltime) && Bouge) etat = EtatDuHeros.Libre;
+            if (((etat == EtatDuHeros.Recuperation && attaqueEnCours.enchaine) || etat == EtatDuHeros.RecuperationDeLUltime) && Bouge) etat = EtatDuHeros.Libre;
             if (etat == EtatDuHeros.Libre && Bouge) Regard = direction.normalized;
             Etat = etat;
             TempsDansLEtat = 0;

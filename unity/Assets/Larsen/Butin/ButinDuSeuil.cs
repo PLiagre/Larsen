@@ -134,6 +134,12 @@ namespace Larsen
             Equiper();
         }
 
+        // Le seul geste du seuil, pour le contrôle de la manette : équiper, par l'action que `Actualiser` lit. Aucun sans
+        // héros.
+        public GesteDuJoueur[] Gestes => heros != null
+            ? new[] { new GesteDuJoueur("équiper l'objet du seuil", heros.Entrees.Equiper) }
+            : new GesteDuJoueur[0];
+
         // Échange ce qui est au sol avec ce que porte son emplacement, si le héros est à portée. Vrai si l'échange a lieu.
         public bool Equiper()
         {
@@ -196,8 +202,8 @@ namespace Larsen
         }
 
         // La note d'une rareté, fabriquée une fois à la fréquence de la sortie audio. Sans morceau qui joue, ou hors du jeu
-        // lancé, elle se compte sans s'entendre.
-        void Sonner(Rarete rarete)
+        // lancé, elle se compte sans s'entendre. L'étal de la halte la fait sonner aussi : la même note qu'au seuil.
+        public void Sonner(Rarete rarete)
         {
             NotesJouees++;
             DerniereNote = rarete;

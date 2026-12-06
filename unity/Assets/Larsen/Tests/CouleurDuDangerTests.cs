@@ -16,7 +16,9 @@ namespace Larsen.Tests
     // La couleur du danger ne sert qu'aux attaques ennemies : rien d'autre à l'écran ne tombe dans sa famille de
     // teintes. Le parcours lit toutes les couleurs que l'écran peut montrer (matières, réglages, première scène,
     // jauge de vie, compteur du combo, panneau des commandes et repères au bord fabriqués, mots compris), hors la matière du danger
-    // elle-même, et une palette qui en contient une est une faute.
+    // elle-même, et une palette qui en contient une est une faute. Il parcourt aussi les réglages du boss (les trois couleurs
+    // de sa barre) ; la barre du boss fabriquée, pleine puis entamée, est jugée par la même fonction dans
+    // `PlaceDeLaBarreDuBossTests`, où un boss est engagé.
     // L'auto-test prouve que le contrôle sait échouer : une palette rouge est refusée, une palette froide passe.
     public class CouleurDuDangerTests
     {
@@ -43,6 +45,9 @@ namespace Larsen.Tests
             SalleEnSceneTests.CHEMIN_DES_REGLAGES,
             ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES,
             RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN,
+            PlaceDeLaBarreDuBossTests.CHEMIN_DES_REGLAGES_DU_BOSS,
+            ReglagesDeLAmbianceTests.CHEMIN_DES_REGLAGES,
+            AmbianceDesOrguesTests.CHEMIN,
         };
 
         // Vrai quand `couleur` se lit comme `danger` : teinte voisine (distance circulaire), assez saturée, assez claire.
@@ -59,7 +64,7 @@ namespace Larsen.Tests
 
         // Une faute par couleur de la famille du danger, avec son origine et sa valeur ; une seule faute si rien n'a
         // été lu, car un parcours vide ne prouve rien.
-        static List<string> Fautes(IEnumerable<(string ou, Color couleur)> couleurs, Color danger)
+        public static List<string> Fautes(IEnumerable<(string ou, Color couleur)> couleurs, Color danger)
         {
             var lues = couleurs.ToList();
             if (lues.Count == 0) return new List<string> { "aucune couleur lue : le parcours ne prouve rien" };
@@ -80,7 +85,7 @@ namespace Larsen.Tests
             return danger;
         }
 
-        static Color CouleurDuDanger() => LeDanger().GetColor("_BaseColor");
+        public static Color CouleurDuDanger() => LeDanger().GetColor("_BaseColor");
 
         // Les couleurs qu'une matière peut montrer : la base, la teinte, et l'émission si elle est allumée.
         static IEnumerable<(string ou, Color couleur)> CouleursDeLaMatiere(string ou, Material matiere)
@@ -119,17 +124,29 @@ namespace Larsen.Tests
             scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<T>(true)).ToArray();
 
         // Les champs publics de type `Color`, ou tableau de `Color` (une couleur par rareté), d'un asset de réglage, lus par
-        // réflexion : un champ ajouté plus tard entre tout seul.
-        static IEnumerable<(string ou, Color couleur)> CouleursDuReglage(string chemin)
+        // réflexion : un champ ajouté plus tard entre tout seul. Un champ d'une classe sérialisable du jeu (une ambiance) est
+        // lu de même, ses couleurs nommées « <champ> <couleur> ».
+        public static IEnumerable<(string ou, Color couleur)> CouleursDuReglage(string chemin)
         {
             var reglage = AssetDatabase.LoadMainAssetAtPath(chemin);
             Assert.That(reglage, Is.Not.Null, "le réglage n'est pas à " + chemin);
-            foreach (var champ in reglage.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
+            return CouleursDesChamps(chemin, reglage);
+        }
+
+        static IEnumerable<(string ou, Color couleur)> CouleursDesChamps(string ou, object objet)
+        {
+            foreach (var champ in objet.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
             {
-                if (champ.FieldType == typeof(Color)) yield return (chemin + " " + champ.Name, (Color)champ.GetValue(reglage));
-                if (champ.FieldType != typeof(Color[])) continue;
-                var tableau = (Color[])champ.GetValue(reglage) ?? new Color[0];
-                for (int i = 0; i < tableau.Length; i++) yield return (chemin + " " + champ.Name + "[" + i + "]", tableau[i]);
+                var valeur = champ.GetValue(objet);
+                if (champ.FieldType == typeof(Color)) yield return (ou + " " + champ.Name, (Color)valeur);
+                else if (champ.FieldType == typeof(Color[]))
+                {
+                    var tableau = (Color[])valeur ?? new Color[0];
+                    for (int i = 0; i < tableau.Length; i++) yield return (ou + " " + champ.Name + "[" + i + "]", tableau[i]);
+                }
+                else if (valeur != null && champ.FieldType.IsClass && champ.FieldType.IsSerializable && champ.FieldType.Namespace == typeof(ReglagesDeLAmbiance).Namespace
+                         && !typeof(Object).IsAssignableFrom(champ.FieldType))
+                    foreach (var c in CouleursDesChamps(ou + " " + champ.Name, valeur)) yield return c;
             }
         }
 
@@ -391,6 +408,63 @@ namespace Larsen.Tests
             return lues;
         }
 
+        // Le socle que l'habilleur du Studio pose sous un objet du butin qui a son modèle, fabriqué une fois par rareté, de la
+        // couleur que le seuil lui donne : sa teinte et les couleurs de sa matière (celle de la forme du seuil, ici aucune).
+        static IEnumerable<(string ou, Color couleur)> CouleursDuSocle()
+        {
+            var lues = new List<(string ou, Color couleur)>();
+            var butin = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            Assert.That(butin, Is.Not.Null, "les réglages du butin ne sont pas à " + ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            var couleurs = butin.couleursDesRaretes ?? new Color[0];
+            for (int i = 0; i < couleurs.Length; i++) lues.AddRange(CouleursDUnSocle("socle d'un objet de rareté " + i, couleurs[i]));
+            return lues;
+        }
+
+        static List<(string ou, Color couleur)> CouleursDUnSocle(string ou, Color couleur)
+        {
+            var lues = new List<(string ou, Color couleur)>();
+            var butin = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            var forme = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            forme.transform.position = new Vector3(300, 0.5f, -300);
+            var modele = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            modele.transform.position = new Vector3(310, 0, -300);
+            try
+            {
+                Assert.That(HabilleurStudio.HabillerObjet(forme, modele, couleur, butin, ReglagesDuDecorTests.ReglagesLivres()), Is.Not.Null, "aucun modèle posé : le socle ne serait pas lu");
+                var socle = forme.transform.Find(HabilleurStudio.NOM_SOCLE);
+                Assert.That(socle, Is.Not.Null, "aucun socle fabriqué : sa couleur ne serait pas lue");
+                var rendu = socle.GetComponent<MeshRenderer>();
+                var bloc = new MaterialPropertyBlock();
+                rendu.GetPropertyBlock(bloc);
+                lues.Add((ou + " fabriqué, teinte", bloc.GetColor("_BaseColor")));
+                foreach (var matiere in rendu.sharedMaterials)
+                    if (matiere != null) lues.AddRange(CouleursDeLaMatiere(ou + " fabriqué, matière " + matiere.name, matiere));
+            }
+            finally
+            {
+                Object.DestroyImmediate(modele);
+                Object.DestroyImmediate(forme);
+            }
+            return lues;
+        }
+
+        // Les matières des modèles d'objets, d'armes et de décor que le catalogue livré du Studio range : ce que l'habilleur
+        // pose sur le seuil, l'étal et autour de l'arène.
+        static IEnumerable<(string ou, Color couleur)> CouleursDesModelesDuCatalogue()
+        {
+            var catalogue = AssetDatabase.LoadAssetAtPath<CatalogueDesAssetsStudio>(CatalogueDesAssetsStudio.CHEMIN_ASSET);
+            Assert.That(catalogue, Is.Not.Null, "le catalogue du Studio n'est pas à " + CatalogueDesAssetsStudio.CHEMIN_ASSET);
+            foreach (var entree in catalogue.objets ?? new List<EntreeObjetStudio>())
+            {
+                if (entree.modele == null) continue;
+                foreach (var rendu in entree.modele.GetComponentsInChildren<Renderer>(true))
+                    foreach (var matiere in rendu.sharedMaterials)
+                        if (matiere != null)
+                            foreach (var c in CouleursDeLaMatiere("modèle du Studio " + entree.cle + " : " + rendu.name + " matière " + matiere.name, matiere))
+                                yield return c;
+            }
+        }
+
         // Les panneaux posés dans la scène : on lit les couleurs que leur donnent les réglages du héros qu'ils suivent.
         static IEnumerable<(string ou, Color couleur)> CouleursDesPanneauxDeLaScene(Scene scene)
         {
@@ -459,7 +533,26 @@ namespace Larsen.Tests
             lues.AddRange(CouleursDesMotsDesPortes());
             lues.AddRange(CouleursDeLEcranDeFin());
             lues.AddRange(CouleursDuMannequin());
+            lues.AddRange(CouleursDuSocle());
+            lues.AddRange(CouleursDesModelesDuCatalogue());
             return lues;
+        }
+
+        // Ce que le butin du Studio pose ne prend jamais la couleur du danger : le socle fabriqué pour chaque rareté, et les
+        // matières des modèles d'objets, d'armes et de décor du catalogue livré. Un socle teint de rouge serait vu.
+        [Test]
+        public void LeSocleEtLesModelesDuStudioNeSontPasDeLaFamilleDuDanger()
+        {
+            var butin = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            var socles = CouleursDuSocle().ToList();
+            Assert.That(socles.Count(c => c.ou.EndsWith("teinte")), Is.EqualTo(butin.couleursDesRaretes.Length), "un socle par rareté n'est pas lu : le contrôle ne prouve rien");
+            var modeles = CouleursDesModelesDuCatalogue().ToList();
+            Assert.That(modeles, Is.Not.Empty, "aucune matière lue sur les modèles d'objets du catalogue livré : le contrôle ne prouve rien");
+            var fautes = Fautes(socles.Concat(modeles), CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "le butin du Studio se lit comme le danger :\n" + string.Join("\n", fautes));
+
+            var rouge = CouleursDUnSocle("socle rouge", new Color(1, 0.2f, 0.1f)).Where(c => c.ou.EndsWith("teinte")).ToList();
+            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(1), "un socle rouge n'est pas vu");
         }
 
         [Test]
@@ -495,8 +588,64 @@ namespace Larsen.Tests
             Assert.That(fautes, Has.Count.EqualTo(1), "une couleur de rareté rouge n'est pas vue");
         }
 
-        // Les trois couleurs des réglages de la run en scène (le compteur de la bourse, le texte et le fond des mots des
-        // portes) sont lues, et aucune ne se lit comme le danger ; la même couleur rendue rouge serait vue.
+        // Le cadre de l'objet choisi sur l'écran de mort et l'écran de fin, et la marque « nouveau » de la carte, sont lus dans
+        // les réglages du butin, entrent dans le parcours de l'écran, et aucun ne se lit comme le danger ; un cadre rouge serait
+        // vu.
+        [Test]
+        public void LesCouleursDuCadreDuChoixEtDeLaMarqueNouveauSontLuesEtNeSontPasDeLaFamilleDuDanger()
+        {
+            string chemin = ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES;
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(chemin);
+            Assert.That(asset, Is.Not.Null, "les réglages du butin ne sont pas à " + chemin);
+            var attendues = new[]
+            {
+                (ou: chemin + " couleurDuCadreDuChoix", couleur: asset.couleurDuCadreDuChoix),
+                (ou: chemin + " couleurDeLaMarqueNouveau", couleur: asset.couleurDeLaMarqueNouveau),
+            };
+            Assert.That(attendues.Select(a => a.couleur.a), Is.All.GreaterThan(0f), "une couleur du butin est transparente : elle ne se voit pas, le contrôle ne prouve rien");
+
+            var ecran = CouleursDeLEcran();
+            var lues = new List<(string ou, Color couleur)>();
+            foreach (var (ou, couleur) in attendues)
+            {
+                var vue = ecran.Where(c => c.ou == ou).ToList();
+                Assert.That(vue, Has.Count.EqualTo(1), "le parcours de l'écran ne lit pas " + ou + " : le contrôle ne prouve rien");
+                Assert.That(vue[0].couleur, Is.EqualTo(couleur), "le parcours de l'écran lit une autre couleur pour " + ou);
+                lues.AddRange(vue);
+            }
+            var fautes = Fautes(lues, CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "le cadre du choix ou la marque « nouveau » se lit comme le danger :\n" + string.Join("\n", fautes));
+
+            var rouge = new List<(string ou, Color couleur)> { (attendues[0].ou, new Color(1, 0.2f, 0.1f)), (attendues[1].ou, attendues[1].couleur) };
+            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(1), "un cadre du choix rouge n'est pas vu");
+        }
+
+        // La case d'un objet inconnu sur la page du répertoire de la pause est lue dans les réglages du butin, entre dans le
+        // parcours de l'écran, est froide et sombre (ni celle du panneau, ni celle d'une case vide), et ne se lit pas comme le
+        // danger ; la même couleur rendue rouge serait vue.
+        [Test]
+        public void LaCouleurDUnObjetInconnuEstLueEtNEstPasDeLaFamilleDuDanger()
+        {
+            string chemin = ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES;
+            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(chemin);
+            Assert.That(asset, Is.Not.Null, "les réglages du butin ne sont pas à " + chemin);
+            string ou = chemin + " couleurDUnObjetInconnu";
+            Assert.That(asset.couleurDUnObjetInconnu.a, Is.GreaterThan(0f), "la couleur de l'inconnu est transparente : elle ne se voit pas, le contrôle ne prouve rien");
+            Assert.That(asset.couleurDUnObjetInconnu.b, Is.GreaterThan(asset.couleurDUnObjetInconnu.r), "la couleur de l'inconnu n'est pas froide");
+
+            var vue = CouleursDeLEcran().Where(c => c.ou == ou).ToList();
+            Assert.That(vue, Has.Count.EqualTo(1), "le parcours de l'écran ne lit pas " + ou + " : le contrôle ne prouve rien");
+            Assert.That(vue[0].couleur, Is.EqualTo(asset.couleurDUnObjetInconnu), "le parcours de l'écran lit une autre couleur pour " + ou);
+            var fautes = Fautes(vue, CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "la case d'un objet inconnu se lit comme le danger :\n" + string.Join("\n", fautes));
+
+            var rouge = new List<(string ou, Color couleur)> { (ou, new Color(1, 0.2f, 0.1f)) };
+            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(1), "une case d'objet inconnu rouge n'est pas vue");
+        }
+
+        // Les huit couleurs des réglages de la run en scène (le compteur de la bourse, le texte et le fond des mots des
+        // portes, le plateau de l'étal, les pierres des contraintes éteintes et allumées, le fût et la tête de la borne des
+        // lieux) sont lues, et aucune ne se lit comme le danger ; la même couleur rendue rouge serait vue.
         [Test]
         public void LesCouleursDeLaRunEnSceneNeSontPasDeLaFamilleDuDanger()
         {
@@ -504,14 +653,72 @@ namespace Larsen.Tests
             var lues = CouleursDuReglage(chemin).ToList();
             Assert.That(lues.Select(l => l.ou), Is.EquivalentTo(new[]
             {
-                chemin + " couleurDuCompteur", chemin + " couleurDesMots", chemin + " couleurDuFondDesMots",
+                chemin + " couleurDuCompteur", chemin + " couleurDesMots", chemin + " couleurDuFondDesMots", chemin + " couleurDuPlateau",
+                chemin + " couleurDUnePierreEteinte", chemin + " couleurDUnePierreAllumee",
+                chemin + " couleurDeLaBorne", chemin + " couleurDeLaTete",
             }), "les couleurs lues ne sont pas celles des réglages de la run : le contrôle ne prouve rien");
             Assert.That(lues.Select(l => l.couleur.a), Is.All.GreaterThan(0f), "une couleur de la run est transparente : elle ne se voit pas, le contrôle ne prouve rien");
             var fautes = Fautes(lues, CouleurDuDanger());
             Assert.That(fautes, Is.Empty, "des couleurs de la run en scène se lisent comme le danger :\n" + string.Join("\n", fautes));
 
             var rouge = lues.Select(l => (l.ou, couleur: new Color(1, 0.2f, 0.1f))).ToList();
-            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "un compteur ou des mots rouges ne sont pas vus");
+            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "un compteur, des mots, une pierre ou une borne rouges ne sont pas vus");
+        }
+
+        // Les trois couleurs de la barre du boss (la part, le fond d'une part, la part éteinte) sont lues dans les réglages du
+        // boss, entrent dans le parcours de l'écran, et aucune ne se lit comme le danger ; la même couleur rendue rouge serait
+        // vue.
+        [Test]
+        public void LesCouleursDeLaBarreDuBossSontLuesEtNeSontPasDeLaFamilleDuDanger()
+        {
+            string chemin = PlaceDeLaBarreDuBossTests.CHEMIN_DES_REGLAGES_DU_BOSS;
+            var lues = CouleursDuReglage(chemin).ToList();
+            Assert.That(lues.Select(l => l.ou), Is.EquivalentTo(new[]
+            {
+                chemin + " couleurDeLaPart", chemin + " couleurDuFondDeLaPart", chemin + " couleurDUnePartEteinte",
+            }), "les couleurs lues ne sont pas celles de la barre du boss : le contrôle ne prouve rien");
+            Assert.That(lues.Select(l => l.couleur.a), Is.All.GreaterThan(0f), "une couleur de la barre est transparente : elle ne se voit pas, le contrôle ne prouve rien");
+            Assert.That(CouleursDeLEcran().Select(c => c.ou), Has.Some.EqualTo(chemin + " couleurDeLaPart"), "le parcours de l'écran ne lit pas les réglages du boss");
+            var fautes = Fautes(lues, CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "des couleurs de la barre du boss se lisent comme le danger :\n" + string.Join("\n", fautes));
+
+            var rouge = lues.Select(l => (l.ou, couleur: new Color(1, 0.2f, 0.1f))).ToList();
+            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "une barre rouge n'est pas vue");
+        }
+
+        // Les couleurs des trois ambiances (lumière, éclairage ambiant, lueur du décor) et les teintes des quatre sections du
+        // boss sont lues dans leurs réglages et entrent dans le parcours de l'écran. L'éclairage ambiant et la lueur du décor
+        // montent avec le battement : ils sont jugés au repos et au plafond du battement. Aucune ne se lit comme le danger ;
+        // une lueur rouille deux fois plus claire, ou une teinte orange, serait vue.
+        [Test]
+        public void LesCouleursDesAmbiancesSontLuesEtNeSontPasDeLaFamilleDuDanger()
+        {
+            string chemin = ReglagesDeLAmbianceTests.CHEMIN_DES_REGLAGES;
+            var reglages = ReglagesDeLAmbianceTests.ReglagesLivres();
+            var lues = CouleursDuReglage(chemin).ToList();
+            var attendues = new List<string>();
+            foreach (var lieu in new[] { "salle", "halte", "boss" })
+                foreach (var couleur in new[] { "couleurDeLaLumiere", "couleurAmbiante", "lueurDuDecor" })
+                    attendues.Add(chemin + " " + lieu + " " + couleur);
+            for (int i = 0; i < reglages.teintesDesSections.Length; i++) attendues.Add(chemin + " teintesDesSections[" + i + "]");
+            Assert.That(reglages.teintesDesSections, Has.Length.EqualTo(AssetDatabase.LoadAssetAtPath<ReglagesDuMorceauEnSections>(SectionsEnSceneTests.CHEMIN_DU_BOSS).sections.Length), "il manque des teintes de section : le contrôle ne prouve rien");
+            Assert.That(lues.Select(l => l.ou), Is.EquivalentTo(attendues), "les couleurs lues ne sont pas celles des ambiances : le contrôle ne prouve rien");
+            Assert.That(CouleursDeLEcran().Select(c => c.ou), Has.Some.EqualTo(chemin + " salle lueurDuDecor"), "le parcours de l'écran ne lit pas les ambiances");
+
+            float sommet = 1 + reglages.amplitudeMaximale;
+            var auSommet = lues.Where(l => l.ou.EndsWith("couleurAmbiante") || l.ou.EndsWith("lueurDuDecor"))
+                .Select(l => (l.ou + " au sommet du battement", couleur: new Color(l.couleur.r * sommet, l.couleur.g * sommet, l.couleur.b * sommet, l.couleur.a))).ToList();
+            Assert.That(auSommet, Has.Count.EqualTo(6));
+            var fautes = Fautes(lues.Concat(auSommet), CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "des couleurs des ambiances se lisent comme le danger :\n" + string.Join("\n", fautes));
+
+            var lueur = reglages.salle.lueurDuDecor;
+            var forgees = new List<(string ou, Color couleur)>
+            {
+                ("lueur rouille deux fois plus claire", new Color(lueur.r * 2, lueur.g * 2, lueur.b * 2)),
+                ("teinte orange", new Color(1, 0.4f, 0.1f)),
+            };
+            Assert.That(Fautes(forgees, CouleurDuDanger()), Has.Count.EqualTo(2), "une lueur rouille claire ou une teinte orange n'est pas vue");
         }
 
         // Les couleurs lues qui ne sont pas parmi `permises` : une faute par couleur, avec son origine ; une seule faute si rien
@@ -558,16 +765,20 @@ namespace Larsen.Tests
             }
         }
 
+        // Une zone d'ennemi ou une zone du boss : les seules attaques que la couleur du danger annonce.
+        public static bool EstUneZoneDAttaque(Component rendu) =>
+            rendu.GetComponentInParent<ZoneDuDanger>(true) != null || rendu.GetComponentInParent<ZoneDuBoss>(true) != null;
+
         [Test]
-        public void SeuleLaZoneDUnEnnemiPorteLaMatiereDuDanger()
+        public void SeuleLaZoneDUneAttaquePorteLaMatiereDuDanger()
         {
             var danger = LeDanger();
             DansLaScene(scene =>
             {
                 foreach (var rendu in Dans<Renderer>(scene))
                     if (rendu.sharedMaterials.Contains(danger))
-                        Assert.That(rendu.GetComponentInParent<ZoneDuDanger>(true), Is.Not.Null,
-                            "le rendu " + rendu.name + " porte la matière du danger sans être dans la zone d'un ennemi");
+                        Assert.That(EstUneZoneDAttaque(rendu), Is.True,
+                            "le rendu " + rendu.name + " porte la matière du danger sans être dans la zone d'un ennemi ou du boss");
                 foreach (var zone in Dans<ZoneDuDanger>(scene))
                     Assert.That(zone.matiere, Is.SameAs(danger), "la zone " + zone.name + " n'a pas la matière du danger");
             });
@@ -579,6 +790,78 @@ namespace Larsen.Tests
                 foreach (var champ in reglage.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
                     if (typeof(Material).IsAssignableFrom(champ.FieldType))
                         Assert.That(champ.GetValue(reglage), Is.Not.SameAs(danger), "le champ " + champ.Name + " de " + chemin + " pointe sur la matière du danger");
+            }
+        }
+
+        // La trace du coup de chaque arme (sans arme, l'estoc, la masse), dessinée pendant le coup, est d'une couleur froide,
+        // hors de la famille du danger, pas plus opaque que le plafond, et plus bas que la zone du danger de chaque type
+        // d'ennemi et du boss : elle ne masque jamais une attaque ennemie. L'estoc et la masse sont gelés hors du build : leurs
+        // armes se prennent dans le fichier d'objets à genres gardé (`ObjetsAGenres.txt`).
+        [TestCase(null)]
+        [TestCase("lance-a-bobine")]
+        [TestCase("masse-de-ferraille")]
+        public void LaTraceDuCoupEstFroideEtPasseSousLaZoneDuDangerDeChaqueEnnemiEtDuBoss(string arme)
+        {
+            var reglages = HerosTests.ReglageLivre();
+            var poses = new List<Object> { reglages };
+            try
+            {
+                var heros = new GameObject("Héros d'essai");
+                poses.Add(heros);
+                var controle = heros.AddComponent<ControleDuHeros>();
+                controle.reglages = reglages;
+                controle.Placer(new Vector3(300, 1, -300));
+                Physics.SyncTransforms();
+                if (arme != null)
+                {
+                    var porteur = new GameObject("Équipement d'essai");
+                    poses.Add(porteur);
+                    var equipement = porteur.AddComponent<EquipementDuHeros>();
+                    var fichier = new TextAsset(ArmesDuHerosTests.TexteAGenres());
+                    poses.Add(fichier);
+                    equipement.fichier = fichier;
+                    var objet = equipement.Butin.Trouver(arme);
+                    Assert.That(objet, Is.Not.Null.And.Property("Genre").Not.Null, "« " + arme + " » n'est pas une arme à genre du fichier d'objets à genres : le test ne prouve rien");
+                    equipement.Echanger(objet.Emplacement, objet);
+                    controle.equipement = equipement;
+                }
+                var plan = new GameObject("Effets d'essai");
+                poses.Add(plan);
+                var effets = plan.AddComponent<EffetsDuHeros>();
+                effets.heros = controle;
+                effets.matiere = AssetDatabase.LoadAssetAtPath<Material>(EffetsDuHerosTests.CHEMIN_DE_LA_MATIERE);
+                Assert.That(effets.matiere, Is.Not.Null, "la matière des effets du héros n'est pas à " + EffetsDuHerosTests.CHEMIN_DE_LA_MATIERE);
+
+                var a = controle.Automate.Arme;
+                Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True);
+                controle.Avancer(a.elan + a.coup / 2);
+                effets.Actualiser();
+                poses.Add(effets.MaillageDeLEventail);
+                poses.Add(effets.MaillageDeLOnde);
+                poses.Add(effets.MaillageDeLaTrace);
+                Assert.That(effets.TraceVisible, Is.True, "la trace ne se voit pas pendant le coup : le test ne prouve rien");
+
+                var bloc = new MaterialPropertyBlock();
+                effets.RenduDeLaTrace.GetPropertyBlock(bloc);
+                var couleur = bloc.GetColor("_BaseColor");
+                Assert.That(DansLaFamilleDuDanger(couleur, CouleurDuDanger()), Is.False, "la trace " + Texte(couleur) + " est de la famille du danger");
+                Assert.That(couleur.b, Is.GreaterThan(couleur.r), "la trace " + Texte(couleur) + " n'est pas froide");
+                Assert.That(couleur.a, Is.LessThanOrEqualTo(reglages.opaciteMaximaleDesEffets + 1e-4f), "la trace est plus opaque que le plafond");
+                Assert.That(effets.RenduDeLaTrace.sharedMaterial, Is.Not.SameAs(LeDanger()), "la trace porte la matière du danger");
+
+                float hauteur = effets.RenduDeLaTrace.transform.position.y - controle.Corps.bounds.min.y;
+                Assert.That(hauteur, Is.GreaterThan(0), "la trace se confond avec le sol");
+                var catalogue = TroisEnnemisTests.CatalogueLivre();
+                Assert.That(catalogue.types, Is.Not.Empty, "aucun type d'ennemi : le test ne prouve rien");
+                foreach (var type in catalogue.types)
+                    Assert.That(hauteur, Is.LessThan(type.hauteurDeLaZone), "la trace se dessine au-dessus de la zone du " + type.type);
+                Assert.That(catalogue.boss, Is.Not.Null, "le catalogue n'a pas de boss : le test ne prouve rien");
+                Assert.That(hauteur, Is.LessThan(catalogue.boss.hauteurDeLaZone), "la trace se dessine au-dessus de la zone du boss");
+            }
+            finally
+            {
+                foreach (var objet in poses)
+                    if (objet != null) Object.DestroyImmediate(objet);
             }
         }
 
