@@ -122,6 +122,21 @@
       "prompt": "Armure légendaire de dark fantasy nordique « Harnois des tempêtes » pour un guerrier tombé du champ de tertres (hauteur 0,65 m, pivot centré posé au sol Z = 0, face avant orientée -Y) aux formes franches et stylisées, immédiatement lisible comme une cuirasse d'armure en vue de trois quarts. Plastron forgé dominant à plaques anguleuses en acier givré froid et arêtes en acier clair biseauté, creusé d'une encolure ouverte bien lisible vue de dessus et d'emmanchures dégagées doublées de cuir sombre, surmonté d'un gorgerin haut forgé et d'un col de fourrure nordique givrée. Braconnière à deux lames forgées, ceinture de cuir sombre à boucle ouverte en acier clair et quatre tassettes évasées à fente avant en V reposant au sol Z = 0. Deux épaulières asymétriques nettement détachées du torse et plus compactes que le plastron : côté gauche (-X) à double lame forgée courbée et crête sommitale de fer forgé culminant à 0,65 m ; côté droit (+X) plus nerveux en trois lames forgées étagées, sangles de cuir sombre à boucles en acier clair et rivets forgés. Médaillon sternal octogonal forgé gravé de runes nordiques géométriques inventées en bleu glacier avec une pierre runique centrale violet légendaire (#9E7AFF) retenue, rappelée par deux nervures pectorales et une arête dorsale forgée à harnais de cuir croisé. Palette froide de champ de tertres (acier givré clair, fer forgé froid, fourrure gris-bleu givrée, cuir anthracite froid, runes bleu glacier et accent violet légendaire retenu), sans aucun vert ni rouge ou orangé vif. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
     },
     {
+      "id": "objet-oeil-du-haut-parleur",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/objets/oeil-du-haut-parleur/objet-oeil-du-haut-parleur.fbx",
+        "unity/Assets/Larsen/Assets/3d/objets/oeil-du-haut-parleur/objet-oeil-du-haut-parleur.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-06",
+      "prompt": "Talisman légendaire de dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni aucune machine ; hauteur 0,60 m, pivot centré posé au sol Z = 0, face avant orientée -Y) aux formes franches et stylisées, immédiatement lisible en vue de trois quarts. Double anneau runique octogonal massif en fer forgé froid et acier givré clair, ceint d'une gorge sombre en pierre taillée, bridé par huit ponts de serrage et coiffé d'une couronne forgée jumelée, gravé sur ses huit pans de runes nordiques géométriques inventées en bleu glacier. Incliné à 36° vers l'avant (-Y) et solidement maintenu par trois griffes forgées à arête dorsale, l'anneau enchâsse une coupe octogonale forgée concave à huit nervures rayonnantes en acier givré clair et bossette dorsale croisée portant en son centre un noyau « œil » saillant en pierre et verre givré violet légendaire (#9E7AFF) retenu, cerclé d'un anneau d'iris et d'une pupille runique verticale bleu glacier sertis par quatre griffes d'acier clair. L'ensemble repose sur un socle dressé en pierre de tertre taillée cerclé de deux frettes en fer forgé et ancré par quatre patins rivetés, sanglé latéralement par deux lanières de cuir anthracite à boucles d'acier givré et orné à l'avant d'une chaînette pendante en maillons de fer forgé. Palette froide de champ de tertres (acier givré clair, fer forgé froid, pierre de tertre sombre, cuir anthracite froid, runes bleu glacier et accent violet légendaire retenu), sans aucun vert ni rouge ou orangé vif. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
+    },
+    {
       "id": "sfx-dash",
       "categorie": "son",
       "fichiers": [
