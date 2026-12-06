@@ -1,25 +1,25 @@
 """Génération procédurale Blender 5.2 LTS du « Harnois des tempêtes ».
 
-Armure de poitrine et d'épaulières massives d'esprit épique nordique dans un
-futur en ruine (identité originale Larsen, emplacement `armure`, rareté
-légendaire, 2 couches) :
-- plastron à plaques anguleuses en acier ardoise sombre avec bordures en acier
-  brossé froid, gorgerin haut et tassettes blindées posées au sol (`Z = 0`) ;
-- grille de baffle centrale gravée de motifs runiques géométriques, rétroéclairée
-  en bleu glacier avec noyau acoustique violet-indigo légendaire (`#9E7AFF`) ;
-- deux condensateurs cylindriques cryo-acoustiques inclinés sur les clavicules,
-  reliés par des conduits au dissipateur dorsal à ailettes ;
-- épaulières asymétriques massives : côté gauche (`-X`) surmonté d'une crête de
-  quatre ailettes de dissipateur d'amplificateur atteignant 0,65 m ; côté droit
-  (`+X`) en lames superposées à trois ailettes, sangles croisées en cuir brut
-  très sombre et résonateur cryo-acoustique latéral.
+Armure de poitrine et d'épaulières forgées de dark fantasy nordique (« Les Refusés »,
+champ de tertres — sans aucun élément futuriste ni machine) :
+- plastron forgé dominant en acier givré froid, creux avec encolure ouverte lisible
+  vue de dessus et emmanchures dégagées doublées de cuir sombre ;
+- gorgerin haut forgé à bordure en acier givré clair et col de fourrure nordique ;
+- braconnière à deux lames forgées, ceinture de cuir sombre à boucle ouverte en acier
+  clair et quatre tassettes évasées à fente frontale en V posées exactement sur Z = 0 ;
+- deux épaulières asymétriques nettement détachées du torse et plus compactes que le
+  plastron : côté gauche (-X) à double lame courbée et crête de fer forgé culminant
+  à 0,65 m ; côté droit (+X) en trois lames forgées étagées et sangles de cuir à boucle ;
+- médaillon sternal octogonal forgé gravé de runes géométriques inventées en bleu
+  glacier autour d'une pierre runique violet légendaire (#9E7AFF) retenue ;
+- dorsale forgée à arête vertébrale et harnais dorsal croisé en cuir sombre.
 
-Contraintes respectées :
-- face avant `-Y`, pivot centré au sol `Z = 0`, hauteur cible ~0,65 m ;
-- budget strict ≤ 3 000 triangles (classe `objet`, marge confortable avant LODs) ;
-- matières Principled BSDF convertibles URP Lit, strictement hors de la plage
-  du danger (`H ∈ [345°, 47°]` avec `S ≥ 0,45` et `V ≥ 0,25`) en linéaire comme
-  en sRGB.
+Contraintes techniques respectées :
+- face avant -Y, pivot centré au sol Z = 0, hauteur native 0,65 m ;
+- budget strict <= 3 000 triangles (classe `objet`, ~2 380 triangles avant LODs) ;
+- matières Principled BSDF autonomes (converties en URP Lit par `IntegrationStudio`),
+  palette froide de champ de tertres bien détachée du sol sombre, sans vert spectral
+  ni rouge/orangé vif (vérifié en linéaire et en sRGB).
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ import math
 
 import bmesh
 import bpy
-from mathutils import Euler, Matrix, Vector
+from mathutils import Vector
 
 
 BUDGET_TRIANGLES_MAX = 3000
@@ -43,21 +43,26 @@ def _lineaire_vers_srgb(c: float) -> float:
     return 1.055 * (c ** (1.0 / 2.4)) - 0.055
 
 
-def _verifier_couleur_hors_danger(nom: str, rgb_lin: tuple[float, float, float]) -> None:
-    """Vérifie qu'une couleur (linéaire Blender et équivalent sRGB Unity) reste
-    strictement hors de la zone réservée au danger ennemi."""
-    variantes = (
+def _verifier_couleur_palette(nom: str, rgb_lin: tuple[float, float, float]) -> None:
+    """Garantit l'absence de rouge/orangé vif (danger actuel) et de vert spectral
+    (danger dark fantasy) en linéaire Blender comme en sRGB Unity."""
+    for espace, rgb in (
         ("linéaire", rgb_lin),
         ("sRGB", tuple(_lineaire_vers_srgb(c) for c in rgb_lin)),
-    )
-    for espace, rgb in variantes:
+    ):
         r, g, b = (min(max(float(c), 0.0), 1.0) for c in rgb)
         h, s, v = colorsys.rgb_to_hsv(r, g, b)
         teinte = h * 360.0
-        dans_teinte_danger = teinte >= 345.0 or teinte <= 47.0
-        if dans_teinte_danger and s >= 0.45 and v >= 0.25:
+        dans_rouge_orange = teinte >= 345.0 or teinte <= 47.0
+        dans_vert = 75.0 <= teinte <= 175.0
+        if dans_rouge_orange and s >= 0.45 and v >= 0.25:
             raise ValueError(
-                f"matériau `{nom}` ({espace}) empiète sur la couleur du danger : "
+                f"matériau `{nom}` ({espace}) empiète sur le rouge/orangé : "
+                f"H={teinte:.1f}°, S={s:.3f}, V={v:.3f}"
+            )
+        if dans_vert and s >= 0.20 and v >= 0.15:
+            raise ValueError(
+                f"matériau `{nom}` ({espace}) empiète sur le vert spectral : "
                 f"H={teinte:.1f}°, S={s:.3f}, V={v:.3f}"
             )
 
@@ -66,25 +71,22 @@ def _creer_materiau(
     nom: str,
     base_rgb: tuple[float, float, float],
     *,
-    metallique: float = 0.0,
-    rugosite: float = 0.5,
+    metallique: float,
+    rugosite: float,
     emission_rgb: tuple[float, float, float] | None = None,
     emission_force: float = 0.0,
+    workbench_rgb: tuple[float, float, float] | None = None,
 ) -> bpy.types.Material:
-    _verifier_couleur_hors_danger(nom, base_rgb)
+    _verifier_couleur_palette(nom, base_rgb)
     if emission_rgb is not None and emission_force > 0.0:
-        _verifier_couleur_hors_danger(f"{nom} (émission)", emission_rgb)
+        _verifier_couleur_palette(f"{nom} (émission)", emission_rgb)
 
     mat = bpy.data.materials.new(name=nom)
-    try:
-        mat.use_nodes = True
-    except Exception:
-        pass
-
-    # Couleurs d'aperçu Workbench pour un rendu 3/4 fidèle dès le contrôle CTO.
-    mat.diffuse_color = (base_rgb[0], base_rgb[1], base_rgb[2], 1.0)
-    mat.metallic = metallique
-    mat.roughness = rugosite
+    if mat.node_tree is None:
+        try:
+            mat.use_nodes = True
+        except Exception:
+            pass
 
     arbre = mat.node_tree
     if arbre is not None:
@@ -97,307 +99,341 @@ def _creer_materiau(
             arbre.links.new(bsdf.outputs["BSDF"], sortie.inputs["Surface"])
 
         bsdf.inputs["Base Color"].default_value = (base_rgb[0], base_rgb[1], base_rgb[2], 1.0)
-        bsdf.inputs["Metallic"].default_value = metallique
-        bsdf.inputs["Roughness"].default_value = rugosite
+        bsdf.inputs["Metallic"].default_value = float(metallique)
+        bsdf.inputs["Roughness"].default_value = float(rugosite)
 
+        em_socket = (
+            bsdf.inputs["Emission Color"]
+            if "Emission Color" in bsdf.inputs
+            else (bsdf.inputs["Emission"] if "Emission" in bsdf.inputs else None)
+        )
         if emission_rgb is not None and emission_force > 0.0:
-            if "Emission Color" in bsdf.inputs:
-                bsdf.inputs["Emission Color"].default_value = (
-                    emission_rgb[0], emission_rgb[1], emission_rgb[2], 1.0
-                )
-            elif "Emission" in bsdf.inputs:
-                bsdf.inputs["Emission"].default_value = (
-                    emission_rgb[0], emission_rgb[1], emission_rgb[2], 1.0
-                )
+            if em_socket is not None:
+                em_socket.default_value = (emission_rgb[0], emission_rgb[1], emission_rgb[2], 1.0)
             if "Emission Strength" in bsdf.inputs:
-                bsdf.inputs["Emission Strength"].default_value = emission_force
+                bsdf.inputs["Emission Strength"].default_value = float(emission_force)
         else:
-            if "Emission Color" in bsdf.inputs:
-                bsdf.inputs["Emission Color"].default_value = (0.0, 0.0, 0.0, 1.0)
+            if em_socket is not None:
+                em_socket.default_value = (0.0, 0.0, 0.0, 1.0)
             if "Emission Strength" in bsdf.inputs:
                 bsdf.inputs["Emission Strength"].default_value = 0.0
 
+    wb = workbench_rgb if workbench_rgb is not None else base_rgb
+    mat.diffuse_color = (wb[0], wb[1], wb[2], 1.0)
+    mat.metallic = float(metallique)
+    mat.roughness = float(rugosite)
     return mat
 
 
 def _creer_palette() -> tuple[list[bpy.types.Material], dict[str, int]]:
-    """Palette sombre et froide : acier ardoise, acier brossé froid, fer patiné
-    très désaturé, cuir brut sombre, émissifs violet-indigo (#9E7AFF) et bleu glacier."""
-    definitions = (
-        ("AcierArdoise", (0.095, 0.125, 0.170), 0.78, 0.42, None, 0.0),
-        ("AcierBrosseClair", (0.260, 0.310, 0.390), 0.88, 0.28, None, 0.0),
-        ("FerPatine", (0.055, 0.048, 0.044), 0.62, 0.68, None, 0.0),
-        ("CuirBrutSombre", (0.032, 0.028, 0.026), 0.04, 0.82, None, 0.0),
-        ("EmissionLegendaireViolet", (0.350, 0.200, 0.980), 0.15, 0.18, (0.350, 0.200, 0.980), 1.8),
-        ("EmissionBleuGlacier", (0.140, 0.580, 0.960), 0.10, 0.15, (0.140, 0.580, 0.960), 1.6),
-    )
-    materiaux: list[bpy.types.Material] = []
-    indices: dict[str, int] = {}
-    for idx, (nom, base, met, rug, emi, force) in enumerate(definitions):
-        materiaux.append(
+    """Palette froide de champ de tertres, lisible sur le sol sombre de l'arène :
+    acier givré lumineux pour les plaques dominantes, acier clair sur les arêtes,
+    fer forgé froid sur les sous-lames, fourrure givrée, cuir froid pour les creux,
+    runes bleu glacier et accent violet légendaire (#9E7AFF) retenu."""
+    defs = (
+        (
+            "acier_clair",
             _creer_materiau(
-                nom,
-                base,
-                metallique=met,
-                rugosite=rug,
-                emission_rgb=emi,
-                emission_force=force,
+                "Mat_Harnois_AcierGivreClair",
+                (0.540, 0.610, 0.700),
+                metallique=0.84,
+                rugosite=0.25,
+                workbench_rgb=(0.640, 0.710, 0.790),
+            ),
+        ),
+        (
+            "acier",
+            _creer_materiau(
+                "Mat_Harnois_AcierGivre",
+                (0.360, 0.425, 0.515),
+                metallique=0.76,
+                rugosite=0.34,
+                workbench_rgb=(0.450, 0.520, 0.615),
+            ),
+        ),
+        (
+            "fer",
+            _creer_materiau(
+                "Mat_Harnois_FerForgeFroid",
+                (0.215, 0.250, 0.305),
+                metallique=0.68,
+                rugosite=0.48,
+                workbench_rgb=(0.275, 0.315, 0.380),
+            ),
+        ),
+        (
+            "fourrure",
+            _creer_materiau(
+                "Mat_Harnois_FourrureNordique",
+                (0.275, 0.305, 0.350),
+                metallique=0.00,
+                rugosite=0.90,
+                workbench_rgb=(0.355, 0.390, 0.440),
+            ),
+        ),
+        (
+            "cuir",
+            _creer_materiau(
+                "Mat_Harnois_CuirSombre",
+                (0.095, 0.108, 0.130),
+                metallique=0.04,
+                rugosite=0.82,
+                workbench_rgb=(0.135, 0.152, 0.180),
+            ),
+        ),
+        (
+            "glacier",
+            _creer_materiau(
+                "Mat_Harnois_RunesGlacier",
+                (0.360, 0.740, 0.980),
+                metallique=0.10,
+                rugosite=0.24,
+                emission_rgb=(0.380, 0.780, 1.000),
+                emission_force=1.25,
+                workbench_rgb=(0.440, 0.820, 1.000),
+            ),
+        ),
+        (
+            "legendaire",
+            _creer_materiau(
+                "Mat_Harnois_AccentLegendaire",
+                (0.342, 0.210, 0.880),
+                metallique=0.12,
+                rugosite=0.22,
+                emission_rgb=(0.342, 0.210, 0.880),
+                emission_force=1.15,
+                workbench_rgb=(0.560, 0.430, 0.960),
+            ),
+        ),
+    )
+    mats = [m for _, m in defs]
+    idx = {cle: i for i, (cle, _) in enumerate(defs)}
+    return mats, idx
+
+
+# ---------------------------------------------- géométrie anatomique du torse
+# Profil du plastron (z, demi-largeur rx, profondeur avant -Y, profondeur arrière +Y).
+PROFIL_TORSE = (
+    (0.000, 0.168, 0.128, 0.116),  # bas des tassettes évasées (Z = 0,000 exact)
+    (0.145, 0.138, 0.106, 0.096),  # base de ceinture
+    (0.215, 0.132, 0.104, 0.094),  # taille marquée en V
+    (0.305, 0.162, 0.128, 0.108),  # bas des côtes
+    (0.405, 0.190, 0.146, 0.118),  # poitrine dominante
+    (0.485, 0.172, 0.124, 0.106),  # clavicules
+    (0.535, 0.105, 0.088, 0.086),  # ouverture de l'encolure
+    (0.615, 0.114, 0.094, 0.096),  # sommet du gorgerin arrière
+)
+
+
+def _lin(a: float, b: float, n: int) -> list[float]:
+    if n <= 1:
+        return [a]
+    return [a + (b - a) * (i / (n - 1)) for i in range(n)]
+
+
+def _interpoler_torse(z: float) -> tuple[float, float, float]:
+    """Interpole en douceur (cosinus) `(rx, ry_avant, ry_arriere)` à la cote `z`."""
+    if z <= PROFIL_TORSE[0][0]:
+        _, rx, rya, ryb = PROFIL_TORSE[0]
+        return rx, rya, ryb
+    if z >= PROFIL_TORSE[-1][0]:
+        _, rx, rya, ryb = PROFIL_TORSE[-1]
+        return rx, rya, ryb
+    for i in range(len(PROFIL_TORSE) - 1):
+        z0, rx0, rya0, ryb0 = PROFIL_TORSE[i]
+        z1, rx1, rya1, ryb1 = PROFIL_TORSE[i + 1]
+        if z0 <= z <= z1:
+            t = (z - z0) / (z1 - z0)
+            s = 0.5 - 0.5 * math.cos(math.pi * t)
+            return (
+                rx0 + (rx1 - rx0) * s,
+                rya0 + (rya1 - rya0) * s,
+                ryb0 + (ryb1 - ryb0) * s,
             )
-        )
-        indices[nom] = idx
-    return materiaux, indices
+    _, rx, rya, ryb = PROFIL_TORSE[-1]
+    return rx, rya, ryb
+
+
+def point_torse_base(z: float, theta: float) -> Vector:
+    """Point de référence sur la coque anatomique du torse.
+
+    Convention : `theta = 0` face avant `-Y`, `+pi/2` droite `+X`, `pi` dos `+Y`, `-pi/2` gauche `-X`.
+    """
+    rx, ry_av, ry_ar = _interpoler_torse(z)
+    c = math.cos(theta)
+    s = math.sin(theta)
+    ry = ry_av if c >= 0.0 else ry_ar
+    # Carène sternale forgée en proue sur le devant du plastron.
+    poids_proue = math.exp(-((z - 0.375) / 0.135) ** 2)
+    car_av = 0.017 * poids_proue * (max(0.0, c) ** 2.1)
+    # Galbe dorsal discret le long de l'échine.
+    poids_dos = math.exp(-((z - 0.395) / 0.140) ** 2)
+    car_ar = 0.010 * poids_dos * (max(0.0, -c) ** 2.0)
+    return Vector((rx * s, -ry * c - car_av + car_ar, z))
+
+
+def normale_torse(z: float, theta: float) -> Vector:
+    """Normale sortante unitaire calculée par différences centrées sur la surface du torse."""
+    eps_t = 0.015
+    eps_z = 0.004
+    dt = point_torse_base(z, theta + eps_t) - point_torse_base(z, theta - eps_t)
+    dz = point_torse_base(z + eps_z, theta) - point_torse_base(z - eps_z, theta)
+    n = dt.cross(dz)
+    if n.length < 1e-8:
+        return Vector((math.sin(theta), -math.cos(theta), 0.0)).normalized()
+    return n.normalized()
+
+
+def point_torse(z: float, theta: float, decalage: float = 0.0) -> Vector:
+    """Point décalé vers l'extérieur de `decalage` mètres depuis la surface du torse."""
+    return point_torse_base(z, theta) + normale_torse(z, theta) * decalage
 
 
 # ----------------------------------------------------------- primitives bmesh
-def _matrice_transformation(
-    centre: tuple[float, float, float] | Vector,
-    rot_euler: tuple[float, float, float] = (0.0, 0.0, 0.0),
-) -> Matrix:
-    return Matrix.Translation(Vector(centre)) @ Euler(rot_euler, "XYZ").to_matrix().to_4x4()
+def _fusionner_solide(dest: bmesh.types.BMesh, src: bmesh.types.BMesh) -> None:
+    """Recalcule les normales sortantes d'un solide fermé isolé puis le fusionne dans `dest`."""
+    bmesh.ops.recalc_face_normals(src, faces=list(src.faces))
+    src.verts.ensure_lookup_table()
+    src.verts.index_update()
+    carte = [dest.verts.new(v.co) for v in src.verts]
+    for f in src.faces:
+        nf = dest.faces.new([carte[v.index] for v in f.verts])
+        nf.material_index = f.material_index
+        nf.smooth = f.smooth
+    src.free()
 
 
-def _creer_face(bm: bmesh.types.BMesh, sommets: list[bmesh.types.BMVert], mat_idx: int) -> None:
-    face = bm.faces.new(sommets)
-    face.material_index = mat_idx
-    face.smooth = False
-
-
-def ajouter_lofte_ferme(
-    bm: bmesh.types.BMesh,
-    anneaux: list[list[Vector]],
-    mat_idx: int,
+def ajouter_coque_epaisse(
+    dest: bmesh.types.BMesh,
+    anneaux_ext: list[list[Vector]],
+    anneaux_int: list[list[Vector]],
+    mat_ext: int,
+    mat_int: int,
+    mat_bord: int,
     *,
-    boucher_bas: bool = True,
-    boucher_haut: bool = True,
+    ferme_u: bool = False,
 ) -> None:
-    """Volume fermé en empilant des anneaux de même cardinalité (ordre trigonométrique)."""
-    if len(anneaux) < 2:
-        raise ValueError("un loft fermé demande au moins 2 anneaux")
+    """Construit une coque d'armure creuse étanche (face extérieure, doublure intérieure, chants)."""
+    src = bmesh.new()
+    nb_m = len(anneaux_ext)
+    nb_n = len(anneaux_ext[0])
+    ge = [[src.verts.new(p) for p in ring] for ring in anneaux_ext]
+    gi = [[src.verts.new(p) for p in ring] for ring in anneaux_int]
+    seg_u = nb_n if ferme_u else nb_n - 1
+
+    def _face(vs: list[bmesh.types.BMVert], m: int) -> None:
+        f = src.faces.new(vs)
+        f.material_index = m
+        f.smooth = False
+
+    for m in range(nb_m - 1):
+        for n in range(seg_u):
+            n2 = (n + 1) % nb_n
+            _face([ge[m][n], ge[m][n2], ge[m + 1][n2], ge[m + 1][n]], mat_ext)
+            _face([gi[m][n], gi[m + 1][n], gi[m + 1][n2], gi[m][n2]], mat_int)
+
+    for n in range(seg_u):
+        n2 = (n + 1) % nb_n
+        _face([ge[0][n], gi[0][n], gi[0][n2], ge[0][n2]], mat_bord)
+        _face([ge[nb_m - 1][n], ge[nb_m - 1][n2], gi[nb_m - 1][n2], gi[nb_m - 1][n]], mat_bord)
+
+    if not ferme_u:
+        for m in range(nb_m - 1):
+            _face([ge[m][0], ge[m + 1][0], gi[m + 1][0], gi[m][0]], mat_bord)
+            _face([ge[m][nb_n - 1], gi[m][nb_n - 1], gi[m + 1][nb_n - 1], ge[m + 1][nb_n - 1]], mat_bord)
+
+    _fusionner_solide(dest, src)
+
+
+def ajouter_loft_ferme(
+    dest: bmesh.types.BMesh,
+    anneaux: list[list[Vector]],
+    mat_defaut: int,
+    *,
+    mat_par_bande: list[int] | None = None,
+    mat_cap_bas: int | None = None,
+    mat_cap_haut: int | None = None,
+) -> None:
+    """Solide fermé reliant des anneaux successifs de même cardinalité."""
+    src = bmesh.new()
     n = len(anneaux[0])
-    grilles = [[bm.verts.new(p) for p in anneau] for anneau in anneaux]
-    for r in range(len(grilles) - 1):
-        a0 = grilles[r]
-        a1 = grilles[r + 1]
-        for i in range(n):
-            j = (i + 1) % n
-            _creer_face(bm, [a0[i], a0[j], a1[j], a1[i]], mat_idx)
-    if boucher_bas:
-        _creer_face(bm, list(reversed(grilles[0])), mat_idx)
-    if boucher_haut:
-        _creer_face(bm, grilles[-1], mat_idx)
+    couches = [[src.verts.new(p) for p in ring] for ring in anneaux]
+    for i in range(len(couches) - 1):
+        mat_b = mat_par_bande[i] if mat_par_bande is not None else mat_defaut
+        r0, r1 = couches[i], couches[i + 1]
+        for k in range(n):
+            kn = (k + 1) % n
+            f = src.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
+            f.material_index = mat_b
+            f.smooth = False
+    f_bas = src.faces.new(list(reversed(couches[0])))
+    f_bas.material_index = mat_cap_bas if mat_cap_bas is not None else mat_defaut
+    f_bas.smooth = False
+    f_haut = src.faces.new(couches[-1])
+    f_haut.material_index = mat_cap_haut if mat_cap_haut is not None else mat_defaut
+    f_haut.smooth = False
+    _fusionner_solide(dest, src)
 
 
-def ajouter_boite(
-    bm: bmesh.types.BMesh,
-    centre: tuple[float, float, float] | Vector,
-    taille: tuple[float, float, float],
-    rot_euler: tuple[float, float, float] = (0.0, 0.0, 0.0),
-    mat_idx: int = 0,
+def ajouter_boite_repere(
+    dest: bmesh.types.BMesh,
+    centre: Vector,
+    axe_x: Vector,
+    axe_y: Vector,
+    axe_z: Vector,
+    dim_x: float,
+    dim_y: float,
+    dim_z: float,
+    mat_idx: int,
 ) -> None:
-    """Parallélépipède fermé centré en `centre`, orienté par `rot_euler`."""
-    hx, hy, hz = taille[0] * 0.5, taille[1] * 0.5, taille[2] * 0.5
-    xf = _matrice_transformation(centre, rot_euler)
+    """Pavé droit fermé centré en `centre` dans la base `(axe_x, axe_y, axe_z)`."""
+    hx = axe_x.normalized() * (dim_x * 0.5)
+    hy = axe_y.normalized() * (dim_y * 0.5)
+    hz = axe_z.normalized() * (dim_z * 0.5)
     bas = [
-        xf @ Vector((-hx, -hy, -hz)),
-        xf @ Vector((+hx, -hy, -hz)),
-        xf @ Vector((+hx, +hy, -hz)),
-        xf @ Vector((-hx, +hy, -hz)),
+        centre - hx - hy - hz,
+        centre + hx - hy - hz,
+        centre + hx + hy - hz,
+        centre - hx + hy - hz,
     ]
     haut = [
-        xf @ Vector((-hx, -hy, +hz)),
-        xf @ Vector((+hx, -hy, +hz)),
-        xf @ Vector((+hx, +hy, +hz)),
-        xf @ Vector((-hx, +hy, +hz)),
+        centre - hx - hy + hz,
+        centre + hx - hy + hz,
+        centre + hx + hy + hz,
+        centre - hx + hy + hz,
     ]
-    ajouter_lofte_ferme(bm, [bas, haut], mat_idx)
+    ajouter_loft_ferme(dest, [bas, haut], mat_idx)
 
 
-def ajouter_cylindre(
-    bm: bmesh.types.BMesh,
-    rayon_bas: float,
-    rayon_haut: float,
-    hauteur: float,
-    segments: int,
-    centre: tuple[float, float, float] | Vector,
-    rot_euler: tuple[float, float, float] = (0.0, 0.0, 0.0),
-    mat_idx: int = 0,
-) -> None:
-    """Cylindre ou tronc de cône fermé le long de son axe local Z."""
-    xf = _matrice_transformation(centre, rot_euler)
-    hz = hauteur * 0.5
-    bas: list[Vector] = []
-    haut: list[Vector] = []
-    for i in range(segments):
-        a = 2.0 * math.pi * i / segments
-        ca, sa = math.cos(a), math.sin(a)
-        bas.append(xf @ Vector((rayon_bas * ca, rayon_bas * sa, -hz)))
-        haut.append(xf @ Vector((rayon_haut * ca, rayon_haut * sa, +hz)))
-    ajouter_lofte_ferme(bm, [bas, haut], mat_idx)
-
-
-def ajouter_anneau(
-    bm: bmesh.types.BMesh,
-    rayon_int: float,
-    rayon_ext: float,
-    hauteur: float,
-    segments: int,
-    centre: tuple[float, float, float] | Vector,
-    rot_euler: tuple[float, float, float] = (0.0, 0.0, 0.0),
-    mat_idx: int = 0,
-    *,
-    rayon_ext_haut: float | None = None,
-    rayon_int_haut: float | None = None,
-) -> None:
-    """Anneau creux fermé autour de son axe local Z (cadres de baffle et bagues)."""
-    r_ext_h = rayon_ext if rayon_ext_haut is None else rayon_ext_haut
-    r_int_h = rayon_int if rayon_int_haut is None else rayon_int_haut
-    xf = _matrice_transformation(centre, rot_euler)
-    hz = hauteur * 0.5
-
-    ib, eb, et, it = [], [], [], []
-    for i in range(segments):
-        a = 2.0 * math.pi * i / segments
-        ca, sa = math.cos(a), math.sin(a)
-        ib.append(bm.verts.new(xf @ Vector((rayon_int * ca, rayon_int * sa, -hz))))
-        eb.append(bm.verts.new(xf @ Vector((rayon_ext * ca, rayon_ext * sa, -hz))))
-        et.append(bm.verts.new(xf @ Vector((r_ext_h * ca, r_ext_h * sa, +hz))))
-        it.append(bm.verts.new(xf @ Vector((r_int_h * ca, r_int_h * sa, +hz))))
-
-    for i in range(segments):
-        j = (i + 1) % segments
-        _creer_face(bm, [eb[i], eb[j], et[j], et[i]], mat_idx)
-        _creer_face(bm, [it[i], it[j], ib[j], ib[i]], mat_idx)
-        _creer_face(bm, [et[i], et[j], it[j], it[i]], mat_idx)
-        _creer_face(bm, [ib[i], ib[j], eb[j], eb[i]], mat_idx)
-
-
-def ajouter_arche_epaisse(
-    bm: bmesh.types.BMesh,
-    rayon_int: float,
-    rayon_ext: float,
-    hauteur: float,
-    angle_debut: float,
-    angle_fin: float,
-    segments: int,
-    centre: tuple[float, float, float] | Vector,
-    rot_euler: tuple[float, float, float] = (0.0, 0.0, 0.0),
-    mat_idx: int = 0,
-    *,
-    echelle_haut: float = 1.0,
-) -> None:
-    """Arc blindé épais fermé, balayant le plan local XY sur `hauteur` en Z."""
-    if angle_fin < angle_debut:
-        angle_debut, angle_fin = angle_fin, angle_debut
-    xf = _matrice_transformation(centre, rot_euler)
-    hz = hauteur * 0.5
-
-    ib, eb, et, it = [], [], [], []
-    for i in range(segments + 1):
-        t = i / segments
-        a = angle_debut + (angle_fin - angle_debut) * t
-        ca, sa = math.cos(a), math.sin(a)
-        ib.append(bm.verts.new(xf @ Vector((rayon_int * ca, rayon_int * sa, -hz))))
-        eb.append(bm.verts.new(xf @ Vector((rayon_ext * ca, rayon_ext * sa, -hz))))
-        et.append(bm.verts.new(xf @ Vector((rayon_ext * echelle_haut * ca, rayon_ext * echelle_haut * sa, +hz))))
-        it.append(bm.verts.new(xf @ Vector((rayon_int * echelle_haut * ca, rayon_int * echelle_haut * sa, +hz))))
-
-    for i in range(segments):
-        j = i + 1
-        _creer_face(bm, [eb[i], eb[j], et[j], et[i]], mat_idx)
-        _creer_face(bm, [it[i], it[j], ib[j], ib[i]], mat_idx)
-        _creer_face(bm, [et[i], et[j], it[j], it[i]], mat_idx)
-        _creer_face(bm, [ib[i], ib[j], eb[j], eb[i]], mat_idx)
-
-    _creer_face(bm, [ib[0], eb[0], et[0], it[0]], mat_idx)
-    _creer_face(bm, [it[-1], et[-1], eb[-1], ib[-1]], mat_idx)
-
-
-def ajouter_plaque_extrudee(
-    bm: bmesh.types.BMesh,
-    contour_2d: list[tuple[float, float]],
-    epaisseur: float,
-    centre: tuple[float, float, float] | Vector,
-    rot_euler: tuple[float, float, float] = (0.0, 0.0, 0.0),
-    mat_idx: int = 0,
-    *,
-    biseau: float = 0.0,
-    biseau_y: float = 0.0,
-    bombe: float = 0.0,
-    courbure_x: float = 0.0,
-) -> None:
-    """Plaque d'armure forgée (contour CCW dans le plan local XZ, face avant `-Y`)."""
-    n = len(contour_2d)
-    xf = _matrice_transformation(centre, rot_euler)
-    y_av = -epaisseur * 0.5
-    y_ar = +epaisseur * 0.5
-
-    pf = [bm.verts.new(xf @ Vector((u, y_av + courbure_x * u * u, v))) for u, v in contour_2d]
-    pb = [bm.verts.new(xf @ Vector((u, y_ar + courbure_x * u * u, v))) for u, v in contour_2d]
-
-    for i in range(n):
-        j = (i + 1) % n
-        _creer_face(bm, [pf[i], pb[i], pb[j], pf[j]], mat_idx)
-
-    if biseau > 0.0:
-        uc = sum(u for u, _ in contour_2d) / n
-        vc = sum(v for _, v in contour_2d) / n
-        pi = []
-        for u, v in contour_2d:
-            ui = uc + (u - uc) * (1.0 - biseau)
-            vi = vc + (v - vc) * (1.0 - biseau)
-            pi.append(bm.verts.new(xf @ Vector((ui, y_av - biseau_y + courbure_x * ui * ui, vi))))
-        cf = bm.verts.new(xf @ Vector((uc, y_av - biseau_y - bombe + courbure_x * uc * uc, vc)))
-        cb = bm.verts.new(xf @ Vector((uc, y_ar + courbure_x * uc * uc, vc)))
-        for i in range(n):
-            j = (i + 1) % n
-            _creer_face(bm, [cf, pi[i], pi[j]], mat_idx)
-            _creer_face(bm, [pi[i], pf[i], pf[j], pi[j]], mat_idx)
-            _creer_face(bm, [cb, pb[j], pb[i]], mat_idx)
-    elif abs(courbure_x) > 1e-6 or abs(bombe) > 1e-6:
-        uc = sum(u for u, _ in contour_2d) / n
-        vc = sum(v for _, v in contour_2d) / n
-        cf = bm.verts.new(xf @ Vector((uc, y_av - bombe + courbure_x * uc * uc, vc)))
-        cb = bm.verts.new(xf @ Vector((uc, y_ar + courbure_x * uc * uc, vc)))
-        for i in range(n):
-            j = (i + 1) % n
-            _creer_face(bm, [cf, pf[i], pf[j]], mat_idx)
-            _creer_face(bm, [cb, pb[j], pb[i]], mat_idx)
-    else:
-        _creer_face(bm, pf, mat_idx)
-        _creer_face(bm, list(reversed(pb)), mat_idx)
-
-
-def ajouter_pave_oriente(
-    bm: bmesh.types.BMesh,
-    p0: tuple[float, float, float] | Vector,
-    p1: tuple[float, float, float] | Vector,
+def ajouter_barre_3d(
+    dest: bmesh.types.BMesh,
+    p0: Vector,
+    p1: Vector,
+    normale_ref: Vector,
     largeur: float,
     epaisseur: float,
     mat_idx: int,
     *,
-    normale_ref: tuple[float, float, float] = (0.0, -1.0, 0.0),
     depassement: float = 0.0,
 ) -> None:
-    """Barre, sangle ou entretoise reliant deux points 3D avec section rectangulaire."""
-    v0 = Vector(p0)
-    v1 = Vector(p1)
-    axe = v1 - v0
+    """Barre ou sangle de section rectangulaire reliant deux points 3D."""
+    axe = p1 - p0
     longueur = axe.length
     if longueur < 1e-5:
         return
     t = axe / longueur
-    ref = Vector(normale_ref).normalized()
+    ref = normale_ref.normalized()
     if abs(t.dot(ref)) > 0.95:
         ref = Vector((0.0, 0.0, 1.0)) if abs(t.z) < 0.9 else Vector((1.0, 0.0, 0.0))
     cote = t.cross(ref).normalized()
     norm = cote.cross(t).normalized()
 
-    p_deb = v0 - t * depassement
-    p_fin = v1 + t * depassement
+    p_deb = p0 - t * depassement
+    p_fin = p1 + t * depassement
     hw = largeur * 0.5
     he = epaisseur * 0.5
 
-    def _section(pt: Vector) -> list[Vector]:
+    def _sec(pt: Vector) -> list[Vector]:
         return [
             pt - cote * hw - norm * he,
             pt + cote * hw - norm * he,
@@ -405,664 +441,733 @@ def ajouter_pave_oriente(
             pt - cote * hw + norm * he,
         ]
 
-    ajouter_lofte_ferme(bm, [_section(p_deb), _section(p_fin)], mat_idx)
+    ajouter_loft_ferme(dest, [_sec(p_deb), _sec(p_fin)], mat_idx)
 
 
-def ajouter_tube_courbe(
-    bm: bmesh.types.BMesh,
-    points: list[Vector],
-    rayon: float,
-    segments: int,
+def ajouter_boucle_ouverte(
+    dest: bmesh.types.BMesh,
+    centre: Vector,
+    tang: Vector,
+    norm: Vector,
+    longueur: float,
+    largeur: float,
+    epaisseur: float,
+    section: float,
     mat_idx: int,
 ) -> None:
-    """Conduit cylindrique balayé le long d'une ligne brisée par transport parallèle."""
-    if len(points) < 2:
-        return
-    anneaux: list[list[Vector]] = []
-    u_prec: Vector | None = None
-    for idx, pt in enumerate(points):
-        if idx == 0:
-            tang = (points[1] - points[0]).normalized()
-        elif idx == len(points) - 1:
-            tang = (points[-1] - points[-2]).normalized()
-        else:
-            t_av = (points[idx] - points[idx - 1]).normalized()
-            t_ap = (points[idx + 1] - points[idx]).normalized()
-            somme = t_av + t_ap
-            tang = somme.normalized() if somme.length > 1e-5 else t_ap
+    """Boucle forgée ouverte en acier clair (4 barres jointives + ardillon)."""
+    n = norm.normalized()
+    t = tang.normalized()
+    b = n.cross(t).normalized()
+    t = b.cross(n).normalized()
 
-        if u_prec is None:
-            ref = Vector((0.0, 0.0, 1.0)) if abs(tang.z) < 0.9 else Vector((1.0, 0.0, 0.0))
-            u = tang.cross(ref).normalized()
-        else:
-            proj = u_prec - tang * u_prec.dot(tang)
-            if proj.length < 1e-5:
-                ref = Vector((0.0, 0.0, 1.0)) if abs(tang.z) < 0.9 else Vector((1.0, 0.0, 0.0))
-                u = tang.cross(ref).normalized()
-            else:
-                u = proj.normalized()
-        v = tang.cross(u).normalized()
-        u_prec = u
+    dl = (longueur - section) * 0.5
+    dw = (largeur - section) * 0.5
+    long_lat = max(0.004, longueur - 2.0 * section)
 
-        anneau = []
-        for k in range(segments):
-            a = 2.0 * math.pi * k / segments
-            anneau.append(pt + (u * math.cos(a) + v * math.sin(a)) * rayon)
-        anneaux.append(anneau)
-
-    ajouter_lofte_ferme(bm, anneaux, mat_idx)
-
-
-# ---------------------------------------------- construction du Harnois
-def _construire_torse_et_tassettes(bm: bmesh.types.BMesh, mats: dict[str, int]) -> None:
-    """Corps interne blindé, ceinture en cuir brut, tassettes posées à Z = 0,
-    plaques pectorales anguleuses et gorgerin haut."""
-    acier = mats["AcierArdoise"]
-    clair = mats["AcierBrosseClair"]
-    fer = mats["FerPatine"]
-    cuir = mats["CuirBrutSombre"]
-
-    # 1. Coque structurelle interne du torse (silhouette héroïque en V).
-    sections_torse = (
-        # (z, rx, ry_avant, ry_arriere)
-        (0.075, 0.145, 0.105, 0.100),
-        (0.175, 0.168, 0.125, 0.115),
-        (0.305, 0.215, 0.155, 0.135),
-        (0.435, 0.238, 0.145, 0.130),
-        (0.495, 0.195, 0.105, 0.100),
-        (0.510, 0.085, 0.075, 0.075),
+    ajouter_boite_repere(dest, centre + t * dl, t, b, n, section, largeur, epaisseur, mat_idx)
+    ajouter_boite_repere(dest, centre - t * dl, t, b, n, section, largeur, epaisseur, mat_idx)
+    ajouter_boite_repere(dest, centre + b * dw, t, b, n, long_lat, section, epaisseur, mat_idx)
+    ajouter_boite_repere(dest, centre - b * dw, t, b, n, long_lat, section, epaisseur, mat_idx)
+    ajouter_boite_repere(
+        dest,
+        centre + n * (epaisseur * 0.14),
+        t,
+        b,
+        n,
+        longueur * 0.80,
+        section * 0.65,
+        epaisseur * 0.60,
+        mat_idx,
     )
-    anneaux_torse: list[list[Vector]] = []
-    segs_torse = 10
-    for z, rx, ry_av, ry_ar in sections_torse:
-        anneau = []
-        for i in range(segs_torse):
-            a = 2.0 * math.pi * i / segs_torse
-            ca, sa = math.cos(a), math.sin(a)
-            ry = ry_av if sa < 0.0 else ry_ar
-            anneau.append(Vector((rx * ca, ry * sa, z)))
-        anneaux_torse.append(anneau)
-    ajouter_lofte_ferme(bm, anneaux_torse, cuir)
 
-    # 2. Ceinture massive en cuir brut + boucle nordique en acier brossé.
-    anneaux_ceinture: list[list[Vector]] = []
-    for z in (0.074, 0.132):
-        anneau = []
-        for i in range(segs_torse):
-            a = 2.0 * math.pi * i / segs_torse
-            ca, sa = math.cos(a), math.sin(a)
-            ry = 0.122 if sa < 0.0 else 0.116
-            anneau.append(Vector((0.160 * ca, ry * sa, z)))
-        anneaux_ceinture.append(anneau)
-    ajouter_lofte_ferme(bm, anneaux_ceinture, cuir)
 
-    ajouter_boite(bm, (0.0, -0.128, 0.103), (0.076, 0.024, 0.056), mat_idx=clair)
-    ajouter_boite(bm, (0.0, -0.135, 0.103), (0.044, 0.016, 0.032), mat_idx=fer)
-
-    # 3. Cinq tassettes blindées formant une base stable exactement posée à Z = 0,000.
-    #    Plaque centrale avant (proue trapézoïdale inclinée vers l'avant).
-    contour_proue = [
-        (-0.032, -0.052),
-        (+0.032, -0.052),
-        (+0.046, +0.052),
-        (-0.046, +0.052),
+def ajouter_rivet_forge(
+    dest: bmesh.types.BMesh,
+    pos: Vector,
+    norm: Vector,
+    rayon: float,
+    hauteur: float,
+    mat_idx: int,
+) -> None:
+    """Rivet forgé carré biseauté (12 triangles, très net en vue trois quarts)."""
+    n = norm.normalized()
+    ref = Vector((1.0, 0.0, 0.0)) if abs(n.z) > 0.9 else Vector((0.0, 0.0, 1.0))
+    u = (ref - n * ref.dot(n)).normalized()
+    v = n.cross(u).normalized()
+    r0 = [
+        pos - n * 0.002 + (u * math.cos(a) + v * math.sin(a)) * rayon
+        for a in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5)
     ]
-    ajouter_plaque_extrudee(
-        bm, contour_proue, 0.024, (0.0, -0.132, 0.053),
-        rot_euler=(math.radians(-10.0), 0.0, 0.0), mat_idx=acier,
-    )
-    # Bordure inférieure de la proue (assise nette sur Z = 0).
-    ajouter_boite(
-        bm, (0.0, -0.143, 0.008), (0.068, 0.028, 0.016),
-        rot_euler=(math.radians(-10.0), 0.0, 0.0), mat_idx=clair,
-    )
-
-    #    Tassettes avant gauche/droite (évasées pour l'assise et la silhouette).
-    contour_tassette = [
-        (-0.068, -0.052),
-        (+0.068, -0.052),
-        (+0.056, +0.052),
-        (-0.056, +0.052),
+    r1 = [
+        pos + n * hauteur + (u * math.cos(a) + v * math.sin(a)) * (rayon * 0.55)
+        for a in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5)
     ]
-    for signe in (-1.0, 1.0):
-        ajouter_plaque_extrudee(
-            bm, contour_tassette, 0.024, (signe * 0.122, -0.098, 0.053),
-            rot_euler=(math.radians(-10.0), 0.0, signe * math.radians(34.0)),
-            mat_idx=acier,
-        )
-        ajouter_boite(
-            bm, (signe * 0.130, -0.106, 0.008), (0.140, 0.028, 0.016),
-            rot_euler=(math.radians(-10.0), 0.0, signe * math.radians(34.0)),
-            mat_idx=clair,
-        )
-        # Tassettes arrière gauche/droite posées à Z = 0.
-        ajouter_plaque_extrudee(
-            bm, contour_tassette, 0.024, (signe * 0.106, +0.098, 0.053),
-            rot_euler=(math.radians(+10.0), 0.0, signe * math.radians(-32.0)),
-            mat_idx=acier,
-        )
-        ajouter_boite(
-            bm, (signe * 0.114, +0.107, 0.008), (0.136, 0.026, 0.016),
-            rot_euler=(math.radians(+10.0), 0.0, signe * math.radians(-32.0)),
-            mat_idx=fer,
-        )
+    ajouter_loft_ferme(dest, [r0, r1], mat_idx)
 
-    # 4. Plaque abdominale basse en chevron nordique sous le baffle.
-    contour_abdo = [
-        (0.0, -0.062),
-        (+0.072, -0.036),
-        (+0.112, +0.044),
-        (0.0, +0.056),
-        (-0.112, +0.044),
-        (-0.072, -0.036),
-    ]
-    ajouter_plaque_extrudee(
-        bm, contour_abdo, 0.028, (0.0, -0.146, 0.175),
-        rot_euler=(math.radians(+10.0), 0.0, 0.0), mat_idx=acier,
-        biseau=0.22, biseau_y=0.010, bombe=0.006,
+
+# -------------------------------------------- construction du Harnois nordique
+def _construire_plastron_creux(bm: bmesh.types.BMesh, idx: dict[str, int]) -> None:
+    """Plastron forgé dominant à encolure ouverte et emmanchures dégagées."""
+    acier = idx["acier"]
+    clair = idx["acier_clair"]
+    fer = idx["fer"]
+    cuir = idx["cuir"]
+
+    # 1. Anneau inférieur fermé du torse (taille et bas des côtes, Z = 0,148 à 0,342).
+    ext_bas, int_bas = [], []
+    n_tour = 12
+    for z in (0.148, 0.238, 0.342):
+        re, ri = [], []
+        for k in range(n_tour):
+            th = 2.0 * math.pi * k / n_tour
+            re.append(point_torse(z, th, 0.016))
+            ri.append(point_torse(z, th, 0.000))
+        ext_bas.append(re)
+        int_bas.append(ri)
+    ajouter_coque_epaisse(bm, ext_bas, int_bas, acier, cuir, clair, ferme_u=True)
+
+    # 2. Plastron supérieur avant échancré aux emmanchures et à l'encolure (Z = 0,332 à 0,532).
+    niveaux_av = (
+        # (z_base, demi_angle_deg, creux_encolure_centre)
+        (0.332, 82.0, 0.000),
+        (0.410, 64.0, 0.000),
+        (0.478, 56.0, 0.010),
+        (0.530, 58.0, 0.030),
     )
-    for signe in (-1.0, 1.0):
-        ajouter_pave_oriente(
+    ext_av, int_av = [], []
+    for z_b, demi_deg, creux in niveaux_av:
+        re, ri = [], []
+        for deg in _lin(-demi_deg, +demi_deg, 7):
+            th = math.radians(deg)
+            u_centre = max(0.0, 1.0 - abs(deg) / max(1.0, demi_deg))
+            z_cur = z_b - creux * (u_centre ** 1.6)
+            re.append(point_torse(z_cur, th, 0.019))
+            ri.append(point_torse(z_cur, th, 0.000))
+        ext_av.append(re)
+        int_av.append(ri)
+    ajouter_coque_epaisse(bm, ext_av, int_av, acier, cuir, clair, ferme_u=False)
+
+    # 3. Dorsale supérieure échancrée aux emmanchures (Z = 0,332 à 0,542).
+    niveaux_ar = (
+        (0.332, 98.0, 262.0),
+        (0.415, 118.0, 242.0),
+        (0.485, 120.0, 240.0),
+        (0.542, 118.0, 242.0),
+    )
+    ext_ar, int_ar = [], []
+    for z_b, a0, a1 in niveaux_ar:
+        re, ri = [], []
+        for deg in _lin(a0, a1, 7):
+            th = math.radians(deg)
+            re.append(point_torse(z_b, th, 0.017))
+            ri.append(point_torse(z_b, th, 0.000))
+        ext_ar.append(re)
+        int_ar.append(ri)
+    ajouter_coque_epaisse(bm, ext_ar, int_ar, acier, cuir, clair, ferme_u=False)
+
+    # 4. Deux bretelles forgées d'épaule reliant plastron avant et dorsale au-dessus des emmanchures.
+    #    Ancrées directement dans la coque avant/arrière, elles laissent l'encolure totalement ouverte.
+    for sx in (-1.0, 1.0):
+        txs = _lin(0.0, 1.0, 3)
+        ext_b: list[list[Vector]] = []
+        int_b: list[list[Vector]] = []
+
+        # Ancrage avant sur la clavicule du plastron.
+        re_av, ri_av = [], []
+        for tx in txs:
+            th_av = sx * math.radians(36.0 + 20.0 * tx)
+            re_av.append(point_torse(0.492, th_av, 0.020))
+            ri_av.append(point_torse(0.492, th_av, 0.003))
+        ext_b.append(re_av)
+        int_b.append(ri_av)
+
+        # Voûte supérieure d'épaule (avant-haut et arrière-haut).
+        for y_c, z_c, ny_c in ((-0.032, 0.556, -0.16), (+0.030, 0.560, +0.16)):
+            re, ri = [], []
+            for tx in txs:
+                xv = sx * (0.100 + 0.060 * tx)
+                yv = y_c * (1.0 - 0.25 * tx)
+                zv = z_c - 0.014 * tx
+                n_u = Vector((sx * 0.14 * tx, ny_c, 0.98)).normalized()
+                p_e = Vector((xv, yv, zv))
+                re.append(p_e)
+                ri.append(p_e - n_u * 0.017)
+            ext_b.append(re)
+            int_b.append(ri)
+
+        # Ancrage arrière dans le haut de la dorsale.
+        re_ar, ri_ar = [], []
+        for tx in txs:
+            th_ar = sx * math.radians(144.0 - 22.0 * tx)
+            re_ar.append(point_torse(0.500, th_ar, 0.018))
+            ri_ar.append(point_torse(0.500, th_ar, 0.002))
+        ext_b.append(re_ar)
+        int_b.append(ri_ar)
+
+        ajouter_coque_epaisse(bm, ext_b, int_b, fer, cuir, clair, ferme_u=False)
+
+    # 5. Carène sternale forgée en acier clair sur l'axe avant du plastron (sous et sur la poitrine).
+    p_sternum_bas = point_torse(0.228, 0.0, 0.022)
+    p_sternum_mid = point_torse(0.300, 0.0, 0.023)
+    ajouter_barre_3d(bm, p_sternum_bas, p_sternum_mid, Vector((0.0, -1.0, 0.0)), 0.018, 0.012, clair)
+
+    # 6. Deux nervures pectorales forgées en V avec fin liseré runique bleu glacier.
+    for sx in (-1.0, 1.0):
+        p_in = point_torse(0.372, sx * math.radians(24.0), 0.023)
+        p_out = point_torse(0.454, sx * math.radians(52.0), 0.023)
+        n_moy = (normale_torse(0.372, sx * math.radians(24.0)) + normale_torse(0.454, sx * math.radians(52.0))).normalized()
+        ajouter_barre_3d(bm, p_in, p_out, n_moy, 0.018, 0.010, clair)
+        ajouter_barre_3d(
             bm,
-            (signe * 0.012, -0.156, 0.122),
-            (signe * 0.106, -0.168, 0.214),
-            largeur=0.016, epaisseur=0.012, mat_idx=clair,
+            point_torse(0.354, sx * math.radians(26.0), 0.022),
+            point_torse(0.432, sx * math.radians(52.0), 0.022),
+            n_moy,
+            0.008,
+            0.008,
+            idx["glacier"],
         )
 
-    # 5. Plaques pectorales anguleuses gauche/droite encadrant le baffle central.
-    for signe in (-1.0, 1.0):
-        if signe > 0:
-            contour_pec = [
-                (-0.064, -0.108),
-                (+0.048, -0.088),
-                (+0.082, +0.025),
-                (+0.058, +0.112),
-                (-0.038, +0.118),
-                (-0.074, +0.015),
+    # 7. Arête dorsale forgée + deux nervures d'omoplate + harnais arrière croisé en cuir sombre.
+    ajouter_barre_3d(
+        bm,
+        point_torse(0.210, math.pi, 0.021),
+        point_torse(0.515, math.pi, 0.021),
+        Vector((0.0, 1.0, 0.0)),
+        0.020,
+        0.014,
+        clair,
+    )
+    for sx in (-1.0, 1.0):
+        p_d0 = point_torse(0.345, math.pi + sx * math.radians(16.0), 0.021)
+        p_d1 = point_torse(0.468, math.pi + sx * math.radians(46.0), 0.021)
+        n_d = normale_torse(0.405, math.pi + sx * math.radians(30.0))
+        ajouter_barre_3d(bm, p_d0, p_d1, n_d, 0.016, 0.010, clair)
+        # Harnais dorsal croisé en cuir sombre.
+        p_s0 = point_torse(0.485, math.pi + sx * math.radians(48.0), 0.024)
+        p_s1 = point_torse(0.190, math.pi - sx * math.radians(38.0), 0.024)
+        ajouter_barre_3d(bm, p_s0, p_s1, Vector((0.0, 1.0, 0.0)), 0.026, 0.010, cuir)
+    ajouter_boucle_ouverte(
+        bm,
+        point_torse(0.335, math.pi, 0.027),
+        Vector((1.0, 0.0, 0.0)),
+        Vector((0.0, 1.0, 0.0)),
+        0.046,
+        0.038,
+        0.012,
+        0.008,
+        clair,
+    )
+
+
+def _construire_gorgerin_et_fourrure(bm: bmesh.types.BMesh, idx: dict[str, int]) -> None:
+    """Gorgerin haut forgé laissant l'encolure ouverte et col de fourrure nordique."""
+    acier = idx["acier"]
+    clair = idx["acier_clair"]
+    cuir = idx["cuir"]
+    fourrure = idx["fourrure"]
+
+    # 1. Gorgerin forgé enveloppant l'encolure ouverte (ovale propre de 18,4 × 16,4 cm),
+    #    plus bas devant et relevé derrière jusqu'à Z = 0,612 m, totalement creux vu de dessus.
+    def _point_col(z_cur: float, th: float, decal_r: float) -> Vector:
+        rx = 0.094 + decal_r
+        ry = 0.084 + decal_r
+        return Vector((rx * math.sin(th), -ry * math.cos(th), z_cur))
+
+    angles_col = _lin(24.0, 336.0, 9)
+    ext_col, int_col = [], []
+    for niv in (0.0, 0.5, 1.0):
+        re, ri = [], []
+        for deg in angles_col:
+            th = math.radians(deg)
+            arriere = 0.5 * (1.0 - math.cos(th))
+            z_bas = 0.506 + 0.022 * arriere
+            z_haut = 0.546 + 0.066 * arriere
+            z_cur = z_bas + (z_haut - z_bas) * niv
+            evase = 0.016 * niv
+            re.append(_point_col(z_cur, th, 0.016 + evase))
+            ri.append(_point_col(z_cur, th, 0.000 + evase))
+        ext_col.append(re)
+        int_col.append(ri)
+    ajouter_coque_epaisse(bm, ext_col, int_col, acier, cuir, clair, ferme_u=False)
+
+    # 2. Col de fourrure nordique stylisé : 11 mèches anguleuses drapées autour du gorgerin.
+    #    Les mèches partent de la face externe du gorgerin vers l'extérieur (jamais dans l'ouverture).
+    meches_deg = (-40.0, -72.0, -104.0, -134.0, -160.0, 180.0, 160.0, 134.0, 104.0, 72.0, 40.0)
+    for i, deg in enumerate(meches_deg):
+        th = math.radians(deg)
+        arriere = 0.5 * (1.0 - math.cos(th))
+        z_haut = 0.538 + 0.036 * arriere
+        long_m = 0.072 + 0.030 * arriere + (0.008 if i % 2 == 0 else -0.004)
+        larg_m = 0.044 + 0.010 * arriere
+
+        p_anc = _point_col(z_haut, th, 0.024)
+        n_horiz = Vector((math.sin(th), -math.cos(th), 0.0)).normalized()
+        tang = Vector((-n_horiz.y, n_horiz.x, 0.0)).normalized()
+        # La mèche retombe naturellement vers le bas et l'extérieur sur les épaules et le haut du dos.
+        dir_chute = (n_horiz * 0.58 + Vector((0.0, 0.0, -0.81))).normalized()
+        n_surf = tang.cross(dir_chute).normalized()
+        if n_surf.dot(n_horiz) < 0.0:
+            n_surf = -n_surf
+
+        p_mid = p_anc + dir_chute * (long_m * 0.48) + n_surf * 0.014
+        p_tip = p_anc + dir_chute * long_m + n_surf * 0.004
+
+        hw0, he0 = larg_m * 0.52, 0.016
+        hw1, he1 = larg_m * 0.44, 0.015
+        hw2, he2 = 0.006, 0.005
+
+        def _anneau_meche(c: Vector, hw: float, he: float) -> list[Vector]:
+            return [
+                c - tang * hw - n_surf * (he * 0.4),
+                c + tang * hw - n_surf * (he * 0.4),
+                c + tang * (hw * 0.72) + n_surf * he,
+                c - tang * (hw * 0.72) + n_surf * he,
             ]
-        else:
-            contour_pec = [
-                (-0.048, -0.088),
-                (+0.064, -0.108),
-                (+0.074, +0.015),
-                (+0.038, +0.118),
-                (-0.058, +0.112),
-                (-0.082, +0.025),
-            ]
-        ajouter_plaque_extrudee(
-            bm, contour_pec, 0.032, (signe * 0.132, -0.142, 0.342),
-            rot_euler=(math.radians(-10.0), 0.0, signe * math.radians(22.0)),
-            mat_idx=acier, biseau=0.20, biseau_y=0.010, bombe=0.008,
-        )
-        # Nervure oblique en acier brossé soulignant le volume pectoral.
-        ajouter_pave_oriente(
+
+        ajouter_loft_ferme(
             bm,
-            (signe * 0.088, -0.172, 0.250),
-            (signe * 0.195, -0.122, 0.420),
-            largeur=0.018, epaisseur=0.012, mat_idx=clair,
+            [
+                _anneau_meche(p_anc, hw0, he0),
+                _anneau_meche(p_mid, hw1, he1),
+                _anneau_meche(p_tip, hw2, he2),
+            ],
+            fourrure,
         )
 
-    # 6. Plaques latérales des flancs (deux lames superposées par côté).
-    contour_flanc = [
-        (-0.060, -0.036),
-        (+0.060, -0.036),
-        (+0.068, +0.036),
-        (-0.068, +0.036),
+
+def _construire_braconniere_ceinture_tassettes(bm: bmesh.types.BMesh, idx: dict[str, int]) -> None:
+    """Braconnière forgée à deux lames, ceinture de cuir à boucle ouverte et 4 tassettes posées à Z = 0."""
+    acier = idx["acier"]
+    clair = idx["acier_clair"]
+    fer = idx["fer"]
+    cuir = idx["cuir"]
+    legendaire = idx["legendaire"]
+
+    n_tour = 12
+    # 1. Braconnière à deux lames forgées superposées autour de la taille (Z = 0,145 à 0,248).
+    for z_bas, z_haut, decal, mat_lame in (
+        (0.194, 0.248, 0.022, acier),
+        (0.142, 0.200, 0.025, fer),
+    ):
+        ext_l, int_l = [], []
+        for z_niv in (z_bas, z_haut):
+            re, ri = [], []
+            for k in range(n_tour):
+                th = 2.0 * math.pi * k / n_tour
+                pointe_v = 0.018 * (max(0.0, math.cos(th)) ** 2.5)
+                z_cur = z_niv - pointe_v
+                re.append(point_torse(z_cur, th, decal))
+                ri.append(point_torse(z_cur, th, decal - 0.014))
+            ext_l.append(re)
+            int_l.append(ri)
+        ajouter_coque_epaisse(bm, ext_l, int_l, mat_lame, cuir, clair, ferme_u=True)
+
+    # 2. Ceinture de cuir sombre massif (Z = 0,144 à 0,188) + boucle ouverte en acier clair.
+    ext_c, int_c = [], []
+    for z_niv in (0.144, 0.188):
+        re, ri = [], []
+        for k in range(n_tour):
+            th = 2.0 * math.pi * k / n_tour
+            re.append(point_torse(z_niv, th, 0.032))
+            ri.append(point_torse(z_niv, th, 0.018))
+        ext_c.append(re)
+        int_c.append(ri)
+    ajouter_coque_epaisse(bm, ext_c, int_c, cuir, cuir, cuir, ferme_u=True)
+
+    centre_boucle = point_torse(0.166, 0.0, 0.036)
+    ajouter_boucle_ouverte(
+        bm,
+        centre_boucle,
+        Vector((1.0, 0.0, 0.0)),
+        Vector((0.0, -1.0, 0.0)),
+        0.064,
+        0.048,
+        0.014,
+        0.010,
+        clair,
+    )
+    # Rappel très retenu de la pierre runique violet légendaire sur le fermoir de ceinture.
+    p_gem_c = centre_boucle + Vector((0.0, -0.008, 0.0))
+    r_g0 = [
+        p_gem_c + Vector((0.0, 0.004, -0.013)),
+        p_gem_c + Vector((0.010, 0.004, 0.0)),
+        p_gem_c + Vector((0.0, 0.004, +0.013)),
+        p_gem_c + Vector((-0.010, 0.004, 0.0)),
     ]
-    for signe in (-1.0, 1.0):
-        ajouter_plaque_extrudee(
-            bm, contour_flanc, 0.022, (signe * 0.212, -0.008, 0.285),
-            rot_euler=(0.0, 0.0, signe * math.radians(90.0)), mat_idx=acier,
-        )
-        ajouter_plaque_extrudee(
-            bm, contour_flanc, 0.020, (signe * 0.190, -0.006, 0.205),
-            rot_euler=(0.0, 0.0, signe * math.radians(90.0)), mat_idx=fer,
-        )
-
-    # 7. Gorgerin haut massif (encolure blindée) + bordure acier brossé + mentonnière.
-    ajouter_arche_epaisse(
-        bm, 0.088, 0.118, 0.086,
-        math.radians(-42.0), math.radians(222.0), 6,
-        (0.0, 0.005, 0.514), mat_idx=acier, echelle_haut=1.12,
-    )
-    ajouter_arche_epaisse(
-        bm, 0.095, 0.135, 0.018,
-        math.radians(-44.0), math.radians(224.0), 6,
-        (0.0, 0.005, 0.564), mat_idx=clair, echelle_haut=1.03,
-    )
-    # Garde-gorge avant plus bas pour l'échancrure nordique.
-    contour_gorge = [
-        (-0.072, -0.028),
-        (+0.072, -0.028),
-        (+0.090, +0.026),
-        (-0.090, +0.026),
+    r_g1 = [
+        p_gem_c + Vector((0.0, -0.005, -0.008)),
+        p_gem_c + Vector((0.006, -0.005, 0.0)),
+        p_gem_c + Vector((0.0, -0.005, +0.008)),
+        p_gem_c + Vector((-0.006, -0.005, 0.0)),
     ]
-    ajouter_plaque_extrudee(
-        bm, contour_gorge, 0.026, (0.0, -0.104, 0.478),
-        rot_euler=(math.radians(+16.0), 0.0, 0.0), mat_idx=fer,
+    ajouter_loft_ferme(bm, [r_g0, r_g1], legendaire)
+
+    # 3. Quatre tassettes forgées évasées reposant exactement à Z = 0,000, avec fente avant en V.
+    tassettes = (
+        # (angle_debut_deg, angle_fin_deg, mat_ext)
+        (+11.0, +72.0, acier),
+        (-72.0, -11.0, acier),
+        (+108.0, +169.0, fer),
+        (-169.0, -108.0, fer),
     )
-    ajouter_boite(
-        bm, (0.0, -0.114, 0.506), (0.178, 0.020, 0.014),
-        rot_euler=(math.radians(+16.0), 0.0, 0.0), mat_idx=clair,
-    )
+    for a0, a1, mat_t in tassettes:
+        angs = _lin(a0, a1, 4)
+        ext_t, int_t = [], []
+        for niv, z_niv in ((0.0, 0.000), (0.5, 0.078), (1.0, 0.156)):
+            re, ri = [], []
+            for deg in angs:
+                th = math.radians(deg)
+                decal = 0.026 * (1.0 - niv) + 0.022 * niv
+                pe = point_torse(z_niv, th, decal)
+                pi = point_torse(z_niv, th, decal - 0.016)
+                if z_niv == 0.000:
+                    pe.z = 0.000
+                    pi.z = 0.000
+                re.append(pe)
+                ri.append(pi)
+            ext_t.append(re)
+            int_t.append(ri)
+        ajouter_coque_epaisse(bm, ext_t, int_t, mat_t, cuir, clair, ferme_u=False)
+
+        # Bordure inférieure en acier givré clair exactement posée au sol (Z = 0,000 à 0,018).
+        ext_r, int_r = [], []
+        for z_niv in (0.000, 0.018):
+            re, ri = [], []
+            for deg in angs:
+                th = math.radians(deg)
+                pe = point_torse(z_niv, th, 0.030)
+                pi = point_torse(z_niv, th, 0.010)
+                if z_niv == 0.000:
+                    pe.z = 0.000
+                    pi.z = 0.000
+                re.append(pe)
+                ri.append(pi)
+            ext_r.append(re)
+            int_r.append(ri)
+        ajouter_coque_epaisse(bm, ext_r, int_r, clair, cuir, clair, ferme_u=False)
 
 
-def _construire_baffle_runique(bm: bmesh.types.BMesh, mats: dict[str, int]) -> None:
-    """Grille de baffle octogonale centrale gravée de motifs runiques géométriques,
-    membrane cryo bleu glacier et noyau légendaire violet-indigo (#9E7AFF)."""
-    clair = mats["AcierBrosseClair"]
-    fer = mats["FerPatine"]
-    violet = mats["EmissionLegendaireViolet"]
-    glacier = mats["EmissionBleuGlacier"]
+def _construire_medaillon_runique(bm: bmesh.types.BMesh, idx: dict[str, int]) -> None:
+    """Médaillon sternal octogonal forgé gravé de runes géométriques inventées en bleu glacier
+    avec une pierre runique centrale violet légendaire (#9E7AFF) retenue."""
+    clair = idx["acier_clair"]
+    fer = idx["fer"]
+    glacier = idx["glacier"]
+    legendaire = idx["legendaire"]
 
-    # Axe local Z du baffle orienté vers -Y (et légèrement vers le haut pour la caméra 3/4).
-    centre = Vector((0.0, -0.168, 0.305))
-    pitch = math.radians(-8.0)
-    # Rx(+90° + pitch) envoie local +Z sur (0, -cos(pitch), -sin(pitch)) ≈ -Y, +Z.
-    rot_baffle = (math.pi * 0.5 + pitch, 0.0, 0.0)
-    xf = _matrice_transformation(centre, rot_baffle)
+    z_c = 0.378
+    centre = point_torse(z_c, 0.0, 0.019)
+    norm = normale_torse(z_c, 0.0).normalized()
+    droite = Vector((1.0, 0.0, 0.0))
+    haut = droite.cross(norm).normalized()
+    if haut.z < 0.0:
+        haut = -haut
 
-    # 1. Boîtier octogonal extérieur en fer patiné sombre.
-    ajouter_anneau(
-        bm, 0.082, 0.114, 0.044, 8, centre, rot_baffle, fer,
-        rayon_ext_haut=0.104, rayon_int_haut=0.078,
-    )
-    # 2. Lunette intérieure chanfreinée en acier brossé clair.
-    ajouter_anneau(
-        bm, 0.070, 0.090, 0.020, 8, xf @ Vector((0.0, 0.0, 0.022)), rot_baffle, clair,
-        rayon_ext_haut=0.084, rayon_int_haut=0.072,
-    )
-    # 3. Membrane cryo-acoustique bleu glacier encastrée dans le baffle.
-    ajouter_cylindre(
-        bm, 0.076, 0.072, 0.014, 8, xf @ Vector((0.0, 0.0, 0.004)), rot_baffle, glacier,
-    )
-    # 4. Noyau résonant central en violet-indigo légendaire (#9E7AFF).
-    ajouter_cylindre(
-        bm, 0.032, 0.020, 0.022, 8, xf @ Vector((0.0, 0.0, 0.016)), rot_baffle, violet,
+    def _pt(u: float, v: float, d: float) -> Vector:
+        return centre + droite * u + haut * v + norm * d
+
+    def _octogone(rx: float, rz: float, d: float) -> list[Vector]:
+        facteur = 1.0 / math.cos(math.pi / 8.0)
+        pts = []
+        for k in range(8):
+            ang = (2 * k + 1) * math.pi / 8.0
+            pts.append(_pt(rx * math.cos(ang) * facteur, rz * math.sin(ang) * facteur, d))
+        return pts
+
+    # 1. Cadre octogonal forgé en acier givré clair (base ancrée à -0,016 dans le galbe du plastron).
+    ajouter_loft_ferme(
+        bm,
+        [
+            _octogone(0.064, 0.076, -0.016),
+            _octogone(0.060, 0.072, +0.008),
+            _octogone(0.052, 0.062, +0.014),
+        ],
+        clair,
+        mat_par_bande=[fer, clair],
+        mat_cap_haut=fer,
     )
 
-    # 5. Grille runique géométrique posée devant la membrane (local Z = +0,024).
-    z_g = 0.024
-    norm_baffle = tuple(xf.to_3x3() @ Vector((0.0, 0.0, 1.0)))
-    # Tiges verticales haute et basse encadrant le noyau violet.
-    ajouter_pave_oriente(
-        bm, xf @ Vector((0.0, 0.030, z_g)), xf @ Vector((0.0, 0.076, z_g)),
-        largeur=0.012, epaisseur=0.008, mat_idx=clair, normale_ref=norm_baffle,
+    # 2. Rune nordique géométrique inventée en bleu glacier gravée en relief sur le fond sombre.
+    traits_runes = (
+        ((0.0, +0.025), (0.0, +0.054), 0.009),
+        ((0.0, -0.054), (0.0, -0.025), 0.009),
+        ((0.0, +0.024), (+0.036, +0.044), 0.008),
+        ((0.0, +0.024), (-0.036, +0.044), 0.008),
+        ((0.0, -0.024), (+0.036, -0.044), 0.008),
+        ((0.0, -0.024), (-0.036, -0.044), 0.008),
     )
-    ajouter_pave_oriente(
-        bm, xf @ Vector((0.0, -0.076, z_g)), xf @ Vector((0.0, -0.030, z_g)),
-        largeur=0.012, epaisseur=0.008, mat_idx=clair, normale_ref=norm_baffle,
-    )
-    # Quatre chevrons diagonaux formant une rune géométrique en losange foudroyant.
-    sommets_losange = (
-        Vector((0.0, 0.056, z_g)),
-        Vector((0.052, 0.0, z_g)),
-        Vector((0.0, -0.056, z_g)),
-        Vector((-0.052, 0.0, z_g)),
-    )
-    for idx in range(4):
-        p_a = xf @ sommets_losange[idx]
-        p_b = xf @ sommets_losange[(idx + 1) % 4]
-        ajouter_pave_oriente(
-            bm, p_a, p_b, largeur=0.010, epaisseur=0.008, mat_idx=clair,
-            normale_ref=norm_baffle, depassement=0.003,
+    for (u0, v0), (u1, v1), larg in traits_runes:
+        ajouter_barre_3d(
+            bm,
+            _pt(u0, v0, 0.0155),
+            _pt(u1, v1, 0.0155),
+            norm,
+            larg,
+            0.006,
+            glacier,
+            depassement=0.002,
         )
 
-    # Quatre lamelles horizontales d'amplificateur sur les flancs du baffle.
-    for sy in (-0.034, +0.034):
-        for sx in (-1.0, 1.0):
-            ajouter_pave_oriente(
-                bm,
-                xf @ Vector((sx * 0.026, sy, z_g - 0.002)),
-                xf @ Vector((sx * 0.072, sy, z_g - 0.002)),
-                largeur=0.008, epaisseur=0.007, mat_idx=fer, normale_ref=norm_baffle,
-            )
-
-    # Quatre boulons forgés d'angle sur le boîtier octogonal.
-    for ang_deg in (45.0, 135.0, 225.0, 315.0):
-        ang = math.radians(ang_deg)
-        pos_boulon = xf @ Vector((0.095 * math.cos(ang), 0.095 * math.sin(ang), 0.022))
-        ajouter_boite(bm, pos_boulon, (0.016, 0.016, 0.014), rot_baffle, mat_idx=clair)
-
-
-def _construire_condensateurs_cryo(bm: bmesh.types.BMesh, mats: dict[str, int]) -> None:
-    """Deux condensateurs cylindriques cryo-acoustiques sur les clavicules et leurs
-    conduits arrière reliés au dissipateur dorsal."""
-    acier = mats["AcierArdoise"]
-    clair = mats["AcierBrosseClair"]
-    fer = mats["FerPatine"]
-    violet = mats["EmissionLegendaireViolet"]
-    glacier = mats["EmissionBleuGlacier"]
-
-    for signe in (-1.0, 1.0):
-        base = Vector((signe * 0.140, -0.116, 0.422))
-        # Inclinés vers l'avant (+18° en X -> -Y) et vers l'extérieur (±24° en Y -> ±X).
-        rot = (math.radians(+18.0), signe * math.radians(24.0), 0.0)
-        xf = _matrice_transformation(base, rot)
-        norm_cap = tuple(xf.to_3x3() @ Vector((0.0, -1.0, 0.0)))
-
-        # Embase blindée ancrée dans le haut du plastron.
-        ajouter_cylindre(bm, 0.044, 0.039, 0.052, 8, xf @ Vector((0.0, 0.0, 0.002)), rot, fer)
-        # Tube cryo-acoustique central émissif violet-indigo (#9E7AFF).
-        ajouter_cylindre(bm, 0.030, 0.030, 0.114, 8, xf @ Vector((0.0, 0.0, 0.078)), rot, violet)
-        # Trois bagues de confinement / bobines étagées laissant luire la colonne violette.
-        ajouter_cylindre(bm, 0.040, 0.040, 0.014, 8, xf @ Vector((0.0, 0.0, 0.044)), rot, fer)
-        ajouter_cylindre(bm, 0.042, 0.042, 0.016, 8, xf @ Vector((0.0, 0.0, 0.078)), rot, clair)
-        ajouter_cylindre(bm, 0.040, 0.040, 0.014, 8, xf @ Vector((0.0, 0.0, 0.112)), rot, fer)
-        # Deux arceaux de protection latéraux longeant le condensateur.
-        for cote_x in (-0.036, +0.036):
-            ajouter_pave_oriente(
-                bm,
-                xf @ Vector((cote_x, -0.006, 0.022)),
-                xf @ Vector((cote_x, -0.006, 0.136)),
-                largeur=0.010, epaisseur=0.010, mat_idx=acier, normale_ref=norm_cap,
-            )
-        # Chapeau isolateur sombre et borne cryo bleu glacier au sommet.
-        ajouter_cylindre(bm, 0.038, 0.026, 0.024, 8, xf @ Vector((0.0, 0.0, 0.138)), rot, fer)
-        ajouter_cylindre(bm, 0.021, 0.010, 0.022, 8, xf @ Vector((0.0, 0.0, 0.158)), rot, glacier)
-
-        # Conduit blindé reliant l'embase du condensateur au collecteur dorsal.
-        points_conduit = [
-            Vector((signe * 0.140, -0.100, 0.436)),
-            Vector((signe * 0.148, -0.022, 0.494)),
-            Vector((signe * 0.118, +0.078, 0.486)),
-            Vector((signe * 0.038, +0.150, 0.448)),
+    # 3. Sertissage losange en acier clair + pierre runique centrale violet légendaire (#9E7AFF).
+    def _losange(rx: float, rz: float, d: float) -> list[Vector]:
+        return [
+            _pt(0.0, -rz, d),
+            _pt(+rx, 0.0, d),
+            _pt(0.0, +rz, d),
+            _pt(-rx, 0.0, d),
         ]
-        ajouter_tube_courbe(bm, points_conduit, 0.015, 6, fer)
+
+    ajouter_loft_ferme(bm, [_losange(0.022, 0.030, 0.012), _losange(0.019, 0.026, 0.017)], clair)
+    ajouter_loft_ferme(bm, [_losange(0.014, 0.021, 0.016), _losange(0.008, 0.013, 0.022)], legendaire)
 
 
-def _construire_epauliere_gauche_cretes(bm: bmesh.types.BMesh, mats: dict[str, int]) -> None:
-    """Épaulière `-X` massive surmontée d'une crête de 4 ailettes de dissipateur
-    d'amplificateur culminant à Z = 0,650 m."""
-    acier = mats["AcierArdoise"]
-    clair = mats["AcierBrosseClair"]
-    fer = mats["FerPatine"]
-    cuir = mats["CuirBrutSombre"]
-    violet = mats["EmissionLegendaireViolet"]
-    glacier = mats["EmissionBleuGlacier"]
+def _point_epaule(
+    courbe_u: tuple[tuple[float, float, float, float, float], ...],
+    ui: int,
+    v: float,
+    signe_x: float,
+) -> tuple[Vector, Vector]:
+    """Point et normale sortante exacts sur la surface externe d'une lame d'épaulière."""
+    ax, zc, hy, chute, recul = courbe_u[ui]
+    tu = ui / max(1, len(courbe_u) - 1)
+    y = v * hy + recul
+    x = signe_x * (ax - 0.022 * (v * v) * (0.35 + 0.65 * tu))
+    z = zc - chute * (abs(v) ** 1.45)
+    n_loc = Vector((signe_x * (0.24 + 0.70 * tu), 0.26 * v, 0.94 - 0.66 * tu)).normalized()
+    return Vector((x, y, z)), n_loc
 
-    rot_arche = (math.pi * 0.5, 0.0, 0.0)
-    centre_arc = Vector((-0.235, 0.0, 0.395))
 
-    # 1. Manchon d'articulation interne en cuir brut très sombre.
-    ajouter_cylindre(
-        bm, 0.095, 0.088, 0.140, 8, (-0.232, 0.0, 0.415),
-        rot_euler=(0.0, math.radians(78.0), 0.0), mat_idx=cuir,
-    )
-    # 2. Voûte principale blindée en acier ardoise sombre.
-    ajouter_arche_epaisse(
-        bm, 0.110, 0.138, 0.282,
-        math.radians(65.0), math.radians(188.0), 6,
-        centre_arc, rot_arche, acier,
-    )
-    # Bordures avant et arrière en acier brossé clair pour un contour net.
-    ajouter_arche_epaisse(
-        bm, 0.114, 0.147, 0.024,
-        math.radians(66.0), math.radians(189.0), 5,
-        (-0.235, -0.141, 0.395), rot_arche, clair,
-    )
-    ajouter_arche_epaisse(
-        bm, 0.114, 0.147, 0.024,
-        math.radians(66.0), math.radians(189.0), 5,
-        (-0.235, +0.141, 0.395), rot_arche, clair,
-    )
-    # 3. Jupe lamellaire inférieure protégeant le haut du bras.
-    contour_jupe = [
-        (-0.108, -0.056),
-        (+0.108, -0.056),
-        (+0.122, +0.056),
-        (-0.122, +0.056),
-    ]
-    ajouter_plaque_extrudee(
-        bm, contour_jupe, 0.024, (-0.362, 0.0, 0.320),
-        rot_euler=(math.radians(-14.0), 0.0, math.radians(-90.0)), mat_idx=acier,
-    )
-    ajouter_boite(
-        bm, (-0.377, 0.0, 0.268), (0.026, 0.220, 0.016),
-        rot_euler=(0.0, math.radians(+14.0), 0.0), mat_idx=clair,
-    )
+def _grille_epaule_courbe(
+    courbe_u: tuple[tuple[float, float, float, float, float], ...],
+    signe_x: float,
+    epaisseur: float,
+    nb_v: int = 5,
+) -> tuple[list[list[Vector]], list[list[Vector]]]:
+    """Génère les grilles externe et interne d'une lame d'épaulière forgée courbée et creuse.
 
-    # 4. Rail de dissipateur et 4 ailettes d'amplificateur étagées jusqu'à Z = 0,650 m.
-    rot_rail = (0.0, math.radians(-14.0), 0.0)
-    xf_rail = _matrice_transformation((-0.270, 0.0, 0.518), rot_rail)
-    ajouter_boite(bm, (-0.270, 0.0, 0.518), (0.088, 0.234, 0.024), rot_rail, mat_idx=fer)
-    ajouter_boite(bm, xf_rail @ Vector((-0.036, -0.006, +0.012)), (0.016, 0.190, 0.012), rot_rail, mat_idx=glacier)
-    ajouter_boite(bm, xf_rail @ Vector((0.0, -0.118, +0.004)), (0.044, 0.016, 0.018), rot_rail, mat_idx=violet)
+    `courbe_u` liste `(abs_x, z_crete, demi_largeur_y, chute_bord_z, recul_y)` de l'intérieur
+    vers l'extérieur de l'épaule.
+    """
+    vs = _lin(-1.0, 1.0, nb_v)
+    ext, intr = [], []
+    for ui in range(len(courbe_u)):
+        re, ri = [], []
+        for v in vs:
+            p_ext, n_loc = _point_epaule(courbe_u, ui, v, signe_x)
+            re.append(p_ext)
+            ri.append(p_ext - n_loc * epaisseur)
+        ext.append(re)
+        intr.append(ri)
+    return ext, intr
 
-    # Quatre ailettes trapézoïdales inclinées vers l'extérieur (crête épique asymétrique).
-    reglages_ailettes = (
-        (-0.088, 0.092),
-        (-0.030, 0.130),
-        (+0.030, 0.148),  # culmine à ~0,650 m
-        (+0.088, 0.110),
+
+def _construire_epauliere_gauche_crete(bm: bmesh.types.BMesh, idx: dict[str, int]) -> None:
+    """Épaulière gauche (-X) nettement détachée du torse : double lame forgée courbée et
+    crête de fer forgé culminant à 0,650 m (plus compacte que le plastron)."""
+    acier = idx["acier"]
+    clair = idx["acier_clair"]
+    fer = idx["fer"]
+    cuir = idx["cuir"]
+
+    # 1. Coque supérieure forgée (X ∈ [-0,328 ; -0,184], Y ∈ [-0,108 ; +0,108], Z ∈ [0,460 ; 0,596]).
+    courbe_sup = (
+        (0.184, 0.578, 0.088, 0.022, 0.000),
+        (0.234, 0.596, 0.104, 0.032, 0.003),
+        (0.288, 0.546, 0.108, 0.030, 0.007),
+        (0.328, 0.462, 0.100, 0.024, 0.010),
     )
-    rot_fin = (0.0, math.radians(-12.0), 0.0)
-    for y_pos, haut_fin in reglages_ailettes:
-        centre_fin = (-0.274, y_pos, 0.516)
-        xf_fin = _matrice_transformation(centre_fin, rot_fin)
-        # Contour dans le plan local XZ (épaisseur le long de Y = 0,016 m).
-        contour_fin = [
-            (-0.042, 0.0),
-            (+0.042, 0.0),
-            (+0.026, haut_fin * 0.84),
-            (-0.056, haut_fin),
-        ]
-        ajouter_plaque_extrudee(
-            bm, contour_fin, 0.016, centre_fin, rot_euler=rot_fin, mat_idx=fer,
+    ext_s, int_s = _grille_epaule_courbe(courbe_sup, -1.0, 0.014, nb_v=5)
+    ajouter_coque_epaisse(bm, ext_s, int_s, acier, cuir, clair, ferme_u=False)
+
+    # 2. Seconde lame articulée inférieure en fer forgé froid (Z ∈ [0,362 ; 0,482]).
+    courbe_inf = (
+        (0.284, 0.482, 0.092, 0.020, 0.006),
+        (0.318, 0.426, 0.096, 0.022, 0.010),
+        (0.344, 0.362, 0.088, 0.018, 0.012),
+    )
+    ext_i, int_i = _grille_epaule_courbe(courbe_inf, -1.0, 0.013, nb_v=4)
+    ajouter_coque_epaisse(bm, ext_i, int_i, fer, cuir, clair, ferme_u=False)
+
+    # 3. Crête sommitale unique de fer forgé courbée le long de l'arête centrale (culmine à Z = 0,650).
+    stations_crete = (
+        # (x_base, z_base, x_haut, z_haut, demi_y_bas, demi_y_haut)
+        (-0.190, 0.574, -0.200, 0.620, 0.016, 0.008),
+        (-0.234, 0.592, -0.250, 0.646, 0.019, 0.009),
+        (-0.282, 0.544, -0.304, 0.606, 0.017, 0.008),
+        (-0.320, 0.468, -0.340, 0.506, 0.014, 0.006),
+    )
+    anneaux_crete = []
+    for xb, zb, xh, zh, hyb, hyh in stations_crete:
+        anneaux_crete.append(
+            [
+                Vector((xb, -hyb, zb)),
+                Vector((xb, +hyb, zb)),
+                Vector((xh, +hyh, zh)),
+                Vector((xh, -hyh, zh)),
+            ]
         )
-        # Arête supérieure en acier brossé clair sur chaque ailette.
-        p_haut_ext = xf_fin @ Vector((-0.056, 0.0, haut_fin))
-        p_haut_int = xf_fin @ Vector((+0.026, 0.0, haut_fin * 0.84))
-        ajouter_pave_oriente(
-            bm, p_haut_ext, p_haut_int, largeur=0.018, epaisseur=0.010,
-            mat_idx=clair, normale_ref=tuple(xf_fin.to_3x3() @ Vector((0.0, 0.0, 1.0))),
+    ajouter_loft_ferme(
+        bm,
+        anneaux_crete,
+        fer,
+        mat_par_bande=[fer, clair, fer],
+        mat_cap_bas=fer,
+        mat_cap_haut=clair,
+    )
+    # Fil d'arête supérieur en acier clair sur la crête forgée (culmine à Z = 0,650).
+    for k in range(len(stations_crete) - 1):
+        p0 = Vector((stations_crete[k][2], 0.0, stations_crete[k][3]))
+        p1 = Vector((stations_crete[k + 1][2], 0.0, stations_crete[k + 1][3]))
+        ajouter_barre_3d(bm, p0, p1, Vector((-0.5, 0.0, 0.86)), 0.014, 0.008, clair)
+
+    # 4. Trois rivets forgés en acier clair posés exactement sur la surface externe des lames.
+    for courbe_r, ui_r, v_r in ((courbe_sup, 1, -0.82), (courbe_sup, 2, -0.82), (courbe_inf, 1, -0.78)):
+        pos, nrm = _point_epaule(courbe_r, ui_r, v_r, -1.0)
+        ajouter_rivet_forge(bm, pos, nrm, 0.010, 0.007, clair)
+
+    # 5. Sangles de cuir sombre avant/arrière et boucle en acier clair arrimant l'épaulière au plastron.
+    p_s_av0, _ = _point_epaule(courbe_sup, 1, -0.94, -1.0)
+    p_s_av1 = point_torse(0.456, math.radians(-44.0), 0.023)
+    ajouter_barre_3d(bm, p_s_av0, p_s_av1, Vector((-0.3, -0.9, 0.2)), 0.026, 0.011, cuir, depassement=0.008)
+    ajouter_boucle_ouverte(
+        bm,
+        (p_s_av0 + p_s_av1) * 0.5 + Vector((0.0, -0.006, 0.0)),
+        (p_s_av1 - p_s_av0).normalized(),
+        Vector((-0.3, -0.9, 0.2)),
+        0.036,
+        0.034,
+        0.011,
+        0.007,
+        clair,
+    )
+    p_s_ar0, _ = _point_epaule(courbe_sup, 1, +0.94, -1.0)
+    p_s_ar1 = point_torse(0.468, math.radians(-136.0), 0.022)
+    ajouter_barre_3d(bm, p_s_ar0, p_s_ar1, Vector((-0.3, +0.9, 0.2)), 0.024, 0.010, cuir, depassement=0.008)
+
+
+def _construire_epauliere_droite_lames(bm: bmesh.types.BMesh, idx: dict[str, int]) -> None:
+    """Épaulière droite (+X, côté caméra 3/4) plus nerveuse et compacte : trois lames forgées
+    étagées, nervure centrale en acier clair, sangles de cuir à boucle et rivets forgés."""
+    acier = idx["acier"]
+    clair = idx["acier_clair"]
+    fer = idx["fer"]
+    cuir = idx["cuir"]
+    glacier = idx["glacier"]
+
+    # 1. Calotte supérieure forgée (X ∈ [+0,184 ; +0,300], Z ∈ [0,500 ; 0,594]).
+    courbe_1 = (
+        (0.184, 0.568, 0.084, 0.020, 0.000),
+        (0.242, 0.594, 0.098, 0.028, 0.003),
+        (0.300, 0.506, 0.098, 0.024, 0.007),
+    )
+    ext_1, int_1 = _grille_epaule_courbe(courbe_1, +1.0, 0.013, nb_v=5)
+    ajouter_coque_epaisse(bm, ext_1, int_1, acier, cuir, clair, ferme_u=False)
+
+    # 2. Lame médiane forgée étagée (X ∈ [+0,268 ; +0,324], Z ∈ [0,426 ; 0,518]).
+    courbe_2 = (
+        (0.268, 0.518, 0.088, 0.018, 0.006),
+        (0.300, 0.472, 0.092, 0.020, 0.009),
+        (0.324, 0.426, 0.086, 0.018, 0.011),
+    )
+    ext_2, int_2 = _grille_epaule_courbe(courbe_2, +1.0, 0.012, nb_v=4)
+    ajouter_coque_epaisse(bm, ext_2, int_2, fer, cuir, clair, ferme_u=False)
+
+    # 3. Lame basse articulée (X ∈ [+0,298 ; +0,336], Z ∈ [0,350 ; 0,438]).
+    courbe_3 = (
+        (0.298, 0.438, 0.080, 0.016, 0.010),
+        (0.320, 0.394, 0.082, 0.016, 0.012),
+        (0.336, 0.350, 0.074, 0.014, 0.014),
+    )
+    ext_3, int_3 = _grille_epaule_courbe(courbe_3, +1.0, 0.012, nb_v=4)
+    ajouter_coque_epaisse(bm, ext_3, int_3, acier, cuir, clair, ferme_u=False)
+
+    # 4. Nervure forgée centrale en acier clair liant les trois lames + fin chevron glacier.
+    pts_nervure = (
+        _point_epaule(courbe_1, 0, 0.0, +1.0)[0] + Vector((0.002, 0.0, 0.004)),
+        _point_epaule(courbe_1, 1, 0.0, +1.0)[0] + Vector((0.004, 0.0, 0.004)),
+        _point_epaule(courbe_1, 2, 0.0, +1.0)[0] + Vector((0.004, 0.0, 0.003)),
+        _point_epaule(courbe_2, 2, 0.0, +1.0)[0] + Vector((0.004, 0.0, 0.002)),
+        _point_epaule(courbe_3, 2, 0.0, +1.0)[0] + Vector((0.004, 0.0, 0.002)),
+    )
+    for k in range(len(pts_nervure) - 1):
+        ajouter_barre_3d(
+            bm,
+            pts_nervure[k],
+            pts_nervure[k + 1],
+            Vector((0.7, 0.0, 0.7)),
+            0.018,
+            0.011,
+            clair,
         )
+    # Fin chevron runique bleu glacier posé sur la calotte supérieure (+X).
+    p_ch_g, n_ch_g = _point_epaule(courbe_1, 1, -0.45, +1.0)
+    p_ch_d, n_ch_d = _point_epaule(courbe_1, 1, +0.45, +1.0)
+    p_ch_p, n_ch_p = _point_epaule(courbe_1, 2, 0.0, +1.0)
+    ajouter_barre_3d(bm, p_ch_g + n_ch_g * 0.003, p_ch_p + n_ch_p * 0.003, (n_ch_g + n_ch_p).normalized(), 0.008, 0.006, glacier)
+    ajouter_barre_3d(bm, p_ch_d + n_ch_d * 0.003, p_ch_p + n_ch_p * 0.003, (n_ch_d + n_ch_p).normalized(), 0.008, 0.006, glacier)
 
-    # 5. Sangles de cuir brut et boucles métalliques arrimant l'épaulière au torse.
-    ajouter_pave_oriente(
-        bm, (-0.242, -0.150, 0.455), (-0.132, -0.164, 0.375),
-        largeur=0.028, epaisseur=0.012, mat_idx=cuir, depassement=0.010,
-    )
-    ajouter_boite(
-        bm, (-0.188, -0.162, 0.415), (0.030, 0.020, 0.036),
-        rot_euler=(0.0, math.radians(-35.0), math.radians(-18.0)), mat_idx=clair,
-    )
-    ajouter_pave_oriente(
-        bm, (-0.242, +0.148, 0.450), (-0.132, +0.154, 0.375),
-        largeur=0.028, epaisseur=0.012, mat_idx=cuir, normale_ref=(0.0, 1.0, 0.0), depassement=0.010,
-    )
-    ajouter_boite(
-        bm, (-0.188, +0.156, 0.412), (0.030, 0.018, 0.034),
-        rot_euler=(0.0, math.radians(35.0), math.radians(18.0)), mat_idx=clair,
-    )
+    # 5. Trois rivets forgés alignés exactement sur la tranche avant des trois lames.
+    for courbe_r, ui_r, v_r in ((courbe_1, 1, -0.82), (courbe_2, 1, -0.78), (courbe_3, 1, -0.78)):
+        pos, nrm = _point_epaule(courbe_r, ui_r, v_r, +1.0)
+        ajouter_rivet_forge(bm, pos, nrm, 0.010, 0.007, clair)
 
-
-def _construire_epauliere_droite_lamellaire(bm: bmesh.types.BMesh, mats: dict[str, int]) -> None:
-    """Épaulière `+X` en trois lames étagées, 3 ailettes de dissipateur basses,
-    sangles croisées en cuir brut et résonateur cryo-acoustique latéral."""
-    acier = mats["AcierArdoise"]
-    clair = mats["AcierBrosseClair"]
-    fer = mats["FerPatine"]
-    cuir = mats["CuirBrutSombre"]
-    violet = mats["EmissionLegendaireViolet"]
-    glacier = mats["EmissionBleuGlacier"]
-
-    rot_arche = (math.pi * 0.5, 0.0, 0.0)
-    centre_arc = Vector((+0.230, 0.0, 0.390))
-
-    # 1. Manchon interne en cuir brut sombre.
-    ajouter_cylindre(
-        bm, 0.094, 0.088, 0.135, 8, (+0.230, 0.0, 0.410),
-        rot_euler=(0.0, math.radians(-78.0), 0.0), mat_idx=cuir,
+    # 6. Sangles de cuir sombre avant/arrière et boucle ouverte en acier clair reliant au plastron.
+    p_s1_a, _ = _point_epaule(courbe_1, 1, -0.94, +1.0)
+    p_s1_b = point_torse(0.456, math.radians(+44.0), 0.023)
+    ajouter_barre_3d(bm, p_s1_a, p_s1_b, Vector((0.3, -0.9, 0.2)), 0.026, 0.011, cuir, depassement=0.008)
+    ajouter_boucle_ouverte(
+        bm,
+        (p_s1_a + p_s1_b) * 0.5 + Vector((0.0, -0.006, 0.0)),
+        (p_s1_b - p_s1_a).normalized(),
+        Vector((0.3, -0.9, 0.2)),
+        0.036,
+        0.034,
+        0.011,
+        0.007,
+        clair,
     )
-    # 2. Trois lames blindées superposées en cascade vers le bras droit.
-    ajouter_arche_epaisse(
-        bm, 0.112, 0.136, 0.280,
-        math.radians(30.0), math.radians(114.0), 5,
-        centre_arc, rot_arche, acier,
-    )
-    ajouter_arche_epaisse(
-        bm, 0.118, 0.142, 0.252,
-        math.radians(-6.0), math.radians(46.0), 5,
-        centre_arc, rot_arche, acier,
-    )
-    ajouter_arche_epaisse(
-        bm, 0.124, 0.148, 0.218,
-        math.radians(-38.0), math.radians(8.0), 5,
-        centre_arc, rot_arche, acier,
-    )
-    # Bordure avant chanfreinée en acier brossé sur la lame supérieure.
-    ajouter_arche_epaisse(
-        bm, 0.115, 0.145, 0.022,
-        math.radians(30.0), math.radians(114.0), 5,
-        (+0.230, -0.140, 0.390), rot_arche, clair,
-    )
-
-    # 3. Trois ailettes de dissipateur massives plus basses que la crête gauche.
-    rot_bloc = (0.0, math.radians(+12.0), 0.0)
-    xf_bloc = _matrice_transformation((+0.256, 0.0, 0.514), rot_bloc)
-    ajouter_boite(bm, (+0.256, 0.0, 0.514), (0.090, 0.195, 0.022), rot_bloc, mat_idx=fer)
-    ajouter_boite(bm, xf_bloc @ Vector((+0.036, 0.0, +0.012)), (0.016, 0.165, 0.010), rot_bloc, mat_idx=glacier)
-    for y_pos in (-0.068, 0.0, +0.068):
-        contour_ailette = [
-            (-0.044, 0.0),
-            (+0.044, 0.0),
-            (+0.054, 0.056),
-            (-0.030, 0.064),
-        ]
-        ajouter_plaque_extrudee(
-            bm, contour_ailette, 0.018, (+0.262, y_pos, 0.514),
-            rot_euler=(0.0, math.radians(+10.0), 0.0), mat_idx=fer,
-        )
-    # Barre de serrage supérieure en acier brossé traversant les 3 ailettes.
-    ajouter_boite(bm, xf_bloc @ Vector((+0.010, 0.0, +0.058)), (0.026, 0.172, 0.012), rot_bloc, mat_idx=clair)
-
-    # 4. Résonateur cryo-acoustique latéral orienté vers la vue 3/4 (+X, -Y).
-    centre_res = Vector((+0.362, -0.015, 0.398))
-    # Local +Z orienté vers (+0,931, -0,339, +0,139) : face extérieure droite et avant 3/4.
-    rot_res = (0.0, math.radians(82.0), math.radians(-20.0))
-    xf_res = _matrice_transformation(centre_res, rot_res)
-    norm_res = tuple(xf_res.to_3x3() @ Vector((0.0, 0.0, 1.0)))
-    ajouter_anneau(
-        bm, 0.040, 0.062, 0.032, 8, centre_res, rot_res, fer,
-        rayon_ext_haut=0.054, rayon_int_haut=0.038,
-    )
-    ajouter_cylindre(
-        bm, 0.042, 0.036, 0.018, 8, xf_res @ Vector((0.0, 0.0, 0.008)), rot_res, violet,
-    )
-    # Deux arceaux croisés en acier brossé protégeant le cœur du résonateur.
-    ajouter_pave_oriente(
-        bm, xf_res @ Vector((-0.048, 0.0, 0.019)), xf_res @ Vector((+0.048, 0.0, 0.019)),
-        largeur=0.010, epaisseur=0.008, mat_idx=clair, normale_ref=norm_res,
-    )
-    ajouter_pave_oriente(
-        bm, xf_res @ Vector((0.0, -0.048, 0.019)), xf_res @ Vector((0.0, +0.048, 0.019)),
-        largeur=0.010, epaisseur=0.008, mat_idx=clair, normale_ref=norm_res,
-    )
-
-    # 5. Doubles sangles croisées en cuir brut sombre + boucles + rivets forgés.
-    ajouter_pave_oriente(
-        bm, (+0.242, -0.150, 0.460), (+0.132, -0.168, 0.362),
-        largeur=0.028, epaisseur=0.012, mat_idx=cuir, depassement=0.010,
-    )
-    ajouter_pave_oriente(
-        bm, (+0.250, -0.146, 0.375), (+0.138, -0.156, 0.448),
-        largeur=0.026, epaisseur=0.012, mat_idx=cuir, depassement=0.010,
-    )
-    ajouter_boite(
-        bm, (+0.190, -0.162, 0.415), (0.034, 0.020, 0.036),
-        rot_euler=(0.0, math.radians(15.0), math.radians(18.0)), mat_idx=clair,
-    )
-    # Trois rivets forgés sur la tranche avant des lames.
-    for rx, ry, rz in ((0.305, -0.128, 0.475), (0.345, -0.114, 0.405), (0.352, -0.098, 0.325)):
-        ajouter_boite(bm, (rx, ry, rz), (0.016, 0.016, 0.016), mat_idx=clair)
-
-
-def _construire_dorsale(bm: bmesh.types.BMesh, mats: dict[str, int]) -> None:
-    """Plaques dorsales anguleuses, colonne de dissipateur d'amplificateur à cinq
-    ailettes, fente cryo bleu glacier et harnais arrière en cuir brut."""
-    acier = mats["AcierArdoise"]
-    clair = mats["AcierBrosseClair"]
-    fer = mats["FerPatine"]
-    cuir = mats["CuirBrutSombre"]
-    violet = mats["EmissionLegendaireViolet"]
-    glacier = mats["EmissionBleuGlacier"]
-
-    # 1. Deux plaques dorsales anguleuses symétriques.
-    for signe in (-1.0, 1.0):
-        contour_dos = [
-            (-0.058, -0.115),
-            (+0.058, -0.115),
-            (+0.072, +0.020),
-            (+0.054, +0.122),
-            (-0.054, +0.122),
-            (-0.068, +0.020),
-        ]
-        ajouter_plaque_extrudee(
-            bm, contour_dos, 0.028, (signe * 0.112, +0.134, 0.305),
-            rot_euler=(math.radians(-6.0), 0.0, math.pi + signe * math.radians(-16.0)),
-            mat_idx=acier, biseau=0.18, biseau_y=0.008, bombe=0.005,
-        )
-
-    # 2. Colonne centrale de dissipateur dorsal.
-    ajouter_boite(bm, (0.0, +0.155, 0.315), (0.106, 0.056, 0.275), mat_idx=fer)
-    # Cinq ailettes horizontales d'amplificateur projetées vers +Y.
-    for z_fin in (0.205, 0.258, 0.311, 0.364, 0.417):
-        ajouter_boite(bm, (0.0, +0.186, z_fin), (0.128, 0.044, 0.014), mat_idx=fer)
-    # Deux rails verticaux en acier brossé encadrant la colonne.
-    for signe in (-1.0, 1.0):
-        ajouter_boite(bm, (signe * 0.056, +0.182, 0.315), (0.014, 0.024, 0.265), mat_idx=clair)
-    # Fente verticale cryo bleu glacier + tête de collecteur violet-indigo.
-    ajouter_boite(bm, (0.0, +0.194, 0.312), (0.020, 0.018, 0.210), mat_idx=glacier)
-    ajouter_cylindre(bm, 0.038, 0.028, 0.036, 8, (0.0, +0.158, 0.456), mat_idx=violet)
-
-    # 3. Harnais dorsal en X en cuir brut sombre + fermoir inférieur acier.
-    ajouter_pave_oriente(
-        bm, (-0.165, +0.150, 0.435), (+0.105, +0.142, 0.130),
-        largeur=0.026, epaisseur=0.012, mat_idx=cuir, normale_ref=(0.0, 1.0, 0.0),
-    )
-    ajouter_pave_oriente(
-        bm, (+0.165, +0.150, 0.435), (-0.105, +0.142, 0.130),
-        largeur=0.026, epaisseur=0.012, mat_idx=cuir, normale_ref=(0.0, 1.0, 0.0),
-    )
-    ajouter_boite(bm, (0.0, +0.154, 0.155), (0.054, 0.022, 0.036), mat_idx=clair)
+    p_s2_a, _ = _point_epaule(courbe_1, 1, +0.94, +1.0)
+    p_s2_b = point_torse(0.468, math.radians(+136.0), 0.022)
+    ajouter_barre_3d(bm, p_s2_a, p_s2_b, Vector((0.3, +0.9, 0.2)), 0.024, 0.010, cuir, depassement=0.008)
 
 
 def _configurer_apercu_workbench() -> None:
-    """Active les couleurs matériaux et les ombres de cavité dans Workbench pour
-    que la planche d'aperçu reflète fidèlement la palette sombre et les accents."""
-    scene = bpy.context.scene
-    display = getattr(scene, "display", None)
-    shading = getattr(display, "shading", None) if display is not None else None
+    """Configure Workbench pour un aperçu trois quarts net, lumineux et contrasté."""
+    shading = getattr(getattr(bpy.context.scene, "display", None), "shading", None)
     if shading is None:
         return
     for attr, valeur in (
         ("light", "STUDIO"),
         ("color_type", "MATERIAL"),
         ("show_cavity", True),
+        ("cavity_type", "BOTH"),
+        ("cavity_ridge_factor", 0.85),
+        ("cavity_valley_factor", 0.95),
         ("show_shadows", True),
-        ("cavity_ridge_factor", 1.15),
-        ("cavity_valley_factor", 1.15),
     ):
         if hasattr(shading, attr):
             try:
                 setattr(shading, attr, valeur)
-            except Exception:
+            except (AttributeError, TypeError, ValueError):
                 pass
 
 
 def construire_harnois() -> bpy.types.Object:
-    materiaux, mats = _creer_palette()
+    """Assemble le Harnois des tempêtes dans un maillage fermé prêt pour Unity 6."""
+    scene = bpy.context.scene
+    scene.unit_settings.system = "METRIC"
+    scene.unit_settings.scale_length = 1.0
 
+    materiaux, idx = _creer_palette()
     bm = bmesh.new()
-    _construire_torse_et_tassettes(bm, mats)
-    _construire_baffle_runique(bm, mats)
-    _construire_condensateurs_cryo(bm, mats)
-    _construire_epauliere_gauche_cretes(bm, mats)
-    _construire_epauliere_droite_lamellaire(bm, mats)
-    _construire_dorsale(bm, mats)
 
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    _construire_plastron_creux(bm, idx)
+    _construire_gorgerin_et_fourrure(bm, idx)
+    _construire_braconniere_ceinture_tassettes(bm, idx)
+    _construire_medaillon_runique(bm, idx)
+    _construire_epauliere_gauche_crete(bm, idx)
+    _construire_epauliere_droite_lames(bm, idx)
 
     mesh = bpy.data.meshes.new("HarnoisDesTempetes")
     for mat in materiaux:
@@ -1080,7 +1185,8 @@ def construire_harnois() -> bpy.types.Object:
         )
 
     obj = bpy.data.objects.new("HarnoisDesTempetes", mesh)
-    bpy.context.scene.collection.objects.link(obj)
+    scene.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active = obj
     _configurer_apercu_workbench()
     return obj
 
