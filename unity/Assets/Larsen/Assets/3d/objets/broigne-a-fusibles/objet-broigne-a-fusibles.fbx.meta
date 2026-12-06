@@ -39,6 +39,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Broigne_PatineRouilleSombre
     second: {fileID: 2100000, guid: 4d01b291b6a55954fa6516ace9237491, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Broigne_RuneBleuGlacier
+    second: {fileID: 2100000, guid: a701ad0074f40094489c63f4e459c2ad, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0
