@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Larsen.Coeur
 {
@@ -6,8 +7,8 @@ namespace Larsen.Coeur
     /// La mesure du tirage : n tirages d'une graine sur un équipement vide, le compte de chaque rareté, sa part en
     /// points sur les n tirages demandés, et l'écart à la part de son poids dans le butin de référence (poids sur
     /// la somme des poids, fois 100). La référence se lit dans la donnée, jamais dans le code : des tirages faits
-    /// avec d'autres poids s'y voient. Une part ou un écart non calculé vaut -1 ; un relevé vide n'est jamais
-    /// accepté.
+    /// avec d'autres poids s'y voient. Les tirages d'une run sous contrainte se mesurent avec les poids de la run, qui
+    /// sont alors aussi la référence. Une part ou un écart non calculé vaut -1 ; un relevé vide n'est jamais accepté.
     /// </summary>
     public sealed class MesureDuTirage
     {
@@ -54,7 +55,34 @@ namespace Larsen.Coeur
             {
                 throw new ArgumentOutOfRangeException(nameof(tirages), tirages, "un nombre de tirages est positif ou nul");
             }
-            var tirage = new Tirage(tire, graine);
+            return Mesurer(new Tirage(tire, graine), PoidsDuFichier(reference), tirages);
+        }
+
+        /// <summary>
+        /// Mesure <paramref name="tirages"/> tirages du butin <paramref name="tire"/> à la graine <paramref name="graine"/>,
+        /// tirés selon <paramref name="poids"/> (ceux d'une run, rangés par <see cref="Rarete"/>) et jugés contre eux.
+        /// </summary>
+        public static MesureDuTirage Mesurer(Butin tire, IReadOnlyList<int> poids, ulong graine, int tirages)
+        {
+            if (tire == null)
+            {
+                throw new ArgumentNullException(nameof(tire));
+            }
+            if (tirages < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(tirages), tirages, "un nombre de tirages est positif ou nul");
+            }
+            var tirage = new Tirage(tire, graine, true, poids);
+            return Mesurer(tirage, new[] { tirage.Poids(Rarete.Commun), tirage.Poids(Rarete.Rare), tirage.Poids(Rarete.Legendaire) }, tirages);
+        }
+
+        private static int[] PoidsDuFichier(Butin butin) => new[] { butin.Poids(Rarete.Commun), butin.Poids(Rarete.Rare), butin.Poids(Rarete.Legendaire) };
+
+        // Les tirages sur un équipement vide, comptés par rareté, puis la part attendue de chaque rareté d'après les poids
+        // de référence.
+        private static MesureDuTirage Mesurer(Tirage tirage, int[] reference, int tirages)
+        {
+            Butin tire = tirage.Butin;
             var equipement = new Equipement(tire);
             var comptes = new int[NombreDeRaretes];
             int absences = 0;
@@ -74,12 +102,12 @@ namespace Larsen.Coeur
             double somme = 0;
             for (int r = 0; r < NombreDeRaretes; r++)
             {
-                somme += reference.Poids((Rarete)r);
+                somme += reference[r];
             }
             var attendues = new double[NombreDeRaretes];
             for (int r = 0; r < NombreDeRaretes; r++)
             {
-                attendues[r] = 100.0 * reference.Poids((Rarete)r) / somme;
+                attendues[r] = 100.0 * reference[r] / somme;
             }
             return new MesureDuTirage(tirages, comptes, absences, attendues);
         }

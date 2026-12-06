@@ -78,6 +78,23 @@ namespace Larsen.Coeur
             return indice;
         }
 
+        /// <summary>Le genre d'arme de l'objet porté qui en nomme un ; <c>null</c> si aucun objet porté n'en nomme.</summary>
+        public GenreDArme? Genre
+        {
+            get
+            {
+                // Le butin ne laisse qu'un emplacement porter des genres : un objet porté au plus en nomme un.
+                foreach (Objet? objet in _portes)
+                {
+                    if (objet?.Genre != null)
+                    {
+                        return objet.Genre;
+                    }
+                }
+                return null;
+            }
+        }
+
         /// <summary>Vrai si <paramref name="objet"/> est porté.</summary>
         public bool Contient(Objet objet) => objet != null && Contient(_portes, objet);
 

@@ -1,0 +1,14 @@
+{
+  "id": "objet-oeil-du-haut-parleur",
+  "categorie": "3d",
+  "classe": "objet",
+  "slot": "objet:oeil-du-haut-parleur",
+  "fournisseur": "blender",
+  "sortie": "unity/Assets/Larsen/Assets/3d/objets/oeil-du-haut-parleur",
+  "hauteur_cible_m": 0.6,
+  "budget_triangles": 3000,
+  "effet_joueur": true,
+  "lods": true,
+  "script_blender": "generer.py",
+  "prompt": "Talisman légendaire de dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni aucune machine ; hauteur 0,60 m, pivot centré posé au sol Z = 0, face avant orientée -Y) aux formes franches et stylisées, immédiatement lisible en vue de trois quarts. Double anneau runique octogonal massif en fer forgé froid et acier givré clair, ceint d'une gorge sombre en pierre taillée, bridé par huit ponts de serrage et coiffé d'une couronne forgée jumelée, gravé sur ses huit pans de runes nordiques géométriques inventées en bleu glacier. Incliné à 36° vers l'avant (-Y) et solidement maintenu par trois griffes forgées à arête dorsale, l'anneau enchâsse une coupe octogonale forgée concave à huit nervures rayonnantes en acier givré clair et bossette dorsale croisée portant en son centre un noyau « œil » saillant en pierre et verre givré violet légendaire (#9E7AFF) retenu, cerclé d'un anneau d'iris et d'une pupille runique verticale bleu glacier sertis par quatre griffes d'acier clair. L'ensemble repose sur un socle dressé en pierre de tertre taillée cerclé de deux frettes en fer forgé et ancré par quatre patins rivetés, sanglé latéralement par deux lanières de cuir anthracite à boucles d'acier givré et orné à l'avant d'une chaînette pendante en maillons de fer forgé. Palette froide de champ de tertres (acier givré clair, fer forgé froid, pierre de tertre sombre, cuir anthracite froid, runes bleu glacier et accent violet légendaire retenu), sans aucun vert ni rouge ou orangé vif. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
+}

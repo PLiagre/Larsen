@@ -28,7 +28,7 @@ from typing import Callable
 from . import agents as agents_mod
 from . import captures, consignes, lfs, lots, traces
 from .depot import Depot, DepotErreur
-from .github import (AGREGATS, VARIABLE_PC, GitHub, GitHubErreur, controles_de_la_pr, etat_des_controles,
+from .github import (AGREGATS, VARIABLE_CHAINE, VARIABLE_PC, GitHub, GitHubErreur, controles_de_la_pr, etat_des_controles,
                      travaux as travaux_du_workflow)
 from .lots import Lot, Question, marque
 from .projet import CHEF, CTO, LECTEUR, MACHINES, RELECTEUR, ROLES_MENEURS, TESTEUR, Projet
@@ -188,6 +188,9 @@ class Pilote:
         d'un pas les lots en cours qu'aucun autre tour ne tient, puis, si aucun
         agent n'est parti : master, un lot bloqué, le palier, le lot suivant."""
         self.lignes = []
+        if not self.gh.chaine_active():
+            self.lignes.append(f"RIEN — chaîne en pause ({VARIABLE_CHAINE} = non)")
+            return self.lignes
         with self.verrous.tenir("decider"):
             vue = self._ranger_le_monde()
         agent_parti = False

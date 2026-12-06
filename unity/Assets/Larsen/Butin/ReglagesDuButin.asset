@@ -27,14 +27,30 @@ MonoBehaviour:
   rapportDuPartielDeLaNote: 1.5
   dureeDeLaNote: 0.35
   volumeDeLaNote: 0.5
-  largeurDeLaCarte: 320
+  largeurDeLaCarte: 300
   hauteurDeLaCarte: 172
   margeDeLaCarte: 16
   tailleDuTexteDeLaCarte: 16
   couleurDuFondDeLaCarte: {r: 0.08, g: 0.11, b: 0.16, a: 0.92}
   couleurDuTexteDeLaCarte: {r: 0.86, g: 0.92, b: 1, a: 1}
+  couleurDeLaMarqueNouveau: {r: 0.45, g: 0.95, b: 0.85, a: 1}
   coteDUneCase: 22
   ecartEntreLesCases: 6
   ecartSousLaRangee: 8
   couleurDUneCaseVide: {r: 0.2, g: 0.26, b: 0.34, a: 0.85}
+  coteDUneCaseGardee: 72
+  largeurDUnePlaceGardee: 320
+  ecartEntreLesPlacesGardees: 40
+  epaisseurDuCadreDuChoix: 6
+  ecartSousLaCaseGardee: 10
+  rangeesDuNomGarde: 2
+  hauteurDUneRangeeDuNomGarde: 30
+  couleurDuCadreDuChoix: {r: 0.55, g: 0.85, b: 1, a: 1}
   rangeesDesEmplacements: 3
+  coteDUneCaseDuRepertoire: 56
+  largeurDUnePlaceDuRepertoire: 270
+  ecartEntreLesPlacesDuRepertoire: 30
+  ecartSousLaCaseDuRepertoire: 8
+  ecartEntreLesRangeesDuRepertoire: 20
+  rangeesDuNomDuRepertoire: 1
+  couleurDUnObjetInconnu: {r: 0.12, g: 0.15, b: 0.2, a: 1}

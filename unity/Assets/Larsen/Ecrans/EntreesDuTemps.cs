@@ -109,6 +109,17 @@ namespace Larsen
             }
         }
 
+        // Chaque geste de la pause et les actions qui le font, pour le contrôle de la manette : chaque action publique y
+        // est. Quitter le jeu, c'est valider sur sa ligne ; la souris double les gestes que la manette fait.
+        public IReadOnlyList<GesteDuJoueur> Gestes => new[]
+        {
+            new GesteDuJoueur("ouvrir la pause", Ouvrir),
+            new GesteDuJoueur("reprendre", Ouvrir, Reprendre),
+            new GesteDuJoueur("choisir une ligne", Monter, Descendre, Stick, Pointeur),
+            new GesteDuJoueur("changer un réglage", Gauche, Droite, Stick, Molette, Clic),
+            new GesteDuJoueur("valider", Valider, Clic),
+        };
+
         public void Activer()
         {
             foreach (var action in Actions) action.Enable();
