@@ -2,6 +2,19 @@
   "version": 1,
   "assets": [
     {
+      "id": "amulette-a-diode",
+      "categorie": "3d",
+      "slot": "objet:amulette-a-diode",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/amulette-a-diode/amulette-a-diode.fbx",
+        "unity/Assets/Larsen/Assets/3d/amulette-a-diode/amulette-a-diode.blend"
+      ],
+      "recette": "assets/recettes/amulette-a-diode",
+      "outil": "blender"
+    },
+    {
       "id": "arme-hache-du-grand-ampli",
       "categorie": "3d",
       "slot": "arme:hache-du-grand-ampli",
