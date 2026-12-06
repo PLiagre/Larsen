@@ -11,6 +11,9 @@ namespace Larsen
     //     lumière n'en sortent.
     //   - Chaque matière que le fichier décrit est bâtie sur le rendu à contours (`RenduAContours.NOM_DU_SHADER`), avec le
     //     ton et la texture de sa description : un modèle passé par ce chemin n'a jamais d'autre rendu.
+    //   - Chaque animation se joue telle qu'elle est écrite : la hauteur, l'orientation et la place du corps restent dans
+    //     la pose, prises de l'animation d'origine. Sans cela, Unity en tire un mouvement de la racine que le lecteur ne
+    //     joue pas : une chute flotterait à hauteur d'homme, un tour sur soi-même ne tournerait pas.
     // Ce post-traitement passe après ceux du pipeline de rendu : la matière qu'il bâtit est celle qui reste.
     // Hors de ce dossier, rien ne change : les modèles du Studio gardent leur import.
     public sealed class ImportDesModeles : AssetPostprocessor
@@ -25,6 +28,9 @@ namespace Larsen
 
         public override int GetPostprocessOrder() => ORDRE;
 
+        // Le numéro de cet import : le changer fait réimporter chaque modèle, pour qu'aucun ne garde un import plus ancien.
+        public override uint GetVersion() => 2;
+
         // Vrai pour un fichier FBX posé directement dans le dossier d'un personnage de `Modeles/`.
         public static bool EstUnModele(string chemin) => chemin != null && FICHIER_D_UN_MODELE.IsMatch(chemin.Replace('\\', '/'));
 
@@ -37,6 +43,24 @@ namespace Larsen
             importeur.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
             importeur.importCameras = false;
             importeur.importLights = false;
+        }
+
+        void OnPreprocessAnimation()
+        {
+            if (!EstUnModele(assetPath)) return;
+            var importeur = (ModelImporter)assetImporter;
+            var clips = importeur.defaultClipAnimations;
+            foreach (var clip in clips)
+            {
+                clip.lockRootRotation = true;
+                clip.lockRootHeightY = true;
+                clip.lockRootPositionXZ = true;
+                clip.keepOriginalOrientation = true;
+                clip.keepOriginalPositionY = true;
+                clip.keepOriginalPositionXZ = true;
+                clip.heightFromFeet = false;
+            }
+            importeur.clipAnimations = clips;
         }
 
         void OnPreprocessMaterialDescription(MaterialDescription description, Material matiere, AnimationClip[] animations)

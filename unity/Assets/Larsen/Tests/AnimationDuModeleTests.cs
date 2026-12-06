@@ -19,6 +19,11 @@ namespace Larsen.Tests
     //   - le saut de la boucle tient sous sa marge, et la même boucle coupée à 60 % de sa durée est vue ;
     //   - le tableau « Le saut de pose » de docs/REGLES.md est égal à `ReglagesDesModeles.asset` ;
     //   - les réglages livrés sont valides et nomment le dossier du héros.
+    // Et sur les neuf gestes du corps d'essai (`Modeles/heros-essai/`) :
+    //   - chaque geste donne deux poses différentes à deux instants ; une animation immobile qui ne boucle pas est refusée ;
+    //   - `repos` et `course` bouclent sous leur marge, et chacune coupée à 60 % est vue ;
+    //   - pour chaque coup, la pose au début du coup n'est pas celle du début de l'animation ;
+    //   - chaque geste se joue comme il est écrit : la chute finit au sol, le tour de la spéciale fait un tour entier.
     public class AnimationDuModeleTests
     {
         public const string CHEMIN_DES_REGLAGES = "Assets/Larsen/Modeles/ReglagesDesModeles.asset";
@@ -248,6 +253,159 @@ namespace Larsen.Tests
             {
                 Object.DestroyImmediate(faux);
             }
+        }
+
+        // ---- Les gestes du corps d'essai ----
+
+        // Le bassin, couché, ne dépasse pas cette hauteur à la fin de la chute ; debout, il est à 0,95 m.
+        const float BASSIN_COUCHE_M = 0.3f;
+        // Pendant le coup de la spéciale, le bassin tourne au moins de cet angle autour de la verticale.
+        const float TOUR_DE_LA_SPECIALE_DEG = 300f;
+
+        static IEnumerable<string> GestesDuHeros() => ControleDesModeles.GESTES_DU_HEROS;
+
+        // Le corps d'essai posé dans la scène, son animateur et le lecteur du geste `geste`, passés à `essai`, puis retirés.
+        static void AvecLeCorpsDEssai(string geste, Action<Animator, LecteurDuModele> essai)
+        {
+            var modele = AssetDatabase.LoadAssetAtPath<GameObject>(ModelesTests.CORPS_DU_HEROS);
+            Assert.That(modele, Is.Not.Null, ModelesTests.CORPS_DU_HEROS + " ne se charge pas");
+            var clip = ControleDesModeles.AnimationDe(ModelesTests.GesteDuHeros(geste));
+            Assert.That(clip, Is.Not.Null, ModelesTests.GesteDuHeros(geste) + " n'a pas d'animation");
+            var heros = Object.Instantiate(modele);
+            try
+            {
+                var animateur = heros.GetComponent<Animator>();
+                Assert.That(animateur, Is.Not.Null, "le corps d'essai n'a pas d'Animator");
+                using (var lecteurDuGeste = new LecteurDuModele(animateur, clip, ControleDesModeles.GESTES_EN_BOUCLE.Contains(geste)))
+                    essai(animateur, lecteurDuGeste);
+            }
+            finally
+            {
+                Object.DestroyImmediate(heros);
+            }
+        }
+
+        static Quaternion[] PoseDuHeros(Animator animateur, LecteurDuModele lecteurDuGeste, double instant)
+        {
+            lecteurDuGeste.Poser(instant);
+            return SautDePose.LirePose(animateur);
+        }
+
+        static ControleDesModeles.CalageDUnGeste CalageDe(string geste) => ControleDesModeles.LireLeCalage(ModelesTests.TexteDuCalage()).gestes[geste];
+
+        [TestCaseSource(nameof(GestesDuHeros))]
+        public void ChaqueGesteDuCorpsDEssaiDonneDeuxPosesADeuxInstants(string geste)
+        {
+            AvecLeCorpsDEssai(geste, (animateur, l) =>
+            {
+                var debut = PoseDuHeros(animateur, l, 0);
+                Assert.That(debut, Is.Not.Empty, "aucun os humain lu sur le corps d'essai");
+                float ecart = SautDePose.Ecart(debut, PoseDuHeros(animateur, l, l.Duree / 4));
+                Assert.That(ecart, Is.GreaterThan(ECART_VISIBLE_DEG), "« " + geste + " » : entre le début et le quart, aucun os n'a tourné de plus de " + ECART_VISIBLE_DEG + "° (" + ecart + "°)");
+            });
+        }
+
+        [TestCase("repos")]
+        [TestCase("course")]
+        public void LaBoucleDuCorpsDEssaiTientSousSaMargeEtCoupeeEstVue(string geste)
+        {
+            var reglages = ReglagesLivres();
+            AvecLeCorpsDEssai(geste, (animateur, l) =>
+            {
+                var poses = ControleDesModeles.PosesDe(animateur, l.Clip, true, reglages.imagesParSecondeDeLaMesure);
+                var mesure = SautDePose.Mesurer(poses, reglages.margeDuSautDePose);
+                TestContext.Out.WriteLine("« " + geste + " » : " + poses.Count + " images, saut " + mesure.saut + "°, référence " + mesure.reference + "°");
+                Assert.That(mesure.reference, Is.GreaterThan(0), "« " + geste + " » est immobile");
+                Assert.That(mesure.fautes, Is.Empty, string.Join("\n", mesure.fautes));
+
+                var tronquee = new List<Quaternion[]>();
+                for (int k = 0; k / (double)reglages.imagesParSecondeDeLaMesure < l.Duree * PART_TRONQUEE - 1e-9; k++)
+                    tronquee.Add(PoseDuHeros(animateur, l, k / (double)reglages.imagesParSecondeDeLaMesure));
+                var coupee = SautDePose.Mesurer(tronquee, reglages.margeDuSautDePose);
+                Assert.That(coupee.fautes, Has.Count.EqualTo(1), "« " + geste + " » coupée à " + PART_TRONQUEE * 100 + " % passe : saut " + coupee.saut + "°, référence " + coupee.reference + "°");
+                Assert.That(coupee.fautes[0], Does.StartWith("le saut"));
+            });
+        }
+
+        [TestCase("attaque")]
+        [TestCase("speciale")]
+        [TestCase("ultime")]
+        public void LaPoseAuDebutDuCoupNEstPasCelleDuDebutDeLAnimation(string geste)
+        {
+            var calage = CalageDe(geste);
+            Assert.That(calage.repere, Is.EqualTo(ControleDesModeles.COUP), "« " + geste + " » n'a pas de coup au calage");
+            AvecLeCorpsDEssai(geste, (animateur, l) =>
+            {
+                float ecart = SautDePose.Ecart(PoseDuHeros(animateur, l, 0), PoseDuHeros(animateur, l, calage.debut));
+                Assert.That(ecart, Is.GreaterThan(ECART_VISIBLE_DEG), "« " + geste + " » : au début du coup (" + calage.debut + " s), la pose est celle de l'instant 0 (" + ecart + "°)");
+            });
+        }
+
+        [Test]
+        public void UneAnimationImmobileQuiNeBouclePasEstRefusee()
+        {
+            var pose = PoseA(0);
+            var immobile = SautDePose.MesurerLeMouvement(new List<Quaternion[]> { pose, pose, pose });
+            Assert.That(immobile.fautes, Has.Count.EqualTo(1).And.Some.Contains("immobile"), string.Join("\n", immobile.fautes));
+            Assert.That(SautDePose.MesurerLeMouvement(new List<Quaternion[]> { pose }).fautes, Has.Count.EqualTo(1));
+
+            // Un geste qui ne fait que tenir la place du corps pendant 0,4 s : aucun os ne tourne.
+            var fige = new AnimationClip { name = "fige" };
+            fige.SetCurve("", typeof(Transform), "m_LocalPosition.x", AnimationCurve.Constant(0f, 0.4f, 0f));
+            try
+            {
+                var modele = AssetDatabase.LoadAssetAtPath<GameObject>(ModelesTests.CORPS_DU_HEROS);
+                var fautes = ControleDesModeles.FautesDuMouvement(modele, new Dictionary<string, AnimationClip> { { "attaque", fige } }, ReglagesLivres());
+                Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+                Assert.That(fautes[0], Does.StartWith("« attaque » :").And.Contains("immobile"));
+
+                var vraie = ControleDesModeles.AnimationDe(ModelesTests.GesteDuHeros("attaque"));
+                Assert.That(ControleDesModeles.FautesDuMouvement(modele, new Dictionary<string, AnimationClip> { { "attaque", vraie } }, ReglagesLivres()), Is.Empty, "la vraie attaque est refusée");
+            }
+            finally
+            {
+                Object.DestroyImmediate(fige);
+            }
+        }
+
+        [Test]
+        public void LaChuteDuCorpsDEssaiFinitAuSol()
+        {
+            AvecLeCorpsDEssai("chute", (animateur, l) =>
+            {
+                var bassin = animateur.GetBoneTransform(HumanBodyBones.Hips);
+                l.Poser(0);
+                float debout = bassin.position.y;
+                l.Poser(l.Duree);
+                float couche = bassin.position.y;
+                Assert.That(debout, Is.GreaterThan(0.8f), "au début de la chute, le corps d'essai n'est pas debout (bassin à " + debout + " m)");
+                Assert.That(couche, Is.LessThan(BASSIN_COUCHE_M), "à la fin de la chute, le bassin est à " + couche + " m : le corps flotte, sa hauteur n'est pas jouée");
+            });
+        }
+
+        [Test]
+        public void LeTourDeLaSpecialeFaitUnTourEntier()
+        {
+            var calage = CalageDe("speciale");
+            int cadence = ReglagesLivres().imagesParSecondeDeLaMesure;
+            AvecLeCorpsDEssai("speciale", (animateur, l) =>
+            {
+                var bassin = animateur.GetBoneTransform(HumanBodyBones.Hips);
+                Vector3 Regard(double instant)
+                {
+                    l.Poser(instant);
+                    return Vector3.ProjectOnPlane(bassin.forward, Vector3.up);
+                }
+                float tour = 0;
+                var avant = Regard(calage.debut);
+                for (int k = 1; calage.debut + k / (double)cadence <= calage.fin + 1e-9; k++)
+                {
+                    var apres = Regard(calage.debut + k / (double)cadence);
+                    tour += Vector3.SignedAngle(avant, apres, Vector3.up);
+                    avant = apres;
+                }
+                Assert.That(Mathf.Abs(tour), Is.GreaterThanOrEqualTo(TOUR_DE_LA_SPECIALE_DEG), "pendant le coup de la spéciale, le bassin ne tourne que de " + tour + "° : son orientation n'est pas jouée");
+            });
         }
 
         static string TexteDuSaut()

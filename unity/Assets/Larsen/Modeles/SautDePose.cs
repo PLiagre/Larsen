@@ -10,7 +10,8 @@ namespace Larsen
     //   - La référence est le plus grand écart entre deux poses voisines : elle vient de l'animation elle-même.
     //   - Le saut est l'écart entre la dernière pose et la première : ce que la boucle fait en repartant.
     // La suite est refusée si elle a moins de deux poses ou des poses sans os, si sa référence est nulle (une animation
-    // immobile ne prouve rien), ou si son saut dépasse la marge fois sa référence.
+    // immobile ne prouve rien), ou si son saut dépasse la marge fois sa référence. Une animation qui ne boucle pas n'a que
+    // son mouvement à prouver : `MesurerLeMouvement` ne juge pas le saut.
     public static class SautDePose
     {
         public sealed class Mesure
@@ -42,22 +43,23 @@ namespace Larsen
             return plus;
         }
 
+        // Le mouvement seul d'une animation qui ne boucle pas : la même suite et la même référence, sans saut à juger. Elle
+        // est refusée si elle a moins de deux poses ou des poses sans os, ou si sa référence est nulle.
+        public static Mesure MesurerLeMouvement(IReadOnlyList<Quaternion[]> poses)
+        {
+            var mesure = new Mesure();
+            if (!Lisible(poses, mesure)) return mesure;
+            mesure.reference = Reference(poses);
+            if (mesure.reference <= 0)
+                mesure.fautes.Add("l'animation est immobile : aucun os ne tourne d'une pose à la suivante");
+            return mesure;
+        }
+
         public static Mesure Mesurer(IReadOnlyList<Quaternion[]> poses, float marge)
         {
             var mesure = new Mesure();
-            if (poses == null || poses.Count < 2)
-            {
-                mesure.fautes.Add("la suite a moins de deux poses : le saut ne se mesure pas");
-                return mesure;
-            }
-            int os = poses[0].Length;
-            for (int i = 0; i < poses.Count; i++)
-                if (poses[i].Length == 0 || poses[i].Length != os)
-                {
-                    mesure.fautes.Add("la pose " + i + " a " + poses[i].Length + " os, la première " + os + " : le saut ne se mesure pas");
-                    return mesure;
-                }
-            for (int i = 1; i < poses.Count; i++) mesure.reference = Mathf.Max(mesure.reference, Ecart(poses[i - 1], poses[i]));
+            if (!Lisible(poses, mesure)) return mesure;
+            mesure.reference = Reference(poses);
             mesure.saut = Ecart(poses[poses.Count - 1], poses[0]);
             if (mesure.reference <= 0)
                 mesure.fautes.Add("l'animation est immobile : aucun os ne tourne d'une pose à la suivante, le saut ne prouve rien");
@@ -65,6 +67,32 @@ namespace Larsen
                 mesure.fautes.Add("le saut de la dernière pose à la première est de " + Degres(mesure.saut) + ", plus de " + Degres(marge * mesure.reference)
                     + " (" + marge.ToString(CultureInfo.InvariantCulture) + " fois la référence, " + Degres(mesure.reference) + ")");
             return mesure;
+        }
+
+        // Vrai si la suite a au moins deux poses, toutes du même nombre d'os, non nul ; sinon la faute est dans `mesure`.
+        static bool Lisible(IReadOnlyList<Quaternion[]> poses, Mesure mesure)
+        {
+            if (poses == null || poses.Count < 2)
+            {
+                mesure.fautes.Add("la suite a moins de deux poses : le saut ne se mesure pas");
+                return false;
+            }
+            int os = poses[0].Length;
+            for (int i = 0; i < poses.Count; i++)
+                if (poses[i].Length == 0 || poses[i].Length != os)
+                {
+                    mesure.fautes.Add("la pose " + i + " a " + poses[i].Length + " os, la première " + os + " : le saut ne se mesure pas");
+                    return false;
+                }
+            return true;
+        }
+
+        // Le plus grand écart entre deux poses voisines.
+        static float Reference(IReadOnlyList<Quaternion[]> poses)
+        {
+            float reference = 0;
+            for (int i = 1; i < poses.Count; i++) reference = Mathf.Max(reference, Ecart(poses[i - 1], poses[i]));
+            return reference;
         }
 
         static string Degres(float angle) => angle.ToString("0.##", CultureInfo.InvariantCulture) + "°";
