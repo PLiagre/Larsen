@@ -1,0 +1,72 @@
+{
+  "triangles": 13100,
+  "sommets": 7150,
+  "maillages": 8,
+  "dimensions_m": [
+    3.1794,
+    2.0843,
+    3.2
+  ],
+  "pivot_z_min_m": 0.0,
+  "uv_present": true,
+  "materiaux": [
+    {
+      "nom": "Boss_AcierGivre",
+      "couleur_rgb": [
+        0.28,
+        0.34,
+        0.41
+      ]
+    },
+    {
+      "nom": "Boss_BleuViolet",
+      "couleur_rgb": [
+        0.22,
+        0.16,
+        0.88
+      ]
+    },
+    {
+      "nom": "Boss_CryoCyan",
+      "couleur_rgb": [
+        0.06,
+        0.72,
+        0.92
+      ]
+    },
+    {
+      "nom": "Boss_FonteNoire",
+      "couleur_rgb": [
+        0.022,
+        0.027,
+        0.038
+      ]
+    },
+    {
+      "nom": "Boss_FonteSombre",
+      "couleur_rgb": [
+        0.055,
+        0.068,
+        0.088
+      ]
+    },
+    {
+      "nom": "Boss_PeauTambour",
+      "couleur_rgb": [
+        0.24,
+        0.232,
+        0.196
+      ]
+    },
+    {
+      "nom": "Boss_RouilleNordique",
+      "couleur_rgb": [
+        0.078,
+        0.062,
+        0.054
+      ]
+    }
+  ],
+  "os": 0,
+  "animations": []
+}

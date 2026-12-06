@@ -20,6 +20,8 @@ MonoBehaviour:
     modele: {fileID: 919132149155446097, guid: 3868c7009c3a38345a35b3d0bf4f1ab6, type: 3}
   - type: lourd
     modele: {fileID: 919132149155446097, guid: d7a4d586eb8aa6542ab84143eb58557e, type: 3}
+  - type: boss
+    modele: {fileID: 919132149155446097, guid: 1588392fae7ad97449d84e6df3e136c4, type: 3}
   sons:
   - cle: impact
     clips:

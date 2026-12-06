@@ -41,6 +41,19 @@
       "outil": "blender"
     },
     {
+      "id": "boss-hurleur-de-fonte",
+      "categorie": "3d",
+      "slot": "ennemi:boss",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/boss-hurleur-de-fonte/boss-hurleur-de-fonte.fbx",
+        "unity/Assets/Larsen/Assets/3d/boss-hurleur-de-fonte/boss-hurleur-de-fonte.blend"
+      ],
+      "recette": "assets/recettes/boss-hurleur-de-fonte",
+      "outil": "blender"
+    },
+    {
       "id": "decor-etal-marchand",
       "categorie": "3d",
       "slot": "decor:etal-marchand",
