@@ -6,9 +6,12 @@ namespace Larsen
 {
     // La relance après une mort, sur place : la scène ne se recharge pas, il n'y a donc aucun chargement à attendre. L'écran
     // de mort l'appelle quand le joueur valide (`Relancer`). Elle remet à leur état de départ :
-    //   - la run : elle est close, sa bourse et ce que le héros porte se vident ; la suivante attend le cercle de la
-    //     première salle, sur une graine neuve ;
-    //   - ce que le héros porte : l'équipement se vide, et l'objet laissé sur le seuil disparaît ;
+    //   - la run : elle est close, sa bourse et ce que le héros porte se vident, sauf l'objet choisi, que la run garde ; la
+    //     suivante attend le cercle de la première salle, sur une graine neuve ;
+    //   - ce que le héros porte : l'équipement se vide, l'objet laissé sur le seuil disparaît, puis l'objet gardé revient
+    //     dans sa case, compté dans le plafond des couches, avec son aperçu ;
+    //   - le boss : son corps et ses zones retirés, le morceau des salles revenu s'il l'avait quitté (il repart
+    //     `delaiDuDepart` plus loin, compris dans les cinq secondes), son cercle de nouveau visible ;
     //   - la salle : en attente, sans ennemi ni zone, les portes fermées, le cercle de départ visible ;
     //   - le héros : à sa place de départ, la vie pleine, libre, l'ultime vide ;
     //   - le combo : zéro, donc la première couche du morceau, au plafond de ce que le héros porte. Le morceau ne s'arrête
@@ -26,6 +29,8 @@ namespace Larsen
         public ButinDuSeuil seuil;
         [Tooltip("la run : la mort la clôt, et la suivante repart de la première salle")]
         public ControleDeLaRun run;
+        [Tooltip("le boss : la relance le retire et revient au morceau des salles ; son cercle se revoit")]
+        public ControleDuBoss boss;
 
         // La salle vient d'être relancée.
         public event Action EstRelancee;
@@ -50,8 +55,8 @@ namespace Larsen
             placeNotee = true;
         }
 
-        // Après une mort : clôt la run, vide ce que le héros porte, et remet la salle, le héros et le combo à leur état de
-        // départ, tout de suite.
+        // Après une mort : clôt la run, vide ce que le héros porte, remet la salle, le héros et le combo à leur état de
+        // départ, puis lui rend l'objet gardé, tout de suite.
         public void Relancer()
         {
             Brancher();
@@ -59,9 +64,12 @@ namespace Larsen
             if (run != null) run.Abandonner();
             if (seuil != null) seuil.Retirer();
             if (equipement != null) equipement.Vider();
+            if (boss != null) boss.Remettre();
             if (salle != null) salle.Remettre();
             if (heros != null && placeNotee) heros.Relever(place, regard);
             if (combo != null) combo.Remettre();
+            // L'objet gardé se porte après la remise du combo : elle arrêterait son aperçu.
+            if (equipement != null && run != null && run.EtatDuJoueurLu != null) equipement.PorterLesGardes(run.EtatDuJoueurLu);
             Physics.SyncTransforms();
             chrono.Stop();
             DureeDeLaDerniereRelance = chrono.Elapsed.TotalSeconds;

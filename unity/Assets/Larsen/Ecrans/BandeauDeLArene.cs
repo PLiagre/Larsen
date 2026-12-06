@@ -13,9 +13,10 @@ namespace Larsen
     //     la salle. Tant qu'elle attend, le rang seul ; pendant le compte des temps avant la première vague, ce compte ;
     //     en combat, la vague où l'on en est ; nettoyée, sa fin. À la halte, un seul mot.
     //   - Sans run : l'état de la salle seul (le compte, la vague, la fin), et rien tant qu'elle attend.
+    //   - Pendant le combat du boss (le boss relié est engagé), le mot « Boss » seul, quel que soit l'état de la salle.
     //   - Sans salle, avec une salle ou une run que le cœur refuse, tant qu'un écran a pris la main (la pause ouverte),
-    //     quand le héros est tombé (l'écran de mort le dit) et quand la run reliée est finie (l'écran de fin le dit), il est
-    //     caché.
+    //     quand le héros est tombé (l'écran de mort le dit), quand la run reliée est finie (l'écran de fin le dit) et quand
+    //     le boss relié est tombé (l'écran de sa défaite le dit), il est caché.
     //   - La phrase commence par une majuscule.
     // Le fond est opaque, dans les couleurs froides du panneau des commandes, hors de la famille du danger. Il ne reçoit
     // aucune entrée. Sa toile passe sous celle de la pause. Son rectangle se calcule de ses réglages et de la taille de
@@ -29,6 +30,7 @@ namespace Larsen
         public const string PHRASE_DE_LA_VAGUE = "vague {0} sur {1}";
         public const string PHRASE_DE_LA_FIN = "nettoyée";
         public const string PHRASE_DE_LA_HALTE = "Halte";
+        public const string PHRASE_DU_BOSS = "Boss";
 
         // Le coin haut droit de l'écran : là où le bandeau s'ancre et pivote.
         static readonly Vector2 HAUT_A_DROITE = Vector2.one;
@@ -38,6 +40,8 @@ namespace Larsen
         public ControleDeLaSalle salle;
         [Tooltip("la run dont le bandeau dit le rang de la salle sur le nombre de salles ; sans run, il dit l'état de la salle seul")]
         public ControleDeLaRun run;
+        [Tooltip("le boss dont le bandeau dit le combat ; sans lui, il ne le dit jamais")]
+        public ControleDuBoss boss;
 
         GameObject toile;
         Image fond;
@@ -71,15 +75,18 @@ namespace Larsen
             texte = null;
         }
 
-        // Ce que le bandeau dit : rien quand un écran a pris la main ni quand le héros est tombé, ni sans salle (`etat` nul) ;
+        // Ce que le bandeau dit : rien quand un écran a pris la main ni quand le héros est tombé ; pendant le combat du boss
+        // (`auBoss`), « Boss » seul, quel que soit l'état de la salle, même sans salle (`etat` nul) ; sinon rien sans salle ;
         // « Halte » à la halte ; sinon le rang de la salle (`numeroDeLaSalle` sur `nombreDeSalles`, seulement quand la run
         // a au moins une salle, 0 sans run), puis l'état de la salle : rien tant qu'elle attend, le compte des temps de
         // combat qui restent avant sa première vague (`tempsAvantLaPremiere`, jamais sous 0), la vague où l'on en est, sa fin.
         // La phrase commence par une majuscule.
         public static string PhraseAMontrer(bool ecranOuvert, bool herosTombe, EtatDeLaSalle? etat, int vaguesParties, int nombreDeVagues,
-            long tempsAvantLaPremiere, int numeroDeLaSalle, int nombreDeSalles, bool enHalte)
+            long tempsAvantLaPremiere, int numeroDeLaSalle, int nombreDeSalles, bool enHalte, bool auBoss = false)
         {
-            if (ecranOuvert || herosTombe || !etat.HasValue) return "";
+            if (ecranOuvert || herosTombe) return "";
+            if (auBoss) return PHRASE_DU_BOSS;
+            if (!etat.HasValue) return "";
             if (enHalte) return PHRASE_DE_LA_HALTE;
             var morceaux = new List<string>();
             if (nombreDeSalles >= 1) morceaux.Add(string.Format(PHRASE_DE_LA_SALLE, numeroDeLaSalle, nombreDeSalles));
@@ -147,11 +154,13 @@ namespace Larsen
             // Une salle ou une run refusée ne se joue pas : le bandeau ne promet rien d'elle.
             bool avecRun = run != null && run.Plan != null;
             bool jouable = (run == null || avecRun) && salle != null && salle.enabled && salle.gameObject.activeInHierarchy && salle.Preparer();
-            // La run finie a son écran : il parle à la place du bandeau, comme une pause ouverte.
-            Phrase = PhraseAMontrer(heros.EntreesCoupees || (run != null && run.Finie), heros.Tombe, jouable ? salle.Etat : (EtatDeLaSalle?)null,
+            // La run finie et le boss tombé ont leur écran : il parle à la place du bandeau, comme une pause ouverte.
+            bool ecranOuvert = heros.EntreesCoupees || (run != null && run.Finie) || (boss != null && boss.Vaincu);
+            Phrase = PhraseAMontrer(ecranOuvert, heros.Tombe, jouable ? salle.Etat : (EtatDeLaSalle?)null,
                 jouable ? salle.VaguesParties : 0, jouable ? salle.NombreDeVagues : 0,
                 jouable ? salle.TempsAvantLaProchaineVague : 0,
-                avecRun ? run.NumeroDeLaSalle : 0, avecRun ? run.NombreDeSalles : 0, jouable && salle.EnHalte);
+                avecRun ? run.NumeroDeLaSalle : 0, avecRun ? run.NombreDeSalles : 0, jouable && salle.EnHalte,
+                boss != null && boss.Engage);
             if (texte != null) texte.text = Phrase;
             var canvas = Toile;
             if (canvas != null) canvas.enabled = Visible;

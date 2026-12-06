@@ -1,0 +1,14 @@
+{
+  "id": "arme-hache-du-grand-ampli",
+  "categorie": "3d",
+  "classe": "arme",
+  "slot": "arme:hache-du-grand-ampli",
+  "fournisseur": "blender",
+  "sortie": "unity/Assets/Larsen/Assets/3d/armes/hache-du-grand-ampli",
+  "hauteur_cible_m": 1.55,
+  "budget_triangles": 3500,
+  "effet_joueur": true,
+  "lods": false,
+  "script_blender": "generer.py",
+  "prompt": "Grande hache de guerre nordique légendaire à deux mains de dark fantasy nordique (hauteur 1,55 m, largeur de tête 0,70 m, épaisseur 0,20 m, pivot posé sur Z = 0, face principale orientée -Y) aux formes franches et stylisées, immédiatement lisible en vue de trois quarts. Double fer forgé asymétrique massif en biseaux francs : grand tranchant barbu nordique recourbé à droite (+X) et contre-lame ailée plus nerveuse à gauche (-X), tous deux assemblés sur une douille massive en fer forgé biseauté ornée sur ses deux faces d'un écusson runique gravé et coiffée d'une pointe sommitale forgée en losange flanquée d'éperons. Les joues des deux lames portent des runes nordiques géométriques inventées et des liserés de gorge en bleu glacier, relevés d'un accent violet légendaire retenu sur les sceaux de douille et de pommeau. Long manche octogonal en frêne sombre renforcé d'attelles de fer rivetées à la gorge, gainé de lanières de cuir sombre enroulées en double prise et cerclé de bagues de fer forgé jusqu'à un lourd pommeau nordique en fer forgé biseauté posé sur Z = 0. Palette froide de champ de tertres (acier givré, fer forgé froid, frêne sombre, cuir anthracite froid, runes bleu glacier et accent violet légendaire retenu), sans aucun vert ni rouge ou orangé vif. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
+}

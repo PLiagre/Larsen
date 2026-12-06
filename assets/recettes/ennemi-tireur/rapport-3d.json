@@ -1,0 +1,56 @@
+{
+  "triangles": 5344,
+  "sommets": 3046,
+  "maillages": 5,
+  "dimensions_m": [
+    0.7227,
+    2.0459,
+    2.6
+  ],
+  "pivot_z_min_m": 0.0,
+  "uv_present": true,
+  "materiaux": [
+    {
+      "nom": "Tireur_AcierArdoise",
+      "couleur_rgb": [
+        0.24,
+        0.3,
+        0.38
+      ]
+    },
+    {
+      "nom": "Tireur_AcierClair",
+      "couleur_rgb": [
+        0.46,
+        0.53,
+        0.6
+      ]
+    },
+    {
+      "nom": "Tireur_FerBleuNuit",
+      "couleur_rgb": [
+        0.11,
+        0.14,
+        0.2
+      ]
+    },
+    {
+      "nom": "Tireur_OptiqueCyan",
+      "couleur_rgb": [
+        0.32,
+        0.78,
+        0.96
+      ]
+    },
+    {
+      "nom": "Tireur_RouilleTerne",
+      "couleur_rgb": [
+        0.32,
+        0.265,
+        0.235
+      ]
+    }
+  ],
+  "os": 0,
+  "animations": []
+}

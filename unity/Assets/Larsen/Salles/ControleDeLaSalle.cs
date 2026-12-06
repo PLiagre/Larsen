@@ -25,9 +25,13 @@ namespace Larsen
     //     porte ouverte sort de la salle (`Sortir`), une fois, et la salle dit laquelle (`PorteFranchie`) : la run de
     //     l'arène s'y branche ; sans elle, la scène se recharge. Une porte ouverte est repérée au bord de l'écran.
     //   - `Remettre` la ramène à son état de départ, sans relire son fichier : la relance s'en sert.
+    //   - Le boss engagé retire le cercle de départ (`RetirerLeCercle`) : il ne se voit plus et n'ouvre plus la salle
+    //     jusqu'à la remise.
     //   - La run la fait jouer salle après salle, sans recharger la scène : `AvantDOuvrir` lui fait charger sa première
     //     salle quand le héros entre dans le cercle ; `Charger` lui fait lire un autre fichier ; `Lancer` l'ouvre sans
     //     cercle, sur le temps qui suit le dernier lu ; `OuvrirLaHalte` en fait une salle sans ennemi aux portes ouvertes.
+    //   - Les contraintes de la run (`Contraintes`) : le délai de chaque vague sauf la première est pressé par leur facteur
+    //     de délai, calculé par le cœur, et chaque ennemi entre endurci de leur facteur de vie. Sans run, rien ne change.
     // Le temps de la salle se compte en temps du morceau, lus sur l'horloge audio, sans ceux passés combat suspendu (la
     // pause ouverte, le héros tombé) : aucune vague n'entre pendant une pause. Sans morceau qui joue, rien ne se lance.
     // Un fichier que le cœur refuse (illisible, un type que le catalogue ne connaît pas, une entrée que la salle n'a
@@ -70,7 +74,9 @@ namespace Larsen
 
         readonly List<ControleDeLEnnemi> vivants = new List<ControleDeLEnnemi>();
         readonly List<ControleDeLEnnemi> tombes = new List<ControleDeLEnnemi>();
-        readonly TempsDeCombat temps = new TempsDeCombat();
+        TempsDeCombat temps = new TempsDeCombat();
+        // Le numéro du morceau vu à la dernière lecture ; -1 avant la première.
+        int morceauLu = -1;
         Salle donnees;
         DeroulementDeLaSalle deroulement;
         bool lue;
@@ -91,6 +97,8 @@ namespace Larsen
         readonly List<Transform> autresPoints = new List<Transform>();
 
         public EtatDeLaSalle Etat { get; private set; } = EtatDeLaSalle.Attente;
+        // Vrai quand le boss a retiré le cercle de départ : il ne se voit plus et n'ouvre plus la salle, jusqu'à la remise.
+        public bool CercleRetire { get; private set; }
         public bool EnCombat => Etat == EtatDeLaSalle.Combat;
         // Vrai dans une halte : une salle sans ennemi, ses portes ouvertes, nettoyée d'avance.
         public bool EnHalte { get; private set; }
@@ -117,6 +125,18 @@ namespace Larsen
         // Les réglages de la run à l'écran, que la run donne à la salle qu'elle joue : les repères au bord laissent la place
         // du compteur de la bourse ; nuls sans run reliée. Non sérialisés : la scène ne les porte pas.
         public ReglagesDeLaRun ReglagesDeLaRun { get; set; }
+        // Les réglages du boss, que le boss donne à la salle pendant son combat : les repères au bord laissent la place de
+        // sa barre ; nuls hors du combat. Non sérialisés : la scène ne les porte pas.
+        public ReglagesDuBoss BarreDuBoss { get; set; }
+        // Les chiffres des contraintes de la run qui la fait jouer : le facteur de délai presse ses vagues sauf la première,
+        // le facteur de vie endurcit chaque ennemi à son entrée. Sans run, aucun. La run les donne avant `Charger` : le
+        // déroulement les prend à la lecture et à la remise. Non sérialisés : la scène ne les porte pas.
+        public ChiffresDesContraintes Contraintes
+        {
+            get => contraintes;
+            set => contraintes = value ?? ChiffresDesContraintes.Aucune;
+        }
+        ChiffresDesContraintes contraintes = ChiffresDesContraintes.Aucune;
         // Le nombre d'emplacements de ce que porte le héros ; 0 sans butin du seuil relié, ou si le butin est refusé.
         public int Emplacements
         {
@@ -198,7 +218,7 @@ namespace Larsen
                 Refuser(refus.Message);
                 return false;
             }
-            deroulement = new DeroulementDeLaSalle(donnees);
+            deroulement = new DeroulementDeLaSalle(donnees, contraintes.FacteurDeDelai);
             return true;
         }
 
@@ -223,6 +243,7 @@ namespace Larsen
             if (!Preparer()) return;
             Balayer();
             Decorer();
+            OublierLAncienMorceau();
             if (horloge == null || !horloge.Commence) return;
             bool suspendu = heros.CombatSuspendu;
             long combat = temps.Lire(Math.Max(0, horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues)), suspendu);
@@ -238,7 +259,7 @@ namespace Larsen
                         Ouvrir(combat);
                         break;
                     }
-                    if (!HerosDansLeCercle()) break;
+                    if (CercleRetire || !HerosDansLeCercle()) break;
                     // La run charge ici sa première salle : la salle s'ouvre sur ce qu'elle a chargé.
                     if (AvantDOuvrir != null && (!AvantDOuvrir() || !Preparer())) break;
                     Ouvrir(combat);
@@ -276,13 +297,14 @@ namespace Larsen
             }
             vivants.Clear();
             Balayer();
-            if (donnees != null) deroulement = new DeroulementDeLaSalle(donnees);
+            if (donnees != null) deroulement = new DeroulementDeLaSalle(donnees, contraintes.FacteurDeDelai);
             prochaineEntree = 0;
             sortie = false;
             PorteFranchie = -1;
             combatLu = -1;
             lancementDemande = false;
             EnHalte = false;
+            CercleRetire = false;
             Etat = EtatDeLaSalle.Attente;
             OuvrirLesPortes(0);
             MontrerLeCercle();
@@ -307,6 +329,7 @@ namespace Larsen
         // suivante, sur le temps qui suit celui de cette image. Le cercle ne se montre pas.
         public void Lancer()
         {
+            OublierLAncienMorceau();
             long lu = dernierTempsLu;
             Remettre();
             if (!Preparer()) return;
@@ -314,6 +337,30 @@ namespace Larsen
             else lancementDemande = true;
             MontrerLeCercle();
             Allumer();
+        }
+
+        // Quand le morceau a changé depuis la dernière lecture, ses temps repartent de zéro : les temps de combat et le dernier
+        // temps lu de l'ancien morceau sont oubliés, sans quoi la salle suivante s'ouvrirait des milliers de temps plus tard.
+        // Elle se lit aussi avant le premier échantillon du nouveau morceau, et quand la salle est lancée, pour qu'aucun
+        // temps de l'ancien ne serve. La première lecture n'oublie rien.
+        void OublierLAncienMorceau()
+        {
+            if (horloge == null) return;
+            int numero = horloge.NumeroDuMorceau;
+            if (numero == morceauLu) return;
+            bool change = morceauLu >= 0;
+            morceauLu = numero;
+            if (!change) return;
+            temps = new TempsDeCombat();
+            combatLu = -1;
+            dernierTempsLu = -1;
+        }
+
+        // Le boss engagé retire le cercle de départ : il s'efface tout de suite et n'ouvre plus la salle. `Remettre` le rend.
+        public void RetirerLeCercle()
+        {
+            CercleRetire = true;
+            MontrerLeCercle();
         }
 
         // Fait de la salle une halte : remise à son départ, sans ennemi ni cercle, nettoyée d'avance, ses `portes` premières
@@ -400,6 +447,7 @@ namespace Larsen
                 var auSol = entree.position + deCote * (rang * reglages.ecartALEntree);
 
                 var ennemi = catalogue.Fabriquer(demande.Type, auSol, heros, horloge, versLeHeros, transform);
+                if (contraintes.FacteurDeVie != 1m) ennemi.Endurcir(contraintes.FacteurDeVie);
                 ennemi.Automate.Eveiller();
                 ennemi.EstTombe += Retirer;
                 vivants.Add(ennemi);
@@ -495,7 +543,7 @@ namespace Larsen
 
         void MontrerLeCercle()
         {
-            if (cercle != null) cercle.enabled = Etat == EtatDeLaSalle.Attente && !lancementDemande;
+            if (cercle != null) cercle.enabled = Etat == EtatDeLaSalle.Attente && !lancementDemande && !CercleRetire;
         }
 
         void PoserLeCercle()
