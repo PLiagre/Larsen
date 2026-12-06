@@ -97,7 +97,7 @@ def _cmd_veille(args: argparse.Namespace) -> int:
          + (", ".join(fuites) + " (retirées avant chaque agent)" if fuites else "aucune"))
     dire(agents_mod.GARDE.is_file(), f"garde des commandes — {agents_mod.GARDE}")
     try:
-        GitHub(projet.depot).json("repo", "view", projet.depot, "--json", "name")
+        GitHub.du_projet(projet).json("repo", "view", projet.depot, "--json", "name")
         dire(True, f"gh — accès à {projet.depot}")
     except Exception as e:  # noqa: BLE001
         dire(False, f"gh — {e}")
@@ -126,11 +126,11 @@ def _pilote(args: argparse.Namespace):
     from .pilote import Pilote
     from .verrous import Verrous
     projet = charger(_racine(args))
-    gh = GitHub(projet.depot)
+    gh = GitHub.du_projet(projet)
     if getattr(args, "a_sec", False):
         from .asec import GitHubASec, DepotASec, executeur_a_sec
         # À sec, rien ne s'écrit : ni le journal local, ni une trace d'appel.
-        return Pilote(projet, GitHubASec(projet.depot), DepotASec(projet.racine, projet.branche_base),
+        return Pilote(projet, GitHubASec.du_projet(projet), DepotASec(projet.racine, projet.branche_base),
                       executeur_agents=executeur_a_sec, journal=Path(os.devnull), garder_les_traces=False,
                       seul=getattr(args, "lot", None))
     # Plusieurs tours tournent en même temps : ils partagent leurs verrous.
@@ -156,7 +156,7 @@ def _cmd_tour(args: argparse.Namespace) -> int:
 
 def _cmd_journal(args: argparse.Namespace) -> int:
     projet = charger(_racine(args))
-    print(journal.ecrire(GitHub(projet.depot), projet, publication=not args.sans_publier))
+    print(journal.ecrire(GitHub.du_projet(projet), projet, publication=not args.sans_publier))
     return 0
 
 
@@ -166,7 +166,7 @@ def _cmd_suivi(args: argparse.Namespace) -> int:
     gh = None
     if args.avec_github or args.publier:
         projet = charger(racine)
-        gh = GitHub(projet.depot)
+        gh = GitHub.du_projet(projet)
     jour = date.fromisoformat(args.date) if args.date else None
     texte = suivi.generer_suivi(racine, aujourd_hui=jour, gh=gh,
                                 ecrire_fichier=args.ecrire, publier=args.publier)
@@ -183,7 +183,7 @@ def _cmd_demo(args: argparse.Namespace) -> int:
 
 def _cmd_couts(args: argparse.Namespace) -> int:
     projet = charger(_racine(args))
-    gh = GitHub(projet.depot)
+    gh = GitHub.du_projet(projet)
     if args.lot:
         print(journal.table_des_couts(journal.mesures_des_lots(gh, projet, args.lot)))
     else:
@@ -199,7 +199,7 @@ def _cmd_pc(args: argparse.Namespace) -> int:
     # chantier : ils se partagent le dépôt, la branche des captures et les
     # places des agents.
     verrous = Verrous()
-    lignes = pc.travailler(projet, GitHub(projet.depot),
+    lignes = pc.travailler(projet, GitHub.du_projet(projet),
                            Depot(Path(args.depot_local).resolve(), projet.branche_base, verrous=verrous),
                            issue=args.issue, journal=journal_local(), chantier=args.chantier, verrous=verrous,
                            vendor=Path(args.vendor) if args.vendor else None)
@@ -211,7 +211,7 @@ def _cmd_pc(args: argparse.Namespace) -> int:
 def _cmd_marquer_attente(args: argparse.Namespace) -> int:
     from . import pc
     projet = charger(_racine(args))
-    print(pc.repondre_au_silence(projet, GitHub(projet.depot), Depot(projet.racine, projet.branche_base),
+    print(pc.repondre_au_silence(projet, GitHub.du_projet(projet), Depot(projet.racine, projet.branche_base),
                                  issue=args.issue, raison=args.raison, journal=journal_local()))
     return 0
 
@@ -220,7 +220,7 @@ def _cmd_testeur(args: argparse.Namespace) -> int:
     from . import testeur
     from .verrous import Verrous
     projet = charger(_racine(args))
-    gh = GitHub(projet.depot)
+    gh = GitHub.du_projet(projet)
     if args.attente:
         print(testeur.repondre_au_silence(gh, raison=args.attente))
         return 0
@@ -257,14 +257,14 @@ def _cmd_studio(args: argparse.Namespace) -> int:
     if args.a_sec:
         from .asec import DepotASec, GitHubASec, executeur_a_sec
         pilote = PiloteStudio(
-            projet, GitHubASec(projet.depot), DepotASec(projet.racine, projet.branche_base),
+            projet, GitHubASec.du_projet(projet), DepotASec(projet.racine, projet.branche_base),
             executeur_agents=executeur_a_sec, journal=Path(os.devnull), garder_les_traces=False,
             seul=args.asset, forcer_audit=args.auditer,
         )
     else:
         verrous = Verrous()
         pilote = PiloteStudio(
-            projet, GitHub(projet.depot), Depot(projet.racine, projet.branche_base, verrous=verrous),
+            projet, GitHub.du_projet(projet), Depot(projet.racine, projet.branche_base, verrous=verrous),
             verrous=verrous, journal=journal_local(), seul=args.asset, forcer_audit=args.auditer,
         )
     for ligne in pilote.tour():
@@ -278,7 +278,7 @@ def _cmd_studio_pc(args: argparse.Namespace) -> int:
     projet = charger(_racine(args))
     verrous = Verrous()
     lignes = studio_pc.travailler(
-        projet, GitHub(projet.depot),
+        projet, GitHub.du_projet(projet),
         Depot(Path(args.depot_local).resolve(), projet.branche_base, verrous=verrous),
         issue=args.issue, recette=args.recette, chantier=args.chantier,
         vendor=Path(args.vendor) if args.vendor else None, verrous=verrous,
@@ -291,7 +291,7 @@ def _cmd_studio_pc(args: argparse.Namespace) -> int:
 def _cmd_studio_marquer_attente(args: argparse.Namespace) -> int:
     from . import studio_pc
     projet = charger(_racine(args))
-    print(studio_pc.repondre_au_silence(projet, GitHub(projet.depot), issue=args.issue, raison=args.raison))
+    print(studio_pc.repondre_au_silence(projet, GitHub.du_projet(projet), issue=args.issue, raison=args.raison))
     return 0
 
 
@@ -351,7 +351,7 @@ def _cmd_studio_veille(args: argparse.Namespace) -> int:
     except Exception as e:  # noqa: BLE001
         dire(False, f"outils/assets — {e}")
     try:
-        GitHub(projet.depot).json("repo", "view", projet.depot, "--json", "name")
+        GitHub.du_projet(projet).json("repo", "view", projet.depot, "--json", "name")
         dire(True, f"gh — accès à {projet.depot}")
     except Exception as e:  # noqa: BLE001
         dire(False, f"gh — {e}")

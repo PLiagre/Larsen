@@ -41,6 +41,28 @@ class GitHubErreur(RuntimeError):
     pass
 
 
+def du_proprietaire(commentaires: list[dict] | None, proprietaire: str) -> list[dict]:
+    """Les commentaires écrits sous le compte du propriétaire, dans leur ordre.
+
+    Le pilote écrit sous ce compte, et ses marques portent l'état d'un lot.
+    Le dépôt est public : n'importe quel compte y commente, et une marque
+    écrite par un autre passerait pour celle du pilote, son texte pour l'avis
+    d'un rôle. Un commentaire sans auteur lisible n'est pas du propriétaire."""
+    attendu = proprietaire.strip().lower()
+    return [c for c in commentaires or []
+            if ((c.get("author") or {}).get("login") or "").strip().lower() == attendu]
+
+
+def du_depot(prs: list[dict] | None) -> list[dict]:
+    """Les PR dont la branche vit dans ce dépôt.
+
+    Une PR ouverte depuis une fourche peut porter le nom de la branche d'un
+    lot sans en être le travail : le pilote ne la suit pas, ne la commente
+    pas et ne la fusionne pas. Une PR dont la provenance n'est pas dite n'est
+    pas du dépôt."""
+    return [p for p in prs or [] if p.get("isCrossRepository") is False]
+
+
 def executer(argv: list[str], entree: str | None) -> tuple[int, str, str]:
     fini = subprocess.run(argv, input=entree, capture_output=True, text=True,
                           encoding="utf-8", errors="replace", timeout=120)
@@ -48,9 +70,15 @@ def executer(argv: list[str], entree: str | None) -> tuple[int, str, str]:
 
 
 class GitHub:
-    def __init__(self, depot: str, executeur: Executeur = executer):
+    def __init__(self, depot: str, executeur: Executeur = executer, proprietaire: str = ""):
         self.depot = depot
         self._executer = executeur
+        self.proprietaire = proprietaire
+
+    @classmethod
+    def du_projet(cls, projet) -> "GitHub":
+        """Le client du dépôt d'un projet, qui sait quel compte y commande."""
+        return cls(projet.depot, proprietaire=projet.proprietaire)
 
     # --------------------------------------------------------------- bas
     def gh(self, *args: str, entree: str | None = None) -> str:
@@ -63,14 +91,26 @@ class GitHub:
         sortie = self.gh(*args)
         return json.loads(sortie) if sortie.strip() else None
 
+    def _sans_les_autres_comptes(self, objet: dict | None) -> dict | None:
+        """L'issue ou la PR, avec les seuls commentaires du propriétaire. Sans
+        propriétaire déclaré, rien ne dit lesquels sont de la chaîne : la
+        lecture échoue plutôt que de tout croire ou de tout perdre."""
+        if not objet or "comments" not in objet:
+            return objet
+        if not self.proprietaire.strip():
+            raise GitHubErreur("aucun propriétaire déclaré : impossible de dire quels commentaires "
+                               f"de {self.depot} viennent de la chaîne")
+        return dict(objet, comments=du_proprietaire(objet["comments"], self.proprietaire))
+
     # ------------------------------------------------------------ issues
     def issues(self, etat: str = "open") -> list[dict]:
         return self.json("issue", "list", "-R", self.depot, "--state", etat, "--limit", "500",
                          "--json", "number,title,body,labels,milestone,state,createdAt,closedAt") or []
 
     def issue(self, numero: int) -> dict:
-        return self.json("issue", "view", str(numero), "-R", self.depot, "--json",
-                         "number,title,body,labels,milestone,state,comments,url,createdAt")
+        return self._sans_les_autres_comptes(self.json(
+            "issue", "view", str(numero), "-R", self.depot, "--json",
+            "number,title,body,labels,milestone,state,comments,url,createdAt"))
 
     def creer_issue(self, titre: str, corps: str, etiquettes: Iterable[str] = (),
                     jalon: str | None = None) -> int:
@@ -136,19 +176,20 @@ class GitHub:
 
     # --------------------------------------------------------------- PR
     def pr_de_branche(self, branche: str) -> dict | None:
-        prs = self.json("pr", "list", "-R", self.depot, "--head", branche, "--state", "all",
-                        "--json", "number,state,isDraft,headRefOid,url,title,mergedAt") or []
+        prs = du_depot(self.json("pr", "list", "-R", self.depot, "--head", branche, "--state", "all", "--json",
+                                 "number,state,isDraft,headRefOid,url,title,mergedAt,isCrossRepository"))
         ouvertes = [p for p in prs if p["state"] == "OPEN"]
         return (ouvertes or sorted(prs, key=lambda p: p["number"], reverse=True) or [None])[0]
 
     def pr(self, numero: int) -> dict:
-        return self.json("pr", "view", str(numero), "-R", self.depot, "--json",
-                         "number,state,isDraft,headRefName,headRefOid,mergeable,comments,"
-                         "statusCheckRollup,url,title,body,autoMergeRequest,mergedAt")
+        return self._sans_les_autres_comptes(self.json(
+            "pr", "view", str(numero), "-R", self.depot, "--json",
+            "number,state,isDraft,headRefName,headRefOid,mergeable,comments,"
+            "statusCheckRollup,url,title,body,autoMergeRequest,mergedAt"))
 
     def prs_ouvertes(self) -> list[dict]:
-        return self.json("pr", "list", "-R", self.depot, "--state", "open", "--limit", "100",
-                         "--json", "number,headRefName,isDraft,title,url") or []
+        return du_depot(self.json("pr", "list", "-R", self.depot, "--state", "open", "--limit", "100",
+                                  "--json", "number,headRefName,isDraft,title,url,isCrossRepository"))
 
     def creer_pr(self, branche: str, base: str, titre: str, corps: str, *, brouillon: bool = True) -> int:
         argv = ["pr", "create", "-R", self.depot, "--base", base, "--head", branche,

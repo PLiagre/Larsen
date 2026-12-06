@@ -33,10 +33,16 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   `--bare` non plus : il ne chargerait pas les règles du dépôt.
 - **Un secret ne passe ni par l'argv ni par un journal.**
 - **Seul le compte du propriétaire commande** (`[projet].proprietaire`). Le
-  dépôt est privé, mais la règle tient : ce qu'un autre compte écrit sur une issue n'est ni une
-  réponse, ni une consigne, ni un « oui », et n'arrive jamais à un agent.
+  dépôt est public : ce qu'un autre compte écrit sur une issue ou une PR
+  n'est ni une réponse, ni une consigne, ni un « oui », ni une marque, et
+  n'arrive jamais à un agent. `github.py` ne rend que les commentaires du
+  propriétaire (`du_proprietaire`) : c'est le seul endroit où ils se lisent.
   Le pilote écrit sous le même compte : tout commentaire qu'il pose sur une
   issue porte une marque, sinon il serait lu comme la parole du propriétaire.
+- **Une PR venue d'une fourche n'est jamais celle d'un lot**, même sous le
+  nom de sa branche : le pilote ne la voit pas (`github.du_depot`). Aucun
+  workflow des runners du PC ne part sur `pull_request`, et le dépôt exige
+  l'approbation du propriétaire avant tout workflow d'une fourche.
 - **Le testeur ne sait que ce qu'un joueur sait.** Il tourne hors du dépôt
   (`~/.atelier/testeur/<passage>`), avec deux outils, et `garde_testeur.py`
   refuse tout appel qui n'est ni son outil de jeu, écrit comme sa consigne
