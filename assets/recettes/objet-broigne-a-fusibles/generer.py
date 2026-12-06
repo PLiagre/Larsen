@@ -1,20 +1,24 @@
-"""Recette Blender procédurale de l'armure rare « Broigne à fusibles ».
+"""Recette Blender procédurale de la broigne nordique rare.
 
-Construit une cuirasse nordique intermédiaire en cuir charbon et écailles
-d'acier froid rivetées, équipée d'un harnais thoracique à quatre fusibles
-cryo-électriques bleu rare et présentée sur un présentoir minimaliste en fer
-forgé.
+Construit une cuirasse de dark fantasy nordique (champ de tertres, sans futur
+ni aucune machine) : tunique de broigne en cuir charbon et rangées chevauchantes
+d'écailles d'acier froid rivetées, épaulières courtes à écailles métalliques,
+harnais de sangles de cuir sombre à boucles ouvertes portant une rangée de
+quatre plaquettes runiques bleu glacier serties dans des frettes de fer forgé,
+arête dorsale forgée simple à harnais croisé, le tout exposé sur un présentoir
+trépied minimaliste en fer forgé.
 
 Contraintes respectées :
 - compatible Blender 5.2 LTS en mode `--background` ;
 - 1 unité = 1 m, face avant orientée `-Y`, pivot centré au sol (`Z = 0`) ;
-- gabarit cible ~0,62 × 0,42 × 0,80 m et budget strictement sous 3 000 triangles ;
-- aucune couleur dans la plage du danger ennemi (HSV [345°, 25°] / voisinage
-  de `Danger.mat`), y compris en conversion URP Lit.
+- gabarit cible ~0,62 × 0,40 × 0,80 m et budget strictement sous 3 000 triangles ;
+- palette froide de champ de tertres, strictement sans vert spectral ni rouge
+  ou orangé vif (vérifié en linéaire et en sRGB avant conversion URP Lit).
 """
 
 from __future__ import annotations
 
+import colorsys
 import math
 
 import bmesh
@@ -22,7 +26,40 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 
+BUDGET_TRIANGLES_MAX = 3000
+
+
 # ------------------------------------------------------------------ matériaux
+def _lineaire_vers_srgb(c: float) -> float:
+    c = min(max(float(c), 0.0), 1.0)
+    if c <= 0.0031308:
+        return 12.92 * c
+    return 1.055 * (c ** (1.0 / 2.4)) - 0.055
+
+
+def _verifier_couleur_palette(nom: str, rgb_lin: tuple[float, float, float]) -> None:
+    """Garantit l'absence de rouge/orangé vif et de vert spectral en linéaire comme en sRGB."""
+    for espace, rgb in (
+        ("linéaire", rgb_lin),
+        ("sRGB", tuple(_lineaire_vers_srgb(c) for c in rgb_lin)),
+    ):
+        r, g, b = (min(max(float(c), 0.0), 1.0) for c in rgb)
+        h, s, v = colorsys.rgb_to_hsv(r, g, b)
+        teinte = h * 360.0
+        dans_rouge_orange = teinte >= 345.0 or teinte <= 47.0
+        dans_vert = 75.0 <= teinte <= 175.0
+        if dans_rouge_orange and s >= 0.45 and v >= 0.25:
+            raise ValueError(
+                f"matériau `{nom}` ({espace}) empiète sur le rouge/orangé : "
+                f"H={teinte:.1f}°, S={s:.3f}, V={v:.3f}"
+            )
+        if dans_vert and s >= 0.20 and v >= 0.15:
+            raise ValueError(
+                f"matériau `{nom}` ({espace}) empiète sur le vert spectral : "
+                f"H={teinte:.1f}°, S={s:.3f}, V={v:.3f}"
+            )
+
+
 def creer_materiau(
     nom: str,
     couleur_rgb: tuple[float, float, float],
@@ -33,6 +70,10 @@ def creer_materiau(
     force_emission: float = 0.0,
 ) -> bpy.types.Material:
     """Crée un matériau Principled BSDF autonome compatible URP Lit et Workbench."""
+    _verifier_couleur_palette(nom, couleur_rgb)
+    if emission_rgb is not None and force_emission > 0.0:
+        _verifier_couleur_palette(f"{nom} (émission)", emission_rgb)
+
     mat = bpy.data.materials.new(name=nom)
     mat.use_nodes = True
     # Couleur viewport explicite pour un aperçu Workbench fidèle aux teintes PBR.
@@ -67,7 +108,7 @@ def creer_materiau(
 
 
 def palette_materiaux() -> dict[str, bpy.types.Material]:
-    """Construit la palette froide, sombre et industrielle hors plage danger."""
+    """Construit la palette froide de champ de tertres hors plage danger."""
     return {
         # Cuir gris-ardoise/charbon (teinte ~217°, froid)
         "cuir_corps": creer_materiau(
@@ -83,21 +124,21 @@ def palette_materiaux() -> dict[str, bpy.types.Material]:
             metallique=0.08,
             rugosite=0.68,
         ),
-        # Acier nordique froid pour les écailles, épaulières et colliers (teinte ~215°)
+        # Acier nordique froid pour les écailles, épaulières, frettes et boucles (teinte ~215°)
         "acier_froid": creer_materiau(
             "Broigne_AcierFroid",
             (0.42, 0.47, 0.54),
             metallique=0.85,
             rugosite=0.36,
         ),
-        # Acier clair poli pour les culots de fusibles et rivets (teinte ~210°)
+        # Acier clair poli pour les rivets et ardillons forgés (teinte ~210°)
         "acier_brillant": creer_materiau(
             "Broigne_AcierBrillant",
             (0.58, 0.66, 0.74),
             metallique=0.92,
             rugosite=0.22,
         ),
-        # Fer forgé sombre pour le présentoir, les barres collectrices et l'ossature (teinte ~214°)
+        # Fer forgé sombre pour le présentoir, les sertissages et l'arête dorsale (teinte ~214°)
         "fer_sombre": creer_materiau(
             "Broigne_FerForgeSombre",
             (0.21, 0.24, 0.28),
@@ -112,20 +153,23 @@ def palette_materiaux() -> dict[str, bpy.types.Material]:
             metallique=0.55,
             rugosite=0.72,
         ),
-        # Tubes cryo-électriques rareté rare (RGB 0,30 / 0,62 / 1,00 ; teinte ~212°)
-        "cryo_bleu": creer_materiau(
-            "Broigne_FusibleCryoBleu",
+        # Pierres et runes nordiques gravées bleu glacier rare (RGB 0,30 / 0,62 / 1,00 ; teinte ~212°)
+        "rune_glacier": creer_materiau(
+            "Broigne_RuneBleuGlacier",
             (0.30, 0.62, 1.00),
-            metallique=0.05,
-            rugosite=0.16,
+            metallique=0.08,
+            rugosite=0.22,
             emission_rgb=(0.26, 0.60, 1.00),
-            force_emission=1.8,
+            force_emission=1.35,
         ),
     }
 
 
 # ----------------------------------------------------------- primitives bmesh
-def _matrice(centre: tuple[float, float, float] | Vector, rot: tuple[float, float, float] = (0.0, 0.0, 0.0)) -> Matrix:
+def _matrice(
+    centre: tuple[float, float, float] | Vector,
+    rot: tuple[float, float, float] = (0.0, 0.0, 0.0),
+) -> Matrix:
     return Matrix.Translation(Vector(centre)) @ Euler(rot, "XYZ").to_matrix().to_4x4()
 
 
@@ -162,22 +206,28 @@ class ConstructeurMaillage:
         fermer_bas: bool = True,
         fermer_haut: bool = True,
         lisse: bool = False,
+        mats_bandes: list[bpy.types.Material] | None = None,
+        mat_cap_bas: bpy.types.Material | None = None,
+        mat_cap_haut: bpy.types.Material | None = None,
     ) -> None:
         """Relie une suite d'anneaux de même cardinal en volume fermé."""
         if len(anneaux) < 2:
             return
         n = len(anneaux[0])
-        mi = self._slot(mat)
+        mi_defaut = self._slot(mat)
         groupes = [[self.bm.verts.new(p) for p in anneau] for anneau in anneaux]
         for r in range(len(groupes) - 1):
+            mi_bande = self._slot(mats_bandes[r]) if mats_bandes is not None else mi_defaut
             a, b = groupes[r], groupes[r + 1]
             for i in range(n):
                 j = (i + 1) % n
-                self._face([a[i], a[j], b[j], b[i]], mi, smooth=lisse)
+                self._face([a[i], a[j], b[j], b[i]], mi_bande, smooth=lisse)
         if fermer_bas and n >= 3:
-            self._face(list(reversed(groupes[0])), mi, smooth=False)
+            mi_bas = self._slot(mat_cap_bas) if mat_cap_bas is not None else mi_defaut
+            self._face(list(reversed(groupes[0])), mi_bas, smooth=False)
         if fermer_haut and n >= 3:
-            self._face(list(groupes[-1]), mi, smooth=False)
+            mi_haut = self._slot(mat_cap_haut) if mat_cap_haut is not None else mi_defaut
+            self._face(list(groupes[-1]), mi_haut, smooth=False)
 
     def boite(
         self,
@@ -205,6 +255,109 @@ class ConstructeurMaillage:
             m @ Vector((-hx * echelle_haut[0], +hy * echelle_haut[1], +hz)),
         ]
         self.loft([bas, haut], mat, fermer_bas=True, fermer_haut=True, lisse=False)
+
+    def boite_repere(
+        self,
+        centre: Vector,
+        axe_x: Vector,
+        axe_y: Vector,
+        axe_z: Vector,
+        dim_x: float,
+        dim_y: float,
+        dim_z: float,
+        mat: bpy.types.Material,
+    ) -> None:
+        """Construit un pavé fermé centré en `centre` dans une base orthonormée explicite (12 triangles)."""
+        hx = axe_x.normalized() * (dim_x * 0.5)
+        hy = axe_y.normalized() * (dim_y * 0.5)
+        hz = axe_z.normalized() * (dim_z * 0.5)
+        bas = [
+            centre - hx - hy - hz,
+            centre + hx - hy - hz,
+            centre + hx + hy - hz,
+            centre - hx + hy - hz,
+        ]
+        haut = [
+            centre - hx - hy + hz,
+            centre + hx - hy + hz,
+            centre + hx + hy + hz,
+            centre - hx + hy + hz,
+        ]
+        self.loft([bas, haut], mat, fermer_bas=True, fermer_haut=True, lisse=False)
+
+    def barre_3d(
+        self,
+        p0: Vector,
+        p1: Vector,
+        normale_ref: Vector,
+        largeur: float,
+        epaisseur: float,
+        mat: bpy.types.Material,
+        *,
+        depassement: float = 0.0,
+    ) -> None:
+        """Construit une sangle ou barre droite entre deux points 3D (12 triangles)."""
+        axe = p1 - p0
+        longueur = axe.length
+        if longueur < 1e-5:
+            return
+        t = axe / longueur
+        ref = normale_ref.normalized()
+        if abs(t.dot(ref)) > 0.95:
+            ref = Vector((0.0, 0.0, 1.0)) if abs(t.z) < 0.9 else Vector((1.0, 0.0, 0.0))
+        cote = t.cross(ref).normalized()
+        norm = cote.cross(t).normalized()
+        p_deb = p0 - t * depassement
+        p_fin = p1 + t * depassement
+        hw = largeur * 0.5
+        he = epaisseur * 0.5
+
+        def _sec(pt: Vector) -> list[Vector]:
+            return [
+                pt - cote * hw - norm * he,
+                pt + cote * hw - norm * he,
+                pt + cote * hw + norm * he,
+                pt - cote * hw + norm * he,
+            ]
+
+        self.loft([_sec(p_deb), _sec(p_fin)], mat, fermer_bas=True, fermer_haut=True, lisse=False)
+
+    def boucle_ouverte(
+        self,
+        centre: Vector,
+        tang: Vector,
+        norm: Vector,
+        longueur: float,
+        largeur: float,
+        epaisseur: float,
+        section: float,
+        mat_cadre: bpy.types.Material,
+        mat_ardillon: bpy.types.Material,
+    ) -> None:
+        """Construit une boucle forgée ouverte à quatre barres et ardillon (60 triangles)."""
+        n = norm.normalized()
+        t = tang.normalized()
+        b = n.cross(t).normalized()
+        t = b.cross(n).normalized()
+
+        dl = (longueur - section) * 0.5
+        dw = (largeur - section) * 0.5
+        long_lat = max(0.004, longueur - 2.0 * section)
+
+        self.boite_repere(centre + t * dl, t, b, n, section, largeur, epaisseur, mat_cadre)
+        self.boite_repere(centre - t * dl, t, b, n, section, largeur, epaisseur, mat_cadre)
+        self.boite_repere(centre + b * dw, t, b, n, long_lat, section, epaisseur, mat_cadre)
+        self.boite_repere(centre - b * dw, t, b, n, long_lat, section, epaisseur, mat_cadre)
+        self.boite_repere(
+            centre + n * (epaisseur * 0.14),
+            t,
+            b,
+            n,
+            longueur * 0.78,
+            section * 0.65,
+            epaisseur * 0.60,
+            mat_ardillon,
+        )
 
     def cylindre(
         self,
@@ -258,7 +411,7 @@ class ConstructeurMaillage:
         ]
         m = _matrice(centre, rot)
         mi = self._slot(mat)
-        # Face arrière (dans le plan +hy) et face avant légèrement resserrée (-hy) pour capter la lumière.
+        # Face arrière (+hy) et face avant légèrement resserrée (-hy) pour accuser les arêtes.
         arriere = [self.bm.verts.new(m @ Vector((px, +hy, pz))) for px, pz in profil]
         avant = [self.bm.verts.new(m @ Vector((px * chanfrein, -hy, pz * chanfrein))) for px, pz in profil]
         self._face(avant, mi, smooth=False)
@@ -299,7 +452,7 @@ class ConstructeurMaillage:
         demi_hauteur: float,
         mat: bpy.types.Material,
     ) -> None:
-        """Construit une barre collectrice à section rectangulaire suivant une polyligne 3D."""
+        """Construit une sangle horizontale courbée à section rectangulaire suivant une polyligne 3D."""
         if len(points) < 2:
             return
         anneaux: list[list[Vector]] = []
@@ -354,46 +507,6 @@ class ConstructeurMaillage:
                 pt - u * demi_largeur_x + v * demi_epaisseur,
             ])
         self.loft(anneaux, mat, fermer_bas=True, fermer_haut=True, lisse=False)
-
-    def tube_courbe(
-        self,
-        points: list[Vector],
-        rayon: float,
-        segments: int,
-        mat: bpy.types.Material,
-        *,
-        lisse: bool = False,
-    ) -> None:
-        """Construit un conduit tubulaire à repère continu sans torsion."""
-        if len(points) < 2:
-            return
-        anneaux: list[list[Vector]] = []
-        u_prec: Vector | None = None
-        for idx, pt in enumerate(points):
-            if idx == 0:
-                t = (points[1] - points[0]).normalized()
-            elif idx == len(points) - 1:
-                t = (points[-1] - points[-2]).normalized()
-            else:
-                t = (points[idx + 1] - points[idx - 1]).normalized()
-            if u_prec is None:
-                ref = Vector((0.0, 0.0, 1.0)) if abs(t.z) < 0.92 else Vector((1.0, 0.0, 0.0))
-                u = t.cross(ref).normalized()
-            else:
-                u = u_prec - t * u_prec.dot(t)
-                if u.length < 1e-5:
-                    ref = Vector((0.0, 0.0, 1.0)) if abs(t.z) < 0.92 else Vector((1.0, 0.0, 0.0))
-                    u = t.cross(ref).normalized()
-                else:
-                    u.normalize()
-            v = t.cross(u).normalized()
-            u_prec = u
-            anneau = []
-            for s in range(segments):
-                a = (2.0 * math.pi * s) / segments
-                anneau.append(pt + (u * math.cos(a) + v * math.sin(a)) * rayon)
-            anneaux.append(anneau)
-        self.loft(anneaux, mat, fermer_bas=True, fermer_haut=True, lisse=lisse)
 
     def finaliser(self) -> bpy.types.Object:
         """Recalcule les normales vers l'extérieur et crée l'objet dans la scène active."""
@@ -477,11 +590,11 @@ def construire_presentoir(mats: dict[str, bpy.types.Material]) -> bpy.types.Obje
     rouille = mats["rouille_sombre"]
     brillant = mats["acier_brillant"]
 
-    # Moyeu hexagonal posé au sol (Z = 0,000 à 0,032) et bague d'oxydation.
+    # Moyeu hexagonal posé au sol (Z = 0,000 à 0,032) et bague patinée.
     c.cylindre((0.0, 0.0, 0.016), 0.086, 0.070, 0.032, 6, fer)
     c.cylindre((0.0, 0.0, 0.044), 0.052, 0.038, 0.026, 8, rouille)
 
-    # Trois pieds forgés écartés (deux à l'avant-côté, un à l'arrière).
+    # Trois pieds forgés écartés (deux à l'avant-côté, un à l'arrière jusqu'à Y ≈ +0,204 m).
     for deg in (-30.0, -150.0, 90.0):
         ang = math.radians(deg)
         ux, uy = math.cos(ang), math.sin(ang)
@@ -489,7 +602,7 @@ def construire_presentoir(mats: dict[str, bpy.types.Material]) -> bpy.types.Obje
 
         # Jambe inclinée reliant le moyeu au patin.
         p_deb = Vector((ux * 0.056, uy * 0.056, 0.030))
-        p_fin = Vector((ux * 0.152, uy * 0.152, 0.013))
+        p_fin = Vector((ux * 0.166, uy * 0.166, 0.013))
         milieu = (p_deb + p_fin) * 0.5
         longueur = (p_fin - p_deb).length
         pente = math.atan2(p_fin.z - p_deb.z, math.hypot(p_fin.x - p_deb.x, p_fin.y - p_deb.y))
@@ -504,7 +617,7 @@ def construire_presentoir(mats: dict[str, bpy.types.Material]) -> bpy.types.Obje
 
         # Patin plat posé à Z = 0,000.
         c.boite(
-            (ux * 0.164, uy * 0.164, 0.009),
+            (ux * 0.178, uy * 0.178, 0.009),
             (0.038, 0.050, 0.018),
             rouille,
             rot=(0.0, 0.0, yaw),
@@ -512,7 +625,7 @@ def construire_presentoir(mats: dict[str, bpy.types.Material]) -> bpy.types.Obje
             echelle_haut=(0.82, 0.85),
         )
         c.rivet(
-            (ux * 0.166, uy * 0.166, 0.018),
+            (ux * 0.180, uy * 0.180, 0.018),
             0.006,
             0.006,
             brillant,
@@ -539,7 +652,7 @@ def construire_presentoir(mats: dict[str, bpy.types.Material]) -> bpy.types.Obje
 
 
 def construire_torse_cuir(mats: dict[str, bpy.types.Material]) -> bpy.types.Object:
-    """Construit la tunique de broigne en cuir charbon, le col montant, la ceinture et les sangles."""
+    """Construit la tunique de broigne en cuir charbon, le col montant, la ceinture et les bretelles."""
     c = ConstructeurMaillage("TorseCuir")
     cuir = mats["cuir_corps"]
     sangle = mats["cuir_sangle"]
@@ -619,7 +732,7 @@ def construire_ecailles_broigne(mats: dict[str, bpy.types.Material]) -> bpy.type
     rouille = mats["rouille_sombre"]
     brillant = mats["acier_brillant"]
 
-    # Rangée abdominale haute (sous la barre collectrice des fusibles).
+    # Rangée abdominale haute (sous les sangles du harnais thoracique).
     for deg in (-138.0, -114.0, -90.0, -66.0, -42.0):
         pt, yaw = point_surface_torse(0.464, math.radians(deg), decalage_normal=0.011)
         rot_ec = (-math.radians(9.0), 0.0, yaw)
@@ -637,7 +750,7 @@ def construire_ecailles_broigne(mats: dict[str, bpy.types.Material]) -> bpy.type
         pt_riv = _matrice(pt, rot_ec) @ Vector((0.0, -0.0075, +0.018))
         c.rivet(pt_riv, 0.005, 0.0055, brillant, rot=rot_ec)
 
-    # Écailles dorsales en 3 rangées encadrant la colonne cryo-électrique centrale.
+    # Écailles dorsales en 3 rangées encadrant l'arête dorsale forgée centrale.
     for r_idx, z_dos in enumerate((0.422, 0.500, 0.578)):
         for deg in (32.0, 62.0, 118.0, 148.0):
             mat_dos = rouille if (r_idx == 0 and deg in (32.0, 148.0)) else acier
@@ -688,7 +801,7 @@ def construire_epaulieres(mats: dict[str, bpy.types.Material]) -> bpy.types.Obje
     rouille = mats["rouille_sombre"]
     brillant = mats["acier_brillant"]
 
-    # Profil d'une coque d'épaulière courte (X jusqu'à ±0,310 m => largeur totale 0,62 m).
+    # Profil d'une coque d'épaulière courte (X jusqu'à ±0,310 m => largeur totale ~0,62 m).
     stations_coque = (
         # (x_abs, demi_profondeur_Y, z_bords, z_crete, epaisseur)
         (0.162, 0.086, 0.692, 0.724, 0.016),
@@ -713,7 +826,7 @@ def construire_epaulieres(mats: dict[str, bpy.types.Material]) -> bpy.types.Obje
             anneaux_coque.append(section)
         c.loft(anneaux_coque, acier, fermer_bas=True, fermer_haut=True, lisse=False)
 
-        # Arête dorsale forgée courant sur la crête anguleuse.
+        # Arête forgée courant sur la crête anguleuse.
         c.boite(
             (signe * 0.236, 0.0, 0.710),
             (0.148, 0.022, 0.022),
@@ -768,140 +881,316 @@ def construire_epaulieres(mats: dict[str, bpy.types.Material]) -> bpy.types.Obje
     return c.finaliser()
 
 
-# Géométrie partagée des 4 fusibles frontaux : (x, y, z, yaw_deg)
-POSITIONS_FUSIBLES: tuple[tuple[float, float, float, float], ...] = (
-    (-0.114, -0.158, 0.574, -20.0),
-    (-0.039, -0.178, 0.575, -6.0),
-    (+0.039, -0.178, 0.575, +6.0),
-    (+0.114, -0.158, 0.574, +20.0),
+# Géométrie partagée des 4 plaquettes runiques thoraciques : (x, y, z, yaw_deg)
+POSITIONS_PLAQUETTES: tuple[tuple[float, float, float, float], ...] = (
+    (-0.118, -0.146, 0.573, -24.0),
+    (-0.041, -0.168, 0.575, -7.0),
+    (+0.041, -0.168, 0.575, +7.0),
+    (+0.118, -0.146, 0.573, +24.0),
 )
-INCLINAISON_FUSIBLE_RAD = -math.radians(7.0)
+INCLINAISON_PLAQUETTE_RAD = -math.radians(7.0)
 
 
-def _matrice_fusible(x: float, y: float, z: float, yaw_deg: float) -> Matrix:
-    return _matrice((x, y, z), (INCLINAISON_FUSIBLE_RAD, 0.0, math.radians(yaw_deg)))
+def _matrice_plaquette(x: float, y: float, z: float, yaw_deg: float) -> Matrix:
+    return _matrice((x, y, z), (INCLINAISON_PLAQUETTE_RAD, 0.0, math.radians(yaw_deg)))
 
 
-def construire_harnais_cryo(mats: dict[str, bpy.types.Material]) -> bpy.types.Object:
-    """Construit les barres collectrices, colliers d'acier des 4 fusibles, conduits et bloc dorsal."""
-    c = ConstructeurMaillage("HarnaisCryo")
+def _octogone_plaquette(
+    m: Matrix,
+    hw: float,
+    hh: float,
+    y_local: float,
+    *,
+    chanfrein_x: float = 0.64,
+    chanfrein_z: float = 0.78,
+) -> list[Vector]:
+    """Profil octogonal allongé de tablette nordique dans le repère de la plaquette."""
+    profil = (
+        (-hw * chanfrein_x, +hh),
+        (+hw * chanfrein_x, +hh),
+        (+hw, +hh * chanfrein_z),
+        (+hw, -hh * chanfrein_z),
+        (+hw * chanfrein_x, -hh),
+        (-hw * chanfrein_x, -hh),
+        (-hw, -hh * chanfrein_z),
+        (-hw, +hh * chanfrein_z),
+    )
+    return [m @ Vector((u, y_local, v)) for u, v in profil]
+
+
+def construire_harnais_thoracique(mats: dict[str, bpy.types.Material]) -> bpy.types.Object:
+    """Construit le harnais de sangles de cuir à boucles d'acier, les quatre frettes de fer forgé
+    et l'arête dorsale forgée simple avec harnais dorsal croisé."""
+    c = ConstructeurMaillage("HarnaisThoracique")
+    sangle = mats["cuir_sangle"]
     fer = mats["fer_sombre"]
     acier = mats["acier_froid"]
     brillant = mats["acier_brillant"]
     rouille = mats["rouille_sombre"]
 
-    # Collecte des points exacts haut/bas de chaque fusible pour raccorder les deux barres collectrices.
-    pts_haut = [Vector((-0.164, -0.118, 0.635))]
-    pts_bas = [Vector((-0.164, -0.132, 0.511))]
+    # Deux sangles thoraciques horizontales en cuir sombre portant les quatre plaquettes runiques.
+    pts_haut = [point_surface_torse(0.629, math.radians(-136.0), decalage_normal=0.011)[0]]
+    pts_bas = [point_surface_torse(0.517, math.radians(-136.0), decalage_normal=0.011)[0]]
 
-    for x, y, z, yaw_deg in POSITIONS_FUSIBLES:
-        rot = (INCLINAISON_FUSIBLE_RAD, 0.0, math.radians(yaw_deg))
-        m = _matrice_fusible(x, y, z, yaw_deg)
-        p_haut = m @ Vector((0.0, 0.0, +0.062))
-        p_bas = m @ Vector((0.0, 0.0, -0.062))
-        pts_haut.append(p_haut)
-        pts_bas.append(p_bas)
+    for idx, (x, y, z, yaw_deg) in enumerate(POSITIONS_PLAQUETTES):
+        rot = (INCLINAISON_PLAQUETTE_RAD, 0.0, math.radians(yaw_deg))
+        m = _matrice_plaquette(x, y, z, yaw_deg)
+        pts_haut.append(m @ Vector((0.0, +0.006, +0.054)))
+        pts_bas.append(m @ Vector((0.0, +0.006, -0.054)))
 
-        # Culots conducteurs en acier clair aux deux extrémités du fusible.
-        c.cylindre(p_haut, 0.0235, 0.0215, 0.022, 8, brillant, rot=rot)
-        c.cylindre(p_bas, 0.0215, 0.0235, 0.022, 8, brillant, rot=rot)
-
-        # Deux colliers de serrage en acier froid enchâssant le tube cryo-électrique.
-        for z_col in (-0.032, +0.032):
-            p_col = m @ Vector((0.0, 0.0, z_col))
-            c.cylindre(p_col, 0.0255, 0.0255, 0.015, 8, acier, rot=rot)
-
-        # Berceau arrière ancrant fermement le fusible dans le plastron.
-        p_berc = m @ Vector((0.0, +0.020, 0.0))
-        c.boite(p_berc, (0.024, 0.026, 0.118), fer, rot=rot)
-
-    pts_haut.append(Vector((+0.164, -0.118, 0.635)))
-    pts_bas.append(Vector((+0.164, -0.132, 0.511)))
-
-    # Barres collectrices supérieure et inférieure épousant la courbure du torse.
-    c.poutre_courbe(pts_haut, 0.012, 0.011, fer)
-    c.poutre_courbe(pts_bas, 0.012, 0.011, fer)
-
-    # Montants latéraux patinés reliant les deux barres collectrices + boulons.
-    for signe in (-1.0, 1.0):
-        rot_montant = (INCLINAISON_FUSIBLE_RAD, 0.0, signe * math.radians(32.0))
-        centre_montant = (signe * 0.165, -0.125, 0.573)
-        c.boite(centre_montant, (0.024, 0.026, 0.146), rouille, rot=rot_montant)
-        m_montant = _matrice(centre_montant, rot_montant)
-        for z_loc in (-0.058, +0.058):
-            c.rivet(
-                m_montant @ Vector((0.0, -0.013, z_loc)),
-                0.006,
-                0.007,
-                brillant,
-                rot=rot_montant,
-            )
-
-    # Conduits cryo latéraux reliant le harnais frontal au bloc dorsal.
-    for signe in (-1.0, 1.0):
-        trajet = [
-            Vector((signe * 0.164, -0.120, 0.562)),
-            Vector((signe * 0.204, -0.028, 0.548)),
-            Vector((signe * 0.178, +0.096, 0.556)),
-            Vector((signe * 0.048, +0.156, 0.566)),
-        ]
-        c.tube_courbe(trajet, 0.011, 6, fer)
-
-    # Bloc distributeur cryo dorsal avec ailettes de refroidissement (profondeur +Y ~0,204 m).
-    c.boite(
-        (0.0, +0.158, 0.548),
-        (0.094, 0.056, 0.206),
-        fer,
-        echelle_bas=(0.86, 0.90),
-        echelle_haut=(1.0, 1.0),
-    )
-    for z_br in (0.452, 0.644):
-        c.boite((0.0, +0.158, z_br), (0.108, 0.062, 0.022), rouille)
-    for z_ail in (0.494, 0.548, 0.602):
-        c.boite((0.0, +0.174, z_ail), (0.114, 0.056, 0.012), acier)
-
-    return c.finaliser()
-
-
-def construire_fusibles_cryo(mats: dict[str, bpy.types.Material]) -> bpy.types.Object:
-    """Construit les quatre tubes émissifs cryo-électriques bleu rare et les témoins latéraux/dorsaux."""
-    c = ConstructeurMaillage("FusiblesCryo")
-    cryo = mats["cryo_bleu"]
-
-    # Quatre tubes cylindriques cryo-électriques lissés sur leur manteau latéral.
-    for x, y, z, yaw_deg in POSITIONS_FUSIBLES:
-        rot = (INCLINAISON_FUSIBLE_RAD, 0.0, math.radians(yaw_deg))
-        c.cylindre((x, y, z), 0.0195, 0.0195, 0.112, 10, cryo, rot=rot, lisse=True)
-
-    # Témoin lumineux vertical intégré dans la colonne dorsale de refroidissement.
-    c.boite((0.0, +0.194, 0.548), (0.022, 0.016, 0.154), cryo)
-
-    # Deux bagues témoins cryo sur les conduits latéraux (lisibilité de profil).
-    for signe in (-1.0, 1.0):
-        c.cylindre(
-            (signe * 0.204, -0.028, 0.548),
-            0.0155,
-            0.0155,
-            0.024,
-            6,
-            cryo,
-            rot=(math.pi * 0.5, 0.0, -signe * math.radians(4.0)),
-            lisse=False,
+        # Frette octogonale en fer forgé sombre à chanfrein frontal en acier froid.
+        c.loft(
+            [
+                _octogone_plaquette(m, 0.031, 0.057, +0.014),
+                _octogone_plaquette(m, 0.030, 0.056, -0.006),
+                _octogone_plaquette(m, 0.025, 0.049, -0.013),
+            ],
+            fer,
+            fermer_bas=True,
+            fermer_haut=True,
+            mats_bandes=[fer, acier],
+            mat_cap_bas=fer,
+            mat_cap_haut=fer,
         )
 
+        # Deux agrafes forgées haut et bas pinçant la frette sur les sangles de cuir + rivets.
+        mat_agrafe = rouille if idx in (0, 3) else fer
+        for z_ag in (-0.055, +0.055):
+            c.boite(
+                m @ Vector((0.0, +0.002, z_ag)),
+                (0.034, 0.026, 0.018),
+                mat_agrafe,
+                rot=rot,
+                echelle_bas=(0.94, 1.0),
+                echelle_haut=(0.94, 1.0),
+            )
+            c.rivet(
+                m @ Vector((0.0, -0.011, z_ag)),
+                0.0055,
+                0.0065,
+                brillant,
+                rot=rot,
+            )
+
+    pts_haut.append(point_surface_torse(0.629, math.radians(-44.0), decalage_normal=0.011)[0])
+    pts_bas.append(point_surface_torse(0.517, math.radians(-44.0), decalage_normal=0.011)[0])
+
+    c.poutre_courbe(pts_haut, 0.008, 0.012, sangle)
+    c.poutre_courbe(pts_bas, 0.008, 0.012, sangle)
+
+    # Sangles latérales en cuir sombre et boucles ouvertes en acier froid sur les flancs.
+    for signe in (-1.0, 1.0):
+        pts_flanc = [
+            point_surface_torse(0.562, math.radians(-90.0 + signe * 46.0), decalage_normal=0.011)[0],
+            point_surface_torse(0.556, math.radians(-90.0 + signe * 78.0), decalage_normal=0.011)[0],
+            point_surface_torse(0.552, math.radians(-90.0 + signe * 114.0), decalage_normal=0.011)[0],
+            point_surface_torse(0.548, math.radians(-90.0 + signe * 148.0), decalage_normal=0.011)[0],
+        ]
+        c.poutre_courbe(pts_flanc, 0.007, 0.014, sangle)
+
+        ang_bcl = math.radians(-90.0 + signe * 66.0)
+        p_bcl, yaw_bcl = point_surface_torse(0.559, ang_bcl, decalage_normal=0.015)
+        n_bcl = Vector((math.sin(yaw_bcl), -math.cos(yaw_bcl), 0.0))
+        t_bcl = Vector((math.cos(yaw_bcl), math.sin(yaw_bcl), 0.0))
+        c.boucle_ouverte(p_bcl, t_bcl, n_bcl, 0.042, 0.036, 0.011, 0.007, acier, brillant)
+
+    # Arête dorsale forgée simple suivant le galbe du dos + deux rivets d'ancrage.
+    p_dos_bas = point_surface_torse(0.395, math.pi * 0.5, decalage_normal=0.014)[0]
+    p_dos_mid = point_surface_torse(0.565, math.pi * 0.5, decalage_normal=0.014)[0]
+    p_dos_haut = point_surface_torse(0.655, math.pi * 0.5, decalage_normal=0.014)[0]
+    for p_a, p_b in ((p_dos_bas, p_dos_mid), (p_dos_mid, p_dos_haut)):
+        c.barre_3d(p_a, p_b, Vector((0.0, 1.0, 0.0)), 0.034, 0.016, fer, depassement=0.002)
+        c.barre_3d(
+            p_a + Vector((0.0, 0.008, 0.0)),
+            p_b + Vector((0.0, 0.008, 0.0)),
+            Vector((0.0, 1.0, 0.0)),
+            0.016,
+            0.010,
+            acier,
+            depassement=0.001,
+        )
+    for z_riv_d in (0.425, 0.625):
+        p_rd = point_surface_torse(z_riv_d, math.pi * 0.5, decalage_normal=0.027)[0]
+        c.rivet(p_rd, 0.0055, 0.006, brillant, rot=(0.0, 0.0, math.pi))
+
+    # Harnais dorsal croisé en cuir sombre à boucle ouverte en acier froid et rivets d'angle.
+    p_croix = point_surface_torse(0.525, math.pi * 0.5, decalage_normal=0.027)[0]
+    for a_haut, a_bas in ((130.0, 52.0), (50.0, 128.0)):
+        p_h = point_surface_torse(0.648, math.radians(a_haut), decalage_normal=0.018)[0]
+        p_b = point_surface_torse(0.392, math.radians(a_bas), decalage_normal=0.018)[0]
+        c.barre_3d(p_h, p_croix, Vector((0.0, 1.0, 0.0)), 0.026, 0.010, sangle, depassement=0.006)
+        c.barre_3d(p_croix, p_b, Vector((0.0, 1.0, 0.0)), 0.026, 0.010, sangle, depassement=0.006)
+        for z_c, ang_c in ((0.640, a_haut), (0.400, a_bas)):
+            p_rc, yaw_rc = point_surface_torse(z_c, math.radians(ang_c), decalage_normal=0.023)
+            c.rivet(p_rc, 0.0055, 0.006, brillant, rot=(0.0, 0.0, yaw_rc))
+
+    c.boucle_ouverte(
+        p_croix + Vector((0.0, 0.005, 0.0)),
+        Vector((1.0, 0.0, 0.0)),
+        Vector((0.0, 1.0, 0.0)),
+        0.048,
+        0.040,
+        0.012,
+        0.008,
+        acier,
+        brillant,
+    )
+
     return c.finaliser()
 
 
-def construire_broigne_a_fusibles() -> None:
-    """Assemble la scène complète de l'armure rare « Broigne à fusibles »."""
+def _ajouter_trait_rune(
+    c: ConstructeurMaillage,
+    m: Matrix,
+    u0: float,
+    v0: float,
+    u1: float,
+    v1: float,
+    largeur: float,
+    mat: bpy.types.Material,
+    *,
+    y_face: float = -0.013,
+    saillie: float = 0.0065,
+) -> None:
+    """Grave un trait de rune géométrique biseauté en relief dans le plan de la plaquette (12 triangles)."""
+    du, dv = u1 - u0, v1 - v0
+    longueur = math.hypot(du, dv)
+    if longueur < 1e-5:
+        return
+    tu, tv = du / longueur, dv / longueur
+    pu, pv = -tv, tu
+    hw = largeur * 0.5
+    hw_av = hw * 0.80
+    ext = 0.0015
+
+    su0, sv0 = u0 - tu * ext, v0 - tv * ext
+    su1, sv1 = u1 + tu * ext, v1 + tv * ext
+    y_ar = y_face + 0.0015
+    y_av = y_face - saillie
+
+    arriere = [
+        m @ Vector((su0 - pu * hw, y_ar, sv0 - pv * hw)),
+        m @ Vector((su1 - pu * hw, y_ar, sv1 - pv * hw)),
+        m @ Vector((su1 + pu * hw, y_ar, sv1 + pv * hw)),
+        m @ Vector((su0 + pu * hw, y_ar, sv0 + pv * hw)),
+    ]
+    avant = [
+        m @ Vector((su0 - pu * hw_av, y_av, sv0 - pv * hw_av)),
+        m @ Vector((su1 - pu * hw_av, y_av, sv1 - pv * hw_av)),
+        m @ Vector((su1 + pu * hw_av, y_av, sv1 + pv * hw_av)),
+        m @ Vector((su0 + pu * hw_av, y_av, sv0 + pv * hw_av)),
+    ]
+    c.loft([arriere, avant], mat, fermer_bas=True, fermer_haut=True, lisse=False)
+
+
+def _ajouter_pierre_runique(
+    c: ConstructeurMaillage,
+    m: Matrix,
+    rx: float,
+    rz: float,
+    mat: bpy.types.Material,
+    *,
+    y_face: float = -0.013,
+    saillie: float = 0.009,
+) -> None:
+    """Sertit une pierre runique losange facettée au cœur de la plaquette (12 triangles)."""
+    y_ar = y_face + 0.0015
+    y_av = y_face - saillie
+    base = [
+        m @ Vector((0.0, y_ar, -rz)),
+        m @ Vector((+rx, y_ar, 0.0)),
+        m @ Vector((0.0, y_ar, +rz)),
+        m @ Vector((-rx, y_ar, 0.0)),
+    ]
+    couronne = [
+        m @ Vector((0.0, y_av, -rz * 0.52)),
+        m @ Vector((+rx * 0.52, y_av, 0.0)),
+        m @ Vector((0.0, y_av, +rz * 0.52)),
+        m @ Vector((-rx * 0.52, y_av, 0.0)),
+    ]
+    c.loft([base, couronne], mat, fermer_bas=True, fermer_haut=True, lisse=False)
+
+
+def construire_plaquettes_runiques(mats: dict[str, bpy.types.Material]) -> bpy.types.Object:
+    """Construit les quatre pierres et runes géométriques nordiques inventées en bleu glacier rare."""
+    c = ConstructeurMaillage("PlaquettesRuniques")
+    glacier = mats["rune_glacier"]
+
+    for idx, (x, y, z, yaw_deg) in enumerate(POSITIONS_PLAQUETTES):
+        m = _matrice_plaquette(x, y, z, yaw_deg)
+        s = -1.0 if idx < 2 else +1.0
+        est_externe = idx in (0, 3)
+
+        if est_externe:
+            # Glyphe géométrique inventé d'élan (hampe verticale et chevrons fuyants).
+            traits = (
+                (0.0, -0.040, 0.0, +0.040, 0.0080),
+                (0.0, +0.036, s * 0.018, +0.016, 0.0075),
+                (0.0, -0.012, s * 0.018, -0.034, 0.0075),
+                (0.0, +0.014, -s * 0.015, +0.028, 0.0070),
+            )
+            rx_p, rz_p, saillie_p = 0.0135, 0.0185, 0.0090
+        else:
+            # Glyphe géométrique inventé de garde (hampe verticale, fourche haute et crochet bas).
+            traits = (
+                (0.0, -0.041, 0.0, +0.041, 0.0085),
+                (0.0, +0.018, s * 0.018, +0.038, 0.0075),
+                (0.0, +0.020, -s * 0.016, +0.036, 0.0075),
+                (0.0, -0.020, s * 0.018, -0.036, 0.0075),
+            )
+            rx_p, rz_p, saillie_p = 0.0140, 0.0195, 0.0095
+
+        for u0, v0, u1, v1, larg in traits:
+            _ajouter_trait_rune(c, m, u0, v0, u1, v1, larg, glacier)
+        _ajouter_pierre_runique(c, m, rx_p, rz_p, glacier, saillie=saillie_p)
+
+    return c.finaliser()
+
+
+def _configurer_apercu_workbench() -> None:
+    """Configure Workbench pour un aperçu trois quarts net, lumineux et contrasté."""
+    shading = getattr(getattr(bpy.context.scene, "display", None), "shading", None)
+    if shading is None:
+        return
+    for attr, valeur in (
+        ("light", "STUDIO"),
+        ("color_type", "MATERIAL"),
+        ("show_cavity", True),
+        ("cavity_type", "BOTH"),
+        ("cavity_ridge_factor", 0.85),
+        ("cavity_valley_factor", 0.95),
+        ("show_shadows", True),
+    ):
+        if hasattr(shading, attr):
+            try:
+                setattr(shading, attr, valeur)
+            except (AttributeError, TypeError, ValueError):
+                pass
+
+
+def construire_broigne_nordique() -> None:
+    """Assemble la scène complète de la broigne nordique rare et vérifie le budget triangles."""
     mats = palette_materiaux()
-    construire_presentoir(mats)
-    construire_torse_cuir(mats)
-    construire_ecailles_broigne(mats)
-    construire_epaulieres(mats)
-    construire_harnais_cryo(mats)
-    construire_fusibles_cryo(mats)
+    objets = (
+        construire_presentoir(mats),
+        construire_torse_cuir(mats),
+        construire_ecailles_broigne(mats),
+        construire_epaulieres(mats),
+        construire_harnais_thoracique(mats),
+        construire_plaquettes_runiques(mats),
+    )
+
+    total_tris = 0
+    for obj in objets:
+        obj.data.calc_loop_triangles()
+        total_tris += len(obj.data.loop_triangles)
+    if total_tris <= 0 or total_tris > BUDGET_TRIANGLES_MAX:
+        raise RuntimeError(
+            f"Broigne nordique hors budget triangles : {total_tris} (max {BUDGET_TRIANGLES_MAX})"
+        )
+
+    _configurer_apercu_workbench()
 
 
 if __name__ == "__main__":
-    construire_broigne_a_fusibles()
+    construire_broigne_nordique()
