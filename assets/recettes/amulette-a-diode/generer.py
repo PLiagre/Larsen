@@ -1,21 +1,27 @@
-"""Générateur Blender 5.2 LTS du talisman rare « Amulette à diode » (`amulette-a-diode`).
+"""Générateur Blender 5.2 LTS du talisman rare de dark fantasy nordique (`amulette-a-diode`).
 
-Construit un maillage stylisé à facettes franches (~1 600 triangles, budget classe
-`objet` ≤ 3 000 triangles), orienté face avant `-Y` en Blender (export Unity `-Z`
-forward / `Y` up), pivot strictement posé au sol `Z = 0`, dimensions ~0,55 × 0,55 × 0,60 m.
+Talisman rare de dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni
+aucune machine) construit en maillage stylisé étanche à facettes franches (~1 580 triangles,
+budget classe `objet` ≤ 3 000 triangles), orienté face avant `-Y` en Blender (export Unity
+`-Z` forward / `Y` up), pivot strictement posé au sol `Z = 0`, dimensions ~0,55 × 0,55 × 0,60 m :
+- socle-présentoir octogonal à gradins en fer forgé sombre boulonné, à contreforts diagonaux ;
+- berceau forgé incliné à 38° vers la caméra et médaillon hexagonal chanfreiné à couronne de
+  six runes géométriques nordiques inventées et cinq crampons d'angle en acier froid ;
+- anneau de suspension forgé facetté et courte lanière sombre repliée en arc sur le socle ;
+- cristal runique facetté bleu glacier rare (RGB 0,30 / 0,62 / 1,00) serti par deux griffes
+  d'acier givré clair, couronne de dix rayons forgés en acier froid et trois pierres
+  triangulaires bleu glacier dans des logements d'acier givré clair.
 
-Palette PBR Principled BSDF strictement froide (teintes HSV comprises entre 170° et 220°,
-hors plage danger ennemi [345°, 25°] et hors tolérance Unity `CouleurDuDangerTests`) :
-- Fer forgé nordique bleu-anthracite (socle, corps du médaillon, berceau, chape) ;
-- Acier froid patiné gris-bleu (dissipateur radial, couronne runique, biseaux, boulons, anneau) ;
-- Patine vert-de-gris froide et désaturée (broches de la diode, logements micro-diodes, axe) ;
-- Cristal bleu azur électrique rare (tube-diode central et trois micro-diodes, émission froide) ;
-- Lanière sombre gris-ardoise mat (repliée depuis l'anneau sur le plateau du socle).
+Palette PBR Principled BSDF froide de champ de tertres (toutes teintes HSV entre 200° et 230°
+en linéaire comme en sRGB), strictement sans aucun vert (réservé au danger spectral) ni rouge
+ou orangé vif.
 """
 
 from __future__ import annotations
 
+import colorsys
 import math
+from pathlib import Path
 
 import bmesh
 import bpy
@@ -34,7 +40,7 @@ CENTRE_MEDAILLON = Vector((0.0, -0.020, 0.336))
 # Indices des matériaux dans les emplacements de l'objet unique.
 MAT_FER_FORGE = 0
 MAT_ACIER_FROID = 1
-MAT_VERT_DE_GRIS = 2
+MAT_ACIER_GIVRE_CLAIR = 2
 MAT_CRISTAL_RARE = 3
 MAT_LANIERE = 4
 
@@ -67,6 +73,34 @@ def rayon_hex_pointe_haut(angle_rad: float, rayon_sommet: float) -> float:
 
 
 # ------------------------------------------------------------------ Matériaux PBR
+def _lineaire_vers_srgb(composante: float) -> float:
+    c = min(max(float(composante), 0.0), 1.0)
+    if c <= 0.0031308:
+        return 12.92 * c
+    return 1.055 * (c ** (1.0 / 2.4)) - 0.055
+
+
+def _verifier_couleur_palette(nom: str, rgb_lin: tuple[float, float, float]) -> None:
+    """Refuse toute teinte dans le vert [60°, 190°] ou le rouge/orangé vif (linéaire et sRGB)."""
+    for espace, rgb in (
+        ("linéaire", rgb_lin),
+        ("sRGB", tuple(_lineaire_vers_srgb(c) for c in rgb_lin)),
+    ):
+        r, g, b = (min(max(float(c), 0.0), 1.0) for c in rgb)
+        h, s, v = colorsys.rgb_to_hsv(r, g, b)
+        teinte = h * 360.0
+        if 60.0 <= teinte <= 190.0 and s >= 0.05 and v >= 0.05:
+            raise ValueError(
+                f"matériau `{nom}` ({espace}) empiète sur le vert spectral : "
+                f"H={teinte:.1f}°, S={s:.3f}, V={v:.3f}"
+            )
+        if (teinte >= 345.0 or teinte <= 47.0) and s >= 0.45 and v >= 0.25:
+            raise ValueError(
+                f"matériau `{nom}` ({espace}) empiète sur le rouge/orangé vif : "
+                f"H={teinte:.1f}°, S={s:.3f}, V={v:.3f}"
+            )
+
+
 def creer_materiau_pbr(
     nom: str,
     base_rgb: tuple[float, float, float],
@@ -79,6 +113,12 @@ def creer_materiau_pbr(
 ) -> bpy.types.Material:
     """Crée un matériau Principled BSDF autonome sans texture externe, avec teinte
     Viewport Display alignée pour le rendu aperçu Blender Workbench."""
+    _verifier_couleur_palette(nom, base_rgb)
+    if emission_rgb is not None and emission_strength > 0.0:
+        _verifier_couleur_palette(f"{nom} (émission)", emission_rgb)
+    if apercu_rgb is not None:
+        _verifier_couleur_palette(f"{nom} (aperçu)", apercu_rgb)
+
     mat = bpy.data.materials.new(name=nom)
     if hasattr(mat, "use_nodes") and not mat.use_nodes:
         mat.use_nodes = True
@@ -115,9 +155,9 @@ def creer_materiau_pbr(
 
 
 def creer_palette() -> list[bpy.types.Material]:
-    """Construit la palette de 5 matières PBR froides conformes à la DA et à ReglagesDuButin."""
+    """Palette froide de champ de tertres (teintes bleues 205°–220°, sans aucun vert ni rouge/orangé)."""
     return [
-        # 0 : Fer forgé nordique bleu-anthracite (H ≈ 217°, hors danger).
+        # 0 : Fer forgé nordique bleu-anthracite (H ≈ 217°).
         creer_materiau_pbr(
             "Amulette_FerForgeSombre",
             base_rgb=(0.075, 0.098, 0.135),
@@ -125,7 +165,7 @@ def creer_palette() -> list[bpy.types.Material]:
             roughness=0.45,
             apercu_rgb=(0.095, 0.125, 0.172),
         ),
-        # 1 : Acier froid patiné gris-bleu (H ≈ 212°, hors danger).
+        # 1 : Acier froid patiné gris-bleu (H ≈ 212°).
         creer_materiau_pbr(
             "Amulette_AcierFroid",
             base_rgb=(0.24, 0.31, 0.39),
@@ -133,15 +173,15 @@ def creer_palette() -> list[bpy.types.Material]:
             roughness=0.32,
             apercu_rgb=(0.33, 0.42, 0.52),
         ),
-        # 2 : Patine bronze/cuivre vert-de-gris très désaturée et froide (H ≈ 171°, hors danger).
+        # 2 : Acier givré clair à teinte bleue alignée sur l'Œil légendaire (H ≈ 214,5°).
         creer_materiau_pbr(
-            "Amulette_PatineVertDeGris",
-            base_rgb=(0.15, 0.28, 0.26),
-            metallic=0.62,
-            roughness=0.52,
-            apercu_rgb=(0.18, 0.35, 0.32),
+            "Amulette_AcierGivreClair",
+            base_rgb=(0.500, 0.568, 0.660),
+            metallic=0.82,
+            roughness=0.27,
+            apercu_rgb=(0.600, 0.672, 0.765),
         ),
-        # 3 : Cristal bleu azur électrique rare aligné sur ReglagesDuButin (0.30, 0.62, 1.00).
+        # 3 : Cristal runique bleu glacier rare aligné sur ReglagesDuButin (0.30, 0.62, 1.00 ; H ≈ 212,6°).
         creer_materiau_pbr(
             "Amulette_CristalDiodeRare",
             base_rgb=(0.30, 0.62, 1.00),
@@ -151,7 +191,7 @@ def creer_palette() -> list[bpy.types.Material]:
             emission_strength=1.45,
             apercu_rgb=(0.26, 0.68, 1.00),
         ),
-        # 4 : Lanière sombre gris-ardoise mat (H ≈ 220°, hors danger).
+        # 4 : Lanière sombre gris-ardoise mat (H ≈ 220°).
         creer_materiau_pbr(
             "Amulette_LaniereSombre",
             base_rgb=(0.065, 0.075, 0.095),
@@ -468,7 +508,7 @@ def construire_berceau(bm: bmesh.types.BMesh) -> None:
 
 
 def construire_medaillon_et_runes(bm: bmesh.types.BMesh) -> None:
-    """Médaillon hexagonal épais et chanfreiné, biseau acier, 5 crampons, bosse arrière et 6 runes."""
+    """Médaillon hexagonal épais et chanfreiné, lunette acier, 5 crampons, bosse arrière et 6 runes."""
     angle_hex = math.radians(30.0)
 
     # Corps principal hexagonal en fer forgé sombre avec chambre centrale creusée.
@@ -489,7 +529,7 @@ def construire_medaillon_et_runes(bm: bmesh.types.BMesh) -> None:
         mat_idx=MAT_FER_FORGE,
     )
 
-    # Lunette intérieure biseautée en acier froid encadrant la chambre de la diode.
+    # Lunette intérieure biseautée en acier froid encadrant la chambre du cristal central.
     section_lunette = [
         (0.144, 0.026),
         (0.140, 0.041),
@@ -503,7 +543,7 @@ def construire_medaillon_et_runes(bm: bmesh.types.BMesh) -> None:
         anneaux_lunette.append([med_vers_monde(r * ca, r * sa, w) for (r, w) in section_lunette])
     ajouter_tube_anneaux(bm, anneaux_lunette, MAT_ACIER_FROID, boucler=True)
 
-    # Bosse radiateur arrière en acier froid pour une finition propre sous tous les angles.
+    # Bosse dorsale forgée en acier froid pour une finition propre sous tous les angles.
     ajouter_prisme_profil(
         bm,
         profil_rz=[
@@ -536,19 +576,19 @@ def construire_medaillon_et_runes(bm: bmesh.types.BMesh) -> None:
             mat_idx=MAT_ACIER_FROID,
         )
 
-    # Couronne runique géométrique originale en relief (6 glyphes symétriques en acier froid).
+    # Couronne runique géométrique nordique inventée en relief (6 glyphes symétriques en acier froid).
     glyphes_par_cote: list[tuple[float, list[tuple[tuple[float, float], tuple[float, float]]]]] = [
-        # Droite (0°) : portée de résonance angulaire
+        # Droite (0°) : glyphe d'élan angulaire
         (0.0, [((-0.026, -0.009), (0.026, -0.009)), ((-0.014, 0.010), (0.022, -0.003))]),
-        # Haut-droite (60°) : chevron montant (couche ouverte)
+        # Haut-droite (60°) : chevron nordique montant
         (60.0, [((-0.024, -0.008), (0.024, 0.008)), ((0.000, -0.011), (0.024, 0.008))]),
-        # Haut-gauche (120°) : chevron montant miroir
+        # Haut-gauche (120°) : chevron nordique miroir
         (120.0, [((-0.024, 0.008), (0.024, -0.008)), ((-0.024, 0.008), (0.000, -0.011))]),
-        # Gauche (180°) : portée de résonance miroir
+        # Gauche (180°) : glyphe d'élan miroir
         (180.0, [((-0.026, -0.009), (0.026, -0.009)), ((-0.022, -0.003), (0.014, 0.010))]),
-        # Bas-gauche (240°) : barres décalées de polarité diode
+        # Bas-gauche (240°) : barres runiques décalées
         (240.0, [((-0.026, -0.009), (0.010, 0.009)), ((-0.008, -0.009), (0.026, 0.009))]),
-        # Bas-droite (300°) : barres décalées miroir
+        # Bas-droite (300°) : barres runiques décalées miroir
         (300.0, [((-0.026, 0.009), (0.008, -0.009)), ((-0.010, 0.009), (0.026, -0.009))]),
     ]
     r_couronne = 0.1465
@@ -582,14 +622,14 @@ def construire_medaillon_et_runes(bm: bmesh.types.BMesh) -> None:
             )
 
 
-def construire_diode_et_dissipateur(bm: bmesh.types.BMesh) -> None:
-    """Tube-diode cryo-électrique facetté, 2 broches vert-de-gris, 10 ailettes radiales et 3 micro-diodes."""
+def construire_cristal_et_rayons(bm: bmesh.types.BMesh) -> None:
+    """Cristal runique facetté central, deux griffes d'acier givré clair, dix rayons forgés et trois pierres triangulaires."""
     axe_u = dir_med_vers_monde(1.0, 0.0, 0.0)
     axe_v = dir_med_vers_monde(0.0, 1.0, 0.0)
     axe_w = dir_med_vers_monde(0.0, 0.0, 1.0)
-    w_centre_tube = 0.028
+    w_centre_cristal = 0.028
 
-    # 1. Tube-diode cryo-électrique facetté central (8 facettes, crête équatoriale).
+    # 1. Cristal runique facetté central bleu glacier rare (8 facettes, crête médiane).
     ajouter_prisme_profil(
         bm,
         profil_rz=[
@@ -603,13 +643,13 @@ def construire_diode_et_dissipateur(bm: bmesh.types.BMesh) -> None:
         ],
         n_cotes=8,
         angle_depart_rad=math.pi / 8.0,
-        transform_fn=lambda x_r, z_r, v_pos: med_vers_monde(x_r, v_pos, w_centre_tube + z_r),
+        transform_fn=lambda x_r, z_r, v_pos: med_vers_monde(x_r, v_pos, w_centre_cristal + z_r),
         mat_idx=MAT_CRISTAL_RARE,
     )
 
-    # 2. Deux broches métalliques en patine vert-de-gris froide tenant le tube haut et bas.
+    # 2. Deux griffes serties en acier givré clair tenant le cristal en haut et en bas.
     for signe in (-1.0, 1.0):
-        # Culot hexagonal sertissant l'extrémité du tube.
+        # Culot hexagonal sertissant l'extrémité du cristal.
         v_a = signe * 0.066
         v_b = signe * 0.094
         ajouter_prisme_profil(
@@ -620,11 +660,11 @@ def construire_diode_et_dissipateur(bm: bmesh.types.BMesh) -> None:
             ],
             n_cotes=6,
             angle_depart_rad=0.0,
-            transform_fn=lambda x_r, z_r, v_pos: med_vers_monde(x_r, v_pos, w_centre_tube + z_r),
-            mat_idx=MAT_VERT_DE_GRIS,
+            transform_fn=lambda x_r, z_r, v_pos: med_vers_monde(x_r, v_pos, w_centre_cristal + z_r),
+            mat_idx=MAT_ACIER_GIVRE_CLAIR,
         )
 
-        # Borne d'ancrage reliant le culot à la paroi interne du médaillon.
+        # Pont d'ancrage reliant le culot à la paroi interne du médaillon.
         ajouter_boite_orientee(
             bm,
             centre=med_vers_monde(0.0, signe * 0.107, 0.016),
@@ -634,10 +674,10 @@ def construire_diode_et_dissipateur(bm: bmesh.types.BMesh) -> None:
             lx=0.044,
             ly=0.038,
             lz=0.064,
-            mat_idx=MAT_VERT_DE_GRIS,
+            mat_idx=MAT_ACIER_GIVRE_CLAIR,
         )
 
-        # Deux griffes de contact latérales enserrant le cristal.
+        # Deux griffes latérales enserrant le cristal.
         for cote_u in (-1.0, 1.0):
             ajouter_boite_orientee(
                 bm,
@@ -648,13 +688,13 @@ def construire_diode_et_dissipateur(bm: bmesh.types.BMesh) -> None:
                 lx=0.012,
                 ly=0.056,
                 lz=0.024,
-                mat_idx=MAT_VERT_DE_GRIS,
+                mat_idx=MAT_ACIER_GIVRE_CLAIR,
             )
 
-    # 3. Dissipateur à 10 ailettes radiales en acier froid (2 éventails symétriques de 5 ailettes).
-    angles_ailettes = (-50.0, -25.0, 0.0, 25.0, 50.0, 130.0, 155.0, 180.0, 205.0, 230.0)
+    # 3. Couronne de 10 rayons forgés en acier froid (2 éventails symétriques de 5 rayons).
+    angles_rayons = (-50.0, -25.0, 0.0, 25.0, 50.0, 130.0, 155.0, 180.0, 205.0, 230.0)
     r_int = 0.052
-    for deg in angles_ailettes:
+    for deg in angles_rayons:
         a = math.radians(deg)
         ca, sa = math.cos(a), math.sin(a)
         r_ext = rayon_hex_pointe_haut(a, 0.126)
@@ -674,15 +714,15 @@ def construire_diode_et_dissipateur(bm: bmesh.types.BMesh) -> None:
             mat_idx=MAT_ACIER_FROID,
         )
 
-    # 4. Trois micro-diodes triangulaires (sommets 30°, 150°, 270°, pointes dirigées vers le cœur).
-    r_micro = 0.169
+    # 4. Trois pierres triangulaires bleu glacier (sommets 30°, 150°, 270°, pointes dirigées vers le cœur).
+    r_pierre = 0.169
     for deg in (30.0, 150.0, 270.0):
         a = math.radians(deg)
-        cu = r_micro * math.cos(a)
-        cv = r_micro * math.sin(a)
+        cu = r_pierre * math.cos(a)
+        cv = r_pierre * math.sin(a)
         angle_pointe = a + math.pi
 
-        # Sertissage triangulaire en patine vert-de-gris froide.
+        # Logement triangulaire en acier givré clair.
         ajouter_prisme_profil(
             bm,
             profil_rz=[
@@ -693,10 +733,10 @@ def construire_diode_et_dissipateur(bm: bmesh.types.BMesh) -> None:
             n_cotes=3,
             angle_depart_rad=angle_pointe,
             transform_fn=lambda du, dv, w_pos, ox=cu, oy=cv: med_vers_monde(ox + du, oy + dv, w_pos),
-            mat_idx=MAT_VERT_DE_GRIS,
+            mat_idx=MAT_ACIER_GIVRE_CLAIR,
         )
 
-        # Prisme cristallin triangulaire bleu azur rare saillant.
+        # Pierre triangulaire facettée bleu glacier rare saillante.
         ajouter_prisme_profil(
             bm,
             profil_rz=[
@@ -712,7 +752,7 @@ def construire_diode_et_dissipateur(bm: bmesh.types.BMesh) -> None:
 
 
 def construire_anneau_et_laniere(bm: bmesh.types.BMesh) -> None:
-    """Chape forgée, axe vert-de-gris, anneau de suspension facetté et lanière sombre repliée."""
+    """Chape forgée, axe d'acier givré clair, anneau de suspension facetté et lanière sombre repliée."""
     axe_u = dir_med_vers_monde(1.0, 0.0, 0.0)
     axe_v = dir_med_vers_monde(0.0, 1.0, 0.0)
     axe_w = dir_med_vers_monde(0.0, 0.0, 1.0)
@@ -732,7 +772,7 @@ def construire_anneau_et_laniere(bm: bmesh.types.BMesh) -> None:
         mat_idx=MAT_FER_FORGE,
     )
 
-    # Axe transversal en patine vert-de-gris verrouillant la chape.
+    # Axe transversal en acier givré clair verrouillant la chape.
     ajouter_prisme_profil(
         bm,
         profil_rz=[
@@ -742,7 +782,7 @@ def construire_anneau_et_laniere(bm: bmesh.types.BMesh) -> None:
         n_cotes=6,
         angle_depart_rad=0.0,
         transform_fn=lambda dv, dw, u_pos: med_vers_monde(u_pos, 0.224 + dv, -0.004 + dw),
-        mat_idx=MAT_VERT_DE_GRIS,
+        mat_idx=MAT_ACIER_GIVRE_CLAIR,
     )
 
     # Anneau de suspension forgé facetté (10 segments × section losange chanfreinée).
@@ -830,6 +870,29 @@ def construire_anneau_et_laniere(bm: bmesh.types.BMesh) -> None:
     )
 
 
+def nettoyer_materiaux_obsoletes() -> None:
+    """Retire les anciens fichiers de matière orpheline dans le dossier de sortie de cet asset."""
+    chemin_script = Path(__file__).resolve()
+    if len(chemin_script.parents) < 4:
+        return
+    dossier_mat = (
+        chemin_script.parents[3]
+        / "unity"
+        / "Assets"
+        / "Larsen"
+        / "Assets"
+        / "3d"
+        / "amulette-a-diode"
+        / "Materiaux"
+    )
+    if not dossier_mat.is_dir():
+        return
+    for nom in ("Amulette_PatineVertDeGris.mat", "Amulette_PatineVertDeGris.mat.meta"):
+        cible = dossier_mat / nom
+        if cible.is_file():
+            cible.unlink()
+
+
 def configurer_apercu_workbench(scene: bpy.types.Scene) -> None:
     """Améliore la lisibilité de l'aperçu Workbench (couleurs matières, cavités et ombres)."""
     display = getattr(scene, "display", None)
@@ -851,6 +914,8 @@ def configurer_apercu_workbench(scene: bpy.types.Scene) -> None:
 
 def construire_amulette() -> bpy.types.Object:
     """Assemble le maillage complet « AmuletteADiode » dans la scène active."""
+    nettoyer_materiaux_obsoletes()
+
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
     scene.unit_settings.scale_length = 1.0
@@ -859,7 +924,7 @@ def construire_amulette() -> bpy.types.Object:
     construire_socle(bm)
     construire_berceau(bm)
     construire_medaillon_et_runes(bm)
-    construire_diode_et_dissipateur(bm)
+    construire_cristal_et_rayons(bm)
     construire_anneau_et_laniere(bm)
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)

@@ -24,11 +24,6 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Amulette_LaniereSombre
     second: {fileID: 2100000, guid: 312eaa48c9c17ec4893e01056c7cf6f1, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Amulette_PatineVertDeGris
-    second: {fileID: 2100000, guid: 4bd09bff3822ac34dafcb2c22f33865b, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0
