@@ -1,6 +1,6 @@
 {
-  "triangles": 2646,
-  "sommets": 1497,
+  "triangles": 2382,
+  "sommets": 1363,
   "maillages": 1,
   "dimensions_m": [
     0.5362,
@@ -11,59 +11,51 @@
   "uv_present": true,
   "materiaux": [
     {
-      "nom": "OeilHP_AcierSombre",
+      "nom": "Mat_Talisman_AcierGivreClair",
       "couleur_rgb": [
-        0.055,
-        0.068,
-        0.088
+        0.5,
+        0.568,
+        0.66
       ]
     },
     {
-      "nom": "OeilHP_BrunOxyde",
+      "nom": "Mat_Talisman_CuirAnthracite",
       "couleur_rgb": [
-        0.155,
-        0.128,
-        0.112
+        0.088,
+        0.1,
+        0.122
       ]
     },
     {
-      "nom": "OeilHP_FerForgeArdoise",
+      "nom": "Mat_Talisman_FerForgeFroid",
       "couleur_rgb": [
-        0.095,
-        0.115,
-        0.145
+        0.215,
+        0.25,
+        0.305
       ]
     },
     {
-      "nom": "OeilHP_MembraneAcoustique",
+      "nom": "Mat_Talisman_OeilLegendaire",
       "couleur_rgb": [
-        0.072,
-        0.084,
-        0.108
-      ]
-    },
-    {
-      "nom": "OeilHP_OeilVerreLegendaire",
-      "couleur_rgb": [
-        0.42,
-        0.33,
-        0.96
-      ]
-    },
-    {
-      "nom": "OeilHP_RunesGlacier",
-      "couleur_rgb": [
-        0.24,
-        0.72,
-        0.96
-      ]
-    },
-    {
-      "nom": "OeilHP_VertDeGris",
-      "couleur_rgb": [
-        0.115,
+        0.36,
         0.235,
-        0.215
+        0.9
+      ]
+    },
+    {
+      "nom": "Mat_Talisman_PierreTertre",
+      "couleur_rgb": [
+        0.14,
+        0.16,
+        0.192
+      ]
+    },
+    {
+      "nom": "Mat_Talisman_RunesGlacier",
+      "couleur_rgb": [
+        0.36,
+        0.74,
+        0.98
       ]
     }
   ],

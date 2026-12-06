@@ -7,6 +7,36 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_Talisman_AcierGivreClair
+    second: {fileID: 2100000, guid: ebbd274390439784bae7d2788a8ff378, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Talisman_CuirAnthracite
+    second: {fileID: 2100000, guid: 71d39a1bcbc06424fb269df5e9a841f2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Talisman_FerForgeFroid
+    second: {fileID: 2100000, guid: f403b3e5471614748ba0fcaf29a21e7c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Talisman_OeilLegendaire
+    second: {fileID: 2100000, guid: 2666b3bc4d4c11b4799e2a83feffded8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Talisman_PierreTertre
+    second: {fileID: 2100000, guid: 0cd80e9a759a9ec48bfe1a36fb41c0e2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Talisman_RunesGlacier
+    second: {fileID: 2100000, guid: 65660b9bf7e4570459a17cf8e9b8f3d1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: OeilHP_AcierSombre
     second: {fileID: 2100000, guid: 696bd47b6f76b7f499b3a2398339bb81, type: 2}
   - first:
