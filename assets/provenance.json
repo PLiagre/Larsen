@@ -17,6 +17,21 @@
       "prompt": "Grande hache de guerre nordique légendaire à deux mains de dark fantasy nordique (hauteur 1,55 m, largeur de tête 0,70 m, épaisseur 0,20 m, pivot posé sur Z = 0, face principale orientée -Y) aux formes franches et stylisées, immédiatement lisible en vue de trois quarts. Double fer forgé asymétrique massif en biseaux francs : grand tranchant barbu nordique recourbé à droite (+X) et contre-lame ailée plus nerveuse à gauche (-X), tous deux assemblés sur une douille massive en fer forgé biseauté ornée sur ses deux faces d'un écusson runique gravé et coiffée d'une pointe sommitale forgée en losange flanquée d'éperons. Les joues des deux lames portent des runes nordiques géométriques inventées et des liserés de gorge en bleu glacier, relevés d'un accent violet légendaire retenu sur les sceaux de douille et de pommeau. Long manche octogonal en frêne sombre renforcé d'attelles de fer rivetées à la gorge, gainé de lanières de cuir sombre enroulées en double prise et cerclé de bagues de fer forgé jusqu'à un lourd pommeau nordique en fer forgé biseauté posé sur Z = 0. Palette froide de champ de tertres (acier givré, fer forgé froid, frêne sombre, cuir anthracite froid, runes bleu glacier et accent violet légendaire retenu), sans aucun vert ni rouge ou orangé vif. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
     },
     {
+      "id": "decor-etal-marchand",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/etal-marchand/decor-etal-marchand.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/etal-marchand/decor-etal-marchand.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-06",
+      "prompt": "Modèle 3D procédural stylisé (Blender 5.2 LTS, sans IA générative) de l'étal du marchand de la halte de Larsen : banc bas d'amplificateurs de récupération et de fer nordique forgé (7,3 m en X, 1,3 m en Y, 0,20 m en Z, plateau chanfreiné de 0,10 m en acier sombre bleuté), posé sur quatre patins en fer forgé au sol (Z = 0), renforcé aux extrémités par des équerres d'angle rivetées en patine rouille très désaturée et poignées de transport latérales. Façade avant (-Y) inclinée en retour de scène intégrant trois grilles de baffles sous les emplacements et deux caissons double haut-parleur de récupération avec grilles de protection, potentiomètres hexagonaux et barres témoins cyan froid. Trois socles acoustiques circulaires légèrement surélevés (X = -3,0 m, 0,0 m, +3,0 m, Y = 0,0 m, hauteur ≤ 0,16 m afin de dégager les objets posés à 0,5 m) à couronne en fer forgé, fin liseré émissif bleu glacier/cyan froid, quatre griffes radiales et nervures runiques géométriques originales, reliés par un bus lumineux cyan et des câbles blindés. Identité originale, matériaux PBR Principled BSDF autonomes sans aucune teinte de la plage danger rouge/orangé."
+    },
+    {
       "id": "decor-pilier-ampli",
       "categorie": "3d",
       "fichiers": [

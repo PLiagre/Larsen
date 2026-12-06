@@ -15,6 +15,19 @@
       "outil": "blender"
     },
     {
+      "id": "decor-etal-marchand",
+      "categorie": "3d",
+      "slot": "decor:etal-marchand",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/etal-marchand/decor-etal-marchand.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/etal-marchand/decor-etal-marchand.blend"
+      ],
+      "recette": "assets/recettes/decor-etal-marchand",
+      "outil": "blender"
+    },
+    {
       "id": "decor-pilier-ampli",
       "categorie": "3d",
       "slot": "decor:pilier-ampli",

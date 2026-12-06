@@ -52,3 +52,5 @@ MonoBehaviour:
     modele: {fileID: 919132149155446097, guid: d91973d9b3e44e84a8d13692834dbf5e, type: 3}
   - cle: decor:pilier-ampli
     modele: {fileID: 919132149155446097, guid: 2dc76911cd87f3546b3c55c2a3a5260e, type: 3}
+  - cle: decor:etal-marchand
+    modele: {fileID: 919132149155446097, guid: c1ac57012ddcd0f43ba42b0bfc2ba65a, type: 3}
