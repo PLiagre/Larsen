@@ -138,8 +138,17 @@ namespace Larsen.Coeur
         /// salle : c'est le plus tard qu'elle puisse partir. -1 pour une vague qui n'attend que des
         /// ennemis tombés, et pour celles qui la suivent : sans ennemi tombé, elles ne partent pas.
         /// </summary>
-        public IReadOnlyList<long> DepartsAuPlusTard()
+        public IReadOnlyList<long> DepartsAuPlusTard() => DepartsAuPlusTard(1m);
+
+        /// <summary>
+        /// Le même relevé quand le délai de chaque vague sauf la première est pressé par
+        /// <paramref name="facteurDeDelai"/> (plus grand que 0, au plus 1) : multiplié, arrondi au temps
+        /// supérieur, jamais sous 1. La première vague garde son délai.
+        /// </summary>
+        public IReadOnlyList<long> DepartsAuPlusTard(decimal facteurDeDelai)
         {
+            // Le calcul lève lui-même sur un facteur hors de ]0, 1], même pour une salle sans délai.
+            ChiffresDesContraintes.DelaiPresse(0, facteurDeDelai);
             var temps = new long[_vagues.Length];
             long precedent = 0;
             int entres = 0;
@@ -153,7 +162,7 @@ namespace Larsen.Coeur
                 }
                 else if (!bloquee && vague.TempsApres >= 0)
                 {
-                    temps[i] = precedent + vague.TempsApres;
+                    temps[i] = precedent + (i == 0 ? vague.TempsApres : ChiffresDesContraintes.DelaiPresse(vague.TempsApres, facteurDeDelai));
                 }
                 else
                 {

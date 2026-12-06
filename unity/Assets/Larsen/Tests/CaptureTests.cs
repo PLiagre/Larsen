@@ -66,12 +66,12 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-serie-1", "b-serie-2", "c-serie-3" }));
         }
 
-        // L'écran de mort, puis la salle relancée d'un geste depuis cet écran.
+        // L'écran de mort, la salle relancée d'un geste depuis cet écran, puis l'écran de mort du héros tombé face au boss.
         [Test]
-        public void LeGroupeMortJoueLEcranPuisLaRelance()
+        public void LeGroupeMortJoueLEcranLaRelanceEtLaChuteAuBoss()
         {
             var noms = Capture.ScenariosDuGroupe("mort").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "a-ecran", "b-relancee" }));
+            Assert.That(noms, Is.EqualTo(new[] { "a-ecran", "b-relancee", "c-au-boss" }));
         }
 
         // La spéciale, puis l'ultime, puis la jauge pleine : chacun reprend le héros que le précédent a laissé.
@@ -98,6 +98,115 @@ namespace Larsen.Tests
         {
             var noms = Capture.ScenariosDuGroupe("butin").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
             Assert.That(noms, Is.EqualTo(new[] { "a-seuil", "b-carte", "c-equipe", "d-pause", "e-effets" }));
+        }
+
+        // Les armes : la trace sans arme, celle de l'estoc, la masse dressée, son coup, puis la carte de la lance ; « a-taille »
+        // pose la scène du groupe, et « d-masse » reprend l'élan que « c-masse-dressee » a laissé.
+        [Test]
+        public void LeGroupeArmesJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("armes").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-taille", "b-estoc", "c-masse-dressee", "d-masse", "e-carte-estoc" }));
+        }
+
+        // La tranche resserrée : la salle de départ sans borne, puis l'arme d'une porte « arme » équipée et son coup ; le second
+        // reprend le fichier du joueur et l'horloge figée que le premier a posés.
+        [Test]
+        public void LeGroupeTrancheResserreeMontreLeDepartPuisLaPorteArme()
+        {
+            var noms = Capture.ScenariosDuGroupe("tranche-resserree").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-depart", "b-seuil-arme" }));
+        }
+
+        // La run, de salle en salle jusqu'au boss : les deux portes de la première salle, la bourse d'une salle « cuivre », la
+        // halte, la troisième halte et sa porte « boss », le boss engagé, la chute au boss, puis la relance et une run menée
+        // jusqu'à la chute du boss et l'écran de fin ; chacun reprend la run que le précédent a laissée.
+        [Test]
+        public void LeGroupeRunJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("run").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-portes", "b-bourse", "c-halte", "d-halte-du-boss", "e-boss", "f-tombe-au-boss", "g-run-finie" }));
+        }
+
+        // Le butin habillé par le Studio : le gilet sur le seuil, puis sur l'étal à côté d'un objet sans modèle ; l'étal reprend
+        // la run et le gilet que le seuil a laissés.
+        [Test]
+        public void LeGroupeStudioButinJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("studio-butin").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-seuil", "b-etal" }));
+        }
+
+        // La halte et son marchand : l'étal posé, la carte devant l'objet qu'on va acheter, l'achat, puis le refus d'un objet trop
+        // cher, puis la carte la plus large de l'étal, qui tient dans sa place ; chacun reprend la run, la bourse et l'étal que le
+        // précédent a laissés.
+        [Test]
+        public void LeGroupeHalteJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("halte").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-etal", "b-carte", "c-achat", "d-refus", "e-carte-la-plus-large" }));
+        }
+
+        // Le répertoire et l'objet gardé : l'objet nouveau de l'étal, l'écran de mort et son choix, le départ avec l'objet choisi
+        // dans sa case, puis la page du répertoire de la pause ; chacun reprend la run, le fichier du joueur et les écrans que le
+        // précédent a laissés.
+        [Test]
+        public void LeGroupeRepertoireJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("repertoire").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-etal-nouveau", "b-mort-je-garde", "c-depart-case-pleine", "d-pause-repertoire" }));
+        }
+
+        // Les contraintes : les quatre pierres éteintes devant le cercle, puis la deuxième allumée avec sa carte, puis la troisième
+        // prise et la pause qui dit les deux ; chacun reprend le fichier du joueur et les pierres que le précédent a laissés.
+        [Test]
+        public void LeGroupeContraintesJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("contraintes").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-pierres-eteintes", "b-pierre-allumee-carte", "c-pause-contraintes" }));
+        }
+
+        // Les lieux : la borne et sa carte à la fonderie, puis l'arène sous la lumière des Orgues, puis leur première série en
+        // combat, puis leur halte ; chacun reprend la run, la borne et l'horloge figée que le précédent a laissées.
+        [Test]
+        public void LeGroupeLieuxJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("lieux").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "1-borne", "2-arene-orgues", "3-combat", "4-halte" }));
+        }
+
+        // Le boss : les deux cercles, le mot du boss à côté du panneau des commandes, puis le couplet, le refrain, le chancellement,
+        // le pont, le final et la chute ; chacun reprend le combat que le précédent a laissé. Le chancellement se joue avant le
+        // pont : vider la dernière part fait tomber le boss.
+        [Test]
+        public void LeGroupeBossJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("boss").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-cercle", "a-mot-pres-du-panneau", "b-couplet", "c-refrain", "d-chancelle", "e-pont", "f-final", "g-vaincu" }));
+        }
+
+        // Le sonneur : le cercle « boss » sous la lumière des Orgues, puis le battant, le glas, la volée, le chancellement et la
+        // chute ; chacun reprend le combat que le précédent a laissé. Le chancellement se joue avant la chute : vider la dernière
+        // part fait tomber le sonneur.
+        [Test]
+        public void LeGroupeSonneurJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("sonneur").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-cercle", "b-battant", "c-glas", "d-volee", "e-chancelle", "f-vaincu" }));
+        }
+
+        // Les corps : le héros en pleine frappe, en plein dash puis en garde, puis le contact, le tireur et le lourd à
+        // mi-annonce, puis le boss juste avant sa frappe ; chacun range ce que le précédent a posé, et les ennemis se posent
+        // autour de l'endroit que le premier a noté.
+        [Test]
+        public void LeGroupeCorpsJoueLeHerosPuisLesEnnemisPuisLeBossDansLOrdre()
+        {
+            var noms = Capture.ScenariosDuGroupe("corps").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[]
+            {
+                "a-frappe-du-heros", "b-dash-du-heros", "c-garde-du-heros",
+                "d-contact-a-mi-annonce", "e-tireur-a-mi-annonce", "f-lourd-a-mi-annonce", "g-boss-avant-sa-frappe",
+            }));
         }
 
         [Test]

@@ -1,5 +1,5 @@
-# La run d'essai : trois séries de quatre salles, chacune tirée dans une liste de six.
-# Une halte sépare deux séries ; la fin suit la dernière. Elles n'ont pas de ligne.
+# La run d'essai : trois séries de quatre salles, chacune tirée dans une liste de six, puis le boss.
+# Une halte sépare deux séries, une autre suit la dernière, avant le boss. Elles n'ont pas de ligne.
 # « serie <salles jouées> : <salle> … », une ligne par série, dans l'ordre où on les joue.
 
 serie 4 : quai-des-amplis forge-froide halle-aux-tambours puits-de-cables cour-des-pylones atelier-rouille
@@ -14,3 +14,24 @@ gain cuivre 30
 prix commun 20
 prix rare 45
 prix legendaire 90
+
+# Le boss, après la halte qui suit la dernière série ; il ne paie rien. Son nom est à revoir avec ses phases.
+boss hurleur-de-fonte
+
+# Le héros garde au plus un objet parmi ceux qu'il porte à la fin d'une run ;
+# la run suivante part en le portant.
+garde 1
+
+# Les contraintes que le joueur peut prendre une fois le premier boss vaincu, une par ligne :
+# « contrainte <nom> : <effet> <valeur> », un seul effet chiffré parmi quatre. Les facteurs s'écrivent avec un point.
+# Ces chiffres sont à revoir manette en main.
+contrainte ennemis-endurcis : vie-des-ennemis 1.5
+contrainte coups-lourds : degats-recus 1
+contrainte halte-seche : soin-de-la-halte 2
+contrainte vagues-pressees : delai-des-vagues 0.5
+
+# Le meilleur butin : les poids des raretés d'une run selon le nombre de contraintes prises. Sans contrainte, les
+# poids du fichier d'objets ; la dernière ligne fait plafond.
+butin 1 : commun 45 rare 40 legendaire 15
+butin 2 : commun 30 rare 50 legendaire 20
+butin 3 : commun 15 rare 60 legendaire 25

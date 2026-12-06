@@ -1,0 +1,45 @@
+série 1
+  salle 1 : halle-aux-tambours ; promesse : objet de tout emplacement, au moins rare ; donné : cuirasse-a-rivets (armure, rare), équipé ; +10 cuivre ; bourse 10
+    portes : [1] objet talisman  [2] objet arme  → prise : 1
+  salle 2 : atelier-rouille ; promesse : objet talisman ; donné : os-grave (talisman, rare), équipé ; +10 cuivre ; bourse 20
+    portes : [1] objet talisman  [2] objet arme  → prise : 1
+  salle 3 : forge-froide ; promesse : objet talisman ; donné : rune-felee (talisman, commun), équipé ; +10 cuivre ; bourse 30
+    portes : [1] cuivre  [2] objet arme  → prise : 2
+  salle 4 : quai-des-amplis ; promesse : objet arme ; donné : lame-de-cable (arme, rare), équipé ; +10 cuivre ; bourse 40
+    portes : [1] vers la halte  → prise : 1
+halte après la série 1
+  étal : tambour-de-poing (arme, commun) à 20 ; armure-des-choeurs (armure, legendaire) à 90 ; os-grave (talisman, rare) à 45
+  achat : tambour-de-poing (-20 cuivre)
+  bourse en partant : 20
+  portes : [1] objet talisman  [2] objet arme  → prise : 1
+série 2
+  salle 1 : tour-de-relais ; promesse : objet talisman ; donné : dent-de-loup (talisman, commun), équipé ; +10 cuivre ; bourse 30
+    portes : [1] objet armure  [2] cuivre  → prise : 2
+  salle 2 : salle-des-fusibles ; promesse : cuivre ; donné : rien ; +40 cuivre ; bourse 70
+    portes : [1] cuivre  [2] objet arme  → prise : 2
+  salle 3 : crypte-a-bobines ; promesse : objet arme ; donné : hache-rouillee (arme, commun), équipé ; +10 cuivre ; bourse 80
+    portes : [1] objet talisman  [2] cuivre  → prise : 1
+  salle 4 : marche-gele ; promesse : objet talisman ; donné : os-grave (talisman, rare), équipé ; +10 cuivre ; bourse 90
+    portes : [1] vers la halte  → prise : 1
+halte après la série 2
+  étal : tambour-de-poing (arme, commun) à 20 ; plastron-de-tole (armure, commun) à 20 ; crane-a-lampes (talisman, legendaire) à 90
+  achat : plastron-de-tole (-20 cuivre)
+  bourse en partant : 70
+  portes : [1] objet armure  [2] cuivre  → prise : 1
+série 3
+  salle 1 : gouffre-des-basses ; promesse : objet armure ; donné : cuirasse-a-rivets (armure, rare), équipé ; +10 cuivre ; bourse 80
+    portes : [1] objet arme  [2] objet talisman  → prise : 1
+  salle 2 : fosse-aux-echos ; promesse : objet arme ; donné : tambour-de-poing (arme, commun), laissé ; +10 cuivre ; bourse 90
+    portes : [1] objet arme  [2] objet armure  → prise : 1
+  salle 3 : seuil-du-grand-ampli ; promesse : objet arme ; donné : lame-de-cable (arme, rare), laissé ; +10 cuivre ; bourse 100
+    portes : [1] objet armure  [2] objet arme  → prise : 2
+  salle 4 : autel-des-baffles ; promesse : objet arme ; donné : marteau-ampli (arme, rare), équipé ; +10 cuivre ; bourse 110
+    portes : [1] vers la halte  → prise : 1
+halte après la série 3
+  étal : tambour-de-poing (arme, commun) à 20 ; cotte-de-fil (armure, commun) à 20 ; jeton-de-cuivre (talisman, commun) à 20
+  achat : cotte-de-fil (-20 cuivre)
+  bourse en partant : 90
+  portes : [1] vers le boss  → prise : 1
+boss : hurleur-de-fonte
+boss : vaincu
+fin : la run est finie ; bourse 90 ; porté : marteau-ampli, cotte-de-fil, os-grave
