@@ -39,6 +39,36 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: LanceBobine_TranchantClair
     second: {fileID: 2100000, guid: bba81173e7c4f7842b3095b9d820fd05, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Lance_AcierGivre
+    second: {fileID: 2100000, guid: 3c4f3b47be43f3441b8e5f91e2c0a9c0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Lance_BoisDeFrene
+    second: {fileID: 2100000, guid: 6f983c35bee247649899a8ddc0959e12, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Lance_CuirAnthracite
+    second: {fileID: 2100000, guid: 9848820c881a22a4eb7f0a9e7b37ff7f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Lance_FerForge
+    second: {fileID: 2100000, guid: 000dba10e2c2a3848a1ae27bf1347fa5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Lance_FerSombre
+    second: {fileID: 2100000, guid: 94eaae65498811f4a9c6836f96b48a21, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Lance_RunesGlacier
+    second: {fileID: 2100000, guid: 832e134db4fbb6d4b9c03dd3256caca9, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0
