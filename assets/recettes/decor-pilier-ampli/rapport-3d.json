@@ -1,0 +1,88 @@
+{
+  "triangles": 3120,
+  "sommets": 1876,
+  "maillages": 1,
+  "dimensions_m": [
+    1.3071,
+    1.08,
+    3.4
+  ],
+  "pivot_z_min_m": 0.0,
+  "uv_present": true,
+  "materiaux": [
+    {
+      "nom": "Mat_AcierArdoise",
+      "couleur_rgb": [
+        0.22,
+        0.26,
+        0.31
+      ]
+    },
+    {
+      "nom": "Mat_BasalteSombre",
+      "couleur_rgb": [
+        0.13,
+        0.15,
+        0.19
+      ]
+    },
+    {
+      "nom": "Mat_BoisTambour",
+      "couleur_rgb": [
+        0.17,
+        0.16,
+        0.14
+      ]
+    },
+    {
+      "nom": "Mat_CableGivre",
+      "couleur_rgb": [
+        0.35,
+        0.44,
+        0.5
+      ]
+    },
+    {
+      "nom": "Mat_CaviteSombre",
+      "couleur_rgb": [
+        0.07,
+        0.08,
+        0.1
+      ]
+    },
+    {
+      "nom": "Mat_FerPatineRouille",
+      "couleur_rgb": [
+        0.215,
+        0.165,
+        0.145
+      ]
+    },
+    {
+      "nom": "Mat_PeauTambour",
+      "couleur_rgb": [
+        0.42,
+        0.415,
+        0.35
+      ]
+    },
+    {
+      "nom": "Mat_TotemGlacier",
+      "couleur_rgb": [
+        0.32,
+        0.54,
+        0.64
+      ]
+    },
+    {
+      "nom": "Mat_VertDeGrisFroid",
+      "couleur_rgb": [
+        0.22,
+        0.35,
+        0.33
+      ]
+    }
+  ],
+  "os": 0,
+  "animations": []
+}
