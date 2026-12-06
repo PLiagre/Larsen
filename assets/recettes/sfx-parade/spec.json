@@ -1,0 +1,63 @@
+{
+  "id": "sfx-parade",
+  "categorie": "son",
+  "slot": "sfx:parade",
+  "fournisseur": "synthese",
+  "sortie": "unity/Assets/Larsen/Assets/son/combat",
+  "variations": 4,
+  "duree_s": 0.39,
+  "prompt": "SFX de parade défensive (4 variations, WAV 48 kHz mono PCM 16 bits, 0,39 s) pour Larsen : choc métallique sec et tendu d'acier nordique (bouclier et lame qui verrouillent la garde) à attaque quasi instantanée (1 à 1,5 ms), soutenu par un impact bas-médium compact (365 à 295 Hz), trois partiels inharmoniques d'acier tendu (640 à 612 Hz, 1 630 à 1 575 Hz, 2 515 à 2 435 Hz), une brève résonance électro-industrielle froide (dent de scie atténuée 1 115 à 1 075 Hz) et un court frottement bruité filtré passe-bas à 4 600 Hz. Spectres volontairement écartés du carillon de geste juste (1 320 / 1 980 Hz), de l'ultime (110 / 165 Hz) et des annonces ennemies (82 / 220 / 880 Hz), indépendant du mix musical 4 couches viking électro. Synthèse procédurale locale Python (0 €, sans IA générative).",
+  "recette_audio": {
+    "duree_s": 0.39,
+    "graine": 103,
+    "couches": [
+      {
+        "forme": "triangle",
+        "freq_debut": 365.0,
+        "freq_fin": 295.0,
+        "gain": 0.38,
+        "attaque_ms": 1.0,
+        "declin_ms": 48.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 640.0,
+        "freq_fin": 612.0,
+        "gain": 0.56,
+        "attaque_ms": 1.2,
+        "declin_ms": 330.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 1630.0,
+        "freq_fin": 1575.0,
+        "gain": 0.42,
+        "attaque_ms": 1.0,
+        "declin_ms": 260.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 2515.0,
+        "freq_fin": 2435.0,
+        "gain": 0.26,
+        "attaque_ms": 1.0,
+        "declin_ms": 155.0
+      },
+      {
+        "forme": "saw",
+        "freq_debut": 1115.0,
+        "freq_fin": 1075.0,
+        "gain": 0.14,
+        "attaque_ms": 1.5,
+        "declin_ms": 115.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 4600.0,
+        "gain": 0.36,
+        "attaque_ms": 1.0,
+        "declin_ms": 38.0
+      }
+    ]
+  }
+}

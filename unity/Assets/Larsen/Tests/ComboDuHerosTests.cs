@@ -9,6 +9,7 @@ namespace Larsen.Tests
     // Le combo du héros en scène : il monte d'un par geste pressé sur le temps et pas hors du temps, retombe sur un coup
     // reçu, et s'érode en temps du morceau, au même compte quelle que soit la cadence des images. Sans morceau, rien ne
     // monte ; avant son premier échantillon, rien ne s'érode. Les couches qu'il ouvre sont demandées au plan du morceau.
+    // À la masse, masse, dash et masse sur trois temps de suite font monter le combo de trois.
     // L'horloge audio est posée là où le test la veut. Le héros et le morceau sont posés loin de l'arène et détruits
     // après chaque test. Tous les chiffres viennent des réglages livrés.
     public class ComboDuHerosTests
@@ -119,6 +120,57 @@ namespace Larsen.Tests
             }
             Assert.That(gestes, Has.Count.EqualTo(6));
             Assert.That(gestes.TrueForAll(g => g.SurLeTemps), Is.True);
+        }
+
+        // La masse se joue un temps sur deux, avec la place d'un dash entre deux coups : masse sur un temps, dash sur le
+        // suivant (il coupe la récupération de la masse), masse sur le troisième. Les trois gestes partent sur le temps et le
+        // combo monte de trois ; la masse pressée sur le temps du dash est refusée, sans rien changer au combo. La masse est
+        // gelée hors du build : elle se prend dans le fichier d'objets à genres gardé (`ObjetsAGenres.txt`).
+        [Test]
+        public void EntreDeuxCoupsDeMasseUnDashSurLeTempsFaitMonterLeCombo()
+        {
+            Poser();
+            var porteur = Poser(new GameObject("Équipement d'essai"));
+            var equipement = porteur.AddComponent<EquipementDuHeros>();
+            var fichier = new TextAsset(ArmesDuHerosTests.TexteAGenres());
+            equipement.fichier = fichier;
+            try
+            {
+                var masse = equipement.Butin.Trouver("masse-de-ferraille");
+                Assert.That(masse, Is.Not.Null.And.Property("Genre").Not.Null, "la masse de ferraille n'a pas de genre : le test ne prouve rien");
+                equipement.Echanger(masse.Emplacement, masse);
+                controle.equipement = equipement;
+
+                PoserLHorloge(PREMIER_TEMPS);
+                Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True, "la masse ne part pas");
+                Assert.That(controle.Automate.AttaqueEnCours.enchaine, Is.False, "l'attaque partie n'est pas celle de la masse : le test ne prouve rien");
+                combo.Actualiser();
+                var a = controle.Automate.AttaqueEnCours;
+                controle.Avancer((float)DureeDUnTemps);
+                Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Recuperation), "un temps après la masse, le héros n'est pas dans sa récupération : le test ne prouve rien");
+
+                PoserLHorloge(PREMIER_TEMPS + 1);
+                Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.False, "la masse se presse sur le temps suivant : elle enchaîne");
+                Assert.That(combo.Valeur, Is.EqualTo(1), "la masse refusée change le combo");
+                Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True, "le dash ne sort pas de la récupération de la masse");
+                combo.Actualiser();
+                controle.Avancer((float)DureeDUnTemps);
+                Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre));
+
+                PoserLHorloge(PREMIER_TEMPS + 2);
+                Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True, "la masse ne part pas après le dash");
+                combo.Actualiser();
+
+                Assert.That(gestes, Has.Count.EqualTo(3), "trois gestes ne sont pas partis");
+                Assert.That(gestes.TrueForAll(g => g.SurLeTemps), Is.True, "un geste n'est pas sur le temps");
+                Assert.That(gestes.ConvertAll(g => g.Action), Is.EqualTo(new[] { ActionDuHeros.Attaque, ActionDuHeros.Dash, ActionDuHeros.Attaque }));
+                Assert.That(combo.Valeur, Is.EqualTo(3), "le combo ne monte pas de trois sur masse, dash, masse sur le temps");
+                Assert.That(a.Duree, Is.GreaterThan((float)DureeDUnTemps), "la masse tient en un temps : le dash entre deux coups ne prouve rien");
+            }
+            finally
+            {
+                Object.DestroyImmediate(fichier);
+            }
         }
 
         // ------------------------------- la pause

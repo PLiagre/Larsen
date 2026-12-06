@@ -115,6 +115,12 @@ namespace Larsen
             Echanger();
         }
 
+        // Le seul geste de l'étal, pour le contrôle de la manette : acheter ou reprendre, par l'action que `Actualiser`
+        // lit. Aucun sans héros.
+        public GesteDuJoueur[] Gestes => heros != null
+            ? new[] { new GesteDuJoueur("acheter ou reprendre à l'étal", heros.Entrees.Equiper) }
+            : new GesteDuJoueur[0];
+
         // Pose l'étal de la halte où la run vient d'entrer, ou le retire quand elle n'est plus à la halte.
         void Suivre()
         {
@@ -205,6 +211,9 @@ namespace Larsen
             return etal.Achete(emplacement) ? etal.PrixPaye(emplacement) : etal.Prix(emplacement);
         }
 
+        // Vrai si la place de `emplacement` montre un objet que le joueur n'avait jamais vu avant cette halte.
+        public bool EstNouveau(string emplacement) => APlace(emplacement) && run.EstNouveau(ObjetDe(emplacement));
+
         // Vrai si l'objet de la place de `emplacement` a été acheté et peut être repris.
         public bool Achete(string emplacement) => APlace(emplacement) && etal.Achete(emplacement);
 
@@ -289,12 +298,12 @@ namespace Larsen
             }
         }
 
-        // Le plateau sous le rang : au sol, aussi large que le rang plus son débord, tourné vers les portes.
+        // Le plateau sous le rang : au sol, aussi large que le rang plus son débord de chaque côté, tourné vers les portes.
         void PoserLePlateau(Vector3 milieu, Vector3 versLesPortes)
         {
             if (plateau == null) plateau = Fabriquer("Plateau de l'étal");
-            float largeur = (emplacements.Count - 1) * reglages.ecartEntreLesObjetsDeLEtal + DuButin.tailleDeLObjet + 2 * reglages.debordDuPlateau;
-            float profondeur = DuButin.tailleDeLObjet + 2 * reglages.debordDuPlateau;
+            float largeur = (emplacements.Count - 1) * reglages.ecartEntreLesObjetsDeLEtal + DuButin.tailleDeLObjet + reglages.debordDuPlateau + reglages.debordDuPlateau;
+            float profondeur = DuButin.tailleDeLObjet + reglages.debordDuPlateau + reglages.debordDuPlateau;
             plateau.transform.localScale = new Vector3(largeur, reglages.epaisseurDuPlateau, profondeur);
             plateau.transform.rotation = Quaternion.LookRotation(versLesPortes, Vector3.up);
             plateau.transform.position = milieu + Vector3.up * (reglages.epaisseurDuPlateau * MOITIE);

@@ -167,7 +167,6 @@ namespace Larsen.Coeur
             {
                 throw new ArgumentException($"un temps fait {parTemps} échantillons, un nombre impair : la croche ne tomberait pas sur un échantillon entier", nameof(recette));
             }
-            long croche = parTemps / 2;
             long mesure = parTemps * tempsParMesure;
             int mesures = tambours.NombreDeTemps / tempsParMesure;
 
@@ -176,6 +175,44 @@ namespace Larsen.Coeur
             {
                 throw new ArgumentException($"les {fondamentales.Count} fondamentales ne divisent pas les {mesures} mesures de la boucle : la boucle couperait la grille", nameof(recette));
             }
+            VerifierLesInstruments(recette, fondamentales, parTemps, tempsParMesure, frequence);
+            double volumes = tambours.VolumeDeLaGrosseCaisse + tambours.VolumeDeLaCaisseClaire + tambours.VolumeDuCharleston
+                + recette.VolumeDuChant + recette.VolumeDeLaBasse + recette.VolumeDesGuitares + recette.VolumeDesChoeurs;
+            if (volumes > 1.0)
+            {
+                throw new ArgumentException($"les volumes des quatre couches font {volumes.ToString(CultureInfo.InvariantCulture)} ensemble : au-delà de 1, le son sature", nameof(recette));
+            }
+
+            long longueur = morceau.Echantillons.LongLength;
+            var percussions = new double[longueur];
+            for (long i = 0; i < longueur; i++)
+            {
+                percussions[i] = morceau.Echantillons[i];
+            }
+            var basse = new double[longueur];
+            var guitares = new double[longueur];
+            var voix = new double[longueur];
+            for (int m = 0; m < mesures; m++)
+            {
+                Habiller(percussions, basse, guitares, voix, m * mesure, parTemps, tempsParMesure, fondamentales[m % fondamentales.Count], recette, frequence);
+            }
+
+            return new PistesDuMorceau(morceau.Carte, frequence, new[]
+            {
+                EnFlottants(percussions), EnFlottants(basse), EnFlottants(guitares), EnFlottants(voix),
+            });
+        }
+
+        /// <summary>
+        /// Vérifie le son des quatre instruments de <paramref name="recette"/> (le chant, la basse, les guitares, les
+        /// chœurs) sur ces fondamentales et cette grille : des rapports finis et positifs, des fréquences jouées sous la
+        /// moitié de celle de la sortie, des notes qui tiennent dans leur place, des volumes positifs ou nuls, une
+        /// saturation d'au moins 1. Ni les tambours ni la somme des volumes ne sont regardés ici.
+        /// </summary>
+        internal static void VerifierLesInstruments(RecetteDesCouches recette, IReadOnlyList<double> fondamentales, long parTemps, int tempsParMesure, int frequence)
+        {
+            long croche = parTemps / 2;
+            long mesure = parTemps * tempsParMesure;
             VerifierRapport(recette.RapportDuChant, "le rapport du chant");
             VerifierRapport(recette.RapportDeLaBasse, "le rapport de la basse");
             VerifierRapport(recette.RapportDesGuitares, "le rapport des guitares");
@@ -205,55 +242,36 @@ namespace Larsen.Coeur
             {
                 throw new ArgumentException($"la saturation des guitares est un gain fini d'au moins 1 : {saturation.ToString(CultureInfo.InvariantCulture)} demandé", nameof(recette));
             }
-            double volumes = tambours.VolumeDeLaGrosseCaisse + tambours.VolumeDeLaCaisseClaire + tambours.VolumeDuCharleston
-                + recette.VolumeDuChant + recette.VolumeDeLaBasse + recette.VolumeDesGuitares + recette.VolumeDesChoeurs;
-            if (volumes > 1.0)
-            {
-                throw new ArgumentException($"les volumes des quatre couches font {volumes.ToString(CultureInfo.InvariantCulture)} ensemble : au-delà de 1, le son sature", nameof(recette));
-            }
-
-            long longueur = morceau.Echantillons.LongLength;
-            var percussions = new double[longueur];
-            for (long i = 0; i < longueur; i++)
-            {
-                percussions[i] = morceau.Echantillons[i];
-            }
-            var basse = new double[longueur];
-            var guitares = new double[longueur];
-            var voix = new double[longueur];
-
-            long dureeDuChant = MorceauDeSynthese.Longueur(recette.DureeDuChant, frequence);
-            long dureeDeLaBasse = MorceauDeSynthese.Longueur(recette.DureeDeLaBasse, frequence);
-            long dureeDesGuitares = MorceauDeSynthese.Longueur(recette.DureeDesGuitares, frequence);
-            long dureeDesChoeurs = MorceauDeSynthese.Longueur(recette.DureeDesChoeurs, frequence);
-            long tempsDeLaBoucle = tambours.NombreDeTemps;
-
-            for (int m = 0; m < mesures; m++)
-            {
-                double fondamentale = fondamentales[m % fondamentales.Count];
-                long debut = m * mesure;
-                Chante(percussions, debut, dureeDuChant, fondamentale * recette.RapportDuChant, recette.VolumeDuChant, frequence);
-                Nappe(voix, debut, dureeDesChoeurs, choeurs.Select(r => fondamentale * r).ToArray(), recette.VolumeDesChoeurs, frequence);
-            }
-            for (long k = 0; k < tempsDeLaBoucle; k++)
-            {
-                double fondamentale = fondamentales[(int)(k / tempsParMesure) % fondamentales.Count];
-                Accorde(guitares, k * parTemps, dureeDesGuitares,
-                    accord.Select(r => fondamentale * recette.RapportDesGuitares * r).ToArray(), saturation, recette.VolumeDesGuitares, frequence);
-            }
-            for (long c = 0; c < tempsDeLaBoucle * 2; c++)
-            {
-                double fondamentale = fondamentales[(int)(c / (2L * tempsParMesure)) % fondamentales.Count];
-                Gronde(basse, c * croche, dureeDeLaBasse, fondamentale * recette.RapportDeLaBasse, recette.VolumeDeLaBasse, frequence);
-            }
-
-            return new PistesDuMorceau(morceau.Carte, frequence, new[]
-            {
-                EnFlottants(percussions), EnFlottants(basse), EnFlottants(guitares), EnFlottants(voix),
-            });
         }
 
-        private static float[] EnFlottants(double[] son)
+        /// <summary>
+        /// Habille une mesure qui commence à l'échantillon <paramref name="debut"/>, sur la fondamentale
+        /// <paramref name="fondamentale"/> : le chant sur son premier temps (ajouté aux percussions), la nappe des
+        /// chœurs, un accord des guitares sur chaque temps, la basse sur chaque croche. Chaque note tient dans sa place :
+        /// rien ne déborde sur la mesure suivante. La recette a passé <see cref="VerifierLesInstruments"/>.
+        /// </summary>
+        internal static void Habiller(double[] percussions, double[] basse, double[] guitares, double[] voix, long debut, long parTemps,
+            int tempsParMesure, double fondamentale, RecetteDesCouches recette, int frequence)
+        {
+            long croche = parTemps / 2;
+            Chante(percussions, debut, MorceauDeSynthese.Longueur(recette.DureeDuChant, frequence), fondamentale * recette.RapportDuChant,
+                recette.VolumeDuChant, frequence);
+            Nappe(voix, debut, MorceauDeSynthese.Longueur(recette.DureeDesChoeurs, frequence), recette.RapportsDesChoeurs!.Select(r => fondamentale * r).ToArray(),
+                recette.VolumeDesChoeurs, frequence);
+            long dureeDesGuitares = MorceauDeSynthese.Longueur(recette.DureeDesGuitares, frequence);
+            double[] accord = recette.RapportsDeLAccord!.Select(r => fondamentale * recette.RapportDesGuitares * r).ToArray();
+            for (long k = 0; k < tempsParMesure; k++)
+            {
+                Accorde(guitares, debut + k * parTemps, dureeDesGuitares, accord, recette.SaturationDesGuitares, recette.VolumeDesGuitares, frequence);
+            }
+            long dureeDeLaBasse = MorceauDeSynthese.Longueur(recette.DureeDeLaBasse, frequence);
+            for (long c = 0; c < 2L * tempsParMesure; c++)
+            {
+                Gronde(basse, debut + c * croche, dureeDeLaBasse, fondamentale * recette.RapportDeLaBasse, recette.VolumeDeLaBasse, frequence);
+            }
+        }
+
+        internal static float[] EnFlottants(double[] son)
         {
             var echantillons = new float[son.Length];
             for (int i = 0; i < son.Length; i++)
@@ -324,7 +342,7 @@ namespace Larsen.Coeur
         }
 
         // Une liste présente et non vide, dont chaque valeur est finie et positive.
-        private static IReadOnlyList<double> VerifierListe(IReadOnlyList<double>? valeurs, string quoi)
+        internal static IReadOnlyList<double> VerifierListe(IReadOnlyList<double>? valeurs, string quoi)
         {
             if (valeurs == null || valeurs.Count == 0)
             {
