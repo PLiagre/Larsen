@@ -50,12 +50,12 @@ roles_du_moment() {
 # La prochaine minute du pilote après `quand` : la suivante que personne
 # d'autre ne prend.
 prochain_reveil() {
-  local quand="${1:-}" heure minute pas
+  local quand="${1:-}" heure minute
   heure="${quand%%:*}"
   minute="${quand#*:}"
   [[ "$heure" =~ ^[0-9]+$ && "$minute" =~ ^[0-9]+$ ]] || return 0
   heure=$(( 10#$heure )); minute=$(( 10#$minute ))
-  for pas in 1 2 3 4 5; do
+  for _ in 1 2 3 4 5; do
     minute=$(( minute + 1 ))
     if (( minute > 59 )); then
       minute=0
