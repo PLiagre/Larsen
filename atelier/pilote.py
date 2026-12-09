@@ -4,7 +4,7 @@ Un tour relit GitHub, fait avancer d'un pas les lots en cours, puis, si
 aucun agent n'est parti, regarde master, un lot bloqué, l'étape à proposer,
 et prend le lot suivant quand une machine a de la place. Il invoque au plus
 UN agent : un tour reste court à lire. Plusieurs tours tournent en même temps
-— le cron en lance un toutes les deux minutes —, et des verrous (`verrous.py`)
+— le cron en lance un presque chaque minute —, et des verrous (`verrous.py`)
 font qu'un lot n'avance que dans un tour à la fois.
 
 Tout ce qui se décide se décide dans `lots.py`, en fonction pure ; ici, on
