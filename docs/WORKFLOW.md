@@ -1,7 +1,7 @@
 # La chaîne — l'étape, les rôles, le chemin d'un lot
 
 La chaîne fait le travail d'une étape sans le propriétaire. Un pilote en
-Python (`python3 -m atelier tour`, sur le VPS, toutes les deux minutes) relit
+Python (`python3 -m atelier tour`, sur le VPS, presque chaque minute) relit
 GitHub, fait avancer chaque lot d'un pas, et lance au plus un agent par
 tour ; plusieurs tours tournent ensemble, un par lot en cours. Le PC Windows
 fait tourner Unity quand il est allumé. Tout l'état vit sur GitHub : un tour
