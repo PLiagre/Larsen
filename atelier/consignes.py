@@ -14,15 +14,23 @@ from __future__ import annotations
 
 import sys
 
+from .agents import COMMANDES_DE_LECTURE, LECTURES_DE_GIT
 from .lots import Lot, Question
 from .projet import CHEF, DEVELOPPEUR, Projet
 
 # Le jeu, pour les consignes qui ne reçoivent pas le projet : le lecteur et le testeur.
 _JEU = "Larsen"
-_GENRE = "un action roguelite musical vu de dessus"
+_GENRE = "un action roguelite nerveux de dark fantasy nordique, vu de trois quarts"
 
 _FRONTIERE = ("Tu ne fais ni `git commit`, ni `git push`, ni aucune commande `gh` : le pilote de la chaîne "
               "enregistre, pousse et parle à GitHub.")
+# Ce qu'un rôle en lecture seule peut lancer (`agents.LECTURE`), dit une fois :
+# une commande refusée lui coûte un tour de sa session sans rien lui apprendre.
+_LECTURE_SEULE = ("Tu es en lecture seule : hors de la lecture des fichiers, seules passent les commandes `git` qui "
+                  "lisent (" + ", ".join(f"`{verbe}`" for verbe in LECTURES_DE_GIT) + "), "
+                  + ", ".join(f"`{commande}`" for commande in COMMANDES_DE_LECTURE)
+                  + ". Lance-les depuis ce dossier, sans `cd` ; tout le reste (`find`, `git fetch`, `git -C`, "
+                    "écrire un fichier) est refusé : ne l'essaie pas.")
 
 
 def _py() -> str:
@@ -332,7 +340,7 @@ def relecteur(projet: Projet, lot: Lot, *, url: str, sha: str, plan_ecrit: str, 
               tests_non_declares: tuple[str, ...] = (), rapports: str = "", lfs_lisibles: tuple[str, ...] = (),
               lfs_illisibles: tuple[str, ...] = (), decisions: tuple[str, ...] = (), cto: bool = False,
               captures_lisibles: tuple[str, ...] = (), captures_illisibles: tuple[str, ...] = (),
-              coeur: tuple[str, ...] = (), deja_relu: str = "") -> str:
+              coeur: tuple[str, ...] = (), deja_relu: str = "", unity: str = "") -> str:
     qui = (f"le CTO de {projet.nom}, et tu relis ce lot après le relecteur parce qu'il touche le cœur du jeu" if cto
            else f"le relecteur de {projet.nom}")
     du_coeur = ", ".join(f"`{f}`" for f in coeur) or "ses fichiers du cœur"
@@ -363,6 +371,10 @@ def relecteur(projet: Projet, lot: Lot, *, url: str, sha: str, plan_ecrit: str, 
                 + ", ".join(f"`{f}`" for f in lfs_illisibles) + ". Juge-les sur les captures de la PR.\n")
     comptes = (f"\nCe que le meneur dit avoir fait (des affirmations à vérifier, pas des preuves) :\n-----\n"
                f"{rapports.strip()[:8000]}\n-----\n" if rapports.strip() else "")
+    # Hors des comptes rendus du meneur, que leur longueur fait couper : le
+    # verdict d'Unity doit arriver entier à celui qui relit.
+    vu_par_unity = (f"\nCe qu'Unity a dit de cette révision, sur le PC (tu n'as pas Unity : c'est ta seule "
+                    f"vue sur lui) :\n-----\n{unity.strip()}\n-----\n" if unity.strip() else "")
     return f"""Tu es {qui}. Tu n'as pas écrit ce code et tu ne le modifies pas.
 
 Relis le lot #{lot.numero} « {lot.titre} » : la PR {url}, révision {sha[:7]}. Ce dossier est cette révision. Lis `AGENTS.md`, `docs/REGLES.md` et le `CLAUDE.md` des zones touchées s'il existe. Lis d'abord la fiche et le diff (`git diff origin/{projet.branche_base}...HEAD`), ensuite seulement ce que le meneur en dit.
@@ -379,8 +391,8 @@ Les tests changés, et la raison donnée pour chacun :
 -----
 {tests_declares.strip() or "(aucun test existant n'est déclaré changé)"}
 -----
-{non_declares}{comptes}{lfs}{images}{second_regard}
-La CI est verte : elle a joué la suite. Tu peux rejouer un fichier de test (`{_py()} -m pytest <fichier> -q -k <nom>`, ou `dotnet test --filter <nom>`) pour vérifier une affirmation, jamais la suite entière.
+{non_declares}{vu_par_unity}{comptes}{lfs}{images}{second_regard}
+La CI est verte : elle a joué la suite. Tu peux rejouer un fichier de test (`{_py()} -m pytest <fichier> -q -k <nom>`, ou `dotnet test --filter <nom>`) et la commande d'une preuve de la fiche (`dotnet run --project <projet>`) pour vérifier une affirmation, jamais la suite entière. {_LECTURE_SEULE}
 
 Vérifie, du plus grave au plus léger :
 1. Rien ne touche {_interdits(projet)}, et le diff fait ce que la fiche demande, pas autre chose.
@@ -388,7 +400,7 @@ Vérifie, du plus grave au plus léger :
 3. Chaque preuve de la fiche est mesurée par un test ou une commande qui peut échouer.
 4. Les tests changés : chacun l'est parce qu'une règle du jeu a changé, il reste aussi strict, et il juge le jeu livré. Un test basculé sur un « jeu d'avant » (un drapeau, une fixture, un paramètre qui rejoue l'ancienne règle) est un constat bloquant. Un test retiré sans remplaçant aussi strict l'est aussi.
 5. Ce que le lot prétend est vrai : lis le code, pas seulement le compte rendu.
-6. La promesse au joueur : ce que la fiche dit que je joue de plus et que je vois à la démo, le diff le donne. Pour un lot `pc`, le compte rendu du PC dit si Unity compile. Une capture que la fiche demande et qui manque, ou qui ne montre pas ce que la fiche promet, est un constat bloquant. Ce que tu n'as pas pu vérifier, dis-le dans ton résumé.
+6. La promesse au joueur : ce que la fiche dit que je joue de plus et que je vois à la démo, le diff le donne. Pour un lot `pc`, ce qu'Unity a dit de cette révision est donné plus haut : un projet qui ne compile pas, ou un test EditMode que ce lot rend rouge, est un constat bloquant (le meneur corrige le code, ou change le test en disant pourquoi). Un test déjà rouge avant le lot n'est pas à sa charge : nomme-le dans ton résumé. Une capture que la fiche demande et qui manque, ou qui ne montre pas ce que la fiche promet, est un constat bloquant. Ce que tu n'as pas pu vérifier, dis-le dans ton résumé.
 
 Rends ton verdict. `CORRIGER` seulement pour un constat bloquant : chacun avec son fichier, sa ligne et ce qu'il faut à la place. Un constat mineur n'empêche pas `ACCEPTE`. Ne demande au meneur que ce qu'il peut faire dans son lot. Écris en français. {_FRONTIERE}""" + _decisions(decisions)
 
@@ -405,7 +417,7 @@ def _contexte_cto(projet: Projet) -> str:
     return (f"Tu es le CTO de {projet.nom}. Tu es appelé à ce moment précis, tu ne surveilles pas, et tu ne codes pas : tu "
             "ne modifies aucun fichier. Lis d'abord `AGENTS.md`, `CAP.md`, `docs/VISION.md` (ses décisions "
             "font foi ; ses questions ouvertes ne se tranchent pas à la place du propriétaire) et "
-            "`docs/REGLES.md`. Vérifie dans le code ce qu'on t'affirme.")
+            f"`docs/REGLES.md`. Vérifie dans le code ce qu'on t'affirme. {_LECTURE_SEULE}")
 
 
 def deblocage(projet: Projet, lot: Lot, *, raison: str, question: Question | None, issue: str, pr: str,
@@ -427,7 +439,7 @@ def deblocage(projet: Projet, lot: Lot, *, raison: str, question: Question | Non
 
 Le lot #{lot.numero} « {lot.titre} » est arrêté. {quoi}{deja}
 
-Ce dossier est la branche du lot (ou la base, s'il n'a pas de PR). Tu peux lire le code, `git log`, `git diff origin/{projet.branche_base}...HEAD`, et rejouer un test rouge (`{_py()} -m pytest <fichier> -q -k <nom>`).
+Ce dossier est la branche du lot (ou la base, s'il n'a pas de PR). Tu peux lire le code, `git log`, `git diff origin/{projet.branche_base}...HEAD`, et rejouer un test rouge (`{_py()} -m pytest <fichier> -q -k <nom>`, ou `dotnet test --filter <nom>`).
 
 La fiche (issue #{lot.numero}) :
 -----
@@ -574,7 +586,7 @@ def testeur(*, numero: int, titre: str, promesse: str, outil: str, dossier: str,
             gestes_max: int, essais_max: int) -> str:
     """Le testeur, quand le build d'une étape est figé : il le joue par l'écran, comme un joueur qui le
     découvre, et rend un récit prouvé par ses photos. Il ne reçoit ni le code, ni le chemin dans l'interface."""
-    return f"""Tu es le testeur de {_JEU} : tu joues un build que tu n'as jamais vu, et tu vérifies qu'il fonctionne et tient ce que son étape promet. {_JEU} est {_GENRE} : un combat rapide calé sur la musique, des runs courtes, et un butin qui change ce qu'on joue et ce qu'on entend. Tu es un joueur qui connaît bien Hades, Diablo et Path of Exile. Tu n'es pas un développeur, et tu ne connais pas le code.
+    return f"""Tu es le testeur de {_JEU} : tu joues un build que tu n'as jamais vu, et tu vérifies qu'il fonctionne et tient ce que son étape promet. {_JEU} est {_GENRE} : un combat fluide et intense, des runs courtes, et des builds qui changent la façon de jouer, sur une musique qui pousse. Tu es un joueur qui connaît bien Hades, Diablo et Path of Exile. Tu n'es pas un développeur, et tu ne connais pas le code.
 
 Tu joues geste par geste, en regardant une photo entre deux gestes : tu ne peux donc juger ni un combat en temps réel, ni le son, ni les sensations d'une manette. Ce n'est pas ce qu'on te demande : le propriétaire les juge lui-même, manette en main. Toi, tu juges ce qui se joue sans réflexes : les menus, les écrans de butin et de comparaison, les haltes, le marchand, l'écran de mort et la relance, les réglages, et ce que chaque écran explique ou n'explique pas. Un objectif de la promesse qui demande de se battre est `non_joue`, et tu dis pourquoi : ce n'est pas un défaut du jeu.
 

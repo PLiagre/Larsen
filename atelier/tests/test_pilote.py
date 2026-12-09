@@ -453,6 +453,48 @@ def test_le_relecteur_recoit_les_captures_du_lot_rangees_dans_son_dossier(projet
     assert "lot-10-perdue.png (introuvable sur la branche)" in consigne and "tu ne les as pas vues" in consigne
 
 
+def _lot_pc_a_relire(gh, *, unity, sha="b" * 40):
+    """Un lot du PC dont le plan est fini, CI verte : sa PR #50 porte un long compte rendu, puis le verdict d'Unity."""
+    gh.ajouter_issue(10, "La caserne", ("lot", "en-cours", "ville", "pc"), corps=FICHE)
+    plan = lots.marque(role="chef", etat=lots.PLAN, etapes=1, detail=ETAPES[:1], machine="pc")
+    bavard = "Ce que j'ai fait, ligne par ligne. " * 400
+    etape = f"🤖 **chef** — étape 1 : faite.\n\n{bavard}\n\n" + lots.marque(
+        role="chef", etat=lots.ETAPE, etape=1, fini=True, machine="pc", sha=sha, **unity)
+    gh.ajouter_pr(50, "lot/10-la-caserne", sha=sha, ci="vert", commentaires=(plan, etape))
+
+
+def test_le_relecteur_d_un_lot_pc_recoit_le_verdict_d_unity_meme_apres_un_long_compte_rendu(projet, gh, depot, tmp_path):
+    """Le défaut payé : la note d'Unity suivait les comptes rendus du meneur, coupés à leur début. Le relecteur
+    acceptait des lots aux tests EditMode rouges en écrivant qu'il ne savait pas si Unity compilait."""
+    gh.ajouter_pr(40, "lot/8-le-marche", etat="MERGED", commentaires=(lots.marque(
+        role="chef", etat=lots.ETAPE, etape=3, fini=True, sha="c" * 40, unity="rouge", joues=38,
+        rates=["Larsen.Tests.MarcheTests.LEtalEstOuvert"]),))
+    gh.prs_[40]["mergedAt"] = "2026-11-15T10:00:00Z"
+    _lot_pc_a_relire(gh, unity={"unity": "rouge", "joues": 40, "rates": [
+        "Larsen.Tests.MarcheTests.LEtalEstOuvert", "Larsen.Tests.CaserneTests.LaPorteSOuvre"]})
+    agents = Agents(ACCEPTE)
+    piloter(projet, gh, depot, agents, tmp_path).tour()
+    consigne = agents.appels[0]["consigne"]
+    assert "Ce qu'Unity a dit de cette révision" in consigne and "ROUGE : 2 test(s) EditMode en échec sur 40" in consigne
+    depuis, avant = consigne.index("Rouges depuis ce lot"), consigne.index("Déjà rouges avant ce lot")
+    assert depuis < consigne.index("`Larsen.Tests.CaserneTests.LaPorteSOuvre`") < avant
+    assert avant < consigne.index("`Larsen.Tests.MarcheTests.LEtalEstOuvert`")
+    assert "un test EditMode que ce lot rend rouge, est un constat bloquant" in consigne
+
+
+def test_le_relecteur_sait_quand_unity_n_a_pas_regarde_la_revision(projet, gh, depot, tmp_path):
+    _lot_pc_a_relire(gh, unity={})
+    agents = Agents(ACCEPTE)
+    piloter(projet, gh, depot, agents, tmp_path).tour()
+    assert "Unity n'a pas regardé cette révision sur le PC" in agents.appels[0]["consigne"]
+
+
+def test_un_lot_du_vps_ne_parle_pas_d_unity_a_son_relecteur(projet, gh, depot, tmp_path):
+    _, agents, _ = _jusqu_a_la_relecture(projet, gh, depot, tmp_path, ACCEPTE)
+    piloter(projet, gh, depot, agents, tmp_path).tour()
+    assert "Ce qu'Unity a dit" not in agents.appels[-1]["consigne"]
+
+
 def test_une_ci_rouge_est_resumee_par_le_lecteur_puis_corrigee_dans_la_session(projet, gh, depot, tmp_path):
     resume = {"sortie": {"resume": "Un test de la levée est rouge.", "echecs": [
         {"travail": "sim (2)", "test": "test_levee", "erreur": "AssertionError: 12 != 10",

@@ -113,6 +113,11 @@ def integrer_asset_studio(chantier: Path, slot: str, chemins: list[str], sortie:
     return False, detail or f"Unity a échoué pendant l'intégration Studio (code {code})"
 
 
+# Au plus tant de tests en échec nommés dans la note et dans la marque d'un
+# passage : au-delà, le compte suffit à dire que la révision est cassée.
+TESTS_NOMMES = 60
+
+
 def jouer_les_tests(chantier: Path, sortie: Path, *, delai: int = 1800,
                     filtre: str = "") -> tuple[int, int, str]:
     """Les tests EditMode du projet : (cas joués, cas en échec, ce qui a
@@ -133,7 +138,7 @@ def jouer_les_tests(chantier: Path, sortie: Path, *, delai: int = 1800,
     joues, echecs = int(racine.get("testcasecount") or 0), int(racine.get("failed") or 0)
     rates = [cas.get("fullname") or cas.get("name") or "?" for cas in racine.iter("test-case")
              if cas.get("result") == "Failed"]
-    return joues, echecs, "\n".join(rates[:20])
+    return joues, echecs, "\n".join(rates[:TESTS_NOMMES])
 
 
 def compiler_et_photographier(chantier: Path, sortie: Path, *, delai: int = 1800,
@@ -170,7 +175,9 @@ def regarder_avec_unity(chantier: Path, numero: int, sha: str, date: str, *, tes
             return Photos(note=f"⚠️ **Unity** n'a pas tourné sur le PC : {e}", marque={"unity": "absent"})
         if joues == 0 or echecs:
             quoi = "n'a joué aucun test EditMode" if joues == 0 else f"{echecs} test(s) EditMode en échec sur {joues}"
-            return Photos(marque={"unity": "rouge"},
+            # La marque nomme les tests rouges : c'est d'elle que le lot suivant
+            # saura lesquels l'étaient déjà avant lui.
+            return Photos(marque={"unity": "rouge", "joues": joues, "rates": rates.splitlines() if joues else []},
                           note=f"⚠️ **Unity**, sur le PC : {quoi}.\n\n```\n{rates}\n```")
         try:
             ok, images, fin = unity(chantier, Path(tmp) / "captures", scenario=scenario)

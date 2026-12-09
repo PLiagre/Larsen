@@ -346,6 +346,61 @@ def etapes_faites(liste: list[dict]) -> set[int]:
             and m.get("fini") and m.get("etape")}
 
 
+def verdict_unity(liste: list[dict], tete: str) -> dict | None:
+    """Ce qu'Unity a dit de la révision `tete` sur le PC : la dernière marque
+    d'un meneur qui porte son verdict. None si cette révision n'a pas été
+    regardée (un lot du VPS, ou une révision poussée après le regard)."""
+    for m in reversed(liste):
+        if m.get("role") in ROLES_MENEURS and m.get("unity"):
+            return m if m.get("sha") == tete else None
+    return None
+
+
+def rouges_avant(fusions: list[dict]) -> list[str] | None:
+    """Les tests EditMode déjà rouges avant un lot : ceux que nomme le
+    dernier lot fusionné qu'Unity a regardé (`fusions`, du plus récent au
+    plus ancien). Une liste vide est une mesure : il était vert. None : on ne
+    sait pas (aucun lot regardé, ou sa marque ne nomme pas ses tests)."""
+    for pr in fusions:
+        for m in reversed(marques(pr.get("comments") or [])):
+            if m.get("role") in ROLES_MENEURS and m.get("unity") in ("vert", "rouge"):
+                if m["unity"] == "vert":
+                    return []
+                return [str(n) for n in m["rates"]] if isinstance(m.get("rates"), list) and m.get("joues") else None
+    return None
+
+
+def unity_dit(verdict: dict | None, avant: list[str] | None) -> str:
+    """Le verdict d'Unity sur une révision, en clair pour celui qui la relit :
+    ce qui est rouge, et ce qui l'était déjà avant le lot quand on le sait."""
+    if verdict is None:
+        return "Unity n'a pas regardé cette révision sur le PC : rien ne dit si le projet compile ni si ses tests passent."
+    etat = verdict.get("unity")
+    if etat == "vert":
+        return "Le projet compile et ses tests EditMode sont verts sur cette révision."
+    if etat != "rouge":
+        return "Unity n'a pas tourné sur le PC pour cette révision : rien ne dit si le projet compile ni si ses tests passent."
+    rates = verdict.get("rates")
+    if not verdict.get("joues") or not isinstance(rates, list):
+        return ("ROUGE : Unity n'a joué aucun test EditMode sur cette révision, ou n'a pas nommé ceux qui échouent. "
+                "Le projet ne compile peut-être pas : le compte rendu du meneur porte ce qu'Unity a écrit.")
+
+    def liste_de(noms: list[str]) -> str:
+        return "".join(f"\n- `{n}`" for n in noms)
+
+    if avant is None:
+        return (f"ROUGE : {len(rates)} test(s) EditMode en échec sur {verdict['joues']}. La chaîne ne sait pas "
+                f"lesquels l'étaient déjà avant ce lot : juge-le sur le diff.{liste_de(rates)}")
+    neufs = [n for n in rates if n not in avant]
+    herites = [n for n in rates if n in avant]
+    dit = f"ROUGE : {len(rates)} test(s) EditMode en échec sur {verdict['joues']}."
+    if neufs:
+        dit += f"\nRouges depuis ce lot (ils ne l'étaient pas au dernier lot fusionné) :{liste_de(neufs)}"
+    if herites:
+        dit += f"\nDéjà rouges avant ce lot :{liste_de(herites)}"
+    return dit
+
+
 def _de_suite(passages: list[dict], etat: str) -> int:
     """Combien de passages de cet état se suivent, à la fin."""
     n = 0

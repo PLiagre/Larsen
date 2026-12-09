@@ -86,7 +86,9 @@ ne lit jamais le code.
 - **Les tests avant la poussée.** Chaque étape joue les tests de ce qu'elle
   touche, jamais la suite entière. Unity ne tourne que sur le PC : pour un
   lot `pc`, le passage du PC joue ses tests EditMode et photographie son
-  scénario de capture.
+  scénario de capture. Le relecteur n'a pas Unity : il reçoit le verdict du
+  PC en entier, avec les tests déjà rouges avant le lot, et un test que le
+  lot rend rouge est un constat bloquant.
 - **Les tests changés se disent**, avec la règle du jeu qui a changé.
 - **Le pilote fait les gestes** : commit, poussée, PR, commentaire,
   étiquette, fusion. Il retire tout changement d'un lot sur les chemins

@@ -191,14 +191,14 @@ def test_des_tests_editmode_rouges_sont_dits_dans_le_compte_rendu(projet, gh, de
 # ----------------------------------------------------- ce qu'Unity voit
 def test_zero_test_joue_est_rouge(tmp_path):
     vu = _regarder(tmp_path, tests=lambda chantier, sortie: (0, 0, "error CS0103: le nom n'existe pas"))
-    assert vu.marque == {"unity": "rouge"} and vu.urls == []
+    assert vu.marque == {"unity": "rouge", "joues": 0, "rates": []} and vu.urls == []
     assert "n'a joué aucun test EditMode" in vu.note and "error CS0103" in vu.note
 
 
 def test_un_test_en_echec_est_rouge_avec_son_nom(tmp_path):
     unity = FauxUnity()
     vu = _regarder(tmp_path, tests=lambda chantier, sortie: (3, 1, "A.B"), unity=unity)
-    assert vu.marque == {"unity": "rouge"} and unity.scenarios == []
+    assert vu.marque == {"unity": "rouge", "joues": 3, "rates": ["A.B"]} and unity.scenarios == []
     assert "1 test(s) EditMode en échec sur 3" in vu.note and "A.B" in vu.note
 
 
