@@ -198,6 +198,10 @@ class FauxGitHub(GitHub):
     def prs_ouvertes(self):
         return [p for p in self.prs_.values() if p["state"] == "OPEN"]
 
+    def dernieres_fusions(self, prefixe, combien=6):
+        fusionnees = [p for p in self.prs_.values() if p.get("mergedAt") and p["headRefName"].startswith(prefixe)]
+        return sorted(fusionnees, key=lambda p: p["mergedAt"], reverse=True)
+
     def creer_pr(self, branche, base, titre, corps, *, brouillon=True):
         # Comme le vrai : une branche n'a qu'une PR ouverte.
         if any(p["headRefName"] == branche and p["state"] == "OPEN" for p in self.prs_.values()):

@@ -1059,6 +1059,19 @@ class Pilote:
             lots.sans_marque(c.get("body") or "") for c in pr.get("comments") or []
             if any(m.get("role") in ROLES_MENEURS and m.get("etat") in (lots.ETAPE, lots.CORRECTION, lots.REPONSE)
                    for m in lots.marques([c])))
+        # Un lot du PC : ce qu'Unity a dit de cette révision, et ce qui était
+        # déjà rouge avant lui. Le relecteur n'a pas Unity ; sans cela il
+        # accepte un lot dont il ne sait pas s'il compile.
+        unity = ""
+        if lot.machine == "pc":
+            vu = lots.verdict_unity(liste, tete)
+            avant = None
+            if vu is not None and vu.get("unity") == "rouge":
+                try:
+                    avant = lots.rouges_avant(self.gh.dernieres_fusions(self.projet.prefixe_branche))
+                except GitHubErreur as e:
+                    self.noter(lot.numero, "erreur", f"tests déjà rouges avant le lot non lus : {e}")
+            unity = lots.unity_dit(vu, avant)
         lisibles, illisibles = self._lfs_du_lot(chemin, fichiers)
         images, sans_image = captures.rendre_lisibles(
             chemin, captures.du_lot(pr.get("comments") or [], self.gh.depot), self.lire_capture)
@@ -1070,7 +1083,7 @@ class Pilote:
             tests_non_declares=tuple(f for f in modifies if f not in declares), rapports=rapports,
             lfs_lisibles=tuple(lisibles), lfs_illisibles=tuple(illisibles), decisions=decisions, cto=role == CTO,
             captures_lisibles=tuple(images), captures_illisibles=tuple(sans_image), coeur=du_coeur,
-            deja_relu=deja_relu)
+            deja_relu=deja_relu, unity=unity)
         # Une relecture coupée par son délai ne rend rien et repart de zéro :
         # le relecteur sait donc le temps qu'il a, et qu'il a déjà été perdu une fois.
         minutes = self.projet.delai(role) // 60
