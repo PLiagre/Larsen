@@ -3,7 +3,7 @@
 Exécute sur le PC Windows (où vivent Blender 5.2, Git LFS, GPU, Unity 6 et les
 packs `Vendor`) la recette préparée par Neon sur le VPS :
 1. prépare le worktree persistant `.atelier/chantiers/asset-pc` sur la branche
-   `asset/<n>-<slug>` ;
+   `asset/<n>-<slug>` et y reprend la base, registres partagés compris ;
 2. exécute `outils.assets.executer.executer_recette(...)` (Blender, audio,
    `outils/decouper.py`, ou connecteur abonné configuré) et contrôle le dépôt ;
 3. si l'asset cible `unity/Assets/`, lance `Larsen.IntegrationStudio.Integrer`
@@ -57,6 +57,24 @@ def _scenario_capture_studio(slot: str) -> str:
     return ""
 
 
+def _reprendre_la_base(depot: Depot, chemin: Path) -> list[str]:
+    """Fusionne la base dans la branche avant que la recette y soit rejouée :
+    un asset validé à côté d'un autre ne peut entrer qu'à jour de la base. Un
+    conflit limité aux registres se résout seul : ils sont pris tels que la
+    base les porte, et la recette y récrit l'entrée de l'asset, dans la même
+    poussée. Tout autre conflit annule la fusion et laisse la branche comme
+    elle était. Rend les fichiers restés en conflit."""
+    conflits = depot.fusionner_base(chemin)
+    if conflits and set(conflits) <= set(studio.REGISTRES):
+        # Pendant la fusion de la base dans la branche, « theirs » est la base.
+        depot.git("checkout", "--theirs", "--", *conflits, cwd=chemin)
+        depot.conclure_fusion(chemin)
+        return []
+    if conflits:
+        depot.git_code("merge", "--abort", cwd=chemin)
+    return conflits
+
+
 def _appeler_tests_unity(tests_unity, chemin: Path, dossier: Path, filtre: str) -> tuple[int, int, str]:
     """Passe `filtre` à `tests_unity` s'il l'accepte, sans casser les doublures à 2 arguments."""
     try:
@@ -106,6 +124,7 @@ def travailler(projet: Projet, gh: GitHub, depot: Depot, *, issue: int, recette:
 
         depot.fetch()
         chemin = depot.preparer(chantier, branche)
+        base_en_conflit = _reprendre_la_base(depot, chemin)
         if vendor is not None:
             pc.lier_vendor(chemin, vendor)
 
@@ -228,7 +247,9 @@ def travailler(projet: Projet, gh: GitHub, depot: Depot, *, issue: int, recette:
             gh.pr_prete(numero_pr)
 
         bloc_images = "\n".join(f"![{Path(u).name}]({u})" for u in urls_apercus)
-        bloc_notes = "\n".join([*(f"- {n}" for n in res.notes), *notes_unity])
+        note_base = ([f"- **Base** : ⚠️ `{projet.branche_base}` n'a pas été reprise, conflit sur "
+                      + ", ".join(f"`{f}`" for f in base_en_conflit[:8]) + "."] if base_en_conflit else [])
+        bloc_notes = "\n".join([*(f"- {n}" for n in res.notes), *notes_unity, *note_base])
         bloc_fichiers = "\n".join(f"- `{f}`" for f in res.fichiers_livres)
         prov_path = chemin / "assets" / "provenance.json"
         resume_steam = prov_mod.rapport_steam(prov_path) if prov_path.is_file() else ""

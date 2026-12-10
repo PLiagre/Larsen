@@ -150,6 +150,10 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   propriétaire, ou a échoué deux fois à décider (`lots.attend_la_demo`) :
   lui et les lots qui l'attendent (`lots.retenus_par`) ne retiennent plus la
   démo. Un échec du CTO ne vaut pas décision : il est rappelé.
+- **Une fusion automatique armée vaut pour toute révision poussée ensuite**,
+  pas pour la seule révision jugée : avant de laisser changer la révision
+  d'un asset validé, le Studio la retire (`github.desarmer_fusion`) et ne la
+  réarme que sur un verdict qui vaut pour la nouvelle.
 - **La branche `journal` se pousse après un `fetch`** : sans lui, une image
   publiée entre-temps par l'autre machine fait refuser la poussée.
 - **Windows compte les gestes du testeur comme des entrées** : sans la

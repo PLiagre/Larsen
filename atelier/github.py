@@ -290,6 +290,12 @@ class GitHub:
                 raise
             self.gh("pr", "merge", str(numero), "-R", self.depot, "--squash", *garde)
 
+    def desarmer_fusion(self, numero: int) -> None:
+        """Retire la fusion automatique d'une PR. GitHub ne la garde pas pour
+        la révision jugée seulement : armée, elle fait entrer toute révision
+        poussée ensuite dès que ses contrôles sont verts."""
+        self.gh("pr", "merge", str(numero), "-R", self.depot, "--disable-auto")
+
     def fermer_pr(self, numero: int, commentaire: str) -> None:
         self.gh("pr", "close", str(numero), "-R", self.depot, "--comment", commentaire)
 
