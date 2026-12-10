@@ -14,3 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   margeDuSautDePose: 1.5
   imagesParSecondeDeLaMesure: 60
+  heros: heros-essai

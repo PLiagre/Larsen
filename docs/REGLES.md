@@ -2304,9 +2304,13 @@ leur import.
 
 ### Le squelette
 
-Tout fichier du dossier est importé avec un squelette humanoïde, son avatar
-tiré de son propre squelette, sans caméra ni lumière. Un modèle est refusé, avec
-son nom et sa raison :
+Tout fichier du dossier est importé avec un squelette humanoïde, sans caméra ni
+lumière. Le corps tire son avatar de son propre squelette ; chaque animation
+reprend l'avatar du corps de son dossier (`ImportDesModeles`). Un fichier qui
+n'a que le squelette en tirerait un avatar qui ne s'accorde pas à celui du
+corps : rejouée sur le corps, l'animation tournerait la main de travers sur son
+avant-bras, et la lame qu'elle tient ne pointerait plus où l'animation la met.
+Un modèle est refusé, avec son nom et sa raison :
 
 - **aucun squelette** : ni rendu pesé sur des os, ni os dans ce que son import
   décrit. Rien d'autre n'est alors jugé ;
@@ -2314,6 +2318,8 @@ son nom et sa raison :
   (`HumanTrait.RequiredBone`) que l'avatar ne relie pas à un os du modèle est
   nommé (« il manque les os exigés d'un humanoïde : LeftLowerLeg ») ;
 - **un avatar qui n'est pas un humanoïde valide**, ou pas d'avatar du tout ;
+- **une animation qui ne porte pas l'avatar de son corps** (« son avatar n'est
+  pas celui du corps (heros-essai.fbx) ») ;
 - **un corps sans rendu pesé** sur son squelette ;
 - **un rendu qui ne porte pas la matière à contours**, nommé avec sa matière.
 
@@ -2327,9 +2333,11 @@ Le relevé se lit sur le PC :
 & $unity -batchmode -projectPath unity -executeMethod Larsen.ControleDesModeles.Controler -larsenReleve $releve -logFile $journal
 ```
 
-Il écrit une ligne par dossier de `Modeles/` (« temoin : accepté »), puis celle
-du héros actuel, et sort 0 quand tous les dossiers sont acceptés, 1 sinon (ou
-sans aucun dossier), 2 s'il n'a pas pu écrire le relevé.
+Il écrit une ligne par dossier de `Modeles/` (« temoin : accepté »), une ligne
+de refus si le dossier du héros manque (« heros-essai : refusé, aucun
+dossier »), puis celle du héros actuel. Il sort 0 quand tous les dossiers sont
+acceptés et que le dossier du héros est là, 1 sinon (ou sans aucun dossier),
+2 s'il n'a pas pu écrire le relevé.
 
 ### Le témoin
 
@@ -2349,6 +2357,83 @@ Sa provenance dit Blender, aucune formule (un logiciel libre) et sa date.
 
 Le témoin n'entre jamais dans une scène du build : un test vérifie qu'aucune
 d'elles ne dépend d'un fichier de `Modeles/`.
+
+### Les gestes d'un héros
+
+Le dossier du personnage que le héros portera porte neuf animations, une par
+fichier `<nom>@<geste>.fbx` : `repos`, `course`, `attaque`, `speciale`,
+`ultime`, `dash`, `parade`, `coup-recu`, `chute`. Chacune se joue sur place : la
+racine ne se déplace pas.
+
+Un fichier de calage, `calage.txt`, dit ce que le fichier d'une animation ne dit
+pas. Il s'écrit comme `provenance.txt` : une ligne `geste : valeur` par geste,
+`#` ouvre un commentaire. La valeur dit `boucle` ou `une fois`, puis, séparés par
+`;`, `cycle <mètres> m`, `coup <début> <fin>` ou `garde <levée> <relâchée>`, en
+secondes de l'animation, avec la virgule ou le point pour les décimales :
+
+- `repos` et `course` bouclent, et eux seuls ;
+- `course` dit les mètres parcourus en un cycle ;
+- `attaque`, `speciale` et `ultime` disent leur coup, `parade` sa garde ;
+  aucun autre geste n'a de repère.
+
+Le champ `heros` de `unity/Assets/Larsen/Modeles/ReglagesDesModeles.asset` nomme
+ce dossier ; il vaut « heros-essai ». Un autre dossier, comme le témoin, n'a pas
+à porter ces gestes. Le dossier nommé par `heros` est refusé :
+
+- **un geste manque**, chacun nommé (« il manque les gestes du héros :
+  parade ») ;
+- **pas de calage** (« aucun calage (calage.txt) : les boucles, la course et les
+  repères des coups ne sont pas dits ») ;
+- **le calage ne dit pas un geste** (« le calage ne dit rien de « parade » »),
+  le dit deux fois, ou a une partie illisible ;
+- **une boucle mal dite** (« repos » doit boucler, « attaque » ne boucle pas),
+  le cycle de `course` absent, un repère manquant ou en trop ;
+- **un repère sort de son animation**, ou une fin ne vient pas après son début ;
+- **une boucle saute** au-delà de `margeDuSautDePose` (« Le saut de pose »), ou
+  **une animation est immobile**. Une animation qui ne boucle pas n'a que son
+  mouvement à prouver : aucun os ne tourne d'une pose à la suivante, et elle est
+  refusée.
+
+Si le dossier nommé par `heros` manque, le relevé du contrôle le dit (« Le
+squelette ») et sort 1.
+
+Le corps d'essai, `Modeles/heros-essai/`, est fabriqué par sa recette Blender,
+sur le PC :
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup --python unity\Assets\Larsen\Modeles\heros-essai\recette.py
+```
+
+Elle fabrique le squelette du témoin, des volumes simples, une lame d'environ
+0,9 m pesée tout entière sur la main droite, et deux matières : « HerosEssai »,
+un bleu d'acier sombre, et « Lame », un acier clair. Aucune ne prend la couleur
+du danger. Rejouée, elle réécrit les mêmes octets. Sa provenance dit Blender,
+aucune formule et sa date.
+
+Les animations sont écrites à 60 images par seconde, aux durées de
+`ReglagesDuHeros.asset` arrondies à l'image : `repos` 120 images (2 s),
+`course` 30 (0,5 s, pour 3,5 m), `attaque` 24 (0,4 s), `speciale` 43
+(≈ 0,717 s), `ultime` 37 (≈ 0,617 s), `dash` 11 (≈ 0,183 s), `parade` 39
+(0,65 s), `coup-recu` 12 (0,2 s), `chute` 24 (0,4 s, sa dernière pose se tient).
+Ce sont des chiffres de départ, et les animations sont faites par script : elles
+prouvent le chemin et le calage, pas le niveau d'un jeu vendu. Aucune scène du
+build ne dépend de ce dossier.
+
+Le calage livré, que ce tableau garde égal à `calage.txt`. Pour la parade,
+« début » et « fin » sont l'instant où la garde est levée et celui où elle se
+relâche.
+
+| geste | nom | boucle | cycle | début | fin |
+|---|---|---|---|---|---|
+| repos | `repos` | oui | — | — | — |
+| course | `course` | oui | 3,5 m | — | — |
+| attaque | `attaque` | non | — | 0,08 s | 0,18 s |
+| spéciale | `speciale` | non | — | 0,25 s | 0,37 s |
+| ultime | `ultime` | non | — | 0,2 s | 0,32 s |
+| dash | `dash` | non | — | — | — |
+| parade | `parade` | non | — | 0,06 s | 0,4 s |
+| coup reçu | `coup-recu` | non | — | — | — |
+| chute | `chute` | non | — | — | — |
 
 ### Le rendu à contours
 
@@ -2397,6 +2482,14 @@ Le même instant donne donc la même pose à 30, 60 et 144 images par seconde.
 L'horloge audio, l'arrêt sur image et l'automate du héros pourront mener le
 lecteur sans qu'il retarde rien : c'est celui qui le mène qui choisit l'instant.
 
+Chaque animation d'un dossier de `Modeles/` est importée sur place : la hauteur,
+l'orientation et la place du corps restent dans la pose, prises de l'animation
+d'origine (`ImportDesModeles`). Sans cela, Unity en tire un mouvement de la
+racine que le lecteur ne joue pas : une chute flotterait à hauteur d'homme, un
+tour sur soi-même ne tournerait pas. Deux tests le gardent sur le corps d'essai :
+la chute finit le bassin à moins de 0,3 m du sol, et le coup de la spéciale fait
+tourner le bassin d'au moins 300°.
+
 ### Le saut de pose
 
 Une boucle ne saute pas quand elle repart. L'animation est lue à
@@ -2420,6 +2513,9 @@ et un test garde ce tableau égal à l'asset.
 |---|---|---|
 | marge du saut de pose | `margeDuSautDePose` | 1,5 fois la référence |
 | cadence de la mesure | `imagesParSecondeDeLaMesure` | 60 images par seconde |
+
+Le même asset porte aussi `heros`, le nom du dossier du héros (« Les gestes d'un
+héros ») : un texte, qui n'est pas dans ce tableau.
 
 ### La cadence des modèles
 
