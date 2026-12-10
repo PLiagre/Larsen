@@ -68,9 +68,16 @@ GESTES_DU_PILOTE = (
     "Bash(git checkout:*)", "Bash(git switch:*)", "Bash(git rebase:*)",
     "Bash(git merge:*)", "Bash(gh:*)",
 )
-# Ce qu'un rôle en lecture seule peut lancer : lire, et rejouer un test.
-LECTURE = ("Read,Glob,Grep,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(ls:*),Bash(cat:*),"
-           "Bash(grep:*),Bash(head:*),Bash(wc:*),Bash(python3 -m pytest:*),Bash(py -m pytest:*)")
+# Ce qu'un rôle en lecture seule peut lancer : lire le dépôt et son histoire,
+# rejouer un test, et rejouer la commande d'une preuve du cœur. Rien de ce
+# qui est permis ici n'écrit hors des dossiers de construction : ni `sort`
+# ni `uniq` (ils écrivent un fichier), ni `find` (il efface), ni `git fetch`.
+LECTURES_DE_GIT = ("diff", "log", "show", "status", "ls-tree", "ls-files", "grep", "blame",
+                   "merge-base", "rev-parse", "rev-list", "cat-file")
+COMMANDES_DE_LECTURE = ("ls", "cat", "grep", "head", "tail", "wc",
+                        "python3 -m pytest", "py -m pytest", "dotnet test", "dotnet run")
+LECTURE = ",".join(("Read", "Glob", "Grep", *(f"Bash(git {verbe}:*)" for verbe in LECTURES_DE_GIT),
+                    *(f"Bash({commande}:*)" for commande in COMMANDES_DE_LECTURE)))
 # Ce qu'un rôle qui nomme ses outils (`Appel.outils`) n'a jamais : écrire,
 # chercher dans des fichiers, ouvrir le réseau, appeler un autre agent.
 HORS_DU_JEU = "Edit,Write,NotebookEdit,Agent,Bash,Glob,Grep,WebFetch,WebSearch"
@@ -107,6 +114,8 @@ CODES_INSTALLATION = (126, 127)
 CODE_COUPE = 124
 LIBELLES = {"quota": "quota épuisé", "auth": "session de l'abonnement expirée ou absente",
             "installation": "ne démarre pas", "appel": "refuse l'appel (option, effort ou réglage)"}
+# Le signe de chaque cause : la ligne qui le porte est celle qu'on cite.
+SIGNES = {"quota": _QUOTA, "auth": _AUTH, "appel": _APPEL}
 _SECRET = re.compile(r"\b(sk-[A-Za-z0-9_-]{8,}|AIza[A-Za-z0-9_-]{20,}|msy_[A-Za-z0-9_-]{8,}|[A-Za-z0-9_-]{40,})")
 
 
@@ -128,11 +137,17 @@ def cause_de_refus(code: int, texte: str) -> str | None:
     return None
 
 
-def derniere_ligne(texte: str, longueur: int = 160) -> str:
+def derniere_ligne(texte: str, longueur: int = 160, signe: re.Pattern | None = None) -> str:
     """La dernière ligne non vide d'une sortie, sans rien qui ressemble à un
-    jeton : c'est elle qui dit pourquoi un outil a refusé."""
+    jeton : c'est elle qui dit pourquoi un outil a refusé. Avec `signe`, la
+    dernière qui le porte dans la fin de la sortie : le harnais écrit parfois
+    un avertissement après son erreur, et c'est l'erreur qui dit l'heure où
+    un quota revient."""
     lignes = [l.strip() for l in texte.strip().splitlines() if l.strip()]
-    return _SECRET.sub("…", lignes[-1])[:longueur] if lignes else ""
+    if not lignes:
+        return ""
+    dite = next((l for l in reversed(lignes[-25:]) if signe and signe.search(l)), lignes[-1])
+    return _SECRET.sub("…", dite)[:longueur]
 
 
 class Introuvable(RuntimeError):
@@ -682,7 +697,7 @@ def invoquer(agent: Agent, appel: Appel, cwd: Path, delai: int, *,
         code = 1
     cause = cause_de_refus(code, f"{lecture.texte}\n{err}") if code != CODE_COUPE else None
     if cause:
-        pourquoi = derniere_ligne(f"{lecture.texte}\n{err}")
+        pourquoi = derniere_ligne(f"{lecture.texte}\n{err}", signe=SIGNES.get(cause))
         return Resultat(agent=None, code=code, attente=True, mesure=lecture.mesure,
                         raison=f"{agent} : {LIBELLES[cause]}" + (f" (« {pourquoi} »)" if pourquoi else ""))
     texte = lecture.texte if code == 0 else f"{lecture.texte}\n{err}".strip()

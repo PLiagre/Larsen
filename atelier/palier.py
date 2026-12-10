@@ -8,12 +8,16 @@ jalon, qui porte ses lots. C'est sur l'issue que tout se dit.
   CTO a reportés, et ceux qui les attendent, ne la retiennent pas), le PC en
   fige un build, et le testeur le joue par l'écran seul, comme un joueur qui
   le découvre (`testeur.py`). Son rapport est posé sur l'issue, avec son verdict.
+  Un build qui manque est relancé une fois ; s'il manque encore, ou si le PC
+  est en pause, la note part sans build et le dit.
 - **Le verdict rendu**, le CTO y pose la note de démo : quoi essayer, ce qui
   marche, ce qui manque, ce qu'il a décidé seul, ce que l'étape a coûté. Un
-  testeur qui n'a pas pu jouer ne retient pas la note : elle le dit.
+  testeur qui n'a pas pu jouer ne retient pas la note : elle le dit. Deux
+  passages sans récit prouvé, arrêtés en route compris, et elle part sans lui.
 - **Aussitôt la note posée**, le CTO propose la suite : l'étape suivante de
   `CAP.md` si le testeur dit l'étape tenue, ce qui la corrige s'il la dit non
-  tenue.
+  tenue. S'il ne rend rien, il est rappelé au tour suivant, puis d'heure en
+  heure : l'étape ne s'arrête jamais sur le propriétaire.
 - **La suite s'ouvre sans attendre le propriétaire** quand `atelier.toml`
   le règle ainsi (`[testeur] ouvre`), sinon sur son « oui ». Elle s'ouvre
   au tour qui suit la proposition, que le testeur ait joué ou non. Le
@@ -42,6 +46,7 @@ import time
 from . import agents as agents_mod
 from . import consignes, journal, lots
 from . import testeur as testeur_mod
+from .github import VARIABLE_CHAINE
 from .lots import Lot, marque
 from .projet import CTO, TESTEUR
 
@@ -57,13 +62,22 @@ HEURES_ATTENTE_TESTEUR = 0.25
 HEURES_SILENCE_TESTEUR = 3
 # Depuis son premier envoi : au-delà, la note de démo part sans son verdict.
 HEURES_SANS_TESTEUR = 6
-# Passages sans récit prouvé (coupé, sans photo) après lesquels on s'en passe.
+# Passages sans récit prouvé (coupé, sans photo, arrêté en route) après lesquels on s'en passe.
 ECHECS_DU_TESTEUR = 2
+# La marque du pilote sur l'issue de l'étape pour un build figé qui n'a pas été construit.
+BUILD_MANQUE = "build_manque"
+# Combien de fois le build figé est lancé avant que la note de démo parte sans lui.
+ESSAIS_DU_BUILD = 2
+# Les états du build figé où il n'y a rien à lancer sur le PC.
+SANS_BUILD = ("rate", "inacheve", "pause")
 # Ce qui vaut accord : un mot, seul ou en tête d'un commentaire court.
 _OUI = re.compile(r"^\W*(oui|ok|go|d'accord|valid[ée]e?s?|c'est bon|lance|vas-y)\b", re.I)
 ACCORD_MAX = 80
-# Combien de fois le CTO est rappelé seul quand il ne rend aucune proposition.
+# Combien de fois le CTO est appelé d'un tour sur l'autre quand il ne rend aucune proposition.
 ESSAIS_DE_PROPOSITION = 2
+# Ensuite, il est rappelé tant d'heures après son dernier échec, sans fin :
+# l'étape n'attend jamais que le propriétaire écrive pour repartir.
+HEURES_ENTRE_RAPPELS_DU_CTO = 1
 # La note de démo attend le build figé : au plus tant de secondes, en le
 # regardant à ce pas. Le tour de la démo (`crons/tour.sh`) laisse ce temps,
 # plus le délai du CTO.
@@ -182,10 +196,23 @@ def refus_de_suite(corps: str) -> int:
     return int(ouvertures[-1].get("refus") or 0) if ouvertures else 0
 
 
-def _rates(commentaires: list[dict], depuis: int) -> int:
-    """Combien de fois le CTO n'a rien rendu depuis le rang `depuis`."""
-    return sum(1 for c in commentaires[depuis + 1:] for m in lots.marques([c])
-               if m.get("role") == CTO and m.get("etat") in (lots.ECHEC, lots.COUPE))
+def _rates(commentaires: list[dict], depuis: int) -> list[dict]:
+    """Les appels où le CTO n'a rien rendu depuis le rang `depuis`, chacun
+    avec son instant : celui de sa marque, sinon celui de son commentaire."""
+    return [m | {"quand": m.get("quand") or c.get("createdAt") or ""}
+            for c in commentaires[depuis + 1:] for m in lots.marques([c])
+            if m.get("role") == CTO and m.get("etat") in (lots.ECHEC, lots.COUPE)]
+
+
+def cto_a_rappeler(rates: list[dict], maintenant: datetime) -> bool:
+    """Le CTO qui n'a pas rendu la suite est-il appelé à ce tour ? Tant qu'il
+    a échoué moins de `ESSAIS_DE_PROPOSITION` fois, oui ; ensuite,
+    `HEURES_ENTRE_RAPPELS_DU_CTO` après son dernier échec, sans fin. Un échec
+    dont l'instant ne se lit pas ne retient pas le rappel."""
+    if len(rates) < ESSAIS_DE_PROPOSITION:
+        return True
+    age = _heures(rates[-1], maintenant)
+    return age is None or age >= HEURES_ENTRE_RAPPELS_DU_CTO
 
 
 def reponse(pilote, palier, ouvertes: list[Lot], fermes: list[Lot]) -> bool:
@@ -202,10 +229,10 @@ def reponse(pilote, palier, ouvertes: list[Lot], fermes: list[Lot]) -> bool:
     if not siens:
         return False
     ecrits = [(commentaires[i].get("body") or "").strip() for i in siens]
-    # Un CTO qui n'a rien rendu deux fois depuis la dernière parole du
-    # propriétaire n'est pas rappelé : il le sera quand le propriétaire récrira.
+    # Un CTO qui n'a rien rendu depuis la dernière parole du propriétaire est
+    # rappelé sans qu'il récrive : au tour suivant, puis d'heure en heure.
     rates = _rates(commentaires, siens[-1])
-    if rates >= ESSAIS_DE_PROPOSITION:
+    if not cto_a_rappeler(rates, pilote.maintenant()):
         return False
     numero = lots.numero_de_palier(issue.titre) or (palier.numero if palier else 0)
     if proposition is not None and est_un_accord(ecrits[-1]):
@@ -220,7 +247,7 @@ def reponse(pilote, palier, ouvertes: list[Lot], fermes: list[Lot]) -> bool:
                                 a_revoir="\n".join(f"- {l}" for l in a_revoir), proposition=avant,
                                 remarques="\n\n".join(ecrits) if proposition else "",
                                 rapport_du_testeur=fil.rapport, verdict_du_testeur=_verdict(fil))
-    return _proposer(pilote, issue, numero, consigne, encore=rates + 1 < ESSAIS_DE_PROPOSITION)
+    return _proposer(pilote, issue, numero, consigne, encore=len(rates) + 1 < ESSAIS_DE_PROPOSITION)
 
 
 def sans_attendre(pilote, palier, ouvertes: list[Lot], fermes: list[Lot]) -> bool:
@@ -266,7 +293,7 @@ def d_avance(pilote, palier, ouvertes: list[Lot], fermes: list[Lot]) -> bool:
     if fil.rang_demo < 0 or fil.proposition is not None or fil.siens:
         return False
     rates = _rates(commentaires, fil.rang_demo)
-    if rates >= ESSAIS_DE_PROPOSITION:
+    if not cto_a_rappeler(rates, pilote.maintenant()):
         return False
     numero = lots.numero_de_palier(issue.titre) or (palier.numero if palier else 0)
     etat, a_revoir = etat_du_palier(pilote, numero, ouvertes, fermes)
@@ -279,7 +306,7 @@ def d_avance(pilote, palier, ouvertes: list[Lot], fermes: list[Lot]) -> bool:
                                 a_revoir="\n".join(f"- {l}" for l in a_revoir), d_avance=True,
                                 rapport_du_testeur=fil.rapport, verdict_du_testeur=verdict,
                                 refus_de_suite=refus if tranche else 0)
-    return _proposer(pilote, issue, numero, consigne, encore=rates + 1 < ESSAIS_DE_PROPOSITION, d_avance=True,
+    return _proposer(pilote, issue, numero, consigne, encore=len(rates) + 1 < ESSAIS_DE_PROPOSITION, d_avance=True,
                      verdict=verdict, tranche=tranche)
 
 
@@ -289,8 +316,9 @@ def _proposer(pilote, issue: Lot, numero: int, consigne: str, *, encore: bool, d
     le palier `numero + 1`. `verdict` : celui du testeur, quand la suite se
     propose d'avance en le connaissant ; « non tenue » en fait une correction,
     jamais dite atteinte, sauf quand le CTO `tranche` après trop de tours de
-    correction : il propose alors l'étape suivante. Vrai quand le CTO a été
-    appelé."""
+    correction : il propose alors l'étape suivante. `encore` : s'il ne rend
+    rien, il est rappelé au tour suivant ; sinon, après
+    `HEURES_ENTRE_RAPPELS_DU_CTO`. Vrai quand le CTO a été appelé."""
     appel = agents_mod.Appel(role=CTO, lecture_seule=True, consigne=consigne,
                              schema=consignes.schema_palier(pilote.projet), jours_max=pilote.projet.jours_max)
     res = pilote._invoquer(CTO, appel, pilote.projet.racine, lot=issue.numero)
@@ -301,11 +329,14 @@ def _proposer(pilote, issue: Lot, numero: int, consigne: str, *, encore: bool, d
     fiches = [f for f in (sortie or {}).get("fiches") or [] if isinstance(f, dict) and f.get("titre")]
     if not sortie or not fiches:
         raison = "coupé par son délai" if res.coupe else f"code {res.code}" if not res.reussi else "sans fiche"
+        dans = "une heure" if HEURES_ENTRE_RAPPELS_DU_CTO == 1 else f"{HEURES_ENTRE_RAPPELS_DU_CTO} heures"
+        # L'instant de l'échec entre dans sa marque : le rappel suivant s'y mesure.
         pilote.gh.commenter_issue(issue.numero, f"🤖 **CTO** ({res.agent or '—'}) n'a pas rendu le palier suivant "
                                                 f"({raison}). "
                                   + ("Le pilote le rappelle au tour suivant." if encore else
-                                     "Il ne sera pas rappelé seul : écris de nouveau ici pour le relancer.") + "\n\n"
-                                  + marque(**pilote._champs(CTO, res, etat=lots.COUPE if res.coupe else lots.ECHEC)))
+                                     f"Le pilote le rappelle dans {dans}, et tant qu'il n'a rien rendu.") + "\n\n"
+                                  + marque(**pilote._champs(CTO, res, etat=lots.COUPE if res.coupe else lots.ECHEC,
+                                                            quand=pilote.maintenant().isoformat(timespec="seconds"))))
         pilote.noter(issue.numero, "CTO en échec", f"le palier suivant : {raison}", str(res.agent or ""))
         return True
     sortie["fiches"] = fiches
@@ -415,8 +446,11 @@ def attendre_le_build(pilote, depuis: datetime) -> tuple[str, str]:
 
 
 def _heures(marque_: dict, maintenant: datetime) -> float | None:
+    """L'âge de la marque, en heures ; None quand son instant ne se lit pas.
+    GitHub écrit ses instants avec un « Z »."""
     try:
-        return (maintenant - datetime.fromisoformat(marque_.get("quand") or "")).total_seconds() / 3600
+        quand = datetime.fromisoformat((marque_.get("quand") or "").replace("Z", "+00:00"))
+        return (maintenant - quand).total_seconds() / 3600
     except (TypeError, ValueError):
         return None
 
@@ -425,18 +459,33 @@ def _heures(marque_: dict, maintenant: datetime) -> float | None:
 TESTEUR_EN_PAUSE = "le testeur est en pause"
 
 
+def _sans_recit(marque_: dict) -> bool:
+    """Ce passage du testeur a-t-il joué sans rendre un récit prouvé ? Un
+    échec, une coupure, ou une attente posée après des gestes : il s'est
+    arrêté en route. Une attente sans geste n'est pas un passage : il n'a pas
+    eu le bureau."""
+    if marque_.get("etat") in (lots.ECHEC, lots.COUPE):
+        return True
+    try:
+        return marque_.get("etat") == lots.ATTENTE and int(marque_.get("gestes") or 0) > 0
+    except (TypeError, ValueError):
+        return False
+
+
 def suite_du_testeur(siennes: list[dict], maintenant: datetime) -> tuple[str, str]:
     """Ce que le pilote fait d'un testeur déjà envoyé, d'après ses marques sur
     l'issue de l'étape : `attendre` (il joue, ou vient de dire qu'il attend le
     bureau), `renvoyer` (son attente a un quart d'heure, son envoi est resté
     sans réponse, son récit ne prouvait rien), ou `noter` : il a rendu son
-    verdict, ou il n'a pas pu jouer et la note de démo part sans lui. Avec la
+    verdict, ou il n'a pas pu jouer et la note de démo part sans lui. Un
+    passage arrêté après des gestes compte comme un passage sans récit :
+    `ECHECS_DU_TESTEUR` de ces passages, et il n'est plus renvoyé. Avec la
     décision, sa raison."""
     derniere = siennes[-1]
     if derniere.get("etat") == testeur_mod.JOUE:
         return "noter", ""
     raison = (derniere.get("raison") or "").strip()
-    echecs = sum(1 for m in siennes if m.get("etat") in (lots.ECHEC, lots.COUPE))
+    echecs = sum(1 for m in siennes if _sans_recit(m))
     if echecs >= ECHECS_DU_TESTEUR:
         return "noter", f"{echecs} passages sans récit prouvé" + (f" : {raison}" if raison else "")
     age = _heures(derniere, maintenant)
@@ -470,11 +519,20 @@ def envoyer_le_testeur(pilote, issue: Lot, numero: int, pourquoi: str = "") -> s
     return f"le testeur est envoyé au PC pour jouer {build}"
 
 
-def figer_le_build(pilote, issue: Lot, numero: int, publication: bool) -> tuple[str, str, str]:
+def build_a_refaire(etat_du_build: str, manques: int) -> bool:
+    """Le build figé qui vient de manquer est-il relancé au regard suivant ?
+    Oui tant qu'il n'a pas eu `ESSAIS_DU_BUILD` essais, `manques` étant ceux
+    d'avant celui-ci. Un PC en pause ne construira pas : rien n'est relancé,
+    la note part."""
+    return etat_du_build in ("rate", "inacheve") and manques + 1 < ESSAIS_DU_BUILD
+
+
+def figer_le_build(pilote, issue: Lot, numero: int, publication: bool, *, essai: int = 1) -> tuple[str, str, str]:
     """Le PC fige un build de l'étape, et le pilote attend qu'il soit
     construit. Rend son état (`construit`, `rate`, `inacheve`, `pause` ou
     `sans`), ce que la note doit en savoir, et ce qu'elle en dit en tête :
-    rien quand il est construit."""
+    rien quand il est construit. `essai` : le rang de ce lancement pour
+    l'étape."""
     build = f"palier-{numero}"
     if not pilote.gh.pc_actif():
         return "pause", "le PC est en pause : il n'a pas été construit", " (le PC est en pause : il n'a pas été construit)"
@@ -485,12 +543,13 @@ def figer_le_build(pilote, issue: Lot, numero: int, publication: bool) -> tuple[
     etat_du_build, adresse = attendre_le_build(pilote, lance)
     pilote.noter(issue.numero, "build figé", f"{build} : {etat_du_build}")
     ou = f" ({adresse})" if adresse else ""
+    fois = f", {essai} fois de suite" if essai > 1 else ""
+    attendu = f"⚠️ pas encore construit après {ATTENTE_DU_BUILD // 60} minutes d'attente{fois}"
     construit, en_tete = {
         "construit": (f"construit à l'instant{ou}", ""),
-        "rate": (f"⚠️ sa construction a échoué{ou} : le dossier porte un build plus ancien, ou rien",
-                 f" (⚠️ sa construction a échoué{' : ' + adresse if adresse else ''})"),
-        "inacheve": (f"⚠️ pas encore construit après {ATTENTE_DU_BUILD // 60} minutes d'attente{ou}",
-                     " (⚠️ pas encore construit quand cette note a été écrite)"),
+        "rate": (f"⚠️ sa construction a échoué{fois}{ou} : le dossier porte un build plus ancien, ou rien",
+                 f" (⚠️ sa construction a échoué{fois}{' : ' + adresse if adresse else ''})"),
+        "inacheve": (f"{attendu}{ou}", f" ({attendu})"),
     }[etat_du_build]
     return etat_du_build, construit, en_tete
 
@@ -512,7 +571,12 @@ def demo_si_videe(pilote, *, publication: bool = True) -> str:
     étape, à toute heure : son build est figé, le testeur est envoyé le
     jouer, et la note de démo part quand il a rendu son verdict, ou qu'il n'a
     pas pu jouer. Les lots sortis de l'étape y sont dits « arrêtés ». Chaque
-    regard fait le pas que les marques de l'issue disent venu."""
+    regard fait le pas que les marques de l'issue disent venu. Un build qui
+    manque est relancé au regard suivant, `ESSAIS_DU_BUILD` fois en tout ;
+    ensuite, ou quand le PC est en pause, la note part sans build. Chaîne en
+    pause, la démo ne fait rien."""
+    if not pilote.gh.chaine_active():
+        return f"RIEN — chaîne en pause ({VARIABLE_CHAINE} = non)"
     ouvertes = [Lot.de(i) for i in pilote.gh.issues("open")]
     fermes = [Lot.de(i) for i in pilote.gh.issues("closed")]
     issue = issue_du_palier(pilote.gh, ouvertes)
@@ -531,14 +595,25 @@ def demo_si_videe(pilote, *, publication: bool = True) -> str:
     siennes = testeur_mod.marques_du_testeur(commentaires)
     testeur_actif = pilote.gh.testeur_actif()
     if not siennes:
-        etat_du_build, construit, en_tete = figer_le_build(pilote, issue, numero, publication)
+        manques = sum(1 for m in lots.marques(commentaires) if m.get("role") == "pilote" and m.get("etat") == BUILD_MANQUE)
+        etat_du_build, construit, en_tete = figer_le_build(pilote, issue, numero, publication, essai=manques + 1)
         if etat_du_build == "construit" and not testeur_actif:
             return _noter(pilote, issue, numero, ouvertes, fermes, construit, en_tete, publication,
                           sans_testeur=TESTEUR_EN_PAUSE)
         if etat_du_build == "construit":
             return envoyer_le_testeur(pilote, issue, numero)
+        if build_a_refaire(etat_du_build, manques):
+            # L'essai manqué se compte par sa marque : le regard suivant relance le build.
+            build = f"palier-{numero}"
+            pilote.gh.commenter_issue(
+                issue.numero, f"🤖 **pilote** : le build figé `{build}` n'est pas construit{en_tete}. Il est relancé au "
+                              "prochain regard ; s'il manque encore, la note de démo part sans lui.\n\n"
+                              + marque(role="pilote", etat=BUILD_MANQUE, build=build, resultat=etat_du_build,
+                                       quand=pilote.maintenant().isoformat(timespec="seconds")))
+            return f"RIEN — le build figé {build} n'est pas construit{en_tete} : il est relancé au prochain regard"
         # Sans build, il n'y a rien à jouer : la note part, et dit pourquoi.
-        return _noter(pilote, issue, numero, ouvertes, fermes, construit, en_tete, publication)
+        return _noter(pilote, issue, numero, ouvertes, fermes, construit, en_tete, publication,
+                      sans_build=etat_du_build in SANS_BUILD)
     if not testeur_actif and siennes[-1].get("etat") != testeur_mod.JOUE:
         # Mis en pause pendant son passage : la note ne l'attend plus.
         return _noter(pilote, issue, numero, ouvertes, fermes, "construit", "", publication,
@@ -570,16 +645,19 @@ def demo(pilote, *, publication: bool = True) -> str:
     commentaires = pilote.gh.issue(issue.numero).get("comments") or []
     if any(m.get("etat") == DEMO and m.get("jour") == jour for m in lots.marques(commentaires)):
         return f"RIEN — la note de démo du {jour} est déjà posée"
-    _, construit, en_tete = figer_le_build(pilote, issue, numero, publication)
-    return _noter(pilote, issue, numero, ouvertes, fermes, construit, en_tete, publication)
+    etat_du_build, construit, en_tete = figer_le_build(pilote, issue, numero, publication)
+    return _noter(pilote, issue, numero, ouvertes, fermes, construit, en_tete, publication,
+                  sans_build=etat_du_build in SANS_BUILD)
 
 
 def _noter(pilote, issue: Lot, numero: int, ouvertes: list[Lot], fermes: list[Lot], construit: str, en_tete: str,
-           publication: bool, *, sans_testeur: str = "") -> str:
+           publication: bool, *, sans_testeur: str = "", sans_build: bool = False) -> str:
     """La note de démo du CTO sur l'issue de l'étape. `construit` et `en_tete`
     disent où en est le build figé ; `sans_testeur`, pourquoi le testeur n'a
     pas pu le jouer. S'il l'a joué, la note porte son verdict en tête, et le
-    CTO écrit en ayant lu son rapport."""
+    CTO écrit en ayant lu son rapport. `sans_build` : il n'a pas été
+    construit ; la note le dit, et ni elle ni les faits ne nomment un lanceur
+    qui n'existe pas."""
     jour = f"{pilote.maintenant():%Y-%m-%d}"
     fil = _fil(pilote.gh.issue(issue.numero).get("comments") or [], pilote.projet.proprietaire)
     etat, a_revoir = etat_du_palier(pilote, numero, ouvertes, fermes)
@@ -589,7 +667,8 @@ def _noter(pilote, issue: Lot, numero: int, ouvertes: list[Lot], fermes: list[Lo
         journal.mesures_des_lots(pilote.gh, pilote.projet, sorted({*(l.numero for l, _ in siens), *hors_lot})),
         {l.numero: l.titre for l, _ in siens} | hors_lot)
     build = f"palier-{numero}"
-    faits = (f"LE BUILD FIGÉ : D:\\Larsen\\builds\\{build} (lancer {build}\\Jouer.cmd) — {construit}\n\n"
+    du_build = "aucun à jouer" if sans_build else f"D:\\Larsen\\builds\\{build} (lancer {build}\\Jouer.cmd)"
+    faits = (f"LE BUILD FIGÉ : {du_build} — {construit}\n\n"
              f"LES LOTS DU PALIER :\n"
              f"{etat or '(aucun)'}\n\nÀ REVOIR À LA DÉMO :\n" + ("\n".join(f"- {l}" for l in a_revoir) or "(rien)")
              + f"\n\nCE QUE L'ÉTAPE A COÛTÉ :\n{couts}")
@@ -611,8 +690,8 @@ def _noter(pilote, issue: Lot, numero: int, ouvertes: list[Lot], fermes: list[Lo
     else:
         note = f"Le CTO n'a pas rendu sa note ({res.raison or f'code {res.code}'}). Les faits :\n\n```\n{faits}\n```"
         signature = "Écrit par le pilote, à partir des faits."
-    corps = (f"# La démo du palier {numero} — {titre}\n\nLe build figé : `D:\\Larsen\\builds\\{build}\\Jouer.cmd`"
-             f"{en_tete}\n\n{note}\n\n<sub>{signature}</sub>")
+    a_jouer = "Pas de build figé à jouer" if sans_build else f"Le build figé : `D:\\Larsen\\builds\\{build}\\Jouer.cmd`"
+    corps = f"# La démo du palier {numero} — {titre}\n\n{a_jouer}{en_tete}\n\n{note}\n\n<sub>{signature}</sub>"
     if publication:
         pilote.gh.commenter_issue(issue.numero, f"{corps}\n\n"
                                   + marque(**pilote._champs(CTO, res, etat=DEMO, jour=jour)))

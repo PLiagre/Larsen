@@ -16,6 +16,22 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   qui le donne.
 - **Personne ne répond (quota, session, outil qui ne démarre pas) : le lot
   attend**, sans essai compté. Ce n'est jamais un échec.
+- **Une panne passagère se rejoue ; une écriture, jamais à l'aveugle.** Un
+  `fetch`, une poussée ou une lecture de GitHub que le réseau ou une 502/504
+  fait tomber sont rejoués deux fois avant de se dire. Un commentaire n'est
+  reposé qu'après avoir relu qu'il n'y est pas ; rien d'autre ne s'écrit deux
+  fois. Une révision enregistrée dont la poussée est tombée reste dans son
+  chantier (`refs/worktree/a-pousser`) et repart au passage suivant : seule
+  celle que le pilote y a notée, jamais un commit fait par un agent.
+- **Une CI que GitHub n'a pas démarrée n'a rien dit** : un travail rouge
+  sans aucune étape (un paiement tombé, une panne du service). Le lot attend
+  sans essai compté ni blocage, master n'ouvre aucune réparation, et le run
+  est rejoué tous les quarts d'heure (`lots.jamais_partis`).
+- **Master se lit aussi sous Unity**, que la CI ne joue pas : sur le verdict
+  du dernier lot fusionné que le PC a regardé (`lots.unity_de_master`).
+  Rouge, il ouvre une réparation urgente, une par ensemble de tests en
+  échec (`lots.cle_du_rouge_d_unity`). Une réparation que le CTO a laissée
+  au propriétaire ne retient pas la suivante.
 - **Chaque appel laisse son coût et sa trace**, même coupé par son délai :
   la sortie de l'agent s'écrit dans un fichier au fil de l'eau
   (`~/.atelier/appels/`), et sa mesure entre dans la marque du commentaire
@@ -82,8 +98,8 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   `workflow_dispatch` (`lot-pc.yml`) ; le runner répond toujours sur la PR,
   par un compte rendu ou une attente, et une attente est renvoyée au bout
   d'un quart d'heure. La variable `PC_ACTIF = non` le met en pause sans que
-  ce soit une panne ; `CHAINE_ACTIVE = non` met tout le pilote en pause
-  (« RIEN — chaîne en pause »), `STUDIO_ACTIF = non` le studio, `TESTEUR_ACTIF = non` le testeur (la
+  ce soit une panne ; `CHAINE_ACTIVE = non` met tout le pilote et la démo en
+  pause (« RIEN — chaîne en pause »), `STUDIO_ACTIF = non` le studio, `TESTEUR_ACTIF = non` le testeur (la
   démo part sans lui). La fenêtre
   `pc\Disponibilite.cmd` les bascule.
 - **Le PC mène `[machines] pc` lots Unity à la fois, un par chantier**
@@ -107,6 +123,11 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   sur le verdict du testeur, ou sans lui s'il n'a pas pu jouer. Après
   `refus_max` « non tenue » de suite, le CTO tranche et propose l'étape
   suivante plutôt qu'une correction de plus.
+- **La démo ne s'arrête sur personne.** Un build figé qui manque est relancé
+  une fois, puis la note part sans lui et le dit. Deux passages du testeur
+  sans récit prouvé, arrêtés en route compris, et elle part sans lui. Un CTO
+  qui ne rend pas la suite est rappelé au tour suivant, puis d'heure en
+  heure, sans que le propriétaire ait à écrire.
 - **Le testeur joue dans la session ouverte du propriétaire**, la seule où
   le jeu a un écran : un runner en service n'a pas de bureau. `testeur-pc.yml`
   démarre la tâche planifiée « LarsenTesteur » (`pc\Installer_Testeur.cmd`,
@@ -129,6 +150,10 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   propriétaire, ou a échoué deux fois à décider (`lots.attend_la_demo`) :
   lui et les lots qui l'attendent (`lots.retenus_par`) ne retiennent plus la
   démo. Un échec du CTO ne vaut pas décision : il est rappelé.
+- **Une fusion automatique armée vaut pour toute révision poussée ensuite**,
+  pas pour la seule révision jugée : avant de laisser changer la révision
+  d'un asset validé, le Studio la retire (`github.desarmer_fusion`) et ne la
+  réarme que sur un verdict qui vaut pour la nouvelle.
 - **La branche `journal` se pousse après un `fetch`** : sans lui, une image
   publiée entre-temps par l'autre machine fait refuser la poussée.
 - **Windows compte les gestes du testeur comme des entrées** : sans la

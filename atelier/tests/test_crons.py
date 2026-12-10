@@ -30,11 +30,13 @@ def _roles(quand: str, jour_semaine: str = "3") -> list[str]:
     ("06:45", ["veille"]),
     ("07:15", ["journal"]),
     ("07:20", ["pilote"]),
-    ("07:21", []),
+    ("07:21", ["pilote"]),
     ("07:22", ["pilote"]),
+    ("07:23", ["demo"]),
+    ("07:27", ["studio"]),
     ("00:00", ["pilote"]),
     ("23:58", ["pilote"]),
-    ("23:59", []),
+    ("23:59", ["pilote"]),
 ])
 def test_qui_se_reveille(quand, roles):
     assert _roles(quand) == roles
@@ -45,12 +47,12 @@ def test_la_demo_se_regarde_toutes_les_dix_minutes_tous_les_jours():
     for jour in ("1", "5", "7"):
         assert _roles("18:13", jour) == ["demo"]
         assert _roles("03:03", jour) == ["demo"]
-    assert _roles("18:23") == ["demo"] and _roles("18:19") == []
+    assert _roles("18:23") == ["demo"] and _roles("18:19") == ["pilote"]
 
 
 def test_le_studio_passe_toutes_les_dix_minutes_sans_collision():
     """La chaîne secondaire d'assets se réveille aux minutes :x7, sans jamais
-    chevaucher le pilote (paires), la démo (:x3), la veille (06:45) ou le journal (07:15)."""
+    chevaucher le pilote, la démo (:x3), la veille (06:45) ou le journal (07:15)."""
     heure = [f"10:{m:02d}" for m in range(60)]
     studio_tours = [q for q in heure if "studio" in _roles(q)]
     assert studio_tours == ["10:07", "10:17", "10:27", "10:37", "10:47", "10:57"]
@@ -61,18 +63,22 @@ def test_le_studio_passe_toutes_les_dix_minutes_sans_collision():
 
 def test_le_prochain_reveil():
     script = (f'. "{PROFIL.as_posix()}"; prochain_reveil 07:21; prochain_reveil 07:22; '
-              'prochain_reveil 23:59; prochain_reveil 09:08')
+              'prochain_reveil 23:59; prochain_reveil 09:08; prochain_reveil 06:44; prochain_reveil 07:14')
     fini = subprocess.run([BASH, "-c", script], capture_output=True, text=True, check=True)
-    assert fini.stdout.split("\n")[:4] == ["07:22 pilote", "07:24 pilote", "00:00 pilote", "09:10 pilote"]
+    assert fini.stdout.split("\n")[:6] == ["07:22 pilote", "07:24 pilote", "00:00 pilote", "09:09 pilote",
+                                            "06:46 pilote", "07:16 pilote"]
 
 
-def test_le_pilote_passe_toutes_les_deux_minutes():
-    # Trente tours par heure, jamais deux minutes de suite : un tour sans agent
-    # ne coûte que quelques lectures de GitHub.
+def test_le_pilote_passe_a_chaque_minute_que_personne_d_autre_ne_prend():
+    """Le défaut payé : à un tour toutes les deux minutes, chaque geste d'un lot attendait une minute en
+    moyenne, dix par lot. Le répartiteur lance les rôles d'une minute l'un après l'autre : le pilote ne
+    partage donc jamais la sienne, il attendrait derrière la démo ou le studio."""
     heure = [f"10:{m:02d}" for m in range(60)]
     tours = [q for q in heure if "pilote" in _roles(q)]
-    assert len(tours) == 30
-    assert all(int(q[-2:]) % 2 == 0 for q in tours)
+    assert len(tours) == 48
+    assert all(_roles(q) == ["pilote"] for q in tours)
+    assert all(_roles(q) for q in heure), "aucune minute sans réveil"
+    assert _roles("06:45") == ["veille"] and _roles("07:15") == ["journal"]
 
 
 def test_les_scripts_que_cron_et_le_proprietaire_lancent_sont_executables_dans_git():

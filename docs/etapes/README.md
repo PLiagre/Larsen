@@ -2,7 +2,7 @@
 
 Les lots de l'étape en cours vivent sur GitHub, dans son jalon : ils y font
 foi. Ce dossier porte les lots de l'étape **suivante**, écrits d'avance, pour
-qu'elle parte dès que l'étape en cours est jouée et dite tenue.
+qu'elle parte dès que l'étape en cours n'a plus de lot ouvert.
 
 Un fichier `etape-<n>.json` a la forme d'une proposition de palier
 (`atelier/consignes.py`, `schema_palier`) : un titre, un but, et des fiches
@@ -12,9 +12,10 @@ des fiches qu'elle attend (`apres`).
 
 Quand une étape n'a plus de lot ouvert, le CTO pose sa note de démo, puis
 propose l'étape suivante sur son issue : il part du fichier préparé et le
-corrige de ce que le code est devenu. Elle s'ouvre sur le « oui » du
-propriétaire, qui a joué manette en main. Un fichier se retire quand son
-étape est ouverte.
+corrige de ce que le code est devenu. Elle s'ouvre au tour suivant, sans
+attendre le propriétaire ; ce qu'il écrit sur l'issue la fait reproposer, et
+son « oui » l'ouvre tout de suite. Un fichier se retire quand son étape est
+ouverte.
 
 | fichier | étape | lots | ce qui part ensemble |
 |---|---|---|---|

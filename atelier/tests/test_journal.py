@@ -13,7 +13,7 @@ import json
 
 import pytest
 
-from atelier import journal, lots, pc, suivi
+from atelier import consignes, journal, lots, pc, suivi
 from atelier.journal import Mesure
 
 from conftest import MAINTENANT, PALIER, Agents, piloter
@@ -47,8 +47,8 @@ Tu peux désormais lever une armée directement depuis la carte.
 ### Retours du testeur
 - Aucun essai depuis hier.
 
-### Choix faits par le CTO à valider
-- Aucun choix en attente de validation."""
+### Choix pris par le CTO depuis hier, pour information
+- Aucun nouveau choix depuis hier."""
 
 
 def _marque(role="chef", cout=0.5, duree=90, **champs):
@@ -294,11 +294,14 @@ def test_le_releve_dit_la_raison_d_une_fonctionnalite_en_attente(projet, gh):
     assert r.pour_toi == [] and suivi.jargon_detecte(r.texte) == []
 
 
-def test_une_decision_laissee_au_proprietaire_apparait_dans_pour_toi(projet, gh):
+def test_ce_que_le_cto_laisse_au_proprietaire_lui_est_dit_sans_que_rien_ne_l_attende(projet, gh):
+    """Le journal disait « attend ta décision » d'une fonctionnalité que le CTO avait sortie de l'étape : rien ne
+    l'attendait, l'étape avançait sans elle. Il dit maintenant ce qui est : mise de côté, et un mot la relance."""
     _arrete(gh, lots.marque(role="cto", etat="decision", decision="proprietaire", pourquoi="une licence payante"))
     r = journal.releve(gh, projet, MATIN)
-    assert r.arretes == ["La caserne : il faut une licence (attend ta décision)"]
-    assert r.pour_toi == ["La caserne : le CTO te laisse décider (une licence payante)"]
+    assert r.arretes == ["La caserne : il faut une licence (mis de côté par le CTO : l'étape n'en dépend plus)"]
+    assert r.pour_toi == ["La caserne : mis de côté par le CTO (une licence payante). L'étape n'en dépend plus ; "
+                          "un mot de toi le relance quand tu veux"]
     assert suivi.jargon_detecte(r.texte) == []
 
 
@@ -322,9 +325,9 @@ def test_une_etape_prete_a_jouer_est_dite_au_proprietaire_sans_jargon(projet, gh
     gh.ajouter_issue(11, "Les frontières", ("lot", "livre", "interface"), corps=FICHE, etat="CLOSED")
     gh.issues_[10]["closedAt"], gh.issues_[11]["closedAt"] = "2026-11-15T12:58:00Z", "2026-11-16T10:02:00Z"
     r = journal.releve(gh, projet, MATIN)
+    # La phrase ne demande plus un accord : elle invite à jouer, et dit ce que fait un « oui ».
     assert r.pour_toi == ["L'étape « La première guerre » est prête à être jouée depuis le 16/11 : "
-                          "essaie-la manette en main, puis donne ton accord pour lancer la suite ou indique "
-                          "ce que tu veux ajuster"]
+                          "essaie-la manette en main. Ton « oui » lance la suite, et ce que tu écris la fait ajuster"]
     assert suivi.jargon_detecte(r.texte) == []
 
 
@@ -368,12 +371,45 @@ def test_un_testeur_qui_attend_l_ecran_est_dit_au_proprietaire(projet, gh):
     assert suivi.jargon_detecte(r.texte) == []
 
 
-def test_une_correction_qui_attend_le_proprietaire_apparait_dans_pour_toi(projet, gh):
+# Ce que le journal ne dit plus : qu'une chose attend la décision, la validation, l'accord ou la réponse du
+# propriétaire. « Attend ton essai » reste : c'est une invitation à jouer.
+ATTENTES_DU_PROPRIETAIRE = ("ta décision", "te laisse décider", "ton accord", "ta validation", "à valider",
+                            "en attente de validation", "ta réponse", "attendent ton", "attend ton avis")
+
+
+def test_rien_dans_le_journal_n_attend_le_proprietaire(projet, gh):
+    """Le défaut : chaque matin, le journal disait que des choix étaient « à valider », qu'une fonctionnalité
+    « attend ta décision », que des corrections « attendent ton accord ». La chaîne n'attend pas le propriétaire,
+    et le pilote ne pose plus la marque qui faisait dire la dernière phrase : elle ne fait plus rien écrire."""
     _etape_videe(gh)
     gh.commenter_issue(5, lots.marque(role="testeur", etat="joue", verdict="NON_TENUE", a_corriger=[]))
     gh.commenter_issue(5, "@moi : à toi\n\n" + lots.marque(role="pilote", etat="appel", refus=2))
+    _arrete(gh, lots.marque(role="cto", etat="decision", decision="proprietaire", pourquoi="une licence payante",
+                            a_revoir="la caserne se passe de licence"))
+    gh.ajouter_issue(13, "Le marché", ("lot", "bloque", "ville"), corps=FICHE)
+    gh.commenter_issue(13, lots.marque(role="pilote", etat=lots.BLOQUE))
     r = journal.releve(gh, projet, MATIN)
-    assert any("les corrections proposées attendent ton accord" in l for l in r.pour_toi)
+    assert r.pour_toi and r.arretes and r.a_revoir, "le relevé porte bien les trois sections qui parlaient d'attendre"
+    for ecrit in (r.texte, journal.redaction_du_pilote(r), journal.redaction_du_pilote(journal.Releve()),
+                  consignes.journal(faits=r.texte)):
+        for attente in ATTENTES_DU_PROPRIETAIRE:
+            assert attente not in ecrit.lower(), attente
+    assert "attend une décision" not in consignes.journal(faits="") and "ce qui attend une reprise" in consignes.journal(faits="")
+
+
+@pytest.mark.parametrize("phrase", [
+    "Trois choix attendent ton avis.", "La caserne attend ta décision.", "La suite attend encore ton accord.",
+    "Ces réglages sont en attente de ta validation.", "Deux choix attendent ta réponse."])
+def test_un_lecteur_qui_fait_attendre_le_proprietaire_est_ecarte(phrase):
+    """Le défaut : sans que les faits le disent, le lecteur écrivait que des choix « attendent ton avis »."""
+    raison = journal.infidele(FIDELE.replace("> **Pour toi** : rien.", f"> **Pour toi** : {phrase}"), "")
+    assert raison is not None and "attend" in raison
+
+
+def test_inviter_le_proprietaire_a_jouer_n_est_pas_le_faire_attendre():
+    invite = FIDELE.replace("> **Pour toi** : rien.", "> **Pour toi** : l'étape attend ton essai manette en main ; "
+                                                       "le testeur attend que ton écran soit libre.")
+    assert journal.infidele(invite, "") is None
 
 
 def test_le_retour_qui_a_ferme_une_etape_depuis_hier_est_encore_dit(projet, gh):
@@ -398,6 +434,34 @@ def test_quand_le_testeur_ouvre_la_suite_l_etape_prete_le_dit(projet, gh):
 def test_le_cout_du_testeur_se_releve_comme_celui_des_autres_roles():
     table = journal.table_des_couts([_mesure(5, "testeur", cout=2.74, duree=584), _mesure(5, "cto", cout=1.0)])
     assert "| testeur | 1 | 9 min | 2.74 $ | — |" in table and "| **tous** | 2 |" in table
+
+
+def test_les_choix_du_cto_du_journal_sont_ceux_pris_depuis_hier(projet, gh):
+    """Le défaut : la section redisait chaque matin tous les choix du CTO depuis le début du projet, plus de trente
+    lignes. Elle ne porte que ceux pris depuis le journal précédent ; le suivi de la feuille de route les garde tous."""
+    _avec_roadmap(projet)
+    chemin = projet.racine / "docs" / "suivi" / "roadmap.json"
+    feuille = json.loads(chemin.read_text(encoding="utf-8"))
+    feuille["choix_cto"].append({"id": "c0", "date": "2026-11-10", "theme": "Progression",
+                                 "decision": "Le marchand ne vend que trois objets.", "raison": "", "reversible": True,
+                                 "statut": "a_valider"})
+    chemin.write_text(json.dumps(feuille, ensure_ascii=False), encoding="utf-8")
+    _livre(gh)
+    gh.commenter_issue(10, lots.marque(role="cto", etat="decision", decision="trancher", a_revoir="un homme pour dix foyers"))
+    gh.issues_[10]["comments"][-1]["createdAt"] = "2026-11-12T08:00:00Z"
+    gh.commenter_issue(10, lots.marque(role="cto", etat="decision", decision="trancher",
+                                       a_revoir="le tireur attend deux temps"))
+    gh.issues_[10]["comments"].append({"body": lots.marque(role="cto", etat="decision", decision="trancher",
+                                                           a_revoir="la porte reste ouverte")})
+    r = journal.releve(gh, projet, MATIN)
+    assert [c.split(" — ", 1)[1] for c in r.a_revoir] == ["Le nombre de soldats est plafonné à 20.",
+                                                         "le tireur attend deux temps"], \
+        "ni le choix d'il y a six jours, ni celui d'il y a quatre jours, ni celui dont la date ne se lit pas"
+    assert "CHOIX PRIS PAR LE CTO DEPUIS HIER, POUR INFORMATION :\n- " in r.texte
+    assert "### Choix pris par le CTO depuis hier, pour information\n- " in journal.redaction_du_pilote(r)
+    assert "- Aucun nouveau choix depuis hier." in journal.redaction_du_pilote(journal.Releve())
+    for ancien in ("Le marchand ne vend que trois objets.", "un homme pour dix foyers"):
+        assert ancien in r.tableau_de_bord, "le récapitulatif complet reste dans le suivi de la feuille de route"
 
 
 def test_le_releve_rassemble_tous_les_choix_du_cto_feuille_de_route_et_github(projet, gh):
@@ -454,10 +518,10 @@ def test_la_redaction_du_pilote_tient_dans_le_gabarit_sans_jargon(projet, gh):
     assert suivi.jargon_detecte(redaction) == []
     for attendu in ("> **Avancé** : Lever une armée.",
                     "> **En attente** : La caserne : il faut une licence",
-                    "> **Pour toi** : La caserne : le CTO te laisse décider",
+                    "> **Pour toi** : La caserne : mis de côté par le CTO (une licence payante)",
                     "**Lever une armée**\nJe lève une armée. Une armée sur la carte.",
                     "### En cours de préparation\n- Les frontières : en préparation",
-                    "### Choix faits par le CTO à valider\n- La caserne — la caserne attend sa licence"):
+                    "### Choix pris par le CTO depuis hier, pour information\n- La caserne — la caserne attend sa licence"):
         assert attendu in redaction
 
 
