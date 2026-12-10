@@ -67,6 +67,19 @@
       "outil": "blender"
     },
     {
+      "id": "decor-mannequin",
+      "categorie": "3d",
+      "slot": "decor:mannequin",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decor/mannequin/decor-mannequin.fbx",
+        "unity/Assets/Larsen/Assets/3d/decor/mannequin/decor-mannequin.blend"
+      ],
+      "recette": "assets/recettes/decor-mannequin",
+      "outil": "blender"
+    },
+    {
       "id": "decor-pilier-ampli",
       "categorie": "3d",
       "slot": "decor:pilier-ampli",
