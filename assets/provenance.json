@@ -227,6 +227,23 @@
       "prompt": "Talisman légendaire de dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni aucune machine ; hauteur 0,60 m, pivot centré posé au sol Z = 0, face avant orientée -Y) aux formes franches et stylisées, immédiatement lisible en vue de trois quarts. Double anneau runique octogonal massif en fer forgé froid et acier givré clair, ceint d'une gorge sombre en pierre taillée, bridé par huit ponts de serrage et coiffé d'une couronne forgée jumelée, gravé sur ses huit pans de runes nordiques géométriques inventées en bleu glacier. Incliné à 36° vers l'avant (-Y) et solidement maintenu par trois griffes forgées à arête dorsale, l'anneau enchâsse une coupe octogonale forgée concave à huit nervures rayonnantes en acier givré clair et bossette dorsale croisée portant en son centre un noyau « œil » saillant en pierre et verre givré violet légendaire (#9E7AFF) retenu, cerclé d'un anneau d'iris et d'une pupille runique verticale bleu glacier sertis par quatre griffes d'acier clair. L'ensemble repose sur un socle dressé en pierre de tertre taillée cerclé de deux frettes en fer forgé et ancré par quatre patins rivetés, sanglé latéralement par deux lanières de cuir anthracite à boucles d'acier givré et orné à l'avant d'une chaînette pendante en maillons de fer forgé. Palette froide de champ de tertres (acier givré clair, fer forgé froid, pierre de tertre sombre, cuir anthracite froid, runes bleu glacier et accent violet légendaire retenu), sans aucun vert ni rouge ou orangé vif. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
     },
     {
+      "id": "sfx-coup-recu",
+      "categorie": "son",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu.wav",
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu_v2.wav",
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu_v3.wav",
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu_v4.wav"
+      ],
+      "outil": "synthese",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-10",
+      "prompt": "Effet sonore de coup reçu par le héros dans Larsen (action roguelite musical viking-électro) : choc sourd et viscéral de ferraille nordique encaissant un coup sur cuir et acier rouillé. Combinaison de quatre couches procédurales — assise sub-impact descendante (sinusoïde 128 Hz → 38 Hz), grain métallique grave-médium sec (dent de scie 190 Hz → 75 Hz, déclin court 110 ms), brève chute d'énergie synthétique sombre (triangle 245 Hz → 82 Hz) et attaque sèche granuleuse de choc d'armure (bruit filtré passe-bas à 1100 Hz, attaque 1,5 ms). Nettement plus sombre et lourd que sfx:impact afin que le joueur distingue à l'oreille la perte de vie et la chute de 8 points de combo sans masquer les annonces ennemies. Synthèse procédurale locale 0 € sans IA générative, 4 variations WAV mono 48 kHz PCM 16 bits."
+    },
+    {
       "id": "sfx-dash",
       "categorie": "son",
       "fichiers": [
