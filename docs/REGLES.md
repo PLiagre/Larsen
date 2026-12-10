@@ -2455,6 +2455,12 @@ Tout modèle passé par ce chemin reçoit le même rendu, le shader
 - **L'éclair blanc du coup reçu se peint** : il passe par `_BaseColor`, comme
   sur les autres corps.
 
+L'import d'un modèle (`ImportDesModeles`) charge ce shader par son chemin et en
+dépend : le modèle se réimporte quand le shader change. Sur un projet neuf, un
+modèle importé avant le shader le dit au journal et se réimporte à la fin du
+même import, le shader prêt. Sans le fichier du shader, l'import du modèle
+échoue : un modèle ne garde jamais une autre matière.
+
 Les chiffres sont communs à tout modèle et vivent dans
 `unity/Assets/Larsen/Rendu/Resources/ReglagesDuRendu.asset`. `RenduAContours`
 les pose en variables globales du shader : dans le jeu avant la première scène,

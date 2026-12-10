@@ -158,7 +158,7 @@ namespace Larsen
             get
             {
                 var choisi = LieuChoisi;
-                if (choisi == null || plan.Lieux.Count < 2) return null;
+                if (choisi == null || plan.Lieux.Count <= 1) return null;
                 int i = 0;
                 while (i < plan.Lieux.Count && !ReferenceEquals(plan.Lieux[i], choisi)) i++;
                 return plan.Lieux[(i + 1) % plan.Lieux.Count].Nom;
@@ -563,7 +563,7 @@ namespace Larsen
         {
             NoterLaFin();
             var objets = ObjetsDeLaFin;
-            if (!finNotee || objets.Count < 2 || sens == 0) return false;
+            if (!finNotee || objets.Count <= 1 || sens == 0) return false;
             int i = 0;
             while (i < objets.Count && !ReferenceEquals(objets[i], choix)) i++;
             int n = objets.Count;

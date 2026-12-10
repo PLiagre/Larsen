@@ -10,10 +10,11 @@ namespace Larsen
     //     suivante attend le cercle de la première salle, sur une graine neuve ;
     //   - ce que le héros porte : l'équipement se vide, l'objet laissé sur le seuil disparaît, puis l'objet gardé revient
     //     dans sa case, compté dans le plafond des couches, avec son aperçu ;
-    //   - le boss : son corps et ses zones retirés, le morceau des salles revenu s'il l'avait quitté (il repart
-    //     `delaiDuDepart` plus loin, compris dans les cinq secondes), son cercle de nouveau visible ;
     //   - la salle : en attente, sans ennemi ni zone, les portes fermées, le cercle de départ visible ;
     //   - le héros : à sa place de départ, la vie pleine, libre, l'ultime vide ;
+    //   - le boss, une fois la salle et le héros remis : son corps et ses zones retirés, le morceau des salles revenu s'il
+    //     l'avait quitté (il repart `delaiDuDepart` plus loin, compris dans les cinq secondes), son cercle de nouveau
+    //     visible dès la fin de la relance ;
     //   - le combo : zéro, donc la première couche du morceau, au plafond de ce que le héros porte. Le morceau ne s'arrête
     //     pas : ses couches retombent au début de mesure qui suit.
     // La place de départ du héros est celle où la scène l'a posé, notée une fois. `DureeDeLaDerniereRelance` dit, en
@@ -64,9 +65,11 @@ namespace Larsen
             if (run != null) run.Abandonner();
             if (seuil != null) seuil.Retirer();
             if (equipement != null) equipement.Vider();
-            if (boss != null) boss.Remettre();
             if (salle != null) salle.Remettre();
             if (heros != null && placeNotee) heros.Relever(place, regard);
+            // Le boss se remet une fois la salle en attente et le héros debout : son cercle se montre selon la règle dès la
+            // fin de la relance, sans attendre une image. Avant le combo, pour que le combo reparte du morceau du lieu.
+            if (boss != null) boss.Remettre();
             if (combo != null) combo.Remettre();
             // L'objet gardé se porte après la remise du combo : elle arrêterait son aperçu.
             if (equipement != null && run != null && run.EtatDuJoueurLu != null) equipement.PorterLesGardes(run.EtatDuJoueurLu);
