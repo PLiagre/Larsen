@@ -121,8 +121,9 @@ les dix minutes sur le VPS aux minutes `:x7`) produit les **assets 3D,
 animations, sons et musiques** sous la direction de **Gemini 4 Neon**
 (`antigravity/gemini-4-neon@xhigh`). Elle travaille sur des issues `asset` et
 des PR `asset/<n>-<slug>` totalement séparées des lots de code, délègue
-Blender, Git LFS et le GPU au PC via `asset-pc.yml`, et **attend toujours la
-validation du propriétaire** avant fusion. Le détail :
-[docs/STUDIO.md](STUDIO.md).
+Blender, Git LFS et le GPU au PC via `asset-pc.yml`, et **fusionne seule** un
+asset que le CTO (Fable) a validé, dès que sa CI est verte. Rien n'y attend
+le propriétaire : ce qu'il écrit sur une PR passe devant, et un asset arrêté
+va au CTO. Le détail : [docs/STUDIO.md](STUDIO.md).
 
 Le détail de chaque mécanisme, et ses pièges : [atelier/CLAUDE.md](../atelier/CLAUDE.md).

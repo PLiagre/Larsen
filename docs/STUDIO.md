@@ -40,6 +40,12 @@ intégré avant fusion :
    `.wav`, `.png`), GPU ou Unity (`3d`, `animation`, `musique`, ou tout asset
    marqué `pc`), le pilote déclenche `.github/workflows/asset-pc.yml` sur les
    runners self-hosted du PC (`[self-hosted, Windows, unity]`). Le PC :
+   - reprend `master` dans la branche de l'asset. Un conflit limité aux
+     registres que tous les assets complètent (`assets/catalogue.json`,
+     `assets/provenance.json`, `CatalogueDesAssetsStudio.asset`) se résout
+     seul : ils sont pris tels que `master` les porte, et la suite du passage
+     y récrit l'entrée de l'asset, dans la même poussée. Tout autre conflit
+     annule la fusion, et le compte rendu le dit ;
    - exécute `python -m outils.assets.executer` (Blender 5.2 headless, DSP /
      SuperCollider, `outils/decouper.py`, ou connecteur abonné) ;
    - lance les contrôles déterministes (`python -m outils.assets.verifier`) :
@@ -67,13 +73,32 @@ intégré avant fusion :
    seule. Le CTO vérifie la DA et la lisibilité de silhouette, l'absence de
    shader rose ou de couleur danger, l'intégration effective dans
    `CatalogueDesAssetsStudio.asset`, et la provenance Steam :
-   - **`ACCEPTE`** → la fusion automatique GitHub (`fusion_auto`) est activée
-     immédiatement (ou la PR attend le propriétaire si
+   - **`ACCEPTE`** → la fusion automatique GitHub (`fusion_auto`) est demandée
+     pour la révision jugée, et la PR entre dès que ses contrôles exigés sont
+     verts (ou la PR attend le propriétaire si
      `validation_proprietaire = true` dans `atelier.toml`). Dès que la PR est
-     fusionnée, le tour suivant ferme l'issue en `livre` et l'asset apparaît
-     dès le prochain build !
+     fusionnée, l'issue passe `livre`, se ferme, et le worktree de l'asset sur
+     le VPS est retiré : l'asset apparaît dès le prochain build.
    - **`CORRIGER`** (ou un verdict `ACCEPTE` incohérent avec un constat
      bloquant) → marque `retouche_cto` avec les constats précis.
+
+   **Un asset validé sort toujours seul.** Tant que sa PR est ouverte, chaque
+   tour regarde ce qui la retient :
+   - *la fusion n'est pas armée* (GitHub l'a refusée) : elle est redemandée ;
+   - *la PR est en conflit*, ou sa tête n'est plus la révision jugée : elle
+     repasse par le PC, qui reprend `master` et rejoue la recette. Le verdict
+     du CTO est reconduit sur la révision rejouée, sans le rappeler, si les
+     contrôles du PC passent et si l'asset est relié à Unity comme il l'était ;
+     sinon le CTO la relit. Une seule PR validée est remise à jour à la fois :
+     les autres attendent qu'elle soit entrée, sans quoi elles se
+     retrouveraient en conflit sur les mêmes registres ;
+   - *un conflit hors des registres*, que le PC ne résoudrait pas : le pilote
+     le dit sur l'issue, et au deuxième tour le CTO tranche (étape 6) ;
+   - *la CI est rouge* : la PR n'est pas fusionnée, et l'asset revient à Neon
+     avec le journal du contrôle en échec.
+
+   Un asset validé ne compte plus dans `en_attente_max` : il n'empêche pas
+   l'audit d'ouvrir la suite.
 5. **Boucle de correction automatique et priorité au propriétaire** — après un
    `echec_controle` PC, un `retouche_cto` du CTO ou un commentaire du
    propriétaire sur la PR, Neon **reprend sa même conversation**
@@ -89,6 +114,12 @@ intégré avant fusion :
    chaque passage, la branche de l'asset reprend `master` : une réparation du
    jeu atteint les tests Unity que le PC joue. Un asset bloqué occupe sa place
    dans `en_attente_max`, pour que l'audit n'en ouvre pas d'autres.
+7. **Un quota épuisé fait attendre, sans marteler** — quand `agy` ou `claude`
+   refuse un appel pour quota, plus aucun asset ne l'appelle dans ce tour. Le
+   pilote le dit une fois sur l'issue de l'asset, avec l'heure avant laquelle
+   il ne rappellera pas l'outil : celle que l'outil annonce (« Resets in
+   2h30m »), six heures au plus, une heure s'il ne dit rien. Les tours
+   suivants lisent cette marque avant tout appel.
 
 ---
 

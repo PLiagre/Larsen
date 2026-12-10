@@ -14,6 +14,9 @@ de code et reliée au CTO (Fable) pour la validation finale :
 - validation finale par le CTO (Fable, lecture seule) sur les aperçus Blender +
   captures Unity en jeu + provenance Steam, puis fusion automatique (ou passage
   en `en-attente-validation` si `validation_proprietaire = true`) ;
+- un asset validé sort seul : une PR en conflit repasse par le PC, une CI rouge
+  revient à Neon avec son journal, une fusion non armée est redemandée ;
+- un outil au quota vide n'est pas rappelé avant l'heure dite sur l'issue ;
 - un asset arrêté (`bloque`) passe au CTO, jamais au propriétaire : il le
   relance avec une consigne, l'abandonne, ou le fait attendre que le code du
   jeu avance.
@@ -29,10 +32,10 @@ import re
 from typing import Iterable
 
 from . import agents as agents_mod
-from . import captures, lots, studio_consignes
+from . import captures, lots, studio_consignes, traces
 from .depot import Depot, DepotErreur
-from .github import GitHub, GitHubErreur
-from .projet import CTO, Projet, Studio
+from .github import AGREGATS, CONTROLES_EXIGES, GitHub, GitHubErreur, controles_de_la_pr, etat_des_controles
+from .projet import CTO, Agent, Projet, Studio
 from .verrous import AucunVerrou
 
 ETIQUETTE_ASSET = "asset"
@@ -55,8 +58,28 @@ ECHEC_CONTROLE = "echec_controle"
 RETOUCHE_DEMANDEE = "retouche_demandee"
 BLOQUE = "bloque"
 DECISION_CTO = "decision_cto"
+# Deux marques posées sur l'issue qui ne disent pas où en est l'asset : un
+# outil dont le quota est vide, et une remise à jour sur la base qui a échoué.
+ATTENTE_OUTIL = "attente_outil"
+REMISE_ECHOUEE = "remise_echouee"
+HORS_ETAT = (ATTENTE_OUTIL, REMISE_ECHOUEE)
+# Ce qui a fait refuser une révision sans qu'un contrôle du PC l'ait jugée.
+CAUSE_CI = "ci"
+
+# Les registres que chaque asset complète de son entrée : deux assets menés en
+# même temps s'y mettent en conflit. Ce sont des fichiers dérivés : le passage
+# du PC les prend sur la base et y récrit l'entrée de l'asset, par son
+# identifiant ou son slot, sans toucher aux autres (`outils/assets/executer.py`,
+# `outils/assets/provenance.py`, `CatalogueDesAssetsStudio.Assigner`).
+REGISTRES = (
+    "assets/catalogue.json",
+    "assets/provenance.json",
+    "unity/Assets/Larsen/Studio/Resources/CatalogueDesAssetsStudio.asset",
+)
 
 _MARQUE = re.compile(r"<!-- studio (\{.*?\}) -->", re.S)
+# Le délai qu'un outil annonce avant de rouvrir son quota : « Resets in 135h49m38s ».
+_RETOUR_DU_QUOTA = re.compile(r"Resets in\s+(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)(?:\.\d+)?s)?", re.I)
 _VALIDATION_OUI = re.compile(
     r"^\s*(?:oui|ok|valid[ée]s?|approuv[ée]s?|go|merge|fusionne[rz]?|lgtm|c'est bon|parfait)\b[.!?\s]*$",
     re.I,
@@ -69,8 +92,7 @@ def marque_studio(**champs) -> str:
     return "<!-- studio " + json.dumps(champs, ensure_ascii=False, sort_keys=True).replace("-->", "→") + " -->"
 
 
-def marques_studio(commentaires: list[dict]) -> list[dict]:
-    """Les marques `<!-- studio {...} -->`, dans l'ordre des commentaires."""
+def _toutes_les_marques(commentaires: list[dict]) -> list[dict]:
     trouvees = []
     for c in commentaires or []:
         for brut in _MARQUE.findall(c.get("body") or ""):
@@ -79,6 +101,63 @@ def marques_studio(commentaires: list[dict]) -> list[dict]:
             except json.JSONDecodeError:
                 continue
     return trouvees
+
+
+def marques_studio(commentaires: list[dict]) -> list[dict]:
+    """Les marques `<!-- studio {...} -->` qui disent où en est l'asset, dans
+    l'ordre des commentaires. Une attente d'outil ou une remise à jour échouée
+    n'est pas un état : la dernière marque reste celle de l'asset."""
+    return [m for m in _toutes_les_marques(commentaires) if m.get("etat") not in HORS_ETAT]
+
+
+def attentes_d_outil(commentaires: list[dict]) -> list[dict]:
+    """Les attentes de quota dites sur une issue, dans l'ordre."""
+    return [m for m in _toutes_les_marques(commentaires) if m.get("etat") == ATTENTE_OUTIL]
+
+
+def remises_echouees(commentaires_issue: list[dict]) -> int:
+    """Les remises à jour sur la base qui ont échoué depuis que le CTO a
+    regardé l'asset pour la dernière fois."""
+    compte = 0
+    for m in reversed(_toutes_les_marques(commentaires_issue)):
+        if m.get("etat") in (BLOQUE, DECISION_CTO):
+            break
+        if m.get("etat") == REMISE_ECHOUEE:
+            compte += 1
+    return compte
+
+
+def validation_acquise(marques: list[dict]) -> bool:
+    """Vrai si l'asset est validé et n'a plus qu'à entrer : depuis le verdict,
+    sa branche n'a fait que repasser par le PC pour reprendre la base. Une
+    retouche, un refus ou un contrôle en échec remet l'asset au travail."""
+    for m in reversed(marques):
+        if m.get("etat") in (ENVOYE, ATTENTE_PC, PRET_RELECTURE_CTO):
+            continue
+        return m.get("etat") in (VALIDE_CTO, "valide")
+    return False
+
+
+def validation_reconductible(marques: list[dict]) -> bool:
+    """Vrai si le verdict vaut pour la révision que le PC vient de livrer :
+    l'asset était validé, sa branche n'a fait que reprendre la base, et le PC
+    l'a relié à Unity s'il l'était sur la révision jugée."""
+    if not marques or marques[-1].get("etat") != PRET_RELECTURE_CTO or not validation_acquise(marques):
+        return False
+    livrees = [m for m in marques if m.get("etat") == PRET_RELECTURE_CTO]
+    jugee = livrees[-2] if len(livrees) > 1 else {}
+    return bool(marques[-1].get("integre")) or not jugee.get("integre")
+
+
+def rappel_apres_quota(raison: str, maintenant: datetime, *, defaut: timedelta, maximum: timedelta) -> datetime:
+    """L'instant avant lequel rappeler un outil au quota vide ne sert à rien :
+    celui qu'il annonce (« Resets in 2h30m0s »), borné par `maximum` parce
+    qu'un quota peut revenir plus tôt qu'annoncé ; `defaut` s'il ne dit rien."""
+    trouve = _RETOUR_DU_QUOTA.search(raison or "")
+    if not trouve or not any(trouve.groups()):
+        return maintenant + defaut
+    heures, minutes, secondes = (int(g or 0) for g in trouve.groups())
+    return maintenant + min(timedelta(hours=heures, minutes=minutes, seconds=secondes), maximum)
 
 
 def sans_marque_studio(texte: str) -> str:
@@ -268,6 +347,11 @@ class PiloteStudio:
     DELAI_SILENCE_PC = timedelta(hours=12)
     # Le temps qu'un asset que le CTO fait attendre reste sans nouveau regard.
     ATTENTE_CTO = timedelta(hours=6)
+    # Après un refus de quota, le temps sans rappeler l'outil : une heure s'il
+    # ne dit pas quand il revient, et jamais plus de six, même s'il annonce
+    # davantage : un quota peut revenir avant l'heure dite.
+    ATTENTE_QUOTA = timedelta(hours=1)
+    ATTENTE_QUOTA_MAX = timedelta(hours=6)
 
     def __init__(self, projet: Projet, gh: GitHub, depot: Depot, *, journal: Path,
                  executeur_agents: agents_mod.Executeur = agents_mod.executer,
@@ -291,6 +375,12 @@ class PiloteStudio:
             lambda chemin: captures.lire_sur_le_journal(self.depot, chemin)
         )
         self.lignes: list[str] = []
+        # Les outils au quota vide, pour le tour en cours : outil → ce qu'il a dit.
+        self._quotas: dict[str, str] = {}
+        # Les assets validés dont la PR est encore ouverte, pour le tour en
+        # cours : numéro → vrai si la PR est en route vers la fusion (rejouée
+        # par le PC, ou prête à entrer), faux s'il lui faut reprendre la base.
+        self._valides: dict[int, bool] = {}
 
     def noter(self, asset: int | str, action: str, detail: str = "", *,
               mesure: dict | None = None, agent: str | None = None) -> None:
@@ -309,37 +399,74 @@ class PiloteStudio:
             pass
         self.lignes.append(f"asset #{asset} {action}" + (f" — {detail}" if detail else ""))
 
-    def _invoquer_neon(self, appel: agents_mod.Appel, cwd: Path, *, cible: int | str) -> agents_mod.Resultat:
-        trace = (agents_mod.nom_de_trace(f"asset-{cible}", "neon", self.maintenant())
+    def _invoquer(self, agent: Agent, role: str, delai: int, appel: agents_mod.Appel, cwd: Path, *,
+                  cible: int | str, issue: int | None = None) -> agents_mod.Resultat:
+        """Appelle l'agent, sauf si le quota de son outil est tenu pour vide
+        dans ce tour : un quota vide l'est pour tous les assets. Un refus de
+        quota se dit sur `issue`, où les tours suivants le liront."""
+        if agent.outil in self._quotas:
+            return agents_mod.Resultat(agent=None, code=-1, attente=True, raison=self._quotas[agent.outil])
+        trace = (agents_mod.nom_de_trace(f"asset-{cible}", role, self.maintenant())
                  if self.garder_les_traces else None)
-        agent = self.studio.chef_orchestre
         res = agents_mod.invoquer(
-            agent, appel, cwd, self.studio.delai,
+            agent, appel, cwd, delai,
             executeur=self.executeur_agents, trace=trace,
             place=lambda outil: self.verrous.place(f"outil-{outil}", self.projet.plafond(outil)),
         )
         if res.mesure:
-            self.noter(cible, "appel", f"neon : {res.mesure.get('duree', 0)} s",
+            self.noter(cible, "appel", f"{role} : {res.mesure.get('duree', 0)} s",
                        mesure=res.mesure, agent=str(agent))
+        if res.attente and agents_mod.LIBELLES["quota"] in res.raison:
+            self._quotas[agent.outil] = res.raison
+            if issue is not None:
+                self._dire_le_quota(issue, agent, res.raison)
         return res
 
-    def _invoquer_cto(self, appel: agents_mod.Appel, cwd: Path, *, cible: int | str) -> agents_mod.Resultat:
-        trace = (agents_mod.nom_de_trace(f"asset-{cible}", "cto", self.maintenant())
-                 if self.garder_les_traces else None)
-        agent = self.projet.agent(CTO)
-        res = agents_mod.invoquer(
-            agent, appel, cwd, self.projet.delai(CTO),
-            executeur=self.executeur_agents, trace=trace,
-            place=lambda outil: self.verrous.place(f"outil-{outil}", self.projet.plafond(outil)),
+    def _invoquer_neon(self, appel: agents_mod.Appel, cwd: Path, *, cible: int | str,
+                       issue: int | None = None) -> agents_mod.Resultat:
+        return self._invoquer(self.studio.chef_orchestre, "neon", self.studio.delai, appel, cwd,
+                              cible=cible, issue=issue)
+
+    def _invoquer_cto(self, appel: agents_mod.Appel, cwd: Path, *, cible: int) -> agents_mod.Resultat:
+        return self._invoquer(self.projet.agent(CTO), "cto", self.projet.delai(CTO), appel, cwd,
+                              cible=cible, issue=cible)
+
+    def _relever_les_quotas(self, issue: dict) -> None:
+        """Tient pour vide, dans ce tour, le quota de tout outil dont une
+        attente dite sur cette issue n'est pas échue."""
+        for m in attentes_d_outil(issue.get("comments") or []):
+            rappel = _date_iso(m.get("rappel"))
+            if m.get("outil") and rappel and self.maintenant() < rappel:
+                self._quotas[str(m["outil"])] = (f"{m['outil']} : {agents_mod.LIBELLES['quota']}, pas de nouvel "
+                                                 f"appel avant le {rappel:%Y-%m-%d à %H:%M} UTC")
+
+    def _quota_retient(self, demande: DemandeAsset, agent: Agent) -> bool:
+        """Vrai si le quota de l'outil est tenu pour vide dans ce tour :
+        l'asset attend sans qu'un worktree soit préparé ni l'outil appelé."""
+        if agent.outil not in self._quotas:
+            return False
+        self.noter(demande.numero, "attente", self._quotas[agent.outil], agent=str(agent))
+        return True
+
+    def _dire_le_quota(self, numero: int, agent: Agent, raison: str) -> None:
+        """Dit sur l'issue que le quota de l'outil est vide, et jusqu'à quand
+        il ne sera pas rappelé : c'est cette marque que les tours suivants
+        lisent avant d'appeler."""
+        rappel = rappel_apres_quota(raison, self.maintenant(),
+                                    defaut=self.ATTENTE_QUOTA, maximum=self.ATTENTE_QUOTA_MAX)
+        self.gh.commenter_issue(
+            numero,
+            f"⏳ **Studio** — le quota de `{agent}` est épuisé : le Studio ne rappelle pas cet outil avant le "
+            f"{rappel:%Y-%m-%d à %H:%M} UTC, pour aucun asset. Rien n'attend le propriétaire.\n"
+            + marque_studio(etat=ATTENTE_OUTIL, outil=agent.outil,
+                            quand=self.maintenant().isoformat(timespec="seconds"),
+                            rappel=rappel.isoformat(timespec="seconds")),
         )
-        if res.mesure:
-            self.noter(cible, "appel", f"cto : {res.mesure.get('duree', 0)} s",
-                       mesure=res.mesure, agent=str(agent))
-        return res
 
     # --------------------------------------------------------------- tour
     def tour(self) -> list[str]:
         self.lignes = []
+        self._quotas, self._valides = {}, {}
         if not self.studio.actif or not studio_actif_sur_github(self.gh):
             self.lignes.append("RIEN — chaîne secondaire en pause")
             return self.lignes
@@ -359,7 +486,9 @@ class PiloteStudio:
             if not self.verrous.prendre(verrou):
                 continue
             try:
-                demande = DemandeAsset.de(self.gh.issue(demande.numero))
+                issue = self.gh.issue(demande.numero)
+                self._relever_les_quotas(issue)
+                demande = DemandeAsset.de(issue)
                 if demande.etat != "en-cours":
                     continue
                 agent_parti = self._avancer(demande)
@@ -388,8 +517,10 @@ class PiloteStudio:
 
         # 4. Audit autonome du projet par Neon si la file a de la place. Un asset
         # bloqué occupe sa place : sinon chaque blocage en ferait ouvrir un autre.
+        # Un asset validé n'attend plus que d'entrer : il ne retient pas l'audit.
         if not agent_parti and (self.seul is None):
-            actives = [d for d in ouvertes if d.etat in ("pret", "en-cours", "en-attente-validation", BLOQUE)]
+            actives = [d for d in ouvertes if d.etat in ("pret", "en-cours", "en-attente-validation", BLOQUE)
+                       and d.numero not in self._valides]
             places_libres = self.studio.en_attente_max - len(actives)
             if (places_libres > 0 or self.forcer_audit) and self.verrous.prendre("studio-audit"):
                 try:
@@ -404,10 +535,23 @@ class PiloteStudio:
         return self.lignes
 
     def _ranger(self) -> tuple[list[DemandeAsset], list[DemandeAsset]]:
-        """Relit les issues `asset`, clôt celles dont la PR est fusionnée, et
-        traite toute parole du propriétaire sur une PR ouverte."""
+        """Relit les issues `asset`, range celles dont la PR est fusionnée
+        (étiquette `livre`, issue fermée, chantier retiré), et traite toute
+        parole du propriétaire sur une PR ouverte."""
         ouvertes = [d for d in (DemandeAsset.de(i) for i in self.gh.issues("open")) if d.est_un_asset]
         fermees = [d for d in (DemandeAsset.de(i) for i in self.gh.issues("closed")) if d.est_un_asset]
+        # « Closes #n » fait fermer l'issue par GitHub dès la fusion, avant ce
+        # tour : elle reste à ranger. Une issue fermée sans fusion (un abandon)
+        # ne porte plus ces étiquettes et n'est pas relue.
+        for d in fermees:
+            if d.etat not in ("en-cours", "en-attente-validation"):
+                continue
+            resume_pr = self.gh.pr_de_branche(d.branche(self.studio.prefixe_branche))
+            if resume_pr and (resume_pr.get("state") == "MERGED" or resume_pr.get("mergedAt")):
+                self.gh.etiqueter(d.numero, ajouter=("livre",),
+                                  retirer=("pret", "en-cours", "en-attente-validation", "bloque"))
+                self.depot.retirer(f"asset-{d.numero}")
+                self.noter(d.numero, "livre", f"PR #{resume_pr['number']} fusionnée, issue déjà fermée")
         restantes: list[DemandeAsset] = []
         for d in ouvertes:
             branche = d.branche(self.studio.prefixe_branche)
@@ -421,6 +565,15 @@ class PiloteStudio:
                 continue
             if d.etat in ("en-attente-validation", "en-cours") and resume_pr and resume_pr.get("state") == "OPEN":
                 pr = self.gh.pr(resume_pr["number"])
+                marques = marques_studio(pr.get("comments") or [])
+                if d.etat == "en-cours" and validation_acquise(marques):
+                    # En route : déjà repassé par le PC, ou révision validée que GitHub dit prête à
+                    # entrer. Tant qu'il calcule encore (`UNKNOWN`), elle ne retient personne : deux
+                    # PR en conflit qui se croiraient en route s'attendraient l'une l'autre.
+                    derniere = marques[-1]
+                    self._valides[d.numero] = derniere.get("etat") not in (VALIDE_CTO, "valide") or (
+                        pr.get("mergeable") == "MERGEABLE"
+                        and derniere.get("sha") in (None, pr.get("headRefOid")))
                 retour = retour_proprietaire(pr.get("comments") or [], self.projet.proprietaire)
                 if retour is not None:
                     if retour.valide:
@@ -458,8 +611,9 @@ class PiloteStudio:
             try:
                 self.gh.etiqueter(demande.numero, ajouter=("en-cours",), retirer=("pret",))
                 self.noter(demande.numero, "pris", f"{demande.titre} ({demande.machine})")
-                demande = DemandeAsset.de(self.gh.issue(demande.numero))
-                return self._avancer(demande)
+                issue = self.gh.issue(demande.numero)
+                self._relever_les_quotas(issue)
+                return self._avancer(DemandeAsset.de(issue))
             except (GitHubErreur, DepotErreur) as e:
                 self.noter(demande.numero, "erreur", str(e))
                 return False
@@ -503,11 +657,15 @@ class PiloteStudio:
             if pr is None:
                 self.noter(demande.numero, "attente-cto", "PR introuvable")
                 return False
+            if validation_reconductible(liste):
+                return self._reconduire_la_validation(demande, pr, liste)
             return self._valider_par_cto(demande, pr, liste)
 
         if derniere and derniere.get("etat") in (VALIDE_CTO, "valide"):
-            self.noter(demande.numero, "valide-cto", f"PR #{pr['number']} en attente de fusion" if pr else "")
-            return False
+            if pr is None:
+                self.noter(demande.numero, "valide-cto", "PR introuvable")
+                return False
+            return self._mener_a_la_fusion(demande, pr, liste, derniere)
 
         if derniere and derniere.get("etat") == PRET_VALIDATION:
             self.gh.etiqueter(demande.numero, ajouter=("en-attente-validation",), retirer=("en-cours",))
@@ -528,6 +686,8 @@ class PiloteStudio:
             self.noter(demande.numero, "bloque", "trop de corrections refusées")
             return False
 
+        if self._quota_retient(demande, self.studio.chef_orchestre):
+            return False
         self.depot.fetch()
         chemin = self.depot.preparer(f"asset-{demande.numero}", branche)
         self._reprendre_la_base(demande, chemin)
@@ -538,8 +698,11 @@ class PiloteStudio:
             motifs = {
                 ECHEC_CONTROLE: "échec de contrôle technique",
                 RETOUCHE_CTO: "retour du CTO (Fable)",
-                RETOUCHE_DEMANDEE: "retour propriétaire",
+                # Une relance vient du CTO ; seule une retouche écrite sur la PR vient du propriétaire.
+                RETOUCHE_DEMANDEE: "relance du CTO" if derniere.get("relance") else "retour propriétaire",
             }
+            if derniere.get("cause") == CAUSE_CI:
+                motifs[ECHEC_CONTROLE] = "CI rouge sur la révision validée, journal de l'échec ci-dessous"
             consigne = studio_consignes.retoucher_asset(
                 self.projet,
                 numero=demande.numero,
@@ -572,6 +735,7 @@ class PiloteStudio:
             ),
             chemin,
             cible=demande.numero,
+            issue=demande.numero,
         )
         if res.attente:
             self.noter(demande.numero, "attente", res.raison)
@@ -679,6 +843,8 @@ class PiloteStudio:
             self.noter(demande.numero, "bloque", "validation CTO en échec deux fois")
             return False
 
+        if self._quota_retient(demande, self.projet.agent(CTO)):
+            return False
         self.depot.fetch()
         chemin = self.depot.preparer(f"asset-{demande.numero}", branche)
         commentaires = pr.get("comments") or []
@@ -763,14 +929,21 @@ class PiloteStudio:
             if not self.studio.validation_proprietaire:
                 self.gh.commenter_pr(
                     numero_pr,
-                    f"{corps_verdict}\n\nFusion automatique activée sur `{tete[:7]}`.\n\n"
+                    f"{corps_verdict}\n\nLa révision `{tete[:7]}` entre seule dès que ses contrôles exigés "
+                    "sont verts.\n\n"
                     + marque_studio(
                         etat=VALIDE_CTO, sha=tete, recette=dossier_recette, slot=slot,
                         session=session, quand=self.maintenant().isoformat(timespec="seconds"),
                     ),
                 )
-                self.gh.fusion_auto(numero_pr, tete)
-                self.noter(demande.numero, "valide-cto", f"PR #{numero_pr} mise en fusion auto", agent=str(res.agent))
+                self.noter(demande.numero, "valide-cto", f"PR #{numero_pr} validée", agent=str(res.agent))
+                # Le verdict est posé : ce qui empêche la fusion ici (GitHub qui refuse, un git en
+                # panne) se rejoue au tour suivant sans rappeler le CTO, et ne fait pas partir un
+                # second agent dans ce tour.
+                try:
+                    self._mener_a_la_fusion(demande, self.gh.pr(numero_pr), liste, {"sha": tete})
+                except (GitHubErreur, DepotErreur) as e:
+                    self.noter(demande.numero, "erreur", str(e))
             else:
                 self.gh.etiqueter(demande.numero, ajouter=("en-attente-validation",), retirer=("en-cours",))
                 self.gh.commenter_pr(
@@ -809,11 +982,133 @@ class PiloteStudio:
             self.depot.git_code("merge", "--abort", cwd=chemin)
             self.noter(demande.numero, "base-non-fusionnee", ", ".join(conflits)[:160])
 
+    def _mener_a_la_fusion(self, demande: DemandeAsset, pr: dict, liste: list[dict], validee: dict) -> bool:
+        """L'asset est validé et sa PR encore ouverte : la mène jusqu'à la
+        fusion, ou traite ce qui l'en empêche. Une PR en conflit, ou dont la
+        tête n'est plus la révision validée, repasse par le PC ; une CI rouge
+        n'est pas fusionnée et revient à Neon avec son journal ; une fusion que
+        GitHub n'a pas armée est redemandée. Rend vrai si un passage du PC est parti."""
+        numero_pr, tete = pr["number"], pr.get("headRefOid") or ""
+        if pr.get("mergeable") == "CONFLICTING" or (validee.get("sha") and validee["sha"] != tete):
+            return self._remettre_a_jour(demande, pr, liste)
+        etat, _ = etat_des_controles(pr)
+        if etat == "rouge":
+            rouges = [nom for nom, c in controles_de_la_pr(pr).items() if c["etat"] == "rouge"
+                      and (nom in CONTROLES_EXIGES or c["workflow"] in AGREGATS.values())]
+            self.gh.commenter_pr(
+                numero_pr,
+                f"⚠️ **Studio** — la CI est rouge sur la révision validée `{tete[:7]}` "
+                f"({', '.join(f'`{n}`' for n in rouges)}) : la PR n'est pas fusionnée, et Neon reprend sa "
+                "recette avec le journal de l'échec.\n"
+                + marque_studio(
+                    etat=ECHEC_CONTROLE, cause=CAUSE_CI, sha=tete,
+                    fautes=[f"contrôle `{n}` rouge sur la révision `{tete[:7]}`" for n in rouges][:10],
+                    retour=self._journal_de_la_ci(numero_pr),
+                    recette=dernier_dossier_recette(liste, demande, self.studio.dossier_assets),
+                    session=derniere_session(liste), quand=self.maintenant().isoformat(timespec="seconds"),
+                ),
+            )
+            self.noter(demande.numero, "ci-rouge", f"PR #{numero_pr} : {', '.join(rouges)}")
+            return False
+        if not pr.get("autoMergeRequest"):
+            self.gh.fusion_auto(numero_pr, tete)
+            self.noter(demande.numero, "valide-cto", f"PR #{numero_pr} mise en fusion auto")
+        else:
+            self.noter(demande.numero, "valide-cto", f"PR #{numero_pr} en attente de fusion (contrôles : {etat})")
+        return False
+
+    def _journal_de_la_ci(self, numero_pr: int) -> str:
+        """Ce qui fait rougir chaque contrôle de la PR : l'extrait du journal
+        de son travail, ou ce que GitHub en dit quand il n'en a pas."""
+        try:
+            table = self.gh.gh("pr", "checks", str(numero_pr), "-R", self.gh.depot)
+        except GitHubErreur as e:
+            table = str(e)  # `gh pr checks` rend 1 quand un contrôle échoue
+        # La cause est à la fin de chaque extrait : c'est sa fin qu'on garde.
+        return "\n\n".join(f"## {r.nom}\n{(traces.lire(r) if r.travail else r.description)[-1200:]}"
+                           for r in traces.rouges(table))[:3000] or table[-1200:]
+
+    def _reconduire_la_validation(self, demande: DemandeAsset, pr: dict, liste: list[dict]) -> bool:
+        """Le PC a rejoué la recette d'un asset déjà validé, sur sa branche
+        remise à jour : ses contrôles ont passé, et rien de ce que le CTO a
+        jugé n'a changé. Son verdict vaut pour la nouvelle révision."""
+        numero_pr, tete = pr["number"], pr["headRefOid"]
+        self.gh.commenter_pr(
+            numero_pr,
+            f"✅ **Studio** — la validation du CTO est reconduite sur `{tete[:7]}` : depuis son verdict, la "
+            f"branche n'a fait que reprendre `{self.projet.branche_base}`, et le PC y a rejoué la recette.\n"
+            + marque_studio(
+                etat=VALIDE_CTO, sha=tete, reconduite=True,
+                recette=dernier_dossier_recette(liste, demande, self.studio.dossier_assets),
+                slot=dernier_slot(liste, demande), session=derniere_session(liste),
+                quand=self.maintenant().isoformat(timespec="seconds"),
+            ),
+        )
+        self.noter(demande.numero, "valide-cto", f"validation reconduite sur la PR #{numero_pr}")
+        return self._mener_a_la_fusion(demande, pr, liste, {"sha": tete})
+
+    def _remettre_a_jour(self, demande: DemandeAsset, pr: dict, liste: list[dict]) -> bool:
+        """La PR validée ne peut pas entrer telle qu'elle est : elle repasse par
+        le PC, qui reprend la base, registres compris, et y rejoue la recette
+        dans la même poussée. Une seule à la fois : une branche remise à jour
+        pendant qu'un autre asset validé entre se retrouverait en conflit sur
+        les mêmes registres. Le pilote essaie d'abord la fusion sans rien
+        pousser : un conflit hors des registres, que le PC ne résoudrait pas,
+        se dit sur l'issue, et au deuxième le CTO tranche. Un git ou un GitHub
+        qui ne répond pas n'est pas un échec : le tour suivant réessaie. Rend
+        vrai si le passage du PC est parti."""
+        branche, base =demande.branche(self.studio.prefixe_branche), self.projet.branche_base
+        devant = sorted(n for n, en_route in self._valides.items() if en_route and n != demande.numero)
+        if devant:
+            self.noter(demande.numero, "attente-fusion",
+                       f"PR #{pr['number']} à remettre à jour après l'entrée de l'asset #{devant[0]}")
+            return False
+        if not self.gh.pc_actif():
+            self.noter(demande.numero, "attente-pc", "PC_ACTIF = non")
+            return False
+        self.depot.fetch()
+        chemin = self.depot.preparer(f"asset-{demande.numero}", branche)
+        conflits = self.depot.fusionner_base(chemin)
+        if conflits:
+            self.depot.git_code("merge", "--abort", cwd=chemin)
+        restants = [f for f in conflits if f not in REGISTRES]
+        if not restants:
+            return self._envoyer_au_pc(
+                demande, pr, dernier_dossier_recette(liste, demande, self.studio.dossier_assets),
+                session=derniere_session(liste),
+                pourquoi=f"La PR validée ne peut pas entrer telle quelle : le PC reprend `{base}` et rejoue "
+                         "la recette, qui remet l'entrée de l'asset dans les registres. ",
+            )
+        raison = (f"la PR #{pr['number']} validée ne peut pas reprendre `{base}` : conflit hors des registres sur "
+                  + ", ".join(f"`{f}`" for f in restants[:8]))
+        if remises_echouees(self.gh.issue(demande.numero).get("comments") or []):
+            self._confier_au_cto(demande, f"{raison}, deux tours de suite", session=derniere_session(liste))
+        else:
+            self.gh.commenter_issue(
+                demande.numero,
+                f"⚠️ **Studio** — {raison}. Le pilote réessaie au prochain tour ; au deuxième échec, "
+                "le CTO tranche.\n"
+                + marque_studio(etat=REMISE_ECHOUEE, quand=self.maintenant().isoformat(timespec="seconds")),
+            )
+            self.noter(demande.numero, "remise-echouee", ", ".join(restants)[:160])
+        return False
+
+    def _confier_au_cto(self, demande: DemandeAsset, raison: str, *, session: str | None = None) -> None:
+        """Arrête l'asset : le CTO décide de la suite au tour suivant."""
+        self.gh.etiqueter(demande.numero, ajouter=(BLOQUE,), retirer=("en-cours",))
+        self.gh.commenter_issue(
+            demande.numero,
+            f"Cet asset est arrêté : {raison}. Le CTO décide de la suite au prochain tour.\n"
+            + marque_studio(etat=BLOQUE, raison=raison[:1500], session=session),
+        )
+        self.noter(demande.numero, "bloque", raison[:160])
+
     def _debloquer(self, demande: DemandeAsset) -> bool:
         """Le CTO (Fable, lecture seule) lit l'asset arrêté et décide : le relancer
         avec une consigne pour Neon, l'abandonner, ou le faire attendre que le code
         du jeu avance. Rien n'attend le propriétaire. Rend vrai si un agent est parti."""
         issue = self.gh.issue(demande.numero)
+        self._relever_les_quotas(issue)
         marques_issue = marques_studio(issue.get("comments") or [])
         if not blocage_a_decider(marques_issue, self.maintenant(), self.ATTENTE_CTO):
             return False
@@ -828,6 +1123,8 @@ class PiloteStudio:
         def dits(commentaires: list[dict], n: int) -> str:
             return "\n\n".join(sans_marque_studio(c.get("body") or "")[:2500] for c in commentaires[-n:])
 
+        if self._quota_retient(demande, self.projet.agent(CTO)):
+            return False
         self.depot.fetch()
         chemin = self.depot.preparer(f"asset-{demande.numero}", branche)
         consigne = studio_consignes.debloquer_asset_cto(
@@ -912,7 +1209,7 @@ class PiloteStudio:
         return True
 
     def _envoyer_au_pc(self, demande: DemandeAsset, pr: dict | None, dossier_recette: str, *,
-                       session: str | None = None) -> bool:
+                       session: str | None = None, pourquoi: str = "") -> bool:
         if not self.gh.pc_actif():
             self.noter(demande.numero, "attente-pc", "PC_ACTIF = non")
             return False
@@ -928,7 +1225,7 @@ class PiloteStudio:
             session=session,
             quand=self.maintenant().isoformat(timespec="seconds"),
         )
-        texte = (f"Exécution Blender / LFS / import Unity envoyée au PC (`{WORKFLOW_ASSET_PC}`, chantier "
+        texte = (f"{pourquoi}Exécution Blender / LFS / import Unity envoyée au PC (`{WORKFLOW_ASSET_PC}`, chantier "
                  f"`{CHANTIER_ASSET_PC}`, recette `{dossier_recette}`).\n{marque}")
         if pr is not None:
             self.gh.commenter_pr(pr["number"], texte)
@@ -955,6 +1252,8 @@ class PiloteStudio:
             ),
             self.projet.racine,
             cible="audit",
+            # L'audit n'a pas d'issue : son refus se dit sur le premier asset en cours, relu à chaque tour.
+            issue=min((d.numero for d in ouvertes if d.etat == "en-cours"), default=None),
         )
         if res.attente:
             self.noter("audit", "attente", res.raison)
