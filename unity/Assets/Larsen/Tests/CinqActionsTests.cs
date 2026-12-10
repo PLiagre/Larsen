@@ -115,8 +115,9 @@ namespace Larsen.Tests
         }
 
         // Le tableau de « Le héros » : pour chaque état, les actions qui partent. L'ultime n'y est compté que chargé à
-        // plein ; dans les états de l'ultime, il vient de se vider et ne peut pas repartir.
-        static readonly Dictionary<EtatDuHeros, ActionDuHeros[]> CE_QUI_PART = new Dictionary<EtatDuHeros, ActionDuHeros[]>
+        // plein ; dans les états de l'ultime, il vient de se vider et ne peut pas repartir. Le dash et la parade coupent
+        // toute attaque, l'élan et le coup de l'ultime compris.
+        internal static readonly Dictionary<EtatDuHeros, ActionDuHeros[]> CE_QUI_PART =new Dictionary<EtatDuHeros, ActionDuHeros[]>
         {
             { EtatDuHeros.Libre, new[] { ActionDuHeros.Attaque, ActionDuHeros.Speciale, ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Ultime } },
             { EtatDuHeros.Elan, new[] { ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Ultime } },
@@ -128,8 +129,8 @@ namespace Larsen.Tests
             { EtatDuHeros.ElanDeLaSpeciale, new[] { ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Ultime } },
             { EtatDuHeros.CoupDeLaSpeciale, new[] { ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Ultime } },
             { EtatDuHeros.RecuperationDeLaSpeciale, new[] { ActionDuHeros.Attaque, ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Ultime } },
-            { EtatDuHeros.ElanDeLUltime, new ActionDuHeros[0] },
-            { EtatDuHeros.CoupDeLUltime, new ActionDuHeros[0] },
+            { EtatDuHeros.ElanDeLUltime, new[] { ActionDuHeros.Dash, ActionDuHeros.Parade } },
+            { EtatDuHeros.CoupDeLUltime, new[] { ActionDuHeros.Dash, ActionDuHeros.Parade } },
             { EtatDuHeros.RecuperationDeLUltime, new[] { ActionDuHeros.Attaque, ActionDuHeros.Speciale, ActionDuHeros.Dash, ActionDuHeros.Parade } },
         };
 
@@ -181,7 +182,7 @@ namespace Larsen.Tests
             }
         }
 
-        static EtatDuHeros PremierEtat(ActionDuHeros action)
+        internal static EtatDuHeros PremierEtat(ActionDuHeros action)
         {
             switch (action)
             {
@@ -368,22 +369,69 @@ namespace Larsen.Tests
             Assert.That(h.Toucher(cible), Is.False, "la spéciale coupée touche encore");
         }
 
+        // L'ultime coupe ce qu'il interrompt. Pendant son élan et son coup, l'attaque, la spéciale et un second ultime,
+        // même rechargé à plein, sont refusés sans rien relancer : seuls le dash et la parade le coupent, ce que
+        // `LUltimeCoupeNeTouchePlusPersonneEtResteDepense` prouve.
         [TestCase(EtatDuHeros.Elan)]
         [TestCase(EtatDuHeros.CoupDeLaSpeciale)]
         [TestCase(EtatDuHeros.Parade)]
         [TestCase(EtatDuHeros.Dash)]
-        public void LUltimeCoupeCeQuIlInterromptEtRienNeLeCoupe(EtatDuHeros etat)
+        public void LUltimeCoupeCeQuIlInterromptEtSeulsLeDashEtLaParadeLeCoupent(EtatDuHeros etat)
         {
             var h = Dans(etat);
             Assert.That(h.Presser(ActionDuHeros.Ultime), Is.True);
             Assert.That(h.Bloque, Is.False, "la parade coupée par l'ultime bloque encore");
             Assert.That(h.TraverseLesCorps, Is.False, "le dash coupé par l'ultime traverse encore les corps");
-            foreach (ActionDuHeros action in Enum.GetValues(typeof(ActionDuHeros)))
-                Assert.That(h.Presser(action), Is.False, action + " part pendant l'élan de l'ultime");
+            for (int i = 0; i < r.chargeMaximaleDeLUltime; i++) h.Charger();
+            Assert.That(h.UltimePret, Is.True, "l'ultime rechargé n'est pas prêt : le refus d'un second ultime ne prouve rien");
+            RefuseCeQuiNeLeCoupePas(h, EtatDuHeros.ElanDeLUltime);
             h.Avancer(r.dureeDeLElanDeLUltime + r.dureeDuCoupDeLUltime / 2);
             Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.CoupDeLUltime), "l'ultime n'arrive pas à son coup");
-            foreach (ActionDuHeros action in Enum.GetValues(typeof(ActionDuHeros)))
-                Assert.That(h.Presser(action), Is.False, action + " part pendant le coup de l'ultime");
+            RefuseCeQuiNeLeCoupePas(h, EtatDuHeros.CoupDeLUltime);
+        }
+
+        // L'attaque, la spéciale et l'ultime pressés dans la phase `phase` de l'ultime sont refusés : l'état et son temps
+        // ne changent pas, aucun coup ne repart.
+        static void RefuseCeQuiNeLeCoupePas(Heros h, EtatDuHeros phase)
+        {
+            float temps = h.TempsDansLEtat;
+            int attaques = h.NumeroDAttaque;
+            foreach (var action in new[] { ActionDuHeros.Attaque, ActionDuHeros.Speciale, ActionDuHeros.Ultime })
+            {
+                Assert.That(h.Presser(action), Is.False, action + " part pendant " + phase);
+                Assert.That(h.Etat, Is.EqualTo(phase), action + " refusée change l'état");
+                Assert.That(h.TempsDansLEtat, Is.EqualTo(temps), action + " refusée relance " + phase);
+                Assert.That(h.NumeroDAttaque, Is.EqualTo(attaques), action + " refusée lance un coup");
+            }
+        }
+
+        // Le dash et la parade pressés pendant l'élan ou le coup de l'ultime partent dans l'appel. L'ultime coupé ne touche
+        // plus personne, ni à l'image de la pression ni ensuite, et sa charge reste dépensée : il s'est vidé en partant.
+        [TestCase(EtatDuHeros.ElanDeLUltime, ActionDuHeros.Dash)]
+        [TestCase(EtatDuHeros.CoupDeLUltime, ActionDuHeros.Dash)]
+        [TestCase(EtatDuHeros.ElanDeLUltime, ActionDuHeros.Parade)]
+        [TestCase(EtatDuHeros.CoupDeLUltime, ActionDuHeros.Parade)]
+        public void LUltimeCoupeNeTouchePlusPersonneEtResteDepense(EtatDuHeros phase, ActionDuHeros coupure)
+        {
+            var h = Dans(phase);
+            Assert.That(h.ChargeDeLUltime, Is.EqualTo(0), "l'ultime parti ne s'est pas vidé : le test ne prouve rien");
+            Assert.That(h.Presser(coupure), Is.True, coupure + " ne coupe pas " + phase);
+            Assert.That(h.Etat, Is.EqualTo(PremierEtat(coupure)), coupure + " ne part pas à la pression même");
+            Assert.That(h.TempsDansLEtat, Is.EqualTo(0));
+            Assert.That(h.CoupOuvert, Is.Null, "l'ultime coupé touche encore à l'image de la pression");
+            Assert.That(h.Toucher(new object()), Is.False, "l'ultime coupé touche encore à l'image de la pression");
+
+            // Toute la durée que l'ultime aurait duré, et plus : son coup ne s'ouvre jamais.
+            float duree = r.dureeDeLElanDeLUltime + r.dureeDuCoupDeLUltime + r.dureeDeLaRecuperationDeLUltime;
+            float pas = duree / 50;
+            for (float passe = 0; passe <= duree; passe += pas)
+            {
+                h.Avancer(pas);
+                Assert.That(h.CoupOuvert, Is.Not.EqualTo(ActionDuHeros.Ultime), "le coup de l'ultime coupé s'ouvre quand même");
+                Assert.That(h.Toucher(new object()), Is.False, "l'ultime coupé touche encore");
+            }
+            Assert.That(h.ChargeDeLUltime, Is.EqualTo(0), "l'ultime coupé a rendu sa charge");
+            Assert.That(h.UltimePret, Is.False, "l'ultime coupé est de nouveau prêt");
         }
 
         // ------------------------------- les phases de la spéciale et de l'ultime

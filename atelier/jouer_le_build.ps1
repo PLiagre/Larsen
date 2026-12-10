@@ -198,6 +198,9 @@ foreach ($geste in ($Gestes -split ";" | Where-Object { $_.Trim() })) {
     $m = $geste.Trim() -split "\s+"
     if ($m[0] -ne "attendre") {
         if (Reprise-Par-Le-Proprietaire) { Write-Output ("ARRET au geste '" + $geste.Trim() + "' : le proprietaire a repris la main. Ne joue plus : ferme le jeu et rends ton rapport avec ce que tu as."); exit 5 }
+        # Le jeu s'est ferme sans qu'une autre main y touche : le dernier geste l'a quitte, ou il est tombe. Ce n'est
+        # pas un arret : il n'y a plus de fenetre a remettre devant, et aucune touche ne part vers celle qui y est.
+        if (-not (Jeu)) { Write-Output ("FERME au geste '" + $geste.Trim() + "' : le jeu n'est plus ouvert, il s'est ferme apres ton dernier geste. Ce n'est pas le proprietaire, et ce geste n'est pas parti. Relance le jeu (-Action lancer) si tu dois continuer."); exit 0 }
         if (-not (Pret)) { Write-Output ("ARRET au geste '" + $geste.Trim() + "' : " + (Devant).Processus + " est au premier plan. Ne joue plus : ferme le jeu et rends ton rapport avec ce que tu as."); exit 5 }
     }
     if ($m[0] -in $comptes) {

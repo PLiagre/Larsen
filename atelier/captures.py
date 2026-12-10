@@ -63,7 +63,7 @@ def _publier(depot: Depot, depot_github: str, fichiers: list[Path], dossier: str
         shutil.copy2(f, cible / f.name)
         rangees.append(f"captures/{dossier}/{f.name}")
     depot.enregistrer(chemin, f"Captures : {dossier}")
-    depot.git("push", "--quiet", "origin", f"HEAD:refs/heads/{BRANCHE}", cwd=chemin)
+    depot.git_reseau("push", "--quiet", "origin", f"HEAD:refs/heads/{BRANCHE}", cwd=chemin)
     return [adresse(depot_github, r) for r in rangees]
 
 

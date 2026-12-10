@@ -33,7 +33,8 @@ namespace Larsen
     //     efface sa zone.
     //   - Un coup frappé se résout à sa frappe plus le retard de résolution des ennemis, par la même défense
     //     (`Defense.Juger`) : touché, le héros perd les dégâts de l'attaque ; renvoyé, le cœur retire le renvoi au boss et
-    //     l'étourdit. Le combat suspendu au moment de la résolution, le coup est perdu.
+    //     l'étourdit. Bloqué, ou renvoyé et repris par le cœur, le coup s'annonce au héros (`ControleDuHeros.Defendre`), qui
+    //     en rend l'impact. Le combat suspendu au moment de la résolution, le coup est perdu.
     //   - Il marche droit sur le héros, à `vitesseDeMarche`, tant qu'aucune attaque n'est annoncée, qu'il n'est ni étourdi
     //     ni chancelant, jusqu'au contact des deux corps. Seule sa marche compte en secondes de jeu.
     //   - Pendant le combat, la salle laisse la place de sa barre aux repères du bord (`BarreDuBoss`) et repère le boss
@@ -525,11 +526,13 @@ namespace Larsen
                 bool dedans = zone.Attaque.Touche(new Vector2(ou.x, ou.z), heros.Corps.radius);
                 var issue = Defense.Juger(zone.Attaque.Frappe, heros.TempsDeLaDerniereParade, heros.TempsDuDernierDash, heros.Automate.Bloque, dedans);
                 if (issue == IssueDuCoup.Touche) heros.Recevoir(zone.Forme.degatsDuCoup, Reglages.nomALEcran);
+                if (issue == IssueDuCoup.Bloque) heros.Defendre(issue, corps);
                 if (issue == IssueDuCoup.Renvoye && Synchroniser())
                 {
                     corps.Eclairer();
                     combat.Renvoyer(dernierTempsDonne);
                     ApresLeCoeur();
+                    heros.Defendre(issue, corps);
                 }
                 CoupsResolus++;
                 DerniereIssue = issue;

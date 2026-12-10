@@ -1,0 +1,55 @@
+{
+  "id": "sfx-geste-juste",
+  "categorie": "son",
+  "slot": "sfx:geste_juste",
+  "fournisseur": "synthese",
+  "sortie": "unity/Assets/Larsen/Assets/son/geste-juste",
+  "variations": 4,
+  "duree_s": 0.18,
+  "prompt": "Étincelle métallique et runique cristalline, froide et lumineuse, marquant la réussite d'un geste sur le temps dans Larsen (action roguelite musical viking-électro). Transitoire bref d'acier accordé suivi d'un halo harmonique pur en La/Mi (La5 880 Hz, Mi6 1318,5 Hz, La6 1760 Hz, éclat Mi7 2637 Hz et fin grain d'acier filtré à 5000 Hz) pour s'unir sans dissonance à la fondamentale 55 Hz du morceau et au signal 1320 Hz de l'anneau du temps. Court (0,18 s, calé sur l'éclat de l'anneau), aéré et non agressif sur une série de gestes justes consécutifs ; 4 variations mono 48 kHz PCM 16 bits par synthèse procédurale locale sans IA.",
+  "recette_audio": {
+    "duree_s": 0.18,
+    "graine": 9201,
+    "couches": [
+      {
+        "forme": "sine",
+        "freq_debut": 880.0,
+        "freq_fin": 880.0,
+        "gain": 0.5,
+        "attaque_ms": 1.5,
+        "declin_ms": 155.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 1318.5,
+        "freq_fin": 1318.5,
+        "gain": 0.42,
+        "attaque_ms": 1.5,
+        "declin_ms": 140.0
+      },
+      {
+        "forme": "triangle",
+        "freq_debut": 1760.0,
+        "freq_fin": 1760.0,
+        "gain": 0.24,
+        "attaque_ms": 2.0,
+        "declin_ms": 115.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 2637.0,
+        "freq_fin": 2637.0,
+        "gain": 0.14,
+        "attaque_ms": 1.5,
+        "declin_ms": 38.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 5000.0,
+        "gain": 0.18,
+        "attaque_ms": 1.5,
+        "declin_ms": 18.0
+      }
+    ]
+  }
+}

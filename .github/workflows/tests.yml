@@ -9,8 +9,8 @@ name: tests
 # Unity ne tourne pas ici : ses tests EditMode sont joués sur le PC par le
 # passage d'un lot (`lot-pc.yml`), qui répond sur la PR.
 #
-# Le dépôt est privé : les minutes de ces runners sont comptées. Chaque
-# travail reste court, et une révision remplacée rend les siens.
+# Le dépôt est public : les minutes de ces runners ne sont pas comptées.
+# Chaque travail reste court, et une révision remplacée rend les siens.
 
 on:
   push:

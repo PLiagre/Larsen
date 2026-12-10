@@ -21,8 +21,8 @@ def _dire(quoi: str) -> None:
 
 
 class GitHubASec(GitHub):
-    def __init__(self, depot: str, executeur=executer):
-        super().__init__(depot, executeur)
+    def __init__(self, depot: str, executeur=executer, proprietaire: str = ""):
+        super().__init__(depot, executeur, proprietaire)
         self._etiquettes: dict[int, tuple[list[str], list[str]]] = {}
         self._commentaires_pr: dict[int, list[str]] = {}
 

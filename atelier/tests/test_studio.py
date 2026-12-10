@@ -21,6 +21,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import textwrap
 
@@ -912,6 +914,7 @@ def test_un_asset_bloque_passe_au_cto_qui_relance_fait_attendre_ou_abandonne(pro
     neon = agents.appels[2]
     assert neon["outil"] == "antigravity" and neon["conversation"] == "conv-masse"
     assert "le test est réparé sur master" in neon["consigne"]
+    assert "relance du CTO" in neon["consigne"] and "retour propriétaire" not in neon["consigne"]
     assert ("fusionner_base",) in depot.gestes
     assert ("lancer_workflow", "asset-pc.yml",
             {"issue": "50", "chantier": "asset-pc", "recette": "assets/recettes/masse"}) in gh.gestes
@@ -941,3 +944,659 @@ def test_un_asset_bloque_occupe_sa_place_dans_le_plafond_de_l_audit(projet_studi
                              executeur_agents=agents, maintenant=lambda: MAINTENANT)
     ps.tour()
     assert not agents.appels, "trois assets bloqués remplissent le plafond : pas d'audit"
+
+
+# ------------------------------------------- un asset validé sort toujours seul
+BLOC_PRODUCTION = (BLOC_STUDIO.replace("validation_cto = false", "validation_cto = true")
+                   .replace("validation_proprietaire = true", "validation_proprietaire = false"))
+REGISTRES = ["assets/catalogue.json", "assets/provenance.json",
+             "unity/Assets/Larsen/Studio/Resources/CatalogueDesAssetsStudio.asset"]
+RIEN_A_OUVRIR = {"sortie": {"resume": "rien à ouvrir", "demandes": []}}
+ACCEPTE = {"sortie": {"verdict": "ACCEPTE", "resume": "Propre.", "da_respectee": True,
+                      "integration_valide": True, "provenance_conforme": True, "constats": []}}
+
+
+@pytest.fixture
+def projet_production(tmp_path):
+    """Le Studio réglé comme en production : le CTO valide, la fusion suit seule."""
+    (tmp_path / "atelier.toml").write_text(TOML + BLOC_PRODUCTION, encoding="utf-8")
+    return charger(tmp_path)
+
+
+class DepotQuiNote(FauxDepot):
+    """Un faux dépôt qui retient aussi les commandes git que le pilote passe en direct."""
+
+    def git_code(self, *args, cwd=None):
+        self.gestes.append(("git", *args))
+        return 0, "", ""
+
+
+def _studio(projet, tmp_path, agents, *, gh=None, horloge=None, **plus):
+    gh = gh or FauxGitHub()
+    depot = DepotQuiNote(tmp_path / "depot")
+    depot.gh = gh
+    horloge = horloge if horloge is not None else [MAINTENANT]
+    ps = studio.PiloteStudio(projet, gh, depot, journal=tmp_path / "studio.jsonl", executeur_agents=agents,
+                             maintenant=lambda: horloge[0], garder_les_traces=False, **plus)
+    return gh, depot, ps
+
+
+def _asset_valide(gh, numero, pr, *, sha="a" * 40, **de_la_pr):
+    """Un asset que le CTO a validé, et dont la PR est encore ouverte."""
+    gh.ajouter_issue(numero, f"SFX {numero}", etiquettes=("asset", "en-cours", "son", "pc"))
+    recette = f"assets/recettes/sfx-{numero}"
+    return gh.ajouter_pr(pr, f"asset/{numero}-sfx-{numero}", sha=sha, commentaires=[
+        studio.marque_studio(etat=studio.PRET_RELECTURE_CTO, sha=sha, recette=recette, slot="sfx:impact",
+                             session=f"conv-{numero}"),
+        studio.marque_studio(etat=studio.VALIDE_CTO, sha=sha, recette=recette, slot="sfx:impact",
+                             session=f"conv-{numero}"),
+    ], **de_la_pr)
+
+
+def _passage_du_pc(projet, gh, depot, numero):
+    """Le passage du PC sur l'asset, avec une recette, un Unity et une publication dictés."""
+    def recette(dossier, racine, **_):
+        catalogue = racine / "assets" / "catalogue.json"
+        catalogue.parent.mkdir(parents=True, exist_ok=True)
+        catalogue.write_text(json.dumps({"version": 1, "assets": [{"id": f"sfx-{numero}", "categorie": "son"}]}),
+                             encoding="utf-8")
+        return ResultatRecette(True, f"sfx-{numero}", "son", [f"unity/Assets/Larsen/Assets/son/sfx-{numero}.wav"],
+                               [], [], [], slot="sfx:impact")
+
+    return studio_pc.travailler(
+        projet, gh, depot, issue=numero, recette=f"assets/recettes/sfx-{numero}", maintenant=lambda: MAINTENANT,
+        executer_fn=recette, verifier_fn=lambda _: [], integrer_fn=lambda *_: (True, "slot relié"),
+        tests_unity=lambda chantier, sortie, filtre="": (12, 0, ""), capturer_fn=None, publier=lambda *_: [])
+
+
+def test_un_asset_valide_dont_la_pr_est_en_conflit_sort_seul(projet_production, tmp_path):
+    """Deux assets validés sur la même base : le premier fusionné met l'autre en conflit sur les
+    registres. Le pilote renvoie la PR au PC, qui reprend la base, y prend les registres tels
+    qu'elle les porte et rejoue la recette, qui y remet l'entrée de l'asset : une seule poussée.
+    Le verdict du CTO vaut pour la révision rejouée : il n'est pas rappelé, et la fusion suit."""
+    agents = AgentsMixtes()
+    gh, depot, ps = _studio(projet_production, tmp_path, agents, seul=91)
+    _asset_valide(gh, 91, 94, mergeable="CONFLICTING")
+    depot.conflits_ = list(REGISTRES)
+
+    ps.tour()
+    assert ("lancer_workflow", "asset-pc.yml",
+            {"issue": "91", "chantier": "asset-pc", "recette": "assets/recettes/sfx-91"}) in gh.gestes
+    assert studio.marques_studio(gh.pr(94)["comments"])[-1]["etat"] == studio.ENVOYE
+    assert "pousser" not in depot.noms_des_gestes(), "le pilote essaie la fusion, il ne la pousse pas"
+    assert not agents.appels and "fusion_auto" not in gh.noms_des_gestes()
+
+    du_pilote = len(depot.gestes)
+    _passage_du_pc(projet_production, gh, depot, 91)
+    du_pc = depot.gestes[du_pilote:]
+    assert ("git", "checkout", "--theirs", "--", *REGISTRES) in du_pc and ("git", "merge", "--abort") not in du_pc
+    assert [g for g in du_pc if g[0] in ("enregistrer", "pousser")] == [
+        ("enregistrer", "fusion de la base"),
+        ("enregistrer", "Asset #91 — livrables générés et intégrés sur PC (sfx-91)"),
+        ("pousser", "asset/91-sfx-91")]
+
+    gh.prs_[94]["mergeable"] = "MERGEABLE"
+    ps.tour()
+    derniere = studio.marques_studio(gh.pr(94)["comments"])[-1]
+    assert (derniere["etat"], derniere["sha"], derniere["reconduite"]) == (studio.VALIDE_CTO, depot.tete_, True)
+    assert ("fusion_auto", 94) in gh.gestes and gh.tetes_fusionnees == [depot.tete_]
+    assert not agents.appels, "une remise à jour ne rappelle pas le CTO"
+
+
+def test_une_fusion_armee_est_retiree_quand_la_revision_jugee_va_changer(projet_production, tmp_path):
+    """Une fusion automatique armée vaut pour toute révision poussée ensuite : GitHub ferait entrer
+    la révision rejouée par le PC, la correction de Neon ou la retouche demandée dès sa CI verte,
+    avant que quiconque l'ait jugée. Le pilote la retire avant de laisser changer la révision."""
+    armee = {"mergeMethod": "SQUASH"}
+
+    gh, depot, ps = _studio(projet_production, tmp_path / "conflit", AgentsMixtes(), seul=91)
+    _asset_valide(gh, 91, 94, mergeable="CONFLICTING")["autoMergeRequest"] = dict(armee)
+    depot.conflits_ = list(REGISTRES)
+    ps.tour()
+    noms = gh.noms_des_gestes()
+    assert ("desarmer_fusion", 94) in gh.gestes and noms.index("desarmer_fusion") < noms.index("lancer_workflow")
+    assert gh.pr(94)["autoMergeRequest"] is None
+
+    gh, depot, ps = _studio(projet_production, tmp_path / "rouge", AgentsMixtes(), seul=92)
+    _asset_valide(gh, 92, 95, ci="rouge")["autoMergeRequest"] = dict(armee)
+    gh.table_ci = "tests\tfail\t1m2s\t\toutils : fichier audio illisible\ngitleaks\tpass\t9s\t\t"
+    ps.tour()
+    assert ("desarmer_fusion", 95) in gh.gestes
+    assert studio.marques_studio(gh.pr(95)["comments"])[-1]["etat"] == studio.ECHEC_CONTROLE
+
+    neon = {"conversation_id": "conv-93", "sortie": {"etat": "pret_execution", "resume": "WAV régénéré.",
+                                                      "dossier_recette": "assets/recettes/sfx-93",
+                                                      "execution_pc": True}}
+    gh, depot, ps = _studio(projet_production, tmp_path / "retouche", AgentsMixtes(neon), seul=93)
+    pr = _asset_valide(gh, 93, 96, ci="attente")
+    pr["autoMergeRequest"] = dict(armee)
+    pr["comments"].append({"body": "Le coup manque de grave, refais-le.", "author": {"login": "moi"},
+                           "createdAt": MAINTENANT.isoformat()})
+    ps.tour()
+    noms = gh.noms_des_gestes()
+    assert ("desarmer_fusion", 96) in gh.gestes
+    assert studio.RETOUCHE_DEMANDEE in [m["etat"] for m in studio.marques_studio(gh.pr(96)["comments"])]
+
+    gh, depot, ps = _studio(projet_production, tmp_path / "verte", AgentsMixtes(), seul=97)
+    _asset_valide(gh, 97, 98, ci="attente")["autoMergeRequest"] = dict(armee)
+    ps.tour()
+    assert "desarmer_fusion" not in gh.noms_des_gestes(), "une révision validée qui attend sa CI reste armée"
+    assert gh.pr(98)["autoMergeRequest"] == armee
+
+
+def test_le_verdict_ne_vaut_pour_la_revision_rejouee_que_si_rien_de_juge_n_a_change():
+    livree = {"etat": studio.PRET_RELECTURE_CTO, "integre": True}
+    verdict, envoi, attente = ({"etat": e} for e in (studio.VALIDE_CTO, studio.ENVOYE, studio.ATTENTE_PC))
+    assert studio.validation_reconductible([livree, verdict, envoi, livree])
+    assert studio.validation_reconductible([livree, verdict, envoi, attente, envoi, livree])
+    assert not studio.validation_reconductible([livree, verdict, envoi, dict(livree, integre=False)]), \
+        "Unity n'a pas relié l'asset rejoué : le CTO le relit"
+    assert not studio.validation_reconductible([livree, envoi, livree]), "jamais validé"
+    assert not studio.validation_reconductible(
+        [livree, verdict, {"etat": studio.ECHEC_CONTROLE}, {"etat": studio.PREPARE}, envoi, livree]), \
+        "Neon y a retouché depuis le verdict"
+
+
+def test_les_remises_a_jour_partent_une_a_la_fois(projet_production, tmp_path):
+    """Deux PR validées en conflit sur les registres : remises à jour ensemble, la première entrée
+    remettrait l'autre en conflit, et son passage au PC serait perdu. La seconde attend que la
+    première soit entrée."""
+    agents = AgentsMixtes(dict(RIEN_A_OUVRIR))
+    gh, depot, ps = _studio(projet_production, tmp_path, agents)
+    for numero in (91, 92):
+        _asset_valide(gh, numero, 900 + numero, mergeable="CONFLICTING")
+    depot.conflits_ = list(REGISTRES)
+
+    def envoyes():
+        return [g[2]["issue"] for g in gh.gestes if g[0] == "lancer_workflow"]
+
+    ps.tour()
+    ps.tour()
+    assert envoyes() == ["91"]
+
+    # Le PC a rejoué le premier, sa validation est reconduite : le second attend toujours qu'il entre.
+    _passage_du_pc(projet_production, gh, depot, 91)
+    gh.prs_[991]["mergeable"] = "MERGEABLE"
+    ps.tour()
+    assert ("fusion_auto", 991) in gh.gestes and envoyes() == ["91"]
+
+    gh.prs_[991].update(state="MERGED", mergedAt="2026-12-10T10:00:00Z")
+    ps.tour()
+    assert gh.issue(91)["state"] == "CLOSED" and "livre" in gh.etiquettes(91)
+    assert envoyes() == ["91", "92"]
+    # L'audit du premier tour n'a rien demandé : la même consigne n'est pas reposée au second.
+    assert [a["outil"] for a in agents.appels] == ["antigravity"], "un audit, et jamais le CTO"
+
+
+class GitHubQuiCalcule(FauxGitHub):
+    """GitHub ne sait pas tout de suite si une PR peut entrer : à la première lecture d'une PR,
+    il répond `UNKNOWN`, et la valeur calculée aux suivantes."""
+
+    def pr(self, numero):
+        self.lues = getattr(self, "lues", set())
+        pr = super().pr(numero)
+        if numero in self.lues:
+            return pr
+        self.lues.add(numero)
+        return dict(pr, mergeable="UNKNOWN")
+
+
+def test_une_pr_dont_github_calcule_encore_l_etat_ne_retient_pas_les_autres(projet_production, tmp_path):
+    """Deux PR validées en conflit, que GitHub dit d'abord `UNKNOWN` : aucune n'est tenue pour en
+    route vers la fusion, sinon chacune attendrait l'autre et rien ne partirait."""
+    gh, depot, ps = _studio(projet_production, tmp_path, AgentsMixtes(), gh=GitHubQuiCalcule())
+    for numero in (91, 92):
+        _asset_valide(gh, numero, 900 + numero, mergeable="CONFLICTING")
+    depot.conflits_ = list(REGISTRES)
+
+    ps.tour()
+    assert [g[2]["issue"] for g in gh.gestes if g[0] == "lancer_workflow"] == ["91"]
+
+
+def test_une_pr_validee_attend_sans_rien_dire_quand_le_pc_est_en_pause(projet_production, tmp_path):
+    """Le PC en pause n'est pas une remise à jour qui échoue : rien ne se prépare, rien ne s'écrit."""
+    gh, depot, ps = _studio(projet_production, tmp_path, AgentsMixtes(), seul=91)
+    gh.variables_["PC_ACTIF"] = "non"
+    _asset_valide(gh, 91, 94, mergeable="CONFLICTING")
+    depot.conflits_ = ["unity/Assets/Larsen/Heros/Heros.cs"]
+
+    ps.tour()
+    ps.tour()
+    assert not depot.gestes and "lancer_workflow" not in gh.noms_des_gestes()
+    assert not gh.dits(91) and gh.etiquettes(91) == ["asset", "en-cours", "son", "pc"]
+
+
+def test_une_revision_validee_qui_n_est_plus_la_tete_repasse_par_le_pc(projet_production, tmp_path):
+    """La fusion ne vaut que pour la révision jugée : si la branche a bougé depuis, la demander
+    échouerait à chaque tour. La PR repasse par le PC, comme une PR en conflit."""
+    gh, depot, ps = _studio(projet_production, tmp_path, AgentsMixtes(), seul=91)
+    _asset_valide(gh, 91, 94)["headRefOid"] = "b" * 40
+
+    ps.tour()
+    assert "fusion_auto" not in gh.noms_des_gestes()
+    assert [g[2]["issue"] for g in gh.gestes if g[0] == "lancer_workflow"] == ["91"]
+
+
+def test_une_remise_a_jour_qui_echoue_deux_fois_passe_au_cto(projet_production, tmp_path):
+    """Un conflit hors des registres ne se résout pas seul : la fusion est annulée, l'échec se dit
+    sur l'issue, et au deuxième le CTO tranche. Le propriétaire n'est jamais appelé."""
+    agents = AgentsMixtes({"sortie": {"decision": "abandonner", "consigne": "", "pourquoi": "à refaire"}})
+    gh, depot, ps = _studio(projet_production, tmp_path, agents, seul=91)
+    _asset_valide(gh, 91, 94, mergeable="CONFLICTING")
+    depot.conflits_ = ["assets/catalogue.json", "unity/Assets/Larsen/Heros/Heros.cs"]
+
+    ps.tour()
+    assert ("git", "merge", "--abort") in depot.gestes and "pousser" not in depot.noms_des_gestes()
+    assert "en-cours" in gh.etiquettes(91) and "lancer_workflow" not in gh.noms_des_gestes()
+    assert "Heros.cs" in gh.dits(91)
+    ps.tour()
+    assert "bloque" in gh.etiquettes(91) and "en-cours" not in gh.etiquettes(91)
+    assert studio.marques_studio(gh.issue(91)["comments"])[-1]["etat"] == studio.BLOQUE
+    assert not agents.appels and "@moi" not in gh.dits(91)
+    ps.tour()
+    assert [a["outil"] for a in agents.appels] == ["claude"] and "Heros.cs" in agents.appels[0]["consigne"]
+    assert "attendre n'y change rien" in agents.appels[0]["consigne"]
+    assert gh.issue(91)["state"] == "CLOSED" and gh.pr(94)["state"] == "CLOSED"
+
+
+def test_la_fusion_d_un_asset_valide_se_rearme_et_ne_ferme_pas_l_audit(projet_production, tmp_path):
+    """Une fusion que GitHub n'a pas armée est redemandée au tour suivant, une fois ; et trois assets
+    validés qui attendent leur CI ne remplissent pas `en_attente_max` : l'audit passe."""
+    agents = AgentsAgy(dict(RIEN_A_OUVRIR), dict(RIEN_A_OUVRIR))
+    gh, depot, ps = _studio(projet_production, tmp_path, agents)
+    for numero in (91, 92, 96):
+        _asset_valide(gh, numero, 900 + numero, ci="attente")
+
+    ps.tour()
+    assert [g for g in gh.gestes if g[0] == "fusion_auto"] == [("fusion_auto", 991), ("fusion_auto", 992),
+                                                                ("fusion_auto", 996)]
+    assert gh.tetes_fusionnees == ["a" * 40] * 3
+    assert len(agents.appels) == 1 and "Propose au plus 3 demande(s)" in agents.appels[0]["consigne"]
+    ps.tour()
+    assert gh.noms_des_gestes().count("fusion_auto") == 3, "une fusion armée ne se redemande pas"
+
+
+def test_une_fusion_que_github_refuse_ne_fait_pas_partir_un_second_agent(projet_production, tmp_path):
+    """Le verdict est posé avant la fusion : si GitHub la refuse, le tour s'arrête là comme après
+    tout appel, et le suivant redemande la fusion sans rappeler le CTO."""
+    from atelier.github import GitHubErreur
+
+    agents = AgentsMixtes(dict(ACCEPTE), dict(ACCEPTE))
+    gh, depot, ps = _studio(projet_production, tmp_path, agents)
+    for numero in (91, 92):
+        gh.ajouter_issue(numero, f"SFX {numero}", etiquettes=("asset", "en-cours", "son", "pc"))
+        gh.ajouter_pr(900 + numero, f"asset/{numero}-sfx-{numero}", ci="attente", commentaires=[
+            studio.marque_studio(etat=studio.PRET_RELECTURE_CTO, sha="a" * 40, recette=f"assets/recettes/sfx-{numero}")])
+    armer, refus = gh.fusion_auto, [GitHubErreur("gh pr merge : GraphQL: Pull request is in unstable status")]
+    gh.fusion_auto = lambda numero, tete=None: (_ for _ in ()).throw(refus.pop()) if refus else armer(numero, tete)
+
+    ps.tour()
+    assert len(agents.appels) == 1 and "fusion_auto" not in gh.noms_des_gestes()
+    assert studio.marques_studio(gh.pr(991)["comments"])[-1]["etat"] == studio.VALIDE_CTO
+    ps.tour()
+    assert [g for g in gh.gestes if g[0] == "fusion_auto"] == [("fusion_auto", 991), ("fusion_auto", 992)]
+    assert len(agents.appels) == 2, "le premier asset n'est pas relu, le second l'est"
+
+
+def test_une_pr_d_asset_rouge_n_est_pas_fusionnee_et_revient_a_neon_avec_le_journal(projet_production, tmp_path):
+    agents = AgentsMixtes(
+        dict(ACCEPTE),
+        {"conversation_id": "conv-73", "sortie": {"etat": "pret_execution", "resume": "WAV régénéré.",
+                                                   "dossier_recette": "assets/recettes/sfx-73",
+                                                   "execution_pc": True}},
+    )
+    gh, depot, ps = _studio(projet_production, tmp_path, agents)
+    gh.ajouter_issue(73, "SFX 73", etiquettes=("asset", "en-cours", "son", "pc"))
+    gh.ajouter_pr(173, "asset/73-sfx-73", ci="rouge", commentaires=[
+        studio.marque_studio(etat=studio.PRET_RELECTURE_CTO, sha="a" * 40, recette="assets/recettes/sfx-73",
+                             session="conv-73")])
+    gh.table_ci = "tests\tfail\t1m2s\t\toutils : fichier audio illisible, Format not recognised\ngitleaks\tpass\t9s\t\t"
+
+    ps.tour()
+    assert "fusion_auto" not in gh.noms_des_gestes(), "une PR rouge n'est pas mise en fusion"
+    marques = studio.marques_studio(gh.pr(173)["comments"])
+    assert [m["etat"] for m in marques[-2:]] == [studio.VALIDE_CTO, studio.ECHEC_CONTROLE]
+    assert "tests" in " ".join(marques[-1]["fautes"]) and "Format not recognised" in marques[-1]["retour"]
+    ps.tour()
+    neon = agents.appels[1]
+    assert neon["outil"] == "antigravity" and neon["conversation"] == "conv-73"
+    assert "Format not recognised" in neon["consigne"] and "`tests`" in neon["consigne"]
+
+
+QUOTA_AGY = {"status": "ERROR", "code": 1, "erreur_flux":
+             "Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 2h30m0s."}
+
+
+def test_un_refus_de_quota_vaut_pour_le_tour_et_attend_le_retour_annonce(projet_production, tmp_path):
+    """Deux assets et l'audit attendent Neon, dont le quota est vide : un seul appel refusé, dit une
+    fois sur l'issue, et plus aucun avant l'heure que l'outil annonce. Les marques d'attente ne
+    cachent pas l'état de l'asset : au retour, Neon reprend la consigne du CTO."""
+    horloge = [MAINTENANT]
+    agents = AgentsAgy(dict(QUOTA_AGY), dict(QUOTA_AGY),
+                       {"conversation_id": "conv-40", "sortie": {
+                           "etat": "pret_execution", "dossier_recette": "assets/recettes/m40",
+                           "resume": "Repris.", "execution_pc": True}})
+    gh, depot, ps = _studio(projet_production, tmp_path, agents, horloge=horloge)
+    relance = dict(etat=studio.RETOUCHE_DEMANDEE, retour="Reprends la base : le test est réparé.", relance=True)
+    gh.ajouter_issue(40, "Modele 40", etiquettes=("asset", "en-cours", "3d", "pc"))
+    gh.issues_[40]["comments"].append({"body": studio.marque_studio(
+        recette="assets/recettes/m40", session="conv-40", **relance), "author": {"login": "moi"}})
+    gh.ajouter_issue(41, "Modele 41", etiquettes=("asset", "en-cours", "3d", "pc"))
+    gh.ajouter_pr(941, "asset/41-modele-41", commentaires=[studio.marque_studio(
+        recette="assets/recettes/m41", session="conv-41", **relance)])
+
+    ps.tour()
+    assert len(agents.appels) == 1, "un refus de quota vaut pour tout le tour"
+    attentes = studio.attentes_d_outil(gh.issue(40)["comments"])
+    assert [(a["outil"], a["rappel"]) for a in attentes] == [
+        ("antigravity", (MAINTENANT + timedelta(hours=2, minutes=30)).isoformat(timespec="seconds"))]
+    assert "@moi" not in gh.dits(40) and not gh.dits(41)
+    for minutes in (10, 20, 140):
+        horloge[0] = MAINTENANT + timedelta(minutes=minutes)
+        ps.tour()
+    assert len(agents.appels) == 1, "aucun appel avant le retour annoncé"
+    assert len(studio.attentes_d_outil(gh.issue(40)["comments"])) == 1, "l'attente se dit une fois"
+
+    horloge[0] = MAINTENANT + timedelta(minutes=151)
+    ps.tour()
+    assert len(agents.appels) == 2 and len(studio.attentes_d_outil(gh.issue(40)["comments"])) == 2
+    horloge[0] += timedelta(hours=2, minutes=31)
+    ps.tour()
+    assert len(agents.appels) == 3 and agents.appels[2]["reprise"] and agents.appels[2]["conversation"] == "conv-40"
+    assert "le test est réparé" in agents.appels[2]["consigne"], "l'état de l'asset se lit sous ses attentes"
+
+
+def test_un_audit_refuse_pour_quota_n_est_pas_rappele_a_chaque_tour(projet_production, tmp_path):
+    """L'audit n'a pas d'issue où dire son attente : elle se dit sur le premier asset en cours, que
+    chaque tour relit. Un asset validé qui attend sa fusion ne retient pas l'audit, il le porte."""
+    horloge = [MAINTENANT]
+    agents = AgentsAgy(dict(QUOTA_AGY), dict(RIEN_A_OUVRIR))
+    gh, depot, ps = _studio(projet_production, tmp_path, agents, horloge=horloge)
+    _asset_valide(gh, 91, 94, ci="attente")
+
+    for minutes in (0, 10, 140):
+        horloge[0] = MAINTENANT + timedelta(minutes=minutes)
+        ps.tour()
+    assert len(agents.appels) == 1 and len(studio.attentes_d_outil(gh.issue(91)["comments"])) == 1
+    assert studio.marques_studio(gh.pr(94)["comments"])[-1]["etat"] == studio.VALIDE_CTO
+    horloge[0] = MAINTENANT + timedelta(minutes=151)
+    ps.tour()
+    assert len(agents.appels) == 2
+
+
+def test_un_audit_sans_demande_n_est_pas_repose_tant_que_rien_n_a_change(projet_production, tmp_path):
+    """Neon n'a rien à demander : la même consigne ne lui est pas reposée à chaque tour. Elle l'est dès
+    qu'elle change (un fournisseur, la file, les fichiers du jeu), et au bout du délai sinon. L'audit n'a
+    pas d'issue : sa réponse se dit sur la dernière demande d'asset, ouverte ou fermée."""
+    horloge = [MAINTENANT]
+    agents = AgentsAgy(dict(RIEN_A_OUVRIR), dict(RIEN_A_OUVRIR), dict(RIEN_A_OUVRIR), dict(RIEN_A_OUVRIR))
+    gh, depot, ps = _studio(projet_production, tmp_path, agents, horloge=horloge)
+    gh.ajouter_issue(39, "SFX plus ancien", etiquettes=("asset", "livre", "son"), etat="CLOSED")
+    gh.ajouter_issue(40, "SFX livré", etiquettes=("asset", "livre", "son"), etat="CLOSED")
+
+    for minutes in (0, 10, 600):
+        horloge[0] = MAINTENANT + timedelta(minutes=minutes)
+        ps.tour()
+    assert len(agents.appels) == 1, "une consigne identique a été reposée à Neon"
+    assert len(studio.audits_sans_demande(gh.issue(40)["comments"])) == 1 and not gh.issue(39)["comments"]
+    assert not studio.marques_studio(gh.issue(40)["comments"]), "la réponse de l'audit passe pour un état de l'asset"
+
+    # La consigne change : Neon est rappelé tout de suite.
+    meshy = _avec_fournisseurs(projet_production, modele_3d="meshy", animation="meshy")
+    _, _, ps_meshy = _studio(meshy, tmp_path, agents, gh=gh, horloge=horloge)
+    ps_meshy.tour()
+    assert len(agents.appels) == 2
+
+    # Un audit demandé à la main passe devant l'attente.
+    _, _, ps_force = _studio(projet_production, tmp_path, agents, gh=gh, horloge=horloge, forcer_audit=True)
+    ps_force.tour()
+    assert len(agents.appels) == 3
+
+    # Rien n'a changé, mais le délai est passé.
+    ps.tour()
+    assert len(agents.appels) == 3
+    horloge[0] += studio.PiloteStudio.ATTENTE_AUDIT + timedelta(minutes=1)
+    ps.tour()
+    assert len(agents.appels) == 4
+
+
+def test_un_audit_refuse_pour_quota_sans_asset_en_cours_n_est_pas_martele(projet_production, tmp_path):
+    """Sans asset en cours, le refus de quota de l'audit se dit sur la dernière demande d'asset, que
+    l'audit relit avant d'appeler."""
+    horloge = [MAINTENANT]
+    agents = AgentsAgy(dict(QUOTA_AGY), dict(RIEN_A_OUVRIR))
+    gh, depot, ps = _studio(projet_production, tmp_path, agents, horloge=horloge)
+    gh.ajouter_issue(40, "SFX livré", etiquettes=("asset", "livre", "son"), etat="CLOSED")
+
+    for minutes in (0, 10, 140):
+        horloge[0] = MAINTENANT + timedelta(minutes=minutes)
+        ps.tour()
+    assert len(agents.appels) == 1 and len(studio.attentes_d_outil(gh.issue(40)["comments"])) == 1
+    horloge[0] = MAINTENANT + timedelta(minutes=151)
+    ps.tour()
+    assert len(agents.appels) == 2
+
+
+def test_le_delai_d_un_quota_se_derive_de_ce_que_dit_l_outil_et_reste_borne():
+    defaut, maximum = timedelta(hours=1), timedelta(hours=6)
+
+    def rappel(raison):
+        return studio.rappel_apres_quota(raison, MAINTENANT, defaut=defaut, maximum=maximum) - MAINTENANT
+
+    assert rappel("agy : quota épuisé (« Resets in 18m17s. »)") == timedelta(minutes=18, seconds=17)
+    assert rappel("agy : quota épuisé (« Individual quota reached. Resets in 135h49m38s. »)") == maximum
+    assert rappel("claude : quota épuisé (« usage limit reached »)") == defaut
+    assert rappel("agy : quota épuisé (« Resets in . »)") == defaut
+
+
+def test_une_issue_fermee_par_la_fusion_passe_livre_et_son_chantier_est_retire(projet_production, tmp_path):
+    """GitHub ferme l'issue à la fusion (« Closes #n ») avant le tour du pilote : il la range quand
+    même, sans rien y écrire d'autre que son étiquette. Un asset abandonné n'est pas touché."""
+    gh, depot, ps = _studio(projet_production, tmp_path, AgentsAgy(), seul=0)
+    gh.ajouter_issue(50, "Modele 50", etiquettes=("asset", "en-cours", "3d", "pc"), etat="CLOSED")
+    gh.ajouter_pr(950, "asset/50-modele-50", etat="MERGED")["mergedAt"] = "2026-12-06T07:38:57Z"
+    gh.ajouter_issue(51, "Modele 51", etiquettes=("asset", "bloque", "3d", "pc"), etat="CLOSED")
+    gh.ajouter_pr(951, "asset/51-modele-51", etat="CLOSED")
+
+    ps.tour()
+    assert gh.etiquettes(50) == ["asset", "3d", "pc", "livre"] and ("retirer", "asset-50") in depot.gestes
+    assert gh.etiquettes(51) == ["asset", "bloque", "3d", "pc"] and ("retirer", "asset-51") not in depot.gestes
+    assert not gh.issue(50)["comments"] and "fermer_issue" not in gh.noms_des_gestes()
+    gestes = len(gh.gestes)
+    ps.tour()
+    assert len(gh.gestes) == gestes, "une issue rangée ne se range pas deux fois"
+
+
+def test_rien_dans_les_consignes_de_neon_ne_fait_attendre_le_proprietaire():
+    from atelier import studio_consignes
+    note = studio_consignes.SCHEMA_PREPARATION_STUDIO["properties"]["note_proprietaire"]["description"]
+    assert "CTO" in note and "propriétaire" not in note
+
+
+# ------------------------------------------- les consignes suivent la vision
+# Ce que la vision a quitté : un futur en ruine, ses machines sonores, sa
+# musique en quatre couches. Une consigne qui le porte encore fait fabriquer
+# des assets que le CTO doit refuser.
+MOTS_DE_L_ANCIEN_UNIVERS = ("viking", "cyberpunk", "électro", "electro", "rouille", "4 couches",
+                            "roguelite musical", "sur scène")
+FICHE_DE_NEON = RACINE / ".agents" / "skills" / "larsen-studio-orchestrateur" / "SKILL.md"
+
+
+def _avec_fournisseurs(projet, **fournisseurs):
+    from dataclasses import replace
+    return replace(projet, studio=replace(projet.studio, fournisseurs={**projet.studio.fournisseurs, **fournisseurs}))
+
+
+def _toutes_les_consignes_du_studio(projet) -> dict[str, str]:
+    from atelier import studio_consignes as sc
+    textes = {
+        "audit": sc.audit_projet(projet, ouvertes=[], fermees=[], places_libres=2),
+        "retouche": sc.retoucher_asset(projet, numero=7, titre="Brandr", motif="retour du CTO (Fable)",
+                                       dossier_recette="assets/recettes/brandr", fautes=["silhouette illisible"]),
+        "validation": sc.valider_asset_cto(projet, numero=7, titre="Brandr", corps_issue="fiche", url_pr="https://x/pr/8",
+                                           sha="abcdef123", dossier_recette="assets/recettes/brandr", slot="heros",
+                                           rapport_pc="compte rendu"),
+        "déblocage": sc.debloquer_asset_cto(projet, numero=7, titre="Brandr", corps_issue="fiche", raison="arrêté",
+                                            issue="", pr="", dossier_recette="assets/recettes/brandr",
+                                            relances=0, relances_max=2),
+    }
+    for categorie in ("3d", "animation", "son", "musique"):
+        textes[f"préparation ({categorie})"] = sc.preparer_asset(
+            projet, numero=7, titre="Brandr", corps="fiche", categorie=categorie,
+            dossier_recette="assets/recettes/brandr")
+    for nom in ("SCHEMA_AUDIT_STUDIO", "SCHEMA_PREPARATION_STUDIO", "SCHEMA_RETOUCHE_STUDIO",
+                "SCHEMA_VALIDATION_CTO_STUDIO", "SCHEMA_DEBLOCAGE_CTO_STUDIO"):
+        textes[nom] = json.dumps(getattr(sc, nom), ensure_ascii=False)
+    return textes
+
+
+def test_aucune_consigne_du_studio_ne_porte_l_ancien_univers(projet_studio):
+    lus = 0
+    for projet in (projet_studio, _avec_fournisseurs(projet_studio, modele_3d="meshy", animation="meshy")):
+        for nom, texte in _toutes_les_consignes_du_studio(projet).items():
+            lus += 1
+            restes = [mot for mot in MOTS_DE_L_ANCIEN_UNIVERS if mot in texte.lower()]
+            assert not restes, f"{nom} porte encore {restes}"
+    assert lus == 2 * 13, "une consigne n'a pas été lue"
+
+    fiche = FICHE_DE_NEON.read_text(encoding="utf-8").lower()
+    assert len(fiche) > 500, "la fiche que Neon charge n'a pas été lue"
+    restes = [mot for mot in MOTS_DE_L_ANCIEN_UNIVERS if mot in fiche]
+    assert not restes, f"la fiche de Neon porte encore {restes}"
+    for jeu in ("hades", "diablo"):
+        assert jeu not in fiche, f"la fiche de Neon situe le jeu par un autre jeu : {jeu}"
+
+
+def test_l_audit_de_neon_sert_la_finition_d_une_tranche(projet_studio):
+    from atelier import studio_consignes
+    consigne = studio_consignes.audit_projet(projet_studio, ouvertes=[], fermees=[], places_libres=2)
+    # Le monde et la tranche que la vision décide.
+    for repere in ("dark fantasy nordique", "Brandr", "champ de tertres", "roi de tertre", "veilleuse de feu"):
+        assert repere in consigne, repere
+    # Le jeu ne grossit plus : un asset habille ce qui existe, dans l'étape que le cap mène.
+    assert "ne grossit plus" in consigne and "Rien de neuf avant la tranche tenue" in consigne
+    assert "gelé" in consigne
+    # La chaîne ne génère pas de musique.
+    assert "Ne demande aucune musique" in consigne
+    # La vision passe devant une fiche ou une recette qui la contredit.
+    assert "fait foi" in consigne
+
+
+def test_neon_ne_demande_un_modele_que_si_meshy_le_fabrique(projet_studio):
+    from atelier import studio_consignes
+
+    def audit(projet):
+        return studio_consignes.audit_projet(projet, ouvertes=[], fermees=[], places_libres=2)
+
+    # Par script, un modèle serait refait : Neon n'en demande aucun.
+    par_script = audit(projet_studio)
+    assert "Ne demande rien en `3d` ni en `animation`" in par_script
+    assert "Brandr d'abord" not in par_script
+
+    # Le modèle vient de Meshy, l'animation encore d'un script : seule l'animation est fermée.
+    a_moitie = audit(_avec_fournisseurs(projet_studio, modele_3d="meshy"))
+    assert "Ne demande rien en `animation`" in a_moitie and "en `3d`" not in a_moitie
+
+    # Meshy branché : les personnages à squelette, le héros d'abord, sous le plafond de crédits.
+    branche = audit(_avec_fournisseurs(projet_studio, modele_3d="meshy", animation="meshy"))
+    assert "Ne demande rien en" not in branche
+    assert "Brandr d'abord" in branche and "squelette" in branche
+    assert "credits_meshy_max_par_asset" in branche and "credits_meshy_max_par_asset" not in par_script
+
+
+def test_la_recette_d_un_modele_suit_son_fournisseur(projet_studio):
+    from atelier import studio_consignes
+
+    def preparation(projet, categorie):
+        return studio_consignes.preparer_asset(projet, numero=7, titre="Brandr", corps="fiche", categorie=categorie,
+                                               dossier_recette="assets/recettes/brandr")
+
+    par_script = preparation(projet_studio, "animation")
+    assert "generer.py" in par_script and "actions_meshy" not in par_script
+
+    meshy = preparation(_avec_fournisseurs(projet_studio, modele_3d="meshy", animation="meshy"), "animation")
+    assert "actions_meshy" in meshy and "squelette" in meshy
+    assert "generer.py" not in meshy, "un modèle de Meshy ne s'écrit pas en script Blender"
+
+    # Une demande de musique ne se prépare pas : la chaîne n'en génère pas.
+    musique = preparation(projet_studio, "musique")
+    assert "ne génère pas de musique" in musique and '`etat: "refus"`' in musique
+    assert "bpm" not in musique
+
+
+def test_le_cto_juge_un_asset_d_apres_la_vision_pas_d_apres_sa_fiche(projet_studio):
+    from atelier import studio_consignes
+    consigne = studio_consignes.valider_asset_cto(
+        projet_studio, numero=7, titre="Coup reçu", corps_issue="fiche", url_pr="https://x/pr/8", sha="abcdef123",
+        dossier_recette="assets/recettes/sfx-coup-recu", slot="sfx:coup_recu", rapport_pc="compte rendu")
+    assert "fait foi" in consigne and "dark fantasy nordique" in consigne
+    # Les deux couleurs que le contrôle et la vision réservent au danger.
+    assert "vert spectral" in consigne and "outils/assets/reglages.toml" in consigne
+    # Un son ne s'écoute pas depuis une session : sa recette se lit.
+    assert "recette_audio" in consigne
+    da = studio_consignes.SCHEMA_VALIDATION_CTO_STUDIO["properties"]["da_respectee"]["description"]
+    assert "docs/VISION.md" in da
+
+
+def _git(dossier, *args):
+    fini = subprocess.run(["git", "-c", "user.name=essai", "-c", "user.email=essai@example.invalid",
+                           "-c", "core.autocrlf=false", *args],
+                          cwd=dossier, capture_output=True, text=True, encoding="utf-8")
+    assert fini.returncode == 0, f"git {' '.join(args)} : {fini.stderr}"
+    return fini.stdout
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git n'est pas installé")
+def test_un_conflit_de_registres_prend_la_base_et_la_recette_rejouee_y_remet_son_entree(tmp_path):
+    """Sur un vrai dépôt git : deux assets ajoutent leur entrée aux mêmes registres. La fusion de la
+    base se conclut avec les registres de la base, et l'écriture que le PC rejoue y remet l'entrée de
+    l'asset, une seule fois. Un conflit sur un autre fichier annule la fusion et rend la branche intacte."""
+    from atelier.depot import Depot
+    from outils.assets import executer as exec_recette
+
+    catalogue, unity = REGISTRES[0], REGISTRES[2]
+    _git(tmp_path, "init", "--quiet", "--bare", "--initial-branch=master", "origine.git")
+    _git(tmp_path, "clone", "--quiet", "origine.git", "clone")
+    clone = tmp_path / "clone"
+    _git(clone, "config", "core.autocrlf", "false")
+
+    def ecrire(asset, note=None):
+        exec_recette._mettre_a_jour_catalogue(clone / catalogue, {"id": asset, "categorie": "son"})
+        cible = clone / unity
+        cible.parent.mkdir(parents=True, exist_ok=True)
+        cible.write_text((cible.read_text(encoding="utf-8") if cible.is_file() else "sons:\n")
+                         + f"  - cle: {asset}\n", encoding="utf-8", newline="\n")
+        if note:
+            (clone / "note.md").write_text(note, encoding="utf-8", newline="\n")
+        _git(clone, "add", "-A")
+        _git(clone, "commit", "--quiet", "-m", f"asset {asset}")
+
+    def ids():
+        return [a["id"] for a in json.loads((clone / catalogue).read_text(encoding="utf-8"))["assets"]]
+
+    ecrire("a", note="base\n")
+    _git(clone, "push", "--quiet", "origin", "HEAD:master")
+    for branche, asset, note in (("asset/7-x", "x", None), ("asset/8-y", "y", "asset\n")):
+        _git(clone, "checkout", "--quiet", "-b", branche, "origin/master")
+        ecrire(asset, note=note)
+    _git(clone, "checkout", "--quiet", "-B", "master", "origin/master")
+    ecrire("b", note="master\n")
+    _git(clone, "push", "--quiet", "origin", "HEAD:master")
+    sur_master = (clone / unity).read_text(encoding="utf-8")
+
+    depot = Depot(clone, "master", email="pilote@example.invalid")
+    depot.fetch()
+
+    _git(clone, "checkout", "--quiet", "asset/7-x")
+    assert studio_pc._reprendre_la_base(depot, clone) == []
+    assert ids() == ["a", "b"] and (clone / unity).read_text(encoding="utf-8") == sur_master
+    assert not _git(clone, "status", "--porcelain") and len(_git(clone, "rev-list", "--parents", "-n", "1", "HEAD").split()) == 3
+    exec_recette._mettre_a_jour_catalogue(clone / catalogue, {"id": "x", "categorie": "son"})
+    exec_recette._mettre_a_jour_catalogue(clone / catalogue, {"id": "x", "categorie": "son"})
+    assert ids() == ["a", "b", "x"], "l'écriture d'une entrée la remplace : la rejouer ne la double pas"
+
+    _git(clone, "checkout", "--quiet", "--force", "asset/8-y")
+    tete = _git(clone, "rev-parse", "HEAD")
+    assert "note.md" in studio_pc._reprendre_la_base(depot, clone)
+    assert _git(clone, "rev-parse", "HEAD") == tete and not _git(clone, "status", "--porcelain")
+    assert ids() == ["a", "y"]
