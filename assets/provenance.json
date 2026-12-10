@@ -77,6 +77,21 @@
       "prompt": "Étal de halte de dark fantasy nordique (champ de tertres des Refusés, halte de la veilleuse de feu, sans futur ni aucune machine) : banc bas massif en madriers de bois sombre très désaturé et dalles de pierre de tertre gris-bleu taillée (7,30 m en X, 1,30 m en Y, 0,20 m en Z, plateau principal de 0,10 m), posé au sol sur quatre longrines en basalte sombre (pivot centré à Z = 0, face avant orientée -Y). Extrémités renforcées de bornes en pierre de tertre à biseaux givrés, d'équerres d'angle et de ferrures en fer forgé froid rivetées d'acier givré. Façade avant (-Y) inclinée en frise de tertre composée d'une marche de pierre et de cinq panneaux de pierre taillée encadrés de ferrures forgées, gravés de runes géométriques nordiques inventées en bleu glacier retenu (teinte entre 200° et 230°, V ≤ 0,65). Trois socles ronds surélevés en pierre de tertre taillée alignés à X = -3,0 m, 0,0 m et +3,0 m (Y = 0,0 m, hauteur ≤ 0,165 m sous les objets posés à 0,5 m), chacun cerclé d'une frette et de quatre agrafes rivetées en fer forgé froid, couronné d'un biseau givré et gravé aux points cardinaux de runes géométriques bleu glacier retenu, sans anneau ni ligne lumineuse entre eux ; bordure arrière en pierre de tertre cramponnée de fer forgé. Palette froide de champ de tertres (basalte sombre, pierre gris-bleu, pierre givrée, bois sombre très désaturé, fer forgé froid, acier givré et runes bleu glacier), strictement sans vert ni rouge ou orangé vif. Modèle procédural 100 % original généré sous Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
     },
     {
+      "id": "decor-mannequin",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decor/mannequin/decor-mannequin.fbx",
+        "unity/Assets/Larsen/Assets/3d/decor/mannequin/decor-mannequin.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-10",
+      "prompt": "Modèle 3D procédural Blender 5.2 LTS (bpy, 100 % original, sans IA générative) du mannequin d'entraînement de l'arène des Refusés (Larsen) : poteau d'entraînement de guerriers du nord en dark fantasy nordique, massif, inanimé et non menaçant, à silhouette immédiatement lisible en vue de trois quarts sur le sol sombre du champ de tertres, de facture purement artisanale en bois, cuir et fer forgé. Composé d'un socle octogonal lourd boulonné en fer sombre (0,80 m × 0,80 m) à quatre contreforts forgés, d'un pieu central en fer sombre cerclé au cou d'une bague de cuir sanglé et de fer, d'un torse-cible formé d'un fût de tambour de guerre en bois vieilli cerclé de quatre anneaux de fer forgé, protégé de tôles rivetées patinées et muni sur la face avant (-Y) d'un coussin de frappe en peau tendue claire à glyphe runique peint, traversé d'une poutre de bois sanglée de cuir portant sur chaque flanc un petit bouclier rond nordique en bois cerclé de fer avec umbo forgé et bandes peintes, et coiffé d'un heaume nordique géométrique sans cornes, cabossé, réparé d'une rustine oxydée et orné de gravures runiques peintes bleu givre mat. Palette froide à contrastes lisibles sur sol sombre (fer sombre, fer forgé clair, bois nordique vieilli, peau de tambour parchemin clair, cuir sombre, patine de rouille très sombre désaturée, peinture runique bleu givre mate sans émission), hauteur 1,85 m, pivot au sol Z = 0, face avant -Y, matériaux Principled BSDF autonomes compatibles URP Lit et éclair blanc (_BaseColor), sans collider."
+    },
+    {
       "id": "decor-pilier-ampli",
       "categorie": "3d",
       "fichiers": [
