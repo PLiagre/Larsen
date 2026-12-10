@@ -1,0 +1,64 @@
+{
+  "triangles": 2320,
+  "sommets": 1364,
+  "maillages": 1,
+  "dimensions_m": [
+    0.7,
+    0.196,
+    1.55
+  ],
+  "pivot_z_min_m": 0.0,
+  "uv_present": true,
+  "materiaux": [
+    {
+      "nom": "Mat_Hache_AccentLegendaire",
+      "couleur_rgb": [
+        0.342,
+        0.21,
+        0.88
+      ]
+    },
+    {
+      "nom": "Mat_Hache_AcierGivre",
+      "couleur_rgb": [
+        0.46,
+        0.53,
+        0.62
+      ]
+    },
+    {
+      "nom": "Mat_Hache_BoisDeFrene",
+      "couleur_rgb": [
+        0.175,
+        0.165,
+        0.155
+      ]
+    },
+    {
+      "nom": "Mat_Hache_CuirSombre",
+      "couleur_rgb": [
+        0.095,
+        0.105,
+        0.125
+      ]
+    },
+    {
+      "nom": "Mat_Hache_FerForge",
+      "couleur_rgb": [
+        0.22,
+        0.25,
+        0.3
+      ]
+    },
+    {
+      "nom": "Mat_Hache_RunesGlacier",
+      "couleur_rgb": [
+        0.36,
+        0.74,
+        0.98
+      ]
+    }
+  ],
+  "os": 0,
+  "animations": []
+}

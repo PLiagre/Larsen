@@ -2,6 +2,111 @@
   "version": 1,
   "assets": [
     {
+      "id": "amulette-a-diode",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/amulette-a-diode/amulette-a-diode.fbx",
+        "unity/Assets/Larsen/Assets/3d/amulette-a-diode/amulette-a-diode.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-06",
+      "prompt": "Talisman rare de dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni aucune machine), hauteur 0,60 m, emprise ~0,55 × 0,55 × 0,60 m, pivot centré posé au sol Z = 0, face avant orientée -Y, aux formes franches et stylisées, compact et plus sobre que le talisman légendaire, immédiatement lisible au sol ou sur l'étal en vue de trois quarts. Socle-présentoir octogonal à gradins en fer forgé bleu-anthracite, boulonné de huit têtes hexagonales en acier froid, renforcé de quatre contreforts diagonaux et rehaussé d'une couronne supérieure en acier patiné, surmonté d'un berceau forgé incliné à 38° présentant le médaillon vers la caméra. Épais médaillon hexagonal chanfreiné en fer forgé sombre, serti d'une lunette intérieure en acier froid, d'une couronne de six runes géométriques nordiques inventées en relief et de cinq crampons d'angle en acier froid, coiffé d'une chape à axe d'acier givré clair et d'un anneau de suspension forgé facetté que traverse une courte lanière sombre repliée en arc sur le socle à embouts d'acier. Au cœur de la chambre hexagonale creusée : un cristal runique facetté bleu glacier rare (RGB 0,30 / 0,62 / 1,00) à émission froide maîtrisée, serti par deux griffes d'acier givré clair, entouré d'une couronne de dix rayons forgés en acier froid et accompagné aux trois angles de trois pierres triangulaires bleu glacier serties dans des logements d'acier givré clair. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen ; palette froide de champ de tertres (fer forgé bleu-anthracite, acier froid patiné, acier givré clair, cuir sombre ardoise et cristal bleu glacier rare, toutes teintes entre 200° et 230°), strictement sans aucun vert (réservé au danger spectral) ni rouge ou orangé vif."
+    },
+    {
+      "id": "arme-hache-du-grand-ampli",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/armes/hache-du-grand-ampli/arme-hache-du-grand-ampli.fbx",
+        "unity/Assets/Larsen/Assets/3d/armes/hache-du-grand-ampli/arme-hache-du-grand-ampli.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-06",
+      "prompt": "Grande hache de guerre nordique légendaire à deux mains de dark fantasy nordique (hauteur 1,55 m, largeur de tête 0,70 m, épaisseur 0,20 m, pivot posé sur Z = 0, face principale orientée -Y) aux formes franches et stylisées, immédiatement lisible en vue de trois quarts. Double fer forgé asymétrique massif en biseaux francs : grand tranchant barbu nordique recourbé à droite (+X) et contre-lame ailée plus nerveuse à gauche (-X), tous deux assemblés sur une douille massive en fer forgé biseauté ornée sur ses deux faces d'un écusson runique gravé et coiffée d'une pointe sommitale forgée en losange flanquée d'éperons. Les joues des deux lames portent des runes nordiques géométriques inventées et des liserés de gorge en bleu glacier, relevés d'un accent violet légendaire retenu sur les sceaux de douille et de pommeau. Long manche octogonal en frêne sombre renforcé d'attelles de fer rivetées à la gorge, gainé de lanières de cuir sombre enroulées en double prise et cerclé de bagues de fer forgé jusqu'à un lourd pommeau nordique en fer forgé biseauté posé sur Z = 0. Palette froide de champ de tertres (acier givré, fer forgé froid, frêne sombre, cuir anthracite froid, runes bleu glacier et accent violet légendaire retenu), sans aucun vert ni rouge ou orangé vif. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
+    },
+    {
+      "id": "arme-lance-a-bobine",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/armes/lance-a-bobine/arme-lance-a-bobine.fbx",
+        "unity/Assets/Larsen/Assets/3d/armes/lance-a-bobine/arme-lance-a-bobine.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-06",
+      "prompt": "Lance de guerre nordique rare de dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni aucune machine ; hauteur 1,15 m, envergure aux ailettes 0,30 m, profondeur 0,21 m, pivot au sol centré sur Z = 0, face avant orientée -Y) aux formes franches et stylisées, immédiatement lisible au sol ou sur l'étal en vue de trois quarts et nettement distincte de la grande hache de guerre. Fer de lance long, asymétrique et cranté en acier givré à biseaux francs sur cœur de fer forgé froid (grand aileron barbu à cran profond à droite +X, triple crantage agressif à gauche -X), pincé à sa base par des joues rivetées et gravé sur ses deux faces d'une gorge et de runes nordiques géométriques inventées en bleu glacier retenu (RGB 0,30 / 0,62 / 1,00, teinte 212,6°, en écho à la rareté rare). Douille octogonale forgée à deux ailettes latérales biseautées, cerclée de bagues de fer forgé rivetées et ornée sur ses deux faces d'un écusson runique gravé en bleu glacier retenu. Sous la douille, une ligature serrée en spires de fil de fer forgé sombre sur manchon de cuir anthracite, bloquée entre deux bagues de fer et deux attelles rivetées, prolonge une hampe octogonale en frêne sombre gainée de lanières de cuir anthracite enroulées en biais jusqu'à un petit sabot d'ancrage sobre en fer forgé sombre à quatre patins rivetés posé à plat sur Z = 0. Palette froide de champ de tertres (acier givré, fer forgé froid, fer noirci, frêne sombre très désaturé, cuir anthracite froid et runes bleu glacier retenu), strictement sans aucun vert (réservé au danger spectral) ni rouge ou orangé vif. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
+    },
+    {
+      "id": "arme-masse-de-ferraille",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/arme-masse-de-ferraille/arme-masse-de-ferraille.fbx",
+        "unity/Assets/Larsen/Assets/3d/arme-masse-de-ferraille/arme-masse-de-ferraille.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-06",
+      "prompt": "Masse de guerre nordique commune de dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni aucune machine ; hauteur 0,75 m, pivot au sol centré sur Z = 0, face avant orientée -Y) aux formes franches, courtes et trapues immédiatement lisibles en vue de trois quarts. Arme de mêlée rustique et brutale assemblée de fers de récupération forgés (lames brisées, fers et clous reforgés) : tête octogonale lourde bâtie autour d'un noyau et d'une calotte sommitale de fer forgé martelé, blindée de plaques de fer forgé biseautées et rivetées complétées de rustines de fer oxydé, hérissée au centre des faces, en couronne haute et au sommet de pointes forgées pyramidales et de gros clous forgés à tête carrée martelée, le tout cerclé de deux lourdes frettes de fer forgé rivetées à agrafes de recouvrement et maintenu par quatre attelles forgées. Manche court octogonal en bois charbonné renforcé de frettes de fer rivetées, gainé de lanières de cuir anthracite enroulées en biais jusqu'à un lourd pommeau octogonal forgé, présenté redressé sur une petite base d'appui octogonale stable en fer forgé posée à plat sur Z = 0. Palette froide de champ de tertres (fer forgé froid patiné, fer noirci, patine d'oxyde très sombre et désaturée, bois charbonné, cuir anthracite froid et arêtes en acier gris-bleu givré cohérentes avec la rareté commune), sans aucune émission lumineuse et strictement sans aucun vert (réservé au danger spectral) ni rouge ou orangé vif. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
+    },
+    {
+      "id": "decor-etal-marchand",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/etal-marchand/decor-etal-marchand.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/etal-marchand/decor-etal-marchand.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-06",
+      "prompt": "Étal de halte de dark fantasy nordique (champ de tertres des Refusés, halte de la veilleuse de feu, sans futur ni aucune machine) : banc bas massif en madriers de bois sombre très désaturé et dalles de pierre de tertre gris-bleu taillée (7,30 m en X, 1,30 m en Y, 0,20 m en Z, plateau principal de 0,10 m), posé au sol sur quatre longrines en basalte sombre (pivot centré à Z = 0, face avant orientée -Y). Extrémités renforcées de bornes en pierre de tertre à biseaux givrés, d'équerres d'angle et de ferrures en fer forgé froid rivetées d'acier givré. Façade avant (-Y) inclinée en frise de tertre composée d'une marche de pierre et de cinq panneaux de pierre taillée encadrés de ferrures forgées, gravés de runes géométriques nordiques inventées en bleu glacier retenu (teinte entre 200° et 230°, V ≤ 0,65). Trois socles ronds surélevés en pierre de tertre taillée alignés à X = -3,0 m, 0,0 m et +3,0 m (Y = 0,0 m, hauteur ≤ 0,165 m sous les objets posés à 0,5 m), chacun cerclé d'une frette et de quatre agrafes rivetées en fer forgé froid, couronné d'un biseau givré et gravé aux points cardinaux de runes géométriques bleu glacier retenu, sans anneau ni ligne lumineuse entre eux ; bordure arrière en pierre de tertre cramponnée de fer forgé. Palette froide de champ de tertres (basalte sombre, pierre gris-bleu, pierre givrée, bois sombre très désaturé, fer forgé froid, acier givré et runes bleu glacier), strictement sans vert ni rouge ou orangé vif. Modèle procédural 100 % original généré sous Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
+    },
+    {
+      "id": "decor-pilier-ampli",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/pilier-ampli/decor-pilier-ampli.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/pilier-ampli/decor-pilier-ampli.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-06",
+      "prompt": "Pierre dressée de tertre 3D stylisée de dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni aucune machine ; hauteur 3,40 m, emprise compacte ~1,18 m × 1,00 m, pivot centré posé au sol Z = 0, face avant orientée -Y, sans collision) : monolithe vertical massif en pierre taillée gris-bleu à biseaux francs et arêtes givrées, ancré sur un socle trapézoïdal en basalte sombre calé de quatre contreforts et de pierres de cairn enneigées. Le fût facetté, entaillé d'un gradin coiffé de neige, est cerclé de trois frettes et agrafes en fer forgé froid à rivets d'acier givré, gravé sur ses faces avant, arrière et latérale de runes géométriques nordiques inventées en bleu glacier retenu (V ≤ 0,65), et couronné d'un sommet de menhir fendu à double pointe biseautée enneigée abritant une veine runique bleu glacier discrète. Sur le flanc droit (+X), un tambour de guerre nordique en douves de bois sombre, peau tendue à laçage en zigzag et cerclages de fer forgé est suspendu à une patte de fer forgé par des sangles de cuir sombre à boucles d'acier, accompagné d'une mailloche de bois glissée dans son harnais. Palette froide de champ de tertres (pierre gris-bleu, basalte sombre, givre, neige, fer forgé froid, acier givré, bois désaturé, peau claire, cuir sombre et runes bleu glacier entre 200° et 230°), strictement sans aucun vert (réservé au danger spectral) ni rouge ou orangé vif. Modèle procédural 100 % original généré sous Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
+    },
+    {
+      "id": "decor-porte-arene",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decor-porte-arene/decor-porte-arene.fbx",
+        "unity/Assets/Larsen/Assets/3d/decor-porte-arene/decor-porte-arene.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-05",
+      "prompt": "Porte de tertre 3D stylisée basse et large pour les passages nord de l'arène de Larsen (largeur 3,0 m, hauteur 1,0 m, profondeur 0,48 m, pivot centré posé au sol Z=0, face ornée +Y, côté salle) : barrière massive de dark fantasy nordique aux formes franches lisibles en vue de trois quarts, composée d'un seuil taillé, de deux montants trapus en pierre dressée gris-bleu froid coiffés de biseaux givrés et cerclés de fer forgé, d'une lourde traverse en pierre à clef centrale gravée sur ses deux faces de trois runes inventées originales en bleu glacier retenu (avec marque runique sommitale), et de deux vantaux lourds en bois sombre très désaturé à planches verticales chanfreinées, ferrés côté salle (+Y) de pentures, gonds et écusson de serrure centrale en fer froid forgé portant un sceau runique fendu, et renforcés côté arrière (-Y) d'écharpes en fer froid. Palette sombre et froide fidèle au champ de tertres, sans vert (réservé au danger spectral) ni rouge ou orangé vif. Modèle procédural 100 % original généré sous Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
+    },
+    {
       "id": "ennemi-contact",
       "categorie": "3d",
       "fichiers": [
@@ -62,6 +167,21 @@
       "prompt": "Modèle 3D stylisé original du héros de Larsen : guerrier éternel issu d'un clan viking d'un futur en ruine qui vénère les machines sonores. Silhouette massive, anguleuse et immédiatement lisible en caméra isométrique trois quarts (21 m, FOV 30°), hauteur 2,0 m, largeur ~1,1 m, face avant -Y, pivot au sol Z = 0. Posture martiale ancrée, bottes et grèves à facettes, genouillères anguleuses, tabard avant et manteau court arrière fendus en bas avec ourlets acier clair pour détacher la silhouette du sol sombre, cuirasse nordique industrielle avec cœur résonateur sternal bleu glacier, épaulières asymétriques à plaques rivées (gauche massive à deux rangs et garde-cou, droite agile), casque fermé nordique sans cornes à crête sagittale et visière fendue lumineuse bleu glacier, et harnais dorsal portant deux bobines/résonateurs acoustiques d'ampli ancien en cage de fer oxydé reliés par des tubulures rigides. Matériaux PBR Principled BSDF sans texture externe : acier clair froid bleuté brossé, acier sombre forgé, fer oxydé très désaturé (saturation <= 0,25), tissu/cuir bleu nuit et fines veines émissives bleu glacier, strictement hors de la plage HSV du danger ennemi."
     },
     {
+      "id": "objet-broigne-a-fusibles",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/objets/broigne-a-fusibles/objet-broigne-a-fusibles.fbx",
+        "unity/Assets/Larsen/Assets/3d/objets/broigne-a-fusibles/objet-broigne-a-fusibles.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-06",
+      "prompt": "Armure rare de dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni aucune machine ; hauteur 0,80 m, encombrement ~0,62 × 0,40 × 0,80 m, pivot au sol centré sur Z = 0, face avant orientée -Y) aux formes franches et stylisées, immédiatement lisible au sol ou sur l'étal en vue de trois quarts et nettement plus légère et agile que le Harnois des tempêtes. Cuirasse de broigne intermédiaire en cuir charbon-ardoise sombre doublée de rangées chevauchantes d'écailles d'acier froid rivetées et de tassettes articulées à deux étages relevées d'une patine d'oxyde très sombre hors plage danger, surmontée d'un col montant nordique échancré en V et d'un hausse-col d'acier riveté, ceinte d'une ceinture de cuir sombre à boucle anguleuse. Deux épaulières courtes et anguleuses en acier froid à deux rangs d'écailles métalliques suspendues soulignent la silhouette nerveuse de rareté rare. Harnais thoracique en sangles de cuir sombre à boucles ouvertes et rivets d'acier portant sur le plastron une rangée courbée de quatre plaquettes runiques octogonales serties dans des frettes de fer forgé, chacune ornée d'une pierre facettée et d'une rune nordique géométrique inventée en bleu glacier rare (RGB 0,30 / 0,62 / 1,00, teinte 212,6°), prolongé dans le dos par une arête dorsale forgée simple et un harnais dorsal croisé en cuir sombre à boucle d'acier. L'ensemble est présenté sur un présentoir trépied minimaliste en fer forgé sombre posé à plat sur Z = 0. Palette froide de champ de tertres (cuir charbon, cuir sombre, fer forgé froid, acier froid, acier clair, patine d'oxyde très sombre et runes bleu glacier rare), strictement sans aucun vert (réservé au danger spectral) ni rouge ou orangé vif. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
+    },
+    {
       "id": "objet-gilet-de-cuir-brut",
       "categorie": "3d",
       "fichiers": [
@@ -75,6 +195,87 @@
       "ia_generative": false,
       "date": "2026-12-02",
       "prompt": "Armure commune légère et fonctionnelle « Gilet de cuir brut » (+0 couche musicale, +1 m de dash) pour Larsen : gilet-brigandine nordique sans manches en pans de cuir brut tanné sombre ardoise/brun très désaturé et mat à coutures épaisses apparentes et tassettes évasées à fente frontale en V, renforcé aux épaules par deux demi-spallières asymétriques en tôle d'acier froide (double lame articulée sur l'épaule d'attaque, garde courte biseautée sur l'épaule d'arme) et fermé sur le torse par trois sangles sombres croisées à boucles ouvertes en acier clair. Liseré gris-bleu glacier assorti à la rareté commune (ReglagesDuButin), sans aucun composant lumineux ni couleur danger. Monté sur un trépied minimal en fer forgé froid (hauteur 0,65 m, base posée à Z = 0, face avant -Y). Génération 100 % procédurale sous Blender 5.2 LTS (bpy), droits commerciaux propres, sans IA générative."
+    },
+    {
+      "id": "objet-harnois-des-tempetes",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/objets/harnois-des-tempetes/objet-harnois-des-tempetes.fbx",
+        "unity/Assets/Larsen/Assets/3d/objets/harnois-des-tempetes/objet-harnois-des-tempetes.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-06",
+      "prompt": "Armure légendaire de dark fantasy nordique « Harnois des tempêtes » pour un guerrier tombé du champ de tertres (hauteur 0,65 m, pivot centré posé au sol Z = 0, face avant orientée -Y) aux formes franches et stylisées, immédiatement lisible comme une cuirasse d'armure en vue de trois quarts. Plastron forgé dominant à plaques anguleuses en acier givré froid et arêtes en acier clair biseauté, creusé d'une encolure ouverte bien lisible vue de dessus et d'emmanchures dégagées doublées de cuir sombre, surmonté d'un gorgerin haut forgé et d'un col de fourrure nordique givrée. Braconnière à deux lames forgées, ceinture de cuir sombre à boucle ouverte en acier clair et quatre tassettes évasées à fente avant en V reposant au sol Z = 0. Deux épaulières asymétriques nettement détachées du torse et plus compactes que le plastron : côté gauche (-X) à double lame forgée courbée et crête sommitale de fer forgé culminant à 0,65 m ; côté droit (+X) plus nerveux en trois lames forgées étagées, sangles de cuir sombre à boucles en acier clair et rivets forgés. Médaillon sternal octogonal forgé gravé de runes nordiques géométriques inventées en bleu glacier avec une pierre runique centrale violet légendaire (#9E7AFF) retenue, rappelée par deux nervures pectorales et une arête dorsale forgée à harnais de cuir croisé. Palette froide de champ de tertres (acier givré clair, fer forgé froid, fourrure gris-bleu givrée, cuir anthracite froid, runes bleu glacier et accent violet légendaire retenu), sans aucun vert ni rouge ou orangé vif. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
+    },
+    {
+      "id": "objet-oeil-du-haut-parleur",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/objets/oeil-du-haut-parleur/objet-oeil-du-haut-parleur.fbx",
+        "unity/Assets/Larsen/Assets/3d/objets/oeil-du-haut-parleur/objet-oeil-du-haut-parleur.blend"
+      ],
+      "outil": "blender",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-06",
+      "prompt": "Talisman légendaire de dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni aucune machine ; hauteur 0,60 m, pivot centré posé au sol Z = 0, face avant orientée -Y) aux formes franches et stylisées, immédiatement lisible en vue de trois quarts. Double anneau runique octogonal massif en fer forgé froid et acier givré clair, ceint d'une gorge sombre en pierre taillée, bridé par huit ponts de serrage et coiffé d'une couronne forgée jumelée, gravé sur ses huit pans de runes nordiques géométriques inventées en bleu glacier. Incliné à 36° vers l'avant (-Y) et solidement maintenu par trois griffes forgées à arête dorsale, l'anneau enchâsse une coupe octogonale forgée concave à huit nervures rayonnantes en acier givré clair et bossette dorsale croisée portant en son centre un noyau « œil » saillant en pierre et verre givré violet légendaire (#9E7AFF) retenu, cerclé d'un anneau d'iris et d'une pupille runique verticale bleu glacier sertis par quatre griffes d'acier clair. L'ensemble repose sur un socle dressé en pierre de tertre taillée cerclé de deux frettes en fer forgé et ancré par quatre patins rivetés, sanglé latéralement par deux lanières de cuir anthracite à boucles d'acier givré et orné à l'avant d'une chaînette pendante en maillons de fer forgé. Palette froide de champ de tertres (acier givré clair, fer forgé froid, pierre de tertre sombre, cuir anthracite froid, runes bleu glacier et accent violet légendaire retenu), sans aucun vert ni rouge ou orangé vif. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
+    },
+    {
+      "id": "sfx-coup-recu",
+      "categorie": "son",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu.wav",
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu_v2.wav",
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu_v3.wav",
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu_v4.wav"
+      ],
+      "outil": "synthese",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-10",
+      "prompt": "Effet sonore de coup reçu par le héros dans Larsen (action roguelite musical viking-électro) : choc sourd et viscéral de ferraille nordique encaissant un coup sur cuir et acier rouillé. Combinaison de quatre couches procédurales — assise sub-impact descendante (sinusoïde 128 Hz → 38 Hz), grain métallique grave-médium sec (dent de scie 190 Hz → 75 Hz, déclin court 110 ms), brève chute d'énergie synthétique sombre (triangle 245 Hz → 82 Hz) et attaque sèche granuleuse de choc d'armure (bruit filtré passe-bas à 1100 Hz, attaque 1,5 ms). Nettement plus sombre et lourd que sfx:impact afin que le joueur distingue à l'oreille la perte de vie et la chute de 8 points de combo sans masquer les annonces ennemies. Synthèse procédurale locale 0 € sans IA générative, 4 variations WAV mono 48 kHz PCM 16 bits."
+    },
+    {
+      "id": "sfx-dash",
+      "categorie": "son",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash_v2.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash_v3.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash_v4.wav"
+      ],
+      "outil": "synthese",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-05",
+      "prompt": "Souffle cinétique sec et froid de dash et d'esquive vive pour un guerrier viking en armure rouillée sur scène électro-cyberpunk : glissement d'air filtré tendu (bruit passe-bas à 2400 Hz, attaque rapide 14 ms), balayage grave-médium descendant en triangle (340 Hz vers 130 Hz) traduisant l'élan fulgurant, impulsion haute d'air froid et micro-décharge électro-métallique brève (1320 Hz vers 360 Hz, 22 ms). Quatre variations mono 48 kHz PCM 16 bits (±4 % de hauteur), durée 0,22 s alignée sur dureeDuDash = 0,18 s, timbre net, non fatigant à la répétition et indépendant du mix musical viking électro."
+    },
+    {
+      "id": "sfx-geste-juste",
+      "categorie": "son",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/geste-juste/sfx-geste-juste.wav",
+        "unity/Assets/Larsen/Assets/son/geste-juste/sfx-geste-juste_v2.wav",
+        "unity/Assets/Larsen/Assets/son/geste-juste/sfx-geste-juste_v3.wav",
+        "unity/Assets/Larsen/Assets/son/geste-juste/sfx-geste-juste_v4.wav"
+      ],
+      "outil": "synthese",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-10",
+      "prompt": "Étincelle métallique et runique cristalline, froide et lumineuse, marquant la réussite d'un geste sur le temps dans Larsen (action roguelite musical viking-électro). Transitoire bref d'acier accordé suivi d'un halo harmonique pur en La/Mi (La5 880 Hz, Mi6 1318,5 Hz, La6 1760 Hz, éclat Mi7 2637 Hz et fin grain d'acier filtré à 5000 Hz) pour s'unir sans dissonance à la fondamentale 55 Hz du morceau et au signal 1320 Hz de l'anneau du temps. Court (0,18 s, calé sur l'éclat de l'anneau), aéré et non agressif sur une série de gestes justes consécutifs ; 4 variations mono 48 kHz PCM 16 bits par synthèse procédurale locale sans IA."
     },
     {
       "id": "sfx-impact-frappe",

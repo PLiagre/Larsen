@@ -100,8 +100,8 @@
       "promesse": "Jouer cinq minutes contre le mannequin et un ennemi avec le héros définitif, ses animations et ses impacts, sans plus rien à redire sur la main.",
       "duree_min_jours": 7,
       "duree_max_jours": 14,
-      "statut": "a_venir",
-      "debut": null,
+      "statut": "en_cours",
+      "debut": "2026-12-05",
       "jouable_le": null,
       "valide_le": null,
       "fonctionnalites": [

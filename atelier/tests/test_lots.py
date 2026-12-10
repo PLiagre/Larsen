@@ -7,6 +7,7 @@ sans pilote ni GitHub.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import uuid
 
 import pytest
@@ -394,7 +395,6 @@ def test_un_travail_tombe_en_se_preparant_est_une_panne_un_controle_qui_echoue_n
     for nom in ("Run actions/checkout@v4", "Install dependencies", "Run python3 -m pip install -r requirements.txt"):
         assert lots.panne_d_infrastructure([pret, {"name": nom, "conclusion": "failure"}]) == nom
     assert lots.panne_d_infrastructure([pret, {"name": "Run python3 -m pytest atelier/tests", "conclusion": "failure"}]) == ""
-    assert lots.panne_d_infrastructure([]) == ""
     # Seule la première étape en échec compte : les suivantes sont sautées.
     etapes = [{"name": "Tests", "conclusion": "failure"}, {"name": "Post Run actions/checkout@v4", "conclusion": "failure"}]
     assert lots.panne_d_infrastructure(etapes) == ""
@@ -568,3 +568,91 @@ def test_ni_un_test_ajoute_ni_un_fichier_qui_n_est_pas_un_test_ne_sont_des_tests
     autres = [("M", "jeu/sim/armees.py"), ("M", "jeu/sim/contest_armees.py"), ("D", "3d/unity/Assets/Scripts/Carte.cs"),
               ("M", "docs/test_plan.md")]
     assert lots.tests_changes(autres) == []
+
+
+# ------------------------------------------------------ ce qu'Unity a dit
+def _vu(sha, **unity):
+    return {"role": "chef", "etat": lots.ETAPE, "etape": 2, "fini": True, "sha": sha, **unity}
+
+
+def test_le_verdict_d_unity_est_celui_de_la_revision_relue():
+    rouge = _vu("abc", unity="rouge", joues=40, rates=["A.B"])
+    assert lots.verdict_unity([_vu("000"), rouge], "abc") is rouge
+    assert lots.verdict_unity([rouge, {"role": "relecteur", "verdict": "CORRIGER", "sha": "abc"}], "abc") is rouge
+    assert lots.verdict_unity([rouge], "def") is None, "une révision poussée après le regard n'a pas été regardée"
+    assert lots.verdict_unity([_vu("abc")], "abc") is None and lots.verdict_unity([], "abc") is None
+
+
+def _fusion(*marques_du_lot):
+    return {"comments": [{"body": lots.marque(**m)} for m in marques_du_lot]}
+
+
+def test_les_tests_deja_rouges_sont_ceux_du_dernier_lot_fusionne_qu_unity_a_regarde():
+    rouge = _fusion(_vu("a", unity="rouge", joues=40, rates=["A.B", "A.C"]))
+    vert = _fusion(_vu("b", unity="vert", photo="propre"))
+    sans_unity = _fusion(_vu("c"))
+    assert lots.rouges_avant([sans_unity, rouge, vert]) == ["A.B", "A.C"], "le plus récent qui a été regardé"
+    assert lots.rouges_avant([vert, rouge]) == [], "vert : zéro est une mesure"
+    assert lots.rouges_avant([]) is None and lots.rouges_avant([sans_unity]) is None
+    # Une marque rouge qui ne nomme pas ses tests, ou qui n'en a joué aucun : on ne sait pas.
+    assert lots.rouges_avant([_fusion(_vu("d", unity="rouge")), vert]) is None
+    assert lots.rouges_avant([_fusion(_vu("e", unity="rouge", joues=0, rates=[]))]) is None
+
+
+def test_unity_dit_ce_qui_est_rouge_et_depuis_quand():
+    rouge = _vu("abc", unity="rouge", joues=40, rates=["A.B", "A.C"])
+    dit = lots.unity_dit(rouge, ["A.B"])
+    assert "ROUGE : 2 test(s) EditMode en échec sur 40" in dit
+    assert dit.index("Rouges depuis ce lot") < dit.index("`A.C`") < dit.index("Déjà rouges avant ce lot") < dit.index("`A.B`")
+    assert "Déjà rouges" not in lots.unity_dit(rouge, []) and "Rouges depuis ce lot" not in lots.unity_dit(rouge, ["A.B", "A.C"])
+    inconnu = lots.unity_dit(rouge, None)
+    assert "ne sait pas" in inconnu and "`A.B`" in inconnu and "`A.C`" in inconnu
+    assert "aucun test EditMode" in lots.unity_dit(_vu("abc", unity="rouge", joues=0, rates=[]), None)
+    assert "verts" in lots.unity_dit(_vu("abc", unity="vert"), None)
+    assert "n'a pas tourné" in lots.unity_dit(_vu("abc", unity="absent"), None)
+    assert "n'a pas regardé" in lots.unity_dit(None, None)
+
+
+
+def test_un_travail_rouge_sans_etape_n_a_jamais_demarre():
+    """Le défaut payé : un paiement tombé, GitHub a refusé douze heures de lancer les travaux. Un travail sans
+    étape n'était pas lu comme une panne : le CTO a écrit un lot de réparation que personne ne pouvait mener."""
+    assert lots.panne_d_infrastructure([]) == lots.SANS_DEPART
+    refuses = [{"nom": n, "conclusion": "failure", "etapes": []} for n in ("coeur", "atelier", "tests")]
+    assert lots.jamais_partis(refuses) == ["atelier", "coeur", "tests"]
+    joue = {"nom": "outils", "conclusion": "failure", "etapes": [{"name": "Tests", "conclusion": "failure"}]}
+    assert lots.jamais_partis([*refuses, joue]) == [], "un seul travail a joué : c'est un vrai rouge"
+    assert lots.jamais_partis([{"nom": "atelier", "conclusion": "success", "etapes": []}]) == [], "aucun rouge"
+    assert lots.jamais_partis([]) == []
+
+
+def test_un_travail_jamais_parti_ne_se_rejoue_pas_a_chaque_tour():
+    a_huit_heures = datetime(2026, 12, 6, 8, 0, tzinfo=timezone.utc)
+    assert not lots.peut_se_rejouer("2026-12-06T07:50:00Z", a_huit_heures)
+    assert lots.peut_se_rejouer("2026-12-06T07:45:00Z", a_huit_heures)
+    assert lots.peut_se_rejouer("", a_huit_heures), "une date illisible ne retient pas le rejeu"
+
+
+def test_le_dernier_verdict_d_unity_entre_dans_master():
+    note = "**Unity**, sur le PC : 2 test(s) EditMode en échec sur 40.\n\n```\nA.B\nA.C\n```"
+    rouge = {"number": 40, "comments": [{"body": "Le compte rendu de l'étape.\n\n⚠️ " + note + "\n\n" + lots.marque(
+        **_vu("a", unity="rouge", joues=40, rates=["A.C", "A.B"]))}]}
+    vert = {"number": 41, **_fusion(_vu("b", unity="vert"))}
+    vu = lots.unity_de_master([_fusion(_vu("c")), rouge, vert])
+    assert (vu["etat"], vu["pr"], vu["rates"]) == ("rouge", 40, ["A.C", "A.B"])
+    assert vu["note"] == note, "ce que le PC en a écrit, sans le compte rendu ni la marque"
+    assert lots.unity_de_master([vert, rouge])["etat"] == "vert"
+    assert lots.unity_de_master([]) is None and lots.unity_de_master([_fusion(_vu("c"))]) is None
+    # Une marque rouge qui ne nomme pas ses tests : le rouge est su, pas ses noms.
+    assert lots.unity_de_master([{"number": 42, **_fusion(_vu("d", unity="rouge"))}])["rates"] is None
+
+
+def test_un_meme_rouge_d_unity_ne_se_repare_qu_une_fois():
+    def vu(pr, rates):
+        return {"etat": "rouge", "pr": pr, "rates": rates, "note": ""}
+
+    assert lots.cle_du_rouge_d_unity(vu(40, ["A.B", "A.C"])) == lots.cle_du_rouge_d_unity(vu(52, ["A.C", "A.B"])), \
+        "les mêmes tests rouges, portés par un autre lot : le même rouge"
+    assert lots.cle_du_rouge_d_unity(vu(40, ["A.B"])) != lots.cle_du_rouge_d_unity(vu(40, ["A.B", "A.C"]))
+    # Sans les noms des tests, le rouge est celui de la PR qui l'a fait entrer.
+    assert lots.cle_du_rouge_d_unity(vu(40, None)) == "unity-pr-40" != lots.cle_du_rouge_d_unity(vu(41, None))

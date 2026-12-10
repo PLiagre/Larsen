@@ -15,8 +15,10 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
+import time
 from typing import Callable
 
 from .verrous import AucunVerrou
@@ -26,6 +28,20 @@ Executeur = Callable[[list[str], Path], tuple[int, str, str]]
 
 class DepotErreur(RuntimeError):
     pass
+
+
+# Ce que git écrit quand le réseau a flanché entre la machine et l'origine :
+# la même commande, rejouée un instant plus tard, passe.
+_PANNE_DE_RESEAU = re.compile(
+    r"unable to access|Could not resolve host|Connection (?:was )?reset|Connection timed out|Connection refused|"
+    r"Recv failure|Send failure|remote end hung up|early EOF|RPC failed|HTTP 5\d\d|returned error: 5\d\d|"
+    r"Operation timed out|gnutls_handshake|schannel|SSL_ERROR|unexpected disconnect", re.I)
+# Les attentes, en secondes, avant de rejouer un geste que le réseau a fait tomber.
+PAUSES_DU_RESEAU = (5, 20)
+dormir = time.sleep
+# La référence, propre à chaque chantier, de la révision que le pilote y a
+# enregistrée et n'a pas encore réussi à pousser.
+A_POUSSER = "refs/worktree/a-pousser"
 
 
 def executer(argv: list[str], cwd: Path) -> tuple[int, str, str]:
@@ -59,12 +75,26 @@ class Depot:
             raise DepotErreur(f"git {' '.join(args[:3])} : {(err or out).strip()[:400]}")
         return out
 
+    def git_reseau(self, *args: str, cwd: Path | None = None) -> str:
+        """Un geste git qui parle à l'origine (`fetch`, `push`). Une coupure
+        du réseau ne le fait pas tomber du premier coup : il est rejoué après
+        chaque pause de `PAUSES_DU_RESEAU`, hors du verrou « git ». Tout autre
+        refus (une poussée rejetée, un droit qui manque) tombe tout de suite."""
+        for pause in (*PAUSES_DU_RESEAU, None):
+            code, out, err = self.git_code(*args, cwd=cwd)
+            if code == 0:
+                return out
+            if pause is None or not _PANNE_DE_RESEAU.search(err or out):
+                break
+            dormir(pause)
+        raise DepotErreur(f"git {' '.join(args[:3])} : {(err or out).strip()[:400]}")
+
     # ---------------------------------------------------------- chantiers
     def chantier(self, nom: str | int) -> Path:
         return self.racine / ".atelier" / "chantiers" / str(nom)
 
     def fetch(self) -> None:
-        self.git("fetch", "--quiet", "--prune", "origin")
+        self.git_reseau("fetch", "--quiet", "--prune", "origin")
 
     def branche_distante(self, branche: str) -> bool:
         code, _, _ = self.git_code("rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branche}")
@@ -74,12 +104,16 @@ class Depot:
         """Le worktree du lot, sur sa branche, à jour de l'origine.
 
         La branche part de la base si elle n'existe pas encore sur l'origine.
-        Ce qui traînait dans le worktree d'un tour précédent est effacé : il
-        n'y a rien à garder que l'origine n'ait pas déjà.
+        Ce qui traînait dans le worktree d'un tour précédent est effacé, sauf
+        la révision que le pilote y avait enregistrée sans réussir à la
+        pousser : elle repart d'abord vers l'origine. C'est le travail d'un
+        passage, et l'effacer le ferait refaire.
         """
-        depart = f"origin/{branche}" if self.branche_distante(branche) else f"origin/{self.base}"
         chemin = self.chantier(nom)
         self.git("worktree", "prune")
+        if (chemin / ".git").exists():
+            self._rattraper_la_poussee(chemin, branche)
+        depart = f"origin/{branche}" if self.branche_distante(branche) else f"origin/{self.base}"
         if not (chemin / ".git").exists():
             chemin.parent.mkdir(parents=True, exist_ok=True)
             self.git("worktree", "add", "--force", "-B", branche, str(chemin), depart)
@@ -88,6 +122,27 @@ class Depot:
             self.git("reset", "--hard", depart, cwd=chemin)
             self.git("clean", "-fd", cwd=chemin)
         return chemin
+
+    def _rattraper_la_poussee(self, chemin: Path, branche: str) -> None:
+        """Pousse la révision que `pousser` avait notée dans ce chantier sans
+        arriver au bout : le réseau est tombé après l'enregistrement.
+        Seulement si le chantier en est resté là, sur cette branche, et que
+        la révision prolonge l'origine ; tout autre commit resté ici (un
+        autre lot, une histoire qui a divergé, un commit que le pilote n'a
+        pas fait) est remis à zéro comme le reste. Si l'origine ne répond
+        toujours pas, l'erreur remonte : le passage attend, et la révision
+        reste là pour le suivant."""
+        code, notee, _ = self.git_code("rev-parse", "--verify", "--quiet", A_POUSSER, cwd=chemin)
+        if code != 0:
+            return
+        _, courante, _ = self.git_code("symbolic-ref", "--quiet", "--short", "HEAD", cwd=chemin)
+        _, tete, _ = self.git_code("rev-parse", "HEAD", cwd=chemin)
+        origine = f"origin/{branche}" if self.branche_distante(branche) else f"origin/{self.base}"
+        if (courante.strip() == branche and tete.strip() == notee.strip()
+                and self.git_code("merge-base", "--is-ancestor", origine, "HEAD", cwd=chemin)[0] == 0):
+            self.pousser(chemin, branche)
+        else:
+            self.git_code("update-ref", "-d", A_POUSSER, cwd=chemin)
 
     def retirer(self, nom: str | int) -> None:
         chemin = self.chantier(nom)
@@ -134,7 +189,12 @@ class Depot:
         return self.git("rev-parse", "HEAD", cwd=chemin).strip()
 
     def pousser(self, chemin: Path, branche: str) -> None:
-        self.git("push", "--quiet", "-u", "origin", f"HEAD:refs/heads/{branche}", cwd=chemin)
+        """Pousse la tête du chantier sur `branche`. La révision est d'abord
+        notée dans le chantier : si la poussée tombe, `preparer` la retrouve
+        au passage suivant au lieu de l'effacer."""
+        self.git("update-ref", A_POUSSER, "HEAD", cwd=chemin)
+        self.git_reseau("push", "--quiet", "-u", "origin", f"HEAD:refs/heads/{branche}", cwd=chemin)
+        self.git_code("update-ref", "-d", A_POUSSER, cwd=chemin)
 
     def tete(self, chemin: Path) -> str:
         return self.git("rev-parse", "HEAD", cwd=chemin).strip()

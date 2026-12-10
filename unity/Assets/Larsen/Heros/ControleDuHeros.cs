@@ -13,8 +13,14 @@ namespace Larsen
     //   - Pendant le dash, le corps du héros ignore celui des cibles (il les traverse), jamais celui des bords.
     //   - Pendant la fenêtre d'un coup, chaque cible à portée est touchée une fois par coup : l'attaque dans sa part de
     //     disque, la spéciale dans la sienne, plus longue et plus large, l'ultime tout autour du héros, dans son rayon.
-    //     Un coup porté arrête l'image, fait trembler la caméra et allume l'éclat d'impact, blanc atténué : jamais la
-    //     couleur du danger, réservée aux attaques ennemies.
+    //   - Chaque coup a sa ligne d'impact (`ReglagesDuHeros.ImpactDe`) : l'attaque, la spéciale et l'ultime portés, le coup
+    //     ennemi bloqué ou renvoyé (`Defendre`) et le coup reçu (`Recevoir`). Elle arrête l'image (sauf « aucun arrêt »),
+    //     fait trembler la caméra et allume l'éclat d'impact là où elle le dit (sauf « aucun éclat »), blanc atténué :
+    //     jamais la couleur du danger, réservée aux attaques ennemies. L'arrêt et la secousse sont bornés par leurs
+    //     plafonds, l'éclat par la taille maximale des effets. Un coup porté rend son impact une fois, à l'image où il
+    //     touche pour la première fois, sur la première cible touchée ; chaque cible touchée compte un coup porté. Deux
+    //     impacts de suite ne s'additionnent pas. Chaque impact rendu est annoncé (`UnImpactEstRendu`), avec sa ligne. Le
+    //     temps n'entre pas dans le choix d'une ligne : un coup hors du temps a la même qu'un coup sur le temps.
     //   - Chaque pression acceptée est jugée sur l'horloge du morceau à l'image de la pression, puis annoncée
     //     (`UnGesteEstJuge`). Le jugement ne retarde, n'annule ni n'abrège rien : l'action est déjà partie. L'attaque,
     //     la spéciale et l'ultime gardent le jugement de leur pression jusqu'à leur coup : sur le temps, il porte ses
@@ -23,8 +29,8 @@ namespace Larsen
     //     hors du temps ne change pas sa charge.
     //   - La parade et le dash retiennent le temps de leur dernière pression si elle était sur le temps, -1 sinon :
     //     c'est ce temps qu'une attaque ennemie compare au sien. Le jugement n'enlève rien au geste.
-    //   - Le héros a ses points de vie. Un coup reçu (`Recevoir`) en retire ses dégâts, l'éclaire en blanc et fait
-    //     trembler la caméra : jamais la couleur du danger. Il annonce chaque coup reçu (`UnCoupEstRecu`). À zéro, il
+    //   - Le héros a ses points de vie. Un coup reçu (`Recevoir`) en retire ses dégâts, l'éclaire en blanc et rend la
+    //     ligne d'impact du coup reçu : jamais la couleur du danger. Il annonce chaque coup reçu (`UnCoupEstRecu`). À zéro, il
     //     tombe et l'annonce une seule fois (`EstTombe`). Tombé, il ne marche plus, ses pressions ne font rien, et le
     //     combat autour de lui est suspendu, que la pause soit ouverte ou non. Il retient qui a porté le dernier coup
     //     reçu, si celui qui frappe le dit. `Relever` le remet à son état de départ, là où on le pose. `Soigner` lui
@@ -61,6 +67,8 @@ namespace Larsen
         public event Action<int> UnCoupEstRecu;
         // Les points de vie viennent de tomber à zéro.
         public event Action EstTombe;
+        // Un coup vient de rendre son impact, avec sa ligne telle que les réglages la donnent.
+        public event Action<CoupRendu, ImpactDUnCoup> UnImpactEstRendu;
 
         static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
 
@@ -76,6 +84,8 @@ namespace Larsen
         CharacterController corps;
         readonly ArretSurImage arret = new ArretSurImage();
         float eclatRestant;
+        // Le numéro du dernier coup porté qui a rendu son impact (`Heros.NumeroDAttaque`) : un coup ne le rend qu'une fois.
+        int coupRendu;
 
         public Heros Automate => automate ?? (automate = new Heros(reglages) { Effets = Effets, Genre = Genre });
         // Ce que l'équipement porté ajoute aux gestes, borné par le cœur ; aucun effet sans équipement ou sans butin lu.
@@ -87,6 +97,8 @@ namespace Larsen
         public CharacterController Corps => corps != null ? corps : (corps = GetComponent<CharacterController>());
         public int CoupsPortes { get; private set; }
         public int CoupsRecus { get; private set; }
+        // Le dernier coup qui a rendu son impact ; nul avant le premier et après la relance.
+        public CoupRendu? DernierImpact { get; private set; }
         // Ce qui a porté le dernier coup reçu, tel que l'écran le nomme ; nul si personne ne l'a dit.
         public string DernierCoupRecu { get; private set; }
         public int PointsDeVie => Mathf.Max(0, reglages.pointsDeVie - pointsPerdus);
@@ -292,6 +304,8 @@ namespace Larsen
             CoupsPortes = 0;
             CoupsRecus = 0;
             DernierCoupRecu = null;
+            DernierImpact = null;
+            coupRendu = 0;
             tempsDeLaParade = -1;
             tempsDuDash = -1;
             arret.Lever();
@@ -330,8 +344,8 @@ namespace Larsen
         }
 
         // Le héros reçoit un coup de `degats` points, plus les points des contraintes de la run quand le coup en coûte : ils
-        // se retirent de sa vie, sans descendre sous zéro. Il s'éclaire en blanc et la caméra tremble. À zéro, il tombe et
-        // l'annonce ; tombé, il ne reçoit plus rien. `auteur` nomme ce qui frappe, pour l'écran de mort.
+        // se retirent de sa vie, sans descendre sous zéro. Il s'éclaire en blanc et rend la ligne du coup reçu. À zéro, il
+        // tombe et l'annonce ; tombé, il ne reçoit plus rien. `auteur` nomme ce qui frappe, pour l'écran de mort.
         public void Recevoir(int degats, string auteur = null)
         {
             if (Tombe) return;
@@ -342,9 +356,52 @@ namespace Larsen
             pointsPerdus = Mathf.Min(reglages.pointsDeVie, pointsPerdus + degats);
             eclairRestant = reglages.dureeDeLEclairDuHeros;
             PeindreLEclair();
-            Tremblement.Declencher(reglages.amplitudeDuTremblement, reglages.dureeDuTremblement, reglages.frequenceDuTremblement);
+            Rendre(CoupRendu.Recu, null);
             UnCoupEstRecu?.Invoke(degats);
             if (Tombe) EstTombe?.Invoke();
+        }
+
+        // Un coup ennemi de `qui` vient de se résoudre sur la défense du héros : bloqué, il rend la ligne du coup bloqué,
+        // l'éclat au bord du héros du côté de `qui` ; renvoyé, celle du coup renvoyé, l'éclat au bord de `qui`. Les autres
+        // issues ne rendent rien ici : le coup reçu passe par `Recevoir`. Tombé, le héros ne rend plus rien.
+        public void Defendre(IssueDuCoup issue, Cible qui)
+        {
+            if (Tombe) return;
+            if (issue == IssueDuCoup.Bloque) Rendre(CoupRendu.Bloque, qui);
+            else if (issue == IssueDuCoup.Renvoye) Rendre(CoupRendu.Renvoye, qui);
+        }
+
+        // Rend la ligne d'impact de `coup` : l'arrêt sur image et la secousse sous leurs plafonds, l'éclat là où la ligne
+        // le pose, par rapport à `cible`, sous la taille maximale des effets, puis l'annonce.
+        void Rendre(CoupRendu coup, Cible cible)
+        {
+            var ligne = reglages.ImpactDe(coup);
+            if (!ligne.sansArret) arret.Declencher(Mathf.Min(ligne.arret, reglages.arretSurImageMaximal));
+            Tremblement.Declencher(Mathf.Min(ligne.amplitudeDeLaSecousse, reglages.amplitudeMaximaleDuTremblement), ligne.dureeDeLaSecousse, reglages.frequenceDuTremblement);
+            PoserLEclat(ligne, cible);
+            DernierImpact = coup;
+            UnImpactEstRendu?.Invoke(coup, ligne);
+        }
+
+        // L'éclat de `ligne` : au bord du héros du côté de `cible` pour un coup bloqué ; au bord de `cible`, du côté du
+        // héros, sinon. Sans cible, au milieu du corps du héros.
+        void PoserLEclat(ImpactDUnCoup ligne, Cible cible)
+        {
+            if (eclat == null || !ligne.AUnEclat) return;
+            var ici = Corps.enabled ? Corps.bounds.center : transform.position;
+            var ou = ici;
+            if (cible != null)
+            {
+                var la = cible.Corps != null ? cible.Corps.bounds.center : cible.transform.position;
+                var versLaCible = la - ici;
+                versLaCible.y = 0;
+                var direction = versLaCible.normalized;
+                ou = ligne.eclat == PlaceDeLEclat.SurLeHeros ? ici + direction * Corps.radius : la - direction * cible.Rayon;
+            }
+            eclat.transform.position = ou;
+            eclat.transform.localScale = Vector3.one * Mathf.Min(ligne.tailleDeLEclat, reglages.tailleMaximaleDesEffets);
+            eclat.enabled = true;
+            eclatRestant = ligne.dureeDeLEclat;
         }
 
         // L'éclair vit en temps de l'image, comme l'éclat.
@@ -389,7 +446,7 @@ namespace Larsen
                 var cible = cibles[i];
                 if (cible == null || !cible.isActiveAndEnabled || !cible.Touchable) continue;
                 if (!Atteint(coup.Value, ici, cible)) continue;
-                if (Automate.Toucher(cible)) Impact(cible);
+                if (Automate.Toucher(cible)) Impact(cible, coup.Value);
             }
         }
 
@@ -406,21 +463,14 @@ namespace Larsen
             return Frappe.Touche(ici, Automate.Regard, ou, cible.Rayon, attaque.portee, attaque.demiAngle);
         }
 
-        void Impact(Cible cible)
+        // Le coup `coup` touche `cible` : elle encaisse, et le coup rend son impact s'il ne l'a pas déjà rendu.
+        void Impact(Cible cible, ActionDuHeros coup)
         {
             CoupsPortes++;
             cible.Encaisser(reglages, DegatsDuCoup, coupJuge ? coupSurLeTemps : (bool?)null);
-            arret.Declencher(reglages.dureeDeLArretSurImage);
-            Tremblement.Declencher(reglages.amplitudeDuTremblement, reglages.dureeDuTremblement, reglages.frequenceDuTremblement);
-            if (eclat == null) return;
-            // L'éclat se pose sur le bord du corps touché, du côté du héros, à mi-hauteur du corps.
-            var centre = cible.Corps != null ? cible.Corps.bounds.center : cible.transform.position;
-            var versLeHeros = transform.position - centre;
-            versLeHeros.y = 0;
-            eclat.transform.position = centre + versLeHeros.normalized * cible.Rayon;
-            eclat.transform.localScale = Vector3.one * reglages.tailleDeLEclat;
-            eclat.enabled = true;
-            eclatRestant = reglages.dureeDeLEclat;
+            if (coupRendu == Automate.NumeroDAttaque) return;
+            coupRendu = Automate.NumeroDAttaque;
+            Rendre(coup == ActionDuHeros.Speciale ? CoupRendu.Speciale : coup == ActionDuHeros.Ultime ? CoupRendu.Ultime : CoupRendu.Attaque, cible);
         }
 
         // L'éclat vit en temps de l'image, pas du héros : il reste visible pendant l'arrêt sur image.

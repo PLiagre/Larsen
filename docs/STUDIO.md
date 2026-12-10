@@ -5,7 +5,7 @@ Larsen dispose de **deux chaînes autonomes et indépendantes** :
 | chaîne | harnais & modèle | rôle | issues / branches | fusion |
 |---|---|---|---|---|
 | **principale** (code) | Claude Code (`fable`, `opus`, `sonnet`, `haiku`) | code du jeu (`coeur/`, `unity/*.cs`, `outils/`) | `lot` / `lot/<n>-<slug>` | auto après CI + relecture |
-| **secondaire** (`studio`) | **Antigravity CLI (`agy`) · Gemini 4 Neon (`xhigh`)** + **CTO (Fable)** | **assets 3D, animations, sons (SFX), musique** | `asset` / `asset/<n>-<slug>` | **auto après import Unity + validation CTO (Fable)** |
+| **secondaire** (`studio`) | **Antigravity CLI (`agy`) · Gemini 4 Neon (`xhigh`)** + **CTO (Fable)** | **modèles 3D, animations, sons du combat** | `asset` / `asset/<n>-<slug>` | **auto après import Unity + validation CTO (Fable)** |
 
 Les deux chaînes ne partagent ni leurs issues, ni leurs branches, ni leurs
 marques (`<!-- atelier ... -->` vs `<!-- studio ... -->`), ni leurs quotas
@@ -13,6 +13,25 @@ d'abonnement de production. Un lot de la chaîne principale ignore les issues
 `asset` ; la chaîne secondaire ignore les issues `lot` et ne peut jamais
 modifier `coeur/` ni la machinerie `atelier/`. Le **CTO (Fable)** relit et
 valide les livrables des deux chaînes.
+
+---
+
+## Ce que le Studio fait pendant la finition
+
+Le jeu ne grossit plus ([CAP.md](../CAP.md), « Rien de neuf avant la tranche
+tenue ») : le Studio finit une tranche, dans l'univers que
+[la vision](VISION.md) décide. Ses consignes (`atelier/studio_consignes.py`)
+et la fiche que Neon charge le disent, et un test les garde de l'univers
+quitté.
+
+| quoi | ce que le Studio en fait |
+|---|---|
+| **la vision** | elle fait foi. Une fiche, une recette ou un asset livré qui date de l'univers quitté garde ce à quoi il sert, et reprend sa direction de la vision ; le CTO juge d'après elle, pas d'après la fiche |
+| **la tranche** | un asset remplace ou habille ce qui existe : le champ de tertres, Brandr, les trois guerriers morts, le roi de tertre, la veilleuse de feu, l'arme qui tranche, les objets en place. Rien pour un lieu, une arme, un ennemi ou un objet de plus, ni pour ce qui est gelé |
+| **les modèles 3D et les animations** | ils viennent de Meshy : des personnages à squelette humanoïde. Tant que `[studio.fournisseurs]` donne `blender` à `modele_3d` ou à `animation`, Neon ne demande rien dans cette catégorie : un modèle fait par script serait refait. Une demande déjà ouverte est menée à son terme |
+| **les sons du combat** | ils restent au Studio, par synthèse : l'impact, la parade, le dash, le coup reçu, la réussite d'un geste sur le temps, l'ultime, l'interface. Un son livré dans l'univers quitté se refait par une demande neuve sur le même `slot` |
+| **la musique** | la chaîne n'en génère pas : le propriétaire produit les morceaux avec Suno. Neon n'en demande pas, et refuse d'en préparer |
+| **la couleur du danger** | la vision la veut vert spectral ; le contrôle des assets refuse encore la plage `[danger]` de `outils/assets/reglages.toml`, et le jeu lit la sienne sur `Rendu/Danger.mat`. Un asset ne porte ni l'une ni l'autre |
 
 ---
 
@@ -27,8 +46,8 @@ intégré avant fusion :
    vérifie la file. S'il reste de la place (`en_attente_max`), Neon relit
    `docs/VISION.md`, `docs/REGLES.md`, `CAP.md`, `unity/Assets/Larsen/`,
    `musique/`, `assets/catalogue.json` et `assets/provenance.json`, puis ouvre
-   des issues `asset` prioritaires sans doublon, chacune avec son `slot` cible
-   (`heros`, `ennemi:contact`, `sfx:impact`, …).
+   des issues `asset` sans doublon, dans les bornes de la finition, chacune
+   avec son `slot` cible (`heros`, `ennemi:contact`, `sfx:impact`, …).
 2. **Conception de la recette (VPS)** — Neon prend une issue `asset` (`pret`),
    travaille dans son worktree `.atelier/chantiers/asset-<n>` sur la branche
    `asset/<n>-<slug>`, et écrit la recette reproductible dans
@@ -40,6 +59,12 @@ intégré avant fusion :
    `.wav`, `.png`), GPU ou Unity (`3d`, `animation`, `musique`, ou tout asset
    marqué `pc`), le pilote déclenche `.github/workflows/asset-pc.yml` sur les
    runners self-hosted du PC (`[self-hosted, Windows, unity]`). Le PC :
+   - reprend `master` dans la branche de l'asset. Un conflit limité aux
+     registres que tous les assets complètent (`assets/catalogue.json`,
+     `assets/provenance.json`, `CatalogueDesAssetsStudio.asset`) se résout
+     seul : ils sont pris tels que `master` les porte, et la suite du passage
+     y récrit l'entrée de l'asset, dans la même poussée. Tout autre conflit
+     annule la fusion, et le compte rendu le dit ;
    - exécute `python -m outils.assets.executer` (Blender 5.2 headless, DSP /
      SuperCollider, `outils/decouper.py`, ou connecteur abonné) ;
    - lance les contrôles déterministes (`python -m outils.assets.verifier`) :
@@ -67,13 +92,37 @@ intégré avant fusion :
    seule. Le CTO vérifie la DA et la lisibilité de silhouette, l'absence de
    shader rose ou de couleur danger, l'intégration effective dans
    `CatalogueDesAssetsStudio.asset`, et la provenance Steam :
-   - **`ACCEPTE`** → la fusion automatique GitHub (`fusion_auto`) est activée
-     immédiatement (ou la PR attend le propriétaire si
+   - **`ACCEPTE`** → la fusion automatique GitHub (`fusion_auto`) est demandée
+     pour la révision jugée, et la PR entre dès que ses contrôles exigés sont
+     verts (ou la PR attend le propriétaire si
      `validation_proprietaire = true` dans `atelier.toml`). Dès que la PR est
-     fusionnée, le tour suivant ferme l'issue en `livre` et l'asset apparaît
-     dès le prochain build !
+     fusionnée, l'issue passe `livre`, se ferme, et le worktree de l'asset sur
+     le VPS est retiré : l'asset apparaît dès le prochain build.
    - **`CORRIGER`** (ou un verdict `ACCEPTE` incohérent avec un constat
      bloquant) → marque `retouche_cto` avec les constats précis.
+
+   **Un asset validé sort toujours seul.** Tant que sa PR est ouverte, chaque
+   tour regarde ce qui la retient :
+   - *la fusion n'est pas armée* (GitHub l'a refusée) : elle est redemandée ;
+   - *la PR est en conflit*, ou sa tête n'est plus la révision jugée : elle
+     repasse par le PC, qui reprend `master` et rejoue la recette. Le verdict
+     du CTO est reconduit sur la révision rejouée, sans le rappeler, si les
+     contrôles du PC passent et si l'asset est relié à Unity comme il l'était ;
+     sinon le CTO la relit. Une seule PR validée est remise à jour à la fois :
+     les autres attendent qu'elle soit entrée, sans quoi elles se
+     retrouveraient en conflit sur les mêmes registres ;
+   - *un conflit hors des registres*, que le PC ne résoudrait pas : le pilote
+     le dit sur l'issue, et au deuxième tour le CTO tranche (étape 6) ;
+   - *la CI est rouge* : la PR n'est pas fusionnée, et l'asset revient à Neon
+     avec le journal du contrôle en échec.
+
+   Une fusion déjà armée est retirée avant que la révision jugée change (le
+   renvoi au PC, la correction d'une CI rouge, une retouche demandée) :
+   GitHub ferait sinon entrer la nouvelle révision dès sa CI verte, sans que
+   personne l'ait jugée. Elle est réarmée sur le verdict qui vaut pour elle.
+
+   Un asset validé ne compte plus dans `en_attente_max` : il n'empêche pas
+   l'audit d'ouvrir la suite.
 5. **Boucle de correction automatique et priorité au propriétaire** — après un
    `echec_controle` PC, un `retouche_cto` du CTO ou un commentaire du
    propriétaire sur la PR, Neon **reprend sa même conversation**
@@ -89,6 +138,21 @@ intégré avant fusion :
    chaque passage, la branche de l'asset reprend `master` : une réparation du
    jeu atteint les tests Unity que le PC joue. Un asset bloqué occupe sa place
    dans `en_attente_max`, pour que l'audit n'en ouvre pas d'autres.
+7. **Un quota épuisé fait attendre, sans marteler** — quand `agy` ou `claude`
+   refuse un appel pour quota, plus aucun asset ne l'appelle dans ce tour. Le
+   pilote le dit une fois sur l'issue de l'asset, avec l'heure avant laquelle
+   il ne rappellera pas l'outil : celle que l'outil annonce (« Resets in
+   2h30m »), six heures au plus, une heure s'il ne dit rien. Les tours
+   suivants lisent cette marque avant tout appel.
+8. **Un audit qui ne demande rien n'est pas reposé** — quand Neon répond
+   qu'il n'a aucun asset à demander, le pilote le dit sur la dernière demande
+   d'asset, ouverte ou fermée (l'audit n'a pas d'issue à lui), avec
+   l'empreinte de la consigne posée. Tant que cette consigne ne change pas,
+   elle n'est pas reposée avant vingt-quatre heures ; dès qu'elle change (un
+   fournisseur dans `atelier.toml`, la file des assets, les fichiers du jeu),
+   Neon est rappelé au tour suivant. `python3 -m atelier studio --auditer`
+   passe devant cette attente. Sans asset en cours, un refus de quota de
+   l'audit se dit au même endroit.
 
 ---
 
@@ -97,13 +161,13 @@ intégré avant fusion :
 Tous les réglages et seuils vivent dans [`atelier.toml`](../atelier.toml)
 (`[studio]`) et [`outils/assets/reglages.toml`](../outils/assets/reglages.toml).
 
-### Par défaut aujourd'hui : 0 € (100 % local, droits commerciaux propres)
+### Ce qui est branché aujourd'hui : 0 € (100 % local, droits commerciaux propres)
 
-| domaine | outil par défaut | où | droits & déclaration Steam |
+| domaine | outil branché | où | droits & déclaration Steam |
 |---|---|---|---|
-| **3D & animations** | **Blender 5.2 LTS** (`--background --python`) | PC | 100 % procédural (`bpy`), aucun modèle IA génératif, libre de droits |
+| **3D & animations** | **Blender 5.2 LTS** (`--background --python`), pour les seules demandes déjà ouvertes : les modèles de la tranche viennent de Meshy, à brancher ci-dessous | PC | 100 % procédural (`bpy`), aucun modèle IA génératif, libre de droits |
 | **SFX (sons)** | **Synthèse Python** (`numpy`/`scipy`/`soundfile`, 48 kHz + variations) et **SuperCollider** (`sclang`) | VPS / PC | 100 % procédural, aucun modèle IA génératif |
-| **Musique** | **Synthèse boucle tempo constant** + `outils/decouper.py` (ou **ACE-Step 1.5** MIT en GPU local) | PC | Synthèse : procédural pur ; ACE-Step 1.5 : licence MIT (à déclarer comme IA pré-générée sur Steam) |
+| **Musique** | aucun : la chaîne n'en génère pas. Le propriétaire produit les morceaux avec Suno et les dépose ; `outils/decouper.py` les découpe et vérifie leur tempo | PC | les droits tiennent aux morceaux créés et téléchargés pendant l'abonnement ; un morceau généré se déclare sur Steam |
 
 ### Connecteurs par abonnement plafonné (activables en 1 ligne dans `atelier.toml`)
 
@@ -114,9 +178,9 @@ l'abonnement** sont branchés :
 | domaine | outil abonné | coût mensuel | pourquoi celui-ci (et qui est écarté) |
 |---|---|---|---|
 | **Orchestrateur** | **Google AI Pro** (Antigravity CLI `agy` · `gemini-4-neon-xhigh`) | ~20 $/mois (quota 5 h + hebdomadaire) | Piloté sans clé API (`GEMINI_API_KEY` / `GOOGLE_API_KEY` / `AGY_ADC_AUTH` retirées, `useG1Credits: false`). Aucune facturation à l'unité. |
-| **3D + auto-rig/anim** | **Meshy Pro** (`meshy-cli` / `@meshy-ai/meshy-mcp-server`) | 20 $/mois (1 000 crédits inclus) | **Meshy CLI consomme les crédits de l'abonnement Pro** (maillage Smart Topology ~15 crédits + auto-rig/anim inclus, droits commerciaux, garde `--dry-run` plafonnée par `credits_meshy_max`). *Tripo CLI est écarté pour l'automatisation car il impose des crédits API séparés hors abonnement Studio.* |
+| **3D + auto-rig/anim** | **Meshy Pro** (`meshy-cli` / `@meshy-ai/meshy-mcp-server`) | 20 $/mois (1 000 crédits inclus) | **Meshy CLI consomme les crédits de l'abonnement Pro** (maillage Smart Topology ~15 crédits + auto-rig/anim inclus, droits commerciaux, garde `--dry-run` plafonnée par `credits_meshy_max_par_asset` de `outils/assets/reglages.toml`). *Tripo CLI est écarté pour l'automatisation car il impose des crédits API séparés hors abonnement Studio.* |
 | **SFX + Musique** | **ElevenLabs** (Starter ~6 $/mois ou Creator ~22 $/mois) | 6 à 22 $/mois (crédits inclus) | Un seul abonnement couvre **Sound Effects v2** (0,5–22 s) et **Eleven Music v2.5** (licence commerciale jeu indépendant < 500 k\$ de revenus), avec serveur MCP officiel (`elevenlabs-mcp`). Les forfaits gratuits sont refusés par le contrôleur. |
-| **Musique (assisté)** | **Suno Pro** (dépôt guidé dans `musique/depot/`) | 8 à 10 $/mois | Droits commerciaux sur les titres générés sous forfait Pro/Premier. Neon prépare la fiche prompt `musique/depot/<nom>.prompt.md` ; dès que le propriétaire dépose l'audio, la chaîne découpe et vérifie le tempo via `outils/decouper.py`. |
+| **Musique (assisté)** | **Suno Pro** (dépôt guidé dans `musique/depot/`) | 8 à 10 $/mois | Droits commerciaux sur les titres générés sous forfait Pro/Premier. Les consignes d'un morceau (genre, tempo, structure, couches) s'écrivent en mode direct avec le propriétaire, pas par Neon ; dès qu'il dépose l'audio, la chaîne découpe et vérifie le tempo via `outils/decouper.py`. |
 
 **Outils explicitement interdits** (bloqués par `outils/assets/provenance.py` et la CI) :
 - **Udio** : CGU non commerciales et téléchargements coupés ;
@@ -125,8 +189,9 @@ l'abonnement** sont branchés :
 ### Activer un connecteur abonné
 
 1. Dans [`atelier.toml`](../atelier.toml), section `[studio.fournisseurs]`,
-   changer la ligne voulue (`modele_3d = "meshy"`, `son = "elevenlabs"`,
-   `musique = "acestep"` ou `"suno-depot"`).
+   changer la ligne voulue (`modele_3d = "meshy"` et `animation = "meshy"`
+   pour les personnages à squelette, `son = "elevenlabs"`). Neon lit ces
+   lignes à chaque audit : la catégorie s'ouvre d'elle-même.
 2. Déposer le jeton hors du dépôt (jamais dans git) :
    - Meshy Pro : `meshy auth login` (ou `~/.atelier/meshy.token` en mode 600) ;
    - ElevenLabs : `~/.atelier/elevenlabs.token` (mode 600).

@@ -76,6 +76,21 @@ def test_la_derniere_ligne_ne_montre_rien_qui_ressemble_a_un_jeton():
     assert len(agents.derniere_ligne("mot " * 100)) == 160
 
 
+def test_un_quota_epuise_dit_l_heure_ou_il_revient_pas_l_avertissement_ecrit_apres(tmp_path):
+    """Le défaut payé : le harnais écrit un avertissement après son erreur, et
+    une attente sur deux citait l'avertissement au lieu de l'heure."""
+    sortie = ("You've hit your 5-hour limit · resets 7:50pm (Europe/Paris)" + "\n"
+              '[claude-code:unrecognized_model] {"model":"claude-fable-5-2","query_source":"sdk"}')
+    assert agents.cause_de_refus(1, sortie) == "quota"
+    heure = "You've hit your 5-hour limit · resets 7:50pm (Europe/Paris)"
+    assert agents.derniere_ligne(sortie, signe=agents.SIGNES["quota"]) == heure
+    # Sans ligne qui porte le signe, la dernière reste celle qu'on cite.
+    assert agents.derniere_ligne("rien à voir" + "\n" + "la fin", signe=agents.SIGNES["quota"]) == "la fin"
+    executeur = Executeur((1, "", sortie))
+    res = agents.invoquer(OPUS, appel(), tmp_path, 900, executeur=executeur)
+    assert res.attente and "resets 7:50pm" in res.raison and "unrecognized_model" not in res.raison
+
+
 # ------------------------------------------------- le lancement sous Windows
 SHIM = textwrap.dedent("""\
     @ECHO off
@@ -197,6 +212,10 @@ def test_un_role_en_lecture_seule_ne_peut_ni_ecrire_ni_confier_ni_faire_les_gest
     permis, interdits = option(argv, "--allowedTools").split(","), option(argv, "--disallowedTools").split(",")
     assert option(argv, "--permission-mode") == "default"
     assert "Read" in permis and not {"Edit", "Write", "Agent", "Bash", "PowerShell"} & set(permis)
+    # Ce que sa consigne lui promet, il peut le lancer : rejouer un test du cœur, lire l'arbre d'une révision.
+    assert {"Bash(dotnet test:*)", "Bash(git ls-tree:*)", "Bash(python3 -m pytest:*)"} <= set(permis)
+    # Et rien qui écrive un fichier ou parle à l'origine.
+    assert not [p for p in permis if any(mot in p for mot in ("sort", "uniq", "find", "echo", "fetch", "branch"))]
     assert {"Edit", "Write", "NotebookEdit", "Agent", *agents.GESTES_DU_PILOTE} <= set(interdits)
 
 

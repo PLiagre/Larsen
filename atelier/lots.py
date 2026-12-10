@@ -19,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
+import hashlib
 import json
 import re
 import unicodedata
@@ -346,6 +347,88 @@ def etapes_faites(liste: list[dict]) -> set[int]:
             and m.get("fini") and m.get("etape")}
 
 
+def verdict_unity(liste: list[dict], tete: str) -> dict | None:
+    """Ce qu'Unity a dit de la révision `tete` sur le PC : la dernière marque
+    d'un meneur qui porte son verdict. None si cette révision n'a pas été
+    regardée (un lot du VPS, ou une révision poussée après le regard)."""
+    for m in reversed(liste):
+        if m.get("role") in ROLES_MENEURS and m.get("unity"):
+            return m if m.get("sha") == tete else None
+    return None
+
+
+def rouges_avant(fusions: list[dict]) -> list[str] | None:
+    """Les tests EditMode déjà rouges avant un lot : ceux que nomme le
+    dernier lot fusionné qu'Unity a regardé (`fusions`, du plus récent au
+    plus ancien). Une liste vide est une mesure : il était vert. None : on ne
+    sait pas (aucun lot regardé, ou sa marque ne nomme pas ses tests)."""
+    vu = unity_de_master(fusions)
+    if vu is None:
+        return None
+    return [] if vu["etat"] == "vert" else vu["rates"]
+
+
+def unity_de_master(fusions: list[dict]) -> dict | None:
+    """Ce qu'Unity a dit du dernier lot fusionné qu'il a regardé (`fusions`,
+    du plus récent au plus ancien) : la CI ne joue pas Unity, c'est donc la
+    seule mesure de master sous Unity. None si aucun lot n'a été regardé.
+    Rend `etat` (vert ou rouge), `pr`, `rates` (les tests en échec ; None
+    quand la marque ne les nomme pas ou qu'aucun n'a été joué) et `note`, ce
+    que le PC en a écrit."""
+    for pr in fusions:
+        for commentaire in reversed(pr.get("comments") or []):
+            for m in reversed(marques([commentaire])):
+                if m.get("role") in ROLES_MENEURS and m.get("unity") in ("vert", "rouge"):
+                    nommes = isinstance(m.get("rates"), list) and m.get("joues")
+                    note = sans_marque(commentaire.get("body") or "")
+                    debut = note.find("**Unity**")
+                    return {"etat": m["unity"], "pr": pr.get("number"),
+                            "rates": [str(n) for n in m["rates"]] if nommes else None,
+                            "note": note[debut:].strip() if debut >= 0 else ""}
+    return None
+
+
+def cle_du_rouge_d_unity(vu: dict) -> str:
+    """Ce qui distingue un rouge d'Unity d'un autre, pour n'ouvrir qu'une
+    réparation par rouge : l'ensemble des tests en échec quand la marque les
+    nomme, sinon la PR qui l'a fait entrer. Un lot qui fusionne en portant
+    les mêmes tests rouges n'en fait pas un rouge neuf."""
+    if vu.get("rates"):
+        return "unity-" + hashlib.sha1("\n".join(sorted(vu["rates"])).encode("utf-8")).hexdigest()[:12]
+    return f"unity-pr-{vu.get('pr')}"
+
+
+def unity_dit(verdict: dict | None, avant: list[str] | None) -> str:
+    """Le verdict d'Unity sur une révision, en clair pour celui qui la relit :
+    ce qui est rouge, et ce qui l'était déjà avant le lot quand on le sait."""
+    if verdict is None:
+        return "Unity n'a pas regardé cette révision sur le PC : rien ne dit si le projet compile ni si ses tests passent."
+    etat = verdict.get("unity")
+    if etat == "vert":
+        return "Le projet compile et ses tests EditMode sont verts sur cette révision."
+    if etat != "rouge":
+        return "Unity n'a pas tourné sur le PC pour cette révision : rien ne dit si le projet compile ni si ses tests passent."
+    rates = verdict.get("rates")
+    if not verdict.get("joues") or not isinstance(rates, list):
+        return ("ROUGE : Unity n'a joué aucun test EditMode sur cette révision, ou n'a pas nommé ceux qui échouent. "
+                "Le projet ne compile peut-être pas : le compte rendu du meneur porte ce qu'Unity a écrit.")
+
+    def liste_de(noms: list[str]) -> str:
+        return "".join(f"\n- `{n}`" for n in noms)
+
+    if avant is None:
+        return (f"ROUGE : {len(rates)} test(s) EditMode en échec sur {verdict['joues']}. La chaîne ne sait pas "
+                f"lesquels l'étaient déjà avant ce lot : juge-le sur le diff.{liste_de(rates)}")
+    neufs = [n for n in rates if n not in avant]
+    herites = [n for n in rates if n in avant]
+    dit = f"ROUGE : {len(rates)} test(s) EditMode en échec sur {verdict['joues']}."
+    if neufs:
+        dit += f"\nRouges depuis ce lot (ils ne l'étaient pas au dernier lot fusionné) :{liste_de(neufs)}"
+    if herites:
+        dit += f"\nDéjà rouges avant ce lot :{liste_de(herites)}"
+    return dit
+
+
 def _de_suite(passages: list[dict], etat: str) -> int:
     """Combien de passages de cet état se suivent, à la fin."""
     n = 0
@@ -506,13 +589,49 @@ _ETAPE_D_INFRASTRUCTURE = re.compile(
     r"^(Set up job|Complete job|Post |Run actions/|Install |Run (python3?|py) -m pip install)", re.IGNORECASE)
 
 
+# Un travail rouge qui n'a aucune étape n'a jamais démarré : GitHub l'a refusé
+# avant de le lancer (un paiement, un plafond de dépense, une panne du
+# service). Ni le lot ni le dépôt n'y peuvent rien : il se rejoue tous les
+# `MINUTES_ENTRE_REJEUX`, sans plafond, sans essai compté, sans blocage et
+# sans lot de réparation.
+SANS_DEPART = "aucune : GitHub n'a pas démarré le travail"
+ETAT_SANS_DEPART = "ci_sans_depart"
+MINUTES_ENTRE_REJEUX = 15
+
+
 def panne_d_infrastructure(etapes: list[dict]) -> str:
     """Le nom de l'étape en panne quand un travail rouge est tombé en se
-    préparant, « » quand c'est un contrôle qui a échoué ou qu'on ne sait pas.
-    Seule la première étape en échec compte : les suivantes sont sautées."""
+    préparant, `SANS_DEPART` quand il n'a aucune étape, « » quand c'est un
+    contrôle qui a échoué. Seule la première étape en échec compte : les
+    suivantes sont sautées."""
+    if not etapes:
+        return SANS_DEPART
     rouge = next((e for e in etapes if e.get("conclusion") == "failure"), None)
     nom = (rouge or {}).get("name") or ""
     return nom if _ETAPE_D_INFRASTRUCTURE.match(nom) else ""
+
+
+def jamais_partis(travaux: list[dict]) -> list[str]:
+    """Les travaux rouges d'un run, par leur nom, quand aucun d'eux n'a
+    démarré. Vide dès qu'un seul a joué une étape : c'est alors un rouge à
+    regarder ; vide aussi quand aucun n'est rouge."""
+    rouges = [t for t in travaux if t.get("conclusion") == "failure"]
+    if not rouges or any(t.get("etapes") for t in rouges):
+        return []
+    return sorted(str(t.get("nom") or "") for t in rouges)
+
+
+def peut_se_rejouer(tombe_a: str, maintenant: datetime) -> bool:
+    """Un travail jamais parti se rejoue-t-il maintenant ? Pas avant
+    `MINUTES_ENTRE_REJEUX` minutes depuis sa dernière chute : le rejouer à
+    chaque tour n'empilerait que des refus. Une date illisible ne retient
+    pas le rejeu."""
+    quand = _instant(tombe_a or "")
+    if quand is None:
+        return True
+    if quand.tzinfo is None:
+        quand = quand.replace(tzinfo=maintenant.tzinfo)
+    return (maintenant - quand).total_seconds() >= MINUTES_ENTRE_REJEUX * 60
 
 
 def rejeux_de_panne(liste: list[dict]) -> list[dict]:

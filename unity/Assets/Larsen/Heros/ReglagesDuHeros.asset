@@ -49,12 +49,75 @@ MonoBehaviour:
   pointsDeVie: 5
   dureeDeLEclairDuHeros: 0.15
   delaiAvantLaRelance: 0.6
-  dureeDeLArretSurImage: 0.07
-  amplitudeDuTremblement: 0.15
-  dureeDuTremblement: 0.18
+  arretSurImageMaximal: 0.12
+  amplitudeMaximaleDuTremblement: 0.3
   frequenceDuTremblement: 30
-  tailleDeLEclat: 0.6
-  dureeDeLEclat: 0.12
+  impactDeLAttaque:
+    sansArret: 0
+    arret: 0.05
+    amplitudeDeLaSecousse: 0.08
+    dureeDeLaSecousse: 0.12
+    eclat: 0
+    tailleDeLEclat: 0.6
+    dureeDeLEclat: 0.12
+    banque: impact
+    volume: 0.8
+    hauteur: 1
+  impactDeLaSpeciale:
+    sansArret: 0
+    arret: 0.09
+    amplitudeDeLaSecousse: 0.18
+    dureeDeLaSecousse: 0.2
+    eclat: 0
+    tailleDeLEclat: 0.9
+    dureeDeLEclat: 0.16
+    banque: impact
+    volume: 1
+    hauteur: 0.85
+  impactDeLUltime:
+    sansArret: 0
+    arret: 0.12
+    amplitudeDeLaSecousse: 0.3
+    dureeDeLaSecousse: 0.3
+    eclat: 0
+    tailleDeLEclat: 1.2
+    dureeDeLEclat: 0.2
+    banque: impact
+    volume: 1
+    hauteur: 0.7
+  impactDuCoupBloque:
+    sansArret: 0
+    arret: 0.03
+    amplitudeDeLaSecousse: 0.05
+    dureeDeLaSecousse: 0.1
+    eclat: 1
+    tailleDeLEclat: 0.4
+    dureeDeLEclat: 0.1
+    banque: parade
+    volume: 0.8
+    hauteur: 1
+  impactDuCoupRenvoye:
+    sansArret: 0
+    arret: 0.1
+    amplitudeDeLaSecousse: 0.2
+    dureeDeLaSecousse: 0.2
+    eclat: 2
+    tailleDeLEclat: 0.9
+    dureeDeLEclat: 0.16
+    banque: parade
+    volume: 1
+    hauteur: 1.2
+  impactDuCoupRecu:
+    sansArret: 1
+    arret: 0
+    amplitudeDeLaSecousse: 0.25
+    dureeDeLaSecousse: 0.25
+    eclat: 3
+    tailleDeLEclat: 0
+    dureeDeLEclat: 0
+    banque: coup_recu
+    volume: 1
+    hauteur: 1
   dureeDeLEclairDuMannequin: 0.15
   tailleDuTexteDuMannequin: 20
   hauteurDuTexteDuMannequin: 2
