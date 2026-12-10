@@ -121,7 +121,7 @@ Sur les machines :
 |---|---|---|
 | l'abonnement Meshy | les modèles à squelette de la finition en viennent ; la formule payante donne la licence d'usage commercial | propriétaire |
 | l'abonnement Suno | les morceaux en viennent ; seuls les morceaux créés et téléchargés pendant l'abonnement portent les droits d'usage commercial | propriétaire |
-| le Studio tourné vers la finition | il fabrique ses modèles par script, dans l'ancien univers : ses modèles 3D laissent la place à ceux de Meshy, et il garde les sons d'impact. Ses demandes d'assets ouvertes datent de l'ancien univers | mode direct |
+| Meshy branché sur le Studio | les consignes du Studio suivent la vision : il garde les sons du combat, ne demande plus de musique, et plus aucun modèle tant qu'`atelier.toml` le ferait fabriquer par script ([docs/STUDIO.md](docs/STUDIO.md)). Il reste, si c'est la chaîne qui fait tourner Meshy (vision, question ouverte 3), à poser son outil et son jeton sur le PC et à changer `[studio.fournisseurs]`. Ses cinq demandes ouvertes datent de l'ancien univers : le CTO les juge d'après la vision | mode direct, quand l'abonnement est pris |
 | la reprise des chaînes | elles sont en pause depuis le 5 décembre 2026 (`CHAINE_ACTIVE`, `STUDIO_ACTIF`, `PC_ACTIF` à « non ») : elles repartent de `pc\Disponibilite.cmd` quand le propriétaire le veut | propriétaire |
 | les runners du PC en service | ils tournent sans mot de passe, donc seulement session ouverte : un PC redémarré sans ouvrir la session ne prend aucun lot. Les passer en service demande le mot de passe Windows du compte | propriétaire, s'il le veut |
 
