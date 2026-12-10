@@ -16,6 +16,13 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   qui le donne.
 - **Personne ne répond (quota, session, outil qui ne démarre pas) : le lot
   attend**, sans essai compté. Ce n'est jamais un échec.
+- **Une panne passagère se rejoue ; une écriture, jamais à l'aveugle.** Un
+  `fetch`, une poussée ou une lecture de GitHub que le réseau ou une 502/504
+  fait tomber sont rejoués deux fois avant de se dire. Un commentaire n'est
+  reposé qu'après avoir relu qu'il n'y est pas ; rien d'autre ne s'écrit deux
+  fois. Une révision enregistrée dont la poussée est tombée reste dans son
+  chantier (`refs/worktree/a-pousser`) et repart au passage suivant : seule
+  celle que le pilote y a notée, jamais un commit fait par un agent.
 - **Chaque appel laisse son coût et sa trace**, même coupé par son délai :
   la sortie de l'agent s'écrit dans un fichier au fil de l'eau
   (`~/.atelier/appels/`), et sa mesure entre dans la marque du commentaire

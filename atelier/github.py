@@ -8,7 +8,9 @@ faux GitHub, le pilote le vrai.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
+import time
 from typing import Any, Callable, Iterable
 
 # Les contrôles que la protection de master exige. Une PR est verte quand
@@ -35,6 +37,19 @@ VARIABLE_CHAINE = "CHAINE_ACTIVE"
 VARIABLE_TESTEUR = "TESTEUR_ACTIF"
 
 Executeur = Callable[[list[str], str | None], tuple[int, str, str]]
+
+# Ce que `gh` écrit quand GitHub ou le réseau a flanché : la même lecture,
+# rejouée un instant plus tard, passe.
+_PANNE_PASSAGERE = re.compile(
+    r"HTTP 5\d\d|status code: 5\d\d|Bad Gateway|Gateway Time-?out|Service Unavailable|"
+    r"connection reset|connection refused|i/o timeout|TLS handshake timeout|unexpected EOF|"
+    r"error connecting to|no such host|GraphQL: Something went wrong", re.I)
+# Les attentes, en secondes, avant de rejouer une lecture tombée. Une écriture
+# ne se rejoue jamais à l'aveugle : GitHub a pu la faire avant de répondre par
+# une erreur, et la rejouer poserait un commentaire ou une issue en double.
+# Seul un commentaire se repose, après avoir relu qu'il n'y est pas.
+PAUSES_D_UNE_LECTURE = (3, 15)
+dormir = time.sleep
 
 
 class GitHubErreur(RuntimeError):
@@ -87,8 +102,23 @@ class GitHub:
             raise GitHubErreur(f"gh {' '.join(args[:3])} : {(err or out).strip()[:400]}")
         return out
 
+    def lire(self, *args: str) -> str:
+        """Une commande `gh` qui ne fait que lire. Une panne passagère de
+        GitHub (502, 504, réseau coupé) ne la fait pas tomber du premier
+        coup : elle est rejouée après chaque pause de `PAUSES_D_UNE_LECTURE`.
+        Tout autre refus (404, droit qui manque) tombe tout de suite."""
+        for pause in PAUSES_D_UNE_LECTURE:
+            try:
+                return self.gh(*args)
+            except GitHubErreur as e:
+                if not _PANNE_PASSAGERE.search(str(e)):
+                    raise
+            dormir(pause)
+        return self.gh(*args)
+
     def json(self, *args: str) -> Any:
-        sortie = self.gh(*args)
+        """Une lecture, rendue en objet ; rien ne s'écrit par ici."""
+        sortie = self.lire(*args)
         return json.loads(sortie) if sortie.strip() else None
 
     def _sans_les_autres_comptes(self, objet: dict | None) -> dict | None:
@@ -123,7 +153,29 @@ class GitHub:
         return int(url.rstrip("/").rsplit("/", 1)[-1])
 
     def commenter_issue(self, numero: int, texte: str) -> None:
-        self.gh("issue", "comment", str(numero), "-R", self.depot, "--body-file", "-", entree=texte)
+        self._commenter("issue", numero, texte)
+
+    def _commenter(self, quoi: str, numero: int, texte: str) -> None:
+        """Pose un commentaire sur une issue ou une PR. Il porte la marque
+        d'un passage : le perdre sur une panne passagère ferait rejouer le
+        passage entier. Après une telle panne, le fil est relu : le
+        commentaire n'est reposé que s'il n'y est pas."""
+        for pause in (*PAUSES_D_UNE_LECTURE, None):
+            try:
+                self.gh(quoi, "comment", str(numero), "-R", self.depot, "--body-file", "-", entree=texte)
+                return
+            except GitHubErreur as e:
+                if pause is None or not _PANNE_PASSAGERE.search(str(e)):
+                    raise
+            dormir(pause)
+            if self._deja_dit(quoi, numero, texte):
+                return
+
+    def _deja_dit(self, quoi: str, numero: int, texte: str) -> bool:
+        """Ce texte est-il déjà dans le fil, aux blancs près ?"""
+        fil = (self.json(quoi, "view", str(numero), "-R", self.depot, "--json", "comments") or {}).get("comments") or []
+        attendu = "".join(texte.split())
+        return any("".join((c.get("body") or "").split()) == attendu for c in fil[-10:])
 
     def corps_de(self, numero: int, texte: str) -> None:
         self.gh("api", "-X", "PATCH", f"repos/{self.depot}/issues/{numero}", "--input", "-",
@@ -191,6 +243,17 @@ class GitHub:
         return du_depot(self.json("pr", "list", "-R", self.depot, "--state", "open", "--limit", "100",
                                   "--json", "number,headRefName,isDraft,title,url,isCrossRepository"))
 
+    def dernieres_fusions(self, prefixe: str, combien: int = 6) -> list[dict]:
+        """Les dernières PR fusionnées dont la branche commence par
+        `prefixe`, de la plus récente à la plus ancienne, avec les
+        commentaires du propriétaire : c'est là que se lit ce qu'un lot
+        fusionné a laissé derrière lui."""
+        prs = du_depot(self.json("pr", "list", "-R", self.depot, "--state", "merged", "--search", f"head:{prefixe}",
+                                 "--limit", str(combien),
+                                 "--json", "number,mergedAt,headRefName,comments,isCrossRepository"))
+        siennes = [self._sans_les_autres_comptes(p) for p in prs if (p.get("headRefName") or "").startswith(prefixe)]
+        return sorted(siennes, key=lambda p: p.get("mergedAt") or "", reverse=True)
+
     def creer_pr(self, branche: str, base: str, titre: str, corps: str, *, brouillon: bool = True) -> int:
         argv = ["pr", "create", "-R", self.depot, "--base", base, "--head", branche,
                 "--title", titre, "--body-file", "-"]
@@ -209,7 +272,7 @@ class GitHub:
         self.gh("pr", "ready", str(numero), "-R", self.depot)
 
     def commenter_pr(self, numero: int, texte: str) -> None:
-        self.gh("pr", "comment", str(numero), "-R", self.depot, "--body-file", "-", entree=texte)
+        self._commenter("pr", numero, texte)
 
     def fusion_auto(self, numero: int, tete: str | None = None) -> None:
         """Fusion (squash) dès que les contrôles exigés sont verts, de la
@@ -295,8 +358,8 @@ class GitHub:
 
     def base_de_fusion(self, base: str, tete: str) -> str:
         """Le commit de `base` d'où part la révision `tete`."""
-        return self.gh("api", f"repos/{self.depot}/compare/{base}...{tete}", "--jq",
-                       ".merge_base_commit.sha").strip()
+        return self.lire("api", f"repos/{self.depot}/compare/{base}...{tete}", "--jq",
+                         ".merge_base_commit.sha").strip()
 
     def travaux_du_commit(self, reference: str) -> dict[str, str]:
         """L'état de chaque travail de CI d'un commit (ou de la tête d'une

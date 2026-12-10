@@ -568,3 +568,46 @@ def test_ni_un_test_ajoute_ni_un_fichier_qui_n_est_pas_un_test_ne_sont_des_tests
     autres = [("M", "jeu/sim/armees.py"), ("M", "jeu/sim/contest_armees.py"), ("D", "3d/unity/Assets/Scripts/Carte.cs"),
               ("M", "docs/test_plan.md")]
     assert lots.tests_changes(autres) == []
+
+
+# ------------------------------------------------------ ce qu'Unity a dit
+def _vu(sha, **unity):
+    return {"role": "chef", "etat": lots.ETAPE, "etape": 2, "fini": True, "sha": sha, **unity}
+
+
+def test_le_verdict_d_unity_est_celui_de_la_revision_relue():
+    rouge = _vu("abc", unity="rouge", joues=40, rates=["A.B"])
+    assert lots.verdict_unity([_vu("000"), rouge], "abc") is rouge
+    assert lots.verdict_unity([rouge, {"role": "relecteur", "verdict": "CORRIGER", "sha": "abc"}], "abc") is rouge
+    assert lots.verdict_unity([rouge], "def") is None, "une révision poussée après le regard n'a pas été regardée"
+    assert lots.verdict_unity([_vu("abc")], "abc") is None and lots.verdict_unity([], "abc") is None
+
+
+def _fusion(*marques_du_lot):
+    return {"comments": [{"body": lots.marque(**m)} for m in marques_du_lot]}
+
+
+def test_les_tests_deja_rouges_sont_ceux_du_dernier_lot_fusionne_qu_unity_a_regarde():
+    rouge = _fusion(_vu("a", unity="rouge", joues=40, rates=["A.B", "A.C"]))
+    vert = _fusion(_vu("b", unity="vert", photo="propre"))
+    sans_unity = _fusion(_vu("c"))
+    assert lots.rouges_avant([sans_unity, rouge, vert]) == ["A.B", "A.C"], "le plus récent qui a été regardé"
+    assert lots.rouges_avant([vert, rouge]) == [], "vert : zéro est une mesure"
+    assert lots.rouges_avant([]) is None and lots.rouges_avant([sans_unity]) is None
+    # Une marque rouge qui ne nomme pas ses tests, ou qui n'en a joué aucun : on ne sait pas.
+    assert lots.rouges_avant([_fusion(_vu("d", unity="rouge")), vert]) is None
+    assert lots.rouges_avant([_fusion(_vu("e", unity="rouge", joues=0, rates=[]))]) is None
+
+
+def test_unity_dit_ce_qui_est_rouge_et_depuis_quand():
+    rouge = _vu("abc", unity="rouge", joues=40, rates=["A.B", "A.C"])
+    dit = lots.unity_dit(rouge, ["A.B"])
+    assert "ROUGE : 2 test(s) EditMode en échec sur 40" in dit
+    assert dit.index("Rouges depuis ce lot") < dit.index("`A.C`") < dit.index("Déjà rouges avant ce lot") < dit.index("`A.B`")
+    assert "Déjà rouges" not in lots.unity_dit(rouge, []) and "Rouges depuis ce lot" not in lots.unity_dit(rouge, ["A.B", "A.C"])
+    inconnu = lots.unity_dit(rouge, None)
+    assert "ne sait pas" in inconnu and "`A.B`" in inconnu and "`A.C`" in inconnu
+    assert "aucun test EditMode" in lots.unity_dit(_vu("abc", unity="rouge", joues=0, rates=[]), None)
+    assert "verts" in lots.unity_dit(_vu("abc", unity="vert"), None)
+    assert "n'a pas tourné" in lots.unity_dit(_vu("abc", unity="absent"), None)
+    assert "n'a pas regardé" in lots.unity_dit(None, None)
