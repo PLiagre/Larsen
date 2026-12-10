@@ -93,6 +93,12 @@ ne lit jamais le code.
 - **Le pilote fait les gestes** : commit, poussée, PR, commentaire,
   étiquette, fusion. Il retire tout changement d'un lot sur les chemins
   interdits.
+- **Master rouge se répare seul.** Une CI rouge sur `master`, ou des tests
+  EditMode rouges au dernier lot fusionné qu'Unity a regardé (la CI ne joue
+  pas Unity), font écrire au CTO la fiche d'un lot de réparation, pris avant
+  tout autre : une par rouge. Un travail que GitHub n'a pas démarré (un
+  paiement tombé, une panne du service) n'est pas un rouge : il est rejoué
+  tous les quarts d'heure, sans réparation, sans essai compté ni blocage.
 
 ## Les machines
 

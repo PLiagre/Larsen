@@ -956,6 +956,7 @@ class Pilote:
         # vraiment échoué, et c'est au meneur.
         pannes: dict[str, str] = {}
         runs: list[int] = []
+        numeros: list[int] = []
         for nom, t in rouges.items():
             trouve = _TRAVAIL.search(t["adresse"])
             if trouve is None:
@@ -969,8 +970,11 @@ class Pilote:
             if not etape:
                 return False
             pannes[nom] = etape
+            numeros.append(int(trouve.group(2)))
             if int(trouve.group(1)) not in runs:
                 runs.append(int(trouve.group(1)))
+        if all(e == lots.SANS_DEPART for e in pannes.values()):
+            return self._rejouer_ce_qui_n_est_pas_parti(lot, pr, liste, rouges, runs, numeros[0], en_cours)
         dites = ", ".join(f"`{n}` (étape « {e} »)" for n, e in sorted(pannes.items()))
         if en_cours:
             self.noter(lot.numero, "attendre_ci", f"PR #{numero_pr} — panne de la CI sur {dites} : rejouée quand "
@@ -990,6 +994,33 @@ class Pilote:
                                         "compter d'essai.\n\n"
                                         f"{marque(role='pilote', etat=lots.ETAT_REJEU_PANNE, sha=tete, quand=quand)}")
         self.noter(lot.numero, "panne rejouée", f"PR #{numero_pr} — {dites}, {fois}")
+        return True
+
+    def _rejouer_ce_qui_n_est_pas_parti(self, lot: Lot, pr: dict, liste: list[dict], rouges: dict[str, dict],
+                                         runs: list[int], travail: int, en_cours: bool) -> bool:
+        """Une CI dont aucun travail rouge n'a démarré : GitHub les a refusés
+        avant de les lancer, le lot n'a rien à corriger. Il attend sans essai
+        compté et sans jamais se bloquer ; le pilote rejoue le run tous les
+        quarts d'heure, et la PR le dit une fois par révision, avec ce que
+        GitHub en dit. Toujours vrai : le meneur n'a pas à passer."""
+        numero_pr, tete = pr["number"], pr.get("headRefOid") or ""
+        noms = ", ".join(f"`{n}`" for n in sorted(rouges))
+        if en_cours or not lots.peut_se_rejouer(max(t["date"] for t in rouges.values()), self.maintenant()):
+            self.noter(lot.numero, "attendre_ci", f"PR #{numero_pr} — GitHub n'a pas démarré {noms} : rejoué tous "
+                                                  "les quarts d'heure")
+            return True
+        for run in runs:
+            self.gh.rejouer_les_echecs(run)
+        if not any(m.get("role") == "pilote" and m.get("etat") == lots.ETAT_SANS_DEPART and m.get("sha") == tete
+                   for m in liste):
+            raison = self.gh.refus_du_travail(travail)
+            self.gh.commenter_pr(numero_pr, f"🤖 **pilote** : GitHub n'a pas démarré {noms}"
+                                            + (f" (« {raison} »)" if raison else "")
+                                            + " : aucun contrôle n'a tourné, le lot n'y est pour rien. Le run est "
+                                              "rejoué tous les quarts d'heure, sans compter d'essai, et le lot repart "
+                                              "seul dès que GitHub lance de nouveau les travaux.\n\n"
+                                              f"{marque(role='pilote', etat=lots.ETAT_SANS_DEPART, sha=tete)}")
+        self.noter(lot.numero, "CI jamais partie, rejouée", f"PR #{numero_pr} — {noms}")
         return True
 
     def _rejouer_le_chronometre(self, lot: Lot, pr: dict, branche: str, liste: list[dict]) -> bool:
@@ -1354,38 +1385,83 @@ class Pilote:
 
     # ----------------------------------------------------- master rouge
     def _master_rouge(self, vue: "_Vue") -> bool:
-        """Master rouge, ou sa nuit (les preuves longues) : le CTO écrit la
-        fiche du lot de réparation, que le pilote prend avant tout autre. Une
-        réparation à la fois, et une seule par run rouge."""
-        if any(l.urgent and l.est_un_lot for l in vue.ouvertes):
+        """Master rouge : sa CI, sa nuit (les preuves longues), ou ses tests
+        EditMode, que la CI ne joue pas. Le CTO écrit la fiche du lot de
+        réparation, que le pilote prend avant tout autre. Une réparation à la
+        fois, et une seule par rouge. Un run dont aucun travail n'a démarré
+        n'a rien dit de master : il est rejoué, jamais réparé."""
+        if any(l.urgent and l.est_un_lot and not self._hors_de_l_etape(l) for l in vue.ouvertes):
             return False
-        deja = {m.get("run") for l in vue.fermes for m in lots.marques([{"body": l.corps}])
+        # Une réparation restée ouverte compte aussi : sortie de l'étape, elle
+        # ne retient plus les autres, et son rouge n'en reçoit pas une seconde.
+        deja = {m.get("run") for l in (*vue.fermes, *vue.ouvertes) for m in lots.marques([{"body": l.corps}])
                 if m.get("etat") == "reparation"}
-        run = None
+        base = self.projet.branche_base
         for workflow in WORKFLOWS_DE_MASTER:
             try:
-                dernier = self.gh.dernier_run(workflow, self.projet.branche_base)
+                dernier = self.gh.dernier_run(workflow, base)
             except GitHubErreur:  # un workflow que GitHub ne connaît pas encore n'a pas de run rouge
                 continue
-            if (dernier and dernier.get("status") == "completed" and dernier.get("conclusion") == "failure"
+            if not (dernier and dernier.get("status") == "completed" and dernier.get("conclusion") == "failure"
                     and dernier.get("databaseId") not in deja):
-                run = dernier
-                break
-        if run is None:
+                continue
+            if self._rejouer_un_run_jamais_parti(dernier):
+                continue
+            return self._reparer(vue, dernier.get("databaseId"), f"Réparation de `{base}` : {dernier.get('url', '')}",
+                                 lambda: consignes.reparation_de_master(
+                                     self.projet, url=dernier.get("url", ""),
+                                     resume=self._journal_du_run(dernier.get("databaseId"))))
+        vu = lots.unity_de_master(self.gh.dernieres_fusions(self.projet.prefixe_branche))
+        if vu is None or vu["etat"] != "rouge" or lots.cle_du_rouge_d_unity(vu) in deja:
             return False
+        return self._reparer(vue, lots.cle_du_rouge_d_unity(vu),
+                             f"Réparation des tests EditMode de `{base}`, rouges à la fusion de la PR #{vu['pr']}.",
+                             lambda: consignes.reparation_d_unity(self.projet, pr=vu["pr"], note=vu["note"]))
+
+    def _hors_de_l_etape(self, lot: Lot) -> bool:
+        """Ce lot bloqué ne repartira pas dans l'étape : le CTO l'a reporté
+        ou laissé au propriétaire (`lots.attend_la_demo`)."""
+        return lot.etat == "bloque" and lots.attend_la_demo(self.gh.issue(lot.numero).get("comments") or [])
+
+    def _journal_du_run(self, run: int) -> str:
+        try:
+            return traces.lire_run(self.gh.depot, run)
+        except Exception:  # noqa: BLE001 — un journal illisible ne retient pas la réparation
+            return ""
+
+    def _rejouer_un_run_jamais_parti(self, run: dict) -> bool:
+        """Un run rouge dont aucun travail n'a démarré : GitHub les a refusés
+        avant de les lancer, et master n'a rien dit. Le pilote le rejoue tous
+        les quarts d'heure et note ce que GitHub en dit ; aucune réparation ne
+        s'ouvre, le CTO n'y pourrait rien. Vrai quand le run est de ceux-là."""
         identifiant = run.get("databaseId")
+        try:
+            travaux = self.gh.travaux_du_run(identifiant)
+        except GitHubErreur:
+            return False  # des travaux illisibles ne prouvent rien : la réparation ordinaire
+        noms = lots.jamais_partis(travaux)
+        if not noms:
+            return False
+        dits = ", ".join(f"`{n}`" for n in noms)
+        if not lots.peut_se_rejouer(max((t.get("fini") or "" for t in travaux), default=""), self.maintenant()):
+            self.noter("master", "CI jamais partie", f"{dits} — rejouée tous les quarts d'heure")
+            return True
+        raison = self.gh.refus_du_travail(travaux[0].get("id"))
+        self.gh.rejouer_les_echecs(identifiant)
+        self.noter("master", "CI jamais partie, rejouée", f"{dits} — GitHub dit : {raison}" if raison else dits)
+        return True
+
+    def _reparer(self, vue: "_Vue", cle: int | str, quoi: str, consigne: Callable[[], str]) -> bool:
+        """Fait écrire au CTO la fiche du lot qui répare le rouge `cle`, et
+        l'ouvre en urgent ; la marque de la fiche porte `cle`, pour qu'un même
+        rouge n'ait qu'une réparation. Un seul tour à la fois (verrou
+        « reparation ») ; la consigne ne se calcule que sous ce verrou."""
         if not self.verrous.prendre("reparation"):
             return False
         try:
-            try:
-                journal = traces.lire_run(self.gh.depot, identifiant)
-            except Exception:  # noqa: BLE001 — un journal illisible ne retient pas la réparation
-                journal = ""
             chemin = self.depot.preparer("reparation", f"reparation/{self.maintenant():%Y%m%d-%H%M}")
             appel = agents_mod.Appel(role=CTO, lecture_seule=True, schema=consignes.schema_fiche(self.projet),
-                                     consigne=consignes.reparation_de_master(self.projet, url=run.get("url", ""),
-                                                                             resume=journal),
-                                     jours_max=self.projet.jours_max)
+                                     consigne=consigne(), jours_max=self.projet.jours_max)
             res = self._invoquer(CTO, appel, chemin, lot="master")
             if res.attente:
                 self.noter("master", "attente", f"CTO : {res.raison}")
@@ -1394,8 +1470,7 @@ class Pilote:
             if not fiche or not fiche.get("titre"):
                 self.noter("master", "rouge, sans fiche de réparation", f"code {res.code}", str(res.agent or ""))
                 return True
-            en_plus = (f"\nRéparation de `{self.projet.branche_base}` : {run.get('url', '')}\n\n"
-                       + marque(**self._champs(CTO, res, etat="reparation", run=identifiant)))
+            en_plus = f"\n{quoi}\n\n" + marque(**self._champs(CTO, res, etat="reparation", run=cle))
             numero = self.ouvrir_les_fiches([fiche], vue.palier.titre if vue.palier else None, urgent=True,
                                             en_plus=en_plus)[0]
             self.noter("master", "rouge : lot de réparation ouvert", f"#{numero}", str(res.agent))

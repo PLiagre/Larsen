@@ -356,6 +356,24 @@ class GitHub:
         return self.json("api", f"repos/{self.depot}/actions/jobs/{travail}", "--jq",
                          "[.steps[] | {name, conclusion}]") or []
 
+    def travaux_du_run(self, run: int) -> list[dict]:
+        """Les travaux du dernier essai d'un run : leur numéro, leur nom, leur
+        conclusion, l'instant où ils ont fini et leurs étapes. Un travail
+        rouge sans étape n'a jamais démarré (`lots.jamais_partis`)."""
+        return self.json("api", f"repos/{self.depot}/actions/runs/{run}/jobs?per_page=100", "--jq",
+                         "[.jobs[] | {id, nom: .name, conclusion, fini: .completed_at, "
+                         "etapes: [.steps[]? | {name, conclusion}]}]") or []
+
+    def refus_du_travail(self, travail: int) -> str:
+        """Ce que GitHub dit d'un travail qu'il n'a pas démarré : la première
+        annotation de son contrôle. « » quand il n'en dit rien, ou que
+        l'annotation ne se lit pas : elle éclaire, elle ne décide de rien."""
+        try:
+            return self.lire("api", f"repos/{self.depot}/check-runs/{travail}/annotations", "--jq",
+                             '.[0].message // ""').strip()
+        except GitHubErreur:
+            return ""
+
     def base_de_fusion(self, base: str, tete: str) -> str:
         """Le commit de `base` d'où part la révision `tete`."""
         return self.lire("api", f"repos/{self.depot}/compare/{base}...{tete}", "--jq",

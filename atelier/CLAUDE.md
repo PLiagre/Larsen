@@ -23,6 +23,15 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   fois. Une révision enregistrée dont la poussée est tombée reste dans son
   chantier (`refs/worktree/a-pousser`) et repart au passage suivant : seule
   celle que le pilote y a notée, jamais un commit fait par un agent.
+- **Une CI que GitHub n'a pas démarrée n'a rien dit** : un travail rouge
+  sans aucune étape (un paiement tombé, une panne du service). Le lot attend
+  sans essai compté ni blocage, master n'ouvre aucune réparation, et le run
+  est rejoué tous les quarts d'heure (`lots.jamais_partis`).
+- **Master se lit aussi sous Unity**, que la CI ne joue pas : sur le verdict
+  du dernier lot fusionné que le PC a regardé (`lots.unity_de_master`).
+  Rouge, il ouvre une réparation urgente, une par ensemble de tests en
+  échec (`lots.cle_du_rouge_d_unity`). Une réparation que le CTO a laissée
+  au propriétaire ne retient pas la suivante.
 - **Chaque appel laisse son coût et sa trace**, même coupé par son délai :
   la sortie de l'agent s'écrit dans un fichier au fil de l'eau
   (`~/.atelier/appels/`), et sa mesure entre dans la marque du commentaire
