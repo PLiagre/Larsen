@@ -53,7 +53,7 @@ SCHEMA_PREPARATION_STUDIO = _objet({
     "dossier_recette": _chaine("chemin relatif du dossier contenant spec.json (ex. assets/recettes/heros-guerrier)"),
     "resume": _chaine("ce que la recette construit et comment elle respecte la direction artistique"),
     "execution_pc": {"type": "boolean", "description": "true si la recette demande Blender, un commit LFS binaire, GPU ou Unity"},
-    "note_proprietaire": _chaine("ce que le CTO ou le propriétaire devra regarder ou écouter pour valider l'asset"),
+    "note_proprietaire": _chaine("ce que le CTO devra regarder ou écouter pour valider l'asset"),
     "raison": _chaine("si question ou refus : la raison précise"),
 }, ("etat", "dossier_recette", "resume", "execution_pc"))
 
@@ -332,6 +332,8 @@ Vérifie dans le dépôt ce qu'on t'affirme : la branche de l'asset est extraite
 - **`relancer`** si Neon peut aboutir : sa recette est à corriger, ou la cause hors de sa recette (un test, le code du jeu) est réparée sur `{projet.branche_base}` — la branche de l'asset reprend la base avant chaque passage. Ta `consigne` dit à Neon précisément quoi faire.
 - **`attendre`** si la cause est hors de la recette et pas encore réparée sur `{projet.branche_base}` (un test rouge, un défaut du code du jeu) : la chaîne principale doit la corriger. Dis dans `pourquoi` quel défaut, où. Tu regarderas l'asset de nouveau plus tard.
 - **`abandonner`** si l'asset ne sert plus le jeu, contredit `docs/VISION.md`, ou ne peut pas aboutir : l'issue et sa PR sont fermées.
+
+Si l'asset était validé et que sa PR ne peut pas reprendre `{projet.branche_base}` (un conflit hors des registres d'assets, qui se remettent à jour seuls) : attendre n'y change rien. `relancer` en disant à Neon ce que sa recette doit cesser de toucher, ou `abandonner` si l'asset ne peut pas entrer sans ce fichier.
 
 Neon ne touche jamais au code C# ni aux tests Unity ({_interdits_texte(projet)}) : ne lui demande pas de le faire.
 

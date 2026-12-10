@@ -2,6 +2,97 @@
   "version": 1,
   "assets": [
     {
+      "id": "amulette-a-diode",
+      "categorie": "3d",
+      "slot": "objet:amulette-a-diode",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/amulette-a-diode/amulette-a-diode.fbx",
+        "unity/Assets/Larsen/Assets/3d/amulette-a-diode/amulette-a-diode.blend"
+      ],
+      "recette": "assets/recettes/amulette-a-diode",
+      "outil": "blender"
+    },
+    {
+      "id": "arme-hache-du-grand-ampli",
+      "categorie": "3d",
+      "slot": "arme:hache-du-grand-ampli",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/armes/hache-du-grand-ampli/arme-hache-du-grand-ampli.fbx",
+        "unity/Assets/Larsen/Assets/3d/armes/hache-du-grand-ampli/arme-hache-du-grand-ampli.blend"
+      ],
+      "recette": "assets/recettes/arme-hache-du-grand-ampli",
+      "outil": "blender"
+    },
+    {
+      "id": "arme-lance-a-bobine",
+      "categorie": "3d",
+      "slot": "arme:lance-a-bobine",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/armes/lance-a-bobine/arme-lance-a-bobine.fbx",
+        "unity/Assets/Larsen/Assets/3d/armes/lance-a-bobine/arme-lance-a-bobine.blend"
+      ],
+      "recette": "assets/recettes/arme-lance-a-bobine",
+      "outil": "blender"
+    },
+    {
+      "id": "arme-masse-de-ferraille",
+      "categorie": "3d",
+      "slot": "arme:masse-de-ferraille",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/arme-masse-de-ferraille/arme-masse-de-ferraille.fbx",
+        "unity/Assets/Larsen/Assets/3d/arme-masse-de-ferraille/arme-masse-de-ferraille.blend"
+      ],
+      "recette": "assets/recettes/arme-masse-de-ferraille",
+      "outil": "blender"
+    },
+    {
+      "id": "decor-etal-marchand",
+      "categorie": "3d",
+      "slot": "decor:etal-marchand",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/etal-marchand/decor-etal-marchand.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/etal-marchand/decor-etal-marchand.blend"
+      ],
+      "recette": "assets/recettes/decor-etal-marchand",
+      "outil": "blender"
+    },
+    {
+      "id": "decor-pilier-ampli",
+      "categorie": "3d",
+      "slot": "decor:pilier-ampli",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/pilier-ampli/decor-pilier-ampli.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/pilier-ampli/decor-pilier-ampli.blend"
+      ],
+      "recette": "assets/recettes/decor-pilier-ampli",
+      "outil": "blender"
+    },
+    {
+      "id": "decor-porte-arene",
+      "categorie": "3d",
+      "slot": "decor:porte-arene",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decor-porte-arene/decor-porte-arene.fbx",
+        "unity/Assets/Larsen/Assets/3d/decor-porte-arene/decor-porte-arene.blend"
+      ],
+      "recette": "assets/recettes/decor-porte-arene",
+      "outil": "blender"
+    },
+    {
       "id": "ennemi-contact",
       "categorie": "3d",
       "slot": "ennemi:contact",
@@ -54,6 +145,19 @@
       "outil": "blender"
     },
     {
+      "id": "objet-broigne-a-fusibles",
+      "categorie": "3d",
+      "slot": "objet:broigne-a-fusibles",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/objets/broigne-a-fusibles/objet-broigne-a-fusibles.fbx",
+        "unity/Assets/Larsen/Assets/3d/objets/broigne-a-fusibles/objet-broigne-a-fusibles.blend"
+      ],
+      "recette": "assets/recettes/objet-broigne-a-fusibles",
+      "outil": "blender"
+    },
+    {
       "id": "objet-gilet-de-cuir-brut",
       "categorie": "3d",
       "slot": "objet:gilet-de-cuir-brut",
@@ -67,18 +171,44 @@
       "outil": "blender"
     },
     {
-      "id": "sfx-coup-recu",
-      "categorie": "son",
-      "slot": "sfx:coup_recu",
+      "id": "objet-harnois-des-tempetes",
+      "categorie": "3d",
+      "slot": "objet:harnois-des-tempetes",
       "integre": true,
       "statut": "integre-en-attente-cto",
       "fichiers": [
-        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu.wav",
-        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu_v2.wav",
-        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu_v3.wav",
-        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu_v4.wav"
+        "unity/Assets/Larsen/Assets/3d/objets/harnois-des-tempetes/objet-harnois-des-tempetes.fbx",
+        "unity/Assets/Larsen/Assets/3d/objets/harnois-des-tempetes/objet-harnois-des-tempetes.blend"
       ],
-      "recette": "assets/recettes/sfx-coup-recu",
+      "recette": "assets/recettes/objet-harnois-des-tempetes",
+      "outil": "blender"
+    },
+    {
+      "id": "objet-oeil-du-haut-parleur",
+      "categorie": "3d",
+      "slot": "objet:oeil-du-haut-parleur",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/objets/oeil-du-haut-parleur/objet-oeil-du-haut-parleur.fbx",
+        "unity/Assets/Larsen/Assets/3d/objets/oeil-du-haut-parleur/objet-oeil-du-haut-parleur.blend"
+      ],
+      "recette": "assets/recettes/objet-oeil-du-haut-parleur",
+      "outil": "blender"
+    },
+    {
+      "id": "sfx-dash",
+      "categorie": "son",
+      "slot": "sfx:dash",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash_v2.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash_v3.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash_v4.wav"
+      ],
+      "recette": "assets/recettes/sfx-dash",
       "outil": "synthese"
     },
     {

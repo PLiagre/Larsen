@@ -10,6 +10,8 @@ namespace Larsen
         float restant;
 
         public bool EnCours => restant > 0;
+        // Les secondes d'arrêt qui restent ; 0 hors d'un arrêt.
+        public float Restant => restant;
 
         public void Declencher(float duree) => restant = Mathf.Max(restant, duree);
 

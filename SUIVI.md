@@ -1,7 +1,7 @@
 # Larsen — Suivi d'avancement
 
 > **Objectif** : Une tranche du jeu finie comme un jeu vendu : un lieu, un boss et une arme, avec un combat nerveux et fluide, de vraies animations, une vraie musique et une direction artistique à contours. On n'ajoute plus rien au jeu avant qu'elle soit tenue.
-> **Mise à jour** : 05/12/2026 (Jour 7 depuis le lancement le 29/11/2026)
+> **Mise à jour** : 10/12/2026 (Jour 12 depuis le lancement le 29/11/2026)
 
 ## En un coup d'œil
 
@@ -12,21 +12,21 @@
 
 ## Avancement de la feuille de route dans le temps
 
-Jour 7 — **11 fonctionnalités jouables sur 33** (33 %) · **Dans les temps**
+Jour 12 — **11 fonctionnalités jouables sur 33** (33 %) · **Dans les temps**
 
-Jour 7 sur une feuille de route de 46 à 77 jours.
+Jour 12 sur une feuille de route de 46 à 77 jours.
 
 | Étape | Avancement | Temps visé | Temps réel | Rythme | État |
 |---|---|---|---|---|---|
 | 0. Le jeu entier en ébauche | ██████████ 11/11 | 5 à 7 jours | 5 jours | Dans les temps | Validée |
-| 1. Le héros en main | ░░░░░░░░░░ 0/5 | 1 à 2 semaines | — | — | À venir |
+| 1. Le héros en main | ░░░░░░░░░░ 0/5 | 1 à 2 semaines | 5 jours | Dans les temps (jour 5 sur 14) | En cours |
 | 2. Des ennemis à la hauteur | ░░░░░░░░░░ 0/3 | 5 à 7 jours | — | — | À venir |
 | 3. Le son du combat | ░░░░░░░░░░ 0/4 | 5 à 7 jours | — | — | À venir |
 | 4. Le lieu | ░░░░░░░░░░ 0/3 | 1 à 2 semaines | — | — | À venir |
 | 5. Le boss | ░░░░░░░░░░ 0/3 | 5 à 7 jours | — | — | À venir |
 | 6. Le build se voit | ░░░░░░░░░░ 0/2 | 1 à 2 semaines | — | — | À venir |
 | 7. La run d'un trait | ░░░░░░░░░░ 0/2 | 5 à 7 jours | — | — | À venir |
-| **Total démo jouable** | **███░░░░░░░ 11/33** | **46 à 77 jours** | **Jour 7** | **Reste estimé : 41 à 70 jours** | **1/8 validées** |
+| **Total démo jouable** | **███░░░░░░░ 11/33** | **46 à 77 jours** | **Jour 12** | **Reste estimé : 41 à 70 jours** | **1/8 validées** |
 
 ## Détail des fonctionnalités par étape
 
@@ -48,11 +48,11 @@ Jour 7 sur une feuille de route de 46 à 77 jours.
 - ✅ **Plus dur, meilleur butin** (Progression) — Des contraintes choisies avant la run, contre un meilleur butin. *(depuis le 03/12/2026)*
 - 🎮 **Un second lieu, les Orgues** (Progression) — Un autre lieu, sa lumière, ses bêtes et son boss. Mis de côté pendant la finition. *(depuis le 04/12/2026)*
 
-### Étape 1 — Le héros en main (À venir)
+### Étape 1 — Le héros en main (En cours)
 
 *Objectif joueur :* Jouer cinq minutes contre le mannequin et un ennemi avec le héros définitif, ses animations et ses impacts, sans plus rien à redire sur la main.
 
-*Temps visé :* 1 à 2 semaines
+*Temps visé :* 1 à 2 semaines · *Démarrée le 05/12/2026*
 
 - ⏳ **Un jeu resserré sur sa tranche** (Finition) — Un seul lieu, un seul boss et l'arme qui tranche restent en jeu ; le reste est mis de côté sans être perdu.
 - ⏳ **Le héros définitif et son rendu à contours** (Direction artistique) — Brandr, le guerrier que les morts refusent, a son vrai corps, dessiné en aplats et en contours marqués, dans une palette froide relevée de braise et d'or.
@@ -141,7 +141,7 @@ Fonctionnalités prévues une fois la démo jouable validée, dans un ordre à c
 
 Toutes les décisions prises seul par le CTO pour faire avancer le jeu sans te bloquer. Chacune est réversible et s'ajuste facilement après ton essai manette en main.
 
-### Choix à valider en jouant
+### Choix à revoir en jouant
 
 #### Musique et rythme
 - **Le combo est plafonné à 24 au lieu de monter à l'infini.** *(le 29/11/2026)* — Comme un coup reçu retire 8 points et que la dernière couche musicale s'ouvre à 18, un combo illimité empêchait un coup reçu de faire retomber la musique. Avec un plafond à 24, se faire toucher s'entend toujours immédiatement.

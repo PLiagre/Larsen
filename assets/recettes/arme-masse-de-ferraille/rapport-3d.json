@@ -1,0 +1,64 @@
+{
+  "triangles": 2274,
+  "sommets": 1337,
+  "maillages": 1,
+  "dimensions_m": [
+    0.328,
+    0.328,
+    0.75
+  ],
+  "pivot_z_min_m": 0.0,
+  "uv_present": true,
+  "materiaux": [
+    {
+      "nom": "MDF_AcierClairGivre",
+      "couleur_rgb": [
+        0.52,
+        0.6,
+        0.7
+      ]
+    },
+    {
+      "nom": "MDF_AcierFerraille",
+      "couleur_rgb": [
+        0.26,
+        0.3,
+        0.35
+      ]
+    },
+    {
+      "nom": "MDF_AcierFonce",
+      "couleur_rgb": [
+        0.12,
+        0.145,
+        0.18
+      ]
+    },
+    {
+      "nom": "MDF_BoisCharbonne",
+      "couleur_rgb": [
+        0.11,
+        0.098,
+        0.088
+      ]
+    },
+    {
+      "nom": "MDF_CuirAnthracite",
+      "couleur_rgb": [
+        0.105,
+        0.118,
+        0.14
+      ]
+    },
+    {
+      "nom": "MDF_RouilleSombre",
+      "couleur_rgb": [
+        0.15,
+        0.118,
+        0.1
+      ]
+    }
+  ],
+  "os": 0,
+  "animations": []
+}

@@ -31,17 +31,18 @@ namespace Larsen
     //     (qu'elle coupe) : son élan, son coup, sa récupération, puis Libre. Le héros reste planté pendant les trois.
     //     Elle est refusée là où l'attaque l'est, et pendant sa propre récupération : elle ne s'enchaîne pas sur
     //     elle-même.
-    //   - Le dash part de tout état sauf d'un dash, et sauf de l'élan et du coup de l'ultime : il coupe l'attaque et la
-    //     spéciale, qui ne touchent plus personne, et la parade. Sa direction se fige à la pression (le stick, sinon le
-    //     regard) ; il parcourt sa distance en sa durée, et le héros traverse les corps pendant ce temps seulement.
-    //   - La parade part de Libre, de l'attaque et de la spéciale, à toutes leurs phases (elle les coupe, comme le dash),
-    //     et de la récupération de l'ultime. Elle est refusée pendant un dash, pendant la parade et sa récupération,
-    //     pendant l'élan et le coup de l'ultime. Le héros reste planté pendant la parade, qui bloque (`Bloque`) le temps
-    //     de sa durée ; vient ensuite la récupération de la parade, qui ne bloque plus : le héros y marche et le dash y
-    //     part, mais l'attaque, la spéciale et une nouvelle parade attendent sa fin. Un mouvement ne l'abrège pas.
+    //   - Le dash part de tout état sauf d'un dash : il coupe l'attaque, la spéciale et l'ultime à toutes leurs phases,
+    //     qui ne touchent plus personne, et la parade. Sa direction se fige à la pression (le stick, sinon le regard) ; il
+    //     parcourt sa distance en sa durée, et le héros traverse les corps pendant ce temps seulement.
+    //   - La parade part de Libre, de l'attaque, de la spéciale et de l'ultime, à toutes leurs phases (elle les coupe,
+    //     comme le dash). Elle est refusée pendant un dash, pendant la parade et sa récupération. Le héros reste planté
+    //     pendant la parade, qui bloque (`Bloque`) le temps de sa durée ; vient ensuite la récupération de la parade, qui
+    //     ne bloque plus : le héros y marche et le dash y part, mais l'attaque, la spéciale et une nouvelle parade
+    //     attendent sa fin. Un mouvement ne l'abrège pas.
     //   - L'ultime ne part que chargé à plein (`UltimePret`), et se vide en partant. Il part alors de tout état, et
-    //     coupe ce qu'il interrompt, sauf d'un ultime : pendant son élan et son coup, rien ne part et rien ne le coupe.
-    //     Son coup touche tout ce qui est dans son rayon, chaque cible une fois.
+    //     coupe ce qu'il interrompt, sauf d'un ultime : pendant son élan et son coup, ni l'attaque, ni la spéciale, ni un
+    //     second ultime ne partent ; seuls le dash et la parade le coupent. Coupé, il ne touche plus personne, et sa charge
+    //     reste dépensée. Son coup touche tout ce qui est dans son rayon, chaque cible une fois.
     //   - Un mouvement pendant la récupération de l'attaque (si elle enchaîne) ou de l'ultime rend la main aussitôt ; pas
     //     pendant celle de la spéciale.
     // La charge de l'ultime monte d'un cran par appel de `Charger` (un geste sur le temps), sans dépasser la charge qu'il
@@ -148,7 +149,7 @@ namespace Larsen
                     Frapper(EtatDuHeros.ElanDeLaSpeciale);
                     return true;
                 case ActionDuHeros.Parade:
-                    if (Etat == EtatDuHeros.Dash || EnParade || EnUltime) return false;
+                    if (Etat == EtatDuHeros.Dash || EnParade) return false;
                     if (Bouge) Regard = direction.normalized;
                     Entrer(EtatDuHeros.Parade);
                     return true;
@@ -158,7 +159,7 @@ namespace Larsen
                     Frapper(EtatDuHeros.ElanDeLUltime);
                     return true;
                 default:
-                    if (Etat == EtatDuHeros.Dash || EnUltime) return false;
+                    if (Etat == EtatDuHeros.Dash) return false;
                     directionDuDash = Bouge ? direction.normalized : Regard;
                     distanceDuDashEnCours = DistanceDuDash;
                     Regard = directionDuDash;
@@ -235,7 +236,7 @@ namespace Larsen
 
         bool EnParade => Etat == EtatDuHeros.Parade || Etat == EtatDuHeros.RecuperationDeLaParade;
 
-        // L'élan ou le coup de l'ultime : rien ne part, rien ne le coupe.
+        // L'élan ou le coup de l'ultime : ni l'attaque, ni la spéciale, ni un second ultime n'en partent.
         bool EnUltime => Etat == EtatDuHeros.ElanDeLUltime || Etat == EtatDuHeros.CoupDeLUltime;
 
         // L'élan ou le coup d'une attaque, d'une spéciale ou d'un ultime : ni attaque ni spéciale n'en part.

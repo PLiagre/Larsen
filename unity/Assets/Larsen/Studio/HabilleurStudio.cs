@@ -24,6 +24,13 @@ namespace Larsen
     //   - Le son de l'interface : choisir ou valider une ligne de la pause, relancer depuis l'écran de mort ou de fin fait
     //     sonner `sfx:ui_clic` s'il est au catalogue, à l'image où le compteur de l'écran monte ; sans lui, l'interface
     //     reste muette. Les écrans ne changent pas.
+    //   - Le son des coups : chaque impact que le héros rend (`ControleDuHeros.UnImpactEstRendu` : l'attaque, la spéciale et
+    //     l'ultime qui touchent, le coup bloqué, renvoyé ou reçu) fait partir une variation de la banque de sa ligne, une
+    //     fois, à l'image du coup, au volume et à la hauteur de la ligne. Une banque vide ou absente laisse le coup muet, et
+    //     se dit une fois au journal (`PHRASE_BANQUE_VIDE`), en simple message. Le dash, la parade et l'ultime pressés, et
+    //     le geste sur le temps, sonnent à leur pression, à pleine échelle.
+    //   - Chaque son part d'une source libre de sa réserve, ajoutée au besoin : régler la hauteur d'un son ne change pas
+    //     celle d'un son déjà en cours. Chaque son parti est retenu (`SonsPartis`) : sa banque, son volume, sa hauteur.
     public sealed class HabilleurStudio : MonoBehaviour
     {
         public const string SON_IMPACT = "impact";
@@ -48,6 +55,15 @@ namespace Larsen
         // Les clés du décor que l'habilleur lit.
         public static readonly string[] CLES_DU_DECOR = { CLE_PORTE, CLE_ETAL, CLE_MANNEQUIN, CLE_PILIER };
         public const string PHRASE_SANS_EMPLOI = "STUDIO : clé sans emploi ";
+        public const string PHRASE_BANQUE_VIDE = "STUDIO : banque de sons vide, le coup reste muet : ";
+
+        // Un son parti : sa banque, son volume, sa hauteur.
+        public struct SonParti
+        {
+            public string cle;
+            public float volume;
+            public float hauteur;
+        }
         const string PREFIXE_SILHOUETTE = "Silhouette";
         static readonly float MOITIE = new Rect(0, 0, 1, 1).center.x;
         static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
@@ -76,8 +92,13 @@ namespace Larsen
         GameObject piliers;
         bool sceneCherchee;
         ControleDuHeros herosSuivi;
-        int coupsPortesConnus;
-        AudioSource sourceAudio;
+        // La réserve des sources des sons, et ce qui est parti par elles.
+        readonly List<AudioSource> sources = new List<AudioSource>();
+        readonly List<SonParti> sonsPartis = new List<SonParti>();
+        // Les banques vides déjà dites au journal.
+        readonly HashSet<string> banquesDitesVides = new HashSet<string>();
+
+        public IReadOnlyList<SonParti> SonsPartis => sonsPartis;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Initialiser()
@@ -188,16 +209,7 @@ namespace Larsen
         void LateUpdate()
         {
             if (catalogue == null) return;
-            if (herosSuivi == null)
-            {
-                AppliquerAuHeros();
-            }
-            else if (herosSuivi.CoupsPortes != coupsPortesConnus)
-            {
-                if (herosSuivi.CoupsPortes > coupsPortesConnus)
-                    JouerSon(SON_IMPACT);
-                coupsPortesConnus = herosSuivi.CoupsPortes;
-            }
+            if (herosSuivi == null) AppliquerAuHeros();
             AppliquerAuxEnnemis();
             AppliquerAuButin();
             AppliquerAuDecor();
@@ -599,23 +611,26 @@ namespace Larsen
             if (catalogue.modeleHeros != null && habilles.Add(heros.GetInstanceID()))
                 HabillerHeros(heros, catalogue.modeleHeros);
 
-            if (herosSuivi != heros)
-            {
-                DetacherHeros();
-                herosSuivi = heros;
-                coupsPortesConnus = heros.CoupsPortes;
-                herosSuivi.UnGesteEstJuge += SurGesteDuHeros;
-                herosSuivi.UnCoupEstRecu += SurCoupRecu;
-            }
+            Suivre(heros);
+        }
+
+        // Écoute les gestes et les impacts de `heros`, et plus ceux du héros suivi avant lui.
+        public void Suivre(ControleDuHeros heros)
+        {
+            if (herosSuivi == heros) return;
+            DetacherHeros();
+            if (heros == null) return;
+            herosSuivi = heros;
+            herosSuivi.UnGesteEstJuge += SurGesteDuHeros;
+            herosSuivi.UnImpactEstRendu += SurImpact;
         }
 
         void DetacherHeros()
         {
             if (herosSuivi == null) return;
             herosSuivi.UnGesteEstJuge -= SurGesteDuHeros;
-            herosSuivi.UnCoupEstRecu -= SurCoupRecu;
+            herosSuivi.UnImpactEstRendu -= SurImpact;
             herosSuivi = null;
-            coupsPortesConnus = 0;
         }
 
         void AppliquerAuxEnnemis()
@@ -652,31 +667,45 @@ namespace Larsen
             if (geste.SurLeTemps) JouerSon(SON_GESTE_JUSTE);
         }
 
-        void SurCoupRecu(int degats)
-        {
-            if (degats > 0) JouerSon(SON_COUP_RECU);
-        }
+        // Un coup vient de rendre son impact : la banque de sa ligne part, à son volume et à sa hauteur.
+        void SurImpact(CoupRendu coup, ImpactDUnCoup ligne) => JouerSon(ligne.banque, ligne.volume, ligne.hauteur, true);
 
         // Le nombre de fois où la banque `cle` a fait partir un son ; 0 si jamais.
         public int Joues(string cle) => cle != null && sonsJoues.TryGetValue(cle, out int n) ? n : 0;
 
-        void JouerSon(string cle)
+        void JouerSon(string cle) => JouerSon(cle, 1, 1, false);
+
+        // Fait partir la variation suivante de la banque `cle`, au volume et à la hauteur donnés, par une source libre.
+        // Une banque vide ou absente ne joue rien ; avec `direLeVide`, elle se dit une fois au journal.
+        void JouerSon(string cle, float volume, float hauteur, bool direLeVide)
         {
-            if (catalogue == null) return;
+            if (catalogue == null || string.IsNullOrEmpty(cle)) return;
             var clips = catalogue.ClipsSon(cle);
-            if (clips == null || clips.Length == 0) return;
             indexVariations.TryGetValue(cle, out int curseur);
-            var clip = ChoisirClip(clips, ref curseur);
-            indexVariations[cle] = curseur;
-            if (clip == null) return;
-            if (sourceAudio == null)
+            var clip = clips != null && clips.Length > 0 ? ChoisirClip(clips, ref curseur) : null;
+            if (clip == null)
             {
-                sourceAudio = gameObject.AddComponent<AudioSource>();
-                sourceAudio.playOnAwake = false;
-                sourceAudio.spatialBlend = 0;
+                if (direLeVide && banquesDitesVides.Add(cle)) Debug.Log(PHRASE_BANQUE_VIDE + cle);
+                return;
             }
+            indexVariations[cle] = curseur;
+            var source = SourceLibre();
+            source.pitch = hauteur;
             sonsJoues[cle] = Joues(cle) + 1;
-            sourceAudio.PlayOneShot(clip);
+            sonsPartis.Add(new SonParti { cle = cle, volume = volume, hauteur = hauteur });
+            source.PlayOneShot(clip, volume);
+        }
+
+        // Une source de la réserve qui ne joue rien ; une de plus quand toutes jouent.
+        AudioSource SourceLibre()
+        {
+            foreach (var source in sources)
+                if (source != null && !source.isPlaying) return source;
+            var nouvelle = gameObject.AddComponent<AudioSource>();
+            nouvelle.playOnAwake = false;
+            nouvelle.spatialBlend = 0;
+            sources.Add(nouvelle);
+            return nouvelle;
         }
 
         // Remplace le rendu de la capsule d'attente du héros par le modèle importé, pieds au bas du CharacterController
