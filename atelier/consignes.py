@@ -637,6 +637,7 @@ Un seul script, par l'outil PowerShell, appelé exactement ainsi :
 - Survole un bouton avant de cliquer quand tu ne sais pas ce qu'il fait : une infobulle fait partie de ce que l'écran explique.
 - Numérote tes photos dans l'ordre (p01, p02…) : elles sont ta preuve. Une réussite que tu ne montres pas ne compte pas.
 - Le PC est celui du propriétaire. Si le script répond `OCCUPE` ou `ARRET`, il a besoin de son écran : n'insiste pas, ne contourne rien, appelle `fermer`, et rends `INTERROMPU` avec ce que le script a dit.
+- Si le script répond `FERME` pendant des gestes, le jeu s'est fermé après ton dernier geste : ce n'est pas le propriétaire, et ce n'est pas une interruption. Note le geste qui l'a fermé, relance le jeu avec `lancer` si tu as encore à jouer, et continue.
 - Si le script répond `FINI`, tu as joué tes {gestes_max} gestes : ferme et rends ton rapport.
 - Toujours `fermer` avant de rendre ton rapport, même si tout a raté.
 - Tu as {minutes} minutes en tout. Garde les dix dernières pour ton rapport : un rapport coupé ne vaut rien.

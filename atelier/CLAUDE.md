@@ -89,8 +89,8 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   `workflow_dispatch` (`lot-pc.yml`) ; le runner répond toujours sur la PR,
   par un compte rendu ou une attente, et une attente est renvoyée au bout
   d'un quart d'heure. La variable `PC_ACTIF = non` le met en pause sans que
-  ce soit une panne ; `CHAINE_ACTIVE = non` met tout le pilote en pause
-  (« RIEN — chaîne en pause »), `STUDIO_ACTIF = non` le studio, `TESTEUR_ACTIF = non` le testeur (la
+  ce soit une panne ; `CHAINE_ACTIVE = non` met tout le pilote et la démo en
+  pause (« RIEN — chaîne en pause »), `STUDIO_ACTIF = non` le studio, `TESTEUR_ACTIF = non` le testeur (la
   démo part sans lui). La fenêtre
   `pc\Disponibilite.cmd` les bascule.
 - **Le PC mène `[machines] pc` lots Unity à la fois, un par chantier**
@@ -114,6 +114,11 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   sur le verdict du testeur, ou sans lui s'il n'a pas pu jouer. Après
   `refus_max` « non tenue » de suite, le CTO tranche et propose l'étape
   suivante plutôt qu'une correction de plus.
+- **La démo ne s'arrête sur personne.** Un build figé qui manque est relancé
+  une fois, puis la note part sans lui et le dit. Deux passages du testeur
+  sans récit prouvé, arrêtés en route compris, et elle part sans lui. Un CTO
+  qui ne rend pas la suite est rappelé au tour suivant, puis d'heure en
+  heure, sans que le propriétaire ait à écrire.
 - **Le testeur joue dans la session ouverte du propriétaire**, la seule où
   le jeu a un écran : un runner en service n'a pas de bureau. `testeur-pc.yml`
   démarre la tâche planifiée « LarsenTesteur » (`pc\Installer_Testeur.cmd`,

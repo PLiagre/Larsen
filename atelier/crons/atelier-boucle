@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # atelier-boucle <jour|arret|etat> : armer, désarmer, regarder.
 #
-#   jour    la cadence réelle : le pilote toutes les deux minutes, le journal
+#   jour    la cadence réelle : le pilote presque chaque minute, le journal
 #           à 07:15, la démo regardée toutes les dix minutes
 #   arret   plus aucun réveil ; un tour en cours finit le sien
 #   etat    le profil, la ligne de cron, les tours en vol, les dernières
