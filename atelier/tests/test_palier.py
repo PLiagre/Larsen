@@ -478,13 +478,19 @@ def test_si_le_proprietaire_corrige_l_etape_proposee_d_avance_le_cto_la_refait_a
     assert "La carte qu'on reconnaît" in gh.issues_[5]["comments"][-1]["body"]
 
 
-def test_un_cto_qui_ne_rend_pas_l_etape_d_avance_est_rappele_une_fois_puis_plus(projet, gh, depot, tmp_path):
+def test_un_cto_qui_ne_rend_pas_l_etape_d_avance_est_rappele_espace_et_jamais_abandonne(projet, gh, depot, tmp_path):
+    """Le défaut : après deux échecs du CTO, l'étape ne repartait que si le propriétaire écrivait sur son issue.
+    La règle a changé : passé deux échecs, le CTO est rappelé une heure après le dernier, sans fin."""
     _vide(gh)
     _demo_posee(gh)
     agents = Agents({"code": 1}, {"code": 1}, _proposition())
     pilote = piloter(projet, gh, depot, agents, tmp_path)
     assert _d_avance(pilote) is True and _d_avance(pilote) is True
-    assert _d_avance(pilote) is False and len(agents.appels) == 2, "deux essais, puis il attend le propriétaire"
+    assert _d_avance(pilote) is False and len(agents.appels) == 2, "dans l'heure, il n'est pas rappelé à chaque tour"
+    dit = gh.issues_[5]["comments"][-1]["body"]
+    assert "Le pilote le rappelle dans une heure" in dit and "écris de nouveau" not in gh.dits(5)
+    pilote.maintenant = lambda: MAINTENANT + timedelta(hours=1)
+    assert _d_avance(pilote) is True and _marques(gh)[-1]["etat"] == palier.PROPOSITION, "l'heure passée, il est rappelé"
 
 
 def test_le_tour_du_pilote_propose_l_etape_suivante_apres_la_demo(projet, gh, depot, tmp_path):
@@ -538,18 +544,22 @@ def test_la_note_de_demo_attend_que_le_build_soit_construit(projet, gh, depot, t
 @pytest.mark.parametrize("builds, fait, en_tete", [
     ([{"status": "completed", "conclusion": "failure", "url": "https://x/run/9"}],
      "⚠️ sa construction a échoué (https://x/run/9) : le dossier porte un build plus ancien, ou rien",
-     "`D:\\Larsen\\builds\\palier-1\\Jouer.cmd` (⚠️ sa construction a échoué : https://x/run/9)\n"),
+     "Pas de build figé à jouer (⚠️ sa construction a échoué : https://x/run/9)\n"),
     ([{"status": "queued", "conclusion": None, "url": "https://x/run/9"}] * 60,
      "⚠️ pas encore construit après 50 minutes d'attente (https://x/run/9)",
-     "`D:\\Larsen\\builds\\palier-1\\Jouer.cmd` (⚠️ pas encore construit quand cette note a été écrite)\n"),
+     "Pas de build figé à jouer (⚠️ pas encore construit après 50 minutes d'attente)\n"),
 ], ids=["le build échoue", "le build ne finit pas"])
 def test_un_build_rate_ou_inacheve_est_dit_au_cto_et_en_tete_de_la_note(projet, gh, depot, tmp_path, monkeypatch,
                                                                          builds, fait, en_tete):
+    """Le défaut : la note d'un build raté montrait `Jouer.cmd` dans un dossier vide. L'en-tête a changé : sans
+    build, elle dit qu'il n'y en a pas, et ni elle ni les faits du CTO ne nomment un lanceur."""
     monkeypatch.setattr(palier, "dormir", lambda secondes: None)
     gh.builds_ = list(builds)
     agents = Agents(NOTE)
     corps = palier.demo(piloter(projet, gh, depot, agents, tmp_path))
     assert fait in agents.appels[0]["consigne"] and en_tete in corps
+    assert "LE BUILD FIGÉ : aucun à jouer — " in agents.appels[0]["consigne"]
+    assert "Jouer.cmd" not in corps and "Jouer.cmd" not in agents.appels[0]["consigne"]
     assert len(gh.regards_du_build) <= palier.ATTENTE_DU_BUILD // palier.PAS_DU_BUILD + 1, "l'attente a une fin"
     assert _marques(gh)[-1]["etat"] == palier.DEMO, "une démo ne se tait jamais"
 
@@ -624,7 +634,8 @@ def test_pc_en_pause_le_build_n_est_pas_lance_et_la_note_le_dit(projet, gh, depo
     gh.variables_["PC_ACTIF"] = "non"
     corps = palier.demo(piloter(projet, gh, depot, Agents(NOTE), tmp_path))
     assert "lancer_workflow" not in gh.noms_des_gestes()
-    assert "`D:\\Larsen\\builds\\palier-1\\Jouer.cmd` (le PC est en pause : il n'a pas été construit)" in corps
+    assert "Pas de build figé à jouer (le PC est en pause : il n'a pas été construit)" in corps
+    assert "Jouer.cmd" not in corps, "aucun lanceur n'est montré pour un build qui n'existe pas"
     assert "## Quoi essayer" in corps and _marques(gh)[-1]["etat"] == palier.DEMO
 
 
@@ -846,13 +857,105 @@ def test_un_testeur_mis_en_pause_pendant_son_passage_ne_retient_plus_la_note(pro
     assert _marques(gh)[-1]["etat"] == palier.DEMO
 
 
-def test_un_build_rate_part_en_note_sans_testeur(projet, gh, depot, tmp_path, monkeypatch):
+RATE = {"status": "completed", "conclusion": "failure", "url": "https://x/run/9"}
+
+
+def test_un_build_rate_est_relance_une_fois_puis_la_note_part_sans_build_ni_testeur(projet, gh, depot, tmp_path,
+                                                                                    monkeypatch):
+    """Le défaut : un build raté une seule fois, et la note partait aussitôt en montrant un `Jouer.cmd` qui
+    n'existait pas. La règle a changé : le build a deux essais, comptés par une marque du pilote."""
     monkeypatch.setattr(palier, "dormir", lambda secondes: None)
     _vide(gh)
-    gh.builds_ = [{"status": "completed", "conclusion": "failure", "url": "https://x/run/9"}]
+    gh.builds_ = [dict(RATE), dict(RATE)]
+    agents = Agents(NOTE)
+    pilote = piloter(projet, gh, depot, agents, tmp_path)
+    dit = palier.demo_si_videe(pilote)
+    assert dit.startswith("RIEN — le build figé palier-1 n'est pas construit") and agents.appels == []
+    manque = _marques(gh)[-1]
+    assert (manque["role"], manque["etat"], manque["build"], manque["resultat"]) == (
+        "pilote", palier.BUILD_MANQUE, "palier-1", "rate")
+    corps = palier.demo_si_videe(pilote)
+    assert _envois_au_pc(gh) == ["build-nuit.yml"] * 2, "relancé une fois ; il n'y a rien à jouer, le testeur ne part pas"
+    assert "Pas de build figé à jouer (⚠️ sa construction a échoué, 2 fois de suite : https://x/run/9)" in corps
+    assert "Jouer.cmd" not in corps and "LE BUILD FIGÉ : aucun à jouer — " in agents.appels[0]["consigne"]
+    assert _marques(gh)[-1]["etat"] == palier.DEMO, "la chaîne n'attend pas un build qui ne vient pas"
+
+
+def test_un_build_reussi_au_second_essai_part_au_testeur(projet, gh, depot, tmp_path, monkeypatch):
+    monkeypatch.setattr(palier, "dormir", lambda secondes: None)
+    _vide(gh)
+    gh.builds_ = [dict(RATE)]
+    agents = Agents()
+    pilote = piloter(projet, gh, depot, agents, tmp_path)
+    palier.demo_si_videe(pilote)
+    palier.demo_si_videe(pilote)
+    assert _envois_au_pc(gh) == ["build-nuit.yml", "build-nuit.yml", "testeur-pc.yml"] and agents.appels == []
+    assert _marques(gh)[-1]["etat"] == lots.ENVOYE
+
+
+@pytest.mark.parametrize("etat, manques, refaire", [
+    ("rate", 0, True), ("inacheve", 0, True), ("rate", 1, False), ("inacheve", 1, False), ("rate", 5, False),
+    ("construit", 0, False), ("pause", 0, False), ("sans", 0, False)])
+def test_un_build_manque_a_deux_essais_et_un_pc_en_pause_aucun(etat, manques, refaire):
+    assert palier.build_a_refaire(etat, manques) is refaire
+
+
+def test_pc_en_pause_la_note_de_l_etape_videe_part_sans_attendre_et_sans_lanceur(projet, gh, depot, tmp_path):
+    _vide(gh)
+    gh.variables_["PC_ACTIF"] = "non"
     corps = palier.demo_si_videe(piloter(projet, gh, depot, Agents(NOTE), tmp_path))
-    assert _envois_au_pc(gh) == ["build-nuit.yml"], "il n'y a rien à jouer"
-    assert "sa construction a échoué" in corps and _marques(gh)[-1]["etat"] == palier.DEMO
+    assert "lancer_workflow" not in gh.noms_des_gestes(), "ni build ni testeur"
+    assert "Pas de build figé à jouer (le PC est en pause : il n'a pas été construit)" in corps
+    assert "Jouer.cmd" not in corps and _marques(gh)[-1]["etat"] == palier.DEMO
+
+
+def test_chaine_en_pause_la_demo_ne_fige_rien_n_envoie_personne_et_n_appelle_pas_le_cto(projet, gh, depot, tmp_path):
+    """Le défaut : `CHAINE_ACTIVE = non` arrêtait le pilote, pas la démo : elle figeait un build, envoyait le
+    testeur et appelait le CTO sur une chaîne mise en pause."""
+    _vide(gh)
+    gh.variables_["CHAINE_ACTIVE"] = "non"
+    agents = Agents(NOTE)
+    assert palier.demo_si_videe(piloter(projet, gh, depot, agents, tmp_path)) == "RIEN — chaîne en pause (CHAINE_ACTIVE = non)"
+    assert gh.gestes == [] and agents.appels == [] and gh.issues_[5]["comments"] == []
+
+
+# Le défaut que ces tests gardent : dix-neuf envois du testeur pour une seule étape. Un passage arrêté en route
+# répondait « attente » après avoir joué, une attente ne comptait pour rien, et le testeur repartait tous les quarts d'heure.
+def _arrete(gh, gestes, **depuis):
+    _testeur(gh, lots.ATTENTE, quand=_il_y_a(**depuis), gestes=gestes,
+             raison=f"il a dû s'arrêter après {gestes} gestes : chrome est au premier plan")
+
+
+@pytest.mark.parametrize("prepare, quoi", [
+    (lambda gh: (_testeur(gh, lots.ENVOYE, quand=_il_y_a(hours=2)), _arrete(gh, 53, minutes=20)), "renvoyer"),
+    (lambda gh: (_testeur(gh, lots.ENVOYE, quand=_il_y_a(hours=2)), _arrete(gh, 53, hours=1),
+                 _testeur(gh, lots.ENVOYE, quand=_il_y_a(minutes=50)), _arrete(gh, 41, minutes=20)), "noter"),
+    (lambda gh: (_testeur(gh, lots.ENVOYE, quand=_il_y_a(hours=2)), _testeur(gh, lots.ECHEC, raison="aucune photo"),
+                 _testeur(gh, lots.ENVOYE, quand=_il_y_a(minutes=50)), _arrete(gh, 41, minutes=20)), "noter"),
+    (lambda gh: (_testeur(gh, lots.ENVOYE, quand=_il_y_a(hours=2)), _arrete(gh, 0, hours=1),
+                 _testeur(gh, lots.ENVOYE, quand=_il_y_a(minutes=50)), _arrete(gh, 0, minutes=20)), "renvoyer"),
+    (lambda gh: (_testeur(gh, lots.ENVOYE, quand=_il_y_a(hours=2)),
+                 _testeur(gh, lots.ATTENTE, quand=_il_y_a(hours=1), raison="le propriétaire est au clavier"),
+                 _testeur(gh, lots.ENVOYE, quand=_il_y_a(minutes=50)),
+                 _testeur(gh, lots.ATTENTE, quand=_il_y_a(minutes=20), raison="le propriétaire est au clavier")), "renvoyer"),
+], ids=["un passage arrêté", "deux passages arrêtés", "un échec et un passage arrêté", "arrêté avant le premier geste",
+        "le bureau n'était pas libre"])
+def test_un_passage_arrete_apres_des_gestes_compte_et_deux_font_partir_la_note(gh, prepare, quoi):
+    _vide(gh)
+    prepare(gh)
+    assert palier.suite_du_testeur(_marques(gh), MAINTENANT)[0] == quoi
+
+
+def test_deux_passages_arretes_en_route_et_la_note_part_sans_le_testeur(projet, gh, depot, tmp_path):
+    _vide(gh)
+    _testeur(gh, lots.ENVOYE, quand=_il_y_a(hours=2))
+    _arrete(gh, 53, hours=1)
+    _testeur(gh, lots.ENVOYE, quand=_il_y_a(minutes=50))
+    _arrete(gh, 41, minutes=20)
+    corps = palier.demo_si_videe(piloter(projet, gh, depot, Agents(NOTE), tmp_path))
+    assert "Le testeur n'a pas pu le jouer (2 passages sans récit prouvé" in corps and "chrome est au premier plan" in corps
+    assert _envois_au_pc(gh) == [], "il n'est pas renvoyé une troisième fois"
+    assert "Jouer.cmd" in corps and _marques(gh)[-1]["etat"] == palier.DEMO, "le build existe : la note le montre"
 
 
 def _joue(projet, gh, depot, tmp_path, verdict, *reponses):
@@ -1000,3 +1103,46 @@ def test_une_etape_va_de_ses_lots_fermes_a_la_suivante_sans_le_proprietaire(proj
     assert lots.palier_courant(lots.paliers(gh.jalons())).numero == 2 and "en-cours" in gh.etiquettes(101)
     assert agents.modeles() == ["fable", "fable", "opus"]
     assert not [c for c in gh.issues_[5]["comments"] if lots.ecrit_par_le_proprietaire(c, "moi")]
+
+
+# ------------------------------------- un CTO qui ne rend pas la suite est rappelé, sans fin
+# Le défaut que ces tests gardent : après deux échecs du CTO, l'issue disait « Il ne sera pas rappelé seul : écris
+# de nouveau ici pour le relancer », et l'étape attendait le propriétaire.
+@pytest.mark.parametrize("ages, rappele", [
+    ([], True), ([5], True), ([10, 5], False), ([200, 59], False), ([200, 60], True), ([200, 61], True),
+    ([300, 200, 10], False), ([300, 200, 90], True)],
+    ids=["aucun échec", "un échec", "deux échecs frais", "un peu moins d'une heure", "une heure", "plus d'une heure",
+         "trois échecs, le dernier frais", "trois échecs, le dernier ancien"])
+def test_le_cto_est_rappele_au_tour_suivant_puis_une_heure_apres_son_dernier_echec(ages, rappele):
+    echecs = [{"role": "cto", "etat": lots.ECHEC, "quand": _il_y_a(minutes=age)} for age in ages]
+    assert palier.cto_a_rappeler(echecs, MAINTENANT) is rappele
+
+
+def test_un_echec_dont_l_instant_ne_se_lit_pas_ne_retient_pas_le_rappel():
+    echecs = [{"role": "cto", "etat": lots.ECHEC, "quand": ""}, {"role": "cto", "etat": lots.COUPE}]
+    assert palier.cto_a_rappeler(echecs, MAINTENANT) is True, "sans instant lisible, l'étape ne reste pas arrêtée"
+
+
+def test_apres_une_parole_du_proprietaire_le_cto_en_echec_est_rappele_sans_qu_il_recrive(projet, gh, depot, tmp_path):
+    gh.commentaire_humain(5, "Maintenant la paix.")
+    agents = Agents({"code": 1}, {"coupe": True}, _proposition())
+    pilote = piloter(projet, gh, depot, agents, tmp_path)
+    assert _reponse(pilote) is True and _reponse(pilote) is True
+    assert _reponse(pilote) is False and len(agents.appels) == 2, "dans l'heure, il n'est pas rappelé à chaque tour"
+    assert "écris de nouveau" not in gh.dits(5) and "Le pilote le rappelle dans une heure" in gh.dits(5)
+    pilote.maintenant = lambda: MAINTENANT + timedelta(minutes=61)
+    assert _reponse(pilote) is True and _marques(gh)[-1]["etat"] == palier.PROPOSITION, "sans que le propriétaire récrive"
+
+
+@pytest.mark.parametrize("pose_a, rappele", [("2026-11-16T09:30:00Z", False), ("2026-11-16T08:59:00Z", True)],
+                         ids=["il y a une demi-heure", "il y a plus d'une heure"])
+def test_un_echec_sans_instant_dans_sa_marque_prend_celui_de_son_commentaire(projet, gh, depot, tmp_path, pose_a, rappele):
+    """Les échecs posés avant que leur marque porte son instant se datent par leur commentaire, tel que GitHub l'écrit."""
+    _vide(gh)
+    _demo_posee(gh)
+    for _ in range(2):
+        gh.issues_[5]["comments"].append({"body": "🤖 **CTO** n'a pas rendu le palier suivant.\n\n"
+                                                  + lots.marque(role="cto", etat=lots.ECHEC),
+                                          "author": {"login": "moi"}, "createdAt": pose_a})
+    agents = Agents(_proposition())
+    assert _d_avance(piloter(projet, gh, depot, agents, tmp_path)) is rappele and len(agents.appels) == int(rappele)

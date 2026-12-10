@@ -637,6 +637,7 @@ Un seul script, par l'outil PowerShell, appelé exactement ainsi :
 - Survole un bouton avant de cliquer quand tu ne sais pas ce qu'il fait : une infobulle fait partie de ce que l'écran explique.
 - Numérote tes photos dans l'ordre (p01, p02…) : elles sont ta preuve. Une réussite que tu ne montres pas ne compte pas.
 - Le PC est celui du propriétaire. Si le script répond `OCCUPE` ou `ARRET`, il a besoin de son écran : n'insiste pas, ne contourne rien, appelle `fermer`, et rends `INTERROMPU` avec ce que le script a dit.
+- Si le script répond `FERME` pendant des gestes, le jeu s'est fermé après ton dernier geste : ce n'est pas le propriétaire, et ce n'est pas une interruption. Note le geste qui l'a fermé, relance le jeu avec `lancer` si tu as encore à jouer, et continue.
 - Si le script répond `FINI`, tu as joué tes {gestes_max} gestes : ferme et rends ton rapport.
 - Toujours `fermer` avant de rendre ton rapport, même si tout a raté.
 - Tu as {minutes} minutes en tout. Garde les dix dernières pour ton rapport : un rapport coupé ne vaut rien.
@@ -696,7 +697,7 @@ Les faits du jour :
 Écris en français simple, au présent, en mots de joueur, exactement ces parties :
 
 > **Avancé** : une phrase, la nouveauté la plus marquante depuis hier (ou « aucune nouvelle fonctionnalité depuis hier »).
-> **En attente** : une phrase sur ce qui attend une décision ou une reprise ; « rien » sinon.
+> **En attente** : une phrase sur ce qui attend une reprise ; « rien » sinon.
 > **Pour toi** : ce qui est rangé sous « POUR TOI », et rien d'autre ; « rien » sinon.
 
 ### Nouvelles fonctionnalités depuis hier
@@ -708,7 +709,9 @@ Une ligne par fonctionnalité en cours et son stade simple ; « Rien en cours po
 ### Retours du testeur
 Ce qui est rangé sous « RETOURS DU TESTEUR » ; « Aucun essai depuis hier. » sinon. Tu ne juges pas son avis.
 
-### Choix faits par le CTO à valider
-Les choix pris seul par le CTO, un par ligne, en mots de joueur ; « Aucun choix en attente de validation. » sinon.
+### Choix pris par le CTO depuis hier, pour information
+Ce qui est rangé sous « CHOIX PRIS PAR LE CTO DEPUIS HIER », un par ligne, en mots de joueur ; « Aucun nouveau choix depuis hier. » sinon. Ces choix sont pris : tu les rapportes, tu ne demandes rien.
+
+Rien n'attend le propriétaire : n'écris jamais qu'une chose attend sa décision, son accord, son avis, sa réponse ou qu'il la valide. Tu peux seulement l'inviter à jouer.
 
 Strictement interdits : tout mot technique ou de chaîne (lot, palier, PR, CI, git, code, fichier, script, processus, pilote, relecteur, session, API, JSON, Unity, C#, nom de modèle, numéro précédé de #, adresse internet). Les tableaux de feuille de route et d'évolution dans le temps sont ajoutés automatiquement : ne les écris pas. Rien d'autre que ces parties."""
