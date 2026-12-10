@@ -2529,7 +2529,7 @@ main.
 |---|---|---|
 | fondu vers une action | `fonduVersUnGeste` | 0,04 s |
 | fondu vers le repos ou la course | `fonduVersLeRepos` | 0,1 s |
-| marge du saut de pose d'un fondu | `margeDuFondu` | 2 fois la référence |
+| marge du saut de pose d'un fondu | `margeDuFondu` | 1,3 fois la référence |
 
 - **Les fondus.** Passer d'un geste à un autre est un fondu qui commence à
   l'image de la pression : `fonduVersUnGeste` vers une action (l'attaque, la
@@ -2539,7 +2539,11 @@ main.
 - **Sans saut de pose.** Pendant un passage, aucun os ne tourne en une image de
   plus que `margeDuFondu` fois la référence. La référence est le plus grand
   écart entre deux images voisines des deux animations, lu à
-  `imagesParSecondeDeLaMesure`.
+  `imagesParSecondeDeLaMesure`. La marge est réglée sur le corps d'essai : avec
+  les fondus livrés, le pire passage fait 1,13 fois la référence (le dash coupé
+  par la spéciale) ; coupés secs, dix passages dépassent 1,3 fois, jusqu'à 3,3
+  fois (le repos et la course l'un vers l'autre). Elle se règle de nouveau quand
+  un autre corps prend la place du corps d'essai.
 - **Le corps.** Le héros porte le dossier que nomme `heros`. L'éditeur en remplit
   `unity/Assets/Larsen/Modeles/CorpsDuHeros.asset` (`CorpsDuHerosAuBuild`) : le
   nom du dossier, son corps, l'animation de chacun des neuf gestes et son calage,

@@ -42,6 +42,18 @@ namespace Larsen
             return null;
         }
 
+        // L'animation de chaque geste qui en a une.
+        public Dictionary<string, AnimationClip> Animations()
+        {
+            var animations = new Dictionary<string, AnimationClip>();
+            foreach (var g in gestes ?? new List<Geste>())
+                if (g.animation != null && !string.IsNullOrEmpty(g.geste)) animations[g.geste] = g.animation;
+            return animations;
+        }
+
+        // La durée de l'animation de chaque geste qui en a une, en secondes.
+        public Dictionary<string, float> Durees() => Animations().ToDictionary(p => p.Key, p => p.Value.length);
+
         // Le calage lu ; nul sans fichier de calage.
         public CalageDesGestes.Calage Calage => calage != null ? CalageDesGestes.LireLeCalage(calage.text) : null;
 

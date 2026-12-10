@@ -85,6 +85,8 @@ namespace Larsen
         public int ChargeQuIlFaut =>
             reglage.chargeMaximaleDeLUltime > 0 ? Mathf.Max(1, reglage.chargeMaximaleDeLUltime - Effets.crans) : reglage.chargeMaximaleDeLUltime;
 
+        // Le stick, ramené dans le cercle unité, tel que `Diriger` l'a reçu.
+        public Vector2 Direction => direction;
         public EtatDuHeros Etat { get; private set; } = EtatDuHeros.Libre;
         // Le temps passé dans l'état, en secondes de jeu.
         public float TempsDansLEtat { get; private set; }

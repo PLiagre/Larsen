@@ -1,0 +1,290 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Larsen.Tests
+{
+    // Deux animations du héros s'enchaînent sans saut de pose. Sur le corps livré, mené par son animation et son lecteur à
+    // `imagesParSecondeDeLaMesure` images par seconde, chaque passage est joué, coupé au début, au milieu et à la fin de
+    // l'état d'où il part :
+    //   - chaque action que le tableau des cinq actions (`CinqActionsTests.CE_QUI_PART`) permet depuis chaque état ;
+    //   - le repos vers la course et la course vers le repos ;
+    //   - chaque état vers la chute ;
+    //   - et, une fois chacune, la fin naturelle de chaque geste qui rend le héros libre.
+    // On lit la pose de l'image d'avant le passage, puis de chaque image jusqu'après la fin du plus long fondu. Le plus grand
+    // tour d'un os en une image tient sous `margeDuFondu` fois la référence, le plus grand écart entre deux images voisines
+    // des deux animations (`SautDePose.MesurerLePassage`). Avec des fondus de 0 seconde, des passages sont refusés, chacun
+    // nommé ; une liste de passages vide est refusée.
+    public class EnchainementsTests
+    {
+        enum Sorte { Action, Chute, VersLaCourse, VersLeRepos, FinNaturelle }
+
+        sealed class Passage
+        {
+            public string nom;
+            public EtatDuHeros depuis;
+            // Le héros libre court avant le passage ; sinon il est au repos.
+            public bool court;
+            // Le temps passé dans l'état d'où il part, quand le passage commence.
+            public float temps;
+            public Sorte sorte;
+            public ActionDuHeros action;
+        }
+
+        static readonly EtatDuHeros[] FINS_NATURELLES =
+            { EtatDuHeros.Recuperation, EtatDuHeros.RecuperationDeLaSpeciale, EtatDuHeros.RecuperationDeLUltime, EtatDuHeros.Dash, EtatDuHeros.RecuperationDeLaParade };
+
+        static Dictionary<string, float> references;
+
+        // La référence de chaque geste : le plus grand écart entre deux images voisines de son animation, lue à la cadence
+        // de la mesure.
+        [OneTimeSetUp]
+        public void LireLesReferences()
+        {
+            var corps = BancDuHeros.CorpsLivre();
+            var modeles = BancDuHeros.ModelesLivres();
+            references = new Dictionary<string, float>();
+            var instance = Object.Instantiate(corps.corps);
+            try
+            {
+                var animateur = instance.GetComponent<Animator>();
+                foreach (var paire in corps.Animations())
+                {
+                    bool boucle = CalageDesGestes.GESTES_EN_BOUCLE.Contains(paire.Key);
+                    var poses = ControleDesModeles.PosesDe(animateur, paire.Value, boucle, modeles.imagesParSecondeDeLaMesure);
+                    references[paire.Key] = SautDePose.PlusGrandEcartVoisin(poses);
+                    TestContext.Out.WriteLine("référence de « " + paire.Key + " » : " + references[paire.Key].ToString("0.##", CultureInfo.InvariantCulture) + "°");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(instance);
+            }
+        }
+
+        // L'action qui mène de Libre à `etat` ; nulle pour Libre.
+        static ActionDuHeros? Depart(EtatDuHeros etat)
+        {
+            switch (AnimationDuHeros.GesteDeLEtat(etat))
+            {
+                case AnimationDuHeros.ATTAQUE: return ActionDuHeros.Attaque;
+                case AnimationDuHeros.SPECIALE: return ActionDuHeros.Speciale;
+                case AnimationDuHeros.ULTIME: return ActionDuHeros.Ultime;
+                case AnimationDuHeros.DASH: return ActionDuHeros.Dash;
+                case AnimationDuHeros.PARADE: return ActionDuHeros.Parade;
+                default: return null;
+            }
+        }
+
+        // Le temps de la pression qui mène à `etat` jusqu'à l'entrée dans `etat`, et la durée de `etat` ; pour Libre, la
+        // durée de l'animation qu'il joue.
+        static (float avant, float duree) Phase(EtatDuHeros etat, bool court, ReglagesDuHeros r, IReadOnlyDictionary<string, float> durees)
+        {
+            var a = AttaqueDuHeros.De(r);
+            switch (etat)
+            {
+                case EtatDuHeros.Elan: return (0, a.elan);
+                case EtatDuHeros.Coup: return (a.elan, a.coup);
+                case EtatDuHeros.Recuperation: return (a.elan + a.coup, a.recuperation);
+                case EtatDuHeros.Dash: return (0, r.dureeDuDash);
+                case EtatDuHeros.Parade: return (0, r.dureeDeLaParade);
+                case EtatDuHeros.RecuperationDeLaParade: return (r.dureeDeLaParade, r.dureeDeLaRecuperationDeLaParade);
+                case EtatDuHeros.ElanDeLaSpeciale: return (0, r.dureeDeLElanDeLaSpeciale);
+                case EtatDuHeros.CoupDeLaSpeciale: return (r.dureeDeLElanDeLaSpeciale, r.dureeDuCoupDeLaSpeciale);
+                case EtatDuHeros.RecuperationDeLaSpeciale: return (r.dureeDeLElanDeLaSpeciale + r.dureeDuCoupDeLaSpeciale, r.dureeDeLaRecuperationDeLaSpeciale);
+                case EtatDuHeros.ElanDeLUltime: return (0, r.dureeDeLElanDeLUltime);
+                case EtatDuHeros.CoupDeLUltime: return (r.dureeDeLElanDeLUltime, r.dureeDuCoupDeLUltime);
+                case EtatDuHeros.RecuperationDeLUltime: return (r.dureeDeLElanDeLUltime + r.dureeDuCoupDeLUltime, r.dureeDeLaRecuperationDeLUltime);
+                default: return (0, durees[court ? AnimationDuHeros.COURSE : AnimationDuHeros.REPOS]);
+            }
+        }
+
+        // Les trois instants d'un état de `duree` secondes, lu image par image : une image après son début, sa moitié, une
+        // image avant sa fin.
+        static IEnumerable<(string nom, float temps)> Coupes(float duree, float image)
+        {
+            yield return ("au début", image);
+            yield return ("au milieu", duree / 2);
+            yield return ("à la fin", duree - image);
+        }
+
+        static List<Passage> Passages(ReglagesDuHeros r, ReglagesDesModeles m, IReadOnlyDictionary<string, float> durees)
+        {
+            float image = 1f / m.imagesParSecondeDeLaMesure;
+            var passages = new List<Passage>();
+            foreach (var ligne in CinqActionsTests.CE_QUI_PART)
+            {
+                var (_, duree) = Phase(ligne.Key, false, r, durees);
+                foreach (var (coupe, temps) in Coupes(duree, image))
+                {
+                    foreach (var action in ligne.Value)
+                        passages.Add(new Passage { nom = ligne.Key + " " + coupe + ", par " + action, depuis = ligne.Key, temps = temps, sorte = Sorte.Action, action = action });
+                    passages.Add(new Passage { nom = ligne.Key + " " + coupe + ", vers la chute", depuis = ligne.Key, temps = temps, sorte = Sorte.Chute });
+                }
+            }
+            foreach (bool court in new[] { false, true })
+            {
+                var (_, duree) = Phase(EtatDuHeros.Libre, court, r, durees);
+                foreach (var (coupe, temps) in Coupes(duree, image))
+                    passages.Add(new Passage
+                    {
+                        nom = (court ? "la course " + coupe + ", vers le repos" : "le repos " + coupe + ", vers la course"),
+                        depuis = EtatDuHeros.Libre, court = court, temps = temps, sorte = court ? Sorte.VersLeRepos : Sorte.VersLaCourse,
+                    });
+            }
+            foreach (var etat in FINS_NATURELLES)
+            {
+                var (_, duree) = Phase(etat, false, r, durees);
+                passages.Add(new Passage { nom = etat + ", sa fin naturelle", depuis = etat, temps = duree - image, sorte = Sorte.FinNaturelle });
+            }
+            return passages;
+        }
+
+        // Le geste que le passage doit atteindre.
+        static string Arrivee(Passage p)
+        {
+            switch (p.sorte)
+            {
+                case Sorte.Action: return AnimationDuHeros.GesteDeLEtat(CinqActionsTests.PremierEtat(p.action));
+                case Sorte.Chute: return AnimationDuHeros.CHUTE;
+                case Sorte.VersLaCourse: return AnimationDuHeros.COURSE;
+                default: return AnimationDuHeros.REPOS;
+            }
+        }
+
+        // Joue le passage `p` sur le banc : mène le héros jusqu'à son instant, puis lit la pose de cette image et de chaque
+        // image du passage. Rend la mesure du passage sous la marge des réglages du banc.
+        static SautDePose.Mesure Jouer(BancDuHeros banc, Passage p)
+        {
+            float image = 1f / banc.modeles.imagesParSecondeDeLaMesure;
+            banc.Recommencer();
+            if (p.court) banc.Stick = Vector2.right;
+            var (avant, _) = Phase(p.depuis, p.court, banc.reglages, banc.corps.Durees());
+            var depart = Depart(p.depuis);
+            double reste = avant + p.temps;
+            bool premiere = true;
+            while (reste > 1e-6)
+            {
+                float dt = (float)Math.Min(image, reste);
+                Assert.That(banc.Image(dt, premiere ? depart : null), Is.True, p.nom + " : " + depart + " ne part pas de Libre");
+                premiere = false;
+                reste -= dt;
+            }
+            Assert.That(banc.Automate.Etat, Is.EqualTo(p.depuis), p.nom + " : le héros n'est pas dans l'état voulu, le passage ne prouve rien");
+            string parti = banc.Animation.Geste;
+
+            var poses = new List<Quaternion[]> { banc.Pose() };
+            int images = Mathf.CeilToInt(Mathf.Max(banc.modeles.fonduVersUnGeste, banc.modeles.fonduVersLeRepos) / image) + 2;
+            for (int i = 0; i < images; i++)
+            {
+                ActionDuHeros? pression = null;
+                if (i == 0)
+                {
+                    if (p.sorte == Sorte.Action) pression = p.action;
+                    else if (p.sorte == Sorte.Chute) banc.Tombe = true;
+                    else if (p.sorte == Sorte.VersLaCourse) banc.Stick = Vector2.right;
+                    else if (p.sorte == Sorte.VersLeRepos) banc.Stick = Vector2.zero;
+                }
+                Assert.That(banc.Image(image, pression), Is.True, p.nom + " : " + pression + " est refusée");
+                poses.Add(banc.Pose());
+            }
+            Assert.That(banc.Animation.Geste, Is.EqualTo(Arrivee(p)), p.nom + " : le passage n'arrive pas au geste voulu, il ne prouve rien");
+            float reference = Mathf.Max(references[parti], references[banc.Animation.Geste]);
+            return SautDePose.MesurerLePassage(poses, reference, banc.modeles.margeDuFondu);
+        }
+
+        // Chaque passage refusé, une faute par passage, commençant par son nom ; une liste vide est une faute : elle ne
+        // prouverait rien.
+        static List<string> Fautes(IList<(string nom, SautDePose.Mesure mesure)> releves)
+        {
+            if (releves == null || releves.Count == 0) return new List<string> { "aucun passage joué : le contrôle ne prouve rien" };
+            return releves.SelectMany(r => r.mesure.fautes.Select(f => r.nom + " : " + f)).ToList();
+        }
+
+        static List<(string nom, SautDePose.Mesure mesure)> JouerTout(ReglagesDesModeles modeles)
+        {
+            var releves = new List<(string nom, SautDePose.Mesure mesure)>();
+            using (var banc = new BancDuHeros(true, null, modeles))
+            {
+                foreach (var p in Passages(banc.reglages, banc.modeles, banc.corps.Durees()))
+                    releves.Add((p.nom, Jouer(banc, p)));
+            }
+            foreach (var r in releves.OrderByDescending(r => r.mesure.reference > 0 ? r.mesure.saut / r.mesure.reference : 0).Take(8))
+                TestContext.Out.WriteLine(r.nom + " : saut " + r.mesure.saut.ToString("0.##", CultureInfo.InvariantCulture) + "°, référence "
+                    + r.mesure.reference.ToString("0.##", CultureInfo.InvariantCulture) + "°, rapport "
+                    + (r.mesure.saut / r.mesure.reference).ToString("0.###", CultureInfo.InvariantCulture));
+            return releves;
+        }
+
+        [Test]
+        public void LaListeDesPassagesCouvreLeTableauLaCourseEtLaChute()
+        {
+            using (var banc = new BancDuHeros(false))
+            {
+                var passages = Passages(banc.reglages, banc.modeles, banc.corps.Durees());
+                int actions = CinqActionsTests.CE_QUI_PART.Sum(l => l.Value.Length);
+                int etats = CinqActionsTests.CE_QUI_PART.Count;
+                Assert.That(actions, Is.GreaterThan(0), "le tableau des cinq actions est vide : la liste ne prouve rien");
+                Assert.That(passages.Count(p => p.sorte == Sorte.Action), Is.EqualTo(actions * 3));
+                Assert.That(passages.Count(p => p.sorte == Sorte.Chute), Is.EqualTo(etats * 3));
+                Assert.That(passages.Count(p => p.sorte == Sorte.VersLaCourse), Is.EqualTo(3));
+                Assert.That(passages.Count(p => p.sorte == Sorte.VersLeRepos), Is.EqualTo(3));
+                Assert.That(passages.Count(p => p.sorte == Sorte.FinNaturelle), Is.EqualTo(FINS_NATURELLES.Length));
+                Assert.That(passages.Select(p => p.nom).Distinct().Count(), Is.EqualTo(passages.Count), "deux passages portent le même nom");
+            }
+        }
+
+        [Test]
+        public void ChaquePassageTientSousLaMargeDuFondu()
+        {
+            var releves = JouerTout(BancDuHeros.ModelesLivres());
+            var fautes = Fautes(releves);
+            Assert.That(fautes, Is.Empty, "des passages sautent avec les fondus livrés :\n" + string.Join("\n", fautes));
+        }
+
+        [Test]
+        public void UnPassageSecEstVu()
+        {
+            var sec = Object.Instantiate(BancDuHeros.ModelesLivres());
+            try
+            {
+                sec.fonduVersUnGeste = 0;
+                sec.fonduVersLeRepos = 0;
+                var releves = JouerTout(sec);
+                var fautes = Fautes(releves);
+                TestContext.Out.WriteLine(fautes.Count + " passages secs refusés sur " + releves.Count);
+                Assert.That(fautes, Is.Not.Empty, "aucun passage sec n'est refusé : la marge du fondu ne sépare pas un fondu d'une coupure sèche");
+                var noms = releves.Select(r => r.nom).ToList();
+                Assert.That(fautes.All(f => noms.Any(n => f.StartsWith(n + " : "))), Is.True, "une faute ne nomme pas son passage :\n" + string.Join("\n", fautes));
+            }
+            finally
+            {
+                Object.DestroyImmediate(sec);
+            }
+        }
+
+        [Test]
+        public void UneListeDePassagesVideEchoue()
+        {
+            Assert.That(Fautes(new List<(string, SautDePose.Mesure)>()), Has.Count.EqualTo(1));
+            Assert.That(Fautes(null), Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void LeSautDUnPassageSeMesure()
+        {
+            var a = new[] { Quaternion.identity, Quaternion.identity };
+            var b = new[] { Quaternion.Euler(10, 0, 0), Quaternion.identity };
+            var c = new[] { Quaternion.Euler(40, 0, 0), Quaternion.identity };
+            Assert.That(SautDePose.MesurerLePassage(new List<Quaternion[]> { a, b }, 10, 1.5f).fautes, Is.Empty, "un passage de 10° sur une référence de 10° est refusé");
+            Assert.That(SautDePose.MesurerLePassage(new List<Quaternion[]> { a, b, c }, 10, 1.5f).fautes, Has.Count.EqualTo(1), "un tour de 30° en une image passe sous 1,5 fois 10°");
+            Assert.That(SautDePose.MesurerLePassage(new List<Quaternion[]> { a, b }, 0, 1.5f).fautes, Has.Count.EqualTo(1), "une référence nulle juge le passage");
+            Assert.That(SautDePose.MesurerLePassage(new List<Quaternion[]> { a }, 10, 1.5f).fautes, Has.Count.EqualTo(1), "une pose seule juge le passage");
+            Assert.That(SautDePose.MesurerLePassage(new List<Quaternion[]>(), 10, 1.5f).fautes, Has.Count.EqualTo(1), "une suite vide juge le passage");
+        }
+    }
+}

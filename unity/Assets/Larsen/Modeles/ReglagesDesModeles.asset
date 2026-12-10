@@ -17,4 +17,4 @@ MonoBehaviour:
   heros: heros-essai
   fonduVersUnGeste: 0.04
   fonduVersLeRepos: 0.1
-  margeDuFondu: 2
+  margeDuFondu: 1.3
