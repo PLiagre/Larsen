@@ -585,6 +585,7 @@ class PiloteStudio:
                         self.gh.fusion_auto(pr["number"], pr["headRefOid"])
                         self.noter(d.numero, "valide", f"PR #{pr['number']} mise en fusion sur accord propriétaire")
                     else:
+                        self._desarmer(d, pr)
                         self.gh.etiqueter(d.numero, ajouter=("en-cours",), retirer=("en-attente-validation",))
                         self.gh.commenter_pr(
                             pr["number"],
@@ -995,6 +996,7 @@ class PiloteStudio:
         if etat == "rouge":
             rouges = [nom for nom, c in controles_de_la_pr(pr).items() if c["etat"] == "rouge"
                       and (nom in CONTROLES_EXIGES or c["workflow"] in AGREGATS.values())]
+            self._desarmer(demande, pr)
             self.gh.commenter_pr(
                 numero_pr,
                 f"⚠️ **Studio** — la CI est rouge sur la révision validée `{tete[:7]}` "
@@ -1016,6 +1018,15 @@ class PiloteStudio:
         else:
             self.noter(demande.numero, "valide-cto", f"PR #{numero_pr} en attente de fusion (contrôles : {etat})")
         return False
+
+    def _desarmer(self, demande: DemandeAsset, pr: dict) -> None:
+        """Retire la fusion automatique d'une PR dont la révision validée va
+        changer. Armée, elle vaudrait pour ce qui est poussé ensuite : GitHub
+        ferait entrer une révision rejouée ou corrigée dès sa CI verte, avant
+        que le pilote ait dit si le verdict vaut pour elle."""
+        if pr.get("autoMergeRequest"):
+            self.gh.desarmer_fusion(pr["number"])
+            self.noter(demande.numero, "fusion-retiree", f"PR #{pr['number']} : la révision validée va changer")
 
     def _journal_de_la_ci(self, numero_pr: int) -> str:
         """Ce qui fait rougir chaque contrôle de la PR : l'extrait du journal
@@ -1057,7 +1068,7 @@ class PiloteStudio:
         se dit sur l'issue, et au deuxième le CTO tranche. Un git ou un GitHub
         qui ne répond pas n'est pas un échec : le tour suivant réessaie. Rend
         vrai si le passage du PC est parti."""
-        branche, base =demande.branche(self.studio.prefixe_branche), self.projet.branche_base
+        branche, base = demande.branche(self.studio.prefixe_branche), self.projet.branche_base
         devant = sorted(n for n, en_route in self._valides.items() if en_route and n != demande.numero)
         if devant:
             self.noter(demande.numero, "attente-fusion",
@@ -1073,6 +1084,7 @@ class PiloteStudio:
             self.depot.git_code("merge", "--abort", cwd=chemin)
         restants = [f for f in conflits if f not in REGISTRES]
         if not restants:
+            self._desarmer(demande, pr)
             return self._envoyer_au_pc(
                 demande, pr, dernier_dossier_recette(liste, demande, self.studio.dossier_assets),
                 session=derniere_session(liste),

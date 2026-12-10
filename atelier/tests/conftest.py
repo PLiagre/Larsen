@@ -234,6 +234,10 @@ class FauxGitHub(GitHub):
         self.gestes.append(("fusion_auto", numero))
         self.tetes_fusionnees.append(tete)
 
+    def desarmer_fusion(self, numero):
+        self.prs_[numero]["autoMergeRequest"] = None
+        self.gestes.append(("desarmer_fusion", numero))
+
     def fermer_pr(self, numero, commentaire):
         self.prs_[numero]["state"] = "CLOSED"
         self.gestes.append(("fermer_pr", numero))

@@ -1043,6 +1043,47 @@ def test_un_asset_valide_dont_la_pr_est_en_conflit_sort_seul(projet_production, 
     assert not agents.appels, "une remise à jour ne rappelle pas le CTO"
 
 
+def test_une_fusion_armee_est_retiree_quand_la_revision_jugee_va_changer(projet_production, tmp_path):
+    """Une fusion automatique armée vaut pour toute révision poussée ensuite : GitHub ferait entrer
+    la révision rejouée par le PC, la correction de Neon ou la retouche demandée dès sa CI verte,
+    avant que quiconque l'ait jugée. Le pilote la retire avant de laisser changer la révision."""
+    armee = {"mergeMethod": "SQUASH"}
+
+    gh, depot, ps = _studio(projet_production, tmp_path / "conflit", AgentsMixtes(), seul=91)
+    _asset_valide(gh, 91, 94, mergeable="CONFLICTING")["autoMergeRequest"] = dict(armee)
+    depot.conflits_ = list(REGISTRES)
+    ps.tour()
+    noms = gh.noms_des_gestes()
+    assert ("desarmer_fusion", 94) in gh.gestes and noms.index("desarmer_fusion") < noms.index("lancer_workflow")
+    assert gh.pr(94)["autoMergeRequest"] is None
+
+    gh, depot, ps = _studio(projet_production, tmp_path / "rouge", AgentsMixtes(), seul=92)
+    _asset_valide(gh, 92, 95, ci="rouge")["autoMergeRequest"] = dict(armee)
+    gh.table_ci = "tests\tfail\t1m2s\t\toutils : fichier audio illisible\ngitleaks\tpass\t9s\t\t"
+    ps.tour()
+    assert ("desarmer_fusion", 95) in gh.gestes
+    assert studio.marques_studio(gh.pr(95)["comments"])[-1]["etat"] == studio.ECHEC_CONTROLE
+
+    neon = {"conversation_id": "conv-93", "sortie": {"etat": "pret_execution", "resume": "WAV régénéré.",
+                                                      "dossier_recette": "assets/recettes/sfx-93",
+                                                      "execution_pc": True}}
+    gh, depot, ps = _studio(projet_production, tmp_path / "retouche", AgentsMixtes(neon), seul=93)
+    pr = _asset_valide(gh, 93, 96, ci="attente")
+    pr["autoMergeRequest"] = dict(armee)
+    pr["comments"].append({"body": "Le coup manque de grave, refais-le.", "author": {"login": "moi"},
+                           "createdAt": MAINTENANT.isoformat()})
+    ps.tour()
+    noms = gh.noms_des_gestes()
+    assert ("desarmer_fusion", 96) in gh.gestes
+    assert studio.RETOUCHE_DEMANDEE in [m["etat"] for m in studio.marques_studio(gh.pr(96)["comments"])]
+
+    gh, depot, ps = _studio(projet_production, tmp_path / "verte", AgentsMixtes(), seul=97)
+    _asset_valide(gh, 97, 98, ci="attente")["autoMergeRequest"] = dict(armee)
+    ps.tour()
+    assert "desarmer_fusion" not in gh.noms_des_gestes(), "une révision validée qui attend sa CI reste armée"
+    assert gh.pr(98)["autoMergeRequest"] == armee
+
+
 def test_le_verdict_ne_vaut_pour_la_revision_rejouee_que_si_rien_de_juge_n_a_change():
     livree = {"etat": studio.PRET_RELECTURE_CTO, "integre": True}
     verdict, envoi, attente = ({"etat": e} for e in (studio.VALIDE_CTO, studio.ENVOYE, studio.ATTENTE_PC))

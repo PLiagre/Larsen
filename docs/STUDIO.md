@@ -97,6 +97,11 @@ intégré avant fusion :
    - *la CI est rouge* : la PR n'est pas fusionnée, et l'asset revient à Neon
      avec le journal du contrôle en échec.
 
+   Une fusion déjà armée est retirée avant que la révision jugée change (le
+   renvoi au PC, la correction d'une CI rouge, une retouche demandée) :
+   GitHub ferait sinon entrer la nouvelle révision dès sa CI verte, sans que
+   personne l'ait jugée. Elle est réarmée sur le verdict qui vaut pour elle.
+
    Un asset validé ne compte plus dans `en_attente_max` : il n'empêche pas
    l'audit d'ouvrir la suite.
 5. **Boucle de correction automatique et priorité au propriétaire** — après un
