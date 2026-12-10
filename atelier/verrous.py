@@ -1,6 +1,6 @@
 """Les verrous que partagent les tours du pilote qui tournent en même temps.
 
-Le cron lance un tour toutes les deux minutes, qu'un autre tourne encore ou
+Le cron lance un tour presque chaque minute, qu'un autre tourne encore ou
 non : plusieurs lots avancent donc en même temps, chacun dans son worktree,
 et chaque tour n'invoque toujours qu'un agent. Ce qui ne doit se faire
 qu'une fois se tient par un verrou de fichier, que le système rend seul
@@ -20,7 +20,7 @@ quand le processus meurt. Les passages du PC, quand il mène plusieurs lots
 - `outil-<outil>-<i>` : les places d'un outil, jusqu'à son plafond
   d'agents simultanés ;
 - `tour-<i>` : les places des tours eux-mêmes. Si GitHub ne répond plus,
-  les tours ne s'empilent pas toutes les deux minutes.
+  les tours ne s'empilent pas de minute en minute.
 
 Les fichiers vivent dans `ATELIER_VERROUS` (`~/.atelier/verrous`), à côté
 de ceux des crons : `atelier-boucle etat` les montre en vol.

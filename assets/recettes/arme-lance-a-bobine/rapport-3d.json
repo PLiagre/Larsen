@@ -1,0 +1,64 @@
+{
+  "triangles": 2508,
+  "sommets": 1420,
+  "maillages": 1,
+  "dimensions_m": [
+    0.296,
+    0.1994,
+    1.15
+  ],
+  "pivot_z_min_m": 0.0,
+  "uv_present": true,
+  "materiaux": [
+    {
+      "nom": "Mat_Lance_AcierGivre",
+      "couleur_rgb": [
+        0.46,
+        0.53,
+        0.62
+      ]
+    },
+    {
+      "nom": "Mat_Lance_BoisDeFrene",
+      "couleur_rgb": [
+        0.175,
+        0.165,
+        0.155
+      ]
+    },
+    {
+      "nom": "Mat_Lance_CuirAnthracite",
+      "couleur_rgb": [
+        0.095,
+        0.105,
+        0.125
+      ]
+    },
+    {
+      "nom": "Mat_Lance_FerForge",
+      "couleur_rgb": [
+        0.215,
+        0.248,
+        0.298
+      ]
+    },
+    {
+      "nom": "Mat_Lance_FerSombre",
+      "couleur_rgb": [
+        0.125,
+        0.145,
+        0.18
+      ]
+    },
+    {
+      "nom": "Mat_Lance_RunesGlacier",
+      "couleur_rgb": [
+        0.3,
+        0.62,
+        1.0
+      ]
+    }
+  ],
+  "os": 0,
+  "animations": []
+}

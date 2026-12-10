@@ -1,7 +1,7 @@
 """Pipeline audio pour les effets sonores (SFX) et les pistes musicales.
 
 Fournit quatre briques déterministes sans outil externe payant :
-- synthèse procédurale 0 € (recette JSON ou presets de combat viking-électro) ;
+- synthèse procédurale 0 € (recette JSON ou presets de combat) ;
 - post-traitement (48 kHz, découpe des silences, fondu anti-clic, normalisation
   crête, variations subtiles de hauteur/timbre) ;
 - contrôle qualité (fréquence, durée, silence, écrêtage, clic aux bornes) ;
@@ -22,7 +22,7 @@ import soundfile as sf
 
 from .reglages import ReglagesAssets, charger
 
-# Presets 0 € couvrant les sons essentiels d'un action roguelite musical.
+# Presets 0 € couvrant les sons essentiels du combat.
 PRESETS_SFX: dict[str, dict] = {
     "impact": {
         "duree_s": 0.28,
@@ -156,7 +156,7 @@ def synthetiser_sfx(recette: dict, *, frequence: int = 48000, graine: int = 42,
 
 def synthetiser_boucle_musicale(bpm: float, mesures: int = 8, *, frequence: int = 48000,
                                 graine: int = 7) -> np.ndarray:
-    """Fabrique une boucle viking-électro de référence à tempo mathématiquement
+    """Fabrique une boucle de référence à tempo mathématiquement
     constant (grosse caisse sur chaque temps, caisse claire sur 2/4, basse
     darksynth), compatible avec `outils/decouper.py` (dérive ≈ 0 ms)."""
     if bpm <= 0 or mesures < 1:

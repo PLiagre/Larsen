@@ -1,0 +1,70 @@
+{
+  "id": "sfx-ultime",
+  "categorie": "son",
+  "slot": "sfx:ultime",
+  "fournisseur": "synthese",
+  "sortie": "unity/Assets/Larsen/Assets/son/combat",
+  "variations": 4,
+  "duree_s": 0.76,
+  "prompt": "SFX de déclenchement de l'ultime de Larsen : onde de choc circulaire viking-électro (rayon 6 m) à la croisée d'un cor de guerre grave saturé et d'un claquement d'ampli à lampes. Attaque percussive franche au départ de l'élan (claquement d'ampli filtré à 3 200 Hz et frappe de tambour de guerre 145 Hz vers 42 Hz), suivie d'une chute de basse darksynth associant sinus grave (110 Hz vers 52 Hz, ancré sur frequenceDeLUltime) et dents de scie saturées légèrement désaccordées (111,5 Hz vers 52,5 Hz), d'une quinte harmonique métallique (triangle et léger mordant carré 165 Hz vers 110 Hz) et d'un souffle grave filtré à 1 200 Hz évoquant la propagation de l'onde au sol. Puissant, épique et lisible sans noyer la pulsation des quatre couches musicales, synthétisé procéduralement à 0 € en 4 variations mono 48 kHz PCM 16 bits.",
+  "recette_audio": {
+    "duree_s": 0.76,
+    "graine": 96,
+    "couches": [
+      {
+        "forme": "noise",
+        "filtre_hz": 3200.0,
+        "gain": 0.52,
+        "attaque_ms": 1.0,
+        "declin_ms": 42.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 145.0,
+        "freq_fin": 42.0,
+        "gain": 0.5,
+        "attaque_ms": 1.5,
+        "declin_ms": 120.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 110.0,
+        "freq_fin": 52.0,
+        "gain": 0.66,
+        "attaque_ms": 6.0,
+        "declin_ms": 680.0
+      },
+      {
+        "forme": "saw",
+        "freq_debut": 111.5,
+        "freq_fin": 52.5,
+        "gain": 0.42,
+        "attaque_ms": 10.0,
+        "declin_ms": 650.0
+      },
+      {
+        "forme": "triangle",
+        "freq_debut": 165.0,
+        "freq_fin": 110.0,
+        "gain": 0.44,
+        "attaque_ms": 8.0,
+        "declin_ms": 590.0
+      },
+      {
+        "forme": "square",
+        "freq_debut": 165.0,
+        "freq_fin": 110.0,
+        "gain": 0.14,
+        "attaque_ms": 4.0,
+        "declin_ms": 170.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 1200.0,
+        "gain": 0.55,
+        "attaque_ms": 18.0,
+        "declin_ms": 460.0
+      }
+    ]
+  }
+}

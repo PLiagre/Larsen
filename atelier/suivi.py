@@ -421,7 +421,10 @@ def _jours_entre(debut: date, fin: date) -> int:
 
 def calculer_avancement(roadmap: Roadmap, aujourd_hui: date) -> Avancement:
     """Calcule l'avancement fonctionnel et le positionnement dans le temps par
-    rapport aux durées visées par la feuille de route."""
+    rapport aux durées visées par la feuille de route. Un retard ne se dit que
+    si une étape est notée en cours avec sa date de début ; sans elle, le
+    rythme se déclare non calculé plutôt que de compter des jours qui ne sont
+    à aucune étape."""
     jour_projet = max(1, (aujourd_hui - roadmap.debut_projet).days + 1) if aujourd_hui >= roadmap.debut_projet else 0
     etapes_calc: list[AvancementEtape] = []
     prevu_accompli_min = 0.0
@@ -489,6 +492,12 @@ def calculer_avancement(roadmap: Roadmap, aujourd_hui: date) -> Avancement:
     accompli_min = round(prevu_accompli_min)
     accompli_max = round(prevu_accompli_max)
     borne_dans_les_temps = prevu_au_stade_max or roadmap.etapes[0].duree_max_jours
+    # Les jours qui passent ne se comptent contre le temps visé que s'ils sont à une étape : celle que la
+    # feuille de route note en cours, avec sa date de début. Sinon le rythme se déclare non calculé.
+    en_cours_datee = any(e.statut == "en_cours" and e.debut is not None for e in roadmap.etapes)
+    reste_a_jouer = any(e.statut in ("a_venir", "en_cours") for e in roadmap.etapes)
+    fins = [fin for fin in ((e.valide_le or e.jouable_le) for e in roadmap.etapes if e.statut in ("valide", "a_valider"))
+            if fin is not None]
     if jour_projet == 0:
         statut_cal = "Pas encore démarré"
         detail_cal = f"Départ prévu le {roadmap.debut_projet:%d/%m/%Y}."
@@ -499,6 +508,10 @@ def calculer_avancement(roadmap: Roadmap, aujourd_hui: date) -> Avancement:
         statut_cal = f"En avance d'environ {plage}"
         detail_cal = (f"Ce qui est déjà jouable correspondait à {duree_en_clair(accompli_min, accompli_max)} "
                       f"sur la feuille de route, réalisé en {jour_projet} jour" + ("s" if jour_projet > 1 else "") + ".")
+    elif reste_a_jouer and not en_cours_datee:
+        statut_cal = "Rythme non calculé"
+        detail_cal = ("Aucune étape n'est notée en cours" + (f" depuis le {max(fins):%d/%m/%Y}" if fins else "")
+                      + " : les jours écoulés ne se comptent contre aucun temps visé.")
     elif jour_projet <= borne_dans_les_temps:
         statut_cal = "Dans les temps"
         detail_cal = f"Jour {jour_projet} sur une feuille de route de {duree_en_clair(d_tot_min, d_tot_max)}."
@@ -855,11 +868,11 @@ def rendre_choix_cto(choix: list[ChoixCTO], *, compact: bool = False) -> str:
         lignes = [f"- **{c.theme}** — {c.decision}" for c in a_valider]
         if reportes:
             lignes += [f"- **Reporté** — {c.decision}" for c in reportes]
-        return "\n".join(lignes) or "Aucun choix en attente de validation."
+        return "\n".join(lignes) or "Aucun choix du CTO à revoir."
 
     lignes: list[str] = []
     if a_valider:
-        lignes += ["### Choix à valider en jouant", ""]
+        lignes += ["### Choix à revoir en jouant", ""]
         themes = list(dict.fromkeys(c.theme for c in a_valider))
         for theme in themes:
             lignes.append(f"#### {theme}")

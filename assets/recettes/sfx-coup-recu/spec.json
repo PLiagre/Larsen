@@ -1,0 +1,47 @@
+{
+  "id": "sfx-coup-recu",
+  "categorie": "son",
+  "slot": "sfx:coup_recu",
+  "fournisseur": "synthese",
+  "sortie": "unity/Assets/Larsen/Assets/son/coup-recu",
+  "variations": 4,
+  "duree_s": 0.29,
+  "prompt": "Effet sonore de coup reçu par le héros dans Larsen (action roguelite musical viking-électro) : choc sourd et viscéral de ferraille nordique encaissant un coup sur cuir et acier rouillé. Combinaison de quatre couches procédurales — assise sub-impact descendante (sinusoïde 128 Hz → 38 Hz), grain métallique grave-médium sec (dent de scie 190 Hz → 75 Hz, déclin court 110 ms), brève chute d'énergie synthétique sombre (triangle 245 Hz → 82 Hz) et attaque sèche granuleuse de choc d'armure (bruit filtré passe-bas à 1100 Hz, attaque 1,5 ms). Nettement plus sombre et lourd que sfx:impact afin que le joueur distingue à l'oreille la perte de vie et la chute de 8 points de combo sans masquer les annonces ennemies. Synthèse procédurale locale 0 € sans IA générative, 4 variations WAV mono 48 kHz PCM 16 bits.",
+  "recette_audio": {
+    "duree_s": 0.29,
+    "graine": 91,
+    "couches": [
+      {
+        "forme": "sine",
+        "freq_debut": 128.0,
+        "freq_fin": 38.0,
+        "gain": 0.85,
+        "attaque_ms": 2.0,
+        "declin_ms": 225.0
+      },
+      {
+        "forme": "saw",
+        "freq_debut": 190.0,
+        "freq_fin": 75.0,
+        "gain": 0.36,
+        "attaque_ms": 2.0,
+        "declin_ms": 110.0
+      },
+      {
+        "forme": "triangle",
+        "freq_debut": 245.0,
+        "freq_fin": 82.0,
+        "gain": 0.22,
+        "attaque_ms": 5.0,
+        "declin_ms": 160.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 1100.0,
+        "gain": 0.58,
+        "attaque_ms": 1.5,
+        "declin_ms": 75.0
+      }
+    ]
+  }
+}

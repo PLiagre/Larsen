@@ -55,8 +55,9 @@ construit. Le détail : [docs/WORKFLOW.md](docs/WORKFLOW.md).
 - Les rôles, leurs modèles et leurs délais : `python3 -m atelier agents`.
   Changer un rôle de modèle, c'est changer une ligne de
   [`atelier.toml`](atelier.toml).
-- **La chaîne secondaire (Studio)** crée les assets (3D, animations, sons,
-  musique) en parallèle du code, dirigée par **Gemini 4 Neon**
+- **La chaîne secondaire (Studio)** crée les assets de la tranche (modèles
+  3D, animations, sons du combat ; pas la musique, que le propriétaire
+  produit) en parallèle du code, dirigée par **Gemini 4 Neon**
   (`antigravity/gemini-4-neon@xhigh`) sur issues `asset` et PR `asset/...`,
   importés automatiquement dans Unity (`CatalogueDesAssetsStudio.asset`) et
   validés par le **CTO (Fable)** sur les aperçus et captures en jeu avant

@@ -13,6 +13,10 @@ namespace Larsen
 
         public bool EnCours => temps < duree;
         public Vector2 Decalage { get; private set; }
+        // L'amplitude, la durée et la fréquence du dernier tremblement déclenché ; 0 avant le premier.
+        public float Amplitude => amplitude;
+        public float Duree => duree;
+        public float Frequence => frequence;
 
         public void Declencher(float amplitude, float duree, float frequence)
         {
