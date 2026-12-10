@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b31680dce4c7d44a8a636caa1fefb06, type: 3}
+  m_Name: CorpsDuHeros
+  m_EditorClassIdentifier: 
+  nom: heros-essai
+  corps: {fileID: 919132149155446097, guid: 03a70f39cdf6c944ea20261f24d41e62, type: 3}
+  gestes:
+  - geste: repos
+    animation: {fileID: -623603649343465320, guid: d99a164a3e389ed46ad215169bdf3906, type: 3}
+  - geste: course
+    animation: {fileID: -623603649343465320, guid: 35ef669a8cd19124c88d315cfa8e156a, type: 3}
+  - geste: attaque
+    animation: {fileID: -623603649343465320, guid: 713cf11255eb35745af89c45fbe62add, type: 3}
+  - geste: speciale
+    animation: {fileID: -623603649343465320, guid: 8be7f3d02cf61244d93bf1378158b22d, type: 3}
+  - geste: ultime
+    animation: {fileID: -623603649343465320, guid: 6f084f0174707ea4db19c49cd85396c4, type: 3}
+  - geste: dash
+    animation: {fileID: -623603649343465320, guid: b1a0419d3eb824047ab582e8c1f47635, type: 3}
+  - geste: parade
+    animation: {fileID: -623603649343465320, guid: f182a9c5b012d5e4da5b010deaad5425, type: 3}
+  - geste: coup-recu
+    animation: {fileID: -623603649343465320, guid: 72016cdc99c6d764aafe99c954c2c91e, type: 3}
+  - geste: chute
+    animation: {fileID: -623603649343465320, guid: e2ce2e4f2bd9f6f4f99910b9b174ff7f, type: 3}
+  calage: {fileID: 4900000, guid: 26133fcc11083594eb78f24bced20024, type: 3}

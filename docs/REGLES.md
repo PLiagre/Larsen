@@ -2515,7 +2515,45 @@ et un test garde ce tableau égal à l'asset.
 | cadence de la mesure | `imagesParSecondeDeLaMesure` | 60 images par seconde |
 
 Le même asset porte aussi `heros`, le nom du dossier du héros (« Les gestes d'un
-héros ») : un texte, qui n'est pas dans ce tableau.
+héros ») : un texte, qui n'est pas dans ce tableau ; et les fondus du héros, dans
+celui de « Le héros sur son squelette ».
+
+### Le héros sur son squelette
+
+Le héros mène son squelette par ses neuf gestes. Ces chiffres vivent dans
+`unity/Assets/Larsen/Modeles/ReglagesDesModeles.asset`, et un test garde ce
+tableau égal à l'asset. Ce sont des chiffres de départ, à revoir manette en
+main.
+
+| réglage | champ | valeur |
+|---|---|---|
+| fondu vers une action | `fonduVersUnGeste` | 0,04 s |
+| fondu vers le repos ou la course | `fonduVersLeRepos` | 0,1 s |
+| marge du saut de pose d'un fondu | `margeDuFondu` | 2 fois la référence |
+
+- **Les fondus.** Passer d'un geste à un autre est un fondu qui commence à
+  l'image de la pression : `fonduVersUnGeste` vers une action (l'attaque, la
+  spéciale, l'ultime, le dash, la parade, le coup reçu, la chute),
+  `fonduVersLeRepos` vers le repos ou la course. Le fondu ne retarde rien :
+  l'automate a déjà changé d'état, et les fenêtres de coup ne bougent pas.
+- **Sans saut de pose.** Pendant un passage, aucun os ne tourne en une image de
+  plus que `margeDuFondu` fois la référence. La référence est le plus grand
+  écart entre deux images voisines des deux animations, lu à
+  `imagesParSecondeDeLaMesure`.
+- **Le corps.** Le héros porte le dossier que nomme `heros`. L'éditeur en remplit
+  `unity/Assets/Larsen/Modeles/CorpsDuHeros.asset` (`CorpsDuHerosAuBuild`) : le
+  nom du dossier, son corps, l'animation de chacun des neuf gestes et son calage,
+  chacun de son fichier. L'asset ne s'écrit pas à la main ; il se remplit avant
+  chaque build, après chaque import sous `Modeles/`, et par la commande :
+
+  ```powershell
+  & $unity -batchmode -projectPath unity -executeMethod Larsen.CorpsDuHerosAuBuild.Commande -logFile $journal
+  ```
+
+  qui sort 0 si le corps est sans faute, 1 sinon. Un corps sans nom, sans corps
+  à squelette humanoïde, privé d'un geste ou de son calage, ou dont le calage est
+  faux (« Les gestes d'un héros »), fait échouer le build. Changer `heros`
+  change donc le corps du build, sans code.
 
 ### La cadence des modèles
 
@@ -2562,14 +2600,19 @@ l'affichage de performance ouvert.
     `heros-guerrier.fbx` est refusé, « aucun squelette ». Un squelette privé
     d'un os exigé est refusé et l'os est nommé. Une copie du témoin sans
     provenance est refusée. Le témoin est accepté. Tout dossier de `Modeles/`
-    passe, et aucune scène du build ne dépend de `Modeles/` ;
+    passe, et aucune scène du build ne dépend de `Modeles/`. Le corps du héros
+    porte le dossier nommé par `heros`, ses neuf gestes et son calage, chacun de
+    son fichier ; un corps resté sur un autre dossier, privé d'un geste ou de son
+    calage, est vu ; le remplir quand il est à jour ne réécrit rien ;
   - `RenduAContoursTests` : le tableau du rendu, la couleur du danger,
     l'éclair blanc. La photo d'une sphère en deux tons et un contour, qu'un
     rendu Lit ou un contour d'épaisseur nulle ne tiennent pas. Chaque rendu d'un
     modèle accepté porte la matière à contours ;
   - `AnimationDuModeleTests` : deux instants, deux poses. La même pose à 30, 60
     et 144 images par seconde. Le saut de la boucle du témoin sous sa marge, et
-    une boucle tronquée vue ;
+    une boucle tronquée vue. Les tableaux « Le saut de pose » et « Le héros sur
+    son squelette » égaux à l'asset, une case changée dans l'un ou l'autre vue ;
+    un fondu nul, une marge du fondu sous 1 dits ;
   - `CadenceDesModelesTests` : le nombre de corps lu dans les salles, et le
     jugement des durées d'images.
 - Le relevé du contrôle (`Larsen.ControleDesModeles.Controler`) et celui de la

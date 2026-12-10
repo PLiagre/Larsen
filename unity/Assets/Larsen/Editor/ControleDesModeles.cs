@@ -19,7 +19,7 @@ namespace Larsen
     //   - si une animation ne porte pas l'avatar de son corps ;
     //   - si un rendu ne porte pas la matière à contours.
     // Le dossier que `ReglagesDesModeles.heros` nomme porte en plus les gestes d'un héros ; il est refusé :
-    //   - s'il lui manque un des neuf gestes (`GESTES_DU_HEROS`), chacun nommé ;
+    //   - s'il lui manque un des neuf gestes (`CalageDesGestes.GESTES_DU_HEROS`), chacun nommé ;
     //   - sans calage (`calage.txt`), si le calage ne dit pas chaque geste, si `repos` et `course` n'y bouclent pas (et
     //     eux seuls), si `course` n'a pas ses mètres par cycle, si `attaque`, `speciale` et `ultime` n'ont pas leur coup
     //     ou `parade` sa garde (et eux seuls), si un repère sort de son animation, ou si une fin ne vient pas après son
@@ -34,45 +34,12 @@ namespace Larsen
     public static class ControleDesModeles
     {
         public const string FICHIER_DE_PROVENANCE = "provenance.txt";
-        public const string FICHIER_DE_CALAGE = "calage.txt";
         public const string CHEMIN_DES_REGLAGES = ImportDesModeles.DOSSIER + "/ReglagesDesModeles.asset";
         public const string HEROS_ACTUEL = "Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx";
         public const string AUCUN_SQUELETTE = "aucun squelette";
-        // Les gestes d'un héros, dans l'ordre de la règle ; ceux qui bouclent, ceux qui ont un coup, celui qui a une garde,
-        // celui qui a ses mètres par cycle.
-        public static readonly string[] GESTES_DU_HEROS = { "repos", "course", "attaque", "speciale", "ultime", "dash", "parade", "coup-recu", "chute" };
-        public static readonly string[] GESTES_EN_BOUCLE = { "repos", "course" };
-        public static readonly string[] GESTES_A_COUP = { "attaque", "speciale", "ultime" };
-        public const string GESTE_A_GARDE = "parade";
-        public const string GESTE_A_CYCLE = "course";
-        public const string COUP = "coup";
-        public const string GARDE = "garde";
-        // L'écart toléré entre un repère et le bout de son animation, en secondes.
-        const float TOLERANCE_DU_REPERE_S = 1e-3f;
         static readonly string[] CLES_DE_PROVENANCE = { "outil", "formule", "date" };
         static readonly Regex LIGNE_DE_PROVENANCE = new Regex(@"^\s*([^:#]+?)\s*:\s*(.*?)\s*$");
         static readonly Regex NOM_DE_GESTE = new Regex(@"^[a-z0-9][a-z0-9_-]*$");
-        static readonly Regex PARTIE_CYCLE = new Regex(@"^cycle\s+(\S+)\s*m$");
-        static readonly Regex PARTIE_REPERE = new Regex(@"^(coup|garde)\s+(\S+)\s+(\S+)$");
-
-        // Ce que le calage dit d'un geste ; -1 veut dire « non dit ».
-        public sealed class CalageDUnGeste
-        {
-            public string geste;
-            public bool boucle;
-            public float cycle = -1;
-            // « coup », « garde », ou nul sans repère.
-            public string repere;
-            public float debut = -1;
-            public float fin = -1;
-        }
-
-        // Un calage lu : ses gestes, et les fautes de forme de son texte.
-        public sealed class Calage
-        {
-            public Dictionary<string, CalageDUnGeste> gestes = new Dictionary<string, CalageDUnGeste>();
-            public List<string> fautes = new List<string>();
-        }
 
         public sealed class Verdict
         {
@@ -125,97 +92,8 @@ namespace Larsen
         public static List<string> FautesDesGestes(string nom, IEnumerable<string> fichiers)
         {
             var presents = new HashSet<string>(fichiers, StringComparer.OrdinalIgnoreCase);
-            var manquants = GESTES_DU_HEROS.Where(g => !presents.Contains(nom + "@" + g + ".fbx")).ToList();
+            var manquants = CalageDesGestes.GESTES_DU_HEROS.Where(g => !presents.Contains(nom + "@" + g + ".fbx")).ToList();
             return manquants.Count == 0 ? new List<string>() : new List<string> { "il manque les gestes du héros : " + string.Join(", ", manquants) };
-        }
-
-        // Le calage écrit dans `texte` : une ligne « geste : valeur » par geste, `#` ouvre un commentaire. La valeur dit
-        // « boucle » ou « une fois », puis, séparés par « ; », « cycle <mètres> m », « coup <début> <fin> » ou
-        // « garde <levée> <relâchée> » (en secondes de l'animation, la virgule ou le point pour les décimales).
-        public static Calage LireLeCalage(string texte)
-        {
-            var calage = new Calage();
-            foreach (var brute in (texte ?? "").Split('\n'))
-            {
-                string ligne = brute.Trim();
-                if (ligne.Length == 0 || ligne.StartsWith("#")) continue;
-                var m = LIGNE_DE_PROVENANCE.Match(ligne);
-                if (!m.Success)
-                {
-                    calage.fautes.Add("le calage a une ligne sans « geste : valeur » : « " + ligne + " »");
-                    continue;
-                }
-                var geste = new CalageDUnGeste { geste = m.Groups[1].Value };
-                if (calage.gestes.ContainsKey(geste.geste))
-                {
-                    calage.fautes.Add("le calage dit deux fois « " + geste.geste + " »");
-                    continue;
-                }
-                var parties = m.Groups[2].Value.Split(';').Select(p => p.Trim()).ToList();
-                if (parties[0] == "boucle") geste.boucle = true;
-                else if (parties[0] != "une fois")
-                    calage.fautes.Add("le calage de « " + geste.geste + " » ne dit ni « boucle » ni « une fois » : « " + parties[0] + " »");
-                foreach (var partie in parties.Skip(1))
-                {
-                    var cycle = PARTIE_CYCLE.Match(partie);
-                    var repere = PARTIE_REPERE.Match(partie);
-                    if (cycle.Success && Nombre(cycle.Groups[1].Value, out float metres))
-                        geste.cycle = metres;
-                    else if (repere.Success && geste.repere == null && Nombre(repere.Groups[2].Value, out float debut) && Nombre(repere.Groups[3].Value, out float fin))
-                    {
-                        geste.repere = repere.Groups[1].Value;
-                        geste.debut = debut;
-                        geste.fin = fin;
-                    }
-                    else
-                        calage.fautes.Add("le calage de « " + geste.geste + " » a une partie illisible : « " + partie + " »");
-                }
-                calage.gestes.Add(geste.geste, geste);
-            }
-            return calage;
-        }
-
-        static bool Nombre(string texte, out float valeur) =>
-            float.TryParse(texte.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out valeur) && !float.IsNaN(valeur) && !float.IsInfinity(valeur);
-
-        static string Secondes(float s) => s.ToString("0.###", CultureInfo.InvariantCulture).Replace('.', ',') + " s";
-
-        // Ce que le calage a de faux pour les gestes d'un héros ; `calage` nul veut dire que le fichier manque. `durees` donne
-        // la durée de chaque animation présente, en secondes : un repère d'un geste sans animation n'est pas borné ici, son
-        // fichier manquant est déjà une faute.
-        public static List<string> FautesDuCalage(Calage calage, IDictionary<string, float> durees)
-        {
-            if (calage == null) return new List<string> { "aucun calage (" + FICHIER_DE_CALAGE + ") : les boucles, la course et les repères des coups ne sont pas dits" };
-            var fautes = new List<string>(calage.fautes);
-            foreach (var nom in GESTES_DU_HEROS)
-            {
-                if (!calage.gestes.TryGetValue(nom, out var geste))
-                {
-                    fautes.Add("le calage ne dit rien de « " + nom + " »");
-                    continue;
-                }
-                bool doitBoucler = GESTES_EN_BOUCLE.Contains(nom);
-                if (geste.boucle != doitBoucler)
-                    fautes.Add("« " + nom + " » " + (doitBoucler ? "doit boucler" : "ne boucle pas") + ", le calage dit « " + (geste.boucle ? "boucle" : "une fois") + " »");
-                if (nom == GESTE_A_CYCLE && !(geste.cycle > 0))
-                    fautes.Add("le calage ne dit pas les mètres que « " + nom + " » parcourt en un cycle");
-                string attendu = GESTES_A_COUP.Contains(nom) ? COUP : nom == GESTE_A_GARDE ? GARDE : null;
-                if (geste.repere != attendu)
-                {
-                    fautes.Add(attendu == null
-                        ? "« " + nom + " » n'a pas de repère, le calage lui donne « " + geste.repere + " »"
-                        : "le calage ne dit pas " + (attendu == COUP ? "le coup" : "la garde") + " de « " + nom + " »");
-                    continue;
-                }
-                if (attendu == null) continue;
-                string quoi = (attendu == COUP ? "le coup" : "la garde") + " de « " + nom + " » (" + Secondes(geste.debut) + " à " + Secondes(geste.fin) + ")";
-                if (!(geste.fin > geste.debut))
-                    fautes.Add(quoi + " : la fin ne vient pas après le début");
-                if (durees != null && durees.TryGetValue(nom, out float duree)
-                    && (geste.debut < -TOLERANCE_DU_REPERE_S || geste.fin > duree + TOLERANCE_DU_REPERE_S))
-                    fautes.Add(quoi + " sort de son animation (0 à " + Secondes(duree) + ")");
-            }
-            return fautes;
         }
 
         // Les poses d'une animation lue à `imagesParSeconde` sur `animateur`, de son début jusqu'avant sa fin pour une boucle
@@ -248,9 +126,9 @@ namespace Larsen
             {
                 var animateur = corps.GetComponent<Animator>();
                 if (animateur == null) return new List<string> { "le corps n'a pas d'Animator : ses gestes ne se jouent pas" };
-                foreach (var paire in clips.OrderBy(p => Array.IndexOf(GESTES_DU_HEROS, p.Key)))
+                foreach (var paire in clips.OrderBy(p => Array.IndexOf(CalageDesGestes.GESTES_DU_HEROS, p.Key)))
                 {
-                    bool boucle = GESTES_EN_BOUCLE.Contains(paire.Key);
+                    bool boucle = CalageDesGestes.GESTES_EN_BOUCLE.Contains(paire.Key);
                     var poses = PosesDe(animateur, paire.Value, boucle, reglages.imagesParSecondeDeLaMesure);
                     var mesure = boucle ? SautDePose.Mesurer(poses, reglages.margeDuSautDePose) : SautDePose.MesurerLeMouvement(poses);
                     fautes.AddRange(mesure.fautes.Select(f => "« " + paire.Key + " » : " + f));
@@ -399,7 +277,7 @@ namespace Larsen
             var fautes = FautesDesGestes(nom, fichiers);
             var clips = new Dictionary<string, AnimationClip>();
             var durees = new Dictionary<string, float>();
-            foreach (var geste in GESTES_DU_HEROS)
+            foreach (var geste in CalageDesGestes.GESTES_DU_HEROS)
             {
                 string fichier = fichiers.FirstOrDefault(f => string.Equals(f, nom + "@" + geste + ".fbx", StringComparison.OrdinalIgnoreCase));
                 if (fichier == null) continue;
@@ -413,8 +291,8 @@ namespace Larsen
                 durees[geste] = clip.length;
             }
 
-            string chemin = Path.Combine(dossier, FICHIER_DE_CALAGE);
-            fautes.AddRange(FautesDuCalage(File.Exists(chemin) ? LireLeCalage(File.ReadAllText(chemin)) : null, durees));
+            string chemin = Path.Combine(dossier, CalageDesGestes.FICHIER_DE_CALAGE);
+            fautes.AddRange(CalageDesGestes.FautesDuCalage(File.Exists(chemin) ? CalageDesGestes.LireLeCalage(File.ReadAllText(chemin)) : null, durees));
 
             var reglages = Reglages();
             if (reglages == null || reglages.Fautes().Count > 0)

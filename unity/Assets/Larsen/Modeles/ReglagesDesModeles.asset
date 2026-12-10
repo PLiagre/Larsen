@@ -15,3 +15,6 @@ MonoBehaviour:
   margeDuSautDePose: 1.5
   imagesParSecondeDeLaMesure: 60
   heros: heros-essai
+  fonduVersUnGeste: 0.04
+  fonduVersLeRepos: 0.1
+  margeDuFondu: 2
