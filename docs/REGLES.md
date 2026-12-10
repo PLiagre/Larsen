@@ -551,8 +551,9 @@ gardé hors du build (`ObjetsAGenres.txt`), sur lequel ses tests se jouent :
 
 - Il part de tout état sauf d'un dash : il est refusé pendant un dash. Il n'y a
   pas de recharge.
-- Il coupe l'attaque à toutes ses phases, et l'attaque coupée ne touche plus
-  personne. Il coupe aussi la parade et sa récupération.
+- Il coupe toute attaque à toutes ses phases : l'attaque, la spéciale et
+  l'ultime, élan et coup compris. Le coup coupé ne touche plus personne. Il
+  coupe aussi la parade et sa récupération.
 - Sa direction se fige à la pression : le stick, sinon le regard.
 - Il parcourt sa distance en sa durée : `distanceDuDash` plus l'effet de dash
   porté (« Ce que le héros porte »), figée à la pression, dans la même
@@ -562,8 +563,9 @@ gardé hors du build (`ObjetsAGenres.txt`), sur lequel ses tests se jouent :
 
 **La parade**
 
-- Elle part quand le héros est libre, ou pendant l'attaque, qu'elle coupe à
-  toutes ses phases : l'attaque coupée ne touche plus personne.
+- Elle part quand le héros est libre, ou pendant toute attaque, qu'elle coupe à
+  toutes ses phases : l'attaque, la spéciale et l'ultime, élan et coup compris.
+  Le coup coupé ne touche plus personne.
 - Elle est refusée pendant un dash, pendant la parade et pendant sa
   récupération.
 - Le héros reste planté et bloque pendant la durée de la parade. Vient ensuite
@@ -593,7 +595,7 @@ le garde, case par case, pour chaque arme.
 | parade, ou sa récupération | non | non | oui, la coupe | non | oui, la coupe |
 | élan ou coup de la spéciale | non | non | oui, la coupe | oui, la coupe | oui, la coupe |
 | récupération de la spéciale | oui | non | oui | oui | oui |
-| élan ou coup de l'ultime | non | non | non | non | non |
+| élan ou coup de l'ultime | non | non | oui, le coupe | oui, le coupe | non |
 | récupération de l'ultime | oui | oui | oui | oui | non : il s'est vidé |
 
 Un coup coupé ne touche plus personne.
@@ -624,8 +626,13 @@ Un coup coupé ne touche plus personne.
   dépasse ce qu'il faut (7 crans quand un objet en fait demander 6) rend
   l'ultime prêt ; un objet retiré ne baisse pas la charge, l'ultime attend
   seulement qu'elle atteigne ce qu'il faut de nouveau.
-- Il part de tout état, et coupe ce qu'il interrompt ; pendant son élan et son
-  coup, rien ne part et rien ne le coupe. Un mouvement abrège sa récupération.
+- Il part de tout état, et coupe ce qu'il interrompt. Pendant son élan et son
+  coup, ni l'attaque, ni la spéciale, ni un second ultime ne partent : seuls le
+  dash et la parade le coupent, à l'image de leur pression. L'ultime coupé ne
+  touche plus personne, son onde s'éteint à cette image, et sa charge ne
+  revient pas : il s'est vidé en partant. Le geste qui le coupe charge comme
+  tout geste : un cran s'il est sur le temps. Un mouvement abrège sa
+  récupération.
 - Il touche pendant son coup, chaque cible une fois, tout autour du héros,
   jusqu'à `rayonDeLUltime`.
 - Sa note sonne quand il part (`frequenceDeLUltime`, son partiel, sa durée, son
@@ -697,7 +704,7 @@ chiffre du héros est celui de `ReglagesDuHeros.asset`.**
 
 - Le héros commence avec ses points de vie. Un coup reçu en retire ses dégâts,
   sans descendre sous zéro ; le héros touché s'éclaire en blanc le temps de son
-  éclair, et la caméra tremble comme pour un coup porté.
+  éclair, et la caméra tremble de la ligne du coup reçu (« Les impacts »).
 - **Sous « coups lourds »** (« Les contraintes »), un coup qui retire de la vie
   en retire un point de plus : sur les 5 points du héros, un coup de contact ou
   de tireur en coûte 2 au lieu de 1, un coup de lourd 3 au lieu de 2. Un coup
@@ -739,13 +746,64 @@ les distances, ni le moment où une action part.
 
 **Un coup porté**
 
+- Chaque coup a son poids : l'attaque claque court, la spéciale pèse, l'ultime
+  secoue tout. Chacun rend la ligne d'impact de son tableau (« Les impacts »).
 - Il arrête l'image : le temps du héros ne passe plus. Deux coups de suite ne
-  s'additionnent pas, et une pression acceptée lève l'arrêt.
+  s'additionnent pas, et une pression acceptée lève l'arrêt : aucun impact ne
+  freine une action.
 - Il fait trembler la caméra, sans hasard, jamais au-delà de son amplitude, et
   le tremblement s'éteint jusqu'à zéro.
-- Il allume un éclat blanc atténué au bord du corps touché.
+- Il allume un éclat blanc atténué au bord du premier corps touché.
+- Il rend son impact une fois, à l'image où il touche pour la première fois :
+  un ultime qui touche trois cibles ne s'arrête pas trois fois. Chaque cible
+  touchée compte un coup porté.
+- Le temps ne change rien : un coup hors du temps a la même ligne qu'un coup
+  sur le temps.
 - Le mannequin touché s'éclaire en blanc le temps de son éclair.
 - Aucun de ces effets ne prend la couleur du danger.
+
+**Les impacts.** Chaque coup que le héros porte, bloque, renvoie ou reçoit a sa
+ligne dans `ReglagesDuHeros.asset`. Une case qui dit « aucun » est une valeur
+réglée (`sansArret`, éclat `Aucun`), pas un oubli. Aucun arrêt ne dépasse
+`arretSurImageMaximal` (0,12 s), aucune secousse
+`amplitudeMaximaleDuTremblement` (0,3 m), aucun éclat `tailleMaximaleDesEffets`
+(6 m) : une ligne réglée au-delà est ramenée au plafond. Toutes les secousses
+tournent à `frequenceDuTremblement`. L'éclat est blanc, d'opacité 0,35
+(`Rendu/Eclat.mat`, sous `opaciteMaximaleDesEffets`). Le son part à l'image du
+coup, de la banque du Studio de sa ligne, à son volume et à sa hauteur (1, la
+hauteur enregistrée).
+
+| coup | arrêt sur image | secousse | éclat | son |
+|---|---|---|---|---|
+| l'attaque (`impactDeLAttaque`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1 |
+| la spéciale (`impactDeLaSpeciale`) | 0,09 s | 0,18 m en 0,2 s | 0,9 m, 0,16 s, sur la cible | `impact`, volume 1, hauteur 0,85 |
+| l'ultime (`impactDeLUltime`) | 0,12 s | 0,3 m en 0,3 s | 1,2 m, 0,2 s, sur la cible | `impact`, volume 1, hauteur 0,7 |
+| le coup bloqué (`impactDuCoupBloque`) | 0,03 s | 0,05 m en 0,1 s | 0,4 m, 0,1 s, sur le héros | `parade`, volume 0,8, hauteur 1 |
+| le coup renvoyé (`impactDuCoupRenvoye`) | 0,1 s | 0,2 m en 0,2 s | 0,9 m, 0,16 s, sur l'ennemi | `parade`, volume 1, hauteur 1,2 |
+| le coup reçu (`impactDuCoupRecu`) | aucun | 0,25 m en 0,25 s | aucun : l'éclair blanc | `coup_recu`, volume 1, hauteur 1 |
+
+La banque `coup_recu` est vide aujourd'hui : le coup reçu reste muet, et le
+journal le dit une fois (« STUDIO : banque de sons vide, le coup reste
+muet : coup_recu »).
+
+**Ce que le propriétaire essaie manette en main**, d'un trait, dans le build
+figé, cinq minutes (une sensation ne se prouve pas par une commande) :
+
+- courir en cercle et lâcher le stick : le héros s'arrête net ;
+- enchaîner les coups, puis dasher au milieu de chacun : l'attaque, la
+  spéciale et l'ultime, à leur élan comme à leur coup ;
+- parer en plein élan d'un coup ;
+- charger l'ultime sur le temps, le lancer, et en sortir d'un dash au milieu
+  de son élan : le héros part tout de suite, l'onde s'éteint, l'ultime est
+  dépensé ;
+- frapper le mannequin jusqu'à ne plus y penser : l'attaque claque court, la
+  spéciale pèse, l'ultime secoue tout ;
+- entrer dans le cercle et nettoyer la première salle en bloquant, en
+  renvoyant et en encaissant : le coup bloqué, le coup renvoyé et le coup
+  reçu ne se confondent ni à l'œil ni à l'oreille.
+
+Il dit ce qui claque trop, pas assez, ou freine : chaque chiffre du tableau
+des impacts se retouche en mode direct dans la journée.
 
 **Le mannequin** encaisse sans riposter. Au-dessus de lui est écrit son nom
 (« Mannequin : frappez-le pour essayer vos gestes ») avant le premier coup et
@@ -822,12 +880,9 @@ un test garde ce tableau égal à l'asset.
 | points de vie | `pointsDeVie` | 5 points |
 | durée de l'éclair du héros | `dureeDeLEclairDuHeros` | 0,15 s |
 | délai avant la relance | `delaiAvantLaRelance` | 0,6 s après la chute, avant que l'écran de mort lise le geste qui relance |
-| durée de l'arrêt sur image | `dureeDeLArretSurImage` | 0,07 s |
-| amplitude du tremblement | `amplitudeDuTremblement` | 0,15 m |
-| durée du tremblement | `dureeDuTremblement` | 0,18 s |
-| fréquence du tremblement | `frequenceDuTremblement` | 30 tours/s |
-| taille de l'éclat | `tailleDeLEclat` | 0,6 m |
-| durée de l'éclat | `dureeDeLEclat` | 0,12 s |
+| arrêt sur image maximal | `arretSurImageMaximal` | 0,12 s, plafond de chaque ligne d'impact |
+| amplitude maximale du tremblement | `amplitudeMaximaleDuTremblement` | 0,3 m, plafond de chaque ligne d'impact |
+| fréquence du tremblement | `frequenceDuTremblement` | 30 tours/s, pour toutes les secousses |
 | durée de l'éclair du mannequin | `dureeDeLEclairDuMannequin` | 0,15 s |
 | taille du texte du mannequin | `tailleDuTexteDuMannequin` | 20 points |
 | hauteur du texte du mannequin | `hauteurDuTexteDuMannequin` | 2 m au-dessus de son milieu |
@@ -2463,6 +2518,18 @@ reçoit aucun (« Les ennemis », état suspendu).
 
 « Sur le temps de la frappe » veut dire : jugé sur le temps, et rapporté à ce
 temps-là (« Le jugement du temps »).
+
+**Le retour de la défense.** Un coup bloqué, un coup renvoyé et un coup reçu ne
+se confondent ni à l'œil ni à l'oreille : chacun a sa ligne d'impact
+(« Le héros », « Les impacts »). Bloqué, l'image s'arrête à peine, la caméra
+bouge à peine, et un petit éclat s'allume au bord du héros, du côté de
+l'ennemi. Renvoyé, l'image s'arrête plus longtemps, la caméra secoue plus
+fort, et l'éclat saute au bord de l'ennemi, du côté du héros ; au boss, le
+renvoi ne rend son retour que si le combat le reprend. Reçu, rien ne
+s'arrête : la caméra secoue plus fort que pour les coups du héros, et le
+héros s'éclaire en blanc. Traversé ou évité, le coup ne rend rien. Chaque
+ennemi et le boss annoncent au héros le coup bloqué ou renvoyé
+(`ControleDuHeros.Defendre`).
 
 **Le tempo récompense et ne punit jamais.** Hors du temps, la parade bloque
 toute sa durée et le dash emporte le corps sur toute sa distance. Il leur manque

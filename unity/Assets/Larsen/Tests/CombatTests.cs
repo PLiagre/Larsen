@@ -5,10 +5,15 @@ using UnityEngine;
 namespace Larsen.Tests
 {
     // Le retour d'un coup porté, sans scène : où un coup touche, l'arrêt sur image, le tremblement de la caméra.
-    // Les chiffres viennent du réglage livré du héros.
+    // Les chiffres viennent du réglage livré du héros : l'arrêt et le tremblement sont ceux de la ligne d'impact de
+    // l'attaque, la fréquence celle de toutes les secousses.
     public class CombatTests
     {
         ReglagesDuHeros r;
+
+        float Arret => r.impactDeLAttaque.arret;
+        float Amplitude => r.impactDeLAttaque.amplitudeDeLaSecousse;
+        float DureeDuTremblement => r.impactDeLAttaque.dureeDeLaSecousse;
 
         [SetUp]
         public void Preparer() => r = HerosTests.ReglageLivre();
@@ -69,11 +74,11 @@ namespace Larsen.Tests
         {
             var arret = new ArretSurImage();
             Assert.That(arret.Filtrer(r.dureeDuCoup), Is.EqualTo(r.dureeDuCoup), "sans arrêt, le temps passe");
-            arret.Declencher(r.dureeDeLArretSurImage);
+            arret.Declencher(Arret);
             Assert.That(arret.EnCours, Is.True);
-            Assert.That(arret.Filtrer(r.dureeDeLArretSurImage / 2), Is.EqualTo(0));
-            float reste = arret.Filtrer(r.dureeDeLArretSurImage);
-            Assert.That(reste, Is.EqualTo(r.dureeDeLArretSurImage / 2).Within(1e-6), "ce qui dépasse l'arrêt passe");
+            Assert.That(arret.Filtrer(Arret / 2), Is.EqualTo(0));
+            float reste = arret.Filtrer(Arret);
+            Assert.That(reste, Is.EqualTo(Arret / 2).Within(1e-6), "ce qui dépasse l'arrêt passe");
             Assert.That(arret.EnCours, Is.False);
         }
 
@@ -81,20 +86,20 @@ namespace Larsen.Tests
         public void DeuxArretsDeSuiteNeSEmpilentPas()
         {
             var arret = new ArretSurImage();
-            arret.Declencher(r.dureeDeLArretSurImage);
-            arret.Filtrer(r.dureeDeLArretSurImage / 2);
-            arret.Declencher(r.dureeDeLArretSurImage);
-            arret.Declencher(r.dureeDeLArretSurImage);
-            float retenu = 0, pas = r.dureeDeLArretSurImage / 8;
+            arret.Declencher(Arret);
+            arret.Filtrer(Arret / 2);
+            arret.Declencher(Arret);
+            arret.Declencher(Arret);
+            float retenu = 0, pas = Arret / 8;
             for (int i = 0; i < 24; i++) retenu += pas - arret.Filtrer(pas);
-            Assert.That(retenu, Is.EqualTo(r.dureeDeLArretSurImage).Within(1e-5), "relancé, il dure une fois sa durée");
+            Assert.That(retenu, Is.EqualTo(Arret).Within(1e-5), "relancé, il dure une fois sa durée");
         }
 
         [Test]
         public void UnArretLeveRendLeTempsAussitot()
         {
             var arret = new ArretSurImage();
-            arret.Declencher(r.dureeDeLArretSurImage);
+            arret.Declencher(Arret);
             arret.Lever();
             Assert.That(arret.EnCours, Is.False);
             Assert.That(arret.Filtrer(r.dureeDuCoup), Is.EqualTo(r.dureeDuCoup));
@@ -111,7 +116,7 @@ namespace Larsen.Tests
         public void SansCoupLaCameraNeTremblePas()
         {
             var t = new Tremblement();
-            Assert.That(t.Avancer(r.dureeDuTremblement), Is.EqualTo(Vector2.zero));
+            Assert.That(t.Avancer(DureeDuTremblement), Is.EqualTo(Vector2.zero));
             Assert.That(t.EnCours, Is.False);
         }
 
@@ -119,14 +124,14 @@ namespace Larsen.Tests
         public void LeTremblementResteSousSonAmplitudeEtSEteintASaFin()
         {
             var t = new Tremblement();
-            t.Declencher(r.amplitudeDuTremblement, r.dureeDuTremblement, r.frequenceDuTremblement);
-            var decalages = Echantillon(t, r.dureeDuTremblement, 60);
+            t.Declencher(Amplitude, DureeDuTremblement, r.frequenceDuTremblement);
+            var decalages = Echantillon(t, DureeDuTremblement, 60);
             Assert.That(decalages, Is.Not.Empty);
             float plusGrand = 0;
             foreach (var d in decalages) plusGrand = Mathf.Max(plusGrand, d.magnitude);
             Assert.That(plusGrand, Is.GreaterThan(0), "un tremblement qui ne bouge pas ne se sent pas");
-            Assert.That(plusGrand, Is.LessThanOrEqualTo(r.amplitudeDuTremblement + 1e-6f));
-            Assert.That(t.Avancer(r.dureeDuTremblement / 60), Is.EqualTo(Vector2.zero), "fini, il est éteint");
+            Assert.That(plusGrand, Is.LessThanOrEqualTo(Amplitude + 1e-6f));
+            Assert.That(t.Avancer(DureeDuTremblement / 60), Is.EqualTo(Vector2.zero), "fini, il est éteint");
             Assert.That(t.EnCours, Is.False);
         }
 
@@ -134,10 +139,10 @@ namespace Larsen.Tests
         public void LeTremblementDecroit()
         {
             var t = new Tremblement();
-            t.Declencher(r.amplitudeDuTremblement, r.dureeDuTremblement, r.frequenceDuTremblement);
-            float debut = t.Avancer(r.dureeDuTremblement / 10).magnitude;
-            t.Avancer(r.dureeDuTremblement * 0.7f);
-            float fin = t.Avancer(r.dureeDuTremblement / 10).magnitude;
+            t.Declencher(Amplitude, DureeDuTremblement, r.frequenceDuTremblement);
+            float debut = t.Avancer(DureeDuTremblement / 10).magnitude;
+            t.Avancer(DureeDuTremblement * 0.7f);
+            float fin = t.Avancer(DureeDuTremblement / 10).magnitude;
             Assert.That(fin, Is.LessThan(debut));
         }
 
@@ -146,21 +151,21 @@ namespace Larsen.Tests
         {
             var a = new Tremblement();
             var b = new Tremblement();
-            a.Declencher(r.amplitudeDuTremblement, r.dureeDuTremblement, r.frequenceDuTremblement);
-            b.Declencher(r.amplitudeDuTremblement, r.dureeDuTremblement, r.frequenceDuTremblement);
-            Assert.That(Echantillon(a, r.dureeDuTremblement, 20), Is.EqualTo(Echantillon(b, r.dureeDuTremblement, 20)));
+            a.Declencher(Amplitude, DureeDuTremblement, r.frequenceDuTremblement);
+            b.Declencher(Amplitude, DureeDuTremblement, r.frequenceDuTremblement);
+            Assert.That(Echantillon(a, DureeDuTremblement, 20), Is.EqualTo(Echantillon(b, DureeDuTremblement, 20)));
         }
 
         [Test]
         public void UnTremblementRelanceRepartDeSonAmplitude()
         {
             var t = new Tremblement();
-            t.Declencher(r.amplitudeDuTremblement, r.dureeDuTremblement, r.frequenceDuTremblement);
-            t.Avancer(r.dureeDuTremblement * 0.9f);
-            t.Declencher(r.amplitudeDuTremblement, r.dureeDuTremblement, r.frequenceDuTremblement);
-            float apres = t.Avancer(r.dureeDuTremblement / 100).magnitude;
-            Assert.That(apres, Is.GreaterThan(r.amplitudeDuTremblement / 2));
-            Assert.That(apres, Is.LessThanOrEqualTo(r.amplitudeDuTremblement + 1e-6f), "deux coups ne doublent pas l'amplitude");
+            t.Declencher(Amplitude, DureeDuTremblement, r.frequenceDuTremblement);
+            t.Avancer(DureeDuTremblement * 0.9f);
+            t.Declencher(Amplitude, DureeDuTremblement, r.frequenceDuTremblement);
+            float apres = t.Avancer(DureeDuTremblement / 100).magnitude;
+            Assert.That(apres, Is.GreaterThan(Amplitude / 2));
+            Assert.That(apres, Is.LessThanOrEqualTo(Amplitude + 1e-6f), "deux coups ne doublent pas l'amplitude");
         }
     }
 }

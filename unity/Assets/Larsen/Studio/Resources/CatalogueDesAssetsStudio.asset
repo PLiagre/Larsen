@@ -33,12 +33,38 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 3dd159584c8a8254b966a4d937730a35, type: 3}
     - {fileID: 8300000, guid: 2c7835eba019ebb41874f990bfc0206e, type: 3}
     - {fileID: 8300000, guid: e61a813fd99e1fa479b0f8823dcd78c3, type: 3}
-  - cle: geste_juste
+  - cle: dash
     clips:
-    - {fileID: 8300000, guid: 95ba97998c2e48c44997c2d8d974609b, type: 3}
-    - {fileID: 8300000, guid: 966b1db66b72bfa4596c7075381038f9, type: 3}
-    - {fileID: 8300000, guid: 3f950c77f49b82c4cb1664f956cda642, type: 3}
-    - {fileID: 8300000, guid: 0623a4bfa11a5994a96c2b73d67c66d5, type: 3}
+    - {fileID: 8300000, guid: 512c02aebdc2a274faa1aec690fe1b47, type: 3}
+    - {fileID: 8300000, guid: 3779b597b0db2b349badc5a0a539c973, type: 3}
+    - {fileID: 8300000, guid: 916f32d2eb5131744988137ef2575b3b, type: 3}
+    - {fileID: 8300000, guid: 73d98332c322f914b99afe317ffd1f64, type: 3}
+  - cle: coup_recu
+    clips:
+    - {fileID: 8300000, guid: f5833ce93d25b7143b70b8955ad598bc, type: 3}
+    - {fileID: 8300000, guid: f762ae621188e5743ba68a1871897d30, type: 3}
+    - {fileID: 8300000, guid: f5d64a68bfa013a409e9ab5fee8f1fd2, type: 3}
+    - {fileID: 8300000, guid: a464269cee4a41f4ca6f0ea75ebfc36e, type: 3}
   objets:
   - cle: objet:gilet-de-cuir-brut
     modele: {fileID: 919132149155446097, guid: 36340e640d8399e44960fb46b0d55839, type: 3}
+  - cle: decor:porte-arene
+    modele: {fileID: 919132149155446097, guid: 366047c691d7bed47bbc5976217df35d, type: 3}
+  - cle: arme:hache-du-grand-ampli
+    modele: {fileID: 919132149155446097, guid: c8d436598aae6ca448dd54769284a928, type: 3}
+  - cle: objet:harnois-des-tempetes
+    modele: {fileID: 919132149155446097, guid: 768460e89c678334eb5206c0abab01d6, type: 3}
+  - cle: objet:oeil-du-haut-parleur
+    modele: {fileID: 919132149155446097, guid: d91973d9b3e44e84a8d13692834dbf5e, type: 3}
+  - cle: decor:pilier-ampli
+    modele: {fileID: 919132149155446097, guid: 2dc76911cd87f3546b3c55c2a3a5260e, type: 3}
+  - cle: decor:etal-marchand
+    modele: {fileID: 919132149155446097, guid: c1ac57012ddcd0f43ba42b0bfc2ba65a, type: 3}
+  - cle: arme:lance-a-bobine
+    modele: {fileID: 919132149155446097, guid: 7f9093bc6350e86409e547d78af36f85, type: 3}
+  - cle: objet:broigne-a-fusibles
+    modele: {fileID: 919132149155446097, guid: 91e653417eb626949bd38e960c48e4e1, type: 3}
+  - cle: objet:amulette-a-diode
+    modele: {fileID: 919132149155446097, guid: 550468c3dd4e39e4396f564d96c74221, type: 3}
+  - cle: arme:masse-de-ferraille
+    modele: {fileID: 919132149155446097, guid: 860f76bbf911ae5459ebc297db11fd91, type: 3}

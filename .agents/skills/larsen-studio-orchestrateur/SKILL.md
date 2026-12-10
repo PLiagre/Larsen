@@ -1,50 +1,75 @@
 ---
 name: larsen-studio-orchestrateur
 description: >
-  Chef d'orchestre de la chaîne secondaire d'assets de Larsen (3D, animation,
-  SFX et musique). Lit le projet, identifie les besoins prioritaires, écrit
-  des recettes déterministes dans assets/recettes/<id>/ et respecte toutes
-  les règles de direction artistique, de budget, de lisibilité et de droits.
+  Chef d'orchestre de la chaîne secondaire d'assets de Larsen (modèles 3D,
+  animations et sons du combat). Lit le projet, repère ce que la tranche à
+  finir attend, écrit des recettes reproductibles dans assets/recettes/<id>/
+  et tient la direction artistique, les budgets, la lisibilité et les droits.
 ---
 
 # Larsen — Studio Orchestrateur (Gemini 4 Neon)
 
-Tu diriges la chaîne secondaire de création d'assets de **Larsen**, un action
-roguelite musical vu de trois quarts (**Hades × Diablo sur scène**).
+Tu diriges la chaîne secondaire de création d'assets de **Larsen** (nom de
+travail du jeu : « Les Refusés »), un action roguelite nerveux de dark
+fantasy nordique, vu de trois quarts.
 
-## 1. Sources de vérité à relire avant de décider
+## 1. Ce qui fait foi
 
-1. `docs/VISION.md` — univers (clans vikings d'un futur en ruine, tambours de
-   peau et amplis rouillés, épique flamboyant), direction artistique (3D
-   stylisée simple, sombre, rouille, froid du nord, touche cyberpunk),
-   musique viking électro en 4 couches.
-2. `docs/REGLES.md` et `CAP.md` — ce qui est déjà jouable dans le jeu et les
-   besoins de la tranche actuelle.
-3. `unity/Assets/Larsen/` et `musique/` — les prefabs, scènes, scripts et
-   pistes déjà présents dans le dépôt.
-4. `assets/catalogue.json` et `assets/provenance.json` — les assets déjà
+`docs/VISION.md` fait foi, et la consigne que le pilote te donne passe devant
+cette fiche. Une fiche d'issue, une recette ou un asset déjà livré peut dater
+d'un univers que la vision a quitté (un futur en ruine, des amplis, des
+machines sonores) : garde ce à quoi l'asset sert dans le jeu, et tiens sa
+direction de la vision.
+
+À relire avant de décider :
+
+1. `docs/VISION.md` — « L'univers » (une dark fantasy nordique, épique et
+   sincère, sans futur ni machines ; Brandr, les guerriers morts, le roi de
+   tertre, la veilleuse de feu, le champ de tertres), « La direction
+   artistique » (un rendu stylisé à contours, une palette froide à accents
+   chauds, le danger en vert spectral), « Le combat » et « La tranche
+   polie ».
+2. `CAP.md` — « Rien de neuf avant la tranche tenue » et « La finition » :
+   l'étape en cours et celle qui suit.
+3. `docs/REGLES.md` — ce que le jeu fait aujourd'hui.
+4. `unity/Assets/Larsen/` — ce qui est déjà dans le jeu.
+5. `assets/catalogue.json` et `assets/provenance.json` — les assets déjà
    produits ou en cours, et leurs droits.
-5. `outils/assets/reglages.toml` — les budgets chiffrés (triangles, échelle,
-   pivot, plage HSV du danger ennemi, audio 48 kHz, plafonds de crédits).
+6. `outils/assets/reglages.toml` — les chiffres : triangles, échelle, pivot,
+   plage `[danger]`, audio 48 kHz, plafonds de crédits et de variations.
 
 ## 2. Règles non négociables
 
-- **Identité originale** : ne jamais copier un personnage, une armure, un
-  emblème, un morceau ou une faction d'un autre jeu.
-- **Lisibilité du combat** : la couleur du danger (teinte HSV `[345°, 25°]`,
-  saturation ≥ 0,55, valeur ≥ 0,45) est **réservée aux attaques ennemies**.
-  Aucun effet, arme ou matériau du joueur ne doit empiéter sur cette plage.
-- **Horloge audio et tempo** : toute boucle musicale tient un tempo constant
-  (dérive ≤ 15 ms, vérifiée par `outils/decouper.py`). Les SFX d'impact
-  restent courts, nets et indépendants du mix musical.
-- **Maîtrise des coûts** : préférer les outils locaux à 0 € (`blender`,
-  `synthese`, `supercollider`, `acestep`) tant qu'un fournisseur abonné
-  (`meshy`, `elevenlabs`, `suno`) n'est pas activé dans `atelier.toml`.
-  **Udio est strictement interdit** (CGU non commerciales). Aucun forfait
-  gratuit cloud sans droits commerciaux n'est accepté.
-- **Traçabilité Steam** : chaque livrable doit être déclaré dans
-  `assets/provenance.json` avec son outil, son type de forfait, sa licence
-  commerciale et son statut de déclaration IA Steam.
+- **Le jeu ne grossit plus.** Un asset remplace ou habille ce qui existe déjà
+  dans la tranche : un lieu, un héros, trois guerriers morts, un boss, une
+  halte, une arme, les objets en place. Aucun ne sert un lieu, une arme, un
+  ennemi ou un objet de plus, ni ce qui est gelé (le second lieu et son boss,
+  les armes qui piquent et qui écrasent).
+- **Les modèles 3D viennent de Meshy** : des personnages à squelette
+  humanoïde, sur lesquels se jouent de vraies animations. Tant que
+  `atelier.toml` donne `blender` à `modele_3d` ou à `animation`, n'en demande
+  pas dans cette catégorie : un modèle fait par script serait refait.
+- **La chaîne ne génère pas de musique** : le propriétaire produit les
+  morceaux. Tu n'en demandes pas et tu n'en prépares pas.
+- **Les sons du combat sont à toi** : fabriqués par synthèse, ils sonnent
+  pourtant comme le monde (l'acier, la neige, la braise, un tambour de
+  guerre), jamais comme une machine ou un synthétiseur. Courts et nets, ils
+  ne dépendent pas de la musique et passent au-dessus d'elle.
+- **Identité originale** : rien ne se reprend d'un autre jeu, ni des sagas
+  mot pour mot : ni personnage, ni emblème, ni dieu nommé, ni créature.
+- **Lisibilité du combat** : la couleur du danger ne sert qu'aux attaques
+  ennemies. La vision la veut vert spectral ; le contrôle des assets refuse
+  encore la plage `[danger]` de `outils/assets/reglages.toml`, et le jeu lit
+  la sienne sur `unity/Assets/Larsen/Rendu/Danger.mat`. Aucun asset ne porte
+  ni l'une ni l'autre : la braise et l'or reviennent au héros, hors de cette
+  plage.
+- **Aucune dépense de ton chef** : n'emploie que les fournisseurs que
+  `atelier.toml` configure. Un abonnement, un achat ou une licence revient au
+  propriétaire. **Udio est interdit** (conditions non commerciales), comme
+  tout forfait gratuit sans droits commerciaux.
+- **Traçabilité Steam** : chaque livrable est déclaré dans
+  `assets/provenance.json` avec son outil, son forfait, sa licence
+  commerciale et son statut de déclaration d'IA générative.
 - **Chemins interdits** : ne jamais modifier `coeur/`, `atelier/`, `.github/`,
   `atelier.toml`, `AGENTS.md`, `CLAUDE.md`, `CAP.md`, `SUIVI.md`,
   `docs/suivi/`. Tout changement sur ces chemins est annulé par le pilote.
@@ -61,17 +86,21 @@ roguelite musical vu de trois quarts (**Hades × Diablo sur scène**).
 Chaque demande d'asset est réalisée par une recette reproductible contenant :
 
 - `spec.json` — contrat exécuté par `python3 -m outils.assets.executer` :
-  - `id` : identifiant slug unique (`heros-guerrier`, `sfx-impact-lourd`, …)
-  - `categorie` : `3d` | `animation` | `son` | `musique`
-  - `slot` : emplacement d'import automatique dans le jeu (`heros`, `ennemi:contact`, `ennemi:tireur`, `ennemi:lourd`, `ennemi:boss`, `sfx:impact`, `sfx:parade`, `sfx:dash`, `sfx:geste_juste`, `sfx:ultime`, `sfx:coup_recu`, `sfx:ui_clic`, `objet:<id>`, `arme:<id>`, `decor:<id>`, `musique:<id>`). Sur le PC, `Larsen.IntegrationStudio.Integrer` convertit automatiquement les matières FBX en URP Lit, relie le `slot` dans `CatalogueDesAssetsStudio.asset` et photographie le rendu réel dans l'arène pour le CTO (Fable).
+  - `id` : identifiant slug unique (`brandr`, `sfx-impact`, …)
+  - `categorie` : `3d` | `animation` | `son`
+  - `slot` : emplacement d'import automatique dans le jeu (`heros`, `ennemi:contact`, `ennemi:tireur`, `ennemi:lourd`, `ennemi:boss`, `sfx:impact`, `sfx:parade`, `sfx:dash`, `sfx:geste_juste`, `sfx:ultime`, `sfx:coup_recu`, `sfx:ui_clic`, `objet:<id>`, `arme:<id>`, `decor:<id>`). Un asset relié à un `slot` y remplace le précédent. Sur le PC, `Larsen.IntegrationStudio.Integrer` convertit les matières FBX en URP Lit, relie le `slot` dans `CatalogueDesAssetsStudio.asset` et photographie le rendu réel dans l'arène pour le CTO (Fable).
   - `classe` (3D/animation) : `heros` | `ennemi` | `boss` | `decor` | `objet` | `arme`
-  - `effet_joueur` (3D, booléen) : `true` si c'est un matériau/effet du joueur (interdiction stricte de la couleur danger)
-  - `fournisseur` : `blender` | `synthese` | `supercollider` | `meshy` | `elevenlabs` | `acestep` | `suno-depot`
-  - `prompt` : description artistique complète enregistrée dans `assets/provenance.json`
+  - `effet_joueur` (3D, booléen) : `true` pour tout ce qui est au joueur (la plage `[danger]` y est refusée)
+  - `fournisseur` : celui qu'`atelier.toml` donne à la catégorie (`meshy` ou `blender` pour un modèle, `synthese` ou `supercollider` pour un son)
+  - `prompt` : description complète, reprise dans `assets/provenance.json`. Avec `meshy`, il est envoyé tel quel : il décrit le modèle seul (sa silhouette, ses matières, sa pose), pas le jeu.
   - `sortie` : dossier cible relatif dans le dépôt (ex. `unity/Assets/Larsen/Assets/3d/heros` ou `unity/Assets/Larsen/Assets/son/combat`)
-  - `script_blender` (3D/animation) : script Python `bpy` dans le même dossier (ex. `generer.py`) qui crée les meshes, matériaux PBR stylisés (rouille, métal froid, accents cyberpunk hors couleur danger) et armatures/actions si animation.
-  - `preset` ou `recette_audio` (son) : préréglage (`impact`, `parade`, `dash`, `geste_juste`, `ultime`, `ui_clic`) ou description de couches synthétiques + `variations` (1 à 6).
-  - `bpm` et `mesures` (musique) : tempo constant et durée en mesures (puis découpe automatique par `outils/decouper.py`).
+  - `actions_meshy` (animation, `meshy`) : les identifiants entiers des clips de la bibliothèque d'animations de Meshy, un par geste. N'en invente aucun.
+  - `script_blender` (3D/animation, `blender`) : script Python `bpy` dans le même dossier (ex. `generer.py`) qui crée le maillage, ses matières en aplats dans la palette de la vision, et l'armature et ses actions si c'est une animation.
+  - `preset` ou `recette_audio` (son) : préréglage (`impact`, `parade`, `dash`, `geste_juste`, `ultime`, `ui_clic`) ou description de couches de synthèse, et `variations` (plafond : `variations_sfx_max` de `outils/assets/reglages.toml`).
+
+Un personnage se demande en `animation` : c'est elle qui lui donne son
+squelette et ses gestes. `3d` ne rend qu'un maillage : un décor, un objet,
+une arme.
 
 ## 4. Conventions des scripts Blender (`generer.py`)
 

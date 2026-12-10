@@ -93,7 +93,8 @@ ensuite arrive à son niveau, ou n'entre pas.
 Tout ce qui précédait le premier lot, fait en mode direct. La chaîne a mené
 les paliers 0 à 12 du 29 novembre au 4 décembre 2026.
 
-**Fait.** Le dépôt privé ; la chaîne de Forge copiée puis adaptée, avec ses
+**Fait.** Le dépôt, public depuis le 6 décembre 2026 (privé, sa CI épuisait
+en quatre jours les minutes comptées du compte) ; la chaîne de Forge copiée puis adaptée, avec ses
 tests ; `atelier.toml` ; les règles, la vision, cette feuille de route ; le
 gabarit d'une fiche ; la CI (`tests.yml`, `security.yml`) ; les workflows du
 PC que le pilote appelle (`lot-pc.yml`, `sonde-pc.yml`, `testeur-pc.yml`,
@@ -111,6 +112,7 @@ Sur les machines :
 | le PC | `dotnet` 10 (le SDK 10.0.404, à côté du SDK 8) : un lot `pc` qui touche `coeur/` y joue les tests du cœur | `winget install Microsoft.DotNet.SDK.10`, dans un terminal administrateur |
 | le PC | la tâche planifiée du testeur, `LarsenTesteur` | `pc\Installer_Testeur.cmd` |
 | le PC | la fenêtre des pauses : la chaîne, le studio, le PC, et « tout mettre en pause / tout reprendre » | `pc\Disponibilite.cmd` |
+| GitHub | master protégé : `tests` et `gitleaks` exigés, administrateurs compris, ni force-push ni suppression ; la fusion automatique permise ; l'approbation exigée avant tout workflow venu d'une fourche | Settings → Branches, General et Actions |
 | le dépôt | la chaîne secondaire d'assets (`studio`, Neon `xhigh`, Blender 5.2, synthèse 48 kHz, `asset-pc.yml`, provenance Steam) | [docs/STUDIO.md](docs/STUDIO.md) |
 
 **Reste.**
@@ -119,9 +121,8 @@ Sur les machines :
 |---|---|---|
 | l'abonnement Meshy | les modèles à squelette de la finition en viennent ; la formule payante donne la licence d'usage commercial | propriétaire |
 | l'abonnement Suno | les morceaux en viennent ; seuls les morceaux créés et téléchargés pendant l'abonnement portent les droits d'usage commercial | propriétaire |
-| le Studio tourné vers la finition | il fabrique ses modèles par script, dans l'ancien univers : ses modèles 3D laissent la place à ceux de Meshy, et il garde les sons d'impact. Ses demandes d'assets ouvertes datent de l'ancien univers | mode direct |
+| Meshy branché sur le Studio | les consignes du Studio suivent la vision : il garde les sons du combat, ne demande plus de musique, et plus aucun modèle tant qu'`atelier.toml` le ferait fabriquer par script ([docs/STUDIO.md](docs/STUDIO.md)). Il reste, si c'est la chaîne qui fait tourner Meshy (vision, question ouverte 3), à poser son outil et son jeton sur le PC et à changer `[studio.fournisseurs]`. Ses cinq demandes ouvertes datent de l'ancien univers : le CTO les juge d'après la vision | mode direct, quand l'abonnement est pris |
 | la reprise des chaînes | elles sont en pause depuis le 5 décembre 2026 (`CHAINE_ACTIVE`, `STUDIO_ACTIF`, `PC_ACTIF` à « non ») : elles repartent de `pc\Disponibilite.cmd` quand le propriétaire le veut | propriétaire |
-| la protection de master (`tests` et `gitleaks` exigés) | GitHub la refuse à un dépôt privé sans formule payante : c'est une dépense. Sans elle, le pilote ne fusionne toujours qu'après la CI verte et la relecture, mais rien n'empêche une fusion à la main avant le vert | propriétaire |
 | les runners du PC en service | ils tournent sans mot de passe, donc seulement session ouverte : un PC redémarré sans ouvrir la session ne prend aucun lot. Les passer en service demande le mot de passe Windows du compte | propriétaire, s'il le veut |
 
 ## Ce qui est fait
