@@ -17,8 +17,6 @@ namespace Larsen
         const string VIRGULE = ",";
         // Le format d'un nombre d'effet : au plus deux décimales, aucune inutile.
         const string FORMAT_DU_NOMBRE = "0.##";
-        // Le nombre de points à partir duquel le mot prend son pluriel, comme les couches et les crans.
-        const int POINTS_AU_PLURIEL = 2;
         const string PLURIEL = "s";
         const string FACTEUR = "×";
         const string VIE_DES_ENNEMIS = "vie des ennemis " + FACTEUR;
@@ -40,7 +38,8 @@ namespace Larsen
         public static string Effet(Contrainte contrainte)
         {
             string nombre = contrainte.Valeur.ToString(FORMAT_DU_NOMBRE, CultureInfo.InvariantCulture).Replace(POINT, VIRGULE);
-            string pluriel = contrainte.Valeur >= POINTS_AU_PLURIEL ? PLURIEL : "";
+            // Le mot prend son pluriel à partir de deux points, comme les couches et les crans ; 1,5 reste au singulier.
+            string pluriel = contrainte.Valeur >= 1 + 1 ? PLURIEL : "";
             switch (contrainte.Effet)
             {
                 case EffetDeContrainte.VieDesEnnemis: return VIE_DES_ENNEMIS + nombre;

@@ -55,7 +55,7 @@ namespace Larsen
 
         // La hauteur de la rangée, en unités de la toile : le cadre, l'écart sous lui, puis les rangées du nom.
         public static float Hauteur(ReglagesDuButin butin) =>
-            butin.coteDUneCaseGardee + 2 * butin.epaisseurDuCadreDuChoix + butin.ecartSousLaCaseGardee + butin.rangeesDuNomGarde * butin.hauteurDUneRangeeDuNomGarde;
+            butin.coteDUneCaseGardee + (butin.epaisseurDuCadreDuChoix + butin.epaisseurDuCadreDuChoix) + butin.ecartSousLaCaseGardee + butin.rangeesDuNomGarde * butin.hauteurDUneRangeeDuNomGarde;
 
         // La largeur de `n` places côte à côte, en unités de la toile.
         public static float Largeur(ReglagesDuButin butin, int n) =>
@@ -85,7 +85,7 @@ namespace Larsen
                 return;
             }
             string ligne = string.Format(PHRASE_DU_REPERTOIRE, connus, total);
-            string phrase = objets.Count >= 2 ? string.Format(PHRASE_DU_CHOIX, touchesDuChoix) : "";
+            string phrase = objets.Count > 1 ? string.Format(PHRASE_DU_CHOIX, touchesDuChoix) : "";
             if (Visible && ReferenceEquals(choix, choixMontre) && ligne == repertoireMontre && phrase == touchesMontrees && Memes(objets)) return;
 
             montres.Clear();
@@ -144,7 +144,7 @@ namespace Larsen
         // Une place de plus, au bout de la rangée : son cadre, sa case par-dessus, son nom dessous.
         void AjouterUnePlace()
         {
-            float cadre = butin.coteDUneCaseGardee + 2 * butin.epaisseurDuCadreDuChoix;
+            float cadre = butin.coteDUneCaseGardee + (butin.epaisseurDuCadreDuChoix + butin.epaisseurDuCadreDuChoix);
             var place = new GameObject("Place " + places.Count, typeof(RectTransform)).GetComponent<RectTransform>();
             place.SetParent(bloc, false);
             Ancrer(place, new Vector2(butin.largeurDUnePlaceGardee, Hauteur(butin)), Vector2.zero);
