@@ -154,6 +154,11 @@ Elle ne se change qu'en mode direct. Chaque mécanisme qu'on y ajoute répond
   pas pour la seule révision jugée : avant de laisser changer la révision
   d'un asset validé, le Studio la retire (`github.desarmer_fusion`) et ne la
   réarme que sur un verdict qui vaut pour la nouvelle.
+- **L'audit du Studio n'a pas d'issue** : ce qui le retient (un quota vide,
+  une consigne à laquelle Neon a déjà répondu qu'il n'avait rien à demander)
+  se lit et s'écrit sur la dernière demande d'asset, ouverte ou fermée
+  (`studio.audit_deja_rendu`). Une marque d'audit n'est jamais l'état de
+  l'asset qui la porte (`studio.HORS_ETAT`).
 - **La branche `journal` se pousse après un `fetch`** : sans lui, une image
   publiée entre-temps par l'autre machine fait refuser la poussée.
 - **Windows compte les gestes du testeur comme des entrées** : sans la

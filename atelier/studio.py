@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -58,11 +59,13 @@ ECHEC_CONTROLE = "echec_controle"
 RETOUCHE_DEMANDEE = "retouche_demandee"
 BLOQUE = "bloque"
 DECISION_CTO = "decision_cto"
-# Deux marques posées sur l'issue qui ne disent pas où en est l'asset : un
-# outil dont le quota est vide, et une remise à jour sur la base qui a échoué.
+# Trois marques posées sur l'issue qui ne disent pas où en est l'asset : un
+# outil dont le quota est vide, une remise à jour sur la base qui a échoué, et
+# un audit auquel Neon a répondu qu'il n'avait rien à demander.
 ATTENTE_OUTIL = "attente_outil"
 REMISE_ECHOUEE = "remise_echouee"
-HORS_ETAT = (ATTENTE_OUTIL, REMISE_ECHOUEE)
+AUDIT_SANS_DEMANDE = "audit_sans_demande"
+HORS_ETAT = (ATTENTE_OUTIL, REMISE_ECHOUEE, AUDIT_SANS_DEMANDE)
 # Ce qui a fait refuser une révision sans qu'un contrôle du PC l'ait jugée.
 CAUSE_CI = "ci"
 
@@ -113,6 +116,22 @@ def marques_studio(commentaires: list[dict]) -> list[dict]:
 def attentes_d_outil(commentaires: list[dict]) -> list[dict]:
     """Les attentes de quota dites sur une issue, dans l'ordre."""
     return [m for m in _toutes_les_marques(commentaires) if m.get("etat") == ATTENTE_OUTIL]
+
+
+def audits_sans_demande(commentaires: list[dict]) -> list[dict]:
+    """Les audits auxquels Neon a répondu qu'il n'avait rien à demander, dans l'ordre."""
+    return [m for m in _toutes_les_marques(commentaires) if m.get("etat") == AUDIT_SANS_DEMANDE]
+
+
+def audit_deja_rendu(commentaires: list[dict], empreinte: str, maintenant: datetime) -> bool:
+    """Vrai si Neon a déjà répondu à cette même consigne d'audit qu'il n'avait
+    rien à demander, et que son rappel n'est pas échu : la lui reposer
+    dépenserait son quota pour la même réponse."""
+    for m in audits_sans_demande(commentaires):
+        rappel = _date_iso(m.get("rappel"))
+        if m.get("empreinte") == empreinte and rappel and maintenant < rappel:
+            return True
+    return False
 
 
 def remises_echouees(commentaires_issue: list[dict]) -> int:
@@ -352,6 +371,10 @@ class PiloteStudio:
     # davantage : un quota peut revenir avant l'heure dite.
     ATTENTE_QUOTA = timedelta(hours=1)
     ATTENTE_QUOTA_MAX = timedelta(hours=6)
+    # Le temps sans reposer à Neon une consigne d'audit à laquelle il a répondu
+    # qu'il n'avait rien à demander. Une consigne qui change (un fournisseur,
+    # la file des assets, les fichiers du jeu) lui est posée sans attendre.
+    ATTENTE_AUDIT = timedelta(hours=24)
 
     def __init__(self, projet: Projet, gh: GitHub, depot: Depot, *, journal: Path,
                  executeur_agents: agents_mod.Executeur = agents_mod.executer,
@@ -1255,6 +1278,16 @@ class PiloteStudio:
             fermees=[f"#{d.numero} {d.titre} ({d.categorie(self.studio.categories)})" for d in fermees[-30:]],
             places_libres=places_libres,
         )
+        # L'audit n'a pas d'issue : ce qui le retient se lit sur la dernière
+        # demande d'asset, ouverte ou fermée, et s'y écrit.
+        ancre = max((d.numero for d in (*ouvertes, *fermees)), default=None)
+        empreinte = hashlib.sha256(consigne.encode("utf-8")).hexdigest()[:16]
+        if ancre is not None:
+            issue_ancre = self.gh.issue(ancre)
+            self._relever_les_quotas(issue_ancre)
+            if not self.forcer_audit and audit_deja_rendu(issue_ancre.get("comments") or [], empreinte,
+                                                          self.maintenant()):
+                return False
         res = self._invoquer_neon(
             agents_mod.Appel(
                 role="studio-audit",
@@ -1264,8 +1297,8 @@ class PiloteStudio:
             ),
             self.projet.racine,
             cible="audit",
-            # L'audit n'a pas d'issue : son refus se dit sur le premier asset en cours, relu à chaque tour.
-            issue=min((d.numero for d in ouvertes if d.etat == "en-cours"), default=None),
+            # Son refus de quota se dit sur le premier asset en cours, relu à chaque tour, sinon sur l'ancre.
+            issue=min((d.numero for d in ouvertes if d.etat == "en-cours"), default=ancre),
         )
         if res.attente:
             self.noter("audit", "attente", res.raison)
@@ -1299,5 +1332,16 @@ class PiloteStudio:
             creees += 1
             self.noter(numero, "ouvert", f"{item['titre']} ({cat}, {item.get('machine', 'pc')})")
         if creees == 0:
+            if ancre is not None:
+                rappel = self.maintenant() + self.ATTENTE_AUDIT
+                self.gh.commenter_issue(
+                    ancre,
+                    "🔎 **Studio** — Neon a relu le projet et n'a aucun asset à demander. La même question ne lui "
+                    f"est pas reposée avant le {rappel:%Y-%m-%d à %H:%M} UTC, sauf si le jeu, les fournisseurs ou la "
+                    "file des assets changent d'ici là. Rien n'attend le propriétaire.\n"
+                    + marque_studio(etat=AUDIT_SANS_DEMANDE, empreinte=empreinte,
+                                    quand=self.maintenant().isoformat(timespec="seconds"),
+                                    rappel=rappel.isoformat(timespec="seconds")),
+                )
             self.noter("audit", "ras", str(res.sortie.get("resume") or "aucun nouvel asset à ouvrir"))
         return True

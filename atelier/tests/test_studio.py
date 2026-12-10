@@ -1101,7 +1101,7 @@ def test_les_remises_a_jour_partent_une_a_la_fois(projet_production, tmp_path):
     """Deux PR validées en conflit sur les registres : remises à jour ensemble, la première entrée
     remettrait l'autre en conflit, et son passage au PC serait perdu. La seconde attend que la
     première soit entrée."""
-    agents = AgentsMixtes(dict(RIEN_A_OUVRIR), dict(RIEN_A_OUVRIR))
+    agents = AgentsMixtes(dict(RIEN_A_OUVRIR))
     gh, depot, ps = _studio(projet_production, tmp_path, agents)
     for numero in (91, 92):
         _asset_valide(gh, numero, 900 + numero, mergeable="CONFLICTING")
@@ -1124,7 +1124,8 @@ def test_les_remises_a_jour_partent_une_a_la_fois(projet_production, tmp_path):
     ps.tour()
     assert gh.issue(91)["state"] == "CLOSED" and "livre" in gh.etiquettes(91)
     assert envoyes() == ["91", "92"]
-    assert [a["outil"] for a in agents.appels] == ["antigravity"] * 2, "deux audits, et jamais le CTO"
+    # L'audit du premier tour n'a rien demandé : la même consigne n'est pas reposée au second.
+    assert [a["outil"] for a in agents.appels] == ["antigravity"], "un audit, et jamais le CTO"
 
 
 class GitHubQuiCalcule(FauxGitHub):
@@ -1323,6 +1324,59 @@ def test_un_audit_refuse_pour_quota_n_est_pas_rappele_a_chaque_tour(projet_produ
     assert len(agents.appels) == 2
 
 
+def test_un_audit_sans_demande_n_est_pas_repose_tant_que_rien_n_a_change(projet_production, tmp_path):
+    """Neon n'a rien à demander : la même consigne ne lui est pas reposée à chaque tour. Elle l'est dès
+    qu'elle change (un fournisseur, la file, les fichiers du jeu), et au bout du délai sinon. L'audit n'a
+    pas d'issue : sa réponse se dit sur la dernière demande d'asset, ouverte ou fermée."""
+    horloge = [MAINTENANT]
+    agents = AgentsAgy(dict(RIEN_A_OUVRIR), dict(RIEN_A_OUVRIR), dict(RIEN_A_OUVRIR), dict(RIEN_A_OUVRIR))
+    gh, depot, ps = _studio(projet_production, tmp_path, agents, horloge=horloge)
+    gh.ajouter_issue(39, "SFX plus ancien", etiquettes=("asset", "livre", "son"), etat="CLOSED")
+    gh.ajouter_issue(40, "SFX livré", etiquettes=("asset", "livre", "son"), etat="CLOSED")
+
+    for minutes in (0, 10, 600):
+        horloge[0] = MAINTENANT + timedelta(minutes=minutes)
+        ps.tour()
+    assert len(agents.appels) == 1, "une consigne identique a été reposée à Neon"
+    assert len(studio.audits_sans_demande(gh.issue(40)["comments"])) == 1 and not gh.issue(39)["comments"]
+    assert not studio.marques_studio(gh.issue(40)["comments"]), "la réponse de l'audit passe pour un état de l'asset"
+
+    # La consigne change : Neon est rappelé tout de suite.
+    meshy = _avec_fournisseurs(projet_production, modele_3d="meshy", animation="meshy")
+    _, _, ps_meshy = _studio(meshy, tmp_path, agents, gh=gh, horloge=horloge)
+    ps_meshy.tour()
+    assert len(agents.appels) == 2
+
+    # Un audit demandé à la main passe devant l'attente.
+    _, _, ps_force = _studio(projet_production, tmp_path, agents, gh=gh, horloge=horloge, forcer_audit=True)
+    ps_force.tour()
+    assert len(agents.appels) == 3
+
+    # Rien n'a changé, mais le délai est passé.
+    ps.tour()
+    assert len(agents.appels) == 3
+    horloge[0] += studio.PiloteStudio.ATTENTE_AUDIT + timedelta(minutes=1)
+    ps.tour()
+    assert len(agents.appels) == 4
+
+
+def test_un_audit_refuse_pour_quota_sans_asset_en_cours_n_est_pas_martele(projet_production, tmp_path):
+    """Sans asset en cours, le refus de quota de l'audit se dit sur la dernière demande d'asset, que
+    l'audit relit avant d'appeler."""
+    horloge = [MAINTENANT]
+    agents = AgentsAgy(dict(QUOTA_AGY), dict(RIEN_A_OUVRIR))
+    gh, depot, ps = _studio(projet_production, tmp_path, agents, horloge=horloge)
+    gh.ajouter_issue(40, "SFX livré", etiquettes=("asset", "livre", "son"), etat="CLOSED")
+
+    for minutes in (0, 10, 140):
+        horloge[0] = MAINTENANT + timedelta(minutes=minutes)
+        ps.tour()
+    assert len(agents.appels) == 1 and len(studio.attentes_d_outil(gh.issue(40)["comments"])) == 1
+    horloge[0] = MAINTENANT + timedelta(minutes=151)
+    ps.tour()
+    assert len(agents.appels) == 2
+
+
 def test_le_delai_d_un_quota_se_derive_de_ce_que_dit_l_outil_et_reste_borne():
     defaut, maximum = timedelta(hours=1), timedelta(hours=6)
 
@@ -1357,6 +1411,131 @@ def test_rien_dans_les_consignes_de_neon_ne_fait_attendre_le_proprietaire():
     from atelier import studio_consignes
     note = studio_consignes.SCHEMA_PREPARATION_STUDIO["properties"]["note_proprietaire"]["description"]
     assert "CTO" in note and "propriétaire" not in note
+
+
+# ------------------------------------------- les consignes suivent la vision
+# Ce que la vision a quitté : un futur en ruine, ses machines sonores, sa
+# musique en quatre couches. Une consigne qui le porte encore fait fabriquer
+# des assets que le CTO doit refuser.
+MOTS_DE_L_ANCIEN_UNIVERS = ("viking", "cyberpunk", "électro", "electro", "rouille", "4 couches",
+                            "roguelite musical", "sur scène")
+FICHE_DE_NEON = RACINE / ".agents" / "skills" / "larsen-studio-orchestrateur" / "SKILL.md"
+
+
+def _avec_fournisseurs(projet, **fournisseurs):
+    from dataclasses import replace
+    return replace(projet, studio=replace(projet.studio, fournisseurs={**projet.studio.fournisseurs, **fournisseurs}))
+
+
+def _toutes_les_consignes_du_studio(projet) -> dict[str, str]:
+    from atelier import studio_consignes as sc
+    textes = {
+        "audit": sc.audit_projet(projet, ouvertes=[], fermees=[], places_libres=2),
+        "retouche": sc.retoucher_asset(projet, numero=7, titre="Brandr", motif="retour du CTO (Fable)",
+                                       dossier_recette="assets/recettes/brandr", fautes=["silhouette illisible"]),
+        "validation": sc.valider_asset_cto(projet, numero=7, titre="Brandr", corps_issue="fiche", url_pr="https://x/pr/8",
+                                           sha="abcdef123", dossier_recette="assets/recettes/brandr", slot="heros",
+                                           rapport_pc="compte rendu"),
+        "déblocage": sc.debloquer_asset_cto(projet, numero=7, titre="Brandr", corps_issue="fiche", raison="arrêté",
+                                            issue="", pr="", dossier_recette="assets/recettes/brandr",
+                                            relances=0, relances_max=2),
+    }
+    for categorie in ("3d", "animation", "son", "musique"):
+        textes[f"préparation ({categorie})"] = sc.preparer_asset(
+            projet, numero=7, titre="Brandr", corps="fiche", categorie=categorie,
+            dossier_recette="assets/recettes/brandr")
+    for nom in ("SCHEMA_AUDIT_STUDIO", "SCHEMA_PREPARATION_STUDIO", "SCHEMA_RETOUCHE_STUDIO",
+                "SCHEMA_VALIDATION_CTO_STUDIO", "SCHEMA_DEBLOCAGE_CTO_STUDIO"):
+        textes[nom] = json.dumps(getattr(sc, nom), ensure_ascii=False)
+    return textes
+
+
+def test_aucune_consigne_du_studio_ne_porte_l_ancien_univers(projet_studio):
+    lus = 0
+    for projet in (projet_studio, _avec_fournisseurs(projet_studio, modele_3d="meshy", animation="meshy")):
+        for nom, texte in _toutes_les_consignes_du_studio(projet).items():
+            lus += 1
+            restes = [mot for mot in MOTS_DE_L_ANCIEN_UNIVERS if mot in texte.lower()]
+            assert not restes, f"{nom} porte encore {restes}"
+    assert lus == 2 * 13, "une consigne n'a pas été lue"
+
+    fiche = FICHE_DE_NEON.read_text(encoding="utf-8").lower()
+    assert len(fiche) > 500, "la fiche que Neon charge n'a pas été lue"
+    restes = [mot for mot in MOTS_DE_L_ANCIEN_UNIVERS if mot in fiche]
+    assert not restes, f"la fiche de Neon porte encore {restes}"
+    for jeu in ("hades", "diablo"):
+        assert jeu not in fiche, f"la fiche de Neon situe le jeu par un autre jeu : {jeu}"
+
+
+def test_l_audit_de_neon_sert_la_finition_d_une_tranche(projet_studio):
+    from atelier import studio_consignes
+    consigne = studio_consignes.audit_projet(projet_studio, ouvertes=[], fermees=[], places_libres=2)
+    # Le monde et la tranche que la vision décide.
+    for repere in ("dark fantasy nordique", "Brandr", "champ de tertres", "roi de tertre", "veilleuse de feu"):
+        assert repere in consigne, repere
+    # Le jeu ne grossit plus : un asset habille ce qui existe, dans l'étape que le cap mène.
+    assert "ne grossit plus" in consigne and "Rien de neuf avant la tranche tenue" in consigne
+    assert "gelé" in consigne
+    # La chaîne ne génère pas de musique.
+    assert "Ne demande aucune musique" in consigne
+    # La vision passe devant une fiche ou une recette qui la contredit.
+    assert "fait foi" in consigne
+
+
+def test_neon_ne_demande_un_modele_que_si_meshy_le_fabrique(projet_studio):
+    from atelier import studio_consignes
+
+    def audit(projet):
+        return studio_consignes.audit_projet(projet, ouvertes=[], fermees=[], places_libres=2)
+
+    # Par script, un modèle serait refait : Neon n'en demande aucun.
+    par_script = audit(projet_studio)
+    assert "Ne demande rien en `3d` ni en `animation`" in par_script
+    assert "Brandr d'abord" not in par_script
+
+    # Le modèle vient de Meshy, l'animation encore d'un script : seule l'animation est fermée.
+    a_moitie = audit(_avec_fournisseurs(projet_studio, modele_3d="meshy"))
+    assert "Ne demande rien en `animation`" in a_moitie and "en `3d`" not in a_moitie
+
+    # Meshy branché : les personnages à squelette, le héros d'abord, sous le plafond de crédits.
+    branche = audit(_avec_fournisseurs(projet_studio, modele_3d="meshy", animation="meshy"))
+    assert "Ne demande rien en" not in branche
+    assert "Brandr d'abord" in branche and "squelette" in branche
+    assert "credits_meshy_max_par_asset" in branche and "credits_meshy_max_par_asset" not in par_script
+
+
+def test_la_recette_d_un_modele_suit_son_fournisseur(projet_studio):
+    from atelier import studio_consignes
+
+    def preparation(projet, categorie):
+        return studio_consignes.preparer_asset(projet, numero=7, titre="Brandr", corps="fiche", categorie=categorie,
+                                               dossier_recette="assets/recettes/brandr")
+
+    par_script = preparation(projet_studio, "animation")
+    assert "generer.py" in par_script and "actions_meshy" not in par_script
+
+    meshy = preparation(_avec_fournisseurs(projet_studio, modele_3d="meshy", animation="meshy"), "animation")
+    assert "actions_meshy" in meshy and "squelette" in meshy
+    assert "generer.py" not in meshy, "un modèle de Meshy ne s'écrit pas en script Blender"
+
+    # Une demande de musique ne se prépare pas : la chaîne n'en génère pas.
+    musique = preparation(projet_studio, "musique")
+    assert "ne génère pas de musique" in musique and '`etat: "refus"`' in musique
+    assert "bpm" not in musique
+
+
+def test_le_cto_juge_un_asset_d_apres_la_vision_pas_d_apres_sa_fiche(projet_studio):
+    from atelier import studio_consignes
+    consigne = studio_consignes.valider_asset_cto(
+        projet_studio, numero=7, titre="Coup reçu", corps_issue="fiche", url_pr="https://x/pr/8", sha="abcdef123",
+        dossier_recette="assets/recettes/sfx-coup-recu", slot="sfx:coup_recu", rapport_pc="compte rendu")
+    assert "fait foi" in consigne and "dark fantasy nordique" in consigne
+    # Les deux couleurs que le contrôle et la vision réservent au danger.
+    assert "vert spectral" in consigne and "outils/assets/reglages.toml" in consigne
+    # Un son ne s'écoute pas depuis une session : sa recette se lit.
+    assert "recette_audio" in consigne
+    da = studio_consignes.SCHEMA_VALIDATION_CTO_STUDIO["properties"]["da_respectee"]["description"]
+    assert "docs/VISION.md" in da
 
 
 def _git(dossier, *args):
