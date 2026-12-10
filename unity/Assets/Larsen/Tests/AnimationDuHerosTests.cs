@@ -340,5 +340,333 @@ namespace Larsen.Tests
                 Assert.That(touche.Animation.PoidsDuCoupRecu, Is.EqualTo(0), "le coup reçu ne finit pas avec son animation");
             }
         }
+
+        // ---- En scène : le héros à squelette ----
+
+        static readonly Vector3 AILLEURS = new Vector3(-900, 1, 900);
+        static readonly Vector3 A_COTE = new Vector3(6, 0, 0);
+        // Ce qu'un os doit avoir tourné, en degrés, pour qu'une pose diffère d'une autre ; ce que la racine peut bouger.
+        const float TOLERANCE_DEG = 0.01f;
+        const float IMMOBILE_M = 1e-5f;
+        // Sous cette hauteur au-dessus des pieds, le bassin est couché ; au-dessus de celle-ci, le héros est debout.
+        const float BASSIN_COUCHE_M = 0.4f;
+        const float BASSIN_DEBOUT_M = 0.8f;
+
+        readonly List<Object> enScene = new List<Object>();
+        readonly List<GestesDuHeros> aLiberer = new List<GestesDuHeros>();
+        GameObject temoin;
+
+        [TearDown]
+        public void RangerLaScene()
+        {
+            foreach (var g in aLiberer) g.Liberer();
+            aLiberer.Clear();
+            foreach (var objet in enScene)
+                if (objet != null) Object.DestroyImmediate(objet);
+            enScene.Clear();
+            temoin = null;
+        }
+
+        // Un héros comme celui de l'arène (sa capsule, une visière, un éclat d'impact éteint), qui porte le corps livré,
+        // posé à `ou`, l'ultime chargé à plein. Ce qu'il pose va dans `aDetruire` ; ses gestes vont dans `aLiberer`.
+        public static ControleDuHeros MonterUnHerosASquelette(Vector3 ou, List<Object> aDetruire, List<GestesDuHeros> aLiberer)
+        {
+            var r = HerosTests.ReglageLivre();
+            aDetruire.Add(r);
+            var source = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            var objet = new GameObject("Héros à squelette", typeof(MeshFilter), typeof(MeshRenderer));
+            aDetruire.Add(objet);
+            objet.GetComponent<MeshFilter>().sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
+            objet.GetComponent<MeshRenderer>().sharedMaterial = source.GetComponent<MeshRenderer>().sharedMaterial;
+            Object.DestroyImmediate(source);
+            var controle = objet.AddComponent<ControleDuHeros>();
+            controle.reglages = r;
+            var visiere = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.DestroyImmediate(visiere.GetComponent<Collider>());
+            visiere.name = "Visière";
+            visiere.transform.SetParent(objet.transform, false);
+            var eclat = new GameObject("Éclat", typeof(MeshFilter), typeof(MeshRenderer));
+            eclat.transform.SetParent(objet.transform, false);
+            controle.eclat = eclat.GetComponent<MeshRenderer>();
+            controle.eclat.enabled = false;
+            controle.Placer(ou);
+
+            var gestes = controle.Gestes;
+            aLiberer.Add(gestes);
+            gestes.reglages = PosesDuCorpsTests.CorpsLivres();
+            gestes.corps = BancDuHeros.CorpsLivre();
+            gestes.modeles = BancDuHeros.ModelesLivres();
+            gestes.Actualiser(0);
+            Assert.That(gestes.MeneUnSquelette, Is.True, "le héros ne mène pas son squelette");
+            Assert.That(gestes.CorpsPose, Is.Not.Null, "le corps n'est pas posé");
+            Assert.That(gestes.CorpsPose.transform.parent, Is.SameAs(objet.transform), "le corps n'est pas sous la racine");
+            Assert.That(gestes.CorpsPose.GetComponentsInChildren<Collider>(true), Is.Empty, "le corps porte une collision");
+            Assert.That(gestes.CorpsPose.GetComponentsInChildren<SkinnedMeshRenderer>(), Is.Not.Empty, "le corps n'a aucun rendu pesé");
+            var silhouette = objet.transform.Find(HabitDuCorps.SILHOUETTE_DU_HEROS);
+            Assert.That(silhouette, Is.Not.Null, "la capsule n'est pas devenue sa silhouette");
+            Assert.That(silhouette.gameObject.activeSelf, Is.False, "la silhouette se voit sous le corps");
+            Assert.That(visiere.transform.IsChildOf(silhouette), Is.True, "la visière ne se cache pas avec la silhouette");
+            Assert.That(objet.GetComponent<MeshRenderer>().enabled, Is.False, "la capsule de la racine reste allumée");
+            Assert.That(eclat.transform.parent, Is.SameAs(objet.transform), "l'éclat d'impact est passé dans le corps");
+            // Le corps se mesure sur sa pose de liaison, avant toute animation : sa hauteur ramenée est celle du
+            // CharacterController, et le bas de son corps est aux pieds.
+            var aLaLiaison = Object.Instantiate(gestes.corps.corps);
+            aLaLiaison.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            Assert.That(HabilleurStudio.Bornes(aLaLiaison, out var bornes), Is.True, "le corps n'a aucun rendu");
+            Object.DestroyImmediate(aLaLiaison);
+            var t = gestes.CorpsPose.transform;
+            Assert.That(bornes.size.y * t.localScale.y, Is.EqualTo(controle.Corps.height).Within(1e-3f), "le corps n'est pas ramené à la hauteur du CharacterController");
+            Assert.That(t.localPosition.y + bornes.min.y * t.localScale.y, Is.EqualTo(gestes.Habit.Pieds.y).Within(1e-3f), "le bas du corps n'est pas aux pieds du corps qui touche");
+            // Le bassin reste sur la racine : posé loin de l'origine du monde, le corps n'est pas rejeté ailleurs.
+            var bassin = gestes.Animateur.GetBoneTransform(HumanBodyBones.Hips).position - controle.transform.position;
+            Assert.That(new Vector2(bassin.x, bassin.z).magnitude, Is.LessThan(controle.Corps.radius), "le bassin du corps est à " + bassin + " de la racine");
+            for (int i = 0; i < r.chargeMaximaleDeLUltime; i++) controle.Automate.Charger();
+            return controle;
+        }
+
+        // Une image du jeu : le héros avance de `dt`, puis ses gestes posent son squelette. Le squelette ne déplace ni ne
+        // tourne la racine, ni son CharacterController.
+        static void ImageEnScene(ControleDuHeros c, float dt)
+        {
+            c.Avancer(dt);
+            var t = c.transform;
+            var position = t.position;
+            var rotation = t.rotation;
+            var centre = c.Corps.center;
+            var bornes = c.Corps.bounds.center;
+            c.Gestes.Actualiser(dt);
+            Assert.That(Vector3.Distance(t.position, position), Is.LessThan(IMMOBILE_M), "le squelette déplace le héros");
+            Assert.That(Quaternion.Angle(t.rotation, rotation), Is.LessThan(IMMOBILE_M), "le squelette tourne le héros");
+            Assert.That(Vector3.Distance(c.Corps.center, centre), Is.LessThan(IMMOBILE_M), "le squelette déplace le centre du corps");
+            Assert.That(Vector3.Distance(c.Corps.bounds.center, bornes), Is.LessThan(IMMOBILE_M), "le squelette déplace le CharacterController");
+        }
+
+        static Quaternion[] PoseEnScene(ControleDuHeros c) => SautDePose.LirePose(c.Gestes.Animateur);
+
+        // L'action qui mène de Libre à `etat` ; nulle pour Libre.
+        static ActionDuHeros? Depart(EtatDuHeros etat)
+        {
+            switch (AnimationDuHeros.GesteDeLEtat(etat))
+            {
+                case AnimationDuHeros.ATTAQUE: return ActionDuHeros.Attaque;
+                case AnimationDuHeros.SPECIALE: return ActionDuHeros.Speciale;
+                case AnimationDuHeros.ULTIME: return ActionDuHeros.Ultime;
+                case AnimationDuHeros.DASH: return ActionDuHeros.Dash;
+                case AnimationDuHeros.PARADE: return ActionDuHeros.Parade;
+                default: return null;
+            }
+        }
+
+        // Mène le héros dans `etat`, à `dt` par image, jusqu'à la première image où il y a passé au moins `cible` secondes
+        // et où aucun fondu ne court.
+        static void Mener(ControleDuHeros c, EtatDuHeros etat, float cible, float dt)
+        {
+            var depart = Depart(etat);
+            if (depart.HasValue) Assert.That(c.Commander(depart.Value, Vector2.up), Is.True, depart + " ne part pas");
+            bool vu = false;
+            for (int i = 0; i < IMAGES_MAX; i++)
+            {
+                ImageEnScene(c, dt);
+                var a = c.Automate;
+                if (a.Etat == etat) vu = true;
+                else if (vu) break;
+                if (a.Etat == etat && a.TempsDansLEtat >= cible && !c.Gestes.Animation.EnFondu) return;
+            }
+            Assert.Fail("le héros n'atteint pas " + etat + " à " + cible + " s sans fondu (état " + c.Automate.Etat + ") : le cas ne prouve rien");
+        }
+
+        // La pose de l'animation de `geste` à `instant`, lue sur un corps témoin à part.
+        Quaternion[] PoseDe(string geste, double instant)
+        {
+            var corps = BancDuHeros.CorpsLivre();
+            if (temoin == null)
+            {
+                temoin = Object.Instantiate(corps.corps);
+                temoin.transform.position = AILLEURS - A_COTE;
+                enScene.Add(temoin);
+            }
+            var animateur = temoin.GetComponent<Animator>();
+            using (var lecteur = new LecteurDuModele(animateur, corps.Animations()[geste], CalageDesGestes.GESTES_EN_BOUCLE.Contains(geste)))
+            {
+                lecteur.Poser(instant);
+                return SautDePose.LirePose(animateur);
+            }
+        }
+
+        // Le départ d'un geste à l'image de la pression : `avant` est la pose de l'image d'avant, `coupee` celle d'un
+        // lecteur qui aurait continué l'animation coupée, `nouveau` le nouveau geste à son instant, `apres` la pose de
+        // l'image de la pression. Le squelette doit s'être rapproché du nouveau geste et avoir quitté l'animation coupée ;
+        // nul s'il l'a fait, sinon la faute.
+        public static string FauteDuDepart(Quaternion[] avant, Quaternion[] coupee, Quaternion[] nouveau, Quaternion[] apres)
+        {
+            if (avant == null || avant.Length == 0 || apres == null || apres.Length != avant.Length) return "aucune pose lue : le départ ne se juge pas";
+            float depuis = SautDePose.Ecart(avant, nouveau);
+            float vers = SautDePose.Ecart(apres, nouveau);
+            if (!(vers < depuis - TOLERANCE_DEG))
+                return "le squelette ne se rapproche pas du nouveau geste : " + vers + "° de lui après la pression, " + depuis + "° avant";
+            if (!(SautDePose.Ecart(apres, coupee) > TOLERANCE_DEG))
+                return "le squelette suit encore l'animation coupée";
+            return null;
+        }
+
+        // Joue un départ : deux héros menés de même dans `etat` jusqu'à `cible` secondes ; l'un presse `action`, l'autre non
+        // et continue l'animation coupée. Rend les quatre poses du départ et le geste joué après la pression.
+        (Quaternion[] avant, Quaternion[] coupee, Quaternion[] nouveau, Quaternion[] apres, string geste) JouerUnDepart(EtatDuHeros etat, float cible, ActionDuHeros action, int cadence)
+        {
+            float dt = 1f / cadence;
+            var presse = MonterUnHerosASquelette(AILLEURS, enScene, aLiberer);
+            var temoinDuCoup = MonterUnHerosASquelette(AILLEURS + A_COTE, enScene, aLiberer);
+            Mener(presse, etat, cible, dt);
+            Mener(temoinDuCoup, etat, cible, dt);
+            var avant = PoseEnScene(presse);
+            Assert.That(presse.Commander(action, Vector2.up), Is.True, action + " est refusée depuis " + etat);
+            ImageEnScene(presse, dt);
+            ImageEnScene(temoinDuCoup, dt);
+            var animation = presse.Gestes.Animation;
+            return (avant, PoseEnScene(temoinDuCoup), PoseDe(animation.Geste, animation.Instant), PoseEnScene(presse), animation.Geste);
+        }
+
+        List<string> FautesDesDeparts(IEnumerable<(EtatDuHeros etat, float cible, ActionDuHeros action)> departs, int cadence, out int joues)
+        {
+            var fautes = new List<string>();
+            joues = 0;
+            foreach (var (etat, cible, action) in departs)
+            {
+                var d = JouerUnDepart(etat, cible, action, cadence);
+                string attendu = AnimationDuHeros.GesteDeLEtat(CinqActionsTests.PremierEtat(action));
+                string nom = action + " depuis " + etat + " à " + cible + " s, à " + cadence + " images par seconde";
+                if (d.geste != attendu) fautes.Add(nom + " : le squelette joue « " + d.geste + " », pas « " + attendu + " »");
+                var faute = FauteDuDepart(d.avant, d.coupee, d.nouveau, d.apres);
+                if (faute != null) fautes.Add(nom + " : " + faute);
+                joues++;
+                RangerLaScene();
+            }
+            return fautes;
+        }
+
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(144)]
+        public void ChaqueActionPermiseQuitteLAnimationCoupeeALImageDeLaPression(int cadence)
+        {
+            var departs = CinqActionsTests.CE_QUI_PART.SelectMany(l => l.Value.Select(a => (l.Key, 0f, a))).ToList();
+            var fautes = FautesDesDeparts(departs, cadence, out int joues);
+            Assert.That(joues, Is.GreaterThan(0), "aucun départ joué : le test ne prouve rien");
+            Assert.That(joues, Is.EqualTo(CinqActionsTests.CE_QUI_PART.Sum(l => l.Value.Length)));
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+        }
+
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(144)]
+        public void LeDashEtLaParadeAuMilieuDeLElanEtDuCoupPartentACetteImage(int cadence)
+        {
+            var r = HerosTests.ReglageLivre();
+            enScene.Add(r);
+            var a = AttaqueDuHeros.De(r);
+            var phases = new (EtatDuHeros etat, float duree)[]
+            {
+                (EtatDuHeros.Elan, a.elan), (EtatDuHeros.Coup, a.coup),
+                (EtatDuHeros.ElanDeLaSpeciale, r.dureeDeLElanDeLaSpeciale), (EtatDuHeros.CoupDeLaSpeciale, r.dureeDuCoupDeLaSpeciale),
+                (EtatDuHeros.ElanDeLUltime, r.dureeDeLElanDeLUltime), (EtatDuHeros.CoupDeLUltime, r.dureeDuCoupDeLUltime),
+            };
+            var departs = phases.SelectMany(p => new[] { ActionDuHeros.Dash, ActionDuHeros.Parade }.Select(action => (p.etat, p.duree / 2, action))).ToList();
+            var fautes = FautesDesDeparts(departs, cadence, out int joues);
+            Assert.That(joues, Is.EqualTo(phases.Length * 2));
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+        }
+
+        [Test]
+        public void UnLecteurQuiFinitLAnimationEnCoursOuQuiFigeEstVu()
+        {
+            var d = JouerUnDepart(EtatDuHeros.Coup, 0, ActionDuHeros.Dash, 60);
+            Assert.That(FauteDuDepart(d.avant, d.coupee, d.nouveau, d.apres), Is.Null, "le vrai départ est refusé");
+            Assert.That(FauteDuDepart(d.avant, d.coupee, d.nouveau, d.coupee), Is.Not.Null, "un lecteur qui finit l'animation coupée passe");
+            Assert.That(FauteDuDepart(d.avant, d.coupee, d.nouveau, d.avant), Is.Not.Null, "un lecteur qui fige sans partir passe");
+            Assert.That(FauteDuDepart(new Quaternion[0], d.coupee, d.nouveau, new Quaternion[0]), Is.Not.Null, "un relevé vide passe");
+        }
+
+        [Test]
+        public void LArretSurImageFigeLeSquelette()
+        {
+            const float IMAGE = 1f / 60;
+            var c = MonterUnHerosASquelette(AILLEURS, enScene, aLiberer);
+            Mener(c, EtatDuHeros.Coup, 0, IMAGE);
+            c.Arret.Declencher(c.reglages.arretSurImageMaximal);
+            var fige = PoseEnScene(c);
+            int figees = 0;
+            for (int i = 0; i < IMAGES_MAX; i++)
+            {
+                ImageEnScene(c, IMAGE);
+                if (!c.Arret.EnCours) break;
+                Assert.That(SautDePose.Ecart(PoseEnScene(c), fige), Is.LessThan(TOLERANCE_DEG), "le squelette bouge pendant l'arrêt sur image, à l'image " + i);
+                figees++;
+            }
+            Assert.That(figees, Is.GreaterThan(0), "aucune image pendant l'arrêt : le test ne prouve rien");
+            ImageEnScene(c, IMAGE);
+            Assert.That(SautDePose.Ecart(PoseEnScene(c), fige), Is.GreaterThan(TOLERANCE_DEG), "après l'arrêt, le squelette ne repart pas");
+        }
+
+        // La hauteur du bassin au-dessus des pieds du corps qui touche.
+        static float HauteurDuBassin(ControleDuHeros c) =>
+            c.Gestes.Animateur.GetBoneTransform(HumanBodyBones.Hips).position.y - PiedsEnScene(c);
+
+        // La hauteur des pieds du corps qui touche, dans la scène.
+        static float PiedsEnScene(ControleDuHeros c) => c.transform.TransformPoint(c.Gestes.Habit.Pieds).y;
+
+        [Test]
+        public void LaChuteTientJusquALaRelanceOuLeHerosEstDebout()
+        {
+            const float IMAGE = 1f / 60;
+            var c = MonterUnHerosASquelette(AILLEURS, enScene, aLiberer);
+            ImageEnScene(c, IMAGE);
+            Assert.That(HauteurDuBassin(c), Is.GreaterThan(BASSIN_DEBOUT_M), "le héros n'est pas debout au départ : le test ne prouve rien");
+            c.Recevoir(c.reglages.pointsDeVie);
+            Assert.That(c.Tombe, Is.True);
+            Quaternion[] tenue = null;
+            for (int i = 0; i < 3 * 60; i++)
+            {
+                ImageEnScene(c, IMAGE);
+                if (i == 2 * 60) tenue = PoseEnScene(c);
+            }
+            Assert.That(c.Gestes.Animation.Geste, Is.EqualTo(AnimationDuHeros.CHUTE));
+            Assert.That(SautDePose.Ecart(PoseEnScene(c), tenue), Is.LessThan(TOLERANCE_DEG), "la chute ne tient pas sa dernière pose");
+            Assert.That(HauteurDuBassin(c), Is.LessThan(BASSIN_COUCHE_M), "le héros tombé n'est pas à terre");
+
+            c.Relever(AILLEURS, Quaternion.identity);
+            ImageEnScene(c, IMAGE);
+            Assert.That(c.Gestes.Animation.Geste, Is.EqualTo(AnimationDuHeros.REPOS), "la relance ne rend pas le repos");
+            Assert.That(c.Gestes.Animation.EnFondu, Is.False, "la relance passe par un fondu");
+            Assert.That(HauteurDuBassin(c), Is.GreaterThan(BASSIN_DEBOUT_M), "le héros relevé n'est pas debout");
+        }
+
+        [Test]
+        public void LeCoupRecuLaisseLeGesteEtLEtatEnCours()
+        {
+            const float IMAGE = 1f / 60;
+            var touche = MonterUnHerosASquelette(AILLEURS, enScene, aLiberer);
+            var temoinDuCoup = MonterUnHerosASquelette(AILLEURS + A_COTE, enScene, aLiberer);
+            foreach (var c in new[] { touche, temoinDuCoup })
+            {
+                Assert.That(c.Commander(ActionDuHeros.Parade, Vector2.up), Is.True);
+                ImageEnScene(c, IMAGE);
+            }
+            touche.Recevoir(0);
+            bool pese = false;
+            float plusGrandEcart = 0;
+            for (int i = 0; i < 30; i++)
+            {
+                ImageEnScene(touche, IMAGE);
+                ImageEnScene(temoinDuCoup, IMAGE);
+                Assert.That(touche.Automate.Etat, Is.EqualTo(temoinDuCoup.Automate.Etat), "le coup reçu change l'état du héros");
+                Assert.That(touche.Automate.TempsDansLEtat, Is.EqualTo(temoinDuCoup.Automate.TempsDansLEtat), "le coup reçu change le temps de l'état");
+                Assert.That(touche.Gestes.Animation.Geste, Is.EqualTo(temoinDuCoup.Gestes.Animation.Geste), "le coup reçu change le geste en cours");
+                Assert.That(touche.Gestes.Animation.Instant, Is.EqualTo(temoinDuCoup.Gestes.Animation.Instant).Within(ARRONDI_S), "le coup reçu change l'instant du geste en cours");
+                pese |= touche.Gestes.Animation.PoidsDuCoupRecu > 0;
+                plusGrandEcart = Mathf.Max(plusGrandEcart, SautDePose.Ecart(PoseEnScene(touche), PoseEnScene(temoinDuCoup)));
+            }
+            Assert.That(pese, Is.True, "le coup reçu n'a jamais de poids");
+            Assert.That(plusGrandEcart, Is.GreaterThan(1), "le coup reçu ne se voit pas sur le squelette");
+        }
     }
 }

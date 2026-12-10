@@ -9,7 +9,8 @@ namespace Larsen
 {
     // Relie automatiquement au lancement du jeu les assets enregistrés dans `CatalogueDesAssetsStudio`
     // (modèle 3D du héros, modèles d'ennemis par type, le boss sous son nom au catalogue, banques de sons de combat,
-    // modèles des objets du butin).
+    // modèles des objets du butin). Un héros que mène un squelette (`GestesDuHeros.MeneUnSquelette`) garde son corps : le
+    // modèle du héros ne l'habille pas, et ses gestes et ses impacts sonnent comme avant.
     //   - Si le catalogue est absent ou vide, rien n'est créé en scène et le jeu garde ses formes simples.
     //   - Les modèles 3D posés en enfant (`ModeleStudio`) n'ont aucun collider : toute collision et portée
     //     restent portées par le `CharacterController` d'origine.
@@ -608,7 +609,8 @@ namespace Larsen
             var heros = Object.FindFirstObjectByType<ControleDuHeros>();
             if (heros == null) return;
 
-            if (catalogue.modeleHeros != null && habilles.Add(heros.GetInstanceID()))
+            // Un héros que mène un squelette porte son corps : le modèle du Studio ne l'habille pas.
+            if (catalogue.modeleHeros != null && !heros.Gestes.MeneUnSquelette && habilles.Add(heros.GetInstanceID()))
                 HabillerHeros(heros, catalogue.modeleHeros);
 
             Suivre(heros);

@@ -282,15 +282,56 @@ namespace Larsen.Tests
             Assert.That(refuses, Is.Empty, string.Join("\n", refuses));
         }
 
-        [Test]
-        public void AucuneSceneDuBuildNeDependDesModeles()
+        // Ce que le build emporte de `Modeles/`, d'après `dependances` (les dépendances des scènes du build et de chaque
+        // asset rangé sous un dossier `Resources`) : le dossier `nom`, son corps, ses neuf gestes et son calage, et les deux
+        // assets qui le nomment (`CorpsDuHeros.asset`, `ReglagesDesModeles.asset`) ; le code n'est pas un modèle. Une faute
+        // par fichier de `Modeles/` qui entre sans en être (le témoin), par fichier exigé qui manque, et pour le modèle du
+        // Studio sans squelette (`heros-guerrier.fbx`) s'il entre.
+        public static List<string> FautesDesDependances(IEnumerable<string> dependances, string nom)
+        {
+            var liste = dependances.Distinct().ToList();
+            var fautes = new List<string>();
+            string dossier = ImportDesModeles.DOSSIER + "/" + nom + "/";
+            var permis = new HashSet<string> { CorpsDuHerosAuBuild.CHEMIN, ControleDesModeles.CHEMIN_DES_REGLAGES };
+            foreach (var d in liste.Where(d => d.StartsWith(ImportDesModeles.DOSSIER + "/") && !d.EndsWith(".cs")).OrderBy(d => d, System.StringComparer.Ordinal))
+                if (!permis.Contains(d) && !d.StartsWith(dossier))
+                    fautes.Add("« " + d + " » entre dans le build sans être du dossier du héros (" + nom + ")");
+            var exiges = new List<string> { CorpsDuHerosAuBuild.CHEMIN, ControleDesModeles.CHEMIN_DES_REGLAGES, CorpsDuHerosAuBuild.CheminDuCorps(nom), CorpsDuHerosAuBuild.CheminDuCalage(nom) };
+            foreach (var d in exiges)
+                if (!liste.Contains(d)) fautes.Add("« " + d + " » n'entre pas dans le build");
+            var manquants = CalageDesGestes.GESTES_DU_HEROS.Where(g => !liste.Contains(CorpsDuHerosAuBuild.CheminDuGeste(nom, g))).ToList();
+            if (manquants.Count > 0) fautes.Add("les gestes du héros n'entrent pas tous dans le build, il manque : " + string.Join(", ", manquants));
+            if (liste.Contains(HEROS_ACTUEL)) fautes.Add("« " + HEROS_ACTUEL + " », le modèle du Studio sans squelette, entre dans le build");
+            return fautes;
+        }
+
+        // Les dépendances du build : celles des scènes du build et de chaque asset rangé sous un dossier `Resources`.
+        static List<string> DependancesDuBuild()
         {
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToList();
             Assert.That(scenes, Is.Not.Empty, "aucune scène au build : le contrôle ne prouve rien");
-            var dependances = scenes.SelectMany(s => AssetDatabase.GetDependencies(s, true)).ToList();
+            var ressources = AssetDatabase.GetAllAssetPaths().Where(p => p.StartsWith("Assets/") && p.Contains("/Resources/") && !AssetDatabase.IsValidFolder(p));
+            return AssetDatabase.GetDependencies(scenes.Concat(ressources).ToArray(), true).ToList();
+        }
+
+        // Le build emporte le dossier que nomme `heros`, entier, et rien d'autre de `Modeles/` : ni le témoin, ni le modèle
+        // du Studio sans squelette. Un héros nommé sans un de ses gestes, ou un build qui emporterait le témoin, est vu.
+        [Test]
+        public void SeulLeDossierDuHerosEntreDansLeBuild()
+        {
+            string nom = ControleDesModeles.NomDuHeros();
+            var dependances = DependancesDuBuild();
             Assert.That(dependances, Is.Not.Empty);
-            var versLesModeles = dependances.Where(d => d.StartsWith(ImportDesModeles.DOSSIER + "/")).Distinct().ToList();
-            Assert.That(versLesModeles, Is.Empty, "une scène du build dépend du chemin des modèles :\n" + string.Join("\n", versLesModeles));
+            var fautes = FautesDesDependances(dependances, nom);
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+
+            var sansParade = dependances.Where(d => d != CorpsDuHerosAuBuild.CheminDuGeste(nom, "parade")).ToList();
+            Assert.That(sansParade.Count, Is.LessThan(dependances.Count), "la parade n'est pas dans le build : l'essai ne prouve rien");
+            Assert.That(FautesDesDependances(sansParade, nom), Is.EqualTo(new[] { "les gestes du héros n'entrent pas tous dans le build, il manque : parade" }));
+
+            var avecLeTemoin = dependances.Append(CORPS_DU_TEMOIN).ToList();
+            Assert.That(FautesDesDependances(avecLeTemoin, nom), Has.Count.EqualTo(1).And.Some.Contains(CORPS_DU_TEMOIN));
+            Assert.That(FautesDesDependances(dependances.Append(HEROS_ACTUEL), nom), Has.Count.EqualTo(1).And.Some.Contains("sans squelette"));
         }
 
         // ---- Les gestes d'un héros ----

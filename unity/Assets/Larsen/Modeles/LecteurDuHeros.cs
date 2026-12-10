@@ -9,102 +9,147 @@ namespace Larsen
     // Le lecteur du héros sur son squelette : il pose ce que l'animation du héros (`AnimationDuHeros`) rend, et rien
     // d'autre. Son graphe est en mise à jour manuelle, comme celui de `LecteurDuModele` : il ne lit aucune horloge, et
     // chaque pose est l'évaluation des animations aux instants donnés.
-    //   - Un mélangeur à `AnimationDuHeros.PLACES_MAX` places porte le geste en cours et les places figées d'un fondu,
-    //     chacune à son instant et à son poids ; une place qui change de geste prend l'animation de ce geste.
-    //   - Une couche par-dessus porte le coup reçu, à son poids : l'animation en cours et celle qu'il remplace.
+    //   - Chaque entrée (les places : le geste en cours et les places figées d'un fondu, `AnimationDuHeros.PLACES_MAX` au
+    //     plus ; puis le coup reçu par-dessus et celui qu'il remplace) est lue seule, à son instant : la rotation locale de
+    //     chaque os humain, et la place du bassin.
+    //   - Les entrées se mêlent ensuite à leurs poids, os par os : les rotations en moyenne de quaternions, chacun ramené du
+    //     côté de celui de la première entrée (la place la plus ancienne, figée pendant tout le fondu, qui ne change donc
+    //     pas de côté en cours de route) ; la place du bassin en moyenne. Le mélangeur d'Unity, qui mêle sans ramener du
+    //     même côté, ferait partir de travers le corps d'une animation qui a fait un tour entier sur elle-même.
     //   - La racine ne bouge pas : l'animation pose le corps, elle ne le déplace pas.
     //   - `Dispose` détruit le graphe ; un lecteur détruit refuse de poser.
     public sealed class LecteurDuHeros : IDisposable
     {
+        // Les entrées : les places, puis le coup reçu et celui qu'il remplace.
+        const int COUP_RECU = AnimationDuHeros.PLACES_MAX;
+        const int COUP_RECU_REMPLACE = AnimationDuHeros.PLACES_MAX + 1;
+        const int ENTREES = AnimationDuHeros.PLACES_MAX + 2;
+
         readonly Animator animateur;
         readonly IReadOnlyDictionary<string, AnimationClip> animations;
+        readonly Transform[] os;
+        readonly Transform bassin;
         PlayableGraph graphe;
-        AnimationMixerPlayable gestes;
-        AnimationMixerPlayable coupsRecus;
-        AnimationLayerMixerPlayable couches;
-        readonly AnimationClipPlayable[] lectures = new AnimationClipPlayable[AnimationDuHeros.PLACES_MAX];
-        readonly AnimationClip[] lues = new AnimationClip[AnimationDuHeros.PLACES_MAX];
-        AnimationClipPlayable coupRecu;
-        AnimationClipPlayable coupRecuRemplace;
+        AnimationMixerPlayable lecture;
+        readonly AnimationClipPlayable[] lectures = new AnimationClipPlayable[ENTREES];
+        readonly AnimationClip[] lues = new AnimationClip[ENTREES];
+        // Le poids de chaque entrée, la rotation de chaque os et la place du bassin qu'elle donne lue seule.
+        readonly float[] poids = new float[ENTREES];
+        readonly Quaternion[][] rotations = new Quaternion[ENTREES][];
+        readonly Vector3[] bassins = new Vector3[ENTREES];
         bool detruit;
 
         public LecteurDuHeros(Animator animateur, IReadOnlyDictionary<string, AnimationClip> animations)
         {
             if (animateur == null) throw new ArgumentNullException(nameof(animateur));
+            if (!animateur.isHuman) throw new ArgumentException("le corps n'a pas d'avatar humanoïde", nameof(animateur));
             this.animateur = animateur;
             this.animations = animations ?? throw new ArgumentNullException(nameof(animations));
             animateur.applyRootMotion = false;
             animateur.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
+            var liste = new List<Transform>();
+            for (var unOs = HumanBodyBones.Hips; unOs < HumanBodyBones.LastBone; unOs++)
+            {
+                var t = animateur.GetBoneTransform(unOs);
+                if (t != null) liste.Add(t);
+            }
+            os = liste.ToArray();
+            bassin = animateur.GetBoneTransform(HumanBodyBones.Hips);
+            for (int i = 0; i < ENTREES; i++) rotations[i] = new Quaternion[os.Length];
+
             graphe = PlayableGraph.Create("Lecteur du héros " + animateur.name);
             graphe.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-            gestes = AnimationMixerPlayable.Create(graphe, AnimationDuHeros.PLACES_MAX);
-            coupsRecus = AnimationMixerPlayable.Create(graphe, 2);
-            couches = AnimationLayerMixerPlayable.Create(graphe, 2);
-            graphe.Connect(gestes, 0, couches, 0);
-            graphe.Connect(coupsRecus, 0, couches, 1);
-            couches.SetInputWeight(0, 1);
-            couches.SetInputWeight(1, 0);
-            if (animations.TryGetValue(AnimationDuHeros.COUP_RECU, out var clip) && clip != null)
-            {
-                coupRecu = Lecture(clip);
-                coupRecuRemplace = Lecture(clip);
-                graphe.Connect(coupRecu, 0, coupsRecus, 0);
-                graphe.Connect(coupRecuRemplace, 0, coupsRecus, 1);
-            }
+            lecture = AnimationMixerPlayable.Create(graphe, ENTREES);
             var sortie = AnimationPlayableOutput.Create(graphe, "Pose", animateur);
-            sortie.SetSourcePlayable(couches);
+            sortie.SetSourcePlayable(lecture);
         }
 
         public Animator Animateur => animateur;
 
-        AnimationClipPlayable Lecture(AnimationClip clip)
+        // L'entrée `i` joue `clip` à `instant` : une nouvelle lecture si elle jouait une autre animation.
+        void Brancher(int i, AnimationClip clip, double instant)
         {
-            var lecture = AnimationClipPlayable.Create(graphe, clip);
-            lecture.SetApplyFootIK(false);
-            lecture.SetApplyPlayableIK(false);
-            return lecture;
+            if (lues[i] != clip)
+            {
+                if (lectures[i].IsValid())
+                {
+                    lecture.DisconnectInput(i);
+                    lectures[i].Destroy();
+                }
+                lectures[i] = AnimationClipPlayable.Create(graphe, clip);
+                lectures[i].SetApplyFootIK(false);
+                lectures[i].SetApplyPlayableIK(false);
+                graphe.Connect(lectures[i], 0, lecture, i);
+                lues[i] = clip;
+            }
+            lectures[i].SetTime(instant);
         }
 
-        // Pose le squelette d'après `animation` : ses places, puis la couche du coup reçu.
+        // Pose le squelette d'après `animation` : ses places, puis le coup reçu par-dessus.
         public void Poser(AnimationDuHeros animation)
         {
             if (detruit) throw new ObjectDisposedException(nameof(LecteurDuHeros));
             if (animation == null) throw new ArgumentNullException(nameof(animation));
-            var places = animation.Places;
-            for (int i = 0; i < AnimationDuHeros.PLACES_MAX; i++)
-            {
-                if (i >= places.Count || !animations.TryGetValue(places[i].geste, out var clip) || clip == null)
-                {
-                    gestes.SetInputWeight(i, 0);
-                    continue;
-                }
-                if (lues[i] != clip)
-                {
-                    if (lectures[i].IsValid())
-                    {
-                        gestes.DisconnectInput(i);
-                        lectures[i].Destroy();
-                    }
-                    lectures[i] = Lecture(clip);
-                    graphe.Connect(lectures[i], 0, gestes, i);
-                    lues[i] = clip;
-                }
-                lectures[i].SetTime(places[i].instant);
-                gestes.SetInputWeight(i, places[i].poids);
-            }
+            for (int k = 0; k < ENTREES; k++) poids[k] = 0;
 
-            float poids = coupRecu.IsValid() ? animation.PoidsDuCoupRecu : 0;
-            couches.SetInputWeight(1, poids);
-            if (poids > 0)
+            float dessus = animation.PoidsDuCoupRecu;
+            if (!(dessus > 0) || !animations.TryGetValue(AnimationDuHeros.COUP_RECU, out var coup) || coup == null)
+            {
+                dessus = 0;
+                coup = null;
+            }
+            var places = animation.Places;
+            for (int i = 0; i < AnimationDuHeros.PLACES_MAX && i < places.Count; i++)
+            {
+                if (places[i].poids <= 0 || !animations.TryGetValue(places[i].geste, out var clip) || clip == null) continue;
+                Brancher(i, clip, places[i].instant);
+                poids[i] = places[i].poids * (1 - dessus);
+            }
+            if (coup != null)
             {
                 float remplace = animation.PartDuCoupRecuRemplace;
-                coupRecu.SetTime(animation.InstantDuCoupRecu);
-                coupRecuRemplace.SetTime(animation.InstantDuCoupRecuRemplace);
-                coupsRecus.SetInputWeight(0, 1 - remplace);
-                coupsRecus.SetInputWeight(1, remplace);
+                Brancher(COUP_RECU, coup, animation.InstantDuCoupRecu);
+                Brancher(COUP_RECU_REMPLACE, coup, animation.InstantDuCoupRecuRemplace);
+                poids[COUP_RECU] = dessus * (1 - remplace);
+                poids[COUP_RECU_REMPLACE] = dessus * remplace;
             }
-            graphe.Evaluate(0f);
+
+            // Chaque entrée, lue seule.
+            int premiere = -1;
+            float total = 0;
+            for (int i = 0; i < ENTREES; i++)
+            {
+                if (poids[i] <= 0) continue;
+                if (premiere < 0) premiere = i;
+                total += poids[i];
+                for (int k = 0; k < ENTREES; k++) lecture.SetInputWeight(k, k == i ? 1 : 0);
+                graphe.Evaluate(0f);
+                for (int b = 0; b < os.Length; b++) rotations[i][b] = os[b].localRotation;
+                bassins[i] = bassin != null ? bassin.localPosition : Vector3.zero;
+            }
+            if (premiere < 0) return;
+
+            // Les entrées mêlées, os par os.
+            for (int b = 0; b < os.Length; b++)
+            {
+                var reference = rotations[premiere][b];
+                var somme = Vector4.zero;
+                for (int i = 0; i < ENTREES; i++)
+                {
+                    if (poids[i] <= 0) continue;
+                    var q = rotations[i][b];
+                    float signe = Quaternion.Dot(q, reference) < 0 ? -1 : 1;
+                    somme += new Vector4(q.x, q.y, q.z, q.w) * (signe * poids[i] / total);
+                }
+                var o = somme.normalized;
+                os[b].localRotation = o.sqrMagnitude > 0 ? new Quaternion(o.x, o.y, o.z, o.w) : reference;
+            }
+            if (bassin == null) return;
+            var place = Vector3.zero;
+            for (int i = 0; i < ENTREES; i++)
+                if (poids[i] > 0) place += bassins[i] * (poids[i] / total);
+            bassin.localPosition = place;
         }
 
         public void Dispose()

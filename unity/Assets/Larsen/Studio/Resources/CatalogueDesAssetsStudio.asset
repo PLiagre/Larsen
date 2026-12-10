@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7b2e9a4c1f5d48e3a901c2d3e4f50617, type: 3}
   m_Name: CatalogueDesAssetsStudio
   m_EditorClassIdentifier: 
-  modeleHeros: {fileID: 919132149155446097, guid: 2b8ec91c26ca5df498b117b62ccca16e, type: 3}
+  modeleHeros: {fileID: 0}
   modelesEnnemis:
   - type: contact
     modele: {fileID: 919132149155446097, guid: 34142c1cea879e142a445cec32a54bbe, type: 3}
