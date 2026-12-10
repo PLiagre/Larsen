@@ -181,6 +181,41 @@ def test_calculer_avancement_distingue_avance_dans_les_temps_et_retard(tmp_path)
     assert av_retard.etapes[0].ecart_calendrier == "En retard de 5 j"
 
 
+def _etape_jouee_puis_rien(**suivante) -> dict:
+    """L'étape 0 validée en six jours sur sept à quatorze, et l'étape 1 telle que la feuille de route la note."""
+    feuille = _mini_roadmap()
+    feuille["etapes"][0].update(statut="valide", jouable_le="2026-12-03", valide_le="2026-12-04")
+    for f in feuille["etapes"][0]["fonctionnalites"]:
+        f["statut"] = "valide"
+    feuille["etapes"][1].update(suivante)
+    return feuille
+
+
+def test_sans_etape_notee_en_cours_le_retard_ne_se_calcule_pas_il_se_declare_inconnu(tmp_path):
+    """Le défaut : l'étape 0 validée, la suivante jamais notée « en cours » dans la feuille de route, et le suivi
+    annonçait chaque matin un jour de retard de plus : il comptait les jours du projet contre le temps visé de la
+    seule étape notée. Ces jours ne sont à aucune étape : le retard ne s'en déduit pas, et le suivi le dit."""
+    feuille = suivi.charger_roadmap(_ecrire_roadmap(tmp_path, _etape_jouee_puis_rien()))
+    av = suivi.calculer_avancement(feuille, date(2026, 12, 20))
+    assert av.jour_projet == 22 and "retard" not in av.statut_calendrier.lower()
+    assert av.statut_calendrier == "Rythme non calculé"
+    assert "04/12/2026" in av.detail_calendrier and "aucune étape n'est notée en cours" in av.detail_calendrier.lower()
+    assert av.etapes[0].ecart_calendrier == "En avance (2 j gagnés)", "l'étape jouée, elle, a ses vraies dates"
+    tableau = suivi.rendre_tableau_de_bord(feuille, date(2026, 12, 20))
+    assert "Rythme non calculé" in tableau and "En retard" not in tableau and suivi.jargon_detecte(tableau) == []
+
+    # Une étape notée en cours sans sa date de début ne dit pas davantage à quoi les jours ont servi.
+    sans_date = suivi.charger_roadmap(_ecrire_roadmap(tmp_path, _etape_jouee_puis_rien(statut="en_cours")))
+    assert suivi.calculer_avancement(sans_date, date(2026, 12, 20)).statut_calendrier == "Rythme non calculé"
+
+
+def test_avec_l_etape_en_cours_et_sa_date_le_retard_se_calcule(tmp_path):
+    en_cours = suivi.charger_roadmap(_ecrire_roadmap(tmp_path, _etape_jouee_puis_rien(statut="en_cours", debut="2026-12-05")))
+    assert suivi.calculer_avancement(en_cours, date(2026, 12, 9)).statut_calendrier == "Dans les temps"
+    tard = suivi.calculer_avancement(en_cours, date(2026, 12, 22))
+    assert tard.statut_calendrier == "En retard de 3 jours" and tard.etapes[1].ecart_calendrier == "En retard de 10 j"
+
+
 def test_le_tableau_de_bord_est_sans_jargon_et_porte_roadmap_historique_et_choix_cto(tmp_path):
     roadmap = suivi.charger_roadmap(_ecrire_roadmap(tmp_path, _mini_roadmap()))
     texte = suivi.rendre_tableau_de_bord(roadmap, date(2026, 11, 30))

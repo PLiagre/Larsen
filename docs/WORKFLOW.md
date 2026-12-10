@@ -1,14 +1,15 @@
 # La chaîne — l'étape, les rôles, le chemin d'un lot
 
 La chaîne fait le travail d'une étape sans le propriétaire. Un pilote en
-Python (`python3 -m atelier tour`, sur le VPS, toutes les deux minutes) relit
+Python (`python3 -m atelier tour`, sur le VPS, presque chaque minute) relit
 GitHub, fait avancer chaque lot d'un pas, et lance au plus un agent par
 tour ; plusieurs tours tournent ensemble, un par lot en cours. Le PC Windows
 fait tourner Unity quand il est allumé. Tout l'état vit sur GitHub : un tour
 interrompu ne perd rien.
 
-Elle vient de Forge, copiée puis adaptée. Ce qui change ici : **le verdict
-du testeur n'ouvre aucune étape**. Un combat en temps réel et le son ne se
+Elle vient de Forge, copiée puis adaptée. Ce qui change ici : **le testeur
+ne juge que les écrans, et la suite s'ouvre sans attendre personne**, qu'il
+ait joué ou non. Un combat en temps réel et le son ne se
 jugent pas geste par geste ; le propriétaire les juge manette en main.
 
 ## L'étape
@@ -20,7 +21,7 @@ Une étape de [CAP.md](../CAP.md) se compte en jours. Elle a son issue
 |---|---|---|
 | **l'ouverture** | la chaîne | ouvre l'étape proposée par le CTO au tour suivant, sans attendre le propriétaire : les lots sont ouverts, et la chaîne part dans la minute. Les lots que le CTO avait sortis de l'étape précédente sont fermés |
 | **l'étape** | la chaîne | fait les lots, tous ceux qui sont prêts à la fois : deux sur le VPS, deux sur le PC. Un lot n'attend que ce qu'il écrit dans « Dépend de » |
-| **chaque matin** | le lecteur | écrit le suivi quotidien sans terme technique (nouvelles fonctionnalités livrées, en préparation, retours du testeur, choix du CTO à valider, avancement dans le temps de la feuille de route) et met à jour l'issue permanente « Suivi de la feuille de route » |
+| **chaque matin** | le lecteur | écrit le suivi quotidien sans terme technique (nouvelles fonctionnalités livrées, en préparation, retours du testeur, choix pris par le CTO depuis hier, avancement dans le temps de la feuille de route) et met à jour l'issue permanente « Suivi de la feuille de route » |
 | **le dernier lot fermé** | le PC | fige un build de l'étape. Un lot que le CTO a reporté, laissé au propriétaire ou n'a pas pu débloquer, et les lots qui l'attendent, ne retiennent pas ce build : la note de démo les dit arrêtés |
 | **le build figé** | le testeur | joue les écrans qui se jouent sans réflexes, s'il y en a, et pose son rapport sur l'issue. Il informe ; il ne décide de rien |
 | **ensuite** | le CTO | une note d'une page sur l'issue : quoi essayer, ce qui marche, ce qui manque. Puis la suite proposée, sur la même issue : ce qui corrige si le testeur dit l'étape non tenue, l'étape suivante sinon. Après deux « non tenue » de suite, il tranche et passe à l'étape suivante, avec les défauts qui restent |
@@ -86,11 +87,19 @@ ne lit jamais le code.
 - **Les tests avant la poussée.** Chaque étape joue les tests de ce qu'elle
   touche, jamais la suite entière. Unity ne tourne que sur le PC : pour un
   lot `pc`, le passage du PC joue ses tests EditMode et photographie son
-  scénario de capture.
+  scénario de capture. Le relecteur n'a pas Unity : il reçoit le verdict du
+  PC en entier, avec les tests déjà rouges avant le lot, et un test que le
+  lot rend rouge est un constat bloquant.
 - **Les tests changés se disent**, avec la règle du jeu qui a changé.
 - **Le pilote fait les gestes** : commit, poussée, PR, commentaire,
   étiquette, fusion. Il retire tout changement d'un lot sur les chemins
   interdits.
+- **Master rouge se répare seul.** Une CI rouge sur `master`, ou des tests
+  EditMode rouges au dernier lot fusionné qu'Unity a regardé (la CI ne joue
+  pas Unity), font écrire au CTO la fiche d'un lot de réparation, pris avant
+  tout autre : une par rouge. Un travail que GitHub n'a pas démarré (un
+  paiement tombé, une panne du service) n'est pas un rouge : il est rejoué
+  tous les quarts d'heure, sans réparation, sans essai compté ni blocage.
 
 ## Les machines
 

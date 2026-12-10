@@ -143,7 +143,7 @@ def _cmd_tour(args: argparse.Namespace) -> int:
     pilote = _pilote(args)
     # Assez de places pour chaque lot que les machines tiennent, plus deux
     # tours qui rangent ; au-delà, un tour passe : si GitHub ne répond plus,
-    # les tours ne s'empilent pas toutes les deux minutes.
+    # les tours ne s'empilent pas de minute en minute.
     places = sum(pilote.projet.capacite(m) for m in MACHINES) + 2
     with pilote.verrous.place("tour", places) as libre:
         if not libre:
