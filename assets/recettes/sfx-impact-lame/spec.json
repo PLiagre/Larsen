@@ -1,0 +1,54 @@
+{
+  "id": "sfx-impact-lame",
+  "categorie": "son",
+  "slot": "sfx:impact",
+  "fournisseur": "synthese",
+  "sortie": "unity/Assets/Larsen/Assets/son/combat",
+  "variations": 4,
+  "duree_s": 0.22,
+  "prompt": "Banque de 4 variations de SFX d'impact de l'arme qui tranche de Brandr (« Les Refusés », dark fantasy nordique de champ de tertres sous la neige, sans futur ni machines) : morsure sèche et franche d'une lame forgée qui fend la maille rouillée, le bois gelé et l'os d'un guerrier mort. Timbre organique, brut et net, court et claquant (0,22 s, WAV mono 48 kHz PCM 16 bits, décalage subtil ±4 % entre variations, normalisé à -1,5 dBFS, fondu anti-clic 5 ms), sans aucune forme dent de scie ni carrée : corps percussif tendu de tambour de guerre (sinusoïde 155 → 52 Hz, attaque 1,2 ms, déclin 130 ms) pour le poids viscéral, morsure bas-médium de bois gelé et d'os fendu (triangle 345 → 205 Hz, déclin 65 ms), bref éclat mat d'acier forgé sans queue traînante (sinusoïde 1 040 → 780 Hz, attaque 0,8 ms, déclin 38 ms) et double transitoire filtré (bruit passe-bas à 2 600 Hz, déclin 55 ms pour la matière tranchée + bruit passe-bas à 5 200 Hz, attaque 0,5 ms, déclin 20 ms pour le fil de la lame). Conçu pour habiller les trois coups offensifs de Brandr en gardant poids et tranchant aux transpositions du moteur (attaque à hauteur 1,0, spéciale à 0,85, ultime à 0,70), passer proprement au-dessus d'une musique folk nordique et metal sans en dépendre, et rester spectralement distinct des annonces ennemies (82 Hz lourd, 220 Hz contact, 880 Hz tireur) comme du signal de réussite sur le temps (1 320 Hz). Synthèse procédurale locale déterministe à 0 €, sans IA générative, licence propriétaire Larsen.",
+  "recette_audio": {
+    "duree_s": 0.22,
+    "graine": 137,
+    "couches": [
+      {
+        "forme": "sine",
+        "freq_debut": 155.0,
+        "freq_fin": 52.0,
+        "gain": 0.88,
+        "attaque_ms": 1.2,
+        "declin_ms": 130.0
+      },
+      {
+        "forme": "triangle",
+        "freq_debut": 345.0,
+        "freq_fin": 205.0,
+        "gain": 0.38,
+        "attaque_ms": 1.0,
+        "declin_ms": 65.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 1040.0,
+        "freq_fin": 780.0,
+        "gain": 0.24,
+        "attaque_ms": 0.8,
+        "declin_ms": 38.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 2600.0,
+        "gain": 0.56,
+        "attaque_ms": 1.0,
+        "declin_ms": 55.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 5200.0,
+        "gain": 0.3,
+        "attaque_ms": 0.5,
+        "declin_ms": 20.0
+      }
+    ]
+  }
+}
