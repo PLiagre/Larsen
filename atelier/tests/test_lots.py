@@ -7,6 +7,7 @@ sans pilote ni GitHub.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import uuid
 
 import pytest
@@ -394,7 +395,6 @@ def test_un_travail_tombe_en_se_preparant_est_une_panne_un_controle_qui_echoue_n
     for nom in ("Run actions/checkout@v4", "Install dependencies", "Run python3 -m pip install -r requirements.txt"):
         assert lots.panne_d_infrastructure([pret, {"name": nom, "conclusion": "failure"}]) == nom
     assert lots.panne_d_infrastructure([pret, {"name": "Run python3 -m pytest atelier/tests", "conclusion": "failure"}]) == ""
-    assert lots.panne_d_infrastructure([]) == ""
     # Seule la première étape en échec compte : les suivantes sont sautées.
     etapes = [{"name": "Tests", "conclusion": "failure"}, {"name": "Post Run actions/checkout@v4", "conclusion": "failure"}]
     assert lots.panne_d_infrastructure(etapes) == ""
@@ -611,3 +611,48 @@ def test_unity_dit_ce_qui_est_rouge_et_depuis_quand():
     assert "verts" in lots.unity_dit(_vu("abc", unity="vert"), None)
     assert "n'a pas tourné" in lots.unity_dit(_vu("abc", unity="absent"), None)
     assert "n'a pas regardé" in lots.unity_dit(None, None)
+
+
+
+def test_un_travail_rouge_sans_etape_n_a_jamais_demarre():
+    """Le défaut payé : un paiement tombé, GitHub a refusé douze heures de lancer les travaux. Un travail sans
+    étape n'était pas lu comme une panne : le CTO a écrit un lot de réparation que personne ne pouvait mener."""
+    assert lots.panne_d_infrastructure([]) == lots.SANS_DEPART
+    refuses = [{"nom": n, "conclusion": "failure", "etapes": []} for n in ("coeur", "atelier", "tests")]
+    assert lots.jamais_partis(refuses) == ["atelier", "coeur", "tests"]
+    joue = {"nom": "outils", "conclusion": "failure", "etapes": [{"name": "Tests", "conclusion": "failure"}]}
+    assert lots.jamais_partis([*refuses, joue]) == [], "un seul travail a joué : c'est un vrai rouge"
+    assert lots.jamais_partis([{"nom": "atelier", "conclusion": "success", "etapes": []}]) == [], "aucun rouge"
+    assert lots.jamais_partis([]) == []
+
+
+def test_un_travail_jamais_parti_ne_se_rejoue_pas_a_chaque_tour():
+    a_huit_heures = datetime(2026, 12, 6, 8, 0, tzinfo=timezone.utc)
+    assert not lots.peut_se_rejouer("2026-12-06T07:50:00Z", a_huit_heures)
+    assert lots.peut_se_rejouer("2026-12-06T07:45:00Z", a_huit_heures)
+    assert lots.peut_se_rejouer("", a_huit_heures), "une date illisible ne retient pas le rejeu"
+
+
+def test_le_dernier_verdict_d_unity_entre_dans_master():
+    note = "**Unity**, sur le PC : 2 test(s) EditMode en échec sur 40.\n\n```\nA.B\nA.C\n```"
+    rouge = {"number": 40, "comments": [{"body": "Le compte rendu de l'étape.\n\n⚠️ " + note + "\n\n" + lots.marque(
+        **_vu("a", unity="rouge", joues=40, rates=["A.C", "A.B"]))}]}
+    vert = {"number": 41, **_fusion(_vu("b", unity="vert"))}
+    vu = lots.unity_de_master([_fusion(_vu("c")), rouge, vert])
+    assert (vu["etat"], vu["pr"], vu["rates"]) == ("rouge", 40, ["A.C", "A.B"])
+    assert vu["note"] == note, "ce que le PC en a écrit, sans le compte rendu ni la marque"
+    assert lots.unity_de_master([vert, rouge])["etat"] == "vert"
+    assert lots.unity_de_master([]) is None and lots.unity_de_master([_fusion(_vu("c"))]) is None
+    # Une marque rouge qui ne nomme pas ses tests : le rouge est su, pas ses noms.
+    assert lots.unity_de_master([{"number": 42, **_fusion(_vu("d", unity="rouge"))}])["rates"] is None
+
+
+def test_un_meme_rouge_d_unity_ne_se_repare_qu_une_fois():
+    def vu(pr, rates):
+        return {"etat": "rouge", "pr": pr, "rates": rates, "note": ""}
+
+    assert lots.cle_du_rouge_d_unity(vu(40, ["A.B", "A.C"])) == lots.cle_du_rouge_d_unity(vu(52, ["A.C", "A.B"])), \
+        "les mêmes tests rouges, portés par un autre lot : le même rouge"
+    assert lots.cle_du_rouge_d_unity(vu(40, ["A.B"])) != lots.cle_du_rouge_d_unity(vu(40, ["A.B", "A.C"]))
+    # Sans les noms des tests, le rouge est celui de la PR qui l'a fait entrer.
+    assert lots.cle_du_rouge_d_unity(vu(40, None)) == "unity-pr-40" != lots.cle_du_rouge_d_unity(vu(41, None))

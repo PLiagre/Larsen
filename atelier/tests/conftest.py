@@ -51,6 +51,8 @@ testeur     = "claude/opus@high"
 
 PALIER = "Palier 1 — La première guerre"
 MAINTENANT = datetime(2026, 11, 16, 10, 0, tzinfo=timezone.utc)
+# L'étape d'un travail de CI dont un contrôle a échoué : un vrai rouge, pas une panne.
+CONTROLE_ROUGE = {"name": "Run python3 -m pytest atelier/tests", "conclusion": "failure"}
 
 
 @pytest.fixture(autouse=True)
@@ -85,6 +87,8 @@ class FauxGitHub(GitHub):
     variables_: dict[str, str] = field(default_factory=dict)
     travaux_: dict[str, dict[str, str]] = field(default_factory=dict)
     etapes_: dict[int, list[dict]] = field(default_factory=dict)
+    travaux_des_runs_: dict[int, list[dict]] = field(default_factory=dict)
+    refus_: str = ""
     run_master: dict = field(default_factory=lambda: {"status": "completed", "conclusion": "success",
                                                       "databaseId": 1, "url": "https://x/run/1"})
     run_nuit: dict | None = None
@@ -238,8 +242,16 @@ class FauxGitHub(GitHub):
         self.gestes.append(("rejouer_les_echecs", run))
 
     def etapes_du_travail(self, travail):
-        """Sans `etapes_`, un travail rouge n'a pas d'étape lisible : ce n'est pas une panne."""
-        return self.etapes_.get(travail, [])
+        """Sans `etapes_`, un travail rouge a joué un contrôle qui a échoué : ce n'est pas une panne."""
+        return self.etapes_.get(travail, [dict(CONTROLE_ROUGE)])
+
+    def travaux_du_run(self, run):
+        """Sans `travaux_des_runs_`, le run a joué ses contrôles : c'est un vrai rouge."""
+        return self.travaux_des_runs_.get(run, [{"id": 1, "nom": "atelier", "conclusion": "failure",
+                                                 "fini": "2026-11-16T09:00:00Z", "etapes": [dict(CONTROLE_ROUGE)]}])
+
+    def refus_du_travail(self, travail):
+        return self.refus_
 
     def dernier_run(self, workflow, branche):
         return self.run_nuit if workflow == "nuit.yml" else self.run_master

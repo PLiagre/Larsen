@@ -663,6 +663,16 @@ Un récit prouvé, dans la forme demandée :
 Écris en français, en mots de joueur. Aucune suggestion de code : tu ne connais pas le code."""
 
 
+def reparation_d_unity(projet: Projet, *, pr: int, note: str) -> str:
+    return f"""{_contexte_cto(projet)}
+
+Les tests EditMode de `{projet.branche_base}` sont rouges sous Unity, au moins depuis la fusion de la PR #{pr}. La CI ne joue pas Unity : rien d'autre que ce lot ne les fera réparer, et chaque lot du PC les traîne en attendant. Écris la fiche du lot de réparation, qui passera avant tout autre. Ce dossier est une copie de `{projet.branche_base}`. Ce qu'Unity en a dit, sur le PC :
+-----
+{note.strip()[:8000] or "(Unity n'en a rien écrit de plus : pars des tests EditMode du projet)"}
+-----
+Tu n'as pas Unity : trouve la cause de chaque test rouge dans le code, en lisant le test et ce qu'il vérifie. La fiche dit : dans `joueur`, ce que ces rouges cassent ou cachent pour le joueur ; dans `samedi`, « les tests EditMode de master sont verts » ; dans `regle`, la cause de chaque test, avec le fichier et la ligne ; dans `preuves`, les tests rouges qui doivent redevenir verts, par leur nom. Choisis la piste du code en cause, la machine `pc` (Unity ne tourne que là) et `chef` pour le mener. Une réparation corrige la cause : elle ne retire pas un test. Un test qui décrit une règle changée depuis se met à jour, en disant laquelle. Un test que le code du jeu ne peut pas rendre vert (il lui faut un fichier que le dépôt ne porte pas) se dit dans `hors_du_lot`, avec sa raison. {_FRONTIERE}"""
+
+
 def reparation_de_master(projet: Projet, *, url: str, resume: str) -> str:
     return f"""{_contexte_cto(projet)}
 

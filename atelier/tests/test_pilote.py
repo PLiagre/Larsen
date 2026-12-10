@@ -765,3 +765,144 @@ def test_le_plan_manquant_d_un_lot_pc_part_au_pc_meme_si_sa_pr_existe(projet, gh
     assert ("lancer_workflow", "lot-pc.yml", {"issue": "10", "chantier": "pc"}) in gh.gestes
     envoi = _marques(gh, 50, pr=True)[-1]
     assert (envoi["etat"], envoi["action"]) == (lots.ENVOYE, "planifier")
+
+
+
+JAMAIS_PARTIS = [{"id": 900 + rang, "nom": nom, "conclusion": "failure", "fini": "2026-11-16T09:30:00Z", "etapes": []}
+                 for rang, nom in enumerate(("atelier", "coeur", "tests"))]
+REFUS = "The job was not started because recent account payments have failed"
+REPARER = {"sortie": {"titre": "Réparer la soudure", "piste": "monde", "machine": "vps", "meneur": "chef",
+                      "joueur": "Tous les lots attendent.", "samedi": "master est vert",
+                      "regle": "faim.py ligne 12", "preuves": ["pytest test_faim.py -k soudure"]}}
+
+
+def _ouvertures(gh):
+    return [g for g in gh.gestes if g[0] == "creer_issue"]
+
+
+def test_un_master_dont_la_ci_n_a_pas_demarre_est_rejoue_sans_lot_de_reparation(projet, gh, depot, tmp_path):
+    """Le défaut payé : un paiement tombé, GitHub a refusé douze heures de lancer les travaux. Le CTO a écrit un
+    lot de réparation, le chef l'a refusé, et il est resté ouvert quinze heures au nom du propriétaire."""
+    gh.run_master = {"status": "completed", "conclusion": "failure", "databaseId": 77, "url": "https://x/run/77"}
+    gh.travaux_des_runs_[77] = JAMAIS_PARTIS
+    gh.refus_ = REFUS
+    agents = Agents()
+    pilote = piloter(projet, gh, depot, agents, tmp_path)
+    lignes = pilote.tour()
+    assert ("rejouer_les_echecs", 77) in gh.gestes and not _ouvertures(gh) and not agents.appels
+    assert any(REFUS in ligne for ligne in lignes), "le journal dit ce que GitHub en dit"
+    # Retombé aussitôt : pas un rejeu par tour, et toujours pas de réparation.
+    gh.travaux_des_runs_[77] = [dict(t, fini="2026-11-16T09:50:00Z") for t in JAMAIS_PARTIS]
+    gh.gestes.clear()
+    for _ in range(3):
+        pilote.tour()
+    assert not [g for g in gh.gestes if g[0] in ("rejouer_les_echecs", "creer_issue")] and not agents.appels
+
+
+def test_un_lot_dont_la_ci_n_a_pas_demarre_attend_sans_meneur_ni_blocage(projet, gh, depot, tmp_path):
+    """Le défaut payé : un travail que GitHub refuse de lancer n'a aucune étape. Lu comme un contrôle rouge, il
+    envoyait le meneur corriger un code qui n'avait rien, essai compté."""
+    pilote, agents, numero_pr = _jusqu_a_la_relecture(projet, gh, depot, tmp_path)
+    gh.ci(numero_pr, "rouge", {"atelier": "rouge", "coeur": "rouge", "tests": "rouge"})
+    gh.etapes_.update({1: [], 2: []})
+    gh.refus_ = REFUS
+    appels = len(agents.appels)
+    pilote.tour()
+    assert ("rejouer_les_echecs", 7) in gh.gestes and len(agents.appels) == appels
+    assert REFUS in gh.dits(numero_pr, pr=True) and "bloque" not in gh.etiquettes(10)
+    # Le run retombe aussitôt : pas de second rejeu avant un quart d'heure, et la PR ne le redit pas.
+    for controle in gh.prs_[numero_pr]["statusCheckRollup"]:
+        controle["startedAt"] = "2026-11-16T09:55:00Z"
+    gh.gestes.clear()
+    for _ in range(5):
+        pilote.tour()
+    assert not [g for g in gh.gestes if g[0] in ("rejouer_les_echecs", "commenter_pr")]
+    assert "bloque" not in gh.etiquettes(10) and len(agents.appels) == appels, "ni blocage, ni meneur, ni essai"
+    # Un quart d'heure passé, le run repart, sans plafond : la PR l'a déjà dit.
+    for controle in gh.prs_[numero_pr]["statusCheckRollup"]:
+        controle["startedAt"] = "2026-11-16T09:40:00Z"
+    pilote.tour()
+    assert [g for g in gh.gestes if g[0] in ("rejouer_les_echecs", "commenter_pr")] == [("rejouer_les_echecs", 7)]
+
+
+def test_une_reparation_laissee_au_proprietaire_ne_retient_pas_la_suivante(projet, gh, depot, tmp_path, monkeypatch):
+    """Le défaut payé : un lot urgent que le CTO avait laissé au propriétaire a retenu quinze heures toute autre
+    réparation de master."""
+    from atelier import traces
+    monkeypatch.setattr(traces, "lire_run", lambda depot, run, lignes=80: "FAILED test_faim.py::test_soudure")
+    gh.run_master = {"status": "completed", "conclusion": "failure", "databaseId": 70, "url": "https://x/run/70"}
+    gh.ajouter_issue(90, "Master redevient vert", ("lot", "bloque", "urgent", "monde"),
+                     corps=FICHE + "\n" + lots.marque(role="cto", etat="reparation", run=70))
+    gh.issues_[90]["comments"].append({"body": lots.marque(role="pilote", etat=lots.BLOQUE, raison="hors d'un lot")})
+    laisse = {"sortie": {"decision": "proprietaire", "pourquoi": "un paiement à régler"}}
+    agents = Agents(laisse, REPARER)
+    pilote = piloter(projet, gh, depot, agents, tmp_path)
+    pilote.tour()
+    assert lots.attend_la_demo(gh.issues_[90]["comments"]) and not _ouvertures(gh)
+    pilote.tour()
+    assert not _ouvertures(gh), "le même run rouge n'a qu'une réparation, même restée ouverte"
+    gh.run_master = {"status": "completed", "conclusion": "failure", "databaseId": 71, "url": "https://x/run/71"}
+    pilote.tour()
+    assert len(_ouvertures(gh)) == 1 and "https://x/run/71" in agents.appels[-1]["consigne"]
+
+
+def _fusionner_sous_unity(gh, numero, quand, *, rates=(), sans_noms=False):
+    """Un lot du PC fusionné : sa PR porte la note d'Unity et la marque de son dernier passage."""
+    if not rates:
+        note, verdict = "✅ **Unity** : le projet compile et ses 38 tests EditMode sont verts sur le PC.", {"unity": "vert"}
+    else:
+        note = (f"⚠️ **Unity**, sur le PC : {len(rates)} test(s) EditMode en échec sur 38.\n\n```\n"
+                + "\n".join(rates) + "\n```")
+        verdict = {"unity": "rouge"} if sans_noms else {"unity": "rouge", "joues": 38, "rates": list(rates)}
+    gh.ajouter_pr(numero, f"lot/{numero - 30}-le-marche", etat="MERGED", commentaires=(note + "\n\n" + lots.marque(
+        role="chef", etat=lots.ETAPE, etape=3, fini=True, sha="c" * 40, **verdict),))
+    gh.prs_[numero]["mergedAt"] = quand
+
+
+def _fiche_unity(titre):
+    return {"sortie": {"titre": titre, "piste": "ville", "machine": "pc", "meneur": "chef",
+                       "joueur": "Rien de neuf : ce qui était cassé remarche.", "samedi": "les tests EditMode sont verts",
+                       "regle": "Marche.cs ligne 12", "preuves": ["MarcheTests.LEtalEstOuvert"]}}
+
+
+def test_des_tests_editmode_rouges_sur_master_ouvrent_une_reparation(projet, gh, depot, tmp_path):
+    """Le défaut payé : la CI ne joue pas Unity. Vingt-quatre lots ont fusionné avec des tests EditMode rouges,
+    seize le sont restés sur master, et rien dans la chaîne ne les faisait réparer."""
+    etal = "Larsen.Tests.MarcheTests.LEtalEstOuvert"
+    _fusionner_sous_unity(gh, 40, "2026-11-15T10:00:00Z", rates=[etal])
+    agents = Agents(_fiche_unity("L'étal rouvre"), _fiche_unity("La porte s'ouvre"))
+    pilote = piloter(projet, gh, depot, agents, tmp_path)
+    pilote.tour()
+    consigne = agents.appels[0]["consigne"]
+    assert agents.modeles() == ["fable"] and etal in consigne and "#40" in consigne
+    assert {"lot", "pret", "urgent", "pc"} <= set(gh.etiquettes(101))
+    # Le même rouge n'a qu'une réparation : ni pendant qu'elle est menée, ni après, ni quand un autre lot
+    # fusionne en le portant encore.
+    pilote.tour()
+    gh.fermer_issue(101)
+    _fusionner_sous_unity(gh, 41, "2026-11-15T12:00:00Z", rates=[etal])
+    pilote.tour()
+    assert len(_ouvertures(gh)) == 1 and agents.modeles() == ["fable"]
+    # Un autre test rouge est un autre rouge.
+    _fusionner_sous_unity(gh, 42, "2026-11-15T14:00:00Z", rates=[etal, "Larsen.Tests.CaserneTests.LaPorteSOuvre"])
+    pilote.tour()
+    assert len(_ouvertures(gh)) == 2 and "LaPorteSOuvre" in agents.appels[-1]["consigne"]
+
+
+def test_un_rouge_d_unity_dont_la_marque_ne_nomme_rien_se_repare_sur_sa_note(projet, gh, depot, tmp_path):
+    etal = "Larsen.Tests.MarcheTests.LEtalEstOuvert"
+    _fusionner_sous_unity(gh, 40, "2026-11-15T10:00:00Z", rates=[etal], sans_noms=True)
+    agents = Agents(_fiche_unity("L'étal rouvre"))
+    pilote = piloter(projet, gh, depot, agents, tmp_path)
+    pilote.tour()
+    assert etal in agents.appels[0]["consigne"] and len(_ouvertures(gh)) == 1
+    gh.fermer_issue(101)
+    pilote.tour()
+    assert len(_ouvertures(gh)) == 1
+
+
+def test_un_master_vert_sous_unity_n_ouvre_rien(projet, gh, depot, tmp_path):
+    _fusionner_sous_unity(gh, 40, "2026-11-15T10:00:00Z", rates=["Larsen.Tests.MarcheTests.LEtalEstOuvert"])
+    _fusionner_sous_unity(gh, 41, "2026-11-15T12:00:00Z")
+    agents = Agents()
+    assert piloter(projet, gh, depot, agents, tmp_path).tour() == ["RIEN"] and not agents.appels
