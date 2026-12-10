@@ -73,7 +73,7 @@ namespace Larsen.Tests
         // Un fichier du joueur qui connaît les objets de départ du butin et un rare de plus : dix objets sur quinze.
         string DixObjets()
         {
-            Assert.That(Butin.Depart, Has.Count.EqualTo(9), "le départ du butin livré n'a plus neuf objets : le test ne prouve rien");
+            Assert.That(Butin.Depart.Count, Is.EqualTo(9), "le départ du butin livré n'a plus neuf objets : le test ne prouve rien");
             Assert.That(Butin.Depart.Select(o => o.Nom), Has.No.Member(FAUX_A_CABLE), "le rare ajouté est déjà de départ : le test ne prouve rien");
             Assert.That(Butin.Trouver(FAUX_A_CABLE), Is.Not.Null, "le fichier d'objets du jeu n'a pas « " + FAUX_A_CABLE + " »");
             return string.Concat(Butin.Depart.Select(o => "connu " + o.Nom + "\n")) + "connu " + FAUX_A_CABLE + "\n";
@@ -113,7 +113,7 @@ namespace Larsen.Tests
         public void LaPageMontreTroisRangeesDeCinqCasesAvecLeCompteEtLeRetour()
         {
             UtiliserUnFichierDuJoueur(DixObjets());
-            Assert.That(run.Repertoire, Has.Count.EqualTo(10), "le fichier du joueur n'est pas lu : le test ne prouve rien");
+            Assert.That(run.Repertoire.Count, Is.EqualTo(10), "le fichier du joueur n'est pas lu : le test ne prouve rien");
             OuvrirLaPage();
 
             Assert.That(pause.PageOuverte, Is.False, "la page des commandes s'ouvre avec celle du répertoire");
@@ -283,13 +283,13 @@ namespace Larsen.Tests
             pause.Fermer();
 
             AllerJusquALaPorteDeLaHalte();
-            Assert.That(run.Repertoire, Has.Count.EqualTo(avant), "le répertoire grandit avant la halte : le test ne prouve rien");
+            Assert.That(run.Repertoire.Count, Is.EqualTo(avant), "le répertoire grandit avant la halte : le test ne prouve rien");
             EntrerDansLaHalte();
             Image(atteint + PAS);
 
             var dresses = marchand.Emplacements.Select(e => marchand.ObjetDe(e)).Where(o => o != null && !run.Run.EtatDeDepart.Connait(o)).ToList();
             Assert.That(dresses, Is.Not.Empty, "l'étal ne dresse aucun objet jamais vu : le test ne prouve rien");
-            Assert.That(run.Repertoire, Has.Count.EqualTo(avant + dresses.Count), "le répertoire ne grandit pas d'un objet par place dressée");
+            Assert.That(run.Repertoire.Count, Is.EqualTo(avant + dresses.Count), "le répertoire ne grandit pas d'un objet par place dressée");
 
             OuvrirLaPage();
             Assert.That(pause.CompteDuRepertoire.text, Is.EqualTo((avant + dresses.Count) + " sur " + Butin.Objets.Count), "le compte n'a pas grandi des objets de l'étal");

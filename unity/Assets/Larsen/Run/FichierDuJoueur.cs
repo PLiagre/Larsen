@@ -101,19 +101,21 @@ namespace Larsen
                 int diese = utile.IndexOf('#');
                 if (diese >= 0) utile = utile.Substring(0, diese);
                 var mots = utile.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-                if (mots.Length == 2 && mots[0] == EtatDuJoueur.CleContrainte && plan != null && plan.Trouver(mots[1]) == null)
+                // Une ligne utile est une clé suivie d'un nom.
+                bool cleEtNom = mots.Length == 1 + 1;
+                if (cleEtNom && mots[0] == EtatDuJoueur.CleContrainte && plan != null && plan.Trouver(mots[1]) == null)
                 {
                     Debug.LogWarning(MARQUE_DU_JOURNAL + "la contrainte « " + mots[1] + " » (ligne " + (i + 1) + " de " + Chemin + ") n'est plus dans le fichier de run : elle est ignorée");
                     nettoye.Append('\n');
                     continue;
                 }
-                if (mots.Length == 2 && mots[0] == EtatDuJoueur.CleLieu && plan != null && plan.TrouverLeLieu(mots[1]) == null)
+                if (cleEtNom && mots[0] == EtatDuJoueur.CleLieu && plan != null && plan.TrouverLeLieu(mots[1]) == null)
                 {
                     Debug.LogWarning(MARQUE_DU_JOURNAL + "le lieu « " + mots[1] + " » (ligne " + (i + 1) + " de " + Chemin + ") n'est plus dans le fichier de run : il est ignoré, la run part du premier lieu");
                     nettoye.Append('\n');
                     continue;
                 }
-                if (mots.Length == 2 && (mots[0] == EtatDuJoueur.CleConnu || mots[0] == EtatDuJoueur.CleGarde))
+                if (cleEtNom && (mots[0] == EtatDuJoueur.CleConnu || mots[0] == EtatDuJoueur.CleGarde))
                 {
                     if (butin.Trouver(mots[1]) == null)
                     {

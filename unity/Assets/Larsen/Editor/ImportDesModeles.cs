@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using UnityEditor;
@@ -14,7 +16,11 @@ namespace Larsen
     //     tournerait la main de travers sur son avant-bras. Sans corps dans le dossier, l'animation tire son avatar
     //     d'elle-même, et le contrôle refuse le dossier.
     //   - Chaque matière que le fichier décrit est bâtie sur le rendu à contours (`RenduAContours.NOM_DU_SHADER`), avec le
-    //     ton et la texture de sa description : un modèle passé par ce chemin n'a jamais d'autre rendu.
+    //     ton et la texture de sa description : un modèle passé par ce chemin n'a jamais d'autre rendu. Le shader se
+    //     charge par son chemin (`CHEMIN_DU_SHADER`), et chaque modèle en dépend : il se réimporte quand le shader change.
+    //     Sur un projet neuf, un modèle peut passer avant son shader : il le dit au journal, et se réimporte à la fin du
+    //     même import, le shader prêt. Sans le fichier du shader, l'import du modèle échoue : il ne garde pas une autre
+    //     matière.
     //   - Chaque animation se joue telle qu'elle est écrite : la hauteur, l'orientation et la place du corps restent dans
     //     la pose, prises de l'animation d'origine. Sans cela, Unity en tire un mouvement de la racine que le lecteur ne
     //     joue pas : une chute flotterait à hauteur d'homme, un tour sur soi-même ne tournerait pas.
@@ -23,8 +29,14 @@ namespace Larsen
     public sealed class ImportDesModeles : AssetPostprocessor
     {
         public const string DOSSIER = "Assets/Larsen/Modeles";
+        // Le fichier du rendu à contours, dont chaque modèle dépend.
+        public const string CHEMIN_DU_SHADER = "Assets/Larsen/Rendu/AContours.shader";
+        const string MARQUE_DU_JOURNAL = "MODELES : ";
         // Après les post-traitements d'URP, qui bâtissent leurs propres matières.
         const int ORDRE = 1000;
+
+        // Les modèles importés avant que leur shader soit prêt : ils se réimportent à la fin de l'import en cours.
+        static readonly HashSet<string> enAttenteDuShader = new HashSet<string>();
 
         static readonly Regex FICHIER_D_UN_MODELE = new Regex(@"^" + Regex.Escape(DOSSIER) + @"/[^/]+/[^/]+\.fbx$", RegexOptions.IgnoreCase);
         static readonly int TON = Shader.PropertyToID("_BaseColor");
@@ -33,7 +45,7 @@ namespace Larsen
         public override int GetPostprocessOrder() => ORDRE;
 
         // Le numéro de cet import : le changer fait réimporter chaque modèle, pour qu'aucun ne garde un import plus ancien.
-        public override uint GetVersion() => 4;
+        public override uint GetVersion() => 5;
 
         // Vrai pour un fichier FBX posé directement dans le dossier d'un personnage de `Modeles/`.
         public static bool EstUnModele(string chemin) => chemin != null && FICHIER_D_UN_MODELE.IsMatch(chemin.Replace('\\', '/'));
@@ -65,6 +77,8 @@ namespace Larsen
             // Le nœud du squelette reste sous la racine du fichier, même seul : sans lui, une animation, qui n'a que le
             // squelette, n'aurait pas la même hiérarchie que son corps, et ne pourrait pas reprendre son avatar.
             importeur.preserveHierarchy = true;
+            // Le modèle se réimporte quand le shader de ses matières change, ou quand il est enfin importé.
+            context.DependsOnArtifact(CHEMIN_DU_SHADER);
             string corps = CorpsDe(assetPath);
             Avatar avatarDuCorps = null;
             if (corps != null)
@@ -109,10 +123,17 @@ namespace Larsen
         void OnPreprocessMaterialDescription(MaterialDescription description, Material matiere, AnimationClip[] animations)
         {
             if (!EstUnModele(assetPath)) return;
-            var shader = Shader.Find(RenduAContours.NOM_DU_SHADER);
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(CHEMIN_DU_SHADER);
             if (shader == null)
             {
-                Debug.LogError("MODELES : le shader « " + RenduAContours.NOM_DU_SHADER + " » est introuvable, " + assetPath + " garde la matière de son import.");
+                if (!File.Exists(CHEMIN_DU_SHADER))
+                {
+                    context.LogImportError(MARQUE_DU_JOURNAL + "le shader « " + RenduAContours.NOM_DU_SHADER + " » est introuvable à " + CHEMIN_DU_SHADER + " : l'import de " + assetPath + " échoue.");
+                    return;
+                }
+                // Le fichier est là, pas encore importé : le modèle se réimporte à la fin de cet import.
+                if (enAttenteDuShader.Add(assetPath))
+                    Debug.Log(MARQUE_DU_JOURNAL + assetPath + " passe avant l'import de " + CHEMIN_DU_SHADER + " : il se réimporte après lui.");
                 return;
             }
             matiere.shader = shader;
@@ -135,6 +156,20 @@ namespace Larsen
             {
                 matiere.SetColor(TON, Color.white);
             }
+        }
+
+        // À la fin d'un import : chaque modèle passé avant son shader, s'il n'a pas déjà été réimporté sur lui, se réimporte
+        // maintenant que le shader est prêt. Tant que le shader ne se charge pas, ils restent en attente.
+        static void OnPostprocessAllAssets(string[] importes, string[] supprimes, string[] deplaces, string[] deplacesDe)
+        {
+            if (enAttenteDuShader.Count == 0) return;
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(CHEMIN_DU_SHADER);
+            if (shader == null) return;
+            var modeles = enAttenteDuShader.ToList();
+            enAttenteDuShader.Clear();
+            foreach (var modele in modeles)
+                if (AssetDatabase.LoadAllAssetsAtPath(modele).OfType<Material>().Any(m => m.shader != shader))
+                    AssetDatabase.ImportAsset(modele, ImportAssetOptions.ForceUpdate);
         }
     }
 }
