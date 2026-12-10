@@ -560,3 +560,18 @@ def test_l_outil_de_jeu_garde_le_proprietaire_avant_tout_geste():
     assert outil.index("if (Reprise-Par-Le-Proprietaire)") < outil.index('"clic" { Point'), "la garde passe avant le geste"
     assert "$Build = $env:LARSEN_TESTEUR_BUILD" in outil and "$Sortie = $env:LARSEN_TESTEUR_SORTIE" in outil
     assert testeur.GARDE.is_file() and testeur.REPERES.is_file()
+
+
+# ------------------------------------- l'outil de jeu : un jeu fermé n'est pas un propriétaire revenu
+def test_l_outil_dit_le_jeu_ferme_avant_de_lui_chercher_le_premier_plan():
+    """Le défaut : après un geste qui quittait le jeu, l'outil cherchait le premier plan d'une fenêtre morte,
+    répondait « ARRET : chrome est au premier plan », et le passage se rendait interrompu : trente-six faux arrêts
+    sur deux étapes. L'outil ne se joue pas ici (il lui faut l'écran du propriétaire) : ce test garde l'ordre de
+    ses contrôles avant chaque geste. La main du propriétaire d'abord, puis le jeu fermé, puis le premier plan."""
+    texte = testeur.OUTIL.read_text(encoding="utf-8")
+    boucle = texte[texte.index("foreach ($geste in"):]
+    reprise, ferme, pret = (boucle.find(m) for m in ("if (Reprise-Par-Le-Proprietaire)", "if (-not (Jeu))", "if (-not (Pret))"))
+    assert 0 <= reprise < ferme < pret
+    reponse = boucle[ferme:].splitlines()[0]
+    assert '"FERME' in reponse and reponse.rstrip().endswith("exit 0 }"), "ni ARRET ni code d'arrêt : rien n'est interrompu"
+    assert "ARRET" not in reponse

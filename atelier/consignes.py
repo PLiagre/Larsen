@@ -674,7 +674,7 @@ Les faits du jour :
 Écris en français simple, au présent, en mots de joueur, exactement ces parties :
 
 > **Avancé** : une phrase, la nouveauté la plus marquante depuis hier (ou « aucune nouvelle fonctionnalité depuis hier »).
-> **En attente** : une phrase sur ce qui attend une décision ou une reprise ; « rien » sinon.
+> **En attente** : une phrase sur ce qui attend une reprise ; « rien » sinon.
 > **Pour toi** : ce qui est rangé sous « POUR TOI », et rien d'autre ; « rien » sinon.
 
 ### Nouvelles fonctionnalités depuis hier
@@ -686,7 +686,9 @@ Une ligne par fonctionnalité en cours et son stade simple ; « Rien en cours po
 ### Retours du testeur
 Ce qui est rangé sous « RETOURS DU TESTEUR » ; « Aucun essai depuis hier. » sinon. Tu ne juges pas son avis.
 
-### Choix faits par le CTO à valider
-Les choix pris seul par le CTO, un par ligne, en mots de joueur ; « Aucun choix en attente de validation. » sinon.
+### Choix pris par le CTO depuis hier, pour information
+Ce qui est rangé sous « CHOIX PRIS PAR LE CTO DEPUIS HIER », un par ligne, en mots de joueur ; « Aucun nouveau choix depuis hier. » sinon. Ces choix sont pris : tu les rapportes, tu ne demandes rien.
+
+Rien n'attend le propriétaire : n'écris jamais qu'une chose attend sa décision, son accord, son avis, sa réponse ou qu'il la valide. Tu peux seulement l'inviter à jouer.
 
 Strictement interdits : tout mot technique ou de chaîne (lot, palier, PR, CI, git, code, fichier, script, processus, pilote, relecteur, session, API, JSON, Unity, C#, nom de modèle, numéro précédé de #, adresse internet). Les tableaux de feuille de route et d'évolution dans le temps sont ajoutés automatiquement : ne les écris pas. Rien d'autre que ces parties."""
