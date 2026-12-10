@@ -868,11 +868,11 @@ def rendre_choix_cto(choix: list[ChoixCTO], *, compact: bool = False) -> str:
         lignes = [f"- **{c.theme}** — {c.decision}" for c in a_valider]
         if reportes:
             lignes += [f"- **Reporté** — {c.decision}" for c in reportes]
-        return "\n".join(lignes) or "Aucun choix en attente de validation."
+        return "\n".join(lignes) or "Aucun choix du CTO à revoir."
 
     lignes: list[str] = []
     if a_valider:
-        lignes += ["### Choix à valider en jouant", ""]
+        lignes += ["### Choix à revoir en jouant", ""]
         themes = list(dict.fromkeys(c.theme for c in a_valider))
         for theme in themes:
             lignes.append(f"#### {theme}")
