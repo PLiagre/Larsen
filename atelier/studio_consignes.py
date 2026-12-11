@@ -275,7 +275,8 @@ def _recette_d_un_modele(projet: Projet, categorie: str, dossier_recette: str) -
     champs = ("   - `classe` (`heros`|`ennemi`|`boss`|`decor`|`objet`|`arme`), `hauteur_cible_m`, `budget_triangles`, "
               "`effet_joueur` (bool : vrai pour tout ce qui est au joueur), `lods` (bool)")
     suite = ("   Sur le PC, `outils/assets/blender_pipeline.py` exportera le FBX Unity 6, puis `Larsen.IntegrationStudio.Integrer` "
-             "convertira ses matières en `Universal Render Pipeline/Lit`, le reliera au `slot` dans "
+             "bâtira ses matières sur le rendu à contours des personnages (`Larsen/AContours`, la texture "
+             "embarquée pour ton), le reliera au `slot` dans "
              "`CatalogueDesAssetsStudio.asset` et photographiera le rendu en jeu avant la validation du CTO.")
     if _fournisseur(projet, categorie) == "meshy":
         gestes = ("\n   - `actions_meshy` : associe chaque geste demandé (`repos`, `course`, …) à l'identifiant entier de "
@@ -409,7 +410,7 @@ Vérifie dans l'ordre, du plus grave au plus léger :
    - **Règle non négociable** : {_COULEUR_DU_DANGER}
 2. **Import automatique et intégration en jeu (`integration_valide`)** :
    - L'asset est-il bien relié au bon `slot` dans `CatalogueDesAssetsStudio.asset` et déclaré `integre: true` dans `assets/catalogue.json` ?
-   - Sur les captures Unity en jeu (si 3D/animation), aucun matériau rose/magenta (shader manquant), échelle et ancrage au sol cohérents, tests Unity Studio verts.
+   - Sur les captures Unity en jeu (si 3D/animation), le modèle se peint à contours comme les personnages (des aplats, une ombre franche, un contour sombre), aucun matériau rose/magenta (shader manquant), échelle et ancrage au sol cohérents, tests Unity Studio verts.
    - Aucun fichier interdit ({_interdits_texte(projet)}) n'a été touché.
 3. **Provenance et droits Steam (`provenance_conforme`)** :
    - `assets/provenance.json` décrit l'outil, la licence commerciale et la mention IA générative exacte.

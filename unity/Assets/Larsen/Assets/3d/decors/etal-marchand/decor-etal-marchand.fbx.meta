@@ -12,16 +12,6 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Etal_AcierNordiqueClair
-    second: {fileID: 2100000, guid: 748623c29f7a321479401eb8af2fe077, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Etal_AcierSombrePlateau
-    second: {fileID: 2100000, guid: 06bee6ed3ba166c49b35bfebd2da8975, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: Etal_BasalteSocle
     second: {fileID: 2100000, guid: 64a9231cb16869643a6d6cff41ee3663, type: 2}
   - first:
@@ -37,21 +27,6 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Etal_FerForgeSombre
-    second: {fileID: 2100000, guid: a151b04e37e576d4681e5add028c5d47, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Etal_GrilleAmpli
-    second: {fileID: 2100000, guid: f8c91be6e3e88fb4fbab4bbad296b82b, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Etal_PatineRouille
-    second: {fileID: 2100000, guid: 10798f9fa625c7445b34356b07277466, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: Etal_PierreGivree
     second: {fileID: 2100000, guid: 9d99c2f20afba004bbbdedf0def6a3fb, type: 2}
   - first:
@@ -59,11 +34,6 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Etal_PierreTertre
     second: {fileID: 2100000, guid: 0148166b663402e47be0a57eb0076b25, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Etal_RuneCyanEmissif
-    second: {fileID: 2100000, guid: b86fa16f66e44d14c9a1fa72640f176e, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

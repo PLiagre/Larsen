@@ -7,36 +7,6 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Mat_HacheAmpli_AcierGivre
-    second: {fileID: 2100000, guid: 061104535b7160c4ea1954328668afb7, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_HacheAmpli_CuirSombre
-    second: {fileID: 2100000, guid: 6ea98d4cf9c9c4a4aae3519d06ca048b, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_HacheAmpli_EmissifGlacier
-    second: {fileID: 2100000, guid: 335a20e42e1fe2e47a0bf776025969b0, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_HacheAmpli_EmissifLegendaire
-    second: {fileID: 2100000, guid: e7b15290444fe4b47ad0f922a125ed89, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_HacheAmpli_FerOxyde
-    second: {fileID: 2100000, guid: 76683218f6b980e4b93356fcc268ec94, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_HacheAmpli_GrilleAcoustique
-    second: {fileID: 2100000, guid: fd689f7d6b447fa42aebf0a0b041ff22, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: Mat_Hache_AccentLegendaire
     second: {fileID: 2100000, guid: 63e68f2c33854c2478e666bde28ba380, type: 2}
   - first:
