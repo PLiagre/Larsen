@@ -53,10 +53,10 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 0623a4bfa11a5994a96c2b73d67c66d5, type: 3}
   - cle: ultime
     clips:
-    - {fileID: 8300000, guid: 8398da6f17f6e6146a86faaab476818c, type: 3}
-    - {fileID: 8300000, guid: 481dd0636a8874c40bbed4a342b3fc02, type: 3}
-    - {fileID: 8300000, guid: e108a1f418da9d545983eca494f816f9, type: 3}
-    - {fileID: 8300000, guid: e1167807f950c0248aaaebb85fe36b46, type: 3}
+    - {fileID: 8300000, guid: 05af8240a34a3764195535929cbdfd85, type: 3}
+    - {fileID: 8300000, guid: 52bdb54c48e9aa74da09d995470af2aa, type: 3}
+    - {fileID: 8300000, guid: 25ea11a5982de5b43a7ce6538f950325, type: 3}
+    - {fileID: 8300000, guid: 87a3fa7fb56dd6744a0e6f0d0c8b2c23, type: 3}
   - cle: ui_clic
     clips:
     - {fileID: 8300000, guid: 699c113a40a500b48b65459b8b12ae6a, type: 3}
