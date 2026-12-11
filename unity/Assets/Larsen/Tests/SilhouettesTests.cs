@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -77,14 +78,21 @@ namespace Larsen.Tests
         // milieu de la grille est le milieu de son corps.
         public static bool[,] Silhouette(Component ennemi, Vector3 droite, Vector3 haut)
         {
-            var grille = new bool[CASES, CASES];
             var origine = ennemi.transform.position;
-            foreach (var filtre in ennemi.GetComponentsInChildren<MeshFilter>())
+            var formes = ennemi.GetComponentsInChildren<MeshFilter>().Select(filtre =>
+                (sommets: filtre.sharedMesh.vertices.Select(v => filtre.transform.TransformPoint(v) - origine).ToArray(),
+                    triangles: filtre.sharedMesh.triangles));
+            return Projeter(formes, droite, haut);
+        }
+
+        // La silhouette de formes données par leurs sommets, pris depuis le milieu du corps dans le monde, et leurs
+        // triangles : les deux sortes de corps, formes simples et corps à squelette, passent par ce remplissage.
+        static bool[,] Projeter(IEnumerable<(Vector3[] sommets, int[] triangles)> formes, Vector3 droite, Vector3 haut)
+        {
+            var grille = new bool[CASES, CASES];
+            foreach (var (sommetsDuMonde, triangles) in formes)
             {
-                var maillage = filtre.sharedMesh;
-                var sommets = maillage.vertices.Select(v => filtre.transform.TransformPoint(v) - origine)
-                    .Select(v => new Vector2(Vector3.Dot(v, droite), Vector3.Dot(v, haut))).ToArray();
-                var triangles = maillage.triangles;
+                var sommets = sommetsDuMonde.Select(v => new Vector2(Vector3.Dot(v, droite), Vector3.Dot(v, haut))).ToArray();
                 for (int t = 0; t + 2 < triangles.Length; t += 3)
                     Remplir(grille, sommets[triangles[t]], sommets[triangles[t + 1]], sommets[triangles[t + 2]]);
             }
@@ -247,6 +255,255 @@ namespace Larsen.Tests
             var boss = Fabriquer(b);
             var haut = boss.GetComponentsInChildren<Renderer>().Max(x => x.bounds.max.y) - boss.transform.position.y;
             Assert.That(haut, Is.GreaterThanOrEqualTo(b.hauteurDuCorps / 2 - 0.01f), "sa silhouette est plus basse que son corps");
+        }
+
+        // ---- Les trois corps à squelette : un pillard, un archer et un porte-bouclier, au repos ----
+
+        // Les types qui ont un corps à squelette, et leurs paires.
+        static readonly string[] TROIS_TYPES = { "contact", "tireur", "lourd" };
+        const int PAIRES_DES_TROIS = 3;
+        // L'écart de hauteur toléré entre un corps et le `hauteurDuCorps` de son type, en mètres.
+        const float TOLERANCE_DE_HAUTEUR_M = 0.05f;
+        // L'écart de ton, par composante, sous lequel deux matières ont le même ton.
+        const float TOLERANCE_DE_TON = 0.01f;
+        // Le nombre de cases sous lequel la silhouette d'un corps à squelette est vide ou presque, donc ne prouve rien. Un corps
+        // maigre ou étroit couvre moins qu'une forme simple, surtout vu d'en haut : le plancher est le quart de celui des
+        // formes du catalogue.
+        const int SURFACE_MINIMALE_D_UN_CORPS = CASES / 4;
+
+        static string CorpsDuDossier(string dossier) => ImportDesModeles.DOSSIER + "/" + dossier + "/" + dossier + ".fbx";
+
+        static string ReposDuDossier(string dossier) => ImportDesModeles.DOSSIER + "/" + dossier + "/" + dossier + "@repos.fbx";
+
+        // Le dossier que les réglages nomment pour `type` ; un type sans dossier est une erreur, jamais un corps absent.
+        static string DossierNomme(ReglagesDesModeles reglages, string type)
+        {
+            string dossier = reglages.DossierDuType(type);
+            Assert.That(dossier, Is.Not.Null.And.Not.Empty, "le type " + type + " ne nomme aucun dossier de modèles : sa silhouette ne se tire pas");
+            return dossier;
+        }
+
+        // Le maillage que le rendu pesé porte dans sa pose du moment : ses sommets, dans le monde, pris depuis `origine`, et ses
+        // triangles. Le maillage cuit avec l'échelle la porte déjà : il ne reste que la position et la rotation du rendu.
+        static (Vector3[] sommets, int[] triangles) Cuire(SkinnedMeshRenderer rendu, Vector3 origine)
+        {
+            var cuit = new Mesh();
+            try
+            {
+                rendu.BakeMesh(cuit, true);
+                var t = rendu.transform;
+                return (cuit.vertices.Select(v => t.position + t.rotation * v - origine).ToArray(), cuit.triangles);
+            }
+            finally
+            {
+                Object.DestroyImmediate(cuit);
+            }
+        }
+
+        // Les formes du corps à squelette du type `type` au repos, telles que ses réglages le nomment : le corps est posé loin
+        // de l'origine, sans rotation, sur la première image de son geste de repos (la pose de liaison est un T, pas un
+        // repos), puis cuit en maillage. Ses sommets sont pris depuis sa racine, dans le monde. Tout ce qui est posé est
+        // détruit avant le retour.
+        static List<(Vector3[] sommets, int[] triangles)> FormesAuRepos(ReglagesDesModeles reglages, string type)
+        {
+            string dossier = DossierNomme(reglages, type);
+            var modele = AssetDatabase.LoadAssetAtPath<GameObject>(CorpsDuDossier(dossier));
+            Assert.That(modele, Is.Not.Null, CorpsDuDossier(dossier) + " ne se charge pas");
+            var repos = ControleDesModeles.AnimationDe(ReposDuDossier(dossier));
+            Assert.That(repos, Is.Not.Null, ReposDuDossier(dossier) + " n'a pas d'animation");
+            var corps = Object.Instantiate(modele);
+            LecteurDuModele lecteur = null;
+            try
+            {
+                corps.transform.SetPositionAndRotation(AILLEURS, Quaternion.identity);
+                var animateur = corps.GetComponent<Animator>();
+                Assert.That(animateur, Is.Not.Null, type + " : le corps n'a pas d'animateur");
+                lecteur = new LecteurDuModele(animateur, repos, true);
+                lecteur.Poser(0);
+                var rendus = corps.GetComponentsInChildren<SkinnedMeshRenderer>();
+                Assert.That(rendus, Is.Not.Empty, type + " : le corps n'a aucun rendu pesé");
+                return rendus.Select(rendu => Cuire(rendu, corps.transform.position)).ToList();
+            }
+            finally
+            {
+                lecteur?.Dispose();
+                Object.DestroyImmediate(corps);
+            }
+        }
+
+        // Les silhouettes des trois types, par type, sous la vue donnée, d'après les dossiers que `reglages` nomme.
+        static Dictionary<string, bool[,]> SilhouettesDesTrois(ReglagesDesModeles reglages, Vector3 droite, Vector3 haut) =>
+            TROIS_TYPES.ToDictionary(type => type, type => Projeter(FormesAuRepos(reglages, type), droite, haut));
+
+        [Test]
+        public void AucuneDesTroisSilhouettesAsqueletteNeRecouvreUneAutreAuDelaDuSeuil()
+        {
+            var reglages = ControleDesModeles.Reglages();
+            Assert.That(reglages, Is.Not.Null, "les réglages des modèles manquent");
+            var releve = new List<string>();
+            foreach (var (nom, droite, haut) in VUES)
+            {
+                var silhouettes = SilhouettesDesTrois(reglages, droite, haut);
+                foreach (var s in silhouettes)
+                {
+                    Assert.That(Surface(s.Value), Is.GreaterThan(SURFACE_MINIMALE_D_UN_CORPS), "la silhouette du " + s.Key + " " + nom + " est vide ou presque : la comparaison ne prouve rien");
+                    Assert.That(SortDeLaGrille(s.Value), Is.False, "la silhouette du " + s.Key + " " + nom + " sort de la grille : elle est coupée");
+                }
+                for (int i = 0; i < TROIS_TYPES.Length; i++)
+                {
+                    for (int j = i + 1; j < TROIS_TYPES.Length; j++)
+                    {
+                        string un = TROIS_TYPES[i], autre = TROIS_TYPES[j];
+                        float part = Recouvrement(silhouettes[un], silhouettes[autre]);
+                        releve.Add(un + " et " + autre + ", " + nom + " : " + part.ToString("P0", CultureInfo.InvariantCulture));
+                        Assert.That(part, Is.LessThanOrEqualTo(SEUIL_DE_RECOUVREMENT),
+                            "vues " + nom + ", les silhouettes du " + un + " et du " + autre + " se recouvrent à " + part.ToString("P0", CultureInfo.InvariantCulture) + " : on les confond");
+                    }
+                }
+            }
+            Assert.That(releve, Has.Count.EqualTo(VUES.Length * PAIRES_DES_TROIS), "toutes les paires n'ont pas été comparées sous toutes les vues");
+            TestContext.WriteLine(string.Join("\n", releve));
+        }
+
+        // Un pillard à qui les réglages donnent le corps de l'archer est vu confondu avec lui : le contrôle voit deux corps
+        // confondus, et la silhouette suit les réglages.
+        [Test]
+        public void UnPillardAuxFormesDeLArcherEstVuConfondu()
+        {
+            var livres = ControleDesModeles.Reglages();
+            Assert.That(livres, Is.Not.Null, "les réglages des modèles manquent");
+            var faux = Object.Instantiate(livres);
+            aDetruire.Add(faux);
+            var contact = faux.ennemis.FirstOrDefault(e => e != null && e.type == "contact");
+            Assert.That(contact, Is.Not.Null, "les réglages ne nomment pas le contact");
+            contact.dossier = DossierNomme(livres, "tireur");
+            foreach (var (nom, droite, haut) in VUES)
+            {
+                var silhouettes = SilhouettesDesTrois(faux, droite, haut);
+                Assert.That(Recouvrement(silhouettes["contact"], silhouettes["tireur"]), Is.GreaterThan(SEUIL_DE_RECOUVREMENT),
+                    "vues " + nom + ", deux corps faits du même modèle ne sont pas vus confondus");
+            }
+        }
+
+        // Un type que les réglages ne nomment pas ne se passe pas sous silence : sa silhouette ne se tire pas.
+        [Test]
+        public void UnTypeSansDossierNeDonneAucuneSilhouette()
+        {
+            var livres = ControleDesModeles.Reglages();
+            Assert.That(livres, Is.Not.Null, "les réglages des modèles manquent");
+            var faux = Object.Instantiate(livres);
+            aDetruire.Add(faux);
+            faux.ennemis.RemoveAll(e => e != null && e.type == "lourd");
+            Assert.That(() => FormesAuRepos(faux, "lourd"), Throws.InstanceOf<AssertionException>().With.Message.Contain("lourd"));
+            foreach (string type in TROIS_TYPES)
+                Assert.That(DossierNomme(livres, type), Is.Not.Empty);
+        }
+
+        // Chaque corps à squelette, à sa pose de liaison, a la hauteur que le catalogue donne à son type.
+        [Test]
+        public void LeCorpsDeChaqueTypeASqueletteEstASaTaille()
+        {
+            var reglages = ControleDesModeles.Reglages();
+            Assert.That(reglages, Is.Not.Null, "les réglages des modèles manquent");
+            var hauteurs = new List<string>();
+            foreach (string type in TROIS_TYPES)
+            {
+                string dossier = DossierNomme(reglages, type);
+                var modele = AssetDatabase.LoadAssetAtPath<GameObject>(CorpsDuDossier(dossier));
+                Assert.That(modele, Is.Not.Null, CorpsDuDossier(dossier) + " ne se charge pas");
+                var corps = Object.Instantiate(modele);
+                aDetruire.Add(corps);
+                corps.transform.SetPositionAndRotation(AILLEURS, Quaternion.identity);
+                Assert.That(HabilleurStudio.Bornes(corps, out var bornes), Is.True, type + " : le corps n'a aucun rendu");
+                // La hauteur est celle des sommets du corps à sa pose de liaison, non celle des bornes de ses rendus : les bornes
+                // d'un rendu pesé gardent une marge sous les pieds et dépassent la hauteur du corps. Le relevé les note à part.
+                var sommets = corps.GetComponentsInChildren<SkinnedMeshRenderer>().SelectMany(r => Cuire(r, AILLEURS).sommets).ToArray();
+                Assert.That(sommets, Is.Not.Empty, type + " : le corps n'a aucun sommet");
+                float hauteur = sommets.Max(v => v.y) - sommets.Min(v => v.y);
+                float voulue = TroisEnnemisTests.CatalogueLivre().Trouver(type).hauteurDuCorps;
+                hauteurs.Add(type + " (" + dossier + ") : " + hauteur.ToString("0.000", CultureInfo.InvariantCulture) + " m pour " + voulue.ToString("0.00", CultureInfo.InvariantCulture)
+                    + " m ; bornes du rendu " + bornes.size.y.ToString("0.000", CultureInfo.InvariantCulture) + " m");
+                Assert.That(hauteur, Is.EqualTo(voulue).Within(TOLERANCE_DE_HAUTEUR_M),
+                    type + " : le corps " + dossier + " mesure " + hauteur + " m, le catalogue lui en donne " + voulue);
+            }
+            TestContext.WriteLine(string.Join("\n", hauteurs));
+        }
+
+        static Color TonDe(Material matiere) => matiere.GetColor("_BaseColor");
+
+        static bool MemeTon(Color a, Color b) =>
+            Mathf.Abs(a.r - b.r) <= TOLERANCE_DE_TON && Mathf.Abs(a.g - b.g) <= TOLERANCE_DE_TON
+            && Mathf.Abs(a.b - b.b) <= TOLERANCE_DE_TON && Mathf.Abs(a.a - b.a) <= TOLERANCE_DE_TON;
+
+        // Ce que les matières d'un corps ont de faux : l'une de la famille du danger, ou la même que l'une de celles du héros
+        // (son nom, ou son ton à `TOLERANCE_DE_TON` près).
+        static List<string> FautesDesMatieres(IEnumerable<Material> matieres, Color danger, IReadOnlyCollection<Material> duHeros)
+        {
+            var fautes = new List<string>();
+            foreach (var matiere in matieres)
+            {
+                var ton = TonDe(matiere);
+                if (CouleurDuDangerTests.DansLaFamilleDuDanger(ton, danger))
+                    fautes.Add("la matière « " + matiere.name + " » " + ton + " est de la famille du danger " + danger);
+                foreach (var h in duHeros)
+                {
+                    if (matiere.name == h.name) fautes.Add("la matière « " + matiere.name + " » a le nom d'une matière du héros");
+                    if (MemeTon(ton, TonDe(h))) fautes.Add("la matière « " + matiere.name + " » " + ton + " a le ton de la matière « " + h.name + " » du héros");
+                }
+            }
+            return fautes;
+        }
+
+        static List<Material> MatieresDe(string chemin)
+        {
+            var corps = AssetDatabase.LoadAssetAtPath<GameObject>(chemin);
+            Assert.That(corps, Is.Not.Null, chemin + " ne se charge pas");
+            var matieres = corps.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials).Distinct().ToList();
+            Assert.That(matieres, Is.Not.Empty, chemin + " n'a aucune matière");
+            Assert.That(matieres, Has.None.Null, chemin + " a un rendu sans matière");
+            return matieres;
+        }
+
+        // Aucune matière d'un corps à squelette n'a la couleur du danger, ni le nom ou le ton de celles du héros.
+        [Test]
+        public void LesMatieresDesTroisCorpsNeSontNiLeDangerNiCellesDuHeros()
+        {
+            var reglages = ControleDesModeles.Reglages();
+            Assert.That(reglages, Is.Not.Null, "les réglages des modèles manquent");
+            var danger = CouleurDuDangerTests.CouleurDuDanger();
+            var duHeros = MatieresDe(ModelesTests.CORPS_DU_HEROS);
+            Assert.That(duHeros.Select(m => m.name), Is.EquivalentTo(new[] { "HerosEssai", "Lame" }));
+            foreach (string type in TROIS_TYPES)
+            {
+                string dossier = DossierNomme(reglages, type);
+                var matieres = MatieresDe(CorpsDuDossier(dossier));
+                Assert.That(FautesDesMatieres(matieres, danger, duHeros), Is.Empty, type + " (" + dossier + ")");
+            }
+        }
+
+        // Le contrôle voit la couleur du danger, une matière du héros reprise sous un autre nom et une matière qui en porte le nom.
+        [Test]
+        public void LeControleDesMatieresVoitLeDangerEtLesMatieresDuHeros()
+        {
+            var danger = CouleurDuDangerTests.CouleurDuDanger();
+            Assert.That(CouleurDuDangerTests.DansLaFamilleDuDanger(danger, danger), Is.True);
+            var duHeros = MatieresDe(ModelesTests.CORPS_DU_HEROS);
+            var os = MatieresDe(CorpsDuDossier(ControleDesModeles.Reglages().DossierDuType("contact"))).First();
+
+            var rouge = Object.Instantiate(os);
+            aDetruire.Add(rouge);
+            rouge.SetColor("_BaseColor", danger);
+            Assert.That(FautesDesMatieres(new[] { rouge }, danger, duHeros), Has.Count.EqualTo(1).And.Some.Contains("danger"));
+
+            var memeTon = Object.Instantiate(os);
+            aDetruire.Add(memeTon);
+            memeTon.SetColor("_BaseColor", TonDe(duHeros[0]) + new Color(0.005f, -0.005f, 0, 0));
+            Assert.That(FautesDesMatieres(new[] { memeTon }, danger, duHeros), Has.Count.EqualTo(1).And.Some.Contains("ton"));
+
+            var memeNom = Object.Instantiate(os);
+            aDetruire.Add(memeNom);
+            memeNom.name = duHeros[1].name;
+            Assert.That(FautesDesMatieres(new[] { memeNom }, danger, duHeros), Has.Count.EqualTo(1).And.Some.Contains("nom"));
         }
     }
 }
