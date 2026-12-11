@@ -259,6 +259,23 @@
       "prompt": "Effet sonore de coup reçu par le héros dans Larsen (action roguelite musical viking-électro) : choc sourd et viscéral de ferraille nordique encaissant un coup sur cuir et acier rouillé. Combinaison de quatre couches procédurales — assise sub-impact descendante (sinusoïde 128 Hz → 38 Hz), grain métallique grave-médium sec (dent de scie 190 Hz → 75 Hz, déclin court 110 ms), brève chute d'énergie synthétique sombre (triangle 245 Hz → 82 Hz) et attaque sèche granuleuse de choc d'armure (bruit filtré passe-bas à 1100 Hz, attaque 1,5 ms). Nettement plus sombre et lourd que sfx:impact afin que le joueur distingue à l'oreille la perte de vie et la chute de 8 points de combo sans masquer les annonces ennemies. Synthèse procédurale locale 0 € sans IA générative, 4 variations WAV mono 48 kHz PCM 16 bits."
     },
     {
+      "id": "sfx-coup-recu-maille",
+      "categorie": "son",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu-maille.wav",
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu-maille_v2.wav",
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu-maille_v3.wav",
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu-maille_v4.wav"
+      ],
+      "outil": "synthese",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-11",
+      "prompt": "Banque de 4 variations de SFX de coup reçu par Brandr dans le champ de tertres sous la neige (« Les Refusés », dark fantasy nordique, sans futur ni machines) : choc sourd, lourd et viscéral d'une arme de guerrier mort qui heurte la cotte de mailles, le cuir épais et le corps du héros. Timbre purement organique, mat et physique, sans aucune forme dent de scie ni onde carrée et sans résonance métallique claire ni sonorité de synthétiseur : assise sub-grave de peau de tambour de guerre étouffée (sinusoïde 120 -> 44 Hz, attaque 1,8 ms, déclin 172 ms, gain 0,92), choc mat et dense sur cuir épais, os et torse (triangle 260 -> 108 Hz, attaque 1,5 ms, déclin court 65 ms, gain 0,36) et double transitoire filtré de cuir encaissant le choc (bruit passe-bas à 950 Hz, attaque 1,5 ms, déclin 85 ms, gain 0,78) puis bref froissement mat de mailles de fer bousculées dans le froid (bruit passe-bas à 2 800 Hz, attaque 2,5 ms, déclin 36 ms, gain 0,34). Durée nette de 0,26 s calée sur la secousse d'impact (0,25 s), l'éclair blanc (0,15 s) et le recul (0,20 s), sans queue traînante ; WAV mono 48 000 Hz PCM 16 bits, 4 variations subtiles (±4 % de hauteur), normalisé à -1,5 dBFS (crête <= -0,5 dBFS) avec fondu cosinus anti-clic 5 ms. Joué à volume 1,0 et hauteur 1,0 sur impactDuCoupRecu, conçu pour passer au-dessus d'une musique folk nordique et metal sans en dépendre, se distinguer immédiatement à l'oreille de sfx:impact (plus tranchant et incisif) et de sfx:parade (acier clair et résonant) afin de signaler la perte d'un point de vie sans confusion, et rester spectralement distinct des annonces ennemies (82 Hz lourd, 220 Hz contact, 880 Hz tireur ; boss 49 / 147 / 1 175 Hz) comme du signal de geste juste (1 320 Hz). Synthèse procédurale locale déterministe à 0 €, sans IA générative, licence propriétaire Larsen."
+    },
+    {
       "id": "sfx-dash",
       "categorie": "son",
       "fichiers": [
