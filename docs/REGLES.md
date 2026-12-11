@@ -481,6 +481,15 @@ ensemble.
 musique ni l'image suivante. Une pression refusée ne fait rien et n'est pas
 mise en attente.
 
+**L'animation suit l'automate et ne retarde rien.** Le héros joue chaque geste
+sur son corps à squelette (« Les modèles », « Le héros sur son squelette ») :
+l'état du héros et le temps passé dedans donnent l'instant de l'animation, et
+le passage d'un geste à un autre est un fondu qui commence à l'image de la
+pression. L'automate a déjà changé d'état : le dash et la parade coupent
+n'importe quelle animation à l'image où ils sont pressés, et aucune animation
+ne fait attendre une action. Les durées, les portées, les dégâts et les
+fenêtres de coup sont ceux de l'automate, avec et sans animation.
+
 **La marche.** Le stick, borné à sa course, donne la vitesse de marche.
 
 **L'attaque**
@@ -803,7 +812,10 @@ figé, cinq minutes (une sensation ne se prouve pas par une commande) :
   reçu ne se confondent ni à l'œil ni à l'oreille.
 
 Il dit ce qui claque trop, pas assez, ou freine : chaque chiffre du tableau
-des impacts se retouche en mode direct dans la journée.
+des impacts se retouche en mode direct dans la journée. Sur le corps à
+squelette, il dit aussi quelle animation traîne, saute, ou ment sur l'instant du
+coup : chaque calage et chaque fondu se retouche de même (« Le héros sur son
+squelette »).
 
 **Le mannequin** encaisse sans riposter. Au-dessus de lui est écrit son nom
 (« Mannequin : frappez-le pour essayer vos gestes ») avant le premier coup et
@@ -1991,7 +2003,16 @@ fabriqués qu'une fois.
 
 Le héros, les ennemis et le boss jouent leurs gestes sur leur corps : on lit ce
 qu'ils font sans regarder le sol. Le code vit dans
-`unity/Assets/Larsen/Corps/`, et tout y est une pose du corps entier.
+`unity/Assets/Larsen/Corps/`, et tout y est une pose du corps entier, sauf pour
+le héros qui mène un squelette.
+
+**Le héros à squelette.** Le héros du build porte un corps à squelette (« Les
+modèles », « Le héros sur son squelette ») : ses gestes sont les animations de
+ce corps, menées par son automate, et les poses du corps entier du héros ne
+jouent plus. Elles restent dans le code, avec leurs tests, pour un héros sans
+squelette : sans corps, ou avec un corps fautif, le héros garde l'habit et les
+poses que décrit cette section. Les ennemis, le boss et le mannequin gardent
+les leurs.
 
 **Ce qui bouge est l'habit, jamais le corps qui touche.**
 
@@ -2002,7 +2023,7 @@ qu'ils font sans regarder le sol. Le code vit dans
 - Le `CharacterController`, les portées, les zones et les distances ne bougent
   pas : une pose ne déplace ni ne tourne la racine du corps, seuls les enfants
   de l'habit changent de place.
-- Aucun modèle n'a de squelette. Une pose est donc un mouvement du corps entier
+- L'habit n'a pas de squelette. Une pose est donc un mouvement du corps entier
   autour de ses pieds (le bas du `CharacterController`), en six champs :
   - `avancee` (m) : l'habit avance devant le corps, ou recule si c'est négatif ;
   - `elevation` (m) : il monte, ou s'enfonce ;
@@ -2023,10 +2044,11 @@ qu'ils font sans regarder le sol. Le code vit dans
 même, avec son `CharacterController`. Au premier passage, elle est copiée en un
 enfant, « Silhouette du héros » : sa visière passe dessous, l'éclat d'impact
 n'en est pas, et le rendu de la racine s'éteint. Cette silhouette se cache sous
-le modèle du Studio. La hiérarchie des ennemis et du boss ne change pas : leurs
+le modèle du Studio, et sous le corps à squelette quand il mène : l'habit ne se
+pose alors plus. La hiérarchie des ennemis et du boss ne change pas : leurs
 formes simples sont déjà des enfants de leur racine.
 
-**Le héros lit son automate.** L'état du héros et le temps passé dedans, en
+**Le héros sans squelette lit son automate.** L'état du héros et le temps passé dedans, en
 secondes de jeu, donnent son geste et sa part : l'arrêt sur image les fige, donc
 la pose aussi. **Une action part toujours quand le bouton est pressé** : la pose
 suit l'automate, elle ne retarde rien et ne change rien à ce qu'il fait. Libre,
@@ -2222,7 +2244,8 @@ Dans les tests EditMode `Larsen.Tests`, joués par le passage du PC :
   **Le relevé compte ses annonces : un relevé vide échoue.** Une pose démesurée
   déborde sans la borne, et la borne la ramène sous le plafond sans la réduire au
   repos ni changer sa forme. Le vacillement va et vient sur sa période.
-- `GestesDuHerosTests`, avec les formes simples puis avec le modèle : chacune des
+- `GestesDuHerosTests`, sur un héros sans squelette, avec les formes simples puis
+  avec l'ancien modèle du Studio (`heros-guerrier`, chargé par son chemin) : chacune des
   cinq actions, le coup reçu et la chute quittent le repos, l'habit qu'on voit
   bouge, et le repos revient ; la chute dure jusqu'à la relance ; l'arrêt sur
   image fige la pose ; un geste démesuré ne déborde pas au-delà du plafond ; la
@@ -2241,7 +2264,8 @@ Dans les tests EditMode `Larsen.Tests`, joués par le passage du PC :
   de ferraille, ces deux armes portant leur genre sur le fichier à genres) et
   contre le boss. Les positions, les vies, les coups portés
   et reçus, et le récit des issues sont égaux ; le contrôle garde que l'habit a
-  vraiment quitté son repos et que des coups se sont résolus.
+  vraiment quitté son repos et que des coups se sont résolus. Le même combat se
+  joue aussi avec le héros à squelette (« Le héros sur son squelette »).
 - `ReglagesDuHerosTests.LeCodeDuHerosNEcritAucunChiffreDeReglage` couvre le
   dossier `Corps` : aucun chiffre de réglage n'est écrit dans son code.
 - `ReglagesDesCorpsTests` : **les tableaux ci-dessus sont égaux à l'asset**, case
@@ -2278,9 +2302,10 @@ Une sensation ne se prouve pas par une commande :
 ## Les modèles
 
 Le chemin par lequel un personnage à squelette entre dans le jeu : Brandr
-d'abord, puis chaque guerrier mort. Aucun corps du build ne passe encore par
-lui. Le héros, les ennemis et le boss gardent leur habit et leurs poses
-(« Les corps »).
+d'abord, puis chaque guerrier mort. Le héros du build passe par lui : il porte
+le dossier que nomme `heros`, aujourd'hui le corps d'essai (« Le héros sur son
+squelette »). Les ennemis, le boss et le mannequin gardent leur habit et leurs
+poses (« Les corps »).
 
 ### Le dépôt
 
@@ -2299,8 +2324,8 @@ payante sous laquelle il a été créé. Un dossier sans son corps est refusé,
 comme un fichier FBX qui ne suit pas `<nom>@<geste>.fbx`.
 
 L'import (`ImportDesModeles`) ne touche que les fichiers posés directement dans
-le dossier d'un personnage. Les modèles du Studio et le héros actuel gardent
-leur import.
+le dossier d'un personnage. Les modèles du Studio, et l'ancien modèle du héros
+(`heros-guerrier`, sorti du build), gardent leur import.
 
 ### Le squelette
 
@@ -2323,9 +2348,10 @@ Un modèle est refusé, avec son nom et sa raison :
 - **un corps sans rendu pesé** sur son squelette ;
 - **un rendu qui ne porte pas la matière à contours**, nommé avec sa matière.
 
-Le modèle actuel du héros (`unity/Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx`,
-fait par script, sans os) est le cas rouge : passé par le contrôle d'un corps,
-il est refusé, « heros-guerrier : refusé, aucun squelette ».
+L'ancien modèle du héros (`unity/Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx`,
+fait par script, sans os, sorti du build) est le cas rouge : passé par le
+contrôle d'un corps, il est refusé, « heros-guerrier : refusé, aucun
+squelette ».
 
 Le relevé se lit sur le PC :
 
@@ -2335,7 +2361,7 @@ Le relevé se lit sur le PC :
 
 Il écrit une ligne par dossier de `Modeles/` (« temoin : accepté »), une ligne
 de refus si le dossier du héros manque (« heros-essai : refusé, aucun
-dossier »), puis celle du héros actuel. Il sort 0 quand tous les dossiers sont
+dossier »), puis celle de l'ancien modèle du héros. Il sort 0 quand tous les dossiers sont
 acceptés et que le dossier du héros est là, 1 sinon (ou sans aucun dossier),
 2 s'il n'a pas pu écrire le relevé.
 
@@ -2355,12 +2381,13 @@ la dernière clé est la première. Elle écrit `temoin.fbx` (le corps et son
 squelette) et `temoin@marche.fbx` (le squelette et la marche), sans os de bout.
 Sa provenance dit Blender, aucune formule (un logiciel libre) et sa date.
 
-Le témoin n'entre jamais dans une scène du build : un test vérifie qu'aucune
-d'elles ne dépend d'un fichier de `Modeles/`.
+Le témoin n'entre jamais dans le build : un test vérifie que, de `Modeles/`, le
+build n'emporte que le dossier que nomme `heros` (« Le héros sur son
+squelette »).
 
 ### Les gestes d'un héros
 
-Le dossier du personnage que le héros portera porte neuf animations, une par
+Le dossier du personnage que le héros porte a neuf animations, une par
 fichier `<nom>@<geste>.fbx` : `repos`, `course`, `attaque`, `speciale`,
 `ultime`, `dash`, `parade`, `coup-recu`, `chute`. Chacune se joue sur place : la
 racine ne se déplace pas.
@@ -2416,8 +2443,9 @@ Les animations sont écrites à 60 images par seconde, aux durées de
 (≈ 0,717 s), `ultime` 37 (≈ 0,617 s), `dash` 11 (≈ 0,183 s), `parade` 39
 (0,65 s), `coup-recu` 12 (0,2 s), `chute` 24 (0,4 s, sa dernière pose se tient).
 Ce sont des chiffres de départ, et les animations sont faites par script : elles
-prouvent le chemin et le calage, pas le niveau d'un jeu vendu. Aucune scène du
-build ne dépend de ce dossier.
+prouvent le chemin et le calage, pas le niveau d'un jeu vendu. Le héros du build
+porte ce dossier, le seul de `Modeles/` à entrer dans le build. Brandr prendra sa
+place en changeant `heros`, sans code.
 
 Le calage livré, que ce tableau garde égal à `calage.txt`. Pour la parade,
 « début » et « fin » sont l'instant où la garde est levée et celui où elle se
@@ -2485,8 +2513,9 @@ animation qui ne boucle pas s'arrête à sa première et à sa dernière image. 
 racine ne bouge pas : l'animation pose le corps, elle ne le déplace pas.
 
 Le même instant donne donc la même pose à 30, 60 et 144 images par seconde.
-L'horloge audio, l'arrêt sur image et l'automate du héros pourront mener le
-lecteur sans qu'il retarde rien : c'est celui qui le mène qui choisit l'instant.
+C'est celui qui mène le lecteur qui choisit l'instant, sans que le lecteur
+retarde rien : l'horloge audio mène les témoins de la mesure de la cadence,
+l'automate du héros mène son squelette (« Le héros sur son squelette »).
 
 Chaque animation d'un dossier de `Modeles/` est importée sur place : la hauteur,
 l'orientation et la place du corps restent dans la pose, prises de l'animation
@@ -2526,7 +2555,8 @@ celui de « Le héros sur son squelette ».
 
 ### Le héros sur son squelette
 
-Le héros mène son squelette par ses neuf gestes. Ces chiffres vivent dans
+Le héros mène son squelette par ses neuf gestes : l'automate mène, l'animation
+suit. Ces chiffres vivent dans
 `unity/Assets/Larsen/Modeles/ReglagesDesModeles.asset`, et un test garde ce
 tableau égal à l'asset. Ce sont des chiffres de départ, à revoir manette en
 main.
@@ -2537,11 +2567,51 @@ main.
 | fondu vers le repos ou la course | `fonduVersLeRepos` | 0,1 s |
 | marge du saut de pose d'un fondu | `margeDuFondu` | 1,65 fois la référence |
 
-- **Les fondus.** Passer d'un geste à un autre est un fondu qui commence à
-  l'image de la pression : `fonduVersUnGeste` vers une action (l'attaque, la
-  spéciale, l'ultime, le dash, la parade, le coup reçu, la chute),
-  `fonduVersLeRepos` vers le repos ou la course. Le fondu ne retarde rien :
-  l'automate a déjà changé d'état, et les fenêtres de coup ne bougent pas.
+- **L'automate mène, l'animation suit** (`AnimationDuHeros`). L'état du héros et
+  le temps passé dedans, en secondes de jeu, donnent l'instant de l'animation.
+  Rien ne lit les images ni l'horloge du système : le même état donne la même
+  pose à 30, 60 et 144 images par seconde. L'arrêt sur image ne fait rien passer
+  et fige le squelette. L'animation ne rend rien à l'automate.
+- **Le calage.** Pour l'attaque, la spéciale et l'ultime, l'élan joue
+  l'animation de son début jusqu'au début du coup du calage, en la durée de
+  l'élan ; le coup joue du début à la fin du coup, en la durée du coup ; la
+  récupération joue le reste, en sa durée. Les durées sont celles de l'attaque
+  figée à la pression : les genres gelés jouent `attaque` à leurs durées. Changer
+  une durée dans `ReglagesDuHeros.asset` change la vitesse de l'animation, jamais
+  l'inverse : à la première image du coup, l'animation est au début du coup de
+  son calage, à une image près.
+- **Les autres gestes.**
+  - Libre, le héros court si le stick pousse et qu'il a parcouru une distance à
+    cette image : la course avance son cycle de la distance parcourue, sur les
+    mètres par cycle du calage. Stick lâché, ou bloqué, il passe au repos, qui
+    boucle en secondes de jeu.
+  - Le dash joue son animation en `dureeDuDash`.
+  - La parade lève sa garde à la vitesse de l'animation, en la durée de la parade
+    au plus, joue la portion de garde du calage jusqu'à la fin du blocage, puis
+    la relâche en la durée de sa récupération.
+  - Le coup reçu se superpose au geste en cours le temps de son animation, sans
+    changer ce geste : son poids monte en `fonduVersUnGeste` et redescend en
+    `fonduVersLeRepos` jusqu'à sa fin. Un coup reçu pendant un autre repart du
+    poids où l'autre en était.
+  - La chute joue une fois et tient sa dernière pose jusqu'à la relance, qui
+    rend le repos sans fondu.
+- **Les fondus.** Passer d'un geste à un autre (un autre geste, ou un nouveau
+  coup) est un fondu qui commence à l'image de la pression : les places en cours
+  se figent à leur instant, et le nouveau geste monte de 0 à 1 en
+  `fonduVersUnGeste` vers une action (l'attaque, la spéciale, l'ultime, le dash,
+  la parade, la chute), en `fonduVersLeRepos` vers le repos ou la course. L'âge
+  du fondu compte dès l'image de la pression. Un fondu enchaîné sur un autre
+  garde ses places figées, quatre au plus en tout. Le fondu ne retarde rien :
+  l'automate a déjà changé d'état, et les fenêtres de coup ne bougent pas. Le
+  dash et la parade coupent donc n'importe quelle animation à l'image où ils
+  sont pressés.
+- **Le lecteur** (`LecteurDuHeros`) lit chaque place seule, à son instant : la
+  rotation locale de chaque os humain et la place du bassin. Il les mêle à leurs
+  poids, os par os, chaque rotation ramenée du côté de celle de la place la plus
+  ancienne, et le bassin en moyenne. Le mélangeur d'Unity, qui mêle sans ramener
+  du même côté, faisait partir le corps de travers dans les fondus de la
+  spéciale, qui fait un tour entier sur elle-même. Son graphe est en mise à jour
+  manuelle : il ne lit aucune horloge.
 - **Sans saut de pose.** Pendant un passage, aucun os ne tourne en une image de
   plus que `margeDuFondu` fois la référence. La référence est le plus grand
   écart entre deux images voisines des deux animations, lu à
@@ -2568,6 +2638,75 @@ main.
   faux (« Les gestes d'un héros »), fait échouer le build. Changer `heros`
   change donc le corps du build, sans code.
 
+  Le héros de la scène du build (`GestesDuHeros`) porte cet asset et les réglages
+  des modèles. Au premier passage, le corps s'instancie sous la racine, sans
+  collision, ramené à la hauteur du `CharacterController` (mesurée sur sa pose de
+  liaison), le bas de son corps aux pieds du corps qui touche. La silhouette de
+  la capsule et sa visière se cachent ; l'éclat d'impact reste dehors. Les bornes
+  de ses rendus suivent la pose. Il remplace la capsule et le modèle du Studio
+  (`heros-guerrier`, sans os), qui sortent du build : le Studio n'habille plus un
+  héros qui mène un squelette. De `Modeles/`, le build n'emporte que ce dossier
+  et les deux assets qui le nomment ; jamais le témoin. Un corps fautif est dit
+  au journal, et le héros garde alors son habit et ses poses (« Les corps »).
+- **Ce qui ne change pas.** La racine ne se déplace jamais par l'animation : le
+  `CharacterController`, les portées et les zones restent ceux de l'automate. Les
+  durées, les fenêtres de coup, le tableau des cinq actions et les lignes
+  d'impact ne changent pas. L'éclair blanc du coup reçu se peint sur le corps,
+  comme sur les autres corps ; l'éclat d'impact et les effets au sol sont les
+  mêmes. Le combat est le même avec et sans le squelette. Aucune animation ne
+  prend la couleur du danger (les matières du corps d'essai sont un bleu d'acier
+  et un acier clair) ni ne couvre une zone.
+
+**Ses preuves.** Dans les tests EditMode `Larsen.Tests`, joués par le passage du
+PC :
+
+- `AnimationDuHerosTests` : à la première image du coup de l'attaque, de la
+  spéciale et de l'ultime, à 30, 60 et 144 images par seconde, l'animation est au
+  début du coup de son calage, à une image près ; un relevé en retard est vu, un
+  relevé vide échoue. Une durée doublée sur une copie des réglages double la
+  durée jouée, et les fenêtres de coup restent celles des réglages. Le même état
+  donne la même pose aux trois cadences. Sur des héros montés comme dans
+  l'arène, avec le corps livré : pour chaque action que le tableau des cinq
+  actions permet depuis chaque état, et pour le dash et la parade au milieu de
+  l'élan puis du coup des trois coups, la pose de l'image de la pression a quitté
+  l'animation coupée et s'est rapprochée du nouveau geste ; un lecteur qui finit
+  l'animation en cours, ou qui fige, est vu. L'arrêt sur image fige le squelette ;
+  la chute tient jusqu'à la relance, où le héros est debout ; le coup reçu ne
+  change ni l'état ni le geste ; la racine et le `CharacterController` ne bougent
+  jamais ; le corps est ramené à la hauteur du `CharacterController`, aux pieds.
+- `EnchainementsTests` : chaque passage que le tableau des cinq actions permet,
+  le repos et la course l'un vers l'autre, chaque état vers la chute, coupés au
+  début, au milieu et à la fin de l'état, et la fin naturelle de chaque geste :
+  le plus grand tour d'un os en une image tient sous la marge du fondu. Avec des
+  fondus de 0 seconde, des passages sont refusés, chacun nommé ; une liste vide
+  échoue.
+- `GestesSansEffetTests` : le même combat joué sans gestes et avec le héros à
+  squelette, dans une salle du jeu (sans arme et avec les deux armes à genre du
+  fichier à genres) et contre le boss, rend les mêmes positions, les mêmes vies,
+  les mêmes coups portés et reçus et le même récit ; le squelette a tourné et son
+  lecteur a joué plusieurs gestes.
+- `LeHerosObeitTests` et `CinqActionsTests` se jouent aussi sur le héros à
+  squelette : aucune règle de l'automate ne change.
+- `ModelesTests` : de `Modeles/`, le build n'emporte que le dossier nommé par
+  `heros`, entier, et les deux assets qui le nomment ; un héros nommé sans un de
+  ses gestes, ou le témoin dans le build, est vu.
+
+La capture `-larsenScenario heros-anime`, regardée à l'œil : la course ; la lame
+sur le mannequin au coup ; la spéciale ; l'ultime ; le dash qui coupe une
+attaque ; la garde devant un coup annoncé, la zone du danger restant ce qui se
+voit le mieux ; le coup reçu, éclairé en blanc ; la chute. La mesure de la
+cadence (« La cadence des modèles ») se joue avec le héros mené par son lecteur
+parmi les corps.
+
+**Ce que le propriétaire essaie manette en main**, cinq minutes dans le build
+figé, sans geste à connaître : courir en cercle et s'arrêter net ; enchaîner les
+coups puis dasher au milieu de chacun ; parer en plein élan ; frapper le
+mannequin jusqu'à ne plus y penser ; entrer dans le cercle et nettoyer la
+première salle. Il dit quelle animation traîne, saute, ou ment sur l'instant du
+coup : chaque calage (`calage.txt`) et chaque fondu se retouche en mode direct
+dans la journée. À regarder d'abord : à la première image du coup de l'attaque,
+celle où le coup touche, la lame du corps d'essai est encore armée derrière
+l'épaule, et ne balaie qu'ensuite.
 ### La cadence des modèles
 
 Le seuil de la finition (« L'affichage, la manette et l'écran du Deck »,
@@ -2586,18 +2725,28 @@ corps à squelette que la run peut en mettre à l'écran :
   plus ce nombre. Aujourd'hui, chaque vague de la run a `apres` : la salle la
   plus chargée en met 9, et la mesure pose 10 corps.
 - **La scène.** La première scène du build s'ouvre en jeu, sans
-  synchronisation verticale ni plafond d'images. Les témoins (« Le témoin »)
-  sont posés en lignes devant le point que regarde la caméra du jeu, tous dans
-  son champ, à contours. Chacun est mené à chaque image par son lecteur, à
-  l'instant lu sur l'horloge audio, et chacun à un autre moment de sa marche.
-  La caméra du jeu rend dans une image de 1600 × 900.
+  synchronisation verticale ni plafond d'images. Le héros de la scène est l'un
+  des corps, sur son squelette, mené par son lecteur à fondus (« Le héros sur
+  son squelette ») ; les témoins (« Le témoin ») sont les autres, posés en
+  lignes devant le point que regarde la caméra du jeu, tous dans son champ, à
+  contours. Chaque témoin est mené à chaque image par son lecteur, à l'instant
+  lu sur l'horloge audio, et chacun à un autre moment de sa marche. La caméra
+  du jeu rend dans une image de 1600 × 900.
+- **Le héros joue ses gestes.** À chaque temps du morceau de la scène, lu sur
+  son horloge audio, il presse une action par sa vraie commande, dans l'ordre
+  attaque, spéciale, dash, parade, ultime (chargé à plein avant), en boucle :
+  ses fondus jouent pendant le relevé. Il reste où il est, sans stick ; le
+  cercle de départ de la salle se retire pour qu'aucun ennemi n'entre.
 - **Le jugement.** Après 2 s de chauffe, la durée de chaque image est relevée
   pendant 10 s. Au moins `partDesImagesTenues` des images doivent durer au plus
   1 / `imagesParSecondeAuMoins` seconde. Un échantillon vide échoue, comme une
   horloge audio qui n'a pas avancé de la moitié de la mesure (les témoins
-  n'étaient pas animés), ou un témoin hors du champ.
-- **Le relevé** dit le nombre de corps, la durée, les images, la part tenue, le
-  seuil et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est
+  n'étaient pas animés), un témoin ou le héros hors du champ, un héros sans
+  squelette, touché, ou dont le lecteur n'a pas joué au moins deux gestes
+  différents (le repos ne compte pas), ou une salle qui se lance.
+- **Le relevé** dit le nombre de corps, la durée, les images, la part tenue, les
+  gestes que le héros a joués (leurs noms, les pressions acceptées), le seuil et
+  le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est
   pas, 2 si elle n'a pas pu commencer. `-larsenAffichage <chemin d'un asset>`
   la fait juger sur d'autres réglages de l'affichage : avec un seuil de
   10 000 images par seconde, elle échoue.
@@ -2613,7 +2762,7 @@ l'affichage de performance ouvert.
     `heros-guerrier.fbx` est refusé, « aucun squelette ». Un squelette privé
     d'un os exigé est refusé et l'os est nommé. Une copie du témoin sans
     provenance est refusée. Le témoin est accepté. Tout dossier de `Modeles/`
-    passe, et aucune scène du build ne dépend de `Modeles/`. Le corps du héros
+    passe, et le build n'en emporte que le dossier nommé par `heros`. Le corps du héros
     porte le dossier nommé par `heros`, ses neuf gestes et son calage, chacun de
     son fichier ; un corps resté sur un autre dossier, privé d'un geste ou de son
     calage, est vu ; le remplir quand il est à jour ne réécrit rien ;
@@ -2626,8 +2775,11 @@ l'affichage de performance ouvert.
     une boucle tronquée vue. Les tableaux « Le saut de pose » et « Le héros sur
     son squelette » égaux à l'asset, une case changée dans l'un ou l'autre vue ;
     un fondu nul, une marge du fondu sous 1 dits ;
-  - `CadenceDesModelesTests` : le nombre de corps lu dans les salles, et le
-    jugement des durées d'images.
+  - `CadenceDesModelesTests` : le nombre de corps lu dans les salles, le
+    jugement des durées d'images, et celui des gestes du héros (aucun geste, ou
+    un seul, ne prouve rien) ;
+  - pour le héros sur son squelette, ses preuves sont dans « Le héros sur son
+    squelette ».
 - Le relevé du contrôle (`Larsen.ControleDesModeles.Controler`) et celui de la
   mesure (`Larsen.MesureDeLaCadence.Mesurer`), avec les réglages livrés puis
   avec un seuil de 10 000.
@@ -2640,9 +2792,10 @@ l'affichage de performance ouvert.
 
 ### Ce que le propriétaire regarde
 
-Rien ne change encore dans le build : ce chemin se regarde sur les photos du
-groupe « modele ». Que le contour se lise à la distance de la caméra du jeu
-sans épaissir la silhouette. Que la zone du danger reste ce qui se voit le
+Le héros du build passe par ce chemin : il se joue manette en main (« Le héros
+sur son squelette ») et se regarde sur les photos du groupe « heros-anime » ; le
+rendu se regarde aussi sur celles du groupe « modele ». Que le contour se lise à
+la distance de la caméra du jeu sans épaissir la silhouette. Que la zone du danger reste ce qui se voit le
 mieux à côté d'un corps à contours. Les chiffres du rendu sont un point de
 départ, à revoir avec la planche de style.
 

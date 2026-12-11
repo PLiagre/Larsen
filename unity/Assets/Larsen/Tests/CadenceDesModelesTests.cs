@@ -13,7 +13,9 @@ namespace Larsen.Tests
     //     `restants` : la plus chargée met donc tous ses ennemis en vie ensemble, ce que le test dérive des fichiers ;
     //   - une vague qui ne part que par `restants` est bornée par ce nombre ;
     //   - le jugement des durées d'images : un échantillon vide, un seuil de 10 000 images par seconde et une part tenue
-    //     sous le seuil échouent ; des images tenues passent.
+    //     sous le seuil échouent ; des images tenues passent ;
+    //   - le jugement des gestes que le héros joue pendant la mesure : aucun geste, un seul nom distinct, ou le repos seul
+    //     échouent ; le nombre exigé de noms distincts passe.
     public class CadenceDesModelesTests
     {
         const int SALLES_DE_LA_RUN = 12;
@@ -55,6 +57,30 @@ namespace Larsen.Tests
             Assert.That(MesureDeLaCadence.EnnemisEnVieEnsemble(vide), Is.EqualTo(3));
             Assert.That(MesureDeLaCadence.EnnemisDeLaSalleLaPlusChargee(new[] { bornee, montee, vide }), Is.EqualTo(5));
             Assert.That(MesureDeLaCadence.EnnemisDeLaSalleLaPlusChargee(new Salle[0]), Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void LeHerosQuiNeJoueQuUnGesteDistinctOuAucunEchoue()
+        {
+            Assert.That(MesureDeLaCadence.GESTES_DISTINCTS_MIN, Is.GreaterThanOrEqualTo(2), "un seul geste distinct suffirait : la garde ne prouve rien");
+            Assert.That(MesureDeLaCadence.JugerLesGestes(new string[0]), Has.Some.Contains("ne prouve rien"), "aucun geste passe");
+            Assert.That(MesureDeLaCadence.JugerLesGestes(null), Is.Not.Empty, "un échantillon absent passe");
+            Assert.That(MesureDeLaCadence.JugerLesGestes(new[] { AnimationDuHeros.ATTAQUE }), Is.Not.Empty, "un seul geste passe");
+            Assert.That(MesureDeLaCadence.JugerLesGestes(Enumerable.Repeat(AnimationDuHeros.ATTAQUE, 50)), Is.Not.Empty, "le même geste joué cinquante fois passe");
+            // Le repos n'est pas un geste : le héros immobile puis un seul geste ne passe pas.
+            Assert.That(MesureDeLaCadence.JugerLesGestes(new[] { AnimationDuHeros.REPOS, AnimationDuHeros.ATTAQUE }), Is.Not.Empty, "le repos compte pour un geste");
+            Assert.That(MesureDeLaCadence.JugerLesGestes(new[] { AnimationDuHeros.REPOS, "", null }), Is.Not.Empty);
+        }
+
+        [Test]
+        public void LeHerosQuiJoueAssezDeGestesDistinctsPasse()
+        {
+            var assez = new[] { AnimationDuHeros.REPOS, AnimationDuHeros.ATTAQUE, AnimationDuHeros.SPECIALE, AnimationDuHeros.DASH, AnimationDuHeros.PARADE, AnimationDuHeros.ULTIME }
+                .Take(MesureDeLaCadence.GESTES_DISTINCTS_MIN + 1).ToList();
+            Assert.That(MesureDeLaCadence.JugerLesGestes(assez), Is.Empty, string.Join("\n", MesureDeLaCadence.JugerLesGestes(assez)));
+            var justeAssez = new[] { AnimationDuHeros.ATTAQUE, AnimationDuHeros.SPECIALE, AnimationDuHeros.DASH, AnimationDuHeros.PARADE, AnimationDuHeros.ULTIME }
+                .Take(MesureDeLaCadence.GESTES_DISTINCTS_MIN).ToList();
+            Assert.That(MesureDeLaCadence.JugerLesGestes(justeAssez), Is.Empty, "le nombre exigé de gestes ne passe pas : la borne est comprise");
         }
 
         static List<double> Images(int nombre, double duree) => Enumerable.Repeat(duree, nombre).ToList();
