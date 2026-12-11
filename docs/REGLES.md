@@ -2521,7 +2521,8 @@ fait ce que ses fichiers ne disent pas :
   ligne ; un calage déjà là n'est jamais réécrit.
 
 La capture `studio-personnage` (`-larsenModele <nom>`) le pose dans l'arène,
-jouant son coup au milieu de son repère. Elle échoue si son corps n'a pas
+jouant son coup au milieu de son repère, puis le montre frappé, dans l'éclair
+du coup reçu (« Le rendu à contours »). Elle échoue si son corps n'a pas
 d'avatar humanoïde valide, si une matière n'est pas celle du rendu à
 contours, ou si une matière reste blanche sans texture
 (`PersonnageEnScene.Fautes`). Il n'entre pas au catalogue des assets : rien ne
@@ -2807,8 +2808,16 @@ Tout modèle passé par ce chemin reçoit le même rendu, le shader
   normales de `epaisseurDuContour` mètres, est peinte de `couleurDuContour`.
   0,03 m fait environ deux pixels à la caméra du jeu en 1600 × 900.
 - **Ni les tons ni le contour ne prennent la couleur du danger.**
-- **L'éclair blanc du coup reçu se peint** : il passe par `_BaseColor`, comme
-  sur les autres corps.
+- **L'éclair du coup reçu se peint, texture comprise.** Le corps touché (le
+  héros, un ennemi, le boss, le mannequin) pose `_Eclair` sur ses rendus le
+  temps de son éclair (`Larsen.EclairDuCoup`), et l'en retire après. Le shader
+  mêle alors au ton, après la texture et avant l'ombre, `couleurDeLEclair` pour
+  `partDeLEclair` : un modèle texturé, dont la matière est blanche, s'éclaire
+  comme un modèle uni, et son côté à l'ombre garde `partDeLOmbre` de l'éclair.
+  Le ton de la matière n'est pas touché. Une matière qui ignore `_Eclair` (les
+  formes d'attente, en Lit) reçoit le même mélange dans son `_BaseColor`.
+- **L'éclair ne prend pas la couleur du danger** : `couleurDeLEclair` est lue
+  par le contrôle de la couleur du danger, comme le contour.
 
 L'import d'un modèle (`ImportDesModeles`) charge ce shader par son chemin et en
 dépend : le modèle se réimporte quand le shader change. Sur un projet neuf, un
@@ -2845,6 +2854,8 @@ l'asset : un nombre s'écrit à la française, une couleur `(r ; g ; b)`, opaque
 | seuil de l'ombre | `seuilDeLOmbre` | 0,5 |
 | part du ton que garde l'ombre | `partDeLOmbre` | 0,55 |
 | couleur du contour, sombre et froide | `couleurDuContour` | (0,08 ; 0,1 ; 0,16) |
+| couleur de l'éclair du coup reçu | `couleurDeLEclair` | (1 ; 1 ; 1) |
+| part du ton que l'éclair remplace, au-dessus de 0 et jusqu'à 1 | `partDeLEclair` | 1 |
 
 ### L'animation
 
@@ -3299,9 +3310,12 @@ l'affichage de performance ouvert.
     une marche coupée à mi-cycle et chaque calage d'ennemi faux sont vus ; le
     build n'emporte aucun des trois dossiers (« Les gestes d'un ennemi ») ;
   - `RenduAContoursTests` : le tableau du rendu, la couleur du danger,
-    l'éclair blanc. La photo d'une sphère en deux tons et un contour, qu'un
-    rendu Lit ou un contour d'épaisseur nulle ne tiennent pas. Chaque rendu d'un
-    modèle accepté porte la matière à contours ;
+    l'éclair. La photo d'une sphère en deux tons et un contour, qu'un rendu Lit
+    ou un contour d'épaisseur nulle ne tiennent pas. La photo des deux boules
+    du témoin du Studio, la texturée et l'unie, portées par un héros qui reçoit
+    un coup : chacune monte en clarté avec le bloc que le coup lui laisse. Le
+    bloc de l'éclair, sur une matière à contours et sur une matière Lit, puis
+    retiré. Chaque rendu d'un modèle accepté porte la matière à contours ;
   - `AnimationDuModeleTests` : deux instants, deux poses. La même pose à 30, 60
     et 144 images par seconde. Le saut de la boucle du témoin sous sa marge, et
     une boucle tronquée vue. Les tableaux « Le saut de pose » et « Le héros sur

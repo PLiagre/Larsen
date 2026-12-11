@@ -116,12 +116,10 @@ namespace Larsen.Tests
                 Assert.That(objetHeros.GetComponent<MeshRenderer>().enabled, Is.False, "la capsule d'attente est masquée");
                 Assert.That(pose.GetComponentsInChildren<Collider>(true), Is.Empty, "aucun collider sur le modèle visuel");
 
-                // Un coup reçu peint en blanc tous les rendus enfants (y compris le modèle Studio), sans toucher à l'éclat.
+                // Un coup reçu pose l'éclair sur tous les rendus enfants (y compris le modèle Studio), sans toucher à l'éclat.
                 controle.Recevoir(1);
                 Assert.That(controle.Eclaire, Is.True);
-                var bloc = new MaterialPropertyBlock();
-                pose.GetComponentInChildren<Renderer>().GetPropertyBlock(bloc);
-                Assert.That(bloc.GetColor("_BaseColor"), Is.EqualTo(Color.white));
+                Assert.That(EclairDuCoup.Porte(pose.GetComponentInChildren<Renderer>()), Is.True, "le modèle du Studio ne porte pas l'éclair du coup reçu");
             }
             finally
             {

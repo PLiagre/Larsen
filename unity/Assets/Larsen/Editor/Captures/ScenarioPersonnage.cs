@@ -6,10 +6,12 @@ using Object = UnityEngine.Object;
 namespace Larsen.Captures
 {
     // Un personnage que le Studio a livré dans `Modeles/<nom>/` (groupe « studio-personnage » :
-    // `-larsenScenario studio-personnage -larsenModele <nom>`), une photo :
+    // `-larsenScenario studio-personnage -larsenModele <nom>`), deux photos dans l'ordre de leur nom :
     //   - « un-geste » : le personnage debout au sol de l'arène, à côté du mannequin, dans le geste de son coup (l'attaque
     //     d'un héros, l'annonce d'un ennemi) au milieu de son coup, la caméra de trois quarts et de près : son corps entier,
     //     peint à contours, joue un geste de son dossier.
+    //   - « un-geste-frappe » : le même, à la même place, frappé : chacun de ses rendus porte l'éclair du coup reçu
+    //     (`EclairDuCoup`, ce que tout corps touché pose), texture comprise ; la photo se compare à la précédente.
     // Le scénario échoue sans `-larsenModele`, sans corps, sans avatar humanoïde valide, sur une matière qui n'est pas celle
     // du rendu à contours (`PersonnageEnScene.Fautes`), ou si le geste ne change pas la pose du début de l'animation : la
     // photo ne montrerait pas un personnage qui joue ses gestes.
@@ -18,6 +20,10 @@ namespace Larsen.Captures
         const float ECART_AU_MANNEQUIN_M = 1.5f;
         const float TOURNE_AU_MOINS_DEG = 5f;
         const int IMAGES_DE_POSE = 10;
+
+        // Le personnage que « un-geste » a posé, et son nom ; « un-geste-frappe » le reprend.
+        static PersonnageEnScene.Personnage personnagePose;
+        static string nomDuPose;
 
         [ScenarioDeCapture("studio-personnage", "un-geste")]
         static IEnumerator UnGeste(Camera camera)
@@ -53,6 +59,28 @@ namespace Larsen.Captures
                 yield return null;
             ScenarioCorps.VerifierQueLeCorpsSeVoit(camera, "le personnage « " + nom + " »", personnage.Enveloppe);
             Debug.Log("CAPTURE : le personnage « " + nom + " » joue « " + personnage.geste + " » à " + personnage.instant.ToString("0.00") + " s");
+            personnagePose = personnage;
+            nomDuPose = nom;
+        }
+
+        // Le même personnage, frappé : l'éclair du coup reçu sur chacun de ses rendus.
+        [ScenarioDeCapture("studio-personnage", "un-geste-frappe")]
+        static IEnumerator UnGesteFrappe(Camera camera)
+        {
+            if (camera == null) throw new InvalidOperationException("la caméra manque");
+            if (personnagePose == null || personnagePose.corps == null) throw new InvalidOperationException("« un-geste » n'a posé aucun personnage");
+            var rendus = personnagePose.Rendus;
+            if (rendus.Length == 0) throw new InvalidOperationException("le personnage « " + nomDuPose + " » n'a aucun rendu");
+            var eclair = new MaterialPropertyBlock();
+            foreach (var rendu in rendus)
+                EclairDuCoup.Peindre(rendu, true, eclair);
+            for (int k = 0; k < IMAGES_DE_POSE; k++)
+                yield return null;
+
+            foreach (var rendu in rendus)
+                if (!EclairDuCoup.Porte(rendu))
+                    throw new InvalidOperationException("le rendu « " + rendu.name + " » du personnage « " + nomDuPose + " » ne porte pas l'éclair du coup reçu");
+            ScenarioCorps.VerifierQueLeCorpsSeVoit(camera, "le personnage « " + nomDuPose + " » frappé", personnagePose.Enveloppe);
         }
     }
 }

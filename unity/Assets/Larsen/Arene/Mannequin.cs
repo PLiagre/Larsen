@@ -48,8 +48,6 @@ namespace Larsen
         [Tooltip("taille, hauteur et couleur du texte ; sans eux, le texte n'apparaît qu'au premier coup, avec le réglage du héros qui frappe")]
         public ReglagesDuHeros reglages;
 
-        static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
-
         MaterialPropertyBlock eclaire;
         float eclair;
         GameObject toile;
@@ -409,17 +407,13 @@ namespace Larsen
             return null;
         }
 
-        // Peint en blanc chacun de ses rendus, ceux de ses enfants compris (le modèle du Studio qui l'habille), le temps de
-        // l'éclair ; hors de l'éclair, chacun reprend sa couleur.
+        // Pose l'éclair du coup reçu sur chacun de ses rendus, ceux de ses enfants compris (le modèle du Studio qui
+        // l'habille), le temps de l'éclair ; hors de l'éclair, chacun reprend sa matière.
         void Peindre()
         {
-            if (Eclaire && eclaire == null)
-            {
-                eclaire = new MaterialPropertyBlock();
-                eclaire.SetColor(COULEUR, Color.white);
-            }
+            if (eclaire == null) eclaire = new MaterialPropertyBlock();
             foreach (var rendu in GetComponentsInChildren<Renderer>())
-                rendu.SetPropertyBlock(Eclaire ? eclaire : null);
+                EclairDuCoup.Peindre(rendu, Eclaire, eclaire);
         }
 
         static void Detruire(Object objet)

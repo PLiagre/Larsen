@@ -14,18 +14,20 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // Garde le rendu à contours : l'asset livré se charge par `Resources` avec des chiffres valides, le tableau « Le rendu à
-    // contours » de docs/REGLES.md lui est égal case par case, le contour n'est pas dans la famille du danger, et
-    // `RenduAContours.Appliquer` pose ses chiffres en variables globales.
+    // contours » de docs/REGLES.md lui est égal case par case, ni le contour ni l'éclair ne sont dans la famille du danger,
+    // et `RenduAContours.Appliquer` pose ses chiffres en variables globales.
     // Le rendu lui-même se juge sur une photo : une sphère à la matière à contours, éclairée de côté, rendue par une caméra
     // dans une texture. Ses pixels sont le ton, l'ombre ou le contour, chacun présent ; le contour disparaît à une épaisseur
-    // nulle ; l'éclair blanc par `_BaseColor` fait monter la clarté du corps. Chaque jugement est une fonction pure, prouvée
-    // aussi sur un rendu qui n'en tient pas la promesse (le shader d'erreur d'URP, qui ignore `_BaseColor`).
+    // nulle ; l'éclair du coup reçu (`_Eclair`) fait monter la clarté du corps, sur un modèle uni comme sur un modèle
+    // texturé. Chaque jugement est une fonction pure, prouvée aussi sur un rendu qui n'en tient pas la promesse (le shader
+    // d'erreur d'URP, qui ignore l'éclair). Le bloc de l'éclair (`EclairDuCoup`) suit la matière : `_Eclair` seul sur la
+    // matière à contours, `_Eclair` et le ton mêlé sur une matière Lit, rien une fois retiré.
     public class RenduAContoursTests
     {
         public const string CHEMIN_DES_REGLAGES = "Assets/Larsen/Rendu/Resources/ReglagesDuRendu.asset";
         const string TITRE_DE_LA_SECTION = "## Les modèles";
         const string TITRE_DU_RENDU = "### Le rendu à contours";
-        const string SHADER_QUI_IGNORE_LA_COULEUR = "Hidden/Universal Render Pipeline/FallbackError";
+        const string SHADER_QUI_IGNORE_L_ECLAIR = "Hidden/Universal Render Pipeline/FallbackError";
 
         // La photo : une couche que rien d'autre n'occupe, loin de la scène ouverte, sur un fond qu'aucun ton ne touche.
         const int COUCHE = 31;
@@ -110,14 +112,23 @@ namespace Larsen.Tests
                 c.seuilDeLOmbre = 1;
                 c.partDeLOmbre = 0;
                 c.couleurDuContour = new Color(0.1f, 0.1f, 0.2f, 0.5f);
+                c.couleurDeLEclair = new Color(1f, 1f, 1f, 0.5f);
+                c.partDeLEclair = 0;
                 var fautes = c.Fautes();
-                Assert.That(fautes.Select(f => f.Substring(0, f.IndexOf(' '))), Is.EquivalentTo(new[] { "epaisseurDuContour", "seuilDeLOmbre", "partDeLOmbre", "couleurDuContour" }), string.Join("\n", fautes));
+                Assert.That(fautes.Select(f => f.Substring(0, f.IndexOf(' '))),
+                    Is.EquivalentTo(new[] { "epaisseurDuContour", "seuilDeLOmbre", "partDeLOmbre", "couleurDuContour", "couleurDeLEclair", "partDeLEclair" }), string.Join("\n", fautes));
             });
             SurUneCopie(c =>
             {
                 c.seuilDeLOmbre = 0;
                 c.partDeLOmbre = 1;
-                Assert.That(c.Fautes(), Has.Count.EqualTo(2), string.Join("\n", c.Fautes()));
+                c.partDeLEclair = 1.01f;
+                Assert.That(c.Fautes(), Has.Count.EqualTo(3), string.Join("\n", c.Fautes()));
+            });
+            SurUneCopie(c =>
+            {
+                c.partDeLEclair = 1;
+                Assert.That(c.Fautes(), Is.Empty, "un éclair qui remplace tout le ton est refusé : " + string.Join("\n", c.Fautes()));
             });
         }
 
@@ -139,7 +150,7 @@ namespace Larsen.Tests
             var tableau = ReglesDuHerosTests.Tableau(TexteDuRendu());
             Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau (| réglage | `champ` | valeur |) dans « Le rendu à contours » : le contrôle ne prouve rien");
             var champs = ReglesDeLAmbianceTests.ChampsDeLAmbiance(ReglagesLivres());
-            Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "epaisseurDuContour", "seuilDeLOmbre", "partDeLOmbre", "couleurDuContour" }));
+            Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "epaisseurDuContour", "seuilDeLOmbre", "partDeLOmbre", "couleurDuContour", "couleurDeLEclair", "partDeLEclair" }));
 
             var fautes = ReglesDeLAmbianceTests.Fautes(tableau, champs);
             Assert.That(fautes, Is.Empty, "le tableau de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
@@ -183,11 +194,12 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void LeContourNEstPasDansLaFamilleDuDanger()
+        public void NiLeContourNiLEclairNeSontDansLaFamilleDuDanger()
         {
             var danger = CouleurDuDangerTests.CouleurDuDanger();
             var couleurs = CouleurDuDangerTests.CouleursDuReglage(CHEMIN_DES_REGLAGES).ToList();
             Assert.That(couleurs.Select(c => c.ou), Has.Some.Contains("couleurDuContour"), "la couleur du contour n'est pas lue : le contrôle ne prouve rien");
+            Assert.That(couleurs.Select(c => c.ou), Has.Some.Contains("couleurDeLEclair"), "la couleur de l'éclair n'est pas lue : le contrôle ne prouve rien");
             var fautes = CouleurDuDangerTests.Fautes(couleurs, danger);
             Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
 
@@ -197,14 +209,15 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void UnContourOrangeEstVu()
+        public void UnContourOuUnEclairOrangeEstVu()
         {
             var danger = CouleurDuDangerTests.CouleurDuDanger();
             SurUneCopie(c =>
             {
                 c.couleurDuContour = new Color(0.95f, 0.4f, 0.1f, 1f);
-                var fautes = CouleurDuDangerTests.Fautes(new[] { ("couleurDuContour", c.couleurDuContour) }, danger);
-                Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+                c.couleurDeLEclair = new Color(1f, 0.45f, 0.1f, 1f);
+                var fautes = CouleurDuDangerTests.Fautes(new[] { ("couleurDuContour", c.couleurDuContour), ("couleurDeLEclair", c.couleurDeLEclair) }, danger);
+                Assert.That(fautes, Has.Count.EqualTo(2), string.Join("\n", fautes));
             });
         }
 
@@ -220,8 +233,11 @@ namespace Larsen.Tests
                 c.seuilDeLOmbre = 0.3f;
                 c.partDeLOmbre = 0.2f;
                 c.couleurDuContour = new Color(0.2f, 0.3f, 0.4f, 1f);
+                c.couleurDeLEclair = new Color(0.9f, 0.95f, 1f, 1f);
+                c.partDeLEclair = 0.6f;
                 Assert.That(RenduAContours.Appliquer(c), Is.True);
                 DesGlobalesEgalesA(c);
+                Assert.That(RenduAContours.ReglagesPoses, Is.SameAs(c), "les réglages posés ne sont pas ceux qu'on vient de poser");
             });
         }
 
@@ -242,6 +258,10 @@ namespace Larsen.Tests
             var lue = Shader.GetGlobalColor(RenduAContours.COULEUR_DU_CONTOUR);
             var voulue = QualitySettings.activeColorSpace == ColorSpace.Linear ? r.couleurDuContour.linear : r.couleurDuContour;
             Assert.That(new[] { lue.r, lue.g, lue.b }, Is.EqualTo(new[] { voulue.r, voulue.g, voulue.b }).Within(1e-4), "couleur du contour");
+            var eclair = Shader.GetGlobalColor(RenduAContours.COULEUR_DE_L_ECLAIR);
+            var eclairVoulu = QualitySettings.activeColorSpace == ColorSpace.Linear ? r.couleurDeLEclair.linear : r.couleurDeLEclair;
+            Assert.That(new[] { eclair.r, eclair.g, eclair.b }, Is.EqualTo(new[] { eclairVoulu.r, eclairVoulu.g, eclairVoulu.b }).Within(1e-4), "couleur de l'éclair");
+            Assert.That(Shader.GetGlobalFloat(RenduAContours.PART_DE_L_ECLAIR), Is.EqualTo(r.partDeLEclair).Within(1e-6), "part de l'éclair");
         }
 
         // ---- Les modèles acceptés ----
@@ -428,10 +448,11 @@ namespace Larsen.Tests
             return matiere;
         }
 
-        static MaterialPropertyBlock EclairBlanc()
+        // Le bloc que pose un coup reçu sur un rendu à la matière à contours.
+        static MaterialPropertyBlock Eclair()
         {
             var bloc = new MaterialPropertyBlock();
-            bloc.SetColor(COULEUR, Color.white);
+            bloc.SetFloat(EclairDuCoup.ECLAIR, 1f);
             return bloc;
         }
 
@@ -554,14 +575,14 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void LEclairBlancSePeint()
+        public void LEclairSePeintSurUnModeleUni()
         {
             var reglages = ReglagesLivres();
             var matiere = MatiereAContours(TON);
             try
             {
                 var avant = Photographier(matiere, null, reglages);
-                var apres = Photographier(matiere, EclairBlanc(), reglages);
+                var apres = Photographier(matiere, Eclair(), reglages);
                 var fautes = FautesDeLEclair(avant, apres);
                 Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
             }
@@ -623,17 +644,17 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void UnShaderQuiIgnoreLaCouleurNeSEclairePas()
+        public void UnShaderQuiIgnoreLEclairNeSEclairePas()
         {
-            var shader = Shader.Find(SHADER_QUI_IGNORE_LA_COULEUR);
-            Assert.That(shader, Is.Not.Null, "le shader « " + SHADER_QUI_IGNORE_LA_COULEUR + " » est introuvable : l'essai ne prouve rien");
+            var shader = Shader.Find(SHADER_QUI_IGNORE_L_ECLAIR);
+            Assert.That(shader, Is.Not.Null, "le shader « " + SHADER_QUI_IGNORE_L_ECLAIR + " » est introuvable : l'essai ne prouve rien");
             var matiere = new Material(shader);
             try
             {
                 var avant = Photographier(matiere, null, ReglagesLivres());
-                var apres = Photographier(matiere, EclairBlanc(), ReglagesLivres());
+                var apres = Photographier(matiere, Eclair(), ReglagesLivres());
                 Assert.That(avant.Corps.Count(), Is.GreaterThan(PART_DU_CORPS_MIN * avant.pixels.Length), "le shader d'erreur n'est pas rendu : l'essai ne prouve rien");
-                Assert.That(FautesDeLEclair(avant, apres), Has.Some.StartWith("l'éclair fait monter"), "un shader qui ignore _BaseColor passe pour éclairé");
+                Assert.That(FautesDeLEclair(avant, apres), Has.Some.StartWith("l'éclair fait monter"), "un shader qui ignore l'éclair passe pour éclairé");
             }
             finally
             {
@@ -641,6 +662,65 @@ namespace Larsen.Tests
             }
             var vide = new Photo { pixels = Enumerable.Repeat(FOND, 16).ToArray(), fond = FOND };
             Assert.That(FautesDeLEclair(vide, vide), Has.Some.Contains("ne prouve rien"));
+        }
+
+        // Le bloc de l'éclair suit la matière du rendu : `_Eclair` seul sur la matière à contours, dont le ton n'est pas
+        // touché ; `_Eclair` et le ton mêlé de la couleur de l'éclair pour sa part sur une matière Lit, qui ignore `_Eclair` ;
+        // retiré, plus aucun bloc. Une part de 0,6 et une couleur qui n'est pas blanche montrent que le mélange les suit : la
+        // couleur seule, ou le ton seul, s'écarteraient du ton voulu de bien plus que la tolérance.
+        [Test]
+        public void LeBlocDeLEclairSuitLaMatiere()
+        {
+            var aContours = MatiereAContours(TON);
+            var lit = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            var spheres = new[] { GameObject.CreatePrimitive(PrimitiveType.Sphere), GameObject.CreatePrimitive(PrimitiveType.Sphere) };
+            try
+            {
+                lit.SetColor(COULEUR, TON);
+                var rendus = spheres.Select(s => s.GetComponent<MeshRenderer>()).ToArray();
+                rendus[0].sharedMaterial = aContours;
+                rendus[1].sharedMaterial = lit;
+                var travail = new MaterialPropertyBlock();
+                var lu = new MaterialPropertyBlock();
+                SurUneCopie(c =>
+                {
+                    c.couleurDeLEclair = new Color(0.9f, 0.95f, 1f, 1f);
+                    c.partDeLEclair = 0.6f;
+                    Assert.That(RenduAContours.Appliquer(c), Is.True);
+                    foreach (var rendu in rendus)
+                    {
+                        Assert.That(EclairDuCoup.Porte(rendu), Is.False, "« " + rendu.sharedMaterial.shader.name + " » porte l'éclair avant le coup");
+                        EclairDuCoup.Peindre(rendu, true, travail);
+                        Assert.That(EclairDuCoup.Porte(rendu), Is.True, "« " + rendu.sharedMaterial.shader.name + " » ne porte pas l'éclair");
+                    }
+
+                    rendus[0].GetPropertyBlock(lu);
+                    Assert.That(lu.HasColor(COULEUR), Is.False, "l'éclair change le ton de la matière à contours : sur un modèle texturé, il ne se verrait pas");
+
+                    rendus[1].GetPropertyBlock(lu);
+                    Assert.That(lu.HasColor(COULEUR), Is.True, "l'éclair ne peint pas la matière Lit, qui ignore _Eclair");
+                    bool lineaire = QualitySettings.activeColorSpace == ColorSpace.Linear;
+                    Color ton = lineaire ? TON.linear : TON, couleur = lineaire ? c.couleurDeLEclair.linear : c.couleurDeLEclair;
+                    var mele = new Color(ton.r + (couleur.r - ton.r) * c.partDeLEclair, ton.g + (couleur.g - ton.g) * c.partDeLEclair, ton.b + (couleur.b - ton.b) * c.partDeLEclair, 1f);
+                    var voulu = lineaire ? mele.gamma : mele;
+                    var peint = lu.GetColor(COULEUR);
+                    Assert.That(new[] { peint.r, peint.g, peint.b }, Is.EqualTo(new[] { voulu.r, voulu.g, voulu.b }).Within(1e-3),
+                        "la matière Lit n'a pas le ton mêlé de l'éclair pour sa part");
+
+                    foreach (var rendu in rendus)
+                    {
+                        EclairDuCoup.Peindre(rendu, false, travail);
+                        Assert.That(rendu.HasPropertyBlock(), Is.False, "l'éclair retiré, « " + rendu.sharedMaterial.shader.name + " » garde un bloc");
+                        Assert.That(EclairDuCoup.Porte(rendu), Is.False);
+                    }
+                });
+            }
+            finally
+            {
+                foreach (var sphere in spheres) Object.DestroyImmediate(sphere);
+                Object.DestroyImmediate(aContours);
+                Object.DestroyImmediate(lit);
+            }
         }
     }
 }
