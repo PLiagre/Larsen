@@ -29,10 +29,10 @@ MonoBehaviour:
     - {fileID: 8300000, guid: f6561d4fedd835146906f63902556bc5, type: 3}
   - cle: parade
     clips:
-    - {fileID: 8300000, guid: c969a218b83ac094587d01cbd6674a33, type: 3}
-    - {fileID: 8300000, guid: 3dd159584c8a8254b966a4d937730a35, type: 3}
-    - {fileID: 8300000, guid: 2c7835eba019ebb41874f990bfc0206e, type: 3}
-    - {fileID: 8300000, guid: e61a813fd99e1fa479b0f8823dcd78c3, type: 3}
+    - {fileID: 8300000, guid: ad22dc062afa1094ab4e81fd98f48576, type: 3}
+    - {fileID: 8300000, guid: e2da251ae0228bf4e9264b2b0787df95, type: 3}
+    - {fileID: 8300000, guid: dc75eb05cf9c1b74ea407b98f66f6671, type: 3}
+    - {fileID: 8300000, guid: 3de3b4af4aee92640bf2a99f0f44bae3, type: 3}
   - cle: dash
     clips:
     - {fileID: 8300000, guid: 512c02aebdc2a274faa1aec690fe1b47, type: 3}
