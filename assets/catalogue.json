@@ -225,6 +225,21 @@
       "outil": "synthese"
     },
     {
+      "id": "sfx-coup-recu-maille",
+      "categorie": "son",
+      "slot": "sfx:coup_recu",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu-maille.wav",
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu-maille_v2.wav",
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu-maille_v3.wav",
+        "unity/Assets/Larsen/Assets/son/coup-recu/sfx-coup-recu-maille_v4.wav"
+      ],
+      "recette": "assets/recettes/sfx-coup-recu-maille",
+      "outil": "synthese"
+    },
+    {
       "id": "sfx-dash",
       "categorie": "son",
       "slot": "sfx:dash",
