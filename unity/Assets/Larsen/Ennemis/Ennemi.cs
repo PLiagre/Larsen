@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Larsen
 {
-    public enum EtatDeLEnnemi { Attente, Approche, Annonce, Recuperation, Etourdi, Tombe }
+    public enum EtatDeLEnnemi { Attente, Approche, Annonce, Recuperation, Etourdi, Tombe, ATerre }
 
     // Ce qu'un pas de l'ennemi rend : son déplacement dans le plan du sol (x, z), et le coup qui se résout à ce pas.
     public readonly struct PasDeLEnnemi
@@ -45,12 +45,31 @@ namespace Larsen
     //     atteint, il revient, la vie pleine : sa vie de départ, celle du réglage, endurcie quand la run a pris la
     //     contrainte de vie.
     //   - Suspendu (la pause ouverte) : il ne marche pas, ne décide rien, et abandonne l'attaque annoncée sans frapper.
+    //   - Encaisser (`Encaisser` avec la force d'un coup du héros et son sens, du héros vers lui) :
+    //       - un coup le repousse de `distanceDuRecul` en `dureeDuRecul`, sans changer son état ; sauf s'il est sans recul,
+    //         en annonce (il reste planté, sa zone et son coup ne bougent pas) ou à terre ;
+    //       - un coup fort le projette de `distanceDuCoupFort` en `dureeDuCoupFort` et le met à terre : son annonce est
+    //         abandonnée, sa zone s'efface, aucun coup ne se résout. S'il reste debout au coup fort, il recule de cette
+    //         distance sans changer d'état et garde son annonce. À terre, un coup fort ne le déplace plus. Sans horloge,
+    //         il est projeté sans aller à terre.
+    //     Le déplacement compte en secondes de jeu, d'un pas constant, et remplace sa marche tant qu'il dure : il ne
+    //     marche ni ne décide pendant qu'il glisse. Un nouveau coup remplace le déplacement en cours.
+    //   - À terre : il ne marche ni ne décide ; un coup le blesse sans le déplacer. `tempsATerre` temps après le dernier
+    //     temps atteint, il se relève et approche : sa prochaine attaque s'annonce en entier.
     // Sans horloge, rien de ce qui se compte en temps ne s'écoule. Tous les chiffres viennent du réglage.
     public sealed class Ennemi
     {
+        // m : la précision du déplacement d'un coup ; ce n'est pas un réglage du jeu, c'est l'arrondi des flottants.
+        const float RESTE_NEGLIGEABLE = 1e-4f;
+
         readonly ReglagesDeLEnnemi reglage;
-        // L'instant du morceau où la récupération, l'étourdissement ou la chute finit.
+        // L'instant du morceau où la récupération, l'étourdissement, la chute ou le temps à terre finit.
         double finDeLEtat;
+        // Le déplacement d'encaissement en cours : sa direction au sol, de longueur 1, son pas en mètres par seconde de
+        // jeu, et la distance qui lui reste.
+        Vector2 sensDuDeplacement;
+        float vitesseDuDeplacement;
+        float resteDuDeplacement;
 
         public EtatDeLEnnemi Etat { get; private set; } = EtatDeLEnnemi.Attente;
         // Faux tant qu'il attend à sa place.
@@ -67,6 +86,10 @@ namespace Larsen
         // qu'il a parcourue.
         public bool TirParti { get; private set; }
         public float PartDuTir { get; private set; }
+        // Vrai tant qu'un coup le déplace.
+        public bool Repousse => resteDuDeplacement > 0;
+        // L'instant du morceau où il se relève ; il ne vaut que dans l'état À terre.
+        public double InstantDuRelever => finDeLEtat;
 
         // La vie avec laquelle il part et revient après sa chute : celle du réglage, ou, endurcie par une contrainte de la
         // run, celle du réglage fois le facteur, arrondie au point supérieur.
@@ -107,9 +130,20 @@ namespace Larsen
             var resolue = default(AttaqueDeLEnnemi);
             double instant = horloge != null ? horloge.Instant(echantillons) : double.NegativeInfinity;
             if (Etat == EtatDeLEnnemi.Attente && !suspendu && Vector2.Distance(heros, ici) < reglage.porteeDEveil) Eveiller();
+            // Le pas qui finit le déplacement d'un coup lui appartient en entier : la marche reprend au pas suivant.
+            bool repousse = Repousse;
+            var encaisse = Vector2.zero;
+            if (repousse)
+            {
+                float pasDuCoup = Mathf.Min(vitesseDuDeplacement * dt, resteDuDeplacement);
+                // Un reste plus court qu'un dixième de millimètre, laissé par l'arrondi des pas, finit dans ce pas-ci.
+                if (resteDuDeplacement - pasDuCoup < RESTE_NEGLIGEABLE) pasDuCoup = resteDuDeplacement;
+                encaisse = sensDuDeplacement * pasDuCoup;
+                resteDuDeplacement -= pasDuCoup;
+            }
             switch (Etat)
             {
-                case EtatDeLEnnemi.Approche when suspendu:
+                case EtatDeLEnnemi.Approche when suspendu || repousse:
                     break;
                 case EtatDeLEnnemi.Annonce when suspendu:
                     Etat = EtatDeLEnnemi.Approche;
@@ -147,6 +181,7 @@ namespace Larsen
                     break;
                 case EtatDeLEnnemi.Recuperation:
                 case EtatDeLEnnemi.Etourdi:
+                case EtatDeLEnnemi.ATerre:
                     if (instant >= finDeLEtat) Etat = EtatDeLEnnemi.Approche;
                     break;
                 case EtatDeLEnnemi.Tombe:
@@ -163,7 +198,7 @@ namespace Larsen
             PartRemplie = zone ? Attaque.PartRemplie(instant) : 0;
             TirParti = zone && Attaque.TirParti(instant);
             PartDuTir = zone ? Attaque.PartDuTir(instant) : 0;
-            return new PasDeLEnnemi(deplacement, frappe, resolue, revenu);
+            return new PasDeLEnnemi(deplacement + encaisse, frappe, resolue, revenu);
         }
 
         // Son coup lui est renvoyé : l'attaque en cours est perdue, et il reste étourdi `tempsDEtourdissement` temps après
@@ -177,19 +212,55 @@ namespace Larsen
         }
 
         // L'ennemi perd `degats` points de vie, et le coup le tire de son attente ; à zéro, il tombe, et revient `tempsAvantLeRetour` temps après le dernier
-        // temps atteint. Vrai s'il vient de tomber. Tombé, il ne perd plus rien.
-        public bool Encaisser(float degats, Horloge horloge, long echantillons)
+        // temps atteint. Vrai s'il vient de tomber. Tombé, il ne perd plus rien. Debout, il encaisse la `force` du coup
+        // dans son `sens` (du héros vers lui) : un coup du héros le repousse, un coup fort le projette ; sans force (un
+        // coup renvoyé), il ne bouge pas.
+        public bool Encaisser(float degats, Horloge horloge, long echantillons, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default)
         {
             if (Etat == EtatDeLEnnemi.Tombe) return false;
             Eveiller();
             PointsDeVie = Mathf.Max(0, PointsDeVie - degats);
-            if (PointsDeVie > 0) return false;
+            if (PointsDeVie > 0)
+            {
+                Encaisser(force, sens, horloge, echantillons);
+                return false;
+            }
             Etat = EtatDeLEnnemi.Tombe;
             finDeLEtat = horloge != null
                 ? InstantDuTemps(horloge, DernierTemps(horloge, echantillons) + reglage.tempsAvantLeRetour)
                 : double.PositiveInfinity;
+            resteDuDeplacement = 0;
             EffacerLaZone();
             return true;
+        }
+
+        // Ce que la force d'un coup fait à sa place et à son état ; le tempo n'y entre pas.
+        void Encaisser(ForceDuCoup force, Vector2 sens, Horloge horloge, long echantillons)
+        {
+            if (Etat == EtatDeLEnnemi.ATerre) return;
+            if (force == ForceDuCoup.Coup)
+            {
+                if (reglage.sansRecul || Etat == EtatDeLEnnemi.Annonce) return;
+                Deplacer(sens, reglage.distanceDuRecul, reglage.dureeDuRecul);
+            }
+            else if (force == ForceDuCoup.CoupFort)
+            {
+                Deplacer(sens, reglage.distanceDuCoupFort, reglage.dureeDuCoupFort);
+                if (reglage.resteDeboutAuCoupFort || horloge == null) return;
+                Etat = EtatDeLEnnemi.ATerre;
+                finDeLEtat = InstantDuTemps(horloge, DernierTemps(horloge, echantillons) + reglage.tempsATerre);
+                EffacerLaZone();
+            }
+        }
+
+        // Lance un déplacement de `distance` mètres en `duree` secondes de jeu, dans `sens` ; il remplace celui en cours.
+        // Sans sens, ou sans distance ou durée réglées, rien ne bouge.
+        void Deplacer(Vector2 sens, float distance, float duree)
+        {
+            if (sens == Vector2.zero || !(distance > 0) || !(duree > 0)) return;
+            sensDuDeplacement = sens.normalized;
+            vitesseDuDeplacement = distance / duree;
+            resteDuDeplacement = distance;
         }
 
         void EffacerLaZone()

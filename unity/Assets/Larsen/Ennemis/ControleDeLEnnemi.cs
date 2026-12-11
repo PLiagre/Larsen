@@ -14,6 +14,8 @@ namespace Larsen
     //     (`ControleDuHeros.Defendre`), qui en rend l'impact.
     //   - Il fait entendre sa note quand son annonce commence, et quand son tir part : chaque type a la sienne.
     //   - Le coup du héros le blesse de ses dégâts, bonus du temps compris, et l'éclaire en blanc le temps de son éclair.
+    //     Sa force le repousse ou le projette (`Ennemi`) : son corps fait le déplacement que l'automate rend, et s'arrête
+    //     contre un bord comme pendant sa marche.
     //   - À zéro, il tombe : son corps disparaît, le coup du héros ne le touche plus, et le héros le traverse. Il revient
     //     à sa place de départ, la vie pleine.
     //   - Sa vie de départ est celle du réglage ; la salle d'une run qui a pris la contrainte de vie l'endurcit à son
@@ -207,22 +209,24 @@ namespace Larsen
             UnCoupEstResolu?.Invoke(issue);
         }
 
-        // Le coup du héros vient de le toucher : il retient sa force et son sens, et perd ses points. Le jugement du coup est
-        // ignoré : le bonus du temps est déjà dans les dégâts, et le tempo ne change pas ce qu'un coup fait à sa place.
+        // Le coup du héros vient de le toucher : il retient sa force et son sens, perd ses points, et son automate encaisse
+        // la force dans ce sens ; son corps fait le déplacement aux pas suivants, sans traverser un bord. Le jugement du
+        // coup est ignoré : le bonus du temps est déjà dans les dégâts, et le tempo ne change pas ce qu'un coup fait à sa
+        // place.
         public override void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default)
         {
             if (!Touchable) return;
             DerniereForce = force;
             DernierSens = sens;
-            Blesser(degats, HorlogeEnCours, Echantillons);
+            Blesser(degats, HorlogeEnCours, Echantillons, force, sens);
         }
 
-        void Blesser(float degats, Horloge h, long echantillons)
+        void Blesser(float degats, Horloge h, long echantillons, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default)
         {
             if (!Touchable) return;
             eclairRestant = reglages.dureeDeLEclair;
             Peindre();
-            if (Automate.Encaisser(degats, h, echantillons)) Tomber();
+            if (Automate.Encaisser(degats, h, echantillons, force, sens)) Tomber();
         }
 
         void Tomber()

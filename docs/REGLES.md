@@ -1608,7 +1608,8 @@ du jeu ne les demande encore.
 
 **Le temps de leurs coups se lit sur l'horloge audio**, comme le jugement d'un
 geste : chaque attaque s'annonce un nombre entier de temps à l'avance et frappe
-sur un temps de la carte. Seule leur marche compte en secondes de jeu.
+sur un temps de la carte. Seuls leur marche et le déplacement qu'un coup du
+héros leur donne comptent en secondes de jeu.
 
 **Le motif.** Chaque type a son motif rythmique, écrit en temps du morceau : un
 cycle de `periodeDuMotif` temps, et les temps de ce cycle où son coup peut
@@ -1710,6 +1711,29 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   `tempsDeRecuperation`, puis il approche de nouveau.
 - **Étourdi.** Quand son coup lui est renvoyé : son attaque est perdue, et il
   reste planté jusqu'au dernier temps atteint plus `tempsDEtourdissement`.
+- **Repoussé.** Un coup du héros (l'attaque, « Les impacts ») le repousse de
+  `distanceDuRecul` en `dureeDuRecul`, dans le sens du coup : au sol, du héros
+  vers lui, à l'image du coup. Son état ne change pas. Il ne bouge pas s'il est
+  sans recul (`sansRecul`, le lourd et le mortier), ni en annonce : il reste
+  planté, sa zone ne bouge pas, et son coup frappe sur son temps.
+- **Projeté.** Un coup fort (la spéciale, l'ultime) le projette de
+  `distanceDuCoupFort` en `dureeDuCoupFort` et le met à terre, même en
+  annonce : son annonce est abandonnée, sa zone s'efface, et aucun coup ne se
+  résout. S'il reste debout au coup fort (`resteDeboutAuCoupFort`, le lourd et
+  le mortier), il recule de `distanceDuCoupFort` en `dureeDuCoupFort` sans
+  changer d'état, et garde son annonce : sa zone reste où elle était, et son
+  coup frappe sur son temps. Sans morceau qui joue, il est projeté sans aller à
+  terre.
+- **Le déplacement d'un coup** compte en secondes de jeu, comme sa marche, d'un
+  pas constant, et se fait par son corps : il s'arrête contre un bord, sans
+  jamais le traverser. Tant qu'il dure, l'ennemi ne marche pas et ne décide
+  aucune attaque. Un nouveau coup remplace le déplacement en cours. Le tempo
+  n'y change rien : un coup hors du temps repousse et projette comme un coup sur
+  le temps.
+- **À terre.** Projeté, il ne marche ni ne décide ; un coup le blesse sans le
+  déplacer. Au dernier temps atteint, à l'image du coup fort, plus `tempsATerre`
+  (sur l'horloge audio, comme l'étourdissement), il se relève et approche : sa
+  prochaine attaque s'annonce en entier. La pause n'arrête pas ce temps.
 - **Tombé.** Ses points de vie à zéro, il ne bouge ni ne frappe. Au dernier temps
   atteint plus `tempsAvantLeRetour`, il revient, la vie pleine. Un coup reçu ne
   coupe pas son annonce.
