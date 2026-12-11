@@ -285,6 +285,21 @@
       "outil": "synthese"
     },
     {
+      "id": "sfx-geste-juste-forge",
+      "categorie": "son",
+      "slot": "sfx:geste_juste",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/geste-juste/sfx-geste-juste-forge.wav",
+        "unity/Assets/Larsen/Assets/son/geste-juste/sfx-geste-juste-forge_v2.wav",
+        "unity/Assets/Larsen/Assets/son/geste-juste/sfx-geste-juste-forge_v3.wav",
+        "unity/Assets/Larsen/Assets/son/geste-juste/sfx-geste-juste-forge_v4.wav"
+      ],
+      "recette": "assets/recettes/sfx-geste-juste-forge",
+      "outil": "synthese"
+    },
+    {
       "id": "sfx-impact-frappe",
       "categorie": "son",
       "slot": "sfx:impact",
