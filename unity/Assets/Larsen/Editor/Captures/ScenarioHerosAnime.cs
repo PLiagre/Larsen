@@ -13,8 +13,9 @@ namespace Larsen.Captures
     // stick) et ne retient rien du jeu : il pose la scène et attend des images. Chaque photo échoue si le héros ne mène pas
     // son squelette, si le lecteur ne joue pas le geste annoncé, ou si l'enveloppe des rendus du corps sort de l'image.
     //   - « a-course » : le héros court, la course tenue hors de son fondu ; caméra cadrée sur lui.
-    //   - « b-lame-au-coup » : face au mannequin, au milieu du coup de l'attaque, la lame vers le mannequin (à la première
-    //     image du coup elle est encore levée derrière l'épaule) ; caméra cadrée sur le héros et le mannequin.
+    //   - « b-lame-au-coup » : face au mannequin, au milieu du coup de l'attaque, la lame qui balaie le mannequin (dès la
+    //     première image du coup, elle est déjà devant le héros, vers le mannequin) ; caméra cadrée sur le héros et le
+    //     mannequin.
     //   - « c-speciale » : le héros au milieu du coup de la spéciale ; caméra cadrée sur lui, de face.
     //   - « d-ultime » : l'ultime chargé à plein puis lancé, au milieu de son coup ; caméra cadrée sur le héros.
     //   - « e-dash-coupe-l-attaque » : l'attaque pressée, puis le dash pressé au milieu de l'élan : dès l'image suivante, le
@@ -117,10 +118,21 @@ namespace Larsen.Captures
         [ScenarioDeCapture(GROUPE, "b-lame-au-coup")]
         static IEnumerator LameAuCoup(Camera camera)
         {
-            var controle = Retrouver<ControleDuHeros>();
             var cible = LeMannequin();
             Ranger();
             MontrerLeMannequin(true);
+            return LaLameSurLeMannequin(camera, cible, false);
+        }
+
+        // Le héros de la scène face au mannequin `cible`, l'attaque lancée vers lui, photographiée à la première image de son
+        // coup (`aLaPremiereImage`, celle où le coup peut toucher) ou au milieu du coup ; caméra cadrée sur le héros et le
+        // mannequin. Le temps du jeu est arrêté : l'automate et le corps avancent par petits pas. Échoue si le héros quitte son
+        // coup ou ne regarde pas le mannequin, si le lecteur ne joue pas l'attaque, ou si le héros ou le mannequin sort de
+        // l'image. Un autre groupe de photos s'en sert pour montrer la lame sur le mannequin au coup.
+        internal static IEnumerator LaLameSurLeMannequin(Camera camera, Mannequin cible, bool aLaPremiereImage)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            Time.timeScale = 0f;
             if (cible.CoupsRecus != 0) cible.Remettre();
 
             var vers = ScenarioCorps.PlacerFaceAuMannequin(controle, cible);
@@ -130,8 +142,12 @@ namespace Larsen.Captures
             if (!controle.Commander(ActionDuHeros.Attaque, new Vector2(vers.x, vers.z)))
                 throw new InvalidOperationException("l'attaque du héros ne part pas");
             float coup = automate.AttaqueEnCours.coup;
-            AvancerJusqua(controle, () => automate.Etat == EtatDuHeros.Coup && automate.TempsDansLEtat >= coup / 2f,
-                () => automate.Etat != EtatDuHeros.Elan && automate.Etat != EtatDuHeros.Coup, "le milieu du coup de l'attaque", PAS_S);
+            float instantVise = aLaPremiereImage ? 0f : coup / 2f;
+            AvancerJusqua(controle, () => automate.Etat == EtatDuHeros.Coup && automate.TempsDansLEtat >= instantVise,
+                () => automate.Etat != EtatDuHeros.Elan && automate.Etat != EtatDuHeros.Coup,
+                aLaPremiereImage ? "la première image du coup de l'attaque" : "le milieu du coup de l'attaque", PAS_S);
+            if (aLaPremiereImage && !(automate.TempsDansLEtat <= PAS_S + TOLERANCE * PAS_S))
+                throw new InvalidOperationException("le héros est dans son coup depuis " + automate.TempsDansLEtat + " s : ce n'est plus la première image du coup");
 
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;

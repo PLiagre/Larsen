@@ -2664,7 +2664,11 @@ formule (un logiciel libre) et sa date.
 - **Les armes.** Le pillard tient une lame courte au poing droit. L'archer tient
   son arc de la main droite, celle dont l'arme est jugée : la poignée au poing, les
   branches vers le haut et le bas, la corde tendue de l'une à l'autre, et un
-  carquois au dos. Le porte-bouclier tient une hache courte au poing droit et son
+  carquois au dos. Sa main gauche tient une flèche : encochée et tendue vers
+  l'arc pendant l'annonce, puis, au départ du tir, la corde est vide et la main
+  part au carquois, où elle tient la flèche suivante, pointe en haut. Une animation
+  d'humanoïde ne cache pas un morceau du corps : la flèche qui vole est celle du
+  tir du jeu, pas celle du corps. Le porte-bouclier tient une hache courte au poing droit et son
   bouclier au poing gauche.
 - **Deux matières**, les mêmes pour les trois, en linéaire : « OsPale » pour le corps
   (0,6 ; 0,62 ; 0,64) et « Fer » pour l'arme (0,16 ; 0,17 ; 0,2). Aucune n'a la
@@ -2742,7 +2746,10 @@ l'éditeur, par leur lecteur, pour les preuves et la capture.
   renversé, à 0,34 s de la projection ; le corps à terre, à la dernière pose de la
   chute. Une zone du danger, posée à côté, reste ce qui se voit le mieux. Chaque
   photo échoue si une silhouette sort de l'image ou en chevauche une autre, ou si
-  la pose ne dit pas ce que la photo annonce.
+  la pose ne dit pas ce que la photo annonce. La dernière photo du groupe,
+  « f-lame-au-coup », reprend la lame du héros sur le mannequin, à la première
+  image du coup de l'attaque (« La lame sur la cible ») : elle échoue si le héros
+  n'est plus à la première image de son coup.
 
 ### Le rendu à contours
 
@@ -2997,7 +3004,8 @@ PC :
   le build.
 
 La capture `-larsenScenario heros-anime`, regardée à l'œil : la course ; la lame
-sur le mannequin au coup ; la spéciale ; l'ultime ; le dash qui coupe une
+sur le mannequin au milieu du coup (sa première image se photographie dans le
+groupe « ennemis-essai », « f-lame-au-coup ») ; la spéciale ; l'ultime ; le dash qui coupe une
 attaque ; la garde devant un coup annoncé, la zone du danger restant ce qui se
 voit le mieux ; le coup reçu, éclairé en blanc ; la chute. La mesure de la
 cadence (« La cadence des modèles ») se joue avec le héros mené par son lecteur

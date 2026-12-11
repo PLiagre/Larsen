@@ -10,7 +10,7 @@ using Object = UnityEngine.Object;
 namespace Larsen.Captures
 {
     // Les trois corps d'essai des guerriers morts (groupe « ennemis-essai » : `-larsenScenario ennemis-essai`), cinq photos
-    // dans l'ordre de leur nom ; ce qu'une photo pose reste pour la suivante. Les corps n'entrent pas dans le jeu : le
+    // dans l'ordre de leur nom, puis la lame du héros sur le mannequin ; ce qu'une photo pose reste pour la suivante. Les corps n'entrent pas dans le jeu : le
     // scénario les pose lui-même, un par type d'ennemi que les réglages des modèles nomment (contact, tireur, lourd), et
     // les mène par leur lecteur, à l'instant voulu. La caméra reste celle du jeu : on ne la déplace pas, les corps se
     // placent dans son champ, avec le héros et le mannequin de l'arène. Une zone du danger est dessinée au sol à côté
@@ -20,7 +20,9 @@ namespace Larsen.Captures
     //   - « b-arme-levee » : à la fin de l'annonce, l'arme levée (la corde de l'archer tendue) ;
     //   - « c-coup-abattu » : à la fin de l'annonce, le coup abattu, ou la flèche partie ;
     //   - « d-corps-renverse » : en pleine projection, le corps renversé en l'air ;
-    //   - « e-corps-a-terre » : à la dernière pose de la chute, le corps couché au sol.
+    //   - « e-corps-a-terre » : à la dernière pose de la chute, le corps couché au sol ;
+    //   - « f-lame-au-coup » : le héros face au mannequin, à la première image du coup de son attaque, la lame déjà sur le
+    //     mannequin ; caméra cadrée sur le héros et le mannequin (`ScenarioHerosAnime.LaLameSurLeMannequin`).
     // Chaque photo échoue si un corps n'est pas dans l'image, si les silhouettes se chevauchent à la première, si la pose
     // ne dit pas ce que la photo annonce (la main levée, le coup parti, le corps penché, le corps couché), ou si la zone
     // du danger sort de l'image. Un lecteur ne pose qu'une fois : il est détruit juste après, et la pose doit rester.
@@ -211,6 +213,15 @@ namespace Larsen.Captures
                     throw new InvalidOperationException("le " + g.type + " n'est pas à terre : il monte à " + haut.ToString("0.00") + " m sur " + g.hauteur.ToString("0.0") + " m");
             }
             Verifier(camera, "le corps à terre", false);
+        }
+
+        // La lame du héros sur le mannequin à la première image du coup de l'attaque, celle où le coup peut toucher : le
+        // héros de l'arène, tourné vers le mannequin, mené par le même chemin que la photo du groupe « heros-anime ».
+        [ScenarioDeCapture(GROUPE, "f-lame-au-coup")]
+        static IEnumerator LameAuCoup(Camera camera)
+        {
+            ScenarioEnnemi.MettreLEnnemiDeCote();
+            return ScenarioHerosAnime.LaLameSurLeMannequin(camera, Retrouver<Mannequin>(), true);
         }
 
         // ----- les corps -----
