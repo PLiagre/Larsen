@@ -7,38 +7,13 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: AcierArdoise
-    second: {fileID: 2100000, guid: f1029ad2bb695ed41ad65695616146fb, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: AcierForgeClair
-    second: {fileID: 2100000, guid: f7ffb78b29596e149887ab8e1048e8e4, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: BoisSombreTertre
     second: {fileID: 2100000, guid: 33d5fbc773dee214caaae0de3023f9e7, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: CablageTorsade
-    second: {fileID: 2100000, guid: 082fe98bca158e6449cefbe93149282d, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: FerFroidForge
     second: {fileID: 2100000, guid: 237b3b3d7ea63f14aa7a4c0348fde05c, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: FerVieilliPatine
-    second: {fileID: 2100000, guid: 8cf8fea04999bba4f87c86cd5f8ca91c, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: GrilleAnthracite
-    second: {fileID: 2100000, guid: b7cb11b7e56a07b4eb4f094e9c352f2f, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

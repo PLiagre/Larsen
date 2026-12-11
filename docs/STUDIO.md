@@ -75,9 +75,15 @@ intégré avant fusion :
      pointeur : il est déclaré « NON VÉRIFIÉ », sans faute, et c'est ici, sur
      le PC, qu'il est mesuré ; un pointeur mal formé reste une faute ;
    - lance `Larsen.IntegrationStudio.Integrer` (Unity batchmode) qui génère
-     les `.meta`, **convertit automatiquement les matières FBX en
-     `Universal Render Pipeline/Lit`** (aucun shader rose, et toutes les
-     matières passent par `CouleurDuDangerTests`), et relie l'asset au bon
+     les `.meta`, **bâtit chaque matière du FBX sur le rendu à contours
+     `Larsen/AContours`**, celui des personnages (des aplats, une ombre
+     franche, un contour) : la texture embarquée par Meshy, écrite dans
+     `Textures/`, en est le ton, sinon la couleur du FBX. Chaque matière est
+     rangée dans `Materiaux/` à côté du FBX, et passe par
+     `CouleurDuDangerTests` ; une intégration refaite repeint les matières
+     sans changer leurs fichiers. Une texture embarquée sans extension
+     d'image (Unity ne la lirait pas) arrête l'intégration. Elle relie
+     enfin l'asset au bon
      `slot` dans `unity/Assets/Larsen/Studio/Resources/CatalogueDesAssetsStudio.asset`
      (lu au lancement du jeu par `HabilleurStudio`) ;
    - joue les tests EditMode dédiés aux assets (`CouleurDuDangerTests`,
@@ -89,8 +95,9 @@ intégré avant fusion :
 4. **Validation par le CTO (Fable, VPS, lecture seule)** — au tour suivant sur
    le VPS, `PiloteStudio` télécharge les aperçus (Blender + capture Unity en
    jeu) dans `.atelier/captures/` et appelle le **CTO (Fable)** en lecture
-   seule. Le CTO vérifie la DA et la lisibilité de silhouette, l'absence de
-   shader rose ou de couleur danger, l'intégration effective dans
+   seule. Le CTO vérifie la DA et la lisibilité de silhouette, le rendu à
+   contours en jeu, l'absence de shader rose ou de couleur danger,
+   l'intégration effective dans
    `CatalogueDesAssetsStudio.asset`, et la provenance Steam :
    - **`ACCEPTE`** → la fusion automatique GitHub (`fusion_auto`) est demandée
      pour la révision jugée, et la PR entre dès que ses contrôles exigés sont

@@ -68,7 +68,7 @@ SCHEMA_VALIDATION_CTO_STUDIO = _objet({
     "verdict": {"type": "string", "enum": ["ACCEPTE", "CORRIGER"]},
     "resume": _chaine("synthèse claire en français de ce que tu as vu sur les aperçus et vérifié dans le dépôt"),
     "da_respectee": {"type": "boolean", "description": "vrai si la silhouette, les matières et l'ambiance tiennent la direction artistique de docs/VISION.md, et si l'asset ne porte pas la couleur du danger"},
-    "integration_valide": {"type": "boolean", "description": "vrai si l'asset est proprement intégré dans CatalogueDesAssetsStudio, sans shader rose ni régression Unity"},
+    "integration_valide": {"type": "boolean", "description": "vrai si l'asset est proprement intégré dans CatalogueDesAssetsStudio (un personnage, slot modele:<id>, dans unity/Assets/Larsen/Modeles/<id>/), sans shader rose ni régression Unity"},
     "provenance_conforme": {"type": "boolean", "description": "vrai si assets/provenance.json et assets/catalogue.json sont complets et conformes à la licence et à Steam"},
     "constats": _liste(_objet({
         "gravite": {"type": "string", "enum": ["bloquant", "mineur"]},
@@ -305,7 +305,8 @@ def _recette_d_un_modele(projet: Projet, categorie: str, dossier_recette: str) -
     champs = ("   - `classe` (`heros`|`ennemi`|`boss`|`decor`|`objet`|`arme`), `hauteur_cible_m`, `budget_triangles`, "
               "`effet_joueur` (bool : vrai pour tout ce qui est au joueur), `lods` (bool)")
     suite = ("   Sur le PC, `outils/assets/blender_pipeline.py` exportera le FBX Unity 6, puis `Larsen.IntegrationStudio.Integrer` "
-             "convertira ses matières en `Universal Render Pipeline/Lit`, le reliera au `slot` dans "
+             "bâtira ses matières sur le rendu à contours des personnages (`Larsen/AContours`, la texture "
+             "embarquée pour ton), le reliera au `slot` dans "
              "`CatalogueDesAssetsStudio.asset` et photographiera le rendu en jeu avant la validation du CTO.")
     if _fournisseur(projet, categorie) == "meshy":
         if categorie == "animation":
@@ -435,8 +436,8 @@ Vérifie dans l'ordre, du plus grave au plus léger :
    - Un son ne s'écoute pas d'ici : lis son `prompt` et sa `recette_audio` dans `spec.json`, regarde sa forme d'onde, et dis dans ton résumé que tu ne l'as pas entendu. {_LES_SONS}
    - **Règle non négociable** : {_COULEUR_DU_DANGER}
 2. **Import automatique et intégration en jeu (`integration_valide`)** :
-   - L'asset est-il bien relié au bon `slot` dans `CatalogueDesAssetsStudio.asset` et déclaré `integre: true` dans `assets/catalogue.json` ?
-   - Sur les captures Unity en jeu (si 3D/animation), aucun matériau rose/magenta (shader manquant), échelle et ancrage au sol cohérents, tests Unity Studio verts.
+   - L'asset est-il bien relié au bon `slot` dans `CatalogueDesAssetsStudio.asset` et déclaré `integre: true` dans `assets/catalogue.json` ? Un personnage (slot `modele:<id>`) n'entre pas au catalogue Unity : il est dans `unity/Assets/Larsen/Modeles/<id>/`, avec un fichier par geste, son `calage.txt` mesuré et sa texture dans `Textures/` ; sa capture le montre jouant son coup. Le jeu le prendra quand la chaîne principale nommera son dossier : ce n'est pas une intégration ratée.
+   - Sur les captures Unity en jeu (si 3D/animation), le modèle se peint à contours comme les personnages (des aplats, une ombre franche, un contour sombre), aucun matériau rose/magenta (shader manquant), échelle et ancrage au sol cohérents, tests Unity Studio verts.
    - Aucun fichier interdit ({_interdits_texte(projet)}) n'a été touché.
 3. **Provenance et droits Steam (`provenance_conforme`)** :
    - `assets/provenance.json` décrit l'outil, la licence commerciale et la mention IA générative exacte.

@@ -104,3 +104,20 @@ def test_verifier_rapport_3d_refuse_budget_pivot_uv_echelle_et_armature(tmp_path
     with pytest.raises(ValueError):
         blender_pipeline.commande_blender(Path("blender"), sortie_fbx=tmp_path / "a.fbx",
                                           sortie_rapport=tmp_path / "r.json")
+
+
+@pytest.mark.parametrize(("nom", "chemin", "format_image", "attendu"), [
+    # La texture d'un GLB de Meshy : un nom sans extension, ni chemin.
+    ("Image_0", "", "JPEG", "Image_0.jpg"),
+    ("Image_0", "Image_0", "PNG", "Image_0.png"),
+    # Un nom qui porte déjà l'extension de son format la garde, sans la doubler.
+    ("Peinte.png", "", "PNG", "Peinte.png"),
+    ("textures/packed/Rouille", "", "TARGA", "Rouille.tga"),
+    # Un chemin qui finit par une extension d'image convient déjà.
+    ("Peinte", "//Peinte.png", "PNG", ""),
+    ("Peinte", "C:\\textures\\Peinte.JPEG", "JPEG", ""),
+    # Un format sans extension connue ne se renomme pas.
+    ("Film", "", "FFMPEG", ""),
+])
+def test_une_image_porte_l_extension_de_son_format(nom, chemin, format_image, attendu):
+    assert blender_pipeline.nom_de_fichier_d_image(nom, chemin, format_image) == attendu

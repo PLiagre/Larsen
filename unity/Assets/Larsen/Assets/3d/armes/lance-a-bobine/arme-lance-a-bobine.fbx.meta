@@ -7,41 +7,6 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: LanceBobine_AcierFroid
-    second: {fileID: 2100000, guid: c46a931b9ba44694ea21345953f14d77, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: LanceBobine_BobinePatinee
-    second: {fileID: 2100000, guid: 926f99e7aa4449049aef56099bd40544, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: LanceBobine_CuirLaniere
-    second: {fileID: 2100000, guid: b6be03bed708fba4297d81f0bdfddadc, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: LanceBobine_FerSombre
-    second: {fileID: 2100000, guid: 6f4bdfa088da253459bb4dda4c2f9c16, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: LanceBobine_IsolantArdoise
-    second: {fileID: 2100000, guid: 9cbca9649d088ea4bb0fe5fd40a02e42, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: LanceBobine_LueurElectrique
-    second: {fileID: 2100000, guid: 5770da91a44d06e44868dff9f56d3a74, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: LanceBobine_TranchantClair
-    second: {fileID: 2100000, guid: bba81173e7c4f7842b3095b9d820fd05, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: Mat_Lance_AcierGivre
     second: {fileID: 2100000, guid: 3c4f3b47be43f3441b8e5f91e2c0a9c0, type: 2}
   - first:

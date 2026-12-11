@@ -2816,6 +2816,22 @@ modèle importé avant le shader le dit au journal et se réimporte à la fin du
 même import, le shader prêt. Sans le fichier du shader, l'import du modèle
 échoue : un modèle ne garde jamais une autre matière.
 
+Les modèles du Studio (le décor, les objets, les armes, et les ennemis qu'il
+habille) reçoivent le même shader, par leur intégration
+(`Larsen.IntegrationStudio.Integrer`) : chaque matière du FBX est rangée en
+`.mat` dans `Materiaux/`, à côté de lui, et bâtie sur `Larsen/AContours`. La
+texture que le FBX embarque (celle que Meshy peint) est écrite dans
+`Textures/`, à côté de lui, et en est le ton, que la matière ne teinte pas ;
+sans texture, le ton est la couleur du FBX, telle qu'Unity la lit. Unity
+reconnaît une image à son extension : une texture embarquée sans elle arrête
+l'intégration, qui la nomme, plutôt que de laisser le modèle gris (l'export de
+Blender, `outils/assets/blender_pipeline.py`, nomme chaque image avec
+l'extension de son format). Une intégration refaite rebâtit chaque matière
+d'après le FBX, dans le même fichier. Sans le shader, l'intégration échoue.
+La capture `-larsenScenario studio-decor -larsenSlot <slot>` pose le modèle
+d'un décor, d'un objet ou d'une arme du catalogue à côté du héros, pour
+comparer les deux rendus.
+
 Les chiffres sont communs à tout modèle et vivent dans
 `unity/Assets/Larsen/Rendu/Resources/ReglagesDuRendu.asset`. `RenduAContours`
 les pose en variables globales du shader : dans le jeu avant la première scène,
@@ -9421,7 +9437,14 @@ opposé à la caméra, hors du sol jouable.
   mort et de fin sonne une fois. Sans `sfx:ui_clic`, rien ne sonne.
 - `IntegrationStudioTests` : chaque clé du catalogue livré a un emploi, et le
   catalogue en a au moins une ; des clés inventées sont rendues sans emploi,
-  et la phrase se lit au journal.
+  et la phrase se lit au journal. Rouge d'abord : le témoin du Studio
+  (`Tests/TemoinDuStudio/`, fabriqué par Blender), intégré, porte sur chaque
+  rendu une matière à contours rangée dans `Materiaux/`, sa texture embarquée
+  pour ton sur sa boule peinte, et le ton du FBX sur sa boule unie ; intégré de
+  nouveau, il repeint à contours une matière laissée sur un autre rendu, sans
+  qu'elle change de fichier. Une texture embarquée sans extension d'image
+  arrête l'intégration, qui la nomme et ne laisse rien derrière elle. Chaque
+  modèle du catalogue livré se peint à contours.
 - `ReglagesDuDecorTests` : le tableau ci-dessus est égal à l'asset, et une
   valeur fausse, une ligne retirée ou une taille à 0 est vue.
 - `CouleurDuDangerTests` : le socle de chaque rareté et les matières des

@@ -34,41 +34,6 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_Talisman_RunesGlacier
     second: {fileID: 2100000, guid: 65660b9bf7e4570459a17cf8e9b8f3d1, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: OeilHP_AcierSombre
-    second: {fileID: 2100000, guid: 696bd47b6f76b7f499b3a2398339bb81, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: OeilHP_BrunOxyde
-    second: {fileID: 2100000, guid: 1bf4bc32a23327d4cb2846784a8779e3, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: OeilHP_FerForgeArdoise
-    second: {fileID: 2100000, guid: 1f7fc19c5636a684597432e67583afe7, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: OeilHP_MembraneAcoustique
-    second: {fileID: 2100000, guid: 830e2794141360649ba06eb95a6aca63, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: OeilHP_OeilVerreLegendaire
-    second: {fileID: 2100000, guid: bf6c3393a1e240b48a560a6d01c38d2d, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: OeilHP_RunesGlacier
-    second: {fileID: 2100000, guid: 4ba5f8df330b977438a168bb7a453323, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: OeilHP_VertDeGris
-    second: {fileID: 2100000, guid: 3df4db6172325ce4c99ab80fef8c229c, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

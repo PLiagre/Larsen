@@ -1557,6 +1557,8 @@ def test_le_cto_juge_un_asset_d_apres_la_vision_pas_d_apres_sa_fiche(projet_stud
     assert "recette_audio" in consigne
     da = studio_consignes.SCHEMA_VALIDATION_CTO_STUDIO["properties"]["da_respectee"]["description"]
     assert "docs/VISION.md" in da
+    # Un personnage de `Modeles/` n'entre pas au catalogue Unity : le CTO ne le prend pas pour une intégration ratée.
+    assert "modele:<id>" in consigne and "unity/Assets/Larsen/Modeles/<id>/" in consigne
 
 
 def _git(dossier, *args):
