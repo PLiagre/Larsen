@@ -340,8 +340,31 @@ namespace Larsen.Tests
         // rendu s'il est donné et les réglages `reglages` posés. Tout ce qui est posé est détruit avant de rendre la main.
         static Photo Photographier(Material matiere, MaterialPropertyBlock bloc, ReglagesDuRendu reglages)
         {
-            Assert.That(RenduAContours.Appliquer(reglages), Is.True);
             var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            try
+            {
+                var rendu = sphere.GetComponent<MeshRenderer>();
+                rendu.sharedMaterial = matiere;
+                rendu.SetPropertyBlock(bloc);
+                return Photographier(rendu, reglages);
+            }
+            finally
+            {
+                Object.DestroyImmediate(sphere);
+            }
+        }
+
+        // Rend `rendu` tel qu'il est peint (sa matière, son bloc), mené le temps de la photo loin de la scène, sur une couche
+        // à lui, éclairé de côté par une lumière principale qui porte des ombres, avec les réglages `reglages` posés. Le rendu
+        // reprend sa place, sa couche et ses ombres ; ce qui est posé pour la photo est détruit avant de rendre la main.
+        static Photo Photographier(Renderer rendu, ReglagesDuRendu reglages)
+        {
+            Assert.That(RenduAContours.Appliquer(reglages), Is.True);
+            var objet = rendu.gameObject;
+            int coucheDAvant = objet.layer;
+            var placeDAvant = objet.transform.position;
+            var ombresPorteesDAvant = rendu.shadowCastingMode;
+            bool ombresRecuesDAvant = rendu.receiveShadows;
             var lumiere = new GameObject("Lumière de l'essai du rendu", typeof(Light));
             var objetCamera = new GameObject("Caméra de l'essai du rendu", typeof(Camera));
             var cible = new RenderTexture(COTE_PX, COTE_PX, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
@@ -349,13 +372,10 @@ namespace Larsen.Tests
             var actifDAvant = RenderTexture.active;
             try
             {
-                sphere.layer = COUCHE;
-                sphere.transform.position = LIEU;
-                var rendu = sphere.GetComponent<MeshRenderer>();
-                rendu.sharedMaterial = matiere;
+                objet.layer = COUCHE;
+                objet.transform.position += LIEU - rendu.bounds.center;
                 rendu.shadowCastingMode = ShadowCastingMode.On;
                 rendu.receiveShadows = true;
-                rendu.SetPropertyBlock(bloc);
 
                 // La lumière va de la gauche vers la droite de la photo : la moitié gauche de la sphère est éclairée.
                 var l = lumiere.GetComponent<Light>();
@@ -391,7 +411,10 @@ namespace Larsen.Tests
                 Object.DestroyImmediate(cible);
                 Object.DestroyImmediate(objetCamera);
                 Object.DestroyImmediate(lumiere);
-                Object.DestroyImmediate(sphere);
+                objet.layer = coucheDAvant;
+                objet.transform.position = placeDAvant;
+                rendu.shadowCastingMode = ombresPorteesDAvant;
+                rendu.receiveShadows = ombresRecuesDAvant;
             }
         }
 
@@ -545,6 +568,57 @@ namespace Larsen.Tests
             finally
             {
                 Object.DestroyImmediate(matiere);
+            }
+        }
+
+        // Rouge d'abord : l'éclair qu'un coup reçu pose se voit sur un modèle texturé comme sur un modèle uni. Le témoin du
+        // Studio, intégré, porte une boule « Peinte » (sa texture pour ton, la matière blanche) et une boule « Unie » ; un
+        // héros qui les porte reçoit un coup, et chaque boule, photographiée sans puis avec le bloc que le coup lui a laissé,
+        // monte en clarté.
+        [Test]
+        public void LEclairDuCoupRecuSePeintSurUnModeleTexture()
+        {
+            var reglages = ReglagesLivres();
+            var reglagesDuHeros = HerosTests.ReglageLivre();
+            GameObject heros = null;
+            IntegrationStudioTests.PoserLaCopieDuTemoin();
+            try
+            {
+                IntegrationStudioTests.IntegrerLaCopie();
+                var modele = AssetDatabase.LoadAssetAtPath<GameObject>(IntegrationStudioTests.COPIE_DU_TEMOIN);
+                Assert.That(modele, Is.Not.Null, IntegrationStudioTests.COPIE_DU_TEMOIN + " ne se charge pas");
+
+                heros = new GameObject("Héros de l'essai de l'éclair", typeof(MeshFilter), typeof(MeshRenderer));
+                var controle = heros.AddComponent<ControleDuHeros>();
+                controle.reglages = reglagesDuHeros;
+                var temoin = Object.Instantiate(modele, heros.transform, false);
+                var rendus = temoin.GetComponentsInChildren<MeshRenderer>(true).ToDictionary(r => r.sharedMaterial.name);
+                Assert.That(rendus.Keys, Is.EquivalentTo(new[] { "Peinte", "Unie" }));
+                Assert.That(rendus["Peinte"].sharedMaterial.GetTexture("_BaseMap"), Is.Not.Null, "la boule peinte n'a pas de texture : l'essai ne prouve rien");
+
+                controle.Recevoir(1);
+                Assert.That(controle.Eclaire, Is.True, "le héros touché ne s'éclaire pas : l'essai ne prouve rien");
+
+                var fautes = new List<string>();
+                foreach (var paire in rendus)
+                {
+                    var rendu = paire.Value;
+                    var bloc = new MaterialPropertyBlock();
+                    rendu.GetPropertyBlock(bloc);
+                    Assert.That(bloc.isEmpty, Is.False, "le coup reçu n'a rien posé sur la boule « " + paire.Key + " »");
+                    var apres = Photographier(rendu, reglages);
+                    rendu.SetPropertyBlock(null);
+                    var avant = Photographier(rendu, reglages);
+                    rendu.SetPropertyBlock(bloc);
+                    fautes.AddRange(FautesDeLEclair(avant, apres).Select(f => "la boule « " + paire.Key + " » : " + f));
+                }
+                Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+            }
+            finally
+            {
+                if (heros != null) Object.DestroyImmediate(heros);
+                Object.DestroyImmediate(reglagesDuHeros);
+                AssetDatabase.DeleteAsset(IntegrationStudioTests.DOSSIER_D_ESSAI);
             }
         }
 

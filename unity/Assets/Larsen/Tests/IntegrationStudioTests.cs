@@ -326,8 +326,8 @@ namespace Larsen.Tests
         static readonly Color TON_UNI_DU_TEMOIN = new Color(0.3f, 0.42f, 0.5f, 1f);
         const float TOLERANCE_DU_TON = 0.01f;
         // Le dossier où le témoin est copié le temps d'un test : l'intégration écrit à côté du FBX.
-        const string DOSSIER_D_ESSAI = "Assets/EssaiDeLIntegrationStudio";
-        const string COPIE_DU_TEMOIN = DOSSIER_D_ESSAI + "/temoin-studio.fbx";
+        internal const string DOSSIER_D_ESSAI = "Assets/EssaiDeLIntegrationStudio";
+        internal const string COPIE_DU_TEMOIN = DOSSIER_D_ESSAI + "/temoin-studio.fbx";
         const string CATALOGUE_D_ESSAI = DOSSIER_D_ESSAI + "/CatalogueDEssai.asset";
         const string SLOT_D_ESSAI = "decor:essai";
 
@@ -335,14 +335,14 @@ namespace Larsen.Tests
         // à la tolérance près.
         static float[] Composantes(Color c) => new[] { c.r, c.g, c.b, c.a };
 
-        static void PoserLaCopieDuTemoin(string temoin = TEMOIN_DU_STUDIO)
+        internal static void PoserLaCopieDuTemoin(string temoin = TEMOIN_DU_STUDIO)
         {
             AssetDatabase.DeleteAsset(DOSSIER_D_ESSAI);
             AssetDatabase.CreateFolder("Assets", DOSSIER_D_ESSAI.Substring("Assets/".Length));
             Assert.That(AssetDatabase.CopyAsset(temoin, COPIE_DU_TEMOIN), Is.True, temoin + " ne se copie pas");
         }
 
-        static void IntegrerLaCopie()
+        internal static void IntegrerLaCopie()
         {
             bool ok = IntegrationStudio.IntegrerDansCatalogue(SLOT_D_ESSAI, new[] { COPIE_DU_TEMOIN }, out string message, CATALOGUE_D_ESSAI);
             Assert.That(ok, Is.True, message);
