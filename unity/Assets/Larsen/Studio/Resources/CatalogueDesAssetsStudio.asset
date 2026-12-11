@@ -47,10 +47,10 @@ MonoBehaviour:
     - {fileID: 8300000, guid: eb56023a0d47a67478996c0f6d684ac2, type: 3}
   - cle: geste_juste
     clips:
-    - {fileID: 8300000, guid: 95ba97998c2e48c44997c2d8d974609b, type: 3}
-    - {fileID: 8300000, guid: 966b1db66b72bfa4596c7075381038f9, type: 3}
-    - {fileID: 8300000, guid: 3f950c77f49b82c4cb1664f956cda642, type: 3}
-    - {fileID: 8300000, guid: 0623a4bfa11a5994a96c2b73d67c66d5, type: 3}
+    - {fileID: 8300000, guid: cb0af6f0984ea464db0ec3482bd5a608, type: 3}
+    - {fileID: 8300000, guid: 217ba658825582b4496e74f10498bcc0, type: 3}
+    - {fileID: 8300000, guid: 1f6b97eeb8e82854ebaff28bccd7cdb7, type: 3}
+    - {fileID: 8300000, guid: 59ad9abd4258f5745952706471cb33e3, type: 3}
   - cle: ultime
     clips:
     - {fileID: 8300000, guid: 05af8240a34a3764195535929cbdfd85, type: 3}
