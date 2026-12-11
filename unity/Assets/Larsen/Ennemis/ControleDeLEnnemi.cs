@@ -14,8 +14,11 @@ namespace Larsen
     //     (`ControleDuHeros.Defendre`), qui en rend l'impact.
     //   - Il fait entendre sa note quand son annonce commence, et quand son tir part : chaque type a la sienne.
     //   - Le coup du héros le blesse de ses dégâts, bonus du temps compris, et l'éclaire en blanc le temps de son éclair.
-    //   - À zéro, il tombe : son corps disparaît, le coup du héros ne le touche plus, et le héros le traverse. Il revient
-    //     à sa place de départ, la vie pleine.
+    //     Sa force le repousse ou le projette (`Ennemi`) : son corps fait le déplacement que l'automate rend, et s'arrête
+    //     contre un bord comme pendant sa marche.
+    //   - À zéro, il tombe : le coup du héros ne le touche plus, sa zone s'efface, et le héros traverse son corps, qui
+    //     glisse dans le sens du coup puis ne touche plus rien. Le corps reste à terre son temps, sur l'horloge audio, puis
+    //     disparaît ; sans morceau qui joue, il disparaît tout de suite. Il revient à sa place de départ, la vie pleine.
     //   - Sa vie de départ est celle du réglage ; la salle d'une run qui a pris la contrainte de vie l'endurcit à son
     //     entrée (`Endurcir`), fois le facteur de la run.
     //   - Au départ, il attend à sa place : il ne marche ni ne frappe tant que le héros n'est pas venu à moins de
@@ -53,6 +56,8 @@ namespace Larsen
         float eclairRestant;
         Vector3 depart;
         bool departNote;
+        // Ses rendus se voient.
+        bool montre = true;
 
         public Ennemi Automate => automate ?? (automate = new Ennemi(reglages, FacteurDeVie));
         // Le facteur sur la vie de départ de son automate, 1 ou plus : celui des contraintes de la run qui le fait entrer.
@@ -65,6 +70,10 @@ namespace Larsen
         // La zone qui dessine ses attaques, quand la fabrique la lui a donnée : elle part avec lui.
         public ZoneDuDanger Zone { get; set; }
         public IssueDuCoup DerniereIssue { get; private set; }
+        // Le dernier coup du héros qui l'a touché : sa force, et son sens au sol du héros vers lui. Sans force et nul tant
+        // qu'aucun coup du héros ne l'a touché.
+        public ForceDuCoup DerniereForce { get; private set; } = ForceDuCoup.SansForce;
+        public Vector2 DernierSens { get; private set; }
         public override bool Touchable => Automate.Etat != EtatDeLEnnemi.Tombe;
         // Faux tant qu'il attend à sa place que le héros approche.
         public bool Eveille => Automate.Eveille;
@@ -103,6 +112,7 @@ namespace Larsen
             depart = position;
             departNote = true;
             Montrer(true);
+            Traverser(false);
         }
 
         // Endurcit l'ennemi frais, posé et pas encore éveillé : sa vie de départ, et celle de son retour, deviennent celle
@@ -136,8 +146,21 @@ namespace Larsen
             if ((approchait || (attendait && Automate.Eveille)) && !suspendu) Orienter(cible);
             Annoncer();
             if (pas.Frappe && !suspendu) Resoudre(pas.Attaque, h, echantillons);
+            if (Automate.Etat == EtatDeLEnnemi.Tombe) Coucher(h != null ? h.Instant(echantillons) : double.PositiveInfinity);
             if (pas.Revenu) Revenir();
             EteindreLEclair(dt);
+        }
+
+        // Tombé : pendant sa glissade, le héros le traverse (la physique oublie la paire quand l'un des corps s'éteint, elle
+        // se repose à chaque pas) ; sa glissade finie, son corps ne touche plus rien ; son temps à terre passé, il disparaît.
+        void Coucher(double instant)
+        {
+            if (CorpsDeLEnnemi.enabled)
+            {
+                if (Automate.Repousse) Traverser(true);
+                else CorpsDeLEnnemi.enabled = false;
+            }
+            if (montre && !Automate.CorpsATerre(instant)) Montrer(false);
         }
 
         // La note de l'ennemi sonne à l'image où sa zone apparaît, puis à celle où son tir part.
@@ -194,6 +217,9 @@ namespace Larsen
             if (issue == IssueDuCoup.Touche) heros.Recevoir(reglages.degatsDuCoup, string.IsNullOrEmpty(reglages.nomALEcran) ? reglages.type : reglages.nomALEcran);
             if (issue == IssueDuCoup.Renvoye)
             {
+                // Le coup renvoyé n'a pas de force : il ne déplace pas, mais l'ennemi qu'il abat tombe à l'opposé du héros.
+                var depuisLeHeros = transform.position - ou;
+                DernierSens = new Vector2(depuisLeHeros.x, depuisLeHeros.z).normalized;
                 Blesser(reglages.degatsDuRenvoi, h, echantillons);
                 Automate.Etourdir(h, echantillons);
             }
@@ -203,22 +229,37 @@ namespace Larsen
             UnCoupEstResolu?.Invoke(issue);
         }
 
-        // Le coup du héros vient de le toucher. Le jugement du coup est ignoré : le bonus du temps est déjà dans les dégâts.
-        public override void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null) => Blesser(degats, HorlogeEnCours, Echantillons);
+        // Le coup du héros vient de le toucher : il retient sa force et son sens, perd ses points, et son automate encaisse
+        // la force dans ce sens ; son corps fait le déplacement aux pas suivants, sans traverser un bord. Le jugement du
+        // coup est ignoré : le bonus du temps est déjà dans les dégâts, et le tempo ne change pas ce qu'un coup fait à sa
+        // place.
+        public override void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default)
+        {
+            if (!Touchable) return;
+            DerniereForce = force;
+            DernierSens = sens;
+            Blesser(degats, HorlogeEnCours, Echantillons, force, sens);
+            // Un coup fort qui le met à terre efface sa zone à l'image du coup.
+            if (Zone != null) Zone.Actualiser();
+        }
 
-        void Blesser(float degats, Horloge h, long echantillons)
+        void Blesser(float degats, Horloge h, long echantillons, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default)
         {
             if (!Touchable) return;
             eclairRestant = reglages.dureeDeLEclair;
             Peindre();
-            if (Automate.Encaisser(degats, h, echantillons)) Tomber();
+            if (Automate.Encaisser(degats, h, echantillons, force, sens)) Tomber();
         }
 
+        // À zéro : il n'est plus touchable, sa zone s'efface, et sa chute se signale à l'image du coup. Son corps reste à
+        // terre, que le héros traverse ; sans morceau qui joue, il disparaît tout de suite.
         void Tomber()
         {
             eclairRestant = 0;
             Peindre();
-            Montrer(false);
+            if (double.IsNegativeInfinity(Automate.InstantDuCorpsRetire)) Montrer(false);
+            else Traverser(true);
+            if (Zone != null) Zone.Actualiser();
             EstTombe?.Invoke(this);
         }
 
@@ -227,11 +268,21 @@ namespace Larsen
             CorpsDeLEnnemi.enabled = false;
             transform.position = depart;
             Montrer(true);
+            Traverser(false);
         }
 
-        // Le corps et ses rendus se montrent, ou disparaissent pendant la chute.
+        // Le héros traverse son corps, ou le heurte de nouveau. La physique refuse la paire si l'un des deux corps est éteint.
+        void Traverser(bool traverse)
+        {
+            var corpsDuHeros = heros != null ? heros.Corps : null;
+            if (corpsDuHeros == null || !corpsDuHeros.enabled || !CorpsDeLEnnemi.enabled) return;
+            Physics.IgnoreCollision(corpsDuHeros, CorpsDeLEnnemi, traverse);
+        }
+
+        // Le corps et ses rendus se montrent, ou disparaissent : le corps tombé, son temps à terre passé.
         void Montrer(bool visible)
         {
+            montre = visible;
             CorpsDeLEnnemi.enabled = visible;
             foreach (var rendu in GetComponentsInChildren<Renderer>(true))
                 rendu.enabled = visible;

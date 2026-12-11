@@ -353,8 +353,9 @@ namespace Larsen.Tests
             Assert.That(bloc.GetColor(Shader.PropertyToID("_BaseColor")), Is.EqualTo(Color.white));
         }
 
+        // Tombé, son corps reste à terre son temps, traversé par le héros, puis disparaît ; il revient ensuite à sa place.
         [Test]
-        public void TombeLEnnemiDisparaitNeSeTouchePlusPuisRevientASaPlace()
+        public void TombeLEnnemiResteATerreNeSeTouchePlusPuisRevientASaPlace()
         {
             PoserLHorloge(TEMPS_DU_DEBUT * EchantillonsParTemps);
             ennemi.Avancer(0);
@@ -364,8 +365,17 @@ namespace Larsen.Tests
             ennemi.Encaisser(reglages, reglagesDeLEnnemi.pointsDeVie);
             Assert.That(ennemi.Automate.Etat, Is.EqualTo(EtatDeLEnnemi.Tombe));
             Assert.That(ennemi.Touchable, Is.False, "l'ennemi tombé se touche encore");
-            Assert.That(ennemi.CorpsDeLEnnemi.enabled, Is.False, "le corps de l'ennemi tombé arrête encore le héros");
-            Assert.That(ennemi.GetComponent<Renderer>().enabled, Is.False, "l'ennemi tombé se voit encore");
+            Assert.That(ennemi.GetComponent<Renderer>().enabled, Is.True, "le corps de l'ennemi tombé disparaît d'un coup");
+            Assert.That(!ennemi.CorpsDeLEnnemi.enabled || Physics.GetIgnoreCollision(controle.Corps, ennemi.CorpsDeLEnnemi), Is.True, "le corps de l'ennemi tombé arrête encore le héros");
+
+            Assert.That(reglagesDeLEnnemi.tempsDuCorpsATerre, Is.LessThan(reglagesDeLEnnemi.tempsAvantLeRetour), "le corps reste à terre jusqu'au retour : le test ne prouve rien");
+            PoserLHorloge((TEMPS_DU_DEBUT + reglagesDeLEnnemi.tempsDuCorpsATerre) * EchantillonsParTemps - DemiTemps / 2);
+            ennemi.Avancer(0);
+            Assert.That(ennemi.GetComponent<Renderer>().enabled, Is.True, "le corps disparaît avant son temps à terre");
+            Assert.That(ennemi.CorpsDeLEnnemi.enabled, Is.False, "le corps couché touche encore");
+            PoserLHorloge((TEMPS_DU_DEBUT + reglagesDeLEnnemi.tempsDuCorpsATerre) * EchantillonsParTemps + DemiTemps / 2);
+            ennemi.Avancer(0);
+            Assert.That(ennemi.GetComponent<Renderer>().enabled, Is.False, "le corps reste après son temps à terre");
 
             PoserLHorloge((TEMPS_DU_DEBUT + reglagesDeLEnnemi.tempsAvantLeRetour) * EchantillonsParTemps);
             ennemi.Avancer(0);

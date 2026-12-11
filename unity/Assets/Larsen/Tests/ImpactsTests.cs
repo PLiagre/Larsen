@@ -624,8 +624,8 @@ namespace Larsen.Tests
         const string NOMBRE = @"(\d+(?:[.,]\d+)?)";
 
         // Le tableau « Les impacts » de la section : le champ entre backticks de la première colonne → la ligne que les cases
-        // disent (l'arrêt ou « aucun », la secousse, l'éclat ou « aucun », le son). Une case illisible est une erreur de
-        // format, qui nomme la ligne. Sans tableau, rien n'est lu.
+        // disent (l'arrêt ou « aucun », la secousse, l'éclat ou « aucun », le son, la force ou « aucune »). Une case
+        // illisible est une erreur de format, qui nomme la ligne. Sans tableau, rien n'est lu.
         internal static Dictionary<string, ImpactDUnCoup> TableauDesImpacts(string section)
         {
             var tableau = new Dictionary<string, ImpactDUnCoup>();
@@ -641,11 +641,11 @@ namespace Larsen.Tests
                 var cases = texte.Trim('|').Split('|').Select(c => c.Trim()).ToArray();
                 if (!dedans)
                 {
-                    dedans = cases.Length == 5 && cases[0] == "coup" && cases[1] == "arrêt sur image";
+                    dedans = cases.Length == 6 && cases[0] == "coup" && cases[1] == "arrêt sur image" && cases[5] == "force";
                     continue;
                 }
                 if (cases[0].StartsWith("---")) continue;
-                if (cases.Length != 5) throw new FormatException("la ligne « " + texte + " » n'a pas cinq cases");
+                if (cases.Length != 6) throw new FormatException("la ligne « " + texte + " » n'a pas six cases");
 
                 var champ = Regex.Match(cases[0], "`([^`]+)`");
                 if (!champ.Success) throw new FormatException("la ligne « " + texte + " » n'a pas de champ entre backticks");
@@ -682,6 +682,11 @@ namespace Larsen.Tests
                 ligne.banque = son.Groups[1].Value;
                 ligne.volume = ReglesDuHerosTests.Nombre(son.Groups[2].Value);
                 ligne.hauteur = ReglesDuHerosTests.Nombre(son.Groups[3].Value);
+
+                if (cases[5] == "coup") ligne.force = ForceDuCoup.Coup;
+                else if (cases[5] == "coup fort") ligne.force = ForceDuCoup.CoupFort;
+                else if (cases[5] == "aucune" || cases[5].StartsWith("aucune :")) ligne.force = ForceDuCoup.SansForce;
+                else throw new FormatException("`" + nom + "` : la force « " + cases[5] + " » n'est ni « coup », ni « coup fort », ni « aucune »");
 
                 tableau.Add(nom, ligne);
             }
@@ -726,6 +731,7 @@ namespace Larsen.Tests
                 if (dit.banque != asset.banque) fautes.Add(nom + " : la banque du tableau est « " + dit.banque + " », celle de l'asset « " + asset.banque + " »");
                 if (!Egal(dit.volume, asset.volume)) fautes.Add(nom + " : le volume du tableau est " + dit.volume + ", celui de l'asset " + asset.volume);
                 if (!Egal(dit.hauteur, asset.hauteur)) fautes.Add(nom + " : la hauteur du tableau est " + dit.hauteur + ", celle de l'asset " + asset.hauteur);
+                if (dit.force != asset.force) fautes.Add(nom + " : la force du tableau est " + dit.force + ", celle de l'asset " + asset.force);
             }
             foreach (var nom in tableau.Keys)
                 if (!champs.Any(c => c.Name == nom)) fautes.Add("la ligne `" + nom + "` du tableau des impacts ne répond à aucun champ des réglages");
@@ -822,6 +828,95 @@ namespace Larsen.Tests
             }
             Assert.That(vues, Is.EqualTo(6));
             Assert.That(ChampsDImpact(), Has.Count.EqualTo(6), "les réglages n'ont pas six champs d'impact");
+        }
+
+        // ------------------------------- (e bis) la force de chaque coup
+
+        // L'attaque est un coup, la spéciale et l'ultime des coups forts ; les coups que le héros ne porte pas sont sans force.
+        [Test]
+        public void ChaqueLigneDeLAssetDitSaForce()
+        {
+            var asset = AssetLivre();
+            Assert.That(asset.ImpactDe(CoupRendu.Attaque).force, Is.EqualTo(ForceDuCoup.Coup), "l'attaque n'est pas un coup");
+            Assert.That(asset.ImpactDe(CoupRendu.Speciale).force, Is.EqualTo(ForceDuCoup.CoupFort), "la spéciale n'est pas un coup fort");
+            Assert.That(asset.ImpactDe(CoupRendu.Ultime).force, Is.EqualTo(ForceDuCoup.CoupFort), "l'ultime n'est pas un coup fort");
+            foreach (var coup in new[] { CoupRendu.Bloque, CoupRendu.Renvoye, CoupRendu.Recu })
+                Assert.That(asset.ImpactDe(coup).force, Is.EqualTo(ForceDuCoup.SansForce), coup + " n'est pas déclaré sans force");
+        }
+
+        // Rouge d'abord : une force changée dans le texte, dans le tableau lu ou dans l'asset est vue et nomme sa ligne ; une
+        // force non réglée laisse la ligne non réglée ; une force illisible est une erreur de format.
+        [Test]
+        public void UneForceFausseEstVue()
+        {
+            string section = SectionDuHeros();
+            Assert.That(FautesDuTableauDesImpacts(TableauDesImpacts(section), r), Is.Empty, "le tableau livré a des fautes : le contrôle ne prouve rien");
+
+            string faux = section.Replace("hauteur 0,85 | coup fort |", "hauteur 0,85 | coup |");
+            Assert.That(faux, Is.Not.EqualTo(section), "la case de la force de la spéciale n'est pas dans le tableau : le contrôle ne prouve rien");
+            var fautes = FautesDuTableauDesImpacts(TableauDesImpacts(faux), r);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain("impactDeLaSpeciale").And.Contain("force"), "une force fausse dans le texte n'est pas vue");
+
+            var lu = TableauDesImpacts(section);
+            var ligne = lu["impactDuCoupRenvoye"];
+            ligne.force = ForceDuCoup.CoupFort;
+            lu["impactDuCoupRenvoye"] = ligne;
+            fautes = FautesDuTableauDesImpacts(lu, r);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain("impactDuCoupRenvoye"), "la faute ne nomme pas la ligne");
+
+            r.impactDeLAttaque.force = ForceDuCoup.CoupFort;
+            fautes = FautesDuTableauDesImpacts(TableauDesImpacts(section), r);
+            Assert.That(fautes, Has.Some.Matches<string>(f => f.Contains("impactDeLAttaque") && f.Contains("force")), "une force changée dans l'asset n'est pas vue :\n" + string.Join("\n", fautes));
+
+            r.impactDeLAttaque.force = ForceDuCoup.NonReglee;
+            Assert.That(r.impactDeLAttaque.EstReglee, Is.False, "une ligne sans force réglée est réglée");
+            Assert.That(() => TableauDesImpacts(section.Replace("hauteur 0,85 | coup fort |", "hauteur 0,85 | fort |")), Throws.TypeOf<FormatException>(), "une force illisible n'est pas une erreur de format");
+        }
+
+        // Un vrai ennemi, sans morceau, à `distance` du héros et à `angle` degrés de son regard (vers +z).
+        ControleDeLEnnemi PoserUnEnnemi(float distance, float angle)
+        {
+            var corps = new GameObject("Ennemi d'essai");
+            aDetruire.Add(corps);
+            corps.AddComponent<MeshFilter>();
+            corps.AddComponent<MeshRenderer>();
+            var cible = corps.AddComponent<ControleDeLEnnemi>();
+            cible.reglages = reglagesDeLEnnemi;
+            cible.heros = controle;
+            cible.CorpsDeLEnnemi.enabled = false;
+            cible.transform.position = controle.transform.position + new Vector3(Mathf.Sin(angle * Mathf.Deg2Rad), 0, Mathf.Cos(angle * Mathf.Deg2Rad)) * distance;
+            cible.CorpsDeLEnnemi.enabled = true;
+            Physics.SyncTransforms();
+            return cible;
+        }
+
+        // Chaque coup porté arrive à l'ennemi touché avec la force de sa ligne et son sens : au sol, du héros vers l'ennemi,
+        // de longueur 1. L'ultime touche un ennemi sur le côté : son sens n'est pas le regard du héros.
+        [TestCase(CoupRendu.Attaque, 0f)]
+        [TestCase(CoupRendu.Speciale, 0f)]
+        [TestCase(CoupRendu.Ultime, 90f)]
+        public void UnCoupPorteSaForceEtSonSensJusquALEnnemi(CoupRendu coup, float angle)
+        {
+            PoserLeHeros();
+            float portee = coup == CoupRendu.Attaque ? r.porteeDuCoup : coup == CoupRendu.Speciale ? r.porteeDeLaSpeciale : r.rayonDeLUltime;
+            Assert.That(portee, Is.GreaterThan(0), "la portée de " + coup + " n'est pas réglée");
+            var cible = PoserUnEnnemi(portee * 0.8f, angle);
+            Assert.That(cible.DerniereForce, Is.EqualTo(ForceDuCoup.SansForce), "l'ennemi a une force avant tout coup");
+            Assert.That(cible.DernierSens, Is.EqualTo(Vector2.zero), "l'ennemi a un sens avant tout coup");
+
+            Lancer(coup);
+            JusquALaTouche();
+
+            var attendue = r.ImpactDe(coup).force;
+            Assert.That(attendue, Is.Not.EqualTo(ForceDuCoup.SansForce).And.Not.EqualTo(ForceDuCoup.NonReglee), "la ligne de " + coup + " n'a pas de force : le test ne prouve rien");
+            Assert.That(cible.DerniereForce, Is.EqualTo(attendue), coup + " n'arrive pas avec la force de sa ligne");
+            var sens = cible.DernierSens;
+            var cote = new Vector2(Mathf.Sin(angle * Mathf.Deg2Rad), Mathf.Cos(angle * Mathf.Deg2Rad));
+            Assert.That(sens.magnitude, Is.EqualTo(1).Within(1e-4f), "le sens de " + coup + " n'est pas de longueur 1");
+            Assert.That(Vector2.Dot(sens, cote), Is.GreaterThan(0.95f), "le sens de " + coup + " (" + sens + ") ne va pas du héros vers l'ennemi (" + cote + ")");
+            if (angle != 0) Assert.That(Vector2.Dot(sens, controle.Automate.Regard.normalized), Is.LessThan(0.5f), "le sens de " + coup + " est le regard du héros, pas sa direction vers l'ennemi");
         }
 
         // ------------------------------- (f) les sons

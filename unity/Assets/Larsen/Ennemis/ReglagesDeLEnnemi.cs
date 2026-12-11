@@ -22,8 +22,9 @@ namespace Larsen
     }
 
     // Les chiffres d'un type d'ennemi : son nom, son approche, le motif de ses coups, la zone qu'il dessine au sol, sa
-    // vie, sa silhouette et son son. Aucun n'a de valeur dans le code : chaque type a son asset, et un champ à 0 veut dire
-    // « non réglé », donc sans objet pour ce type (un couloir n'a pas de rayon, un coup de mêlée ne part pas en avance).
+    // vie, la façon dont il encaisse les coups, sa silhouette et son son. Aucun n'a de valeur dans le code : chaque type a
+    // son asset, et un champ à 0 veut dire « non réglé », donc sans objet pour ce type (un couloir n'a pas de rayon, un
+    // coup de mêlée ne part pas en avance, un ennemi sans recul n'a pas de distance de recul).
     // Tout ce qui se compte en temps du morceau est lu sur l'horloge audio ; les distances sont en mètres, les vitesses en
     // mètres par seconde de jeu, les dégâts et la vie en points.
     [CreateAssetMenu(menuName = "Larsen/Réglages de l'ennemi", fileName = "ReglagesDeLEnnemi")]
@@ -32,7 +33,7 @@ namespace Larsen
         [Header("Le type")]
         [Tooltip("le nom par lequel une salle demande cet ennemi : contact, tireur, lourd")]
         public string type;
-        [Tooltip("le nom que l'écran de mort lui donne, avec son article : « le tireur »")]
+        [Tooltip("le nom que l'écran de mort lui donne, avec son article : « l'archer de tertre »")]
         public string nomALEcran;
 
         [Header("Attente")]
@@ -80,6 +81,24 @@ namespace Larsen
         public int tempsAvantLeRetour;
         [Tooltip("s : l'ennemi touché s'éclaire en blanc")]
         public float dureeDeLEclair;
+
+        [Header("Encaisser les coups")]
+        [Tooltip("vrai : un coup (l'attaque) ne le déplace pas ; une valeur réglée, pas un oubli")]
+        public bool sansRecul;
+        [Tooltip("m : un coup le repousse de cette distance, du héros vers lui ; 0 et sans objet s'il est sans recul")]
+        public float distanceDuRecul;
+        [Tooltip("s de jeu : le recul dure ce temps ; 0 et sans objet s'il est sans recul")]
+        public float dureeDuRecul;
+        [Tooltip("vrai : un coup fort le fait reculer sans le mettre à terre, et il garde son annonce ; faux : il est projeté à terre et perd son annonce")]
+        public bool resteDeboutAuCoupFort;
+        [Tooltip("m : un coup fort le projette (ou le fait reculer, s'il reste debout) de cette distance")]
+        public float distanceDuCoupFort;
+        [Tooltip("s de jeu : le coup fort le déplace pendant ce temps")]
+        public float dureeDuCoupFort;
+        [Tooltip("temps du morceau : projeté, il se relève ce nombre de temps après le dernier temps atteint ; 0 et sans objet s'il reste debout")]
+        public int tempsATerre;
+        [Tooltip("temps du morceau : tué, son corps reste à terre ce nombre de temps avant d'être retiré")]
+        public int tempsDuCorpsATerre;
 
         [Header("La zone au sol")]
         [Tooltip("m : au-dessus du sol, pour ne pas s'y confondre")]

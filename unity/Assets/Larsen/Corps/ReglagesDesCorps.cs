@@ -71,6 +71,10 @@ namespace Larsen
         public GestesDUnEnnemi boss;
         [Tooltip("les gestes des boss des autres lieux, chacun sous son nom au catalogue")]
         public GestesDUnEnnemi[] autresBoss;
+        [Tooltip("la pose de l'ennemi tombé ou à terre, à son plein, pour un coup qui le pousse droit devant lui : elle bascule vers le sens du coup")]
+        public PoseDuCorps chuteDeLEnnemi;
+        [Tooltip("temps : l'ennemi tombé ou à terre bascule jusqu'à son plein en ce nombre de temps")]
+        public float tempsDeLaChuteDeLEnnemi;
 
         [Header("La borne")]
         [Tooltip("m : aucune pose ne fait sortir l'enveloppe de l'habit de son corps de plus que cela")]
@@ -167,7 +171,7 @@ namespace Larsen
             return fautes;
         }
 
-        // Ce qui manque aux réglages eux-mêmes : la borne, les gestes du héros, ceux des ennemis et des boss.
+        // Ce qui manque aux réglages eux-mêmes : la borne, les gestes du héros, ceux des ennemis et des boss, leur chute.
         List<string> FautesSansCatalogue()
         {
             var fautes = new List<string>();
@@ -196,6 +200,9 @@ namespace Larsen
                 if (!(g.tempsDuVacillement > 0)) fautes.Add(g.type + " : son vacillement n'a pas de période");
                 if (!(g.armee.ecrasement < 1) || !(g.recul.ecrasement < 1)) fautes.Add(g.type + " : il s'écrase de toute sa hauteur");
             }
+            if (EstLeRepos(chuteDeLEnnemi)) fautes.Add("la chute d'un ennemi ne bouge pas");
+            if (!(tempsDeLaChuteDeLEnnemi > 0)) fautes.Add("la chute d'un ennemi n'a pas de durée");
+            if (!(chuteDeLEnnemi.ecrasement < 1)) fautes.Add("la chute d'un ennemi s'écrase de toute sa hauteur");
             // L'opposé de la masse est sa pose dressée : il ne doit pas s'écraser de toute sa hauteur non plus.
             if (!(-masse.pleine.ecrasement < 1)) fautes.Add("le geste « " + nameof(masse) + " » du héros, dressé, s'écrase de toute sa hauteur");
             return fautes;

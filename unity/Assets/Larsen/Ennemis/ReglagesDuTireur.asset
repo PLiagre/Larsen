@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ReglagesDuTireur
   m_EditorClassIdentifier:
   type: tireur
-  nomALEcran: le tireur
+  nomALEcran: l'archer de tertre
   porteeDEveil: 4
   vitesseDApproche: 2.5
   porteeDeDeclenchement: 9
@@ -34,6 +34,14 @@ MonoBehaviour:
   tempsDEtourdissement: 2
   tempsAvantLeRetour: 4
   dureeDeLEclair: 0.15
+  sansRecul: 0
+  distanceDuRecul: 0.7
+  dureeDuRecul: 0.1
+  resteDeboutAuCoupFort: 0
+  distanceDuCoupFort: 3
+  dureeDuCoupFort: 0.25
+  tempsATerre: 2
+  tempsDuCorpsATerre: 2
   hauteurDeLaZone: 0.03
   epaisseurDuContour: 0.06
   segmentsDeLaZone: 24

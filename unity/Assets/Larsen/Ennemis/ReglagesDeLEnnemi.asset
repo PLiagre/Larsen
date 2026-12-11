@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ReglagesDeLEnnemi
   m_EditorClassIdentifier:
   type: contact
-  nomALEcran: l'ennemi de contact
+  nomALEcran: le pillard
   porteeDEveil: 4
   vitesseDApproche: 3.5
   porteeDeDeclenchement: 2.5
@@ -34,6 +34,14 @@ MonoBehaviour:
   tempsDEtourdissement: 2
   tempsAvantLeRetour: 4
   dureeDeLEclair: 0.15
+  sansRecul: 0
+  distanceDuRecul: 0.5
+  dureeDuRecul: 0.1
+  resteDeboutAuCoupFort: 0
+  distanceDuCoupFort: 2.5
+  dureeDuCoupFort: 0.25
+  tempsATerre: 2
+  tempsDuCorpsATerre: 2
   hauteurDeLaZone: 0.03
   epaisseurDuContour: 0.06
   segmentsDeLaZone: 48

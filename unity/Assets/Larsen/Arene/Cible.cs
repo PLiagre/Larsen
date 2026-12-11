@@ -45,7 +45,8 @@ namespace Larsen
 
         // Le coup du héros vient de toucher cette cible, pour `degats` points : ceux du coup, avec le bonus d'un geste
         // sur le temps s'il y en a un. `surLeTemps` est le jugement de la pression du coup ; nul quand aucun morceau
-        // ne l'a jugé.
-        public virtual void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null) { }
+        // ne l'a jugé. `force` est celle de la ligne d'impact du coup ; `sens`, la direction au sol du héros vers la cible
+        // à l'image du coup, de longueur 1 (nulle quand le coup ne vient pas du héros).
+        public virtual void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default) { }
     }
 }

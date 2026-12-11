@@ -155,6 +155,41 @@ namespace Larsen.Tests
             Assert.That(gestes, Is.EqualTo(corps.GestesDuHeros().Count() + TroisEnnemisTests.TYPES.Length + catalogue.TousLesBoss().Count), "des gestes manquent au relevé");
         }
 
+        // La chute d'un ennemi bascule vers le sens du coup, vu de son corps : droit devant, c'est la pose du réglage ; d'un
+        // coup de face, en arrière ; d'un coup par sa gauche, sur sa droite. Elle tient sous le débord maximal pour chaque
+        // type du catalogue, dans huit sens, et ne bouge pas à sa part nulle.
+        [Test]
+        public void LaChuteDUnEnnemiBasculeVersLeSensDuCoupEtTientSousLeDebordMaximal()
+        {
+            var corps = CorpsLivres();
+            var chute = corps.chuteDeLEnnemi;
+            Assert.That(chute.inclinaison, Is.GreaterThan(0), "la chute livrée ne penche pas en avant : le test ne prouve rien");
+            Assert.That(corps.tempsDeLaChuteDeLEnnemi, Is.GreaterThan(0), "la chute livrée n'a pas de durée");
+            EstLaMeme(PoseDuCorps.ChuteVers(chute, Vector2.up, 1), chute, "droit devant, la chute n'est pas celle du réglage");
+            Assert.That(PoseDuCorps.ChuteVers(chute, Vector2.down, 1).inclinaison, Is.LessThan(0), "un coup de face ne le fait pas tomber en arrière");
+            Assert.That(PoseDuCorps.ChuteVers(chute, Vector2.right, 1).roulis, Is.LessThan(0), "un coup par sa gauche ne le fait pas tomber sur sa droite");
+            Assert.That(PoseDuCorps.ChuteVers(chute, Vector2.left, 1).roulis, Is.GreaterThan(0), "un coup par sa droite ne le fait pas tomber sur sa gauche");
+            EstLaMeme(PoseDuCorps.ChuteVers(chute, Vector2.zero, 1), PoseDuCorps.ChuteVers(chute, Vector2.down, 1), "sans sens, il ne tombe pas en arrière");
+            EstAuRepos(PoseDuCorps.ChuteVers(chute, Vector2.right, 0), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, "la chute à sa part nulle");
+
+            var catalogue = TroisEnnemisTests.CatalogueLivre();
+            int vus = 0;
+            foreach (var type in TroisEnnemisTests.TYPES)
+            {
+                var r = catalogue.Trouver(type);
+                for (int i = 0; i < 8; i++)
+                {
+                    float angle = i * Mathf.PI / 4;
+                    string quoi = type + " tombé vers " + (i * 45) + "°";
+                    var pose = PoseDuCorps.ChuteVers(chute, new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)), 1);
+                    SEcarte(pose, r.hauteurDuCorps, r.rayonDuCorps, quoi);
+                    Assert.That(PoseDuCorps.Debord(pose, r.hauteurDuCorps, r.rayonDuCorps), Is.LessThanOrEqualTo(corps.debordMaximal), quoi + " déborde : la borne le rognerait");
+                    vus++;
+                }
+            }
+            Assert.That(vus, Is.EqualTo(8 * TroisEnnemisTests.TYPES.Length), "des sens manquent au relevé");
+        }
+
         // L'attaque, la spéciale et l'ultime : la pose monte pendant l'élan, est pleine au coup, et revient au repos au bout
         // de la récupération.
         [Test]

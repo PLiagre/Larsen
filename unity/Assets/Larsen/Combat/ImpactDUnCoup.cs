@@ -10,9 +10,14 @@ namespace Larsen
     // l'ennemi, au bord de l'ennemi du côté du héros ; ou nulle part, une valeur réglée comme une autre.
     public enum PlaceDeLEclat { SurLaCible, SurLeHeros, SurLEnnemi, Aucun }
 
-    // La ligne d'impact d'un coup : son arrêt sur image, sa secousse, son éclat et son son. « Aucun arrêt » et « aucun
-    // éclat » se déclarent (`sansArret`, `PlaceDeLEclat.Aucun`) : un chiffre à 0 veut toujours dire « non réglé ». Les
-    // plafonds de l'arrêt, de la secousse et de l'éclat sont ceux des réglages du héros, qui bornent la ligne à l'usage.
+    // Ce que le coup fait à la place de l'ennemi qu'il touche : un coup le repousse, un coup fort le projette. Les coups
+    // que le héros ne porte pas (bloqué, renvoyé, reçu) se déclarent sans force ; la valeur 0 veut dire « non réglée ».
+    public enum ForceDuCoup { NonReglee, SansForce, Coup, CoupFort }
+
+    // La ligne d'impact d'un coup : son arrêt sur image, sa secousse, son éclat, son son et sa force. « Aucun arrêt »,
+    // « aucun éclat » et « sans force » se déclarent (`sansArret`, `PlaceDeLEclat.Aucun`, `ForceDuCoup.SansForce`) : un
+    // chiffre à 0 veut toujours dire « non réglé ». Les plafonds de l'arrêt, de la secousse et de l'éclat sont ceux des
+    // réglages du héros, qui bornent la ligne à l'usage.
     [Serializable]
     public struct ImpactDUnCoup
     {
@@ -36,15 +41,18 @@ namespace Larsen
         public float volume;
         [Tooltip("1 : la hauteur enregistrée ; plus bas, plus grave")]
         public float hauteur;
+        [Tooltip("ce que le coup fait à l'ennemi touché : Coup le repousse, CoupFort le projette ; SansForce pour un coup que le héros ne porte pas")]
+        public ForceDuCoup force;
 
         public bool AUnEclat => eclat != PlaceDeLEclat.Aucun;
 
         // Vrai si chaque chiffre que la ligne sert est réglé : l'arrêt sauf s'il est déclaré absent, la secousse, l'éclat
-        // sauf s'il est déclaré absent, la banque, le volume et la hauteur.
+        // sauf s'il est déclaré absent, la banque, le volume, la hauteur et la force.
         public bool EstReglee =>
             (sansArret || arret > 0)
             && amplitudeDeLaSecousse > 0 && dureeDeLaSecousse > 0
             && (!AUnEclat || (tailleDeLEclat > 0 && dureeDeLEclat > 0))
-            && !string.IsNullOrEmpty(banque) && volume > 0 && hauteur > 0;
+            && !string.IsNullOrEmpty(banque) && volume > 0 && hauteur > 0
+            && force != ForceDuCoup.NonReglee;
     }
 }

@@ -623,8 +623,39 @@ namespace Larsen.Tests
 
         // ------------------------------- les assets
 
-        // Chaque champ chiffré d'un type est réglé, sauf ceux qui sont sans objet pour lui : le rayon d'un couloir, la
-        // longueur d'un disque, l'avance d'un coup qui n'est pas un tir, le trait d'une zone qui n'est pas un couloir.
+        // Les champs chiffrés de la classe des réglages.
+        static List<System.Reflection.FieldInfo> ChampsChiffres() =>
+            typeof(ReglagesDeLEnnemi).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+                .Where(f => f.FieldType == typeof(float) || f.FieldType == typeof(int)).ToList();
+
+        // Les champs sans objet pour ce type : le rayon d'un couloir, la longueur d'un disque, l'avance d'un coup qui n'est
+        // pas un tir, le trait d'une zone qui n'est pas un couloir, la distance et la durée d'un recul qu'il n'a pas, le
+        // temps à terre d'un ennemi que le coup fort laisse debout.
+        static HashSet<string> ChampsSansObjet(ReglagesDeLEnnemi asset)
+        {
+            var sansObjet = new HashSet<string>(asset.formeDeLaZone == FormeDeLaZone.Couloir
+                ? new[] { "rayonDeLaZone" }
+                : new[] { "longueurDeLaZone", "largeurDeLaZone", "rayonDuTrait", "avanceDuDepart" });
+            if (asset.sansRecul) { sansObjet.Add("distanceDuRecul"); sansObjet.Add("dureeDuRecul"); }
+            if (asset.resteDeboutAuCoupFort) sansObjet.Add("tempsATerre");
+            return sansObjet;
+        }
+
+        // Les champs chiffrés qui ne sont pas sans objet et valent 0 ou moins : non réglés.
+        static List<string> ChampsNonRegles(ReglagesDeLEnnemi asset)
+        {
+            var sansObjet = ChampsSansObjet(asset);
+            return ChampsChiffres().Where(f => !sansObjet.Contains(f.Name) && !(Convert.ToSingle(f.GetValue(asset)) > 0)).Select(f => f.Name).ToList();
+        }
+
+        // Les champs sans objet qui ne valent pas 0 : réglés pour rien.
+        static List<string> ChampsSansObjetReglesPourRien(ReglagesDeLEnnemi asset)
+        {
+            var sansObjet = ChampsSansObjet(asset);
+            return ChampsChiffres().Where(f => sansObjet.Contains(f.Name) && Convert.ToSingle(f.GetValue(asset)) != 0).Select(f => f.Name).ToList();
+        }
+
+        // Chaque champ chiffré d'un type est réglé, sauf ceux qui sont sans objet pour lui (voir `ChampsSansObjet`).
         [TestCase("contact")]
         [TestCase("tireur")]
         [TestCase("lourd")]
@@ -633,21 +664,60 @@ namespace Larsen.Tests
         public void ChaqueTypeEstEntierementRegle(string type)
         {
             var asset = CatalogueLivre().Trouver(type);
-            bool couloir = asset.formeDeLaZone == FormeDeLaZone.Couloir;
-            var sansObjet = new HashSet<string>(couloir
-                ? new[] { "rayonDeLaZone" }
-                : new[] { "longueurDeLaZone", "largeurDeLaZone", "rayonDuTrait", "avanceDuDepart" });
-            var champs = typeof(ReglagesDeLEnnemi).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
-                .Where(f => f.FieldType == typeof(float) || f.FieldType == typeof(int)).ToList();
+            var sansObjet = ChampsSansObjet(asset);
+            var champs = ChampsChiffres();
             Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
-            foreach (string nom in sansObjet) Assert.That(champs.Select(f => f.Name), Has.Member(nom), "le champ sans objet " + nom + " n'existe plus");
-            var nonRegles = champs.Where(f => !sansObjet.Contains(f.Name) && !(Convert.ToSingle(f.GetValue(asset)) > 0)).Select(f => f.Name).ToList();
+            var noms = champs.Select(f => f.Name).ToList();
+            foreach (string nom in sansObjet) Assert.That(noms, Has.Member(nom), "le champ sans objet " + nom + " n'existe plus");
+            foreach (string nom in new[] { "distanceDuRecul", "dureeDuRecul", "tempsATerre" })
+                Assert.That(noms, Has.Member(nom), "le champ " + nom + " n'existe plus");
+            var nonRegles = ChampsNonRegles(asset);
             Assert.That(nonRegles, Is.Empty, type + " : champs à 0 ou négatifs, donc non réglés : " + string.Join(", ", nonRegles));
-            var regles = champs.Where(f => sansObjet.Contains(f.Name) && Convert.ToSingle(f.GetValue(asset)) != 0).Select(f => f.Name).ToList();
-            Assert.That(regles, Is.Empty, type + " : champs sans objet pour sa zone, mais réglés : " + string.Join(", ", regles));
+            var regles = ChampsSansObjetReglesPourRien(asset);
+            Assert.That(regles, Is.Empty, type + " : champs sans objet pour lui, mais réglés : " + string.Join(", ", regles));
             Assert.That(asset.type, Is.EqualTo(type));
             Assert.That(asset.silhouette, Is.Not.Empty);
             Assert.That(MotifDeLEnnemi.Faute(asset.periodeDuMotif, asset.tempsDuMotif), Is.Null);
+        }
+
+        // Un ennemi qui recule ou qui tombe doit avoir réglé son recul et son temps à terre : le lourd copié, à qui l'on
+        // retire son « sans recul » sans lui donner de chiffres, est vu non réglé. Et l'inverse : un recul réglé chez qui
+        // n'en a pas est vu.
+        [Test]
+        public void UnEnnemiQuiReculeSansChiffresDeReculNEstPasRegle()
+        {
+            var lourd = Copie("lourd");
+            Assert.That(lourd.sansRecul, Is.True, "le lourd livré a du recul : le test ne prouve rien");
+            Assert.That(ChampsNonRegles(lourd), Is.Empty);
+            lourd.sansRecul = false;
+            lourd.distanceDuRecul = 0;
+            lourd.dureeDuRecul = 0;
+            Assert.That(ChampsNonRegles(lourd), Is.EquivalentTo(new[] { "distanceDuRecul", "dureeDuRecul" }),
+                "un ennemi qui peut reculer sans distance ni durée de recul passe pour réglé");
+
+            lourd.distanceDuRecul = 0.5f;
+            lourd.dureeDuRecul = 0.1f;
+            lourd.resteDeboutAuCoupFort = false;
+            Assert.That(ChampsNonRegles(lourd), Is.EquivalentTo(new[] { "tempsATerre" }),
+                "un ennemi projeté à terre sans temps à terre passe pour réglé");
+
+            var contact = Copie("contact");
+            contact.sansRecul = true;
+            Assert.That(ChampsSansObjetReglesPourRien(contact), Is.EquivalentTo(new[] { "distanceDuRecul", "dureeDuRecul" }),
+                "un recul réglé chez un ennemi qui n'en a pas passe pour juste");
+            contact.resteDeboutAuCoupFort = true;
+            Assert.That(ChampsSansObjetReglesPourRien(contact), Has.Member("tempsATerre"),
+                "un temps à terre réglé chez un ennemi qui reste debout passe pour juste");
+        }
+
+        // Les noms que l'écran de mort donne aux trois premiers types.
+        [Test]
+        public void LesNomsALEcranDesTroisPremiersTypesSontCeuxDuJeu()
+        {
+            var catalogue = CatalogueLivre();
+            Assert.That(catalogue.Trouver("contact").nomALEcran, Is.EqualTo("le pillard"));
+            Assert.That(catalogue.Trouver("tireur").nomALEcran, Is.EqualTo("l'archer de tertre"));
+            Assert.That(catalogue.Trouver("lourd").nomALEcran, Is.EqualTo("le porte-bouclier"));
         }
 
         // Ce qui distingue les trois à la manette, lu dans les données : le tireur frappe de loin, le lourd est lent, large
