@@ -1,0 +1,46 @@
+{
+  "id": "sfx-ui-clic-pierre",
+  "categorie": "son",
+  "slot": "sfx:ui_clic",
+  "fournisseur": "synthese",
+  "sortie": "unity/Assets/Larsen/Assets/son/interface",
+  "variations": 4,
+  "duree_s": 0.075,
+  "prompt": "Banque de 4 variations de SFX d'interface et de navigation ancrée dans le champ de tertres de dark fantasy nordique (« Les Refusés », sans futur ni aucune machine), remplaçant l'ancien asset sfx-ui-clic sur le slot sfx:ui_clic. Timbre sobre, mat, sec et tactile évoquant le contact d'une pierre taillée ou d'une ardoise froide qui se pose sur du bois sec, relevé par un bref taquet de fer forgé : net, retenu et non fatigant en répétition rapide lors du parcours des lignes de la pause (EcranDuTemps, pages Commandes et règles et Répertoire), des réglages cran par cran de la tolérance et du calibrage audio, ainsi que des relances sur EcranDeMort et EcranDeFin. Synthèse procédurale purement organique, strictement sans onde dent de scie (saw) ni carrée (square), sans assise sub-grave (aucun tambour ni impact) et sans carillon cristallin ni résonance métallique longue : corps mat de pierre taillée et bois sec en médium (triangle 480 -> 310 Hz, attaque 1,0 ms, déclin 33,0 ms, gain 0,74), bref contact de fer forgé froid en haut-médium (sinusoïde 1 680 -> 1 520 Hz, attaque 0,8 ms, déclin 20,0 ms, gain 0,26), micro-transitoire granuleux sec de pierre et fer (bruit filtré passe-bas à 3 200 Hz, attaque 0,8 ms, déclin 12,0 ms, gain 0,56) et grain mat d'appui pierre sur bois (bruit filtré passe-bas à 1 400 Hz, attaque 1,2 ms, déclin 20,0 ms, gain 0,30). Durée très courte et propre de 0,075 s (environ 0,071 s après découpe des silences, dans [0,065 ; 0,085] s), WAV mono 48 000 Hz PCM 16 bits, 4 variations subtiles (±4 % de hauteur via audio_pipeline.py), normalisé à -1,5 dBFS (crête <= -0,5 dBFS, niveau > -60 dBFS) avec fondu cosinus anti-clic de 5 ms aux bornes (seuil <= 0,02). Joué à volume 1,0 et hauteur 1,0 par HabilleurStudio.SuivreLInterface, lisible au-dessus de la musique folk nordique et metal de la pause sans en gêner la pulsation ni le calibrage, et spectralement écarté de SonDeReussite / sfx:geste_juste (1 320 / 1 989 / 2 656 Hz), de la résonance métallique de sfx:parade (590 / 1 460 / 2 460 Hz), des annonces ennemies (49 / 82 / 147 / 220 / 880 / 1 175 Hz) et des notes d'interface/butin (392 / 523,25 / 659,25 / 783,99 Hz). Synthèse procédurale locale déterministe à 0 €, sans IA générative, licence proprietaire-larsen.",
+  "recette_audio": {
+    "duree_s": 0.075,
+    "graine": 231,
+    "couches": [
+      {
+        "forme": "triangle",
+        "freq_debut": 480.0,
+        "freq_fin": 310.0,
+        "gain": 0.74,
+        "attaque_ms": 1.0,
+        "declin_ms": 33.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 1680.0,
+        "freq_fin": 1520.0,
+        "gain": 0.26,
+        "attaque_ms": 0.8,
+        "declin_ms": 20.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 3200.0,
+        "gain": 0.56,
+        "attaque_ms": 0.8,
+        "declin_ms": 12.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 1400.0,
+        "gain": 0.3,
+        "attaque_ms": 1.2,
+        "declin_ms": 20.0
+      }
+    ]
+  }
+}
