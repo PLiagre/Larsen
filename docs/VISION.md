@@ -176,7 +176,10 @@ dans les questions ouvertes.
 - **Une palette froide à accents chauds** : les bleus et les gris du nord,
   la neige et l'acier, relevés par la braise et l'or des coups.
 - **Les modèles 3D viennent de Meshy**, en formule payante : des personnages
-  à squelette, sur lesquels se jouent de vraies animations.
+  à squelette, sur lesquels se jouent de vraies animations. C'est la chaîne
+  qui le fait tourner, par son interface de programmation : elle demande le
+  modèle le plus fin, remaillé au budget du jeu, et une texture peinte à la
+  main, en aplats et en traits d'encre, qui va au rendu à contours.
 - **Le danger est vert spectral** : une lueur froide de feu follet, la
   couleur des morts. Elle tranche sur la neige bleue comme sur la braise, et
   ne sert qu'aux attaques ennemies. La braise et l'or sont au héros.
@@ -257,9 +260,8 @@ gelés, le hub et les dialogues, la sortie.
    des morts.
 2. Ce qui a tué les dieux, et ce que Brandr trouve derrière les portes :
    la fin de l'histoire.
-3. Qui fait tourner Meshy : le propriétaire, à la main, d'après des
-   consignes écrites, comme pour la musique ; ou la chaîne, par l'interface
-   de programmation de Meshy, qui se paie en crédits.
+3. *Tranchée* : c'est la chaîne qui fait tourner Meshy (« La direction
+   artistique »).
 4. Le combo : il comptait les gestes sur le temps et remplissait les
    couches. Maintenant que l'intensité du combat pilote la musique, que
    compte-t-il, et le montre-t-on encore ?

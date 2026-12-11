@@ -43,6 +43,29 @@ def _relatif(chemin: Path, racine: Path) -> str:
     return chemin.resolve().relative_to(racine.resolve()).as_posix()
 
 
+def gestes_meshy(spec: dict) -> tuple[dict[str, int], str]:
+    """Les gestes qu'une recette d'animation demande à Meshy : `actions_meshy`
+    associe le nom de chaque geste à l'identifiant entier de son clip dans la
+    bibliothèque de Meshy. Rend les gestes et la faute qui les refuse."""
+    brut = spec.get("actions_meshy")
+    if brut is None or brut == {} or brut == []:
+        return {}, ("`actions_meshy` vide : une animation Meshy nomme chaque geste et l'identifiant de son clip "
+                    "(`{\"repos\": <id>, …}`)")
+    if isinstance(brut, list):
+        brut = {f"clip-{a}": a for a in brut}
+    if not isinstance(brut, dict):
+        return {}, "`actions_meshy` doit associer chaque geste à l'identifiant de son clip"
+    gestes: dict[str, int] = {}
+    for geste, action in brut.items():
+        nom = str(geste).strip().lower()
+        if not nom or not all(c.isalnum() or c in "-_" for c in nom):
+            return {}, f"`actions_meshy` : nom de geste {geste!r} invalide (lettres, chiffres, - et _)"
+        if isinstance(action, bool) or not isinstance(action, int) or action < 0:
+            return {}, f"`actions_meshy` : le geste `{nom}` n'a pas d'identifiant de clip entier ({action!r})"
+        gestes[nom] = action
+    return gestes, ""
+
+
 def inferer_slot(spec: dict, id_asset: str, categorie: str) -> str:
     """Déduit le slot logique du jeu (`heros`, `ennemi:<type>`, `sfx:<cle>`, …)
     à partir de `spec.json` si l'auteur de la recette ne l'a pas posé."""
@@ -158,26 +181,45 @@ def executer_recette(dossier_recette: Path, racine: Path, *,
         generer_lods = bool(spec.get("lods", False))
         script_bpy = dossier_recette / str(spec.get("script_blender") or "generer.py")
         modele_entree: Path | None = None
+        clips_meshy: list[Path] = []
 
         if fournisseur == "meshy":
-            brut_glb = dossier_recette / f"{id_asset}_meshy.glb"
-            gen = connecteurs.generer_meshy(
-                prompt, brut_glb, triangles_cible=budget, reglages=reglages,
-                **({"executeur": executeur_cmd} if executeur_cmd else {}),
-            )
-            modele_entree = gen.fichiers[0]
-            notes.append(gen.note)
-            if categorie == "animation":
-                rig_gen = connecteurs.rigger_et_animer_meshy(
-                    modele_entree, dossier_recette / "rig",
-                    actions=spec.get("actions_meshy") or [],
-                    reglages=reglages,
-                    **({"executeur": executeur_cmd} if executeur_cmd else {}),
-                )
-                modele_entree = rig_gen.fichiers[-1]
-                notes.append(rig_gen.note)
-            info_prov = {"outil": gen.outil, "forfait": gen.forfait, "licence": gen.licence, "ia_generative": True}
             script_bpy = None
+            gestes, faute_gestes = gestes_meshy(spec) if categorie == "animation" else ({}, "")
+            plafond = reglages.credits_meshy_max_par_asset
+            resolution = spec.get("resolution_texture")
+            devis = connecteurs.devis_meshy(reglages, resolution=resolution, squelette=categorie == "animation",
+                                            gestes=len(gestes))
+            if faute_gestes:
+                fautes.append(faute_gestes)
+            elif devis > plafond:
+                fautes.append(f"devis Meshy {devis} crédits > plafond {plafond} par asset "
+                              "(`credits_meshy_max_par_asset`) : moins de gestes, ou une texture moins grande")
+            else:
+                # Les fichiers bruts de Meshy restent hors de git (`.gitignore`) : la chaîne les reprend
+                # d'un passage à l'autre plutôt que de repayer la même demande.
+                bruts = dossier_recette / "meshy"
+                appel = {"executeur": executeur_cmd} if executeur_cmd else {}
+                try:
+                    gen = connecteurs.generer_meshy(
+                        prompt, bruts / f"{id_asset}.glb", id_asset=id_asset, classe=classe,
+                        budget_triangles=budget, consigne_texture=str(spec.get("consigne_texture") or ""),
+                        resolution=resolution, pose=spec.get("pose"), reglages=reglages, **appel,
+                    )
+                    modele_entree = gen.fichiers[0]
+                    notes.append(gen.note)
+                    info_prov = {"outil": gen.outil, "forfait": gen.forfait, "licence": gen.licence,
+                                 "ia_generative": True}
+                    if categorie == "animation":
+                        rig_gen = connecteurs.rigger_et_animer_meshy(
+                            gen.tache, sortie_dir, id_asset, gestes=gestes, dossier_squelette=bruts,
+                            hauteur_m=hauteur, credits_max=plafond - gen.credits_estimes, reglages=reglages, **appel,
+                        )
+                        modele_entree = rig_gen.fichiers[0]
+                        clips_meshy.extend(rig_gen.fichiers[1:])
+                        notes.append(rig_gen.note)
+                except (connecteurs.BudgetDepasse, connecteurs.GenerationRefusee) as e:
+                    fautes.append(f"Meshy : {e}")
         else:
             info_prov = {"outil": "blender", "forfait": "local", "licence": "proprietaire-larsen", "ia_generative": False}
             if not script_bpy.is_file():
@@ -217,6 +259,8 @@ def executer_recette(dossier_recette: Path, racine: Path, *,
                     for candidat in (fbx, blend):
                         if candidat.is_file():
                             livres.append(candidat)
+                    # Chaque geste de Meshy se livre tel quel à côté du corps, `<id>@<geste>.fbx`.
+                    livres.extend(c for c in clips_meshy if c.is_file())
                     if apercu.is_file():
                         apercus.append(apercu)
 

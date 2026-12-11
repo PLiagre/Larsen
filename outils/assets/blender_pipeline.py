@@ -307,6 +307,10 @@ def _executer_dans_blender(argv: list[str]) -> int:
         bake_space_transform=not bool(armatures),
         use_mesh_modifiers=True,
         bake_anim=bool(armatures),
+        # Les textures (celles d'un modèle importé de Meshy) voyagent dans le FBX :
+        # Unity les extrait à l'import, aucune ne reste derrière un chemin absent.
+        path_mode="COPY",
+        embed_textures=True,
     )
     if args.sortie_blend is not None:
         args.sortie_blend.parent.mkdir(parents=True, exist_ok=True)
@@ -325,6 +329,11 @@ def _executer_dans_blender(argv: list[str]) -> int:
         direction = centre - cam_obj.location
         cam_obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
         scene.render.engine = "BLENDER_WORKBENCH"
+        # Un modèle texturé se montre avec ses textures ; sans image, les couleurs de ses matières.
+        if any(img.users and img.size[0] > 0 for img in bpy.data.images):
+            scene.display.shading.color_type = "TEXTURE"
+        else:
+            scene.display.shading.color_type = "MATERIAL"
         scene.render.resolution_x = reglages.turntable_largeur
         scene.render.resolution_y = reglages.turntable_hauteur
         scene.render.image_settings.file_format = "PNG"

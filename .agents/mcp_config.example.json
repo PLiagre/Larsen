@@ -8,13 +8,13 @@
       "_note": "PC Windows uniquement, avec l'add-on Blender MCP actif dans Blender 5.2 LTS."
     },
     "meshy": {
-      "command": "npx",
-      "args": ["-y", "@meshy-ai/meshy-mcp-server"],
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "@meshy-ai/meshy-mcp-server"],
       "env": {
         "MESHY_API_KEY": "${MESHY_SUBSCRIPTION_KEY}"
       },
       "disabled": true,
-      "_note": "Abonnement Meshy Pro (20 $/mois, 1000 crédits inclus). Activer seulement si studio.fournisseurs.modele_3d = 'meshy'."
+      "_note": "Usage interactif seulement (la chaîne passe par le CLI meshy). Windows : cmd /c ; ailleurs : npx directement. Abonnement Meshy Pro ou plus."
     },
     "elevenlabs": {
       "command": "uvx",

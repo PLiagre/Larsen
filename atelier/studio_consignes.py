@@ -278,13 +278,13 @@ def _recette_d_un_modele(projet: Projet, categorie: str, dossier_recette: str) -
              "convertira ses matières en `Universal Render Pipeline/Lit`, le reliera au `slot` dans "
              "`CatalogueDesAssetsStudio.asset` et photographiera le rendu en jeu avant la validation du CTO.")
     if _fournisseur(projet, categorie) == "meshy":
-        gestes = ("\n   - `actions_meshy` : les identifiants entiers des clips de la bibliothèque d'animations de Meshy, "
-                  "un par geste demandé. N'en invente aucun : sans identifiant sûr, laisse la liste vide et dis dans "
-                  "`note_proprietaire` quels gestes manquent." if categorie == "animation" else "")
+        gestes = ("\n   - `actions_meshy` : associe chaque geste demandé (`repos`, `course`, …) à l'identifiant entier de "
+                  "son clip dans la bibliothèque d'animations de Meshy. N'en invente aucun : sans identifiant sûr, "
+                  "laisse-la vide et dis dans `note_proprietaire` quels gestes manquent." if categorie == "animation" else "")
         squelette = (" Pour qu'un squelette s'y pose : un bipède debout, en pose neutre, les bras écartés du corps."
                      if categorie == "animation" else "")
         return f"""{champs}.{gestes}
-2. Le modèle vient de Meshy (`fournisseur: "meshy"`) : n'écris aucun script Blender. Le `prompt` est envoyé tel quel à Meshy : il décrit le modèle seul (sa silhouette, ses matières, sa pose), pas le jeu, et `budget_triangles` est le nombre de triangles demandé.{squelette}
+2. Le modèle vient de Meshy (`fournisseur: "meshy"`) : n'écris aucun script Blender. Le `prompt` (en anglais, 600 caractères au plus) décrit le modèle seul (sa silhouette, ses matières, sa pose), pas le jeu : la chaîne y ajoute le style du jeu, et peint la texture dans ce style. `consigne_texture` (facultative, 300 caractères au plus) précise ses couleurs et ses matières, et `budget_triangles` borne le maillage.{squelette}
 {suite}"""
     return f"""{champs}, `script_blender` (`generer.py`).
 2. Écris `{dossier_recette}/generer.py`, un script Python `bpy` autonome et propre (compatible Blender 5.2 LTS) qui construit le maillage stylisé, ses matières Principled BSDF en aplats, dans la palette de la vision, son armature et ses actions d'animation si `categorie == "animation"`.

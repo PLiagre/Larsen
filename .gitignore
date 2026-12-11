@@ -5,6 +5,11 @@ __pycache__/
 .venv/
 venv/
 
+# Les fichiers bruts que Meshy rend pour une recette (modèle, corps riggé) :
+# ils restent dans le chantier du PC, où la chaîne les reprend plutôt que de
+# repayer la même demande ; seuls les livrables passent dans git.
+assets/recettes/*/meshy/
+
 # Les dossiers de travail de la chaîne sur une machine : chantiers des lots,
 # copies du pilote, passages du testeur.
 /.atelier/

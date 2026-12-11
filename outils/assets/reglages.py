@@ -8,10 +8,37 @@ import tomllib
 
 FICHIER = Path(__file__).resolve().parent / "reglages.toml"
 CLASSES_3D = ("heros", "ennemi", "boss", "decor", "objet", "arme")
+# Les valeurs que l'API de Meshy accepte (`meshy schema text-to-3d create`).
+TOPOLOGIES_MESHY = ("triangle", "quad")
+RESOLUTIONS_MESHY = ("2k", "4k", "8k")
+POSES_MESHY = ("a-pose", "t-pose")
+# Une consigne de texture ne dépasse pas ce que l'API reçoit.
+LONGUEUR_MAX_CONSIGNE_MESHY = 800
 
 
 class ReglagesAssetsRefuses(ValueError):
     """Un réglage d'asset manque, est inconnu ou sort de son domaine."""
+
+
+@dataclass(frozen=True)
+class ReglagesMeshy:
+    """Ce que la chaîne demande à Meshy, et ce que chaque demande coûte."""
+    forfait: str
+    modele: str
+    topologie: str
+    part_du_budget: float
+    modele_texture: str
+    resolution_texture: str
+    pbr: bool
+    classes_personnages: tuple[str, ...]
+    pose_personnages: str
+    style_modele: str
+    style_texture: str
+    attente_max_s: int
+    prix_modele_texture: int
+    prix_supplement_8k: int
+    prix_squelette: int
+    prix_geste: int
 
 
 @dataclass(frozen=True)
@@ -44,6 +71,7 @@ class ReglagesAssets:
     marge_trim_ms: float
     credits_meshy_max_par_asset: int
     variations_sfx_max: int
+    meshy: "ReglagesMeshy"
     outils_interdits: tuple[str, ...]
     forfaits_interdits: tuple[str, ...]
     outils_locaux_libres: tuple[str, ...]
@@ -92,6 +120,57 @@ def _liste_textes(section: str, bloc: dict, cle: str) -> tuple[str, ...]:
     return tuple(x.strip().lower() for x in v)
 
 
+def _texte(section: str, bloc: dict, cle: str, choix: tuple[str, ...] = ()) -> str:
+    v = bloc[cle]
+    if not isinstance(v, str) or not v.strip():
+        raise ReglagesAssetsRefuses(f"[{section}].{cle} doit être un texte non vide")
+    v = v.strip()
+    if choix and v not in choix:
+        raise ReglagesAssetsRefuses(f"[{section}].{cle} doit valoir {' ou '.join(choix)}, pas {v!r}")
+    return v
+
+
+def _charger_meshy(doc: dict) -> ReglagesMeshy:
+    cles = (
+        "forfait", "modele", "topologie", "part_du_budget", "modele_texture", "resolution_texture", "pbr",
+        "classes_personnages", "pose_personnages", "style_modele", "style_texture", "attente_max_s",
+        "prix_modele_texture", "prix_supplement_8k", "prix_squelette", "prix_geste",
+    )
+    bloc = _section(doc, "meshy", cles)
+    part = _flottant("meshy", bloc, "part_du_budget")
+    if not (0.1 <= part <= 1.0):
+        raise ReglagesAssetsRefuses("[meshy].part_du_budget doit être dans [0,1 ; 1]")
+    if not isinstance(bloc["pbr"], bool):
+        raise ReglagesAssetsRefuses("[meshy].pbr doit être vrai ou faux")
+    classes = _liste_textes("meshy", bloc, "classes_personnages")
+    inconnues = [c for c in classes if c not in CLASSES_3D]
+    if inconnues:
+        raise ReglagesAssetsRefuses(f"[meshy].classes_personnages nomme des classes inconnues : {', '.join(inconnues)}")
+    style = _texte("meshy", bloc, "style_texture")
+    style_modele = _texte("meshy", bloc, "style_modele")
+    for cle, texte in (("style_modele", style_modele), ("style_texture", style)):
+        if len(texte) > LONGUEUR_MAX_CONSIGNE_MESHY:
+            raise ReglagesAssetsRefuses(f"[meshy].{cle} dépasse {LONGUEUR_MAX_CONSIGNE_MESHY} caractères")
+    return ReglagesMeshy(
+        forfait=_texte("meshy", bloc, "forfait").lower(),
+        modele=_texte("meshy", bloc, "modele"),
+        topologie=_texte("meshy", bloc, "topologie", TOPOLOGIES_MESHY),
+        part_du_budget=part,
+        modele_texture=_texte("meshy", bloc, "modele_texture"),
+        resolution_texture=_texte("meshy", bloc, "resolution_texture", RESOLUTIONS_MESHY),
+        pbr=bloc["pbr"],
+        classes_personnages=classes,
+        pose_personnages=_texte("meshy", bloc, "pose_personnages", POSES_MESHY),
+        style_modele=style_modele,
+        style_texture=style,
+        attente_max_s=_entier("meshy", bloc, "attente_max_s", minimum=60),
+        prix_modele_texture=_entier("meshy", bloc, "prix_modele_texture", minimum=1),
+        prix_supplement_8k=_entier("meshy", bloc, "prix_supplement_8k", minimum=0),
+        prix_squelette=_entier("meshy", bloc, "prix_squelette", minimum=1),
+        prix_geste=_entier("meshy", bloc, "prix_geste", minimum=1),
+    )
+
+
 def charger(chemin: Path | str = FICHIER) -> ReglagesAssets:
     chemin = Path(chemin)
     if not chemin.is_file():
@@ -102,7 +181,7 @@ def charger(chemin: Path | str = FICHIER) -> ReglagesAssets:
     except (OSError, tomllib.TOMLDecodeError) as e:
         raise ReglagesAssetsRefuses(f"réglages illisibles ({chemin}) : {e}") from e
 
-    sections_connues = {"trois_d", "danger", "animation", "audio", "budgets", "licences"}
+    sections_connues = {"trois_d", "danger", "animation", "audio", "budgets", "meshy", "licences"}
     inconnues = sorted(set(doc) - sections_connues)
     if inconnues:
         raise ReglagesAssetsRefuses(f"sections inconnues : {', '.join(inconnues)}")
@@ -174,6 +253,8 @@ def charger(chemin: Path | str = FICHIER) -> ReglagesAssets:
     credits_meshy = _entier("budgets", sbudgets, "credits_meshy_max_par_asset", minimum=1)
     var_max = _entier("budgets", sbudgets, "variations_sfx_max", minimum=1)
 
+    meshy = _charger_meshy(doc)
+
     slic = _section(doc, "licences", ("outils_interdits", "forfaits_interdits", "outils_locaux_libres"))
     return ReglagesAssets(
         triangles=triangles,
@@ -204,6 +285,7 @@ def charger(chemin: Path | str = FICHIER) -> ReglagesAssets:
         marge_trim_ms=marge_trim,
         credits_meshy_max_par_asset=credits_meshy,
         variations_sfx_max=var_max,
+        meshy=meshy,
         outils_interdits=_liste_textes("licences", slic, "outils_interdits"),
         forfaits_interdits=_liste_textes("licences", slic, "forfaits_interdits"),
         outils_locaux_libres=_liste_textes("licences", slic, "outils_locaux_libres"),

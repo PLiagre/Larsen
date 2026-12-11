@@ -55,6 +55,32 @@ def _cmd_agents(args: argparse.Namespace) -> int:
     return 0
 
 
+
+def _veille_meshy(connecteurs, domaine: str) -> tuple[bool | None, str]:
+    """Ce que la veille dit de Meshy sur cette machine : le CLI, la connexion
+    que le runner hérite de la session, et le solde de crédits."""
+    from datetime import datetime
+    import shutil
+
+    if not shutil.which("meshy") and not os.environ.get("MESHY_BIN"):
+        return False, f"fournisseur {domaine}=meshy — meshy CLI absent (`npm install -g meshy-cli`)"
+    env = connecteurs._env_meshy(connecteurs.FICHIER_JETON_MESHY)
+    try:
+        trouve = connecteurs.binaire_meshy()[0]
+        statut = connecteurs.appeler_meshy(["auth", "status"], env=env)
+        if not statut.get("authenticated"):
+            return False, f"fournisseur {domaine}=meshy — non connecté (`meshy auth login`)"
+        solde = connecteurs.solde_meshy(env=env)
+    except (connecteurs.ConnecteurIndisponible, connecteurs.GenerationRefusee) as e:
+        return False, f"fournisseur {domaine}=meshy — {e}"
+    source = statut.get("kind") or statut.get("source") or "?"
+    expire = statut.get("expires_at")
+    fin = ""
+    if isinstance(expire, int) and expire > 0:
+        fin = f", connexion valable jusqu'au {datetime.fromtimestamp(expire / 1000):%Y-%m-%d %H:%M}"
+    return True, f"fournisseur {domaine}=meshy — {trouve}, connecté ({source}{fin}), {solde} crédits"
+
+
 def _cmd_veille(args: argparse.Namespace) -> int:
     fautes = 0
 
@@ -335,8 +361,7 @@ def _cmd_studio_veille(args: argparse.Namespace) -> int:
         dire(True if blender else None, f"Blender — {blender}" if blender else "Blender absent ici (requis sur le PC)")
         for domaine, fourn in s.fournisseurs.items():
             if fourn == "meshy":
-                trouve = shutil.which("meshy")
-                dire(bool(trouve), f"fournisseur {domaine}=meshy — {trouve or 'meshy CLI absent'}")
+                dire(*_veille_meshy(connecteurs, domaine))
             elif fourn == "elevenlabs":
                 ok_tok = connecteurs.FICHIER_JETON_ELEVENLABS.is_file()
                 dire(ok_tok, f"fournisseur {domaine}=elevenlabs — jeton {connecteurs.FICHIER_JETON_ELEVENLABS}")
