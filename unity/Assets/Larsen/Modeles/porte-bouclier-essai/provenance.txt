@@ -1,0 +1,4 @@
+# D'où vient ce modèle, et sous quels droits. Un dossier de modèle sans ce fichier est refusé.
+outil : Blender 5.2.0 LTS, par le script recette.py de ce dossier et le module guerriers_essai.py qui est à côté (blender -b --factory-startup --python recette.py)
+formule : aucune ; Blender est un logiciel libre (GPL), et ce qu'il fabrique appartient au projet
+date : 2026-12-11
