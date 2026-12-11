@@ -207,6 +207,9 @@ namespace Larsen
             t.localRotation = Quaternion.identity;
             t.localScale = Vector3.one * facteur;
             t.localPosition = (Habit != null ? Habit.Pieds : Vector3.zero) - Vector3.up * (bas * facteur);
+            // Les bornes des rendus suivent la pose : un corps couché ou en plein tour n'est pas retranché de l'image sur
+            // les bornes de sa pose de liaison.
+            foreach (var rendu in corpsPose.GetComponentsInChildren<SkinnedMeshRenderer>(true)) rendu.updateWhenOffscreen = true;
 
             lecteur = new LecteurDuHeros(corpsPose.GetComponent<Animator>(), corps.Animations());
             animation = new AnimationDuHeros(h.reglages, modeles, corps);

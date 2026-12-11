@@ -20,6 +20,8 @@ namespace Larsen.Captures
     //   - « e-tireur-a-mi-annonce » : le tireur à mi-annonce de son tir, ramassé.
     //   - « g-boss-avant-sa-frappe » : le boss engagé, à 90 % de l'annonce de son premier coup : sa pose est presque pleine,
     //     il se lève et se cambre.
+    // Quand le héros mène un corps à squelette, ses trois photos vérifient que le lecteur joue le geste de son état et
+    // cadrent l'enveloppe des rendus de ce corps, pas celle de l'habit, qui ne bouge plus.
     // Le temps du jeu est arrêté dès que le héros est dans son geste (`Time.timeScale = 0`), et le scénario mène le héros
     // lui-même d'un pas fixe : l'automate ne vieillit plus, donc la pose tient. Les ennemis et le boss lisent leur annonce
     // sur l'horloge audio : elle est figée à l'instant voulu, sur une sortie muette. Chaque scénario range ce que le
@@ -105,10 +107,12 @@ namespace Larsen.Captures
                 if (++images > IMAGES_MAX_POUR_TOUCHER)
                     throw new InvalidOperationException("le coup n'a pas touché le mannequin en " + IMAGES_MAX_POUR_TOUCHER + " images");
                 controle.Avancer(PAS_DU_HEROS_S);
+                // Le temps du jeu est figé : un corps à squelette ne lit le pas que le scénario lui donne.
+                if (controle.Gestes.MeneUnSquelette) controle.Gestes.Actualiser(PAS_DU_HEROS_S);
                 yield return null;
             }
 
-            CadrerLeCorps(camera, controle.transform, controle.Gestes.Habit);
+            CadrerLeHeros(camera, controle);
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
             VerifierLeHeros(camera, controle, EtatDuHeros.Coup);
@@ -137,7 +141,7 @@ namespace Larsen.Captures
             controle.Avancer(controle.reglages.dureeDuDash / 2f);
             yield return null;
 
-            CadrerLeCorps(camera, controle.transform, controle.Gestes.Habit);
+            CadrerLeHeros(camera, controle);
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
             VerifierLeHeros(camera, controle, EtatDuHeros.Dash);
@@ -160,7 +164,7 @@ namespace Larsen.Captures
             controle.Avancer(controle.reglages.dureeDeLaParade / 4f);
             yield return null;
 
-            CadrerLeCorps(camera, controle.transform, controle.Gestes.Habit);
+            CadrerLeHeros(camera, controle);
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
             VerifierLeHeros(camera, controle, EtatDuHeros.Parade);
@@ -168,7 +172,7 @@ namespace Larsen.Captures
 
         // Relève le héros, tourné vers le mannequin, à mi-chemin entre le contact des deux corps et le bout de la portée du
         // coup ; rend la direction du mannequin, de longueur 1, dans le plan du sol.
-        static Vector3 PlacerFaceAuMannequin(ControleDuHeros controle, Mannequin mannequin)
+        internal static Vector3 PlacerFaceAuMannequin(ControleDuHeros controle, Mannequin mannequin)
         {
             var reglages = controle.reglages;
             if (reglages == null) throw new InvalidOperationException("le héros n'a pas de réglages");
@@ -184,13 +188,23 @@ namespace Larsen.Captures
             return -versLeHeros;
         }
 
-        // Le héros est dans l'état du geste, sa pose est pleine (sa part près de 1) et se lit, et son corps est dans l'image.
+        // Le héros est dans l'état du geste, son corps est dans l'image, et sa pose est celle du geste : avec un corps à
+        // squelette, le lecteur joue le geste de l'état ; avec l'habit, la pose est pleine (sa part près de 1) et se lit.
         static void VerifierLeHeros(Camera camera, ControleDuHeros controle, EtatDuHeros etat)
         {
             if (controle.Automate.Etat != etat)
                 throw new InvalidOperationException("le héros n'est pas dans l'état " + etat + " : " + controle.Automate.Etat);
             var gestes = controle.Gestes;
             if (gestes == null) throw new InvalidOperationException("le héros n'a pas ses gestes");
+            if (gestes.MeneUnSquelette)
+            {
+                string attendu = AnimationDuHeros.GesteDeLEtat(etat);
+                string joue = gestes.Animation != null ? gestes.Animation.Geste : null;
+                if (joue != attendu)
+                    throw new InvalidOperationException("le lecteur du héros joue « " + joue + " » au lieu de « " + attendu + " » (" + etat + ")");
+                VerifierQueLeCorpsSeVoit(camera, "le héros", Enveloppe(CorpsDuSquelette(gestes)));
+                return;
+            }
             if (Mathf.Abs(gestes.Part - 1) > TOLERANCE_DE_LA_PART)
                 throw new InvalidOperationException("la pose du héros (" + etat + ") n'est pas pleine : sa part est " + gestes.Part);
             if (!(gestes.Ecart > ECART_MINIMAL_M))
@@ -416,23 +430,64 @@ namespace Larsen.Captures
             return boite.Value;
         }
 
-        // La caméra se place de trois quarts : à `AZIMUT_DEG` du regard du corps, du côté du sol que la caméra du jeu voit
-        // (le sud), `TANGAGE_DEG` au-dessus de l'habit. Elle part d'une distance où la sphère qui contient son enveloppe tient
-        // dans l'image, puis s'approche jusqu'à ce que les coins de l'enveloppe laissent `MARGE_DU_CADRAGE` de l'image autour
-        // d'eux : l'habit y tient en entier, quelle que soit sa pose, et le plus gros possible.
-        internal static void CadrerLeCorps(Camera camera, Transform racine, HabitDuCorps habit)
+        // L'enveloppe des rendus du corps à squelette que le héros a posé : la boîte de tous ceux qui sont allumés.
+        internal static Bounds Enveloppe(GameObject corps)
+        {
+            Bounds? boite = null;
+            foreach (var rendu in corps.GetComponentsInChildren<Renderer>())
+            {
+                if (!rendu.enabled) continue;
+                if (boite == null) boite = rendu.bounds;
+                else
+                {
+                    var plus = boite.Value;
+                    plus.Encapsulate(rendu.bounds);
+                    boite = plus;
+                }
+            }
+            if (boite == null) throw new InvalidOperationException("le corps " + corps.name + " n'a aucun rendu allumé : rien à photographier");
+            return boite.Value;
+        }
+
+        // Le corps à squelette que le héros a posé, dont les rendus suivent la pose à chaque image : leurs bornes ne gardent
+        // pas celles d'un corps debout quand il se couche, et l'enveloppe lue ici est celle de la pose.
+        internal static GameObject CorpsDuSquelette(GestesDuHeros gestes)
+        {
+            var corps = gestes.CorpsPose;
+            if (corps == null) throw new InvalidOperationException("le héros mène son squelette, mais son corps n'est pas posé");
+            foreach (var peau in corps.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                peau.updateWhenOffscreen = true;
+            return corps;
+        }
+
+        // Cadre le héros : l'enveloppe de son corps à squelette quand il le mène, celle de son habit sinon.
+        static void CadrerLeHeros(Camera camera, ControleDuHeros controle)
+        {
+            var gestes = controle.Gestes;
+            if (gestes.MeneUnSquelette) CadrerLeCorps(camera, controle.transform, Enveloppe(CorpsDuSquelette(gestes)));
+            else CadrerLeCorps(camera, controle.transform, gestes.Habit);
+        }
+
+        internal static void CadrerLeCorps(Camera camera, Transform racine, HabitDuCorps habit) =>
+            CadrerLeCorps(camera, racine, Enveloppe(habit));
+
+        // La caméra se place de trois quarts : à `azimut` degrés du regard du corps (`AZIMUT_DEG` par défaut), du côté du sol
+        // que la caméra du jeu voit (le sud), `TANGAGE_DEG` au-dessus de l'enveloppe. Elle part d'une distance où la sphère
+        // qui contient l'enveloppe tient dans l'image, puis s'approche jusqu'à ce que les coins de l'enveloppe laissent
+        // `MARGE_DU_CADRAGE` de l'image autour d'eux : le corps y tient en entier, quelle que soit sa pose, et le plus gros
+        // possible.
+        internal static void CadrerLeCorps(Camera camera, Transform racine, Bounds enveloppe, float azimut = AZIMUT_DEG)
         {
             if (camera.orthographic) throw new InvalidOperationException("la caméra est orthographique : le cadrage attend une perspective");
             var regard = Vector3.ProjectOnPlane(racine.forward, Vector3.up);
             if (regard.sqrMagnitude < 1e-6f) throw new InvalidOperationException("le corps " + racine.name + " regarde le ciel : pas de côté à choisir");
             regard.Normalize();
-            var aDroite = Quaternion.AngleAxis(AZIMUT_DEG, Vector3.up) * regard;
-            var aGauche = Quaternion.AngleAxis(-AZIMUT_DEG, Vector3.up) * regard;
+            var aDroite = Quaternion.AngleAxis(azimut, Vector3.up) * regard;
+            var aGauche = Quaternion.AngleAxis(-azimut, Vector3.up) * regard;
             bool droite = aDroite.z < aGauche.z - 1e-4f || (Mathf.Abs(aDroite.z - aGauche.z) <= 1e-4f && aDroite.x > aGauche.x);
             var versLaCamera = droite ? aDroite : aGauche;
             float tangage = TANGAGE_DEG * Mathf.Deg2Rad;
             var direction = (versLaCamera * Mathf.Cos(tangage) + Vector3.up * Mathf.Sin(tangage)).normalized;
-            var enveloppe = Enveloppe(habit);
             float distance = enveloppe.extents.magnitude / Mathf.Sin(camera.fieldOfView * Mathf.Deg2Rad / 2) * 1.1f;
             camera.transform.rotation = Quaternion.LookRotation(-direction, Vector3.up);
             for (int tour = 0; tour < TOURS_DE_CADRAGE; tour++)
@@ -450,7 +505,7 @@ namespace Larsen.Captures
             camera.transform.position = enveloppe.center + direction * distance;
         }
 
-        static IEnumerable<Vector3> Coins(Bounds boite)
+        internal static IEnumerable<Vector3> Coins(Bounds boite)
         {
             for (int i = 0; i < 8; i++)
                 yield return boite.center + Vector3.Scale(boite.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
@@ -458,7 +513,7 @@ namespace Larsen.Captures
 
         // Le point d'écran de `point` pour la caméra, sur l'écran de la capture : x et y en parts de la largeur et de la hauteur
         // depuis le coin bas gauche. Un point derrière la caméra est une erreur.
-        static Vector2 Ecran(Camera camera, Vector3 point)
+        internal static Vector2 Ecran(Camera camera, Vector3 point)
         {
             var projection = Matrix4x4.Perspective(camera.fieldOfView, (float)Capture.LARGEUR / Capture.HAUTEUR, camera.nearClipPlane, camera.farClipPlane);
             var clip = projection * camera.worldToCameraMatrix * new Vector4(point.x, point.y, point.z, 1);
