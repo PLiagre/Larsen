@@ -8,7 +8,7 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // L'automate mène, l'animation suit : l'état du héros et le temps passé dedans, en secondes de jeu, donnent l'instant
-    // de l'animation (`AnimationDuHeros`), que le lecteur pose sur le corps livré (`LecteurDuHeros`).
+    // de l'animation (`AnimationDuHeros`), que le lecteur pose sur le corps livré (`LecteurDuSquelette`).
     //   - À la première image du coup de l'attaque, de la spéciale et de l'ultime, à 30, 60 et 144 images par seconde,
     //     l'animation est au début du coup de son calage, à une image près ; un relevé en retard d'une image est vu, un
     //     relevé vide échoue.

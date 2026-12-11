@@ -262,7 +262,7 @@ namespace Larsen.Captures
 
             var gestes = ennemi.GetComponent<GestesDeLEnnemi>();
             if (gestes == null) throw new InvalidOperationException("le " + type + " n'a pas ses gestes");
-            CadrerLeCorps(camera, ennemi.transform, gestes.Habit);
+            CadrerLeCorps(camera, ennemi.transform, EnveloppeDeLEnnemi(gestes));
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
 
@@ -271,8 +271,8 @@ namespace Larsen.Captures
             if (Mathf.Abs(gestes.Part - MILIEU_DE_L_ANNONCE) > TOLERANCE_DE_LA_PART)
                 throw new InvalidOperationException("le " + type + " n'est pas à mi-annonce : sa part est " + gestes.Part);
             if (!(gestes.Ecart > ECART_MINIMAL_M))
-                throw new InvalidOperationException("la pose du " + type + " ne déplace pas son habit : écart " + gestes.Ecart + " m");
-            VerifierQueLeCorpsSeVoit(camera, "le " + type, Enveloppe(gestes.Habit));
+                throw new InvalidOperationException("la pose du " + type + " ne déplace pas son corps : écart " + gestes.Ecart + " m");
+            VerifierQueLeCorpsSeVoit(camera, "le " + type, EnveloppeDeLEnnemi(gestes));
         }
 
         static CatalogueDesEnnemis Catalogue()
@@ -447,6 +447,18 @@ namespace Larsen.Captures
             }
             if (boite == null) throw new InvalidOperationException("le corps " + corps.name + " n'a aucun rendu allumé : rien à photographier");
             return boite.Value;
+        }
+
+        // L'enveloppe d'un ennemi tel qu'il est posé : celle de son corps à squelette quand il le mène (ses rendus suivent la
+        // pose), celle de son habit sinon.
+        internal static Bounds EnveloppeDeLEnnemi(GestesDeLEnnemi gestes)
+        {
+            if (!gestes.MeneUnSquelette) return Enveloppe(gestes.Habit);
+            var corps = gestes.CorpsPose;
+            if (corps == null) throw new InvalidOperationException("l'ennemi mène son squelette, mais son corps n'est pas posé");
+            foreach (var peau in corps.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                peau.updateWhenOffscreen = true;
+            return Enveloppe(corps);
         }
 
         // Le corps à squelette que le héros a posé, dont les rendus suivent la pose à chaque image : leurs bornes ne gardent

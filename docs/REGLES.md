@@ -1818,7 +1818,10 @@ l'écran (`nomALEcran` : « le pillard », « l'archer de tertre », « le porte
 « le rôdeur », « le mortier »), que son coup donne au héros qu'il touche :
 l'écran de mort le dit. Deux types n'ont jamais le même nom. Le Studio habille
 chaque type sous `ennemi:<type>` (`ennemi:rodeur`, `ennemi:mortier` pour ceux
-des Orgues). Fabriqué, il attend à sa
+des Orgues), sauf un type qui mène un corps à squelette : le pillard, l'archer
+et le porte-bouclier portent leur corps d'essai (« Les ennemis sur leur
+squelette »), qui cache leurs formes simples, et leurs anciens modèles du Studio
+sont sortis du build. Fabriqué, il attend à sa
 place comme tout ennemi ; à qui le pose de l'éveiller. Un type inconnu est une
 erreur, et `Fautes` dit ce qui manque à un catalogue incomplet.
 
@@ -1874,7 +1877,7 @@ durée et le volume de la note).
 | distance du coup fort | `distanceDuCoupFort` | 2,5 m | 3 m | 0,6 m | 2,5 m | 0,6 m |
 | durée du coup fort | `dureeDuCoupFort` | 0,25 s | 0,25 s | 0,15 s | 0,25 s | 0,15 s |
 | à terre après un coup fort | `tempsATerre` | 2 temps | 2 temps | 0 (sans objet) | 2 temps | 0 (sans objet) |
-| corps à terre après la chute | `tempsDuCorpsATerre` | 2 temps | 2 temps | 2 temps | 2 temps | 2 temps |
+| corps à terre après la chute | `tempsDuCorpsATerre` | 3 temps | 3 temps | 3 temps | 2 temps | 2 temps |
 | hauteur de la zone | `hauteurDeLaZone` | 0,03 m | 0,03 m | 0,03 m | 0,03 m | 0,03 m |
 | épaisseur du contour | `epaisseurDuContour` | 0,06 m | 0,06 m | 0,08 m | 0,06 m | 0,08 m |
 | segments de la zone | `segmentsDeLaZone` | 48 | 24 | 64 | 48 | 64 |
@@ -1889,8 +1892,11 @@ durée et le volume de la note).
 Les distances et les durées du recul et du coup fort se comptent en secondes de
 jeu, comme la marche ; le temps à terre et le corps à terre, en temps du
 morceau, sur l'horloge audio, comme l'étourdissement. « Sans recul » et
-« debout au coup fort » sont des valeurs réglées, pas des oublis. Un champ sans
-objet est à 0. Le mannequin et le boss n'ont pas ces réglages et ne bougent pas
+« debout au coup fort » sont des valeurs réglées, pas des oublis. Le corps à
+terre du contact, du tireur et du lourd est de 3 temps : tué à la fin d'un temps,
+leur corps reste encore 2 temps, 1 s au tempo le plus rapide des deux lieux, la
+durée de la chute de leur corps à squelette (« Les ennemis sur leur
+squelette »). Un champ sans objet est à 0. Le mannequin et le boss n'ont pas ces réglages et ne bougent pas
 sous les coups. Ces chiffres sont à revoir manette en main.
 
 La forme de la zone (`formeDeLaZone`) est un disque pour le contact, le lourd,
@@ -2087,8 +2093,10 @@ modèles », « Le héros sur son squelette ») : ses gestes sont les animations
 ce corps, menées par son automate, et les poses du corps entier du héros ne
 jouent plus. Elles restent dans le code, avec leurs tests, pour un héros sans
 squelette : sans corps, ou avec un corps fautif, le héros garde l'habit et les
-poses que décrit cette section. Les ennemis, le boss et le mannequin gardent
-les leurs.
+poses que décrit cette section. Les ennemis d'un type qui a un corps à squelette
+(le pillard, l'archer, le porte-bouclier) mènent aussi le leur (« Les ennemis
+sur leur squelette ») ; le rôdeur, le mortier, le boss et le mannequin gardent
+leurs poses, comme un ennemi dont le corps est fautif.
 
 **Ce qui bouge est l'habit, jamais le corps qui touche.**
 
@@ -2337,8 +2345,9 @@ Dans les tests EditMode `Larsen.Tests`, joués par le passage du PC :
   bouge, et le repos revient ; la chute dure jusqu'à la relance ; l'arrêt sur
   image fige la pose ; un geste démesuré ne déborde pas au-delà du plafond ; la
   pose ne déplace jamais le corps.
-- `GestesDesEnnemisTests`, à 30, 60 et 144 images par seconde, avec les formes
-  simples puis avec un modèle : à mi-annonce la pose est à la moitié et l'habit
+- `GestesDesEnnemisTests`, sur l'habit (sans corps à squelette), à 30, 60 et
+  144 images par seconde, avec les formes simples puis avec un modèle : à
+  mi-annonce la pose est à la moitié et l'habit
   bouge ; à la première image qui a joué l'échantillon de la frappe, elle est
   pleine à une image près. L'ennemi qui n'attaque pas donne un relevé vide, qui
   échoue, et un relevé plein une image trop tard est vu. L'étourdi vacille sans
@@ -2351,8 +2360,10 @@ Dans les tests EditMode `Larsen.Tests`, joués par le passage du PC :
   de ferraille, ces deux armes portant leur genre sur le fichier à genres) et
   contre le boss. Les positions, les vies, les coups portés
   et reçus, et le récit des issues sont égaux ; le contrôle garde que l'habit a
-  vraiment quitté son repos et que des coups se sont résolus. Le même combat se
-  joue aussi avec le héros à squelette (« Le héros sur son squelette »).
+  vraiment quitté son repos et que des coups se sont résolus ; les ennemis y
+  gardent leur habit. Le même combat se joue aussi avec le héros et les ennemis
+  à squelette (« Le héros sur son squelette », « Les ennemis sur leur
+  squelette »).
 - `ReglagesDuHerosTests.LeCodeDuHerosNEcritAucunChiffreDeReglage` couvre le
   dossier `Corps` : aucun chiffre de réglage n'est écrit dans son code.
 - `ReglagesDesCorpsTests` : **les tableaux ci-dessus sont égaux à l'asset**, case
@@ -2391,9 +2402,11 @@ Une sensation ne se prouve pas par une commande :
 Le chemin par lequel un personnage à squelette entre dans le jeu : Brandr
 d'abord, puis chaque guerrier mort. Le héros du build passe par lui : il porte
 le dossier que nomme `heros`, aujourd'hui le corps d'essai (« Le héros sur son
-squelette »). Les ennemis, le boss et le mannequin gardent leur habit et leurs
-poses (« Les corps ») : les trois corps d'essai des ennemis (« Les gestes d'un
-ennemi ») sont prêts sur ce chemin, mais n'habillent encore aucun ennemi.
+squelette »). Les trois types d'ennemis qui ont un dossier nommé y passent
+aussi : le pillard, l'archer et le porte-bouclier mènent leur corps d'essai
+(« Les gestes d'un ennemi », « Les ennemis sur leur squelette »). Le rôdeur, le
+mortier, le boss et le mannequin gardent leur habit et leurs poses (« Les
+corps »).
 
 ### Le dépôt
 
@@ -2738,10 +2751,9 @@ pour chacun des trois (« pillard-essai : accepté »), et une ligne de refus pa
 dossier nommé qui manque (« pillard-essai : refusé, aucun dossier »), avec la
 sortie 1.
 
-De `Modeles/`, le build n'emporte que le dossier du héros : aucun des trois
-dossiers n'y entre. Ces corps n'habillent encore aucun ennemi en salle : les
-ennemis gardent leur habit et leurs poses (« Les corps »). Ils se posent à
-l'éditeur, par leur lecteur, pour les preuves et la capture.
+De `Modeles/`, le build emporte le dossier du héros et les trois dossiers
+nommés, entiers ; jamais le témoin. Ces corps mènent leurs ennemis en salle
+(« Les ennemis sur leur squelette »).
 
 **Ses preuves.** Dans les tests EditMode `Larsen.Tests` :
 
@@ -2756,8 +2768,8 @@ l'éditeur, par leur lecteur, pour les preuves et la capture.
   Chaque calage faux est vu, avec son message : un coup hors de son animation, un
   coup dit par un début et une fin ou pas dit, une boucle mal dite, des mètres de
   marche absents, un repère en trop, un geste que le calage ne dit pas ; un
-  calage d'ennemi jugé comme celui d'un héros est refusé. Le build n'emporte aucun fichier des
-  trois dossiers, et chacun, ajouté aux dépendances, est vu ;
+  calage d'ennemi jugé comme celui d'un héros est refusé. Le build emporte les
+  trois dossiers entiers, et un geste ou un corps qui en manque est vu, nommé ;
 - `SilhouettesTests` : les trois corps, au repos, dessinés sur la grille de 5 cm,
   de face, de côté et d'en haut, ne se recouvrent pas au-delà de 60 %, aucune
   paire ; le recouvrement relevé va de 18 à 31 %. Un pillard aux formes de
@@ -2936,7 +2948,8 @@ main.
   l'automate a déjà changé d'état, et les fenêtres de coup ne bougent pas. Le
   dash et la parade coupent donc n'importe quelle animation à l'image où ils
   sont pressés.
-- **Le lecteur** (`LecteurDuHeros`) lit chaque place seule, à son instant : la
+- **Le lecteur** (`LecteurDuSquelette`, le même pour les ennemis) lit chaque
+  place seule, à son instant : la
   rotation locale de chaque os humain et la place du bassin. Il les mêle à leurs
   poids, os par os, chaque rotation ramenée du côté de celle de la place la plus
   ancienne, et le bassin en moyenne. Le mélangeur d'Unity, qui mêle sans ramener
@@ -2976,8 +2989,9 @@ main.
   la capsule et sa visière se cachent ; l'éclat d'impact reste dehors. Les bornes
   de ses rendus suivent la pose. Il remplace la capsule et le modèle du Studio
   (`heros-guerrier`, sans os), qui sortent du build : le Studio n'habille plus un
-  héros qui mène un squelette. De `Modeles/`, le build n'emporte que ce dossier
-  et les deux assets qui le nomment ; jamais le témoin. Un corps fautif est dit
+  héros qui mène un squelette. De `Modeles/`, le build emporte ce dossier, ceux
+  des ennemis (« Les ennemis sur leur squelette ») et les assets qui les
+  nomment ; jamais le témoin. Un corps fautif est dit
   au journal, et le héros garde alors son habit et ses poses (« Les corps »).
 - **Ce qui ne change pas.** La racine ne se déplace jamais par l'animation : le
   `CharacterController`, les portées et les zones restent ceux de l'automate. Les
@@ -3017,18 +3031,17 @@ PC :
   fondus de 0 seconde, des passages sont refusés, chacun nommé ; une liste vide
   échoue.
 - `GestesSansEffetTests` : le même combat joué sans gestes et avec le héros à
-  squelette, dans une salle du jeu (sans arme et avec les deux armes à genre du
+  squelette (et, dans la salle, les ennemis à squelette), dans une salle du jeu (sans arme et avec les deux armes à genre du
   fichier à genres) et contre le boss, rend les mêmes positions, les mêmes vies,
   les mêmes coups portés et reçus et le même récit ; le squelette a tourné et son
   lecteur a joué plusieurs gestes.
 - `LeHerosObeitTests` et `CinqActionsTests` se jouent aussi sur le héros à
   squelette : aucune règle de l'automate ne change.
-- `ModelesTests` : de `Modeles/`, le build n'emporte que le dossier nommé par
-  `heros`, entier, et les deux assets qui le nomment ; un héros nommé sans un de
-  ses gestes, ou le témoin dans le build, est vu. Pour les ennemis, ce qu'il
-  prouve de neuf est dans « Les gestes d'un ennemi » : l'arme devant le corps au
-  repère de l'annonce, les trois corps et leurs dossiers nommés, aucun d'eux dans
-  le build.
+- `ModelesTests` : de `Modeles/`, le build emporte le dossier nommé par
+  `heros` et les trois dossiers nommés par `ennemis`, entiers, et les trois
+  assets qui les nomment ; un héros ou un ennemi nommé sans un de ses gestes, ou
+  le témoin dans le build, est vu. Pour les ennemis, ce qu'il prouve de neuf est
+  dans « Les gestes d'un ennemi » et « Les ennemis sur leur squelette ».
 
 La capture `-larsenScenario heros-anime`, regardée à l'œil : la course ; la lame
 sur le mannequin au milieu du coup (sa première image se photographie dans le
@@ -3048,6 +3061,152 @@ dans la journée. À regarder d'abord : frapper le mannequin et dire si la lame
 ment encore sur l'instant du coup ; elle doit le traverser à l'image où le coup
 claque (« La lame sur la cible »).
 
+### Les ennemis sur leur squelette
+
+Le pillard (`contact`), l'archer (`tireur`) et le porte-bouclier (`lourd`)
+mènent leur corps d'essai par leurs sept gestes (« Les gestes d'un ennemi ») :
+l'automate mène, l'animation suit, comme pour le héros. Le rôdeur et le mortier,
+qui n'ont pas de dossier nommé, gardent leur habit et leurs poses (« Les
+corps »). Les fondus des ennemis vivent dans
+`unity/Assets/Larsen/Modeles/ReglagesDesModeles.asset`, et un test garde ce
+tableau égal à l'asset. Ce sont des chiffres de départ, à revoir manette en
+main.
+
+| réglage | champ | valeur |
+|---|---|---|
+| fondu d'un ennemi vers un geste | `fonduDUnEnnemiVersUnGeste` | 0,1 s |
+| fondu d'un ennemi vers une boucle | `fonduDUnEnnemiVersUneBoucle` | 0,25 s |
+
+- **L'automate mène, l'animation suit** (`AnimationDeLEnnemi`). L'état de
+  l'automate, l'horloge du morceau et la distance que son corps a parcourue
+  donnent le geste et l'instant de son animation. Le temps se lit sur
+  l'horloge audio : des images qui passent sans que l'horloge bouge ne changent
+  pas la pose, sauf la marche, qui suit la distance, et le changement d'état,
+  que l'automate décide en secondes de jeu. Le même état donne la même pose à
+  30, 60 et 144 images par seconde. L'animation ne rend rien à l'automate.
+- **Le geste de chaque état.** En attente, `repos`, qui boucle ; en approche,
+  `marche`, qui avance son cycle de la distance parcourue sur les mètres par
+  cycle du calage, sauf quand un coup le repousse ; en annonce et en
+  récupération, `annonce` ; étourdi, `etourdi`, qui boucle depuis le début de
+  l'étourdissement ; à terre après un coup fort, `projection`, joué jusqu'à
+  l'instant où il se relève, debout à la fin ; tombé, `chute`, joué une fois,
+  qui tient sa dernière pose.
+- **L'annonce se lit sur l'attaque.** L'animation reste à son début jusqu'au
+  temps du début de l'annonce, puis va de son début à son repère de coup (le
+  seul instant de son calage) jusqu'à l'échantillon du départ du coup : la
+  frappe, ou, pour l'archer, le départ du tir, `avanceDuDepart` plus tôt. À la
+  première image qui a joué cet échantillon, l'animation est à son repère, à
+  une image près : l'arme touche, ou la flèche part, quand la zone est pleine.
+  Après le départ, le reste de l'animation se joue en `tempsDeDetente` temps du
+  morceau, puis tient sa dernière pose jusqu'à la fin de la récupération. Le
+  repère du pillard et du porte-bouclier est à la fin de leur annonce : ils
+  n'ont rien à jouer après la frappe. Celui de l'archer est à 0,75 s : le reste
+  (la main qui part au carquois) se joue depuis le départ du tir.
+- **La chute tient dans le temps à terre.** Tué, le corps reste à terre jusqu'au
+  dernier temps atteint à l'image du coup plus `tempsDuCorpsATerre` (« Les
+  ennemis ») : au moins `tempsDuCorpsATerre - 1` temps. La chute, jouée à sa
+  vitesse, y tient en entier au tempo le plus rapide des morceaux où ces
+  ennemis se battent (120, celui du premier lieu) : 3 temps pour les trois types,
+  dont le corps reste ainsi entre 1 et 1,5 s. Avec 2 temps, le corps disparaissait
+  en pleine chute.
+- **Le coup reçu** (des points de vie qui baissent sans qu'il tombe) est une
+  couche par-dessus le geste en cours, le temps de son animation : son poids
+  monte en `fonduDUnEnnemiVersUnGeste` et redescend en
+  `fonduDUnEnnemiVersUneBoucle`. Il ne change ni l'état ni le geste.
+- **Les fondus.** Un nouveau geste (un autre geste, ou une nouvelle attaque)
+  fige les places en cours à leur instant, et le nouveau monte de 0 à 1 en
+  `fonduDUnEnnemiVersUneBoucle` vers une boucle (le repos, la marche,
+  l'étourdi), en `fonduDUnEnnemiVersUnGeste` vers l'annonce, la projection ou
+  la chute. Le fondu commence à l'image du changement d'état ; il ne retarde
+  rien : l'automate a déjà changé d'état, et la zone du danger ne bouge pas. Le
+  lecteur est celui du héros (`LecteurDuSquelette`). La relance d'un ennemi rend
+  le geste de l'état sans fondu.
+- **Sans saut de pose.** Comme pour le héros (« Le héros sur son squelette »),
+  aucun os ne tourne en une image de plus que `margeDuFondu` fois la référence
+  pendant un passage. Les fondus des ennemis sont plus longs que ceux du héros :
+  la marche et l'étourdi du corps d'essai bougent peu d'une image à l'autre, et
+  leur référence est petite. Avec les fondus du héros, quitter la marche vers
+  l'étourdi faisait 4,5 fois la référence sur le pillard, 9 fois sur le
+  porte-bouclier ; la plus courte durée qui tient tous les passages est de
+  0,13 s vers une boucle sur le pillard, de 0,25 s sur le porte-bouclier, et de
+  0,1 s vers un geste (la projection, depuis la fin de la marche). Un ennemi
+  frappé est un ennemi qui vacille, pas un coup du joueur : un fondu plus lent
+  n'y retarde aucune action.
+- **Le corps.** L'éditeur remplit `unity/Assets/Larsen/Modeles/CorpsDesEnnemis.asset`
+  (`CorpsDesEnnemisAuBuild`) : pour chaque type que `ennemis` nomme, le nom du
+  dossier, son corps, l'animation de chacun des sept gestes et son calage. L'asset
+  ne s'écrit pas à la main ; il se remplit avant chaque build, après chaque
+  import sous `Modeles/`, et par la commande :
+
+  ```powershell
+  & $unity -batchmode -projectPath unity -executeMethod Larsen.CorpsDesEnnemisAuBuild.Commande -logFile $journal
+  ```
+
+  qui sort 0 si les corps sont sans faute, 1 sinon. Un type que les réglages ne
+  nomment pas, un corps sans squelette humanoïde, privé d'un geste ou de son
+  calage, ou dont le calage est faux, fait échouer le build, chaque faute
+  précédée de son type. Changer un dossier dans `ennemis` change donc le corps
+  du build, sans code.
+
+  Le catalogue des ennemis porte cet asset et les réglages des modèles, et les
+  donne aux gestes de chaque ennemi qu'il fabrique (`GestesDeLEnnemi`). Au
+  premier passage, le corps s'instancie sous la racine, sans collision, ramené
+  à la hauteur du `CharacterController`, les pieds au bas du corps qui touche ;
+  les formes simples se cachent. Le Studio ne l'habille plus : les modèles du
+  Studio des trois types sont sortis du build. Un corps fautif est dit au
+  journal, une fois, et l'ennemi garde alors son habit et ses poses.
+- **Ce qui ne change pas.** La racine ne se déplace jamais par l'animation : le
+  `CharacterController`, les portées, la zone du danger et ses temps restent ceux
+  de l'automate. L'éclair blanc du coup reçu se peint sur le corps. Le combat est
+  le même avec et sans les squelettes. Aucune matière d'un corps n'a la couleur
+  du danger, et aucun corps ne couvre une zone : la zone reste ce qui se voit le
+  mieux.
+
+**Ses preuves.** Dans les tests EditMode `Larsen.Tests` :
+
+- `GestesDesEnnemisTests`, pour chacun des trois types, sur l'ennemi monté par
+  le catalogue livré, à 30, 60 et 144 images par seconde : à la première image
+  qui a joué l'échantillon du départ du coup, l'animation de l'annonce est à son
+  repère, à une image près ; un lecteur qui a une image de retard est vu ;
+  l'ennemi qui n'attaque pas donne un relevé vide, qui échoue. Une image où
+  l'horloge ne bouge pas, hors de la marche et d'un changement d'état, ne change
+  ni le geste ni la pose. Étourdi, il joue `etourdi`. Les types qui ont un corps
+  à squelette sont des types du catalogue. La chute de chacun tient dans son
+  temps à terre au tempo le plus rapide des deux lieux ; avec un temps de moins,
+  chaque chute serait coupée, et c'est vu.
+- `EnchainementsDesEnnemisTests`, pour chacun des trois types : chaque état
+  d'où l'automate peut partir (l'approche vers l'annonce ; l'approche,
+  l'annonce et la récupération vers l'étourdi, la projection et la chute ;
+  l'étourdi vers la projection et la chute ; à terre vers la chute), coupé au
+  début, au milieu et à la fin, et la fin naturelle de l'annonce, de la
+  récupération, de l'étourdi et de la projection : le plus grand tour d'un os en
+  une image tient sous la marge du fondu. Avec des fondus de 0 seconde, des
+  passages sont refusés, chacun nommé ; une liste de passages vide échoue.
+- `GestesSansEffetTests` : le même combat dans une salle du jeu, joué sans
+  gestes puis avec le héros et les ennemis à squelette, rend les mêmes
+  positions, les mêmes vies, les mêmes coups et le même récit ; les squelettes
+  des ennemis ont tourné et ont joué plusieurs gestes.
+- `ModelesTests` : `CorpsDesEnnemis.asset` suit les dossiers nommés, et le
+  remplir de nouveau ne change rien ; le build emporte les trois dossiers
+  entiers.
+- `CadenceDesModelesTests` : les ennemis de la mesure de la cadence ont un corps
+  à squelette, et leurs gestes se jugent comme ceux du héros.
+
+La capture `-larsenScenario ennemis-animes`, regardée à l'œil : le pillard,
+l'archer et le porte-bouclier à la fin de leur annonce, l'arme armée juste avant
+le coup, leur zone presque pleine (l'archer, la corde tendue, juste avant son
+départ) ; l'archer dont le tir vient de
+partir, la main au carquois ; le porte-bouclier dont la hache est tombée ; le
+pillard projeté par un coup fort, puis étourdi ; un corps à terre ; une vague de
+six autour du héros, à divers moments de leur marche.
+
+**Ce que le propriétaire essaie manette en main**, dans le build figé : entrer
+dans la première salle et laisser chaque type approcher et frapper, puis parer
+et esquiver en ne regardant que les corps ; étourdir un ennemi, le projeter
+d'un coup fort, l'achever. Il dit quel geste ment sur l'instant du coup, lequel
+glisse, et quel fondu traîne ou saute : chaque calage (`calage.txt`) et chaque
+fondu se retouche en mode direct dans la journée.
+
 ### La cadence des modèles
 
 Le seuil de la finition (« L'affichage, la manette et l'écran du Deck »,
@@ -3064,15 +3223,23 @@ corps à squelette que la run peut en mettre à l'écran :
   (`apres`) peut partir tous les ennemis d'avant encore en vie : elle s'y
   ajoute. Une vague qui ne part que par `restants` part quand il en reste au
   plus ce nombre. Aujourd'hui, chaque vague de la run a `apres` : la salle la
-  plus chargée en met 9, et la mesure pose 10 corps.
+  plus chargée en met 9, et la mesure pose 10 corps : le héros et 9 ennemis.
 - **La scène.** La première scène du build s'ouvre en jeu, sans
   synchronisation verticale ni plafond d'images. Le héros de la scène est l'un
   des corps, sur son squelette, mené par son lecteur à fondus (« Le héros sur
-  son squelette ») ; les témoins (« Le témoin ») sont les autres, posés en
-  lignes devant le point que regarde la caméra du jeu, tous dans son champ, à
-  contours. Chaque témoin est mené à chaque image par son lecteur, à l'instant
-  lu sur l'horloge audio, et chacun à un autre moment de sa marche. La caméra
-  du jeu rend dans une image de 1600 × 900.
+  son squelette ») ; les autres sont des ennemis du jeu, fabriqués par le
+  catalogue des ennemis de la salle, chacun à son tour d'un des types qui mènent
+  un corps à squelette, posés sur un arc à 4,5 m du héros, du côté où la caméra
+  voit le sol le plus loin (de 30° de sa droite à 30° de sa gauche), tous dans
+  son champ, leur place suivant le héros que ses dashs déplacent, sur leur vrai corps et leur vrai lecteur (« Les ennemis
+  sur leur squelette »), avec leur zone au sol. La caméra du jeu rend dans une
+  image de 1600 × 900.
+- **Les ennemis jouent leurs gestes.** À chaque image, la mesure mène leur
+  automate sur l'horloge audio, vers le héros, et leur corps suit son pas : ils
+  marchent, annoncent et frappent, mais aucun de leurs coups n'est résolu, rien
+  ne touche le héros. Les coups du héros les touchent comme en jeu ; un ennemi
+  tombé, son temps à terre passé, est reposé frais à sa place, et un ennemi
+  repoussé au-delà de l'arc, sa glissade finie, y est ramené.
 - **Le héros joue ses gestes.** À chaque temps du morceau de la scène, lu sur
   son horloge audio, il presse une action par sa vraie commande, dans l'ordre
   attaque, spéciale, dash, parade, ultime (chargé à plein avant), en boucle :
@@ -3081,13 +3248,14 @@ corps à squelette que la run peut en mettre à l'écran :
 - **Le jugement.** Après 2 s de chauffe, la durée de chaque image est relevée
   pendant 10 s. Au moins `partDesImagesTenues` des images doivent durer au plus
   1 / `imagesParSecondeAuMoins` seconde. Un échantillon vide échoue, comme une
-  horloge audio qui n'a pas avancé de la moitié de la mesure (les témoins
-  n'étaient pas animés), un témoin ou le héros hors du champ, un héros sans
-  squelette, touché, ou dont le lecteur n'a pas joué au moins deux gestes
-  différents (le repos ne compte pas), ou une salle qui se lance.
+  horloge audio qui n'a pas avancé de la moitié de la mesure (les corps
+  n'étaient pas animés), un ennemi ou le héros hors du champ, un ennemi ou le
+  héros sans squelette, un héros touché, un héros ou des ennemis qui n'ont pas
+  joué au moins deux gestes différents (le repos ne compte pas), ou une salle
+  qui se lance.
 - **Le relevé** dit le nombre de corps, la durée, les images, la part tenue, les
-  gestes que le héros a joués (leurs noms, les pressions acceptées), le seuil et
-  le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est
+  gestes que le héros a joués (leurs noms, les pressions acceptées), les corps et
+  les gestes des ennemis, le seuil et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est
   pas, 2 si elle n'a pas pu commencer. `-larsenAffichage <chemin d'un asset>`
   la fait juger sur d'autres réglages de l'affichage : avec un seuil de
   10 000 images par seconde, elle échoue.

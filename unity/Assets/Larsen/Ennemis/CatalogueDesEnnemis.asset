@@ -23,3 +23,5 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f145e677b44c4520b5cdd3e62570dbab, type: 2}
   matiereDuCorps: {fileID: 2100000, guid: 3f7b737652464f82a4464b2895be0382, type: 2}
   matiereDuDanger: {fileID: 2100000, guid: 179ef06a4c6441a583a5e90066308792, type: 2}
+  corpsDesEnnemis: {fileID: 11400000, guid: b2927a892eea41829ab9d3bb83ecb308, type: 2}
+  modeles: {fileID: 11400000, guid: 387c0eda070544cca4c9146217f2e966, type: 2}
