@@ -240,6 +240,21 @@
       "outil": "synthese"
     },
     {
+      "id": "sfx-dash-neige",
+      "categorie": "son",
+      "slot": "sfx:dash",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash-neige.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash-neige_v2.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash-neige_v3.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash-neige_v4.wav"
+      ],
+      "recette": "assets/recettes/sfx-dash-neige",
+      "outil": "synthese"
+    },
+    {
       "id": "sfx-geste-juste",
       "categorie": "son",
       "slot": "sfx:geste_juste",
