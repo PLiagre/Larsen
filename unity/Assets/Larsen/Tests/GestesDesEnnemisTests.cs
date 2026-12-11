@@ -18,6 +18,13 @@ namespace Larsen.Tests
     //   - l'étourdi vacille.
     // Le relevé compte ses annonces : un relevé vide échoue, et un ennemi qui n'attaque pas le prouve. Le boss qui chancelle
     // penche son corps de la même inclinaison, et sa racine tourne pareil, avec et sans les poses.
+    // Sur son corps à squelette (chaque type que nomment les réglages des modèles), l'ennemi joue de même ses attaques, à 30,
+    // 60 et 144 images par seconde, et le relevé lit l'instant de l'animation `annonce` que son lecteur pose :
+    //   - à mi-annonce, l'animation est à la moitié de sa montée, à une image près ;
+    //   - à la première image qui a joué l'échantillon du départ du coup (la frappe, ou le départ du tir), elle est à son
+    //     repère de coup, à une image près ; un lecteur en retard d'une image est vu ;
+    //   - des images qui passent sans que l'horloge bouge ne changent pas la pose ;
+    //   - un ennemi qui n'attaque pas donne un relevé vide, qui échoue.
     public class GestesDesEnnemisTests
     {
         public static readonly int[] CADENCES = { 30, 60, 144 };
@@ -140,6 +147,8 @@ namespace Larsen.Tests
         [TearDown]
         public void Ranger()
         {
+            gestes?.Liberer();
+            gestes = null;
             if (ennemi != null && ennemi.Zone != null)
             {
                 // Hors du jeu, la destruction d'un composant n'appelle pas son `OnDestroy` : la zone part à la main.
@@ -198,7 +207,7 @@ namespace Larsen.Tests
 
         // L'ennemi du type `type`, fabriqué par le catalogue livré face au héros, à `distance` de lui (à portée de frappe si
         // négative), éveillé si `eveiller`, habillé d'un modèle si `modele` ; ses gestes lisent les réglages livrés.
-        void Monter(string type, bool modele, float distance = -1, bool eveiller = true)
+        void Monter(string type, bool modele, float distance = -1, bool eveiller = true, bool squelette = false)
         {
             reglages = HerosTests.ReglageLivre();
             reglages.pointsDeVie = VIE_DU_HEROS;
@@ -235,6 +244,17 @@ namespace Larsen.Tests
             Assert.That(gestes, Is.Not.Null, "le catalogue ne pose pas les gestes de l'ennemi");
             corps = PosesDuCorpsTests.CorpsLivres();
             gestes.reglages = corps;
+            if (squelette)
+            {
+                Assert.That(gestes.MeneUnSquelette, Is.True, type + " ne mène pas son corps à squelette : le test ne prouve rien");
+                gestes.Actualiser(0);
+                Assert.That(gestes.CorpsPose, Is.Not.Null, type + " n'a pas posé son corps");
+                Assert.That(gestes.Animation, Is.Not.Null, type + " n'a pas d'animation");
+                return;
+            }
+            // L'habit seul : sans corps à squelette, il prend ses poses.
+            gestes.corps = null;
+            Assert.That(gestes.MeneUnSquelette, Is.False);
             gestes.Actualiser(0);
             VerifierLHabit(ennemi.transform, gestes.Habit, modele);
             NoterLeRepos(gestes.Habit, repos);
@@ -345,6 +365,259 @@ namespace Larsen.Tests
             }
             Assert.That(ecart, Is.GreaterThan(ECARTE_M), type + " étourdi ne vacille pas");
             Assert.That(bouge, Is.True, type + " étourdi : l'habit qu'on voit ne bouge pas");
+        }
+
+        // ---- Sur le corps à squelette ----
+
+        // Les types qui mènent un corps à squelette : ceux que nomment les réglages des modèles livrés.
+        public static string[] TypesASquelette() =>
+            BancDuHeros.ModelesLivres().ennemis.Where(e => e != null && !string.IsNullOrWhiteSpace(e.type)).Select(e => e.type).ToArray();
+
+        // Ce qu'une annonce a montré sur le squelette : l'instant de l'animation `annonce` à l'image la plus proche du milieu
+        // de sa montée, à la dernière image avant le départ du coup et à la première qui l'a joué.
+        public sealed class ReleveDuSquelette
+        {
+            public long Frappe;
+            public double InstantDuDebut, InstantDuDepart, Repere, Duree, Detente;
+            public double DistanceAuMilieu = double.MaxValue, InstantAuMilieu = double.NaN, AnimationAuMilieu = double.NaN;
+            public double AnimationAvant = double.NaN;
+            public double InstantApres = double.NaN, AnimationApres = double.NaN;
+            public string GesteApres;
+
+            public bool APartir => !double.IsNaN(InstantApres);
+
+            // Une image vue à l'instant audio `instant` : le geste et l'instant de l'animation que le lecteur pose.
+            public void Noter(double instant, string geste, double animation)
+            {
+                if (instant < InstantDuDebut || APartir) return;
+                if (instant < InstantDuDepart)
+                {
+                    double milieu = (InstantDuDebut + InstantDuDepart) / 2;
+                    if (Math.Abs(instant - milieu) < DistanceAuMilieu)
+                    {
+                        DistanceAuMilieu = Math.Abs(instant - milieu);
+                        InstantAuMilieu = instant;
+                        AnimationAuMilieu = geste == AnimationDeLEnnemi.ANNONCE ? animation : double.NaN;
+                    }
+                    AnimationAvant = geste == AnimationDeLEnnemi.ANNONCE ? animation : double.NaN;
+                    return;
+                }
+                InstantApres = instant;
+                AnimationApres = animation;
+                GesteApres = geste;
+            }
+
+            // Ce que l'animation avance en `image` secondes du morceau : pendant la montée, et pendant la détente.
+            public double UneImageDeMontee(double image) => image * Repere / Math.Max(InstantDuDepart - InstantDuDebut, 1e-9);
+            public double UneImageDeDetente(double image) => Detente > 0 ? image * (Duree - Repere) / Detente : Duree - Repere;
+        }
+
+        // Ce que le relevé du squelette a de faux ; vide s'il tient. `image` est la plus longue distance, en secondes du
+        // morceau, entre deux images : sa durée plus un tampon.
+        public static List<string> FautesDuSquelette(IList<ReleveDuSquelette> releves, double image)
+        {
+            var fautes = new List<string>();
+            if (releves == null || releves.Count == 0)
+            {
+                fautes.Add("aucune annonce relevée : le contrôle ne prouve rien");
+                return fautes;
+            }
+            foreach (var r in releves)
+            {
+                string nom = "l'annonce frappant au temps " + r.Frappe;
+                if (!(r.Repere > 0)) fautes.Add(nom + " : le calage n'a pas de repère de coup");
+                if (double.IsNaN(r.AnimationAuMilieu)) fautes.Add(nom + " : à mi-annonce, le corps ne joue pas l'annonce");
+                else
+                {
+                    double attendu = r.Repere * (r.InstantAuMilieu - r.InstantDuDebut) / (r.InstantDuDepart - r.InstantDuDebut);
+                    if (Math.Abs(r.AnimationAuMilieu - attendu) > r.UneImageDeMontee(image) + ARRONDI || Math.Abs(r.AnimationAuMilieu - r.Repere / 2) > r.UneImageDeMontee(image) + ARRONDI)
+                        fautes.Add(nom + " : à mi-annonce, l'animation est à " + r.AnimationAuMilieu + " s, la moitié de sa montée est à " + r.Repere / 2 + " s");
+                }
+                if (!r.APartir)
+                {
+                    fautes.Add(nom + " : aucune image n'a joué l'échantillon du départ du coup");
+                    continue;
+                }
+                if (r.InstantApres - r.InstantDuDepart > image + ARRONDI) fautes.Add(nom + " : la première image après le départ vient " + (r.InstantApres - r.InstantDuDepart) + " s après");
+                if (r.GesteApres != AnimationDeLEnnemi.ANNONCE) fautes.Add(nom + " : au départ du coup, le corps joue « " + r.GesteApres + " »");
+                else if (r.AnimationApres < r.Repere - ARRONDI || r.AnimationApres > r.Repere + r.UneImageDeDetente(image) + ARRONDI)
+                    fautes.Add(nom + " : à la première image du départ, l'animation est à " + r.AnimationApres + " s, son repère de coup est à " + r.Repere + " s");
+            }
+            return fautes;
+        }
+
+        // Joue l'ennemi sur son squelette à `cadence` images par seconde jusqu'à `attaques` départs, ou pendant `secondes` au
+        // plus ; rend le relevé de chaque annonce. Une image où l'horloge n'a pas bougé ne change ni le geste, ni l'instant
+        // de l'animation, ni la pose.
+        List<ReleveDuSquelette> JouerLeSquelette(int cadence, int attaques, double secondes)
+        {
+            float dt = 1f / cadence;
+            var releves = new List<ReleveDuSquelette>();
+            Assert.That(corps.Trouver(ennemi.reglages.type, out var g), Is.True);
+            var duType = gestes.CorpsDuType;
+            Assert.That(duType, Is.Not.Null);
+            double duree = duType.Animation(AnimationDeLEnnemi.ANNONCE).length;
+            double dernierInstant = double.NaN;
+            string dernierGeste = null;
+            double derniereAnimation = double.NaN;
+            Quaternion[] dernierePose = null;
+            var dernierEtat = ennemi.Automate.Etat;
+            for (double joue = 0; joue < secondes && releves.Count(x => x.APartir) < attaques; joue += dt)
+            {
+                Image(dt);
+                var pose = SautDePose.LirePose(gestes.Animateur);
+                var animation = gestes.Animation;
+                // La marche suit la distance parcourue, et un changement d'état (décidé sur les secondes de jeu) change le
+                // geste à l'image où il arrive : hors d'eux, l'horloge seule fait avancer la pose.
+                bool memeEtat = ennemi.Automate.Etat == dernierEtat;
+                dernierEtat = ennemi.Automate.Etat;
+                if (Instant == dernierInstant && memeEtat)
+                {
+                    Assert.That(animation.Geste, Is.EqualTo(dernierGeste), "une image sans que l'horloge bouge ni que l'état change change le geste");
+                    if (animation.Geste != AnimationDeLEnnemi.MARCHE)
+                    {
+                        Assert.That(animation.Instant, Is.EqualTo(derniereAnimation), "une image sans que l'horloge bouge change l'instant de l'animation");
+                        Assert.That(SautDePose.Ecart(pose, dernierePose), Is.LessThan(ARRONDI), "une image sans que l'horloge bouge change la pose");
+                    }
+                }
+                dernierInstant = Instant;
+                dernierGeste = animation.Geste;
+                derniereAnimation = animation.Instant;
+                dernierePose = pose;
+                var automate = ennemi.Automate;
+                if (automate.Etat == EtatDeLEnnemi.Annonce || automate.Etat == EtatDeLEnnemi.Recuperation)
+                {
+                    var a = automate.Attaque;
+                    if (!releves.Any(x => x.Frappe == a.Frappe))
+                        releves.Add(new ReleveDuSquelette
+                        {
+                            Frappe = a.Frappe,
+                            InstantDuDebut = a.InstantDuDebut,
+                            InstantDuDepart = a.InstantDuDepart,
+                            Repere = animation.RepereDeLAnnonce,
+                            Duree = duree,
+                            Detente = PoseDuCorps.DureeDesTemps(horloge.Horloge.Carte, a.Frappe, g.tempsDeDetente),
+                        });
+                }
+                foreach (var r in releves) r.Noter(Instant, animation.Geste, animation.Instant);
+            }
+            return releves;
+        }
+
+        static IEnumerable<TestCaseData> ChaqueTypeASqueletteAChaqueCadence()
+        {
+            foreach (var type in TypesASquelette())
+                foreach (var cadence in CADENCES)
+                    yield return new TestCaseData(type, cadence).SetName("Squelette_" + type + "_a_" + cadence + "ips");
+        }
+
+        // Les fautes de la chute des corps à squelette : tué, un ennemi reste à terre jusqu'au dernier temps atteint à
+        // l'image du coup plus `tempsDuCorpsATerre` ; le coup peut tomber à la fin d'un temps, et son corps reste alors
+        // `tempsDuCorpsATerre - 1` temps. Sa chute (l'animation `chute`, jouée à sa vitesse) doit y tenir en entier, au tempo
+        // le plus rapide des morceaux où il se bat ; une ligne par type dont la chute serait coupée.
+        public static List<string> FautesDeLaChute(IEnumerable<(string type, float chute, int tempsDuCorpsATerre)> types, double tempo)
+        {
+            var fautes = new List<string>();
+            double temps = 60.0 / tempo;
+            foreach (var (type, chute, tempsATerre) in types)
+            {
+                double auMoins = (tempsATerre - 1) * temps;
+                if (chute > auMoins + 1e-6)
+                    fautes.Add(type + " : sa chute dure " + chute + " s, son corps peut ne rester que " + auMoins + " s à terre (" + tempsATerre + " temps au tempo " + tempo + ")");
+            }
+            return fautes;
+        }
+
+        // Le corps tué d'un ennemi à squelette joue sa chute en entier avant de disparaître, au tempo des morceaux des deux
+        // lieux (le plus rapide) ; avec un temps à terre de moins, chaque chute serait coupée, et c'est vu.
+        [Test]
+        public void LaChuteDUnCorpsASqueletteTientDansSonTempsATerre()
+        {
+            var catalogue = TroisEnnemisTests.CatalogueLivre();
+            var corps = BancDeLEnnemi.CorpsLivres();
+            var lignes = TypesASquelette().Select(type =>
+            {
+                var corpsDuType = corps.Trouver(type);
+                Assert.That(corpsDuType, Is.Not.Null, "aucun corps livré pour « " + type + " »");
+                var duree = corpsDuType.Durees();
+                Assert.That(duree.ContainsKey(AnimationDeLEnnemi.CHUTE), Is.True, "le corps de « " + type + " » n'a pas de chute");
+                return (type, duree[AnimationDeLEnnemi.CHUTE], catalogue.Trouver(type).tempsDuCorpsATerre);
+            }).ToList();
+            Assert.That(lignes, Is.Not.Empty, "aucun type à squelette : le contrôle ne prouve rien");
+            var orgues = UnityEditor.AssetDatabase.LoadAssetAtPath<ReglagesDuMorceauEnSections>(MorceauDesOrguesTests.CHEMIN);
+            Assert.That(orgues, Is.Not.Null, "le morceau des Orgues n'est pas à " + MorceauDesOrguesTests.CHEMIN);
+            double tempo = Math.Max(HorlogeDuMorceauTests.ReglagesLivres().tempo, orgues.tempo);
+            var fautes = FautesDeLaChute(lignes, tempo);
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+
+            var unDeMoins = lignes.Select(l => (l.type, l.Item2, l.Item3 - 1)).ToList();
+            Assert.That(FautesDeLaChute(unDeMoins, tempo), Has.Count.EqualTo(lignes.Count), "avec un temps à terre de moins, une chute tient encore : le contrôle ne prouve rien");
+        }
+
+        [Test]
+        public void LesTypesASqueletteSontDuCatalogue()
+        {
+            var types = TypesASquelette();
+            Assert.That(types, Is.Not.Empty, "les réglages des modèles ne nomment aucun type d'ennemi : les tests du squelette ne prouvent rien");
+            var catalogue = TroisEnnemisTests.CatalogueLivre();
+            foreach (var type in types) Assert.That(catalogue.Trouver(type), Is.Not.Null, "« " + type + " » n'est pas un type du catalogue des ennemis");
+            Assert.That(catalogue.corpsDesEnnemis, Is.Not.Null, "le catalogue ne donne pas les corps des ennemis à ses ennemis");
+            Assert.That(catalogue.modeles, Is.Not.Null, "le catalogue ne donne pas les réglages des modèles à ses ennemis");
+        }
+
+        [TestCaseSource(nameof(ChaqueTypeASqueletteAChaqueCadence))]
+        public void LAnnonceDuSqueletteEstASonRepereAuDepartDuCoup(string type, int cadence)
+        {
+            Monter(type, false, squelette: true);
+            var releves = JouerLeSquelette(cadence, ATTAQUES, SECONDES_MAX);
+            Assert.That(releves.Count(r => r.APartir), Is.GreaterThanOrEqualTo(ATTAQUES), type + " n'a pas frappé " + ATTAQUES + " fois");
+            var partis = releves.Where(r => r.APartir).ToList();
+            var fautes = FautesDuSquelette(partis, DureeDUneImage(cadence));
+            Assert.That(fautes, Is.Empty, type + " à " + cadence + " images par seconde :\n" + string.Join("\n", fautes));
+
+            // Un lecteur en retard d'une image poserait, à la première image du départ, la pose de l'image d'avant.
+            foreach (var r in partis)
+            {
+                var enRetard = new ReleveDuSquelette
+                {
+                    Frappe = r.Frappe, InstantDuDebut = r.InstantDuDebut, InstantDuDepart = r.InstantDuDepart, Repere = r.Repere, Duree = r.Duree, Detente = r.Detente,
+                    InstantAuMilieu = r.InstantAuMilieu, AnimationAuMilieu = r.AnimationAuMilieu, DistanceAuMilieu = r.DistanceAuMilieu,
+                    InstantApres = r.InstantApres, AnimationApres = r.AnimationAvant, GesteApres = r.GesteApres,
+                };
+                Assert.That(FautesDuSquelette(new[] { enRetard }, DureeDUneImage(cadence)), Has.Some.Contains("première image du départ"),
+                    type + " : un lecteur en retard d'une image n'est pas vu");
+            }
+        }
+
+        [Test]
+        public void UnEnnemiASqueletteQuiNAttaquePasDonneUnReleveVideQuiEchoue([ValueSource(nameof(TypesASquelette))] string type)
+        {
+            // Loin du héros et jamais éveillé, il attend à sa place : aucune annonce.
+            Monter(type, false, 30, false, true);
+            var releves = JouerLeSquelette(CADENCES[0], ATTAQUES, 3);
+            Assert.That(releves, Is.Empty, type + " qui attend a annoncé une attaque");
+            Assert.That(FautesDuSquelette(releves, DureeDUneImage(CADENCES[0])), Has.Some.Contains("aucune annonce"));
+            Assert.That(FautesDuSquelette(null, DureeDUneImage(CADENCES[0])), Has.Some.Contains("aucune annonce"));
+            Assert.That(gestes.Animation.Geste, Is.EqualTo(AnimationDeLEnnemi.REPOS), type + " qui attend ne joue pas son repos");
+        }
+
+        [Test]
+        public void LEnnemiASqueletteEtourdiJoueSonEtourdissement([ValueSource(nameof(TypesASquelette))] string type)
+        {
+            Monter(type, false, 20, false, true);
+            Image(1f / CADENCES[1]);
+            ennemi.Automate.Etourdir(horloge.Horloge, horloge.EchantillonsJoues);
+            Assert.That(ennemi.Automate.Etat, Is.EqualTo(EtatDeLEnnemi.Etourdi), "l'ennemi n'est pas étourdi : le test ne prouve rien");
+            float ecart = 0;
+            while (ennemi.Automate.Etat == EtatDeLEnnemi.Etourdi)
+            {
+                Image(1f / CADENCES[1]);
+                if (ennemi.Automate.Etat == EtatDeLEnnemi.Etourdi)
+                    Assert.That(gestes.Animation.Geste, Is.EqualTo(AnimationDeLEnnemi.ETOURDI), type + " étourdi ne joue pas son étourdissement");
+                ecart = Mathf.Max(ecart, gestes.Ecart);
+                Assert.That(Instant, Is.LessThan(SECONDES_MAX), "l'étourdissement ne finit jamais");
+            }
+            Assert.That(ecart, Is.GreaterThan(ECARTE_M), type + " étourdi : ses os ne bougent pas");
         }
 
         // Le boss du jeu, dans le harnais du boss en scène : son cercle, son morceau, son combat que le cœur mène.

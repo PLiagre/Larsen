@@ -35,6 +35,7 @@ namespace Larsen.Tests
         const string TITRE_DU_SAUT = "### Le saut de pose";
         const string TITRE_DES_GESTES = "### Les gestes d'un héros";
         const string TITRE_DU_SQUELETTE = "### Le héros sur son squelette";
+        const string TITRE_DES_ENNEMIS = "### Les ennemis sur leur squelette";
         // La case du tableau des gestes où le calage ne dit rien.
         const string VIDE_DU_TABLEAU = "—";
 
@@ -438,16 +439,29 @@ namespace Larsen.Tests
             return sousSection;
         }
 
-        // Les lignes des deux tableaux des réglages des modèles, « Le saut de pose » puis « Le héros sur son squelette » ;
-        // un champ écrit dans les deux est refusé.
-        static Dictionary<string, string> TableauxDesReglages(string saut, string squelette)
+        // Le texte de la sous-section « Les ennemis sur leur squelette » de « Les modèles ».
+        static string TexteDesEnnemis()
+        {
+            string chemin = Path.Combine(Application.dataPath, "..", "..", "docs", "REGLES.md");
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = ReglesDuHerosTests.Section(File.ReadAllText(chemin), TITRE_DE_LA_SECTION);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DE_LA_SECTION + " »");
+            string sousSection = ReglesDuHerosTests.SousSection(section, TITRE_DES_ENNEMIS);
+            Assert.That(sousSection, Is.Not.Null, "la section « " + TITRE_DE_LA_SECTION + " » n'a pas de sous-section « " + TITRE_DES_ENNEMIS + " »");
+            return sousSection;
+        }
+
+        // Les lignes des tableaux des réglages des modèles, « Le saut de pose », « Le héros sur son squelette » puis « Les
+        // ennemis sur leur squelette » ; un champ écrit dans deux tableaux est refusé.
+        static Dictionary<string, string> TableauxDesReglages(string saut, string squelette, string ennemis)
         {
             var tableau = new Dictionary<string, string>(ReglesDuHerosTests.Tableau(saut));
-            foreach (var ligne in ReglesDuHerosTests.Tableau(squelette))
-            {
-                if (tableau.ContainsKey(ligne.Key)) throw new FormatException("le champ `" + ligne.Key + "` est écrit dans les deux tableaux");
-                tableau.Add(ligne.Key, ligne.Value);
-            }
+            foreach (var texte in new[] { squelette, ennemis })
+                foreach (var ligne in ReglesDuHerosTests.Tableau(texte))
+                {
+                    if (tableau.ContainsKey(ligne.Key)) throw new FormatException("le champ `" + ligne.Key + "` est écrit dans deux tableaux");
+                    tableau.Add(ligne.Key, ligne.Value);
+                }
             return tableau;
         }
 
@@ -458,11 +472,13 @@ namespace Larsen.Tests
         {
             string saut = TexteDuSaut();
             string squelette = TexteDuSquelette();
+            string ennemis = TexteDesEnnemis();
             Assert.That(ReglesDuHerosTests.Tableau(saut), Is.Not.Empty, "aucune ligne de tableau dans « Le saut de pose » : le contrôle ne prouve rien");
             Assert.That(ReglesDuHerosTests.Tableau(squelette), Is.Not.Empty, "aucune ligne de tableau dans « Le héros sur son squelette » : le contrôle ne prouve rien");
+            Assert.That(ReglesDuHerosTests.Tableau(ennemis), Is.Not.Empty, "aucune ligne de tableau dans « Les ennemis sur leur squelette » : le contrôle ne prouve rien");
             var champs = ChampsChiffres(ReglagesLivres());
-            Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "margeDuSautDePose", "imagesParSecondeDeLaMesure", "fonduVersUnGeste", "fonduVersLeRepos", "margeDuFondu" }));
-            var fautes = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, squelette), champs);
+            Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "margeDuSautDePose", "imagesParSecondeDeLaMesure", "fonduVersUnGeste", "fonduVersLeRepos", "margeDuFondu", "fonduDUnEnnemiVersUnGeste", "fonduDUnEnnemiVersUneBoucle" }));
+            var fautes = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, squelette, ennemis), champs);
             Assert.That(fautes, Is.Empty, "les tableaux de docs/REGLES.md disent autre chose que l'asset :\n" + string.Join("\n", fautes));
 
             string Changer(string texte, string champ, string ligne) =>
@@ -470,20 +486,26 @@ namespace Larsen.Tests
 
             string autreSaut = Changer(saut, "margeDuSautDePose", "| marge | `margeDuSautDePose` | 2 |");
             Assert.That(autreSaut, Is.Not.EqualTo(saut), "le texte n'a pas changé : l'essai ne prouve rien");
-            var fautesDuSaut = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(autreSaut, squelette), champs);
+            var fautesDuSaut = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(autreSaut, squelette, ennemis), champs);
             Assert.That(fautesDuSaut, Has.Count.EqualTo(1), string.Join("\n", fautesDuSaut));
             Assert.That(fautesDuSaut[0], Does.StartWith("margeDuSautDePose :"));
 
             string autreSquelette = Changer(squelette, "fonduVersUnGeste", "| fondu vers un geste | `fonduVersUnGeste` | 0,05 s |");
             Assert.That(autreSquelette, Is.Not.EqualTo(squelette), "le texte n'a pas changé : l'essai ne prouve rien");
-            var fautesDuSquelette = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, autreSquelette), champs);
+            var fautesDuSquelette = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, autreSquelette, ennemis), champs);
             Assert.That(fautesDuSquelette, Has.Count.EqualTo(1), string.Join("\n", fautesDuSquelette));
             Assert.That(fautesDuSquelette[0], Does.StartWith("fonduVersUnGeste :"));
 
             string sansMarge = string.Join("\n", squelette.Split('\n').Where(l => !(l.StartsWith("|") && l.Contains("`margeDuFondu`"))));
-            var fautesSansMarge = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, sansMarge), champs);
+            var fautesSansMarge = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, sansMarge, ennemis), champs);
             Assert.That(fautesSansMarge, Has.Count.EqualTo(1), string.Join("\n", fautesSansMarge));
             Assert.That(fautesSansMarge[0], Does.StartWith("margeDuFondu :"));
+
+            string autresEnnemis = Changer(ennemis, "fonduDUnEnnemiVersUneBoucle", "| fondu d'un ennemi vers une boucle | `fonduDUnEnnemiVersUneBoucle` | 0,3 s |");
+            Assert.That(autresEnnemis, Is.Not.EqualTo(ennemis), "le texte n'a pas changé : l'essai ne prouve rien");
+            var fautesDesEnnemis = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, squelette, autresEnnemis), champs);
+            Assert.That(fautesDesEnnemis, Has.Count.EqualTo(1), string.Join("\n", fautesDesEnnemis));
+            Assert.That(fautesDesEnnemis[0], Does.StartWith("fonduDUnEnnemiVersUneBoucle :"));
         }
 
         // Un fondu nul ou négatif, une marge du fondu sous 1 sont dits, chacun par son champ.
@@ -497,8 +519,12 @@ namespace Larsen.Tests
                 faux.fonduVersUnGeste = 0;
                 faux.fonduVersLeRepos = -0.1f;
                 faux.margeDuFondu = 0.9f;
+                faux.fonduDUnEnnemiVersUnGeste = 0;
+                faux.fonduDUnEnnemiVersUneBoucle = -0.1f;
                 var fautes = faux.Fautes();
-                Assert.That(fautes, Has.Count.EqualTo(3), string.Join("\n", fautes));
+                Assert.That(fautes, Has.Count.EqualTo(5), string.Join("\n", fautes));
+                Assert.That(fautes, Has.Some.StartsWith("fonduDUnEnnemiVersUnGeste :"));
+                Assert.That(fautes, Has.Some.StartsWith("fonduDUnEnnemiVersUneBoucle :"));
                 Assert.That(fautes, Has.Some.StartsWith("fonduVersUnGeste :"));
                 Assert.That(fautes, Has.Some.StartsWith("fonduVersLeRepos :"));
                 Assert.That(fautes, Has.Some.StartsWith("margeDuFondu :"));

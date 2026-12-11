@@ -6,9 +6,23 @@ using UnityEngine.Playables;
 
 namespace Larsen
 {
-    // Le lecteur du héros sur son squelette : il pose ce que l'animation du héros (`AnimationDuHeros`) rend, et rien
-    // d'autre. Son graphe est en mise à jour manuelle, comme celui de `LecteurDuModele` : il ne lit aucune horloge, et
-    // chaque pose est l'évaluation des animations aux instants donnés.
+    // Ce qu'une animation sur un squelette rend au lecteur à chaque image : les places à poser (un geste, l'instant de son
+    // animation, son poids ; leurs poids font 1), et la couche du coup reçu par-dessus. L'animation du héros
+    // (`AnimationDuHeros`) et celle d'un ennemi (`AnimationDeLEnnemi`) la rendent.
+    public interface IAnimationDuSquelette
+    {
+        IReadOnlyList<AnimationDuHeros.Place> Places { get; }
+        // La couche du coup reçu : son poids (0 quand il ne joue pas), l'instant de son animation, l'instant figé de celui
+        // qu'il remplace et la part de ce dernier dans la couche.
+        float PoidsDuCoupRecu { get; }
+        double InstantDuCoupRecu { get; }
+        double InstantDuCoupRecuRemplace { get; }
+        float PartDuCoupRecuRemplace { get; }
+    }
+
+    // Le lecteur d'un corps à squelette, celui du héros comme celui d'un ennemi : il pose ce que son animation
+    // (`IAnimationDuSquelette`) rend, et rien d'autre. Son graphe est en mise à jour manuelle, comme celui de
+    // `LecteurDuModele` : il ne lit aucune horloge, et chaque pose est l'évaluation des animations aux instants donnés.
     //   - Chaque entrée (les places : le geste en cours et les places figées d'un fondu, `AnimationDuHeros.PLACES_MAX` au
     //     plus ; puis le coup reçu par-dessus et celui qu'il remplace) est lue seule, à son instant : la rotation locale de
     //     chaque os humain, et la place du bassin.
@@ -18,7 +32,7 @@ namespace Larsen
     //     même côté, ferait partir de travers le corps d'une animation qui a fait un tour entier sur elle-même.
     //   - La racine ne bouge pas : l'animation pose le corps, elle ne le déplace pas.
     //   - `Dispose` détruit le graphe ; un lecteur détruit refuse de poser.
-    public sealed class LecteurDuHeros : IDisposable
+    public sealed class LecteurDuSquelette : IDisposable
     {
         // Les entrées : les places, puis le coup reçu et celui qu'il remplace.
         const int COUP_RECU = AnimationDuHeros.PLACES_MAX;
@@ -39,7 +53,7 @@ namespace Larsen
         readonly Vector3[] bassins = new Vector3[ENTREES];
         bool detruit;
 
-        public LecteurDuHeros(Animator animateur, IReadOnlyDictionary<string, AnimationClip> animations)
+        public LecteurDuSquelette(Animator animateur, IReadOnlyDictionary<string, AnimationClip> animations)
         {
             if (animateur == null) throw new ArgumentNullException(nameof(animateur));
             if (!animateur.isHuman) throw new ArgumentException("le corps n'a pas d'avatar humanoïde", nameof(animateur));
@@ -58,7 +72,7 @@ namespace Larsen
             bassin = animateur.GetBoneTransform(HumanBodyBones.Hips);
             for (int i = 0; i < ENTREES; i++) rotations[i] = new Quaternion[os.Length];
 
-            graphe = PlayableGraph.Create("Lecteur du héros " + animateur.name);
+            graphe = PlayableGraph.Create("Lecteur du squelette " + animateur.name);
             graphe.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             lecture = AnimationMixerPlayable.Create(graphe, ENTREES);
             var sortie = AnimationPlayableOutput.Create(graphe, "Pose", animateur);
@@ -87,9 +101,9 @@ namespace Larsen
         }
 
         // Pose le squelette d'après `animation` : ses places, puis le coup reçu par-dessus.
-        public void Poser(AnimationDuHeros animation)
+        public void Poser(IAnimationDuSquelette animation)
         {
-            if (detruit) throw new ObjectDisposedException(nameof(LecteurDuHeros));
+            if (detruit) throw new ObjectDisposedException(nameof(LecteurDuSquelette));
             if (animation == null) throw new ArgumentNullException(nameof(animation));
             for (int k = 0; k < ENTREES; k++) poids[k] = 0;
 

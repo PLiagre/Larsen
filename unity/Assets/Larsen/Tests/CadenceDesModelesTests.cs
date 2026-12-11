@@ -16,6 +16,8 @@ namespace Larsen.Tests
     //     sous le seuil échouent ; des images tenues passent ;
     //   - le jugement des gestes que le héros joue pendant la mesure : aucun geste, un seul nom distinct, ou le repos seul
     //     échouent ; le nombre exigé de noms distincts passe.
+    //   - les ennemis de la mesure sont des types du catalogue livré qui ont un corps à squelette, et leurs gestes se jugent
+    //     comme ceux du héros : la marche seule échoue, la marche et l'annonce passent.
     public class CadenceDesModelesTests
     {
         const int SALLES_DE_LA_RUN = 12;
@@ -138,6 +140,24 @@ namespace Larsen.Tests
 
             var tenu = Images(99, 1.0 / 90).Concat(Images(1, 1.0 / 30)).ToList();
             Assert.That(MesureDeLaCadence.Juger(tenu, r.imagesParSecondeAuMoins, r.partDesImagesTenues).Tenu, Is.True, "99 images sur 100 ne passent pas");
+        }
+
+        [Test]
+        public void LesEnnemisDeLaMesureOntUnCorpsASquelette()
+        {
+            var catalogue = AssetDatabase.LoadAssetAtPath<CatalogueDesEnnemis>(MesureDeLaCadence.CATALOGUE_LIVRE);
+            Assert.That(catalogue, Is.Not.Null, "le catalogue des ennemis n'est pas à " + MesureDeLaCadence.CATALOGUE_LIVRE);
+            var types = MesureDeLaCadence.TypesASquelette(catalogue);
+            Assert.That(types, Is.EqualTo(catalogue.corpsDesEnnemis.types.Select(t => t.type)), "la mesure ne fabrique pas les types qui ont un corps à squelette");
+            Assert.That(types, Is.Not.Empty, "aucun type à squelette : la mesure ne prouverait rien");
+            Assert.That(MesureDeLaCadence.TypesASquelette(null), Is.Empty);
+        }
+
+        [Test]
+        public void LesGestesDesEnnemisSeJugentCommeCeuxDuHeros()
+        {
+            Assert.That(MesureDeLaCadence.JugerLesGestes(new[] { AnimationDeLEnnemi.REPOS, AnimationDeLEnnemi.MARCHE }, "les ennemis"), Has.Some.StartsWith("les ennemis : seulement 1 geste"));
+            Assert.That(MesureDeLaCadence.JugerLesGestes(new[] { AnimationDeLEnnemi.MARCHE, AnimationDeLEnnemi.ANNONCE }, "les ennemis"), Is.Empty);
         }
     }
 }

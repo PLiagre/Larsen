@@ -18,7 +18,8 @@ namespace Larsen.Captures
     //     continue de se remplir, aucun coup n'est résolu.
     //   - « 3-corps-et-vague-suivante » : la salle de la scène joue un fichier de deux vagues écrit ici. Le seul ennemi de
     //     la première vague est abattu d'un coup fort : son corps glisse puis reste à terre, visible, intouchable, sa pose
-    //     de chute prise ; la seconde vague est entrée, ses ennemis restants à zéro, et se voit avec le corps.
+    //     de chute prise (sur son squelette, sa chute jouée en entier) ; la seconde vague est entrée, ses ennemis restants
+    //     à zéro, et se voit avec le corps.
     // L'horloge audio est figée là où le scénario la pose, et le temps du jeu est arrêté : les zones et les poses, qui ne
     // lisent que l'horloge, ne dépendent pas de la cadence de la capture. Le déplacement d'un coup se compte en secondes de
     // jeu : le scénario fait avancer l'ennemi à la main, par pas fixes, sans toucher à l'horloge audio, pour que la
@@ -29,25 +30,25 @@ namespace Larsen.Captures
         const string CHEMIN_DU_CATALOGUE = "Assets/Larsen/Ennemis/CatalogueDesEnnemis.asset";
         const string TYPE_DU_PILLARD = "contact";
         const string TYPE_DU_PORTE_BOUCLIER = "lourd";
-        const int IMAGES_DE_POSE = 10;
+        internal const int IMAGES_DE_POSE = 10;
         const int FREQUENCE = 48000;
         // Le temps du morceau au milieu duquel l'ennemi décide son attaque.
-        const int TEMPS_DE_LA_DECISION = 8;
+        internal const int TEMPS_DE_LA_DECISION = 8;
         // Un ennemi de mêlée se pose à cette part de sa portée de déclenchement.
-        const float PART_DE_LA_PORTEE = 0.8f;
+        internal const float PART_DE_LA_PORTEE = 0.8f;
         // Les points de vie que le coup du héros retire quand il ne doit pas abattre l'ennemi.
-        const float DEGATS_D_UN_COUP = 1f;
+        internal const float DEGATS_D_UN_COUP = 1f;
         // Le pas, en secondes de jeu, dont le scénario fait avancer un ennemi qui glisse, et le nombre de pas au-delà duquel
         // le déplacement est tenu pour sans fin.
-        const float PAS_DU_JEU_S = 0.02f;
+        internal const float PAS_DU_JEU_S = 0.02f;
         const int PAS_MAXIMAL = 200;
         // m : l'écart toléré entre le déplacement fait et celui que les réglages promettent.
         const float TOLERANCE_DU_DEPLACEMENT_M = 0.05f;
         // m : la pose de chute a quitté le repos quand le point de l'enveloppe qui bouge le plus s'est éloigné de cela.
-        const float ECART_MINIMAL_DE_LA_POSE_M = 0.05f;
+        internal const float ECART_MINIMAL_DE_LA_POSE_M = 0.05f;
         // temps : l'horloge va jusqu'à la fin de la chute, plus cette marge ; elle ne doit pas atteindre le relevé ni le
         // retrait du corps.
-        const double MARGE_DE_LA_CHUTE = 0.25;
+        internal const double MARGE_DE_LA_CHUTE = 0.25;
         // Le porte-bouclier recule en annonce : avant le coup, la zone est à cette part de son remplissage, et après le
         // recul à celle-ci.
         const double PART_AVANT_LE_COUP = 0.3;
@@ -71,13 +72,16 @@ namespace Larsen.Captures
 
         // L'horloge audio que le scénario pose où il veut : le morceau part dessus, muet, et le temps `temps` du morceau
         // est l'instant où elle le met.
-        sealed class HorlogeFigee : ISourceAudio
+        internal sealed class HorlogeFigee : ISourceAudio
         {
             readonly HorlogeDuMorceau horloge;
             readonly double duree;
 
             public double TempsDsp { get; set; }
             public int Frequence => FREQUENCE;
+
+            // La durée d'un temps du morceau, en secondes.
+            public double DureeDUnTemps => duree;
 
             public HorlogeFigee(HorlogeDuMorceau horloge)
             {
@@ -98,7 +102,7 @@ namespace Larsen.Captures
 
         static readonly List<ControleDeLEnnemi> fabriques = new List<ControleDeLEnnemi>();
 
-        static CatalogueDesEnnemis Catalogue()
+        internal static CatalogueDesEnnemis Catalogue()
         {
             var catalogue = AssetDatabase.LoadAssetAtPath<CatalogueDesEnnemis>(CHEMIN_DU_CATALOGUE);
             if (catalogue == null) throw new InvalidOperationException("le catalogue des ennemis n'est pas à " + CHEMIN_DU_CATALOGUE);
@@ -107,8 +111,11 @@ namespace Larsen.Captures
             return catalogue;
         }
 
+        // Compte `ennemi` parmi ceux que le prochain rangement retire.
+        internal static void AjouterAuxFabriques(ControleDeLEnnemi ennemi) => fabriques.Add(ennemi);
+
         // Range les ennemis qu'un scénario précédent a fabriqués.
-        static void Ranger()
+        internal static void Ranger()
         {
             ScenarioEnnemi.MettreLEnnemiDeCote();
             foreach (var ennemi in fabriques)
@@ -288,8 +295,11 @@ namespace Larsen.Captures
             var aDroite = new[] { corps, chezLeSecond };
             var dansLaPhoto = new[] { controle.transform.position };
             Cadrer(camera, controle, (corps + chezLeSecond) / 2f, aDroite, dansLaPhoto);
-            // L'horloge avance de la chute entière, et reste avant le retrait du corps.
-            temps.Aller(ouverture + 0.5 + gestes.Reglages.tempsDeLaChuteDeLEnnemi + MARGE_DE_LA_CHUTE);
+            // L'horloge avance de la chute entière (celle de son animation sur son squelette, celle de sa pose sinon), et
+            // reste avant le retrait du corps.
+            double dureeDeLaChute = gestes.MeneUnSquelette ? gestes.CorpsDuType.Durees()[AnimationDeLEnnemi.CHUTE] : 0;
+            double chute = gestes.MeneUnSquelette ? dureeDeLaChute / temps.DureeDUnTemps : gestes.Reglages.tempsDeLaChuteDeLEnnemi;
+            temps.Aller(ouverture + 0.5 + chute + MARGE_DE_LA_CHUTE);
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
 
@@ -302,6 +312,9 @@ namespace Larsen.Captures
             Exiger(rendus.Length > 0 && rendus.All(r => r.enabled), "le corps du pillard ne se voit pas : " + rendus.Count(r => r.enabled) + " rendu(s) allumé(s) sur " + rendus.Length);
             Exiger(!premier.Zone.Visible, "la zone du pillard tombé se voit");
             Exiger(gestes.Ecart > ECART_MINIMAL_DE_LA_POSE_M, "la pose de chute du corps n'a pas quitté le repos : écart de " + gestes.Ecart + " m");
+            if (gestes.MeneUnSquelette)
+                Exiger(gestes.Animation.Geste == AnimationDeLEnnemi.CHUTE && gestes.Animation.Instant >= dureeDeLaChute,
+                    "le corps du pillard n'a pas joué sa chute en entier : « " + gestes.Animation.Geste + " » à " + gestes.Animation.Instant + " s, pour " + dureeDeLaChute + " s");
             Exiger(salle.VaguesParties == 2 && salle.EnnemisVivants == 1 && salle.Ennemis[0] == second, "la seconde vague n'est pas restée seule en vie");
             Exiger(second.Automate.Etat == EtatDeLEnnemi.Approche, "le porte-bouclier de la seconde vague n'approche pas : " + second.Automate.Etat);
             Exiger(second.CoupsResolus == 0 && premier.CoupsResolus == 0, "un coup a frappé pendant la pose");
@@ -310,7 +323,7 @@ namespace Larsen.Captures
 
         // Fabrique un ennemi du type `type`, éveillé, à sa portée de déclenchement du héros : à `droite` de lui, tourné vers
         // lui.
-        static ControleDeLEnnemi PoserAPortee(CatalogueDesEnnemis catalogue, string type, ControleDuHeros controle, HorlogeDuMorceau horloge, Vector3 droite)
+        internal static ControleDeLEnnemi PoserAPortee(CatalogueDesEnnemis catalogue, string type, ControleDuHeros controle, HorlogeDuMorceau horloge, Vector3 droite)
         {
             var reglages = catalogue.Trouver(type);
             Exiger(reglages != null, "le catalogue ne connaît pas le type « " + type + " »");
@@ -324,7 +337,7 @@ namespace Larsen.Captures
 
         // Le héros frappe `ennemi` d'un coup fort de `degats` points ; rend le sens du coup, au sol, du héros vers lui. Le
         // coup doit le mettre en mouvement.
-        static Vector2 Frapper(ControleDuHeros controle, ControleDeLEnnemi ennemi, float degats)
+        internal static Vector2 Frapper(ControleDuHeros controle, ControleDeLEnnemi ennemi, float degats)
         {
             var vers = Horizontal(ennemi.transform.position - controle.transform.position);
             Exiger(vers != Vector3.zero, "le héros et l'ennemi sont au même point : le coup n'a pas de sens");
@@ -337,7 +350,7 @@ namespace Larsen.Captures
 
         // Fait avancer `ennemi` à la main, par pas fixes de jeu, jusqu'à la fin du déplacement que le coup lui a donné ; l'horloge
         // audio ne bouge pas. Il doit s'être déplacé de `attendu` mètres, dans le sens du coup, à partir de `depuis`.
-        static void Glisser(ControleDeLEnnemi ennemi, Vector3 depuis, Vector2 sens, float attendu, string nom)
+        internal static void Glisser(ControleDeLEnnemi ennemi, Vector3 depuis, Vector2 sens, float attendu, string nom)
         {
             for (int pas = 0; ennemi.Automate.Repousse; pas++)
             {
@@ -349,7 +362,7 @@ namespace Larsen.Captures
             Exiger(Vector3.Dot(fait.normalized, new Vector3(sens.x, 0, sens.y)) > 0.99f, nom + " ne s'est pas déplacé dans le sens du coup : " + fait);
         }
 
-        static GestesDeLEnnemi GestesDe(ControleDeLEnnemi ennemi)
+        internal static GestesDeLEnnemi GestesDe(ControleDeLEnnemi ennemi)
         {
             var gestes = ennemi.GetComponent<GestesDeLEnnemi>();
             Exiger(gestes != null && gestes.Reglages != null, "l'ennemi " + ennemi.reglages.type + " n'a pas de gestes, ou les réglages des corps manquent");
@@ -357,7 +370,7 @@ namespace Larsen.Captures
         }
 
         // Déplace l'ennemi au sol en `ou`, sans toucher à ce qu'il est : éveillé, il le reste.
-        static void Deplacer(ControleDeLEnnemi ennemi, Vector3 ou)
+        internal static void Deplacer(ControleDeLEnnemi ennemi, Vector3 ou)
         {
             ennemi.CorpsDeLEnnemi.enabled = false;
             ennemi.transform.position = new Vector3(ou.x, ennemi.transform.position.y, ou.z);
@@ -367,7 +380,7 @@ namespace Larsen.Captures
         // Place la caméra, qui garde sa rotation de la scène, pour que le milieu de `centre` tombe à `X_DU_CENTRE` de la
         // photo et que tout se voie : chaque point de `adroite` à droite du panneau des commandes, chaque point de
         // `dansLaPhoto` dans la photo. Elle recule d'un pas à la fois jusqu'à y arriver.
-        static void Cadrer(Camera camera, ControleDuHeros controle, Vector3 centre, Vector3[] adroite, Vector3[] dansLaPhoto)
+        internal static void Cadrer(Camera camera, ControleDuHeros controle, Vector3 centre, Vector3[] adroite, Vector3[] dansLaPhoto)
         {
             var droite = DroiteDeLaCamera(camera);
             string faute = "aucun recul essayé";
@@ -383,7 +396,7 @@ namespace Larsen.Captures
             throw new InvalidOperationException("aucun recul de la caméra ne cadre la scène : " + faute);
         }
 
-        static void VerifierLeCadre(Camera camera, ControleDuHeros controle, Vector3[] adroite, Vector3[] dansLaPhoto)
+        internal static void VerifierLeCadre(Camera camera, ControleDuHeros controle, Vector3[] adroite, Vector3[] dansLaPhoto)
         {
             var faute = FauteDuCadre(camera, controle, adroite, dansLaPhoto);
             Exiger(faute == null, "la photo ne cadre plus la scène : " + faute);
@@ -416,18 +429,18 @@ namespace Larsen.Captures
         }
 
         // La droite et le haut de la photo, posés au sol : les axes de la caméra, de longueur 1.
-        static Vector3 DroiteDeLaCamera(Camera camera) => Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
+        internal static Vector3 DroiteDeLaCamera(Camera camera) => Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
 
-        static Vector3 HautDeLaCamera(Camera camera) => Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized;
+        internal static Vector3 HautDeLaCamera(Camera camera) => Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized;
 
-        static Vector3 Horizontal(Vector3 v) => new Vector3(v.x, 0, v.z);
+        internal static Vector3 Horizontal(Vector3 v) => new Vector3(v.x, 0, v.z);
 
-        static void Exiger(bool condition, string message)
+        internal static void Exiger(bool condition, string message)
         {
             if (!condition) throw new InvalidOperationException(message);
         }
 
-        static T Retrouver<T>() where T : Object
+        internal static T Retrouver<T>() where T : Object
         {
             var trouve = Object.FindFirstObjectByType<T>();
             if (trouve == null) throw new InvalidOperationException("la scène n'a pas de " + typeof(T).Name);
