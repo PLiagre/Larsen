@@ -375,6 +375,21 @@
       "outil": "synthese"
     },
     {
+      "id": "sfx-ui-clic-pierre",
+      "categorie": "son",
+      "slot": "sfx:ui_clic",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/interface/sfx-ui-clic-pierre.wav",
+        "unity/Assets/Larsen/Assets/son/interface/sfx-ui-clic-pierre_v2.wav",
+        "unity/Assets/Larsen/Assets/son/interface/sfx-ui-clic-pierre_v3.wav",
+        "unity/Assets/Larsen/Assets/son/interface/sfx-ui-clic-pierre_v4.wav"
+      ],
+      "recette": "assets/recettes/sfx-ui-clic-pierre",
+      "outil": "synthese"
+    },
+    {
       "id": "sfx-ultime",
       "categorie": "son",
       "slot": "sfx:ultime",
