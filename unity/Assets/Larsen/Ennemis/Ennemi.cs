@@ -60,17 +60,15 @@ namespace Larsen
     // Sans horloge, rien de ce qui se compte en temps ne s'écoule. Tous les chiffres viennent du réglage.
     public sealed class Ennemi
     {
-        // m : la précision du déplacement d'un coup ; ce n'est pas un réglage du jeu, c'est l'arrondi des flottants.
-        const float RESTE_NEGLIGEABLE = 1e-4f;
-
         readonly ReglagesDeLEnnemi reglage;
         // L'instant du morceau où la récupération, l'étourdissement, la chute ou le temps à terre finit.
         double finDeLEtat;
         // Le déplacement d'encaissement en cours : sa direction au sol, de longueur 1, son pas en mètres par seconde de
-        // jeu, et la distance qui lui reste.
+        // jeu, la distance et les secondes de jeu qui lui restent.
         Vector2 sensDuDeplacement;
         float vitesseDuDeplacement;
         float resteDuDeplacement;
+        float tempsDuDeplacement;
 
         public EtatDeLEnnemi Etat { get; private set; } = EtatDeLEnnemi.Attente;
         // Faux tant qu'il attend à sa place.
@@ -88,7 +86,7 @@ namespace Larsen
         public bool TirParti { get; private set; }
         public float PartDuTir { get; private set; }
         // Vrai tant qu'un coup le déplace.
-        public bool Repousse => resteDuDeplacement > 0;
+        public bool Repousse => tempsDuDeplacement > 0;
         // L'instant du morceau où son corps tombé est retiré ; moins l'infini sans morceau qui joue à sa chute.
         public double InstantDuCorpsRetire { get; private set; } = double.NegativeInfinity;
 
@@ -136,16 +134,18 @@ namespace Larsen
             var resolue = default(AttaqueDeLEnnemi);
             double instant = horloge != null ? horloge.Instant(echantillons) : double.NegativeInfinity;
             if (Etat == EtatDeLEnnemi.Attente && !suspendu && Vector2.Distance(heros, ici) < reglage.porteeDEveil) Eveiller();
-            // Le pas qui finit le déplacement d'un coup lui appartient en entier : la marche reprend au pas suivant.
+            // Le pas qui finit le déplacement d'un coup lui appartient en entier : la marche reprend au pas suivant. Le
+            // déplacement finit avec sa durée, au pas qui l'atteint, et fait alors tout ce qui lui reste de distance : la
+            // somme de ses pas est sa distance, quels que soient les arrondis.
             bool repousse = Repousse;
             var encaisse = Vector2.zero;
             if (repousse)
             {
-                float pasDuCoup = Mathf.Min(vitesseDuDeplacement * dt, resteDuDeplacement);
-                // Un reste plus court qu'un dixième de millimètre, laissé par l'arrondi des pas, finit dans ce pas-ci.
-                if (resteDuDeplacement - pasDuCoup < RESTE_NEGLIGEABLE) pasDuCoup = resteDuDeplacement;
+                bool dernier = dt >= tempsDuDeplacement;
+                float pasDuCoup = dernier ? resteDuDeplacement : Mathf.Min(vitesseDuDeplacement * dt, resteDuDeplacement);
                 encaisse = sensDuDeplacement * pasDuCoup;
                 resteDuDeplacement -= pasDuCoup;
+                tempsDuDeplacement = dernier ? 0 : tempsDuDeplacement - dt;
             }
             switch (Etat)
             {
@@ -195,7 +195,7 @@ namespace Larsen
                     {
                         PointsDeVie = VieDeDepart;
                         Etat = EtatDeLEnnemi.Approche;
-                        resteDuDeplacement = 0;
+                        Arreter();
                         revenu = true;
                     }
                     break;
@@ -241,7 +241,7 @@ namespace Larsen
             InstantDuCorpsRetire = horloge != null
                 ? InstantDuTemps(horloge, DernierTemps(horloge, echantillons) + reglage.tempsDuCorpsATerre)
                 : double.NegativeInfinity;
-            resteDuDeplacement = 0;
+            Arreter();
             if (force == ForceDuCoup.CoupFort) Deplacer(sens, reglage.distanceDuCoupFort, reglage.dureeDuCoupFort);
             else if (force == ForceDuCoup.Coup && !reglage.sansRecul) Deplacer(sens, reglage.distanceDuRecul, reglage.dureeDuRecul);
             EffacerLaZone();
@@ -275,6 +275,14 @@ namespace Larsen
             sensDuDeplacement = sens.normalized;
             vitesseDuDeplacement = distance / duree;
             resteDuDeplacement = distance;
+            tempsDuDeplacement = duree;
+        }
+
+        // Arrête le déplacement en cours, là où il en est.
+        void Arreter()
+        {
+            resteDuDeplacement = 0;
+            tempsDuDeplacement = 0;
         }
 
         void EffacerLaZone()

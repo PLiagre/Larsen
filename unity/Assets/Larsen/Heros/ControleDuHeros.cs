@@ -481,7 +481,7 @@ namespace Larsen
         {
             var vers = cible.transform.position - transform.position;
             var sens = new Vector2(vers.x, vers.z);
-            return sens.sqrMagnitude > 1e-8f ? sens.normalized : Automate.Regard.normalized;
+            return sens != Vector2.zero ? sens.normalized : Automate.Regard.normalized;
         }
 
         // L'éclat vit en temps de l'image, pas du héros : il reste visible pendant l'arrêt sur image.

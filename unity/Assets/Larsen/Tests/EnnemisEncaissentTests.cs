@@ -225,6 +225,8 @@ namespace Larsen.Tests
         {
             var h = HorlogeDEssai();
             var ennemi = new Ennemi(r);
+            // Un tireur ou un mortier à mi-portée de déclenchement est encore au-delà de sa portée d'éveil.
+            ennemi.Eveiller();
             var ici = Vector2.zero;
             var heros = Vector2.right * (r.porteeDeDeclenchement / 2);
             var releves = new List<ReleveDUneAttaque>();
@@ -303,6 +305,8 @@ namespace Larsen.Tests
         {
             h = HorlogeDEssai();
             var ennemi = new Ennemi(r);
+            // Un tireur ou un mortier à mi-portée de déclenchement est encore au-delà de sa portée d'éveil.
+            ennemi.Eveiller();
             heros = Vector2.right * (r.porteeDeDeclenchement / 2);
             echantillons = Echantillons(h, 2.5);
             ennemi.Avancer(PAS, Vector2.zero, heros, h, echantillons, RETARD_S);
