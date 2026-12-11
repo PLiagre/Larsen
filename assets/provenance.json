@@ -429,6 +429,23 @@
       "prompt": "Effet sonore d'interface et de navigation des menus pour Larsen (action roguelite musical viking-électro) : claquement mécanique froid et net évoquant un commutateur d'ampli en acier brossé mêlé à un bref tintement runique cristallin. Timbre sobre, sec et non fatigant à la répétition lors du défilement d'options, des crans de ±5 ms du calibrage audio (EcranDuTemps), de la pause, de l'écran de mort (EcranDeMort), du seuil de butin (CarteDuButin) et des écrans de halte et de marchand ; nettement distinct des signaux de combat (aucune basse lourde ni résonance confondable avec sfx:geste_juste). Synthèse procédurale pure 0 € (4 variations subtiles mono PCM 16 bits à 48 000 Hz, 0,08 s, crête -1,5 dBFS, fondu anti-clic 5 ms, licence propriétaire Larsen, sans IA générative)."
     },
     {
+      "id": "sfx-ui-clic-pierre",
+      "categorie": "son",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/interface/sfx-ui-clic-pierre.wav",
+        "unity/Assets/Larsen/Assets/son/interface/sfx-ui-clic-pierre_v2.wav",
+        "unity/Assets/Larsen/Assets/son/interface/sfx-ui-clic-pierre_v3.wav",
+        "unity/Assets/Larsen/Assets/son/interface/sfx-ui-clic-pierre_v4.wav"
+      ],
+      "outil": "synthese",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-11",
+      "prompt": "Banque de 4 variations de SFX d'interface et de navigation ancrée dans le champ de tertres de dark fantasy nordique (« Les Refusés », sans futur ni aucune machine), remplaçant l'ancien asset sfx-ui-clic sur le slot sfx:ui_clic. Timbre sobre, mat, sec et tactile évoquant le contact d'une pierre taillée ou d'une ardoise froide qui se pose sur du bois sec, relevé par un bref taquet de fer forgé : net, retenu et non fatigant en répétition rapide lors du parcours des lignes de la pause (EcranDuTemps, pages Commandes et règles et Répertoire), des réglages cran par cran de la tolérance et du calibrage audio, ainsi que des relances sur EcranDeMort et EcranDeFin. Synthèse procédurale purement organique, strictement sans onde dent de scie (saw) ni carrée (square), sans assise sub-grave (aucun tambour ni impact) et sans carillon cristallin ni résonance métallique longue : corps mat de pierre taillée et bois sec en médium (triangle 480 -> 310 Hz, attaque 1,0 ms, déclin 33,0 ms, gain 0,74), bref contact de fer forgé froid en haut-médium (sinusoïde 1 680 -> 1 520 Hz, attaque 0,8 ms, déclin 20,0 ms, gain 0,26), micro-transitoire granuleux sec de pierre et fer (bruit filtré passe-bas à 3 200 Hz, attaque 0,8 ms, déclin 12,0 ms, gain 0,56) et grain mat d'appui pierre sur bois (bruit filtré passe-bas à 1 400 Hz, attaque 1,2 ms, déclin 20,0 ms, gain 0,30). Durée très courte et propre de 0,075 s (environ 0,071 s après découpe des silences, dans [0,065 ; 0,085] s), WAV mono 48 000 Hz PCM 16 bits, 4 variations subtiles (±4 % de hauteur via audio_pipeline.py), normalisé à -1,5 dBFS (crête <= -0,5 dBFS, niveau > -60 dBFS) avec fondu cosinus anti-clic de 5 ms aux bornes (seuil <= 0,02). Joué à volume 1,0 et hauteur 1,0 par HabilleurStudio.SuivreLInterface, lisible au-dessus de la musique folk nordique et metal de la pause sans en gêner la pulsation ni le calibrage, et spectralement écarté de SonDeReussite / sfx:geste_juste (1 320 / 1 989 / 2 656 Hz), de la résonance métallique de sfx:parade (590 / 1 460 / 2 460 Hz), des annonces ennemies (49 / 82 / 147 / 220 / 880 / 1 175 Hz) et des notes d'interface/butin (392 / 523,25 / 659,25 / 783,99 Hz). Synthèse procédurale locale déterministe à 0 €, sans IA générative, licence proprietaire-larsen."
+    },
+    {
       "id": "sfx-ultime",
       "categorie": "son",
       "fichiers": [
