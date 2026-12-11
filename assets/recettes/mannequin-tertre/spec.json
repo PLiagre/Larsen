@@ -1,0 +1,15 @@
+{
+  "id": "mannequin-tertre",
+  "categorie": "3d",
+  "slot": "decor:mannequin",
+  "classe": "decor",
+  "fournisseur": "meshy",
+  "hauteur_cible_m": 1.85,
+  "budget_triangles": 4000,
+  "resolution_texture": "2k",
+  "effet_joueur": false,
+  "lods": false,
+  "sortie": "unity/Assets/Larsen/Assets/3d/decor/mannequin-tertre",
+  "prompt": "Compact upright dark-fantasy Nordic wooden training post dummy, inanimate static prop on a narrow vertical column silhouette. Heavy flat octagonal frosted stone and forged iron base holding a thick weathered timber post banded with iron hoops. Chunky cylindrical padded torso of dark leather and taut hide strapped with coarse rope and dented iron plates. Very short stubby timber crossbar bearing a small iron-rimmed round wooden shield tucked tight on one side. Empty battered hornless geometric Nordic steel helmet dusted with frost atop the post. Front-facing, solid, grounded.",
+  "consigne_texture": "Cold northern matte colors only: desaturated grey-brown weathered wood, dark slate forged iron, worn pale steel, charcoal leather, cold parchment hide, frosted grey stone with snow-white frost on base and helm, subtle dull aged brass rivets. No red, no orange, no ember glow, no green."
+}
