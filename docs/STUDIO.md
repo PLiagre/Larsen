@@ -88,8 +88,14 @@ intégré avant fusion :
      (lu au lancement du jeu par `HabilleurStudio`) ;
    - joue les tests EditMode dédiés aux assets (`CouleurDuDangerTests`,
      `IntegrationStudioTests`, `AreneTests`, `ProjetTests`) ;
-   - photographie le rendu réel dans l'arène Unity URP (`studio-heros` ou
-     `studio-ennemis`) en plus de l'aperçu Blender 3/4 ou forme d'onde ;
+   - photographie le rendu réel dans l'arène Unity URP en plus de l'aperçu
+     Blender 3/4 ou forme d'onde : le héros (`studio-heros`), un ennemi
+     (`studio-ennemis`), un personnage de `Modeles/` (`studio-personnage`,
+     `-larsenModele <id>`), et un décor, un objet ou une arme
+     (`decor:`, `objet:`, `arme:`) par `studio-decor`, qui reçoit son slot
+     (`-larsenSlot <slot>`) et pose le modèle du catalogue au sol à côté du
+     héros, à sa propre taille, pour que son ton et son contour se comparent
+     aux siens. Un son n'a pas de photo en jeu ;
    - publie tous les aperçus PNG sur la branche `journal`, commit via Git LFS,
      pousse, passe la PR en prête et pose la marque `pret_relecture_cto`.
 4. **Validation par le CTO (Fable, VPS, lecture seule)** — au tour suivant sur

@@ -437,7 +437,7 @@ Vérifie dans l'ordre, du plus grave au plus léger :
    - **Règle non négociable** : {_COULEUR_DU_DANGER}
 2. **Import automatique et intégration en jeu (`integration_valide`)** :
    - L'asset est-il bien relié au bon `slot` dans `CatalogueDesAssetsStudio.asset` et déclaré `integre: true` dans `assets/catalogue.json` ? Un personnage (slot `modele:<id>`) n'entre pas au catalogue Unity : il est dans `unity/Assets/Larsen/Modeles/<id>/`, avec un fichier par geste, son `calage.txt` mesuré et sa texture dans `Textures/` ; sa capture le montre jouant son coup. Le jeu le prendra quand la chaîne principale nommera son dossier : ce n'est pas une intégration ratée.
-   - Sur les captures Unity en jeu (si 3D/animation), le modèle se peint à contours comme les personnages (des aplats, une ombre franche, un contour sombre), aucun matériau rose/magenta (shader manquant), échelle et ancrage au sol cohérents, tests Unity Studio verts.
+   - Sur les captures Unity en jeu (si 3D/animation), le modèle se peint à contours comme les personnages (des aplats, une ombre franche, un contour sombre), aucun matériau rose/magenta (shader manquant), échelle et ancrage au sol cohérents, tests Unity Studio verts. Un décor, un objet ou une arme y est posé au sol à côté du héros, à sa propre taille : son échelle, son ton et son contour se jugent aux siens.
    - Aucun fichier interdit ({_interdits_texte(projet)}) n'a été touché.
 3. **Provenance et droits Steam (`provenance_conforme`)** :
    - `assets/provenance.json` décrit l'outil, la licence commerciale et la mention IA générative exacte.

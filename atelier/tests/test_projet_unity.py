@@ -99,6 +99,25 @@ def test_un_personnage_de_modeles_se_photographie_et_s_integre_avec_ce_que_le_pr
     assert f'"{pc.REUSSITES_DE_L_INTEGRATION[0]}"' in texte, "le mot de la réussite n'est pas celui que le PC lit"
 
 
+@pytest.mark.parametrize("slot", ["decor:porte-arene", "objet:gilet-de-cuir-brut", "arme:hache-du-grand-ampli"])
+def test_un_objet_du_catalogue_se_photographie_avec_ce_que_le_projet_lit(unity_dicte, tmp_path, slot):
+    """Le groupe que le PC nomme pour un décor, un objet ou une arme lit le slot que le PC passe, et le catalogue
+    du Studio range un modèle sous ce préfixe."""
+    from atelier import studio_pc
+    pc.compiler_et_photographier(RACINE, tmp_path / "captures", scenario=studio_pc._scenario_capture_studio(slot),
+                                 slot=studio_pc._objet_du_slot(slot))
+    argv = unity_dicte[0]
+    assert argv[argv.index("-larsenSlot") + 1] == slot
+    groupe = argv[argv.index("-larsenScenario") + 1]
+    scenarios = [texte for texte in _sources().values() if f'[ScenarioDeCapture("{groupe}"' in texte]
+    assert len(scenarios) == 1, f"aucun scénario du groupe {groupe}"
+    assert '"-larsenSlot"' in scenarios[0], f"le groupe {groupe} ne lit pas -larsenSlot"
+    assert "ModeleObjet(" in scenarios[0], f"le groupe {groupe} ne cherche pas le modèle dans le catalogue"
+    [catalogue] = [texte for f, texte in _sources().items() if f.name == "CatalogueDesAssetsStudio.cs"]
+    prefixe = slot.split(":", 1)[0]
+    assert f'prefixe == "{prefixe}"' in catalogue, f"le catalogue ne range rien sous {prefixe}:"
+
+
 def test_chaque_assembly_de_tests_a_sa_definition(unity_dicte, tmp_path):
     pc.jouer_les_tests(RACINE, tmp_path / "tests")
     argv = unity_dicte[0]

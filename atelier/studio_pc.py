@@ -51,6 +51,9 @@ def _marquer_attente(gh: GitHub, demande: studio.DemandeAsset, numero_pr: int | 
 # Le slot d'un personnage livré dans `unity/Assets/Larsen/Modeles/<nom>/` :
 # son nom suit le préfixe, et il n'entre pas au catalogue des assets.
 PREFIXE_MODELE = "modele:"
+# Les slots d'un décor, d'un objet ou d'une arme : `CatalogueDesAssetsStudio`
+# range leur modèle sous le slot entier, et `ModeleObjet(slot)` l'y retrouve.
+PREFIXES_DES_OBJETS = ("decor:", "objet:", "arme:")
 
 
 def _scenario_capture_studio(slot: str) -> str:
@@ -61,12 +64,20 @@ def _scenario_capture_studio(slot: str) -> str:
         return "studio-ennemis"
     if slot.startswith(PREFIXE_MODELE):
         return "studio-personnage"
+    if _objet_du_slot(slot):
+        return "studio-decor"
     return ""
 
 
 def _modele_du_slot(slot: str) -> str:
     """Le nom du personnage qu'un slot `modele:<nom>` montre ; vide sinon."""
     return slot[len(PREFIXE_MODELE):] if slot.startswith(PREFIXE_MODELE) else ""
+
+
+def _objet_du_slot(slot: str) -> str:
+    """Le slot qu'un décor, un objet ou une arme du catalogue porte, que la
+    capture `studio-decor` pose à côté du héros ; vide pour tout autre slot."""
+    return slot if slot.startswith(PREFIXES_DES_OBJETS) and slot.partition(":")[2] else ""
 
 
 def _reprendre_la_base(depot: Depot, chemin: Path) -> list[str]:
@@ -197,7 +208,8 @@ def travailler(projet: Projet, gh: GitHub, depot: Depot, *, issue: int, recette:
                     scenario = _scenario_capture_studio(slot)
                     try:
                         ok_cap, imgs_cap, fin_cap = capturer_fn(chemin, tmp_path / "captures", scenario=scenario,
-                                                                modele=_modele_du_slot(slot))
+                                                                modele=_modele_du_slot(slot),
+                                                                slot=_objet_du_slot(slot))
                         if ok_cap and imgs_cap:
                             for img in imgs_cap:
                                 cible = tmp_path / f"{res.id_asset}_unity_{img.name}"

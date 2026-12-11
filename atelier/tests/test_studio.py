@@ -759,9 +759,9 @@ def test_cycle_complet_import_auto_et_validation_cto_fable(tmp_path):
         )
         return 12, 0, ""
 
-    def faux_capture(chantier, sortie, *, scenario="", modele=""):
+    def faux_capture(chantier, sortie, *, scenario="", modele="", slot=""):
         scenarios_cap.append(scenario)
-        assert modele == "", "seul un personnage de `Modeles/` se nomme à la capture"
+        assert modele == "" and slot == "", "seuls un personnage de `Modeles/` et un objet du catalogue se nomment"
         sortie.mkdir(parents=True, exist_ok=True)
         img = sortie / "Arene--vue-proche.png"
         img.write_bytes(b"\x89PNGunity")
@@ -1512,7 +1512,65 @@ def test_un_personnage_de_modeles_se_photographie_par_son_nom():
     assert studio_pc._scenario_capture_studio("modele:brandr") == "studio-personnage"
     assert studio_pc._modele_du_slot("modele:brandr") == "brandr"
     assert studio_pc._scenario_capture_studio("heros") == "studio-heros" and studio_pc._modele_du_slot("heros") == ""
-    assert studio_pc._scenario_capture_studio("objet:amulette") == ""
+    assert studio_pc._modele_du_slot("decor:porte-arene") == ""
+
+
+@pytest.mark.parametrize("slot", ["decor:porte-arene", "objet:gilet-de-cuir-brut", "arme:hache-du-grand-ampli"])
+def test_un_decor_un_objet_une_arme_se_photographient_par_leur_slot(slot):
+    """Le catalogue range un décor, un objet ou une arme sous son slot entier : la capture `studio-decor` le pose
+    à côté du héros par ce slot."""
+    assert studio_pc._scenario_capture_studio(slot) == "studio-decor"
+    assert studio_pc._objet_du_slot(slot) == slot
+    assert studio_pc._modele_du_slot(slot) == ""
+
+
+@pytest.mark.parametrize("slot, scenario", [
+    ("heros", "studio-heros"), ("ennemi:lourd", "studio-ennemis"), ("modele:brandr", "studio-personnage"),
+    ("sfx:impact", ""), ("", ""),
+])
+def test_seul_un_objet_du_catalogue_se_nomme_par_son_slot(slot, scenario):
+    assert studio_pc._scenario_capture_studio(slot) == scenario
+    assert studio_pc._objet_du_slot(slot) == ""
+
+
+def test_le_pc_photographie_un_decor_en_jeu_par_son_slot(projet_studio, tmp_path):
+    """Bout en bout côté PC : un décor intégré au catalogue part à la capture `studio-decor` avec son slot, et
+    sa photo en jeu rejoint les aperçus que le CTO relira."""
+    gh = FauxGitHub()
+    depot = FauxDepot(tmp_path / "depot")
+    depot.gh = gh
+    gh.ajouter_issue(52, "Modèle 3D de la porte de l'arène",
+                     corps="- Identifiant : `porte-arene`\n- Slot : `decor:porte-arene`\n",
+                     etiquettes=("asset", "en-cours", "3d", "pc"))
+
+    def recette(dossier, racine, **_):
+        catalogue = racine / "assets" / "catalogue.json"
+        catalogue.parent.mkdir(parents=True, exist_ok=True)
+        catalogue.write_text(json.dumps({"version": 1, "assets": [
+            {"id": "porte-arene", "categorie": "3d", "slot": "decor:porte-arene", "integre": False}
+        ]}), encoding="utf-8")
+        return ResultatRecette(True, "porte-arene", "3d", ["unity/Assets/Larsen/Assets/3d/decor/porte-arene.fbx"],
+                               [], [], [], slot="decor:porte-arene")
+
+    captures_demandees: list[dict] = []
+
+    def capture(chantier, sortie, *, scenario="", modele="", slot=""):
+        captures_demandees.append({"scenario": scenario, "modele": modele, "slot": slot})
+        sortie.mkdir(parents=True, exist_ok=True)
+        image = sortie / "Arene--a-cote-du-heros.png"
+        image.write_bytes(b"\x89PNGunity")
+        return True, [image], ""
+
+    publiees: list[str] = []
+    studio_pc.travailler(
+        projet_studio, gh, depot, issue=52, recette="assets/recettes/porte-arene", maintenant=lambda: MAINTENANT,
+        executer_fn=recette, verifier_fn=lambda _: [], integrer_fn=lambda *_: (True, "slot relié"),
+        tests_unity=lambda chantier, sortie, filtre="": (12, 0, ""), capturer_fn=capture,
+        publier=lambda d, dep, images, dossier: publiees.extend(Path(i).name for i in images) or [],
+    )
+    assert captures_demandees == [{"scenario": "studio-decor", "modele": "", "slot": "decor:porte-arene"}]
+    assert publiees == ["porte-arene_unity_Arene--a-cote-du-heros.png"]
+    assert "1 photo(s) (studio-decor)" in gh.dits(52)
 
 
 def test_la_recette_d_un_modele_suit_son_fournisseur(projet_studio):
