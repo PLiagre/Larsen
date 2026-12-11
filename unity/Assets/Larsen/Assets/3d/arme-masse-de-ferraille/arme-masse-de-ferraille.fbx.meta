@@ -27,11 +27,6 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: MDF_CableTresse
-    second: {fileID: 2100000, guid: 29f869cb0853b1c42be4d3d75a951888, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: MDF_CuirAnthracite
     second: {fileID: 2100000, guid: 4fdf91098b43ada4a9ff81a083274a40, type: 2}
   - first:

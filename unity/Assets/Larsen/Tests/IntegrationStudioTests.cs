@@ -13,7 +13,9 @@ namespace Larsen.Tests
     // `HabilleurStudio` remplace les rendus primitifs sans ajouter de collider tout en conservant
     // l'éclair blanc au coup reçu et la visibilité d'un ennemi qui revient après chute ; le corps du boss s'habille de même,
     // par son nom au catalogue des ennemis. Chaque clé du catalogue livré a un emploi ; une clé que rien ne lit est rendue
-    // sans emploi et se dit au journal.
+    // sans emploi et se dit au journal. Un FBX intégré se peint à contours, comme les personnages de `Modeles/`, sa texture
+    // embarquée pour ton ; intégré de nouveau, il repeint ses matières dans leurs fichiers. Chaque modèle du catalogue
+    // livré se peint à contours.
     public class IntegrationStudioTests
     {
         [Test]
@@ -310,6 +312,224 @@ namespace Larsen.Tests
                 Object.DestroyImmediate(clipA);
                 Object.DestroyImmediate(clipB);
             }
+        }
+
+        // ---- Les matières d'un FBX du Studio ----
+
+        // Le témoin du Studio (`TemoinDuStudio/recette.py`) : une boule « Peinte », à la texture de 8 × 8 pixels embarquée
+        // dans le FBX comme celle d'un modèle de Meshy, et une boule « Unie », sans texture.
+        const string TEMOIN_DU_STUDIO = "Assets/Larsen/Tests/TemoinDuStudio/temoin-studio.fbx";
+        // Le même, sa texture embarquée sous le seul nom « Peinte », sans extension, comme l'image d'un GLB.
+        const string TEMOIN_SANS_EXTENSION = "Assets/Larsen/Tests/TemoinDuStudio/temoin-studio-sans-extension.fbx";
+        const int COTE_DE_LA_TEXTURE_DU_TEMOIN = 8;
+        // Le ton de la boule unie, tel que la recette l'écrit dans le FBX.
+        static readonly Color TON_UNI_DU_TEMOIN = new Color(0.3f, 0.42f, 0.5f, 1f);
+        const float TOLERANCE_DU_TON = 0.01f;
+        // Le dossier où le témoin est copié le temps d'un test : l'intégration écrit à côté du FBX.
+        const string DOSSIER_D_ESSAI = "Assets/EssaiDeLIntegrationStudio";
+        const string COPIE_DU_TEMOIN = DOSSIER_D_ESSAI + "/temoin-studio.fbx";
+        const string CATALOGUE_D_ESSAI = DOSSIER_D_ESSAI + "/CatalogueDEssai.asset";
+        const string SLOT_D_ESSAI = "decor:essai";
+
+        // Une couleur lue d'une matière passe par l'espace de couleur du projet : elle se compare composante par composante,
+        // à la tolérance près.
+        static float[] Composantes(Color c) => new[] { c.r, c.g, c.b, c.a };
+
+        static void PoserLaCopieDuTemoin(string temoin = TEMOIN_DU_STUDIO)
+        {
+            AssetDatabase.DeleteAsset(DOSSIER_D_ESSAI);
+            AssetDatabase.CreateFolder("Assets", DOSSIER_D_ESSAI.Substring("Assets/".Length));
+            Assert.That(AssetDatabase.CopyAsset(temoin, COPIE_DU_TEMOIN), Is.True, temoin + " ne se copie pas");
+        }
+
+        static void IntegrerLaCopie()
+        {
+            bool ok = IntegrationStudio.IntegrerDansCatalogue(SLOT_D_ESSAI, new[] { COPIE_DU_TEMOIN }, out string message, CATALOGUE_D_ESSAI);
+            Assert.That(ok, Is.True, message);
+        }
+
+        // Les matières que portent les rendus du modèle intégré, par nom.
+        static Dictionary<string, Material> MatieresDeLaCopie()
+        {
+            var modele = AssetDatabase.LoadAssetAtPath<GameObject>(COPIE_DU_TEMOIN);
+            Assert.That(modele, Is.Not.Null, COPIE_DU_TEMOIN + " ne se charge pas");
+            var matieres = modele.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials).ToList();
+            Assert.That(matieres, Has.None.Null, "un rendu du témoin a une case de matière vide");
+            return matieres.ToDictionary(m => m.name);
+        }
+
+        // Rouge d'abord : un FBX intégré par le Studio porte, sur chaque rendu, une matière à contours rangée dans
+        // `Materiaux/` à côté de lui. La texture embarquée y est le ton, que la matière ne teinte pas ; sans texture, le
+        // ton est celui du FBX.
+        [Test]
+        public void UnFbxDuStudioSePeintAContoursAvecSaTextureEtSonTon()
+        {
+            PoserLaCopieDuTemoin();
+            try
+            {
+                IntegrerLaCopie();
+                var matieres = MatieresDeLaCopie();
+                Assert.That(matieres.Keys, Is.EquivalentTo(new[] { "Peinte", "Unie" }));
+                foreach (var matiere in matieres.Values)
+                {
+                    Assert.That(matiere.shader.name, Is.EqualTo(RenduAContours.NOM_DU_SHADER), "la matière « " + matiere.name + " »");
+                    Assert.That(AssetDatabase.GetAssetPath(matiere), Is.EqualTo(DOSSIER_D_ESSAI + "/Materiaux/" + matiere.name + ".mat"),
+                        "la matière « " + matiere.name + " » n'est pas rangée à côté du FBX : le contrôle de la couleur du danger ne la lirait pas");
+                }
+
+                var peinte = matieres["Peinte"];
+                var texture = peinte.GetTexture("_BaseMap");
+                Assert.That(texture, Is.Not.Null, "la texture embarquée n'est pas le ton de la matière peinte");
+                Assert.That(AssetDatabase.GetAssetPath(texture), Does.StartWith(DOSSIER_D_ESSAI + "/Textures/"),
+                    "la texture de la matière peinte n'est pas écrite à côté du FBX");
+                Assert.That(new[] { texture.width, texture.height }, Is.EqualTo(new[] { COTE_DE_LA_TEXTURE_DU_TEMOIN, COTE_DE_LA_TEXTURE_DU_TEMOIN }),
+                    "la texture de la matière peinte n'est pas celle du FBX (" + AssetDatabase.GetAssetPath(texture) + ")");
+                Assert.That(Composantes(peinte.GetColor("_BaseColor")), Is.EqualTo(Composantes(Color.white)).Within(TOLERANCE_DU_TON), "la texture est teinte");
+
+                var unie = matieres["Unie"];
+                Assert.That(unie.GetTexture("_BaseMap"), Is.Null, "la matière unie a reçu une texture");
+                Assert.That(Composantes(unie.GetColor("_BaseColor")), Is.EqualTo(Composantes(TON_UNI_DU_TEMOIN)).Within(TOLERANCE_DU_TON),
+                    "le ton de la matière unie n'est pas celui du FBX");
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(DOSSIER_D_ESSAI);
+            }
+        }
+
+        // Un FBX intégré de nouveau repeint ses matières à contours, même celles qu'une intégration plus ancienne a
+        // laissées sur un autre rendu, et chacune garde son fichier : ce qui la désigne déjà la retrouve.
+        [Test]
+        public void UnFbxIntegreDeNouveauRepeintSesMatieresSansChangerDeFichier()
+        {
+            PoserLaCopieDuTemoin();
+            try
+            {
+                IntegrerLaCopie();
+                var avant = MatieresDeLaCopie();
+                var guids = avant.ToDictionary(p => p.Key, p => AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(p.Value)));
+                var unie = avant["Unie"];
+                unie.shader = Shader.Find("Universal Render Pipeline/Lit");
+                unie.SetColor("_BaseColor", Color.magenta);
+                EditorUtility.SetDirty(unie);
+                AssetDatabase.SaveAssets();
+
+                IntegrerLaCopie();
+                var apres = MatieresDeLaCopie();
+                foreach (var paire in apres)
+                {
+                    Assert.That(paire.Value.shader.name, Is.EqualTo(RenduAContours.NOM_DU_SHADER), "la matière « " + paire.Key + " »");
+                    Assert.That(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(paire.Value)), Is.EqualTo(guids[paire.Key]),
+                        "la matière « " + paire.Key + " » a changé de fichier");
+                }
+                Assert.That(Composantes(apres["Unie"].GetColor("_BaseColor")), Is.EqualTo(Composantes(TON_UNI_DU_TEMOIN)).Within(TOLERANCE_DU_TON),
+                    "le ton repeint n'est pas celui du FBX");
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(DOSSIER_D_ESSAI);
+            }
+        }
+
+        // Rouge d'abord : une texture embarquée sans extension d'image ne se lit pas comme une texture. L'intégration
+        // échoue en la nommant plutôt que de laisser le modèle sans son ton, ne relie rien, et ne laisse pas derrière elle
+        // le fichier illisible.
+        [Test]
+        public void UneTextureEmbarqueeSansExtensionArreteLIntegration()
+        {
+            PoserLaCopieDuTemoin(TEMOIN_SANS_EXTENSION);
+            try
+            {
+                bool ok = IntegrationStudio.IntegrerDansCatalogue(SLOT_D_ESSAI, new[] { COPIE_DU_TEMOIN }, out string message, CATALOGUE_D_ESSAI);
+                Assert.That(ok, Is.False, "l'intégration passe avec une texture qu'Unity ne lit pas : " + message);
+                Assert.That(message, Does.Contain("Peinte").And.Contain(COPIE_DU_TEMOIN));
+                Assert.That(AssetDatabase.LoadAssetAtPath<Object>(CATALOGUE_D_ESSAI), Is.Null, "l'intégration ratée a relié le modèle");
+                var restes = AssetDatabase.FindAssets(string.Empty, new[] { DOSSIER_D_ESSAI }).Select(AssetDatabase.GUIDToAssetPath)
+                    .Where(c => !AssetDatabase.IsValidFolder(c) && c != COPIE_DU_TEMOIN);
+                Assert.That(restes, Is.Empty, "l'intégration ratée laisse des fichiers");
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(DOSSIER_D_ESSAI);
+            }
+        }
+
+        // La matière bâtie d'une source : une texture est le ton, à son décalage et à son échelle, sans teinte ; sans
+        // texture, le ton est celui de la source, lu sous le nom d'URP ou sous celui de l'import ancien.
+        [Test]
+        public void LaMatiereAContoursPrendLaTextureOuLeTonDeSaSource()
+        {
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(ImportDesModeles.CHEMIN_DU_SHADER);
+            Assert.That(shader, Is.Not.Null, "le shader à contours n'est pas à " + ImportDesModeles.CHEMIN_DU_SHADER);
+            var texture = new Texture2D(4, 4);
+            var peinte = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            var unie = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            var ancienne = new Material(Shader.Find("Unlit/Color"));
+            var baties = new List<Material>();
+            try
+            {
+                var decalage = new Vector2(0.25f, 0.5f);
+                var echelle = new Vector2(2f, 3f);
+                peinte.SetColor("_BaseColor", new Color(0.8f, 0.8f, 0.8f, 1f));
+                peinte.SetTexture("_BaseMap", texture);
+                peinte.SetTextureOffset("_BaseMap", decalage);
+                peinte.SetTextureScale("_BaseMap", echelle);
+                unie.SetColor("_BaseColor", TON_UNI_DU_TEMOIN);
+                ancienne.SetColor("_Color", TON_UNI_DU_TEMOIN);
+
+                var dePeinte = IntegrationStudio.MatiereAContours(peinte, shader);
+                var deUnie = IntegrationStudio.MatiereAContours(unie, shader);
+                var dAncienne = IntegrationStudio.MatiereAContours(ancienne, shader);
+                baties.AddRange(new[] { dePeinte, deUnie, dAncienne });
+
+                Assert.That(baties.Select(m => m.shader), Has.All.SameAs(shader));
+                Assert.That(dePeinte.GetTexture("_BaseMap"), Is.SameAs(texture), "la texture de la source n'est pas le ton");
+                Assert.That(dePeinte.GetTextureOffset("_BaseMap"), Is.EqualTo(decalage));
+                Assert.That(dePeinte.GetTextureScale("_BaseMap"), Is.EqualTo(echelle));
+                Assert.That(Composantes(dePeinte.GetColor("_BaseColor")), Is.EqualTo(Composantes(Color.white)).Within(TOLERANCE_DU_TON),
+                    "la texture est teinte du ton de la source");
+                Assert.That(deUnie.GetTexture("_BaseMap"), Is.Null);
+                Assert.That(Composantes(deUnie.GetColor("_BaseColor")), Is.EqualTo(Composantes(TON_UNI_DU_TEMOIN)).Within(TOLERANCE_DU_TON),
+                    "le ton d'URP n'est pas repris");
+                Assert.That(Composantes(dAncienne.GetColor("_BaseColor")), Is.EqualTo(Composantes(TON_UNI_DU_TEMOIN)).Within(TOLERANCE_DU_TON),
+                    "le ton de l'import ancien n'est pas repris");
+            }
+            finally
+            {
+                foreach (var m in baties) Object.DestroyImmediate(m);
+                Object.DestroyImmediate(peinte);
+                Object.DestroyImmediate(unie);
+                Object.DestroyImmediate(ancienne);
+                Object.DestroyImmediate(texture);
+            }
+        }
+
+        // Chaque modèle que le catalogue livré range (le héros, les ennemis, les objets, les armes, le décor) se peint à
+        // contours, comme les personnages de `Modeles/` : un seul rendu pour tous les modèles.
+        [Test]
+        public void ChaqueModeleDuCatalogueLivreSePeintAContours()
+        {
+            var catalogue = AssetDatabase.LoadAssetAtPath<CatalogueDesAssetsStudio>(CatalogueDesAssetsStudio.CHEMIN_ASSET);
+            Assert.That(catalogue, Is.Not.Null, "le catalogue du Studio n'est pas à " + CatalogueDesAssetsStudio.CHEMIN_ASSET);
+            var modeles = new List<(string cle, GameObject modele)>();
+            if (catalogue.modeleHeros != null) modeles.Add(("heros", catalogue.modeleHeros));
+            modeles.AddRange(catalogue.modelesEnnemis.Where(e => e.modele != null).Select(e => ("ennemi:" + e.type, e.modele)));
+            modeles.AddRange(catalogue.objets.Where(e => e.modele != null).Select(e => (e.cle, e.modele)));
+            Assert.That(modeles, Is.Not.Empty, "le catalogue livré n'a aucun modèle : le contrôle ne prouve rien");
+
+            var fautes = new List<string>();
+            int matieresLues = 0;
+            foreach (var (cle, modele) in modeles)
+                foreach (var rendu in modele.GetComponentsInChildren<Renderer>(true))
+                    foreach (var matiere in rendu.sharedMaterials)
+                    {
+                        matieresLues++;
+                        if (matiere == null) fautes.Add(cle + " : " + rendu.name + " a une case de matière vide");
+                        else if (matiere.shader == null || matiere.shader.name != RenduAContours.NOM_DU_SHADER)
+                            fautes.Add(cle + " : " + rendu.name + " porte « " + matiere.name + " » (" + (matiere.shader != null ? matiere.shader.name : "sans shader") + ")");
+                    }
+            Assert.That(matieresLues, Is.GreaterThan(0), "aucune matière lue dans les modèles du catalogue livré");
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
         }
 
         [Test]
