@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2492a30010904f28b7d444a88ac87343, type: 3}
+  m_Name: CorpsDesEnnemis
+  m_EditorClassIdentifier: 
+  types:
+  - type: contact
+    nom: pillard-essai
+    corps: {fileID: 919132149155446097, guid: f1608aee4f0bbed4899b7c95d9bcb682, type: 3}
+    gestes:
+    - geste: repos
+      animation: {fileID: -623603649343465320, guid: 2e77603c2641d1f4187a4c45332d6a92, type: 3}
+    - geste: marche
+      animation: {fileID: -623603649343465320, guid: e9259d3de76e7ff4eb37a883dbc11458, type: 3}
+    - geste: annonce
+      animation: {fileID: -623603649343465320, guid: 203c4cc99e4cf444eac320f1e7fb74a1, type: 3}
+    - geste: coup-recu
+      animation: {fileID: -623603649343465320, guid: c828a041365967d4fb6d636604bd6fdb, type: 3}
+    - geste: projection
+      animation: {fileID: -623603649343465320, guid: 57ebacb9b2aee474ca2164e8ffc3578c, type: 3}
+    - geste: chute
+      animation: {fileID: -623603649343465320, guid: bae816e9a0735414d98e34eaf5b9e140, type: 3}
+    - geste: etourdi
+      animation: {fileID: -623603649343465320, guid: 61ed807df44e0284bae35a8e19b13169, type: 3}
+    calage: {fileID: 4900000, guid: 309a4e4b48271ca47b80993aa9a77daf, type: 3}
+  - type: tireur
+    nom: archer-essai
+    corps: {fileID: 919132149155446097, guid: 1a4ecc231995f9446b71a8b053976bf2, type: 3}
+    gestes:
+    - geste: repos
+      animation: {fileID: -623603649343465320, guid: e3f0d6d8ed68b5c4d9236db14d86562d, type: 3}
+    - geste: marche
+      animation: {fileID: -623603649343465320, guid: 70857b663fd48244cb70a17864ed37e6, type: 3}
+    - geste: annonce
+      animation: {fileID: -623603649343465320, guid: d36484a97a02d53449681cf11dddfe65, type: 3}
+    - geste: coup-recu
+      animation: {fileID: -623603649343465320, guid: 7d975f432b1486343a803cb75db11e88, type: 3}
+    - geste: projection
+      animation: {fileID: -623603649343465320, guid: 0c587dff9d0619e458ac9f876489d277, type: 3}
+    - geste: chute
+      animation: {fileID: -623603649343465320, guid: 37df33daa90af9d49953e8161de35c57, type: 3}
+    - geste: etourdi
+      animation: {fileID: -623603649343465320, guid: 3eebb59c78bcecc4aa1bdfae3a425cfe, type: 3}
+    calage: {fileID: 4900000, guid: 67a2dcdd38fc2a643bad3c5b3ea9eed4, type: 3}
+  - type: lourd
+    nom: porte-bouclier-essai
+    corps: {fileID: 919132149155446097, guid: f741fb36803c51e40a851dc480b47699, type: 3}
+    gestes:
+    - geste: repos
+      animation: {fileID: -623603649343465320, guid: a3e64fede13658b40b33b36b2693976a, type: 3}
+    - geste: marche
+      animation: {fileID: -623603649343465320, guid: 5c177dc5df0185541adcf3517d77fd74, type: 3}
+    - geste: annonce
+      animation: {fileID: -623603649343465320, guid: 1b3afaacf775a724981e6805de06c1b4, type: 3}
+    - geste: coup-recu
+      animation: {fileID: -623603649343465320, guid: fac22f4cfa6162d44bb574dc5627de6a, type: 3}
+    - geste: projection
+      animation: {fileID: -623603649343465320, guid: 59076dbb3a29a7543973c4e8b3e4e3c6, type: 3}
+    - geste: chute
+      animation: {fileID: -623603649343465320, guid: 7163d7e8affda3e45a1ce9b69daaa9a9, type: 3}
+    - geste: etourdi
+      animation: {fileID: -623603649343465320, guid: fcab0b22e58d7fe418e686e579a3cdd2, type: 3}
+    calage: {fileID: 4900000, guid: 88c85024ceef60e498fbac8a977e8e06, type: 3}

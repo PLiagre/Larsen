@@ -15,12 +15,15 @@ namespace Larsen.Tests
     // boss, les coups portés et reçus du héros et les coups résolus des ennemis et du boss ; on relève aussi le récit, la
     // suite ordonnée des issues des coups. Tout est égal d'un combat à l'autre : les positions à l'arrondi près des
     // flottants, le reste exactement.
+    // Dans le combat avec poses, les ennemis gardent leur habit, sans corps à squelette ; dans le combat à squelette, chaque
+    // ennemi d'un type qui en a un mène son corps à squelette, que son lecteur pose, comme le héros.
     // Trois gardes empêchent la comparaison de ne rien prouver : dans le combat avec poses, l'habit du héros, celui d'un
     // ennemi (ou du boss) a vraiment quitté son repos d'au moins `ECARTE_M` ; des coups se sont résolus ; et le héros a
     // fait ses gestes. Dans le combat à squelette, l'habit du héros ne joue plus : deux gardes s'y ajoutent, le squelette
     // a tourné d'au moins `TOUR_DU_SQUELETTE_DEG` depuis sa première pose, et son lecteur a joué au moins
-    // `GESTES_DIFFERENTS_DU_SQUELETTE` gestes différents. Seul ne pas actualiser les gestes tient lieu de « sans poses » :
-    // le jeu n'a aucun réglage qui les coupe.
+    // `GESTES_DIFFERENTS_DU_SQUELETTE` gestes différents ; de même, le squelette d'un ennemi a tourné et les lecteurs des
+    // ennemis ont joué au moins `GESTES_DIFFERENTS_DES_ENNEMIS` gestes différents. Seul ne pas actualiser les gestes
+    // tient lieu de « sans poses » : le jeu n'a aucun réglage qui les coupe.
     public class GestesSansEffetTests
     {
         // Ce que le combat actualise : rien, les poses de l'habit du héros, ou le squelette du héros.
@@ -31,6 +34,8 @@ namespace Larsen.Tests
         const float TOUR_DU_SQUELETTE_DEG = 5f;
         // Le nombre de gestes différents que le lecteur du squelette doit avoir joués pendant le combat.
         const int GESTES_DIFFERENTS_DU_SQUELETTE = 3;
+        // Le nombre de gestes différents que les lecteurs des squelettes des ennemis doivent avoir joués pendant le combat.
+        const int GESTES_DIFFERENTS_DES_ENNEMIS = 2;
         // Ce que deux positions peuvent différer, en m, et rester les mêmes.
         const float ARRONDI_M = 1e-5f;
         // Une vie que les coups ne vident pas pendant l'essai : le héros reste debout et fait tous ses gestes.
@@ -59,6 +64,22 @@ namespace Larsen.Tests
             // lecteur a joués.
             public float TourDuSquelette;
             public readonly HashSet<string> GestesDuSquelette = new HashSet<string>();
+            // De même pour les squelettes des ennemis : le plus grand tour d'un os depuis la première pose de son ennemi, les
+            // gestes que leurs lecteurs ont joués, et les ennemis qui ont mené leur squelette.
+            public float TourDesEnnemis;
+            public readonly HashSet<string> GestesDesEnnemis = new HashSet<string>();
+            public readonly Dictionary<GestesDeLEnnemi, Quaternion[]> PremieresPosesDesEnnemis = new Dictionary<GestesDeLEnnemi, Quaternion[]>();
+
+            public void NoterLEnnemi(GestesDeLEnnemi gestes)
+            {
+                if (gestes.Animateur == null || gestes.Animation == null) return;
+                var pose = SautDePose.LirePose(gestes.Animateur);
+                if (!PremieresPosesDesEnnemis.TryGetValue(gestes, out var premiere)) PremieresPosesDesEnnemis[gestes] = premiere = pose;
+                TourDesEnnemis = Mathf.Max(TourDesEnnemis, SautDePose.Ecart(premiere, pose));
+                GestesDesEnnemis.Add(gestes.Animation.Geste);
+            }
+
+            public string DireLesEnnemis() => PremieresPosesDesEnnemis.Count + " ennemis à squelette, tour " + TourDesEnnemis + "°, gestes " + string.Join(", ", GestesDesEnnemis.OrderBy(g => g));
             Quaternion[] premierePose;
 
             // Relève le squelette du héros : sa pose de cette image contre celle de la première, et le geste joué.
@@ -173,6 +194,7 @@ namespace Larsen.Tests
                     }
 
                     int image = 0;
+                    var gestesDesEnnemis = new HashSet<GestesDeLEnnemi>();
                     var suivis = new Dictionary<ControleDeLEnnemi, int>();
                     salle.UneVagueEstPartie += _ =>
                     {
@@ -214,8 +236,11 @@ namespace Larsen.Tests
                                 var gestes = ennemi.GetComponent<GestesDeLEnnemi>();
                                 Assert.That(gestes, Is.Not.Null, "le catalogue ne pose pas les gestes de l'ennemi");
                                 gestes.reglages = corps;
+                                if (mode != ModeDesGestes.Squelette) gestes.corps = null;
+                                gestesDesEnnemis.Add(gestes);
                                 gestes.Actualiser(dt);
                                 releve.EcartDUnEnnemi = Mathf.Max(releve.EcartDUnEnnemi, gestes.Ecart);
+                                if (mode == ModeDesGestes.Squelette && gestes.MeneUnSquelette) releve.NoterLEnnemi(gestes);
                             }
                         }
 
@@ -233,6 +258,7 @@ namespace Larsen.Tests
                         releve.Images.Add(instantane);
                     }
                     gestesDuHeros?.Liberer();
+                    foreach (var gestes in gestesDesEnnemis) gestes.Liberer();
                     Assert.That(salle.VaguesParties, Is.GreaterThan(0), "aucune vague n'est entrée : le combat ne prouve rien");
                 }
             }
@@ -266,12 +292,12 @@ namespace Larsen.Tests
             Egaux(sans, avec);
         }
 
-        // Le même combat, le héros portant le corps à squelette livré : son lecteur pose les os, l'habit ne joue plus, et le
-        // combat est le même que sans gestes. Les ennemis gardent leurs poses.
+        // Le même combat, le héros et les ennemis portant leurs corps à squelette livrés : leurs lecteurs posent les os,
+        // les habits ne jouent plus, et le combat est le même que sans gestes.
         [TestCase(null)]
         [TestCase("lance-a-bobine")]
         [TestCase("masse-de-ferraille")]
-        public void LeSqueletteDuHerosNeChangeRienAuCombatDUneSalle(string arme)
+        public void LesSquelettesNeChangentRienAuCombatDUneSalle(string arme)
         {
             var sans = JouerLaSalle(ModeDesGestes.Sans, arme);
             var avec = JouerLaSalle(ModeDesGestes.Squelette, arme);
@@ -281,8 +307,13 @@ namespace Larsen.Tests
             Assert.That(sans.Recit, Is.Not.Empty, "aucun coup résolu sans les gestes : le combat ne prouve rien");
             Assert.That(avec.GestesLances, Is.GreaterThanOrEqualTo(GESTES.Length), "le héros n'a pas fait ses gestes : le combat ne prouve rien");
             Assert.That(avec.AttaquesLancees, Is.GreaterThan(0), "le héros n'a pas attaqué : le geste de l'arme n'est pas joué");
-            Assert.That(avec.EcartDUnEnnemi, Is.GreaterThan(ECARTE_M), "l'habit d'aucun ennemi n'a bougé : la comparaison ne prouve rien");
+            Assert.That(avec.EcartDUnEnnemi, Is.GreaterThan(ECARTE_M), "aucun ennemi n'a bougé : la comparaison ne prouve rien");
             LeSqueletteABouge(avec);
+            TestContext.WriteLine(avec.DireLesEnnemis());
+            Assert.That(avec.PremieresPosesDesEnnemis, Is.Not.Empty, "aucun ennemi n'a mené son squelette : la comparaison ne prouve rien");
+            Assert.That(avec.TourDesEnnemis, Is.GreaterThan(TOUR_DU_SQUELETTE_DEG), "le squelette d'aucun ennemi n'a tourné : la comparaison ne prouve rien");
+            Assert.That(avec.GestesDesEnnemis.Count, Is.GreaterThanOrEqualTo(GESTES_DIFFERENTS_DES_ENNEMIS),
+                "les lecteurs des ennemis n'ont joué que « " + string.Join(", ", avec.GestesDesEnnemis) + " » : la comparaison ne prouve rien");
             Egaux(sans, avec);
         }
 

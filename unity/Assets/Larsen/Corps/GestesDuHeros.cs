@@ -10,7 +10,7 @@ namespace Larsen
     //     capsule (et ce qui la suit) se cache, et l'éclat d'impact reste dehors. À chaque image, l'animation reçoit l'état
     //     de l'automate et le temps passé dedans, le pas de jeu (nul pendant l'arrêt sur image), le déplacement horizontal
     //     de la racine, les coups reçus et la chute ; la relance se lit à l'automate qui change. Le lecteur
-    //     (`LecteurDuHeros`) pose le squelette ; l'habit ne se pose plus. Un corps fautif est dit au journal, une fois, et
+    //     (`LecteurDuSquelette`) pose le squelette ; l'habit ne se pose plus. Un corps fautif est dit au journal, une fois, et
     //     l'habit garde ses poses.
     //   - Sans corps à squelette, l'état de l'automate et le temps passé dedans donnent le geste et sa part
     //     (`PoseDuCorps.DuHeros`), en secondes de jeu : l'arrêt sur image les fige, donc la pose aussi. L'attaque prend le
@@ -47,7 +47,7 @@ namespace Larsen
         bool juge;
         bool squelette;
         GameObject corpsPose;
-        LecteurDuHeros lecteur;
+        LecteurDuSquelette lecteur;
         AnimationDuHeros animation;
         Vector3 dernierePosition;
 
@@ -76,7 +76,7 @@ namespace Larsen
         // L'animation du squelette (le geste, l'instant, le fondu en cours), son lecteur, le corps posé et son animateur ;
         // nuls tant que le squelette n'a pas été posé.
         public AnimationDuHeros Animation => animation;
-        public LecteurDuHeros Lecteur => lecteur;
+        public LecteurDuSquelette Lecteur => lecteur;
         public GameObject CorpsPose => corpsPose;
         public Animator Animateur => lecteur != null ? lecteur.Animateur : null;
 
@@ -211,7 +211,7 @@ namespace Larsen
             // les bornes de sa pose de liaison.
             foreach (var rendu in corpsPose.GetComponentsInChildren<SkinnedMeshRenderer>(true)) rendu.updateWhenOffscreen = true;
 
-            lecteur = new LecteurDuHeros(corpsPose.GetComponent<Animator>(), corps.Animations());
+            lecteur = new LecteurDuSquelette(corpsPose.GetComponent<Animator>(), corps.Animations());
             animation = new AnimationDuHeros(h.reglages, modeles, corps);
             dernierePosition = transform.position;
         }

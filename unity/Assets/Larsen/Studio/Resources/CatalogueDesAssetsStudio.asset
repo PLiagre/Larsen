@@ -13,13 +13,7 @@ MonoBehaviour:
   m_Name: CatalogueDesAssetsStudio
   m_EditorClassIdentifier: 
   modeleHeros: {fileID: 0}
-  modelesEnnemis:
-  - type: contact
-    modele: {fileID: 919132149155446097, guid: 34142c1cea879e142a445cec32a54bbe, type: 3}
-  - type: tireur
-    modele: {fileID: 919132149155446097, guid: 3868c7009c3a38345a35b3d0bf4f1ab6, type: 3}
-  - type: lourd
-    modele: {fileID: 919132149155446097, guid: d7a4d586eb8aa6542ab84143eb58557e, type: 3}
+  modelesEnnemis: []
   sons:
   - cle: impact
     clips:

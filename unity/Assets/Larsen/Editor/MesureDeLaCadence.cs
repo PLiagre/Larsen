@@ -19,10 +19,17 @@ namespace Larsen
     //   - Le nombre de corps se lit dans les douze fichiers de salle de la run : le plus grand nombre d'ennemis qu'une
     //     salle peut avoir en vie ensemble, plus le héros (`CorpsDeLaRun`).
     //   - La première scène du build s'ouvre et entre en Play. La synchronisation verticale et le plafond d'images sont
-    //     coupés. Un corps de moins que le compte est posé en témoin dans le champ de la caméra du jeu, à contours,
-    //     chacun mené à chaque image par son lecteur à l'instant lu sur l'horloge audio : le dernier corps est le héros de
+    //     coupés. Un corps de moins que le compte est un ennemi du jeu, fabriqué par le catalogue des ennemis de la salle,
+    //     des types qui mènent un corps à squelette, chacun à son tour : il est posé sur un arc autour du héros, du côté où
+    //     la caméra du jeu voit le sol le plus loin, dans son champ, sur son vrai corps, que son vrai lecteur pose à
+    //     chaque image (`GestesDeLEnnemi`), avec sa zone au sol ; sa place suit le héros. Le dernier corps est le héros de
     //     la scène, sur son propre squelette, qu'il mène lui-même. La caméra du jeu rend à chaque image dans une cible de
     //     1600 × 900.
+    //   - Les ennemis jouent leurs gestes : à chaque image, la mesure mène leur automate sur l'horloge audio, vers le héros,
+    //     et leur corps suit son pas. Ils marchent, annoncent et frappent, mais aucun de leurs coups n'est résolu : rien ne
+    //     touche le héros. Les coups du héros les touchent comme en jeu ; un ennemi tombé, son temps à terre passé, est
+    //     reposé frais à sa place, et un ennemi repoussé au-delà de l'arc, sa glissade finie, y est ramené. La
+    //     mesure échoue si un ennemi ne mène pas son squelette ou sort du champ.
     //   - Le héros joue ses gestes pendant la mesure, par ses vraies commandes (`Commander`) : à chaque temps du morceau
     //     de la scène, lu sur son horloge audio, une action, dans l'ordre attaque, spéciale, dash, parade, ultime (la
     //     jauge de l'ultime se charge à plein avant sa pression). Une action refusée ne fait rien. Il reste où il est,
@@ -31,15 +38,16 @@ namespace Larsen
     //   - Après la chauffe, la durée de chaque image est relevée pendant la mesure ; le jugement (`Juger`) veut qu'au
     //     moins `partDesImagesTenues` des images durent au plus 1 / `imagesParSecondeAuMoins` seconde, sur les
     //     réglages de l'affichage livrés ou sur ceux de `-larsenAffichage`.
-    // Le relevé dit le nombre de corps, la durée, les images, la part tenue, les gestes que le héros a joués et le
-    // verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est pas ou si la mesure ne prouve rien (un témoin ou le
-    // héros hors du champ, l'horloge audio arrêtée, le héros sans squelette ou qui n'a pas joué au moins
-    // `GESTES_DISTINCTS_MIN` gestes différents), 2 si elle n'a pas pu commencer.
+    // Le relevé dit le nombre de corps, la durée, les images, la part tenue, les gestes que le héros et les ennemis ont
+    // joués et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est pas ou si la mesure ne prouve rien (un
+    // ennemi ou le héros hors du champ, l'horloge audio arrêtée, le héros ou un ennemi sans squelette, le héros ou les
+    // ennemis qui n'ont pas joué au moins `GESTES_DISTINCTS_MIN` gestes différents), 2 si elle n'a pas pu commencer.
     [InitializeOnLoad]
     public static class MesureDeLaCadence
     {
         public const string REGLAGES_LIVRES = "Assets/Larsen/Affichage/Resources/ReglagesDeLAffichage.asset";
         public const string DOSSIER_DES_SALLES = "Assets/Larsen/Salles/Run";
+        public const string CATALOGUE_LIVRE = "Assets/Larsen/Ennemis/CatalogueDesEnnemis.asset";
 
         const string Actif = "Larsen.Cadence.Actif";
         const string Releve = "Larsen.Cadence.Releve";
@@ -49,16 +57,21 @@ namespace Larsen
         const string Sortie = "Larsen.Cadence.Sortie";
         const int CODE_REFUS = 2;
 
-        // Les images que la scène prend pour se poser avant les témoins, la chauffe et la durée de la mesure.
+        // Les images que la scène prend pour se poser avant les ennemis, la chauffe et la durée de la mesure.
         const int IMAGES_D_ATTENTE = 30;
         const double CHAUFFE_S = 2;
         const double DUREE_S = 10;
-        // Les témoins se rangent en lignes devant le point que regarde la caméra, à cet écart l'un de l'autre.
-        const int TEMOINS_PAR_LIGNE = 4;
-        const float ECART_DES_TEMOINS_M = 1.3f;
-        // L'horloge audio doit avancer au moins de cette part de la mesure : sans quoi les témoins n'étaient pas animés.
+        // Les ennemis se posent sur un arc autour du héros, à cette distance de lui, du côté où la caméra voit le sol le plus
+        // loin, de `BORD_DE_L_ARC_DEG` degrés de sa droite à autant de sa gauche ; un ennemi repoussé au-delà, sa glissade
+        // finie, est ramené à sa place s'il en est à plus de `ECART_A_SA_PLACE_M`. Sa place suit le héros, que ses dashs
+        // déplacent et que la caméra suit.
+        const float RAYON_DES_ENNEMIS_M = 4.5f;
+        const float BORD_DE_L_ARC_DEG = 30f;
+        const float ECART_A_SA_PLACE_M = 0.5f;
+        // L'horloge audio doit avancer au moins de cette part de la mesure : sans quoi les corps n'étaient pas animés.
         const double PART_DE_L_HORLOGE_MIN = 0.5;
-        // Le nombre de gestes différents (hors repos) que le lecteur du héros doit avoir joués pendant le relevé.
+        // Le nombre de gestes différents (hors repos) que le lecteur du héros, et ceux des ennemis ensemble, doivent avoir
+        // joués pendant le relevé.
         public const int GESTES_DISTINCTS_MIN = 2;
         // Les actions que le héros presse, une par temps du morceau, dans cet ordre en boucle.
         static readonly ActionDuHeros[] ACTIONS_DU_HEROS =
@@ -132,16 +145,26 @@ namespace Larsen
             return jugement;
         }
 
-        // Juge les gestes que le lecteur du héros a joués : au moins `GESTES_DISTINCTS_MIN` noms différents, hors le repos,
-        // qui n'est pas un geste. Aucun geste, ou un seul nom, échoue.
-        public static List<string> JugerLesGestes(IEnumerable<string> joues)
+        // Juge les gestes que le lecteur du héros (ou de `qui`) a joués : au moins `GESTES_DISTINCTS_MIN` noms différents,
+        // hors le repos, qui n'est pas un geste. Aucun geste, ou un seul nom, échoue.
+        public static List<string> JugerLesGestes(IEnumerable<string> joues, string qui = "le héros")
         {
             var distincts = (joues ?? Enumerable.Empty<string>()).Where(g => !string.IsNullOrEmpty(g) && g != AnimationDuHeros.REPOS).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToList();
             var fautes = new List<string>();
             if (distincts.Count < GESTES_DISTINCTS_MIN)
-                fautes.Add("le héros n'a joué que " + distincts.Count + " geste(s) distinct(s)" + (distincts.Count > 0 ? " (" + string.Join(", ", distincts) + ")" : "")
+                fautes.Add(qui + " : seulement " + distincts.Count + " geste(s) distinct(s) joué(s)" + (distincts.Count > 0 ? " (" + string.Join(", ", distincts) + ")" : "")
                     + ", il en faut au moins " + GESTES_DISTINCTS_MIN + " : la mesure ne prouve rien");
             return fautes;
+        }
+
+        // Les types que la mesure fabrique, chacun à son tour : ceux du catalogue qui ont un corps à squelette.
+        public static List<string> TypesASquelette(CatalogueDesEnnemis catalogue)
+        {
+            var types = new List<string>();
+            if (catalogue == null || catalogue.corpsDesEnnemis == null) return types;
+            foreach (var t in catalogue.corpsDesEnnemis.types ?? new List<CorpsDesEnnemis.CorpsDUnType>())
+                if (t != null && catalogue.Trouver(t.type) != null && !types.Contains(t.type)) types.Add(t.type);
+            return types;
         }
 
         static string Pour100(double part) => (part * 100).ToString("0.#", CultureInfo.InvariantCulture) + " %";
@@ -213,6 +236,16 @@ namespace Larsen
         // image où le héros est sorti du champ (-1 : jamais).
         static readonly HashSet<string> gestesVus = new HashSet<string>();
         static int pressionsTentees, pressionsAcceptees, imageDeLaSortie = -1;
+        // Les ennemis posés, leurs places de départ et leurs gestes ; les gestes vus à leurs lecteurs pendant le relevé, les
+        // ennemis reposés après leur chute, et la première image où un ennemi est sorti du champ (-1 : jamais).
+        static readonly List<ControleDeLEnnemi> ennemisPoses = new List<ControleDeLEnnemi>();
+        static readonly List<GestesDeLEnnemi> gestesDesEnnemis = new List<GestesDeLEnnemi>();
+        static readonly List<Vector3> placesDesEnnemis = new List<Vector3>();
+        // Où se tenait le héros quand les ennemis ont été posés.
+        static Vector3 centreDesEnnemis;
+        static readonly HashSet<string> gestesDesEnnemisVus = new HashSet<string>();
+        static int ennemisReposes, ennemisRamenes, imageDeLaSortieDUnEnnemi = -1;
+        static string ennemiSorti;
 
         static void Remettre()
         {
@@ -224,6 +257,14 @@ namespace Larsen
             rangDeLAction = pressionsTentees = pressionsAcceptees = 0;
             imageDeLaSortie = -1;
             gestesVus.Clear();
+            ennemisPoses.Clear();
+            gestesDesEnnemis.Clear();
+            placesDesEnnemis.Clear();
+            gestesDesEnnemisVus.Clear();
+            ennemisReposes = 0;
+            ennemisRamenes = 0;
+            imageDeLaSortieDUnEnnemi = -1;
+            ennemiSorti = null;
             imagesVues = 0;
             derniere = -1;
             camera = null;
@@ -239,7 +280,6 @@ namespace Larsen
         static void Terminer(int code)
         {
             SessionState.SetBool(Actif, false);
-            TemoinEnScene.Retirer();
             RenderPipelineManager.endCameraRendering -= CompterUnRendu;
             if (camera != null) camera.targetTexture = null;
             if (cible != null)
@@ -257,31 +297,120 @@ namespace Larsen
             EditorApplication.ExitPlaymode();
         }
 
-        // Pose les témoins dans le champ de la caméra du jeu, en lignes autour du point du sol qu'elle regarde.
-        static void PoserLesTemoins(int nombre)
+        // Pose `nombre` ennemis sur un arc autour du héros, du côté où la caméra regarde (les coups du héros les
+        // repoussent loin de lui : vers le fond de l'image, qui en montre le plus), fabriqués par le catalogue de la salle
+        // (le catalogue livré sans salle), des types qui mènent un corps à squelette, chacun à son tour. Ils ne visent
+        // personne : la mesure mène leur automate, et aucun de leurs coups n'est résolu.
+        static void PoserLesEnnemis(int nombre)
         {
-            var regard = new Ray(camera.transform.position, camera.transform.forward);
-            var sol = new Plane(Vector3.up, Vector3.zero);
-            if (!sol.Raycast(regard, out float distance)) throw new InvalidOperationException("la caméra du jeu ne regarde pas le sol");
-            var centre = regard.GetPoint(distance);
-            var droite = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
-            var devant = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized;
-            int lignes = (nombre + TEMOINS_PAR_LIGNE - 1) / TEMOINS_PAR_LIGNE;
+            var catalogue = salle != null && salle.catalogue != null ? salle.catalogue : AssetDatabase.LoadAssetAtPath<CatalogueDesEnnemis>(CATALOGUE_LIVRE);
+            if (catalogue == null) throw new InvalidOperationException("aucun catalogue des ennemis : la mesure ne prouve rien");
+            var types = TypesASquelette(catalogue);
+            if (types.Count == 0) throw new InvalidOperationException("le catalogue des ennemis n'a aucun type à corps à squelette : la mesure ne prouve rien");
+            var centre = heros.transform.position;
+            centre.y = 0;
+            centreDesEnnemis = centre;
+            var avant = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized;
+            var droite = Vector3.Cross(Vector3.up, avant);
+            float bord = BORD_DE_L_ARC_DEG * Mathf.Deg2Rad;
             for (int i = 0; i < nombre; i++)
             {
-                int ligne = i / TEMOINS_PAR_LIGNE, colonne = i % TEMOINS_PAR_LIGNE;
-                int dansLaLigne = Math.Min(TEMOINS_PAR_LIGNE, nombre - ligne * TEMOINS_PAR_LIGNE);
-                var place = centre
-                    + droite * ((colonne - (dansLaLigne - 1) / 2f) * ECART_DES_TEMOINS_M)
-                    + devant * ((ligne - (lignes - 1) / 2f) * ECART_DES_TEMOINS_M);
-                // Face à la caméra, et chacun à un autre moment de sa marche.
-                float cap = Quaternion.LookRotation(-devant).eulerAngles.y;
-                TemoinEnScene.Poser(" " + (i + 1), place, cap, i * 0.13);
+                float angle = bord + (Mathf.PI - 2 * bord) * (i + 0.5f) / nombre;
+                var place = centre + (droite * Mathf.Cos(angle) + avant * Mathf.Sin(angle)) * RAYON_DES_ENNEMIS_M;
+                var ennemi = catalogue.Fabriquer(types[i % types.Count], place, null, morceau, centre - place);
+                ennemi.name += " de la mesure " + (i + 1);
+                var gestes = ennemi.GetComponent<GestesDeLEnnemi>();
+                if (gestes == null || !gestes.MeneUnSquelette) throw new InvalidOperationException(ennemi.name + " ne mène pas de squelette : la mesure ne prouve rien");
+                ennemisPoses.Add(ennemi);
+                gestesDesEnnemis.Add(gestes);
+                placesDesEnnemis.Add(ennemi.transform.position);
             }
-            var plans = GeometryUtility.CalculateFrustumPlanes(camera);
-            var hors = TemoinEnScene.Poses.Where(t => !GeometryUtility.TestPlanesAABB(plans, t.Enveloppe)).Select(t => t.corps.name).ToList();
-            if (hors.Count > 0) throw new InvalidOperationException("des témoins sont hors du champ de la caméra : " + string.Join(", ", hors));
         }
+
+        // Vrai si l'enveloppe des rendus du corps posé de l'ennemi est tout entière hors du champ de la caméra du jeu, ou
+        // s'il n'en a pas.
+        static bool EnnemiHorsDuChamp(GestesDeLEnnemi gestes)
+        {
+            if (gestes.CorpsPose == null) return true;
+            var rendus = gestes.CorpsPose.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            if (rendus.Length == 0) return true;
+            var enveloppe = rendus[0].bounds;
+            for (int i = 1; i < rendus.Length; i++) enveloppe.Encapsulate(rendus[i].bounds);
+            GeometryUtility.CalculateFrustumPlanes(camera, plansDuChamp);
+            return !GeometryUtility.TestPlanesAABB(plansDuChamp, enveloppe);
+        }
+
+        // Chaque ennemi mène son squelette et a posé son corps, dans le champ de la caméra : sinon la mesure ne prouve rien.
+        static void VerifierLesEnnemis()
+        {
+            for (int i = 0; i < gestesDesEnnemis.Count; i++)
+            {
+                var gestes = gestesDesEnnemis[i];
+                if (!gestes.MeneUnSquelette || gestes.CorpsPose == null || gestes.Animation == null)
+                    throw new InvalidOperationException(ennemisPoses[i].name + " n'a pas posé son corps à squelette : la mesure ne prouve rien");
+                if (EnnemiHorsDuChamp(gestes)) throw new InvalidOperationException(ennemisPoses[i].name + " est hors du champ de la caméra : la mesure ne prouve rien");
+            }
+        }
+
+        // Les ennemis jouent : leur automate fait son pas sur l'horloge audio, vers le héros, sans qu'aucun coup soit résolu,
+        // et leur corps suit. Un ennemi tombé, son temps à terre passé, est reposé frais à sa place. Pendant le relevé, les
+        // gestes de leurs lecteurs et la sortie du champ se notent.
+        static void LesEnnemisJouent(float dt, bool releve)
+        {
+            var horloge = morceau.Commence ? morceau.Horloge : null;
+            long echantillons = horloge != null ? morceau.EchantillonsJoues : 0;
+            var cible = heros.transform.position;
+            for (int i = 0; i < ennemisPoses.Count; i++)
+            {
+                var ennemi = ennemisPoses[i];
+                var automate = ennemi.Automate;
+                if (automate.Etat == EtatDeLEnnemi.Tombe && horloge != null && !automate.CorpsATerre(horloge.Instant(echantillons)))
+                {
+                    ennemi.Poser(PlaceDe(i));
+                    ennemisReposes++;
+                    automate = ennemi.Automate;
+                }
+                if (!automate.Eveille) automate.Eveiller();
+                var ici = ennemi.transform.position;
+                var pas = automate.Avancer(dt, new Vector2(ici.x, ici.z), new Vector2(cible.x, cible.z), horloge, echantillons, 0);
+                var deplacement = new Vector3(pas.Deplacement.x, 0, pas.Deplacement.y);
+                if (deplacement != Vector3.zero)
+                {
+                    if (ennemi.CorpsDeLEnnemi.enabled) ennemi.CorpsDeLEnnemi.Move(deplacement);
+                    else ennemi.transform.position += deplacement;
+                }
+                if (!automate.Repousse && Vector3.Distance(Horizontal(ennemi.transform.position), Horizontal(cible)) > RAYON_DES_ENNEMIS_M + ECART_A_SA_PLACE_M
+                    && Vector3.Distance(Horizontal(ennemi.transform.position), Horizontal(PlaceDe(i))) > ECART_A_SA_PLACE_M)
+                {
+                    Ramener(ennemi, PlaceDe(i));
+                    ennemisRamenes++;
+                }
+                var vers = Vector3.ProjectOnPlane(cible - ennemi.transform.position, Vector3.up);
+                if (automate.Etat == EtatDeLEnnemi.Approche && vers.sqrMagnitude > 1e-6f) ennemi.transform.rotation = Quaternion.LookRotation(vers, Vector3.up);
+                if (!releve) continue;
+                var gestes = gestesDesEnnemis[i];
+                if (gestes.Animation != null) gestesDesEnnemisVus.Add(gestes.Animation.Geste);
+                if (imageDeLaSortieDUnEnnemi < 0 && EnnemiHorsDuChamp(gestes))
+                {
+                    imageDeLaSortieDUnEnnemi = durees.Count;
+                    ennemiSorti = ennemi.name;
+                }
+            }
+        }
+
+        // La place de l'ennemi `i` : celle où il a été posé, déplacée avec le héros.
+        static Vector3 PlaceDe(int i) => placesDesEnnemis[i] + Horizontal(heros.transform.position) - centreDesEnnemis;
+
+        // Ramène l'ennemi en `place`, sans toucher à son automate : éveillé, à terre ou étourdi, il le reste.
+        static void Ramener(ControleDeLEnnemi ennemi, Vector3 place)
+        {
+            bool actif = ennemi.CorpsDeLEnnemi.enabled;
+            ennemi.CorpsDeLEnnemi.enabled = false;
+            ennemi.transform.position = new Vector3(place.x, ennemi.transform.position.y, place.z);
+            ennemi.CorpsDeLEnnemi.enabled = actif;
+        }
+
+        static Vector3 Horizontal(Vector3 v) => new Vector3(v.x, 0, v.z);
 
         // Prend le héros de la scène pour dernier corps : il doit mener son squelette, avoir posé son corps et être dans le
         // champ de la caméra du jeu. La salle reste en attente : son cercle de départ se retire, comme le fait le boss, pour
@@ -381,11 +510,11 @@ namespace Larsen
             cible.Create();
             camera.targetTexture = cible;
             RenderPipelineManager.endCameraRendering += CompterUnRendu;
-            // Le héros de la scène est l'un des corps : les témoins sont les autres.
-            PoserLesTemoins(SessionState.GetInt(Corps, 0) - 1);
+            // Le héros de la scène est l'un des corps : les ennemis sont les autres.
             PreparerLeHeros();
+            PoserLesEnnemis(SessionState.GetInt(Corps, 0) - 1);
             debutDeLaChauffe = Time.realtimeSinceStartupAsDouble;
-            Debug.Log("CADENCE : " + TemoinEnScene.Poses.Count + " témoins posés et le héros sur son squelette, la chauffe commence");
+            Debug.Log("CADENCE : " + ennemisPoses.Count + " ennemis posés sur leurs corps à squelette (" + string.Join(", ", ennemisPoses.Select(e => e.reglages.type)) + ") et le héros sur son squelette, la chauffe commence");
         }
 
         static void CompterUnRendu(ScriptableRenderContext contexte, Camera rendue)
@@ -393,12 +522,12 @@ namespace Larsen
             if (rendue == camera) rendus++;
         }
 
-        // Une image : les témoins à l'instant de l'horloge audio, la caméra rendue, et la durée de l'image relevée.
+        // Une image : les ennemis et le héros jouent sur l'horloge audio, la caméra rendue, et la durée de l'image relevée.
         static void Image()
         {
             double maintenant = Time.realtimeSinceStartupAsDouble;
             double instant = AudioSettings.dspTime;
-            foreach (var temoin in TemoinEnScene.Poses) temoin.Poser(instant);
+            LesEnnemisJouent(Time.deltaTime, debutDeLaMesure >= 0);
             LeHerosJoue(debutDeLaMesure >= 0);
             if (rendueParLaMesure) RenderPipeline.SubmitRenderRequest(camera, new UniversalRenderPipeline.SingleCameraRequest { destination = cible });
 
@@ -407,6 +536,7 @@ namespace Larsen
                 imagesDeChauffe++;
                 if (maintenant - debutDeLaChauffe < CHAUFFE_S) return;
                 rendueParLaMesure = rendus * 2 < imagesDeChauffe;
+                VerifierLesEnnemis();
                 Debug.Log("CADENCE : la caméra du jeu a rendu " + rendus + " fois en " + imagesDeChauffe + " images de chauffe ; "
                     + (rendueParLaMesure ? "la mesure la fait rendre à chaque image" : "le moteur la rend de lui-même"));
                 debutDeLaMesure = maintenant;
@@ -425,8 +555,13 @@ namespace Larsen
             var reglages = AssetDatabase.LoadAssetAtPath<ReglagesDeLAffichage>(SessionState.GetString(Affichage, REGLAGES_LIVRES));
             var jugement = Juger(durees, reglages.imagesParSecondeAuMoins, reglages.partDesImagesTenues);
             if (avanceeDeLHorloge < PART_DE_L_HORLOGE_MIN * duree)
-                jugement.fautes.Add("l'horloge audio n'a avancé que de " + Secondes(avanceeDeLHorloge) + " : les témoins n'étaient pas animés, la mesure ne prouve rien");
+                jugement.fautes.Add("l'horloge audio n'a avancé que de " + Secondes(avanceeDeLHorloge) + " : les corps n'étaient pas animés, la mesure ne prouve rien");
             jugement.fautes.AddRange(JugerLesGestes(gestesVus));
+            jugement.fautes.AddRange(JugerLesGestes(gestesDesEnnemisVus, "les ennemis"));
+            var sansSquelette = ennemisPoses.Where((e, i) => !gestesDesEnnemis[i].MeneUnSquelette).Select(e => e.name).ToList();
+            if (sansSquelette.Count > 0) jugement.fautes.Add("des ennemis ne mènent plus de squelette (" + string.Join(", ", sansSquelette) + ") : la mesure ne prouve rien");
+            if (imageDeLaSortieDUnEnnemi >= 0)
+                jugement.fautes.Add(ennemiSorti + " est sorti du champ de la caméra à l'image " + imageDeLaSortieDUnEnnemi + " du relevé : la mesure ne prouve rien");
             if (!heros.Gestes.MeneUnSquelette)
                 jugement.fautes.Add("le héros ne mène plus de squelette : la mesure ne prouve rien");
             if (imageDeLaSortie >= 0)
@@ -434,10 +569,13 @@ namespace Larsen
             int ennemis = SessionState.GetInt(Ennemis, 0);
             double plusLongue = durees.Count > 0 ? durees.Max() : 0;
             var joues = gestesVus.Where(g => g != AnimationDuHeros.REPOS).OrderBy(g => g, StringComparer.Ordinal).ToList();
+            var jouesParLesEnnemis = gestesDesEnnemisVus.Where(g => g != AnimationDeLEnnemi.REPOS).OrderBy(g => g, StringComparer.Ordinal).ToList();
+            var parType = ennemisPoses.GroupBy(e => e.reglages.type).Select(g => g.Count() + " " + g.Key);
             var lignes = new List<string>
             {
-                "corps : " + (TemoinEnScene.Poses.Count + 1) + " corps à contours, " + TemoinEnScene.Poses.Count + " témoins animés et le héros sur son squelette (" + ennemis + " ennemis en vie ensemble au plus dans une salle de la run, et le héros)",
+                "corps : " + (ennemisPoses.Count + 1) + " corps à contours, " + ennemisPoses.Count + " ennemis sur leurs corps à squelette (" + string.Join(", ", parType) + ") et le héros sur son squelette (" + ennemis + " ennemis en vie ensemble au plus dans une salle de la run, et le héros)",
                 "gestes du héros : " + joues.Count + " gestes distincts joués (" + string.Join(", ", joues) + "), " + pressionsAcceptees + " pressions acceptées sur " + pressionsTentees + " tentées, une par temps du morceau",
+                "gestes des ennemis : " + jouesParLesEnnemis.Count + " gestes distincts joués (" + string.Join(", ", jouesParLesEnnemis) + "), " + ennemisReposes + " ennemis reposés après leur chute, " + ennemisRamenes + " ramenés à leur place après une glissade",
                 "durée : " + Secondes(duree) + " de mesure, après " + Secondes(CHAUFFE_S) + " de chauffe, sans synchronisation verticale ni plafond, en " + Capture.LARGEUR + " × " + Capture.HAUTEUR,
                 "images : " + jugement.images + ", soit " + (jugement.images / Math.Max(duree, 1e-9)).ToString("0.#", CultureInfo.InvariantCulture) + " images par seconde en moyenne ; la plus longue a duré "
                     + (plusLongue * 1000).ToString("0.#", CultureInfo.InvariantCulture) + " ms",

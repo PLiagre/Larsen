@@ -8,7 +8,7 @@ namespace Larsen.Tests
 {
     // Un héros sans scène mené image par image, comme `ControleDuHeros` le mène : à chaque image, le stick, puis la
     // pression de l'image, puis le pas de jeu de l'automate ; ensuite son animation (`AnimationDuHeros`) lit l'automate, la
-    // distance qu'il a parcourue, la chute et les coups reçus. Avec le corps livré, un lecteur (`LecteurDuHeros`) pose son
+    // distance qu'il a parcourue, la chute et les coups reçus. Avec le corps livré, un lecteur (`LecteurDuSquelette`) pose son
     // squelette, et `Pose` en lit les os. Une image de 0 seconde est un arrêt sur image : rien ne passe.
     sealed class BancDuHeros : IDisposable
     {
@@ -21,7 +21,7 @@ namespace Larsen.Tests
         public Heros Automate { get; private set; }
         public AnimationDuHeros Animation { get; private set; }
         public Animator Animateur { get; private set; }
-        public LecteurDuHeros Lecteur { get; private set; }
+        public LecteurDuSquelette Lecteur { get; private set; }
         public Vector2 Stick;
         public bool Tombe;
         public int CoupsRecus;
@@ -42,7 +42,7 @@ namespace Larsen.Tests
                 instance = Object.Instantiate(corps.corps);
                 Animateur = instance.GetComponent<Animator>();
                 Assert.That(Animateur, Is.Not.Null, "le corps du héros n'a pas d'Animator");
-                Lecteur = new LecteurDuHeros(Animateur, corps.Animations());
+                Lecteur = new LecteurDuSquelette(Animateur, corps.Animations());
             }
             Recommencer();
         }
