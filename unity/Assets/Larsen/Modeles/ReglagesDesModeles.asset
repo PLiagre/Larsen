@@ -18,6 +18,8 @@ MonoBehaviour:
   fonduVersUnGeste: 0.04
   fonduVersLeRepos: 0.1
   margeDuFondu: 1.5
+  fonduDUnEnnemiVersUnGeste: 0.1
+  fonduDUnEnnemiVersUneBoucle: 0.25
   ennemis:
   - type: contact
     dossier: pillard-essai

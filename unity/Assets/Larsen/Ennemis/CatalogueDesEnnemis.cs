@@ -11,8 +11,9 @@ namespace Larsen
     //     des formes simples de ses réglages, son contrôle relié au héros et au morceau, et sa zone du danger, posée à
     //     part au sol, qui part avec lui. Il attend à sa place comme tout ennemi : à qui le pose de l'éveiller.
     //   - Les parties de la silhouette n'ont pas de collision : seul le corps arrête et se touche.
-    //   - Chaque ennemi et le boss portent leurs gestes (`GestesDeLEnnemi`, `GestesDuBoss`) : ils posent l'habit sur
-    //     l'annonce lue à l'horloge audio, sans jamais bouger le corps.
+    //   - Chaque ennemi et le boss portent leurs gestes (`GestesDeLEnnemi`, `GestesDuBoss`), lus à l'horloge audio, sans
+    //     jamais bouger le corps. Un ennemi reçoit les corps à squelette (`corpsDesEnnemis`) et les réglages des modèles :
+    //     le type qui a un corps le mène, les autres posent leur habit.
     //   - `Fautes` dit ce qui manque au catalogue : un type sans nom, deux types du même nom, un motif faux, un corps sans
     //     mesure, une silhouette vide, une matière absente, un boss absent ou incomplet.
     //   - Les boss sont des types du catalogue, à part des autres : le premier (`boss`), puis un par lieu de plus
@@ -32,6 +33,10 @@ namespace Larsen
         public Material matiereDuCorps;
         [Tooltip("la matière du danger : la seule couleur des attaques ennemies")]
         public Material matiereDuDanger;
+        [Tooltip("les corps à squelette des types qui en mènent un ; un type sans corps garde son habit")]
+        public CorpsDesEnnemis corpsDesEnnemis;
+        [Tooltip("les réglages des modèles : les fondus des ennemis sur leur squelette")]
+        public ReglagesDesModeles modeles;
 
         // Les noms des types, dans l'ordre du catalogue.
         public List<string> Noms()
@@ -144,7 +149,9 @@ namespace Larsen
 
             var controle = objet.AddComponent<ControleDeLEnnemi>();
             controle.reglages = reglages;
-            objet.AddComponent<GestesDeLEnnemi>();
+            var gestes = objet.AddComponent<GestesDeLEnnemi>();
+            gestes.corps = corpsDesEnnemis;
+            gestes.modeles = modeles;
             controle.heros = heros;
             controle.horloge = horloge;
             // Le milieu du corps est à mi-hauteur au-dessus du sol.
