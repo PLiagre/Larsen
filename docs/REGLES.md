@@ -1734,6 +1734,25 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   déplacer. Au dernier temps atteint, à l'image du coup fort, plus `tempsATerre`
   (sur l'horloge audio, comme l'étourdissement), il se relève et approche : sa
   prochaine attaque s'annonce en entier. La pause n'arrête pas ce temps.
+
+**Ce que le propriétaire essaie manette en main** des coups qui repoussent,
+dans le build figé (une sensation ne se prouve pas par une commande) :
+
+- salle des pillards : frapper un pillard qui approche, le suivre, recommencer ;
+  sentir s'il glisse assez pour que le coup porte, sans sortir de portée à
+  chaque fois ;
+- frapper un pillard qui a armé son coup : il ne bouge plus, son disque non
+  plus ; puis la spéciale : il vole, son disque s'éteint, il reste à terre deux
+  temps et revient ;
+- salle des porte-boucliers : frapper, il ne bouge pas ; la spéciale le fait
+  reculer d'un pas, et son grand disque continue de se remplir ;
+- sentir la différence entre toucher le pillard et toucher le porte-bouclier ;
+- abattre le dernier ennemi d'une vague : le corps bascule dans le sens du coup,
+  reste à terre deux temps, et la vague suivante n'attend pas ;
+- dire ce qui repousse trop, pas assez, ou casse la pression (un pillard
+  projeté trop loin qui laisse souffler, un relevé trop long). Chaque chiffre
+  du tableau des réglages des ennemis (« Encaisser les coups ») se retouche en
+  mode direct dans la journée.
 - **Tombé.** Ses points de vie à zéro, il ne marche ni ne frappe. Le coup du
   héros ne le touche plus, sa zone s'efface à l'image du coup, et le héros
   traverse son corps. Il glisse dans le sens du coup qui l'a abattu, comme un
