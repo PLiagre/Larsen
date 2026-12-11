@@ -1734,9 +1734,18 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   déplacer. Au dernier temps atteint, à l'image du coup fort, plus `tempsATerre`
   (sur l'horloge audio, comme l'étourdissement), il se relève et approche : sa
   prochaine attaque s'annonce en entier. La pause n'arrête pas ce temps.
-- **Tombé.** Ses points de vie à zéro, il ne bouge ni ne frappe. Au dernier temps
-  atteint plus `tempsAvantLeRetour`, il revient, la vie pleine. Un coup reçu ne
-  coupe pas son annonce.
+- **Tombé.** Ses points de vie à zéro, il ne marche ni ne frappe. Le coup du
+  héros ne le touche plus, sa zone s'efface à l'image du coup, et le héros
+  traverse son corps. Il glisse dans le sens du coup qui l'a abattu, comme un
+  coup le déplace : de `distanceDuCoupFort` pour un coup fort, de
+  `distanceDuRecul` pour un coup (sans bouger s'il est sans recul), sans bouger
+  pour un coup renvoyé. Sa glissade finie, son corps ne touche plus rien. Il
+  reste à terre, basculé dans le sens du coup (« Les corps »), jusqu'au dernier
+  temps atteint à l'image du coup plus `tempsDuCorpsATerre`, sur l'horloge
+  audio, puis disparaît ; sans morceau qui joue, il disparaît tout de suite. Au
+  dernier temps atteint plus `tempsAvantLeRetour`, il revient, la vie pleine
+  (une salle, elle, retire son corps : « Les salles »). Un coup reçu ne coupe
+  pas son annonce.
 - **Endurci.** Un ennemi part avec les points de vie de son réglage. Dans une run
   qui a pris la contrainte « ennemis endurcis » (« Les contraintes »), la salle
   l'endurcit à son entrée (`ControleDeLEnnemi.Endurcir`) : sa vie de départ, et
@@ -2158,9 +2167,17 @@ les images.
 - Après la frappe, la pose, recul compris, se détend jusqu'au repos en
   `tempsDeDetente` temps, comptés depuis le temps de la frappe sur la carte des
   temps.
-- Un ennemi n'a de pose que pendant son annonce, sa récupération et son
-  étourdissement. Attente, approche, chute, ou sans morceau qui joue : il est au
-  repos.
+- Un ennemi n'a de pose que pendant son annonce, sa récupération, son
+  étourdissement, et tombé ou à terre. Attente, approche, ou sans morceau qui
+  joue : il est au repos.
+- **Tombé ou à terre**, l'ennemi **bascule dans le sens du coup** : la pose
+  `chuteDeLEnnemi`, réglée pour une chute droit devant lui (il penche et
+  s'écrase), tourne vers le sens du dernier coup qui l'a touché, vu de son corps
+  (penchée devant, derrière ou sur le côté). Elle monte en ligne droite de 0, à
+  la première image où il est tombé ou à terre, à son plein en
+  `tempsDeLaChuteDeLEnnemi` temps, et y reste. Relevé, il reprend sa pose ;
+  tombé, son corps est retiré à pleine pose (« Les ennemis »). Sans coup qui
+  l'ait touché, il tombe en arrière.
 - Le boss suit le plus avancé de ses coups annoncés, d'après ses zones : sa
   pose est celle de ce coup, détente comprise. Un coup abandonné avant sa frappe
   (part vidée, renvoi, suspension) rend le repos. Hors du combat et vaincu, il
@@ -2203,7 +2220,8 @@ Ils sont à revoir manette en main, et un test garde ces tableaux égaux à
 l'asset : chaque valeur a sa case, et chaque champ de l'asset a la sienne. Les
 unités : mètres, degrés, part de la hauteur pour `ecrasement` (négatif, il
 étire), secondes de jeu pour la durée d'un geste du héros, temps du morceau pour
-la détente et le vacillement des ennemis et du boss.
+la détente et le vacillement des ennemis et du boss, et pour la chute d'un
+ennemi.
 
 Les gestes du héros : la pose à son plein, et la durée de sa montée (pour le
 coup reçu, celle de toute la bosse).
@@ -2247,6 +2265,7 @@ l'étourdi, à son plein.
 | sonneur, armé | `sonneur.armee` | 0 m | 0,15 m | -6 ° | 0 ° | 0 ° | -0,06 |
 | sonneur, recul | `sonneur.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
 | sonneur, vacillement | `sonneur.vacillement` | 0 m | 0 m | 0 ° | 5 ° | 0 ° | 0 |
+| un ennemi tombé ou à terre, droit devant | `chuteDeLEnnemi` | 0 m | 0 m | 30 ° | 0 ° | 0 ° | 0,5 |
 
 Les durées des ennemis et du boss, et la borne.
 
@@ -2266,6 +2285,7 @@ Les durées des ennemis et du boss, et la borne.
 | période du vacillement du boss | `boss.tempsDuVacillement` | 1 temps |
 | détente du sonneur | `sonneur.tempsDeDetente` | 1 temps |
 | période du vacillement du sonneur | `sonneur.tempsDuVacillement` | 1 temps |
+| bascule d'un ennemi tombé ou à terre | `tempsDeLaChuteDeLEnnemi` | 0,5 temps |
 | plafond du débord | `debordMaximal` | 0,8 m |
 | dichotomies de la borne | `iterationsDeLaBorne` | 24 |
 
@@ -2922,7 +2942,8 @@ par image (4 ms). L'ennemi est à portée, et sa zone couvre le héros :
   suspend le combat même si la pause se referme, l'ennemi ne résout plus rien,
   et aucune pression ne part ;
 - le coup du héros sur le temps blesse l'ennemi de ses dégâts avec le bonus ;
-  tombé, l'ennemi disparaît et ne se touche plus, puis revient à sa place ;
+  tombé, l'ennemi ne se touche plus, son corps reste à terre son temps,
+  traversé par le héros, puis disparaît, et il revient à sa place ;
 - l'ennemi marche sur le héros sans traverser un bord, et s'arrête à sa portée.
 
 ## Le boss
@@ -5278,8 +5299,13 @@ combat atteint.
   fichier sont ceux du catalogue, ses entrées celles de la scène, par leur
   nom : le cœur refuse un nom que l'un ou l'autre ne connaît pas.
 - **Un ennemi tombé ne revient pas** : il ne compte plus parmi les restants à
-  l'image où il tombe, et la salle le retire, sa zone avec lui, à l'image
-  suivante.
+  l'image où il tombe. Les vagues qui partent par les restants, la porte et le
+  butin ne l'attendent donc pas d'une image. Son corps reste à terre, intouchable
+  et traversé par le héros (« Les ennemis »), et la salle le retire, sa zone
+  avec lui, à la première image où son temps à terre est passé
+  (`tempsDuCorpsATerre`, sur l'horloge audio), jamais avant l'image qui suit le
+  coup. Sans morceau qui joue, elle le retire à l'image suivante. Remise,
+  rechargée ou lancée, elle retire tous les corps tout de suite.
 - **Le temps de la salle est un temps de combat** : les temps du morceau, sans
   ceux passés combat suspendu (la pause ouverte, le héros tombé). Aucune vague
   n'entre pendant une pause, et la pause ne mange pas le délai d'une vague. Le
@@ -5600,8 +5626,9 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     de rôle ;
   - une vague entre plus tôt dès qu'il reste assez peu d'ennemis, au temps où
     le jeu le voit, et pas avant ;
-  - un ennemi tombé ne revient pas, même après ses temps de retour, et sa zone
-    part avec lui ;
+  - un ennemi tombé ne revient pas, même après ses temps de retour ; son corps
+    reste à terre, intouchable et traversé par le héros, jusqu'à son temps à
+    terre, puis part avec sa zone ;
   - la porte ne s'ouvre pas tant qu'un ennemi vit, ni tant qu'une vague n'est
     pas partie ; elle s'ouvre quand le dernier tombe ; la franchir sort de la
     salle une seule fois, et ni la porte fermée, ni le pas de la porte, ni le

@@ -424,14 +424,14 @@ namespace Larsen
                 if (rendu != eclat) rendu.SetPropertyBlock(Eclaire ? eclaire : null);
         }
 
-        // Le corps du héros ignore ceux des cibles tant qu'il les traverse. La physique refuse la paire si l'un des
-        // deux corps est éteint.
+        // Le corps du héros ignore ceux des cibles tant qu'il les traverse, et toujours celui d'une cible que son coup ne
+        // touche plus (un ennemi tombé). La physique refuse la paire si l'un des deux corps est éteint.
         void PoserLesCorps(bool traverse)
         {
             if (!Corps.enabled) return;
             foreach (var cible in Cible.Toutes)
                 if (cible != null && cible.Corps != null && cible.Corps.enabled)
-                    Physics.IgnoreCollision(Corps, cible.Corps, traverse);
+                    Physics.IgnoreCollision(Corps, cible.Corps, traverse || !cible.Touchable);
         }
 
         void Frapper()

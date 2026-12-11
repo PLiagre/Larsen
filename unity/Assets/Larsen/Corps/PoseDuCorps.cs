@@ -279,6 +279,28 @@ namespace Larsen
             return vacillement * (float)Math.Sin((Math.PI + Math.PI) * depuis / periode);
         }
 
+        // La chute d'un ennemi vers `sens`, une direction au sol dans le repère de son corps (x à sa droite, y devant lui),
+        // à la part `part` : la pose `chute`, réglée pour une chute droit devant, bascule vers `sens`. Sa bascule (penché
+        // devant et sur le côté) tourne avec lui, son avancée suit sa part vers l'avant ; l'élévation, la rotation et
+        // l'écrasement ne changent pas. Sans sens, il tombe en arrière.
+        public static PoseDuCorps ChuteVers(PoseDuCorps chute, Vector2 sens, float part)
+        {
+            var d = sens == Vector2.zero ? Vector2.down : sens.normalized;
+            // La bascule réglée, vue du dessus : vers l'avant (+y) par l'inclinaison, vers la droite (+x) par le roulis négatif.
+            var bascule = new Vector2(-chute.roulis, chute.inclinaison);
+            var droite = new Vector2(d.y, -d.x);
+            var tournee = bascule.y * d + bascule.x * droite;
+            return new PoseDuCorps
+            {
+                avancee = chute.avancee * d.y,
+                elevation = chute.elevation,
+                inclinaison = tournee.y,
+                roulis = -tournee.x,
+                rotation = chute.rotation,
+                ecrasement = chute.ecrasement,
+            } * Mathf.Clamp01(part);
+        }
+
         // La durée, en secondes du morceau, de `nombre` temps comptés sur le temps `temps` de la carte. Au-delà de la
         // dernière mesure d'une liste, c'est la durée de son dernier temps ; 0 si la liste n'en a pas deux.
         public static double DureeDesTemps(CarteDesTemps carte, long temps, float nombre)

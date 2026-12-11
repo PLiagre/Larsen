@@ -264,5 +264,13 @@ MonoBehaviour:
       rotation: 0
       ecrasement: 0
     tempsDuVacillement: 1
+  chuteDeLEnnemi:
+    avancee: 0
+    elevation: 0
+    inclinaison: 30
+    roulis: 0
+    rotation: 0
+    ecrasement: 0.5
+  tempsDeLaChuteDeLEnnemi: 0.5
   debordMaximal: 0.8
   iterationsDeLaBorne: 24

@@ -41,9 +41,10 @@ namespace Larsen
     //   - Récupération : jusqu'au temps de la frappe plus `tempsDeRecuperation`, puis il approche de nouveau.
     //   - Étourdi (`Etourdir`, quand son coup lui est renvoyé) : son attaque est perdue, il reste planté
     //     `tempsDEtourdissement` temps après le dernier temps atteint.
-    //   - Tombé (`Encaisser` jusqu'à zéro) : il ne bouge ni ne frappe ; `tempsAvantLeRetour` temps après le dernier temps
-    //     atteint, il revient, la vie pleine : sa vie de départ, celle du réglage, endurcie quand la run a pris la
-    //     contrainte de vie.
+    //   - Tombé (`Encaisser` jusqu'à zéro) : il ne marche ni ne frappe, et glisse dans le sens du coup qui l'a abattu
+    //     (de sa distance de coup fort, ou de son recul) ; son corps reste à terre `tempsDuCorpsATerre` temps après le
+    //     dernier temps atteint (`CorpsATerre`). `tempsAvantLeRetour` temps après le dernier temps atteint, il revient,
+    //     la vie pleine : sa vie de départ, celle du réglage, endurcie quand la run a pris la contrainte de vie.
     //   - Suspendu (la pause ouverte) : il ne marche pas, ne décide rien, et abandonne l'attaque annoncée sans frapper.
     //   - Encaisser (`Encaisser` avec la force d'un coup du héros et son sens, du héros vers lui) :
     //       - un coup le repousse de `distanceDuRecul` en `dureeDuRecul`, sans changer son état ; sauf s'il est sans recul,
@@ -88,6 +89,11 @@ namespace Larsen
         public float PartDuTir { get; private set; }
         // Vrai tant qu'un coup le déplace.
         public bool Repousse => resteDuDeplacement > 0;
+        // L'instant du morceau où son corps tombé est retiré ; moins l'infini sans morceau qui joue à sa chute.
+        public double InstantDuCorpsRetire { get; private set; } = double.NegativeInfinity;
+
+        // Vrai si, tombé, son corps est encore à terre à l'instant `instant` du morceau.
+        public bool CorpsATerre(double instant) => Etat == EtatDeLEnnemi.Tombe && instant < InstantDuCorpsRetire;
         // L'instant du morceau où il se relève ; il ne vaut que dans l'état À terre.
         public double InstantDuRelever => finDeLEtat;
 
@@ -189,6 +195,7 @@ namespace Larsen
                     {
                         PointsDeVie = VieDeDepart;
                         Etat = EtatDeLEnnemi.Approche;
+                        resteDuDeplacement = 0;
                         revenu = true;
                     }
                     break;
@@ -214,7 +221,9 @@ namespace Larsen
         // L'ennemi perd `degats` points de vie, et le coup le tire de son attente ; à zéro, il tombe, et revient `tempsAvantLeRetour` temps après le dernier
         // temps atteint. Vrai s'il vient de tomber. Tombé, il ne perd plus rien. Debout, il encaisse la `force` du coup
         // dans son `sens` (du héros vers lui) : un coup du héros le repousse, un coup fort le projette ; sans force (un
-        // coup renvoyé), il ne bouge pas.
+        // coup renvoyé), il ne bouge pas. En tombant, il glisse dans le sens du coup : de sa distance de coup fort pour un
+        // coup fort, de son recul pour un coup, sans bouger sinon ; son corps reste à terre `tempsDuCorpsATerre` temps
+        // après le dernier temps atteint.
         public bool Encaisser(float degats, Horloge horloge, long echantillons, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default)
         {
             if (Etat == EtatDeLEnnemi.Tombe) return false;
@@ -229,7 +238,12 @@ namespace Larsen
             finDeLEtat = horloge != null
                 ? InstantDuTemps(horloge, DernierTemps(horloge, echantillons) + reglage.tempsAvantLeRetour)
                 : double.PositiveInfinity;
+            InstantDuCorpsRetire = horloge != null
+                ? InstantDuTemps(horloge, DernierTemps(horloge, echantillons) + reglage.tempsDuCorpsATerre)
+                : double.NegativeInfinity;
             resteDuDeplacement = 0;
+            if (force == ForceDuCoup.CoupFort) Deplacer(sens, reglage.distanceDuCoupFort, reglage.dureeDuCoupFort);
+            else if (force == ForceDuCoup.Coup && !reglage.sansRecul) Deplacer(sens, reglage.distanceDuRecul, reglage.dureeDuRecul);
             EffacerLaZone();
             return true;
         }

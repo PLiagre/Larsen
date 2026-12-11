@@ -463,6 +463,43 @@ namespace Larsen.Tests
             Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
         }
 
+        // Abattu, il glisse dans le sens du coup (de son recul pour un coup, de sa distance de coup fort pour un coup fort),
+        // ne marche plus, et son corps reste à terre jusqu'au dernier temps atteint plus son temps à terre.
+        [TestCase(ForceDuCoup.Coup)]
+        [TestCase(ForceDuCoup.CoupFort)]
+        public void AbattuIlTombeDansLeSensDuCoupEtSonCorpsResteSonTempsATerre(ForceDuCoup force)
+        {
+            var r = Copie("contact");
+            var h = HorlogeDEssai();
+            var ennemi = new Ennemi(r);
+            var heros = Vector2.right * (r.porteeDeDeclenchement + 20);
+            var ici = Vector2.zero;
+            long echantillons = Echantillons(h, 2.25);
+            ennemi.Eveiller();
+            var sens = (ici - heros).normalized;
+            Assert.That(ennemi.Encaisser(r.pointsDeVie, h, echantillons, force, sens), Is.True, "le coup ne l'abat pas");
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Tombe));
+            Assert.That(ennemi.ZoneVisible, Is.False);
+            double retire = h.Carte.InstantDuTemps(2 + r.tempsDuCorpsATerre);
+            Assert.That(ennemi.InstantDuCorpsRetire, Is.EqualTo(retire).Within(1e-9), "son corps n'est pas retiré au dernier temps atteint plus " + r.tempsDuCorpsATerre);
+            Assert.That(ennemi.CorpsATerre(retire - 1e-6), Is.True, "son corps part avant son temps à terre");
+            Assert.That(ennemi.CorpsATerre(retire), Is.False, "son corps reste après son temps à terre");
+
+            var releve = new ReleveDuRecul();
+            for (int i = 0; i < 1000 && ennemi.Repousse; i++)
+            {
+                echantillons += EchantillonsDe(PAS);
+                var pas = ennemi.Avancer(PAS, ici, heros, h, echantillons, RETARD_S);
+                ici += pas.Deplacement;
+                releve.Pas.Add((PAS, pas.Deplacement));
+            }
+            bool fort = force == ForceDuCoup.CoupFort;
+            var fautes = FautesDuRecul(releve, sens, fort ? r.distanceDuCoupFort : r.distanceDuRecul, fort ? r.dureeDuCoupFort : r.dureeDuRecul);
+            Assert.That(fautes, Is.Empty, "sa chute :\n" + string.Join("\n", fautes));
+            var apres = ennemi.Avancer(PAS, ici, heros, h, echantillons + EchantillonsDe(PAS), RETARD_S);
+            Assert.That(apres.Deplacement, Is.EqualTo(Vector2.zero), "tombé, il marche");
+        }
+
         // ------------------------------- (e) en scène : les bords et le tempo
 
         ControleDuHeros PoserLeHeros(Vector3 position)
