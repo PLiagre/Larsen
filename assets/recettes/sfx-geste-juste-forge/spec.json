@@ -1,0 +1,47 @@
+{
+  "id": "sfx-geste-juste-forge",
+  "categorie": "son",
+  "slot": "sfx:geste_juste",
+  "fournisseur": "synthese",
+  "sortie": "unity/Assets/Larsen/Assets/son/geste-juste",
+  "variations": 4,
+  "duree_s": 0.15,
+  "prompt": "Banque de 4 variations de SFX de geste juste sur le temps pour Brandr dans le champ de tertres sous la neige (« Les Refusés », dark fantasy nordique, sobre, vif et lumineux, sans futur ni aucune machine), remplaçant l'ancien asset sfx-geste-juste sur le slot sfx:geste_juste. Étincelle d'acier trempé et de forge (braise et or de Brandr) répondant à une frappe, un dash ou une parade placé juste sur le temps : bref tintement pur et net d'acier forgé bien frappé accompagné d'une minuscule étincelle de braise, évoquant un éclat maîtrisé plutôt qu'un carillon électronique ou un bip de synthétiseur. Timbre purement organique, discret, aéré et non fatigant sur de longues séries de gestes enchaînés, strictement sans aucune couche dent de scie (saw) ni carrée (square), sans énergie grave ni composante à 880 Hz : micro-transitoire d'étincelle de forge (bruit filtré passe-bas à 5 400 Hz, attaque 0,8 ms, déclin très court 14 ms, gain 0,34), tintement principal d'acier trempé dans le haut-médium/aigu à léger relâchement physique de métal frappé (sinusoïde 1 326 -> 1 316 Hz, attaque 1,2 ms, déclin 120 ms, gain 0,56), quinte douce d'acier forgé (sinusoïde 1 989 -> 1 974 Hz, attaque 1,6 ms, déclin 82 ms, gain 0,34) et léger éclat supérieur d'étincelle (triangle 2 656 -> 2 636 Hz, attaque 1,0 ms, déclin rapide 42 ms, gain 0,16). Durée très courte et nette de 0,15 s alignée sur dureeDeLaReussite (0,15 s dans ReglagesDuTemps.asset) et inférieure à l'éclat (0,18 s) pour ne jamais empiéter sur le temps suivant ; WAV mono 48 000 Hz PCM 16 bits, 4 variations subtiles (±4 % de hauteur via audio_pipeline.py), normalisé à -1,5 dBFS (crête <= -0,5 dBFS, niveau > -60 dBFS) avec fondu cosinus anti-clic 5 ms aux bornes (amplitude de bord <= 0,02). Joué à volume 1,0 et hauteur 1,0 par HabilleurStudio (SurGesteDuHeros), indépendant de la tonalité de la musique folk nordique et metal et lisible au-dessus d'elle ; se superpose proprement à sfx-impact-lame, sfx-dash-neige et sfx-parade-acier sans les couvrir ni s'y confondre, et reste nettement séparé des annonces ennemies (82 Hz lourd, 220 Hz contact, 880 Hz tireur ; boss 49 / 147 / 1 175 Hz) ainsi que de la résonance inharmonique plus longue de sfx:parade (590 / 1 460 / 2 460 Hz, 0,34 s). Synthèse procédurale locale déterministe à 0 €, sans IA générative, licence proprietaire-larsen.",
+  "recette_audio": {
+    "duree_s": 0.15,
+    "graine": 224,
+    "couches": [
+      {
+        "forme": "noise",
+        "filtre_hz": 5400.0,
+        "gain": 0.34,
+        "attaque_ms": 0.8,
+        "declin_ms": 14.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 1326.0,
+        "freq_fin": 1316.0,
+        "gain": 0.56,
+        "attaque_ms": 1.2,
+        "declin_ms": 120.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 1989.0,
+        "freq_fin": 1974.0,
+        "gain": 0.34,
+        "attaque_ms": 1.6,
+        "declin_ms": 82.0
+      },
+      {
+        "forme": "triangle",
+        "freq_debut": 2656.0,
+        "freq_fin": 2636.0,
+        "gain": 0.16,
+        "attaque_ms": 1.0,
+        "declin_ms": 42.0
+      }
+    ]
+  }
+}
