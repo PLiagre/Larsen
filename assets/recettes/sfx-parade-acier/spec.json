@@ -1,0 +1,55 @@
+{
+  "id": "sfx-parade-acier",
+  "categorie": "son",
+  "slot": "sfx:parade",
+  "fournisseur": "synthese",
+  "sortie": "unity/Assets/Larsen/Assets/son/combat",
+  "variations": 4,
+  "duree_s": 0.34,
+  "prompt": "Banque de 4 variations de SFX de parade défensive de Brandr (« Les Refusés », dark fantasy nordique de champ de tertres sous la neige, sans futur ni machines) : choc sec, ferme et tendu d'acier forgé contre acier et bouclier ferré qui verrouille la garde dans le froid. Timbre organique, net et franc, sans aucune forme dent de scie ni carrée, durée 0,34 s tenue sous dureeDeLaParade (0,40 s) sans baver sur la récupération, WAV mono 48 kHz PCM 16 bits, 4 variations subtiles (±4 % de hauteur), normalisé à -1,5 dBFS (crête <= -0,5 dBFS) avec fondu anti-clic 5 ms : appui mat de bois cerclé et cuir (triangle 320 -> 250 Hz, attaque 1 ms, déclin 42 ms), trois partiels inharmoniques d'acier forgé et de lame martelée à froid aux déclins étagés (sinusoïde 590 -> 565 Hz, attaque 1,2 ms, déclin 270 ms ; sinusoïde 1 460 -> 1 415 Hz, attaque 1 ms, déclin 210 ms ; sinusoïde 2 460 -> 2 390 Hz, attaque 0,8 ms, déclin 130 ms) et court raclement métallique de déviation (bruit filtré passe-bas à 4 800 Hz, attaque 0,8 ms, déclin 32 ms). Conçu pour habiller le coup bloqué (hauteur 1,0) comme le coup renvoyé sur le temps (hauteur 1,2, plus vif et éclatant vers 708 / 1 752 / 2 952 Hz), passer proprement au-dessus d'une musique folk nordique et metal sans en dépendre, se distinguer nettement de sfx:impact (plus percussif et grave) et de sfx:coup_recu (plus sourd), et éviter toute confusion spectrale avec les annonces ennemies (82 Hz lourd, 220 Hz contact, 880 Hz tireur) comme avec le signal de réussite sur le temps (1 320 / 1 980 Hz). Synthèse procédurale locale déterministe à 0 €, sans IA générative, licence propriétaire Larsen.",
+  "recette_audio": {
+    "duree_s": 0.34,
+    "graine": 214,
+    "couches": [
+      {
+        "forme": "triangle",
+        "freq_debut": 320.0,
+        "freq_fin": 250.0,
+        "gain": 0.44,
+        "attaque_ms": 1.0,
+        "declin_ms": 42.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 590.0,
+        "freq_fin": 565.0,
+        "gain": 0.58,
+        "attaque_ms": 1.2,
+        "declin_ms": 270.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 1460.0,
+        "freq_fin": 1415.0,
+        "gain": 0.42,
+        "attaque_ms": 1.0,
+        "declin_ms": 210.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 2460.0,
+        "freq_fin": 2390.0,
+        "gain": 0.25,
+        "attaque_ms": 0.8,
+        "declin_ms": 130.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 4800.0,
+        "gain": 0.38,
+        "attaque_ms": 0.8,
+        "declin_ms": 32.0
+      }
+    ]
+  }
+}
