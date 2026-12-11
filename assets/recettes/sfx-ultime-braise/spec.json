@@ -1,0 +1,54 @@
+{
+  "id": "sfx-ultime-braise",
+  "categorie": "son",
+  "slot": "sfx:ultime",
+  "fournisseur": "synthese",
+  "sortie": "unity/Assets/Larsen/Assets/son/combat",
+  "variations": 4,
+  "duree_s": 0.59,
+  "prompt": "Banque de 4 variations de SFX de déclenchement de l'ultime circulaire de Brandr (« lame » et « tison », rayon 6 m) dans le champ de tertres sous la neige (« Les Refusés », dark fantasy nordique, épique et sincère, sans futur ni aucune machine), remplaçant l'ancien asset sfx-ultime sur le slot sfx:ultime. Timbre puissant, grave, organique et contenu — strictement sans claquement d'ampli à lampes, sans basse darksynth et sans aucune onde dent de scie (saw) ni carrée (square) — assemblant cinq couches purement organiques : grande frappe tendue de tambour de guerre nordique à l'appui (sinusoïde 135 -> 54 Hz, attaque 1,5 ms, déclin 170 ms, gain 0,76), souffle profond de cor de guerre en corne et bois à la quinte ancré sur la note de l'ultime (sinusoïde 110 -> 68 Hz, attaque souple 15 ms, déclin 435 ms, gain 0,66 ; triangle 165 -> 102 Hz, attaque souple 16 ms, déclin 375 ms, gain 0,42), bouffée ardente de braise et d'air déplacé qui balaye la neige autour du héros (bruit filtré passe-bas à 1 500 Hz, attaque 20 ms, déclin 330 ms, gain 0,62) et bref crépitement d'embrasement à l'amorce (bruit filtré passe-bas à 3 800 Hz, attaque 1,5 ms, déclin 35 ms, gain 0,42). Durée nette de 0,59 s alignée sur le geste complet de l'ultime (0,20 s élan + 0,12 s coup + 0,30 s récupération = 0,62 s, et dureeDuSonDeLUltime = 0,60 s dans ReglagesDuHeros.asset), sans traîne excessive si l'action est coupée par un dash ou une parade. WAV mono 48 000 Hz PCM 16 bits, 4 variations subtiles (±4 % de hauteur), normalisé à -1,5 dBFS (crête <= -0,5 dBFS) avec fondu cosinus anti-clic 5 ms aux bornes. Joué à volume 1,0 et hauteur 1,0 par HabilleurStudio, indépendant de la musique et lisible au-dessus du folk nordique et du metal, tout en laissant place 0,20 s plus tard au claquement de sfx:impact (hauteur 0,70) ainsi qu'aux bandes d'annonces ennemies (49 Hz onde du boss, 82 Hz lourd, 220 Hz contact, 880 Hz tireur, 1 175 Hz salve du boss) et au signal de geste juste (1 320 Hz). Synthèse procédurale locale déterministe à 0 €, sans IA générative, licence proprietaire-larsen.",
+  "recette_audio": {
+    "duree_s": 0.59,
+    "graine": 223,
+    "couches": [
+      {
+        "forme": "sine",
+        "freq_debut": 135.0,
+        "freq_fin": 54.0,
+        "gain": 0.76,
+        "attaque_ms": 1.5,
+        "declin_ms": 170.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 110.0,
+        "freq_fin": 68.0,
+        "gain": 0.66,
+        "attaque_ms": 15.0,
+        "declin_ms": 435.0
+      },
+      {
+        "forme": "triangle",
+        "freq_debut": 165.0,
+        "freq_fin": 102.0,
+        "gain": 0.42,
+        "attaque_ms": 16.0,
+        "declin_ms": 375.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 1500.0,
+        "gain": 0.62,
+        "attaque_ms": 20.0,
+        "declin_ms": 330.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 3800.0,
+        "gain": 0.42,
+        "attaque_ms": 1.5,
+        "declin_ms": 35.0
+      }
+    ]
+  }
+}
