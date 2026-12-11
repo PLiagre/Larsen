@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace Larsen.Tests
@@ -142,6 +143,37 @@ namespace Larsen.Tests
             TestContext.WriteLine("première vague après " + APRES_D_AVANT + " : " + releve);
             Assert.That(releve.Ecart, Is.GreaterThanOrEqualTo(0), "aucun coup résolu : le relevé ne prouve rien");
             Assert.That(Fautes(releve, reglages.tempsAvantLePremierCoup), Is.Not.Empty, "la salle d'avant, qui frappait " + releve.Ecart.ToString("0.###") + " temps après l'ouverture, passe le plancher : la preuve ne sait pas échouer");
+        }
+
+        // Rouge d'abord : quand le tas a grossi, l'éditeur décharge à l'ouverture d'une scène les assets que rien n'atteint
+        // dans la hiérarchie ni dans les statiques ; une variable locale n'en est pas, et un ScriptableObject déchargé vaut
+        // nul sans revenir. Les réglages qu'un test tient le temps de plusieurs essais passent par là à chaque essai, qui
+        // rouvre la première scène. Un déchargement forcé à cette ouverture ne les tue pas, et la salle se joue.
+        [Test]
+        public void UnDechargementDesAssetsALOuvertureDeLaSceneLaisseLaSalleSeJouer()
+        {
+            var reglages = ReglagesLivres();
+            int dechargements = 0;
+            EditorSceneManager.SceneOpeningCallback decharger = (chemin, mode) =>
+            {
+                dechargements++;
+                EditorUtility.UnloadUnusedAssetsImmediate(true);
+            };
+            EditorSceneManager.sceneOpening += decharger;
+            Releve releve;
+            try
+            {
+                releve = Jouer(TexteLivre(), reglages);
+            }
+            finally
+            {
+                EditorSceneManager.sceneOpening -= decharger;
+            }
+            Assert.That(dechargements, Is.GreaterThan(0), "aucune scène ouverte pendant l'essai : rien n'a été déchargé, le cas ne prouve rien");
+            Assert.That(reglages == null, Is.False, "les réglages tenus par le test sont déchargés à l'ouverture de la scène");
+            TestContext.WriteLine("salle livrée, assets déchargés à l'ouverture de la scène : " + releve);
+            var fautes = Fautes(releve, reglages.tempsAvantLePremierCoup);
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
         }
 
         [Test]
