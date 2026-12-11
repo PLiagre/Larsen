@@ -276,6 +276,23 @@
       "prompt": "Souffle cinétique sec et froid de dash et d'esquive vive pour un guerrier viking en armure rouillée sur scène électro-cyberpunk : glissement d'air filtré tendu (bruit passe-bas à 2400 Hz, attaque rapide 14 ms), balayage grave-médium descendant en triangle (340 Hz vers 130 Hz) traduisant l'élan fulgurant, impulsion haute d'air froid et micro-décharge électro-métallique brève (1320 Hz vers 360 Hz, 22 ms). Quatre variations mono 48 kHz PCM 16 bits (±4 % de hauteur), durée 0,22 s alignée sur dureeDuDash = 0,18 s, timbre net, non fatigant à la répétition et indépendant du mix musical viking électro."
     },
     {
+      "id": "sfx-dash-neige",
+      "categorie": "son",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash-neige.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash-neige_v2.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash-neige_v3.wav",
+        "unity/Assets/Larsen/Assets/son/dash/sfx-dash-neige_v4.wav"
+      ],
+      "outil": "synthese",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-11",
+      "prompt": "Banque de 4 variations de SFX de dash de Brandr dans le champ de tertres sous la neige (« Les Refusés », dark fantasy nordique, sans futur ni machines) : élan vif et rasant qui fend l'air glacé — souffle tendu de cape et de vent d'hiver, bref crissement de bottes tranchant la neige durcie et le givre, et infime bruit mat de cuir et d'anneaux de fer qui suit l'impulsion. Timbre sec, léger, organique et immédiatement lisible, sans aucune forme dent de scie ni carrée et sans balayage aigu synthétique ni décharge électrique, non fatigant sur des dizaines de dashs répétés sans recharge. Durée 0,195 s strictement calée sur dureeDuDash (0,18 s) pour couper net lorsqu'une attaque interrompt le dash, WAV mono 48 kHz PCM 16 bits, 4 variations subtiles (±4 % de hauteur), normalisé à -1,5 dBFS (crête <= -0,5 dBFS) avec fondu anti-clic 5 ms : souffle principal d'air glacé et de cape (bruit filtré passe-bas à 2 100 Hz, attaque 10 ms, déclin 140 ms, gain 0,85), bref crissement de neige durcie et de givre au démarrage (bruit filtré passe-bas à 4 600 Hz, attaque 3 ms, déclin 42 ms, gain mesuré 0,26), impulsion physique grave-médium d'élan corporel (triangle douce 260 -> 115 Hz, attaque 8 ms, déclin 110 ms, gain 0,24) et très discret claquement mat de cuir et d'anneaux de fer (sinusoïde 520 -> 410 Hz, attaque 2 ms, déclin 28 ms, gain 0,07). Conçu pour passer proprement au-dessus d'une musique folk nordique et metal sans en dépendre, se distinguer nettement de sfx:impact et sfx:parade, et rester hors des bandes d'annonces ennemies (82 Hz lourd, 220 Hz contact, 880 Hz tireur) comme du signal de geste juste (1 320 Hz). Synthèse procédurale locale déterministe à 0 €, sans IA générative, licence propriétaire Larsen."
+    },
+    {
       "id": "sfx-geste-juste",
       "categorie": "son",
       "fichiers": [
