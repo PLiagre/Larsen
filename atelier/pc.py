@@ -149,11 +149,13 @@ def jouer_les_tests(chantier: Path, sortie: Path, *, delai: int = 1800,
 
 
 def compiler_et_photographier(chantier: Path, sortie: Path, *, delai: int = 1800,
-                              scenario: str = "", modele: str = "") -> tuple[bool, list[Path], str]:
+                              scenario: str = "", modele: str = "", slot: str = "") -> tuple[bool, list[Path], str]:
     """Unity sans écran : le projet compile-t-il, et que montre la scène ? Le
     plan fixe d'abord, puis une photo par scénario de capture du groupe
     `scenario`, si le meneur en a nommé un. `modele` nomme le dossier de
-    `Modeles/` que le groupe `studio-personnage` pose dans l'arène.
+    `Modeles/` que le groupe `studio-personnage` pose dans l'arène ; `slot`,
+    le décor, l'objet ou l'arme du catalogue du Studio que le groupe
+    `studio-decor` pose à côté du héros.
 
     Sans `-nographics` : une caméra doit rendre. Sans `-quit` : la capture
     entre en Play, et c'est elle qui rend la main."""
@@ -164,7 +166,8 @@ def compiler_et_photographier(chantier: Path, sortie: Path, *, delai: int = 1800
     code = _lancer_unity([str(unity_de(projet)), "-batchmode", "-projectPath", str(projet),
                           "-executeMethod", METHODE_CAPTURE, "-logFile", str(journal), "-larsenCaptures", str(sortie),
                           *(["-larsenScenario", scenario] if scenario else []),
-                          *(["-larsenModele", modele] if modele else [])], delai)
+                          *(["-larsenModele", modele] if modele else []),
+                          *(["-larsenSlot", slot] if slot else [])], delai)
     texte = journal.read_text(encoding="utf-8", errors="replace") if journal.exists() else ""
     erreurs = [l for l in texte.splitlines() if re.search(r"error CS\d+", l)]
     rate = [l for l in texte.splitlines() if "CAPTURE : le scénario" in l and "a échoué" in l]
