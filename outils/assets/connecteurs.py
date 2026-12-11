@@ -383,12 +383,15 @@ def rigger_et_animer_meshy(tache_modele: str, dossier_sortie: Path, nom: str, *,
                            credits_max: int | None = None, reglages: ReglagesAssets | None = None,
                            executeur: Executeur = _executer_cmd,
                            fichier_jeton: Path = FICHIER_JETON_MESHY) -> ResultatGeneration:
-    """Pose un squelette humanoïde sur le modèle de la tâche `tache_modele`,
-    puis joue un clip de la bibliothèque de Meshy par geste. Rend le corps
-    riggé (dans `dossier_squelette`, avec les fichiers bruts de chaque geste)
-    puis un FBX par geste, `<nom>@<geste>.fbx` dans `dossier_sortie`, comme
-    `Assets/Larsen/Modeles/` les nomme. Ce qui est déjà rendu pour la même
-    demande se reprend sans repayer."""
+    """Pose un squelette humanoïde (`[meshy].squelette`) sur le modèle de la
+    tâche `tache_modele`, puis joue un clip de la bibliothèque de Meshy par
+    geste. Livre dans `dossier_sortie`, comme `Assets/Larsen/Modeles/<nom>/`
+    les nomme, le corps riggé `<nom>.fbx` puis un FBX par geste,
+    `<nom>@<geste>.fbx`, et les rend dans cet ordre. Le corps se livre tel que
+    Meshy l'a rendu, comme ses gestes : un corps réexporté n'aurait plus le
+    squelette sur lequel ses gestes ont été joués. Les fichiers bruts restent
+    dans `dossier_squelette` ; ce qui est déjà rendu pour la même demande se
+    reprend sans repayer."""
     reglages = reglages or charger()
     if not tache_modele:
         raise ConnecteurIndisponible("aucune tâche Meshy à rigger : le modèle n'a pas rendu d'identifiant")
@@ -401,7 +404,7 @@ def rigger_et_animer_meshy(tache_modele: str, dossier_sortie: Path, nom: str, *,
     devis = m.prix_squelette + m.prix_geste * len(gestes)
     if devis > plafond:
         raise BudgetDepasse(f"devis squelette et gestes Meshy {devis} crédits > plafond {plafond}")
-    empreinte = _empreinte({"tache": tache_modele, "hauteur": hauteur_m})
+    empreinte = _empreinte({"tache": tache_modele, "hauteur": hauteur_m, "squelette": m.squelette})
     # Les fichiers bruts du squelette portent leur propre préfixe : ranger ceux d'une
     # demande précédente ne touche jamais au modèle rangé dans le même dossier.
     prefixe = f"{nom}-squelette"
@@ -416,7 +419,7 @@ def rigger_et_animer_meshy(tache_modele: str, dossier_sortie: Path, nom: str, *,
     attente = m.attente_max_s
     pris: list[int] = []
     if not tache_rig:
-        args_rig = ["rigging", "create", "--input-task-id", tache_modele]
+        args_rig = ["rigging", "create", "--input-task-id", tache_modele, "--skeleton-template", m.squelette]
         if hauteur_m:
             args_rig += ["--height-meters", f"{float(hauteur_m):g}"]
         res_rig = appeler_meshy(
@@ -430,7 +433,9 @@ def rigger_et_animer_meshy(tache_modele: str, dossier_sortie: Path, nom: str, *,
         memoire.write_text(json.dumps({"tache": tache_rig, "modele": tache_modele}, ensure_ascii=False) + "\n",
                            encoding="utf-8")
         pris.append(_credits_de_la_tache(res_rig))
-    fichiers = [corps]
+    livre = dossier_sortie / f"{nom}.fbx"
+    shutil.copyfile(corps, livre)
+    fichiers = [livre]
     for geste, action in gestes.items():
         brut = bruts[geste]
         if not brut.is_file():

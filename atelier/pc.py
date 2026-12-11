@@ -87,10 +87,17 @@ def _lancer_unity(argv: list[str], delai: int) -> int:
         return 124
 
 
+# Les deux façons dont `IntegrationStudio` dit une intégration faite : « réussie, »
+# ouvre toute réussite, « relié à » dit un slot relié au catalogue.
+REUSSITES_DE_L_INTEGRATION = ("réussie, ", "relié à")
+
+
 def integrer_asset_studio(chantier: Path, slot: str, chemins: list[str], sortie: Path, *,
                           delai: int = 900) -> tuple[bool, str]:
     """Importe un asset Studio dans Unity (génération des `.meta`, conversion des
-    matières FBX en URP Lit, liaison dans `CatalogueDesAssetsStudio.asset`)."""
+    matières FBX en URP Lit, liaison dans `CatalogueDesAssetsStudio.asset`). Un
+    slot `modele:<nom>` importe un personnage de `Modeles/<nom>/` et mesure
+    son calage, sans toucher au catalogue."""
     projet = (chantier / PROJET_UNITY).resolve()
     sortie = sortie.resolve()
     sortie.mkdir(parents=True, exist_ok=True)
@@ -106,7 +113,7 @@ def integrer_asset_studio(chantier: Path, slot: str, chemins: list[str], sortie:
     texte = journal.read_text(encoding="utf-8", errors="replace") if journal.exists() else ""
     erreurs_cs = [l for l in texte.splitlines() if re.search(r"error CS\d+", l)]
     lignes_studio = [l for l in texte.splitlines() if "INTEGRATION STUDIO :" in l]
-    succes = any("relié à" in l for l in lignes_studio)
+    succes = any(r in l for l in lignes_studio for r in REUSSITES_DE_L_INTEGRATION)
     if code in (0, 124) and not erreurs_cs and succes:
         return True, lignes_studio[-1].strip()
     detail = "\n".join((erreurs_cs or lignes_studio or texte.splitlines())[-20:])
@@ -142,10 +149,11 @@ def jouer_les_tests(chantier: Path, sortie: Path, *, delai: int = 1800,
 
 
 def compiler_et_photographier(chantier: Path, sortie: Path, *, delai: int = 1800,
-                              scenario: str = "") -> tuple[bool, list[Path], str]:
+                              scenario: str = "", modele: str = "") -> tuple[bool, list[Path], str]:
     """Unity sans écran : le projet compile-t-il, et que montre la scène ? Le
     plan fixe d'abord, puis une photo par scénario de capture du groupe
-    `scenario`, si le meneur en a nommé un.
+    `scenario`, si le meneur en a nommé un. `modele` nomme le dossier de
+    `Modeles/` que le groupe `studio-personnage` pose dans l'arène.
 
     Sans `-nographics` : une caméra doit rendre. Sans `-quit` : la capture
     entre en Play, et c'est elle qui rend la main."""
@@ -155,7 +163,8 @@ def compiler_et_photographier(chantier: Path, sortie: Path, *, delai: int = 1800
     sortie.mkdir(parents=True, exist_ok=True)
     code = _lancer_unity([str(unity_de(projet)), "-batchmode", "-projectPath", str(projet),
                           "-executeMethod", METHODE_CAPTURE, "-logFile", str(journal), "-larsenCaptures", str(sortie),
-                          *(["-larsenScenario", scenario] if scenario else [])], delai)
+                          *(["-larsenScenario", scenario] if scenario else []),
+                          *(["-larsenModele", modele] if modele else [])], delai)
     texte = journal.read_text(encoding="utf-8", errors="replace") if journal.exists() else ""
     erreurs = [l for l in texte.splitlines() if re.search(r"error CS\d+", l)]
     rate = [l for l in texte.splitlines() if "CAPTURE : le scénario" in l and "a échoué" in l]

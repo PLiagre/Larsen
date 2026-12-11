@@ -43,6 +43,38 @@ def _relatif(chemin: Path, racine: Path) -> str:
     return chemin.resolve().relative_to(racine.resolve()).as_posix()
 
 
+# Le dossier des personnages du jeu : un corps à squelette humanoïde, ses gestes et
+# son calage y prennent l'avatar, le rendu à contours et le calage des gestes
+# (`unity/Assets/Larsen/Editor/ImportDesModeles.cs`).
+DOSSIER_DES_MODELES = "unity/Assets/Larsen/Modeles"
+# Le préfixe du slot d'un personnage livré dans `DOSSIER_DES_MODELES` : le jeu le
+# prend quand `ReglagesDesModeles` nomme son dossier, pas par le catalogue du Studio.
+PREFIXE_MODELE = "modele:"
+
+
+def est_un_personnage(categorie: str, fournisseur: str) -> bool:
+    """Vrai pour la recette d'un personnage de Meshy : son corps riggé et un
+    fichier par geste, livrés tels quels dans `DOSSIER_DES_MODELES`."""
+    return categorie == "animation" and fournisseur == "meshy"
+
+
+def texte_de_provenance_meshy(reglages: ReglagesAssets, *, tache_modele: str, tache_rig: str,
+                              gestes: dict[str, int], date: str) -> str:
+    """La provenance d'un personnage de Meshy (`provenance.txt` de son dossier
+    de modèle) : l'outil et ses tâches, la formule sous laquelle il a été
+    créé, la date."""
+    m = reglages.meshy
+    clips = ", ".join(f"{g} {a}" for g, a in gestes.items())
+    return "\n".join([
+        "# D'où vient ce modèle, et sous quels droits. Un dossier de modèle sans ce fichier est refusé.",
+        f"outil : Meshy (API), modèle {m.modele} remaillé et texture {m.modele_texture} (tâche {tache_modele}), "
+        f"squelette {m.squelette} (tâche {tache_rig}), gestes de sa bibliothèque d'animations ({clips}) ; "
+        "le corps et ses gestes sont livrés tels que Meshy les a rendus",
+        f"formule : Meshy {m.forfait.capitalize()}, payante ; ce qu'elle crée appartient au projet, usage commercial compris",
+        f"date : {date}",
+    ]) + "\n"
+
+
 def gestes_meshy(spec: dict) -> tuple[dict[str, int], str]:
     """Les gestes qu'une recette d'animation demande à Meshy : `actions_meshy`
     associe le nom de chaque geste à l'identifiant entier de son clip dans la
@@ -159,13 +191,23 @@ def executer_recette(dossier_recette: Path, racine: Path, *,
     ))
     prompt = str(spec.get("prompt") or spec.get("description") or id_asset)
     sortie_rel = str(spec.get("sortie") or f"unity/Assets/Larsen/Assets/{categorie}/{id_asset}")
-    sortie_dir = (racine / sortie_rel).resolve()
-    sortie_dir.mkdir(parents=True, exist_ok=True)
-
     fautes: list[str] = []
     notes: list[str] = []
     apercus: list[Path] = []
     livres: list[Path] = []
+    personnage = est_un_personnage(categorie, fournisseur)
+    if personnage:
+        # Le dossier d'un personnage porte son nom, que ses fichiers reprennent : `<nom>.fbx`, `<nom>@<geste>.fbx`.
+        if not id_asset or not all(c.isascii() and (c.islower() or c.isdigit() or c == "-") for c in id_asset):
+            return ResultatRecette(False, id_asset, categorie, [], [], [
+                f"`id` {id_asset!r} : un personnage nomme son dossier de modèle en minuscules, chiffres et tirets"], [])
+        voulu = f"{DOSSIER_DES_MODELES}/{id_asset}"
+        if sortie_rel.rstrip("/") != voulu:
+            notes.append(f"`sortie` {sortie_rel!r} remplacée par `{voulu}` : un personnage entre par le dossier des modèles.")
+        sortie_rel = voulu
+    sortie_dir = (racine / sortie_rel).resolve()
+    sortie_dir.mkdir(parents=True, exist_ok=True)
+
     info_prov = {
         "outil": fournisseur or "local",
         "forfait": "local",
@@ -182,6 +224,7 @@ def executer_recette(dossier_recette: Path, racine: Path, *,
         script_bpy = dossier_recette / str(spec.get("script_blender") or "generer.py")
         modele_entree: Path | None = None
         clips_meshy: list[Path] = []
+        provenance_meshy = ""
 
         if fournisseur == "meshy":
             script_bpy = None
@@ -215,9 +258,14 @@ def executer_recette(dossier_recette: Path, racine: Path, *,
                             gen.tache, sortie_dir, id_asset, gestes=gestes, dossier_squelette=bruts,
                             hauteur_m=hauteur, credits_max=plafond - gen.credits_estimes, reglages=reglages, **appel,
                         )
+                        # Le corps et ses gestes se livrent tels que Meshy les a rendus : Blender
+                        # mesure et photographie le corps, mais sa réexport ne se livre pas.
                         modele_entree = rig_gen.fichiers[0]
-                        clips_meshy.extend(rig_gen.fichiers[1:])
+                        clips_meshy.extend(rig_gen.fichiers)
                         notes.append(rig_gen.note)
+                        provenance_meshy = texte_de_provenance_meshy(
+                            reglages, tache_modele=gen.tache, tache_rig=rig_gen.tache, gestes=gestes,
+                            date=datetime.now(timezone.utc).date().isoformat())
                 except (connecteurs.BudgetDepasse, connecteurs.GenerationRefusee) as e:
                     fautes.append(f"Meshy : {e}")
         else:
@@ -230,8 +278,11 @@ def executer_recette(dossier_recette: Path, racine: Path, *,
             if binaire is None:
                 fautes.append("Blender introuvable sur cette machine (installer Blender 5.2 LTS ou poser BLENDER_BIN)")
             else:
-                fbx = sortie_dir / f"{id_asset}.fbx"
-                blend = sortie_dir / f"{id_asset}.blend"
+                # La réexport d'un personnage de Meshy reste avec ses fichiers bruts, hors du jeu.
+                dossier_blender = dossier_recette / "meshy" if personnage else sortie_dir
+                dossier_blender.mkdir(parents=True, exist_ok=True)
+                fbx = dossier_blender / f"{id_asset}.fbx"
+                blend = dossier_blender / f"{id_asset}.blend"
                 apercu = dossier_recette / f"{id_asset}_apercu.png"
                 rapport_path = dossier_recette / "rapport-3d.json"
                 cmd = blender_pipeline.commande_blender(
@@ -252,15 +303,23 @@ def executer_recette(dossier_recette: Path, racine: Path, *,
                     fautes.append("Blender n'a pas écrit `rapport-3d.json`")
                 else:
                     rapport = json.loads(rapport_path.read_text(encoding="utf-8"))
+                    # Les gestes d'un personnage sont des fichiers à part, que l'import des modèles
+                    # juge dans Unity (avatar, calage, mouvement) : le rapport de son corps n'en a pas.
                     fautes.extend(blender_pipeline.verifier_rapport_3d(
-                        rapport, reglages, categorie=categorie, classe=classe, effet_joueur=effet_joueur,
+                        rapport, reglages, categorie=categorie, classe=classe,
+                        effet_joueur=effet_joueur, gestes_a_part=personnage,
                     ))
                     notes.append(f"3D : {rapport.get('triangles')} triangles, dimensions {rapport.get('dimensions_m')} m.")
-                    for candidat in (fbx, blend):
-                        if candidat.is_file():
-                            livres.append(candidat)
-                    # Chaque geste de Meshy se livre tel quel à côté du corps, `<id>@<geste>.fbx`.
+                    if not personnage:
+                        for candidat in (fbx, blend):
+                            if candidat.is_file():
+                                livres.append(candidat)
+                    # Le corps de Meshy et chacun de ses gestes se livrent tels quels : `<id>.fbx`, `<id>@<geste>.fbx`.
                     livres.extend(c for c in clips_meshy if c.is_file())
+                    if provenance_meshy and not fautes:
+                        prov_txt = sortie_dir / "provenance.txt"
+                        prov_txt.write_text(provenance_meshy, encoding="utf-8")
+                        livres.append(prov_txt)
                     if apercu.is_file():
                         apercus.append(apercu)
 
@@ -367,7 +426,7 @@ def executer_recette(dossier_recette: Path, racine: Path, *,
     else:
         fautes.append(f"catégorie inconnue dans spec.json : {categorie!r}")
 
-    slot = inferer_slot(spec, id_asset, categorie)
+    slot = f"{PREFIXE_MODELE}{id_asset}" if personnage else inferer_slot(spec, id_asset, categorie)
     relatifs = [_relatif(p, racine) for p in livres if p.is_file()]
     if not fautes and relatifs:
         chemin_prov = racine / "assets" / "provenance.json"

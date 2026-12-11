@@ -180,7 +180,7 @@ def test_la_table_des_roles_a_six_lignes_et_dit_le_parallelisme_et_le_poids_du_t
     ]
     assert lignes[11] == ""
     assert lignes[12] == "chaîne secondaire (studio, active) : antigravity/gemini-4-neon@xhigh (2700 s)"
-    assert "fournisseurs assets : modele_3d=meshy, animation=blender, son=synthese, musique=synthese" == lignes[13]
+    assert "fournisseurs assets : modele_3d=meshy, animation=meshy, son=synthese, musique=synthese" == lignes[13]
     assert "validé par le CTO (claude-fable-5-2) puis fusion auto" in lignes[14]
     assert vrai.studio.validation_cto is True and vrai.studio.validation_proprietaire is False
     assert table_des_roles(projet).splitlines()[-3:] == [

@@ -99,8 +99,11 @@ def est_couleur_danger(rgb: tuple[float, float, float], reglages: ReglagesAssets
 
 def verifier_rapport_3d(rapport: dict, reglages: ReglagesAssets | None = None, *,
                         categorie: str = "3d", classe: str = "decor",
-                        effet_joueur: bool = False) -> list[str]:
-    """Contrôle déterministe de `rapport-3d.json` produit par Blender."""
+                        effet_joueur: bool = False, gestes_a_part: bool = False) -> list[str]:
+    """Contrôle déterministe de `rapport-3d.json` produit par Blender.
+    `gestes_a_part` : le rapport est celui du corps d'un personnage dont
+    chaque geste est un fichier à part (Meshy), jugé dans Unity ; ses clips
+    (une pose de repos d'une image) ne sont pas des gestes."""
     reglages = reglages or charger()
     fautes: list[str] = []
     if not isinstance(rapport, dict):
@@ -139,8 +142,8 @@ def verifier_rapport_3d(rapport: dict, reglages: ReglagesAssets | None = None, *
         os_compte = rapport.get("os", 0)
         if not isinstance(os_compte, int) or os_compte < reglages.os_min:
             fautes.append(f"armature insuffisante : {os_compte} os (< {reglages.os_min})")
-        clips = rapport.get("animations") or []
-        if not clips:
+        clips = [] if gestes_a_part else rapport.get("animations") or []
+        if not clips and not gestes_a_part:
             fautes.append("aucun clip d'animation trouvé dans le fichier")
         for clip in clips:
             duree = clip.get("duree_s") if isinstance(clip, dict) else None

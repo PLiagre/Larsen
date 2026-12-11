@@ -2469,8 +2469,8 @@ là, 1 sinon (ou sans aucun dossier), 2 s'il n'a pas pu écrire le relevé.
 
 ### Le témoin
 
-Aucun modèle de Meshy n'est encore dans le dépôt. Le chemin se prouve sur un
-corps témoin, `Modeles/temoin/`, fabriqué par script avec Blender sur le PC :
+Le chemin se prouve sur un corps témoin, `Modeles/temoin/`, fabriqué par
+script avec Blender sur le PC :
 
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup --python unity\Assets\Larsen\Modeles\temoin\recette.py
@@ -2486,6 +2486,33 @@ Sa provenance dit Blender, aucune formule (un logiciel libre) et sa date.
 Le témoin n'entre jamais dans le build : un test vérifie que, de `Modeles/`, le
 build n'emporte que le dossier que nomme `heros` (« Le héros sur son
 squelette »).
+
+### Un personnage de Meshy
+
+Le corps d'essai `Modeles/brandr-essai/` vient de Meshy, avec son squelette
+(`mixamo`) et ses neuf gestes de la bibliothèque d'animations de Meshy
+(`outils/assets/gestes_meshy.toml`). Le Studio le livre sous le slot
+`modele:<nom>`, son corps tel que Meshy l'a riggé, et `IntegrationStudio`
+fait ce que ses fichiers ne disent pas :
+
+- **sa texture** : le corps embarque la texture que Meshy a peinte, que
+  l'import ne retrouve pas seul. Elle est extraite dans `<nom>/Textures/`, et
+  la matière à contours la reprend par son nom ;
+- **son calage**, s'il n'en a pas, mesuré sur ses animations jouées sur son
+  corps (`MesureDuCalage`, seuils dans `Modeles/ReglagesDeLaMesure.asset`) :
+  les mètres d'un cycle par le chemin du bassin et le glissement d'un pied
+  posé ; le coup, les images autour du pic de vitesse de la pointe de l'arme
+  (de la main droite sans arme) qui en gardent au moins `partDuPicDuCoup` ;
+  la garde, les images où la main la plus haute dépasse `partDeLaGarde` de sa
+  course au-dessus du bassin. Le fichier mesuré le dit sur sa quatrième
+  ligne ; un calage déjà là n'est jamais réécrit.
+
+La capture `studio-personnage` (`-larsenModele <nom>`) le pose dans l'arène,
+jouant son coup au milieu de son repère. Elle échoue si son corps n'a pas
+d'avatar humanoïde valide, si une matière n'est pas celle du rendu à
+contours, ou si une matière reste blanche sans texture
+(`PersonnageEnScene.Fautes`). Il n'entre pas au catalogue des assets : rien ne
+le porte tant que `ReglagesDesModeles` ne nomme pas son dossier.
 
 ### Les gestes d'un héros
 
