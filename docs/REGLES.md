@@ -1762,7 +1762,7 @@ de collision.
 **Le catalogue** (`CatalogueDesEnnemis`) fabrique un ennemi d'un type : son
 corps, sa silhouette, son contrôle relié au héros et au morceau, et sa zone du
 danger, posée à part au sol, qui part avec lui. Chaque type a son nom à
-l'écran (`nomALEcran` : « l'ennemi de contact », « le tireur », « le lourd »,
+l'écran (`nomALEcran` : « le pillard », « l'archer de tertre », « le porte-bouclier »,
 « le rôdeur », « le mortier »), que son coup donne au héros qu'il touche :
 l'écran de mort le dit. Deux types n'ont jamais le même nom. Le Studio habille
 chaque type sous `ennemi:<type>` (`ennemi:rodeur`, `ennemi:mortier` pour ceux
@@ -1815,6 +1815,14 @@ durée et le volume de la note).
 | étourdissement | `tempsDEtourdissement` | 2 temps | 2 temps | 4 temps | 2 temps | 4 temps |
 | retour après la chute | `tempsAvantLeRetour` | 4 temps | 4 temps | 4 temps | 4 temps | 4 temps |
 | durée de l'éclair | `dureeDeLEclair` | 0,15 s | 0,15 s | 0,15 s | 0,15 s | 0,15 s |
+| sans recul | `sansRecul` | non | non | oui | non | oui |
+| recul d'un coup | `distanceDuRecul` | 0,5 m | 0,7 m | 0 (sans objet) | 0,5 m | 0 (sans objet) |
+| durée du recul | `dureeDuRecul` | 0,1 s | 0,1 s | 0 (sans objet) | 0,1 s | 0 (sans objet) |
+| debout au coup fort | `resteDeboutAuCoupFort` | non | non | oui | non | oui |
+| distance du coup fort | `distanceDuCoupFort` | 2,5 m | 3 m | 0,6 m | 2,5 m | 0,6 m |
+| durée du coup fort | `dureeDuCoupFort` | 0,25 s | 0,25 s | 0,15 s | 0,25 s | 0,15 s |
+| à terre après un coup fort | `tempsATerre` | 2 temps | 2 temps | 0 (sans objet) | 2 temps | 0 (sans objet) |
+| corps à terre après la chute | `tempsDuCorpsATerre` | 2 temps | 2 temps | 2 temps | 2 temps | 2 temps |
 | hauteur de la zone | `hauteurDeLaZone` | 0,03 m | 0,03 m | 0,03 m | 0,03 m | 0,03 m |
 | épaisseur du contour | `epaisseurDuContour` | 0,06 m | 0,06 m | 0,08 m | 0,06 m | 0,08 m |
 | segments de la zone | `segmentsDeLaZone` | 48 | 24 | 64 | 48 | 64 |
@@ -1825,6 +1833,13 @@ durée et le volume de la note).
 | partiel de la note | `rapportDuPartielDuSon` | 2 × la note | 1,5 × la note | 2 × la note | 2 × la note | 2 × la note |
 | durée de la note | `dureeDuSon` | 0,12 s | 0,06 s | 0,3 s | 0,12 s | 0,3 s |
 | volume de la note | `volumeDuSon` | 0,25 | 0,2 | 0,4 | 0,25 | 0,4 |
+
+Les distances et les durées du recul et du coup fort se comptent en secondes de
+jeu, comme la marche ; le temps à terre et le corps à terre, en temps du
+morceau, sur l'horloge audio, comme l'étourdissement. « Sans recul » et
+« debout au coup fort » sont des valeurs réglées, pas des oublis. Un champ sans
+objet est à 0. Le mannequin et le boss n'ont pas ces réglages et ne bougent pas
+sous les coups. Ces chiffres sont à revoir manette en main.
 
 La forme de la zone (`formeDeLaZone`) est un disque pour le contact, le lourd,
 le rôdeur et le mortier, un couloir pour le tireur. Le temps du motif est le
