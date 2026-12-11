@@ -310,6 +310,23 @@
       "prompt": "Banque de 4 variations de SFX d'impact de frappe mêlée (mono WAV PCM 16 bits, 48 kHz, 0,24 s) pour Larsen : timbre percussif court, dense et viscéral mêlant peau de tambour de guerre tendue (balayage sub-grave 165 → 44 Hz, déclin 165 ms) et choc de fer froid industriel sur armure (corps métallique triangle 410 → 290 Hz, résonance d'acier courte et mate par partiel inharmonique 715 → 560 Hz sans queue traînante, et double transitoire granuleux passe-bas à 2 400 Hz et 4 200 Hz). Conçu pour percer au-dessus du mix viking électro 4 couches tout en restant clairement distinct de la note cristalline de geste juste (1 320 Hz, SonDeReussite) et des annonces ennemies (82 Hz, 220 Hz, 880 Hz). Synthèse procédurale déterministe 100 % locale à 0 €, sans IA générative."
     },
     {
+      "id": "sfx-impact-lame",
+      "categorie": "son",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-lame.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-lame_v2.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-lame_v3.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-lame_v4.wav"
+      ],
+      "outil": "synthese",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-10",
+      "prompt": "Banque de 4 variations de SFX d'impact de l'arme qui tranche de Brandr (« Les Refusés », dark fantasy nordique de champ de tertres sous la neige, sans futur ni machines) : morsure sèche et franche d'une lame forgée qui fend la maille rouillée, le bois gelé et l'os d'un guerrier mort. Timbre organique, brut et net, court et claquant (0,22 s, WAV mono 48 kHz PCM 16 bits, décalage subtil ±4 % entre variations, normalisé à -1,5 dBFS, fondu anti-clic 5 ms), sans aucune forme dent de scie ni carrée : corps percussif tendu de tambour de guerre (sinusoïde 155 → 52 Hz, attaque 1,2 ms, déclin 130 ms) pour le poids viscéral, morsure bas-médium de bois gelé et d'os fendu (triangle 345 → 205 Hz, déclin 65 ms), bref éclat mat d'acier forgé sans queue traînante (sinusoïde 1 040 → 780 Hz, attaque 0,8 ms, déclin 38 ms) et double transitoire filtré (bruit passe-bas à 2 600 Hz, déclin 55 ms pour la matière tranchée + bruit passe-bas à 5 200 Hz, attaque 0,5 ms, déclin 20 ms pour le fil de la lame). Conçu pour habiller les trois coups offensifs de Brandr en gardant poids et tranchant aux transpositions du moteur (attaque à hauteur 1,0, spéciale à 0,85, ultime à 0,70), passer proprement au-dessus d'une musique folk nordique et metal sans en dépendre, et rester spectralement distinct des annonces ennemies (82 Hz lourd, 220 Hz contact, 880 Hz tireur) comme du signal de réussite sur le temps (1 320 Hz). Synthèse procédurale locale déterministe à 0 €, sans IA générative, licence propriétaire Larsen."
+    },
+    {
       "id": "sfx-parade",
       "categorie": "son",
       "fichiers": [

@@ -23,10 +23,10 @@ MonoBehaviour:
   sons:
   - cle: impact
     clips:
-    - {fileID: 8300000, guid: 806eb515e0c441b4b8a025ffd355e86e, type: 3}
-    - {fileID: 8300000, guid: dba030078aa3a8a4aac136cd195ae197, type: 3}
-    - {fileID: 8300000, guid: 191a3258617bff14c8f81d053ae48a85, type: 3}
-    - {fileID: 8300000, guid: b846e69e59d162d4591133ce82f8bb9c, type: 3}
+    - {fileID: 8300000, guid: 96c9369cb242a15429abed62f2edb4ac, type: 3}
+    - {fileID: 8300000, guid: 4b66433cb94f40d40b4eed349ec6b519, type: 3}
+    - {fileID: 8300000, guid: ee42a38b985521744b2d20b124d239b2, type: 3}
+    - {fileID: 8300000, guid: f6561d4fedd835146906f63902556bc5, type: 3}
   - cle: parade
     clips:
     - {fileID: 8300000, guid: c969a218b83ac094587d01cbd6674a33, type: 3}
