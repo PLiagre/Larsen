@@ -6,19 +6,31 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
 {
-    // Les poses des corps ne changent rien au combat. Le même combat se joue deux fois, avec les mêmes pressions du héros
-    // aux mêmes images : une fois sans jamais actualiser les gestes, une fois en actualisant, à chaque image et après que
-    // l'image a joué, les gestes du héros, de chaque ennemi vivant et du boss. Deux combats sont joués ainsi : une salle
-    // du jeu, sur son harnais (sans arme, à l'estoc et à la masse), et le boss du jeu, sur le sien. À chaque image on relève la position du héros, de chaque
-    // ennemi et du boss, la vie du héros, des ennemis et la part du boss, les coups portés et reçus du héros et les coups
-    // résolus des ennemis et du boss ; on relève aussi le récit, la suite ordonnée des issues des coups. Tout est égal
-    // d'un combat à l'autre : les positions à l'arrondi près des flottants, le reste exactement.
+    // Les poses des corps ne changent rien au combat. Le même combat se joue avec les mêmes pressions du héros aux mêmes
+    // images, sous trois modes : sans jamais actualiser les gestes ; en les actualisant, à chaque image et après que
+    // l'image a joué, ceux du héros (son habit prend ses poses), de chaque ennemi vivant et du boss ; ou de même, mais avec
+    // le héros qui porte le corps à squelette livré, que son lecteur pose au lieu de l'habit. Deux combats sont joués
+    // ainsi : une salle du jeu, sur son harnais (sans arme, à l'estoc et à la masse), et le boss du jeu, sur le sien. À
+    // chaque image on relève la position du héros, de chaque ennemi et du boss, la vie du héros, des ennemis et la part du
+    // boss, les coups portés et reçus du héros et les coups résolus des ennemis et du boss ; on relève aussi le récit, la
+    // suite ordonnée des issues des coups. Tout est égal d'un combat à l'autre : les positions à l'arrondi près des
+    // flottants, le reste exactement.
     // Trois gardes empêchent la comparaison de ne rien prouver : dans le combat avec poses, l'habit du héros, celui d'un
     // ennemi (ou du boss) a vraiment quitté son repos d'au moins `ECARTE_M` ; des coups se sont résolus ; et le héros a
-    // fait ses gestes. Seul ne pas actualiser les gestes tient lieu de « sans poses » : le jeu n'a aucun réglage qui les coupe.
+    // fait ses gestes. Dans le combat à squelette, l'habit du héros ne joue plus : deux gardes s'y ajoutent, le squelette
+    // a tourné d'au moins `TOUR_DU_SQUELETTE_DEG` depuis sa première pose, et son lecteur a joué au moins
+    // `GESTES_DIFFERENTS_DU_SQUELETTE` gestes différents. Seul ne pas actualiser les gestes tient lieu de « sans poses » :
+    // le jeu n'a aucun réglage qui les coupe.
     public class GestesSansEffetTests
     {
+        // Ce que le combat actualise : rien, les poses de l'habit du héros, ou le squelette du héros.
+        enum ModeDesGestes { Sans, Habit, Squelette }
+
         const float ECARTE_M = 0.01f;
+        // Ce dont un os du squelette doit avoir tourné, en degrés, depuis la première image, pour que le squelette ait bougé.
+        const float TOUR_DU_SQUELETTE_DEG = 5f;
+        // Le nombre de gestes différents que le lecteur du squelette doit avoir joués pendant le combat.
+        const int GESTES_DIFFERENTS_DU_SQUELETTE = 3;
         // Ce que deux positions peuvent différer, en m, et rester les mêmes.
         const float ARRONDI_M = 1e-5f;
         // Une vie que les coups ne vident pas pendant l'essai : le héros reste debout et fait tous ses gestes.
@@ -43,6 +55,39 @@ namespace Larsen.Tests
             public float EcartDuHeros, EcartDUnEnnemi, EcartDuBoss;
             public int GestesLances;
             public int AttaquesLancees;
+            // Le plus grand tour d'un os du squelette depuis sa pose de la première image, en degrés, et les gestes que son
+            // lecteur a joués.
+            public float TourDuSquelette;
+            public readonly HashSet<string> GestesDuSquelette = new HashSet<string>();
+            Quaternion[] premierePose;
+
+            // Relève le squelette du héros : sa pose de cette image contre celle de la première, et le geste joué.
+            public void NoterLeSquelette(GestesDuHeros gestesDuHeros)
+            {
+                var pose = SautDePose.LirePose(gestesDuHeros.Animateur);
+                if (premierePose == null) premierePose = pose;
+                TourDuSquelette = Mathf.Max(TourDuSquelette, SautDePose.Ecart(premierePose, pose));
+                GestesDuSquelette.Add(gestesDuHeros.Animation.Geste);
+            }
+
+            // Ce que le squelette a montré, pour la ligne du test.
+            public string DireLeSquelette() => "tour du squelette " + TourDuSquelette + "°, gestes " + string.Join(", ", GestesDuSquelette.OrderBy(g => g));
+        }
+
+        // Pose le corps à squelette livré sur le héros : il doit le mener, sinon le combat ne prouve rien.
+        static void DonnerLeSqueletteAuHeros(GestesDuHeros gestesDuHeros)
+        {
+            gestesDuHeros.corps = BancDuHeros.CorpsLivre();
+            gestesDuHeros.modeles = BancDuHeros.ModelesLivres();
+            Assert.That(gestesDuHeros.MeneUnSquelette, Is.True, "le corps à squelette ne mène pas le héros : le combat ne prouve rien");
+        }
+
+        // Les gardes du combat à squelette : les os ont tourné et le lecteur a joué plusieurs gestes.
+        static void LeSqueletteABouge(Releve releve)
+        {
+            Assert.That(releve.TourDuSquelette, Is.GreaterThan(TOUR_DU_SQUELETTE_DEG), "le squelette n'a pas bougé : la comparaison ne prouve rien");
+            Assert.That(releve.GestesDuSquelette.Count, Is.GreaterThanOrEqualTo(GESTES_DIFFERENTS_DU_SQUELETTE),
+                "le lecteur n'a joué que « " + string.Join(", ", releve.GestesDuSquelette) + " » : la comparaison ne prouve rien");
         }
 
         // Le héros du harnais est un objet nu : il prend, comme dans l'arène, le maillage d'une capsule, que son habit copie.
@@ -90,8 +135,9 @@ namespace Larsen.Tests
         const int PREMIERE_IMAGE_DES_GESTES = 32;
 
         // `arme` est le nom de l'objet du fichier du jeu que le héros porte ; nul : sans arme.
-        static Releve JouerLaSalle(bool avecLesPoses, string arme = null)
+        static Releve JouerLaSalle(ModeDesGestes mode, string arme = null)
         {
+            bool avecLesPoses = mode != ModeDesGestes.Sans;
             var releve = new Releve();
             var reglagesDeLaSalle = Object.Instantiate(PremierCoupTests.ReglagesLivres());
             var corps = PosesDuCorpsTests.CorpsLivres();
@@ -123,6 +169,7 @@ namespace Larsen.Tests
                     {
                         gestesDuHeros = heros.Gestes;
                         gestesDuHeros.reglages = corps;
+                        if (mode == ModeDesGestes.Squelette) DonnerLeSqueletteAuHeros(gestesDuHeros);
                     }
 
                     int image = 0;
@@ -160,7 +207,8 @@ namespace Larsen.Tests
                         if (avecLesPoses)
                         {
                             gestesDuHeros.Actualiser(dt);
-                            releve.EcartDuHeros = Mathf.Max(releve.EcartDuHeros, gestesDuHeros.Ecart);
+                            if (mode == ModeDesGestes.Squelette) releve.NoterLeSquelette(gestesDuHeros);
+                            else releve.EcartDuHeros = Mathf.Max(releve.EcartDuHeros, gestesDuHeros.Ecart);
                             foreach (var ennemi in salle.Ennemis.ToList())
                             {
                                 var gestes = ennemi.GetComponent<GestesDeLEnnemi>();
@@ -184,6 +232,7 @@ namespace Larsen.Tests
                         }
                         releve.Images.Add(instantane);
                     }
+                    gestesDuHeros?.Liberer();
                     Assert.That(salle.VaguesParties, Is.GreaterThan(0), "aucune vague n'est entrée : le combat ne prouve rien");
                 }
             }
@@ -204,8 +253,8 @@ namespace Larsen.Tests
         [TestCase("masse-de-ferraille")]
         public void LesPosesNeChangentRienAuCombatDUneSalle(string arme)
         {
-            var sans = JouerLaSalle(false, arme);
-            var avec = JouerLaSalle(true, arme);
+            var sans = JouerLaSalle(ModeDesGestes.Sans, arme);
+            var avec = JouerLaSalle(ModeDesGestes.Habit, arme);
             TestContext.WriteLine("salle" + (arme != null ? " avec " + arme : "") + " : " + avec.Images.Count + " images, " + avec.Recit.Count + " coups résolus, " + avec.GestesLances
                 + " gestes du héros ; écart du héros " + avec.EcartDuHeros + " m, d'un ennemi " + avec.EcartDUnEnnemi + " m");
             Assert.That(avec.Recit, Is.Not.Empty, "aucun coup résolu : le combat ne prouve rien");
@@ -217,14 +266,35 @@ namespace Larsen.Tests
             Egaux(sans, avec);
         }
 
+        // Le même combat, le héros portant le corps à squelette livré : son lecteur pose les os, l'habit ne joue plus, et le
+        // combat est le même que sans gestes. Les ennemis gardent leurs poses.
+        [TestCase(null)]
+        [TestCase("lance-a-bobine")]
+        [TestCase("masse-de-ferraille")]
+        public void LeSqueletteDuHerosNeChangeRienAuCombatDUneSalle(string arme)
+        {
+            var sans = JouerLaSalle(ModeDesGestes.Sans, arme);
+            var avec = JouerLaSalle(ModeDesGestes.Squelette, arme);
+            TestContext.WriteLine("salle squelette" + (arme != null ? " avec " + arme : "") + " : " + avec.Images.Count + " images, " + avec.Recit.Count + " coups résolus, " + avec.GestesLances
+                + " gestes du héros ; " + avec.DireLeSquelette() + " ; écart d'un ennemi " + avec.EcartDUnEnnemi + " m");
+            Assert.That(avec.Recit, Is.Not.Empty, "aucun coup résolu : le combat ne prouve rien");
+            Assert.That(sans.Recit, Is.Not.Empty, "aucun coup résolu sans les gestes : le combat ne prouve rien");
+            Assert.That(avec.GestesLances, Is.GreaterThanOrEqualTo(GESTES.Length), "le héros n'a pas fait ses gestes : le combat ne prouve rien");
+            Assert.That(avec.AttaquesLancees, Is.GreaterThan(0), "le héros n'a pas attaqué : le geste de l'arme n'est pas joué");
+            Assert.That(avec.EcartDUnEnnemi, Is.GreaterThan(ECARTE_M), "l'habit d'aucun ennemi n'a bougé : la comparaison ne prouve rien");
+            LeSqueletteABouge(avec);
+            Egaux(sans, avec);
+        }
+
         // Le boss du jeu, dans le harnais du boss en scène : le héros engage le boss, puis le combat se joue à cadence
         // irrégulière, les gestes du héros aux mêmes images.
         public class AvecLeBoss : BossEnSceneEnEssai
         {
             const double SECONDES_DE_COMBAT = 14;
 
-            Releve Combattre(bool avecLesPoses)
+            Releve Combattre(ModeDesGestes mode)
             {
+                bool avecLesPoses = mode != ModeDesGestes.Sans;
                 var releve = new Releve();
                 images = 0;
                 Monter();
@@ -239,6 +309,7 @@ namespace Larsen.Tests
                 {
                     gestesDuHeros = controle.Gestes;
                     gestesDuHeros.reglages = corps;
+                    if (mode == ModeDesGestes.Squelette) DonnerLeSqueletteAuHeros(gestesDuHeros);
                     gestesDuBoss = boss.Corps.GetComponent<GestesDuBoss>();
                     Assert.That(gestesDuBoss, Is.Not.Null, "le catalogue ne pose pas les gestes du boss");
                     gestesDuBoss.reglages = corps;
@@ -256,7 +327,8 @@ namespace Larsen.Tests
                     if (avecLesPoses)
                     {
                         gestesDuHeros.Actualiser((float)dt);
-                        releve.EcartDuHeros = Mathf.Max(releve.EcartDuHeros, gestesDuHeros.Ecart);
+                        if (mode == ModeDesGestes.Squelette) releve.NoterLeSquelette(gestesDuHeros);
+                        else releve.EcartDuHeros = Mathf.Max(releve.EcartDuHeros, gestesDuHeros.Ecart);
                         gestesDuBoss.Actualiser((float)dt);
                         releve.EcartDuBoss = Mathf.Max(releve.EcartDuBoss, gestesDuBoss.Ecart);
                     }
@@ -270,15 +342,16 @@ namespace Larsen.Tests
                     instantane.Valeurs.Add(("dernière issue du boss", (float)boss.DerniereIssue));
                     releve.Images.Add(instantane);
                 }
+                gestesDuHeros?.Liberer();
                 return releve;
             }
 
             [Test]
             public void LesPosesNeChangentRienAuCombatDuBoss()
             {
-                var sans = Combattre(false);
+                var sans = Combattre(ModeDesGestes.Sans);
                 Ranger();
-                var avec = Combattre(true);
+                var avec = Combattre(ModeDesGestes.Habit);
                 TestContext.WriteLine("boss : " + avec.Images.Count + " images, " + avec.Recit.Count + " coups résolus, " + avec.GestesLances
                     + " gestes du héros ; écart du héros " + avec.EcartDuHeros + " m, du boss " + avec.EcartDuBoss + " m");
                 Assert.That(sans.Recit.Count, Is.GreaterThanOrEqualTo(2), "le boss n'a pas frappé deux fois sans les poses : le combat ne prouve rien");
@@ -286,6 +359,23 @@ namespace Larsen.Tests
                 Assert.That(avec.GestesLances, Is.GreaterThanOrEqualTo(GESTES.Length), "le héros n'a pas fait ses gestes : le combat ne prouve rien");
                 Assert.That(avec.EcartDuHeros, Is.GreaterThan(ECARTE_M), "l'habit du héros n'a pas bougé : la comparaison ne prouve rien");
                 Assert.That(avec.EcartDuBoss, Is.GreaterThan(ECARTE_M), "l'habit du boss n'a pas bougé : la comparaison ne prouve rien");
+                Egaux(sans, avec);
+            }
+
+            // Le même combat, le héros portant le corps à squelette livré : l'habit du héros ne joue plus, celui du boss si.
+            [Test]
+            public void LeSqueletteDuHerosNeChangeRienAuCombatDuBoss()
+            {
+                var sans = Combattre(ModeDesGestes.Sans);
+                Ranger();
+                var avec = Combattre(ModeDesGestes.Squelette);
+                TestContext.WriteLine("boss squelette : " + avec.Images.Count + " images, " + avec.Recit.Count + " coups résolus, " + avec.GestesLances
+                    + " gestes du héros ; " + avec.DireLeSquelette() + " ; écart du boss " + avec.EcartDuBoss + " m");
+                Assert.That(sans.Recit.Count, Is.GreaterThanOrEqualTo(2), "le boss n'a pas frappé deux fois sans les gestes : le combat ne prouve rien");
+                Assert.That(avec.Recit.Count, Is.GreaterThanOrEqualTo(2), "le boss n'a pas frappé deux fois avec le squelette : le combat ne prouve rien");
+                Assert.That(avec.GestesLances, Is.GreaterThanOrEqualTo(GESTES.Length), "le héros n'a pas fait ses gestes : le combat ne prouve rien");
+                Assert.That(avec.EcartDuBoss, Is.GreaterThan(ECARTE_M), "l'habit du boss n'a pas bougé : la comparaison ne prouve rien");
+                LeSqueletteABouge(avec);
                 Egaux(sans, avec);
             }
         }
