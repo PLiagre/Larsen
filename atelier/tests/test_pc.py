@@ -418,12 +418,17 @@ def test_une_capture_ratee_le_dit(lancer, journal, images, code, dit):
 def test_le_scenario_n_est_passe_que_si_un_groupe_est_nomme(lancer):
     unity = lancer(images=("plan.png",))
     pc.compiler_et_photographier(Path("chantier"), Path("captures"))
-    assert "-larsenScenario" not in unity.argv and "-larsenModele" not in unity.argv
+    assert not {"-larsenScenario", "-larsenModele", "-larsenSlot"} & set(unity.argv)
     pc.compiler_et_photographier(Path("chantier"), Path("captures"), scenario="caserne")
-    assert unity.apres("-larsenScenario") == "caserne" and "-larsenModele" not in unity.argv
+    assert unity.apres("-larsenScenario") == "caserne" and not {"-larsenModele", "-larsenSlot"} & set(unity.argv)
     # Le personnage que le groupe `studio-personnage` pose se nomme par son dossier de `Modeles/`.
     pc.compiler_et_photographier(Path("chantier"), Path("captures"), scenario="studio-personnage", modele="brandr")
     assert unity.apres("-larsenScenario") == "studio-personnage" and unity.apres("-larsenModele") == "brandr"
+    assert "-larsenSlot" not in unity.argv
+    # Le décor, l'objet ou l'arme que le groupe `studio-decor` pose se nomme par son slot du catalogue.
+    pc.compiler_et_photographier(Path("chantier"), Path("captures"), scenario="studio-decor", slot="decor:porte-arene")
+    assert unity.apres("-larsenScenario") == "studio-decor" and unity.apres("-larsenSlot") == "decor:porte-arene"
+    assert "-larsenModele" not in unity.argv
 
 
 def test_la_version_d_unity_se_lit_dans_le_projet(tmp_path):
