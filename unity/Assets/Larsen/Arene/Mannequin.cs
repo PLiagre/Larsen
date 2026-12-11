@@ -121,7 +121,7 @@ namespace Larsen
             return phrase + (surLeTemps.Value ? SUR_LE_TEMPS : HORS_DU_TEMPS);
         }
 
-        public override void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null)
+        public override void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default)
         {
             CoupsRecus++;
             DegatsRecus += degats;

@@ -782,14 +782,23 @@ tournent à `frequenceDuTremblement`. L'éclat est blanc, d'opacité 0,35
 coup, de la banque du Studio de sa ligne, à son volume et à sa hauteur (1, la
 hauteur enregistrée).
 
-| coup | arrêt sur image | secousse | éclat | son |
-|---|---|---|---|---|
-| l'attaque (`impactDeLAttaque`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1 |
-| la spéciale (`impactDeLaSpeciale`) | 0,09 s | 0,18 m en 0,2 s | 0,9 m, 0,16 s, sur la cible | `impact`, volume 1, hauteur 0,85 |
-| l'ultime (`impactDeLUltime`) | 0,12 s | 0,3 m en 0,3 s | 1,2 m, 0,2 s, sur la cible | `impact`, volume 1, hauteur 0,7 |
-| le coup bloqué (`impactDuCoupBloque`) | 0,03 s | 0,05 m en 0,1 s | 0,4 m, 0,1 s, sur le héros | `parade`, volume 0,8, hauteur 1 |
-| le coup renvoyé (`impactDuCoupRenvoye`) | 0,1 s | 0,2 m en 0,2 s | 0,9 m, 0,16 s, sur l'ennemi | `parade`, volume 1, hauteur 1,2 |
-| le coup reçu (`impactDuCoupRecu`) | aucun | 0,25 m en 0,25 s | aucun : l'éclair blanc | `coup_recu`, volume 1, hauteur 1 |
+Chaque ligne dit aussi sa force (`force`), que le coup porte jusqu'à l'ennemi
+qu'il touche, avec son sens : au sol, du héros vers l'ennemi, à l'image du
+coup. L'attaque est un coup (`Coup`) ; la spéciale et l'ultime sont des coups
+forts (`CoupFort`). Ce que chaque ennemi en fait est à « Les ennemis ». Les
+coups que le héros ne porte pas se déclarent sans force (« aucune ») : le coup
+renvoyé étourdit l'ennemi, comme il l'a toujours fait (« La défense »). Le
+tempo ne change pas la force : un coup hors du temps porte la même qu'un coup
+sur le temps.
+
+| coup | arrêt sur image | secousse | éclat | son | force |
+|---|---|---|---|---|---|
+| l'attaque (`impactDeLAttaque`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1 | coup |
+| la spéciale (`impactDeLaSpeciale`) | 0,09 s | 0,18 m en 0,2 s | 0,9 m, 0,16 s, sur la cible | `impact`, volume 1, hauteur 0,85 | coup fort |
+| l'ultime (`impactDeLUltime`) | 0,12 s | 0,3 m en 0,3 s | 1,2 m, 0,2 s, sur la cible | `impact`, volume 1, hauteur 0,7 | coup fort |
+| le coup bloqué (`impactDuCoupBloque`) | 0,03 s | 0,05 m en 0,1 s | 0,4 m, 0,1 s, sur le héros | `parade`, volume 0,8, hauteur 1 | aucune |
+| le coup renvoyé (`impactDuCoupRenvoye`) | 0,1 s | 0,2 m en 0,2 s | 0,9 m, 0,16 s, sur l'ennemi | `parade`, volume 1, hauteur 1,2 | aucune : l'étourdissement |
+| le coup reçu (`impactDuCoupRecu`) | aucun | 0,25 m en 0,25 s | aucun : l'éclair blanc | `coup_recu`, volume 1, hauteur 1 | aucune |
 
 La banque `coup_recu` est vide aujourd'hui : le coup reçu reste muet, et le
 journal le dit une fois (« STUDIO : banque de sons vide, le coup reste

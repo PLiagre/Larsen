@@ -37,7 +37,7 @@ namespace Larsen
         }
 
         // Le coup du héros : le corps s'éclaire et passe les points à qui l'écoute. Caché, il ne reçoit rien.
-        public override void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null)
+        public override void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default)
         {
             if (!Touchable) return;
             Eclairer();

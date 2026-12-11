@@ -65,6 +65,10 @@ namespace Larsen
         // La zone qui dessine ses attaques, quand la fabrique la lui a donnée : elle part avec lui.
         public ZoneDuDanger Zone { get; set; }
         public IssueDuCoup DerniereIssue { get; private set; }
+        // Le dernier coup du héros qui l'a touché : sa force, et son sens au sol du héros vers lui. Sans force et nul tant
+        // qu'aucun coup du héros ne l'a touché.
+        public ForceDuCoup DerniereForce { get; private set; } = ForceDuCoup.SansForce;
+        public Vector2 DernierSens { get; private set; }
         public override bool Touchable => Automate.Etat != EtatDeLEnnemi.Tombe;
         // Faux tant qu'il attend à sa place que le héros approche.
         public bool Eveille => Automate.Eveille;
@@ -203,8 +207,15 @@ namespace Larsen
             UnCoupEstResolu?.Invoke(issue);
         }
 
-        // Le coup du héros vient de le toucher. Le jugement du coup est ignoré : le bonus du temps est déjà dans les dégâts.
-        public override void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null) => Blesser(degats, HorlogeEnCours, Echantillons);
+        // Le coup du héros vient de le toucher : il retient sa force et son sens, et perd ses points. Le jugement du coup est
+        // ignoré : le bonus du temps est déjà dans les dégâts, et le tempo ne change pas ce qu'un coup fait à sa place.
+        public override void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default)
+        {
+            if (!Touchable) return;
+            DerniereForce = force;
+            DernierSens = sens;
+            Blesser(degats, HorlogeEnCours, Echantillons);
+        }
 
         void Blesser(float degats, Horloge h, long echantillons)
         {

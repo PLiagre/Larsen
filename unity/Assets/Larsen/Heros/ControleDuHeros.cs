@@ -463,14 +463,25 @@ namespace Larsen
             return Frappe.Touche(ici, Automate.Regard, ou, cible.Rayon, attaque.portee, attaque.demiAngle);
         }
 
-        // Le coup `coup` touche `cible` : elle encaisse, et le coup rend son impact s'il ne l'a pas déjà rendu.
+        // Le coup `coup` touche `cible` : elle encaisse, avec la force de la ligne d'impact du coup et son sens, et le coup
+        // rend son impact s'il ne l'a pas déjà rendu.
         void Impact(Cible cible, ActionDuHeros coup)
         {
             CoupsPortes++;
-            cible.Encaisser(reglages, DegatsDuCoup, coupJuge ? coupSurLeTemps : (bool?)null);
+            var rendu = coup == ActionDuHeros.Speciale ? CoupRendu.Speciale : coup == ActionDuHeros.Ultime ? CoupRendu.Ultime : CoupRendu.Attaque;
+            cible.Encaisser(reglages, DegatsDuCoup, coupJuge ? coupSurLeTemps : (bool?)null, reglages.ImpactDe(rendu).force, SensDuCoup(cible));
             if (coupRendu == Automate.NumeroDAttaque) return;
             coupRendu = Automate.NumeroDAttaque;
-            Rendre(coup == ActionDuHeros.Speciale ? CoupRendu.Speciale : coup == ActionDuHeros.Ultime ? CoupRendu.Ultime : CoupRendu.Attaque, cible);
+            Rendre(rendu, cible);
+        }
+
+        // Le sens d'un coup qui touche `cible` : au sol, du héros vers elle, de longueur 1. Une cible au centre même du héros
+        // est poussée dans son regard.
+        Vector2 SensDuCoup(Cible cible)
+        {
+            var vers = cible.transform.position - transform.position;
+            var sens = new Vector2(vers.x, vers.z);
+            return sens.sqrMagnitude > 1e-8f ? sens.normalized : Automate.Regard.normalized;
         }
 
         // L'éclat vit en temps de l'image, pas du héros : il reste visible pendant l'arrêt sur image.
