@@ -427,6 +427,23 @@
       "ia_generative": false,
       "date": "2026-12-10",
       "prompt": "SFX de déclenchement de l'ultime de Larsen : onde de choc circulaire viking-électro (rayon 6 m) à la croisée d'un cor de guerre grave saturé et d'un claquement d'ampli à lampes. Attaque percussive franche au départ de l'élan (claquement d'ampli filtré à 3 200 Hz et frappe de tambour de guerre 145 Hz vers 42 Hz), suivie d'une chute de basse darksynth associant sinus grave (110 Hz vers 52 Hz, ancré sur frequenceDeLUltime) et dents de scie saturées légèrement désaccordées (111,5 Hz vers 52,5 Hz), d'une quinte harmonique métallique (triangle et léger mordant carré 165 Hz vers 110 Hz) et d'un souffle grave filtré à 1 200 Hz évoquant la propagation de l'onde au sol. Puissant, épique et lisible sans noyer la pulsation des quatre couches musicales, synthétisé procéduralement à 0 € en 4 variations mono 48 kHz PCM 16 bits."
+    },
+    {
+      "id": "sfx-ultime-braise",
+      "categorie": "son",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/combat/sfx-ultime-braise.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-ultime-braise_v2.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-ultime-braise_v3.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-ultime-braise_v4.wav"
+      ],
+      "outil": "synthese",
+      "forfait": "local",
+      "licence": "proprietaire-larsen",
+      "usage_commercial_ok": true,
+      "ia_generative": false,
+      "date": "2026-12-11",
+      "prompt": "Banque de 4 variations de SFX de déclenchement de l'ultime circulaire de Brandr (« lame » et « tison », rayon 6 m) dans le champ de tertres sous la neige (« Les Refusés », dark fantasy nordique, épique et sincère, sans futur ni aucune machine), remplaçant l'ancien asset sfx-ultime sur le slot sfx:ultime. Timbre puissant, grave, organique et contenu — strictement sans claquement d'ampli à lampes, sans basse darksynth et sans aucune onde dent de scie (saw) ni carrée (square) — assemblant cinq couches purement organiques : grande frappe tendue de tambour de guerre nordique à l'appui (sinusoïde 135 -> 54 Hz, attaque 1,5 ms, déclin 170 ms, gain 0,76), souffle profond de cor de guerre en corne et bois à la quinte ancré sur la note de l'ultime (sinusoïde 110 -> 68 Hz, attaque souple 15 ms, déclin 435 ms, gain 0,66 ; triangle 165 -> 102 Hz, attaque souple 16 ms, déclin 375 ms, gain 0,42), bouffée ardente de braise et d'air déplacé qui balaye la neige autour du héros (bruit filtré passe-bas à 1 500 Hz, attaque 20 ms, déclin 330 ms, gain 0,62) et bref crépitement d'embrasement à l'amorce (bruit filtré passe-bas à 3 800 Hz, attaque 1,5 ms, déclin 35 ms, gain 0,42). Durée nette de 0,59 s alignée sur le geste complet de l'ultime (0,20 s élan + 0,12 s coup + 0,30 s récupération = 0,62 s, et dureeDuSonDeLUltime = 0,60 s dans ReglagesDuHeros.asset), sans traîne excessive si l'action est coupée par un dash ou une parade. WAV mono 48 000 Hz PCM 16 bits, 4 variations subtiles (±4 % de hauteur), normalisé à -1,5 dBFS (crête <= -0,5 dBFS) avec fondu cosinus anti-clic 5 ms aux bornes. Joué à volume 1,0 et hauteur 1,0 par HabilleurStudio, indépendant de la musique et lisible au-dessus du folk nordique et du metal, tout en laissant place 0,20 s plus tard au claquement de sfx:impact (hauteur 0,70) ainsi qu'aux bandes d'annonces ennemies (49 Hz onde du boss, 82 Hz lourd, 220 Hz contact, 880 Hz tireur, 1 175 Hz salve du boss) et au signal de geste juste (1 320 Hz). Synthèse procédurale locale déterministe à 0 €, sans IA générative, licence proprietaire-larsen."
     }
   ]
 }
