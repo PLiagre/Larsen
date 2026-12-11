@@ -28,7 +28,7 @@ quitté.
 |---|---|
 | **la vision** | elle fait foi. Une fiche, une recette ou un asset livré qui date de l'univers quitté garde ce à quoi il sert, et reprend sa direction de la vision ; le CTO juge d'après elle, pas d'après la fiche |
 | **la tranche** | un asset remplace ou habille ce qui existe : le champ de tertres, Brandr, les trois guerriers morts, le roi de tertre, la veilleuse de feu, l'arme qui tranche, les objets en place. Rien pour un lieu, une arme, un ennemi ou un objet de plus, ni pour ce qui est gelé |
-| **les modèles 3D et les animations** | ils viennent de Meshy : des personnages à squelette humanoïde. Tant que `[studio.fournisseurs]` donne `blender` à `modele_3d` ou à `animation`, Neon ne demande rien dans cette catégorie : un modèle fait par script serait refait. Une demande déjà ouverte est menée à son terme |
+| **les modèles 3D et les animations** | ils viennent de Meshy : des personnages à squelette humanoïde. `modele_3d` vaut `meshy` : les décors, les objets et les armes s'ouvrent. `animation` vaut encore `blender` : les personnages attendent que leurs fichiers entrent par `unity/Assets/Larsen/Modeles/`. Tant que `[studio.fournisseurs]` donne `blender` à une catégorie, Neon n'y demande rien : un modèle fait par script serait refait. Une demande déjà ouverte est menée à son terme |
 | **les sons du combat** | ils restent au Studio, par synthèse : l'impact, la parade, le dash, le coup reçu, la réussite d'un geste sur le temps, l'ultime, l'interface. Un son livré dans l'univers quitté se refait par une demande neuve sur le même `slot` |
 | **la musique** | la chaîne n'en génère pas : le propriétaire produit les morceaux avec Suno. Neon n'en demande pas, et refuse d'en préparer |
 | **la couleur du danger** | la vision la veut vert spectral ; le contrôle des assets refuse encore la plage `[danger]` de `outils/assets/reglages.toml`, et le jeu lit la sienne sur `Rendu/Danger.mat`. Un asset ne porte ni l'une ni l'autre |
@@ -165,7 +165,7 @@ Tous les réglages et seuils vivent dans [`atelier.toml`](../atelier.toml)
 
 | domaine | outil branché | où | droits & déclaration Steam |
 |---|---|---|---|
-| **3D & animations** | **Blender 5.2 LTS** (`--background --python`), pour les seules demandes déjà ouvertes : les modèles de la tranche viennent de Meshy, à brancher ci-dessous | PC | 100 % procédural (`bpy`), aucun modèle IA génératif, libre de droits |
+| **3D & animations** | **Blender 5.2 LTS** (`--background --python`), pour les seules demandes déjà ouvertes : les modèles de la tranche viennent de Meshy, branché ci-dessous | PC | 100 % procédural (`bpy`), aucun modèle IA génératif, libre de droits |
 | **SFX (sons)** | **Synthèse Python** (`numpy`/`scipy`/`soundfile`, 48 kHz + variations) et **SuperCollider** (`sclang`) | VPS / PC | 100 % procédural, aucun modèle IA génératif |
 | **Musique** | aucun : la chaîne n'en génère pas. Le propriétaire produit les morceaux avec Suno et les dépose ; `outils/decouper.py` les découpe et vérifie leur tempo | PC | les droits tiennent aux morceaux créés et téléchargés pendant l'abonnement ; un morceau généré se déclare sur Steam |
 
@@ -178,7 +178,7 @@ l'abonnement** sont branchés :
 | domaine | outil abonné | coût mensuel | pourquoi celui-ci (et qui est écarté) |
 |---|---|---|---|
 | **Orchestrateur** | **Google AI Pro** (Antigravity CLI `agy` · `gemini-4-neon-xhigh`) | ~20 $/mois (quota 5 h + hebdomadaire) | Piloté sans clé API (`GEMINI_API_KEY` / `GOOGLE_API_KEY` / `AGY_ADC_AUTH` retirées, `useG1Credits: false`). Aucune facturation à l'unité. |
-| **3D + auto-rig/anim** | **Meshy Pro** (`meshy-cli` / `@meshy-ai/meshy-mcp-server`) | 20 $/mois (1 000 crédits inclus) | **Meshy CLI consomme les crédits de l'abonnement Pro** (maillage Smart Topology ~15 crédits + auto-rig/anim inclus, droits commerciaux, garde `--dry-run` plafonnée par `credits_meshy_max_par_asset` de `outils/assets/reglages.toml`). *Tripo CLI est écarté pour l'automatisation car il impose des crédits API séparés hors abonnement Studio.* |
+| **3D + squelette et gestes** | **Meshy** Pro ou plus (CLI officiel `meshy-cli`) | à partir de 20 $/mois (environ 1 000 crédits) | **Branché pour `modele_3d`.** L'API exige Pro ou plus et consomme les crédits de l'abonnement ; la formule payante donne la licence d'usage commercial. Ce que la chaîne demande et ce que ça coûte : ci-dessous. *Tripo CLI est écarté pour l'automatisation car il impose des crédits API séparés hors abonnement Studio.* |
 | **SFX + Musique** | **ElevenLabs** (Starter ~6 $/mois ou Creator ~22 $/mois) | 6 à 22 $/mois (crédits inclus) | Un seul abonnement couvre **Sound Effects v2** (0,5–22 s) et **Eleven Music v2.5** (licence commerciale jeu indépendant < 500 k\$ de revenus), avec serveur MCP officiel (`elevenlabs-mcp`). Les forfaits gratuits sont refusés par le contrôleur. |
 | **Musique (assisté)** | **Suno Pro** (dépôt guidé dans `musique/depot/`) | 8 à 10 $/mois | Droits commerciaux sur les titres générés sous forfait Pro/Premier. Les consignes d'un morceau (genre, tempo, structure, couches) s'écrivent en mode direct avec le propriétaire, pas par Neon ; dès qu'il dépose l'audio, la chaîne découpe et vérifie le tempo via `outils/decouper.py`. |
 
@@ -189,15 +189,60 @@ l'abonnement** sont branchés :
 ### Activer un connecteur abonné
 
 1. Dans [`atelier.toml`](../atelier.toml), section `[studio.fournisseurs]`,
-   changer la ligne voulue (`modele_3d = "meshy"` et `animation = "meshy"`
+   changer la ligne voulue (`modele_3d = "meshy"`, `animation = "meshy"`
    pour les personnages à squelette, `son = "elevenlabs"`). Neon lit ces
    lignes à chaque audit : la catégorie s'ouvre d'elle-même.
-2. Déposer le jeton hors du dépôt (jamais dans git) :
-   - Meshy Pro : `meshy auth login` (ou `~/.atelier/meshy.token` en mode 600) ;
+2. Connecter l'outil sur le PC, dans la session ouverte où tournent les
+   runners (jamais de clé dans git) :
+   - Meshy : `npm install -g meshy-cli`, puis `meshy auth login` (la
+     connexion se renouvelle seule à chaque appel). Une clé d'API
+     (meshy.ai/settings/api) peut la remplacer : `meshy auth login --with-key`,
+     ou `~/.atelier/meshy.token` ;
    - ElevenLabs : `~/.atelier/elevenlabs.token` (mode 600).
-3. Optionnel pour un usage interactif MCP : copier
+3. Vérifier : `py -m atelier studio-veille` dit si Meshy répond, connecté,
+   et combien de crédits restent.
+4. Optionnel pour un usage interactif MCP : copier
    [`.agents/mcp_config.example.json`](../.agents/mcp_config.example.json)
-   vers `~/.gemini/antigravity-cli/mcp_config.json`.
+   vers `~/.gemini/antigravity-cli/mcp_config.json`. La chaîne n'en a pas
+   besoin.
+
+### Meshy : ce que la chaîne demande, et ce que ça coûte
+
+Tout se règle dans `[meshy]` de
+[`outils/assets/reglages.toml`](../outils/assets/reglages.toml).
+
+- **La qualité.** Le modèle complet (Meshy 7.5), remaillé en triangles à
+  90 % du budget de sa classe (`[trois_d]`) : le maillage garde le détail du
+  modèle, et Blender n'a rien à décimer. Une texture `meshy-7` en 2K, sans
+  cartes de métal ni de rugosité.
+- **Le style.** Chaque texture reçoit `style_texture` : peinte à la main, en
+  aplats et en traits d'encre, dans la palette de la vision, jamais en vert
+  lumineux. Il ne nomme aucun autre jeu. Une recette peut y ajouter sa
+  `consigne_texture`, 800 caractères au plus en tout.
+- **Les personnages** (`heros`, `ennemi`, `boss`) se génèrent bras écartés
+  (`a-pose`), pour que le squelette s'y pose. Une recette d'animation nomme
+  ses gestes : `actions_meshy` associe chaque geste (`repos`, `course`, …) à
+  l'identifiant entier de son clip dans la bibliothèque de Meshy ; chaque
+  geste se livre en `<id>@<geste>.fbx`, comme `Assets/Larsen/Modeles/` les
+  nomme.
+- **Le coût.** Le devis entier d'un asset (modèle, squelette, gestes) est
+  tiré de la grille de prix de `[meshy]` et refusé au-delà de
+  `credits_meshy_max_par_asset` avant la première dépense : un décor coûte
+  30 crédits, un personnage avec ses neuf gestes 62. Le solde est lu avant
+  chaque tâche (insuffisant : l'asset attend le renouvellement) et après (la
+  dépense mesurée entre dans le rapport de la PR).
+- **Rien ne se paie deux fois.** Les fichiers bruts de Meshy restent dans le
+  chantier du PC (`assets/recettes/<id>/meshy/`, hors de git) : une demande
+  identique reprend le modèle déjà rendu. Chaque tâche porte un
+  `--operation-id` tiré de sa demande : rejouée, le CLI rend la tâche déjà
+  créée au lieu d'en payer une autre.
+- **Qui doit agir.** Un outil absent, une connexion expirée, des crédits
+  épuisés ou un réseau coupé font attendre l'asset sans essai compté. Une
+  demande refusée par Meshy, une tâche ratée ou un devis trop cher sont des
+  fautes de la recette : Neon la corrige.
+- **Sous Windows**, la chaîne lance le binaire natif que le paquet npm
+  embarque, jamais le script `meshy.cmd` : `cmd.exe` relirait le texte d'une
+  recette comme des commandes. `MESHY_BIN` peut le désigner.
 
 ---
 

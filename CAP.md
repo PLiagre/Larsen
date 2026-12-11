@@ -85,7 +85,7 @@ ensuite arrive à son niveau, ou n'entre pas.
 | **l'abonnement** | mesuré sur Forge : un lot prend 35 à 50 % d'une fenêtre de cinq heures, et la semaine porte une vingtaine de lots |
 | **le PC** | Unity ne tourne que là, PC allumé ; ses deux runners mènent deux lots ensemble |
 | **la musique** | la chaîne n'en génère pas : le propriétaire produit les morceaux avec Suno, d'après des consignes écrites, et les dépose. Suno compte les téléchargements par mois (20 en formule Pro, 60 en Premier) : un morceau en couches en prend plusieurs |
-| **les modèles 3D** | ils viennent de Meshy, qui se paie en crédits ; qui le fait tourner est une question ouverte de la vision |
+| **les modèles 3D** | ils viennent de Meshy, que la chaîne fait tourner (Studio, sur le PC) et qui se paie en crédits : l'abonnement en donne un peu plus de mille par mois, un décor en coûte 30, un personnage avec ses neuf gestes une soixantaine |
 | **le budget** | les abonnements Meshy et Suno ; tout autre achat est proposé au cas par cas, avec son prix et ce qu'il débloque |
 
 ## La mise en place
@@ -112,6 +112,7 @@ Sur les machines :
 | le PC | `dotnet` 10 (le SDK 10.0.404, à côté du SDK 8) : un lot `pc` qui touche `coeur/` y joue les tests du cœur | `winget install Microsoft.DotNet.SDK.10`, dans un terminal administrateur |
 | le PC | la tâche planifiée du testeur, `LarsenTesteur` | `pc\Installer_Testeur.cmd` |
 | le PC | la fenêtre des pauses : la chaîne, le studio, le PC, et « tout mettre en pause / tout reprendre » | `pc\Disponibilite.cmd` |
+| le PC | l'abonnement Meshy (formule payante : licence d'usage commercial) et son CLI, connecté dans la session ouverte où tournent les runners ; `modele_3d = "meshy"` | `npm install -g meshy-cli`, `meshy auth login`, puis `py -m atelier studio-veille` ([docs/STUDIO.md](docs/STUDIO.md)) |
 | GitHub | master protégé : `tests` et `gitleaks` exigés, administrateurs compris, ni force-push ni suppression ; la fusion automatique permise ; l'approbation exigée avant tout workflow venu d'une fourche | Settings → Branches, General et Actions |
 | le dépôt | la chaîne secondaire d'assets (`studio`, Neon `xhigh`, Blender 5.2, synthèse 48 kHz, `asset-pc.yml`, provenance Steam) | [docs/STUDIO.md](docs/STUDIO.md) |
 
@@ -119,9 +120,8 @@ Sur les machines :
 
 | quoi | pourquoi | à qui |
 |---|---|---|
-| l'abonnement Meshy | les modèles à squelette de la finition en viennent ; la formule payante donne la licence d'usage commercial | propriétaire |
 | l'abonnement Suno | les morceaux en viennent ; seuls les morceaux créés et téléchargés pendant l'abonnement portent les droits d'usage commercial | propriétaire |
-| Meshy branché sur le Studio | les consignes du Studio suivent la vision : il garde les sons du combat, ne demande plus de musique, et plus aucun modèle tant qu'`atelier.toml` le ferait fabriquer par script ([docs/STUDIO.md](docs/STUDIO.md)). Il reste, si c'est la chaîne qui fait tourner Meshy (vision, question ouverte 3), à poser son outil et son jeton sur le PC et à changer `[studio.fournisseurs]`. Ses cinq demandes ouvertes datent de l'ancien univers : le CTO les juge d'après la vision | mode direct, quand l'abonnement est pris |
+| les personnages de Meshy dans le jeu | le Studio sait rigger un modèle de Meshy et lui jouer un clip par geste (`<nom>@<geste>.fbx`), mais ses fichiers n'entrent pas encore par `unity/Assets/Larsen/Modeles/` (rendu à contours, avatar humanoïde, calage) : `animation` reste à `blender` dans `atelier.toml` jusque-là. Les cinq demandes d'assets ouvertes datent de l'ancien univers : le CTO les juge d'après la vision | mode direct |
 | la reprise des chaînes | elles sont en pause depuis le 5 décembre 2026 (`CHAINE_ACTIVE`, `STUDIO_ACTIF`, `PC_ACTIF` à « non ») : elles repartent de `pc\Disponibilite.cmd` quand le propriétaire le veut | propriétaire |
 | les runners du PC en service | ils tournent sans mot de passe, donc seulement session ouverte : un PC redémarré sans ouvrir la session ne prend aucun lot. Les passer en service demande le mot de passe Windows du compte | propriétaire, s'il le veut |
 

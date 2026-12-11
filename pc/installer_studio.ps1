@@ -4,7 +4,7 @@
 # - Antigravity CLI (`agy`) pour les retouches interactives ou locales
 # - Dependances Python d'outils/assets (numpy, scipy, soundfile)
 # - Rappelle les commandes d'une ligne pour les abonnements optionnels
-#   (Meshy Pro CLI/MCP, ElevenLabs MCP, Blender MCP, ACE-Step 1.5 local GPU).
+#   (Meshy CLI, ElevenLabs MCP, Blender MCP, ACE-Step 1.5 local GPU).
 #
 # Rejouable : ce qui est deja installe est garde. Sans accent (PowerShell 5.1).
 #
@@ -52,9 +52,9 @@ if (Test-Path "$DepotLocal\outils\requirements.txt") {
 }
 
 if ($InstallerMeshy) {
-    Write-Output "[5] Meshy Pro CLI (optionnel, abonnement Pro 20 $/mois)"
+    Write-Output "[5] Meshy CLI (abonnement Meshy Pro ou plus)"
     npm install -g meshy-cli
-    Write-Output "    lance ensuite : meshy auth login"
+    Write-Output "    lance ensuite, dans cette session : meshy auth login"
 }
 
 Write-Output ""
@@ -65,7 +65,7 @@ py -m atelier --projet $DepotLocal studio-veille
 
 Write-Output ""
 Write-Output "Connecteurs optionnels (voir docs/STUDIO.md) :"
-Write-Output "  - Meshy Pro CLI  : npm install -g meshy-cli && meshy auth login"
+Write-Output "  - Meshy CLI      : npm install -g meshy-cli, puis meshy auth login"
 Write-Output "  - Blender MCP    : uvx blender-mcp (modele dans .agents\mcp_config.example.json)"
 Write-Output "  - ElevenLabs MCP : creer %USERPROFILE%\.atelier\elevenlabs.token"
 Write-Output "  - ACE-Step 1.5   : https://github.com/ace-step/ACE-Step-1.5 (MIT, GPU >= 4 Go VRAM)"

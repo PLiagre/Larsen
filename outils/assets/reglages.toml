@@ -49,10 +49,53 @@ seuil_trim_dbfs = -50.0
 marge_trim_ms = 10.0
 
 [budgets]
-# Plafond de crédits par asset lorsque Meshy Pro est activé.
-credits_meshy_max_par_asset = 40
+# Plafond de crédits Meshy par asset, devis entier (modèle, squelette et gestes)
+# compté avant la première dépense. Un personnage : modèle 30 + squelette 5 +
+# neuf gestes à 3 = 62.
+credits_meshy_max_par_asset = 70
 # Nombre maximal de variations SFX générées depuis une même recette.
 variations_sfx_max = 6
+
+[meshy]
+# Le forfait payant souscrit : l'API de Meshy exige Pro ou plus, et la licence
+# d'usage commercial en dépend.
+forfait = "pro"
+# La géométrie : Meshy 7.5, le modèle le plus fin, remaillé en triangles au
+# budget de la classe (`[trois_d]`). Le maillage garde le détail du modèle
+# complet : ce n'est pas un modèle « low poly ».
+modele = "meshy-7.5"
+topologie = "triangle"
+# Part du budget de triangles demandée à Meshy : en dessous du budget, Blender
+# n'a rien à décimer, et la texture garde son dépliage.
+part_du_budget = 0.9
+# La texture : meshy-7 peint jusqu'en 8K. 2k suffit à la caméra trois quarts ;
+# 4k coûte autant mais pèse quatre fois plus dans Git LFS.
+modele_texture = "meshy-7"
+resolution_texture = "2k"
+# Cartes de métal, de rugosité et de normales : le rendu à contours peint en
+# aplats et n'en a pas l'usage.
+pbr = false
+# Les personnages se génèrent bras écartés, pour que le squelette s'y pose.
+classes_personnages = ["heros", "ennemi", "boss"]
+pose_personnages = "a-pose"
+# Le style de toute forme, placé devant la description de la recette (800
+# caractères au plus en tout) : des volumes francs et lisibles vus de haut.
+style_modele = "Stylized hand-painted game asset with bold, chunky, slightly exaggerated shapes, a clean readable silhouette and simplified surface detail."
+# Le style peint de toute texture, en anglais pour Meshy (800 caractères au
+# plus avec la consigne propre à la recette). Il ne nomme aucun autre jeu : la
+# vision interdit d'en reprendre la direction artistique. Le vert spectral est
+# réservé aux attaques ennemies.
+style_texture = "Hand-painted stylized game texture: large flat color areas with soft painterly brush strokes, strong value contrast, crisp readable shapes, dark ink-like lines in the creases and along the edges of forms. No photorealism, no noisy micro detail, no glossy highlights. Palette: cold northern blues, slate greys, snow white and worn steel, with warm accents of ember orange and gold. Never glowing green."
+# Attente maximale d'une tâche Meshy, en secondes (Meshy conseille d'aller
+# jusqu'à une heure).
+attente_max_s = 3600
+# Les prix, en crédits, de la grille de Meshy pour le modèle et la texture
+# ci-dessus (https://docs.meshy.ai/en/api/pricing) : changer de modèle, c'est
+# changer ces prix. Le devis d'un asset en est tiré avant toute dépense.
+prix_modele_texture = 30
+prix_supplement_8k = 5
+prix_squelette = 5
+prix_geste = 3
 
 [licences]
 # Outils refusés pour un jeu commercial (CGU non commerciales ou téléchargement coupé).

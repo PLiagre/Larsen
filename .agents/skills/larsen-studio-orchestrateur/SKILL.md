@@ -92,9 +92,10 @@ Chaque demande d'asset est réalisée par une recette reproductible contenant :
   - `classe` (3D/animation) : `heros` | `ennemi` | `boss` | `decor` | `objet` | `arme`
   - `effet_joueur` (3D, booléen) : `true` pour tout ce qui est au joueur (la plage `[danger]` y est refusée)
   - `fournisseur` : celui qu'`atelier.toml` donne à la catégorie (`meshy` ou `blender` pour un modèle, `synthese` ou `supercollider` pour un son)
-  - `prompt` : description complète, reprise dans `assets/provenance.json`. Avec `meshy`, il est envoyé tel quel : il décrit le modèle seul (sa silhouette, ses matières, sa pose), pas le jeu.
+  - `prompt` : description complète, reprise dans `assets/provenance.json`. Avec `meshy`, en anglais et en 600 caractères au plus : il décrit le modèle seul (sa silhouette, ses matières, sa pose), pas le jeu ; la chaîne y ajoute le style du jeu (`[meshy]` de `outils/assets/reglages.toml`).
+  - `consigne_texture` (`meshy`, facultative, 300 caractères au plus) : les couleurs et les matières de la texture, que la chaîne peint dans le style du jeu.
   - `sortie` : dossier cible relatif dans le dépôt (ex. `unity/Assets/Larsen/Assets/3d/heros` ou `unity/Assets/Larsen/Assets/son/combat`)
-  - `actions_meshy` (animation, `meshy`) : les identifiants entiers des clips de la bibliothèque d'animations de Meshy, un par geste. N'en invente aucun.
+  - `actions_meshy` (animation, `meshy`) : associe chaque geste (`repos`, `course`, …) à l'identifiant entier de son clip dans la bibliothèque d'animations de Meshy. N'en invente aucun.
   - `script_blender` (3D/animation, `blender`) : script Python `bpy` dans le même dossier (ex. `generer.py`) qui crée le maillage, ses matières en aplats dans la palette de la vision, et l'armature et ses actions si c'est une animation.
   - `preset` ou `recette_audio` (son) : préréglage (`impact`, `parade`, `dash`, `geste_juste`, `ultime`, `ui_clic`) ou description de couches de synthèse, et `variations` (plafond : `variations_sfx_max` de `outils/assets/reglages.toml`).
 

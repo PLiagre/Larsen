@@ -150,14 +150,16 @@ def projet_studio(tmp_path):
 
 
 # ------------------------------------------------------- config [studio]
-def test_le_vrai_atelier_toml_configure_neon_xhigh_et_les_outils_locaux():
+def test_le_vrai_atelier_toml_configure_neon_xhigh_meshy_pour_les_modeles_et_les_outils_locaux():
     vrai = charger(RACINE)
     assert vrai.studio is not None
     assert str(vrai.studio.chef_orchestre) == "antigravity/gemini-4-neon@xhigh"
     assert vrai.studio.validation_cto is True
     assert vrai.studio.validation_proprietaire is False
+    # Les modèles 3D viennent de Meshy ; les personnages (`animation`) restent fermés tant que
+    # leurs fichiers n'entrent pas par `unity/Assets/Larsen/Modeles/`.
     assert vrai.studio.fournisseurs == {
-        "modele_3d": "blender", "animation": "blender", "son": "synthese", "musique": "synthese",
+        "modele_3d": "meshy", "animation": "blender", "son": "synthese", "musique": "synthese",
     }
     assert vrai.studio.interdit("coeur/Horloge.cs", vrai.interdits)
     assert vrai.studio.interdit("atelier/studio.py", vrai.interdits)

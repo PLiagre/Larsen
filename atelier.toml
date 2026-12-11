@@ -113,8 +113,8 @@ validation_cto = true
 # Passer à true pour exiger en plus une validation manuelle du propriétaire avant fusion.
 validation_proprietaire = false
 dossier_assets = "assets"
-# Plafond de crédits Meshy Pro par asset (vérifié avant génération par `--dry-run`).
-credits_meshy_max = 40
+# Le plafond de crédits Meshy par asset, et ce que la chaîne demande à Meshy
+# (modèle, texture, style), vivent dans `outils/assets/reglages.toml`.
 # La chaîne d'assets ne touche jamais le cœur C# du moteur (en plus de [projet].interdits).
 interdits_supplementaires = ["coeur/"]
 
@@ -124,13 +124,16 @@ pc = 1
 
 # Pile hybride : 0 € local par défaut dès aujourd'hui, et abonnements plafonnés
 # prêts à activer en changeant une seule ligne (voir docs/STUDIO.md).
-#   modele_3d : "blender" (0 €, local PC) | "meshy" (Meshy Pro 20 $/mois, CLI/MCP inclus)
-#   animation : "blender" (0 €, local PC) | "meshy" (Meshy Pro) | "mixamo" (0 €, manuel/import)
+#   modele_3d : "blender" (0 €, local PC) | "meshy" (abonnement Meshy Pro ou plus, CLI `meshy` sur le PC)
+#   animation : "blender" (0 €, local PC) | "meshy" (squelette et gestes Meshy) | "mixamo" (0 €, manuel/import)
+# Les personnages (`animation`) restent fermés tant que leurs fichiers
+# n'entrent pas par `unity/Assets/Larsen/Modeles/` (rendu à contours, avatar
+# humanoïde, calage) : un personnage de Meshy y coûte une soixantaine de crédits.
 #   son       : "synthese" (0 €, Python)  | "supercollider" (0 €) | "elevenlabs" (Starter 6 $/mois)
 #   musique   : "synthese" (0 €, Python)  | "acestep" (0 €, MIT GPU PC) | "supercollider" (0 €)
 #             | "elevenlabs" (Starter/Creator) | "suno-depot" (Suno Pro 10 $/mois assisté)
 [studio.fournisseurs]
-modele_3d = "blender"
+modele_3d = "meshy"
 animation = "blender"
 son = "synthese"
 musique = "synthese"

@@ -35,4 +35,16 @@ def test_des_reglages_incomplets_ou_incoherents_se_refusent(tmp_path):
     essayer(base.replace("taille_min_m = 0.05", "taille_min_m = 50.0"), "taille_min_m < taille_max_m")
     essayer(base.replace("ratios_lod = [0.5, 0.25]", "ratios_lod = [1.5]"), "ratios_lod")
     essayer(base.replace("cible_crete_dbfs = -1.5", "cible_crete_dbfs = 0.5"), "silence_dbfs < cible_crete_dbfs")
-    essayer(base.replace("credits_meshy_max_par_asset = 40", "credits_meshy_max_par_asset = 0"), "entier ≥ 1")
+    essayer(base.replace("credits_meshy_max_par_asset = 70", "credits_meshy_max_par_asset = 0"), "entier ≥ 1")
+    # Ce que la chaîne demande à Meshy se refuse hors de ce que l'API accepte.
+    essayer(base.replace('topologie = "triangle"', 'topologie = "smart-topology"'), "triangle ou quad")
+    essayer(base.replace('resolution_texture = "2k"', 'resolution_texture = "16k"'), "2k ou 4k ou 8k")
+    essayer(base.replace('pose_personnages = "a-pose"', 'pose_personnages = "assis"'), "a-pose ou t-pose")
+    essayer(base.replace("part_du_budget = 0.9", "part_du_budget = 1.5"), "part_du_budget")
+    essayer(base.replace("pbr = false", 'pbr = "non"'), "vrai ou faux")
+    essayer(base.replace('classes_personnages = ["heros", "ennemi", "boss"]', 'classes_personnages = ["dragon"]'),
+            "classes inconnues")
+    long = "x" * 801
+    essayer(base.replace('style_texture = "', f'style_texture = "{long}', 1), "style_texture dépasse 800")
+    essayer(base.replace('style_modele = "', f'style_modele = "{long}', 1), "style_modele dépasse 800")
+    essayer(base.replace("prix_geste = 3\n", ""), "ne dit pas : prix_geste")
