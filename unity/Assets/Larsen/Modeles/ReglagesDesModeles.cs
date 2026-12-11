@@ -1,14 +1,27 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Larsen
 {
     // Les réglages du chemin des modèles : la marge du saut de pose d'une boucle, la cadence à laquelle une animation
     // est lue pour la mesurer, le nom du dossier de Modeles/ que le héros porte, et les fondus du héros sur son squelette
-    // avec la marge de leur saut de pose. Aucun n'a de valeur dans le code : ils vivent dans `ReglagesDesModeles.asset`.
+    // avec la marge de leur saut de pose, et le dossier de Modeles/ que nomme chaque type d'ennemi du catalogue (un type
+    // absent de la liste n'en exige pas). Aucun n'a de valeur dans le code : ils vivent dans `ReglagesDesModeles.asset`.
     [CreateAssetMenu(menuName = "Larsen/Réglages des modèles", fileName = "ReglagesDesModeles")]
     public sealed class ReglagesDesModeles : ScriptableObject
     {
+        // Un type d'ennemi du catalogue et le dossier de Modeles/ qui porte son corps et ses gestes.
+        [Serializable]
+        public sealed class DossierDUnType
+        {
+            [Tooltip("le type d'ennemi du catalogue (contact, tireur, lourd…)")]
+            public string type;
+            [Tooltip("le nom du dossier de Modeles/ : il doit porter les sept gestes d'un ennemi et leur calage")]
+            public string dossier;
+        }
+
         [Tooltip("fois : entre la dernière et la première image d'une boucle, le plus grand écart d'un os ne dépasse pas cette marge fois le plus grand écart entre deux images voisines, au moins 1")]
         public float margeDuSautDePose;
         [Tooltip("images par seconde : la cadence à laquelle une animation est lue pour mesurer son saut de pose, au-dessus de 0")]
@@ -21,6 +34,15 @@ namespace Larsen
         public float fonduVersLeRepos;
         [Tooltip("fois : pendant un fondu, aucun os ne tourne en une image de plus que cette marge fois le plus grand écart entre deux images voisines des deux animations, au moins 1")]
         public float margeDuFondu;
+        [Tooltip("pour chaque type d'ennemi qui a un corps à squelette, le dossier de Modeles/ qui le porte ; un type absent n'en exige pas")]
+        public List<DossierDUnType> ennemis = new List<DossierDUnType>();
+
+        // Le dossier que nomme le type `type` ; nul s'il n'en nomme pas.
+        public string DossierDuType(string type) => ennemis?.FirstOrDefault(e => e != null && e.type == type)?.dossier;
+
+        // Vrai si `dossier` est nommé pour un type d'ennemi.
+        public bool EstLeDossierDUnEnnemi(string dossier) =>
+            !string.IsNullOrWhiteSpace(dossier) && ennemis != null && ennemis.Any(e => e != null && e.dossier == dossier);
 
         // Ce qui rend ces réglages faux, une ligne par champ fautif ; vide s'ils sont bons.
         public List<string> Fautes()
@@ -32,6 +54,13 @@ namespace Larsen
             if (!(fonduVersUnGeste > 0)) fautes.Add("fonduVersUnGeste : " + fonduVersUnGeste + " s, il faut plus de 0");
             if (!(fonduVersLeRepos > 0)) fautes.Add("fonduVersLeRepos : " + fonduVersLeRepos + " s, il faut plus de 0");
             if (!(margeDuFondu >= 1)) fautes.Add("margeDuFondu : " + margeDuFondu + ", il faut au moins 1");
+            var types = new HashSet<string>();
+            foreach (var e in ennemis ?? new List<DossierDUnType>())
+            {
+                if (e == null || string.IsNullOrWhiteSpace(e.type)) fautes.Add("ennemis : un dossier sans type d'ennemi");
+                else if (!types.Add(e.type)) fautes.Add("ennemis : le type « " + e.type + " » est nommé deux fois");
+                if (e != null && string.IsNullOrWhiteSpace(e.dossier)) fautes.Add("ennemis : le type « " + e.type + " » ne nomme pas de dossier de Modeles/");
+            }
             return fautes;
         }
     }

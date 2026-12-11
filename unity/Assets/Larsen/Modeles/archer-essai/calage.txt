@@ -1,0 +1,10 @@
+# Le calage des gestes : une ligne « geste : valeur » par geste ; « # » ouvre un commentaire.
+# « boucle » ou « une fois » ; puis, séparés par « ; », « cycle <m> m » (les mètres parcourus en un cycle)
+# ou « coup <instant> » (l'instant où l'arme touche, ou celui où le tir part), en secondes de l'animation.
+repos : boucle
+marche : boucle ; cycle 2,5 m
+annonce : une fois ; coup 0,75
+coup-recu : une fois
+projection : une fois
+chute : une fois
+etourdi : boucle

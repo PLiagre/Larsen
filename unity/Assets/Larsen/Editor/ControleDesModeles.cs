@@ -18,23 +18,29 @@ namespace Larsen
     //     qu'Unity exige d'un humanoïde (chaque os manquant est nommé), ou si son avatar n'est pas un humanoïde valide ;
     //   - si une animation ne porte pas l'avatar de son corps ;
     //   - si un rendu ne porte pas la matière à contours.
-    // Le dossier que `ReglagesDesModeles.heros` nomme porte en plus les gestes d'un héros ; il est refusé :
-    //   - s'il lui manque un des neuf gestes (`CalageDesGestes.GESTES_DU_HEROS`), chacun nommé ;
-    //   - sans calage (`calage.txt`), si le calage ne dit pas chaque geste, si `repos` et `course` n'y bouclent pas (et
-    //     eux seuls), si `course` n'a pas ses mètres par cycle, si `attaque`, `speciale` et `ultime` n'ont pas leur coup
-    //     ou `parade` sa garde (et eux seuls), si un repère sort de son animation, ou si une fin ne vient pas après son
-    //     début ;
-    //   - si une boucle saute au-delà de `margeDuSautDePose`, ou si une animation est immobile.
+    // Le dossier que `ReglagesDesModeles.heros` nomme porte en plus les gestes d'un héros (`CalageDesGestes.HEROS`), et
+    // chaque dossier que `ReglagesDesModeles.ennemis` nomme pour un type, ceux d'un ennemi (`CalageDesGestes.ENNEMI`). Un
+    // tel dossier est refusé :
+    //   - s'il lui manque un des gestes de son jeu, chacun nommé ;
+    //   - sans calage (`calage.txt`), ou si le calage ne dit pas ce que son jeu exige (`CalageDesGestes.FautesDuCalage`) ;
+    //   - si une boucle saute au-delà de `margeDuSautDePose`, ou si une animation est immobile ;
+    //   - si, au repère du coup (le début du coup d'un héros, l'instant du coup de l'annonce d'un ennemi), la pointe de
+    //     l'arme que tient sa main droite n'est pas devant le corps : du côté de l'avant du modèle, au-delà du plan qui
+    //     passe par son bassin ;
+    //   - pour le héros, si au début du coup de l'attaque et de la spéciale la lame ne pointe pas dans la part de disque
+    //     que le coup touche (les demi-angles de `ReglagesDuHeros.asset`) ; l'ultime touche tout autour, et le verdict
+    //     dit que la règle y est sans objet.
     // Chaque contrôle est une fonction pure de ce qu'on lui donne (un texte, des noms, un modèle et sa description) : un
     // squelette privé d'un os se juge sans fabriquer de fichier.
     //   Unity -batchmode -projectPath unity -executeMethod Larsen.ControleDesModeles.Controler -larsenReleve <fichier>
-    // écrit une ligne par dossier de `Modeles/`, une ligne de refus si le dossier du héros manque, puis celle du modèle
-    // actuel du héros passé par le contrôle d'un corps, et sort 0 si tous les dossiers sont acceptés et que celui du
-    // héros est là, 1 sinon, 2 s'il n'a pas pu écrire.
+    // écrit une ligne par dossier de `Modeles/` (et ses notes), une ligne de refus pour chaque dossier nommé qui manque
+    // (celui du héros, ceux des ennemis), puis celle du modèle actuel du héros passé par le contrôle d'un corps, et sort 0
+    // si tous les dossiers sont acceptés et que chaque dossier nommé est là, 1 sinon, 2 s'il n'a pas pu écrire.
     public static class ControleDesModeles
     {
         public const string FICHIER_DE_PROVENANCE = "provenance.txt";
         public const string CHEMIN_DES_REGLAGES = ImportDesModeles.DOSSIER + "/ReglagesDesModeles.asset";
+        public const string CHEMIN_DES_REGLAGES_DU_HEROS = "Assets/Larsen/Heros/ReglagesDuHeros.asset";
         public const string HEROS_ACTUEL = "Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx";
         public const string AUCUN_SQUELETTE = "aucun squelette";
         static readonly string[] CLES_DE_PROVENANCE = { "outil", "formule", "date" };
@@ -45,6 +51,8 @@ namespace Larsen
         {
             public string nom;
             public List<string> raisons = new List<string>();
+            // Ce que le contrôle dit sans refuser : une règle sans objet.
+            public List<string> notes = new List<string>();
             public bool Accepte => raisons.Count == 0;
             public string Ligne => nom + " : " + (Accepte ? "accepté" : "refusé, " + string.Join(" ; ", raisons));
         }
@@ -89,11 +97,14 @@ namespace Larsen
         }
 
         // Les gestes du héros qui n'ont pas leur fichier `<nom>@<geste>.fbx` parmi `fichiers`, nommés dans une seule faute.
-        public static List<string> FautesDesGestes(string nom, IEnumerable<string> fichiers)
+        public static List<string> FautesDesGestes(string nom, IEnumerable<string> fichiers) => FautesDesGestes(nom, fichiers, CalageDesGestes.HEROS);
+
+        // Les gestes du jeu `jeu` qui n'ont pas leur fichier `<nom>@<geste>.fbx` parmi `fichiers`, nommés dans une seule faute.
+        public static List<string> FautesDesGestes(string nom, IEnumerable<string> fichiers, CalageDesGestes.JeuDeGestes jeu)
         {
             var presents = new HashSet<string>(fichiers, StringComparer.OrdinalIgnoreCase);
-            var manquants = CalageDesGestes.GESTES_DU_HEROS.Where(g => !presents.Contains(nom + "@" + g + ".fbx")).ToList();
-            return manquants.Count == 0 ? new List<string>() : new List<string> { "il manque les gestes du héros : " + string.Join(", ", manquants) };
+            var manquants = jeu.gestes.Where(g => !presents.Contains(nom + "@" + g + ".fbx")).ToList();
+            return manquants.Count == 0 ? new List<string>() : new List<string> { "il manque les gestes " + jeu.qui + " : " + string.Join(", ", manquants) };
         }
 
         // Les poses d'une animation lue à `imagesParSeconde` sur `animateur`, de son début jusqu'avant sa fin pour une boucle
@@ -116,9 +127,11 @@ namespace Larsen
         }
 
         // Ce que le mouvement des gestes a de faux, chaque faute précédée du geste : une boucle ne saute pas au-delà de sa
-        // marge, et aucune animation n'est immobile. `modele` est le corps qui joue les animations.
-        public static List<string> FautesDuMouvement(GameObject modele, IDictionary<string, AnimationClip> clips, ReglagesDesModeles reglages)
+        // marge, et aucune animation n'est immobile. `modele` est le corps qui joue les animations ; `jeu` dit lesquelles
+        // bouclent (celui du héros s'il est nul).
+        public static List<string> FautesDuMouvement(GameObject modele, IDictionary<string, AnimationClip> clips, ReglagesDesModeles reglages, CalageDesGestes.JeuDeGestes jeu = null)
         {
+            jeu = jeu ?? CalageDesGestes.HEROS;
             var fautes = new List<string>();
             if (modele == null || clips == null || clips.Count == 0) return fautes;
             var corps = UnityEngine.Object.Instantiate(modele);
@@ -126,9 +139,9 @@ namespace Larsen
             {
                 var animateur = corps.GetComponent<Animator>();
                 if (animateur == null) return new List<string> { "le corps n'a pas d'Animator : ses gestes ne se jouent pas" };
-                foreach (var paire in clips.OrderBy(p => Array.IndexOf(CalageDesGestes.GESTES_DU_HEROS, p.Key)))
+                foreach (var paire in clips.OrderBy(p => Array.IndexOf(jeu.gestes, p.Key)))
                 {
-                    bool boucle = CalageDesGestes.GESTES_EN_BOUCLE.Contains(paire.Key);
+                    bool boucle = jeu.Boucle(paire.Key);
                     var poses = PosesDe(animateur, paire.Value, boucle, reglages.imagesParSecondeDeLaMesure);
                     var mesure = boucle ? SautDePose.Mesurer(poses, reglages.margeDuSautDePose) : SautDePose.MesurerLeMouvement(poses);
                     fautes.AddRange(mesure.fautes.Select(f => "« " + paire.Key + " » : " + f));
@@ -139,6 +152,46 @@ namespace Larsen
                 UnityEngine.Object.DestroyImmediate(corps);
             }
             return fautes;
+        }
+
+        // La pointe de l'arme que tient l'os `main` du corps `corps` : parmi les sommets des rendus pesés surtout sur cet os,
+        // celui qui est le plus loin de l'os à la pose de liaison, rendu dans le repère de l'os. Elle suit donc l'os dans
+        // chaque pose. Faux si aucun sommet n'est pesé sur l'os : le corps ne tient rien dans cette main.
+        public static bool PointeDeLArme(GameObject corps, Transform main, out Vector3 pointe)
+        {
+            pointe = Vector3.zero;
+            if (corps == null || main == null) return false;
+            float loin = -1;
+            foreach (var rendu in corps.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                int os = Array.IndexOf(rendu.bones, main);
+                var maillage = rendu.sharedMesh;
+                if (os < 0 || maillage == null || os >= maillage.bindposes.Length) continue;
+                var liaison = maillage.bindposes[os];
+                var sommets = maillage.vertices;
+                var poids = maillage.boneWeights;
+                for (int i = 0; i < sommets.Length && i < poids.Length; i++)
+                {
+                    if (poids[i].boneIndex0 != os || poids[i].weight0 < 0.5f) continue;
+                    var p = liaison.MultiplyPoint3x4(sommets[i]);
+                    if (p.sqrMagnitude > loin)
+                    {
+                        loin = p.sqrMagnitude;
+                        pointe = p;
+                    }
+                }
+            }
+            return loin > 0;
+        }
+
+        // L'angle, en degrés, que fait au sol la direction `arme` avec le regard `avant` (0 à 180) ; NaN si l'une ou l'autre
+        // est verticale : son angle au sol ne se lit pas.
+        public static float AngleAuSol(Vector3 arme, Vector3 avant)
+        {
+            var a = Vector3.ProjectOnPlane(arme, Vector3.up);
+            var b = Vector3.ProjectOnPlane(avant, Vector3.up);
+            if (a.sqrMagnitude < 1e-6f || b.sqrMagnitude < 1e-6f) return float.NaN;
+            return Vector3.Angle(a, b);
         }
 
         // Les réglages des modèles livrés ; nuls s'ils manquent.
@@ -237,17 +290,26 @@ namespace Larsen
             return verdict;
         }
 
-        // Le verdict du dossier `dossier` (un chemin d'asset, « Assets/Larsen/Modeles/<nom> ») ; celui que les réglages
-        // nomment pour le héros porte en plus ses gestes.
-        public static Verdict ControlerLeDossier(string dossier)
+        // Le jeu de gestes que les réglages exigent du dossier `nom` : celui du héros, celui d'un ennemi, ou aucun (nul).
+        public static CalageDesGestes.JeuDeGestes JeuExige(ReglagesDesModeles reglages, string nom)
         {
-            string nom = Path.GetFileName(dossier.TrimEnd('/'));
-            return ControlerLeDossier(dossier, nom == NomDuHeros());
+            if (reglages == null || string.IsNullOrWhiteSpace(nom)) return null;
+            if (nom == reglages.heros) return CalageDesGestes.HEROS;
+            return reglages.EstLeDossierDUnEnnemi(nom) ? CalageDesGestes.ENNEMI : null;
         }
 
-        // Le verdict du dossier `dossier` ; `porteLesGestesDuHeros` y exige les gestes d'un héros et leur calage. Une raison
-        // qui tient à un fichier commence par son nom.
-        public static Verdict ControlerLeDossier(string dossier, bool porteLesGestesDuHeros)
+        // Le verdict du dossier `dossier` (un chemin d'asset, « Assets/Larsen/Modeles/<nom> ») ; celui que les réglages
+        // nomment pour le héros, ou pour un type d'ennemi, porte en plus les gestes de son jeu.
+        public static Verdict ControlerLeDossier(string dossier) =>
+            ControlerLeDossier(dossier, JeuExige(Reglages(), Path.GetFileName(dossier.TrimEnd('/'))));
+
+        // Le verdict du dossier `dossier` ; `porteLesGestesDuHeros` y exige les gestes d'un héros et leur calage.
+        public static Verdict ControlerLeDossier(string dossier, bool porteLesGestesDuHeros) =>
+            ControlerLeDossier(dossier, porteLesGestesDuHeros ? CalageDesGestes.HEROS : null);
+
+        // Le verdict du dossier `dossier` ; `jeu` (nul : aucun) y exige ses gestes, leur calage, leur mouvement et l'arme
+        // devant le corps au repère du coup. Une raison qui tient à un fichier commence par son nom.
+        public static Verdict ControlerLeDossier(string dossier, CalageDesGestes.JeuDeGestes jeu)
         {
             string nom = Path.GetFileName(dossier.TrimEnd('/'));
             var verdict = new Verdict { nom = nom };
@@ -267,17 +329,18 @@ namespace Larsen
                     foreach (var faute in FautesDeLAvatarDUneAnimation(ImportDesModeles.AvatarDe(dossier + "/" + fichier), ImportDesModeles.AvatarDe(dossier + "/" + nom + ".fbx"), nom))
                         verdict.raisons.Add(fichier + " : " + faute);
             }
-            if (porteLesGestesDuHeros) verdict.raisons.AddRange(FautesDesGestesDuHeros(dossier, nom, fichiers));
+            if (jeu != null) verdict.raisons.AddRange(FautesDesGestesDuJeu(dossier, nom, fichiers, jeu, verdict.notes));
             return verdict;
         }
 
-        // Les gestes du héros dans le dossier `dossier` : leurs fichiers, leur calage, leur mouvement.
-        static List<string> FautesDesGestesDuHeros(string dossier, string nom, List<string> fichiers)
+        // Les gestes du jeu `jeu` dans le dossier `dossier` : leurs fichiers, leur calage, leur mouvement, et l'arme au
+        // repère du coup ; ce qui est sans objet va dans `notes`.
+        static List<string> FautesDesGestesDuJeu(string dossier, string nom, List<string> fichiers, CalageDesGestes.JeuDeGestes jeu, List<string> notes)
         {
-            var fautes = FautesDesGestes(nom, fichiers);
+            var fautes = FautesDesGestes(nom, fichiers, jeu);
             var clips = new Dictionary<string, AnimationClip>();
             var durees = new Dictionary<string, float>();
-            foreach (var geste in CalageDesGestes.GESTES_DU_HEROS)
+            foreach (var geste in jeu.gestes)
             {
                 string fichier = fichiers.FirstOrDefault(f => string.Equals(f, nom + "@" + geste + ".fbx", StringComparison.OrdinalIgnoreCase));
                 if (fichier == null) continue;
@@ -292,13 +355,83 @@ namespace Larsen
             }
 
             string chemin = Path.Combine(dossier, CalageDesGestes.FICHIER_DE_CALAGE);
-            fautes.AddRange(CalageDesGestes.FautesDuCalage(File.Exists(chemin) ? CalageDesGestes.LireLeCalage(File.ReadAllText(chemin)) : null, durees));
+            var calage = File.Exists(chemin) ? CalageDesGestes.LireLeCalage(File.ReadAllText(chemin)) : null;
+            fautes.AddRange(CalageDesGestes.FautesDuCalage(calage, durees, jeu));
 
+            var corps = AssetDatabase.LoadAssetAtPath<GameObject>(dossier + "/" + nom + ".fbx");
             var reglages = Reglages();
             if (reglages == null || reglages.Fautes().Count > 0)
                 fautes.Add("les réglages des modèles (" + CHEMIN_DES_REGLAGES + ") manquent ou sont faux : le mouvement des gestes ne se mesure pas");
             else
-                fautes.AddRange(FautesDuMouvement(AssetDatabase.LoadAssetAtPath<GameObject>(dossier + "/" + nom + ".fbx"), clips, reglages));
+                fautes.AddRange(FautesDuMouvement(corps, clips, reglages, jeu));
+
+            var heros = jeu == CalageDesGestes.HEROS ? AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(CHEMIN_DES_REGLAGES_DU_HEROS) : null;
+            if (jeu == CalageDesGestes.HEROS && heros == null)
+                fautes.Add("les réglages du héros (" + CHEMIN_DES_REGLAGES_DU_HEROS + ") manquent : la part de disque des coups ne se lit pas");
+            fautes.AddRange(FautesDeLArme(corps, clips, calage, jeu, heros, notes));
+            return fautes;
+        }
+
+        // Le demi-angle de la part de disque que touche le coup du geste `geste` du héros, lu dans `r` ; nul pour l'ultime,
+        // qui touche tout autour, et pour tout autre geste.
+        public static float? DemiAngleDuCoup(ReglagesDuHeros r, string geste) =>
+            r == null ? (float?)null : geste == "attaque" ? r.demiAngleDuCoup : geste == "speciale" ? r.demiAngleDeLaSpeciale : (float?)null;
+
+        // Ce que l'arme a de faux au repère du coup de chaque geste du jeu `jeu` qui en a un : sa pointe (`PointeDeLArme`,
+        // dans la main droite) est devant le corps, au-delà du plan qui passe par le bassin, sur l'avant du modèle. Avec
+        // `heros`, la lame du héros pointe aussi, au début du coup, dans la part de disque du coup (`DemiAngleDuCoup`) ; un
+        // geste à coup sans part de disque (l'ultime) le dit dans `notes`. Un repère que le calage ne dit pas, ou une
+        // animation absente, est déjà une faute ailleurs : il n'est pas jugé ici.
+        public static List<string> FautesDeLArme(GameObject modele, IDictionary<string, AnimationClip> clips, CalageDesGestes.Calage calage,
+            CalageDesGestes.JeuDeGestes jeu, ReglagesDuHeros heros, List<string> notes = null)
+        {
+            var fautes = new List<string>();
+            if (modele == null || clips == null || calage == null || jeu == null) return fautes;
+            var aJuger = jeu.GestesAuRepereDuCoup
+                .Where(g => clips.ContainsKey(g) && calage.gestes.TryGetValue(g, out var c) && c.repere == CalageDesGestes.COUP)
+                .ToList();
+            if (aJuger.Count == 0) return fautes;
+            var corps = UnityEngine.Object.Instantiate(modele);
+            try
+            {
+                corps.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var animateur = corps.GetComponent<Animator>();
+                if (animateur == null) return new List<string> { "le corps n'a pas d'Animator : l'arme au repère du coup ne se juge pas" };
+                var main = animateur.GetBoneTransform(HumanBodyBones.RightHand);
+                var bassin = animateur.GetBoneTransform(HumanBodyBones.Hips);
+                if (main == null || bassin == null || !PointeDeLArme(corps, main, out var pointe))
+                    return new List<string> { "le corps ne tient aucune arme dans sa main droite : l'arme au repère du coup ne se juge pas" };
+                var avant = corps.transform.forward;
+                foreach (var geste in aJuger)
+                {
+                    float instant = calage.gestes[geste].debut;
+                    Vector3 bout;
+                    using (var lecteur = new LecteurDuModele(animateur, clips[geste], jeu.Boucle(geste)))
+                    {
+                        lecteur.Poser(instant);
+                        bout = main.TransformPoint(pointe);
+                    }
+                    float devant = Vector3.Dot(bout - bassin.position, avant);
+                    string ou = "« " + geste + " » : au repère du coup (" + CalageDesGestes.Secondes(instant) + "), ";
+                    if (!(devant > 0))
+                        fautes.Add(ou + "l'arme est derrière le corps (sa pointe à " + (-devant).ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',') + " m derrière le bassin)");
+                    if (heros == null) continue;
+                    float? demiAngle = DemiAngleDuCoup(heros, geste);
+                    if (demiAngle == null)
+                    {
+                        notes?.Add("« " + geste + " » touche tout autour du héros : la direction de la lame au début de son coup est sans objet");
+                        continue;
+                    }
+                    float angle = AngleAuSol(bout - main.position, avant);
+                    if (float.IsNaN(angle) || !(angle <= demiAngle.Value))
+                        fautes.Add(ou + "la lame pointe à " + (float.IsNaN(angle) ? "un angle illisible" : angle.ToString("0", CultureInfo.InvariantCulture) + "°")
+                            + " du regard, le coup touche à " + demiAngle.Value.ToString("0.#", CultureInfo.InvariantCulture) + "° de part et d'autre");
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(corps);
+            }
             return fautes;
         }
 
@@ -312,6 +445,23 @@ namespace Larsen
                 .ToList();
         }
 
+        // Une ligne de refus pour chaque dossier que les réglages nomment et qui n'est pas parmi `presents` (des noms de
+        // dossier) : celui du héros (ou des réglages qui ne le nomment pas), puis celui de chaque type d'ennemi, dans
+        // l'ordre des réglages. Vide quand tout dossier nommé est là.
+        public static List<string> RefusDesDossiersNommes(ReglagesDesModeles reglages, ICollection<string> presents)
+        {
+            var lignes = new List<string>();
+            string heros = reglages?.heros;
+            if (string.IsNullOrWhiteSpace(heros))
+                lignes.Add("heros : refusé, les réglages des modèles (" + CHEMIN_DES_REGLAGES + ") ne nomment pas son dossier");
+            else if (!presents.Contains(heros))
+                lignes.Add(heros + " : refusé, aucun dossier");
+            foreach (var e in reglages?.ennemis ?? new List<ReglagesDesModeles.DossierDUnType>())
+                if (e != null && !string.IsNullOrWhiteSpace(e.dossier) && !presents.Contains(e.dossier) && !lignes.Contains(e.dossier + " : refusé, aucun dossier"))
+                    lignes.Add(e.dossier + " : refusé, aucun dossier");
+            return lignes;
+        }
+
         // La commande : le relevé écrit dans le fichier de `-larsenReleve`, et redit au journal.
         public static void Controler()
         {
@@ -320,17 +470,18 @@ namespace Larsen
             string chemin = i >= 0 && i + 1 < arguments.Length ? arguments[i + 1] : null;
             var dossiers = DossiersDeModeles();
             var verdicts = dossiers.Select(ControlerLeDossier).ToList();
-            var lignes = verdicts.Select(v => v.Ligne).ToList();
-            // Le dossier du héros doit être là : sans lui, aucun dossier ne prouve les gestes d'un héros.
-            string heros = NomDuHeros();
-            bool herosLa = !string.IsNullOrWhiteSpace(heros) && dossiers.Contains(ImportDesModeles.DOSSIER + "/" + heros);
-            if (!herosLa)
-                lignes.Add(string.IsNullOrWhiteSpace(heros)
-                    ? "heros : refusé, les réglages des modèles (" + CHEMIN_DES_REGLAGES + ") ne nomment pas son dossier"
-                    : heros + " : refusé, aucun dossier");
+            var lignes = new List<string>();
+            foreach (var verdict in verdicts)
+            {
+                lignes.Add(verdict.Ligne);
+                lignes.AddRange(verdict.notes.Select(n => verdict.nom + ", sans objet : " + n));
+            }
+            // Chaque dossier nommé doit être là : sans lui, rien ne prouve les gestes qu'il porterait.
+            var absents = RefusDesDossiersNommes(Reglages(), dossiers.Select(d => Path.GetFileName(d)).ToList());
+            lignes.AddRange(absents);
             lignes.Add(ControlerLeCorps(HEROS_ACTUEL).Ligne);
             foreach (var ligne in lignes) Debug.Log("MODELES : " + ligne);
-            int code = dossiers.Count > 0 && herosLa && verdicts.All(v => v.Accepte) ? 0 : 1;
+            int code = dossiers.Count > 0 && absents.Count == 0 && verdicts.All(v => v.Accepte) ? 0 : 1;
             if (dossiers.Count == 0) Debug.LogError("MODELES : aucun dossier dans " + ImportDesModeles.DOSSIER + " : le contrôle ne prouve rien");
             try
             {

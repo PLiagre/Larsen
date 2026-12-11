@@ -513,6 +513,292 @@ namespace Larsen.Tests
             Assert.That(vide, Has.Count.EqualTo(CalageDesGestes.GESTES_DU_HEROS.Length), "un calage vide ne nomme pas chaque geste :\n" + string.Join("\n", vide));
         }
 
+        // ---- L'arme au repère du coup ----
+
+        // Les animations livrées du corps d'essai, par geste.
+        static Dictionary<string, AnimationClip> ClipsDuHeros() =>
+            CalageDesGestes.GESTES_DU_HEROS.ToDictionary(g => g, g => ControleDesModeles.AnimationDe(GesteDuHeros(g)));
+
+        static ReglagesDuHeros ReglagesDuHerosLivres()
+        {
+            var r = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(ControleDesModeles.CHEMIN_DES_REGLAGES_DU_HEROS);
+            Assert.That(r, Is.Not.Null, ControleDesModeles.CHEMIN_DES_REGLAGES_DU_HEROS + " ne se charge pas");
+            return r;
+        }
+
+        // Au début du coup de chacun des trois coups du corps d'essai, l'arme est devant le corps, et la lame de l'attaque et
+        // de la spéciale pointe dans la part de disque du coup ; l'ultime touche tout autour, et la note le dit.
+        [Test]
+        public void AuDebutDeChaqueCoupDuCorpsDEssaiLArmeEstDevantLeCorps()
+        {
+            var corps = AssetDatabase.LoadAssetAtPath<GameObject>(CORPS_DU_HEROS);
+            var notes = new List<string>();
+            var fautes = ControleDesModeles.FautesDeLArme(corps, ClipsDuHeros(), CalageDesGestes.LireLeCalage(TexteDuCalage()), CalageDesGestes.HEROS, ReglagesDuHerosLivres(), notes);
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+            Assert.That(notes, Is.EqualTo(new[] { "« ultime » touche tout autour du héros : la direction de la lame au début de son coup est sans objet" }));
+            var verdict = ControleDesModeles.ControlerLeDossier(DOSSIER_DU_HEROS);
+            Assert.That(verdict.notes, Is.EqualTo(notes), "le verdict du corps d'essai ne dit pas la règle sans objet");
+        }
+
+        // Le coup de l'attaque calé sur son élan, quand la lame est encore armée derrière lui : l'arme derrière le corps et
+        // la lame hors de la part de disque sont vues, chacune nommée.
+        [Test]
+        public void UnCoupCaleQuandLaLameEstArmeeDerriereEstRefuse()
+        {
+            var corps = AssetDatabase.LoadAssetAtPath<GameObject>(CORPS_DU_HEROS);
+            string faux = TexteDuCalage().Replace("attaque : une fois ; coup 0,08 0,18", "attaque : une fois ; coup 0,05 0,18");
+            Assert.That(faux, Is.Not.EqualTo(TexteDuCalage()), "le calage livré n'a pas la ligne de l'attaque : l'essai ne prouve rien");
+            var fautes = ControleDesModeles.FautesDeLArme(corps, ClipsDuHeros(), CalageDesGestes.LireLeCalage(faux), CalageDesGestes.HEROS, ReglagesDuHerosLivres());
+            Assert.That(fautes, Has.Count.EqualTo(2), string.Join("\n", fautes));
+            Assert.That(fautes, Has.Some.StartsWith("« attaque » : au repère du coup (0,05 s), l'arme est derrière le corps"));
+            Assert.That(fautes.Any(f => f.StartsWith("« attaque » : au repère du coup (0,05 s), la lame pointe à") && f.EndsWith("le coup touche à 60° de part et d'autre")), Is.True, string.Join("\n", fautes));
+        }
+
+        // La pointe de l'arme du corps d'essai est le bout de sa lame, à environ un mètre de la main.
+        [Test]
+        public void LaPointeDeLArmeEstLeBoutDeLaLame()
+        {
+            var corps = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(CORPS_DU_HEROS));
+            try
+            {
+                var main = corps.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.RightHand);
+                Assert.That(ControleDesModeles.PointeDeLArme(corps, main, out var pointe), Is.True, "le corps d'essai ne tient rien dans sa main droite");
+                float distance = Vector3.Distance(main.TransformPoint(pointe), main.position);
+                Assert.That(distance, Is.InRange(0.9f, 1.15f), "la pointe est à " + distance + " m de la main : ce n'est pas le bout de la lame");
+                Assert.That(ControleDesModeles.PointeDeLArme(corps, corps.transform, out _), Is.False, "un os sans sommet pesé tient une arme");
+            }
+            finally
+            {
+                Object.DestroyImmediate(corps);
+            }
+        }
+
+        // ---- Les gestes d'un ennemi ----
+
+        const string CALAGE_D_UN_ENNEMI = "repos : boucle\nmarche : boucle ; cycle 1,6 m\nannonce : une fois ; coup 0,9\ncoup-recu : une fois\nprojection : une fois\nchute : une fois\netourdi : boucle\n";
+
+        static readonly Dictionary<string, float> DUREES_D_UN_ENNEMI = new Dictionary<string, float>
+        {
+            { "repos", 2 }, { "marche", 1 }, { "annonce", 1 }, { "coup-recu", 0.2f }, { "projection", 0.8f }, { "chute", 0.6f }, { "etourdi", 1 },
+        };
+
+        [Test]
+        public void LeCalageDUnEnnemiSeLitEtTient()
+        {
+            var calage = CalageDesGestes.LireLeCalage(CALAGE_D_UN_ENNEMI);
+            Assert.That(calage.fautes, Is.Empty, string.Join("\n", calage.fautes));
+            Assert.That(CalageDesGestes.FautesDuCalage(calage, DUREES_D_UN_ENNEMI, CalageDesGestes.ENNEMI), Is.Empty);
+            var annonce = calage.gestes["annonce"];
+            Assert.That((annonce.repere, annonce.debut, annonce.instant), Is.EqualTo((CalageDesGestes.COUP, 0.9f, true)));
+            // Le calage d'un ennemi n'est pas celui d'un héros : jugé comme tel, il est refusé.
+            Assert.That(CalageDesGestes.FautesDuCalage(calage, DUREES_D_UN_ENNEMI, CalageDesGestes.HEROS), Is.Not.Empty);
+        }
+
+        [TestCase("annonce : une fois ; coup 0,9", "annonce : une fois ; coup 1,2", "le coup de « annonce » (1,2 s) sort de son animation (0 à 1 s)")]
+        [TestCase("annonce : une fois ; coup 0,9", "annonce : une fois ; coup 0,2 0,9", "le coup de « annonce » se dit d'un seul instant, le calage lui donne un début et une fin")]
+        [TestCase("annonce : une fois ; coup 0,9", "annonce : une fois", "le calage ne dit pas le coup de « annonce »")]
+        [TestCase("etourdi : boucle", "etourdi : une fois", "« etourdi » doit boucler, le calage dit « une fois »")]
+        [TestCase("projection : une fois", "projection : boucle", "« projection » ne boucle pas, le calage dit « boucle »")]
+        [TestCase("marche : boucle ; cycle 1,6 m", "marche : boucle", "le calage ne dit pas les mètres que « marche » parcourt en un cycle")]
+        [TestCase("chute : une fois", "chute : une fois ; coup 0,1", "« chute » n'a pas de repère, le calage lui donne « coup »")]
+        [TestCase("coup-recu : une fois", "", "le calage ne dit rien de « coup-recu »")]
+        public void UnCalageDEnnemiFauxEstVu(string ligne, string remplacee, string faute)
+        {
+            string faux = string.Join("\n", CALAGE_D_UN_ENNEMI.Split('\n').Select(l => l == ligne ? remplacee : l));
+            Assert.That(faux, Is.Not.EqualTo(CALAGE_D_UN_ENNEMI), "la ligne « " + ligne + " » n'est pas dans le calage : l'essai ne prouve rien");
+            var fautes = CalageDesGestes.FautesDuCalage(CalageDesGestes.LireLeCalage(faux), DUREES_D_UN_ENNEMI, CalageDesGestes.ENNEMI);
+            Assert.That(fautes, Is.EqualTo(new[] { faute }), string.Join("\n", fautes));
+        }
+
+        [Test]
+        public void SansCalageUnEnnemiEstRefuseEtChaqueGesteManquantEstNomme()
+        {
+            Assert.That(CalageDesGestes.FautesDuCalage(null, DUREES_D_UN_ENNEMI, CalageDesGestes.ENNEMI),
+                Is.EqualTo(new[] { "aucun calage (calage.txt) : les boucles, la marche et l'instant du coup de l'annonce ne sont pas dits" }));
+            var tous = CalageDesGestes.GESTES_D_UN_ENNEMI.Select(g => "pillard@" + g + ".fbx").ToList();
+            Assert.That(ControleDesModeles.FautesDesGestes("pillard", tous, CalageDesGestes.ENNEMI), Is.Empty);
+            Assert.That(ControleDesModeles.FautesDesGestes("pillard", tous.Where(f => f != "pillard@annonce.fbx"), CalageDesGestes.ENNEMI),
+                Is.EqualTo(new[] { "il manque les gestes de l'ennemi : annonce" }));
+        }
+
+        // Les réglages nomment le dossier d'un type d'ennemi ; un type sans dossier n'en exige pas ; un type vide, un dossier
+        // vide ou un type nommé deux fois est dit.
+        [Test]
+        public void LesDossiersDesEnnemisSeLisentDansLesReglages()
+        {
+            var faux = Object.Instantiate(ControleDesModeles.Reglages());
+            try
+            {
+                faux.ennemis = new List<ReglagesDesModeles.DossierDUnType> { new ReglagesDesModeles.DossierDUnType { type = "contact", dossier = "pillard-essai" } };
+                Assert.That(faux.Fautes(), Is.Empty, string.Join("\n", faux.Fautes()));
+                Assert.That(faux.DossierDuType("contact"), Is.EqualTo("pillard-essai"));
+                Assert.That(faux.DossierDuType("rodeur"), Is.Null);
+                Assert.That(ControleDesModeles.JeuExige(faux, "pillard-essai"), Is.SameAs(CalageDesGestes.ENNEMI));
+                Assert.That(ControleDesModeles.JeuExige(faux, NOM_DU_HEROS), Is.SameAs(CalageDesGestes.HEROS));
+                Assert.That(ControleDesModeles.JeuExige(faux, "temoin"), Is.Null);
+
+                Assert.That(ControleDesModeles.RefusDesDossiersNommes(faux, new[] { NOM_DU_HEROS, "pillard-essai" }), Is.Empty);
+                Assert.That(ControleDesModeles.RefusDesDossiersNommes(faux, new[] { NOM_DU_HEROS }), Is.EqualTo(new[] { "pillard-essai : refusé, aucun dossier" }));
+                Assert.That(ControleDesModeles.RefusDesDossiersNommes(faux, new[] { "pillard-essai" }), Is.EqualTo(new[] { NOM_DU_HEROS + " : refusé, aucun dossier" }));
+
+                faux.ennemis.Add(new ReglagesDesModeles.DossierDUnType { type = "contact", dossier = "autre" });
+                faux.ennemis.Add(new ReglagesDesModeles.DossierDUnType { type = " ", dossier = "x" });
+                faux.ennemis.Add(new ReglagesDesModeles.DossierDUnType { type = "lourd", dossier = "" });
+                var fautes = faux.Fautes();
+                Assert.That(fautes, Has.Count.EqualTo(3), string.Join("\n", fautes));
+                Assert.That(fautes, Has.Some.Contains("« contact » est nommé deux fois"));
+                Assert.That(fautes, Has.Some.Contains("sans type"));
+                Assert.That(fautes, Has.Some.Contains("« lourd » ne nomme pas de dossier"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(faux);
+            }
+        }
+
+        // ---- Les gestes d'un ennemi : les trois corps d'essai ----
+
+        const string NOM_DU_PILLARD = "pillard-essai";
+        const string DOSSIER_DU_PILLARD = ImportDesModeles.DOSSIER + "/" + NOM_DU_PILLARD;
+        const string ANNONCE_LIVREE = "annonce : une fois ; coup 1,00";
+
+        const string ARCHER = "archer-essai";
+        const string PORTE_BOUCLIER = "porte-bouclier-essai";
+
+        static string CheminSurLeDisque(string chemin) => Path.Combine(Application.dataPath, "..", chemin);
+
+        // Une copie du pillard sous le nom `nom`, sans le geste `sansGeste` (nul : tous), avec ou sans provenance, et avec
+        // le calage livré dont `ligne` est remplacée par `remplacee` (nul : tel quel), contrôlée comme un ennemi puis
+        // supprimée.
+        static ControleDesModeles.Verdict ControlerUneCopieDuPillard(string nom, string sansGeste, bool avecProvenance, string ligne = null, string remplacee = null)
+        {
+            string dossier = ImportDesModeles.DOSSIER + "/" + nom;
+            Assert.That(AssetDatabase.IsValidFolder(dossier), Is.False, dossier + " existe déjà : un essai précédent l'a laissé");
+            try
+            {
+                AssetDatabase.CreateFolder(ImportDesModeles.DOSSIER, nom);
+                Assert.That(AssetDatabase.CopyAsset(DOSSIER_DU_PILLARD + "/" + NOM_DU_PILLARD + ".fbx", dossier + "/" + nom + ".fbx"), Is.True);
+                foreach (var geste in CalageDesGestes.GESTES_D_UN_ENNEMI.Where(g => g != sansGeste))
+                    Assert.That(AssetDatabase.CopyAsset(DOSSIER_DU_PILLARD + "/" + NOM_DU_PILLARD + "@" + geste + ".fbx", dossier + "/" + nom + "@" + geste + ".fbx"), Is.True, geste);
+                if (avecProvenance)
+                    Assert.That(AssetDatabase.CopyAsset(DOSSIER_DU_PILLARD + "/" + ControleDesModeles.FICHIER_DE_PROVENANCE, dossier + "/" + ControleDesModeles.FICHIER_DE_PROVENANCE), Is.True);
+                string calage = dossier + "/" + CalageDesGestes.FICHIER_DE_CALAGE;
+                Assert.That(AssetDatabase.CopyAsset(DOSSIER_DU_PILLARD + "/" + CalageDesGestes.FICHIER_DE_CALAGE, calage), Is.True);
+                if (ligne != null)
+                {
+                    string texte = File.ReadAllText(CheminSurLeDisque(calage));
+                    Assert.That(texte.Split('\n').Select(l => l.TrimEnd('\r')), Does.Contain(ligne), "le calage livré du pillard n'a pas la ligne « " + ligne + " » : l'essai ne prouve rien");
+                    string faux = string.Join("\n", texte.Split('\n').Select(l => l.TrimEnd('\r') == ligne ? remplacee : l.TrimEnd('\r')));
+                    File.WriteAllText(CheminSurLeDisque(calage), faux);
+                    AssetDatabase.ImportAsset(calage);
+                }
+                return ControleDesModeles.ControlerLeDossier(dossier, CalageDesGestes.ENNEMI);
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(dossier);
+                Assert.That(AssetDatabase.IsValidFolder(dossier), Is.False, dossier + " n'a pas été supprimé");
+            }
+        }
+
+        [Test]
+        public void UneCopieDuPillardSansSonAnnonceEstRefuseeEtLAnnonceEstNommee()
+        {
+            var verdict = ControlerUneCopieDuPillard("essai-sans-annonce", "annonce", true);
+            Assert.That(verdict.Accepte, Is.False, "un ennemi sans annonce passe : " + verdict.Ligne);
+            Assert.That(verdict.raisons, Is.EqualTo(new[] { "il manque les gestes de l'ennemi : annonce" }), verdict.Ligne);
+        }
+
+        // Le coup de l'annonce calé quand le bras est encore levé derrière le corps : l'arme derrière le corps est vue, seule.
+        [Test]
+        public void UnCoupDEnnemiCaleQuandLeBrasEstEncoreLeveDerriereEstRefuse()
+        {
+            var verdict = ControlerUneCopieDuPillard("essai-coup-trop-tot", null, true, ANNONCE_LIVREE, "annonce : une fois ; coup 0,60");
+            Assert.That(verdict.Accepte, Is.False, "un coup calé sur le bras levé derrière passe : " + verdict.Ligne);
+            Assert.That(verdict.raisons, Has.Count.EqualTo(1), verdict.Ligne);
+            Assert.That(verdict.raisons[0], Does.StartWith("« annonce » : au repère du coup (0,6 s), l'arme est derrière le corps"));
+        }
+
+        [Test]
+        public void UneCopieDuPillardSansProvenanceEstRefusee()
+        {
+            var verdict = ControlerUneCopieDuPillard("essai-pillard-sans-provenance", null, false);
+            Assert.That(verdict.Accepte, Is.False, "un ennemi sans provenance passe : " + verdict.Ligne);
+            Assert.That(verdict.raisons, Has.Count.EqualTo(1), verdict.Ligne);
+            Assert.That(verdict.raisons[0], Does.Contain("provenance.txt"));
+        }
+
+        // La marche entière boucle ; la même marche coupée à mi-cycle saute en repartant : la mesure du saut voit une
+        // marche tronquée.
+        [Test]
+        public void UneMarcheDEnnemiTronqueeSauteEtEstVue()
+        {
+            var reglages = ControleDesModeles.Reglages();
+            var clip = ControleDesModeles.AnimationDe(DOSSIER_DU_PILLARD + "/" + NOM_DU_PILLARD + "@marche.fbx");
+            Assert.That(clip, Is.Not.Null, "la marche du pillard n'a pas d'animation");
+            var corps = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(DOSSIER_DU_PILLARD + "/" + NOM_DU_PILLARD + ".fbx"));
+            try
+            {
+                var animateur = corps.GetComponent<Animator>();
+                var poses = ControleDesModeles.PosesDe(animateur, clip, true, reglages.imagesParSecondeDeLaMesure);
+                Assert.That(poses.Count, Is.GreaterThan(4), "la marche a trop peu de poses pour être coupée");
+                var entiere = SautDePose.Mesurer(poses, reglages.margeDuSautDePose);
+                Assert.That(entiere.fautes, Is.Empty, string.Join("\n", entiere.fautes));
+                var tronquee = SautDePose.Mesurer(poses.Take(poses.Count / 2).ToList(), reglages.margeDuSautDePose);
+                Assert.That(tronquee.fautes, Has.Count.EqualTo(1).And.Some.Contains("saut"), "une marche coupée à mi-cycle passe : saut " + tronquee.saut + ", référence " + tronquee.reference);
+            }
+            finally
+            {
+                Object.DestroyImmediate(corps);
+            }
+        }
+
+        [TestCase(NOM_DU_PILLARD)]
+        [TestCase(ARCHER)]
+        [TestCase(PORTE_BOUCLIER)]
+        public void LesTroisCorpsDEssaiDEnnemiSontAcceptes(string nom)
+        {
+            Assert.That(ControleDesModeles.JeuExige(ControleDesModeles.Reglages(), nom), Is.SameAs(CalageDesGestes.ENNEMI), nom + " n'est pas jugé comme un ennemi");
+            var verdict = ControleDesModeles.ControlerLeDossier(ImportDesModeles.DOSSIER + "/" + nom);
+            Assert.That(verdict.Ligne, Is.EqualTo(nom + " : accepté"));
+        }
+
+        [Test]
+        public void LesReglagesNommentLesTroisCorpsDEssaiDEnnemiEtPasLesAutres()
+        {
+            var reglages = ControleDesModeles.Reglages();
+            Assert.That(reglages.DossierDuType("contact"), Is.EqualTo(NOM_DU_PILLARD));
+            Assert.That(reglages.DossierDuType("tireur"), Is.EqualTo(ARCHER));
+            Assert.That(reglages.DossierDuType("lourd"), Is.EqualTo(PORTE_BOUCLIER));
+            Assert.That(reglages.DossierDuType("rodeur"), Is.Null);
+            Assert.That(reglages.DossierDuType("mortier"), Is.Null);
+        }
+
+        [Test]
+        public void UnDossierNommeAbsentSortEnRefus()
+        {
+            var reglages = ControleDesModeles.Reglages();
+            var noms = ControleDesModeles.DossiersDeModeles().Select(d => Path.GetFileName(d)).ToList();
+            Assert.That(noms, Does.Contain(NOM_DU_PILLARD));
+            Assert.That(ControleDesModeles.RefusDesDossiersNommes(reglages, noms), Is.Empty);
+            var sansPillard = noms.Where(n => n != NOM_DU_PILLARD).ToList();
+            Assert.That(ControleDesModeles.RefusDesDossiersNommes(reglages, sansPillard), Is.EqualTo(new[] { NOM_DU_PILLARD + " : refusé, aucun dossier" }));
+        }
+
+        [Test]
+        public void LeBuildNEmporteAucunFichierDesTroisCorpsDEssaiDEnnemi()
+        {
+            string nom = ControleDesModeles.NomDuHeros();
+            var dependances = DependancesDuBuild();
+            Assert.That(FautesDesDependances(dependances, nom), Is.Empty);
+            foreach (var dossier in new[] { NOM_DU_PILLARD, ARCHER, PORTE_BOUCLIER })
+            {
+                string fichier = ImportDesModeles.DOSSIER + "/" + dossier + "/" + dossier + ".fbx";
+                var fautes = FautesDesDependances(dependances.Append(fichier), nom);
+                Assert.That(fautes, Has.Count.EqualTo(1).And.Some.Contains(fichier), string.Join("\n", fautes));
+            }
+        }
+
         [Test]
         public void LesMatieresDuCorpsDEssaiNeSontPasDeLaFamilleDuDanger()
         {

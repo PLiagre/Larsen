@@ -2392,7 +2392,8 @@ Le chemin par lequel un personnage à squelette entre dans le jeu : Brandr
 d'abord, puis chaque guerrier mort. Le héros du build passe par lui : il porte
 le dossier que nomme `heros`, aujourd'hui le corps d'essai (« Le héros sur son
 squelette »). Les ennemis, le boss et le mannequin gardent leur habit et leurs
-poses (« Les corps »).
+poses (« Les corps ») : les trois corps d'essai des ennemis (« Les gestes d'un
+ennemi ») sont prêts sur ce chemin, mais n'habillent encore aucun ennemi.
 
 ### Le dépôt
 
@@ -2446,11 +2447,25 @@ Le relevé se lit sur le PC :
 & $unity -batchmode -projectPath unity -executeMethod Larsen.ControleDesModeles.Controler -larsenReleve $releve -logFile $journal
 ```
 
-Il écrit une ligne par dossier de `Modeles/` (« temoin : accepté »), une ligne
-de refus si le dossier du héros manque (« heros-essai : refusé, aucun
-dossier »), puis celle de l'ancien modèle du héros. Il sort 0 quand tous les dossiers sont
-acceptés et que le dossier du héros est là, 1 sinon (ou sans aucun dossier),
-2 s'il n'a pas pu écrire le relevé.
+Il écrit, dans l'ordre :
+
+- une ligne par dossier de `Modeles/`, dans l'ordre de leur nom (« temoin :
+  accepté », « pillard-essai : accepté ») ;
+- sous la ligne d'un dossier, ses notes « sans objet », une ligne chacune : une
+  règle qui ne s'applique pas n'est pas un refus, mais le relevé la dit
+  (« heros-essai, sans objet : « ultime » touche tout autour du héros : la
+  direction de la lame au début de son coup est sans objet ») ;
+- une ligne de refus pour chaque dossier nommé qui manque : celui du héros (le
+  champ `heros`) comme celui de chaque type d'ennemi (le champ `ennemis`), dans
+  l'ordre des réglages (« heros-essai : refusé, aucun dossier », « pillard-essai :
+  refusé, aucun dossier »). Des réglages qui ne nomment pas le dossier du héros
+  le disent aussi (« heros : refusé, les réglages des modèles (…) ne nomment pas
+  son dossier ») ;
+- la ligne de l'ancien modèle du héros, passé par le contrôle d'un corps
+  (« heros-guerrier : refusé, aucun squelette »).
+
+Il sort 0 quand tous les dossiers sont acceptés et que chaque dossier nommé est
+là, 1 sinon (ou sans aucun dossier), 2 s'il n'a pas pu écrire le relevé.
 
 ### Le témoin
 
@@ -2506,7 +2521,11 @@ ce dossier ; il vaut « heros-essai ». Un autre dossier, comme le témoin, n'a 
 - **une boucle saute** au-delà de `margeDuSautDePose` (« Le saut de pose »), ou
   **une animation est immobile**. Une animation qui ne boucle pas n'a que son
   mouvement à prouver : aucun os ne tourne d'une pose à la suivante, et elle est
-  refusée.
+  refusée ;
+- **l'arme n'est pas devant le corps** au repère d'un coup, ou le corps ne tient
+  rien dans sa main droite (« Les gestes d'un ennemi », qui dit la règle pour le
+  héros comme pour l'ennemi) ; et la lame ne pointe pas dans la part de disque du
+  coup de l'attaque ou de la spéciale (« Le héros sur son squelette »).
 
 Si le dossier nommé par `heros` manque, le relevé du contrôle le dit (« Le
 squelette ») et sort 1.
@@ -2549,6 +2568,188 @@ relâche.
 | parade | `parade` | non | — | 0,06 s | 0,4 s |
 | coup reçu | `coup-recu` | non | — | — | — |
 | chute | `chute` | non | — | — | — |
+
+### Les gestes d'un ennemi
+
+Chaque type d'ennemi qui a un corps à squelette porte un dossier de `Modeles/`
+et sept animations, une par fichier `<nom>@<geste>.fbx` : `repos`, `marche`,
+`annonce`, `coup-recu`, `projection`, `chute`, `etourdi`. Chacune se joue sur
+place : la racine ne se déplace pas, le bassin ne bouge que sur la verticale.
+
+Le calage (`calage.txt`) s'écrit comme celui du héros (« Les gestes d'un
+héros ») : une ligne `geste : valeur` par geste, `boucle` ou `une fois`, puis,
+séparés par `;`, `cycle <mètres> m` ou `coup <instant>`, en secondes de
+l'animation, avec la virgule ou le point pour les décimales :
+
+- `repos`, `marche` et `etourdi` bouclent, et eux seuls ;
+- `marche` dit les mètres parcourus en un cycle ;
+- `annonce` est le seul geste à repère : `coup <instant>`, un seul instant, celui
+  où l'arme touche, ou, pour un tir, celui où le tir part. Aucun autre geste n'a
+  de repère.
+
+Le champ `ennemis` de `unity/Assets/Larsen/Modeles/ReglagesDesModeles.asset`
+nomme, pour chaque type d'ennemi du catalogue, le dossier qui porte son corps :
+
+- `contact` : `pillard-essai` ;
+- `tireur` : `archer-essai` ;
+- `lourd` : `porte-bouclier-essai`.
+
+Un type sans dossier nommé (le rôdeur, le mortier) n'en exige pas. Un type vide,
+un dossier vide ou un type nommé deux fois rend les réglages faux : le contrôle
+ne mesure plus le mouvement des gestes, et chaque dossier qui porte des gestes
+est refusé (« les réglages des modèles (…) manquent ou sont faux : le mouvement
+des gestes ne se mesure pas »). Le dossier que `heros` nomme est jugé comme celui
+d'un héros ; un autre dossier, comme le témoin, n'a pas à porter ces gestes.
+
+Un dossier nommé pour un type d'ennemi est refusé, outre les refus de « Le
+dépôt » et de « Le squelette », comme celui du héros :
+
+- **un geste manque**, chacun nommé (« il manque les gestes de l'ennemi :
+  annonce ») ;
+- **pas de calage** (« aucun calage (calage.txt) : les boucles, la marche et
+  l'instant du coup de l'annonce ne sont pas dits ») ;
+- **un calage faux** : un geste qu'il ne dit pas, dit deux fois, ou qui a une
+  partie illisible ; une boucle mal dite (« « etourdi » doit boucler, le calage
+  dit « une fois » ») ; les mètres de `marche` absents ; un repère manquant ou en
+  trop (« « chute » n'a pas de repère, le calage lui donne « coup » ») ; le coup
+  de `annonce` dit par un début et une fin (« le coup de « annonce » se dit d'un
+  seul instant, le calage lui donne un début et une fin ») ;
+- **un repère hors de son animation** (« le coup de « annonce » (1,2 s) sort de
+  son animation (0 à 1 s) ») ;
+- **une boucle saute** au-delà de `margeDuSautDePose` (« Le saut de pose »), ou
+  **une animation est immobile**, comme pour le héros ;
+- **l'arme n'est pas devant le corps** (ci-dessous).
+
+**L'arme devant le corps**, pour le héros comme pour l'ennemi. Au repère du coup
+(le début du coup de l'attaque, de la spéciale et de l'ultime pour le héros,
+l'instant de l'annonce pour l'ennemi), la pointe de l'arme que tient la main
+droite est devant le corps : au-delà du plan qui passe par le bassin, du côté de
+l'avant du modèle. La pointe est le sommet pesé surtout sur la main droite qui en
+est le plus loin, à la pose de liaison ; elle suit la main dans chaque pose. Un
+corps qui ne tient rien dans sa main droite est refusé (« le corps ne tient
+aucune arme dans sa main droite : l'arme au repère du coup ne se juge pas »),
+comme une arme derrière lui (« « annonce » : au repère du coup (0,6 s), l'arme
+est derrière le corps »). Le héros y ajoute la lame sur la cible (« Le héros sur
+son squelette »). L'ultime touche tout autour : la règle de la part de disque y
+est sans objet, et le relevé le dit (« Le squelette »).
+
+Les trois corps d'essai sont fabriqués par leur recette Blender, sur le PC :
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup --python unity\Assets\Larsen\Modeles\pillard-essai\recette.py
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup --python unity\Assets\Larsen\Modeles\archer-essai\recette.py
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup --python unity\Assets\Larsen\Modeles\porte-bouclier-essai\recette.py
+```
+
+Ce que les trois partagent vit dans un module commun,
+`unity/Assets/Larsen/Modeles/guerriers_essai.py`, posé à côté des dossiers et non
+dedans : le contrôle des modèles ne prend pour un personnage que les dossiers de
+`Modeles/`. Le module fait le squelette humanoïde en T du témoin, mis à la taille
+du guerrier ; son corps, fait des volumes du témoin amincis ou épaissis, chacun
+pesé à un seul os, et son arme, pesée à la main qui la tient ; les poses, les
+gestes cuits et les fichiers. Chaque recette ne donne que ses proportions, son
+arme, ses tons et ses poses clés. Rejouée, une recette réécrit les mêmes octets :
+elle se relance dans un Blender dont le hachage de Python est fixe, les volumes
+sont écrits sommet par sommet, et l'en-tête de chaque fichier FBX porte la date
+de la provenance, non celle de l'export. Chaque provenance dit Blender, aucune
+formule (un logiciel libre) et sa date.
+
+- **Les tailles** sont la `hauteurDuCorps` de leur type : le pillard 2 m (contact),
+  l'archer 2,6 m (tireur), le porte-bouclier 1,8 m (lourd). Le corps à sa pose de
+  liaison les tient à 5 cm près.
+- **Les proportions**, relatives à celles du témoin (largeur, épaisseur, puis
+  l'épaisseur des membres et du torse) : le pillard, maigre et courbé, 0,85, 0,85
+  et 0,7 ; l'archer, haut et étroit, 0,72, 0,8 et 0,75 ; le porte-bouclier, large
+  et bas, 1,45, 1,25 et 1,35.
+- **Les armes.** Le pillard tient une lame courte au poing droit. L'archer tient
+  son arc de la main droite, celle dont l'arme est jugée : la poignée au poing, les
+  branches vers le haut et le bas, la corde tendue de l'une à l'autre, et un
+  carquois au dos. Sa main gauche tient une flèche : encochée et tendue vers
+  l'arc pendant l'annonce, puis, au départ du tir, la corde est vide et la main
+  part au carquois, où elle tient la flèche suivante, pointe en haut. Une animation
+  d'humanoïde ne cache pas un morceau du corps : la flèche qui vole est celle du
+  tir du jeu, pas celle du corps. Le porte-bouclier tient une hache courte au poing droit et son
+  bouclier au poing gauche.
+- **Deux matières**, les mêmes pour les trois, en linéaire : « OsPale » pour le corps
+  (0,6 ; 0,62 ; 0,64) et « Fer » pour l'arme (0,16 ; 0,17 ; 0,2). Aucune n'a la
+  couleur du danger, ni le nom ou le ton d'une matière du héros.
+
+**Les durées** viennent des réglages livrés du jeu, lus dans leurs fichiers :
+
+- l'annonce dure `tempsDAnnonce` temps de son type (`Ennemis/`), au tempo du
+  morceau du lieu (`Musique/ReglagesDuTemps.asset`, 120, un temps de 0,5 s) : 1 s
+  pour le pillard (2 temps), 1 s pour l'archer (2 temps), 2 s pour le
+  porte-bouclier (4 temps). L'arme touche à la fin de l'annonce, sauf pour
+  l'archer ;
+- le tir de l'archer part `avanceDuDepart` (un demi-temps, 0,25 s) avant la
+  frappe, donc à 0,75 s de son annonce de 1 s ;
+- l'étourdi boucle sur le `tempsDuVacillement` de son type
+  (`Corps/Resources/ReglagesDesCorps.asset`), 1 temps, 0,5 s ;
+- la marche dure deux temps, 1 s, et avance de `vitesseDApproche` de son type en
+  cette durée : 3,5 m, 2,5 m, 1,8 m ;
+- le repos (2 s), le coup reçu (0,3 s), la projection (1,2 s) et la chute (1 s, sa
+  dernière pose se tient) n'ont aucun réglage : ce sont des chiffres de départ,
+  à revoir manette en main.
+
+Tout est écrit à 60 images par seconde, arrondi à l'image. Le calage livré, que ce
+tableau garde égal aux trois `calage.txt` : pour chaque corps, si le geste boucle,
+ses mètres par cycle, l'instant du coup de l'annonce, sa durée en secondes et en
+images.
+
+| geste | nom | `pillard-essai` | `archer-essai` | `porte-bouclier-essai` |
+|---|---|---|---|---|
+| repos | `repos` | boucle ; 2 s (120 images) | boucle ; 2 s (120 images) | boucle ; 2 s (120 images) |
+| marche | `marche` | boucle ; cycle 3,5 m ; 1 s (60 images) | boucle ; cycle 2,5 m ; 1 s (60 images) | boucle ; cycle 1,8 m ; 1 s (60 images) |
+| annonce | `annonce` | une fois ; coup 1 s ; 1 s (60 images) | une fois ; coup 0,75 s ; 1 s (60 images) | une fois ; coup 2 s ; 2 s (120 images) |
+| coup reçu | `coup-recu` | une fois ; 0,3 s (18 images) | une fois ; 0,3 s (18 images) | une fois ; 0,3 s (18 images) |
+| projection | `projection` | une fois ; 1,2 s (72 images) | une fois ; 1,2 s (72 images) | une fois ; 1,2 s (72 images) |
+| chute | `chute` | une fois ; 1 s (60 images) | une fois ; 1 s (60 images) | une fois ; 1 s (60 images) |
+| étourdi | `etourdi` | boucle ; 0,5 s (30 images) | boucle ; 0,5 s (30 images) | boucle ; 0,5 s (30 images) |
+
+Le relevé du contrôle (« Le squelette ») écrit une ligne par dossier, donc une
+pour chacun des trois (« pillard-essai : accepté »), et une ligne de refus par
+dossier nommé qui manque (« pillard-essai : refusé, aucun dossier »), avec la
+sortie 1.
+
+De `Modeles/`, le build n'emporte que le dossier du héros : aucun des trois
+dossiers n'y entre. Ces corps n'habillent encore aucun ennemi en salle : les
+ennemis gardent leur habit et leurs poses (« Les corps »). Ils se posent à
+l'éditeur, par leur lecteur, pour les preuves et la capture.
+
+**Ses preuves.** Dans les tests EditMode `Larsen.Tests` :
+
+- `ModelesTests` : une copie du pillard sans son annonce est refusée, et le geste
+  est nommé ; une copie sans provenance est refusée ; un coup calé à 0,6 s, quand
+  le bras est encore levé derrière le corps, est refusé, l'arme derrière le corps
+  étant la seule faute ; la marche du pillard, entière, passe sous la marge du
+  saut, et coupée à mi-cycle, saute et est vue. Les trois corps sont acceptés ;
+  les réglages nomment contact → pillard-essai, tireur → archer-essai, lourd →
+  porte-bouclier-essai, et pas le rôdeur ni le mortier ; un type vide, un dossier
+  vide ou un type nommé deux fois est dit ; un dossier nommé absent sort en refus.
+  Chaque calage faux est vu, avec son message : un coup hors de son animation, un
+  coup dit par un début et une fin ou pas dit, une boucle mal dite, des mètres de
+  marche absents, un repère en trop, un geste que le calage ne dit pas ; un
+  calage d'ennemi jugé comme celui d'un héros est refusé. Le build n'emporte aucun fichier des
+  trois dossiers, et chacun, ajouté aux dépendances, est vu ;
+- `SilhouettesTests` : les trois corps, au repos, dessinés sur la grille de 5 cm,
+  de face, de côté et d'en haut, ne se recouvrent pas au-delà de 60 %, aucune
+  paire ; le recouvrement relevé va de 18 à 31 %. Un pillard aux formes de
+  l'archer est vu confondu avec lui. Le plancher d'une silhouette non vide est le
+  quart de celui des formes simples du catalogue : un corps maigre en couvre
+  moins. Chaque corps a la taille de son type, à 5 cm près. Aucune des matières
+  n'a la couleur du danger, ni le nom ou le ton de celles du héros, et le
+  contrôle voit le danger et ces matières quand on les lui donne ;
+- la capture `-larsenScenario ennemis-essai`, regardée à l'œil, la caméra restant
+  celle du jeu : les trois côte à côte au repos, de trois quarts, dans l'arène près
+  du héros et du mannequin ; l'arme levée à la fin de l'annonce (0,75 s, 0,73 s,
+  1,57 s) ; le coup abattu, ou la flèche partie (1 s, 1 s, 2 s) ; le corps
+  renversé, à 0,34 s de la projection ; le corps à terre, à la dernière pose de la
+  chute. Une zone du danger, posée à côté, reste ce qui se voit le mieux. Chaque
+  photo échoue si une silhouette sort de l'image ou en chevauche une autre, ou si
+  la pose ne dit pas ce que la photo annonce. La dernière photo du groupe,
+  « f-lame-au-coup », reprend la lame du héros sur le mannequin, à la première
+  image du coup de l'attaque (« La lame sur la cible ») : elle échoue si le héros
+  n'est plus à la première image de son coup.
 
 ### Le rendu à contours
 
@@ -2652,7 +2853,7 @@ main.
 |---|---|---|
 | fondu vers une action | `fonduVersUnGeste` | 0,04 s |
 | fondu vers le repos ou la course | `fonduVersLeRepos` | 0,1 s |
-| marge du saut de pose d'un fondu | `margeDuFondu` | 1,65 fois la référence |
+| marge du saut de pose d'un fondu | `margeDuFondu` | 1,5 fois la référence |
 
 - **L'automate mène, l'animation suit** (`AnimationDuHeros`). L'état du héros et
   le temps passé dedans, en secondes de jeu, donnent l'instant de l'animation.
@@ -2667,6 +2868,22 @@ main.
   une durée dans `ReglagesDuHeros.asset` change la vitesse de l'animation, jamais
   l'inverse : à la première image du coup, l'animation est au début du coup de
   son calage, à une image près.
+- **La lame sur la cible.** À la première image du coup de l'attaque et de la
+  spéciale, celle où le coup peut toucher, la lame pointe dans la part de disque
+  que le coup touche : vue du poignet, la pointe de l'arme fait au sol avec le
+  regard du héros un angle d'au plus le demi-angle du coup de
+  `ReglagesDuHeros.asset` (`demiAngleDuCoup`, 60°, ou celui de l'arme figée à la
+  pression ; `demiAngleDeLaSpeciale`, 100°). La pointe est le sommet le plus
+  éloigné de la main droite parmi ceux qui sont pesés surtout sur elle, à la pose
+  de liaison : la règle vaut pour tout corps qui tient son arme dans cette main.
+  L'ultime touche tout autour du héros : la règle y est sans objet, et le
+  contrôle des modèles le dit. Pour les trois coups, au début du coup, la pointe
+  de l'arme est devant le corps : au-delà du plan qui passe par le bassin, du côté
+  de l'avant du modèle (« Les gestes d'un ennemi » donne la même règle à
+  l'annonce). Sur le corps d'essai, la lame est à 36° à droite du regard au début
+  du coup de l'attaque, et à 64° au début du coup de la spéciale ; l'élan arme le
+  geste avant, et le coup balaie de droite à gauche. L'ultime se dresse pendant
+  l'élan ; au début du coup, la lame a basculé devant lui.
 - **Les autres gestes.**
   - Libre, le héros court si le stick pousse et qu'il a parcouru une distance à
     cette image : la course avance son cycle de la distance parcourue, sur les
@@ -2703,11 +2920,11 @@ main.
   plus que `margeDuFondu` fois la référence. La référence est le plus grand
   écart entre deux images voisines des deux animations, lu à
   `imagesParSecondeDeLaMesure`. La marge est réglée sur le corps d'essai : avec
-  les fondus livrés, le pire passage fait 1,58 fois la référence (l'élan de
-  l'attaque coupé à sa fin par le dash) ; coupés secs, le repos et la course l'un
+  les fondus livrés, le pire passage fait 1,46 fois la référence (l'élan de la
+  spéciale coupé en son milieu par le dash) ; coupés secs, le repos et la course l'un
   vers l'autre font 3,3 fois. Les animations du corps d'essai, faites par script,
   font basculer l'avant-bras et la main droite de plus de 100° en une image dans
-  l'attaque, la spéciale, le dash et la chute : ces bascules gonflent la
+  plusieurs gestes : ces bascules gonflent la
   référence, et un fondu qui les traverse les suit. La marge se règle de nouveau
   quand un autre corps prend la place du corps d'essai.
 - **Le corps.** Le héros porte le dossier que nomme `heros`. L'éditeur en remplit
@@ -2750,7 +2967,12 @@ PC :
 - `AnimationDuHerosTests` : à la première image du coup de l'attaque, de la
   spéciale et de l'ultime, à 30, 60 et 144 images par seconde, l'animation est au
   début du coup de son calage, à une image près ; un relevé en retard est vu, un
-  relevé vide échoue. Une durée doublée sur une copie des réglages double la
+  relevé vide échoue. À la première image du coup de l'attaque et de la spéciale,
+  aux trois cadences, sur le héros monté comme dans l'arène, la lame pointe dans
+  la part de disque du coup ; rejoué sur l'animation d'avant la retouche (la lame
+  à 165° et 134° du regard), le test échoue ; une lame derrière, ou dressée, est
+  vue, un relevé vide échoue, et pour l'ultime la règle se dit sans objet. Une
+  durée doublée sur une copie des réglages double la
   durée jouée, et les fenêtres de coup restent celles des réglages. Le même état
   donne la même pose aux trois cadences. Sur des héros montés comme dans
   l'arène, avec le corps livré : pour chaque action que le tableau des cinq
@@ -2776,10 +2998,14 @@ PC :
   squelette : aucune règle de l'automate ne change.
 - `ModelesTests` : de `Modeles/`, le build n'emporte que le dossier nommé par
   `heros`, entier, et les deux assets qui le nomment ; un héros nommé sans un de
-  ses gestes, ou le témoin dans le build, est vu.
+  ses gestes, ou le témoin dans le build, est vu. Pour les ennemis, ce qu'il
+  prouve de neuf est dans « Les gestes d'un ennemi » : l'arme devant le corps au
+  repère de l'annonce, les trois corps et leurs dossiers nommés, aucun d'eux dans
+  le build.
 
 La capture `-larsenScenario heros-anime`, regardée à l'œil : la course ; la lame
-sur le mannequin au coup ; la spéciale ; l'ultime ; le dash qui coupe une
+sur le mannequin au milieu du coup (sa première image se photographie dans le
+groupe « ennemis-essai », « f-lame-au-coup ») ; la spéciale ; l'ultime ; le dash qui coupe une
 attaque ; la garde devant un coup annoncé, la zone du danger restant ce qui se
 voit le mieux ; le coup reçu, éclairé en blanc ; la chute. La mesure de la
 cadence (« La cadence des modèles ») se joue avec le héros mené par son lecteur
@@ -2791,9 +3017,10 @@ coups puis dasher au milieu de chacun ; parer en plein élan ; frapper le
 mannequin jusqu'à ne plus y penser ; entrer dans le cercle et nettoyer la
 première salle. Il dit quelle animation traîne, saute, ou ment sur l'instant du
 coup : chaque calage (`calage.txt`) et chaque fondu se retouche en mode direct
-dans la journée. À regarder d'abord : à la première image du coup de l'attaque,
-celle où le coup touche, la lame du corps d'essai est encore armée derrière
-l'épaule, et ne balaie qu'ensuite.
+dans la journée. À regarder d'abord : frapper le mannequin et dire si la lame
+ment encore sur l'instant du coup ; elle doit le traverser à l'image où le coup
+claque (« La lame sur la cible »).
+
 ### La cadence des modèles
 
 Le seuil de la finition (« L'affichage, la manette et l'écran du Deck »,
@@ -2852,7 +3079,14 @@ l'affichage de performance ouvert.
     passe, et le build n'en emporte que le dossier nommé par `heros`. Le corps du héros
     porte le dossier nommé par `heros`, ses neuf gestes et son calage, chacun de
     son fichier ; un corps resté sur un autre dossier, privé d'un geste ou de son
-    calage, est vu ; le remplir quand il est à jour ne réécrit rien ;
+    calage, est vu ; le remplir quand il est à jour ne réécrit rien. Pour les
+    ennemis, les trois corps d'essai (pillard, archer, porte-bouclier) sont
+    acceptés comme dossiers d'ennemi, sept gestes et calage compris ; les
+    réglages nomment un dossier par type et le relevé refuse un dossier nommé
+    absent ; une copie du pillard sans son annonce ou sans provenance est
+    refusée ; un coup d'annonce calé quand l'arme est encore derrière le corps,
+    une marche coupée à mi-cycle et chaque calage d'ennemi faux sont vus ; le
+    build n'emporte aucun des trois dossiers (« Les gestes d'un ennemi ») ;
   - `RenduAContoursTests` : le tableau du rendu, la couleur du danger,
     l'éclair blanc. La photo d'une sphère en deux tons et un contour, qu'un
     rendu Lit ou un contour d'épaisseur nulle ne tiennent pas. Chaque rendu d'un
@@ -2881,7 +3115,11 @@ l'affichage de performance ouvert.
 
 Le héros du build passe par ce chemin : il se joue manette en main (« Le héros
 sur son squelette ») et se regarde sur les photos du groupe « heros-anime » ; le
-rendu se regarde aussi sur celles du groupe « modele ». Que le contour se lise à
+rendu se regarde aussi sur celles du groupe « modele ». Les trois corps d'essai
+des ennemis ne se jouent pas encore : ils se regardent sur les photos du groupe
+« ennemis-essai » (« Les gestes d'un ennemi »), où l'on dit s'ils se reconnaissent
+à la distance de la caméra du jeu : l'arme levée, le coup abattu, le corps
+renversé, le corps à terre. Que le contour se lise à
 la distance de la caméra du jeu sans épaissir la silhouette. Que la zone du danger reste ce qui se voit le
 mieux à côté d'un corps à contours. Les chiffres du rendu sont un point de
 départ, à revoir avec la planche de style.

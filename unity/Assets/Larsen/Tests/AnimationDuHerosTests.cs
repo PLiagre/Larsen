@@ -14,6 +14,9 @@ namespace Larsen.Tests
     //     relevé vide échoue.
     //   - Une durée doublée sur une copie des réglages du héros double la durée jouée de l'animation ; les fenêtres de coup
     //     de l'automate restent celles des réglages, et l'animation ne les change pas.
+    //   - À la première image du coup de l'attaque et de la spéciale, à 30, 60 et 144 images par seconde, sur le héros monté
+    //     comme dans l'arène, la lame (du poignet à la pointe de l'arme) pointe dans la part de disque que le coup touche ;
+    //     l'ultime touche tout autour, la règle y est sans objet ; une lame derrière est vue, un relevé vide échoue.
     //   - Le même état donne la même pose à 30, 60 et 144 images par seconde ; un relevé vide échoue.
     //   - L'arrêt sur image ne fait rien passer ; la chute tient sa dernière pose jusqu'à la relance, qui rend le repos sans
     //     fondu ; le coup reçu ne change pas le geste en cours.
@@ -584,6 +587,98 @@ namespace Larsen.Tests
             Assert.That(FauteDuDepart(d.avant, d.coupee, d.nouveau, d.coupee), Is.Not.Null, "un lecteur qui finit l'animation coupée passe");
             Assert.That(FauteDuDepart(d.avant, d.coupee, d.nouveau, d.avant), Is.Not.Null, "un lecteur qui fige sans partir passe");
             Assert.That(FauteDuDepart(new Quaternion[0], d.coupee, d.nouveau, new Quaternion[0]), Is.Not.Null, "un relevé vide passe");
+        }
+
+        // ---- La lame sur la cible, à la première image du coup ----
+
+        // Ce qu'on relève à la première image d'un coup : l'angle au sol que fait l'arme (du poignet à sa pointe) avec le
+        // regard du héros, et le demi-angle de la part de disque que le coup touche.
+        public struct ReleveDeLaLame
+        {
+            public string nom;
+            public float angle;
+            public float demiAngle;
+        }
+
+        // Chaque relevé dont la lame ne pointe pas dans la part de disque du coup ; un angle illisible est une faute, et un
+        // relevé vide aussi.
+        public static List<string> FautesDeLaLame(IList<ReleveDeLaLame> releves)
+        {
+            if (releves == null || releves.Count == 0) return new List<string> { "aucun relevé : la lame ne se juge pas" };
+            var fautes = new List<string>();
+            foreach (var r in releves)
+                if (float.IsNaN(r.angle) || !(r.angle <= r.demiAngle))
+                    fautes.Add(r.nom + " : à la première image du coup, la lame pointe à " + r.angle.ToString("0.#") + "° du regard, le coup touche à " + r.demiAngle + "° de part et d'autre");
+            return fautes;
+        }
+
+        // Le demi-angle de la part de disque que touche le coup de `geste`, lu dans les réglages ; nul pour l'ultime, qui
+        // touche tout autour du héros.
+        static float? DemiAngleDuCoup(ReglagesDuHeros r, string geste) =>
+            geste == AnimationDuHeros.ATTAQUE ? AttaqueDuHeros.De(r).demiAngle
+            : geste == AnimationDuHeros.SPECIALE ? r.demiAngleDeLaSpeciale
+            : (float?)null;
+
+        static IEnumerable<TestCaseData> ChaqueCoupEnPartDeDisqueChaqueCadence()
+        {
+            foreach (var c in COUPS.Where(x => x.geste != AnimationDuHeros.ULTIME))
+                foreach (int cadence in CADENCES)
+                    yield return new TestCaseData(c.geste, cadence).SetName("Lame_" + c.geste + "_a_" + cadence + "ips");
+        }
+
+        // Sur un héros monté comme dans l'arène, avec le corps livré, à la première image du coup : la pointe de l'arme
+        // que tient la main droite, vue du poignet, tient dans la part de disque que le coup touche.
+        [TestCaseSource(nameof(ChaqueCoupEnPartDeDisqueChaqueCadence))]
+        public void ALaPremiereImageDuCoupLaLamePointeDansLaPartDeDisqueDuCoup(string geste, int cadence)
+        {
+            var c = COUPS.Single(x => x.geste == geste);
+            float dt = 1f / cadence;
+            var heros = MonterUnHerosASquelette(AILLEURS, enScene, aLiberer);
+            float? demiAngle = DemiAngleDuCoup(heros.reglages, geste);
+            Assert.That(demiAngle, Is.GreaterThan(0f), geste + " n'a pas de part de disque dans les réglages : le test ne prouve rien");
+            var main = heros.Gestes.Animateur.GetBoneTransform(HumanBodyBones.RightHand);
+            Assert.That(main, Is.Not.Null, "le corps n'a pas de main droite");
+            Assert.That(ControleDesModeles.PointeDeLArme(heros.Gestes.CorpsPose, main, out var pointe), Is.True, "le corps ne tient aucune arme dans sa main droite");
+
+            Assert.That(heros.Commander(c.action, Vector2.up), Is.True, c.action + " ne part pas");
+            for (int i = 0; i < IMAGES_MAX && heros.Automate.Etat != c.coup; i++) ImageEnScene(heros, dt);
+            Assert.That(heros.Automate.Etat, Is.EqualTo(c.coup), "le coup n'arrive pas : le test ne prouve rien");
+            Assert.That(heros.Gestes.Animation.Geste, Is.EqualTo(geste));
+
+            var regard = heros.Automate.Regard;
+            var releve = new ReleveDeLaLame
+            {
+                nom = geste + " à " + cadence + " images par seconde",
+                angle = ControleDesModeles.AngleAuSol(main.TransformPoint(pointe) - main.position, new Vector3(regard.x, 0, regard.y)),
+                demiAngle = demiAngle.Value,
+            };
+            TestContext.WriteLine(releve.nom + " : la lame à " + releve.angle + "° du regard");
+            var fautes = FautesDeLaLame(new[] { releve });
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+        }
+
+        // L'ultime touche tout autour du héros : la règle de la lame y est sans objet.
+        [Test]
+        public void LUltimeToucheToutAutourLaRegleDeLaLameYEstSansObjet()
+        {
+            var r = HerosTests.ReglageLivre();
+            enScene.Add(r);
+            Assert.That(r.rayonDeLUltime, Is.GreaterThan(0f), "l'ultime n'a pas de rayon : il ne touche pas tout autour");
+            Assert.That(DemiAngleDuCoup(r, AnimationDuHeros.ULTIME), Is.Null);
+            Assert.Pass("l'ultime touche tout autour du héros : la direction de la lame à la première image de son coup est sans objet");
+        }
+
+        [Test]
+        public void UneLameDerriereOuIllisibleEstVueEtUnReleveVideEchoue()
+        {
+            Assert.That(FautesDeLaLame(new[] { new ReleveDeLaLame { nom = "devant", angle = 30, demiAngle = 60 } }), Is.Empty);
+            Assert.That(FautesDeLaLame(new[] { new ReleveDeLaLame { nom = "au bord", angle = 60, demiAngle = 60 } }), Is.Empty);
+            Assert.That(FautesDeLaLame(new[] { new ReleveDeLaLame { nom = "armée derrière l'épaule", angle = 165, demiAngle = 60 } }), Has.Count.EqualTo(1));
+            Assert.That(FautesDeLaLame(new[] { new ReleveDeLaLame { nom = "dressée", angle = float.NaN, demiAngle = 100 } }), Has.Count.EqualTo(1));
+            Assert.That(FautesDeLaLame(new List<ReleveDeLaLame>()), Has.Count.EqualTo(1));
+            Assert.That(FautesDeLaLame(null), Has.Count.EqualTo(1));
+            Assert.That(ControleDesModeles.AngleAuSol(Vector3.up, Vector3.forward), Is.NaN, "une lame dressée a un angle au sol");
+            Assert.That(ControleDesModeles.AngleAuSol(Vector3.back + Vector3.up, Vector3.forward), Is.EqualTo(180f).Within(1e-3f));
         }
 
         [Test]
