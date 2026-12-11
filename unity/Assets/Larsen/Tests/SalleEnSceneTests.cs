@@ -372,20 +372,65 @@ namespace Larsen.Tests
             PoserLaSalle(TROIS_VAGUES);
             Ouvrir();
             Jouer(OUVERTURE, TEMPS_DES_TROIS_VAGUES[0]);
+            // Le coup tombe au quart du temps de la vague : le dernier temps atteint est le sien.
+            Image(TEMPS_DES_TROIS_VAGUES[0] + 0.25);
             var tombe = salle.Ennemis[0];
             var zone = tombe.Zone.gameObject;
             Abattre(tombe);
             Assert.That(salle.EnnemisVivants, Is.EqualTo(1), "l'ennemi tombé compte encore parmi les vivants");
             Assert.That(salle.Ennemis, Has.No.Member(tombe));
 
-            // À l'image suivante, il est retiré de la salle, sa zone avec lui ; il ne revient pas après ses temps de retour.
+            // Son corps reste à terre jusqu'au temps du coup plus son temps à terre, intouchable, sa zone éteinte ; à la
+            // première image qui le passe, il est retiré de la salle, sa zone avec lui.
+            var contact = TroisEnnemisTests.CatalogueLivre().Trouver("contact");
+            Assert.That(contact.tempsDuCorpsATerre, Is.GreaterThan(0), "le corps à terre n'est pas réglé : le test ne prouve rien");
+            double retire = TEMPS_DES_TROIS_VAGUES[0] + contact.tempsDuCorpsATerre;
             Image(TEMPS_DES_TROIS_VAGUES[0] + 0.5);
-            Assert.That(tombe == null, Is.True, "l'ennemi tombé reste dans la salle");
+            Assert.That(tombe != null, Is.True, "le corps de l'ennemi tombé disparaît à l'image suivante");
+            Assert.That(tombe.Touchable, Is.False, "l'ennemi tombé se touche encore");
+            Assert.That(tombe.GetComponentsInChildren<Renderer>().Any(r => r.enabled), Is.True, "le corps de l'ennemi tombé ne se voit pas");
+            Assert.That(tombe.Zone == null || !tombe.Zone.Visible, Is.True, "la zone de l'ennemi tombé se voit encore");
+            Jouer(TEMPS_DES_TROIS_VAGUES[0] + 0.75, retire - 1.0 / IMAGES_PAR_TEMPS);
+            Assert.That(tombe != null, Is.True, "le corps de l'ennemi tombé est retiré avant son temps à terre");
+            Image(retire + 1.0 / IMAGES_PAR_TEMPS);
+            Assert.That(tombe == null, Is.True, "le corps de l'ennemi tombé reste après son temps à terre");
             Assert.That(zone == null, Is.True, "la zone de l'ennemi tombé reste au sol");
-            int retour = TroisEnnemisTests.CatalogueLivre().Trouver("contact").tempsAvantLeRetour;
+
+            // Il ne revient pas après ses temps de retour.
+            int retour = contact.tempsAvantLeRetour;
             Jouer(TEMPS_DES_TROIS_VAGUES[0] + 1, TEMPS_DES_TROIS_VAGUES[0] + retour + 2);
             Assert.That(salle.EnnemisVivants, Is.EqualTo(1), "un ennemi tombé est revenu");
             Assert.That(salle.GetComponentsInChildren<ControleDeLEnnemi>(true).Length, Is.EqualTo(1));
+        }
+
+        // Rouge d'abord : le corps d'un ennemi vivant arrête le héros qui marche droit sur lui ; tombé, le même corps,
+        // encore là, se traverse, et le coup du héros ne le touche plus.
+        [Test]
+        public void LeHerosTraverseLeCorpsDUnTombeEtButeSurUnVivant()
+        {
+            PoserLaSalle("vague apres 0 : contact contact\n");
+            Ouvrir();
+            Jouer(OUVERTURE, OUVERTURE + 0.25);
+            Assert.That(salle.EnnemisVivants, Is.EqualTo(2), "les deux ennemis ne sont pas entrés : le test ne prouve rien");
+            var vivant = salle.Ennemis[0];
+            var tombe = salle.Ennemis[1];
+            Abattre(tombe);
+            Assert.That(tombe.Touchable, Is.False, "l'ennemi tombé se touche encore");
+            Assert.That(Traverse(vivant), Is.False, "le héros traverse un ennemi vivant : le test ne prouve rien");
+            Assert.That(Traverse(tombe), Is.True, "le héros bute sur le corps d'un ennemi tombé");
+        }
+
+        // Pose le héros à 2 m du corps de l'ennemi, puis le fait marcher par son corps, à pas de 0,1 m, sur 4 m droit à
+        // travers lui : vrai s'il passe de l'autre côté.
+        bool Traverse(ControleDeLEnnemi ennemi)
+        {
+            var centre = ennemi.transform.position;
+            Assert.That(ennemi.CorpsDeLEnnemi.enabled, Is.True, "le corps de l'ennemi ne touche rien : le test ne prouve rien");
+            // Posé sans éteindre son corps : la physique oublie les paires ignorées d'un corps éteint.
+            controle.transform.position = new Vector3(centre.x - 2, controle.transform.position.y, centre.z);
+            Physics.SyncTransforms();
+            for (int i = 0; i < 40; i++) controle.Corps.Move(Vector3.right * 0.1f);
+            return controle.transform.position.x > centre.x + 1;
         }
 
         // ------------------------------- la porte

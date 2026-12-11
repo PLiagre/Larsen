@@ -63,6 +63,7 @@ MonoBehaviour:
     banque: impact
     volume: 0.8
     hauteur: 1
+    force: 2
   impactDeLaSpeciale:
     sansArret: 0
     arret: 0.09
@@ -74,6 +75,7 @@ MonoBehaviour:
     banque: impact
     volume: 1
     hauteur: 0.85
+    force: 3
   impactDeLUltime:
     sansArret: 0
     arret: 0.12
@@ -85,6 +87,7 @@ MonoBehaviour:
     banque: impact
     volume: 1
     hauteur: 0.7
+    force: 3
   impactDuCoupBloque:
     sansArret: 0
     arret: 0.03
@@ -96,6 +99,7 @@ MonoBehaviour:
     banque: parade
     volume: 0.8
     hauteur: 1
+    force: 1
   impactDuCoupRenvoye:
     sansArret: 0
     arret: 0.1
@@ -107,6 +111,7 @@ MonoBehaviour:
     banque: parade
     volume: 1
     hauteur: 1.2
+    force: 1
   impactDuCoupRecu:
     sansArret: 1
     arret: 0
@@ -118,6 +123,7 @@ MonoBehaviour:
     banque: coup_recu
     volume: 1
     hauteur: 1
+    force: 1
   dureeDeLEclairDuMannequin: 0.15
   tailleDuTexteDuMannequin: 20
   hauteurDuTexteDuMannequin: 2

@@ -782,14 +782,23 @@ tournent à `frequenceDuTremblement`. L'éclat est blanc, d'opacité 0,35
 coup, de la banque du Studio de sa ligne, à son volume et à sa hauteur (1, la
 hauteur enregistrée).
 
-| coup | arrêt sur image | secousse | éclat | son |
-|---|---|---|---|---|
-| l'attaque (`impactDeLAttaque`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1 |
-| la spéciale (`impactDeLaSpeciale`) | 0,09 s | 0,18 m en 0,2 s | 0,9 m, 0,16 s, sur la cible | `impact`, volume 1, hauteur 0,85 |
-| l'ultime (`impactDeLUltime`) | 0,12 s | 0,3 m en 0,3 s | 1,2 m, 0,2 s, sur la cible | `impact`, volume 1, hauteur 0,7 |
-| le coup bloqué (`impactDuCoupBloque`) | 0,03 s | 0,05 m en 0,1 s | 0,4 m, 0,1 s, sur le héros | `parade`, volume 0,8, hauteur 1 |
-| le coup renvoyé (`impactDuCoupRenvoye`) | 0,1 s | 0,2 m en 0,2 s | 0,9 m, 0,16 s, sur l'ennemi | `parade`, volume 1, hauteur 1,2 |
-| le coup reçu (`impactDuCoupRecu`) | aucun | 0,25 m en 0,25 s | aucun : l'éclair blanc | `coup_recu`, volume 1, hauteur 1 |
+Chaque ligne dit aussi sa force (`force`), que le coup porte jusqu'à l'ennemi
+qu'il touche, avec son sens : au sol, du héros vers l'ennemi, à l'image du
+coup. L'attaque est un coup (`Coup`) ; la spéciale et l'ultime sont des coups
+forts (`CoupFort`). Ce que chaque ennemi en fait est à « Les ennemis ». Les
+coups que le héros ne porte pas se déclarent sans force (« aucune ») : le coup
+renvoyé étourdit l'ennemi, comme il l'a toujours fait (« La défense »). Le
+tempo ne change pas la force : un coup hors du temps porte la même qu'un coup
+sur le temps.
+
+| coup | arrêt sur image | secousse | éclat | son | force |
+|---|---|---|---|---|---|
+| l'attaque (`impactDeLAttaque`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1 | coup |
+| la spéciale (`impactDeLaSpeciale`) | 0,09 s | 0,18 m en 0,2 s | 0,9 m, 0,16 s, sur la cible | `impact`, volume 1, hauteur 0,85 | coup fort |
+| l'ultime (`impactDeLUltime`) | 0,12 s | 0,3 m en 0,3 s | 1,2 m, 0,2 s, sur la cible | `impact`, volume 1, hauteur 0,7 | coup fort |
+| le coup bloqué (`impactDuCoupBloque`) | 0,03 s | 0,05 m en 0,1 s | 0,4 m, 0,1 s, sur le héros | `parade`, volume 0,8, hauteur 1 | aucune |
+| le coup renvoyé (`impactDuCoupRenvoye`) | 0,1 s | 0,2 m en 0,2 s | 0,9 m, 0,16 s, sur l'ennemi | `parade`, volume 1, hauteur 1,2 | aucune : l'étourdissement |
+| le coup reçu (`impactDuCoupRecu`) | aucun | 0,25 m en 0,25 s | aucun : l'éclair blanc | `coup_recu`, volume 1, hauteur 1 | aucune |
 
 La banque `coup_recu` est vide aujourd'hui : le coup reçu reste muet, et le
 journal le dit une fois (« STUDIO : banque de sons vide, le coup reste
@@ -1599,7 +1608,8 @@ du jeu ne les demande encore.
 
 **Le temps de leurs coups se lit sur l'horloge audio**, comme le jugement d'un
 geste : chaque attaque s'annonce un nombre entier de temps à l'avance et frappe
-sur un temps de la carte. Seule leur marche compte en secondes de jeu.
+sur un temps de la carte. Seuls leur marche et le déplacement qu'un coup du
+héros leur donne comptent en secondes de jeu.
 
 **Le motif.** Chaque type a son motif rythmique, écrit en temps du morceau : un
 cycle de `periodeDuMotif` temps, et les temps de ce cycle où son coup peut
@@ -1701,9 +1711,60 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   `tempsDeRecuperation`, puis il approche de nouveau.
 - **Étourdi.** Quand son coup lui est renvoyé : son attaque est perdue, et il
   reste planté jusqu'au dernier temps atteint plus `tempsDEtourdissement`.
-- **Tombé.** Ses points de vie à zéro, il ne bouge ni ne frappe. Au dernier temps
-  atteint plus `tempsAvantLeRetour`, il revient, la vie pleine. Un coup reçu ne
-  coupe pas son annonce.
+- **Repoussé.** Un coup du héros (l'attaque, « Les impacts ») le repousse de
+  `distanceDuRecul` en `dureeDuRecul`, dans le sens du coup : au sol, du héros
+  vers lui, à l'image du coup. Son état ne change pas. Il ne bouge pas s'il est
+  sans recul (`sansRecul`, le lourd et le mortier), ni en annonce : il reste
+  planté, sa zone ne bouge pas, et son coup frappe sur son temps.
+- **Projeté.** Un coup fort (la spéciale, l'ultime) le projette de
+  `distanceDuCoupFort` en `dureeDuCoupFort` et le met à terre, même en
+  annonce : son annonce est abandonnée, sa zone s'efface, et aucun coup ne se
+  résout. S'il reste debout au coup fort (`resteDeboutAuCoupFort`, le lourd et
+  le mortier), il recule de `distanceDuCoupFort` en `dureeDuCoupFort` sans
+  changer d'état, et garde son annonce : sa zone reste où elle était, et son
+  coup frappe sur son temps. Sans morceau qui joue, il est projeté sans aller à
+  terre.
+- **Le déplacement d'un coup** compte en secondes de jeu, comme sa marche, d'un
+  pas constant, et se fait par son corps : il s'arrête contre un bord, sans
+  jamais le traverser. Tant qu'il dure, l'ennemi ne marche pas et ne décide
+  aucune attaque. Un nouveau coup remplace le déplacement en cours. Le tempo
+  n'y change rien : un coup hors du temps repousse et projette comme un coup sur
+  le temps.
+- **À terre.** Projeté, il ne marche ni ne décide ; un coup le blesse sans le
+  déplacer. Au dernier temps atteint, à l'image du coup fort, plus `tempsATerre`
+  (sur l'horloge audio, comme l'étourdissement), il se relève et approche : sa
+  prochaine attaque s'annonce en entier. La pause n'arrête pas ce temps.
+
+**Ce que le propriétaire essaie manette en main** des coups qui repoussent,
+dans le build figé (une sensation ne se prouve pas par une commande) :
+
+- salle des pillards : frapper un pillard qui approche, le suivre, recommencer ;
+  sentir s'il glisse assez pour que le coup porte, sans sortir de portée à
+  chaque fois ;
+- frapper un pillard qui a armé son coup : il ne bouge plus, son disque non
+  plus ; puis la spéciale : il vole, son disque s'éteint, il reste à terre deux
+  temps et revient ;
+- salle des porte-boucliers : frapper, il ne bouge pas ; la spéciale le fait
+  reculer d'un pas, et son grand disque continue de se remplir ;
+- sentir la différence entre toucher le pillard et toucher le porte-bouclier ;
+- abattre le dernier ennemi d'une vague : le corps bascule dans le sens du coup,
+  reste à terre deux temps, et la vague suivante n'attend pas ;
+- dire ce qui repousse trop, pas assez, ou casse la pression (un pillard
+  projeté trop loin qui laisse souffler, un relevé trop long). Chaque chiffre
+  du tableau des réglages des ennemis (« Encaisser les coups ») se retouche en
+  mode direct dans la journée.
+- **Tombé.** Ses points de vie à zéro, il ne marche ni ne frappe. Le coup du
+  héros ne le touche plus, sa zone s'efface à l'image du coup, et le héros
+  traverse son corps. Il glisse dans le sens du coup qui l'a abattu, comme un
+  coup le déplace : de `distanceDuCoupFort` pour un coup fort, de
+  `distanceDuRecul` pour un coup (sans bouger s'il est sans recul), sans bouger
+  pour un coup renvoyé. Sa glissade finie, son corps ne touche plus rien. Il
+  reste à terre, basculé dans le sens du coup (« Les corps »), jusqu'au dernier
+  temps atteint à l'image du coup plus `tempsDuCorpsATerre`, sur l'horloge
+  audio, puis disparaît ; sans morceau qui joue, il disparaît tout de suite. Au
+  dernier temps atteint plus `tempsAvantLeRetour`, il revient, la vie pleine
+  (une salle, elle, retire son corps : « Les salles »). Un coup reçu ne coupe
+  pas son annonce.
 - **Endurci.** Un ennemi part avec les points de vie de son réglage. Dans une run
   qui a pris la contrainte « ennemis endurcis » (« Les contraintes »), la salle
   l'endurcit à son entrée (`ControleDeLEnnemi.Endurcir`) : sa vie de départ, et
@@ -1753,7 +1814,7 @@ de collision.
 **Le catalogue** (`CatalogueDesEnnemis`) fabrique un ennemi d'un type : son
 corps, sa silhouette, son contrôle relié au héros et au morceau, et sa zone du
 danger, posée à part au sol, qui part avec lui. Chaque type a son nom à
-l'écran (`nomALEcran` : « l'ennemi de contact », « le tireur », « le lourd »,
+l'écran (`nomALEcran` : « le pillard », « l'archer de tertre », « le porte-bouclier »,
 « le rôdeur », « le mortier »), que son coup donne au héros qu'il touche :
 l'écran de mort le dit. Deux types n'ont jamais le même nom. Le Studio habille
 chaque type sous `ennemi:<type>` (`ennemi:rodeur`, `ennemi:mortier` pour ceux
@@ -1806,6 +1867,14 @@ durée et le volume de la note).
 | étourdissement | `tempsDEtourdissement` | 2 temps | 2 temps | 4 temps | 2 temps | 4 temps |
 | retour après la chute | `tempsAvantLeRetour` | 4 temps | 4 temps | 4 temps | 4 temps | 4 temps |
 | durée de l'éclair | `dureeDeLEclair` | 0,15 s | 0,15 s | 0,15 s | 0,15 s | 0,15 s |
+| sans recul | `sansRecul` | non | non | oui | non | oui |
+| recul d'un coup | `distanceDuRecul` | 0,5 m | 0,7 m | 0 (sans objet) | 0,5 m | 0 (sans objet) |
+| durée du recul | `dureeDuRecul` | 0,1 s | 0,1 s | 0 (sans objet) | 0,1 s | 0 (sans objet) |
+| debout au coup fort | `resteDeboutAuCoupFort` | non | non | oui | non | oui |
+| distance du coup fort | `distanceDuCoupFort` | 2,5 m | 3 m | 0,6 m | 2,5 m | 0,6 m |
+| durée du coup fort | `dureeDuCoupFort` | 0,25 s | 0,25 s | 0,15 s | 0,25 s | 0,15 s |
+| à terre après un coup fort | `tempsATerre` | 2 temps | 2 temps | 0 (sans objet) | 2 temps | 0 (sans objet) |
+| corps à terre après la chute | `tempsDuCorpsATerre` | 2 temps | 2 temps | 2 temps | 2 temps | 2 temps |
 | hauteur de la zone | `hauteurDeLaZone` | 0,03 m | 0,03 m | 0,03 m | 0,03 m | 0,03 m |
 | épaisseur du contour | `epaisseurDuContour` | 0,06 m | 0,06 m | 0,08 m | 0,06 m | 0,08 m |
 | segments de la zone | `segmentsDeLaZone` | 48 | 24 | 64 | 48 | 64 |
@@ -1816,6 +1885,13 @@ durée et le volume de la note).
 | partiel de la note | `rapportDuPartielDuSon` | 2 × la note | 1,5 × la note | 2 × la note | 2 × la note | 2 × la note |
 | durée de la note | `dureeDuSon` | 0,12 s | 0,06 s | 0,3 s | 0,12 s | 0,3 s |
 | volume de la note | `volumeDuSon` | 0,25 | 0,2 | 0,4 | 0,25 | 0,4 |
+
+Les distances et les durées du recul et du coup fort se comptent en secondes de
+jeu, comme la marche ; le temps à terre et le corps à terre, en temps du
+morceau, sur l'horloge audio, comme l'étourdissement. « Sans recul » et
+« debout au coup fort » sont des valeurs réglées, pas des oublis. Un champ sans
+objet est à 0. Le mannequin et le boss n'ont pas ces réglages et ne bougent pas
+sous les coups. Ces chiffres sont à revoir manette en main.
 
 La forme de la zone (`formeDeLaZone`) est un disque pour le contact, le lourd,
 le rôdeur et le mortier, un couloir pour le tireur. Le temps du motif est le
@@ -2110,9 +2186,17 @@ les images.
 - Après la frappe, la pose, recul compris, se détend jusqu'au repos en
   `tempsDeDetente` temps, comptés depuis le temps de la frappe sur la carte des
   temps.
-- Un ennemi n'a de pose que pendant son annonce, sa récupération et son
-  étourdissement. Attente, approche, chute, ou sans morceau qui joue : il est au
-  repos.
+- Un ennemi n'a de pose que pendant son annonce, sa récupération, son
+  étourdissement, et tombé ou à terre. Attente, approche, ou sans morceau qui
+  joue : il est au repos.
+- **Tombé ou à terre**, l'ennemi **bascule dans le sens du coup** : la pose
+  `chuteDeLEnnemi`, réglée pour une chute droit devant lui (il penche et
+  s'écrase), tourne vers le sens du dernier coup qui l'a touché, vu de son corps
+  (penchée devant, derrière ou sur le côté). Elle monte en ligne droite de 0, à
+  la première image où il est tombé ou à terre, à son plein en
+  `tempsDeLaChuteDeLEnnemi` temps, et y reste. Relevé, il reprend sa pose ;
+  tombé, son corps est retiré à pleine pose (« Les ennemis »). Sans coup qui
+  l'ait touché, il tombe en arrière.
 - Le boss suit le plus avancé de ses coups annoncés, d'après ses zones : sa
   pose est celle de ce coup, détente comprise. Un coup abandonné avant sa frappe
   (part vidée, renvoi, suspension) rend le repos. Hors du combat et vaincu, il
@@ -2155,7 +2239,8 @@ Ils sont à revoir manette en main, et un test garde ces tableaux égaux à
 l'asset : chaque valeur a sa case, et chaque champ de l'asset a la sienne. Les
 unités : mètres, degrés, part de la hauteur pour `ecrasement` (négatif, il
 étire), secondes de jeu pour la durée d'un geste du héros, temps du morceau pour
-la détente et le vacillement des ennemis et du boss.
+la détente et le vacillement des ennemis et du boss, et pour la chute d'un
+ennemi.
 
 Les gestes du héros : la pose à son plein, et la durée de sa montée (pour le
 coup reçu, celle de toute la bosse).
@@ -2199,6 +2284,7 @@ l'étourdi, à son plein.
 | sonneur, armé | `sonneur.armee` | 0 m | 0,15 m | -6 ° | 0 ° | 0 ° | -0,06 |
 | sonneur, recul | `sonneur.recul` | 0 m | 0 m | 0 ° | 0 ° | 0 ° | 0 |
 | sonneur, vacillement | `sonneur.vacillement` | 0 m | 0 m | 0 ° | 5 ° | 0 ° | 0 |
+| un ennemi tombé ou à terre, droit devant | `chuteDeLEnnemi` | 0 m | 0 m | 30 ° | 0 ° | 0 ° | 0,5 |
 
 Les durées des ennemis et du boss, et la borne.
 
@@ -2218,6 +2304,7 @@ Les durées des ennemis et du boss, et la borne.
 | période du vacillement du boss | `boss.tempsDuVacillement` | 1 temps |
 | détente du sonneur | `sonneur.tempsDeDetente` | 1 temps |
 | période du vacillement du sonneur | `sonneur.tempsDuVacillement` | 1 temps |
+| bascule d'un ennemi tombé ou à terre | `tempsDeLaChuteDeLEnnemi` | 0,5 temps |
 | plafond du débord | `debordMaximal` | 0,8 m |
 | dichotomies de la borne | `iterationsDeLaBorne` | 24 |
 
@@ -3104,7 +3191,8 @@ par image (4 ms). L'ennemi est à portée, et sa zone couvre le héros :
   suspend le combat même si la pause se referme, l'ennemi ne résout plus rien,
   et aucune pression ne part ;
 - le coup du héros sur le temps blesse l'ennemi de ses dégâts avec le bonus ;
-  tombé, l'ennemi disparaît et ne se touche plus, puis revient à sa place ;
+  tombé, l'ennemi ne se touche plus, son corps reste à terre son temps,
+  traversé par le héros, puis disparaît, et il revient à sa place ;
 - l'ennemi marche sur le héros sans traverser un bord, et s'arrête à sa portée.
 
 ## Le boss
@@ -5460,8 +5548,13 @@ combat atteint.
   fichier sont ceux du catalogue, ses entrées celles de la scène, par leur
   nom : le cœur refuse un nom que l'un ou l'autre ne connaît pas.
 - **Un ennemi tombé ne revient pas** : il ne compte plus parmi les restants à
-  l'image où il tombe, et la salle le retire, sa zone avec lui, à l'image
-  suivante.
+  l'image où il tombe. Les vagues qui partent par les restants, la porte et le
+  butin ne l'attendent donc pas d'une image. Son corps reste à terre, intouchable
+  et traversé par le héros (« Les ennemis »), et la salle le retire, sa zone
+  avec lui, à la première image où son temps à terre est passé
+  (`tempsDuCorpsATerre`, sur l'horloge audio), jamais avant l'image qui suit le
+  coup. Sans morceau qui joue, elle le retire à l'image suivante. Remise,
+  rechargée ou lancée, elle retire tous les corps tout de suite.
 - **Le temps de la salle est un temps de combat** : les temps du morceau, sans
   ceux passés combat suspendu (la pause ouverte, le héros tombé). Aucune vague
   n'entre pendant une pause, et la pause ne mange pas le délai d'une vague. Le
@@ -5782,8 +5875,9 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     de rôle ;
   - une vague entre plus tôt dès qu'il reste assez peu d'ennemis, au temps où
     le jeu le voit, et pas avant ;
-  - un ennemi tombé ne revient pas, même après ses temps de retour, et sa zone
-    part avec lui ;
+  - un ennemi tombé ne revient pas, même après ses temps de retour ; son corps
+    reste à terre, intouchable et traversé par le héros, jusqu'à son temps à
+    terre, puis part avec sa zone ;
   - la porte ne s'ouvre pas tant qu'un ennemi vit, ni tant qu'une vague n'est
     pas partie ; elle s'ouvre quand le dernier tombe ; la franchir sort de la
     salle une seule fois, et ni la porte fermée, ni le pas de la porte, ni le

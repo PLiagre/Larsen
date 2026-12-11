@@ -20,7 +20,8 @@ namespace Larsen.Tests
     //     d'un champ qui n'existe pas et une valeur qui diffère ; un champ d'un type que la lecture ne connaît pas fait
     //     échouer le test au lieu d'être ignoré.
     //   - Aucun champ qui doit être positif n'est à 0 : le plafond du débord et ses dichotomies, la durée de chaque geste
-    //     du héros, la détente et la période du vacillement de chaque type. Dans une pose, 0 est une valeur réglée.
+    //     du héros, la détente et la période du vacillement de chaque type, la durée de la chute d'un ennemi. Dans une
+    //     pose (celle d'un geste, d'un type, ou la chute d'un ennemi), 0 est une valeur réglée.
     // La lecture du tableau, celle de l'asset et la comparaison sont des fonctions pures, prouvées sur de petits textes, sur
     // le vrai tableau dont une valeur est changée, et sur une copie de l'asset dont une valeur est changée : le contrôle sait
     // échouer.
@@ -118,8 +119,9 @@ namespace Larsen.Tests
             corps.iterationsDeLaBorne = 0;
             corps.ennemis[1].tempsDuVacillement = 0;
             corps.boss.tempsDeDetente = 0;
+            corps.tempsDeLaChuteDeLEnnemi = 0;
             var nonRegles = NonRegles(LignesDeLAsset(corps));
-            Assert.That(nonRegles, Is.EquivalentTo(new[] { "chute.duree", "debordMaximal", "iterationsDeLaBorne", corps.ennemis[1].type + ".tempsDuVacillement", corps.boss.type + ".tempsDeDetente" }));
+            Assert.That(nonRegles, Is.EquivalentTo(new[] { "chute.duree", "debordMaximal", "iterationsDeLaBorne", corps.ennemis[1].type + ".tempsDuVacillement", corps.boss.type + ".tempsDeDetente", "tempsDeLaChuteDeLEnnemi" }));
         }
 
         [Test]
@@ -231,6 +233,8 @@ namespace Larsen.Tests
             Assert.That(lignes, Has.Member("tireur.recul.avancee"));
             Assert.That(lignes, Has.Member("boss.vacillement.roulis"));
             Assert.That(lignes, Has.Member("boss.tempsDuVacillement"));
+            Assert.That(lignes, Has.Member("chuteDeLEnnemi.inclinaison"));
+            Assert.That(lignes, Has.Member("tempsDeLaChuteDeLEnnemi"));
             Assert.That(lignes, Has.Member("debordMaximal"));
             Assert.That(lignes, Is.Unique, "deux lignes portent le même champ");
         }
@@ -305,6 +309,7 @@ namespace Larsen.Tests
                 object valeur = f.GetValue(asset);
                 if (EstUnNombre(f.FieldType)) lignes.Add((f.Name, Convert.ToSingle(valeur)));
                 else if (f.FieldType == typeof(GesteDuCorps)) AjouterUnGeste(lignes, f.Name, (GesteDuCorps)valeur);
+                else if (f.FieldType == typeof(PoseDuCorps)) AjouterUnePose(lignes, f.Name, (PoseDuCorps)valeur);
                 else if (f.FieldType == typeof(GestesDUnEnnemi)) AjouterUnType(lignes, (GestesDUnEnnemi)valeur);
                 else if (f.FieldType == typeof(GestesDUnEnnemi[]))
                 {

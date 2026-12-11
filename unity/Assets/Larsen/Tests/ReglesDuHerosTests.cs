@@ -32,6 +32,9 @@ namespace Larsen.Tests
 
         static readonly Regex NOMBRE_EN_TETE = new Regex(@"^\s*-?\d+(?:[.,]\d+)?");
 
+        // « oui » ou « non » : le texte entier, ou en tête suivi d'un espace ou d'une parenthèse.
+        static readonly Regex BOOLEEN_EN_TETE = new Regex(@"^\s*(oui|non)(?=$|[\s(])");
+
         public static string CheminDesRegles => Path.Combine(Application.dataPath, "..", "..", "docs", "REGLES.md");
 
         [Test]
@@ -592,6 +595,81 @@ namespace Larsen.Tests
             Assert.That(fautes[0], Does.StartWith("decalage.y :"));
         }
 
+        [TestCase("oui", 1f)]
+        [TestCase("non", 0f)]
+        [TestCase("oui (réglé)", 1f)]
+        [TestCase("non  ", 0f)]
+        [TestCase("0,5 m", 0.5f)]
+        [TestCase("2 temps", 2f)]
+        [TestCase("0 (sans objet)", 0f)]
+        public void OuiEtNonSontLus1Et0EtUnNombreResteUnNombre(string texte, float attendu)
+        {
+            Assert.That(Valeur(texte), Is.EqualTo(attendu).Within(1e-6));
+        }
+
+        [TestCase("")]
+        [TestCase("ouiii")]
+        [TestCase("nonobstant")]
+        [TestCase("peut-être")]
+        public void UnTexteQuiNEstNiNombreNiOuiNiNonEstRefuse(string texte)
+        {
+            Assert.Throws<FormatException>(() => Valeur(texte));
+        }
+
+        sealed class ReglagesAvecUnBooleen
+        {
+            public bool sansRecul = true;
+            public float distance = 0.5f;
+            public static bool statique = true;
+        }
+
+        [Test]
+        public void UnChampBooleenDonne1SiVraiEt0SiFaux()
+        {
+            var champs = ChampsChiffres(new ReglagesAvecUnBooleen());
+            Assert.That(champs, Is.EqualTo(new[] { ("sansRecul", 1f), ("distance", 0.5f) }), "un champ booléen n'est pas lu, ou le statique l'est");
+            Assert.That(ChampsChiffres(new ReglagesAvecUnBooleen { sansRecul = false }).Single(c => c.champ == "sansRecul").valeur, Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void UnBooleenQuiDitLeContraireDuTableauEstSignale()
+        {
+            var vrai = ChampsChiffres(new ReglagesAvecUnBooleen());
+            const string lignes = "| sans recul | `sansRecul` | non |\n| distance | `distance` | 0,5 m |\n";
+            var fautes = Fautes(Tableau(EN_TETE_DU_TABLEAU + lignes), vrai);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.StartWith("sansRecul :"));
+
+            var faux = ChampsChiffres(new ReglagesAvecUnBooleen { sansRecul = false });
+            fautes = Fautes(Tableau(EN_TETE_DU_TABLEAU + lignes.Replace("| non |", "| oui |")), faux);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.StartWith("sansRecul :"));
+
+            Assert.That(Fautes(Tableau(EN_TETE_DU_TABLEAU + lignes.Replace("| non |", "| oui |")), vrai), Is.Empty, "« oui » n'est pas lu comme vrai");
+            Assert.That(Fautes(Tableau(EN_TETE_DU_TABLEAU + lignes), faux), Is.Empty, "« non » n'est pas lu comme faux");
+        }
+
+        // Une case de bool changée dans le texte du tableau livré, ou dans l'asset du lourd, est vue : le contrôle lit bien
+        // « oui » et « non » de la colonne du type.
+        [Test]
+        public void UneCaseBooleenneChangeeDansLeTableauDesEnnemisEstVue()
+        {
+            string section = Section(File.ReadAllText(CheminDesRegles), TITRE_DES_ENNEMIS);
+            const string ligne = "| sans recul | `sansRecul` | non | non | oui | non | oui |";
+            Assert.That(section, Does.Contain(ligne), "la ligne « sans recul » du tableau des ennemis a changé : le test ne prouve rien");
+            var lourd = ChampsChiffres(TroisEnnemisTests.CatalogueLivre().Trouver("lourd"));
+            Assert.That(lourd.Single(c => c.champ == "sansRecul").valeur, Is.EqualTo(1f), "le lourd livré a du recul : le test ne prouve rien");
+
+            var fautes = Fautes(Tableau(section.Replace(ligne, "| sans recul | `sansRecul` | non | non | non | non | oui |"), 4), lourd);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.StartWith("sansRecul :"));
+
+            var reculant = lourd.Select(c => c.champ == "sansRecul" ? (c.champ, 0f) : (c.champ, c.valeur)).ToList();
+            fautes = Fautes(Tableau(section, 4), reculant);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.StartWith("sansRecul :"));
+        }
+
         [Test]
         public void UneSectionSeTrouvePArSonTitre()
         {
@@ -783,10 +861,19 @@ namespace Larsen.Tests
             return float.Parse(tete.Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture);
         }
 
+        // La valeur écrite dans une case du tableau : « oui » vaut 1 et « non » vaut 0 (le texte entier, ou en tête suivi
+        // d'un espace ou d'une parenthèse), sinon le nombre en tête (« 0,08 s » donne 0,08).
+        public static float Valeur(string valeur)
+        {
+            var booleen = BOOLEEN_EN_TETE.Match(valeur);
+            if (booleen.Success) return booleen.Groups[1].Value == "oui" ? 1f : 0f;
+            return Nombre(valeur);
+        }
+
         // Les champs chiffrés d'un asset, dans l'ordre de la classe : chaque champ public entier ou réel tel quel, chaque
-        // tableau d'entiers ou de réels case par case (`seuils[0]`, `seuils[1]`, …), chaque `Vector2` en `.x` et `.y`. Un
-        // tableau vide ou absent ne donne rien. Les couleurs, les textes, les références et les champs statiques sont
-        // ignorés.
+        // champ booléen en 1 (vrai) ou 0 (faux), chaque tableau d'entiers ou de réels case par case (`seuils[0]`,
+        // `seuils[1]`, …), chaque `Vector2` en `.x` et `.y`. Un tableau vide ou absent ne donne rien. Les couleurs, les
+        // textes, les références et les champs statiques sont ignorés.
         public static List<(string champ, float valeur)> ChampsChiffres(object asset)
         {
             var champs = new List<(string champ, float valeur)>();
@@ -796,6 +883,10 @@ namespace Larsen.Tests
                 if (f.FieldType == typeof(int) || f.FieldType == typeof(float))
                 {
                     champs.Add((f.Name, Convert.ToSingle(valeur)));
+                }
+                else if (f.FieldType == typeof(bool))
+                {
+                    champs.Add((f.Name, (bool)valeur ? 1f : 0f));
                 }
                 else if (f.FieldType == typeof(int[]) || f.FieldType == typeof(float[]))
                 {
@@ -831,11 +922,11 @@ namespace Larsen.Tests
                 float ecrit;
                 try
                 {
-                    ecrit = Nombre(texte);
+                    ecrit = Valeur(texte);
                 }
                 catch (FormatException)
                 {
-                    fautes.Add(champ + " : le tableau dit « " + texte + " », qui n'est pas un nombre ; l'asset dit " + dit);
+                    fautes.Add(champ + " : le tableau dit « " + texte + " », qui n'est ni un nombre ni « oui » ou « non » ; l'asset dit " + dit);
                     continue;
                 }
                 if (Mathf.Abs(ecrit - valeur) > TOLERANCE)

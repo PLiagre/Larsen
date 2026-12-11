@@ -16,7 +16,8 @@ namespace Larsen
     //     départ. La salle s'ouvre alors sur le temps suivant du morceau.
     //   - En combat, chaque vague entre sur le temps que sa donnée dit : ses ennemis sont fabriqués par le catalogue à
     //     leur entrée (celle qu'ils nomment, sinon la suivante à tour de rôle), éveillés, tournés vers le héros. Un
-    //     ennemi tombé ne revient pas : il est retiré de la salle. Le combo et les couches du morceau ne sont pas
+    //     ennemi tombé ne revient pas : il ne compte plus dès l'image du coup (les vagues, la porte et le butin n'attendent
+    //     pas), et son corps est retiré de la salle quand son temps à terre est passé. Le combo et les couches du morceau ne sont pas
     //     touchés : ils continuent d'une vague à l'autre. Elle dit les temps qui restent avant la vague due par ses temps
     //     (`TempsAvantLaProchaineVague`), et en allume les entrées pendant ses derniers temps (`EntreesAllumees`) ; une
     //     vague partie par les ennemis restants entre sans s'être annoncée.
@@ -296,7 +297,7 @@ namespace Larsen
                 tombes.Add(ennemi);
             }
             vivants.Clear();
-            Balayer();
+            Balayer(true);
             if (donnees != null) deroulement = new DeroulementDeLaSalle(donnees, contraintes.FacteurDeDelai);
             prochaineEntree = 0;
             sortie = false;
@@ -497,8 +498,8 @@ namespace Larsen
             }
         }
 
-        // Un ennemi vient de tomber : il ne compte plus parmi les vivants, et son objet est retiré à l'image suivante,
-        // une fois le coup qui l'a fait tomber fini.
+        // Un ennemi vient de tomber : il ne compte plus parmi les vivants dès l'image du coup, et son corps est retiré
+        // quand son temps à terre est passé, au plus tôt à l'image suivante, une fois le coup qui l'a fait tomber fini.
         void Retirer(ControleDeLEnnemi ennemi)
         {
             if (!vivants.Remove(ennemi)) return;
@@ -506,16 +507,23 @@ namespace Larsen
             tombes.Add(ennemi);
         }
 
-        void Balayer()
+        // Retire les corps des tombés dont le temps à terre est passé sur l'horloge audio ; tous si `tous`, ou sans
+        // morceau qui joue.
+        void Balayer(bool tous = false)
         {
-            foreach (var ennemi in tombes)
+            double instant = !tous && horloge != null && horloge.Commence
+                ? horloge.Horloge.Instant(horloge.EchantillonsJoues)
+                : double.PositiveInfinity;
+            for (int i = tombes.Count - 1; i >= 0; i--)
             {
+                var ennemi = tombes[i];
+                if (ennemi != null && ennemi.Automate.CorpsATerre(instant)) continue;
+                tombes.RemoveAt(i);
                 if (ennemi == null) continue;
                 // Sa zone part avec lui : elle ne reste pas au sol jusqu'à la fin de l'image.
                 if (ennemi.Zone != null) Detruire(ennemi.Zone.gameObject);
                 Detruire(ennemi.gameObject);
             }
-            tombes.Clear();
         }
 
         static void Detruire(GameObject objet)

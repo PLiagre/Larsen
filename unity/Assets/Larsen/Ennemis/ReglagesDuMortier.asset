@@ -34,6 +34,14 @@ MonoBehaviour:
   tempsDEtourdissement: 4
   tempsAvantLeRetour: 4
   dureeDeLEclair: 0.15
+  sansRecul: 1
+  distanceDuRecul: 0
+  dureeDuRecul: 0
+  resteDeboutAuCoupFort: 1
+  distanceDuCoupFort: 0.6
+  dureeDuCoupFort: 0.15
+  tempsATerre: 0
+  tempsDuCorpsATerre: 2
   hauteurDeLaZone: 0.03
   epaisseurDuContour: 0.08
   segmentsDeLaZone: 64
