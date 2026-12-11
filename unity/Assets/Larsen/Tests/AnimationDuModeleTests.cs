@@ -58,15 +58,16 @@ namespace Larsen.Tests
             return reglages;
         }
 
-        // Les chiffres de l'asset, un par champ entier ou réel, dans le type de `ChampsDeLAmbiance`. Un champ texte est
-        // laissé de côté (c'est le nom d'un dossier, pas une ligne du tableau) ; tout autre type lève une exception qui
-        // nomme le champ : un nouveau champ chiffré ne reste jamais sans ligne au tableau.
+        // Les chiffres de l'asset, un par champ entier ou réel, dans le type de `ChampsDeLAmbiance`. Un champ texte, et la
+        // liste des dossiers des ennemis (des paires de textes), sont laissés de côté (ce sont des noms de dossier, pas des
+        // lignes du tableau) ; tout autre type lève une exception qui nomme le champ : un nouveau champ chiffré ne reste
+        // jamais sans ligne au tableau.
         static List<(string champ, float[] valeur, float alpha)> ChampsChiffres(ReglagesDesModeles reglages)
         {
             var champs = new List<(string champ, float[] valeur, float alpha)>();
             foreach (var f in reglages.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
             {
-                if (f.FieldType == typeof(string)) continue;
+                if (f.FieldType == typeof(string) || f.FieldType == typeof(List<ReglagesDesModeles.DossierDUnType>)) continue;
                 if (f.FieldType != typeof(int) && f.FieldType != typeof(float))
                     throw new NotSupportedException("le champ « " + f.Name + " » de type " + f.FieldType.Name + " n'est ni un texte ni un chiffre");
                 champs.Add((f.Name, new[] { Convert.ToSingle(f.GetValue(reglages)) }, 1f));

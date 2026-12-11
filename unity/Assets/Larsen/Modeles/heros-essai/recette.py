@@ -524,22 +524,25 @@ def a_deux_mains(poignet, lame):
 
 
 def cles_ultime(duree, debut, fin):
-    """Dressé, la lame levée à deux mains au-dessus de la tête au début du coup, il l'abat devant lui jusqu'au sol à la
-    fin du coup, plié sur sa jambe avant, puis revient en garde."""
+    """Dressé pendant l'élan, la lame levée à deux mains au-dessus de la tête ; au début du coup, elle a basculé devant
+    lui, et il l'abat jusqu'au sol à la fin du coup, plié sur sa jambe avant, puis revient en garde."""
     def deux_mains(base_, md, lame, **changes):
         return pose(base_, md=md, lame=lame, mg=a_deux_mains(md, lame), **changes)
 
     dresse = deux_mains(GARDE, (-0.06, -0.05, 1.9), (0.0, 0.6, 0.8), dz=0.02, bassin=(-4.0, 0.0, 0.0),
                         torse=(-12.0, 0.0, 0.0), tete=(-10.0, 0.0, 0.0), cd=(-1.0, 0.0, 0.3), cg=(1.0, 0.0, 0.3),
                         pg=(0.14, -0.1, 0.09), pd=(-0.14, 0.1, 0.09), pieds=(0.0, 0.0, 0.0))
-    abat = deux_mains(dresse, (-0.05, -0.45, 1.6), (0.0, -0.55, 0.85), dz=-0.08, bassin=(8.0, 0.0, 0.0),
+    # Au début du coup, la lame dressée a basculé devant lui : sa pointe est devant le corps.
+    bascule = deux_mains(dresse, (-0.06, -0.22, 1.9), (0.0, -0.5, 0.87), dz=-0.01, bassin=(0.0, 0.0, 0.0),
+                         torse=(-2.0, 0.0, 0.0), tete=(-5.0, 0.0, 0.0), cd=(-0.9, 0.2, 0.0), cg=(0.9, 0.2, 0.0))
+    abat = deux_mains(bascule, (-0.05, -0.45, 1.6), (0.0, -0.75, 0.66), dz=-0.08, bassin=(8.0, 0.0, 0.0),
                       torse=(12.0, 0.0, 0.0), tete=(5.0, 0.0, 0.0), cd=(-0.8, 0.3, -0.4), cg=(0.8, 0.3, -0.4))
     frappe = deux_mains(abat, (-0.07, -0.36, 1.1), (0.0, -1.0, -0.05), dz=-0.28, bassin=(22.0, 0.0, 0.0),
                         torse=(22.0, 0.0, 0.0), tete=(-15.0, 0.0, 0.0), cd=(-0.6, 0.6, -0.2), cg=(0.6, 0.6, -0.2),
                         pg=(0.2, -0.32, 0.09), pd=(-0.2, 0.28, 0.09))
     tenue = deux_mains(frappe, (-0.07, -0.36, 1.14), (0.0, -1.0, 0.05), dz=-0.26, bassin=(19.0, 0.0, 0.0))
-    return [(0.0, GARDE, "doux"), (debut, dresse, "doux"), ((debut + fin) / 2, abat, "lin"), (fin, frappe, "lin"),
-            (fin + 0.13, tenue, "doux"), (duree, GARDE, "doux")]
+    return [(0.0, GARDE, "doux"), (debut * 0.6, dresse, "doux"), (debut, bascule, "lin"), ((debut + fin) / 2, abat, "lin"),
+            (fin, frappe, "lin"), (fin + 0.13, tenue, "doux"), (duree, GARDE, "doux")]
 
 
 def cles_dash(duree):

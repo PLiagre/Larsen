@@ -2588,10 +2588,14 @@ main.
   pression ; `demiAngleDeLaSpeciale`, 100°). La pointe est le sommet le plus
   éloigné de la main droite parmi ceux qui sont pesés surtout sur elle, à la pose
   de liaison : la règle vaut pour tout corps qui tient son arme dans cette main.
-  L'ultime touche tout autour du héros : la règle y est sans objet. Sur le corps
-  d'essai, la lame est à 36° à droite du regard au début du coup de l'attaque, et
-  à 64° au début du coup de la spéciale ; l'élan arme le geste avant, et le coup
-  balaie de droite à gauche.
+  L'ultime touche tout autour du héros : la règle y est sans objet, et le
+  contrôle des modèles le dit. Pour les trois coups, au début du coup, la pointe
+  de l'arme est devant le corps : au-delà du plan qui passe par le bassin, du côté
+  de l'avant du modèle (« Les gestes d'un ennemi » donne la même règle à
+  l'annonce). Sur le corps d'essai, la lame est à 36° à droite du regard au début
+  du coup de l'attaque, et à 64° au début du coup de la spéciale ; l'élan arme le
+  geste avant, et le coup balaie de droite à gauche. L'ultime se dresse pendant
+  l'élan ; au début du coup, la lame a basculé devant lui.
 - **Les autres gestes.**
   - Libre, le héros court si le stick pousse et qu'il a parcouru une distance à
     cette image : la course avance son cycle de la distance parcourue, sur les
@@ -2632,7 +2636,7 @@ main.
   spéciale coupé en son milieu par le dash) ; coupés secs, le repos et la course l'un
   vers l'autre font 3,3 fois. Les animations du corps d'essai, faites par script,
   font basculer l'avant-bras et la main droite de plus de 100° en une image dans
-  plusieurs gestes (la spéciale, l'ultime, le dash, la chute) : ces bascules gonflent la
+  plusieurs gestes : ces bascules gonflent la
   référence, et un fondu qui les traverse les suit. La marge se règle de nouveau
   quand un autre corps prend la place du corps d'essai.
 - **Le corps.** Le héros porte le dossier que nomme `heros`. L'éditeur en remplit
