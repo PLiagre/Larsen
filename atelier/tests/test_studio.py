@@ -150,16 +150,16 @@ def projet_studio(tmp_path):
 
 
 # ------------------------------------------------------- config [studio]
-def test_le_vrai_atelier_toml_configure_neon_xhigh_meshy_pour_les_modeles_et_les_outils_locaux():
+def test_le_vrai_atelier_toml_configure_neon_xhigh_meshy_pour_les_modeles_et_les_personnages():
     vrai = charger(RACINE)
     assert vrai.studio is not None
     assert str(vrai.studio.chef_orchestre) == "antigravity/gemini-4-neon@xhigh"
     assert vrai.studio.validation_cto is True
     assert vrai.studio.validation_proprietaire is False
-    # Les modèles 3D viennent de Meshy ; les personnages (`animation`) restent fermés tant que
-    # leurs fichiers n'entrent pas par `unity/Assets/Larsen/Modeles/`.
+    # Les modèles 3D et les personnages (`animation`) viennent de Meshy : un personnage entre par
+    # `unity/Assets/Larsen/Modeles/<id>/`, son squelette et ses gestes avec lui.
     assert vrai.studio.fournisseurs == {
-        "modele_3d": "meshy", "animation": "blender", "son": "synthese", "musique": "synthese",
+        "modele_3d": "meshy", "animation": "meshy", "son": "synthese", "musique": "synthese",
     }
     assert vrai.studio.interdit("coeur/Horloge.cs", vrai.interdits)
     assert vrai.studio.interdit("atelier/studio.py", vrai.interdits)
@@ -759,8 +759,9 @@ def test_cycle_complet_import_auto_et_validation_cto_fable(tmp_path):
         )
         return 12, 0, ""
 
-    def faux_capture(chantier, sortie, *, scenario=""):
+    def faux_capture(chantier, sortie, *, scenario="", modele=""):
         scenarios_cap.append(scenario)
+        assert modele == "", "seul un personnage de `Modeles/` se nomme à la capture"
         sortie.mkdir(parents=True, exist_ok=True)
         img = sortie / "Arene--vue-proche.png"
         img.write_bytes(b"\x89PNGunity")
@@ -1506,6 +1507,14 @@ def test_neon_ne_demande_un_modele_que_si_meshy_le_fabrique(projet_studio):
     assert "credits_meshy_max_par_asset" in branche and "credits_meshy_max_par_asset" not in par_script
 
 
+def test_un_personnage_de_modeles_se_photographie_par_son_nom():
+    """Le slot `modele:<nom>` montre le personnage livré dans `Modeles/<nom>/` : la capture le pose par son nom."""
+    assert studio_pc._scenario_capture_studio("modele:brandr") == "studio-personnage"
+    assert studio_pc._modele_du_slot("modele:brandr") == "brandr"
+    assert studio_pc._scenario_capture_studio("heros") == "studio-heros" and studio_pc._modele_du_slot("heros") == ""
+    assert studio_pc._scenario_capture_studio("objet:amulette") == ""
+
+
 def test_la_recette_d_un_modele_suit_son_fournisseur(projet_studio):
     from atelier import studio_consignes
 
@@ -1519,6 +1528,16 @@ def test_la_recette_d_un_modele_suit_son_fournisseur(projet_studio):
     meshy = preparation(_avec_fournisseurs(projet_studio, modele_3d="meshy", animation="meshy"), "animation")
     assert "actions_meshy" in meshy and "squelette" in meshy
     assert "generer.py" not in meshy, "un modèle de Meshy ne s'écrit pas en script Blender"
+    # Un personnage : son dossier dans les modèles du jeu, son slot, et les clips de la table, jamais inventés.
+    assert "unity/Assets/Larsen/Modeles/<id>" in meshy and "`modele:<id>`" in meshy
+    from outils.assets.reglages import charger_gestes_meshy
+    for jeu, gestes in charger_gestes_meshy().items():
+        assert "{" + ", ".join(f'"{g}": {c.action_id}' for g, c in gestes.items()) + "}" in meshy, jeu
+        for g, c in gestes.items():
+            assert not c.note or c.note in meshy, f"la note de {jeu}.{g} n'arrive pas à Neon"
+    # Un modèle sans squelette ne reçoit pas la table des gestes.
+    objet = preparation(_avec_fournisseurs(projet_studio, modele_3d="meshy", animation="meshy"), "3d")
+    assert "actions_meshy" not in objet and "gestes_meshy" not in objet
 
     # Une demande de musique ne se prépare pas : la chaîne n'en génère pas.
     musique = preparation(projet_studio, "musique")
@@ -1538,6 +1557,8 @@ def test_le_cto_juge_un_asset_d_apres_la_vision_pas_d_apres_sa_fiche(projet_stud
     assert "recette_audio" in consigne
     da = studio_consignes.SCHEMA_VALIDATION_CTO_STUDIO["properties"]["da_respectee"]["description"]
     assert "docs/VISION.md" in da
+    # Un personnage de `Modeles/` n'entre pas au catalogue Unity : le CTO ne le prend pas pour une intégration ratée.
+    assert "modele:<id>" in consigne and "unity/Assets/Larsen/Modeles/<id>/" in consigne
 
 
 def _git(dossier, *args):

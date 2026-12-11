@@ -78,6 +78,10 @@ pbr = false
 # Les personnages se génèrent bras écartés, pour que le squelette s'y pose.
 classes_personnages = ["heros", "ennemi", "boss"]
 pose_personnages = "a-pose"
+# Le squelette que Meshy pose sur un personnage, et que chacun de ses gestes
+# suit : celui de Mixamo, dont Unity reconnaît chaque os quand il bâtit
+# l'avatar humanoïde du corps.
+squelette = "mixamo"
 # Le style de toute forme, placé devant la description de la recette (800
 # caractères au plus en tout) : des volumes francs et lisibles vus de haut.
 style_modele = "Stylized hand-painted game asset with bold, chunky, slightly exaggerated shapes, a clean readable silhouette and simplified surface detail."

@@ -20,8 +20,18 @@ namespace Larsen
     //      (.wav : DecompressOnLoad pour SFX) ;
     //   3. relie les assets importés dans `Assets/Larsen/Studio/Resources/CatalogueDesAssetsStudio.asset`.
     // Sans le shader à contours, l'intégration échoue : un modèle du Studio n'entre jamais avec un autre rendu.
+    // Un fichier FBX du dossier d'un personnage (`ImportDesModeles.EstUnModele`) garde l'import des modèles : ni réglage
+    // d'import ni matière bâtie ici, sa matière est celle que l'import des modèles bâtit sur le rendu à contours. Un
+    // personnage entier se livre sous le slot `modele:<nom>` : ses fichiers sont importés dans `Modeles/<nom>/`, les
+    // textures de son corps en sont extraites, son calage est mesuré s'il n'en a pas (`MesureDuCalage`), et il n'entre
+    // pas au catalogue : le jeu le prend quand `ReglagesDesModeles` nomme son dossier.
     public static class IntegrationStudio
     {
+        public const string PREFIXE_MODELE = "modele:";
+        // Ce que le journal dit d'une intégration réussie : le PC le lit (`atelier/pc.py`).
+        public const string REUSSIE = "réussie, ";
+        // Le sous-dossier, à côté d'un FBX, où les textures qu'il embarque sont écrites.
+        public const string DOSSIER_DES_TEXTURES = "Textures";
         static readonly int TON = Shader.PropertyToID("_BaseColor");
         static readonly int TEXTURE = Shader.PropertyToID("_BaseMap");
         // Les noms qu'une matière importée donne à son ton et à sa texture : ceux d'URP, puis ceux de l'import ancien.
@@ -94,6 +104,9 @@ namespace Larsen
                 return false;
             }
 
+            if (slot.StartsWith(PREFIXE_MODELE, StringComparison.Ordinal))
+                return IntegrerUnPersonnage(slot.Substring(PREFIXE_MODELE.Length), cheminsAssets, out message);
+
             var charges = new List<Object>();
             foreach (string chemin in cheminsAssets)
             {
@@ -118,7 +131,54 @@ namespace Larsen
             EditorUtility.SetDirty(catalogue);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            message = "slot `" + slot + "` relié à " + charges.Count + " asset(s) dans " + cheminCatalogue;
+            message = REUSSIE + "slot `" + slot + "` relié à " + charges.Count + " asset(s) dans " + cheminCatalogue;
+            return true;
+        }
+
+        // Le personnage `nom` livré dans `Modeles/<nom>/` : chacun de ses fichiers doit y être, et son corps aussi ; ils
+        // sont importés par l'import des modèles, les textures de son corps sont extraites (`ExtraireLesTextures`), puis
+        // son calage est mesuré s'il n'en a pas. Les gestes ne prêtent que leur squelette : leurs textures ne sont pas
+        // extraites. Le catalogue n'est pas touché.
+        static bool IntegrerUnPersonnage(string nom, List<string> chemins, out string message)
+        {
+            string dossier = ImportDesModeles.DOSSIER + "/" + nom;
+            if (string.IsNullOrWhiteSpace(nom) || nom.Contains("/"))
+            {
+                message = "slot `" + PREFIXE_MODELE + nom + "` : un personnage se nomme par son dossier de Modeles/";
+                return false;
+            }
+            var ailleurs = chemins.Where(c => !c.StartsWith(dossier + "/", StringComparison.Ordinal)).ToList();
+            if (ailleurs.Count > 0)
+            {
+                message = "le personnage `" + nom + "` doit être livré dans " + dossier + "/, pas : " + string.Join(", ", ailleurs);
+                return false;
+            }
+            string corps = dossier + "/" + nom + ".fbx";
+            if (!File.Exists(VersCheminDisque(corps)))
+            {
+                message = "le personnage `" + nom + "` n'a pas de corps (" + corps + ")";
+                return false;
+            }
+            // Le corps d'abord : chaque geste reprend son avatar.
+            AssetDatabase.ImportAsset(corps, ImportAssetOptions.ForceSynchronousImport);
+            if (AssetImporter.GetAtPath(corps) is ModelImporter importeur)
+            {
+                string faute = ExtraireLesTextures(corps, importeur);
+                if (faute != null)
+                {
+                    message = faute;
+                    return false;
+                }
+            }
+            string dossierDesTextures = dossier + "/" + DOSSIER_DES_TEXTURES;
+            int textures = AssetDatabase.IsValidFolder(dossierDesTextures)
+                ? AssetDatabase.FindAssets("t:Texture", new[] { dossierDesTextures }).Length
+                : 0;
+            foreach (string chemin in chemins.Where(c => c != corps))
+                AssetDatabase.ImportAsset(chemin, ImportAssetOptions.ForceSynchronousImport);
+            string calage = MesureDuCalage.EcrireLeCalage(dossier);
+            message = REUSSIE + "personnage `" + nom + "` importé dans " + dossier + " (" + chemins.Count + " fichier(s), "
+                + textures + " texture(s) extraite(s) de son corps), sans entrer au catalogue ; " + calage;
             return true;
         }
 
@@ -146,6 +206,8 @@ namespace Larsen
         static string ConfigurerImporteur(string cheminAsset)
         {
             string ext = Path.GetExtension(cheminAsset).ToLowerInvariant();
+            // Le dossier d'un personnage a son propre import (avatar, rendu à contours) : rien ne le règle ici.
+            if (ext == ".fbx" && ImportDesModeles.EstUnModele(cheminAsset)) return null;
             if (ext == ".fbx")
             {
                 var importeur = AssetImporter.GetAtPath(cheminAsset) as ModelImporter;
@@ -191,7 +253,7 @@ namespace Larsen
         // réimporterait sans fin avec le FBX qui le cherche. La faute rendue le nomme.
         static string ExtraireLesTextures(string cheminFbx, ModelImporter importeur)
         {
-            string dossier = DossierDe(cheminFbx) + "/Textures";
+            string dossier = DossierDe(cheminFbx) + "/" + DOSSIER_DES_TEXTURES;
             string attente = VersCheminDisque(dossier + "~");
             if (Directory.Exists(attente)) Directory.Delete(attente, true);
             Directory.CreateDirectory(attente);

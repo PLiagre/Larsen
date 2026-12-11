@@ -1,0 +1,24 @@
+{
+  "id": "brandr-essai",
+  "categorie": "animation",
+  "classe": "heros",
+  "slot": "modele:brandr-essai",
+  "fournisseur": "meshy",
+  "hauteur_cible_m": 1.85,
+  "effet_joueur": true,
+  "sortie": "unity/Assets/Larsen/Modeles/brandr-essai",
+  "execution_pc": true,
+  "prompt": "A fallen Norse warrior standing in a neutral A-pose, arms held away from the body, legs slightly apart. Lean and resolute, broad shoulders, short braided beard, weathered stern face, no helmet. Dark blue wool tunic under a worn steel and leather lamellar vest, fur-trimmed shoulder mantle, leather bracers, belt and boots. Holds a single-edged sword in his right hand, blade pointing down along the leg. No shield, no cape reaching the ground.",
+  "consigne_texture": "Cold blue wool, slate-grey worn steel, brown leather, snow-white fur trim; ember-orange and gold accents on the sword guard and the belt buckle.",
+  "actions_meshy": {
+    "repos": 89,
+    "course": 658,
+    "attaque": 219,
+    "speciale": 242,
+    "ultime": 238,
+    "dash": 158,
+    "parade": 147,
+    "coup-recu": 178,
+    "chute": 187
+  }
+}

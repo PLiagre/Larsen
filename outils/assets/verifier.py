@@ -28,6 +28,7 @@ import re
 import sys
 
 from . import blender_pipeline, provenance
+from .executer import est_un_personnage
 from .reglages import ReglagesAssetsRefuses, charger
 
 # La première ligne d'un pointeur Git LFS, et la taille au-delà de laquelle un fichier n'en est pas un (la
@@ -116,11 +117,13 @@ def verifier_depot(racine: Path, non_verifies: list[str] | None = None) -> list[
                 except (OSError, json.JSONDecodeError) as e:
                     fautes.append(f"{rapport_3d.relative_to(racine).as_posix()} illisible : {e}")
                     continue
+                categorie = str(spec.get("categorie", "3d"))
                 fautes.extend(blender_pipeline.verifier_rapport_3d(
                     rapport, reglages,
-                    categorie=str(spec.get("categorie", "3d")),
+                    categorie=categorie,
                     classe=str(spec.get("classe", "decor")),
                     effet_joueur=bool(spec.get("effet_joueur", False)),
+                    gestes_a_part=est_un_personnage(categorie, str(spec.get("fournisseur", ""))),
                 ))
     return fautes
 

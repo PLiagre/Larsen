@@ -37,7 +37,7 @@ SCHEMA_AUDIT_STUDIO = _objet({
         "titre": _chaine("titre clair en français pour l'issue GitHub"),
         "categorie": {"type": "string", "enum": ["3d", "animation", "son"]},
         "classe": _chaine("pour 3d/animation : heros, ennemi, boss, decor, objet ou arme ; sinon vide"),
-        "slot": _chaine("emplacement logique d'import automatique dans le jeu : heros, ennemi:contact, ennemi:tireur, ennemi:lourd, ennemi:boss, sfx:impact, sfx:parade, sfx:dash, sfx:geste_juste, sfx:ultime, sfx:coup_recu, sfx:ui_clic, objet:<id>, arme:<id>, decor:<id>"),
+        "slot": _chaine("emplacement logique d'import automatique dans le jeu : heros, ennemi:contact, ennemi:tireur, ennemi:lourd, ennemi:boss, sfx:impact, sfx:parade, sfx:dash, sfx:geste_juste, sfx:ultime, sfx:coup_recu, sfx:ui_clic, objet:<id>, arme:<id>, decor:<id>, modele:<id> (un personnage de Meshy, livré dans unity/Assets/Larsen/Modeles/<id>)"),
         "machine": {"type": "string", "enum": ["vps", "pc"]},
         "pourquoi": _chaine("ce que cet asset remplace ou habille dans la tranche, et l'étape de CAP.md qu'il sert"),
         "brief_artistique": _chaine("direction artistique précise, tenue de docs/VISION.md : silhouette, matières, pose, ambiance, timbres"),
@@ -68,7 +68,7 @@ SCHEMA_VALIDATION_CTO_STUDIO = _objet({
     "verdict": {"type": "string", "enum": ["ACCEPTE", "CORRIGER"]},
     "resume": _chaine("synthèse claire en français de ce que tu as vu sur les aperçus et vérifié dans le dépôt"),
     "da_respectee": {"type": "boolean", "description": "vrai si la silhouette, les matières et l'ambiance tiennent la direction artistique de docs/VISION.md, et si l'asset ne porte pas la couleur du danger"},
-    "integration_valide": {"type": "boolean", "description": "vrai si l'asset est proprement intégré dans CatalogueDesAssetsStudio, sans shader rose ni régression Unity"},
+    "integration_valide": {"type": "boolean", "description": "vrai si l'asset est proprement intégré dans CatalogueDesAssetsStudio (un personnage, slot modele:<id>, dans unity/Assets/Larsen/Modeles/<id>/), sans shader rose ni régression Unity"},
     "provenance_conforme": {"type": "boolean", "description": "vrai si assets/provenance.json et assets/catalogue.json sont complets et conformes à la licence et à Steam"},
     "constats": _liste(_objet({
         "gravite": {"type": "string", "enum": ["bloquant", "mineur"]},
@@ -142,9 +142,9 @@ def _regle_des_modeles(projet: Projet) -> str:
         lignes.append(f"  Ne demande rien en {categories} : dans `atelier.toml`, {cles} "
                       f"{'valent' if len(par_script) > 1 else 'vaut'} `blender`, et un modèle fait par script serait refait.")
     if "animation" not in par_script:
-        lignes.append("  Un personnage se demande en `animation` : c'est elle qui lui donne son squelette et ses gestes "
-                      "(`3d` ne rend qu'un maillage : un décor, un objet, une arme). Brandr d'abord, puis ceux que "
-                      "l'étape en cours demande.")
+        lignes.append("  Un personnage se demande en `animation`, sous le slot `modele:<id>` : c'est elle qui lui donne son "
+                      "squelette et ses gestes (`3d` ne rend qu'un maillage : un décor, un objet, une arme). Brandr d'abord, "
+                      "puis ceux que l'étape en cours demande.")
     if len(par_script) < len(_FOURNISSEUR_DES_MODELES):
         lignes.append("  Chaque génération dépense les crédits de l'abonnement : un modèle par demande, jamais deux "
                       "demandes pour le même modèle, et pas plus que `credits_meshy_max_par_asset` "
@@ -265,8 +265,38 @@ def corps_issue_asset(demande: dict) -> str:
 
 
 _SLOTS = ("`heros`, `ennemi:contact`, `ennemi:tireur`, `ennemi:lourd`, `ennemi:boss`, `sfx:impact`, `sfx:parade`, "
-          "`sfx:dash`, `sfx:geste_juste`, `sfx:ultime`, `sfx:coup_recu`, `sfx:ui_clic`, `objet:<id>`, `arme:<id>` "
-          "ou `decor:<id>`")
+          "`sfx:dash`, `sfx:geste_juste`, `sfx:ultime`, `sfx:coup_recu`, `sfx:ui_clic`, `objet:<id>`, `arme:<id>`, "
+          "`decor:<id>` ou `modele:<id>` (un personnage de Meshy, livré dans `unity/Assets/Larsen/Modeles/<id>/`)")
+
+# Où un personnage de Meshy est livré : son dossier porte son identifiant.
+_DOSSIER_DES_PERSONNAGES = "unity/Assets/Larsen/Modeles"
+# Le nom de chaque jeu de gestes dans la consigne, et la classe de la recette qui le prend.
+_JEUX_DE_GESTES = {"heros": "un héros (`classe: \"heros\"`)", "ennemi": "un ennemi (`classe: \"ennemi\"` ou `\"boss\"`)"}
+
+
+def _table_des_gestes_meshy() -> str:
+    """Les clips de Meshy qui tiennent chaque geste, lus dans
+    `outils/assets/gestes_meshy.toml` : la seule source des `actions_meshy`."""
+    from outils.assets.reglages import charger_gestes_meshy
+    lignes = []
+    for jeu, gestes in charger_gestes_meshy().items():
+        clips = ", ".join(f'"{g}": {c.action_id}' for g, c in gestes.items())
+        lignes.append(f"   - pour {_JEUX_DE_GESTES.get(jeu, jeu)} : `{{{clips}}}`")
+        lignes.extend(f"     · `{g}` ({c.cle}) : {c.note}" for g, c in gestes.items() if c.note)
+    return "\n".join(lignes)
+
+
+def _recette_d_un_personnage(champs: str) -> str:
+    """La recette d'un personnage de Meshy : son squelette et ses gestes
+    viennent de Meshy, son calage de Unity, et il est livré tel quel dans le
+    dossier des modèles du jeu."""
+    return f"""{champs}.
+   - `id` : le nom du personnage en minuscules, chiffres et tirets ; c'est le nom de son dossier, `{_DOSSIER_DES_PERSONNAGES}/<id>`, qui est sa `sortie`, et son `slot` est `modele:<id>`.
+   - `actions_meshy` : le geste → identifiant du clip de son jeu de gestes, recopié de cette table, sans en retirer, en ajouter ni en inventer un :
+{_table_des_gestes_meshy()}
+     Reporte dans `note_proprietaire` ce que la table dit d'un geste mal tenu.
+2. Le personnage vient de Meshy (`fournisseur: "meshy"`) : n'écris aucun script Blender. Le `prompt` (en anglais, 600 caractères au plus) décrit le personnage seul (sa silhouette, ses matières, sa pose), pas le jeu : la chaîne y ajoute le style du jeu, et peint la texture dans ce style. Pour qu'un squelette s'y pose : un bipède debout, en pose neutre, les bras écartés du corps. Un héros tient son arme dans la main droite : écris-le, le jeu ne prend pas un héros les mains vides. `consigne_texture` (facultative, 300 caractères au plus) précise ses couleurs et ses matières, et `budget_triangles` borne le maillage.
+   Sur le PC, Meshy pose le squelette et joue chaque clip ; le corps et ses gestes sont livrés tels quels dans `{_DOSSIER_DES_PERSONNAGES}/<id>/` (`<id>.fbx`, `<id>@<geste>.fbx`, `provenance.txt`), puis `Larsen.IntegrationStudio.Integrer` les importe en humanoïde sur le rendu à contours, extrait la texture du corps, mesure le calage de ses gestes (`calage.txt`) et le photographie jouant son coup avant la validation du CTO. Il n'entre pas au catalogue des assets : le jeu le prend quand `ReglagesDesModeles` nomme son dossier, ce que fait la chaîne principale."""
 
 
 def _recette_d_un_modele(projet: Projet, categorie: str, dossier_recette: str) -> str:
@@ -279,13 +309,10 @@ def _recette_d_un_modele(projet: Projet, categorie: str, dossier_recette: str) -
              "embarquée pour ton), le reliera au `slot` dans "
              "`CatalogueDesAssetsStudio.asset` et photographiera le rendu en jeu avant la validation du CTO.")
     if _fournisseur(projet, categorie) == "meshy":
-        gestes = ("\n   - `actions_meshy` : associe chaque geste demandé (`repos`, `course`, …) à l'identifiant entier de "
-                  "son clip dans la bibliothèque d'animations de Meshy. N'en invente aucun : sans identifiant sûr, "
-                  "laisse-la vide et dis dans `note_proprietaire` quels gestes manquent." if categorie == "animation" else "")
-        squelette = (" Pour qu'un squelette s'y pose : un bipède debout, en pose neutre, les bras écartés du corps."
-                     if categorie == "animation" else "")
-        return f"""{champs}.{gestes}
-2. Le modèle vient de Meshy (`fournisseur: "meshy"`) : n'écris aucun script Blender. Le `prompt` (en anglais, 600 caractères au plus) décrit le modèle seul (sa silhouette, ses matières, sa pose), pas le jeu : la chaîne y ajoute le style du jeu, et peint la texture dans ce style. `consigne_texture` (facultative, 300 caractères au plus) précise ses couleurs et ses matières, et `budget_triangles` borne le maillage.{squelette}
+        if categorie == "animation":
+            return _recette_d_un_personnage(champs)
+        return f"""{champs}.
+2. Le modèle vient de Meshy (`fournisseur: "meshy"`) : n'écris aucun script Blender. Le `prompt` (en anglais, 600 caractères au plus) décrit le modèle seul (sa silhouette, ses matières, sa pose), pas le jeu : la chaîne y ajoute le style du jeu, et peint la texture dans ce style. `consigne_texture` (facultative, 300 caractères au plus) précise ses couleurs et ses matières, et `budget_triangles` borne le maillage.
 {suite}"""
     return f"""{champs}, `script_blender` (`generer.py`).
 2. Écris `{dossier_recette}/generer.py`, un script Python `bpy` autonome et propre (compatible Blender 5.2 LTS) qui construit le maillage stylisé, ses matières Principled BSDF en aplats, dans la palette de la vision, son armature et ses actions d'animation si `categorie == "animation"`.
@@ -409,7 +436,7 @@ Vérifie dans l'ordre, du plus grave au plus léger :
    - Un son ne s'écoute pas d'ici : lis son `prompt` et sa `recette_audio` dans `spec.json`, regarde sa forme d'onde, et dis dans ton résumé que tu ne l'as pas entendu. {_LES_SONS}
    - **Règle non négociable** : {_COULEUR_DU_DANGER}
 2. **Import automatique et intégration en jeu (`integration_valide`)** :
-   - L'asset est-il bien relié au bon `slot` dans `CatalogueDesAssetsStudio.asset` et déclaré `integre: true` dans `assets/catalogue.json` ?
+   - L'asset est-il bien relié au bon `slot` dans `CatalogueDesAssetsStudio.asset` et déclaré `integre: true` dans `assets/catalogue.json` ? Un personnage (slot `modele:<id>`) n'entre pas au catalogue Unity : il est dans `unity/Assets/Larsen/Modeles/<id>/`, avec un fichier par geste, son `calage.txt` mesuré et sa texture dans `Textures/` ; sa capture le montre jouant son coup. Le jeu le prendra quand la chaîne principale nommera son dossier : ce n'est pas une intégration ratée.
    - Sur les captures Unity en jeu (si 3D/animation), le modèle se peint à contours comme les personnages (des aplats, une ombre franche, un contour sombre), aucun matériau rose/magenta (shader manquant), échelle et ancrage au sol cohérents, tests Unity Studio verts.
    - Aucun fichier interdit ({_interdits_texte(projet)}) n'a été touché.
 3. **Provenance et droits Steam (`provenance_conforme`)** :

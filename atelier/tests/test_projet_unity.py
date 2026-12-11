@@ -81,6 +81,24 @@ def test_l_integration_studio_existe_et_lit_les_arguments_du_pc(unity_dicte, tmp
         assert any(re.search(rf"\bclass\s+{re.escape(nom_classe)}\b", src) for src in _sources().values()), classe
 
 
+def test_un_personnage_de_modeles_se_photographie_et_s_integre_avec_ce_que_le_projet_lit(unity_dicte, tmp_path):
+    """Le groupe `studio-personnage` lit le nom du personnage que le PC passe ; la réussite de son intégration
+    se dit avec le mot que le PC cherche dans le journal."""
+    from atelier import studio_pc
+    pc.compiler_et_photographier(RACINE, tmp_path / "captures", scenario=studio_pc._scenario_capture_studio("modele:brandr"),
+                                 modele=studio_pc._modele_du_slot("modele:brandr"))
+    argv = unity_dicte[0]
+    assert argv[argv.index("-larsenModele") + 1] == "brandr"
+    groupe = argv[argv.index("-larsenScenario") + 1]
+    scenarios = [texte for texte in _sources().values() if f'[ScenarioDeCapture("{groupe}"' in texte]
+    assert len(scenarios) == 1, f"aucun scénario du groupe {groupe}"
+    assert '"-larsenModele"' in scenarios[0], f"le groupe {groupe} ne lit pas -larsenModele"
+    [source] = _porte(pc.METHODE_INTEGRATION_STUDIO)
+    texte = source.read_text(encoding="utf-8")
+    assert f'"{studio_pc.PREFIXE_MODELE}"' in texte, "IntegrationStudio ne reconnaît pas le slot d'un personnage"
+    assert f'"{pc.REUSSITES_DE_L_INTEGRATION[0]}"' in texte, "le mot de la réussite n'est pas celui que le PC lit"
+
+
 def test_chaque_assembly_de_tests_a_sa_definition(unity_dicte, tmp_path):
     pc.jouer_les_tests(RACINE, tmp_path / "tests")
     argv = unity_dicte[0]

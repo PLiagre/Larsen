@@ -28,7 +28,7 @@ quitté.
 |---|---|
 | **la vision** | elle fait foi. Une fiche, une recette ou un asset livré qui date de l'univers quitté garde ce à quoi il sert, et reprend sa direction de la vision ; le CTO juge d'après elle, pas d'après la fiche |
 | **la tranche** | un asset remplace ou habille ce qui existe : le champ de tertres, Brandr, les trois guerriers morts, le roi de tertre, la veilleuse de feu, l'arme qui tranche, les objets en place. Rien pour un lieu, une arme, un ennemi ou un objet de plus, ni pour ce qui est gelé |
-| **les modèles 3D et les animations** | ils viennent de Meshy : des personnages à squelette humanoïde. `modele_3d` vaut `meshy` : les décors, les objets et les armes s'ouvrent. `animation` vaut encore `blender` : les personnages attendent que leurs fichiers entrent par `unity/Assets/Larsen/Modeles/`. Tant que `[studio.fournisseurs]` donne `blender` à une catégorie, Neon n'y demande rien : un modèle fait par script serait refait. Une demande déjà ouverte est menée à son terme |
+| **les modèles 3D et les animations** | ils viennent de Meshy : des personnages à squelette humanoïde. `modele_3d` vaut `meshy` : les décors, les objets et les armes. `animation` vaut `meshy` : les personnages, livrés dans `unity/Assets/Larsen/Modeles/<id>/` sous le slot `modele:<id>` (voir « Meshy : ce que la chaîne demande »). Tant que `[studio.fournisseurs]` donne `blender` à une catégorie, Neon n'y demande rien : un modèle fait par script serait refait. Une demande déjà ouverte est menée à son terme |
 | **les sons du combat** | ils restent au Studio, par synthèse : l'impact, la parade, le dash, le coup reçu, la réussite d'un geste sur le temps, l'ultime, l'interface. Un son livré dans l'univers quitté se refait par une demande neuve sur le même `slot` |
 | **la musique** | la chaîne n'en génère pas : le propriétaire produit les morceaux avec Suno. Neon n'en demande pas, et refuse d'en préparer |
 | **la couleur du danger** | la vision la veut vert spectral ; le contrôle des assets refuse encore la plage `[danger]` de `outils/assets/reglages.toml`, et le jeu lit la sienne sur `Rendu/Danger.mat`. Un asset ne porte ni l'une ni l'autre |
@@ -227,11 +227,32 @@ Tout se règle dans `[meshy]` de
   lumineux. Il ne nomme aucun autre jeu. Une recette peut y ajouter sa
   `consigne_texture`, 800 caractères au plus en tout.
 - **Les personnages** (`heros`, `ennemi`, `boss`) se génèrent bras écartés
-  (`a-pose`), pour que le squelette s'y pose. Une recette d'animation nomme
-  ses gestes : `actions_meshy` associe chaque geste (`repos`, `course`, …) à
-  l'identifiant entier de son clip dans la bibliothèque de Meshy ; chaque
-  geste se livre en `<id>@<geste>.fbx`, comme `Assets/Larsen/Modeles/` les
-  nomme.
+  (`a-pose`), pour que le squelette s'y pose, un squelette `mixamo`
+  (`squelette`), qu'Unity reconnaît en humanoïde. Une recette d'animation
+  nomme ses gestes : `actions_meshy` associe chaque geste (`repos`, `course`,
+  …) à l'identifiant entier de son clip dans la bibliothèque de Meshy, repris
+  de [`outils/assets/gestes_meshy.toml`](../outils/assets/gestes_meshy.toml)
+  (les neuf gestes du héros, les sept d'un ennemi, et ce que chaque clip tient
+  mal : la bibliothèque n'a ni esquive sur place, ni étourdissement). Les
+  consignes de Neon lui donnent cette table ; elle n'invente aucun
+  identifiant.
+- **Le chemin d'un personnage.** Il est livré dans
+  `unity/Assets/Larsen/Modeles/<id>/` : son corps `<id>.fbx` tel que Meshy
+  l'a riggé (Blender n'en tire que le rapport et l'aperçu : un réexport
+  pourrait changer le squelette que ses gestes attendent), un
+  `<id>@<geste>.fbx` par geste, et `provenance.txt`. Son slot est
+  `modele:<id>` : `IntegrationStudio` l'importe en humanoïde sur le rendu à
+  contours (`ImportDesModeles`), extrait la texture de son corps dans
+  `Textures/`, et mesure son calage (`calage.txt`, `MesureDuCalage`, seuils
+  dans `Modeles/ReglagesDeLaMesure.asset`) : la course au glissement de ses
+  pieds, le coup autour du pic de vitesse de la main droite, la garde à la
+  hauteur des mains. La capture `studio-personnage` le pose dans l'arène,
+  jouant son coup, et refuse un corps sans avatar humanoïde ou resté blanc.
+  Il n'entre pas au catalogue : le jeu le prend quand `ReglagesDesModeles`
+  nomme son dossier, ce que fait la chaîne principale, et le contrôle des
+  modèles exige alors les gestes, le calage et l'arme de son rôle. Chaque
+  geste embarque le maillage et la texture : un personnage pèse une
+  quarantaine de Mo en LFS.
 - **Le coût.** Le devis entier d'un asset (modèle, squelette, gestes) est
   tiré de la grille de prix de `[meshy]` et refusé au-delà de
   `credits_meshy_max_par_asset` avant la première dépense : un décor coûte

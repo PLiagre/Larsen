@@ -163,12 +163,17 @@ def test_meshy_rigge_le_modele_puis_joue_un_clip_par_geste_nomme_comme_les_model
     assert meshy.commandes() == ["balance get", "rigging create", "animations create", "animations create"]
     rig = meshy.appels[1][0]
     assert _valeur(rig, "--input-task-id") == "tache-modele" and _valeur(rig, "--height-meters") == "1.9"
+    # Le squelette est celui que les réglages nomment, et dont Unity reconnaît chaque os.
+    assert _valeur(rig, "--skeleton-template") == charger().meshy.squelette == "mixamo"
     # Chaque clip se joue sur le squelette que la tâche de rigging vient de rendre.
     assert {_valeur(a, "--rig-task-id") for a, _ in meshy.appels[2:4]} == {"tache-2"}
     assert [_valeur(a, "--action-id") for a, _ in meshy.appels[2:4]] == ["0", "14"]
-    assert res.fichiers[0].parent == tmp_path / "bruts" and res.fichiers[0].name.startswith("brandr-squelette-")
-    assert [p.name for p in res.fichiers[1:]] == ["brandr@repos.fbx", "brandr@course.fbx"]
-    assert all(p.parent == tmp_path / "sortie" for p in res.fichiers[1:])
+    # Le corps et ses gestes se livrent côte à côte, nommés comme `Modeles/<nom>/` les veut ; le corps est
+    # celui que Meshy a rendu, octet pour octet, et son fichier brut reste à part.
+    assert [p.name for p in res.fichiers] == ["brandr.fbx", "brandr@repos.fbx", "brandr@course.fbx"]
+    assert all(p.parent == tmp_path / "sortie" for p in res.fichiers)
+    bruts = sorted((tmp_path / "bruts").glob("brandr-squelette-*.fbx"))
+    assert len(bruts) == 3 and res.fichiers[0].read_bytes() == next(b for b in bruts if "@" not in b.name).read_bytes()
     assert res.credits_estimes == 5 + 2 * 3 and res.credits_depenses == 3 * 5
 
     # Rejouée (une recette repassée après une faute de Blender), rien ne se repaie et les clips se relivrent.
