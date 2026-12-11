@@ -168,9 +168,20 @@ namespace Larsen.Captures
             float entiere = EffetsDuHeros.RayonDessine(attaque.portee, r);
             if (effets.RayonDeLaTrace < 0.9f * entiere || effets.RayonDeLaTrace > entiere + TOLERANCE_M)
                 throw new InvalidOperationException("la trace de la masse est ouverte sur " + effets.RayonDeLaTrace + " m : entre 90 % et 100 % de " + entiere + " m à la fin de l'élan");
-            var pose = controle.Gestes.Pose;
-            if (!(pose.inclinaison < 0 && pose.elevation > 0 && pose.ecrasement < 0))
-                throw new InvalidOperationException("le héros n'est pas dressé à la fin de l'élan : inclinaison " + pose.inclinaison + ", élévation " + pose.elevation + ", écrasement " + pose.ecrasement);
+            var gestes = controle.Gestes;
+            if (gestes.MeneUnSquelette)
+            {
+                // Le corps à squelette joue l'animation de l'attaque aux durées du genre : l'élan se lit à son instant.
+                string joue = gestes.Animation != null ? gestes.Animation.Geste : null;
+                if (joue != AnimationDuHeros.ATTAQUE)
+                    throw new InvalidOperationException("le lecteur du héros joue « " + joue + " » au lieu de « " + AnimationDuHeros.ATTAQUE + " » à la fin de l'élan de la masse");
+            }
+            else
+            {
+                var pose = gestes.Pose;
+                if (!(pose.inclinaison < 0 && pose.elevation > 0 && pose.ecrasement < 0))
+                    throw new InvalidOperationException("le héros n'est pas dressé à la fin de l'élan : inclinaison " + pose.inclinaison + ", élévation " + pose.elevation + ", écrasement " + pose.ecrasement);
+            }
             if (mannequin.CoupsRecus != coupsAvant) throw new InvalidOperationException("le mannequin est touché avant le coup de la masse");
         }
 
@@ -344,6 +355,8 @@ namespace Larsen.Captures
                 if (perdu()) throw new InvalidOperationException(quoi + " est passé : l'automate est dans l'état " + controle.Automate.Etat + " depuis " + controle.Automate.TempsDansLEtat + " s");
                 if (pas >= PAS_MAX) throw new InvalidOperationException(quoi + " n'arrive pas en " + PAS_MAX + " pas : l'automate est dans l'état " + controle.Automate.Etat + " depuis " + controle.Automate.TempsDansLEtat + " s");
                 controle.Avancer(PAS_DU_HEROS_S);
+                // Le temps du jeu est figé : un corps à squelette ne lit que le pas que le scénario lui donne.
+                if (controle.Gestes.MeneUnSquelette) controle.Gestes.Actualiser(PAS_DU_HEROS_S);
             }
         }
 

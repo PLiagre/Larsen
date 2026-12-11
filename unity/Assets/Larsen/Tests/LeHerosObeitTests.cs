@@ -12,11 +12,13 @@ namespace Larsen.Tests
     //   - le dash et la parade coupent l'attaque, la spéciale et l'ultime à chacune de leurs phases (élan, coup,
     //     récupération), à 30, 60 et 144 images par seconde, avec ou sans arrêt sur image en cours. Dans l'appel de la
     //     pression : l'état change, le temps passé dedans est nul, l'arrêt est levé, l'effet du coup coupé est éteint, et
-    //     l'habit prend la part du nouveau geste, pas celle du geste coupé. Ensuite le coup coupé ne touche plus personne
-    //     pendant toute sa durée.
+    //     l'habit prend la part du nouveau geste, pas celle du geste coupé ; sur le héros à squelette, le lecteur prend le
+    //     geste du nouvel état. Ensuite le coup coupé ne touche plus personne pendant toute sa durée.
     //   - chaque action que le tableau de CinqActionsTests permet depuis un état part dans l'appel, sans un pas de temps
     //     de retard ; la fonction qui le juge échoue sur un héros qui retient la pression, et sur un héros qui change
     //     d'état mais garde du temps passé dedans.
+    //   - chaque cas se joue sur le héros sans corps et sur le héros à squelette (le corps livré) : les règles de
+    //     l'automate sont les mêmes.
     // Tous les chiffres de jeu viennent des réglages livrés ; les cadences, les tolérances et l'arrêt d'essai sont ceux du
     // test.
     public class LeHerosObeitTests
@@ -59,6 +61,7 @@ namespace Larsen.Tests
                 if (effets.MaillageDeLOnde != null) Object.DestroyImmediate(effets.MaillageDeLOnde);
                 if (effets.MaillageDeLaTrace != null) Object.DestroyImmediate(effets.MaillageDeLaTrace);
             }
+            gestes?.Liberer();
             foreach (var objet in aDetruire)
                 if (objet != null) Object.DestroyImmediate(objet);
             aDetruire.Clear();
@@ -72,7 +75,7 @@ namespace Larsen.Tests
         // Pose un héros comme celui de l'arène (sa capsule, une visière, un éclat d'impact éteint), ses effets et ses
         // gestes ; avec `mannequin`, un mannequin devant lui, à portée de l'attaque, de la spéciale et de l'ultime. Défait
         // d'abord la scène d'avant.
-        Mannequin Poser(bool mannequin)
+        Mannequin Poser(bool mannequin, bool squelette = false)
         {
             Defaire();
             r = HerosTests.ReglageLivre();
@@ -103,7 +106,13 @@ namespace Larsen.Tests
             gestes = controle.Gestes;
             Assert.That(gestes, Is.Not.Null);
             gestes.reglages = PosesDuCorpsTests.CorpsLivres();
+            if (squelette)
+            {
+                gestes.corps = BancDuHeros.CorpsLivre();
+                gestes.modeles = BancDuHeros.ModelesLivres();
+            }
             gestes.Actualiser(0);
+            Assert.That(gestes.MeneUnSquelette, Is.EqualTo(squelette), squelette ? "le héros ne mène pas son squelette : le cas ne prouve rien" : "le héros sans corps mène un squelette");
 
             var plan = new GameObject("Effets qui obéissent");
             aDetruire.Add(plan);
@@ -181,8 +190,9 @@ namespace Larsen.Tests
                     foreach (var coupure in COUPURES)
                         foreach (int cadence in CADENCES)
                             foreach (bool pendantUnArret in new[] { false, true })
-                                yield return new TestCaseData(coup, phase, coupure, cadence, pendantUnArret)
-                                    .SetName("Coupe_" + coup + "_" + phase + "_par_" + coupure + "_a_" + cadence + "ips_" + (pendantUnArret ? "pendant_un_arret" : "sans_arret"));
+                                foreach (bool squelette in new[] { false, true })
+                                    yield return new TestCaseData(coup, phase, coupure, cadence, pendantUnArret, squelette)
+                                        .SetName("Coupe_" + coup + "_" + phase + "_par_" + coupure + "_a_" + cadence + "ips_" + (pendantUnArret ? "pendant_un_arret" : "sans_arret") + (squelette ? "_squelette" : "_habit"));
         }
 
         // La source produit chaque combinaison une fois : une source vide ou incomplète ne joue aucune pression, et ne doit
@@ -191,7 +201,7 @@ namespace Larsen.Tests
         public void LaSourceDesCoupuresProduitChaqueCasUneFois()
         {
             var cas = ChaqueCoupChaquePhaseChaqueCoupureChaqueCadenceChaqueArret().ToList();
-            int attendu = COUPS.Sum(c => c.phases.Length) * COUPURES.Length * CADENCES.Length * 2;
+            int attendu = COUPS.Sum(c => c.phases.Length) * COUPURES.Length * CADENCES.Length * 2 * 2;
             Assert.That(attendu, Is.GreaterThan(0), "le test ne définit aucun cas : il ne prouve rien");
             Assert.That(cas, Has.Count.EqualTo(attendu), "la source ne produit pas toutes les combinaisons");
             Assert.That(cas.Select(c => string.Join("|", c.Arguments)).Distinct().Count(), Is.EqualTo(cas.Count), "la source produit un cas en double");
@@ -200,13 +210,14 @@ namespace Larsen.Tests
             Assert.That(cas.Select(c => (ActionDuHeros)c.Arguments[2]).Distinct().Count(), Is.EqualTo(2), "la source ne couvre pas le dash et la parade");
             Assert.That(cas.Select(c => (int)c.Arguments[3]).Distinct().Count(), Is.EqualTo(CADENCES.Length), "la source ne couvre pas chaque cadence");
             Assert.That(cas.Select(c => (bool)c.Arguments[4]).Distinct().Count(), Is.EqualTo(2), "la source ne couvre pas les deux arrêts");
+            Assert.That(cas.Select(c => (bool)c.Arguments[5]).Distinct().Count(), Is.EqualTo(2), "la source ne couvre pas le héros à squelette et le héros sans corps");
         }
 
         [TestCaseSource(nameof(ChaqueCoupChaquePhaseChaqueCoupureChaqueCadenceChaqueArret))]
-        public void UneCoupureArreteLeCoupDansLAppelEtLeLaisseArrete(ActionDuHeros coup, EtatDuHeros phase, ActionDuHeros coupure, int cadence, bool pendantUnArret)
+        public void UneCoupureArreteLeCoupDansLAppelEtLeLaisseArrete(ActionDuHeros coup, EtatDuHeros phase, ActionDuHeros coupure, int cadence, bool pendantUnArret, bool squelette)
         {
             float dt = 1f / cadence;
-            var mannequin = Poser(true);
+            var mannequin = Poser(true, squelette);
             Assert.That(CinqActionsTests.CE_QUI_PART[phase], Does.Contain(coupure), coupure + " ne part pas depuis " + phase + " selon le tableau : le cas ne prouve rien");
             if (coup == ActionDuHeros.Ultime) Charger();
             float duree = DureeDuCoup(coup, controle.Automate.AttaqueEnCours);
@@ -228,7 +239,10 @@ namespace Larsen.Tests
 
             int coupsAvant = mannequin.CoupsRecus;
             var poseAvant = gestes.Pose;
-            Assert.That(gestes.Ecart, Is.GreaterThan(1e-3f), "l'habit est au repos pendant " + phase + " : le cas ne prouve rien");
+            if (squelette)
+                Assert.That(gestes.Animation.Geste, Is.EqualTo(AnimationDuHeros.GesteDeLEtat(phase)), "le squelette ne joue pas le geste de " + phase + " : le cas ne prouve rien");
+            else
+                Assert.That(gestes.Ecart, Is.GreaterThan(1e-3f), "l'habit est au repos pendant " + phase + " : le cas ne prouve rien");
             if (EstUnElanOuUnCoup(phase))
             {
                 var (visibleAvant, renduAvant) = EffetDe(coup);
@@ -248,9 +262,17 @@ namespace Larsen.Tests
             Assert.That(visible, Is.False, "l'effet de " + coup + " reste visible après " + coupure);
             Assert.That(rendu, Is.Not.Null, "l'effet de " + coup + " n'est pas fabriqué");
             Assert.That(rendu.enabled, Is.False, "le rendu de l'effet de " + coup + " reste allumé après " + coupure);
-            Assert.That(PoseDiffere(gestes.Pose, poseAvant), Is.True, "l'habit ne change pas de pose à la pression de " + coupure);
-            float partDuNouveauGeste = Mathf.Abs(PoseDuCorps.PartDuHeros(etat, 0, r, gestes.Reglages, controle.Automate.AttaqueEnCours));
-            Assert.That(gestes.Part, Is.EqualTo(partDuNouveauGeste).Within(TOLERANCE_DE_LA_PART), "l'habit garde la part du geste coupé au lieu de celle de " + etat);
+            if (squelette)
+            {
+                // Avec un squelette, l'habit ne se pose plus : le geste du lecteur est celui du nouvel état dès l'appel.
+                Assert.That(gestes.Animation.Geste, Is.EqualTo(AnimationDuHeros.GesteDeLEtat(etat)), "le squelette garde le geste coupé au lieu de celui de " + etat);
+            }
+            else
+            {
+                Assert.That(PoseDiffere(gestes.Pose, poseAvant), Is.True, "l'habit ne change pas de pose à la pression de " + coupure);
+                float partDuNouveauGeste = Mathf.Abs(PoseDuCorps.PartDuHeros(etat, 0, r, gestes.Reglages, controle.Automate.AttaqueEnCours));
+                Assert.That(gestes.Part, Is.EqualTo(partDuNouveauGeste).Within(TOLERANCE_DE_LA_PART), "l'habit garde la part du geste coupé au lieu de celle de " + etat);
+            }
 
             // Le coup coupé ne touche plus jamais, pendant toute sa durée.
             int images = Mathf.CeilToInt(duree * cadence) + 1;
@@ -350,8 +372,9 @@ namespace Larsen.Tests
             return PartieDansLAppel(() => controle.Commander(action, Vector2.up), () => controle.Automate.Etat, () => controle.Automate.TempsDansLEtat, CinqActionsTests.PremierEtat(action));
         }
 
-        [Test]
-        public void ChaqueActionPermiseDepuisChaqueEtatPartDansLAppel()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ChaqueActionPermiseDepuisChaqueEtatPartDansLAppel(bool squelette)
         {
             int joues = 0;
             int attendus = 0;
@@ -361,7 +384,7 @@ namespace Larsen.Tests
                 attendus += ligne.Value.Length;
                 foreach (var action in ligne.Value)
                 {
-                    Poser(false);
+                    Poser(false, squelette);
                     Mener(ligne.Key);
                     var faute = Presser(action);
                     Assert.That(faute, Is.Null, action + " depuis " + ligne.Key + " : " + faute);
@@ -372,13 +395,14 @@ namespace Larsen.Tests
             Assert.That(joues, Is.EqualTo(attendus), "des pressions du tableau n'ont pas été jouées");
         }
 
-        [Test]
-        public void ChaqueActionPartDansLAppelDepuisLeHerosLibre()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ChaqueActionPartDansLAppelDepuisLeHerosLibre(bool squelette)
         {
             int joues = 0;
             foreach (var action in CinqActionsTests.CE_QUI_PART[EtatDuHeros.Libre])
             {
-                Poser(false);
+                Poser(false, squelette);
                 Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre), "le héros n'est pas libre au départ");
                 var faute = Presser(action);
                 Assert.That(faute, Is.Null, action + " depuis Libre : " + faute);

@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
 {
-    // Les gestes du héros sur son habit, image par image, avec ses formes simples (la capsule de la racine et sa visière)
-    // et avec le modèle du Studio :
+    // Les gestes du héros sans squelette, sur son habit, image par image, avec ses formes simples (la capsule de la racine et
+    // sa visière) et avec le modèle du Studio sans squelette (`heros-guerrier.fbx`, chargé par son chemin) :
     //   - chacune des cinq actions, le coup reçu et la chute donnent une pose distincte du repos pendant leur état, l'habit
     //     vu bouge, et le repos revient ensuite ;
     //   - à chaque image, l'habit ne déborde pas de son corps au-delà du débord maximal, même avec un geste démesuré ;
@@ -70,10 +71,10 @@ namespace Larsen.Tests
 
             if (modele)
             {
-                var catalogue = Resources.Load<CatalogueDesAssetsStudio>(CatalogueDesAssetsStudio.NOM_RESSOURCE);
-                Assert.That(catalogue, Is.Not.Null, "le catalogue du Studio n'est pas dans Resources");
-                Assert.That(catalogue.modeleHeros, Is.Not.Null, "le catalogue du Studio n'a pas de modèle du héros : le test ne prouve rien");
-                Assert.That(HabilleurStudio.HabillerHeros(controle, catalogue.modeleHeros), Is.Not.Null);
+                // Le modèle du Studio sans squelette, sorti du build, garde les poses d'un héros sans squelette.
+                var modeleSansSquelette = AssetDatabase.LoadAssetAtPath<GameObject>(ModelesTests.HEROS_ACTUEL);
+                Assert.That(modeleSansSquelette, Is.Not.Null, ModelesTests.HEROS_ACTUEL + " ne se charge pas : le test ne prouve rien");
+                Assert.That(HabilleurStudio.HabillerHeros(controle, modeleSansSquelette), Is.Not.Null);
             }
 
             gestes = controle.Gestes;

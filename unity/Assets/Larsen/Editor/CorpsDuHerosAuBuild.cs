@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+namespace Larsen
+{
+    // Remplit `Modeles/CorpsDuHeros.asset` depuis le dossier de Modeles/ que nomme `ReglagesDesModeles.heros` : son nom, son
+    // corps `<nom>.fbx`, l'animation de chaque geste d'un héros `<nom>@<geste>.fbx` et son calage `calage.txt`. L'asset
+    // n'est jamais écrit à la main, et il n'est réécrit que s'il diffère de ce que le dossier donne.
+    //   - Avant chaque build : un corps du héros fautif (un geste ou un calage qui manque, un calage faux) fait échouer le
+    //     build, avec ses fautes.
+    //   - Après chaque import, suppression ou déplacement sous Modeles/, à l'image suivante de l'éditeur, hors du jeu.
+    //   - Par le menu « Larsen/Remplir le corps du héros », ou sans écran :
+    //     Unity -batchmode -projectPath unity -executeMethod Larsen.CorpsDuHerosAuBuild.Commande -logFile <journal>
+    //     qui sort 0 si le corps est sans faute, 1 sinon.
+    // Changer `heros` change donc le corps du build, sans code.
+    public static class CorpsDuHerosAuBuild
+    {
+        public const string CHEMIN = ImportDesModeles.DOSSIER + "/CorpsDuHeros.asset";
+
+        // Le chemin d'asset de chaque fichier du dossier `nom`.
+        public static string DossierDe(string nom) => ImportDesModeles.DOSSIER + "/" + nom;
+        public static string CheminDuCorps(string nom) => DossierDe(nom) + "/" + nom + ".fbx";
+        public static string CheminDuGeste(string nom, string geste) => DossierDe(nom) + "/" + nom + "@" + geste + ".fbx";
+        public static string CheminDuCalage(string nom) => DossierDe(nom) + "/" + CalageDesGestes.FICHIER_DE_CALAGE;
+
+        // Chaque écart entre `corps` et le dossier `nom` : le nom, le corps, l'animation de chaque geste et le calage
+        // doivent venir de ce dossier, chacun de son fichier. Vide si le corps porte ce dossier.
+        public static List<string> Ecarts(CorpsDuHeros corps, string nom)
+        {
+            if (corps == null) return new List<string> { "aucun corps du héros (" + CHEMIN + ")" };
+            var ecarts = new List<string>();
+            if (corps.nom != nom) ecarts.Add("le corps du héros porte « " + corps.nom + " », les réglages des modèles nomment « " + nom + " »");
+            Comparer(ecarts, "le corps", corps.corps, CheminDuCorps(nom));
+            foreach (var geste in CalageDesGestes.GESTES_DU_HEROS)
+                Comparer(ecarts, "« " + geste + " »", corps.Animation(geste), CheminDuGeste(nom, geste));
+            Comparer(ecarts, "le calage", corps.calage, CheminDuCalage(nom));
+            return ecarts;
+        }
+
+        static void Comparer(List<string> ecarts, string quoi, UnityEngine.Object objet, string attendu)
+        {
+            string chemin = objet != null ? AssetDatabase.GetAssetPath(objet) : null;
+            if (chemin != attendu) ecarts.Add(quoi + " vient de « " + (chemin ?? "rien") + " », il faut « " + attendu + " »");
+        }
+
+        // Remplit l'asset depuis le dossier nommé par les réglages, le crée s'il manque, et ne l'enregistre que s'il a
+        // changé. Rend ce qui empêche le corps de jouer : ses écarts au dossier puis ses fautes ; vide s'il est bon.
+        public static List<string> Remplir()
+        {
+            var reglages = ControleDesModeles.Reglages();
+            if (reglages == null || string.IsNullOrWhiteSpace(reglages.heros))
+                return new List<string> { "les réglages des modèles (" + ControleDesModeles.CHEMIN_DES_REGLAGES + ") ne nomment pas le dossier du héros" };
+            string nom = reglages.heros;
+
+            var corps = AssetDatabase.LoadAssetAtPath<CorpsDuHeros>(CHEMIN);
+            bool nouveau = corps == null;
+            if (nouveau) corps = ScriptableObject.CreateInstance<CorpsDuHeros>();
+
+            var modele = AssetDatabase.LoadAssetAtPath<GameObject>(CheminDuCorps(nom));
+            var gestes = new List<CorpsDuHeros.Geste>();
+            foreach (var geste in CalageDesGestes.GESTES_DU_HEROS)
+            {
+                var animation = ControleDesModeles.AnimationDe(CheminDuGeste(nom, geste));
+                if (animation != null) gestes.Add(new CorpsDuHeros.Geste { geste = geste, animation = animation });
+            }
+            var calage = AssetDatabase.LoadAssetAtPath<TextAsset>(CheminDuCalage(nom));
+
+            bool change = nouveau || corps.nom != nom || corps.corps != modele || corps.calage != calage
+                || corps.gestes == null || !corps.gestes.Select(g => (g.geste, g.animation)).SequenceEqual(gestes.Select(g => (g.geste, g.animation)));
+            if (change)
+            {
+                corps.nom = nom;
+                corps.corps = modele;
+                corps.gestes = gestes;
+                corps.calage = calage;
+                if (nouveau) AssetDatabase.CreateAsset(corps, CHEMIN);
+                EditorUtility.SetDirty(corps);
+                AssetDatabase.SaveAssetIfDirty(corps);
+                Debug.Log("MODELES : le corps du héros porte maintenant « " + nom + " » (" + CHEMIN + ")");
+            }
+
+            var fautes = Ecarts(corps, nom);
+            fautes.AddRange(corps.Fautes());
+            return fautes;
+        }
+
+        [MenuItem("Larsen/Remplir le corps du héros")]
+        static void DepuisLeMenu()
+        {
+            var fautes = Remplir();
+            if (fautes.Count == 0) Debug.Log("MODELES : le corps du héros est sans faute");
+            else Debug.LogError("MODELES : le corps du héros a des fautes :\n" + string.Join("\n", fautes));
+        }
+
+        // La commande sans écran : remplit l'asset, dit ses fautes au journal, sort 0 s'il n'en a pas, 1 sinon.
+        public static void Commande()
+        {
+            var fautes = Remplir();
+            foreach (var faute in fautes) Debug.LogError("MODELES : " + faute);
+            if (fautes.Count == 0) Debug.Log("MODELES : le corps du héros est sans faute");
+            EditorApplication.Exit(fautes.Count == 0 ? 0 : 1);
+        }
+
+        static bool programme;
+
+        // Remplit l'asset à l'image suivante de l'éditeur, une fois, hors du jeu.
+        static void Programmer()
+        {
+            if (programme) return;
+            programme = true;
+            EditorApplication.delayCall += () =>
+            {
+                programme = false;
+                if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+                var fautes = Remplir();
+                if (fautes.Count > 0) Debug.LogWarning("MODELES : le corps du héros a des fautes :\n" + string.Join("\n", fautes));
+            };
+        }
+
+        // Un import, une suppression ou un déplacement sous Modeles/ (hors l'asset lui-même) fait remplir l'asset.
+        sealed class Suivi : AssetPostprocessor
+        {
+            static void OnPostprocessAllAssets(string[] importes, string[] supprimes, string[] deplaces, string[] depuis)
+            {
+                if (importes.Concat(supprimes).Concat(deplaces).Concat(depuis).Any(Touche)) Programmer();
+            }
+
+            static bool Touche(string chemin) =>
+                chemin != null && chemin != CHEMIN && chemin.Replace('\\', '/').StartsWith(ImportDesModeles.DOSSIER + "/", StringComparison.Ordinal);
+        }
+
+        // Avant chaque build : le corps du héros est rempli, et ses fautes font échouer le build.
+        sealed class AvantLeBuild : IPreprocessBuildWithReport
+        {
+            public int callbackOrder => 0;
+
+            public void OnPreprocessBuild(BuildReport report)
+            {
+                var fautes = Remplir();
+                if (fautes.Count > 0)
+                    throw new BuildFailedException("le corps du héros (" + CHEMIN + ") ne joue pas :\n" + string.Join("\n", fautes));
+            }
+        }
+    }
+}

@@ -35,7 +35,7 @@ namespace Larsen.Captures
         static GameObject corps;
         static Animator animateur;
         static LecteurDuModele lecteur;
-        static ControleDesModeles.Calage calage;
+        static CalageDesGestes.Calage calage;
         static string dossier;
         static string nom;
         static Quaternion[] poseDuPrecedent;
@@ -104,9 +104,9 @@ namespace Larsen.Captures
 
             var modele = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(dossier + "/" + nom + ".fbx");
             if (modele == null) throw new InvalidOperationException("le corps du héros ne se charge pas : " + dossier + "/" + nom + ".fbx");
-            string fichierDeCalage = Path.Combine(Application.dataPath, "..", dossier, ControleDesModeles.FICHIER_DE_CALAGE);
-            if (!File.Exists(fichierDeCalage)) throw new InvalidOperationException("le calage du héros manque : " + dossier + "/" + ControleDesModeles.FICHIER_DE_CALAGE);
-            calage = ControleDesModeles.LireLeCalage(File.ReadAllText(fichierDeCalage));
+            string fichierDeCalage = Path.Combine(Application.dataPath, "..", dossier, CalageDesGestes.FICHIER_DE_CALAGE);
+            if (!File.Exists(fichierDeCalage)) throw new InvalidOperationException("le calage du héros manque : " + dossier + "/" + CalageDesGestes.FICHIER_DE_CALAGE);
+            calage = CalageDesGestes.LireLeCalage(File.ReadAllText(fichierDeCalage));
             if (calage.fautes.Count > 0)
                 throw new InvalidOperationException("le calage du héros a des fautes de forme : " + string.Join(" ; ", calage.fautes));
 
@@ -198,7 +198,7 @@ namespace Larsen.Captures
         // ----- un geste -----
 
         // Le repère du geste, coup ou garde ; une exception s'il manque.
-        static ControleDesModeles.CalageDUnGeste Repere(ControleDesModeles.CalageDUnGeste geste)
+        static CalageDesGestes.CalageDUnGeste Repere(CalageDesGestes.CalageDUnGeste geste)
         {
             if (string.IsNullOrEmpty(geste.repere) || !(geste.fin > geste.debut))
                 throw new InvalidOperationException("le calage de « " + geste.geste + " » n'a pas de repère : l'instant le plus fort ne se calcule pas");
@@ -207,7 +207,7 @@ namespace Larsen.Captures
 
         // Joue `nomDuGeste` sur le corps à l'instant que `instant` tire de son calage et de sa durée, attend des images,
         // puis vérifie la vue et la pose.
-        static IEnumerator Jouer(Camera camera, string nomDuGeste, Func<ControleDesModeles.CalageDUnGeste, double, double> instant)
+        static IEnumerator Jouer(Camera camera, string nomDuGeste, Func<CalageDesGestes.CalageDUnGeste, double, double> instant)
         {
             if (camera == null) throw new InvalidOperationException("la caméra manque");
             if (corps == null || !corps.activeInHierarchy || animateur == null)

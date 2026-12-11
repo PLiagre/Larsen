@@ -11,7 +11,8 @@ namespace Larsen
     //   - Le saut est l'écart entre la dernière pose et la première : ce que la boucle fait en repartant.
     // La suite est refusée si elle a moins de deux poses ou des poses sans os, si sa référence est nulle (une animation
     // immobile ne prouve rien), ou si son saut dépasse la marge fois sa référence. Une animation qui ne boucle pas n'a que
-    // son mouvement à prouver : `MesurerLeMouvement` ne juge pas le saut.
+    // son mouvement à prouver : `MesurerLeMouvement` ne juge pas le saut. Un passage d'un geste à un autre se juge sur la
+    // référence des deux animations (`MesurerLePassage`).
     public static class SautDePose
     {
         public sealed class Mesure
@@ -68,6 +69,27 @@ namespace Larsen
                     + " (" + marge.ToString(CultureInfo.InvariantCulture) + " fois la référence, " + Degres(mesure.reference) + ")");
             return mesure;
         }
+
+        // Un passage d'un geste à un autre : la suite des poses lues image par image pendant le passage, et la référence des
+        // deux animations (le plus grand écart entre deux de leurs images voisines). Le saut est le plus grand écart entre
+        // deux poses voisines du passage. Il est refusé si la suite a moins de deux poses ou des poses sans os, si la
+        // référence est nulle, ou si son saut dépasse la marge fois la référence.
+        public static Mesure MesurerLePassage(IReadOnlyList<Quaternion[]> poses, float reference, float marge)
+        {
+            var mesure = new Mesure();
+            if (!Lisible(poses, mesure)) return mesure;
+            mesure.reference = reference;
+            mesure.saut = Reference(poses);
+            if (!(reference > 0))
+                mesure.fautes.Add("la référence des deux animations est nulle : le passage ne se juge pas");
+            else if (mesure.saut > marge * reference)
+                mesure.fautes.Add("un os tourne de " + Degres(mesure.saut) + " en une image, plus de " + Degres(marge * reference)
+                    + " (" + marge.ToString(CultureInfo.InvariantCulture) + " fois la référence, " + Degres(reference) + ")");
+            return mesure;
+        }
+
+        // Le plus grand écart entre deux poses voisines de la suite ; 0 pour moins de deux poses.
+        public static float PlusGrandEcartVoisin(IReadOnlyList<Quaternion[]> poses) => poses == null ? 0 : Reference(poses);
 
         // Vrai si la suite a au moins deux poses, toutes du même nombre d'os, non nul ; sinon la faute est dans `mesure`.
         static bool Lisible(IReadOnlyList<Quaternion[]> poses, Mesure mesure)

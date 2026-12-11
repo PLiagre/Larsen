@@ -45,8 +45,8 @@ namespace Larsen
     //     pas : un objet équipé au seuil compte dès le geste suivant, et l'attaque déjà partie garde ce qui était porté à
     //     sa pression. Le hors-temps n'est jamais puni : l'effet s'ajoute pareil sur le temps et hors du temps. Sans
     //     équipement, ou sans genre porté, chaque chiffre est celui de `reglages`.
-    //   - Ses gestes (`GestesDuHeros`) sont posés au démarrage : ils lisent l'automate et posent son habit, sans rien
-    //     changer à ce qu'il fait, ni à son corps.
+    //   - Ses gestes (`GestesDuHeros`) sont posés au démarrage : ils lisent l'automate et posent son squelette ou son
+    //     habit, sans rien changer à ce qu'il fait, ni au corps qui touche.
     // Tous les chiffres viennent de `reglages`, des réglages du temps de `horloge` et du fichier d'objets de `equipement`.
     [RequireComponent(typeof(CharacterController))]
     public sealed class ControleDuHeros : MonoBehaviour

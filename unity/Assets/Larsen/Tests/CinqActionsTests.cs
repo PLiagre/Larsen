@@ -14,7 +14,8 @@ namespace Larsen.Tests
     //     et les durées de la spéciale et de l'ultime ; la charge de l'ultime, plafonnée, qui se vide à l'usage.
     //   - En scène, sur une horloge audio posée par le test : la spéciale et l'ultime partent à la pression, touchent
     //     plus large et plus loin, portent le même bonus sur le temps ; la charge monte d'un cran par geste sur le temps
-    //     et ne bouge pas sur un geste hors du temps.
+    //     et ne bouge pas sur un geste hors du temps. Chacun se joue sur le héros sans corps et sur le héros à squelette,
+    //     dont les gestes posent le corps livré à chaque pas : les règles sont les mêmes.
     // Tous les chiffres viennent des réglages livrés. L'estoc et la masse sont gelés hors du build : leurs genres se lisent
     // dans le fichier d'objets à genres gardé (`ObjetsAGenres.txt`).
     public class CinqActionsTests
@@ -42,6 +43,8 @@ namespace Larsen.Tests
         [TearDown]
         public void Ranger()
         {
+            corps?.Liberer();
+            corps = null;
             foreach (var objet in aDetruire)
                 if (objet != null) Object.DestroyImmediate(objet);
             aDetruire.Clear();
@@ -570,19 +573,30 @@ namespace Larsen.Tests
         // ------------------------------- en scène : les coups, le bonus, la charge
 
         ControleDuHeros controle;
+        // Les gestes du héros à squelette ; nuls pour le héros sans corps.
+        GestesDuHeros corps;
         HorlogeDuMorceau horloge;
         SourceAudioPosee source;
         readonly List<GesteDuHeros> gestes = new List<GesteDuHeros>();
 
         double DureeDUnTemps => 60.0 / temps.tempo;
 
-        void PoserLaScene()
+        void PoserLaScene(bool squelette)
         {
             var objet = new GameObject("Héros d'essai");
             aDetruire.Add(objet);
             controle = objet.AddComponent<ControleDuHeros>();
             controle.reglages = r;
             controle.Placer(AILLEURS + Vector3.up);
+            // Le héros à squelette porte le corps livré : ses gestes le posent à chaque pas, sans rien changer aux règles.
+            if (squelette)
+            {
+                corps = controle.Gestes;
+                corps.corps = BancDuHeros.CorpsLivre();
+                corps.modeles = BancDuHeros.ModelesLivres();
+                corps.Actualiser(0);
+                Assert.That(corps.MeneUnSquelette, Is.True, "le héros ne mène pas son squelette : le cas ne prouve rien");
+            }
             gestes.Clear();
             controle.UnGesteEstJuge += gestes.Add;
 
@@ -614,7 +628,11 @@ namespace Larsen.Tests
         // Fait passer le temps du jeu par petits pas jusqu'à ce que le héros soit libre.
         void FinirLeGeste()
         {
-            for (int i = 0; i < 2000 && controle.Automate.Etat != EtatDuHeros.Libre; i++) controle.Avancer(0.01f);
+            for (int i = 0; i < 2000 && controle.Automate.Etat != EtatDuHeros.Libre; i++)
+            {
+                controle.Avancer(0.01f);
+                if (corps != null) corps.Actualiser(0.01f);
+            }
             Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre), "le héros ne redevient pas libre");
         }
 
@@ -630,9 +648,9 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void LaSpecialeTouchePlusLoinEtPlusLargeQueLAttaque()
+        public void LaSpecialeTouchePlusLoinEtPlusLargeQueLAttaque([Values] bool squelette)
         {
-            PoserLaScene();
+            PoserLaScene(squelette);
             // Trop loin et trop de côté pour l'attaque, à portée de la spéciale.
             float distance = (r.porteeDuCoup + r.porteeDeLaSpeciale) / 2 + 0.5f;
             float angle = r.demiAngleDeLaSpeciale - 5;
@@ -654,9 +672,9 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void LUltimeToucheToutAutourDansSonRayonEtPasAuDela()
+        public void LUltimeToucheToutAutourDansSonRayonEtPasAuDela([Values] bool squelette)
         {
-            PoserLaScene();
+            PoserLaScene(squelette);
             var devant = PoserUnMannequin(r.rayonDeLUltime * 0.9f, 0);
             var derriere = PoserUnMannequin(r.rayonDeLUltime * 0.5f, 180);
             var deCote = PoserUnMannequin(r.rayonDeLUltime * 0.7f, 90);
@@ -678,9 +696,9 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void SurLeTempsLaSpecialeEtLUltimePortentLeMemeBonusQueLAttaque()
+        public void SurLeTempsLaSpecialeEtLUltimePortentLeMemeBonusQueLAttaque([Values] bool squelette)
         {
-            PoserLaScene();
+            PoserLaScene(squelette);
             var mannequin = PoserUnMannequin(r.porteeDuCoup * 0.8f, 0);
             float facteur = 1 + temps.bonusDeDegats;
 
@@ -709,9 +727,9 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void ChaqueGesteSurLeTempsChargeLUltimeDUnCran()
+        public void ChaqueGesteSurLeTempsChargeLUltimeDUnCran([Values] bool squelette)
         {
-            PoserLaScene();
+            PoserLaScene(squelette);
             var actions = new[] { ActionDuHeros.Attaque, ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Speciale };
             for (int i = 0; i < actions.Length; i++)
             {
@@ -725,9 +743,9 @@ namespace Larsen.Tests
 
         // Rouge d'abord : la charge ne bouge pas sur un geste hors du temps, quelle que soit l'action.
         [Test]
-        public void LaChargeNeBougePasSurUnGesteHorsDuTemps()
+        public void LaChargeNeBougePasSurUnGesteHorsDuTemps([Values] bool squelette)
         {
-            PoserLaScene();
+            PoserLaScene(squelette);
             GestesJustes(3);
             int charge = controle.Automate.ChargeDeLUltime;
             Assert.That(charge, Is.EqualTo(3 * r.chargeParGesteJuste), "trois gestes justes ne chargent pas trois crans : le test ne prouve rien");
@@ -749,9 +767,9 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void UnCoupRecuNeVidePasLaChargeEtSansMorceauRienNeLaCharge()
+        public void UnCoupRecuNeVidePasLaChargeEtSansMorceauRienNeLaCharge([Values] bool squelette)
         {
-            PoserLaScene();
+            PoserLaScene(squelette);
             GestesJustes(3);
             controle.Recevoir(1);
             Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(3 * r.chargeParGesteJuste), "un coup reçu vide la charge de l'ultime : le hors-temps n'est pas le seul à ne rien coûter");
@@ -763,9 +781,9 @@ namespace Larsen.Tests
 
         // L'ultime sur le temps ne se recharge pas lui-même : il se vide, et repart de zéro.
         [Test]
-        public void LUltimeSurLeTempsSeVideSansSeRecharger()
+        public void LUltimeSurLeTempsSeVideSansSeRecharger([Values] bool squelette)
         {
-            PoserLaScene();
+            PoserLaScene(squelette);
             GestesJustes(r.chargeMaximaleDeLUltime);
             PoserLHorloge(TEMPS_VISE + r.chargeMaximaleDeLUltime);
             Assert.That(controle.Commander(ActionDuHeros.Ultime), Is.True);
@@ -775,9 +793,9 @@ namespace Larsen.Tests
 
         // Tombé, le héros ne lance ni spéciale ni ultime.
         [Test]
-        public void TombeLeHerosNeLanceNiSpecialeNiUltime()
+        public void TombeLeHerosNeLanceNiSpecialeNiUltime([Values] bool squelette)
         {
-            PoserLaScene();
+            PoserLaScene(squelette);
             GestesJustes(r.chargeMaximaleDeLUltime);
             controle.Recevoir(r.pointsDeVie);
             Assert.That(controle.Commander(ActionDuHeros.Speciale), Is.False);

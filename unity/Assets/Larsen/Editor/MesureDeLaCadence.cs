@@ -19,15 +19,22 @@ namespace Larsen
     //   - Le nombre de corps se lit dans les douze fichiers de salle de la run : le plus grand nombre d'ennemis qu'une
     //     salle peut avoir en vie ensemble, plus le héros (`CorpsDeLaRun`).
     //   - La première scène du build s'ouvre et entre en Play. La synchronisation verticale et le plafond d'images sont
-    //     coupés. Autant de témoins que de corps sont posés dans le champ de la caméra du jeu, à contours, chacun mené à
-    //     chaque image par son lecteur à l'instant lu sur l'horloge audio. La caméra du jeu rend à chaque image dans une
-    //     cible de 1600 × 900.
+    //     coupés. Un corps de moins que le compte est posé en témoin dans le champ de la caméra du jeu, à contours,
+    //     chacun mené à chaque image par son lecteur à l'instant lu sur l'horloge audio : le dernier corps est le héros de
+    //     la scène, sur son propre squelette, qu'il mène lui-même. La caméra du jeu rend à chaque image dans une cible de
+    //     1600 × 900.
+    //   - Le héros joue ses gestes pendant la mesure, par ses vraies commandes (`Commander`) : à chaque temps du morceau
+    //     de la scène, lu sur son horloge audio, une action, dans l'ordre attaque, spéciale, dash, parade, ultime (la
+    //     jauge de l'ultime se charge à plein avant sa pression). Une action refusée ne fait rien. Il reste où il est,
+    //     sans stick ; le cercle de départ de la salle se retire pour qu'aucun ennemi n'entre, et la mesure échoue si la
+    //     salle se lance ou si le héros est touché.
     //   - Après la chauffe, la durée de chaque image est relevée pendant la mesure ; le jugement (`Juger`) veut qu'au
     //     moins `partDesImagesTenues` des images durent au plus 1 / `imagesParSecondeAuMoins` seconde, sur les
     //     réglages de l'affichage livrés ou sur ceux de `-larsenAffichage`.
-    // Le relevé dit le nombre de corps, la durée, les images, la part tenue et le verdict. La mesure sort 0 si le seuil
-    // est tenu, 1 s'il ne l'est pas ou si la mesure ne prouve rien (un témoin hors du champ, l'horloge audio arrêtée),
-    // 2 si elle n'a pas pu commencer.
+    // Le relevé dit le nombre de corps, la durée, les images, la part tenue, les gestes que le héros a joués et le
+    // verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est pas ou si la mesure ne prouve rien (un témoin ou le
+    // héros hors du champ, l'horloge audio arrêtée, le héros sans squelette ou qui n'a pas joué au moins
+    // `GESTES_DISTINCTS_MIN` gestes différents), 2 si elle n'a pas pu commencer.
     [InitializeOnLoad]
     public static class MesureDeLaCadence
     {
@@ -51,6 +58,11 @@ namespace Larsen
         const float ECART_DES_TEMOINS_M = 1.3f;
         // L'horloge audio doit avancer au moins de cette part de la mesure : sans quoi les témoins n'étaient pas animés.
         const double PART_DE_L_HORLOGE_MIN = 0.5;
+        // Le nombre de gestes différents (hors repos) que le lecteur du héros doit avoir joués pendant le relevé.
+        public const int GESTES_DISTINCTS_MIN = 2;
+        // Les actions que le héros presse, une par temps du morceau, dans cet ordre en boucle.
+        static readonly ActionDuHeros[] ACTIONS_DU_HEROS =
+            { ActionDuHeros.Attaque, ActionDuHeros.Speciale, ActionDuHeros.Dash, ActionDuHeros.Parade, ActionDuHeros.Ultime };
 
         // ---- Le jugement, en fonctions pures ----
 
@@ -120,6 +132,18 @@ namespace Larsen
             return jugement;
         }
 
+        // Juge les gestes que le lecteur du héros a joués : au moins `GESTES_DISTINCTS_MIN` noms différents, hors le repos,
+        // qui n'est pas un geste. Aucun geste, ou un seul nom, échoue.
+        public static List<string> JugerLesGestes(IEnumerable<string> joues)
+        {
+            var distincts = (joues ?? Enumerable.Empty<string>()).Where(g => !string.IsNullOrEmpty(g) && g != AnimationDuHeros.REPOS).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToList();
+            var fautes = new List<string>();
+            if (distincts.Count < GESTES_DISTINCTS_MIN)
+                fautes.Add("le héros n'a joué que " + distincts.Count + " geste(s) distinct(s)" + (distincts.Count > 0 ? " (" + string.Join(", ", distincts) + ")" : "")
+                    + ", il en faut au moins " + GESTES_DISTINCTS_MIN + " : la mesure ne prouve rien");
+            return fautes;
+        }
+
         static string Pour100(double part) => (part * 100).ToString("0.#", CultureInfo.InvariantCulture) + " %";
 
         // ---- La commande ----
@@ -176,9 +200,30 @@ namespace Larsen
         // écran, rien ne le lui demande), la mesure la fait rendre une fois par image.
         static int rendus, imagesDeChauffe;
         static bool rendueParLaMesure;
+        // Le héros de la scène et le morceau qui juge ses gestes ; les rendus de son corps à squelette et leurs plans de
+        // champ ; le dernier temps du morceau où une action est partie, et le rang de la prochaine action.
+        static ControleDuHeros heros;
+        static HorlogeDuMorceau morceau;
+        static ControleDeLaSalle salle;
+        static Renderer[] rendusDuHeros;
+        static readonly Plane[] plansDuChamp = new Plane[6];
+        static long dernierTemps = -1;
+        static int rangDeLAction;
+        // Les noms des gestes vus au lecteur du héros pendant le relevé, les pressions tentées et acceptées, et la première
+        // image où le héros est sorti du champ (-1 : jamais).
+        static readonly HashSet<string> gestesVus = new HashSet<string>();
+        static int pressionsTentees, pressionsAcceptees, imageDeLaSortie = -1;
 
         static void Remettre()
         {
+            heros = null;
+            morceau = null;
+            salle = null;
+            rendusDuHeros = null;
+            dernierTemps = -1;
+            rangDeLAction = pressionsTentees = pressionsAcceptees = 0;
+            imageDeLaSortie = -1;
+            gestesVus.Clear();
             imagesVues = 0;
             derniere = -1;
             camera = null;
@@ -238,6 +283,63 @@ namespace Larsen
             if (hors.Count > 0) throw new InvalidOperationException("des témoins sont hors du champ de la caméra : " + string.Join(", ", hors));
         }
 
+        // Prend le héros de la scène pour dernier corps : il doit mener son squelette, avoir posé son corps et être dans le
+        // champ de la caméra du jeu. La salle reste en attente : son cercle de départ se retire, comme le fait le boss, pour
+        // qu'aucun ennemi n'entre et ne touche le héros.
+        static void PreparerLeHeros()
+        {
+            heros = UnityEngine.Object.FindFirstObjectByType<ControleDuHeros>();
+            if (heros == null) throw new InvalidOperationException("aucun héros dans la scène : la mesure ne prouve rien");
+            var gestes = heros.Gestes;
+            if (!gestes.MeneUnSquelette) throw new InvalidOperationException("le héros ne mène pas de squelette : la mesure ne prouve rien");
+            if (gestes.CorpsPose == null || gestes.Animation == null) throw new InvalidOperationException("le héros mène son squelette, mais n'a pas posé son corps : la mesure ne prouve rien");
+            morceau = heros.horloge != null ? heros.horloge : UnityEngine.Object.FindFirstObjectByType<HorlogeDuMorceau>();
+            if (morceau == null) throw new InvalidOperationException("aucun morceau dans la scène : les gestes du héros ne se règlent sur rien, la mesure ne prouve rien");
+            rendusDuHeros = gestes.CorpsPose.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.enabled).ToArray<Renderer>();
+            if (rendusDuHeros.Length == 0) throw new InvalidOperationException("le corps du héros n'a aucun rendu à squelette allumé : la mesure ne prouve rien");
+            salle = UnityEngine.Object.FindFirstObjectByType<ControleDeLaSalle>();
+            if (salle != null && !salle.CercleRetire) salle.RetirerLeCercle();
+            if (HerosHorsDuChamp()) throw new InvalidOperationException("le héros est hors du champ de la caméra : la mesure ne prouve rien");
+        }
+
+        // Vrai si l'enveloppe des rendus du corps du héros est tout entière hors du champ de la caméra du jeu.
+        static bool HerosHorsDuChamp()
+        {
+            var enveloppe = rendusDuHeros[0].bounds;
+            for (int i = 1; i < rendusDuHeros.Length; i++) enveloppe.Encapsulate(rendusDuHeros[i].bounds);
+            GeometryUtility.CalculateFrustumPlanes(camera, plansDuChamp);
+            return !GeometryUtility.TestPlanesAABB(plansDuChamp, enveloppe);
+        }
+
+        // Le héros joue ses gestes : à chaque nouveau temps du morceau, lu sur son horloge audio, l'action suivante est
+        // pressée par sa vraie commande. Il reste où il est, et doit rester en vie, la salle en attente. Pendant le
+        // relevé, les gestes du lecteur, les pressions et la sortie du champ se notent.
+        static void LeHerosJoue(bool releve)
+        {
+            if (heros.Tombe || heros.CoupsRecus > 0) throw new InvalidOperationException("le héros a été touché pendant la mesure : elle ne prouve rien");
+            if (salle != null && salle.Etat != EtatDeLaSalle.Attente) throw new InvalidOperationException("la salle s'est lancée pendant la mesure : elle ne prouve rien");
+            if (morceau.Commence)
+            {
+                long temps = morceau.Horloge.TempsEnCours(morceau.EchantillonsJoues);
+                if (temps != dernierTemps)
+                {
+                    dernierTemps = temps;
+                    var action = ACTIONS_DU_HEROS[rangDeLAction++ % ACTIONS_DU_HEROS.Length];
+                    if (action == ActionDuHeros.Ultime)
+                        for (int i = 0; i < heros.reglages.chargeMaximaleDeLUltime; i++) heros.Automate.Charger();
+                    bool acceptee = heros.Commander(action);
+                    if (releve)
+                    {
+                        pressionsTentees++;
+                        if (acceptee) pressionsAcceptees++;
+                    }
+                }
+            }
+            if (!releve) return;
+            gestesVus.Add(heros.Gestes.Animation.Geste);
+            if (imageDeLaSortie < 0 && HerosHorsDuChamp()) imageDeLaSortie = durees.Count;
+        }
+
         static void Tick()
         {
             int code = SessionState.GetInt(Sortie, -1);
@@ -279,9 +381,11 @@ namespace Larsen
             cible.Create();
             camera.targetTexture = cible;
             RenderPipelineManager.endCameraRendering += CompterUnRendu;
-            PoserLesTemoins(SessionState.GetInt(Corps, 0));
+            // Le héros de la scène est l'un des corps : les témoins sont les autres.
+            PoserLesTemoins(SessionState.GetInt(Corps, 0) - 1);
+            PreparerLeHeros();
             debutDeLaChauffe = Time.realtimeSinceStartupAsDouble;
-            Debug.Log("CADENCE : " + TemoinEnScene.Poses.Count + " témoins posés, la chauffe commence");
+            Debug.Log("CADENCE : " + TemoinEnScene.Poses.Count + " témoins posés et le héros sur son squelette, la chauffe commence");
         }
 
         static void CompterUnRendu(ScriptableRenderContext contexte, Camera rendue)
@@ -295,6 +399,7 @@ namespace Larsen
             double maintenant = Time.realtimeSinceStartupAsDouble;
             double instant = AudioSettings.dspTime;
             foreach (var temoin in TemoinEnScene.Poses) temoin.Poser(instant);
+            LeHerosJoue(debutDeLaMesure >= 0);
             if (rendueParLaMesure) RenderPipeline.SubmitRenderRequest(camera, new UniversalRenderPipeline.SingleCameraRequest { destination = cible });
 
             if (debutDeLaMesure < 0)
@@ -321,11 +426,18 @@ namespace Larsen
             var jugement = Juger(durees, reglages.imagesParSecondeAuMoins, reglages.partDesImagesTenues);
             if (avanceeDeLHorloge < PART_DE_L_HORLOGE_MIN * duree)
                 jugement.fautes.Add("l'horloge audio n'a avancé que de " + Secondes(avanceeDeLHorloge) + " : les témoins n'étaient pas animés, la mesure ne prouve rien");
+            jugement.fautes.AddRange(JugerLesGestes(gestesVus));
+            if (!heros.Gestes.MeneUnSquelette)
+                jugement.fautes.Add("le héros ne mène plus de squelette : la mesure ne prouve rien");
+            if (imageDeLaSortie >= 0)
+                jugement.fautes.Add("le héros est sorti du champ de la caméra à l'image " + imageDeLaSortie + " du relevé : la mesure ne prouve rien");
             int ennemis = SessionState.GetInt(Ennemis, 0);
             double plusLongue = durees.Count > 0 ? durees.Max() : 0;
+            var joues = gestesVus.Where(g => g != AnimationDuHeros.REPOS).OrderBy(g => g, StringComparer.Ordinal).ToList();
             var lignes = new List<string>
             {
-                "corps : " + TemoinEnScene.Poses.Count + " témoins animés, à contours (" + ennemis + " ennemis en vie ensemble au plus dans une salle de la run, et le héros)",
+                "corps : " + (TemoinEnScene.Poses.Count + 1) + " corps à contours, " + TemoinEnScene.Poses.Count + " témoins animés et le héros sur son squelette (" + ennemis + " ennemis en vie ensemble au plus dans une salle de la run, et le héros)",
+                "gestes du héros : " + joues.Count + " gestes distincts joués (" + string.Join(", ", joues) + "), " + pressionsAcceptees + " pressions acceptées sur " + pressionsTentees + " tentées, une par temps du morceau",
                 "durée : " + Secondes(duree) + " de mesure, après " + Secondes(CHAUFFE_S) + " de chauffe, sans synchronisation verticale ni plafond, en " + Capture.LARGEUR + " × " + Capture.HAUTEUR,
                 "images : " + jugement.images + ", soit " + (jugement.images / Math.Max(duree, 1e-9)).ToString("0.#", CultureInfo.InvariantCulture) + " images par seconde en moyenne ; la plus longue a duré "
                     + (plusLongue * 1000).ToString("0.#", CultureInfo.InvariantCulture) + " ms",
