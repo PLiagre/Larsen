@@ -2565,7 +2565,7 @@ main.
 |---|---|---|
 | fondu vers une action | `fonduVersUnGeste` | 0,04 s |
 | fondu vers le repos ou la course | `fonduVersLeRepos` | 0,1 s |
-| marge du saut de pose d'un fondu | `margeDuFondu` | 1,65 fois la référence |
+| marge du saut de pose d'un fondu | `margeDuFondu` | 1,5 fois la référence |
 
 - **L'automate mène, l'animation suit** (`AnimationDuHeros`). L'état du héros et
   le temps passé dedans, en secondes de jeu, donnent l'instant de l'animation.
@@ -2580,6 +2580,18 @@ main.
   une durée dans `ReglagesDuHeros.asset` change la vitesse de l'animation, jamais
   l'inverse : à la première image du coup, l'animation est au début du coup de
   son calage, à une image près.
+- **La lame sur la cible.** À la première image du coup de l'attaque et de la
+  spéciale, celle où le coup peut toucher, la lame pointe dans la part de disque
+  que le coup touche : vue du poignet, la pointe de l'arme fait au sol avec le
+  regard du héros un angle d'au plus le demi-angle du coup de
+  `ReglagesDuHeros.asset` (`demiAngleDuCoup`, 60°, ou celui de l'arme figée à la
+  pression ; `demiAngleDeLaSpeciale`, 100°). La pointe est le sommet le plus
+  éloigné de la main droite parmi ceux qui sont pesés surtout sur elle, à la pose
+  de liaison : la règle vaut pour tout corps qui tient son arme dans cette main.
+  L'ultime touche tout autour du héros : la règle y est sans objet. Sur le corps
+  d'essai, la lame est à 36° à droite du regard au début du coup de l'attaque, et
+  à 64° au début du coup de la spéciale ; l'élan arme le geste avant, et le coup
+  balaie de droite à gauche.
 - **Les autres gestes.**
   - Libre, le héros court si le stick pousse et qu'il a parcouru une distance à
     cette image : la course avance son cycle de la distance parcourue, sur les
@@ -2616,11 +2628,11 @@ main.
   plus que `margeDuFondu` fois la référence. La référence est le plus grand
   écart entre deux images voisines des deux animations, lu à
   `imagesParSecondeDeLaMesure`. La marge est réglée sur le corps d'essai : avec
-  les fondus livrés, le pire passage fait 1,58 fois la référence (l'élan de
-  l'attaque coupé à sa fin par le dash) ; coupés secs, le repos et la course l'un
+  les fondus livrés, le pire passage fait 1,46 fois la référence (l'élan de la
+  spéciale coupé en son milieu par le dash) ; coupés secs, le repos et la course l'un
   vers l'autre font 3,3 fois. Les animations du corps d'essai, faites par script,
   font basculer l'avant-bras et la main droite de plus de 100° en une image dans
-  l'attaque, la spéciale, le dash et la chute : ces bascules gonflent la
+  plusieurs gestes (la spéciale, l'ultime, le dash, la chute) : ces bascules gonflent la
   référence, et un fondu qui les traverse les suit. La marge se règle de nouveau
   quand un autre corps prend la place du corps d'essai.
 - **Le corps.** Le héros porte le dossier que nomme `heros`. L'éditeur en remplit
@@ -2663,7 +2675,12 @@ PC :
 - `AnimationDuHerosTests` : à la première image du coup de l'attaque, de la
   spéciale et de l'ultime, à 30, 60 et 144 images par seconde, l'animation est au
   début du coup de son calage, à une image près ; un relevé en retard est vu, un
-  relevé vide échoue. Une durée doublée sur une copie des réglages double la
+  relevé vide échoue. À la première image du coup de l'attaque et de la spéciale,
+  aux trois cadences, sur le héros monté comme dans l'arène, la lame pointe dans
+  la part de disque du coup ; rejoué sur l'animation d'avant la retouche (la lame
+  à 165° et 134° du regard), le test échoue ; une lame derrière, ou dressée, est
+  vue, un relevé vide échoue, et pour l'ultime la règle se dit sans objet. Une
+  durée doublée sur une copie des réglages double la
   durée jouée, et les fenêtres de coup restent celles des réglages. Le même état
   donne la même pose aux trois cadences. Sur des héros montés comme dans
   l'arène, avec le corps livré : pour chaque action que le tableau des cinq
@@ -2704,9 +2721,10 @@ coups puis dasher au milieu de chacun ; parer en plein élan ; frapper le
 mannequin jusqu'à ne plus y penser ; entrer dans le cercle et nettoyer la
 première salle. Il dit quelle animation traîne, saute, ou ment sur l'instant du
 coup : chaque calage (`calage.txt`) et chaque fondu se retouche en mode direct
-dans la journée. À regarder d'abord : à la première image du coup de l'attaque,
-celle où le coup touche, la lame du corps d'essai est encore armée derrière
-l'épaule, et ne balaie qu'ensuite.
+dans la journée. À regarder d'abord : frapper le mannequin et dire si la lame
+ment encore sur l'instant du coup ; elle doit le traverser à l'image où le coup
+claque (« La lame sur la cible »).
+
 ### La cadence des modèles
 
 Le seuil de la finition (« L'affichage, la manette et l'écran du Deck »,

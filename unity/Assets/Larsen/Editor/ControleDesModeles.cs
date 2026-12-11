@@ -141,6 +141,46 @@ namespace Larsen
             return fautes;
         }
 
+        // La pointe de l'arme que tient l'os `main` du corps `corps` : parmi les sommets des rendus pesés surtout sur cet os,
+        // celui qui est le plus loin de l'os à la pose de liaison, rendu dans le repère de l'os. Elle suit donc l'os dans
+        // chaque pose. Faux si aucun sommet n'est pesé sur l'os : le corps ne tient rien dans cette main.
+        public static bool PointeDeLArme(GameObject corps, Transform main, out Vector3 pointe)
+        {
+            pointe = Vector3.zero;
+            if (corps == null || main == null) return false;
+            float loin = -1;
+            foreach (var rendu in corps.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                int os = Array.IndexOf(rendu.bones, main);
+                var maillage = rendu.sharedMesh;
+                if (os < 0 || maillage == null || os >= maillage.bindposes.Length) continue;
+                var liaison = maillage.bindposes[os];
+                var sommets = maillage.vertices;
+                var poids = maillage.boneWeights;
+                for (int i = 0; i < sommets.Length && i < poids.Length; i++)
+                {
+                    if (poids[i].boneIndex0 != os || poids[i].weight0 < 0.5f) continue;
+                    var p = liaison.MultiplyPoint3x4(sommets[i]);
+                    if (p.sqrMagnitude > loin)
+                    {
+                        loin = p.sqrMagnitude;
+                        pointe = p;
+                    }
+                }
+            }
+            return loin > 0;
+        }
+
+        // L'angle, en degrés, que fait au sol la direction `arme` avec le regard `avant` (0 à 180) ; NaN si l'une ou l'autre
+        // est verticale : son angle au sol ne se lit pas.
+        public static float AngleAuSol(Vector3 arme, Vector3 avant)
+        {
+            var a = Vector3.ProjectOnPlane(arme, Vector3.up);
+            var b = Vector3.ProjectOnPlane(avant, Vector3.up);
+            if (a.sqrMagnitude < 1e-6f || b.sqrMagnitude < 1e-6f) return float.NaN;
+            return Vector3.Angle(a, b);
+        }
+
         // Les réglages des modèles livrés ; nuls s'ils manquent.
         public static ReglagesDesModeles Reglages() => AssetDatabase.LoadAssetAtPath<ReglagesDesModeles>(CHEMIN_DES_REGLAGES);
 

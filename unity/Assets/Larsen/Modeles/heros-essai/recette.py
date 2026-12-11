@@ -474,30 +474,37 @@ def course_a(phase):
 
 
 def cles_attaque(duree, debut, fin):
-    """L'entaille de droite à gauche : armé à droite au début du coup, la lame balaie devant lui, passe à gauche à la
-    fin du coup, puis il revient en garde."""
+    """L'entaille de droite à gauche : armé à droite pendant l'élan, la lame est déjà devant lui, à sa droite, au début
+    du coup, balaie devant lui, passe à gauche à la fin du coup, puis il revient en garde."""
     arme = pose(GARDE, dz=-0.07, bassin=(6.0, 0.0, -22.0), torse=(6.0, 0.0, -35.0), tete=(0.0, 0.0, 45.0),
-                md=(-0.52, 0.08, 1.4), lame=(-0.55, 0.8, 0.2), cd=(-0.3, 0.4, -0.85), mg=(0.28, -0.3, 1.22),
+                md=(-0.5, -0.05, 1.42), lame=(-0.89, -0.45, 0.3), cd=(-0.3, 0.4, -0.85), mg=(0.28, -0.3, 1.22),
                 pg=(0.17, -0.2, 0.09), pd=(-0.16, 0.17, 0.09), pieds=(0.0, 0.0, -22.0))
-    milieu = pose(arme, dz=-0.08, bassin=(8.0, 0.0, 0.0), torse=(8.0, 0.0, 0.0), tete=(0.0, 0.0, 0.0),
-                  md=(-0.12, -0.5, 1.32), lame=(0.6, -0.8, 0.0), cd=(-0.6, 0.2, -0.75), mg=(0.3, 0.1, 1.15),
+    # Au début du coup, la lame pointe à une quarantaine de degrés à droite du regard : dans la part de disque du coup.
+    entame = pose(arme, dz=-0.075, bassin=(7.0, 0.0, -12.0), torse=(7.0, 0.0, -18.0), tete=(0.0, 0.0, 25.0),
+                  md=(-0.42, -0.35, 1.36), lame=(-0.14, -0.99, 0.05), cd=(-0.45, 0.3, -0.8), pieds=(0.0, 0.0, -16.0))
+    milieu = pose(entame, dz=-0.08, bassin=(8.0, 0.0, 0.0), torse=(8.0, 0.0, 0.0), tete=(0.0, 0.0, 0.0),
+                  md=(-0.15, -0.5, 1.3), lame=(0.29, -0.96, -0.05), cd=(-0.6, 0.2, -0.75), mg=(0.3, 0.1, 1.15),
                   pieds=(0.0, 0.0, -11.0))
     passe = pose(milieu, dz=-0.09, bassin=(10.0, 0.0, 22.0), torse=(8.0, 0.0, 38.0), tete=(0.0, 0.0, -45.0),
                  md=(0.15, -0.33, 1.25), lame=(0.9, -0.2, -0.1), cd=(-0.2, 0.0, -1.0), mg=(0.32, 0.25, 1.1))
     suivi = pose(passe, bassin=(9.0, 0.0, 18.0), torse=(8.0, 0.0, 30.0), tete=(0.0, 0.0, -38.0), md=(0.12, -0.33, 1.2),
                  lame=(0.85, -0.1, -0.25))
-    return [(0.0, GARDE, "doux"), (debut, arme, "doux"), ((debut + fin) / 2, milieu, "lin"), (fin, passe, "lin"),
-            (fin + 0.09, suivi, "doux"), (duree, GARDE, "doux")]
+    return [(0.0, GARDE, "doux"), (debut * 0.6, arme, "doux"), (debut, entame, "lin"), ((debut + fin) / 2, milieu, "lin"),
+            (fin, passe, "lin"), (fin + 0.09, suivi, "doux"), (duree, GARDE, "doux")]
 
 
 def cles_speciale(duree, debut, fin):
-    """Le tour : il s'arme loin à droite, accroupi, puis tourne d'un tour entier sur lui-même, le bras et la lame
-    tendus, pendant le coup ; il se pose et revient en garde. Ses pieds pivotent avec lui."""
+    """Le tour : il s'arme loin à droite, accroupi, pendant l'élan ; au début du coup, la lame tendue est déjà devant lui,
+    à sa droite, et il tourne d'un tour entier sur lui-même, le bras et la lame tendus, pendant le coup ; il se pose et
+    revient en garde. Ses pieds pivotent avec lui."""
     depart = -40.0
     elan = pose(GARDE, dz=-0.15, bassin=(10.0, 0.0, depart), torse=(10.0, 0.0, -40.0), tete=(0.0, 0.0, 50.0),
                 md=(-0.55, 0.15, 1.3), lame=(-0.5, 0.85, 0.1), cd=(-0.3, 0.5, -0.8), mg=(0.2, -0.25, 1.2),
                 pg=(0.22, -0.18, 0.09), pd=(-0.22, 0.18, 0.09), pieds=(0.0, 0.0, depart), pivot=0.0)
-    tour = pose(elan, dz=-0.12, bassin=(8.0, 0.0, 145.0), torse=(6.0, 0.0, -10.0), tete=(0.0, 0.0, 0.0),
+    # Au début du coup, la lame pointe à une soixantaine de degrés à droite du regard : dans la part de disque du coup.
+    lance = pose(elan, dz=-0.14, bassin=(9.0, 0.0, -5.0), torse=(8.0, 0.0, -25.0), tete=(0.0, 0.0, 25.0),
+                 md=(-0.6, -0.12, 1.34), lame=(-0.5, -0.87, 0.05), pieds=(0.0, 0.0, -5.0), pivot=-5.0 - depart)
+    tour = pose(lance, dz=-0.12, bassin=(8.0, 0.0, 145.0), torse=(6.0, 0.0, -10.0), tete=(0.0, 0.0, 0.0),
                 md=(-0.62, -0.05, 1.38), lame=(-0.6, -0.8, 0.05), mg=(0.35, 0.1, 1.25), pieds=(0.0, 0.0, 145.0),
                 pivot=145.0 - depart)
     acheve = pose(tour, dz=-0.13, bassin=(8.0, 0.0, 325.0), torse=(6.0, 0.0, 15.0), md=(-0.58, -0.2, 1.35),
@@ -506,8 +513,8 @@ def cles_speciale(duree, debut, fin):
                  lame=(-0.2, -0.9, 0.3), pieds=(0.0, 0.0, 355.0), pivot=360.0)
     retour = pose(GARDE, bassin=(GARDE["bassin"][0], 0.0, GARDE["bassin"][2] + 360.0),
                   pieds=(0.0, 0.0, GARDE["pieds"][2] + 360.0), pivot=360.0)
-    return [(0.0, GARDE, "doux"), (debut, elan, "doux"), ((debut + fin) / 2, tour, "lin"), (fin, acheve, "lin"),
-            (fin + 0.13, pose_, "doux"), (duree, retour, "doux")]
+    return [(0.0, GARDE, "doux"), (debut * 0.7, elan, "doux"), (debut, lance, "lin"), ((debut + fin) / 2, tour, "lin"),
+            (fin, acheve, "lin"), (fin + 0.13, pose_, "doux"), (duree, retour, "doux")]
 
 
 def a_deux_mains(poignet, lame):
