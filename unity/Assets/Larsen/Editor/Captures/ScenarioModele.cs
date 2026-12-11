@@ -19,7 +19,7 @@ namespace Larsen.Captures
     //   - « c-de-pres » : la caméra s'approche, le témoin remplit à peu près la moitié de la hauteur de l'image : on lit le
     //     trait du contour et les deux tons du corps.
     //   - « d-eclaire-en-blanc » : la caméra revient à sa place d'origine, le témoin est éclairé en blanc comme tout corps
-    //     touché : chacun de ses rendus porte le bloc de couleur blanche.
+    //     touché : chacun de ses rendus porte l'éclair du coup reçu (`EclairDuCoup`).
     //   - « e-a-cote-d-une-zone-du-danger » : l'éclair est éteint, un disque de la zone du danger est dessiné au sol à côté du
     //     témoin, vers la caméra et sur sa droite : le corps ne se confond pas avec la couleur du danger.
     static class ScenarioModele
@@ -35,8 +35,6 @@ namespace Larsen.Captures
         const float PART_DE_LA_HAUTEUR_DE_PRES = 0.5f;
         const float TOURNE_AU_MOINS_DEG = 5f;
         const int IMAGES_DE_POSE = 10;
-
-        static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
 
         static bool placeRetenue;
         static Vector3 positionDeLaCamera;
@@ -118,21 +116,16 @@ namespace Larsen.Captures
             RendreLaCamera(camera);
 
             var eclair = new MaterialPropertyBlock();
-            eclair.SetColor(COULEUR, Color.white);
             var rendus = temoin.Rendus;
             if (rendus.Length == 0) throw new InvalidOperationException("le témoin n'a aucun rendu");
             foreach (var rendu in rendus)
-                rendu.SetPropertyBlock(eclair);
+                EclairDuCoup.Peindre(rendu, true, eclair);
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
 
-            var lu = new MaterialPropertyBlock();
             foreach (var rendu in rendus)
-            {
-                rendu.GetPropertyBlock(lu);
-                if (lu.GetColor(COULEUR) != Color.white)
-                    throw new InvalidOperationException("le rendu « " + rendu.name + " » du témoin ne porte pas la couleur blanche de l'éclair");
-            }
+                if (!EclairDuCoup.Porte(rendu))
+                    throw new InvalidOperationException("le rendu « " + rendu.name + " » du témoin ne porte pas l'éclair du coup reçu");
             VerifierLaVue(camera, temoin, Retrouver<Mannequin>());
         }
 

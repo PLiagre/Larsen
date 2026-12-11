@@ -4,16 +4,20 @@
 //     de l'ombre. Rien d'autre ne le nuance : ni la couleur de la lumière, ni l'éclairage ambiant, ni un reflet.
 //   - Le contour est la coque du modèle, retournée et poussée le long des normales d'une épaisseur en mètres, peinte
 //     de la couleur du contour.
-//   - Le seuil, la part de l'ombre, l'épaisseur et la couleur du contour sont des variables globales, posées par
-//     `RenduAContours` d'après `ReglagesDuRendu.asset` : aucun chiffre de réglage ne vit ici.
-//   - `_BaseColor` vit dans le tampon de la matière (compatible avec le SRP Batcher) : un bloc de propriétés qui le
-//     change (l'éclair blanc d'un coup reçu) se peint.
+//   - L'éclair d'un coup reçu se mêle au ton, après la texture et avant l'ombre : `_Eclair` à 1 (posé par un bloc de
+//     propriétés, `EclairDuCoup`) remplace la part de l'éclair du ton par la couleur de l'éclair. Il ne passe pas par
+//     `_BaseColor` : sur un modèle texturé, dont la matière est blanche, il se voit comme sur un modèle uni.
+//   - Le seuil, la part de l'ombre, l'épaisseur et la couleur du contour, la couleur et la part de l'éclair sont des
+//     variables globales, posées par `RenduAContours` d'après `ReglagesDuRendu.asset` : aucun chiffre de réglage ne vit ici.
+//   - `_BaseColor` et `_Eclair` vivent dans le tampon de la matière (compatible avec le SRP Batcher) : un bloc de
+//     propriétés qui les change se peint.
 Shader "Larsen/AContours"
 {
     Properties
     {
         [MainTexture] _BaseMap("Ton (texture)", 2D) = "white" {}
         [MainColor] _BaseColor("Ton", Color) = (1, 1, 1, 1)
+        [HideInInspector] _Eclair("Éclair du coup reçu", Range(0, 1)) = 0
     }
 
     SubShader
@@ -31,6 +35,7 @@ Shader "Larsen/AContours"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _BaseColor;
+            half _Eclair;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
@@ -41,6 +46,8 @@ Shader "Larsen/AContours"
         float _LarsenPartDeLOmbre;
         float _LarsenEpaisseurDuContour;
         half4 _LarsenCouleurDuContour;
+        half4 _LarsenCouleurDeLEclair;
+        float _LarsenPartDeLEclair;
         ENDHLSL
 
         Pass
@@ -92,12 +99,13 @@ Shader "Larsen/AContours"
             half4 Pixel(Sortie entree) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(entree);
-                half4 ton = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, entree.uv) * _BaseColor;
+                half3 ton = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, entree.uv).rgb * _BaseColor.rgb;
+                ton = lerp(ton, _LarsenCouleurDeLEclair.rgb, saturate(_Eclair) * _LarsenPartDeLEclair);
                 Light lumiere = GetMainLight(TransformWorldToShadowCoord(entree.positionWS));
                 float demiLambert = dot(normalize(entree.normalWS), lumiere.direction) * 0.5 + 0.5;
                 float eclairage = demiLambert * lumiere.shadowAttenuation;
                 half part = eclairage >= _LarsenSeuilDeLOmbre ? 1.0 : _LarsenPartDeLOmbre;
-                return half4(ton.rgb * part, 1.0);
+                return half4(ton * part, 1.0);
             }
             ENDHLSL
         }

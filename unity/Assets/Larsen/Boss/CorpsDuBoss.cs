@@ -13,8 +13,6 @@ namespace Larsen
     [RequireComponent(typeof(CharacterController))]
     public sealed class CorpsDuBoss : Cible
     {
-        static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
-
         public ReglagesDuBoss reglages;
 
         // Le coup du héros vient de toucher le corps, pour tant de points : ceux du coup, bonus du temps compris.
@@ -82,13 +80,9 @@ namespace Larsen
 
         void Peindre()
         {
-            if (eclaire == null)
-            {
-                eclaire = new MaterialPropertyBlock();
-                eclaire.SetColor(COULEUR, Color.white);
-            }
+            if (eclaire == null) eclaire = new MaterialPropertyBlock();
             foreach (var rendu in GetComponentsInChildren<Renderer>(true))
-                rendu.SetPropertyBlock(Eclaire ? eclaire : null);
+                EclairDuCoup.Peindre(rendu, Eclaire, eclaire);
         }
     }
 }
