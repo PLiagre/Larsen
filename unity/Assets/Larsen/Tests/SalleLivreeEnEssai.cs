@@ -71,11 +71,18 @@ namespace Larsen.Tests
             Camera camera = null;
             float hauteur = 0;
             var ecart = Vector3.zero;
+            // La salle d'essai tient les réglages avant que la scène s'ouvre : l'ouverture peut décharger les assets que rien
+            // n'atteint dans la hiérarchie, et la variable du test qui les tient n'en est pas.
+            bool avecReglages = reglages != null;
+            var objet = Poser(new GameObject("Salle d'essai"));
+            objet.transform.position = ailleurs;
+            Salle = objet.AddComponent<ControleDeLaSalle>();
+            Salle.reglages = reglages;
             DansLaScene(scene =>
             {
                 T Seul<T>() where T : Component
                 {
-                    var trouves = scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<T>(true)).ToArray();
+                    var trouves = scene.GetRootGameObjects().Where(o => o != objet).SelectMany(o => o.GetComponentsInChildren<T>(true)).ToArray();
                     Assert.That(trouves, Has.Length.EqualTo(1), "la scène n'a pas un seul " + typeof(T).Name);
                     return trouves[0];
                 }
@@ -109,6 +116,7 @@ namespace Larsen.Tests
                 bordsCopies = bords;
             });
             Assert.That(entrees, Is.Not.Empty, "la salle de la scène n'a aucune entrée");
+            Assert.That(!avecReglages || Salle.reglages != null, Is.True, "les réglages de la salle ont été déchargés à l'ouverture de la scène");
             Mannequin = mannequinCopie;
             bords = bordsCopies;
             DepartDuHeros = departDuHeros;
@@ -134,10 +142,6 @@ namespace Larsen.Tests
             Assert.That(Horloge.Demarrer(source), Is.True, "le morceau ne part pas");
             Heros.horloge = Horloge;
 
-            var objet = Poser(new GameObject("Salle d'essai"));
-            objet.transform.position = ailleurs;
-            Salle = objet.AddComponent<ControleDeLaSalle>();
-            Salle.reglages = reglages;
             Salle.fichier = Poser(new TextAsset(texte));
             Salle.catalogue = TroisEnnemisTests.CatalogueLivre();
             Salle.heros = Heros;
