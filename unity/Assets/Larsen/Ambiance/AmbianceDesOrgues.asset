@@ -23,7 +23,7 @@ MonoBehaviour:
     couleurAmbiante: {r: 0.07, g: 0.09, b: 0.09, a: 1}
     lueurDuDecor: {r: 0.17, g: 0.135, b: 0.115, a: 1}
   boss:
-    couleurDeLaLumiere: {r: 0.34, g: 0.66, b: 0.6, a: 1}
+    couleurDeLaLumiere: {r: 0.34, g: 0.62, b: 0.66, a: 1}
     intensiteDeLaLumiere: 0.85
     couleurAmbiante: {r: 0.025, g: 0.05, b: 0.055, a: 1}
     lueurDuDecor: {r: 0.2, g: 0.15, b: 0.12, a: 1}

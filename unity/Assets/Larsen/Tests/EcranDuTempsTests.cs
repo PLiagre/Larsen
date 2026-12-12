@@ -1579,7 +1579,7 @@ namespace Larsen.Tests
             foreach (var couleur in new[] { temps.couleurDuTexte, temps.couleurDuChoix, temps.couleurDesPhrases })
             {
                 Assert.That(couleur.a, Is.EqualTo(1f), "un texte de la pause est transparent");
-                Assert.That(couleur.r, Is.LessThan(Mathf.Max(couleur.g, couleur.b)), "le rouge domine : c'est la couleur du danger");
+                Assert.That(couleur.r, Is.LessThan(Mathf.Max(couleur.g, couleur.b)), "le rouge domine : la couleur n'est pas froide");
             }
         }
 

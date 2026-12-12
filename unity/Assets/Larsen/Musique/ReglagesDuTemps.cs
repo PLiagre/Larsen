@@ -79,7 +79,7 @@ namespace Larsen
         [Header("La pause")]
         [Tooltip("points de la toile : la taille du nom de chaque ligne de la pause")]
         public int tailleDuTexteDeLEcran;
-        [Tooltip("le voile posé sur tout l'écran derrière le panneau : sombre et froid, jamais rouge (le rouge est celui du danger)")]
+        [Tooltip("le voile posé sur tout l'écran derrière le panneau : sombre et froid, jamais celle du danger")]
         public Color couleurDuFondDeLEcran;
         [Tooltip("part de la course du stick : au-delà, une poussée compte une pression dans la pause ; la suivante attend qu'il repasse sous ce seuil")]
         public float seuilDuStick;

@@ -14,7 +14,7 @@ namespace Larsen
     //     boss chancelle) et une part qui attend sa phase sont éteintes : leur fond a la couleur d'une part éteinte, sans
     //     remplissage. Avant la première phase, toutes le sont ; la suivante s'allume à l'entrée de sa phase.
     //   - La barre ne se voit que pendant le combat : avant l'entrée, boss tombé et après la remise, la toile est éteinte.
-    //   - Les couleurs sont froides, jamais rouges : le rouge est celui du danger, réservé aux attaques ennemies.
+    //   - Les couleurs sont froides, jamais celle du danger, le vert spectral réservé aux attaques ennemies.
     //   - La toile ne reçoit aucune entrée : aucun EventSystem, aucune image ne reçoit de rayon. Elle passe sous la pause et
     //     l'écran de mort, comme celle des autres écrans.
     // La place, les tailles et les couleurs viennent des réglages du boss ; les largeurs des parts, des vies du plan du

@@ -31,7 +31,7 @@ quitté.
 | **les modèles 3D et les animations** | ils viennent de Meshy : des personnages à squelette humanoïde. `modele_3d` vaut `meshy` : les décors, les objets et les armes. `animation` vaut `meshy` : les personnages, livrés dans `unity/Assets/Larsen/Modeles/<id>/` sous le slot `modele:<id>` (voir « Meshy : ce que la chaîne demande »). Tant que `[studio.fournisseurs]` donne `blender` à une catégorie, Neon n'y demande rien : un modèle fait par script serait refait. Une demande déjà ouverte est menée à son terme |
 | **les sons du combat** | ils restent au Studio, par synthèse : l'impact, la parade, le dash, le coup reçu, la réussite d'un geste sur le temps, l'ultime, l'interface. Un son livré dans l'univers quitté se refait par une demande neuve sur le même `slot` |
 | **la musique** | la chaîne n'en génère pas : le propriétaire produit les morceaux avec Suno. Neon n'en demande pas, et refuse d'en préparer |
-| **la couleur du danger** | la vision la veut vert spectral ; le contrôle des assets refuse encore la plage `[danger]` de `outils/assets/reglages.toml`, et le jeu lit la sienne sur `Rendu/Danger.mat`. Un asset ne porte ni l'une ni l'autre |
+| **la couleur du danger** | le danger est vert spectral, lu par le jeu sur `Rendu/Danger.mat` ; la plage `[danger]` de `outils/assets/reglages.toml` en prend la teinte, et un test Python (`outils/assets/tests`) échoue si elle ne contient pas celle de `Danger.mat`. Un asset ne porte pas cette couleur ; la braise et le rouge lui sont permis |
 
 ---
 

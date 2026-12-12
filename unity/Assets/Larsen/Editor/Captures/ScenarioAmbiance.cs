@@ -10,14 +10,16 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Captures
 {
-    // L'ambiance de l'arène (groupe « ambiance » : `-larsenScenario ambiance`), cinq photos dans l'ordre de leur nom ; ce que
-    // l'une laisse dans la scène, la suivante le reprend. La scène, la run, le boss, l'ambiance et son décor sont ceux du jeu :
-    // rien n'est fabriqué à la main, sauf le témoin de la zone du danger. Les cinq photos ont la même vue de trois quarts, qui
-    // montre le sol, au moins deux bords de l'arène (le décor dont la lueur bat), le témoin et le héros.
+    // L'ambiance de l'arène (groupe « ambiance » : `-larsenScenario ambiance`), six photos dans l'ordre de leur nom ; ce que
+    // l'une laisse dans la scène, la suivante le reprend. La scène, la run, le boss, l'ambiance, son décor et la neige sont ceux
+    // du jeu : rien n'est fabriqué à la main, sauf le témoin de la zone du danger. Les cinq premières photos ont la même vue de
+    // trois quarts, qui montre le sol, au moins deux bords de l'arène (le décor dont la lueur bat), le témoin et le héros. La
+    // neige légère tombe sur chacune : chaque photo échoue si la scène n'a pas exactement une neige, si elle ne montre aucun
+    // flocon, ou si le témoin ne porte pas la matière du danger du catalogue (le vert spectral, qui doit se lire sur la neige).
     //   - « 1-salle-creux » : la run n'est pas partie, le morceau des salles est entre deux temps, au creux du battement : le
-    //     lieu est la salle, le fondu est fini, le battement est nul. Le témoin de la zone du danger est posé au sol : un disque
-    //     dessiné comme la zone d'un ennemi de contact, avec la matière du danger du catalogue, à moitié rempli. Il reste dans la
-    //     scène pour les photos suivantes : c'est lui qui prouve que l'ambiance ne masque ni ne délave le danger.
+    //     lieu est la salle, le fondu est fini, le battement est nul. Le témoin de la zone du danger est posé sur la neige : un
+    //     disque dessiné comme la zone d'un ennemi de contact, avec la matière du danger du catalogue, à moitié rempli. Il reste
+    //     dans la scène pour les photos suivantes : c'est lui qui prouve que l'ambiance ne masque ni ne délave le danger.
     //   - « 2-salle-sommet » : l'horloge est pile sur le premier temps d'une mesure : le battement vaut l'amplitude du battement
     //     accentée, au plafond près.
     //   - « 3-halte » : la run est menée de son cercle à sa halte, salles nettoyées et portes prises : le lieu est la halte, le
@@ -27,6 +29,12 @@ namespace Larsen.Captures
     //     la teinte de la première section.
     //   - « 5-boss-refrain » : la part du couplet est vidée et le refrain s'entend : la lumière a la teinte de la deuxième section,
     //     son fondu est fini.
+    //   - « 6-champ-et-neige » : la scène de la photo précédente, vue de plus haut et de plus loin, de trois quarts, moins
+    //     plongeante, dans la même direction : la salle entière, le témoin, le champ de neige au-delà des murets et la brume
+    //     qui le ferme. Elle échoue si la brume n'est pas allumée et linéaire, si le champ manque, est éteint ou ne porte pas la
+    //     matière du sol, si le haut de l'image n'est pas plus profond que le début de la brume, ou si le témoin, le sol ou deux
+    //     rendus du décor sortent de l'image. C'est la dernière photo du groupe : la capture ne laisse aucune main après la
+    //     photo, et le groupe se joue seul dans sa session ; la caméra reste donc là où la photo l'a mise.
     // L'horloge audio est figée sur une sortie muette et le temps du jeu arrêté : le scénario pose l'instant du morceau à la
     // main, et le fondu comme le battement, qui ne lisent que cette horloge, ne dépendent pas de la cadence de la capture. Le
     // boss ne marche pas ; il attaque peut-être, et le héros reçoit toute sa vie après chaque pas de l'horloge : il ne tombe pas.
@@ -59,8 +67,22 @@ namespace Larsen.Captures
         // Le nombre de rendus du décor qui doivent être dans l'image.
         const int BORDS_AU_MOINS = 2;
 
+        // La vue large du champ et de la brume : même cap, regard moins plongeant, visant le centre du sol, à cette distance.
+        // Le sol de 20 m de côté, vu en diagonale, est large de 28 m de coin à coin : à 44 m de la cible, son coin le plus
+        // proche est à 31,8 m de profondeur, 7,1 m sous l'axe (tangente 0,22, sous la limite de 0,25 de l'image avec sa marge),
+        // et les coins de côté sont à 14,1 m de l'axe pour 44 m de profondeur (tangente 0,32, sous la limite de 0,45). Le
+        // rayon du milieu du bord haut de l'image est à 15° sous l'horizon : il touche le champ à environ 82 m de profondeur,
+        // bien au-delà du début de la brume.
+        const float INCLINAISON_LARGE = 30f;
+        const float DISTANCE_LARGE_M = 44f;
+
+        // Le champ de neige : la racine de la scène qui continue le sol au-delà des murets.
+        const string NOM_DU_CHAMP = "Champ de neige";
+
         // Le témoin : un disque de la zone de l'ennemi de contact, à cette distance à l'est du centre du sol, rempli de cette part.
         const string NOM_DU_TEMOIN = "Zone du danger témoin de l'ambiance";
+        const string NOM_DU_CONTOUR = "Contour";
+        const string NOM_DU_REMPLISSAGE = "Remplissage";
         const string TYPE_DU_CONTACT = "contact";
         const float DECALAGE_DU_TEMOIN_M = 3f;
         const float PART_REMPLIE_DU_TEMOIN = 0.5f;
@@ -282,6 +304,22 @@ namespace Larsen.Captures
             VerifierLaVue(camera, s);
         }
 
+        [ScenarioDeCapture("ambiance", "6-champ-et-neige")]
+        static IEnumerator ChampEtNeige(Camera camera)
+        {
+            var s = Retrouver();
+            if (source == null || temoin == null) throw new InvalidOperationException("« 1-salle-creux » n'a pas figé l'horloge ni posé le témoin : « 6-champ-et-neige » se joue après lui");
+
+            // La scène ne change pas ; seule la caméra monte et recule. Le suivi du héros reprend son écart là où elle est.
+            PoserLaCameraLarge(camera);
+            foreach (var image in Attendre(IMAGES_DE_POSE)) yield return null;
+
+            if (s.heros.Tombe) throw new InvalidOperationException("le héros est tombé");
+            VerifierLaNeigeEtLeTemoin(s);
+            VerifierLaBrumeEtLeChamp(camera);
+            VerifierLaSalleEntiere(camera, s);
+        }
+
         // ----- l'horloge, pas à pas -----
 
         internal static double DureeDUnTemps(Scene s) => 60.0 / s.horloge.Horloge.Carte.Tempo;
@@ -463,6 +501,16 @@ namespace Larsen.Captures
             camera.transform.SetPositionAndRotation(cible + regard * new Vector3(0f, 0f, -DISTANCE_M), regard);
         }
 
+        // La caméra a le même cap que la vue de trois quarts, moins plongeante, et vise le centre du sol à `DISTANCE_LARGE_M`.
+        // `CameraDuHeros` recale son écart quand on la déplace : elle suit le héros depuis cette place.
+        static void PoserLaCameraLarge(Camera camera)
+        {
+            var sol = RenduDuSol().bounds;
+            var cible = new Vector3(sol.center.x, sol.max.y, sol.center.z);
+            var regard = Quaternion.Euler(INCLINAISON_LARGE, CAP, 0f);
+            camera.transform.SetPositionAndRotation(cible + regard * new Vector3(0f, 0f, -DISTANCE_LARGE_M), regard);
+        }
+
         internal static Renderer RenduDuSol()
         {
             var objet = GameObject.Find("Sol");
@@ -495,12 +543,22 @@ namespace Larsen.Captures
         }
 
         // La photo montre le héros, le témoin du danger, le boss quand il est là, et au moins deux rendus du décor dont la lueur
-        // bat ; le héros n'est pas tombé.
+        // bat ; le héros n'est pas tombé. La neige tombe, et le témoin porte la matière du danger.
         static void VerifierLaVue(Camera camera, Scene s)
         {
             if (s.heros.Tombe) throw new InvalidOperationException("le héros est tombé");
             foreach (var point in ScenarioBoss.PointsDUnCorps(s.heros.transform, s.heros.Corps)) VerifierQueCelaSeVoit(camera, "le héros", point);
 
+            VerifierLeTemoinDansLImage(camera);
+            VerifierLaNeigeEtLeTemoin(s);
+
+            if (s.boss.Corps != null) VerifierQueCelaSeVoit(camera, "le boss", s.boss.Corps.transform.position);
+            VerifierLeDecorDansLImage(camera, s);
+        }
+
+        // Le centre du témoin et ses quatre bords sont dans l'image.
+        static void VerifierLeTemoinDansLImage(Camera camera)
+        {
             if (temoin == null || !temoin.activeInHierarchy) throw new InvalidOperationException("le témoin de la zone du danger n'est plus dans la scène");
             var centre = temoin.transform.position;
             VerifierQueCelaSeVoit(camera, "le centre du témoin", centre);
@@ -508,11 +566,77 @@ namespace Larsen.Captures
             VerifierQueCelaSeVoit(camera, "le bord ouest du témoin", centre + Vector3.left * rayonDuTemoin);
             VerifierQueCelaSeVoit(camera, "le bord nord du témoin", centre + Vector3.forward * rayonDuTemoin);
             VerifierQueCelaSeVoit(camera, "le bord sud du témoin", centre + Vector3.back * rayonDuTemoin);
+        }
 
-            if (s.boss.Corps != null) VerifierQueCelaSeVoit(camera, "le boss", s.boss.Corps.transform.position);
-
+        // Au moins `BORDS_AU_MOINS` rendus du décor dont la lueur bat sont dans l'image.
+        static void VerifierLeDecorDansLImage(Camera camera, Scene s)
+        {
             int bords = s.ambiance.decor.Count(rendu => rendu != null && rendu.enabled && SeVoit(camera, rendu.bounds.center));
             if (bords < BORDS_AU_MOINS) throw new InvalidOperationException(bords + " rendu(s) du décor dans l'image au lieu de " + BORDS_AU_MOINS + " au moins : la lueur du décor ne se verrait pas");
+        }
+
+        // La scène a exactement une neige, son système a des flocons en l'air (la neige du jeu a été préchauffée et simulée avant
+        // le scénario : rien ne la relance ici), et le témoin dessine son contour et son remplissage avec la matière du danger du
+        // catalogue.
+        static void VerifierLaNeigeEtLeTemoin(Scene s)
+        {
+            var neiges = Object.FindObjectsByType<NeigeQuiTombe>(FindObjectsSortMode.None);
+            if (neiges.Length != 1) throw new InvalidOperationException("la scène a " + neiges.Length + " neige(s) au lieu d'une");
+            var systeme = neiges[0].Systeme;
+            if (systeme == null) throw new InvalidOperationException("la neige n'a pas de système de flocons");
+            if (systeme.particleCount == 0) throw new InvalidOperationException("la neige ne montre aucun flocon");
+
+            if (temoin == null) throw new InvalidOperationException("le témoin de la zone du danger n'est plus dans la scène");
+            var danger = s.salle.catalogue.matiereDuDanger;
+            if (danger == null) throw new InvalidOperationException("le catalogue n'a pas de matière du danger");
+            foreach (var nom in new[] { NOM_DU_CONTOUR, NOM_DU_REMPLISSAGE })
+            {
+                var enfant = temoin.transform.Find(nom);
+                var rendu = enfant != null ? enfant.GetComponent<Renderer>() : null;
+                if (rendu == null) throw new InvalidOperationException("le témoin n'a pas de rendu « " + nom + " »");
+                if (rendu.sharedMaterial != danger)
+                    throw new InvalidOperationException("le témoin ne porte pas la matière du danger : « " + nom + " » porte « " + (rendu.sharedMaterial != null ? rendu.sharedMaterial.name : "aucune matière") + " »");
+            }
+        }
+
+        // La brume est allumée et linéaire ; le champ de neige est à la racine de la scène, rendu, avec la matière du sol ; le
+        // point du champ vu au milieu du bord haut de l'image est plus profond, le long de l'axe de la caméra, que le début de la
+        // brume : la photo montre la brume.
+        static void VerifierLaBrumeEtLeChamp(Camera camera)
+        {
+            if (!RenderSettings.fog) throw new InvalidOperationException("la brume n'est pas allumée");
+            if (RenderSettings.fogMode != UnityEngine.FogMode.Linear) throw new InvalidOperationException("la brume n'est pas linéaire : " + RenderSettings.fogMode);
+
+            var solDeLaScene = RenduDuSol();
+            var champ = solDeLaScene.gameObject.scene.GetRootGameObjects().FirstOrDefault(o => o.name == NOM_DU_CHAMP);
+            if (champ == null) throw new InvalidOperationException("la scène n'a pas de « " + NOM_DU_CHAMP + " » à sa racine");
+            var rendu = champ.GetComponent<Renderer>();
+            if (rendu == null || !rendu.enabled || !champ.activeInHierarchy) throw new InvalidOperationException("le champ de neige n'est pas rendu");
+            if (rendu.sharedMaterial != solDeLaScene.sharedMaterial) throw new InvalidOperationException("le champ de neige ne porte pas la matière du sol");
+
+            // Le rayon du milieu du bord haut de l'image : l'axe de la caméra, relevé de la moitié du champ de vision.
+            var depart = camera.transform.position;
+            var rayon = Quaternion.AngleAxis(-camera.fieldOfView / 2f, camera.transform.right) * camera.transform.forward;
+            var etendue = rendu.bounds;
+            if (!(rayon.y < 0f) || !(depart.y > etendue.max.y)) throw new InvalidOperationException("la photo ne montre pas la brume : le haut de l'image ne touche pas le champ");
+            var point = depart + rayon * ((etendue.max.y - depart.y) / rayon.y);
+            if (point.x < etendue.min.x || point.x > etendue.max.x || point.z < etendue.min.z || point.z > etendue.max.z)
+                throw new InvalidOperationException("la photo ne montre pas la brume : le haut de l'image sort du champ, en " + point);
+            float profondeur = Vector3.Dot(point - depart, camera.transform.forward);
+            if (!(profondeur > RenderSettings.fogStartDistance))
+                throw new InvalidOperationException("la photo ne montre pas la brume : le haut de l'image est à " + profondeur.ToString("0.0") + " m de profondeur, la brume commence à " + RenderSettings.fogStartDistance.ToString("0.0") + " m");
+        }
+
+        // Le témoin, les quatre coins du sol et au moins deux rendus du décor sont dans l'image : la salle entière tient dans la vue.
+        static void VerifierLaSalleEntiere(Camera camera, Scene s)
+        {
+            VerifierLeTemoinDansLImage(camera);
+            var sol = RenduDuSol().bounds;
+            VerifierQueCelaSeVoit(camera, "le coin sud-ouest du sol", new Vector3(sol.min.x, sol.max.y, sol.min.z));
+            VerifierQueCelaSeVoit(camera, "le coin sud-est du sol", new Vector3(sol.max.x, sol.max.y, sol.min.z));
+            VerifierQueCelaSeVoit(camera, "le coin nord-ouest du sol", new Vector3(sol.min.x, sol.max.y, sol.max.z));
+            VerifierQueCelaSeVoit(camera, "le coin nord-est du sol", new Vector3(sol.max.x, sol.max.y, sol.max.z));
+            VerifierLeDecorDansLImage(camera, s);
         }
 
         // ----- le témoin de la zone du danger -----
@@ -535,8 +659,8 @@ namespace Larsen.Captures
             temoin = new GameObject(NOM_DU_TEMOIN);
             temoin.transform.position = new Vector3(sol.center.x + DECALAGE_DU_TEMOIN_M, sol.max.y, sol.center.z);
             rayonDuTemoin = exterieur;
-            Dessiner(temoin.transform, "Contour", Maillage("FabriquerLeContour", reglages.segmentsDeLaZone, exterieur, interieur), reglages.hauteurDeLaZone, catalogue.matiereDuDanger);
-            var remplissage = Dessiner(temoin.transform, "Remplissage", Maillage("FabriquerLeRemplissage", reglages.segmentsDeLaZone, exterieur), reglages.hauteurDeLaZone, catalogue.matiereDuDanger);
+            Dessiner(temoin.transform, NOM_DU_CONTOUR, Maillage("FabriquerLeContour", reglages.segmentsDeLaZone, exterieur, interieur), reglages.hauteurDeLaZone, catalogue.matiereDuDanger);
+            var remplissage = Dessiner(temoin.transform, NOM_DU_REMPLISSAGE, Maillage("FabriquerLeRemplissage", reglages.segmentsDeLaZone, exterieur), reglages.hauteurDeLaZone, catalogue.matiereDuDanger);
             remplissage.localScale = new Vector3(PART_REMPLIE_DU_TEMOIN, 1, PART_REMPLIE_DU_TEMOIN);
         }
 

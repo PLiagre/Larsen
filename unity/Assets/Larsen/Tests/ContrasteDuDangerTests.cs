@@ -23,7 +23,7 @@ namespace Larsen.Tests
     //     montés du plafond du battement. Au boss, chaque teinte de section est jugée.
     // Une matière que ce calcul ne sait pas lire (un danger qui ne serait plus Unlit transparent, un sol qui ne serait plus
     // Lit opaque) fait échouer le test plutôt que de rendre un chiffre faux. Une ambiance forgée qui éclaire le sol de la
-    // couleur du danger est vue.
+    // couleur du danger est vue, et une neige forgée trop claire aussi : c'est ce contraste qui borne la clarté du sol.
     public class ContrasteDuDangerTests
     {
         const string CHEMIN_DU_DANGER = "Assets/Larsen/Rendu/Danger.mat";
@@ -190,6 +190,29 @@ namespace Larsen.Tests
             finally
             {
                 Object.DestroyImmediate(r);
+            }
+        }
+
+        // Le contraste borne la clarté de la neige : un sol blanc forgé, sous les ambiances livrées, ne laisse plus la zone
+        // trancher. Le contrôle refuse au moins la salle, au creux et au sommet.
+        [Test]
+        public void UneNeigeForgeeTropClaireEstRefusee()
+        {
+            var scene = LireLaScene();
+            var danger = LeDanger();
+            var r = ReglagesDeLAmbianceTests.ReglagesLivres();
+            Assert.That(Fautes(r, scene.sol, danger, scene.cosinus), Is.Empty, "la neige livrée est déjà refusée : l'essai ne prouve rien");
+            var blanche = Object.Instantiate(scene.sol);
+            try
+            {
+                blanche.SetColor("_BaseColor", Color.white);
+                var fautes = Fautes(r, blanche, danger, scene.cosinus);
+                Assert.That(fautes, Has.Some.StartsWith("salle, au creux").And.Some.StartsWith("salle, au sommet"),
+                    "une neige blanche n'est pas refusée en salle, au creux et au sommet :\n" + string.Join("\n", fautes));
+            }
+            finally
+            {
+                Object.DestroyImmediate(blanche);
             }
         }
 
