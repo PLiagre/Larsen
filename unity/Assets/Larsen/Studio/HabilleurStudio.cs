@@ -49,6 +49,11 @@ namespace Larsen
         // Les clés de son que l'habilleur joue.
         public static readonly string[] SONS_JOUES =
             { SON_IMPACT, SON_PARADE, SON_DASH, SON_GESTE_JUSTE, SON_ULTIME, SON_COUP_RECU, SON_DE_L_INTERFACE };
+        // Les sons des coups qui partent à la pression d'un geste, à pleine échelle (`SurGesteDuHeros`) : le dash, la
+        // parade, l'ultime, et le geste sur le temps.
+        public static readonly string[] SONS_DES_GESTES = { SON_DASH, SON_PARADE, SON_ULTIME, SON_GESTE_JUSTE };
+        // Les banques des coups : celles des lignes d'impact et des gestes pressés.
+        public static readonly string[] BANQUES_DES_COUPS = { SON_IMPACT, SON_PARADE, SON_DASH, SON_COUP_RECU, SON_ULTIME, SON_GESTE_JUSTE };
         public const string NOM_MODELE = "ModeleStudio";
         public const string NOM_SOCLE = "Socle de l'objet";
         public const string PREFIXE_OBJET = "objet:";

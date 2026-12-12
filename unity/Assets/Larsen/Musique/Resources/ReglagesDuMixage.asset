@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b62a152ad544e59af4664d1fe45726d, type: 3}
   m_Name: ReglagesDuMixage
   m_EditorClassIdentifier:
-  niveauDeLaMusique: 1
+  niveauDeLaMusique: 0.6
   niveauDesCoups: 1
   niveauDeLInterface: 1
   creteMaximaleDeLaMusique: 0.5
