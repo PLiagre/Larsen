@@ -197,3 +197,76 @@ def ecrire(morceau: Morceau, dossier: Path, nom: str = "morceau.wav", sous_type:
     chemin = dossier / nom
     sf.write(chemin, morceau.signal, morceau.frequence, subtype=sous_type)
     return chemin
+
+
+# Le chœur d'un dépôt en couches : un accord tenu, muet jusqu'à son entrée.
+_NIVEAU_CHOEUR = 0.08
+_FONDU_CHOEUR = 0.01
+_NOTES_CHOEUR = (146.83, 185.0, 220.0)
+
+# Les cinq fichiers d'un dépôt en couches, rangés dans les quatre couches du
+# jeu. Un nom porte une espace : `couches.txt` le lit sans guillemets.
+RANGEMENT = {
+    1: ("grosse caisse.wav", "bruit.wav"),
+    2: ("basse.wav",),
+    3: ("nappe.wav",),
+    4: ("choeur.wav",),
+}
+
+
+@dataclass(frozen=True)
+class Depot:
+    dossier: Path
+    fichiers: dict[str, np.ndarray]  # chaque fichier écrit, tel qu'il a été synthétisé
+    entree_choeur: float  # secondes : le premier temps de la mesure où le chœur entre
+    mesures_sans_choeur: int  # les mesures de la grille, comptées depuis son premier temps, où le chœur se tait
+
+
+def _choeur(n, frequence, debut):
+    """Un accord tenu, nul avant `debut`, qui entre par un fondu en cosinus de `_FONDU_CHOEUR`."""
+    instants = np.arange(n) / frequence
+    accord = sum(np.sin(2.0 * np.pi * h * instants) for h in _NOTES_CHOEUR) / len(_NOTES_CHOEUR)
+    tau = instants - debut
+    fondu = np.where(tau <= 0.0, 0.0,
+                     np.where(tau >= _FONDU_CHOEUR, 1.0, 0.5 * (1.0 - np.cos(np.pi * tau / _FONDU_CHOEUR))))
+    voix = _NIVEAU_CHOEUR * fondu * accord
+    return np.stack([voix, voix], axis=1)
+
+
+def deposer_en_couches(
+    morceau: Morceau,
+    dossier: Path,
+    rangement: dict[int, tuple[str, ...]] | None = None,
+    couches_txt: str | None = None,
+    temps_par_mesure: int = 4,
+) -> Depot:
+    """Écrit `morceau` en cinq fichiers WAV 16 bits et leur `couches.txt` dans `dossier` (créé au besoin).
+
+    Les fichiers : la grosse caisse, le bruit, la basse, la nappe, et un chœur
+    qui se tait jusqu'au premier temps de la mesure du milieu, les mesures de
+    `temps_par_mesure` temps étant comptées depuis le premier temps de la
+    grille. `rangement` dit la couche de chaque fichier (`RANGEMENT` par
+    défaut) ; `couches_txt`, s'il est donné, s'écrit tel quel à la place."""
+    if morceau.grille.size < 2 * temps_par_mesure:
+        raise ValueError(f"Le morceau doit compter au moins deux mesures, reçu {morceau.grille.size} temps.")
+    sans_choeur = (morceau.grille.size // temps_par_mesure) // 2
+    entree = float(morceau.grille[sans_choeur * temps_par_mesure])
+    n = morceau.signal.shape[0]
+    fichiers = {
+        "grosse caisse.wav": morceau.couches["grosse_caisse"],
+        "bruit.wav": morceau.couches["bruit"],
+        "basse.wav": morceau.couches["basse"],
+        "nappe.wav": morceau.couches["nappe"],
+        "choeur.wav": _choeur(n, morceau.frequence, entree),
+    }
+    dossier = Path(dossier)
+    dossier.mkdir(parents=True, exist_ok=True)
+    for nom, signal in fichiers.items():
+        sf.write(dossier / nom, signal, morceau.frequence, subtype="PCM_16")
+    if couches_txt is None:
+        rangement = rangement or RANGEMENT
+        lignes = ["# les couches du morceau de synthèse", ""]
+        lignes += [f"couche {k} : {' '.join(noms)}" for k, noms in sorted(rangement.items())]
+        couches_txt = "\n".join(lignes) + "\n"
+    (dossier / "couches.txt").write_text(couches_txt, encoding="utf-8")
+    return Depot(dossier=dossier, fichiers=fichiers, entree_choeur=entree, mesures_sans_choeur=sans_choeur)

@@ -42,3 +42,12 @@ modele_separation = "htdemucs"
 # milieu et à la fin du morceau.
 calage_portee_ms = 250
 calage_extrait_s = 20
+
+# Les pistes déposées d'un morceau en couches dont les longueurs diffèrent de
+# plus de `tolerance_longueur_ms` sont refusées ; en dessous, la plus courte est
+# complétée de silence.
+tolerance_longueur_ms = 50
+
+# La mesure du relevé d'un morceau en couches (la part des mesures où chaque
+# couche se tait) compte `temps_par_mesure` temps, depuis le décalage de la carte.
+temps_par_mesure = 4

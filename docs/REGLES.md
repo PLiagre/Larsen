@@ -155,8 +155,19 @@ la durée un nombre positif, écrit avec un point. Ses codes de sortie :
 
 Un outil en Python, dans `outils/`, découpe un morceau généré. Il le lit, mesure
 son tempo et la place de ses temps, et **le refuse si son tempo flotte**. Sinon
-il le sépare en quatre pistes et écrit sa carte des temps, au format de
-l'horloge (voir « La carte des temps » plus haut).
+il écrit ses quatre pistes et sa carte des temps, au format de l'horloge (voir
+« La carte des temps » plus haut).
+
+Un morceau se dépose de deux manières :
+
+- **un fichier seul** : l'outil le sépare lui-même en quatre pistes, avec
+  Demucs, et vérifie que les pistes sont calées sur l'original ;
+- **un dossier en couches** : le propriétaire y dépose les pistes téléchargées de
+  Suno et dit, dans `couches.txt`, lesquelles vont dans chacune des quatre
+  couches du jeu. **Rien ne se sépare** : la piste d'une couche est la somme de
+  ses fichiers, et l'outil n'a ni Demucs ni calage à vérifier.
+
+Dans les deux cas, le tempo se mesure et se refuse au même seuil de dérive.
 
 Il ne génère aucune musique. Les morceaux viennent du propriétaire, qui les
 demande à tempo constant. Le temps se lit en échantillons du morceau, à sa
@@ -176,7 +187,45 @@ fréquence : jamais sur l'horloge du système.
   `.<nom>.en-cours`, puis prend la place du dossier précédent. Un dossier de
   sortie n'est jamais à moitié écrit, et rien de l'ancienne découpe ne survit.
 - Deux morceaux de même nom (`a.wav` et `a.mp3`) sont refusés avant toute
-  lecture : leurs découpes se remplaceraient.
+  lecture : leurs découpes se remplaceraient. Un dossier en couches et un
+  fichier de même nom (`a/` et `a.wav`) sont deux morceaux de même nom.
+
+#### Un morceau en couches
+
+- Un dossier `musique/depot/<nom>/` qui porte un fichier `couches.txt` est un
+  morceau en couches. Les fichiers audio du dossier sont les pistes de Suno.
+- Sa découpe va dans `musique/morceaux/<nom du dossier>/`, avec les mêmes six
+  fichiers : `percussions.wav`, `basse.wav`, `voix.wav`, `reste.wav`,
+  `carte.txt` et `releve.txt`. Avec `--sans-pistes`, il n'en tient que deux.
+- `couches.txt` range chaque fichier audio du dossier dans l'une des quatre
+  couches du jeu, ou l'écarte. La couche 1 est la base, qui joue toujours ; les
+  trois autres entrent dans l'ordre. Un exemple :
+
+```
+# les pistes du morceau
+couche 1 : Tambours.wav Chant grave.wav
+couche 2 : Basse.wav
+couche 3 : Guitares.wav
+couche 4 : Choeurs.wav
+ecarte : Synthé.wav
+```
+
+Le format de `couches.txt` :
+
+- une ligne est `couche 1 : …` à `couche 4 : …`, ou `ecarte : …` (`écarte` est
+  accepté aussi) ; la clé est lue sans tenir compte des majuscules ;
+- une ligne vide, ou qui commence par `#`, ne compte pas ;
+- les quatre lignes de couche sont là, chacune une fois, et chacune nomme au
+  moins un fichier ; une ligne `ecarte` peut revenir plusieurs fois, ou être
+  vide ;
+- le fichier est en UTF-8 ; une marque d'ordre des octets est acceptée (le
+  Bloc-notes de Windows peut en écrire une) ;
+- un nom finit à son extension lue (`audio.EXTENSIONS`), suivie d'un blanc ou de
+  la fin de la ligne : un nom qui porte des espaces passe sans guillemets
+  (`Chant grave.wav`) ;
+- chaque fichier audio du dossier est nommé une fois, dans une couche ou sur une
+  ligne `ecarte` ; les fichiers qui ne sont pas audio (un `.md`, par exemple)
+  sont ignorés.
 
 ### Les morceaux et les pistes vivent en LFS
 
@@ -270,6 +319,30 @@ Un morceau refusé n'écrit rien : la dernière colonne le dit pour chaque cas.
 | tempo qui flotte | la dérive dépasse `seuil_derive_ms` | le message de « La dérive, exactement » | rien |
 | pistes décalées | la somme des pistes ne culmine pas au décalage 0 de l'original | `les pistes ne sont pas calées sur l'original : leur somme culmine à <n> échantillons (<x> ms) vers <t> s, au lieu de 0` | rien |
 | calage invérifiable | l'original ou la somme des pistes est muet sur chaque extrait regardé | `le calage des pistes ne peut pas se vérifier : l'original ou leur somme est muet` | rien |
+| `couches.txt` pas en UTF-8 | le fichier ne se décode pas | `couches.txt est illisible : il n'est pas écrit en UTF-8` | rien |
+| ligne sans « : » | une ligne qui compte n'a pas de deux-points | `couches.txt est illisible, ligne <n> : « <ligne> » n'a pas de « : »` | rien |
+| clé inconnue | la clé n'est ni `couche 1` à `couche 4`, ni `ecarte` | `couches.txt est illisible, ligne <n> : « <clé> » n'est ni « couche 1 » à « couche 4 », ni « ecarte »` | rien |
+| couche hors de 1 à 4 | le jeu a quatre couches | `couches.txt est illisible, ligne <n> : la couche <k> n'existe pas : le jeu en a 4` | rien |
+| couche donnée deux fois | deux lignes pour la même couche | `couches.txt est illisible, ligne <n> : la couche <k> est déjà donnée ligne <m>` | rien |
+| ligne d'une couche absente | une des quatre couches n'a pas de ligne | `couches.txt est illisible : il n'a pas de ligne « couche <k> »` | rien |
+| nom sans extension lue | un nom ne finit par aucune extension de `audio.EXTENSIONS` | `couches.txt est illisible, ligne <n> : « <reste de la ligne> » ne finit pas par une extension lue (.wav, .flac, .ogg, .mp3)` | rien |
+| couche sans fichier | la ligne d'une couche est vide | `la couche <k> n'a aucun fichier (couches.txt, ligne <n>)` | rien |
+| fichier nommé plus d'une fois | un nom revient, dans une couche ou avec `ecarte` | `un fichier est nommé plus d'une fois dans couches.txt : <fichiers>` | rien |
+| fichier absent | `couches.txt` nomme un fichier que le dossier n'a pas | `couches.txt nomme un fichier qui n'est pas dans le dossier : <fichiers>` | rien |
+| fichier oublié | un fichier audio du dossier n'est nommé nulle part | `un fichier du dossier n'est rangé ni dans une couche ni sur la ligne « ecarte » de couches.txt : <fichiers>` | rien |
+| fréquences différentes | les fichiers ne sont pas tous à la même fréquence | `les fichiers n'ont pas tous la même fréquence : <fichier> à <f>, …` | rien |
+| canaux différents | les fichiers n'ont pas tous le même nombre de canaux | `les fichiers n'ont pas tous le même nombre de canaux : <fichier> en <n>, …` | rien |
+| longueurs trop éloignées | l'écart entre le plus long et le plus court dépasse `tolerance_longueur_ms` | `les fichiers n'ont pas la même longueur : <le plus long> fait <d> s, <le plus court> <d> s ; l'écart de <x> ms dépasse la tolérance de 50 ms` | rien |
+| couche muette | la somme des fichiers d'une couche a une crête qui ne dépasse pas `silence_dbfs` | `la couche <k> (<piste>) est muette : sa crête reste sous -60 dB` | rien |
+
+Dans les messages de `couches.txt`, `<fichiers>` est la liste des noms, séparés
+par `, ` : dans l'ordre des couches puis des écartés pour un fichier absent,
+dans l'ordre des noms pour un fichier nommé plusieurs fois ou oublié. `<piste>` est le nom de la piste
+de la couche (`percussions`, `basse`, `reste` ou `voix`). Les durées s'écrivent
+avec trois décimales, l'écart avec une décimale.
+
+Un dépôt en couches refusé n'écrit rien, comme un fichier seul. Son relevé dit
+le rangement quand `couches.txt` a été lu.
 
 Un morceau refusé pour sa dérive n'est jamais séparé : le refus vient avant la
 séparation. Son relevé s'imprime quand même.
@@ -333,6 +406,41 @@ sur 0, le morceau est refusé, avec le message
 pleine échelle, les quatre passent en flottant 32 bits : elles gardent toutes le
 même format.
 
+#### Les pistes d'un morceau en couches
+
+Le tableau ci-dessus est celui d'un fichier seul, séparé par Demucs. Un dossier
+en couches écrit les mêmes quatre fichiers, rangés par couche :
+
+| couche | fichier |
+|---|---|
+| 1 | `percussions.wav` |
+| 2 | `basse.wav` |
+| 3 | `reste.wav` |
+| 4 | `voix.wav` |
+
+L'assemblage :
+
+- **la piste d'une couche est la somme de ses fichiers** ;
+- tous les fichiers ont la même fréquence et les mêmes canaux ;
+- un fichier plus court est complété de silence à sa fin, tant que l'écart entre
+  le plus long et le plus court ne dépasse pas `tolerance_longueur_ms` ; au-delà,
+  le dépôt est refusé ;
+- une couche muette est refusée : sa crête, une fois ses fichiers sommés, doit
+  dépasser `silence_dbfs` ;
+- **le tempo se mesure sur la somme des quatre pistes**, au même seuil de dérive
+  qu'un fichier seul ;
+- il n'y a ni Demucs ni vérification du calage : les pistes sont celles du
+  dépôt, à l'échantillon près ;
+- un dépôt mono rend des pistes mono ; le format WAV (16 bits, ou flottant dès
+  qu'une piste dépasse la pleine échelle) est celui d'un fichier seul.
+
+**La part muette.** Pour chaque couche, l'outil compte les mesures entières où sa
+crête reste sous `silence_dbfs`, et en dit la part dans le relevé. Les mesures
+sont de `temps_par_mesure` temps et partent du décalage de la carte ; le premier
+échantillon d'une mesure est le premier dont l'instant atteint son début. Une
+mesure est entière quand elle finit au plus tard avec le morceau. La part muette
+informe sur le morceau : elle ne refuse rien.
+
 ### Le séparateur
 
 C'est Demucs (licence MIT), avec le modèle `modele_separation` (`htdemucs`), sur
@@ -365,16 +473,26 @@ La découpe :
 python3 -m outils.decouper [morceau|dossier ...] [--sortie dossier] [--sans-pistes]
 ```
 
-- Sans argument, elle prend chaque morceau de `musique/depot/`.
+- Sans argument, elle prend chaque morceau de `musique/depot/` : ce que donne un
+  dossier en argument.
 - Un fichier est pris tel quel. Un dossier donne chacun de ses fichiers aux
-  extensions lues, dans l'ordre des noms.
+  extensions lues et chacun de ses sous-dossiers en couches, dans l'ordre des
+  noms ; ses autres sous-dossiers sont ignorés.
+- Un dossier en couches nommé en argument est un seul morceau.
 - `--sortie` change le dossier qui reçoit celui de chaque morceau accepté
   (`musique/morceaux/` par défaut).
 - `--sans-pistes` mesure et écrit la carte et le relevé, sans séparer les
-  pistes : ni torch ni demucs.
+  pistes : ni torch ni demucs. Sur un dossier en couches, il n'écrit que
+  `carte.txt` et `releve.txt` ; le dossier est quand même lu et assemblé, pour
+  mesurer le tempo.
 
-Pour chaque morceau, dans cet ordre : lire, mesurer les temps, refuser si la
+Pour chaque fichier seul, dans cet ordre : lire, mesurer les temps, refuser si la
 dérive dépasse le seuil, séparer les pistes, vérifier leur calage, écrire.
+
+Pour chaque dossier en couches, dans cet ordre : lire `couches.txt`, assembler la
+piste de chaque couche, mesurer les temps sur leur somme, refuser si la dérive
+dépasse le seuil, compter les mesures où chaque couche se tait, écrire. Rien ne
+se sépare : ni torch ni demucs ne servent.
 
 **Le relevé** de chaque morceau s'imprime. Celui d'un morceau accepté s'écrit
 aussi dans `releve.txt`, tel qu'il s'imprime. Ses lignes :
@@ -387,29 +505,70 @@ aussi dans `releve.txt`, tel qu'il s'imprime. Ses lignes :
 | `premier temps` | le décalage de la carte, en secondes, à quatre décimales |
 | `temps vus` | les temps vus sur ceux de la grille, et ceux écartés comme isolés |
 | `dérive` | la dérive en ms (deux décimales), son instant en s (une décimale), le seuil |
+| `couche 1` à `couche 4` | un dépôt en couches seulement : la piste écrite et les fichiers qu'elle somme, puis, pour un morceau accepté, `muette sur <m> des <n> mesures (<p> %)` : les mesures entières où la couche se tait, et leur part sans décimale |
+| `écartés` | un dépôt en couches seulement : les fichiers écartés, ou `aucun` |
+| `longueurs` | un dépôt en couches seulement : `égales`, ou `le fichier le plus court est complété de <x> ms de silence` (une décimale) |
 | `verdict` | `accepté`, ou `refusé : ` suivi de la raison |
-| `pistes` | quand les pistes sont séparées : leur format (`PCM_16` ou `FLOAT`), puis le décalage de leur somme à chaque extrait regardé, en échantillons, avec son instant |
+| `pistes` | quand les pistes sont séparées : leur format (`PCM_16` ou `FLOAT`), puis le décalage de leur somme à chaque extrait regardé, en échantillons, avec son instant ; pour un dépôt en couches : leur format, puis `déposées en couches, sans séparation` |
 | une ligne par piste | le fichier, son nombre d'échantillons, sa fréquence et ses canaux |
 | `écrit dans` | le dossier du morceau |
 
 Un morceau refusé n'a ni ligne `pistes` ni ligne `écrit dans`, et les lignes de la mesure
-ne s'y trouvent que si la mesure a abouti. Les morceaux d'une même commande
-s'impriment l'un après l'autre, séparés par une ligne vide.
+ne s'y trouvent que si la mesure a abouti. Un dépôt en couches refusé n'a de
+lignes `couche`, `écartés` et `longueurs` que celles que sa lecture a atteintes :
+`couches.txt` lu pour les deux premières, les fichiers assemblés pour la
+dernière ; la part muette n'y paraît jamais, car elle ne se compte que pour un
+morceau accepté. Les morceaux d'une même commande s'impriment l'un après l'autre,
+séparés par une ligne vide.
+
+Le relevé d'un dépôt en couches, pour un morceau de 121 s, au tempo de 120
+battements par minute, déposé en cinq fichiers dont un écarté (`<dépôt>` et
+`<sortie>` sont les chemins de la commande) :
+
+```
+morceau        <dépôt>/essai
+durée          121.000 s : 5808000 échantillons à 48000 par seconde, 2 canaux
+tempo trouvé   120.0000 battements par minute
+premier temps  0.0004 s (le décalage de la carte)
+temps vus      242 sur 242 ; écartés comme isolés : 0
+dérive         0.03 ms vers 113.3 s, seuil 15 ms
+couche 1       percussions.wav = grosse caisse.wav + bruit.wav ; muette sur 0 des 60 mesures (0 %)
+couche 2       basse.wav = basse.wav ; muette sur 0 des 60 mesures (0 %)
+couche 3       reste.wav = nappe.wav ; muette sur 0 des 60 mesures (0 %)
+couche 4       voix.wav = choeur.wav ; muette sur 30 des 60 mesures (50 %)
+écartés        brouillon.wav
+longueurs      égales
+verdict        accepté
+pistes         en PCM_16, déposées en couches, sans séparation
+  percussions.wav  5808000 échantillons à 48000 par seconde, 2 canaux
+  basse.wav        5808000 échantillons à 48000 par seconde, 2 canaux
+  voix.wav         5808000 échantillons à 48000 par seconde, 2 canaux
+  reste.wav        5808000 échantillons à 48000 par seconde, 2 canaux
+écrit dans     <sortie>/essai
+```
 
 Les codes de sortie :
 
 | code | sens |
 |---|---|
 | 0 | chaque morceau est accepté et écrit |
-| 1 | un morceau est refusé : vide, muet, sans temps, tempo qui flotte, pistes décalées |
+| 1 | un morceau est refusé : vide, muet, sans temps, tempo qui flotte, pistes décalées, `couches.txt` faux, pistes déposées qui ne vont pas ensemble |
 | 2 | un fichier est illisible ou n'est ni mono ni stéréo, un argument est faux, les réglages sont faux ou le séparateur manque |
 
 Le code d'une commande est le plus grand de ceux de ses morceaux : un morceau
 refusé ou illisible n'empêche pas de découper les suivants. Le code 2 couvre aussi
 un dossier sans morceau, deux morceaux de même nom, et un dossier de sortie où
 rien ne s'écrit. Un morceau qui n'est ni mono ni stéréo est écarté dès sa
-lecture, avant toute mesure. Un séparateur qui manque, ou une sortie qui ne s'écrit pas,
-arrête la commande aussitôt.
+lecture, avant toute mesure.
+
+Pour un dépôt en couches, un `couches.txt` faux et des pistes qui ne vont pas
+ensemble (fréquences, canaux, longueurs, couche muette) donnent 1. Un fichier
+illisible ou un pointeur LFS donnent 2, comme pour un fichier seul. Des pistes
+déposées ni mono ni stéréo donnent 2 aussi, avec le message
+`les pistes déposées ont <n> canaux : la découpe lit un morceau mono ou stéréo`.
+
+Un séparateur qui manque, ou une sortie qui ne s'écrit pas, arrête la commande
+aussitôt.
 
 ### Les preuves
 
@@ -418,6 +577,7 @@ python3 -m pytest outils/tests -q -k carte
 python3 -m pytest outils/tests -q -k derive
 python3 -m pytest outils/tests -q -k pistes -m "not longue"
 python3 -m pytest outils/tests/test_pistes.py -q -m longue
+python3 -m pytest outils/tests -q -k couches
 ```
 
 | commande | ce qu'elle prouve |
@@ -426,12 +586,13 @@ python3 -m pytest outils/tests/test_pistes.py -q -m longue
 | `-k derive` | un tempo qui glisse de 120 à 123 battements par minute est refusé, et sa dérive annoncée est à 20 % près celle calculée depuis les vrais temps ; le seuil vient bien de la donnée ; un tempo constant avec 2 ou 3 ms de bruit de placement passe ; un coup isolé 40 ms trop tard est écarté sans faire refuser le morceau |
 | `-k pistes -m "not longue"` | avec des séparateurs de substitution, qui travaillent à une autre fréquence et rendent des échantillons de trop, les quatre pistes ont la même durée, la même fréquence et les mêmes canaux que l'original, et leur somme est calée ; un séparateur qui décale de 10 ms est refusé avec le décalage |
 | `test_pistes.py -m longue` | avec le vrai Demucs, sur 20 s de synthèse puis sur chaque morceau de `musique/depot/`, les quatre pistes ont la même durée, la même fréquence et les mêmes canaux que l'original, et leur somme est calée ; la grosse caisse se retrouve d'abord dans les percussions, avec une corrélation de plus de 0,8 |
+| `-k couches` | sur 120 s de synthèse déposées en cinq fichiers, les quatre pistes ont la durée, la fréquence et les canaux du dépôt ; chaque piste est la somme des fichiers de sa couche, et un rangement permuté se voit ; la somme des pistes écrites est celle des fichiers à un pas de 16 bits près, au décalage 0 ; chaque temps de la carte tombe à moins de 5 ms du vrai ; chaque refus a son cas, et rien n'est écrit ; la part muette de chaque couche est exacte |
 
 Les preuves `longue` ne sont pas jouées par la CI d'une PR. **Celle des morceaux
 déposés échoue tant que `musique/depot/` est vide** : un échantillon vide ne
 prouve rien. Elle échoue aussi quand Demucs manque.
 
-Les codes de sortie et le relevé sont prouvés par
+Les codes de sortie et le relevé, ceux des dépôts en couches compris, sont prouvés par
 `python3 -m pytest outils/tests/test_decouper.py -q`, les domaines des réglages
 par `python3 -m pytest outils/tests/test_reglages.py -q`.
 
@@ -439,7 +600,7 @@ par `python3 -m pytest outils/tests/test_reglages.py -q`.
 
 Ils vivent dans `outils/reglages.toml`. Le chargeur refuse une clé inconnue, une
 clé manquante, un fichier introuvable ou illisible, un type faux (un booléen
-n'est pas un nombre ; `fenetre_derive_temps` et `temps_min` sont des entiers) et
+n'est pas un nombre ; `fenetre_derive_temps`, `temps_min` et `temps_par_mesure` sont des entiers) et
 un chiffre hors de son domaine.
 
 | clé | valeur | unité | sens | refusé si |
@@ -456,6 +617,8 @@ un chiffre hors de son domaine.
 | `modele_separation` | `"htdemucs"` | texte | le modèle de Demucs qui sépare les quatre pistes | texte vide |
 | `calage_portee_ms` | 250 | ms | distance de part et d'autre où le pic de l'intercorrélation se cherche | ≤ 0 |
 | `calage_extrait_s` | 20 | s | durée de chacun des extraits (début, milieu, fin) où le calage se vérifie | pas plus long que deux portées : 1 000 × `calage_extrait_s` ≤ 2 × `calage_portee_ms` |
+| `tolerance_longueur_ms` | 50 | ms | l'écart de longueur qu'un morceau en couches tolère entre son fichier le plus long et le plus court ; le plus court est complété de silence | < 0 |
+| `temps_par_mesure` | 4 | temps | temps d'une mesure, pour compter la part muette de chaque couche d'un morceau en couches | < 1 |
 
 ## Le héros
 
