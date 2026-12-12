@@ -4,73 +4,69 @@ using UnityEngine;
 
 namespace Larsen
 {
-    // Le combo du héros, et les couches qu'il ouvre dans le morceau.
-    //   - Un geste jugé sur le temps (`UnGesteEstJuge`) le fait monter d'un ; un geste hors du temps ne change rien.
-    //   - Un coup reçu (`UnCoupEstRecu`) le fait retomber de la chute.
-    //   - À chaque image, il s'érode d'après le temps du morceau atteint, lu sur l'horloge audio une fois le morceau
-    //     recalé : jamais d'après les images, donc au même compte quelle que soit leur cadence. Sans morceau qui joue,
-    //     ou avant son premier échantillon, rien ne s'érode.
+    // Le combo du héros, et l'intensité du combat qui ouvre les couches du morceau.
+    //   - Un geste jugé sur le temps (`UnGesteEstJuge`) fait monter le combo d'un ; un geste hors du temps ne change rien.
+    //   - Un coup reçu (`UnCoupEstRecu`) fait retomber le combo de la chute.
+    //   - À chaque image, le combo s'érode d'après le temps du morceau atteint, lu sur l'horloge audio une fois le morceau
+    //     recalé : jamais d'après les images, donc au même compte quelle que soit leur cadence. Sans morceau qui joue, ou
+    //     avant son premier échantillon, rien ne s'érode.
     //   - Les temps du morceau qui passent tant que le combat du héros est suspendu (la pause ouverte, le héros tombé) ne
     //     comptent pas (`TempsDeCombat`) : ils sont retirés des temps donnés au cœur. À la reprise, le combo vaut ce
     //     qu'il valait, et le délai de l'érosion reprend où il en était, au temps près.
-    //   - À la halte de la run (`run`), ses temps ne comptent pas non plus, comme sous la pause : rien ne s'érode, un geste
-    //     sur le temps n'y fait pas monter le combo, et l'érosion reprend à la porte, sur le délai qui restait. Le morceau,
-    //     lui, continue : les couches demandées et l'aperçu d'un objet se lisent sur l'horloge audio, halte comprise.
+    //   - À la halte de la run (`run`), ses temps ne comptent pas non plus pour le combo, comme sous la pause : rien ne
+    //     s'érode, un geste sur le temps n'y fait pas monter le combo, et l'érosion reprend à la porte, sur le délai qui
+    //     restait.
+    //   - L'intensité du combat (`Intensite`) monte à chaque événement du combat, quel que soit le tempo : chaque cible
+    //     qu'un coup du héros touche (`UneCibleEstTouchee`), un coup bloqué ou renvoyé (`UnImpactEstRendu`), un coup reçu,
+    //     un ennemi abattu (`UneCibleEstAbattue`). Le mannequin ne compte pas. Elle retombe sur les temps du morceau, lus
+    //     comme ceux du combo, sauf à la halte : le combat suspendu la fige, la halte la laisse retomber d'elle-même.
     //   - Quand le morceau change (`NumeroDuMorceau`), ses temps repartent de zéro : à la première lecture qui le voit, les
-    //     temps de combat de l'ancien morceau sont oubliés, le délai de l'érosion repart entier et l'aperçu s'arrête. Le
-    //     combo garde sa valeur et son meilleur.
-    //   - Quand les couches que le combo ouvre ne sont plus celles que le plan attend, il les demande au plan du
+    //     temps de l'ancien morceau sont oubliés, et les délais de l'érosion et de la retombée repartent entiers. Le combo
+    //     garde sa valeur et son meilleur, l'intensité sa valeur.
+    //   - Quand les couches que l'intensité ouvre ne sont plus celles que le plan attend, il les demande au plan du
     //     morceau, qui les fait entendre au début de la mesure suivante.
-    //   - Le héros tombé, le morceau retombe à sa première couche, quel que soit le combo : la chute s'entend.
-    //   - Il retient son meilleur : le plus haut qu'il soit monté depuis le départ ou la dernière remise. `Remettre` le
-    //     ramène à zéro, son meilleur aussi.
+    //   - Le héros tombé, le morceau retombe à sa première couche, quelle que soit l'intensité : la chute s'entend.
+    //   - Il retient le meilleur combo : le plus haut qu'il soit monté depuis le départ ou la dernière remise. `Remettre`
+    //     ramène le combo à zéro, son meilleur aussi, et l'intensité à zéro.
     //   - Il dit les temps qui restent avant l'érosion (`TempsAvantLErosion`), lus par le cœur au dernier temps de combat
     //     qu'il a lu : comme le combo, ils ne bougent pas tant que le combat est suspendu.
-    //   - Le plafond des couches suit ce que le héros porte (`equipement`) : `couchesDisponibles`, le nombre de couches du
-    //     morceau, borne celui que l'équipement donne ; sans équipement relié, le plafond vaut `couchesDisponibles`. Il
-    //     change à l'image où l'équipement change, sans toucher la valeur du combo ni son érosion, et la remise le garde.
-    //   - L'équipement échangé fait entendre son aperçu (`ApercuDesCouches`) : toutes les couches du nouveau plafond
-    //     pendant les mesures d'aperçu du butin, à partir du début de mesure suivant, puis ce que le combo ouvre.
-    //     L'équipement vidé et la remise arrêtent l'aperçu en cours : il ne rouvre pas un plafond perdu. Un équipement qui
-    //     change avant le premier échantillon du morceau (l'objet gardé porté au lancement, ou à la relance qui revient au
-    //     morceau des salles) fait entendre son aperçu dès que le morceau a commencé, depuis l'échantillon alors lu.
-    // Les règles du combo viennent de `reglages`, le même asset que les couches du morceau.
+    //   - Ce que le héros porte ne change rien à ce que le morceau joue.
+    // Les règles du combo et de l'intensité viennent de `reglages`, le même asset que les couches du morceau.
     public sealed class ComboDuHeros : MonoBehaviour
     {
         public ControleDuHeros heros;
         public HorlogeDuMorceau horloge;
         public ReglagesDesCouches reglages;
-        [Tooltip("ce que le héros porte : il fixe le plafond des couches ; sans lui, le plafond vaut couchesDisponibles")]
-        public EquipementDuHeros equipement;
         [Tooltip("la run : à sa halte, les temps ne comptent pas pour le combo ; sans elle, seule la suspension du combat les retire")]
         public ControleDeLaRun run;
 
-        // Ce que le morceau joue quand le héros est tombé, et au départ.
+        // Ce que le morceau joue quand le héros est tombé.
         const int PREMIERE_COUCHE = 1;
 
         Combo combo;
+        Intensite intensite;
         int meilleur;
         ControleDuHeros herosBranche;
-        EquipementDuHeros equipementBranche;
-        ApercuDesCouches apercu;
+        // Les temps du combo, sans ceux du combat suspendu ni de la halte ; ceux de l'intensité, sans ceux du combat
+        // suspendu.
         TempsDeCombat temps = new TempsDeCombat();
-        // Le dernier temps de combat lu sur l'horloge audio ; -1 avant la première lecture.
+        TempsDeCombat tempsDeLIntensite = new TempsDeCombat();
+        // Le dernier temps de combat lu sur l'horloge audio, pour le combo ; -1 avant la première lecture.
         long tempsLu = -1;
+        // Le dernier temps lu pour l'intensité ; -1 avant la première lecture.
+        long tempsDeLIntensiteLu = -1;
         // Le numéro du morceau vu à la dernière lecture ; -1 avant la première.
         int morceauLu = -1;
-        // L'équipement a changé avant le premier échantillon du morceau : son aperçu part dès que le morceau a commencé.
-        bool apercuEnAttente;
 
-        public Combo Combo => combo ?? (combo = Nouveau());
+        public Combo Combo => combo ?? (combo = new Combo(reglages.Regles()));
         public int Valeur => Combo.Valeur;
-        // Le plafond des couches que le combo peut ouvrir, d'après ce que le héros porte.
-        public int Plafond => Combo.Plafond;
-        // L'aperçu des couches en cours, ou le dernier ; nul sans équipement relié ou sans plan des couches.
-        public ApercuDesCouches Apercu => apercu;
+        // L'intensité du combat, qui ouvre les couches.
+        public Intensite Intensite => intensite ?? (intensite = new Intensite(reglages.ReglesDeLIntensite()));
         // Les temps qui restent avant que l'érosion retire son premier pas, au dernier temps de combat lu ; 0 avant la
         // première lecture, et quand rien ne s'érode.
         public int TempsAvantLErosion => tempsLu < 0 ? 0 : Combo.TempsAvantLErosionRestants(tempsLu);
-        public int CouchesOuvertes => Combo.CouchesOuvertes;
+        // Les couches que l'intensité ouvre, sur toutes celles de ses seuils.
+        public int CouchesOuvertes => Intensite.CouchesOuvertes(Intensite.Regles.Seuils.Count);
         // Le plus haut que le combo soit monté depuis le départ ou la dernière remise.
         public int Meilleur => Math.Max(meilleur, Combo.Valeur);
 
@@ -91,186 +87,130 @@ namespace Larsen
 
         void Update() => Actualiser();
 
-        // S'abonne aux gestes et aux coups du héros, et aux changements de l'équipement, une seule fois même si on
-        // l'appelle deux fois. Le plafond se cale sur l'équipement relié.
+        // S'abonne aux gestes, aux coups et aux cibles du héros, une seule fois même si on l'appelle deux fois.
         public void Brancher()
         {
             Debrancher();
-            if (equipement != null)
-            {
-                equipementBranche = equipement;
-                equipementBranche.EstEchange += Equiper;
-                equipementBranche.EstVide += Vider;
-            }
-            if (combo != null) AppliquerLePlafond();
             if (heros == null) return;
             herosBranche = heros;
             herosBranche.UnGesteEstJuge += Noter;
             herosBranche.UnCoupEstRecu += RecevoirUnCoup;
+            herosBranche.UnImpactEstRendu += Defendu;
+            herosBranche.UneCibleEstTouchee += Toucher;
+            herosBranche.UneCibleEstAbattue += Abattre;
         }
 
         void Debrancher()
         {
-            if (equipementBranche != null)
-            {
-                equipementBranche.EstEchange -= Equiper;
-                equipementBranche.EstVide -= Vider;
-                equipementBranche = null;
-            }
             if (herosBranche == null) return;
             herosBranche.UnGesteEstJuge -= Noter;
             herosBranche.UnCoupEstRecu -= RecevoirUnCoup;
+            herosBranche.UnImpactEstRendu -= Defendu;
+            herosBranche.UneCibleEstTouchee -= Toucher;
+            herosBranche.UneCibleEstAbattue -= Abattre;
             herosBranche = null;
         }
-
-        // L'équipement vient d'être échangé, à cette image : le plafond le suit tout de suite, et le plan reçoit l'aperçu
-        // du nouveau plafond pour le début de mesure suivant, l'échantillon lu sur l'horloge recalée. Ni la valeur du combo,
-        // ni son érosion, ni l'ultime ne bougent : équiper n'est pas un geste.
-        public void Equiper()
-        {
-            if (horloge != null) horloge.Actualiser();
-            AppliquerLePlafond();
-            if (horloge == null) return;
-            if (!horloge.Commence)
-            {
-                apercuEnAttente = true;
-                return;
-            }
-            apercuEnAttente = false;
-            OublierLAncienMorceau();
-            LancerLApercu();
-        }
-
-        // Donne au plan l'aperçu du plafond porté, depuis l'échantillon lu ; sans aperçu possible, les couches du combo.
-        void LancerLApercu()
-        {
-            var plan = horloge.PlanDesCouches;
-            var suivi = ApercuDu(plan);
-            if (suivi == null)
-            {
-                Demander();
-                return;
-            }
-            suivi.Equiper(Math.Min(Combo.Plafond, plan.NombreDeCouches), horloge.EchantillonsJoues);
-            Demander();
-        }
-
-        // L'équipement vient d'être vidé : le plafond revient à celui d'un héros qui ne porte rien, et l'aperçu en cours
-        // s'arrête.
-        public void Vider()
-        {
-            AppliquerLePlafond();
-            ArreterLApercu();
-            apercuEnAttente = false;
-            Demander();
-        }
-
-        // Le combo de départ, au plafond de ce que le héros porte.
-        Combo Nouveau()
-        {
-            var nouveau = new Combo(reglages.Regles());
-            Plafonner(nouveau);
-            return nouveau;
-        }
-
-        void AppliquerLePlafond() => Plafonner(Combo);
-
-        // Cale le plafond de `cible` sur ce que le héros porte, borné à `couchesDisponibles`. Un plafond que le combo
-        // refuse (une couche qui ne s'ouvrirait jamais) est dit au journal, et l'ancien reste.
-        void Plafonner(Combo cible)
-        {
-            int plafond = equipement != null ? equipement.PlafondDesCouches(reglages.couchesDisponibles) : reglages.couchesDisponibles;
-            if (plafond == cible.Plafond) return;
-            try
-            {
-                cible.ChangerLePlafond(plafond);
-            }
-            catch (ArgumentOutOfRangeException refus)
-            {
-                Debug.LogError("COMBO : le plafond de " + plafond + " couches est refusé sur " + name + " : " + refus.Message);
-            }
-        }
-
-        // L'aperçu qui suit `plan`, refait quand le morceau a changé de plan ; nul sans équipement au butin lu, ou sans plan.
-        ApercuDesCouches ApercuDu(CouchesDuMorceau plan)
-        {
-            var butin = equipement != null ? equipement.Butin : null;
-            if (plan == null || butin == null) return null;
-            if (apercu == null || apercu.Plan != plan) apercu = new ApercuDesCouches(plan, butin.MesuresDApercu);
-            return apercu;
-        }
-
-        // Oublie l'aperçu en cours : le plan suit de nouveau ce que le combo ouvre, dès la demande suivante.
-        void ArreterLApercu() => apercu = null;
 
         // Un geste du héros : sur le temps, le combo monte d'un, rapporté au temps du geste ; sinon rien, et rien à la halte,
         // dont les temps ne comptent pas. L'érosion due au temps que le morceau a atteint à l'échantillon du geste passe
         // d'abord : le combo ne dépend pas de ce qu'une image a lu ou non avant la pression, ni de l'ordre des objets à
-        // l'image.
+        // l'image. Le geste seul ne change pas l'intensité : c'est le coup qui touche.
         public void Noter(GesteDuHeros geste)
         {
             if (!geste.SurLeTemps || horloge == null || !horloge.Commence || ALaHalte) return;
-            long atteint = Lire();
-            Combo.GesteJuste(geste.Jugement.Indice - temps.Suspendus, atteint);
+            Lire();
+            Combo.GesteJuste(geste.Jugement.Indice - temps.Suspendus, tempsLu);
             meilleur = Meilleur;
             Demander();
         }
 
-        // Un coup reçu : le combo retombe de la chute.
+        // Un coup reçu : le combo retombe de la chute, et l'intensité monte.
         public void RecevoirUnCoup(int degats) => RecevoirUnCoup();
 
         public void RecevoirUnCoup()
         {
             meilleur = Meilleur;
             Combo.CoupRecu();
+            Signaler(EvenementDuCombat.CoupRecu);
+        }
+
+        // Un impact rendu : un coup ennemi bloqué ou renvoyé fait monter l'intensité ; les autres passent par leur cible.
+        void Defendu(CoupRendu coup, ImpactDUnCoup ligne)
+        {
+            if (coup == CoupRendu.Bloque) Signaler(EvenementDuCombat.CoupBloque);
+            else if (coup == CoupRendu.Renvoye) Signaler(EvenementDuCombat.CoupRenvoye);
+        }
+
+        // Une cible touchée par un coup du héros fait monter l'intensité, sauf le mannequin : frapper à l'entraînement ne
+        // fait pas monter le morceau.
+        void Toucher(Cible cible)
+        {
+            if (!(cible is Mannequin)) Signaler(EvenementDuCombat.CibleTouchee);
+        }
+
+        // Une cible abattue (un ennemi tombé, le boss vaincu) fait monter l'intensité.
+        void Abattre(Cible cible)
+        {
+            if (!(cible is Mannequin)) Signaler(EvenementDuCombat.EnnemiTombe);
+        }
+
+        // Un événement du combat, au temps que le morceau a atteint à l'échantillon lu : la retombée due à ce temps passe
+        // d'abord, puis l'intensité monte du gain de la règle, et le plan reçoit les couches qu'elle ouvre. Sans morceau qui
+        // joue, ou avant son premier échantillon, il n'y a pas de temps où le compter : rien ne change.
+        public void Signaler(EvenementDuCombat evenement)
+        {
+            if (horloge == null) return;
+            horloge.Actualiser();
+            if (!horloge.Commence) return;
+            Lire();
+            Intensite.Noter(evenement, tempsDeLIntensiteLu);
             Demander();
         }
 
-        // Érode le combo jusqu'au temps du morceau atteint, puis demande les couches qu'il ouvre. Le morceau se recale
-        // d'abord sur la musique entendue : quel que soit l'ordre des objets à l'image, le combo ne lit pas une horloge
-        // d'avant son recalage. Un deuxième recalage dans la même image ne bouge rien.
+        // Érode le combo et fait retomber l'intensité jusqu'au temps du morceau atteint, puis demande les couches qu'elle
+        // ouvre. Le morceau se recale d'abord sur la musique entendue : quel que soit l'ordre des objets à l'image, rien ne
+        // lit une horloge d'avant son recalage. Un deuxième recalage dans la même image ne bouge rien.
         public void Actualiser()
         {
             if (horloge == null) return;
             horloge.Actualiser();
             if (!horloge.Commence) return;
             meilleur = Meilleur;
-            Combo.Avancer(Lire());
-            if (apercuEnAttente)
-            {
-                apercuEnAttente = false;
-                LancerLApercu();
-                return;
-            }
+            Lire();
+            Combo.Avancer(tempsLu);
+            Intensite.Avancer(tempsDeLIntensiteLu);
             Demander();
         }
 
-        // Remet le combo à son état de départ : zéro, son meilleur aussi, au plafond de ce que le héros porte. L'aperçu en
-        // cours s'arrête, et le morceau retombe à sa première couche au début de la mesure suivante.
+        // Remet le combo à son état de départ, zéro et son meilleur aussi, et l'intensité à zéro : le morceau retombe à sa
+        // première couche au début de la mesure suivante.
         public void Remettre()
         {
             combo = null;
+            intensite = null;
             meilleur = 0;
-            ArreterLApercu();
-            apercuEnAttente = false;
             Demander();
         }
 
         // Vrai tant que la run est à sa halte.
         bool ALaHalte => run != null && run.EnHalte;
 
-        // Le temps de combat à l'échantillon joué : le temps du morceau atteint, sans ceux passés combat suspendu ni à la
-        // halte. Le morceau a changé depuis la dernière lecture : ses temps sont oubliés d'abord.
-        long Lire()
+        // Lit le temps du morceau atteint à l'échantillon joué : pour le combo, sans les temps passés combat suspendu ni à la
+        // halte ; pour l'intensité, sans ceux passés combat suspendu. Le morceau a changé depuis la dernière lecture : ses
+        // temps sont oubliés d'abord.
+        void Lire()
         {
             OublierLAncienMorceau();
-            return tempsLu = temps.Lire(horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues), (heros != null && heros.CombatSuspendu) || ALaHalte);
+            long atteint = horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues);
+            bool suspendu = heros != null && heros.CombatSuspendu;
+            tempsLu = temps.Lire(atteint, suspendu || ALaHalte);
+            tempsDeLIntensiteLu = tempsDeLIntensite.Lire(atteint, suspendu);
         }
 
-        // Quand la lecture voit un autre morceau que la précédente, les temps de l'ancien ne valent plus rien : les temps de
-        // combat repartent de zéro avec ceux du nouveau morceau, le délai de l'érosion repart entier depuis son temps 0, et
-        // l'aperçu en cours s'arrête. La valeur du combo, son meilleur et son plafond ne bougent pas. La première lecture
-        // n'oublie rien.
+        // Quand la lecture voit un autre morceau que la précédente, les temps de l'ancien ne valent plus rien : les temps
+        // repartent de zéro avec ceux du nouveau morceau, et les délais de l'érosion et de la retombée repartent entiers
+        // depuis son temps 0. La valeur du combo, son meilleur et la valeur de l'intensité ne bougent pas. La première
+        // lecture n'oublie rien.
         void OublierLAncienMorceau()
         {
             int numero = horloge.NumeroDuMorceau;
@@ -279,27 +219,22 @@ namespace Larsen
             morceauLu = numero;
             if (!change) return;
             temps = new TempsDeCombat();
+            tempsDeLIntensite = new TempsDeCombat();
             tempsLu = -1;
+            tempsDeLIntensiteLu = -1;
             combo?.RepartirDe(0);
-            ArreterLApercu();
+            intensite?.RepartirDe(0);
         }
 
-        // Demande au plan du morceau les couches que le combo ouvre, si le plan en attend d'autres : la première couche si
-        // le héros est tombé, le plafond tant que l'aperçu dure, sinon ce que le combo ouvre.
+        // Demande au plan du morceau les couches que l'intensité ouvre, si le plan en attend d'autres : la première couche si
+        // le héros est tombé.
         void Demander()
         {
             if (horloge == null || !horloge.Commence) return;
             var plan = horloge.PlanDesCouches;
             if (plan == null) return;
             bool tombe = heros != null && heros.Tombe;
-            int duCombo = Math.Min(Combo.CouchesOuvertes, plan.NombreDeCouches);
-            var suivi = ApercuDu(plan);
-            if (suivi != null)
-            {
-                suivi.Suivre(duCombo, tombe, horloge.EchantillonsJoues);
-                return;
-            }
-            int voulues = tombe ? Math.Min(PREMIERE_COUCHE, plan.NombreDeCouches) : duCombo;
+            int voulues = tombe ? Math.Min(PREMIERE_COUCHE, plan.NombreDeCouches) : Intensite.CouchesOuvertes(plan.NombreDeCouches);
             if (voulues != plan.CouchesVoulues) plan.Vouloir(voulues, horloge.EchantillonsJoues);
         }
     }

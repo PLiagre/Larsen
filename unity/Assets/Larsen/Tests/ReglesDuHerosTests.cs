@@ -11,7 +11,7 @@ using UnityEngine;
 
 namespace Larsen.Tests
 {
-    // Garde les sections « Le héros », « Les ennemis », « Le jugement du temps », « Le combo et les couches » et « Les
+    // Garde les sections « Le héros », « Les ennemis », « Le jugement du temps », « L'intensité et les couches » et « Les
     // salles » de docs/REGLES.md, et les sous-sections « Les réglages du seuil » de « Le butin » et « Les réglages de la
     // run en scène » de « La run », « Les réglages du morceau du boss » de « Le morceau du boss » et « Les réglages du
     // boss en scène » de « Le boss » : chacune a son tableau des réglages, qui dit champ par champ la valeur de son asset
@@ -133,7 +133,7 @@ namespace Larsen.Tests
             Assert.That(fautes, Is.Empty, "le tableau du temps de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
         }
 
-        const string TITRE_DES_COUCHES = "## Le combo et les couches";
+        const string TITRE_DES_COUCHES = "## L'intensité et les couches";
 
         // Le tableau des réglages des couches dit, case par case, la valeur de son asset : chaque champ chiffré de
         // `ReglagesDesCouches` y a sa ligne, chaque case d'un tableau de nombres la sienne, chaque moitié du
@@ -147,7 +147,7 @@ namespace Larsen.Tests
             Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DES_COUCHES + " »");
 
             var tableau = Tableau(section);
-            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans la section « Le combo et les couches » : le contrôle ne prouve rien");
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans la section « L'intensité et les couches » : le contrôle ne prouve rien");
 
             var asset = AssetDatabase.LoadAssetAtPath<ReglagesDesCouches>(CouchesEnSceneTests.CHEMIN_DES_COUCHES);
             Assert.That(asset, Is.Not.Null, "les réglages des couches ne sont pas à " + CouchesEnSceneTests.CHEMIN_DES_COUCHES);

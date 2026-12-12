@@ -5,8 +5,8 @@ namespace Larsen.Coeur
 {
     /// <summary>
     /// Ce que le héros porte : un objet au plus par emplacement du butin. Équiper un objet remplace celui de son
-    /// emplacement et rend l'ancien. L'équipement fixe le plafond des couches du morceau et la valeur de chaque
-    /// effet, chacun borné : aucun bonus n'est sans plafond, et aucun n'est négatif.
+    /// emplacement et rend l'ancien. L'équipement fixe la valeur de chaque effet, chacun borné : aucun bonus n'est
+    /// sans plafond, et aucun n'est négatif. Il ne touche pas la musique.
     /// </summary>
     public sealed class Equipement
     {
@@ -97,27 +97,6 @@ namespace Larsen.Coeur
 
         /// <summary>Vrai si <paramref name="objet"/> est porté.</summary>
         public bool Contient(Objet objet) => objet != null && Contient(_portes, objet);
-
-        /// <summary>
-        /// Les couches disponibles : <see cref="Butin.CouchesSansObjet"/> plus les couches des objets portés, borné
-        /// au nombre de couches du morceau, <paramref name="couchesDuMorceau"/>.
-        /// </summary>
-        public int PlafondDesCouches(int couchesDuMorceau)
-        {
-            if (couchesDuMorceau < 1)
-            {
-                throw new ArgumentOutOfRangeException(nameof(couchesDuMorceau), couchesDuMorceau, "le morceau a au moins une couche");
-            }
-            long somme = Butin.CouchesSansObjet;
-            foreach (Objet? objet in _portes)
-            {
-                if (objet != null)
-                {
-                    somme += objet.Couches;
-                }
-            }
-            return (int)Math.Min(couchesDuMorceau, somme);
-        }
 
         /// <summary>La somme de l'effet <paramref name="effet"/> sur les objets portés, bornée par son plafond ; 0 sans objet qui le porte.</summary>
         public double Effet(TypeDEffet effet)

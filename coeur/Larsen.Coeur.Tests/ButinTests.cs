@@ -10,16 +10,12 @@ using NUnit.Framework;
 namespace Larsen.Coeur.Tests
 {
     /// <summary>
-    /// Le butin : le fichier d'objets se lit, équiper remplace l'objet d'un emplacement et rend l'ancien,
-    /// le plafond des couches vaut les couches sans objet plus celles des objets portés, borné au nombre de
-    /// couches du morceau, et chaque effet porté est borné par son plafond. Les chiffres viennent du fichier
-    /// d'essai, jamais du code.
+    /// Le butin : le fichier d'objets se lit, équiper remplace l'objet d'un emplacement et rend l'ancien, et
+    /// chaque effet porté est borné par son plafond. L'équipement ne touche pas la musique. Les chiffres
+    /// viennent du fichier d'essai, jamais du code.
     /// </summary>
     public class ButinTests
     {
-        // Le morceau a quatre couches : ses quatre pistes (percussions, basse, reste, voix).
-        private const int CouchesDuMorceau = 4;
-
         private static string CheminDuButinDEssai => Path.Combine(DossierDuCoeur.Racine(), "objets", "essai.txt");
 
         private static Butin ButinDEssai() => Butin.LireFichier(CheminDuButinDEssai);
@@ -100,7 +96,6 @@ namespace Larsen.Coeur.Tests
 
             Butin autre = Butin.Lire(TexteMinimal + "objet bizarre : arme rare couches 2\n");
             Assert.That(autre.Trouver("bizarre")!.Couches, Is.EqualTo(2));
-            Assert.That(Portant(autre, "bizarre").PlafondDesCouches(CouchesDuMorceau), Is.EqualTo(4));
         }
 
         [Test]
@@ -230,88 +225,9 @@ namespace Larsen.Coeur.Tests
             Assert.That(equipement.Retirer("arme"), Is.SameAs(Trouve(butin, "marteau-ampli")));
             Assert.That(equipement.Porte("arme"), Is.Null);
             Assert.That(equipement.Portes.Select(o => o.Nom), Is.EqualTo(new[] { "os-grave" }), "les autres emplacements gardent leur objet");
-            Assert.That(equipement.PlafondDesCouches(CouchesDuMorceau), Is.EqualTo(butin.CouchesSansObjet + 1), "le plafond ne compte plus le marteau");
             Assert.That(equipement.Effet(TypeDEffet.Degats), Is.EqualTo(0), "l'effet du marteau ne compte plus");
             Assert.That(equipement.Retirer("arme"), Is.Null, "un emplacement vide ne rend rien");
             Assert.Throws<ArgumentException>(() => equipement.Retirer("bouclier"));
-        }
-
-        // ------------------------------- le plafond des couches
-
-        [Test]
-        public void SansObjetLePlafondVautLesCouchesSansObjet()
-        {
-            Assert.That(new Equipement(ButinDEssai()).PlafondDesCouches(CouchesDuMorceau), Is.EqualTo(2));
-        }
-
-        [Test]
-        public void UnRareOuvreUneCoucheDePlus()
-        {
-            Assert.That(Portant(ButinDEssai(), "marteau-ampli").PlafondDesCouches(CouchesDuMorceau), Is.EqualTo(3));
-        }
-
-        [Test]
-        public void UnRareEtUnLegendaireDonnentQuatreEtPasCinq()
-        {
-            Equipement equipement = Portant(ButinDEssai(), "marteau-ampli", "armure-des-choeurs");
-
-            Assert.That(equipement.Portes.Sum(o => o.Couches) + 2, Is.EqualTo(5), "sans borne, la somme ferait 5");
-            Assert.That(equipement.PlafondDesCouches(CouchesDuMorceau), Is.EqualTo(4));
-        }
-
-        // Toutes les combinaisons d'un objet ou rien par emplacement : la référence se dérive des couches lues.
-        [Test]
-        public void PourChaqueEquipementDuFichierDEssaiLePlafondNeDepassePasLesCouchesDuMorceau()
-        {
-            Butin butin = ButinDEssai();
-            var choix = butin.Emplacements
-                .Select(e => new Objet?[] { null }.Concat(butin.Objets.Where(o => o.Emplacement == e)).ToArray())
-                .ToArray();
-
-            var vus = new HashSet<int>();
-            int equipements = 0;
-            int bornes = 0;
-            foreach (Objet? a in choix[0])
-            {
-                foreach (Objet? b in choix[1])
-                {
-                    foreach (Objet? c in choix[2])
-                    {
-                        var equipement = new Equipement(butin);
-                        var portes = new[] { a, b, c }.Where(o => o != null).Select(o => o!).ToArray();
-                        foreach (Objet objet in portes)
-                        {
-                            equipement.Equiper(objet);
-                        }
-                        int somme = butin.CouchesSansObjet + portes.Sum(o => o.Couches);
-                        int plafond = equipement.PlafondDesCouches(CouchesDuMorceau);
-
-                        Assert.That(plafond, Is.EqualTo(Math.Min(CouchesDuMorceau, somme)), string.Join(", ", portes.Select(o => o.Nom)));
-                        Assert.That(plafond, Is.InRange(1, CouchesDuMorceau));
-                        vus.Add(plafond);
-                        equipements++;
-                        if (somme > CouchesDuMorceau)
-                        {
-                            bornes++;
-                        }
-                    }
-                }
-            }
-
-            Assert.That(equipements, Is.EqualTo(choix.Aggregate(1, (n, c) => n * c.Length)));
-            Assert.That(equipements, Is.GreaterThan(1), "un seul équipement ne prouve rien");
-            Assert.That(vus, Is.EquivalentTo(new[] { 2, 3, 4 }));
-            Assert.That(bornes, Is.GreaterThan(0), "aucun équipement ne dépasse les couches du morceau : la borne n'est pas éprouvée");
-        }
-
-        [Test]
-        public void LePlafondSeBorneAuxCouchesDuMorceauDonnees()
-        {
-            Equipement equipement = Portant(ButinDEssai(), "fendoir-hurlant");
-
-            Assert.That(equipement.PlafondDesCouches(3), Is.EqualTo(3));
-            Assert.That(equipement.PlafondDesCouches(6), Is.EqualTo(4));
-            Assert.Throws<ArgumentOutOfRangeException>(() => equipement.PlafondDesCouches(0));
         }
 
         // ------------------------------- les effets

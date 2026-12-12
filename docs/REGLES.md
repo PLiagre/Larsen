@@ -4266,20 +4266,19 @@ celles du premier boss (147, 1175 et 49 Hz).
 - Tomber, et se retrouver devant les deux cercles, le morceau du lieu revenu,
   en moins de cinq secondes.
 
-## Le combo et les couches
+## Le combo
 
-Le combo compte les gestes justes de suite ; plus il monte, plus le morceau
-ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
+Le combo compte les gestes justes de suite. Le tempo récompense : un geste hors du temps ne retire rien. Le
+combo n'ouvre aucune couche du morceau : l'intensité du combat les pilote (« L'intensité et les couches »).
+Ce que le combo devient reste au propriétaire.
 
 **Le combo**
 
 - Il monte d'un par geste pressé sur le temps : l'attaque, le dash ou la
   parade, quand l'action est acceptée et jugée sur le temps (« Le jugement du
   temps »).
-- Il ne dépasse pas `comboMaximal`. Le maximum est assez bas pour qu'un seul
-  coup reçu, depuis lui, referme une couche : un joueur qui tient le temps
-  entend encore le morceau retomber quand il est touché. Au maximum, un geste
-  juste ne fait plus monter le combo, mais repousse toujours l'érosion.
+- Il ne dépasse pas `comboMaximal`. Au maximum, un geste juste ne fait plus
+  monter le combo, mais repousse toujours l'érosion.
 - Un geste hors du temps ne change rien : il n'ajoute ni ne retire, et ne
   repousse pas l'érosion.
 - Un coup reçu retire `chuteSurUnCoup`, sans descendre sous zéro. Il ne change
@@ -4306,62 +4305,151 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
   - **Le combat suspendu ne coûte rien.** Les temps du morceau qui passent
     tant que le combat du héros est suspendu (la pause ouverte, le héros tombé)
     ne comptent pas dans l'érosion : `ComboDuHeros` les retire des temps qu'il
-    donne au cœur. À la reprise, le combo vaut ce qu'il valait, les couches
-    voulues sont les mêmes, et le délai de l'érosion reprend où il en était, au
-    temps près (la suspension se lit à l'image). Une pause plus longue qu'une
-    demi-boucle, qui laisse l'horloge en avance de boucles entières, ne coûte
-    donc rien non plus.
+    donne au cœur. À la reprise, le combo vaut ce qu'il valait, et le délai de
+    l'érosion reprend où il en était, au temps près (la suspension se lit à
+    l'image). Une pause plus longue qu'une demi-boucle, qui laisse l'horloge en
+    avance de boucles entières, ne coûte donc rien non plus.
   - **La halte ne coûte rien non plus.** Les temps passés à la halte d'une run
     (« La run en scène ») ne comptent pas dans l'érosion, comme sous la pause :
     `ComboDuHeros` lit la run et les retire de même. Un geste sur le temps n'y
     fait pas monter le combo, puisque ses temps ne comptent pas. La porte
     passée, l'érosion reprend sur le délai qui restait, au temps près. Le
-    morceau ne s'arrête pas : les couches voulues et l'aperçu d'un objet se
-    lisent sur l'horloge audio, halte comprise, pour qu'un achat s'entende.
+    morceau ne s'arrête pas.
+  - **Le morceau qui change** (le boss, le retour au lieu) : le combo garde sa
+    valeur, et le délai de l'érosion repart entier du temps 0 du nouveau
+    morceau.
   - **Limite connue** : la perte de focus de la fenêtre arrête le jeu sans
     suspendre le combat ; ses temps comptent encore dans l'érosion.
+- Des règles sont refusées à la construction : une chute, un délai, un pas
+  d'érosion ou un maximum inférieur à 1.
 - Le code vit dans le cœur (`Combo`, `ReglesDuCombo`) et dans `ComboDuHeros`.
-  Quand le morceau joue ses tambours seuls (des couches refusées), le combo
-  monte et s'érode, mais ne demande aucune couche.
 
-**Les seuils et le plafond**
+**Le compteur**
 
-- Les couches ouvertes valent le nombre de seuils que le combo atteint (seuil ≤
-  combo), borné par le plafond du combo.
+- Un petit nombre au-dessus de la tête du héros, sur une toile fabriquée au
+  démarrage.
+- Caché tant que le combo vaut 0, et caché aussi quand le héros est derrière la
+  caméra.
+- Il se pose au point d'écran du héros, `hauteurDuCompteur` au-dessus de son
+  pivot, plus `decalageDuCompteur` pixels.
+- Sa couleur, `couleurDuCompteur`, est un blanc bleuté, froid, jamais celle du
+  danger.
+- Le nombre porte son mot : « combo », sur la même ligne, juste après le nombre,
+  à la largeur du nombre écrit plus `ecartDuMotCombo` pixels. Il se décale donc
+  quand le nombre prend un chiffre de plus. Il est de la taille
+  `tailleDuMotCombo` et de la couleur froide `couleurDuMotCombo`. Il se cache
+  avec le nombre : à combo nul, et quand le héros est derrière la caméra.
+
+**La rangée fixe du combo**
+
+- Une troisième rangée dans le coin haut gauche, sous la Vie et l'Ultime, sur
+  la toile du compteur. Elle est toujours là, même à combo nul : « Combo 0 ».
+- Elle commence à `margeDeLaJauge` (des réglages du héros), `ecartSousLUltime`
+  pixels sous le bas de la jauge de l'ultime. Elle tient sur une ligne de
+  `hauteurDeLaRangeeDuCombo` pixels de haut. Le rectangle de chacun de ses
+  éléments se calcule des réglages, jamais du texte mesuré, et aucun ne passe
+  sur un autre qui se montre avec lui.
+- La ligne dit, de gauche à droite :
+  - « Combo n », dans `largeurDuTexteDuCombo` pixels ;
+  - à combo non nul, tant qu'il reste des temps avant l'érosion : « · retombe
+    dans » (dans `largeurDuMotRetombe` pixels), les marques, puis « temps »
+    (dans `largeurDuMotTemps` pixels), chaque mot à `ecartDesMotsDuDelai`
+    pixels des marques. Il y a `tempsAvantLErosion` marques carrées, une par
+    temps du délai de l'érosion. Autant sont allumées qu'il reste de temps
+    avant que l'érosion retire son premier pas, comme le cœur les compte
+    (`Combo`), au dernier temps de combat que le combo du héros a lu. Toutes
+    s'allument sur un geste juste ; une s'éteint à chaque temps sans geste
+    juste. Le combat suspendu ne les fait pas bouger. Exemple : « Combo 1 ·
+    retombe dans ■■■■ temps » ;
+  - à combo non nul, les marques toutes éteintes : « · retombe : −e par
+    temps », e étant `erosionParTemps`, dans `largeurDeLErosion` pixels, à la
+    place des marques et de leurs mots, qui se cachent. Le combo descend alors
+    d'`erosionParTemps` par temps ;
+  - à combo nul : rien d'autre que « Combo 0 », ni mot ni marque, puisqu'il
+    n'y a rien à perdre.
+- La rangée ne parle d'aucune couche : le combo n'en ouvre pas.
+- Aucune règle du combo ne change : la rangée montre ce que le combo fait déjà.
+- Ses couleurs (`couleurDuTexteDuCombo`, `couleurDesMotsDuDelai`,
+  `couleurDUneMarqueAllumee`, `couleurDUneMarqueEteinte`) sont froides, jamais
+  celle du danger. Les mots du délai et de l'érosion sont de la taille
+  `tailleDesMotsDuDelai`.
+
+## L'intensité et les couches
+
+L'intensité dit combien le combat chauffe ; plus elle monte, plus le morceau
+ouvre de couches : la basse entre, puis les guitares, puis les chœurs. Quand le
+combat se calme, elles ressortent une à une. Elle ne lit ni le tempo ni ce que
+le héros porte : sur le temps ou hors du temps, un coup compte pareil, et un
+objet équipé ne change rien à ce qu'on entend.
+
+**L'intensité**
+
+- Un compte de 0 à `intensiteMaximale`, tenu dans le cœur (`Intensite`,
+  `ReglesDeLIntensite`) et lu sur l'horloge audio ; `ComboDuHeros` le porte en
+  scène.
+- Il monte, sans dépasser `intensiteMaximale` :
+  - de `parCibleTouchee` par cible qu'un coup du héros touche (l'attaque, la
+    spéciale, l'ultime) : un coup qui touche trois ennemis compte trois fois ;
+  - de `parCoupBloque` par coup ennemi bloqué ;
+  - de `parCoupRenvoye` par coup ennemi renvoyé ;
+  - de `parEnnemiTombe` par ennemi abattu, d'un coup porté ou renvoyé ; le boss
+    vaincu compte comme un ennemi tombé ;
+  - de `parCoupRecu` par coup que le héros reçoit.
+- **Le mannequin ne compte pas** : le frapper n'ouvre aucune couche.
+- **Le tempo n'y entre pas** : un coup pressé hors du temps compte comme un
+  coup sur le temps.
+- Les événements viennent du héros (`ControleDuHeros`) : chaque cible touchée
+  (`UneCibleEstTouchee`), chaque cible qu'un coup porté ou renvoyé vient de
+  rendre intouchable (`UneCibleEstAbattue`), chaque coup bloqué ou renvoyé
+  (`UnImpactEstRendu`), chaque coup reçu (`UnCoupEstRecu`).
+- **La retombée se lit en temps du morceau.** Soit R l'indice du temps du
+  dernier événement. Quand le morceau atteint le temps T, la retombée totale
+  depuis R vaut max(0, T − R − `tempsAvantLaRetombee`) × `retombeeParTemps`,
+  sans que l'intensité descende sous zéro.
+  - Elle dépend du temps atteint, jamais du nombre d'images.
+  - Un événement se compte au temps atteint à son échantillon : la retombée
+    due à ce temps passe d'abord, puis son gain s'ajoute, et le délai repart de
+    ce temps. Un événement rapporté à un temps plus ancien que le dernier ne
+    recule pas le délai.
+  - Une lecture répétée ou qui recule ne retire rien.
+  - Sans morceau qui joue, ou avant son premier échantillon, aucun événement
+    ne se compte.
+- Depuis le maximum, sans rien de plus, il ne reste que la première couche
+  après `tempsAvantLaRetombee` + ⌈(`intensiteMaximale` − `seuils[1]` + 1) /
+  `retombeeParTemps`⌉ temps : 15 avec les réglages livrés. Elle s'entend au
+  premier début de mesure qui suit.
+- **La pause la fige.** Les temps passés combat suspendu (la pause ouverte, le
+  héros tombé) ne comptent pas, comme pour le combo.
+- **À la halte, elle retombe d'elle-même** : ses temps comptent, au contraire
+  du combo.
+- **Le héros tombé ramène la première couche**, quelle que soit l'intensité.
+- **La relance la remet à 0** (« La mort et la relance »).
+- **Le morceau qui change** (le boss, le retour au lieu) : l'intensité garde
+  sa valeur, et le délai de la retombée repart entier du temps 0 du nouveau
+  morceau. Le morceau du boss suit la même intensité.
+- **Le butin ne touche pas la musique** : ce que le héros porte, équipe,
+  achète ou garde ne change ni l'intensité ni les couches.
+
+**Les seuils**
+
+- Les couches ouvertes valent le nombre de seuils que l'intensité atteint
+  (seuil ≤ intensité), bornées aux couches du morceau. Les quatre couches du
+  morceau sont toujours disponibles.
 - Le premier seuil vaut 0 : la première couche joue toujours. Les couches
   s'ouvrent donc dans l'ordre et se referment dans l'ordre inverse.
-- **Le plafond suit ce que le héros porte** (`EquipementDuHeros`, « Le butin »,
-  « Le plafond des couches ») : les couches sans objet du fichier d'objets plus
-  celles des objets portés, borné par `couchesDisponibles`, le nombre de couches
-  du morceau (4). Sans objet, il vaut 2 ; un rare porté le fait passer à 3. Un
-  combo sans équipement relié a le plafond `couchesDisponibles`. Le plafond
-  borne les couches, et le maximum borne le combo.
-- Il change **à l'image où l'équipement change**, sans toucher la valeur du
-  combo, ni son érosion, ni l'ultime ; la remise du combo (la relance) garde le
-  plafond de ce qui est porté. L'équipement échangé fait entendre son aperçu
-  (« Le butin », « L'aperçu ») : toutes les couches du nouveau plafond pendant 2
-  mesures, à partir du premier début de mesure après l'échantillon lu plus la
-  marge, puis ce que le combo ouvre. L'équipement vidé et la remise du combo
-  arrêtent l'aperçu en cours : il ne rouvre pas un plafond perdu.
-- **Le plafond change en cours de combo** (`Combo.ChangerLePlafond`), sans
-  toucher la valeur du combo, ni le délai de l'érosion, ni ce qu'elle a déjà
-  retiré : seules les couches ouvertes suivent. Un plafond hors de [1 ; nombre
-  de seuils], ou dont la dernière couche a un seuil au-dessus du maximum, est
-  refusé, et le plafond en place reste.
 - Des règles sont refusées à la construction : des seuils absents, vides, dont
-  le premier n'est pas 0, ou qui ne montent pas strictement ; une chute, un
-  délai ou un pas d'érosion inférieur à 1 ; un plafond hors de [1 ; nombre de
-  seuils] ; un maximum sous le seuil de la dernière couche disponible, qui ne
-  s'ouvrirait jamais.
+  le premier n'est pas 0, ou qui ne montent pas strictement ; un maximum sous
+  le dernier seuil, dont la couche ne s'ouvrirait jamais ; un gain négatif ; un
+  délai ou une retombée inférieurs à 1.
 
 **Le changement d'état au début de la mesure suivante**
 
 - Une mesure fait `tempsParMesure` temps, et la première commence au temps 0. Le
   premier échantillon d'une mesure est le premier dont l'instant atteint son
   premier temps, comme l'horloge le compte.
-- Quand les couches que le combo ouvre diffèrent de celles que le plan attend,
-  le jeu les demande au plan (`CouchesDuMorceau.Vouloir`), avec l'échantillon
-  qu'il lit sur l'horloge audio.
+- Quand les couches que l'intensité ouvre diffèrent de celles que le plan
+  attend, le jeu les demande au plan (`CouchesDuMorceau.Vouloir`), avec
+  l'échantillon qu'il lit sur l'horloge audio.
 - Elles s'entendent au premier début de mesure **strictement après l'échantillon
   lu plus la marge**. La marge vaut `tamponsDAvance` tampons de mixage de la
   sortie d'Unity : c'est ce que le fil audio a pu déjà mixer.
@@ -4431,7 +4519,7 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
   - une saturation sous 1 ;
   - une somme des volumes au-delà de 1.
 - Des couches refusées sont dites au journal, et le morceau joue ses tambours
-  seuls.
+  seuls : l'intensité monte et retombe, mais ne demande aucune couche.
 
 **Le même échantillon**
 
@@ -4443,81 +4531,31 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
   recale. Les trois autres couches ont chacune un objet enfant, fabriqué au
   départ.
 
-**Le compteur**
-
-- Un petit nombre au-dessus de la tête du héros, sur une toile fabriquée au
-  démarrage.
-- Caché tant que le combo vaut 0, et caché aussi quand le héros est derrière la
-  caméra.
-- Il se pose au point d'écran du héros, `hauteurDuCompteur` au-dessus de son
-  pivot, plus `decalageDuCompteur` pixels.
-- Sa couleur, `couleurDuCompteur`, est un blanc bleuté, froid, jamais celle du
-  danger.
-- Le nombre porte son mot : « combo », sur la même ligne, juste après le nombre,
-  à la largeur du nombre écrit plus `ecartDuMotCombo` pixels. Il se décale donc
-  quand le nombre prend un chiffre de plus. Il est de la taille
-  `tailleDuMotCombo` et de la couleur froide `couleurDuMotCombo`. Il se cache
-  avec le nombre : à combo nul, et quand le héros est derrière la caméra.
-
-**La rangée fixe du combo**
-
-- Une troisième rangée dans le coin haut gauche, sous la Vie et l'Ultime, sur
-  la toile du compteur. Elle est toujours là, même à combo nul : « Combo 0 ».
-- Elle commence à `margeDeLaJauge` (des réglages du héros), `ecartSousLUltime`
-  pixels sous le bas de la jauge de l'ultime. Elle a deux lignes de
-  `hauteurDeLaRangeeDuCombo` pixels de haut : la ligne du combo, puis,
-  `ecartDuSeuil` pixels dessous, la ligne du seuil. Le rectangle de chacun de
-  ses éléments se calcule des réglages, jamais du texte mesuré, et aucun ne
-  passe sur un autre qui se montre avec lui.
-- La ligne du combo dit, de gauche à droite :
-  - « Combo n », dans `largeurDuTexteDuCombo` pixels ;
-  - à combo non nul, tant qu'il reste des temps avant l'érosion : « · retombe
-    dans » (dans `largeurDuMotRetombe` pixels), les marques, puis « temps »
-    (dans `largeurDuMotTemps` pixels), chaque mot à `ecartDesMotsDuDelai`
-    pixels des marques. Il y a `tempsAvantLErosion` marques carrées, une par
-    temps du délai de l'érosion. Autant sont allumées qu'il reste de temps
-    avant que l'érosion retire son premier pas, comme le cœur les compte
-    (`Combo`), au dernier temps de combat que le combo du héros a lu. Toutes
-    s'allument sur un geste juste ; une s'éteint à chaque temps sans geste
-    juste. Le combat suspendu ne les fait pas bouger. Exemple : « Combo 1 ·
-    retombe dans ■■■■ temps » ;
-  - à combo non nul, les marques toutes éteintes : « · retombe : −e par
-    temps », e étant `erosionParTemps`, dans `largeurDeLErosion` pixels, à la
-    place des marques et de leurs mots, qui se cachent. Le combo descend alors
-    d'`erosionParTemps` par temps ;
-  - à combo nul : rien d'autre que « Combo 0 », ni mot ni marque, puisqu'il
-    n'y a rien à perdre.
-- La ligne du seuil, à la marge, dans `largeurDuSeuil` pixels, dit « prochaine
-  couche à s », où s est le premier des seuils **du plafond porté** (« Le
-  butin » : ce que le héros équipe) qui dépasse le combo ; au-delà du dernier,
-  « couches ouvertes : p sur n », p étant le plafond porté et n
-  `couchesDisponibles`. Sans objet, le plafond est de 2 couches : « couches
-  ouvertes : 2 sur 4 » dès que le combo atteint le seuil de la deuxième. Un
-  objet équipé ou rendu change la ligne à l'image de l'échange, sans que le
-  combo bouge. Sans équipement relié, p vaut n. Elle est sur sa propre ligne
-  pour ne pas se lire comme la suite des marques.
-- Aucune règle du combo ne change : la rangée montre ce que le combo fait déjà.
-- Ses couleurs (`couleurDuTexteDuCombo`, `couleurDesMotsDuDelai`,
-  `couleurDUneMarqueAllumee`, `couleurDUneMarqueEteinte`, `couleurDuSeuil`)
-  sont froides, jamais celle du danger. Les mots du délai et de l'érosion sont
-  de la taille `tailleDesMotsDuDelai`.
-
 ### Les réglages des couches
 
-Ces chiffres vivent dans `unity/Assets/Larsen/Musique/ReglagesDesCouches.asset`,
-et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main.
+Ces chiffres, ceux du combo, de son compteur, de l'intensité et des couches,
+vivent dans `unity/Assets/Larsen/Musique/ReglagesDesCouches.asset`, et un test
+garde ce tableau égal à l'asset. Ils sont à revoir manette en main, et se
+retouchent en mode direct.
 
 | réglage | champ | valeur |
 |---|---|---|
-| combo qui ouvre la couche 1 | `seuils[0]` | 0 de combo |
-| combo qui ouvre la couche 2 | `seuils[1]` | 4 de combo |
-| combo qui ouvre la couche 3 | `seuils[2]` | 10 de combo |
-| combo qui ouvre la couche 4 | `seuils[3]` | 18 de combo |
-| chute sur un coup reçu | `chuteSurUnCoup` | 8 de combo |
+| chute du combo sur un coup reçu | `chuteSurUnCoup` | 8 de combo |
 | délai de l'érosion | `tempsAvantLErosion` | 4 temps |
 | érosion par temps | `erosionParTemps` | 1 de combo par temps |
-| couches du morceau, qui bornent le plafond porté | `couchesDisponibles` | 4 couches |
 | combo le plus haut | `comboMaximal` | 24 de combo |
+| intensité qui ouvre la couche 1 | `seuils[0]` | 0 d'intensité |
+| intensité qui ouvre la couche 2 | `seuils[1]` | 4 d'intensité |
+| intensité qui ouvre la couche 3 | `seuils[2]` | 10 d'intensité |
+| intensité qui ouvre la couche 4 | `seuils[3]` | 18 d'intensité |
+| intensité la plus haute | `intensiteMaximale` | 24 d'intensité |
+| par cible touchée | `parCibleTouchee` | 1 d'intensité |
+| par coup bloqué | `parCoupBloque` | 1 d'intensité |
+| par coup renvoyé | `parCoupRenvoye` | 2 d'intensité |
+| par ennemi tombé | `parEnnemiTombe` | 2 d'intensité |
+| par coup reçu | `parCoupRecu` | 1 d'intensité |
+| délai de la retombée | `tempsAvantLaRetombee` | 4 temps |
+| retombée par temps | `retombeeParTemps` | 2 d'intensité par temps |
 | taille du compteur | `tailleDuCompteur` | 28 points |
 | hauteur du compteur | `hauteurDuCompteur` | 1,3 m au-dessus du pivot du héros |
 | décalage du compteur, à droite | `decalageDuCompteur.x` | 24 pixels |
@@ -4535,9 +4573,6 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
 | largeur réservée à « temps » | `largeurDuMotTemps` | 48 pixels |
 | largeur réservée à « · retombe : −e par temps » | `largeurDeLErosion` | 180 pixels |
 | écart entre un mot du délai et les marques | `ecartDesMotsDuDelai` | 6 pixels |
-| écart entre la ligne du combo et celle du seuil, dessous | `ecartDuSeuil` | 4 pixels |
-| largeur réservée à la phrase du prochain seuil | `largeurDuSeuil` | 220 pixels |
-| taille de la phrase du prochain seuil | `tailleDuSeuil` | 14 points |
 | temps d'une mesure | `tempsParMesure` | 4 temps |
 | rampe du gain | `rampeDesCouches` | 0,01 s |
 | avance du fil audio | `tamponsDAvance` | 2 tampons de mixage |
@@ -4566,21 +4601,26 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
 
 - `dotnet test coeur/Larsen.Coeur.sln --filter Combo` : la montée, le hors-temps
   sans effet, la chute avec plancher, l'érosion après le délai au même compte
-  quel que soit le découpage des lectures, les seuils dans l'ordre, un plafond
-  de 2 qui borne les couches d'un combo monté mille fois, le maximum que le
-  combo ne dépasse pas et d'où un coup reçu referme une couche, les règles
-  refusées, dont un maximum sous le seuil de la dernière couche disponible ;
-  après le délai, un geste juste donne le même combo qu'une lecture du même
-  temps l'ait précédé ou non, et il se compte au temps atteint à son
-  échantillon. Les temps qui restent avant l'érosion : le délai entier après
-  un geste juste, même au maximum, un de moins à chaque temps, 0 pendant
-  l'érosion et à combo nul ; un coup reçu qui laisse un combo ne les change
-  pas, un geste hors du temps ne les rend pas. Le plafond qui change : de 2 à
-  3 à combo 12, la valeur et les temps avant l'érosion ne bougent pas, les
-  couches ouvertes passent de 2 à 3, et l'érosion qui suit est celle d'un combo
-  resté à 2 ; il redescend à 2, elles reviennent à 2 ; un plafond de 0, de 5,
-  ou dont la dernière couche dépasse le maximum est refusé sans changer celui en
-  place.
+  quel que soit le découpage des lectures, le maximum que le combo ne dépasse
+  pas, les règles refusées ; après le délai, un geste juste donne le même combo
+  qu'une lecture du même temps l'ait précédé ou non, et il se compte au temps
+  atteint à son échantillon. Les temps qui restent avant l'érosion : le délai
+  entier après un geste juste, même au maximum, un de moins à chaque temps, 0
+  pendant l'érosion et à combo nul ; un coup reçu qui laisse un combo ne les
+  change pas, un geste hors du temps ne les rend pas. Le morceau neuf : la
+  valeur reste et le délai repart entier.
+- `dotnet test coeur/Larsen.Coeur.sln --filter Intensite` : chaque événement
+  monte de son propre gain, jamais au-delà du maximum ; un gain nul ne fait
+  rien monter ; la retombée n'attend que son délai, puis retire son pas par
+  temps, sans descendre sous zéro ; une lecture répétée ou qui recule ne
+  retire rien ; un événement repousse la retombée, et paie d'abord celle de son
+  temps ; le même combat lu à chaque temps, chaque temps trois fois, par sauts
+  ou au hasard avec des retours en arrière donne la même intensité que celle
+  d'un modèle qui avance temps par temps, et ce contrôle échoue sur un combat
+  sans événement ; les couches s'ouvrent une à une à leur seuil et se
+  referment dans l'ordre inverse ; depuis le maximum, la première couche seule
+  revient au 15e temps ; les couches sont bornées à celles du morceau ; le
+  morceau neuf fait repartir le délai ; un cas par refus.
 - `dotnet test coeur/Larsen.Coeur.sln --filter CouchesDuMorceau` : dix mille
   demandes au hasard, en tampons de 128 à 1 024 échantillons, sur cinq minutes à
   120 et 128 battements par minute. Chaque changement s'entend au premier
@@ -4593,75 +4633,70 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
   aucune couche muette ; une crête du mélange qui ne dépasse pas 1 ; un cas par
   refus.
 - Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
+  - `IntensiteEnSceneTests`, par un vrai héros dans la salle d'essai : des coups
+    tous pressés hors du temps ouvrent les quatre couches ; chaque changement
+    de gain tombe au premier échantillon d'une mesure ; le héros immobile, il
+    ne reste que la première couche dans le délai tiré de l'asset (15 temps
+    depuis le maximum, plus une mesure) ; vingt coups sur le mannequin
+    n'ouvrent rien ; un légendaire équipé ne change ni le plan des couches ni
+    l'intensité ; 60 s de pause ne changent rien ; le héros tombé, la première
+    couche seule ;
   - `CouchesEnSceneTests` : cinq minutes à 48 000 et 44 100 Hz, en tampons de
     256, 512 et 1 024, avec une pause rattrapée. Le joueur scripté fait monter
-    et retomber le combo à travers les quatre seuils. À la fin, les quatre
+    et retomber l'intensité à travers les quatre seuils. À la fin, les quatre
     sources jouent le même échantillon, à écart nul, et c'est celui que le gain
     de chacune calcule. Chaque changement de gain tombe au premier échantillon
     d'une mesure. Une couche partie une image plus tard et un clip plus long
-    d'un échantillon sont vus. Sur l'asset livré, depuis le maximum, un seul coup
-    reçu ferme une couche ;
+    d'un échantillon sont vus ;
   - `ComboDuHerosTests` : le combo, par un vrai héros ; combat suspendu 60 s
-    d'horloge audio, le combo et les couches voulues ne bougent pas, puis
-    l'érosion reprend après le reste de son délai, alors que le même temps
-    passé sans suspension vide le combo ; il fait recaler le
-    morceau avant de lire son temps ; une pression juste 20 ms après le premier
-    temps érodé donne le même combo, qu'une image du combo ait lu ce temps
-    avant elle ou non ; `HalteTests` (« La run ») prouve que le combo ne perd
-    rien pendant 32 temps à la halte et reprend son érosion à la porte ;
+    d'horloge audio, le combo ne bouge pas, puis l'érosion reprend après le
+    reste de son délai, alors que le même temps passé sans suspension vide le
+    combo ; il fait recaler le morceau avant de lire son temps ; une pression
+    juste 20 ms après le premier temps érodé donne le même combo, qu'une image
+    du combo ait lu ce temps avant elle ou non ; `HalteTests` (« La run »)
+    prouve que le combo ne perd rien pendant 32 temps à la halte et reprend son
+    érosion à la porte ;
   - `CompteurDuComboTests` : le compteur et son mot « combo », qui le suit, se
     décale avec lui et se cache avec lui ; la rangée fixe se voit à combo nul ;
     après k temps sans geste juste il reste `tempsAvantLErosion` − k marques ;
-    la ligne du combo, lue de gauche à droite, dit « Combo 0 » seul à combo
-    nul, « Combo 1 · retombe dans ■■■■ temps » après un geste juste, un carré
-    de moins par temps, « Combo 1 · retombe : −1 par temps » les carrés
-    éteints, puis « Combo 0 » ; les mots du délai portent leur réglage et une
-    couleur froide ; la phrase du seuil est sur sa ligne, sous les marques, et
-    une phrase du seuil ou un mot du délai posés sur les marques sont vus
-    fautifs ; combat suspendu 60 s d'horloge audio, le nombre et les marques
-    sont les mêmes à la reprise, alors que le même temps sans suspension vide
-    le combo ; à 1280 × 720, 1600 × 900, 1920 × 1080 et 1280 × 800, la rangée
-    agrandie (ses deux lignes) ne couvre ni le héros, ni le disque de sol, ni
-    la Vie, ni l'Ultime, ni le bandeau, et une rangée posée sur l'Ultime est
-    vue fautive ; la ligne du seuil ne nomme, sous un plafond de 2 puis de 3, à
-    chaque valeur du combo, aucune couche au-delà du plafond, et dit
-    exactement « couches ouvertes : 2 sur 4 » (resp. « 3 sur 4 ») au-delà de
-    son dernier seuil ; par un vrai héros et l'équipement du jeu, sans objet
-    elle dit « couches ouvertes : 2 sur 4 » au seuil de la deuxième couche, un
-    rare équipé la change en « prochaine couche à 10 » sans que le combo
-    bouge, et l'équipement vidé la ramène ; toutes les phrases « couches
-    ouvertes : p sur n » tiennent dans `largeurDuSeuil` ;
-  - `ButinSurLeSeuilTests`, par un vrai héros et l'équipement du jeu, horloge
-    posée par le test : à combo 12 sans objet, le plan veut 2 couches ; un rare
-    équipé à l'échantillon s passe le plafond à 3 à cette image, et le plan date
-    3 couches au premier début de mesure après s plus la marge, sans toucher le
-    combo, son érosion ni l'ultime ; à combo nul, 3 couches puis 1 exactement 2
-    mesures plus tard, et rien d'autre ; sur 200 échanges répartis sur la mesure,
-    le premier changement porte le nouveau plafond et ne tombe jamais plus d'une
-    mesure plus la marge après la pression ; l'équipement vidé ramène le plafond
-    à 2 et arrête l'aperçu ;
+    la ligne, lue de gauche à droite, dit « Combo 0 » seul à combo nul,
+    « Combo 1 · retombe dans ■■■■ temps » après un geste juste, un carré de
+    moins par temps, « Combo 1 · retombe : −1 par temps » les carrés éteints,
+    puis « Combo 0 » ; aucun texte de la rangée ne nomme une couche ; les mots
+    du délai portent leur réglage et une couleur froide ; combat suspendu 60 s
+    d'horloge audio, le nombre et les marques sont les mêmes à la reprise ; à
+    1280 × 720, 1600 × 900, 1920 × 1080 et 1280 × 800, la rangée agrandie ne
+    couvre ni le héros, ni le disque de sol, ni la Vie, ni l'Ultime, ni le
+    bandeau, et une rangée posée sur l'Ultime est vue fautive ;
   - `AreneTests` : le combo et le compteur de l'arène ;
   - `CouleurDuDangerTests` : la couleur du compteur et celle de son mot ;
   - `ReglesDuHerosTests` : le tableau ci-dessus, une ligne par case des
     tableaux et par moitié du décalage.
 - La capture `-larsenScenario combo-et-couches` : douze gestes pile sur le
-  temps, le héros ne portant rien. Le compteur dit 12 au-dessus du héros ; le
-  plan veut les 2 couches du plafond porté et n'annonce pas la troisième, que le
-  combo atteint sans que le plafond l'ouvre (la photo échoue si 12 n'atteint
-  aucun seuil au-delà du plafond). Deux photos, dans l'ordre :
+  temps, contre le mannequin. Le compteur dit 12 au-dessus du héros ; le plan ne
+  veut que la première couche, puisque le mannequin ne fait pas monter
+  l'intensité (la photo échoue sinon). Deux photos, dans l'ordre :
   - « compteur » : l'horloge avance d'un temps. La rangée fixe sous la jauge de
     l'ultime dit « Combo 12 · retombe dans », montre des marques allumées et une
-    éteinte (le cœur les compte), puis « temps » ; l'érosion est cachée. La phrase
-    « couches ouvertes : 2 sur 4 » tient sur sa propre ligne, dessous, à la marge de
-    « Combo 12 », sous le bas de « Combo 12 » et de chaque marque. Elle échoue si
-    les mots du délai ou une marque manquent, si l'érosion se voit, ou si la
-    phrase passe sur la ligne du combo ;
+    éteinte (le cœur les compte), puis « temps » ; l'érosion est cachée, et
+    aucune phrase ne parle d'une couche. Elle échoue si les mots du délai ou une
+    marque manquent, si l'érosion se voit, ou si un texte de la rangée nomme une
+    couche ;
   - « retombe » : l'horloge avance de `tempsAvantLErosion` temps après le dernier
     geste. La ligne dit « Combo 12 · retombe : −1 par temps », sans marque ni mot
-    du délai, et la phrase du seuil reste dessous. Elle échoue si le combo n'est
-    plus 12, si le cœur compte encore des temps avant l'érosion, si l'érosion ne
-    se voit pas ou dit autre chose, ou si une marque ou un mot du délai se voit
-    encore.
+    du délai. Elle échoue si le combo n'est plus 12, si le cœur compte encore des
+    temps avant l'érosion, si l'érosion ne se voit pas ou dit autre chose, ou si
+    une marque ou un mot du délai se voit encore.
+
+### Ce que le propriétaire essaie manette en main
+
+Nettoyer les trois premières salles sans viser le temps, et dire si la musique
+monte trop tôt, trop tard, ou retombe trop lentement. Devant le mannequin, le
+morceau reste à sa base ; dans le cercle, la basse entre aux premiers coups
+échangés, puis les guitares et les chœurs en pleine vague, chaque entrée au
+début d'une mesure ; le dernier ennemi tombé, il ne reste que la base en quatre
+mesures environ. Chaque chiffre se retouche en mode direct, dans
+`ReglagesDesCouches.asset`.
 
 ## Le morceau du boss
 

@@ -4,27 +4,44 @@ using UnityEngine;
 
 namespace Larsen
 {
-    // Les chiffres du combo et des couches du morceau : les seuils qui ouvrent les couches, la chute sur un coup reçu,
-    // l'érosion, le plafond des couches disponibles, le combo le plus haut, la mesure et le passage d'un gain à l'autre, et les notes des
-    // couches de synthèse. Aucun n'a de valeur dans le code : ils vivent dans `ReglagesDesCouches.asset`. Les durées sont
-    // en secondes, les fondamentales en hertz, les rapports en multiples de la fondamentale, les volumes en part de la
-    // pleine échelle. Les tambours et le tempo viennent des réglages du temps.
+    // Les chiffres du combo, de l'intensité du combat et des couches du morceau : la chute du combo sur un coup reçu, son
+    // érosion et son plus haut ; les seuils de l'intensité qui ouvrent les couches, son plus haut, ce que chaque événement
+    // du combat lui ajoute et sa retombée ; la mesure et le passage d'un gain à l'autre ; les notes des couches de synthèse.
+    // Aucun n'a de valeur dans le code : ils vivent dans `ReglagesDesCouches.asset`. Les durées sont en secondes, les
+    // fondamentales en hertz, les rapports en multiples de la fondamentale, les volumes en part de la pleine échelle. Les
+    // tambours et le tempo viennent des réglages du temps.
     [CreateAssetMenu(menuName = "Larsen/Réglages des couches", fileName = "ReglagesDesCouches")]
     public sealed class ReglagesDesCouches : ScriptableObject
     {
         [Header("Le combo")]
-        [Tooltip("le combo qui ouvre chaque couche, dans l'ordre des couches : le premier vaut 0, chacun dépasse le précédent")]
-        public int[] seuils;
         [Tooltip("ce qu'un coup reçu retire au combo")]
         public int chuteSurUnCoup;
         [Tooltip("temps : sans geste juste pendant autant de temps, le combo commence à s'éroder")]
         public int tempsAvantLErosion;
         [Tooltip("ce que chaque temps retire au combo une fois l'érosion commencée")]
         public int erosionParTemps;
-        [Tooltip("couches : le plafond que le combo ne dépasse pas")]
-        public int couchesDisponibles;
-        [Tooltip("le combo le plus haut, au moins le seuil de la dernière couche disponible ; assez bas pour qu'un coup reçu à ce combo referme une couche")]
+        [Tooltip("le combo le plus haut, au moins 1")]
         public int comboMaximal;
+
+        [Header("L'intensité")]
+        [Tooltip("l'intensité qui ouvre chaque couche, dans l'ordre des couches : le premier vaut 0, chacun dépasse le précédent")]
+        public int[] seuils;
+        [Tooltip("l'intensité la plus haute, au moins le dernier seuil")]
+        public int intensiteMaximale;
+        [Tooltip("ce que chaque cible touchée par un coup du héros ajoute, le mannequin excepté")]
+        public int parCibleTouchee;
+        [Tooltip("ce qu'un coup ennemi bloqué ajoute")]
+        public int parCoupBloque;
+        [Tooltip("ce qu'un coup ennemi renvoyé ajoute")]
+        public int parCoupRenvoye;
+        [Tooltip("ce qu'un ennemi tombé ajoute")]
+        public int parEnnemiTombe;
+        [Tooltip("ce qu'un coup reçu par le héros ajoute")]
+        public int parCoupRecu;
+        [Tooltip("temps : sans événement du combat pendant autant de temps, l'intensité commence à retomber")]
+        public int tempsAvantLaRetombee;
+        [Tooltip("ce que chaque temps retire à l'intensité une fois la retombée commencée")]
+        public int retombeeParTemps;
 
         [Header("Le compteur")]
         [Tooltip("points : la taille du nombre du combo")]
@@ -73,14 +90,6 @@ namespace Larsen
         public float largeurDeLErosion;
         [Tooltip("pixels : entre un mot du délai et les marques")]
         public float ecartDesMotsDuDelai;
-        [Tooltip("pixels : entre le bas de la ligne du combo et le haut de la phrase du prochain seuil, posée dessous")]
-        public float ecartDuSeuil;
-        [Tooltip("pixels : la largeur réservée à la phrase du prochain seuil, assez pour la plus longue")]
-        public float largeurDuSeuil;
-        [Tooltip("points : la taille de la phrase du prochain seuil")]
-        public int tailleDuSeuil;
-        [Tooltip("la couleur de la phrase du prochain seuil : froide, jamais rouge")]
-        public Color couleurDuSeuil;
 
         [Header("Les couches")]
         [Tooltip("temps : une couche change d'état au premier échantillon d'une mesure")]
@@ -119,10 +128,14 @@ namespace Larsen
         public float volumeDesChoeurs;
 
         // Les règles du combo que le cœur applique.
-        public ReglesDuCombo Regles() => new ReglesDuCombo(seuils, chuteSurUnCoup, tempsAvantLErosion, erosionParTemps, couchesDisponibles, comboMaximal);
+        public ReglesDuCombo Regles() => new ReglesDuCombo(chuteSurUnCoup, tempsAvantLErosion, erosionParTemps, comboMaximal);
 
-        // Les couches ouvertes quand le combo est nul : celles avec lesquelles le morceau part.
-        public int CouchesAuDepart() => new Combo(Regles()).CouchesOuvertes;
+        // Les règles de l'intensité du combat que le cœur applique.
+        public ReglesDeLIntensite ReglesDeLIntensite() => new ReglesDeLIntensite(seuils, intensiteMaximale, parCibleTouchee, parCoupBloque,
+            parCoupRenvoye, parEnnemiTombe, parCoupRecu, tempsAvantLaRetombee, retombeeParTemps);
+
+        // Les couches ouvertes à l'intensité nulle : celles avec lesquelles le morceau part. Des règles refusées lèvent.
+        public int CouchesAuDepart() => new Intensite(ReglesDeLIntensite()).CouchesOuvertes(seuils.Length);
 
         // La recette des quatre couches, sur les tambours et le tempo de `tambours`.
         public RecetteDesCouches Recette(RecetteDuMorceau tambours) => new RecetteDesCouches

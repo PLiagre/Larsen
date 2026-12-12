@@ -20,8 +20,8 @@ namespace Larsen
     //     tombé, le bouton ne fait rien. Sans assez de cuivre, il ne fait rien et ne coûte rien : ni note, ni bourse, ni
     //     équipement, ni étal. Il n'est ni un geste, ni jugé sur le temps : il ne nourrit ni le combo ni l'ultime.
     //   - Un achat ou une reprise fait sonner tout de suite la note de la rareté (`ButinDuSeuil.Sonner`) : celle de l'objet
-    //     équipé, ou de celui revenu sur l'étal quand le héros reprend rien ; l'équipement le signale (`Annoncer`), et le
-    //     morceau en fait entendre l'aperçu au début de mesure suivant (`ComboDuHeros`).
+    //     équipé, ou de celui revenu sur l'étal quand le héros reprend rien ; l'équipement le signale (`Annoncer`). Le
+    //     morceau n'en change pas.
     // Les distances et la couleur du plateau viennent de `reglages` ; le rayon, la forme et les couleurs des raretés, des
     // réglages du butin du seuil.
     public sealed class MarchandDeLaHalte : MonoBehaviour

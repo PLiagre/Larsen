@@ -26,7 +26,7 @@ namespace Larsen
     //     fichier de boss ; sinon le fichier de run est refusé, pour que la run ne mène jamais à une porte que la scène ne
     //     sait pas jouer. Après la dernière série, la halte n'a qu'une porte, vers le boss du lieu. La franchir pose le
     //     héros à sa place de départ sans rien lui retirer, remet la salle (portes fermées, plus repérées) et engage ce
-    //     boss comme son cercle le ferait : son morceau part, au plafond de ce que le héros porte, et ses phases sont
+    //     boss comme son cercle le ferait : son morceau part, sur les couches de l'intensité du combat, et ses phases sont
     //     endurcies du facteur de vie des contraintes de la run. Le boss tombé, la run est finie.
     //   - Les chiffres des contraintes (`Run.Chiffres`) : donnés à la salle et au héros au départ de la run, retirés à sa
     //     clôture (la relance) et quand le départ échoue. Le boss engagé par son cercle et le mannequin ne les ont jamais.

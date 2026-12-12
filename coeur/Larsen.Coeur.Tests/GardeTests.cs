@@ -193,7 +193,6 @@ namespace Larsen.Coeur.Tests
             double brut = run.Equipement.Portes.Where(o => o.Effet == TypeDEffet.Degats).Sum(o => o.ValeurDEffet);
             Assert.That(brut, Is.GreaterThan(butin.Plafond(TypeDEffet.Degats)), "la somme brute ne dépasse pas le plafond : le test ne prouve rien");
             Assert.That(run.Equipement.Effet(TypeDEffet.Degats), Is.EqualTo(butin.Plafond(TypeDEffet.Degats)));
-            Assert.That(run.Equipement.PlafondDesCouches(4), Is.EqualTo(4), "les couches dépassent celles du morceau");
 
             // Sur des runs jouées avec un objet gardé, aucun effet ne dépasse son plafond à aucune salle.
             for (ulong graine = 1; graine <= 50; graine++)

@@ -21,6 +21,8 @@ namespace Larsen
     //     touche pour la première fois, sur la première cible touchée ; chaque cible touchée compte un coup porté. Deux
     //     impacts de suite ne s'additionnent pas. Chaque impact rendu est annoncé (`UnImpactEstRendu`), avec sa ligne. Le
     //     temps n'entre pas dans le choix d'une ligne : un coup hors du temps a la même qu'un coup sur le temps.
+    //   - Chaque cible qu'un coup porté touche est annoncée (`UneCibleEstTouchee`) ; celle qu'un coup porté ou renvoyé
+    //     vient de rendre intouchable (un ennemi tombé, le boss vaincu) l'est aussi (`UneCibleEstAbattue`).
     //   - Chaque pression acceptée est jugée sur l'horloge du morceau à l'image de la pression, puis annoncée
     //     (`UnGesteEstJuge`). Le jugement ne retarde, n'annule ni n'abrège rien : l'action est déjà partie. L'attaque,
     //     la spéciale et l'ultime gardent le jugement de leur pression jusqu'à leur coup : sur le temps, il porte ses
@@ -69,6 +71,10 @@ namespace Larsen
         public event Action EstTombe;
         // Un coup vient de rendre son impact, avec sa ligne telle que les réglages la donnent.
         public event Action<CoupRendu, ImpactDUnCoup> UnImpactEstRendu;
+        // Un coup du héros vient de toucher cette cible : chaque cible touchée l'annonce, une fois par coup.
+        public event Action<Cible> UneCibleEstTouchee;
+        // Cette cible vient de ne plus pouvoir être touchée sous un coup du héros, porté ou renvoyé : elle est abattue.
+        public event Action<Cible> UneCibleEstAbattue;
 
         Heros automate;
         bool coupSurLeTemps;
@@ -360,13 +366,18 @@ namespace Larsen
         }
 
         // Un coup ennemi de `qui` vient de se résoudre sur la défense du héros : bloqué, il rend la ligne du coup bloqué,
-        // l'éclat au bord du héros du côté de `qui` ; renvoyé, celle du coup renvoyé, l'éclat au bord de `qui`. Les autres
-        // issues ne rendent rien ici : le coup reçu passe par `Recevoir`. Tombé, le héros ne rend plus rien.
+        // l'éclat au bord du héros du côté de `qui` ; renvoyé, celle du coup renvoyé, l'éclat au bord de `qui`, et `qui`
+        // abattu par le renvoi (que le coup du héros ne touche plus) l'annonce. Les autres issues ne rendent rien ici : le
+        // coup reçu passe par `Recevoir`. Tombé, le héros ne rend plus rien.
         public void Defendre(IssueDuCoup issue, Cible qui)
         {
             if (Tombe) return;
             if (issue == IssueDuCoup.Bloque) Rendre(CoupRendu.Bloque, qui);
-            else if (issue == IssueDuCoup.Renvoye) Rendre(CoupRendu.Renvoye, qui);
+            else if (issue == IssueDuCoup.Renvoye)
+            {
+                Rendre(CoupRendu.Renvoye, qui);
+                if (qui != null && !qui.Touchable) UneCibleEstAbattue?.Invoke(qui);
+            }
         }
 
         // Rend la ligne d'impact de `coup` : l'arrêt sur image et la secousse sous leurs plafonds, l'éclat là où la ligne
@@ -458,13 +469,16 @@ namespace Larsen
             return Frappe.Touche(ici, Automate.Regard, ou, cible.Rayon, attaque.portee, attaque.demiAngle);
         }
 
-        // Le coup `coup` touche `cible` : elle encaisse, avec la force de la ligne d'impact du coup et son sens, et le coup
-        // rend son impact s'il ne l'a pas déjà rendu.
+        // Le coup `coup` touche `cible` : elle encaisse, avec la force de la ligne d'impact du coup et son sens, le coup
+        // l'annonce, puis annonce la cible abattue si elle ne peut plus être touchée, et rend son impact s'il ne l'a pas
+        // déjà rendu.
         void Impact(Cible cible, ActionDuHeros coup)
         {
             CoupsPortes++;
             var rendu = coup == ActionDuHeros.Speciale ? CoupRendu.Speciale : coup == ActionDuHeros.Ultime ? CoupRendu.Ultime : CoupRendu.Attaque;
             cible.Encaisser(reglages, DegatsDuCoup, coupJuge ? coupSurLeTemps : (bool?)null, reglages.ImpactDe(rendu).force, SensDuCoup(cible));
+            UneCibleEstTouchee?.Invoke(cible);
+            if (!cible.Touchable) UneCibleEstAbattue?.Invoke(cible);
             if (coupRendu == Automate.NumeroDAttaque) return;
             coupRendu = Automate.NumeroDAttaque;
             Rendre(rendu, cible);
