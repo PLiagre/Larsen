@@ -1147,11 +1147,19 @@ sources telles quelles, sans moteur (`noEngineReferences`), avec les
 annotations de nullabilité (`csc.rsp`, qui n'admet aucune ligne de
 commentaire). dotnet y écrit dans `bin~` et `obj~`, que Unity ignore.
 
-- Le morceau joué est un morceau de synthèse au tempo parfait, fabriqué par le
-  cœur (`MorceauDeSynthese`) à la fréquence de la sortie audio. Sa boucle fait
-  un nombre entier de temps. La grosse caisse frappe chaque temps, la caisse
-  claire un temps sur deux, le charleston chaque contretemps. Une recette dont
-  le temps ne fait pas un nombre entier d'échantillons est refusée.
+- Le morceau des salles est le morceau déposé quand la donnée de `Resources`
+  en nomme un et qu'il est accepté (« Le combo et les couches », « Le morceau
+  déposé »). Sinon, c'est un morceau de synthèse au tempo parfait, fabriqué par
+  le cœur (`MorceauDeSynthese`) à la fréquence de la sortie audio. Sa boucle
+  fait un nombre entier de temps. La grosse caisse frappe chaque temps, la
+  caisse claire un temps sur deux, le charleston chaque contretemps. Une
+  recette dont le temps ne fait pas un nombre entier d'échantillons est
+  refusée.
+- **Le temps se compte toujours à la fréquence de la sortie.** Une piste
+  déposée garde la sienne (44 100 Hz pour une sortie à 48 000, par exemple) :
+  sa source la joue à cette fréquence, et Unity la rééchantillonne. L'horloge,
+  le jugement, les gains des couches et les durées comptées d'un morceau à
+  l'autre restent en échantillons de la sortie.
 - Il est programmé sur l'horloge audio (`AudioSource.PlayScheduled`) à
   `delaiDuDepart` après sa fabrication. Les échantillons joués se comptent
   depuis cet instant, sur `AudioSettings.dspTime` seul : arrondi((dsp − départ)
@@ -1163,6 +1171,11 @@ commentaire). dotnet y écrit dans `bin~` et `obj~`, que Unity ignore.
   écart est ramené dans une demi-boucle de part et d'autre : la boucle fait un
   nombre entier de temps, et un décalage d'une boucle entière ne change aucun
   temps. Au-delà de `ecartDeRecalage`, le départ se déplace de cet écart.
+  - La position se lit en échantillons du clip, à sa fréquence. Quand le clip
+    ne joue pas à la fréquence de la sortie (un morceau déposé), la position
+    que l'horloge annonce se ramène à la fréquence du clip. L'écart s'y mesure
+    dans une demi-boucle de part et d'autre, puis revient à la fréquence de la
+    sortie, arrondi à l'échantillon, avant d'être jugé contre le seuil.
   - Une pause du jeu (le build se met en pause quand il perd le focus) peut
     arrêter la source pendant que l'horloge audio continue : au retour,
     l'horloge reprend sur la musique, et l'anneau comme le jugement restent
@@ -4566,11 +4579,23 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
 | 4 | les chœurs | `voix` |
 
 - Le format est celui du dossier d'un morceau découpé (« Un morceau ») : quatre
-  pistes mono de même longueur et de même fréquence, et leur carte
-  (`PistesDuMorceau`).
-- Tant qu'aucun morceau n'est livré, les quatre pistes sont de synthèse. **Aucun
-  chargeur de dossier n'existe encore** : il viendra avec le premier morceau, et
-  produira le même format.
+  pistes de même longueur et de même fréquence, et leur carte.
+- Un morceau déposé entre dans le projet par la commande d'éditeur de « Le
+  morceau déposé », plus bas, et la donnée des salles le nomme. Ses quatre
+  pistes jouent alors chacune sur sa source, **en stéréo, à leur fréquence**,
+  telles que la découpe les a écrites. Elles sont coupées à la boucle du
+  morceau (`BoucleDuMorceau`).
+- Le chargeur refuse un morceau déposé, avec sa raison, dans ces cas :
+  - une piste absente ;
+  - des pistes de fréquences différentes, ou de longueurs différentes ;
+  - une carte absente, refusée par le cœur (« La carte des temps »), ou qui
+    liste ses temps : un morceau déposé est à tempo constant ;
+  - une boucle sans mesure, ou un premier temps négatif ;
+  - une boucle qui finit après la fin du morceau.
+- Un morceau refusé, ou sans les réglages des couches, est dit au journal, et
+  la synthèse joue à sa place.
+- Sans morceau déposé, les quatre pistes sont de synthèse : quatre pistes mono
+  à la fréquence de la sortie, et leur carte (`PistesDuMorceau`).
 - La synthèse (`CouchesDeSynthese`) :
   - percussions : les tambours du morceau de synthèse, inchangés, plus un chant
     grave (onde triangle) sur le premier temps de chaque mesure ;
@@ -4598,13 +4623,30 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
 
 **Le même échantillon**
 
-- Les quatre clips ont la longueur de la boucle des tambours (8 temps, deux
-  mesures).
+- De synthèse, les quatre clips ont la longueur de la boucle des tambours (8
+  temps, deux mesures).
+- D'un morceau déposé, les quatre clips sont sa boucle :
+  - Elle commence au **premier temps de la boucle**, le temps `premierTemps` de
+    la carte (0 : le premier temps mesuré), à la trame où il tombe, arrondie
+    vers le bas.
+  - Elle dure `mesures` mesures de `tempsParMesure` temps (« Les réglages des
+    couches »), comptés sur la carte. Sa longueur est arrondie à la trame, à
+    la fréquence des pistes.
+  - Le tempo et le décalage ne viennent que de `carte.txt` ; aucun chiffre du
+    morceau n'est recopié dans le jeu.
+  - L'horloge suit la carte de la boucle : le temps 0 est son premier temps.
+    Elle a le tempo de la carte, et un décalage de moins d'une trame, celui de
+    l'arrondi.
+  - La boucle fait un nombre entier de mesures. À chaque tour, le temps que
+    l'horloge annonce reste donc celui qu'on entend.
 - Ils partent par le même `PlayScheduled(départ)` et ne s'arrêtent jamais : une
   couche se ferme par son gain, jamais en coupant sa source.
 - Les tambours restent sur la source du morceau, sur laquelle l'horloge se
   recale. Les trois autres couches ont chacune un objet enfant, fabriqué au
   départ.
+- Face au boss, son morceau de synthèse prend la place du morceau déposé. Au
+  retour, le morceau déposé repart **au début de sa boucle**, `delaiDuDepart`
+  plus loin, sur une horloge neuve, sur les couches que le combo voulait.
 
 **Le compteur**
 
@@ -4664,6 +4706,84 @@ ouvre de couches. Le tempo récompense : un geste hors du temps ne retire rien.
   `couleurDUneMarqueAllumee`, `couleurDUneMarqueEteinte`, `couleurDuSeuil`)
   sont froides, jamais celle du danger. Les mots du délai et de l'érosion sont
   de la taille `tailleDesMotsDuDelai`.
+
+### Le morceau déposé
+
+Le propriétaire produit le morceau du lieu. Il le dépose et le découpe sur le PC
+(« Un morceau »), dans `musique/morceaux/<nom>/`. Une commande d'éditeur le fait
+ensuite entrer dans le jeu. Le dossier contient `percussions.wav`, `basse.wav`,
+`reste.wav`, `voix.wav` et `carte.txt`.
+
+```powershell
+# faire entrer un morceau découpé ; un nom seul se cherche dans musique/morceaux/
+& $unity -batchmode -projectPath unity -executeMethod Larsen.MorceauxDeposes.Importer -larsenMorceau <nom|dossier> [-larsenPremierTemps <k>] [-larsenMesures <n>] -logFile $journal
+# relever un dossier découpé, ou, sans -larsenMorceau, le morceau que jouent les salles
+& $unity -batchmode -projectPath unity -executeMethod Larsen.MorceauxDeposes.Relever [-larsenMorceau <nom|dossier>] -logFile $journal
+```
+
+| code | ce qu'il dit |
+|---|---|
+| 0 | le morceau est accepté, ou aucun n'est déposé |
+| 1 | le morceau est refusé ; le relevé dit pourquoi |
+| 2 | un argument est faux : un dossier qui n'existe pas, un nombre qui n'est pas entier |
+
+**L'import**
+
+1. Le dossier est vérifié **avant toute copie**, par la vérification du jeu
+   (« Les quatre couches et leurs pistes »). Elle est nourrie des en-têtes des
+   WAV (PCM 16 bits ou flottant 32 bits) et du texte de la carte. Un WAV
+   illisible est refusé avec sa raison. Un refus ne laisse rien dans le
+   projet.
+2. Accepté, le dossier est copié sous `unity/Assets/Larsen/Musique/Morceaux/<nom>/`.
+   Un import précédent du même nom est remplacé en entier. Les `.wav` y vivent
+   en LFS, comme ceux de `musique/`.
+3. Chaque piste est réglée pour être jouée telle qu'elle est déposée :
+   - sa fréquence gardée ;
+   - ses canaux gardés, sans passer en mono ;
+   - en PCM ;
+   - décompressée au chargement, puisque le jeu y lit sa boucle ;
+   - chargée avec la scène.
+4. La donnée du morceau, `MorceauDepose.asset`, s'écrit à côté des pistes. Elle
+   porte :
+   - le nom ;
+   - le premier temps de la boucle : 0, ou `-larsenPremierTemps` ;
+   - le nombre de mesures : autant de mesures entières que le morceau en tient
+     après ce temps, ou `-larsenMesures` ;
+   - les quatre clips ;
+   - la carte.
+5. Les clips importés sont vérifiés de nouveau : canaux, longueur, fréquence et
+   boucle doivent être ceux des en-têtes. Sinon le dossier est retiré, et le
+   morceau refusé.
+6. La donnée des salles, `unity/Assets/Larsen/Musique/Resources/MorceauDesSalles.asset`,
+   nomme enfin le morceau (son champ `morceau`), et la commande imprime le
+   relevé.
+
+Le build suivant joue ce morceau dans les salles. On change la boucle en
+retouchant `premierTemps` ou `mesures` dans la donnée du morceau.
+
+**Le relevé**
+
+- Il imprime une ligne par chose :
+  - `morceau` : le nom ;
+  - `dossier` ;
+  - `tempo` : en battements par minute, avec l'instant du premier temps ;
+  - `boucle` : le premier temps, les mesures et leurs temps, la durée en
+    secondes, les trames ;
+  - une ligne par piste : fréquence, canaux, trames et durée, ou « absente ».
+- Il finit par « accepté », ou par « refusé : <raison> ».
+- Sans `-larsenMorceau`, il relève le morceau que nomme la donnée des salles.
+  Si elle est vide, il n'imprime que « aucun morceau déposé : la synthèse
+  joue », et sort 0.
+
+**La donnée des salles**
+
+- Le jeu la lit dans `Resources` au démarrage du morceau (`Start` de
+  `HorlogeDuMorceau`) : la scène n'en porte rien. Elle est livrée vide.
+- Vide, la synthèse joue, et le journal le dit une fois : « MORCEAU : aucun
+  morceau déposé : la synthèse joue ».
+
+**À revoir le jour du dépôt** : le premier temps de la boucle, 0 au départ. Le
+premier temps mesuré n'est pas toujours le premier temps d'une mesure.
 
 ### Les réglages des couches
 
@@ -4826,6 +4946,92 @@ et un test garde ce tableau égal à l'asset. Ils sont à revoir manette en main
     se voit pas ou dit autre chose, ou si une marque ou un mot du délai se voit
     encore.
 
+**Les preuves du morceau déposé.** Elles se jouent sur un morceau d'essai fabriqué
+par le calcul (`MorceauDEssai`, dans `Editor/`), au format d'un morceau découpé :
+100 battements par minute, 44 100 Hz, stéréo, 16 mesures de 4 temps. Un temps
+fait 26 460 trames. La boucle tient entre un temps de silence avant elle et un
+après, et chaque piste a son contenu : un clic au début de chaque temps sur
+`percussions`. Aucun vrai morceau n'est livré. Les tests EditMode `Larsen.Tests`
+sont joués par le passage du PC.
+
+- `MorceauDEssaiTests` :
+  - les pistes écrites puis relues (`FichierWav`) à un pas de 16 bits près ;
+  - le flottant 32 bits, nu ou sous l'en-tête étendu, relu à l'identique ;
+  - quatre WAV refusés avec leur raison : tronqué, pas un RIFF, absent, en 24
+    bits ;
+  - les quatre pistes de même longueur, nulles hors de la boucle, différentes
+    l'une de l'autre et d'un canal à l'autre ;
+  - le clic sur la première trame de chaque temps, la trame d'avant nulle ;
+  - la carte à 100 battements par minute et 0,6 s ;
+  - les trois copies fautives (une piste retirée, une piste plus courte d'un
+    temps, une carte sans tempo), chacune avec son défaut.
+- `MorceauDeposeTests`, sur une sortie simulée à 48 000 Hz, en tampons de 256,
+  lue à des images de 7 à 33 ms :
+  - **vingt minutes de boucle** : l'écart entre le temps que l'horloge annonce,
+    ramené dans la boucle, et le temps entendu à la position de la source, au
+    vrai tempo de l'essai, ne dépasse jamais **10 ms**, et l'horloge ne se recale
+    jamais ;
+  - les quatre sources jouent le même échantillon à chaque image, sur des clips
+    stéréo à 44 100 Hz qui sont la boucle de leur piste ;
+  - deux fautes sont vues : une boucle coupée **un demi-temps** trop longue, et
+    une carte au tempo faussé de **0,5 battement par minute** (100,5) sortent
+    des 10 ms en 80 s ;
+  - **une annonce d'ennemi de 2 temps dure 1,2 s** d'horloge audio, à une image
+    et un tampon près, et son coup tombe sur un temps qu'on entend ;
+  - un geste sur les temps 0, 1, 7, 63, 64 et 70 est sur le temps, et un geste
+    à un demi-temps de chacun ne l'est pas ;
+  - le boss engagé puis quitté, le morceau déposé repart au début de sa boucle,
+    `delaiDuDepart` plus loin, et tient de nouveau les 10 ms ;
+  - sans morceau nommé, la synthèse joue, avant comme après le boss, et la
+    phrase du journal se lit une seule fois ;
+  - sept refus, chacun avec sa raison, la synthèse jouant à leur place : une
+    piste absente, une piste plus courte, une fréquence différente, une carte
+    sans tempo, une carte qui liste ses temps, une boucle de 17 mesures, une
+    boucle sans mesure ;
+  - sans les réglages des couches, le morceau est dit et la synthèse joue ;
+  - la vérification seule, sur les en-têtes : la boucle part à la trame 26 460
+    et en dure 1 693 440.
+- `MorceauxDeposesTests`, l'essai écrit hors du projet puis importé sous
+  `Tests/MorceauDEssaiImporte/`, effacé avant et après chaque cas :
+  - importé, l'essai a ses clips à 44 100 Hz en stéréo, en PCM, décompressés au
+    chargement ;
+  - sa donnée est au premier temps 0, avec 16 mesures, et la donnée des salles
+    d'essai le nomme ; celle de `Resources` n'est pas touchée ;
+  - joué par l'horloge, il tient les 10 ms sur 45 s, soit plus d'une boucle ;
+  - une piste retirée, une piste plus courte, une carte sans tempo et une
+    boucle de 17 mesures sont refusées avec leur raison, et rien n'entre dans
+    le projet ;
+  - le relevé de l'essai sort 0 et dit le nom, « 100 battements par minute »,
+    « depuis le temps 0, 16 mesures de 4 temps, 38.400 s », chaque piste
+    (« 44100 Hz, 2 canaux, 1746360 trames ») et « accepté ». Celui de la copie
+    sans `voix.wav` sort 1 et finit par « refusé : la piste « voix » est
+    absente ». Une donnée vide sort 0 et dit « aucun morceau déposé : la
+    synthèse joue ».
+- `ReglagesDuHerosTests` : le code de `Musique/`, chargeur compris, n'écrit
+  aucun chiffre de réglage. `HorlogeDuMorceauTests` : il ne lit ni les images,
+  ni l'horloge du système.
+- Le relevé, sur le PC : `Larsen.MorceauxDeposes.Relever` sans argument sort 0
+  et écrit « aucun morceau déposé : la synthèse joue » tant que la donnée est
+  vide ; sur un morceau fautif, il sort 1.
+- La capture `-larsenScenario morceau-depose`, deux photos :
+  - « 1-releves » : le relevé de l'essai, « accepté », et celui de sa copie
+    sans `voix.wav`, « refusé : la piste « voix » est absente », côte à côte ;
+  - « 2-anneau-sur-l-essai » : l'arène joue l'essai en mémoire, et l'anneau bat
+    sur ses temps sous la ligne « l'arène joue le morceau d'essai : 100
+    battements par minute, temps n ».
+
+**Ce que le propriétaire essaie manette en main, le jour du dépôt.**
+
+1. Déposer le morceau du champ de tertres dans `musique/depot/`.
+2. Le découper (`py -m outils.decouper`).
+3. Lancer `Larsen.MorceauxDeposes.Importer -larsenMorceau <nom>`, et lire son
+   relevé.
+4. Refaire un build, puis entrer dans le cercle.
+5. Nettoyer une salle sur le vrai morceau.
+
+Il dit si les ennemis frappent bien sur ce qu'on entend, si la boucle tourne
+sans saut à la fin de ses mesures, et si les couches s'ouvrent sur le temps.
+
 ## Le morceau du boss
 
 Le morceau que joue le boss : de synthèse, en quatre sections de quatre mesures, à
@@ -4838,8 +5044,9 @@ lieux en scène »).
 
 ### Le morceau en sections
 
-- **De synthèse, comme celui des salles** : `musique/depot/` est vide, et aucun
-  chargeur de vrai morceau n'existe encore. Le cœur le fabrique
+- **De synthèse** : le chargeur d'un morceau déposé (« Le morceau déposé »)
+  ne sert qu'aux salles, et le morceau du boss n'a pas encore de vrai morceau.
+  Le cœur le fabrique
   (`MorceauEnSections`) à la fréquence de la sortie, depuis sa recette
   (`ReglagesDuMorceauEnSections`, l'asset `MorceauDuBoss.asset`).
 - **Quatre sections**, « couplet », « refrain », « pont » et « final », dans cet
