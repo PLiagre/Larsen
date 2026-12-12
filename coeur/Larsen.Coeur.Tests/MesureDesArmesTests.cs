@@ -28,7 +28,7 @@ namespace Larsen.Coeur.Tests
 
         // Les genres que déclarent ces lignes, lus par le butin comme ceux d'un fichier d'objets.
         private static IReadOnlyList<GenreDArme> Genres(params string[] lignes) =>
-            Butin.Lire(ButinTests.TexteMinimal + string.Join("\n", lignes) + "\nobjet a : arme commun couches 0\n").Genres;
+            Butin.Lire(ButinTests.TexteMinimal + string.Join("\n", lignes) + "\nobjet a : arme commun\n").Genres;
 
         private static GenreDArme Genre(IEnumerable<GenreDArme> genres, string nom) =>
             genres.FirstOrDefault(g => g.Nom == nom) ?? throw new AssertionException($"aucun genre {nom}");

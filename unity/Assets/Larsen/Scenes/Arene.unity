@@ -2114,7 +2114,6 @@ MonoBehaviour:
   heros: {fileID: 1100000006}
   horloge: {fileID: 855870937}
   reglages: {fileID: 11400000, guid: 509e96d682704140a222e89c2a6b456a, type: 2}
-  equipement: {fileID: 2300000003}
   run: {fileID: 2400000003}
 --- !u!1 &1600000001
 GameObject:

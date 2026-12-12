@@ -134,7 +134,6 @@ namespace Larsen.Tests
             combo.heros = controle;
             combo.horloge = horloge;
             combo.reglages = couches;
-            combo.equipement = equipement;
             combo.Brancher();
 
             var objet = Poser(new GameObject("Salle d'essai"));
@@ -280,6 +279,14 @@ namespace Larsen.Tests
             Assert.That(boss.Engage, Is.True, "le héros dans le cercle du boss ne l'engage pas");
             controle.Placer(AILLEURS + PLACE_DU_HEROS);
             Physics.SyncTransforms();
+        }
+
+        // Fait monter l'intensité de cibles touchées, au temps lu, jusqu'au seuil de la couche `couche` (0 pour la première).
+        protected void MonterLIntensiteJusquALaCouche(int couche)
+        {
+            int seuil = combo.Intensite.Regles.Seuils[couche];
+            for (int k = 0; k < couches.intensiteMaximale && combo.Intensite.Valeur < seuil; k++) combo.Signaler(EvenementDuCombat.CibleTouchee);
+            Assert.That(combo.Intensite.Valeur, Is.GreaterThanOrEqualTo(seuil), "l'intensité n'atteint pas le seuil de la couche " + (couche + 1) + " : le test ne prouve rien");
         }
 
         // Le cœur est entré dans sa première phase : le morceau du boss a commencé et une image l'a lu.

@@ -176,7 +176,7 @@ namespace Larsen.Coeur.Tests
         }
 
         // Avec un objet gardé qui porte 3 points de dégâts, et deux autres objets qui en portent autant, la somme brute (9)
-        // dépasse le plafond du fichier (5) : l'effet vaut le plafond, et les couches s'arrêtent à celles du morceau.
+        // dépasse le plafond du fichier (5) : l'effet vaut le plafond.
         [Test]
         public void AvecUnObjetGardeChaqueEffetResteSousSonPlafond()
         {
@@ -193,7 +193,6 @@ namespace Larsen.Coeur.Tests
             double brut = run.Equipement.Portes.Where(o => o.Effet == TypeDEffet.Degats).Sum(o => o.ValeurDEffet);
             Assert.That(brut, Is.GreaterThan(butin.Plafond(TypeDEffet.Degats)), "la somme brute ne dépasse pas le plafond : le test ne prouve rien");
             Assert.That(run.Equipement.Effet(TypeDEffet.Degats), Is.EqualTo(butin.Plafond(TypeDEffet.Degats)));
-            Assert.That(run.Equipement.PlafondDesCouches(4), Is.EqualTo(4), "les couches dépassent celles du morceau");
 
             // Sur des runs jouées avec un objet gardé, aucun effet ne dépasse son plafond à aucune salle.
             for (ulong graine = 1; graine <= 50; graine++)

@@ -66,8 +66,8 @@ namespace Larsen
 
         // Les phrases de règles que dit la page de la pause, de haut en bas, chacune avec les rangées que les réglages du
         // héros lui réservent. Celle du combo n'y est que si le morceau a ses couches : sans elles, le combo n'a pas de
-        // règles à dire. Elle cite les couches que `plafond` ouvre.
-        public static List<PhraseDuPanneau> PhrasesDuPanneau(ReglagesDuHeros reglages, ReglagesDesCouches couches, int plafond)
+        // règles à dire.
+        public static List<PhraseDuPanneau> PhrasesDuPanneau(ReglagesDuHeros reglages, ReglagesDesCouches couches)
         {
             var phrases = new List<PhraseDuPanneau>
             {
@@ -76,7 +76,7 @@ namespace Larsen
                 new PhraseDuPanneau(LegendesDesCommandes.PHRASE_HORS_DU_TEMPS, reglages.rangeesDeLaPhraseHorsDuTemps),
                 new PhraseDuPanneau(LegendesDesCommandes.PHRASE_DE_LA_VIE, reglages.rangeesDeLaPhraseDeLaVie),
             };
-            if (couches != null) phrases.Add(new PhraseDuPanneau(LegendesDesCommandes.PhraseDuCombo(couches, plafond), reglages.rangeesDeLaPhraseDuCombo));
+            if (couches != null) phrases.Add(new PhraseDuPanneau(LegendesDesCommandes.PhraseDuCombo(couches), reglages.rangeesDeLaPhraseDuCombo));
             phrases.Add(new PhraseDuPanneau(LegendesDesCommandes.PhraseDeLUltime(reglages), reglages.rangeesDeLaPhraseDeLUltime));
             return phrases;
         }

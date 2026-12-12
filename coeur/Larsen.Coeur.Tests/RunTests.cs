@@ -174,7 +174,7 @@ namespace Larsen.Coeur.Tests
         // Un butin d'un seul objet par emplacement : l'objet du seuil est le seul de son emplacement, et les portes, les
         // étals s'épuisent. Une porte qui promettrait son emplacement ne pourrait pas tenir si le héros l'équipe.
         private static Butin ButinMaigre() => Butin.Lire(ButinTests.TexteMinimal +
-            "objet a : arme rare couches 1\nobjet b : armure rare couches 1\nobjet c : talisman rare couches 1\n");
+            "objet a : arme rare\nobjet b : armure rare\nobjet c : talisman rare\n");
 
         [Test]
         public void AvecUnButinMaigreLesPortesNePromettentQueCeQuEllesPeuventTenir()

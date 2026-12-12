@@ -689,7 +689,8 @@ namespace Larsen.Tests
             });
         }
 
-        // Le butin de l'arène : un seul équipement, lu du fichier du jeu, que le combo suit pour son plafond ; un seul seuil,
+        // Le butin de l'arène : un seul équipement, lu du fichier du jeu ; le combo a son héros, son morceau, ses réglages des couches
+        // et la run ; un seul seuil,
         // relié à la salle (donc à sa porte), au héros, au morceau, à l'équipement et à sa matière ; la relance garde ou vide
         // cet équipement et retire ce seuil ; la salle évite ses cases pour les repères ; la pause, les cases et la carte
         // lisent le même équipement, le même combo et le même seuil. Rien n'est fabriqué dans la scène.
@@ -713,7 +714,11 @@ namespace Larsen.Tests
                 Assert.That(equipements, Has.Length.EqualTo(1), "l'arène doit porter un seul équipement");
                 var equipement = equipements[0];
                 Assert.That(equipement.fichier, Is.SameAs(fichier), "l'équipement ne lit pas le fichier des objets du jeu");
-                Assert.That(combo.equipement, Is.SameAs(equipement), "le plafond du combo ne suit pas l'équipement de la scène");
+                var horloge = Dans<HorlogeDuMorceau>(scene)[0];
+                Assert.That(combo.heros, Is.SameAs(heros), "le combo ne suit pas le héros de la scène");
+                Assert.That(combo.horloge, Is.SameAs(horloge), "le combo ne lit pas l'horloge du morceau de la scène");
+                Assert.That(combo.reglages, Is.Not.Null.And.SameAs(horloge.couches), "le combo ne lit pas les réglages des couches du morceau de la scène");
+                Assert.That(combo.run, Is.SameAs(Dans<ControleDeLaRun>(scene)[0]), "le combo ne lit pas la run de la scène : ses temps ne s'arrêteraient pas à la halte");
                 Assert.That(heros.equipement, Is.SameAs(equipement), "les gestes du héros ne lisent pas les effets de l'équipement de la scène");
 
                 var seuils = Dans<ButinDuSeuil>(scene);

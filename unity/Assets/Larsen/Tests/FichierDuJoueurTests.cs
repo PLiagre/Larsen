@@ -113,8 +113,8 @@ namespace Larsen.Tests
         }
 
         // Un second lancement : un équipement, une run et des cases neufs lisent le même fichier. Avant tout cercle, le
-        // répertoire est celui du fichier, dans l'ordre du butin, et l'objet gardé est porté, dans sa case, au plafond des
-        // couches. Le fichier est écrit dans le désordre, avec des fins de ligne Windows.
+        // répertoire est celui du fichier, dans l'ordre du butin, et l'objet gardé est porté, dans sa case. Le fichier est
+        // écrit dans le désordre, avec des fins de ligne Windows.
         [Test]
         public void UnSecondLancementRetrouveLeRepertoireEtLObjetGardeDansSaCaseAvantLeCercle()
         {
@@ -161,7 +161,7 @@ namespace Larsen.Tests
                 Assert.That(casesNeuves.Cases[i].color, Is.EqualTo(attendue), "la case « " + equipementNeuf.Butin.Emplacements[i] + " » n'a pas la couleur attendue");
             }
             Assert.That(armureVue, Is.True, "le butin n'a pas d'emplacement « armure » : le test ne prouve rien");
-            Assert.That(equipementNeuf.PlafondDesCouches(4), Is.EqualTo(3), "le plafond des couches n'est pas celui de la broigne gardée");
+            Assert.That(equipementNeuf.Equipement.Porte("armure")?.Nom, Is.EqualTo("broigne-a-fusibles"), "la broigne gardée n'est pas portée dans son emplacement");
         }
 
         // Sans fichier, la partie part des neuf objets de départ, rien de gardé ni de porté, et le journal le dit.

@@ -17,7 +17,7 @@ namespace Larsen.Tests
     // La mort et la relance, en scène, loin de l'arène : un héros, un morceau sur une horloge audio posée par le test, un
     // combo, ce qu'il porte, une salle et sa porte, une run de deux salles qui jouent le même fichier, la relance, la pause
     // et l'écran de mort. Le clavier, la souris et la manette sont simulés par le paquet Input System.
-    //   - Après une relance, la run, la salle, le héros, le combo et les couches sont à leur état de départ : le relevé
+    //   - Après une relance, la run, la salle, le héros, le combo, son intensité et les couches sont à leur état de départ : le relevé
     //     pris au départ et celui d'après la relance sont égaux, et celui d'avant la mort diffère des deux sur chacun des
     //     cinq. La salle relancée se rejoue comme la première fois.
     //   - De la chute au premier geste possible, le joueur validant dès qu'il le peut : cinq secondes au plus, la relance
@@ -27,7 +27,8 @@ namespace Larsen.Tests
     //     « Au boss » quand le héros tombe pendant le combat du boss), ce
     //     qui a porté le dernier coup et le meilleur combo, et son bouton, qui relance la run, est déjà choisi. Un seul geste relance, une fois, et pas avant le délai. Ce geste ne fait ni dasher ni
     //     frapper le héros relevé. La pause ouverte par-dessus ne relance rien, sa fermeture non plus.
-    //   - À la chute, le morceau retombe à sa première couche au début d'une mesure, sans s'arrêter.
+    //   - À la chute, le morceau retombe à sa première couche au début d'une mesure, sans s'arrêter, quelle que soit l'intensité du
+    //     combat ; la relance remet l'intensité à zéro.
     // Tous les chiffres viennent des réglages livrés, copiés pour qu'un test puisse en changer un.
     public class RelanceTests : InputTestFixture
     {
@@ -40,6 +41,8 @@ namespace Larsen.Tests
         // Le temps du morceau au milieu duquel le héros entre dans le cercle : la salle s'ouvre au temps suivant.
         const int TEMPS_DE_L_ENTREE = 8;
         const int OUVERTURE = TEMPS_DE_L_ENTREE + 1;
+        // Les gestes justes du milieu du combat : de quoi donner un combo non nul, sans que le combo ouvre quoi que ce soit.
+        const int GESTES_DU_MILIEU = 6;
         // La règle : de la mort au premier geste possible, chargement compris.
         const double BORNE_DE_LA_RELANCE_S = 5;
         const float IMAGE_S = 1f / 60f;
@@ -291,13 +294,15 @@ namespace Larsen.Tests
                     controle.Automate.Etat, "ultime " + controle.Automate.ChargeDeLUltime, "coups reçus " + controle.CoupsRecus, "coups portés " + controle.CoupsPortes,
                     "dernier coup de " + (controle.DernierCoupRecu ?? "personne"), "parade " + controle.TempsDeLaDerniereParade, "dash " + controle.TempsDuDernierDash,
                     "combat suspendu " + controle.CombatSuspendu, "éclairé " + controle.Eclaire),
-                ["combo"] = string.Join(" ; ", "valeur " + combo.Valeur, "meilleur " + combo.Meilleur, "couches ouvertes " + combo.CouchesOuvertes),
+                ["combo"] = string.Join(" ; ", "valeur " + combo.Valeur, "meilleur " + combo.Meilleur, "intensité " + combo.Intensite.Valeur,
+                    "couches ouvertes par l'intensité " + combo.CouchesOuvertes),
                 ["couches"] = "couches voulues " + plan.CouchesVoulues,
             };
         }
 
         // Une tentative jouée jusqu'au milieu du combat : la salle lancée, sa première vague entrée, un ennemi tombé, un
-        // coup reçu, puis assez de gestes justes pour ouvrir la troisième couche. Rend le temps du morceau atteint.
+        // coup reçu, quelques gestes justes pour le combo, puis assez de cibles touchées pour que l'intensité ouvre la
+        // troisième couche. Rend le temps du morceau atteint.
         long JouerJusquAuMilieuDuCombat()
         {
             EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
@@ -305,10 +310,20 @@ namespace Larsen.Tests
             Assert.That(salle.VaguesParties, Is.EqualTo(1), "la première vague n'est pas entrée : le test ne prouve rien");
             Abattre(salle.Ennemis[0]);
             controle.Recevoir(1, NomDuTireur);
-            int justes = combo.Combo.Regles.Seuils[2];
-            GestesJustes(justes, OUVERTURE + 3);
-            Image(OUVERTURE + 3 + justes - 0.5);
-            return OUVERTURE + 3 + justes;
+            GestesJustes(GESTES_DU_MILIEU, OUVERTURE + 3);
+            Image(OUVERTURE + 3 + GESTES_DU_MILIEU - 0.5);
+            MonterLIntensiteJusquALaCouche(2);
+            return OUVERTURE + 3 + GESTES_DU_MILIEU;
+        }
+
+        // Fait monter l'intensité de cibles touchées, au temps posé, jusqu'au seuil de la couche `couche` (0 pour la première) :
+        // le morceau veut alors cette couche, et celles d'en dessous.
+        void MonterLIntensiteJusquALaCouche(int couche)
+        {
+            int seuil = combo.Intensite.Regles.Seuils[couche];
+            for (int k = 0; k < couches.intensiteMaximale && combo.Intensite.Valeur < seuil; k++) combo.Signaler(EvenementDuCombat.CibleTouchee);
+            Assert.That(combo.Intensite.Valeur, Is.GreaterThanOrEqualTo(seuil), "l'intensité n'atteint pas le seuil de la couche " + (couche + 1) + " : le test ne prouve rien");
+            Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.GreaterThanOrEqualTo(couche + 1), "le morceau ne veut pas " + (couche + 1) + " couches à ce seuil : le test ne prouve rien");
         }
 
         // ------------------------------- l'état de départ
@@ -1014,34 +1029,47 @@ namespace Larsen.Tests
 
         // ------------------------------- le morceau
 
-        // À la chute, le morceau retombe à sa première couche, au début d'une mesure à venir ; il ne s'arrête pas, et un
-        // geste du héros relevé se juge sur la même horloge.
+        // À la chute, le morceau retombe à sa première couche, au début d'une mesure à venir, quelle que soit l'intensité du
+        // combat ; il ne s'arrête pas, la relance remet l'intensité à zéro, et un geste du héros relevé se juge sur la même
+        // horloge.
         [Test]
         public void ALaChuteLeMorceauRetombeASaPremiereCoucheSurLaMesureSansSArreter()
         {
             long temps = JouerJusquAuMilieuDuCombat();
             var plan = horloge.PlanDesCouches;
-            Assert.That(plan.CouchesVoulues, Is.GreaterThan(1), "le combo n'a ouvert aucune couche : le test ne prouve rien");
+            Assert.That(plan.CouchesVoulues, Is.GreaterThan(1), "l'intensité n'a ouvert aucune couche : le test ne prouve rien");
             double depart = horloge.Depart;
 
-            // Un coup qui ne tue pas : le combo retombe de sa chute, pas le morceau à sa première couche d'office.
+            // Un coup qui ne tue pas : l'intensité monte, le morceau garde les couches qu'elle ouvre.
+            int intensite = combo.Intensite.Valeur;
             controle.Recevoir(1, NomDuTireur);
             Image(temps);
             Assert.That(controle.Tombe, Is.False);
-            int apresUnCoup = plan.CouchesVoulues;
-            Assert.That(apresUnCoup, Is.EqualTo(Math.Min(combo.CouchesOuvertes, plan.NombreDeCouches)));
+            Assert.That(combo.Intensite.Valeur, Is.GreaterThanOrEqualTo(intensite), "un coup reçu fait retomber l'intensité");
+            Assert.That(plan.CouchesVoulues, Is.EqualTo(Math.Min(combo.CouchesOuvertes, plan.NombreDeCouches)), "le morceau ne suit pas l'intensité après un coup reçu");
+            Assert.That(plan.CouchesVoulues, Is.GreaterThan(1), "un coup reçu qui ne tue pas ferme des couches");
 
-            // Assez de gestes justes pour que le combo, retombé de sa chute au coup fatal, ouvre encore une couche.
-            int justes = combo.Combo.Regles.Seuils[1] + combo.Combo.Regles.Chute;
-            GestesJustes(justes, temps + 1);
-            temps += 1 + justes;
-            Image(temps - 0.5);
-            Assert.That(plan.CouchesVoulues, Is.GreaterThan(1), "le combo remonté n'ouvre aucune couche : le test ne prouve rien");
+            // Les couches que l'intensité ouvre s'entendent avant le coup fatal : demandée avant que leur changement soit
+            // mixé, la chute ne ferait que l'effacer, en revenant aux couches entendues, sans dater de retombée.
+            var ouvertes = plan.Changements[plan.Changements.Count - 1];
+            Assert.That(ouvertes.Couches, Is.GreaterThan(1), "le plan n'a daté aucune couche ouverte par l'intensité : le test ne prouve rien");
+            double t = temps;
+            while (horloge.EchantillonsJoues <= ouvertes.Echantillon + plan.Marge)
+            {
+                t += 0.25;
+                Assert.That(t, Is.LessThan(temps + 2 * couches.tempsParMesure), "les couches de l'intensité ne s'entendent jamais");
+                Image(t);
+            }
+            long apres = (long)Math.Ceiling(t);
+            Image(apres);
+            Assert.That(plan.CouchesEntendues(horloge.EchantillonsJoues), Is.GreaterThan(1), "les couches de l'intensité ne s'entendent pas avant la chute : le test ne prouve rien");
+            Assert.That(controle.Tombe, Is.False, "le héros est tombé avant le coup fatal : le test ne prouve rien");
 
-            // Le coup fatal : le combo garde de quoi ouvrir une couche, c'est la chute du héros qui la retire.
+            // Le coup fatal : l'intensité garde de quoi ouvrir des couches, c'est la chute du héros qui les retire.
             Tuer();
-            Assert.That(combo.CouchesOuvertes, Is.GreaterThan(1), "le combo n'ouvre plus de couche : le test ne prouve pas que la chute la retire");
-            Image(temps);
+            Assert.That(controle.Tombe, Is.True, "le héros ne tombe pas : le test ne prouve rien");
+            Assert.That(combo.CouchesOuvertes, Is.GreaterThan(1), "l'intensité n'ouvre plus de couche : le test ne prouve pas que la chute la retire");
+            Image(apres);
             Assert.That(plan.CouchesVoulues, Is.EqualTo(1), "le héros tombé, le morceau garde ses couches");
             var dernier = plan.Changements[plan.Changements.Count - 1];
             Assert.That(dernier.Couches, Is.EqualTo(1));
@@ -1052,17 +1080,19 @@ namespace Larsen.Tests
 
             PasserLeDelai();
             ecran.Avancer(IMAGE_S, true, true);
-            Image(temps + 0.5);
+            Image(apres + 0.5);
+            Assert.That(combo.Intensite.Valeur, Is.EqualTo(0), "la relance ne remet pas l'intensité à zéro");
             Assert.That(plan.CouchesVoulues, Is.EqualTo(1), "la relance rouvre des couches");
             Assert.That(horloge.Commence, Is.True, "le morceau s'est arrêté");
             Assert.That(horloge.Depart, Is.EqualTo(depart), "le morceau est reparti de son début");
 
             // Le premier geste du héros relevé, pile sur un temps, est jugé juste : le combo repart de un.
             gestes.Clear();
-            GestesJustes(1, temps + 2);
+            GestesJustes(1, apres + 2);
             Assert.That(gestes, Has.Count.EqualTo(1));
             Assert.That(gestes[0].SurLeTemps, Is.True, "le geste du héros relevé n'est pas jugé sur le temps du morceau");
             Assert.That(combo.Valeur, Is.EqualTo(1));
+            Assert.That(plan.CouchesVoulues, Is.EqualTo(1), "un geste juste du héros relevé ouvre une couche : seule l'intensité en ouvre");
         }
 
         // ------------------------------- la salle remise

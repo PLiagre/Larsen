@@ -34,8 +34,8 @@ namespace Larsen.Tests
     //     halte, le héros entre la vie pleine et achète à l'étal, le moins cher d'abord, tant que sa bourse le permet, et la
     //     run du cœur fait les mêmes achats. Seule la troisième halte a la porte « boss », et elle n'a qu'elle.
     //   - La porte franchie garde la vie, l'ultime, le combo, l'équipement et la bourse, et ouvre la salle suivante sur le
-    //     temps qui suit, sans cercle. La porte du boss les garde aussi, change de morceau et engage le boss, le plafond
-    //     des couches restant celui de l'équipement. La mort ramène à la première salle en attente, cases et bourse vides,
+    //     temps qui suit, sans cercle. La porte du boss les garde aussi, change de morceau et engage le boss, dont le plan part
+    //     sur les couches voulues de l'ancien, l'intensité gardée. La mort ramène à la première salle en attente, cases et bourse vides,
     //     et la run suivante part sur une graine neuve ; après un achat à la halte, elle vide aussi l'objet acheté ; au
     //     boss, la run du cœur meurt et la suivante repart sur le morceau des salles.
     //   - Un fichier de run sans salle, ou qui nomme une salle qu'aucun fichier ne porte, est refusé : la run ne part pas.
@@ -521,12 +521,11 @@ namespace Larsen.Tests
 
         // ------------------------------- le boss au bout de la run
 
-        // Rouge d'abord : à la porte du boss, le héros garde sa vie, la charge de son ultime, la valeur de son combo, ce qu'il
-        // porte (dont l'objet qui ouvre le plus de couches, acheté au dernier étal) et sa bourse, et il est posé à sa place
-        // de départ. Le morceau change pour celui du boss, le plafond des couches
-        // reste celui de l'équipement, la salle ferme ses portes et garde son cercle retiré, l'étal se retire, le boss est
-        // engagé, et le bandeau dit « Halte », puis « Boss ». Jusqu'à la première phase, rien de ce que le héros porte ne
-        // bouge.
+        // Rouge d'abord : à la porte du boss, le héros garde sa vie, la charge de son ultime, la valeur de son combo, son
+        // intensité, ce qu'il porte (dont un objet acheté au dernier étal) et sa bourse, et il est posé à sa place de départ.
+        // Le morceau change pour celui du boss, dont le plan part sur les couches que l'ancien voulait, la salle ferme ses
+        // portes et garde son cercle retiré, l'étal se retire, le boss est engagé, et le bandeau dit « Halte », puis « Boss ».
+        // Jusqu'à la première phase, rien de ce que le héros porte ne bouge, et le morceau suit l'intensité.
         [Test]
         public void LaPorteDuBossGardeLaVieLUltimeLeComboLEquipementEtLaBourseEtChangeDeMorceau()
         {
@@ -550,20 +549,22 @@ namespace Larsen.Tests
             Assert.That(bandeau.Phrase, Is.EqualTo(BandeauDeLArene.PHRASE_DE_LA_HALTE), "à la troisième halte, le bandeau ne dit pas « Halte »");
             Assert.That(run.Run.Portes, Is.EqualTo(new[] { PorteDeRun.VersLeBoss }), "la troisième halte n'a pas pour seule porte celle du boss");
             Assert.That(marchand.Pose, Is.True, "le dernier étal ne se montre pas");
-            // Le héros achète à ce dernier étal l'objet qui ouvre le plus de couches, la bourse complétée s'il le faut pour
-            // qu'il lui reste du cuivre : ce qu'il porte doit ouvrir des couches au-delà de celles sans objet.
-            string ouvrant = marchand.Emplacements.OrderByDescending(e => marchand.ObjetDe(e).Couches).First();
-            int prix = marchand.PrixDe(ouvrant);
+            // Le héros achète à ce dernier étal le premier objet, la bourse complétée s'il le faut pour qu'il lui reste du cuivre.
+            string achete = marchand.Emplacements[0];
+            int prix = marchand.PrixDe(achete);
             if (run.Cuivre <= prix) run.Run.Bourse.Ajouter(prix + 1 - run.Cuivre);
-            AllerA(ouvrant);
+            AllerA(achete);
             Assert.That(marchand.Echanger(), Is.True, "l'achat au dernier étal n'a pas lieu : le test ne prouve rien");
             Image(atteint + PAS);
             controle.Recevoir(1);
+            // L'intensité du combat ouvre au moins la deuxième couche : le morceau du boss doit partir dessus.
+            MonterLIntensiteJusquALaCouche(1);
 
             int vie = controle.PointsDeVie;
             int ultime = controle.Automate.ChargeDeLUltime;
             int valeur = combo.Valeur;
-            int plafond = combo.Plafond;
+            int intensite = combo.Intensite.Valeur;
+            int voulues = horloge.PlanDesCouches.CouchesVoulues;
             int cuivre = run.Cuivre;
             var porteAvant = equipement.Equipement.Portes.ToList();
             int numero = horloge.NumeroDuMorceau;
@@ -572,7 +573,8 @@ namespace Larsen.Tests
             Assert.That(valeur, Is.GreaterThan(0), "le combo est nul : le test ne prouve rien");
             Assert.That(cuivre, Is.GreaterThan(0), "la bourse est vide : le test ne prouve rien");
             Assert.That(porteAvant, Is.Not.Empty, "le héros ne porte rien : le test ne prouve rien");
-            Assert.That(plafond, Is.GreaterThan(Butin.CouchesSansObjet), "ce que le héros porte n'ouvre aucune couche : le test ne prouve rien");
+            Assert.That(intensite, Is.GreaterThan(0), "l'intensité est nulle : le test ne prouve rien");
+            Assert.That(voulues, Is.GreaterThan(1), "le morceau ne veut que sa première couche : le test ne prouve rien");
             Assert.That(horloge.ReglagesEnSections, Is.Null, "le morceau du boss joue avant sa porte");
 
             Franchir(0);
@@ -585,9 +587,8 @@ namespace Larsen.Tests
             Assert.That(controle.PointsDeVie, Is.EqualTo(vie), "la porte du boss change la vie");
             Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(ultime), "la porte du boss vide l'ultime");
             Assert.That(combo.Valeur, Is.EqualTo(valeur), "la porte du boss change le combo");
-            Assert.That(combo.Plafond, Is.EqualTo(plafond), "la porte du boss change le plafond des couches");
-            Assert.That(combo.Plafond, Is.EqualTo(Math.Min(equipement.PlafondDesCouches(couches.couchesDisponibles), couches.couchesDisponibles)),
-                "le plafond des couches du morceau du boss n'est pas celui de l'équipement");
+            Assert.That(combo.Intensite.Valeur, Is.EqualTo(intensite), "la porte du boss change l'intensité");
+            Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.EqualTo(voulues), "le plan du morceau du boss ne part pas sur les couches voulues de l'ancien");
             Assert.That(equipement.Equipement.Portes, Is.EqualTo(porteAvant), "la porte du boss fait perdre l'équipement");
             Assert.That(run.Cuivre, Is.EqualTo(cuivre), "la porte du boss change la bourse");
             Assert.That(relance.Relances, Is.EqualTo(0), "la porte du boss relance");
@@ -610,7 +611,8 @@ namespace Larsen.Tests
                 Assert.That(images, Is.LessThan(TEMPS_MAX_PAR_SALLE / PAS), "le boss n'entre pas dans sa première phase");
                 Image(atteint + PAS);
             }
-            Assert.That(combo.Plafond, Is.EqualTo(plafond), "le plafond des couches change pendant le combat du boss");
+            var plan = horloge.PlanDesCouches;
+            Assert.That(plan.CouchesVoulues, Is.EqualTo(Math.Min(combo.CouchesOuvertes, plan.NombreDeCouches)), "le morceau du boss ne suit pas l'intensité du combat");
             Assert.That(equipement.Equipement.Portes, Is.EqualTo(porteAvant));
             Assert.That(run.Cuivre, Is.EqualTo(cuivre));
             Assert.That(controle.PointsDeVie, Is.EqualTo(vie));
@@ -809,8 +811,8 @@ namespace Larsen.Tests
 
         // ------------------------------- la porte
 
-        // La porte franchie garde la vie, la charge de l'ultime, le combo, l'équipement et la bourse ; la salle suivante
-        // s'ouvre aussitôt, sur le temps qui suit, sans cercle, le héros à sa place de départ.
+        // La porte franchie garde la vie, la charge de l'ultime, le combo, l'intensité, l'équipement et la bourse ; la salle
+        // suivante s'ouvre aussitôt, sur le temps qui suit, sans cercle, le héros à sa place de départ.
         [Test]
         public void LaPorteFranchieGardeLaVieLUltimeLeComboLEquipementEtLaBourse()
         {
@@ -823,11 +825,13 @@ namespace Larsen.Tests
             long premier = (long)Math.Ceiling(atteint) + 1;
             GestesJustes(GESTES, premier);
             Image(premier + GESTES - 0.5);
+            // L'intensité montée juste avant la porte : son délai de retombée court encore quand le héros la franchit.
+            MonterLIntensiteJusquALaCouche(1);
 
             int vie = controle.PointsDeVie;
             int ultime = controle.Automate.ChargeDeLUltime;
             int valeur = combo.Valeur;
-            int plafond = combo.Plafond;
+            int intensite = combo.Intensite.Valeur;
             int cuivre = run.Cuivre;
             Assert.That(vie, Is.LessThan(reglages.pointsDeVie), "le héros a toute sa vie : le test ne prouve rien");
             Assert.That(ultime, Is.GreaterThan(0), "l'ultime est vide : le test ne prouve rien");
@@ -846,7 +850,7 @@ namespace Larsen.Tests
             Assert.That(controle.PointsDeVie, Is.EqualTo(vie), "la porte franchie rend la vie");
             Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(ultime), "la porte franchie vide l'ultime");
             Assert.That(combo.Valeur, Is.EqualTo(valeur), "la porte franchie remet le combo à zéro");
-            Assert.That(combo.Plafond, Is.EqualTo(plafond), "la porte franchie change le plafond porté");
+            Assert.That(combo.Intensite.Valeur, Is.EqualTo(intensite), "la porte franchie change l'intensité");
             Assert.That(equipement.Porte(objet.Emplacement), Is.SameAs(objet), "la porte franchie fait perdre l'équipement");
             Assert.That(run.Cuivre, Is.EqualTo(cuivre), "la porte franchie change la bourse");
             Assert.That(relance.Relances, Is.EqualTo(0), "la porte franchie relance");

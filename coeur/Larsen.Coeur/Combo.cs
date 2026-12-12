@@ -1,23 +1,14 @@
 using System;
-using System.Collections.Generic;
 
 namespace Larsen.Coeur
 {
     /// <summary>
-    /// Les règles du combo : les seuils qui ouvrent les couches, la chute sur un coup reçu, l'érosion et
-    /// le plafond des couches. Aucun chiffre n'a de valeur ici : ils viennent des réglages du jeu. Une
-    /// règle hors de son domaine est refusée à la construction, jamais corrigée en silence.
+    /// Les règles du combo : la chute sur un coup reçu, l'érosion et le combo le plus haut. Aucun chiffre n'a de
+    /// valeur ici : ils viennent des réglages du jeu. Une règle hors de son domaine est refusée à la construction,
+    /// jamais corrigée en silence. Le combo n'ouvre aucune couche du morceau : l'intensité du combat les pilote.
     /// </summary>
     public sealed class ReglesDuCombo
     {
-        private readonly int[] _seuils;
-
-        /// <summary>
-        /// Le combo qu'il faut atteindre pour ouvrir chaque couche, dans l'ordre : le premier vaut 0 (la
-        /// première couche joue toujours), et chacun dépasse le précédent.
-        /// </summary>
-        public IReadOnlyList<int> Seuils => _seuils;
-
         /// <summary>Ce qu'un coup reçu retire au combo, au moins 1.</summary>
         public int Chute { get; }
 
@@ -27,41 +18,11 @@ namespace Larsen.Coeur
         /// <summary>Ce que chaque temps retire au combo une fois le délai passé, au moins 1.</summary>
         public int ErosionParTemps { get; }
 
-        /// <summary>Le nombre de couches disponibles au départ, entre 1 et le nombre de seuils : le combo n'ouvre jamais au-delà, tant que son plafond ne change pas.</summary>
-        public int Plafond { get; }
-
-        /// <summary>
-        /// Le combo le plus haut, au moins le seuil de la dernière couche disponible : un geste juste ne le dépasse
-        /// pas. Il borne ce qu'un coup reçu doit défaire pour qu'une couche retombe.
-        /// </summary>
+        /// <summary>Le combo le plus haut, au moins 1 : un geste juste ne le dépasse pas.</summary>
         public int Maximum { get; }
 
-        public ReglesDuCombo(IReadOnlyList<int> seuils, int chute, int tempsAvantLErosion, int erosionParTemps, int plafond, int maximum)
+        public ReglesDuCombo(int chute, int tempsAvantLErosion, int erosionParTemps, int maximum)
         {
-            if (seuils == null)
-            {
-                throw new ArgumentNullException(nameof(seuils));
-            }
-            if (seuils.Count == 0)
-            {
-                throw new ArgumentException("aucun seuil : aucune couche ne s'ouvre", nameof(seuils));
-            }
-            _seuils = new int[seuils.Count];
-            for (int i = 0; i < seuils.Count; i++)
-            {
-                _seuils[i] = seuils[i];
-            }
-            if (_seuils[0] != 0)
-            {
-                throw new ArgumentException($"le premier seuil vaut {_seuils[0]} : il vaut 0, la première couche joue toujours", nameof(seuils));
-            }
-            for (int i = 1; i < _seuils.Length; i++)
-            {
-                if (_seuils[i] <= _seuils[i - 1])
-                {
-                    throw new ArgumentException($"le seuil {i} ({_seuils[i]}) ne dépasse pas le précédent ({_seuils[i - 1]}) : les couches s'ouvrent dans l'ordre", nameof(seuils));
-                }
-            }
             if (chute <= 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(chute), chute, "un coup reçu fait retomber le combo d'au moins 1");
@@ -74,19 +35,13 @@ namespace Larsen.Coeur
             {
                 throw new ArgumentOutOfRangeException(nameof(erosionParTemps), erosionParTemps, "l'érosion retire au moins 1 par temps");
             }
-            if (plafond < 1 || plafond > _seuils.Length)
+            if (maximum < 1)
             {
-                throw new ArgumentOutOfRangeException(nameof(plafond), plafond, $"le plafond des couches est entre 1 et le nombre de seuils, {_seuils.Length}");
-            }
-            int dernierSeuil = _seuils[plafond - 1];
-            if (maximum < dernierSeuil)
-            {
-                throw new ArgumentOutOfRangeException(nameof(maximum), maximum, $"le combo le plus haut est sous le seuil de la dernière couche disponible ({dernierSeuil}) : elle ne s'ouvrirait jamais");
+                throw new ArgumentOutOfRangeException(nameof(maximum), maximum, "le combo le plus haut vaut au moins 1 : un geste juste le fait monter");
             }
             Chute = chute;
             TempsAvantLErosion = tempsAvantLErosion;
             ErosionParTemps = erosionParTemps;
-            Plafond = plafond;
             Maximum = maximum;
         }
     }
@@ -99,8 +54,6 @@ namespace Larsen.Coeur
     /// juste, chaque temps de plus lui retire <see cref="ReglesDuCombo.ErosionParTemps"/>, sans descendre
     /// sous zéro. Le temps se compte en indices de la carte, lus sur l'horloge audio : l'érosion dépend
     /// du temps atteint, jamais du nombre de lectures, donc ni des images ni de l'horloge du système.
-    /// Le plafond des couches part de <see cref="ReglesDuCombo.Plafond"/> et peut changer en cours de combo,
-    /// sans toucher la valeur ni l'érosion.
     /// </summary>
     public sealed class Combo
     {
@@ -113,48 +66,11 @@ namespace Larsen.Coeur
         public Combo(ReglesDuCombo regles)
         {
             _regles = regles ?? throw new ArgumentNullException(nameof(regles));
-            Plafond = _regles.Plafond;
         }
 
         public ReglesDuCombo Regles => _regles;
 
         public int Valeur { get; private set; }
-
-        /// <summary>Le nombre de couches disponibles : il part de celui des règles, entre 1 et le nombre de seuils.</summary>
-        public int Plafond { get; private set; }
-
-        /// <summary>
-        /// Change le nombre de couches disponibles. Le plafond est refusé hors de 1 et du nombre de seuils, ou si
-        /// le seuil de sa dernière couche dépasse <see cref="ReglesDuCombo.Maximum"/> : elle ne s'ouvrirait jamais.
-        /// Un refus laisse le plafond en place ; ni la valeur du combo ni l'érosion ne changent.
-        /// </summary>
-        public void ChangerLePlafond(int plafond)
-        {
-            if (plafond < 1 || plafond > _regles.Seuils.Count)
-            {
-                throw new ArgumentOutOfRangeException(nameof(plafond), plafond, $"le plafond des couches est entre 1 et le nombre de seuils, {_regles.Seuils.Count}");
-            }
-            int dernierSeuil = _regles.Seuils[plafond - 1];
-            if (dernierSeuil > _regles.Maximum)
-            {
-                throw new ArgumentOutOfRangeException(nameof(plafond), plafond, $"le seuil de la dernière couche disponible ({dernierSeuil}) dépasse le combo le plus haut ({_regles.Maximum}) : elle ne s'ouvrirait jamais");
-            }
-            Plafond = plafond;
-        }
-
-        /// <summary>Le nombre de seuils que le combo atteint, borné par <see cref="Plafond"/> : au moins 1.</summary>
-        public int CouchesOuvertes
-        {
-            get
-            {
-                int atteints = 0;
-                while (atteints < _regles.Seuils.Count && _regles.Seuils[atteints] <= Valeur)
-                {
-                    atteints++;
-                }
-                return Math.Min(atteints, Plafond);
-            }
-        }
 
         /// <summary>
         /// Un geste sur le temps, rapporté au temps <paramref name="temps"/> de la carte et jugé quand le morceau a
@@ -193,10 +109,10 @@ namespace Larsen.Coeur
 
         /// <summary>
         /// Le morceau a changé, et ses temps repartent : le délai de l'érosion repart entier depuis le temps
-        /// <paramref name="temps"/> du nouveau morceau, comme après un geste juste, sans que la valeur ni le plafond
-        /// changent. Les temps de l'ancien morceau ne comptent plus : une lecture du nouveau, même plus petite que
-        /// l'ancienne référence, n'érode que ce que le délai doit depuis <paramref name="temps"/>. Sans geste juste
-        /// encore, rien ne s'érode, et rien ne change.
+        /// <paramref name="temps"/> du nouveau morceau, comme après un geste juste, sans que la valeur change. Les temps
+        /// de l'ancien morceau ne comptent plus : une lecture du nouveau, même plus petite que l'ancienne référence,
+        /// n'érode que ce que le délai doit depuis <paramref name="temps"/>. Sans geste juste encore, rien ne s'érode,
+        /// et rien ne change.
         /// </summary>
         public void RepartirDe(long temps)
         {

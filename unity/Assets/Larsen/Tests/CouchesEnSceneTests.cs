@@ -30,12 +30,10 @@ namespace Larsen.Tests
         // La pause du jeu : les sources se figent pendant que l'horloge audio avance.
         const double DEBUT_DE_LA_PAUSE_S = 150;
         const double DUREE_DE_LA_PAUSE_S = 1.3;
-        // Le joueur scripté, en temps du morceau : sur chaque cycle, il joue juste les premiers temps, reçoit un coup à
-        // chacun des temps de `COUPS`, puis laisse le combo s'éroder. Le combo traverse ainsi les quatre seuils, montant
-        // et retombant.
+        // Le joueur scripté, en temps du morceau : sur chaque cycle, il touche une cible à chacun des premiers temps, puis
+        // laisse le combat se calmer. L'intensité traverse ainsi les quatre seuils, montant et retombant.
         const int CYCLE = 50;
         const int TEMPS_JOUES = 22;
-        static readonly int[] COUPS = { 24, 26 };
         // Une image à soixante par seconde : le retard de la couche fautive.
         const double UNE_IMAGE_S = 1.0 / 60;
         // La couche que les fautes touchent.
@@ -149,8 +147,7 @@ namespace Larsen.Tests
             public readonly List<string> Fautes = new List<string>();
             public readonly HashSet<int> CouchesVoulues = new HashSet<int>();
             public int Recalages;
-            public int Gestes;
-            public int Coups;
+            public int Touches;
             public int Tampons;
         }
 
@@ -189,8 +186,7 @@ namespace Larsen.Tests
             bool pauseFaite = false;
             bool enPause = false;
             double finDeLaPause = 0;
-            long dernierGeste = -1;
-            long dernierCoup = -1;
+            long derniereTouche = -1;
             for (int i = 0; ; i++)
             {
                 long avant = source.Mixes;
@@ -253,18 +249,12 @@ namespace Larsen.Tests
                 if (horloge.Actualiser() != 0) releve.Recalages++;
                 if (horloge.Commence)
                 {
-                    if (horloge.Juger(out var geste) && geste.SurLeTemps && geste.Indice != dernierGeste && geste.Indice % CYCLE < TEMPS_JOUES)
-                    {
-                        combo.Noter(new GesteDuHeros(ActionDuHeros.Attaque, true, geste));
-                        dernierGeste = geste.Indice;
-                        releve.Gestes++;
-                    }
                     long k = horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues);
-                    if (k >= 0 && k != dernierCoup && COUPS.Contains((int)(k % CYCLE)))
+                    if (k >= 0 && k != derniereTouche && k % CYCLE < TEMPS_JOUES)
                     {
-                        combo.RecevoirUnCoup();
-                        dernierCoup = k;
-                        releve.Coups++;
+                        combo.Signaler(EvenementDuCombat.CibleTouchee);
+                        derniereTouche = k;
+                        releve.Touches++;
                     }
                 }
                 combo.Actualiser();
@@ -317,7 +307,7 @@ namespace Larsen.Tests
             var releve = Jouer(frequence, tampon, Faute.Aucune, true);
 
             TestContext.WriteLine("positions " + string.Join(", ", releve.Positions) + " sur " + releve.Longueur + " ; gains " + string.Join(", ", releve.Filtres)
-                + " ; " + releve.Gestes + " gestes, " + releve.Coups + " coups, " + releve.Recalages + " recalages ; changements "
+                + " ; " + releve.Touches + " cibles touchées, " + releve.Recalages + " recalages ; changements "
                 + string.Join(", ", releve.Debuts.Select((d, c) => PistesDuMorceau.Noms[c] + " " + d.Count)));
             Assert.That(releve.Recalages, Is.GreaterThanOrEqualTo(1), "la pause n'a pas été rattrapée : le test ne prouve rien");
             Assert.That(releve.Programmations, Is.All.EqualTo(1), "une source a été programmée plus d'une fois : elle a été arrêtée ou déplacée");
@@ -326,7 +316,7 @@ namespace Larsen.Tests
 
             Assert.That(releve.Tampons, Is.GreaterThan(0), "aucun tampon mixé : le relevé ne prouve rien");
             Assert.That(releve.Fautes, Is.Empty, string.Join("\n", releve.Fautes.Take(20)));
-            Assert.That(releve.CouchesVoulues, Is.SupersetOf(Enumerable.Range(1, PistesDuMorceau.Noms.Count)), "le combo n'a pas traversé les quatre seuils");
+            Assert.That(releve.CouchesVoulues, Is.SupersetOf(Enumerable.Range(1, PistesDuMorceau.Noms.Count)), "l'intensité n'a pas traversé les quatre seuils");
             Assert.That(releve.Debuts[0], Is.Empty, "la couche des tambours se ferme alors que son seuil est 0");
             for (int c = 1; c < releve.Debuts.Length; c++)
                 Assert.That(releve.Debuts[c].Count, Is.GreaterThanOrEqualTo(4), "la couche " + PistesDuMorceau.Noms[c] + " ne s'ouvre et ne se ferme pas plusieurs fois");
@@ -397,7 +387,7 @@ namespace Larsen.Tests
             Assert.That(horloge.Gains.Select(g => g.Couche), Is.EqualTo(Enumerable.Range(0, nombre)));
             Assert.That(horloge.Gains.Select(g => g.Depart), Is.All.EqualTo(horloge.Depart));
             Assert.That(horloge.Gains.Select(g => g.Plan), Is.All.SameAs(horloge.PlanDesCouches));
-            Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.EqualTo(couches.CouchesAuDepart()), "le morceau ne part pas sur les couches d'un combo nul");
+            Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.EqualTo(couches.CouchesAuDepart()), "le morceau ne part pas sur les couches d'une intensité nulle");
 
             horloge.Taire();
             Assert.That(simulees.Select(s => s.Joue), Is.All.False, "Taire laisse jouer une couche");
@@ -457,29 +447,11 @@ namespace Larsen.Tests
             var nonRegles = champs.Where(f => !(Convert.ToDouble(f.GetValue(asset)) > 0)).Select(f => f.Name).ToList();
             Assert.That(nonRegles, Is.Empty, "champs à 0 ou négatifs, donc non réglés : " + string.Join(", ", nonRegles));
 
-            Assert.That(asset.seuils, Has.Length.EqualTo(PistesDuMorceau.Noms.Count), "un seuil par couche");
-            Assert.That(asset.couchesDisponibles, Is.EqualTo(PistesDuMorceau.Noms.Count), "à l'étape 0, les quatre couches sont disponibles");
+            Assert.That(asset.seuils, Has.Length.EqualTo(PistesDuMorceau.Noms.Count), "un seuil par couche : les quatre couches sont toujours disponibles");
             Assert.DoesNotThrow(() => asset.Regles());
+            Assert.DoesNotThrow(() => asset.ReglesDeLIntensite());
             foreach (var liste in new[] { asset.fondamentales, asset.rapportsDeLAccord, asset.rapportsDesChoeurs })
                 Assert.That(liste, Is.Not.Empty);
-        }
-
-        // Un joueur qui tient le temps monte au maximum du combo, et y reste : depuis là, un seul coup reçu doit encore
-        // faire retomber le morceau. La référence se tire des réglages livrés : le combo est monté par autant de gestes
-        // justes que le maximum, et quelques-uns de plus.
-        [Test]
-        public void DepuisLeMaximumDeLAssetUnSeulCoupRecuFermeUneCouche()
-        {
-            var asset = AssetDatabase.LoadAssetAtPath<ReglagesDesCouches>(CHEMIN_DES_COUCHES);
-            Assert.That(asset, Is.Not.Null);
-            var combo = new Combo(asset.Regles());
-            for (int k = 0; k < asset.comboMaximal + asset.seuils.Length; k++) combo.GesteJuste(k, k);
-
-            Assert.That(combo.Valeur, Is.EqualTo(asset.comboMaximal), "le combo dépasse son maximum");
-            int avant = combo.CouchesOuvertes;
-            Assert.That(avant, Is.EqualTo(asset.couchesDisponibles), "le maximum n'ouvre pas toutes les couches disponibles");
-            combo.CoupRecu();
-            Assert.That(combo.CouchesOuvertes, Is.LessThan(avant), "au maximum, un coup reçu ne fait retomber aucune couche");
         }
 
         [TestCase(48000)]

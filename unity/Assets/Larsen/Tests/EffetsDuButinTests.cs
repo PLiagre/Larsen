@@ -128,11 +128,11 @@ namespace Larsen.Tests
             var ecrit = new StringBuilder(texte).Append('\n');
             foreach (string e in emplacements)
             {
-                ecrit.Append("objet ").Append(NomDEssai("degats-3", e)).Append(" : ").Append(e).Append(" commun couches 0 degats 3\n");
-                ecrit.Append("objet ").Append(NomDEssai("dash-1", e)).Append(" : ").Append(e).Append(" commun couches 0 dash 1\n");
-                ecrit.Append("objet ").Append(NomDEssai("dash-demi", e)).Append(" : ").Append(e).Append(" commun couches 0 dash 0.5\n");
-                ecrit.Append("objet ").Append(NomDEssai("ultime-2", e)).Append(" : ").Append(e).Append(" commun couches 0 ultime 2\n");
-                ecrit.Append("objet ").Append(NomDEssai("ultime-1", e)).Append(" : ").Append(e).Append(" commun couches 0 ultime 1\n");
+                ecrit.Append("objet ").Append(NomDEssai("degats-3", e)).Append(" : ").Append(e).Append(" commun degats 3\n");
+                ecrit.Append("objet ").Append(NomDEssai("dash-1", e)).Append(" : ").Append(e).Append(" commun dash 1\n");
+                ecrit.Append("objet ").Append(NomDEssai("dash-demi", e)).Append(" : ").Append(e).Append(" commun dash 0.5\n");
+                ecrit.Append("objet ").Append(NomDEssai("ultime-2", e)).Append(" : ").Append(e).Append(" commun ultime 2\n");
+                ecrit.Append("objet ").Append(NomDEssai("ultime-1", e)).Append(" : ").Append(e).Append(" commun ultime 1\n");
             }
             return ecrit.ToString();
         }

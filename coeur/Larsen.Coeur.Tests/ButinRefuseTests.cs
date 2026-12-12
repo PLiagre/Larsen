@@ -11,8 +11,8 @@ namespace Larsen.Coeur.Tests
     /// </summary>
     public class ButinRefuseTests
     {
-        // Un fichier valide : les neuf lignes de réglages, puis un objet à la ligne 10.
-        private static readonly string Valide = ButinTests.TexteMinimal + "objet a : arme commun couches 0\n";
+        // Un fichier valide : les sept lignes de réglages, puis un objet à la ligne 8.
+        private static readonly string Valide = ButinTests.TexteMinimal + "objet a : arme commun\n";
 
         // Le fichier valide, sa ligne `numero` (à partir de 1) remplacée par `texte`.
         private static string Avec(int numero, string texte)
@@ -33,7 +33,7 @@ namespace Larsen.Coeur.Tests
         [Test]
         public void UneLigneDepartAvantLesObjetsQuElleNommeEstAcceptee()
         {
-            string texte = "depart b a\n" + ButinTests.TexteMinimal + "objet a : arme commun couches 0\nobjet b : armure rare couches 1\n";
+            string texte = "depart b a\n" + ButinTests.TexteMinimal + "objet a : arme commun\nobjet b : armure rare\n";
 
             Butin butin = Butin.Lire(texte);
 
@@ -74,92 +74,77 @@ namespace Larsen.Coeur.Tests
         [Test]
         public void LeMessageDitLaLigneEtLaRaison()
         {
-            ButinRefuse refus = Refus(Avec(10, "objet a : bouclier commun couches 0"));
+            ButinRefuse refus = Refus(Avec(8, "objet a : bouclier commun"));
 
-            Assert.That(refus.Message, Does.Contain("ligne 10").And.Contain(refus.Raison));
+            Assert.That(refus.Message, Does.Contain("ligne 8").And.Contain(refus.Raison));
         }
 
         private static IEnumerable<TestCaseData> FichiersFaux()
         {
             // la clé
-            yield return Cas(Valide + "tempo 120\n", 11, "« tempo »", "inconnue").SetName("UneCleInconnueEstRefusee");
+            yield return Cas(Valide + "tempo 120\n", 9, "« tempo »", "inconnue").SetName("UneCleInconnueEstRefusee");
             yield return Cas(Avec(1, "Emplacements arme armure talisman"), 1, "« Emplacements »", "inconnue").SetName("UneCleEnMajusculeEstRefusee");
-            yield return Cas(Avec(10, ": arme commun couches 0"), 10, "clé").SetName("UneLigneSansCleEstRefusee");
+            yield return Cas(Avec(8, ": arme commun"), 8, "clé").SetName("UneLigneSansCleEstRefusee");
 
             // la ligne depart
-            yield return Cas(Valide + "depart a\ndepart a\n", 12, "depart", "deux fois", "ligne 11").SetName("UneLigneDepartDonneeDeuxFoisEstRefusee");
-            yield return Cas(Valide + "depart\n", 11, "depart", "aucun objet").SetName("UneLigneDepartVideEstRefusee");
-            yield return Cas(Valide + "depart a b\n", 11, "« b »", "inconnu").SetName("UnNomDepartInconnuEstRefuse");
-            yield return Cas(Valide + "depart a a\n", 11, "« a »", "deux fois").SetName("UnNomDepartDonneDeuxFoisEstRefuse");
+            yield return Cas(Valide + "depart a\ndepart a\n", 10, "depart", "deux fois", "ligne 9").SetName("UneLigneDepartDonneeDeuxFoisEstRefusee");
+            yield return Cas(Valide + "depart\n", 9, "depart", "aucun objet").SetName("UneLigneDepartVideEstRefusee");
+            yield return Cas(Valide + "depart a b\n", 9, "« b »", "inconnu").SetName("UnNomDepartInconnuEstRefuse");
+            yield return Cas(Valide + "depart a a\n", 9, "« a »", "deux fois").SetName("UnNomDepartDonneDeuxFoisEstRefuse");
 
             // les réglages manquants ou donnés deux fois
             yield return Cas(Avec(1, ""), -1, "emplacements", "manque").SetName("SansEmplacementsLeFichierEstRefuse");
-            yield return Cas(Avec(2, ""), -1, "couches-sans-objet", "manque").SetName("SansCouchesSansObjetLeFichierEstRefuse");
-            yield return Cas(Avec(3, ""), -1, "apercu", "manque").SetName("SansApercuLeFichierEstRefuse");
-            yield return Cas(Avec(5, ""), -1, "poids", "rare", "manque").SetName("UnPoidsManquantEstRefuse");
-            yield return Cas(Avec(8, ""), -1, "plafond", "dash", "manque").SetName("UnPlafondManquantEstRefuse");
-            yield return Cas(Valide + "apercu 3\n", 11, "apercu", "deux fois").SetName("UnReglageDonneDeuxFoisEstRefuse");
-            yield return Cas(Valide + "emplacements arme\n", 11, "emplacements", "deux fois").SetName("DesEmplacementsDonnesDeuxFoisSontRefuses");
-            yield return Cas(Valide + "poids rare 5\n", 11, "poids", "rare", "deux fois").SetName("UnPoidsDonneDeuxFoisEstRefuse");
-            yield return Cas(Valide + "plafond dash 1\n", 11, "plafond", "dash", "deux fois").SetName("UnPlafondDonneDeuxFoisEstRefuse");
-            yield return Cas(Avec(3, "apercu 2 3"), 3, "apercu", "un seul").SetName("UnReglageAvecDeuxValeursEstRefuse");
-            yield return Cas(Avec(3, "apercu"), 3, "apercu", "un seul").SetName("UnReglageSansValeurEstRefuse");
+            yield return Cas(Avec(3, ""), -1, "poids", "rare", "manque").SetName("UnPoidsManquantEstRefuse");
+            yield return Cas(Avec(6, ""), -1, "plafond", "dash", "manque").SetName("UnPlafondManquantEstRefuse");
+            yield return Cas(Valide + "emplacements arme\n", 9, "emplacements", "deux fois").SetName("DesEmplacementsDonnesDeuxFoisSontRefuses");
+            yield return Cas(Valide + "poids rare 5\n", 9, "poids", "rare", "deux fois").SetName("UnPoidsDonneDeuxFoisEstRefuse");
+            yield return Cas(Valide + "plafond dash 1\n", 9, "plafond", "dash", "deux fois").SetName("UnPlafondDonneDeuxFoisEstRefuse");
 
             // les emplacements
             yield return Cas(Avec(1, "emplacements"), 1, "aucun emplacement").SetName("DesEmplacementsVidesSontRefuses");
             yield return Cas(Avec(1, "emplacements arme arme talisman"), 1, "« arme »", "deux fois").SetName("UnEmplacementEnDoubleEstRefuse");
             yield return Cas(Avec(1, "emplacements arme ar+me talisman"), 1, "« ar+me »", "mal écrit").SetName("UnEmplacementMalEcritEstRefuse");
-            yield return Cas(Avec(10, "objet a : bouclier commun couches 0"), 10, "« bouclier »", "inconnu").SetName("UnEmplacementInconnuEstRefuse");
+            yield return Cas(Avec(8, "objet a : bouclier commun"), 8, "« bouclier »", "inconnu").SetName("UnEmplacementInconnuEstRefuse");
 
             // les raretés
-            yield return Cas(Avec(10, "objet a : arme epique couches 0"), 10, "« epique »", "inconnue").SetName("UneRareteInconnueEstRefusee");
-            yield return Cas(Avec(5, "poids epique 30"), 5, "« epique »", "inconnue").SetName("LePoidsDUneRareteInconnueEstRefuse");
+            yield return Cas(Avec(8, "objet a : arme epique"), 8, "« epique »", "inconnue").SetName("UneRareteInconnueEstRefusee");
+            yield return Cas(Avec(3, "poids epique 30"), 3, "« epique »", "inconnue").SetName("LePoidsDUneRareteInconnueEstRefuse");
 
             // le nom
-            yield return Cas(Valide + "objet a : armure rare couches 1\n", 11, "« a »", "deux fois", "ligne 10").SetName("UnNomEnDoubleEstRefuse");
-            yield return Cas(Avec(10, "objet a!b : arme commun couches 0"), 10, "« a!b »", "mal écrit").SetName("UnNomMalEcritEstRefuse");
-            yield return Cas(Avec(10, "objet : arme commun couches 0"), 10, "nom").SetName("UnObjetSansNomEstRefuse");
-            yield return Cas(Avec(10, "objet a b : arme commun couches 0"), 10, "nom").SetName("UnNomEnDeuxMotsEstRefuse");
-            yield return Cas(Avec(10, "objet a arme commun couches 0"), 10, "« : »").SetName("UnObjetSansDeuxPointsEstRefuse");
-            yield return Cas(Avec(10, "objet a :"), 10, "emplacement").SetName("UnObjetSansEmplacementEstRefuse");
+            yield return Cas(Valide + "objet a : armure rare\n", 9, "« a »", "deux fois", "ligne 8").SetName("UnNomEnDoubleEstRefuse");
+            yield return Cas(Avec(8, "objet a!b : arme commun"), 8, "« a!b »", "mal écrit").SetName("UnNomMalEcritEstRefuse");
+            yield return Cas(Avec(8, "objet : arme commun"), 8, "nom").SetName("UnObjetSansNomEstRefuse");
+            yield return Cas(Avec(8, "objet a b : arme commun"), 8, "nom").SetName("UnNomEnDeuxMotsEstRefuse");
+            yield return Cas(Avec(8, "objet a arme commun"), 8, "« : »").SetName("UnObjetSansDeuxPointsEstRefuse");
+            yield return Cas(Avec(8, "objet a :"), 8, "emplacement").SetName("UnObjetSansEmplacementEstRefuse");
 
-            // les couches
-            yield return Cas(Avec(10, "objet a : arme commun"), 10, "couches").SetName("DesCouchesAbsentesSontRefusees");
-            yield return Cas(Avec(10, "objet a : arme commun degats 1"), 10, "couches").SetName("UnEffetALaPlaceDesCouchesEstRefuse");
-            yield return Cas(Avec(10, "objet a : arme commun couches"), 10, "couches", "sans valeur").SetName("DesCouchesSansValeurSontRefusees");
-            yield return Cas(Avec(10, "objet a : arme commun couches -1"), 10, "couches", "négati").SetName("DesCouchesNegativesSontRefusees");
-            yield return Cas(Avec(10, "objet a : arme commun couches 1.5"), 10, "couches", "entier").SetName("DesCouchesDecimalesSontRefusees");
-            yield return Cas(Avec(10, "objet a : arme commun couches une"), 10, "couches", "entier").SetName("DesCouchesEnLettresSontRefusees");
+            // la musique, que le butin ne touche plus
+            yield return Cas(Valide + "couches-sans-objet 2\n", 9, "couches-sans-objet", "le butin ne touche plus la musique").SetName("UneLigneCouchesSansObjetEstRefusee");
+            yield return Cas(Valide + "apercu 2\n", 9, "apercu", "le butin ne touche plus la musique").SetName("UneLigneApercuEstRefusee");
+            yield return Cas(Avec(8, "objet a : arme commun couches 0"), 8, "couches", "le butin ne touche plus la musique").SetName("LeMotCouchesDUnObjetEstRefuse");
 
             // l'effet
-            yield return Cas(Avec(10, "objet a : arme commun couches 0 force 2"), 10, "« force »", "inconnu").SetName("UnEffetInconnuEstRefuse");
-            yield return Cas(Avec(10, "objet a : arme commun couches 0 degats 1 dash 0.5"), 10, "au plus un").SetName("DeuxEffetsSurUnObjetSontRefuses");
-            yield return Cas(Avec(10, "objet a : arme commun couches 0 degats 1 degats 2"), 10, "au plus un").SetName("LeMemeEffetDeuxFoisEstRefuse");
-            yield return Cas(Avec(10, "objet a : arme commun couches 0 degats"), 10, "degats", "sans valeur").SetName("UnEffetSansValeurEstRefuse");
-            yield return Cas(Avec(10, "objet a : arme commun couches 0 degats -1"), 10, "degats", "malus").SetName("UneValeurDEffetNegativeEstRefusee");
-            yield return Cas(Avec(10, "objet a : arme commun couches 0 dash 1,5"), 10, "« 1,5 »", "nombre").SetName("UneValeurDEffetAvecUneVirguleEstRefusee");
-            yield return Cas(Avec(10, "objet a : arme commun couches 0 dash .5"), 10, "« .5 »", "nombre").SetName("UneValeurDEffetSansChiffreAvantLePointEstRefusee");
-            yield return Cas(Avec(10, "objet a : arme commun couches 0 dash +1"), 10, "« +1 »", "nombre").SetName("UneValeurDEffetAvecUnPlusEstRefusee");
-            yield return Cas(Avec(10, "objet a : arme commun couches 0 degats beaucoup"), 10, "« beaucoup »", "nombre").SetName("UneValeurDEffetEnLettresEstRefusee");
-            yield return Cas(Avec(10, "objet a : arme commun couches 0 ultime 1.5"), 10, "ultime", "entier de crans").SetName("UnUltimeQuiNEstPasUnNombreEntierDeCransEstRefuse");
+            yield return Cas(Avec(8, "objet a : arme commun force 2"), 8, "« force »", "inconnu").SetName("UnEffetInconnuEstRefuse");
+            yield return Cas(Avec(8, "objet a : arme commun degats 1 dash 0.5"), 8, "au plus un").SetName("DeuxEffetsSurUnObjetSontRefuses");
+            yield return Cas(Avec(8, "objet a : arme commun degats 1 degats 2"), 8, "au plus un").SetName("LeMemeEffetDeuxFoisEstRefuse");
+            yield return Cas(Avec(8, "objet a : arme commun degats"), 8, "degats", "sans valeur").SetName("UnEffetSansValeurEstRefuse");
+            yield return Cas(Avec(8, "objet a : arme commun degats -1"), 8, "degats", "malus").SetName("UneValeurDEffetNegativeEstRefusee");
+            yield return Cas(Avec(8, "objet a : arme commun dash 1,5"), 8, "« 1,5 »", "nombre").SetName("UneValeurDEffetAvecUneVirguleEstRefusee");
+            yield return Cas(Avec(8, "objet a : arme commun dash .5"), 8, "« .5 »", "nombre").SetName("UneValeurDEffetSansChiffreAvantLePointEstRefusee");
+            yield return Cas(Avec(8, "objet a : arme commun dash +1"), 8, "« +1 »", "nombre").SetName("UneValeurDEffetAvecUnPlusEstRefusee");
+            yield return Cas(Avec(8, "objet a : arme commun degats beaucoup"), 8, "« beaucoup »", "nombre").SetName("UneValeurDEffetEnLettresEstRefusee");
+            yield return Cas(Avec(8, "objet a : arme commun ultime 1.5"), 8, "ultime", "entier de crans").SetName("UnUltimeQuiNEstPasUnNombreEntierDeCransEstRefuse");
 
             // les poids
-            yield return Cas(Avec(5, "poids rare -30"), 5, "poids", "négatif").SetName("UnPoidsNegatifEstRefuse");
-            yield return Cas(Avec(5, "poids rare 3.5"), 5, "poids", "entier").SetName("UnPoidsDecimalEstRefuse");
-            yield return Cas(Avec(4, "poids commun 0").Replace("poids rare 30", "poids rare 0").Replace("poids legendaire 10", "poids legendaire 0"), -1, "tous nuls").SetName("DesPoidsTousNulsSontRefuses");
+            yield return Cas(Avec(3, "poids rare -30"), 3, "poids", "négatif").SetName("UnPoidsNegatifEstRefuse");
+            yield return Cas(Avec(3, "poids rare 3.5"), 3, "poids", "entier").SetName("UnPoidsDecimalEstRefuse");
+            yield return Cas(Avec(2, "poids commun 0").Replace("poids rare 30", "poids rare 0").Replace("poids legendaire 10", "poids legendaire 0"), -1, "tous nuls").SetName("DesPoidsTousNulsSontRefuses");
 
             // les plafonds des effets
-            yield return Cas(Avec(8, "plafond dash -1.5"), 8, "plafond", "dash", "négatif").SetName("UnPlafondDEffetNegatifEstRefuse");
-            yield return Cas(Avec(8, "plafond dash 1,5"), 8, "« 1,5 »", "nombre").SetName("UnPlafondDEffetIllisibleEstRefuse");
-            yield return Cas(Avec(7, "plafond force 5"), 7, "« force »", "inconnu").SetName("LePlafondDUnEffetInconnuEstRefuse");
-            yield return Cas(Avec(9, "plafond ultime 2.5"), 9, "ultime", "entier de crans").SetName("UnPlafondDUltimeQuiNEstPasUnNombreEntierDeCransEstRefuse");
-
-            // les couches sans objet et l'aperçu
-            yield return Cas(Avec(2, "couches-sans-objet 0"), 2, "couches-sans-objet", "au moins 1").SetName("ZeroCoucheSansObjetEstRefuse");
-            yield return Cas(Avec(2, "couches-sans-objet -2"), 2, "couches-sans-objet", "au moins 1").SetName("DesCouchesSansObjetNegativesSontRefusees");
-            yield return Cas(Avec(2, "couches-sans-objet 2.5"), 2, "couches-sans-objet", "entier").SetName("DesCouchesSansObjetDecimalesSontRefusees");
-            yield return Cas(Avec(3, "apercu 0"), 3, "apercu", "au moins 1").SetName("UnApercuNulEstRefuse");
-            yield return Cas(Avec(3, "apercu deux"), 3, "apercu", "entier").SetName("UnApercuEnLettresEstRefuse");
+            yield return Cas(Avec(6, "plafond dash -1.5"), 6, "plafond", "dash", "négatif").SetName("UnPlafondDEffetNegatifEstRefuse");
+            yield return Cas(Avec(6, "plafond dash 1,5"), 6, "« 1,5 »", "nombre").SetName("UnPlafondDEffetIllisibleEstRefuse");
+            yield return Cas(Avec(5, "plafond force 5"), 5, "« force »", "inconnu").SetName("LePlafondDUnEffetInconnuEstRefuse");
+            yield return Cas(Avec(7, "plafond ultime 2.5"), 7, "ultime", "entier de crans").SetName("UnPlafondDUltimeQuiNEstPasUnNombreEntierDeCransEstRefuse");
         }
 
         private static TestCaseData Cas(string texte, int ligne, params string[] mots) => new TestCaseData(texte, ligne, mots);
