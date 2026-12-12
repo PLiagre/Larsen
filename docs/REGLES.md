@@ -9675,10 +9675,32 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   - `LesFichiersCompletsNeSontPasDansLeBuild` : aucune scène du build ne dépend des
     fichiers complets, alors qu'elles dépendent des deux fichiers du jeu ; ni l'un
     ni l'autre n'est dans un dossier `Resources`.
+- `PassageDUnePorteTests`, sur la même scène d'essai : un relevé par image de
+  l'instant de l'horloge audio, de la pause, de l'opacité du voile et du lieu de la
+  run, jugé à part du jeu :
+  - rouge d'abord, à 30, 60 et 144 images par seconde : la salle suivante est
+    chargée à l'image du plus noir, `tempsDeFermeture` après la porte à une image
+    près, et s'ouvre sur le temps qui suit ; le voile est levé `tempsDOuverture`
+    plus tard, à une image près ; le juge voit la salle changée une image avant le
+    noir ou trois images trop tard, et un relevé sans voile ou vide échoue ;
+  - la pause ouverte en pleine fermeture fige l'opacité et la salle ; fermée, le
+    passage reprend, la fermeture comptée sans elle ;
+  - le dash part dans l'image où il est pressé, pendant la fermeture comme pendant
+    l'ouverture, et les entrées ne sont jamais coupées ;
+  - à chaque image du passage et le voile levé, le héros garde sa vie, la charge
+    de son ultime, son combo, son équipement et sa bourse ;
+  - la porte de la halte y entre au plus noir, où tombe le soin, jamais avant ; la
+    sortie de la halte la quitte au plus noir ; la porte du boss l'engage au plus
+    noir, et le voile reste entier jusqu'au premier échantillon de son morceau ;
+  - la relance en pleine fermeture, le héros tombé, lève le voile à l'image même ;
+  - le passage compte dans la durée de la run.
+- `RunEnSceneTests`, la run jouée de bout en bout : chacune des onze salles
+  ouvertes par un passage fait partir sa première vague à l'ouverture plus son
+  délai, comme par le cercle.
 - `HalteTests`, sur la même scène d'essai, la première série jouée jusqu'à la
   porte de la halte, puis trente-deux temps d'horloge à la halte :
   - rouge d'abord : touché dans la dernière salle de la série, le héros entre
-    dans la halte la vie pleine, à l'image de la porte, l'ultime et le compte des
+    dans la halte la vie pleine, au plus noir du passage, l'ultime et le compte des
     coups reçus inchangés ;
   - rouge d'abord : le combo monté avant la halte ne perd rien pendant ses
     trente-deux temps, ses temps avant l'érosion ne bougent pas, et un geste sur

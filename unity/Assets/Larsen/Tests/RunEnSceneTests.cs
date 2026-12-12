@@ -336,7 +336,9 @@ namespace Larsen.Tests
         // Rouge d'abord : la run jouée traverse ses douze salles et ses trois haltes dans l'ordre que le cœur tire pour la
         // graine lue à l'entrée dans le cercle, chaque salle jouant les ennemis de son fichier, puis le boss, et finit à sa
         // chute. Chaque salle nettoyée donne ce que promettait la porte prise, ses portes sont celles du cœur, et le récit
-        // est le sien. Le héros, entamé avant chaque halte, y entre la vie pleine, et achète à chaque étal, au dernier aussi.
+        // est le sien. Chacune des onze salles ouvertes par un passage s'ouvre au plus noir, sur le temps qui suit, et fait
+        // partir sa première vague à l'ouverture plus son délai, comme par le cercle. Le héros, entamé avant chaque halte, y
+        // entre la vie pleine, et achète à chaque étal, au dernier aussi.
         // Seule la troisième halte a la porte « boss », et rien qu'elle ; elle engage le boss, dont les quatre parts sont
         // vidées, et l'écran de fin ne s'ouvre qu'à sa chute.
         [Test]
@@ -362,6 +364,20 @@ namespace Larsen.Tests
             attendues.Add(BOSS);
             Assert.That(attendues.Count(n => n != HALTE && n != BOSS), Is.EqualTo(12));
             Assert.That(attendues.Count(n => n == HALTE), Is.EqualTo(3));
+
+            // La première vague de chaque salle ouverte par un passage part au temps de l'ouverture plus son délai, comme par
+            // le cercle : le répit que `DouzeSalles` et `PremierCoupTests` prouvent depuis l'ouverture tient donc après une porte.
+            long premiereAttendue = -1;
+            string ouDeLaPremiere = null;
+            int ouvertesParUnPassage = 0, premieresVues = 0;
+            var premieresFausses = new List<string>();
+            salle.UneVagueEstPartie += depart =>
+            {
+                if (premiereAttendue < 0 || depart.Indice != 0) return;
+                if (depart.Temps != premiereAttendue) premieresFausses.Add(ouDeLaPremiere + " : la première vague part au temps " + depart.Temps + ", et non " + premiereAttendue);
+                premieresVues++;
+                premiereAttendue = -1;
+            };
 
             var jouees = new List<string>();
             int choix = 0;
@@ -491,8 +507,15 @@ namespace Larsen.Tests
                     Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "la salle suivante ne s'ouvre pas au plus noir du passage, après " + ou);
                     Assert.That(salle.TempsDOuverture, Is.EqualTo(OuvertureApres(atteint)), "la salle suivante ne s'ouvre pas sur le temps qui suit, après " + ou);
                     Assert.That(salle.Cercle.enabled, Is.False, "la salle suivante montre le cercle de départ, après " + ou);
+                    Assert.That(salle.Donnees.Vagues[0].TempsApres, Is.GreaterThan(0), "la première vague n'attend aucun temps : le test ne prouve rien, après " + ou);
+                    premiereAttendue = salle.TempsDOuverture + salle.Donnees.Vagues[0].TempsApres;
+                    ouDeLaPremiere = "la salle " + run.NumeroDeLaSalle + " (" + salle.fichier.name + "), après " + ou;
+                    ouvertesParUnPassage++;
                 }
             }
+            Assert.That(ouvertesParUnPassage, Is.EqualTo(11), "onze salles ne s'ouvrent pas par un passage : la première par le cercle, les autres par une porte");
+            Assert.That(premieresVues, Is.EqualTo(ouvertesParUnPassage), "la première vague d'une salle ouverte par un passage n'est pas partie");
+            Assert.That(premieresFausses, Is.Empty, "une salle ouverte par un passage fait partir sa première vague hors de son délai :\n" + string.Join("\n", premieresFausses));
 
             Assert.That(run.Finie, Is.True, "la chute du boss ne finit pas la run");
             Assert.That(partsVidees, Is.EqualTo(boss.Plan.Phases.Count).And.EqualTo(4), "le boss ne tombe pas après ses quatre parts");
