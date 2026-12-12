@@ -4555,8 +4555,8 @@ Ce que le combo devient reste au propriétaire.
     (« La run en scène ») ne comptent pas dans l'érosion, comme sous la pause :
     `ComboDuHeros` lit la run et les retire de même. Un geste sur le temps n'y
     fait pas monter le combo, puisque ses temps ne comptent pas. La porte
-    passée, l'érosion reprend sur le délai qui restait, au temps près. Le
-    morceau ne s'arrête pas.
+    passée, l'érosion reprend au plus noir de son passage (« La run en scène »),
+    sur le délai qui restait, au temps près. Le morceau ne s'arrête pas.
   - **Le morceau qui change** (le boss, le retour au lieu) : le combo garde sa
     valeur, et le délai de l'érosion repart entier du temps 0 du nouveau
     morceau.
@@ -6435,10 +6435,13 @@ combat atteint.
   sa largeur) sort de la salle, une fois, et la salle dit laquelle
   (`PorteFranchie`, 0 ou 1) : la run mène alors à la salle suivante, à la halte
   ou à la fin (« La run en scène »). Sans run, la scène se recharge.
-- **La salle suivante d'une run** se charge sur place (`Charger` : le cœur relit
-  l'autre fichier, sans recharger la scène) et s'ouvre aussitôt, sans cercle
-  (`Lancer`), sur le temps qui suit le dernier temps de combat lu : les temps de
-  sa première vague se comptent depuis lui. **Quand le jeu change de morceau**
+- **La salle suivante d'une run** se charge sur place au plus noir du passage de
+  la porte (`Charger` : le cœur relit l'autre fichier, sans recharger la scène) et
+  s'ouvre aussitôt, sans cercle (`Lancer`), sur le temps qui suit le changement :
+  la salle lit le temps de combat de cette image (`LireLeTemps`) avant d'être
+  lancée, quel que soit l'ordre où elle et la run jouent leur image. Les temps de
+  sa première vague se comptent depuis lui : le répit de
+  `tempsAvantLePremierCoup` tient comme par le cercle. **Quand le jeu change de morceau**
   (« Le morceau du boss »), la salle oublie ses temps de combat et son dernier
   temps lu, dès qu'elle voit le changement, avant même le premier échantillon du
   nouveau morceau et au moment où elle est lancée : une salle lancée après le
@@ -6996,10 +6999,11 @@ première salle, il faut moins de cinq secondes, le départ du morceau du lieu
 compris.
 
 **La porte franchie n'est pas une relance** : elle mène à la salle suivante de
-la run, sur place (« La run en scène »), et **le héros garde tout** : sa vie, la
-charge de son ultime, son combo, ce qu'il porte et sa bourse. Seul l'objet
-laissé sur le seuil disparaît. La porte du boss ne fait pas autrement : elle
-garde tout, et ne relance rien.
+la run, sur place, par le passage du voile (« La run en scène »), et **le héros
+garde tout** : sa vie, la charge de son ultime, son combo, ce qu'il porte et sa
+bourse. Seul l'objet laissé sur le seuil disparaît. La porte du boss ne fait pas
+autrement : elle garde tout, et ne relance rien. **La relance ne passe pas par le
+voile** : un passage en cours est oublié, et le voile levé à l'image même.
 
 **À la chute du boss de la run**, l'écran de fin (« La run en scène ») ramène à
 la première salle par la même relance : la run finie est close sans rien perdre
@@ -8899,12 +8903,27 @@ place, sans chargement.
   suivantes et les ouvre : deux, une seule vers la halte après la dernière salle
   d'une série, la douzième comprise (pour un lieu sans boss, une seule vers la fin
   après elle), une seule vers le cuivre quand il ne reste que lui.
-- **La porte franchie** fait passer la run par cette porte : l'objet laissé sur
-  le seuil disparaît, le héros est posé à sa place de départ, et la salle
-  suivante se charge et s'ouvre aussitôt, sans cercle, sur le temps qui suit. **Le
-  héros garde tout** : sa vie, la charge de son ultime, son combo, ce qu'il porte
-  et sa bourse.
-- **La halte** est une salle sans ennemi aux portes ouvertes : la salle remise à
+- **La porte franchie lance le passage** (`PassageDUnePorte`). À l'image où le
+  héros la franchit, les portes ne se repèrent plus au bord de l'écran et les
+  mots des portes se taisent. Un voile couvre alors le jeu, sous l'interface, en
+  `tempsDeFermeture` (0,5 temps). **La salle change au plus noir**, à l'image où la
+  fermeture est atteinte, le voile entier : la run passe par cette porte, l'objet
+  laissé sur le seuil disparaît, le héros est posé à sa place de départ, et la salle
+  suivante se charge et s'ouvre, sans cercle, sur le temps qui suit cette image.
+  Puis le voile se lève en `tempsDOuverture` (0,5 temps). Ces temps se comptent en
+  temps de combat, sur l'horloge audio, sur tous les morceaux joués : **la pause
+  les fige**, et le héros tombé aussi. **Aucune entrée n'est coupée** pendant le
+  passage : le héros court, frappe et dashe. **Le héros garde tout** : sa vie, la
+  charge de son ultime, son combo, ce qu'il porte et sa bourse. Le tirage ne
+  change pas : graine pour graine, la run prend les mêmes salles, les mêmes portes
+  et les mêmes objets. La relance oublie le passage en cours et lève le voile à
+  l'image même. Le voile (`VoileDuPassage`) est une toile que la run ajoute en
+  jeu, comme les repères au bord : il ne reçoit aucune entrée, et sa couleur
+  (`couleurDuVoile`) n'est jamais de la famille du danger. La halte et la porte du
+  boss passent par le même voile ; seule la porte de la fin, pour un lieu sans boss,
+  finit la run à l'image même, sans voile.
+- **La halte** est une salle sans ennemi aux portes ouvertes, où la run entre et
+  d'où elle sort au plus noir du passage : la salle remise à
   son départ, sans cercle, le héros à sa place de départ, et deux portes vers la
   première salle de la série suivante. **La troisième halte**, après la dernière
   série, est une halte comme les autres (la vie pleine, le combo qui ne fond pas,
@@ -8932,7 +8951,8 @@ place, sans chargement.
   - **La place la plus proche du héros**, à plat, à `rayonDuButin` au plus, est
     à portée. **Le bouton d'équipement** y achète l'objet à vendre, au prix de
     sa rareté lu dans le fichier de run, ou reprend l'achat qui y a été fait et
-    rend le prix payé, tant que le héros n'a pas passé une porte. Le cœur décide
+    rend le prix payé, tant que le héros n'a pas franchi une porte : dès l'image
+    où le passage part, le bouton ne fait plus rien. Le cœur décide
     (`Run.Acheter`, `Run.Reprendre`), et le récit de la halte garde chaque
     achat et chaque reprise.
   - **Sans assez de cuivre, le bouton ne fait rien et ne coûte rien** : ni
@@ -8949,7 +8969,8 @@ place, sans chargement.
     cœur ajoute à ses rencontres le sont, et le fichier du joueur enregistre le
     répertoire grandi (« Le répertoire en scène »).
 - **La porte du boss** (la seule porte de la troisième halte) fait passer la run
-  au boss. Le héros est posé à sa place de départ et **garde tout** : sa vie, la
+  au boss, au plus noir de son passage. Le héros est posé à sa place de départ et
+  **garde tout** : sa vie, la
   charge de son ultime, la valeur de son combo et celle de l'intensité, ce qu'il
   porte et sa bourse. La
   salle est remise : ses portes se ferment et ne sont plus repérées au bord de
@@ -8957,7 +8978,9 @@ place, sans chargement.
   de la run** est engagé comme par son cercle (`ControleDuBoss.Engager`) : le
   premier boss à la fonderie, le sonneur aux Orgues (que le fichier de run complet
   seul nomme). Le morceau change pour le sien,
-  qui suit l'intensité du combat, et le combat est celui du
+  qui suit l'intensité du combat ; le voile reste au plus noir pendant le délai
+  du départ de ce morceau, où rien ne joue, puis se lève sur ses temps. Le combat
+  est celui du
   cercle « boss » (« Le boss en scène »), ses phases endurcies du facteur de vie de
   la run sous « ennemis endurcis ». Si le boss ne s'engage pas, la scène le dit au
   journal (`RUN : …`).
@@ -9004,7 +9027,7 @@ place, sans chargement.
   taisent.
 - **La durée** de la run se lit sur l'horloge audio : les échantillons joués de
   son départ à sa fin, sans ceux passés combat suspendu (la pause ouverte). Elle
-  compte la troisième halte et le combat du boss, jusqu'à sa chute, et ne court
+  compte les passages des portes, la troisième halte et le combat du boss, jusqu'à sa chute, et ne court
   plus après la fin. Elle se compte sur tous les morceaux joués
   (`EchantillonsDeTousLesMorceaux`) : au changement de morceau (« Le morceau du
   boss »), elle ne perd ni ne gagne rien, et le délai du départ du morceau du
@@ -9428,10 +9451,13 @@ test garde ce tableau égal à l'asset.
 | rapport du partiel de la note de la borne | `rapportDuPartielDeLaBorne` | 1,5 × la note |
 | durée de la note de la borne | `dureeDeLaNoteDeLaBorne` | 0,3 s |
 | volume de la note de la borne | `volumeDeLaNoteDeLaBorne` | 0,5 de la pleine échelle |
+| de la porte franchie au plus noir du voile, où la salle change | `tempsDeFermeture` | 0,5 temps de combat |
+| du plus noir au voile levé | `tempsDOuverture` | 0,5 temps de combat |
 
 Les couleurs du compteur, des mots des portes, du plateau de l'étal, des
-pierres, éteintes et allumées, et de la borne des lieux, son fût et sa tête,
-sont froides, jamais celle du danger.
+pierres, éteintes et allumées, de la borne des lieux, son fût et sa tête, et du
+voile du passage, sont froides, jamais celle du danger ; celle du voile est
+sombre et opaque.
 
 ### Ses preuves
 

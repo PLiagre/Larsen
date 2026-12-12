@@ -488,7 +488,7 @@ namespace Larsen.Tests
                 Assert.That(controle.transform.position, Is.EqualTo(run.PlaceDeDepart), "la porte franchie ne pose pas le héros à sa place de départ, après " + ou);
                 if (reference.Etat == EtatDeRun.EnSalle)
                 {
-                    Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "la salle suivante ne s'ouvre pas aussitôt, après " + ou);
+                    Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "la salle suivante ne s'ouvre pas au plus noir du passage, après " + ou);
                     Assert.That(salle.TempsDOuverture, Is.EqualTo(OuvertureApres(atteint)), "la salle suivante ne s'ouvre pas sur le temps qui suit, après " + ou);
                     Assert.That(salle.Cercle.enabled, Is.False, "la salle suivante montre le cercle de départ, après " + ou);
                 }
@@ -812,7 +812,7 @@ namespace Larsen.Tests
         // ------------------------------- la porte
 
         // La porte franchie garde la vie, la charge de l'ultime, le combo, l'intensité, l'équipement et la bourse ; la salle
-        // suivante s'ouvre aussitôt, sur le temps qui suit, sans cercle, le héros à sa place de départ.
+        // suivante s'ouvre au plus noir du passage, sur le temps qui suit, sans cercle, le héros à sa place de départ.
         [Test]
         public void LaPorteFranchieGardeLaVieLUltimeLeComboLEquipementEtLaBourse()
         {
@@ -843,7 +843,7 @@ namespace Larsen.Tests
             Franchir(0);
             Assert.That(run.NumeroDeLaSalle, Is.EqualTo(2));
             Assert.That(salle.fichier.name, Is.Not.EqualTo(avant).And.EqualTo(run.Run.Salle), "la porte franchie ne charge pas la salle suivante");
-            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "la salle suivante ne s'ouvre pas aussitôt");
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "la salle suivante ne s'ouvre pas au plus noir du passage");
             Assert.That(salle.TempsDOuverture, Is.EqualTo(OuvertureApres(atteint)), "la salle suivante ne s'ouvre pas sur le temps qui suit");
             Assert.That(salle.Cercle.enabled, Is.False, "la salle suivante montre le cercle");
             Assert.That(controle.transform.position, Is.EqualTo(run.PlaceDeDepart), "le héros n'est pas à sa place de départ");

@@ -25,8 +25,8 @@ namespace Larsen
     //     combat), il ne retient que ce rappel, déjà dans la liste. Le panneau se retrouve dans la scène des mots, ou se pose
     //     par `PanneauDeLaScene` ; sans panneau, il ne retient rien.
     //   - Tout est caché quand aucune run n'est partie ou qu'elle est finie (l'écran de fin a la parole), tant que la salle
-    //     n'est pas nettoyée, quand aucune porte n'est ouverte, quand un écran a pris la main (la pause ouverte) et quand
-    //     le héros est tombé.
+    //     n'est pas nettoyée, quand aucune porte n'est ouverte, pendant le passage d'une porte (`ControleDeLaRun.EnPassage`),
+    //     quand un écran a pris la main (la pause ouverte) et quand le héros est tombé.
     //   - Un mot de plus, « boss », se tient au-dessus du cercle du boss tant que ce cercle se voit (`CercleOuvert` du boss
     //     relié), le héros debout et aucun écran n'ayant pris la main, run partie ou non. Il est fait comme les mots des
     //     portes : même fond, mêmes tailles et couleurs, placé par `Placer` hors de l'interface, panneau des commandes
@@ -195,7 +195,7 @@ namespace Larsen
             var camera = Vue;
             bool pretPourLeBoss = reglages != null && heros != null && heros.reglages != null && camera != null && largeur > 0 && hauteur > 0;
             bool pret = pretPourLeBoss && run != null && salle != null;
-            if (pret && run.Partie && !run.Finie && salle.Etat == EtatDeLaSalle.Nettoyee && !heros.EntreesCoupees && !heros.Tombe)
+            if (pret && run.Partie && !run.Finie && !run.EnPassage && salle.Etat == EtatDeLaSalle.Nettoyee && !heros.EntreesCoupees && !heros.Tombe)
                 Poser(camera, largeur, hauteur);
             if (pretPourLeBoss && boss != null && boss.CercleOuvert && !heros.EntreesCoupees && !heros.Tombe)
                 PoserLeMotDuBoss(camera, largeur, hauteur);
