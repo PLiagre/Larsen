@@ -56,14 +56,6 @@ namespace Larsen
         public float rayonDeLUltime;
         [Tooltip("points de dégâts de l'ultime ; sur le temps, le bonus des réglages du temps s'y ajoute")]
         public float degatsDeLUltime;
-        [Tooltip("Hz : la note de l'ultime qui part")]
-        public float frequenceDeLUltime;
-        [Tooltip("le partiel sonne à la fréquence multipliée par ce rapport")]
-        public float rapportDuPartielDeLUltime;
-        [Tooltip("s")]
-        public float dureeDuSonDeLUltime;
-        [Tooltip("part de la pleine échelle")]
-        public float volumeDeLUltime;
 
         [Header("Les effets du héros")]
         [Tooltip("m : aucun effet du héros (l'éventail de la spéciale, l'onde de l'ultime) ne se dessine au-delà de ce rayon")]

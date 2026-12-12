@@ -1002,6 +1002,35 @@ namespace Larsen.Tests
             Assert.That(habilleur.SonsPartis, Has.Count.EqualTo(1));
         }
 
+        // Un geste ne sonne qu'une fois : l'ultime lancé dans le vide, hors du temps, ne fait partir que la banque `ultime`
+        // du catalogue livré, et le héros ne porte aucune source audio qui puisse en faire partir un second.
+        [Test]
+        public void LUltimeLanceDansLeVideNeFaitPartirQuUnSonCeluiDeSaBanque()
+        {
+            var catalogue = Resources.Load<CatalogueDesAssetsStudio>(CatalogueDesAssetsStudio.NOM_RESSOURCE);
+            Assert.That(catalogue, Is.Not.Null, "le catalogue du Studio n'est pas livré");
+            Assert.That(catalogue.ClipsSon(HabilleurStudio.SON_ULTIME), Is.Not.Empty, "la banque ultime est vide : le test ne prouve rien");
+            PoserLeHeros();
+            var hote = new GameObject("Habilleur d'essai");
+            aDetruire.Add(hote);
+            habilleur = hote.AddComponent<HabilleurStudio>();
+            habilleur.catalogue = catalogue;
+            habilleur.Suivre(controle);
+
+            Lancer(CoupRendu.Ultime);
+            FinirLeGeste();
+
+            Assert.That(gestes.Count(g => g.Action == ActionDuHeros.Ultime), Is.EqualTo(1), "l'ultime n'est pas jugé une fois : le test ne prouve rien");
+            Assert.That(gestes[gestes.Count - 1].SurLeTemps, Is.False, "l'ultime est sur le temps : le test ne prouve rien");
+            Assert.That(controle.CoupsPortes, Is.EqualTo(0), "l'ultime lancé dans le vide touche une cible");
+            Assert.That(impacts, Is.Empty, "l'ultime lancé dans le vide rend un impact");
+            Assert.That(habilleur.SonsPartis, Has.Count.EqualTo(1), "l'ultime fait partir plus d'un son, ou aucun");
+            var parti = habilleur.SonsPartis[0];
+            Assert.That(parti.cle, Is.EqualTo(HabilleurStudio.SON_ULTIME), "le son de l'ultime ne vient pas de la banque ultime");
+            Assert.That(parti.famille, Is.EqualTo(FamilleDuSon.Coups), "le son de l'ultime ne part pas dans la famille des coups");
+            Assert.That(controle.GetComponentsInChildren<AudioSource>(true), Is.Empty, "le héros porte une source audio : un second son partirait de lui");
+        }
+
         [Test]
         public void UneBanqueAbsenteLaisseLeCoupMuetEtSeDitUneFoisAuJournal()
         {

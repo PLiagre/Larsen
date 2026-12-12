@@ -32,10 +32,6 @@ MonoBehaviour:
   dureeDeLaRecuperationDeLUltime: 0.3
   rayonDeLUltime: 6
   degatsDeLUltime: 60
-  frequenceDeLUltime: 110
-  rapportDuPartielDeLUltime: 1.5
-  dureeDuSonDeLUltime: 0.6
-  volumeDeLUltime: 0.6
   tailleMaximaleDesEffets: 6
   opaciteMaximaleDesEffets: 0.35
   hauteurDesEffets: 0.012

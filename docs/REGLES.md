@@ -807,8 +807,7 @@ Un coup coupé ne touche plus personne.
   récupération.
 - Il touche pendant son coup, chaque cible une fois, tout autour du héros,
   jusqu'à `rayonDeLUltime`.
-- Sa note sonne quand il part (`frequenceDeLUltime`, son partiel, sa durée, son
-  volume).
+- Il sonne une fois quand il part : la banque `ultime` du Studio.
 
 **Le temps leur donne le même bonus qu'à l'attaque.** Pressée sur le temps, la
 spéciale ou l'ultime porte ses dégâts × (1 + `bonusDeDegats`) ; hors du temps,
@@ -968,10 +967,6 @@ sur le temps.
 | le coup renvoyé (`impactDuCoupRenvoye`) | 0,1 s | 0,2 m en 0,2 s | 0,9 m, 0,16 s, sur l'ennemi | `parade`, volume 1, hauteur 1,2 | aucune : l'étourdissement |
 | le coup reçu (`impactDuCoupRecu`) | aucun | 0,25 m en 0,25 s | aucun : l'éclair blanc | `coup_recu`, volume 1, hauteur 1 | aucune |
 
-La banque `coup_recu` est vide aujourd'hui : le coup reçu reste muet, et le
-journal le dit une fois (« STUDIO : banque de sons vide, le coup reste
-muet : coup_recu »).
-
 **Ce que le propriétaire essaie manette en main**, d'un trait, dans le build
 figé, cinq minutes (une sensation ne se prouve pas par une commande) :
 
@@ -1053,10 +1048,6 @@ un test garde ce tableau égal à l'asset.
 | durée de la récupération de l'ultime | `dureeDeLaRecuperationDeLUltime` | 0,3 s |
 | rayon de l'ultime | `rayonDeLUltime` | 6 m |
 | dégâts de l'ultime | `degatsDeLUltime` | 60 points |
-| note de l'ultime | `frequenceDeLUltime` | 110 Hz |
-| partiel de l'ultime | `rapportDuPartielDeLUltime` | 1,5 × la note |
-| durée de la note de l'ultime | `dureeDuSonDeLUltime` | 0,6 s |
-| volume de la note de l'ultime | `volumeDeLUltime` | 0,6 |
 | taille maximale des effets | `tailleMaximaleDesEffets` | 6 m |
 | opacité maximale des effets | `opaciteMaximaleDesEffets` | 0,35 |
 | hauteur des effets | `hauteurDesEffets` | 0,012 m au-dessus des pieds |
