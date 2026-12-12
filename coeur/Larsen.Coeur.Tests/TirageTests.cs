@@ -213,7 +213,7 @@ namespace Larsen.Coeur.Tests
         [Test]
         public void SansObjetLibreAuPlancherLePremierTirageNeRendRien()
         {
-            Butin butin = Butin.Lire(ButinTests.TexteMinimal + "objet c : arme commun couches 0\nobjet r : armure rare couches 1\n");
+            Butin butin = Butin.Lire(ButinTests.TexteMinimal + "objet c : arme commun\nobjet r : armure rare\n");
             var equipement = new Equipement(butin);
             equipement.Equiper(butin.Trouver("r")!);
             var tirage = new Tirage(butin, 1);
@@ -516,7 +516,7 @@ namespace Larsen.Coeur.Tests
             // Aucun légendaire dans les objets, mais un poids de 10 : le légendaire ne sort jamais, sa part est 0. La ligne
             // `depart`, qui nomme des légendaires, part avec eux : tout le butin restant est connu.
             string sansLegendaire = string.Join("\n", File.ReadAllLines(CheminDuButinDEssai)
-                .Where(l => !l.Contains(" legendaire couches") && !l.TrimStart().StartsWith(Butin.CleDepart + " ")));
+                .Where(l => !(l.TrimStart().StartsWith(Butin.CleObjet + " ") && l.Contains(" legendaire")) && !l.TrimStart().StartsWith(Butin.CleDepart + " ")));
             Butin butin = Butin.Lire(sansLegendaire);
 
             MesureDuTirage mesure = MesureDuTirage.Mesurer(butin, 1, DixMille);

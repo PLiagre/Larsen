@@ -40,8 +40,6 @@ namespace Larsen.Coeur.Tests
             Butin butin = ButinDEssai();
 
             Assert.That(butin.Emplacements, Is.EqualTo(new[] { "arme", "armure", "talisman" }));
-            Assert.That(butin.CouchesSansObjet, Is.EqualTo(2));
-            Assert.That(butin.MesuresDApercu, Is.EqualTo(2));
             Assert.That(butin.Poids(Rarete.Commun), Is.EqualTo(60));
             Assert.That(butin.Poids(Rarete.Rare), Is.EqualTo(30));
             Assert.That(butin.Poids(Rarete.Legendaire), Is.EqualTo(10));
@@ -65,14 +63,13 @@ namespace Larsen.Coeur.Tests
         }
 
         [Test]
-        public void UnObjetDitSonEmplacementSaRareteSesCouchesEtSonEffet()
+        public void UnObjetDitSonEmplacementSaRareteEtSonEffet()
         {
             Butin butin = ButinDEssai();
 
             Objet marteau = Trouve(butin, "marteau-ampli");
             Assert.That(marteau.Emplacement, Is.EqualTo("arme"));
             Assert.That(marteau.Rarete, Is.EqualTo(Rarete.Rare));
-            Assert.That(marteau.Couches, Is.EqualTo(1));
             Assert.That(marteau.Effet, Is.EqualTo(TypeDEffet.Degats));
             Assert.That(marteau.ValeurDEffet, Is.EqualTo(3));
             Assert.That(marteau.Ligne, Is.GreaterThan(0));
@@ -84,24 +81,10 @@ namespace Larsen.Coeur.Tests
             Assert.That(Trouve(butin, "plastron-de-tole").ValeurDEffet, Is.EqualTo(0.5), "un nombre décimal s'écrit avec un point");
         }
 
-        // Les couches d'essai suivent la rareté (0, 1, 2), mais c'est une donnée de l'objet : un rare peut en rendre deux.
-        [Test]
-        public void LesCouchesSontUneDonneeDeLObjetPasDeSaRarete()
-        {
-            Butin butin = ButinDEssai();
-            foreach (Objet objet in butin.Objets)
-            {
-                Assert.That(objet.Couches, Is.EqualTo((int)objet.Rarete), $"{objet.Nom} : le fichier d'essai rend 0, 1 ou 2 couches selon la rareté");
-            }
-
-            Butin autre = Butin.Lire(TexteMinimal + "objet bizarre : arme rare couches 2\n");
-            Assert.That(autre.Trouver("bizarre")!.Couches, Is.EqualTo(2));
-        }
-
         [Test]
         public void LeFormatAccepteLaMarqueDOrdreLesFinsDeLigneWindowsEtLesCommentaires()
         {
-            string texte = "﻿# en tête\r\n" + TexteMinimal.Replace("\n", "   # un commentaire\r\n") + "\r\n\r\nobjet a : arme commun couches 0 dash 0.25\r\n";
+            string texte = "﻿# en tête\r\n" + TexteMinimal.Replace("\n", "   # un commentaire\r\n") + "\r\n\r\nobjet a : arme commun dash 0.25\r\n";
 
             Butin butin = Butin.Lire(texte);
 
@@ -127,17 +110,18 @@ namespace Larsen.Coeur.Tests
         [Test]
         public void LesReglagesSeDonnentDansLOrdreQuOnVeut()
         {
-            string[] lignes = (TexteMinimal + "objet a : arme commun couches 0\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            string[] lignes = (TexteMinimal + "objet a : arme commun\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
             Butin butin = Butin.Lire(string.Join("\n", lignes.Reverse()));
 
             Assert.That(butin.Objets, Has.Count.EqualTo(1));
-            Assert.That(butin.CouchesSansObjet, Is.EqualTo(2));
+            Assert.That(butin.Emplacements, Is.EqualTo(new[] { "arme", "armure", "talisman" }));
+            Assert.That(butin.Poids(Rarete.Rare), Is.EqualTo(30));
         }
 
         [Test]
         public void SansLigneDepartToutLeButinEstConnuDesLaPremiereRun()
         {
-            Butin butin = Butin.Lire(TexteMinimal + "objet b : armure rare couches 1\nobjet a : arme commun couches 0\n");
+            Butin butin = Butin.Lire(TexteMinimal + "objet b : armure rare\nobjet a : arme commun\n");
 
             Assert.That(butin.Depart, Is.Not.Empty);
             Assert.That(butin.Depart, Is.EqualTo(butin.Objets));
@@ -146,8 +130,6 @@ namespace Larsen.Coeur.Tests
         // Le plus petit texte valide sans objet : les tests y ajoutent les leurs.
         internal const string TexteMinimal =
             "emplacements arme armure talisman\n" +
-            "couches-sans-objet 2\n" +
-            "apercu 2\n" +
             "poids commun 60\n" +
             "poids rare 30\n" +
             "poids legendaire 10\n" +
@@ -313,11 +295,7 @@ namespace Larsen.Coeur.Tests
         public void LeTableauDesReglagesDuButinEstLeFichierDEssai()
         {
             Butin butin = ButinDEssai();
-            var attendu = new Dictionary<string, double>
-            {
-                [Butin.CleCouchesSansObjet] = butin.CouchesSansObjet,
-                [Butin.CleApercu] = butin.MesuresDApercu,
-            };
+            var attendu = new Dictionary<string, double>();
             foreach (Rarete rarete in new[] { Rarete.Commun, Rarete.Rare, Rarete.Legendaire })
             {
                 attendu[Butin.ClePoids + " " + Butin.Nom(rarete)] = butin.Poids(rarete);
@@ -340,12 +318,12 @@ namespace Larsen.Coeur.Tests
         {
             const string regles =
                 "## Le butin\n\n### Les réglages du butin\n\n| réglage | clé | valeur |\n|---|---|---|\n" +
-                "| durée de l'aperçu | `apercu` | 3 mesures |\n| plafond du dash | `plafond dash` | 1,5 m |\n\n### Ses preuves\n\n| a | `b` | 9 |\n";
+                "| poids du rare | `poids rare` | 3 |\n| plafond du dash | `plafond dash` | 1,5 m |\n\n### Ses preuves\n\n| a | `b` | 9 |\n";
 
             Dictionary<string, double> tableau = TableauDesReglages(regles);
 
-            Assert.That(tableau, Is.EquivalentTo(new Dictionary<string, double> { ["apercu"] = 3, ["plafond dash"] = 1.5 }), "le tableau s'arrête à la sous-section suivante");
-            Assert.That(tableau["apercu"], Is.Not.EqualTo(ButinDEssai().MesuresDApercu));
+            Assert.That(tableau, Is.EquivalentTo(new Dictionary<string, double> { ["poids rare"] = 3, ["plafond dash"] = 1.5 }), "le tableau s'arrête à la sous-section suivante");
+            Assert.That(tableau["poids rare"], Is.Not.EqualTo(ButinDEssai().Poids(Rarete.Rare)));
         }
 
         // Rouge d'abord : le fichier d'essai lu sans une seule de ses lignes ou mots `genre` donne les mêmes objets, un à un,
@@ -368,7 +346,6 @@ namespace Larsen.Coeur.Tests
                 Assert.That(s.Nom, Is.EqualTo(a.Nom));
                 Assert.That(s.Emplacement, Is.EqualTo(a.Emplacement), a.Nom);
                 Assert.That(s.Rarete, Is.EqualTo(a.Rarete), a.Nom);
-                Assert.That(s.Couches, Is.EqualTo(a.Couches), a.Nom);
                 Assert.That(s.Effet, Is.EqualTo(a.Effet), a.Nom);
                 Assert.That(s.ValeurDEffet, Is.EqualTo(a.ValeurDEffet), a.Nom);
                 Assert.That(s.Ligne, Is.EqualTo(a.Ligne), a.Nom);

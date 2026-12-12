@@ -176,7 +176,7 @@ namespace Larsen.Coeur.Tests
         }
 
         // Avec un objet gardé qui porte 3 points de dégâts, et deux autres objets qui en portent autant, la somme brute (9)
-        // dépasse le plafond du fichier (5) : l'effet vaut le plafond, et les couches s'arrêtent à celles du morceau.
+        // dépasse le plafond du fichier (5) : l'effet vaut le plafond.
         [Test]
         public void AvecUnObjetGardeChaqueEffetResteSousSonPlafond()
         {

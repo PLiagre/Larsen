@@ -6556,18 +6556,18 @@ bourse vide, les cases aussi sauf celle de l'objet gardé.
 ## Le butin
 
 Le butin pose ce que le héros peut porter : des objets, chacun à son
-emplacement, avec sa rareté, les couches du morceau qu'il rend disponibles et
-au plus un effet plafonné sur un geste. Ce qu'il porte fixe jusqu'où son combo
-peut faire monter le morceau, et change ses gestes. Le code vit dans le cœur, en C# sans Unity
-(`coeur/Larsen.Coeur/Butin.cs`, `GenreDArme.cs`, `Equipement.cs`, `ApercuDesCouches.cs`,
+emplacement, avec sa rareté et au plus un effet plafonné sur un geste. Ce qu'il
+porte change ses gestes, et ne touche pas la musique : les couches du morceau
+suivent l'intensité du combat, pas l'équipement. Le code vit dans le cœur, en C#
+sans Unity (`coeur/Larsen.Coeur/Butin.cs`, `GenreDArme.cs`, `Equipement.cs`,
 `Tirage.cs`, `GenerateurAGraine.cs`, `MesureDuTirage.cs`, `MesureDesArmes.cs`), et tous les chiffres
 dans un fichier d'objets. Le seuil des salles le fait jouer (« Le seuil »,
 `unity/Assets/Larsen/Butin/`) : l'objet que la run donne, posé devant les portes
-de la salle nettoyée, le bouton qui l'équipe, et le morceau qui fait entendre ce qu'il
-ouvre. Les effets sont calculés et bornés par le cœur, et le héros les lit
+de la salle nettoyée et le bouton qui l'équipe. Les effets sont calculés et
+bornés par le cœur, et le héros les lit
 (`unity/Assets/Larsen/Heros/EffetsDuButin.cs`, « Le héros », « Ce que le héros
-porte ») : sur le seuil, on choisit entre un objet qui ouvre une couche et un
-objet qui renforce un geste.
+porte ») : sur le seuil, on choisit entre des objets qui renforcent chacun un
+geste.
 
 ### Le fichier d'objets
 
@@ -6580,25 +6580,21 @@ machine.
 
 ```
 emplacements <nom> …
-couches-sans-objet <n>
-apercu <mesures>
 poids <rareté> <n>
 plafond <effet> <valeur>
 depart <nom> …
 genre <nom> : <donnée> <valeur> …
-objet <nom> : <emplacement> <rareté> couches <n> [<effet> <valeur>] [genre <nom>]
+objet <nom> : <emplacement> <rareté> [<effet> <valeur>] [genre <nom>]
 ```
 
 | ligne | unité | sens |
 |---|---|---|
 | `emplacements` | des noms | les emplacements des objets ; un objet par emplacement |
-| `couches-sans-objet` | couches, un entier ≥ 1 | les couches disponibles quand on ne porte rien |
-| `apercu` | mesures, un entier ≥ 1 | la durée de l'aperçu des couches après un changement d'équipement |
 | `poids` | un entier ≥ 0, une ligne par rareté | le poids de la rareté au tirage |
 | `plafond` | l'unité de l'effet, ≥ 0, une ligne par effet | le plus que la somme de l'effet sur les objets portés peut valoir |
 | `depart` | des noms, une ligne au plus, facultative | les objets connus dès la première run ; sans la ligne, tout le butin est connu |
 | `genre` | une ligne par genre, facultative | un genre d'arme et les sept données de son attaque (« Les genres d'arme ») |
-| `objet` | | un objet : son nom, son emplacement, sa rareté, ses couches (un entier ≥ 0), au plus un effet avec sa valeur (≥ 0), et au plus un genre, avant ou après l'effet |
+| `objet` | | un objet : son nom, son emplacement, sa rareté, au plus un effet avec sa valeur (≥ 0), et au plus un genre, avant ou après l'effet |
 
 Les raretés s'écrivent `commun`, `rare`, `legendaire` ; les effets `degats`,
 `dash`, `ultime`. Un nom (d'objet, d'emplacement, de genre) s'écrit en lettres,
@@ -6606,10 +6602,9 @@ chiffres, tirets et tirets bas.
 
 Le fichier d'essai, `coeur/objets/essai.txt`, sert aux tests et au relevé :
 trois emplacements (`arme`, `armure`, `talisman`) et quinze objets, sept
-communs, cinq rares et trois légendaires, un légendaire par emplacement. Ses
-communs rendent 0 couche, ses rares 1 et ses légendaires 2. Un objet par
-emplacement suffit à dépasser chaque plafond d'effet : 9 points de dégâts, 2 m
-de dash, 4 crans d'ultime. Sa ligne `depart` nomme neuf objets, un commun, un
+communs, cinq rares et trois légendaires, un légendaire par emplacement. Un
+objet par emplacement suffit à dépasser chaque plafond d'effet : 9 points de
+dégâts, 2 m de dash, 4 crans d'ultime. Sa ligne `depart` nomme neuf objets, un commun, un
 rare et un légendaire par emplacement ; les six autres, `tambour-de-poing`,
 `lame-de-cable`, `plastron-de-tole`, `dent-de-loup`, `rune-felee` et
 `os-grave`, sont à rencontrer. La ligne `depart` se juge une fois les objets
@@ -6628,21 +6623,22 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 - un fichier introuvable ; un fichier vide (ni réglage ni objet) ; un fichier
   sans objet ;
 - une clé inconnue, majuscule comprise, ou une ligne sans clé ;
-- un réglage manquant (`emplacements`, `couches-sans-objet`, `apercu`, le poids
+- un réglage manquant (`emplacements`, le poids
   de chaque rareté, le plafond de chaque effet), donné deux fois, sans valeur ou
   avec une valeur de trop ;
 - une ligne `emplacements` vide, un emplacement nommé deux fois ou mal écrit ;
 - un emplacement ou une rareté inconnus ;
 - un nom d'objet en double, mal écrit, absent ou en deux mots ; un objet sans
   « : » ;
-- des couches absentes, sans valeur, négatives, ou qui ne sont pas un entier ;
+- une ligne `couches-sans-objet` ou `apercu`, ou le mot `couches` n'importe où
+  après le « : » d'un objet : le butin ne touche plus la musique, et le refus le
+  dit avec sa ligne ;
 - un effet inconnu, deux effets sur un objet, un effet sans valeur ;
 - une valeur d'effet négative (aucun malus) ou illisible (une virgule, un
   signe plus, un point sans chiffre devant, des lettres) ;
 - un effet ou un plafond `ultime` qui n'est pas un nombre entier de crans ;
 - un poids négatif ou qui n'est pas un entier ; des poids tous nuls ;
 - un plafond d'effet négatif ou illisible ;
-- `couches-sans-objet` ou `apercu` sous 1, ou qui ne sont pas un entier ;
 - une ligne `depart` donnée deux fois (le refus donne la ligne de la première),
   vide (elle ne nomme aucun objet), qui nomme un objet que le fichier ne porte
   pas (inconnu), ou qui nomme deux fois le même objet ;
@@ -6662,18 +6658,17 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 
 `unity/Assets/Larsen/Butin/ObjetsDuJeu.txt` : le fichier que le jeu lit et que
 le build embarque, au même format que le fichier d'essai. Ses réglages sont
-les mêmes : 2 couches sans objet, 2 mesures d'aperçu, des poids de 60 / 30 /
-10, des plafonds de 5 points de dégâts, 1,5 m de dash et 3 crans d'ultime.
+les mêmes : des poids de 60 / 30 / 10, des plafonds de 5 points de dégâts,
+1,5 m de dash et 3 crans d'ultime.
 Trois emplacements, quinze objets : neuf de départ, que nomme sa ligne
 `depart`, et six à rencontrer. Chaque emplacement a cinq objets : deux
 communs, deux rares et un légendaire. Chaque commun porte un effet fort (+4
-points de dégâts, +1 m de dash ou −2 crans d'ultime) et 0 couche ; chaque rare
-un effet faible (+2 points, +0,5 m ou −1 cran) et 1 couche ; chaque légendaire
-2 couches et aucun effet. Chaque effet est porté par deux communs et deux
+points de dégâts, +1 m de dash ou −2 crans d'ultime) ; chaque rare un effet
+faible (+2 points, +0,5 m ou −1 cran) ; chaque légendaire aucun effet. Chaque
+effet est porté par deux communs et deux
 rares ; un emplacement ne porte jamais deux fois le même à la même rareté, et
 chaque objet à rencontrer apporte à son emplacement un effet que ses objets de
-départ n'ont pas. Un rare porté fait
-passer le plafond des couches de 2 à 3. Le fichier ne déclare aucun genre
+départ n'ont pas. Le fichier ne déclare aucun genre
 d'arme, et aucun objet n'en nomme : les cinq armes frappent avec l'attaque de
 `ReglagesDuHeros.asset` (« Le héros », « L'arme portée change l'attaque »).
 Un test garde le tableau des objets égal au fichier.
@@ -6686,23 +6681,23 @@ porté par la lance à bobine et le pic à ressort, la masse par la masse de
 ferraille. Les tests de l'estoc et de la masse se jouent sur lui, et un test
 garde le tableau des genres égal à ce fichier.
 
-| objet | emplacement | rareté | couches | effet | au départ | genre |
-|---|---|---|---|---|---|---|
-| `masse-de-ferraille` | arme | commun | 0 | `degats` 4 | oui | aucun |
-| `pic-a-ressort` | arme | commun | 0 | `dash` 1 | non | aucun |
-| `lance-a-bobine` | arme | rare | 1 | `degats` 2 | oui | aucun |
-| `faux-a-cable` | arme | rare | 1 | `ultime` 1 | non | aucun |
-| `hache-du-grand-ampli` | arme | légendaire | 2 | aucun | oui | aucun |
-| `gilet-de-cuir-brut` | armure | commun | 0 | `dash` 1 | oui | aucun |
-| `cape-de-suie` | armure | commun | 0 | `ultime` 2 | non | aucun |
-| `broigne-a-fusibles` | armure | rare | 1 | `dash` 0,5 | oui | aucun |
-| `peau-a-clous` | armure | rare | 1 | `degats` 2 | non | aucun |
-| `harnois-des-tempetes` | armure | légendaire | 2 | aucun | oui | aucun |
-| `perle-de-verre` | talisman | commun | 0 | `ultime` 2 | oui | aucun |
-| `croc-de-fonte` | talisman | commun | 0 | `degats` 4 | non | aucun |
-| `amulette-a-diode` | talisman | rare | 1 | `ultime` 1 | oui | aucun |
-| `aile-de-tole` | talisman | rare | 1 | `dash` 0,5 | non | aucun |
-| `oeil-du-haut-parleur` | talisman | légendaire | 2 | aucun | oui | aucun |
+| objet | emplacement | rareté | effet | au départ | genre |
+|---|---|---|---|---|---|
+| `masse-de-ferraille` | arme | commun | `degats` 4 | oui | aucun |
+| `pic-a-ressort` | arme | commun | `dash` 1 | non | aucun |
+| `lance-a-bobine` | arme | rare | `degats` 2 | oui | aucun |
+| `faux-a-cable` | arme | rare | `ultime` 1 | non | aucun |
+| `hache-du-grand-ampli` | arme | légendaire | aucun | oui | aucun |
+| `gilet-de-cuir-brut` | armure | commun | `dash` 1 | oui | aucun |
+| `cape-de-suie` | armure | commun | `ultime` 2 | non | aucun |
+| `broigne-a-fusibles` | armure | rare | `dash` 0,5 | oui | aucun |
+| `peau-a-clous` | armure | rare | `degats` 2 | non | aucun |
+| `harnois-des-tempetes` | armure | légendaire | aucun | oui | aucun |
+| `perle-de-verre` | talisman | commun | `ultime` 2 | oui | aucun |
+| `croc-de-fonte` | talisman | commun | `degats` 4 | non | aucun |
+| `amulette-a-diode` | talisman | rare | `ultime` 1 | oui | aucun |
+| `aile-de-tole` | talisman | rare | `dash` 0,5 | non | aucun |
+| `oeil-du-haut-parleur` | talisman | légendaire | aucun | oui | aucun |
 
 Les deux genres du fichier d'objets à genres :
 
@@ -6711,39 +6706,13 @@ Les deux genres du fichier d'objets à genres :
 | `estoc` | 0,04 s | 0,06 s | 0,09 s | 3 m | 12° | 6 points | oui |
 | `masse` | 0,26 s | 0,12 s | 0,38 s | 2,2 m | 80° | 22 points | non |
 
-### Les emplacements, les raretés, les couches
+### Les emplacements et les raretés
 
 - **Les emplacements sont nommés dans le fichier** ; celui d'essai en a trois.
   Un objet par emplacement : **équiper remplace** l'objet de l'emplacement et
   **rend l'ancien** (rien s'il était vide). Un objet d'un autre butin est
   refusé.
 - **Trois raretés** : commun, rare, légendaire.
-- **Chaque objet dit combien de couches il rend disponibles.** C'est une donnée
-  de l'objet, pas de sa rareté : un rare peut en rendre deux.
-
-### Le plafond des couches
-
-Plafond = `couches-sans-objet` + la somme des couches des objets portés, borné
-au nombre de couches du morceau (4). Avec le fichier d'essai : rien porté, 2 ;
-un rare, 3 ; un rare et un légendaire, 4, et pas 5.
-
-Le combo remplit jusqu'à ce plafond, avec ses seuils (0, 4, 10, 18). Le
-plafond change en cours de combo sans toucher sa valeur ni son érosion (« Le
-combo et les couches »).
-
-### L'aperçu
-
-Quand l'équipement change, le morceau joue **toutes les couches du nouveau
-plafond** pendant `apercu` mesures (2, soit 8 temps), à partir du premier
-début de mesure strictement après l'échantillon lu plus la marge, comme toute
-demande au plan des couches. Puis il revient à ce que le combo ouvre, au premier
-échantillon de la mesure qui suit l'aperçu.
-
-- L'aperçu se compte en mesures du morceau, sur l'horloge audio.
-- Un nouveau changement pendant l'aperçu le relance, depuis sa propre mesure.
-- **Le héros tombé garde la première couche**, aperçu ou non : il passe avant.
-  L'aperçu ne s'allonge pas pour autant, ses mesures continuent de passer.
-- Sur une carte qui finit, rien ne se programme après sa dernière mesure.
 
 ### Les effets
 
@@ -7267,8 +7236,6 @@ porte les mêmes réglages.
 
 | réglage | clé | valeur |
 |---|---|---|
-| couches disponibles sans objet | `couches-sans-objet` | 2 couches |
-| durée de l'aperçu | `apercu` | 2 mesures |
 | poids du commun | `poids commun` | 60 |
 | poids du rare | `poids rare` | 30 |
 | poids du légendaire | `poids legendaire` | 10 |

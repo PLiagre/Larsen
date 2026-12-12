@@ -230,7 +230,7 @@ namespace Larsen.Coeur.Tests
         {
             PlanDeRun plan = RunsDEssai.Plan();
             Butin butin = Butin.Lire(ButinTests.TexteMinimal +
-                "objet a : arme rare couches 1\nobjet b : armure rare couches 1\nobjet c : talisman rare couches 1\nobjet d : arme commun couches 0\nobjet e : talisman commun couches 0\ndepart a c d e\n");
+                "objet a : arme rare\nobjet b : armure rare\nobjet c : talisman rare\nobjet d : arme commun\nobjet e : talisman commun\ndepart a c d e\n");
             RecitDeRun recit = JoueurDeRun.Jouer(plan, butin, 1);
             Assert.That(EpreuveDeLaRun.Verifier(plan, butin, recit), Is.Empty, "le récit de départ doit être juste");
             Assert.That(recit.Salles.SelectMany(s => s.Portes).Select(p => p.Recompense), Does.Not.Contain((RecompenseDePorte?)RecompenseDePorte.Objet("armure")));
