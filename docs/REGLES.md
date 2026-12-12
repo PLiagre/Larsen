@@ -1132,7 +1132,7 @@ même si le coup tombe sur un temps.
 - Hors du temps, un geste part quand même, avec son effet entier : les dégâts
   du coup exactement, la même attaque au même pas, le même dash sur toute sa
   distance. Aucun malus, aucune action annulée, retardée ni abrégée.
-- Le dash et la parade sont jugés et signalés (l'anneau, le son), comme
+- Le dash et la parade sont jugés et signalés (l'éclat, le son), comme
   l'attaque. Chacun retient le temps du morceau de sa dernière pression quand
   elle était sur le temps, et -1 sinon. Hors du temps, ils partent quand même,
   avec leur effet entier : toute la distance du dash, toute la durée de la
@@ -1177,8 +1177,8 @@ commentaire). dotnet y écrit dans `bin~` et `obj~`, que Unity ignore.
     sortie, arrondi à l'échantillon, avant d'être jugé contre le seuil.
   - Une pause du jeu (le build se met en pause quand il perd le focus) peut
     arrêter la source pendant que l'horloge audio continue : au retour,
-    l'horloge reprend sur la musique, et l'anneau comme le jugement restent
-    calés sur elle.
+    l'horloge reprend sur la musique, et l'éclat comme le battement affiché de
+    l'anneau, comme le jugement, restent calés sur elle.
   - En jeu normal, l'écart mesuré sur un build sans fenêtre, sur 427 094 images
     en 20 s à 48 kHz, vaut 0. Une fois sur 4 500 environ, il vaut un ou deux
     tampons (256 ou 512 échantillons, soit 5,3 ou 10,7 ms). Le seuil de 30 ms ne
@@ -1213,24 +1213,34 @@ main. À l'écran, une tape s'appelle un « appui ».
 ±`decalageMax`, depuis la valeur en cours ramenée sur un cran : c'est le recours
 de qui n'arrive pas à mesurer, ou joue sans le son.
 
-**Le signal.** Un anneau au sol suit le héros et bat sur chaque temps : sa
-taille grandit de `amplitudeDuBattement` sur le temps, puis revient au repos au
-bout de `dureeDuBattement` d'un temps, selon la phase lue sur l'horloge audio.
-Il bat sur les temps de la musique, sans le décalage calibré, et ne bat pas
-avant le premier échantillon du morceau.
-Un geste sur le temps le fait éclater : il grandit encore de `tailleDeLEclat`
-et blanchit, pendant `dureeDeLEclat` secondes d'horloge audio. Un son de
-réussite joue en même temps (une note et son partiel). Le signal existe sans
-le son : l'anneau suffit. Sa matière (`Rendu/Anneau.mat`, URP Unlit) est d'un
-bleu glacier, jamais la couleur du danger. Un geste hors du temps ne fait ni
-éclat, ni son.
+**Le signal.** Au repos, rien ne se dessine sous le héros : le sol est nu. Le
+temps ne se montre qu'à la réussite. Un geste accepté et jugé sur le temps
+(attaque, dash, parade, spéciale, ultime) allume l'anneau à l'image même de la
+pression : à la taille de l'éclat (1 + `tailleDeLEclat` du rayon, décroissant
+jusqu'à la fin), blanchi (de la couleur de sa matière vers le blanc). Il s'éteint
+au bout de `dureeDeLEclat` secondes d'horloge audio, jamais sur les images. Un
+geste hors du temps ne montre rien et ne sonne pas.
+
+- **Un seul son** : la banque `geste_juste` du Studio (`HabilleurStudio`), une
+  variation par geste juste. L'anneau n'a plus de son à lui, et sans cette banque
+  le geste juste est muet.
+- **Le signal existe sans le son** : l'éclat suffit.
+- **Le battement au sol.** Quand le joueur l'a réglé sur « affiché » (la pause,
+  plus bas), l'anneau se montre toujours et bat comme avant : sa taille grandit de
+  `amplitudeDuBattement` sur le temps, puis revient au repos au bout de
+  `dureeDuBattement` d'un temps, selon la phase lue sur l'horloge audio. Il bat
+  sur les temps de la musique, sans le décalage calibré, et ne bat pas avant le
+  premier échantillon du morceau. L'éclat s'y ajoute : la taille de l'éclat
+  multiplie celle du battement.
+- Sa matière (`Rendu/Anneau.mat`, URP Unlit) est d'un bleu glacier, jamais la
+  couleur du danger.
 
 **La pause.** Start à la manette et Échap au clavier l'ouvrent et la referment.
 Ouverte, elle coupe les entrées du héros et suspend le combat (« Les ennemis »,
-état suspendu), sans arrêter la musique, l'horloge audio ni l'anneau, et sans
-toucher `Time.timeScale`. Le combo ne s'érode pas pendant qu'elle est ouverte, et
-l'intensité ne retombe pas non plus (« Le combo », « L'intensité et les
-couches »). Sa toile passe au-dessus de toutes les autres
+état suspendu), sans arrêter la musique, l'horloge audio ni le battement de
+l'anneau quand il est affiché, et sans toucher `Time.timeScale`. Le combo ne
+s'érode pas pendant qu'elle est ouverte, et l'intensité ne retombe pas non plus
+(« Le combo », « L'intensité et les couches »). Sa toile passe au-dessus de toutes les autres
 (ordre 32767), et le panneau des commandes comme le bandeau de l'arène se
 cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
 
@@ -1256,20 +1266,21 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   (`ReglagesDuButin`, une par emplacement) : la hauteur du panneau ne dépend pas
   de ce que le héros porte. Il se refait à chaque ouverture. Sans équipement
   relié à la pause, il n'y a ni texte ni rangées.
-- **Six lignes** : Reprendre (choisie à l'ouverture, sauf au premier lancement,
+- **Sept lignes** : Reprendre (choisie à l'ouverture, sauf au premier lancement,
   qui s'ouvre sur Retard du son : « Le premier lancement », plus bas), Tolérance du geste,
-  Retard du son, Commandes et règles, Répertoire, Quitter le jeu. Monter et
-  descendre font le tour.
+  Retard du son, Battement au sol, Commandes et règles, Répertoire, Quitter le jeu.
+  Monter et descendre font le tour.
 - **La page « Commandes et règles ».** Valider sa ligne (ou cliquer dessus)
   ouvre sa page à la place du panneau des lignes : à gauche, chaque ligne du
   panneau des commandes (« Les légendes de l'arène »), tirée des liaisons
-  réelles, avec ce que le temps donne au geste ; à droite, les six phrases de
-  règles (l'anneau, la zone, le hors-temps, la Vie, le combo, l'ultime), que le
-  panneau ne porte plus ; en bas, comment revenir, tiré des liaisons. Les lignes
+  réelles, avec ce que le temps donne au geste ; à droite, les cinq phrases de
+  règles (la zone, le hors-temps, la Vie, le combo, l'ultime), que le panneau ne
+  porte plus ; aucune ne parle de l'anneau, que le joueur découvre en jouant ; en
+  bas, comment revenir, tiré des liaisons. Les lignes
   sont les mêmes textes qu'au panneau ; la page est refaite à chaque ouverture :
   une liaison changée s'y lit, et la phrase du combo ne parle ni du morceau ni
   d'aucune couche ; sans les réglages des couches, dont elle tire ses chiffres, la
-  page n'a que cinq phrases. Valider,
+  page n'a que quatre phrases. Valider,
   cliquer, Échap, Start ou le bouton est referment la page sur sa ligne, la
   pause restée ouverte ; la page ouverte, rien d'autre ne compte. Fermer la
   pause referme la page. Chaque texte se réserve ses rangées
@@ -1308,8 +1319,12 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
     gauche et droite, Q et D, croix, stick, clic sur les ◄ ► de la ligne (qui la
     choisit aussi). La molette (un cran par cran reçu) change le retard quand sa
     ligne est choisie ; sinon la tolérance, dont elle choisit la ligne.
+  - Changer le battement au sol, sur sa ligne, avec les mêmes touches : gauche
+    (flèche gauche, Q, croix, stick, clic sur ◄) le cache, droite (flèche
+    droite, D, croix, stick, clic sur ►) l'affiche. La molette ne le change pas.
   - Valider : Entrée (et celle du pavé), Espace, bouton sud, clic sur une ligne
-    (qui la choisit et la valide).
+    (qui la choisit et la valide). Sur la ligne du battement au sol, valider le
+    bascule.
   - Reprendre : Échap, Start, bouton est, ou valider « Reprendre ».
 - **Le stick compte une pression par poussée.** Quand sa direction dominante
   dépasse `seuilDuStick` (0,5 de sa course), la suivante attend qu'il repasse
@@ -1335,8 +1350,19 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   « Le témoin bat avant le son : aller vers + » (plus tard) et « Après le son :
   aller vers − » (plus tôt) ; aucun signe n'y est écrit à la main, il sort du
   calcul du témoin (`EcranDuTemps.EchantillonDuTemoin`).
+- **Le battement au sol.** La ligne vient juste sous « Retard du son ». Elle se
+  nomme « Battement au sol : caché » ou « Battement au sol : affiché », sans
+  phrase dessous : le joueur découvre le temps en jouant. Elle a ses ◄ ► : gauche
+  cache le battement, droite l'affiche (leurs touches, par matériel, sont plus
+  haut), et la flèche du bout atteint prend `couleurDeLaFlecheEteinte`. Valider,
+  ou un clic sur la ligne (qui la choisit et la valide), le bascule. La molette ne
+  le change pas : sur cette ligne, elle change la tolérance et en choisit la
+  ligne, comme ailleurs. Il est caché au départ. Chaque changement s'enregistre
+  dans `temps.json` ; l'anneau le lit à l'image suivante. Un fichier sans cette
+  clé (écrit avant elle) se lit, compte comme lu et vaut « caché ».
 - **Le témoin du temps** montre le temps à l'image : un disque sur la ligne du
-  retard, qui bat comme l'anneau (`amplitudeDuBattement`, `dureeDuBattement`),
+  retard, qui bat comme le battement affiché de l'anneau (`amplitudeDuBattement`,
+  `dureeDuBattement`),
   de `couleurDuTemoinEteint` entre deux temps à `couleurDuChoix` sur le temps.
   Il lit l'horloge audio à l'échantillon joué moins le décalage du joueur : il
   bat à l'instant où le son du temps est entendu quand le décalage est juste.
@@ -1346,8 +1372,9 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   repos). La mesure mesure ce que le joueur entend ; un repère à l'image,
   retardé du décalage en cours, le ferait taper sur l'image et rendrait ce
   décalage au lieu de le mesurer. Finie, refusée ou abandonnée, il rebat. Qui
-  joue sans le son règle le retard à la main. L'anneau du héros, lui, bat
-  toujours sans le décalage.
+  joue sans le son règle le retard à la main. L'anneau du héros, battement
+  affiché, bat lui sans le décalage. Le témoin de la pause, lui, bat toujours,
+  que le battement au sol soit caché ou affiché.
 - **Les plages.** La phrase de chaque réglage dit d'où à où il va et sa valeur
   de départ, lues des réglages. Une flèche arrivée au bout de sa plage prend
   `couleurDeLaFlecheEteinte`.
@@ -1378,9 +1405,10 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   échoue. La toile suit la hauteur de l'écran (une unité vaut un pixel à 1080
   de haut) : le panneau et son texte tiennent en entier de 1280 × 720 à
   1920 × 1080.
-- Les choix s'enregistrent dans `temps.json`, sous le dossier de données du
-  joueur (`Application.persistentDataPath`). Un fichier abîmé rend les valeurs
-  de départ ; une valeur hors des bornes y est ramenée.
+- Les choix s'enregistrent dans `temps.json` (la tolérance, le retard du son et
+  le battement au sol), sous le dossier de données du joueur
+  (`Application.persistentDataPath`). Un fichier abîmé rend les valeurs de
+  départ ; une valeur hors des bornes y est ramenée.
 
 ### Le premier lancement
 
@@ -1390,10 +1418,13 @@ du retard du son, puis ne le montre plus : le réglage reste dans la pause.
 - **Sans `temps.json` lisible, la pause s'ouvre à la première image**, sur sa
   ligne Retard du son. C'est la même pause, avec le même texte : rien n'est
   ajouté à l'écran. Elle coupe les entrées du héros et suspend le combat, comme
-  toute pause. Un fichier abîmé (vide, illisible) compte comme un fichier absent.
+  toute pause. Un fichier abîmé (vide, illisible) compte comme un fichier
+  absent. Un fichier écrit avant le battement au sol (sans sa clé) compte comme
+  lu : le jeu s'ouvre sur l'arène, et le battement y est caché.
 - **Reprendre l'enregistre.** Reprendre cette pause (Start, Échap, le bouton
   est, ou valider « Reprendre »), mesure faite ou non, enregistre les valeurs en
-  cours : le fichier existe, et le jeu ne s'ouvre plus jamais sur la pause. Une
+  cours (le battement au sol compris, caché ou affiché s'il a été réglé là) : le
+  fichier existe, et le jeu ne s'ouvre plus jamais sur la pause. Une
   mesure finie s'enregistre déjà d'elle-même ; une mesure interrompue par la
   reprise ne change rien, et ce sont les valeurs d'avant elle qui s'enregistrent.
 - **Quitter n'enregistre rien.** Quitter le jeu depuis cette pause, ou le fermer
@@ -1527,11 +1558,24 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     de 90 ms), donnent 7 traces « sur le temps » à 15 points et 13 « hors du temps »
     à 10 points, et la charge de l'ultime gagne un cran par trace « sur le temps »
     et aucun sinon ; le test échoue si toutes les traces disent la même chose ;
-  - `AnneauDuTempsTests` couvre le signal ;
+  - `AnneauDuTempsTests` : battement caché (le départ), aucun rendu n'est allumé
+    sur 600 temps sans geste, et le même contrôle sur un battement affiché les voit
+    allumés (il sait échouer) ; vingt gestes hors du temps ne montrent rien ;
+    un geste sur le temps allume l'anneau à l'image de la pression, à la taille de
+    l'éclat et blanchi ; il s'éteint après `dureeDeLEclat` d'horloge audio, et pas
+    parce que les images passent (un rendu laissé allumé est vu) ; avec le
+    catalogue livré, une attaque sur le temps fait partir un seul son, de la
+    banque `geste_juste`, et aucun hors du temps ; l'anneau n'a pas de source
+    audio ; sans morceau qui joue, il reste éteint ; battement affiché :
+    l'amplitude et la durée des réglages sur l'horloge audio, rien avant le
+    premier échantillon, aucun décalage calibré, et l'éclat qui s'ajoute au
+    battement ; l'anneau suit le héros, a le maillage et la matière des
+    réglages, froide et jamais rouge ;
   - `EntreesDuTempsTests` : les liaisons, Entrée qui valide comme Espace, une
     poussée du stick = une pression, le seuil de la donnée, la molette, la
     description qui suit une liaison changée ;
-  - `EcranDuTempsTests` : les six lignes (« Répertoire » juste avant « Quitter le
+  - `EcranDuTempsTests` : les sept lignes (« Battement au sol » entre « Retard du
+    son » et « Commandes et règles », « Répertoire » juste avant « Quitter le
     jeu » et juste après « Commandes et règles », le tour dans les deux sens),
     la tolérance dans ses bornes, la
     molette et ◄ ►, le clic, le calibrage, quitter et sa confirmation, les
@@ -1541,7 +1585,13 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     phrase de la mesure qui nomme ses touches et suit une liaison changée ; le
     refus qui porte la dispersion mesurée et celle de la donnée, la réussite
     sa valeur ; les plages affichées qui suivent les réglages, la flèche
-    éteinte à sa borne, aux deux bornes de chaque réglage ; le pointeur qui
+    éteinte à sa borne, aux deux bornes de chaque réglage ; la ligne du battement
+    au sol : « caché » au départ et dit dans son nom, sans phrase, droite et gauche
+    l'affichent et le cachent et l'enregistrent, valider le bascule sans fermer
+    la pause ni changer de ligne, un clic sur ► ou ◄ le règle et choisit la
+    ligne, un clic sur la ligne le bascule, la molette ne le change pas (elle
+    change la tolérance et en choisit la ligne), et gauche et droite hors d'une
+    ligne de réglage ne le changent pas ; le pointeur qui
     bouge sur une ligne la choisit, valider agit sur elle seule, un pointeur
     immobile ne choisit rien, une mesure en cours survit au pointeur qui passe
     sur une autre ligne, une seule ligne désignée ; la phrase du combat
@@ -1556,12 +1606,13 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     tailles, au pire des noms ; combat suspendu 60 s d'horloge audio, le délai dit à
     l'ouverture est le nombre de marques allumées à la reprise ; la page « Commandes et règles », qui
     s'ouvre et se referme, porte à gauche les lignes du panneau (les mêmes textes) et
-    à droite exactement les six phrases de règles, dans l'ordre et avec leurs rangées
-    (une phrase retirée de la liste est vue ; sans couches, cinq phrases ; une liaison
+    à droite exactement les cinq phrases de règles, dans l'ordre et avec leurs rangées
+    (une phrase retirée de la liste est vue ; sans couches, quatre phrases ; une liaison
     changée change la ligne), la phrase du combo, qui ne nomme aucune couche et reste la
     même à chaque ouverture, sans objet, avec un rare porté ou l'équipement vidé, sans que
     la page bouge d'un pixel, une rangée de trop vue comme
-    un blanc, et dont les textes tiennent aux quatre
+    un blanc (la preuve se fait sur la phrase de la vie), et dont les textes
+    tiennent aux quatre
     tailles d'écran (une page trop étroite est vue fautive) ; la hauteur du panneau et la place
     des lignes, les mêmes au repos, pendant la mesure, après un refus, après
     une réussite et pendant la confirmation ; le témoin, allumé sur le temps,
@@ -1578,7 +1629,13 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     réglé à la main (Q et D ; ◄ ►, molette ; croix, stick), au clavier sans
     flèche, à la souris et à la manette, chaque pression traversant les
     liaisons, la première abandonnant une mesure en cours, le fichier relu au
-    bon nombre de crans ; la page « Commandes et règles » ouverte et refermée
+    bon nombre de crans ; le battement au sol, caché au départ : au clavier (D
+    l'affiche, Q le cache, Entrée et Espace le basculent), à la souris (► l'affiche,
+    ◄ le cache, un clic sur la ligne le bascule, la molette change la tolérance et
+    pas lui) et à la manette (la croix et le stick l'affichent et le cachent, le
+    bouton du bas le bascule), chaque changement enregistré et le fichier relu au
+    même état, la pause refermée et les entrées du héros rendues ; la page
+    « Commandes et règles » ouverte et refermée
     à chaque matériel (la manette y monte de trois lignes depuis « Reprendre ») ;
     une liaison retirée fait échouer son matériel ;
   - `PageDuRepertoireTests`, sur la scène de la run en essai, avec un fichier du
@@ -1617,12 +1674,21 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     jeu s'ouvre sur l'arène ; un fichier abîmé rouvre la pause une fois (le journal
     le dit), puis il est réécrit ; une mesure réussie puis reprise garde le
     décalage mesuré, une mesure interrompue par la reprise enregistre les valeurs
-    de départ ; quitter, puis la fermeture qui suit, n'écrit rien ; une pause
-    ouverte à la main et reprise n'écrit rien. `PreferencesDuTempsTests` : seul un
-    fichier trouvé et lu est dit lu, jamais un fichier absent, abîmé, ou juste
-    enregistré.
-- La capture `-larsenScenario geste-sur-le-temps` photographie l'anneau éclaté
-  sous le héros qui frappe pile sur un temps, puis la pause, calibrage en
+    de départ ; la reprise enregistre le battement au sol (caché, ou affiché s'il
+    a été réglé pendant cette pause) ; un fichier sans la clé du battement ouvre
+    sur l'arène, battement caché, et compte comme lu ; quitter, puis la fermeture
+    qui suit, n'écrit rien ; une pause ouverte à la main et reprise n'écrit rien.
+  - `PreferencesDuTempsTests` : seul un fichier trouvé et lu est dit lu, jamais un
+    fichier absent, abîmé, ou juste enregistré ; le battement au sol est caché au
+    départ, affiché il s'enregistre et se relit, et caché de nouveau aussi ; un
+    fichier sans la clé du battement se lit (compté lu, ses autres valeurs
+    gardées) et y vaut « caché ».
+- La capture `-larsenScenario geste-sur-le-temps`, regardée à l'œil :
+  « 1-sol-nu », le héros face au mannequin, l'horloge figée pile sur un temps, le
+  sol nu sous lui (le scénario échoue si l'anneau se dessine) ; « 2-eclat », le
+  coup pile sur le temps, l'éclat blanc à ses pieds et « 15 » sur le mannequin
+  (le scénario échoue si l'anneau n'est pas allumé à la taille de l'éclat ou si
+  le coup ne porte pas son bonus) ; « 3-reglages », la pause, calibrage en
   cours.
 - La capture `-larsenScenario pause`, regardée à l'œil : la pause ouverte sur
   une annonce (la zone disparaît), le combo monté à 3 et dit dans la phrase du
@@ -1630,9 +1696,10 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   la mesure en cours, ses touches nommées et
   le témoin au repos, l'horloge pourtant sur un temps ; la mesure refusée, ses chiffres et la voie à
   la main ; la page « Commandes et règles » à la place des lignes (une ligne par
-  commande, une phrase par règle, le titre, le retour) ; la confirmation de
+  commande, les cinq phrases de règles, le titre, le retour) ; la confirmation de
   quitter ; le retard réglé à la main, le témoin retardé d'autant, une ligne
-  survolée, et la phrase du retard qui dit dans quel sens le régler.
+  survolée, et la phrase du retard qui dit dans quel sens le régler ; la ligne
+  « Battement au sol » passée sur « affiché ».
 
 ## L'affichage, la manette et l'écran du Deck
 
@@ -1719,7 +1786,7 @@ Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
   la mort et la fin tiennent dans l'écran, lignes comprises, et aussi avec la
   rangée des objets gardés au pire (trois objets aux noms les plus longs, chacun
   sur sa ligne, le répertoire et la ligne des touches du choix), et la pause
-  aussi, panneau (ses six lignes) et page des commandes, avec et sans l'équipement
+  aussi, panneau (ses sept lignes) et page des commandes, avec et sans l'équipement
   (la page du répertoire a sa preuve dans `PageDuRepertoireTests`). Une carte posée sur la Vie,
   une liste vide, une rangée sur un panneau trop étroit, un cadre hors du choix
   et un nom trop long sont vus.
@@ -1822,7 +1889,7 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   touche, et approche au même pas : posé à portée de frappe, il s'éveille et
   décide dans le même pas. Éveillé, il ne se rendort pas, même après sa chute
   et son retour. La
-  musique, l'anneau, le jugement, le combo et son érosion jouent normalement
+  musique, l'éclat de l'anneau, le jugement, le combo et son érosion jouent normalement
   pendant qu'il attend : le joueur lit, puis essaie ses gestes sur le
   mannequin, et décide du moment où le combat commence en allant à l'ennemi.
 - **Approche.** Il marche droit sur le héros, à sa vitesse, jusqu'à la portée de
@@ -5053,8 +5120,8 @@ sont joués par le passage du PC.
 - La capture `-larsenScenario morceau-depose`, deux photos :
   - « 1-releves » : le relevé de l'essai, « accepté », et celui de sa copie
     sans `voix.wav`, « refusé : la piste « voix » est absente », côte à côte ;
-  - « 2-anneau-sur-l-essai » : l'arène joue l'essai en mémoire, et l'anneau bat
-    sur ses temps sous la ligne « l'arène joue le morceau d'essai : 100
+  - « 2-anneau-sur-l-essai » : l'arène joue l'essai en mémoire, et l'anneau,
+    battement affiché, bat sur ses temps sous la ligne « l'arène joue le morceau d'essai : 100
     battements par minute, temps n ».
 
 **Ce que le propriétaire essaie manette en main, le jour du dépôt.**
@@ -5749,11 +5816,10 @@ marcher, frapper, dasher, parer, la spéciale, l'ultime, équiper (l'objet du se
 « Le butin »), puis la pause en dernier. Ses lignes se tirent des liaisons ; ses
 règles, non : elles se disent à la pause.
 
-**Ce que dit la pause.** Les six phrases de règles sont à droite de la page
+**Ce que dit la pause.** Les cinq phrases de règles sont à droite de la page
 « Commandes et règles » de la pause (« Le jugement du temps »), refaites à chaque
 ouverture :
 
-- l'anneau sous le héros bat sur le temps ;
 - la zone qui se remplit sous l'ennemi annonce son coup, qui tombe quand elle est
   pleine ;
 - hors du temps, rien n'est perdu ;
@@ -5771,15 +5837,15 @@ ouverture :
   éteints, −1 par temps. » La phrase ne parle ni du morceau ni d'aucune couche : le
   combo n'en ouvre pas, et ce que le héros porte ne la change pas, ni sa hauteur.
   Chaque chiffre se lit dans `ReglagesDesCouches` : elle change avec eux, et la page
-  ne la porte pas sans ces réglages (cinq phrases) ;
+  ne la porte pas sans ces réglages (quatre phrases) ;
 - l'ultime : chaque geste sur le temps ajoute `chargeParGesteJuste` à sa jauge ;
   pleine (`chargeMaximaleDeLUltime`), il peut partir, et elle se vide. Ses chiffres
   se lisent dans les réglages du héros.
 
 **Où il s'arrête.** Sans ses phrases, le panneau fait 312 pixels de haut depuis le
 bas de l'écran avec les réglages livrés (16 de marge, 20 de rembourrage, 13 rangées
-de 18 pour ses huit lignes, 7 espaces de 6), au lieu de 582 avec elles : son
-rectangle ne coupe ni les cases de l'équipement, ni la rangée du combo, ni les
+de 18 pour ses huit lignes, 7 espaces de 6) ; avec ses cinq phrases, il en ferait 558.
+Son rectangle ne coupe ni les cases de l'équipement, ni la rangée du combo, ni les
 jauges de la Vie et de l'Ultime, aux quatre tailles d'écran (1280 × 720, 1600 × 900,
 1920 × 1080 et 1280 × 800). Sur un écran de 720 de haut, il s'arrête sous les trois
 cases, qui se voient avant le cercle.
@@ -5956,8 +6022,9 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     donne, de même frapper (avec le bonus des réglages) et dasher ; la marche dit
     ZQSD avec un AZERTY simulé et WASD avec un QWERTY ; équiper nomme le bouton de
     droite et F, sans rien du temps, et ses touches courtes « B | F » suivent une
-    liaison changée ; les phrases de règles (l'anneau, la zone, le hors-temps, la
-    vie) sont écrites, la phrase de la vie dit que chaque coup éteint des carrés (et
+    liaison changée ; les phrases de règles (la zone, le hors-temps, la vie) sont
+    écrites ; aucune des cinq phrases de la page ne dit « anneau » (le contrôle voit
+    l'ancienne phrase, en capitales aussi) ; la phrase de la vie dit que chaque coup éteint des carrés (et
     jamais « un carré » tant qu'un dégât livré diffère de 1 : le contrôle échoue sur
     l'ancienne phrase et sur une liste vide), le dernier coup et la
     relance, la phrase du combo dit les chiffres des réglages des couches, change
@@ -5965,13 +6032,13 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     les seuils (réglés plus haut, ou plus nombreux) et échoue sans ces réglages, la
     phrase de l'ultime suit la charge du réglage ;
   - `PanneauDesCommandesTests` : la toile, fabriquée une fois, sous celle de la pause,
-    sans entrée ; un texte par ligne et aucun autre (aucune des six phrases de règles
+    sans entrée ; un texte par ligne et aucun autre (aucune des cinq phrases de règles
     n'y est) ; un fond opaque ; le rectangle égal
     à la formule des réglages, qui ne compte que les lignes ; chaque texte tient dans
     sa hauteur (un panneau trop étroit est vu fautif) et n'y laisse aucune rangée vide
     (des rangées de trop sont vues) ; sans ses phrases, le haut du panneau est sous les
-    cases à 720 de haut, et avec leurs six phrases ajoutées à sa hauteur il les
-    couvrirait ; le panneau se cache tant qu'un écran a pris la main, rappel
+    cases à 720 de haut, et un panneau rallongé jusque dans les cases est vu
+    fautif ; le panneau se cache tant qu'un écran a pris la main, rappel
     compris ; ce qui se voit se décide en une fonction pure (écran ouvert : rien ;
     combat : la toile et le rappel ; sinon la toile et le panneau) ; le rappel dit
     « Pause, commandes et règles : Start | Échap » tiré de la ligne de la pause, n'est
@@ -8914,7 +8981,7 @@ code fait quand le fichier de run a deux lieux.
   morceau (« Le changement de morceau ») : `delaiDuDepart` plus loin, sur une
   horloge neuve, le combo gardé, rien de jugé avant son premier échantillon. **Aux
   Orgues, tout ce qui se compte en temps** (vagues, annonces, répit, battement,
-  anneau, érosion du combo) **se lit sur leur morceau**, à 100 battements par
+  battement de l'anneau affiché, érosion du combo) **se lit sur leur morceau**, à 100 battements par
   minute. Après le boss, le morceau revient à celui du lieu
   (`RevenirAuMorceauDuLieu`) ; pendant le combat du boss, il n'est pas touché. Au
   lancement, le lieu enregistré est là dès la première note : son morceau est le
