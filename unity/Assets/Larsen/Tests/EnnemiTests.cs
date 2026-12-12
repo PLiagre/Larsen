@@ -362,6 +362,91 @@ namespace Larsen.Tests
             Assert.That(pas.Deplacement.x, Is.GreaterThan(0), "revenu de sa chute, l'ennemi attend de nouveau");
         }
 
+        // Rouge d'abord : le pillard livré sort de la neige. Entré au milieu du temps 4, sa marque court jusqu'au temps
+        // 4 + `tempsDeLaMarque`, puis il sort jusqu'au temps suivant de `tempsDeLaSortie`. Tout ce temps, le héros à sa
+        // portée comme loin, il ne marche pas, ne décide aucune attaque, n'a pas de zone et ne perd rien sous un coup ; il
+        // approche au pas qui suit la fin de sa sortie.
+        [Test]
+        public void SortantDeLaNeigeLEnnemiNeMarcheNiNeDecideNiNEstToucheEtApprocheEnsuite()
+        {
+            Assert.That(r.tempsDeLaMarque, Is.GreaterThan(0), "le pillard livré n'a pas de marque : le test ne prouve rien");
+            Assert.That(r.tempsDeLaSortie, Is.GreaterThan(0), "le pillard livré n'a pas de sortie : le test ne prouve rien");
+            var h = HorlogeDEssai();
+            var ennemi = new Ennemi(r);
+            long entree = 4;
+            double debut = entree + r.tempsDeLaMarque;
+            double fin = debut + r.tempsDeLaSortie;
+            var aPortee = Vector2.right * (r.porteeDeDeclenchement / 2);
+            var loin = Vector2.right * (r.porteeDEveil * 3);
+
+            ennemi.SortirDeLaNeige(h, Echantillons(h, entree + 0.4));
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Sortie), "l'ennemi entré ne sort pas de la neige");
+            Assert.That(ennemi.Eveille, Is.True, "l'ennemi qui sort de la neige attend encore");
+            Assert.That(ennemi.EnMarque, Is.True, "sa marque ne se voit pas à son entrée");
+            Assert.That(ennemi.PartDeLaSortie, Is.EqualTo(0));
+
+            // Un relevé tous les vingtièmes de temps, du temps 4,45 à la fin de la sortie exclue ; le héros tour à tour à
+            // portée et loin.
+            var instants = new List<double>();
+            for (int k = (int)(entree * 20) + 9; k < fin * 20; k++) instants.Add(k / 20.0);
+            Assert.That(instants.Any(t => t < debut) && instants.Any(t => t >= debut), Is.True, "le relevé ne couvre pas la marque et la sortie");
+            for (int i = 0; i < instants.Count; i++)
+            {
+                double t = instants[i];
+                var pas = ennemi.Avancer(0.05f, Vector2.zero, i % 2 == 0 ? aPortee : loin, h, Echantillons(h, t), RETARD_S);
+                string quand = "au temps " + t.ToString("0.00");
+                Assert.That(pas.Deplacement, Is.EqualTo(Vector2.zero), quand + " : l'ennemi marche pendant sa sortie");
+                Assert.That(pas.Frappe, Is.False, quand + " : l'ennemi frappe pendant sa sortie");
+                Assert.That(ennemi.AttaquesLancees, Is.EqualTo(0), quand + " : l'ennemi décide une attaque pendant sa sortie");
+                Assert.That(ennemi.ZoneVisible, Is.False, quand + " : l'ennemi a une zone pendant sa sortie");
+                Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Sortie), quand);
+                Assert.That(ennemi.EnMarque, Is.EqualTo(t < debut), quand + " : la marque ne finit pas sur le temps de la grille");
+                if (t >= debut) Assert.That(ennemi.PartDeLaSortie, Is.EqualTo((float)((t - debut) / (fin - debut))).Within(1e-3), quand + " : la part de la sortie ne suit pas l'horloge audio");
+                Assert.That(ennemi.Encaisser(r.pointsDeVie, h, Echantillons(h, t), ForceDuCoup.CoupFort, Vector2.right), Is.False, quand + " : l'ennemi tombe pendant sa sortie");
+                Assert.That(ennemi.PointsDeVie, Is.EqualTo(r.pointsDeVie), quand + " : l'ennemi perd de la vie pendant sa sortie");
+                Assert.That(ennemi.Repousse, Is.False, quand + " : un coup le déplace pendant sa sortie");
+            }
+
+            var auBout = ennemi.Avancer(0.05f, Vector2.zero, loin, h, Echantillons(h, fin), RETARD_S);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Approche), "sa sortie ne finit pas sur son temps");
+            Assert.That(auBout.Deplacement, Is.EqualTo(Vector2.zero), "il marche au pas même où sa sortie finit");
+            Assert.That(ennemi.PartDeLaSortie, Is.EqualTo(1));
+            var ensuite = ennemi.Avancer(0.1f, Vector2.zero, loin, h, Echantillons(h, fin + 0.1), RETARD_S);
+            Assert.That(ensuite.Deplacement.x, Is.GreaterThan(0), "sorti de la neige, il n'approche pas");
+        }
+
+        // La pause n'arrête pas la sortie, lue sur l'horloge audio comme une récupération.
+        [Test]
+        public void LaPauseNArretePasLaSortieDeLaNeige()
+        {
+            var h = HorlogeDEssai();
+            var ennemi = new Ennemi(r);
+            ennemi.SortirDeLaNeige(h, Echantillons(h, 4.4));
+            double fin = 4 + r.tempsDeLaMarque + r.tempsDeLaSortie;
+            ennemi.Avancer(0.01f, Vector2.zero, Vector2.right, h, Echantillons(h, fin - 0.1), RETARD_S, true);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Sortie));
+            ennemi.Avancer(0.01f, Vector2.zero, Vector2.right, h, Echantillons(h, fin + 0.01), RETARD_S, true);
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Approche), "la pause arrête la sortie de la neige");
+        }
+
+        // Un type sans marque, ou sans morceau qui joue, s'éveille tout de suite, comme avant.
+        [Test]
+        public void SansMarqueOuSansMorceauLEnnemiSEveilleToutDeSuite()
+        {
+            var h = HorlogeDEssai();
+            var sansMorceau = new Ennemi(r);
+            sansMorceau.SortirDeLaNeige(null, 0);
+            Assert.That(sansMorceau.Etat, Is.EqualTo(EtatDeLEnnemi.Approche), "sans morceau, l'ennemi reste dans la neige");
+
+            r.tempsDeLaMarque = 0;
+            r.tempsDeLaSortie = 0;
+            var sansMarque = new Ennemi(r);
+            sansMarque.SortirDeLaNeige(h, Echantillons(h, 4.4));
+            Assert.That(sansMarque.Etat, Is.EqualTo(EtatDeLEnnemi.Approche), "un type sans marque sort de la neige");
+            var pas = sansMarque.Avancer(0.1f, Vector2.zero, Vector2.right * (r.porteeDEveil * 3), h, Echantillons(h, 4.5), RETARD_S);
+            Assert.That(pas.Deplacement.x, Is.GreaterThan(0), "un type sans marque n'approche pas tout de suite");
+        }
+
         // Une horloge posée à l'échantillon voulu, à 48 kHz et 120 battements par minute : 24 000 échantillons par temps.
         static Horloge HorlogeDEssai() => new Horloge(CarteDesTemps.ATempoConstant(TEMPO, 0), 48000);
 

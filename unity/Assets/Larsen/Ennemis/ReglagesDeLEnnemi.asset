@@ -15,6 +15,9 @@ MonoBehaviour:
   type: contact
   nomALEcran: le pillard
   porteeDEveil: 4
+  tempsDeLaMarque: 1
+  tempsDeLaSortie: 1
+  rayonDeLaMarque: 1.2
   vitesseDApproche: 5.5
   porteeDeDeclenchement: 2.5
   tempsDAnnonce: 1

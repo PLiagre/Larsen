@@ -212,7 +212,8 @@ namespace Larsen.Tests
         }
 
         // Une run de deux salles qui jouent la même salle d'une vague, sur l'horloge audio posée par le test.
-        const string SALLE_DE_LA_RUN = "vague apres 2 : contact@nord-est\n";
+        // Une vague d'un seul tireur, qui se touche dès son entrée : il ne sort pas de la neige.
+        const string SALLE_DE_LA_RUN = "vague apres 2 : tireur@nord-est\n";
         const string RUN_DE_DEUX_SALLES = "serie 2 : premiere seconde\ngain salle 10\ngain cuivre 30\nprix commun 20\nprix rare 45\nprix legendaire 90\n";
         const int TEMPS_DE_L_ENTREE = 8;
         const double PAS = 0.25;

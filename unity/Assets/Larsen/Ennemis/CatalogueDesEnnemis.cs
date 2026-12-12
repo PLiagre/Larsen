@@ -15,7 +15,9 @@ namespace Larsen
     //     jamais bouger le corps. Un ennemi reçoit les corps à squelette (`corpsDesEnnemis`) et les réglages des modèles :
     //     le type qui a un corps le mène, les autres posent leur habit.
     //   - `Fautes` dit ce qui manque au catalogue : un type sans nom, deux types du même nom, un motif faux, un corps sans
-    //     mesure, une silhouette vide, une matière absente, un boss absent ou incomplet.
+    //     mesure, une silhouette vide, une matière absente, un boss absent ou incomplet, une sortie de la neige incomplète
+    //     ou sans la matière de sa marque, une marque à la matière du danger.
+    //   - Un ennemi fabriqué reçoit la matière de la marque (`matiereDeLaMarque`), froide : celle de sa sortie de la neige.
     //   - Les boss sont des types du catalogue, à part des autres : le premier (`boss`), puis un par lieu de plus
     //     (`autresBoss`). Une salle ne les demande jamais, et `Noms` ne les dit pas. Aucun type n'est porté deux fois, ni
     //     par un ennemi, ni par un autre boss. `FabriquerLeBoss` pose le corps et la silhouette d'un boss, à la matière du
@@ -33,6 +35,8 @@ namespace Larsen
         public Material matiereDuCorps;
         [Tooltip("la matière du danger : la seule couleur des attaques ennemies")]
         public Material matiereDuDanger;
+        [Tooltip("la matière de la marque au sol d'un ennemi qui sort de la neige : froide, jamais celle du danger")]
+        public Material matiereDeLaMarque;
         [Tooltip("les corps à squelette des types qui en mènent un ; un type sans corps garde son habit")]
         public CorpsDesEnnemis corpsDesEnnemis;
         [Tooltip("les réglages des modèles : les fondus des ennemis sur leur squelette")]
@@ -117,7 +121,13 @@ namespace Larsen
                 bool disque = r.formeDeLaZone == FormeDeLaZone.Disque;
                 if (disque && !(r.rayonDeLaZone > 0)) fautes.Add(nom + " : sa zone en disque n'a pas de rayon");
                 if (!disque && (!(r.longueurDeLaZone > 0) || !(r.largeurDeLaZone > 0))) fautes.Add(nom + " : sa zone en couloir n'a pas de longueur ou de largeur");
+                if (r.tempsDeLaMarque > 0 || r.tempsDeLaSortie > 0)
+                {
+                    if (r.tempsDeLaMarque < 1 || r.tempsDeLaSortie < 1 || !(r.rayonDeLaMarque > 0)) fautes.Add(nom + " : sa sortie de la neige n'a pas sa marque, sa sortie et le rayon de sa marque");
+                    if (matiereDeLaMarque == null) fautes.Add(nom + " : il sort de la neige et la matière de la marque manque");
+                }
             }
+            if (matiereDeLaMarque != null && matiereDeLaMarque == matiereDuDanger) fautes.Add("la matière de la marque est celle du danger");
             return fautes;
         }
 
@@ -149,6 +159,7 @@ namespace Larsen
 
             var controle = objet.AddComponent<ControleDeLEnnemi>();
             controle.reglages = reglages;
+            controle.matiereDeLaMarque = matiereDeLaMarque;
             var gestes = objet.AddComponent<GestesDeLEnnemi>();
             gestes.corps = corpsDesEnnemis;
             gestes.modeles = modeles;

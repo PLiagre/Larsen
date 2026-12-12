@@ -1889,6 +1889,25 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   musique, l'éclat de l'anneau, le jugement, le combo et son érosion jouent normalement
   pendant qu'il attend : le joueur lit, puis essaie ses gestes sur le
   mannequin, et décide du moment où le combat commence en allant à l'ennemi.
+- **La sortie de la neige.** Un type qui a une marque (`tempsDeLaMarque`,
+  `tempsDeLaSortie` et `rayonDeLaMarque` réglés : le pillard seul) sort de la
+  neige quand une salle le fait entrer, que sa vague parte par ses temps ou par
+  les ennemis restants. Du temps de l'horloge audio où il entre jusqu'à
+  `tempsDeLaMarque` temps plus loin, seule sa marque se voit : un disque plat de
+  `rayonDeLaMarque`, au sol sous sa place, dans la matière froide de l'anneau
+  (`matiereDeLaMarque` du catalogue), jamais la couleur du danger ; son corps
+  est caché. Puis, pendant `tempsDeLaSortie` temps, son corps monte du sol, sa
+  racine allant d'une hauteur de corps sous sa place jusqu'à elle, et la marque
+  s'efface à la fin. Les deux bornes sont des temps de l'horloge audio. Tout ce
+  temps, il est éveillé mais ne marche pas, ne décide aucune attaque, n'a pas
+  de zone, ne se laisse pas toucher (le coup du héros, le renvoi, le coup fort
+  ne lui font rien) et son corps n'arrête personne ; il a son repère au bord de
+  l'écran comme un ennemi debout. La pause n'arrête pas sa sortie, lue sur
+  l'horloge audio comme une récupération. Sortie finie, il est à sa place et
+  approche au pas qui suit. À 120 battements par minute, le pillard est dehors
+  1 s après son entrée. Un type sans marque, ou un ennemi entré sans morceau qui
+  joue, s'éveille tout de suite, comme avant. Le corps d'essai du pillard ne fait
+  aucun geste propre en sortant : il monte au repos.
 - **Approche.** Il marche droit sur le héros, à sa vitesse, jusqu'à la portée de
   déclenchement (de centre à centre), sans la dépasser.
 - **Annonce.** À portée, il décide son attaque, au pas même qui l'y amène :
@@ -2092,6 +2111,9 @@ durée et le volume de la note).
 | réglage | champ | contact | tireur | lourd | rôdeur | mortier |
 |---|---|---|---|---|---|---|
 | portée d'éveil | `porteeDEveil` | 4 m | 4 m | 4 m | 4 m | 4 m |
+| marque au sol avant la sortie | `tempsDeLaMarque` | 1 temps | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| sortie du sol | `tempsDeLaSortie` | 1 temps | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| rayon de la marque | `rayonDeLaMarque` | 1,2 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
 | vitesse d'approche | `vitesseDApproche` | 5,5 m/s | 2,5 m/s | 1,8 m/s | 5 m/s | 2 m/s |
 | portée de déclenchement | `porteeDeDeclenchement` | 2,5 m | 9 m | 3 m | 2 m | 8 m |
 | durée de l'annonce | `tempsDAnnonce` | 1 temps | 2 temps | 4 temps | 1 temps | 3 temps |
@@ -2174,6 +2196,14 @@ PC :
   passé sous la portée l'éveille, et il annonce son coup en entier ; un coup
   reçu l'éveille ; suspendu, il ne s'éveille pas ; revenu de sa chute, il
   n'attend plus.
+- La sortie de la neige (rouge d'abord) : le pillard livré, entré au milieu du
+  temps 4, relevé tous les vingtièmes de temps jusqu'à la fin de sa sortie, le
+  héros tour à tour à portée et loin : il ne marche pas, ne frappe pas, ne
+  décide aucune attaque, n'a pas de zone, et un coup fort de toute sa vie ne lui
+  retire rien ni ne le déplace ; sa marque finit sur le temps de la grille, et la
+  part de sa sortie suit l'horloge audio. Il approche au pas qui suit la fin de
+  sa sortie. La pause n'arrête pas sa sortie ; un type sans marque, ou sans
+  morceau qui joue, s'éveille tout de suite.
 
 Les cinq types, dans les tests EditMode `Larsen.Tests` :
 
@@ -2189,8 +2219,11 @@ Les cinq types, dans les tests EditMode `Larsen.Tests` :
   devant le tireur, dans sa largeur, en biais ; le trait de son départ à sa
   frappe. Le catalogue : ses cinq types, ses fautes quand il est incomplet,
   un ennemi complet fabriqué pour chaque type (corps, silhouette sans
-  collision, contrôle, zone à part), un type inconnu refusé. Chaque asset est
-  entièrement réglé, sauf les champs sans objet pour sa zone. Aucun réglage
+  collision, contrôle, zone à part), un type inconnu refusé ; la matière de la
+  marque est celle de l'anneau, et une sortie de la neige sans rayon, une marque
+  sans matière ou à la matière du danger sont des fautes. Chaque asset est
+  entièrement réglé, sauf les champs sans objet pour sa zone, et la marque et la
+  sortie d'un type qui apparaît d'un coup. Aucun réglage
   d'ennemi ne retire son effet à un geste hors du temps.
 - `TirDuTireurTests`, en scène, sur une horloge audio posée : le couloir se
   dessine vers le héros et se remplit depuis le tireur, à ses mesures ; le
@@ -6662,7 +6695,11 @@ combat atteint.
 - **En combat, chaque vague entre sur le temps que sa donnée dit**, à l'image
   qui voit ce temps atteint, jamais avant. Ses ennemis sont fabriqués par le
   catalogue (« Les ennemis ») : chacun à l'entrée qu'il nomme, sinon à la
-  suivante à tour de rôle ; éveillé, tourné vers le héros. Deux ennemis d'une
+  suivante à tour de rôle ; éveillé, tourné vers le héros. Le pillard y sort de
+  la neige (« Les ennemis », « La sortie de la neige ») : sa marque, puis sa
+  sortie, avant de se toucher et de marcher ; une vague partie par les ennemis
+  restants s'annonce de même, par ses marques. Les entrées allumées restent
+  celles d'une vague due par ses temps (« Les entrées allumées »). Deux ennemis d'une
   vague qui partagent une entrée s'écartent de `ecartALEntree`. Les types du
   fichier sont ceux du catalogue, ses entrées celles de la scène, par leur
   nom : le cœur refuse un nom que l'un ou l'autre ne connaît pas.
@@ -6718,7 +6755,7 @@ combat atteint.
 - **Une salle refusée** par le cœur est dite au journal (`SALLE : …`, avec sa
   raison et sa ligne), ne se lance jamais, et le bandeau ne promet rien d'elle.
 - **Les ennemis ne l'attendent pas.** Chaque ennemi d'une vague entre éveillé
-  et marche sur le héros.
+  et marche sur le héros ; le pillard, dès la fin de sa sortie de la neige.
 - **Le compte.** En combat, la salle dit les temps de combat qui restent avant
   la vague due par ses temps (`TempsAvantLaProchaineVague`, lu sur le temps dû
   que le cœur donne, `DeroulementDeLaSalle.TempsDuProchainDepart`). Il part du
@@ -6769,9 +6806,12 @@ combat atteint.
   jauges lui voit un repère au bord de l'interface.
 - **Le répit.** Un héros qui lance la salle livrée et reste immobile dans le
   cercle n'est pas touché avant `tempsAvantLePremierCoup` temps après
-  l'ouverture. Mesuré en jouant la salle livrée aux mesures de la scène : son
-  premier coup tombe 13,2 temps après l'ouverture (6,6 s à 120 battements par
-  minute).
+  l'ouverture. Calculé pour la salle livrée aux mesures de la scène : le
+  pillard de `nord-est` entre au temps 8, sort de la neige jusqu'au temps 10,
+  est à portée 3,1 temps plus tard (11,07 m du cercle, 2,5 m de portée,
+  5,5 m/s), annonce au temps 14 et frappe au temps 15 : son premier coup se
+  résout 15,2 temps après l'ouverture (7,6 s à 120 battements par minute), à
+  confirmer par le relevé de `PremierCoupTests`.
 - **Les contraintes de la run** (`ControleDeLaSalle.Contraintes`, que la run
   donne avant de charger chaque salle, et retire à sa clôture) : sous « vagues
   pressées », le délai `apres` de chaque vague sauf la première est pressé par le
@@ -7004,6 +7044,15 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     de rôle ;
   - une vague entre plus tôt dès qu'il reste assez peu d'ennemis, au temps où
     le jeu le voit, et pas avant ;
+  - le pillard d'une vague sort de la neige (rouge d'abord) : à chaque demi-pas
+    d'image de son entrée à la fin de sa sortie, il ne se touche pas, son corps
+    n'arrête rien, il n'a pas de zone, et sa marque, dans la matière froide du
+    catalogue, est au sol sous son entrée ; son corps est caché pendant la marque,
+    puis monte du sol pendant la sortie ; sorti, il se touche, son corps arrête,
+    il est à sa place et sa marque est retirée. La vague suivante, partie par les
+    ennemis restants, sort de la neige pareil ; un tireur entre d'un coup, sans
+    marque. Les ennemis que les tests frappent le sont une fois sortis de la
+    neige ;
   - un ennemi tombé ne revient pas, même après ses temps de retour ; son corps
     reste à terre, intouchable et traversé par le héros, jusqu'à son temps à
     terre, puis part avec sa zone ;
@@ -7042,7 +7091,7 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   les entrées, le mannequin sur le chemin), seize images par temps, le héros
   immobile dans le cercle : du temps d'ouverture au premier coup résolu, au
   moins `tempsAvantLePremierCoup`. Un relevé sans coup échoue, et le même
-  fichier avec `apres 4` tombe sous le plancher (9,2 temps).
+  fichier avec `apres 4` tombe sous le plancher (11,2 temps).
 - `ReperesAuBordTests` joue la même salle, avec la caméra de la scène qui suit
   le héros, à 1280 × 720, 1600 × 900, 1920 × 1080 et 1280 × 800 : chaque entrée
   allumée et chaque ennemi en vie qui ne se voit pas, hors de l'écran ou sous

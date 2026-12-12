@@ -15,7 +15,9 @@ namespace Larsen
     //   - En attente, rien n'entre : le joueur lit, essaie ses gestes, et lance la salle en entrant dans le cercle de
     //     départ. La salle s'ouvre alors sur le temps suivant du morceau.
     //   - En combat, chaque vague entre sur le temps que sa donnée dit : ses ennemis sont fabriqués par le catalogue à
-    //     leur entrée (celle qu'ils nomment, sinon la suivante à tour de rôle), éveillés, tournés vers le héros. Un
+    //     leur entrée (celle qu'ils nomment, sinon la suivante à tour de rôle), tournés vers le héros, et éveillés ; ceux
+    //     d'un type qui a une marque sortent de la neige (`ControleDeLEnnemi.SortirDeLaNeige`), qu'ils soient partis par
+    //     leurs temps ou par les ennemis restants. Un
     //     ennemi tombé ne revient pas : il ne compte plus dès l'image du coup (les vagues, la porte et le butin n'attendent
     //     pas), et son corps est retiré de la salle quand son temps à terre est passé. Le combo et les couches du morceau ne sont pas
     //     touchés : ils continuent d'une vague à l'autre. Elle dit les temps qui restent avant la vague due par ses temps
@@ -466,7 +468,7 @@ namespace Larsen
 
                 var ennemi = catalogue.Fabriquer(demande.Type, auSol, heros, horloge, versLeHeros, transform);
                 if (contraintes.FacteurDeVie != 1m) ennemi.Endurcir(contraintes.FacteurDeVie);
-                ennemi.Automate.Eveiller();
+                ennemi.SortirDeLaNeige();
                 ennemi.EstTombe += Retirer;
                 vivants.Add(ennemi);
             }

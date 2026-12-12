@@ -40,6 +40,14 @@ namespace Larsen
         [Tooltip("m, de centre à centre : tant que le héros reste plus loin, l'ennemi attend à sa place ; un coup reçu l'éveille aussi")]
         public float porteeDEveil;
 
+        [Header("La sortie de la neige")]
+        [Tooltip("temps : à son entrée, sa marque se voit au sol ce nombre de temps avant qu'il sorte ; 0 et sans objet pour un type qui apparaît d'un coup")]
+        public int tempsDeLaMarque;
+        [Tooltip("temps : puis il sort du sol en ce nombre de temps, sans marcher, frapper ni se laisser toucher ; 0 et sans objet pour un type qui apparaît d'un coup")]
+        public int tempsDeLaSortie;
+        [Tooltip("m : le rayon de la marque au sol, froide, jamais la couleur du danger ; 0 et sans objet pour un type qui apparaît d'un coup")]
+        public float rayonDeLaMarque;
+
         [Header("Approche")]
         [Tooltip("m/s : l'ennemi marche droit sur le héros")]
         public float vitesseDApproche;
