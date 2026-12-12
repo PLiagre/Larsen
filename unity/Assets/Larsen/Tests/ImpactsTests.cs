@@ -19,7 +19,8 @@ namespace Larsen.Tests
     //   - Les plafonds bornent une ligne réglée trop haut, aucune ligne livrée n'en passe un, deux coups de suite ne
     //     s'additionnent pas, une pression acceptée lève l'arrêt, et l'éclat est blanc et atténué.
     //   - Le temps ne change rien : le même coup, sur le temps et hors du temps, rend la même ligne.
-    //   - Le héros s'arrête net quand le stick est lâché, à toute cadence, arrêt sur image compris.
+    //   - Le héros s'arrête en la durée de l'arrêt quand le stick est lâché, sans glisser plus que son aire, à toute
+    //     cadence, arrêt sur image compris.
     //   - Le tableau « Les impacts » de docs/REGLES.md dit, case par case, ce que l'asset dit : chaque champ d'impact de
     //     tête, chaque coup de la suite et le coup de dash y ont leur ligne.
     //   - Les sons : la banque de la ligne part une fois par impact, à l'image du coup, à son volume et à sa hauteur ;
@@ -565,12 +566,20 @@ namespace Larsen.Tests
             Assert.That(vus[0].s.taille, Is.EqualTo(vus[1].s.taille), "le temps change l'éclat");
         }
 
-        // ------------------------------- (d) s'arrêter net
+        // ------------------------------- (d) s'arrêter en la durée de l'arrêt
 
+        // Le plus long chemin que le héros glisse, stick lâché à pleine course : l'aire de l'arrêt, plus la tolérance.
+        float GlissadeMaximale => r.vitesseDeMarche * r.DureeDeLArret / 2 + 1e-4f;
+
+        // Les images qu'il faut pour que l'arrêt soit fini à `dt` par image, plus une.
+        int ImagesDeLArret(float dt) => Mathf.CeilToInt(r.DureeDeLArret / dt) + 1;
+
+        // Le stick lâché, le héros glisse au plus l'aire de l'arrêt, puis ne bouge plus : il s'arrête en la durée de
+        // l'arrêt, à toute cadence.
         [TestCase(30)]
         [TestCase(60)]
         [TestCase(144)]
-        public void LeHerosSArreteNetQuandLeStickEstLache(int images)
+        public void LeHerosSArreteEnSaDureeQuandLeStickEstLache(int images)
         {
             PoserLeHeros();
             float dt = 1f / images;
@@ -581,16 +590,19 @@ namespace Larsen.Tests
 
             controle.Automate.Diriger(Vector2.zero);
             var ici = controle.transform.position;
-            controle.Avancer(dt);
-            Assert.That(Vector3.Distance(ici, controle.transform.position), Is.LessThan(1e-5f), "le héros glisse après le stick lâché, à " + images + " images/s");
+            for (int i = 0; i < ImagesDeLArret(dt); i++) controle.Avancer(dt);
+            Assert.That(Vector3.Distance(ici, controle.transform.position), Is.LessThanOrEqualTo(GlissadeMaximale), "le héros glisse plus que l'aire de l'arrêt après le stick lâché, à " + images + " images/s");
+            var arrete = controle.transform.position;
             for (int i = 0; i < 3; i++) controle.Avancer(dt);
-            Assert.That(Vector3.Distance(ici, controle.transform.position), Is.LessThan(1e-5f));
+            Assert.That(Vector3.Distance(arrete, controle.transform.position), Is.LessThan(1e-5f), "le héros glisse encore après la durée de l'arrêt, à " + images + " images/s");
         }
 
         [TestCase(30)]
         [TestCase(60)]
         [TestCase(144)]
-        public void LeHerosSArreteNetQuandLeStickEstLachePendantUnArretSurImage(int images)
+        // Le stick lâché pendant un arrêt sur image : le héros ne bouge pas tant que l'arrêt dure, puis glisse au plus
+        // l'aire de l'arrêt et ne bouge plus.
+        public void LeHerosSArreteEnSaDureeQuandLeStickEstLachePendantUnArretSurImage(int images)
         {
             PoserLeHeros();
             float dt = 1f / images;
@@ -605,16 +617,20 @@ namespace Larsen.Tests
             controle.Automate.Diriger(Vector2.zero);
             var ici = controle.transform.position;
             int pendant = 0;
-            for (int i = 0; i < 400 && (controle.Arret.EnCours || i < 3); i++)
+            for (int i = 0; i < 400; i++)
             {
                 controle.Avancer(dt);
-                if (controle.Arret.EnCours) pendant++;
+                if (!controle.Arret.EnCours) break;
+                pendant++;
                 Assert.That(Vector3.Distance(ici, controle.transform.position), Is.LessThan(1e-5f), "le héros bouge après le stick lâché pendant l'arrêt, à " + images + " images/s, image " + i);
             }
             Assert.That(pendant, Is.GreaterThan(0), "aucune image ne s'est jouée pendant l'arrêt : le test ne prouve rien");
             Assert.That(controle.Arret.EnCours, Is.False, "l'arrêt ne finit pas");
+            for (int i = 0; i < ImagesDeLArret(dt); i++) controle.Avancer(dt);
+            Assert.That(Vector3.Distance(ici, controle.transform.position), Is.LessThanOrEqualTo(GlissadeMaximale), "le héros glisse plus que l'aire de l'arrêt après l'arrêt sur image, le stick lâché");
+            var arrete = controle.transform.position;
             for (int i = 0; i < 3; i++) controle.Avancer(dt);
-            Assert.That(Vector3.Distance(ici, controle.transform.position), Is.LessThan(1e-5f), "le héros repart après l'arrêt, le stick lâché");
+            Assert.That(Vector3.Distance(arrete, controle.transform.position), Is.LessThan(1e-5f), "le héros repart après l'arrêt, le stick lâché");
         }
 
         // ------------------------------- (e) le tableau des impacts
