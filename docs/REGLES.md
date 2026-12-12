@@ -8103,9 +8103,15 @@ l'ordre :
 - « e-effets » : la pause fermée, un objet est porté à l'emplacement du seuil et
   un autre est au sol ; la carte dit l'effet de celui du sol et, sous « à la
   place de », l'effet de celui qu'il remplacerait ; le commun qui
-  retire deux crans d'ultime est porté, et la jauge de l'ultime ne montre que 6
-  crans. Elle échoue si la carte dit autre chose, si l'une de ces deux lignes
-  manque, ou si la jauge n'a pas la charge que l'objet fait demander.
+  retire des crans d'ultime est porté, et la jauge de l'ultime ne montre que le
+  reste. Elle échoue si la carte dit autre chose, si l'une de ces deux lignes
+  manque, ou si la jauge n'a pas la charge que l'objet fait demander ;
+- « f-legendaire » : le légendaire de l'emplacement du seuil est au sol, le
+  commun du même emplacement est porté ; la carte dit le nom du légendaire, puis
+  son effet, le plafond de cet effet (« +5 dégâts » pour la hache du grand
+  ampli), et, sous « à la place de », l'effet du commun (« +2 dégâts »). Porté un
+  instant, le légendaire fait le coup de 15 (ou l'ultime à 5 crans) que son effet
+  dit. Elle échoue si l'une de ces lignes manque ou si le coup n'est pas celui-là.
 
 La capture `-larsenScenario repertoire`, regardée à l'œil, quatre photos dans
 l'ordre, sur un fichier du joueur neuf (un dossier temporaire que la dernière
@@ -9611,7 +9617,11 @@ sans payer un légendaire :
   cuivre » ;
 - « d-refus » : les objets abordables achetés, un objet que la bourse ne paie plus
   devant le héros, la carte qui dit son prix : le bouton est refusé, et ni la
-  bourse, ni ce que le héros porte, ni l'étal, ni les notes n'ont changé.
+  bourse, ni ce que le héros porte, ni l'étal, ni les notes n'ont changé ;
+- « f-legendaire » : le héros devant un légendaire de l'étal, la carte dit son
+  nom et sa rareté, son prix (« 90 cuivre »), puis son effet, le plafond de cet
+  effet. Elle échoue si l'étal de la run n'a aucun légendaire (elle n'en dresse
+  pas à la main), si la carte ne dit pas l'effet, ou si son texte ne tient pas.
 
 La capture `-larsenScenario contraintes`, regardée à l'œil, trois photos devant
 le cercle, sur un fichier du joueur à elle qui porte une victoire :
