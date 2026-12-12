@@ -1839,10 +1839,10 @@ du jeu ne les demande encore.
 
 | type | ce qui le distingue | comment y répondre |
 |---|---|---|
-| contact | il vient au corps à corps ; un disque près de lui ; il peut frapper sur chaque temps | parer, dasher, ou sortir du disque |
+| contact | il vient au corps à corps, vif ; un disque près de lui, annoncé un seul temps ; il peut frapper sur chaque temps | parer, dasher, ou sortir du disque |
 | tireur | il s'arrête loin ; un couloir droit vers le héros ; son tir part sur le contretemps et frappe sur le temps qui suit | faire un pas de côté, ou le parer : sur le temps, le tir lui est renvoyé |
 | lourd | lent, large et solide ; un grand disque, annoncé quatre temps ; il frappe un temps sur deux, et fait deux fois plus mal | sortir du disque, ou parer au bon moment : sa longue annonce laisse le temps de parer trop tôt |
-| rôdeur | petit et vif ; un petit disque près de lui, annoncé un seul temps ; il peut frapper sur chaque temps, mais n'a que peu de vie | parer sur le temps, ou le frapper avant qu'il n'arrive : son annonce, la plus courte du jeu, ne laisse guère le temps de sortir du disque |
+| rôdeur | petit et vif ; un petit disque près de lui, annoncé un seul temps ; il peut frapper sur chaque temps, mais n'a que peu de vie | parer sur le temps, ou le frapper avant qu'il n'arrive : son annonce, aussi courte que celle du pillard, ne laisse guère le temps de sortir du disque |
 | mortier | lent ; il s'arrête loin et pilonne : son disque tombe sept mètres devant lui, annoncé trois temps, au temps 2 de chaque cycle de quatre | sortir du disque, ou venir au contact : collé à lui, on est à l'abri, et on le fait taire |
 
 **Le temps de leurs coups se lit sur l'horloge audio**, comme le jugement d'un
@@ -2084,7 +2084,7 @@ sans objet pour le type : un couloir n'a pas de rayon, un disque n'a ni
 longueur ni largeur, un coup qui n'est pas un tir ne part pas en avance et n'a
 pas de trait. Ils sont à revoir manette en main ; pour le rôdeur et le mortier,
 une fois les Orgues jouées : leur annonce (un temps, 0,6 s à 100 battements par
-minute, la plus courte du jeu, pour le rôdeur), et les champs que leur fiche ne
+minute, aussi courte que celle du pillard, pour le rôdeur), et les champs que leur fiche ne
 donnait pas, repris du contact pour le rôdeur et du lourd pour le mortier
 (l'éveil, l'étourdissement, le retour, l'éclair, la zone au sol, le partiel, la
 durée et le volume de la note).
@@ -2092,9 +2092,9 @@ durée et le volume de la note).
 | réglage | champ | contact | tireur | lourd | rôdeur | mortier |
 |---|---|---|---|---|---|---|
 | portée d'éveil | `porteeDEveil` | 4 m | 4 m | 4 m | 4 m | 4 m |
-| vitesse d'approche | `vitesseDApproche` | 3,5 m/s | 2,5 m/s | 1,8 m/s | 5 m/s | 2 m/s |
+| vitesse d'approche | `vitesseDApproche` | 5,5 m/s | 2,5 m/s | 1,8 m/s | 5 m/s | 2 m/s |
 | portée de déclenchement | `porteeDeDeclenchement` | 2,5 m | 9 m | 3 m | 2 m | 8 m |
-| durée de l'annonce | `tempsDAnnonce` | 2 temps | 2 temps | 4 temps | 1 temps | 3 temps |
+| durée de l'annonce | `tempsDAnnonce` | 1 temps | 2 temps | 4 temps | 1 temps | 3 temps |
 | période du motif | `periodeDuMotif` | 1 temps | 2 temps | 2 temps | 1 temps | 4 temps |
 | temps du motif | `tempsDuMotif[0]` | 0 | 1 | 0 | 0 | 2 |
 | avance du départ du coup | `avanceDuDepart` | 0 (sans objet) | 0,5 d'un temps | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
@@ -2103,7 +2103,7 @@ durée et le volume de la note).
 | longueur de la zone | `longueurDeLaZone` | 0 (sans objet) | 12 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
 | largeur de la zone | `largeurDeLaZone` | 0 (sans objet) | 1,2 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
 | dégâts du coup | `degatsDuCoup` | 1 de vie | 1 de vie | 2 de vie | 1 de vie | 1 de vie |
-| récupération | `tempsDeRecuperation` | 2 temps | 2 temps | 4 temps | 2 temps | 4 temps |
+| récupération | `tempsDeRecuperation` | 1 temps | 2 temps | 4 temps | 2 temps | 4 temps |
 | points de vie | `pointsDeVie` | 60 points | 30 points | 120 points | 30 points | 40 points |
 | dégâts d'un coup renvoyé | `degatsDuRenvoi` | 20 points | 20 points | 40 points | 20 points | 20 points |
 | étourdissement | `tempsDEtourdissement` | 2 temps | 2 temps | 4 temps | 2 temps | 4 temps |
@@ -2220,8 +2220,9 @@ Les cinq types, dans les tests EditMode `Larsen.Tests` :
   types, et les réglages des corps ont leurs gestes ; le rôdeur peut frapper sur
   chaque temps, le mortier frappe aux temps 2 et 6 de huit temps lus, et une
   attaque décidée au départ du morceau frappe au temps 6, annoncée au temps 3 ;
-  l'annonce du rôdeur est plus courte que celle de chaque autre type, et il est
-  le plus vif ; le disque du mortier est posé à son avancée, touche un héros à
+  aucun type ne s'annonce avant le rôdeur, qui s'annonce plus vite que le tireur,
+  le lourd et le mortier et les dépasse à l'approche, et le pillard, aussi bref à
+  s'annoncer, est plus vif que lui ; le disque du mortier est posé à son avancée, touche un héros à
   sa portée de déclenchement, et ne touche pas un héros collé à lui, devant ou
   au flanc, alors que celui du rôdeur touche un héros collé ; aucune note n'est
   portée par deux types ou par un type et une attaque du boss, et aucun nom à
@@ -2962,15 +2963,17 @@ formule (un logiciel libre) et sa date.
 
 - l'annonce dure `tempsDAnnonce` temps de son type (`Ennemis/`), au tempo du
   morceau du lieu (`Musique/ReglagesDuTemps.asset`, 120, un temps de 0,5 s) : 1 s
-  pour le pillard (2 temps), 1 s pour l'archer (2 temps), 2 s pour le
-  porte-bouclier (4 temps). L'arme touche à la fin de l'annonce, sauf pour
-  l'archer ;
+  pour l'archer (2 temps), 2 s pour le porte-bouclier (4 temps). Le corps livré
+  du pillard a été écrit quand son annonce durait 2 temps (1 s) ; elle en dure
+  maintenant 1 (0,5 s), et le jeu joue son geste sur l'annonce réelle, comme pour
+  tout type. L'arme touche à la fin de l'annonce, sauf pour l'archer ;
 - le tir de l'archer part `avanceDuDepart` (un demi-temps, 0,25 s) avant la
   frappe, donc à 0,75 s de son annonce de 1 s ;
 - l'étourdi boucle sur le `tempsDuVacillement` de son type
   (`Corps/Resources/ReglagesDesCorps.asset`), 1 temps, 0,5 s ;
-- la marche dure deux temps, 1 s, et avance de `vitesseDApproche` de son type en
-  cette durée : 3,5 m, 2,5 m, 1,8 m ;
+- la marche dure deux temps, 1 s, et avance de son cycle de calage : 3,5 m, 2,5 m,
+  1,8 m ; le jeu la joue à la vitesse de son type (`vitesseDApproche`), donc plus
+  vite que son cycle pour le pillard (5,5 m/s) ;
 - le repos (2 s), le coup reçu (0,3 s), la projection (1,2 s) et la chute (1 s, sa
   dernière pose se tient) n'ont aucun réglage : ce sont des chiffres de départ,
   à revoir manette en main.
@@ -5149,7 +5152,7 @@ sont joués par le passage du PC.
   - deux fautes sont vues : une boucle coupée **un demi-temps** trop longue, et
     une carte au tempo faussé de **0,5 battement par minute** (100,5) sortent
     des 10 ms en 80 s ;
-  - **une annonce d'ennemi de 2 temps dure 1,2 s** d'horloge audio, à une image
+  - **une annonce d'ennemi de 1 temps dure 0,6 s** d'horloge audio, à une image
     et un tampon près, et son coup tombe sur un temps qu'on entend ;
   - un geste sur les temps 0, 1, 7, 63, 64 et 70 est sur le temps, et un geste
     à un demi-temps de chacun ne l'est pas ;
@@ -6767,7 +6770,7 @@ combat atteint.
 - **Le répit.** Un héros qui lance la salle livrée et reste immobile dans le
   cercle n'est pas touché avant `tempsAvantLePremierCoup` temps après
   l'ouverture. Mesuré en jouant la salle livrée aux mesures de la scène : son
-  premier coup tombe 15,2 temps après l'ouverture (7,6 s à 120 battements par
+  premier coup tombe 13,2 temps après l'ouverture (6,6 s à 120 battements par
   minute).
 - **Les contraintes de la run** (`ControleDeLaSalle.Contraintes`, que la run
   donne avant de charger chaque salle, et retire à sa clôture) : sous « vagues
@@ -7039,7 +7042,7 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   les entrées, le mannequin sur le chemin), seize images par temps, le héros
   immobile dans le cercle : du temps d'ouverture au premier coup résolu, au
   moins `tempsAvantLePremierCoup`. Un relevé sans coup échoue, et le même
-  fichier avec `apres 4` tombe sous le plancher (11,2 temps).
+  fichier avec `apres 4` tombe sous le plancher (9,2 temps).
 - `ReperesAuBordTests` joue la même salle, avec la caméra de la scène qui suit
   le héros, à 1280 × 720, 1600 × 900, 1920 × 1080 et 1280 × 800 : chaque entrée
   allumée et chaque ennemi en vie qui ne se voit pas, hors de l'écran ou sous
