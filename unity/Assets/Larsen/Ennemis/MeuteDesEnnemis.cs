@@ -28,9 +28,9 @@ namespace Larsen
             public int passage = -1;
         }
 
-        // Un ennemi à moins de ceci de son but, en mètres, y est : l'arrondi des flottants d'une position relue, pas un
-        // réglage du jeu.
-        const float DEJA_AU_BUT_M = 1e-4f;
+        // Un ennemi à moins de ceci de son but, en mètres, y est : l'arrondi des flottants d'une position relue (l'epsilon
+        // des vecteurs de Unity), pas un réglage du jeu.
+        const float DEJA_AU_BUT_M = Vector2.kEpsilon;
 
         readonly ReglagesDeLEnnemi reglage;
         readonly Ennemi[] occupants;
@@ -66,7 +66,10 @@ namespace Larsen
         public static int NombreDePlaces(float rayon, float ecart)
         {
             if (!(rayon > 0) || !(ecart > 0) || ecart >= rayon + rayon) return 1;
-            return Math.Max(1, (int)Math.Floor(Math.PI / Math.Asin(ecart / (rayon + rayon)) + 1e-9));
+            int places = Math.Max(1, (int)Math.Floor(Math.PI / Math.Asin(ecart / (rayon + rayon))));
+            // Un quotient entier rendu un rien sous lui par l'arrondi : la place de plus garde encore l'écart, elle compte.
+            if ((rayon + rayon) * Math.Sin(Math.PI / (places + 1)) >= ecart) places++;
+            return places;
         }
 
         public MeuteDesEnnemis(ReglagesDeLEnnemi reglage)
@@ -122,7 +125,9 @@ namespace Larsen
             if (!angleFixe)
             {
                 var axe = ici - heros;
-                angle = axe == Vector2.zero ? Mathf.PI * 0.5f : Mathf.Atan2(axe.y, axe.x);
+                // Posé sur le héros, il n'a pas d'axe : l'anneau prend le nord.
+                if (axe == Vector2.zero) axe = Vector2.up;
+                angle = Mathf.Atan2(axe.y, axe.x);
                 angleFixe = true;
             }
             int choisie = -1;
@@ -160,7 +165,7 @@ namespace Larsen
         // y être.
         public void Tourner(Ennemi ennemi)
         {
-            if (!membres.TryGetValue(ennemi, out var m) || m.place < 0 || m.passage >= 0 || occupants.Length < 2) return;
+            if (!membres.TryGetValue(ennemi, out var m) || m.place < 0 || m.passage >= 0 || occupants.Length <= 1) return;
             int suivante = (m.place + 1) % occupants.Length;
             if (occupants[suivante] != null) return;
             occupants[suivante] = ennemi;
@@ -191,7 +196,7 @@ namespace Larsen
             var vers = but - heros;
             float rIci = depuis.magnitude;
             float rBut = vers.magnitude;
-            if (rIci < 1e-5f || rBut < 1e-5f)
+            if (rIci < Vector2.kEpsilon || rBut < Vector2.kEpsilon)
             {
                 var droit = but - ici;
                 arrive = droit.magnitude <= pas;

@@ -6927,7 +6927,9 @@ sienne.
   vagues, 10 pillards (3, 3, puis 4), le seul contact. La première vague part 2
   temps après l'ouverture et n'entre que par le nord ; avec la marque et la
   sortie de la neige du pillard (1 temps chacune), elle est dehors 4 temps après
-  l'ouverture, 2 s à 120 battements par minute. Les deux suivantes partent dès
+  l'ouverture, 2 s à 120 battements par minute ; la salle s'ouvre sur le temps
+  qui suit l'entrée dans le cercle, donc la vague est dehors 2 à 2,5 s après
+  cette entrée. Les deux suivantes partent dès
   qu'il ne reste qu'un pillard, au plus tard 16 temps après la précédente. Son
   répit est le sien, `tempsAvantLePremierCoupDeLaPremiereSalle` (6 temps) : le
   joueur n'attend pas.
@@ -7275,8 +7277,9 @@ courte ; si les portes ouvertes se trouvent sans lire ; si le panneau des
 commandes lui manque une fois la run partie.
 
 **La salle des pillards, dans le build figé.** Il entre dans le cercle et ne
-doit jamais attendre : deux secondes après, trois pillards sont sortis de la
-neige et courent. Il dit si les pillards pressent sans qu'il cesse de lire leurs
+doit jamais attendre : deux secondes après l'ouverture (2 à 2,5 s après son
+entrée dans le cercle, la salle s'ouvrant sur le temps qui suit), trois pillards
+sont sortis de la neige et courent. Il dit si les pillards pressent sans qu'il cesse de lire leurs
 attaques (deux au plus annoncent ensemble, les autres tournent autour de lui) ;
 si les marques froides se lisent comme une sortie à venir ; si la salle dure ce
 qu'il faut ; si 5,5 m/s, l'annonce d'un temps, l'écart de 1,8 m autour de lui et
