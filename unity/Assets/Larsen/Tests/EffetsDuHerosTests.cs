@@ -300,7 +300,6 @@ namespace Larsen.Tests
                 Assert.That(elan[i].onde, Is.GreaterThan(elan[i - 1].onde), "l'onde ne grandit pas pendant l'élan, à l'image " + i);
             Assert.That(coup.Select(x => x.onde), Has.All.EqualTo(r.rayonDeLUltime).Within(TOLERANCE), "pendant le coup, l'onde n'a pas le rayon de l'ultime");
             Assert.That(releve.Select(x => x.eventail), Has.All.EqualTo(0), "l'ultime allume l'éventail de la spéciale");
-            Assert.That(effets.NotesJouees, Is.EqualTo(1), "l'ultime qui part ne fait pas entendre sa note, une fois");
             // L'onde est un anneau entier autour du héros : son bord extérieur au rayon de l'ultime, large de son épaisseur.
             var bornes = effets.MaillageDeLOnde.bounds;
             Assert.That(bornes.extents.x, Is.EqualTo(r.rayonDeLUltime).Within(0.05f));

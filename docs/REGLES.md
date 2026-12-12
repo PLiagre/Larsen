@@ -807,8 +807,7 @@ Un coup coupé ne touche plus personne.
   récupération.
 - Il touche pendant son coup, chaque cible une fois, tout autour du héros,
   jusqu'à `rayonDeLUltime`.
-- Sa note sonne quand il part (`frequenceDeLUltime`, son partiel, sa durée, son
-  volume).
+- Il sonne une fois quand il part : la banque `ultime` du Studio.
 
 **Le temps leur donne le même bonus qu'à l'attaque.** Pressée sur le temps, la
 spéciale ou l'ultime porte ses dégâts × (1 + `bonusDeDegats`) ; hors du temps,
@@ -948,7 +947,8 @@ réglée (`sansArret`, éclat `Aucun`), pas un oubli. Aucun arrêt ne dépasse
 tournent à `frequenceDuTremblement`. L'éclat est blanc, d'opacité 0,35
 (`Rendu/Eclat.mat`, sous `opaciteMaximaleDesEffets`). Le son part à l'image du
 coup, de la banque du Studio de sa ligne, à son volume et à sa hauteur (1, la
-hauteur enregistrée).
+hauteur enregistrée). Le volume de la ligne multiplie le niveau des coups, et
+chaque son de coup passe au-dessus de la musique (« Le mixage »).
 
 Chaque ligne dit aussi sa force (`force`), que le coup porte jusqu'à l'ennemi
 qu'il touche, avec son sens : au sol, du héros vers l'ennemi, à l'image du
@@ -967,10 +967,6 @@ sur le temps.
 | le coup bloqué (`impactDuCoupBloque`) | 0,03 s | 0,05 m en 0,1 s | 0,4 m, 0,1 s, sur le héros | `parade`, volume 0,8, hauteur 1 | aucune |
 | le coup renvoyé (`impactDuCoupRenvoye`) | 0,1 s | 0,2 m en 0,2 s | 0,9 m, 0,16 s, sur l'ennemi | `parade`, volume 1, hauteur 1,2 | aucune : l'étourdissement |
 | le coup reçu (`impactDuCoupRecu`) | aucun | 0,25 m en 0,25 s | aucun : l'éclair blanc | `coup_recu`, volume 1, hauteur 1 | aucune |
-
-La banque `coup_recu` est vide aujourd'hui : le coup reçu reste muet, et le
-journal le dit une fois (« STUDIO : banque de sons vide, le coup reste
-muet : coup_recu »).
 
 **Ce que le propriétaire essaie manette en main**, d'un trait, dans le build
 figé, cinq minutes (une sensation ne se prouve pas par une commande) :
@@ -1053,10 +1049,6 @@ un test garde ce tableau égal à l'asset.
 | durée de la récupération de l'ultime | `dureeDeLaRecuperationDeLUltime` | 0,3 s |
 | rayon de l'ultime | `rayonDeLUltime` | 6 m |
 | dégâts de l'ultime | `degatsDeLUltime` | 60 points |
-| note de l'ultime | `frequenceDeLUltime` | 110 Hz |
-| partiel de l'ultime | `rapportDuPartielDeLUltime` | 1,5 × la note |
-| durée de la note de l'ultime | `dureeDuSonDeLUltime` | 0,6 s |
-| volume de la note de l'ultime | `volumeDeLUltime` | 0,6 |
 | taille maximale des effets | `tailleMaximaleDesEffets` | 6 m |
 | opacité maximale des effets | `opaciteMaximaleDesEffets` | 0,35 |
 | hauteur des effets | `hauteurDesEffets` | 0,012 m au-dessus des pieds |
@@ -5590,6 +5582,166 @@ En jouant le boss dans l'arène (« Le boss en scène ») : le passage d'une sec
 quatre sections ne se confondent pas, même aux tambours seuls ; le combo, l'intensité et
 l'ultime traversent le changement de morceau sans rien perdre, et le morceau du
 boss monte et retombe avec le combat comme celui des salles.
+
+## Le mixage
+
+Les coups doivent claquer au-dessus de la musique, à pleines couches, sans que
+la musique ne s'efface. Le mixage fixe le niveau de chaque famille de sons, et
+une commande d'éditeur mesure que chaque son de coup passe au-dessus du morceau.
+
+**Les trois familles.** Chaque son du jeu appartient à une famille, et chaque
+famille a son niveau dans `unity/Assets/Larsen/Musique/Resources/ReglagesDuMixage.asset`.
+
+- La musique : les sources du morceau qui joue.
+- Les coups : les banques du Studio `impact`, `parade`, `dash`, `coup_recu`,
+  `ultime`, `geste_juste`, et les notes d'annonce des ennemis et du boss.
+- L'interface : le clic (`ui_clic`), et les notes du butin, de la bourse, des
+  pierres et de la borne.
+
+Le volume de chaque source est le niveau de sa famille. Le volume d'une ligne
+d'impact le multiplie.
+
+**Aucune source ne joue hors famille.** Toute source se fabrique ou se range par
+`SourceDuMixage`, une famille par objet.
+
+- Les sources du morceau se rangent quand il les programme.
+- L'habilleur du Studio tient une réserve par famille : « Sons des coups » et
+  « Sons de l'interface ».
+- Les autres se rangent à leur première note.
+- Sans les réglages livrés, une source garde son volume, et le journal le dit
+  une fois.
+
+**La crête.** Toutes couches ouvertes, la crête du morceau qui joue, à son
+niveau, ne dépasse pas `creteMaximaleDeLaMusique` de la pleine échelle.
+
+**La marge.**
+
+- Chaque son de coup, au volume de chacun de ses usages, dépasse d'au moins
+  `margeDesCoupsSurLaMusique` le niveau moyen de la mesure la plus forte du
+  morceau, toutes couches ouvertes. Ses usages sont chaque ligne d'impact à son
+  volume, et chaque geste pressé (dash, parade, ultime, geste sur le temps) à
+  pleine échelle.
+- Le niveau d'un son est la valeur efficace de ses `dureeDuNiveau` premières
+  secondes, soit 100 millisecondes, tous canaux confondus. Il se lit dans le
+  clip importé, tel qu'il sonne.
+- La mesure la plus forte se coupe aux débuts de mesure de la carte des temps.
+- La hauteur d'une ligne n'entre pas dans la mesure.
+
+**Le morceau mesuré.** La marge se mesure sur le morceau que le jeu joue : le
+morceau déposé, coupé à sa boucle, ou sinon la synthèse. Un morceau déposé
+refusé laisse jouer la synthèse, et c'est elle qui se mesure.
+
+**Les notes d'annonce** des ennemis restent de synthèse tant que le Studio n'a
+pas livré les leurs. Le relevé les imprime « non jugée ».
+
+**Un geste ne sonne qu'une fois** : l'ultime n'a que sa banque (« Le héros »).
+
+**Le relevé**, une commande d'éditeur sur le PC.
+
+```powershell
+& $unity -batchmode -projectPath unity -executeMethod Larsen.Mixage.Relever -logFile $journal
+```
+
+| code | ce qu'il dit |
+|---|---|
+| 0 | le mixage est accepté |
+| 1 | sous la marge : un son de coup sous la marge, une crête au-delà du maximum, une banque de coups sans clip, ou un morceau qui ne se mesure pas |
+| 2 | une donnée livrée manque |
+
+- Il imprime une ligne par chose :
+  - `morceau` : le morceau mesuré, et sa remarque éventuelle (un morceau déposé
+    refusé) ;
+  - `crête` : celle du morceau à pleines couches, avec le maximum ;
+  - `mesure` : la plus forte, et son niveau en dB ;
+  - `marge voulue` : en dB ;
+  - une ligne par son : banque, usage, clip, niveau en dB, marge en dB, et
+    « non jugée » pour une annonce.
+- Il finit par « accepté », ou par « sous la marge : n faute(s) », suivi d'une
+  faute par ligne.
+
+### Les réglages du mixage
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Musique/Resources/ReglagesDuMixage.asset`,
+et un test garde ce tableau égal à l'asset. Chaque niveau se retouche à
+l'oreille, en mode direct, dans la journée.
+
+| réglage | champ | valeur |
+|---|---|---|
+| niveau de la musique | `niveauDeLaMusique` | 0,6 de la pleine échelle |
+| niveau des coups | `niveauDesCoups` | 1 de la pleine échelle |
+| niveau de l'interface | `niveauDeLInterface` | 1 de la pleine échelle |
+| crête maximale de la musique | `creteMaximaleDeLaMusique` | 0,5 de la pleine échelle |
+| marge des coups sur la musique | `margeDesCoupsSurLaMusique` | 6 dB |
+| durée du niveau d'un son | `dureeDuNiveau` | 0,1 s |
+
+### Ses preuves
+
+- `dotnet test coeur/Larsen.Coeur.sln --filter NiveauxDuSon` : le niveau d'un
+  sinus d'amplitude connue est cette amplitude sur racine de deux ; seules les
+  premières secondes comptent, un son plus court se mesure entier, et les canaux
+  entrelacés comptent tous ; un son vide ou muet est à -inf dB et un niveau mal
+  demandé est refusé. La crête est celle de la somme des pistes, fois le gain, et
+  une crête sans échantillon est refusée. La mesure la plus forte se trouve
+  parmi trois, se coupe aux temps de la carte (ni ce qui joue avant le premier
+  temps, ni la mesure coupée par la fin), se compte en trames en stéréo ; un
+  morceau sans mesure entière, vide ou muet est refusé. Les décibels et le
+  rapport sont inverses ; la marge est l'écart en dB des niveaux portés par leurs
+  gains ; un son affaibli de 12 dB perd 12 dB de marge ; une musique montée
+  passe au-dessus du coup ; un coup muet n'a aucune marge ; une musique muette
+  est refusée.
+- Les tests EditMode `MixageTests`, joués par le passage du PC :
+  - `ChaqueSonDeCoupLivreDepasseLaMusiqueDeLaMarge` : chaque banque de coups est
+    mesurée, chaque variation de chaque usage l'est une fois, aucune ne passe
+    sous la marge, et le relevé sort 0 ;
+  - `LaCreteDuMorceauAPleinesCouchesTientSousLeMaximum` : le morceau mesuré a
+    ses quatre couches, n'est pas muet, sa crête tient sous le maximum, et le
+    relevé dit cette crête ;
+  - `ChaqueBanqueQueNommeUneLigneDImpactASesClips` : chaque ligne d'impact des
+    réglages du héros nomme une banque qui a ses clips, et le relevé mesure
+    chaque ligne ;
+  - `UneBanqueVideEchoue` : une banque de coups sans clip est vue, et le relevé
+    sort 1 ;
+  - `LaPlusFaibleVariationAffaiblieDeDouzeDecibelsEstVue` : la plus faible
+    variation, affaiblie de 12 dB, perd 12 dB de marge, est vue sous la marge, et
+    le relevé sort 1 ;
+  - `UneMusiqueMonteeAuDessusDesCoupsEstVue` : une musique montée de 3 dB
+    au-dessus du coup le plus faible donne une marge de -3 dB, est vue, et le
+    relevé sort 1 ;
+  - `UneCreteTropHauteEstVue` : une crête au-delà du maximum est vue, sans
+    changer les marges ;
+  - `UnMorceauMuetEstVu` : un morceau muet est vu, et le relevé sort 1 ;
+  - `ApresUneSalleJoueeChaqueSourceEstRangeeDansSaFamille` : après une salle
+    jouée par un héros scripté, chaque source audio de la scène est rangée dans
+    sa famille, au niveau de sa famille, les quatre couches du morceau sur leurs
+    sources ;
+  - `UneSourcePoseeSansFamilleOuAUnAutreVolumeEstVue` : une source posée sans
+    famille, ou à un autre volume que sa famille, est vue ;
+  - `LeTableauDesReglagesDuMixageEstEgalALAsset` : le tableau ci-dessus dit,
+    champ par champ, la valeur de l'asset, et aucune ligne ne parle d'un champ
+    qui n'existe pas ;
+  - `UnTableauDuMixageFauxDonneDesFautes` : le même contrôle, face à un asset
+    dont la marge est augmentée de 1, donne des fautes.
+- `ImpactsTests.LUltimeLanceDansLeVideNeFaitPartirQuUnSonCeluiDeSaBanque` :
+  l'ultime lancé dans le vide, hors du temps, ne fait partir que le son de sa
+  banque, dans la famille des coups, et le héros ne porte aucune source audio
+  qui en ferait partir un second.
+- Le relevé sort 1 sous la marge : c'est ce que prouvent les tests qui dégradent
+  le mixage livré.
+
+### Ce que le propriétaire essaie manette en main
+
+Dans le build figé, il entre dans le cercle et nettoie d'un trait les trois
+premières salles, les yeux sur le combat.
+
+- Il entend la musique monter quand ça chauffe et retomber sur le seuil.
+- À pleines couches, chaque coup claque au-dessus d'elle, et le coup qu'il reçoit
+  ne se confond avec aucun autre.
+- Son coup placé sur le temps fait son éclat et son seul son.
+- Il joue sur son morceau s'il est déposé ; sinon sur la synthèse, et l'étape
+  attend son morceau.
+- Il lit le relevé.
+- Il dit quel son est trop fort, trop faible ou manque. Chaque niveau se
+  retouche en mode direct dans la journée.
 
 ## L'ambiance
 

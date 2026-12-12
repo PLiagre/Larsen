@@ -15,8 +15,7 @@ namespace Larsen
     //   - L'éventail est la part de disque que la spéciale va toucher, devant le héros. Il s'ouvre pendant l'élan, du
     //     héros jusqu'à la portée, et reste entier pendant le coup : l'élan se lit.
     //   - L'onde est le bord du disque que l'ultime va toucher, autour du héros : un anneau large de `epaisseurDeLOnde`,
-    //     qui grandit pendant l'élan jusqu'à son rayon et y reste pendant le coup. La note de l'ultime sonne quand il
-    //     part.
+    //     qui grandit pendant l'élan jusqu'à son rayon et y reste pendant le coup.
     //   - Ils sont plafonnés : aucun ne se dessine au-delà de `tailleMaximaleDesEffets`, aucun n'est plus opaque que
     //     `opaciteMaximaleDesEffets`. Leur couleur est froide, jamais celle du danger.
     //   - Ils ne masquent jamais une attaque ennemie : dessinés à `hauteurDesEffets`, plus bas que les zones du danger,
@@ -41,9 +40,6 @@ namespace Larsen
         float porteeDeLaTrace;
         float angleDeLaTrace;
         MaterialPropertyBlock teinte;
-        AudioSource voix;
-        AudioClip note;
-        bool ultimeVu;
 
         public bool TraceVisible { get; private set; }
         public bool EventailVisible { get; private set; }
@@ -54,7 +50,6 @@ namespace Larsen
         public float RayonDeLOnde { get; private set; }
         // L'opacité des effets dessinés ; 0 quand ils sont cachés.
         public float Opacite { get; private set; }
-        public int NotesJouees { get; private set; }
         public MeshRenderer RenduDeLaTrace => renduDeLaTrace;
         public MeshRenderer RenduDeLEventail => renduDeLEventail;
         public MeshRenderer RenduDeLOnde => renduDeLOnde;
@@ -79,8 +74,6 @@ namespace Larsen
             maillageDeLOnde = null;
             Detruire(maillageDeLaTrace);
             maillageDeLaTrace = null;
-            Detruire(note);
-            note = null;
         }
 
         // Après le héros, qui a fait avancer son automate dans son `Update`.
@@ -128,10 +121,6 @@ namespace Larsen
             renduDeLEventail.transform.localScale = new Vector3(eventail, 1, eventail);
             renduDeLOnde.transform.localScale = new Vector3(onde, 1, onde);
             if (Opacite > 0) Teinter(r);
-
-            bool ultime = automate.Etat == EtatDuHeros.ElanDeLUltime || automate.Etat == EtatDuHeros.CoupDeLUltime;
-            if (ultime && !ultimeVu) Sonner(r);
-            ultimeVu = ultime;
         }
 
         // La part ouverte d'un effet : de 0 à 1 le long de l'élan, 1 pendant le coup, 0 sinon. Un élan sans durée s'ouvre
@@ -152,35 +141,6 @@ namespace Larsen
             if (renduDeLaTrace != null) renduDeLaTrace.SetPropertyBlock(teinte);
             renduDeLEventail.SetPropertyBlock(teinte);
             renduDeLOnde.SetPropertyBlock(teinte);
-        }
-
-        // La note de l'ultime, fabriquée une fois à la fréquence de la sortie audio. Sans morceau qui joue, ou hors du
-        // jeu lancé, elle se compte sans s'entendre.
-        void Sonner(ReglagesDuHeros r)
-        {
-            NotesJouees++;
-            var horloge = heros.horloge;
-            if (!Application.isPlaying || horloge == null || horloge.Horloge == null || !(r.dureeDuSonDeLUltime > 0)) return;
-            if (note == null)
-            {
-                int frequence = horloge.Horloge.Frequence;
-                var donnees = SonDeReussite.Fabriquer(new RecetteDuSonDeReussite
-                {
-                    Frequence = r.frequenceDeLUltime,
-                    RapportDuPartiel = r.rapportDuPartielDeLUltime,
-                    Duree = r.dureeDuSonDeLUltime,
-                    Volume = r.volumeDeLUltime,
-                }, frequence);
-                note = AudioClip.Create("Note de l'ultime", donnees.Length, 1, frequence, false);
-                note.SetData(donnees, 0);
-            }
-            if (voix == null)
-            {
-                voix = GetComponent<AudioSource>();
-                if (voix == null) voix = gameObject.AddComponent<AudioSource>();
-                voix.playOnAwake = false;
-            }
-            voix.PlayOneShot(note);
         }
 
         // Fabrique les enfants une seule fois : l'éventail de la spéciale, l'onde de l'ultime, puis la trace de l'attaque à
