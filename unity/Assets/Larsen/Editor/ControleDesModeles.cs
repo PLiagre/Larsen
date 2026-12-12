@@ -30,11 +30,14 @@ namespace Larsen
     //   - pour le héros, si au début du coup de l'attaque et de la spéciale la lame ne pointe pas dans la part de disque
     //     que le coup touche (les demi-angles de `ReglagesDuHeros.asset`) ; l'ultime touche tout autour, et le verdict
     //     dit que la règle y est sans objet.
+    // Le dossier que `ReglagesDesModeles.veilleuse` nomme porte le jeu de la veilleuse (`CalageDesGestes.VEILLEUSE`) : son
+    // repos, qui boucle sans saut de pose, et son calage ; son jeu est exclusif, et tout autre geste est refusé, nommé.
     // Chaque contrôle est une fonction pure de ce qu'on lui donne (un texte, des noms, un modèle et sa description) : un
     // squelette privé d'un os se juge sans fabriquer de fichier.
     //   Unity -batchmode -projectPath unity -executeMethod Larsen.ControleDesModeles.Controler -larsenReleve <fichier>
     // écrit une ligne par dossier de `Modeles/` (et ses notes), une ligne de refus pour chaque dossier nommé qui manque
-    // (celui du héros, ceux des ennemis), puis celle du modèle actuel du héros passé par le contrôle d'un corps, et sort 0
+    // (celui du héros, ceux des ennemis, celui de la veilleuse), la ligne de la veilleuse (son dossier, son squelette
+    // humanoïde, son repos en boucle), puis celle du modèle actuel du héros passé par le contrôle d'un corps, et sort 0
     // si tous les dossiers sont acceptés et que chaque dossier nommé est là, 1 sinon, 2 s'il n'a pas pu écrire.
     public static class ControleDesModeles
     {
@@ -104,7 +107,15 @@ namespace Larsen
         {
             var presents = new HashSet<string>(fichiers, StringComparer.OrdinalIgnoreCase);
             var manquants = jeu.gestes.Where(g => !presents.Contains(nom + "@" + g + ".fbx")).ToList();
-            return manquants.Count == 0 ? new List<string>() : new List<string> { "il manque les gestes " + jeu.qui + " : " + string.Join(", ", manquants) };
+            var fautes = manquants.Count == 0 ? new List<string>() : new List<string> { "il manque les gestes " + jeu.qui + " : " + string.Join(", ", manquants) };
+            if (!jeu.exclusif) return fautes;
+            var enTrop = presents
+                .Where(f => f.StartsWith(nom + "@", StringComparison.OrdinalIgnoreCase) && f.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase))
+                .Select(f => Path.GetFileNameWithoutExtension(f).Substring(nom.Length + 1))
+                .Where(g => !jeu.gestes.Contains(g, StringComparer.OrdinalIgnoreCase))
+                .OrderBy(g => g, StringComparer.Ordinal).ToList();
+            if (enTrop.Count > 0) fautes.Add("des gestes ne sont pas " + jeu.qui + ", qui n'a que " + string.Join(", ", jeu.gestes) + " : " + string.Join(", ", enTrop));
+            return fautes;
         }
 
         // Les poses d'une animation lue à `imagesParSeconde` sur `animateur`, de son début jusqu'avant sa fin pour une boucle
@@ -290,12 +301,14 @@ namespace Larsen
             return verdict;
         }
 
-        // Le jeu de gestes que les réglages exigent du dossier `nom` : celui du héros, celui d'un ennemi, ou aucun (nul).
+        // Le jeu de gestes que les réglages exigent du dossier `nom` : celui du héros, celui d'un ennemi, celui de la
+        // veilleuse, ou aucun (nul).
         public static CalageDesGestes.JeuDeGestes JeuExige(ReglagesDesModeles reglages, string nom)
         {
             if (reglages == null || string.IsNullOrWhiteSpace(nom)) return null;
             if (nom == reglages.heros) return CalageDesGestes.HEROS;
-            return reglages.EstLeDossierDUnEnnemi(nom) ? CalageDesGestes.ENNEMI : null;
+            if (reglages.EstLeDossierDUnEnnemi(nom)) return CalageDesGestes.ENNEMI;
+            return nom == reglages.veilleuse ? CalageDesGestes.VEILLEUSE : null;
         }
 
         // Le verdict du dossier `dossier` (un chemin d'asset, « Assets/Larsen/Modeles/<nom> ») ; celui que les réglages
@@ -447,7 +460,8 @@ namespace Larsen
 
         // Une ligne de refus pour chaque dossier que les réglages nomment et qui n'est pas parmi `presents` (des noms de
         // dossier) : celui du héros (ou des réglages qui ne le nomment pas), puis celui de chaque type d'ennemi, dans
-        // l'ordre des réglages. Vide quand tout dossier nommé est là.
+        // l'ordre des réglages, puis celui de la veilleuse (ou des réglages qui ne le nomment pas). Vide quand tout dossier
+        // nommé est là.
         public static List<string> RefusDesDossiersNommes(ReglagesDesModeles reglages, ICollection<string> presents)
         {
             var lignes = new List<string>();
@@ -459,7 +473,22 @@ namespace Larsen
             foreach (var e in reglages?.ennemis ?? new List<ReglagesDesModeles.DossierDUnType>())
                 if (e != null && !string.IsNullOrWhiteSpace(e.dossier) && !presents.Contains(e.dossier) && !lignes.Contains(e.dossier + " : refusé, aucun dossier"))
                     lignes.Add(e.dossier + " : refusé, aucun dossier");
+            string veilleuse = reglages?.veilleuse;
+            if (string.IsNullOrWhiteSpace(veilleuse))
+                lignes.Add("veilleuse : refusé, les réglages des modèles (" + CHEMIN_DES_REGLAGES + ") ne nomment pas son dossier");
+            else if (!presents.Contains(veilleuse) && !lignes.Contains(veilleuse + " : refusé, aucun dossier"))
+                lignes.Add(veilleuse + " : refusé, aucun dossier");
             return lignes;
+        }
+
+        // La ligne du relevé qui dit la veilleuse : le dossier `nom` que les réglages lui donnent et ce que son verdict
+        // `verdict` prouve (son squelette humanoïde, son seul geste, le repos, qui boucle sans saut de pose) ; nulle sans
+        // dossier nommé, ou sans verdict (le dossier manque : sa ligne de refus le dit déjà).
+        public static string LigneDeLaVeilleuse(string nom, Verdict verdict)
+        {
+            if (string.IsNullOrWhiteSpace(nom) || verdict == null) return null;
+            if (!verdict.Accepte) return "veilleuse : « " + nom + " » refusée, voir sa ligne";
+            return "veilleuse : « " + nom + " », squelette humanoïde, un seul geste, « " + CalageDesGestes.REPOS + " », qui boucle sans saut de pose";
         }
 
         // La commande : le relevé écrit dans le fichier de `-larsenReleve`, et redit au journal.
@@ -477,8 +506,12 @@ namespace Larsen
                 lignes.AddRange(verdict.notes.Select(n => verdict.nom + ", sans objet : " + n));
             }
             // Chaque dossier nommé doit être là : sans lui, rien ne prouve les gestes qu'il porterait.
-            var absents = RefusDesDossiersNommes(Reglages(), dossiers.Select(d => Path.GetFileName(d)).ToList());
+            var reglages = Reglages();
+            var absents = RefusDesDossiersNommes(reglages, dossiers.Select(d => Path.GetFileName(d)).ToList());
             lignes.AddRange(absents);
+            string veilleuse = reglages?.veilleuse;
+            string ligneDeLaVeilleuse = LigneDeLaVeilleuse(veilleuse, verdicts.FirstOrDefault(v => v.nom == veilleuse));
+            if (ligneDeLaVeilleuse != null) lignes.Add(ligneDeLaVeilleuse);
             lignes.Add(ControlerLeCorps(HEROS_ACTUEL).Ligne);
             foreach (var ligne in lignes) Debug.Log("MODELES : " + ligne);
             int code = dossiers.Count > 0 && absents.Count == 0 && verdicts.All(v => v.Accepte) ? 0 : 1;

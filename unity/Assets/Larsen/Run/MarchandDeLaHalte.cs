@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Larsen.Coeur;
 using UnityEngine;
@@ -22,6 +23,12 @@ namespace Larsen
     //   - Un achat ou une reprise fait sonner tout de suite la note de la rareté (`ButinDuSeuil.Sonner`) : celle de l'objet
     //     équipé, ou de celui revenu sur l'étal quand le héros reprend rien ; l'équipement le signale (`Annoncer`). Le
     //     morceau n'en change pas.
+    //   - Avec l'étal, il pose la veilleuse et son feu (`VeilleuseDeLaHalte`) : le feu est la clé `decor:feu-funeraire` du
+    //     décor des salles, dans la boîte de son gabarit, avec sa lumière (`PoseurDuDecor.Habiller`) à l'intensité
+    //     `intensiteDuFeuDeLaVeilleuse` des réglages de la run, sa portée et sa couleur restant celles du décor ; la veilleuse, le corps
+    //     de `CorpsDeLaVeilleuse`. Ni l'un ni l'autre n'a de collision ; il les retire avec l'étal. À chaque image, la
+    //     veilleuse avance des secondes de l'horloge audio passées depuis l'image d'avant, aucune combat suspendu. Sans décor
+    //     ou sans corps sans faute, il le dit une fois au journal, en erreur, et l'étal reste jouable sans eux.
     // Les distances et la couleur du plateau viennent de `reglages` ; le rayon, la forme et les couleurs des raretés, des
     // réglages du butin du seuil.
     public sealed class MarchandDeLaHalte : MonoBehaviour
@@ -40,6 +47,16 @@ namespace Larsen
         public ControleDeLaSalle salle;
         [Tooltip("la matière des objets et du plateau, teinte par place : froide, jamais celle du danger")]
         public Material matiere;
+        [Tooltip("le décor des salles : le gabarit et la lumière du feu de la veilleuse")]
+        public DecorDesSalles decor;
+        [Tooltip("les modèles du Studio ; sans lui, le feu garde sa forme simple")]
+        public CatalogueDesAssetsStudio catalogue;
+        [Tooltip("le corps de la veilleuse, rempli par l'éditeur depuis son dossier de Modeles/")]
+        public CorpsDeLaVeilleuse veilleuse;
+
+        public const string NOM_DU_FEU = "Feu de la veilleuse";
+        public const string PHRASE_SANS_FEU = "MARCHAND : la halte n'a pas de feu : il manque le décor des salles ou le gabarit de " + FormesDuDecor.CLE_FEU + " sur ";
+        public const string PHRASE_SANS_VEILLEUSE = "MARCHAND : la halte n'a pas de veilleuse : son corps manque ou a des fautes sur ";
 
         readonly List<string> emplacements = new List<string>();
         readonly List<Vector3> positions = new List<Vector3>();
@@ -49,6 +66,11 @@ namespace Larsen
         // L'étal du cœur montré ; nul hors d'une halte.
         Etal etal;
         ControleDeLaRun runBranchee;
+        Transform feu;
+        VeilleuseDeLaHalte laVeilleuse;
+        bool sansFeuDit, sansVeilleuseDit;
+        // Les échantillons de l'horloge audio lus à l'image d'avant ; -1 sans lecture.
+        long dernierEchantillon = -1;
 
         // Vrai tant que l'étal d'une halte est montré.
         public bool Pose => etal != null;
@@ -61,6 +83,13 @@ namespace Larsen
         public int Echanges { get; private set; }
         // Les pressions à portée que le cœur a refusées (sans assez de cuivre) depuis le début.
         public int Refus { get; private set; }
+        // Le feu de la veilleuse et sa lumière ; nuls tant qu'aucun n'a été posé, ou sans décor.
+        public GameObject Feu => feu != null ? feu.gameObject : null;
+        public bool FeuVisible => feu != null && feu.gameObject.activeSelf;
+        public Light LumiereDuFeu { get; private set; }
+        // La veilleuse ; nulle tant qu'aucune n'a été posée, ou sans corps sans faute.
+        public VeilleuseDeLaHalte Veilleuse => laVeilleuse;
+        public bool VeilleuseVisible => laVeilleuse != null && laVeilleuse.gameObject.activeSelf;
 
         bool Pret => reglages != null && run != null && heros != null && equipement != null && seuil != null && seuil.reglages != null && salle != null;
         ReglagesDuButin DuButin => seuil.reglages;
@@ -83,6 +112,8 @@ namespace Larsen
                 if (forme != null) Detruire(forme);
             formes.Clear();
             if (plateau != null) Detruire(plateau);
+            if (feu != null) Detruire(feu.gameObject);
+            if (laVeilleuse != null) Detruire(laVeilleuse.gameObject);
         }
 
         void Update() => Actualiser();
@@ -104,12 +135,13 @@ namespace Larsen
             runBranchee = null;
         }
 
-        // Une image de l'étal : il suit la halte, puis le bouton d'équipement pressé à cette image, à portée, y achète ou y
-        // reprend un achat.
+        // Une image de l'étal : il suit la halte, la veilleuse avance, puis le bouton d'équipement pressé à cette image, à
+        // portée, y achète ou y reprend un achat.
         public void Actualiser()
         {
             if (!Pret) return;
             Suivre();
+            AvancerLaVeilleuse();
             if (!Pose || heros.EntreesCoupees || heros.CombatSuspendu || heros.Tombe) return;
             if (!heros.Entrees.Equiper.WasPressedThisFrame()) return;
             Echanger();
@@ -147,6 +179,81 @@ namespace Larsen
             milieu.y = sol;
             PoserLePlateau(milieu, VersLesPortes(depart, portes));
             Montrer();
+            PoserLaVeilleuseEtSonFeu(depart, portes, sol);
+        }
+
+        // Pose le feu et la veilleuse à leurs places (`VeilleuseDeLaHalte.PlaceDuFeu`, `PlaceDeLaVeilleuse`), chacun fabriqué
+        // une seule fois ; ce qui ne se fabrique pas est dit une fois au journal.
+        void PoserLaVeilleuseEtSonFeu(Vector3 depart, Vector3 portes, float sol)
+        {
+            var placeDuFeu = VeilleuseDeLaHalte.PlaceDuFeu(reglages, depart, portes, sol);
+            if (FabriquerLeFeu())
+            {
+                feu.SetPositionAndRotation(placeDuFeu, Quaternion.LookRotation(VersLesPortes(depart, portes), Vector3.up));
+                feu.gameObject.SetActive(true);
+            }
+            if (FabriquerLaVeilleuse())
+                laVeilleuse.Poser(VeilleuseDeLaHalte.PlaceDeLaVeilleuse(reglages, depart, portes, sol), placeDuFeu);
+            dernierEchantillon = EchantillonsLus();
+        }
+
+        // Le feu, caché, fabriqué une seule fois : la clé du feu dans la boîte de son gabarit et sa lumière. Faux sans décor
+        // ou sans gabarit du feu, dit une fois au journal.
+        bool FabriquerLeFeu()
+        {
+            if (feu != null) return true;
+            if (sansFeuDit) return false;
+            var objet = new GameObject(NOM_DU_FEU).transform;
+            objet.SetParent(transform, false);
+            if (!PoseurDuDecor.Habiller(objet, FormesDuDecor.CLE_FEU, 1, decor, catalogue, out var lumiere))
+            {
+                Detruire(objet.gameObject);
+                sansFeuDit = true;
+                Debug.LogError(PHRASE_SANS_FEU + name);
+                return false;
+            }
+            foreach (var collision in objet.GetComponentsInChildren<Collider>(true))
+            {
+                collision.enabled = false;
+                Detruire(collision);
+            }
+            foreach (var rendu in objet.GetComponentsInChildren<Renderer>(true)) rendu.shadowCastingMode = ShadowCastingMode.Off;
+            // Posé sur le sol jouable, il éclaire à son intensité à lui : la zone du danger y tranche encore.
+            lumiere.intensity = reglages.intensiteDuFeuDeLaVeilleuse;
+            objet.gameObject.SetActive(false);
+            feu = objet;
+            LumiereDuFeu = lumiere;
+            return true;
+        }
+
+        // La veilleuse, cachée, fabriquée une seule fois du corps livré. Faux sans corps, ou s'il a des fautes, dit une fois
+        // au journal.
+        bool FabriquerLaVeilleuse()
+        {
+            if (laVeilleuse != null) return true;
+            if (sansVeilleuseDit) return false;
+            var fautes = veilleuse != null ? veilleuse.Fautes() : new List<string> { "aucun corps de la veilleuse" };
+            if (fautes.Count == 0) laVeilleuse = VeilleuseDeLaHalte.Fabriquer(transform, veilleuse, reglages);
+            if (laVeilleuse != null) return true;
+            if (fautes.Count == 0) fautes.Add("son modèle n'a pas d'Animator");
+            sansVeilleuseDit = true;
+            Debug.LogError(PHRASE_SANS_VEILLEUSE + name + " : " + string.Join(" ; ", fautes));
+            return false;
+        }
+
+        // Les échantillons joués de l'horloge audio, sur tous les morceaux ; -1 sans horloge partie.
+        long EchantillonsLus() => run != null && run.horloge != null && run.horloge.Commence ? run.horloge.EchantillonsDeTousLesMorceaux : -1;
+
+        // La veilleuse montrée avance des secondes de l'horloge audio passées depuis l'image d'avant, aucune combat suspendu.
+        void AvancerLaVeilleuse()
+        {
+            long lus = EchantillonsLus();
+            long ecoules = dernierEchantillon >= 0 && lus >= 0 ? Math.Max(0, lus - dernierEchantillon) : 0;
+            dernierEchantillon = lus;
+            if (!VeilleuseVisible) return;
+            var lue = run.horloge != null ? run.horloge.Horloge : null;
+            double secondes = heros.CombatSuspendu || lue == null || lue.Frequence <= 0 ? 0 : ecoules / (double)lue.Frequence;
+            laVeilleuse.Avancer(secondes, heros.transform.position);
         }
 
         // Les points du sol des `nombre` places d'un étal, de gauche à droite : en rang, `distanceDeLEtal` devant `depart`,
@@ -184,7 +291,7 @@ namespace Larsen
         // La hauteur du sol de `salle` : celle de son cercle de départ, ou la sienne.
         public static float SolDe(ControleDeLaSalle salle) => salle.depart != null ? salle.depart.position.y : salle.transform.position.y;
 
-        // Retire l'étal : les formes et le plateau se cachent.
+        // Retire l'étal : les formes, le plateau, le feu et la veilleuse se cachent.
         public void Retirer()
         {
             etal = null;
@@ -193,6 +300,8 @@ namespace Larsen
             foreach (var forme in formes)
                 if (forme != null) forme.SetActive(false);
             if (plateau != null) plateau.SetActive(false);
+            if (feu != null) feu.gameObject.SetActive(false);
+            if (laVeilleuse != null) laVeilleuse.gameObject.SetActive(false);
         }
 
         // L'objet que la place de `emplacement` montre : celui à vendre, ou, acheté, celui que le héros y a laissé (nul s'il

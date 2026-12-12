@@ -148,13 +148,13 @@ namespace Larsen.Tests
         }
 
         // La halte et son marchand : l'étal posé, la carte devant l'objet qu'on va acheter, l'achat, puis le refus d'un objet trop
-        // cher, puis la carte la plus large de l'étal, qui tient dans sa place, puis la carte d'un légendaire de l'étal ; chacun
-        // reprend la run, la bourse et l'étal que le précédent a laissés.
+        // cher, puis la carte la plus large de l'étal, qui tient dans sa place, puis la carte d'un légendaire de l'étal, puis la
+        // veilleuse qui se tourne vers le héros ; chacun reprend la run, la bourse et l'étal que le précédent a laissés.
         [Test]
         public void LeGroupeHalteJoueSesScenariosDansLOrdreOuIlsSEnchainent()
         {
             var noms = Capture.ScenariosDuGroupe("halte").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "a-etal", "b-carte", "c-achat", "d-refus", "e-carte-la-plus-large", "f-legendaire" }));
+            Assert.That(noms, Is.EqualTo(new[] { "a-etal", "b-carte", "c-achat", "d-refus", "e-carte-la-plus-large", "f-legendaire", "g-veilleuse" }));
         }
 
         // Le répertoire et l'objet gardé : l'objet nouveau de l'étal, l'écran de mort et son choix, le départ avec l'objet choisi

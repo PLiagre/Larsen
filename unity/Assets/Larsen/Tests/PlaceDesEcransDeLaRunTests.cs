@@ -27,6 +27,10 @@ namespace Larsen.Tests
     //     puis devant chaque objet : chaque forme projetée se voit dans l'écran, sous aucun écran (carte comprise), et ne
     //     couvre pas le héros ; à la place de départ, pas non plus le disque autour de lui. Un objet posé sur la Vie, la
     //     carte, la bourse, le héros ou hors de l'écran est vu fautif.
+    //   - La veilleuse de la halte et son feu, posés comme le marchand les pose (`VeilleuseDeLaHalte.PlaceDuFeu`,
+    //     `PlaceDeLaVeilleuse`), le héros à sa place de départ puis devant chaque objet : ni la boîte du feu (celle de son
+    //     gabarit) ni celle de la veilleuse (les bornes du corps livré, sans dépendre de son regard) ne recouvrent à l'écran un
+    //     objet de l'étal ni la carte du butin. Une veilleuse posée sur un objet ou sur la carte est vue fautive.
     //   - Les pierres des contraintes, posées comme elles se posent (`PierresDesContraintes.Places`), le héros à sa place de
     //     départ : chaque pierre se voit en entier dans l'écran, sous aucun écran (carte comprise), sans couvrir le héros
     //     ni, à l'œil, les deux cercles (ses coins suivis le long du regard jusqu'au sol restent hors d'eux) ;
@@ -445,6 +449,153 @@ namespace Larsen.Tests
 
                 var dehors = PlaceDeLaCarteEtDesCasesTests.Fautes("l'objet", new Rect(LARGEUR - livre.width / 2, livre.y, livre.width, livre.height), zones, pivot, autour, LARGEUR, HAUTEUR);
                 Assert.That(dehors.Any(f => f.Contains("sort de l'écran")), Is.True, "un objet qui sort de l'écran n'est pas vu : " + string.Join("\n", dehors));
+            });
+        }
+
+        // ------------------------------- la veilleuse de la halte
+
+        // Le rectangle d'écran des points `coins` du monde, projetés par la caméra ; chacun est devant elle.
+        Rect RectangleDesCoins(Camera vue, IEnumerable<Vector3> coins, string quoi, int largeur, int hauteur)
+        {
+            float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
+            int nombre = 0;
+            foreach (var coin in coins)
+            {
+                Assert.That(vue.worldToCameraMatrix.MultiplyPoint(coin).z, Is.LessThan(-vue.nearClipPlane), quoi + " est derrière la caméra");
+                var point = PanneauDesCommandes.PointALEcran(vue, largeur, hauteur, coin);
+                xMin = Mathf.Min(xMin, point.x);
+                yMin = Mathf.Min(yMin, point.y);
+                xMax = Mathf.Max(xMax, point.x);
+                yMax = Mathf.Max(yMax, point.y);
+                nombre++;
+            }
+            Assert.That(nombre, Is.EqualTo(8), quoi + " n'a pas ses huit coins : la preuve ne prouve rien");
+            return Rect.MinMaxRect(xMin, yMin, xMax, yMax);
+        }
+
+        // Les huit coins d'une boîte debout sur le sol en `place`, de demi-côté `demiCote` le long des axes du rang, de
+        // `haut` de hauteur, son bas à `bas` sous la hauteur de `place`.
+        static IEnumerable<Vector3> CoinsDUneBoite((Vector3 long_, Vector3 travers) axes, Vector3 place, float demiCote, float bas, float haut)
+        {
+            foreach (int sx in new[] { -1, 1 })
+                foreach (float hauteur in new[] { bas, bas + haut })
+                    foreach (int sz in new[] { -1, 1 })
+                        yield return place + axes.long_ * (sx * demiCote) + Vector3.up * hauteur + axes.travers * (sz * demiCote);
+        }
+
+        // Le rectangle d'écran du feu de la halte posé à sa place livrée : la boîte du gabarit du feu du décor livré (côté et
+        // hauteur à taille 1), debout sur le sol, tournée vers les portes comme le marchand la tourne.
+        internal Rect RectangleDuFeu(Camera vue, ControleDeLaSalle salle, Vector3 depart, int largeur, int hauteur)
+        {
+            var gabarit = DecorDesSallesTests.DecorLivre().GabaritDe(FormesDuDecor.CLE_FEU);
+            Assert.That(gabarit, Is.Not.Null, "le décor livré n'a pas de gabarit pour " + FormesDuDecor.CLE_FEU);
+            Assert.That(gabarit.cote, Is.GreaterThan(0), "le gabarit du feu n'a pas de côté : la preuve ne prouve rien");
+            Assert.That(gabarit.hauteur, Is.GreaterThan(0), "le gabarit du feu n'a pas de hauteur : la preuve ne prouve rien");
+            var place = VeilleuseDeLaHalte.PlaceDuFeu(reglagesDeLaRun, depart, MarchandDeLaHalte.MilieuDesPortes(salle, depart), MarchandDeLaHalte.SolDe(salle));
+            return RectangleDesCoins(vue, CoinsDUneBoite(AxesDUnePierre(salle, depart), place, gabarit.cote / 2, 0, gabarit.hauteur), "le feu", largeur, hauteur);
+        }
+
+        // Le rectangle d'écran de la veilleuse posée à sa place livrée : le corps livré, instancié et posé là, détruit ensuite ;
+        // une boîte qui ne dépend pas de son regard (elle se tourne en jeu), centrée sur sa place, de demi-côté le rayon du
+        // cercle au sol qui contient ses bornes tournées, du bas au haut de ses bornes en hauteur.
+        internal Rect RectangleDeLaVeilleuse(Camera vue, ControleDeLaSalle salle, Vector3 depart, int largeur, int hauteur)
+        {
+            var corps = AssetDatabase.LoadAssetAtPath<CorpsDeLaVeilleuse>(CorpsDeLaVeilleuseAuBuild.CHEMIN);
+            Assert.That(corps, Is.Not.Null, CorpsDeLaVeilleuseAuBuild.CHEMIN + " ne se charge pas");
+            Assert.That(corps.corps, Is.Not.Null, "le corps de la veilleuse n'a pas de modèle");
+            var place = VeilleuseDeLaHalte.PlaceDeLaVeilleuse(reglagesDeLaRun, depart, MarchandDeLaHalte.MilieuDesPortes(salle, depart), MarchandDeLaHalte.SolDe(salle));
+            var instance = Object.Instantiate(corps.corps, place, Quaternion.identity);
+            try
+            {
+                Assert.That(HabilleurStudio.Bornes(instance, out var bornes), Is.True, "le corps de la veilleuse n'a aucun rendu : la preuve ne prouve rien");
+                // Le rayon, à plat, du cercle qui contient ses bornes quel que soit son regard : de sa place au centre des
+                // bornes, plus la demi-diagonale de leur rectangle au sol.
+                float demi = new Vector2(bornes.center.x - place.x, bornes.center.z - place.z).magnitude + new Vector2(bornes.extents.x, bornes.extents.z).magnitude;
+                Assert.That(demi, Is.GreaterThan(0), "le corps de la veilleuse n'a pas de largeur : la preuve ne prouve rien");
+                Assert.That(bornes.size.y, Is.GreaterThan(0), "le corps de la veilleuse n'a pas de hauteur : la preuve ne prouve rien");
+                var axes = (Vector3.right, Vector3.forward);
+                return RectangleDesCoins(vue, CoinsDUneBoite(axes, place, demi, bornes.min.y - place.y, bornes.size.y), "la veilleuse", largeur, hauteur);
+            }
+            finally
+            {
+                Object.DestroyImmediate(instance);
+            }
+        }
+
+        // Les zones nommées que `rectangle` recouvre : une phrase par zone, qui nomme `quoi` et la zone. Vide quand il n'en
+        // recouvre aucune. Une fonction pure.
+        static List<string> FautesDeRecouvrement(string quoi, Rect rectangle, IEnumerable<(string nom, Rect zone)> aNePasCouvrir)
+        {
+            var fautes = new List<string>();
+            foreach (var (nom, zone) in aNePasCouvrir)
+                if (rectangle.Overlaps(zone)) fautes.Add(quoi + " " + rectangle + " recouvre " + nom + " " + zone);
+            return fautes;
+        }
+
+        // Les rectangles que ni la veilleuse ni son feu ne recouvrent : chaque objet de l'étal, et la carte du butin.
+        List<(string nom, Rect zone)> ZonesDeLaVeilleuse(Camera vue, ControleDeLaSalle salle, Vector3 depart, int largeur, int hauteur)
+        {
+            var zones = new List<(string nom, Rect zone)>();
+            var places = PlacesDeLEtal(salle, depart);
+            for (int i = 0; i < places.Count; i++) zones.Add(("l'objet " + i + " de l'étal", RectangleDUneForme(vue, places[i], largeur, hauteur)));
+            zones.Add(("la carte", CarteDuButin.Rectangle(butin, largeur, hauteur)));
+            return zones;
+        }
+
+        // Le héros à sa place de départ, puis devant chaque objet de l'étal : ni le feu ni la veilleuse ne recouvrent un objet
+        // de l'étal ni la carte du butin qui se montre devant lui.
+        [TestCase(1280, 720, TestName = "LaVeilleuseNeCouvreRien_1280x720")]
+        [TestCase(1600, 900, TestName = "LaVeilleuseNeCouvreRien_1600x900")]
+        [TestCase(1920, 1080, TestName = "LaVeilleuseNeCouvreRien_1920x1080")]
+        [TestCase(1280, 800, TestName = "LaVeilleuseNeCouvreRien_1280x800_SteamDeck")]
+        public void LaVeilleuseEtSonFeuNeCouvrentNiLEtalNiLaCarte(int largeur, int hauteur)
+        {
+            Assert.That(emplacements, Is.GreaterThan(0), "le butin n'a aucun emplacement : la preuve ne prouve rien");
+            int verifies = 0;
+            for (int devant = -1; devant < emplacements; devant++)
+            {
+                int ici = devant;
+                string ou = ici < 0 ? "le héros à sa place de départ" : "le héros devant l'objet " + ici;
+                SurLaScene(largeur, hauteur, (salle, seuil, depart) => PlaceDuHeros(salle, depart, ici), (vue, salle, depart, pivot, autour) =>
+                {
+                    var zones = ZonesDeLaVeilleuse(vue, salle, depart, largeur, hauteur);
+                    Assert.That(zones, Has.Count.EqualTo(emplacements + 1));
+                    var feu = RectangleDuFeu(vue, salle, depart, largeur, hauteur);
+                    var veilleuse = RectangleDeLaVeilleuse(vue, salle, depart, largeur, hauteur);
+                    if (largeur == 1600) TestContext.WriteLine(ou + " à 1600 × 900 : le feu " + feu + ", la veilleuse " + veilleuse);
+                    Assert.That(feu.width, Is.GreaterThan(0), "le feu n'a pas de taille à l'écran : la preuve ne prouve rien");
+                    Assert.That(veilleuse.width, Is.GreaterThan(0), "la veilleuse n'a pas de taille à l'écran : la preuve ne prouve rien");
+                    var fautes = FautesDeRecouvrement("le feu", feu, zones);
+                    fautes.AddRange(FautesDeRecouvrement("la veilleuse", veilleuse, zones));
+                    verifies += 2 * zones.Count;
+                    Assert.That(fautes, Is.Empty, ou + ", à " + largeur + " × " + hauteur + " :\n" + string.Join("\n", fautes));
+                });
+            }
+            Assert.That(verifies, Is.EqualTo(2 * (emplacements + 1) * (emplacements + 1)), "toutes les places n'ont pas été vues : la preuve ne prouve rien");
+        }
+
+        // Rouge d'abord : la veilleuse à sa place livrée ne recouvre rien ; sa boîte d'écran déplacée sur l'objet 0 de l'étal,
+        // puis sur la carte, est vue fautive, et la faute nomme l'objet ou la carte.
+        [Test]
+        public void UneVeilleusePoseeSurUnObjetOuSurLaCarteEstVueFautive()
+        {
+            const int LARGEUR = 1280, HAUTEUR = 720;
+            SurLaScene(LARGEUR, HAUTEUR, (salle, seuil, depart) => depart, (vue, salle, depart, pivot, autour) =>
+            {
+                var zones = ZonesDeLaVeilleuse(vue, salle, depart, LARGEUR, HAUTEUR);
+                var livree = RectangleDeLaVeilleuse(vue, salle, depart, LARGEUR, HAUTEUR);
+                Assert.That(livree.width, Is.GreaterThan(0), "la veilleuse livrée n'a pas de taille à l'écran : le test ne prouve rien");
+                var aSaPlace = FautesDeRecouvrement("la veilleuse", livree, zones);
+                Assert.That(aSaPlace, Is.Empty, "la veilleuse livrée est vue fautive : " + string.Join("\n", aSaPlace));
+
+                foreach (var nom in new[] { "l'objet 0 de l'étal", "la carte" })
+                {
+                    var zone = zones.First(z => z.nom == nom).zone;
+                    var dessus = new Rect(zone.center - livree.size / 2, livree.size);
+                    var fautes = FautesDeRecouvrement("la veilleuse", dessus, zones);
+                    Assert.That(fautes.Any(f => f.Contains(nom)), Is.True, "une veilleuse posée sur " + nom + " n'est pas vue : " + string.Join("\n", fautes));
+                }
+                Assert.That(FautesDeRecouvrement("la veilleuse", livree, new List<(string nom, Rect zone)>()), Is.Empty, "une liste vide fait des fautes");
             });
         }
 

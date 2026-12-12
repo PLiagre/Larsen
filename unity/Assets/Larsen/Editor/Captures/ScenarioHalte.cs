@@ -8,7 +8,7 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Captures
 {
-    // La halte et son marchand (groupe « halte » : `-larsenScenario halte`), six photos dans l'ordre de leur nom ; ce que
+    // La halte et son marchand (groupe « halte » : `-larsenScenario halte`), sept photos dans l'ordre de leur nom ; ce que
     // l'une laisse dans la scène, la suivante le reprend. La scène, la run, la salle, le seuil, la bourse, le marchand, sa carte
     // et le bandeau sont ceux du jeu : rien n'est fabriqué à la main, et l'achat passe par `MarchandDeLaHalte.Echanger`, le
     // geste du bouton d'équipement à portée d'une place de l'étal. Les salles et les portes viennent de la graine de la run, tirée
@@ -21,9 +21,10 @@ namespace Larsen.Captures
     //   - « a-etal » : le héros entre dans le cercle, la run part, la première série est jouée jusqu'à la halte, où aucun
     //     ennemi n'entre pendant quelques temps d'horloge : le bandeau dit « Halte », le héros est à sa place de départ, la vie
     //     pleine, la bourse entre le prix d'un rare et celui d'un légendaire ; l'étal est posé sur son plateau, chaque place
-    //     montre l'objet à vendre, de la couleur de sa rareté, et se voit sans que le héros la cache ; la carte est cachée. Elle
-    //     échoue si la bourse est hors de cet intervalle, si une place est vide, d'une autre couleur ou cachée, ou si un
-    //     ennemi entre.
+    //     montre l'objet à vendre, de la couleur de sa rareté, et se voit sans que le héros la cache ; la carte est cachée ;
+    //     le feu et la veilleuse sont posés, se voient sur la photo, hors de l'interface, et elle regarde son feu à un degré
+    //     près. Elle échoue si la bourse est hors de cet intervalle, si une place est vide, d'une autre couleur ou cachée, si un
+    //     ennemi entre, si le feu ou la veilleuse manque ou ne se voit pas, ou si elle ne regarde pas son feu.
     //   - « b-carte » : le héros est posé à côté de l'objet le moins cher que sa bourse paie, à portée, à sa droite vue de
     //     la caméra ; la carte se montre devant l'étal, dit le nom et la rareté de l'objet sur sa première ligne et son prix, celui
     //     que le fichier de run donne à sa rareté, sur la deuxième (« 45 cuivre »). Elle échoue si l'étal n'a rien d'abordable,
@@ -47,6 +48,10 @@ namespace Larsen.Captures
     //     de ». Elle échoue si l'étal de la run n'a aucun légendaire (elle n'en dresse pas à la main), si le prix d'un légendaire
     //     à vendre n'est pas celui de sa rareté (un légendaire laissé par un achat dit « rend … »), si la carte ne dit pas
     //     l'effet, ou si le héros ou la carte cachent la forme.
+    //   - « g-veilleuse » : le héros se pose devant la première place de l'étal, la plus à gauche, et l'horloge audio avance
+    //     d'un peu plus d'une seconde, un quart de temps par image : la veilleuse, qui regardait son feu, se tourne vers lui et
+    //     se voit sur la photo. Elle échoue si le héros n'a pas la place à portée ou n'est pas à moins de la distance de son
+    //     regard, si elle ne regarde pas le héros, si son regard en est écarté de plus d'un degré, ou si elle ne se voit pas.
     // L'horloge audio est figée et le temps du jeu arrêté : rien ne dépend de la cadence de la capture ; personne ne marche,
     // aucun coup ne frappe.
     static class ScenarioHalte
@@ -68,6 +73,12 @@ namespace Larsen.Captures
         const int TEMPS_DE_LA_HALTE = 8;
         // L'écart toléré entre deux positions que le scénario pose et celles qu'il relit.
         const float TOLERANCE_M = 1e-3f;
+        // L'écart à plat toléré entre le regard de la veilleuse et la direction de ce qu'elle regarde, en degrés.
+        const float TOLERANCE_DU_REGARD_DEG = 1f;
+        // Ce que « g-veilleuse » laisse passer d'horloge audio pour que la veilleuse ait le temps de se tourner (un demi-tour
+        // lui prend moins d'une seconde), et la part d'un temps que l'horloge avance à chaque image.
+        const double SECONDES_DU_REGARD = 1.1;
+        const double PART_DE_TEMPS_PAR_IMAGE = 0.25;
 
         static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
 
@@ -143,6 +154,14 @@ namespace Larsen.Captures
             if (!s.marchand.PlateauVisible) throw new InvalidOperationException("le plateau de l'étal ne se voit pas");
             VerifierLesFormes(camera, s);
             if (s.carte.Visible) throw new InvalidOperationException("la carte se montre alors que le héros est à sa place de départ : « " + s.carte.Texte.Replace("\n", " / ") + " »");
+
+            // Le feu et la veilleuse sont posés, se voient sur la photo, et elle regarde son feu.
+            if (!s.marchand.FeuVisible || s.marchand.Feu == null) throw new InvalidOperationException("la halte ne pose pas le feu de la veilleuse");
+            if (!s.marchand.VeilleuseVisible || s.marchand.Veilleuse == null || s.marchand.Veilleuse.Corps == null) throw new InvalidOperationException("la halte ne pose pas la veilleuse");
+            VerifierQueCelaSeVoit(camera, s.salle, "le feu", s.marchand.Feu.transform.position);
+            VerifierQueCelaSeVoit(camera, s.salle, "la veilleuse", MilieuDeLaVeilleuse(s));
+            float ecart = EcartDuRegard(s.marchand.Veilleuse, s.marchand.Veilleuse.Feu);
+            if (!(ecart < TOLERANCE_DU_REGARD_DEG)) throw new InvalidOperationException("la veilleuse ne regarde pas son feu : son regard en est écarté de " + ecart + "° (tolérance " + TOLERANCE_DU_REGARD_DEG + "°)");
         }
 
         [ScenarioDeCapture("halte", "b-carte")]
@@ -376,6 +395,45 @@ namespace Larsen.Captures
             VerifierQueCelaSeVoit(camera, s.salle, "le légendaire de « " + e + " »", forme.transform.position);
             VerifierQueLeHerosNeCachePas(camera, s, e, forme);
             VerifierQueLaCarteSeVoit(camera, s, forme);
+        }
+
+        [ScenarioDeCapture("halte", "g-veilleuse")]
+        static IEnumerator Veilleuse(Camera camera)
+        {
+            var s = Retrouver();
+            VerifierQueLaHalteEstLa(s, "« f-legendaire »");
+            if (!s.marchand.VeilleuseVisible || s.marchand.Veilleuse == null || s.marchand.Veilleuse.Corps == null) throw new InvalidOperationException("la halte ne montre pas la veilleuse : ce scénario se joue après « a-etal »");
+            var veilleuse = s.marchand.Veilleuse;
+
+            // Le héros devant la première place de l'étal, la plus à gauche : la veilleuse se tourne vers la caméra.
+            string emplacement = s.marchand.Emplacements[0];
+            foreach (var image in PoserLeHerosDevant(camera, s, emplacement)) yield return null;
+
+            // L'horloge audio avance d'un peu plus d'une seconde, un quart de temps par image, puis la pose se tient.
+            double duree = 60.0 / s.horloge.reglages.tempo;
+            double temps = (source.TempsDsp - s.horloge.Depart) / duree;
+            int images = (int)Math.Ceiling(SECONDES_DU_REGARD / (duree * PART_DE_TEMPS_PAR_IMAGE));
+            for (int i = 0; i < images; i++)
+            {
+                temps += PART_DE_TEMPS_PAR_IMAGE;
+                source.TempsDsp = s.horloge.Depart + temps * duree;
+                yield return null;
+            }
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+
+            string aPortee = s.marchand.EmplacementAPortee();
+            if (aPortee != emplacement) throw new InvalidOperationException("le héros posé devant « " + emplacement + " » n'a pas cette place à portée, mais « " + aPortee + " »");
+            var ecartAPlat = s.heros.transform.position - veilleuse.transform.position;
+            ecartAPlat.y = 0;
+            float distance = ecartAPlat.magnitude;
+            float portee = s.marchand.reglages.distanceDuRegard;
+            if (!(distance < portee)) throw new InvalidOperationException("le héros est à " + distance + " m de la veilleuse, au-delà de la distance de son regard, " + portee + " m : la scène ne prouve rien");
+            if (!veilleuse.RegardeLeHeros) throw new InvalidOperationException("la veilleuse ne regarde pas le héros, à " + distance + " m d'elle pour " + portee + " m de portée, après " + images + " image(s) d'horloge avancée de " + SECONDES_DU_REGARD + " s");
+            float ecart = EcartDuRegard(veilleuse, s.heros.transform.position);
+            if (!(ecart < TOLERANCE_DU_REGARD_DEG)) throw new InvalidOperationException("la veilleuse ne fait pas face au héros : son regard en est écarté de " + ecart + "° (tolérance " + TOLERANCE_DU_REGARD_DEG + "°), après " + veilleuse.Temps + " s d'horloge audio");
+            VerifierQueCelaSeVoit(camera, s.salle, "la veilleuse", MilieuDeLaVeilleuse(s));
+            if (Vector3.Distance(camera.transform.position - s.heros.transform.position, ecartDeJeu) > TOLERANCE_M) throw new InvalidOperationException("la caméra n'est pas à son écart de jeu du héros");
         }
 
         // ----- les gestes de la run -----
@@ -654,6 +712,20 @@ namespace Larsen.Captures
             var herosAEcran = ScenarioRun.RectangleAEcran(camera, s.heros.Corps.bounds);
             var formeAEcran = ScenarioRun.RectangleAEcran(camera, BornesDeLaForme(forme, "l'objet de « " + emplacement + " »"));
             if (herosAEcran.Overlaps(formeAEcran)) throw new InvalidOperationException("le héros " + herosAEcran + " cache l'objet de « " + emplacement + " » " + formeAEcran);
+        }
+
+        // Le centre des bornes du corps de la veilleuse : un point à mi-hauteur de ce qu'elle montre.
+        static Vector3 MilieuDeLaVeilleuse(Scene s) => BornesDeLaForme(s.marchand.Veilleuse.Corps, "le corps de la veilleuse").center;
+
+        // L'écart à plat, en degrés, entre le regard du corps de la veilleuse et la direction de `cible`.
+        static float EcartDuRegard(VeilleuseDeLaHalte veilleuse, Vector3 cible)
+        {
+            var corps = veilleuse.Corps.transform;
+            var vers = cible - corps.position;
+            vers.y = 0;
+            var avant = corps.forward;
+            avant.y = 0;
+            return Vector3.Angle(avant, vers);
         }
 
         // `point` tient dans la photo, hors de l'interface (y compris le compteur de la bourse) : il n'a pas besoin de repère au bord.

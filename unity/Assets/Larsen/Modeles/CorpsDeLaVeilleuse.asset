@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a237e00f300b0ea4798ea044f32bebe7, type: 3}
+  m_Name: CorpsDeLaVeilleuse
+  m_EditorClassIdentifier: 
+  nom: veilleuse-essai
+  corps: {fileID: 919132149155446097, guid: 8ac8810ce3282ba42bdac918412cdbf7, type: 3}
+  repos: {fileID: -623603649343465320, guid: bf781568293d50e49aa110fb11f0c4ec, type: 3}
+  calage: {fileID: 4900000, guid: 04eadf7d1aef5aa4a8a18bf95107e5d9, type: 3}

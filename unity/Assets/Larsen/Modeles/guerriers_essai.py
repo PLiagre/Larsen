@@ -9,9 +9,10 @@ largeur et son épaisseur relatives. Son corps est fait des volumes du témoin, 
 os, et de son arme, pesée à la main qui la tient. Deux matières, un os pâle et froid pour le corps et un fer sombre pour
 l'arme ; aucune n'est verte, la couleur du danger. La recette d'un guerrier écrit, dans son dossier :
   - `<nom>.fbx` : le corps et son squelette, sans animation ;
-  - `<nom>@<geste>.fbx` : le squelette seul et un geste cuit, à 60 images par seconde, pour chacun des sept gestes
-    d'un ennemi ;
-  - `calage.txt` : une ligne par geste, s'il boucle, les mètres d'un cycle de marche, l'instant du coup de l'annonce ;
+  - `<nom>@<geste>.fbx` : le squelette seul et un geste cuit, à 60 images par seconde, pour chacun des gestes du
+    personnage : les sept d'un ennemi, ou le jeu que le personnage déclare (une veilleuse n'a que son repos) ;
+  - `calage.txt` : une ligne par geste, s'il boucle, et, si le personnage a ces gestes, les mètres d'un cycle de marche
+    et l'instant du coup de l'annonce ;
   - `provenance.txt` : l'outil, la formule et la date.
 Chaque geste se joue sur place : le bassin ne bouge que sur la verticale. Une boucle finit sur sa première pose.
 
@@ -23,7 +24,9 @@ Les durées viennent des réglages livrés du jeu, lus dans leurs fichiers : l'a
 type (`Ennemis/`), au tempo du morceau du lieu (`Musique/ReglagesDuTemps.asset`) ; l'étourdi boucle sur la période de son
 vacillement (`Corps/Resources/ReglagesDesCorps.asset`) ; un cycle de marche dure deux temps et parcourt ce que la
 vitesse d'approche du type fait en ce temps ; le coup d'un tir part `avanceDuDepart` temps avant la frappe. Les autres
-durées sont des chiffres de départ, dans `DUREES_DE_DEPART`.
+durées sont des chiffres de départ, dans `DUREES_DE_DEPART`. Un personnage qui n'est pas un ennemi (la veilleuse de la
+halte) déclare ses gestes, ceux qui bouclent et ses durées dans `Guerrier`, au lieu de lire un type d'ennemi ; sa
+matière « d'arme » peut être celle d'un vêtement.
 
 Rejouée, une recette réécrit les mêmes octets : elle se relance avec un hachage fixe, et l'en-tête de chaque fichier FBX
 porte la date de la provenance.
@@ -115,10 +118,22 @@ class Guerrier:
     (-0,75 ; 0 ; 1,44) et la gauche en (0,75 ; 0 ; 1,44) ; axe_droit, axe_gauche : la direction au repos de l'arme de
     chaque main (aux mesures du témoin), ou None si la main n'oriente rien ; gestes : la fonction qui rend, pour un
     geste, ses poses clés `(instant, pose, allure)` ou une fonction de la phase, d'après ses durées.
+
+    Un personnage peut déclarer son propre jeu de gestes, par trois champs facultatifs :
+    noms_des_gestes : la liste de ses gestes, dans l'ordre du calage (défaut : `GESTES`, les sept d'un ennemi) ;
+    gestes_qui_bouclent : ceux de cette liste qui bouclent (défaut : `EN_BOUCLE`) ;
+    durees_des_gestes : la fonction qui rend, d'après le personnage, `(durees, cycle, coup)` : les durées de ses gestes en
+    secondes (arrondies à l'image), les mètres d'un cycle de marche et l'instant du coup de l'annonce, `cycle` et `coup`
+    valant None pour un personnage sans marche ni annonce (défaut : `durees_du_type`, qui lit les réglages de son type).
+    Le calage ne dit un cycle que pour une marche et un coup que pour une annonce qui sont dans son jeu. Un personnage
+    sans ennemi n'a ni `type` ni `reglages`.
     """
 
     def __init__(self, **champs):
         self.__dict__.update(champs)
+        self.noms_des_gestes = champs.get("noms_des_gestes", GESTES)
+        self.gestes_qui_bouclent = champs.get("gestes_qui_bouclent", EN_BOUCLE)
+        self.durees_des_gestes = champs.get("durees_des_gestes", durees_du_type)
         sz = self.hauteur / HAUTEUR_DU_TEMOIN
         self.echelle = Vector((sz * self.largeur, sz * self.epaisseur, sz))
 
@@ -624,14 +639,23 @@ def nombre(x, format_="%.2f"):
     return (format_ % x).replace(".", ",")
 
 
-def texte_du_calage(cycle, coup):
-    lignes = [
-        "# Le calage des gestes : une ligne « geste : valeur » par geste ; « # » ouvre un commentaire.",
-        "# « boucle » ou « une fois » ; puis, séparés par « ; », « cycle <m> m » (les mètres parcourus en un cycle)",
-        "# ou « coup <instant> » (l'instant où l'arme touche, ou celui où le tir part), en secondes de l'animation.",
-    ]
-    for nom in GESTES:
-        parties = ["boucle" if nom in EN_BOUCLE else "une fois"]
+def texte_du_calage(guerrier, cycle, coup):
+    """Le calage des gestes du personnage : « boucle » ou « une fois », le cycle de sa marche et le coup de son annonce
+    s'il a ces gestes. L'en-tête ne parle du cycle et du coup que s'il y en a un à dire."""
+    gestes = guerrier.noms_des_gestes
+    cycle_dit = "« cycle <m> m » (les mètres parcourus en un cycle)"
+    coup_dit = "« coup <instant> » (l'instant où l'arme touche, ou celui où le tir part), en secondes de l'animation."
+    lignes = ["# Le calage des gestes : une ligne « geste : valeur » par geste ; « # » ouvre un commentaire."]
+    if "marche" in gestes and "annonce" in gestes:
+        lignes += ["# « boucle » ou « une fois » ; puis, séparés par « ; », " + cycle_dit, "# ou " + coup_dit]
+    elif "marche" in gestes:
+        lignes.append("# « boucle » ou « une fois » ; puis « cycle <m> m » (les mètres parcourus en un cycle).")
+    elif "annonce" in gestes:
+        lignes.append("# « boucle » ou « une fois » ; puis " + coup_dit)
+    else:
+        lignes.append("# « boucle » ou « une fois ».")
+    for nom in gestes:
+        parties = ["boucle" if nom in guerrier.gestes_qui_bouclent else "une fois"]
         if nom == "marche":
             parties.append("cycle " + nombre(cycle, "%g") + " m")
         if nom == "annonce":
@@ -724,7 +748,7 @@ def construire(guerrier):
 
 
 def fabriquer(guerrier, recette):
-    """Écrit les fichiers du guerrier : son corps, ses sept gestes, son calage et sa provenance."""
+    """Écrit les fichiers du personnage : son corps, ses gestes, son calage et sa provenance."""
     marque = guerrier.nom.upper()
     if sys.flags.hash_randomization:
         code = relancer_avec_un_hachage_fixe(recette)
@@ -735,18 +759,18 @@ def fabriquer(guerrier, recette):
     sortie = dossier_de_sortie(recette)
     sortie.mkdir(parents=True, exist_ok=True)
     figer_la_date_de_l_export(guerrier.date)
-    durees, cycle, coup = durees_du_type(guerrier)
+    durees, cycle, coup = guerrier.durees_des_gestes(guerrier)
     squelette, corps, repos = construire(guerrier)
 
     chemin = sortie / (guerrier.nom + ".fbx")
     exporter(chemin, [squelette, corps], avec_animation=False)
     print(marque + " : écrit " + str(chemin))
-    for nom in GESTES:
+    for nom in guerrier.noms_des_gestes:
         fabriquer_le_geste(guerrier, squelette, repos, nom, durees, coup)
         chemin = sortie / (guerrier.nom + "@" + nom + ".fbx")
         exporter(chemin, [squelette], avec_animation=True)
         retirer_le_geste(squelette)
         print(marque + " : écrit " + str(chemin))
-    for fichier, texte in (("calage.txt", texte_du_calage(cycle, coup)), ("provenance.txt", texte_de_la_provenance(guerrier))):
+    for fichier, texte in (("calage.txt", texte_du_calage(guerrier, cycle, coup)), ("provenance.txt", texte_de_la_provenance(guerrier))):
         ecrire(sortie / fichier, texte)
         print(marque + " : écrit " + str(sortie / fichier))

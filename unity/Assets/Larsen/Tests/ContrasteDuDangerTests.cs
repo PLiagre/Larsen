@@ -145,8 +145,11 @@ namespace Larsen.Tests
                 .Select(c => c.ou + " : contraste " + c.contraste.ToString("0.00") + " sous " + r.contrasteMinimalDuDanger).ToList();
         }
 
-        // Les lumières des feux que le poseur de la première scène pose pour chaque salle de son décor, et les bornes du sol
-        // jouable. La scène est refermée sans rien garder ; une scène que l'éditeur tient ouverte n'est pas touchée.
+        // Les lumières des feux que le poseur de la première scène pose pour chaque salle de son décor, et celle du feu de
+        // l'étal de la halte (le dernier de la halte), et les bornes du sol jouable. Le feu de l'étal est où le marchand le
+        // pose : `PlaceDuFeu` depuis la place du héros de la scène, la lumière relevée de `hauteurDeLaLumiereDUnFeu`, à la
+        // portée d'un feu du décor et à l'intensité `intensiteDuFeuDeLaVeilleuse` des réglages de la run. La scène est refermée sans rien garder ; une scène que l'éditeur tient
+        // ouverte n'est pas touchée.
         internal static (Dictionary<string, List<Feu>> feux, Bounds sol) LireLesFeux()
         {
             var chemin = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).First();
@@ -166,6 +169,21 @@ namespace Larsen.Tests
                     Assert.That(poseur.Poser(decor.salle), Is.True, "le décor de « " + decor.salle + " » ne se pose pas");
                     feux[decor.salle] = poseur.LumieresDesFeux.Select(l => new Feu { place = l.transform.position, portee = l.range, intensite = l.intensity }).ToList();
                 }
+
+                var marchands = tout.Select(t => t.GetComponent<MarchandDeLaHalte>()).Where(m => m != null).ToList();
+                Assert.That(marchands, Has.Count.EqualTo(1), "la scène n'a pas un marchand de la halte");
+                var herosDeLaScene = tout.Select(t => t.GetComponent<ControleDuHeros>()).Where(h => h != null).ToList();
+                Assert.That(herosDeLaScene, Has.Count.EqualTo(1), "la scène n'a pas un héros");
+                Assert.That(feux, Does.ContainKey(DecorDesSalles.HALTE), "le décor n'a pas de halte : le feu de l'étal n'est pas jugé");
+                var marchand = marchands[0];
+                var depart = herosDeLaScene[0].transform.position;
+                var placeDuFeu = VeilleuseDeLaHalte.PlaceDuFeu(marchand.reglages, depart, MarchandDeLaHalte.MilieuDesPortes(marchand.salle, depart), MarchandDeLaHalte.SolDe(marchand.salle));
+                feux[DecorDesSalles.HALTE].Add(new Feu
+                {
+                    place = placeDuFeu + Vector3.up * poseur.decor.hauteurDeLaLumiereDUnFeu,
+                    portee = poseur.decor.porteeDUnFeu,
+                    intensite = marchand.reglages.intensiteDuFeuDeLaVeilleuse,
+                });
                 return (feux, sols[0].bounds);
             }
             finally
@@ -175,7 +193,8 @@ namespace Larsen.Tests
         }
 
         // Près de chaque feu de chaque salle, au sommet du battement, la zone du danger tranche encore sur le sol que le feu
-        // éclaire.
+        // éclaire : ceux du décor de la halte, et celui que le marchand pose avec l'étal, dont un cas porte sur le point du
+        // sol, à moins d'un mètre à plat de sa place.
         [Test]
         public void PresDeChaqueFeuLaZoneDuDangerTrancheSurLeSol()
         {
@@ -195,6 +214,18 @@ namespace Larsen.Tests
             var sansFeu = Contraste(scene.sol, danger, EclairageDe(r, r.salle, r.salle.couleurDeLaLumiere, r.amplitudeMaximale), scene.cosinus);
             var auDepart = cas.Where(c => c.ou.StartsWith(DecorDesSalles.DEPART + ",")).Select(c => c.contraste).ToList();
             Assert.That(auDepart.Min(), Is.LessThan(sansFeu), "les feux du départ n'éclairent pas le sol : le contrôle ne les juge pas");
+
+            // Le feu de l'étal est le dernier de la halte : un cas de la halte porte sur le point du sol qui lui est le plus
+            // proche, et ce point est à moins d'un mètre, à plat, de sa place.
+            var deLEtal = feux[DecorDesSalles.HALTE].Last();
+            var point = new Vector3(Mathf.Clamp(deLEtal.place.x, sol.min.x, sol.max.x), sol.max.y, Mathf.Clamp(deLEtal.place.z, sol.min.z, sol.max.z));
+            var aPlat = point - deLEtal.place;
+            aPlat.y = 0;
+            Assert.That(aPlat.magnitude, Is.LessThan(1f), "le feu de l'étal est à " + aPlat.magnitude.ToString("0.00") + " m, à plat, du sol jouable : le point jugé n'est pas près de lui");
+            string numero = "près du feu " + feux[DecorDesSalles.HALTE].Count + " en " + point.ToString("F1") + ",";
+            var deLaHalte = cas.Where(c => c.ou.StartsWith(DecorDesSalles.HALTE + ",") && c.ou.Contains(numero)).ToList();
+            Assert.That(deLaHalte, Has.Count.EqualTo(1), "aucun cas de la halte ne juge le feu de l'étal (« " + numero + " ») :\n" + string.Join("\n", cas.Select(c => c.ou)));
+            Assert.That(deLaHalte[0].contraste, Is.GreaterThanOrEqualTo(r.contrasteMinimalDuDanger), "près du feu de l'étal, le contraste du danger est sous le minimum");
         }
 
         // Un feu forgé, trop fort, juste au-delà du bord du sol et près de lui, fait tomber le contraste : c'est vu.

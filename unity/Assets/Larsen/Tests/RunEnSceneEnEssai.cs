@@ -242,6 +242,9 @@ namespace Larsen.Tests
             marchand.seuil = seuil;
             marchand.salle = salle;
             marchand.matiere = salle.matiereDuCercle;
+            marchand.decor = DecorDesSallesTests.DecorLivre();
+            marchand.veilleuse = AssetDatabase.LoadAssetAtPath<CorpsDeLaVeilleuse>(CorpsDeLaVeilleuseAuBuild.CHEMIN);
+            Assert.That(marchand.veilleuse, Is.Not.Null, "le corps de la veilleuse n'est pas à " + CorpsDeLaVeilleuseAuBuild.CHEMIN);
             marchand.Brancher();
 
             cases = Poser(new GameObject("Cases d'essai")).AddComponent<EmplacementsDuHeros>();

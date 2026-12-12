@@ -3034,6 +3034,61 @@ nommés, entiers ; jamais le témoin. Ces corps mènent leurs ennemis en salle
   image du coup de l'attaque (« La lame sur la cible ») : elle échoue si le héros
   n'est plus à la première image de son coup.
 
+### La veilleuse de la halte
+
+La veilleuse de feu, qui tient l'étal de la halte (« L'étal en scène »), est un
+personnage de `Modeles/` : le champ `veilleuse` de
+`unity/Assets/Larsen/Modeles/ReglagesDesModeles.asset` nomme son dossier,
+`veilleuse-essai`. Un nom vide, ou le dossier du héros ou d'un ennemi, rend les
+réglages faux.
+
+Elle n'a qu'**un seul geste, `repos`, qui boucle**, sans cycle ni repère ; son
+calage le dit (`repos : boucle`). Son dossier est refusé, outre les refus de
+« Le dépôt » et de « Le squelette » (un corps sans squelette humanoïde est
+refusé) :
+
+- **le repos manque** (« il manque les gestes de la veilleuse : repos ») ;
+- **un autre geste est là**, chacun nommé (« des gestes ne sont pas de la
+  veilleuse, qui n'a que repos : marche ») : son jeu est exclusif ;
+- **le calage est absent ou faux** (« « repos » doit boucler, le calage dit
+  « une fois » ») ;
+- **le repos saute** au-delà de `margeDuSautDePose`, ou est immobile (« Le saut
+  de pose »).
+
+Le relevé du contrôle écrit sa ligne de dossier (« veilleuse-essai : accepté »),
+une ligne de refus si son dossier manque ou n'est pas nommé, et la ligne de la
+veilleuse : « veilleuse : « veilleuse-essai », squelette humanoïde, un seul
+geste, « repos », qui boucle sans saut de pose ».
+
+`Modeles/CorpsDeLaVeilleuse.asset` porte au jeu son corps, son repos et son
+calage. Il ne s'écrit pas à la main : l'éditeur le remplit depuis le dossier
+nommé (`CorpsDeLaVeilleuseAuBuild`) après chaque import sous `Modeles/` et avant
+chaque build, qu'une faute fait échouer ; sans écran,
+`-executeMethod Larsen.CorpsDeLaVeilleuseAuBuild.Commande` sort 0 sans faute, 1
+sinon. Changer `veilleuse` change son corps dans le build, sans code : le corps
+de Meshy remplacera celui d'essai ainsi. Le build emporte son dossier entier.
+
+Son corps d'essai est fabriqué par Blender, sur le PC, par le module commun des
+guerriers d'essai, où un personnage déclare ses gestes, ceux qui bouclent et
+ses durées :
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup --python unity\Assets\Larsen\Modeles\veilleuse-essai\recette.py
+```
+
+Une femme debout, droite, les mains jointes devant elle, sans arme, de 1,75 m,
+plus fine que les guerriers (0,78, 0,78 et 0,6), en longue robe. Deux matières
+chaudes, en linéaire : « Peau » (0,62 ; 0,40 ; 0,25) et « Robe » (0,22 ; 0,045 ;
+0,02) ; aucune n'a la couleur du danger. Son repos est une respiration de 2 s
+(120 images), un chiffre de départ.
+
+**Ses preuves.** `ModelesTests` : la veilleuse d'essai est nommée, jugée sur son
+jeu et acceptée ; montée avec une marche en plus, sans repos, avec un repos calé
+« une fois » ou avec le modèle du Studio sans squelette pour corps, elle est
+refusée, la faute nommée ; son repos coupé à mi-souffle saute et est vu ; un
+dossier absent ou non nommé sort en refus ; son corps au build suit le dossier,
+et privé de son repos ou porté par un corps sans avatar humanoïde, il est vu.
+
 ### Le rendu à contours
 
 Tout modèle passé par ce chemin reçoit le même rendu, le shader
@@ -9067,6 +9122,31 @@ place, sans chargement.
   montre l'ancien objet que le héros y a laissé, avec son modèle s'il en a un,
   et rien s'il ne portait rien. La porte passée
   (ou la relance), l'étal se retire.
+  - **La veilleuse de feu tient l'étal** (`VeilleuseDeLaHalte`). Avec l'étal, le
+    marchand pose un feu funéraire, la clé `decor:feu-funeraire` du décor des
+    salles (le modèle du Studio, ou sa forme simple, dans la boîte de son
+    gabarit, sans ombre portée), à
+    `reculDuFeu` derrière le milieu de l'étal, du côté des portes ; et la
+    veilleuse, debout à `ecartDeLaVeilleuse` du feu, à gauche pour qui regarde
+    les portes (la borne des lieux est à droite). Ni l'un ni l'autre n'a de
+    collision ; ils se retirent avec l'étal. Les feux de la halte et le sien
+    tiennent dans les lumières qu'un objet reçoit.
+  - **Sa lumière** a la portée, la couleur et la hauteur d'un feu du décor,
+    mais son intensité à elle, `intensiteDuFeuDeLaVeilleuse` : posé sur le sol
+    jouable, au contraire des feux du décor, il éclaire juste assez pour un
+    halo chaud, et la zone du danger tranche encore sous lui, au sommet du
+    battement (« La lisibilité du danger »). Il ne bat pas avec la musique.
+  - Posée, **elle regarde son feu**. Quand le héros est à moins de
+    `distanceDuRegard` d'elle, à plat, **elle se tourne vers lui**, sinon vers
+    son feu, d'au plus `vitesseDuRegard` degrés par seconde : à portée de
+    n'importe quelle place de l'étal, elle lui fait face en moins d'une
+    seconde. Elle joue son repos en boucle. Son regard et son repos avancent sur
+    l'horloge audio, et ne bougent pas combat suspendu.
+  - Elle ne parle pas, ne vend rien de plus, et ne change ni un prix ni un
+    tirage. Ses couleurs sont chaudes, jamais de la famille du danger. Son
+    corps est celui que nomme `ReglagesDesModeles.veilleuse` (« Les modèles ») ;
+    sans corps sans faute, la halte le dit en erreur au journal, sans
+    veilleuse, et l'étal reste jouable.
   - **La place la plus proche du héros**, à plat, à `rayonDuButin` au plus, est
     à portée. **Le bouton d'équipement** y achète l'objet à vendre, au prix de
     sa rareté lu dans le fichier de run, ou reprend l'achat qui y a été fait et
@@ -9550,6 +9630,11 @@ test garde ce tableau égal à l'asset.
 | écart entre deux objets de l'étal, de centre à centre | `ecartEntreLesObjetsDeLEtal` | 3 m |
 | épaisseur du plateau de l'étal | `epaisseurDuPlateau` | 0,1 m |
 | débord du plateau autour des objets | `debordDuPlateau` | 0,4 m |
+| du milieu de l'étal au feu de la veilleuse, vers les portes | `reculDuFeu` | 2 m |
+| du feu à la veilleuse, à gauche pour qui regarde les portes | `ecartDeLaVeilleuse` | 1,5 m |
+| intensité de la lumière du feu de la veilleuse | `intensiteDuFeuDeLaVeilleuse` | 0,4 |
+| vitesse à laquelle la veilleuse se tourne | `vitesseDuRegard` | 240 degrés par seconde |
+| distance du héros, à plat, en deçà de laquelle la veilleuse le regarde | `distanceDuRegard` | 7 m |
 | de la place de départ au milieu du rang des pierres, à l'opposé des portes | `distanceDesPierres` | 2 m |
 | écart entre deux pierres, de centre à centre | `ecartEntreLesPierres` | 0,7 m |
 | largeur d'une pierre, le long du rang | `largeurDUnePierre` | 0,35 m |
