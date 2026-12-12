@@ -10,6 +10,8 @@ def test_les_reglages_du_depot_se_lisent():
     assert r.tempo_min < r.tempo_max <= 2 * r.tempo_min
     assert r.seuil_derive_ms > 0
     assert r.temps_min >= r.fenetre_derive_temps
+    assert r.tolerance_longueur_ms >= 0
+    assert isinstance(r.temps_par_mesure, int) and r.temps_par_mesure >= 1
 
 
 def _ecrire(tmp_path, remplace: dict[str, str] | None = None, ajoute: str = "", retire: str = ""):
@@ -41,6 +43,9 @@ def _ecrire(tmp_path, remplace: dict[str, str] | None = None, ajoute: str = "", 
     ({"modele_separation": "3"}, "modele_separation"),
     ({"calage_portee_ms": "0"}, "calage_portee_ms"),
     ({"calage_extrait_s": "0.4"}, "calage_extrait_s"),
+    ({"tolerance_longueur_ms": "-1"}, "tolerance_longueur_ms"),
+    ({"temps_par_mesure": "0"}, "temps_par_mesure"),
+    ({"temps_par_mesure": "2.5"}, "entier"),
 ])
 def test_un_reglage_hors_de_son_domaine_est_refuse(tmp_path, remplace, raison):
     with pytest.raises(ReglagesRefuses, match=raison):
