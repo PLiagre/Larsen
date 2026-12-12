@@ -15,9 +15,6 @@ namespace Larsen
         // La moitié du cube de la porte, dans son propre repère : ses faces sont à cette distance de son milieu.
         static readonly float MOITIE = new Rect(0, 0, 1, 1).center.x;
 
-        // Les secondes dans une minute : un temps du morceau dure `60 / tempo` secondes.
-        const double SECONDES_PAR_MINUTE = 60;
-
         public bool Ouverte { get; private set; }
 
         // Vrai quand un modèle posé sous la porte la montre à la place de son pan de mur : fermée, son propre rendu reste
@@ -47,12 +44,15 @@ namespace Larsen
         }
 
         // Ouvre la porte : son corps s'éteint tout de suite, mais ses rendus restent allumés et elle s'enfonce dans le sol
-        // pendant `temps` temps du morceau, lus sur `horloge`, avant de s'éteindre. Sans morceau qui joue, ou sans temps,
-        // elle s'efface d'un coup. Déjà ouverte, rien ne change : l'effacement en cours ne repart pas.
+        // pendant `temps` temps du morceau, lus sur `horloge`, avant de s'éteindre. Sa durée est celle des `temps` temps qui
+        // suivent le temps en cours sur la carte des temps du morceau, à tempo constant comme variable. Sans morceau qui
+        // joue, sans temps, ou au bout d'une carte qui n'a plus de temps, elle s'efface d'un coup. Déjà ouverte, rien ne
+        // change : l'effacement en cours ne repart pas.
         public void Ouvrir(HorlogeDuMorceau horloge, int temps)
         {
             if (Ouverte) return;
-            if (horloge == null || !horloge.Commence || temps <= 0)
+            double duree = horloge != null && horloge.Commence && temps > 0 ? DureeDesTemps(horloge, temps) : 0;
+            if (!(duree > 0))
             {
                 Ouvrir();
                 return;
@@ -62,7 +62,7 @@ namespace Larsen
 
             horlogeDeLEffacement = horloge;
             instantDeDepart = horloge.Horloge.Instant(horloge.EchantillonsJoues);
-            dureeDeLEffacement = temps * SECONDES_PAR_MINUTE / horloge.Horloge.Carte.Tempo;
+            dureeDeLEffacement = duree;
             positionDeDepart = transform.position;
             hauteur = HauteurVisible();
             PartDeLEffacement = 0;
@@ -128,6 +128,19 @@ namespace Larsen
         void EteindreLesRendus()
         {
             foreach (var rendu in GetComponentsInChildren<Renderer>(true)) rendu.enabled = false;
+        }
+
+        // La durée, en secondes, des `temps` temps qui suivent le temps en cours sur la carte des temps du morceau : de
+        // l'instant du temps en cours (le premier, avant lui) à celui du temps `temps` plus loin. Une carte à liste qui n'a
+        // plus assez de temps s'arrête à son dernier ; 0 si elle n'en a plus aucun après le temps en cours.
+        static double DureeDesTemps(HorlogeDuMorceau horloge, int temps)
+        {
+            var carte = horloge.Horloge.Carte;
+            long debut = System.Math.Max(0, horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues));
+            long fin = debut + temps;
+            if (!carte.EstConstante) fin = System.Math.Min(fin, carte.NombreDeTemps - 1);
+            if (fin <= debut) return 0;
+            return carte.InstantDuTemps(fin) - carte.InstantDuTemps(debut);
         }
 
         // La hauteur de la porte dans le monde : la plus haute des bornes de son rendu et de ceux de ses enfants.

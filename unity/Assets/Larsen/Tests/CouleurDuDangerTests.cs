@@ -627,8 +627,11 @@ namespace Larsen.Tests
             var verte = Object.Instantiate(decor.GabaritDe(FormesDuDecor.CLE_TERTRE).matiere);
             try
             {
+                // Une matière Lit suit sa couleur de base dans `_Color` : la forme verte est vue par l'une et par l'autre.
                 verte.SetColor("_BaseColor", UneCouleurDeLaFamille());
-                Assert.That(Fautes(CouleursDeLaMatiere("tertre vert", verte), CouleurDuDanger()), Has.Count.EqualTo(1), "une forme simple verte n'est pas vue");
+                var vues = Fautes(CouleursDeLaMatiere("tertre vert", verte), CouleurDuDanger());
+                Assert.That(vues, Has.Some.StartWith("tertre vert _BaseColor"), "une forme simple verte n'est pas vue :\n" + string.Join("\n", vues));
+                Assert.That(vues, Has.All.StartWith("tertre vert"), "une autre couleur que celle de la forme verte est vue");
             }
             finally
             {
