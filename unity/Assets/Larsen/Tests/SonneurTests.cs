@@ -266,8 +266,8 @@ namespace Larsen.Tests
             var fautes = CouleurDuDangerTests.Fautes(lues, CouleurDuDangerTests.CouleurDuDanger());
             Assert.That(fautes, Is.Empty, "des couleurs du sonneur se lisent comme le danger :\n" + string.Join("\n", fautes));
 
-            var rouge = lues.Select(l => (l.ou, couleur: new Color(1, 0.2f, 0.1f))).ToList();
-            Assert.That(CouleurDuDangerTests.Fautes(rouge, CouleurDuDangerTests.CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "une barre rouge n'est pas vue");
+            var duDanger = lues.Select(l => (l.ou, couleur: CouleurDuDangerTests.UneCouleurDeLaFamille())).ToList();
+            Assert.That(CouleurDuDangerTests.Fautes(duDanger, CouleurDuDangerTests.CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "une barre de la couleur du danger n'est pas vue");
         }
 
         // ------------------------------- la silhouette

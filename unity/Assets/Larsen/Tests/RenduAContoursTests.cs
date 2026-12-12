@@ -209,13 +209,13 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void UnContourOuUnEclairOrangeEstVu()
+        public void UnContourOuUnEclairDuDangerEstVu()
         {
             var danger = CouleurDuDangerTests.CouleurDuDanger();
             SurUneCopie(c =>
             {
-                c.couleurDuContour = new Color(0.95f, 0.4f, 0.1f, 1f);
-                c.couleurDeLEclair = new Color(1f, 0.45f, 0.1f, 1f);
+                c.couleurDuContour = CouleurDuDangerTests.UneCouleurDeLaFamille();
+                c.couleurDeLEclair = CouleurDuDangerTests.UneCouleurDeLaFamille();
                 var fautes = CouleurDuDangerTests.Fautes(new[] { ("couleurDuContour", c.couleurDuContour), ("couleurDeLEclair", c.couleurDeLEclair) }, danger);
                 Assert.That(fautes, Has.Count.EqualTo(2), string.Join("\n", fautes));
             });
@@ -335,8 +335,8 @@ namespace Larsen.Tests
             var fautes = CouleurDuDangerTests.Fautes(tons, danger);
             Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
 
-            var orange = tons.Select(t => (t.ou, couleur: danger)).ToList();
-            Assert.That(CouleurDuDangerTests.Fautes(orange, danger), Has.Count.EqualTo(tons.Count), "un modèle peint du danger n'est pas vu");
+            var duDanger = tons.Select(t => (t.ou, couleur: danger)).ToList();
+            Assert.That(CouleurDuDangerTests.Fautes(duDanger, danger), Has.Count.EqualTo(tons.Count), "un modèle peint du danger n'est pas vu");
         }
 
         // ---- La photo ----

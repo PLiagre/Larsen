@@ -1567,7 +1567,7 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     l'amplitude et la durée des réglages sur l'horloge audio, rien avant le
     premier échantillon, aucun décalage calibré, et l'éclat qui s'ajoute au
     battement ; l'anneau suit le héros, a le maillage et la matière des
-    réglages, froide et jamais rouge ;
+    réglages, froide et jamais celle du danger ;
   - `EntreesDuTempsTests` : les liaisons, Entrée qui valide comme Espace, une
     poussée du stick = une pression, le seuil de la donnée, la molette, la
     description qui suit une liaison changée ;
@@ -1939,7 +1939,7 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   La zone et le trait ne lisent que ce que l'automate de l'ennemi a lu sur
   l'horloge audio : des images qui passent sans que l'horloge bouge ne les
   changent pas. Leur matière, `Rendu/Danger.mat` (non éclairée, transparente,
-  un rouge orangé), porte la couleur du danger. Le corps de l'ennemi,
+  un vert spectral), porte la couleur du danger. Le corps de l'ennemi,
   `Rendu/Ennemi.mat`, est d'un bleu sombre : il n'est pas une attaque.
 - **La résolution.** Le coup se résout à l'instant de la frappe plus un retard :
   la fin de la fenêtre où un geste du joueur, corrigé de son décalage calibré,
@@ -2293,10 +2293,12 @@ cours, la mesure refusée, la page « Commandes et règles », la confirmation d
 `CouleurDuDangerTests` garde la règle « la couleur du danger ne sert qu'aux
 attaques ennemies ».
 
-- **La famille du danger.** Une couleur en fait partie quand sa teinte est à 0,08
-  au plus de celle de `Danger.mat` (environ 29°), avec une saturation d'au moins
-  0,45 et une valeur d'au moins 0,25. Une couleur d'alpha nul ne se voit pas, et
-  n'en fait pas partie.
+- **La famille du danger.** Elle se dérive de `Danger.mat`, un vert spectral. Une
+  couleur en fait partie quand sa teinte est à 0,08 au plus de celle de la
+  matière (environ 29°), avec une saturation d'au moins 0,45 et une valeur d'au
+  moins 0,25. La braise, le rouge et l'orange n'en sont pas : ils restent permis
+  hors des attaques. Une couleur d'alpha nul ne se voit pas, et n'en fait pas
+  partie.
 - **Ce que le test parcourt** : chaque matière sous `Assets/Larsen`, sauf
   `Danger.mat` (leur couleur, et leur émission quand elle est active) ; chaque
   champ de couleur des réglages ; et, dans l'arène, ses rendus, ses lumières, le
@@ -2308,17 +2310,19 @@ attaques ennemies ».
   moins de dix. Il échoue aussi si un objet de l'arène porte `Danger.mat` sans
   être la zone d'un ennemi ou celle d'un coup du boss. Le corps et le cercle du
   boss ne la portent pas (`BossEnSceneTests`).
-- **Il sait échouer** : une palette où un effet du joueur est rouge donne une
-  faute, une palette froide n'en donne aucune, une palette vide échoue.
-- Il a trouvé les bords de l'arène dans la famille, en brun-rouille vif. Ils sont
-  passés à un brun-rouille éteint, `Rendu/Repere.mat` (0,42 ; 0,35 ; 0,31).
+- **Il sait échouer** : une palette où un effet du joueur est vert donne une
+  faute ; une palette froide et une palette de braise (braise, rouge, orange, or)
+  n'en donnent aucune ; une palette vide échoue. Toute couleur forgée pour être
+  vue fautive est tirée de la matière du danger.
 
 `ZoneDuDangerTests` : cachée avant l'annonce et entre la décision et le temps
 du début, la zone est vide au temps du début, à moitié à mi-annonce, pleine au
 temps de la frappe, puis cachée après le coup. Cent images sans que l'horloge
 audio bouge ne la changent pas. Ses maillages ont les rayons des réglages (un
 rayon doublé les double), leurs normales vont vers le haut, et ils ne sont
-fabriqués qu'une fois.
+fabriqués qu'une fois. La matière du danger est transparente et verte (le vert
+domine, teinte entre 90° et 180°), le corps de l'ennemi froid et sombre, plus
+bleu que vert.
 
 ## Les corps
 
@@ -8209,8 +8213,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   matériels, sans run ou sans réglages, et sa tenue à l'écran au pire des noms.
 - `CouleurDuDangerTests` : les couleurs des réglages du butin, un tableau de
   couleurs lu élément par élément (les couleurs des raretés), une rareté
-  rouge vue, la couleur de la case d'un objet inconnu lue et jamais du danger, et
-  la même couleur rendue rouge vue.
+  de la couleur du danger vue, la couleur de la case d'un objet inconnu lue et
+  jamais du danger, et la même case teinte de la couleur du danger vue.
 - `EntreesTests` : équiper est au bouton de droite et à F, et à eux seuls ;
   aucune de ses liaisons ne sert aux cinq actions ni à la marche, et une
   liaison posée sur le dash est vue.
@@ -10096,7 +10100,7 @@ opposé à la caméra, hors du sol jouable.
   valeur fausse, une ligne retirée ou une taille à 0 est vue.
 - `CouleurDuDangerTests` : le socle de chaque rareté et les matières des
   modèles d'objets, d'armes et de décor du catalogue livré ne prennent jamais
-  la couleur du danger ; un socle rouge est vu.
+  la couleur du danger ; un socle de la couleur du danger est vu.
 - La capture `-larsenScenario studio-butin`, regardée à l'œil :
   - « a-seuil » : le gilet de cuir brut sur le seuil, devant les portes, sur
     son socle gris de commun ;
