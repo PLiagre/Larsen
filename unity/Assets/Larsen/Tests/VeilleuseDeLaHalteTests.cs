@@ -80,7 +80,8 @@ namespace Larsen.Tests
         }
 
         // Rouge d'abord : à l'entrée dans la halte, le feu et la veilleuse sont à leurs places, lues dans les réglages, sans
-        // collision ; le feu porte la lumière d'un feu du décor, sans ombre portée ; la veilleuse a son corps à squelette.
+        // collision ; le feu porte la lumière d'un feu du décor à l'intensité des réglages de la run, plus faible, sans ombre
+        // portée ; la veilleuse a son corps à squelette.
         [Test]
         public void ALEntreeDansLaHalteLeFeuEtLaVeilleuseSontASesPlacesSansCollision()
         {
@@ -107,7 +108,8 @@ namespace Larsen.Tests
             var lumiere = marchand.LumiereDuFeu;
             Assert.That(lumiere != null && lumiere.enabled && lumiere.gameObject.activeInHierarchy, Is.True, "le feu n'éclaire pas");
             Assert.That(lumiere.range, Is.EqualTo(marchand.decor.porteeDUnFeu), "le feu n'a pas la portée d'un feu du décor");
-            Assert.That(lumiere.intensity, Is.EqualTo(marchand.decor.intensiteDUnFeu), "le feu n'a pas l'intensité d'un feu du décor");
+            Assert.That(lumiere.intensity, Is.EqualTo(reglagesDeLaRun.intensiteDuFeuDeLaVeilleuse), "le feu n'a pas l'intensité que lui donnent les réglages de la run");
+            Assert.That(lumiere.intensity, Is.LessThan(marchand.decor.intensiteDUnFeu), "le feu de la veilleuse éclaire autant qu'un feu du décor");
             Assert.That(lumiere.shadows, Is.EqualTo(LightShadows.None));
             var corps = marchand.Veilleuse.Corps.GetComponentsInChildren<SkinnedMeshRenderer>();
             Assert.That(corps.Any(r => r.enabled && r.bones.Length > 0), Is.True, "la veilleuse n'a pas de corps pesé sur un squelette");

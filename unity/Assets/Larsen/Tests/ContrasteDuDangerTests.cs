@@ -148,7 +148,7 @@ namespace Larsen.Tests
         // Les lumières des feux que le poseur de la première scène pose pour chaque salle de son décor, et celle du feu de
         // l'étal de la halte (le dernier de la halte), et les bornes du sol jouable. Le feu de l'étal est où le marchand le
         // pose : `PlaceDuFeu` depuis la place du héros de la scène, la lumière relevée de `hauteurDeLaLumiereDUnFeu`, à la
-        // portée et à l'intensité d'un feu du décor. La scène est refermée sans rien garder ; une scène que l'éditeur tient
+        // portée d'un feu du décor et à l'intensité `intensiteDuFeuDeLaVeilleuse` des réglages de la run. La scène est refermée sans rien garder ; une scène que l'éditeur tient
         // ouverte n'est pas touchée.
         internal static (Dictionary<string, List<Feu>> feux, Bounds sol) LireLesFeux()
         {
@@ -182,7 +182,7 @@ namespace Larsen.Tests
                 {
                     place = placeDuFeu + Vector3.up * poseur.decor.hauteurDeLaLumiereDUnFeu,
                     portee = poseur.decor.porteeDUnFeu,
-                    intensite = poseur.decor.intensiteDUnFeu,
+                    intensite = marchand.reglages.intensiteDuFeuDeLaVeilleuse,
                 });
                 return (feux, sols[0].bounds);
             }

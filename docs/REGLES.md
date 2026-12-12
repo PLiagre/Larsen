@@ -9125,12 +9125,17 @@ place, sans chargement.
   - **La veilleuse de feu tient l'étal** (`VeilleuseDeLaHalte`). Avec l'étal, le
     marchand pose un feu funéraire, la clé `decor:feu-funeraire` du décor des
     salles (le modèle du Studio, ou sa forme simple, dans la boîte de son
-    gabarit, avec la lumière d'un feu du décor, sans ombre portée), à
+    gabarit, sans ombre portée), à
     `reculDuFeu` derrière le milieu de l'étal, du côté des portes ; et la
     veilleuse, debout à `ecartDeLaVeilleuse` du feu, à gauche pour qui regarde
     les portes (la borne des lieux est à droite). Ni l'un ni l'autre n'a de
     collision ; ils se retirent avec l'étal. Les feux de la halte et le sien
     tiennent dans les lumières qu'un objet reçoit.
+  - **Sa lumière** a la portée, la couleur et la hauteur d'un feu du décor,
+    mais son intensité à elle, `intensiteDuFeuDeLaVeilleuse` : posé sur le sol
+    jouable, au contraire des feux du décor, il éclaire juste assez pour un
+    halo chaud, et la zone du danger tranche encore sous lui, au sommet du
+    battement (« La lisibilité du danger »). Il ne bat pas avec la musique.
   - Posée, **elle regarde son feu**. Quand le héros est à moins de
     `distanceDuRegard` d'elle, à plat, **elle se tourne vers lui**, sinon vers
     son feu, d'au plus `vitesseDuRegard` degrés par seconde : à portée de
@@ -9627,6 +9632,7 @@ test garde ce tableau égal à l'asset.
 | débord du plateau autour des objets | `debordDuPlateau` | 0,4 m |
 | du milieu de l'étal au feu de la veilleuse, vers les portes | `reculDuFeu` | 2 m |
 | du feu à la veilleuse, à gauche pour qui regarde les portes | `ecartDeLaVeilleuse` | 1,5 m |
+| intensité de la lumière du feu de la veilleuse | `intensiteDuFeuDeLaVeilleuse` | 0,4 |
 | vitesse à laquelle la veilleuse se tourne | `vitesseDuRegard` | 240 degrés par seconde |
 | distance du héros, à plat, en deçà de laquelle la veilleuse le regarde | `distanceDuRegard` | 7 m |
 | de la place de départ au milieu du rang des pierres, à l'opposé des portes | `distanceDesPierres` | 2 m |

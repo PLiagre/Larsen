@@ -35,6 +35,7 @@ MonoBehaviour:
   couleurDuPlateau: {r: 0.16, g: 0.22, b: 0.3, a: 1}
   reculDuFeu: 2
   ecartDeLaVeilleuse: 1.5
+  intensiteDuFeuDeLaVeilleuse: 0.4
   vitesseDuRegard: 240
   distanceDuRegard: 7
   distanceDesPierres: 2

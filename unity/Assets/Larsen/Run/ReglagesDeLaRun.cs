@@ -65,6 +65,8 @@ namespace Larsen
         public float reculDuFeu;
         [Tooltip("m : du feu à la veilleuse, à gauche pour qui regarde les portes")]
         public float ecartDeLaVeilleuse;
+        [Tooltip("l'intensité de la lumière du feu de la veilleuse : posé sur le sol jouable, il éclaire moins qu'un feu du décor, pour que la zone du danger tranche encore sous lui")]
+        public float intensiteDuFeuDeLaVeilleuse;
         [Tooltip("degrés par seconde de l'horloge audio : la vitesse à laquelle la veilleuse se tourne")]
         public float vitesseDuRegard;
         [Tooltip("m : à plat, en deçà de cette distance du héros, la veilleuse le regarde ; au-delà, elle regarde son feu")]

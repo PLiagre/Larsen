@@ -24,7 +24,8 @@ namespace Larsen
     //     équipé, ou de celui revenu sur l'étal quand le héros reprend rien ; l'équipement le signale (`Annoncer`). Le
     //     morceau n'en change pas.
     //   - Avec l'étal, il pose la veilleuse et son feu (`VeilleuseDeLaHalte`) : le feu est la clé `decor:feu-funeraire` du
-    //     décor des salles, dans la boîte de son gabarit, avec sa lumière (`PoseurDuDecor.Habiller`) ; la veilleuse, le corps
+    //     décor des salles, dans la boîte de son gabarit, avec sa lumière (`PoseurDuDecor.Habiller`) à l'intensité
+    //     `intensiteDuFeuDeLaVeilleuse` des réglages de la run, sa portée et sa couleur restant celles du décor ; la veilleuse, le corps
     //     de `CorpsDeLaVeilleuse`. Ni l'un ni l'autre n'a de collision ; il les retire avec l'étal. À chaque image, la
     //     veilleuse avance des secondes de l'horloge audio passées depuis l'image d'avant, aucune combat suspendu. Sans décor
     //     ou sans corps sans faute, il le dit une fois au journal, en erreur, et l'étal reste jouable sans eux.
@@ -217,6 +218,8 @@ namespace Larsen
                 Detruire(collision);
             }
             foreach (var rendu in objet.GetComponentsInChildren<Renderer>(true)) rendu.shadowCastingMode = ShadowCastingMode.Off;
+            // Posé sur le sol jouable, il éclaire à son intensité à lui : la zone du danger y tranche encore.
+            lumiere.intensity = reglages.intensiteDuFeuDeLaVeilleuse;
             objet.gameObject.SetActive(false);
             feu = objet;
             LumiereDuFeu = lumiere;
