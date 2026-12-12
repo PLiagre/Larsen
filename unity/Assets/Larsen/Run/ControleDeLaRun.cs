@@ -16,9 +16,10 @@ namespace Larsen
     //   - La salle nettoyée paie la bourse (le gain de la salle, plus celui du cuivre si sa porte en promettait) et pose
     //     sur le seuil l'objet que sa porte promettait, à cette image ; ses portes s'ouvrent, une ou deux, selon ce que la
     //     run propose.
-    //   - La porte franchie lance le passage (`PassageDUnePorte`) : les portes ne se repèrent plus, le voile se ferme en
-    //     `tempsDeFermeture`, et au plus noir la run prend la porte : la salle suivante se charge sur place et s'ouvre sur le
-    //     temps qui suit, sans cercle, le héros posé à sa place de départ ; puis le voile se lève en `tempsDOuverture`
+    //   - La porte franchie lance le passage (`PassageDUnePorte`) : les portes ne se repèrent plus, le voile (`Voile`,
+    //     que la run ajoute en jeu) se ferme en `tempsDeFermeture`, et au plus noir la run prend la porte : la salle
+    //     suivante se charge sur place et s'ouvre sur le temps qui suit, sans cercle, le héros posé à sa place de départ ;
+    //     puis le voile se lève en `tempsDOuverture`
     //     (`OpaciteDuVoile`). Ces temps se comptent sur l'horloge audio, sur tous les morceaux, sans ceux passés combat
     //     suspendu : la pause fige le passage. Aucune entrée n'est coupée, et le héros garde sa vie, son ultime, son
     //     combo, ce qu'il porte et sa bourse. La halte est une salle sans ennemi aux portes ouvertes : le héros y entre la
@@ -146,6 +147,8 @@ namespace Larsen
         public bool AuBoss => run != null && run.Etat == EtatDeRun.AuBoss;
         // Le nombre de runs parties depuis le début.
         public int Departs { get; private set; }
+        // Le voile du passage, ajouté à l'objet de la run en jeu ; nul tant que la run n'est pas branchée.
+        public VoileDuPassage Voile { get; private set; }
         // Un passage est en cours : de la porte franchie au voile levé.
         public bool EnPassage => passage != null;
         // La phase du passage en cours ; `Fini` hors d'un passage.
@@ -359,6 +362,10 @@ namespace Larsen
                 regard = heros.transform.rotation;
                 placeNotee = true;
             }
+            if (Voile == null) Voile = GetComponent<VoileDuPassage>();
+            if (Voile == null) Voile = gameObject.AddComponent<VoileDuPassage>();
+            Voile.run = this;
+            Voile.reglages = reglages;
             Debrancher();
             if (boss != null)
             {

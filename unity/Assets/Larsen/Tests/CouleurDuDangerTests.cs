@@ -767,6 +767,46 @@ namespace Larsen.Tests
             }
         }
 
+        // La toile du voile du passage, fabriquée pour les réglages livrés de la run : chaque graphique a la couleur du voile des
+        // réglages (rouge, vert, bleu : seul l'alpha suit le passage), aucun n'est de la famille du danger, et la même couleur
+        // rendue rouge serait vue. Un parcours sans graphique échoue.
+        [Test]
+        public void LeVoileDuPassageNUtiliseQueLaCouleurDuVoileDesReglagesEtPasCelleDuDanger()
+        {
+            var reglages = AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
+            Assert.That(reglages, Is.Not.Null, "les réglages de la run ne sont pas à " + RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
+            Assert.That(reglages.couleurDuVoile.a, Is.GreaterThan(0f), "le voile des réglages est transparent : il ne se voit pas, le contrôle ne prouve rien");
+            var objet = new GameObject("Voile d'essai");
+            try
+            {
+                var voile = objet.AddComponent<VoileDuPassage>();
+                voile.reglages = reglages;
+                voile.Fabriquer();
+                Assert.That(voile.Toile, Is.Not.Null, "le voile n'a pas de toile : sa couleur ne serait pas lue");
+                var graphiques = voile.Toile.GetComponentsInChildren<Graphic>(true);
+                Assert.That(graphiques, Is.Not.Empty, "la toile du voile n'a aucun graphique : sa couleur ne serait pas lue");
+
+                // L'alpha d'une toile fabriquée ne dit rien du passage : la couleur se juge opaque, comme au plus noir.
+                var lues = graphiques.Select(g => (ou: "voile du passage fabriqué, " + g.name, couleur: new Color(g.color.r, g.color.g, g.color.b, 1f))).ToList();
+                var voulue = reglages.couleurDuVoile;
+                foreach (var graphique in graphiques)
+                {
+                    Assert.That(graphique.color.r, Is.EqualTo(voulue.r), "le rouge de « " + graphique.name + " » n'est pas celui du voile des réglages");
+                    Assert.That(graphique.color.g, Is.EqualTo(voulue.g), "le vert de « " + graphique.name + " » n'est pas celui du voile des réglages");
+                    Assert.That(graphique.color.b, Is.EqualTo(voulue.b), "le bleu de « " + graphique.name + " » n'est pas celui du voile des réglages");
+                }
+                var fautes = Fautes(lues, CouleurDuDanger());
+                Assert.That(fautes, Is.Empty, "le voile du passage se lit comme le danger :\n" + string.Join("\n", fautes));
+
+                var rouge = lues.Select(l => (l.ou, couleur: new Color(1, 0.2f, 0.1f))).ToList();
+                Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "un voile rouge n'est pas vu comme le danger");
+            }
+            finally
+            {
+                Object.DestroyImmediate(objet);
+            }
+        }
+
         // Une zone d'ennemi ou une zone du boss : les seules attaques que la couleur du danger annonce.
         public static bool EstUneZoneDAttaque(Component rendu) =>
             rendu.GetComponentInParent<ZoneDuDanger>(true) != null || rendu.GetComponentInParent<ZoneDuBoss>(true) != null;
