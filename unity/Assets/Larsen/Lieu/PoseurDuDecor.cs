@@ -109,27 +109,42 @@ namespace Larsen
                 objet.SetParent(Racine.transform, false);
                 objet.position = new Vector3(pivot.x + place.x, sol, pivot.z + place.z);
                 objet.rotation = Quaternion.Euler(0, place.angle, 0);
-                var boite = new Vector3(gabarit.cote, gabarit.hauteur, gabarit.cote) * place.taille;
-                var modele = catalogue != null ? catalogue.ModeleObjet(place.cle) : null;
-                if (modele == null || HabilleurStudio.Ramener(objet, modele, boite, Vector3.zero) == null)
-                    FormesDuDecor.Fabriquer(place.cle, objet, boite, gabarit.matiere);
+                Habiller(objet, place.cle, place.taille, decor, catalogue, out var lumiere);
                 places.Add(place);
                 poses.Add(objet);
                 if (!feu) continue;
 
                 feux++;
                 rendusDesFeux.AddRange(objet.GetComponentsInChildren<Renderer>(true));
-                var porteur = new GameObject(NOM_LUMIERE).transform;
-                porteur.SetParent(objet, false);
-                porteur.localPosition = new Vector3(0, decor.hauteurDeLaLumiereDUnFeu, 0);
-                var lumiere = porteur.gameObject.AddComponent<Light>();
-                lumiere.type = LightType.Point;
-                lumiere.shadows = LightShadows.None;
-                lumiere.range = decor.porteeDUnFeu;
-                lumiere.intensity = decor.intensiteDUnFeu;
-                if (gabarit.matiere != null && gabarit.matiere.HasProperty("_EmissionColor")) lumiere.color = gabarit.matiere.GetColor("_EmissionColor");
                 lumieresDesFeux.Add(lumiere);
             }
+            return true;
+        }
+
+        // Habille `objet`, posé au sol, de la clé `cle` dans la boîte de son gabarit fois `taille` : le modèle du catalogue
+        // du Studio ramené dans la boîte, ou sinon sa forme simple. Un feu porte en plus sa lumière ponctuelle, sans ombre, à
+        // la portée, l'intensité et la hauteur de `decor`, rendue dans `lumiere` (nulle hors d'un feu). Faux, rien de posé,
+        // sans gabarit pour la clé ou sans taille au-dessus de 0. Le poseur et le marchand de la halte la partagent.
+        public static bool Habiller(Transform objet, string cle, float taille, DecorDesSalles decor, CatalogueDesAssetsStudio catalogue, out Light lumiere)
+        {
+            lumiere = null;
+            var gabarit = decor != null ? decor.GabaritDe(cle) : null;
+            if (objet == null || gabarit == null || !(taille > 0)) return false;
+            var boite = new Vector3(gabarit.cote, gabarit.hauteur, gabarit.cote) * taille;
+            var modele = catalogue != null ? catalogue.ModeleObjet(cle) : null;
+            if (modele == null || HabilleurStudio.Ramener(objet, modele, boite, Vector3.zero) == null)
+                FormesDuDecor.Fabriquer(cle, objet, boite, gabarit.matiere);
+            if (cle != FormesDuDecor.CLE_FEU) return true;
+
+            var porteur = new GameObject(NOM_LUMIERE).transform;
+            porteur.SetParent(objet, false);
+            porteur.localPosition = new Vector3(0, decor.hauteurDeLaLumiereDUnFeu, 0);
+            lumiere = porteur.gameObject.AddComponent<Light>();
+            lumiere.type = LightType.Point;
+            lumiere.shadows = LightShadows.None;
+            lumiere.range = decor.porteeDUnFeu;
+            lumiere.intensity = decor.intensiteDUnFeu;
+            if (gabarit.matiere != null && gabarit.matiere.HasProperty("_EmissionColor")) lumiere.color = gabarit.matiere.GetColor("_EmissionColor");
             return true;
         }
 

@@ -3175,6 +3175,9 @@ MonoBehaviour:
   seuil: {fileID: 2300000004}
   salle: {fileID: 2100000003}
   matiere: {fileID: 2100000, guid: 9c93e53c2c724bdd805dc9ce9a8a7a3c, type: 2}
+  decor: {fileID: 11400000, guid: f048ccf581b1485393b6df19c495214a, type: 2}
+  catalogue: {fileID: 11400000, guid: 4caa4b3564e92a449bb85066d18d7183, type: 2}
+  veilleuse: {fileID: 11400000, guid: c51b5f8379a60f04d8c333c9b850a66e, type: 2}
 --- !u!1 &2900000001
 GameObject:
   m_ObjectHideFlags: 0

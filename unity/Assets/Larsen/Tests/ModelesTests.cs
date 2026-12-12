@@ -283,26 +283,29 @@ namespace Larsen.Tests
         }
 
         // Ce que le build emporte de `Modeles/`, d'après `dependances` (les dépendances des scènes du build et de chaque
-        // asset rangé sous un dossier `Resources`) : le dossier du héros `nom` et chaque dossier d'ennemi de `ennemis`, chacun
-        // entier (son corps, ses gestes et son calage), et les trois assets qui les nomment (`CorpsDuHeros.asset`,
-        // `CorpsDesEnnemis.asset`, `ReglagesDesModeles.asset`) ; le code n'est pas un modèle. Une faute par fichier de
-        // `Modeles/` qui entre sans être d'un dossier nommé (le témoin), par fichier exigé qui manque, par dossier dont des
-        // gestes manquent, et pour le modèle du Studio sans squelette (`heros-guerrier.fbx`) s'il entre.
-        public static List<string> FautesDesDependances(IEnumerable<string> dependances, string nom, IReadOnlyList<string> ennemis)
+        // asset rangé sous un dossier `Resources`) : le dossier du héros `nom`, chaque dossier d'ennemi de `ennemis` et celui
+        // de la veilleuse `veilleuse`, chacun entier (son corps, ses gestes et son calage), et les quatre assets qui les
+        // nomment (`CorpsDuHeros.asset`, `CorpsDesEnnemis.asset`, `CorpsDeLaVeilleuse.asset`, `ReglagesDesModeles.asset`) ;
+        // le code n'est pas un modèle. Une faute par fichier de `Modeles/` qui entre sans être d'un dossier nommé (le
+        // témoin), par fichier exigé qui manque, par dossier dont des gestes manquent, et pour le modèle du Studio sans
+        // squelette (`heros-guerrier.fbx`) s'il entre.
+        public static List<string> FautesDesDependances(IEnumerable<string> dependances, string nom, IReadOnlyList<string> ennemis, string veilleuse)
         {
             var liste = dependances.Distinct().ToList();
             var fautes = new List<string>();
-            var dossiers = new[] { nom }.Concat(ennemis).Select(d => ImportDesModeles.DOSSIER + "/" + d + "/").ToList();
-            var permis = new HashSet<string> { CorpsDuHerosAuBuild.CHEMIN, CorpsDesEnnemisAuBuild.CHEMIN, ControleDesModeles.CHEMIN_DES_REGLAGES };
+            var nommes = new[] { nom }.Concat(ennemis).Concat(new[] { veilleuse }).ToList();
+            var dossiers = nommes.Select(d => ImportDesModeles.DOSSIER + "/" + d + "/").ToList();
+            var permis = new HashSet<string> { CorpsDuHerosAuBuild.CHEMIN, CorpsDesEnnemisAuBuild.CHEMIN, CorpsDeLaVeilleuseAuBuild.CHEMIN, ControleDesModeles.CHEMIN_DES_REGLAGES };
             foreach (var d in liste.Where(d => d.StartsWith(ImportDesModeles.DOSSIER + "/") && !d.EndsWith(".cs")).OrderBy(d => d, System.StringComparer.Ordinal))
                 if (!permis.Contains(d) && !dossiers.Any(d.StartsWith))
-                    fautes.Add("« " + d + " » entre dans le build sans être d'un dossier nommé (" + string.Join(", ", new[] { nom }.Concat(ennemis)) + ")");
-            var exiges = new List<string> { CorpsDuHerosAuBuild.CHEMIN, CorpsDesEnnemisAuBuild.CHEMIN, ControleDesModeles.CHEMIN_DES_REGLAGES };
-            foreach (var d in new[] { nom }.Concat(ennemis))
+                    fautes.Add("« " + d + " » entre dans le build sans être d'un dossier nommé (" + string.Join(", ", nommes) + ")");
+            var exiges = new List<string> { CorpsDuHerosAuBuild.CHEMIN, CorpsDesEnnemisAuBuild.CHEMIN, CorpsDeLaVeilleuseAuBuild.CHEMIN, ControleDesModeles.CHEMIN_DES_REGLAGES };
+            foreach (var d in nommes)
             {
                 exiges.Add(CorpsDuHerosAuBuild.CheminDuCorps(d));
                 exiges.Add(CorpsDuHerosAuBuild.CheminDuCalage(d));
             }
+            exiges.Add(CorpsDuHerosAuBuild.CheminDuGeste(veilleuse, CalageDesGestes.REPOS));
             foreach (var d in exiges)
                 if (!liste.Contains(d)) fautes.Add("« " + d + " » n'entre pas dans le build");
             var manquants = CalageDesGestes.GESTES_DU_HEROS.Where(g => !liste.Contains(CorpsDuHerosAuBuild.CheminDuGeste(nom, g))).ToList();
@@ -329,28 +332,36 @@ namespace Larsen.Tests
             return AssetDatabase.GetDependencies(scenes.Concat(ressources).ToArray(), true).ToList();
         }
 
-        // Le build emporte le dossier que nomme `heros` et ceux que nomme `ennemis`, entiers, et rien d'autre de `Modeles/` :
-        // ni le témoin, ni le modèle du Studio sans squelette. Un héros ou un ennemi nommé sans un de ses gestes, ou un
-        // build qui emporterait le témoin, est vu.
+        // Le build emporte le dossier que nomme `heros`, ceux que nomme `ennemis` et celui que nomme `veilleuse`, entiers, et
+        // rien d'autre de `Modeles/` : ni le témoin, ni le modèle du Studio sans squelette. Un héros, un ennemi ou une
+        // veilleuse nommés sans un de leurs gestes, ou un build qui emporterait le témoin, est vu.
         [Test]
         public void LeBuildEmporteLesDossiersNommesEtRienDAutre()
         {
             string nom = ControleDesModeles.NomDuHeros();
             var ennemis = DossiersDesEnnemis();
             Assert.That(ennemis, Is.EquivalentTo(new[] { NOM_DU_PILLARD, ARCHER, PORTE_BOUCLIER }), "les réglages des modèles ne nomment pas les trois corps d'essai d'ennemi");
+            string veilleuse = ControleDesModeles.Reglages().veilleuse;
             var dependances = DependancesDuBuild();
             Assert.That(dependances, Is.Not.Empty);
-            var fautes = FautesDesDependances(dependances, nom, ennemis);
+            var fautes = FautesDesDependances(dependances, nom, ennemis, veilleuse);
             Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
 
             var sansParade = dependances.Where(d => d != CorpsDuHerosAuBuild.CheminDuGeste(nom, "parade")).ToList();
             Assert.That(sansParade.Count, Is.LessThan(dependances.Count), "la parade n'est pas dans le build : l'essai ne prouve rien");
-            Assert.That(FautesDesDependances(sansParade, nom, ennemis), Is.EqualTo(new[] { "les gestes du héros n'entrent pas tous dans le build, il manque : parade" }));
+            Assert.That(FautesDesDependances(sansParade, nom, ennemis, veilleuse), Is.EqualTo(new[] { "les gestes du héros n'entrent pas tous dans le build, il manque : parade" }));
 
             var avecLeTemoin = dependances.Append(CORPS_DU_TEMOIN).ToList();
-            Assert.That(FautesDesDependances(avecLeTemoin, nom, ennemis), Has.Count.EqualTo(1).And.Some.Contains(CORPS_DU_TEMOIN));
-            Assert.That(FautesDesDependances(dependances.Append(HEROS_ACTUEL), nom, ennemis), Has.Count.EqualTo(1).And.Some.Contains("sans squelette"));
-            Assert.That(FautesDesDependances(dependances, nom, new string[0]), Has.Some.Contains(NOM_DU_PILLARD), "un dossier d'ennemi qui entre sans être nommé passe");
+            Assert.That(FautesDesDependances(avecLeTemoin, nom, ennemis, veilleuse), Has.Count.EqualTo(1).And.Some.Contains(CORPS_DU_TEMOIN));
+            Assert.That(FautesDesDependances(dependances.Append(HEROS_ACTUEL), nom, ennemis, veilleuse), Has.Count.EqualTo(1).And.Some.Contains("sans squelette"));
+            Assert.That(FautesDesDependances(dependances, nom, new string[0], veilleuse), Has.Some.Contains(NOM_DU_PILLARD), "un dossier d'ennemi qui entre sans être nommé passe");
+
+            // Le build emporte la veilleuse de la halte entière : son corps, son repos et son calage, et l'asset qui la porte.
+            string repos = CorpsDuHerosAuBuild.CheminDuGeste(veilleuse, CalageDesGestes.REPOS);
+            foreach (var fichier in new[] { CorpsDuHerosAuBuild.CheminDuCorps(veilleuse), repos, CorpsDuHerosAuBuild.CheminDuCalage(veilleuse), CorpsDeLaVeilleuseAuBuild.CHEMIN })
+                Assert.That(dependances, Does.Contain(fichier), fichier + " n'entre pas dans le build");
+            Assert.That(FautesDesDependances(dependances.Where(d => d != repos), nom, ennemis, veilleuse), Is.EqualTo(new[] { "« " + repos + " » n'entre pas dans le build" }));
+            Assert.That(FautesDesDependances(dependances, nom, ennemis, "autre-veilleuse"), Has.Some.Contains(CorpsDuHerosAuBuild.CheminDuCorps(veilleuse)), "la veilleuse qui entre sans être nommée passe");
         }
 
         // ---- Les gestes d'un héros ----
@@ -811,8 +822,9 @@ namespace Larsen.Tests
         {
             string nom = ControleDesModeles.NomDuHeros();
             var ennemis = DossiersDesEnnemis();
+            string veilleuse = ControleDesModeles.Reglages().veilleuse;
             var dependances = DependancesDuBuild();
-            Assert.That(FautesDesDependances(dependances, nom, ennemis), Is.Empty);
+            Assert.That(FautesDesDependances(dependances, nom, ennemis, veilleuse), Is.Empty);
             foreach (var dossier in new[] { NOM_DU_PILLARD, ARCHER, PORTE_BOUCLIER })
             {
                 var fichiers = new[] { CorpsDuHerosAuBuild.CheminDuCorps(dossier), CorpsDuHerosAuBuild.CheminDuCalage(dossier) }
@@ -820,10 +832,10 @@ namespace Larsen.Tests
                 foreach (var fichier in fichiers) Assert.That(dependances, Does.Contain(fichier), fichier + " n'entre pas dans le build");
 
                 var sansEtourdi = dependances.Where(d => d != CorpsDuHerosAuBuild.CheminDuGeste(dossier, "etourdi")).ToList();
-                Assert.That(FautesDesDependances(sansEtourdi, nom, ennemis), Is.EqualTo(new[] { "les gestes de « " + dossier + " » n'entrent pas tous dans le build, il manque : etourdi" }));
+                Assert.That(FautesDesDependances(sansEtourdi, nom, ennemis, veilleuse), Is.EqualTo(new[] { "les gestes de « " + dossier + " » n'entrent pas tous dans le build, il manque : etourdi" }));
                 string corps = CorpsDuHerosAuBuild.CheminDuCorps(dossier);
                 var sansCorps = dependances.Where(d => d != corps).ToList();
-                Assert.That(FautesDesDependances(sansCorps, nom, ennemis), Is.EqualTo(new[] { "« " + corps + " » n'entre pas dans le build" }));
+                Assert.That(FautesDesDependances(sansCorps, nom, ennemis, veilleuse), Is.EqualTo(new[] { "« " + corps + " » n'entre pas dans le build" }));
             }
         }
 

@@ -309,6 +309,10 @@ namespace Larsen.Tests
                 Assert.That(marchand.salle, Is.SameAs(salle), "le marchand ne pose pas l'étal devant les portes de la salle de la scène");
                 Assert.That(marchand.reglages, Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN)), "le marchand n'a pas les réglages de la run livrés");
                 Assert.That(marchand.matiere, Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Butin.mat")), "les objets de l'étal n'ont pas la matière du butin");
+                var poseurDuDecor = Dans<PoseurDuDecor>(scene).Single();
+                Assert.That(marchand.decor, Is.Not.Null.And.SameAs(poseurDuDecor.decor), "le feu de la veilleuse n'a pas le décor des salles livré");
+                Assert.That(marchand.catalogue, Is.SameAs(poseurDuDecor.catalogue), "le feu de la veilleuse n'est pas habillé par le catalogue du décor");
+                Assert.That(marchand.veilleuse, Is.SameAs(AssetDatabase.LoadAssetAtPath<CorpsDeLaVeilleuse>(CorpsDeLaVeilleuseAuBuild.CHEMIN)), "la halte n'a pas le corps livré de la veilleuse");
                 Assert.That(marchand.transform.childCount, Is.EqualTo(0), "l'étal est posé dans la scène : il se fabrique en jeu");
                 var lesPierres = Dans<PierresDesContraintes>(scene);
                 Assert.That(lesPierres, Has.Length.EqualTo(1), "l'arène doit porter une seule rangée de pierres des contraintes");
