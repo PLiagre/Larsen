@@ -118,7 +118,8 @@ def nom_de_fichier_d_image(nom: str, chemin: str, format_image: str) -> str:
 
 def est_couleur_danger(rgb: tuple[float, float, float], reglages: ReglagesAssets) -> bool:
     """Vrai si cette couleur RGB (composantes dans [0 ; 1]) tombe dans la plage
-    rouge/orangé vif réservée aux attaques ennemies."""
+    du vert spectral réservée aux attaques ennemies (`[danger]` de
+    reglages.toml). La plage peut traverser 0° (teinte min > teinte max)."""
     r, g, b = (min(max(float(c), 0.0), 1.0) for c in rgb)
     h, s, v = colorsys.rgb_to_hsv(r, g, b)
     teinte_deg = h * 360.0
