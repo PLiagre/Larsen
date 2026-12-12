@@ -150,7 +150,6 @@ MonoBehaviour:
   tailleDuTexteDuPanneau: 14
   hauteurDUneRangeeDuPanneau: 18
   espaceEntreLesLignesDuPanneau: 6
-  rangeesDeLaPhraseDeLAnneau: 1
   rangeesDeLaPhraseDeLaZone: 2
   rangeesDeLaPhraseHorsDuTemps: 2
   rangeesDeLaPhraseDeLaVie: 2

@@ -46,11 +46,10 @@ namespace Larsen
     //   - Une action sans verbe, une liaison sans nom en français, une action sans manette ou sans clavier, ou un jeu sans
     //     ligne lèvent une erreur qui le nomme : rien ne s'oublie en silence.
     //   - Ce que le temps donne à une action se dit sur sa ligne ; le bonus de frapper vient des réglages du temps.
-    //   - Les phrases disent ce que l'écran montre : l'anneau, la zone, le hors-temps, la vie, et le combo, dont chaque
-    //     chiffre se lit dans les réglages des couches.
+    //   - Les phrases disent ce que l'écran montre : la zone, le hors-temps, la vie, et le combo, dont chaque chiffre se
+    //     lit dans les réglages des couches.
     public static class LegendesDesCommandes
     {
-        public const string PHRASE_DE_L_ANNEAU = "L'anneau sous le héros bat sur le temps.";
         public const string PHRASE_DE_LA_ZONE = "La zone qui se remplit sous l'ennemi annonce son coup : il tombe quand elle est pleine.";
         public const string PHRASE_HORS_DU_TEMPS = "Hors du temps, rien n'est perdu : le geste part quand même.";
         public const string PHRASE_DE_LA_VIE = "Vie : chaque coup reçu éteint des carrés. Au dernier, le héros tombe : un geste relance la run, la vie pleine.";

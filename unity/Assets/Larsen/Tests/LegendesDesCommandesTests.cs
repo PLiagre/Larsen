@@ -375,10 +375,43 @@ namespace Larsen.Tests
         [Test]
         public void LesPhrasesDitesAuJoueurSontEcrites()
         {
-            Assert.That(LegendesDesCommandes.PHRASE_DE_L_ANNEAU, Does.Contain("anneau").And.Contain("héros").And.Contain("temps"));
             Assert.That(LegendesDesCommandes.PHRASE_DE_LA_ZONE, Does.Contain("zone").And.Contain("ennemi").And.Contain("pleine"));
             Assert.That(LegendesDesCommandes.PHRASE_HORS_DU_TEMPS, Does.Contain("rien n'est perdu"));
             Assert.That(LegendesDesCommandes.PHRASE_DE_LA_VIE, Does.Contain("carré").And.Contain("tombe"));
+        }
+
+        // Les phrases qui disent « anneau », sans égard à la casse.
+        static List<string> PhrasesQuiParlentDeLAnneau(IEnumerable<string> phrases) =>
+            phrases.Where(p => p.IndexOf("anneau", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+
+        // L'anneau ne se montre qu'à la réussite : le joueur découvre le temps en jouant, aucune phrase de la page ne le lui
+        // explique. Les phrases rendues pour les réglages livrés sont exactement cinq, et aucune ne dit « anneau ».
+        [Test]
+        public void AucunePhraseDeLaPageNeParleDeLAnneau()
+        {
+            var reglagesDuHeros = HerosTests.ReglageLivre();
+            var couches = CouchesEnSceneTests.CouchesLivrees();
+            try
+            {
+                var phrases = PanneauDesCommandes.PhrasesDuPanneau(reglagesDuHeros, couches).Select(p => p.texte).ToList();
+                Assert.That(phrases, Has.Count.EqualTo(5), "la page ne dit pas exactement cinq phrases : la preuve ne prouve rien");
+                Assert.That(phrases, Has.All.Not.Empty, "une phrase de la page est vide");
+                Assert.That(PhrasesQuiParlentDeLAnneau(phrases), Is.Empty, "une phrase de la page parle de l'anneau");
+            }
+            finally
+            {
+                Object.DestroyImmediate(reglagesDuHeros);
+                Object.DestroyImmediate(couches);
+            }
+        }
+
+        [Test]
+        public void LeControleDeLAnneauSaitEchouer()
+        {
+            const string ancienne = "L'anneau sous le héros bat sur le temps.";
+            Assert.That(PhrasesQuiParlentDeLAnneau(new[] { ancienne }), Is.Not.Empty, "une phrase sur l'anneau passe : le contrôle ne sait pas échouer");
+            Assert.That(PhrasesQuiParlentDeLAnneau(new[] { ancienne.ToUpperInvariant() }), Is.Not.Empty, "une phrase en capitales passe : le contrôle est sensible à la casse");
+            Assert.That(PhrasesQuiParlentDeLAnneau(new[] { LegendesDesCommandes.PHRASE_DE_LA_ZONE }), Is.Empty, "une phrase sans anneau est vue fautive à tort");
         }
 
         [Test]

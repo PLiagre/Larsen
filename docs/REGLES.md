@@ -1087,7 +1087,6 @@ un test garde ce tableau égal à l'asset.
 | taille du texte du panneau | `tailleDuTexteDuPanneau` | 14 points |
 | hauteur d'une rangée du panneau | `hauteurDUneRangeeDuPanneau` | 18 pixels |
 | espace entre deux lignes du panneau | `espaceEntreLesLignesDuPanneau` | 6 pixels |
-| rangées de la phrase de l'anneau | `rangeesDeLaPhraseDeLAnneau` | 1 rangée |
 | rangées de la phrase de la zone | `rangeesDeLaPhraseDeLaZone` | 2 rangées |
 | rangées de la phrase du hors-temps | `rangeesDeLaPhraseHorsDuTemps` | 2 rangées |
 | rangées de la phrase de la vie | `rangeesDeLaPhraseDeLaVie` | 2 rangées |
@@ -5933,14 +5932,13 @@ tableau égal à l'asset. Ils sont à revoir manette en main.
 | taille du texte du panneau | `tailleDuTexteDuPanneau` | 14 points |
 | hauteur d'une rangée du panneau | `hauteurDUneRangeeDuPanneau` | 18 pixels |
 | espace entre deux lignes du panneau | `espaceEntreLesLignesDuPanneau` | 6 pixels |
-| rangées de la phrase de l'anneau | `rangeesDeLaPhraseDeLAnneau` | 1 rangée |
 | rangées de la phrase de la zone | `rangeesDeLaPhraseDeLaZone` | 2 rangées |
 | rangées de la phrase du hors-temps | `rangeesDeLaPhraseHorsDuTemps` | 2 rangées |
 | rangées de la phrase de la vie | `rangeesDeLaPhraseDeLaVie` | 2 rangées |
 | rangées de la phrase du combo | `rangeesDeLaPhraseDuCombo` | 4 rangées |
 | rangées de la phrase de l'ultime | `rangeesDeLaPhraseDeLUltime` | 2 rangées |
 
-Les six dernières lignes du tableau sont les rangées que la page « Commandes et
+Les cinq dernières lignes du tableau sont les rangées que la page « Commandes et
 règles » de la pause réserve à ses phrases : le panneau ne les lit plus, sa hauteur
 ne dépend que de ses lignes.
 

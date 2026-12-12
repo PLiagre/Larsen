@@ -46,8 +46,8 @@ namespace Larsen
     //     bout s'éteint ; valider (ou cliquer sur la ligne) le bascule. Chaque changement s'enregistre, et l'anneau le lit
     //     à l'image suivante. La molette ne le change pas.
     //   - Valider « Commandes et règles » ouvre sa page à la place du panneau des lignes : chaque ligne du panneau des
-    //     commandes (`LegendesDesCommandes`, tirée des liaisons réelles) dans une colonne, les six phrases de règles (l'anneau,
-    //     la zone, le hors-temps, la vie, le combo, l'ultime : `PanneauDesCommandes.PhrasesDuPanneau`, que le panneau ne porte
+    //     commandes (`LegendesDesCommandes`, tirée des liaisons réelles) dans une colonne, les cinq phrases de règles (la zone,
+    //     le hors-temps, la vie, le combo, l'ultime : `PanneauDesCommandes.PhrasesDuPanneau`, que le panneau ne porte
     //     plus) dans l'autre, et la ligne du retour, tirée des liaisons. Ses textes
     //     se refont à chaque ouverture : une liaison changée s'y lit. Valider, cliquer, reprendre ou ouvrir la referment
     //     sur sa ligne ; fermer la pause la referme aussi. Chaque texte se réserve ses rangées, et `FautesDeLaPage` liste
