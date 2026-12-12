@@ -4,10 +4,15 @@ using UnityEngine;
 
 namespace Larsen.Captures
 {
-    // Le geste sur le temps (groupe « geste-sur-le-temps » : `-larsenScenario geste-sur-le-temps`) : l'anneau éclaté
-    // sous le héros qui frappe le mannequin pile sur un temps, puis la pause ouverte, calibrage en cours. Les deux se
-    // jouent dans l'ordre de leur nom : « anneau » pose le héros et fige l'horloge audio, « reglages » ouvre la pause
-    // par-dessus.
+    // Le geste sur le temps (groupe « geste-sur-le-temps » : `-larsenScenario geste-sur-le-temps`) : le temps ne se montre
+    // qu'à la réussite. Trois photos, jouées dans l'ordre de leur nom, chacune reprenant ce que la précédente a posé :
+    //   - « 1-sol-nu » : le héros face au mannequin, l'horloge audio figée pile sur un temps, le battement au sol caché
+    //     (préférences de départ, sans fichier) : rien ne se dessine sous lui. Le scénario échoue si l'anneau se dessine.
+    //   - « 2-eclat » : le héros frappe le mannequin pile sur ce temps : l'éclat blanc s'ouvre à ses pieds, et le coup porte
+    //     son bonus. Le scénario échoue si l'anneau n'est pas allumé à la taille de l'éclat, si le coup ne porte pas son
+    //     bonus, ou si, l'habilleur du Studio présent, la pression fait partir un autre son qu'un seul de la banque
+    //     `geste_juste`.
+    //   - « 3-reglages » : la pause ouverte par-dessus, calibrage en cours.
     static class ScenarioGesteSurLeTemps
     {
         // La caméra garde sa rotation de la scène et recule le long de son axe de visée, vers le milieu héros-mannequin :
@@ -22,6 +27,8 @@ namespace Larsen.Captures
         const int FREQUENCE = 48000;
         // Les tapes déjà faites quand l'écran du calibrage est photographié.
         const int TAPES_PHOTOGRAPHIEES = 3;
+        // L'écart toléré sur la taille de l'anneau, en part de son rayon.
+        const float TOLERANCE_DE_LA_TAILLE = 1e-3f;
 
         // Une horloge audio arrêtée là où le scénario la pose : l'éclat de l'anneau, compté en temps audio, reste tel
         // qu'au geste quelle que soit la cadence de la capture.
@@ -33,10 +40,10 @@ namespace Larsen.Captures
 
         static SourceAudioFigee source;
 
-        // Le héros face au mannequin frappe pile sur un temps : l'anneau éclate sous lui. Le temps du jeu se fige
-        // (`Time.timeScale = 0`) et le scénario mène le héros d'un pas fixe jusqu'au coup, comme pour la frappe du héros.
-        [ScenarioDeCapture("geste-sur-le-temps", "anneau")]
-        static IEnumerator Anneau(Camera camera)
+        // Le héros face au mannequin, à portée de coup, l'horloge audio figée pile sur un temps, le battement au sol caché :
+        // le sol est nu sous lui.
+        [ScenarioDeCapture("geste-sur-le-temps", "1-sol-nu")]
+        static IEnumerator SolNu(Camera camera)
         {
             ScenarioEnnemi.MettreLEnnemiDeCote();
             var controle = Retrouver<ControleDuHeros>();
@@ -57,9 +64,11 @@ namespace Larsen.Captures
             Physics.SyncTransforms();
 
             // Le morceau repart sur une horloge audio figée, avec les préférences de départ : le fichier du joueur ne
-            // déplace pas la fenêtre de la photo.
+            // déplace ni la fenêtre de la photo, ni le battement au sol, caché au départ.
             source = new SourceAudioFigee { TempsDsp = 1 };
-            horloge.UtiliserLesPreferences(new PreferencesDuTemps(horloge.reglages, null));
+            var preferences = new PreferencesDuTemps(horloge.reglages, null);
+            if (preferences.BattementAuSol) throw new InvalidOperationException("le battement au sol est affiché au départ");
+            horloge.UtiliserLesPreferences(preferences);
             if (!horloge.Demarrer(source)) throw new InvalidOperationException("le morceau ne part pas");
             // La musique se tait : l'horloge figée ne doit pas se recaler sur une source qui, elle, avancerait.
             horloge.Taire();
@@ -69,8 +78,29 @@ namespace Larsen.Captures
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
 
+            if (horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues) != TEMPS_DU_GESTE)
+                throw new InvalidOperationException("l'horloge n'est pas sur le temps du geste");
+            anneau.Actualiser();
+            if (anneau.Allume) throw new InvalidOperationException("l'anneau se dessine sans geste juste, pile sur un temps : le sol n'est pas nu");
+        }
+
+        // Le héros frappe le mannequin pile sur le temps : l'éclat s'ouvre sous lui. Le temps du jeu se fige
+        // (`Time.timeScale = 0`) et le scénario mène le héros d'un pas fixe jusqu'au coup, comme pour la frappe du héros ;
+        // l'horloge audio, figée, ne laisse pas l'éclat s'éteindre avant la photo.
+        [ScenarioDeCapture("geste-sur-le-temps", "2-eclat")]
+        static IEnumerator Eclat(Camera camera)
+        {
+            if (source == null) throw new InvalidOperationException("« 1-sol-nu » n'a pas posé l'horloge figée : « 2-eclat » se joue après lui");
+            var controle = Retrouver<ControleDuHeros>();
+            var mannequin = Retrouver<Mannequin>();
+            var horloge = Retrouver<HorlogeDuMorceau>();
+            var anneau = Retrouver<AnneauDuTemps>();
+            var habilleur = UnityEngine.Object.FindFirstObjectByType<HabilleurStudio>();
+            if (anneau.GetComponentsInChildren<AudioSource>(true).Length > 0) throw new InvalidOperationException("l'anneau a une source audio : un second son partirait");
+
             Time.timeScale = 0f;
             int avant = mannequin.CoupsRecus;
+            int sonsAvant = habilleur != null ? habilleur.SonsPartis.Count : 0;
             bool surLeTemps = false;
             Action<GesteDuHeros> noter = geste => surLeTemps = geste.SurLeTemps;
             controle.UnGesteEstJuge += noter;
@@ -79,6 +109,17 @@ namespace Larsen.Captures
             controle.UnGesteEstJuge -= noter;
             if (!part) throw new InvalidOperationException("l'attaque du héros ne part pas");
             if (!surLeTemps) throw new InvalidOperationException("l'attaque pile sur le temps n'est pas jugée sur le temps");
+
+            // À l'image de la pression : l'anneau allumé, et un seul son, celui du geste juste.
+            if (!anneau.Allume) throw new InvalidOperationException("le geste juste n'allume pas l'anneau à l'image de la pression");
+            if (habilleur != null)
+            {
+                int partis = habilleur.SonsPartis.Count - sonsAvant;
+                if (partis != 1) throw new InvalidOperationException("la pression du geste juste fait partir " + partis + " sons au lieu d'un");
+                string cle = habilleur.SonsPartis[habilleur.SonsPartis.Count - 1].cle;
+                if (cle != HabilleurStudio.SON_GESTE_JUSTE) throw new InvalidOperationException("le son du geste juste vient de la banque « " + cle + " »");
+            }
+            else Debug.Log("CAPTURE : aucun habilleur du Studio dans la scène, le son du geste juste n'est pas vérifié");
 
             int images = 0;
             while (mannequin.CoupsRecus <= avant)
@@ -89,13 +130,15 @@ namespace Larsen.Captures
                 yield return null;
             }
             anneau.Actualiser();
-            if (!anneau.EclatEnCours) throw new InvalidOperationException("l'anneau n'a pas éclaté");
-            if (!anneau.Allume) throw new InvalidOperationException("l'anneau éclaté ne se dessine pas");
-            if (mannequin.DerniersDegats <= reglages.degatsDuCoup) throw new InvalidOperationException("le coup sur le temps n'a pas porté son bonus");
+            var r = horloge.reglages;
+            if (!anneau.EclatEnCours || !anneau.Allume) throw new InvalidOperationException("l'anneau n'est pas allumé par l'éclat");
+            if (Mathf.Abs(anneau.Taille - (1 + r.tailleDeLEclat)) > TOLERANCE_DE_LA_TAILLE)
+                throw new InvalidOperationException("l'anneau n'est pas à la taille de l'éclat : " + anneau.Taille + " au lieu de " + (1 + r.tailleDeLEclat));
+            if (mannequin.DerniersDegats <= controle.reglages.degatsDuCoup) throw new InvalidOperationException("le coup sur le temps n'a pas porté son bonus");
         }
 
         // La pause ouverte par-dessus l'arène, sur la ligne du retard du son, calibrage en cours, quelques tapes faites.
-        [ScenarioDeCapture("geste-sur-le-temps", "reglages")]
+        [ScenarioDeCapture("geste-sur-le-temps", "3-reglages")]
         static IEnumerator Reglages(Camera camera)
         {
             var ecran = Retrouver<EcranDuTemps>();
@@ -103,8 +146,7 @@ namespace Larsen.Captures
             if (!horloge.Joue) throw new InvalidOperationException("le morceau ne joue pas");
 
             ecran.Ouvrir();
-            ecran.Descendre();
-            ecran.Descendre();
+            ecran.Choisir(LigneDeLEcran.RetardDuSon);
             if (ecran.Ligne != LigneDeLEcran.RetardDuSon) throw new InvalidOperationException("la pause n'est pas sur la ligne du retard du son");
             ecran.Valider();
             for (int i = 0; i < TAPES_PHOTOGRAPHIEES; i++)
