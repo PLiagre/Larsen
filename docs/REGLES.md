@@ -830,22 +830,27 @@ calcule de son équipement, chacun borné par son plafond du fichier des objets
 - `degats` s'ajoute aux dégâts du coup de l'attaque, ceux de l'arme portée
   (« L'arme portée change l'attaque »), avant le bonus du temps : avec +3
   points, le coup sans arme vaut 13 hors du temps et 19,5 sur le temps ; dans le
-  jeu, la masse de ferraille, qui ne nomme aucun genre, vaut 10 + 4 = 14 ; avec
-  le fichier à genres, elle vaut 22 + 4 = 26, et 39 sur le temps, et la lance à
-  bobine 6 + 2 = 8, et 12 sur le temps. La spéciale et l'ultime ne changent
-  pas ;
+  jeu, la masse de ferraille, qui ne nomme aucun genre, vaut 10 + 2 = 12, la
+  lance à bobine 10 + 4 = 14 et la hache du grand ampli, légendaire, 10 + 5 = 15 ;
+  avec le fichier à genres, la masse vaut 22 + 4 = 26, et 39 sur le temps, et la
+  lance à bobine 6 + 2 = 8, et 12 sur le temps. La spéciale et l'ultime ne
+  changent pas ;
 - `dash` s'ajoute à la distance du dash, parcourue dans la même durée : avec
-  +1 m, 5,5 m en 0,18 s ;
+  +1 m, 5,5 m en 0,18 s ; avec le harnois des tempêtes, légendaire, +1,5 m, 6 m
+  (4,5 + 1,5) ;
 - `ultime` retire des crans à la charge qu'il faut : avec −2 crans, l'ultime
-  part à 6 et la jauge montre 6 crans.
+  part à 6 et la jauge montre 6 crans ; avec l'œil du haut-parleur, légendaire,
+  −3 crans, il part à 5 (8 − 3).
 
 Les plafonds : +5 points, +1,5 m, −3 crans ; trois objets de +3 points font un
-coup de 15, pas de 19. Le hors-temps n'est jamais puni : un effet s'ajoute
-pareil sur le temps, hors du temps et sans morceau. Un objet équipé compte dès
-le geste suivant. Le genre de l'arme portée change l'attaque (« L'arme portée
-change l'attaque ») ; avec le fichier à genres, masse de ferraille, peau à clous
-et croc de fonte font un coup de 22 + 5, pas de 22 + 10. **Sans objet, chaque
-chiffre du héros est celui de `ReglagesDuHeros.asset`.**
+coup de 15, pas de 19, et la hache (+5) avec le croc de fonte (+2) font 15, pas
+17. Un légendaire porte à lui seul le plafond de son effet. Le hors-temps n'est
+jamais puni : un effet s'ajoute pareil sur le temps, hors du temps et sans
+morceau. Un objet équipé compte dès le geste suivant. Le genre de l'arme portée
+change l'attaque (« L'arme portée change l'attaque ») ; avec le fichier à
+genres, masse de ferraille, peau à clous et croc de fonte font un coup de
+22 + 5, pas de 22 + 10. **Sans objet, chaque chiffre du héros est celui de
+`ReglagesDuHeros.asset`.**
 
 **Les effets du héros sont plafonnés.**
 
@@ -7101,13 +7106,15 @@ les mêmes : des poids de 60 / 30 / 10, des plafonds de 5 points de dégâts,
 1,5 m de dash et 3 crans d'ultime.
 Trois emplacements, quinze objets : neuf de départ, que nomme sa ligne
 `depart`, et six à rencontrer. Chaque emplacement a cinq objets : deux
-communs, deux rares et un légendaire. Chaque commun porte un effet fort (+4
-points de dégâts, +1 m de dash ou −2 crans d'ultime) ; chaque rare un effet
-faible (+2 points, +0,5 m ou −1 cran) ; chaque légendaire aucun effet. Chaque
-effet est porté par deux communs et deux
-rares ; un emplacement ne porte jamais deux fois le même à la même rareté, et
-chaque objet à rencontrer apporte à son emplacement un effet que ses objets de
-départ n'ont pas. Le fichier ne déclare aucun genre
+communs, deux rares et un légendaire. **La rareté dit ce que l'objet vaut** :
+chaque commun porte un effet léger (+2 points de dégâts, +0,5 m de dash ou −1
+cran d'ultime) ; chaque rare un effet net (+4 points, +1 m ou −2 crans) ;
+chaque légendaire le plafond de son effet à lui seul (+5 points, +1,5 m ou −3
+crans). Pour chaque effet, la valeur d'un commun est sous celle d'un rare,
+elle-même sous celle du légendaire. Chaque effet est porté par deux communs et
+deux rares et par un légendaire ; un emplacement ne porte jamais deux fois le
+même à la même rareté, et chaque objet à rencontrer apporte à son emplacement un
+effet que ses objets de départ n'ont pas. Le fichier ne déclare aucun genre
 d'arme, et aucun objet n'en nomme : les cinq armes frappent avec l'attaque de
 `ReglagesDuHeros.asset` (« Le héros », « L'arme portée change l'attaque »).
 Un test garde le tableau des objets égal au fichier.
@@ -7117,26 +7124,29 @@ est gardé hors du build : les mêmes quinze objets, le même départ, les même
 poids et les mêmes plafonds, et donc le même tirage, objet pour objet, plus deux
 genres d'arme, l'estoc et la masse (voir « Les genres d'arme ») : l'estoc y est
 porté par la lance à bobine et le pic à ressort, la masse par la masse de
-ferraille. Les tests de l'estoc et de la masse se jouent sur lui, et un test
-garde le tableau des genres égal à ce fichier.
+ferraille. Ses effets gardent les valeurs d'avant (un commun +4 points, +1 m ou
+−2 crans, un rare +2 points, +0,5 m ou −1 cran, un légendaire aucun effet) : le
+tirage ne lit pas les effets, et la masse y garde son 22 + 4. Les tests de
+l'estoc et de la masse se jouent sur lui, et un test garde le tableau des genres
+égal à ce fichier.
 
 | objet | emplacement | rareté | effet | au départ | genre |
 |---|---|---|---|---|---|
-| `masse-de-ferraille` | arme | commun | `degats` 4 | oui | aucun |
-| `pic-a-ressort` | arme | commun | `dash` 1 | non | aucun |
-| `lance-a-bobine` | arme | rare | `degats` 2 | oui | aucun |
-| `faux-a-cable` | arme | rare | `ultime` 1 | non | aucun |
-| `hache-du-grand-ampli` | arme | légendaire | aucun | oui | aucun |
-| `gilet-de-cuir-brut` | armure | commun | `dash` 1 | oui | aucun |
-| `cape-de-suie` | armure | commun | `ultime` 2 | non | aucun |
-| `broigne-a-fusibles` | armure | rare | `dash` 0,5 | oui | aucun |
-| `peau-a-clous` | armure | rare | `degats` 2 | non | aucun |
-| `harnois-des-tempetes` | armure | légendaire | aucun | oui | aucun |
-| `perle-de-verre` | talisman | commun | `ultime` 2 | oui | aucun |
-| `croc-de-fonte` | talisman | commun | `degats` 4 | non | aucun |
-| `amulette-a-diode` | talisman | rare | `ultime` 1 | oui | aucun |
-| `aile-de-tole` | talisman | rare | `dash` 0,5 | non | aucun |
-| `oeil-du-haut-parleur` | talisman | légendaire | aucun | oui | aucun |
+| `masse-de-ferraille` | arme | commun | `degats` 2 | oui | aucun |
+| `pic-a-ressort` | arme | commun | `dash` 0,5 | non | aucun |
+| `lance-a-bobine` | arme | rare | `degats` 4 | oui | aucun |
+| `faux-a-cable` | arme | rare | `ultime` 2 | non | aucun |
+| `hache-du-grand-ampli` | arme | légendaire | `degats` 5 | oui | aucun |
+| `gilet-de-cuir-brut` | armure | commun | `dash` 0,5 | oui | aucun |
+| `cape-de-suie` | armure | commun | `ultime` 1 | non | aucun |
+| `broigne-a-fusibles` | armure | rare | `dash` 1 | oui | aucun |
+| `peau-a-clous` | armure | rare | `degats` 4 | non | aucun |
+| `harnois-des-tempetes` | armure | légendaire | `dash` 1,5 | oui | aucun |
+| `perle-de-verre` | talisman | commun | `ultime` 1 | oui | aucun |
+| `croc-de-fonte` | talisman | commun | `degats` 2 | non | aucun |
+| `amulette-a-diode` | talisman | rare | `ultime` 2 | oui | aucun |
+| `aile-de-tole` | talisman | rare | `dash` 1 | non | aucun |
+| `oeil-du-haut-parleur` | talisman | légendaire | `ultime` 3 | oui | aucun |
 
 Les deux genres du fichier d'objets à genres :
 
@@ -7165,7 +7175,9 @@ Un objet porte **au plus un effet** parmi trois :
 
 La somme de chaque effet sur les objets portés est **bornée par son plafond**,
 lu dans le fichier. Un équipement vide donne 0 à chaque effet. **Aucun malus** :
-une valeur négative est refusée.
+une valeur négative est refusée. Dans le fichier du jeu, la valeur d'un effet
+monte avec la rareté : un commun aide un peu, un rare nettement, un légendaire
+porte à lui seul le plafond (« Le fichier du jeu »).
 
 **Le héros les lit** (`EffetsDuButin`) : le héros en scène est relié à
 l'équipement de la scène, et pose ses effets avant chaque pression et chaque pas
@@ -7590,9 +7602,10 @@ viennent de `TextesDuButin` : le nom d'un objet est celui du fichier sans ses
 tirets (« lance a bobine »), sa rareté s'écrit « commun », « rare »,
 « légendaire », son effet « +4 dégâts », « +0,5 m de dash », « −2 crans
 d'ultime » (le moins est le signe typographique U+2212, la virgule est
-décimale) ou « aucun effet » ; ce qu'un objet porte est son effet seul, sans
-rien des couches ; son emplacement est suivi du nom du genre d'arme pour un
-objet qui en a un (« arme · estoc »), et seul sinon (« arme », « armure »).
+décimale) ou « aucun effet » pour un emplacement vide ; ce qu'un objet porte est
+son effet seul, sans rien des couches ; son emplacement est suivi du nom du genre
+d'arme pour un objet qui en a un (« arme · estoc »), et seul sinon (« arme »,
+« armure »).
 
 - **La carte** (`CarteDuButin`) est fixe, dans le coin bas droit, à
   `margeDeLaCarte` des bords, de `largeurDeLaCarte` × `hauteurDeLaCarte`, sur
@@ -7607,9 +7620,11 @@ objet qui en a un (« arme · estoc »), et seul sinon (« arme », « armure »
   - objet au sol : son nom et sa rareté (« lance a bobine · rare »),
     « emplacement : arme » (le genre d'arme au bout de cette ligne pour un objet
     qui en a un, « emplacement : arme · estoc », sans ligne de plus), son
-    effet seul (« +2 dégâts » ; « aucun effet » pour un légendaire), « à la
+    effet seul (« +4 dégâts » pour la lance à bobine, « +5 dégâts » pour la
+    hache du grand ampli, légendaire), « à la
     place de : rien » (ou le nom de ce que porte l'emplacement), l'effet de ce
-    que porte l'emplacement (« +4 dégâts »), absent devant un emplacement vide,
+    que porte l'emplacement (« +2 dégâts » pour la masse de ferraille), absent
+    devant un emplacement vide,
     puis « B | F : équiper », les touches tirées des liaisons du bouton ;
   - rien au sol (le héros y a laissé rien) : « rien », puis « emplacement :
     arme », « aucun effet », « à la place de : » ce que le héros porte, l'effet
@@ -7703,7 +7718,10 @@ porte les mêmes réglages.
 - le nom d'un objet à l'écran est celui du fichier, ses tirets remplacés par
   des espaces et sans accent (« lance a bobine ») ; le panneau des commandes
   gagne la ligne « équiper : B (bouton de droite) | F » ;
-- un légendaire ne renforce aucun geste, et sa carte le dit (« aucun effet ») ;
+- un légendaire renforce un geste du plafond de son effet, et sa carte le dit
+  (« +5 dégâts » pour la hache du grand ampli, « +1,5 m de dash » pour le
+  harnois des tempêtes, « −3 crans d'ultime » pour l'œil du haut-parleur) ;
+  « aucun effet » ne se lit plus que devant un emplacement vide ;
 - la carte écrit l'effet en mots courts (« +4 dégâts », « +0,5 m de dash »,
   « −2 crans d'ultime »), seul sur sa ligne, le nom et la rareté sur une autre :
   elle garde ainsi six lignes au plus (sept avec la ligne de prix de l'étal)
@@ -7899,16 +7917,21 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 - `ButinSurLeSeuilTests` :
   - le fichier du jeu, accepté par le cœur : 15 objets, dont 9 de départ (un de
     chaque rareté par emplacement) ; cinq objets par emplacement, deux communs,
-    deux rares et un légendaire ; un effet fort sur chaque
-    commun (+4 points, +1 m, −2 crans), un effet faible sur chaque rare (+2
-    points, +0,5 m, −1 cran), aucun sur les légendaires ; chaque effet porté
+    deux rares et un légendaire ; un effet léger sur chaque
+    commun (+2 points, +0,5 m, −1 cran), un effet net sur chaque rare (+4
+    points, +1 m, −2 crans), le plafond de son effet sur chaque légendaire (+5
+    points, +1,5 m, −3 crans, un effet chacun) ; chaque effet porté
     par deux communs et deux rares, dont un commun et un rare du départ,
     jamais deux fois dans un emplacement à la même rareté, et chaque objet à
     rencontrer avec un effet que le départ de son emplacement n'a pas ; le
     tableau du fichier du jeu, avec ses colonnes « au départ » et « genre »
     (aucun genre : la colonne dit « aucun » partout), égal au fichier, et un
     effet changé, un objet retiré, un départ changé ou un genre donné à la lance
-    à bobine dans le tableau vus fautifs ;
+    à bobine dans le tableau vus fautifs ; la valeur d'un effet montant avec la
+    rareté, rouge d'abord : pour chaque effet, un commun sous un rare, sous le
+    légendaire, qui porte le plafond ; un rare sous un commun (la lance à bobine
+    à 1 point), un légendaire sous son plafond ou sans effet, et un échantillon
+    sans légendaire vus fautifs, la faute nommant l'objet ;
     `LeTableauDesGenresEstEgalAuFichierAGenres` : le tableau des deux genres égal
     au fichier à genres, un chiffre faussé dans ce tableau vu fautif, et le
     fichier du jeu sans aucun genre ;
@@ -7937,9 +7960,11 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   - la porte franchie garde l'équipement, la mort puis la relance le vident
     (« La mort et la relance ») ;
   - les mots du butin : le nom sans tirets, la rareté en français, les textes
-    d'effet de chaque objet du fichier (« +4 dégâts », « +0,5 m de dash »,
-    « −2 crans d'ultime », « aucun effet »), sans point ni trait d'union, ce
-    qu'un objet porte, son effet seul (« +4 dégâts », « aucun effet » pour rien),
+    d'effet de chaque objet du fichier (« +2 dégâts » pour la masse de ferraille,
+    « +0,5 m de dash », « −2 crans d'ultime », « +5 dégâts » pour la hache,
+    « +1,5 m de dash » pour le harnois, « −3 crans d'ultime » pour l'œil), sans
+    point ni trait d'union, ce
+    qu'un objet porte, son effet seul (« +2 dégâts », « aucun effet » pour rien),
     sans le mot « couche », et le nom avec la
     rareté (« lance a bobine · rare ») ; `LEmplacementDitLeGenreDeLArmeAuBout`,
     sur le fichier à genres : l'emplacement avec le genre d'arme au bout
@@ -8064,7 +8089,12 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   - les plafonds : le fichier du jeu porte 5, 1,5 et 3 ; trois objets de +9
     points font un coup de 15, +2,5 m un dash de 6 m, −5 crans en laissent 5 ;
     le plafond des dégâts relevé à 20 donne 19, que le contrôle voit fautif ;
-    sa ligne retirée fait refuser le fichier, et le coup reste 10.
+    sa ligne retirée fait refuser le fichier, et le coup reste 10 ;
+  - les légendaires du jeu, sur les objets du fichier, rouge d'abord : la hache
+    du grand ampli fait un coup de 15 (10 sans objet), le harnois des tempêtes
+    un dash de 6 m (4,5 sans objet), l'œil du haut-parleur fait partir l'ultime
+    à 5 crans, refusé à 4 ; la hache et le croc de fonte, 7 points bruts, font
+    15 et pas 17.
 - `ArmesDuHerosTests` (l'arme portée change l'attaque, « Le héros ») ; la règle
   est gelée hors du build, et ces tests, comme ceux qui suivent jusqu'à
   `CouleurDuDangerTests`, prennent leurs armes dans le fichier d'objets à genres,
@@ -8140,9 +8170,16 @@ l'ordre :
 - « e-effets » : la pause fermée, un objet est porté à l'emplacement du seuil et
   un autre est au sol ; la carte dit l'effet de celui du sol et, sous « à la
   place de », l'effet de celui qu'il remplacerait ; le commun qui
-  retire deux crans d'ultime est porté, et la jauge de l'ultime ne montre que 6
-  crans. Elle échoue si la carte dit autre chose, si l'une de ces deux lignes
-  manque, ou si la jauge n'a pas la charge que l'objet fait demander.
+  retire des crans d'ultime est porté, et la jauge de l'ultime ne montre que le
+  reste. Elle échoue si la carte dit autre chose, si l'une de ces deux lignes
+  manque, ou si la jauge n'a pas la charge que l'objet fait demander ;
+- « f-legendaire » : le légendaire de l'emplacement du seuil est au sol, le
+  commun du même emplacement est porté ; la carte dit le nom du légendaire, puis
+  son effet, le plafond de cet effet (« +5 dégâts » pour la hache du grand
+  ampli), et, sous « à la place de », l'effet du commun (« +2 dégâts »). Porté un
+  instant, le légendaire fait le coup de 15, le dash de 6 m ou l'ultime à 5 crans
+  que son effet dit. Elle échoue si l'une de ces lignes manque ou si le geste
+  n'est pas celui-là.
 
 La capture `-larsenScenario repertoire`, regardée à l'œil, quatre photos dans
 l'ordre, sur un fichier du joueur neuf (un dossier temporaire que la dernière
@@ -8188,7 +8225,7 @@ l'étal ou ce que le héros porte diffèrent de ce que le cœur a joué :
 
 Il nettoie la salle, s'approche de l'objet et équipe un objet rare sur le seuil :
 il dit s'il choisit l'objet par son seul effet, sans rien entendre de plus que la
-note, et si la carte suffit à choisir (« +2 dégâts », « à la place de : … »). Un
+note, et si la carte suffit à choisir (« +4 dégâts », « à la place de : … »). Un
 premier objet au moins rare lui fait-il plaisir sans rendre les suivants fades ?
 Il rappuie pour reprendre l'ancien, passe la porte, puis se laisse tomber : il
 dit si garder l'équipement à la porte et le perdre à la mort se comprend sans
@@ -8196,10 +8233,16 @@ lire.
 
 D'un trait, dans le build figé : il nettoie la salle, équipe l'objet rare du
 seuil au vol, passe la porte. À la salle suivante, la carte lui propose un
-commun : il dit si +4 points ou +1 m de dash déforment le combat, et s'il voit
-sans lire que la jauge de l'ultime a perdu deux crans avec le talisman commun.
-La musique se juge à part : il nettoie les trois premières salles sans viser le
-temps (« L'intensité et les couches »).
+commun : il dit si +2 points ou +0,5 m de dash déforment le combat, et s'il voit
+sans lire que la jauge de l'ultime a perdu un cran avec le talisman commun.
+Il équipe ensuite un légendaire : la hache du grand ampli (le coup du mannequin
+passe de 10 à 15), le harnois des tempêtes (le dash va 1,5 m plus loin, 6 m au
+lieu de 4,5) ou l'œil du haut-parleur (l'ultime part à 5 crans au lieu de 8). Il
+dit si un légendaire se sent, au geste et sur la carte, sans faire le travail à
+sa place : il garde le rôle du temps, du dash et de la parade, et un commun ou
+un rare lui laisse encore une raison d'être pris. La musique se juge à part : il
+nettoie les trois premières salles sans viser le temps (« L'intensité et les
+couches »).
 
 ## La run
 
@@ -9643,7 +9686,11 @@ sans payer un légendaire :
   cuivre » ;
 - « d-refus » : les objets abordables achetés, un objet que la bourse ne paie plus
   devant le héros, la carte qui dit son prix : le bouton est refusé, et ni la
-  bourse, ni ce que le héros porte, ni l'étal, ni les notes n'ont changé.
+  bourse, ni ce que le héros porte, ni l'étal, ni les notes n'ont changé ;
+- « f-legendaire » : le héros devant un légendaire de l'étal, la carte dit son
+  nom et sa rareté, son prix (« 90 cuivre »), puis son effet, le plafond de cet
+  effet. Elle échoue si l'étal de la run n'a aucun légendaire (elle n'en dresse
+  pas à la main), si la carte ne dit pas l'effet, ou si son texte ne tient pas.
 
 La capture `-larsenScenario contraintes`, regardée à l'œil, trois photos devant
 le cercle, sur un fichier du joueur à elle qui porte une victoire :

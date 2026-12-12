@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Captures
 {
-    // Le butin sur le seuil (groupe « butin » : `-larsenScenario butin`), cinq photos dans l'ordre de leur nom ; ce que
+    // Le butin sur le seuil (groupe « butin » : `-larsenScenario butin`), six photos dans l'ordre de leur nom ; ce que
     // l'une pose reste pour la suivante. La salle, la run, le seuil, l'équipement et les écrans sont ceux de la scène : rien
     // n'est fabriqué à la main, l'objet est celui que la run donne à sa première salle.
     //   - « a-seuil » : la première salle de la run, lancée depuis le cercle, est nettoyée, chaque ennemi tombant d'un coup
@@ -23,7 +23,11 @@ namespace Larsen.Captures
     //   - « d-pause » : la pause ouverte écrit les trois emplacements et ce que le héros porte.
     //   - « e-effets » : la pause fermée, un objet est porté à l'emplacement du seuil et un autre est au sol : la carte dit
     //     l'effet de celui du sol, et sous « à la place de » l'effet de celui qu'il remplacerait. Le commun
-    //     qui retire deux crans d'ultime est porté : la jauge de l'ultime ne montre plus que 6 crans.
+    //     qui retire des crans d'ultime est porté : la jauge de l'ultime ne montre plus que le reste.
+    //   - « f-legendaire » : le légendaire de l'emplacement du seuil est au sol, le commun du même emplacement est porté, le
+    //     héros à portée : la carte dit le nom et la rareté du légendaire, puis son effet, le plafond de cet effet, avant
+    //     « à la place de : » le commun et son effet. Porté un instant, le légendaire fait le coup, la distance du dash ou
+    //     l'ultime que son effet dit, puis le commun est reposé.
     // L'horloge audio est figée et le temps du jeu arrêté : rien ne dépend de la cadence de la capture ; personne ne marche,
     // et aucun coup ne frappe.
     static class ScenarioButin
@@ -336,6 +340,83 @@ namespace Larsen.Captures
             if (crans >= r.chargeMaximaleDeLUltime) throw new InvalidOperationException("le commun d'ultime ne retire aucun cran : la photo ne prouve rien");
             if (controle.Automate.ChargeQuIlFaut != crans) throw new InvalidOperationException("l'ultime demande " + controle.Automate.ChargeQuIlFaut + " crans au lieu de " + crans);
             if (jauge.Crans.Count != crans) throw new InvalidOperationException("la jauge de l'ultime montre " + jauge.Crans.Count + " crans au lieu de " + crans);
+            VerifierQueLeMannequinEviteLaCarte(carte);
+        }
+
+        [ScenarioDeCapture("butin", "f-legendaire")]
+        static IEnumerator Legendaire(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            var seuil = Retrouver<ButinDuSeuil>();
+            var carte = Retrouver<CarteDuButin>();
+            var equipement = seuil.equipement;
+            if (source == null || equipement == null || !seuil.Pose || !seuil.HerosAPortee())
+                throw new InvalidOperationException("« e-effets » n'a pas laissé un objet au sol, le héros à portée : « f-legendaire » se joue après lui");
+            if (controle.equipement != equipement) throw new InvalidOperationException("les gestes du héros ne lisent pas l'équipement du seuil");
+
+            string emplacement = seuil.Emplacement;
+            var butin = equipement.Butin;
+            var legendaire = butin.Objets.FirstOrDefault(o => o.Emplacement == emplacement && o.Rarete == Rarete.Legendaire);
+            var commun = butin.Objets.FirstOrDefault(o => o.Emplacement == emplacement && o.Rarete == Rarete.Commun);
+            if (legendaire == null || commun == null) throw new InvalidOperationException("le fichier du jeu n'a pas de légendaire et de commun à l'emplacement « " + emplacement + " »");
+            if (legendaire.Effet == null) throw new InvalidOperationException("le légendaire « " + legendaire.Nom + " » ne porte aucun effet : la carte n'aurait rien à dire");
+            TypeDEffet effet = legendaire.Effet.Value;
+            double plafond = butin.Plafond(effet);
+            if (legendaire.ValeurDEffet != plafond) throw new InvalidOperationException("le légendaire « " + legendaire.Nom + " » ne porte pas le plafond de son effet : " + legendaire.ValeurDEffet + " pour " + plafond);
+            if (commun.Effet == null || commun.ValeurDEffet >= legendaire.ValeurDEffet) throw new InvalidOperationException("le commun « " + commun.Nom + " » ne vaut pas moins que le légendaire : la photo ne prouve rien");
+
+            // Le légendaire de l'emplacement est au sol et le commun est porté : le sol passe par la forme du seuil, que
+            // `Equiper` rafraîchit ; le commun se porte ensuite directement.
+            if (seuil.AuSol != legendaire)
+            {
+                if (equipement.Porte(emplacement) != legendaire) equipement.Echanger(emplacement, legendaire);
+                if (!seuil.Equiper() || seuil.AuSol != legendaire) throw new InvalidOperationException("le légendaire ne passe pas au sol");
+            }
+            if (equipement.Porte(emplacement) != commun) equipement.Echanger(emplacement, commun);
+            if (seuil.AuSol != legendaire || equipement.Porte(emplacement) != commun) throw new InvalidOperationException("il faut le légendaire au sol et le commun porté à l'emplacement « " + emplacement + " »");
+
+            // Porté, le légendaire ajoute son plafond au geste : le coup, ou les crans de l'ultime, avant d'être reposé.
+            var r = controle.reglages;
+            equipement.Echanger(emplacement, legendaire);
+            controle.Avancer(0);
+            if (effet == TypeDEffet.Degats)
+            {
+                float attendu = r.degatsDuCoup + (float)plafond;
+                float coup = controle.DegatsDe(ActionDuHeros.Attaque);
+                if (controle.Genre != null) throw new InvalidOperationException("le héros porte un genre d'arme : le coup n'est pas celui du réglage");
+                if (!Mathf.Approximately(coup, attendu)) throw new InvalidOperationException("le coup de « " + legendaire.Nom + " » vaut " + coup + " au lieu de " + attendu);
+            }
+            else if (effet == TypeDEffet.Dash)
+            {
+                float distance = controle.Automate.DistanceDuDash;
+                float attendue = r.distanceDuDash + (float)plafond;
+                if (!Mathf.Approximately(distance, attendue)) throw new InvalidOperationException("le dash de « " + legendaire.Nom + " » parcourt " + distance + " m au lieu de " + attendue);
+            }
+            else if (effet == TypeDEffet.Ultime)
+            {
+                int crans = r.chargeMaximaleDeLUltime - (int)plafond;
+                if (controle.Automate.ChargeQuIlFaut != crans) throw new InvalidOperationException("l'ultime de « " + legendaire.Nom + " » demande " + controle.Automate.ChargeQuIlFaut + " crans au lieu de " + crans);
+            }
+            equipement.Echanger(emplacement, commun);
+            controle.Avancer(0);
+
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            carte.Actualiser();
+
+            if (!carte.Visible) throw new InvalidOperationException("la carte ne se montre pas, le héros à portée");
+            string attenduDeLaCarte = string.Join("\n", CarteDuButin.Lignes(legendaire, emplacement, commun, carte.Touches()));
+            if (carte.Texte != attenduDeLaCarte) throw new InvalidOperationException("la carte dit « " + carte.Texte.Replace("\n", " / ") + " » au lieu de « " + attenduDeLaCarte.Replace("\n", " / ") + " »");
+            var lignes = carte.Texte.Split('\n');
+            string effetDuLegendaire = TextesDuButin.Effet(effet, plafond);
+            if (lignes.Length < 2 || lignes[0] != TextesDuButin.NomEtRarete(legendaire) || !lignes.Contains(effetDuLegendaire) || effetDuLegendaire == TextesDuButin.CeQuIlPorte(null))
+                throw new InvalidOperationException("la carte ne dit pas le nom du légendaire puis son effet « " + effetDuLegendaire + " » : « " + carte.Texte.Replace("\n", " / ") + " »");
+            int place = Array.IndexOf(lignes, "à la place de : " + TextesDuButin.NomALEcran(commun));
+            if (place < 0 || place + 1 >= lignes.Length || lignes[place + 1] != TextesDuButin.CeQuIlPorte(commun))
+                throw new InvalidOperationException("la carte ne dit pas, sous « à la place de », l'effet du commun « " + TextesDuButin.CeQuIlPorte(commun) + " »");
+            if (Array.IndexOf(lignes, effetDuLegendaire) >= place) throw new InvalidOperationException("l'effet du légendaire n'est pas dit avant « à la place de »");
+            VerifierQueRienNeNommeUneCouche(lignes, "la carte");
+            VerifierQueCelaSeVoit(camera, Retrouver<ControleDeLaSalle>(), "l'objet du seuil", seuil.Forme.transform.position);
             VerifierQueLeMannequinEviteLaCarte(carte);
         }
 

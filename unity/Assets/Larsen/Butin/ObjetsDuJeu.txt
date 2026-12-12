@@ -2,9 +2,10 @@
 # Trois emplacements, quinze objets. Neuf sont de départ : un de chaque rareté
 # par emplacement. Six sont à rencontrer : un commun et un rare de plus par
 # emplacement, chacun avec un effet que son emplacement n'avait pas.
-# L'effet d'un objet est une donnée de l'objet : un commun porte un effet fort,
-# un rare un effet faible, un légendaire aucun effet. Le butin ne touche pas la
-# musique : sur le seuil, on choisit entre des effets.
+# L'effet d'un objet est une donnée de l'objet, et sa valeur dit sa rareté : un
+# commun aide un peu, un rare nettement, un légendaire porte à lui seul le
+# plafond de son effet. Le butin ne touche pas la musique : sur le seuil, on
+# choisit entre des effets.
 
 emplacements arme armure talisman
 
@@ -27,20 +28,20 @@ plafond ultime 3
 # rare et un légendaire par emplacement. Les six autres se rencontrent.
 depart masse-de-ferraille lance-a-bobine hache-du-grand-ampli gilet-de-cuir-brut broigne-a-fusibles harnois-des-tempetes perle-de-verre amulette-a-diode oeil-du-haut-parleur
 
-objet masse-de-ferraille : arme commun degats 4
-objet pic-a-ressort : arme commun dash 1
-objet lance-a-bobine : arme rare degats 2
-objet faux-a-cable : arme rare ultime 1
-objet hache-du-grand-ampli : arme legendaire
+objet masse-de-ferraille : arme commun degats 2
+objet pic-a-ressort : arme commun dash 0.5
+objet lance-a-bobine : arme rare degats 4
+objet faux-a-cable : arme rare ultime 2
+objet hache-du-grand-ampli : arme legendaire degats 5
 
-objet gilet-de-cuir-brut : armure commun dash 1
-objet cape-de-suie : armure commun ultime 2
-objet broigne-a-fusibles : armure rare dash 0.5
-objet peau-a-clous : armure rare degats 2
-objet harnois-des-tempetes : armure legendaire
+objet gilet-de-cuir-brut : armure commun dash 0.5
+objet cape-de-suie : armure commun ultime 1
+objet broigne-a-fusibles : armure rare dash 1
+objet peau-a-clous : armure rare degats 4
+objet harnois-des-tempetes : armure legendaire dash 1.5
 
-objet perle-de-verre : talisman commun ultime 2
-objet croc-de-fonte : talisman commun degats 4
-objet amulette-a-diode : talisman rare ultime 1
-objet aile-de-tole : talisman rare dash 0.5
-objet oeil-du-haut-parleur : talisman legendaire
+objet perle-de-verre : talisman commun ultime 1
+objet croc-de-fonte : talisman commun degats 2
+objet amulette-a-diode : talisman rare ultime 2
+objet aile-de-tole : talisman rare dash 1
+objet oeil-du-haut-parleur : talisman legendaire ultime 3
