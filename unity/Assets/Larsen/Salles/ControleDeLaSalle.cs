@@ -30,7 +30,8 @@ namespace Larsen
     //     jusqu'à la remise.
     //   - La run la fait jouer salle après salle, sans recharger la scène : `AvantDOuvrir` lui fait charger sa première
     //     salle quand le héros entre dans le cercle ; `Charger` lui fait lire un autre fichier ; `Lancer` l'ouvre sans
-    //     cercle, sur le temps qui suit le dernier lu ; `OuvrirLaHalte` en fait une salle sans ennemi aux portes ouvertes.
+    //     cercle, sur le temps qui suit le dernier lu (`LireLeTemps` le lit à l'image même) ; `OuvrirLaHalte` en fait une
+    //     salle sans ennemi aux portes ouvertes.
     //   - Les contraintes de la run (`Contraintes`) : le délai de chaque vague sauf la première est pressé par leur facteur
     //     de délai, calculé par le cœur, et chaque ennemi entre endurci de leur facteur de vie. Sans run, rien ne change.
     // Le temps de la salle se compte en temps du morceau, lus sur l'horloge audio, sans ceux passés combat suspendu (la
@@ -338,6 +339,18 @@ namespace Larsen
             else lancementDemande = true;
             MontrerLeCercle();
             Allumer();
+        }
+
+        // Lit le temps de combat de cette image sur l'horloge audio, comme `Actualiser` le lit, sans rien faire d'autre : la
+        // run s'en sert au plus noir d'un passage, avant `Lancer`, pour que la salle s'ouvre sur le temps qui suit cette
+        // image même si elle n'a pas encore joué la sienne. Sans morceau qui joue, rien n'est lu.
+        public void LireLeTemps()
+        {
+            OublierLAncienMorceau();
+            if (horloge == null || !horloge.Commence || heros == null) return;
+            long combat = temps.Lire(Math.Max(0, horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues)), heros.CombatSuspendu);
+            combatLu = combat;
+            dernierTempsLu = combat;
         }
 
         // Quand le morceau a changé depuis la dernière lecture, ses temps repartent de zéro : les temps de combat et le dernier

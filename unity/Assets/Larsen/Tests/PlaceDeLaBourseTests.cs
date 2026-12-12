@@ -53,16 +53,29 @@ namespace Larsen.Tests
 
         Rect LaBourse(int hauteur) => BourseDuHeros.Rectangle(reglagesDeLaRun, butin, reglagesDuHeros, couches, emplacements, hauteur);
 
+        // Relit les assets livrés que la bourse et le disque de sol prennent, et rend le réglage de l'ennemi. Elle se joue une
+        // fois la scène ouverte : l'ouvrir décharge les assets qu'aucun objet ne tient, et un asset lu avant, que le test seul
+        // tient, y passe selon ce que les tests d'avant ont laissé en mémoire.
+        ReglagesDeLEnnemi RelireLesAssets()
+        {
+            butin = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            Assert.That(butin, Is.Not.Null, "les réglages du butin ne sont pas à " + ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+            reglagesDeLaRun = AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
+            Assert.That(reglagesDeLaRun, Is.Not.Null, "les réglages de la run ne sont pas à " + RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
+            var ennemi = AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(EnnemiTests.CHEMIN_DU_REGLAGE);
+            Assert.That(ennemi, Is.Not.Null, "le réglage de l'ennemi n'est pas à " + EnnemiTests.CHEMIN_DU_REGLAGE);
+            return ennemi;
+        }
+
         [TestCase(1280, 720, TestName = "LaBourseNeCouvreRien_1280x720")]
         [TestCase(1600, 900, TestName = "LaBourseNeCouvreRien_1600x900")]
         [TestCase(1920, 1080, TestName = "LaBourseNeCouvreRien_1920x1080")]
         [TestCase(1280, 800, TestName = "LaBourseNeCouvreRien_1280x800_SteamDeck")]
         public void LaBourseNeCouvreNiLeHerosNiLeDisqueNiLesJaugesNiLaRangeeNiLeBandeauNiLesCases(int largeur, int hauteur)
         {
-            var ennemi = AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(EnnemiTests.CHEMIN_DU_REGLAGE);
-            Assert.That(ennemi, Is.Not.Null, "le réglage de l'ennemi n'est pas à " + EnnemiTests.CHEMIN_DU_REGLAGE);
             CompteurDuComboTests.DansLaScene(scene =>
             {
+                var ennemi = RelireLesAssets();
                 var camera = CompteurDuComboTests.Premier<Camera>(scene);
                 var heros = CompteurDuComboTests.Premier<ControleDuHeros>(scene);
                 var (pivot, autour) = CompteurDuComboTests.PointsAutourDuHeros(camera, heros, PanneauDesCommandes.BorneDuSol(ennemi, heros.Corps.radius), largeur, hauteur);
@@ -84,9 +97,9 @@ namespace Larsen.Tests
         public void UneBoursePoseeSurLaVieSurLesCasesSurLeHerosOuHorsDeLEcranEstVueFautive()
         {
             const int LARGEUR = 1280, HAUTEUR = 720;
-            var ennemi = AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(EnnemiTests.CHEMIN_DU_REGLAGE);
             CompteurDuComboTests.DansLaScene(scene =>
             {
+                var ennemi = RelireLesAssets();
                 var camera = CompteurDuComboTests.Premier<Camera>(scene);
                 var heros = CompteurDuComboTests.Premier<ControleDuHeros>(scene);
                 var (pivot, autour) = CompteurDuComboTests.PointsAutourDuHeros(camera, heros, PanneauDesCommandes.BorneDuSol(ennemi, heros.Corps.radius), LARGEUR, HAUTEUR);

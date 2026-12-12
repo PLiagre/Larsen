@@ -951,6 +951,8 @@ namespace Larsen.Tests
             run.horloge = horloge;
             run.equipement = equipement;
             run.seuil = seuil;
+            run.reglages = AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
+            Assert.That(run.reglages, Is.Not.Null, "les réglages de la run ne sont pas à " + RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
             run.Brancher();
 
             relance = Poser(new GameObject("Relance d'essai")).AddComponent<Relance>();
@@ -1231,12 +1233,16 @@ namespace Larsen.Tests
             int valeur = combo.Valeur;
             string avant = salle.fichier.name;
 
+            // La porte franchie lance le passage ; la salle change au plus noir, la fermeture du voile passée.
             controle.Placer(porte.transform.position + Vector3.forward * 1.5f);
             Physics.SyncTransforms();
             Image(OUVERTURE + 6);
+            Assert.That(run.EnPassage, Is.True, "franchir la porte ne lance pas le passage");
+            Assert.That(salle.fichier.name, Is.EqualTo(avant), "la salle change avant le plus noir");
+            Image(OUVERTURE + 6 + run.reglages.tempsDeFermeture);
             Assert.That(relance.Relances, Is.EqualTo(0), "franchir la porte relance la salle");
             Assert.That(salle.fichier.name, Is.Not.EqualTo(avant).And.EqualTo(run.Run.Salle), "franchir la porte ne mène pas à la salle suivante");
-            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "la salle suivante ne s'ouvre pas aussitôt");
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "la salle suivante ne s'ouvre pas au plus noir");
             Assert.That(equipement.Porte(porte0.Emplacement), Is.SameAs(porte0), "la porte franchie fait perdre l'équipement");
             Assert.That(combo.Valeur, Is.EqualTo(valeur), "la porte franchie change le combo");
             Assert.That(seuil.Pose, Is.False, "l'objet laissé reste sur le seuil");
