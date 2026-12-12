@@ -35,10 +35,6 @@ MonoBehaviour:
   bonusDeDegats: 0.5
   tapesDuCalibrage: 8
   dispersionMaxDuCalibrage: 40
-  frequenceDeLaReussite: 1320
-  rapportDuPartiel: 1.5
-  dureeDeLaReussite: 0.15
-  volumeDeLaReussite: 0.5
   rayonDeLAnneau: 0.9
   epaisseurDeLAnneau: 0.08
   segmentsDeLAnneau: 64

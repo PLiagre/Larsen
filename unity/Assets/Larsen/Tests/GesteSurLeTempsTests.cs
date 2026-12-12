@@ -418,6 +418,42 @@ namespace Larsen.Tests
             Assert.That(relues.DecalageMs, Is.EqualTo(p.DecalageMs));
         }
 
+        // Le battement au sol est caché au départ ; affiché, il s'enregistre et se relit, et caché de nouveau aussi.
+        [Test]
+        public void LeBattementAuSolEstCacheAuDepartEtSEnregistre()
+        {
+            var p = new PreferencesDuTemps(temps, Chemin);
+            Assert.That(p.BattementAuSol, Is.False, "le battement au sol est affiché au départ");
+
+            p.BattementAuSol = true;
+            p.Enregistrer();
+            var relues = PreferencesDuTemps.Lire(temps, Chemin);
+            Assert.That(relues.FichierLu, Is.True);
+            Assert.That(relues.BattementAuSol, Is.True, "le battement affiché ne se relit pas");
+
+            relues.BattementAuSol = false;
+            relues.Enregistrer();
+            Assert.That(PreferencesDuTemps.Lire(temps, Chemin).BattementAuSol, Is.False, "le battement caché de nouveau ne se relit pas");
+        }
+
+        // Un fichier écrit avant que le battement s'enregistre n'a que la fenêtre et le décalage : il se lit, ses valeurs
+        // restent, et le battement y vaut « caché ».
+        [Test]
+        public void UnFichierSansLeBattementSeLitEtLeCache()
+        {
+            Directory.CreateDirectory(dossier);
+            float fenetre = temps.demiFenetreDeDepart + temps.pasDeLaFenetre;
+            float decalage = temps.decalageMax / 5;
+            File.WriteAllText(Chemin, "{\"demiFenetre\":" + fenetre.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + ",\"decalage\":" + decalage.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}");
+
+            var p = PreferencesDuTemps.Lire(temps, Chemin);
+            Assert.That(p.FichierLu, Is.True, "un fichier d'avant le battement n'est pas lu : le premier lancement reviendrait");
+            Assert.That(p.DemiFenetreMs, Is.EqualTo(fenetre).Within(1e-4));
+            Assert.That(p.DecalageMs, Is.EqualTo(decalage).Within(1e-4));
+            Assert.That(p.BattementAuSol, Is.False, "un fichier sans la clé affiche le battement");
+        }
+
         [Test]
         public void UnFichierAbimeRendLesReglagesDeDepart()
         {

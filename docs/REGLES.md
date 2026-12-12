@@ -1437,10 +1437,6 @@ revoir manette en main.
 | bonus de dégâts sur le temps | `bonusDeDegats` | 0,5 (+50 %) |
 | tapes du calibrage | `tapesDuCalibrage` | 8 |
 | dispersion la plus grande du calibrage | `dispersionMaxDuCalibrage` | 40 ms |
-| note de réussite | `frequenceDeLaReussite` | 1320 Hz |
-| partiel de réussite | `rapportDuPartiel` | 1,5 × la note |
-| durée de la réussite | `dureeDeLaReussite` | 0,15 s |
-| volume de la réussite | `volumeDeLaReussite` | 0,5 |
 | rayon de l'anneau | `rayonDeLAnneau` | 0,9 m |
 | épaisseur de l'anneau | `epaisseurDeLAnneau` | 0,08 m |
 | segments de l'anneau | `segmentsDeLAnneau` | 64 |

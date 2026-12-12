@@ -90,7 +90,7 @@ namespace Larsen.Captures
             }
             anneau.Actualiser();
             if (!anneau.EclatEnCours) throw new InvalidOperationException("l'anneau n'a pas éclaté");
-            if (anneau.SonsJoues == 0) throw new InvalidOperationException("le son de réussite n'a pas joué");
+            if (!anneau.Allume) throw new InvalidOperationException("l'anneau éclaté ne se dessine pas");
             if (mannequin.DerniersDegats <= reglages.degatsDuCoup) throw new InvalidOperationException("le coup sur le temps n'a pas porté son bonus");
         }
 

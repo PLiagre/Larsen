@@ -7,11 +7,14 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
 {
-    // L'anneau du temps sous le héros : il bat sur l'horloge audio du morceau (jamais sur les images), éclate et sonne
-    // sur un geste juste et se tait sur un geste hors du temps, suit le héros, a le maillage et la matière que les
-    // réglages disent. L'horloge audio est posée là où le test la veut et n'avance que quand il la déplace. Le héros,
-    // le morceau et l'anneau sont posés loin de l'arène et détruits après chaque test. Tous les chiffres viennent des
-    // réglages livrés.
+    // L'anneau du temps sous le héros ne se montre qu'à la réussite. Battement au sol caché (le départ) : aucun rendu
+    // allumé sans geste, ni après des gestes hors du temps ; un geste sur le temps l'allume à l'image de sa pression, à la
+    // taille de l'éclat et blanchi, et il s'éteint quand l'horloge audio a avancé de `dureeDeLEclat`, quelles que soient
+    // les images. Le seul son d'un geste juste est la banque `geste_juste` du Studio : l'anneau n'en a pas à lui.
+    // Battement affiché : l'anneau se montre et bat sur l'horloge audio comme avant. Il suit le héros, a le maillage et la
+    // matière que les réglages disent. L'horloge audio est posée là où le test la veut et n'avance que quand il la déplace.
+    // Le héros, le morceau et l'anneau sont posés loin de l'arène et détruits après chaque test. Tous les chiffres viennent
+    // des réglages livrés.
     public class AnneauDuTempsTests
     {
         static readonly Vector3 AILLEURS = new Vector3(-300, 0, -300);
@@ -20,6 +23,12 @@ namespace Larsen.Tests
         // Le temps du morceau où les gestes se jouent : assez loin du départ pour que rien ne tombe avant.
         const int TEMPS_VISE = 8;
         const double TOLERANCE = 1e-5;
+        // La fiche : 600 temps sans geste, vingt gestes hors du temps.
+        const int TEMPS_SANS_GESTE = 600;
+        const int GESTES_HORS_DU_TEMPS = 20;
+        // Une image du jeu à soixante par seconde, et le plus d'images qu'un geste peut mettre à finir avant le suivant.
+        const float UNE_IMAGE_S = 1f / 60f;
+        const int IMAGES_MAX_ENTRE_DEUX_GESTES = 600;
 
         // Une horloge audio arrêtée, que le test pose où il veut.
         sealed class SourceAudioPosee : ISourceAudio
@@ -33,6 +42,7 @@ namespace Larsen.Tests
         ReglagesDuTemps temps;
         ControleDuHeros controle;
         HorlogeDuMorceau horloge;
+        PreferencesDuTemps preferences;
         AnneauDuTemps anneau;
         SourceAudioPosee source;
         readonly List<GameObject> poses = new List<GameObject>();
@@ -56,12 +66,14 @@ namespace Larsen.Tests
             var morceau = Poser(new GameObject("Morceau d'essai", typeof(AudioSource)));
             horloge = morceau.AddComponent<HorlogeDuMorceau>();
             horloge.reglages = temps;
-            horloge.UtiliserLesPreferences(new PreferencesDuTemps(temps, null));
+            // Les préférences de départ, sans fichier : le battement au sol est caché, comme au premier lancement.
+            preferences = new PreferencesDuTemps(temps, null);
+            horloge.UtiliserLesPreferences(preferences);
             source = new SourceAudioPosee(48000) { TempsDsp = 10 };
             Assert.That(horloge.Demarrer(source), Is.True);
             controle.horloge = horloge;
 
-            var cercle = Poser(new GameObject("Anneau d'essai", typeof(MeshFilter), typeof(MeshRenderer), typeof(AudioSource)));
+            var cercle = Poser(new GameObject("Anneau d'essai", typeof(MeshFilter), typeof(MeshRenderer)));
             cercle.transform.position = AILLEURS;
             anneau = cercle.AddComponent<AnneauDuTemps>();
             anneau.heros = controle;
@@ -90,14 +102,31 @@ namespace Larsen.Tests
         }
 
         // Pose l'horloge audio à `ecartMs` du temps visé.
-        void PoserLHorloge(double ecartMs) =>
-            source.TempsDsp = horloge.Depart + TEMPS_VISE * DureeDUnTemps + ecartMs / 1000;
+        void PoserLHorloge(double ecartMs) => PoserLHorloge(TEMPS_VISE, ecartMs);
+
+        // Pose l'horloge audio à `ecartMs` du temps `k` du morceau.
+        void PoserLHorloge(int k, double ecartMs) =>
+            source.TempsDsp = horloge.Depart + k * DureeDUnTemps + ecartMs / 1000;
 
         // Un dash pressé : un geste du héros, jugé à l'horloge audio du moment.
         void Presser()
         {
             controle.Automate.Diriger(Vector2.left);
             Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True, "le dash est refusé");
+        }
+
+        // Un dash pressé dès que le héros peut repartir : les images passent (le héros avance), l'horloge audio ne bouge
+        // pas.
+        void PresserDesQuePossible()
+        {
+            controle.Automate.Diriger(Vector2.left);
+            for (int i = 0; i < IMAGES_MAX_ENTRE_DEUX_GESTES; i++)
+            {
+                if (controle.Commander(ActionDuHeros.Dash)) return;
+                controle.Avancer(UNE_IMAGE_S);
+                anneau.Actualiser();
+            }
+            Assert.Fail("le dash n'a pas pu repartir en " + IMAGES_MAX_ENTRE_DEUX_GESTES + " images");
         }
 
         Color CouleurPeinte()
@@ -107,13 +136,198 @@ namespace Larsen.Tests
             return bloc.GetColor(COULEUR);
         }
 
-        [Test]
-        public void LAnneauLitLHorlogeAudioEtPasLesImages()
+        // Les instants, sur `nombre` temps depuis le premier, où l'anneau sans geste se dessine : pile sur chaque temps, au
+        // milieu de son battement et à un demi-temps.
+        List<string> AllumesSansGeste(int nombre)
         {
+            var allumes = new List<string>();
+            double battementMs = DureeDUnTemps * 1000 * temps.dureeDuBattement;
+            var ecarts = new[] { 0, battementMs / 2, DemiTempsMs };
+            for (int k = 0; k < nombre; k++)
+            {
+                foreach (double ecart in ecarts)
+                {
+                    PoserLHorloge(k, ecart);
+                    anneau.Actualiser();
+                    if (Rendu.enabled) allumes.Add("temps " + k + " + " + ecart.ToString("0.#") + " ms");
+                }
+            }
+            return allumes;
+        }
+
+        // ------------------------------- le battement caché : rien sans geste juste
+
+        [Test]
+        public void BattementCacheLAnneauNeSeDessineJamaisSansGeste()
+        {
+            Assert.That(preferences.BattementAuSol, Is.False, "le battement au sol est affiché au départ : le test ne prouve rien");
+            var allumes = AllumesSansGeste(TEMPS_SANS_GESTE);
+            Assert.That(allumes, Is.Empty, "l'anneau se dessine sans geste juste : " + string.Join(", ", allumes.GetRange(0, Mathf.Min(5, allumes.Count))));
+        }
+
+        // Le même contrôle sur un anneau au battement affiché le voit allumé : il sait échouer.
+        [Test]
+        public void LeControleDuSolNuVoitUnAnneauAuBattementAffiche()
+        {
+            preferences.BattementAuSol = true;
+            Assert.That(AllumesSansGeste(TEMPS_SANS_GESTE), Has.Count.EqualTo(TEMPS_SANS_GESTE * 3), "le contrôle ne voit pas un anneau qui se dessine");
+        }
+
+        [Test]
+        public void VingtGestesHorsDuTempsNeMontrentRien()
+        {
+            PoserLHorloge(DemiTempsMs);
+            anneau.Actualiser();
+            Assert.That(anneau.Allume, Is.False);
+
+            int juges = 0, surLeTemps = 0;
+            System.Action<GesteDuHeros> compter = geste =>
+            {
+                juges++;
+                if (geste.SurLeTemps) surLeTemps++;
+            };
+            controle.UnGesteEstJuge += compter;
+            for (int i = 0; i < GESTES_HORS_DU_TEMPS; i++)
+            {
+                PresserDesQuePossible();
+                Assert.That(anneau.Allume, Is.False, "le geste hors du temps n° " + (i + 1) + " allume l'anneau");
+                anneau.Actualiser();
+                Assert.That(anneau.Allume, Is.False, "l'anneau s'allume après le geste hors du temps n° " + (i + 1));
+            }
+            controle.UnGesteEstJuge -= compter;
+
+            Assert.That(juges, Is.EqualTo(GESTES_HORS_DU_TEMPS), "les vingt gestes ne sont pas tous jugés : le test ne prouve rien");
+            Assert.That(surLeTemps, Is.EqualTo(0), "un geste à un demi-temps est jugé sur le temps : le test ne prouve rien");
+            Assert.That(anneau.EclatEnCours, Is.False);
+            Assert.That(Rendu.HasPropertyBlock(), Is.False, "la couleur de l'anneau a changé hors du temps");
+        }
+
+        // ------------------------------- l'éclat d'un geste juste
+
+        [Test]
+        public void UnGesteSurLeTempsLAllumeALImageDeLaPression()
+        {
+            PoserLHorloge(0);
+            anneau.Actualiser();
+            Assert.That(anneau.Allume, Is.False, "l'anneau se dessine avant le geste");
+
+            // Aucun `Actualiser` entre la pression et la lecture : l'anneau s'allume dans l'appel même qui juge le geste.
+            Presser();
+
+            Assert.That(anneau.EclatEnCours, Is.True);
+            Assert.That(anneau.Allume, Is.True, "le geste juste n'allume pas l'anneau à l'image de sa pression");
+            Assert.That(anneau.Taille, Is.EqualTo(1 + temps.tailleDeLEclat).Within(TOLERANCE), "l'éclat n'est pas à sa taille pleine, sans battement");
+            Assert.That(anneau.transform.localScale.x, Is.EqualTo(anneau.Taille).Within(TOLERANCE));
+            Assert.That(CouleurPeinte(), Is.EqualTo(Color.white), "l'éclat ne commence pas blanc");
+        }
+
+        [Test]
+        public void LEclatSEteintSurLHorlogeAudioEtPasSurLesImages()
+        {
+            PoserLHorloge(0);
+            Presser();
+            var couleurDeLaMatiere = Rendu.sharedMaterial.GetColor(COULEUR);
+
+            // Les images passent, l'horloge audio ne bouge pas : l'éclat reste.
+            int images = Mathf.CeilToInt(temps.dureeDeLEclat / UNE_IMAGE_S) * 4;
+            for (int i = 0; i < images; i++)
+            {
+                controle.Avancer(UNE_IMAGE_S);
+                anneau.Actualiser();
+            }
+            Assert.That(anneau.Allume, Is.True, "l'éclat s'éteint parce que des images passent, l'horloge audio arrêtée");
+
+            double dureeMs = temps.dureeDeLEclat * 1000;
+            PoserLHorloge(dureeMs / 2);
+            anneau.Actualiser();
+            Assert.That(anneau.Allume, Is.True, "l'éclat s'éteint avant sa durée");
+            var enRoute = CouleurPeinte();
+            Assert.That(enRoute.r, Is.GreaterThan(couleurDeLaMatiere.r).And.LessThan(1), "la couleur ne va pas de la matière vers le blanc");
+            Assert.That(anneau.Taille, Is.EqualTo(1 + temps.tailleDeLEclat * 0.5f).Within(1e-4), "l'éclat ne décroît pas avec l'horloge audio");
+
+            PoserLHorloge(dureeMs - 1);
+            anneau.Actualiser();
+            Assert.That(anneau.Allume, Is.True, "l'éclat s'éteint avant sa durée");
+
+            PoserLHorloge(dureeMs + 1);
+            anneau.Actualiser();
+            Assert.That(anneau.EclatEnCours, Is.False, "l'éclat ne finit pas");
+            Assert.That(anneau.Allume, Is.False, "le rendu reste allumé après l'éclat");
+            Assert.That(Rendu.HasPropertyBlock(), Is.False, "la couleur de l'éclat reste");
+        }
+
+        // Le contrôle de l'extinction voit un anneau qui reste dessiné après l'éclat : celui dont le battement est affiché.
+        [Test]
+        public void LeControleDeLExtinctionVoitUnRenduLaisseAllume()
+        {
+            PoserLHorloge(0);
+            Presser();
+            preferences.BattementAuSol = true;
+            PoserLHorloge(temps.dureeDeLEclat * 1000 + 1);
+            anneau.Actualiser();
+            Assert.That(anneau.EclatEnCours, Is.False);
+            Assert.That(anneau.Allume, Is.True, "le contrôle ne voit pas un rendu resté allumé après l'éclat");
+        }
+
+        [Test]
+        public void UnGesteALUnDemiTempsNeFaitNiEclatNiRendu()
+        {
+            PoserLHorloge(DemiTempsMs);
+            anneau.Actualiser();
+            float avant = anneau.Taille;
+
+            Presser();
+
+            Assert.That(anneau.EclatEnCours, Is.False);
+            Assert.That(anneau.Allume, Is.False);
+            Assert.That(anneau.Taille, Is.EqualTo(avant));
+            Assert.That(Rendu.HasPropertyBlock(), Is.False, "la couleur de l'anneau a changé hors du temps");
+        }
+
+        // ------------------------------- le son : la banque du Studio, et elle seule
+
+        // Le catalogue livré, un habilleur qui suit le héros, et une attaque sur le temps sans rien à toucher : un seul son
+        // part, de la banque `geste_juste`. L'anneau n'a pas de source à lui. Hors du temps, rien ne part.
+        [Test]
+        public void UnGesteSurLeTempsNeFaitPartirQueLaBanqueDuGesteJuste()
+        {
+            var catalogue = Resources.Load<CatalogueDesAssetsStudio>(CatalogueDesAssetsStudio.NOM_RESSOURCE);
+            Assert.That(catalogue, Is.Not.Null, "le catalogue du Studio n'est pas livré");
+            Assert.That(catalogue.ClipsSon(HabilleurStudio.SON_GESTE_JUSTE), Is.Not.Empty, "la banque geste_juste est vide : le test ne prouve rien");
+            var habilleur = Poser(new GameObject("Habilleur d'essai")).AddComponent<HabilleurStudio>();
+            habilleur.catalogue = catalogue;
+            habilleur.Suivre(controle);
+
+            Assert.That(anneau.GetComponentsInChildren<AudioSource>(true), Is.Empty, "l'anneau a une source audio : un second son partirait");
+
+            PoserLHorloge(DemiTempsMs);
+            Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.left), Is.True, "l'attaque hors du temps est refusée");
+            Assert.That(habilleur.SonsPartis, Is.Empty, "une attaque hors du temps fait partir un son");
+            Assert.That(anneau.Allume, Is.False, "une attaque hors du temps allume l'anneau");
+
+            for (int i = 0; i < IMAGES_MAX_ENTRE_DEUX_GESTES && controle.Automate.Etat != EtatDuHeros.Libre; i++)
+                controle.Avancer(UNE_IMAGE_S);
+            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre), "l'attaque hors du temps ne finit pas");
+            PoserLHorloge(TEMPS_VISE + 1, 0);
+            Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.left), Is.True, "l'attaque sur le temps est refusée");
+
+            Assert.That(anneau.Allume, Is.True, "l'attaque sur le temps n'allume pas l'anneau");
+            Assert.That(habilleur.SonsPartis, Has.Count.EqualTo(1), "un geste juste fait partir plus d'un son, ou aucun");
+            Assert.That(habilleur.SonsPartis[0].cle, Is.EqualTo(HabilleurStudio.SON_GESTE_JUSTE));
+            Assert.That(habilleur.Joues(HabilleurStudio.SON_GESTE_JUSTE), Is.EqualTo(1));
+        }
+
+        // ------------------------------- le battement affiché
+
+        [Test]
+        public void BattementAfficheLAnneauBatSurLHorlogeAudioEtPasSurLesImages()
+        {
+            preferences.BattementAuSol = true;
             int images = Time.frameCount;
             PoserLHorloge(0);
             anneau.Actualiser();
             float surLeTemps = anneau.Taille;
+            Assert.That(anneau.Allume, Is.True, "le battement affiché ne se dessine pas");
             PoserLHorloge(DemiTempsMs);
             anneau.Actualiser();
             float aUnDemiTemps = anneau.Taille;
@@ -121,15 +335,16 @@ namespace Larsen.Tests
             Assert.That(Time.frameCount, Is.EqualTo(images), "le temps du jeu a passé : le test ne prouve plus rien");
             Assert.That(surLeTemps, Is.EqualTo(1 + temps.amplitudeDuBattement).Within(TOLERANCE));
             Assert.That(aUnDemiTemps, Is.EqualTo(1).Within(TOLERANCE));
-            Assert.That(surLeTemps, Is.Not.EqualTo(aUnDemiTemps));
+            Assert.That(anneau.Allume, Is.True, "le battement affiché s'éteint entre deux temps");
             Assert.That(anneau.transform.localScale.x, Is.EqualTo(aUnDemiTemps).Within(TOLERANCE));
             Assert.That(anneau.transform.localScale.z, Is.EqualTo(aUnDemiTemps).Within(TOLERANCE));
             Assert.That(anneau.transform.localScale.y, Is.EqualTo(1));
         }
 
         [Test]
-        public void LeBattementRetombeAuReposApresSaDuree()
+        public void BattementAfficheLeBattementRetombeAuReposApresSaDuree()
         {
+            preferences.BattementAuSol = true;
             double duree = DureeDUnTemps * 1000 * temps.dureeDuBattement;
             PoserLHorloge(duree / 2);
             anneau.Actualiser();
@@ -141,11 +356,23 @@ namespace Larsen.Tests
             Assert.That(anneau.Taille, Is.EqualTo(1).Within(TOLERANCE), "l'anneau ne revient pas au repos");
         }
 
+        // Battement affiché, un geste juste éclate par-dessus le battement : la taille est le battement multiplié par
+        // l'éclat.
+        [Test]
+        public void BattementAfficheLEclatSAjouteAuBattement()
+        {
+            preferences.BattementAuSol = true;
+            PoserLHorloge(0);
+            Presser();
+            Assert.That(anneau.Taille, Is.EqualTo((1 + temps.amplitudeDuBattement) * (1 + temps.tailleDeLEclat)).Within(TOLERANCE));
+        }
+
         // Le morceau est programmé mais son premier échantillon n'a pas joué : l'anneau ne bat pas sur un temps 0 que
         // personne n'entend.
         [Test]
-        public void AvantLePremierEchantillonDuMorceauLAnneauNeBatPas()
+        public void BattementAfficheAvantLePremierEchantillonDuMorceauLAnneauNeBatPas()
         {
+            preferences.BattementAuSol = true;
             source.TempsDsp = horloge.Depart - temps.delaiDuDepart / 2;
             Assert.That(horloge.Commence, Is.False);
             anneau.Actualiser();
@@ -156,90 +383,33 @@ namespace Larsen.Tests
             Assert.That(anneau.Taille, Is.EqualTo(1 + temps.amplitudeDuBattement).Within(TOLERANCE), "au premier échantillon, le temps 0 bat");
         }
 
+        // Le battement affiché ne lit pas le décalage calibré : il bat sur les temps de la musique.
         [Test]
-        public void SansMorceauQuiJoueLAnneauResteAuRepos()
+        public void BattementAfficheLeDecalageNeLeDeplacePas()
+        {
+            preferences.BattementAuSol = true;
+            preferences.ReglerLeDecalage(temps.decalageMax);
+            PoserLHorloge(0);
+            anneau.Actualiser();
+            Assert.That(anneau.Taille, Is.EqualTo(1 + temps.amplitudeDuBattement).Within(TOLERANCE), "le décalage du joueur déplace le battement de l'anneau");
+        }
+
+        [Test]
+        public void SansMorceauQuiJoueLAnneauResteEteint()
         {
             var muet = Poser(new GameObject("Morceau muet", typeof(AudioSource))).AddComponent<HorlogeDuMorceau>();
             muet.reglages = temps;
+            muet.UtiliserLesPreferences(new PreferencesDuTemps(temps, null));
             anneau.horloge = muet;
             Assert.That(muet.Joue, Is.False);
 
             anneau.Actualiser();
             Assert.That(anneau.Taille, Is.EqualTo(1));
             Assert.That(anneau.EclatEnCours, Is.False);
+            Assert.That(anneau.Allume, Is.False);
         }
 
-        [Test]
-        public void UnGesteSurLeTempsEclateEtSonne()
-        {
-            PoserLHorloge(0);
-            anneau.Actualiser();
-            float sansEclat = anneau.Taille;
-            Assert.That(anneau.EclatEnCours, Is.False);
-            Assert.That(anneau.SonsJoues, Is.EqualTo(0));
-
-            Presser();
-
-            Assert.That(anneau.EclatEnCours, Is.True);
-            Assert.That(anneau.Taille, Is.GreaterThan(sansEclat));
-            Assert.That(anneau.Taille, Is.EqualTo(sansEclat * (1 + temps.tailleDeLEclat)).Within(TOLERANCE), "l'éclat au geste est à sa taille pleine");
-            Assert.That(anneau.SonsJoues, Is.EqualTo(1));
-
-            var attendu = SonDeReussite.Fabriquer(temps.RecetteDeLaReussite(), source.Frequence);
-            Assert.That(anneau.ClipDeReussite, Is.Not.Null);
-            Assert.That(anneau.ClipDeReussite.samples, Is.EqualTo(attendu.Length));
-            Assert.That(anneau.ClipDeReussite.frequency, Is.EqualTo(source.Frequence));
-            Assert.That(anneau.ClipDeReussite.channels, Is.EqualTo(1));
-        }
-
-        [Test]
-        public void UnGesteSurLeTempsNeSonneQuUneFoisMemeBranchePlusieursFois()
-        {
-            anneau.Brancher();
-            anneau.Brancher();
-            PoserLHorloge(0);
-            Presser();
-            Assert.That(anneau.SonsJoues, Is.EqualTo(1));
-        }
-
-        [Test]
-        public void UnGesteALUnDemiTempsNeFaitNiEclatNiSon()
-        {
-            PoserLHorloge(DemiTempsMs);
-            anneau.Actualiser();
-            float avant = anneau.Taille;
-
-            Presser();
-
-            Assert.That(anneau.EclatEnCours, Is.False);
-            Assert.That(anneau.SonsJoues, Is.EqualTo(0));
-            Assert.That(anneau.Taille, Is.EqualTo(avant));
-            Assert.That(Rendu.HasPropertyBlock(), Is.False, "la couleur de l'anneau a changé hors du temps");
-        }
-
-        [Test]
-        public void LEclatSEteintQuandLHorlogeAudioAAvanceDeSaDuree()
-        {
-            PoserLHorloge(0);
-            Presser();
-            Assert.That(anneau.EclatEnCours, Is.True);
-            var couleurDeLaMatiere = Rendu.sharedMaterial.GetColor(COULEUR);
-            Assert.That(CouleurPeinte(), Is.EqualTo(Color.white), "l'éclat commence blanc");
-
-            double dureeMs = temps.dureeDeLEclat * 1000;
-            PoserLHorloge(dureeMs / 2);
-            anneau.Actualiser();
-            Assert.That(anneau.EclatEnCours, Is.True, "l'éclat s'éteint avant sa durée");
-            var enRoute = CouleurPeinte();
-            Assert.That(enRoute.r, Is.GreaterThan(couleurDeLaMatiere.r).And.LessThan(1), "la couleur ne va pas de la matière vers le blanc");
-            float avecEclat = anneau.Taille;
-
-            PoserLHorloge(dureeMs + 1);
-            anneau.Actualiser();
-            Assert.That(anneau.EclatEnCours, Is.False, "l'éclat ne s'éteint pas");
-            Assert.That(anneau.Taille, Is.LessThan(avecEclat));
-            Assert.That(Rendu.HasPropertyBlock(), Is.False, "la couleur de l'éclat reste");
-        }
+        // ------------------------------- la place, le maillage, la matière
 
         [Test]
         public void LAnneauSuitLeHeros()
