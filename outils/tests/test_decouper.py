@@ -9,7 +9,7 @@ import soundfile as sf
 from outils import decouper, pistes
 from outils.reglages import charger
 from outils.tests.substituts import Partage
-from outils.tests.synthese import ecrire, fabriquer
+from outils.tests.synthese import deposer_en_couches, ecrire, fabriquer
 
 REGLAGES = charger()
 SIX = {"percussions.wav", "basse.wav", "voix.wav", "reste.wav", "carte.txt", "releve.txt"}
@@ -135,3 +135,139 @@ def test_une_nouvelle_decoupe_remplace_l_ancienne_en_entier(tmp_path, capsys, sa
     assert decouper.main([str(morceau), "--sortie", str(sortie), "--sans-pistes"]) == 0
     assert {p.name for p in (sortie / "essai").iterdir()} == {"carte.txt", "releve.txt"}
     assert sorted(p.name for p in sortie.iterdir()) == ["essai"]
+
+
+# --- un morceau déposé en couches -------------------------------------------------------------------------------------
+
+def _depot_en_couches(dossier, duree=40.0, **reglages):
+    return deposer_en_couches(fabriquer(duree=duree, **reglages), dossier, temps_par_mesure=REGLAGES.temps_par_mesure)
+
+
+def test_un_depot_en_couches_donne_le_code_0_ses_six_fichiers_et_son_releve(tmp_path, capsys, sans_demucs):
+    # 121 s à 120 battements par minute depuis 0 s : soixante mesures entières de 2 s, le chœur entre à la trentième.
+    depot = deposer_en_couches(fabriquer(duree=121.0, tempo=120.0), tmp_path / "depot" / "essai",
+                               couches_txt="# un essai\ncouche 1 : grosse caisse.wav bruit.wav\ncouche 2 : basse.wav\n"
+                                           "couche 3 : nappe.wav\ncouche 4 : choeur.wav\necarte : brouillon.wav\n",
+                               temps_par_mesure=REGLAGES.temps_par_mesure)
+    sf.write(depot.dossier / "brouillon.wav", np.full((1000, 2), 0.5), 48_000, subtype="PCM_16")
+    sortie = tmp_path / "morceaux"
+    separateur = Partage()
+    assert decouper.main([str(tmp_path / "depot"), "--sortie", str(sortie)], separateur=separateur) == 0
+    imprime = capsys.readouterr().out
+    assert separateur.recu is None, "un morceau en couches ne se sépare pas"
+    assert sorted(p.name for p in sortie.iterdir()) == ["essai"]
+    assert {p.name for p in (sortie / "essai").iterdir()} == SIX
+    releve = (sortie / "essai" / "releve.txt").read_text(encoding="utf-8")
+    assert imprime == releve
+    assert _ligne(releve, "morceau").endswith("essai")
+    assert float(re.search(r"([\d.]+) battements", _ligne(releve, "tempo trouvé")).group(1)) == pytest.approx(120.0, abs=0.01)
+    assert float(re.search(r"([\d.]+) ms", _ligne(releve, "dérive")).group(1)) < REGLAGES.seuil_derive_ms
+    assert "5808000 échantillons à 48000 par seconde, 2 canaux" in _ligne(releve, "durée")
+    assert _ligne(releve, "couche 1") == \
+        "couche 1       percussions.wav = grosse caisse.wav + bruit.wav ; muette sur 0 des 60 mesures (0 %)"
+    assert _ligne(releve, "couche 2") == "couche 2       basse.wav = basse.wav ; muette sur 0 des 60 mesures (0 %)"
+    assert _ligne(releve, "couche 3") == "couche 3       reste.wav = nappe.wav ; muette sur 0 des 60 mesures (0 %)"
+    assert _ligne(releve, "couche 4") == "couche 4       voix.wav = choeur.wav ; muette sur 30 des 60 mesures (50 %)"
+    assert _ligne(releve, "écartés") == "écartés        brouillon.wav"
+    assert _ligne(releve, "longueurs") == "longueurs      égales"
+    assert _ligne(releve, "verdict").endswith("accepté")
+    assert _ligne(releve, "pistes") == "pistes         en PCM_16, déposées en couches, sans séparation"
+    for nom in ("percussions", "basse", "voix", "reste"):
+        info = sf.info(sortie / "essai" / f"{nom}.wav")
+        assert (info.frames, info.samplerate, info.channels) == (121 * 48_000, 48_000, 2)
+    relu = lambda chemin: sf.read(chemin, dtype="float64", always_2d=True)[0]
+    assert np.array_equal(relu(sortie / "essai" / "percussions.wav"),
+                          relu(depot.dossier / "grosse caisse.wav") + relu(depot.dossier / "bruit.wav"))
+    assert "# la carte des temps de essai" in (sortie / "essai" / "carte.txt").read_text(encoding="utf-8")
+
+
+def _oublie(depot):
+    sf.write(depot.dossier / "oublie.wav", np.full((1000, 2), 0.5), 48_000, subtype="PCM_16")
+
+
+def _plus_court(depot):
+    sf.write(depot.dossier / "basse.wav", depot.fichiers["basse.wav"][:-200 * 48], 48_000, subtype="PCM_16")
+
+
+@pytest.mark.parametrize("reglages,abimer,raison", [
+    ({}, _oublie, "n'est rangé ni dans une couche ni sur la ligne « ecarte » de couches.txt : oublie.wav"),
+    ({}, _plus_court, "n'ont pas la même longueur"),
+    ({"duree": 60.0, "tempo": 120.0, "tempo_final": 123.0}, lambda depot: None, "le tempo flotte"),
+], ids=["fichier_oublie", "piste_d_une_autre_longueur", "tempo_qui_flotte"])
+def test_un_depot_en_couches_refuse_donne_le_code_1_sans_rien_ecrire(tmp_path, capsys, sans_demucs,
+                                                                     reglages, abimer, raison):
+    depot = _depot_en_couches(tmp_path / "depot" / "essai", **reglages)
+    abimer(depot)
+    sortie = tmp_path / "morceaux"
+    assert decouper.main([str(depot.dossier), "--sortie", str(sortie)], separateur=Partage()) == 1
+    verdict = _ligne(capsys.readouterr().out, "verdict")
+    assert verdict.startswith("verdict        refusé : ") and raison in verdict
+    assert not sortie.exists()
+
+
+def test_un_depot_en_couches_dont_un_fichier_n_est_qu_un_pointeur_lfs_donne_le_code_2(tmp_path, capsys, sans_demucs):
+    depot = _depot_en_couches(tmp_path / "essai")
+    (depot.dossier / "nappe.wav").write_text("version https://git-lfs.github.com/spec/v1\noid sha256:" + "0" * 64 + "\n")
+    assert decouper.main([str(depot.dossier), "--sortie", str(tmp_path / "morceaux")], separateur=Partage()) == 2
+    assert "git lfs pull" in _ligne(capsys.readouterr().out, "verdict")
+    assert not (tmp_path / "morceaux").exists()
+
+
+def test_un_depot_en_couches_ni_mono_ni_stereo_donne_le_code_2(tmp_path, capsys, sans_demucs):
+    morceau = fabriquer(duree=40.0)
+    dossier = tmp_path / "essai"
+    dossier.mkdir()
+    for k, couche in enumerate(("grosse_caisse", "basse", "nappe", "bruit"), start=1):
+        sf.write(dossier / f"{k}.wav", np.tile(morceau.couches[couche], (1, 2))[:, :3], 48_000, subtype="PCM_16")
+    (dossier / "couches.txt").write_text("couche 1 : 1.wav\ncouche 2 : 2.wav\ncouche 3 : 3.wav\ncouche 4 : 4.wav\n",
+                                         encoding="utf-8")
+    assert decouper.main([str(dossier), "--sortie", str(tmp_path / "morceaux")], separateur=Partage()) == 2
+    assert "3 canaux" in _ligne(capsys.readouterr().out, "verdict")
+    assert not (tmp_path / "morceaux").exists()
+
+
+def test_sans_pistes_un_depot_en_couches_n_ecrit_que_la_carte_et_le_releve(tmp_path, capsys, sans_demucs):
+    depot = _depot_en_couches(tmp_path / "essai")
+    sortie = tmp_path / "morceaux"
+    assert decouper.main([str(depot.dossier), "--sortie", str(sortie), "--sans-pistes"]) == 0
+    assert sorted(p.name for p in sortie.iterdir()) == ["essai"]
+    assert {p.name for p in (sortie / "essai").iterdir()} == {"carte.txt", "releve.txt"}
+    imprime = capsys.readouterr().out
+    assert "accepté" in _ligne(imprime, "verdict") and "couche 4" in imprime
+    assert not any(l.startswith("pistes") for l in imprime.splitlines())
+
+
+def test_un_dossier_sans_couches_txt_se_decoupe_fichier_par_fichier_et_ignore_ses_sous_dossiers(tmp_path, capsys,
+                                                                                                 sans_demucs):
+    depot = tmp_path / "depot"
+    ecrire(fabriquer(duree=40.0, tempo=110.0), depot, nom="a.wav")
+    ecrire(fabriquer(duree=40.0, tempo=100.0), depot / "brouillons", nom="b.wav")
+    sortie = tmp_path / "morceaux"
+    assert decouper.main([str(depot), "--sortie", str(sortie)], separateur=Partage()) == 0
+    assert sorted(p.name for p in sortie.iterdir()) == ["a"]
+    imprime = capsys.readouterr().out
+    assert imprime.count("verdict") == 1
+    assert "calage de leur somme" in imprime and not any(l.startswith("couche") for l in imprime.splitlines())
+
+
+def test_sans_argument_le_depot_donne_ses_morceaux_et_ses_dossiers_en_couches(tmp_path, capsys, sans_demucs,
+                                                                             monkeypatch):
+    depot = tmp_path / "depot"
+    ecrire(fabriquer(duree=40.0, tempo=110.0), depot, nom="a.wav")
+    _depot_en_couches(depot / "b-couches")
+    monkeypatch.setattr(decouper, "DEPOT", depot)
+    sortie = tmp_path / "morceaux"
+    assert decouper.main(["--sortie", str(sortie)], separateur=Partage()) == 0
+    assert sorted(p.name for p in sortie.iterdir()) == ["a", "b-couches"]
+    imprime = capsys.readouterr().out
+    assert [l.split()[-1] for l in imprime.splitlines() if l.startswith("morceau")] == \
+        [str(depot / "a.wav"), str(depot / "b-couches")]
+
+
+def test_un_dossier_en_couches_a_cote_d_un_morceau_de_meme_nom_donne_le_code_2(tmp_path, capsys, sans_demucs):
+    depot = tmp_path / "depot"
+    ecrire(fabriquer(duree=40.0), depot, nom="a.wav")
+    _depot_en_couches(depot / "a")
+    assert decouper.main([str(depot), "--sortie", str(tmp_path / "morceaux")], separateur=Partage()) == 2
+    assert "même nom" in capsys.readouterr().err
+    assert not (tmp_path / "morceaux").exists()

@@ -32,9 +32,11 @@ class Reglages:
     modele_separation: str
     calage_portee_ms: float
     calage_extrait_s: float
+    tolerance_longueur_ms: float
+    temps_par_mesure: int
 
 
-_ENTIERS = {"fenetre_derive_temps", "temps_min"}
+_ENTIERS = {"fenetre_derive_temps", "temps_min", "temps_par_mesure"}
 _TEXTES = {"modele_separation"}
 
 
@@ -81,6 +83,10 @@ def _verifier(r: Reglages) -> None:
         raise ReglagesRefuses(
             f"calage_extrait_s ({r.calage_extrait_s:g} s) doit dépasser deux fois calage_portee_ms "
             f"({r.calage_portee_ms:g} ms)")
+    if r.tolerance_longueur_ms < 0:
+        raise ReglagesRefuses(f"tolerance_longueur_ms ne peut pas être négative, reçu {r.tolerance_longueur_ms:g}")
+    if r.temps_par_mesure < 1:
+        raise ReglagesRefuses(f"temps_par_mesure doit valoir au moins 1, reçu {r.temps_par_mesure}")
 
 
 def charger(chemin: Path | str = CHEMIN) -> Reglages:
