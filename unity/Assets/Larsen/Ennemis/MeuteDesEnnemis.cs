@@ -28,6 +28,10 @@ namespace Larsen
             public int passage = -1;
         }
 
+        // Un ennemi à moins de ceci de son but, en mètres, y est : l'arrondi des flottants d'une position relue, pas un
+        // réglage du jeu.
+        const float DEJA_AU_BUT_M = 1e-4f;
+
         readonly ReglagesDeLEnnemi reglage;
         readonly Ennemi[] occupants;
         readonly Dictionary<Ennemi, Membre> membres = new Dictionary<Ennemi, Membre>();
@@ -198,7 +202,8 @@ namespace Larsen
             float radial = rBut - rIci;
             float arc = ecartAngulaire * Mathf.Max(rIci, rBut);
             float chemin = Mathf.Sqrt(radial * radial + arc * arc);
-            if (chemin <= pas)
+            // Posé sur son but à l'arrondi près des flottants, il y est, même d'un pas nul.
+            if (chemin <= pas + DEJA_AU_BUT_M)
             {
                 arrive = true;
                 return but - ici;
