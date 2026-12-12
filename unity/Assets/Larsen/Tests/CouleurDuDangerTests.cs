@@ -576,6 +576,66 @@ namespace Larsen.Tests
             Assert.That(Fautes(duDanger, CouleurDuDanger()), Has.Count.EqualTo(1), "un socle de la couleur du danger n'est pas vu");
         }
 
+        // Les formes simples et les feux du décor des salles ne prennent jamais la couleur du danger : la base et l'émission de
+        // la matière de chaque clé, la matière de chaque feu et la couleur de sa lumière tels que le poseur de la première
+        // scène les pose dans chaque salle, et la couleur que la lueur de chaque ambiance donne aux feux, au repos et au
+        // plafond du battement. Une forme simple forgée verte est vue.
+        [Test]
+        public void LesFormesEtLesFeuxDuDecorNeSontPasDeLaFamilleDuDanger()
+        {
+            var decor = DecorDesSallesTests.DecorLivre();
+            var lues = new List<(string ou, Color couleur)>();
+            foreach (var gabarit in decor.gabarits)
+            {
+                Assert.That(gabarit.matiere, Is.Not.Null, "la clé « " + gabarit.cle + " » n'a pas de matière : le contrôle ne la lit pas");
+                lues.AddRange(CouleursDeLaMatiere("forme simple de « " + gabarit.cle + " »", gabarit.matiere));
+            }
+            Assert.That(lues.Count, Is.GreaterThanOrEqualTo(decor.gabarits.Length), "les matières des formes simples ne sont pas lues : le contrôle ne prouve rien");
+
+            string chemin = PremiereScene();
+            if (SceneManager.GetSceneByPath(chemin).isLoaded) Assert.Inconclusive("la scène " + chemin + " est ouverte dans l'éditeur : le test y poserait le décor");
+            int feux = 0;
+            DansLaScene(scene =>
+            {
+                var poseur = Dans<PoseurDuDecor>(scene).Single();
+                foreach (var salle in poseur.decor.salles)
+                {
+                    Assert.That(poseur.Poser(salle.salle), Is.True, "le décor de « " + salle.salle + " » ne se pose pas");
+                    foreach (var rendu in poseur.RendusDesFeux)
+                        foreach (var matiere in rendu.sharedMaterials)
+                            if (matiere != null) lues.AddRange(CouleursDeLaMatiere(salle.salle + " : " + rendu.name + " matière " + matiere.name, matiere));
+                    foreach (var lumiere in poseur.LumieresDesFeux)
+                    {
+                        lues.Add((salle.salle + " : " + lumiere.name + " Light.color", lumiere.color));
+                        feux++;
+                    }
+                }
+            });
+            Assert.That(feux, Is.GreaterThan(0), "aucun feu posé : le contrôle ne prouve rien");
+
+            var r = ReglagesDeLAmbianceTests.ReglagesLivres();
+            float sommet = 1 + r.amplitudeMaximale;
+            foreach (var (lieu, ambiance) in new[] { ("salle", r.salle), ("halte", r.halte), ("boss", r.boss) })
+            {
+                var lueur = ambiance.lueurDuDecor;
+                lues.Add(("lumière d'un feu, " + lieu + ", au repos", lueur));
+                lues.Add(("lumière d'un feu, " + lieu + ", au sommet", new Color(lueur.r * sommet, lueur.g * sommet, lueur.b * sommet, lueur.a)));
+            }
+            var fautes = Fautes(lues, CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "le décor des salles se lit comme le danger :\n" + string.Join("\n", fautes));
+
+            var verte = Object.Instantiate(decor.GabaritDe(FormesDuDecor.CLE_TERTRE).matiere);
+            try
+            {
+                verte.SetColor("_BaseColor", UneCouleurDeLaFamille());
+                Assert.That(Fautes(CouleursDeLaMatiere("tertre vert", verte), CouleurDuDanger()), Has.Count.EqualTo(1), "une forme simple verte n'est pas vue");
+            }
+            finally
+            {
+                Object.DestroyImmediate(verte);
+            }
+        }
+
         [Test]
         public void AucuneCouleurDeLEcranNestDeLaFamilleDuDanger()
         {

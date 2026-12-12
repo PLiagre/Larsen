@@ -584,5 +584,5 @@ MonoBehaviour:
   decorsParSalleAuPlus: 12
   feuxParSalleAuPlus: 3
   porteeDUnFeu: 6
-  intensiteDUnFeu: 1.5
+  intensiteDUnFeu: 4
   hauteurDeLaLumiereDUnFeu: 0.8

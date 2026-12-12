@@ -3392,13 +3392,7 @@ MonoBehaviour:
   boss: {fileID: 2900000003}
   relance: {fileID: 1974645200}
   lumiere: {fileID: 1806019796}
-  decor:
-  - {fileID: 1400000014}
-  - {fileID: 1400000024}
-  - {fileID: 1400000034}
-  - {fileID: 1400000044}
-  - {fileID: 1400000054}
-  - {fileID: 1400000084}
+  decorDesSalles: {fileID: 3500000003}
 --- !u!1 &3100000001
 GameObject:
   m_ObjectHideFlags: 0

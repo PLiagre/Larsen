@@ -5750,9 +5750,9 @@ premières salles, les yeux sur le combat.
 ## L'ambiance
 
 L'arène est une nuit de neige : un sol de neige bleue, des murets de pierre sombre,
-une lumière froide, et la braise pour seule chaleur, à la halte. Au-delà des
-murets, un champ de neige continue la salle jusqu'à se perdre dans une brume
-froide (« Le lointain »). La lumière et la lueur du décor battent
+une lumière froide, et la braise des feux funéraires pour seule chaleur. Au-delà
+des murets, un champ de neige continue la salle jusqu'à se perdre dans une brume
+froide (« Le lointain »). La lumière et la lueur des feux battent
 doucement avec le morceau, plus fort sur le premier temps de la mesure : on peut
 suivre le temps sans le son, par la lumière (« tout signal du temps existe aussi
 sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
@@ -5761,7 +5761,10 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
 
 - **Trois ambiances** : la salle, la halte et le boss. Chacune a la couleur et
   l'intensité de la lumière principale, la couleur de l'éclairage ambiant (uni) et
-  la lueur des matières du décor (les six bords de l'arène, `Rendu/Decor.mat`).
+  la lueur du décor, que portent les feux funéraires du décor des salles (« Le
+  décor des salles ») : l'émission de leurs rendus et la couleur de leurs
+  lumières, dont l'intensité reste celle du décor. Les bords de l'arène ne
+  luisent pas (`Rendu/Decor.mat` n'a pas d'émission).
 - **Le lieu** : le boss tant que son combat est là (engagé par son cercle ou par
   la porte de la run, puis vaincu, jusqu'à la remise) ; sinon la halte quand la
   run y est ; sinon la salle. Un boss vaincu garde donc son ambiance jusqu'à la
@@ -5781,10 +5784,10 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   images. Un fondu interrompu repart de ce qui se voyait.
 - **La relance rend l'ambiance de la salle du lieu choisi tout de suite**, sans
   fondu.
-- **La salle et le boss sont froids, la halte est relevée de braise** : en salle,
-  une lumière de lune bleue et une lueur du décor froide et sombre ; au boss, une
-  lumière plus dense et quatre teintes froides qui se distinguent ; à la halte,
-  une lumière chaude et une lueur de braise sur les murets. Aucune couleur n'est
+- **La salle et le boss sont froids, la braise des feux est leur seule chaleur** :
+  en salle, une lumière de lune bleue et des feux d'une braise sombre ; au boss,
+  une lumière plus dense, quatre teintes froides qui se distinguent et une braise
+  plus sombre encore ; à la halte, une lumière chaude et des feux plus vifs. Aucune couleur n'est
   dans la famille de la couleur du danger, au repos comme au sommet du battement.
 
 ### Le battement
@@ -5799,7 +5802,7 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   ceux des couches pour le morceau des salles, ceux du morceau en sections au boss
   et aux Orgues.
 - **Il fait monter de sa part** l'intensité de la lumière, l'éclairage ambiant et
-  la lueur du décor : ×(1 + battement).
+  la lueur des feux (leur émission et la couleur de leur lumière) : ×(1 + battement).
 - **Rien ne bat sans morceau**, ni avant le premier échantillon d'un morceau.
 - **Il ne garde rien d'une image à l'autre** : il suit le changement de morceau dès
   le premier temps du nouveau, à son tempo (120 puis 150 battements par minute, ou
@@ -5829,13 +5832,20 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   blanche serait refusée.
 - Aujourd'hui, le rapport va de 3,33 (le boss au final, au sommet) à 6,86 (le boss
   au pont, au creux).
+- **Près de chaque feu, au sommet du battement, le contraste tient encore**
+  `contrasteMinimalDuDanger` : au point du sol jouable le plus proche de chaque feu
+  de chaque salle, le sol reçoit en plus la lumière de tous les feux de la salle,
+  de la lueur de son ambiance montée du plafond du battement (au boss, à chaque
+  teinte de section). La lumière d'un feu se compte comme le pipeline la rend :
+  intensité ÷ d², fois la fenêtre de sa portée (1 − (d² ÷ r²)²)², fois le cosinus
+  de son angle au sol.
 
 ### Ce que l'ambiance ne change pas
 
 - **Aucune règle du jeu** : ni collision, ni sol, ni distance, ni matière partagée
-  (la lueur du décor passe par un bloc de propriétés).
-- Elle ne touche que la lumière principale, l'éclairage ambiant et l'émission des
-  rendus du décor.
+  (la lueur des feux passe par un bloc de propriétés).
+- Elle ne touche que la lumière principale, l'éclairage ambiant, l'émission des
+  rendus des feux et la couleur de leurs lumières.
 - Le champ de neige et la brume du lointain, comme la neige qui tombe, n'ont aucune
   collision et ne touchent à aucune règle : ils ne font qu'habiller l'image.
 
@@ -5905,15 +5915,15 @@ manette en main.
 | couleur de la lumière de la salle | `salle.couleurDeLaLumiere` | (0,55 ; 0,68 ; 0,95) |
 | intensité de la lumière de la salle | `salle.intensiteDeLaLumiere` | 0,7 |
 | couleur de l'éclairage ambiant de la salle | `salle.couleurAmbiante` | (0,05 ; 0,07 ; 0,12) |
-| lueur du décor de la salle | `salle.lueurDuDecor` | (0,03 ; 0,045 ; 0,075) |
+| lueur du décor de la salle | `salle.lueurDuDecor` | (0,5 ; 0,18 ; 0,05) |
 | couleur de la lumière de la halte | `halte.couleurDeLaLumiere` | (0,95 ; 0,7 ; 0,5) |
 | intensité de la lumière de la halte | `halte.intensiteDeLaLumiere` | 0,55 |
 | couleur de l'éclairage ambiant de la halte | `halte.couleurAmbiante` | (0,09 ; 0,075 ; 0,08) |
-| lueur du décor de la halte | `halte.lueurDuDecor` | (0,16 ; 0,065 ; 0,025) |
+| lueur du décor de la halte | `halte.lueurDuDecor` | (0,9 ; 0,38 ; 0,1) |
 | couleur de la lumière du boss | `boss.couleurDeLaLumiere` | (0,5 ; 0,5 ; 0,95) |
 | intensité de la lumière du boss | `boss.intensiteDeLaLumiere` | 0,85 |
 | couleur de l'éclairage ambiant du boss | `boss.couleurAmbiante` | (0,03 ; 0,04 ; 0,09) |
-| lueur du décor du boss | `boss.lueurDuDecor` | (0,035 ; 0,04 ; 0,085) |
+| lueur du décor du boss | `boss.lueurDuDecor` | (0,42 ; 0,13 ; 0,06) |
 | teinte de la lumière au couplet | `teintesDesSections[0]` | (0,4 ; 0,55 ; 0,95) |
 | teinte de la lumière au refrain | `teintesDesSections[1]` | (0,3 ; 0,85 ; 1) |
 | teinte de la lumière au pont | `teintesDesSections[2]` | (0,55 ; 0,45 ; 0,9) |
