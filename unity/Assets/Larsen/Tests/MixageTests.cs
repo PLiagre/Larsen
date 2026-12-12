@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using Larsen.Coeur;
@@ -17,7 +18,9 @@ namespace Larsen.Tests
     //   - le contrôle sait échouer : une banque vide, la plus faible variation affaiblie de 12 dB, une musique montée
     //     au-dessus des coups et une crête trop haute sont vues, et le relevé sort alors 1 ;
     //   - après une salle jouée par un héros scripté, chaque source audio de la scène est rangée dans sa famille, au niveau
-    //     de sa famille ; une source posée sans famille, ou à un autre volume, est vue.
+    //     de sa famille ; une source posée sans famille, ou à un autre volume, est vue ;
+    //   - le tableau des réglages de la section « Le mixage » de `docs/REGLES.md` est égal à l'asset des réglages du
+    //     mixage, champ par champ, et face à un asset changé il donne des fautes.
     public class MixageTests
     {
         const double AFFAIBLISSEMENT_DB = 12;
@@ -216,6 +219,47 @@ namespace Larsen.Tests
             var releve = Mesurer(musique: muette);
             Assert.That(releve.Fautes, Is.Not.Empty, "un morceau muet donne une marge à tout coup");
             Assert.That(releve.Code, Is.EqualTo(Mixage.CODE_SOUS_LA_MARGE));
+        }
+
+        // ------------------------------- le tableau des règles
+
+        const string TITRE_DU_MIXAGE = "## Le mixage";
+
+        // Le tableau des réglages du mixage dit, champ par champ, la valeur de son asset : chaque champ chiffré de
+        // `ReglagesDuMixage` y a sa ligne, et aucune ligne ne parle d'un champ qui n'existe pas.
+        [Test]
+        public void LeTableauDesReglagesDuMixageEstEgalALAsset()
+        {
+            string chemin = ReglesDuHerosTests.CheminDesRegles;
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = ReglesDuHerosTests.Section(File.ReadAllText(chemin), TITRE_DU_MIXAGE);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DU_MIXAGE + " »");
+
+            var tableau = ReglesDuHerosTests.Tableau(section);
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans la section « Le mixage » : le contrôle ne prouve rien");
+
+            var champs = ReglesDuHerosTests.ChampsChiffres(MixageLivre());
+            Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
+
+            var fautes = ReglesDuHerosTests.Fautes(tableau, champs);
+            Assert.That(fautes, Is.Empty, "le tableau du mixage de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        // Le contrôle sait échouer : le même tableau, face à un asset dont la marge est plus haute de 1, donne une faute.
+        [Test]
+        public void UnTableauDuMixageFauxDonneDesFautes()
+        {
+            string chemin = ReglesDuHerosTests.CheminDesRegles;
+            string section = ReglesDuHerosTests.Section(File.ReadAllText(chemin), TITRE_DU_MIXAGE);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DU_MIXAGE + " »");
+            var tableau = ReglesDuHerosTests.Tableau(section);
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans la section « Le mixage » : le contrôle ne prouve rien");
+
+            var faux = Poser(Object.Instantiate(MixageLivre()));
+            faux.margeDesCoupsSurLaMusique += 1;
+            var fautes = ReglesDuHerosTests.Fautes(tableau, ReglesDuHerosTests.ChampsChiffres(faux));
+            Assert.That(fautes, Is.Not.Empty, "un tableau face à un asset changé ne donne aucune faute : le contrôle ne prouve rien");
+            Assert.That(fautes.Any(f => f.StartsWith("margeDesCoupsSurLaMusique")), Is.True, "la marge changée n'est pas vue :\n" + string.Join("\n", fautes));
         }
 
         // ------------------------------- les familles en scène
