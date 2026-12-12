@@ -206,7 +206,9 @@ namespace Larsen.Captures
                     source.TempsDsp = horloge.Depart + (premier + i) * duree;
                     surLeTemps = false;
                     int pas = 0;
-                    while (!controle.Commander(ActionDuHeros.Attaque))
+                    // Une pression refusée est gardée et part dans un pas du héros : l'attaque est partie dès que son numéro change.
+                    int numero = controle.Automate.NumeroDAttaque;
+                    while (controle.Automate.NumeroDAttaque == numero && !controle.Commander(ActionDuHeros.Attaque))
                     {
                         if (++pas > PAS_MAX_ENTRE_DEUX_GESTES) throw new InvalidOperationException("l'attaque " + (i + 1) + " ne part pas");
                         controle.Avancer(PAS_DU_HEROS_S);
@@ -381,7 +383,7 @@ namespace Larsen.Captures
             controle.Avancer(0);
             if (effet == TypeDEffet.Degats)
             {
-                float attendu = r.degatsDuCoup + (float)plafond;
+                float attendu = AttaqueDuHeros.DeLaSuite(r, 0).degats + (float)plafond;
                 float coup = controle.DegatsDe(ActionDuHeros.Attaque);
                 if (controle.Genre != null) throw new InvalidOperationException("le héros porte un genre d'arme : le coup n'est pas celui du réglage");
                 if (!Mathf.Approximately(coup, attendu)) throw new InvalidOperationException("le coup de « " + legendaire.Nom + " » vaut " + coup + " au lieu de " + attendu);

@@ -12,13 +12,97 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c8dafe6798e346659ca0cfb3c352f656, type: 3}
   m_Name: ReglagesDuHeros
   m_EditorClassIdentifier:
-  vitesseDeMarche: 7
-  dureeDeLElan: 0.08
-  dureeDuCoup: 0.1
-  dureeDeLaRecuperation: 0.22
-  porteeDuCoup: 1.8
-  demiAngleDuCoup: 60
-  degatsDuCoup: 10
+  vitesseDeMarche: 7.5
+  dureeDeLaMontee: 0.05
+  dureeDeLArret: 0.04
+  dureeMaximaleDeLaMonteeEtDeLArret: 0.1
+  suiteDeLAttaque:
+  - elan: 0.06
+    coup: 0.08
+    recuperation: 0.18
+    portee: 1.8
+    demiAngle: 60
+    degats: 15
+    avancee: 0.5
+    impact:
+      sansArret: 0
+      arret: 0.05
+      amplitudeDeLaSecousse: 0.08
+      dureeDeLaSecousse: 0.12
+      eclat: 0
+      tailleDeLEclat: 0.6
+      dureeDeLEclat: 0.12
+      banque: impact
+      volume: 0.8
+      hauteur: 1
+      force: 2
+  - elan: 0.06
+    coup: 0.08
+    recuperation: 0.2
+    portee: 1.8
+    demiAngle: 60
+    degats: 15
+    avancee: 0.5
+    impact:
+      sansArret: 0
+      arret: 0.05
+      amplitudeDeLaSecousse: 0.08
+      dureeDeLaSecousse: 0.12
+      eclat: 0
+      tailleDeLEclat: 0.6
+      dureeDeLEclat: 0.12
+      banque: impact
+      volume: 0.8
+      hauteur: 1.08
+      force: 2
+  - elan: 0.12
+    coup: 0.1
+    recuperation: 0.3
+    portee: 1.8
+    demiAngle: 60
+    degats: 30
+    avancee: 0.9
+    impact:
+      sansArret: 0
+      arret: 0.08
+      amplitudeDeLaSecousse: 0.16
+      dureeDeLaSecousse: 0.18
+      eclat: 0
+      tailleDeLEclat: 0.9
+      dureeDeLEclat: 0.14
+      banque: impact
+      volume: 1
+      hauteur: 0.85
+      force: 3
+  delaiDeLaSuite: 0.35
+  coupDeDash:
+    elan: 0.04
+    coup: 0.08
+    recuperation: 0.2
+    portee: 1.8
+    demiAngle: 60
+    degats: 20
+    avancee: 1.2
+    impact:
+      sansArret: 0
+      arret: 0.06
+      amplitudeDeLaSecousse: 0.1
+      dureeDeLaSecousse: 0.14
+      eclat: 0
+      tailleDeLEclat: 0.7
+      dureeDeLEclat: 0.12
+      banque: impact
+      volume: 0.9
+      hauteur: 0.95
+      force: 2
+  fenetreDuCoupDeDash: 0.15
+  avanceeMaximale: 1.5
+  fenetreDeLAppuiGarde: 0.2
+  fenetreMaximaleDeLAppuiGarde: 0.3
+  porteeDeLAimantation: 3.5
+  demiAngleDuConeDAimantation: 35
+  angleDAimantation: 35
+  angleMaximalDAimantation: 45
   dureeDeLElanDeLaSpeciale: 0.25
   dureeDuCoupDeLaSpeciale: 0.12
   dureeDeLaRecuperationDeLaSpeciale: 0.35
@@ -38,8 +122,10 @@ MonoBehaviour:
   segmentsDesEffets: 64
   epaisseurDeLOnde: 0.7
   couleurDesEffets: {r: 0.7, g: 0.9, b: 1, a: 0.35}
-  dureeDuDash: 0.18
-  distanceDuDash: 4.5
+  dureeDuDash: 0.14
+  distanceDuDash: 3.6
+  dureeDeLaTraineeDuDash: 0.2
+  largeurDeLaTraineeDuDash: 0.6
   dureeDeLaParade: 0.4
   dureeDeLaRecuperationDeLaParade: 0.25
   pointsDeVie: 5
@@ -48,18 +134,6 @@ MonoBehaviour:
   arretSurImageMaximal: 0.12
   amplitudeMaximaleDuTremblement: 0.3
   frequenceDuTremblement: 30
-  impactDeLAttaque:
-    sansArret: 0
-    arret: 0.05
-    amplitudeDeLaSecousse: 0.08
-    dureeDeLaSecousse: 0.12
-    eclat: 0
-    tailleDeLEclat: 0.6
-    dureeDeLEclat: 0.12
-    banque: impact
-    volume: 0.8
-    hauteur: 1
-    force: 2
   impactDeLaSpeciale:
     sansArret: 0
     arret: 0.09

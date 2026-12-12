@@ -31,8 +31,8 @@ namespace Larsen.Tests
         const float TOLERANCE = 1e-4f;
 
         // Les chiffres de la fiche : ceux du héros sans objet, et les plafonds du fichier du jeu.
-        const float COUP_SANS_OBJET = 10;
-        const float DASH_SANS_OBJET = 4.5f;
+        const float COUP_SANS_OBJET = 15;
+        const float DASH_SANS_OBJET = 3.6f;
         const int CRANS_SANS_OBJET = 8;
         const double PLAFOND_DES_DEGATS = 5;
         const double PLAFOND_DU_DASH = 1.5;
@@ -56,7 +56,7 @@ namespace Larsen.Tests
         string texteDuJeu;
         readonly List<Object> poses = new List<Object>();
 
-        float Pas => reglages.dureeDuCoup / PAS_PAR_COUP;
+        float Pas => reglages.suiteDeLAttaque[0].coup / PAS_PAR_COUP;
         double DureeDUnTemps => 60.0 / temps.tempo;
         double DemiTempsMs => DureeDUnTemps * 1000 / 2;
 
@@ -80,7 +80,7 @@ namespace Larsen.Tests
             mannequin.reglages = reglages;
             Physics.SyncTransforms();
             // De centre à centre : à mi-chemin entre le contact des deux corps et le bout de la portée du coup.
-            float distance = (controle.Corps.radius + mannequin.Rayon + reglages.porteeDuCoup + mannequin.Rayon) / 2;
+            float distance = (controle.Corps.radius + mannequin.Rayon + reglages.suiteDeLAttaque[0].portee + mannequin.Rayon) / 2;
             corps.transform.position = controle.transform.position + Vector3.forward * distance;
             Physics.SyncTransforms();
 
@@ -162,13 +162,16 @@ namespace Larsen.Tests
         void PoserLHorloge(double ecartMs) =>
             source.TempsDsp = horloge.Depart + TEMPS_VISE * DureeDUnTemps + ecartMs / 1000;
 
-        // Le héros attaque le mannequin, avance jusqu'au coup qui le touche, puis jusqu'à être libre ; rend ce qu'a valu le
+        // Le héros attaque le mannequin d'un premier coup de la suite, avance jusqu'au coup qui le touche, puis jusqu'à être
+        // libre et au-delà du délai de la suite, pour que le coup suivant soit encore un premier coup ; rend ce qu'a valu le
         // coup.
         float Frapper(double ecartMs)
         {
             PoserLHorloge(ecartMs);
             var vers = mannequin.transform.position - controle.transform.position;
             Assert.That(controle.Commander(ActionDuHeros.Attaque, new Vector2(vers.x, vers.z)), Is.True);
+            var coup = controle.Automate.AttaqueEnCours;
+            Assert.That(coup.rang == 0 && !coup.duDash, Is.True, "l'attaque n'est pas un premier coup : les chiffres comparés ne sont pas les siens");
             int avant = mannequin.CoupsRecus;
             for (int pas = 0; mannequin.CoupsRecus == avant; pas++)
             {
@@ -176,6 +179,7 @@ namespace Larsen.Tests
                 controle.Avancer(Pas);
             }
             Libre();
+            controle.Avancer(reglages.delaiDeLaSuite + Pas);
             return mannequin.DerniersDegats;
         }
 
@@ -199,6 +203,8 @@ namespace Larsen.Tests
             for (int pas = 0; pas < PAS_MAX && controle.Automate.Etat == EtatDuHeros.Dash; pas++) controle.Avancer(Pas);
             Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre));
             var arrivee = controle.transform.position;
+            // La fenêtre du coup de dash passe : l'attaque suivante est un premier coup.
+            controle.Avancer(reglages.fenetreDuCoupDeDash + Pas);
             return Vector2.Distance(new Vector2(depart.x, depart.z), new Vector2(arrivee.x, arrivee.z));
         }
 
@@ -210,12 +216,12 @@ namespace Larsen.Tests
 
         // ------------------------------- sans objet
 
-        // Rouge d'abord : sans objet, le coup vaut 10, le dash 4,5 m et l'ultime demande 8 crans, les chiffres des réglages
-        // livrés, sur le temps comme hors du temps ; le héros sans équipement relié joue de même.
+        // Rouge d'abord : sans objet, le coup vaut 15 (celui du premier coup de la suite), le dash 3,6 m et l'ultime demande 8 crans,
+        // les chiffres des réglages livrés, sur le temps comme hors du temps ; le héros sans équipement relié joue de même.
         [Test]
         public void SansObjetChaqueChiffreEstCeluiDesReglages()
         {
-            Assert.That(reglages.degatsDuCoup, Is.EqualTo(COUP_SANS_OBJET));
+            Assert.That(reglages.suiteDeLAttaque[0].degats, Is.EqualTo(COUP_SANS_OBJET));
             Assert.That(reglages.distanceDuDash, Is.EqualTo(DASH_SANS_OBJET));
             Assert.That(reglages.chargeMaximaleDeLUltime, Is.EqualTo(CRANS_SANS_OBJET));
             Assert.That(equipement.Equipement.Portes, Is.Empty);
@@ -237,21 +243,21 @@ namespace Larsen.Tests
 
         // ------------------------------- un effet
 
-        // +3 points : le mannequin encaisse 13 hors du temps et l'écrit, 19,5 sur le temps. La spéciale et l'ultime ne
+        // +3 points : le mannequin encaisse 18 hors du temps et l'écrit, 27 sur le temps (18 × (1 + 0,5)). La spéciale et l'ultime ne
         // changent pas.
         [Test]
         public void TroisPointsDeDegatsSAjoutentAvantLeBonusDuTemps()
         {
             Porter("degats-3", 0);
             mannequin.Fabriquer();
-            Assert.That(HorsDuTemps(), Is.EqualTo(13f), "hors du temps, +3 points ne font pas un coup de 13");
-            Assert.That(mannequin.Ecrit, Is.EqualTo("1 coup · dernier : 13, hors du temps"));
-            Assert.That(SurLeTemps(), Is.EqualTo(19.5f).Within(TOLERANCE), "sur le temps, le bonus ne s'applique pas à 13");
+            Assert.That(HorsDuTemps(), Is.EqualTo(18f), "hors du temps, +3 points ne font pas un coup de 18");
+            Assert.That(mannequin.Ecrit, Is.EqualTo("1 coup · dernier : 18, hors du temps"));
+            Assert.That(SurLeTemps(), Is.EqualTo(18f * (1 + temps.bonusDeDegats)).Within(TOLERANCE), "sur le temps, le bonus ne s'applique pas à 18");
             Assert.That(controle.DegatsDe(ActionDuHeros.Speciale), Is.EqualTo(reglages.degatsDeLaSpeciale), "l'effet de dégâts change la spéciale");
             Assert.That(controle.DegatsDe(ActionDuHeros.Ultime), Is.EqualTo(reglages.degatsDeLUltime), "l'effet de dégâts change l'ultime");
         }
 
-        // +1 m : le dash parcourt 5,5 m en 0,18 s, sur l'automate seul comme sur le héros en scène. La distance se fige à la
+        // +1 m : le dash parcourt 4,6 m en 0,14 s, sur l'automate seul comme sur le héros en scène. La distance se fige à la
         // pression : un effet qui change pendant le dash ne l'allonge pas.
         [Test]
         public void UnMetreDeDashSeParcourtDansLaMemeDuree()
@@ -264,11 +270,11 @@ namespace Larsen.Tests
             // Le pas passe la fin du dash : ce qui dépasse ne se parcourt pas.
             var total = avant + automate.Avancer(0.01f);
             Assert.That(automate.Etat, Is.EqualTo(EtatDuHeros.Libre), "le dash allongé ne finit pas dans sa durée");
-            Assert.That(total.magnitude, Is.EqualTo(5.5f).Within(TOLERANCE), "le dash d'un mètre de plus ne parcourt pas 5,5 m");
-            Assert.That(reglages.dureeDuDash, Is.EqualTo(0.18f));
+            Assert.That(total.magnitude, Is.EqualTo(4.6f).Within(TOLERANCE), "le dash d'un mètre de plus ne parcourt pas 4,6 m");
+            Assert.That(reglages.dureeDuDash, Is.EqualTo(0.14f));
 
             Porter("dash-1", 1);
-            Assert.That(Dasher(), Is.EqualTo(5.5f).Within(controle.Corps.skinWidth), "le héros en scène ne dashe pas 5,5 m");
+            Assert.That(Dasher(), Is.EqualTo(4.6f).Within(controle.Corps.skinWidth), "le héros en scène ne dashe pas 4,6 m");
         }
 
         // −2 crans : l'ultime part à 6 crans, pas à 5.
@@ -399,10 +405,10 @@ namespace Larsen.Tests
             return objet;
         }
 
-        // Rouge d'abord : la hache du grand ampli, légendaire, porte à elle seule le plafond des dégâts : le coup vaut 15 hors
-        // du temps, pas 10.
+        // Rouge d'abord : la hache du grand ampli, légendaire, porte à elle seule le plafond des dégâts : le coup vaut 20 hors
+        // du temps (15 + 5), pas 15.
         [Test]
-        public void LaHacheDuGrandAmpliFaitUnCoupDeQuinze()
+        public void LaHacheDuGrandAmpliFaitUnCoupDeVingt()
         {
             var hache = PorterDuJeu("hache-du-grand-ampli");
             Assert.That(hache.Rarete, Is.EqualTo(Rarete.Legendaire));
@@ -410,14 +416,14 @@ namespace Larsen.Tests
             Assert.That(hache.ValeurDEffet, Is.EqualTo(equipement.Butin.Plafond(TypeDEffet.Degats)), "la hache ne porte pas le plafond des dégâts");
             float coup = HorsDuTemps();
             Assert.That(coup, Is.Not.EqualTo(COUP_SANS_OBJET), "la hache ne change pas le coup");
-            Assert.That(coup, Is.EqualTo(15f), "la hache du grand ampli ne fait pas un coup de 15");
+            Assert.That(coup, Is.EqualTo(20f), "la hache du grand ampli ne fait pas un coup de 20");
             Assert.That(FauteDuCoupBorne(coup), Is.Null);
         }
 
-        // Rouge d'abord : le harnois des tempêtes, légendaire, porte à lui seul le plafond du dash : 1,5 m de plus, 6 m en
-        // tout, pas 4,5 m.
+        // Rouge d'abord : le harnois des tempêtes, légendaire, porte à lui seul le plafond du dash : 1,5 m de plus, 5,1 m en
+        // tout, pas 3,6 m.
         [Test]
-        public void LeHarnoisDesTempetesFaitUnDashDeSixMetres()
+        public void LeHarnoisDesTempetesFaitUnDashDeCinqMetresEtUnDixieme()
         {
             var harnois = PorterDuJeu("harnois-des-tempetes");
             Assert.That(harnois.Rarete, Is.EqualTo(Rarete.Legendaire));
@@ -425,7 +431,7 @@ namespace Larsen.Tests
             Assert.That(harnois.ValeurDEffet, Is.EqualTo(equipement.Butin.Plafond(TypeDEffet.Dash)), "le harnois ne porte pas le plafond du dash");
             float dash = Dasher();
             Assert.That(dash, Is.Not.EqualTo(DASH_SANS_OBJET).Within(controle.Corps.skinWidth), "le harnois ne change pas le dash");
-            Assert.That(dash, Is.EqualTo(6f).Within(controle.Corps.skinWidth), "le harnois des tempêtes ne fait pas un dash de 6 m");
+            Assert.That(dash, Is.EqualTo(5.1f).Within(controle.Corps.skinWidth), "le harnois des tempêtes ne fait pas un dash de 5,1 m");
         }
 
         // Rouge d'abord : l'œil du haut-parleur, légendaire, porte à lui seul le plafond de l'ultime : 3 crans en moins, il part à
@@ -446,9 +452,9 @@ namespace Larsen.Tests
         }
 
         // Rouge d'abord : la hache (+5) et le croc de fonte (+2) ensemble font 7 points bruts, bornés au plafond de 5 : le coup
-        // vaut toujours 15, pas 17.
+        // vaut toujours 20, pas 22.
         [Test]
-        public void LaHacheEtLeCrocDeFonteFontToujoursQuinzePasDixSept()
+        public void LaHacheEtLeCrocDeFonteFontToujoursVingtPasVingtDeux()
         {
             var hache = PorterDuJeu("hache-du-grand-ampli");
             var croc = PorterDuJeu("croc-de-fonte");
@@ -457,7 +463,7 @@ namespace Larsen.Tests
             Assert.That(hache.ValeurDEffet + croc.ValeurDEffet, Is.GreaterThan(plafond), "la hache et le croc ne dépassent pas le plafond : le test ne prouve rien");
             float coup = HorsDuTemps();
             Assert.That(coup, Is.Not.EqualTo(COUP_SANS_OBJET + (float)(hache.ValeurDEffet + croc.ValeurDEffet)), "les deux objets passent le plafond");
-            Assert.That(coup, Is.EqualTo(15f), "la hache et le croc de fonte ne font pas un coup de 15");
+            Assert.That(coup, Is.EqualTo(20f), "la hache et le croc de fonte ne font pas un coup de 20");
             Assert.That(FauteDuCoupBorne(coup), Is.Null);
         }
 
@@ -477,11 +483,11 @@ namespace Larsen.Tests
         // plafond de la fiche ; nul s'il les vaut.
         string FauteDuCoupBorne(float coup)
         {
-            float attendu = reglages.degatsDuCoup + (float)PLAFOND_DES_DEGATS;
+            float attendu = reglages.suiteDeLAttaque[0].degats + (float)PLAFOND_DES_DEGATS;
             return Mathf.Approximately(coup, attendu) ? null : "le coup vaut " + coup.ToString(CultureInfo.InvariantCulture) + " au lieu de " + attendu.ToString(CultureInfo.InvariantCulture);
         }
 
-        // Trois objets de +3 points, un par emplacement : 9 points, bornés au plafond lu, font un coup de 15 et pas de 19.
+        // Trois objets de +3 points, un par emplacement : 9 points, bornés au plafond lu, font un coup de 20 et pas de 24.
         [Test]
         public void TroisObjetsDeDegatsSArretentAuPlafond()
         {
@@ -489,12 +495,12 @@ namespace Larsen.Tests
             double plafond = equipement.Butin.Plafond(TypeDEffet.Degats);
             Assert.That(9, Is.GreaterThan(plafond), "les trois objets ne dépassent pas le plafond : le test ne prouve rien");
             float coup = HorsDuTemps();
-            Assert.That(coup, Is.EqualTo(reglages.degatsDuCoup + (float)plafond));
-            Assert.That(coup, Is.EqualTo(15f), "trois objets de +3 points ne font pas un coup de 15");
+            Assert.That(coup, Is.EqualTo(reglages.suiteDeLAttaque[0].degats + (float)plafond));
+            Assert.That(coup, Is.EqualTo(20f), "trois objets de +3 points ne font pas un coup de 20");
             Assert.That(FauteDuCoupBorne(coup), Is.Null);
         }
 
-        // +2,5 m (1, 1 et 0,5), bornés au plafond lu, font un dash de 6 m.
+        // +2,5 m (1, 1 et 0,5), bornés au plafond lu, font un dash de 5,1 m.
         [Test]
         public void LeDashSArreteAuPlafond()
         {
@@ -505,7 +511,7 @@ namespace Larsen.Tests
             Assert.That(2.5, Is.GreaterThan(plafond), "les trois objets ne dépassent pas le plafond : le test ne prouve rien");
             float dash = Dasher();
             Assert.That(dash, Is.EqualTo(reglages.distanceDuDash + (float)plafond).Within(controle.Corps.skinWidth));
-            Assert.That(dash, Is.EqualTo(6f).Within(controle.Corps.skinWidth), "+2,5 m ne font pas un dash de 6 m");
+            Assert.That(dash, Is.EqualTo(5.1f).Within(controle.Corps.skinWidth), "+2,5 m ne font pas un dash de 5,1 m");
         }
 
         // −5 crans (2, 2 et 1), bornés au plafond lu, laissent 5 crans : l'ultime part à 5, pas à 4.
@@ -526,7 +532,7 @@ namespace Larsen.Tests
             Assert.That(controle.Commander(ActionDuHeros.Ultime), Is.True);
         }
 
-        // Le même fichier, son plafond des dégâts relevé à 20 : les trois objets font 19, et le contrôle le voit fautif.
+        // Le même fichier, son plafond des dégâts relevé à 20 : les trois objets font 24 (15 + 9), et le contrôle le voit fautif.
         [Test]
         public void UnPlafondReleveEstVu()
         {
@@ -534,8 +540,8 @@ namespace Larsen.Tests
             Assert.That(equipement.Preparer(), Is.True, equipement.Refus);
             for (int rang = 0; rang < 3; rang++) Porter("degats-3", rang);
             float coup = HorsDuTemps();
-            Assert.That(coup, Is.EqualTo(19f), "le plafond relevé ne laisse pas passer les 9 points");
-            Assert.That(FauteDuCoupBorne(coup), Is.Not.Null, "le contrôle ne voit pas un coup de 19");
+            Assert.That(coup, Is.EqualTo(24f), "le plafond relevé ne laisse pas passer les 9 points");
+            Assert.That(FauteDuCoupBorne(coup), Is.Not.Null, "le contrôle ne voit pas un coup de 24");
         }
 
         // Le même fichier sans sa ligne de plafond des dégâts est refusé : le jeu le dit, et aucun effet ne compte.

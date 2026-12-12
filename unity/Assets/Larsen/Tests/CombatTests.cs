@@ -6,14 +6,14 @@ namespace Larsen.Tests
 {
     // Le retour d'un coup porté, sans scène : où un coup touche, l'arrêt sur image, le tremblement de la caméra.
     // Les chiffres viennent du réglage livré du héros : l'arrêt et le tremblement sont ceux de la ligne d'impact de
-    // l'attaque, la fréquence celle de toutes les secousses.
+    // du premier coup de la suite de l'attaque, la fréquence celle de toutes les secousses.
     public class CombatTests
     {
         ReglagesDuHeros r;
 
-        float Arret => r.impactDeLAttaque.arret;
-        float Amplitude => r.impactDeLAttaque.amplitudeDeLaSecousse;
-        float DureeDuTremblement => r.impactDeLAttaque.dureeDeLaSecousse;
+        float Arret => Premier.impact.arret;
+        float Amplitude => Premier.impact.amplitudeDeLaSecousse;
+        float DureeDuTremblement => Premier.impact.dureeDeLaSecousse;
 
         [SetUp]
         public void Preparer() => r = HerosTests.ReglageLivre();
@@ -21,59 +21,62 @@ namespace Larsen.Tests
         [TearDown]
         public void Ranger() => Object.DestroyImmediate(r);
 
+        // Le premier coup de la suite : celui que lance chaque pression d'attaque fraîche.
+        AttaqueDuHeros Premier => AttaqueDuHeros.DeLaSuite(r, 0);
+
         // Une cible dans le plan du sol, à `distance` du héros et à `angle` degrés de son regard (vers +z).
         static Vector3 A(float distance, float angle) =>
             new Vector3(Mathf.Sin(angle * Mathf.Deg2Rad), 0, Mathf.Cos(angle * Mathf.Deg2Rad)) * distance;
 
         bool Touche(Vector3 cible, float rayon) =>
-            Frappe.Touche(Vector3.zero, Vector2.up, cible, rayon, r.porteeDuCoup, r.demiAngleDuCoup);
+            Frappe.Touche(Vector3.zero, Vector2.up, cible, rayon, Premier.portee, Premier.demiAngle);
 
         [Test]
         public void UnCoupToucheCeQuiEstDevantAPortee()
         {
-            Assert.That(Touche(A(r.porteeDuCoup / 2, 0), 0), Is.True);
-            Assert.That(Touche(A(r.porteeDuCoup * 0.99f, r.demiAngleDuCoup * 0.99f), 0), Is.True);
+            Assert.That(Touche(A(Premier.portee / 2, 0), 0), Is.True);
+            Assert.That(Touche(A(Premier.portee * 0.99f, Premier.demiAngle * 0.99f), 0), Is.True);
         }
 
         [Test]
         public void UnCoupNeTouchePasAuDelaDeSaPortee()
         {
-            Assert.That(Touche(A(r.porteeDuCoup * 1.01f, 0), 0), Is.False);
+            Assert.That(Touche(A(Premier.portee * 1.01f, 0), 0), Is.False);
         }
 
         [Test]
         public void UnCoupNeTouchePasHorsDeSonAngle()
         {
-            Assert.That(Touche(A(r.porteeDuCoup / 2, r.demiAngleDuCoup * 1.1f), 0), Is.False);
-            Assert.That(Touche(A(r.porteeDuCoup / 2, 180), 0), Is.False, "derrière le héros");
+            Assert.That(Touche(A(Premier.portee / 2, Premier.demiAngle * 1.1f), 0), Is.False);
+            Assert.That(Touche(A(Premier.portee / 2, 180), 0), Is.False, "derrière le héros");
         }
 
         [Test]
         public void LeCorpsDeLaCibleCompteDansLaPorteeEtLAngle()
         {
-            float rayon = r.porteeDuCoup / 4;
-            Assert.That(Touche(A(r.porteeDuCoup + rayon / 2, 0), rayon), Is.True, "le bord de la cible est à portée");
-            Assert.That(Touche(A(r.porteeDuCoup + rayon * 2, 0), rayon), Is.False);
-            Assert.That(Touche(A(r.porteeDuCoup / 2, r.demiAngleDuCoup + 5), rayon), Is.True, "son bord entre dans l'angle");
+            float rayon = Premier.portee / 4;
+            Assert.That(Touche(A(Premier.portee + rayon / 2, 0), rayon), Is.True, "le bord de la cible est à portée");
+            Assert.That(Touche(A(Premier.portee + rayon * 2, 0), rayon), Is.False);
+            Assert.That(Touche(A(Premier.portee / 2, Premier.demiAngle + 5), rayon), Is.True, "son bord entre dans l'angle");
         }
 
         [Test]
         public void UneCibleColleeAuHerosEstToucheeMemeDerriere()
         {
-            Assert.That(Touche(A(r.porteeDuCoup / 10, 180), r.porteeDuCoup / 4), Is.True);
+            Assert.That(Touche(A(Premier.portee / 10, 180), Premier.portee / 4), Is.True);
         }
 
         [Test]
         public void LaHauteurNeComptePas()
         {
-            Assert.That(Touche(A(r.porteeDuCoup / 2, 0) + Vector3.up * r.porteeDuCoup * 3, 0), Is.True);
+            Assert.That(Touche(A(Premier.portee / 2, 0) + Vector3.up * Premier.portee * 3, 0), Is.True);
         }
 
         [Test]
         public void LArretSurImageRetientLeTempsPuisRendLeReste()
         {
             var arret = new ArretSurImage();
-            Assert.That(arret.Filtrer(r.dureeDuCoup), Is.EqualTo(r.dureeDuCoup), "sans arrêt, le temps passe");
+            Assert.That(arret.Filtrer(Premier.coup), Is.EqualTo(Premier.coup), "sans arrêt, le temps passe");
             arret.Declencher(Arret);
             Assert.That(arret.EnCours, Is.True);
             Assert.That(arret.Filtrer(Arret / 2), Is.EqualTo(0));
@@ -102,7 +105,7 @@ namespace Larsen.Tests
             arret.Declencher(Arret);
             arret.Lever();
             Assert.That(arret.EnCours, Is.False);
-            Assert.That(arret.Filtrer(r.dureeDuCoup), Is.EqualTo(r.dureeDuCoup));
+            Assert.That(arret.Filtrer(Premier.coup), Is.EqualTo(Premier.coup));
         }
 
         static List<Vector2> Echantillon(Tremblement t, float duree, int pas)

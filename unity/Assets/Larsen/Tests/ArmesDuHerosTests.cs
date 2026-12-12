@@ -14,8 +14,8 @@ namespace Larsen.Tests
     //   - Sur l'automate, sans scène : à chaque tempo du jeu (celui des salles, celui du boss), sur 8 temps, l'estoc pressé
     //     à chaque croche porte 16 coups, la taille pressée à chaque temps 8, la masse pressée à chaque temps 4 (une
     //     pression sur deux refusée, sans rien mettre en attente). Un compte vide est une faute.
-    //   - La mesure des armes du cœur, nourrie de l'attaque des réglages livrés (la taille), des genres du fichier d'objets
-    //     à genres et des tempos des salles et du boss, trouve trois rythmes (croche, temps, deux temps) et aucune arme qui domine ; une
+    //   - La mesure des armes du cœur, nourrie du premier coup de la suite des réglages livrés (la taille), des genres du
+    //     fichier d'objets à genres et des tempos des salles et du boss, trouve trois rythmes (croche, temps, deux temps) et aucune arme qui domine ; une
     //     masse faussée aussi rapide que la taille est vue.
     //   - En scène, sur une horloge audio posée par le test : chaque arme porte ses dégâts exacts hors du temps, × (1 +
     //     bonus) sur le temps ; l'effet de dégâts s'ajoute sous son plafond ; un échange au seuil pendant un coup ne change
@@ -169,9 +169,12 @@ namespace Larsen.Tests
             "genre " + nom + " : elan " + Ecrit(elan) + " coup " + Ecrit(coup) + " recuperation " + Ecrit(recuperation) + " portee " + Ecrit(portee)
             + " demi-angle " + Ecrit(demiAngle) + " degats " + Ecrit(degats) + " enchaine " + (enchaine ? "oui" : "non");
 
-        // Le fichier d'objets à genres, plus la taille : l'attaque des réglages livrés, écrite en genre.
-        static string AvecLaTaille(string texte, ReglagesDuHeros r) =>
-            texte + "\n" + LigneDuGenre(TAILLE, r.dureeDeLElan, r.dureeDuCoup, r.dureeDeLaRecuperation, r.porteeDuCoup, r.demiAngleDuCoup, r.degatsDuCoup, true) + "\n";
+        // Le fichier d'objets à genres, plus la taille : le premier coup de la suite des réglages livrés, écrit en genre.
+        static string AvecLaTaille(string texte, ReglagesDuHeros r)
+        {
+            var premier = AttaqueDuHeros.DeLaSuite(r, 0);
+            return texte + "\n" + LigneDuGenre(TAILLE, premier.elan, premier.coup, premier.recuperation, premier.portee, premier.demiAngle, premier.degats, true) + "\n";
+        }
 
         static MesureDesArmes Mesurer(string texte) =>
             MesureDesArmes.Mesurer(Butin.Lire(texte).Genres, new[] { (decimal)TempoDesSalles(), (decimal)TempoDuBoss() });
@@ -207,7 +210,8 @@ namespace Larsen.Tests
             try
             {
                 var masse = GenreGarde(MASSE);
-                string faussee = LigneDuGenre(MASSE, r.dureeDeLElan, r.dureeDuCoup, r.dureeDeLaRecuperation,
+                var premier = AttaqueDuHeros.DeLaSuite(r, 0);
+                string faussee = LigneDuGenre(MASSE, premier.elan, premier.coup, premier.recuperation,
                     (float)masse.Portee, (float)masse.DemiAngle, (float)masse.Degats, masse.Enchaine);
                 var motif = new Regex("^genre " + MASSE + " :[^\r\n]*", RegexOptions.Multiline);
                 string texte = TexteAGenres();
@@ -347,7 +351,7 @@ namespace Larsen.Tests
         // plus l'effet de dégâts de l'équipement, sous son plafond.
         float Attendu(Objet arme)
         {
-            float base_ = arme != null && arme.Genre != null ? (float)arme.Genre.Degats : reglages.degatsDuCoup;
+            float base_ = arme != null && arme.Genre != null ? (float)arme.Genre.Degats : reglages.suiteDeLAttaque[0].degats;
             return base_ + (float)equipement.Equipement.Effet(TypeDEffet.Degats);
         }
 
@@ -467,8 +471,8 @@ namespace Larsen.Tests
             Assert.That(mannequin.DerniersDegats, Is.EqualTo(MASSE_DE_FERRAILLE_HORS_DU_TEMPS).Within(TOLERANCE), "le coup de la masse prend les dégâts de la lance");
         }
 
-        // Sans arme, ou avec une arme sans genre, chaque chiffre de l'attaque est celui des réglages livrés, et ses phases
-        // durent ce qu'ils disent.
+        // Sans arme, ou avec une arme sans genre, chaque chiffre de l'attaque est celui du premier coup de la suite des réglages livrés,
+        // et ses phases durent ce qu'il dit.
         [TestCase(null)]
         [TestCase("hache-du-grand-ampli")]
         [TestCase("faux-a-cable")]
@@ -479,23 +483,24 @@ namespace Larsen.Tests
             Assert.That(controle.Genre, Is.Null);
             Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True);
             var a = controle.Automate.AttaqueEnCours;
+            var premier = reglages.suiteDeLAttaque[0];
             Assert.That(a.genre, Is.Null);
-            Assert.That(a.elan, Is.EqualTo(reglages.dureeDeLElan));
-            Assert.That(a.coup, Is.EqualTo(reglages.dureeDuCoup));
-            Assert.That(a.recuperation, Is.EqualTo(reglages.dureeDeLaRecuperation));
-            Assert.That(a.portee, Is.EqualTo(reglages.porteeDuCoup));
-            Assert.That(a.demiAngle, Is.EqualTo(reglages.demiAngleDuCoup));
-            Assert.That(a.degats, Is.EqualTo(reglages.degatsDuCoup));
+            Assert.That(a.elan, Is.EqualTo(premier.elan));
+            Assert.That(a.coup, Is.EqualTo(premier.coup));
+            Assert.That(a.recuperation, Is.EqualTo(premier.recuperation));
+            Assert.That(a.portee, Is.EqualTo(premier.portee));
+            Assert.That(a.demiAngle, Is.EqualTo(premier.demiAngle));
+            Assert.That(a.degats, Is.EqualTo(premier.degats));
             Assert.That(a.enchaine, Is.True, "l'attaque sans genre n'enchaîne pas");
 
             var h = controle.Automate;
-            h.Avancer(reglages.dureeDeLElan * 0.99f);
+            h.Avancer(premier.elan * 0.99f);
             Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Elan));
-            h.Avancer(reglages.dureeDeLElan * 0.02f);
+            h.Avancer(premier.elan * 0.02f);
             Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Coup));
-            h.Avancer(reglages.dureeDuCoup);
+            h.Avancer(premier.coup);
             Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Recuperation));
-            h.Avancer(reglages.dureeDeLaRecuperation);
+            h.Avancer(premier.recuperation);
             Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Libre));
         }
 

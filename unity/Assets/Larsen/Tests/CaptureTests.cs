@@ -82,6 +82,15 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-speciale", "b-ultime", "c-pret" }));
         }
 
+        // La suite des coups : les trois coups de la suite, puis le coup de dash, puis la traînée du dash ; chacun reprend le
+        // héros que le précédent a laissé, et « a-coup-1 » note la scène du groupe.
+        [Test]
+        public void LeGroupeSuiteJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("suite").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-coup-1", "b-coup-2", "c-coup-3", "d-coup-de-dash", "e-trainee" }));
+        }
+
         // Les scénarios de la pause reprennent la pause que le premier a ouverte, avec ses préférences sans fichier : le
         // battement au sol s'y affiche ; la mesure commence dans « calibrage » et finit dans « mesure-refusee » ; la page des
         // commandes, laissée ouverte pour sa photo, se referme dans « quitter ».

@@ -20,9 +20,11 @@ namespace Larsen.Tests
     // `ReglagesDuButin`, `ReglagesDeLaRun`, `ReglagesDuMorceauEnSections`, `ReglagesDuBoss`). Chaque champ chiffré de la
     // classe y a sa ligne, aucune ligne ne parle d'un champ qui n'existe pas, et chaque valeur égale celle de l'asset.
     // Un tableau de nombres (`seuils`) a une ligne par case (`seuils[0]`, `seuils[1]`, …), et un `Vector2` deux
-    // lignes (`decalage.x`, `decalage.y`). La lecture du tableau, celle des champs chiffrés et la comparaison sont des
-    // fonctions pures, prouvées sur de petits textes et de petites classes où un champ manque, où une valeur diffère,
-    // où un champ est inconnu, où une case manque ou déborde : le contrôle sait échouer.
+    // lignes (`decalage.x`, `decalage.y`). Chaque coup de la suite de l'attaque du héros et son coup de dash ont une
+    // ligne par case (`suiteDeLAttaque[0].elan`, `coupDeDash.avancee`…) ; leur ligne d'impact a son tableau. La
+    // lecture du tableau, celle des champs chiffrés et la comparaison sont des fonctions pures, prouvées sur de petits
+    // textes et de petites classes où un champ manque, où une valeur diffère, où un champ est inconnu, où une case
+    // manque ou déborde : le contrôle sait échouer.
     public class ReglesDuHerosTests
     {
         const string TITRE_DE_LA_SECTION = "## Le héros";
@@ -50,15 +52,57 @@ namespace Larsen.Tests
 
             var asset = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE);
             Assert.That(asset, Is.Not.Null, "le réglage du héros n'est pas à " + HerosTests.CHEMIN_DU_REGLAGE);
-            var champs = typeof(ReglagesDuHeros)
-                .GetFields(BindingFlags.Public | BindingFlags.Instance)
-                .Where(f => f.FieldType == typeof(float) || f.FieldType == typeof(int))
-                .Select(f => (f.Name, Convert.ToSingle(f.GetValue(asset))))
-                .ToList();
+            var champs = LignesDuHeros(asset);
             Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
 
             var fautes = Fautes(tableau, champs);
             Assert.That(fautes, Is.Empty, "le tableau de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        // Les lignes que le tableau du héros doit avoir : chaque champ chiffré de `ReglagesDuHeros` (nombre réel ou entier),
+        // puis chaque case de chaque coup de la suite de l'attaque (`suiteDeLAttaque[0].elan`…) et du coup de dash
+        // (`coupDeDash.elan`…). La ligne d'impact de chaque coup n'y est pas : elle a son tableau, dans « Les impacts ».
+        public static List<(string champ, float valeur)> LignesDuHeros(ReglagesDuHeros asset)
+        {
+            var lignes = typeof(ReglagesDuHeros)
+                .GetFields(BindingFlags.Public | BindingFlags.Instance)
+                .Where(f => f.FieldType == typeof(float) || f.FieldType == typeof(int))
+                .Select(f => (f.Name, Convert.ToSingle(f.GetValue(asset))))
+                .ToList();
+            var suite = asset.suiteDeLAttaque ?? new CoupDeLaSuite[0];
+            for (int i = 0; i < suite.Length; i++)
+                foreach (var (champ, valeur) in ChampsChiffres(suite[i]))
+                    lignes.Add(("suiteDeLAttaque[" + i + "]." + champ, valeur));
+            foreach (var (champ, valeur) in ChampsChiffres(asset.coupDeDash))
+                lignes.Add(("coupDeDash." + champ, valeur));
+            return lignes;
+        }
+
+        // Le tableau du héros, comparé à une copie dont la suite est autre, est vu : un coup lu pour un autre, ou un coup
+        // que l'asset n'a pas, ne passent pas.
+        [Test]
+        public void UnTableauDuHerosLuPourUneAutreSuiteEstVu()
+        {
+            var tableau = Tableau(Section(File.ReadAllText(CheminDesRegles)));
+            var faux = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE));
+            try
+            {
+                Assert.That(Fautes(tableau, LignesDuHeros(faux)), Is.Empty, "la copie de l'asset ne passe pas le tableau : l'essai ne prouve rien");
+
+                var echange = (CoupDeLaSuite[])faux.suiteDeLAttaque.Clone();
+                (echange[0], echange[2]) = (echange[2], echange[0]);
+                faux.suiteDeLAttaque = echange;
+                Assert.That(Fautes(tableau, LignesDuHeros(faux)), Is.Not.Empty, "le troisième coup lu pour le premier passe le tableau : le contrôle ne distingue pas les coups");
+
+                var court = new CoupDeLaSuite[faux.suiteDeLAttaque.Length - 1];
+                Array.Copy(faux.suiteDeLAttaque, court, court.Length);
+                faux.suiteDeLAttaque = court;
+                Assert.That(Fautes(tableau, LignesDuHeros(faux)), Has.Some.StartWith("suiteDeLAttaque[2]"), "un tableau qui parle d'un coup que l'asset n'a pas passe : le contrôle ne le voit pas");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(faux);
+            }
         }
 
         const string TITRE_DES_ENNEMIS = "## Les ennemis";

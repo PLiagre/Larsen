@@ -95,7 +95,8 @@ namespace Larsen.Captures
             PoserLaPose(controle, effets);
 
             if (attaque.genre != null) throw new InvalidOperationException("l'attaque sans arme porte le genre « " + attaque.genre.Nom + " »");
-            if (Mathf.Abs(attaque.portee - r.porteeDuCoup) > TOLERANCE_M) throw new InvalidOperationException("l'attaque sans arme porte à " + attaque.portee + " m au lieu de " + r.porteeDuCoup);
+            float portee = AttaqueDuHeros.DeLaSuite(r, 0).portee;
+            if (Mathf.Abs(attaque.portee - portee) > TOLERANCE_M) throw new InvalidOperationException("l'attaque sans arme porte à " + attaque.portee + " m au lieu de " + portee + ", celle du premier coup de la suite");
             VerifierLaTrace(effets, r, attaque, "sans arme");
         }
 

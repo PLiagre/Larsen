@@ -641,8 +641,29 @@ ensemble.
   héros à l'écran.
 
 **Une action part à l'image où le bouton est pressé**, sans attendre la
-musique ni l'image suivante. Une pression refusée ne fait rien et n'est pas
-mise en attente.
+musique ni l'image suivante : rien n'est jamais retardé.
+
+**L'appui gardé.** Une pression d'attaque, de spéciale, de dash ou de parade
+que l'état du héros refuse est gardée `fenetreDeLAppuiGarde` (0,2 s, plafond
+`fenetreMaximaleDeLAppuiGarde`, 0,3 s), en secondes de l'image, arrêt sur image
+compris. Elle part à la première image où l'état la permet, à la fin du pas du
+héros ; au-delà de la fenêtre, elle est perdue.
+
+- Un seul appui est gardé, le dernier pressé : il remplace celui qui attendait.
+- Toute action qui part efface l'appui gardé, le dash et la parade compris : un
+  appui plus ancien ne part jamais après une pression plus récente. La chute,
+  la relance et les entrées coupées l'effacent aussi.
+- L'ultime non chargé n'est jamais gardé.
+- L'appui gardé est jugé sur le temps à l'instant où il a été pressé, pas à
+  celui où il part : il porte le bonus, la charge de l'ultime et le temps de la
+  parade ou du dash de sa pression. Pressé sur le temps et parti à côté, il
+  garde son bonus ; pressé à côté et parti sur le temps, il n'en gagne pas. Il
+  ne s'annonce qu'en partant.
+- Pressé pendant un dash, un dash est gardé et part à sa fin.
+- Sans visée à la souris, une attaque gardée s'aimante quand elle part.
+- **À revoir à la démo** : la fiche disait « un dash ou une parade qui part
+  efface l'appui gardé » ; toute action qui part l'efface, pour qu'une parade
+  gardée pendant un dash ne coupe pas l'attaque pressée juste après.
 
 **L'animation suit l'automate et ne retarde rien.** Le héros joue chaque geste
 sur son corps à squelette (« Les modèles », « Le héros sur son squelette ») :
@@ -653,23 +674,63 @@ n'importe quelle animation à l'image où ils sont pressés, et aucune animation
 ne fait attendre une action. Les durées, les portées, les dégâts et les
 fenêtres de coup sont ceux de l'automate, avec et sans animation.
 
-**La marche.** Le stick, borné à sa course, donne la vitesse de marche.
+**La course.** Le stick, borné à sa course, donne la vitesse de marche
+(`vitesseDeMarche`, 7,5 m/s). La vitesse monte en ligne droite jusqu'à celle du
+stick en `dureeDeLaMontee` (0,05 s), et retombe à zéro, stick lâché, en
+`dureeDeLArret` (0,04 s), toutes deux sous `dureeMaximaleDeLaMonteeEtDeLArret`
+(0,1 s). Le chemin d'un pas est l'aire exacte sous la vitesse : le même à toute
+cadence. Le héros marche libre et pendant la récupération de la parade ; toute
+autre action part d'une vitesse nulle.
 
-**L'attaque**
+**L'attaque est une suite de trois coups.** Sans genre d'arme (« L'arme portée
+change l'attaque »), chaque pression lance un coup de `suiteDeLAttaque`, chacun
+avec son élan, son coup, sa récupération, sa portée, son demi-angle, ses dégâts,
+son avancée et sa ligne d'impact :
 
-- Elle part quand le héros est libre, pendant la récupération, ou pendant le
-  dash, qu'elle coupe.
-- Elle passe par l'élan, puis le coup, puis la récupération, avant de rendre le
-  héros libre.
-- Le héros reste planté pendant l'élan et le coup.
-- Elle ne touche que pendant le coup, chaque cible une fois par attaque. La
-  zone touchée est une part de disque devant le héros (portée, demi-angle) : le
-  corps de la cible compte, et une cible collée au héros est toujours touchée.
-- Elle est refusée pendant l'élan et le coup, pendant la parade et pendant la
-  récupération de la parade.
+| coup | élan + coup + récupération | portée, demi-angle | dégâts | avancée | force |
+|---|---|---|---|---|---|
+| le premier | 0,06 + 0,08 + 0,18 s | 1,8 m, 60° | 15 points | 0,5 m | coup (repousse) |
+| le deuxième | 0,06 + 0,08 + 0,2 s | 1,8 m, 60° | 15 points | 0,5 m | coup (repousse) |
+| le troisième | 0,12 + 0,1 + 0,3 s | 1,8 m, 60° | 30 points | 0,9 m | coup fort (projette) |
+| le coup de dash | 0,04 + 0,08 + 0,2 s | 1,8 m, 60° | 20 points | 1,2 m | coup (repousse) |
+
+- **Quel coup part.** À la pression : pendant le dash, ou dans les
+  `fenetreDuCoupDeDash` (0,15 s) qui suivent sa fin, le coup de dash ; pendant la
+  récupération d'un coup de la suite, ou dans les `delaiDeLaSuite` (0,35 s) qui
+  suivent sa fin (naturelle, ou abrégée par le stick), le coup suivant ; après
+  le troisième, le premier ; sinon, le premier. Le coup de dash, un dash, une
+  parade, une spéciale ou un ultime ramènent la suite au premier coup.
+- **Les dégâts.** 15 + 15 + 30 = 60, la vie du pillard (`ReglagesDeLEnnemi.asset`) :
+  une suite entière hors du temps l'abat, deux coups non.
+- Elle part quand le héros est libre, pendant la récupération d'un coup, ou
+  pendant le dash, qu'elle coupe (le coup de dash).
+- Chaque coup passe par l'élan, puis le coup, puis la récupération, avant de
+  rendre le héros libre.
+- **L'avancée.** Pendant l'élan, le héros avance de l'avancée du coup, en ligne
+  droite dans la direction du coup ; il s'arrête contre le corps d'une cible et
+  contre les bords. Aucune avancée ne dépasse `avanceeMaximale` (1,5 m). Pendant
+  le coup, il est planté.
+- Chaque coup ne touche que pendant son coup, chaque cible une fois. La zone
+  touchée est une part de disque devant le héros (portée, demi-angle) : le corps
+  de la cible compte, et une cible collée au héros est toujours touchée.
+- Elle est refusée (et gardée) pendant l'élan et le coup, pendant la parade et
+  pendant la récupération de la parade.
 - Un mouvement du stick pendant la récupération rend la main aussitôt.
 - Sa direction : la visée de la souris, sinon le stick, sinon le regard du
   héros.
+- **L'aimantation.** Sans visée à la souris, le coup tourne vers la cible
+  touchable la plus proche à moins de `porteeDeLAimantation` (3,5 m) et à moins
+  de `demiAngleDuConeDAimantation` (35°) de l'axe du stick (ou du regard), de
+  `angleDAimantation` au plus (35°, plafond `angleMaximalDAimantation`, 45°). Hors
+  du cône, rien ne tourne ; l'aimantation ne déplace jamais le héros, qui
+  n'avance que de l'avancée du coup.
+- Tous ces chiffres sont des points de départ, à régler au banc. Les trois coups
+  et le coup de dash jouent encore le geste d'attaque du corps d'essai, chacun à
+  ses durées : leurs animations propres arrivent avec les corps.
+- **À revoir à la démo** : les lignes d'impact des coups 2 et 3 et du coup de
+  dash (« Les impacts ») ; la suite qui repart du premier coup après une
+  spéciale ou un ultime ; la spéciale (25 points), plus faible que le troisième
+  coup (30 points).
 
 **L'arme portée change l'attaque.** Le genre de l'arme que le héros porte
 (« Le butin », « Les genres d'arme ») donne l'élan, le coup, la récupération,
@@ -677,16 +738,19 @@ la portée, le demi-angle et les dégâts de l'attaque, et dit si elle enchaîne
 **Cette règle est gelée hors du build** : elle reste dans le code, avec ses
 tests, mais le fichier d'objets du jeu ne déclare aucun genre et aucun objet n'en
 nomme. Dans le jeu, les cinq armes frappent donc comme le héros sans arme, avec
-l'attaque de `ReglagesDuHeros.asset` : un élan de 0,08 s, un coup de 0,10 s, une
-récupération de 0,22 s, 1,8 m de portée, 60° de part et d'autre, 10 points, et
-elle enchaîne. Les genres ci-dessous sont ceux du fichier d'objets à genres,
-gardé hors du build (`ObjetsAGenres.txt`), sur lequel ses tests se jouent :
+la suite de trois coups et le coup de dash de `ReglagesDuHeros.asset` (« L'attaque
+est une suite de trois coups »). Les genres ci-dessous sont ceux du fichier
+d'objets à genres, gardé hors du build (`ObjetsAGenres.txt`), sur lequel ses
+tests se jouent :
 
 - **Sans arme, ou avec une arme qui ne nomme aucun genre** (dans le jeu, les
   cinq : la masse de ferraille, le pic à ressort, la lance à bobine, la faux à
-  câble et la hache du grand ampli), l'attaque garde les chiffres de
-  `ReglagesDuHeros.asset`, sans rien changer : c'est la taille, un coup par
-  temps, qui enchaîne.
+  câble et la hache du grand ampli), l'attaque est la suite de
+  `ReglagesDuHeros.asset`, sans rien changer : c'est la taille, qui enchaîne ;
+  pressée à chaque temps, elle porte un coup par temps.
+- **Un genre garde un seul coup** : chaque pression rejoue le coup du genre,
+  sans avancée, même pendant le dash (il n'a pas de coup de dash), avec la ligne
+  d'impact du premier coup de la suite.
 - **L'estoc** (la lance à bobine, le pic à ressort) pique : un coup court,
   étroit et long, 0,04 + 0,06 + 0,09 s, 3 m, 12° de part et d'autre, 6 points.
   Il enchaîne : deux coups par temps.
@@ -713,7 +777,7 @@ gardé hors du build (`ObjetsAGenres.txt`), sur lequel ses tests se jouent :
 - **Ce que le propriétaire essaie manette en main**, dans le build figé (une
   sensation ne se prouve pas par une commande) : prendre les portes « arme »,
   nettoyer une salle avec chacune des armes, et dire si l'attaque est la même
-  quelle que soit l'arme, un éventail court, un coup par temps, et si l'effet
+  quelle que soit l'arme, la suite de trois coups, et si l'effet
   de l'arme (les dégâts, le dash, l'ultime) se sent sans que l'attaque change.
   Les genres (l'estoc en croches, la masse un temps sur deux) ne se jouent pas
   dans ce build ; le scénario de capture « armes » les montre, relié au fichier
@@ -721,15 +785,22 @@ gardé hors du build (`ObjetsAGenres.txt`), sur lequel ses tests se jouent :
 
 **Le dash**
 
-- Il part de tout état sauf d'un dash : il est refusé pendant un dash. Il n'y a
-  pas de recharge.
+- Il s'enchaîne sur lui-même : pressé à la fin d'un dash, le suivant repart
+  aussitôt.
+- Il part de tout état sauf d'un dash : il est refusé pendant un dash, et alors
+  gardé (« L'appui gardé ») : il part à la fin du dash. Il n'y a pas de
+  recharge.
+- **Sa traînée** est un effet du héros (« Les effets du héros sont plafonnés ») :
+  une bande plate de `largeurDeLaTraineeDuDash` (0,6 m), du point d'où le dash est
+  parti jusqu'au héros, puis jusqu'où le dash s'est arrêté, même coupé. Pleine
+  pendant le dash, elle s'éteint en `dureeDeLaTraineeDuDash` (0,2 s).
 - Il coupe toute attaque à toutes ses phases : l'attaque, la spéciale et
   l'ultime, élan et coup compris. Le coup coupé ne touche plus personne. Il
   coupe aussi la parade et sa récupération.
 - Sa direction se fige à la pression : le stick, sinon le regard.
-- Il parcourt sa distance en sa durée : `distanceDuDash` plus l'effet de dash
-  porté (« Ce que le héros porte »), figée à la pression, dans la même
-  `dureeDuDash`.
+- Il parcourt sa distance en sa durée : `distanceDuDash` (3,6 m) plus l'effet de
+  dash porté (« Ce que le héros porte »), figée à la pression, dans la même
+  `dureeDuDash` (0,14 s).
 - Pendant le dash seulement, le héros traverse les corps des cibles (le
   mannequin, l'ennemi), jamais les bords de l'arène.
 
@@ -739,7 +810,7 @@ gardé hors du build (`ObjetsAGenres.txt`), sur lequel ses tests se jouent :
   toutes ses phases : l'attaque, la spéciale et l'ultime, élan et coup compris.
   Le coup coupé ne touche plus personne.
 - Elle est refusée pendant un dash, pendant la parade et pendant sa
-  récupération.
+  récupération ; refusée, elle est gardée (« L'appui gardé »).
 - Le héros reste planté et bloque pendant la durée de la parade. Vient ensuite
   la récupération de la parade : le héros y marche mais ne bloque plus, et
   l'attaque comme une nouvelle parade attendent sa fin. Un mouvement ne l'abrège
@@ -753,21 +824,24 @@ gardé hors du build (`ObjetsAGenres.txt`), sur lequel ses tests se jouent :
 
 **Les cinq actions.** L'attaque, le dash, la parade, la spéciale et l'ultime.
 Ce tableau dit, pour chaque état du héros, celles qui partent ; les autres sont
-refusées, ne font rien et ne sont pas mises en attente. Il vaut pour les trois
-armes ; seule la récupération de l'attaque change avec elle. `CinqActionsTests`
-le garde, case par case, pour chaque arme.
+refusées et ne font rien sur l'instant : refusées par l'état, elles sont gardées
+(« L'appui gardé ») et partent à la première image où la ligne de l'état suivant
+dit « oui », dans la fenêtre. Il vaut pour les trois armes ; seule la
+récupération de l'attaque change avec elle. Les trois coups de la suite et le
+coup de dash suivent les lignes de l'attaque. `CinqActionsTests` le garde, case
+par case, pour chaque arme.
 
 | état du héros | attaque | spéciale | dash | parade | ultime (chargé) |
 |---|---|---|---|---|---|
 | libre | oui | oui | oui | oui | oui |
-| élan ou coup de l'attaque | non | non | oui, la coupe | oui, la coupe | oui, la coupe |
-| récupération de l'attaque (taille ou estoc) | oui | oui | oui | oui | oui |
-| récupération de la masse | non | non | oui, la coupe | oui, la coupe | oui, la coupe |
-| dash | oui, le coupe | oui, le coupe | non | non | oui, le coupe |
-| parade, ou sa récupération | non | non | oui, la coupe | non | oui, la coupe |
-| élan ou coup de la spéciale | non | non | oui, la coupe | oui, la coupe | oui, la coupe |
-| récupération de la spéciale | oui | non | oui | oui | oui |
-| élan ou coup de l'ultime | non | non | oui, le coupe | oui, le coupe | non |
+| élan ou coup de l'attaque | non, gardée | non, gardée | oui, la coupe | oui, la coupe | oui, la coupe |
+| récupération de l'attaque (taille ou estoc) | oui : sans genre, le coup suivant de la suite | oui | oui | oui | oui |
+| récupération de la masse | non, gardée | non, gardée | oui, la coupe | oui, la coupe | oui, la coupe |
+| dash | oui, le coupe : coup de dash | oui, le coupe | non, gardé | non, gardée | oui, le coupe |
+| parade, ou sa récupération | non, gardée | non, gardée | oui, la coupe | non, gardée | oui, la coupe |
+| élan ou coup de la spéciale | non, gardée | non, gardée | oui, la coupe | oui, la coupe | oui, la coupe |
+| récupération de la spéciale | oui | non, gardée | oui | oui | oui |
+| élan ou coup de l'ultime | non, gardée | non, gardée | oui, le coupe | oui, le coupe | non : il s'est vidé |
 | récupération de l'ultime | oui | oui | oui | oui | non : il s'est vidé |
 
 Un coup coupé ne touche plus personne.
@@ -826,24 +900,25 @@ froides, jamais celle du danger. Sa toile est fabriquée au démarrage.
 calcule de son équipement, chacun borné par son plafond du fichier des objets
 (« Le butin », « Les effets ») :
 
-- `degats` s'ajoute aux dégâts du coup de l'attaque, ceux de l'arme portée
-  (« L'arme portée change l'attaque »), avant le bonus du temps : avec +3
-  points, le coup sans arme vaut 13 hors du temps et 19,5 sur le temps ; dans le
-  jeu, la masse de ferraille, qui ne nomme aucun genre, vaut 10 + 2 = 12, la
-  lance à bobine 10 + 4 = 14 et la hache du grand ampli, légendaire, 10 + 5 = 15 ;
+- `degats` s'ajoute aux dégâts de chaque coup de l'attaque (chaque coup de la
+  suite et le coup de dash, ou le coup de l'arme portée, « L'arme portée change
+  l'attaque »), avant le bonus du temps : avec +3 points, le premier coup sans
+  arme vaut 18 hors du temps et 27 sur le temps ; dans le jeu, au premier coup,
+  la masse de ferraille, qui ne nomme aucun genre, vaut 15 + 2 = 17, la lance à
+  bobine 15 + 4 = 19 et la hache du grand ampli, légendaire, 15 + 5 = 20 ;
   avec le fichier à genres, la masse vaut 22 + 4 = 26, et 39 sur le temps, et la
   lance à bobine 6 + 2 = 8, et 12 sur le temps. La spéciale et l'ultime ne
   changent pas ;
 - `dash` s'ajoute à la distance du dash, parcourue dans la même durée : avec
-  +1 m, 5,5 m en 0,18 s ; avec le harnois des tempêtes, légendaire, +1,5 m, 6 m
-  (4,5 + 1,5) ;
+  +1 m, 4,6 m en 0,14 s ; avec le harnois des tempêtes, légendaire, +1,5 m,
+  5,1 m (3,6 + 1,5) ;
 - `ultime` retire des crans à la charge qu'il faut : avec −2 crans, l'ultime
   part à 6 et la jauge montre 6 crans ; avec l'œil du haut-parleur, légendaire,
   −3 crans, il part à 5 (8 − 3).
 
 Les plafonds : +5 points, +1,5 m, −3 crans ; trois objets de +3 points font un
-coup de 15, pas de 19, et la hache (+5) avec le croc de fonte (+2) font 15, pas
-17. Un légendaire porte à lui seul le plafond de son effet. Le hors-temps n'est
+premier coup de 20, pas de 24, et la hache (+5) avec le croc de fonte (+2) font
+20, pas 22. Un légendaire porte à lui seul le plafond de son effet. Le hors-temps n'est
 jamais puni : un effet s'ajoute pareil sur le temps, hors du temps et sans
 morceau. Un objet équipé compte dès le geste suivant. Le genre de l'arme portée
 change l'attaque (« L'arme portée change l'attaque ») ; avec le fichier à
@@ -854,9 +929,10 @@ genres, masse de ferraille, peau à clous et croc de fonte font un coup de
 **Les effets du héros sont plafonnés.**
 
 - **La trace du coup** est la part de disque que l'attaque va toucher, devant
-  le héros, à la portée et au demi-angle de l'arme figée à la pression (« L'arme
-  portée change l'attaque ») : un éventail court sans arme et avec chacune des
-  cinq armes du jeu (1,8 m, 60°) ; avec le fichier à genres, un trait fin et
+  le héros, à la portée et au demi-angle du coup figé à la pression (« L'arme
+  portée change l'attaque ») : un éventail court pour chaque coup de la suite et
+  le coup de dash, sans arme et avec chacune des cinq armes du jeu (1,8 m, 60°) ;
+  avec le fichier à genres, un trait fin et
   long à l'estoc (3 m, 12°), un large éventail à la masse (2,2 m, 80°).
   Elle s'ouvre pendant l'élan, du héros jusqu'à la portée, reste entière pendant
   le coup, et s'éteint à la récupération ou quand le coup est coupé (le dash, la
@@ -867,6 +943,8 @@ genres, masse de ferraille, peau à clous et croc de fonte font un coup de
   anneau large de `epaisseurDeLOnde`, qui grandit pendant l'élan jusqu'au
   rayon de l'ultime et y reste pendant le coup. Un anneau, pas un disque
   plein : il se voit de loin sans couvrir le sol.
+- La traînée du dash (« Le dash ») se dessine comme eux, à la même hauteur, de la
+  même matière et de la même couleur, sous le même plafond d'opacité.
 - **En taille** : aucun effet ne se dessine au-delà de
   `tailleMaximaleDesEffets`, quelle que soit la portée du coup.
 - **En opacité** : aucun effet n'est plus opaque que
@@ -922,8 +1000,10 @@ les distances, ni le moment où une action part.
 
 **Un coup porté**
 
-- Chaque coup a son poids : l'attaque claque court, la spéciale pèse, l'ultime
-  secoue tout. Chacun rend la ligne d'impact de son tableau (« Les impacts »).
+- Chaque coup a son poids : les deux premiers coups de la suite claquent court,
+  le troisième et la spéciale pèsent, l'ultime secoue tout. Chacun rend la ligne
+  d'impact de son tableau (« Les impacts ») : un coup de la suite ou le coup de
+  dash, celle du coup figé à sa pression.
 - Il arrête l'image : le temps du héros ne passe plus. Deux coups de suite ne
   s'additionnent pas, et une pression acceptée lève l'arrêt : aucun impact ne
   freine une action.
@@ -952,8 +1032,9 @@ chaque son de coup passe au-dessus de la musique (« Le mixage »).
 
 Chaque ligne dit aussi sa force (`force`), que le coup porte jusqu'à l'ennemi
 qu'il touche, avec son sens : au sol, du héros vers l'ennemi, à l'image du
-coup. L'attaque est un coup (`Coup`) ; la spéciale et l'ultime sont des coups
-forts (`CoupFort`). Ce que chaque ennemi en fait est à « Les ennemis ». Les
+coup. Les deux premiers coups de la suite et le coup de dash sont des coups
+(`Coup`, ils repoussent) ; le troisième coup, la spéciale et l'ultime sont des
+coups forts (`CoupFort`, ils projettent). Ce que chaque ennemi en fait est à « Les ennemis ». Les
 coups que le héros ne porte pas se déclarent sans force (« aucune ») : le coup
 renvoyé étourdit l'ennemi, comme il l'a toujours fait (« La défense »). Le
 tempo ne change pas la force : un coup hors du temps porte la même qu'un coup
@@ -961,7 +1042,10 @@ sur le temps.
 
 | coup | arrêt sur image | secousse | éclat | son | force |
 |---|---|---|---|---|---|
-| l'attaque (`impactDeLAttaque`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1 | coup |
+| le premier coup de la suite (`suiteDeLAttaque[0].impact`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1 | coup |
+| le deuxième coup (`suiteDeLAttaque[1].impact`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1,08 | coup |
+| le troisième coup (`suiteDeLAttaque[2].impact`) | 0,08 s | 0,16 m en 0,18 s | 0,9 m, 0,14 s, sur la cible | `impact`, volume 1, hauteur 0,85 | coup fort |
+| le coup de dash (`coupDeDash.impact`) | 0,06 s | 0,1 m en 0,14 s | 0,7 m, 0,12 s, sur la cible | `impact`, volume 0,9, hauteur 0,95 | coup |
 | la spéciale (`impactDeLaSpeciale`) | 0,09 s | 0,18 m en 0,2 s | 0,9 m, 0,16 s, sur la cible | `impact`, volume 1, hauteur 0,85 | coup fort |
 | l'ultime (`impactDeLUltime`) | 0,12 s | 0,3 m en 0,3 s | 1,2 m, 0,2 s, sur la cible | `impact`, volume 1, hauteur 0,7 | coup fort |
 | le coup bloqué (`impactDuCoupBloque`) | 0,03 s | 0,05 m en 0,1 s | 0,4 m, 0,1 s, sur le héros | `parade`, volume 0,8, hauteur 1 | aucune |
@@ -971,15 +1055,23 @@ sur le temps.
 **Ce que le propriétaire essaie manette en main**, d'un trait, dans le build
 figé, cinq minutes (une sensation ne se prouve pas par une commande) :
 
-- courir en cercle et lâcher le stick : le héros s'arrête net ;
-- enchaîner les coups, puis dasher au milieu de chacun : l'attaque, la
-  spéciale et l'ultime, à leur élan comme à leur coup ;
+- courir en cercle, lâcher le stick et repartir : le héros part et s'arrête net,
+  sans glisser ;
+- devant le mannequin, presser l'attaque trois fois : trois coups différents,
+  le héros avance à chacun, le troisième projette ;
+- marteler l'attaque sans compter : aucun appui ne se perd, la suite tourne ;
+- enchaîner les trois coups, puis dasher au milieu du troisième : il est coupé
+  net ; dasher aussi au milieu de la spéciale et de l'ultime, à leur élan comme
+  à leur coup ;
+- dasher vers un pillard qui arme son coup et presser l'attaque en arrivant :
+  un coup de dash, qui glisse jusqu'à lui, la traînée du dash sous sa zone ;
+- viser un peu à côté d'un pillard : le coup tourne vers lui ;
 - parer en plein élan d'un coup ;
 - charger l'ultime sur le temps, le lancer, et en sortir d'un dash au milieu
   de son élan : le héros part tout de suite, l'onde s'éteint, l'ultime est
   dépensé ;
-- frapper le mannequin jusqu'à ne plus y penser : l'attaque claque court, la
-  spéciale pèse, l'ultime secoue tout ;
+- frapper le mannequin jusqu'à ne plus y penser : les premiers coups claquent
+  court, le troisième et la spéciale pèsent, l'ultime secoue tout ;
 - entrer dans le cercle et nettoyer la première salle en bloquant, en
   renvoyant et en encaissant : le coup bloqué, le coup renvoyé et le coup
   reçu ne se confondent ni à l'œil ni à l'oreille.
@@ -993,9 +1085,10 @@ squelette »).
 **Le mannequin** encaisse sans riposter. Au-dessus de lui est écrit son nom
 (« Mannequin : frappez-le pour essayer vos gestes ») avant le premier coup et
 après la relance. Au premier coup, ce nom devient le nombre de coups reçus, ce
-qu'a valu le dernier et si ce coup était sur le temps (« 1 coup · dernier : 10,
-hors du temps », « 2 coups · dernier : 15, sur le temps ») ; quand aucun morceau
-ne juge le coup, la trace n'en dit rien de plus (« 1 coup · dernier : 10 »). La
+qu'a valu le dernier et si ce coup était sur le temps (« 1 coup · dernier : 15,
+hors du temps », puis le deuxième coup de la suite, « 2 coups · dernier : 22, sur
+le temps ») ; quand aucun morceau ne juge le coup, la trace n'en dit rien de plus
+(« 1 coup · dernier : 15 »). La
 relance remet les compteurs à zéro et réécrit le nom. Le texte est fabriqué au
 démarrage du jeu, jamais dans la scène en édition.
 
@@ -1018,9 +1111,9 @@ même là où le panneau entier se trouvait, au lieu d'être chassé sur la lign
 « Vie ». Il peut toucher un rectangle, jamais le couper, et il ne sort pas de
 l'écran ; le nom entier comme la trace la plus longue se lisent donc en entier,
 où que le héros se place. La trace et la jauge de l'ultime lisent le même
-jugement, celui de la pression du coup : une trace « sur le temps » (à 15 points
-avec les réglages livrés) charge l'ultime d'un cran, une trace « hors du temps »
-(10 points) ne le charge pas.
+jugement, celui de la pression du coup : une trace « sur le temps » (à 22 points
+au premier coup, avec les réglages livrés) charge l'ultime d'un cran, une trace
+« hors du temps » (15 points) ne le charge pas.
 
 ### Les réglages du héros
 
@@ -1029,13 +1122,47 @@ un test garde ce tableau égal à l'asset.
 
 | réglage | champ | valeur |
 |---|---|---|
-| vitesse de marche | `vitesseDeMarche` | 7 m/s |
-| durée de l'élan | `dureeDeLElan` | 0,08 s |
-| durée du coup | `dureeDuCoup` | 0,1 s |
-| durée de la récupération | `dureeDeLaRecuperation` | 0,22 s |
-| portée du coup | `porteeDuCoup` | 1,8 m |
-| demi-angle du coup | `demiAngleDuCoup` | 60 ° |
-| dégâts du coup | `degatsDuCoup` | 10 points |
+| vitesse de marche | `vitesseDeMarche` | 7,5 m/s |
+| durée de la montée de la course | `dureeDeLaMontee` | 0,05 s, de l'arrêt à la pleine vitesse |
+| durée de l'arrêt de la course | `dureeDeLArret` | 0,04 s, de la pleine vitesse à l'arrêt |
+| durée maximale de la montée et de l'arrêt | `dureeMaximaleDeLaMonteeEtDeLArret` | 0,1 s, plafond de la montée et de l'arrêt |
+| durée de l'élan du premier coup de la suite | `suiteDeLAttaque[0].elan` | 0,06 s |
+| fenêtre où touche le premier coup de la suite | `suiteDeLAttaque[0].coup` | 0,08 s |
+| durée de la récupération du premier coup de la suite | `suiteDeLAttaque[0].recuperation` | 0,18 s |
+| portée du premier coup de la suite | `suiteDeLAttaque[0].portee` | 1,8 m |
+| demi-angle du premier coup de la suite | `suiteDeLAttaque[0].demiAngle` | 60 ° |
+| dégâts du premier coup de la suite | `suiteDeLAttaque[0].degats` | 15 points |
+| avancée du premier coup de la suite | `suiteDeLAttaque[0].avancee` | 0,5 m |
+| durée de l'élan du deuxième coup de la suite | `suiteDeLAttaque[1].elan` | 0,06 s |
+| fenêtre où touche le deuxième coup de la suite | `suiteDeLAttaque[1].coup` | 0,08 s |
+| durée de la récupération du deuxième coup de la suite | `suiteDeLAttaque[1].recuperation` | 0,2 s |
+| portée du deuxième coup de la suite | `suiteDeLAttaque[1].portee` | 1,8 m |
+| demi-angle du deuxième coup de la suite | `suiteDeLAttaque[1].demiAngle` | 60 ° |
+| dégâts du deuxième coup de la suite | `suiteDeLAttaque[1].degats` | 15 points |
+| avancée du deuxième coup de la suite | `suiteDeLAttaque[1].avancee` | 0,5 m |
+| durée de l'élan du troisième coup de la suite | `suiteDeLAttaque[2].elan` | 0,12 s |
+| fenêtre où touche le troisième coup de la suite | `suiteDeLAttaque[2].coup` | 0,1 s |
+| durée de la récupération du troisième coup de la suite | `suiteDeLAttaque[2].recuperation` | 0,3 s |
+| portée du troisième coup de la suite | `suiteDeLAttaque[2].portee` | 1,8 m |
+| demi-angle du troisième coup de la suite | `suiteDeLAttaque[2].demiAngle` | 60 ° |
+| dégâts du troisième coup de la suite | `suiteDeLAttaque[2].degats` | 30 points |
+| avancée du troisième coup de la suite | `suiteDeLAttaque[2].avancee` | 0,9 m |
+| délai de la suite | `delaiDeLaSuite` | 0,35 s après la récupération d'un coup, pour lancer le suivant |
+| durée de l'élan du coup de dash | `coupDeDash.elan` | 0,04 s |
+| fenêtre où touche le coup de dash | `coupDeDash.coup` | 0,08 s |
+| durée de la récupération du coup de dash | `coupDeDash.recuperation` | 0,2 s |
+| portée du coup de dash | `coupDeDash.portee` | 1,8 m |
+| demi-angle du coup de dash | `coupDeDash.demiAngle` | 60 ° |
+| dégâts du coup de dash | `coupDeDash.degats` | 20 points |
+| avancée du coup de dash | `coupDeDash.avancee` | 1,2 m |
+| fenêtre du coup de dash | `fenetreDuCoupDeDash` | 0,15 s après la fin du dash |
+| avancée maximale d'un coup | `avanceeMaximale` | 1,5 m, plafond de l'avancée de chaque coup |
+| fenêtre de l'appui gardé | `fenetreDeLAppuiGarde` | 0,2 s réelles |
+| fenêtre maximale de l'appui gardé | `fenetreMaximaleDeLAppuiGarde` | 0,3 s, plafond de la fenêtre |
+| portée de l'aimantation | `porteeDeLAimantation` | 3,5 m |
+| demi-angle du cône d'aimantation | `demiAngleDuConeDAimantation` | 35 ° |
+| angle d'aimantation | `angleDAimantation` | 35 ° |
+| angle maximal d'aimantation | `angleMaximalDAimantation` | 45 °, plafond de l'angle |
 | durée de l'élan de la spéciale | `dureeDeLElanDeLaSpeciale` | 0,25 s |
 | durée du coup de la spéciale | `dureeDuCoupDeLaSpeciale` | 0,12 s |
 | durée de la récupération de la spéciale | `dureeDeLaRecuperationDeLaSpeciale` | 0,35 s |
@@ -1054,8 +1181,10 @@ un test garde ce tableau égal à l'asset.
 | hauteur des effets | `hauteurDesEffets` | 0,012 m au-dessus des pieds |
 | segments des effets | `segmentsDesEffets` | 64 |
 | épaisseur de l'onde de l'ultime | `epaisseurDeLOnde` | 0,7 m |
-| durée du dash | `dureeDuDash` | 0,18 s |
-| distance du dash | `distanceDuDash` | 4,5 m |
+| durée du dash | `dureeDuDash` | 0,14 s |
+| distance du dash | `distanceDuDash` | 3,6 m |
+| durée de la traînée du dash | `dureeDeLaTraineeDuDash` | 0,2 s après la fin du dash |
+| largeur de la traînée du dash | `largeurDeLaTraineeDuDash` | 0,6 m |
 | durée de la parade | `dureeDeLaParade` | 0,4 s |
 | durée de la récupération de la parade | `dureeDeLaRecuperationDeLaParade` | 0,25 s |
 | points de vie | `pointsDeVie` | 5 points |
@@ -1533,8 +1662,9 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   - `MannequinTests` : le mannequin porte son nom avant le premier coup ; un
     vrai coup hors du temps puis un sur le temps lui font écrire le nombre de
     coups, les dégâts du dernier et « hors du temps » puis « sur le temps »,
-    d'après les réglages (« 1 coup · dernier : 10, hors du temps » puis
-    « 2 coups · dernier : 15, sur le temps » avec les réglages livrés) ; sans
+    d'après le coup de la suite parti (« 1 coup · dernier : 15, hors du temps »
+    puis, le deuxième coup, « 2 coups · dernier : 22, sur le temps » avec les
+    réglages livrés) ; sans
     morceau, la trace ne dit ni l'un ni l'autre ; la relance remet les compteurs
     à zéro et le nom ; sa toile est sous la pause, sans entrée, sans parent, et
     jamais fabriquée dans la scène en édition ; le héros marche pour de vrai de sa
@@ -1552,9 +1682,11 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     panneau entier se trouvait, hors du rappel et de tout autre rectangle ; un texte
     posé sous le panneau, hors de l'écran ou vide est vu fautif ; vingt vraies attaques d'un vrai héros,
     pressées de 25 ms en 25 ms sur un temps (120 battements par minute, demi-fenêtre
-    de 90 ms), donnent 7 traces « sur le temps » à 15 points et 13 « hors du temps »
-    à 10 points, et la charge de l'ultime gagne un cran par trace « sur le temps »
-    et aucun sinon ; le test échoue si toutes les traces disent la même chose ;
+    de 90 ms), qui enchaînent les trois coups de la suite, donnent 7 traces « sur le
+    temps » aux dégâts du coup parti plus le bonus et 13 « hors du temps » aux dégâts
+    du coup, et la charge de l'ultime gagne un cran par trace « sur le temps » et
+    aucun sinon ; le test échoue si toutes les traces disent la même chose, ou si
+    les vingt coups ne passent pas par chacun des trois ;
   - `AnneauDuTempsTests` : battement caché (le départ), aucun rendu n'est allumé
     sur 600 temps sans geste, et le même contrôle sur un battement affiché les voit
     allumés (il sait échouer) ; vingt gestes hors du temps ne montrent rien ;
@@ -6500,7 +6632,7 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
 - La capture `-larsenScenario mannequin`, regardée à l'œil : le héros placé là où
   le texte du mannequin, au point du monde, passerait sous le panneau des commandes,
   le nom « Mannequin : frappez-le pour essayer vos gestes » entier à côté du panneau ;
-  puis le coup hors du temps, « 1 coup · dernier : 10, hors du temps » entier au-dessus
+  puis le coup hors du temps, « 1 coup · dernier : 15, hors du temps » entier au-dessus
   du mannequin ; puis la salle lancée, le panneau replié sur son rappel, le héros au
   même endroit : le nom reste à son point, au-dessus du mannequin, et ne monte pas sur
   la ligne « Vie ». Chaque scénario échoue si le rectangle du texte sort de la photo ou
@@ -6513,7 +6645,7 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
   porte son nom, le panneau réduit à ses lignes de commandes et arrêté sous les trois
   cases de l'équipement, « Vie » et les cinq carrés lisibles, la rangée
   fixe du combo à « Combo 0 » sans marque allumée ; puis le héros qui a frappé le
-  mannequin d'un coup hors du temps, « 1 coup · dernier : 10, hors du temps » écrit au-dessus de lui ;
+  mannequin d'un coup hors du temps, « 1 coup · dernier : 15, hors du temps » écrit au-dessus de lui ;
   puis la salle lancée, un ennemi à
   portée qui annonce son coup sur le héros, le panneau réduit à son rappel de la pause, le
   bandeau qui dit « Salle 1 sur 12 · vague 1 dans N temps », combo affiché (le nombre flottant et la rangée
@@ -7112,7 +7244,7 @@ La capture `-larsenScenario salle` joue la salle du jeu seule, la run débranch�
 de la salle, du bandeau et du panneau. Regardée à l'œil : l'arène entière au
 départ (le cercle, les quatre entrées, les deux portes fermées, le mannequin qui
 porte son nom, aucun ennemi, le bandeau caché) ; avec la caméra de jeu, le
-mannequin après un vrai coup hors du temps, « 1 coup · dernier : 10, hors du
+mannequin après un vrai coup hors du temps, « 1 coup · dernier : 15, hors du
 temps » écrit en entier au-dessus de lui, hors de l'interface ;
 depuis le cercle, au milieu du premier temps du compte (le bandeau dit
 « Vague 1 dans 8 temps », les deux entrées de
@@ -8490,14 +8622,16 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   équipement.
 - `EffetsDuButinTests` (des objets d'essai ajoutés au texte du fichier du jeu,
   dont ils gardent les emplacements et les plafonds) :
-  - rouge d'abord, sans objet : le coup vaut 10 (15 sur le temps), le dash
-    4,5 m, l'ultime demande 8 crans, la spéciale et l'ultime leurs dégâts ; de
+  - chaque coup comparé est un premier coup de la suite : le héros laisse passer
+    le délai de la suite, et la fenêtre du coup de dash après un dash ;
+  - rouge d'abord, sans objet : le coup vaut 15 (22,5 sur le temps), le dash
+    3,6 m, l'ultime demande 8 crans, la spéciale et l'ultime leurs dégâts ; de
     même sans équipement relié ;
-  - +3 points : le mannequin encaisse 13 hors du temps et écrit « 1 coup ·
-    dernier : 13, hors du temps », puis 19,5 sur le temps ; la spéciale et
+  - +3 points : le mannequin encaisse 18 hors du temps et écrit « 1 coup ·
+    dernier : 18, hors du temps », puis 27 sur le temps ; la spéciale et
     l'ultime ne changent pas ; l'effet ajoute autant hors du temps que sans
     morceau ;
-  - +1 m : 5,5 m en 0,18 s, sur l'automate seul et sur le héros en scène ; un
+  - +1 m : 4,6 m en 0,14 s, sur l'automate seul et sur le héros en scène ; un
     effet changé pendant le dash ne l'allonge pas ;
   - −2 crans : l'ultime est refusé à 5, part à 6, et la charge ne dépasse pas
     6 ; 6 crans restent 6 l'objet retiré, et l'ultime attend 8 ; 7 crans sans
@@ -8506,14 +8640,14 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     allument un à un avant « prêt » ; l'objet retiré, 8 crans dont les 6 acquis
     allumés ; « prêt » suit le dernier cran montré, dans la place de la jauge ;
   - les plafonds : le fichier du jeu porte 5, 1,5 et 3 ; trois objets de +9
-    points font un coup de 15, +2,5 m un dash de 6 m, −5 crans en laissent 5 ;
-    le plafond des dégâts relevé à 20 donne 19, que le contrôle voit fautif ;
-    sa ligne retirée fait refuser le fichier, et le coup reste 10 ;
+    points font un coup de 20, +2,5 m un dash de 5,1 m, −5 crans en laissent 5 ;
+    le plafond des dégâts relevé à 20 donne 24, que le contrôle voit fautif ;
+    sa ligne retirée fait refuser le fichier, et le coup reste 15 ;
   - les légendaires du jeu, sur les objets du fichier, rouge d'abord : la hache
-    du grand ampli fait un coup de 15 (10 sans objet), le harnois des tempêtes
-    un dash de 6 m (4,5 sans objet), l'œil du haut-parleur fait partir l'ultime
+    du grand ampli fait un coup de 20 (15 sans objet), le harnois des tempêtes
+    un dash de 5,1 m (3,6 sans objet), l'œil du haut-parleur fait partir l'ultime
     à 5 crans, refusé à 4 ; la hache et le croc de fonte, 7 points bruts, font
-    15 et pas 17.
+    20 et pas 22.
 - `ArmesDuHerosTests` (l'arme portée change l'attaque, « Le héros ») ; la règle
   est gelée hors du build, et ces tests, comme ceux qui suivent jusqu'à
   `CouleurDuDangerTests`, prennent leurs armes dans le fichier d'objets à genres,

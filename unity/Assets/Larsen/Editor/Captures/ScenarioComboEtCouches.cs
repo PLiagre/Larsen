@@ -98,7 +98,9 @@ namespace Larsen.Captures
                     source.TempsDsp = horloge.Depart + (PREMIER_TEMPS + i) * dureeDUnTemps;
                     surLeTemps = false;
                     int pas = 0;
-                    while (!controle.Commander(ActionDuHeros.Attaque, vers))
+                    // Une pression refusée est gardée et part dans un pas du héros : l'attaque est partie dès que son numéro change.
+                    int numero = controle.Automate.NumeroDAttaque;
+                    while (controle.Automate.NumeroDAttaque == numero && !controle.Commander(ActionDuHeros.Attaque, vers))
                     {
                         if (++pas > PAS_MAX_ENTRE_DEUX_GESTES)
                             throw new InvalidOperationException("l'attaque " + (i + 1) + " ne part pas en " + PAS_MAX_ENTRE_DEUX_GESTES + " pas");

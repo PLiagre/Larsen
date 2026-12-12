@@ -398,7 +398,7 @@ namespace Larsen.Tests
                 Assert.That(graphiquesDuNom, Is.Not.Empty, "la toile du nom du mannequin n'a aucun graphique : sa couleur ne serait pas lue");
                 foreach (var graphique in graphiquesDuNom) lues.Add(("texte du nom du mannequin, " + graphique.name, graphique.color));
 
-                mannequin.Encaisser(reglages, reglages.degatsDuCoup);
+                mannequin.Encaisser(reglages, reglages.suiteDeLAttaque[0].degats);
                 Assert.That(mannequin.Toile, Is.Not.Null, "aucune toile fabriquée : sa couleur ne serait pas lue");
                 var graphiques = mannequin.Toile.GetComponentsInChildren<Graphic>(true);
                 Assert.That(graphiques, Is.Not.Empty, "la toile du mannequin n'a aucun graphique : sa couleur ne serait pas lue");
@@ -1078,6 +1078,7 @@ namespace Larsen.Tests
                 poses.Add(effets.MaillageDeLEventail);
                 poses.Add(effets.MaillageDeLOnde);
                 poses.Add(effets.MaillageDeLaTrace);
+                poses.Add(effets.MaillageDeLaTrainee);
                 Assert.That(effets.TraceVisible, Is.True, "la trace ne se voit pas pendant le coup : le test ne prouve rien");
 
                 var bloc = new MaterialPropertyBlock();

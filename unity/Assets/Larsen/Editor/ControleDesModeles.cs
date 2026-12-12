@@ -386,9 +386,18 @@ namespace Larsen
         }
 
         // Le demi-angle de la part de disque que touche le coup du geste `geste` du héros, lu dans `r` ; nul pour l'ultime,
-        // qui touche tout autour, et pour tout autre geste.
+        // qui touche tout autour, et pour tout autre geste. Le geste d'attaque joue chaque coup de la suite et le coup de
+        // dash : sa lame doit tenir dans la part de chacun, la plus étroite.
         public static float? DemiAngleDuCoup(ReglagesDuHeros r, string geste) =>
-            r == null ? (float?)null : geste == "attaque" ? r.demiAngleDuCoup : geste == "speciale" ? r.demiAngleDeLaSpeciale : (float?)null;
+            r == null ? (float?)null : geste == "attaque" ? DemiAngleDeLAttaque(r) : geste == "speciale" ? r.demiAngleDeLaSpeciale : (float?)null;
+
+        // Le plus petit demi-angle des coups de la suite et du coup de dash de `r`.
+        static float DemiAngleDeLAttaque(ReglagesDuHeros r)
+        {
+            float angle = AttaqueDuHeros.DuDash(r).demiAngle;
+            for (int i = 0; i < AttaqueDuHeros.CoupsDeLaSuite(r); i++) angle = Mathf.Min(angle, AttaqueDuHeros.DeLaSuite(r, i).demiAngle);
+            return angle;
+        }
 
         // Ce que l'arme a de faux au repère du coup de chaque geste du jeu `jeu` qui en a un : sa pointe (`PointeDeLArme`,
         // dans la main droite) est devant le corps, au-delà du plan qui passe par le bassin, sur l'avant du modèle. Avec
