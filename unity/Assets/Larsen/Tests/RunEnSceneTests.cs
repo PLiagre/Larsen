@@ -115,7 +115,8 @@ namespace Larsen.Tests
 
         // Le fichier de run du jeu, celui que le build embarque, n'a qu'un lieu : la fonderie du fichier complet, ses trois
         // séries (les mêmes salles, dans le même ordre, autant de salles jouées) et son boss, le boss du jeu nommé par son
-        // fichier, après sa troisième halte. Avec un seul lieu, la borne ne se dresse pas. Le reste est celui du fichier
+        // fichier, après sa troisième halte, et sa première salle, `serie-1-salle-1`, celle qui ouvre toute run. Avec un seul
+        // lieu, la borne ne se dresse pas. Le reste est celui du fichier
         // complet, donc de l'essai : les gains, les prix, la garde, les quatre contraintes et les trois lignes de butin. Sa
         // première ligne de butin paie mieux que le fichier d'objets du jeu.
         [Test]
@@ -144,6 +145,8 @@ namespace Larsen.Tests
             Assert.That(fonderie.Series.SelectMany(s => s.Salles), Is.EquivalentTo(NOMS_DES_SALLES), "la fonderie ne nomme pas chacune de ses salles livrées une fois");
             Assert.That(fonderie.Boss, Is.EqualTo(boss.fichier.name).And.EqualTo(reference.Boss), "la fonderie ne nomme pas le boss du jeu par son fichier");
             Assert.That(fonderie.Haltes, Is.EqualTo(3).And.EqualTo(reference.Haltes), "la fonderie n'a pas trois haltes, la dernière avant le boss");
+            // La salle des pillards ouvre toute run, dans le jeu comme dans la fonderie du fichier complet.
+            Assert.That(fonderie.PremiereSalle, Is.EqualTo("serie-1-salle-1").And.EqualTo(reference.PremiereSalle), "la run du jeu ne s'ouvre pas sur la salle des pillards");
             LesChiffresSontCeuxDe(jeu, complet, "du fichier complet");
             Assert.That(() => jeu.VerifierLeButin(Butin), Throws.Nothing, "la première ligne de butin ne paie pas mieux que le fichier d'objets du jeu");
         }

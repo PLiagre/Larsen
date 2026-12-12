@@ -8692,6 +8692,7 @@ font exactement 375.
 ```
 lieu <nom>
 serie <salles jouées> : <salle> …
+premiere <salle>
 gain salle <cuivre>
 gain cuivre <cuivre>
 prix <rareté> <cuivre>
@@ -8703,8 +8704,9 @@ butin <contraintes> : commun <poids> rare <poids> legendaire <poids>
 
 | ligne | unité | sens |
 |---|---|---|
-| `lieu` | un nom, une ligne par lieu | ouvre un lieu : les lignes `serie` et `boss` qui suivent sont à lui, jusqu'au `lieu` suivant |
+| `lieu` | un nom, une ligne par lieu | ouvre un lieu : les lignes `serie`, `premiere` et `boss` qui suivent sont à lui, jusqu'au `lieu` suivant |
 | `serie` | salles, un entier ≥ 1, au plus le nombre de salles listées ; puis des noms | une série : combien de salles elle joue, tirées sans remise dans sa liste |
+| `premiere` | un nom de salle de la première série du lieu, une fois au plus par lieu | la salle qui ouvre toute run du lieu ; sans la ligne, la première salle se tire comme les autres |
 | `gain salle` | cuivre, un entier ≥ 0 | le cuivre gagné par salle nettoyée |
 | `gain cuivre` | cuivre, un entier ≥ 0 | le cuivre gagné en plus derrière une porte « cuivre » |
 | `prix` | cuivre, un entier ≥ 0, une ligne par rareté | le prix à l'étal d'un objet de cette rareté |
@@ -8720,14 +8722,22 @@ en lettres, chiffres, tirets et tirets bas. Un nom de salle n'apparaît qu'une
 fois dans tout le fichier : aucune salle ne revient dans une run. Un nom de lieu
 s'écrit de même.
 
+**La première salle.** La ligne `premiere <salle>` nomme la salle qui ouvre
+toute run du lieu : l'une de sa première série, où que la ligne soit écrite
+dans le lieu. **Sans elle, rien ne change**, graine pour graine. Le fichier de
+run du jeu fait ouvrir chaque run par `serie-1-salle-1`, la salle des pillards
+(« Les douze salles de la run ») ; les fichiers d'essai du cœur n'en ont pas.
+
 **Les lieux.** Une run se joue dans un lieu. La ligne `lieu <nom>` en ouvre un :
-les lignes `serie` et `boss` qui la suivent sont à ce lieu, jusqu'au `lieu`
-suivant, et chaque lieu a donc ses séries, ses haltes et son boss. **Les gains,
+les lignes `serie`, `premiere` et `boss` qui la suivent sont à ce lieu, jusqu'au
+`lieu` suivant, et chaque lieu a donc ses séries, sa première salle, ses haltes
+et son boss. **Les gains,
 les prix, `garde`, les contraintes et les lignes `butin` restent communs à tous
 les lieux**, où qu'ils soient écrits dans le fichier. Un lieu joue au moins une
 série, et au plus un boss. **Un fichier sans ligne `lieu` se lit comme avant**,
 run pour run et graine pour graine : un seul lieu, sans nom. Dans un fichier qui
-a des lieux, aucune série ni aucun boss ne vient avant le premier.
+a des lieux, aucune série, aucune première salle ni aucun boss ne vient avant
+le premier.
 
 Le fichier d'essai, `coeur/runs/essai.txt`, sert aux tests et au relevé :
 trois séries de quatre salles, chacune tirée dans sa liste de six, puis le boss
@@ -8751,13 +8761,18 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 - un fichier introuvable ; un fichier vide (ni série ni réglage) ; un fichier
   sans série ;
 - une clé inconnue, majuscule comprise (un fichier de run n'a que des lignes
-  `lieu`, `serie`, `gain`, `prix`, `boss`, `garde`, `contrainte` et `butin`), ou
-  une ligne sans clé ;
+  `lieu`, `serie`, `premiere`, `gain`, `prix`, `boss`, `garde`, `contrainte` et
+  `butin`), ou une ligne sans clé ;
 - un lieu sans nom ou avec deux noms, mal écrit, nommé deux fois (le refus donne
   la ligne du premier) ; un lieu sans série (le refus donne la ligne du lieu) ; une
-  série ou un boss avant le premier lieu d'un fichier qui en a (le refus donne la
-  ligne de cette série ou de ce boss) ; deux boss dans un lieu (le refus donne la
-  ligne du premier) ;
+  série, une première salle ou un boss avant le premier lieu d'un fichier qui en
+  a (le refus donne la ligne de cette série, de cette première salle ou de ce
+  boss) ; deux boss dans un lieu (le refus donne la ligne du premier) ;
+- une première salle sans nom ou avec deux noms, mal écrite, déclarée deux fois
+  dans un lieu (le refus donne la ligne de la seconde et nomme la première), ou
+  qui n'est pas de la première série de son lieu : nommée dans une autre série,
+  dans un autre lieu, ou nulle part (le refus donne la ligne de la déclaration et
+  liste la première série) ;
 - une série vide (aucune salle après « : »), sans « : », qui ne dit pas combien
   de salles elle joue, avec deux nombres, au nombre illisible (des lettres, un
   décimal), qui joue moins d'une salle, ou qui demande plus de salles qu'elle
@@ -8808,6 +8823,14 @@ butin.
   pour graine, la même.
 - **Les séries se jouent dans l'ordre du fichier.** Les salles de chaque série
   sont tirées sans remise dans sa liste, au départ de la run.
+- **La première salle déclarée ouvre la run.** La première série est tirée
+  comme sans déclaration, le hasard consommé de même ; puis la salle déclarée
+  change de place avec celle qui était en tête, ou la remplace si la série ne
+  l'avait pas tirée (une série qui joue moins de salles qu'elle n'en liste). Les
+  autres salles de la série restent tirées, et le reste de la run (les séries
+  suivantes, les objets, les portes, les étals) est, graine pour graine, celui
+  de la run sans déclaration. L'épreuve compte comme une faute une run qui ne
+  s'ouvre pas sur la salle déclarée.
 - **Une salle nettoyée paie** le gain de la salle, plus le gain du cuivre si sa
   porte promettait du cuivre, et **pose sur le seuil l'objet que sa porte
   promettait**, tiré à cet instant (« Le tirage d'un emplacement »). Sur le
@@ -9333,13 +9356,15 @@ un objet de ceux qu'il porte à la fin d'une run (`garde 1`). Chaque série nomm
 les quatre salles livrées de sa série (« Les douze salles de la run ») et les
 joue toutes, dans l'ordre que le cœur tire pour la graine.
 
-- **`lieu fonderie`** a les trois séries de `Salles/Run/` et la ligne
-  `boss BossDuJeu` : le boss est nommé par son fichier
+- **`lieu fonderie`** a les trois séries de `Salles/Run/`, la ligne
+  `premiere serie-1-salle-1` et la ligne `boss BossDuJeu`. Toute run s'ouvre
+  sur la salle des pillards, et les trois autres salles de la première série se
+  tirent après elle. Le boss est nommé par son fichier
   (`unity/Assets/Larsen/Boss/BossDuJeu.txt`), comme une salle, et la run le joue
   après sa troisième halte. Trois haltes.
 - **Le fichier complet**, à deux lieux, est gardé hors du build, sous
   `unity/Assets/Larsen/Run/RunDesDeuxLieux.txt` : aucune scène ne le référence, et
-  il est égal à `coeur/runs/essai-lieux.txt`. Il a la fonderie, comme ci-dessus,
+  il est égal à `coeur/runs/essai-lieux.txt`, à la ligne `premiere` près. Il a la fonderie, comme ci-dessus,
   puis **`lieu orgues`**, trois séries de quatre, `orgues-1-1` à `orgues-3-4`, les
   douze salles de `Salles/Orgues/`, et la ligne **`boss BossDesOrgues`** : le
   sonneur, nommé par son fichier (`unity/Assets/Larsen/Boss/BossDesOrgues.txt`).
@@ -9350,12 +9375,14 @@ joue toutes, dans l'ordre que le cœur tire pour la graine.
 
 Avec un seul lieu, la borne des lieux ne se dresse jamais dans le build (« Les
 lieux en scène »). La run de la fonderie est, graine pour graine, celle d'avant :
-les mêmes salles, les mêmes objets sur les seuils, les mêmes étals, les mêmes
-portes et le même boss.
+les mêmes objets sur les seuils, les mêmes étals, les mêmes portes, les mêmes
+salles en séries 2 et 3 et le même boss ; seule la place des salles de la
+première série change, `serie-1-salle-1` en tête.
 
 Un test garde le fichier du jeu accepté avec les douze salles de la fonderie et le
 premier boss de la scène, et le compare à la fonderie du fichier complet : mêmes
-séries, mêmes salles dans le même ordre, même boss, trois haltes, et mêmes
+séries, mêmes salles dans le même ordre, même première salle (`serie-1-salle-1`),
+même boss, trois haltes, et mêmes
 chiffres (gains, prix, `garde`, contraintes et poids du butin). Un autre garde le
 fichier complet accepté avec les vingt-quatre fichiers de salle et les deux boss
 de la scène, et le compare à `coeur/runs/essai-lieux.txt` : les deux mêmes
@@ -9791,6 +9818,13 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- suite [run [objets [graine]]]
   eux, épinglé dans `coeur/Larsen.Coeur.Tests/Recits/`. Sur 300 graines, le
   joueur qui tombe fait les choix d'un joueur qui ne tombe pas jusqu'à sa chute,
   et l'échantillon compte des chutes en salle, au boss et des runs menées au bout.
+  La première salle (rouge d'abord) : le fichier d'essai qui déclare
+  `premiere forge-froide` s'ouvre sur elle pour 200 graines sur 200, chacune des
+  cinq autres salles de la série vient en deuxième au fil des graines, l'échange
+  et le remplacement sont tous deux essayés, et chaque récit passe l'épreuve ;
+  graine pour graine, son récit est celui du fichier sans déclaration aux noms
+  des salles de la première série près, et au moins un récit change. L'épreuve
+  voit un récit qui ne s'ouvre pas sur la salle déclarée.
 - `Garde` (rouge d'abord) : sans choix, la run finie garde le plus rare des
   objets portés, à rareté égale celui du premier emplacement, sur 200 graines
   dont certaines ont des égalités. Le héros tombé en salle garde le plus rare, et
@@ -9815,7 +9849,10 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- suite [run [objets [graine]]]
   prix ; acheter puis reprendre redonne l'état de départ ; la mort vide la
   bourse et l'équipement.
 - `RunRefusee` : la lecture du fichier d'essai et du format ; un cas par refus,
-  avec sa raison et sa ligne.
+  avec sa raison et sa ligne. La première salle se lit dans le lieu qui la
+  déclare, où qu'elle y soit écrite ; une salle de la deuxième série, d'un autre
+  lieu ou inconnue, une déclaration en double, sans nom, à deux noms, mal écrite
+  ou avant le premier lieu est refusée.
 - `Tirage` : le tirage d'un emplacement ne rend que ses objets ni portés ni
   réservés ; sur 10 000 tirages, la part de chaque rareté suit les poids des
   raretés restantes, à 2 points, quand le légendaire est porté et quand les

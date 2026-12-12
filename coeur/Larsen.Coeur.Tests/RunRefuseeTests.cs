@@ -270,6 +270,16 @@ namespace Larsen.Coeur.Tests
             yield return Cas(Valide + "garde 1.5\n", 8, "garde", "« 1.5 »", "entier").SetName("UneGardeDecimaleEstRefusee");
             yield return Cas(Valide + "garde +1\n", 8, "garde", "« +1 »", "entier").SetName("UneGardeAvecUnPlusEstRefusee");
             yield return Cas(Valide + "garde 1\ngarde 2\n", 9, "garde", "deux fois", "ligne 8").SetName("UneGardeDonneeDeuxFoisEstRefusee");
+
+            // la première salle
+            yield return Cas(Valide + "premiere d\n", 8, "« d »", "première série", "a, b, c").SetName("UnePremiereSalleDeLaDeuxiemeSerieEstRefusee");
+            yield return Cas(Valide + "premiere z\n", 8, "« z »", "première série").SetName("UnePremiereSalleInconnueEstRefusee");
+            yield return Cas("premiere d\n" + Valide, 1, "« d »", "première série").SetName("UnePremiereSalleDeclareeAvantLesSeriesSeJugeAvecSaLigne");
+            yield return Cas(Valide + "premiere a\npremiere b\n", 9, "première salle", "deux fois", "« a »", "ligne 8").SetName("UnePremiereSalleDeclareeDeuxFoisEstRefusee");
+            yield return Cas(Valide + "premiere\n", 8, "premiere", "un seul nom").SetName("UnePremiereSalleSansNomEstRefusee");
+            yield return Cas(Valide + "premiere a b\n", 8, "premiere", "un seul nom").SetName("UnePremiereSalleAvecDeuxNomsEstRefusee");
+            yield return Cas(Valide + "premiere a+b\n", 8, "« a+b »", "mal écrite").SetName("UnePremiereSalleMalEcriteEstRefusee");
+            yield return Cas(Valide + "Premiere a\n", 8, "« Premiere »", "inconnue", "premiere").SetName("UneClePremiereEnMajusculeEstRefusee");
         }
 
         private static TestCaseData Cas(string texte, int ligne, params string[] mots) => new TestCaseData(texte, ligne, mots);
@@ -488,6 +498,10 @@ namespace Larsen.Coeur.Tests
             // les salles, lieux confondus
             yield return Cas(AvecLieux(6, "serie 1 : e a"), 6, "« a »", "deux fois", "ligne 2").SetName("UneSalleNommeeDansDeuxLieuxEstRefusee");
 
+            // la première salle d'un lieu
+            yield return Cas(AvecLieux(7, "premiere a"), 7, "« a »", "première série", "« bas »").SetName("UnePremiereSalleDUnAutreLieuEstRefusee");
+            yield return Cas("premiere a\n" + ValideALieux, 1, "« a »", "avant le premier lieu", "ligne 2").SetName("UnePremiereSalleAvantLePremierLieuEstRefusee");
+
             // la clé
             yield return Cas(AvecLieux(1, "Lieu haut"), 1, "« Lieu »", "inconnue", "lieu").SetName("UneCleLieuEnMajusculeEstRefuseeEtLeMessageNommeLieu");
         }
@@ -502,6 +516,21 @@ namespace Larsen.Coeur.Tests
                 Assert.That(refus.Raison, Does.Contain(mot), $"la raison « {refus.Raison} » ne dit pas « {mot} »");
             }
             Assert.That(refus.Ligne, Is.EqualTo(ligne), refus.Raison);
+        }
+
+        // La première salle se lit dans le lieu qui la déclare, où qu'elle soit écrite dans le lieu ; sans ligne, aucune.
+        [Test]
+        public void LaPremiereSalleSeLitDansSonLieu()
+        {
+            Assert.That(PlanDeRun.Lire(Valide).PremiereSalle, Is.Null, "sans ligne premiere, la première salle se tire");
+            PlanDeRun sansLieu = PlanDeRun.Lire("premiere c\n" + Valide);
+            Assert.That(sansLieu.PremiereSalle, Is.EqualTo("c"));
+            Assert.That(sansLieu.Lieux[0].PremiereSalle, Is.EqualTo("c"));
+
+            PlanDeRun aLieux = PlanDeRun.Lire(ValideALieux + "premiere f\n");
+            Assert.That(aLieux.Lieux[0].PremiereSalle, Is.Null, "la première salle d'un lieu n'est pas celle d'un autre");
+            Assert.That(aLieux.Lieux[1].PremiereSalle, Is.EqualTo("f"), "une ligne après les réglages est toujours du lieu");
+            Assert.That(PlanDeRun.Lire(AvecLieux(4, "premiere b")).PremiereSalle, Is.EqualTo("b"));
         }
 
         [Test]

@@ -7,7 +7,8 @@ namespace Larsen.Coeur
     /// <summary>
     /// L'épreuve de la run : le joueur simulé joue une run par graine, et chaque récit est jugé contre le plan,
     /// qui seul donne la référence (les séries, leurs tailles, les haltes, le boss, les gains et les prix). Un récit
-    /// est faux quand une salle revient ou sort de la liste de sa série, quand une série n'a pas sa taille, quand une
+    /// est faux quand une salle revient ou sort de la liste de sa série, quand la run ne s'ouvre pas sur la première salle
+    /// que le lieu déclare, quand une série n'a pas sa taille, quand une
     /// halte manque ou s'ajoute, quand deux portes promettent la même récompense, quand une porte promet ce qu'elle ne
     /// peut pas tenir, quand ce qu'une porte promettait n'est pas donné, quand l'étal n'a pas un objet à son prix par
     /// emplacement qui en a encore un de libre, quand la bourse passe sous zéro ou ne suit pas les gains, les achats
@@ -174,7 +175,7 @@ namespace Larsen.Coeur
         }
 
         // Les salles dans l'ordre du plan, série par série, chacune prise dans la liste de sa série et jamais deux
-        // fois ; une halte entre deux séries entamées, et une avant le boss ; une run finie, ou passée au boss, joue
+        // fois, la première étant celle que le lieu déclare, s'il en déclare une ; une halte entre deux séries entamées, et une avant le boss ; une run finie, ou passée au boss, joue
         // toutes ses salles et toutes ses haltes.
         private static void VerifierLesSeriesEtLesHaltes(PlanDeRun plan, RecitDeRun recit, List<string> fautes)
         {
@@ -217,6 +218,10 @@ namespace Larsen.Coeur
                     vues.Add(salle.Nom, k);
                 }
                 rang++;
+            }
+            if (plan.PremiereSalle != null && recit.Salles.Count > 0 && recit.Salles[0].Nom != plan.PremiereSalle)
+            {
+                fautes.Add($"la salle 1 ({recit.Salles[0].Nom}) ouvre la run : le plan la fait ouvrir par {plan.PremiereSalle}");
             }
             bool auBout = recit.Fin == FinDeRun.Finie || recit.Boss != null;
             if (auBout && recit.Salles.Count != plan.NombreDeSalles)

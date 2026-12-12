@@ -10,6 +10,8 @@ lieu fonderie
 serie 4 : serie-1-salle-1 serie-1-salle-2 serie-1-salle-3 serie-1-salle-4
 serie 4 : serie-2-salle-1 serie-2-salle-2 serie-2-salle-3 serie-2-salle-4
 serie 4 : serie-3-salle-1 serie-3-salle-2 serie-3-salle-3 serie-3-salle-4
+# La salle des pillards ouvre toute run de la fonderie ; les trois autres de la première série se tirent après elle.
+premiere serie-1-salle-1
 # Le boss, après la halte qui suit la dernière série, nommé par son fichier (Boss/BossDuJeu.txt) ; il ne paie rien.
 boss BossDuJeu
 

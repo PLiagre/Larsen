@@ -261,6 +261,96 @@ namespace Larsen.Coeur.Tests
             Assert.That(premieres, Is.EquivalentTo(plan.Series[0].Salles), "chaque salle de la liste ouvre une run sur deux cents graines");
         }
 
+        // ------------------------------- la première salle déclarée
+
+        // La salle de la première série que le plan d'essai fait ouvrir chaque run.
+        private const string PremiereDEssai = "forge-froide";
+
+        // Le fichier d'essai, sa première salle déclarée.
+        private static PlanDeRun PlanAvecPremiere() => PlanDeRun.Lire(File.ReadAllText(Path.Combine(DossierDuCoeur.Racine(), "runs", "essai.txt")) + "\n" + PlanDeRun.ClePremiere + " " + PremiereDEssai + "\n");
+
+        // Les lignes d'un récit dont chaque salle de la première série est écrite sous un même nom : ce qui reste est ce
+        // que la place de la première salle ne doit pas changer.
+        private static List<string> SansLesNomsDeLaPremiereSerie(RecitDeRun recit, PlanDeRun plan) =>
+            recit.Lignes().Select(l => plan.Series[0].Salles.Aggregate(l, (ligne, nom) => ligne.Replace(nom, "<salle de la série 1>"))).ToList();
+
+        // Rouge d'abord : sur deux cents graines, la run s'ouvre sur la salle que le fichier déclare, et les autres salles
+        // de la série sont tirées : chacune vient en deuxième au fil des graines.
+        [Test]
+        public void SurDeuxCentsGrainesLaRunSOuvreSurLaSalleDeclareeEtTireLesAutres()
+        {
+            PlanDeRun plan = PlanAvecPremiere();
+            Butin butin = ButinDEssai();
+            Assert.That(plan.PremiereSalle, Is.EqualTo(PremiereDEssai));
+            Assert.That(plan.Series[0].SallesJouees, Is.LessThan(plan.Series[0].Salles.Count), "la série joue toute sa liste : le cas d'une salle déclarée non tirée ne se voit pas");
+            var deuxiemes = new HashSet<string>();
+            int remplacees = 0;
+            int echangees = 0;
+
+            for (ulong graine = 1; graine <= 200; graine++)
+            {
+                var run = new Run(plan, butin, graine);
+                var sans = new Run(PlanDEssai(), butin, graine);
+                IReadOnlyList<string> serie = run.SallesTirees[0];
+                Assert.That(serie[0], Is.EqualTo(PremiereDEssai), $"graine {graine}");
+                Assert.That(serie, Has.Count.EqualTo(plan.Series[0].SallesJouees), $"graine {graine}");
+                Assert.That(serie, Is.Unique, $"graine {graine}");
+                Assert.That(serie, Is.SubsetOf(plan.Series[0].Salles), $"graine {graine}");
+                for (int s = 1; s < plan.Series.Count; s++)
+                {
+                    Assert.That(run.SallesTirees[s], Is.EqualTo(sans.SallesTirees[s]), $"graine {graine} : la série {s + 1} change");
+                }
+                if (sans.SallesTirees[0].Contains(PremiereDEssai))
+                {
+                    echangees += sans.SallesTirees[0][0] == PremiereDEssai ? 0 : 1;
+                }
+                else
+                {
+                    remplacees++;
+                }
+                deuxiemes.Add(serie[1]);
+                Assert.That(EpreuveDeLaRun.Verifier(plan, butin, JoueurDeRun.Jouer(plan, butin, graine)), Is.Empty, $"graine {graine}");
+            }
+            Assert.That(deuxiemes, Is.EquivalentTo(plan.Series[0].Salles.Where(s => s != PremiereDEssai)), "une salle de la série ne vient jamais en deuxième");
+            Assert.That(echangees, Is.GreaterThan(0), "aucune graine où la salle déclarée était tirée plus loin : l'échange n'est pas essayé");
+            Assert.That(remplacees, Is.GreaterThan(0), "aucune graine où la salle déclarée n'était pas tirée : le remplacement n'est pas essayé");
+        }
+
+        // Rouge d'abord : la déclaration ne déplace pas le hasard. Graine pour graine, la run qui déclare sa première salle
+        // et la même sans déclaration ont le même récit, aux noms des salles de la première série près : mêmes séries
+        // suivantes, mêmes objets, mêmes étals, mêmes portes, même boss.
+        [Test]
+        public void LaPremiereSalleDeclareeNeChangeQueLesNomsDeLaPremiereSerie()
+        {
+            PlanDeRun avec = PlanAvecPremiere();
+            PlanDeRun sans = PlanDEssai();
+            Butin butin = ButinDEssai();
+            int differents = 0;
+
+            for (ulong graine = 1; graine <= 200; graine++)
+            {
+                RecitDeRun a = JoueurDeRun.Jouer(avec, butin, graine);
+                RecitDeRun b = JoueurDeRun.Jouer(sans, butin, graine);
+                Assert.That(SansLesNomsDeLaPremiereSerie(a, avec), Is.EqualTo(SansLesNomsDeLaPremiereSerie(b, sans)), $"graine {graine}");
+                differents += a.Lignes().SequenceEqual(b.Lignes()) ? 0 : 1;
+            }
+            Assert.That(differents, Is.GreaterThan(0), "la déclaration ne change aucun récit : la comparaison ne prouve rien");
+        }
+
+        // L'épreuve voit un récit qui ne s'ouvre pas sur la salle déclarée.
+        [Test]
+        public void UnRecitQuiNeSOuvrePasSurLaSalleDeclareeEstVu()
+        {
+            PlanDeRun plan = PlanAvecPremiere();
+            Butin butin = ButinDEssai();
+            RecitDeRun recit = JoueurDeRun.Jouer(plan, butin, 5);
+            Assert.That(EpreuveDeLaRun.Verifier(plan, butin, recit), Is.Empty, "le récit de départ doit être juste");
+            var salles = recit.Salles.ToList();
+            (salles[0], salles[1]) = (RunsDEssai.Renommee(salles[0], salles[1].Nom), RunsDEssai.Renommee(salles[1], salles[0].Nom));
+            IReadOnlyList<string> fautes = EpreuveDeLaRun.Verifier(plan, butin, RunsDEssai.Copie(recit, salles: salles));
+            Assert.That(fautes.Any(f => f.Contains("ouvre la run") && f.Contains(PremiereDEssai)), $"aucune faute ne dit la salle qui ouvre la run : {string.Join(" | ", fautes)}");
+        }
+
         // ------------------------------- l'automate
 
         [Test]
