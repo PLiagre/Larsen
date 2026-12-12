@@ -8168,7 +8168,7 @@ seuil au vol, passe la porte. À la salle suivante, la carte lui propose un
 commun : il dit si +2 points ou +0,5 m de dash déforment le combat, et s'il voit
 sans lire que la jauge de l'ultime a perdu un cran avec le talisman commun.
 Il équipe ensuite un légendaire : la hache du grand ampli (le coup du mannequin
-passe de 10 à 15), le harnois des tempêtes (le dash va 1,5 m plus loin) ou l'œil
+passe de 10 à 15), le harnois des tempêtes (le dash va 1,5 m plus loin, 6 m au lieu de 4,5) ou l'œil
 du haut-parleur (l'ultime part à 5 crans au lieu de 8). Il dit si un légendaire
 se sent, au geste et sur la carte, sans faire le travail à sa place : il garde le
 rôle du temps, du dash et de la parade, et un commun ou un rare lui laisse
