@@ -53,6 +53,7 @@ namespace Larsen.Tests
             ReglagesDeLAmbianceTests.CHEMIN_DES_REGLAGES,
             AmbianceDesOrguesTests.CHEMIN,
             RenduAContoursTests.CHEMIN_DES_REGLAGES,
+            NeigeQuiTombeTests.CHEMIN_DES_REGLAGES,
         };
 
         // Vrai quand `couleur` se lit comme `danger` : teinte voisine (distance circulaire), assez saturée, assez claire.

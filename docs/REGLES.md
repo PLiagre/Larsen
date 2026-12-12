@@ -5836,8 +5836,8 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   (la lueur du décor passe par un bloc de propriétés).
 - Elle ne touche que la lumière principale, l'éclairage ambiant et l'émission des
   rendus du décor.
-- Le champ de neige et la brume du lointain n'ont aucune collision et ne touchent
-  à aucune règle : ils ne font que fermer l'image.
+- Le champ de neige et la brume du lointain, comme la neige qui tombe, n'ont aucune
+  collision et ne touchent à aucune règle : ils ne font qu'habiller l'image.
 
 ### Le lointain
 
@@ -5858,6 +5858,41 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
 - Ces chiffres vivent dans la scène (`Scenes/Arene.unity`). `LointainDeLAreneTests`
   les garde : le champ couvre le lointain sans collision, la brume commence après
   l'arène (un départ forgé à 20 m est refusé), le fond est la couleur de la brume.
+
+### La neige
+
+- **Une neige légère tombe sur l'arène** (`NeigeQuiTombe`, la racine « Neige » de la
+  scène) : des flocons qui naissent sur un carré de `coteDuVolume` de côté, à
+  `hauteurDeChute` au-dessus du sol, et tombent droit à `vitesseDeChute` jusqu'au
+  sol, où ils meurent. Le carré couvre la salle et le bord du champ ; il ne suit pas
+  la caméra.
+- **Sa densité, la taille et l'opacité d'un flocon ont chacune leur plafond** dans
+  la donnée, et les réglages sont refusés au-dessus : des réglages en faute
+  n'allument aucune neige. Le plafond de l'opacité reste sous l'alpha de la zone du
+  danger (0,6) : un flocon n'est jamais plus opaque qu'une attaque.
+- **Elle est déjà là au lancement** : le système est préchauffé d'une chute entière.
+- **Elle ne touche à rien** : ni collision, ni ombre, ni lumière. Ce n'est pas un
+  signal du temps : elle ne lit pas l'horloge et ne bat pas.
+- Les flocons portent `Rendu/Neige.mat` (des particules non éclairées,
+  transparentes, froides), en disques aux bords doux.
+- À essayer manette en main : dans une salle pleine, la neige qui tombe ne gêne
+  jamais la lecture des zones.
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Ambiance/ReglagesDeLaNeige.asset`, et
+`NeigeQuiTombeTests` garde ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| densité | `densite` | 60 flocons/s |
+| plafond de la densité | `densiteMaximale` | 150 flocons/s |
+| taille d'un flocon | `taille` | 0,07 m |
+| plafond de la taille | `tailleMaximale` | 0,15 m |
+| opacité d'un flocon | `opacite` | 0,45 |
+| plafond de l'opacité | `opaciteMaximale` | 0,5 |
+| vitesse de chute | `vitesseDeChute` | 1 m/s |
+| couleur d'un flocon | `couleur` | (0,85 ; 0,9 ; 1) |
+| côté du volume | `coteDuVolume` | 50 m |
+| hauteur de chute | `hauteurDeChute` | 8 m |
 
 ### Les réglages de l'ambiance
 
@@ -5974,6 +6009,13 @@ lieux en scène »).
     couvre ce que la caméra voit avant la fin de la brume ; la brume, linéaire,
     commence après la plus grande profondeur de l'arène ; le fond de la caméra est
     la couleur de la brume et son plan lointain est au-delà de sa fin ;
+  - `NeigeQuiTombeTests` : les réglages de la neige sont entièrement réglés, chaque
+    refus nomme son champ (un plafond dépassé, un zéro, un NaN) ; le plafond de
+    l'opacité est sous l'alpha du danger ; la scène porte une seule neige, reliée
+    aux réglages livrés, sans collisionneur ; `Appliquer` donne aux flocons la
+    densité, la taille, l'opacité, la couleur et la chute des réglages, sans
+    collision ni ombre, et des réglages au-dessus d'un plafond n'allument rien ; le
+    tableau « La neige » est égal à l'asset ;
   - `ReglesDeLAmbianceTests` : le tableau « Les réglages de l'ambiance », égal à
     l'asset, une ligne par valeur ;
   - `AmbianceDesOrguesTests` : l'asset des Orgues est entièrement réglé et a ses quatre
