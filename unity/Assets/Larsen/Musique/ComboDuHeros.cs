@@ -65,8 +65,12 @@ namespace Larsen
         // Les temps qui restent avant que l'érosion retire son premier pas, au dernier temps de combat lu ; 0 avant la
         // première lecture, et quand rien ne s'érode.
         public int TempsAvantLErosion => tempsLu < 0 ? 0 : Combo.TempsAvantLErosionRestants(tempsLu);
-        // Les couches que l'intensité ouvre, sur toutes celles de ses seuils.
-        public int CouchesOuvertes => Intensite.CouchesOuvertes(Intensite.Regles.Seuils.Count);
+        // Les couches que l'intensité ouvre, bornées comme la demande au plan : aux couches du morceau quand il a son plan,
+        // sinon à celles de ses seuils.
+        public int CouchesOuvertes => Intensite.CouchesOuvertes(NombreDeCouches);
+
+        // Le nombre de couches qui borne les couches ouvertes : celles du plan du morceau, ou, sans plan, celles des seuils.
+        int NombreDeCouches => horloge != null && horloge.PlanDesCouches != null ? horloge.PlanDesCouches.NombreDeCouches : Intensite.Regles.Seuils.Count;
         // Le plus haut que le combo soit monté depuis le départ ou la dernière remise.
         public int Meilleur => Math.Max(meilleur, Combo.Valeur);
 
@@ -234,7 +238,7 @@ namespace Larsen
             var plan = horloge.PlanDesCouches;
             if (plan == null) return;
             bool tombe = heros != null && heros.Tombe;
-            int voulues = tombe ? Math.Min(PREMIERE_COUCHE, plan.NombreDeCouches) : Intensite.CouchesOuvertes(plan.NombreDeCouches);
+            int voulues = tombe ? Math.Min(PREMIERE_COUCHE, plan.NombreDeCouches) : CouchesOuvertes;
             if (voulues != plan.CouchesVoulues) plan.Vouloir(voulues, horloge.EchantillonsJoues);
         }
     }

@@ -1049,10 +1049,27 @@ namespace Larsen.Tests
             Assert.That(plan.CouchesVoulues, Is.EqualTo(Math.Min(combo.CouchesOuvertes, plan.NombreDeCouches)), "le morceau ne suit pas l'intensité après un coup reçu");
             Assert.That(plan.CouchesVoulues, Is.GreaterThan(1), "un coup reçu qui ne tue pas ferme des couches");
 
+            // Les couches que l'intensité ouvre s'entendent avant le coup fatal : demandée avant que leur changement soit
+            // mixé, la chute ne ferait que l'effacer, en revenant aux couches entendues, sans dater de retombée.
+            var ouvertes = plan.Changements[plan.Changements.Count - 1];
+            Assert.That(ouvertes.Couches, Is.GreaterThan(1), "le plan n'a daté aucune couche ouverte par l'intensité : le test ne prouve rien");
+            double t = temps;
+            while (horloge.EchantillonsJoues <= ouvertes.Echantillon + plan.Marge)
+            {
+                t += 0.25;
+                Assert.That(t, Is.LessThan(temps + 2 * couches.tempsParMesure), "les couches de l'intensité ne s'entendent jamais");
+                Image(t);
+            }
+            long apres = (long)Math.Ceiling(t);
+            Image(apres);
+            Assert.That(plan.CouchesEntendues(horloge.EchantillonsJoues), Is.GreaterThan(1), "les couches de l'intensité ne s'entendent pas avant la chute : le test ne prouve rien");
+            Assert.That(controle.Tombe, Is.False, "le héros est tombé avant le coup fatal : le test ne prouve rien");
+
             // Le coup fatal : l'intensité garde de quoi ouvrir des couches, c'est la chute du héros qui les retire.
             Tuer();
+            Assert.That(controle.Tombe, Is.True, "le héros ne tombe pas : le test ne prouve rien");
             Assert.That(combo.CouchesOuvertes, Is.GreaterThan(1), "l'intensité n'ouvre plus de couche : le test ne prouve pas que la chute la retire");
-            Image(temps);
+            Image(apres);
             Assert.That(plan.CouchesVoulues, Is.EqualTo(1), "le héros tombé, le morceau garde ses couches");
             var dernier = plan.Changements[plan.Changements.Count - 1];
             Assert.That(dernier.Couches, Is.EqualTo(1));
@@ -1063,7 +1080,7 @@ namespace Larsen.Tests
 
             PasserLeDelai();
             ecran.Avancer(IMAGE_S, true, true);
-            Image(temps + 0.5);
+            Image(apres + 0.5);
             Assert.That(combo.Intensite.Valeur, Is.EqualTo(0), "la relance ne remet pas l'intensité à zéro");
             Assert.That(plan.CouchesVoulues, Is.EqualTo(1), "la relance rouvre des couches");
             Assert.That(horloge.Commence, Is.True, "le morceau s'est arrêté");
@@ -1071,7 +1088,7 @@ namespace Larsen.Tests
 
             // Le premier geste du héros relevé, pile sur un temps, est jugé juste : le combo repart de un.
             gestes.Clear();
-            GestesJustes(1, temps + 2);
+            GestesJustes(1, apres + 2);
             Assert.That(gestes, Has.Count.EqualTo(1));
             Assert.That(gestes[0].SurLeTemps, Is.True, "le geste du héros relevé n'est pas jugé sur le temps du morceau");
             Assert.That(combo.Valeur, Is.EqualTo(1));
