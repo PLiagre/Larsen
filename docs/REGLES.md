@@ -6025,10 +6025,17 @@ lieux en scène »).
     danger est refusée ; le tableau « L'ambiance des Orgues » est égal à l'asset, une
     ligne par valeur, et il n'est pas celui de l'arène. `CouleurDuDangerTests`
     parcourt aussi l'ambiance des Orgues.
-- La capture `-larsenScenario ambiance` : cinq photos, `1-salle-creux`,
-  `2-salle-sommet`, `3-halte`, `4-boss-couplet` et `5-boss-refrain`, avec un témoin
-  de la zone du danger posé dans chacune. Chacune échoue si l'ambiance lue n'est pas
-  celle attendue.
+- La capture `-larsenScenario ambiance` : six photos, `1-salle-creux`,
+  `2-salle-sommet`, `3-halte`, `4-boss-couplet`, `5-boss-refrain` et `6-champ-et-neige`,
+  avec un témoin de la zone du danger posé dans chacune. Chacune échoue si l'ambiance
+  lue n'est pas celle attendue, si la scène n'a pas exactement une neige, si elle ne
+  montre aucun flocon, ou si le témoin ne porte pas la matière du danger du catalogue.
+  La sixième reprend la scène de la cinquième, vue de plus haut et de plus loin, dans
+  la même direction : elle échoue si la brume n'est pas allumée et linéaire, si le
+  champ de neige manque, est éteint ou ne porte pas la matière du sol, si le haut de
+  l'image n'est pas plus profond, le long de l'axe de la caméra, que le début de la
+  brume, ou si le témoin, les quatre coins du sol et deux rendus du décor ne sont pas
+  dans l'image.
 - La capture `-larsenScenario orgues` rejoue ses trois premières photos sous la
   lumière des Orgues : `1-lumiere-creux`, `2-lumiere-sommet` et `3-halte`. Le temps
   de la capture seulement, l'ambiance de l'arène prend `AmbianceDesOrgues.asset` ;
