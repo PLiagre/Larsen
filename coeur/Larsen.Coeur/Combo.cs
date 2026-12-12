@@ -109,9 +109,10 @@ namespace Larsen.Coeur
 
         /// <summary>
         /// Le morceau a changé, et ses temps repartent : le délai de l'érosion repart entier depuis le temps
-        /// <paramref name="temps"/> du nouveau morceau, comme après un geste juste, sans que la valeur change. Les temps de l'ancien morceau ne comptent plus : une lecture du nouveau, même plus petite que
-        /// l'ancienne référence, n'érode que ce que le délai doit depuis <paramref name="temps"/>. Sans geste juste
-        /// encore, rien ne s'érode, et rien ne change.
+        /// <paramref name="temps"/> du nouveau morceau, comme après un geste juste, sans que la valeur change. Les temps
+        /// de l'ancien morceau ne comptent plus : une lecture du nouveau, même plus petite que l'ancienne référence,
+        /// n'érode que ce que le délai doit depuis <paramref name="temps"/>. Sans geste juste encore, rien ne s'érode,
+        /// et rien ne change.
         /// </summary>
         public void RepartirDe(long temps)
         {

@@ -811,8 +811,8 @@ namespace Larsen.Tests
 
         // ------------------------------- la porte
 
-        // La porte franchie garde la vie, la charge de l'ultime, le combo, l'équipement et la bourse ; la salle suivante
-        // s'ouvre aussitôt, sur le temps qui suit, sans cercle, le héros à sa place de départ.
+        // La porte franchie garde la vie, la charge de l'ultime, le combo, l'intensité, l'équipement et la bourse ; la salle
+        // suivante s'ouvre aussitôt, sur le temps qui suit, sans cercle, le héros à sa place de départ.
         [Test]
         public void LaPorteFranchieGardeLaVieLUltimeLeComboLEquipementEtLaBourse()
         {
@@ -825,10 +825,13 @@ namespace Larsen.Tests
             long premier = (long)Math.Ceiling(atteint) + 1;
             GestesJustes(GESTES, premier);
             Image(premier + GESTES - 0.5);
+            // L'intensité montée juste avant la porte : son délai de retombée court encore quand le héros la franchit.
+            MonterLIntensiteJusquALaCouche(1);
 
             int vie = controle.PointsDeVie;
             int ultime = controle.Automate.ChargeDeLUltime;
             int valeur = combo.Valeur;
+            int intensite = combo.Intensite.Valeur;
             int cuivre = run.Cuivre;
             Assert.That(vie, Is.LessThan(reglages.pointsDeVie), "le héros a toute sa vie : le test ne prouve rien");
             Assert.That(ultime, Is.GreaterThan(0), "l'ultime est vide : le test ne prouve rien");
@@ -847,6 +850,7 @@ namespace Larsen.Tests
             Assert.That(controle.PointsDeVie, Is.EqualTo(vie), "la porte franchie rend la vie");
             Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(ultime), "la porte franchie vide l'ultime");
             Assert.That(combo.Valeur, Is.EqualTo(valeur), "la porte franchie remet le combo à zéro");
+            Assert.That(combo.Intensite.Valeur, Is.EqualTo(intensite), "la porte franchie change l'intensité");
             Assert.That(equipement.Porte(objet.Emplacement), Is.SameAs(objet), "la porte franchie fait perdre l'équipement");
             Assert.That(run.Cuivre, Is.EqualTo(cuivre), "la porte franchie change la bourse");
             Assert.That(relance.Relances, Is.EqualTo(0), "la porte franchie relance");
