@@ -36,8 +36,15 @@ namespace Larsen.Tests
             (AnimationDuHeros.ULTIME, ActionDuHeros.Ultime, EtatDuHeros.CoupDeLUltime),
         };
 
+        static void Doubler(ref CoupDeLaSuite coup)
+        {
+            coup.elan *= 2;
+            coup.coup *= 2;
+            coup.recuperation *= 2;
+        }
+
         static float DureeDuCoup(ReglagesDuHeros r, string geste) =>
-            geste == AnimationDuHeros.ATTAQUE ? r.dureeDuCoup : geste == AnimationDuHeros.SPECIALE ? r.dureeDuCoupDeLaSpeciale : r.dureeDuCoupDeLUltime;
+            geste == AnimationDuHeros.ATTAQUE ? r.suiteDeLAttaque[0].coup : geste == AnimationDuHeros.SPECIALE ? r.dureeDuCoupDeLaSpeciale : r.dureeDuCoupDeLUltime;
 
         // ---- Le calage, à la première image du coup ----
 
@@ -160,7 +167,10 @@ namespace Larsen.Tests
                 switch (geste)
                 {
                     case AnimationDuHeros.ATTAQUE:
-                        doubles.dureeDeLElan *= 2; doubles.dureeDuCoup *= 2; doubles.dureeDeLaRecuperation *= 2; break;
+                        // Chaque coup de la suite et le coup de dash, qui joue le même geste, durent le double.
+                        for (int i = 0; i < doubles.suiteDeLAttaque.Length; i++) Doubler(ref doubles.suiteDeLAttaque[i]);
+                        Doubler(ref doubles.coupDeDash);
+                        break;
                     case AnimationDuHeros.SPECIALE:
                         doubles.dureeDeLElanDeLaSpeciale *= 2; doubles.dureeDuCoupDeLaSpeciale *= 2; doubles.dureeDeLaRecuperationDeLaSpeciale *= 2; break;
                     default:
@@ -176,7 +186,7 @@ namespace Larsen.Tests
                 // Les fenêtres de coup sont celles des réglages, et l'animation touche le coup quand elle s'ouvre.
                 foreach (var (d, r) in new[] { (a, livres), (b, doubles) })
                 {
-                    var attaque = AttaqueDuHeros.De(r);
+                    var attaque = AttaqueDuHeros.DeLaSuite(r, 0);
                     float elan = geste == AnimationDuHeros.ATTAQUE ? attaque.elan : geste == AnimationDuHeros.SPECIALE ? r.dureeDeLElanDeLaSpeciale : r.dureeDeLElanDeLUltime;
                     Assert.That(d.ouverture, Is.EqualTo(elan).Within(tolerance), "la fenêtre de coup ne s'ouvre pas au bout de l'élan des réglages");
                     Assert.That(d.fermeture - d.ouverture, Is.EqualTo(DureeDuCoup(r, geste)).Within(tolerance), "la fenêtre de coup ne dure pas le coup des réglages");
@@ -566,7 +576,7 @@ namespace Larsen.Tests
         {
             var r = HerosTests.ReglageLivre();
             enScene.Add(r);
-            var a = AttaqueDuHeros.De(r);
+            var a = AttaqueDuHeros.DeLaSuite(r, 0);
             var phases = new (EtatDuHeros etat, float duree)[]
             {
                 (EtatDuHeros.Elan, a.elan), (EtatDuHeros.Coup, a.coup),
@@ -615,7 +625,7 @@ namespace Larsen.Tests
         // Le demi-angle de la part de disque que touche le coup de `geste`, lu dans les réglages ; nul pour l'ultime, qui
         // touche tout autour du héros.
         static float? DemiAngleDuCoup(ReglagesDuHeros r, string geste) =>
-            geste == AnimationDuHeros.ATTAQUE ? AttaqueDuHeros.De(r).demiAngle
+            geste == AnimationDuHeros.ATTAQUE ? AttaqueDuHeros.DeLaSuite(r, 0).demiAngle
             : geste == AnimationDuHeros.SPECIALE ? r.demiAngleDeLaSpeciale
             : (float?)null;
 

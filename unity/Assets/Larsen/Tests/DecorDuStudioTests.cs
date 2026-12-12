@@ -239,7 +239,7 @@ namespace Larsen.Tests
                 var rendus = modele.GetComponentsInChildren<Renderer>();
                 Assert.That(rendus, Is.Not.Empty);
 
-                mannequin.Encaisser(reglages, reglages.degatsDuCoup);
+                mannequin.Encaisser(reglages, reglages.suiteDeLAttaque[0].degats);
                 Assert.That(mannequin.Eclaire, Is.True);
                 var bloc = new MaterialPropertyBlock();
                 foreach (var rendu in rendus)

@@ -430,7 +430,7 @@ namespace Larsen.Tests
                 Assert.That(duHeros.magnitude, Is.GreaterThan(2 * rayon), "le héros part dans le cercle ou à son bord : la salle se lancerait pendant que le joueur lit");
 
                 Assert.That(mannequin.Rayon, Is.GreaterThan(0), "le mannequin n'a pas de rayon : la borne ne prouve rien");
-                float portee = Mathf.Max(herosLivre.porteeDuCoup, herosLivre.porteeDeLaSpeciale);
+                float portee = Mathf.Max(herosLivre.suiteDeLAttaque[0].portee, herosLivre.porteeDeLaSpeciale);
                 float plusPres = PlusPresDuCercleEnFrappantLeMannequin(mannequin.transform.position, mannequin.Rayon, salle.depart.position, portee);
                 Assert.That(plusPres, Is.GreaterThan(rayon), "frapper le mannequin peut lancer la salle : on peut s'approcher à " + plusPres + " m du centre du cercle, de rayon " + rayon + " m");
 
@@ -573,7 +573,7 @@ namespace Larsen.Tests
                 var duHeros = heros.transform.position - boss.cercle.position;
                 duHeros.y = 0;
                 Assert.That(duHeros.magnitude, Is.GreaterThan(2 * rayon), "le héros part dans le cercle du boss ou à son bord : le boss arriverait pendant que le joueur lit");
-                float portee = Mathf.Max(herosLivre.porteeDuCoup, herosLivre.porteeDeLaSpeciale);
+                float portee = Mathf.Max(herosLivre.suiteDeLAttaque[0].portee, herosLivre.porteeDeLaSpeciale);
                 float plusPres = PlusPresDuCercleEnFrappantLeMannequin(mannequin.transform.position, mannequin.Rayon, boss.cercle.position, portee);
                 Assert.That(plusPres, Is.GreaterThan(rayon), "frapper le mannequin peut faire entrer dans le cercle du boss : on peut s'approcher à " + plusPres + " m de son centre");
             });

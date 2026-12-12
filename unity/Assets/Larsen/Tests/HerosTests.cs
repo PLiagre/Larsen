@@ -27,14 +27,17 @@ namespace Larsen.Tests
         [TearDown]
         public void Ranger() => Object.DestroyImmediate(r);
 
+        // Le premier coup de la suite : celui que lance chaque pression d'attaque fraîche.
+        AttaqueDuHeros Premier => AttaqueDuHeros.DeLaSuite(r, 0);
+
         // Le héros mené jusqu'au milieu de la phase voulue de son attaque.
         Heros EnAttaque(EtatDuHeros phase)
         {
             var h = new Heros(r);
             Assert.That(h.Presser(ActionDuHeros.Attaque), Is.True);
-            if (phase == EtatDuHeros.Elan) h.Avancer(r.dureeDeLElan / 2);
-            if (phase == EtatDuHeros.Coup) h.Avancer(r.dureeDeLElan + r.dureeDuCoup / 2);
-            if (phase == EtatDuHeros.Recuperation) h.Avancer(r.dureeDeLElan + r.dureeDuCoup + r.dureeDeLaRecuperation / 2);
+            if (phase == EtatDuHeros.Elan) h.Avancer(Premier.elan / 2);
+            if (phase == EtatDuHeros.Coup) h.Avancer(Premier.elan + Premier.coup / 2);
+            if (phase == EtatDuHeros.Recuperation) h.Avancer(Premier.elan + Premier.coup + Premier.recuperation / 2);
             Assert.That(h.Etat, Is.EqualTo(phase));
             return h;
         }
@@ -53,8 +56,8 @@ namespace Larsen.Tests
         {
             var h = new Heros(r);
             h.Diriger(Vector2.right);
-            Vector2 pas = h.Avancer(r.dureeDuCoup);
-            Assert.That(pas.x, Is.EqualTo(r.vitesseDeMarche * r.dureeDuCoup).Within(1e-5));
+            Vector2 pas = h.Avancer(Premier.coup);
+            Assert.That(pas.x, Is.EqualTo(r.vitesseDeMarche * Premier.coup).Within(1e-5));
             Assert.That(pas.y, Is.EqualTo(0).Within(1e-6));
             Assert.That(h.Regard, Is.EqualTo(Vector2.right));
         }
@@ -64,14 +67,14 @@ namespace Larsen.Tests
         {
             var h = new Heros(r);
             h.Diriger(new Vector2(3, 4));
-            Assert.That(h.Avancer(r.dureeDuCoup).magnitude, Is.EqualTo(r.vitesseDeMarche * r.dureeDuCoup).Within(1e-5));
+            Assert.That(h.Avancer(Premier.coup).magnitude, Is.EqualTo(r.vitesseDeMarche * Premier.coup).Within(1e-5));
         }
 
         [Test]
         public void SansStickLeHerosNeBougePas()
         {
             var h = new Heros(r);
-            Assert.That(h.Avancer(r.dureeDuCoup), Is.EqualTo(Vector2.zero));
+            Assert.That(h.Avancer(Premier.coup), Is.EqualTo(Vector2.zero));
         }
 
         // La pression change l'état dans l'appel même : l'action part à l'image où le bouton est pressé, sans
@@ -101,16 +104,16 @@ namespace Larsen.Tests
         {
             var h = new Heros(r);
             h.Presser(ActionDuHeros.Attaque);
-            h.Avancer(r.dureeDeLElan / 2);
+            h.Avancer(Premier.elan / 2);
             Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Elan));
             Assert.That(h.FenetreDuCoupOuverte, Is.False);
-            h.Avancer(r.dureeDeLElan / 2 + r.dureeDuCoup / 2);
+            h.Avancer(Premier.elan / 2 + Premier.coup / 2);
             Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Coup));
             Assert.That(h.FenetreDuCoupOuverte, Is.True);
-            h.Avancer(r.dureeDuCoup / 2 + r.dureeDeLaRecuperation / 2);
+            h.Avancer(Premier.coup / 2 + Premier.recuperation / 2);
             Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Recuperation));
             Assert.That(h.FenetreDuCoupOuverte, Is.False);
-            h.Avancer(r.dureeDeLaRecuperation);
+            h.Avancer(Premier.recuperation);
             Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Libre));
         }
 
@@ -120,7 +123,7 @@ namespace Larsen.Tests
         {
             var h = new Heros(r);
             h.Presser(ActionDuHeros.Attaque);
-            h.Avancer(r.dureeDeLElan + r.dureeDuCoup + r.dureeDeLaRecuperation / 2);
+            h.Avancer(Premier.elan + Premier.coup + Premier.recuperation / 2);
             Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Recuperation));
         }
 
@@ -131,9 +134,9 @@ namespace Larsen.Tests
             h.Diriger(Vector2.up);
             h.Presser(ActionDuHeros.Attaque);
             h.Diriger(Vector2.right);
-            Assert.That(h.Avancer(r.dureeDeLElan), Is.EqualTo(Vector2.zero));
+            Assert.That(h.Avancer(Premier.elan), Is.EqualTo(Vector2.zero));
             Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Coup));
-            Assert.That(h.Avancer(r.dureeDuCoup / 2), Is.EqualTo(Vector2.zero));
+            Assert.That(h.Avancer(Premier.coup / 2), Is.EqualTo(Vector2.zero));
             Assert.That(h.Regard, Is.EqualTo(Vector2.up), "le coup part dans la direction de la pression");
         }
 
@@ -142,7 +145,7 @@ namespace Larsen.Tests
         {
             var h = new Heros(r);
             h.Diriger(Vector2.left);
-            h.Avancer(r.dureeDuCoup);
+            h.Avancer(Premier.coup);
             h.Diriger(Vector2.zero);
             h.Presser(ActionDuHeros.Attaque);
             Assert.That(h.Regard, Is.EqualTo(Vector2.left), "sans stick, le coup part où le héros regarde");
@@ -158,7 +161,7 @@ namespace Larsen.Tests
             var h = EnAttaque(EtatDuHeros.Recuperation);
             h.Diriger(Vector2.right);
             Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Libre));
-            Assert.That(h.Avancer(r.dureeDuCoup).x, Is.GreaterThan(0));
+            Assert.That(h.Avancer(Premier.coup).x, Is.GreaterThan(0));
         }
 
         [Test]
@@ -167,9 +170,9 @@ namespace Larsen.Tests
             var h = new Heros(r);
             h.Presser(ActionDuHeros.Attaque);
             h.Diriger(Vector2.right);
-            Vector2 d = h.Avancer(r.dureeDeLElan + r.dureeDuCoup + r.dureeDeLaRecuperation / 2);
+            Vector2 d = h.Avancer(Premier.elan + Premier.coup + Premier.recuperation / 2);
             Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Libre));
-            Assert.That(d.x, Is.EqualTo(r.vitesseDeMarche * r.dureeDeLaRecuperation / 2).Within(1e-4));
+            Assert.That(d.x, Is.EqualTo(r.vitesseDeMarche * Premier.recuperation / 2).Within(1e-4));
         }
 
         [TestCase(EtatDuHeros.Elan)]
@@ -185,7 +188,7 @@ namespace Larsen.Tests
             Assert.That(h.TempsDansLEtat, Is.EqualTo(temps), "la pression refusée ne relance pas la phase");
             Assert.That(h.NumeroDAttaque, Is.EqualTo(numero));
             // La première attaque finit à son heure : la pression refusée ne l'a pas relancée.
-            h.Avancer(r.dureeDeLElan + r.dureeDuCoup + r.dureeDeLaRecuperation);
+            h.Avancer(Premier.elan + Premier.coup + Premier.recuperation);
             Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Libre));
         }
 
@@ -236,7 +239,7 @@ namespace Larsen.Tests
             Assert.That(h.Presser(ActionDuHeros.Attaque), Is.True);
             Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Elan));
             Assert.That(h.TraverseLesCorps, Is.False);
-            Assert.That(h.Avancer(r.dureeDeLElan / 2), Is.EqualTo(Vector2.zero), "le dash coupé ne pousse plus");
+            Assert.That(h.Avancer(Premier.elan / 2), Is.EqualTo(Vector2.zero), "le dash coupé ne pousse plus");
         }
 
         [Test]
@@ -286,7 +289,7 @@ namespace Larsen.Tests
         {
             var h = new Heros(r);
             h.Diriger(Vector2.left);
-            h.Avancer(r.dureeDuCoup);
+            h.Avancer(Premier.coup);
             h.Diriger(Vector2.zero);
             h.Presser(ActionDuHeros.Dash);
             Assert.That(h.Avancer(r.dureeDuDash / 2).x, Is.LessThan(0));
@@ -315,16 +318,16 @@ namespace Larsen.Tests
             var h = new Heros(r);
             h.Presser(ActionDuHeros.Attaque);
             Assert.That(h.Toucher(a), Is.False, "pendant l'élan, le coup ne touche pas encore");
-            h.Avancer(r.dureeDeLElan);
+            h.Avancer(Premier.elan);
             Assert.That(h.Toucher(a), Is.True);
             Assert.That(h.Toucher(a), Is.False, "la même cible n'est touchée qu'une fois par attaque");
             Assert.That(h.Toucher(b), Is.True);
             Assert.That(h.ADejaTouche(a), Is.True);
-            h.Avancer(r.dureeDuCoup);
+            h.Avancer(Premier.coup);
             Assert.That(h.Toucher(b), Is.False, "pendant la récupération, le coup ne touche plus");
             h.Presser(ActionDuHeros.Attaque);
             Assert.That(h.ADejaTouche(a), Is.False, "une nouvelle attaque oublie les cibles de la précédente");
-            h.Avancer(r.dureeDeLElan);
+            h.Avancer(Premier.elan);
             Assert.That(h.Toucher(a), Is.True);
         }
 
@@ -452,7 +455,7 @@ namespace Larsen.Tests
             var lent = ReglageLivre();
             try
             {
-                lent.dureeDeLElan *= 2;
+                for (int i = 0; i < lent.suiteDeLAttaque.Length; i++) lent.suiteDeLAttaque[i].elan *= 2;
                 lent.dureeDuDash *= 2;
                 lent.dureeDeLaParade *= 2;
                 lent.dureeDeLaRecuperationDeLaParade *= 2;
@@ -464,7 +467,7 @@ namespace Larsen.Tests
                 Assert.That(p.Etat, Is.EqualTo(EtatDuHeros.RecuperationDeLaParade), "la récupération de la parade ne suit pas son réglage");
                 var h = new Heros(lent);
                 h.Presser(ActionDuHeros.Attaque);
-                h.Avancer(r.dureeDeLElan * 1.5f);
+                h.Avancer(Premier.elan * 1.5f);
                 Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Elan));
                 var d = new Heros(lent);
                 d.Presser(ActionDuHeros.Dash);

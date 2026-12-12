@@ -458,15 +458,26 @@ namespace Larsen.Tests
             Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Libre));
         }
 
+        // La spéciale se compare à chaque coup de la suite et au coup de dash pour l'élan, la durée totale, la portée et le
+        // demi-angle. Pour les dégâts, elle se compare aux coups qui précèdent le dernier de la suite et au coup de dash : le
+        // dernier coup de la suite, le coup lourd, peut dépasser la spéciale.
         [Test]
         public void LaSpecialeEstPlusLenteEtPlusLargeQueLAttaque()
         {
-            Assert.That(r.dureeDeLElanDeLaSpeciale, Is.GreaterThan(r.dureeDeLElan), "l'élan de la spéciale n'est pas plus long : il ne se lit pas mieux");
-            Assert.That(r.dureeDeLElanDeLaSpeciale + r.dureeDuCoupDeLaSpeciale + r.dureeDeLaRecuperationDeLaSpeciale,
-                Is.GreaterThan(r.dureeDeLElan + r.dureeDuCoup + r.dureeDeLaRecuperation), "la spéciale n'est pas plus lente que l'attaque");
-            Assert.That(r.porteeDeLaSpeciale, Is.GreaterThan(r.porteeDuCoup));
-            Assert.That(r.demiAngleDeLaSpeciale, Is.GreaterThan(r.demiAngleDuCoup), "la spéciale n'est pas plus large");
-            Assert.That(r.degatsDeLaSpeciale, Is.GreaterThan(r.degatsDuCoup));
+            int dernier = r.suiteDeLAttaque.Length - 1;
+            Assert.That(dernier, Is.GreaterThan(0), "la suite n'a pas de coup lourd après d'autres coups : le test ne prouve rien");
+            var coups = new List<(string nom, CoupDeLaSuite coup, bool lourd)>();
+            for (int i = 0; i <= dernier; i++) coups.Add(("le coup " + (i + 1) + " de la suite", r.suiteDeLAttaque[i], i == dernier));
+            coups.Add(("le coup de dash", r.coupDeDash, false));
+            float dureeDeLaSpeciale = r.dureeDeLElanDeLaSpeciale + r.dureeDuCoupDeLaSpeciale + r.dureeDeLaRecuperationDeLaSpeciale;
+            foreach (var (nom, c, lourd) in coups)
+            {
+                Assert.That(r.dureeDeLElanDeLaSpeciale, Is.GreaterThan(c.elan), "l'élan de la spéciale n'est pas plus long que celui de " + nom + " : il ne se lit pas mieux");
+                Assert.That(dureeDeLaSpeciale, Is.GreaterThan(c.elan + c.coup + c.recuperation), "la spéciale n'est pas plus lente que " + nom);
+                Assert.That(r.porteeDeLaSpeciale, Is.GreaterThan(c.portee), "la spéciale ne porte pas plus loin que " + nom);
+                Assert.That(r.demiAngleDeLaSpeciale, Is.GreaterThan(c.demiAngle), "la spéciale n'est pas plus large que " + nom);
+                if (!lourd) Assert.That(r.degatsDeLaSpeciale, Is.GreaterThan(c.degats), "la spéciale ne fait pas plus mal que " + nom);
+            }
             Assert.That(r.degatsDeLUltime, Is.GreaterThan(r.degatsDeLaSpeciale));
         }
 
@@ -652,11 +663,11 @@ namespace Larsen.Tests
         {
             PoserLaScene(squelette);
             // Trop loin et trop de côté pour l'attaque, à portée de la spéciale.
-            float distance = (r.porteeDuCoup + r.porteeDeLaSpeciale) / 2 + 0.5f;
+            float distance = (r.suiteDeLAttaque[0].portee + r.porteeDeLaSpeciale) / 2 + 0.5f;
             float angle = r.demiAngleDeLaSpeciale - 5;
             var loin = PoserUnMannequin(distance, 0);
-            var deCote = PoserUnMannequin(r.porteeDuCoup * 0.9f, angle);
-            var derriere = PoserUnMannequin(r.porteeDuCoup * 0.9f, 180);
+            var deCote = PoserUnMannequin(r.suiteDeLAttaque[0].portee * 0.9f, angle);
+            var derriere = PoserUnMannequin(r.suiteDeLAttaque[0].portee * 0.9f, 180);
 
             Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True);
             FinirLeGeste();
@@ -699,13 +710,13 @@ namespace Larsen.Tests
         public void SurLeTempsLaSpecialeEtLUltimePortentLeMemeBonusQueLAttaque([Values] bool squelette)
         {
             PoserLaScene(squelette);
-            var mannequin = PoserUnMannequin(r.porteeDuCoup * 0.8f, 0);
+            var mannequin = PoserUnMannequin(r.suiteDeLAttaque[0].portee * 0.8f, 0);
             float facteur = 1 + temps.bonusDeDegats;
 
             PoserLHorloge(TEMPS_VISE);
             Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True);
             FinirLeGeste();
-            Assert.That(mannequin.DerniersDegats, Is.EqualTo(r.degatsDuCoup * facteur).Within(1e-3), "l'attaque sur le temps n'a pas son bonus : le test ne prouve rien");
+            Assert.That(mannequin.DerniersDegats, Is.EqualTo(r.suiteDeLAttaque[0].degats * facteur).Within(1e-3), "l'attaque sur le temps n'a pas son bonus : le test ne prouve rien");
 
             PoserLHorloge(TEMPS_VISE + 1);
             Assert.That(controle.Commander(ActionDuHeros.Speciale, Vector2.up), Is.True);

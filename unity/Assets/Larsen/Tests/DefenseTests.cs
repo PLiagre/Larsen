@@ -343,8 +343,8 @@ namespace Larsen.Tests
             Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.right), Is.True);
             Assert.That(gestes[0].SurLeTemps, Is.True);
             float degats = controle.DegatsDuCoup;
-            Assert.That(degats, Is.GreaterThan(reglages.degatsDuCoup), "le coup sur le temps n'a pas son bonus : le test ne prouve rien");
-            for (int i = 0; i < 100 && controle.CoupsPortes == 0; i++) controle.Avancer(reglages.dureeDuCoup / 4);
+            Assert.That(degats, Is.GreaterThan(reglages.suiteDeLAttaque[0].degats), "le coup sur le temps n'a pas son bonus : le test ne prouve rien");
+            for (int i = 0; i < 100 && controle.CoupsPortes == 0; i++) controle.Avancer(reglages.suiteDeLAttaque[0].coup / 4);
             Assert.That(controle.CoupsPortes, Is.EqualTo(1), "le coup du héros ne touche pas l'ennemi");
             Assert.That(ennemi.Automate.PointsDeVie, Is.EqualTo(reglagesDeLEnnemi.pointsDeVie - degats).Within(1e-4));
             Assert.That(ennemi.Eclaire, Is.True, "l'ennemi touché ne s'éclaire pas");

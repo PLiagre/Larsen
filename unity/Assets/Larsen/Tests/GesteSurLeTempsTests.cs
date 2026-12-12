@@ -38,7 +38,7 @@ namespace Larsen.Tests
         readonly List<GameObject> poses = new List<GameObject>();
         readonly List<GesteDuHeros> gestes = new List<GesteDuHeros>();
 
-        float Pas => reglages.dureeDuCoup / PAS_PAR_COUP;
+        float Pas => reglages.suiteDeLAttaque[0].coup / PAS_PAR_COUP;
         double DureeDUnTemps => 60.0 / temps.tempo;
 
         [SetUp]
@@ -58,7 +58,7 @@ namespace Larsen.Tests
             mannequin = corps.AddComponent<Mannequin>();
             Physics.SyncTransforms();
             // De centre à centre : à mi-chemin entre le contact des deux corps et le bout de la portée du coup.
-            float distance = (controle.Corps.radius + mannequin.Rayon + reglages.porteeDuCoup + mannequin.Rayon) / 2;
+            float distance = (controle.Corps.radius + mannequin.Rayon + reglages.suiteDeLAttaque[0].portee + mannequin.Rayon) / 2;
             corps.transform.position = controle.transform.position + Vector3.forward * distance;
             Physics.SyncTransforms();
 
@@ -115,7 +115,7 @@ namespace Larsen.Tests
             return pas;
         }
 
-        float DegatsSurLeTemps => reglages.degatsDuCoup * (1 + temps.bonusDeDegats);
+        float DegatsSurLeTemps => reglages.suiteDeLAttaque[0].degats * (1 + temps.bonusDeDegats);
 
         [Test]
         public void UneAttaqueSurLeTempsPorteLeBonusDesReglages()
@@ -129,7 +129,7 @@ namespace Larsen.Tests
             Assert.That(gestes[0].SurLeTemps, Is.True);
             Assert.That(gestes[0].Jugement.Indice, Is.EqualTo(TEMPS_VISE));
             Assert.That(mannequin.DerniersDegats, Is.EqualTo(DegatsSurLeTemps).Within(1e-4));
-            Assert.That(mannequin.DerniersDegats, Is.GreaterThan(reglages.degatsDuCoup), "le bonus ajoute");
+            Assert.That(mannequin.DerniersDegats, Is.GreaterThan(reglages.suiteDeLAttaque[0].degats), "le bonus ajoute");
         }
 
         // La preuve de la fiche : hors du temps, rien n'est retiré. L'attaque part à la pression, touche au même pas
@@ -153,7 +153,7 @@ namespace Larsen.Tests
             int pasHorsDuTemps = JusquAuCoup();
 
             Assert.That(pasHorsDuTemps, Is.EqualTo(pasSansMorceau), "le coup hors du temps arrive plus tard");
-            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.degatsDuCoup), "un dégât est retiré hors du temps");
+            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.suiteDeLAttaque[0].degats), "un dégât est retiré hors du temps");
             Assert.That(mannequin.DerniersDegats, Is.EqualTo(degatsSansMorceau));
             Assert.That(mannequin.CoupsRecus, Is.EqualTo(2));
         }
@@ -254,7 +254,7 @@ namespace Larsen.Tests
             Assert.That(Attaquer(), Is.True);
             PoserLHorloge(DureeDUnTemps * 1000);
             JusquAuCoup();
-            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.degatsDuCoup), "pressé à côté, touché sur le temps suivant : pas de bonus");
+            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.suiteDeLAttaque[0].degats), "pressé à côté, touché sur le temps suivant : pas de bonus");
         }
 
         [Test]
@@ -263,14 +263,14 @@ namespace Larsen.Tests
             PoserLHorloge(0);
             Attaquer();
             JusquAuCoup();
-            float gain = mannequin.DerniersDegats - reglages.degatsDuCoup;
+            float gain = mannequin.DerniersDegats - reglages.suiteDeLAttaque[0].degats;
             for (int i = 0; i < PAS_MAX && controle.Automate.Etat != EtatDuHeros.Libre; i++) controle.Avancer(Pas);
 
             temps.bonusDeDegats *= 2;
             Attaquer();
             JusquAuCoup();
             Assert.That(gain, Is.GreaterThan(0));
-            Assert.That(mannequin.DerniersDegats - reglages.degatsDuCoup, Is.EqualTo(2 * gain).Within(1e-4));
+            Assert.That(mannequin.DerniersDegats - reglages.suiteDeLAttaque[0].degats, Is.EqualTo(2 * gain).Within(1e-4));
         }
 
         [Test]
@@ -300,7 +300,7 @@ namespace Larsen.Tests
             JusquAuCoup();
             Assert.That(gestes[0].Juge, Is.False);
             Assert.That(gestes[0].SurLeTemps, Is.False);
-            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.degatsDuCoup));
+            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.suiteDeLAttaque[0].degats));
         }
 
         // Le morceau programmé n'a pas encore joué son premier échantillon (son délai de départ) : le geste n'est pas
@@ -315,7 +315,7 @@ namespace Larsen.Tests
 
             Assert.That(gestes[0].Juge, Is.False, "un geste fait avant que la musique joue est jugé");
             Assert.That(gestes[0].SurLeTemps, Is.False);
-            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.degatsDuCoup));
+            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.suiteDeLAttaque[0].degats));
         }
 
         [Test]

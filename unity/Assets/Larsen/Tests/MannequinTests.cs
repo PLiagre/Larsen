@@ -42,10 +42,10 @@ namespace Larsen.Tests
         readonly List<GameObject> poses = new List<GameObject>();
         readonly List<GameObject> eteintes = new List<GameObject>();
 
-        float Pas => reglages.dureeDuCoup / PAS_PAR_COUP;
+        float Pas => reglages.suiteDeLAttaque[0].coup / PAS_PAR_COUP;
         double DureeDUnTemps => 60.0 / temps.tempo;
         double DemiTempsMs => DureeDUnTemps * 1000 / 2;
-        float DegatsSurLeTemps => reglages.degatsDuCoup * (1 + temps.bonusDeDegats);
+        float DegatsSurLeTemps => reglages.suiteDeLAttaque[0].degats * (1 + temps.bonusDeDegats);
 
         [SetUp]
         public void Preparer()
@@ -64,7 +64,7 @@ namespace Larsen.Tests
             mannequin.reglages = reglages;
             Physics.SyncTransforms();
             // De centre à centre : à mi-chemin entre le contact des deux corps et le bout de la portée du coup.
-            float distance = (controle.Corps.radius + mannequin.Rayon + reglages.porteeDuCoup + mannequin.Rayon) / 2;
+            float distance = (controle.Corps.radius + mannequin.Rayon + reglages.suiteDeLAttaque[0].portee + mannequin.Rayon) / 2;
             corps.transform.position = controle.transform.position + Vector3.forward * distance;
             Physics.SyncTransforms();
 
@@ -129,8 +129,8 @@ namespace Larsen.Tests
             Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre));
         }
 
-        // Avec les réglages livrés : le nom, puis 10 hors du temps, puis 15 sur le temps, donc « 1 coup · dernier : 10,
-        // hors du temps » puis « 2 coups · dernier : 15, sur le temps ».
+        // Avec les réglages livrés : le nom, puis 15 hors du temps, puis 22,5 sur le temps, que la trace arrondit au pair
+        // comme `Mathf.RoundToInt`, donc « 1 coup · dernier : 15, hors du temps » puis « 2 coups · dernier : 22, sur le temps ».
         [Test]
         public void ChaqueCoupLaisseUneTraceEcriteQuiResteEtSeMetAJour()
         {
@@ -142,8 +142,8 @@ namespace Larsen.Tests
 
             PoserLHorloge(DemiTempsMs);
             FrapperPuisRecuperer();
-            Assert.That(mannequin.Ecrit, Is.EqualTo(string.Format(Mannequin.PHRASE_D_UN_COUP, 1, Mathf.RoundToInt(reglages.degatsDuCoup)) + Mannequin.HORS_DU_TEMPS));
-            Assert.That(mannequin.Ecrit, Is.EqualTo("1 coup · dernier : 10, hors du temps"));
+            Assert.That(mannequin.Ecrit, Is.EqualTo(string.Format(Mannequin.PHRASE_D_UN_COUP, 1, Mathf.RoundToInt(reglages.suiteDeLAttaque[0].degats)) + Mannequin.HORS_DU_TEMPS));
+            Assert.That(mannequin.Ecrit, Is.EqualTo("1 coup · dernier : 15, hors du temps"));
             Assert.That(mannequin.Texte.text, Is.EqualTo(mannequin.Ecrit));
             Assert.That(mannequin.DernierSurLeTemps, Is.False, "le coup hors du temps n'est pas jugé hors du temps");
             float premiers = mannequin.DerniersDegats;
@@ -151,7 +151,7 @@ namespace Larsen.Tests
             PoserLHorloge(0);
             FrapperPuisRecuperer();
             Assert.That(mannequin.Ecrit, Is.EqualTo(string.Format(Mannequin.PHRASE_DES_COUPS, 2, Mathf.RoundToInt(DegatsSurLeTemps)) + Mannequin.SUR_LE_TEMPS));
-            Assert.That(mannequin.Ecrit, Is.EqualTo("2 coups · dernier : 15, sur le temps"));
+            Assert.That(mannequin.Ecrit, Is.EqualTo("2 coups · dernier : 22, sur le temps"));
             Assert.That(mannequin.DernierSurLeTemps, Is.True, "le coup sur le temps n'est pas jugé sur le temps");
             Assert.That(mannequin.DerniersDegats, Is.GreaterThan(premiers), "le coup sur le temps ne vaut pas plus que le coup hors du temps");
             Assert.That(mannequin.Toile.enabled, Is.True, "le texte écrit n'est pas montré");
@@ -171,8 +171,8 @@ namespace Larsen.Tests
         }
 
         // Vingt vraies attaques d'un vrai héros, pressées à vingt instants répartis sur un temps (de l'instant du temps
-        // jusqu'au suivant, d'un vingtième de temps chacun) : chaque trace dit « sur le temps » à `degatsDuCoup` plus le bonus
-        // si la pression tombe dans la demi-fenêtre du joueur autour du battement le plus proche, « hors du temps » aux
+        // jusqu'au suivant, d'un vingtième de temps chacun) : chaque trace dit « sur le temps » aux dégâts du premier coup de la suite plus
+        // le bonus si la pression tombe dans la demi-fenêtre du joueur autour du battement le plus proche, « hors du temps » aux
         // dégâts du coup sinon ; et la charge de l'ultime monte d'un cran exactement quand la trace dit « sur le temps ».
         // L'attendu se tire de la fenêtre et du tempo des réglages, instant par instant.
         [Test]
@@ -193,7 +193,7 @@ namespace Larsen.Tests
                 FrapperPuisRecuperer();
 
                 string instant = "à " + decalageMs.ToString("0.#") + " ms du temps, " + ecartAuBattementMs.ToString("0.#") + " ms du battement le plus proche";
-                float degats = attenduSurLeTemps ? DegatsSurLeTemps : reglages.degatsDuCoup;
+                float degats = attenduSurLeTemps ? DegatsSurLeTemps : reglages.suiteDeLAttaque[0].degats;
                 Assert.That(mannequin.CoupsRecus, Is.EqualTo(coupsAvant + 1), instant + " : le coup ne touche pas une fois");
                 Assert.That(mannequin.DernierSurLeTemps, Is.EqualTo(attenduSurLeTemps), instant + " : le jugement de la trace n'est pas celui de la fenêtre");
                 Assert.That(mannequin.Ecrit, Is.EqualTo(Mannequin.Trace(coupsAvant + 1, degats, attenduSurLeTemps)), instant);
@@ -207,8 +207,8 @@ namespace Larsen.Tests
             Assert.That(FautesDeLEchantillon(surLeTemps, horsDuTemps), Is.Empty, "toutes les traces disent la même chose");
             Assert.That(surLeTemps, Is.EqualTo(7), "traces « sur le temps »");
             Assert.That(horsDuTemps, Is.EqualTo(13), "traces « hors du temps »");
-            Assert.That(Mathf.RoundToInt(DegatsSurLeTemps), Is.EqualTo(15));
-            Assert.That(Mathf.RoundToInt(reglages.degatsDuCoup), Is.EqualTo(10));
+            Assert.That(Mathf.RoundToInt(DegatsSurLeTemps), Is.EqualTo(22));
+            Assert.That(Mathf.RoundToInt(reglages.suiteDeLAttaque[0].degats), Is.EqualTo(15));
             Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(surLeTemps * reglages.chargeParGesteJuste), "la charge de l'ultime n'a pas gagné un cran par trace « sur le temps »");
             Assert.That(controle.Automate.ChargeDeLUltime, Is.LessThan(reglages.chargeMaximaleDeLUltime), "la jauge est pleine : le plafond cache des crans");
         }
@@ -229,7 +229,7 @@ namespace Larsen.Tests
             controle.horloge = null;
 
             FrapperPuisRecuperer();
-            Assert.That(mannequin.Ecrit, Is.EqualTo(string.Format(Mannequin.PHRASE_D_UN_COUP, 1, 10)));
+            Assert.That(mannequin.Ecrit, Is.EqualTo(string.Format(Mannequin.PHRASE_D_UN_COUP, 1, 15)));
             Assert.That(mannequin.Ecrit, Does.Not.Contain("temps"));
             Assert.That(mannequin.DernierSurLeTemps, Is.Null, "un coup que nul morceau n'a jugé est jugé");
         }

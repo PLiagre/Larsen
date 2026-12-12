@@ -84,7 +84,7 @@ namespace Larsen.Tests
         // durée de l'animation qu'il joue.
         static (float avant, float duree) Phase(EtatDuHeros etat, bool court, ReglagesDuHeros r, IReadOnlyDictionary<string, float> durees)
         {
-            var a = AttaqueDuHeros.De(r);
+            var a = AttaqueDuHeros.DeLaSuite(r, 0);
             switch (etat)
             {
                 case EtatDuHeros.Elan: return (0, a.elan);

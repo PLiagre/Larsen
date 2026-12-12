@@ -278,14 +278,15 @@ namespace Larsen.Tests
 
         // ------------------------------- les armes
 
-        // Rouge d'abord : chacune des cinq armes du fichier du jeu, portée, donne à l'attaque qui part les sept chiffres de
-        // `ReglagesDuHeros.asset`, lus dans l'asset : l'élan, le coup, la récupération, la portée, le demi-angle, les dégâts,
-        // et elle enchaîne ; aucune ne porte de genre.
+        // Rouge d'abord : chacune des cinq armes du fichier du jeu, portée, donne à l'attaque qui part les sept chiffres du
+        // premier coup de la suite de `ReglagesDuHeros.asset`, lus dans l'asset : l'élan, le coup, la récupération, la portée,
+        // le demi-angle, les dégâts, et elle enchaîne ; aucune ne porte de genre.
         [Test]
         public void ChaqueArmePorteeDonneLAttaqueDuReglage()
         {
             var livre = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE);
             Assert.That(livre, Is.Not.Null, "le réglage du héros n'est pas à " + HerosTests.CHEMIN_DU_REGLAGE);
+            var premier = livre.suiteDeLAttaque[0];
             Assert.That(Butin.Genres, Is.Empty, "le fichier d'objets du jeu déclare des genres : " + string.Join(", ", Butin.Genres.Select(g => g.Nom)));
             controle.equipement = equipement;
             var armes = Butin.Objets.Where(o => o.Emplacement == ARME).ToList();
@@ -300,12 +301,12 @@ namespace Larsen.Tests
                 Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True, "l'attaque ne part pas avec " + arme.Nom);
                 var a = controle.Automate.AttaqueEnCours;
                 Assert.That(a.genre, Is.Null, arme.Nom + " : l'attaque porte un genre");
-                Assert.That(a.elan, Is.EqualTo(livre.dureeDeLElan), arme.Nom + " : l'élan");
-                Assert.That(a.coup, Is.EqualTo(livre.dureeDuCoup), arme.Nom + " : le coup");
-                Assert.That(a.recuperation, Is.EqualTo(livre.dureeDeLaRecuperation), arme.Nom + " : la récupération");
-                Assert.That(a.portee, Is.EqualTo(livre.porteeDuCoup), arme.Nom + " : la portée");
-                Assert.That(a.demiAngle, Is.EqualTo(livre.demiAngleDuCoup), arme.Nom + " : le demi-angle");
-                Assert.That(a.degats, Is.EqualTo(livre.degatsDuCoup), arme.Nom + " : les dégâts");
+                Assert.That(a.elan, Is.EqualTo(premier.elan), arme.Nom + " : l'élan");
+                Assert.That(a.coup, Is.EqualTo(premier.coup), arme.Nom + " : le coup");
+                Assert.That(a.recuperation, Is.EqualTo(premier.recuperation), arme.Nom + " : la récupération");
+                Assert.That(a.portee, Is.EqualTo(premier.portee), arme.Nom + " : la portée");
+                Assert.That(a.demiAngle, Is.EqualTo(premier.demiAngle), arme.Nom + " : le demi-angle");
+                Assert.That(a.degats, Is.EqualTo(premier.degats), arme.Nom + " : les dégâts");
                 Assert.That(a.enchaine, Is.True, arme.Nom + " : l'attaque n'enchaîne pas");
                 for (int pas = 0; pas < 2000 && controle.Automate.Etat != EtatDuHeros.Libre; pas++) controle.Avancer(0.01f);
                 Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre), "le héros ne redevient pas libre après le coup de " + arme.Nom);

@@ -961,7 +961,10 @@ sur le temps.
 
 | coup | arrêt sur image | secousse | éclat | son | force |
 |---|---|---|---|---|---|
-| l'attaque (`impactDeLAttaque`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1 | coup |
+| le premier coup de la suite (`suiteDeLAttaque[0].impact`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1 | coup |
+| le deuxième coup (`suiteDeLAttaque[1].impact`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1,08 | coup |
+| le troisième coup (`suiteDeLAttaque[2].impact`) | 0,08 s | 0,16 m en 0,18 s | 0,9 m, 0,14 s, sur la cible | `impact`, volume 1, hauteur 0,85 | coup fort |
+| le coup de dash (`coupDeDash.impact`) | 0,06 s | 0,1 m en 0,14 s | 0,7 m, 0,12 s, sur la cible | `impact`, volume 0,9, hauteur 0,95 | coup |
 | la spéciale (`impactDeLaSpeciale`) | 0,09 s | 0,18 m en 0,2 s | 0,9 m, 0,16 s, sur la cible | `impact`, volume 1, hauteur 0,85 | coup fort |
 | l'ultime (`impactDeLUltime`) | 0,12 s | 0,3 m en 0,3 s | 1,2 m, 0,2 s, sur la cible | `impact`, volume 1, hauteur 0,7 | coup fort |
 | le coup bloqué (`impactDuCoupBloque`) | 0,03 s | 0,05 m en 0,1 s | 0,4 m, 0,1 s, sur le héros | `parade`, volume 0,8, hauteur 1 | aucune |
@@ -1029,13 +1032,47 @@ un test garde ce tableau égal à l'asset.
 
 | réglage | champ | valeur |
 |---|---|---|
-| vitesse de marche | `vitesseDeMarche` | 7 m/s |
-| durée de l'élan | `dureeDeLElan` | 0,08 s |
-| durée du coup | `dureeDuCoup` | 0,1 s |
-| durée de la récupération | `dureeDeLaRecuperation` | 0,22 s |
-| portée du coup | `porteeDuCoup` | 1,8 m |
-| demi-angle du coup | `demiAngleDuCoup` | 60 ° |
-| dégâts du coup | `degatsDuCoup` | 10 points |
+| vitesse de marche | `vitesseDeMarche` | 7,5 m/s |
+| durée de la montée de la course | `dureeDeLaMontee` | 0,05 s, de l'arrêt à la pleine vitesse |
+| durée de l'arrêt de la course | `dureeDeLArret` | 0,04 s, de la pleine vitesse à l'arrêt |
+| durée maximale de la montée et de l'arrêt | `dureeMaximaleDeLaMonteeEtDeLArret` | 0,1 s, plafond de la montée et de l'arrêt |
+| durée de l'élan du premier coup de la suite | `suiteDeLAttaque[0].elan` | 0,06 s |
+| fenêtre où touche le premier coup de la suite | `suiteDeLAttaque[0].coup` | 0,08 s |
+| durée de la récupération du premier coup de la suite | `suiteDeLAttaque[0].recuperation` | 0,18 s |
+| portée du premier coup de la suite | `suiteDeLAttaque[0].portee` | 1,8 m |
+| demi-angle du premier coup de la suite | `suiteDeLAttaque[0].demiAngle` | 60 ° |
+| dégâts du premier coup de la suite | `suiteDeLAttaque[0].degats` | 15 points |
+| avancée du premier coup de la suite | `suiteDeLAttaque[0].avancee` | 0,5 m |
+| durée de l'élan du deuxième coup de la suite | `suiteDeLAttaque[1].elan` | 0,06 s |
+| fenêtre où touche le deuxième coup de la suite | `suiteDeLAttaque[1].coup` | 0,08 s |
+| durée de la récupération du deuxième coup de la suite | `suiteDeLAttaque[1].recuperation` | 0,2 s |
+| portée du deuxième coup de la suite | `suiteDeLAttaque[1].portee` | 1,8 m |
+| demi-angle du deuxième coup de la suite | `suiteDeLAttaque[1].demiAngle` | 60 ° |
+| dégâts du deuxième coup de la suite | `suiteDeLAttaque[1].degats` | 15 points |
+| avancée du deuxième coup de la suite | `suiteDeLAttaque[1].avancee` | 0,5 m |
+| durée de l'élan du troisième coup de la suite | `suiteDeLAttaque[2].elan` | 0,12 s |
+| fenêtre où touche le troisième coup de la suite | `suiteDeLAttaque[2].coup` | 0,1 s |
+| durée de la récupération du troisième coup de la suite | `suiteDeLAttaque[2].recuperation` | 0,3 s |
+| portée du troisième coup de la suite | `suiteDeLAttaque[2].portee` | 1,8 m |
+| demi-angle du troisième coup de la suite | `suiteDeLAttaque[2].demiAngle` | 60 ° |
+| dégâts du troisième coup de la suite | `suiteDeLAttaque[2].degats` | 30 points |
+| avancée du troisième coup de la suite | `suiteDeLAttaque[2].avancee` | 0,9 m |
+| délai de la suite | `delaiDeLaSuite` | 0,35 s après la récupération d'un coup, pour lancer le suivant |
+| durée de l'élan du coup de dash | `coupDeDash.elan` | 0,04 s |
+| fenêtre où touche le coup de dash | `coupDeDash.coup` | 0,08 s |
+| durée de la récupération du coup de dash | `coupDeDash.recuperation` | 0,2 s |
+| portée du coup de dash | `coupDeDash.portee` | 1,8 m |
+| demi-angle du coup de dash | `coupDeDash.demiAngle` | 60 ° |
+| dégâts du coup de dash | `coupDeDash.degats` | 20 points |
+| avancée du coup de dash | `coupDeDash.avancee` | 1,2 m |
+| fenêtre du coup de dash | `fenetreDuCoupDeDash` | 0,15 s après la fin du dash |
+| avancée maximale d'un coup | `avanceeMaximale` | 1,5 m, plafond de l'avancée de chaque coup |
+| fenêtre de l'appui gardé | `fenetreDeLAppuiGarde` | 0,2 s réelles |
+| fenêtre maximale de l'appui gardé | `fenetreMaximaleDeLAppuiGarde` | 0,3 s, plafond de la fenêtre |
+| portée de l'aimantation | `porteeDeLAimantation` | 3,5 m |
+| demi-angle du cône d'aimantation | `demiAngleDuConeDAimantation` | 35 ° |
+| angle d'aimantation | `angleDAimantation` | 35 ° |
+| angle maximal d'aimantation | `angleMaximalDAimantation` | 45 °, plafond de l'angle |
 | durée de l'élan de la spéciale | `dureeDeLElanDeLaSpeciale` | 0,25 s |
 | durée du coup de la spéciale | `dureeDuCoupDeLaSpeciale` | 0,12 s |
 | durée de la récupération de la spéciale | `dureeDeLaRecuperationDeLaSpeciale` | 0,35 s |
@@ -1054,8 +1091,9 @@ un test garde ce tableau égal à l'asset.
 | hauteur des effets | `hauteurDesEffets` | 0,012 m au-dessus des pieds |
 | segments des effets | `segmentsDesEffets` | 64 |
 | épaisseur de l'onde de l'ultime | `epaisseurDeLOnde` | 0,7 m |
-| durée du dash | `dureeDuDash` | 0,18 s |
-| distance du dash | `distanceDuDash` | 4,5 m |
+| durée du dash | `dureeDuDash` | 0,14 s |
+| distance du dash | `distanceDuDash` | 3,6 m |
+| durée de la traînée du dash | `dureeDeLaTraineeDuDash` | 0,2 s après la fin du dash |
 | durée de la parade | `dureeDeLaParade` | 0,4 s |
 | durée de la récupération de la parade | `dureeDeLaRecuperationDeLaParade` | 0,25 s |
 | points de vie | `pointsDeVie` | 5 points |

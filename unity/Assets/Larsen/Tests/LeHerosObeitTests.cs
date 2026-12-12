@@ -126,7 +126,7 @@ namespace Larsen.Tests
             var corps = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             aDetruire.Add(corps);
             var cible = corps.AddComponent<Mannequin>();
-            corps.transform.position = controle.transform.position + Vector3.forward * (r.porteeDuCoup * 0.6f);
+            corps.transform.position = controle.transform.position + Vector3.forward * (r.suiteDeLAttaque[0].portee * 0.6f);
             Physics.SyncTransforms();
             return cible;
         }
