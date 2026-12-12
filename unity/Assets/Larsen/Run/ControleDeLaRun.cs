@@ -686,7 +686,12 @@ namespace Larsen
             var lue = horloge.Horloge;
             var carte = lue.Carte;
             long k = Math.Max(0, carte.DernierTempsAtteint(lue.Instant(horloge.EchantillonsJoues)));
-            if (!carte.EstConstante && k + 1 >= carte.NombreDeTemps) k = carte.NombreDeTemps - 1 - 1;
+            if (!carte.EstConstante)
+            {
+                // Le dernier temps de la carte n'a pas de suivant : la durée se lit sur celui d'avant.
+                long dernier = carte.NombreDeTemps - 1;
+                if (k >= dernier) k = dernier - 1;
+            }
             if (k < 0) return 0;
             double duree = carte.InstantDuTemps(k + 1) - carte.InstantDuTemps(k);
             return duree > 0 ? echantillons / (double)lue.Frequence / duree : 0;
