@@ -1894,12 +1894,12 @@ namespace Larsen.Tests
                 (LegendesDesCommandes.PHRASE_DE_LA_ZONE, reglages.rangeesDeLaPhraseDeLaZone),
                 (LegendesDesCommandes.PHRASE_HORS_DU_TEMPS, reglages.rangeesDeLaPhraseHorsDuTemps),
                 (LegendesDesCommandes.PHRASE_DE_LA_VIE, reglages.rangeesDeLaPhraseDeLaVie),
-                (LegendesDesCommandes.PhraseDuCombo(couches, couches.couchesDisponibles), reglages.rangeesDeLaPhraseDuCombo),
+                (LegendesDesCommandes.PhraseDuCombo(couches), reglages.rangeesDeLaPhraseDuCombo),
                 (LegendesDesCommandes.PhraseDeLUltime(reglages), reglages.rangeesDeLaPhraseDeLUltime),
             };
             Assert.That(phrasesAttendues, Has.Length.EqualTo(6));
             Assert.That(phrasesAttendues.Select(p => p.rangees), Has.All.GreaterThan(0), "une phrase n'a pas ses rangées réglées : la preuve ne prouve rien");
-            var duPanneau = PanneauDesCommandes.PhrasesDuPanneau(reglages, couches, couches.couchesDisponibles);
+            var duPanneau = PanneauDesCommandes.PhrasesDuPanneau(reglages, couches);
             Assert.That(duPanneau.Select(f => (f.texte, f.rangees)), Is.EqualTo(phrasesAttendues), "les phrases que lit la pause ne sont pas les six attendues, avec leurs rangées");
 
             Assert.That(ecran.LignesDeLaPage.Select(l => l.verbe), Is.EqualTo(attendues.Select(l => l.verbe)));
@@ -1948,8 +1948,7 @@ namespace Larsen.Tests
             Assert.That(combo, Is.Not.Null, "la page n'a pas de phrase du combo");
             Assert.That(combo, Does.Contain("−" + couchesDuCombo.chuteSurUnCoup + " par coup reçu."));
             Assert.That(combo, Does.Contain("les " + couchesDuCombo.tempsAvantLErosion + " éteints, −" + couchesDuCombo.erosionParTemps + " par temps."));
-            foreach (int seuil in couchesDuCombo.seuils.Skip(1))
-                Assert.That(combo, Does.Contain(seuil.ToString()), "la phrase ne dit pas le seuil " + seuil);
+            Assert.That(combo, Does.Not.Contain("couche"), "la phrase du combo de la page nomme une couche : le combo n'en ouvre aucune");
         }
 
         // Sans les couches du morceau, le combo n'a pas de règles à dire : la page n'a que cinq phrases, et pas celle du combo.
@@ -1963,58 +1962,43 @@ namespace Larsen.Tests
             Assert.That(ecran.TextesDeLaPage, Has.Count.EqualTo(ecran.LignesDeLaPage.Count + 5));
         }
 
-        // La sous-phrase qui cite `seuils` : « À 4 de combo, … » pour un seuil, « À 4 et 10 de combo, … » pour deux.
-        static string PhraseDesSeuils(params int[] seuils) => "À " + string.Join(" et ", seuils) + " de combo, le morceau gagne une couche.";
-
-        // La page refait la phrase du combo à chaque ouverture, d'après le plafond que porte le combo relié : sans objet
-        // deux couches, un rare en ouvre une troisième, l'équipement vidé les referme. La hauteur de la page et la place de
-        // ses textes ne bougent pas : les rangées sont réservées.
+        // Ce que le héros porte ne change rien à la phrase du combo de la page : sans objet, avec un rare porté puis
+        // l'équipement vidé, la page dit la même phrase, celle des réglages des couches, et elle ne nomme aucune couche. La
+        // hauteur de la page et la place de ses textes ne bougent pas.
         [Test]
-        public void LaPhraseDuComboDeLaPageSuitLePlafondDeLEquipement()
+        public void LaPhraseDuComboDeLaPageNeChangePasQuandOnEquipeUnRareNiQuandOnVideLEquipement()
         {
             couchesDuCombo = CouchesEnSceneTests.CouchesLivrees();
             horloge.couches = couchesDuCombo;
-            var equipement = Poser(new GameObject("Équipement d'essai")).AddComponent<EquipementDuHeros>();
-            equipement.fichier = AssetDatabase.LoadAssetAtPath<TextAsset>(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS);
-            Assert.That(equipement.Preparer(), Is.True, "le fichier d'objets du jeu est refusé : " + equipement.Refus);
-            var combo = Poser(new GameObject("Combo d'essai")).AddComponent<ComboDuHeros>();
-            combo.heros = controle;
-            combo.horloge = horloge;
-            combo.reglages = couchesDuCombo;
-            combo.equipement = equipement;
-            combo.Brancher();
-            ecran.combo = combo;
-            Assert.That(combo.Plafond, Is.EqualTo(2), "sans objet, le plafond n'est pas de deux couches : le test ne prouve rien");
+            var equipement = RelierLEquipement();
+            string attendue = LegendesDesCommandes.PhraseDuCombo(couchesDuCombo);
+            Assert.That(attendue, Does.Not.Contain("couche"), "la phrase du combo nomme une couche");
 
             string Phrase() => ecran.TextesDeLaPage.Select(t => t.text).Single(t => t.StartsWith("Combo :"));
-            string un = PhraseDesSeuils(couchesDuCombo.seuils[1]);
-            string deux = PhraseDesSeuils(couchesDuCombo.seuils[1], couchesDuCombo.seuils[2]);
 
             OuvrirLaPage();
             float hauteur = ecran.Page.rectTransform.sizeDelta.y;
             var tailles = ecran.TextesDeLaPage.Select(t => t.rectTransform.sizeDelta).ToList();
             var positions = ecran.TextesDeLaPage.Select(t => t.rectTransform.anchoredPosition).ToList();
-            Assert.That(Phrase(), Does.Contain(un), "sans objet, la page ne cite pas le seul seuil du plafond");
-            Assert.That(Phrase(), Does.Not.Contain(deux).And.Not.Contain(" et "), "sans objet, la page cite une couche que le plafond n'ouvre pas");
+            Assert.That(Phrase(), Is.EqualTo(attendue), "sans objet, la page ne dit pas la phrase des réglages");
 
             ecran.FermerLaPage();
             var rare = equipement.Butin.Objets.First(o => o.Rarete == Rarete.Rare);
             equipement.Echanger(rare.Emplacement, rare);
-            Assert.That(combo.Plafond, Is.EqualTo(3), "un rare porté n'ouvre pas une troisième couche : le test ne prouve rien");
+            Assert.That(equipement.Porte(rare.Emplacement), Is.Not.Null, "le rare n'est pas porté : le test ne prouve rien");
             OuvrirLaPage();
-            Assert.That(Phrase(), Does.Contain(deux), "un rare porté, la page ne cite pas deux seuils");
-            Assert.That(Phrase(), Does.Not.Contain(un), "un rare porté, la page garde l'ancien seuil seul");
-            Assert.That(ecran.PhrasesDeLaPage.Select(f => f.texte), Has.Member(Phrase()), "la liste des phrases de la page ne suit pas son texte");
-            Assert.That(ecran.Page.rectTransform.sizeDelta.y, Is.EqualTo(hauteur).Within(JEU_DE_LA_TOILE), "la phrase refaite a changé la hauteur de la page");
-            Assert.That(ecran.TextesDeLaPage.Select(t => t.rectTransform.sizeDelta), Is.EqualTo(tailles), "la phrase refaite a changé la hauteur d'un texte");
-            Assert.That(ecran.TextesDeLaPage.Select(t => t.rectTransform.anchoredPosition), Is.EqualTo(positions), "la phrase refaite a déplacé un texte");
+            Assert.That(Phrase(), Is.EqualTo(attendue), "un rare porté change la phrase du combo de la page");
+            Assert.That(Phrase(), Does.Not.Contain("couche"), "un rare porté, la page nomme une couche");
+            Assert.That(ecran.PhrasesDeLaPage.Select(f => f.texte), Has.Member(attendue), "la liste des phrases de la page ne suit pas son texte");
+            Assert.That(ecran.Page.rectTransform.sizeDelta.y, Is.EqualTo(hauteur).Within(JEU_DE_LA_TOILE), "un rare porté a changé la hauteur de la page");
+            Assert.That(ecran.TextesDeLaPage.Select(t => t.rectTransform.sizeDelta), Is.EqualTo(tailles), "un rare porté a changé la hauteur d'un texte");
+            Assert.That(ecran.TextesDeLaPage.Select(t => t.rectTransform.anchoredPosition), Is.EqualTo(positions), "un rare porté a déplacé un texte");
 
             ecran.FermerLaPage();
             equipement.Vider();
+            Assert.That(equipement.Porte(rare.Emplacement), Is.Null, "l'équipement n'est pas vidé : le test ne prouve rien");
             OuvrirLaPage();
-            Assert.That(combo.Plafond, Is.EqualTo(2), "l'équipement vidé, le plafond ne revient pas à deux couches");
-            Assert.That(Phrase(), Does.Contain(un), "l'équipement vidé, la page ne cite plus que le premier seuil");
-            Assert.That(Phrase(), Does.Not.Contain(deux).And.Not.Contain(" et "));
+            Assert.That(Phrase(), Is.EqualTo(attendue), "l'équipement vidé change la phrase du combo de la page");
         }
 
         // Les phrases de la page dont la boîte garde une rangée entière vide : un blanc où l'on croit qu'une ligne manque.

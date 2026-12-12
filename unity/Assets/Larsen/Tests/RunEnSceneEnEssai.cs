@@ -184,7 +184,6 @@ namespace Larsen.Tests
             combo.heros = controle;
             combo.horloge = horloge;
             combo.reglages = couches;
-            combo.equipement = equipement;
             combo.Brancher();
 
             PoserLaSalle();
@@ -480,6 +479,16 @@ namespace Larsen.Tests
             Image(atteint + PAS);
         }
 
+        // Fait monter l'intensité de cibles touchées, au temps posé, jusqu'au seuil de la couche `couche` (0 pour la première) :
+        // le morceau veut alors au moins `couche + 1` couches.
+        protected void MonterLIntensiteJusquALaCouche(int couche)
+        {
+            int seuil = combo.Intensite.Regles.Seuils[couche];
+            for (int k = 0; k < couches.intensiteMaximale && combo.Intensite.Valeur < seuil; k++) combo.Signaler(EvenementDuCombat.CibleTouchee);
+            Assert.That(combo.Intensite.Valeur, Is.GreaterThanOrEqualTo(seuil), "l'intensité n'atteint pas le seuil de la couche " + (couche + 1) + " : le test ne prouve rien");
+            Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.GreaterThanOrEqualTo(couche + 1), "le morceau ne veut pas " + (couche + 1) + " couches à ce seuil : le test ne prouve rien");
+        }
+
         // `n` parades pressées chacune pile sur un temps, à partir du temps `premier` : le héros ne quitte pas sa place.
         protected void GestesJustes(int n, long premier)
         {
@@ -687,13 +696,11 @@ namespace Larsen.Tests
         }
 
         // Le héros ne porte que `garde` (rien s'il est nul) : sa case a la couleur de sa rareté, les autres celle d'une case
-        // vide, et le plafond des couches vaut les couches sans objet plus les siennes.
+        // vide.
         protected void SeulLeGardeEstPorte(Objet garde, string ou)
         {
             var attendus = garde != null ? new[] { garde } : new Objet[0];
             Assert.That(equipement.Equipement.Portes, Is.EqualTo(attendus), ou + " : le héros ne porte pas seulement l'objet gardé");
-            int plafond = Math.Min(couches.couchesDisponibles, Butin.CouchesSansObjet + (garde != null ? garde.Couches : 0));
-            Assert.That(combo.Plafond, Is.EqualTo(plafond), ou + " : le plafond des couches n'est pas celui de l'objet gardé");
             cases.Actualiser();
             Assert.That(cases.Cases, Has.Count.EqualTo(Butin.Emplacements.Count));
             for (int i = 0; i < Butin.Emplacements.Count; i++)

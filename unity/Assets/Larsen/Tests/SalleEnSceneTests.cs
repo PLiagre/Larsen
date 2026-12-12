@@ -554,9 +554,11 @@ namespace Larsen.Tests
             Assert.That(Jouer(OUVERTURE + 2, OUVERTURE + 30), Is.Empty, "une vague entre alors que le héros est tombé");
         }
 
-        // Le combo et les couches du morceau continuent d'une vague à l'autre : l'entrée d'une vague ne les touche pas.
+        // Le combo, l'intensité et les couches du morceau continuent d'une vague à l'autre : l'entrée d'une vague ne les
+        // touche pas. Six parades sur le temps montent le combo ; des cibles touchées, juste avant l'entrée de la vague, font
+        // monter l'intensité au-delà du troisième seuil.
         [Test]
-        public void LeComboEtLesCouchesContinuentDUneVagueALAutre()
+        public void LeComboLIntensiteEtLesCouchesContinuentDUneVagueALAutre()
         {
             PoserLaSalle(TROIS_VAGUES);
             Ouvrir();
@@ -571,14 +573,22 @@ namespace Larsen.Tests
                 Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre), "le héros ne redevient pas libre");
             }
             Image(TEMPS_DES_TROIS_VAGUES[1] - 0.5);
-            int avant = combo.Valeur;
+            Assert.That(combo.Valeur, Is.EqualTo(6), "six gestes justes ne montent pas le combo à six : le test ne prouve rien");
+
+            // L'intensité monte au-delà du troisième seuil, au temps posé : bien avant la retombée, qui attend son délai.
+            int seuil = couches.seuils[2];
+            for (int k = 0; k < couches.intensiteMaximale && combo.Intensite.Valeur < seuil; k++) combo.Signaler(EvenementDuCombat.CibleTouchee);
+            Assert.That(combo.Intensite.Valeur, Is.GreaterThanOrEqualTo(seuil), "l'intensité n'atteint pas le troisième seuil : le test ne prouve rien");
+            Assert.That(couches.tempsAvantLaRetombee, Is.GreaterThan(1), "la retombée est immédiate : le test ne prouve rien");
+            int valeurAvant = combo.Valeur;
+            int intensiteAvant = combo.Intensite.Valeur;
             int couchesAvant = horloge.PlanDesCouches.CouchesVoulues;
-            Assert.That(avant, Is.EqualTo(6), "six gestes justes ne montent pas le combo à six : le test ne prouve rien");
-            Assert.That(couchesAvant, Is.GreaterThan(1));
+            Assert.That(couchesAvant, Is.GreaterThan(1), "l'intensité n'ouvre aucune couche : le test ne prouve rien");
 
             Image(TEMPS_DES_TROIS_VAGUES[1]);
             Assert.That(salle.VaguesParties, Is.EqualTo(2), "la deuxième vague n'est pas entrée : le test ne prouve rien");
-            Assert.That(combo.Valeur, Is.EqualTo(avant), "l'entrée d'une vague remet le combo à zéro");
+            Assert.That(combo.Valeur, Is.EqualTo(valeurAvant), "l'entrée d'une vague remet le combo à zéro");
+            Assert.That(combo.Intensite.Valeur, Is.EqualTo(intensiteAvant), "l'entrée d'une vague change l'intensité");
             Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.EqualTo(couchesAvant), "l'entrée d'une vague fait retomber le morceau");
         }
 

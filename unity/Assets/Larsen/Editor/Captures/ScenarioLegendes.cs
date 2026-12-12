@@ -12,7 +12,7 @@ namespace Larsen.Captures
     //   - « arene-au-depart » : l'arène au départ. La salle attend, sans ennemi ; son cercle de départ se voit, le
     //     bandeau dit « Salle 1 sur 12 », la run n'étant pas partie ; le mannequin porte son nom. Le panneau des commandes ne dit que ses lignes de commandes et s'arrête
     //     sous les trois cases de l'équipement, qui se voient sous le combo ; le mot « Vie » précède les marques. Le nombre flottant du combo et son mot sont cachés, mais la rangée
-    //     fixe sous la jauge de l'ultime se voit : « Combo 0 », aucune marque allumée, la prochaine couche.
+    //     fixe sous la jauge de l'ultime se voit : « Combo 0 », aucune marque allumée, et aucun texte ne nomme une couche.
     //   - « ennemi-a-portee » : la salle vient d'être lancée, sa première vague n'est pas encore entrée ; un ennemi de
     //     contact, fabriqué à portée du héros, s'éveille, sa zone à moitié pleine, le combo monté. Le bandeau annonce la
     //     première vague de la salle 1, la run étant partie, le panneau des commandes a laissé l'écran au combat, le cercle a disparu. Le compteur dit son
@@ -71,8 +71,13 @@ namespace Larsen.Captures
             if (!compteur.RangeeVisible) throw new InvalidOperationException("la rangée fixe du combo ne se voit pas à combo nul");
             if (compteur.TexteFixe.text != "Combo 0") throw new InvalidOperationException("la rangée fixe ne dit pas « Combo 0 » : « " + compteur.TexteFixe.text + " »");
             if (compteur.MarquesAllumees != 0) throw new InvalidOperationException("des marques sont allumées à combo nul : " + compteur.MarquesAllumees);
-            string seuilAttendu = CompteurDuCombo.PhraseDuSeuil(compteur.combo.reglages, compteur.combo.Plafond, 0);
-            if (compteur.Seuil.text != seuilAttendu) throw new InvalidOperationException("la rangée ne dit pas « " + seuilAttendu + " » : « " + compteur.Seuil.text + " »");
+            // Le combo n'ouvre aucune couche : aucun texte de la toile du compteur, caché ou visible, n'en nomme une.
+            foreach (var texte in compteur.Toile.GetComponentsInChildren<UnityEngine.UI.Text>(true))
+            {
+                string dit = texte.text.ToLowerInvariant();
+                if (dit.Contains("couche") || dit.Contains("seuil"))
+                    throw new InvalidOperationException("un texte du compteur nomme une couche : « " + texte.text + " » (" + texte.name + ")");
+            }
 
             // La salle attend : aucun ennemi dans l'arène, son cercle de départ se voit, et le héros a toute sa vie.
             if (salle.Etat != EtatDeLaSalle.Attente) throw new InvalidOperationException("la salle n'attend pas au départ : " + salle.Etat);
