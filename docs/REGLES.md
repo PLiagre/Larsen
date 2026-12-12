@@ -5749,7 +5749,10 @@ premières salles, les yeux sur le combat.
 
 ## L'ambiance
 
-L'arène est sombre, bleu froid et rouille. La lumière et la lueur du décor battent
+L'arène est une nuit de neige : un sol de neige bleue, des murets de pierre sombre,
+une lumière froide, et la braise pour seule chaleur, à la halte. Au-delà des
+murets, un champ de neige continue la salle jusqu'à se perdre dans une brume
+froide (« Le lointain »). La lumière et la lueur du décor battent
 doucement avec le morceau, plus fort sur le premier temps de la mesure : on peut
 suivre le temps sans le son, par la lumière (« tout signal du temps existe aussi
 sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
@@ -5778,8 +5781,11 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   images. Un fondu interrompu repart de ce qui se voyait.
 - **La relance rend l'ambiance de la salle du lieu choisi tout de suite**, sans
   fondu.
-- **Toutes les couleurs sont froides ou rouille**, jamais dans la famille de la
-  couleur du danger, au repos comme au sommet du battement.
+- **La salle et le boss sont froids, la halte est relevée de braise** : en salle,
+  une lumière de lune bleue et une lueur du décor froide et sombre ; au boss, une
+  lumière plus dense et quatre teintes froides qui se distinguent ; à la halte,
+  une lumière chaude et une lueur de braise sur les murets. Aucune couleur n'est
+  dans la famille de la couleur du danger, au repos comme au sommet du battement.
 
 ### Le battement
 
@@ -5812,13 +5818,17 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   au moins `contrasteMinimalDuDanger`.**
 - Le rapport est celui des luminances relatives (WCAG) : (la plus claire + 0,05) ÷
   (la plus sombre + 0,05).
-- **Le sol** (`Rendu/Sol.mat`, rouille sombre, Lit opaque) vaut sa couleur fois
-  l'éclairage ambiant plus la lumière (couleur × intensité × cosinus de son angle au
-  sol, lu sur la lumière de la scène).
-- **La zone** (`Rendu/Danger.mat`, Unlit transparente, inchangée) vaut sa couleur
-  posée à son alpha sur ce sol : la lumière ne change pas la zone, elle change le
-  sol. Le reflet spéculaire est négligé.
-- Aujourd'hui, le rapport va de 8,76 (le boss au final, au sommet) à 9,85.
+- **Le sol** (`Rendu/Sol.mat`, neige bleue de nuit (0,42 ; 0,48 ; 0,6), Lit
+  opaque) vaut sa couleur fois l'éclairage ambiant plus la lumière (couleur ×
+  intensité × cosinus de son angle au sol, lu sur la lumière de la scène).
+- **La zone** (`Rendu/Danger.mat`, le vert spectral, Unlit transparente) vaut sa
+  couleur posée à son alpha sur ce sol : la lumière ne change pas la zone, elle
+  change le sol. Le reflet spéculaire est négligé.
+- **C'est ce contraste qui borne la clarté de la neige** : le sol éclairé garde une
+  luminance relative d'environ 0,13 au plus, au sommet de chaque ambiance. Une neige
+  blanche serait refusée.
+- Aujourd'hui, le rapport va de 3,33 (le boss au final, au sommet) à 6,86 (le boss
+  au pont, au creux).
 
 ### Ce que l'ambiance ne change pas
 
@@ -5826,6 +5836,28 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   (la lueur du décor passe par un bloc de propriétés).
 - Elle ne touche que la lumière principale, l'éclairage ambiant et l'émission des
   rendus du décor.
+- Le champ de neige et la brume du lointain n'ont aucune collision et ne touchent
+  à aucune règle : ils ne font que fermer l'image.
+
+### Le lointain
+
+- **Le champ de neige** (« Champ de neige », une racine de la scène, ni le sol ni
+  un bord) porte la matière du sol, sans collisionneur ni ombre portée, 5 cm sous
+  le sol : un plan de 260 m de côté qui couvre tout ce que la caméra peut voir
+  avant la fin de la brume, où que soit le héros sur le sol.
+- **La brume** est linéaire, de la couleur (0,09 ; 0,12 ; 0,2), de 42 m à 90 m de
+  profondeur de vue. Elle commence au-delà de la plus grande profondeur d'un point
+  du sol ou des bords vue de la caméra (40,4 m, le héros à un coin du sol et la
+  caméra à l'écart où la scène l'a posée) : elle ne voile jamais une zone.
+- **Le fond de la caméra** est uni, de la couleur de la brume, et son plan lointain
+  (200 m) est au-delà de la fin de la brume : le bord du champ ne se voit jamais.
+- La caméra regarde le sol de haut : l'image la plus profonde qu'elle montre en jeu
+  s'arrête vers 30 m, avant le début de la brume. En jeu, on voit donc le champ de
+  neige au-delà des murets ; la brume ne se voit que dans une vue plus large. À revoir
+  à la démo.
+- Ces chiffres vivent dans la scène (`Scenes/Arene.unity`). `LointainDeLAreneTests`
+  les garde : le champ couvre le lointain sans collision, la brume commence après
+  l'arène (un départ forgé à 20 m est refusé), le fond est la couleur de la brume.
 
 ### Les réglages de l'ambiance
 
@@ -5835,22 +5867,22 @@ manette en main.
 
 | réglage | champ | valeur |
 |---|---|---|
-| couleur de la lumière de la salle | `salle.couleurDeLaLumiere` | (0,62 ; 0,76 ; 0,95) |
+| couleur de la lumière de la salle | `salle.couleurDeLaLumiere` | (0,55 ; 0,68 ; 0,95) |
 | intensité de la lumière de la salle | `salle.intensiteDeLaLumiere` | 0,7 |
-| couleur de l'éclairage ambiant de la salle | `salle.couleurAmbiante` | (0,05 ; 0,07 ; 0,11) |
-| lueur du décor de la salle | `salle.lueurDuDecor` | (0,14 ; 0,06 ; 0,025) |
-| couleur de la lumière de la halte | `halte.couleurDeLaLumiere` | (0,62 ; 0,85 ; 0,86) |
+| couleur de l'éclairage ambiant de la salle | `salle.couleurAmbiante` | (0,05 ; 0,07 ; 0,12) |
+| lueur du décor de la salle | `salle.lueurDuDecor` | (0,03 ; 0,045 ; 0,075) |
+| couleur de la lumière de la halte | `halte.couleurDeLaLumiere` | (0,95 ; 0,7 ; 0,5) |
 | intensité de la lumière de la halte | `halte.intensiteDeLaLumiere` | 0,55 |
-| couleur de l'éclairage ambiant de la halte | `halte.couleurAmbiante` | (0,09 ; 0,09 ; 0,11) |
-| lueur du décor de la halte | `halte.lueurDuDecor` | (0,11 ; 0,055 ; 0,035) |
-| couleur de la lumière du boss | `boss.couleurDeLaLumiere` | (0,5 ; 0,45 ; 0,95) |
+| couleur de l'éclairage ambiant de la halte | `halte.couleurAmbiante` | (0,09 ; 0,075 ; 0,08) |
+| lueur du décor de la halte | `halte.lueurDuDecor` | (0,16 ; 0,065 ; 0,025) |
+| couleur de la lumière du boss | `boss.couleurDeLaLumiere` | (0,5 ; 0,5 ; 0,95) |
 | intensité de la lumière du boss | `boss.intensiteDeLaLumiere` | 0,85 |
-| couleur de l'éclairage ambiant du boss | `boss.couleurAmbiante` | (0,03 ; 0,04 ; 0,08) |
-| lueur du décor du boss | `boss.lueurDuDecor` | (0,13 ; 0,055 ; 0,025) |
-| teinte de la lumière au couplet | `teintesDesSections[0]` | (0,35 ; 0,55 ; 0,9) |
-| teinte de la lumière au refrain | `teintesDesSections[1]` | (0,2 ; 0,9 ; 1) |
-| teinte de la lumière au pont | `teintesDesSections[2]` | (0,5 ; 0,4 ; 0,85) |
-| teinte de la lumière au final | `teintesDesSections[3]` | (0,78 ; 0,88 ; 1) |
+| couleur de l'éclairage ambiant du boss | `boss.couleurAmbiante` | (0,03 ; 0,04 ; 0,09) |
+| lueur du décor du boss | `boss.lueurDuDecor` | (0,035 ; 0,04 ; 0,085) |
+| teinte de la lumière au couplet | `teintesDesSections[0]` | (0,4 ; 0,55 ; 0,95) |
+| teinte de la lumière au refrain | `teintesDesSections[1]` | (0,3 ; 0,85 ; 1) |
+| teinte de la lumière au pont | `teintesDesSections[2]` | (0,55 ; 0,45 ; 0,9) |
+| teinte de la lumière au final | `teintesDesSections[3]` | (0,8 ; 0,88 ; 1) |
 | durée du fondu | `dureeDuFondu` | 0,8 s |
 | amplitude du battement | `amplitudeDuBattement` | 0,35 |
 | durée du battement | `dureeDuBattement` | 0,45 temps |
@@ -5881,8 +5913,8 @@ lieux en scène »).
   `dureeDuFondu` 0,8 s, `amplitudeDuBattement` 0,35, `dureeDuBattement` 0,45 temps,
   `accentDeLaMesure` 0,5, `amplitudeMaximale` 0,6 (l'amplitude accentuée, 0,525, reste
   sous le plafond) et `contrasteMinimalDuDanger` 3.
-- **Le contraste du danger**, sur le sol et la lumière de l'arène, va de 8,84 (le boss
-  à la teinte du final, au sommet) à 9,70 (le boss à la teinte du pont, au creux) : tous
+- **Le contraste du danger**, sur la neige et la lumière de l'arène, va de 3,52 (le boss
+  à la teinte du final, au sommet) à 6,12 (le boss à la teinte du pont, au creux) : tous
   les cas tiennent au-dessus du minimum de 3.
 - À revoir manette en main, une fois le lieu joué : le vert-de-gris, le cuivre et la
   densité du boss, qui sont des valeurs de départ.
@@ -5936,7 +5968,12 @@ lieux en scène »).
     entrent dans le parcours de l'écran, au repos et au sommet, et aucune n'est dans
     la famille du danger ;
   - `ContrasteDuDangerTests` : le contraste de chaque ambiance et de chaque teinte,
-    au creux et au sommet ; une ambiance forgée trop proche du danger est refusée ;
+    au creux et au sommet ; une ambiance forgée trop proche du danger est refusée,
+    et une neige forgée blanche aussi ;
+  - `LointainDeLAreneTests` : le champ de neige, sans collisionneur, sous le sol,
+    couvre ce que la caméra voit avant la fin de la brume ; la brume, linéaire,
+    commence après la plus grande profondeur de l'arène ; le fond de la caméra est
+    la couleur de la brume et son plan lointain est au-delà de sa fin ;
   - `ReglesDeLAmbianceTests` : le tableau « Les réglages de l'ambiance », égal à
     l'asset, une ligne par valeur ;
   - `AmbianceDesOrguesTests` : l'asset des Orgues est entièrement réglé et a ses quatre
@@ -5961,8 +5998,9 @@ lieux en scène »).
 ### Ce que le propriétaire essaie manette en main
 
 Couper le son et suivre le temps du pied à la lumière, dans une salle et au boss.
-Dire si l'arène a l'ambiance voulue : sombre, froide, rouille. Voir la halte se
-poser d'un regard. Au boss, voir la teinte changer quand le refrain éclate. Vérifier
+Dire si l'arène a l'ambiance voulue : une nuit de neige, froide, la braise pour
+seule chaleur. Voir la halte se réchauffer d'un regard. Dans une salle pleine, lire
+les zones vertes sans chercher. Au boss, voir la teinte changer quand le refrain éclate. Vérifier
 que le battement reste doux et que les zones du danger se voient toujours le mieux.
 Ces sensations ne se prouvent pas par une commande.
 
