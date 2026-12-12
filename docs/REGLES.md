@@ -8114,8 +8114,9 @@ l'ordre :
   commun du même emplacement est porté ; la carte dit le nom du légendaire, puis
   son effet, le plafond de cet effet (« +5 dégâts » pour la hache du grand
   ampli), et, sous « à la place de », l'effet du commun (« +2 dégâts »). Porté un
-  instant, le légendaire fait le coup de 15 (ou l'ultime à 5 crans) que son effet
-  dit. Elle échoue si l'une de ces lignes manque ou si le coup n'est pas celui-là.
+  instant, le légendaire fait le coup de 15, le dash de 6 m ou l'ultime à 5 crans
+  que son effet dit. Elle échoue si l'une de ces lignes manque ou si le geste
+  n'est pas celui-là.
 
 La capture `-larsenScenario repertoire`, regardée à l'œil, quatre photos dans
 l'ordre, sur un fichier du joueur neuf (un dossier temporaire que la dernière

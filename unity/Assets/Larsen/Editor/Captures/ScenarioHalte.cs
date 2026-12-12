@@ -44,8 +44,9 @@ namespace Larsen.Captures
     //     le texte déborde de la place intérieure, ou si la carte cache le héros ou l'objet.
     //   - « f-legendaire » : le héros se pose devant un légendaire de l'étal, celui qui est encore à vendre de préférence ;
     //     la carte dit son nom et sa rareté, son prix, puis l'effet qu'il porte, le plafond de cet effet, avant « à la place
-    //     de ». Elle échoue si l'étal de la run n'a aucun légendaire (elle n'en dresse pas à la main), si le prix n'est pas
-    //     celui d'un légendaire, si la carte ne dit pas l'effet, ou si le héros ou la carte cachent la forme.
+    //     de ». Elle échoue si l'étal de la run n'a aucun légendaire (elle n'en dresse pas à la main), si le prix d'un légendaire
+    //     à vendre n'est pas celui de sa rareté (un légendaire laissé par un achat dit « rend … »), si la carte ne dit pas
+    //     l'effet, ou si le héros ou la carte cachent la forme.
     // L'horloge audio est figée et le temps du jeu arrêté : rien ne dépend de la cadence de la capture ; personne ne marche,
     // aucun coup ne frappe.
     static class ScenarioHalte
@@ -349,7 +350,7 @@ namespace Larsen.Captures
             var objet = s.marchand.ObjetDe(e);
             int prix = s.marchand.PrixDe(e);
             bool rendu = s.marchand.Achete(e);
-            if (prix != s.run.Plan.Prix(Rarete.Legendaire)) throw new InvalidOperationException("l'étal demande " + prix + " cuivre pour « " + e + " » au lieu du prix d'un légendaire, " + s.run.Plan.Prix(Rarete.Legendaire));
+            if (!rendu && prix != s.run.Plan.Prix(Rarete.Legendaire)) throw new InvalidOperationException("l'étal demande " + prix + " cuivre pour « " + e + " » au lieu du prix d'un légendaire, " + s.run.Plan.Prix(Rarete.Legendaire));
             if (objet.Effet == null) throw new InvalidOperationException("le légendaire « " + objet.Nom + " » ne porte aucun effet : la carte n'aurait rien à dire");
             VerifierLaCarte(s, e, objet, prix, rendu);
 

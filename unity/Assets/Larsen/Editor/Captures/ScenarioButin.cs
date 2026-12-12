@@ -26,8 +26,8 @@ namespace Larsen.Captures
     //     qui retire des crans d'ultime est porté : la jauge de l'ultime ne montre plus que le reste.
     //   - « f-legendaire » : le légendaire de l'emplacement du seuil est au sol, le commun du même emplacement est porté, le
     //     héros à portée : la carte dit le nom et la rareté du légendaire, puis son effet, le plafond de cet effet, avant
-    //     « à la place de : » le commun et son effet. Porté un instant, le légendaire fait le coup ou l'ultime que son effet
-    //     dit, puis le commun est reposé.
+    //     « à la place de : » le commun et son effet. Porté un instant, le légendaire fait le coup, la distance du dash ou
+    //     l'ultime que son effet dit, puis le commun est reposé.
     // L'horloge audio est figée et le temps du jeu arrêté : rien ne dépend de la cadence de la capture ; personne ne marche,
     // et aucun coup ne frappe.
     static class ScenarioButin
@@ -385,6 +385,12 @@ namespace Larsen.Captures
                 float coup = controle.DegatsDe(ActionDuHeros.Attaque);
                 if (controle.Genre != null) throw new InvalidOperationException("le héros porte un genre d'arme : le coup n'est pas celui du réglage");
                 if (!Mathf.Approximately(coup, attendu)) throw new InvalidOperationException("le coup de « " + legendaire.Nom + " » vaut " + coup + " au lieu de " + attendu);
+            }
+            else if (effet == TypeDEffet.Dash)
+            {
+                float distance = controle.Automate.DistanceDuDash;
+                float attendue = r.distanceDuDash + (float)plafond;
+                if (!Mathf.Approximately(distance, attendue)) throw new InvalidOperationException("le dash de « " + legendaire.Nom + " » parcourt " + distance + " m au lieu de " + attendue);
             }
             else if (effet == TypeDEffet.Ultime)
             {

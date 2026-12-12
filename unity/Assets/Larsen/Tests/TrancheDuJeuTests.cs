@@ -237,6 +237,31 @@ namespace Larsen.Tests
             Assert.That(fautes, Is.Empty, "le fichier du jeu ne tire pas les objets du fichier à genres :\n" + string.Join("\n", fautes.Take(20)));
         }
 
+        // Le fichier d'objets à genres, gardé hors du build, garde les valeurs d'avant : un commun porte l'effet fort (4 points,
+        // 1 m, 2 crans), un rare l'effet faible (2 points, 0,5 m, 1 cran), un légendaire aucun effet. Il a des objets de chaque
+        // rareté, sans quoi le test ne prouve rien.
+        [Test]
+        public void LeFichierAGenresGardeLesValeursDEffetDAvant()
+        {
+            var aGenres = Butin.Lire(Texte(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS_A_GENRES));
+            var forts = new System.Collections.Generic.Dictionary<TypeDEffet, double> { { TypeDEffet.Degats, 4 }, { TypeDEffet.Dash, 1 }, { TypeDEffet.Ultime, 2 } };
+            var faibles = new System.Collections.Generic.Dictionary<TypeDEffet, double> { { TypeDEffet.Degats, 2 }, { TypeDEffet.Dash, 0.5 }, { TypeDEffet.Ultime, 1 } };
+            foreach (Rarete rarete in Enum.GetValues(typeof(Rarete)))
+                Assert.That(aGenres.Objets.Any(o => o.Rarete == rarete), Is.True, "le fichier à genres n'a aucun objet « " + Butin.Nom(rarete) + " » : le test ne prouve rien");
+            foreach (var objet in aGenres.Objets)
+            {
+                if (objet.Rarete == Rarete.Legendaire)
+                {
+                    Assert.That(objet.Effet, Is.Null, "« " + objet.Nom + " » (légendaire) du fichier à genres a pris un effet");
+                    continue;
+                }
+                Assert.That(objet.Effet, Is.Not.Null, "« " + objet.Nom + " » du fichier à genres ne porte aucun effet");
+                var attendues = objet.Rarete == Rarete.Commun ? forts : faibles;
+                Assert.That(objet.ValeurDEffet, Is.EqualTo(attendues[objet.Effet.Value]).Within(1e-9),
+                    "« " + objet.Nom + " » du fichier à genres n'a plus la valeur d'avant de sa rareté");
+            }
+        }
+
         // Rouge d'abord : aucun tirage est une faute, et un poids changé fait tirer d'autres objets, que la comparaison voit.
         [Test]
         public void UnEchantillonVideOuUnPoidsChangeEstVu()
