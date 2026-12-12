@@ -15,6 +15,8 @@ namespace Larsen
     //   - Un feu porte en plus une lumière ponctuelle, sans ombre, à la portée, l'intensité et la hauteur de la donnée.
     //   - Au plus `decorsParSalleAuPlus` places et `feuxParSalleAuPlus` feux se posent ; les suivants non.
     //   - Une salle sans décor se dit une fois au journal, et rien ne se pose.
+    //   - `SalleImposee`, quand elle n'est pas nulle, est la salle voulue avant toute autre : son décor reste posé quelle
+    //     que soit la run. Une mesure ou un scénario s'en sert pour garder un décor précis.
     [DefaultExecutionOrder(1)]
     public sealed class PoseurDuDecor : MonoBehaviour
     {
@@ -40,6 +42,8 @@ namespace Larsen
         readonly HashSet<string> sansDecorDites = new HashSet<string>();
         bool pose;
 
+        // La salle dont le décor doit rester posé, quelle que soit la run ; nulle, le décor suit la salle en cours.
+        public string SalleImposee { get; set; }
         // La salle dont le décor est posé ; nulle avant la première pose.
         public string SalleEnCours { get; private set; }
         // La racine du décor posé ; nulle sans décor.
@@ -58,6 +62,7 @@ namespace Larsen
         // Le nom de la salle dont le décor doit être posé ; nul quand la salle de la run n'a pas de fichier.
         public string SalleVoulue()
         {
+            if (SalleImposee != null) return SalleImposee;
             if (boss != null && boss.Combat != null) return DecorDesSalles.BOSS;
             if ((salle != null && salle.EnHalte) || (run != null && run.EnHalte)) return DecorDesSalles.HALTE;
             if (run == null || !run.Partie) return DecorDesSalles.DEPART;

@@ -17,7 +17,9 @@ namespace Larsen.Tests
     //   - chaque fichier de salle de la run, le départ, la halte et le boss ont leur décor, et la donnée livrée n'a aucune
     //     faute ; une donnée forgée sans une salle, avec deux salles au même arrangement (dans un autre ordre), une clé
     //     inconnue, une taille nulle ou un plafond dépassé est vue ;
-    //   - le plafond de feux ne dépasse pas les lumières qu'un objet reçoit dans le pipeline de rendu du projet.
+    //   - le plafond de feux ne dépasse pas les lumières qu'un objet reçoit dans le pipeline de rendu du projet ;
+    //   - la salle la plus chargée, que la mesure de la cadence impose au poseur, est celle qui a le plus de places, puis le
+    //     plus de feux, puis la première de la donnée.
     public class DecorDesSallesTests
     {
         public const string CHEMIN_DU_DECOR = "Assets/Larsen/Lieu/DecorDesSalles.asset";
@@ -152,6 +154,45 @@ namespace Larsen.Tests
             Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
             Assert.That(fautes[0], Does.Contain("lumières qu'un objet reçoit"));
         }
+
+        static int Feux(DecorDUneSalle salle) => salle.places.Count(p => p.cle == FormesDuDecor.CLE_FEU);
+
+        // La salle la plus chargée du décor livré est celle qui a le plus de places (puis le plus de feux, puis la première
+        // de la donnée) ; une autre salle qui reçoit une place de plus la dépasse.
+        [Test]
+        public void LaSalleLaPlusChargeeEstCelleQuiALePlusDePlaces()
+        {
+            var decor = DecorLivre();
+            string nom = MesureDeLaCadence.SalleLaPlusChargee(decor);
+            var attendue = decor.salles.OrderByDescending(s => s.places.Length).ThenByDescending(Feux).First();
+            Assert.That(nom, Is.EqualTo(attendue.salle));
+            Assert.That(decor.salles.Max(s => s.places.Length), Is.EqualTo(decor.DecorDe(nom).places.Length), "la salle rendue n'a pas le plus de places");
+
+            var copie = Copie();
+            int plus = copie.DecorDe(nom).places.Length;
+            var autre = copie.salles.First(s => s.salle != nom && s.places.Length < plus);
+            autre.places = Enumerable.Range(0, plus + 1).Select(_ => Cloner(autre.places[0])).ToArray();
+            Assert.That(MesureDeLaCadence.SalleLaPlusChargee(copie), Is.EqualTo(autre.salle), "une salle qui a une place de plus n'est pas la plus chargée");
+        }
+
+        // À places égales, le plus de feux départage ; à feux égaux, la première de la donnée.
+        [Test]
+        public void ALEgaliteDePlacesLePlusDeFeuxPuisLOrdreDeLaDonneeDepartagent()
+        {
+            var copie = Copie();
+            PlaceDuDecor Tertre() => new PlaceDuDecor { cle = FormesDuDecor.CLE_TERTRE, x = 0, z = 0, angle = 0, taille = 1 };
+            PlaceDuDecor Feu() => new PlaceDuDecor { cle = FormesDuDecor.CLE_FEU, x = 0, z = 0, angle = 0, taille = 1 };
+            copie.salles = new[]
+            {
+                new DecorDUneSalle { salle = "a", places = new[] { Tertre(), Tertre() } },
+                new DecorDUneSalle { salle = "b", places = new[] { Tertre(), Feu() } },
+                new DecorDUneSalle { salle = "c", places = new[] { Tertre(), Feu() } },
+            };
+            Assert.That(MesureDeLaCadence.SalleLaPlusChargee(copie), Is.EqualTo("b"));
+            copie.salles = new DecorDUneSalle[0];
+            Assert.That(MesureDeLaCadence.SalleLaPlusChargee(copie), Is.Null, "un décor sans salle rend une salle");
+            Assert.That(MesureDeLaCadence.SalleLaPlusChargee(null), Is.Null);
+        }
     }
 
     // Le décor posé dans la scène d'essai de la run, par le poseur relié à sa salle, sa run et son boss :
@@ -160,7 +201,9 @@ namespace Larsen.Tests
     //     décor est dans la scène ;
     //   - la halte et le boss posent le leur, et la relance rend celui du départ ;
     //   - chaque place est au sol de la salle, à x et z de son pivot, tournée de son angle ; chaque feu a sa lumière ;
-    //   - une salle sans décor se dit au journal, et rien ne se pose.
+    //   - une salle sans décor se dit au journal, et rien ne se pose ;
+    //   - une salle imposée au poseur garde son décor quand la run part dans le cercle, et la remettre à nul rend la salle
+    //     de la run.
     public class DecorDesSallesEnSceneTests : RunEnSceneEnEssai
     {
         const float TOLERANCE_M = 1e-3f;
@@ -278,6 +321,28 @@ namespace Larsen.Tests
             relance.Relancer();
             poseur.Actualiser();
             LeDecorEstCeluiDe(DecorDesSalles.DEPART, "après la relance");
+        }
+
+        // Une salle imposée garde son décor, sans le reposer, quand la run part dans le cercle ; remise à nul, le décor de la
+        // salle de la run revient.
+        [Test]
+        public void UneSalleImposeeGardeSonDecorQuandLaRunPartDansLeCercle()
+        {
+            poseur.SalleImposee = DecorDesSalles.BOSS;
+            poseur.Actualiser();
+            LeDecorEstCeluiDe(DecorDesSalles.BOSS, "la salle imposée, avant le cercle");
+            var racine = poseur.Racine;
+
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            poseur.Actualiser();
+            Assert.That(run.Partie, Is.True, "la run n'est pas partie : le test ne prouve rien");
+            Assert.That(salle.fichier, Is.Not.Null, "la run n'a chargé aucune salle : le test ne prouve rien");
+            Assert.That(poseur.Racine, Is.SameAs(racine), "le décor imposé est reposé quand la run charge sa salle");
+            LeDecorEstCeluiDe(DecorDesSalles.BOSS, "la salle imposée, dans le cercle");
+
+            poseur.SalleImposee = null;
+            poseur.Actualiser();
+            LeDecorEstCeluiDe(salle.fichier.name, "la salle imposée remise à nul");
         }
 
         // Un décor forgé sans le départ : la salle se dit au journal, et rien ne se pose.

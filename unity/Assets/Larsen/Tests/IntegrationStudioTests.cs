@@ -239,7 +239,7 @@ namespace Larsen.Tests
         }
 
         // Le contrôle sait échouer : des clés inventées (un décor, un objet, un son, un ennemi que rien ne lit) sont toutes
-        // rendues sans emploi, à côté des clés lues, qui ne le sont pas.
+        // rendues sans emploi, à côté des clés lues (dont le tertre et le feu du décor des salles), qui ne le sont pas.
         [Test]
         public void DesClesInventeesSontSansEmploi()
         {
@@ -250,7 +250,7 @@ namespace Larsen.Tests
             {
                 var noms = NomsDesObjetsDuJeu();
                 var types = HabilleurStudio.TypesDEnnemis(TroisEnnemisTests.CatalogueLivre());
-                foreach (string cle in new[] { "decor:torche", "objet:inconnu", "decor:mannequin", "arme:" + noms[0], "objet:" + noms[1] })
+                foreach (string cle in new[] { "decor:torche", "objet:inconnu", "decor:mannequin", "decor:tertre", "decor:feu-funeraire", "arme:" + noms[0], "objet:" + noms[1] })
                     catalogue.objets.Add(new EntreeObjetStudio { cle = cle, modele = modele });
                 catalogue.sons.Add(new EntreeSonStudio { cle = "inconnu", clips = new[] { clip } });
                 catalogue.sons.Add(new EntreeSonStudio { cle = HabilleurStudio.SON_DE_L_INTERFACE, clips = new[] { clip } });

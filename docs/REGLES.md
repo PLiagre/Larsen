@@ -3515,6 +3515,11 @@ corps à squelette que la run peut en mettre à l'écran :
   attaque, spéciale, dash, parade, ultime (chargé à plein avant), en boucle :
   ses fondus jouent pendant le relevé. Il reste où il est, sans stick ; le
   cercle de départ de la salle se retire pour qu'aucun ennemi n'entre.
+- **Le décor est posé.** Avant la chauffe, le poseur de la scène reçoit la salle
+  du décor la plus chargée (le plus de places, puis le plus de feux, puis la
+  première de la donnée ; aujourd'hui le boss) et la pose tout de suite, ses
+  feux et leurs lumières compris (« Le décor des salles »). La mesure échoue sans
+  poseur, sans décor ou sans feu posé, ou si ce décor n'est plus posé à la fin.
 - **Le jugement.** Après 2 s de chauffe, la durée de chaque image est relevée
   pendant 10 s. Au moins `partDesImagesTenues` des images doivent durer au plus
   1 / `imagesParSecondeAuMoins` seconde. Un échantillon vide échoue, comme une
@@ -3523,8 +3528,8 @@ corps à squelette que la run peut en mettre à l'écran :
   héros sans squelette, un héros touché, un héros ou des ennemis qui n'ont pas
   joué au moins deux gestes différents (le repos ne compte pas), ou une salle
   qui se lance.
-- **Le relevé** dit le nombre de corps, la durée, les images, la part tenue, les
-  gestes que le héros a joués (leurs noms, les pressions acceptées), les corps et
+- **Le relevé** dit le nombre de corps, le décor posé (ses décors, ses feux et
+  le nom de sa salle), la durée, les images, la part tenue, les gestes que le héros a joués (leurs noms, les pressions acceptées), les corps et
   les gestes des ennemis, le seuil et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est
   pas, 2 si elle n'a pas pu commencer. `-larsenAffichage <chemin d'un asset>`
   la fait juger sur d'autres réglages de l'affichage : avec un seuil de
@@ -10137,6 +10142,70 @@ fichier d'objets (`objet:<nom>` ou `arme:<nom>`), ou l'une des six clés du
 décor. Un test garde le catalogue livré sans clé sans emploi : un asset livré
 n'attend pas en silence.
 
+### Le décor des salles
+
+Autour du sol de chaque salle, des tertres, des feux funéraires et des pierres
+dressées posent le lieu : le Studio habille ce que le combat laisse nu, sans
+rien ajouter au jeu. Le décor est lu dans
+`unity/Assets/Larsen/Lieu/DecorDesSalles.asset` et posé par `PoseurDuDecor`.
+
+- **Un décor par salle.** Pour chacun des douze fichiers de `Salles/Run/`, pour
+  le départ, la halte et le boss, l'asset porte une liste de places : la clé,
+  x et z depuis le pivot de la salle, l'angle, la taille. Deux salles n'ont
+  jamais le même arrangement, quel que soit l'ordre des places. Au départ, deux
+  feux se tiennent derrière le mannequin. Les places vivent dans l'asset ; elles
+  ne sont pas dans le tableau plus bas.
+- **La salle en cours** : `boss` tant que le combat du boss est là ; sinon
+  `halte` à la halte ; sinon `depart` quand aucune run n'est partie (avant le
+  cercle, après la relance) ; sinon le fichier que la salle a chargé. Le décor
+  de la première salle remplace donc celui du départ dès l'entrée dans le
+  cercle, puisque la run y charge sa première salle : à revoir à la démo.
+- **La pose et le retrait.** Le décor est posé à l'image où la salle se charge,
+  après la salle et la run et avant l'ambiance, et celui d'avant est retiré :
+  il n'y a jamais qu'un décor à la fois. Chaque place se pose au sol de la
+  salle, tournée de son angle, dans la boîte de sa clé (côté × hauteur × côté,
+  fois la taille). Elle prend le modèle du catalogue du Studio ramené dans cette
+  boîte, ou sinon sa forme simple : une butte de neige (un dôme dont la moitié
+  basse est sous le sol), un foyer de braise, une pierre, dans `Lieu/Tertre.mat`,
+  `Lieu/Braise.mat` et `Lieu/Pierre.mat`. Une salle sans décor se dit au journal
+  (`DÉCOR : la salle n'a pas de décor : <nom>`), et rien ne se pose.
+- **Les clés qui attendent leur modèle** : le tertre et le feu. La pierre
+  dressée a déjà le sien.
+- **Le décor ne change jamais le jeu.** Aucune place n'a de collision, tout est
+  hors du rectangle du sol et de ses bords, et aucun décor ne passe entre la
+  caméra et un point du sol jouable, où que soit le héros (aux quatre coins et
+  au centre, sur une grille de 0,5 m). D'où les pierres et les feux au nord et à
+  l'est, et seulement des tertres bas au sud et à l'ouest, loin des bords, du
+  côté de la caméra.
+- **Le plafond.** Une salle pose au plus `decorsParSalleAuPlus` décors et
+  `feuxParSalleAuPlus` feux ; les suivants ne se posent pas. Le plafond des feux
+  ne dépasse jamais les lumières qu'un objet reçoit dans le pipeline de rendu
+  (4), pour que chaque feu éclaire le sol.
+- **Les feux.** Chacun porte une lumière ponctuelle, sans ombre, à
+  `porteeDUnFeu`, `intensiteDUnFeu` et `hauteurDeLaLumiereDUnFeu`. L'ambiance
+  donne à leur rendu et à leur lumière la lueur du décor, qui bat avec le
+  morceau, plafond compris (« L'ambiance ») ; près de chaque feu, le contraste du
+  danger tient (« La lisibilité du danger »).
+- **La porte.** La porte nettoyée s'efface en `tempsDOuvertureDeLaPorte` temps
+  (« Les salles »).
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Lieu/DecorDesSalles.asset`, et un
+test garde ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| le plus de décors posés dans une salle | `decorsParSalleAuPlus` | 12 décors |
+| le plus de feux posés dans une salle | `feuxParSalleAuPlus` | 3 feux |
+| portée de la lumière d'un feu | `porteeDUnFeu` | 6 m |
+| intensité de la lumière d'un feu | `intensiteDUnFeu` | 4 |
+| hauteur de la lumière d'un feu au-dessus du sol | `hauteurDeLaLumiereDUnFeu` | 0,8 m |
+| côté de la boîte d'un tertre, à taille 1 | `gabarits[decor:tertre].cote` | 3 m |
+| hauteur de la boîte d'un tertre, à taille 1 | `gabarits[decor:tertre].hauteur` | 1 m |
+| côté de la boîte d'un feu funéraire, à taille 1 | `gabarits[decor:feu-funeraire].cote` | 1 m |
+| hauteur de la boîte d'un feu funéraire, à taille 1 | `gabarits[decor:feu-funeraire].hauteur` | 0,3 m |
+| côté de la boîte d'une pierre dressée, à taille 1 | `gabarits[decor:pilier-ampli].cote` | 1,2 m |
+| hauteur de la boîte d'une pierre dressée, à taille 1 | `gabarits[decor:pilier-ampli].hauteur` | 4 m |
+
 ### Les réglages du décor
 
 Ces chiffres vivent dans
@@ -10189,8 +10258,30 @@ ce tableau égal à l'asset.
   qu'elle change de fichier. Une texture embarquée sans extension d'image
   arrête l'intégration, qui la nomme et ne laisse rien derrière elle. Chaque
   modèle du catalogue livré se peint à contours.
-- `ReglagesDuDecorTests` : le tableau ci-dessus est égal à l'asset, et une
-  valeur fausse, une ligne retirée ou une taille à 0 est vue.
+- `DecorDesSallesTests` (`unity/Assets/Larsen/Tests/`) :
+  - les données livrées n'ont aucune faute : chaque fichier de la run, le
+    départ, la halte et le boss ont leur décor, le départ ses deux feux. Des
+    données forgées sont vues : une salle sans décor, deux salles au même
+    arrangement dans un autre ordre, une clé inconnue, une taille à 0, un
+    plafond dépassé ;
+  - la salle la plus chargée, celle que la mesure de la cadence impose au
+    poseur, a le plus de places, puis le plus de feux, puis vient la première
+    de la donnée ;
+  - sur la scène d'essai de la run : le départ avant le cercle, chaque salle
+    chargée qui pose son décor à l'image où elle se charge et retire
+    l'ancien (un seul décor dans la scène), la halte, le boss et la relance
+    qui rend celui du départ ; chaque place au sol, à son angle, chaque feu
+    avec sa lumière ; une salle sans décor se dit au journal ; une salle
+    imposée garde son décor quand la run part dans le cercle ;
+  - sur la première scène du build, pour chaque salle : aucune collision, tout
+    hors du sol et de ses bords, rien entre la caméra et un point du sol
+    jouable où que soit le héros. Un tertre forgé sur le sol, puis un tertre
+    forgé haut devant la caméra, sont vus.
+- `ReglagesDuDecorTests` : chacun des deux tableaux (« Les réglages du décor »
+  et « Le décor des salles », ce dernier avec le côté et la hauteur de chaque
+  gabarit) est égal à son asset, et une valeur fausse ou sans nombre, une ligne
+  retirée ou de trop, une valeur d'asset changée ou une taille, un plafond ou
+  une lumière à 0 est vu.
 - `CouleurDuDangerTests` : le socle de chaque rareté et les matières des
   modèles d'objets, d'armes et de décor du catalogue livré ne prennent jamais
   la couleur du danger ; un socle de la couleur du danger est vu.
