@@ -5890,8 +5890,13 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
 - **C'est ce contraste qui borne la clarté de la neige** : le sol éclairé garde une
   luminance relative d'environ 0,13 au plus, au sommet de chaque ambiance. Une neige
   blanche serait refusée.
-- Aujourd'hui, le rapport va de 3,33 (le boss au final, au sommet) à 6,86 (le boss
-  au pont, au creux).
+- Aujourd'hui, le rapport va de 4,86 (la salle, au sommet) à 6,86 (le boss au pont,
+  au creux).
+- **Au boss, le refrain et le final ne sont pas plus clairs que le couplet** : le
+  refrain, (0,22 ; 0,55 ; 0,8), est un bleu de glace et non plus un cyan, que la neige
+  éclairée faisait virer à la famille du danger ; le final, (0,56 ; 0,58 ; 0,66), est
+  un argent froid. Plus claires, elles éclairaient le sol au point que le héros ne
+  s'en détachait plus sur l'image (« Les corps se détachent du sol »).
 - **Près de chaque feu, au sommet du battement, le contraste tient encore**
   `contrasteMinimalDuDanger` : au point du sol jouable le plus proche de chaque feu
   de chaque salle, le sol reçoit en plus la lumière de tous les feux de la salle,
@@ -5990,9 +5995,9 @@ manette en main.
 | couleur de l'éclairage ambiant du boss | `boss.couleurAmbiante` | (0,03 ; 0,04 ; 0,09) |
 | lueur du décor du boss | `boss.lueurDuDecor` | (0,42 ; 0,13 ; 0,06) |
 | teinte de la lumière au couplet | `teintesDesSections[0]` | (0,4 ; 0,55 ; 0,95) |
-| teinte de la lumière au refrain | `teintesDesSections[1]` | (0,3 ; 0,85 ; 1) |
+| teinte de la lumière au refrain | `teintesDesSections[1]` | (0,22 ; 0,55 ; 0,8) |
 | teinte de la lumière au pont | `teintesDesSections[2]` | (0,55 ; 0,45 ; 0,9) |
-| teinte de la lumière au final | `teintesDesSections[3]` | (0,8 ; 0,88 ; 1) |
+| teinte de la lumière au final | `teintesDesSections[3]` | (0,56 ; 0,58 ; 0,66) |
 | durée du fondu | `dureeDuFondu` | 0,8 s |
 | amplitude du battement | `amplitudeDuBattement` | 0,35 |
 | durée du battement | `dureeDuBattement` | 0,45 temps |

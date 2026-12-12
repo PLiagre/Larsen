@@ -49,11 +49,13 @@ namespace Larsen
     }
 
     // La mesure d'un décor, à une place de ses cibles : chaque cible, et les pixels hors des zones qui sont de la famille du
-    // danger.
+    // danger. `contrasteJuge` dit si le contraste de ses cibles compte : faux, seuls leurs pixels, le recouvrement et la
+    // famille du danger sont jugés.
     public sealed class MesureDUnDecor
     {
         public string decor;
         public string place;
+        public bool contrasteJuge = true;
         public List<MesureDUneCible> cibles = new List<MesureDUneCible>();
         public int pixelsDeLaFamille;
 
@@ -181,25 +183,37 @@ namespace Larsen
             return d;
         }
 
-        // Le plus petit rectangle qui contient les pixels où `dedans` est vrai, agrandi de `marge` et borné à l'image ; vide
-        // s'il n'y en a aucun.
-        static RectInt Boite(ImageDuLieu image, Func<int, bool> dedans, int marge)
+        // Le plus petit rectangle de pixels de chaque code de `codes`, en une passe : xMin, yMin, xMax, yMax ; xMax à -1 pour
+        // un code absent.
+        static int[,] Boites(ImageDuLieu image, int[] codes)
         {
-            int xMin = int.MaxValue, yMin = int.MaxValue, xMax = -1, yMax = -1;
+            var boites = new int[CODES, 4];
+            for (int c = 0; c < CODES; c++)
+            {
+                boites[c, 0] = boites[c, 1] = int.MaxValue;
+                boites[c, 2] = boites[c, 3] = -1;
+            }
             for (int y = 0; y < image.hauteur; y++)
                 for (int x = 0; x < image.largeur; x++)
                 {
-                    if (!dedans(y * image.largeur + x)) continue;
-                    xMin = Math.Min(xMin, x);
-                    xMax = Math.Max(xMax, x);
-                    yMin = Math.Min(yMin, y);
-                    yMax = Math.Max(yMax, y);
+                    int c = codes[y * image.largeur + x];
+                    if (c < 0 || c >= CODES) continue;
+                    if (x < boites[c, 0]) boites[c, 0] = x;
+                    if (y < boites[c, 1]) boites[c, 1] = y;
+                    if (x > boites[c, 2]) boites[c, 2] = x;
+                    if (y > boites[c, 3]) boites[c, 3] = y;
                 }
-            if (xMax < 0) return new RectInt(0, 0, 0, 0);
-            xMin = Math.Max(0, xMin - marge);
-            yMin = Math.Max(0, yMin - marge);
-            xMax = Math.Min(image.largeur - 1, xMax + marge);
-            yMax = Math.Min(image.hauteur - 1, yMax + marge);
+            return boites;
+        }
+
+        // Le rectangle du code `code`, agrandi de `marge` et borné à l'image ; vide pour un code absent.
+        static RectInt Boite(ImageDuLieu image, int[,] boites, int code, int marge)
+        {
+            if (boites[code, 2] < 0) return new RectInt(0, 0, 0, 0);
+            int xMin = Math.Max(0, boites[code, 0] - marge);
+            int yMin = Math.Max(0, boites[code, 1] - marge);
+            int xMax = Math.Min(image.largeur - 1, boites[code, 2] + marge);
+            int yMax = Math.Min(image.hauteur - 1, boites[code, 3] + marge);
             return new RectInt(xMin, yMin, xMax - xMin + 1, yMax - yMin + 1);
         }
 
@@ -241,6 +255,11 @@ namespace Larsen
                 if (dedans) mesure.pixelsDeLaFamille++;
             }
 
+            var recouverts = new int[CODES];
+            for (int i = 0; i < n; i++)
+                if (vis[i] == DECOR && Code(sil[i])) recouverts[sil[i]]++;
+            var boites = Boites(image, vis);
+
             for (int k = 0; k < cibles.Count; k++)
             {
                 var cible = cibles[k];
@@ -248,11 +267,11 @@ namespace Larsen
                 int code = PREMIERE_CIBLE + k;
                 var m = new MesureDUneCible { nom = cible.nom, genre = cible.genre };
                 mesure.cibles.Add(m);
-                for (int i = 0; i < n; i++)
-                    if (sil[i] == code && vis[i] == DECOR) m.recouverts++;
+                if (code >= CODES) continue;
+                m.recouverts = recouverts[code];
 
                 // L'intérieur : les pixels de la cible à plus de la marge de tout ce qui n'est pas elle.
-                var boite = Boite(image, i => vis[i] == code, MARGE_DE_LA_CIBLE_PX + 1);
+                var boite = Boite(image, boites, code, MARGE_DE_LA_CIBLE_PX + 1);
                 if (boite.width == 0) continue;
                 var horsDeLaCible = Distances(image.largeur, boite, i => vis[i] != code);
                 double somme = 0;
@@ -267,7 +286,7 @@ namespace Larsen
 
                 // L'anneau : le sol autour de la cible, loin de tout ce qui n'est pas du sol.
                 int portee = MARGE_DU_SOL_PX + LARGEUR_DE_L_ANNEAU_PX;
-                var autour = Boite(image, i => vis[i] == code, portee);
+                var autour = Boite(image, boites, code, portee);
                 var versLaCible = Distances(image.largeur, autour, i => vis[i] == code);
                 double sommeDuSol = 0;
                 for (int y = 0; y < autour.height; y++)
@@ -285,9 +304,10 @@ namespace Larsen
         }
 
         // Ce qui manque à un échantillon de mesures pour tenir la règle, une phrase par faute : aucun décor mesuré, un décor
-        // attendu absent, un minimum non réglé, un décor sans zone ou sans corps, une cible sans pixel ou sans sol autour
-        // d'elle, un contraste sous son minimum (`minimumDuDanger` pour une zone, `minimumDesCorps` pour un corps), un pixel
-        // de décor sur une cible, un pixel de la famille du danger hors des zones. Une fonction pure.
+        // attendu absent, un minimum non réglé, un décor sans zone ou sans corps, une cible sans pixel, un pixel de décor sur
+        // une cible, un pixel de la famille du danger hors des zones ; et, quand le contraste du décor est jugé, une cible
+        // sans sol autour d'elle ou un contraste sous son minimum (`minimumDuDanger` pour une zone, `minimumDesCorps` pour un
+        // corps). Une fonction pure.
         public static List<string> Fautes(IEnumerable<MesureDUnDecor> mesures, float minimumDuDanger, float minimumDesCorps, IEnumerable<string> decorsAttendus)
         {
             var lues = (mesures ?? new MesureDUnDecor[0]).Where(m => m != null).ToList();
@@ -307,8 +327,8 @@ namespace Larsen
                     string quoi = c.genre == GenreDeCible.Zone ? "la zone « " + c.nom + " »" : "« " + c.nom + " »";
                     float minimum = c.genre == GenreDeCible.Zone ? minimumDuDanger : minimumDesCorps;
                     if (c.pixels == 0) fautes.Add(m.Nom + " : aucun pixel de " + quoi + " dans l'image");
-                    else if (c.pixelsDuSol == 0) fautes.Add(m.Nom + " : aucun pixel de sol autour de " + quoi);
-                    else if (!(c.contraste >= minimum))
+                    else if (m.contrasteJuge && c.pixelsDuSol == 0) fautes.Add(m.Nom + " : aucun pixel de sol autour de " + quoi);
+                    else if (m.contrasteJuge && !(c.contraste >= minimum))
                         fautes.Add(m.Nom + " : " + quoi + " a un contraste de " + Texte(c.contraste) + " sur le sol, sous " + Texte(minimum));
                     if (c.recouverts > 0) fautes.Add(m.Nom + " : " + c.recouverts + " pixel(s) de décor recouvrent " + quoi);
                 }
@@ -317,14 +337,15 @@ namespace Larsen
             return fautes;
         }
 
-        // Une ligne de relevé : le décor, la zone et le corps au plus faible contraste, les pixels mesurés, ceux du décor sur
-        // une cible et ceux de la famille hors des zones.
+        // Une ligne de relevé : le décor, la zone et le corps au plus faible contraste, leur luminance et celle de leur sol, les
+        // pixels mesurés, ceux du décor sur une cible et ceux de la famille hors des zones.
         public static string Ligne(MesureDUnDecor m)
         {
             string Plus(GenreDeCible genre)
             {
                 var c = m.cibles.Where(x => x.genre == genre && x.contraste >= 0).OrderBy(x => x.contraste).FirstOrDefault();
-                return c == null ? "non mesuré" : Texte(c.contraste) + " (" + c.nom + ", " + c.pixels + " px sur " + c.pixelsDuSol + " px de sol)";
+                return c == null ? "non mesuré" : Texte(c.contraste) + " (" + c.nom + " : luminance " + Texte(c.luminance) + " sur un sol de " + Texte(c.luminanceDuSol)
+                    + ", " + c.pixels + " px sur " + c.pixelsDuSol + " px de sol)";
             }
             return m.Nom + " : zone la plus faible " + Plus(GenreDeCible.Zone) + " ; corps le plus faible " + Plus(GenreDeCible.Corps)
                 + " ; décor sur une cible " + m.cibles.Sum(c => c.recouverts) + " px ; famille du danger hors des zones " + m.pixelsDeLaFamille + " px";
