@@ -391,8 +391,9 @@ namespace Larsen.Captures
             return 0;
         }
 
-        // Fait franchir la porte `i` : le héros est posé au-delà d'elle, le long de son axe z, puis une image passe. Après
-        // elle, la run n'est plus dans l'état où elle était.
+        // Fait franchir la porte `i` : le héros est posé au-delà d'elle, le long de son axe z, une image passe, puis le passage
+        // qu'elle lance se joue sur l'horloge figée jusqu'au voile levé (`PassageDesCaptures`). Après elle, la run n'est plus
+        // dans l'état où elle était, et l'horloge a avancé : le temps des gestes qui suivent se relit sur `source`.
         internal static IEnumerable PasserLaPorte(Scene s, int i)
         {
             var run = s.run.Run;
@@ -409,6 +410,8 @@ namespace Larsen.Captures
             Physics.SyncTransforms();
             yield return null;
 
+            if (!s.run.EnPassage && s.run.Run == run && run.Etat == avant) throw new InvalidOperationException("le héros posé au-delà de la porte « " + MotsDesPortes.Mot(porte) + " » ne la franchit pas");
+            foreach (var image in PassageDesCaptures.JusquAuVoileLeve(s.run, s.horloge, t => source.TempsDsp = t)) yield return null;
             if (s.run.Run != run || run.Etat == avant) throw new InvalidOperationException("le héros posé au-delà de la porte « " + MotsDesPortes.Mot(porte) + " » ne la franchit pas");
         }
 
