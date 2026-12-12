@@ -557,7 +557,8 @@ namespace Larsen.Tests
         const int IMAGES_PAR_TEMPS = 4;
         // Les cibles touchées qui montent l'intensité avant l'échange : assez pour ouvrir une couche au-delà de la première.
         const int CIBLES_TOUCHEES = 12;
-        // Les mesures jouées après un échange : plus que l'ancien aperçu, pour qu'un changement qu'il daterait se voie.
+        // Les mesures jouées après un échange : assez pour qu'un changement de couches daté par l'échange s'entende et se
+        // voie.
         const int MESURES_APRES_L_ECHANGE = 4;
 
         // Une horloge audio arrêtée, que le test pose où il veut.
