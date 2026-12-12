@@ -156,7 +156,7 @@ namespace Larsen.Tests
             {
                 Assert.That(couleur.a, Is.GreaterThan(0), "une couleur de la jauge est invisible : " + couleur);
                 Assert.That(couleur.b, Is.GreaterThan(couleur.r), "la couleur n'est pas froide, son rouge dépasse son bleu : " + couleur);
-                Assert.That(couleur.r, Is.LessThan(Mathf.Max(couleur.g, couleur.b)), "le rouge domine la couleur, qui est celle du danger : " + couleur);
+                Assert.That(couleur.r, Is.LessThan(Mathf.Max(couleur.g, couleur.b)), "le rouge domine la couleur, qui n'est pas froide : " + couleur);
             }
         }
 

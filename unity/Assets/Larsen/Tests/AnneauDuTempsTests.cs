@@ -468,7 +468,7 @@ namespace Larsen.Tests
             Assert.That(matiere.shader.name, Is.EqualTo("Universal Render Pipeline/Unlit"));
             var couleur = matiere.GetColor(COULEUR);
             Assert.That(couleur.b, Is.GreaterThan(couleur.r), "la couleur de l'anneau n'est pas froide");
-            Assert.That(couleur.r, Is.LessThan(Mathf.Max(couleur.g, couleur.b)), "le rouge domine : c'est la couleur du danger");
+            Assert.That(couleur.r, Is.LessThan(Mathf.Max(couleur.g, couleur.b)), "le rouge domine : la couleur n'est pas froide");
         }
     }
 }

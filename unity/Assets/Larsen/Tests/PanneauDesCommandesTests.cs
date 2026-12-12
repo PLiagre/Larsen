@@ -595,7 +595,7 @@ namespace Larsen.Tests
             foreach (var couleur in new[] { fond, texte })
             {
                 Assert.That(couleur.b, Is.GreaterThan(couleur.r), "la couleur n'est pas froide : " + couleur);
-                Assert.That(couleur.r, Is.LessThan(Mathf.Max(couleur.g, couleur.b)), "le rouge domine la couleur, qui est celle du danger : " + couleur);
+                Assert.That(couleur.r, Is.LessThan(Mathf.Max(couleur.g, couleur.b)), "le rouge domine la couleur, qui n'est pas froide : " + couleur);
             }
             Color.RGBToHSV(fond, out _, out _, out float valeurDuFond);
             Color.RGBToHSV(texte, out _, out _, out float valeurDuTexte);

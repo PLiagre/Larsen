@@ -23,12 +23,17 @@ turntable_largeur = 1024
 turntable_hauteur = 1024
 
 [danger]
-# Plage HSV réservée aux attaques ennemies : aucun effet ni matériau du joueur
-# ne doit empiéter sur cette couleur (règle de lisibilité du combat).
-teinte_min_deg = 345.0
-teinte_max_deg = 25.0
-saturation_min = 0.55
-valeur_min = 0.45
+# Plage HSV du vert spectral, réservée aux attaques ennemies : aucun effet ni
+# matériau du joueur ne doit empiéter sur cette couleur (règle de lisibilité du
+# combat). La teinte est celle de `unity/Assets/Larsen/Rendu/Danger.mat` à
+# ± 29° ; saturation et valeur sont les seuils de la famille du jeu
+# (`CouleurDuDangerTests`), pour qu'une seule famille vaille dans le jeu et dans
+# le contrôle des assets. Un test vérifie que la plage contient la teinte de la
+# matière. La braise, le rouge et l'orange restent permis aux effets du joueur.
+teinte_min_deg = 114.0
+teinte_max_deg = 172.0
+saturation_min = 0.45
+valeur_min = 0.25
 
 [animation]
 os_min = 3

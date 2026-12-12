@@ -50,13 +50,13 @@ namespace Larsen
         public float hauteurDuCompteur;
         [Tooltip("pixels de l'écran : de combien le nombre se pose à droite et au-dessus de ce point")]
         public Vector2 decalageDuCompteur;
-        [Tooltip("la couleur du nombre : froide, jamais rouge (le rouge est celui du danger)")]
+        [Tooltip("la couleur du nombre : froide, jamais celle du danger")]
         public Color couleurDuCompteur;
         [Tooltip("points : la taille du mot « combo » posé après le nombre")]
         public int tailleDuMotCombo;
         [Tooltip("pixels de référence de la toile : l'espace entre le nombre et le mot « combo »")]
         public float ecartDuMotCombo;
-        [Tooltip("la couleur du mot « combo » : froide, jamais rouge (le rouge est celui du danger)")]
+        [Tooltip("la couleur du mot « combo » : froide, jamais celle du danger")]
         public Color couleurDuMotCombo;
 
         [Header("Le combo fixe")]
@@ -68,7 +68,7 @@ namespace Larsen
         public float hauteurDeLaRangeeDuCombo;
         [Tooltip("pixels : entre le bas de la jauge de l'ultime et le haut de la rangée fixe")]
         public float ecartSousLUltime;
-        [Tooltip("la couleur de « Combo n » : froide, jamais rouge (le rouge est celui du danger)")]
+        [Tooltip("la couleur de « Combo n » : froide, jamais celle du danger")]
         public Color couleurDuTexteDuCombo;
         [Tooltip("pixels : le côté d'une marque du délai de l'érosion, une par temps du délai")]
         public float tailleDUneMarqueDuCombo;
@@ -80,7 +80,7 @@ namespace Larsen
         public Color couleurDUneMarqueEteinte;
         [Tooltip("points : la taille des mots du délai, « · retombe dans », « temps » et « · retombe : −n par temps »")]
         public int tailleDesMotsDuDelai;
-        [Tooltip("la couleur des mots du délai : froide, jamais rouge (le rouge est celui du danger)")]
+        [Tooltip("la couleur des mots du délai : froide, jamais celle du danger")]
         public Color couleurDesMotsDuDelai;
         [Tooltip("pixels : la largeur réservée à « · retombe dans », après « Combo n »")]
         public float largeurDuMotRetombe;
