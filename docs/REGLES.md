@@ -6527,8 +6527,14 @@ combat atteint.
 - **Le combo, l'intensité et les couches du morceau continuent d'une vague à
   l'autre** : l'entrée d'une vague ne les touche pas.
 - **Nettoyée** (toutes les vagues parties, plus aucun ennemi), **la porte
-  s'ouvre** : elle ne se voit plus et n'arrête plus personne. Tant qu'un ennemi
-  vit ou qu'une vague n'est pas partie, elle reste fermée. **La salle a deux
+  s'ouvre** : elle n'arrête plus personne, et elle s'efface en
+  `tempsDOuvertureDeLaPorte` temps du morceau, lus sur l'horloge audio, en
+  s'enfonçant dans le sol ; ses rendus s'éteignent à la fin. Son corps s'ouvre à
+  l'image du nettoyage, sans attendre l'effet : le héros qui la passe à
+  mi-effacement sort de la salle. Sans morceau qui joue, elle s'efface d'un coup.
+  Une porte déjà ouverte ne repart pas ; une porte refermée (la salle remise à
+  son départ) revient entière, à sa place. Tant qu'un ennemi vit ou qu'une vague
+  n'est pas partie, elle reste fermée. **La salle a deux
   portes** (`porte`, puis `secondePorte`) : la première s'ouvre toujours, la
   seconde seulement quand la run propose deux portes (`OuvrirLesPortes`). Une
   porte ouverte se repère au bord de l'écran ; fermée, plus. À la même image,
@@ -6795,6 +6801,7 @@ fichier.
 | épaisseur d'un repère au bord de l'écran | `largeurDUnRepereAuBord` | 18 px |
 | marge des repères au bord de l'écran | `margeDesReperesAuBord` | 12 px |
 | de l'ouverture au premier coup sur un héros immobile, au moins | `tempsAvantLePremierCoup` | 12 temps |
+| effacement de la porte nettoyée, en s'enfonçant dans le sol | `tempsDOuvertureDeLaPorte` | 1 temps |
 
 ### Ses preuves
 
@@ -6844,8 +6851,10 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     reste à terre, intouchable et traversé par le héros, jusqu'à son temps à
     terre, puis part avec sa zone ;
   - la porte ne s'ouvre pas tant qu'un ennemi vit, ni tant qu'une vague n'est
-    pas partie ; elle s'ouvre quand le dernier tombe ; la franchir sort de la
-    salle une seule fois, et ni la porte fermée, ni le pas de la porte, ni le
+    pas partie ; elle s'ouvre quand le dernier tombe, son corps à cette image,
+    puis s'efface en `tempsDOuvertureDeLaPorte` temps lus sur l'horloge audio ;
+    la franchir sort de la salle une seule fois, et ni la porte fermée, ni le pas
+    de la porte, ni le
     mur à côté ne font sortir ; une salle remise ne garde aucune porte repérée ;
   - pendant une pause de quarante temps, aucune vague n'entre, et la vague
     entre ensuite après le reste de son délai (le même montage sans pause la

@@ -460,7 +460,52 @@ namespace Larsen.Tests
             Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Nettoyee), "le dernier ennemi tombé, la salle n'est pas nettoyée");
             Assert.That(porte.Ouverte, Is.True, "le dernier ennemi tombé, la porte ne s'ouvre pas");
             Assert.That(porte.GetComponent<Collider>().enabled, Is.False, "la porte ouverte arrête encore le héros");
-            Assert.That(porte.GetComponent<Renderer>().enabled, Is.False, "la porte ouverte se voit encore");
+            // Son corps s'ouvre à cette image ; elle, elle s'efface ensuite, en `tempsDOuvertureDeLaPorte` temps du morceau.
+            Assert.That(porte.GetComponent<Renderer>().enabled, Is.True, "la porte s'efface d'un coup : son rendu est éteint à l'image du nettoyage");
+            Assert.That(porte.EnEffacement, Is.True, "la porte ouverte ne s'efface pas en un temps");
+            Assert.That(reglages.tempsDOuvertureDeLaPorte, Is.GreaterThan(0), "le temps d'effacement n'est pas réglé : le test ne prouve rien");
+
+            double nettoyee = t;
+            double pas = 1.0 / IMAGES_PAR_TEMPS;
+            double echeance = nettoyee + reglages.tempsDOuvertureDeLaPorte;
+            var depart = porte.transform.position;
+            float derniere = depart.y;
+            int auMilieu = 0;
+            for (double k = nettoyee + pas; k < echeance - pas / 2; k += pas)
+            {
+                Image(k);
+                Assert.That(porte.Ouverte, Is.True);
+                Assert.That(porte.GetComponent<Collider>().enabled, Is.False, "la porte qui s'efface arrête de nouveau le héros au temps " + k);
+                Assert.That(porte.EnEffacement, Is.True, "la porte a fini de s'effacer avant son temps, au temps " + k);
+                Assert.That(porte.GetComponent<Renderer>().enabled, Is.True, "la porte s'éteint avant la fin de son effacement, au temps " + k);
+                Assert.That(porte.transform.position.y, Is.LessThan(derniere), "la porte ne s'enfonce pas, au temps " + k);
+                derniere = porte.transform.position.y;
+                auMilieu++;
+            }
+            Assert.That(auMilieu, Is.GreaterThan(0), "aucune image ne tombe au milieu de l'effacement : le test ne prouve rien");
+
+            Image(echeance + pas);
+            Assert.That(porte.EnEffacement, Is.False, "la porte s'efface encore passé son temps");
+            Assert.That(porte.GetComponentsInChildren<Renderer>(true).Where(r => r.enabled).Select(r => r.name), Is.Empty, "la porte effacée se voit encore");
+            Assert.That(porte.transform.position, Is.EqualTo(depart), "la porte effacée ne reprend pas sa position de départ");
+            Assert.That(porte.GetComponent<Collider>().enabled, Is.False, "la porte effacée arrête de nouveau le héros");
+        }
+
+        // Rouge d'abord : la porte ouverte deux fois à la même image (la salle, puis la run) ne repart pas à zéro.
+        [Test]
+        public void OuvrirDeuxFoisLaPorteNeRelanceNiSonEffacementNiSonDepart()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            Image(TEMPS_DE_L_ENTREE);
+            porte.Ouvrir(horloge, reglages.tempsDOuvertureDeLaPorte);
+            Assert.That(porte.EnEffacement, Is.True);
+            Image(TEMPS_DE_L_ENTREE + 0.5);
+            var enfoncee = porte.transform.position;
+            Assert.That(porte.PartDeLEffacement, Is.GreaterThan(0).And.LessThan(1));
+            porte.Ouvrir(horloge, reglages.tempsDOuvertureDeLaPorte);
+            Assert.That(porte.transform.position, Is.EqualTo(enfoncee), "la porte rouverte repart de sa position de départ");
+            porte.Avancer();
+            Assert.That(porte.transform.position, Is.EqualTo(enfoncee), "deux appels dans la même image ne donnent pas le même résultat");
         }
 
         // Tous les ennemis tombés entre deux vagues, la porte reste fermée : une vague n'est pas encore partie.

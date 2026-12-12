@@ -402,5 +402,36 @@ namespace Larsen.Tests
             habilleur.AppliquerAuDecor();
             Assert.That(marchand.GetComponentsInChildren<Renderer>().Where(r => r.enabled).Select(r => r.name), Is.Empty, "la porte passée laisse le modèle de l'étal visible");
         }
+
+        // Rouge d'abord : la porte habillée, nettoyée, garde son modèle allumé pendant qu'elle s'efface, mais son corps est
+        // ouvert à l'image du nettoyage : le héros qui la passe à mi-effacement sort de la salle.
+        [Test]
+        public void LaPorteHabilleeNettoyeeSEffaceEnMontrantSonModeleEtSeLaisseFranchir()
+        {
+            foreach (var cible in new[] { porte, secondePorte })
+                Assert.That(HabilleurStudio.HabillerPorte(cible, DecorDuStudioTests.ModeleDEssai("porte", aDetruire)), Is.Not.Null, "la porte n'est pas habillée : le test ne prouve rien");
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            Nettoyer();
+
+            var ouvertes = new[] { porte, secondePorte }.Where(p => p.Ouverte).ToList();
+            Assert.That(ouvertes, Is.Not.Empty, "aucune porte ne s'ouvre au nettoyage : le test ne prouve rien");
+            foreach (var ouverte in ouvertes)
+            {
+                Assert.That(ouverte.EnEffacement, Is.True, ouverte.name + " ne s'efface pas en un temps");
+                Assert.That(ouverte.GetComponent<Collider>().enabled, Is.False, ouverte.name + " arrête encore le héros à l'image du nettoyage");
+                var modele = ouverte.transform.Find(HabilleurStudio.NOM_MODELE);
+                Assert.That(modele, Is.Not.Null);
+                var rendus = modele.GetComponentsInChildren<Renderer>(true);
+                Assert.That(rendus, Is.Not.Empty);
+                Assert.That(rendus.Select(r => r.enabled), Is.All.True, "le modèle de " + ouverte.name + " s'éteint à l'image du nettoyage");
+            }
+
+            int indice = Choisir(run.Run.Portes, 0);
+            var choisie = indice == 0 ? porte : secondePorte;
+            int numero = run.NumeroDeLaSalle;
+            Assert.That(choisie.PartDeLEffacement, Is.LessThan(1), "la porte a fini de s'effacer avant que le héros la passe : le test ne prouve rien");
+            Franchir(indice);
+            Assert.That(run.NumeroDeLaSalle > numero || run.EnHalte, Is.True, "le héros qui passe la porte pendant son effacement ne sort pas de la salle");
+        }
     }
 }

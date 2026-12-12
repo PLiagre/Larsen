@@ -22,9 +22,11 @@ namespace Larsen
     //     (`TempsAvantLaProchaineVague`), et en allume les entrées pendant ses derniers temps (`EntreesAllumees`) ; une
     //     vague partie par les ennemis restants entre sans s'être annoncée.
     //   - Nettoyée (toutes les vagues parties, plus aucun ennemi), la porte s'ouvre et la salle le signale (`EstNettoyee`) :
-    //     la run y ouvre ses portes (`OuvrirLesPortes`, une ou deux) et y pose l'objet du seuil. Le héros qui franchit une
-    //     porte ouverte sort de la salle (`Sortir`), une fois, et la salle dit laquelle (`PorteFranchie`) : la run de
-    //     l'arène s'y branche ; sans elle, la scène se recharge. Une porte ouverte est repérée au bord de l'écran.
+    //     son corps n'arrête plus personne tout de suite, et elle s'efface en `tempsDOuvertureDeLaPorte` temps du morceau
+    //     (`Porte.Avancer`, à chaque image, même sans morceau qui joue) ; la run y ouvre ses portes (`OuvrirLesPortes`,
+    //     une ou deux) et y pose l'objet du seuil. Le héros qui franchit une porte ouverte sort de la salle (`Sortir`),
+    //     une fois, et la salle dit laquelle (`PorteFranchie`) : la run de l'arène s'y branche ; sans elle, la scène se
+    //     recharge. Une porte ouverte est repérée au bord de l'écran.
     //   - `Remettre` la ramène à son état de départ, sans relire son fichier : la relance s'en sert.
     //   - Le boss engagé retire le cercle de départ (`RetirerLeCercle`) : il ne se voit plus et n'ouvre plus la salle
     //     jusqu'à la remise.
@@ -245,6 +247,8 @@ namespace Larsen
             Balayer();
             Decorer();
             OublierLAncienMorceau();
+            if (porte != null) porte.Avancer();
+            if (secondePorte != null) secondePorte.Avancer();
             if (horloge == null || !horloge.Commence) return;
             bool suspendu = heros.CombatSuspendu;
             long combat = temps.Lire(Math.Max(0, horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues)), suspendu);
@@ -389,7 +393,7 @@ namespace Larsen
             if (cible == null) return;
             if (ouverte)
             {
-                cible.Ouvrir();
+                cible.Ouvrir(horloge, reglages.tempsDOuvertureDeLaPorte);
                 Reperer(cible.transform);
             }
             else
