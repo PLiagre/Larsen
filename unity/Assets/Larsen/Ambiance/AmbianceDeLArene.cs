@@ -20,6 +20,8 @@ namespace Larsen
     //     (`ControleDeLaRun.PlaceDuLieuLue`). À la première lecture, ils sont posés sans fondu ; quand le lieu change, la
     //     nouvelle ambiance arrive par le même fondu, depuis ce qui se voyait. La relance rend la salle du lieu choisi. Sans
     //     place du lieu, les réglages de la scène restent.
+    //   - `Figer` impose un lieu, une teinte et un battement (borné au plafond), sans fondu, jusqu'à `Liberer` : la mesure de
+    //     la lisibilité juge ainsi chaque lieu au sommet du battement, sans dépendre de l'horloge.
     // Il ne touche que la lumière, l'éclairage ambiant de la scène (`RenderSettings.ambientLight`, la scène l'éclairant en
     // couleur unie), l'émission des rendus des feux, par un bloc de propriétés, et la couleur de leurs lumières : ni
     // collision, ni sol, ni distance, ni matière partagée. Tous les chiffres viennent de `reglages`.
@@ -61,6 +63,13 @@ namespace Larsen
         double debutDuFondu;
         Lieu lieuVise;
         int sectionVisee = -1;
+        bool figee;
+        Lieu lieuFige;
+        int sectionFigee;
+        float battementFige;
+
+        // Vrai quand un lieu, une teinte et un battement sont imposés (`Figer`) : l'ambiance ne suit plus le jeu.
+        public bool Figee => figee;
 
         // Le lieu dont l'ambiance est visée.
         public Lieu LieuEnCours { get; private set; }
@@ -120,11 +129,46 @@ namespace Larsen
             Appliquer();
         }
 
+        // Impose le repos du `lieu` (au boss, la teinte de rang `section`), sans fondu, et un battement de `battement`, borné
+        // à 0 et à `amplitudeMaximale` : l'ambiance ne lit plus ni le jeu ni l'horloge, jusqu'à `Liberer`. Une mesure ou un
+        // scénario s'en sert pour juger un lieu au sommet du battement.
+        public void Figer(Lieu lieu, int section, float battement)
+        {
+            figee = true;
+            lieuFige = lieu;
+            sectionFigee = section;
+            battementFige = battement;
+            Actualiser();
+        }
+
+        // Rend l'ambiance au jeu : elle reprend, sans fondu, le lieu où il en est.
+        public void Liberer()
+        {
+            figee = false;
+            pose = false;
+            Actualiser();
+        }
+
         // Lit le lieu, la section entendue et le battement sur l'horloge audio, fait avancer le fondu et applique.
         public void Actualiser()
         {
             bool ambianceChangee = PrendreLeLieu();
             if (reglages == null || reglages.salle == null || reglages.halte == null || reglages.boss == null) return;
+            if (figee)
+            {
+                LieuEnCours = lieuFige;
+                Section = lieuFige == Lieu.Boss ? Mathf.Max(0, sectionFigee) : -1;
+                lieuVise = LieuEnCours;
+                sectionVisee = Section;
+                cible = Repos(LieuEnCours, Section);
+                vu = cible;
+                depart = cible;
+                debutDuFondu = double.NegativeInfinity;
+                pose = true;
+                PartDuFondu = 1;
+                Appliquer();
+                return;
+            }
             var lieu = LieuDuJeu();
             int section = lieu == Lieu.Boss ? SectionEntendue() : -1;
             double instant = Instant();
@@ -205,7 +249,7 @@ namespace Larsen
         // Le battement par-dessus le repos, appliqué à la lumière, à l'éclairage ambiant et aux feux du décor.
         void Appliquer()
         {
-            Battement = BattementDeLAmbiance.Amplitude(horloge, reglages);
+            Battement = figee ? Mathf.Clamp(battementFige, 0, reglages.amplitudeMaximale) : BattementDeLAmbiance.Amplitude(horloge, reglages);
             float monte = 1 + Battement;
             Intensite = vu.intensite * monte;
             CouleurAmbiante = Monter(vu.ambiante, monte);

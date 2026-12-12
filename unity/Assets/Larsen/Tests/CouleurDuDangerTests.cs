@@ -30,16 +30,6 @@ namespace Larsen.Tests
         const string MOT_CLE_D_EMISSION = "_EMISSION";
         const int COULEURS_MIN = 10;
 
-        // Une couleur se lit comme le danger quand sa teinte est voisine de la sienne ET qu'elle est assez vive pour se
-        // voir : un gris, un blanc, un vert-de-gris pâle ou un vert presque noir ne se lisent pas comme une menace, même près
-        // de la teinte.
-        // Environ 29° de part et d'autre de la teinte du danger.
-        const float ECART_DE_TEINTE = 0.08f;
-        // En dessous, la couleur est trop pâle pour porter une teinte.
-        const float SATURATION_MIN = 0.45f;
-        // En dessous, la couleur est trop sombre pour se lire.
-        const float VALEUR_MIN = 0.25f;
-
         static readonly string[] CHEMINS_DES_REGLAGES =
         {
             HerosTests.CHEMIN_DU_REGLAGE,
@@ -56,17 +46,9 @@ namespace Larsen.Tests
             NeigeQuiTombeTests.CHEMIN_DES_REGLAGES,
         };
 
-        // Vrai quand `couleur` se lit comme `danger` : teinte voisine (distance circulaire), assez saturée, assez claire.
-        // Une couleur d'alpha nul ne se voit pas.
-        public static bool DansLaFamilleDuDanger(Color couleur, Color danger)
-        {
-            if (couleur.a <= 0) return false;
-            Color.RGBToHSV(couleur, out float teinte, out float saturation, out float valeur);
-            Color.RGBToHSV(danger, out float teinteDuDanger, out _, out _);
-            float ecart = Mathf.Abs(teinte - teinteDuDanger);
-            ecart = Mathf.Min(ecart, 1 - ecart);
-            return ecart <= ECART_DE_TEINTE && saturation >= SATURATION_MIN && valeur >= VALEUR_MIN;
-        }
+        // Vrai quand `couleur` se lit comme `danger` : la famille est celle de la mesure sur l'image
+        // (`LisibiliteDuLieu.DansLaFamilleDuDanger`), pour que l'écran et l'image soient jugés par les mêmes seuils.
+        public static bool DansLaFamilleDuDanger(Color couleur, Color danger) => LisibiliteDuLieu.DansLaFamilleDuDanger(couleur, danger);
 
         // Une faute par couleur de la famille du danger, avec son origine et sa valeur ; une seule faute si rien n'a
         // été lu, car un parcours vide ne prouve rien.

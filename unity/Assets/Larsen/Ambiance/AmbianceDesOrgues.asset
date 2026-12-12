@@ -38,3 +38,4 @@ MonoBehaviour:
   accentDeLaMesure: 0.5
   amplitudeMaximale: 0.6
   contrasteMinimalDuDanger: 3
+  contrasteMinimalDesCorps: 2

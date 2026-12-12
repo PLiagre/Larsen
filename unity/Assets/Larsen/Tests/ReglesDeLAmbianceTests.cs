@@ -56,7 +56,7 @@ namespace Larsen.Tests
             Assert.That(fautes, Is.Empty, "le tableau de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
         }
 
-        // Le contrôle lit tous les champs : trois ambiances de quatre valeurs, quatre teintes, six nombres.
+        // Le contrôle lit tous les champs : trois ambiances de quatre valeurs, quatre teintes, sept nombres.
         [Test]
         public void LAssetLivreDonneToutesSesValeursChampParChamp()
         {
@@ -66,7 +66,7 @@ namespace Larsen.Tests
                 foreach (var champ in new[] { "couleurDeLaLumiere", "intensiteDeLaLumiere", "couleurAmbiante", "lueurDuDecor" })
                     attendus.Add(lieu + "." + champ);
             for (int i = 0; i < 4; i++) attendus.Add("teintesDesSections[" + i + "]");
-            attendus.AddRange(new[] { "dureeDuFondu", "amplitudeDuBattement", "dureeDuBattement", "accentDeLaMesure", "amplitudeMaximale", "contrasteMinimalDuDanger" });
+            attendus.AddRange(new[] { "dureeDuFondu", "amplitudeDuBattement", "dureeDuBattement", "accentDeLaMesure", "amplitudeMaximale", "contrasteMinimalDuDanger", "contrasteMinimalDesCorps" });
             Assert.That(noms, Is.EquivalentTo(attendus), "la lecture de l'asset ne donne pas les champs attendus");
         }
 

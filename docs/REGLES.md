@@ -5899,6 +5899,11 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   teinte de section). La lumière d'un feu se compte comme le pipeline la rend :
   intensité ÷ d², fois la fenêtre de sa portée (1 − (d² ÷ r²)²)², fois le cosinus
   de son angle au sol.
+- **Les corps se détachent du sol** : sur l'image rendue, le héros et chaque ennemi
+  ont avec le sol qui les entoure un rapport de contraste d'au moins
+  `contrasteMinimalDesCorps`, mesuré comme celui d'une zone, par
+  `LisibiliteDuLieu` (`unity/Assets/Larsen/Editor/`) : la luminance moyenne de
+  l'intérieur du corps contre celle d'un anneau de sol autour de lui.
 
 ### Ce que l'ambiance ne change pas
 
@@ -5994,6 +5999,7 @@ manette en main.
 | accent du premier temps de la mesure | `accentDeLaMesure` | 0,5 |
 | amplitude maximale | `amplitudeMaximale` | 0,6 |
 | contraste minimal du danger | `contrasteMinimalDuDanger` | 3 |
+| contraste minimal des corps | `contrasteMinimalDesCorps` | 2 |
 
 ### L'ambiance des Orgues
 
@@ -6017,7 +6023,7 @@ lieux en scène »).
 - **Le battement, le fondu, le plafond et le contraste minimal sont ceux de l'arène** :
   `dureeDuFondu` 0,8 s, `amplitudeDuBattement` 0,35, `dureeDuBattement` 0,45 temps,
   `accentDeLaMesure` 0,5, `amplitudeMaximale` 0,6 (l'amplitude accentuée, 0,525, reste
-  sous le plafond) et `contrasteMinimalDuDanger` 3.
+  sous le plafond), `contrasteMinimalDuDanger` 3 et `contrasteMinimalDesCorps` 2.
 - **Le contraste du danger**, sur la neige et la lumière de l'arène, va de 3,52 (le boss
   à la teinte du final, au sommet) à 6,12 (le boss à la teinte du pont, au creux) : tous
   les cas tiennent au-dessus du minimum de 3.
@@ -6048,6 +6054,7 @@ lieux en scène »).
 | accent du premier temps de la mesure | `accentDeLaMesure` | 0,5 |
 | amplitude maximale | `amplitudeMaximale` | 0,6 |
 | contraste minimal du danger | `contrasteMinimalDuDanger` | 3 |
+| contraste minimal des corps | `contrasteMinimalDesCorps` | 2 |
 
 ### Ses preuves
 
