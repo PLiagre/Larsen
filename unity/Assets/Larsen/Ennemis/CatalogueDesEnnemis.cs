@@ -16,7 +16,7 @@ namespace Larsen
     //     le type qui a un corps le mène, les autres posent leur habit.
     //   - `Fautes` dit ce qui manque au catalogue : un type sans nom, deux types du même nom, un motif faux, un corps sans
     //     mesure, une silhouette vide, une matière absente, un boss absent ou incomplet, une sortie de la neige incomplète
-    //     ou sans la matière de sa marque, une marque à la matière du danger.
+    //     ou sans la matière de sa marque, une marque à la matière du danger, une approche à plusieurs incomplète.
     //   - Un ennemi fabriqué reçoit la matière de la marque (`matiereDeLaMarque`), froide : celle de sa sortie de la neige.
     //   - Les boss sont des types du catalogue, à part des autres : le premier (`boss`), puis un par lieu de plus
     //     (`autresBoss`). Une salle ne les demande jamais, et `Noms` ne les dit pas. Aucun type n'est porté deux fois, ni
@@ -121,6 +121,9 @@ namespace Larsen
                 bool disque = r.formeDeLaZone == FormeDeLaZone.Disque;
                 if (disque && !(r.rayonDeLaZone > 0)) fautes.Add(nom + " : sa zone en disque n'a pas de rayon");
                 if (!disque && (!(r.longueurDeLaZone > 0) || !(r.largeurDeLaZone > 0))) fautes.Add(nom + " : sa zone en couloir n'a pas de longueur ou de largeur");
+                if ((r.ecartAutourDuHeros > 0 || r.annoncesEnsemble > 0 || r.vitesseEnTournant > 0)
+                    && (!(r.ecartAutourDuHeros > 0) || r.annoncesEnsemble < 1 || !(r.vitesseEnTournant > 0)))
+                    fautes.Add(nom + " : il va à plusieurs sans son écart autour du héros, ses annonces ensemble et sa vitesse en tournant");
                 if (r.tempsDeLaMarque > 0 || r.tempsDeLaSortie > 0)
                 {
                     if (r.tempsDeLaMarque < 1 || r.tempsDeLaSortie < 1 || !(r.rayonDeLaMarque > 0)) fautes.Add(nom + " : sa sortie de la neige n'a pas sa marque, sa sortie et le rayon de sa marque");

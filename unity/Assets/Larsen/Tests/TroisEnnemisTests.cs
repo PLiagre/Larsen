@@ -664,11 +664,16 @@ namespace Larsen.Tests
             if (asset.resteDeboutAuCoupFort) sansObjet.Add("tempsATerre");
             if (!(asset.tempsDeLaMarque > 0) && !(asset.tempsDeLaSortie > 0) && !(asset.rayonDeLaMarque > 0))
                 foreach (var champ in CHAMPS_DE_LA_SORTIE) sansObjet.Add(champ);
+            if (!(asset.ecartAutourDuHeros > 0) && !(asset.annoncesEnsemble > 0) && !(asset.vitesseEnTournant > 0))
+                foreach (var champ in CHAMPS_A_PLUSIEURS) sansObjet.Add(champ);
             return sansObjet;
         }
 
         // Les chiffres de la sortie de la neige : tous réglés pour un type qui sort de la neige, tous à 0 pour un autre.
         static readonly string[] CHAMPS_DE_LA_SORTIE = { "tempsDeLaMarque", "tempsDeLaSortie", "rayonDeLaMarque" };
+        // Les chiffres de l'approche à plusieurs : tous réglés pour un type qui va à plusieurs autour du héros, tous à 0 pour
+        // un type qui va seul droit sur lui.
+        static readonly string[] CHAMPS_A_PLUSIEURS = { "ecartAutourDuHeros", "annoncesEnsemble", "vitesseEnTournant" };
 
         // Les champs chiffrés qui ne sont pas sans objet et valent 0 ou moins : non réglés.
         static List<string> ChampsNonRegles(ReglagesDeLEnnemi asset)
@@ -698,7 +703,7 @@ namespace Larsen.Tests
             Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
             var noms = champs.Select(f => f.Name).ToList();
             foreach (string nom in sansObjet) Assert.That(noms, Has.Member(nom), "le champ sans objet " + nom + " n'existe plus");
-            foreach (string nom in new[] { "distanceDuRecul", "dureeDuRecul", "tempsATerre" }.Concat(CHAMPS_DE_LA_SORTIE))
+            foreach (string nom in new[] { "distanceDuRecul", "dureeDuRecul", "tempsATerre" }.Concat(CHAMPS_DE_LA_SORTIE).Concat(CHAMPS_A_PLUSIEURS))
                 Assert.That(noms, Has.Member(nom), "le champ " + nom + " n'existe plus");
             var nonRegles = ChampsNonRegles(asset);
             Assert.That(nonRegles, Is.Empty, type + " : champs à 0 ou négatifs, donc non réglés : " + string.Join(", ", nonRegles));

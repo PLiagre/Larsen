@@ -70,7 +70,19 @@ namespace Larsen
         bool enSortie;
         Renderer marque;
 
-        public Ennemi Automate => automate ?? (automate = new Ennemi(reglages, FacteurDeVie));
+        public Ennemi Automate => automate ?? (automate = new Ennemi(reglages, FacteurDeVie) { Meute = meute });
+        // Les ennemis de son type avec qui il va à plusieurs autour du héros, que la salle lui donne à son entrée ; nulle, il
+        // va seul droit sur le héros. Son automate la garde, même neuf.
+        public MeuteDesEnnemis Meute
+        {
+            get => meute;
+            set
+            {
+                meute = value;
+                if (automate != null) automate.Meute = value;
+            }
+        }
+        MeuteDesEnnemis meute;
         // Le facteur sur la vie de départ de son automate, 1 ou plus : celui des contraintes de la run qui le fait entrer.
         public decimal FacteurDeVie { get; private set; } = 1m;
         public CharacterController CorpsDeLEnnemi => corps != null ? corps : (corps = GetComponent<CharacterController>());
@@ -119,6 +131,8 @@ namespace Larsen
         // place de départ, celle où il revient après une chute.
         public void Poser(Vector3 position)
         {
+            // L'ancien automate rend sa place autour du héros : le neuf la reprendra en approchant.
+            if (automate != null) automate.Meute?.Quitter(automate);
             automate = null;
             enSortie = false;
             RetirerLaMarque();
@@ -141,6 +155,7 @@ namespace Larsen
         {
             ChiffresDesContraintes.VieEndurcie(0, facteur);
             FacteurDeVie = facteur;
+            if (automate != null) automate.Meute?.Quitter(automate);
             automate = null;
         }
 

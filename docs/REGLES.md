@@ -1910,6 +1910,33 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   aucun geste propre en sortant : il monte au repos.
 - **Approche.** Il marche droit sur le héros, à sa vitesse, jusqu'à la portée de
   déclenchement (de centre à centre), sans la dépasser.
+- **À plusieurs.** Un type qui règle `ecartAutourDuHeros` et `annoncesEnsemble`
+  (le pillard seul) ne fait pas la queue : dans une salle, ses ennemis forment
+  une meute (`MeuteDesEnnemis`, une par type et par salle, vidée à la remise).
+  - *Les places.* Elles sont sur un anneau autour du héros, de rayon
+    `porteeDeDeclenchement`, à angles égaux ; leur nombre est le plus grand qui
+    garde deux places voisines à au moins `ecartAutourDuHeros` l'une de l'autre,
+    soit ⌊π / asin(écart / 2 r)⌋ : 8 places pour le pillard (2,5 m, 1,8 m), à
+    1,91 m l'une de l'autre. Les places suivent le héros ; leur angle est fixe.
+  - *Prendre une place.* Le premier ennemi qui en prend une fixe l'angle de
+    l'anneau dans son axe vers le héros : seul, il marche droit sur lui, comme
+    avant. Les suivants prennent la place libre la plus proche d'eux. Chacun
+    garde la sienne jusqu'à sa chute. Sans place libre, il attend sur un anneau
+    plus large (la portée plus l'écart), dans son axe, et prend une place dès
+    qu'une se libère.
+  - *Y aller.* Il va vers sa place autour du héros sans le traverser : sa
+    distance au héros va vers la portée pendant que son angle va vers celui de
+    sa place, par le plus court, dans la même part de chaque pas.
+  - *Annoncer.* Il ne décide son attaque qu'arrivé à sa place, au pas qui l'y
+    amène, et tant que moins de `annoncesEnsemble` ennemis de sa meute sont en
+    annonce : deux pillards au plus annoncent en même temps. Son coup, lui, ne
+    change pas : il frappe sur un temps de son motif, lu sur l'horloge audio.
+  - *Tourner.* Refusé, il tourne : quand la place suivante est libre, il la
+    prend en gardant la sienne, y passe à `vitesseEnTournant`, et rend
+    l'ancienne en y arrivant ; il peut alors annoncer. Distancé de plus d'un
+    écart de sa place par un héros qui fuit, il passe à sa vitesse d'approche.
+  - Sans meute (un type qui ne la règle pas, ou un ennemi hors d'une salle),
+    rien ne change.
 - **Annonce.** À portée, il décide son attaque, au pas même qui l'y amène :
   un corps ne fait pas un déplacement plus court que son plus petit pas, et
   l'ennemi resterait sinon planté à un cheveu de sa portée devant un héros
@@ -2116,6 +2143,9 @@ durée et le volume de la note).
 | rayon de la marque | `rayonDeLaMarque` | 1,2 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
 | vitesse d'approche | `vitesseDApproche` | 5,5 m/s | 2,5 m/s | 1,8 m/s | 5 m/s | 2 m/s |
 | portée de déclenchement | `porteeDeDeclenchement` | 2,5 m | 9 m | 3 m | 2 m | 8 m |
+| écart entre deux places autour du héros | `ecartAutourDuHeros` | 1,8 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| annonces ensemble, au plus | `annoncesEnsemble` | 2 | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| vitesse en tournant | `vitesseEnTournant` | 1,5 m/s | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
 | durée de l'annonce | `tempsDAnnonce` | 1 temps | 2 temps | 4 temps | 1 temps | 3 temps |
 | période du motif | `periodeDuMotif` | 1 temps | 2 temps | 2 temps | 1 temps | 4 temps |
 | temps du motif | `tempsDuMotif[0]` | 0 | 1 | 0 | 0 | 2 |
@@ -2262,6 +2292,19 @@ Les cinq types, dans les tests EditMode `Larsen.Tests` :
   l'écran par deux types ou par un type et le boss ; la pose armée de chaque
   type quitte le repos et tient sous `debordMaximal`, son vacillement aussi,
   dans les deux sens.
+- `PillardsAPlusieursTests` (rouge d'abord) : la première salle de la run, celle
+  que le fichier de run du jeu déclare, jouée en entier aux mesures de l'arène,
+  le héros soigné à chaque image et un pillard sorti de la neige abattu tous les
+  quatre temps, d'abord héros immobile dans le cercle, puis héros en fuite sur
+  un cercle de 4 m à 3 m/s : à chaque image, jamais plus de pillards en annonce
+  que `annoncesEnsemble`, et deux pillards à leur place (à 5 cm près) écartés
+  d'au moins `ecartAutourDuHeros`, à 1 mm près ; chaque coup frappe sur un temps
+  de son motif, jamais avant sa frappe. La limite levée dans une copie de la
+  donnée, la même salle voit trois annonces ensemble. Un relevé sans annonce,
+  sans paire en place, sans coup, sans trois pillards en vie ensemble, ou dont
+  la salle ne va pas au bout, est une faute. Les places : 8 à 2,5 m, voisines
+  à l'écart, et une de plus ne le garderait pas ; le pas autour du héros ne le
+  traverse pas et arrive au but.
 - `ReglesDuHerosTests` : les cinq colonnes du tableau ci-dessus, chacune
   contre son asset ; une colonne lue pour un autre type est vue (le tireur pour
   le lourd, le rôdeur pour le contact, le mortier pour le lourd).

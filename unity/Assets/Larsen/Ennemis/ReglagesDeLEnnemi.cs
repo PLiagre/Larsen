@@ -54,6 +54,14 @@ namespace Larsen
         [Tooltip("m, de centre à centre : à cette distance du héros, l'ennemi s'arrête et annonce son coup")]
         public float porteeDeDeclenchement;
 
+        [Header("À plusieurs")]
+        [Tooltip("m, de centre à centre : les ennemis de ce type, dans une salle, visent chacun une place autour du héros, à leur portée de déclenchement, écartées d'au moins ceci ; 0 et sans objet pour un type qui va seul droit sur le héros")]
+        public float ecartAutourDuHeros;
+        [Tooltip("ennemis : au plus ce nombre d'ennemis de ce type annoncent leur coup en même temps dans une salle ; 0 et sans objet pour un type qui va seul droit sur le héros")]
+        public int annoncesEnsemble;
+        [Tooltip("m/s : un ennemi à sa place qui ne peut pas annoncer passe à la place libre suivante autour du héros à cette vitesse ; 0 et sans objet pour un type qui va seul droit sur le héros")]
+        public float vitesseEnTournant;
+
         [Header("Le coup")]
         [Tooltip("temps : l'annonce commence sur un temps et le coup frappe ce nombre de temps plus loin")]
         public int tempsDAnnonce;

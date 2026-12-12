@@ -20,6 +20,9 @@ MonoBehaviour:
   rayonDeLaMarque: 1.2
   vitesseDApproche: 5.5
   porteeDeDeclenchement: 2.5
+  ecartAutourDuHeros: 1.8
+  annoncesEnsemble: 2
+  vitesseEnTournant: 1.5
   tempsDAnnonce: 1
   periodeDuMotif: 1
   tempsDuMotif:
