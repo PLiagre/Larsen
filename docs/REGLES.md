@@ -5814,7 +5814,7 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
 - **La zone** (`Rendu/Danger.mat`, Unlit transparente, inchangée) vaut sa couleur
   posée à son alpha sur ce sol : la lumière ne change pas la zone, elle change le
   sol. Le reflet spéculaire est négligé.
-- Aujourd'hui, le rapport va de 3,86 (le boss au final, au sommet) à 4,31.
+- Aujourd'hui, le rapport va de 8,76 (le boss au final, au sommet) à 9,85.
 
 ### Ce que l'ambiance ne change pas
 
@@ -5869,14 +5869,16 @@ lieux en scène »).
   est un cuivre pâle, désaturé et sombre ; les éclairages ambiants sont sombres et
   froids.
 - **Toutes froides, jamais dans la famille du danger**, au repos comme au sommet du
-  battement. Le cuivre a une teinte voisine de celle du danger : il reste sous la
-  saturation 0,4 pour ne jamais s'en approcher, même monté du plafond du battement.
+  battement. Le vert-de-gris est voisin du vert spectral du danger : les lumières
+  et les teintes restent sous la saturation 0,45, ou ont une teinte plus bleue
+  que la famille (la lumière du boss, (0,34 ; 0,62 ; 0,66), et la teinte du
+  refrain, au ras de la famille).
 - **Le battement, le fondu, le plafond et le contraste minimal sont ceux de l'arène** :
   `dureeDuFondu` 0,8 s, `amplitudeDuBattement` 0,35, `dureeDuBattement` 0,45 temps,
   `accentDeLaMesure` 0,5, `amplitudeMaximale` 0,6 (l'amplitude accentuée, 0,525, reste
   sous le plafond) et `contrasteMinimalDuDanger` 3.
-- **Le contraste du danger**, sur le sol et la lumière de l'arène, va de 3,89 (le boss
-  à la teinte du final, au sommet) à 4,25 (le boss à la teinte du pont, au creux) : tous
+- **Le contraste du danger**, sur le sol et la lumière de l'arène, va de 8,84 (le boss
+  à la teinte du final, au sommet) à 9,70 (le boss à la teinte du pont, au creux) : tous
   les cas tiennent au-dessus du minimum de 3.
 - À revoir manette en main, une fois le lieu joué : le vert-de-gris, le cuivre et la
   densité du boss, qui sont des valeurs de départ.
@@ -5891,7 +5893,7 @@ lieux en scène »).
 | intensité de la lumière de la halte | `halte.intensiteDeLaLumiere` | 0,55 |
 | couleur de l'éclairage ambiant de la halte | `halte.couleurAmbiante` | (0,07 ; 0,09 ; 0,09) |
 | lueur du décor de la halte | `halte.lueurDuDecor` | (0,17 ; 0,135 ; 0,115) |
-| couleur de la lumière du boss | `boss.couleurDeLaLumiere` | (0,34 ; 0,66 ; 0,6) |
+| couleur de la lumière du boss | `boss.couleurDeLaLumiere` | (0,34 ; 0,62 ; 0,66) |
 | intensité de la lumière du boss | `boss.intensiteDeLaLumiere` | 0,85 |
 | couleur de l'éclairage ambiant du boss | `boss.couleurAmbiante` | (0,025 ; 0,05 ; 0,055) |
 | lueur du décor du boss | `boss.lueurDuDecor` | (0,2 ; 0,15 ; 0,12) |
@@ -9720,7 +9722,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 - `CouleurDuDangerTests` : les couleurs du compteur, des mots, du plateau de
   l'étal et de l'écran de fin ne sont pas de la famille du danger ; le parcours
   de l'écran lit le cadre du choix de la rangée (`couleurDuCadreDuChoix`) et la
-  marque « nouveau » (`couleurDeLaMarqueNouveau`), et un cadre rouge est vu.
+  marque « nouveau » (`couleurDeLaMarqueNouveau`), et un cadre de la couleur du
+  danger est vu.
 - `AreneTests` : l'arène porte une seule run, reliée au fichier du jeu, qui n'a
   qu'un lieu, la fonderie (la borne ne s'y dresserait pas), aux douze
   salles, au boss de la scène (que le fichier de run nomme, par son fichier), à la

@@ -10,7 +10,7 @@ namespace Larsen.Tests
     // La zone du danger au sol : elle apparaît au temps où l'annonce commence, se remplit jusqu'au temps de la frappe
     // et se cache quand le coup est résolu, le tout lu sur une horloge audio que le test déplace (jamais sur les
     // images). Elle se pose sur le centre de l'attaque, fabrique ses maillages une fois avec les réglages de l'ennemi,
-    // et prend la matière du danger, rouge, quand le corps de l'ennemi reste froid. Le héros, le morceau, l'ennemi et la
+    // et prend la matière du danger, verte, quand le corps de l'ennemi reste froid. Le héros, le morceau, l'ennemi et la
     // zone sont posés loin de l'arène et détruits après chaque test. Tous les chiffres viennent des réglages livrés.
     public class ZoneDuDangerTests
     {
@@ -328,19 +328,25 @@ namespace Larsen.Tests
             Assert.That(zone.transform.childCount, Is.EqualTo(2), "la zone a fabriqué d'autres enfants");
         }
 
+        // La teinte du vert spectral, en degrés : entre le vert et le cyan, jamais vers le jaune ni vers le bleu.
+        const float TEINTE_MIN_DU_VERT = 90;
+        const float TEINTE_MAX_DU_VERT = 180;
+
         [Test]
-        public void LaMatiereDuDangerEstTransparenteEtRougeEtCelleDeLEnnemiFroideEtSombre()
+        public void LaMatiereDuDangerEstTransparenteEtVerteEtCelleDeLEnnemiFroideEtSombre()
         {
             Assert.That(danger.GetFloat("_Surface"), Is.EqualTo(1), "la matière du danger n'est pas transparente");
-            var rouge = danger.GetColor(COULEUR);
-            Assert.That(rouge.r, Is.GreaterThan(rouge.g), "le rouge du danger ne domine pas le vert");
-            Assert.That(rouge.r, Is.GreaterThan(rouge.b), "le rouge du danger ne domine pas le bleu");
+            var vert = danger.GetColor(COULEUR);
+            Assert.That(vert.g, Is.GreaterThan(vert.r), "le vert du danger ne domine pas le rouge");
+            Assert.That(vert.g, Is.GreaterThan(vert.b), "le vert du danger ne domine pas le bleu");
+            Color.RGBToHSV(vert, out float teinte, out _, out _);
+            Assert.That(teinte * 360, Is.InRange(TEINTE_MIN_DU_VERT, TEINTE_MAX_DU_VERT), "la teinte du danger n'est pas celle d'un vert spectral");
 
             var corps = AssetDatabase.LoadAssetAtPath<Material>(CHEMIN_DE_L_ENNEMI);
             Assert.That(corps, Is.Not.Null, "la matière de l'ennemi n'est pas à " + CHEMIN_DE_L_ENNEMI);
             var froide = corps.GetColor(COULEUR);
             Assert.That(froide.b, Is.GreaterThan(froide.r), "le corps de l'ennemi n'est pas froid");
-            Assert.That(froide.r, Is.LessThan(Mathf.Max(froide.g, froide.b)), "le rouge domine le corps de l'ennemi : c'est la couleur du danger");
+            Assert.That(froide.b, Is.GreaterThan(froide.g), "le vert domine le corps de l'ennemi : il tire vers la couleur du danger");
             Assert.That(Mathf.Max(froide.r, froide.g, froide.b), Is.LessThan(0.5f), "le corps de l'ennemi n'est pas sombre");
         }
     }
