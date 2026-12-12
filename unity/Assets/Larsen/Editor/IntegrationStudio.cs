@@ -14,14 +14,32 @@ namespace Larsen
     //
     // Étapes déterministes :
     //   1. rafraîchit AssetDatabase pour importer les nouveaux fichiers et générer leurs `.meta` ;
-    //   2. règle les `ModelImporter` (.fbx : sans caméra ni lumière, matières extraites et converties en
-    //      `Universal Render Pipeline/Lit` dans `Materiaux/` afin d'éviter le rendu rose et de soumettre chaque
-    //      matière à `CouleurDuDangerTests`) et les `AudioImporter` (.wav : DecompressOnLoad pour SFX) ;
+    //   2. règle les `ModelImporter` (.fbx : sans caméra ni lumière ; les textures qu'il embarque sont écrites dans
+    //      `Textures/`, et chaque matière du FBX devient un `.mat` de `Materiaux/`, à côté de lui, bâti sur le rendu à
+    //      contours des personnages de `Modeles/`, et passe ainsi par `CouleurDuDangerTests`) et les `AudioImporter`
+    //      (.wav : DecompressOnLoad pour SFX) ;
     //   3. relie les assets importés dans `Assets/Larsen/Studio/Resources/CatalogueDesAssetsStudio.asset`.
+    // Sans le shader à contours, l'intégration échoue : un modèle du Studio n'entre jamais avec un autre rendu.
+    // Un fichier FBX du dossier d'un personnage (`ImportDesModeles.EstUnModele`) garde l'import des modèles : ni réglage
+    // d'import ni matière bâtie ici, sa matière est celle que l'import des modèles bâtit sur le rendu à contours. Un
+    // personnage entier se livre sous le slot `modele:<nom>` : ses fichiers sont importés dans `Modeles/<nom>/`, les
+    // textures de son corps en sont extraites, son calage est mesuré s'il n'en a pas (`MesureDuCalage`), et il n'entre
+    // pas au catalogue : le jeu le prend quand `ReglagesDesModeles` nomme son dossier.
     public static class IntegrationStudio
     {
-        const string SHADER_URP_LIT = "Universal Render Pipeline/Lit";
-        const string MOT_CLE_EMISSION = "_EMISSION";
+        public const string PREFIXE_MODELE = "modele:";
+        // Ce que le journal dit d'une intégration réussie : le PC le lit (`atelier/pc.py`).
+        public const string REUSSIE = "réussie, ";
+        // Le sous-dossier, à côté d'un FBX, où les textures qu'il embarque sont écrites.
+        public const string DOSSIER_DES_TEXTURES = "Textures";
+        static readonly int TON = Shader.PropertyToID("_BaseColor");
+        static readonly int TEXTURE = Shader.PropertyToID("_BaseMap");
+        // Les noms qu'une matière importée donne à son ton et à sa texture : ceux d'URP, puis ceux de l'import ancien.
+        static readonly string[] TONS_DE_LA_SOURCE = { "_BaseColor", "_Color" };
+        static readonly string[] TEXTURES_DE_LA_SOURCE = { "_BaseMap", "_MainTex" };
+        // Les extensions des images qu'Unity importe comme textures.
+        static readonly HashSet<string> EXTENSIONS_D_IMAGE = new HashSet<string>
+            { ".png", ".jpg", ".jpeg", ".tga", ".bmp", ".tif", ".tiff", ".psd", ".exr", ".hdr", ".gif" };
 
         static string Argument(string nom)
         {
@@ -86,11 +104,19 @@ namespace Larsen
                 return false;
             }
 
+            if (slot.StartsWith(PREFIXE_MODELE, StringComparison.Ordinal))
+                return IntegrerUnPersonnage(slot.Substring(PREFIXE_MODELE.Length), cheminsAssets, out message);
+
             var charges = new List<Object>();
             foreach (string chemin in cheminsAssets)
             {
                 AssetDatabase.ImportAsset(chemin, ImportAssetOptions.ForceSynchronousImport);
-                ConfigurerImporteur(chemin);
+                string faute = ConfigurerImporteur(chemin);
+                if (faute != null)
+                {
+                    message = faute;
+                    return false;
+                }
                 var principal = AssetDatabase.LoadMainAssetAtPath(chemin);
                 if (principal != null) charges.Add(principal);
             }
@@ -105,7 +131,54 @@ namespace Larsen
             EditorUtility.SetDirty(catalogue);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            message = "slot `" + slot + "` relié à " + charges.Count + " asset(s) dans " + cheminCatalogue;
+            message = REUSSIE + "slot `" + slot + "` relié à " + charges.Count + " asset(s) dans " + cheminCatalogue;
+            return true;
+        }
+
+        // Le personnage `nom` livré dans `Modeles/<nom>/` : chacun de ses fichiers doit y être, et son corps aussi ; ils
+        // sont importés par l'import des modèles, les textures de son corps sont extraites (`ExtraireLesTextures`), puis
+        // son calage est mesuré s'il n'en a pas. Les gestes ne prêtent que leur squelette : leurs textures ne sont pas
+        // extraites. Le catalogue n'est pas touché.
+        static bool IntegrerUnPersonnage(string nom, List<string> chemins, out string message)
+        {
+            string dossier = ImportDesModeles.DOSSIER + "/" + nom;
+            if (string.IsNullOrWhiteSpace(nom) || nom.Contains("/"))
+            {
+                message = "slot `" + PREFIXE_MODELE + nom + "` : un personnage se nomme par son dossier de Modeles/";
+                return false;
+            }
+            var ailleurs = chemins.Where(c => !c.StartsWith(dossier + "/", StringComparison.Ordinal)).ToList();
+            if (ailleurs.Count > 0)
+            {
+                message = "le personnage `" + nom + "` doit être livré dans " + dossier + "/, pas : " + string.Join(", ", ailleurs);
+                return false;
+            }
+            string corps = dossier + "/" + nom + ".fbx";
+            if (!File.Exists(VersCheminDisque(corps)))
+            {
+                message = "le personnage `" + nom + "` n'a pas de corps (" + corps + ")";
+                return false;
+            }
+            // Le corps d'abord : chaque geste reprend son avatar.
+            AssetDatabase.ImportAsset(corps, ImportAssetOptions.ForceSynchronousImport);
+            if (AssetImporter.GetAtPath(corps) is ModelImporter importeur)
+            {
+                string faute = ExtraireLesTextures(corps, importeur);
+                if (faute != null)
+                {
+                    message = faute;
+                    return false;
+                }
+            }
+            string dossierDesTextures = dossier + "/" + DOSSIER_DES_TEXTURES;
+            int textures = AssetDatabase.IsValidFolder(dossierDesTextures)
+                ? AssetDatabase.FindAssets("t:Texture", new[] { dossierDesTextures }).Length
+                : 0;
+            foreach (string chemin in chemins.Where(c => c != corps))
+                AssetDatabase.ImportAsset(chemin, ImportAssetOptions.ForceSynchronousImport);
+            string calage = MesureDuCalage.EcrireLeCalage(dossier);
+            message = REUSSIE + "personnage `" + nom + "` importé dans " + dossier + " (" + chemins.Count + " fichier(s), "
+                + textures + " texture(s) extraite(s) de son corps), sans entrer au catalogue ; " + calage;
             return true;
         }
 
@@ -129,23 +202,36 @@ namespace Larsen
             return Path.Combine(Application.dataPath, relatif);
         }
 
-        static void ConfigurerImporteur(string cheminAsset)
+        // Règle l'import du fichier ; rend la faute qui arrête l'intégration, ou nul.
+        static string ConfigurerImporteur(string cheminAsset)
         {
             string ext = Path.GetExtension(cheminAsset).ToLowerInvariant();
+            // Le dossier d'un personnage a son propre import (avatar, rendu à contours) : rien ne le règle ici.
+            if (ext == ".fbx" && ImportDesModeles.EstUnModele(cheminAsset)) return null;
             if (ext == ".fbx")
             {
                 var importeur = AssetImporter.GetAtPath(cheminAsset) as ModelImporter;
-                if (importeur == null) return;
+                if (importeur == null) return null;
+                var shader = AssetDatabase.LoadAssetAtPath<Shader>(ImportDesModeles.CHEMIN_DU_SHADER);
+                if (shader == null)
+                    return "le shader « " + RenduAContours.NOM_DU_SHADER + " » ne se charge pas à " + ImportDesModeles.CHEMIN_DU_SHADER
+                        + " : les matières de " + cheminAsset + " n'auraient pas de contours";
                 importeur.importCameras = false;
                 importeur.importLights = false;
                 importeur.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+                // Les matières déjà reliées à un `.mat` reviennent au FBX : il les rebâtit de ce qu'il porte, et un FBX
+                // remplacé apporte son ton et sa texture.
+                foreach (var source in importeur.GetExternalObjectMap().Keys.Where(c => c.type == typeof(Material)).ToList())
+                    importeur.RemoveRemap(source);
                 importeur.SaveAndReimport();
-                ConvertirMateriauxUrp(cheminAsset, importeur);
+                string faute = ExtraireLesTextures(cheminAsset, importeur);
+                if (faute != null) return faute;
+                PeindreAContours(cheminAsset, importeur, shader);
             }
             else if (ext == ".wav" || ext == ".ogg" || ext == ".mp3")
             {
                 var importeur = AssetImporter.GetAtPath(cheminAsset) as AudioImporter;
-                if (importeur == null) return;
+                if (importeur == null) return null;
                 importeur.loadInBackground = false;
                 var reglages = importeur.defaultSampleSettings;
                 reglages.loadType = AudioClipLoadType.DecompressOnLoad;
@@ -153,20 +239,56 @@ namespace Larsen
                 importeur.defaultSampleSettings = reglages;
                 importeur.SaveAndReimport();
             }
+            return null;
         }
 
-        // Extrait les matières embarquées dans le FBX vers des assets `.mat` en `Universal Render Pipeline/Lit`
-        // pour éviter tout rendu rose en URP et soumettre chaque matière au contrôle `CouleurDuDangerTests`.
-        static void ConvertirMateriauxUrp(string cheminFbx, ModelImporter importeur)
-        {
-            var shaderUrp = Shader.Find(SHADER_URP_LIT);
-            if (shaderUrp == null) return;
+        static string DossierDe(string cheminAsset) => Path.GetDirectoryName(cheminAsset)?.Replace('\\', '/') ?? "Assets";
 
+        // Les textures que le FBX embarque (celle que Meshy peint) ne sortent pas seules de l'import : elles sont écrites
+        // dans `Textures/`, à côté de lui, où ses matières les retrouvent par leur nom. Une texture déjà écrite est
+        // remplacée par celle du FBX ; un FBX qui n'en embarque aucune ne laisse pas de dossier.
+        // Unity reconnaît une image à son extension : un fichier écrit sans elle (le nom nu qu'un GLB donne à son image)
+        // n'est pas une texture, et le modèle n'aurait pas son ton. Les textures passent donc d'abord par un dossier
+        // qu'Unity n'importe pas (`Textures~`) : un fichier qu'il ne lirait pas n'entre jamais dans le projet, où il se
+        // réimporterait sans fin avec le FBX qui le cherche. La faute rendue le nomme.
+        static string ExtraireLesTextures(string cheminFbx, ModelImporter importeur)
+        {
+            string dossier = DossierDe(cheminFbx) + "/" + DOSSIER_DES_TEXTURES;
+            string attente = VersCheminDisque(dossier + "~");
+            if (Directory.Exists(attente)) Directory.Delete(attente, true);
+            Directory.CreateDirectory(attente);
+            try
+            {
+                importeur.ExtractTextures(dossier + "~");
+                var ecrits = Directory.GetFiles(attente);
+                if (ecrits.Length == 0) return null;
+                var illisibles = ecrits.Where(f => !EXTENSIONS_D_IMAGE.Contains(Path.GetExtension(f).ToLowerInvariant()))
+                    .Select(Path.GetFileName).ToList();
+                if (illisibles.Count > 0)
+                    return "la texture embarquée dans " + cheminFbx + " sous le nom « " + string.Join(" », « ", illisibles)
+                        + " » n'a pas d'extension d'image : Unity ne la lit pas, et le modèle n'aurait pas son ton. Le FBX doit"
+                        + " nommer chaque image avec l'extension de son format (`outils/assets/blender_pipeline.py` le fait à l'export).";
+                AssurerDossierAsset(dossier);
+                string disque = VersCheminDisque(dossier);
+                foreach (string ecrit in ecrits) File.Copy(ecrit, Path.Combine(disque, Path.GetFileName(ecrit)), true);
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                importeur.SaveAndReimport();
+                return null;
+            }
+            finally
+            {
+                Directory.Delete(attente, true);
+            }
+        }
+
+        // Bâtit chaque matière que le FBX porte en un `.mat` de `Materiaux/`, à côté de lui, sur le rendu à contours, et
+        // relie le FBX à ces fichiers. Une matière déjà rangée garde son fichier, rebâti : ce qui la désigne la retrouve.
+        static void PeindreAContours(string cheminFbx, ModelImporter importeur, Shader shader)
+        {
             var sources = AssetDatabase.LoadAllAssetsAtPath(cheminFbx).OfType<Material>().ToArray();
             if (sources.Length == 0) return;
 
-            string dossierFbx = Path.GetDirectoryName(cheminFbx)?.Replace('\\', '/') ?? "Assets";
-            string dossierMat = dossierFbx + "/Materiaux";
+            string dossierMat = DossierDe(cheminFbx) + "/Materiaux";
             AssurerDossierAsset(dossierMat);
 
             bool remappe = false;
@@ -176,21 +298,22 @@ namespace Larsen
                 string nomSain = NettoyerNomFichier(source.name);
                 string cheminMat = dossierMat + "/" + nomSain + ".mat";
 
-                var matUrp = AssetDatabase.LoadAssetAtPath<Material>(cheminMat);
-                if (matUrp == null)
+                var batie = MatiereAContours(source, shader);
+                batie.name = nomSain;
+                var rangee = AssetDatabase.LoadAssetAtPath<Material>(cheminMat);
+                if (rangee == null)
                 {
-                    matUrp = new Material(shaderUrp);
-                    CopierProprietesVersUrp(source, matUrp);
-                    AssetDatabase.CreateAsset(matUrp, cheminMat);
+                    AssetDatabase.CreateAsset(batie, cheminMat);
+                    rangee = batie;
                 }
                 else
                 {
-                    matUrp.shader = shaderUrp;
-                    CopierProprietesVersUrp(source, matUrp);
-                    EditorUtility.SetDirty(matUrp);
+                    EditorUtility.CopySerialized(batie, rangee);
+                    EditorUtility.SetDirty(rangee);
+                    Object.DestroyImmediate(batie);
                 }
 
-                importeur.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), source.name), matUrp);
+                importeur.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), source.name), rangee);
                 remappe = true;
             }
 
@@ -201,51 +324,27 @@ namespace Larsen
             }
         }
 
-        public static void CopierProprietesVersUrp(Material source, Material cible)
+        // La matière à contours bâtie d'après `source`, une matière importée d'un FBX. Comme pour les personnages de
+        // `Modeles/` : une texture porte le ton, que la matière ne teinte pas ; sans texture, le ton est celui de la
+        // source, tel qu'Unity l'a lu du FBX.
+        public static Material MatiereAContours(Material source, Shader shader)
         {
-            if (source == null || cible == null) return;
-
-            Color couleur = Color.white;
-            if (source.HasProperty("_BaseColor")) couleur = source.GetColor("_BaseColor");
-            else if (source.HasProperty("_Color")) couleur = source.GetColor("_Color");
-            if (cible.HasProperty("_BaseColor")) cible.SetColor("_BaseColor", couleur);
-
-            if (cible.HasProperty("_Metallic") && source.HasProperty("_Metallic"))
-                cible.SetFloat("_Metallic", source.GetFloat("_Metallic"));
-
-            if (cible.HasProperty("_Smoothness"))
+            var cible = new Material(shader);
+            if (source == null) return cible;
+            string nomDeLaTexture = TEXTURES_DE_LA_SOURCE.FirstOrDefault(n => source.HasProperty(n) && source.GetTexture(n) != null);
+            if (nomDeLaTexture != null)
             {
-                float lisse = source.HasProperty("_Smoothness")
-                    ? source.GetFloat("_Smoothness")
-                    : (source.HasProperty("_Glossiness") ? source.GetFloat("_Glossiness") : 0.35f);
-                cible.SetFloat("_Smoothness", lisse);
+                cible.SetColor(TON, Color.white);
+                cible.SetTexture(TEXTURE, source.GetTexture(nomDeLaTexture));
+                cible.SetTextureOffset(TEXTURE, source.GetTextureOffset(nomDeLaTexture));
+                cible.SetTextureScale(TEXTURE, source.GetTextureScale(nomDeLaTexture));
             }
-
-            if (cible.HasProperty("_EmissionColor"))
+            else
             {
-                Color emission = source.HasProperty("_EmissionColor") ? source.GetColor("_EmissionColor") : Color.black;
-                if (emission.maxColorComponent > 0.001f)
-                {
-                    cible.EnableKeyword(MOT_CLE_EMISSION);
-                    cible.SetColor("_EmissionColor", emission);
-                }
-                else
-                {
-                    cible.DisableKeyword(MOT_CLE_EMISSION);
-                    cible.SetColor("_EmissionColor", Color.black);
-                }
+                string nomDuTon = TONS_DE_LA_SOURCE.FirstOrDefault(n => source.HasProperty(n));
+                cible.SetColor(TON, nomDuTon != null ? source.GetColor(nomDuTon) : Color.white);
             }
-
-            if (cible.HasProperty("_BaseMap"))
-            {
-                var tex = source.HasProperty("_BaseMap") ? source.GetTexture("_BaseMap")
-                    : (source.HasProperty("_MainTex") ? source.GetTexture("_MainTex") : null);
-                if (tex != null) cible.SetTexture("_BaseMap", tex);
-            }
-            if (cible.HasProperty("_BumpMap") && source.HasProperty("_BumpMap") && source.GetTexture("_BumpMap") != null)
-                cible.SetTexture("_BumpMap", source.GetTexture("_BumpMap"));
-            if (cible.HasProperty("_MetallicGlossMap") && source.HasProperty("_MetallicGlossMap") && source.GetTexture("_MetallicGlossMap") != null)
-                cible.SetTexture("_MetallicGlossMap", source.GetTexture("_MetallicGlossMap"));
+            return cible;
         }
 
         static CatalogueDesAssetsStudio ChargerOuCreerCatalogue(string cheminAsset)

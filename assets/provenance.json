@@ -62,6 +62,30 @@
       "prompt": "Masse de guerre nordique commune de dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni aucune machine ; hauteur 0,75 m, pivot au sol centré sur Z = 0, face avant orientée -Y) aux formes franches, courtes et trapues immédiatement lisibles en vue de trois quarts. Arme de mêlée rustique et brutale assemblée de fers de récupération forgés (lames brisées, fers et clous reforgés) : tête octogonale lourde bâtie autour d'un noyau et d'une calotte sommitale de fer forgé martelé, blindée de plaques de fer forgé biseautées et rivetées complétées de rustines de fer oxydé, hérissée au centre des faces, en couronne haute et au sommet de pointes forgées pyramidales et de gros clous forgés à tête carrée martelée, le tout cerclé de deux lourdes frettes de fer forgé rivetées à agrafes de recouvrement et maintenu par quatre attelles forgées. Manche court octogonal en bois charbonné renforcé de frettes de fer rivetées, gainé de lanières de cuir anthracite enroulées en biais jusqu'à un lourd pommeau octogonal forgé, présenté redressé sur une petite base d'appui octogonale stable en fer forgé posée à plat sur Z = 0. Palette froide de champ de tertres (fer forgé froid patiné, fer noirci, patine d'oxyde très sombre et désaturée, bois charbonné, cuir anthracite froid et arêtes en acier gris-bleu givré cohérentes avec la rareté commune), sans aucune émission lumineuse et strictement sans aucun vert (réservé au danger spectral) ni rouge ou orangé vif. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
     },
     {
+      "id": "brandr-essai",
+      "categorie": "animation",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@repos.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@course.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@attaque.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@speciale.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@ultime.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@dash.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@parade.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@chute.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/provenance.txt"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-11",
+      "prompt": "A fallen Norse warrior standing in a neutral A-pose, arms held away from the body, legs slightly apart. Lean and resolute, broad shoulders, short braided beard, weathered stern face, no helmet. Dark blue wool tunic under a worn steel and leather lamellar vest, fur-trimmed shoulder mantle, leather bracers, belt and boots. Holds a single-edged sword in his right hand, blade pointing down along the leg. No shield, no cape reaching the ground."
+    },
+    {
       "id": "decor-etal-marchand",
       "categorie": "3d",
       "fichiers": [

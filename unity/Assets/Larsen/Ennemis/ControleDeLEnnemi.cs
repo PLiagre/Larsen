@@ -34,8 +34,6 @@ namespace Larsen
     [RequireComponent(typeof(CharacterController))]
     public sealed class ControleDeLEnnemi : Cible
     {
-        static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
-
         public ReglagesDeLEnnemi reglages;
         public ControleDuHeros heros;
         [Tooltip("le morceau sur lequel ses coups tombent ; sans lui, il approche mais ne frappe pas")]
@@ -307,13 +305,9 @@ namespace Larsen
 
         void Peindre()
         {
-            if (eclaire == null)
-            {
-                eclaire = new MaterialPropertyBlock();
-                eclaire.SetColor(COULEUR, Color.white);
-            }
+            if (eclaire == null) eclaire = new MaterialPropertyBlock();
             foreach (var rendu in GetComponentsInChildren<Renderer>(true))
-                rendu.SetPropertyBlock(Eclaire ? eclaire : null);
+                EclairDuCoup.Peindre(rendu, Eclaire, eclaire);
         }
     }
 }

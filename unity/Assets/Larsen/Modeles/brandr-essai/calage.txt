@@ -1,0 +1,13 @@
+# Le calage des gestes : une ligne « geste : valeur » par geste ; « # » ouvre un commentaire.
+# « boucle » ou « une fois » ; puis, séparés par « ; », « cycle <m> m » (les mètres parcourus en un cycle),
+# « coup <début> <fin> », « coup <instant> » ou « garde <levée> <relâchée> », en secondes de l'animation.
+# Mesuré sur les animations du dossier (MesureDuCalage) : leurs fichiers ne disent pas leurs repères.
+repos : boucle
+course : boucle ; cycle 3,499 m
+attaque : une fois ; coup 0,467 0,667
+speciale : une fois ; coup 1,083 1,3
+ultime : une fois ; coup 0,733 1,083
+dash : une fois
+parade : une fois ; garde 0,35 0,65
+coup-recu : une fois
+chute : une fois

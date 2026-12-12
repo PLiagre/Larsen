@@ -150,16 +150,16 @@ def projet_studio(tmp_path):
 
 
 # ------------------------------------------------------- config [studio]
-def test_le_vrai_atelier_toml_configure_neon_xhigh_meshy_pour_les_modeles_et_les_outils_locaux():
+def test_le_vrai_atelier_toml_configure_neon_xhigh_meshy_pour_les_modeles_et_les_personnages():
     vrai = charger(RACINE)
     assert vrai.studio is not None
     assert str(vrai.studio.chef_orchestre) == "antigravity/gemini-4-neon@xhigh"
     assert vrai.studio.validation_cto is True
     assert vrai.studio.validation_proprietaire is False
-    # Les modèles 3D viennent de Meshy ; les personnages (`animation`) restent fermés tant que
-    # leurs fichiers n'entrent pas par `unity/Assets/Larsen/Modeles/`.
+    # Les modèles 3D et les personnages (`animation`) viennent de Meshy : un personnage entre par
+    # `unity/Assets/Larsen/Modeles/<id>/`, son squelette et ses gestes avec lui.
     assert vrai.studio.fournisseurs == {
-        "modele_3d": "meshy", "animation": "blender", "son": "synthese", "musique": "synthese",
+        "modele_3d": "meshy", "animation": "meshy", "son": "synthese", "musique": "synthese",
     }
     assert vrai.studio.interdit("coeur/Horloge.cs", vrai.interdits)
     assert vrai.studio.interdit("atelier/studio.py", vrai.interdits)
@@ -759,8 +759,9 @@ def test_cycle_complet_import_auto_et_validation_cto_fable(tmp_path):
         )
         return 12, 0, ""
 
-    def faux_capture(chantier, sortie, *, scenario=""):
+    def faux_capture(chantier, sortie, *, scenario="", modele="", slot=""):
         scenarios_cap.append(scenario)
+        assert modele == "" and slot == "", "seuls un personnage de `Modeles/` et un objet du catalogue se nomment"
         sortie.mkdir(parents=True, exist_ok=True)
         img = sortie / "Arene--vue-proche.png"
         img.write_bytes(b"\x89PNGunity")
@@ -1506,6 +1507,72 @@ def test_neon_ne_demande_un_modele_que_si_meshy_le_fabrique(projet_studio):
     assert "credits_meshy_max_par_asset" in branche and "credits_meshy_max_par_asset" not in par_script
 
 
+def test_un_personnage_de_modeles_se_photographie_par_son_nom():
+    """Le slot `modele:<nom>` montre le personnage livré dans `Modeles/<nom>/` : la capture le pose par son nom."""
+    assert studio_pc._scenario_capture_studio("modele:brandr") == "studio-personnage"
+    assert studio_pc._modele_du_slot("modele:brandr") == "brandr"
+    assert studio_pc._scenario_capture_studio("heros") == "studio-heros" and studio_pc._modele_du_slot("heros") == ""
+    assert studio_pc._modele_du_slot("decor:porte-arene") == ""
+
+
+@pytest.mark.parametrize("slot", ["decor:porte-arene", "objet:gilet-de-cuir-brut", "arme:hache-du-grand-ampli"])
+def test_un_decor_un_objet_une_arme_se_photographient_par_leur_slot(slot):
+    """Le catalogue range un décor, un objet ou une arme sous son slot entier : la capture `studio-decor` le pose
+    à côté du héros par ce slot."""
+    assert studio_pc._scenario_capture_studio(slot) == "studio-decor"
+    assert studio_pc._objet_du_slot(slot) == slot
+    assert studio_pc._modele_du_slot(slot) == ""
+
+
+@pytest.mark.parametrize("slot, scenario", [
+    ("heros", "studio-heros"), ("ennemi:lourd", "studio-ennemis"), ("modele:brandr", "studio-personnage"),
+    ("sfx:impact", ""), ("", ""),
+])
+def test_seul_un_objet_du_catalogue_se_nomme_par_son_slot(slot, scenario):
+    assert studio_pc._scenario_capture_studio(slot) == scenario
+    assert studio_pc._objet_du_slot(slot) == ""
+
+
+def test_le_pc_photographie_un_decor_en_jeu_par_son_slot(projet_studio, tmp_path):
+    """Bout en bout côté PC : un décor intégré au catalogue part à la capture `studio-decor` avec son slot, et
+    sa photo en jeu rejoint les aperçus que le CTO relira."""
+    gh = FauxGitHub()
+    depot = FauxDepot(tmp_path / "depot")
+    depot.gh = gh
+    gh.ajouter_issue(52, "Modèle 3D de la porte de l'arène",
+                     corps="- Identifiant : `porte-arene`\n- Slot : `decor:porte-arene`\n",
+                     etiquettes=("asset", "en-cours", "3d", "pc"))
+
+    def recette(dossier, racine, **_):
+        catalogue = racine / "assets" / "catalogue.json"
+        catalogue.parent.mkdir(parents=True, exist_ok=True)
+        catalogue.write_text(json.dumps({"version": 1, "assets": [
+            {"id": "porte-arene", "categorie": "3d", "slot": "decor:porte-arene", "integre": False}
+        ]}), encoding="utf-8")
+        return ResultatRecette(True, "porte-arene", "3d", ["unity/Assets/Larsen/Assets/3d/decor/porte-arene.fbx"],
+                               [], [], [], slot="decor:porte-arene")
+
+    captures_demandees: list[dict] = []
+
+    def capture(chantier, sortie, *, scenario="", modele="", slot=""):
+        captures_demandees.append({"scenario": scenario, "modele": modele, "slot": slot})
+        sortie.mkdir(parents=True, exist_ok=True)
+        image = sortie / "Arene--a-cote-du-heros.png"
+        image.write_bytes(b"\x89PNGunity")
+        return True, [image], ""
+
+    publiees: list[str] = []
+    studio_pc.travailler(
+        projet_studio, gh, depot, issue=52, recette="assets/recettes/porte-arene", maintenant=lambda: MAINTENANT,
+        executer_fn=recette, verifier_fn=lambda _: [], integrer_fn=lambda *_: (True, "slot relié"),
+        tests_unity=lambda chantier, sortie, filtre="": (12, 0, ""), capturer_fn=capture,
+        publier=lambda d, dep, images, dossier: publiees.extend(Path(i).name for i in images) or [],
+    )
+    assert captures_demandees == [{"scenario": "studio-decor", "modele": "", "slot": "decor:porte-arene"}]
+    assert publiees == ["porte-arene_unity_Arene--a-cote-du-heros.png"]
+    assert "1 photo(s) (studio-decor)" in gh.dits(52)
+
+
 def test_la_recette_d_un_modele_suit_son_fournisseur(projet_studio):
     from atelier import studio_consignes
 
@@ -1519,6 +1586,16 @@ def test_la_recette_d_un_modele_suit_son_fournisseur(projet_studio):
     meshy = preparation(_avec_fournisseurs(projet_studio, modele_3d="meshy", animation="meshy"), "animation")
     assert "actions_meshy" in meshy and "squelette" in meshy
     assert "generer.py" not in meshy, "un modèle de Meshy ne s'écrit pas en script Blender"
+    # Un personnage : son dossier dans les modèles du jeu, son slot, et les clips de la table, jamais inventés.
+    assert "unity/Assets/Larsen/Modeles/<id>" in meshy and "`modele:<id>`" in meshy
+    from outils.assets.reglages import charger_gestes_meshy
+    for jeu, gestes in charger_gestes_meshy().items():
+        assert "{" + ", ".join(f'"{g}": {c.action_id}' for g, c in gestes.items()) + "}" in meshy, jeu
+        for g, c in gestes.items():
+            assert not c.note or c.note in meshy, f"la note de {jeu}.{g} n'arrive pas à Neon"
+    # Un modèle sans squelette ne reçoit pas la table des gestes.
+    objet = preparation(_avec_fournisseurs(projet_studio, modele_3d="meshy", animation="meshy"), "3d")
+    assert "actions_meshy" not in objet and "gestes_meshy" not in objet
 
     # Une demande de musique ne se prépare pas : la chaîne n'en génère pas.
     musique = preparation(projet_studio, "musique")
@@ -1538,6 +1615,8 @@ def test_le_cto_juge_un_asset_d_apres_la_vision_pas_d_apres_sa_fiche(projet_stud
     assert "recette_audio" in consigne
     da = studio_consignes.SCHEMA_VALIDATION_CTO_STUDIO["properties"]["da_respectee"]["description"]
     assert "docs/VISION.md" in da
+    # Un personnage de `Modeles/` n'entre pas au catalogue Unity : le CTO ne le prend pas pour une intégration ratée.
+    assert "modele:<id>" in consigne and "unity/Assets/Larsen/Modeles/<id>/" in consigne
 
 
 def _git(dossier, *args):

@@ -12,6 +12,8 @@ CLASSES_3D = ("heros", "ennemi", "boss", "decor", "objet", "arme")
 TOPOLOGIES_MESHY = ("triangle", "quad")
 RESOLUTIONS_MESHY = ("2k", "4k", "8k")
 POSES_MESHY = ("a-pose", "t-pose")
+SQUELETTES_MESHY = ("meshyrig", "mixamo", "ue5_mannequin", "max_biped", "unity_humanoid", "maya_human_ik",
+                    "blender_rigify_basic_human", "cc5_hd_neutral_base", "daz_genesis9")
 # Une consigne de texture ne dépasse pas ce que l'API reçoit.
 LONGUEUR_MAX_CONSIGNE_MESHY = 800
 
@@ -32,6 +34,7 @@ class ReglagesMeshy:
     pbr: bool
     classes_personnages: tuple[str, ...]
     pose_personnages: str
+    squelette: str
     style_modele: str
     style_texture: str
     attente_max_s: int
@@ -133,7 +136,7 @@ def _texte(section: str, bloc: dict, cle: str, choix: tuple[str, ...] = ()) -> s
 def _charger_meshy(doc: dict) -> ReglagesMeshy:
     cles = (
         "forfait", "modele", "topologie", "part_du_budget", "modele_texture", "resolution_texture", "pbr",
-        "classes_personnages", "pose_personnages", "style_modele", "style_texture", "attente_max_s",
+        "classes_personnages", "pose_personnages", "squelette", "style_modele", "style_texture", "attente_max_s",
         "prix_modele_texture", "prix_supplement_8k", "prix_squelette", "prix_geste",
     )
     bloc = _section(doc, "meshy", cles)
@@ -161,6 +164,7 @@ def _charger_meshy(doc: dict) -> ReglagesMeshy:
         pbr=bloc["pbr"],
         classes_personnages=classes,
         pose_personnages=_texte("meshy", bloc, "pose_personnages", POSES_MESHY),
+        squelette=_texte("meshy", bloc, "squelette", SQUELETTES_MESHY),
         style_modele=style_modele,
         style_texture=style,
         attente_max_s=_entier("meshy", bloc, "attente_max_s", minimum=60),
@@ -290,3 +294,57 @@ def charger(chemin: Path | str = FICHIER) -> ReglagesAssets:
         forfaits_interdits=_liste_textes("licences", slic, "forfaits_interdits"),
         outils_locaux_libres=_liste_textes("licences", slic, "outils_locaux_libres"),
     )
+
+
+# ------------------------------------------------- les gestes de Meshy
+FICHIER_GESTES_MESHY = Path(__file__).resolve().parent / "gestes_meshy.toml"
+# Les jeux de gestes que la table tient : ceux du héros et ceux d'un ennemi.
+JEUX_DE_GESTES = ("heros", "ennemi")
+
+
+@dataclass(frozen=True)
+class ClipMeshy:
+    """Un clip de la bibliothèque d'animations de Meshy qui tient un geste :
+    son identifiant, son nom chez Meshy, et ce qu'il tient mal."""
+    action_id: int
+    cle: str
+    note: str = ""
+
+
+def charger_gestes_meshy(chemin: Path | str = FICHIER_GESTES_MESHY) -> dict[str, dict[str, ClipMeshy]]:
+    """La table geste → clip de `gestes_meshy.toml`, par jeu de gestes, dans
+    l'ordre du fichier. Lève `ReglagesAssetsRefuses` sur un jeu inconnu, un
+    nom de geste mal formé, un identifiant qui n'est pas un entier positif ou
+    un clip sans nom."""
+    chemin = Path(chemin)
+    try:
+        doc = tomllib.loads(chemin.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        raise ReglagesAssetsRefuses(f"{chemin.name} illisible : {e}") from e
+    inconnus = sorted(set(doc) - set(JEUX_DE_GESTES))
+    if inconnus:
+        raise ReglagesAssetsRefuses(f"{chemin.name} nomme des jeux de gestes inconnus : {', '.join(inconnus)}")
+    table: dict[str, dict[str, ClipMeshy]] = {}
+    for jeu, gestes in doc.items():
+        if not isinstance(gestes, dict) or not gestes:
+            raise ReglagesAssetsRefuses(f"[{jeu}] de {chemin.name} ne nomme aucun geste")
+        table[jeu] = {}
+        for geste, clip in gestes.items():
+            if not geste or not all(c.isascii() and (c.islower() or c.isdigit() or c in "-_") for c in geste):
+                raise ReglagesAssetsRefuses(f"[{jeu}] : nom de geste {geste!r} mal formé (minuscules, chiffres, - et _)")
+            if not isinstance(clip, dict):
+                raise ReglagesAssetsRefuses(f"[{jeu}.{geste}] doit dire action_id et cle")
+            superflues = sorted(set(clip) - {"action_id", "cle", "note"})
+            if superflues:
+                raise ReglagesAssetsRefuses(f"[{jeu}.{geste}] contient des clés inconnues : {', '.join(superflues)}")
+            action = clip.get("action_id")
+            if isinstance(action, bool) or not isinstance(action, int) or action < 0:
+                raise ReglagesAssetsRefuses(f"[{jeu}.{geste}].action_id doit être un entier ≥ 0, pas {action!r}")
+            cle = clip.get("cle")
+            if not isinstance(cle, str) or not cle.strip():
+                raise ReglagesAssetsRefuses(f"[{jeu}.{geste}].cle doit nommer le clip chez Meshy")
+            note = clip.get("note", "")
+            if not isinstance(note, str):
+                raise ReglagesAssetsRefuses(f"[{jeu}.{geste}].note doit être un texte")
+            table[jeu][geste] = ClipMeshy(action, cle.strip(), note.strip())
+    return table

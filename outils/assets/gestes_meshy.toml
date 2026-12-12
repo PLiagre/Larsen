@@ -1,0 +1,79 @@
+# Les clips de la bibliothèque d'animations de Meshy qui tiennent chaque geste
+# d'un personnage du jeu : `[heros]` pour les neuf gestes du héros, `[ennemi]`
+# pour les sept d'un ennemi (`CalageDesGestes.GESTES_DU_HEROS` et
+# `GESTES_D_UN_ENNEMI`, dans `unity/Assets/Larsen/Modeles/CalageDesGestes.cs`).
+#
+# Chaque identifiant vient de `meshy animations library list --format json`
+# (gratuit) ; `cle` est le nom du clip chez Meshy, gardé pour relire la table et
+# retrouver son aperçu. Les consignes de Neon la lui donnent : une recette
+# d'animation Meshy reprend ces identifiants et n'en invente aucun.
+#
+# Une course, une marche ou une projection se prend « sur place » (`_inplace`) :
+# l'import des modèles garde le déplacement d'un clip dans sa pose, et c'est le
+# jeu qui déplace le corps. `note` dit ce que le clip tient mal.
+
+[heros.repos]
+action_id = 89
+cle = "Combat_Stance"
+
+[heros.course]
+action_id = 658
+cle = "run_fast_2_inplace"
+
+[heros.attaque]
+action_id = 219
+cle = "Right_Hand_Sword_Slash"
+
+[heros.speciale]
+action_id = 242
+cle = "Charged_Slash"
+
+[heros.ultime]
+action_id = 238
+cle = "Axe_Spin_Attack"
+
+[heros.dash]
+action_id = 158
+cle = "Roll_Dodge"
+note = "la bibliothèque n'a aucune esquive sur place : la roulade avance, et le corps s'écarte de sa place le temps du dash"
+
+[heros.parade]
+action_id = 147
+cle = "Sword_Parry"
+
+[heros.coup-recu]
+action_id = 178
+cle = "Hit_Reaction"
+
+[heros.chute]
+action_id = 187
+cle = "Knock_Down"
+
+[ennemi.repos]
+action_id = 89
+cle = "Combat_Stance"
+
+[ennemi.marche]
+action_id = 669
+cle = "Slow_Orc_Walk_inplace"
+
+[ennemi.annonce]
+action_id = 128
+cle = "Heavy_Hammer_Swing"
+
+[ennemi.coup-recu]
+action_id = 178
+cle = "Hit_Reaction"
+
+[ennemi.projection]
+action_id = 608
+cle = "BeHit_FlyUp_inplace"
+
+[ennemi.chute]
+action_id = 8
+cle = "Dead"
+
+[ennemi.etourdi]
+action_id = 650
+cle = "Mummy_Stagger_inplace"
+note = "la bibliothèque n'a pas d'étourdissement : un pas chancelant en boucle en tient lieu"

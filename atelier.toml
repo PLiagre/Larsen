@@ -126,14 +126,15 @@ pc = 1
 # prêts à activer en changeant une seule ligne (voir docs/STUDIO.md).
 #   modele_3d : "blender" (0 €, local PC) | "meshy" (abonnement Meshy Pro ou plus, CLI `meshy` sur le PC)
 #   animation : "blender" (0 €, local PC) | "meshy" (squelette et gestes Meshy) | "mixamo" (0 €, manuel/import)
-# Les personnages (`animation`) restent fermés tant que leurs fichiers
-# n'entrent pas par `unity/Assets/Larsen/Modeles/` (rendu à contours, avatar
-# humanoïde, calage) : un personnage de Meshy y coûte une soixantaine de crédits.
+# Un personnage de Meshy (`animation`) entre par `unity/Assets/Larsen/Modeles/<id>/`
+# (slot `modele:<id>`) : corps et gestes livrés tels que Meshy les rend, rendu à
+# contours, avatar humanoïde, calage mesuré par Unity. Il coûte une soixantaine
+# de crédits ; les gestes viennent de `outils/assets/gestes_meshy.toml`.
 #   son       : "synthese" (0 €, Python)  | "supercollider" (0 €) | "elevenlabs" (Starter 6 $/mois)
 #   musique   : "synthese" (0 €, Python)  | "acestep" (0 €, MIT GPU PC) | "supercollider" (0 €)
 #             | "elevenlabs" (Starter/Creator) | "suno-depot" (Suno Pro 10 $/mois assisté)
 [studio.fournisseurs]
 modele_3d = "meshy"
-animation = "blender"
+animation = "meshy"
 son = "synthese"
 musique = "synthese"

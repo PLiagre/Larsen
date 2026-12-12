@@ -16,3 +16,5 @@ MonoBehaviour:
   seuilDeLOmbre: 0.5
   partDeLOmbre: 0.55
   couleurDuContour: {r: 0.08, g: 0.1, b: 0.16, a: 1}
+  couleurDeLEclair: {r: 1, g: 1, b: 1, a: 1}
+  partDeLEclair: 1

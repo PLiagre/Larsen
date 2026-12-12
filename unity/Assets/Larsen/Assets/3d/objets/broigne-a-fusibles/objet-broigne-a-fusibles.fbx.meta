@@ -32,11 +32,6 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Broigne_FusibleCryoBleu
-    second: {fileID: 2100000, guid: 5e599fd5183d0124e97f0ffe3fc681c7, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: Broigne_PatineRouilleSombre
     second: {fileID: 2100000, guid: 4d01b291b6a55954fa6516ace9237491, type: 2}
   - first:

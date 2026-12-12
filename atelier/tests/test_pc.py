@@ -418,9 +418,17 @@ def test_une_capture_ratee_le_dit(lancer, journal, images, code, dit):
 def test_le_scenario_n_est_passe_que_si_un_groupe_est_nomme(lancer):
     unity = lancer(images=("plan.png",))
     pc.compiler_et_photographier(Path("chantier"), Path("captures"))
-    assert "-larsenScenario" not in unity.argv
+    assert not {"-larsenScenario", "-larsenModele", "-larsenSlot"} & set(unity.argv)
     pc.compiler_et_photographier(Path("chantier"), Path("captures"), scenario="caserne")
-    assert unity.apres("-larsenScenario") == "caserne"
+    assert unity.apres("-larsenScenario") == "caserne" and not {"-larsenModele", "-larsenSlot"} & set(unity.argv)
+    # Le personnage que le groupe `studio-personnage` pose se nomme par son dossier de `Modeles/`.
+    pc.compiler_et_photographier(Path("chantier"), Path("captures"), scenario="studio-personnage", modele="brandr")
+    assert unity.apres("-larsenScenario") == "studio-personnage" and unity.apres("-larsenModele") == "brandr"
+    assert "-larsenSlot" not in unity.argv
+    # Le décor, l'objet ou l'arme que le groupe `studio-decor` pose se nomme par son slot du catalogue.
+    pc.compiler_et_photographier(Path("chantier"), Path("captures"), scenario="studio-decor", slot="decor:porte-arene")
+    assert unity.apres("-larsenScenario") == "studio-decor" and unity.apres("-larsenSlot") == "decor:porte-arene"
+    assert "-larsenModele" not in unity.argv
 
 
 def test_la_version_d_unity_se_lit_dans_le_projet(tmp_path):
@@ -446,3 +454,20 @@ def test_un_lot_pc_dont_la_pr_est_restee_sans_plan_le_recoit_sur_le_pc(projet, g
     assert (plan["etat"], plan["machine"], plan["etapes"]) == (lots.PLAN, "pc", 2)
     assert agents.appels[0]["cwd"] == depot.racine / "chantiers" / "pc"
     assert not [g for g in gh.gestes if g[0] == "creer_pr"] and "- [ ] **1. Le bâtiment**" in gh.prs_[50]["body"]
+
+
+@pytest.mark.parametrize("journal, reussie", [
+    ("INTEGRATION STUDIO : réussie, slot `heros` relié à 1 asset(s) dans Catalogue.asset", True),
+    ("INTEGRATION STUDIO : réussie, personnage `brandr` importé dans Assets/Larsen/Modeles/brandr (11 fichier(s), "
+     "1 texture(s) extraite(s) de son corps), sans entrer au catalogue ; calage mesuré et écrit (calage.txt)", True),
+    ("INTEGRATION STUDIO : slot `heros` relié à 1 asset(s) dans Catalogue.asset", True),
+    ("INTEGRATION STUDIO : le personnage `brandr` doit être livré dans Assets/Larsen/Modeles/brandr/", False),
+    ("Assets/X.cs(1,1): error CS0103: inconnu\nINTEGRATION STUDIO : réussie, slot `heros` relié à 1 asset(s)", False),
+])
+def test_l_integration_studio_se_lit_dans_le_journal(lancer, journal, reussie):
+    """Un personnage de `Modeles/` ne se relie à aucun slot du catalogue : sa réussite se lit à « réussie, »."""
+    unity = lancer(journal=journal)
+    ok, dit = pc.integrer_asset_studio(Path("chantier"), "modele:brandr", ["unity/Assets/Larsen/Modeles/brandr/brandr.fbx"],
+                                       Path("integration"))
+    assert ok is reussie, dit
+    assert unity.apres("-larsenSlot") == "modele:brandr"

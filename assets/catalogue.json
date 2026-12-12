@@ -54,6 +54,28 @@
       "outil": "blender"
     },
     {
+      "id": "brandr-essai",
+      "categorie": "animation",
+      "slot": "modele:brandr-essai",
+      "integre": false,
+      "statut": "pret-validation",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@repos.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@course.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@attaque.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@speciale.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@ultime.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@dash.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@parade.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/brandr-essai@chute.fbx",
+        "unity/Assets/Larsen/Modeles/brandr-essai/provenance.txt"
+      ],
+      "recette": "assets/recettes/brandr-essai",
+      "outil": "meshy"
+    },
+    {
       "id": "decor-etal-marchand",
       "categorie": "3d",
       "slot": "decor:etal-marchand",

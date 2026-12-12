@@ -7,36 +7,6 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: AcierArdoise
-    second: {fileID: 2100000, guid: e749a320004b348408145c9b3411ba21, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: AcierBrosseClair
-    second: {fileID: 2100000, guid: 4e56fb2f7026d6c4d83d9f5cc65c9150, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: CuirBrutSombre
-    second: {fileID: 2100000, guid: 74df4b87629cef64282c46888d85206e, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: EmissionBleuGlacier
-    second: {fileID: 2100000, guid: f6073ace29f87ca4bbdb468ae2d69d94, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: EmissionLegendaireViolet
-    second: {fileID: 2100000, guid: 22ce24e1b82add54385ceee5a740a72d, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: FerPatine
-    second: {fileID: 2100000, guid: 3536921d8fe1c9844a88a562daac68b4, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: Mat_Harnois_AccentLegendaire
     second: {fileID: 2100000, guid: d2f1cfdba613dbf4a94e9aabb34450be, type: 2}
   - first:

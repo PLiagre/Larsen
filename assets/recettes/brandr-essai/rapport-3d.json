@@ -1,0 +1,29 @@
+{
+  "triangles": 10800,
+  "sommets": 5400,
+  "maillages": 1,
+  "dimensions_m": [
+    0.968,
+    0.429,
+    1.85
+  ],
+  "pivot_z_min_m": -0.0,
+  "uv_present": true,
+  "materiaux": [
+    {
+      "nom": "Material_0",
+      "couleur_rgb": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "os": 28,
+  "animations": [
+    {
+      "nom": "Armature|rest|BaseLayer",
+      "duree_s": 0.0333
+    }
+  ]
+}

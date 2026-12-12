@@ -70,8 +70,6 @@ namespace Larsen
         // Un coup vient de rendre son impact, avec sa ligne telle que les réglages la donnent.
         public event Action<CoupRendu, ImpactDUnCoup> UnImpactEstRendu;
 
-        static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
-
         Heros automate;
         bool coupSurLeTemps;
         // Un morceau a jugé la pression du coup en cours : sans lui, le coup n'est ni sur le temps ni hors du temps.
@@ -412,16 +410,13 @@ namespace Larsen
             if (eclairRestant <= 0) PeindreLEclair();
         }
 
-        // Le corps du héros (ses rendus, hors l'éclat d'impact) blanc pendant l'éclair, de sa matière sinon.
+        // Le corps du héros (ses rendus, hors l'éclat d'impact) dans l'éclair du coup reçu pendant l'éclair, de sa matière
+        // sinon.
         void PeindreLEclair()
         {
-            if (eclaire == null)
-            {
-                eclaire = new MaterialPropertyBlock();
-                eclaire.SetColor(COULEUR, Color.white);
-            }
+            if (eclaire == null) eclaire = new MaterialPropertyBlock();
             foreach (var rendu in GetComponentsInChildren<Renderer>())
-                if (rendu != eclat) rendu.SetPropertyBlock(Eclaire ? eclaire : null);
+                if (rendu != eclat) EclairDuCoup.Peindre(rendu, Eclaire, eclaire);
         }
 
         // Le corps du héros ignore ceux des cibles tant qu'il les traverse, et toujours celui d'une cible que son coup ne

@@ -88,7 +88,7 @@ Chaque demande d'asset est réalisée par une recette reproductible contenant :
 - `spec.json` — contrat exécuté par `python3 -m outils.assets.executer` :
   - `id` : identifiant slug unique (`brandr`, `sfx-impact`, …)
   - `categorie` : `3d` | `animation` | `son`
-  - `slot` : emplacement d'import automatique dans le jeu (`heros`, `ennemi:contact`, `ennemi:tireur`, `ennemi:lourd`, `ennemi:boss`, `sfx:impact`, `sfx:parade`, `sfx:dash`, `sfx:geste_juste`, `sfx:ultime`, `sfx:coup_recu`, `sfx:ui_clic`, `objet:<id>`, `arme:<id>`, `decor:<id>`). Un asset relié à un `slot` y remplace le précédent. Sur le PC, `Larsen.IntegrationStudio.Integrer` convertit les matières FBX en URP Lit, relie le `slot` dans `CatalogueDesAssetsStudio.asset` et photographie le rendu réel dans l'arène pour le CTO (Fable).
+  - `slot` : emplacement d'import automatique dans le jeu (`heros`, `ennemi:contact`, `ennemi:tireur`, `ennemi:lourd`, `ennemi:boss`, `sfx:impact`, `sfx:parade`, `sfx:dash`, `sfx:geste_juste`, `sfx:ultime`, `sfx:coup_recu`, `sfx:ui_clic`, `objet:<id>`, `arme:<id>`, `decor:<id>`). Un asset relié à un `slot` y remplace le précédent. Sur le PC, `Larsen.IntegrationStudio.Integrer` bâtit les matières FBX sur le rendu à contours des personnages (`Larsen/AContours`, la texture embarquée pour ton), relie le `slot` dans `CatalogueDesAssetsStudio.asset` et photographie le rendu réel dans l'arène pour le CTO (Fable).
   - `classe` (3D/animation) : `heros` | `ennemi` | `boss` | `decor` | `objet` | `arme`
   - `effet_joueur` (3D, booléen) : `true` pour tout ce qui est au joueur (la plage `[danger]` y est refusée)
   - `fournisseur` : celui qu'`atelier.toml` donne à la catégorie (`meshy` ou `blender` pour un modèle, `synthese` ou `supercollider` pour un son)

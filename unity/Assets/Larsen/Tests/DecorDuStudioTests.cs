@@ -269,10 +269,7 @@ namespace Larsen.Tests
                 Assert.That(mannequin.Eclaire, Is.True);
                 var bloc = new MaterialPropertyBlock();
                 foreach (var rendu in rendus)
-                {
-                    rendu.GetPropertyBlock(bloc);
-                    Assert.That(bloc.GetColor("_BaseColor"), Is.EqualTo(Color.white), "le modèle du mannequin touché n'est pas blanc : " + rendu.name);
-                }
+                    Assert.That(EclairDuCoup.Porte(rendu), Is.True, "le modèle du mannequin touché ne porte pas l'éclair du coup reçu : " + rendu.name);
                 Assert.That(mannequin.Ecrit, Does.StartWith("1 coup"), "le mannequin habillé ne dit plus ses coups");
 
                 mannequin.Avancer(reglages.dureeDeLEclairDuMannequin + 0.01f);

@@ -196,16 +196,16 @@ namespace Larsen.Captures
             for (int i = 0; i < ScenarioRun.IMAGES_DE_POSE; i++) yield return null;
             var gestes = ennemi.GetComponent<GestesDeLEnnemi>();
             if (gestes == null) throw new InvalidOperationException("l'ennemi « " + reglages.type + " » n'a pas ses gestes");
-            ScenarioCorps.CadrerLeCorps(camera, ennemi.transform, gestes.Habit);
+            ScenarioCorps.CadrerLeCorps(camera, ennemi.transform, ScenarioCorps.EnveloppeDeLEnnemi(gestes));
             for (int i = 0; i < ScenarioRun.IMAGES_DE_POSE; i++) yield return null;
 
             if (ennemi.Automate.Etat != EtatDeLEnnemi.Annonce) throw new InvalidOperationException("l'ennemi « " + reglages.type + " » a quitté son annonce : " + ennemi.Automate.Etat);
             if (ennemi.CoupsResolus != 0 || s.heros.Tombe) throw new InvalidOperationException("un coup a frappé pendant la pose de l'ennemi « " + reglages.type + " »");
             if (Mathf.Abs(gestes.Part - ScenarioCorps.MILIEU_DE_L_ANNONCE) > ScenarioCorps.TOLERANCE_DE_LA_PART)
                 throw new InvalidOperationException("l'ennemi « " + reglages.type + " » n'est pas à mi-annonce : sa part est " + gestes.Part);
-            if (!(gestes.Ecart > ScenarioCorps.ECART_MINIMAL_M)) throw new InvalidOperationException("la pose de l'ennemi « " + reglages.type + " » ne déplace pas son habit : écart " + gestes.Ecart + " m");
+            if (!(gestes.Ecart > ScenarioCorps.ECART_MINIMAL_M)) throw new InvalidOperationException("la pose de l'ennemi « " + reglages.type + " » ne déplace pas son corps : écart " + gestes.Ecart + " m");
             if (ennemi.Zone == null || !ennemi.Zone.Visible) throw new InvalidOperationException("la zone du coup de l'ennemi « " + reglages.type + " » ne se voit pas");
-            ScenarioCorps.VerifierQueLeCorpsSeVoit(camera, "l'ennemi « " + reglages.type + " »", ScenarioCorps.Enveloppe(gestes.Habit));
+            ScenarioCorps.VerifierQueLeCorpsSeVoit(camera, "l'ennemi « " + reglages.type + " »", ScenarioCorps.EnveloppeDeLEnnemi(gestes));
             if (s.salle.Etat != EtatDeLaSalle.Combat) throw new InvalidOperationException("la salle ne combat plus : " + s.salle.Etat);
             if (panneau.Visible || !panneau.RappelVisible) throw new InvalidOperationException("le panneau des commandes n'est pas replié sur son rappel pendant le combat");
         }

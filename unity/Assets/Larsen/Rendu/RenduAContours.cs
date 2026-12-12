@@ -17,6 +17,12 @@ namespace Larsen
         public static readonly int SEUIL_DE_L_OMBRE = Shader.PropertyToID("_LarsenSeuilDeLOmbre");
         public static readonly int PART_DE_L_OMBRE = Shader.PropertyToID("_LarsenPartDeLOmbre");
         public static readonly int COULEUR_DU_CONTOUR = Shader.PropertyToID("_LarsenCouleurDuContour");
+        public static readonly int COULEUR_DE_L_ECLAIR = Shader.PropertyToID("_LarsenCouleurDeLEclair");
+        public static readonly int PART_DE_L_ECLAIR = Shader.PropertyToID("_LarsenPartDeLEclair");
+
+        // Les derniers réglages posés : `EclairDuCoup` y lit l'éclair des matières qui ne sont pas à contours. Nul tant que
+        // rien n'est posé.
+        public static ReglagesDuRendu ReglagesPoses { get; private set; }
 
         // Pose `reglages` ; rend vrai s'ils sont posés. Des réglages nuls ne changent rien : le journal le dit et la
         // fonction rend faux.
@@ -31,6 +37,9 @@ namespace Larsen
             Shader.SetGlobalFloat(SEUIL_DE_L_OMBRE, reglages.seuilDeLOmbre);
             Shader.SetGlobalFloat(PART_DE_L_OMBRE, reglages.partDeLOmbre);
             Shader.SetGlobalColor(COULEUR_DU_CONTOUR, CouleurPourLeShader(reglages.couleurDuContour));
+            Shader.SetGlobalColor(COULEUR_DE_L_ECLAIR, CouleurPourLeShader(reglages.couleurDeLEclair));
+            Shader.SetGlobalFloat(PART_DE_L_ECLAIR, reglages.partDeLEclair);
+            ReglagesPoses = reglages;
             return true;
         }
 

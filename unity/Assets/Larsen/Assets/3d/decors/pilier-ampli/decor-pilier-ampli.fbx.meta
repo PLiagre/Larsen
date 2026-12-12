@@ -7,11 +7,6 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Mat_AcierArdoise
-    second: {fileID: 2100000, guid: 405e598498d01b9419d1bf7748df53f2, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: Mat_AcierGivre
     second: {fileID: 2100000, guid: 5ba470c0fbb87854f990a3fa1fdcfe1d, type: 2}
   - first:
@@ -22,28 +17,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Mat_BasalteSombre
-    second: {fileID: 2100000, guid: 8cc7b408936854f428b77194d03a2820, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_BoisTambour
-    second: {fileID: 2100000, guid: b00d65447e81c824db22b08a88401b86, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: Mat_BoisTertre
     second: {fileID: 2100000, guid: e4fd27cdb92397548bda4f08db38d01b, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_CableGivre
-    second: {fileID: 2100000, guid: 3847d3c79e25dfb4cb32f4ac0dc3c1b3, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_CaviteSombre
-    second: {fileID: 2100000, guid: 986520e909807b740988283831b153b8, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -54,11 +29,6 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_FerForgeFroid
     second: {fileID: 2100000, guid: 93d5f02967f6a694393b7344af07dc32, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_FerPatineRouille
-    second: {fileID: 2100000, guid: cf9e5de15eadeb748a3ee63352a443d3, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -84,16 +54,6 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_RunesGlacier
     second: {fileID: 2100000, guid: b54fab2d28708b04d9bb7e252162b3a8, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_TotemGlacier
-    second: {fileID: 2100000, guid: 4e2277b737aaaa84f9a31c80728488df, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_VertDeGrisFroid
-    second: {fileID: 2100000, guid: fbd29e6f79c8389468fbae5b0baa5447, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

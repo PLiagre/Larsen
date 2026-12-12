@@ -121,7 +121,7 @@ Sur les machines :
 | quoi | pourquoi | à qui |
 |---|---|---|
 | l'abonnement Suno | les morceaux en viennent ; seuls les morceaux créés et téléchargés pendant l'abonnement portent les droits d'usage commercial | propriétaire |
-| les personnages de Meshy dans le jeu | le Studio sait rigger un modèle de Meshy et lui jouer un clip par geste (`<nom>@<geste>.fbx`), mais ses fichiers n'entrent pas encore par `unity/Assets/Larsen/Modeles/` (rendu à contours, avatar humanoïde, calage) : `animation` reste à `blender` dans `atelier.toml` jusque-là. Les cinq demandes d'assets ouvertes datent de l'ancien univers : le CTO les juge d'après la vision | mode direct |
+| les personnages de Meshy dans le jeu | ils entrent par `unity/Assets/Larsen/Modeles/<id>/` (slot `modele:<id>`, `animation = "meshy"`) : corps livré tel quel, avatar humanoïde, rendu à contours, calage mesuré, capture `studio-personnage`. Le corps d'essai `brandr-essai` le prouve ; il n'a pas l'épée demandée, et sa texture tire vers le réaliste. Nommé héros, il serait refusé : sans arme, le coup mesuré part la main derrière le corps. Les cinq demandes d'assets ouvertes datent de l'ancien univers : le CTO les juge d'après la vision | le CTO, sur la première demande de Brandr |
 | la reprise des chaînes | elles sont en pause depuis le 5 décembre 2026 (`CHAINE_ACTIVE`, `STUDIO_ACTIF`, `PC_ACTIF` à « non ») : elles repartent de `pc\Disponibilite.cmd` quand le propriétaire le veut | propriétaire |
 | les runners du PC en service | ils tournent sans mot de passe, donc seulement session ouverte : un PC redémarré sans ouvrir la session ne prend aucun lot. Les passer en service demande le mot de passe Windows du compte | propriétaire, s'il le veut |
 

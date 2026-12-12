@@ -30,7 +30,7 @@ namespace Larsen
     //   - La relance (un autre automate, la fin de la chute, ou le compte des coups reçus qui redescend) rend le repos sans
     //     fondu. Le premier passage aussi pose son geste sans fondu.
     // Le fondu ne retarde rien : l'automate a déjà changé d'état, et l'animation ne lui rend rien.
-    public sealed class AnimationDuHeros
+    public sealed class AnimationDuHeros : IAnimationDuSquelette
     {
         public const string REPOS = "repos";
         public const string COURSE = "course";

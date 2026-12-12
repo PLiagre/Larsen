@@ -9,7 +9,6 @@ namespace Larsen.Tests
     // de l'arène et détruit après chaque test.
     public class VieDuHerosTests
     {
-        static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
         static readonly Vector3 AILLEURS = new Vector3(300, 0, -300);
 
         ReglagesDuHeros reglages;
@@ -66,7 +65,7 @@ namespace Larsen.Tests
             Assert.That(controle.CoupsRecus, Is.EqualTo(1));
             Assert.That(controle.Tremblement.EnCours, Is.True, "la caméra ne tremble pas au coup reçu");
             Assert.That(controle.Eclaire, Is.True);
-            Assert.That(CouleurPeinte(corps), Is.EqualTo(Color.white), "le héros touché ne s'éclaire pas en blanc");
+            Assert.That(EclairDuCoup.Porte(corps), Is.True, "le héros touché ne porte pas l'éclair du coup reçu");
             Assert.That(eclat.HasPropertyBlock(), Is.False, "l'éclat d'impact est peint par le coup reçu");
             Assert.That(chutes, Is.EqualTo(0));
         }
@@ -104,13 +103,6 @@ namespace Larsen.Tests
         {
             Assert.Throws<System.ArgumentOutOfRangeException>(() => controle.Recevoir(-1));
             Assert.That(controle.PointsDeVie, Is.EqualTo(reglages.pointsDeVie));
-        }
-
-        static Color CouleurPeinte(Renderer rendu)
-        {
-            var bloc = new MaterialPropertyBlock();
-            rendu.GetPropertyBlock(bloc);
-            return bloc.GetColor(COULEUR);
         }
     }
 }

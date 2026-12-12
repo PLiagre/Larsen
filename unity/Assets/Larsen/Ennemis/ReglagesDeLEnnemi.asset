@@ -41,7 +41,7 @@ MonoBehaviour:
   distanceDuCoupFort: 2.5
   dureeDuCoupFort: 0.25
   tempsATerre: 2
-  tempsDuCorpsATerre: 2
+  tempsDuCorpsATerre: 3
   hauteurDeLaZone: 0.03
   epaisseurDuContour: 0.06
   segmentsDeLaZone: 48

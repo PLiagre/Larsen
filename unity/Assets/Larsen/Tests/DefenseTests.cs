@@ -348,9 +348,7 @@ namespace Larsen.Tests
             Assert.That(controle.CoupsPortes, Is.EqualTo(1), "le coup du héros ne touche pas l'ennemi");
             Assert.That(ennemi.Automate.PointsDeVie, Is.EqualTo(reglagesDeLEnnemi.pointsDeVie - degats).Within(1e-4));
             Assert.That(ennemi.Eclaire, Is.True, "l'ennemi touché ne s'éclaire pas");
-            var bloc = new MaterialPropertyBlock();
-            ennemi.GetComponent<Renderer>().GetPropertyBlock(bloc);
-            Assert.That(bloc.GetColor(Shader.PropertyToID("_BaseColor")), Is.EqualTo(Color.white));
+            Assert.That(EclairDuCoup.Porte(ennemi.GetComponent<Renderer>()), Is.True, "l'ennemi touché ne porte pas l'éclair du coup reçu");
         }
 
         // Tombé, son corps reste à terre son temps, traversé par le héros, puis disparaît ; il revient ensuite à sa place.

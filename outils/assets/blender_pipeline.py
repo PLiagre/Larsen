@@ -21,6 +21,7 @@ import colorsys
 import json
 import os
 from pathlib import Path
+import posixpath
 import shutil
 import sys
 
@@ -83,6 +84,38 @@ def commande_blender(blender_bin: Path | str, *, script_bpy: Path | None = None,
     return argv
 
 
+# L'extension qu'une image porte dans le FBX, par format d'image de Blender : Unity
+# reconnaît une texture à son extension, et range un fichier sans extension
+# comme un fichier quelconque.
+EXTENSIONS_DES_IMAGES = {
+    "PNG": ".png",
+    "JPEG": ".jpg",
+    "TARGA": ".tga",
+    "TARGA_RAW": ".tga",
+    "BMP": ".bmp",
+    "TIFF": ".tif",
+    "OPEN_EXR": ".exr",
+    "HDR": ".hdr",
+}
+
+
+def nom_de_fichier_d_image(nom: str, chemin: str, format_image: str) -> str:
+    """Le nom de fichier qu'une image de Blender doit porter dans le FBX pour
+    qu'Unity la lise : celui de `chemin` s'il finit par une extension d'image,
+    sinon `nom` suivi de l'extension de son format. Une image tirée d'un GLB (la
+    texture de Meshy) n'a qu'un nom, sans extension. Rend "" quand le chemin
+    convient déjà, ou quand le format n'a pas d'extension connue."""
+    connues = set(EXTENSIONS_DES_IMAGES.values()) | {".jpeg", ".tiff"}
+    # Un chemin de Blender commence par « // » : il se lit à la façon d'un chemin POSIX, jamais comme un partage réseau.
+    if posixpath.splitext(chemin.replace("\\", "/"))[1].lower() in connues:
+        return ""
+    extension = EXTENSIONS_DES_IMAGES.get(format_image.upper(), "")
+    if not extension:
+        return ""
+    base = posixpath.basename(nom.replace("\\", "/")).strip() or "texture"
+    return base if posixpath.splitext(base)[1].lower() == extension else base + extension
+
+
 def est_couleur_danger(rgb: tuple[float, float, float], reglages: ReglagesAssets) -> bool:
     """Vrai si cette couleur RGB (composantes dans [0 ; 1]) tombe dans la plage
     rouge/orangé vif réservée aux attaques ennemies."""
@@ -99,8 +132,11 @@ def est_couleur_danger(rgb: tuple[float, float, float], reglages: ReglagesAssets
 
 def verifier_rapport_3d(rapport: dict, reglages: ReglagesAssets | None = None, *,
                         categorie: str = "3d", classe: str = "decor",
-                        effet_joueur: bool = False) -> list[str]:
-    """Contrôle déterministe de `rapport-3d.json` produit par Blender."""
+                        effet_joueur: bool = False, gestes_a_part: bool = False) -> list[str]:
+    """Contrôle déterministe de `rapport-3d.json` produit par Blender.
+    `gestes_a_part` : le rapport est celui du corps d'un personnage dont
+    chaque geste est un fichier à part (Meshy), jugé dans Unity ; ses clips
+    (une pose de repos d'une image) ne sont pas des gestes."""
     reglages = reglages or charger()
     fautes: list[str] = []
     if not isinstance(rapport, dict):
@@ -139,8 +175,8 @@ def verifier_rapport_3d(rapport: dict, reglages: ReglagesAssets | None = None, *
         os_compte = rapport.get("os", 0)
         if not isinstance(os_compte, int) or os_compte < reglages.os_min:
             fautes.append(f"armature insuffisante : {os_compte} os (< {reglages.os_min})")
-        clips = rapport.get("animations") or []
-        if not clips:
+        clips = [] if gestes_a_part else rapport.get("animations") or []
+        if not clips and not gestes_a_part:
             fautes.append("aucun clip d'animation trouvé dans le fichier")
         for clip in clips:
             duree = clip.get("duree_s") if isinstance(clip, dict) else None
@@ -297,6 +333,14 @@ def _executer_dans_blender(argv: list[str]) -> int:
                 bpy.ops.object.modifier_apply(modifier=mod.name)
 
     # 6. Export FBX prêt pour Unity 6 + sauvegarde .blend source.
+    # Chaque image porte dans le FBX un nom de fichier à l'extension de son
+    # format : celle d'un GLB n'a qu'un nom, et Unity n'en ferait pas une texture.
+    for image in bpy.data.images:
+        if image.source != "FILE" and image.packed_file is None:
+            continue
+        nom = nom_de_fichier_d_image(image.name, image.filepath_raw, image.file_format)
+        if nom:
+            image.filepath_raw = "//" + nom
     args.sortie_fbx.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.fbx(
         filepath=str(args.sortie_fbx),
@@ -308,7 +352,8 @@ def _executer_dans_blender(argv: list[str]) -> int:
         use_mesh_modifiers=True,
         bake_anim=bool(armatures),
         # Les textures (celles d'un modèle importé de Meshy) voyagent dans le FBX :
-        # Unity les extrait à l'import, aucune ne reste derrière un chemin absent.
+        # `Larsen.IntegrationStudio` les en extrait, aucune ne reste derrière un
+        # chemin absent.
         path_mode="COPY",
         embed_textures=True,
     )
