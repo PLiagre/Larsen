@@ -1094,6 +1094,7 @@ un test garde ce tableau égal à l'asset.
 | durée du dash | `dureeDuDash` | 0,14 s |
 | distance du dash | `distanceDuDash` | 3,6 m |
 | durée de la traînée du dash | `dureeDeLaTraineeDuDash` | 0,2 s après la fin du dash |
+| largeur de la traînée du dash | `largeurDeLaTraineeDuDash` | 0,6 m |
 | durée de la parade | `dureeDeLaParade` | 0,4 s |
 | durée de la récupération de la parade | `dureeDeLaRecuperationDeLaParade` | 0,25 s |
 | points de vie | `pointsDeVie` | 5 points |

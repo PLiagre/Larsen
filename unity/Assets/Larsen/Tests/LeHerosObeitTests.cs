@@ -60,6 +60,7 @@ namespace Larsen.Tests
                 if (effets.MaillageDeLEventail != null) Object.DestroyImmediate(effets.MaillageDeLEventail);
                 if (effets.MaillageDeLOnde != null) Object.DestroyImmediate(effets.MaillageDeLOnde);
                 if (effets.MaillageDeLaTrace != null) Object.DestroyImmediate(effets.MaillageDeLaTrace);
+                if (effets.MaillageDeLaTrainee != null) Object.DestroyImmediate(effets.MaillageDeLaTrainee);
             }
             gestes?.Liberer();
             foreach (var objet in aDetruire)

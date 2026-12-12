@@ -58,6 +58,11 @@ namespace Larsen
     //     pas : un objet équipé au seuil compte dès le geste suivant, et l'attaque déjà partie garde ce qui était porté à
     //     sa pression. Le hors-temps n'est jamais puni : l'effet s'ajoute pareil sur le temps et hors du temps. Sans
     //     équipement, ou sans genre porté, chaque chiffre est celui de `reglages`.
+    //   - Il retient de quoi dessiner la traînée du dash (`EffetsDuHeros`), sans rien changer à ce qu'il fait : d'où le dash
+    //     est parti (`DepartDuDash`, posé quand un dash part, un dash gardé compris), où le héros était à son dernier pas de
+    //     dash (`FinDuDash`, tenu à jour tant que l'automate est en dash, donc figé là où une attaque coupe le dash), et le
+    //     temps de l'image passé depuis (`DepuisLaFinDuDash`) : -1 tant qu'aucun dash n'est parti et après `Relever`, 0
+    //     pendant le dash, puis le `dt` brut de chaque pas, arrêt sur image compris, que le dash ait fini ou été coupé.
     //   - Ses gestes (`GestesDuHeros`) sont posés au démarrage : ils lisent l'automate et posent son squelette ou son
     //     habit, sans rien changer à ce qu'il fait, ni au corps qui touche.
     // Tous les chiffres viennent de `reglages`, des réglages du temps de `horloge` et du fichier d'objets de `equipement`.
@@ -129,6 +134,13 @@ namespace Larsen
         public long TempsDuDernierDash => DuMorceauEnCours(tempsDuDash, morceauDuDash);
         long tempsDeLaParade = -1;
         long tempsDuDash = -1;
+        // Où le dernier dash est parti, où le héros était à son dernier pas de dash, et le temps de l'image passé depuis
+        // (-1 : aucun dash). La traînée du dash les lit ; ils vivent en temps de l'image, comme l'éclat.
+        public Vector3 DepartDuDash { get; private set; }
+        public Vector3 FinDuDash { get; private set; }
+        public float DepuisLaFinDuDash { get; private set; } = -1;
+        // Un dash gardé vient de partir dans ce pas : son départ se pose une fois le corps déplacé.
+        bool departDuDashGardeAPoser;
         // Le numéro du morceau sur lequel chacun a été pressé.
         int morceauDeLaParade;
         int morceauDuDash;
@@ -277,6 +289,9 @@ namespace Larsen
             {
                 tempsDuDash = temps;
                 morceauDuDash = morceau;
+                DepartDuDash = transform.position;
+                FinDuDash = DepartDuDash;
+                DepuisLaFinDuDash = 0;
             }
             if (geste.SurLeTemps && action != ActionDuHeros.Ultime) Automate.Charger();
             arret.Lever();
@@ -291,7 +306,10 @@ namespace Larsen
         {
             if (!appui.Garde) return;
             appui.Vieillir(dt, reglages.FenetreDeLAppuiGarde);
-            if (appui.Garde) Partir(appui.Action, appui.Visee, appui.Geste, appui.Morceau);
+            if (!appui.Garde) return;
+            var action = appui.Action;
+            // Le corps ne se déplace qu'après : un dash gardé part d'où le héros sera à la fin de ce pas.
+            if (Partir(action, appui.Visee, appui.Geste, appui.Morceau) && action == ActionDuHeros.Dash) departDuDashGardeAPoser = true;
         }
 
         // La visée aimantée d'une attaque pressée maintenant, sans souris : l'axe du stick, sinon le regard, tourné vers la
@@ -399,6 +417,10 @@ namespace Larsen
             coupRendu = 0;
             tempsDeLaParade = -1;
             tempsDuDash = -1;
+            DepartDuDash = Vector3.zero;
+            FinDuDash = Vector3.zero;
+            DepuisLaFinDuDash = -1;
+            departDuDashGardeAPoser = false;
             arret.Lever();
             eclairRestant = 0;
             PeindreLEclair();
@@ -423,17 +445,34 @@ namespace Larsen
         public void Avancer(float dt)
         {
             PoserLesEffets();
+            bool enDash = Automate.Etat == EtatDuHeros.Dash;
             var deplacement = Automate.Avancer(arret.Filtrer(dt));
             if (Tombe) appui.Effacer();
             else LancerLAppuiGarde(dt);
             PoserLesCorps(Automate.TraverseLesCorps);
             if (deplacement != Vector2.zero && Corps.enabled) Corps.Move(new Vector3(deplacement.x, 0, deplacement.y));
             Orienter();
+            SuivreLeDash(enDash, dt);
             // L'éclat d'avant s'éteint avant que le coup de cette image n'en allume un : un coup porté garde son
             // éclat toute sa durée, même sur une image longue.
             Eteindre(dt);
             EteindreLEclair(dt);
             Frapper();
+        }
+
+        // La traînée du dash vit en temps de l'image : un pas où le héros dashait (au début ou à la fin du pas, le pas qui
+        // finit le dash compris) tient `FinDuDash` à la place du héros et remet le temps passé à 0 ; tout autre pas, dash
+        // fini ou coupé, y ajoute `dt`, sans filtre de l'arrêt sur image. Rien ne court tant qu'aucun dash n'est parti.
+        void SuivreLeDash(bool enDash, float dt)
+        {
+            if (departDuDashGardeAPoser) DepartDuDash = transform.position;
+            departDuDashGardeAPoser = false;
+            if (enDash || Automate.Etat == EtatDuHeros.Dash)
+            {
+                FinDuDash = transform.position;
+                DepuisLaFinDuDash = 0;
+            }
+            else if (DepuisLaFinDuDash >= 0) DepuisLaFinDuDash += dt;
         }
 
         // Le héros reçoit un coup de `degats` points, plus les points des contraintes de la run quand le coup en coûte : ils

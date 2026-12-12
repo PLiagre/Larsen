@@ -102,6 +102,8 @@ namespace Larsen
         public float distanceDuDash;
         [Tooltip("s : la traînée du dash s'éteint en ce temps après sa fin ; un effet du héros, froid et plafonné")]
         public float dureeDeLaTraineeDuDash;
+        [Tooltip("m : la largeur de la bande de la traînée du dash, du départ du dash au héros ; elle ne dépasse jamais le plafond d'opacité des effets")]
+        public float largeurDeLaTraineeDuDash;
 
         [Header("Parade")]
         [Tooltip("s : le héros reste planté et bloque")]

@@ -1078,6 +1078,7 @@ namespace Larsen.Tests
                 poses.Add(effets.MaillageDeLEventail);
                 poses.Add(effets.MaillageDeLOnde);
                 poses.Add(effets.MaillageDeLaTrace);
+                poses.Add(effets.MaillageDeLaTrainee);
                 Assert.That(effets.TraceVisible, Is.True, "la trace ne se voit pas pendant le coup : le test ne prouve rien");
 
                 var bloc = new MaterialPropertyBlock();

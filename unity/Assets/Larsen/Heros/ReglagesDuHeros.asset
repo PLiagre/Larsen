@@ -125,6 +125,7 @@ MonoBehaviour:
   dureeDuDash: 0.14
   distanceDuDash: 3.6
   dureeDeLaTraineeDuDash: 0.2
+  largeurDeLaTraineeDuDash: 0.6
   dureeDeLaParade: 0.4
   dureeDeLaRecuperationDeLaParade: 0.25
   pointsDeVie: 5
