@@ -13,8 +13,9 @@ Le dépôt porte la vision, la feuille de route, la chaîne de Forge copiée
 puis adaptée, et le jeu entier en ébauche : le combat, le butin, la run, deux
 lieux et leurs boss, trois armes, en formes simples et en sons de synthèse.
 La chaîne mène maintenant la finition d'une tranche, sans rien ajouter au
-jeu : [CAP.md](CAP.md), sections « Rien de neuf avant la tranche tenue » et
-« La finition ». Ce qui est posé sur le VPS et sur le PC, et ce qui reste au
+jeu, et d'abord le premier combat de la première salle : [CAP.md](CAP.md),
+sections « Le premier combat d'abord », « Rien de neuf avant la tranche
+tenue » et « La finition ». Ce qui est posé sur le VPS et sur le PC, et ce qui reste au
 propriétaire, est dans sa section « La mise en place ».
 
 ## Tester
