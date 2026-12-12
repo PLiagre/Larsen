@@ -639,6 +639,72 @@ namespace Larsen.Tests
             }
         }
 
+        // La veilleuse et son feu de la halte ne prennent jamais la couleur du danger : chaque matière de chaque rendu du corps
+        // livré de la veilleuse, et, pour le feu tel que le marchand de la première scène le fabrique, chaque matière de ses
+        // rendus et la couleur de sa lumière. Une matière de la veilleuse teinte de la famille du danger est vue.
+        [Test]
+        public void LaVeilleuseEtSonFeuNeSontPasDeLaFamilleDuDanger()
+        {
+            var corps = AssetDatabase.LoadAssetAtPath<CorpsDeLaVeilleuse>(CorpsDeLaVeilleuseAuBuild.CHEMIN);
+            Assert.That(corps, Is.Not.Null, "le corps de la veilleuse n'est pas à " + CorpsDeLaVeilleuseAuBuild.CHEMIN);
+            Assert.That(corps.corps, Is.Not.Null, "le corps de la veilleuse n'a pas de modèle : le contrôle ne prouve rien");
+            var lues = new List<(string ou, Color couleur)>();
+            Material uneMatiere = null;
+            foreach (var rendu in corps.corps.GetComponentsInChildren<Renderer>(true))
+                foreach (var matiere in rendu.sharedMaterials)
+                {
+                    if (matiere == null) continue;
+                    uneMatiere = matiere;
+                    lues.AddRange(CouleursDeLaMatiere("veilleuse : " + rendu.name + " matière " + matiere.name, matiere));
+                }
+            Assert.That(uneMatiere, Is.Not.Null, "aucune matière lue sur la veilleuse : le contrôle ne prouve rien");
+            Assert.That(lues.Select(c => c.ou.Substring(0, c.ou.IndexOf(" _", StringComparison.Ordinal))).Distinct().Count(), Is.GreaterThanOrEqualTo(2),
+                "moins de deux matières lues sur la veilleuse (« Peau » et « Robe ») : le contrôle ne prouve rien");
+
+            string chemin = PremiereScene();
+            if (SceneManager.GetSceneByPath(chemin).isLoaded) Assert.Inconclusive("la scène " + chemin + " est ouverte dans l'éditeur : le test y lirait le marchand de la scène");
+            int deLaVeilleuse = lues.Count;
+            DansLaScene(scene =>
+            {
+                var marchand = Dans<MarchandDeLaHalte>(scene).Single();
+                var feu = new GameObject(MarchandDeLaHalte.NOM_DU_FEU);
+                try
+                {
+                    Assert.That(PoseurDuDecor.Habiller(feu.transform, FormesDuDecor.CLE_FEU, 1, marchand.decor, marchand.catalogue, out var lumiere), Is.True,
+                        "le feu de la veilleuse ne se fabrique pas : le décor ou le gabarit du feu manque");
+                    var rendus = feu.GetComponentsInChildren<Renderer>(true);
+                    Assert.That(rendus, Is.Not.Empty, "le feu n'a aucun rendu : le contrôle ne prouve rien");
+                    foreach (var rendu in rendus)
+                        foreach (var matiere in rendu.sharedMaterials)
+                            if (matiere != null) lues.AddRange(CouleursDeLaMatiere("feu de la veilleuse : " + rendu.name + " matière " + matiere.name, matiere));
+                    Assert.That(lumiere, Is.Not.Null, "le feu n'a pas de lumière : le contrôle ne la lit pas");
+                    lues.Add(("feu de la veilleuse : " + lumiere.name + " Light.color", lumiere.color));
+                }
+                finally
+                {
+                    Object.DestroyImmediate(feu);
+                }
+            });
+            Assert.That(lues.Count, Is.GreaterThan(deLaVeilleuse), "aucune couleur lue sur le feu de la veilleuse : le contrôle ne prouve rien");
+            TestContext.WriteLine(lues.Count + " couleurs lues :\n" + string.Join("\n", lues.Select(c => c.ou + " = " + Texte(c.couleur))));
+
+            var fautes = Fautes(lues, CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "la veilleuse ou son feu se lit comme le danger :\n" + string.Join("\n", fautes));
+
+            var teinte = Object.Instantiate(uneMatiere);
+            try
+            {
+                teinte.SetColor("_BaseColor", UneCouleurDeLaFamille());
+                var vues = Fautes(CouleursDeLaMatiere("veilleuse verte", teinte), CouleurDuDanger());
+                Assert.That(vues, Has.Some.StartWith("veilleuse verte _BaseColor"), "une matière de la veilleuse teinte du danger n'est pas vue :\n" + string.Join("\n", vues));
+                Assert.That(vues, Has.All.StartWith("veilleuse verte"), "une autre couleur que celle de la matière teinte est vue");
+            }
+            finally
+            {
+                Object.DestroyImmediate(teinte);
+            }
+        }
+
         [Test]
         public void AucuneCouleurDeLEcranNestDeLaFamilleDuDanger()
         {
