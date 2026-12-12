@@ -14,6 +14,8 @@ namespace Larsen.Tests
     //     pression : l'état change, le temps passé dedans est nul, l'arrêt est levé, l'effet du coup coupé est éteint, et
     //     l'habit prend la part du nouveau geste, pas celle du geste coupé ; sur le héros à squelette, le lecteur prend le
     //     geste du nouvel état. Ensuite le coup coupé ne touche plus personne pendant toute sa durée.
+    //   - de même pour le deuxième et le troisième coup de la suite et pour le coup de dash, à chacune de leurs phases, à
+    //     chaque cadence.
     //   - chaque action que le tableau de CinqActionsTests permet depuis un état part dans l'appel, sans un pas de temps
     //     de retard ; la fonction qui le juge échoue sur un héros qui retient la pression, et sur un héros qui change
     //     d'état mais garde du temps passé dedans.
@@ -219,10 +221,79 @@ namespace Larsen.Tests
         {
             float dt = 1f / cadence;
             var mannequin = Poser(true, squelette);
-            Assert.That(CinqActionsTests.CE_QUI_PART[phase], Does.Contain(coupure), coupure + " ne part pas depuis " + phase + " selon le tableau : le cas ne prouve rien");
             if (coup == ActionDuHeros.Ultime) Charger();
-            float duree = DureeDuCoup(coup, controle.Automate.AttaqueEnCours);
             Assert.That(controle.Commander(coup, Vector2.up), Is.True, coup + " est refusée");
+            CouperLeCoupEnCours(coup, phase, coupure, cadence, pendantUnArret, squelette, mannequin);
+        }
+
+        // Les coups de l'attaque au-delà du premier : le deuxième et le troisième coup de la suite, chacun pressé dans la
+        // récupération du précédent, et le coup de dash, pressé à l'image où le dash part.
+        const string COUP_2 = "coup-2";
+        const string COUP_3 = "coup-3";
+        const string COUP_DE_DASH = "coup-de-dash";
+        static readonly string[] COUPS_DE_LA_SUITE = { COUP_2, COUP_3, COUP_DE_DASH };
+        static readonly EtatDuHeros[] PHASES_DE_L_ATTAQUE = { EtatDuHeros.Elan, EtatDuHeros.Coup, EtatDuHeros.Recuperation };
+
+        static IEnumerable<TestCaseData> ChaqueCoupDeLaSuiteChaquePhaseChaqueCoupureChaqueCadence()
+        {
+            foreach (string coup in COUPS_DE_LA_SUITE)
+                foreach (var phase in PHASES_DE_L_ATTAQUE)
+                    foreach (var coupure in COUPURES)
+                        foreach (int cadence in CADENCES)
+                            foreach (bool squelette in new[] { false, true })
+                                yield return new TestCaseData(coup, phase, coupure, cadence, squelette)
+                                    .SetName("Coupe_" + coup + "_" + phase + "_par_" + coupure + "_a_" + cadence + "ips" + (squelette ? "_squelette" : "_habit"));
+        }
+
+        [Test]
+        public void LaSourceDesCoupsDeLaSuiteProduitChaqueCasUneFois()
+        {
+            var cas = ChaqueCoupDeLaSuiteChaquePhaseChaqueCoupureChaqueCadence().ToList();
+            Assert.That(cas, Has.Count.EqualTo(COUPS_DE_LA_SUITE.Length * PHASES_DE_L_ATTAQUE.Length * COUPURES.Length * CADENCES.Length * 2), "la source ne produit pas toutes les combinaisons");
+            Assert.That(cas.Select(c => string.Join("|", c.Arguments)).Distinct().Count(), Is.EqualTo(cas.Count), "la source produit un cas en double");
+        }
+
+        // Le dash et la parade coupent aussi le deuxième et le troisième coup de la suite et le coup de dash, à chacune de
+        // leurs phases, dans l'appel de la pression ; le coup coupé ne touche plus personne.
+        [TestCaseSource(nameof(ChaqueCoupDeLaSuiteChaquePhaseChaqueCoupureChaqueCadence))]
+        public void UneCoupureArreteChaqueCoupDeLaSuiteDansLAppel(string coup, EtatDuHeros phase, ActionDuHeros coupure, int cadence, bool squelette)
+        {
+            float dt = 1f / cadence;
+            var mannequin = Poser(true, squelette);
+            if (coup == COUP_DE_DASH)
+            {
+                // Le dash part à l'opposé du mannequin, et l'attaque pressée à la même image le coupe : le coup de dash part
+                // d'où le héros se tient, vers le mannequin.
+                controle.Automate.Diriger(Vector2.down);
+                Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True, "le dash est refusé");
+                controle.Automate.Diriger(Vector2.zero);
+                Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True, "l'attaque est refusée pendant le dash");
+                Assert.That(controle.Automate.AttaqueEnCours.duDash, Is.True, "l'attaque pressée pendant le dash n'est pas le coup de dash : le cas ne prouve rien");
+            }
+            else
+            {
+                int rang = coup == COUP_2 ? 1 : 2;
+                Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True, "le premier coup est refusé");
+                for (int suivant = 1; suivant <= rang; suivant++)
+                {
+                    for (int i = 0; i < IMAGES_MAX && controle.Automate.Etat != EtatDuHeros.Recuperation; i++) Image(dt);
+                    Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Recuperation), "le coup " + suivant + " n'arrive pas à sa récupération : le cas ne prouve rien");
+                    Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True, "le coup " + (suivant + 1) + " est refusé");
+                }
+                Assert.That(controle.Automate.AttaqueEnCours.rang, Is.EqualTo(rang), "l'attaque pressée n'est pas le " + coup + " : le cas ne prouve rien");
+            }
+            CouperLeCoupEnCours(ActionDuHeros.Attaque, phase, coupure, cadence, false, squelette, mannequin);
+        }
+
+        // Le coup `coup` vient de partir : le mène jusqu'à `phase`, avec du temps passé dedans (et un arrêt sur image en
+        // cours avec `pendantUnArret`), presse `coupure`, et vérifie qu'elle part dans l'appel, que l'effet du coup s'éteint
+        // et que le corps prend le nouveau geste, puis que le coup coupé ne touche plus personne pendant toute sa durée.
+        void CouperLeCoupEnCours(ActionDuHeros coup, EtatDuHeros phase, ActionDuHeros coupure, int cadence, bool pendantUnArret, bool squelette, Mannequin mannequin)
+        {
+            float dt = 1f / cadence;
+            Assert.That(CinqActionsTests.CE_QUI_PART[phase], Does.Contain(coupure), coupure + " ne part pas depuis " + phase + " selon le tableau : le cas ne prouve rien");
+            float duree = DureeDuCoup(coup, controle.Automate.AttaqueEnCours);
+            int numero = controle.Automate.NumeroDAttaque;
 
             // Jusqu'à la phase voulue, avec du temps passé dedans ; sans arrêt en cours quand le cas n'en veut pas.
             bool atteinte = false;
@@ -234,6 +305,7 @@ namespace Larsen.Tests
                 atteinte = a.Etat == phase && a.TempsDansLEtat > 0 && (pendantUnArret || !controle.Arret.EnCours);
             }
             Assert.That(atteinte, Is.True, "le héros n'atteint pas " + phase + " (état " + controle.Automate.Etat + ") : le cas ne prouve rien");
+            Assert.That(controle.Automate.NumeroDAttaque, Is.EqualTo(numero), "un autre coup est parti avant " + phase + " : le cas ne prouve rien");
 
             if (pendantUnArret && !controle.Arret.EnCours) controle.Arret.Declencher(ARRET_D_ESSAI_S);
             Assert.That(controle.Arret.EnCours, Is.EqualTo(pendantUnArret), pendantUnArret ? "aucun arrêt sur image en cours : le cas ne prouve rien" : "un arrêt sur image est en cours : le cas ne prouve rien");

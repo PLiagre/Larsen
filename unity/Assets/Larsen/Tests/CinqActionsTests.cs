@@ -185,6 +185,58 @@ namespace Larsen.Tests
             }
         }
 
+        // Les coups de l'attaque après le premier : le deuxième et le troisième coup de la suite, et le coup de dash.
+        static IEnumerable<TestCaseData> ChaqueCoupDeLaSuiteChaquePhaseEtChaqueAction()
+        {
+            foreach (int coup in new[] { 1, 2, -1 })
+                foreach (var phase in new[] { EtatDuHeros.Elan, EtatDuHeros.Coup, EtatDuHeros.Recuperation })
+                    foreach (ActionDuHeros action in Enum.GetValues(typeof(ActionDuHeros)))
+                        yield return new TestCaseData(coup, phase, action).SetName((coup < 0 ? "CoupDeDash" : "Coup" + (coup + 1)) + "_Depuis" + phase + "_" + action);
+        }
+
+        // Le tableau tient avec la suite : chaque coup de la suite et le coup de dash suivent les lignes de l'attaque, à
+        // chacune de leurs phases. `coup` est le rang dans la suite, ou -1 pour le coup de dash.
+        [TestCaseSource(nameof(ChaqueCoupDeLaSuiteChaquePhaseEtChaqueAction))]
+        public void ChaqueCoupDeLaSuiteSuitLesLignesDeLAttaque(int coup, EtatDuHeros phase, ActionDuHeros action)
+        {
+            var h = Charge();
+            if (coup < 0)
+            {
+                Assert.That(h.Presser(ActionDuHeros.Dash), Is.True);
+                Assert.That(h.Presser(ActionDuHeros.Attaque), Is.True);
+                Assert.That(h.AttaqueEnCours.duDash, Is.True, "l'attaque pressée pendant le dash n'est pas le coup de dash : le cas ne prouve rien");
+            }
+            else
+            {
+                Assert.That(h.Presser(ActionDuHeros.Attaque), Is.True);
+                for (int i = 0; i < coup; i++)
+                {
+                    var avant = h.AttaqueEnCours;
+                    h.Avancer(avant.elan + avant.coup + avant.recuperation / 2);
+                    Assert.That(h.Etat, Is.EqualTo(EtatDuHeros.Recuperation));
+                    Assert.That(h.Presser(ActionDuHeros.Attaque), Is.True);
+                }
+                Assert.That(h.AttaqueEnCours.rang, Is.EqualTo(coup), "l'attaque n'est pas le coup voulu de la suite : le cas ne prouve rien");
+            }
+            var a = h.AttaqueEnCours;
+            h.Avancer(phase == EtatDuHeros.Elan ? a.elan / 2 : phase == EtatDuHeros.Coup ? a.elan + a.coup / 2 : a.elan + a.coup + a.recuperation / 2);
+            Assert.That(h.Etat, Is.EqualTo(phase), "le héros n'est pas dans la phase voulue : le cas ne prouve rien");
+
+            bool attendu = CE_QUI_PART[phase].Contains(action);
+            float temps = h.TempsDansLEtat;
+            Assert.That(h.Presser(action), Is.EqualTo(attendu), action + " depuis " + phase + (attendu ? " devrait partir" : " devrait être refusée"));
+            if (attendu)
+            {
+                Assert.That(h.Etat, Is.EqualTo(PremierEtat(action)), "l'action ne part pas à la pression même");
+                Assert.That(h.TempsDansLEtat, Is.EqualTo(0));
+            }
+            else
+            {
+                Assert.That(h.Etat, Is.EqualTo(phase), "une pression refusée change l'état");
+                Assert.That(h.TempsDansLEtat, Is.EqualTo(temps), "une pression refusée relance l'état");
+            }
+        }
+
         internal static EtatDuHeros PremierEtat(ActionDuHeros action)
         {
             switch (action)
