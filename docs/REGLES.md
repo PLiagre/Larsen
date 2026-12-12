@@ -3575,6 +3575,12 @@ corps à squelette que la run peut en mettre à l'écran :
   première de la donnée ; aujourd'hui le boss) et la pose tout de suite, ses
   feux et leurs lumières compris (« Le décor des salles »). La mesure échoue sans
   poseur, sans décor ou sans feu posé, ou si ce décor n'est plus posé à la fin.
+- **La neige tombe.** Avant la chauffe, la scène porte une seule neige
+  (`NeigeQuiTombe`), appliquée (elle l'est au réveil de la scène en jeu), dont
+  les flocons sont vivants. Sans neige, avec deux, sans flocons ou sans flocon
+  vivant, la mesure ne commence pas (2). À la fin du relevé, la neige est
+  toujours là et ses flocons sont encore vivants, sinon la mesure échoue : ses
+  particules comptent dans ce que la caméra rend.
 - **Le jugement.** Après 2 s de chauffe, la durée de chaque image est relevée
   pendant 10 s. Au moins `partDesImagesTenues` des images doivent durer au plus
   1 / `imagesParSecondeAuMoins` seconde. Un échantillon vide échoue, comme une
@@ -3584,7 +3590,7 @@ corps à squelette que la run peut en mettre à l'écran :
   joué au moins deux gestes différents (le repos ne compte pas), ou une salle
   qui se lance.
 - **Le relevé** dit le nombre de corps, le décor posé (ses décors, ses feux et
-  le nom de sa salle), la durée, les images, la part tenue, les gestes que le héros a joués (leurs noms, les pressions acceptées), les corps et
+  le nom de sa salle), la neige (ses flocons vivants au début et à la fin), la durée, les images, la part tenue, les gestes que le héros a joués (leurs noms, les pressions acceptées), les corps et
   les gestes des ennemis, le seuil et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est
   pas, 2 si elle n'a pas pu commencer. `-larsenAffichage <chemin d'un asset>`
   la fait juger sur d'autres réglages de l'affichage : avec un seuil de
@@ -10433,7 +10439,12 @@ ce tableau égal à l'asset.
   une lumière à 0 est vu.
 - `CouleurDuDangerTests` : le socle de chaque rareté et les matières des
   modèles d'objets, d'armes et de décor du catalogue livré ne prennent jamais
-  la couleur du danger ; un socle de la couleur du danger est vu.
+  la couleur du danger ; un socle de la couleur du danger est vu. Le parcours
+  du décor compte les salles posées et échoue s'il en a lu moins qu'il n'y en a
+  d'attendues (les fichiers de la run, le départ, la halte et le boss), la
+  salle manquante nommée ; un parcours privé d'une salle, ou vide, échoue. Il
+  lit aussi la neige posée de la même scène : la matière du rendu de ses
+  flocons et leur couleur de départ.
 - La capture `-larsenScenario studio-butin`, regardée à l'œil :
   - « a-seuil » : le gilet de cuir brut sur le seuil, devant les portes, sur
     son socle gris de commun ;
