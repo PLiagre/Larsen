@@ -678,15 +678,16 @@ namespace Larsen
             if (passage != null && passage.Phase == PhaseDuPassage.Fini) OublierLePassage();
         }
 
-        // Les temps du morceau qui joue que durent `echantillons` échantillons : à tempo constant, sur son tempo ; sur une
-        // carte des temps, sur la durée du temps où en est son horloge.
+        // Les temps du morceau qui joue que durent `echantillons` échantillons, sur la durée du temps où en est son horloge,
+        // lue sur sa carte des temps. Le dernier temps d'une carte listée n'a pas de suivant : c'est celui d'avant qui
+        // donne la durée. Une carte qui ne liste pas deux temps n'en donne aucune : rien n'avance.
         double TempsDuMorceau(long echantillons)
         {
             var lue = horloge.Horloge;
             var carte = lue.Carte;
-            long nombre = carte.NombreDeTemps;
-            if (carte.EstConstante || nombre < 2) return echantillons * carte.Tempo / (60.0 * lue.Frequence);
-            long k = Math.Max(0, Math.Min(carte.DernierTempsAtteint(lue.Instant(horloge.EchantillonsJoues)), nombre - 2));
+            long k = Math.Max(0, carte.DernierTempsAtteint(lue.Instant(horloge.EchantillonsJoues)));
+            if (!carte.EstConstante && k + 1 >= carte.NombreDeTemps) k = carte.NombreDeTemps - 1 - 1;
+            if (k < 0) return 0;
             double duree = carte.InstantDuTemps(k + 1) - carte.InstantDuTemps(k);
             return duree > 0 ? echantillons / (double)lue.Frequence / duree : 0;
         }
@@ -775,7 +776,9 @@ namespace Larsen
             }
             Compter();
             double depuis = passage != null ? passage.Opacite : 0;
-            passage = new PassageDUnePorte(reglages != null ? reglages.tempsDeFermeture : 0, reglages != null ? reglages.tempsDOuverture : 0, depuis);
+            // Un échantillon de l'horloge audio, en temps : l'arrondi dont les pas du passage peuvent manquer leur fin.
+            double unEchantillon = horloge != null && horloge.Commence ? TempsDuMorceau(1) : 0;
+            passage = new PassageDUnePorte(reglages != null ? reglages.tempsDeFermeture : 0, reglages != null ? reglages.tempsDOuverture : 0, depuis, unEchantillon);
             porteDuPassage = indice;
             echantillonDuPassage = horloge != null && horloge.Commence ? horloge.EchantillonsDeTousLesMorceaux : -1;
             if (salle.porte != null) salle.NePlusReperer(salle.porte.transform);

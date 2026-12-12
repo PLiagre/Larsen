@@ -15,20 +15,22 @@ namespace Larsen
     //     à l'avance qui suit le plus noir.
     //   - Un passage peut partir d'un voile déjà en partie fermé (une porte franchie pendant que le voile se lève) : sa
     //     fermeture reprend à cette opacité, sans que le voile saute.
-    //   - Les temps arrivent en pas que des arrondis séparent : une fin atteinte à `ARRONDI` près est atteinte.
+    //   - Les temps arrivent en pas que l'horloge audio arrondit à l'échantillon : une fin atteinte à `Tolerance` près (un
+    //     échantillon, que l'appelant donne en temps) est atteinte.
     public sealed class PassageDUnePorte
     {
-        // L'écart d'arrondi d'une somme de pas de temps : bien sous un échantillon.
-        const double ARRONDI = 1e-9;
-
         bool avanceApresLePlusNoir;
 
-        public PassageDUnePorte(double fermeture, double ouverture, double opaciteDeDepart = 0)
+        public PassageDUnePorte(double fermeture, double ouverture, double opaciteDeDepart = 0, double tolerance = 0)
         {
             Fermeture = Math.Max(0, fermeture);
             Ouverture = Math.Max(0, ouverture);
+            Tolerance = Math.Max(0, tolerance);
             Ecoule = Math.Min(1, Math.Max(0, opaciteDeDepart)) * Fermeture;
         }
+
+        // L'écart, en temps, en deçà duquel une fin est atteinte : l'arrondi de l'horloge audio.
+        public double Tolerance { get; }
 
         // Les temps de la fermeture et de l'ouverture.
         public double Fermeture { get; }
@@ -43,7 +45,7 @@ namespace Larsen
             get
             {
                 if (!AuPlusNoirFranchi) return PhaseDuPassage.Fermeture;
-                bool leve = Ouverture > 0 ? Ecoule - Fermeture >= Ouverture - ARRONDI : avanceApresLePlusNoir;
+                bool leve = Ouverture > 0 ? Ecoule - Fermeture >= Ouverture - Tolerance : avanceApresLePlusNoir;
                 return leve ? PhaseDuPassage.Fini : PhaseDuPassage.Ouverture;
             }
         }
@@ -69,7 +71,7 @@ namespace Larsen
                 avanceApresLePlusNoir = true;
                 return false;
             }
-            if (Ecoule < Fermeture - ARRONDI) return false;
+            if (Ecoule < Fermeture - Tolerance) return false;
             Ecoule = Fermeture;
             AuPlusNoirFranchi = true;
             return true;

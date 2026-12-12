@@ -48,7 +48,7 @@ namespace Larsen
         public const string MOT_DU_BOSS = "boss";
 
         // Sous la pause et l'écran de mort, comme le bandeau.
-        const int ORDRE_DE_LA_TOILE = -1;
+        public const int ORDRE_DE_LA_TOILE = -1;
         // Le milieu d'une taille.
         static readonly float MOITIE = new Rect(0, 0, 1, 1).center.x;
 

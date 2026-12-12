@@ -15,8 +15,9 @@ namespace Larsen
     // La couleur vient des réglages de la run ; l'opacité, de la run.
     public sealed class VoileDuPassage : MonoBehaviour
     {
-        // Sous toutes les toiles de l'interface, qui sont à -1 ou plus : le voile n'en couvre aucune.
-        public const int ORDRE_DE_LA_TOILE = -2;
+        // Sous toutes les toiles de l'interface, dont les plus basses (les mots des portes, le bandeau, le panneau des
+        // commandes) sont à l'ordre des mots des portes : le voile n'en couvre aucune.
+        public const int ORDRE_DE_LA_TOILE = MotsDesPortes.ORDRE_DE_LA_TOILE - 1;
 
         public ReglagesDeLaRun reglages;
         [Tooltip("la run dont le passage donne l'opacité du voile")]
