@@ -38,6 +38,13 @@ namespace Larsen
     // s'arrêtent jamais : une section se tait par son gain, comme une couche. Une source s'entend quand sa couche est
     // ouverte et que sa section est celle du plan des sections (`DemanderLaSection`). Les clips ont tous la longueur
     // d'une section, celle sur laquelle l'horloge se recale.
+    // Le morceau déposé (`ChoisirLeMorceauDesSalles`) : un morceau découpé que la donnée de `Resources`
+    // (`MorceauDesSalles`) nomme, lue au `Start`. Accepté, il remplace la synthèse comme morceau des salles : ses quatre
+    // pistes, coupées à sa boucle (`BoucleDuMorceau`), jouent chacune sur sa source, en stéréo, à leur fréquence, et
+    // partent par le même `PlayScheduled(depart)` ; l'horloge suit la carte de la boucle, à la fréquence de la sortie,
+    // et se recale sur la position du clip des percussions ramenée à cette fréquence. Les couches s'y ferment par leur
+    // gain, comme celles de la synthèse. Au retour du boss, il repart au début de sa boucle. Vide, la synthèse joue et
+    // le journal le dit une fois ; refusé, ou sans les réglages des couches, il est dit, et la synthèse joue.
     [RequireComponent(typeof(AudioSource))]
     public sealed class HorlogeDuMorceau : MonoBehaviour
     {
@@ -45,8 +52,16 @@ namespace Larsen
         [Tooltip("les couches du morceau et le combo qui les ouvre ; sans elles, le morceau joue ses tambours seuls")]
         public ReglagesDesCouches couches;
 
+        public const string AUCUN_MORCEAU_DEPOSE = "aucun morceau déposé : la synthèse joue";
+
         LectureDuMorceau lecture;
+        // Les clips des sources qui jouent ; `fabriques` sont ceux que l'horloge a faits et détruit à l'arrêt (ceux d'une
+        // boucle déposée vivent avec elle).
         readonly List<AudioClip> clips = new List<AudioClip>();
+        readonly List<AudioClip> fabriques = new List<AudioClip>();
+        // La boucle du morceau déposé des salles ; nulle : la synthèse.
+        BoucleDuMorceau boucleDesSalles;
+        bool morceauDesSallesChoisi;
         readonly List<AudioSource> audios = new List<AudioSource>();
         readonly List<ISortieDuMorceau> sorties = new List<ISortieDuMorceau>();
         readonly List<GainDeLaCouche> gains = new List<GainDeLaCouche>();
@@ -60,10 +75,14 @@ namespace Larsen
         // Le morceau joue et son premier échantillon est passé.
         public bool Commence => lecture != null && lecture.Commence;
         public ISourceAudio Source { get; private set; }
-        // Le morceau des salles ; nul quand un morceau en sections joue.
+        // Le morceau des salles de synthèse ; nul quand un morceau en sections ou le morceau déposé joue.
         public MorceauDeSynthese Morceau { get; private set; }
-        // Les quatre pistes du morceau des salles en couches ; null quand il joue ses tambours seuls, ou quand un morceau
-        // en sections joue.
+        // La boucle du morceau déposé qui joue ; nulle quand c'est la synthèse ou un morceau en sections.
+        public BoucleDuMorceau Boucle { get; private set; }
+        // La boucle du morceau déposé que les salles jouent ; nulle : elles jouent la synthèse.
+        public BoucleDuMorceau BoucleDesSalles => boucleDesSalles;
+        // Les quatre pistes du morceau des salles de synthèse en couches ; null quand il joue ses tambours seuls, ou quand
+        // un morceau en sections ou le morceau déposé joue.
         public PistesDuMorceau Pistes { get; private set; }
         // Les réglages du morceau en sections qui joue ; nuls quand c'est le morceau des salles.
         public ReglagesDuMorceauEnSections ReglagesEnSections { get; private set; }
@@ -132,6 +151,7 @@ namespace Larsen
 
         void Start()
         {
+            if (!morceauDesSallesChoisi) ChoisirLeMorceauDesSalles(MorceauDesSalles.MorceauLivre());
             if (!Joue) Demarrer(new SourceAudioDuJeu());
         }
 
@@ -146,13 +166,13 @@ namespace Larsen
         }
 
         // Recale l'horloge sur la musique entendue : `positionDeLaMusique` est l'échantillon que la source des tambours
-        // joue dans la boucle. Rend l'écart rattrapé, en échantillons ; 0 si l'horloge suivait déjà la musique. Un
+        // joue dans la boucle, à la fréquence de son clip. Rend l'écart rattrapé, en échantillons ; 0 si l'horloge suivait déjà la musique. Un
         // recalage se transmet aux gains des couches.
         public long Recaler(long positionDeLaMusique)
         {
             if (lecture == null || Clip == null || reglages == null) return 0;
             long seuil = (long)Math.Round(reglages.ecartDeRecalage * lecture.Horloge.Frequence);
-            long ecart = lecture.Recaler(positionDeLaMusique, Clip.samples, seuil);
+            long ecart = lecture.Recaler(positionDeLaMusique, Clip.samples, Clip.frequency, seuil);
             if (ecart != 0) BrancherLesGains();
             return ecart;
         }
@@ -205,6 +225,64 @@ namespace Larsen
         {
             if (lecture == null || Source == null || JoueLeMorceauDuLieu) return false;
             return MorceauDuLieu != null ? ChangerDeMorceau(MorceauDuLieu) : RevenirAuMorceauDesSalles();
+        }
+
+        // Les salles jouent le morceau déposé `morceau`, coupé à sa boucle, ou la synthèse s'il est nul : le journal dit
+        // alors « aucun morceau déposé : la synthèse joue ». Un morceau refusé, ou sans les réglages des couches (le nombre
+        // de temps d'une mesure, les gains), est dit, et la synthèse joue. Vrai si le morceau déposé est accepté. Le
+        // changement prend effet comme dans `ChoisirLaBoucleDesSalles`.
+        public bool ChoisirLeMorceauDesSalles(MorceauDepose morceau)
+        {
+            morceauDesSallesChoisi = true;
+            if (morceau == null)
+            {
+                Debug.Log("MORCEAU : " + AUCUN_MORCEAU_DEPOSE);
+                ChoisirLaBoucleDesSalles(null);
+                return false;
+            }
+            if (couches == null)
+            {
+                Debug.LogError("MORCEAU : le morceau déposé " + morceau.Nom + " demande les réglages des couches sur " + name + " ; la synthèse joue à sa place");
+                ChoisirLaBoucleDesSalles(null);
+                return false;
+            }
+            BoucleDuMorceau boucle;
+            try
+            {
+                boucle = BoucleDuMorceau.Decouper(morceau, couches.tempsParMesure);
+            }
+            catch (MorceauDeposeRefuse e)
+            {
+                Debug.LogError("MORCEAU : le morceau déposé " + morceau.Nom + " est refusé (" + e.Message + ") ; la synthèse joue à sa place");
+                ChoisirLaBoucleDesSalles(null);
+                return false;
+            }
+            ChoisirLaBoucleDesSalles(boucle);
+            return true;
+        }
+
+        // Les salles jouent `boucle`, ou la synthèse si elle est nulle. L'horloge la garde, et la détruit quand une autre la
+        // remplace ou qu'elle-même disparaît. Sans morceau qui joue, ou pendant un morceau en sections, elle part au
+        // prochain départ des salles. Quand les salles jouent un autre morceau : tant qu'aucun échantillon ne s'est fait
+        // entendre, le morceau repart dessus ; ensuite, il y passe par un changement de morceau, sur les couches voulues.
+        public void ChoisirLaBoucleDesSalles(BoucleDuMorceau boucle)
+        {
+            morceauDesSallesChoisi = true;
+            var ancienne = boucleDesSalles;
+            if (ancienne == boucle) return;
+            boucleDesSalles = boucle;
+            if (lecture != null && Source != null && ReglagesEnSections == null)
+            {
+                if (NumeroDuMorceau == 0 && echantillonsDesMorceauxQuittes == 0 && !lecture.Commence) Demarrer(Source);
+                else
+                {
+                    int couchesDeDepart = plan != null ? plan.CouchesVoulues : -1;
+                    Quitter();
+                    PartirSurLesSalles(couchesDeDepart);
+                    NumeroDuMorceau++;
+                }
+            }
+            if (ancienne != null) ancienne.Detruire();
         }
 
         // Fait partir le morceau du lieu, sur sa première section et les couches d'un combo nul. Faux, et c'est dit, sans les
@@ -301,9 +379,11 @@ namespace Larsen
             Arreter();
         }
 
-        // Le morceau des salles part, sur `couchesDeDepart` couches (-1 : celles d'un combo nul).
+        // Le morceau des salles part, sur `couchesDeDepart` couches (-1 : celles d'un combo nul) : le morceau déposé s'il
+        // y en a un et qu'il part, la synthèse sinon.
         void PartirSurLesSalles(int couchesDeDepart)
         {
+            if (boucleDesSalles != null && PartirSurLaBoucle(boucleDesSalles, couchesDeDepart)) return;
             int frequence = Source.Frequence;
             Morceau = MorceauDeSynthese.Fabriquer(reglages.Recette(), frequence);
             double depart = Source.TempsDsp + reglages.delaiDuDepart;
@@ -312,6 +392,36 @@ namespace Larsen
 
             var pistes = Pistes != null ? Pistes.Couches : new[] { Morceau.Echantillons };
             Programmer(pistes, c => c == 0 ? "Morceau de synthèse" : "Couche " + PistesDuMorceau.Noms[c], c => "Couche " + PistesDuMorceau.Noms[c], depart);
+        }
+
+        // Le morceau déposé part au début de sa boucle, `delaiDuDepart` plus loin, sur `couchesDeDepart` couches (-1 :
+        // celles d'un combo nul). Faux, et c'est dit, sans les réglages des couches ou s'ils sont refusés : rien n'est parti.
+        bool PartirSurLaBoucle(BoucleDuMorceau boucle, int couchesDeDepart)
+        {
+            if (couches == null)
+            {
+                Debug.LogError("MORCEAU : le morceau déposé " + boucle.Nom + " demande les réglages des couches sur " + name + " ; la synthèse joue à sa place");
+                return false;
+            }
+            int nombre = boucle.Clips.Count;
+            int voulues;
+            try
+            {
+                voulues = couchesDeDepart >= 0 ? Math.Min(couchesDeDepart, nombre) : couches.CouchesAuDepart();
+            }
+            catch (ArgumentException e)
+            {
+                Debug.LogError("MORCEAU : les couches de " + couches.name + " sont refusées (" + e.Message + ") ; la synthèse joue à la place du morceau déposé");
+                return false;
+            }
+            Morceau = null;
+            Pistes = null;
+            Boucle = boucle;
+            double depart = Source.TempsDsp + reglages.delaiDuDepart;
+            lecture = new LectureDuMorceau(Source, boucle.Carte, depart);
+            plan = new CouchesDuMorceau(lecture.Horloge, couches.tempsParMesure, nombre, voulues, Marge(), Rampe());
+            ProgrammerLesClips(boucle.Clips, c => "Couche " + PistesDuMorceau.Noms[c], depart);
+            return true;
         }
 
         // Le morceau en sections part, sur sa première section et sur `couchesDeDepart` couches.
@@ -333,16 +443,29 @@ namespace Larsen
             Programmer(pistes, Nom, Nom, depart);
         }
 
-        // Fait un clip par piste, la source de chacune (celle de cet objet pour la première, un enfant nommé pour les
-        // autres) et sa sortie, branche les gains, puis programme toutes les sorties au même instant `depart`.
+        // Fait un clip mono par piste, à la fréquence de la sortie, et les programme (`ProgrammerLesClips`) ; l'horloge
+        // les détruit à l'arrêt.
         void Programmer(IReadOnlyList<float[]> pistes, Func<int, string> nomDuClip, Func<int, string> nomDeLaSource, double depart)
         {
             int frequence = Source.Frequence;
+            var faits = new List<AudioClip>();
             for (int i = 0; i < pistes.Count; i++)
             {
                 var clip = AudioClip.Create(nomDuClip(i), pistes[i].Length, 1, frequence, false);
                 clip.SetData(pistes[i], 0);
-                clips.Add(clip);
+                faits.Add(clip);
+            }
+            fabriques.AddRange(faits);
+            ProgrammerLesClips(faits, nomDeLaSource, depart);
+        }
+
+        // Fait la source de chaque clip (celle de cet objet pour le premier, un enfant nommé pour les autres) et sa sortie,
+        // branche les gains, puis programme toutes les sorties au même instant `depart`.
+        void ProgrammerLesClips(IReadOnlyList<AudioClip> aJouer, Func<int, string> nomDeLaSource, double depart)
+        {
+            for (int i = 0; i < aJouer.Count; i++)
+            {
+                clips.Add(aJouer[i]);
                 var audio = SourceNommee(i == 0 ? null : nomDeLaSource(i));
                 audios.Add(audio);
                 sorties.Add(FabriqueDesSorties != null ? FabriqueDesSorties(i, audio) : new SortieAudio(audio));
@@ -436,7 +559,7 @@ namespace Larsen
                 if (gain != null) gain.Debrancher();
             foreach (var audio in audios)
                 if (audio != null && clips.Contains(audio.clip)) audio.clip = null;
-            foreach (var clip in clips)
+            foreach (var clip in fabriques)
             {
                 if (clip == null) continue;
                 if (Application.isPlaying) Destroy(clip);
@@ -446,14 +569,21 @@ namespace Larsen
             gains.Clear();
             audios.Clear();
             clips.Clear();
+            fabriques.Clear();
             lecture = null;
             plan = null;
             planDesSections = null;
             Pistes = null;
+            Boucle = null;
             ReglagesEnSections = null;
             MorceauEnSections = null;
         }
 
-        void OnDestroy() => Arreter();
+        void OnDestroy()
+        {
+            Arreter();
+            if (boucleDesSalles != null) boucleDesSalles.Detruire();
+            boucleDesSalles = null;
+        }
     }
 }
