@@ -644,9 +644,10 @@ namespace Larsen.Tests
             Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(1), "une case d'objet inconnu rouge n'est pas vue");
         }
 
-        // Les huit couleurs des réglages de la run en scène (le compteur de la bourse, le texte et le fond des mots des
+        // Les neuf couleurs des réglages de la run en scène (le compteur de la bourse, le texte et le fond des mots des
         // portes, le plateau de l'étal, les pierres des contraintes éteintes et allumées, le fût et la tête de la borne des
-        // lieux) sont lues, et aucune ne se lit comme le danger ; la même couleur rendue rouge serait vue.
+        // lieux, le voile du passage) sont lues, et aucune ne se lit comme le danger ; la même couleur rendue rouge serait
+        // vue.
         [Test]
         public void LesCouleursDeLaRunEnSceneNeSontPasDeLaFamilleDuDanger()
         {
@@ -656,14 +657,14 @@ namespace Larsen.Tests
             {
                 chemin + " couleurDuCompteur", chemin + " couleurDesMots", chemin + " couleurDuFondDesMots", chemin + " couleurDuPlateau",
                 chemin + " couleurDUnePierreEteinte", chemin + " couleurDUnePierreAllumee",
-                chemin + " couleurDeLaBorne", chemin + " couleurDeLaTete",
+                chemin + " couleurDeLaBorne", chemin + " couleurDeLaTete", chemin + " couleurDuVoile",
             }), "les couleurs lues ne sont pas celles des réglages de la run : le contrôle ne prouve rien");
             Assert.That(lues.Select(l => l.couleur.a), Is.All.GreaterThan(0f), "une couleur de la run est transparente : elle ne se voit pas, le contrôle ne prouve rien");
             var fautes = Fautes(lues, CouleurDuDanger());
             Assert.That(fautes, Is.Empty, "des couleurs de la run en scène se lisent comme le danger :\n" + string.Join("\n", fautes));
 
             var rouge = lues.Select(l => (l.ou, couleur: new Color(1, 0.2f, 0.1f))).ToList();
-            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "un compteur, des mots, une pierre ou une borne rouges ne sont pas vus");
+            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "un compteur, des mots, une pierre, une borne ou un voile rouges ne sont pas vus");
         }
 
         // Les trois couleurs de la barre du boss (la part, le fond d'une part, la part éteinte) sont lues dans les réglages du
@@ -763,6 +764,46 @@ namespace Larsen.Tests
             finally
             {
                 Object.DestroyImmediate(temps);
+            }
+        }
+
+        // La toile du voile du passage, fabriquée pour les réglages livrés de la run : chaque graphique a la couleur du voile des
+        // réglages (rouge, vert, bleu : seul l'alpha suit le passage), aucun n'est de la famille du danger, et la même couleur
+        // rendue rouge serait vue. Un parcours sans graphique échoue.
+        [Test]
+        public void LeVoileDuPassageNUtiliseQueLaCouleurDuVoileDesReglagesEtPasCelleDuDanger()
+        {
+            var reglages = AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
+            Assert.That(reglages, Is.Not.Null, "les réglages de la run ne sont pas à " + RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
+            Assert.That(reglages.couleurDuVoile.a, Is.GreaterThan(0f), "le voile des réglages est transparent : il ne se voit pas, le contrôle ne prouve rien");
+            var objet = new GameObject("Voile d'essai");
+            try
+            {
+                var voile = objet.AddComponent<VoileDuPassage>();
+                voile.reglages = reglages;
+                voile.Fabriquer();
+                Assert.That(voile.Toile, Is.Not.Null, "le voile n'a pas de toile : sa couleur ne serait pas lue");
+                var graphiques = voile.Toile.GetComponentsInChildren<Graphic>(true);
+                Assert.That(graphiques, Is.Not.Empty, "la toile du voile n'a aucun graphique : sa couleur ne serait pas lue");
+
+                // L'alpha d'une toile fabriquée ne dit rien du passage : la couleur se juge opaque, comme au plus noir.
+                var lues = graphiques.Select(g => (ou: "voile du passage fabriqué, " + g.name, couleur: new Color(g.color.r, g.color.g, g.color.b, 1f))).ToList();
+                var voulue = reglages.couleurDuVoile;
+                foreach (var graphique in graphiques)
+                {
+                    Assert.That(graphique.color.r, Is.EqualTo(voulue.r), "le rouge de « " + graphique.name + " » n'est pas celui du voile des réglages");
+                    Assert.That(graphique.color.g, Is.EqualTo(voulue.g), "le vert de « " + graphique.name + " » n'est pas celui du voile des réglages");
+                    Assert.That(graphique.color.b, Is.EqualTo(voulue.b), "le bleu de « " + graphique.name + " » n'est pas celui du voile des réglages");
+                }
+                var fautes = Fautes(lues, CouleurDuDanger());
+                Assert.That(fautes, Is.Empty, "le voile du passage se lit comme le danger :\n" + string.Join("\n", fautes));
+
+                var rouge = lues.Select(l => (l.ou, couleur: new Color(1, 0.2f, 0.1f))).ToList();
+                Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "un voile rouge n'est pas vu comme le danger");
+            }
+            finally
+            {
+                Object.DestroyImmediate(objet);
             }
         }
 

@@ -230,6 +230,8 @@ namespace Larsen.Tests
             Assert.That(boss.SeJoue(SonneurTests.NOM_DU_FICHIER), Is.True, "le sonneur ne se joue pas : " + boss.PourquoiIlNeSeJouePas(SonneurTests.NOM_DU_FICHIER));
             run.boss = boss;
             run.Brancher();
+            portesPassees = 0;
+            run.UnePorteEstPassee += () => portesPassees++;
             combo.run = run;
 
             marchand = Poser(new GameObject("Marchand d'essai")).AddComponent<MarchandDeLaHalte>();
@@ -469,15 +471,26 @@ namespace Larsen.Tests
             Assert.That(seuil.Equiper(), Is.True, "le héros sur le seuil n'équipe pas l'objet");
         }
 
-        // Le héros passe la porte `indice` (0 la première, 1 la seconde), à l'image suivante.
+        // Le héros passe la porte `indice` (0 la première, 1 la seconde) à l'image suivante, puis une image passe tous les
+        // quarts de temps jusqu'à celle du plus noir, où la run prend la porte : à la sortie, la salle a changé, le voile
+        // commence à se lever. La porte de la fin est prise à l'image même. Échoue si le passage ne part pas, ou si la salle
+        // ne change pas au bout de la fermeture.
         protected void Franchir(int indice)
         {
             var cible = indice == 0 ? porte : secondePorte;
             Assert.That(cible.Ouverte, Is.True, "la porte " + indice + " est fermée : le héros ne peut pas la passer");
+            int passees = portesPassees;
             controle.Placer(cible.transform.position + Vector3.forward * 1.5f);
             Physics.SyncTransforms();
             Image(atteint + PAS);
+            Assert.That(run.EnPassage || portesPassees > passees, Is.True, "le héros au-delà de la porte " + indice + " ne lance pas le passage");
+            int images = (int)Math.Ceiling(reglagesDeLaRun.tempsDeFermeture / PAS) + 1;
+            for (int i = 0; i < images && portesPassees == passees; i++) Image(atteint + PAS);
+            Assert.That(portesPassees, Is.EqualTo(passees + 1), "la porte " + indice + " n'est pas prise au bout de la fermeture du voile");
         }
+
+        // Les portes que la run a prises depuis le début du test, comptées par `UnePorteEstPassee`.
+        protected int portesPassees;
 
         // Fait monter l'intensité de cibles touchées, au temps posé, jusqu'au seuil de la couche `couche` (0 pour la première) :
         // le morceau veut alors au moins `couche + 1` couches.

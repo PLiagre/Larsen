@@ -16,7 +16,8 @@ namespace Larsen.Captures
     // fabriqué à la main, la sortie de la salle, l'ouverture de la run et l'entrée du boss ne sont pas débranchées. Les salles et les portes viennent de la graine de la run, tirée sur
     // l'horloge audio figée : toujours les mêmes, mais aucun scénario ne suppose leur ordre, chacun lit ce que la run propose.
     // Chaque salle est nettoyée de la même façon : chaque ennemi qui entre tombe d'un coup qui lui retire toute sa vie, et
-    // l'horloge avance d'un temps par image ; chaque porte est franchie en posant le héros au-delà d'elle. Pour la photo, le
+    // l'horloge avance d'un temps par image ; chaque porte est franchie en posant le héros au-delà d'elle, puis le passage qu'elle
+    // lance se joue sur l'horloge figée jusqu'au voile levé (`PassageDesCaptures`). Pour la photo, le
     // héros est posé sur le seuil et la caméra le suit à l'écart où la scène la tient.
     //   - « a-portes » : depuis le départ de la scène, le héros entre dans le cercle, la run part, et sa première salle est
     //     nettoyée : l'objet attend sur le seuil, au moins rare, devant le milieu des deux portes ; les deux portes sont
@@ -123,32 +124,8 @@ namespace Larsen.Captures
         [ScenarioDeCapture("run", "a-portes")]
         static IEnumerator Portes(Camera camera)
         {
-            ScenarioEnnemi.MettreLEnnemiDeCote();
+            foreach (var image in DemarrerLaRun(camera)) yield return null;
             var s = Retrouver();
-            VerifierLeCablage(s);
-            if (!s.run.Preparer()) throw new InvalidOperationException("la run ne peut pas se jouer : " + s.run.Refus);
-            if (s.run.Partie || s.salle.Etat != EtatDeLaSalle.Attente) throw new InvalidOperationException("la run est déjà partie : « a-portes » se joue depuis le départ de la scène");
-
-            ecartDeJeu = camera.transform.position - s.heros.transform.position;
-            hauteurDuHeros = s.heros.transform.position.y;
-            sallesNettoyees = 0;
-
-            Time.timeScale = 0f;
-            source = new SourceAudioFigee { TempsDsp = 1 };
-            s.horloge.FabriqueDesSorties = (rang, audio) => new SortieMuette();
-            s.horloge.UtiliserLesPreferences(new PreferencesDuTemps(s.horloge.reglages, null));
-            if (!s.horloge.Demarrer(source)) throw new InvalidOperationException("le morceau ne part pas");
-            s.horloge.Taire();
-            double duree = 60.0 / s.horloge.reglages.tempo;
-
-            // Le héros entre dans le cercle au milieu d'un temps : la run part, et sa première salle s'ouvre sur le suivant.
-            if (s.seuil.Pose || s.seuil.FormeVisible) throw new InvalidOperationException("un objet est posé sur le seuil avant le départ de la run");
-            s.heros.Placer(s.salle.depart.position + Vector3.up * hauteurDuHeros);
-            Physics.SyncTransforms();
-            source.TempsDsp = s.horloge.Depart + (TEMPS_DE_L_ENTREE + 0.5) * duree;
-            yield return null;
-            if (!s.run.Partie) throw new InvalidOperationException("le héros dans le cercle ne fait pas partir la run");
-            if (s.salle.Etat != EtatDeLaSalle.Combat) throw new InvalidOperationException("le héros dans le cercle ne lance pas la première salle : " + s.salle.Etat);
 
             foreach (var image in NettoyerLaSalle()) yield return null;
             foreach (var image in PoserLaPhoto(camera)) yield return null;
@@ -431,6 +408,39 @@ namespace Larsen.Captures
 
         // ----- les gestes de la run -----
 
+        // Lance la run depuis le départ de la scène : l'horloge audio est figée sur une sortie muette et le temps du jeu arrêté,
+        // puis le héros entre dans le cercle au milieu d'un temps ; la run part, et sa première salle s'ouvre sur le suivant. Elle
+        // pose `source`, `ecartDeJeu`, `hauteurDuHeros` et `sallesNettoyees`, que les gestes qui suivent lisent.
+        internal static IEnumerable DemarrerLaRun(Camera camera)
+        {
+            ScenarioEnnemi.MettreLEnnemiDeCote();
+            var s = Retrouver();
+            VerifierLeCablage(s);
+            if (!s.run.Preparer()) throw new InvalidOperationException("la run ne peut pas se jouer : " + s.run.Refus);
+            if (s.run.Partie || s.salle.Etat != EtatDeLaSalle.Attente) throw new InvalidOperationException("la run est déjà partie : la capture se joue depuis le départ de la scène");
+
+            ecartDeJeu = camera.transform.position - s.heros.transform.position;
+            hauteurDuHeros = s.heros.transform.position.y;
+            sallesNettoyees = 0;
+
+            Time.timeScale = 0f;
+            source = new SourceAudioFigee { TempsDsp = 1 };
+            s.horloge.FabriqueDesSorties = (rang, audio) => new SortieMuette();
+            s.horloge.UtiliserLesPreferences(new PreferencesDuTemps(s.horloge.reglages, null));
+            if (!s.horloge.Demarrer(source)) throw new InvalidOperationException("le morceau ne part pas");
+            s.horloge.Taire();
+            double duree = 60.0 / s.horloge.reglages.tempo;
+
+            // Le héros entre dans le cercle au milieu d'un temps : la run part, et sa première salle s'ouvre sur le suivant.
+            if (s.seuil.Pose || s.seuil.FormeVisible) throw new InvalidOperationException("un objet est posé sur le seuil avant le départ de la run");
+            s.heros.Placer(s.salle.depart.position + Vector3.up * hauteurDuHeros);
+            Physics.SyncTransforms();
+            source.TempsDsp = s.horloge.Depart + (TEMPS_DE_L_ENTREE + 0.5) * duree;
+            yield return null;
+            if (!s.run.Partie) throw new InvalidOperationException("le héros dans le cercle ne fait pas partir la run");
+            if (s.salle.Etat != EtatDeLaSalle.Combat) throw new InvalidOperationException("le héros dans le cercle ne lance pas la première salle : " + s.salle.Etat);
+        }
+
         // Nettoie la salle en cours : à chaque image, tous les ennemis vivants tombent, puis l'horloge avance d'un temps ; la
         // coroutine s'arrête à l'image où la salle est nettoyée. Rien n'est posé sur le seuil et la bourse ne bouge pas avant
         // ; à l'image du nettoyage, la bourse gagne le gain de la salle (et celui du cuivre si sa porte le promettait) et
@@ -470,11 +480,10 @@ namespace Larsen.Captures
             sallesNettoyees++;
         }
 
-        // Fait franchir la porte `i` : le héros est posé au-delà d'elle, le long de son axe z, puis une image passe. Après
-        // elle, la salle suivante est en combat, ou à la halte, ou le boss est engagé dans la salle remise, ou la run est finie.
-        internal static IEnumerable PasserLaPorte(int i)
+        // Pose le héros au-delà de la porte ouverte `i`, le long de son axe z : il la franchit à l'image qui suit. Échoue si la run
+        // ne propose aucune porte, si la porte n'existe pas ou n'est pas ouverte.
+        internal static void PoserAuDelaDeLaPorte(Scene s, int i)
         {
-            var s = Retrouver();
             var run = s.run.Run;
             var avant = run.Etat;
             if (avant != EtatDeRun.SurLeSeuil && avant != EtatDeRun.ALaHalte) throw new InvalidOperationException("la run ne propose aucune porte : " + avant);
@@ -482,13 +491,27 @@ namespace Larsen.Captures
             var battant = i == 0 ? s.salle.porte : s.salle.secondePorte;
             if (battant == null || !battant.Ouverte) throw new InvalidOperationException("la porte " + i + " n'est pas ouverte : " + DirePortes(s));
 
-            var porte = run.Portes[i];
             var au = battant.transform.position + battant.transform.forward * AU_DELA_DE_LA_PORTE_M;
             au.y = hauteurDuHeros;
             s.heros.Placer(au);
             Physics.SyncTransforms();
+        }
+
+        // Fait franchir la porte `i` : le héros est posé au-delà d'elle, une image passe, puis le passage qu'elle lance se joue
+        // sur l'horloge figée jusqu'au voile levé (`PassageDesCaptures`). Après elle, la salle suivante est en combat, ou à la
+        // halte, ou le boss est engagé dans la salle remise, ou la run est finie. L'horloge a avancé : le temps des gestes qui
+        // suivent se relit sur `source`.
+        internal static IEnumerable PasserLaPorte(int i)
+        {
+            var s = Retrouver();
+            var run = s.run.Run;
+            var avant = run.Etat;
+            PoserAuDelaDeLaPorte(s, i);
+            var porte = run.Portes[i];
             yield return null;
 
+            if (!s.run.EnPassage && s.run.Run == run && run.Etat == avant) throw new InvalidOperationException("le héros posé au-delà de la porte « " + MotsDesPortes.Mot(porte) + " » ne la franchit pas");
+            foreach (var image in PassageDesCaptures.JusquAuVoileLeve(s.run, s.horloge, t => source.TempsDsp = t)) yield return null;
             if (s.run.Run != run || run.Etat == avant) throw new InvalidOperationException("le héros posé au-delà de la porte « " + MotsDesPortes.Mot(porte) + " » ne la franchit pas");
             switch (run.Etat)
             {

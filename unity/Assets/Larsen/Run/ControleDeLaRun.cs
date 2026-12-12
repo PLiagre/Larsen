@@ -16,23 +16,30 @@ namespace Larsen
     //   - La salle nettoyée paie la bourse (le gain de la salle, plus celui du cuivre si sa porte en promettait) et pose
     //     sur le seuil l'objet que sa porte promettait, à cette image ; ses portes s'ouvrent, une ou deux, selon ce que la
     //     run propose.
-    //   - La porte franchie fait passer la run : la salle suivante se charge sur place et s'ouvre aussitôt, sans cercle, le
-    //     héros posé à sa place de départ ; il garde sa vie, son ultime, son combo, ce qu'il porte et sa bourse. La halte
-    //     est une salle sans ennemi aux portes ouvertes : le héros y entre la vie pleine (le seul soin du jeu), ou avec les
-    //     points que rend la halte sous la contrainte de soin, et le combo
-    //     n'y fond pas (`ComboDuHeros` lit `EnHalte`). L'étal du cœur s'y montre (`MarchandDeLaHalte`) : `EchangerALEtal`
-    //     y achète ou y reprend un achat, par le cœur. Après la dernière salle, sans boss, la run est finie.
+    //   - La porte franchie lance le passage (`PassageDUnePorte`) : les portes ne se repèrent plus, le voile (`Voile`,
+    //     que la run ajoute en jeu) se ferme en `tempsDeFermeture`, et au plus noir la run prend la porte : la salle
+    //     suivante se charge sur place et s'ouvre sur le temps qui suit, sans cercle, le héros posé à sa place de départ ;
+    //     puis le voile se lève en `tempsDOuverture`
+    //     (`OpaciteDuVoile`). Ces temps se comptent sur l'horloge audio, sur tous les morceaux, sans ceux passés combat
+    //     suspendu : la pause fige le passage. Aucune entrée n'est coupée, et le héros garde sa vie, son ultime, son
+    //     combo, ce qu'il porte et sa bourse. La halte est une salle sans ennemi aux portes ouvertes : le héros y entre la
+    //     vie pleine (le seul soin du jeu), ou avec les points que rend la halte sous la contrainte de soin, et le combo
+    //     n'y fond pas (`ComboDuHeros` lit `EnHalte`, jusqu'au plus noir du passage qui la quitte). L'étal du cœur s'y
+    //     montre (`MarchandDeLaHalte`) : `EchangerALEtal` y achète ou y reprend un achat, par le cœur, tant qu'aucune porte
+    //     n'est franchie. Après la dernière salle, sans boss, la porte de la fin finit la run tout de suite, sans voile.
     //   - Le boss : un lieu qui nomme un boss n'est accepté que si la scène relie un boss qui se joue, nommé comme son
     //     fichier de boss ; sinon le fichier de run est refusé, pour que la run ne mène jamais à une porte que la scène ne
-    //     sait pas jouer. Après la dernière série, la halte n'a qu'une porte, vers le boss du lieu. La franchir pose le
-    //     héros à sa place de départ sans rien lui retirer, remet la salle (portes fermées, plus repérées) et engage ce
-    //     boss comme son cercle le ferait : son morceau part, sur les couches de l'intensité du combat, et ses phases sont
-    //     endurcies du facteur de vie des contraintes de la run. Le boss tombé, la run est finie.
+    //     sait pas jouer. Après la dernière série, la halte n'a qu'une porte, vers le boss du lieu. Au plus noir de son
+    //     passage, le héros est posé à sa place de départ sans rien lui retirer, la salle est remise (portes fermées, plus
+    //     repérées) et ce boss est engagé comme son cercle le ferait : son morceau part, sur les couches de l'intensité du
+    //     combat, et ses phases sont endurcies du facteur de vie des contraintes de la run. Le voile reste au plus noir
+    //     pendant le délai du départ de ce morceau, où rien ne joue, et se lève sur ses temps. Le boss tombé, la run est
+    //     finie.
     //   - Les chiffres des contraintes (`Run.Chiffres`) : donnés à la salle et au héros au départ de la run, retirés à sa
     //     clôture (la relance) et quand le départ échoue. Le boss engagé par son cercle et le mannequin ne les ont jamais.
     //   - `Abandonner` : le héros est tombé, dans une salle ou face au boss, ou la run finie repart. La run est close (sa
-    //     bourse et ce qu'il porte se vident, sauf l'objet choisi), et la suivante attendra de nouveau le cercle, sur une
-    //     graine neuve.
+    //     bourse et ce qu'il porte se vident, sauf l'objet choisi), un passage en cours est oublié et le voile levé à cette
+    //     image, et la suivante attendra de nouveau le cercle, sur une graine neuve.
     //   - L'état du joueur (`EtatDuJoueur`) : son répertoire, l'objet qu'il garde, ses victoires et les contraintes qu'il a
     //     prises, lus une fois dans le fichier du joueur (`FichierDuJoueur`) à la préparation, et l'objet gardé porté tout
     //     de suite, avant le cercle. La run part de cet état, et sous ses contraintes. Tout ce que le fichier enregistre
@@ -50,7 +57,8 @@ namespace Larsen
     //     l'image où il tombe : la victoire est enregistrée avant la relance. `Abandonner` fait garder le choix par le
     //     cœur, et l'état qui en sort est celui de la run suivante.
     //   - La durée de la run se lit sur l'horloge audio : les échantillons joués de son départ à sa fin, sans ceux passés
-    //     combat suspendu (la pause ouverte). Ceux de la halte et du boss comptent : la halte n'est pas une pause.
+    //     combat suspendu (la pause ouverte). Ceux de la halte, des passages et du boss comptent : la halte n'est pas une
+    //     pause.
     //   - Les lieux : un fichier de run qui en déclare n'est accepté que si chacun a sa place dans la scène (`lieux`, nommé
     //     comme dans le fichier, avec son ambiance, et son morceau en sections ou aucun pour le morceau des salles) ; sinon
     //     il est refusé (`RUN : …`). La run part dans le lieu que l'état du joueur porte, le premier sans choix (`Lieu`), et
@@ -88,8 +96,10 @@ namespace Larsen
 
         // La bourse vient de gagner tant de cuivre : la salle est nettoyée à cette image.
         public event Action<int> LaBourseAGagne;
-        // Une porte vient d'être passée : la run est dans la salle suivante, à la halte ou finie.
+        // Une porte vient d'être passée : la run est dans la salle suivante, à la halte, au boss ou finie.
         public event Action UnePorteEstPassee;
+        // Le voile du passage est au plus noir : la salle vient d'y changer, à cette image.
+        public event Action LeVoileEstAuPlusNoir;
         // La run vient de partir, sa première salle chargée : à cette image.
         public event Action UneRunEstPartie;
         // Le lieu de la prochaine run vient de changer : à cette image.
@@ -117,6 +127,12 @@ namespace Larsen
         // La fin de la run en cours a été notée, et l'objet choisi pour la suivante ; nul : rien.
         bool finNotee;
         Objet choix;
+        // Le passage de la porte franchie, jusqu'au voile levé ; nul hors d'un passage.
+        PassageDUnePorte passage;
+        // La porte que le passage fait prendre au plus noir ; -1 quand elle est prise, ou hors d'un passage.
+        int porteDuPassage = -1;
+        // Les échantillons joués sur tous les morceaux au dernier pas du passage ; -1 hors d'un passage.
+        long echantillonDuPassage = -1;
 
         // Le plan lu ; nul tant qu'il n'est pas lu, ou s'il est refusé.
         public PlanDeRun Plan => Preparer() ? plan : null;
@@ -131,6 +147,14 @@ namespace Larsen
         public bool AuBoss => run != null && run.Etat == EtatDeRun.AuBoss;
         // Le nombre de runs parties depuis le début.
         public int Departs { get; private set; }
+        // Le voile du passage, ajouté à l'objet de la run en jeu ; nul tant que la run n'est pas branchée.
+        public VoileDuPassage Voile { get; private set; }
+        // Un passage est en cours : de la porte franchie au voile levé.
+        public bool EnPassage => passage != null;
+        // La phase du passage en cours ; `Fini` hors d'un passage.
+        public PhaseDuPassage PhaseDuPassage => passage != null ? passage.Phase : PhaseDuPassage.Fini;
+        // L'opacité du voile du passage, de 0 (le jeu se voit) à 1 (le plus noir) ; 0 hors d'un passage.
+        public float OpaciteDuVoile => passage != null ? (float)passage.Opacite : 0f;
         // Le cuivre de la bourse ; 0 hors d'une run.
         public int Cuivre => run != null ? run.Bourse.Cuivre : 0;
         // Les salles que joue toute la run, dans son lieu ; 0 sans plan lu.
@@ -338,6 +362,10 @@ namespace Larsen
                 regard = heros.transform.rotation;
                 placeNotee = true;
             }
+            if (Voile == null) Voile = GetComponent<VoileDuPassage>();
+            if (Voile == null) Voile = gameObject.AddComponent<VoileDuPassage>();
+            Voile.run = this;
+            Voile.reglages = reglages;
             Debrancher();
             if (boss != null)
             {
@@ -618,11 +646,56 @@ namespace Larsen
             Debug.LogError("RUN : " + name + " ne peut pas se jouer : " + raison + (ligne >= 0 ? " (ligne " + ligne + ")" : ""));
         }
 
-        // Une image : la durée de la run avance des échantillons joués, et la fin de la run se note à l'image où elle arrive.
+        // Une image : la durée de la run avance des échantillons joués, le passage en cours aussi, et la fin de la run se note
+        // à l'image où elle arrive.
         public void Actualiser()
         {
             Compter();
+            AvancerLePassage();
             if (!finNotee && AFin) NoterLaFin();
+        }
+
+        // Fait avancer le passage en cours des échantillons joués depuis son dernier pas, sur tous les morceaux, comptés en
+        // temps du morceau qui joue. Rien n'avance pendant que le combat est suspendu (la pause ouverte, le héros tombé),
+        // dont les échantillons sont laissés, ni avant le premier échantillon d'un morceau. Au plus noir, la run prend la
+        // porte ; le voile levé, le passage est fini.
+        void AvancerLePassage()
+        {
+            if (passage == null) return;
+            double temps = 0;
+            if (horloge != null && horloge.Commence)
+            {
+                long joues = horloge.EchantillonsDeTousLesMorceaux;
+                if (echantillonDuPassage >= 0 && !(heros != null && heros.CombatSuspendu))
+                    temps = TempsDuMorceau(Math.Max(0, joues - echantillonDuPassage));
+                echantillonDuPassage = joues;
+            }
+            if (passage.Avancer(temps))
+            {
+                PasserAuPlusNoir();
+                if (horloge != null) echantillonDuPassage = horloge.EchantillonsDeTousLesMorceaux;
+            }
+            if (passage != null && passage.Phase == PhaseDuPassage.Fini) OublierLePassage();
+        }
+
+        // Les temps du morceau qui joue que durent `echantillons` échantillons : à tempo constant, sur son tempo ; sur une
+        // carte des temps, sur la durée du temps où en est son horloge.
+        double TempsDuMorceau(long echantillons)
+        {
+            var lue = horloge.Horloge;
+            var carte = lue.Carte;
+            long nombre = carte.NombreDeTemps;
+            if (carte.EstConstante || nombre < 2) return echantillons * carte.Tempo / (60.0 * lue.Frequence);
+            long k = Math.Max(0, Math.Min(carte.DernierTempsAtteint(lue.Instant(horloge.EchantillonsJoues)), nombre - 2));
+            double duree = carte.InstantDuTemps(k + 1) - carte.InstantDuTemps(k);
+            return duree > 0 ? echantillons / (double)lue.Frequence / duree : 0;
+        }
+
+        void OublierLePassage()
+        {
+            passage = null;
+            porteDuPassage = -1;
+            echantillonDuPassage = -1;
         }
 
         // Ajoute à la durée les échantillons joués depuis la dernière lecture, sauf combat suspendu ; rien hors d'une run
@@ -685,13 +758,45 @@ namespace Larsen
             if (gain > 0) LaBourseAGagne?.Invoke(gain);
         }
 
-        // Le héros a franchi une porte ouverte : la run la prend, et la salle devient la suivante, la halte, laisse la place
-        // au boss, ou reste ouverte sur la fin.
+        // Le héros a franchi une porte ouverte : le passage part de cette image, et les portes ne se repèrent plus au bord de
+        // l'écran. La porte de la fin, elle, est prise tout de suite : rien ne change de salle, l'écran de fin a la parole.
+        // Sans réglages, le passage n'a ni fermeture ni ouverture : la porte est prise à cette image. Une porte de la halte
+        // franchie pendant que le voile de l'entrée se lève relance le passage depuis l'opacité où il en est.
         void PasserLaPorte()
         {
             if (run == null || (run.Etat != EtatDeRun.SurLeSeuil && run.Etat != EtatDeRun.ALaHalte)) return;
+            if (passage != null && passage.Phase == PhaseDuPassage.Fermeture) return;
             int indice = salle.PorteFranchie;
             if (indice < 0 || indice >= run.Portes.Count) return;
+            if (run.Portes[indice].Destination == DestinationDePorte.Fin)
+            {
+                Prendre(indice);
+                return;
+            }
+            Compter();
+            double depuis = passage != null ? passage.Opacite : 0;
+            passage = new PassageDUnePorte(reglages != null ? reglages.tempsDeFermeture : 0, reglages != null ? reglages.tempsDOuverture : 0, depuis);
+            porteDuPassage = indice;
+            echantillonDuPassage = horloge != null && horloge.Commence ? horloge.EchantillonsDeTousLesMorceaux : -1;
+            if (salle.porte != null) salle.NePlusReperer(salle.porte.transform);
+            if (salle.secondePorte != null) salle.NePlusReperer(salle.secondePorte.transform);
+            AvancerLePassage();
+        }
+
+        // Le voile est au plus noir : la run prend la porte franchie, et `LeVoileEstAuPlusNoir` le dit.
+        void PasserAuPlusNoir()
+        {
+            int indice = porteDuPassage;
+            porteDuPassage = -1;
+            if (run == null || (run.Etat != EtatDeRun.SurLeSeuil && run.Etat != EtatDeRun.ALaHalte) || indice < 0 || indice >= run.Portes.Count) return;
+            Prendre(indice);
+            LeVoileEstAuPlusNoir?.Invoke();
+        }
+
+        // La run prend la porte `indice` : la salle devient la suivante, ouverte sur le temps qui suit cette image, la halte,
+        // laisse la place au boss, ou reste ouverte sur la fin.
+        void Prendre(int indice)
+        {
             Compter();
             if (seuil != null) seuil.Retirer();
             int dejaRencontres = run.Rencontres.Count;
@@ -700,6 +805,9 @@ namespace Larsen
             {
                 case EtatDeRun.EnSalle:
                     RamenerLeHeros();
+                    // La salle lit le temps de cette image avant d'être lancée : elle s'ouvre sur celui qui suit, quel que
+                    // soit l'ordre où la salle et la run jouent leur image.
+                    salle.LireLeTemps();
                     if (salle.Charger(fichiersDesSalles[run.Salle])) salle.Lancer();
                     break;
                 case EtatDeRun.ALaHalte:
@@ -727,10 +835,10 @@ namespace Larsen
 
         // À la halte, le geste de l'étal à cet emplacement : l'achat de l'objet à vendre, ou la reprise de l'achat qui y a été
         // fait. Le cœur décide et le récit le garde ; vrai si l'équipement et la bourse ont changé. Faux hors de la halte,
-        // sans objet à vendre ni achat à reprendre, ou sans assez de cuivre : rien ne change.
+        // une fois sa porte franchie, sans objet à vendre ni achat à reprendre, ou sans assez de cuivre : rien ne change.
         public bool EchangerALEtal(string emplacement)
         {
-            if (run == null || run.Etat != EtatDeRun.ALaHalte || run.Etal == null) return false;
+            if ((passage != null && passage.Phase == PhaseDuPassage.Fermeture) || run == null || run.Etat != EtatDeRun.ALaHalte || run.Etal == null) return false;
             return run.Etal.Achete(emplacement) ? run.Reprendre(emplacement) : run.Acheter(emplacement);
         }
 
@@ -757,9 +865,11 @@ namespace Larsen
 
         // Le héros est tombé, ou la run finie repart : la run est close, sa bourse et ce qu'il porte se vident. Le cœur garde
         // l'objet choisi (le plus rare, sans choix), et l'état qui en sort, enregistré, est celui de la run suivante, qui
-        // attend le cercle. Une run qui n'est ni tombée ni finie (relancée à une halte) garde l'état déjà enregistré.
+        // attend le cercle. Une run qui n'est ni tombée ni finie (relancée à une halte) garde l'état déjà enregistré. Un
+        // passage en cours est oublié : le voile est levé à cette image, sans fondu.
         public void Abandonner()
         {
+            OublierLePassage();
             if (run == null) return;
             Compter();
             if (run.Etat == EtatDeRun.EnSalle || run.Etat == EtatDeRun.AuBoss) run.Mourir();

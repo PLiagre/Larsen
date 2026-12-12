@@ -4,10 +4,10 @@ namespace Larsen
 {
     // Les chiffres de la run à l'écran : le compteur de la bourse à droite des cases de l'équipement, la note qui sonne
     // quand la bourse gagne, les mots qui se lisent au-dessus des portes, l'étal de la halte, les pierres des contraintes
-    // devant le cercle et la borne des lieux. Aucun n'a de valeur dans le code : ils vivent
+    // devant le cercle, la borne des lieux et le voile du passage d'une porte. Aucun n'a de valeur dans le code : ils vivent
     // dans `ReglagesDeLaRun.asset`, et un champ à 0 veut dire « non réglé ». Ce que gagne la bourse vit dans le fichier de
     // run, lu par le cœur. Les distances sont en mètres, les tailles d'écran en pixels, les tailles de texte en points, la
-    // note en hertz.
+    // note en hertz, les durées du voile en temps de combat.
     [CreateAssetMenu(menuName = "Larsen/Réglages de la run", fileName = "ReglagesDeLaRun")]
     public sealed class ReglagesDeLaRun : ScriptableObject
     {
@@ -112,5 +112,13 @@ namespace Larsen
         public float dureeDeLaNoteDeLaBorne;
         [Tooltip("part de la pleine échelle : le volume de la note de la borne")]
         public float volumeDeLaNoteDeLaBorne;
+
+        [Header("Le voile du passage")]
+        [Tooltip("temps de combat : de la porte franchie au plus noir, où la salle change")]
+        public float tempsDeFermeture;
+        [Tooltip("temps de combat : du plus noir au voile levé")]
+        public float tempsDOuverture;
+        [Tooltip("la couleur du voile au plus noir : froide et sombre, opaque, jamais celle du danger")]
+        public Color couleurDuVoile;
     }
 }

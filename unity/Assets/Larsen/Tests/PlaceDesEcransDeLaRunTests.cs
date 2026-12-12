@@ -43,6 +43,10 @@ namespace Larsen.Tests
     //   - L'écran de fin est un écran modal au milieu de l'image, comme celui de la mort : il couvre le héros, on ne lui
     //     demande pas le contraire. Son panneau tient dans l'écran, et ses lignes tiennent dans son panneau, avec ou sans la
     //     rangée des objets gardés, que ses réglages du butin lui donnent entre le meilleur combo et le bouton.
+    //   - Le voile du passage : sa toile est strictement sous celle de chaque écran de l'interface de la run (la vie, l'ultime, le
+    //     combo, les cases, la bourse, le bandeau, la barre du boss, le panneau des commandes, les mots des portes, les repères
+    //     au bord), l'ordre de chacune lu sur la toile qu'il fabrique ; elle ne reçoit aucune entrée, et hors d'un passage
+    //     elle n'est ni fabriquée ni allumée. Un voile au-dessus d'une jauge, ou une liste d'écrans vide, est vu fautif.
     // Les rectangles viennent des fonctions de leurs écrans, sur les réglages livrés.
     public class PlaceDesEcransDeLaRunTests
     {
@@ -1161,6 +1165,265 @@ namespace Larsen.Tests
             {
                 Object.DestroyImmediate(objet);
                 Object.DestroyImmediate(morceau);
+            }
+        }
+
+        // ------------------------------- le voile du passage
+
+        // Les fautes de l'ordre d'empilement du voile : une par écran de l'interface dont la toile n'est pas strictement au-dessus
+        // de la sienne ; une seule faute sans écran, car une liste vide ne prouve rien.
+        internal static List<string> FautesDOrdre(int ordreDuVoile, IReadOnlyList<(string nom, int ordre)> ecrans)
+        {
+            var fautes = new List<string>();
+            if (ecrans == null || ecrans.Count == 0)
+            {
+                fautes.Add("aucun écran de l'interface : la preuve ne prouve rien");
+                return fautes;
+            }
+            foreach (var (nom, ordre) in ecrans)
+                if (ordreDuVoile >= ordre) fautes.Add("la toile du voile (ordre " + ordreDuVoile + ") n'est pas sous celle de " + nom + " (ordre " + ordre + ")");
+            return fautes;
+        }
+
+        // Les fautes d'entrée d'une toile : un GraphicRaycaster sur elle ou sous elle, un graphique qui reçoit les rayons, ou
+        // aucun graphique (la preuve ne prouve rien).
+        static List<string> FautesDEntree(Canvas toile)
+        {
+            var fautes = new List<string>();
+            if (toile == null)
+            {
+                fautes.Add("pas de toile : la preuve ne prouve rien");
+                return fautes;
+            }
+            foreach (var raycaster in toile.GetComponentsInChildren<GraphicRaycaster>(true)) fautes.Add("la toile porte un GraphicRaycaster sur " + raycaster.name);
+            var graphiques = toile.GetComponentsInChildren<Graphic>(true);
+            if (graphiques.Length == 0) fautes.Add("la toile n'a aucun graphique : la preuve ne prouve rien");
+            foreach (var graphique in graphiques)
+                if (graphique.raycastTarget) fautes.Add("le graphique " + graphique.name + " reçoit les rayons");
+            return fautes;
+        }
+
+        // Rouge d'abord : le juge voit fautif un voile à l'ordre d'une toile ou au-dessus, et une liste d'écrans vide ; il laisse
+        // passer un voile strictement dessous.
+        [Test]
+        public void LeJugeDeLOrdreVoitFautifUnVoileQuiNEstPasStrictementSousLesEcransEtUneListeVide()
+        {
+            var ecrans = new List<(string nom, int ordre)> { ("une jauge", 0), ("le bandeau", -1) };
+            Assert.That(FautesDOrdre(-2, ecrans), Is.Empty, "un voile sous toutes les toiles est vu fautif");
+            Assert.That(FautesDOrdre(-1, ecrans).Any(f => f.Contains("le bandeau")), Is.True, "un voile à l'ordre du bandeau n'est pas vu");
+            Assert.That(FautesDOrdre(1, ecrans), Has.Count.EqualTo(2), "un voile au-dessus des deux toiles n'est pas vu pour chacune");
+            Assert.That(FautesDOrdre(-2, new List<(string nom, int ordre)>()), Is.Not.Empty, "une liste vide passe : le contrôle ne prouve rien");
+        }
+
+        // La toile du voile est une toile d'écran qui couvre tout l'écran par une seule image, sans GraphicRaycaster, et dont
+        // l'image ne reçoit aucun rayon ; fabriquée deux fois, elle reste seule ; une toile neuve est éteinte. Rouge d'abord :
+        // un GraphicRaycaster posé sur elle, ou une image qui reçoit les rayons, est vu.
+        [Test]
+        public void LaToileDuVoileCouvreToutLEcranEtNeRecoitAucuneEntree()
+        {
+            var objet = new GameObject("Voile d'essai");
+            try
+            {
+                var voile = objet.AddComponent<VoileDuPassage>();
+                voile.reglages = reglagesDeLaRun;
+                voile.Fabriquer();
+                var toile = voile.Toile;
+                Assert.That(toile, Is.Not.Null, "le voile n'a pas de toile");
+                Assert.That(toile.renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay), "la toile n'est pas posée par-dessus l'écran");
+                Assert.That(toile.sortingOrder, Is.EqualTo(VoileDuPassage.ORDRE_DE_LA_TOILE));
+                Assert.That(voile.Visible, Is.False, "une toile neuve voile l'écran avant tout passage");
+
+                Assert.That(voile.Voile, Is.Not.Null, "le voile n'a pas d'image");
+                var rect = voile.Voile.rectTransform;
+                Assert.That(rect.anchorMin, Is.EqualTo(Vector2.zero), "l'image du voile ne part pas du coin bas gauche");
+                Assert.That(rect.anchorMax, Is.EqualTo(Vector2.one), "l'image du voile ne va pas au coin haut droit");
+                Assert.That(rect.offsetMin, Is.EqualTo(Vector2.zero), "l'image du voile a un décalage bas gauche");
+                Assert.That(rect.offsetMax, Is.EqualTo(Vector2.zero), "l'image du voile a un décalage haut droit");
+                Assert.That(toile.GetComponentsInChildren<Graphic>(true), Has.Length.EqualTo(1), "la toile du voile n'a pas une seule image");
+
+                voile.Fabriquer();
+                Assert.That(voile.Toile, Is.SameAs(toile), "la deuxième fabrication a remplacé la toile");
+                Assert.That(objet.GetComponentsInChildren<Canvas>(true), Has.Length.EqualTo(1), "il y a plus d'une toile sous le voile");
+
+                var fautes = FautesDEntree(toile);
+                Assert.That(fautes, Is.Empty, "le voile reçoit des entrées :\n" + string.Join("\n", fautes));
+
+                var raycaster = toile.gameObject.AddComponent<GraphicRaycaster>();
+                Assert.That(FautesDEntree(toile), Is.Not.Empty, "un GraphicRaycaster sur la toile n'est pas vu");
+                Object.DestroyImmediate(raycaster);
+                voile.Voile.raycastTarget = true;
+                Assert.That(FautesDEntree(toile), Is.Not.Empty, "une image qui reçoit les rayons n'est pas vue");
+                voile.Voile.raycastTarget = false;
+                Assert.That(FautesDEntree(toile), Is.Empty, "le voile remis en état reçoit encore des entrées");
+                Assert.That(FautesDEntree(null), Is.Not.Empty, "une toile absente passe : le contrôle ne prouve rien");
+            }
+            finally
+            {
+                Object.DestroyImmediate(objet);
+            }
+        }
+
+        // Hors d'un passage (une run sans run partie), le voile ne fabrique rien et n'allume rien ; une toile déjà fabriquée est
+        // éteinte à l'actualisation ; sans run ni réglages, il reste éteint.
+        [Test]
+        public void UnVoileRelieAUneRunHorsPassageNAPasDeToileAllumee()
+        {
+            var objetDeLaRun = new GameObject("Run d'essai");
+            var objet = new GameObject("Voile d'essai");
+            try
+            {
+                var run = objetDeLaRun.AddComponent<ControleDeLaRun>();
+                Assert.That(run.EnPassage, Is.False, "la run d'essai est en passage : le test ne prouve rien");
+                Assert.That(run.OpaciteDuVoile, Is.Zero, "la run d'essai voile l'écran : le test ne prouve rien");
+                var voile = objet.AddComponent<VoileDuPassage>();
+                voile.reglages = reglagesDeLaRun;
+                voile.run = run;
+
+                voile.Actualiser();
+                Assert.That(voile.Visible, Is.False, "le voile est allumé hors d'un passage");
+                Assert.That(voile.Toile, Is.Null, "le voile fabrique sa toile hors d'un passage");
+                Assert.That(voile.Opacite, Is.Zero, "le voile a une opacité hors d'un passage");
+
+                voile.Fabriquer();
+                Assert.That(voile.Toile, Is.Not.Null, "la toile n'est pas fabriquée : le test ne prouve rien");
+                voile.Toile.enabled = true;
+                voile.Actualiser();
+                Assert.That(voile.Visible, Is.False, "une toile allumée n'est pas éteinte hors d'un passage");
+
+                voile.run = null;
+                voile.Actualiser();
+                Assert.That(voile.Visible, Is.False, "le voile sans run est allumé");
+            }
+            finally
+            {
+                Object.DestroyImmediate(objet);
+                Object.DestroyImmediate(objetDeLaRun);
+            }
+        }
+
+        // La run ajoute le voile à son objet en jeu, une seule fois même branchée deux fois, relié à elle et à ses réglages.
+        [Test]
+        public void LaRunAjouteSonVoileUneSeuleFoisEtLeRelieAElleEtAuxReglages()
+        {
+            var objet = new GameObject("Run d'essai");
+            try
+            {
+                var run = objet.AddComponent<ControleDeLaRun>();
+                run.reglages = reglagesDeLaRun;
+                run.Brancher();
+                Assert.That(run.Voile, Is.Not.Null, "la run n'a pas de voile");
+                Assert.That(run.Voile.gameObject, Is.SameAs(objet), "le voile n'est pas sur l'objet de la run");
+                Assert.That(run.Voile.run, Is.SameAs(run), "le voile n'est pas relié à la run");
+                Assert.That(run.Voile.reglages, Is.SameAs(reglagesDeLaRun), "le voile n'a pas les réglages de la run");
+
+                var premier = run.Voile;
+                run.Brancher();
+                Assert.That(run.Voile, Is.SameAs(premier), "la run a changé de voile à son deuxième branchement");
+                Assert.That(objet.GetComponents<VoileDuPassage>(), Has.Length.EqualTo(1), "la run a ajouté un second voile");
+            }
+            finally
+            {
+                Object.DestroyImmediate(objet);
+            }
+        }
+
+        // La toile du voile est strictement sous celle de chaque écran de l'interface de la run, l'ordre de chacune lu sur la
+        // toile qu'il fabrique, avec le héros, son morceau, son combo, son équipement, la salle, la run et le boss engagé de
+        // l'arène d'essai. Rouge d'abord : le même voile posé à l'ordre de la vie plus un est vu fautif.
+        public class LesToilesDeLInterface : BossEnSceneEnEssai
+        {
+            [Test]
+            public void LaToileDuVoileEstSousCelleDeChaqueEcranDeLInterfaceDeLaRun()
+            {
+                Monter();
+                Entrer();
+                // L'arène d'essai donne au héros une vie qu'aucun coup ne vide : un million de marques pour la jauge. La jauge est
+                // fabriquée à la vie du réglage livré.
+                var livre = HerosTests.ReglageLivre();
+                aDetruire.Add(livre);
+                reglages.pointsDeVie = livre.pointsDeVie;
+
+                var reglagesDeLaRun = AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
+                Assert.That(reglagesDeLaRun, Is.Not.Null, "les réglages de la run ne sont pas à " + RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN);
+                var butin = AssetDatabase.LoadAssetAtPath<ReglagesDuButin>(ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+                Assert.That(butin, Is.Not.Null, "les réglages du butin ne sont pas à " + ButinSurLeSeuilTests.CHEMIN_DES_REGLAGES);
+
+                var vue = Poser(new GameObject("Caméra d'essai")).AddComponent<Camera>();
+                vue.transform.position = controle.transform.position + new Vector3(0, 10, -10);
+                vue.transform.LookAt(controle.transform);
+
+                var vie = Poser(new GameObject("Vie d'essai")).AddComponent<JaugeDeVie>();
+                vie.heros = controle;
+                vie.Fabriquer();
+
+                var ultime = Poser(new GameObject("Ultime d'essai")).AddComponent<JaugeDeLUltime>();
+                ultime.heros = controle;
+                ultime.Fabriquer();
+
+                var compteur = Poser(new GameObject("Compteur d'essai")).AddComponent<CompteurDuCombo>();
+                compteur.combo = combo;
+                compteur.heros = controle;
+                compteur.vue = vue;
+                compteur.Fabriquer();
+
+                var cases = Poser(new GameObject("Cases d'essai")).AddComponent<EmplacementsDuHeros>();
+                cases.equipement = equipement;
+                cases.reglages = butin;
+                cases.combo = combo;
+                cases.Fabriquer();
+
+                var bourse = Poser(new GameObject("Bourse d'essai")).AddComponent<BourseDuHeros>();
+                bourse.reglages = reglagesDeLaRun;
+                bourse.run = run;
+                bourse.cases = cases;
+                bourse.horloge = horloge;
+                bourse.Fabriquer();
+
+                var bandeau = Poser(new GameObject("Bandeau d'essai")).AddComponent<BandeauDeLArene>();
+                bandeau.heros = controle;
+                bandeau.Fabriquer();
+
+                // La barre du boss se fabrique à l'image où le boss est engagé.
+                var barre = Poser(new GameObject("Barre du boss d'essai")).AddComponent<BarreDuBoss>();
+                barre.boss = boss;
+                barre.Actualiser();
+
+                var panneau = Poser(new GameObject("Panneau d'essai")).AddComponent<PanneauDesCommandes>();
+                panneau.heros = controle;
+                panneau.Fabriquer();
+
+                var mots = Poser(new GameObject("Mots d'essai")).AddComponent<MotsDesPortes>();
+                mots.reglages = reglagesDeLaRun;
+                mots.Fabriquer();
+
+                // Les repères au bord ne fabriquent leur toile que pour un point hors de l'écran.
+                var reperes = Poser(new GameObject("Repères d'essai")).AddComponent<ReperesAuBord>();
+                reperes.salle = salle;
+                reperes.Montrer(vue, 1600, 900, new[] { vue.transform.position + vue.transform.forward * 20 + vue.transform.right * 200 });
+                Assert.That(reperes.Montres, Is.Not.Empty, "aucun repère fabriqué : sa toile ne serait pas lue");
+
+                var voile = Poser(new GameObject("Voile d'essai")).AddComponent<VoileDuPassage>();
+                voile.reglages = reglagesDeLaRun;
+                voile.Fabriquer();
+                Assert.That(voile.Toile, Is.Not.Null, "le voile n'a pas de toile");
+
+                var toiles = new List<(string nom, Canvas toile)>
+                {
+                    ("la vie", vie.Toile), ("l'ultime", ultime.Toile), ("le combo", compteur.Toile), ("les cases", cases.Toile), ("la bourse", bourse.Toile),
+                    ("le bandeau", bandeau.Toile), ("la barre du boss", barre.Toile), ("le panneau des commandes", panneau.Toile),
+                    ("les mots des portes", mots.Toile), ("les repères au bord", reperes.Toile),
+                };
+                Assert.That(toiles, Has.Count.EqualTo(10), "tous les écrans de l'interface ne sont pas passés en revue");
+                foreach (var (nom, toile) in toiles) Assert.That(toile, Is.Not.Null, "la toile de " + nom + " n'est pas fabriquée : son ordre ne serait pas lu");
+                var ordres = toiles.Select(t => (t.nom, ordre: t.toile.sortingOrder)).ToList();
+
+                var fautes = FautesDOrdre(voile.Toile.sortingOrder, ordres);
+                Assert.That(fautes, Is.Empty, "la toile du voile n'est pas sous celle de chaque écran :\n" + string.Join("\n", fautes));
+
+                int ordreDeLaVie = ordres.First(o => o.nom == "la vie").ordre;
+                var surLaVie = FautesDOrdre(ordreDeLaVie + 1, ordres);
+                Assert.That(surLaVie.Any(f => f.Contains("la vie")), Is.True, "un voile posé au-dessus de la vie n'est pas vu : " + string.Join("\n", surLaVie));
+                Assert.That(FautesDOrdre(voile.Toile.sortingOrder, new List<(string nom, int ordre)>()), Is.Not.Empty, "une liste vide passe : le contrôle ne prouve rien");
             }
         }
     }
