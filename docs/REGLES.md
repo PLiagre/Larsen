@@ -3515,6 +3515,11 @@ corps à squelette que la run peut en mettre à l'écran :
   attaque, spéciale, dash, parade, ultime (chargé à plein avant), en boucle :
   ses fondus jouent pendant le relevé. Il reste où il est, sans stick ; le
   cercle de départ de la salle se retire pour qu'aucun ennemi n'entre.
+- **Le décor est posé.** Avant la chauffe, le poseur de la scène reçoit la salle
+  du décor la plus chargée (le plus de places, puis le plus de feux, puis la
+  première de la donnée ; aujourd'hui le boss) et la pose tout de suite, ses
+  feux et leurs lumières compris (« Le décor des salles »). La mesure échoue sans
+  poseur, sans décor ou sans feu posé, ou si ce décor n'est plus posé à la fin.
 - **Le jugement.** Après 2 s de chauffe, la durée de chaque image est relevée
   pendant 10 s. Au moins `partDesImagesTenues` des images doivent durer au plus
   1 / `imagesParSecondeAuMoins` seconde. Un échantillon vide échoue, comme une
@@ -3523,8 +3528,8 @@ corps à squelette que la run peut en mettre à l'écran :
   héros sans squelette, un héros touché, un héros ou des ennemis qui n'ont pas
   joué au moins deux gestes différents (le repos ne compte pas), ou une salle
   qui se lance.
-- **Le relevé** dit le nombre de corps, la durée, les images, la part tenue, les
-  gestes que le héros a joués (leurs noms, les pressions acceptées), les corps et
+- **Le relevé** dit le nombre de corps, le décor posé (ses décors, ses feux et
+  le nom de sa salle), la durée, les images, la part tenue, les gestes que le héros a joués (leurs noms, les pressions acceptées), les corps et
   les gestes des ennemis, le seuil et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est
   pas, 2 si elle n'a pas pu commencer. `-larsenAffichage <chemin d'un asset>`
   la fait juger sur d'autres réglages de l'affichage : avec un seuil de
@@ -5750,9 +5755,9 @@ premières salles, les yeux sur le combat.
 ## L'ambiance
 
 L'arène est une nuit de neige : un sol de neige bleue, des murets de pierre sombre,
-une lumière froide, et la braise pour seule chaleur, à la halte. Au-delà des
-murets, un champ de neige continue la salle jusqu'à se perdre dans une brume
-froide (« Le lointain »). La lumière et la lueur du décor battent
+une lumière froide, et la braise des feux funéraires pour seule chaleur. Au-delà
+des murets, un champ de neige continue la salle jusqu'à se perdre dans une brume
+froide (« Le lointain »). La lumière et la lueur des feux battent
 doucement avec le morceau, plus fort sur le premier temps de la mesure : on peut
 suivre le temps sans le son, par la lumière (« tout signal du temps existe aussi
 sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
@@ -5761,7 +5766,10 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
 
 - **Trois ambiances** : la salle, la halte et le boss. Chacune a la couleur et
   l'intensité de la lumière principale, la couleur de l'éclairage ambiant (uni) et
-  la lueur des matières du décor (les six bords de l'arène, `Rendu/Decor.mat`).
+  la lueur du décor, que portent les feux funéraires du décor des salles (« Le
+  décor des salles ») : l'émission de leurs rendus et la couleur de leurs
+  lumières, dont l'intensité reste celle du décor. Les bords de l'arène ne
+  luisent pas (`Rendu/Decor.mat` n'a pas d'émission).
 - **Le lieu** : le boss tant que son combat est là (engagé par son cercle ou par
   la porte de la run, puis vaincu, jusqu'à la remise) ; sinon la halte quand la
   run y est ; sinon la salle. Un boss vaincu garde donc son ambiance jusqu'à la
@@ -5781,10 +5789,10 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   images. Un fondu interrompu repart de ce qui se voyait.
 - **La relance rend l'ambiance de la salle du lieu choisi tout de suite**, sans
   fondu.
-- **La salle et le boss sont froids, la halte est relevée de braise** : en salle,
-  une lumière de lune bleue et une lueur du décor froide et sombre ; au boss, une
-  lumière plus dense et quatre teintes froides qui se distinguent ; à la halte,
-  une lumière chaude et une lueur de braise sur les murets. Aucune couleur n'est
+- **La salle et le boss sont froids, la braise des feux est leur seule chaleur** :
+  en salle, une lumière de lune bleue et des feux d'une braise sombre ; au boss,
+  une lumière plus dense, quatre teintes froides qui se distinguent et une braise
+  plus sombre encore ; à la halte, une lumière chaude et des feux plus vifs. Aucune couleur n'est
   dans la famille de la couleur du danger, au repos comme au sommet du battement.
 
 ### Le battement
@@ -5799,7 +5807,7 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   ceux des couches pour le morceau des salles, ceux du morceau en sections au boss
   et aux Orgues.
 - **Il fait monter de sa part** l'intensité de la lumière, l'éclairage ambiant et
-  la lueur du décor : ×(1 + battement).
+  la lueur des feux (leur émission et la couleur de leur lumière) : ×(1 + battement).
 - **Rien ne bat sans morceau**, ni avant le premier échantillon d'un morceau.
 - **Il ne garde rien d'une image à l'autre** : il suit le changement de morceau dès
   le premier temps du nouveau, à son tempo (120 puis 150 battements par minute, ou
@@ -5829,13 +5837,20 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   blanche serait refusée.
 - Aujourd'hui, le rapport va de 3,33 (le boss au final, au sommet) à 6,86 (le boss
   au pont, au creux).
+- **Près de chaque feu, au sommet du battement, le contraste tient encore**
+  `contrasteMinimalDuDanger` : au point du sol jouable le plus proche de chaque feu
+  de chaque salle, le sol reçoit en plus la lumière de tous les feux de la salle,
+  de la lueur de son ambiance montée du plafond du battement (au boss, à chaque
+  teinte de section). La lumière d'un feu se compte comme le pipeline la rend :
+  intensité ÷ d², fois la fenêtre de sa portée (1 − (d² ÷ r²)²)², fois le cosinus
+  de son angle au sol.
 
 ### Ce que l'ambiance ne change pas
 
 - **Aucune règle du jeu** : ni collision, ni sol, ni distance, ni matière partagée
-  (la lueur du décor passe par un bloc de propriétés).
-- Elle ne touche que la lumière principale, l'éclairage ambiant et l'émission des
-  rendus du décor.
+  (la lueur des feux passe par un bloc de propriétés).
+- Elle ne touche que la lumière principale, l'éclairage ambiant, l'émission des
+  rendus des feux et la couleur de leurs lumières.
 - Le champ de neige et la brume du lointain, comme la neige qui tombe, n'ont aucune
   collision et ne touchent à aucune règle : ils ne font qu'habiller l'image.
 
@@ -5905,15 +5920,15 @@ manette en main.
 | couleur de la lumière de la salle | `salle.couleurDeLaLumiere` | (0,55 ; 0,68 ; 0,95) |
 | intensité de la lumière de la salle | `salle.intensiteDeLaLumiere` | 0,7 |
 | couleur de l'éclairage ambiant de la salle | `salle.couleurAmbiante` | (0,05 ; 0,07 ; 0,12) |
-| lueur du décor de la salle | `salle.lueurDuDecor` | (0,03 ; 0,045 ; 0,075) |
+| lueur du décor de la salle | `salle.lueurDuDecor` | (0,5 ; 0,18 ; 0,05) |
 | couleur de la lumière de la halte | `halte.couleurDeLaLumiere` | (0,95 ; 0,7 ; 0,5) |
 | intensité de la lumière de la halte | `halte.intensiteDeLaLumiere` | 0,55 |
 | couleur de l'éclairage ambiant de la halte | `halte.couleurAmbiante` | (0,09 ; 0,075 ; 0,08) |
-| lueur du décor de la halte | `halte.lueurDuDecor` | (0,16 ; 0,065 ; 0,025) |
+| lueur du décor de la halte | `halte.lueurDuDecor` | (0,9 ; 0,38 ; 0,1) |
 | couleur de la lumière du boss | `boss.couleurDeLaLumiere` | (0,5 ; 0,5 ; 0,95) |
 | intensité de la lumière du boss | `boss.intensiteDeLaLumiere` | 0,85 |
 | couleur de l'éclairage ambiant du boss | `boss.couleurAmbiante` | (0,03 ; 0,04 ; 0,09) |
-| lueur du décor du boss | `boss.lueurDuDecor` | (0,035 ; 0,04 ; 0,085) |
+| lueur du décor du boss | `boss.lueurDuDecor` | (0,42 ; 0,13 ; 0,06) |
 | teinte de la lumière au couplet | `teintesDesSections[0]` | (0,4 ; 0,55 ; 0,95) |
 | teinte de la lumière au refrain | `teintesDesSections[1]` | (0,3 ; 0,85 ; 1) |
 | teinte de la lumière au pont | `teintesDesSections[2]` | (0,55 ; 0,45 ; 0,9) |
@@ -6517,8 +6532,14 @@ combat atteint.
 - **Le combo, l'intensité et les couches du morceau continuent d'une vague à
   l'autre** : l'entrée d'une vague ne les touche pas.
 - **Nettoyée** (toutes les vagues parties, plus aucun ennemi), **la porte
-  s'ouvre** : elle ne se voit plus et n'arrête plus personne. Tant qu'un ennemi
-  vit ou qu'une vague n'est pas partie, elle reste fermée. **La salle a deux
+  s'ouvre** : elle n'arrête plus personne, et elle s'efface en
+  `tempsDOuvertureDeLaPorte` temps du morceau, lus sur l'horloge audio, en
+  s'enfonçant dans le sol ; ses rendus s'éteignent à la fin. Son corps s'ouvre à
+  l'image du nettoyage, sans attendre l'effet : le héros qui la passe à
+  mi-effacement sort de la salle. Sans morceau qui joue, elle s'efface d'un coup.
+  Une porte déjà ouverte ne repart pas ; une porte refermée (la salle remise à
+  son départ) revient entière, à sa place. Tant qu'un ennemi vit ou qu'une vague
+  n'est pas partie, elle reste fermée. **La salle a deux
   portes** (`porte`, puis `secondePorte`) : la première s'ouvre toujours, la
   seconde seulement quand la run propose deux portes (`OuvrirLesPortes`). Une
   porte ouverte se repère au bord de l'écran ; fermée, plus. À la même image,
@@ -6788,6 +6809,7 @@ fichier.
 | épaisseur d'un repère au bord de l'écran | `largeurDUnRepereAuBord` | 18 px |
 | marge des repères au bord de l'écran | `margeDesReperesAuBord` | 12 px |
 | de l'ouverture au premier coup sur un héros immobile, au moins | `tempsAvantLePremierCoup` | 12 temps |
+| effacement de la porte nettoyée, en s'enfonçant dans le sol | `tempsDOuvertureDeLaPorte` | 1 temps |
 
 ### Ses preuves
 
@@ -6837,8 +6859,10 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     reste à terre, intouchable et traversé par le héros, jusqu'à son temps à
     terre, puis part avec sa zone ;
   - la porte ne s'ouvre pas tant qu'un ennemi vit, ni tant qu'une vague n'est
-    pas partie ; elle s'ouvre quand le dernier tombe ; la franchir sort de la
-    salle une seule fois, et ni la porte fermée, ni le pas de la porte, ni le
+    pas partie ; elle s'ouvre quand le dernier tombe, son corps à cette image,
+    puis s'efface en `tempsDOuvertureDeLaPorte` temps lus sur l'horloge audio ;
+    la franchir sort de la salle une seule fois, et ni la porte fermée, ni le pas
+    de la porte, ni le
     mur à côté ne font sortir ; une salle remise ne garde aucune porte repérée ;
   - pendant une pause de quarante temps, aucune vague n'entre, et la vague
     entre ensuite après le reste de son délai (le même montage sans pause la
@@ -10129,7 +10153,7 @@ garde sa forme simple. Les chiffres vivent dans
 `unity/Assets/Larsen/Studio/Resources/ReglagesDuDecor.asset`.
 
 Le butin du seuil et de l'étal est dit dans « Le seuil » et « L'étal en
-scène ». Le décor se lit au catalogue sous quatre clés ; chaque modèle est
+scène ». Le décor se lit au catalogue sous six clés ; chaque modèle est
 posé une fois, ramené pour tenir dans la boîte de sa cible en gardant ses
 proportions, et posé au bas de cette boîte :
 
@@ -10144,11 +10168,12 @@ proportions, et posé au bas de cette boîte :
 - **`decor:mannequin`** habille le mannequin, dans les bornes de sa forme simple,
   qui s'éteint. Il garde son nom au-dessus de lui, et son éclair blanc au coup
   reçu peint le modèle.
-- **`decor:pilier-ampli`** pose un pilier à chaque place de `placesDesPiliers`,
-  sur le sol de la salle, dans une boîte de `coteDUnPilier` de côté et
-  `hauteurDUnPilier` de haut. Les places sont hors du sol jouable et de ses
-  bords, au nord et à l'est, du côté opposé à la caméra, qui regarde l'arène
-  depuis son coin sud-ouest : un pilier ne cache jamais le combat.
+- **`decor:tertre`**, **`decor:feu-funeraire`** et **`decor:pilier-ampli`** (la
+  pierre dressée) habillent les places du décor de chaque salle, autour du sol
+  (« Le décor des salles »). Sans modèle, chacune garde une forme simple
+  fabriquée par le code, dans la palette du lieu : une butte de neige, un foyer
+  de braise, une pierre. La pierre dressée a déjà son modèle ; le tertre et le
+  feu l'attendent du Studio.
 
 **Le décor ne change jamais le jeu** : aucun modèle n'a de collision, et les
 portes, l'étal et le mannequin gardent leur corps d'origine. Une porte fermée
@@ -10165,9 +10190,73 @@ ne lit est écrite au journal (`STUDIO : clé sans emploi <clé>`). Une clé est
 quand c'est un type du catalogue des ennemis, boss compris (`ennemi:<type>`), un
 son que le jeu joue (`sfx:impact`, `sfx:parade`, `sfx:dash`,
 `sfx:geste_juste`, `sfx:ultime`, `sfx:coup_recu`, `sfx:ui_clic`), un objet du
-fichier d'objets (`objet:<nom>` ou `arme:<nom>`), ou l'une des quatre clés du
+fichier d'objets (`objet:<nom>` ou `arme:<nom>`), ou l'une des six clés du
 décor. Un test garde le catalogue livré sans clé sans emploi : un asset livré
 n'attend pas en silence.
+
+### Le décor des salles
+
+Autour du sol de chaque salle, des tertres, des feux funéraires et des pierres
+dressées posent le lieu : le Studio habille ce que le combat laisse nu, sans
+rien ajouter au jeu. Le décor est lu dans
+`unity/Assets/Larsen/Lieu/DecorDesSalles.asset` et posé par `PoseurDuDecor`.
+
+- **Un décor par salle.** Pour chacun des douze fichiers de `Salles/Run/`, pour
+  le départ, la halte et le boss, l'asset porte une liste de places : la clé,
+  x et z depuis le pivot de la salle, l'angle, la taille. Deux salles n'ont
+  jamais le même arrangement, quel que soit l'ordre des places. Au départ, deux
+  feux se tiennent derrière le mannequin. Les places vivent dans l'asset ; elles
+  ne sont pas dans le tableau plus bas.
+- **La salle en cours** : `boss` tant que le combat du boss est là ; sinon
+  `halte` à la halte ; sinon `depart` quand aucune run n'est partie (avant le
+  cercle, après la relance) ; sinon le fichier que la salle a chargé. Le décor
+  de la première salle remplace donc celui du départ dès l'entrée dans le
+  cercle, puisque la run y charge sa première salle : à revoir à la démo.
+- **La pose et le retrait.** Le décor est posé à l'image où la salle se charge,
+  après la salle et la run et avant l'ambiance, et celui d'avant est retiré :
+  il n'y a jamais qu'un décor à la fois. Chaque place se pose au sol de la
+  salle, tournée de son angle, dans la boîte de sa clé (côté × hauteur × côté,
+  fois la taille). Elle prend le modèle du catalogue du Studio ramené dans cette
+  boîte, ou sinon sa forme simple : une butte de neige (un dôme dont la moitié
+  basse est sous le sol), un foyer de braise, une pierre, dans `Lieu/Tertre.mat`,
+  `Lieu/Braise.mat` et `Lieu/Pierre.mat`. Une salle sans décor se dit au journal
+  (`DÉCOR : la salle n'a pas de décor : <nom>`), et rien ne se pose.
+- **Les clés qui attendent leur modèle** : le tertre et le feu. La pierre
+  dressée a déjà le sien.
+- **Le décor ne change jamais le jeu.** Aucune place n'a de collision, tout est
+  hors du rectangle du sol et de ses bords, et aucun décor ne passe entre la
+  caméra et un point du sol jouable, où que soit le héros (aux quatre coins et
+  au centre, sur une grille de 0,5 m). D'où les pierres et les feux au nord et à
+  l'est, et seulement des tertres bas au sud et à l'ouest, loin des bords, du
+  côté de la caméra.
+- **Le plafond.** Une salle pose au plus `decorsParSalleAuPlus` décors et
+  `feuxParSalleAuPlus` feux ; les suivants ne se posent pas. Le plafond des feux
+  ne dépasse jamais les lumières qu'un objet reçoit dans le pipeline de rendu
+  (4), pour que chaque feu éclaire le sol.
+- **Les feux.** Chacun porte une lumière ponctuelle, sans ombre, à
+  `porteeDUnFeu`, `intensiteDUnFeu` et `hauteurDeLaLumiereDUnFeu`. L'ambiance
+  donne à leur rendu et à leur lumière la lueur du décor, qui bat avec le
+  morceau, plafond compris (« L'ambiance ») ; près de chaque feu, le contraste du
+  danger tient (« La lisibilité du danger »).
+- **La porte.** La porte nettoyée s'efface en `tempsDOuvertureDeLaPorte` temps
+  (« Les salles »).
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Lieu/DecorDesSalles.asset`, et un
+test garde ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| le plus de décors posés dans une salle | `decorsParSalleAuPlus` | 12 décors |
+| le plus de feux posés dans une salle | `feuxParSalleAuPlus` | 3 feux |
+| portée de la lumière d'un feu | `porteeDUnFeu` | 6 m |
+| intensité de la lumière d'un feu | `intensiteDUnFeu` | 4 |
+| hauteur de la lumière d'un feu au-dessus du sol | `hauteurDeLaLumiereDUnFeu` | 0,8 m |
+| côté de la boîte d'un tertre, à taille 1 | `gabarits[decor:tertre].cote` | 3 m |
+| hauteur de la boîte d'un tertre, à taille 1 | `gabarits[decor:tertre].hauteur` | 1 m |
+| côté de la boîte d'un feu funéraire, à taille 1 | `gabarits[decor:feu-funeraire].cote` | 1 m |
+| hauteur de la boîte d'un feu funéraire, à taille 1 | `gabarits[decor:feu-funeraire].hauteur` | 0,3 m |
+| côté de la boîte d'une pierre dressée, à taille 1 | `gabarits[decor:pilier-ampli].cote` | 1,2 m |
+| hauteur de la boîte d'une pierre dressée, à taille 1 | `gabarits[decor:pilier-ampli].hauteur` | 4 m |
 
 ### Les réglages du décor
 
@@ -10179,20 +10268,6 @@ ce tableau égal à l'asset.
 |---|---|---|
 | côté du socle sous un objet du butin | `coteDuSocle` | 0,7 m |
 | épaisseur du socle | `epaisseurDuSocle` | 0,08 m |
-| premier pilier, x du sol | `placesDesPiliers[0].x` | -6 m |
-| premier pilier, z du sol | `placesDesPiliers[0].y` | 12 m |
-| deuxième pilier, x du sol | `placesDesPiliers[1].x` | 6 m |
-| deuxième pilier, z du sol | `placesDesPiliers[1].y` | 12 m |
-| troisième pilier, x du sol | `placesDesPiliers[2].x` | 12 m |
-| troisième pilier, z du sol | `placesDesPiliers[2].y` | 6 m |
-| quatrième pilier, x du sol | `placesDesPiliers[3].x` | 12 m |
-| quatrième pilier, z du sol | `placesDesPiliers[3].y` | -6 m |
-| côté de la boîte d'un pilier | `coteDUnPilier` | 1,2 m |
-| hauteur d'un pilier | `hauteurDUnPilier` | 4 m |
-
-Les deux premiers piliers sont au-delà du mur nord, de part et d'autre des
-portes et loin d'elles ; les deux autres au-delà du mur est. Tous sont du côté
-opposé à la caméra, hors du sol jouable.
 
 ### Ses preuves
 
@@ -10217,9 +10292,9 @@ opposé à la caméra, hors du sol jouable.
     modèle ;
   - le mannequin touché a son modèle blanc, puis l'éclair passé reprend sa
     couleur ;
-  - chaque pilier est hors du sol et de ses bords lus dans la scène, et plus
-    loin de la caméra que le centre du sol ; un pilier posé sur le sol ou du
-    côté de la caméra est vu. Sans modèle, rien ne change.
+  - le décor des salles habille chaque place du modèle de sa clé, dans sa
+    boîte, sans collision ; sans modèle, chaque place montre sa forme simple, et
+    les portes et le mannequin gardent la leur.
 - `EtalDuStudioTests` : le modèle de l'étal tient dans l'emprise du plateau,
   sous le bas des objets ; il suit la taille du plateau et se retire avec lui.
 - `SonDeLInterfaceTests` : choisir une autre ligne puis valider sonne deux
@@ -10235,8 +10310,30 @@ opposé à la caméra, hors du sol jouable.
   qu'elle change de fichier. Une texture embarquée sans extension d'image
   arrête l'intégration, qui la nomme et ne laisse rien derrière elle. Chaque
   modèle du catalogue livré se peint à contours.
-- `ReglagesDuDecorTests` : le tableau ci-dessus est égal à l'asset, et une
-  valeur fausse, une ligne retirée ou une taille à 0 est vue.
+- `DecorDesSallesTests` (`unity/Assets/Larsen/Tests/`) :
+  - les données livrées n'ont aucune faute : chaque fichier de la run, le
+    départ, la halte et le boss ont leur décor, le départ ses deux feux. Des
+    données forgées sont vues : une salle sans décor, deux salles au même
+    arrangement dans un autre ordre, une clé inconnue, une taille à 0, un
+    plafond dépassé ;
+  - la salle la plus chargée, celle que la mesure de la cadence impose au
+    poseur, a le plus de places, puis le plus de feux, puis vient la première
+    de la donnée ;
+  - sur la scène d'essai de la run : le départ avant le cercle, chaque salle
+    chargée qui pose son décor à l'image où elle se charge et retire
+    l'ancien (un seul décor dans la scène), la halte, le boss et la relance
+    qui rend celui du départ ; chaque place au sol, à son angle, chaque feu
+    avec sa lumière ; une salle sans décor se dit au journal ; une salle
+    imposée garde son décor quand la run part dans le cercle ;
+  - sur la première scène du build, pour chaque salle : aucune collision, tout
+    hors du sol et de ses bords, rien entre la caméra et un point du sol
+    jouable où que soit le héros. Un tertre forgé sur le sol, puis un tertre
+    forgé haut devant la caméra, sont vus.
+- `ReglagesDuDecorTests` : chacun des deux tableaux (« Les réglages du décor »
+  et « Le décor des salles », ce dernier avec le côté et la hauteur de chaque
+  gabarit) est égal à son asset, et une valeur fausse ou sans nombre, une ligne
+  retirée ou de trop, une valeur d'asset changée ou une taille, un plafond ou
+  une lumière à 0 est vu.
 - `CouleurDuDangerTests` : le socle de chaque rareté et les matières des
   modèles d'objets, d'armes et de décor du catalogue livré ne prennent jamais
   la couleur du danger ; un socle de la couleur du danger est vu.

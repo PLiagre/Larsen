@@ -35,13 +35,18 @@ namespace Larsen
     //     jauge de l'ultime se charge à plein avant sa pression). Une action refusée ne fait rien. Il reste où il est,
     //     sans stick ; le cercle de départ de la salle se retire pour qu'aucun ennemi n'entre, et la mesure échoue si la
     //     salle se lance ou si le héros est touché.
+    //   - Le décor est posé avant la chauffe : le poseur de la scène reçoit la salle du décor la plus chargée (le plus de
+    //     places, puis le plus de feux, puis la première dans l'ordre de la donnée) en `SalleImposee`, et pose son décor
+    //     tout de suite. La mesure échoue si la scène n'a pas de poseur, si aucun décor ou aucun feu n'est posé, ou si le
+    //     décor n'est plus posé à la fin : ses lumières comptent dans ce que la caméra rend.
     //   - Après la chauffe, la durée de chaque image est relevée pendant la mesure ; le jugement (`Juger`) veut qu'au
     //     moins `partDesImagesTenues` des images durent au plus 1 / `imagesParSecondeAuMoins` seconde, sur les
     //     réglages de l'affichage livrés ou sur ceux de `-larsenAffichage`.
-    // Le relevé dit le nombre de corps, la durée, les images, la part tenue, les gestes que le héros et les ennemis ont
-    // joués et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est pas ou si la mesure ne prouve rien (un
-    // ennemi ou le héros hors du champ, l'horloge audio arrêtée, le héros ou un ennemi sans squelette, le héros ou les
-    // ennemis qui n'ont pas joué au moins `GESTES_DISTINCTS_MIN` gestes différents), 2 si elle n'a pas pu commencer.
+    // Le relevé dit le nombre de corps, le décor posé, la durée, les images, la part tenue, les gestes que le héros et les
+    // ennemis ont joués et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est pas ou si la mesure ne prouve
+    // rien (un ennemi ou le héros hors du champ, un décor ou un feu absent, l'horloge audio arrêtée, le héros ou un
+    // ennemi sans squelette, le héros ou les ennemis qui n'ont pas joué au moins `GESTES_DISTINCTS_MIN` gestes
+    // différents), 2 si elle n'a pas pu commencer.
     [InitializeOnLoad]
     public static class MesureDeLaCadence
     {
@@ -167,6 +172,28 @@ namespace Larsen
             return types;
         }
 
+        // La salle du décor la plus chargée : celle qui a le plus de places, puis le plus de feux à égalité, puis la première
+        // dans l'ordre de la donnée. Nulle sans décor ou sans salle.
+        public static string SalleLaPlusChargee(DecorDesSalles decor)
+        {
+            if (decor == null || decor.salles == null) return null;
+            string choisie = null;
+            int plusDePlaces = -1, plusDeFeux = -1;
+            foreach (var salle in decor.salles)
+            {
+                if (salle == null || salle.places == null) continue;
+                int places = salle.places.Count(p => p != null);
+                int feux = salle.places.Count(p => p != null && p.cle == FormesDuDecor.CLE_FEU);
+                if (places > plusDePlaces || (places == plusDePlaces && feux > plusDeFeux))
+                {
+                    choisie = salle.salle;
+                    plusDePlaces = places;
+                    plusDeFeux = feux;
+                }
+            }
+            return choisie;
+        }
+
         static string Pour100(double part) => (part * 100).ToString("0.#", CultureInfo.InvariantCulture) + " %";
 
         // ---- La commande ----
@@ -246,9 +273,17 @@ namespace Larsen
         static readonly HashSet<string> gestesDesEnnemisVus = new HashSet<string>();
         static int ennemisReposes, ennemisRamenes, imageDeLaSortieDUnEnnemi = -1;
         static string ennemiSorti;
+        // Le poseur du décor de la scène, la salle dont la mesure impose le décor, et ce qu'il a posé au début : le nombre
+        // de décors et de feux.
+        static PoseurDuDecor poseurDuDecor;
+        static string salleDuDecor;
+        static int decorsPoses, feuxPoses;
 
         static void Remettre()
         {
+            poseurDuDecor = null;
+            salleDuDecor = null;
+            decorsPoses = feuxPoses = 0;
             heros = null;
             morceau = null;
             salle = null;
@@ -431,6 +466,28 @@ namespace Larsen
             if (HerosHorsDuChamp()) throw new InvalidOperationException("le héros est hors du champ de la caméra : la mesure ne prouve rien");
         }
 
+        // Impose au poseur de la scène le décor de la salle la plus chargée et le pose tout de suite : sans poseur, sans
+        // décor, ou sans aucun décor ni feu posé, la mesure ne prouve rien.
+        static void PoserLeDecor()
+        {
+            poseurDuDecor = UnityEngine.Object.FindFirstObjectByType<PoseurDuDecor>();
+            if (poseurDuDecor == null) throw new InvalidOperationException("aucun poseur de décor dans la scène : la mesure ne prouve rien");
+            if (poseurDuDecor.decor == null) throw new InvalidOperationException("le poseur de décor n'a pas de décor : la mesure ne prouve rien");
+            salleDuDecor = SalleLaPlusChargee(poseurDuDecor.decor);
+            if (salleDuDecor == null) throw new InvalidOperationException("le décor des salles n'a aucune salle : la mesure ne prouve rien");
+            poseurDuDecor.SalleImposee = salleDuDecor;
+            poseurDuDecor.Actualiser();
+            decorsPoses = poseurDuDecor.Poses.Count;
+            feuxPoses = poseurDuDecor.LumieresDesFeux.Count;
+            if (decorsPoses == 0) throw new InvalidOperationException("aucun décor posé pour la salle « " + salleDuDecor + " » : la mesure ne prouve rien");
+            if (feuxPoses == 0) throw new InvalidOperationException("aucun feu posé pour la salle « " + salleDuDecor + " » : la mesure ne prouve rien");
+        }
+
+        // Le décor imposé est toujours posé : la salle, ses décors et ses feux.
+        static bool DecorToujoursPose() =>
+            poseurDuDecor != null && poseurDuDecor.SalleEnCours == salleDuDecor
+            && poseurDuDecor.Poses.Count == decorsPoses && poseurDuDecor.LumieresDesFeux.Count == feuxPoses;
+
         // Vrai si l'enveloppe des rendus du corps du héros est tout entière hors du champ de la caméra du jeu.
         static bool HerosHorsDuChamp()
         {
@@ -512,6 +569,7 @@ namespace Larsen
             RenderPipelineManager.endCameraRendering += CompterUnRendu;
             // Le héros de la scène est l'un des corps : les ennemis sont les autres.
             PreparerLeHeros();
+            PoserLeDecor();
             PoserLesEnnemis(SessionState.GetInt(Corps, 0) - 1);
             debutDeLaChauffe = Time.realtimeSinceStartupAsDouble;
             Debug.Log("CADENCE : " + ennemisPoses.Count + " ennemis posés sur leurs corps à squelette (" + string.Join(", ", ennemisPoses.Select(e => e.reglages.type)) + ") et le héros sur son squelette, la chauffe commence");
@@ -566,6 +624,8 @@ namespace Larsen
                 jugement.fautes.Add("le héros ne mène plus de squelette : la mesure ne prouve rien");
             if (imageDeLaSortie >= 0)
                 jugement.fautes.Add("le héros est sorti du champ de la caméra à l'image " + imageDeLaSortie + " du relevé : la mesure ne prouve rien");
+            if (!DecorToujoursPose())
+                jugement.fautes.Add("le décor de la salle « " + salleDuDecor + " » n'est plus posé à la fin de la mesure : elle ne prouve rien");
             int ennemis = SessionState.GetInt(Ennemis, 0);
             double plusLongue = durees.Count > 0 ? durees.Max() : 0;
             var joues = gestesVus.Where(g => g != AnimationDuHeros.REPOS).OrderBy(g => g, StringComparer.Ordinal).ToList();
@@ -574,6 +634,7 @@ namespace Larsen
             var lignes = new List<string>
             {
                 "corps : " + (ennemisPoses.Count + 1) + " corps à contours, " + ennemisPoses.Count + " ennemis sur leurs corps à squelette (" + string.Join(", ", parType) + ") et le héros sur son squelette (" + ennemis + " ennemis en vie ensemble au plus dans une salle de la run, et le héros)",
+                "décor : " + decorsPoses + " décors et " + feuxPoses + " feux posés, ceux de la salle « " + salleDuDecor + " », la plus chargée",
                 "gestes du héros : " + joues.Count + " gestes distincts joués (" + string.Join(", ", joues) + "), " + pressionsAcceptees + " pressions acceptées sur " + pressionsTentees + " tentées, une par temps du morceau",
                 "gestes des ennemis : " + jouesParLesEnnemis.Count + " gestes distincts joués (" + string.Join(", ", jouesParLesEnnemis) + "), " + ennemisReposes + " ennemis reposés après leur chute, " + ennemisRamenes + " ramenés à leur place après une glissade",
                 "durée : " + Secondes(duree) + " de mesure, après " + Secondes(CHAUFFE_S) + " de chauffe, sans synchronisation verticale ni plafond, en " + Capture.LARGEUR + " × " + Capture.HAUTEUR,

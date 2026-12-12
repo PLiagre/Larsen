@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace Larsen
 {
-    // L'ambiance de l'arène : la lumière principale, l'éclairage ambiant et la lueur des matières du décor, selon le lieu où
-    // en est le jeu, et le battement du morceau par-dessus.
+    // L'ambiance de l'arène : la lumière principale, l'éclairage ambiant et la lueur des feux du décor des salles, selon le
+    // lieu où en est le jeu, et le battement du morceau par-dessus.
     //   - Le lieu : le boss tant que son combat est là (engagé par le cercle ou par la porte de la run, puis vaincu, jusqu'à
     //     la remise) ; sinon la halte quand la run y est ; sinon la salle.
     //   - Au boss, la couleur de la lumière est la teinte de la section que le morceau fait entendre, lue sur le plan des
@@ -12,14 +12,17 @@ namespace Larsen
     //     audio (le temps de la sortie du morceau), jamais sur les images. Un fondu interrompu repart de ce qui se voyait.
     //   - Le battement (`BattementDeLAmbiance`) fait monter l'intensité de la lumière, l'éclairage ambiant et la lueur du
     //     décor de sa part, au-dessus de l'ambiance au repos.
+    //   - La lueur du décor, battement compris, est l'émission des rendus des feux que le décor des salles a posés
+    //     (`PoseurDuDecor.RendusDesFeux`) et la couleur de leurs lumières, dont l'intensité reste celle de la donnée du décor.
+    //     Les bords de l'arène ne luisent pas.
     //   - La relance rend l'ambiance de la salle tout de suite, sans fondu.
     //   - Le lieu de la run : quand la run lit un fichier à lieux, les réglages sont ceux de la place du lieu choisi
     //     (`ControleDeLaRun.PlaceDuLieuLue`). À la première lecture, ils sont posés sans fondu ; quand le lieu change, la
     //     nouvelle ambiance arrive par le même fondu, depuis ce qui se voyait. La relance rend la salle du lieu choisi. Sans
     //     place du lieu, les réglages de la scène restent.
     // Il ne touche que la lumière, l'éclairage ambiant de la scène (`RenderSettings.ambientLight`, la scène l'éclairant en
-    // couleur unie) et l'émission des rendus du décor, par un bloc de propriétés : ni collision, ni sol, ni distance, ni
-    // matière partagée. Tous les chiffres viennent de `reglages`.
+    // couleur unie), l'émission des rendus des feux, par un bloc de propriétés, et la couleur de leurs lumières : ni
+    // collision, ni sol, ni distance, ni matière partagée. Tous les chiffres viennent de `reglages`.
     [DefaultExecutionOrder(2)]
     public sealed class AmbianceDeLArene : MonoBehaviour
     {
@@ -35,8 +38,8 @@ namespace Larsen
         public Relance relance;
         [Tooltip("la lumière principale de l'arène")]
         public Light lumiere;
-        [Tooltip("les rendus du décor dont la lueur bat ; leur matière a l'émission allumée")]
-        public Renderer[] decor;
+        [Tooltip("le décor des salles : ses feux portent la lueur qui bat")]
+        public PoseurDuDecor decorDesSalles;
 
         public enum Lieu { Salle, Halte, Boss }
 
@@ -199,7 +202,7 @@ namespace Larsen
             lueur = Color.Lerp(de.lueur, a.lueur, part),
         };
 
-        // Le battement par-dessus le repos, appliqué à la lumière, à l'éclairage ambiant et au décor.
+        // Le battement par-dessus le repos, appliqué à la lumière, à l'éclairage ambiant et aux feux du décor.
         void Appliquer()
         {
             Battement = BattementDeLAmbiance.Amplitude(horloge, reglages);
@@ -214,15 +217,17 @@ namespace Larsen
                 lumiere.intensity = Intensite;
             }
             RenderSettings.ambientLight = CouleurAmbiante;
-            if (decor == null) return;
+            if (decorDesSalles == null) return;
             if (bloc == null) bloc = new MaterialPropertyBlock();
-            foreach (var rendu in decor)
+            foreach (var rendu in decorDesSalles.RendusDesFeux)
             {
                 if (rendu == null) continue;
                 rendu.GetPropertyBlock(bloc);
                 bloc.SetColor(EMISSION, Lueur);
                 rendu.SetPropertyBlock(bloc);
             }
+            foreach (var feu in decorDesSalles.LumieresDesFeux)
+                if (feu != null) feu.color = Lueur;
         }
 
         static Color Monter(Color c, float facteur) => new Color(c.r * facteur, c.g * facteur, c.b * facteur, c.a);

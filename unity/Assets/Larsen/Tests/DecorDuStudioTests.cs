@@ -16,12 +16,11 @@ namespace Larsen.Tests
     //     simple s'éteint, et le nombre de collisions de la cible et de ses enfants ne change pas.
     //   - La porte ouverte n'a aucun rendu allumé ; refermée, elle montre son modèle et non son pan.
     //   - Le mannequin touché peint son modèle en blanc, puis le rend à sa couleur à la fin de l'éclair.
-    //   - `decor:pilier-ampli` pose un pilier à chaque place des réglages du décor, sur le sol de la salle, dans sa boîte ;
-    //     chaque pilier est entièrement hors du rectangle que couvrent le sol et ses bords lus dans la scène, et plus loin
-    //     de la caméra de la scène que le centre du sol, le long de sa visée à plat.
-    //   - Sans modèle au catalogue, rien ne change.
-    // Les contrôles sont des fonctions qui rendent leurs fautes, prouvées sur un pilier posé au milieu du sol, puis du côté
-    // de la caméra : elles savent échouer.
+    //   - `decor:tertre`, `decor:feu-funeraire` et `decor:pilier-ampli` habillent chaque place du décor de chaque salle,
+    //     posé par le poseur de la scène : le modèle tient dans la boîte de sa clé fois la taille de la place, en touche un
+    //     côté, garde ses proportions, est posé au sol de sa place, sans collision.
+    //   - Sans modèle au catalogue, les portes et le mannequin gardent leur forme simple, et chaque place du décor des
+    //     salles montre la sienne, dans sa boîte.
     public class DecorDuStudioTests
     {
         public const float TOLERANCE_M = 1e-3f;
@@ -122,29 +121,6 @@ namespace Larsen.Tests
             return fautes;
         }
 
-        // Les fautes d'un pilier de bornes `pilier` (dans le monde) : il coupe le rectangle `arene` (x, z) ou un de ses coins
-        // n'est pas plus loin que `centreDuSol` le long de `visee`, à plat.
-        public static List<string> FautesDuPilier(Bounds pilier, Rect arene, Vector3 centreDuSol, Vector3 visee, string qui)
-        {
-            var fautes = new List<string>();
-            var aPlat = new Rect(pilier.min.x, pilier.min.z, pilier.size.x, pilier.size.z);
-            if (aPlat.Overlaps(arene)) fautes.Add(qui + " : il est sur le sol jouable ou ses bords (" + aPlat + " coupe " + arene + ")");
-            visee.y = 0;
-            visee.Normalize();
-            for (int i = 0; i < 4; i++)
-            {
-                var coin = new Vector3((i & 1) == 0 ? pilier.min.x : pilier.max.x, 0, (i & 2) == 0 ? pilier.min.z : pilier.max.z);
-                var ecart = coin - centreDuSol;
-                ecart.y = 0;
-                if (!(Vector3.Dot(ecart, visee) > 0))
-                {
-                    fautes.Add(qui + " : un de ses coins est du côté de la caméra");
-                    break;
-                }
-            }
-            return fautes;
-        }
-
         static string PremiereScene()
         {
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
@@ -175,8 +151,6 @@ namespace Larsen.Tests
             Assert.That(trouves, Has.Length.EqualTo(1), "la scène n'a pas un seul " + typeof(T).Name);
             return trouves[0];
         }
-
-        static GameObject Racine(Scene scene, string nom) => scene.GetRootGameObjects().FirstOrDefault(o => o.name == nom);
 
         static int Collisions(Component cible) => cible.GetComponentsInChildren<Collider>(true).Length;
 
@@ -282,65 +256,69 @@ namespace Larsen.Tests
             });
         }
 
-        // Rouge d'abord : un pilier à chaque place des réglages du décor, posé sur le sol de la salle, dans sa boîte, hors du
-        // sol jouable et de ses bords, du côté opposé à la caméra de la scène.
-        [Test]
-        public void ChaquePilierEstHorsDuSolJouableLoinDeLaCamera()
+        // La boîte d'une place posée par le décor des salles : le gabarit de sa clé fois sa taille.
+        static Vector3 BoiteDe(DecorDesSalles decor, PlaceDuDecor place)
         {
-            var decor = ReglagesDuDecorTests.ReglagesLivres();
+            var gabarit = decor.GabaritDe(place.cle);
+            Assert.That(gabarit, Is.Not.Null, "la clé « " + place.cle + " » n'a pas de gabarit");
+            return new Vector3(gabarit.cote, gabarit.hauteur, gabarit.cote) * place.taille;
+        }
+
+        // Rouge d'abord : le décor de chaque salle, posé par le poseur de la scène avec un catalogue d'essai aux modèles non
+        // cubiques sous `decor:tertre`, `decor:feu-funeraire` et `decor:pilier-ampli`, habille chaque place du modèle de sa
+        // clé, dans sa boîte (le gabarit de la clé fois la taille de la place), posé au sol de sa place, sans collision.
+        [Test]
+        public void ChaquePlaceDuDecorPrendLeModeleDeSaCleDansSaBoite()
+        {
             DansLaScene(scene =>
             {
-                var salle = Unique<ControleDeLaSalle>(scene);
-                var (arene, centreDuSol, visee) = LireLArene(scene);
-                Habilleur(Catalogue(new[] { HabilleurStudio.CLE_PILIER }, aDetruire), aDetruire).AppliquerAuDecor();
-                var racine = Racine(scene, HabilleurStudio.NOM_DECOR);
-                Assert.That(racine, Is.Not.Null, "aucun pilier posé dans la scène de la salle");
-                Assert.That(racine.transform.childCount, Is.EqualTo(decor.placesDesPiliers.Length), "il n'y a pas un pilier par place");
-                Assert.That(racine.GetComponentsInChildren<Collider>(true), Is.Empty, "un pilier a une collision");
-
-                float sol = MarchandDeLaHalte.SolDe(salle);
-                var boite = new Vector3(decor.coteDUnPilier, decor.hauteurDUnPilier, decor.coteDUnPilier);
+                var poseur = Unique<PoseurDuDecor>(scene);
+                Assert.That(poseur.decor, Is.Not.Null, "le poseur de la scène n'a pas de décor : le test ne prouve rien");
+                poseur.catalogue = Catalogue(FormesDuDecor.CLES, aDetruire);
                 var fautes = new List<string>();
-                for (int i = 0; i < racine.transform.childCount; i++)
+                var clesVues = new HashSet<string>();
+                foreach (var decorDeLaSalle in poseur.decor.salles)
                 {
-                    var pilier = racine.transform.GetChild(i);
-                    var place = decor.placesDesPiliers[i];
-                    string qui = pilier.name;
-                    fautes.AddRange(FautesDeLaBoite(pilier, boite, new Vector3(place.x, sol, place.y), qui));
-                    Assert.That(HabilleurStudio.Bornes(pilier.gameObject, out var bornes), Is.True, qui + " n'a aucun rendu");
-                    fautes.AddRange(FautesDuPilier(bornes, arene, centreDuSol, visee, qui));
+                    Assert.That(poseur.Poser(decorDeLaSalle.salle), Is.True, "le décor de « " + decorDeLaSalle.salle + " » ne se pose pas");
+                    Assert.That(poseur.Poses, Is.Not.Empty, "aucune place posée pour « " + decorDeLaSalle.salle + " » : le test ne prouve rien");
+                    Assert.That(poseur.Racine.GetComponentsInChildren<Collider>(true), Is.Empty, "un décor de « " + decorDeLaSalle.salle + " » a une collision");
+                    for (int i = 0; i < poseur.Poses.Count; i++)
+                    {
+                        var pose = poseur.Poses[i];
+                        var place = poseur.Places[i];
+                        string qui = decorDeLaSalle.salle + ", " + pose.name;
+                        clesVues.Add(place.cle);
+                        fautes.AddRange(FautesDeLaBoite(pose, BoiteDe(poseur.decor, place), pose.position, qui));
+                        var support = pose.Find(HabilleurStudio.NOM_MODELE);
+                        if (support != null && !support.GetComponentsInChildren<Transform>().Any(t => t.name == MARQUE + place.cle)) fautes.Add(qui + " : il ne porte pas le modèle de sa clé");
+                        if (pose.Find(FormesDuDecor.NOM_FORME) != null) fautes.Add(qui + " : sa forme simple est posée sous le modèle");
+                    }
                 }
-                Assert.That(fautes, Is.Empty, "un pilier n'est pas à sa place :\n" + string.Join("\n", fautes));
-
-                // Le contrôle sait échouer : un pilier au milieu du sol, puis un pilier du côté de la caméra, hors des bords.
-                Assert.That(FautesDuPilier(new Bounds(centreDuSol + Vector3.up, Vector3.one), arene, centreDuSol, visee, "au milieu"), Is.Not.Empty, "un pilier sur le sol passe le contrôle");
-                var aPlat = visee;
-                aPlat.y = 0;
-                var derriere = centreDuSol - aPlat.normalized * (arene.size.magnitude + 5);
-                Assert.That(FautesDuPilier(new Bounds(derriere + Vector3.up, Vector3.one), arene, centreDuSol, visee, "côté caméra"), Is.Not.Empty, "un pilier du côté de la caméra passe le contrôle");
+                Assert.That(clesVues, Is.EquivalentTo(FormesDuDecor.CLES), "le décor livré ne pose pas chacune des clés : le test ne prouve rien");
+                Assert.That(fautes, Is.Empty, "le décor des salles n'habille pas ses places comme la règle le dit :\n" + string.Join("\n", fautes));
             });
         }
 
-        // Le rectangle (x, z) que couvrent le sol et ses bords lus dans la scène, le centre du sol et la visée de la caméra.
-        static (Rect arene, Vector3 centreDuSol, Vector3 visee) LireLArene(Scene scene)
+        // Les fautes de la forme simple d'une place : elle tient dans sa boîte à plat, en touche les côtés, monte à sa
+        // hauteur au-dessus du sol de la place, porte la matière de sa clé, et se voit.
+        static List<string> FautesDeLaForme(Transform pose, Vector3 boite, Material matiere, string qui)
         {
-            var sol = Racine(scene, "Sol");
-            var bords = Racine(scene, "Bords");
-            Assert.That(sol, Is.Not.Null, "la scène n'a pas de « Sol »");
-            Assert.That(bords, Is.Not.Null, "la scène n'a pas de « Bords »");
-            var rendusDesBords = bords.GetComponentsInChildren<Renderer>(true);
-            Assert.That(rendusDesBords, Is.Not.Empty, "les bords n'ont aucun rendu : le contrôle ne prouve rien");
-            var tout = sol.GetComponent<Renderer>().bounds;
-            foreach (var rendu in rendusDesBords) tout.Encapsulate(rendu.bounds);
-            var racineDeLaCamera = Racine(scene, "Caméra");
-            Assert.That(racineDeLaCamera, Is.Not.Null, "la scène n'a pas de « Caméra »");
-            var camera = racineDeLaCamera.GetComponent<Camera>();
-            Assert.That(camera, Is.Not.Null, "« Caméra » n'a pas de caméra");
-            return (new Rect(tout.min.x, tout.min.z, tout.size.x, tout.size.z), sol.GetComponent<Renderer>().bounds.center, camera.transform.forward);
+            var fautes = new List<string>();
+            var forme = pose.Find(FormesDuDecor.NOM_FORME);
+            if (forme == null) return new List<string> { qui + " : aucune forme simple posée" };
+            var rendu = forme.GetComponent<Renderer>();
+            if (rendu == null || !rendu.enabled) fautes.Add(qui + " : sa forme simple ne se voit pas");
+            else if (rendu.sharedMaterial != matiere) fautes.Add(qui + " : sa forme simple n'a pas la matière de sa clé");
+            var bornes = BornesDans(pose, forme.gameObject);
+            if (Mathf.Abs(bornes.size.x - boite.x) > TOLERANCE_M) fautes.Add(qui + " : sa forme simple a " + bornes.size.x + " m de côté au lieu de " + boite.x);
+            if (bornes.size.z > boite.z + TOLERANCE_M) fautes.Add(qui + " : sa forme simple dépasse sa boîte en profondeur");
+            if (Mathf.Abs(bornes.max.y - boite.y) > TOLERANCE_M) fautes.Add(qui + " : sa forme simple monte à " + bornes.max.y + " m au lieu de " + boite.y);
+            if (Mathf.Abs(bornes.center.x) > TOLERANCE_M || Mathf.Abs(bornes.center.z) > TOLERANCE_M) fautes.Add(qui + " : sa forme simple n'est pas au milieu de sa place");
+            return fautes;
         }
 
-        // Sans modèle au catalogue pour le décor, rien ne change : les portes et le mannequin gardent leur forme simple, et
-        // aucun pilier n'est posé.
+        // Sans modèle au catalogue pour le décor, les portes et le mannequin gardent leur forme simple, et chaque place du
+        // décor des salles montre la sienne, dans sa boîte, dans la matière de sa clé, sans collision.
         [Test]
         public void SansModeleLeDecorGardeSaFormeSimple()
         {
@@ -348,13 +326,30 @@ namespace Larsen.Tests
             {
                 var salle = Unique<ControleDeLaSalle>(scene);
                 var mannequin = Unique<Mannequin>(scene);
-                Habilleur(Catalogue(new[] { "objet:inconnu" }, aDetruire), aDetruire).AppliquerAuDecor();
+                var catalogue = Catalogue(new[] { "objet:inconnu" }, aDetruire);
+                Habilleur(catalogue, aDetruire).AppliquerAuDecor();
                 foreach (var cible in new Component[] { salle.porte, salle.secondePorte, mannequin })
                 {
                     Assert.That(cible.transform.Find(HabilleurStudio.NOM_MODELE), Is.Null, cible.name + " est habillé sans modèle au catalogue");
                     Assert.That(cible.GetComponent<Renderer>().enabled, Is.True, cible.name + " ne montre plus sa forme simple");
                 }
-                Assert.That(Racine(scene, HabilleurStudio.NOM_DECOR), Is.Null, "des piliers sont posés sans modèle au catalogue");
+
+                var poseur = Unique<PoseurDuDecor>(scene);
+                poseur.catalogue = catalogue;
+                var fautes = new List<string>();
+                foreach (var decorDeLaSalle in poseur.decor.salles)
+                {
+                    Assert.That(poseur.Poser(decorDeLaSalle.salle), Is.True, "le décor de « " + decorDeLaSalle.salle + " » ne se pose pas");
+                    Assert.That(poseur.Racine.GetComponentsInChildren<Collider>(true), Is.Empty, "une forme simple de « " + decorDeLaSalle.salle + " » a une collision");
+                    for (int i = 0; i < poseur.Poses.Count; i++)
+                    {
+                        var place = poseur.Places[i];
+                        string qui = decorDeLaSalle.salle + ", " + poseur.Poses[i].name;
+                        if (poseur.Poses[i].Find(HabilleurStudio.NOM_MODELE) != null) fautes.Add(qui + " : un modèle est posé sans modèle au catalogue");
+                        fautes.AddRange(FautesDeLaForme(poseur.Poses[i], BoiteDe(poseur.decor, place), poseur.decor.GabaritDe(place.cle).matiere, qui));
+                    }
+                }
+                Assert.That(fautes, Is.Empty, "le décor des salles ne garde pas ses formes simples :\n" + string.Join("\n", fautes));
             });
         }
     }
@@ -406,6 +401,37 @@ namespace Larsen.Tests
             Franchir(0);
             habilleur.AppliquerAuDecor();
             Assert.That(marchand.GetComponentsInChildren<Renderer>().Where(r => r.enabled).Select(r => r.name), Is.Empty, "la porte passée laisse le modèle de l'étal visible");
+        }
+
+        // Rouge d'abord : la porte habillée, nettoyée, garde son modèle allumé pendant qu'elle s'efface, mais son corps est
+        // ouvert à l'image du nettoyage : le héros qui la passe à mi-effacement sort de la salle.
+        [Test]
+        public void LaPorteHabilleeNettoyeeSEffaceEnMontrantSonModeleEtSeLaisseFranchir()
+        {
+            foreach (var cible in new[] { porte, secondePorte })
+                Assert.That(HabilleurStudio.HabillerPorte(cible, DecorDuStudioTests.ModeleDEssai("porte", aDetruire)), Is.Not.Null, "la porte n'est pas habillée : le test ne prouve rien");
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            Nettoyer();
+
+            var ouvertes = new[] { porte, secondePorte }.Where(p => p.Ouverte).ToList();
+            Assert.That(ouvertes, Is.Not.Empty, "aucune porte ne s'ouvre au nettoyage : le test ne prouve rien");
+            foreach (var ouverte in ouvertes)
+            {
+                Assert.That(ouverte.EnEffacement, Is.True, ouverte.name + " ne s'efface pas en un temps");
+                Assert.That(ouverte.GetComponent<Collider>().enabled, Is.False, ouverte.name + " arrête encore le héros à l'image du nettoyage");
+                var modele = ouverte.transform.Find(HabilleurStudio.NOM_MODELE);
+                Assert.That(modele, Is.Not.Null);
+                var rendus = modele.GetComponentsInChildren<Renderer>(true);
+                Assert.That(rendus, Is.Not.Empty);
+                Assert.That(rendus.Select(r => r.enabled), Is.All.True, "le modèle de " + ouverte.name + " s'éteint à l'image du nettoyage");
+            }
+
+            int indice = Choisir(run.Run.Portes, 0);
+            var choisie = indice == 0 ? porte : secondePorte;
+            int numero = run.NumeroDeLaSalle;
+            Assert.That(choisie.PartDeLEffacement, Is.LessThan(1), "la porte a fini de s'effacer avant que le héros la passe : le test ne prouve rien");
+            Franchir(indice);
+            Assert.That(run.NumeroDeLaSalle > numero || run.EnHalte, Is.True, "le héros qui passe la porte pendant son effacement ne sort pas de la salle");
         }
     }
 }

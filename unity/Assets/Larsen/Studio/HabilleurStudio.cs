@@ -62,9 +62,8 @@ namespace Larsen
         public const string CLE_ETAL = "decor:etal-marchand";
         public const string CLE_MANNEQUIN = "decor:mannequin";
         public const string CLE_PILIER = "decor:pilier-ampli";
-        public const string NOM_DECOR = "Décor du Studio";
-        // Les clés du décor que l'habilleur lit.
-        public static readonly string[] CLES_DU_DECOR = { CLE_PORTE, CLE_ETAL, CLE_MANNEQUIN, CLE_PILIER };
+        // Les clés du décor que le jeu lit : celles que l'habilleur pose, et celles du décor des salles (`FormesDuDecor`).
+        public static readonly string[] CLES_DU_DECOR = { CLE_PORTE, CLE_ETAL, CLE_MANNEQUIN, CLE_PILIER, FormesDuDecor.CLE_TERTRE, FormesDuDecor.CLE_FEU };
         public const string PHRASE_SANS_EMPLOI = "STUDIO : clé sans emploi ";
         public const string PHRASE_BANQUE_VIDE = "STUDIO : banque de sons vide, le coup reste muet : ";
 
@@ -85,7 +84,7 @@ namespace Larsen
         static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
 
         public CatalogueDesAssetsStudio catalogue;
-        [Tooltip("les tailles du socle et des piliers")]
+        [Tooltip("les tailles du socle")]
         public ReglagesDuDecor decor;
 
         readonly HashSet<int> habilles = new HashSet<int>();
@@ -105,7 +104,6 @@ namespace Larsen
         EcranDuTemps[] pauses;
         EcranDeMort[] morts;
         EcranDeFin[] fins;
-        GameObject piliers;
         bool sceneCherchee;
         ControleDuHeros herosSuivi;
         // La réserve des sources des sons de chaque famille, et ce qui est parti par elles.
@@ -216,7 +214,6 @@ namespace Larsen
             objetsMontres.Clear();
             plateauxHabilles.Clear();
             comptesDesEcrans.Clear();
-            piliers = null;
             sceneCherchee = false;
             DetacherHeros();
             AppliquerDansLaScene();
@@ -324,15 +321,14 @@ namespace Larsen
         }
 
         // Habille le décor de la scène des modèles du catalogue, chacun une fois : les deux portes de chaque salle
-        // (`decor:porte-arene`), le mannequin (`decor:mannequin`), le plateau de l'étal (`decor:etal-marchand`), rhabillé
-        // quand il change de taille, et les piliers (`decor:pilier-ampli`), posés aux places des réglages du décor. Sans
-        // modèle pour une clé, sa cible garde sa forme simple.
+        // (`decor:porte-arene`), le mannequin (`decor:mannequin`) et le plateau de l'étal (`decor:etal-marchand`), rhabillé
+        // quand il change de taille. Sans modèle pour une clé, sa cible garde sa forme simple. Les tertres, les feux et les
+        // pierres dressées sont posés par le décor des salles (`PoseurDuDecor`).
         public void AppliquerAuDecor()
         {
             if (catalogue == null || catalogue.objets == null || catalogue.objets.Count == 0) return;
             ChercherLaScene();
             var modeleDesPortes = catalogue.ModeleObjet(CLE_PORTE);
-            var modeleDuPilier = catalogue.ModeleObjet(CLE_PILIER);
             foreach (var salle in salles)
             {
                 if (salle == null)
@@ -340,13 +336,9 @@ namespace Larsen
                     sceneCherchee = false;
                     continue;
                 }
-                if (modeleDesPortes != null)
-                {
-                    foreach (var porte in new[] { salle.porte, salle.secondePorte })
-                        if (porte != null && habilles.Add(porte.GetInstanceID())) HabillerPorte(porte, modeleDesPortes);
-                }
-                if (modeleDuPilier != null && decor != null && piliers == null)
-                    piliers = PoserLesPiliers(salle.gameObject.scene, modeleDuPilier, decor, MarchandDeLaHalte.SolDe(salle));
+                if (modeleDesPortes == null) continue;
+                foreach (var porte in new[] { salle.porte, salle.secondePorte })
+                    if (porte != null && habilles.Add(porte.GetInstanceID())) HabillerPorte(porte, modeleDesPortes);
             }
 
             var modeleDuMannequin = catalogue.ModeleObjet(CLE_MANNEQUIN);
@@ -413,26 +405,6 @@ namespace Larsen
             var propre = plateau.GetComponent<Renderer>();
             if (propre != null) propre.enabled = false;
             return pose;
-        }
-
-        // Pose sous une racine (`Décor du Studio`), dans `scene`, un pilier à chaque place des réglages du décor : le modèle
-        // ramené dans une boîte de `coteDUnPilier` × `hauteurDUnPilier` × `coteDUnPilier`, posé au sol `sol`. Nulle sans
-        // place ni modèle.
-        public static GameObject PoserLesPiliers(Scene scene, GameObject modele, ReglagesDuDecor decor, float sol)
-        {
-            if (modele == null || decor == null || decor.placesDesPiliers == null || decor.placesDesPiliers.Length == 0) return null;
-            var racine = new GameObject(NOM_DECOR);
-            if (scene.IsValid() && scene.isLoaded) SceneManager.MoveGameObjectToScene(racine, scene);
-            var boite = new Vector3(decor.coteDUnPilier, decor.hauteurDUnPilier, decor.coteDUnPilier);
-            for (int i = 0; i < decor.placesDesPiliers.Length; i++)
-            {
-                var place = decor.placesDesPiliers[i];
-                var pilier = new GameObject("Pilier " + (i + 1)).transform;
-                pilier.SetParent(racine.transform, false);
-                pilier.position = new Vector3(place.x, sol, place.y);
-                Ramener(pilier, modele, boite, Vector3.zero);
-            }
-            return racine;
         }
 
         // La boîte du maillage de `cible` dans son propre repère, en mètres : sa taille, et le milieu de sa face du bas

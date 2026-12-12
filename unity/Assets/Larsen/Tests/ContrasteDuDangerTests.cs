@@ -68,10 +68,148 @@ namespace Larsen.Tests
             return new Color(lineaire.r * a + sol.r * (1 - a), lineaire.g * a + sol.g * (1 - a), lineaire.b * a + sol.b * (1 - a), 1);
         }
 
-        public static float Contraste(Material sol, Material danger, Eclairage e, float cosinus)
+        public static float Contraste(Material sol, Material danger, Eclairage e, float cosinus) => Contraste(sol, danger, e, cosinus, Color.black);
+
+        // Le contraste sur un sol qui reçoit en plus l'éclairement `ajout` (linéaire), celui des feux.
+        public static float Contraste(Material sol, Material danger, Eclairage e, float cosinus, Color ajout)
         {
             var eclaire = SolEclaire(sol, e, cosinus);
+            var albedo = sol.GetColor("_BaseColor").linear;
+            eclaire = new Color(eclaire.r + albedo.r * ajout.r, eclaire.g + albedo.g * ajout.g, eclaire.b + albedo.b * ajout.b, 1);
             return Rapport(Luminance(ZoneSurLeSol(danger, eclaire)), Luminance(eclaire));
+        }
+
+        // La lumière d'un feu posé : sa place, sa portée, son intensité.
+        public struct Feu
+        {
+            public Vector3 place;
+            public float portee;
+            public float intensite;
+        }
+
+        // L'éclairement que les feux de couleur `couleur` apportent en `point` d'un sol plat, normale vers le haut, en couleur
+        // linéaire, comme le pipeline universel le calcule pour une lumière ponctuelle : intensité ÷ d², fois la fenêtre de
+        // portée (1 − (d² ÷ r²)²)², bornée à [0, 1] avant le carré, fois le cosinus de l'angle au sol, borné à [0, 1].
+        public static Color EclairementDesFeux(IEnumerable<Feu> feux, Color couleur, Vector3 point)
+        {
+            float part = 0;
+            foreach (var feu in feux)
+            {
+                var vers = feu.place - point;
+                float d2 = Mathf.Max(vers.sqrMagnitude, 1e-4f);
+                float rapport = feu.portee > 0 ? d2 / (feu.portee * feu.portee) : float.PositiveInfinity;
+                float fenetre = Mathf.Clamp01(1 - rapport * rapport);
+                fenetre *= fenetre;
+                float cosinus = Mathf.Clamp01(vers.y / Mathf.Sqrt(d2));
+                part += feu.intensite * fenetre * cosinus / d2;
+            }
+            var lineaire = couleur.linear;
+            return new Color(lineaire.r * part, lineaire.g * part, lineaire.b * part, 1);
+        }
+
+        // Les ambiances d'une salle du décor : la halte, le boss à chaque teinte de section, ou la salle.
+        static List<(string nom, AmbianceEnScene ambiance, Color lumiere)> AmbiancesDe(ReglagesDeLAmbiance r, string salle)
+        {
+            if (salle == DecorDesSalles.HALTE) return new List<(string, AmbianceEnScene, Color)> { ("halte", r.halte, r.halte.couleurDeLaLumiere) };
+            if (salle == DecorDesSalles.BOSS)
+                return r.teintesDesSections.Select((t, i) => ("boss, teinte " + i, r.boss, t)).ToList();
+            return new List<(string, AmbianceEnScene, Color)> { ("salle", r.salle, r.salle.couleurDeLaLumiere) };
+        }
+
+        // Chaque cas jugé près des feux de la salle `salle` : pour chaque feu, au point du sol jouable `solJouable` le plus
+        // proche de lui, l'éclairement de tous les feux de la salle, de la lueur de son ambiance montée du plafond du
+        // battement, s'ajoute au sol éclairé au sommet du battement, dans chaque ambiance de la salle.
+        internal static List<(string ou, float contraste)> CasDesFeux(ReglagesDeLAmbiance r, string salle, IReadOnlyList<Feu> feux, Bounds solJouable, Material sol, Material danger, float cosinus)
+        {
+            var cas = new List<(string ou, float contraste)>();
+            float sommet = 1 + r.amplitudeMaximale;
+            foreach (var (nom, ambiance, lumiere) in AmbiancesDe(r, salle))
+            {
+                var lueur = new Color(ambiance.lueurDuDecor.r * sommet, ambiance.lueurDuDecor.g * sommet, ambiance.lueurDuDecor.b * sommet, 1);
+                for (int i = 0; i < feux.Count; i++)
+                {
+                    var point = new Vector3(Mathf.Clamp(feux[i].place.x, solJouable.min.x, solJouable.max.x), solJouable.max.y, Mathf.Clamp(feux[i].place.z, solJouable.min.z, solJouable.max.z));
+                    var ajout = EclairementDesFeux(feux, lueur, point);
+                    cas.Add((salle + ", " + nom + ", près du feu " + (i + 1) + " en " + point.ToString("F1") + ", au sommet",
+                        Contraste(sol, danger, EclairageDe(r, ambiance, lumiere, r.amplitudeMaximale), cosinus, ajout)));
+                }
+            }
+            return cas;
+        }
+
+        internal static List<string> FautesDesFeux(ReglagesDeLAmbiance r, IReadOnlyDictionary<string, List<Feu>> feuxParSalle, Bounds solJouable, Material sol, Material danger, float cosinus)
+        {
+            var cas = feuxParSalle.SelectMany(s => CasDesFeux(r, s.Key, s.Value, solJouable, sol, danger, cosinus)).ToList();
+            if (cas.Count == 0) return new List<string> { "aucun feu jugé : le contrôle ne prouve rien" };
+            return cas.Where(c => !(c.contraste >= r.contrasteMinimalDuDanger))
+                .Select(c => c.ou + " : contraste " + c.contraste.ToString("0.00") + " sous " + r.contrasteMinimalDuDanger).ToList();
+        }
+
+        // Les lumières des feux que le poseur de la première scène pose pour chaque salle de son décor, et les bornes du sol
+        // jouable. La scène est refermée sans rien garder ; une scène que l'éditeur tient ouverte n'est pas touchée.
+        internal static (Dictionary<string, List<Feu>> feux, Bounds sol) LireLesFeux()
+        {
+            var chemin = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).First();
+            if (SceneManager.GetSceneByPath(chemin).isLoaded) Assert.Inconclusive("la scène " + chemin + " est ouverte dans l'éditeur : le test y poserait le décor");
+            var scene = EditorSceneManager.OpenScene(chemin, OpenSceneMode.Additive);
+            try
+            {
+                var tout = scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Transform>(true)).ToList();
+                var poseurs = tout.Select(t => t.GetComponent<PoseurDuDecor>()).Where(p => p != null).ToList();
+                Assert.That(poseurs, Has.Count.EqualTo(1), "la scène n'a pas un poseur du décor");
+                var sols = tout.Where(t => t.name == NOM_DU_SOL).Select(t => t.GetComponent<Renderer>()).Where(rendu => rendu != null).ToList();
+                Assert.That(sols, Has.Count.EqualTo(1), "la scène n'a pas un sol rendu");
+                var poseur = poseurs[0];
+                var feux = new Dictionary<string, List<Feu>>();
+                foreach (var decor in poseur.decor.salles)
+                {
+                    Assert.That(poseur.Poser(decor.salle), Is.True, "le décor de « " + decor.salle + " » ne se pose pas");
+                    feux[decor.salle] = poseur.LumieresDesFeux.Select(l => new Feu { place = l.transform.position, portee = l.range, intensite = l.intensity }).ToList();
+                }
+                return (feux, sols[0].bounds);
+            }
+            finally
+            {
+                EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        // Près de chaque feu de chaque salle, au sommet du battement, la zone du danger tranche encore sur le sol que le feu
+        // éclaire.
+        [Test]
+        public void PresDeChaqueFeuLaZoneDuDangerTrancheSurLeSol()
+        {
+            var scene = LireLaScene();
+            var danger = LeDanger();
+            var r = ReglagesDeLAmbianceTests.ReglagesLivres();
+            var (feux, sol) = LireLesFeux();
+            Assert.That(feux.Values.Sum(f => f.Count), Is.GreaterThan(0), "aucun feu posé : le contrôle ne prouve rien");
+            Assert.That(feux[DecorDesSalles.DEPART], Is.Not.Empty, "le départ n'a pas de feu : le contrôle ne le juge pas");
+
+            var cas = feux.SelectMany(s => CasDesFeux(r, s.Key, s.Value, sol, scene.sol, danger, scene.cosinus)).ToList();
+            TestContext.WriteLine(string.Join("\n", cas.Select(c => c.ou + " : " + c.contraste.ToString("0.00"))));
+            var fautes = FautesDesFeux(r, feux, sol, scene.sol, danger, scene.cosinus);
+            Assert.That(fautes, Is.Empty, "un feu fait tomber le contraste du danger :\n" + string.Join("\n", fautes));
+
+            // Le feu éclaire le sol : près de lui, le contraste est plus dur à tenir que sans lui.
+            var sansFeu = Contraste(scene.sol, danger, EclairageDe(r, r.salle, r.salle.couleurDeLaLumiere, r.amplitudeMaximale), scene.cosinus);
+            var auDepart = cas.Where(c => c.ou.StartsWith(DecorDesSalles.DEPART + ",")).Select(c => c.contraste).ToList();
+            Assert.That(auDepart.Min(), Is.LessThan(sansFeu), "les feux du départ n'éclairent pas le sol : le contrôle ne les juge pas");
+        }
+
+        // Un feu forgé, trop fort, juste au-delà du bord du sol et près de lui, fait tomber le contraste : c'est vu.
+        [Test]
+        public void UnFeuForgeTropFortPresDuSolEstVu()
+        {
+            var scene = LireLaScene();
+            var danger = LeDanger();
+            var r = ReglagesDeLAmbianceTests.ReglagesLivres();
+            var (_, sol) = LireLesFeux();
+            var forge = new Feu { place = new Vector3(sol.max.x + 1, sol.max.y + 0.5f, sol.center.z), portee = 6, intensite = 30 };
+            var feux = new Dictionary<string, List<Feu>> { { "serie-1-salle-1", new List<Feu> { forge } } };
+            var fautes = FautesDesFeux(r, feux, sol, scene.sol, danger, scene.cosinus);
+            Assert.That(fautes, Has.Count.EqualTo(1), "un feu forgé trop fort près du sol n'est pas vu :\n" + string.Join("\n", fautes));
+            Assert.That(FautesDesFeux(r, new Dictionary<string, List<Feu>>(), sol, scene.sol, danger, scene.cosinus), Has.Some.Contains("aucun feu"), "un relevé sans feu passe");
         }
 
         // L'éclairage que l'ambiance applique à `lieu` (au boss, avec la teinte `section`), le battement valant `battement`.
