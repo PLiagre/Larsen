@@ -39,13 +39,18 @@ namespace Larsen
     //     places, puis le plus de feux, puis la première dans l'ordre de la donnée) en `SalleImposee`, et pose son décor
     //     tout de suite. La mesure échoue si la scène n'a pas de poseur, si aucun décor ou aucun feu n'est posé, ou si le
     //     décor n'est plus posé à la fin : ses lumières comptent dans ce que la caméra rend.
+    //   - La neige est vérifiée avant la chauffe : la scène porte une seule `NeigeQuiTombe`, que son réveil a appliquée et
+    //     préchauffée, aux flocons vivants. La mesure ne commence pas (code 2) sans neige, avec plusieurs, sans flocons ou
+    //     sans flocon vivant, et elle échoue si la neige a disparu ou n'a plus de flocon vivant à la fin : ses particules
+    //     comptent dans ce que la caméra rend.
     //   - Après la chauffe, la durée de chaque image est relevée pendant la mesure ; le jugement (`Juger`) veut qu'au
     //     moins `partDesImagesTenues` des images durent au plus 1 / `imagesParSecondeAuMoins` seconde, sur les
     //     réglages de l'affichage livrés ou sur ceux de `-larsenAffichage`.
-    // Le relevé dit le nombre de corps, le décor posé, la durée, les images, la part tenue, les gestes que le héros et les
-    // ennemis ont joués et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est pas ou si la mesure ne prouve
-    // rien (un ennemi ou le héros hors du champ, un décor ou un feu absent, l'horloge audio arrêtée, le héros ou un
-    // ennemi sans squelette, le héros ou les ennemis qui n'ont pas joué au moins `GESTES_DISTINCTS_MIN` gestes
+    // Le relevé dit le nombre de corps, le décor posé (ses décors, ses feux et le nom de sa salle), les flocons vivants au
+    // début et à la fin, la durée, les images, la part tenue, les gestes que le héros et les ennemis ont joués et le
+    // verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est pas ou si la mesure ne prouve rien (un ennemi ou le
+    // héros hors du champ, un décor ou un feu absent, une neige disparue ou sans flocon vivant, l'horloge audio arrêtée, le
+    // héros ou un ennemi sans squelette, le héros ou les ennemis qui n'ont pas joué au moins `GESTES_DISTINCTS_MIN` gestes
     // différents), 2 si elle n'a pas pu commencer.
     [InitializeOnLoad]
     public static class MesureDeLaCadence
@@ -278,12 +283,23 @@ namespace Larsen
         static PoseurDuDecor poseurDuDecor;
         static string salleDuDecor;
         static int decorsPoses, feuxPoses;
+        // La neige de la scène et ses flocons vivants au début et à la fin de la mesure.
+        static NeigeQuiTombe neige;
+        static int floconsAuDebut, floconsALaFin;
+
+        // Une mesure qui ne peut pas commencer : elle sort avec `CODE_REFUS`, non avec l'échec d'une mesure commencée.
+        sealed class RefusDeLaMesure : InvalidOperationException
+        {
+            public RefusDeLaMesure(string message) : base(message) { }
+        }
 
         static void Remettre()
         {
             poseurDuDecor = null;
             salleDuDecor = null;
             decorsPoses = feuxPoses = 0;
+            neige = null;
+            floconsAuDebut = floconsALaFin = 0;
             heros = null;
             morceau = null;
             salle = null;
@@ -488,6 +504,21 @@ namespace Larsen
             poseurDuDecor != null && poseurDuDecor.SalleEnCours == salleDuDecor
             && poseurDuDecor.Poses.Count == decorsPoses && poseurDuDecor.LumieresDesFeux.Count == feuxPoses;
 
+        // Prend la neige de la scène : une seule, déjà appliquée par son réveil, aux flocons vivants. Sinon la mesure ne
+        // commence pas : sans neige à l'écran, elle ne compterait pas ce que la caméra rend.
+        static void PrendreLaNeige()
+        {
+            var neiges = UnityEngine.Object.FindObjectsByType<NeigeQuiTombe>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            if (neiges.Length != 1) throw new RefusDeLaMesure("la scène porte " + neiges.Length + " neige(s) au lieu d'une seule : la mesure ne prouve rien");
+            neige = neiges[0];
+            if (neige.Systeme == null) throw new RefusDeLaMesure("la neige de la scène n'a pas de flocons, elle n'est pas appliquée : la mesure ne prouve rien");
+            floconsAuDebut = neige.Systeme.particleCount;
+            if (floconsAuDebut == 0) throw new RefusDeLaMesure("la neige de la scène n'a aucun flocon vivant au début : la mesure ne prouve rien");
+        }
+
+        // La neige est toujours là, et ses flocons sont encore vivants.
+        static bool NeigeToujoursLa() => neige != null && neige.Systeme != null && neige.Systeme.particleCount > 0;
+
         // Vrai si l'enveloppe des rendus du corps du héros est tout entière hors du champ de la caméra du jeu.
         static bool HerosHorsDuChamp()
         {
@@ -548,6 +579,12 @@ namespace Larsen
                 }
                 Image();
             }
+            catch (RefusDeLaMesure e)
+            {
+                Debug.LogError("CADENCE : la mesure ne commence pas : " + e.Message);
+                Ecrire(new List<string> { "verdict : la mesure ne commence pas, " + e.Message });
+                Terminer(CODE_REFUS);
+            }
             catch (Exception e)
             {
                 Debug.LogError("CADENCE : la mesure a échoué : " + e);
@@ -570,6 +607,7 @@ namespace Larsen
             // Le héros de la scène est l'un des corps : les ennemis sont les autres.
             PreparerLeHeros();
             PoserLeDecor();
+            PrendreLaNeige();
             PoserLesEnnemis(SessionState.GetInt(Corps, 0) - 1);
             debutDeLaChauffe = Time.realtimeSinceStartupAsDouble;
             Debug.Log("CADENCE : " + ennemisPoses.Count + " ennemis posés sur leurs corps à squelette (" + string.Join(", ", ennemisPoses.Select(e => e.reglages.type)) + ") et le héros sur son squelette, la chauffe commence");
@@ -626,6 +664,9 @@ namespace Larsen
                 jugement.fautes.Add("le héros est sorti du champ de la caméra à l'image " + imageDeLaSortie + " du relevé : la mesure ne prouve rien");
             if (!DecorToujoursPose())
                 jugement.fautes.Add("le décor de la salle « " + salleDuDecor + " » n'est plus posé à la fin de la mesure : elle ne prouve rien");
+            floconsALaFin = neige != null && neige.Systeme != null ? neige.Systeme.particleCount : 0;
+            if (!NeigeToujoursLa())
+                jugement.fautes.Add("la neige n'est plus là ou n'a plus de flocon vivant à la fin de la mesure : elle ne prouve rien");
             int ennemis = SessionState.GetInt(Ennemis, 0);
             double plusLongue = durees.Count > 0 ? durees.Max() : 0;
             var joues = gestesVus.Where(g => g != AnimationDuHeros.REPOS).OrderBy(g => g, StringComparer.Ordinal).ToList();
@@ -635,6 +676,7 @@ namespace Larsen
             {
                 "corps : " + (ennemisPoses.Count + 1) + " corps à contours, " + ennemisPoses.Count + " ennemis sur leurs corps à squelette (" + string.Join(", ", parType) + ") et le héros sur son squelette (" + ennemis + " ennemis en vie ensemble au plus dans une salle de la run, et le héros)",
                 "décor : " + decorsPoses + " décors et " + feuxPoses + " feux posés, ceux de la salle « " + salleDuDecor + " », la plus chargée",
+                "neige : " + floconsAuDebut + " flocons vivants au début, " + floconsALaFin + " à la fin",
                 "gestes du héros : " + joues.Count + " gestes distincts joués (" + string.Join(", ", joues) + "), " + pressionsAcceptees + " pressions acceptées sur " + pressionsTentees + " tentées, une par temps du morceau",
                 "gestes des ennemis : " + jouesParLesEnnemis.Count + " gestes distincts joués (" + string.Join(", ", jouesParLesEnnemis) + "), " + ennemisReposes + " ennemis reposés après leur chute, " + ennemisRamenes + " ramenés à leur place après une glissade",
                 "durée : " + Secondes(duree) + " de mesure, après " + Secondes(CHAUFFE_S) + " de chauffe, sans synchronisation verticale ni plafond, en " + Capture.LARGEUR + " × " + Capture.HAUTEUR,

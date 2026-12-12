@@ -3575,6 +3575,12 @@ corps à squelette que la run peut en mettre à l'écran :
   première de la donnée ; aujourd'hui le boss) et la pose tout de suite, ses
   feux et leurs lumières compris (« Le décor des salles »). La mesure échoue sans
   poseur, sans décor ou sans feu posé, ou si ce décor n'est plus posé à la fin.
+- **La neige tombe.** Avant la chauffe, la scène porte une seule neige
+  (`NeigeQuiTombe`), appliquée (elle l'est au réveil de la scène en jeu), dont
+  les flocons sont vivants. Sans neige, avec deux, sans flocons ou sans flocon
+  vivant, la mesure ne commence pas (2). À la fin du relevé, la neige est
+  toujours là et ses flocons sont encore vivants, sinon la mesure échoue : ses
+  particules comptent dans ce que la caméra rend.
 - **Le jugement.** Après 2 s de chauffe, la durée de chaque image est relevée
   pendant 10 s. Au moins `partDesImagesTenues` des images doivent durer au plus
   1 / `imagesParSecondeAuMoins` seconde. Un échantillon vide échoue, comme une
@@ -3584,7 +3590,7 @@ corps à squelette que la run peut en mettre à l'écran :
   joué au moins deux gestes différents (le repos ne compte pas), ou une salle
   qui se lance.
 - **Le relevé** dit le nombre de corps, le décor posé (ses décors, ses feux et
-  le nom de sa salle), la durée, les images, la part tenue, les gestes que le héros a joués (leurs noms, les pressions acceptées), les corps et
+  le nom de sa salle), la neige (ses flocons vivants au début et à la fin), la durée, les images, la part tenue, les gestes que le héros a joués (leurs noms, les pressions acceptées), les corps et
   les gestes des ennemis, le seuil et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est
   pas, 2 si elle n'a pas pu commencer. `-larsenAffichage <chemin d'un asset>`
   la fait juger sur d'autres réglages de l'affichage : avec un seuil de
@@ -3592,7 +3598,9 @@ corps à squelette que la run peut en mettre à l'écran :
 
 La mesure est prise dans l'éditeur, qui coûte plus que le jeu construit : un
 seuil tenu dans l'éditeur l'est dans le build. C'est à revoir sur le Deck,
-l'affichage de performance ouvert.
+l'affichage de performance ouvert. Aujourd'hui, sur le PC, avec le décor du boss
+(dix décors et deux feux) et 480 flocons : de 208 à 221 images par seconde en
+moyenne selon la mesure, la plus longue sous 15 ms, toutes sous 1/60 s.
 
 ### Ses preuves
 
@@ -5890,8 +5898,13 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
 - **C'est ce contraste qui borne la clarté de la neige** : le sol éclairé garde une
   luminance relative d'environ 0,13 au plus, au sommet de chaque ambiance. Une neige
   blanche serait refusée.
-- Aujourd'hui, le rapport va de 3,33 (le boss au final, au sommet) à 6,86 (le boss
-  au pont, au creux).
+- Aujourd'hui, le rapport va de 4,86 (la salle, au sommet) à 6,86 (le boss au pont,
+  au creux).
+- **Au boss, le refrain et le final ne sont pas plus clairs que le couplet** : le
+  refrain, (0,22 ; 0,55 ; 0,8), est un bleu de glace et non plus un cyan, que la neige
+  éclairée faisait virer à la famille du danger ; le final, (0,56 ; 0,58 ; 0,66), est
+  un argent froid. Plus claires, elles éclairaient le sol au point que le héros ne
+  s'en détachait plus sur l'image (« Les corps se détachent du sol »).
 - **Près de chaque feu, au sommet du battement, le contraste tient encore**
   `contrasteMinimalDuDanger` : au point du sol jouable le plus proche de chaque feu
   de chaque salle, le sol reçoit en plus la lumière de tous les feux de la salle,
@@ -5899,6 +5912,57 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   teinte de section). La lumière d'un feu se compte comme le pipeline la rend :
   intensité ÷ d², fois la fenêtre de sa portée (1 − (d² ÷ r²)²)², fois le cosinus
   de son angle au sol.
+- **Les corps se détachent du sol** : sur l'image rendue, le héros et chaque ennemi
+  ont avec le sol qui les entoure un rapport de contraste d'au moins
+  `contrasteMinimalDesCorps`, mesuré comme celui d'une zone, par
+  `LisibiliteDuLieu` (`unity/Assets/Larsen/Editor/`) : la luminance moyenne de
+  l'intérieur du corps contre celle d'un anneau de sol autour de lui.
+
+#### La mesure sur l'image
+
+La lisibilité se mesure aussi sur l'image que le joueur voit, décor par décor : les
+douze salles de la run, le départ, la halte et le boss, chacun au sommet du
+battement, neige et feux compris.
+
+- **Ce qui est posé** : le décor de la salle, le héros sur son squelette, et un
+  ennemi de chaque type que les douze fichiers de la run font entrer (aujourd'hui
+  `contact`, `lourd` et `tireur`), chacun à mi-annonce de son coup avec sa zone,
+  autour du héros, sur le sol et dans l'image (`CiblesDuLieu`).
+- **La prise de vue** (`LisibiliteDuLieu.Photographier`) rend la photo telle que le
+  joueur la voit (en 1600 × 900, sRGB), puis la scène en masques : un aplat sans
+  lumière par chose (le sol, le décor, chaque cible), et les cibles seules. La neige,
+  les traînées et les particules sont éteintes le temps des masques ; tout est rendu
+  tel quel après. Les toiles d'interface ne sont pas dans l'image mesurée.
+- **Le contraste** d'une cible est la luminance moyenne de son intérieur (ses pixels à
+  plus d'1 pixel de son bord) contre celle de l'anneau de sol qui l'entoure (le sol à
+  plus de 3 pixels de tout ce qui n'est pas du sol, et à au plus 9 pixels de la
+  cible). Une cible sans pixel, ou sans sol autour d'elle, n'a pas de contraste (-1).
+- **La règle**, pour chaque décor :
+  - chaque zone a des pixels dans l'image, et un contraste d'au moins
+    `contrasteMinimalDuDanger` (3) ;
+  - le héros et chaque ennemi ont un contraste d'au moins `contrasteMinimalDesCorps`
+    (2) ;
+  - aucun pixel de décor ne recouvre la silhouette d'une cible, le héros posé au centre
+    et aux quatre coins du sol ;
+  - aucun pixel de la photo, à plus de 3 pixels d'une zone, n'est de la famille du
+    danger (la neige, les feux, le décor, la lumière sur la neige).
+- **Où se juge quoi** : au centre du sol, tout. Aux quatre coins, où la caméra voit peu
+  de sol et où le héros se tient sur le muret, un type d'ennemi à la fois, sa zone
+  pouvant couvrir le héros et déborder d'un mètre sur les bords : le recouvrement et la
+  famille du danger seulement.
+- **L'ambiance** est figée au plafond du battement (`amplitudeMaximale`) sur le lieu du
+  décor (`AmbianceDeLArene.Figer`), et au boss sous chacune de ses quatre teintes.
+- **Aujourd'hui**, au centre, sous la caméra du jeu : les zones vont de 4,21 (le boss
+  au couplet) à 5,25 (la halte), et les corps de 2,27 (le héros, au boss au couplet) à
+  2,86 (le héros, à la halte). Le héros d'essai, un bleu-gris de luminance 0,23, est le
+  corps le plus proche du minimum ; les ennemis d'essai, gris clair, tiennent au-dessus
+  de 3,4. Aucun pixel de décor sur une cible, aucun pixel de la famille hors des zones.
+- **La capture du lieu** mesure de la même façon chacune de ses quatorze photos, sous la
+  vraie ambiance du jeu au premier temps d'une mesure : les zones y vont de 4,82 (les
+  salles) à 5,24 (le boss), les corps d'environ 2,5 (le héros, dans une salle) à 2,7
+  (le héros, au boss), à quelques centièmes près d'un passage à l'autre.
+- La mesure dans l'éditeur éteint les autres scènes ouvertes : celle du lanceur des
+  tests porte sa propre lumière, qui n'est pas celle du jeu.
 
 ### Ce que l'ambiance ne change pas
 
@@ -5985,15 +6049,16 @@ manette en main.
 | couleur de l'éclairage ambiant du boss | `boss.couleurAmbiante` | (0,03 ; 0,04 ; 0,09) |
 | lueur du décor du boss | `boss.lueurDuDecor` | (0,42 ; 0,13 ; 0,06) |
 | teinte de la lumière au couplet | `teintesDesSections[0]` | (0,4 ; 0,55 ; 0,95) |
-| teinte de la lumière au refrain | `teintesDesSections[1]` | (0,3 ; 0,85 ; 1) |
+| teinte de la lumière au refrain | `teintesDesSections[1]` | (0,22 ; 0,55 ; 0,8) |
 | teinte de la lumière au pont | `teintesDesSections[2]` | (0,55 ; 0,45 ; 0,9) |
-| teinte de la lumière au final | `teintesDesSections[3]` | (0,8 ; 0,88 ; 1) |
+| teinte de la lumière au final | `teintesDesSections[3]` | (0,56 ; 0,58 ; 0,66) |
 | durée du fondu | `dureeDuFondu` | 0,8 s |
 | amplitude du battement | `amplitudeDuBattement` | 0,35 |
 | durée du battement | `dureeDuBattement` | 0,45 temps |
 | accent du premier temps de la mesure | `accentDeLaMesure` | 0,5 |
 | amplitude maximale | `amplitudeMaximale` | 0,6 |
 | contraste minimal du danger | `contrasteMinimalDuDanger` | 3 |
+| contraste minimal des corps | `contrasteMinimalDesCorps` | 2 |
 
 ### L'ambiance des Orgues
 
@@ -6017,7 +6082,7 @@ lieux en scène »).
 - **Le battement, le fondu, le plafond et le contraste minimal sont ceux de l'arène** :
   `dureeDuFondu` 0,8 s, `amplitudeDuBattement` 0,35, `dureeDuBattement` 0,45 temps,
   `accentDeLaMesure` 0,5, `amplitudeMaximale` 0,6 (l'amplitude accentuée, 0,525, reste
-  sous le plafond) et `contrasteMinimalDuDanger` 3.
+  sous le plafond), `contrasteMinimalDuDanger` 3 et `contrasteMinimalDesCorps` 2.
 - **Le contraste du danger**, sur la neige et la lumière de l'arène, va de 3,52 (le boss
   à la teinte du final, au sommet) à 6,12 (le boss à la teinte du pont, au creux) : tous
   les cas tiennent au-dessus du minimum de 3.
@@ -6048,6 +6113,7 @@ lieux en scène »).
 | accent du premier temps de la mesure | `accentDeLaMesure` | 0,5 |
 | amplitude maximale | `amplitudeMaximale` | 0,6 |
 | contraste minimal du danger | `contrasteMinimalDuDanger` | 3 |
+| contraste minimal des corps | `contrasteMinimalDesCorps` | 2 |
 
 ### Ses preuves
 
@@ -6094,7 +6160,32 @@ lieux en scène »).
     creux et au sommet, tous les cas étant jugés ; une ambiance forgée trop proche du
     danger est refusée ; le tableau « L'ambiance des Orgues » est égal à l'asset, une
     ligne par valeur, et il n'est pas celui de l'arène. `CouleurDuDangerTests`
-    parcourt aussi l'ambiance des Orgues.
+    parcourt aussi l'ambiance des Orgues ;
+  - `LisibiliteDuLieuTests` (« La mesure sur l'image ») : sur des images forgées, le
+    rapport est celui de WCAG, chaque code d'un masque se relit, le contraste d'une
+    zone et d'un corps forgés est celui qu'on calcule à la main, une zone sans pixel
+    n'a pas de contraste (-1) et sa faute la nomme, un corps terne, un décor sur une
+    silhouette et un pixel vert hors des zones sont vus, un échantillon vide ou sans
+    un décor attendu échoue. Sur la première scène, chaque décor de la donnée tient la
+    règle, au centre et aux quatre coins ; rouge d'abord, un tertre forgé haut devant
+    le héros, un feu forgé vert et une neige forgée opaque sont vus, chacun par sa
+    faute ;
+  - `AmbianceDeLAreneTests` : figée, l'ambiance est au repos du lieu et de la teinte
+    imposés, au battement imposé borné à 0 et au plafond ; libérée, elle suit le jeu ;
+  - `ReglagesDeLAmbianceTests` : `contrasteMinimalDesCorps` à 1, à 0 ou sans nombre est
+    refusé, le champ nommé.
+- La capture `-larsenScenario lieu` : quatorze photos, `a-serie-1-salle-1` à
+  `l-serie-3-salle-4` (chaque fichier de la run chargé par la salle), `m-halte` (la run
+  menée jusqu'à sa halte, l'étal, son feu et la veilleuse là) et `n-boss` (le boss
+  engagé, ses zones visibles lues comme des zones du danger). Chacune montre de trois
+  quarts la moitié nord-est du sol et le décor au-delà, le héros et un ennemi de chaque
+  type à mi-annonce avec sa zone, au premier temps d'une mesure, le fondu fini. Chacune
+  mesure sa vue (« La mesure sur l'image ») et échoue sur la moindre faute ; elle
+  échoue aussi si le décor ou l'ambiance n'est pas celle du lieu, ou si le battement
+  n'est pas au sommet. Chacune écrit sa ligne dans `lieu--lisibilite.txt`, dans le
+  dossier des captures : le décor, la zone et le corps au plus faible contraste, leur
+  luminance et celle de leur sol, les pixels comptés. C'est la planche que le
+  propriétaire lit avec les photos.
 - La capture `-larsenScenario ambiance` : six photos, `1-salle-creux`,
   `2-salle-sommet`, `3-halte`, `4-boss-couplet`, `5-boss-refrain` et `6-champ-et-neige`,
   avec un témoin de la zone du danger posé dans chacune. Chacune échoue si l'ambiance
@@ -10314,6 +10405,16 @@ rien ajouter au jeu. Le décor est lu dans
   au centre, sur une grille de 0,5 m). D'où les pierres et les feux au nord et à
   l'est, et seulement des tertres bas au sud et à l'ouest, loin des bords, du
   côté de la caméra.
+- **Le décor se mesure sur l'image** (« La mesure sur l'image », dans « La
+  lisibilité du danger ») : dans chaque salle, à la halte et au boss, aucun pixel
+  de décor ne recouvre le héros, un ennemi ou une zone, et aucune couleur du
+  décor, de ses feux, de la neige ou de la lumière sur la neige n'est de la
+  famille du danger. Aucune place n'a eu à bouger : le décor livré tient la règle.
+- **La traversée.** La run jouée par ses portes, de la première salle au pied de
+  la porte du boss, pose dans chaque salle le décor de son fichier, ses places
+  dans l'ordre de la donnée ; chaque passage tient ses temps, la veilleuse ne se
+  voit qu'aux haltes, et le répit de `tempsAvantLePremierCoup` temps tient dans
+  chaque salle, le héros immobile à la place où le jeu le ramène après une porte.
 - **Le plafond.** Une salle pose au plus `decorsParSalleAuPlus` décors et
   `feuxParSalleAuPlus` feux ; les suivants ne se posent pas. Le plafond des feux
   ne dépasse jamais les lumières qu'un objet reçoit dans le pipeline de rendu
@@ -10414,6 +10515,20 @@ ce tableau égal à l'asset.
     hors du sol et de ses bords, rien entre la caméra et un point du sol
     jouable où que soit le héros. Un tertre forgé sur le sol, puis un tertre
     forgé haut devant la caméra, sont vus.
+- `TraverseeDuLieuTests`, sur la scène d'essai de la run : la run part du cercle
+  et va, par ses portes, jusqu'au pied de la porte du boss sans la passer. Dans
+  chaque salle, le décor posé est celui du fichier chargé, ses places dans l'ordre
+  de la donnée ; le héros, immobile à la place de départ de la première scène du
+  build (là où le jeu le ramène après une porte), n'est pas touché avant
+  `tempsAvantLePremierCoup` temps après l'ouverture, puis la salle est nettoyée ;
+  la veilleuse ne s'y voit pas. Elle se voit à chaque halte. Chaque passage, relevé
+  image par image, est jugé par le juge de `PassageDUnePorteTests` sur
+  `tempsDeFermeture` et `tempsDOuverture`. Les salles traversées sont autant que la
+  run en compte, les haltes autant que le plan. Rouge d'abord : une traversée vide,
+  un poseur à qui l'on impose une autre salle, et chaque faute posée dans une copie
+  de la traversée jouée sont vus.
+- `LisibiliteDuLieuTests` et la capture `-larsenScenario lieu` : le décor de chaque
+  salle, de la halte et du boss, mesuré sur l'image (« La lisibilité du danger »).
 - `ReglagesDuDecorTests` : chacun des deux tableaux (« Les réglages du décor »
   et « Le décor des salles », ce dernier avec le côté et la hauteur de chaque
   gabarit) est égal à son asset, et une valeur fausse ou sans nombre, une ligne
@@ -10421,7 +10536,12 @@ ce tableau égal à l'asset.
   une lumière à 0 est vu.
 - `CouleurDuDangerTests` : le socle de chaque rareté et les matières des
   modèles d'objets, d'armes et de décor du catalogue livré ne prennent jamais
-  la couleur du danger ; un socle de la couleur du danger est vu.
+  la couleur du danger ; un socle de la couleur du danger est vu. Le parcours
+  du décor compte les salles posées et échoue s'il en a lu moins qu'il n'y en a
+  d'attendues (les fichiers de la run, le départ, la halte et le boss), la
+  salle manquante nommée ; un parcours privé d'une salle, ou vide, échoue. Il
+  lit aussi la neige posée de la même scène : la matière du rendu de ses
+  flocons et leur couleur de départ.
 - La capture `-larsenScenario studio-butin`, regardée à l'œil :
   - « a-seuil » : le gilet de cuir brut sur le seuil, devant les portes, sur
     son socle gris de commun ;

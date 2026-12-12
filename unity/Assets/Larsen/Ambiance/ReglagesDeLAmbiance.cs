@@ -55,6 +55,8 @@ namespace Larsen
         [Header("Le danger")]
         [Tooltip("rapport de luminance relative (à la manière de WCAG, (L1 + 0,05) / (L2 + 0,05)) : le contraste minimal entre la zone du danger et le sol éclairé, au-dessus de 1")]
         public float contrasteMinimalDuDanger;
+        [Tooltip("rapport de luminance relative, mesuré sur l'image rendue : le contraste minimal entre le héros ou un ennemi et le sol qui l'entoure, au-dessus de 1")]
+        public float contrasteMinimalDesCorps;
 
         // Une couleur d'alpha 0 n'est pas réglée ; une valeur qui n'est pas un nombre non plus.
         static bool NonReglee(Color c) => !(c.a > 0);
@@ -93,6 +95,7 @@ namespace Larsen
                 fautes.Add("l'amplitude accentuée (amplitudeDuBattement × (1 + accentDeLaMesure) = " + amplitudeDuBattement * (1 + accentDeLaMesure)
                     + ") dépasse amplitudeMaximale (" + amplitudeMaximale + ")");
             if (!(contrasteMinimalDuDanger > 1)) fautes.Add("contrasteMinimalDuDanger (" + contrasteMinimalDuDanger + ") doit être au-dessus de 1 : un rapport de luminance");
+            if (!(contrasteMinimalDesCorps > 1)) fautes.Add("contrasteMinimalDesCorps (" + contrasteMinimalDesCorps + ") doit être au-dessus de 1 : un rapport de luminance");
             return fautes;
         }
     }

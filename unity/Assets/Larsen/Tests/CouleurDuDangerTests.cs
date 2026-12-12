@@ -18,7 +18,9 @@ namespace Larsen.Tests
     // jauge de vie, compteur du combo, panneau des commandes et repères au bord fabriqués, mots compris), hors la matière du danger
     // elle-même, et une palette qui en contient une est une faute. Il parcourt aussi les réglages du boss (les trois couleurs
     // de sa barre) ; la barre du boss fabriquée, pleine puis entamée, est jugée par la même fonction dans
-    // `PlaceDeLaBarreDuBossTests`, où un boss est engagé.
+    // `PlaceDeLaBarreDuBossTests`, où un boss est engagé. Le parcours du décor pose chaque salle attendue sur la première
+    // scène, en compte les salles posées et échoue s'il en a lu moins ; il lit aussi la neige posée de cette scène, et le
+    // voile du passage fabriqué est jugé à part, sur la couleur de ses graphiques.
     // La famille se dérive de la matière du danger, un vert spectral : la braise et le rouge n'en sont pas, et restent permis
     // hors des attaques. L'auto-test prouve que le contrôle sait échouer : une palette où un effet du joueur est vert est
     // refusée, une palette froide et une palette de braise passent. Chaque couleur forgée pour être vue fautive est tirée de
@@ -29,16 +31,6 @@ namespace Larsen.Tests
         const string DOSSIER_DU_JEU = "Assets/Larsen";
         const string MOT_CLE_D_EMISSION = "_EMISSION";
         const int COULEURS_MIN = 10;
-
-        // Une couleur se lit comme le danger quand sa teinte est voisine de la sienne ET qu'elle est assez vive pour se
-        // voir : un gris, un blanc, un vert-de-gris pâle ou un vert presque noir ne se lisent pas comme une menace, même près
-        // de la teinte.
-        // Environ 29° de part et d'autre de la teinte du danger.
-        const float ECART_DE_TEINTE = 0.08f;
-        // En dessous, la couleur est trop pâle pour porter une teinte.
-        const float SATURATION_MIN = 0.45f;
-        // En dessous, la couleur est trop sombre pour se lire.
-        const float VALEUR_MIN = 0.25f;
 
         static readonly string[] CHEMINS_DES_REGLAGES =
         {
@@ -56,17 +48,9 @@ namespace Larsen.Tests
             NeigeQuiTombeTests.CHEMIN_DES_REGLAGES,
         };
 
-        // Vrai quand `couleur` se lit comme `danger` : teinte voisine (distance circulaire), assez saturée, assez claire.
-        // Une couleur d'alpha nul ne se voit pas.
-        public static bool DansLaFamilleDuDanger(Color couleur, Color danger)
-        {
-            if (couleur.a <= 0) return false;
-            Color.RGBToHSV(couleur, out float teinte, out float saturation, out float valeur);
-            Color.RGBToHSV(danger, out float teinteDuDanger, out _, out _);
-            float ecart = Mathf.Abs(teinte - teinteDuDanger);
-            ecart = Mathf.Min(ecart, 1 - ecart);
-            return ecart <= ECART_DE_TEINTE && saturation >= SATURATION_MIN && valeur >= VALEUR_MIN;
-        }
+        // Vrai quand `couleur` se lit comme `danger` : la famille est celle de la mesure sur l'image
+        // (`LisibiliteDuLieu.DansLaFamilleDuDanger`), pour que l'écran et l'image soient jugés par les mêmes seuils.
+        public static bool DansLaFamilleDuDanger(Color couleur, Color danger) => LisibiliteDuLieu.DansLaFamilleDuDanger(couleur, danger);
 
         // Une faute par couleur de la famille du danger, avec son origine et sa valeur ; une seule faute si rien n'a
         // été lu, car un parcours vide ne prouve rien.
@@ -576,10 +560,41 @@ namespace Larsen.Tests
             Assert.That(Fautes(duDanger, CouleurDuDanger()), Has.Count.EqualTo(1), "un socle de la couleur du danger n'est pas vu");
         }
 
+        // Les fautes d'un parcours des salles du décor : une faute par salle attendue qui n'a pas été posée, avec son nom et le
+        // compte des salles posées ; une seule faute si aucune n'a été posée, car un parcours vide ne prouve rien.
+        public static List<string> FautesDuParcoursDesSalles(IEnumerable<string> lues, IEnumerable<string> attendues)
+        {
+            var posees = new HashSet<string>(lues ?? Enumerable.Empty<string>());
+            var voulues = (attendues ?? Enumerable.Empty<string>()).Distinct().ToList();
+            if (posees.Count == 0) return new List<string> { "aucune salle posée : le parcours ne prouve rien" };
+            return voulues
+                .Where(salle => !posees.Contains(salle))
+                .Select(salle => "la salle « " + salle + " » n'a pas été posée : " + posees.Count + " salles posées sur " + voulues.Count + " attendues")
+                .ToList();
+        }
+
+        // Les couleurs de la neige posée dans la scène : la matière du rendu de ses flocons et leur couleur de départ. La neige
+        // est appliquée, comme au lancement, pour que ses flocons existent hors du jeu.
+        static IEnumerable<(string ou, Color couleur)> CouleursDeLaNeige(Scene scene)
+        {
+            var neige = Dans<NeigeQuiTombe>(scene).Single();
+            Assert.That(neige.Appliquer(), Is.True, "la neige de la scène ne s'applique pas : ses couleurs ne seraient pas lues");
+            Assert.That(neige.Systeme, Is.Not.Null, "la neige n'a pas de flocons : ses couleurs ne seraient pas lues");
+            string nom = "scène " + scene.name + " : " + neige.name + " flocons";
+            var matiere = neige.Systeme.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+            Assert.That(matiere, Is.Not.Null, "les flocons n'ont pas de matière : leur couleur ne serait pas lue");
+            var lues = CouleursDeLaMatiere(nom + " matière " + matiere.name, matiere).ToList();
+            lues.Add((nom + " couleur de départ", neige.Systeme.main.startColor.color));
+            return lues;
+        }
+
         // Les formes simples et les feux du décor des salles ne prennent jamais la couleur du danger : la base et l'émission de
         // la matière de chaque clé, la matière de chaque feu et la couleur de sa lumière tels que le poseur de la première
         // scène les pose dans chaque salle, et la couleur que la lueur de chaque ambiance donne aux feux, au repos et au
-        // plafond du battement. Une forme simple forgée verte est vue.
+        // plafond du battement. La neige posée de la même scène est lue aussi : la matière du rendu de ses flocons et leur
+        // couleur de départ. Le parcours compte les salles posées et échoue s'il en a lu moins qu'il n'y a de salles
+        // attendues (les fichiers de la run, le départ, la halte et le boss), la salle manquante nommée. Une forme simple
+        // forgée verte est vue.
         [Test]
         public void LesFormesEtLesFeuxDuDecorNeSontPasDeLaFamilleDuDanger()
         {
@@ -594,13 +609,15 @@ namespace Larsen.Tests
 
             string chemin = PremiereScene();
             if (SceneManager.GetSceneByPath(chemin).isLoaded) Assert.Inconclusive("la scène " + chemin + " est ouverte dans l'éditeur : le test y poserait le décor");
-            int feux = 0;
+            int feux = 0, deLaNeige = 0;
+            var posees = new List<string>();
             DansLaScene(scene =>
             {
                 var poseur = Dans<PoseurDuDecor>(scene).Single();
                 foreach (var salle in poseur.decor.salles)
                 {
                     Assert.That(poseur.Poser(salle.salle), Is.True, "le décor de « " + salle.salle + " » ne se pose pas");
+                    posees.Add(salle.salle);
                     foreach (var rendu in poseur.RendusDesFeux)
                         foreach (var matiere in rendu.sharedMaterials)
                             if (matiere != null) lues.AddRange(CouleursDeLaMatiere(salle.salle + " : " + rendu.name + " matière " + matiere.name, matiere));
@@ -610,8 +627,15 @@ namespace Larsen.Tests
                         feux++;
                     }
                 }
+                var neige = CouleursDeLaNeige(scene).ToList();
+                deLaNeige = neige.Count;
+                lues.AddRange(neige);
             });
             Assert.That(feux, Is.GreaterThan(0), "aucun feu posé : le contrôle ne prouve rien");
+            Assert.That(deLaNeige, Is.GreaterThan(0), "aucune couleur lue sur la neige posée : le contrôle ne prouve rien");
+            var attendues = DecorDesSallesTests.FichiersDesSalles().Concat(DecorDesSalles.SALLES_HORS_DE_LA_RUN).ToList();
+            var fautesDuParcours = FautesDuParcoursDesSalles(posees, attendues);
+            Assert.That(fautesDuParcours, Is.Empty, "le parcours des salles du décor est incomplet :\n" + string.Join("\n", fautesDuParcours));
 
             var r = ReglagesDeLAmbianceTests.ReglagesLivres();
             float sommet = 1 + r.amplitudeMaximale;
@@ -637,6 +661,27 @@ namespace Larsen.Tests
             {
                 Object.DestroyImmediate(verte);
             }
+        }
+
+        // Le parcours des salles sait échouer : une salle attendue qui n'a pas été posée est nommée, un parcours vide échoue, et
+        // le parcours complet ne donne rien.
+        [Test]
+        public void UnParcoursDesSallesIncompletOuVideEchoue()
+        {
+            var attendues = DecorDesSallesTests.FichiersDesSalles().Concat(DecorDesSalles.SALLES_HORS_DE_LA_RUN).ToList();
+            Assert.That(attendues, Is.Not.Empty, "aucune salle attendue : le contrôle ne prouve rien");
+            Assert.That(attendues, Is.Unique, "deux salles attendues portent le même nom : le compte ne prouve rien");
+
+            Assert.That(FautesDuParcoursDesSalles(attendues, attendues), Is.Empty, "le parcours complet donne des fautes");
+            foreach (var manquante in attendues)
+            {
+                var fautes = FautesDuParcoursDesSalles(attendues.Where(s => s != manquante), attendues);
+                Assert.That(fautes, Has.Count.EqualTo(1), "le parcours privé de « " + manquante + " » ne donne pas exactement une faute :\n" + string.Join("\n", fautes));
+                Assert.That(fautes[0], Does.Contain("« " + manquante + " »"), "la faute ne nomme pas la salle manquante : " + fautes[0]);
+            }
+            var vide = FautesDuParcoursDesSalles(new List<string>(), attendues);
+            Assert.That(vide, Has.Count.EqualTo(1), "un parcours vide doit donner une seule faute");
+            Assert.That(vide[0], Does.Contain("aucune salle posée"), "la faute ne dit pas que rien n'a été posé : " + vide[0]);
         }
 
         // La veilleuse et son feu de la halte ne prennent jamais la couleur du danger : chaque matière de chaque rendu du corps

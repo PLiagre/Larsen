@@ -330,7 +330,7 @@ namespace Larsen.Captures
             source.TempsDsp = s.horloge.Depart + temps * DureeDUnTemps(s);
         }
 
-        static long TempsEnCours(Scene s) => s.horloge.Horloge.TempsEnCours(s.horloge.EchantillonsJoues);
+        internal static long TempsEnCours(Scene s) => s.horloge.Horloge.TempsEnCours(s.horloge.EchantillonsJoues);
 
         // L'instant du morceau en cours, en secondes depuis son premier échantillon.
         internal static double Instant(Scene s) => source.TempsDsp - s.horloge.Depart;
@@ -345,11 +345,11 @@ namespace Larsen.Captures
         }
 
         // Un pas de l'horloge : une part de temps du morceau en cours.
-        static double Pas(Scene s) => 60.0 / s.horloge.Horloge.Carte.Tempo / PAS_PAR_TEMPS;
+        internal static double Pas(Scene s) => 60.0 / s.horloge.Horloge.Carte.Tempo / PAS_PAR_TEMPS;
 
         // Avance l'horloge jusqu'à `jusqua` par pas d'une part de temps, une image chacun : le héros est soigné après chaque pas,
         // et le scénario échoue s'il est tombé. L'horloge ne recule jamais.
-        static IEnumerable Avancer(Scene s, double jusqua)
+        internal static IEnumerable Avancer(Scene s, double jusqua)
         {
             double instant = Instant(s);
             if (jusqua < instant - 1e-9) throw new InvalidOperationException("l'horloge devrait reculer, de " + instant + " à " + jusqua + " s");
@@ -370,7 +370,7 @@ namespace Larsen.Captures
         }
 
         // Avance jusqu'à l'entrée de la première phase du combat.
-        static IEnumerable AttendreLaPremierePhase(Scene s)
+        internal static IEnumerable AttendreLaPremierePhase(Scene s)
         {
             for (int pas = 0; s.boss.Combat == null || s.boss.Combat.Phase < 0; pas++)
             {
@@ -457,7 +457,7 @@ namespace Larsen.Captures
 
         // ----- ce que le scénario lit -----
 
-        static void VerifierLeLieu(Scene s, AmbianceDeLArene.Lieu lieu)
+        internal static void VerifierLeLieu(Scene s, AmbianceDeLArene.Lieu lieu)
         {
             if (s.ambiance.LieuEnCours != lieu) throw new InvalidOperationException("l'ambiance est celle du lieu « " + s.ambiance.LieuEnCours + " » au lieu de « " + lieu + " »");
         }

@@ -134,6 +134,10 @@ namespace Larsen.Tests
             yield return new TestCaseData(a, "contrasteMinimalDuDanger").SetName("Refus_contraste_de_un");
             a = r => r.contrasteMinimalDuDanger = 0;
             yield return new TestCaseData(a, "contrasteMinimalDuDanger").SetName("Refus_contraste_a_zero");
+            a = r => r.contrasteMinimalDesCorps = 1;
+            yield return new TestCaseData(a, "contrasteMinimalDesCorps").SetName("Refus_contraste_des_corps_de_un");
+            a = r => r.contrasteMinimalDesCorps = 0;
+            yield return new TestCaseData(a, "contrasteMinimalDesCorps").SetName("Refus_contraste_des_corps_a_zero");
 
             a = r => r.salle.intensiteDeLaLumiere = float.NaN;
             yield return new TestCaseData(a, "intensiteDeLaLumiere").SetName("Refus_NaN_intensite");
@@ -149,6 +153,8 @@ namespace Larsen.Tests
             yield return new TestCaseData(a, "amplitudeMaximale").SetName("Refus_NaN_plafond");
             a = r => r.contrasteMinimalDuDanger = float.NaN;
             yield return new TestCaseData(a, "contrasteMinimalDuDanger").SetName("Refus_NaN_contraste");
+            a = r => r.contrasteMinimalDesCorps = float.NaN;
+            yield return new TestCaseData(a, "contrasteMinimalDesCorps").SetName("Refus_NaN_contraste_des_corps");
         }
 
         [TestCaseSource(nameof(Refus))]

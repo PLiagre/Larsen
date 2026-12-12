@@ -128,6 +128,44 @@ namespace Larsen.Tests
             Assert.That(Proche(r.salle.couleurAmbiante, r.halte.couleurAmbiante) && Proche(r.salle.lueurDuDecor, r.halte.lueurDuDecor), Is.False, "la halte ne se distingue pas de la salle");
         }
 
+        // Figée, l'ambiance est au repos du lieu et de la teinte imposés, sans fondu, au battement imposé borné à 0 et au
+        // plafond, sans horloge ni jeu ; libérée, elle reprend sans fondu le lieu du jeu, la salle quand aucune run n'est là.
+        [Test]
+        public void FigeeElleEstAuReposDuLieuImposeAuBattementBorneEtLibereeElleSuitLeJeu()
+        {
+            var aDetruire = new List<Object>();
+            try
+            {
+                var a = PoserLAmbiance(aDetruire, new Vector3(0, -500, 0), null, null, null, null);
+                var r = a.reglages;
+                Assert.That(a.Figee, Is.False, "l'ambiance est figée avant tout appel");
+
+                a.Figer(Lieu.Halte, -1, r.amplitudeMaximale);
+                Assert.That(a.Figee, Is.True, "l'ambiance ne se dit pas figée");
+                Assert.That(a.Battement, Is.EqualTo(r.amplitudeMaximale).Within(TOLERANCE), "le battement imposé n'est pas appliqué");
+                EstLAmbianceDe(a, Lieu.Halte, -1, "la halte figée au sommet");
+
+                a.Figer(Lieu.Boss, 2, r.amplitudeMaximale * 4);
+                Assert.That(a.Battement, Is.EqualTo(r.amplitudeMaximale).Within(TOLERANCE), "un battement au-dessus du plafond n'est pas borné");
+                EstLAmbianceDe(a, Lieu.Boss, 2, "le boss figé à la teinte du pont");
+
+                a.Figer(Lieu.Salle, -1, -r.amplitudeMaximale);
+                Assert.That(a.Battement, Is.EqualTo(0f), "un battement négatif n'est pas borné à 0");
+                EstLAmbianceDe(a, Lieu.Salle, -1, "la salle figée au creux");
+
+                a.Figer(Lieu.Halte, -1, r.amplitudeMaximale);
+                a.Liberer();
+                Assert.That(a.Figee, Is.False, "l'ambiance libérée se dit encore figée");
+                Assert.That(a.Battement, Is.EqualTo(0f), "sans morceau, l'ambiance libérée bat encore");
+                EstLAmbianceDe(a, Lieu.Salle, -1, "libérée sans run, l'ambiance rend la salle");
+            }
+            finally
+            {
+                foreach (var objet in aDetruire)
+                    if (objet != null) Object.DestroyImmediate(objet);
+            }
+        }
+
         // La première scène pose une ambiance, reliée aux réglages livrés, au morceau, à la run, au boss, à la relance et au
         // décor des salles de la scène, qui fait battre sa seule lumière directionnelle et la lueur des feux. Les bords ne
         // luisent plus : la matière du décor n'a pas d'émission. Au repos, la scène est déjà celle de la salle : sa lumière et
