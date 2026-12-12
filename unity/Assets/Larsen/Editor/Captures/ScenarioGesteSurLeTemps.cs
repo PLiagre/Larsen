@@ -54,7 +54,7 @@ namespace Larsen.Captures
 
             // De centre à centre : à mi-chemin entre le contact des deux corps et le bout de la portée du coup.
             var reglages = controle.reglages;
-            float distance = (controle.Corps.radius + mannequin.Rayon + reglages.porteeDuCoup + mannequin.Rayon) / 2f;
+            float distance = (controle.Corps.radius + mannequin.Rayon + AttaqueDuHeros.DeLaSuite(reglages, 0).portee + mannequin.Rayon) / 2f;
             var versLeHeros = controle.transform.position - mannequin.transform.position;
             versLeHeros.y = 0f;
             if (versLeHeros == Vector3.zero) versLeHeros = -Vector3.forward;
@@ -134,7 +134,8 @@ namespace Larsen.Captures
             if (!anneau.EclatEnCours || !anneau.Allume) throw new InvalidOperationException("l'anneau n'est pas allumé par l'éclat");
             if (Mathf.Abs(anneau.Taille - (1 + r.tailleDeLEclat)) > TOLERANCE_DE_LA_TAILLE)
                 throw new InvalidOperationException("l'anneau n'est pas à la taille de l'éclat : " + anneau.Taille + " au lieu de " + (1 + r.tailleDeLEclat));
-            if (mannequin.DerniersDegats <= controle.reglages.degatsDuCoup) throw new InvalidOperationException("le coup sur le temps n'a pas porté son bonus");
+            // Le coup vient de toucher : l'attaque en cours est la sienne, et ses dégâts hors bonus sont ceux de ce coup.
+            if (mannequin.DerniersDegats <= controle.DegatsDe(ActionDuHeros.Attaque)) throw new InvalidOperationException("le coup sur le temps n'a pas porté son bonus");
         }
 
         // La pause ouverte par-dessus l'arène, sur la ligne du retard du son, calibrage en cours, quelques tapes faites.

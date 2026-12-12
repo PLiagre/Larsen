@@ -126,7 +126,7 @@ namespace Larsen.Captures
             // Le héros se bat dans l'arène, la caméra avec lui, au milieu des ennemis de la vague ; l'un d'eux est à portée.
             controle.Placer(PLACE_DU_COMBAT + Vector3.up * hauteurDuHeros);
             camera.transform.position = controle.transform.position + ecartDeJeu;
-            var (ennemis, vise) = Encercler(camera, controle, salle, PART_DE_LA_PORTEE * controle.reglages.porteeDuCoup);
+            var (ennemis, vise) = Encercler(camera, controle, salle, PART_DE_LA_PORTEE * AttaqueDuHeros.DeLaSuite(controle.reglages, 0).portee);
             source.TempsDsp = horloge.Depart + (tempsDeLaPremiere + DEMI_TEMPS) * duree;
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
@@ -153,7 +153,7 @@ namespace Larsen.Captures
             for (int i = partisAvant; i < habilleur.SonsPartis.Count; i++)
                 if (habilleur.SonsPartis[i].famille == FamilleDuSon.Coups) sonsDesCoups++;
             if (sonsDesCoups == 0)
-                throw new InvalidOperationException("le coup du héros sur un ennemi ne fait partir aucun son de la famille des coups depuis l'habilleur du Studio (banque de l'attaque : « " + controle.reglages.impactDeLAttaque.banque + " »)");
+                throw new InvalidOperationException("le coup du héros sur un ennemi ne fait partir aucun son de la famille des coups depuis l'habilleur du Studio (banque du coup : « " + controle.LigneDe(CoupRendu.Attaque).banque + " »)");
 
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;

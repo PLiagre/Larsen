@@ -13,8 +13,9 @@ namespace Larsen
     //   - Pendant le dash, le corps du héros ignore celui des cibles (il les traverse), jamais celui des bords.
     //   - Pendant la fenêtre d'un coup, chaque cible à portée est touchée une fois par coup : l'attaque dans sa part de
     //     disque, la spéciale dans la sienne, plus longue et plus large, l'ultime tout autour du héros, dans son rayon.
-    //   - Chaque coup a sa ligne d'impact (`ReglagesDuHeros.ImpactDe`) : l'attaque, la spéciale et l'ultime portés, le coup
-    //     ennemi bloqué ou renvoyé (`Defendre`) et le coup reçu (`Recevoir`). Elle arrête l'image (sauf « aucun arrêt »),
+    //   - Chaque coup a sa ligne d'impact (`LigneDe`) : le coup de l'attaque en cours, qui porte la sienne, la spéciale et
+    //     l'ultime portés (`ReglagesDuHeros.ImpactDe`), le coup ennemi bloqué ou renvoyé (`Defendre`) et le coup reçu
+    //     (`Recevoir`). Elle arrête l'image (sauf « aucun arrêt »),
     //     fait trembler la caméra et allume l'éclat d'impact là où elle le dit (sauf « aucun éclat »), blanc atténué :
     //     jamais la couleur du danger, réservée aux attaques ennemies. L'arrêt et la secousse sont bornés par leurs
     //     plafonds, l'éclat par la taille maximale des effets. Un coup porté rend son impact une fois, à l'image où il
@@ -50,6 +51,8 @@ namespace Larsen
     //   - Ses gestes (`GestesDuHeros`) sont posés au démarrage : ils lisent l'automate et posent son squelette ou son
     //     habit, sans rien changer à ce qu'il fait, ni au corps qui touche.
     // Tous les chiffres viennent de `reglages`, des réglages du temps de `horloge` et du fichier d'objets de `equipement`.
+    // Des réglages dont l'attaque ne peut pas jouer (`ReglagesDuHeros.Fautes` : une suite vide, un coup non réglé) sont
+    // refusés au démarrage, nommés au journal, et le héros reste éteint.
     [RequireComponent(typeof(CharacterController))]
     public sealed class ControleDuHeros : MonoBehaviour
     {
@@ -144,6 +147,13 @@ namespace Larsen
             if (reglages == null)
             {
                 Debug.LogError("HÉROS : aucun réglage sur " + name);
+                enabled = false;
+                return;
+            }
+            var fautes = reglages.Fautes();
+            if (fautes.Count > 0)
+            {
+                Debug.LogError("HÉROS : réglages refusés sur " + name + " : " + string.Join(" ; ", fautes));
                 enabled = false;
                 return;
             }
@@ -384,13 +394,17 @@ namespace Larsen
         // le pose, par rapport à `cible`, sous la taille maximale des effets, puis l'annonce.
         void Rendre(CoupRendu coup, Cible cible)
         {
-            var ligne = reglages.ImpactDe(coup);
+            var ligne = LigneDe(coup);
             if (!ligne.sansArret) arret.Declencher(Mathf.Min(ligne.arret, reglages.arretSurImageMaximal));
             Tremblement.Declencher(Mathf.Min(ligne.amplitudeDeLaSecousse, reglages.amplitudeMaximaleDuTremblement), ligne.dureeDeLaSecousse, reglages.frequenceDuTremblement);
             PoserLEclat(ligne, cible);
             DernierImpact = coup;
             UnImpactEstRendu?.Invoke(coup, ligne);
         }
+
+        // La ligne d'impact de `coup` : celle du coup de l'attaque en cours (un coup de la suite ou le coup de dash, figé à
+        // sa pression), celle des réglages pour les autres.
+        public ImpactDUnCoup LigneDe(CoupRendu coup) => coup == CoupRendu.Attaque ? Automate.AttaqueEnCours.impact : reglages.ImpactDe(coup);
 
         // L'éclat de `ligne` : au bord du héros du côté de `cible` pour un coup bloqué ; au bord de `cible`, du côté du
         // héros, sinon. Sans cible, au milieu du corps du héros.
@@ -476,7 +490,7 @@ namespace Larsen
         {
             CoupsPortes++;
             var rendu = coup == ActionDuHeros.Speciale ? CoupRendu.Speciale : coup == ActionDuHeros.Ultime ? CoupRendu.Ultime : CoupRendu.Attaque;
-            cible.Encaisser(reglages, DegatsDuCoup, coupJuge ? coupSurLeTemps : (bool?)null, reglages.ImpactDe(rendu).force, SensDuCoup(cible));
+            cible.Encaisser(reglages, DegatsDuCoup, coupJuge ? coupSurLeTemps : (bool?)null, LigneDe(rendu).force, SensDuCoup(cible));
             UneCibleEstTouchee?.Invoke(cible);
             if (!cible.Touchable) UneCibleEstAbattue?.Invoke(cible);
             if (coupRendu == Automate.NumeroDAttaque) return;

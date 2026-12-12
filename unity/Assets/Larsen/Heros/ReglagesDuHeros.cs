@@ -1,10 +1,14 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Larsen
 {
-    // Les chiffres du héros : ses durées, ses distances, et la ligne d'impact de chaque coup qu'il porte, bloque, renvoie
-    // ou reçoit, sous ses plafonds. Aucun n'a de valeur dans le code : ils vivent dans `ReglagesDuHeros.asset`, et un
-    // champ à 0 veut dire « non réglé ».
+    // Les chiffres du héros : ses durées, ses distances, les coups de la suite de son attaque et son coup de dash, et la
+    // ligne d'impact de chaque coup qu'il porte, bloque, renvoie ou reçoit, sous ses plafonds. Aucun n'a de valeur dans le
+    // code : ils vivent dans `ReglagesDuHeros.asset`, et un champ à 0 veut dire « non réglé ». Chaque chiffre qui a un
+    // plafond se lit ramené sous lui (`FenetreDeLAppuiGarde`, `AngleDAimantation`, `DureeDeLaMontee`, `DureeDeLArret`,
+    // `AvanceeBornee`).
     // Les durées sont en secondes de jeu, les distances en mètres, les angles en degrés, les dégâts et la vie en points.
     [CreateAssetMenu(menuName = "Larsen/Réglages du héros", fileName = "ReglagesDuHeros")]
     public sealed class ReglagesDuHeros : ScriptableObject
@@ -12,20 +16,40 @@ namespace Larsen
         [Header("Déplacement")]
         [Tooltip("m/s, stick poussé à fond")]
         public float vitesseDeMarche;
+        [Tooltip("s : de l'arrêt à la pleine vitesse du stick ; jamais plus que la durée maximale")]
+        public float dureeDeLaMontee;
+        [Tooltip("s : de la pleine vitesse à l'arrêt, stick lâché ; jamais plus que la durée maximale")]
+        public float dureeDeLArret;
+        [Tooltip("s : le plafond de la montée et de l'arrêt de la course ; une durée réglée au-delà est ramenée ici")]
+        public float dureeMaximaleDeLaMonteeEtDeLArret;
 
-        [Header("Attaque")]
-        [Tooltip("s : de la pression au coup, le héros reste planté")]
-        public float dureeDeLElan;
-        [Tooltip("s : la fenêtre où le coup touche")]
-        public float dureeDuCoup;
-        [Tooltip("s : après le coup, avant que le héros soit libre ; un mouvement l'abrège")]
-        public float dureeDeLaRecuperation;
-        [Tooltip("m : jusqu'où le coup touche, devant le héros")]
-        public float porteeDuCoup;
-        [Tooltip("degrés : de part et d'autre du regard du héros")]
-        public float demiAngleDuCoup;
-        [Tooltip("points de dégâts d'un coup ; un coup sur le temps y ajoute le bonus des réglages du temps")]
-        public float degatsDuCoup;
+        [Header("La suite de l'attaque")]
+        [Tooltip("les coups de la suite, dans l'ordre : le premier part d'une attaque fraîche, chacun des suivants de la récupération du précédent ou du délai qui la suit ; après le dernier, la suite repart du premier")]
+        public CoupDeLaSuite[] suiteDeLAttaque;
+        [Tooltip("s : après la récupération d'un coup de la suite, le temps où une attaque lance encore le coup suivant ; au-delà, la suite repart du premier")]
+        public float delaiDeLaSuite;
+        [Tooltip("le coup de dash : l'attaque pressée pendant le dash ou dans la fenêtre qui suit sa fin ; la suite repart ensuite du premier coup")]
+        public CoupDeLaSuite coupDeDash;
+        [Tooltip("s : après la fin du dash, le temps où une attaque devient encore le coup de dash")]
+        public float fenetreDuCoupDeDash;
+        [Tooltip("m : le plafond de l'avancée de chaque coup ; une avancée réglée au-delà est ramenée ici")]
+        public float avanceeMaximale;
+
+        [Header("L'appui gardé")]
+        [Tooltip("s réelles : une pression refusée par l'état du héros est gardée ce temps, et part à la première image où elle le peut ; au-delà, elle est perdue")]
+        public float fenetreDeLAppuiGarde;
+        [Tooltip("s : le plafond de la fenêtre de l'appui gardé ; une fenêtre réglée au-delà est ramenée ici")]
+        public float fenetreMaximaleDeLAppuiGarde;
+
+        [Header("L'aimantation")]
+        [Tooltip("m : sans visée à la souris, le coup tourne vers la cible touchable la plus proche à cette distance au plus")]
+        public float porteeDeLAimantation;
+        [Tooltip("degrés : de part et d'autre de l'axe du stick (ou du regard), le cône où une cible attire le coup ; hors du cône, rien ne tourne")]
+        public float demiAngleDuConeDAimantation;
+        [Tooltip("degrés : le coup tourne vers la cible de cet angle au plus ; jamais plus que l'angle maximal")]
+        public float angleDAimantation;
+        [Tooltip("degrés : le plafond de l'angle d'aimantation ; un angle réglé au-delà est ramené ici")]
+        public float angleMaximalDAimantation;
 
         [Header("La spéciale")]
         [Tooltip("s : de la pression au coup, le héros reste planté ; plus long que celui de l'attaque, il se lit")]
@@ -76,6 +100,8 @@ namespace Larsen
         public float dureeDuDash;
         [Tooltip("m parcourus en un dash")]
         public float distanceDuDash;
+        [Tooltip("s : la traînée du dash s'éteint en ce temps après sa fin ; un effet du héros, froid et plafonné")]
+        public float dureeDeLaTraineeDuDash;
 
         [Header("Parade")]
         [Tooltip("s : le héros reste planté et bloque")]
@@ -98,9 +124,7 @@ namespace Larsen
         public float amplitudeMaximaleDuTremblement;
         [Tooltip("tours par seconde, pour toutes les secousses")]
         public float frequenceDuTremblement;
-        [Tooltip("le coup de l'attaque qui touche")]
-        public ImpactDUnCoup impactDeLAttaque;
-        [Tooltip("le coup de la spéciale qui touche")]
+        [Tooltip("le coup de la spéciale qui touche ; chaque coup de la suite et le coup de dash portent leur propre ligne")]
         public ImpactDUnCoup impactDeLaSpeciale;
         [Tooltip("le coup de l'ultime qui touche")]
         public ImpactDUnCoup impactDeLUltime;
@@ -199,12 +223,36 @@ namespace Larsen
         [Tooltip("rangées de texte que le bandeau se réserve")]
         public int rangeesDuBandeau;
 
-        // La ligne d'impact du coup `coup`.
+        // La fenêtre de l'appui gardé, ramenée sous son plafond.
+        public float FenetreDeLAppuiGarde => Mathf.Min(fenetreDeLAppuiGarde, fenetreMaximaleDeLAppuiGarde);
+        // L'angle dont l'aimantation tourne le coup au plus, ramené sous son plafond.
+        public float AngleDAimantation => Mathf.Min(angleDAimantation, angleMaximalDAimantation);
+        // La montée et l'arrêt de la course, ramenés sous leur plafond.
+        public float DureeDeLaMontee => Mathf.Min(dureeDeLaMontee, dureeMaximaleDeLaMonteeEtDeLArret);
+        public float DureeDeLArret => Mathf.Min(dureeDeLArret, dureeMaximaleDeLaMonteeEtDeLArret);
+        // Une avancée de coup ramenée sous son plafond.
+        public float AvanceeBornee(float avancee) => Mathf.Min(avancee, avanceeMaximale);
+
+        // Ce qui empêche ces réglages de jouer l'attaque : une suite vide, un coup de la suite ou le coup de dash dont un
+        // chiffre ou la ligne d'impact n'est pas réglé. Vide si l'attaque peut jouer.
+        public List<string> Fautes()
+        {
+            var fautes = new List<string>();
+            if (suiteDeLAttaque == null || suiteDeLAttaque.Length == 0) fautes.Add("la suite de l'attaque est vide");
+            else
+                for (int i = 0; i < suiteDeLAttaque.Length; i++)
+                    if (!suiteDeLAttaque[i].EstRegle) fautes.Add("le coup " + (i + 1) + " de la suite n'est pas réglé");
+            if (!coupDeDash.EstRegle) fautes.Add("le coup de dash n'est pas réglé");
+            return fautes;
+        }
+
+        // La ligne d'impact du coup `coup`. Celle de l'attaque n'est pas ici : chaque coup de la suite et le coup de dash
+        // portent la leur (`CoupDeLaSuite.impact`).
         public ImpactDUnCoup ImpactDe(CoupRendu coup)
         {
             switch (coup)
             {
-                case CoupRendu.Attaque: return impactDeLAttaque;
+                case CoupRendu.Attaque: throw new ArgumentException("la ligne d'un coup de l'attaque est celle de ce coup, dans la suite ou le coup de dash", nameof(coup));
                 case CoupRendu.Speciale: return impactDeLaSpeciale;
                 case CoupRendu.Ultime: return impactDeLUltime;
                 case CoupRendu.Bloque: return impactDuCoupBloque;

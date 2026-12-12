@@ -381,7 +381,7 @@ namespace Larsen.Captures
             controle.Avancer(0);
             if (effet == TypeDEffet.Degats)
             {
-                float attendu = r.degatsDuCoup + (float)plafond;
+                float attendu = AttaqueDuHeros.DeLaSuite(r, 0).degats + (float)plafond;
                 float coup = controle.DegatsDe(ActionDuHeros.Attaque);
                 if (controle.Genre != null) throw new InvalidOperationException("le héros porte un genre d'arme : le coup n'est pas celui du réglage");
                 if (!Mathf.Approximately(coup, attendu)) throw new InvalidOperationException("le coup de « " + legendaire.Nom + " » vaut " + coup + " au lieu de " + attendu);

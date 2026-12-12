@@ -33,7 +33,7 @@ namespace Larsen.Captures
 
             // De centre à centre : à mi-chemin entre le contact des deux corps et le bout de la portée du coup.
             float contact = controle.Corps.radius + mannequin.Rayon;
-            float bout = reglages.porteeDuCoup + mannequin.Rayon;
+            float bout = AttaqueDuHeros.DeLaSuite(reglages, 0).portee + mannequin.Rayon;
             float distance = (contact + bout) / 2f;
 
             var versLeHeros = controle.transform.position - mannequin.transform.position;

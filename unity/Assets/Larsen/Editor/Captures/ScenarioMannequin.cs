@@ -74,7 +74,7 @@ namespace Larsen.Captures
             // De centre à centre : à mi-chemin entre le contact des deux corps et le bout de la portée du coup, du côté du
             // héros. La caméra de jeu le suit.
             float contact = controle.Corps.radius + mannequin.Rayon;
-            float bout = reglages.porteeDuCoup + mannequin.Rayon;
+            float bout = AttaqueDuHeros.DeLaSuite(reglages, 0).portee + mannequin.Rayon;
             var versLeHeros = Vector3.ProjectOnPlane(controle.transform.position - mannequin.transform.position, Vector3.up);
             if (versLeHeros == Vector3.zero) versLeHeros = -Vector3.forward;
             var position = mannequin.transform.position + versLeHeros.normalized * ((contact + bout) / 2f);
@@ -103,9 +103,10 @@ namespace Larsen.Captures
                 yield return null;
 
             if (mannequin.CoupsRecus != 1) throw new InvalidOperationException("le mannequin a reçu " + mannequin.CoupsRecus + " coups au lieu d'un");
-            if (!Mathf.Approximately(mannequin.DerniersDegats, reglages.degatsDuCoup))
-                throw new InvalidOperationException("le coup hors du temps vaut " + mannequin.DerniersDegats + " au lieu de " + reglages.degatsDuCoup + " : il a été jugé sur le temps");
-            string attendu = Mannequin.Trace(1, reglages.degatsDuCoup, false);
+            float premier = AttaqueDuHeros.DeLaSuite(reglages, 0).degats;
+            if (!Mathf.Approximately(mannequin.DerniersDegats, premier))
+                throw new InvalidOperationException("le coup hors du temps vaut " + mannequin.DerniersDegats + " au lieu de " + premier + ", le premier coup de la suite : il a été jugé sur le temps");
+            string attendu = Mannequin.Trace(1, premier, false);
             if (mannequin.Ecrit != attendu || mannequin.Texte == null || mannequin.Texte.text != attendu)
                 throw new InvalidOperationException("le mannequin n'écrit pas « " + attendu + " » : « " + mannequin.Ecrit + " »");
             if (mannequin.Toile == null || !mannequin.Toile.enabled) throw new InvalidOperationException("la toile du mannequin est cachée");

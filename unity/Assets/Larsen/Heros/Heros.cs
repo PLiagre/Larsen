@@ -23,7 +23,7 @@ namespace Larsen
     //     il ne touche que pendant le coup, chaque cible une fois par attaque. Elle est refusée pendant l'élan et le
     //     coup d'une attaque, d'une spéciale ou d'un ultime, pendant la parade et sa récupération.
     //   - L'attaque est celle de l'arme portée (`Genre`, `Arme`) : les durées, la portée, le demi-angle et les dégâts de
-    //     son genre, ou ceux du réglage sans genre. Elle se fige à sa pression (`AttaqueEnCours`) : changer d'arme en plein
+    //     son genre, ou ceux du premier coup de la suite des réglages sans genre. Elle se fige à sa pression (`AttaqueEnCours`) : changer d'arme en plein
     //     coup ne change pas ce coup. Une attaque qui n'enchaîne pas (la masse) garde le héros planté pendant sa
     //     récupération : ni l'attaque ni la spéciale ne la coupent, un mouvement ne l'abrège pas ; le dash, la parade et
     //     l'ultime en sortent.
@@ -70,7 +70,7 @@ namespace Larsen
         public EffetsDuButin Effets { get; set; } = EffetsDuButin.Aucun;
         // Le genre de l'arme portée ; nul sans arme, ou avec une arme sans genre, tant que personne n'en pose.
         public GenreDArme Genre { get; set; }
-        // L'attaque d'une pression maintenant : celle du genre porté, celle du réglage sans genre.
+        // L'attaque d'une pression maintenant : celle du genre porté, le premier coup de la suite des réglages sans genre.
         public AttaqueDuHeros Arme => AttaqueDuHeros.De(reglage, Genre);
         // L'attaque en cours, figée à sa pression, pendant son élan, son coup et sa récupération ; hors d'une attaque,
         // celle d'une pression maintenant.
