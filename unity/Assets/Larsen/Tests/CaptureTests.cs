@@ -91,13 +91,14 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "annonce", "calibrage", "mesure-refusee", "page-des-commandes", "quitter", "retard-a-la-main" }));
         }
 
-        // Le butin : le seuil, la carte, l'objet équipé, la pause, puis les effets ; chacun reprend ce que le précédent a laissé,
-        // et « e-effets » ferme la pause que « d-pause » a ouverte.
+        // Le butin : le seuil, la carte, l'objet équipé, la pause, les effets, puis la carte d'un légendaire ; chacun reprend ce
+        // que le précédent a laissé, « e-effets » ferme la pause que « d-pause » a ouverte, et « f-legendaire » pose le légendaire
+        // au sol là où « e-effets » a laissé un objet.
         [Test]
         public void LeGroupeButinJoueSesScenariosDansLOrdreOuIlsSEnchainent()
         {
             var noms = Capture.ScenariosDuGroupe("butin").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "a-seuil", "b-carte", "c-equipe", "d-pause", "e-effets" }));
+            Assert.That(noms, Is.EqualTo(new[] { "a-seuil", "b-carte", "c-equipe", "d-pause", "e-effets", "f-legendaire" }));
         }
 
         // Les armes : la trace sans arme, celle de l'estoc, la masse dressée, son coup, puis la carte de la lance ; « a-taille »
@@ -138,13 +139,13 @@ namespace Larsen.Tests
         }
 
         // La halte et son marchand : l'étal posé, la carte devant l'objet qu'on va acheter, l'achat, puis le refus d'un objet trop
-        // cher, puis la carte la plus large de l'étal, qui tient dans sa place ; chacun reprend la run, la bourse et l'étal que le
-        // précédent a laissés.
+        // cher, puis la carte la plus large de l'étal, qui tient dans sa place, puis la carte d'un légendaire de l'étal ; chacun
+        // reprend la run, la bourse et l'étal que le précédent a laissés.
         [Test]
         public void LeGroupeHalteJoueSesScenariosDansLOrdreOuIlsSEnchainent()
         {
             var noms = Capture.ScenariosDuGroupe("halte").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "a-etal", "b-carte", "c-achat", "d-refus", "e-carte-la-plus-large" }));
+            Assert.That(noms, Is.EqualTo(new[] { "a-etal", "b-carte", "c-achat", "d-refus", "e-carte-la-plus-large", "f-legendaire" }));
         }
 
         // Le répertoire et l'objet gardé : l'objet nouveau de l'étal, l'écran de mort et son choix, le départ avec l'objet choisi

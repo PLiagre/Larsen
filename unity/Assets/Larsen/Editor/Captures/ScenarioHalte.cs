@@ -8,7 +8,7 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Captures
 {
-    // La halte et son marchand (groupe « halte » : `-larsenScenario halte`), cinq photos dans l'ordre de leur nom ; ce que
+    // La halte et son marchand (groupe « halte » : `-larsenScenario halte`), six photos dans l'ordre de leur nom ; ce que
     // l'une laisse dans la scène, la suivante le reprend. La scène, la run, la salle, le seuil, la bourse, le marchand, sa carte
     // et le bandeau sont ceux du jeu : rien n'est fabriqué à la main, et l'achat passe par `MarchandDeLaHalte.Echanger`, le
     // geste du bouton d'équipement à portée d'une place de l'étal. Les salles et les portes viennent de la graine de la run, tirée
@@ -42,6 +42,11 @@ namespace Larsen.Captures
     //     intérieure, la largeur de la carte moins deux marges sur la hauteur de la carte moins deux marges, et son rectangle
     //     ne couvre ni le héros ni l'objet de la place. Elle échoue si « d-refus » n'a pas joué, si l'étal n'a aucun objet, si
     //     le texte déborde de la place intérieure, ou si la carte cache le héros ou l'objet.
+    //   - « f-legendaire » : le héros se pose devant un légendaire de l'étal, celui qui est encore à vendre de préférence ;
+    //     la carte dit son nom et sa rareté, son prix, puis l'effet qu'il porte, le plafond de cet effet, avant « à la place
+    //     de ». Elle échoue si l'étal de la run n'a aucun légendaire (elle n'en dresse pas à la main), si le prix d'un légendaire
+    //     à vendre n'est pas celui de sa rareté (un légendaire laissé par un achat dit « rend … »), si la carte ne dit pas
+    //     l'effet, ou si le héros ou la carte cachent la forme.
     // L'horloge audio est figée et le temps du jeu arrêté : rien ne dépend de la cadence de la capture ; personne ne marche,
     // aucun coup ne frappe.
     static class ScenarioHalte
@@ -326,6 +331,51 @@ namespace Larsen.Captures
 
             VerifierQueLaCarteSeVoit(camera, s, s.marchand.FormeDe(e));
             VerifierQueLeHerosNeCachePas(camera, s, e, s.marchand.FormeDe(e));
+        }
+
+        [ScenarioDeCapture("halte", "f-legendaire")]
+        static IEnumerator Legendaire(Camera camera)
+        {
+            var s = Retrouver();
+            VerifierQueLaHalteEstLa(s, "« e-carte-la-plus-large »");
+
+            // Le légendaire que l'étal propose : celui qui est encore à vendre d'abord, sinon un légendaire laissé par un achat.
+            // L'étal est celui de la run, tel que la graine le dresse : le scénario ne le complète pas.
+            var places = s.marchand.Emplacements.ToList();
+            string e = places.FirstOrDefault(p => s.marchand.ObjetDe(p) != null && s.marchand.ObjetDe(p).Rarete == Rarete.Legendaire && !s.marchand.Achete(p))
+                ?? places.FirstOrDefault(p => s.marchand.ObjetDe(p) != null && s.marchand.ObjetDe(p).Rarete == Rarete.Legendaire);
+            if (e == null) throw new InvalidOperationException("l'étal de la run ne propose aucun légendaire : la photo ne prouve rien, et le scénario ne dresse pas un étal à la main : " + DireLEtal(s));
+            foreach (var image in PoserLeHerosDevant(camera, s, e)) yield return null;
+
+            var objet = s.marchand.ObjetDe(e);
+            int prix = s.marchand.PrixDe(e);
+            bool rendu = s.marchand.Achete(e);
+            if (!rendu && prix != s.run.Plan.Prix(Rarete.Legendaire)) throw new InvalidOperationException("l'étal demande " + prix + " cuivre pour « " + e + " » au lieu du prix d'un légendaire, " + s.run.Plan.Prix(Rarete.Legendaire));
+            if (objet.Effet == null) throw new InvalidOperationException("le légendaire « " + objet.Nom + " » ne porte aucun effet : la carte n'aurait rien à dire");
+            VerifierLaCarte(s, e, objet, prix, rendu);
+
+            // La carte dit l'effet du légendaire, le plafond de cet effet, sous son nom et son prix, avant « à la place de ».
+            string effet = TextesDuButin.Effet(objet.Effet.Value, s.marchand.equipement.Butin.Plafond(objet.Effet.Value));
+            var lignes = s.carte.Texte.Split('\n');
+            if (effet == TextesDuButin.CeQuIlPorte(null) || TextesDuButin.CeQuIlPorte(objet) != effet)
+                throw new InvalidOperationException("le légendaire « " + objet.Nom + " » dit « " + TextesDuButin.CeQuIlPorte(objet) + " » au lieu du plafond de son effet « " + effet + " »");
+            int effetDit = Array.IndexOf(lignes, effet);
+            int place = Array.FindIndex(lignes, l => l.StartsWith("à la place de", StringComparison.Ordinal));
+            if (effetDit < 2 || (place >= 0 && effetDit > place)) throw new InvalidOperationException("la carte ne dit pas « " + effet + " » sous le nom et le prix, avant « à la place de » : « " + s.carte.Texte.Replace("\n", " / ") + " »");
+
+            // Le texte tient dans la place intérieure de la carte.
+            var reglages = s.carte.reglages;
+            float largeurInterieure = reglages.largeurDeLaCarte - 2 * reglages.margeDeLaCarte;
+            float hauteurInterieure = reglages.hauteurDeLaCarte - 2 * reglages.margeDeLaCarte;
+            if (s.carte.Affichage.preferredWidth > largeurInterieure || s.carte.Affichage.preferredHeight > hauteurInterieure)
+                throw new InvalidOperationException("le texte de la carte du légendaire (" + s.carte.Affichage.preferredWidth + " × " + s.carte.Affichage.preferredHeight + " px) ne tient pas dans sa place intérieure (" + largeurInterieure + " × " + hauteurInterieure + " px)");
+
+            if (!s.marchand.FormeVisible(e)) throw new InvalidOperationException("la forme du légendaire de « " + e + " » ne se voit pas");
+            var forme = s.marchand.FormeDe(e);
+            VerifierLaCouleur(s, e, objet);
+            VerifierQueCelaSeVoit(camera, s.salle, "le légendaire de « " + e + " »", forme.transform.position);
+            VerifierQueLeHerosNeCachePas(camera, s, e, forme);
+            VerifierQueLaCarteSeVoit(camera, s, forme);
         }
 
         // ----- les gestes de la run -----
