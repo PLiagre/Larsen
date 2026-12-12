@@ -48,3 +48,8 @@ coeur/**/obj~/
 # Blender : sauvegardes automatiques.
 *.blend1
 *.blend2
+
+# Le morceau d'essai que les tests importent dans le projet, effacé après chaque cas :
+# un test interrompu ne doit pas le faire entrer dans git.
+unity/Assets/Larsen/Tests/MorceauDEssaiImporte/
+unity/Assets/Larsen/Tests/MorceauDEssaiImporte.meta
