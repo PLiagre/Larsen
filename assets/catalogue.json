@@ -245,6 +245,19 @@
       "outil": "blender"
     },
     {
+      "id": "objet-perle-de-verre",
+      "categorie": "3d",
+      "slot": "objet:perle-de-verre",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/objets/perle-de-verre/objet-perle-de-verre.fbx",
+        "unity/Assets/Larsen/Assets/3d/objets/perle-de-verre/objet-perle-de-verre.blend"
+      ],
+      "recette": "assets/recettes/objet-perle-de-verre",
+      "outil": "meshy"
+    },
+    {
       "id": "pierre-dressee-tertre",
       "categorie": "3d",
       "slot": "decor:pilier-ampli",

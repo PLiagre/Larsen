@@ -82,3 +82,5 @@ MonoBehaviour:
     modele: {fileID: 919132149155446097, guid: 860f76bbf911ae5459ebc297db11fd91, type: 3}
   - cle: decor:mannequin
     modele: {fileID: 919132149155446097, guid: ddd8138045c95a5429ed123fba58cfbd, type: 3}
+  - cle: objet:perle-de-verre
+    modele: {fileID: 919132149155446097, guid: 11949cd30ad877a4593de463cb1b7027, type: 3}

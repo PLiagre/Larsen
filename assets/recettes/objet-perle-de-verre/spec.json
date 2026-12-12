@@ -1,0 +1,15 @@
+{
+  "id": "objet-perle-de-verre",
+  "categorie": "3d",
+  "slot": "objet:perle-de-verre",
+  "classe": "objet",
+  "fournisseur": "meshy",
+  "hauteur_cible_m": 0.55,
+  "budget_triangles": 3000,
+  "resolution_texture": "2k",
+  "effet_joueur": true,
+  "lods": false,
+  "sortie": "unity/Assets/Larsen/Assets/3d/objets/perle-de-verre",
+  "prompt": "Compact humble dark-fantasy Nordic funerary talisman with a chunky rounded silhouette, nearly equal in height, width and depth. One large plump handcrafted blown-glass burial pearl, opaque pale frosted blue-grey orb with fine painted frost veins, clasped in a simple dark forged-iron cage of four thick hammered claws and a heavy twisted iron band, topped by a short sturdy forged-iron hanging ring tucked tight on top. Seated solidly in a low broad chiseled dark stone cradle strapped with worn blackened leather and a plain iron clasp. Front-facing, solid, flat grounded base.",
+  "consigne_texture": "Cold northern matte colors only: pale frosted blue-grey glass pearl with snow-white frost veins and slate shading, anthracite forged iron, dark grey barrow stone, blackened worn leather, dark ink lines. No green, no teal, no red, no orange, no ember, no gold, no glow."
+}
