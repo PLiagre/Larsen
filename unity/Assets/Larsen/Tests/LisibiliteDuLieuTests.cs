@@ -196,25 +196,12 @@ namespace Larsen.Tests
         // vus, chacun par sa faute.
         public class SurLaScene
         {
-            const string NOM_DU_HEROS = "héros";
+            const string NOM_DU_HEROS = CiblesDuLieu.NOM_DU_HEROS;
             const string CENTRE = "centre";
-            // Ce que les zones et les corps laissent entre eux, et le rayon que la place d'un ennemi laisse au héros.
-            const float ECART_M = 0.3f;
-            const float RAYON_DU_HEROS_M = 0.8f;
-            const float ECART_DES_CORPS_M = 2.5f;
             // Dans un coin, le sol vu est petit : une zone peut y déborder du sol de cette distance, sur les bords.
             const float DEBORD_DANS_UN_COIN_M = 1f;
-            // Ce qu'un point visé laisse au bord de l'image.
-            const float MARGE_DE_L_IMAGE = 0.05f;
-            // L'ennemi décide son coup vers un point à cette part de sa portée (ou de celle de son éveil, si elle est plus
-            // courte) : il frappe sans approcher.
-            const float PART_DE_LA_PORTEE = 0.8f;
             // Le temps du morceau où les ennemis décident.
             const double TEMPS_DE_LA_DECISION = 8.5;
-            // Les places d'un ennemi essayées autour du héros : à ces distances, dans ces directions, frappant dans ces
-            // directions.
-            const float DISTANCE_MIN_M = 2.5f, DISTANCE_MAX_M = 9f, PAS_DE_DISTANCE_M = 0.5f;
-            const int DIRECTIONS = 48;
             // Le tertre forgé : haut, entre la caméra et le héros, à cette distance de lui.
             const float HAUTEUR_DU_TERTRE_FORGE_M = 6f;
             const float TERTRE_DEVANT_LE_HEROS_M = 2.5f;
@@ -236,13 +223,6 @@ namespace Larsen.Tests
                 public void Arreter() { }
             }
 
-            // Un cercle du plan du sol : de quoi juger qu'une zone, un corps ou le héros n'en touche pas un autre.
-            struct Rond
-            {
-                public Vector2 c;
-                public float r;
-            }
-
             // La première scène ouverte, prête à mesurer : le poseur, l'ambiance, la neige, le héros et sa caméra, le morceau
             // démarré sur une horloge posée à la main, les types d'ennemis de la run.
             sealed class Banc : IDisposable
@@ -262,7 +242,7 @@ namespace Larsen.Tests
                 readonly Renderer[] rendusDuSol;
                 readonly SourcePosee source = new SourcePosee();
                 readonly float hauteurDuHeros;
-                readonly List<ControleDeLEnnemi> ennemis = new List<ControleDeLEnnemi>();
+                CiblesDuLieu poses;
                 readonly List<Object> eteintes = new List<Object>();
                 public readonly ReglagesDeLEnnemi[] types;
                 public readonly Color danger = CouleurDuDangerTests.CouleurDuDanger();
@@ -327,15 +307,7 @@ namespace Larsen.Tests
                     sol = rendusDuSol[0].bounds;
 
                     Assert.That(salle.catalogue, Is.Not.Null, "la salle de la scène n'a pas de catalogue des ennemis");
-                    var noms = MesureDeLaCadence.SallesDeLaRun().SelectMany(s => s.Vagues).SelectMany(v => v.Ennemis).Select(e => e.Type).Distinct().OrderBy(t => t, StringComparer.Ordinal).ToList();
-                    Assert.That(noms, Is.Not.Empty, "les salles de la run ne font entrer aucun ennemi : la mesure ne prouve rien");
-                    var catalogue = salle.catalogue;
-                    types = noms.Select(t =>
-                    {
-                        var r = catalogue.Trouver(t);
-                        Assert.That(r, Is.Not.Null, "le catalogue ne connaît pas le type « " + t + " » de la run");
-                        return r;
-                    }).OrderByDescending(r => r.formeDeLaZone == FormeDeLaZone.Couloir ? float.MaxValue : r.rayonDeLaZone).ToArray();
+                    types = CiblesDuLieu.TypesDeLaRun(salle.catalogue);
 
                     horloge.FabriqueDesSorties = (rang, audio) => new SortieMuette();
                     horloge.UtiliserLesPreferences(new PreferencesDuTemps(horloge.reglages, null));
@@ -360,12 +332,6 @@ namespace Larsen.Tests
 
                 void PoserLeTemps(double temps) => source.TempsDsp = horloge.Depart + temps * DureeDUnTemps;
 
-                void PlacerLeHeros(Vector2 ou)
-                {
-                    heros.Placer(new Vector3(ou.x, hauteurDuHeros, ou.y));
-                    Physics.SyncTransforms();
-                }
-
                 // Les places du héros : le centre du sol, puis ses quatre coins.
                 public (string nom, Vector2 ou)[] Places() => new[]
                 {
@@ -376,137 +342,29 @@ namespace Larsen.Tests
                     ("coin nord-est", new Vector2(sol.max.x, sol.max.z)),
                 };
 
-                // Le héros en `ou`, la caméra à son écart, et un ennemi de chacun de `lesTypes` autour de lui, à mi-annonce : les
-                // cibles de la photo, dans l'ordre de leurs codes. Les ennemis d'avant sont retirés.
+                // Le héros en `ou`, la caméra à son écart, et un ennemi de chacun de `lesTypes` autour de lui, à mi-annonce
+                // (`CiblesDuLieu`) : les cibles de la photo, dans l'ordre de leurs codes. Les ennemis d'avant sont retirés. Dans
+                // un coin, où la caméra voit peu de sol, une zone peut couvrir le héros et déborder d'un mètre sur les bords.
                 public List<CibleALire> PoserLesCibles(Vector2 ou, IEnumerable<ReglagesDeLEnnemi> lesTypes, bool zonesLoinDuHeros)
                 {
                     RetirerLesEnnemis();
-                    PlacerLeHeros(ou);
+                    heros.Placer(new Vector3(ou.x, hauteurDuHeros, ou.y));
+                    Physics.SyncTransforms();
                     camera.transform.position = heros.transform.position + ecart;
-
-                    var places = new List<(ReglagesDeLEnnemi r, Vector2 corps, Vector2 sens)>();
-                    var occupes = zonesLoinDuHeros ? new List<Rond> { new Rond { c = ou, r = RAYON_DU_HEROS_M } } : new List<Rond>();
-                    var corps = new List<Rond> { new Rond { c = ou, r = RAYON_DU_HEROS_M } };
-                    foreach (var r in lesTypes)
+                    var lieu = new CiblesDuLieu.Lieu
                     {
-                        var refus = new Dictionary<string, int>();
-                        var place = Placer(r, ou, occupes, corps, zonesLoinDuHeros, refus);
-                        Assert.That(place.HasValue, Is.True, "aucune place autour du héros en " + ou + " pour un ennemi « " + r.type + " » et sa zone, sur le sol et dans l'image ; places refusées : "
-                            + string.Join(", ", refus.Select(x => x.Key + " " + x.Value)));
-                        var (centre, sens) = place.Value;
-                        places.Add((r, centre, sens));
-                        occupes.AddRange(Ronds(r, centre, sens));
-                        occupes.Add(new Rond { c = centre, r = r.rayonDuCorps });
-                        corps.Add(new Rond { c = centre, r = r.rayonDuCorps });
-                    }
-
-                    // Chaque ennemi décide son coup vers un point devant lui, le héros posé là le temps de sa décision.
-                    PoserLeTemps(TEMPS_DE_LA_DECISION);
-                    foreach (var (r, centre, sens) in places)
-                    {
-                        float portee = PART_DE_LA_PORTEE * Mathf.Min(r.porteeDeDeclenchement, r.porteeDEveil);
-                        PlacerLeHeros(centre + sens * portee);
-                        var ennemi = salle.catalogue.Fabriquer(r, new Vector3(centre.x, sol.max.y, centre.y), heros, horloge, new Vector3(sens.x, 0, sens.y));
-                        ennemis.Add(ennemi);
-                        ennemi.Avancer(0);
-                        Assert.That(ennemi.Automate.Etat, Is.EqualTo(EtatDeLEnnemi.Annonce), "l'ennemi « " + r.type + " » ne décide pas son coup");
-                    }
-                    // Puis chacun est mené au milieu de son annonce : sa zone et son corps en gardent la pose.
-                    foreach (var ennemi in ennemis)
-                    {
-                        PoserLeTemps(ennemi.Automate.Attaque.Debut + ennemi.reglages.tempsDAnnonce / 2.0);
-                        ennemi.Avancer(0);
-                        Assert.That(ennemi.Automate.Etat, Is.EqualTo(EtatDeLEnnemi.Annonce), "l'ennemi « " + ennemi.reglages.type + " » n'annonce plus à mi-annonce");
-                        ennemi.Zone.Actualiser();
-                        Assert.That(ennemi.Zone.Visible, Is.True, "la zone de « " + ennemi.reglages.type + " » ne se voit pas à mi-annonce");
-                        var gestesDeLEnnemi = ennemi.GetComponent<GestesDeLEnnemi>();
-                        gestesDeLEnnemi.Actualiser(0);
-                        Assert.That(gestesDeLEnnemi.CorpsPose, Is.Not.Null, "l'ennemi « " + ennemi.reglages.type + " » n'est pas sur son squelette");
-                    }
-                    PlacerLeHeros(ou);
-                    gestes.Actualiser(0);
-                    Assert.That(gestes.CorpsPose, Is.Not.Null, "le héros n'est pas sur son squelette");
-
-                    var cibles = new List<CibleALire> { new CibleALire { nom = NOM_DU_HEROS, genre = GenreDeCible.Corps, rendus = Rendus(gestes.CorpsPose) } };
-                    foreach (var ennemi in ennemis)
-                    {
-                        string type = ennemi.reglages.type;
-                        cibles.Add(new CibleALire { nom = type, genre = GenreDeCible.Corps, rendus = Rendus(ennemi.GetComponent<GestesDeLEnnemi>().CorpsPose) });
-                        var zone = ennemi.Zone;
-                        cibles.Add(new CibleALire
-                        {
-                            nom = "de " + type,
-                            genre = GenreDeCible.Zone,
-                            rendus = new Renderer[] { zone.RenduDuContour, zone.RenduDuRemplissage, zone.RenduDuTrait }.Where(x => x != null && x.enabled).ToArray(),
-                        });
-                    }
-                    return cibles;
+                        heros = heros,
+                        gestes = gestes,
+                        horloge = horloge,
+                        catalogue = salle.catalogue,
+                        camera = camera,
+                        sol = sol,
+                        hauteurDuHeros = hauteurDuHeros,
+                        poserLeTemps = PoserLeTemps,
+                    };
+                    poses = CiblesDuLieu.Poser(lieu, ou, lesTypes, zonesLoinDuHeros, zonesLoinDuHeros ? 0 : DEBORD_DANS_UN_COIN_M, TEMPS_DE_LA_DECISION);
+                    return poses.Cibles;
                 }
-
-                static Renderer[] Rendus(GameObject objet) =>
-                    objet.GetComponentsInChildren<Renderer>(true).Where(r => r.enabled && r.gameObject.activeInHierarchy && (r is MeshRenderer || r is SkinnedMeshRenderer)).ToArray();
-
-                // La première place essayée d'un ennemi de réglages `r` autour du héros en `ou` : son corps et sa zone sur le
-                // sol, loin du héros, des autres corps et des autres zones, son corps et le centre (ou le départ) de sa zone dans l'image ;
-                // nulle s'il n'y en a aucune ; `refus` compte les places refusées, par raison.
-                (Vector2 corps, Vector2 sens)? Placer(ReglagesDeLEnnemi r, Vector2 ou, List<Rond> occupes, List<Rond> corps, bool zonesLoinDuHeros, Dictionary<string, int> refus)
-                {
-                    bool Refuser(string pourquoi)
-                    {
-                        refus[pourquoi] = refus.TryGetValue(pourquoi, out int n) ? n + 1 : 1;
-                        return true;
-                    }
-                    for (float distance = DISTANCE_MIN_M; distance <= DISTANCE_MAX_M; distance += PAS_DE_DISTANCE_M)
-                        for (int a = 0; a < DIRECTIONS; a++)
-                        {
-                            var ici = ou + Direction(a) * distance;
-                            if (!SurLeSol(new Rond { c = ici, r = r.rayonDuCorps }) && Refuser("corps hors du sol")) continue;
-                            if (corps.Any(c => Vector2.Distance(c.c, ici) < ECART_DES_CORPS_M) && Refuser("corps trop près d'un autre")) continue;
-                            if (occupes.Any(o => Touche(o, new Rond { c = ici, r = r.rayonDuCorps })) && Refuser("corps dans une zone")) continue;
-                            if (!DansLImage(ici, r.hauteurDuCorps / 2) && Refuser("corps hors de l'image")) continue;
-                            for (int b = 0; b < DIRECTIONS; b++)
-                            {
-                                var sens = Direction(b);
-                                var ronds = Ronds(r, ici, sens);
-                                if (!ronds.All(z => SurLeSol(z, zonesLoinDuHeros ? 0 : DEBORD_DANS_UN_COIN_M)) && Refuser("zone hors du sol")) continue;
-                                if (ronds.Any(z => occupes.Any(o => Touche(o, z)) || corps.Skip(zonesLoinDuHeros ? 0 : 1).Any(c => Touche(c, z))) && Refuser("zone sur une autre ou sur un corps")) continue;
-                                if (!DansLImage(ronds[0].c, 0) && Refuser("zone hors de l'image")) continue;
-                                return (ici, sens);
-                            }
-                        }
-                    return null;
-                }
-
-                static Vector2 Direction(int i)
-                {
-                    float angle = i * Mathf.PI * 2 / DIRECTIONS;
-                    return new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-                }
-
-                // La zone d'un coup de réglages `r`, frappé de `ici` vers `sens`, en cercles : un disque, ou un couloir en
-                // cercles de sa demi-largeur, espacés d'un quart de sa largeur.
-                static List<Rond> Ronds(ReglagesDeLEnnemi r, Vector2 ici, Vector2 sens)
-                {
-                    var centre = ici + sens * r.avanceeDeLaZone;
-                    if (r.formeDeLaZone != FormeDeLaZone.Couloir) return new List<Rond> { new Rond { c = centre, r = r.rayonDeLaZone } };
-                    float demi = r.largeurDeLaZone / 2;
-                    var ronds = new List<Rond>();
-                    for (float s = 0; s <= r.longueurDeLaZone; s += demi / 2) ronds.Add(new Rond { c = centre + sens * s, r = demi });
-                    return ronds;
-                }
-
-                static bool Touche(Rond a, Rond b) => Vector2.Distance(a.c, b.c) < a.r + b.r + ECART_M;
-
-                // Le cercle est sur le sol, à `debord` près.
-                bool SurLeSol(Rond o, float debord = 0) =>
-                    o.c.x - o.r >= sol.min.x - debord && o.c.x + o.r <= sol.max.x + debord && o.c.y - o.r >= sol.min.z - debord && o.c.y + o.r <= sol.max.z + debord;
-
-                bool DansLImage(Vector2 ou, float hauteur)
-                {
-                    var v = camera.WorldToViewportPoint(new Vector3(ou.x, sol.max.y + hauteur, ou.y));
-                    return v.z > 0 && v.x >= MARGE_DE_L_IMAGE && v.x <= 1 - MARGE_DE_L_IMAGE && v.y >= MARGE_DE_L_IMAGE && v.y <= 1 - MARGE_DE_L_IMAGE;
-                }
-
                 // Les ambiances sous lesquelles un décor se mesure : son lieu au plafond du battement, et au boss chacune de
                 // ses teintes de section.
                 public (Lieu lieu, int section)[] Ambiances(string decor)
@@ -529,15 +387,8 @@ namespace Larsen.Tests
 
                 void RetirerLesEnnemis()
                 {
-                    foreach (var ennemi in ennemis)
-                    {
-                        if (ennemi == null) continue;
-                        var gestesDeLEnnemi = ennemi.GetComponent<GestesDeLEnnemi>();
-                        if (gestesDeLEnnemi != null) gestesDeLEnnemi.Liberer();
-                        if (ennemi.Zone != null) Object.DestroyImmediate(ennemi.Zone.gameObject);
-                        Object.DestroyImmediate(ennemi.gameObject);
-                    }
-                    ennemis.Clear();
+                    poses?.Retirer();
+                    poses = null;
                 }
 
                 public void Dispose()
