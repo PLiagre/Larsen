@@ -2295,8 +2295,8 @@ Les cinq types, dans les tests EditMode `Larsen.Tests` :
 - `PillardsAPlusieursTests` (rouge d'abord) : la première salle de la run, celle
   que le fichier de run du jeu déclare, jouée en entier aux mesures de l'arène,
   le héros soigné à chaque image et un pillard sorti de la neige abattu tous les
-  quatre temps, d'abord héros immobile dans le cercle, puis héros en fuite sur
-  un cercle de 4 m à 3 m/s : à chaque image, jamais plus de pillards en annonce
+  quatre temps, d'abord héros immobile dans le cercle, puis héros en fuite par
+  bonds sur un cercle de 4 m à 3 m/s, un temps de course puis deux d'arrêt : à chaque image, jamais plus de pillards en annonce
   que `annoncesEnsemble`, et deux pillards à leur place (à 5 cm près) écartés
   d'au moins `ecartAutourDuHeros`, à 1 mm près ; chaque coup frappe sur un temps
   de son motif, jamais avant sa frappe. La limite levée dans une copie de la
@@ -6849,12 +6849,11 @@ combat atteint.
   jauges lui voit un repère au bord de l'interface.
 - **Le répit.** Un héros qui lance la salle livrée et reste immobile dans le
   cercle n'est pas touché avant `tempsAvantLePremierCoup` temps après
-  l'ouverture. Calculé pour la salle livrée aux mesures de la scène : le
-  pillard de `nord-est` entre au temps 8, sort de la neige jusqu'au temps 10,
-  est à portée 3,1 temps plus tard (11,07 m du cercle, 2,5 m de portée,
-  5,5 m/s), annonce au temps 14 et frappe au temps 15 : son premier coup se
-  résout 15,2 temps après l'ouverture (7,6 s à 120 battements par minute), à
-  confirmer par le relevé de `PremierCoupTests`. La première salle de la run, la
+  l'ouverture. Mesuré en jouant la salle livrée aux mesures de la scène : son
+  premier coup se résout 15,2 temps après l'ouverture (7,6 s à 120 battements par
+  minute). Le pillard de `nord-est` entre au temps 8, sort de la neige jusqu'au
+  temps 10, est à portée 3,1 temps plus tard (11,07 m du cercle, 2,5 m de portée,
+  5,5 m/s), annonce au temps 14 et frappe au temps 15. La première salle de la run, la
   salle des pillards, a son propre répit, plus court :
   `tempsAvantLePremierCoupDeLaPremiereSalle` (« Les douze salles de la run »).
 - **Les contraintes de la run** (`ControleDeLaSalle.Contraintes`, que la run
@@ -6946,10 +6945,12 @@ sienne.
 - **Le répit.** Un héros immobile à sa place de départ, comme dans le cercle, n'est
   pas touché avant `tempsAvantLePremierCoup` temps après l'ouverture (« Les
   réglages de la salle »), ni avant `tempsAvantLePremierCoupDeLaPremiereSalle`
-  dans la première salle : son premier coup est calculé à 9,2 temps de
-  l'ouverture (le pillard de `nord-est` dehors au temps 4, à portée 3,1 temps
-  plus tard, annonce au temps 8, frappe au temps 9), à confirmer par le relevé
-  de `PremiereSalleTests`. La première vague n'entre donc que par les entrées du
+  dans la première salle : mesuré, son premier coup se résout 9,2 temps après
+  l'ouverture (4,6 s), dans le cercle comme à la place de départ (le pillard de
+  `nord-est` dehors au temps 4, à portée 3,1 temps plus tard, annonce au temps 8,
+  frappe au temps 9) ; sa première vague est dehors 2 s après l'ouverture ; la
+  même salle, sa première vague par le sud et partie un temps plus tôt, frappe
+  5,2 temps après l'ouverture, sous le plancher. La première vague n'entre donc que par les entrées du
   nord : celles du sud, plus proches du cercle, servent aux vagues suivantes.
 
 Le tableau dit, pour chaque salle, ce que le cœur lit dans son fichier : ses
@@ -7272,6 +7273,16 @@ ennemi) ; si le tireur, qui tire de 9 m, tire de
 trop loin pour qu'on le voie à l'écran ; si sept ennemis font une salle trop
 courte ; si les portes ouvertes se trouvent sans lire ; si le panneau des
 commandes lui manque une fois la run partie.
+
+**La salle des pillards, dans le build figé.** Il entre dans le cercle et ne
+doit jamais attendre : deux secondes après, trois pillards sont sortis de la
+neige et courent. Il dit si les pillards pressent sans qu'il cesse de lire leurs
+attaques (deux au plus annoncent ensemble, les autres tournent autour de lui) ;
+si les marques froides se lisent comme une sortie à venir ; si la salle dure ce
+qu'il faut ; si 5,5 m/s, l'annonce d'un temps, l'écart de 1,8 m autour de lui et
+la vitesse de 1,5 m/s de ceux qui tournent font la bonne pression. Le corps du
+pillard est encore le corps d'essai, qui monte du sol sans geste propre, et
+dont la marche est calée pour 3,5 m/s : celui de Meshy viendra avec les corps.
 
 ## La mort et la relance
 

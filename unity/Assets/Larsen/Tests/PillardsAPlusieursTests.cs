@@ -10,8 +10,9 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // Les pillards à plusieurs, sur la première salle de la run, celle que le fichier de run du jeu déclare, jouée en entier
-    // aux mesures de l'arène (`SalleLivreeEnEssai`) : le héros immobile dans le cercle, puis en fuite sur un cercle autour
-    // du milieu de l'arène, plus lent que les pillards. Le héros est soigné à chaque image : il ne tombe pas, et la salle va
+    // aux mesures de l'arène (`SalleLivreeEnEssai`) : le héros immobile dans le cercle, puis en fuite par bonds sur un cercle
+    // autour du milieu de l'arène, plus lent que les pillards : un temps de course, deux d'arrêt, comme un joueur qui
+    // court et se retourne. Le héros est soigné à chaque image : il ne tombe pas, et la salle va
     // au bout. Un pillard sorti de la neige est abattu tous les `TEMPS_ENTRE_DEUX_CHUTES` temps : les vagues entrent par
     // les ennemis restants, et plusieurs pillards sont autour du héros ensemble.
     //   - À chaque image, jamais plus de pillards en annonce ensemble que `annoncesEnsemble`, lu dans leur donnée ; deux
@@ -36,9 +37,12 @@ namespace Larsen.Tests
         const float TOLERANCE_EN_PLACE = 0.05f;
         // L'écart toléré sous l'écart de la donnée, en mètres.
         const float TOLERANCE_DE_L_ECART = 1e-3f;
-        // La fuite : un cercle de ce rayon autour du milieu de l'arène, à cette vitesse, plus lente que celle des pillards.
+        // La fuite : un cercle de ce rayon autour du milieu de l'arène, à cette vitesse, plus lente que celle des pillards,
+        // par bonds d'un temps de course puis de deux d'arrêt : à l'arrêt, ils le rejoignent à leurs places.
         const float RAYON_DE_FUITE = 4f;
         const float VITESSE_DE_FUITE = 3f;
+        const int TEMPS_DE_COURSE = 1;
+        const int TEMPS_D_ARRET = 2;
 
         // Ce que la salle jouée a montré.
         public sealed class Releve
@@ -149,7 +153,11 @@ namespace Larsen.Tests
                         if (ouverture >= 0 && t > ouverture + TEMPS_MAX) break;
                         if (fuite && ouverture >= 0)
                         {
-                            double secondes = (t - ouverture) * essai.DureeDUnTemps;
+                            // Les temps de course seuls font avancer le héros : un bond, puis un arrêt.
+                            double depuis = t - ouverture;
+                            int bond = TEMPS_DE_COURSE + TEMPS_D_ARRET;
+                            double course = Math.Floor(depuis / bond) * TEMPS_DE_COURSE + Math.Min(depuis % bond, TEMPS_DE_COURSE);
+                            double secondes = course * essai.DureeDUnTemps;
                             float angle = (float)(secondes * VITESSE_DE_FUITE / RAYON_DE_FUITE);
                             essai.Heros.Placer(AILLEURS + new Vector3(Mathf.Cos(angle) * RAYON_DE_FUITE, hauteur, Mathf.Sin(angle) * RAYON_DE_FUITE));
                             Physics.SyncTransforms();
