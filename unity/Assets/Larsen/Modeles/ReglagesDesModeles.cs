@@ -7,8 +7,9 @@ namespace Larsen
 {
     // Les réglages du chemin des modèles : la marge du saut de pose d'une boucle, la cadence à laquelle une animation
     // est lue pour la mesurer, le nom du dossier de Modeles/ que le héros porte, les fondus du héros sur son squelette
-    // avec la marge de leur saut de pose, les fondus des ennemis sur le leur, et le dossier de Modeles/ que nomme chaque
-    // type d'ennemi du catalogue (un type absent de la liste n'en exige pas). Aucun n'a de valeur dans le code : ils vivent dans `ReglagesDesModeles.asset`.
+    // avec la marge de leur saut de pose, les fondus des ennemis sur le leur, le dossier de Modeles/ que nomme chaque
+    // type d'ennemi du catalogue (un type absent de la liste n'en exige pas), et celui que la veilleuse de la halte porte.
+    // Aucun n'a de valeur dans le code : ils vivent dans `ReglagesDesModeles.asset`.
     [CreateAssetMenu(menuName = "Larsen/Réglages des modèles", fileName = "ReglagesDesModeles")]
     public sealed class ReglagesDesModeles : ScriptableObject
     {
@@ -40,6 +41,8 @@ namespace Larsen
         public float fonduDUnEnnemiVersUneBoucle;
         [Tooltip("pour chaque type d'ennemi qui a un corps à squelette, le dossier de Modeles/ qui le porte ; un type absent n'en exige pas")]
         public List<DossierDUnType> ennemis = new List<DossierDUnType>();
+        [Tooltip("le nom du dossier de Modeles/ que la veilleuse de la halte porte : ce dossier doit porter son repos, et lui seul, et son calage")]
+        public string veilleuse;
 
         // Le dossier que nomme le type `type` ; nul s'il n'en nomme pas.
         public string DossierDuType(string type) => ennemis?.FirstOrDefault(e => e != null && e.type == type)?.dossier;
@@ -67,6 +70,8 @@ namespace Larsen
                 else if (!types.Add(e.type)) fautes.Add("ennemis : le type « " + e.type + " » est nommé deux fois");
                 if (e != null && string.IsNullOrWhiteSpace(e.dossier)) fautes.Add("ennemis : le type « " + e.type + " » ne nomme pas de dossier de Modeles/");
             }
+            if (string.IsNullOrWhiteSpace(veilleuse)) fautes.Add("veilleuse : « " + veilleuse + " », il faut le nom d'un dossier de Modeles/");
+            else if (veilleuse == heros || EstLeDossierDUnEnnemi(veilleuse)) fautes.Add("veilleuse : « " + veilleuse + " » est déjà le dossier du héros ou d'un ennemi");
             return fautes;
         }
     }
