@@ -57,3 +57,6 @@ MonoBehaviour:
   rapportDuPartielDeLaBorne: 1.5
   dureeDeLaNoteDeLaBorne: 0.3
   volumeDeLaNoteDeLaBorne: 0.5
+  tempsDeFermeture: 0.5
+  tempsDOuverture: 0.5
+  couleurDuVoile: {r: 0.02, g: 0.03, b: 0.05, a: 1}

@@ -6,7 +6,7 @@ namespace Larsen.Tests
 {
     // La halte de la run en scène, sur la scène d'essai de la run : le héros joue la première série jusqu'à la porte de la
     // halte, puis y passe trente-deux temps d'horloge.
-    //   - Entrer dans la halte rend tous les points de vie, à l'image de la porte : c'est le seul soin du jeu. L'ultime et
+    //   - Entrer dans la halte rend tous les points de vie, au plus noir du passage : c'est le seul soin du jeu. L'ultime et
     //     les compteurs du héros n'y changent pas.
     //   - Le combo ne perd rien pendant les trente-deux temps de la halte, ses temps avant l'érosion ne bougent pas, et un
     //     geste sur le temps n'y monte pas : les temps de la halte ne comptent pas. À la porte, l'érosion reprend sur le
@@ -79,7 +79,8 @@ namespace Larsen.Tests
             Assert.That(combo.TempsAvantLErosion, Is.EqualTo(restants), "un geste sur le temps relance le délai de l'érosion à la halte");
             Assert.That(run.EnHalte, Is.True);
 
-            // La porte : l'image qui la passe lit encore la halte ; l'érosion reprend au temps de l'image suivante.
+            // La porte : jusqu'à l'image du plus noir, où la run quitte la halte, le combo lit encore la halte ; l'érosion
+            // reprend au temps de l'image suivante.
             Franchir(0);
             Assert.That(run.Run.Etat, Is.EqualTo(EtatDeRun.EnSalle), "la porte de la halte ne mène pas à la série suivante");
             long reprise = (long)Math.Floor(atteint + PAS);
