@@ -238,6 +238,7 @@ gelés, le hub et les dialogues, la sortie.
 |---|---|---|
 | centre du jeu | le gameplay nerveux et fluide, l'intensité, la direction artistique, la progression et les builds ; la musique sert le combat et l'ambiance sans être le sujet | 5 décembre |
 | méthode | on arrête de faire grossir le jeu ; la meilleure finition possible, dès le combat ; la tranche polie tient en un lieu, un boss, une arme (celle qui tranche) | 5 décembre |
+| méthode | le premier combat d'abord : la première salle, Brandr contre ses pillards, jusqu'à la sensation de Hades manette en main ; rien d'autre n'avance avant qu'il le dise tenu | 12 décembre |
 | combat | la sensation de Hades ; le dash et la parade coupent tout ; de vraies animations sur squelette | 5 décembre |
 | combat | trois quarts à la manette ; cinq actions avec parade ; ennemis agressifs, vagues ; retour des coups classique ; contraintes choisies | 28 novembre |
 | tempo | un bonus discret au joueur, jamais une punition ; son signal n'apparaît qu'à la réussite | 5 décembre |
