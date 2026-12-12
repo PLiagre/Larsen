@@ -1,0 +1,28 @@
+{
+  "id": "brandr",
+  "categorie": "animation",
+  "classe": "heros",
+  "slot": "modele:brandr",
+  "fournisseur": "meshy",
+  "hauteur_cible_m": 1.85,
+  "budget_triangles": 12000,
+  "resolution_texture": "2k",
+  "pose": "a-pose",
+  "effet_joueur": true,
+  "lods": false,
+  "sortie": "unity/Assets/Larsen/Modeles/brandr",
+  "execution_pc": true,
+  "prompt": "Fallen dark-fantasy Nordic warrior gripping a heavy forged sword in his right hand, standing in neutral A-pose, arms angled away from torso, legs slightly apart, sturdy boots. Chunky broadsword with bold crossguard, pommel, and wide thick blade angled forward and outward clear of hip and right leg; empty left hand, no shield. Lean athletic build, broad shoulders, bare head, no helmet, stern sculpted face, swept-back hair, short braided beard. Wool tunic under short leather and steel lamellar vest, short fur-trimmed shoulder mantle, no long cape, leather bracers, thick belt.",
+  "consigne_texture": "Stylized flat matte painted blocks, crisp dark ink creases, zero shine: deep Nordic blue wool tunic, desaturated charcoal leather, slate-grey steel plates, bright frosted steel blade edge, snow-white shoulder fur, antique gold-amber on guard, pommel, buckle, clasp. No red, orange, or green.",
+  "actions_meshy": {
+    "repos": 89,
+    "course": 658,
+    "attaque": 219,
+    "speciale": 242,
+    "ultime": 238,
+    "dash": 158,
+    "parade": 147,
+    "coup-recu": 178,
+    "chute": 187
+  }
+}
