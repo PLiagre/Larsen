@@ -10077,7 +10077,7 @@ garde sa forme simple. Les chiffres vivent dans
 `unity/Assets/Larsen/Studio/Resources/ReglagesDuDecor.asset`.
 
 Le butin du seuil et de l'étal est dit dans « Le seuil » et « L'étal en
-scène ». Le décor se lit au catalogue sous quatre clés ; chaque modèle est
+scène ». Le décor se lit au catalogue sous six clés ; chaque modèle est
 posé une fois, ramené pour tenir dans la boîte de sa cible en gardant ses
 proportions, et posé au bas de cette boîte :
 
@@ -10092,11 +10092,12 @@ proportions, et posé au bas de cette boîte :
 - **`decor:mannequin`** habille le mannequin, dans les bornes de sa forme simple,
   qui s'éteint. Il garde son nom au-dessus de lui, et son éclair blanc au coup
   reçu peint le modèle.
-- **`decor:pilier-ampli`** pose un pilier à chaque place de `placesDesPiliers`,
-  sur le sol de la salle, dans une boîte de `coteDUnPilier` de côté et
-  `hauteurDUnPilier` de haut. Les places sont hors du sol jouable et de ses
-  bords, au nord et à l'est, du côté opposé à la caméra, qui regarde l'arène
-  depuis son coin sud-ouest : un pilier ne cache jamais le combat.
+- **`decor:tertre`**, **`decor:feu-funeraire`** et **`decor:pilier-ampli`** (la
+  pierre dressée) habillent les places du décor de chaque salle, autour du sol
+  (« Le décor des salles »). Sans modèle, chacune garde une forme simple
+  fabriquée par le code, dans la palette du lieu : une butte de neige, un foyer
+  de braise, une pierre. La pierre dressée a déjà son modèle ; le tertre et le
+  feu l'attendent du Studio.
 
 **Le décor ne change jamais le jeu** : aucun modèle n'a de collision, et les
 portes, l'étal et le mannequin gardent leur corps d'origine. Une porte fermée
@@ -10113,7 +10114,7 @@ ne lit est écrite au journal (`STUDIO : clé sans emploi <clé>`). Une clé est
 quand c'est un type du catalogue des ennemis, boss compris (`ennemi:<type>`), un
 son que le jeu joue (`sfx:impact`, `sfx:parade`, `sfx:dash`,
 `sfx:geste_juste`, `sfx:ultime`, `sfx:coup_recu`, `sfx:ui_clic`), un objet du
-fichier d'objets (`objet:<nom>` ou `arme:<nom>`), ou l'une des quatre clés du
+fichier d'objets (`objet:<nom>` ou `arme:<nom>`), ou l'une des six clés du
 décor. Un test garde le catalogue livré sans clé sans emploi : un asset livré
 n'attend pas en silence.
 
@@ -10127,20 +10128,6 @@ ce tableau égal à l'asset.
 |---|---|---|
 | côté du socle sous un objet du butin | `coteDuSocle` | 0,7 m |
 | épaisseur du socle | `epaisseurDuSocle` | 0,08 m |
-| premier pilier, x du sol | `placesDesPiliers[0].x` | -6 m |
-| premier pilier, z du sol | `placesDesPiliers[0].y` | 12 m |
-| deuxième pilier, x du sol | `placesDesPiliers[1].x` | 6 m |
-| deuxième pilier, z du sol | `placesDesPiliers[1].y` | 12 m |
-| troisième pilier, x du sol | `placesDesPiliers[2].x` | 12 m |
-| troisième pilier, z du sol | `placesDesPiliers[2].y` | 6 m |
-| quatrième pilier, x du sol | `placesDesPiliers[3].x` | 12 m |
-| quatrième pilier, z du sol | `placesDesPiliers[3].y` | -6 m |
-| côté de la boîte d'un pilier | `coteDUnPilier` | 1,2 m |
-| hauteur d'un pilier | `hauteurDUnPilier` | 4 m |
-
-Les deux premiers piliers sont au-delà du mur nord, de part et d'autre des
-portes et loin d'elles ; les deux autres au-delà du mur est. Tous sont du côté
-opposé à la caméra, hors du sol jouable.
 
 ### Ses preuves
 
@@ -10165,9 +10152,9 @@ opposé à la caméra, hors du sol jouable.
     modèle ;
   - le mannequin touché a son modèle blanc, puis l'éclair passé reprend sa
     couleur ;
-  - chaque pilier est hors du sol et de ses bords lus dans la scène, et plus
-    loin de la caméra que le centre du sol ; un pilier posé sur le sol ou du
-    côté de la caméra est vu. Sans modèle, rien ne change.
+  - le décor des salles habille chaque place du modèle de sa clé, dans sa
+    boîte, sans collision ; sans modèle, chaque place montre sa forme simple, et
+    les portes et le mannequin gardent la leur.
 - `EtalDuStudioTests` : le modèle de l'étal tient dans l'emprise du plateau,
   sous le bas des objets ; il suit la taille du plateau et se retire avec lui.
 - `SonDeLInterfaceTests` : choisir une autre ligne puis valider sonne deux
