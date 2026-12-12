@@ -281,6 +281,21 @@
       "prompt": "Talisman légendaire de dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni aucune machine ; hauteur 0,60 m, pivot centré posé au sol Z = 0, face avant orientée -Y) aux formes franches et stylisées, immédiatement lisible en vue de trois quarts. Double anneau runique octogonal massif en fer forgé froid et acier givré clair, ceint d'une gorge sombre en pierre taillée, bridé par huit ponts de serrage et coiffé d'une couronne forgée jumelée, gravé sur ses huit pans de runes nordiques géométriques inventées en bleu glacier. Incliné à 36° vers l'avant (-Y) et solidement maintenu par trois griffes forgées à arête dorsale, l'anneau enchâsse une coupe octogonale forgée concave à huit nervures rayonnantes en acier givré clair et bossette dorsale croisée portant en son centre un noyau « œil » saillant en pierre et verre givré violet légendaire (#9E7AFF) retenu, cerclé d'un anneau d'iris et d'une pupille runique verticale bleu glacier sertis par quatre griffes d'acier clair. L'ensemble repose sur un socle dressé en pierre de tertre taillée cerclé de deux frettes en fer forgé et ancré par quatre patins rivetés, sanglé latéralement par deux lanières de cuir anthracite à boucles d'acier givré et orné à l'avant d'une chaînette pendante en maillons de fer forgé. Palette froide de champ de tertres (acier givré clair, fer forgé froid, pierre de tertre sombre, cuir anthracite froid, runes bleu glacier et accent violet légendaire retenu), sans aucun vert ni rouge ou orangé vif. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
     },
     {
+      "id": "pierre-dressee-tertre",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/pierre-dressee-tertre/pierre-dressee-tertre.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/pierre-dressee-tertre/pierre-dressee-tertre.blend"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-12",
+      "prompt": "Tall slender upright dark-fantasy Nordic funerary standing stone monolith on a narrow vertical column silhouette, height over three times its width. Anchored in a tight narrow base of compact angular cairn stones and packed snow. Faceted fractured basalt and cold granite shaft with bold chiseled planes and rough chipped edges, rising to a split jagged peak capped with thick snow. Bound tightly by two heavy riveted dark forged-iron bands circling the stone. Front face deeply carved with a few bold original geometric recessed runes. Front-facing, solid, flat grounded base."
+    },
+    {
       "id": "sfx-coup-recu",
       "categorie": "son",
       "fichiers": [

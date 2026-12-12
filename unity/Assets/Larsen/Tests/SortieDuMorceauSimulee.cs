@@ -6,12 +6,15 @@ namespace Larsen.Tests
 {
     // Une source du morceau simulée, pour les tests du changement de morceau et des sections : elle joue son clip en boucle
     // depuis son départ sur l'horloge audio simulée ; suspendue (la pause du jeu), elle reste sur son échantillon et reprend
-    // de là. Elle compte ses programmations et ses arrêts : une source qu'on arrête ou qu'on reprogramme se voit.
+    // de là. Elle avance à la fréquence de son clip, comme une source d'Unity qui rééchantillonne un clip d'une autre
+    // fréquence que la sortie. Elle compte ses programmations et ses arrêts : une source qu'on arrête ou qu'on reprogramme
+    // se voit.
     public sealed class SortieDuMorceauSimulee : ISortieDuMorceau
     {
         readonly SourceAudioSimulee source;
         double depart;
         long longueur;
+        int frequence;
         bool programmee;
         bool suspendue;
         double debutDeLaSuspension;
@@ -36,6 +39,7 @@ namespace Larsen.Tests
             Clip = clip;
             this.depart = depart;
             longueur = clip.samples;
+            frequence = clip.frequency;
             programmee = true;
             suspendue = false;
         }
@@ -53,7 +57,7 @@ namespace Larsen.Tests
             get
             {
                 double t = suspendue ? debutDeLaSuspension : source.TempsDsp;
-                long joues = (long)Math.Round((t - depart) * source.Frequence);
+                long joues = (long)Math.Round((t - depart) * frequence);
                 return joues <= 0 ? 0 : joues % longueur;
             }
         }
