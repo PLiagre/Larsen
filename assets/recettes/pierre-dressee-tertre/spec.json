@@ -1,0 +1,15 @@
+{
+  "id": "pierre-dressee-tertre",
+  "categorie": "3d",
+  "slot": "decor:pilier-ampli",
+  "classe": "decor",
+  "fournisseur": "meshy",
+  "hauteur_cible_m": 3.6,
+  "budget_triangles": 4000,
+  "resolution_texture": "2k",
+  "effet_joueur": false,
+  "lods": false,
+  "sortie": "unity/Assets/Larsen/Assets/3d/decors/pierre-dressee-tertre",
+  "prompt": "Tall slender upright dark-fantasy Nordic funerary standing stone monolith on a narrow vertical column silhouette, height over three times its width. Anchored in a tight narrow base of compact angular cairn stones and packed snow. Faceted fractured basalt and cold granite shaft with bold chiseled planes and rough chipped edges, rising to a split jagged peak capped with thick snow. Bound tightly by two heavy riveted dark forged-iron bands circling the stone. Front face deeply carved with a few bold original geometric recessed runes. Front-facing, solid, flat grounded base.",
+  "consigne_texture": "Cold northern matte colors only: anthracite basalt, cold blue-grey granite, bluish snow-white summit and cairn drifts, frosted dark forged-iron bands, pale frosted slate-blue matte recessed runes, dark ink-lined fissures. No green, no red, no orange, no ember, no gold, no glow."
+}
