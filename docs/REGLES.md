@@ -1453,7 +1453,7 @@ revoir manette en main.
 | taille de la ligne des touches | `tailleDeLAide` | 24 points |
 | largeur du panneau | `largeurDuPanneau` | 1200 unités de la toile |
 | marge du panneau | `margeDuPanneau` | 48 unités |
-| écart entre deux lignes | `ecartEntreLesLignes` | 10 unités |
+| écart entre deux lignes | `ecartEntreLesLignes` | 4 unités |
 | largeur d'une flèche ◄ ► | `largeurDesFleches` | 64 unités |
 | hauteur d'une rangée de phrase | `hauteurDUneRangeeDePhrase` | 30 unités |
 | rangées de la phrase de la tolérance | `rangeesDeLaPhraseDeLaTolerance` | 3 rangées |
@@ -1471,10 +1471,12 @@ revoir manette en main.
 | largeur de référence de la toile | `largeurDeReference` | 1920 pixels |
 | hauteur de référence de la toile | `hauteurDeReference` | 1080 pixels : une unité vaut un pixel à cette hauteur |
 
-**À revoir à la démo** : l'écart entre deux lignes est passé de 18 à 10 unités pour que
-la pause à six lignes tienne dans la toile de 1080 unités ; il resserre aussi les
-lignes de l'écran de mort et de l'écran de fin. L'autre levier serait de retirer
-des rangées réservées aux phrases de la pause.
+**À revoir à la démo** : l'écart entre deux lignes est passé de 18 à 10, puis à 4 unités
+pour que la pause à sept lignes tienne dans la toile de 1080 unités, équipement relié ;
+il resserre aussi les lignes de l'écran de mort et de l'écran de fin. Les rangées des
+phrases ne peuvent pas servir de levier : la phrase du retard remplit ses cinq rangées au
+repos. « Battement au sol » est placée juste sous « Retard du son », avec les autres
+réglages du temps.
 
 ### Ses preuves
 

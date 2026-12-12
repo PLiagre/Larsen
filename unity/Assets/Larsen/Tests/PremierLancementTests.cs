@@ -189,9 +189,25 @@ namespace Larsen.Tests
             Assert.That(relues.FichierLu, Is.True);
             Assert.That(relues.DecalageMs, Is.EqualTo(decalage).Within(TOLERANCE_MS));
             Assert.That(relues.DemiFenetreMs, Is.EqualTo(Preferences.DemiFenetreMs));
+            Assert.That(relues.BattementAuSol, Is.False, "la reprise du premier lancement n'enregistre pas le battement au sol caché");
 
             Assert.That(Lancer(), Is.False, "le lancement suivant s'ouvre encore sur la pause");
             Assert.That(ecran.Ouvert, Is.False);
+        }
+
+        // Le battement au sol affiché pendant la pause du lancement est gardé par la reprise.
+        [Test]
+        public void ReprendreGardeLeBattementAuSolAffiche()
+        {
+            Assert.That(Lancer(), Is.True);
+            while (ecran.Ligne != LigneDeLEcran.BattementAuSol) ecran.Descendre();
+            ecran.Droite();
+            Assert.That(Preferences.BattementAuSol, Is.True, "droite n'affiche pas le battement au sol");
+
+            Reprendre("reprendre");
+
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).BattementAuSol, Is.True, "la reprise perd le battement au sol affiché");
+            Assert.That(Lancer(), Is.False);
         }
 
         [Test]
@@ -202,6 +218,19 @@ namespace Larsen.Tests
             Assert.That(ecran.Ouvert, Is.False);
             Assert.That(ecran.OuverteAuLancement, Is.False);
             Assert.That(controle.EntreesCoupees, Is.False);
+        }
+
+        // Un fichier écrit avant que le battement au sol s'enregistre n'a que la fenêtre et le décalage : il compte comme
+        // lu, le jeu s'ouvre sur l'arène, et le battement est caché.
+        [Test]
+        public void UnFichierSansLeBattementOuvreSurLAreneBattementCache()
+        {
+            EcrireLeFichier("{\"demiFenetre\":" + temps.demiFenetreDeDepart.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + ",\"decalage\":" + temps.decalageDeDepart.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}");
+            Assert.That(Lancer(), Is.False, "un fichier d'avant le battement rouvre la pause du premier lancement");
+            Assert.That(ecran.Ouvert, Is.False);
+            Assert.That(Preferences.FichierLu, Is.True);
+            Assert.That(Preferences.BattementAuSol, Is.False, "un fichier sans la clé affiche le battement au sol");
         }
 
         [Test]
@@ -246,6 +275,7 @@ namespace Larsen.Tests
             var relues = PreferencesDuTemps.Lire(temps, chemin);
             Assert.That(relues.DecalageMs, Is.EqualTo(temps.decalageDeDepart), "une mesure interrompue a changé le décalage");
             Assert.That(relues.DemiFenetreMs, Is.EqualTo(temps.demiFenetreDeDepart));
+            Assert.That(relues.BattementAuSol, Is.False);
             Assert.That(Lancer(), Is.False);
         }
 

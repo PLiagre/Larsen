@@ -56,7 +56,7 @@ MonoBehaviour:
   tailleDeLAide: 24
   largeurDuPanneau: 1200
   margeDuPanneau: 48
-  ecartEntreLesLignes: 10
+  ecartEntreLesLignes: 4
   largeurDesFleches: 64
   couleurDeLaFlecheEteinte: {r: 0.22, g: 0.27, b: 0.36, a: 1}
   couleurDuSurvol: {r: 0.1, g: 0.14, b: 0.22, a: 1}

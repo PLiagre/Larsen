@@ -14,9 +14,11 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
 {
-    // La pause : six lignes qu'on parcourt en boucle, la tolérance qui ne sort pas de ses bornes et avance d'un cran
+    // La pause : sept lignes qu'on parcourt en boucle, la tolérance qui ne sort pas de ses bornes et avance d'un cran
     // par pression, par la molette ou par ◄ ►, le calibrage qui règle le décalage sur les tapes lues à l'horloge audio,
-    // un calibrage interrompu qui ne change rien, quitter qui demande une seconde validation, un clic qui choisit et
+    // un calibrage interrompu qui ne change rien, le battement au sol qui se cache ou s'affiche par ◄ ►, par la
+    // validation ou par un clic, dit son état dans son nom, s'enregistre et ne suit pas la molette,
+    // quitter qui demande une seconde validation, un clic qui choisit et
     // valide la ligne sous le pointeur, le pointeur qui bouge sur une ligne et la choisit, la pause ouverte qui coupe les
     // entrées du héros sans arrêter le morceau et dit le combo gardé avec son délai, la page « Commandes et règles » : les lignes du panneau des
     // commandes à gauche, les six phrases de règles à droite, et la toile : un voile, un panneau opaque qui couvre tout le texte, une phrase par ligne de réglage et
@@ -168,14 +170,15 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void MonterEtDescendreFontLeTourDesSixLignes()
+        public void MonterEtDescendreFontLeTourDesSeptLignes()
         {
             ecran.Ouvrir();
             var attendues = new[]
             {
-                LigneDeLEcran.Tolerance, LigneDeLEcran.RetardDuSon, LigneDeLEcran.CommandesEtRegles, LigneDeLEcran.Repertoire, LigneDeLEcran.Quitter, LigneDeLEcran.Reprendre
+                LigneDeLEcran.Tolerance, LigneDeLEcran.RetardDuSon, LigneDeLEcran.BattementAuSol, LigneDeLEcran.CommandesEtRegles,
+                LigneDeLEcran.Repertoire, LigneDeLEcran.Quitter, LigneDeLEcran.Reprendre
             };
-            Assert.That(Enum.GetValues(typeof(LigneDeLEcran)).Length, Is.EqualTo(attendues.Length), "la pause n'a pas six lignes");
+            Assert.That(Enum.GetValues(typeof(LigneDeLEcran)).Length, Is.EqualTo(attendues.Length), "la pause n'a pas sept lignes");
             foreach (var attendue in attendues)
             {
                 ecran.Descendre();
@@ -189,6 +192,11 @@ namespace Larsen.Tests
             ecran.Monter();
             Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.CommandesEtRegles), "« Commandes et règles » n'est pas juste avant « Répertoire »");
             Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.CommandesEtRegles).text, Does.Contain("Commandes et règles"));
+            ecran.Monter();
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.BattementAuSol), "« Battement au sol » n'est pas juste avant « Commandes et règles »");
+            Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.BattementAuSol).text, Does.Contain("Battement au sol"));
+            ecran.Monter();
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.RetardDuSon), "« Retard du son » n'est pas juste avant « Battement au sol »");
         }
 
         [Test]
@@ -231,8 +239,128 @@ namespace Larsen.Tests
             ecran.Droite();
             Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(depart));
             Assert.That(Preferences.DecalageMs, Is.EqualTo(retard));
+            Assert.That(Preferences.BattementAuSol, Is.False, "gauche et droite hors d'une ligne de réglage ont affiché le battement au sol");
             Assert.That(ecran.Ligne, Is.EqualTo(ligne));
             Assert.That(File.Exists(chemin), Is.False, "rien n'a changé : rien ne s'enregistre");
+        }
+
+        // ------------------------------- le battement au sol
+
+        [Test]
+        public void LeBattementAuSolEstCacheAuDepartEtLeDitDansSonNom()
+        {
+            ecran.Ouvrir();
+            Assert.That(Preferences.BattementAuSol, Is.False, "le battement au sol n'est pas caché au départ");
+            Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.BattementAuSol).text, Is.EqualTo("Battement au sol : caché"),
+                "la ligne ne dit pas que le battement est caché");
+            Assert.That(EcranDuTemps.BATTEMENT_CACHE, Is.EqualTo("caché"));
+            Assert.That(EcranDuTemps.BATTEMENT_AFFICHE, Is.EqualTo("affiché"));
+            Assert.That(ecran.PhraseDeLaLigne(LigneDeLEcran.BattementAuSol), Is.Null, "le battement au sol porte une phrase : le joueur découvre le temps en jouant");
+            Assert.That(File.Exists(chemin), Is.False, "ouvrir la pause a enregistré un fichier");
+        }
+
+        [Test]
+        public void DroiteAfficheGaucheCacheEtChaqueChangementSEnregistre()
+        {
+            AllerA(LigneDeLEcran.BattementAuSol);
+            float fenetre = Preferences.DemiFenetreMs;
+            float retard = Preferences.DecalageMs;
+
+            ecran.Droite();
+            Assert.That(Preferences.BattementAuSol, Is.True, "droite n'affiche pas le battement au sol");
+            Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.BattementAuSol).text, Does.Contain("Battement au sol : affiché"), "la ligne ne dit pas que le battement est affiché");
+            Assert.That(File.Exists(chemin), Is.True, "le battement affiché n'est pas enregistré");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).BattementAuSol, Is.True, "le fichier ne garde pas le battement affiché");
+
+            ecran.Droite();
+            Assert.That(Preferences.BattementAuSol, Is.True, "droite une seconde fois cache le battement au sol");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).BattementAuSol, Is.True);
+
+            ecran.Gauche();
+            Assert.That(Preferences.BattementAuSol, Is.False, "gauche ne cache pas le battement au sol");
+            Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.BattementAuSol).text, Does.Contain("Battement au sol : caché"));
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).BattementAuSol, Is.False, "le fichier ne garde pas le battement caché");
+
+            ecran.Gauche();
+            Assert.That(Preferences.BattementAuSol, Is.False, "gauche une seconde fois affiche le battement au sol");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).BattementAuSol, Is.False);
+
+            Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(fenetre), "régler le battement a changé la tolérance");
+            Assert.That(Preferences.DecalageMs, Is.EqualTo(retard), "régler le battement a changé le retard");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.BattementAuSol));
+        }
+
+        [Test]
+        public void ValiderBasculeLeBattementAuSol()
+        {
+            AllerA(LigneDeLEcran.BattementAuSol);
+            ecran.Valider();
+            Assert.That(Preferences.BattementAuSol, Is.True, "valider n'affiche pas le battement caché");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).BattementAuSol, Is.True, "le fichier ne garde pas le battement affiché par la validation");
+            ecran.Valider();
+            Assert.That(Preferences.BattementAuSol, Is.False, "valider ne cache pas le battement affiché");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).BattementAuSol, Is.False, "le fichier ne garde pas le battement caché par la validation");
+            Assert.That(ecran.Ouvert, Is.True, "valider sur le battement au sol ferme la pause");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.BattementAuSol), "valider sur le battement au sol change de ligne");
+        }
+
+        [Test]
+        public void LesFlechesDuBattementSEteignentASonBout()
+        {
+            Assert.That(temps.couleurDeLaFlecheEteinte, Is.Not.EqualTo(temps.couleurDuChoix), "la flèche éteinte a la couleur de la flèche allumée");
+            AllerA(LigneDeLEcran.BattementAuSol);
+            var gauche = ecran.FlecheGaucheDeLaLigne(LigneDeLEcran.BattementAuSol);
+            var droite = ecran.FlecheDroiteDeLaLigne(LigneDeLEcran.BattementAuSol);
+            Assert.That(gauche, Is.Not.Null, "la ligne du battement n'a pas de flèche ◄");
+            Assert.That(droite, Is.Not.Null, "la ligne du battement n'a pas de flèche ►");
+            Assert.That(gauche.color, Is.EqualTo(temps.couleurDeLaFlecheEteinte), "caché, ◄ reste allumée");
+            Assert.That(droite.color, Is.EqualTo(temps.couleurDuChoix), "caché, ► est éteinte");
+            ecran.Droite();
+            Assert.That(gauche.color, Is.EqualTo(temps.couleurDuChoix), "affiché, ◄ reste éteinte");
+            Assert.That(droite.color, Is.EqualTo(temps.couleurDeLaFlecheEteinte), "affiché, ► reste allumée");
+        }
+
+        [Test]
+        public void UnClicSurLesFlechesOuSurLaLigneDuBattementLeRegle()
+        {
+            ecran.Ouvrir();
+            var gauche = ecran.FlecheGaucheDeLaLigne(LigneDeLEcran.BattementAuSol);
+            var droite = ecran.FlecheDroiteDeLaLigne(LigneDeLEcran.BattementAuSol);
+            var ligne = ecran.RectDeLaLigne(LigneDeLEcran.BattementAuSol);
+            Assert.That(gauche, Is.Not.Null, "la ligne du battement n'a pas de flèche ◄");
+            Assert.That(droite, Is.Not.Null, "la ligne du battement n'a pas de flèche ►");
+            Assert.That(gauche.text, Is.EqualTo("◄"));
+            Assert.That(droite.text, Is.EqualTo("►"));
+            // Le centre de la ligne n'est sur aucune flèche : un clic au centre valide la ligne, il ne règle pas.
+            Assert.That(RectTransformUtility.RectangleContainsScreenPoint(gauche.rectTransform, Centre(ligne), null), Is.False, "le centre de la ligne est sur ◄");
+            Assert.That(RectTransformUtility.RectangleContainsScreenPoint(droite.rectTransform, Centre(ligne), null), Is.False, "le centre de la ligne est sur ►");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Reprendre));
+
+            Cliquer(droite.rectTransform);
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.BattementAuSol), "le clic sur ► ne choisit pas la ligne du battement");
+            Assert.That(Preferences.BattementAuSol, Is.True, "le clic sur ► n'affiche pas le battement");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).BattementAuSol, Is.True, "le clic sur ► n'enregistre pas le battement affiché");
+
+            Cliquer(gauche.rectTransform);
+            Assert.That(Preferences.BattementAuSol, Is.False, "le clic sur ◄ ne cache pas le battement");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).BattementAuSol, Is.False, "le clic sur ◄ n'enregistre pas le battement caché");
+
+            Cliquer(ligne);
+            Assert.That(Preferences.BattementAuSol, Is.True, "un clic sur la ligne n'affiche pas le battement caché");
+            Assert.That(ecran.Ouvert, Is.True, "un clic sur la ligne du battement ferme la pause");
+            Cliquer(ligne);
+            Assert.That(Preferences.BattementAuSol, Is.False, "un second clic sur la ligne ne cache pas le battement affiché");
+        }
+
+        [Test]
+        public void LaMoletteNeChangePasLeBattementAuSol()
+        {
+            AllerA(LigneDeLEcran.BattementAuSol);
+            float depart = Preferences.DemiFenetreMs;
+            ecran.Tourner(1);
+            Assert.That(Preferences.BattementAuSol, Is.False, "la molette a affiché le battement au sol");
+            Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(depart + temps.pasDeLaFenetre).Within(TOLERANCE_MS), "la molette sur le battement ne change pas la tolérance d'un cran");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Tolerance), "la molette sur le battement ne choisit pas la ligne de la tolérance");
         }
 
         // ------------------------------- le retard du son, réglé à la main
@@ -605,6 +733,10 @@ namespace Larsen.Tests
             AllerA(LigneDeLEcran.Quitter);
             ecran.Valider();
             Verifier("pendant la confirmation de quitter");
+            AllerA(LigneDeLEcran.BattementAuSol);
+            ecran.Droite();
+            Assert.That(Preferences.BattementAuSol, Is.True, "le battement au sol ne s'affiche pas : le contrôle ne prouve rien");
+            Verifier("quand le battement au sol est affiché");
         }
 
         // Chaque phrase tient dans les rangées qu'elle se réserve, quoi qu'elle dise ; la hauteur réservée est bien celle
@@ -928,7 +1060,8 @@ namespace Larsen.Tests
             var rects = new[]
             {
                 ecran.RectDeLaLigne(LigneDeLEcran.Reprendre), ecran.RectDeLaLigne(LigneDeLEcran.Tolerance),
-                ecran.RectDeLaLigne(LigneDeLEcran.RetardDuSon), ecran.RectDeLaLigne(LigneDeLEcran.CommandesEtRegles),
+                ecran.RectDeLaLigne(LigneDeLEcran.RetardDuSon), ecran.RectDeLaLigne(LigneDeLEcran.BattementAuSol),
+                ecran.RectDeLaLigne(LigneDeLEcran.CommandesEtRegles),
                 ecran.RectDeLaLigne(LigneDeLEcran.Repertoire), ecran.RectDeLaLigne(LigneDeLEcran.Quitter),
                 ecran.FlecheGauche, ecran.FlecheDroite,
                 ecran.FlecheGaucheDeLaLigne(LigneDeLEcran.RetardDuSon).rectTransform, ecran.FlecheDroiteDeLaLigne(LigneDeLEcran.RetardDuSon).rectTransform,
@@ -1463,9 +1596,11 @@ namespace Larsen.Tests
         {
             // La confirmation est le plus long des noms de « Quitter le jeu » ; le retard à sa borne basse, le plus long
             // des noms du retard (« -250 ms » avec la donnée livrée) ; la tolérance à sa borne haute, le plus long des
-            // noms de la tolérance (« 150 ms avant ou après le temps » avec la donnée livrée).
+            // noms de la tolérance (« 150 ms avant ou après le temps » avec la donnée livrée) ; le battement au sol affiché,
+            // le plus long des deux noms du battement.
             Preferences.ReglerLeDecalage(-temps.decalageMax);
             Preferences.ReglerLaFenetre(temps.demiFenetreMax);
+            Preferences.BattementAuSol = true;
             Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(temps.demiFenetreMax), "la tolérance n'est pas à sa borne haute");
             AllerA(LigneDeLEcran.Quitter);
             ecran.Valider();
@@ -1505,6 +1640,10 @@ namespace Larsen.Tests
             var retard = ecran.NomDeLaLigne(LigneDeLEcran.RetardDuSon);
             Assert.That(retard.preferredWidth, Is.LessThanOrEqualTo(retard.rectTransform.rect.width - 2 * temps.largeurDesFleches),
                 "le nom du retard passe sous ses flèches");
+            var battement = ecran.NomDeLaLigne(LigneDeLEcran.BattementAuSol);
+            Assert.That(battement.text, Does.Contain(EcranDuTemps.BATTEMENT_AFFICHE), "le battement au sol n'est pas affiché : le contrôle mesure le mauvais nom");
+            Assert.That(battement.preferredWidth, Is.LessThanOrEqualTo(battement.rectTransform.rect.width - 2 * temps.largeurDesFleches),
+                "le nom du battement passe sous ses flèches");
         }
 
         // ------------------------------- le combat suspendu
