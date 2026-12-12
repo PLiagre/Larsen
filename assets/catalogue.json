@@ -180,6 +180,19 @@
       "outil": "blender"
     },
     {
+      "id": "mannequin-tertre",
+      "categorie": "3d",
+      "slot": "decor:mannequin",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decor/mannequin-tertre/mannequin-tertre.fbx",
+        "unity/Assets/Larsen/Assets/3d/decor/mannequin-tertre/mannequin-tertre.blend"
+      ],
+      "recette": "assets/recettes/mannequin-tertre",
+      "outil": "meshy"
+    },
+    {
       "id": "objet-broigne-a-fusibles",
       "categorie": "3d",
       "slot": "objet:broigne-a-fusibles",
