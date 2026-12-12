@@ -677,13 +677,13 @@ namespace Larsen.Tests
         // Pose l'horloge audio à `ecartMs` du temps `temps` du morceau.
         void PoserLHorloge(int temps, double ecartMs = 0) => source.TempsDsp = horloge.Depart + temps * DureeDUnTemps + ecartMs / 1000;
 
-        // Un mannequin à `distance` du héros et à `angle` degrés de son regard (vers +z).
-        Mannequin PoserUnMannequin(float distance, float angle)
+        // Un mannequin à `distance` du héros (ou de `depuis`) et à `angle` degrés de son regard (vers +z).
+        Mannequin PoserUnMannequin(float distance, float angle, Vector3? depuis = null)
         {
             var corps = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             aDetruire.Add(corps);
             var mannequin = corps.AddComponent<Mannequin>();
-            corps.transform.position = controle.transform.position + new Vector3(Mathf.Sin(angle * Mathf.Deg2Rad), 0, Mathf.Cos(angle * Mathf.Deg2Rad)) * distance;
+            corps.transform.position = (depuis ?? controle.transform.position) + new Vector3(Mathf.Sin(angle * Mathf.Deg2Rad), 0, Mathf.Cos(angle * Mathf.Deg2Rad)) * distance;
             Physics.SyncTransforms();
             return mannequin;
         }
@@ -714,15 +714,20 @@ namespace Larsen.Tests
         public void LaSpecialeTouchePlusLoinEtPlusLargeQueLAttaque([Values] bool squelette)
         {
             PoserLaScene(squelette);
-            // Trop loin et trop de côté pour l'attaque, à portée de la spéciale.
-            float distance = (r.suiteDeLAttaque[0].portee + r.porteeDeLaSpeciale) / 2 + 0.5f;
+            // Le premier coup fait avancer le héros de son avancée, vers +z : les mannequins se posent autour du point
+            // d'où il frappe, et d'où la spéciale part ensuite. Trop loin et trop de côté pour l'attaque, à portée de la
+            // spéciale.
+            var premier = AttaqueDuHeros.DeLaSuite(r, 0);
+            var frappe = controle.transform.position + Vector3.forward * premier.avancee;
+            float distance = (premier.portee + r.porteeDeLaSpeciale) / 2 + 0.5f;
             float angle = r.demiAngleDeLaSpeciale - 5;
-            var loin = PoserUnMannequin(distance, 0);
-            var deCote = PoserUnMannequin(r.suiteDeLAttaque[0].portee * 0.9f, angle);
-            var derriere = PoserUnMannequin(r.suiteDeLAttaque[0].portee * 0.9f, 180);
+            var loin = PoserUnMannequin(distance, 0, frappe);
+            var deCote = PoserUnMannequin(premier.portee * 0.9f, angle, frappe);
+            var derriere = PoserUnMannequin(premier.portee * 0.9f, 180, frappe);
 
             Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True);
             FinirLeGeste();
+            Assert.That(Vector3.Distance(controle.transform.position, frappe), Is.LessThan(controle.Corps.skinWidth + 1e-3f), "le premier coup n'a pas mené le héros au point d'où il frappe : le test ne prouve rien");
             Assert.That(loin.CoupsRecus + deCote.CoupsRecus, Is.EqualTo(0), "l'attaque touche ce qui devait être hors de sa portée : le test ne prouve rien");
 
             Assert.That(controle.Commander(ActionDuHeros.Speciale, Vector2.up), Is.True);

@@ -280,7 +280,8 @@ namespace Larsen.Tests
 
         // Rouge d'abord : chacune des cinq armes du fichier du jeu, portée, donne à l'attaque qui part les sept chiffres du
         // premier coup de la suite de `ReglagesDuHeros.asset`, lus dans l'asset : l'élan, le coup, la récupération, la portée,
-        // le demi-angle, les dégâts, et elle enchaîne ; aucune ne porte de genre.
+        // le demi-angle, les dégâts, et elle enchaîne ; aucune ne porte de genre. Chaque arme frappe d'une attaque fraîche,
+        // le délai de la suite passé : la suite ne mêle pas un coup suivant à la comparaison.
         [Test]
         public void ChaqueArmePorteeDonneLAttaqueDuReglage()
         {
@@ -301,6 +302,7 @@ namespace Larsen.Tests
                 Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True, "l'attaque ne part pas avec " + arme.Nom);
                 var a = controle.Automate.AttaqueEnCours;
                 Assert.That(a.genre, Is.Null, arme.Nom + " : l'attaque porte un genre");
+                Assert.That(a.rang == 0 && !a.duDash, Is.True, arme.Nom + " : l'attaque n'est pas un premier coup de la suite, le test ne prouve rien");
                 Assert.That(a.elan, Is.EqualTo(premier.elan), arme.Nom + " : l'élan");
                 Assert.That(a.coup, Is.EqualTo(premier.coup), arme.Nom + " : le coup");
                 Assert.That(a.recuperation, Is.EqualTo(premier.recuperation), arme.Nom + " : la récupération");
@@ -310,6 +312,9 @@ namespace Larsen.Tests
                 Assert.That(a.enchaine, Is.True, arme.Nom + " : l'attaque n'enchaîne pas");
                 for (int pas = 0; pas < 2000 && controle.Automate.Etat != EtatDuHeros.Libre; pas++) controle.Avancer(0.01f);
                 Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre), "le héros ne redevient pas libre après le coup de " + arme.Nom);
+                // Une attaque pressée dans le délai de la suite lancerait le coup suivant : le délai passe, et l'arme
+                // suivante frappe d'un premier coup.
+                controle.Avancer(livre.delaiDeLaSuite + 0.01f);
             }
         }
 

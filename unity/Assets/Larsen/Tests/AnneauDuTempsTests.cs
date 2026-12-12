@@ -62,6 +62,8 @@ namespace Larsen.Tests
             controle = objet.AddComponent<ControleDuHeros>();
             controle.reglages = reglages;
             controle.Placer(AILLEURS + Vector3.up);
+            dashsPartis = 0;
+            controle.UnGesteEstJuge += CompterLesDashs;
 
             var morceau = Poser(new GameObject("Morceau d'essai", typeof(AudioSource)));
             horloge = morceau.AddComponent<HorlogeDuMorceau>();
@@ -116,17 +118,29 @@ namespace Larsen.Tests
         }
 
         // Un dash pressé dès que le héros peut repartir : les images passent (le héros avance), l'horloge audio ne bouge
-        // pas.
+        // pas. Une pression refusée pendant le dash d'avant est gardée et part d'elle-même à sa fin : le dash est pressé une
+        // fois, puis les images passent jusqu'à ce qu'il parte, de l'appel ou de l'appui gardé, sans pression de plus qui
+        // ferait partir un dash de trop.
         void PresserDesQuePossible()
         {
             controle.Automate.Diriger(Vector2.left);
+            int numero = dashsPartis;
+            if (controle.Commander(ActionDuHeros.Dash)) return;
             for (int i = 0; i < IMAGES_MAX_ENTRE_DEUX_GESTES; i++)
             {
-                if (controle.Commander(ActionDuHeros.Dash)) return;
                 controle.Avancer(UNE_IMAGE_S);
                 anneau.Actualiser();
+                if (dashsPartis != numero) return;
+                if (!controle.Appui.Garde && controle.Commander(ActionDuHeros.Dash)) return;
             }
             Assert.Fail("le dash n'a pas pu repartir en " + IMAGES_MAX_ENTRE_DEUX_GESTES + " images");
+        }
+
+        // Les dashs partis, comptés à leur annonce : un dash gardé s'annonce quand il part.
+        int dashsPartis;
+        void CompterLesDashs(GesteDuHeros geste)
+        {
+            if (geste.Action == ActionDuHeros.Dash) dashsPartis++;
         }
 
         Color CouleurPeinte()
