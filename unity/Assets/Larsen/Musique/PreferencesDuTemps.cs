@@ -4,11 +4,13 @@ using UnityEngine;
 
 namespace Larsen
 {
-    // Ce que le joueur règle du temps : la demi-fenêtre du jugement et le décalage de son matériel, en millisecondes.
-    // Leurs valeurs de départ, leurs bornes et leurs crans viennent de `ReglagesDuTemps`. Une valeur réglée
-    // est toujours ramenée dans ses bornes, et la fenêtre sur un cran : un fichier abîmé ou une main qui insiste ne
-    // sortent jamais de ce que les réglages permettent. Elles s'enregistrent en JSON à `Chemin` ; sans chemin, elles
-    // ne s'enregistrent pas.
+    // Ce que le joueur règle du temps : la demi-fenêtre du jugement et le décalage de son matériel, en millisecondes, et
+    // le battement au sol, caché ou affiché. Leurs valeurs de départ, leurs bornes et leurs crans viennent de
+    // `ReglagesDuTemps` ; le battement est caché au départ. Une valeur réglée est toujours ramenée dans ses bornes, et la
+    // fenêtre sur un cran : un fichier abîmé ou une main qui insiste ne sortent jamais de ce que les réglages permettent.
+    // Elles s'enregistrent en JSON à `Chemin` ; sans chemin, elles ne s'enregistrent pas. Un fichier écrit avant que le
+    // battement s'y enregistre n'a pas sa clé : il se lit, et le battement y vaut « caché », la valeur que JsonUtility
+    // donne à un booléen absent.
     public sealed class PreferencesDuTemps
     {
         const string NOM_DU_FICHIER = "temps.json";
@@ -18,6 +20,7 @@ namespace Larsen
         {
             public float demiFenetre;
             public float decalage;
+            public bool battementAuSol;
         }
 
         readonly ReglagesDuTemps reglages;
@@ -25,6 +28,8 @@ namespace Larsen
         public string Chemin { get; }
         public float DemiFenetreMs { get; private set; }
         public float DecalageMs { get; private set; }
+        // Vrai quand l'anneau du temps bat au sol sur chaque temps ; faux, il ne se montre qu'à l'éclat d'un geste juste.
+        public bool BattementAuSol { get; set; }
         // Vrai quand `Lire` a trouvé le fichier et l'a lu ; faux sans chemin, sans fichier, ou quand il est vide ou abîmé :
         // un fichier qui ne se lit pas compte comme un fichier absent.
         public bool FichierLu { get; private set; }
@@ -52,6 +57,7 @@ namespace Larsen
                 if (lu == null) throw new FormatException("le fichier est vide");
                 preferences.ReglerLaFenetre(lu.demiFenetre);
                 preferences.ReglerLeDecalage(lu.decalage);
+                preferences.BattementAuSol = lu.battementAuSol;
                 preferences.FichierLu = true;
             }
             catch (Exception e)
@@ -95,7 +101,7 @@ namespace Larsen
             if (Chemin == null) return;
             string dossier = Path.GetDirectoryName(Chemin);
             if (!string.IsNullOrEmpty(dossier)) Directory.CreateDirectory(dossier);
-            File.WriteAllText(Chemin, JsonUtility.ToJson(new Fichier { demiFenetre = DemiFenetreMs, decalage = DecalageMs }));
+            File.WriteAllText(Chemin, JsonUtility.ToJson(new Fichier { demiFenetre = DemiFenetreMs, decalage = DecalageMs, battementAuSol = BattementAuSol }));
         }
     }
 }

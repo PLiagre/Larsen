@@ -423,12 +423,11 @@ namespace Larsen.Tests
 
         [TestCase(48000)]
         [TestCase(44100)]
-        public void LeMorceauEtLeSonDeReussiteDeLAssetSeFabriquentAuxFrequencesCourantes(int frequence)
+        public void LeMorceauDeLAssetSeFabriqueAuxFrequencesCourantes(int frequence)
         {
             var r = AssetDatabase.LoadAssetAtPath<ReglagesDuTemps>(CHEMIN_DES_REGLAGES);
             Assert.That(r, Is.Not.Null);
             Assert.DoesNotThrow(() => MorceauDeSynthese.Fabriquer(r.Recette(), frequence));
-            Assert.That(SonDeReussite.Fabriquer(r.RecetteDeLaReussite(), frequence), Is.Not.Empty);
         }
 
         [Test]

@@ -82,13 +82,22 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-speciale", "b-ultime", "c-pret" }));
         }
 
-        // Les scénarios de la pause reprennent la pause que le premier a ouverte : la mesure commence dans « calibrage » et
-        // finit dans « mesure-refusee » ; la page des commandes, laissée ouverte pour sa photo, se referme dans « quitter ».
+        // Les scénarios de la pause reprennent la pause que le premier a ouverte, avec ses préférences sans fichier : le
+        // battement au sol s'y affiche ; la mesure commence dans « calibrage » et finit dans « mesure-refusee » ; la page des
+        // commandes, laissée ouverte pour sa photo, se referme dans « quitter ».
         [Test]
         public void LeGroupePauseJoueSesScenariosDansLOrdreOuIlsSEnchainent()
         {
             var noms = Capture.ScenariosDuGroupe("pause").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "annonce", "calibrage", "mesure-refusee", "page-des-commandes", "quitter", "retard-a-la-main" }));
+            Assert.That(noms, Is.EqualTo(new[] { "annonce", "battement-au-sol", "calibrage", "mesure-refusee", "page-des-commandes", "quitter", "retard-a-la-main" }));
+        }
+
+        // Le geste sur le temps : le sol nu, puis l'éclat du coup juste sur la même horloge figée, puis la pause par-dessus.
+        [Test]
+        public void LeGroupeDuGesteSurLeTempsJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("geste-sur-le-temps").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "1-sol-nu", "2-eclat", "3-reglages" }));
         }
 
         // Le butin : le seuil, la carte, l'objet équipé, la pause, les effets, puis la carte d'un légendaire ; chacun reprend ce

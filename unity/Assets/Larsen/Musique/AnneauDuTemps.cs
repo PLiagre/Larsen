@@ -4,15 +4,18 @@ using UnityEngine;
 
 namespace Larsen
 {
-    // L'anneau du temps sous le héros : un anneau plat qui le suit et bat sur chaque temps du morceau.
+    // L'anneau du temps sous le héros : un anneau plat qui le suit, et qui ne se montre qu'à la réussite.
     //   - Il suit le héros en x et en z, et se tient juste au-dessus de ses pieds.
-    //   - Il bat : sa taille grandit au temps puis revient au repos, selon la phase entre deux temps lue sur l'horloge
-    //     audio du morceau, jamais sur les images. Sans morceau qui joue, ou avant le premier temps, il reste au repos.
-    //   - Un geste jugé sur le temps (`UnGesteEstJuge`) le fait éclater, plus grand et blanchi le temps d'un éclat
-    //     mesuré lui aussi sur l'horloge audio, et joue le son de réussite. Un geste hors du temps ne change rien.
-    // Le maillage et le son sont fabriqués une fois, à la première image où l'horloge du morceau joue.
-    // Tous les chiffres viennent des réglages du temps de `horloge`.
-    [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer), typeof(AudioSource))]
+    //   - Un geste jugé sur le temps (`UnGesteEstJuge`) l'allume dans l'appel même qui le juge, donc à l'image de la
+    //     pression : à la taille de l'éclat, blanchi, pendant un éclat mesuré sur l'horloge audio du morceau, jamais sur
+    //     les images ; l'éclat fini, il s'éteint. Un geste hors du temps ne montre rien. L'anneau n'a pas de son : celui
+    //     du geste juste est la banque du Studio (`HabilleurStudio`).
+    //   - Le battement au sol (`PreferencesDuTemps.BattementAuSol`, caché sans préférences) : affiché, l'anneau se
+    //     montre toujours et bat sur chaque temps, sa taille grandit au temps puis revient au repos, selon la phase entre
+    //     deux temps lue sur l'horloge audio, sans le décalage calibré ; l'éclat s'y ajoute. Sans morceau qui joue, ou
+    //     avant le premier temps, il reste à sa taille de repos.
+    // Le maillage est fabriqué une fois. Tous les chiffres viennent des réglages du temps de `horloge`.
+    [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class AnneauDuTemps : MonoBehaviour
     {
         static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
@@ -21,7 +24,6 @@ namespace Larsen
         public HorlogeDuMorceau horloge;
 
         Mesh maillage;
-        AudioClip clip;
         ControleDuHeros herosBranche;
         MaterialPropertyBlock eclat;
         bool colore;
@@ -31,14 +33,24 @@ namespace Larsen
         public bool EclatEnCours { get; private set; }
         // Le facteur appliqué à l'échelle en x et en z : le battement, multiplié par l'éclat.
         public float Taille { get; private set; } = 1;
-        public int SonsJoues { get; private set; }
-        public AudioClip ClipDeReussite => clip;
+        // Le battement au sol, d'après les préférences du joueur que lit le morceau ; caché sans elles.
+        public bool BattementAffiche
+        {
+            get
+            {
+                var preferences = horloge != null ? horloge.Preferences : null;
+                return preferences != null && preferences.BattementAuSol;
+            }
+        }
+        // L'anneau se dessine : l'éclat d'un geste juste est en cours, ou le battement est affiché.
+        public bool Allume => Rendu.enabled;
 
         MeshRenderer rendu;
         MeshRenderer Rendu => rendu != null ? rendu : (rendu = GetComponent<MeshRenderer>());
 
         void Awake()
         {
+            Rendu.enabled = false;
             if (heros == null || horloge == null)
             {
                 Debug.LogError("ANNEAU : il manque le héros ou le morceau sur " + name);
@@ -55,13 +67,12 @@ namespace Larsen
             Debrancher();
             Detruire(maillage);
             maillage = null;
-            Detruire(clip);
-            clip = null;
         }
 
         void Update() => Actualiser();
 
-        // S'abonne aux gestes du héros, une seule fois même si on l'appelle deux fois.
+        // S'abonne aux gestes du héros, une seule fois même si on l'appelle deux fois, et se pose sous lui : éteint tant
+        // qu'aucun geste juste ne l'allume, sauf battement affiché.
         public void Brancher()
         {
             Debrancher();
@@ -69,6 +80,7 @@ namespace Larsen
             Preparer();
             herosBranche = heros;
             herosBranche.UnGesteEstJuge += Recevoir;
+            Actualiser();
         }
 
         void Debrancher()
@@ -78,27 +90,28 @@ namespace Larsen
             herosBranche = null;
         }
 
-        // Un geste sur le temps fait éclater l'anneau et sonner la réussite ; hors du temps, rien ne change.
+        // Un geste sur le temps fait éclater l'anneau, qui s'allume tout de suite ; hors du temps, rien ne change.
         void Recevoir(GesteDuHeros geste)
         {
             if (!geste.SurLeTemps || horloge == null || !horloge.Commence) return;
             Preparer();
             debutDeLEclat = Instant();
             EclatEnCours = true;
-            if (clip != null)
-            {
-                GetComponent<AudioSource>().PlayOneShot(clip);
-                SonsJoues++;
-            }
             Actualiser();
         }
 
-        // Pose l'anneau sous le héros, lui donne la taille du battement et de l'éclat, et sa couleur.
+        // Pose l'anneau sous le héros, lui donne la taille du battement (affiché) et de l'éclat, sa couleur, et ne
+        // l'allume que pendant l'éclat ou quand le battement est affiché.
         public void Actualiser()
         {
-            if (heros == null || horloge == null || horloge.reglages == null) return;
+            if (heros == null || horloge == null || horloge.reglages == null)
+            {
+                Rendu.enabled = false;
+                return;
+            }
             Preparer();
             var r = horloge.reglages;
+            bool affiche = BattementAffiche;
 
             var ici = heros.transform.position;
             transform.position = new Vector3(ici.x, heros.Corps.bounds.min.y + r.hauteurDeLAnneau, ici.z);
@@ -107,13 +120,15 @@ namespace Larsen
             bool commence = horloge.Commence;
             long echantillons = commence ? horloge.EchantillonsJoues : 0;
             double instant = commence ? horloge.Horloge.Instant(echantillons) : 0;
-            float taille = 1 + r.amplitudeDuBattement * (commence ? Battement(horloge.Horloge, echantillons, r.dureeDuBattement) : 0);
+            float battement = affiche && commence ? Battement(horloge.Horloge, echantillons, r.dureeDuBattement) : 0;
+            float taille = 1 + r.amplitudeDuBattement * battement;
             float reste = EclatEnCours ? RestantDeLEclat(instant, r) : 0;
             EclatEnCours = reste > 0;
             if (EclatEnCours) taille *= 1 + r.tailleDeLEclat * reste;
             Taille = taille;
             transform.localScale = new Vector3(taille, 1, taille);
             Peindre(reste);
+            Rendu.enabled = affiche || EclatEnCours;
         }
 
         // L'instant du morceau, lu sur l'horloge audio.
@@ -129,8 +144,8 @@ namespace Larsen
 
         // Le battement du temps en cours sur l'horloge `h`, après `echantillons` échantillons joués : 1 pile sur le temps,
         // 0 au bout de `dureeDuBattement` (une part du temps), et 0 avant le premier temps. La phase est la part parcourue
-        // entre ce temps et le suivant. Tant que le morceau n'a pas commencé, `Actualiser` ne l'appelle pas : l'anneau ne
-        // bat pas. Le témoin de la pause bat de la même façon.
+        // entre ce temps et le suivant. Tant que le morceau n'a pas commencé, ou le battement caché, `Actualiser` ne
+        // l'appelle pas : l'anneau ne bat pas. Le témoin de la pause bat toujours de cette façon.
         public static float Battement(Horloge h, long echantillons, float dureeDuBattement)
         {
             if (h == null || echantillons < 0 || !(dureeDuBattement > 0)) return 0;
@@ -164,12 +179,10 @@ namespace Larsen
             colore = true;
         }
 
-        // Fabrique le maillage tout de suite, et le son dès que l'horloge du morceau joue : sa fréquence est celle de
-        // la sortie audio.
+        // Fabrique le maillage une fois, dès que les réglages sont là.
         void Preparer()
         {
             if (maillage == null && horloge != null && horloge.reglages != null) FabriquerLeMaillage(horloge.reglages);
-            if (clip == null && horloge != null && horloge.Joue) FabriquerLeSon();
         }
 
         // Un anneau plat dans le plan XZ, normales vers le haut : deux sommets par segment (le bord extérieur et le
@@ -216,15 +229,6 @@ namespace Larsen
             maillage.SetTriangles(triangles, 0);
             maillage.RecalculateBounds();
             GetComponent<MeshFilter>().sharedMesh = maillage;
-        }
-
-        void FabriquerLeSon()
-        {
-            int frequence = horloge.Horloge.Frequence;
-            var donnees = SonDeReussite.Fabriquer(horloge.reglages.RecetteDeLaReussite(), frequence);
-            clip = AudioClip.Create("Réussite", donnees.Length, 1, frequence, false);
-            clip.SetData(donnees, 0);
-            GetComponent<AudioSource>().playOnAwake = false;
         }
 
         static void Detruire(Object objet)

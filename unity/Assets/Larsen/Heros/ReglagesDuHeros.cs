@@ -178,8 +178,6 @@ namespace Larsen
         public float hauteurDUneRangeeDuPanneau;
         [Tooltip("pixels : l'espace entre deux lignes du panneau")]
         public float espaceEntreLesLignesDuPanneau;
-        [Tooltip("rangées de texte que la phrase de l'anneau se réserve")]
-        public int rangeesDeLaPhraseDeLAnneau;
         [Tooltip("rangées de texte que la phrase de la zone de l'ennemi se réserve")]
         public int rangeesDeLaPhraseDeLaZone;
         [Tooltip("rangées de texte que la phrase du hors-temps se réserve")]

@@ -1139,7 +1139,8 @@ namespace Larsen.Tests
             Assert.That(pause.Ouvert, Is.True, "la pause ne s'ouvre pas");
             Assert.That(pause.PageOuverte, Is.False);
             Verifier("la pause", pause.Titre, pause.PhraseDuCombat, pause.Emplacements, pause.NomDeLaLigne(LigneDeLEcran.Tolerance), pause.PhraseDeLaLigne(LigneDeLEcran.Tolerance),
-                pause.NomDeLaLigne(LigneDeLEcran.RetardDuSon), pause.NomDeLaLigne(LigneDeLEcran.Repertoire), pause.NomDeLaLigne(LigneDeLEcran.Quitter), pause.Aide);
+                pause.NomDeLaLigne(LigneDeLEcran.RetardDuSon), pause.NomDeLaLigne(LigneDeLEcran.BattementAuSol), pause.NomDeLaLigne(LigneDeLEcran.Repertoire),
+                pause.NomDeLaLigne(LigneDeLEcran.Quitter), pause.Aide);
 
             pause.OuvrirLaPage();
             Rafraichir();

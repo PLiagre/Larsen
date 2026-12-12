@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Larsen
 {
     // Les chiffres du temps : le morceau de synthèse, la fenêtre du jugement et ses bornes, le bonus d'un geste sur le
-    // temps, le calibrage, le son de réussite et l'anneau. Aucun n'a de valeur dans le code : ils vivent dans
+    // temps, le calibrage et l'anneau. Aucun n'a de valeur dans le code : ils vivent dans
     // `ReglagesDuTemps.asset`. Un champ à 0 veut dire « non réglé », sauf le décalage de départ du joueur, où 0 est
     // une valeur (aucun retard du matériel). Les durées sont en secondes, les fenêtres et les décalages en
     // millisecondes, les fréquences en hertz, les volumes en part de la pleine échelle.
@@ -58,15 +58,6 @@ namespace Larsen
         [Tooltip("ms : au-delà de cette dispersion des tapes (l'écart médian à leur médiane), le calibrage est refusé et se recommence")]
         public float dispersionMaxDuCalibrage;
 
-        [Header("Le son de réussite")]
-        [Tooltip("Hz")]
-        public float frequenceDeLaReussite;
-        [Tooltip("le partiel sonne à la fréquence multipliée par ce rapport")]
-        public float rapportDuPartiel;
-        [Tooltip("s")]
-        public float dureeDeLaReussite;
-        public float volumeDeLaReussite;
-
         [Header("L'anneau")]
         [Tooltip("m : le rayon de l'anneau au repos")]
         public float rayonDeLAnneau;
@@ -76,13 +67,13 @@ namespace Larsen
         public int segmentsDeLAnneau;
         [Tooltip("m : au-dessus des pieds du héros, pour ne pas se confondre avec le sol")]
         public float hauteurDeLAnneau;
-        [Tooltip("part du rayon dont l'anneau grandit sur chaque temps")]
+        [Tooltip("part du rayon dont l'anneau grandit sur chaque temps, battement affiché ; le témoin de la pause aussi")]
         public float amplitudeDuBattement;
-        [Tooltip("part d'un temps que dure le battement, puis l'anneau revient au repos")]
+        [Tooltip("part d'un temps que dure le battement, puis l'anneau revient au repos ; le témoin de la pause aussi")]
         public float dureeDuBattement;
         [Tooltip("part du rayon dont l'anneau grandit quand il éclate")]
         public float tailleDeLEclat;
-        [Tooltip("s d'horloge audio : l'éclat d'un geste juste")]
+        [Tooltip("s d'horloge audio : l'éclat d'un geste juste, le seul moment où l'anneau se montre quand le battement est caché")]
         public float dureeDeLEclat;
 
         [Header("La pause")]
@@ -167,14 +158,6 @@ namespace Larsen
             VolumeDeLaCaisseClaire = volumeDeLaCaisseClaire,
             DureeDuCharleston = dureeDuCharleston,
             VolumeDuCharleston = volumeDuCharleston,
-        };
-
-        public RecetteDuSonDeReussite RecetteDeLaReussite() => new RecetteDuSonDeReussite
-        {
-            Frequence = frequenceDeLaReussite,
-            RapportDuPartiel = rapportDuPartiel,
-            Duree = dureeDeLaReussite,
-            Volume = volumeDeLaReussite,
         };
     }
 }

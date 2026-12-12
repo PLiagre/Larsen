@@ -131,7 +131,8 @@ namespace Larsen.Tests
                 Assert.That(anneaux[0].heros, Is.SameAs(heros[0]), "l'anneau ne suit pas le héros de la scène");
                 Assert.That(anneaux[0].horloge, Is.SameAs(horloges[0]), "l'anneau ne bat pas sur le morceau de la scène");
                 Assert.That(anneaux[0].GetComponent<MeshRenderer>().sharedMaterial, Is.SameAs(matiere), "l'anneau n'a pas sa matière");
-                Assert.That(anneaux[0].GetComponent<AudioSource>().playOnAwake, Is.False, "le son de réussite sonnerait à l'éveil");
+                // Le son d'un geste juste est la banque du Studio : l'anneau n'en a pas à lui.
+                Assert.That(anneaux[0].GetComponent<AudioSource>(), Is.Null, "l'anneau a une source audio : un second son partirait sur un geste juste");
             });
         }
 

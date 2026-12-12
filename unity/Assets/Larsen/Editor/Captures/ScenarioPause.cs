@@ -5,13 +5,15 @@ using UnityEngine;
 namespace Larsen.Captures
 {
     // La pause (groupe « pause » : `-larsenScenario pause`) : la pause ouverte pendant que l'ennemi annonçait un coup sur
-    // le héros, le combo à trois gardé et dit dans sa phrase avec les temps qui restent avant qu'il commence à retomber ; la mesure du retard du son en cours, ses touches nommées
+    // le héros, le combo à trois gardé et dit dans sa phrase avec les temps qui restent avant qu'il commence à retomber ;
+    // la ligne « Battement au sol » passée sur « affiché » ; la mesure du retard du son en cours, ses touches nommées
     // et le témoin au repos ; la mesure refusée, ses chiffres et la voie à la main ; la page « Commandes et règles »
-    // ouverte à la place des lignes ; la confirmation de « Quitter le jeu » ; puis le retard réglé à la main, choisi par
-    // le pointeur et seul désigné, sa phrase disant dans quel sens le régler. Les six se jouent dans l'ordre de leur nom :
-    // « annonce » fabrique l'ennemi, monte le combo, pose l'horloge audio figée, ouvre la pause et vérifie que la zone a
-    // disparu ; « calibrage » laisse une mesure en cours que « mesure-refusee » finit, sans rien entre eux ; « quitter »
-    // referme d'abord la page que « page-des-commandes » a laissée ouverte. Ce que l'un pose reste pour le suivant.
+    // ouverte à la place des lignes, ses cinq phrases de règles ; la confirmation de « Quitter le jeu » ; puis le retard
+    // réglé à la main, choisi par le pointeur et seul désigné, sa phrase disant dans quel sens le régler. Les sept se jouent
+    // dans l'ordre de leur nom : « annonce » fabrique l'ennemi, monte le combo, pose l'horloge audio figée et des
+    // préférences sans fichier, ouvre la pause et vérifie que la zone a disparu ; « calibrage » laisse une mesure en cours
+    // que « mesure-refusee » finit, sans rien entre eux ; « quitter » referme d'abord la page que « page-des-commandes » a
+    // laissée ouverte. Ce que l'un pose reste pour le suivant.
     static class ScenarioPause
     {
         // La caméra garde sa rotation de la scène et recule le long de son axe de visée, vers le milieu héros-ennemi.
@@ -33,6 +35,9 @@ namespace Larsen.Captures
         const int CRANS_A_LA_MAIN = 7;
         const float TOLERANCE = 0.01f;
         const string CONFIRMATION = "Valider encore pour quitter";
+        // Les phrases de règles de la page, l'arène ayant ses réglages des couches : la zone, le hors-temps, la vie, le
+        // combo, l'ultime.
+        const int PHRASES_DE_LA_PAGE = 5;
         // Le combo que la pause annonce gardé, et les temps passés depuis ses gestes quand elle s'ouvre.
         const int COMBO_ANNONCE = 3;
         const int TEMPS_DEPUIS_LES_GESTES = 2;
@@ -121,6 +126,32 @@ namespace Larsen.Captures
                 yield return null;
         }
 
+        // La pause, toujours ouverte, sur la ligne « Battement au sol », passée sur « affiché » par la droite : le nom de la
+        // ligne le dit, et l'état s'écrit dans les préférences sans fichier que « annonce » a posées.
+        [ScenarioDeCapture("pause", "battement-au-sol")]
+        static IEnumerator BattementAuSol(Camera camera)
+        {
+            var ecran = Retrouver<EcranDuTemps>();
+            var horloge = Retrouver<HorlogeDuMorceau>();
+            if (!ecran.Ouvert) throw new InvalidOperationException("la pause n'est pas restée ouverte");
+            var preferences = horloge.Preferences;
+            if (preferences == null || preferences.Chemin != null) throw new InvalidOperationException("les préférences de la capture ne sont pas celles, sans fichier, que « annonce » a posées");
+            string cache = "Battement au sol : " + EcranDuTemps.BATTEMENT_CACHE;
+            if (!ecran.NomDeLaLigne(LigneDeLEcran.BattementAuSol).text.Contains(cache))
+                throw new InvalidOperationException("la ligne ne dit pas « " + cache + " » au départ : " + ecran.NomDeLaLigne(LigneDeLEcran.BattementAuSol).text);
+
+            ecran.Choisir(LigneDeLEcran.BattementAuSol);
+            if (ecran.Ligne != LigneDeLEcran.BattementAuSol) throw new InvalidOperationException("la pause n'est pas sur « Battement au sol » : " + ecran.Ligne);
+            ecran.Droite();
+            if (!preferences.BattementAuSol) throw new InvalidOperationException("la droite n'affiche pas le battement au sol");
+            string affiche = "Battement au sol : " + EcranDuTemps.BATTEMENT_AFFICHE;
+            string nom = ecran.NomDeLaLigne(LigneDeLEcran.BattementAuSol).text;
+            if (!nom.Contains(affiche)) throw new InvalidOperationException("la ligne ne dit pas « " + affiche + " » : " + nom);
+            if (ecran.PhraseDeLaLigne(LigneDeLEcran.BattementAuSol) != null) throw new InvalidOperationException("la ligne du battement porte une phrase");
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+        }
+
         // La pause, toujours ouverte, sur la ligne du retard du son, mesure en cours : trois appuis faits, chacun pile sur
         // un temps, et l'horloge arrêtée sur le dernier. Le témoin reste pourtant au repos : la mesure ne montre aucun temps
         // à l'image, elle mesure ce que le joueur entend.
@@ -132,8 +163,7 @@ namespace Larsen.Captures
             if (!ecran.Ouvert) throw new InvalidOperationException("la pause n'est pas restée ouverte");
             if (source == null) throw new InvalidOperationException("l'horloge audio figée n'est pas posée");
 
-            ecran.Descendre();
-            ecran.Descendre();
+            ecran.Choisir(LigneDeLEcran.RetardDuSon);
             if (ecran.Ligne != LigneDeLEcran.RetardDuSon) throw new InvalidOperationException("la pause n'est pas sur la ligne du retard du son : " + ecran.Ligne);
             ecran.Valider();
             double duree = 60.0 / horloge.reglages.tempo;
@@ -195,6 +225,11 @@ namespace Larsen.Captures
             int textes = ecran.TextesDeLaPage.Count;
             if (textes == 0 || textes != ecran.LignesDeLaPage.Count + ecran.PhrasesDeLaPage.Count)
                 throw new InvalidOperationException("la page a " + textes + " textes pour " + ecran.LignesDeLaPage.Count + " lignes et " + ecran.PhrasesDeLaPage.Count + " phrases");
+            if (ecran.PhrasesDeLaPage.Count != PHRASES_DE_LA_PAGE)
+                throw new InvalidOperationException("la page a " + ecran.PhrasesDeLaPage.Count + " phrases de règles au lieu de " + PHRASES_DE_LA_PAGE);
+            foreach (var phrase in ecran.PhrasesDeLaPage)
+                if (phrase.texte.IndexOf("anneau", StringComparison.OrdinalIgnoreCase) >= 0)
+                    throw new InvalidOperationException("une phrase de la page parle de l'anneau : " + phrase.texte);
             if (ecran.TitreDeLaPage.text != EcranDuTemps.TITRE_DE_LA_PAGE)
                 throw new InvalidOperationException("le titre de la page est « " + ecran.TitreDeLaPage.text + " »");
             bool frapper = false;

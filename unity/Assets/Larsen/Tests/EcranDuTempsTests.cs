@@ -14,12 +14,14 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
 {
-    // La pause : six lignes qu'on parcourt en boucle, la tolérance qui ne sort pas de ses bornes et avance d'un cran
+    // La pause : sept lignes qu'on parcourt en boucle, la tolérance qui ne sort pas de ses bornes et avance d'un cran
     // par pression, par la molette ou par ◄ ►, le calibrage qui règle le décalage sur les tapes lues à l'horloge audio,
-    // un calibrage interrompu qui ne change rien, quitter qui demande une seconde validation, un clic qui choisit et
+    // un calibrage interrompu qui ne change rien, le battement au sol qui se cache ou s'affiche par ◄ ►, par la
+    // validation ou par un clic, dit son état dans son nom, s'enregistre et ne suit pas la molette,
+    // quitter qui demande une seconde validation, un clic qui choisit et
     // valide la ligne sous le pointeur, le pointeur qui bouge sur une ligne et la choisit, la pause ouverte qui coupe les
     // entrées du héros sans arrêter le morceau et dit le combo gardé avec son délai, la page « Commandes et règles » : les lignes du panneau des
-    // commandes à gauche, les six phrases de règles à droite, et la toile : un voile, un panneau opaque qui couvre tout le texte, une phrase par ligne de réglage et
+    // commandes à gauche, les cinq phrases de règles à droite, et la toile : un voile, un panneau opaque qui couvre tout le texte, une phrase par ligne de réglage et
     // la ligne des touches tirée des liaisons, et les emplacements du butin dits sous la phrase du combat, une rangée
     // chacun. L'horloge audio est posée là où le test la veut et n'avance que quand il la déplace.
     // Les objets sont posés loin de l'arène et détruits après chaque test ; le fichier de préférences vit dans un
@@ -168,14 +170,15 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void MonterEtDescendreFontLeTourDesSixLignes()
+        public void MonterEtDescendreFontLeTourDesSeptLignes()
         {
             ecran.Ouvrir();
             var attendues = new[]
             {
-                LigneDeLEcran.Tolerance, LigneDeLEcran.RetardDuSon, LigneDeLEcran.CommandesEtRegles, LigneDeLEcran.Repertoire, LigneDeLEcran.Quitter, LigneDeLEcran.Reprendre
+                LigneDeLEcran.Tolerance, LigneDeLEcran.RetardDuSon, LigneDeLEcran.BattementAuSol, LigneDeLEcran.CommandesEtRegles,
+                LigneDeLEcran.Repertoire, LigneDeLEcran.Quitter, LigneDeLEcran.Reprendre
             };
-            Assert.That(Enum.GetValues(typeof(LigneDeLEcran)).Length, Is.EqualTo(attendues.Length), "la pause n'a pas six lignes");
+            Assert.That(Enum.GetValues(typeof(LigneDeLEcran)).Length, Is.EqualTo(attendues.Length), "la pause n'a pas sept lignes");
             foreach (var attendue in attendues)
             {
                 ecran.Descendre();
@@ -189,6 +192,11 @@ namespace Larsen.Tests
             ecran.Monter();
             Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.CommandesEtRegles), "« Commandes et règles » n'est pas juste avant « Répertoire »");
             Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.CommandesEtRegles).text, Does.Contain("Commandes et règles"));
+            ecran.Monter();
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.BattementAuSol), "« Battement au sol » n'est pas juste avant « Commandes et règles »");
+            Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.BattementAuSol).text, Does.Contain("Battement au sol"));
+            ecran.Monter();
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.RetardDuSon), "« Retard du son » n'est pas juste avant « Battement au sol »");
         }
 
         [Test]
@@ -231,8 +239,128 @@ namespace Larsen.Tests
             ecran.Droite();
             Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(depart));
             Assert.That(Preferences.DecalageMs, Is.EqualTo(retard));
+            Assert.That(Preferences.BattementAuSol, Is.False, "gauche et droite hors d'une ligne de réglage ont affiché le battement au sol");
             Assert.That(ecran.Ligne, Is.EqualTo(ligne));
             Assert.That(File.Exists(chemin), Is.False, "rien n'a changé : rien ne s'enregistre");
+        }
+
+        // ------------------------------- le battement au sol
+
+        [Test]
+        public void LeBattementAuSolEstCacheAuDepartEtLeDitDansSonNom()
+        {
+            ecran.Ouvrir();
+            Assert.That(Preferences.BattementAuSol, Is.False, "le battement au sol n'est pas caché au départ");
+            Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.BattementAuSol).text, Is.EqualTo("Battement au sol : caché"),
+                "la ligne ne dit pas que le battement est caché");
+            Assert.That(EcranDuTemps.BATTEMENT_CACHE, Is.EqualTo("caché"));
+            Assert.That(EcranDuTemps.BATTEMENT_AFFICHE, Is.EqualTo("affiché"));
+            Assert.That(ecran.PhraseDeLaLigne(LigneDeLEcran.BattementAuSol), Is.Null, "le battement au sol porte une phrase : le joueur découvre le temps en jouant");
+            Assert.That(File.Exists(chemin), Is.False, "ouvrir la pause a enregistré un fichier");
+        }
+
+        [Test]
+        public void DroiteAfficheGaucheCacheEtChaqueChangementSEnregistre()
+        {
+            AllerA(LigneDeLEcran.BattementAuSol);
+            float fenetre = Preferences.DemiFenetreMs;
+            float retard = Preferences.DecalageMs;
+
+            ecran.Droite();
+            Assert.That(Preferences.BattementAuSol, Is.True, "droite n'affiche pas le battement au sol");
+            Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.BattementAuSol).text, Does.Contain("Battement au sol : affiché"), "la ligne ne dit pas que le battement est affiché");
+            Assert.That(File.Exists(chemin), Is.True, "le battement affiché n'est pas enregistré");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).BattementAuSol, Is.True, "le fichier ne garde pas le battement affiché");
+
+            ecran.Droite();
+            Assert.That(Preferences.BattementAuSol, Is.True, "droite une seconde fois cache le battement au sol");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).BattementAuSol, Is.True);
+
+            ecran.Gauche();
+            Assert.That(Preferences.BattementAuSol, Is.False, "gauche ne cache pas le battement au sol");
+            Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.BattementAuSol).text, Does.Contain("Battement au sol : caché"));
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).BattementAuSol, Is.False, "le fichier ne garde pas le battement caché");
+
+            ecran.Gauche();
+            Assert.That(Preferences.BattementAuSol, Is.False, "gauche une seconde fois affiche le battement au sol");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).BattementAuSol, Is.False);
+
+            Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(fenetre), "régler le battement a changé la tolérance");
+            Assert.That(Preferences.DecalageMs, Is.EqualTo(retard), "régler le battement a changé le retard");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.BattementAuSol));
+        }
+
+        [Test]
+        public void ValiderBasculeLeBattementAuSol()
+        {
+            AllerA(LigneDeLEcran.BattementAuSol);
+            ecran.Valider();
+            Assert.That(Preferences.BattementAuSol, Is.True, "valider n'affiche pas le battement caché");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).BattementAuSol, Is.True, "le fichier ne garde pas le battement affiché par la validation");
+            ecran.Valider();
+            Assert.That(Preferences.BattementAuSol, Is.False, "valider ne cache pas le battement affiché");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).BattementAuSol, Is.False, "le fichier ne garde pas le battement caché par la validation");
+            Assert.That(ecran.Ouvert, Is.True, "valider sur le battement au sol ferme la pause");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.BattementAuSol), "valider sur le battement au sol change de ligne");
+        }
+
+        [Test]
+        public void LesFlechesDuBattementSEteignentASonBout()
+        {
+            Assert.That(temps.couleurDeLaFlecheEteinte, Is.Not.EqualTo(temps.couleurDuChoix), "la flèche éteinte a la couleur de la flèche allumée");
+            AllerA(LigneDeLEcran.BattementAuSol);
+            var gauche = ecran.FlecheGaucheDeLaLigne(LigneDeLEcran.BattementAuSol);
+            var droite = ecran.FlecheDroiteDeLaLigne(LigneDeLEcran.BattementAuSol);
+            Assert.That(gauche, Is.Not.Null, "la ligne du battement n'a pas de flèche ◄");
+            Assert.That(droite, Is.Not.Null, "la ligne du battement n'a pas de flèche ►");
+            Assert.That(gauche.color, Is.EqualTo(temps.couleurDeLaFlecheEteinte), "caché, ◄ reste allumée");
+            Assert.That(droite.color, Is.EqualTo(temps.couleurDuChoix), "caché, ► est éteinte");
+            ecran.Droite();
+            Assert.That(gauche.color, Is.EqualTo(temps.couleurDuChoix), "affiché, ◄ reste éteinte");
+            Assert.That(droite.color, Is.EqualTo(temps.couleurDeLaFlecheEteinte), "affiché, ► reste allumée");
+        }
+
+        [Test]
+        public void UnClicSurLesFlechesOuSurLaLigneDuBattementLeRegle()
+        {
+            ecran.Ouvrir();
+            var gauche = ecran.FlecheGaucheDeLaLigne(LigneDeLEcran.BattementAuSol);
+            var droite = ecran.FlecheDroiteDeLaLigne(LigneDeLEcran.BattementAuSol);
+            var ligne = ecran.RectDeLaLigne(LigneDeLEcran.BattementAuSol);
+            Assert.That(gauche, Is.Not.Null, "la ligne du battement n'a pas de flèche ◄");
+            Assert.That(droite, Is.Not.Null, "la ligne du battement n'a pas de flèche ►");
+            Assert.That(gauche.text, Is.EqualTo("◄"));
+            Assert.That(droite.text, Is.EqualTo("►"));
+            // Le centre de la ligne n'est sur aucune flèche : un clic au centre valide la ligne, il ne règle pas.
+            Assert.That(RectTransformUtility.RectangleContainsScreenPoint(gauche.rectTransform, Centre(ligne), null), Is.False, "le centre de la ligne est sur ◄");
+            Assert.That(RectTransformUtility.RectangleContainsScreenPoint(droite.rectTransform, Centre(ligne), null), Is.False, "le centre de la ligne est sur ►");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Reprendre));
+
+            Cliquer(droite.rectTransform);
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.BattementAuSol), "le clic sur ► ne choisit pas la ligne du battement");
+            Assert.That(Preferences.BattementAuSol, Is.True, "le clic sur ► n'affiche pas le battement");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).BattementAuSol, Is.True, "le clic sur ► n'enregistre pas le battement affiché");
+
+            Cliquer(gauche.rectTransform);
+            Assert.That(Preferences.BattementAuSol, Is.False, "le clic sur ◄ ne cache pas le battement");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).BattementAuSol, Is.False, "le clic sur ◄ n'enregistre pas le battement caché");
+
+            Cliquer(ligne);
+            Assert.That(Preferences.BattementAuSol, Is.True, "un clic sur la ligne n'affiche pas le battement caché");
+            Assert.That(ecran.Ouvert, Is.True, "un clic sur la ligne du battement ferme la pause");
+            Cliquer(ligne);
+            Assert.That(Preferences.BattementAuSol, Is.False, "un second clic sur la ligne ne cache pas le battement affiché");
+        }
+
+        [Test]
+        public void LaMoletteNeChangePasLeBattementAuSol()
+        {
+            AllerA(LigneDeLEcran.BattementAuSol);
+            float depart = Preferences.DemiFenetreMs;
+            ecran.Tourner(1);
+            Assert.That(Preferences.BattementAuSol, Is.False, "la molette a affiché le battement au sol");
+            Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(depart + temps.pasDeLaFenetre).Within(TOLERANCE_MS), "la molette sur le battement ne change pas la tolérance d'un cran");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Tolerance), "la molette sur le battement ne choisit pas la ligne de la tolérance");
         }
 
         // ------------------------------- le retard du son, réglé à la main
@@ -605,6 +733,10 @@ namespace Larsen.Tests
             AllerA(LigneDeLEcran.Quitter);
             ecran.Valider();
             Verifier("pendant la confirmation de quitter");
+            AllerA(LigneDeLEcran.BattementAuSol);
+            ecran.Droite();
+            Assert.That(Preferences.BattementAuSol, Is.True, "le battement au sol ne s'affiche pas : le contrôle ne prouve rien");
+            Verifier("quand le battement au sol est affiché");
         }
 
         // Chaque phrase tient dans les rangées qu'elle se réserve, quoi qu'elle dise ; la hauteur réservée est bien celle
@@ -928,7 +1060,8 @@ namespace Larsen.Tests
             var rects = new[]
             {
                 ecran.RectDeLaLigne(LigneDeLEcran.Reprendre), ecran.RectDeLaLigne(LigneDeLEcran.Tolerance),
-                ecran.RectDeLaLigne(LigneDeLEcran.RetardDuSon), ecran.RectDeLaLigne(LigneDeLEcran.CommandesEtRegles),
+                ecran.RectDeLaLigne(LigneDeLEcran.RetardDuSon), ecran.RectDeLaLigne(LigneDeLEcran.BattementAuSol),
+                ecran.RectDeLaLigne(LigneDeLEcran.CommandesEtRegles),
                 ecran.RectDeLaLigne(LigneDeLEcran.Repertoire), ecran.RectDeLaLigne(LigneDeLEcran.Quitter),
                 ecran.FlecheGauche, ecran.FlecheDroite,
                 ecran.FlecheGaucheDeLaLigne(LigneDeLEcran.RetardDuSon).rectTransform, ecran.FlecheDroiteDeLaLigne(LigneDeLEcran.RetardDuSon).rectTransform,
@@ -1463,9 +1596,11 @@ namespace Larsen.Tests
         {
             // La confirmation est le plus long des noms de « Quitter le jeu » ; le retard à sa borne basse, le plus long
             // des noms du retard (« -250 ms » avec la donnée livrée) ; la tolérance à sa borne haute, le plus long des
-            // noms de la tolérance (« 150 ms avant ou après le temps » avec la donnée livrée).
+            // noms de la tolérance (« 150 ms avant ou après le temps » avec la donnée livrée) ; le battement au sol affiché,
+            // le plus long des deux noms du battement.
             Preferences.ReglerLeDecalage(-temps.decalageMax);
             Preferences.ReglerLaFenetre(temps.demiFenetreMax);
+            Preferences.BattementAuSol = true;
             Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(temps.demiFenetreMax), "la tolérance n'est pas à sa borne haute");
             AllerA(LigneDeLEcran.Quitter);
             ecran.Valider();
@@ -1505,6 +1640,10 @@ namespace Larsen.Tests
             var retard = ecran.NomDeLaLigne(LigneDeLEcran.RetardDuSon);
             Assert.That(retard.preferredWidth, Is.LessThanOrEqualTo(retard.rectTransform.rect.width - 2 * temps.largeurDesFleches),
                 "le nom du retard passe sous ses flèches");
+            var battement = ecran.NomDeLaLigne(LigneDeLEcran.BattementAuSol);
+            Assert.That(battement.text, Does.Contain(EcranDuTemps.BATTEMENT_AFFICHE), "le battement au sol n'est pas affiché : le contrôle mesure le mauvais nom");
+            Assert.That(battement.preferredWidth, Is.LessThanOrEqualTo(battement.rectTransform.rect.width - 2 * temps.largeurDesFleches),
+                "le nom du battement passe sous ses flèches");
         }
 
         // ------------------------------- le combat suspendu
@@ -1870,10 +2009,10 @@ namespace Larsen.Tests
         }
 
         // La page porte, à gauche, les lignes du panneau des commandes (les mêmes textes, dans le même ordre) et, à droite,
-        // exactement les six phrases de règles, avec leurs rangées : l'anneau, la zone, le hors-temps, la vie, le combo,
+        // exactement les cinq phrases de règles, avec leurs rangées : la zone, le hors-temps, la vie, le combo,
         // l'ultime ; puis le retour tiré des liaisons. Le panneau n'a plus les phrases : la page est seule à les dire.
         [Test]
-        public void LaPagePorteLesLignesDuPanneauACaucheEtLesSixPhrasesADroite()
+        public void LaPagePorteLesLignesDuPanneauACaucheEtLesCinqPhrasesADroite()
         {
             couchesDuCombo = CouchesEnSceneTests.CouchesLivrees();
             var couches = couchesDuCombo;
@@ -1890,26 +2029,25 @@ namespace Larsen.Tests
             var attendues = LegendesDesCommandes.Lignes(controle.Entrees, ecran.Entrees, temps, touche => touche);
             var phrasesAttendues = new (string texte, int rangees)[]
             {
-                (LegendesDesCommandes.PHRASE_DE_L_ANNEAU, reglages.rangeesDeLaPhraseDeLAnneau),
                 (LegendesDesCommandes.PHRASE_DE_LA_ZONE, reglages.rangeesDeLaPhraseDeLaZone),
                 (LegendesDesCommandes.PHRASE_HORS_DU_TEMPS, reglages.rangeesDeLaPhraseHorsDuTemps),
                 (LegendesDesCommandes.PHRASE_DE_LA_VIE, reglages.rangeesDeLaPhraseDeLaVie),
                 (LegendesDesCommandes.PhraseDuCombo(couches), reglages.rangeesDeLaPhraseDuCombo),
                 (LegendesDesCommandes.PhraseDeLUltime(reglages), reglages.rangeesDeLaPhraseDeLUltime),
             };
-            Assert.That(phrasesAttendues, Has.Length.EqualTo(6));
+            Assert.That(phrasesAttendues, Has.Length.EqualTo(5));
             Assert.That(phrasesAttendues.Select(p => p.rangees), Has.All.GreaterThan(0), "une phrase n'a pas ses rangées réglées : la preuve ne prouve rien");
             var duPanneau = PanneauDesCommandes.PhrasesDuPanneau(reglages, couches);
-            Assert.That(duPanneau.Select(f => (f.texte, f.rangees)), Is.EqualTo(phrasesAttendues), "les phrases que lit la pause ne sont pas les six attendues, avec leurs rangées");
+            Assert.That(duPanneau.Select(f => (f.texte, f.rangees)), Is.EqualTo(phrasesAttendues), "les phrases que lit la pause ne sont pas les cinq attendues, avec leurs rangées");
 
             Assert.That(ecran.LignesDeLaPage.Select(l => l.verbe), Is.EqualTo(attendues.Select(l => l.verbe)));
-            Assert.That(ecran.PhrasesDeLaPage.Select(f => (f.texte, f.rangees)), Is.EqualTo(phrasesAttendues), "la page ne dit pas les six phrases, dans l'ordre, avec leurs rangées");
+            Assert.That(ecran.PhrasesDeLaPage.Select(f => (f.texte, f.rangees)), Is.EqualTo(phrasesAttendues), "la page ne dit pas les cinq phrases, dans l'ordre, avec leurs rangées");
             var textes = ecran.TextesDeLaPage;
             Assert.That(textes.Count, Is.EqualTo(attendues.Count + phrasesAttendues.Length), "la page n'a pas un texte par ligne et par phrase");
             var colonneDeGauche = textes.Take(attendues.Count).ToList();
             var colonneDeDroite = textes.Skip(attendues.Count).ToList();
             Assert.That(colonneDeGauche.Select(t => t.text), Is.EqualTo(panneau.Textes.Select(t => t.text)), "la colonne de gauche ne dit pas ce que dit le panneau");
-            Assert.That(colonneDeDroite.Select(t => t.text), Is.EqualTo(phrasesAttendues.Select(p => p.texte)), "la colonne de droite ne dit pas les six phrases");
+            Assert.That(colonneDeDroite.Select(t => t.text), Is.EqualTo(phrasesAttendues.Select(p => p.texte)), "la colonne de droite ne dit pas les cinq phrases");
             for (int i = 0; i < colonneDeDroite.Count; i++)
                 Assert.That(colonneDeDroite[i].rectTransform.sizeDelta.y, Is.EqualTo(phrasesAttendues[i].rangees * temps.hauteurDUneRangeeDeLaPage).Within(JEU_DE_LA_TOILE),
                     "la phrase " + i + " n'a pas les rangées qu'elle se réserve");
@@ -1951,15 +2089,15 @@ namespace Larsen.Tests
             Assert.That(combo, Does.Not.Contain("couche"), "la phrase du combo de la page nomme une couche : le combo n'en ouvre aucune");
         }
 
-        // Sans les couches du morceau, le combo n'a pas de règles à dire : la page n'a que cinq phrases, et pas celle du combo.
+        // Sans les couches du morceau, le combo n'a pas de règles à dire : la page n'a que quatre phrases, et pas celle du combo.
         [Test]
-        public void SansCouchesLaPageNePorteQueCinqPhrases()
+        public void SansCouchesLaPageNePorteQueQuatrePhrases()
         {
             Assert.That(horloge.couches, Is.Null, "le morceau d'essai a des couches : le test ne prouve rien");
             OuvrirLaPage();
-            Assert.That(ecran.PhrasesDeLaPage, Has.Count.EqualTo(5), "sans couches, la page ne porte pas cinq phrases");
+            Assert.That(ecran.PhrasesDeLaPage, Has.Count.EqualTo(4), "sans couches, la page ne porte pas quatre phrases");
             Assert.That(ecran.TextesDeLaPage.Select(t => t.text), Has.None.StartsWith("Combo"));
-            Assert.That(ecran.TextesDeLaPage, Has.Count.EqualTo(ecran.LignesDeLaPage.Count + 5));
+            Assert.That(ecran.TextesDeLaPage, Has.Count.EqualTo(ecran.LignesDeLaPage.Count + 4));
         }
 
         // Ce que le héros porte ne change rien à la phrase du combo de la page : sans objet, avec un rare porté puis
@@ -2010,21 +2148,21 @@ namespace Larsen.Tests
                 .Select(t => t.text).ToList();
         }
 
-        // Une phrase qui se réserve une rangée de trop laisse un blanc sur la page : le contrôle le voit. La phrase de
-        // l'anneau, à ses rangées livrées, n'en laisse aucun ; une rangée de plus, si.
+        // Une phrase qui se réserve une rangée de trop laisse un blanc sur la page : le contrôle le voit. La phrase de la
+        // vie, à ses rangées livrées, n'en laisse aucun ; une rangée de plus, si.
         [Test]
         public void UnePhraseQuiSeReserveUneRangeeDeTropSurLaPageEstVue()
         {
             couchesDuCombo = CouchesEnSceneTests.CouchesLivrees();
             horloge.couches = couchesDuCombo;
             OuvrirLaPage();
-            Assert.That(ecran.PhrasesDeLaPage, Has.Count.EqualTo(6));
-            Assert.That(PhrasesAvecUneRangeeVide(), Has.None.EqualTo(LegendesDesCommandes.PHRASE_DE_L_ANNEAU), "la phrase de l'anneau laisse un blanc à ses rangées livrées : la preuve ne prouve rien");
+            Assert.That(ecran.PhrasesDeLaPage, Has.Count.EqualTo(5));
+            Assert.That(PhrasesAvecUneRangeeVide(), Has.None.EqualTo(LegendesDesCommandes.PHRASE_DE_LA_VIE), "la phrase de la vie laisse un blanc à ses rangées livrées : la preuve ne prouve rien");
             ecran.FermerLaPage();
 
-            reglages.rangeesDeLaPhraseDeLAnneau += 1;
+            reglages.rangeesDeLaPhraseDeLaVie += 1;
             OuvrirLaPage();
-            Assert.That(PhrasesAvecUneRangeeVide(), Has.Member(LegendesDesCommandes.PHRASE_DE_L_ANNEAU), "une rangée de trop n'est pas vue : la preuve du blanc ne sait pas échouer");
+            Assert.That(PhrasesAvecUneRangeeVide(), Has.Member(LegendesDesCommandes.PHRASE_DE_LA_VIE), "une rangée de trop n'est pas vue : la preuve du blanc ne sait pas échouer");
         }
 
         // Une liaison du héros changée change la ligne de la page comme celle du panneau ; une liaison de la pause changée
