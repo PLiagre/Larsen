@@ -17,7 +17,8 @@ namespace Larsen.Tests
     // charge qu'il faut à l'ultime, sans jamais faire perdre une charge acquise. Sans objet, chaque chiffre est celui des
     // réglages livrés ; aucun effet ne passe son plafond, lu dans le fichier des objets du jeu.
     // Les objets d'essai s'ajoutent au texte du fichier du jeu, dont ils gardent les emplacements et les plafonds : leurs
-    // valeurs sont celles de la fiche. Le héros, le mannequin et le morceau sont posés loin de l'arène, l'horloge audio là
+    // valeurs sont celles de la fiche ; les légendaires du jeu (la hache, le harnois, l'œil) se jouent, eux, sur les objets du
+    // fichier, chacun portant à lui seul le plafond de son effet. Le héros, le mannequin et le morceau sont posés loin de l'arène, l'horloge audio là
     // où le test la veut, et détruits après chaque test.
     public class EffetsDuButinTests
     {
@@ -384,6 +385,80 @@ namespace Larsen.Tests
             float sansMorceau = Frapper(0);
             Assert.That(horsDuTemps, Is.EqualTo(sansMorceau));
             Assert.That(horsDuTemps - COUP_SANS_OBJET, Is.EqualTo(3f));
+        }
+
+        // ------------------------------- les légendaires du jeu
+
+        // Porte l'objet du fichier du jeu `nom`, à son emplacement.
+        Objet PorterDuJeu(string nom)
+        {
+            var objet = equipement.Butin.Trouver(nom);
+            Assert.That(objet, Is.Not.Null, "le fichier du jeu n'a plus « " + nom + " » : le test ne prouve rien");
+            equipement.Echanger(objet.Emplacement, objet);
+            Assert.That(equipement.Porte(objet.Emplacement), Is.SameAs(objet), "« " + nom + " » n'est pas porté");
+            return objet;
+        }
+
+        // Rouge d'abord : la hache du grand ampli, légendaire, porte à elle seule le plafond des dégâts : le coup vaut 15 hors
+        // du temps, pas 10.
+        [Test]
+        public void LaHacheDuGrandAmpliFaitUnCoupDeQuinze()
+        {
+            var hache = PorterDuJeu("hache-du-grand-ampli");
+            Assert.That(hache.Rarete, Is.EqualTo(Rarete.Legendaire));
+            Assert.That(hache.Effet, Is.EqualTo(TypeDEffet.Degats), "la hache ne porte pas un effet de dégâts");
+            Assert.That(hache.ValeurDEffet, Is.EqualTo(equipement.Butin.Plafond(TypeDEffet.Degats)), "la hache ne porte pas le plafond des dégâts");
+            float coup = HorsDuTemps();
+            Assert.That(coup, Is.Not.EqualTo(COUP_SANS_OBJET), "la hache ne change pas le coup");
+            Assert.That(coup, Is.EqualTo(15f), "la hache du grand ampli ne fait pas un coup de 15");
+            Assert.That(FauteDuCoupBorne(coup), Is.Null);
+        }
+
+        // Rouge d'abord : le harnois des tempêtes, légendaire, porte à lui seul le plafond du dash : 1,5 m de plus, 6 m en
+        // tout, pas 4,5 m.
+        [Test]
+        public void LeHarnoisDesTempetesFaitUnDashDeSixMetres()
+        {
+            var harnois = PorterDuJeu("harnois-des-tempetes");
+            Assert.That(harnois.Rarete, Is.EqualTo(Rarete.Legendaire));
+            Assert.That(harnois.Effet, Is.EqualTo(TypeDEffet.Dash), "le harnois ne porte pas un effet de dash");
+            Assert.That(harnois.ValeurDEffet, Is.EqualTo(equipement.Butin.Plafond(TypeDEffet.Dash)), "le harnois ne porte pas le plafond du dash");
+            float dash = Dasher();
+            Assert.That(dash, Is.Not.EqualTo(DASH_SANS_OBJET).Within(controle.Corps.skinWidth), "le harnois ne change pas le dash");
+            Assert.That(dash, Is.EqualTo(6f).Within(controle.Corps.skinWidth), "le harnois des tempêtes ne fait pas un dash de 6 m");
+        }
+
+        // Rouge d'abord : l'œil du haut-parleur, légendaire, porte à lui seul le plafond de l'ultime : 3 crans en moins, il part à
+        // 5 crans, pas à 8, et il est refusé à 4.
+        [Test]
+        public void LOeilDuHautParleurFaitPartirLUltimeACinqCrans()
+        {
+            var oeil = PorterDuJeu("oeil-du-haut-parleur");
+            Assert.That(oeil.Rarete, Is.EqualTo(Rarete.Legendaire));
+            Assert.That(oeil.Effet, Is.EqualTo(TypeDEffet.Ultime), "l'œil ne porte pas un effet d'ultime");
+            Assert.That(oeil.ValeurDEffet, Is.EqualTo(equipement.Butin.Plafond(TypeDEffet.Ultime)), "l'œil ne porte pas le plafond de l'ultime");
+            controle.Avancer(0);
+            Assert.That(controle.Automate.ChargeQuIlFaut, Is.EqualTo(5), "l'œil du haut-parleur ne laisse pas 5 crans (8 − 3)");
+            Charger(4);
+            Assert.That(controle.Commander(ActionDuHeros.Ultime), Is.False, "l'ultime part à 4 crans");
+            Charger(1);
+            Assert.That(controle.Commander(ActionDuHeros.Ultime), Is.True, "l'ultime ne part pas à 5 crans");
+        }
+
+        // Rouge d'abord : la hache (+5) et le croc de fonte (+2) ensemble font 7 points bruts, bornés au plafond de 5 : le coup
+        // vaut toujours 15, pas 17.
+        [Test]
+        public void LaHacheEtLeCrocDeFonteFontToujoursQuinzePasDixSept()
+        {
+            var hache = PorterDuJeu("hache-du-grand-ampli");
+            var croc = PorterDuJeu("croc-de-fonte");
+            Assert.That(hache.Emplacement, Is.Not.EqualTo(croc.Emplacement), "la hache et le croc partagent un emplacement : le test ne prouve rien");
+            double plafond = equipement.Butin.Plafond(TypeDEffet.Degats);
+            Assert.That(hache.ValeurDEffet + croc.ValeurDEffet, Is.GreaterThan(plafond), "la hache et le croc ne dépassent pas le plafond : le test ne prouve rien");
+            float coup = HorsDuTemps();
+            Assert.That(coup, Is.Not.EqualTo(COUP_SANS_OBJET + (float)(hache.ValeurDEffet + croc.ValeurDEffet)), "les deux objets passent le plafond");
+            Assert.That(coup, Is.EqualTo(15f), "la hache et le croc de fonte ne font pas un coup de 15");
+            Assert.That(FauteDuCoupBorne(coup), Is.Null);
         }
 
         // ------------------------------- les plafonds

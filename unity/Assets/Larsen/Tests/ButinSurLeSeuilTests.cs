@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Larsen.Coeur;
 using NUnit.Framework;
 using UnityEditor;
@@ -16,7 +17,8 @@ namespace Larsen.Tests
     // Le butin sur le seuil.
     //   - Les données que le jeu livre : le fichier d'objets, lu par le cœur, porte les quinze objets, cinq par
     //     emplacement (deux communs, deux rares, un légendaire), dont neuf de départ, un de chaque rareté par emplacement,
-    //     un effet fort sur chaque commun, un effet faible sur chaque rare, aucun sur les légendaires ; le tableau de
+    //     un effet léger sur chaque commun, un effet net sur chaque rare, le plafond de son effet sur chaque légendaire, la
+    //     valeur d'un effet montant avec la rareté ; le tableau de
     //     docs/REGLES.md, avec ses colonnes « au départ » et « genre », lui est égal, ainsi que le tableau des deux genres
     //     d'arme du fichier, et l'asset des réglages n'a aucun champ laissé à 0, un élément par rareté dans ses tableaux.
     //   - Le morceau : un vrai héros, son combo et ce qu'il porte, sur une horloge audio posée par le test, loin de
@@ -51,15 +53,15 @@ namespace Larsen.Tests
             return butin;
         }
 
-        // La valeur d'effet d'un commun (forte) et celle d'un rare (faible), par effet, écrites ici : les valeurs que le
-        // fichier du jeu doit porter, et que le tableau de docs/REGLES.md redit.
-        static readonly Dictionary<TypeDEffet, double> VALEURS_FORTES = new Dictionary<TypeDEffet, double>
-        {
-            { TypeDEffet.Degats, 4 }, { TypeDEffet.Dash, 1 }, { TypeDEffet.Ultime, 2 },
-        };
-        static readonly Dictionary<TypeDEffet, double> VALEURS_FAIBLES = new Dictionary<TypeDEffet, double>
+        // La valeur d'effet d'un commun et celle d'un rare, par effet, écrites ici : les valeurs que le fichier du jeu doit
+        // porter, et que le tableau de docs/REGLES.md redit. Un légendaire porte le plafond de son effet.
+        static readonly Dictionary<TypeDEffet, double> VALEURS_DES_COMMUNS = new Dictionary<TypeDEffet, double>
         {
             { TypeDEffet.Degats, 2 }, { TypeDEffet.Dash, 0.5 }, { TypeDEffet.Ultime, 1 },
+        };
+        static readonly Dictionary<TypeDEffet, double> VALEURS_DES_RARES = new Dictionary<TypeDEffet, double>
+        {
+            { TypeDEffet.Degats, 4 }, { TypeDEffet.Dash, 1 }, { TypeDEffet.Ultime, 2 },
         };
         static readonly Dictionary<TypeDEffet, double> PLAFONDS = new Dictionary<TypeDEffet, double>
         {
@@ -67,8 +69,8 @@ namespace Larsen.Tests
         };
 
         // Les quinze objets du fichier du jeu, dont neuf de départ : cinq par emplacement (deux communs, deux rares, un
-        // légendaire), et un de chaque rareté par emplacement dans le départ ; un effet fort sur chaque commun, un effet
-        // faible sur chaque rare, aucun sur les légendaires ; chaque effet porté par deux communs et
+        // légendaire), et un de chaque rareté par emplacement dans le départ ; un effet léger sur chaque commun, un effet
+        // net sur chaque rare, le plafond de son effet sur chaque légendaire ; chaque effet porté par deux communs et
         // deux rares, dont un commun et un rare du départ, jamais deux fois dans un emplacement à la même rareté, et chaque
         // objet à rencontrer avec un effet que les objets de départ de son emplacement n'ont pas ; les plafonds du fichier.
         [Test]
@@ -108,18 +110,18 @@ namespace Larsen.Tests
             }
             foreach (Objet objet in butin.Objets)
             {
-                if (objet.Rarete == Rarete.Legendaire)
-                {
-                    Assert.That(objet.Effet, Is.Null, "« " + objet.Nom + " » (légendaire) porte un effet : un légendaire n'en porte aucun");
-                    continue;
-                }
-                var attendues = objet.Rarete == Rarete.Commun ? VALEURS_FORTES : VALEURS_FAIBLES;
-                string force = objet.Rarete == Rarete.Commun ? "forte" : "faible";
                 Assert.That(objet.Effet, Is.Not.Null, "« " + objet.Nom + " » (" + Butin.Nom(objet.Rarete) + ") ne porte aucun effet");
-                Assert.That(objet.ValeurDEffet, Is.EqualTo(attendues[objet.Effet.Value]).Within(1e-9),
-                    "« " + objet.Nom + " » : l'effet " + Butin.Nom(objet.Effet.Value) + " n'a pas la valeur " + force + " attendue");
+                TypeDEffet effet = objet.Effet.Value;
+                double attendue = objet.Rarete == Rarete.Legendaire ? butin.Plafond(effet)
+                    : objet.Rarete == Rarete.Commun ? VALEURS_DES_COMMUNS[effet] : VALEURS_DES_RARES[effet];
+                Assert.That(objet.ValeurDEffet, Is.EqualTo(attendue).Within(1e-9),
+                    "« " + objet.Nom + " » (" + Butin.Nom(objet.Rarete) + ") : l'effet " + Butin.Nom(effet) + " n'a pas la valeur " + attendue.ToString(CultureInfo.InvariantCulture) + " de sa rareté");
+                if (objet.Rarete == Rarete.Legendaire)
+                    Assert.That(objet.ValeurDEffet, Is.EqualTo(PLAFONDS[effet]).Within(1e-9),
+                        "« " + objet.Nom + " » (légendaire) ne porte pas le plafond de son effet " + Butin.Nom(effet));
             }
-
+            Assert.That(butin.Objets.Where(o => o.Rarete == Rarete.Legendaire).Select(o => o.Effet).Distinct().Count(), Is.EqualTo(3),
+                "les trois légendaires ne portent pas chacun un effet différent");
             foreach (Rarete rarete in new[] { Rarete.Commun, Rarete.Rare })
             {
                 foreach (TypeDEffet effet in Enum.GetValues(typeof(TypeDEffet)))
@@ -135,6 +137,105 @@ namespace Larsen.Tests
 
             foreach (TypeDEffet effet in Enum.GetValues(typeof(TypeDEffet)))
                 Assert.That(butin.Plafond(effet), Is.EqualTo(PLAFONDS[effet]).Within(1e-9), "le plafond de l'effet " + Butin.Nom(effet) + " n'est pas celui du fichier du jeu");
+        }
+
+        // ------------------------------- la valeur monte avec la rareté
+
+        // Les fautes d'un butin sur ce que vaut sa rareté : un légendaire sans effet, ou dont l'effet n'égale pas son
+        // plafond ; pour chaque effet, un commun qui ne vaut pas strictement moins qu'un rare, ou un rare qui ne vaut pas
+        // strictement moins que le légendaire (chaque faute nomme les deux objets) ; un effet qui n'a aucun objet à une
+        // rareté, ou un butin sans aucune paire comparée, est une faute : l'échantillon ne prouve rien.
+        static List<string> FautesDeLaProgressionDesRaretes(Butin butin)
+        {
+            var fautes = new List<string>();
+            foreach (Objet legendaire in butin.Objets.Where(o => o.Rarete == Rarete.Legendaire))
+            {
+                if (legendaire.Effet == null)
+                    fautes.Add("« " + legendaire.Nom + " » : légendaire sans effet");
+                else if (Math.Abs(legendaire.ValeurDEffet - butin.Plafond(legendaire.Effet.Value)) > 1e-9)
+                    fautes.Add("« " + legendaire.Nom + " » : légendaire à " + legendaire.ValeurDEffet.ToString(CultureInfo.InvariantCulture)
+                        + " quand le plafond de " + Butin.Nom(legendaire.Effet.Value) + " est " + butin.Plafond(legendaire.Effet.Value).ToString(CultureInfo.InvariantCulture));
+            }
+            int paires = 0;
+            var echelle = new[] { Rarete.Commun, Rarete.Rare, Rarete.Legendaire };
+            foreach (TypeDEffet effet in Enum.GetValues(typeof(TypeDEffet)))
+            {
+                for (int i = 0; i + 1 < echelle.Length; i++)
+                {
+                    var bas = butin.Objets.Where(o => o.Rarete == echelle[i] && o.Effet == effet).ToList();
+                    var haut = butin.Objets.Where(o => o.Rarete == echelle[i + 1] && o.Effet == effet).ToList();
+                    if (bas.Count == 0 || haut.Count == 0)
+                    {
+                        fautes.Add("l'effet " + Butin.Nom(effet) + " n'a aucun objet « " + Butin.Nom(bas.Count == 0 ? echelle[i] : echelle[i + 1]) + " » : l'échantillon est vide");
+                        continue;
+                    }
+                    foreach (Objet b in bas)
+                        foreach (Objet h in haut)
+                        {
+                            paires++;
+                            if (h.ValeurDEffet <= b.ValeurDEffet)
+                                fautes.Add("« " + h.Nom + " » (" + Butin.Nom(h.Rarete) + ", " + Butin.Nom(effet) + " " + h.ValeurDEffet.ToString(CultureInfo.InvariantCulture)
+                                    + ") ne vaut pas plus que « " + b.Nom + " » (" + Butin.Nom(b.Rarete) + ", " + b.ValeurDEffet.ToString(CultureInfo.InvariantCulture) + ")");
+                        }
+                }
+            }
+            if (paires == 0) fautes.Add("aucune paire d'objets comparée : l'échantillon est vide");
+            return fautes;
+        }
+
+        // Le texte du fichier du jeu où la ligne de l'objet `nom` garde son emplacement et sa rareté, et prend `effetEcrit`
+        // (« degats 1 », ou rien) à la place de son effet. Échoue si l'objet n'a pas de ligne.
+        static string AvecLEffetDe(string texte, string nom, string effetEcrit)
+        {
+            var motif = new Regex("^(objet " + nom + " : \\S+ \\S+)[^\r\n]*", RegexOptions.Multiline);
+            Assert.That(motif.IsMatch(texte), Is.True, "le fichier du jeu n'a pas de ligne pour « " + nom + " » : le contrôle ne prouve rien");
+            return motif.Replace(texte, "$1" + (effetEcrit.Length > 0 ? " " + effetEcrit : ""));
+        }
+
+        static string TexteDuFichierDuJeu() => AssetDatabase.LoadAssetAtPath<TextAsset>(CHEMIN_DES_OBJETS).text;
+
+        // Rouge d'abord : sur le fichier du jeu, pour chaque effet, un commun vaut moins qu'un rare, qui vaut moins que le
+        // légendaire, lequel porte le plafond ; le contrôle a de quoi comparer.
+        [Test]
+        public void LaValeurDUnEffetMonteAvecLaRareteDansLeFichierDuJeu()
+        {
+            var butin = LireLeFichierDuJeu();
+            var fautes = FautesDeLaProgressionDesRaretes(butin);
+            Assert.That(fautes, Is.Empty, "la valeur d'un effet ne monte pas avec la rareté :\n" + string.Join("\n", fautes));
+            Assert.That(butin.Objets.Count(o => o.Rarete == Rarete.Legendaire && o.Effet != null), Is.EqualTo(3), "le fichier du jeu n'a pas ses trois légendaires avec un effet : le contrôle ne prouve rien");
+        }
+
+        // Rouge d'abord : le même fichier où la lance à bobine, rare, ne vaut plus que 1 point de dégâts, sous la masse de
+        // ferraille, commun, est vu fautif, et la faute nomme la lance.
+        [Test]
+        public void UnRareSousUnCommunEstVuFautif()
+        {
+            var fautes = FautesDeLaProgressionDesRaretes(Butin.Lire(AvecLEffetDe(TexteDuFichierDuJeu(), "lance-a-bobine", "degats 1")));
+            Assert.That(fautes, Is.Not.Empty, "un rare qui vaut moins qu'un commun n'est pas vu");
+            Assert.That(fautes, Has.Some.Contain("lance-a-bobine"), "la faute ne nomme pas le rare : " + string.Join("\n", fautes));
+        }
+
+        // Rouge d'abord : le même fichier où la hache du grand ampli, légendaire, ne vaut que 4 points, sous le plafond de 5,
+        // est vu fautif et nommé ; sans aucun effet, elle l'est aussi.
+        [Test]
+        public void UnLegendaireSousSonPlafondOuSansEffetEstVuFautif()
+        {
+            var sousLePlafond = FautesDeLaProgressionDesRaretes(Butin.Lire(AvecLEffetDe(TexteDuFichierDuJeu(), "hache-du-grand-ampli", "degats 4")));
+            Assert.That(sousLePlafond, Has.Some.Contain("hache-du-grand-ampli"), "un légendaire sous son plafond n'est pas vu : " + string.Join("\n", sousLePlafond));
+            var sansEffet = FautesDeLaProgressionDesRaretes(Butin.Lire(AvecLEffetDe(TexteDuFichierDuJeu(), "hache-du-grand-ampli", "")));
+            Assert.That(sansEffet, Has.Some.Contain("hache-du-grand-ampli").And.Contain("sans effet"), "un légendaire sans effet n'est pas vu : " + string.Join("\n", sansEffet));
+        }
+
+        // Rouge d'abord : un fichier sans aucun légendaire à effet n'a rien à comparer au-dessus des rares : chaque effet est
+        // une faute d'échantillon vide, plutôt qu'un contrôle qui passe sans rien lire.
+        [Test]
+        public void UnEchantillonSansLegendaireEstVu()
+        {
+            string texte = TexteDuFichierDuJeu();
+            foreach (string nom in new[] { "hache-du-grand-ampli", "harnois-des-tempetes", "oeil-du-haut-parleur" })
+                texte = AvecLEffetDe(texte, nom, "");
+            var fautes = FautesDeLaProgressionDesRaretes(Butin.Lire(texte));
+            Assert.That(fautes.Count(f => f.Contains("l'échantillon est vide")), Is.EqualTo(3), "un effet sans légendaire n'est pas vu comme un échantillon vide : " + string.Join("\n", fautes));
         }
 
         // ------------------------------- le tableau du fichier du jeu
@@ -341,15 +442,15 @@ namespace Larsen.Tests
             return ligne;
         }
 
-        // Rouge d'abord : le même tableau où l'effet de la masse de ferraille passe de 4 à 3 points est fautif, et la faute
+        // Rouge d'abord : le même tableau où l'effet de la masse de ferraille passe de 2 à 3 points est fautif, et la faute
         // nomme la masse. Seule la ligne de la masse change : le croc de fonte porte le même effet.
         [Test]
         public void UnEffetChangeDansLeTableauEstVuFautif()
         {
             string texte = SousSectionDuFichierDuJeu();
             string ligne = LigneDe(texte, "masse-de-ferraille");
-            string change = texte.Replace(ligne, ligne.Replace("`degats` 4", "`degats` 3"));
-            Assert.That(change, Is.Not.EqualTo(texte), "le remplacement n'a rien changé : la ligne de la masse n'a pas « `degats` 4 », le contrôle ne prouve rien");
+            string change = texte.Replace(ligne, ligne.Replace("`degats` 2", "`degats` 3"));
+            Assert.That(change, Is.Not.EqualTo(texte), "le remplacement n'a rien changé : la ligne de la masse n'a pas « `degats` 2 », le contrôle ne prouve rien");
 
             var lignes = LignesDObjets(change);
             Assert.That(lignes, Has.Count.EqualTo(15));
@@ -495,19 +596,21 @@ namespace Larsen.Tests
             Assert.That(TextesDuButin.NomDeLaRarete(Rarete.Commun), Is.EqualTo("commun"));
             Assert.That(TextesDuButin.NomDeLaRarete(Rarete.Rare), Is.EqualTo("rare"));
             Assert.That(TextesDuButin.NomDeLaRarete(Rarete.Legendaire), Is.EqualTo("légendaire"));
-            Assert.That(TextesDuButin.CeQuIlPorte(lance), Is.EqualTo("+2 dégâts"), "la carte ne dit pas l'effet seul de la lance");
+            Assert.That(TextesDuButin.CeQuIlPorte(lance), Is.EqualTo("+4 dégâts"), "la carte ne dit pas l'effet seul de la lance");
             Assert.That(TextesDuButin.CeQuIlPorte(null), Is.EqualTo("aucun effet"), "rien porté ne dit pas « aucun effet »");
             Assert.That(butin.Objets.Select(o => TextesDuButin.CeQuIlPorte(o)), Has.None.Contain("couche"), "un objet dit encore ses couches à l'écran");
 
             var effets = new Dictionary<string, string>
             {
-                { "masse-de-ferraille", "+4 dégâts" },
-                { "lance-a-bobine", "+2 dégâts" },
-                { "gilet-de-cuir-brut", "+1 m de dash" },
-                { "broigne-a-fusibles", "+0,5 m de dash" },
-                { "perle-de-verre", "−2 crans d'ultime" },
-                { "amulette-a-diode", "−1 cran d'ultime" },
-                { "hache-du-grand-ampli", "aucun effet" },
+                { "masse-de-ferraille", "+2 dégâts" },
+                { "lance-a-bobine", "+4 dégâts" },
+                { "gilet-de-cuir-brut", "+0,5 m de dash" },
+                { "broigne-a-fusibles", "+1 m de dash" },
+                { "perle-de-verre", "−1 cran d'ultime" },
+                { "amulette-a-diode", "−2 crans d'ultime" },
+                { "hache-du-grand-ampli", "+5 dégâts" },
+                { "harnois-des-tempetes", "+1,5 m de dash" },
+                { "oeil-du-haut-parleur", "−3 crans d'ultime" },
             };
             foreach (var attendu in effets)
             {
@@ -519,8 +622,8 @@ namespace Larsen.Tests
             Assert.That(butin.Objets.Select(o => TextesDuButin.Effet(o)), Has.None.Contain("-"), "un texte d'effet garde un trait d'union : le moins est U+2212");
             Assert.That(TextesDuButin.Effet(null, 0), Is.EqualTo("aucun effet"));
             Assert.That(TextesDuButin.Effet(TypeDEffet.Degats, 2.5), Is.EqualTo("+2,5 dégâts"));
-            Assert.That(TextesDuButin.CeQuIlPorte(butin.Trouver("masse-de-ferraille")), Is.EqualTo("+4 dégâts"));
-            Assert.That(TextesDuButin.CeQuIlPorte(butin.Trouver("hache-du-grand-ampli")), Is.EqualTo("aucun effet"), "un légendaire dit autre chose que son absence d'effet");
+            Assert.That(TextesDuButin.CeQuIlPorte(butin.Trouver("masse-de-ferraille")), Is.EqualTo("+2 dégâts"));
+            Assert.That(TextesDuButin.CeQuIlPorte(butin.Trouver("hache-du-grand-ampli")), Is.EqualTo("+5 dégâts"), "un légendaire ne dit pas l'effet qu'il porte, le plafond de ses dégâts");
             Assert.That(TextesDuButin.NomEtRarete(lance), Is.EqualTo("lance a bobine · rare"));
             Assert.That(TextesDuButin.NomEtRarete(butin.Trouver("hache-du-grand-ampli")), Is.EqualTo("hache du grand ampli · légendaire"));
         }

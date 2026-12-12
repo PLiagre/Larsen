@@ -215,7 +215,8 @@ namespace Larsen.Tests
         }
 
         // Sur 1 000 tirages par emplacement, le fichier d'objets du jeu tire les mêmes objets que le fichier à genres, objet
-        // pour objet : ses objets, ses raretés, son départ, ses poids et ses plafonds sont les mêmes.
+        // pour objet : ses objets, ses raretés, son départ, ses poids et ses plafonds sont les mêmes. Le tirage ne lit pas
+        // les effets : le fichier à genres garde les siens, le fichier du jeu a les siens.
         [Test]
         public void LeFichierDObjetsDuJeuTireLesMemesObjetsQueLeFichierAGenres()
         {
@@ -223,9 +224,9 @@ namespace Larsen.Tests
             var aGenres = Butin.Lire(Texte(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS_A_GENRES));
             Assert.That(aGenres.Genres, Is.Not.Empty, "le fichier à genres n'a pas de genre : la comparaison ne prouve rien");
             Assert.That(duJeu.Emplacements, Is.EqualTo(aGenres.Emplacements));
-            Assert.That(duJeu.Objets.Select(o => o.Nom + " " + o.Emplacement + " " + o.Rarete + " " + o.Effet + " " + o.ValeurDEffet),
-                Is.EqualTo(aGenres.Objets.Select(o => o.Nom + " " + o.Emplacement + " " + o.Rarete + " " + o.Effet + " " + o.ValeurDEffet)),
-                "les objets, leurs raretés ou leurs effets ont changé");
+            Assert.That(duJeu.Objets.Select(o => o.Nom + " " + o.Emplacement + " " + o.Rarete),
+                Is.EqualTo(aGenres.Objets.Select(o => o.Nom + " " + o.Emplacement + " " + o.Rarete)),
+                "les objets ou leurs raretés ont changé");
             Assert.That(duJeu.Depart.Select(o => o.Nom), Is.EqualTo(aGenres.Depart.Select(o => o.Nom)), "le départ a changé");
             foreach (Rarete rarete in Enum.GetValues(typeof(Rarete)))
                 Assert.That(duJeu.Poids(rarete), Is.EqualTo(aGenres.Poids(rarete)), "le poids " + Butin.Nom(rarete) + " a changé");
