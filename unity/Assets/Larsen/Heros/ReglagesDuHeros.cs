@@ -68,7 +68,7 @@ namespace Larsen
         public int segmentsDesEffets;
         [Tooltip("m : la largeur de l'anneau de l'onde de l'ultime, son bord extérieur au rayon de l'ultime ; un anneau, pour ne pas couvrir le sol")]
         public float epaisseurDeLOnde;
-        [Tooltip("couleur des effets du héros : froide, jamais rouge, le rouge est celui du danger ; son opacité est bornée par le plafond")]
+        [Tooltip("couleur des effets du héros : froide, jamais celle du danger ; son opacité est bornée par le plafond")]
         public Color couleurDesEffets;
 
         [Header("Dash")]
@@ -126,7 +126,7 @@ namespace Larsen
         public float ecartEntreLesMarques;
         [Tooltip("pixels : la distance de la jauge au coin haut gauche de l'écran")]
         public float margeDeLaJauge;
-        [Tooltip("couleur d'une marque pour un point de vie restant : froide, jamais rouge, le rouge est celui du danger")]
+        [Tooltip("couleur d'une marque pour un point de vie restant : froide, jamais celle du danger")]
         public Color couleurDUnPointDeVie;
         [Tooltip("couleur d'une marque pour un point de vie perdu : froide et sombre, jamais rouge")]
         public Color couleurDUnPointPerdu;
@@ -136,7 +136,7 @@ namespace Larsen
         public float largeurDuMotVie;
         [Tooltip("pixels : l'espace entre le mot « Vie » et la première marque")]
         public float ecartDuMotVie;
-        [Tooltip("couleur du mot « Vie » : froide, jamais rouge, le rouge est celui du danger")]
+        [Tooltip("couleur du mot « Vie » : froide, jamais celle du danger")]
         public Color couleurDuMotVie;
 
         [Header("La jauge de l'ultime")]
@@ -180,7 +180,7 @@ namespace Larsen
         public int rangeesDeLaPhraseDuCombo;
         [Tooltip("rangées de texte que la phrase de l'ultime se réserve")]
         public int rangeesDeLaPhraseDeLUltime;
-        [Tooltip("couleur du fond du panneau : opaque, froide et sombre, jamais rouge, le rouge est celui du danger")]
+        [Tooltip("couleur du fond du panneau : opaque, froide et sombre, jamais celle du danger")]
         public Color couleurDuFondDuPanneau;
         [Tooltip("couleur du texte du panneau : froide, jamais rouge")]
         public Color couleurDuTexteDuPanneau;

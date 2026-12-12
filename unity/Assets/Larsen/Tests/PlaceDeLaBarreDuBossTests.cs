@@ -14,8 +14,8 @@ namespace Larsen.Tests
     //     du panneau) et ne sort pas de l'écran. La fonction qui liste les fautes est pure : une barre posée sur la Vie, ou
     //     hors de l'écran, est vue fautive, et une liste d'interface vide échoue, car elle ne prouve rien.
     //   - Les couleurs de la barre ne sont pas de la famille du danger, jugées par la fonction de `CouleurDuDangerTests` : celles
-    //     des réglages livrés, et celles de la barre fabriquée, pleine puis entamée ; une part rouge, sur une copie des
-    //     réglages, est vue fautive.
+    //     des réglages livrés, et celles de la barre fabriquée, pleine puis entamée ; une part de la couleur du danger,
+    //     sur une copie des réglages, est vue fautive.
     //   - Le mot « boss » au-dessus du cercle du boss, vu de la place de départ du héros dans la première scène, ne couvre ni le
     //     héros ni le disque de sol autour de lui ni aucun rectangle de l'interface, panneau des commandes entier compris, et
     //     ne sort pas de l'écran ; un mot posé sur la Vie, sur le héros ou hors de l'écran est vu fautif.
@@ -165,19 +165,19 @@ namespace Larsen.Tests
             ("couleur d'une part éteinte", r.couleurDUnePartEteinte),
         };
 
-        // Rouge d'abord : les couleurs livrées ne sont pas du danger, et une copie des réglages dont la part est rouge est vue
-        // fautive, sans toucher l'asset.
+        // Rouge d'abord : les couleurs livrées ne sont pas du danger, et une copie des réglages dont la part a la couleur du
+        // danger est vue fautive, sans toucher l'asset.
         [Test]
-        public void UnePartRougeEstVueFautiveEtLesCouleursLivreesNeLeSontPas()
+        public void UnePartDuDangerEstVueFautiveEtLesCouleursLivreesNeLeSontPas()
         {
             var danger = CouleurDuDangerTests.CouleurDuDanger();
             Assert.That(CouleurDuDangerTests.Fautes(CouleursDeLaBarre(reglagesDuBoss), danger), Is.Empty, "une couleur livrée de la barre se lit comme le danger");
             var copie = Object.Instantiate(reglagesDuBoss);
             try
             {
-                copie.couleurDeLaPart = new Color(1, 0.2f, 0.1f);
+                copie.couleurDeLaPart = CouleurDuDangerTests.UneCouleurDeLaFamille();
                 var fautes = CouleurDuDangerTests.Fautes(CouleursDeLaBarre(copie), danger);
-                Assert.That(fautes, Has.Count.EqualTo(1), "une part rouge n'est pas vue :\n" + string.Join("\n", fautes));
+                Assert.That(fautes, Has.Count.EqualTo(1), "une part de la couleur du danger n'est pas vue :\n" + string.Join("\n", fautes));
                 Assert.That(fautes[0], Does.Contain("couleur de la part"));
                 Assert.That(reglagesDuBoss.couleurDeLaPart, Is.Not.EqualTo(copie.couleurDeLaPart), "l'asset livré a été touché");
             }

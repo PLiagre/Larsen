@@ -350,7 +350,7 @@ namespace Larsen.Tests
             var couleur = couches.couleurDuMotCombo;
             Assert.That(couleur.a, Is.GreaterThan(0), "la couleur du mot est invisible");
             Assert.That(couleur.b, Is.GreaterThan(couleur.r), "la couleur du mot n'est pas froide : " + couleur);
-            Assert.That(couleur.r, Is.LessThan(Mathf.Max(couleur.g, couleur.b)), "le rouge domine la couleur du mot, qui est celle du danger : " + couleur);
+            Assert.That(couleur.r, Is.LessThan(Mathf.Max(couleur.g, couleur.b)), "le rouge domine la couleur du mot, qui n'est pas froide : " + couleur);
         }
 
         [Test]
@@ -467,7 +467,7 @@ namespace Larsen.Tests
             var couleur = couches.couleurDesMotsDuDelai;
             Assert.That(couleur.a, Is.GreaterThan(0), "les mots du délai sont transparents");
             Assert.That(couleur.b, Is.GreaterThan(couleur.r), "la couleur des mots du délai n'est pas froide : " + couleur);
-            Assert.That(couleur.r, Is.LessThan(Mathf.Max(couleur.g, couleur.b)), "le rouge domine la couleur des mots du délai, qui est celle du danger : " + couleur);
+            Assert.That(couleur.r, Is.LessThan(Mathf.Max(couleur.g, couleur.b)), "le rouge domine la couleur des mots du délai, qui n'est pas froide : " + couleur);
         }
 
         // Les textes de la toile du compteur, cachés ou non : le nombre, son mot, et ceux de la rangée.

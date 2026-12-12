@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
+import re
 
 import pytest
 
@@ -45,21 +47,52 @@ def test_commande_blender_et_rapport_3d_conforme_passent(tmp_path):
 
 def test_couleur_danger_interdite_aux_effets_joueur_mais_autorisee_aux_ennemis():
     reglages = charger()
-    rouge_vif = (0.95, 0.12, 0.08)
-    orange_vif = (0.95, 0.32, 0.05)
-    bleu_froid = (0.18, 0.58, 0.85)
+    vert_spectral = (0.35, 1.0, 0.6)  # teinte ≈ 143°
+    vert_d_eau_vif = (0.2, 1.0, 0.75)  # teinte ≈ 161°
+    rouge_vif = (0.95, 0.12, 0.08)  # teinte ≈ 3°
+    orange_vif = (0.95, 0.32, 0.05)  # teinte ≈ 18°
+    braise = (1.0, 0.45, 0.1)  # teinte ≈ 23°
+    bleu_froid = (0.18, 0.58, 0.85)  # teinte ≈ 204°
     rouille_terne = (0.45, 0.28, 0.22)  # saturation/valeur modestes : pas la couleur danger vive
 
-    assert blender_pipeline.est_couleur_danger(rouge_vif, reglages) is True
-    assert blender_pipeline.est_couleur_danger(orange_vif, reglages) is True
+    assert blender_pipeline.est_couleur_danger(vert_spectral, reglages) is True
+    assert blender_pipeline.est_couleur_danger(vert_d_eau_vif, reglages) is True
+    assert blender_pipeline.est_couleur_danger(rouge_vif, reglages) is False
+    assert blender_pipeline.est_couleur_danger(orange_vif, reglages) is False
+    assert blender_pipeline.est_couleur_danger(braise, reglages) is False
     assert blender_pipeline.est_couleur_danger(bleu_froid, reglages) is False
     assert blender_pipeline.est_couleur_danger(rouille_terne, reglages) is False
 
-    rapport = _rapport_valide(materiaux=[{"nom": "SlashJoueur", "couleur_rgb": list(rouge_vif)}])
+    rapport = _rapport_valide(materiaux=[{"nom": "SlashJoueur", "couleur_rgb": list(vert_spectral)}])
     fautes_joueur = blender_pipeline.verifier_rapport_3d(rapport, reglages, classe="arme", effet_joueur=True)
     assert any("couleur réservée au danger ennemi" in f for f in fautes_joueur)
     # Sur une attaque ennemie (`effet_joueur=False`), la couleur danger est permise.
     assert blender_pipeline.verifier_rapport_3d(rapport, reglages, classe="ennemi", effet_joueur=False) == []
+
+    # La braise est permise aux effets du joueur.
+    rapport_braise = _rapport_valide(materiaux=[{"nom": "BraiseDuCoup", "couleur_rgb": list(braise)}])
+    fautes_braise = blender_pipeline.verifier_rapport_3d(rapport_braise, reglages, classe="arme", effet_joueur=True)
+    assert not any("couleur réservée au danger ennemi" in f for f in fautes_braise)
+
+
+def test_la_plage_danger_contient_la_teinte_de_danger_mat():
+    racine = Path(__file__).resolve().parents[3]
+    matiere = racine / "unity" / "Assets" / "Larsen" / "Rendu" / "Danger.mat"
+    assert matiere.is_file(), f"racine du dépôt introuvable : {matiere} n'existe pas"
+    trouve = re.search(
+        r"_BaseColor:\s*\{r:\s*([-\d.eE]+),\s*g:\s*([-\d.eE]+),\s*b:\s*([-\d.eE]+),\s*a:\s*[-\d.eE]+\}",
+        matiere.read_text(encoding="utf-8"),
+    )
+    assert trouve is not None, f"couleur `_BaseColor` non lue dans {matiere}"
+    couleur = tuple(float(c) for c in trouve.groups())
+
+    reglages = charger()
+    assert blender_pipeline.est_couleur_danger(couleur, reglages) is True, (
+        f"la plage [danger] de reglages.toml ne contient pas la couleur de Danger.mat {couleur}")
+
+    # La preuve sait échouer : avec une plage rouge (345° à 25°), la matière n'est pas reconnue.
+    plage_rouge = dataclasses.replace(reglages, danger_teinte_min_deg=345.0, danger_teinte_max_deg=25.0)
+    assert blender_pipeline.est_couleur_danger(couleur, plage_rouge) is False
 
 
 def test_verifier_rapport_3d_refuse_budget_pivot_uv_echelle_et_armature(tmp_path):

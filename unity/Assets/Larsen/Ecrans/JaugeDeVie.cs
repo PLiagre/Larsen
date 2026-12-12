@@ -11,7 +11,7 @@ namespace Larsen
     //     de vie, les autres celle d'un point perdu.
     //   - Le mot « Vie » est posé à la marge du coin, de la hauteur d'une marque et centré sur elles ; la rangée de marques
     //     commence après la largeur qu'il se réserve et son écart. Il n'est pas une marque : il ne compte pas dans `Marques`.
-    //   - Les couleurs sont froides, jamais rouges : le rouge est celui du danger, réservé aux attaques ennemies.
+    //   - Les couleurs sont froides, jamais celle du danger, le vert spectral réservé aux attaques ennemies.
     // Tailles, écarts, marge et couleurs viennent des réglages du héros ; la jauge ne lit ni le temps ni l'horloge.
     public sealed class JaugeDeVie : MonoBehaviour
     {

@@ -19,7 +19,10 @@ namespace Larsen.Tests
     // elle-même, et une palette qui en contient une est une faute. Il parcourt aussi les réglages du boss (les trois couleurs
     // de sa barre) ; la barre du boss fabriquée, pleine puis entamée, est jugée par la même fonction dans
     // `PlaceDeLaBarreDuBossTests`, où un boss est engagé.
-    // L'auto-test prouve que le contrôle sait échouer : une palette rouge est refusée, une palette froide passe.
+    // La famille se dérive de la matière du danger, un vert spectral : la braise et le rouge n'en sont pas, et restent permis
+    // hors des attaques. L'auto-test prouve que le contrôle sait échouer : une palette où un effet du joueur est vert est
+    // refusée, une palette froide et une palette de braise passent. Chaque couleur forgée pour être vue fautive est tirée de
+    // la matière du danger (`UneCouleurDeLaFamille`), jamais écrite en dur.
     public class CouleurDuDangerTests
     {
         const string CHEMIN_DU_DANGER = "Assets/Larsen/Rendu/Danger.mat";
@@ -28,7 +31,8 @@ namespace Larsen.Tests
         const int COULEURS_MIN = 10;
 
         // Une couleur se lit comme le danger quand sa teinte est voisine de la sienne ET qu'elle est assez vive pour se
-        // voir : un gris, un blanc, un brun terne ou un rose pâle ne se lisent pas comme une menace, même près de la teinte.
+        // voir : un gris, un blanc, un vert-de-gris pâle ou un vert presque noir ne se lisent pas comme une menace, même près
+        // de la teinte.
         // Environ 29° de part et d'autre de la teinte du danger.
         const float ECART_DE_TEINTE = 0.08f;
         // En dessous, la couleur est trop pâle pour porter une teinte.
@@ -49,6 +53,7 @@ namespace Larsen.Tests
             ReglagesDeLAmbianceTests.CHEMIN_DES_REGLAGES,
             AmbianceDesOrguesTests.CHEMIN,
             RenduAContoursTests.CHEMIN_DES_REGLAGES,
+            NeigeQuiTombeTests.CHEMIN_DES_REGLAGES,
         };
 
         // Vrai quand `couleur` se lit comme `danger` : teinte voisine (distance circulaire), assez saturée, assez claire.
@@ -87,6 +92,20 @@ namespace Larsen.Tests
         }
 
         public static Color CouleurDuDanger() => LeDanger().GetColor("_BaseColor");
+
+        // La part de la valeur que garde une couleur forgée dans la famille : un peu plus sombre que la matière, pour qu'un
+        // contrôle qui ne verrait que la couleur exacte du danger soit pris en défaut.
+        const float PART_DE_LA_COULEUR_FORGEE = 0.85f;
+
+        // Une couleur de la famille du danger, opaque, tirée de la matière livrée : ce qu'un contrôle forge pour prouver qu'il
+        // voit le danger. Elle suit la matière quand sa couleur change.
+        public static Color UneCouleurDeLaFamille()
+        {
+            var danger = CouleurDuDanger();
+            var forgee = new Color(danger.r * PART_DE_LA_COULEUR_FORGEE, danger.g * PART_DE_LA_COULEUR_FORGEE, danger.b * PART_DE_LA_COULEUR_FORGEE, 1);
+            Assert.That(DansLaFamilleDuDanger(forgee, danger), Is.True, "la couleur forgée " + Texte(forgee) + " n'est pas de la famille du danger : un contrôle qui la prend ne prouverait rien");
+            return forgee;
+        }
 
         // Les couleurs qu'une matière peut montrer : la base, la teinte, et l'émission si elle est allumée.
         static IEnumerable<(string ou, Color couleur)> CouleursDeLaMatiere(string ou, Material matiere)
@@ -540,7 +559,8 @@ namespace Larsen.Tests
         }
 
         // Ce que le butin du Studio pose ne prend jamais la couleur du danger : le socle fabriqué pour chaque rareté, et les
-        // matières des modèles d'objets, d'armes et de décor du catalogue livré. Un socle teint de rouge serait vu.
+        // matières des modèles d'objets, d'armes et de décor du catalogue livré. Un socle teint de la couleur du danger serait
+        // vu.
         [Test]
         public void LeSocleEtLesModelesDuStudioNeSontPasDeLaFamilleDuDanger()
         {
@@ -552,8 +572,8 @@ namespace Larsen.Tests
             var fautes = Fautes(socles.Concat(modeles), CouleurDuDanger());
             Assert.That(fautes, Is.Empty, "le butin du Studio se lit comme le danger :\n" + string.Join("\n", fautes));
 
-            var rouge = CouleursDUnSocle("socle rouge", new Color(1, 0.2f, 0.1f)).Where(c => c.ou.EndsWith("teinte")).ToList();
-            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(1), "un socle rouge n'est pas vu");
+            var duDanger = CouleursDUnSocle("socle du danger", UneCouleurDeLaFamille()).Where(c => c.ou.EndsWith("teinte")).ToList();
+            Assert.That(Fautes(duDanger, CouleurDuDanger()), Has.Count.EqualTo(1), "un socle de la couleur du danger n'est pas vu");
         }
 
         [Test]
@@ -568,7 +588,7 @@ namespace Larsen.Tests
         }
 
         // Un tableau de couleurs d'un réglage est lu élément par élément : les couleurs des raretes entrent dans le parcours,
-        // et une rareté rouge serait vue.
+        // et une rareté de la couleur du danger serait vue.
         [Test]
         public void LesCouleursDUnTableauDeReglageSontLues()
         {
@@ -584,14 +604,14 @@ namespace Larsen.Tests
             }
             Assert.That(CouleursDeLEcran().Any(c => c.ou.Contains("couleursDesRaretes[0]")), Is.True, "le parcours de l'écran ne lit pas les raretés");
 
-            var rouge = new List<(string ou, Color couleur)> { ("rareté", Color.white), ("rareté rouge", new Color(1, 0.2f, 0.1f)) };
-            var fautes = Fautes(rouge, CouleurDuDanger());
-            Assert.That(fautes, Has.Count.EqualTo(1), "une couleur de rareté rouge n'est pas vue");
+            var duDanger = new List<(string ou, Color couleur)> { ("rareté", Color.white), ("rareté du danger", UneCouleurDeLaFamille()) };
+            var fautes = Fautes(duDanger, CouleurDuDanger());
+            Assert.That(fautes, Has.Count.EqualTo(1), "une couleur de rareté du danger n'est pas vue");
         }
 
         // Le cadre de l'objet choisi sur l'écran de mort et l'écran de fin, et la marque « nouveau » de la carte, sont lus dans
-        // les réglages du butin, entrent dans le parcours de l'écran, et aucun ne se lit comme le danger ; un cadre rouge serait
-        // vu.
+        // les réglages du butin, entrent dans le parcours de l'écran, et aucun ne se lit comme le danger ; un cadre de la couleur
+        // du danger serait vu.
         [Test]
         public void LesCouleursDuCadreDuChoixEtDeLaMarqueNouveauSontLuesEtNeSontPasDeLaFamilleDuDanger()
         {
@@ -617,13 +637,17 @@ namespace Larsen.Tests
             var fautes = Fautes(lues, CouleurDuDanger());
             Assert.That(fautes, Is.Empty, "le cadre du choix ou la marque « nouveau » se lit comme le danger :\n" + string.Join("\n", fautes));
 
-            var rouge = new List<(string ou, Color couleur)> { (attendues[0].ou, new Color(1, 0.2f, 0.1f)), (attendues[1].ou, attendues[1].couleur) };
-            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(1), "un cadre du choix rouge n'est pas vu");
+            var duDanger = new List<(string ou, Color couleur)> { (attendues[0].ou, UneCouleurDeLaFamille()), (attendues[1].ou, attendues[1].couleur) };
+            Assert.That(Fautes(duDanger, CouleurDuDanger()), Has.Count.EqualTo(1), "un cadre du choix de la couleur du danger n'est pas vu");
+
+            // Une marque « nouveau » vert d'eau est dans la famille du vert spectral : elle serait vue.
+            var ancienneMarque = new List<(string ou, Color couleur)> { (attendues[1].ou, new Color(0.45f, 0.95f, 0.85f, 1)) };
+            Assert.That(Fautes(ancienneMarque, CouleurDuDanger()), Has.Count.EqualTo(1), "la marque « nouveau » vert d'eau n'est pas vue");
         }
 
         // La case d'un objet inconnu sur la page du répertoire de la pause est lue dans les réglages du butin, entre dans le
         // parcours de l'écran, est froide et sombre (ni celle du panneau, ni celle d'une case vide), et ne se lit pas comme le
-        // danger ; la même couleur rendue rouge serait vue.
+        // danger ; la même case teinte de la couleur du danger serait vue.
         [Test]
         public void LaCouleurDUnObjetInconnuEstLueEtNEstPasDeLaFamilleDuDanger()
         {
@@ -640,13 +664,13 @@ namespace Larsen.Tests
             var fautes = Fautes(vue, CouleurDuDanger());
             Assert.That(fautes, Is.Empty, "la case d'un objet inconnu se lit comme le danger :\n" + string.Join("\n", fautes));
 
-            var rouge = new List<(string ou, Color couleur)> { (ou, new Color(1, 0.2f, 0.1f)) };
-            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(1), "une case d'objet inconnu rouge n'est pas vue");
+            var duDanger = new List<(string ou, Color couleur)> { (ou, UneCouleurDeLaFamille()) };
+            Assert.That(Fautes(duDanger, CouleurDuDanger()), Has.Count.EqualTo(1), "une case d'objet inconnu de la couleur du danger n'est pas vue");
         }
 
         // Les huit couleurs des réglages de la run en scène (le compteur de la bourse, le texte et le fond des mots des
         // portes, le plateau de l'étal, les pierres des contraintes éteintes et allumées, le fût et la tête de la borne des
-        // lieux) sont lues, et aucune ne se lit comme le danger ; la même couleur rendue rouge serait vue.
+        // lieux) sont lues, et aucune ne se lit comme le danger ; chacune teinte de la couleur du danger serait vue.
         [Test]
         public void LesCouleursDeLaRunEnSceneNeSontPasDeLaFamilleDuDanger()
         {
@@ -662,13 +686,13 @@ namespace Larsen.Tests
             var fautes = Fautes(lues, CouleurDuDanger());
             Assert.That(fautes, Is.Empty, "des couleurs de la run en scène se lisent comme le danger :\n" + string.Join("\n", fautes));
 
-            var rouge = lues.Select(l => (l.ou, couleur: new Color(1, 0.2f, 0.1f))).ToList();
-            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "un compteur, des mots, une pierre ou une borne rouges ne sont pas vus");
+            var duDanger = lues.Select(l => (l.ou, couleur: UneCouleurDeLaFamille())).ToList();
+            Assert.That(Fautes(duDanger, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "un compteur, des mots, une pierre ou une borne de la couleur du danger ne sont pas vus");
         }
 
         // Les trois couleurs de la barre du boss (la part, le fond d'une part, la part éteinte) sont lues dans les réglages du
-        // boss, entrent dans le parcours de l'écran, et aucune ne se lit comme le danger ; la même couleur rendue rouge serait
-        // vue.
+        // boss, entrent dans le parcours de l'écran, et aucune ne se lit comme le danger ; chacune teinte de la couleur du danger
+        // serait vue.
         [Test]
         public void LesCouleursDeLaBarreDuBossSontLuesEtNeSontPasDeLaFamilleDuDanger()
         {
@@ -683,14 +707,14 @@ namespace Larsen.Tests
             var fautes = Fautes(lues, CouleurDuDanger());
             Assert.That(fautes, Is.Empty, "des couleurs de la barre du boss se lisent comme le danger :\n" + string.Join("\n", fautes));
 
-            var rouge = lues.Select(l => (l.ou, couleur: new Color(1, 0.2f, 0.1f))).ToList();
-            Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "une barre rouge n'est pas vue");
+            var duDanger = lues.Select(l => (l.ou, couleur: UneCouleurDeLaFamille())).ToList();
+            Assert.That(Fautes(duDanger, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "une barre de la couleur du danger n'est pas vue");
         }
 
         // Les couleurs des trois ambiances (lumière, éclairage ambiant, lueur du décor) et les teintes des quatre sections du
         // boss sont lues dans leurs réglages et entrent dans le parcours de l'écran. L'éclairage ambiant et la lueur du décor
         // montent avec le battement : ils sont jugés au repos et au plafond du battement. Aucune ne se lit comme le danger ;
-        // une lueur rouille deux fois plus claire, ou une teinte orange, serait vue.
+        // une lueur verte ou une teinte vert d'eau vif serait vue.
         [Test]
         public void LesCouleursDesAmbiancesSontLuesEtNeSontPasDeLaFamilleDuDanger()
         {
@@ -713,13 +737,12 @@ namespace Larsen.Tests
             var fautes = Fautes(lues.Concat(auSommet), CouleurDuDanger());
             Assert.That(fautes, Is.Empty, "des couleurs des ambiances se lisent comme le danger :\n" + string.Join("\n", fautes));
 
-            var lueur = reglages.salle.lueurDuDecor;
             var forgees = new List<(string ou, Color couleur)>
             {
-                ("lueur rouille deux fois plus claire", new Color(lueur.r * 2, lueur.g * 2, lueur.b * 2)),
-                ("teinte orange", new Color(1, 0.4f, 0.1f)),
+                ("lueur verte", new Color(0.1f, 0.5f, 0.25f)),
+                ("teinte vert d'eau vif", new Color(0.2f, 1, 0.75f)),
             };
-            Assert.That(Fautes(forgees, CouleurDuDanger()), Has.Count.EqualTo(2), "une lueur rouille claire ou une teinte orange n'est pas vue");
+            Assert.That(Fautes(forgees, CouleurDuDanger()), Has.Count.EqualTo(2), "une lueur verte ou une teinte vert d'eau vif n'est pas vue");
         }
 
         // Les couleurs lues qui ne sont pas parmi `permises` : une faute par couleur, avec son origine ; une seule faute si rien
@@ -755,9 +778,9 @@ namespace Larsen.Tests
                 Assert.That(fautesDeLaFin, Is.Empty, "l'écran de fin a une couleur qui n'est pas celle des réglages :\n" + string.Join("\n", fautesDeLaFin));
                 Assert.That(Fautes(fin, CouleurDuDanger()), Is.Empty, "l'écran de fin se lit comme le danger");
 
-                var rouge = mots.Select(m => (m.ou, couleur: new Color(1, 0.2f, 0.1f))).ToList();
-                Assert.That(HorsDesReglages(rouge, new[] { run.couleurDesMots, run.couleurDuFondDesMots }), Has.Count.EqualTo(mots.Count), "un mot rouge n'est pas vu comme une couleur à part");
-                Assert.That(Fautes(rouge, CouleurDuDanger()), Has.Count.EqualTo(mots.Count), "un mot rouge n'est pas vu comme le danger");
+                var duDanger = mots.Select(m => (m.ou, couleur: UneCouleurDeLaFamille())).ToList();
+                Assert.That(HorsDesReglages(duDanger, new[] { run.couleurDesMots, run.couleurDuFondDesMots }), Has.Count.EqualTo(mots.Count), "un mot de la couleur du danger n'est pas vu comme une couleur à part");
+                Assert.That(Fautes(duDanger, CouleurDuDanger()), Has.Count.EqualTo(mots.Count), "un mot de la couleur du danger n'est pas vu comme le danger");
                 Assert.That(HorsDesReglages(new List<(string ou, Color couleur)>(), permises), Has.Count.EqualTo(1), "un parcours vide passe");
             }
             finally
@@ -875,18 +898,35 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void UnEffetRougeDuJoueurEstUneFaute()
+        public void UnEffetVertDuJoueurEstUneFaute()
         {
             var palette = new List<(string ou, Color couleur)>
             {
                 ("anneau du temps", new Color(0.2f, 0.25f, 0.34f)),
-                ("éclat du joueur", new Color(1, 0.2f, 0.1f)),
+                ("éclat du joueur", new Color(0.2f, 1, 0.5f)),
                 ("sol", new Color(0.5f, 0.5f, 0.5f)),
                 ("jauge", new Color(0.3f, 0.5f, 0.9f)),
+                ("braise du coup", new Color(1, 0.45f, 0.1f)),
             };
             var fautes = Fautes(palette, CouleurDuDanger());
-            Assert.That(fautes, Has.Count.EqualTo(1), "la palette rouge doit donner exactement une faute :\n" + string.Join("\n", fautes));
-            Assert.That(fautes[0], Does.Contain("éclat du joueur"), "la faute ne nomme pas l'effet rouge : " + fautes[0]);
+            Assert.That(fautes, Has.Count.EqualTo(1), "la palette où un effet est vert doit donner exactement une faute :\n" + string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain("éclat du joueur"), "la faute ne nomme pas l'effet vert : " + fautes[0]);
+        }
+
+        // La braise et le rouge ne disent pas « danger » : une palette chaude ne donne aucune faute.
+        [Test]
+        public void UnePaletteDeBraiseNeDonneAucuneFaute()
+        {
+            var palette = new List<(string ou, Color couleur)>
+            {
+                ("braise", new Color(1, 0.45f, 0.1f)),
+                ("rouge pur", new Color(1, 0, 0)),
+                ("orange", new Color(1, 0.5f, 0)),
+                ("or", new Color(1, 0.8f, 0.2f)),
+                ("rouge sombre mais vif", new Color(0.6f, 0.1f, 0.05f)),
+            };
+            var fautes = Fautes(palette, CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "la palette de braise donne des fautes :\n" + string.Join("\n", fautes));
         }
 
         [Test]
@@ -912,9 +952,10 @@ namespace Larsen.Tests
             Assert.That(fautes[0], Does.Contain("aucune couleur lue"), "la faute ne dit pas que rien n'a été lu : " + fautes[0]);
         }
 
-        [TestCase(1f, 0f, 0f, 1f, TestName = "DansLaFamille_rouge_pur")]
-        [TestCase(1f, 0.5f, 0f, 1f, TestName = "DansLaFamille_orange")]
-        [TestCase(0.6f, 0.1f, 0.05f, 1f, TestName = "DansLaFamille_rouge_sombre_mais_vif")]
+        [TestCase(0.35f, 1f, 0.6f, 1f, TestName = "DansLaFamille_vert_spectral")]
+        [TestCase(0.1f, 0.9f, 0.3f, 1f, TestName = "DansLaFamille_vert_vif")]
+        [TestCase(0.2f, 1f, 0.75f, 1f, TestName = "DansLaFamille_vert_d_eau_vif")]
+        [TestCase(0.1f, 0.5f, 0.25f, 1f, TestName = "DansLaFamille_vert_sombre_mais_vif")]
         public void UneCouleurDeLaFamilleEstReconnue(float r, float g, float b, float a)
         {
             var couleur = new Color(r, g, b, a);
@@ -924,9 +965,13 @@ namespace Larsen.Tests
         [TestCase(1f, 1f, 1f, 1f, TestName = "HorsDeLaFamille_blanc")]
         [TestCase(0f, 0f, 0f, 1f, TestName = "HorsDeLaFamille_noir")]
         [TestCase(1f, 0.8f, 0.75f, 1f, TestName = "HorsDeLaFamille_rose_pale")]
-        [TestCase(0.1f, 0.8f, 0.2f, 1f, TestName = "HorsDeLaFamille_vert")]
+        [TestCase(0.8f, 1f, 0.85f, 1f, TestName = "HorsDeLaFamille_vert_pale")]
+        [TestCase(0.05f, 0.2f, 0.1f, 1f, TestName = "HorsDeLaFamille_vert_presque_noir")]
+        [TestCase(1f, 0f, 0f, 1f, TestName = "HorsDeLaFamille_rouge_pur")]
+        [TestCase(1f, 0.5f, 0f, 1f, TestName = "HorsDeLaFamille_orange")]
+        [TestCase(1f, 0.45f, 0.1f, 1f, TestName = "HorsDeLaFamille_braise")]
         [TestCase(0.55f, 0.85f, 1f, 1f, TestName = "HorsDeLaFamille_bleu_glacier")]
-        [TestCase(1f, 0.2f, 0.1f, 0f, TestName = "HorsDeLaFamille_alpha_nul")]
+        [TestCase(0.35f, 1f, 0.6f, 0f, TestName = "HorsDeLaFamille_alpha_nul")]
         public void UneCouleurHorsDeLaFamilleNEstPasReconnue(float r, float g, float b, float a)
         {
             var couleur = new Color(r, g, b, a);

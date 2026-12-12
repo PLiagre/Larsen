@@ -11,7 +11,7 @@ namespace Larsen.Tests
     // Les réglages de l'ambiance livrés sont entièrement réglés, leurs teintes de section couvrent toutes les sections du
     // morceau du boss, l'amplitude accentuée du battement reste sous son plafond, et aucune de leurs couleurs ne se lit
     // comme le danger. Chaque refus de `Fautes()` est prouvé sur une copie de l'asset, qui nomme le champ fautif ; la
-    // famille du danger est prouvée capable de voir une teinte orange.
+    // famille du danger est prouvée capable de voir une teinte de la couleur du danger.
     public class ReglagesDeLAmbianceTests
     {
         public const string CHEMIN_DES_REGLAGES = "Assets/Larsen/Ambiance/ReglagesDeLAmbiance.asset";
@@ -184,23 +184,23 @@ namespace Larsen.Tests
             Assert.That(dedans, Is.Empty, "des couleurs de l'ambiance se lisent comme le danger :\n" + string.Join("\n", dedans));
         }
 
-        // Le contrôle sait échouer : une teinte rendue orange vif est vue, quelle que soit celle qu'on abîme.
+        // Le contrôle sait échouer : une teinte rendue de la couleur du danger est vue, quelle que soit celle qu'on abîme.
         [Test]
-        public void UneTeinteOrangeVifSeraitVue()
+        public void UneTeinteDuDangerSeraitVue()
         {
-            var orange = new Color(1, 0.4f, 0.1f);
+            var duDanger = CouleurDuDangerTests.UneCouleurDeLaFamille();
             var danger = CouleurDuDangerTests.CouleurDuDanger();
             SurUneCopie(r =>
             {
-                for (int i = 0; i < r.teintesDesSections.Length; i++) r.teintesDesSections[i] = orange;
-                r.salle.couleurDeLaLumiere = orange;
-                r.halte.couleurAmbiante = orange;
-                r.boss.lueurDuDecor = orange;
+                for (int i = 0; i < r.teintesDesSections.Length; i++) r.teintesDesSections[i] = duDanger;
+                r.salle.couleurDeLaLumiere = duDanger;
+                r.halte.couleurAmbiante = duDanger;
+                r.boss.lueurDuDecor = duDanger;
             }, copie =>
             {
                 var lues = CouleursDe(copie);
                 var dedans = DansLaFamilleDuDanger(lues, danger);
-                Assert.That(dedans, Has.Count.EqualTo(copie.teintesDesSections.Length + 3), "une teinte orange vif n'est pas vue comme le danger");
+                Assert.That(dedans, Has.Count.EqualTo(copie.teintesDesSections.Length + 3), "une teinte de la couleur du danger n'est pas vue comme le danger");
                 Assert.That(dedans, Has.Member("salle couleurDeLaLumiere").And.Member("teintesDesSections[0]"));
             });
         }

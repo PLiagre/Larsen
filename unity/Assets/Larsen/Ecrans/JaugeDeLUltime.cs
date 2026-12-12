@@ -13,7 +13,7 @@ namespace Larsen
     //   - Quand l'ultime est prêt, tous les crans prennent la couleur de l'ultime prêt, et le mot « prêt » s'écrit après eux.
     //   - Sa place à l'écran (`Rectangle`) est celle de la charge du réglage, la plus longue : un effet ne fait que retirer
     //     des crans, et ce que l'on pose autour de la jauge ne bouge pas avec l'équipement.
-    //   - Les couleurs sont froides, jamais rouges : le rouge est celui du danger, réservé aux attaques ennemies.
+    //   - Les couleurs sont froides, jamais celle du danger, le vert spectral réservé aux attaques ennemies.
     // Tailles, écarts et couleurs viennent des réglages du héros ; la jauge ne lit ni le temps ni l'horloge.
     public sealed class JaugeDeLUltime : MonoBehaviour
     {

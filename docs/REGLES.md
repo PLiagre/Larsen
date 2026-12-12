@@ -1567,7 +1567,7 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     l'amplitude et la durée des réglages sur l'horloge audio, rien avant le
     premier échantillon, aucun décalage calibré, et l'éclat qui s'ajoute au
     battement ; l'anneau suit le héros, a le maillage et la matière des
-    réglages, froide et jamais rouge ;
+    réglages, froide et jamais celle du danger ;
   - `EntreesDuTempsTests` : les liaisons, Entrée qui valide comme Espace, une
     poussée du stick = une pression, le seuil de la donnée, la molette, la
     description qui suit une liaison changée ;
@@ -1939,7 +1939,7 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   La zone et le trait ne lisent que ce que l'automate de l'ennemi a lu sur
   l'horloge audio : des images qui passent sans que l'horloge bouge ne les
   changent pas. Leur matière, `Rendu/Danger.mat` (non éclairée, transparente,
-  un rouge orangé), porte la couleur du danger. Le corps de l'ennemi,
+  un vert spectral), porte la couleur du danger. Le corps de l'ennemi,
   `Rendu/Ennemi.mat`, est d'un bleu sombre : il n'est pas une attaque.
 - **La résolution.** Le coup se résout à l'instant de la frappe plus un retard :
   la fin de la fenêtre où un geste du joueur, corrigé de son décalage calibré,
@@ -2293,10 +2293,12 @@ cours, la mesure refusée, la page « Commandes et règles », la confirmation d
 `CouleurDuDangerTests` garde la règle « la couleur du danger ne sert qu'aux
 attaques ennemies ».
 
-- **La famille du danger.** Une couleur en fait partie quand sa teinte est à 0,08
-  au plus de celle de `Danger.mat` (environ 29°), avec une saturation d'au moins
-  0,45 et une valeur d'au moins 0,25. Une couleur d'alpha nul ne se voit pas, et
-  n'en fait pas partie.
+- **La famille du danger.** Elle se dérive de `Danger.mat`, un vert spectral. Une
+  couleur en fait partie quand sa teinte est à 0,08 au plus de celle de la
+  matière (environ 29°), avec une saturation d'au moins 0,45 et une valeur d'au
+  moins 0,25. La braise, le rouge et l'orange n'en sont pas : ils restent permis
+  hors des attaques. Une couleur d'alpha nul ne se voit pas, et n'en fait pas
+  partie.
 - **Ce que le test parcourt** : chaque matière sous `Assets/Larsen`, sauf
   `Danger.mat` (leur couleur, et leur émission quand elle est active) ; chaque
   champ de couleur des réglages ; et, dans l'arène, ses rendus, ses lumières, le
@@ -2308,17 +2310,19 @@ attaques ennemies ».
   moins de dix. Il échoue aussi si un objet de l'arène porte `Danger.mat` sans
   être la zone d'un ennemi ou celle d'un coup du boss. Le corps et le cercle du
   boss ne la portent pas (`BossEnSceneTests`).
-- **Il sait échouer** : une palette où un effet du joueur est rouge donne une
-  faute, une palette froide n'en donne aucune, une palette vide échoue.
-- Il a trouvé les bords de l'arène dans la famille, en brun-rouille vif. Ils sont
-  passés à un brun-rouille éteint, `Rendu/Repere.mat` (0,42 ; 0,35 ; 0,31).
+- **Il sait échouer** : une palette où un effet du joueur est vert donne une
+  faute ; une palette froide et une palette de braise (braise, rouge, orange, or)
+  n'en donnent aucune ; une palette vide échoue. Toute couleur forgée pour être
+  vue fautive est tirée de la matière du danger.
 
 `ZoneDuDangerTests` : cachée avant l'annonce et entre la décision et le temps
 du début, la zone est vide au temps du début, à moitié à mi-annonce, pleine au
 temps de la frappe, puis cachée après le coup. Cent images sans que l'horloge
 audio bouge ne la changent pas. Ses maillages ont les rayons des réglages (un
 rayon doublé les double), leurs normales vont vers le haut, et ils ne sont
-fabriqués qu'une fois.
+fabriqués qu'une fois. La matière du danger est transparente et verte (le vert
+domine, teinte entre 90° et 180°), le corps de l'ennemi froid et sombre, plus
+bleu que vert.
 
 ## Les corps
 
@@ -5745,7 +5749,10 @@ premières salles, les yeux sur le combat.
 
 ## L'ambiance
 
-L'arène est sombre, bleu froid et rouille. La lumière et la lueur du décor battent
+L'arène est une nuit de neige : un sol de neige bleue, des murets de pierre sombre,
+une lumière froide, et la braise pour seule chaleur, à la halte. Au-delà des
+murets, un champ de neige continue la salle jusqu'à se perdre dans une brume
+froide (« Le lointain »). La lumière et la lueur du décor battent
 doucement avec le morceau, plus fort sur le premier temps de la mesure : on peut
 suivre le temps sans le son, par la lumière (« tout signal du temps existe aussi
 sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
@@ -5774,8 +5781,11 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   images. Un fondu interrompu repart de ce qui se voyait.
 - **La relance rend l'ambiance de la salle du lieu choisi tout de suite**, sans
   fondu.
-- **Toutes les couleurs sont froides ou rouille**, jamais dans la famille de la
-  couleur du danger, au repos comme au sommet du battement.
+- **La salle et le boss sont froids, la halte est relevée de braise** : en salle,
+  une lumière de lune bleue et une lueur du décor froide et sombre ; au boss, une
+  lumière plus dense et quatre teintes froides qui se distinguent ; à la halte,
+  une lumière chaude et une lueur de braise sur les murets. Aucune couleur n'est
+  dans la famille de la couleur du danger, au repos comme au sommet du battement.
 
 ### Le battement
 
@@ -5808,13 +5818,17 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   au moins `contrasteMinimalDuDanger`.**
 - Le rapport est celui des luminances relatives (WCAG) : (la plus claire + 0,05) ÷
   (la plus sombre + 0,05).
-- **Le sol** (`Rendu/Sol.mat`, rouille sombre, Lit opaque) vaut sa couleur fois
-  l'éclairage ambiant plus la lumière (couleur × intensité × cosinus de son angle au
-  sol, lu sur la lumière de la scène).
-- **La zone** (`Rendu/Danger.mat`, Unlit transparente, inchangée) vaut sa couleur
-  posée à son alpha sur ce sol : la lumière ne change pas la zone, elle change le
-  sol. Le reflet spéculaire est négligé.
-- Aujourd'hui, le rapport va de 3,86 (le boss au final, au sommet) à 4,31.
+- **Le sol** (`Rendu/Sol.mat`, neige bleue de nuit (0,42 ; 0,48 ; 0,6), Lit
+  opaque) vaut sa couleur fois l'éclairage ambiant plus la lumière (couleur ×
+  intensité × cosinus de son angle au sol, lu sur la lumière de la scène).
+- **La zone** (`Rendu/Danger.mat`, le vert spectral, Unlit transparente) vaut sa
+  couleur posée à son alpha sur ce sol : la lumière ne change pas la zone, elle
+  change le sol. Le reflet spéculaire est négligé.
+- **C'est ce contraste qui borne la clarté de la neige** : le sol éclairé garde une
+  luminance relative d'environ 0,13 au plus, au sommet de chaque ambiance. Une neige
+  blanche serait refusée.
+- Aujourd'hui, le rapport va de 3,33 (le boss au final, au sommet) à 6,86 (le boss
+  au pont, au creux).
 
 ### Ce que l'ambiance ne change pas
 
@@ -5822,6 +5836,63 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   (la lueur du décor passe par un bloc de propriétés).
 - Elle ne touche que la lumière principale, l'éclairage ambiant et l'émission des
   rendus du décor.
+- Le champ de neige et la brume du lointain, comme la neige qui tombe, n'ont aucune
+  collision et ne touchent à aucune règle : ils ne font qu'habiller l'image.
+
+### Le lointain
+
+- **Le champ de neige** (« Champ de neige », une racine de la scène, ni le sol ni
+  un bord) porte la matière du sol, sans collisionneur ni ombre portée, 5 cm sous
+  le sol : un plan de 260 m de côté qui couvre tout ce que la caméra peut voir
+  avant la fin de la brume, où que soit le héros sur le sol.
+- **La brume** est linéaire, de la couleur (0,09 ; 0,12 ; 0,2), de 42 m à 90 m de
+  profondeur de vue. Elle commence au-delà de la plus grande profondeur d'un point
+  du sol ou des bords vue de la caméra (40,4 m, le héros à un coin du sol et la
+  caméra à l'écart où la scène l'a posée) : elle ne voile jamais une zone.
+- **Le fond de la caméra** est uni, de la couleur de la brume, et son plan lointain
+  (200 m) est au-delà de la fin de la brume : le bord du champ ne se voit jamais.
+- La caméra regarde le sol de haut : l'image la plus profonde qu'elle montre en jeu
+  s'arrête vers 30 m, avant le début de la brume. En jeu, on voit donc le champ de
+  neige au-delà des murets ; la brume ne se voit que dans une vue plus large. À revoir
+  à la démo.
+- Ces chiffres vivent dans la scène (`Scenes/Arene.unity`). `LointainDeLAreneTests`
+  les garde : le champ couvre le lointain sans collision, la brume commence après
+  l'arène (un départ forgé à 20 m est refusé), le fond est la couleur de la brume.
+
+### La neige
+
+- **Une neige légère tombe sur l'arène** (`NeigeQuiTombe`, la racine « Neige » de la
+  scène) : des flocons qui naissent sur un carré de `coteDuVolume` de côté, à
+  `hauteurDeChute` au-dessus du sol, et tombent droit à `vitesseDeChute` jusqu'au
+  sol, où ils meurent. Le carré couvre la salle et le bord du champ ; il ne suit pas
+  la caméra.
+- **Sa densité, la taille et l'opacité d'un flocon ont chacune leur plafond** dans
+  la donnée, et les réglages sont refusés au-dessus : des réglages en faute
+  n'allument aucune neige. Le plafond de l'opacité reste sous l'alpha de la zone du
+  danger (0,6) : un flocon n'est jamais plus opaque qu'une attaque.
+- **Elle est déjà là au lancement** : le système est préchauffé d'une chute entière.
+- **Elle ne touche à rien** : ni collision, ni ombre, ni lumière. Ce n'est pas un
+  signal du temps : elle ne lit pas l'horloge et ne bat pas.
+- Les flocons portent `Rendu/Neige.mat` (des particules non éclairées,
+  transparentes, froides), en disques aux bords doux.
+- À essayer manette en main : dans une salle pleine, la neige qui tombe ne gêne
+  jamais la lecture des zones.
+
+Ces chiffres vivent dans `unity/Assets/Larsen/Ambiance/ReglagesDeLaNeige.asset`, et
+`NeigeQuiTombeTests` garde ce tableau égal à l'asset.
+
+| réglage | champ | valeur |
+|---|---|---|
+| densité | `densite` | 60 flocons/s |
+| plafond de la densité | `densiteMaximale` | 150 flocons/s |
+| taille d'un flocon | `taille` | 0,07 m |
+| plafond de la taille | `tailleMaximale` | 0,15 m |
+| opacité d'un flocon | `opacite` | 0,45 |
+| plafond de l'opacité | `opaciteMaximale` | 0,5 |
+| vitesse de chute | `vitesseDeChute` | 1 m/s |
+| couleur d'un flocon | `couleur` | (0,85 ; 0,9 ; 1) |
+| côté du volume | `coteDuVolume` | 50 m |
+| hauteur de chute | `hauteurDeChute` | 8 m |
 
 ### Les réglages de l'ambiance
 
@@ -5831,22 +5902,22 @@ manette en main.
 
 | réglage | champ | valeur |
 |---|---|---|
-| couleur de la lumière de la salle | `salle.couleurDeLaLumiere` | (0,62 ; 0,76 ; 0,95) |
+| couleur de la lumière de la salle | `salle.couleurDeLaLumiere` | (0,55 ; 0,68 ; 0,95) |
 | intensité de la lumière de la salle | `salle.intensiteDeLaLumiere` | 0,7 |
-| couleur de l'éclairage ambiant de la salle | `salle.couleurAmbiante` | (0,05 ; 0,07 ; 0,11) |
-| lueur du décor de la salle | `salle.lueurDuDecor` | (0,14 ; 0,06 ; 0,025) |
-| couleur de la lumière de la halte | `halte.couleurDeLaLumiere` | (0,62 ; 0,85 ; 0,86) |
+| couleur de l'éclairage ambiant de la salle | `salle.couleurAmbiante` | (0,05 ; 0,07 ; 0,12) |
+| lueur du décor de la salle | `salle.lueurDuDecor` | (0,03 ; 0,045 ; 0,075) |
+| couleur de la lumière de la halte | `halte.couleurDeLaLumiere` | (0,95 ; 0,7 ; 0,5) |
 | intensité de la lumière de la halte | `halte.intensiteDeLaLumiere` | 0,55 |
-| couleur de l'éclairage ambiant de la halte | `halte.couleurAmbiante` | (0,09 ; 0,09 ; 0,11) |
-| lueur du décor de la halte | `halte.lueurDuDecor` | (0,11 ; 0,055 ; 0,035) |
-| couleur de la lumière du boss | `boss.couleurDeLaLumiere` | (0,5 ; 0,45 ; 0,95) |
+| couleur de l'éclairage ambiant de la halte | `halte.couleurAmbiante` | (0,09 ; 0,075 ; 0,08) |
+| lueur du décor de la halte | `halte.lueurDuDecor` | (0,16 ; 0,065 ; 0,025) |
+| couleur de la lumière du boss | `boss.couleurDeLaLumiere` | (0,5 ; 0,5 ; 0,95) |
 | intensité de la lumière du boss | `boss.intensiteDeLaLumiere` | 0,85 |
-| couleur de l'éclairage ambiant du boss | `boss.couleurAmbiante` | (0,03 ; 0,04 ; 0,08) |
-| lueur du décor du boss | `boss.lueurDuDecor` | (0,13 ; 0,055 ; 0,025) |
-| teinte de la lumière au couplet | `teintesDesSections[0]` | (0,35 ; 0,55 ; 0,9) |
-| teinte de la lumière au refrain | `teintesDesSections[1]` | (0,2 ; 0,9 ; 1) |
-| teinte de la lumière au pont | `teintesDesSections[2]` | (0,5 ; 0,4 ; 0,85) |
-| teinte de la lumière au final | `teintesDesSections[3]` | (0,78 ; 0,88 ; 1) |
+| couleur de l'éclairage ambiant du boss | `boss.couleurAmbiante` | (0,03 ; 0,04 ; 0,09) |
+| lueur du décor du boss | `boss.lueurDuDecor` | (0,035 ; 0,04 ; 0,085) |
+| teinte de la lumière au couplet | `teintesDesSections[0]` | (0,4 ; 0,55 ; 0,95) |
+| teinte de la lumière au refrain | `teintesDesSections[1]` | (0,3 ; 0,85 ; 1) |
+| teinte de la lumière au pont | `teintesDesSections[2]` | (0,55 ; 0,45 ; 0,9) |
+| teinte de la lumière au final | `teintesDesSections[3]` | (0,8 ; 0,88 ; 1) |
 | durée du fondu | `dureeDuFondu` | 0,8 s |
 | amplitude du battement | `amplitudeDuBattement` | 0,35 |
 | durée du battement | `dureeDuBattement` | 0,45 temps |
@@ -5869,14 +5940,16 @@ lieux en scène »).
   est un cuivre pâle, désaturé et sombre ; les éclairages ambiants sont sombres et
   froids.
 - **Toutes froides, jamais dans la famille du danger**, au repos comme au sommet du
-  battement. Le cuivre a une teinte voisine de celle du danger : il reste sous la
-  saturation 0,4 pour ne jamais s'en approcher, même monté du plafond du battement.
+  battement. Le vert-de-gris est voisin du vert spectral du danger : les lumières
+  et les teintes restent sous la saturation 0,45, ou ont une teinte plus bleue
+  que la famille (la lumière du boss, (0,34 ; 0,62 ; 0,66), et la teinte du
+  refrain, au ras de la famille).
 - **Le battement, le fondu, le plafond et le contraste minimal sont ceux de l'arène** :
   `dureeDuFondu` 0,8 s, `amplitudeDuBattement` 0,35, `dureeDuBattement` 0,45 temps,
   `accentDeLaMesure` 0,5, `amplitudeMaximale` 0,6 (l'amplitude accentuée, 0,525, reste
   sous le plafond) et `contrasteMinimalDuDanger` 3.
-- **Le contraste du danger**, sur le sol et la lumière de l'arène, va de 3,89 (le boss
-  à la teinte du final, au sommet) à 4,25 (le boss à la teinte du pont, au creux) : tous
+- **Le contraste du danger**, sur la neige et la lumière de l'arène, va de 3,52 (le boss
+  à la teinte du final, au sommet) à 6,12 (le boss à la teinte du pont, au creux) : tous
   les cas tiennent au-dessus du minimum de 3.
 - À revoir manette en main, une fois le lieu joué : le vert-de-gris, le cuivre et la
   densité du boss, qui sont des valeurs de départ.
@@ -5891,7 +5964,7 @@ lieux en scène »).
 | intensité de la lumière de la halte | `halte.intensiteDeLaLumiere` | 0,55 |
 | couleur de l'éclairage ambiant de la halte | `halte.couleurAmbiante` | (0,07 ; 0,09 ; 0,09) |
 | lueur du décor de la halte | `halte.lueurDuDecor` | (0,17 ; 0,135 ; 0,115) |
-| couleur de la lumière du boss | `boss.couleurDeLaLumiere` | (0,34 ; 0,66 ; 0,6) |
+| couleur de la lumière du boss | `boss.couleurDeLaLumiere` | (0,34 ; 0,62 ; 0,66) |
 | intensité de la lumière du boss | `boss.intensiteDeLaLumiere` | 0,85 |
 | couleur de l'éclairage ambiant du boss | `boss.couleurAmbiante` | (0,025 ; 0,05 ; 0,055) |
 | lueur du décor du boss | `boss.lueurDuDecor` | (0,2 ; 0,15 ; 0,12) |
@@ -5930,7 +6003,19 @@ lieux en scène »).
     entrent dans le parcours de l'écran, au repos et au sommet, et aucune n'est dans
     la famille du danger ;
   - `ContrasteDuDangerTests` : le contraste de chaque ambiance et de chaque teinte,
-    au creux et au sommet ; une ambiance forgée trop proche du danger est refusée ;
+    au creux et au sommet ; une ambiance forgée trop proche du danger est refusée,
+    et une neige forgée blanche aussi ;
+  - `LointainDeLAreneTests` : le champ de neige, sans collisionneur, sous le sol,
+    couvre ce que la caméra voit avant la fin de la brume ; la brume, linéaire,
+    commence après la plus grande profondeur de l'arène ; le fond de la caméra est
+    la couleur de la brume et son plan lointain est au-delà de sa fin ;
+  - `NeigeQuiTombeTests` : les réglages de la neige sont entièrement réglés, chaque
+    refus nomme son champ (un plafond dépassé, un zéro, un NaN) ; le plafond de
+    l'opacité est sous l'alpha du danger ; la scène porte une seule neige, reliée
+    aux réglages livrés, sans collisionneur ; `Appliquer` donne aux flocons la
+    densité, la taille, l'opacité, la couleur et la chute des réglages, sans
+    collision ni ombre, et des réglages au-dessus d'un plafond n'allument rien ; le
+    tableau « La neige » est égal à l'asset ;
   - `ReglesDeLAmbianceTests` : le tableau « Les réglages de l'ambiance », égal à
     l'asset, une ligne par valeur ;
   - `AmbianceDesOrguesTests` : l'asset des Orgues est entièrement réglé et a ses quatre
@@ -5940,10 +6025,17 @@ lieux en scène »).
     danger est refusée ; le tableau « L'ambiance des Orgues » est égal à l'asset, une
     ligne par valeur, et il n'est pas celui de l'arène. `CouleurDuDangerTests`
     parcourt aussi l'ambiance des Orgues.
-- La capture `-larsenScenario ambiance` : cinq photos, `1-salle-creux`,
-  `2-salle-sommet`, `3-halte`, `4-boss-couplet` et `5-boss-refrain`, avec un témoin
-  de la zone du danger posé dans chacune. Chacune échoue si l'ambiance lue n'est pas
-  celle attendue.
+- La capture `-larsenScenario ambiance` : six photos, `1-salle-creux`,
+  `2-salle-sommet`, `3-halte`, `4-boss-couplet`, `5-boss-refrain` et `6-champ-et-neige`,
+  avec un témoin de la zone du danger posé dans chacune. Chacune échoue si l'ambiance
+  lue n'est pas celle attendue, si la scène n'a pas exactement une neige, si elle ne
+  montre aucun flocon, ou si le témoin ne porte pas la matière du danger du catalogue.
+  La sixième reprend la scène de la cinquième, vue de plus haut et de plus loin, dans
+  la même direction : elle échoue si la brume n'est pas allumée et linéaire, si le
+  champ de neige manque, est éteint ou ne porte pas la matière du sol, si le haut de
+  l'image n'est pas plus profond, le long de l'axe de la caméra, que le début de la
+  brume, ou si le témoin, les quatre coins du sol et deux rendus du décor ne sont pas
+  dans l'image.
 - La capture `-larsenScenario orgues` rejoue ses trois premières photos sous la
   lumière des Orgues : `1-lumiere-creux`, `2-lumiere-sommet` et `3-halte`. Le temps
   de la capture seulement, l'ambiance de l'arène prend `AmbianceDesOrgues.asset` ;
@@ -5955,8 +6047,9 @@ lieux en scène »).
 ### Ce que le propriétaire essaie manette en main
 
 Couper le son et suivre le temps du pied à la lumière, dans une salle et au boss.
-Dire si l'arène a l'ambiance voulue : sombre, froide, rouille. Voir la halte se
-poser d'un regard. Au boss, voir la teinte changer quand le refrain éclate. Vérifier
+Dire si l'arène a l'ambiance voulue : une nuit de neige, froide, la braise pour
+seule chaleur. Voir la halte se réchauffer d'un regard. Dans une salle pleine, lire
+les zones vertes sans chercher. Au boss, voir la teinte changer quand le refrain éclate. Vérifier
 que le battement reste doux et que les zones du danger se voient toujours le mieux.
 Ces sensations ne se prouvent pas par une commande.
 
@@ -8207,8 +8300,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   matériels, sans run ou sans réglages, et sa tenue à l'écran au pire des noms.
 - `CouleurDuDangerTests` : les couleurs des réglages du butin, un tableau de
   couleurs lu élément par élément (les couleurs des raretés), une rareté
-  rouge vue, la couleur de la case d'un objet inconnu lue et jamais du danger, et
-  la même couleur rendue rouge vue.
+  de la couleur du danger vue, la couleur de la case d'un objet inconnu lue et
+  jamais du danger, et la même case teinte de la couleur du danger vue.
 - `EntreesTests` : équiper est au bouton de droite et à F, et à eux seuls ;
   aucune de ses liaisons ne sert aux cinq actions ni à la marche, et une
   liaison posée sur le dash est vue.
@@ -9720,7 +9813,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 - `CouleurDuDangerTests` : les couleurs du compteur, des mots, du plateau de
   l'étal et de l'écran de fin ne sont pas de la famille du danger ; le parcours
   de l'écran lit le cadre du choix de la rangée (`couleurDuCadreDuChoix`) et la
-  marque « nouveau » (`couleurDeLaMarqueNouveau`), et un cadre rouge est vu.
+  marque « nouveau » (`couleurDeLaMarqueNouveau`), et un cadre de la couleur du
+  danger est vu.
 - `AreneTests` : l'arène porte une seule run, reliée au fichier du jeu, qui n'a
   qu'un lieu, la fonderie (la borne ne s'y dresserait pas), aux douze
   salles, au boss de la scène (que le fichier de run nomme, par son fichier), à la
@@ -10093,7 +10187,7 @@ opposé à la caméra, hors du sol jouable.
   valeur fausse, une ligne retirée ou une taille à 0 est vue.
 - `CouleurDuDangerTests` : le socle de chaque rareté et les matières des
   modèles d'objets, d'armes et de décor du catalogue livré ne prennent jamais
-  la couleur du danger ; un socle rouge est vu.
+  la couleur du danger ; un socle de la couleur du danger est vu.
 - La capture `-larsenScenario studio-butin`, regardée à l'œil :
   - « a-seuil » : le gilet de cuir brut sur le seuil, devant les portes, sur
     son socle gris de commun ;

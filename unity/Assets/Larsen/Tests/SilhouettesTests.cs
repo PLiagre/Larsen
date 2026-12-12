@@ -490,10 +490,10 @@ namespace Larsen.Tests
             var duHeros = MatieresDe(ModelesTests.CORPS_DU_HEROS);
             var os = MatieresDe(CorpsDuDossier(ControleDesModeles.Reglages().DossierDuType("contact"))).First();
 
-            var rouge = Object.Instantiate(os);
-            aDetruire.Add(rouge);
-            rouge.SetColor("_BaseColor", danger);
-            Assert.That(FautesDesMatieres(new[] { rouge }, danger, duHeros), Has.Count.EqualTo(1).And.Some.Contains("danger"));
+            var duDanger = Object.Instantiate(os);
+            aDetruire.Add(duDanger);
+            duDanger.SetColor("_BaseColor", danger);
+            Assert.That(FautesDesMatieres(new[] { duDanger }, danger, duHeros), Has.Count.EqualTo(1).And.Some.Contains("danger"));
 
             var memeTon = Object.Instantiate(os);
             aDetruire.Add(memeTon);

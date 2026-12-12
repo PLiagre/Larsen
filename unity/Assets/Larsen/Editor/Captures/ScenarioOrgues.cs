@@ -15,7 +15,9 @@ namespace Larsen.Captures
     //   - « 1-lumiere-creux », « 2-lumiere-sommet », « 3-halte » : les trois premières photos de l'ambiance (« ScenarioAmbiance »),
     //     rejouées aux Orgues : la salle au creux du battement, puis au premier temps d'une mesure, avec le témoin de la zone
     //     du danger, puis la halte. Chacune échoue si la run n'est pas aux Orgues, si leur morceau ne joue pas, si
-    //     l'ambiance n'est pas la leur, ou si la lumière n'a pas la couleur des Orgues pour son lieu.
+    //     l'ambiance n'est pas la leur, ou si la lumière n'a pas la couleur des Orgues pour son lieu. Comme celles de
+    //     l'ambiance, elles échouent aussi si la neige ne montre aucun flocon ou si le témoin ne porte pas la matière du
+    //     danger : la neige et le témoin sont les mêmes sous la lumière des Orgues.
     //   - « 4-cinq-silhouettes » : la relance rend la salle ; le contact, le tireur et le lourd en rang au fond, qui attendent ;
     //     devant eux, le héros, le rôdeur à sa gauche et le mortier à sa droite, posé à sa portée. Le rôdeur et le mortier
     //     sont pris au même instant à mi-annonce : leurs zones sont à moitié remplies, et le héros est dans les deux.
