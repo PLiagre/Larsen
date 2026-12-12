@@ -760,10 +760,12 @@ namespace Larsen
 
         // Le héros a franchi une porte ouverte : le passage part de cette image, et les portes ne se repèrent plus au bord de
         // l'écran. La porte de la fin, elle, est prise tout de suite : rien ne change de salle, l'écran de fin a la parole.
-        // Sans réglages, le passage n'a ni fermeture ni ouverture : la porte est prise à cette image.
+        // Sans réglages, le passage n'a ni fermeture ni ouverture : la porte est prise à cette image. Une porte de la halte
+        // franchie pendant que le voile de l'entrée se lève relance le passage depuis l'opacité où il en est.
         void PasserLaPorte()
         {
-            if (passage != null || run == null || (run.Etat != EtatDeRun.SurLeSeuil && run.Etat != EtatDeRun.ALaHalte)) return;
+            if (run == null || (run.Etat != EtatDeRun.SurLeSeuil && run.Etat != EtatDeRun.ALaHalte)) return;
+            if (passage != null && passage.Phase == PhaseDuPassage.Fermeture) return;
             int indice = salle.PorteFranchie;
             if (indice < 0 || indice >= run.Portes.Count) return;
             if (run.Portes[indice].Destination == DestinationDePorte.Fin)
@@ -772,7 +774,8 @@ namespace Larsen
                 return;
             }
             Compter();
-            passage = new PassageDUnePorte(reglages != null ? reglages.tempsDeFermeture : 0, reglages != null ? reglages.tempsDOuverture : 0);
+            double depuis = passage != null ? passage.Opacite : 0;
+            passage = new PassageDUnePorte(reglages != null ? reglages.tempsDeFermeture : 0, reglages != null ? reglages.tempsDOuverture : 0, depuis);
             porteDuPassage = indice;
             echantillonDuPassage = horloge != null && horloge.Commence ? horloge.EchantillonsDeTousLesMorceaux : -1;
             if (salle.porte != null) salle.NePlusReperer(salle.porte.transform);
@@ -835,7 +838,7 @@ namespace Larsen
         // une fois sa porte franchie, sans objet à vendre ni achat à reprendre, ou sans assez de cuivre : rien ne change.
         public bool EchangerALEtal(string emplacement)
         {
-            if (passage != null || run == null || run.Etat != EtatDeRun.ALaHalte || run.Etal == null) return false;
+            if ((passage != null && passage.Phase == PhaseDuPassage.Fermeture) || run == null || run.Etat != EtatDeRun.ALaHalte || run.Etal == null) return false;
             return run.Etal.Achete(emplacement) ? run.Reprendre(emplacement) : run.Acheter(emplacement);
         }
 

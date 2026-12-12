@@ -345,6 +345,33 @@ namespace Larsen.Tests
             Assert.That(salle.TempsDOuverture, Is.EqualTo(OuvertureApres(releve[change].temps)), "la salle d'après la halte ne s'ouvre pas sur le temps qui suit le plus noir");
         }
 
+        // Une porte de la halte franchie pendant que le voile de l'entrée se lève relance le passage depuis l'opacité où il en
+        // est : le voile ne saute pas à zéro, il se referme, la salle suivante est chargée au plus noir, puis il se lève.
+        // Sans cette reprise, la porte franchie ne mènerait nulle part : la salle a déjà noté sa sortie.
+        [Test]
+        public void UnePorteDeLaHalteFranchiePendantQueLeVoileSeLeveRelanceLePassageSansSaut()
+        {
+            AllerJusquALaPorteDeLaHalte();
+            EntrerDansLaHalte();
+            Image(atteint + PAS);
+            Assert.That(run.PhaseDuPassage, Is.EqualTo(PhaseDuPassage.Ouverture), "le voile de l'entrée à la halte ne se lève pas : le test ne prouve rien");
+            float avant = run.OpaciteDuVoile;
+            Assert.That(avant, Is.GreaterThan(0f).And.LessThan(1f), "le voile n'est pas à mi-chemin : le test ne prouve rien");
+
+            var releve = Passer(0, PAS * DureeDUnTempsEnCours);
+            int change = Changement(releve);
+            Assert.That(change, Is.GreaterThan(0), "la porte de la halte franchie pendant que le voile se lève ne mène nulle part");
+            for (int i = 0; i < change; i++)
+            {
+                Assert.That(releve[i].opacite, Is.GreaterThanOrEqualTo(avant - 1e-4f), "le voile saute en arrière quand le passage repart, image " + i);
+                Assert.That(releve[i].lieu, Does.StartWith(EtatDeRun.ALaHalte.ToString()), "la run quitte la halte avant le plus noir, image " + i);
+            }
+            Assert.That(releve[change].opacite, Is.EqualTo(1f), "la salle change avant le plus noir");
+            Assert.That(releve[change].lieu, Does.StartWith(EtatDeRun.EnSalle.ToString()), "la run n'est pas dans une salle au plus noir");
+            Assert.That(releve[releve.Count - 1].opacite, Is.EqualTo(0f), "le voile ne se lève pas après le plus noir");
+            Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat));
+        }
+
         // La porte du boss passe par le voile : le boss est engagé au plus noir, pas avant ; le voile reste entier tant que
         // le morceau du boss n'a pas fait entendre son premier échantillon, puis se lève en `tempsDOuverture` temps de ce
         // morceau.

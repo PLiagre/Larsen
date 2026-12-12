@@ -13,14 +13,21 @@ namespace Larsen
     //     dépasse est laissé, et l'image qui la lit voit le voile à 1. L'ouverture se compte depuis elle.
     //   - Une fermeture nulle franchit le plus noir à la première avance, même nulle ; une ouverture nulle finit le passage
     //     à l'avance qui suit le plus noir.
+    //   - Un passage peut partir d'un voile déjà en partie fermé (une porte franchie pendant que le voile se lève) : sa
+    //     fermeture reprend à cette opacité, sans que le voile saute.
+    //   - Les temps arrivent en pas que des arrondis séparent : une fin atteinte à `ARRONDI` près est atteinte.
     public sealed class PassageDUnePorte
     {
+        // L'écart d'arrondi d'une somme de pas de temps : bien sous un échantillon.
+        const double ARRONDI = 1e-9;
+
         bool avanceApresLePlusNoir;
 
-        public PassageDUnePorte(double fermeture, double ouverture)
+        public PassageDUnePorte(double fermeture, double ouverture, double opaciteDeDepart = 0)
         {
             Fermeture = Math.Max(0, fermeture);
             Ouverture = Math.Max(0, ouverture);
+            Ecoule = Math.Min(1, Math.Max(0, opaciteDeDepart)) * Fermeture;
         }
 
         // Les temps de la fermeture et de l'ouverture.
@@ -36,7 +43,7 @@ namespace Larsen
             get
             {
                 if (!AuPlusNoirFranchi) return PhaseDuPassage.Fermeture;
-                bool leve = Ouverture > 0 ? Ecoule - Fermeture >= Ouverture : avanceApresLePlusNoir;
+                bool leve = Ouverture > 0 ? Ecoule - Fermeture >= Ouverture - ARRONDI : avanceApresLePlusNoir;
                 return leve ? PhaseDuPassage.Fini : PhaseDuPassage.Ouverture;
             }
         }
@@ -62,7 +69,7 @@ namespace Larsen
                 avanceApresLePlusNoir = true;
                 return false;
             }
-            if (Ecoule < Fermeture) return false;
+            if (Ecoule < Fermeture - ARRONDI) return false;
             Ecoule = Fermeture;
             AuPlusNoirFranchi = true;
             return true;

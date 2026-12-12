@@ -8921,7 +8921,9 @@ place, sans chargement.
   jeu, comme les repères au bord : il ne reçoit aucune entrée, et sa couleur
   (`couleurDuVoile`) n'est jamais de la famille du danger. La halte et la porte du
   boss passent par le même voile ; seule la porte de la fin, pour un lieu sans boss,
-  finit la run à l'image même, sans voile.
+  finit la run à l'image même, sans voile. Une porte de la halte franchie pendant
+  que le voile de l'entrée se lève relance le passage depuis l'opacité où il en
+  est : le voile se referme sans sauter, et la salle change à son plus noir.
 - **La halte** est une salle sans ennemi aux portes ouvertes, où la run entre et
   d'où elle sort au plus noir du passage : la salle remise à
   son départ, sans cercle, le héros à sa place de départ, et deux portes vers la
@@ -9692,6 +9694,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   - la porte de la halte y entre au plus noir, où tombe le soin, jamais avant ; la
     sortie de la halte la quitte au plus noir ; la porte du boss l'engage au plus
     noir, et le voile reste entier jusqu'au premier échantillon de son morceau ;
+  - une porte de la halte franchie pendant que le voile se lève relance le
+    passage depuis son opacité, sans saut, et mène à la salle suivante ;
   - la relance en pleine fermeture, le héros tombé, lève le voile à l'image même ;
   - le passage compte dans la durée de la run.
 - `RunEnSceneTests`, la run jouée de bout en bout : chacune des onze salles
