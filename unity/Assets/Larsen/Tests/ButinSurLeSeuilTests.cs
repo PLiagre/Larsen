@@ -116,9 +116,6 @@ namespace Larsen.Tests
                     : objet.Rarete == Rarete.Commun ? VALEURS_DES_COMMUNS[effet] : VALEURS_DES_RARES[effet];
                 Assert.That(objet.ValeurDEffet, Is.EqualTo(attendue).Within(1e-9),
                     "« " + objet.Nom + " » (" + Butin.Nom(objet.Rarete) + ") : l'effet " + Butin.Nom(effet) + " n'a pas la valeur " + attendue.ToString(CultureInfo.InvariantCulture) + " de sa rareté");
-                if (objet.Rarete == Rarete.Legendaire)
-                    Assert.That(objet.ValeurDEffet, Is.EqualTo(PLAFONDS[effet]).Within(1e-9),
-                        "« " + objet.Nom + " » (légendaire) ne porte pas le plafond de son effet " + Butin.Nom(effet));
             }
             Assert.That(butin.Objets.Where(o => o.Rarete == Rarete.Legendaire).Select(o => o.Effet).Distinct().Count(), Is.EqualTo(3),
                 "les trois légendaires ne portent pas chacun un effet différent");
