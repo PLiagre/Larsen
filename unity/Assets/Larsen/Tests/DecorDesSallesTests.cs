@@ -3,9 +3,11 @@ using System.Linq;
 using Larsen.Coeur;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
@@ -290,6 +292,247 @@ namespace Larsen.Tests
             Assert.That(poseur.Poser(DecorDesSalles.DEPART), Is.False, "un décor absent se pose");
             Assert.That(poseur.Racine, Is.Null, "un décor reste posé pour une salle sans décor");
             Assert.That(poseur.Poses, Is.Empty);
+        }
+    }
+
+    // Le décor ne change jamais le jeu, sur la première scène du build ouverte à côté du test, chaque salle posée par le
+    // poseur de la scène avec le catalogue qu'elle relie :
+    //   - aucun décor n'a de collision ;
+    //   - les bornes de chaque décor sont hors du rectangle (x, z) que couvrent le sol et ses bords lus dans la scène ;
+    //   - la caméra garde l'écart au héros où la scène l'a posée, et sa rotation. Le héros aux quatre coins du sol puis au
+    //     centre, chaque point d'une grille du sol jouable que la caméra voit dans une image de 1600 × 900 est visé depuis
+    //     elle : aucun segment de la caméra au point ne traverse les bornes d'un décor.
+    // Les contrôles sont des fonctions qui rendent leurs fautes, prouvées sur un tertre forgé posé sur le sol, puis sur un
+    // tertre forgé haut, hors des bords, devant la caméra au sud-ouest : elles savent échouer.
+    public class DecorDesSallesSurLaSceneTests
+    {
+        // Le pas de la grille des points du sol visés depuis la caméra.
+        const float PAS_DE_LA_GRILLE_M = 0.5f;
+        const float TOLERANCE_M = 1e-3f;
+
+        // Ce que les contrôles lisent de la scène : le rectangle du sol et de ses bords, les bornes du sol jouable, la caméra,
+        // son écart au héros et les places du héros.
+        struct Lecture
+        {
+            public Rect arene;
+            public Bounds sol;
+            public Camera camera;
+            public Vector3 ecart;
+            public Vector3[] places;
+        }
+
+        // Joue `verifier` sur la première scène du build, ouverte à côté et refermée sans rien garder. Une scène que
+        // l'éditeur tient déjà ouverte n'est pas touchée.
+        static void DansLaScene(System.Action<Scene> verifier)
+        {
+            var chemin = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).FirstOrDefault();
+            Assert.That(chemin, Is.Not.Null, "aucune scène au build");
+            if (SceneManager.GetSceneByPath(chemin).isLoaded) Assert.Inconclusive("la scène " + chemin + " est ouverte dans l'éditeur : le test y poserait le décor");
+            var scene = EditorSceneManager.OpenScene(chemin, OpenSceneMode.Additive);
+            try
+            {
+                verifier(scene);
+            }
+            finally
+            {
+                EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        static T Unique<T>(Scene scene) where T : Component
+        {
+            var trouves = scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<T>(true)).ToArray();
+            Assert.That(trouves, Has.Length.EqualTo(1), "la scène n'a pas un seul " + typeof(T).Name);
+            return trouves[0];
+        }
+
+        static Lecture Lire(Scene scene)
+        {
+            var sol = scene.GetRootGameObjects().FirstOrDefault(o => o.name == "Sol");
+            var bords = scene.GetRootGameObjects().FirstOrDefault(o => o.name == "Bords");
+            Assert.That(sol, Is.Not.Null, "la scène n'a pas de « Sol »");
+            Assert.That(bords, Is.Not.Null, "la scène n'a pas de « Bords »");
+            var rendusDesBords = bords.GetComponentsInChildren<Renderer>(true);
+            Assert.That(rendusDesBords, Is.Not.Empty, "les bords n'ont aucun rendu : le contrôle ne prouve rien");
+            var bornesDuSol = sol.GetComponent<Renderer>().bounds;
+            var tout = bornesDuSol;
+            foreach (var rendu in rendusDesBords) tout.Encapsulate(rendu.bounds);
+
+            var suiveuse = Unique<CameraDuHeros>(scene);
+            Assert.That(suiveuse.heros, Is.SameAs(Unique<ControleDuHeros>(scene)), "la caméra ne suit pas le héros de la scène");
+            var camera = suiveuse.GetComponent<Camera>();
+            var heros = suiveuse.heros.transform.position;
+            var places = new[]
+            {
+                new Vector3(bornesDuSol.min.x, heros.y, bornesDuSol.min.z),
+                new Vector3(bornesDuSol.min.x, heros.y, bornesDuSol.max.z),
+                new Vector3(bornesDuSol.max.x, heros.y, bornesDuSol.min.z),
+                new Vector3(bornesDuSol.max.x, heros.y, bornesDuSol.max.z),
+                new Vector3(bornesDuSol.center.x, heros.y, bornesDuSol.center.z),
+            };
+            return new Lecture
+            {
+                arene = new Rect(tout.min.x, tout.min.z, tout.size.x, tout.size.z),
+                sol = bornesDuSol,
+                camera = camera,
+                ecart = camera.transform.position - heros,
+                places = places,
+            };
+        }
+
+        // Les bornes des rendus de chaque décor posé, avec son nom ; une faute pour un décor sans rendu.
+        static List<(string nom, Bounds bornes)> BornesDesDecors(PoseurDuDecor poseur, string salle, List<string> fautes)
+        {
+            var bornes = new List<(string nom, Bounds bornes)>();
+            foreach (var pose in poseur.Poses)
+            {
+                if (HabilleurStudio.Bornes(pose.gameObject, out var b)) bornes.Add((pose.name, b));
+                else fautes.Add(salle + ", " + pose.name + " : il n'a aucun rendu");
+            }
+            return bornes;
+        }
+
+        // Les collisions du décor posé.
+        public static List<string> FautesDesCollisions(PoseurDuDecor poseur, string salle)
+        {
+            var collisions = poseur.Racine != null ? poseur.Racine.GetComponentsInChildren<Collider>(true) : new Collider[0];
+            return collisions.Select(c => salle + ", " + c.name + " : il a une collision").ToList();
+        }
+
+        // Les décors posés dont les bornes coupent le rectangle (x, z) `arene`.
+        public static List<string> FautesDuSol(PoseurDuDecor poseur, Rect arene, string salle)
+        {
+            var fautes = new List<string>();
+            foreach (var (nom, b) in BornesDesDecors(poseur, salle, fautes))
+            {
+                var aPlat = new Rect(b.min.x, b.min.z, b.size.x, b.size.z);
+                if (aPlat.Overlaps(arene)) fautes.Add(salle + ", " + nom + " : il est sur le sol jouable ou ses bords (" + aPlat + " coupe " + arene + ")");
+            }
+            return fautes;
+        }
+
+        // Les décors posés qui se mettent entre la caméra et un point du sol jouable qu'elle voit : la caméra posée à `ecart`
+        // de chaque place du héros, avec sa rotation, en image de 1600 × 900 ; les points du sol en grille de
+        // `PAS_DE_LA_GRILLE_M`. Une place du héros d'où la caméra ne voit aucun point est une faute. La caméra est rendue à
+        // sa place.
+        static List<string> FautesDeLaVue(PoseurDuDecor poseur, Lecture lecture, string salle)
+        {
+            var fautes = new List<string>();
+            var decors = BornesDesDecors(poseur, salle, fautes);
+            var camera = lecture.camera;
+            var avant = camera.transform.position;
+            float aspectAvant = camera.aspect;
+            camera.aspect = (float)Capture.LARGEUR / Capture.HAUTEUR;
+            try
+            {
+                foreach (var heros in lecture.places)
+                {
+                    camera.transform.position = heros + lecture.ecart;
+                    var origine = camera.transform.position;
+                    int vus = 0;
+                    var devant = new HashSet<string>();
+                    for (float x = lecture.sol.min.x; x <= lecture.sol.max.x + TOLERANCE_M; x += PAS_DE_LA_GRILLE_M)
+                        for (float z = lecture.sol.min.z; z <= lecture.sol.max.z + TOLERANCE_M; z += PAS_DE_LA_GRILLE_M)
+                        {
+                            var point = new Vector3(x, lecture.sol.max.y, z);
+                            var v = camera.WorldToViewportPoint(point);
+                            if (!(v.z > 0) || v.x < 0 || v.x > 1 || v.y < 0 || v.y > 1) continue;
+                            vus++;
+                            var vers = point - origine;
+                            float longueur = vers.magnitude;
+                            var rayon = new Ray(origine, vers / longueur);
+                            foreach (var (nom, b) in decors)
+                                if (b.IntersectRay(rayon, out float distance) && distance < longueur - TOLERANCE_M && devant.Add(nom))
+                                    fautes.Add(salle + ", " + nom + " : il cache le sol en " + point.ToString("F1") + " au héros posé en " + heros.ToString("F1"));
+                        }
+                    if (vus == 0) fautes.Add(salle + " : la caméra, le héros en " + heros.ToString("F1") + ", ne voit aucun point du sol : le contrôle ne prouve rien");
+                }
+            }
+            finally
+            {
+                camera.transform.position = avant;
+                camera.aspect = aspectAvant;
+            }
+            return fautes;
+        }
+
+        // Rouge d'abord : chaque salle du décor livré, posée par le poseur de la scène, n'a aucune collision, reste hors du
+        // sol et de ses bords, et ne cache aucun point du sol à la caméra, où que soit le héros.
+        [Test]
+        public void LeDecorDeChaqueSalleNeChangeJamaisLeJeu()
+        {
+            DansLaScene(scene =>
+            {
+                var poseur = Unique<PoseurDuDecor>(scene);
+                Assert.That(poseur.decor, Is.SameAs(DecorDesSallesTests.DecorLivre()), "le poseur de la scène n'a pas le décor livré");
+                var lecture = Lire(scene);
+                var fautes = new List<string>();
+                int salles = 0;
+                foreach (var decorDeLaSalle in poseur.decor.salles)
+                {
+                    string nom = decorDeLaSalle.salle;
+                    Assert.That(poseur.Poser(nom), Is.True, "le décor de « " + nom + " » ne se pose pas");
+                    Assert.That(poseur.Poses, Is.Not.Empty, "aucune place posée pour « " + nom + " » : le contrôle ne prouve rien");
+                    fautes.AddRange(FautesDesCollisions(poseur, nom));
+                    fautes.AddRange(FautesDuSol(poseur, lecture.arene, nom));
+                    fautes.AddRange(FautesDeLaVue(poseur, lecture, nom));
+                    salles++;
+                }
+                Assert.That(salles, Is.EqualTo(DecorDesSallesTests.FichiersDesSalles().Length + DecorDesSalles.SALLES_HORS_DE_LA_RUN.Length), "chaque salle n'est pas jugée");
+                Assert.That(fautes, Is.Empty, "un décor change le jeu :\n" + string.Join("\n", fautes));
+            });
+        }
+
+        // Un décor forgé : un tertre au milieu du sol est vu par le contrôle du sol ; un tertre haut, hors des bords au
+        // sud-ouest, ne coupe pas le sol mais cache le sol à la caméra, et c'est vu.
+        [Test]
+        public void UnTertreForgeSurLeSolOuDevantLaCameraEstVu()
+        {
+            var forge = Object.Instantiate(DecorDesSallesTests.DecorLivre());
+            try
+            {
+                var gabarit = forge.GabaritDe(FormesDuDecor.CLE_TERTRE);
+                gabarit.hauteur = 6;
+                PlaceDuDecor Tertre(float x, float z) => new PlaceDuDecor { cle = FormesDuDecor.CLE_TERTRE, x = x, z = z, angle = 0, taille = 1 };
+                forge.salles = forge.salles.Concat(new[]
+                {
+                    new DecorDUneSalle { salle = "tertre sur le sol", places = new[] { Tertre(0, 0) } },
+                    new DecorDUneSalle { salle = "tertre devant la caméra", places = new[] { Tertre(-13.5f, -13.5f) } },
+                }).ToArray();
+                DansLaScene(scene =>
+                {
+                    var poseur = Unique<PoseurDuDecor>(scene);
+                    poseur.decor = forge;
+                    var lecture = Lire(scene);
+
+                    Assert.That(poseur.Poser("tertre sur le sol"), Is.True);
+                    Assert.That(FautesDuSol(poseur, lecture.arene, "tertre sur le sol"), Is.Not.Empty, "un tertre sur le sol passe le contrôle du sol");
+
+                    Assert.That(poseur.Poser("tertre devant la caméra"), Is.True);
+                    Assert.That(FautesDuSol(poseur, lecture.arene, "tertre devant la caméra"), Is.Empty, "le tertre forgé devant la caméra coupe le sol : l'essai ne prouve rien");
+                    Assert.That(FautesDesCollisions(poseur, "tertre devant la caméra"), Is.Empty);
+                    var vue = FautesDeLaVue(poseur, lecture, "tertre devant la caméra");
+                    Assert.That(vue, Has.Some.Contains("il cache le sol"), "un tertre haut devant la caméra passe le contrôle de la vue :\n" + string.Join("\n", vue));
+                });
+            }
+            finally
+            {
+                Object.DestroyImmediate(forge);
+            }
+        }
+
+        // Une collision ajoutée à un décor posé est vue.
+        [Test]
+        public void UneCollisionDansLeDecorEstVue()
+        {
+            DansLaScene(scene =>
+            {
+                var poseur = Unique<PoseurDuDecor>(scene);
+                Assert.That(poseur.Poser(DecorDesSalles.DEPART), Is.True);
+                Assert.That(FautesDesCollisions(poseur, DecorDesSalles.DEPART), Is.Empty);
+                poseur.Poses[0].gameObject.AddComponent<BoxCollider>();
+                Assert.That(FautesDesCollisions(poseur, DecorDesSalles.DEPART), Has.Count.EqualTo(1), "une collision dans le décor n'est pas vue");
+            });
         }
     }
 }
